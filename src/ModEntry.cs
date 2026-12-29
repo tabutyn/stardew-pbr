@@ -42,8 +42,8 @@ public sealed class ModEntry : Mod
             Monitor.Log($"Outdoor preview unavailable with this version of MonoGame. {e}",LogLevel.Error);
             return;
         }
-        _=new RenderPanel(helper,Monitor);
         var config=helper.ReadConfig<WorldNotesConfig>();
+        var panel=new RenderPanel(helper,Monitor,config.UnderwaterFish);
         if(Environment.GetEnvironmentVariable("PBR_LAUNCH_NOTES") is string notes &&
             Path.IsPathFullyQualified(notes))config.NotesFile=notes;
         if(Environment.GetEnvironmentVariable("PBR_LAUNCH_TERRAIN_EDITS") is string terrainEdits &&
@@ -64,7 +64,7 @@ public sealed class ModEntry : Mod
         var inputHarmony=new Harmony(ModManifest.UniqueID);
         OrbitToolInput.Hook(inputHarmony,Monitor);
         TerrainReviewInput.Hook(inputHarmony,live);
-        aperture = new Aperture(helper,Monitor,live);
+        aperture = new Aperture(helper,Monitor,live,panel);
         menuLighting = new MenuLighting(helper,Monitor,new Harmony(ModManifest.UniqueID),live,aperture);
         startup?.Open(helper,Monitor,live,review);
         helper.Events.Display.RenderedWorld += live.DrawCursor;
@@ -80,7 +80,7 @@ public sealed class ModEntry : Mod
                 grab=(new(default,x,y),(e.Cursor.AbsolutePixels/4f).ToPoint(),Game1.currentLocation,false,null);
                 return;
             }
-            if(e.Button!=SButton.F9 || !Context.IsPlayerFree || !LiveLighting.WorldCamera())return;
+            if(e.Button!=SButton.F9 || !RenderSettings.Current.Geometry3D || !Context.IsPlayerFree || !LiveLighting.WorldCamera())return;
             if(Game1.currentLocation?.IsOutdoors!=true || Context.IsMultiplayer || Context.IsSplitScreen)
             {
                 Game1.showRedMessage("Open the lighting preview outdoors in single-player.");

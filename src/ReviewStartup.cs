@@ -152,6 +152,14 @@ internal sealed record ReviewStartup(string Mode,string Slot)
                 {
                     if(!Context.IsPlayerFree || Game1.currentLocation.Name!=destination || Game1.player.Tile!=cliff)
                         return;
+                    if(!RenderSettings.Current.Geometry3D)
+                    {
+                        const string message="Terrain Review is in 2D. Enable 3D geometry in the 3D menu, then press H.";
+                        log.Log(message,LogLevel.Info);
+                        Game1.addHUDMessage(new HUDMessage(message,2));
+                        Finish();
+                        return;
+                    }
                     if(lit)
                     {
                         if(!live.CanStartOrbit || live.FocusScene(out _) is not {Frame.TerrainReview:false})return;

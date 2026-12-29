@@ -62,6 +62,18 @@ static class UnderwaterChecks
         check(body.Length>30 && body.SequenceEqual(Samples(true)) && shade.Length>0 && other.Length>0 &&
             shade.Average(i=>i%w)>other.Average(i=>i%w)+10,
             "lantern moves the shadow across the floor without moving the fish");
+        var settings=RenderSettings.Current;
+        try
+        {
+            RenderSettings.Current=settings.Set(RenderFeature.Fish,false);
+            layer.Render(scene,null,view,0,dark,right,true);
+            check(layer.Count==0 && water.Fish.Length==0,
+                "hiding fish immediately clears both bodies and bed shadows");
+        }
+        finally { RenderSettings.Current=settings; }
+        layer.Render(scene,null,view,0,dark,right,true);
+        check(body.SequenceEqual(Samples(true)) && other.SequenceEqual(Samples(false)),
+            "the same school and shadows return when visible fish is enabled");
         layer.Render(scene,null,view,0,dark,right,false);
         check(Samples(false).Length==0 && body.SequenceEqual(Samples(true)),
             "turning off shadows leaves the submerged art visible");
@@ -103,7 +115,23 @@ static class UnderwaterChecks
         lights.PrepareSoftware(idle);
         lights.ComposeLive(idle,Array.Empty<Cutout>());
         var litEmit=idle.Emit.ToArray();var litScale=idle.Scale.ToArray();
+        uint[] hidden,hiddenOrbit;
+        var empty=Array.Empty<Cutout>();
+        var visible=lights.Receivers(idle,empty,null,null).Data.ToArray();
+        try
+        {
+            RenderSettings.Current=settings.Set(RenderFeature.Fish,false);
+            hidden=Shot();
+            hiddenOrbit=OrbitShot();
+            check(!lights.Receivers(idle,empty,null,null).Data.SequenceEqual(visible),
+                "fish visibility updates GPU water receivers without camera motion");
+        }
+        finally { RenderSettings.Current=settings; }
+        check(lights.Receivers(idle,empty,null,null).Data.SequenceEqual(visible),
+            "visible fish restore the original GPU receiver samples");
         water.Fish=Array.Empty<Swimmer>();
+        check(hidden.SequenceEqual(Shot()) && hiddenOrbit.SequenceEqual(OrbitShot()),
+            "hidden fish match an empty school in the snapshot and orbit cameras");
         lights.ComposeLive(idle,Array.Empty<Cutout>());
         check(!litScale.SequenceEqual(idle.Scale) && !litEmit.SequenceEqual(idle.Emit),
             "live water changes both transmission and color and clears a departed school");

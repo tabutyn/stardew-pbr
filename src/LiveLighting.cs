@@ -13,7 +13,7 @@ internal sealed class LiveLighting
 {
     readonly IModHelper helper;
     readonly IMonitor log;
-    readonly NativeFish fish;
+    readonly NativeFish fish=new();
     internal void UpdateFish(Scene scene,float seconds)=>fish.Update(scene,Game1.currentLocation,helper,log,seconds);
     readonly WorldNotes notes;
     internal WorldNotes Notes=>notes;
@@ -105,7 +105,8 @@ internal sealed class LiveLighting
     internal float Strength {get;private set;}
     GameLocation? failed;
     internal bool Enabled=>enabled;
-    public bool Inspecting=>enabled && (mode!=DisplayMode.Lit || Orbiting);
+    internal bool GeometryEnabled=>enabled && RenderSettings.Current.Geometry3D;
+    public bool Inspecting=>GeometryEnabled && (mode!=DisplayMode.Lit || Orbiting);
     bool repaired,mailIndicator;
     int fieldOfficeRestoration;
     (int Count,int Signature) museumDisplay;
@@ -148,7 +149,7 @@ internal sealed class LiveLighting
     View? shown;
     Capture.ActorPass actors=new();
     Cutout[]? displayedActors;
-    internal bool CanStartOrbit=>enabled && Available() && farm==Game1.currentLocation &&
+    internal bool CanStartOrbit=>GeometryEnabled && Available() && farm==Game1.currentLocation &&
         shown.HasValue && Renderer!=null && !Game1.fadeToBlack && !Game1.player.UsingTool;
 
     internal bool LaunchTerrainReady=>orbit?.ElevationReady==true;
@@ -183,7 +184,7 @@ internal sealed class LiveLighting
     internal Scene? FocusScene(out Cutout[] shapes)
     {
         shapes = cursorActors;
-        return enabled && farm == Game1.currentLocation && mode == DisplayMode.Lit &&
+        return GeometryEnabled && farm == Game1.currentLocation && mode == DisplayMode.Lit &&
             shown is { Mode: DisplayMode.Lit }
             ? Renderer?.Scene : null;
     }
@@ -231,7 +232,6 @@ internal sealed class LiveLighting
     public LiveLighting(IModHelper helper,IMonitor log,WorldNotesConfig noteConfig)
     {
         this.helper=helper;this.log=log;
-        fish=new(noteConfig.UnderwaterFish);
         standardFarmTerrainReview=noteConfig.StandardFarmTerrainReview;
         string? sharedNotes=!Path.IsPathFullyQualified(noteConfig.NotesFile) &&
             noteConfig.SpriteInventoryFile is { } path && Path.IsPathFullyQualified(path)
@@ -260,7 +260,7 @@ internal sealed class LiveLighting
             SurfaceCursor.Active=false;
             Strength=0;
             actors.End();
-            if(!enabled || Game1.game1.takingMapScreenshot ||
+            if(!GeometryEnabled || Game1.game1.takingMapScreenshot ||
                 Game1.activeClickableMenu is PreviewMenu or OrbitMenu)return;
             if(!Available())
             {
@@ -396,7 +396,7 @@ internal sealed class LiveLighting
                 BeginOrbit(new(default,x,y),hit,x,y,elevation:true);
                 return;
             }
-            if(e.Button==SButton.Q && enabled && Context.IsPlayerFree && Available())
+            if(e.Button==SButton.Q && GeometryEnabled && Context.IsPlayerFree && Available())
             {
                 helper.Input.Suppress(e.Button);
                 mode=ReviewLayers.Next(mode);
@@ -578,7 +578,7 @@ internal sealed class LiveLighting
 
     void PrepareEntry(bool waitForOld=false)
     {
-        if(!enabled || !Game1.IsOnMainThread() || !Available() || Game1.game1.takingMapScreenshot)return;
+        if(!GeometryEnabled || !Game1.IsOnMainThread() || !Available() || Game1.game1.takingMapScreenshot)return;
         try
         {
             var location=Game1.currentLocation;
@@ -620,6 +620,14 @@ internal sealed class LiveLighting
 
     void Tick(object? sender,UpdateTickedEventArgs e)
     {
+        if(!RenderSettings.Current.Geometry3D)
+        {
+            // Retire the observers, outstanding jobs and 3D cursor together.
+            // Re-enabling builds a fresh scene including edits made in 2D.
+            if(farm!=null || failed!=null)Reset();
+            mode=DisplayMode.Lit;
+            return;
+        }
         if(!enabled || Game1.game1.takingMapScreenshot ||
             Game1.activeClickableMenu is PreviewMenu or OrbitMenu)return;
         if(!Available())
@@ -667,16 +675,22 @@ internal sealed class LiveLighting
         catch(Exception ex){RefreshFailed(ex);}
     }
 
+    internal (int X,int Y) ReadAim()
+    {
+        var view=Game1.viewport;
+        // SMAPI's absolute position may still reference the previous
+        // viewport on the first tick through a door.
+        var mouse=helper.Input.GetCursorPosition().ScreenPixels;
+        return pointer.Read(view.X,view.Y,view.Width,view.Height,(int)mouse.X,(int)mouse.Y,
+            Game1.activeClickableMenu!=null || Game1.dialogueUp);
+    }
+
     View Current()=>Current(area);
     View Current(MapWindow area)
     {
         int w=area.Width,h=area.Height;
         var view=Game1.viewport;
-        // SMAPI's absolute position may still reference the previous
-        // viewport on the first tick through a door.
-        var mouse=helper.Input.GetCursorPosition().ScreenPixels;
-        Aim=pointer.Read(view.X,view.Y,view.Width,view.Height,(int)mouse.X,(int)mouse.Y,
-            Game1.activeClickableMenu!=null || Game1.dialogueUp);
+        Aim=ReadAim();
         var p=new Point(view.X+Aim.X,view.Y+Aim.Y);
         int width=Math.Min(w,view.Width/4+66),height=Math.Min(h,view.Height/4+66);
         int x=Math.Clamp(view.X/4-area.X-32,0,w-width),y=Math.Clamp(view.Y/4-area.Y-32,0,h-height);
@@ -684,7 +698,7 @@ internal sealed class LiveLighting
     }
     void Draw(object? sender,RenderedWorldEventArgs e)
     {
-        if(!enabled || !Available() || farm!=Game1.currentLocation ||
+        if(!GeometryEnabled || !Available() || farm!=Game1.currentLocation ||
             Game1.game1.takingMapScreenshot || Game1.activeClickableMenu is PreviewMenu or OrbitMenu ||
             Renderer is not { } renderer || work==null){actors.End();return;}
         try
@@ -828,7 +842,7 @@ internal sealed class LiveLighting
         }
         catch(Exception ex){Fail(ex);}
     }
-    bool CursorReady()=>enabled && mode!=DisplayMode.Original && Available() && farm==Game1.currentLocation &&
+    bool CursorReady()=>GeometryEnabled && mode!=DisplayMode.Original && Available() && farm==Game1.currentLocation &&
         !Game1.game1.takingMapScreenshot && Game1.activeClickableMenu==null && Context.IsPlayerFree &&
         !Game1.fadeToBlack && shown.HasValue && Renderer!=null && !Orbiting;
 

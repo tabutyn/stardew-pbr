@@ -28,20 +28,20 @@ The [desktop launchers](tools/launch/README.md) use the latest shared build.
 
 ### 3D controls
 
-Open the in-game inventory menu and select **3D** immediately left of Exit. Click or drag a slider, use the plus and minus buttons, or choose a row with Up and Down and adjust with Left and Right. Done and Escape close the panel. SMAPI saves these preferences across saves and launcher updates.
+Open the in-game menu and select **3D** immediately left of Exit. Click a row to toggle it, or select it with Up and Down and press Space. Left turns the selected feature off and Right turns it on. Done or Escape closes the panel. SMAPI saves the switches across saves and launcher updates.
 
-| Control | Default | Range |
+| Switch | Default | Effect |
 | --- | --- | --- |
-| Aperture radius | 0.45° | 0–2° |
-| Camera count | 16 | 1–16 |
-| Light ball radius | 4 source pixels | 0–16 pixels |
-| Point light count | 16 | 1–16 |
+| Aperture camera | On | Focus follows the cursor. **F7** changes the same setting. |
+| 3D geometry | On | Turn it off to project the native 2D world onto one level ground plane. Aperture can still focus on the row under the cursor. Turn it back on to use 3D lighting, model picking and the terrain editor. |
+| Soft shadows | On | The cursor light uses 16 points on a circle with a radius of one source pixel. Off uses one centered light at full power. Flat mode shows this switch greyed out and off. Re-enabling geometry restores the previous choice. |
+| Visible fish | On | Show swimming fish and their shadows beneath the water in lit views. The choice is remembered while viewing the native 2D game. |
 
-One camera or zero aperture radius keeps the center view sharp. One point or zero light radius places the full light at the cursor lamp center. Increasing the light radius spreads out the shadows. Increasing the point count smooths the transition at a higher rendering cost. The radius controls the emitter distribution and leaves the cursor collision size alone.
+Lens and light sampling are fixed. Earlier slider values are ignored. With both 3D geometry and aperture off, the world stays in its original 2D view.
 
 ### How the aperture works
 
-By default, sixteen orthographic views form a ring with a 0.45° radius and converge at the focus plane. The cursor sets the target distance and the lens eases toward it in the world and in menus. The ring is rotated slightly so even a straight fence gets sixteen different offsets along each axis. The game draws and lights the world once. The GPU projects that frame through a shared depth mesh into sixteen smaller views and combines them. The full-resolution image stays sharp at the focus plane.
+Sixteen orthographic views form a ring with a 0.35° radius and converge at the focus plane. The cursor sets the target distance and the lens eases toward it in the world and in menus. The ring is rotated slightly so even a straight fence gets sixteen different offsets along each axis. The game draws and lights the world once. The GPU projects that frame through a shared depth mesh into sixteen smaller views and combines them. The full-resolution image stays sharp at the focus plane.
 
 In crowded views, lighting and aperture share the current frame’s depth. The CPU can prepare lens geometry while shading the scene. Adjacent samples on the same side of focus can share a strip when the projected difference is less than a quarter of a game pixel. The limit is tighter near focus.
 
@@ -209,7 +209,7 @@ Look down the right side of the barn to check the two low stacks. From a side vi
 
 Placeables include arched chests, tapered drums, inclined solar panels and irregular decorations measured at eight heights. The common scene assembles terrain patches once per captured landscape, shares indexed physical meshes between placements and attaches moving sprites to their posed models. **Q** shows the untextured physical caster. The native art pass retains the painted silhouettes. Custom artwork can still require a first-use fit.
 
-The sun uses orthographic depth maps. Each cursor emitter uses six perspective faces packed in a depth atlas. The default arrangement is a regular hexadecagon in the horizontal world plane. Each point supplies 1/16 of the total power. Each point has its own visibility, distance, angle and highlight. Partial coverage produces soft shadow edges.
+The sun uses orthographic depth maps. Each cursor emitter uses six perspective faces packed in a depth atlas. Soft shadows place the emitters on a regular hexadecagon in the horizontal world plane. Each point supplies 1/16 of the total power. Each point has its own visibility, distance, angle and highlight. Partial coverage produces soft shadow edges.
 
 Gameplay, Model Preview and the lit review cameras submit the same world geometry to the GPU compositor. Static and moving sunlight and cursor shadows cache separately. Camera movement alone preserves the maps. The private OpenGL context shares output textures with MonoGame and orders access with GPU fences. It retains vertex and index buffers and batches repeated placements. The fragment shader samples the depth maps and produces the lighting textures directly. The game still draws the original art. The CPU prepares the scene and visible surface attributes. See the [render pipeline audit](RENDERING.md) for measurements, remaining transfers and fallback behavior.
 
@@ -255,7 +255,7 @@ PBR reads Stardew’s location and fish data, including fishing areas, local sea
 
 The schools are decorative. They use supported swimming species with direct item IDs and enough open water to turn. Catch rolls, inventories and saves are unaffected. The review channel uses the Mountain pool and shore reviews use the Beach pool. During a cast, PBR leaves the native line and bobber clear.
 
-This feature is on by default. Set `UnderwaterFish` to `false` in `config.json` to turn it off. PBR yields to Visible Fish if SMAPI loads that mod. No separate download is required.
+Use **3D → Visible fish** to turn the school on or off. Until the first switch is saved, PBR honors the earlier `UnderwaterFish` preference in `config.json`. PBR yields to Visible Fish if SMAPI loads that mod. No separate download is required.
 
 ### Water and elevation preview
 
