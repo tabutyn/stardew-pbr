@@ -11,6 +11,11 @@ internal static class SkyTests
             "outdoor object review has a fixed clear morning sun with angled cast shadows");
         var morning=Day(400);var noon=Day(765);var late=Day(1100);
         var midnight=Day(Sky.Minutes(2400));
+        check(Sky.Review.OutdoorExposure==1 && noon.OutdoorExposure==1 &&
+            Day(765,1).OutdoorExposure is >0 and <1 && Sky.Interior.OutdoorExposure==0 &&
+            midnight.OutdoorExposure==0 && Day(1170).OutdoorExposure==.5f &&
+            Day(1169).OutdoorExposure>Day(1171).OutdoorExposure,
+            "daylight gain follows cover and local dusk and leaves interiors and night alone");
         check(Sky.Minutes(2510)==1510 && Sky.Minutes(1259)==779,"after-midnight times remain monotonic");
         check(morning.Direction.X>0 && late.Direction.X<0 && noon.Direction.Z>late.Direction.Z,
             "shadows reverse and lengthen after noon");

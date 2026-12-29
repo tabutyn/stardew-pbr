@@ -55,6 +55,24 @@ float specular(vec3 n,vec3 l,float metal,float rough,float cosine) {
     float den=1.0+(a-1.0)*nh*nh;
     return min(5.0,a/(den*den)*(.017+.69*metal)*cosine);
 }
+// Short-range ambient occlusion from visible mesh receivers. The face normal
+// keeps painted normals on a level floor from casting shadows on that floor.
+float contact(vec2 q,vec3 point,vec3 face,vec3 units) {
+    vec4 hit=field(clamp(q,vec2(0.),vec2(dims.x/6.,dims.z)-1.),0.);
+    vec3 d=(hit.xyz-point)*units;
+    float d2=dot(d,d)+.01;
+    float cosine=clamp((dot(d,face)-.55)*inversesqrt(d2),0.,1.);
+    return hit.w<=0.?0.:cosine*(1.-smoothstep(2.,155.,d2));
+}
+float ambientCover(vec2 p,vec3 point,vec3 face,vec3 units) {
+    if(occlude==0)return 0.;
+    // Behind the moving farmer the extra buffer rows use patch-relative Y.
+    if(p.y>=dims.z)p.y-=dims.z-rect.y;
+    return .125*(contact(p+vec2(-2.,0.),point,face,units)+contact(p+vec2(2.,0.),point,face,units)+
+        contact(p+vec2(0.,-2.),point,face,units)+contact(p+vec2(0.,2.),point,face,units)+
+        contact(p+vec2(-3.,-3.),point,face,units)+contact(p+vec2(3.,-3.),point,face,units)+
+        contact(p+vec2(-3.,3.),point,face,units)+contact(p+vec2(3.,3.),point,face,units));
+}
 void main() {
     vec2 p=floor(gl_FragCoord.xy);
     if(preview==2) {
@@ -96,11 +114,18 @@ void main() {
     bool actor=pos.w>=3.0, cliff=pos.w==2.0;
     vec3 units=vec3(1.0,1.0,params.x);
     vec3 point=pos.xyz;
+    float day=localGrid.w;
     vec3 factor=ambient,shine=glow.xyz;
+    if(day>0.) {
+        float tilt=clamp(.5+.5*n.z,0.,1.);
+        vec3 fill=mix(vec3(1.13,.82,.67),vec3(.805,.928,1.12),tilt);
+        float cover=ambientCover(p,point,face.xyz,units);
+        factor*=mix(vec3(1.),fill*(.825-.54*cover),day);
+    }
     if(dot(beam,beam)>0.0 && (occlude==0 ||
         (!hides(sunA,sunlightA,point,bias.x) && !hides(sunB,sunlightB,point,bias.y)))) {
         float facing=cliff?smoothstep(0.0,.125,dot(face.xyz,sunDir)):1.0;
-        factor+=beam*(max(0.0,dot(n,sunDir))*facing);
+        factor+=beam*mix(vec3(1.),vec3(1.065,1.027,.973),day)*(max(0.0,dot(n,sunDir))*facing);
         shine+=field(p,5.0).xyz;
     }
     vec3 delta=(center-point)*units;
@@ -132,6 +157,9 @@ void main() {
             extra+=tint*shineAmount;
         }
     }
+    // Daylight reduces the cursor pool more than reflective glints.
+    diffuse*=mix(1.,.255,day);
+    extra*=mix(1.,.47,day*smoothstep(.12,.57,face.w));
     for(int j=0;j<fixedCount;j++) {
         vec4 source=places[j],color=powers[j];
         vec3 ray=(source.xyz-point)*units;
@@ -141,7 +169,8 @@ void main() {
         float nl=max(0.0,dot(n,l));
         if(cliff)nl*=smoothstep(0.0,.125,dot(face.xyz,l));
         if(occlude!=0) {
-            vec3 uv=cube(-ray+face.xyz*.2,float(j),localGrid.xyz);
+            float offset=mix(.2,.12+sqrt(d2)/localGrid.z,day);
+            vec3 uv=cube(-ray+face.xyz*offset,float(j),localGrid.xyz);
             if(uv.z>SAMPLE(fixtures,uv.xy).r)continue;
         }
         if(source.w<0.0) {
@@ -149,11 +178,23 @@ void main() {
             factor+=pulse;shine+=pulse*44.0;
         } else {
             float energy=1.45*fall*fall/(1.0+d2/2050.0);
-            diffuse+=color.rgb*energy*(actor?.14+.92*nl:(cliff?0.0:.10)+nl*(.94-.45*normal.w));
+            diffuse+=color.rgb*energy*mix(1.,.53,day)*(actor?.14+.92*nl:(cliff?0.0:.10)+nl*(.94-.45*normal.w));
             if(!actor)extra+=color.rgb*128.0*specular(n,l,normal.w,face.w,nl)*energy;
         }
     }
-    factor=(factor+diffuse)*ink.rgb;
+    factor+=diffuse;
+    if(day>0.) {
+        // Soft shoulder on illumination of a white receiver. Scale all channels
+        // together before packing the live blend or multiplying preview art.
+        vec3 white=factor+extra/255.;
+        float peak=max(white.r,max(white.g,white.b));
+        float d=max(peak-.925,0.);
+        float headroom=.065+.16*(1.-clamp(face.w,0.,1.));
+        float response=1.-day*d*d/((headroom+d)*max(peak,.01));
+        factor*=response;
+        extra*=response;
+    }
+    factor*=ink.rgb;
     shine+=extra+diffuse*(actor?0.0:params.y*24.0);
     if(preview!=0) {
         MULT=vec4((factor+shine)/255.0,1.0);ADD=vec4(0.0);return;

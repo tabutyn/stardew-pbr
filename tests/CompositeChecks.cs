@@ -184,6 +184,44 @@ internal static unsafe class CompositeChecks
                 check(ShadowSide(Daylight(360,item))<0 && ShadowSide(Daylight(1080,item))>0 &&
                     Daylight(360,none).SequenceEqual(bare),
                     "GPU pickup shadow follows the sun and clears on collection without a lamp");
+                // The live blend has no access to the albedo. Compare a lit path
+                // against the same receiver with preview art already present.
+                const int mid=90*w+160;
+                var sand=new Vector4(245,177,42,-1);
+                ground.Begin(scene,none,w,h,new(160.5f,90.5f,31),Sky.Review,Sky.Review.Ambient,Vector3.UnitZ,true);
+                for(int i=0;i<w*h;i++)ground.Data[i]=ground.Data[i] with {Tint=sand};
+                actual.Composite(ground,new(dest.Color));
+                var pathLight=Read(dest.Color);
+                check((pathLight[mid]&255)<255 && ((pathLight[mid]>>8)&255)>((pathLight[0]>>8)&255)+4,
+                    "a daylight lantern warms a bright path without clipping red");
+                ground.Preview=false;
+                ground.Edit(true);
+                for(int i=0;i<w*h;i++)ground.Data[i]=ground.Data[i] with {Tint=new(Vector3.One,-1)};
+                actual.Composite(ground,dest);
+                var scale=Read(dest.Color);var add=Read(dest.Emit);
+                bool Matches(int i)
+                {
+                    for(int c=0;c<3;c++)
+                    {
+                        int shift=c*8;
+                        float factor=((scale[i]>>shift&255)+255-(scale[i]>>24))/255f;
+                        float result=MathF.Min(255,sand[c]*factor+(add[i]>>shift&255));
+                        if(MathF.Abs(result-(pathLight[i]>>shift&255))>2)return false;
+                    }
+                    return true;
+                }
+                check(Enumerable.Range(0,w*h).All(Matches),"daylight matches across live blend and RGB preview");
+                var open=Daylight(540,none)[mid];
+                ground.Edit(false);
+                var adjacent=ground.Data[mid+2];
+                ground.Store(mid+2,adjacent with {Position=adjacent.Position+new Vector4(0,5,5,0)});
+                actual.Composite(ground,new(dest.Color));
+                uint shade=Read(dest.Color)[mid];
+                ground.Edit(false);
+                ground.Store(mid+2,adjacent with {Position=adjacent.Position+new Vector4(0,40,40,0)});
+                actual.Composite(ground,new(dest.Color));
+                check((shade&255)<(open&255) && Read(dest.Color)[mid]==open,
+                    "nearby mesh contact shades daylight fill while distant overlaps remain clear");
                 if(bench)
                 {
                     Cutout[] Crowd(int offset)=>Enumerable.Range(0,96).Select(i=>{
