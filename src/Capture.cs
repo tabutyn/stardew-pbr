@@ -1024,6 +1024,9 @@ internal sealed partial class Capture
         world.CenterLayout=mapBuildings.Center;
         world.CenterWarehouse=mapBuildings.Center==CenterRoomArt.Layout.Warehouse;
         world.Maze=mapBuildings.Maze;
+        foreach(var (x,y,height) in mapBuildings.MazeLights)
+            if(!terrainOnly && (uint)(x-region.X)<w && (uint)(y+height-region.Y)<h)
+                world.MazeLights.Add((x-region.X,y-region.Y,height));
         if(mapBuildings.Guild || mapBuildings.FieldOffice || mapBuildings.Museum || mapBuildings.Saloon || mapBuildings.ShopRoom || mapBuildings.CenterRoom || mapBuildings.AnimalRoom || mapBuildings.TradeRoom || mapBuildings.GlassRoom || mapBuildings.ScienceRoom || mapBuildings.WizardRoom)
         {
             if(world.OrbitMatte==null || wallpaper?.HasWalls!=true)
@@ -1752,7 +1755,7 @@ internal sealed partial class Capture
             (islandFarm || southeast && islandTile)?MapTree.Island(cavernIndex,tx,ty,southeast):null;
         // The repeated trunks on Back are the fill behind the paired
         // foreground trees. Only the registered pair owns a raised trunk.
-        if(orchardGroup is { Row:5 } border && ((border.X+region.X/16)&1)==0)
+        if(orchardGroup is { Row:5 } orchardBorder && ((orchardBorder.X+region.X/16)&1)==0)
         {
             orchardGroup=null;
             k=Kind.Ground;

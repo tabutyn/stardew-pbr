@@ -104,6 +104,11 @@ internal sealed class ReviewCliffMap
                 var clone=layer.Tiles[x,y]=tile is AnimatedTile animated?
                     new AnimatedTile(layer,animated.TileFrames.Select(Copy).ToArray(),animated.FrameInterval):
                     Copy((StaticTile)tile);
+                // The door identity is a visual anchor for building assemblies.
+                // A private metadata key cannot execute a warp or open a shop.
+                if(old.Id=="Buildings" && (tile.Properties.TryGetValue("Action",out var command) ||
+                    tile.TileIndexProperties.TryGetValue("Action",out command)))
+                    clone.Properties[ArtAnchor]=command;
                 foreach(string key in properties)
                     if(tile.Properties.TryGetValue(key,out var value) || tile.TileIndexProperties.TryGetValue(key,out value))
                         clone.Properties[key]=value;
@@ -141,6 +146,11 @@ internal sealed class ReviewCliffMap
             if(models.Length>1 || Array.IndexOf(pixels,null)>=0)overlaps[(x,y)]=(string?[])pixels.Clone();
         }
     }
+
+    internal const string ArtAnchor="StardewPBR.ArtAnchor";
+    internal static string Anchor(Tile tile)=>tile.Properties.TryGetValue(ArtAnchor,out var value) ||
+        tile.Properties.TryGetValue("Action",out value) || tile.TileIndexProperties.TryGetValue("Action",out value)
+        ?value?.ToString()??"":"";
 
     static readonly string[] visualLayers={"Back","Buildings","Front","AlwaysFront"};
     static readonly string[] properties={"Water","Passable","Type","NPCBarrier","NoFurniture","NoSpawn"};

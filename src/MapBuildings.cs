@@ -29,6 +29,7 @@ internal sealed partial class MapBuildings
     internal bool ShopRoom {get;private set;}
     internal CenterRoomArt.Layout Center {get;private set;}
     internal bool Maze {get;private set;}
+    internal readonly List<(int X,int Y,int Height)> MazeLights=new();
     internal bool CenterRoom=>Center!=CenterRoomArt.Layout.Unrecognized;
     internal bool AnimalRoom {get;private set;}
     internal bool ScienceRoom {get;private set;}
@@ -406,8 +407,7 @@ internal sealed partial class MapBuildings
         for(int x=0;x<walls.LayerWidth;x++)
         {
             if(walls.Tiles[x,y] is not { } entry)continue;
-            string command=entry.Properties.TryGetValue("Action",out var action) ||
-                entry.TileIndexProperties.TryGetValue("Action",out action)?action.ToString():"";
+            string command=ReviewCliffMap.Anchor(entry);
             if(siteName=="Forest" && entry.TileIndex==149 && entry.TileSheet.SheetWidth==25)
             {
                 var words=command.Split(' ',StringSplitOptions.RemoveEmptyEntries);
@@ -870,8 +870,7 @@ internal sealed partial class MapBuildings
         for(int x=1;x<walls.LayerWidth;x++)
         {
             if(walls.Tiles[x,y] is not {TileIndex:1006} counter || counter.TileSheet!=sheet ||
-                !IceFestivalArt.Native(counter.Properties.TryGetValue("Action",out var action) &&
-                    action?.ToString()==IceFestivalArt.Merchant,Matches(upper,sheet,877,x-1,y-4)?877:-1,counter.TileIndex))
+                !IceFestivalArt.Native(ReviewCliffMap.Anchor(counter)==IceFestivalArt.Merchant,Matches(upper,sheet,877,x-1,y-4)?877:-1,counter.TileIndex))
                 continue;
             Fit(Design.MapIceMerchant,x-1,y-4,4,5);
             if(Matches(front,sheet,980,x+3,y-1) && Matches(walls,sheet,1013,x+4,y))
@@ -911,8 +910,7 @@ internal sealed partial class MapBuildings
         for(int x=1;x<walls.LayerWidth;x++)
         {
             if(walls.Tiles[x,y] is not {TileIndex:140} counter || counter.TileSheet!=sheet ||
-                !FlowerFestivalArt.Native(counter.Properties.TryGetValue("Action",out var action) &&
-                    action?.ToString()==FlowerFestivalArt.Merchant,Matches(upper,sheet,12,x,y-4)?12:-1,counter.TileIndex))
+                !FlowerFestivalArt.Native(ReviewCliffMap.Anchor(counter)==FlowerFestivalArt.Merchant,Matches(upper,sheet,12,x,y-4)?12:-1,counter.TileIndex))
                 continue;
             Fit(Design.MapFlowerStall,x-1,y-4,4,5);
             FitProps();
@@ -954,8 +952,7 @@ internal sealed partial class MapBuildings
         for(int x=0;x<walls.LayerWidth;x++)
         {
             if(Solid(x,y)==849 && Upper(x-3,y-6)==654)tower=(x-3,y-7);
-            if(Solid(x,y)==140 && walls.Tiles[x,y].Properties.TryGetValue("Action",out var action) &&
-                action?.ToString()=="Shop shop")shop=true;
+            if(Solid(x,y)==140 && ReviewCliffMap.Anchor(walls.Tiles[x,y])=="Shop shop")shop=true;
         }
         if(tower.Item1<0 || !MazeArt.Native(shop,Upper(tower.Item1,tower.Item2+1),Solid(tower.Item1+3,tower.Item2+7)))
             return;
@@ -974,6 +971,10 @@ internal sealed partial class MapBuildings
         for(int y=0;y<walls.LayerHeight;y++)
         for(int x=0;x<walls.LayerWidth;x++)
         {
+            if(Upper(x,y)==598 || Front(x,y)==598)
+                MazeLights.Add((x*16+8,y*16+8,23));
+            if(Solid(x,y)==723 && Solid(x-1,y)==722 && Front(x,y-1)==691 && Front(x-1,y-1)==690)
+                MazeLights.Add((x*16,y*16+2,12));
             if((Solid(x,y)==528 || Upper(x,y)==528) && layers.Any(layer=>Matches(layer,sheet,561,x+1,y+1)))
                 Fit(Design.MapMazeSpider,x,y,2,2);
             if(MazeArt.Backdrop(Solid(x,y)))

@@ -313,6 +313,11 @@ internal sealed class Lighting
     void IlluminateFixtures(Options options,bool moving)
     {
         pulse=Array.Empty<PulsePixel>();
+        foreach(var fire in map.Frame.World.FlamePositions(map.Terrain))
+        {
+            if(moving)fixtureShade??=new Vector3[w*h];
+            Illuminate((int)fire.X,(int)(fire.Y-fire.Z),true,options,fixedLight,fixedBounce,fixedShade,moving,fire);
+        }
         bool portals=false;
         for(int id=0;id<map.Proxies.Length;id++)
         {

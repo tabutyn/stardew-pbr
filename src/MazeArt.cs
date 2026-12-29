@@ -182,44 +182,13 @@ internal sealed partial class Builder
         bool across=design==Design.MapMazeAcross;
         bool Ink(int x,int y)=>(uint)x<w && (uint)y<h && mask[y*w+x]!=0;
         var builder=new Builder();
-        var cap=new float[w+1];
-        if(across)
-        {
-            float CapAt(int x)
-            {
-                int rows=0,count=0;
-                for(int column=Math.Max(0,x-3);column<Math.Min(w,x+4);column++)
-                {
-                    int row=0;
-                    while(row<12 && !Ink(column,row))row++;
-                    rows+=row;count++;
-                }
-                return 18.65f-.32f*rows/Math.Max(1,count);
-            }
-            // The greenery still cuts every native outline. Fit the
-            // crown between neighboring sprigs as one continuous mantle.
-            for(int left=0;left<w;left+=8)
-            {
-                int right=Math.Min(left+8,w);
-                float a=CapAt(left),b=CapAt(right);
-                for(int x=left;x<=right;x++)cap[x]=a+(b-a)*(x-left)/(right-left);
-            }
-        }
+        // Leaf edges are painted into a level crown. Preserve the foot
+        // and the secret passage rather than lifting the whole mask.
         builder.AppendPaintedVolume(w,h,Ink,(x,y,_)=>
         {
             float p=h-y;
-            if(across)
-            {
-                // Exact visible leaf edges ride a shallow arc in world
-                // Y. The paired solid foot, never the paint-only top of
-                // a secret passage, supplies this enclosing hedge.
-                float near=Math.Min(p,Math.Max(0,Math.Min(cap[x],p-.38f)));
-                return(near,Math.Max(0,Math.Min(near-.24f,p-15.2f)));
-            }
-            float edge=MathF.Abs(8-x);
-            float crown=edge<=4?17.55f-.12f*edge:edge<=6?17.07f-.62f*(edge-4):
-                15.83f-1.69f*(edge-6);
-            return(Math.Min(p,crown),0);
+            float near=Math.Clamp(p,0,18);
+            return(near,across?Math.Max(0,Math.Min(near-.24f,p-16)):0);
         },compact:true);
         var faces=new List<Facet>();
         builder.AppendTown(faces,true);

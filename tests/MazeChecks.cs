@@ -71,7 +71,14 @@ internal static class MazeChecks
             Array.Fill(crossInk,(byte)1,y*48+1,20);
             Array.Fill(crossInk,(byte)1,y*48+27,20);
         }
+        var lamps=new WorldGeometry();
+        lamps.MazeLights.Add((22,30,23));
+        var flame=lamps.FlamePositions(null).Single();
+        check(flame.Z==23 && flame.Y-flame.Z==30.5f,"maze lights project onto the actual flame above the level hedge");
         var crossHedge=Builder.FitMazeHedge(Design.MapMazeAcross,48,32,crossInk);
+        check(Enumerable.Range(1,19).All(x=>crossHedge.Hit(x,6,out var z,out var n) && z==18 && n.Z>.99f) &&
+            ArchitecturalRelief.Classify(new Sprite(Kind.Prop,0,0,48,32,Design:Design.MapMazeAcross),false)==ArchitecturalRelief.Finish.Blades,
+            "maze leaves shade a single level top across the painted crown");
         check(crossHedge.Hit(17,5,out float hedgeCap,out _) && hedgeCap>16 &&
             !crossHedge.Hit(24,15,out _,out _) &&
             !crossHedge.BlocksColumn(24,crossHedge.RearDepth-10,3,13) &&

@@ -329,6 +329,11 @@ internal sealed class OrbitLight
             float z=scene.Terrain?.Support((int)t.X,(int)t.Y+1)??0;
             var point=new Vector3(t.X+.5f,t.Y+.5f+z,Lighting.TorchAltitude+z);
             float energy=scene.Frame.World.Campfires.Contains(t)?Lighting.CampfireGain:1;
+            Add(point,energy);
+        }
+        foreach(var point in scene.Frame.World.FlamePositions(scene.Terrain))Add(point,1);
+        void Add(Vector3 point,float energy)
+        {
             int reach=Lighting.TorchReach;
             for(int y=(int)Floor((point.Y-reach)/64);y<=(int)Floor((point.Y+reach)/64);y++)
             for(int x=(int)Floor((point.X-reach)/64);x<=(int)Floor((point.X+reach)/64);x++)

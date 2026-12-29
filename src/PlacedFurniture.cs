@@ -11,7 +11,7 @@ internal sealed class PlacedFurniture
     internal readonly record struct Layer(Rectangle Source,Point Draw);
     internal readonly record struct Piece(Rectangle Source,Rectangle Draw,int Depth,int Turn,Design Design,Layer[]? Layers=null,BedLayout? Bed=null,BookcaseLayout? Bookcase=null,DresserLayout? Dresser=null,UpholsteryLayout? Upholstery=null,AquariumLayout? Aquarium=null,FixtureLayout? Fixture=null,bool FixtureLit=false,HearthLayout? Hearth=null,bool HearthLit=false,Rectangle? WindowPair=null,IndoorPlantLayout? IndoorPlant=null,IndoorWall.Span? Mount=null)
     {
-        internal bool ScreenLit {get;init;}
+        internal bool ScreenLit {get;init;}=false;
         internal (int X,int Y) Foot {get;init;}=default;
     }
 

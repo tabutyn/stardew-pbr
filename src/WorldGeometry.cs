@@ -19,6 +19,16 @@ internal sealed class WorldGeometry
     internal byte[]? MineWallPaint;
     internal (int Width,int Height,byte[] Paint,bool Skull)? EntryRoom;
     internal bool CenterWarehouse, Maze;
+    internal readonly List<(int X,int Y,int Height)> MazeLights=new();
+
+    internal IEnumerable<Vector3> FlamePositions(Terrain? terrain)
+    {
+        foreach(var (x,y,height) in MazeLights)
+        {
+            float z=height+(terrain?.Support(x,y+height)??0);
+            yield return new Vector3(x+.5f,y+.5f+z,z);
+        }
+    }
     internal CenterRoomArt.Layout CenterLayout;
     internal bool[]? OrbitMatte;
     internal JunglePaint[]? Jungle;

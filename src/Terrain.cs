@@ -849,6 +849,17 @@ internal sealed partial class Terrain
         FitIslandSoutheastCliffs(f);
         FitTownRiverCliff(f);
         FitTownMeshes(f);
+        // The festival conceals the path behind the cart with backdrop
+        // tiles. Keep the strip attached to the same terrace as its apron.
+        if(f.World.Maze && TileAtMap(42,8) && TileAtMap(44,9))
+        {
+            int grade=(int)Math.Round(Support(44*16+8-f.Area.X,10*16-f.Area.Y-1));
+            for(int x=Math.Max(0,41*16-f.Area.X);x<Math.Min(w,46*16-f.Area.X);x++)
+            for(int y=8*16-f.Area.Y;y<10*16-f.Area.Y;y++)
+                if((uint)y<h && HilltopDry(Tile(x,y)) && !IsRamp(y*w+x) && !Bank(y*w+x) && Level(x,y)<grade)
+                    SetHilltopFlat(x,y,grade);
+        }
+        bool TileAtMap(int x,int y)=>(uint)(x*16-f.Area.X)<w && (uint)(y*16-f.Area.Y)<h;
         ApplyElevationEdits(f);
         if(!f.FarmCliffs && f.Profiles is {WetCliffs.Count:>0} coastal)FitWetCliffs(coastal);
         if(f.Profiles is {SewerGrates.Count:>0} sewer)FitSewerGrates(f,sewer);

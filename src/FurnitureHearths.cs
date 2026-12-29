@@ -7,7 +7,7 @@ internal enum HearthShell { Masonry, Boiler, Maw, Adobe, Burrow, Mantel, BentFlu
 internal readonly record struct HearthLayout(HearthShell Shell,int FlueEnd,int MantelEnd,
     int MouthTop,int JambTop,int Left,int Right,int Sill)
 {
-    internal bool BrickArch {get;init;}
+    internal bool BrickArch {get;init;}=false;
     // The opening is drawn in the front of the masonry. Dark pixels
     // inside it depict the back of the hearth rather than a flat door.
     internal static HearthLayout? Stock(string id)=>id switch

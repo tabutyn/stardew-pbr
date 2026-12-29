@@ -12,7 +12,8 @@ internal static class ArchitecturalRelief
     internal static Finish Classify(Sprite s,bool indoors)
     {
         if(indoors && s.Kind is Kind.Ground or Kind.Wood or Kind.Paving)return Finish.Floor;
-        if(s.Kind==Kind.Grass)return Finish.Blades;
+        if(s.Kind==Kind.Grass || s.Design is Design.MapMazeAlong or Design.MapMazeAcross)return Finish.Blades;
+        if(s.Design==Design.MapMazeWitchHut)return Finish.Building;
         if(s.Craftable || Builder.MeasuredCraftable(s.Design))return Finish.Building;
         if(IndoorWall.Model(s.Design))return Finish.Wall;
         if(s.Design is Design.GoldClock or Design.Silo or Design.SewingStation or Design.PreservesJar or Design.StardewTrophy or Design.FortuneCat ||
