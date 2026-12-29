@@ -9,7 +9,7 @@ namespace StardewPBR;
 // collected chunk cannot persist in a landscape capture or a shadow cache.
 internal sealed class PickupDrops
 {
-    readonly record struct Source(Rectangle Frame,ForageForm Item,ChipForm Chip,uint Tint);
+    readonly record struct Source(Rectangle Frame,ForageForm Item,ChipForm Chip,uint Tint,Rectangle? Overlay=null);
     readonly record struct Variant(DropGeometry.Art Art,float Scale,float X,float Y,bool Flip);
 
     readonly ConditionalWeakTable<Texture2D,Dictionary<Source,DropGeometry.Art>> textures=new();
@@ -36,6 +36,30 @@ internal sealed class PickupDrops
         if(changed)variants.Clear();
     }
 
+    // Only remove an oval for a drop we can actually fit. Keep menu icons,
+    // unsupported atlases and ordinary debris chips on their native paths.
+    internal static bool Resolve(Debris drop,out Texture2D texture,out Rectangle source,out ForageForm form)
+    {
+        texture=null!;source=default;form=default;
+        if(drop.isSinking.Value || drop.itemQuality is <0 or >4 || drop.Chunks.Count==0)return false;
+        var item=drop.item;
+        if(item!=null && (item.GetType()!=typeof(StardewValley.Object) &&
+            item.GetType()!=typeof(StardewValley.Objects.ColoredObject) ||
+            ((StardewValley.Object)item).bigCraftable.Value || item.IsRecipe))return false;
+        string? id=item?.QualifiedItemId??drop.itemId.Value;
+        if(id==null)return false;
+        if(!id.StartsWith('('))id="(O)"+id;
+        if(!DropGeometry.Collectible(id) || ItemRegistry.GetData(id) is not { } data)return false;
+        texture=data.GetTexture();
+        bool secondary=texture==Game1.objectSpriteSheet_2;
+        if(texture.IsDisposed || texture.Format!=SurfaceFormat.Color ||
+            texture!=Game1.objectSpriteSheet && !secondary)return false;
+        source=data.GetSourceRect(0,item?.ParentSheetIndex);
+        if(source.Width!=16 || source.Height!=16 || !texture.Bounds.Contains(source))return false;
+        form=ForageArt.Match(id,texture.Width/16,source.X,source.Y,secondary);
+        return DropGeometry.Collectible(form);
+    }
+
     internal void Read(GameLocation? location,MapWindow area)
     {
         next.Clear();
@@ -43,24 +67,23 @@ internal sealed class PickupDrops
         var view=Game1.viewport;
         foreach(var drop in location.debris)
         {
-            if(drop.chunksMoveTowardPlayer || drop.isSinking.Value || drop.itemQuality is <0 or >4)continue;
-            var item=drop.item;
-            if(item!=null && (item.GetType()!=typeof(StardewValley.Object) ||
-                ((StardewValley.Object)item).bigCraftable.Value || item.IsRecipe))continue;
-            string? id=item?.QualifiedItemId??drop.itemId.Value;
-            if(id==null)
+            if(drop.item==null && drop.itemId.Value==null)
             {
-                if(drop.debrisType.Value==Debris.DebrisType.CHUNKS)ReadChips(drop,area);
+                if(!drop.chunksMoveTowardPlayer && !drop.isSinking.Value &&
+                    drop.debrisType.Value==Debris.DebrisType.CHUNKS)ReadChips(drop,area);
                 continue;
             }
-            if(!id.StartsWith('('))id="(O)"+id;
-            if(ForageArt.Item(id)==ForageForm.None || ItemRegistry.GetData(id) is not { } data)continue;
-            var texture=data.GetTexture();
-            bool secondary=texture==Game1.objectSpriteSheet_2;
-            if(texture.IsDisposed || texture.Format!=SurfaceFormat.Color ||
-                texture!=Game1.objectSpriteSheet && !secondary)continue;
+            if(!Resolve(drop,out var texture,out var frame,out var form))continue;
 
-            bool menu=item!=null;
+            var dye=drop.item as StardewValley.Objects.ColoredObject;
+            Rectangle? overlay=null;
+            if(dye!=null && !dye.ColorSameIndexAsParentSheetIndex)
+            {
+                var layer=ItemRegistry.GetDataOrErrorItem(dye.QualifiedItemId).GetSourceRect(1,dye.ParentSheetIndex);
+                if(layer.Width!=16 || layer.Height!=16 || !texture.Bounds.Contains(layer))continue;
+                overlay=layer;
+            }
+            bool menu=drop.item!=null;
             int count=menu?Math.Min(1,drop.Chunks.Count):drop.Chunks.Count;
             bool resource=!menu && drop.debrisType.Value==Debris.DebrisType.RESOURCE;
             bool fish=!menu && drop.floppingFish.Value;
@@ -70,15 +93,15 @@ internal sealed class PickupDrops
                 var chunk=drop.Chunks[i];
                 var position=chunk.GetVisualPosition();
                 if(!NearView(position))continue;
-                var source=data.GetSourceRect(resource?chunk.randomOffset:0,
-                    menu?((StardewValley.Object)item!).ParentSheetIndex:null);
+                var source=resource && chunk.randomOffset!=0
+                    ?ItemRegistry.GetDataOrErrorItem(drop.itemId.Value).GetSourceRect(chunk.randomOffset):frame;
                 if(source.Width!=16 || source.Height!=16 || !texture.Bounds.Contains(source))continue;
-                var form=ForageArt.Match(id,texture.Width/16,source.X,source.Y,secondary);
-                if(form==ForageForm.None)continue;
-
                 var p=DropGeometry.Project(position.X,position.Y,drop.chunkFinalYLevel,scale,menu,
                     fish && chunk.bounces%2==0,view.X,view.Y,area.X,area.Y);
-                Add(texture,new(source,form,ChipForm.None,uint.MaxValue),p);
+                // The landing Y stops tracking a chunk once a magnet
+                // pulls it across the map. Follow its current support.
+                if(drop.chunksMoveTowardPlayer)p=p with {Rise=0};
+                Add(texture,new(source,form,ChipForm.None,dye?.color.Value.PackedValue??uint.MaxValue,overlay),p);
             }
         }
     }
@@ -125,7 +148,12 @@ internal sealed class PickupDrops
             var colors=new Color[256];
             texture.GetData(0,source.Frame,colors,0,colors.Length);
             var ink=Array.ConvertAll(colors,color=>color.PackedValue);
-            if(source.Tint!=uint.MaxValue)TabletopPlacement.Tint(ink,ReadOnlySpan<uint>.Empty,source.Tint);
+            if(source.Overlay is { } layer)
+            {
+                texture.GetData(0,layer,colors,0,colors.Length);
+                TabletopPlacement.Tint(ink,Array.ConvertAll(colors,c=>c.PackedValue),source.Tint);
+            }
+            else if(source.Tint!=uint.MaxValue)TabletopPlacement.Tint(ink,ReadOnlySpan<uint>.Empty,source.Tint);
             art=new(ink,source.Item,source.Chip);
             if(atlas.Count>=192)atlas.Clear();
             atlas[source]=art;
@@ -137,7 +165,10 @@ internal sealed class PickupDrops
             if(variants.Count>=384)variants.Clear();
             variants[key]=model;
         }
-        if(model!=null)
-            next.Add(model.Place(pose.Left,pose.Top,next.Count<last.Count?last[next.Count]:null,pose.Rise));
+        if(model==null)return;
+        var previous=next.Count<last.Count?last[next.Count]:null;
+        next.Add(source.Chip==ChipForm.None
+            ?model.PlacePickup(pose.Left,pose.Top,pose.Rise,previous)
+            :model.Place(pose.Left,pose.Top,previous,pose.Rise));
     }
 }

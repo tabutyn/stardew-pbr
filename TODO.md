@@ -37,6 +37,7 @@ Use `dotnet run --project tests/Tests.csproj -c Release -- --gpu-check` in a har
 - The earlier `1601f572ae5309219269b355311e2297029e02b0` build also passed 2,972 ordinary checks and 12 standalone GPU checks. The bundled SDL X11 lantern sample averaged 3.53 ms. Gameplay verification used the final candidate.
 
 ## Open and active work
+- **In progress** Debian on main from 4f86a86. Inspect downloaded Visible Fish and implement independent underwater fish with bed shadows in the shared water path.
 
 | Task | Status | Owner | Branch or PR | Notes |
 | --- | --- | --- | --- | --- |
@@ -144,6 +145,7 @@ Use `dotnet run --project tests/Tests.csproj -c Release -- --gpu-check` in a har
 
 ## Recently merged
 
+- Debian pickup review `1eaf7d6`. 2,982 checks. Native private SMAPI placed all 643 stock pickup poses, kept stone and wood at 3 px during attraction and checked revised Clinic roof, two twig frames and stone relief. The first 46 review pages contain loose pickups. Seven note resolutions, two pickup revocations and five local approval decisions preserved.
 - [Shared GPU compositor, soft cursor lighting and 3D panel](https://github.com/tabutyn/stardew-pbr/commit/8bc5d3b03059472101b036e083a4d685aa41eb2c) — macOS Release 2,979 checks and clean build. The 14 depth checks and 17 compositor checks passed. Both legacy and core Mac GL passed the compositor checks. Native Object Review loaded DLL `ff8e1674ceefa2524a38bedf7ca8da0b277ae80ebd1508941c80fab24c3a2836`, with GPU lighting active across the farmhouse and review yard. Changed and restored all four settings in the menu. The [audit](RENDERING.md) records stage timings, CPU work and software fallbacks.
 
 - [Shared world renderer and triangle shadows](https://github.com/tabutyn/stardew-pbr/commit/35257728bd26a5e1e08f9f3fa02a8c3d84e73c9d) uses the same scene meshes, GPU instances and cached depth fields in the mod and review tools. Terrain is assembled at scene preparation and dynamic sprites reuse matching shapes and poses. The native sprite compositor, preview color rasterization, picking and secondary bounce still have CPU work. The static scene cache is in memory and a new capture can trigger assembly. See [hardware verification](#shared-renderer-verification).

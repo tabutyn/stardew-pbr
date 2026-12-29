@@ -35,6 +35,53 @@ internal sealed partial class Capture
         batch.Draw(texture,position,source,tint,angle,origin,scale,effects,depth);
     }
 
+    // drawDebris uses a SpriteBatch oval for resource chunks and the
+    // drawInMenu shadow argument for Item drops. Change only those call
+    // sites, leaving the atlas and real menu rendering untouched.
+    static IEnumerable<CodeInstruction> RoutePickupShadows(IEnumerable<CodeInstruction> instructions,
+        System.Reflection.MethodBase original)
+    {
+        var locals=original.GetMethodBody()?.LocalVariables.Where(v=>v.LocalType==typeof(Debris)).ToArray();
+        if(locals?.Length!=1)return instructions;
+        var draw=AccessTools.Method(typeof(SpriteBatch),"Draw",new[]{typeof(Texture2D),typeof(Vector2),
+            typeof(Rectangle?),typeof(Color),typeof(float),typeof(Vector2),typeof(float),typeof(SpriteEffects),typeof(float)});
+        var icon=AccessTools.Method(typeof(StardewValley.Item),"drawInMenu",new[]{typeof(SpriteBatch),typeof(Vector2),
+            typeof(float),typeof(float),typeof(float),typeof(StackDrawType),typeof(Color),typeof(bool)});
+        return Route();
+
+        IEnumerable<CodeInstruction> Route()
+        {
+            foreach(var op in instructions)
+            {
+                if(op.Calls(draw) || op.Calls(icon))
+                {
+                    var load=new CodeInstruction(System.Reflection.Emit.OpCodes.Ldloc,(short)locals[0].LocalIndex);
+                    load.labels.AddRange(op.labels);
+                    op.labels.Clear();
+                    yield return load;
+                    if(op.Calls(icon))
+                        yield return CodeInstruction.Call(typeof(Capture),nameof(PickupIconShadow));
+                    else
+                    {
+                        op.opcode=System.Reflection.Emit.OpCodes.Call;
+                        op.operand=AccessTools.Method(typeof(Capture),nameof(PickupLayer));
+                    }
+                }
+                yield return op;
+            }
+        }
+    }
+
+    static bool PickupIconShadow(bool native,Debris owner)=>
+        native && !(FilterShadows && PickupDrops.Resolve(owner,out _,out _,out _));
+
+    static void PickupLayer(SpriteBatch batch,Texture2D texture,Vector2 position,Rectangle? source,Color tint,
+        float angle,Vector2 origin,float scale,SpriteEffects effects,float depth,Debris owner)
+    {
+        if(texture==Game1.shadowTexture && !PickupIconShadow(true,owner))return;
+        batch.Draw(texture,position,source,tint,angle,origin,scale,effects,depth);
+    }
+
     static IEnumerable<CodeInstruction> RouteGroundMarkers(IEnumerable<CodeInstruction> instructions)=>
         RouteLayers(instructions,nameof(GroundMarkerLayer),includeObject:true);
 
@@ -42,7 +89,8 @@ internal sealed partial class Capture
         float angle,Vector2 origin,float scale,SpriteEffects effects,float depth,StardewValley.Object item)
     {
         // The oval is a separate draw shared with unrelated objects.
-        if(texture==Game1.shadowTexture && FilterShadows && IrrigationArt.Style(item.QualifiedItemId,null).Native)return;
+        if(texture==Game1.shadowTexture && FilterShadows &&
+            (actorPass?.Objects?.Hovering(item)==true || IrrigationArt.Style(item.QualifiedItemId,null).Native))return;
         if((texture==Game1.mouseCursors || texture==Game1.mouseCursors_1_6) && texture.Format==SurfaceFormat.Color &&
             tint==Color.White && scale==4 && angle==0 && origin==new Vector2(8,8) &&
             effects is SpriteEffects.None or SpriteEffects.FlipHorizontally && source is { } frame && texture.Bounds.Contains(frame))
