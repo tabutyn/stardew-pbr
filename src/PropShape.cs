@@ -110,6 +110,25 @@ internal sealed class PropShape
         return Fit(kind,width,rows,pixels,flip,crop,boulder:boulder,shrub:shrub,forage:forage);
     }
 
+    internal static PropShape? CropPose(bool raised,uint[] pixels,bool flip,SpriteProfiles.CropForm crop,int sway)
+    {
+        var kind=raised?Kind.Trellis:Kind.Plant;
+        if(sway==0 || pixels.Length!=512)return Make(kind,pixels,flip,crop);
+        // Rotate the composite (including tint) about the native (8,24)
+        // anchor before measuring bounds. Fit mirrors the frame afterwards.
+        const int pad=FieldGrowth.Pad,w=16+2*pad,h=32+2*pad;
+        var turned=new uint[w*h];
+        float angle=(flip?-sway:sway)/64f,cos=Cos(angle),sin=Sin(angle);
+        for(int y=0;y<h;y++)
+        for(int x=0;x<w;x++)
+        {
+            float dx=x+.5f-8-pad,dy=y+.5f-24-pad;
+            int u=(int)Floor(8+dx*cos+dy*sin),v=(int)Floor(24-dx*sin+dy*cos);
+            if((uint)u<16 && (uint)v<32)turned[y*w+x]=pixels[v*16+u];
+        }
+        return Fit(kind,w,h,turned,flip,crop);
+    }
+
     internal static PropShape? Resource(Kind kind,int width,int height,uint[] pixels,FieldWoodForm wood=default,Boulder boulder=Boulder.None)
     {
         if(kind is not (Kind.Stump or Kind.FallenLog or Kind.GiantCrop or Kind.Rock) ||

@@ -350,13 +350,13 @@ internal static class ProfileChecks
     private static void CropShapes(Action<bool,string> check)
     {
         var profiles=new SpriteProfiles(64,64);
-        check(SpriteProfiles.CropShape("474",true)==SpriteProfiles.CropForm.LowHead &&
+        check(SpriteProfiles.CropShape("474",true)==SpriteProfiles.CropForm.Curd &&
               SpriteProfiles.CropShape("481",true)==SpriteProfiles.CropForm.Upright &&
               SpriteProfiles.CropShape("487",true)==SpriteProfiles.CropForm.Upright &&
-              SpriteProfiles.CropShape("490",true)==SpriteProfiles.CropForm.GroundFruit &&
-              SpriteProfiles.CropShape("PowdermelonSeeds",true)==SpriteProfiles.CropForm.GroundFruit &&
+              SpriteProfiles.CropShape("490",true)==SpriteProfiles.CropForm.Pumpkin &&
+              SpriteProfiles.CropShape("PowdermelonSeeds",true)==SpriteProfiles.CropForm.Powdermelon &&
               SpriteProfiles.CropShape("302",true)==SpriteProfiles.CropForm.HopFrame &&
-              SpriteProfiles.CropShape("SummerSquashSeeds",true)==SpriteProfiles.CropForm.Rosette &&
+              SpriteProfiles.CropShape("SummerSquashSeeds",true)==SpriteProfiles.CropForm.Squash &&
               SpriteProfiles.CropShape("490",false)==SpriteProfiles.CropForm.Ordinary,
             "crop profiles distinguish grounded fruit, low leaves, stems and climbing frames at maturity");
         var plants=Proxy.Build(new[]{
@@ -415,6 +415,31 @@ internal static class ProfileChecks
               solid.WorldFaces.Any(f=>f.A.Z==0 && f.Normal.Z<-.8f) &&
               solid.WorldFaces.Any(f=>f.A.Y>.5f && f.Normal.Y>.5f),
             "a ground fruit has a seated round body with depth in front of its separate leaves");
+        foreach(string seed in new[]{"301","474","479","490","BroccoliSeeds","PowdermelonSeeds","SummerSquashSeeds"})
+        {
+            var profile=SpriteProfiles.CropShape(seed,true);
+            var part=PropShape.CropPose(seed=="301",fruitArt,false,profile,0)!;
+            var cropArt=part.Place(0,0);
+            var m=part.At(cropArt).Mesh!;
+            var physical=new Structure(m.WorldFaces,m.Width,m.Height,m.RearDepth,true,m.ForwardDepth);
+            check(FieldGrowth.Sculpted(profile) && m.NativeContacts &&
+                Enumerable.Range(0,512).All(i=>physical.Hit(i%16-cropArt.Left,i/16-cropArt.Y+cropArt.Height,out _,out _)==(fruitArt[i]!=0)),
+                $"mature {seed} keeps the exact cutout through the physical surface");
+        }
+        foreach(string seed in new[]{"483","831"})
+        {
+            var blade=new uint[512];
+            for(int y=0;y<30;y++)for(int x=7;x<=8;x++)blade[y*16+x]=0xff296c33;
+            var form=SpriteProfiles.CropShape(seed,true);
+            var still=PropShape.CropPose(false,blade,false,form,0)!;
+            var left=PropShape.CropPose(false,blade,false,form,FieldGrowth.Sway(-.375f))!;
+            var right=PropShape.CropPose(false,blade,true,form,FieldGrowth.Sway(.375f))!;
+            var a=left.Place(-FieldGrowth.Pad,-FieldGrowth.Pad);
+            var b=right.Place(-FieldGrowth.Pad,-FieldGrowth.Pad);
+            check(a.Left<0 && b.Left+b.Width>16 && a.Covers(8,24) && b.Covers(8,24) &&
+                  a.Width>still.Place(0,0).Width && a.Width==b.Width && left.Top>20,
+                $"walking through {seed} moves the caster beyond the tile without moving its root");
+        }
         var grass=plants[3].Mesh!;
         check(Enumerable.Range(0,14*14).All(i=>grass.Hit(i%14,i/14,out _,out _)==Leaf(i%14,i/14)) &&
             grass.Faces.Any(f=>f.Normal.Y>.2f) && grass.Faces.Any(f=>f.Normal.Y<-.2f),

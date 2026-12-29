@@ -2314,7 +2314,7 @@ internal sealed partial class Capture
             Math.Abs(r.X)==16 && Math.Abs(s.Y)==16 && Terrain.BridgeTile(tile);
         var wood=FieldWood.Match(k,tex.Name=="maps/springobjects" && q.Span.X==32 && q.Span.Y==32,32,32);
         bool fittedWood=wood!=FieldWoodForm.None;
-        bool groundFruit=k==Kind.Plant && cropForm==SpriteProfiles.CropForm.GroundFruit;
+        bool groundFruit=cropForm==SpriteProfiles.CropForm.GroundFruit || FieldGrowth.Sculpted(cropForm);
         var shrub=k==Kind.Bush && tex.Art!=null && tex.Width==128 &&
             tex.Name is ("tilesheets/bushes" or "terrainfeatures/bushes") && r.Y==0 && s.X==0 &&
             Math.Abs(r.X-Math.Abs(q.Span.X))<.02f && Math.Abs(s.Y-q.Span.Y)<.02f

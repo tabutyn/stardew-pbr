@@ -33,16 +33,16 @@ internal sealed partial class LiveCrops
     }
 
     internal readonly record struct Pose(Rectangle Frame,Rectangle ColorFrame,Vector2 Position,
-        Color Tint,bool Flip,bool Raised,bool Wet,string? Asset,int Phase,int Regrowth,bool Dead,bool Forage)
+        Color Tint,bool Flip,bool Raised,bool Wet,string? Asset,int Phase,int Regrowth,bool Dead,bool Forage,int Sway)
     {
         public static Pose Read(Crop crop,HoeDirt soil)=>
             new(crop.sourceRect,crop.coloredSourceRect,crop.drawPosition,crop.tintColor.Value,
                 crop.flip.Value,crop.raisedSeeds.Value,soil.state.Value==1 && crop.currentPhase.Value==0,
                 crop.overrideTexturePath.Value,crop.currentPhase.Value,
-                crop.fullyGrown.Value?crop.dayOfCurrentPhase.Value:-1,crop.dead.Value,crop.forageCrop.Value);
+                crop.fullyGrown.Value?crop.dayOfCurrentPhase.Value:-1,crop.dead.Value,crop.forageCrop.Value,FieldGrowth.Sway(soil.getShakeRotation()));
     }
     readonly record struct Variant(Texture2D Atlas,Rectangle Frame,Rectangle Overlay,
-        Color Base,Color Tint,bool Flip,bool Raised,bool HalfX,bool HalfY,SpriteProfiles.CropForm Profile);
+        Color Base,Color Tint,bool Flip,bool Raised,bool HalfX,bool HalfY,SpriteProfiles.CropForm Profile,int Sway);
 
     internal readonly SceneArt Art=new();
     internal bool SameOwnership(LiveCrops next)
@@ -134,7 +134,7 @@ internal sealed partial class LiveCrops
             tintWetSeed?new Color(180,100,200):Color.White,
             tinted?pose.Tint:Color.White,pose.Flip,pose.Raised,
             pose.Position.X%4==2,pose.Position.Y%4==2,
-            SpriteProfiles.CropShape(crop.netSeedIndex.Value,!pose.Dead && pose.Phase==crop.phaseDays.Count-1));
+            SpriteProfiles.CropShape(crop.netSeedIndex.Value,!pose.Dead && pose.Phase==crop.phaseDays.Count-1),pose.Sway);
         if(!variants.TryGetValue(key,out var shape))
         {
             shape=Build(key);
@@ -146,6 +146,7 @@ internal sealed partial class LiveCrops
         int x=(int)MathF.Ceiling(pose.Position.X/4-.5f)-8-area.X;
         int y=(int)MathF.Ceiling(pose.Position.Y/4-.5f)-24-area.Y;
         if(shape==null)return null;
+        if(key.Sway!=0){x-=FieldGrowth.Pad;y-=FieldGrowth.Pad;}
         return pot==null?shape.Place(x,y):PlacedShape.OnPotSoil(shape,pot,x,y);
     }
 
@@ -179,6 +180,6 @@ internal sealed partial class LiveCrops
         }
         Paint(key.Frame,key.Base);
         if(key.Overlay.Width>0)Paint(key.Overlay,key.Tint);
-        return PropShape.Make(key.Raised?Kind.Trellis:Kind.Plant,pixels,key.Flip,key.Profile);
+        return PropShape.CropPose(key.Raised,pixels,key.Flip,key.Profile,key.Sway);
     }
 }

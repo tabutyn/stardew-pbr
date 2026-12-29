@@ -212,14 +212,18 @@ internal sealed class SpriteProfiles
         return true;
     }
 
-    internal enum CropForm { Ordinary, LowHead, Upright, Deep, GroundFruit, Rosette, BeanFrame, HopFrame, GrapeFrame }
+    internal enum CropForm { Ordinary, LowHead, Upright, Deep, GroundFruit, Rosette, BeanFrame, HopFrame, GrapeFrame,
+        Curd, Broccoli, Melon, Pumpkin, Powdermelon, Squash, Slender }
 
     internal static CropForm CropShape(string? seed,bool mature)=>mature?seed switch {
-        "474" or "485" or "BroccoliSeeds"=>CropForm.LowHead,
-        "431" or "481" or "483" or "486" or "487" or "802"=>CropForm.Upright,
-        "433" or "482" or "493" or "745" or "833"=>CropForm.Deep,
-        "479" or "490" or "PowdermelonSeeds"=>CropForm.GroundFruit,
-        "477" or "491" or "SummerSquashSeeds"=>CropForm.Rosette,
+        "474"=>CropForm.Curd, "485"=>CropForm.LowHead, "BroccoliSeeds"=>CropForm.Broccoli,
+        "431" or "481" or "483" or "486" or "487" or "802" or "347" or "425" or "427" or "429"
+            or "453" or "455" or "476" or "478" or "480" or "482" or "489" or "499"
+            or "831" or "833" or "885" or "890"=>CropForm.Upright,
+        "433" or "491" or "492"=>CropForm.Slender,
+        "493" or "745"=>CropForm.Deep,
+        "479"=>CropForm.Melon, "490"=>CropForm.Pumpkin, "PowdermelonSeeds"=>CropForm.Powdermelon,
+        "477"=>CropForm.Rosette, "SummerSquashSeeds"=>CropForm.Squash,
         "473"=>CropForm.BeanFrame, "302"=>CropForm.HopFrame, "301"=>CropForm.GrapeFrame,
         _=>CropForm.Ordinary
     }:CropForm.Ordinary;
@@ -262,7 +266,7 @@ internal sealed class SpriteProfiles
     {
         if(w is <1 or >128 || h is <1 or >128)return null;
         if(!shapes.TryGetValue(id,out var stamp))
-            shapes[id]=stamp=new(left,top,w,h,boulder,crop,wood,(FieldStone.Authored(boulder) || shrub.Authored || forage!=ForageForm.None) && mirrored,shrub,forage);
+            shapes[id]=stamp=new(left,top,w,h,boulder,crop,wood,(crop!=CropForm.Ordinary || FieldStone.Authored(boulder) || shrub.Authored || forage!=ForageForm.None) && mirrored,shrub,forage);
         return stamp;
     }
 
@@ -342,6 +346,9 @@ internal sealed class SpriteProfiles
                         ?GroundTuft.Build(stamp.Shrub.Tuft,s.Width,s.Height,offset.Item1,offset.Item2,pixels,stamp.Mirrored)
                     :stamp.Shrub.Authored
                         ?ShrubGeometry.Build(stamp.Shrub,s.Width,s.Height,pixels,stamp.Mirrored)
+                        :FieldGrowth.Sculpted(stamp.CropProfile)
+                        ?FieldGrowth.Build(s.Width,s.Height,pixels,stamp.CropProfile,stamp.Mirrored,
+                            form=>Foliage(s.Width,s.Height,pixels,s.Kind,Boulder.None,0,0,form))
                         :Foliage(s.Width,s.Height,pixels,s.Kind,stamp.Boulder,offset.Item1,offset.Item2,stamp.CropProfile);
             if(FieldStone.Authored(stamp.Boulder))mesh.Mineral=stamp.Boulder;
             var form=stamp.Forage!=ForageForm.None?ForageArt.Surface(stamp.Forage):
@@ -471,8 +478,9 @@ internal sealed class SpriteProfiles
                         thickness=Min(w*.33f,.55f+Sqrt(radius)*1.75f);
                         break;
                     case CropForm.Upright:
-                        center=-row*.93f;
-                        thickness=Min(2.8f,.4f+Sqrt(radius)*1.25f);
+                    case CropForm.Slender:
+                        center=-row*.985f;
+                        thickness=Min(-row*.44f,(cropForm==CropForm.Slender?.45f:.88f)*(.48f+Sqrt(radius)));
                         break;
                     case CropForm.Deep:
                         center=-row*.61f;
