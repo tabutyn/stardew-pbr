@@ -42,6 +42,7 @@ Use `dotnet run --project tests/Tests.csproj -c Release -- --gpu-check` in a har
 
 | Task | Status | Owner | Branch or PR | Notes |
 | --- | --- | --- | --- | --- |
+| Lock lens and cursor sampling and add rendering switches | In progress | macOS | mac/render-flags from 40a5149 | Shared panel, flat ground projection, GPU sampling, fish visibility and checks. |
 | Verify the shared-texture compositor on Windows and Linux | Open | Windows and Linux | 8bc5d3b | Run `--gpu-check` and `--composite-bench` with the game SDL. Check native SMAPI for GPU composition ready, the 3D tab before Exit, fractional walking shadows and a lit orbit view. Earlier depth-only platform results predate this change. |
 | Reduce dense receiver uploads | Open | — | 8bc5d3b | [Audit](RENDERING.md). Moving the lamp alone uploads no surface data. Moving 96 cutouts still transfers 4.29 MB per frame. Prioritize compact actor rectangles and GPU surface rasterization. |
 | Mature cactus center and sunflower shadow audit | Ready for review | macOS | faf6020 | Round stem, domed top and original outline. All 269,624 opaque contacts matched across 1,176 native poses. Light clears both mirrored arms. 2,964 Release checks passed. The mature sunflower uses one interval per column and fills 32 gaps in the upright frame. |
