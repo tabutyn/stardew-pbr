@@ -213,11 +213,12 @@ internal sealed class SpriteProfiles
     }
 
     internal enum CropForm { Ordinary, LowHead, Upright, Deep, GroundFruit, Rosette, BeanFrame, HopFrame, GrapeFrame,
-        Curd, Broccoli, Melon, Pumpkin, Powdermelon, Squash, Slender }
+        Curd, Broccoli, Melon, Pumpkin, Powdermelon, Squash, Slender, Cactus }
 
     internal static CropForm CropShape(string? seed,bool mature)=>mature?seed switch {
         "474"=>CropForm.Curd, "485"=>CropForm.LowHead, "BroccoliSeeds"=>CropForm.Broccoli,
-        "431" or "481" or "483" or "486" or "487" or "802" or "347" or "425" or "427" or "429"
+        "802"=>CropForm.Cactus,
+        "431" or "481" or "483" or "486" or "487" or "347" or "425" or "427" or "429"
             or "453" or "455" or "476" or "478" or "480" or "482" or "489" or "499"
             or "831" or "833" or "885" or "890"=>CropForm.Upright,
         "433" or "491" or "492"=>CropForm.Slender,
@@ -233,6 +234,7 @@ internal sealed class SpriteProfiles
         public readonly int Left,Top,W,H;
         internal readonly Boulder Boulder;
         internal readonly CropForm CropProfile;
+        internal int CropSway;
         internal readonly FieldWoodForm Wood;
         internal readonly bool Mirrored;
         internal readonly ShrubProfile Shrub;
@@ -329,7 +331,7 @@ internal sealed class SpriteProfiles
     {
         // Share meshes across identical debris, but keep mirrored or
         // recoloured shapes independent. This cache lives for one build.
-        var cache=new Dictionary<(Kind,int,int,Boulder,int,int,CropForm,FieldWoodForm,ShrubProfile,ForageForm,bool,WildTreeProfile,OrchardStyle,(int,int),GroundAccent,string),Structure>();
+        var cache=new Dictionary<(Kind,int,int,Boulder,int,int,CropForm,FieldWoodForm,ShrubProfile,ForageForm,bool,WildTreeProfile,OrchardStyle,(int,int),GroundAccent,FieldGrowth.CactusAxis,string),Structure>();
         for(int id=0;id<proxies.Length;id++)
         {
             var p=proxies[id];var s=p.Art;
@@ -345,8 +347,10 @@ internal sealed class SpriteProfiles
             var offset=stamp.Boulder==Boulder.None && stamp.Wood==FieldWoodForm.None && !stamp.Shrub.NativeGround && stamp.Forage==ForageForm.None
                 ?(0,0):(s.X-stamp.Left,s.Y-stamp.Top);
             var treeOffset=stamp.Tree.Authored || stamp.Orchard.Authored?(s.X-stamp.TreeOrigin.Left,stamp.TreeOrigin.Foot-s.Y-s.Height):default;
+            var cactus=stamp.CropProfile==CropForm.Cactus
+                ?FieldGrowth.CactusAxis.From(stamp,s):default;
             var key=(s.Kind,s.Width,s.Height,stamp.Boulder,offset.Item1,offset.Item2,stamp.CropProfile,
-                stamp.Wood,stamp.Shrub,stamp.Forage,stamp.Mirrored,stamp.Tree,stamp.Orchard,treeOffset,stamp.Accent,Convert.ToBase64String(pixels));
+                stamp.Wood,stamp.Shrub,stamp.Forage,stamp.Mirrored,stamp.Tree,stamp.Orchard,treeOffset,stamp.Accent,cactus,Convert.ToBase64String(pixels));
             if(!cache.TryGetValue(key,out var mesh))
                 cache[key]=mesh=stamp.Tree.Authored
                     ?WildTreeGeometry.Build(stamp.Tree,s.Width,s.Height,treeOffset.Item1,treeOffset.Item2,pixels)
@@ -367,7 +371,7 @@ internal sealed class SpriteProfiles
                         :FieldGrowth.Sculpted(stamp.CropProfile)
                         ?FieldGrowth.Build(s.Width,s.Height,pixels,stamp.CropProfile,stamp.Mirrored,
                             form=>Foliage(s.Width,s.Height,pixels,s.Kind,Boulder.None,0,0,form))
-                        :Foliage(s.Width,s.Height,pixels,s.Kind,stamp.Boulder,offset.Item1,offset.Item2,stamp.CropProfile,stamp.Accent);
+                        :Foliage(s.Width,s.Height,pixels,s.Kind,stamp.Boulder,offset.Item1,offset.Item2,stamp.CropProfile,stamp.Accent,cactus);
             if(FieldStone.Authored(stamp.Boulder))mesh.Mineral=stamp.Boulder;
             var form=stamp.Accent==GroundAccent.Pebble?Form.Stone:
                 stamp.Accent==GroundAccent.Driftwood?Form.Branch:stamp.Forage!=ForageForm.None?ForageArt.Surface(stamp.Forage):
@@ -379,7 +383,8 @@ internal sealed class SpriteProfiles
     // Front and back surfaces have identical art-camera coordinates.
     // Projecting a point along (0,1,1) changes thickness without filling
     // transparent forks, leaf gaps, or the space between separate stems.
-    static Structure Foliage(int w,int h,byte[] pixels,Kind shape,Boulder boulder,int offsetX,int offsetY,CropForm cropForm,GroundAccent accent=default)
+    static Structure Foliage(int w,int h,byte[] pixels,Kind shape,Boulder boulder,int offsetX,int offsetY,CropForm cropForm,GroundAccent accent=default,
+        FieldGrowth.CactusAxis cactus=default)
     {
         if(shape==Kind.Plant && cropForm==CropForm.GroundFruit)
             return FieldGrowth.GroundFruit(w,h,pixels,leaves=>
@@ -576,6 +581,8 @@ internal sealed class SpriteProfiles
             // Shifting Z and Y by the same amount retains the painted view.
             float z=Min(-row+(tree?crownLimit:0),center+thickness*toneFactor);
             float rearZ=Max(0,center-thickness);
+            if(cropForm==CropForm.Cactus)
+                (z,rearZ)=cactus.Section(x,y,h,radius);
             if(accent is GroundAccent.Bush or GroundAccent.Flower)
             {
                 // Put the foremost painted row at the toe and lean the
@@ -656,7 +663,8 @@ internal sealed class SpriteProfiles
         }
         return tree && !twig
             ? new Structure(faces.ToArray(),w,h,Math.Min(h,Math.Max(crownLimit,rootBand)),true,crownLimit,separateShadowParts:shape==Kind.Canopy)
-            : new Structure(faces.ToArray(),w,h,h,brush || crop || trellis || grass);
+            : new Structure(faces.ToArray(),w,h,h,brush || crop || trellis || grass,
+                separateShadowParts:cropForm==CropForm.Cactus){NativeContacts=cropForm==CropForm.Cactus};
     }
 
     // Measure the 16px debris silhouettes against their actual pixel

@@ -404,6 +404,53 @@ internal static class ProfileChecks
               formsMeshes.All(p=>Enumerable.Range(0,14*22).All(i=>p.Mesh!.Hit(i%14,i/14,out _,out _)==Leaf(i%14,i/14))),
             "low heads, vertical stems and deeper foliage volume keep the same painted stencil");
 
+        // Asymmetric arms must not recenter the stem on the trimmed art.
+        var cactus=new uint[16*32];
+        for(int y=3;y<27;y++)
+        for(int x=0;x<16;x++)
+            if(x>=5 && x<=11 && (y>5 || Math.Abs(x-8)<=y-3) ||
+                x<=2 && y is >=11 and <18 || x<6 && y is >=15 and <18 ||
+                x==13 && y==6)cactus[y*16+x]=0xff45833c;
+        var cactusForm=SpriteProfiles.CropShape("802",true);
+        check(cactusForm==SpriteProfiles.CropForm.Cactus &&
+              SpriteProfiles.CropShape("802",false)==SpriteProfiles.CropForm.Ordinary,
+            "only a mature cactus gets the round stem");
+        foreach(bool flip in new[]{false,true})
+        {
+            var plant=PropShape.Make(Kind.Plant,cactus,flip,cactusForm)!;
+            var a=plant.Place(0,0);
+            var body=plant.At(a).Mesh!;
+            int center=(flip?7:8)-a.Left,edge=center+(flip?-3:3);
+            int middle=body.RearDepth-4;
+            check(body.NativeContacts && body.SeparateShadowParts &&
+                body.Underside(center,middle)<.1f && body.Column(center,middle)>17 &&
+                body.Column(center,middle)>body.Column(edge,middle)+1 &&
+                body.BlocksColumn(center,middle-3,8,9) && body.BlocksColumn(center,middle+3,8,9) &&
+                !body.BlocksColumn(edge,middle-3,8,9) && !body.BlocksColumn(edge,middle+3,8,9),
+                $"cactus has a grounded cylinder with a curved shoulder and dome, mirrored {flip}");
+            check(body.Hit(center,10,out float near,out _) && body.Hit(edge,10,out float side,out _) &&
+                near>side+1 && body.Hit(center,15,out float lower,out _) && MathF.Abs(near-lower-5)<.01f,
+                $"cactus sides stay vertical and curve around the trunk, mirrored {flip}");
+            check(Enumerable.Range(0,512).All(i=>
+                body.Hit(i%16-a.Left,i/16-a.Y+a.Height,out _,out _)==
+                (cactus[i/16*16+(flip?15-i%16:i%16)]!=0)),
+                $"cactus preserves the top detail and the gap inside its arm, mirrored {flip}");
+            bool Across(int x,float z)=>plant.Blocks(new Vector3(x+.5f,-10,z),new Vector3(0,14,0));
+            int arm=(flip?14:1)-a.Left;
+            check(!Across(arm,2) && Across(arm,9) && Across(center,2),
+                $"cactus shadows clear the space under the raised arm, mirrored {flip}");
+            foreach(int sway in new[]{-24,24})
+            {
+                var tilted=PropShape.CropPose(false,cactus,flip,cactusForm,sway)!;
+                var art=tilted.Place(-FieldGrowth.Pad,-FieldGrowth.Pad);
+                var mesh=tilted.At(art).Mesh!;
+                int shoulder=center+a.Left-art.Left+Math.Sign(sway)*4;
+                check(mesh.Hit(shoulder,13-art.Y+art.Height,out float tip,out _) && tip>art.Y-14 &&
+                    mesh.Hit(center+a.Left-art.Left,24-art.Y+art.Height,out float baseZ,out _) && baseZ>1,
+                    $"cactus stem follows sway {sway} around the fixed root, mirrored {flip}");
+            }
+        }
+
         var fruitArt=new uint[16*32];
         for(int y=4;y<31;y++)
         for(int x=1;x<15;x++)

@@ -11,6 +11,46 @@ internal static class FieldGrowth
     internal const int Pad=10;
     internal static int Sway(float angle)=>(int)MathF.Round(Math.Clamp(angle,-.375f,.375f)*64);
 
+    // The two arms make the painted bounds asymmetric. Track the seven
+    // pixel stem at x=8.5 in the untrimmed frame, including the walk sway
+    // about (8,24) and the final horizontal flip in PropShape.CropPose.
+    internal readonly record struct CactusAxis(float Center,float Slope)
+    {
+        internal static CactusAxis From(SpriteProfiles.Stamp stamp,Sprite s)
+        {
+            float angle=stamp.CropSway/64f,slope=MathF.Tan(angle);
+            float cx=stamp.Left+stamp.W*.5f+(stamp.Mirrored?-.5f:.5f)/MathF.Cos(angle);
+            float pivot=stamp.Top+stamp.H*.5f+8;
+            return new(cx-s.X+(pivot-s.Y)*slope,slope);
+        }
+
+        // Intersect the art ray with a vertical cylinder and its spherical
+        // cap. Both sides share the original cutout, so the flower, spines
+        // and arms keep their own thin relief outside the round core.
+        internal (float Front,float Back) Section(int x,int y,int height,float edge)
+        {
+            const float r=3.5f;
+            float u=x-(Center-y*Slope);
+            float half=MathF.Sqrt(MathF.Max(0,r*r-u*u));
+            float middle=height-y-r;
+            // The flower extends beyond the green crown on the ripe frame.
+            float shoulder=MathF.Min(height,23)-r-MathF.Sqrt(2)*r;
+            float above=middle-shoulder;
+            float near=half,far=-half;
+            if(above > -half)
+            {
+                // t is measured from the stem axis along Y. The same step
+                // advances Z, so the cap satisfies t² + (above+t)² = half².
+                float root=MathF.Sqrt(MathF.Max(0,2*half*half-above*above));
+                near=(root-above)*.5f;
+                if(above>half)far=(-root-above)*.5f;
+            }
+            float center=middle+(near+far)*.5f;
+            float depth=MathF.Max((near-far)*.5f,MathF.Min(1.35f,.38f+.42f*edge));
+            return (MathF.Max(0,center+depth),MathF.Max(0,center-depth));
+        }
+    }
+
     internal static bool Sculpted(CropForm form)=>form is CropForm.Curd or CropForm.Broccoli
         or CropForm.Melon or CropForm.Pumpkin or CropForm.Powdermelon or CropForm.Squash or CropForm.GrapeFrame;
 
