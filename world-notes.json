@@ -1190,9 +1190,10 @@
     "ModelY": 0.67041016,
     "ModelZ": 13.25816,
     "UpdatedUtc": "2026-12-28T17:15:24.172597Z",
-    "Resolved": false,
-    "Resolution": "",
-    "ResolutionCommit": ""
+    "Resolved": true,
+    "Resolution": "Both rear and front trunk tips now follow the bottom of the painted roots down to the terrain. The orbit mesh uses the same foot as picking.",
+    "ResolutionCommit": "6c3283c34f7cc6f7815e59910ed09078807d09e2",
+    "ResolvedUtc": "2026-12-29T05:23:15Z"
   },
   {
     "Id": "43009f06c9a94e5b853e3104cebc5a6d",
@@ -1227,9 +1228,10 @@
     "ModelY": 0.9834442,
     "ModelZ": 12.926466,
     "UpdatedUtc": "2026-12-28T17:16:21.570408Z",
-    "Resolved": false,
-    "Resolution": "",
-    "ResolutionCommit": ""
+    "Resolved": true,
+    "Resolution": "Both rear and front trunk tips now follow the bottom of the painted roots down to the terrain. The orbit mesh uses the same foot as picking.",
+    "ResolutionCommit": "6c3283c34f7cc6f7815e59910ed09078807d09e2",
+    "ResolvedUtc": "2026-12-29T05:23:15Z"
   },
   {
     "Id": "86a378f7ec8d456192163e3ab64a4789",
@@ -6968,9 +6970,10 @@
     "ModelY": 0,
     "ModelZ": 11.5,
     "UpdatedUtc": "2026-12-28T17:19:25.342804Z",
-    "Resolved": false,
-    "Resolution": "",
-    "ResolutionCommit": ""
+    "Resolved": true,
+    "Resolution": "Both rear and front trunk tips now follow the bottom of the painted roots down to the terrain. The orbit mesh uses the same foot as picking.",
+    "ResolutionCommit": "6c3283c34f7cc6f7815e59910ed09078807d09e2",
+    "ResolvedUtc": "2026-12-29T05:23:15Z"
   },
   {
     "Id": "6e0d20de78d14bb698136cc198413861",
@@ -6981,9 +6984,10 @@
     "Z": 69,
     "Text": "cylinder should be  abit taller to match",
     "UpdatedUtc": "2026-12-28T17:23:17.562885Z",
-    "Resolved": false,
-    "Resolution": "",
-    "ResolutionCommit": ""
+    "Resolved": true,
+    "Resolution": "Raise the short damaged post to meet the upper rail.",
+    "ResolutionCommit": "6c3283c34f7cc6f7815e59910ed09078807d09e2",
+    "ResolvedUtc": "2026-12-29T05:23:15Z"
   },
   {
     "Id": "536b3e598fee44c7a90b8736def6396e",
@@ -7067,9 +7071,10 @@
     "Z": 70.263664,
     "Text": "throughout these trunk tips need to be projected onto the ground",
     "UpdatedUtc": "2026-12-28T17:26:38.273322Z",
-    "Resolved": false,
-    "Resolution": "",
-    "ResolutionCommit": ""
+    "Resolved": true,
+    "Resolution": "Both rear and front trunk tips now follow the bottom of the painted roots down to the terrain. The orbit mesh uses the same foot as picking.",
+    "ResolutionCommit": "6c3283c34f7cc6f7815e59910ed09078807d09e2",
+    "ResolvedUtc": "2026-12-29T05:23:15Z"
   },
   {
     "Id": "8583b9231fdd422e92443d8d7d176734",
@@ -7165,9 +7170,10 @@
     "Z": 131.25,
     "Text": "This fence needs vertical cylinder",
     "UpdatedUtc": "2026-12-28T17:43:25.10497Z",
-    "Resolved": false,
-    "Resolution": "",
-    "ResolutionCommit": ""
+    "Resolved": true,
+    "Resolution": "Use the paired round wood posts and two rails on these map fence runs, including the separated upper and lower post tiles.",
+    "ResolutionCommit": "6c3283c34f7cc6f7815e59910ed09078807d09e2",
+    "ResolvedUtc": "2026-12-29T05:23:15Z"
   },
   {
     "Id": "0ee76f376d3e44439f1db8106ec5a2f0",
@@ -7234,9 +7240,10 @@
     "Z": 124.61421,
     "Text": "The base of this tree is built out of something weird",
     "UpdatedUtc": "2026-12-28T17:46:02.423692Z",
-    "Resolved": false,
-    "Resolution": "",
-    "ResolutionCommit": ""
+    "Resolved": true,
+    "Resolution": "Join the native tree crown, trunk and base across map layers, including partially covered trunk cells, before fitting one silhouette.",
+    "ResolutionCommit": "6c3283c34f7cc6f7815e59910ed09078807d09e2",
+    "ResolvedUtc": "2026-12-29T05:23:15Z"
   },
   {
     "Id": "a3fd9bf594b6433898f61ae61d7e620c",
@@ -7247,9 +7254,10 @@
     "Z": 126.07315,
     "Text": "base of trunk is detached from top of trunk",
     "UpdatedUtc": "2026-12-28T17:46:21.690385Z",
-    "Resolved": false,
-    "Resolution": "",
-    "ResolutionCommit": ""
+    "Resolved": true,
+    "Resolution": "Join the native tree crown, trunk and base across map layers, including partially covered trunk cells, before fitting one silhouette.",
+    "ResolutionCommit": "6c3283c34f7cc6f7815e59910ed09078807d09e2",
+    "ResolvedUtc": "2026-12-29T05:23:15Z"
   },
   {
     "Id": "f1569c299c6b4a36ae3e72ba2a8d3057",
@@ -7260,9 +7268,10 @@
     "Z": 126.052124,
     "Text": "base detatched from top",
     "UpdatedUtc": "2026-12-28T17:46:39.356688Z",
-    "Resolved": false,
-    "Resolution": "",
-    "ResolutionCommit": ""
+    "Resolved": true,
+    "Resolution": "Join the native tree crown, trunk and base across map layers, including partially covered trunk cells, before fitting one silhouette.",
+    "ResolutionCommit": "6c3283c34f7cc6f7815e59910ed09078807d09e2",
+    "ResolvedUtc": "2026-12-29T05:23:15Z"
   },
   {
     "Id": "57338f4e947c4bf8a085268fdf273499",
@@ -7273,9 +7282,10 @@
     "Z": 68.625,
     "Text": "base of column not attatched to top of column",
     "UpdatedUtc": "2026-12-28T17:47:05.189412Z",
-    "Resolved": false,
-    "Resolution": "",
-    "ResolutionCommit": ""
+    "Resolved": true,
+    "Resolution": "Use the paired round wood posts and two rails on these map fence runs, including the separated upper and lower post tiles.",
+    "ResolutionCommit": "6c3283c34f7cc6f7815e59910ed09078807d09e2",
+    "ResolvedUtc": "2026-12-29T05:23:15Z"
   },
   {
     "Id": "99490c9e736241e79a60af85adc98b74",
@@ -7286,9 +7296,10 @@
     "Z": 78.09166,
     "Text": "the fences here need cylinders",
     "UpdatedUtc": "2026-12-28T17:47:37.17039Z",
-    "Resolved": false,
-    "Resolution": "",
-    "ResolutionCommit": ""
+    "Resolved": true,
+    "Resolution": "Use the paired round wood posts and two rails on these map fence runs, including the separated upper and lower post tiles.",
+    "ResolutionCommit": "6c3283c34f7cc6f7815e59910ed09078807d09e2",
+    "ResolvedUtc": "2026-12-29T05:23:15Z"
   },
   {
     "Id": "7fd27236ae114a549361e8186f76a2f1",
@@ -7299,9 +7310,10 @@
     "Z": 79.50624,
     "Text": "three columns here with horizontal connectors",
     "UpdatedUtc": "2026-12-28T17:48:11.070268Z",
-    "Resolved": false,
-    "Resolution": "",
-    "ResolutionCommit": ""
+    "Resolved": true,
+    "Resolution": "Use the paired round wood posts and two rails on these map fence runs, including the separated upper and lower post tiles.",
+    "ResolutionCommit": "6c3283c34f7cc6f7815e59910ed09078807d09e2",
+    "ResolvedUtc": "2026-12-29T05:23:15Z"
   },
   {
     "Id": "c8598b25969e4112838b3af4f5df44ee",
@@ -7312,9 +7324,10 @@
     "Z": 68.17316,
     "Text": "top of this column is detached from base",
     "UpdatedUtc": "2026-12-28T17:48:29.520669Z",
-    "Resolved": false,
-    "Resolution": "",
-    "ResolutionCommit": ""
+    "Resolved": true,
+    "Resolution": "Use the paired round wood posts and two rails on these map fence runs, including the separated upper and lower post tiles.",
+    "ResolutionCommit": "6c3283c34f7cc6f7815e59910ed09078807d09e2",
+    "ResolvedUtc": "2026-12-29T05:23:15Z"
   },
   {
     "Id": "86bd1f9c5bee4778960b1e117c897cde",
@@ -7330,9 +7343,10 @@
       "Layer": "Buildings"
     },
     "UpdatedUtc": "2026-12-28T17:48:48.690378Z",
-    "Resolved": false,
-    "Resolution": "",
-    "ResolutionCommit": ""
+    "Resolved": true,
+    "Resolution": "Use the paired round wood posts and two rails on these map fence runs, including the separated upper and lower post tiles.",
+    "ResolutionCommit": "6c3283c34f7cc6f7815e59910ed09078807d09e2",
+    "ResolvedUtc": "2026-12-29T05:23:15Z"
   },
   {
     "Id": "e569ea374a3e49af9d483c5f085d7883",
@@ -7348,9 +7362,10 @@
       "Layer": "Buildings"
     },
     "UpdatedUtc": "2026-12-28T17:49:00.256126Z",
-    "Resolved": false,
-    "Resolution": "",
-    "ResolutionCommit": ""
+    "Resolved": true,
+    "Resolution": "Use the paired round wood posts and two rails on these map fence runs, including the separated upper and lower post tiles.",
+    "ResolutionCommit": "6c3283c34f7cc6f7815e59910ed09078807d09e2",
+    "ResolvedUtc": "2026-12-29T05:23:15Z"
   },
   {
     "Id": "d612a3a3553c4979ab3bfb3d648102a9",
@@ -7361,9 +7376,10 @@
     "Z": 72.46254,
     "Text": "all colums left and right of here should have a colum and two horizontal members",
     "UpdatedUtc": "2026-12-28T17:49:23.989113Z",
-    "Resolved": false,
-    "Resolution": "",
-    "ResolutionCommit": ""
+    "Resolved": true,
+    "Resolution": "Use the paired round wood posts and two rails on these map fence runs, including the separated upper and lower post tiles.",
+    "ResolutionCommit": "6c3283c34f7cc6f7815e59910ed09078807d09e2",
+    "ResolvedUtc": "2026-12-29T05:23:15Z"
   },
   {
     "Id": "c7cfdd4c5b8e4da185d02c8b154af8f7",
@@ -7379,9 +7395,10 @@
       "Layer": "Buildings"
     },
     "UpdatedUtc": "2026-12-28T17:49:38.021485Z",
-    "Resolved": false,
-    "Resolution": "",
-    "ResolutionCommit": ""
+    "Resolved": true,
+    "Resolution": "Use the paired round wood posts and two rails on these map fence runs, including the separated upper and lower post tiles.",
+    "ResolutionCommit": "6c3283c34f7cc6f7815e59910ed09078807d09e2",
+    "ResolvedUtc": "2026-12-29T05:23:15Z"
   },
   {
     "Id": "33351c4e4aa6437dbb315b82b600e340",
@@ -7392,9 +7409,10 @@
     "Z": 24.02997,
     "Text": "left of here most column post and 2 horziontal members",
     "UpdatedUtc": "2026-12-28T17:50:00.955705Z",
-    "Resolved": false,
-    "Resolution": "",
-    "ResolutionCommit": ""
+    "Resolved": true,
+    "Resolution": "Use the paired round wood posts and two rails on these map fence runs, including the separated upper and lower post tiles.",
+    "ResolutionCommit": "6c3283c34f7cc6f7815e59910ed09078807d09e2",
+    "ResolvedUtc": "2026-12-29T05:23:15Z"
   },
   {
     "Id": "7bdadd3fe41d4addbb25855aa1feedc5",
@@ -7405,9 +7423,10 @@
     "Z": 23.98769,
     "Text": "more columns here and right",
     "UpdatedUtc": "2026-12-28T17:50:10.387947Z",
-    "Resolved": false,
-    "Resolution": "",
-    "ResolutionCommit": ""
+    "Resolved": true,
+    "Resolution": "Use the paired round wood posts and two rails on these map fence runs, including the separated upper and lower post tiles.",
+    "ResolutionCommit": "6c3283c34f7cc6f7815e59910ed09078807d09e2",
+    "ResolvedUtc": "2026-12-29T05:23:15Z"
   },
   {
     "Id": "dbe411f995034246b596b02bccfe0116",
@@ -7611,9 +7630,10 @@
     "Z": 70.01072,
     "Text": "all think pink trees in this area are broken",
     "UpdatedUtc": "2026-12-28T17:57:24.323652Z",
-    "Resolved": false,
-    "Resolution": "",
-    "ResolutionCommit": ""
+    "Resolved": true,
+    "Resolution": "Group the native pink island tree and radish canopy pieces with their own stems and bases across tile layers.",
+    "ResolutionCommit": "6c3283c34f7cc6f7815e59910ed09078807d09e2",
+    "ResolvedUtc": "2026-12-29T05:23:15Z"
   },
   {
     "Id": "cc4d2d1dcad44d7e8df384108e5f64a0",
@@ -7624,9 +7644,10 @@
     "Z": 71.19926,
     "Text": "all the fences need better cylinders",
     "UpdatedUtc": "2026-12-28T17:57:38.890333Z",
-    "Resolved": false,
-    "Resolution": "",
-    "ResolutionCommit": ""
+    "Resolved": true,
+    "Resolution": "Use the paired round wood posts and two rails on these map fence runs, including the separated upper and lower post tiles.",
+    "ResolutionCommit": "6c3283c34f7cc6f7815e59910ed09078807d09e2",
+    "ResolvedUtc": "2026-12-29T05:23:15Z"
   },
   {
     "Id": "1267347059114b2cb801d21fd4fc4ab9",
@@ -7692,9 +7713,10 @@
     "Z": 69.23348,
     "Text": "base and top are detached",
     "UpdatedUtc": "2026-12-28T18:04:08.173868Z",
-    "Resolved": false,
-    "Resolution": "",
-    "ResolutionCommit": ""
+    "Resolved": true,
+    "Resolution": "Group the native pink island tree and radish canopy pieces with their own stems and bases across tile layers.",
+    "ResolutionCommit": "6c3283c34f7cc6f7815e59910ed09078807d09e2",
+    "ResolvedUtc": "2026-12-29T05:23:15Z"
   },
   {
     "Id": "75409339dca0469080d3f3578bc81ae9",
@@ -7723,9 +7745,10 @@
     "Z": 69.433754,
     "Text": "top not attached to bottom",
     "UpdatedUtc": "2026-12-28T18:05:19.25731Z",
-    "Resolved": false,
-    "Resolution": "",
-    "ResolutionCommit": ""
+    "Resolved": true,
+    "Resolution": "Join the native tree crown, trunk and base across map layers, including partially covered trunk cells, before fitting one silhouette.",
+    "ResolutionCommit": "6c3283c34f7cc6f7815e59910ed09078807d09e2",
+    "ResolvedUtc": "2026-12-29T05:23:15Z"
   },
   {
     "Id": "bb9b4af832384a0a888408887359f187",
@@ -7805,9 +7828,10 @@
     "Z": 70.46697,
     "Text": "this giant radish and left tress also broken",
     "UpdatedUtc": "2026-12-28T18:08:10.640802Z",
-    "Resolved": false,
-    "Resolution": "",
-    "ResolutionCommit": ""
+    "Resolved": true,
+    "Resolution": "Group the native pink island tree and radish canopy pieces with their own stems and bases across tile layers.",
+    "ResolutionCommit": "6c3283c34f7cc6f7815e59910ed09078807d09e2",
+    "ResolvedUtc": "2026-12-29T05:23:15Z"
   },
   {
     "Id": "8871efe6501c4a86b9497d0f4d36828a",
@@ -7932,9 +7956,10 @@
     "Z": 59.487793,
     "Text": "everything in this area is vertical sprite but the trees should be build individually for convincing lighting and shadows",
     "UpdatedUtc": "2026-12-28T18:14:53.606966Z",
-    "Resolved": false,
-    "Resolution": "",
-    "ResolutionCommit": ""
+    "Resolved": true,
+    "Resolution": "Give the native island palms separate connected crowns and trunks. Anchor the wall palms at the terrain next to the roots.",
+    "ResolutionCommit": "6c3283c34f7cc6f7815e59910ed09078807d09e2",
+    "ResolvedUtc": "2026-12-29T05:23:15Z"
   },
   {
     "Id": "e4f31b1e86874cef9702404fbebc3943",
@@ -7945,9 +7970,10 @@
     "Z": 13.482092,
     "Text": "this palm tree should be built with sprites connecteing and coming out of wall",
     "UpdatedUtc": "2026-12-28T18:15:31.406507Z",
-    "Resolved": false,
-    "Resolution": "",
-    "ResolutionCommit": ""
+    "Resolved": true,
+    "Resolution": "Give the native island palms separate connected crowns and trunks. Anchor the wall palms at the terrain next to the roots.",
+    "ResolutionCommit": "6c3283c34f7cc6f7815e59910ed09078807d09e2",
+    "ResolvedUtc": "2026-12-29T05:23:15Z"
   },
   {
     "Id": "ab2ebe2f74b14c4880fb72e76d9493bb",
@@ -7989,9 +8015,10 @@
     "Z": 21.6833,
     "Text": "like right tree comes out of wall",
     "UpdatedUtc": "2026-12-28T18:16:26.261916Z",
-    "Resolved": false,
-    "Resolution": "",
-    "ResolutionCommit": ""
+    "Resolved": true,
+    "Resolution": "Give the native island palms separate connected crowns and trunks. Anchor the wall palms at the terrain next to the roots.",
+    "ResolutionCommit": "6c3283c34f7cc6f7815e59910ed09078807d09e2",
+    "ResolvedUtc": "2026-12-29T05:23:15Z"
   },
   {
     "Id": "ae30315e731946788514f8c70141e712",
@@ -8118,9 +8145,10 @@
     "ModelY": -1.6319885,
     "ModelZ": 7.994972,
     "UpdatedUtc": "2026-12-28T19:06:54.722859Z",
-    "Resolved": false,
-    "Resolution": "",
-    "ResolutionCommit": ""
+    "Resolved": true,
+    "Resolution": "Both rear and front trunk tips now follow the bottom of the painted roots down to the terrain. The orbit mesh uses the same foot as picking.",
+    "ResolutionCommit": "6c3283c34f7cc6f7815e59910ed09078807d09e2",
+    "ResolvedUtc": "2026-12-29T05:23:15Z"
   },
   {
     "Id": "445de9e039264682a29c76626355238e",
@@ -8170,9 +8198,10 @@
     "Z": 71.629486,
     "Text": "these trunk tips need to be projects back onto the ground",
     "UpdatedUtc": "2026-12-28T19:09:23.005217Z",
-    "Resolved": false,
-    "Resolution": "",
-    "ResolutionCommit": ""
+    "Resolved": true,
+    "Resolution": "Both rear and front trunk tips now follow the bottom of the painted roots down to the terrain. The orbit mesh uses the same foot as picking.",
+    "ResolutionCommit": "6c3283c34f7cc6f7815e59910ed09078807d09e2",
+    "ResolvedUtc": "2026-12-29T05:23:15Z"
   },
   {
     "Id": "807183cb5ecd411eae97fcab59cb0975",
@@ -9031,9 +9060,10 @@
     "ModelY": 0.13546753,
     "ModelZ": 13.6354685,
     "UpdatedUtc": "2026-12-28T21:15:50.113077Z",
-    "Resolved": false,
-    "Resolution": "",
-    "ResolutionCommit": ""
+    "Resolved": true,
+    "Resolution": "Both rear and front trunk tips now follow the bottom of the painted roots down to the terrain. The orbit mesh uses the same foot as picking.",
+    "ResolutionCommit": "6c3283c34f7cc6f7815e59910ed09078807d09e2",
+    "ResolvedUtc": "2026-12-29T05:23:15Z"
   },
   {
     "Id": "ba36907ecf994bce8dead3e43432446c",
@@ -9050,9 +9080,10 @@
     "ModelY": 1.7530975,
     "ModelZ": 13.253104,
     "UpdatedUtc": "2026-12-28T21:16:21.863002Z",
-    "Resolved": false,
-    "Resolution": "",
-    "ResolutionCommit": ""
+    "Resolved": true,
+    "Resolution": "Both rear and front trunk tips now follow the bottom of the painted roots down to the terrain. The orbit mesh uses the same foot as picking.",
+    "ResolutionCommit": "6c3283c34f7cc6f7815e59910ed09078807d09e2",
+    "ResolvedUtc": "2026-12-29T05:23:15Z"
   },
   {
     "Id": "73ca8e612695480fab0a5ee67eedcf21",
@@ -9069,9 +9100,10 @@
     "ModelY": 0.4692688,
     "ModelZ": 12.969276,
     "UpdatedUtc": "2026-12-28T21:17:23.230318Z",
-    "Resolved": false,
-    "Resolution": "",
-    "ResolutionCommit": ""
+    "Resolved": true,
+    "Resolution": "Both rear and front trunk tips now follow the bottom of the painted roots down to the terrain. The orbit mesh uses the same foot as picking.",
+    "ResolutionCommit": "6c3283c34f7cc6f7815e59910ed09078807d09e2",
+    "ResolvedUtc": "2026-12-29T05:23:15Z"
   },
   {
     "Id": "155b3107aa764c1baef3741bf64664a4",
@@ -9088,9 +9120,10 @@
     "ModelY": 2.7844696,
     "ModelZ": 25.28447,
     "UpdatedUtc": "2026-12-28T21:19:09.696746Z",
-    "Resolved": false,
-    "Resolution": "",
-    "ResolutionCommit": ""
+    "Resolved": true,
+    "Resolution": "The young red mushroom has a shallow rounded dome.",
+    "ResolutionCommit": "6c3283c34f7cc6f7815e59910ed09078807d09e2",
+    "ResolvedUtc": "2026-12-29T05:23:15Z"
   },
   {
     "Id": "343567c1ed3f40eea593bdb249c8a72d",
@@ -9107,9 +9140,10 @@
     "ModelY": 6.086609,
     "ModelZ": 81.5866,
     "UpdatedUtc": "2026-12-28T21:19:22.330033Z",
-    "Resolved": false,
-    "Resolution": "",
-    "ResolutionCommit": ""
+    "Resolved": true,
+    "Resolution": "Build the mushroom crown around a raised central dome.",
+    "ResolutionCommit": "6c3283c34f7cc6f7815e59910ed09078807d09e2",
+    "ResolvedUtc": "2026-12-29T05:23:15Z"
   },
   {
     "Id": "55717bb1b8f843418f4a483d19c30703",
@@ -9126,9 +9160,10 @@
     "ModelY": -0.030731201,
     "ModelZ": 12.469276,
     "UpdatedUtc": "2026-12-28T21:20:03.663528Z",
-    "Resolved": false,
-    "Resolution": "",
-    "ResolutionCommit": ""
+    "Resolved": true,
+    "Resolution": "Both rear and front trunk tips now follow the bottom of the painted roots down to the terrain. The orbit mesh uses the same foot as picking.",
+    "ResolutionCommit": "6c3283c34f7cc6f7815e59910ed09078807d09e2",
+    "ResolvedUtc": "2026-12-29T05:23:15Z"
   },
   {
     "Id": "ed6c2dda1dca4ef18ff049583cbbdbcb",
@@ -9145,9 +9180,10 @@
     "ModelY": 1.4350586,
     "ModelZ": 24.935059,
     "UpdatedUtc": "2026-12-28T21:20:38.647068Z",
-    "Resolved": false,
-    "Resolution": "",
-    "ResolutionCommit": ""
+    "Resolved": true,
+    "Resolution": "Two blades extend to each side with a fifth behind them.",
+    "ResolutionCommit": "6c3283c34f7cc6f7815e59910ed09078807d09e2",
+    "ResolvedUtc": "2026-12-29T05:23:15Z"
   },
   {
     "Id": "204f992f56ea4f37bdde0622f90e6887",
@@ -9164,9 +9200,10 @@
     "ModelY": 0,
     "ModelZ": 9.5,
     "UpdatedUtc": "2026-12-28T21:21:20.263817Z",
-    "Resolved": false,
-    "Resolution": "",
-    "ResolutionCommit": ""
+    "Resolved": true,
+    "Resolution": "Both rear and front trunk tips now follow the bottom of the painted roots down to the terrain. The orbit mesh uses the same foot as picking.",
+    "ResolutionCommit": "6c3283c34f7cc6f7815e59910ed09078807d09e2",
+    "ResolvedUtc": "2026-12-29T05:23:15Z"
   },
   {
     "Id": "117a91f1489643619fff9d395d4c7fec",
@@ -9183,9 +9220,10 @@
     "ModelY": 11.472687,
     "ModelZ": 42.972683,
     "UpdatedUtc": "2026-12-28T21:21:59.347439Z",
-    "Resolved": false,
-    "Resolution": "",
-    "ResolutionCommit": ""
+    "Resolved": true,
+    "Resolution": "The orchard mesh now follows the measured canopy and root outline through rotations and shadows.",
+    "ResolutionCommit": "6c3283c34f7cc6f7815e59910ed09078807d09e2",
+    "ResolvedUtc": "2026-12-29T05:23:15Z"
   },
   {
     "Id": "a1be4f1667904751884f041235859f03",
@@ -9202,9 +9240,10 @@
     "ModelY": 4.659256,
     "ModelZ": 59.159252,
     "UpdatedUtc": "2026-12-28T21:22:13.964026Z",
-    "Resolved": false,
-    "Resolution": "",
-    "ResolutionCommit": ""
+    "Resolved": true,
+    "Resolution": "The orchard mesh now follows the measured canopy and root outline through rotations and shadows.",
+    "ResolutionCommit": "6c3283c34f7cc6f7815e59910ed09078807d09e2",
+    "ResolvedUtc": "2026-12-29T05:23:15Z"
   },
   {
     "Id": "d6f66f6b1c424dceb019945d16d3962b",
@@ -9221,9 +9260,10 @@
     "ModelY": 4.1153717,
     "ModelZ": 54.61537,
     "UpdatedUtc": "2026-12-28T21:22:30.197309Z",
-    "Resolved": false,
-    "Resolution": "",
-    "ResolutionCommit": ""
+    "Resolved": true,
+    "Resolution": "The orchard mesh now follows the measured canopy and root outline through rotations and shadows.",
+    "ResolutionCommit": "6c3283c34f7cc6f7815e59910ed09078807d09e2",
+    "ResolvedUtc": "2026-12-29T05:23:15Z"
   },
   {
     "Id": "f322012bebb54815ba4d0a8919a90fc1",
@@ -9240,9 +9280,10 @@
     "ModelY": 0.023117065,
     "ModelZ": 18.523119,
     "UpdatedUtc": "2026-12-28T21:22:47.347294Z",
-    "Resolved": false,
-    "Resolution": "",
-    "ResolutionCommit": ""
+    "Resolved": true,
+    "Resolution": "The orchard mesh now follows the measured canopy and root outline through rotations and shadows.",
+    "ResolutionCommit": "6c3283c34f7cc6f7815e59910ed09078807d09e2",
+    "ResolvedUtc": "2026-12-29T05:23:15Z"
   },
   {
     "Id": "40d1643537d842a486cc4a771e751b22",
@@ -9259,9 +9300,10 @@
     "ModelY": -4.337738,
     "ModelZ": 50.162262,
     "UpdatedUtc": "2026-12-28T21:23:06.897434Z",
-    "Resolved": false,
-    "Resolution": "",
-    "ResolutionCommit": ""
+    "Resolved": true,
+    "Resolution": "The orchard mesh now follows the measured canopy and root outline through rotations and shadows.",
+    "ResolutionCommit": "6c3283c34f7cc6f7815e59910ed09078807d09e2",
+    "ResolvedUtc": "2026-12-29T05:23:15Z"
   },
   {
     "Id": "5d99e8a1dc9445f082d93423260c3243",
@@ -9278,9 +9320,10 @@
     "ModelY": 4.7535706,
     "ModelZ": 57.253567,
     "UpdatedUtc": "2026-12-28T21:23:15.83052Z",
-    "Resolved": false,
-    "Resolution": "",
-    "ResolutionCommit": ""
+    "Resolved": true,
+    "Resolution": "The orchard mesh now follows the measured canopy and root outline through rotations and shadows.",
+    "ResolutionCommit": "6c3283c34f7cc6f7815e59910ed09078807d09e2",
+    "ResolvedUtc": "2026-12-29T05:23:15Z"
   },
   {
     "Id": "8325a78e9a014698b61ae36834cfdbc9",
