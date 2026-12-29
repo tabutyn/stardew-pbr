@@ -62,7 +62,7 @@ internal sealed partial class Terrain
                     whole=false;
                     continue;
                 }
-                if(asset==null)
+                if(asset==null && placement.Transition==null)
                 {
                     if(grade)
                     {
@@ -75,7 +75,7 @@ internal sealed partial class Terrain
                 }
                 if(falls)distance[i]=0;
                 var c=placement.Cell(x-left,y-top);
-                SetHilltopCell(x,y,new(c.A+z,c.B+z,c.C+z,c.D+z),true);
+                SetHilltopCell(x,y,new(c.A+z,c.B+z,c.C+z,c.D+z),asset!=null);
             }
             if(!whole || grade)continue;
             float offset=z;
@@ -89,7 +89,7 @@ internal sealed partial class Terrain
             {
                 instanced[top/16*columns+left/16]=true;
                 var origin=new Vector3(left,top+offset,offset);
-                Instances.Add(new(asset,asset.Body,origin));
+                Instances.Add(new(asset,placement.Transition??asset.Body,origin));
                 if(asset.Turn)
                 {
                     Instances.Add(new(asset,placement.West??asset.West!,origin));

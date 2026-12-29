@@ -129,7 +129,7 @@ internal sealed partial class SpriteTile
         if(Front)Contacts=new(this);
     }
 
-    static Piece Bake(BankCell[] samples,int origin,int stride,int left,int right)
+    static Piece Bake(BankCell[] samples,int origin,int stride,int left,int right,bool retain=false)
     {
         var builder=new MeshBuilder();
         var faces=new List<Panel>();
@@ -164,7 +164,7 @@ internal sealed partial class SpriteTile
                 return next.A==a && next.B==a+(c.B-c.A) && next.D==a+(c.D-c.A) && next.C==next.B+(c.D-c.A);
             }
         }
-        return new(builder.Finish(),faces.ToArray(),stride==16?null:samples);
+        return new(builder.Finish(),faces.ToArray(),stride==16 && !retain?null:samples);
         static Vector3 P(int u,int v,float z)=>new(u,v+z,z);
     }
 

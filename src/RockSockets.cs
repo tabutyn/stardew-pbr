@@ -70,7 +70,7 @@ internal sealed partial class SpriteTile
             this.panels=panels;
             this.strip=strip;
         }
-        internal BankCell Cell(int u,int v)=>strip![v*Inset+u%Inset];
+        internal BankCell Cell(int u,int v)=>strip!.Length==256?strip[v*16+u]:strip[v*Inset+u%Inset];
     }
 
     // Every turn has a fixed middle and two separate end pieces.
@@ -139,12 +139,12 @@ internal sealed partial class SpriteLandscape
                     if(a.Z!=b.Z || a.Asset.ShelfDirection==1 || b.Asset.ShelfDirection==-1)continue;
                     float gap=left.East.Gap(right.West,0,covered);
                     if(gap==0 || gap>16)continue;
-                    if(a.Asset.Turn)a=a with {East=a.Asset.Connect(true,right.West)};
-                    else b=b with {West=b.Asset.Connect(false,left.East)};
+                    if(a.Asset.Turn && !stairSides.Contains(i))a=a with {East=a.Asset.Connect(true,right.West)};
+                    else if(b.Asset.Turn && !stairSides.Contains(i+1))b=b with {West=b.Asset.Connect(false,left.East)};
                 }
-                else if(a.Asset?.Turn==true && b.Asset==null)
+                else if(a.Asset?.Turn==true && b.Asset==null && !stairSides.Contains(i))
                     a=a with {East=End(a,i+1,true,covered)};
-                else if(b.Asset?.Turn==true && a.Asset==null)
+                else if(b.Asset?.Turn==true && a.Asset==null && !stairSides.Contains(i+1))
                     b=b with {West=End(b,i,false,covered)};
             }
 

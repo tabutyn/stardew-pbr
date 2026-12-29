@@ -82,10 +82,82 @@ internal static class SpriteWorldChecks
             assets.Any(m=>ReferenceEquals(m.Model,SpriteTile.Get(new(Rock,175)).Model)),
             "dry Back tiles retain a reusable floor mesh");
         Projection(scene,check);
+        RigidTerraces(check);
         Returns(check);
         WholeLibrary(check);
         TrailBend(check);
         RockJoins(check);
+    }
+
+    static void RigidTerraces(Action<bool,string> check)
+    {
+        // A path goes around the end of the upper wall. One side of
+        // the lower flight borders that path, the other the middle field.
+        // Mirror the entire layout to exercise both orientations.
+        foreach(bool mirror in new[]{false,true})
+        {
+            const int w=20,h=31;
+            int X(int x)=>mirror?w-1-x:x;
+            int rise=SpriteTile.Rise;
+            var b=new TerrainSpriteMap.Builder(w,h,true);
+            for(int x=0;x<w;x++)
+            {
+                for(int y=0;y<h;y++)b.Add(x,y,new(Rock,"Back",175,TerrainRole.Ground));
+                void Course(int y)
+                {
+                    for(int row=0;row<4;row++)
+                        b.Add(X(x),y+row,new(Rock,"Buildings",467+25*row,TerrainRole.Ground));
+                }
+                if(x>=5)Course(3);
+                if(x<4 || x>=8)Course(24);
+            }
+            for(int y=3;y<=27;y++)
+            {
+                b.Add(X(4),y,new(Rock,"Buildings",mirror?391:394,TerrainRole.Ground));
+                if(y>=23)b.Add(X(7),y,new(Rock,"Buildings",mirror?394:391,TerrainRole.Ground));
+            }
+            for(int j=0;j<2;j++)
+            {
+                int x=Math.Min(X(5),X(6))+j;
+                b.Add(x,23,new(Wood,"Back",736+j,TerrainRole.Ground),1);
+                for(int k=24;k<=26;k++)b.Add(x,k,new(Rock,"Back",338,TerrainRole.Ground));
+                b.Add(x,27,new(Wood,"Back",752+j,TerrainRole.Ground),1);
+            }
+            var map=b.Finish();
+            var land=map.Landscape!;
+            string side=mirror?"east":"west";
+            check(land.Flights.Length==1 && land.RegionCount==3 && land.UnmetGrades==0 &&
+                Enumerable.Range(0,4).All(r=>{
+                    var a=land.At(X(3),24+r);
+                    var b=land.At(X(8),24+r);
+                    var c=land.At(X(8),3+r);
+                    return a.Z==0 && b.Z==0 && c.Z==rise && a.Asset==b.Asset && b.Asset==c.Asset &&
+                        a.Transition==null && b.Transition==null && c.Transition==null;
+                }),$"{side} return leaves three matching courses rigid on two levels");
+            check(Enumerable.Range(23,5).All(y=>new[]{4,7}.All(x=>{
+                var p=land.At(X(x),y);
+                return land.StairSide(X(x),y) && p.Z==0 && p.Asset!=null && p.Transition==null;
+            })),$"{side} return fixes the entire left and right stair borders to the same datum");
+            var frame=Slice(map,0,0,w,h);
+            var scene=new Scene(frame);
+            var terrain=scene.Terrain!;
+            float H(int x,int v)=>terrain.Height(v*frame.Width+16*X(x)+8);
+            bool smooth=true;
+            for(int v=3*16;v<23*16;v++)
+            {
+                float z=H(3,v);
+                smooth&=z<=H(3,v-1) && H(3,v-1)-z<1 && H(0,v)==z && H(4,v)==z;
+                if(v>=7*16)smooth&=H(12,v)==rise;
+            }
+            check(smooth && H(3,2*16)==2*rise && H(3,22*16)==rise && H(3,12*16)>rise && H(3,12*16)<2*rise,
+                $"{side} side edge changes height with its adjoining ground while the middle field stays flat");
+            var part=land.At(X(4),12).Transition;
+            check(part!=null && terrain.Instances.Any(i=>i.Part==part) &&
+                scene.World.Landscape.Value.Any(i=>i.Model==part.Model) &&
+                land.At(X(0),12).Transition==land.At(X(3),12).Transition,
+                $"{side} flexed edge shares its model with the GPU and equal ground strips reuse their mesh");
+            Projection(scene,check);
+        }
     }
 
     static void Returns(Action<bool,string> check)
@@ -455,6 +527,41 @@ internal static class SpriteWorldChecks
                 land.At(129,71).Z==rise && land.At(125,98).Z==rise,
                 "Town seven terrace anchors retain the river path, west entrance and raised east shelves");
             check(land.Flights.Length==4,"Town pairs both stone and both timber flights");
+        }
+        int locked=0,flexed=0;
+        bool anchored=true;
+        foreach(var stair in land.Flights)
+            foreach(int x in new[]{stair.X/16-1,stair.X/16+2})
+            {
+                int countSide=0;
+                for(int y=stair.Top/16-1;y<=stair.Bottom/16+1;y++)
+                {
+                    var p=land.At(x,y);
+                    if(!land.StairSide(x,y))continue;
+                    anchored&=p.Asset!=null && p.Z==stair.Low && p.Transition==null;
+                    countSide++;
+                }
+                anchored&=countSide>=5;
+                locked+=countSide;
+            }
+        for(int y=0;y<land.Height;y++)
+        for(int x=0;x<land.Width;x++)
+            if(land.At(x,y) is {Transition:not null,Asset:not null})flexed++;
+        check(anchored && land.UnmetGrades==0,
+            $"{name} locks {locked} tiles on both sides of every staircase, {flexed} flexible edges, {land.UnmetGrades} unresolved grade constraints");
+        if(!forest)
+        {
+            check(Enumerable.Range(0,4).All(r=>{
+                var a=land.At(3,49+r);
+                var b=land.At(23,44+r);
+                var c=land.At(12,5+r);
+                return a.Z==0 && b.Z==0 && c.Z==rise && a.Asset==b.Asset && b.Asset==c.Asset;
+            }),"Town west entrance, east stair wall and rear cliff share the same four rigid rocks and one rise");
+            float Z(int x,int v)=>heights[v*land.Width*16+16*x+8];
+            check(Z(0,14*16)==2*rise && Z(0,43*16)==rise &&
+                Enumerable.Range(15*16,28*16).All(v=>Z(0,v)<=Z(0,v-1) &&
+                    Z(0,v-1)-Z(0,v)<1 && Z(0,v)==Z(3,v) && Z(24,v)==rise),
+                "Town west return descends continuously to the west entrance while the central terrace stays level");
         }
         int returns=0,steps=0;
         for(int y=0;y<land.Height;y++)

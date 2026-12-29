@@ -316,6 +316,7 @@
     <Compile Include="../src/SpriteTile.cs" />
     <Compile Include="../src/RockSockets.cs" />
     <Compile Include="../src/SpriteLandscape.cs" />
+    <Compile Include="../src/TerraceBands.cs" />
     <Compile Include="../src/SpriteTerrain.cs" />
     <Compile Include="../src/DesertPond.cs" />
     <Compile Include="../src/DesertCliff.cs" />

@@ -10,8 +10,10 @@ internal sealed partial class SpriteLandscape
         internal int Z=>Level*SpriteTile.Rise+Seat;
         internal SpriteTile.Piece? West {get;init;}=null;
         internal SpriteTile.Piece? East {get;init;}=null;
+        internal SpriteTile.Piece? Transition {get;init;}=null;
         internal Terrain.BankCell Cell(int u,int v)
         {
+            if(Transition!=null)return Transition.Cell(u,v);
             if(West!=null && u<SpriteTile.Inset)return West.Cell(u,v);
             if(East!=null && u>=16-SpriteTile.Inset)return East.Cell(u,v);
             return Asset!.Cell(u,v);
@@ -146,7 +148,7 @@ internal sealed partial class SpriteLandscape
         for(int i=0;i<n;i++)
             if(region[i]>=0)grid[i]=new(null,Level(region[i]));
 
-        PlaceCourses(stacks,region,datums);
+        var flexible=PlaceCourses(stacks,region,datums);
         // A grass return carries its field on its own upper surface.
         // A second wall below it must never lift it an extra storey.
         // Read the horizontal contact after all the shelves are seated.
@@ -214,6 +216,8 @@ internal sealed partial class SpriteLandscape
             for(int x=flight.X/16;x<flight.X/16+2;x++)
                 grid[y*Width+x]=new(null,flight.Low/SpriteTile.Rise);
 
+        LockStairSides(stairs);
+        if(flexible.Count!=0)GradeFields(flexible,region,stacks,stairs);
         conflicts=FitContacts(map,owners);
         uses=InventoryCounts(map,region,owners);
     }
@@ -327,8 +331,9 @@ internal sealed partial class SpriteLandscape
         return Array.ConvertAll(levels,level=>level!.Value-lowest);
     }
 
-    void PlaceCourses(List<(int X,int Start,int End,int Courses)> stacks,int[] region,int[] datums)
+    HashSet<int> PlaceCourses(List<(int X,int Start,int End,int Courses)> stacks,int[] region,int[] datums)
     {
+        var flexible=new HashSet<int>();
         int Region(int x,int y)=>(uint)x<Width && (uint)y<Height?region[y*Width+x]:-1;
         int Level(int r)=>r<0?0:datums[r];
         foreach(var (x,start,end,courses) in stacks)
@@ -348,6 +353,14 @@ internal sealed partial class SpriteLandscape
             }
             if(!seaBelowField)low=Math.Max(0,low);
             int span=north>=0 && south>=0 && Level(north)>low?Level(north)-low:courses;
+            // A complete face is a measurement. A conflicting field
+            // datum cannot add height between the pieces of that face.
+            bool rigid=RigidCourse(x,start,end);
+            if(rigid)
+            {
+                if(north>=0 && south>=0 && span>1)flexible.Add(north);
+                span=1;
+            }
             SeatStack(x,start,end,low,span);
             // The native taper sometimes repeats its starter cap halfway
             // down the turn. Mount the same asset at the next socket.
@@ -385,7 +398,7 @@ internal sealed partial class SpriteLandscape
                     else grid[y*Width+x]=new(null,low+courses);
                 }
             }
-            else if(plateau>rail+SpriteTile.Rise && head.Row<=0)
+            else if(plateau>rail+SpriteTile.Rise && head.Row<=0 && !rigid)
             {
                 // Allow a smooth transition only if the inferred field
                 // spans more storeys than this actual stack. Keep a full
@@ -402,6 +415,7 @@ internal sealed partial class SpriteLandscape
                     grades[y*Width+x]=new(rail+SpriteTile.Rise,rail+SpriteTile.Rise,plateau,crest,begin);
             }
         }
+        return flexible;
     }
 
     // Every face keeps its own shape. A pile of identical infill
@@ -414,14 +428,7 @@ internal sealed partial class SpriteLandscape
         var head=At(x,start).Asset!;
         var last=At(x,end-1).Asset!;
         bool taper=last.Key is {Family:"outdoorsTileSheet",Id:>=545 and <=548};
-        bool stack=!taper && !head.Side && !last.Side && count>=4;
-        if(stack && count<6 && courses==1)
-        {
-            stack=false;
-            if(head.Row<=0 && last.Toe)
-                for(int y=start+1;y<end && !stack;y++)
-                    stack=At(x,y).Asset!.Row<=At(x,y-1).Asset!.Row;
-        }
+        bool stack=!taper && !head.Side && !last.Side && count>=4 && (count>=6 || courses>1);
         int baseLevel=low;
         if(!stack)
         {

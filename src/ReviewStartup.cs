@@ -59,7 +59,7 @@ internal sealed record ReviewStartup(string Mode,string Slot)
         var deadline=DateTime.UtcNow.AddSeconds(90);
         var (cliff,place)=view switch
         {
-            "town-west-height"=>(new Vector2(10,54),"west Town entrance"),
+            "town-west-orbit" or "town-west-height"=>(new Vector2(10,54),"west Town entrance"),
             "town-river-height" or "town-river-orbit"=>(new Vector2(88,8),"north Town river cliffs"),
             "town-east-orbit"=>(new Vector2(120,70),"east Town cliff"),
             "town-bend-orbit"=>(new Vector2(63,54),"Town rock 324 bend"),
@@ -75,6 +75,7 @@ internal sealed record ReviewStartup(string Mode,string Slot)
         };
         Point? focus=view switch
         {
+            "town-west-orbit"=>new Point(18*16+8,46*16+8),
             "town-east-orbit"=>new Point(2023,1294),
             // Aim at the exposed side of the bend, clear of the tree on Front.
             "town-bend-orbit"=>new Point(59*16+12,49*16+8),
@@ -84,7 +85,7 @@ internal sealed record ReviewStartup(string Mode,string Slot)
         bool lit=orbit || view=="walkway";
         string destination=view switch
         {
-            "town-bend-orbit" or "town-east-orbit" or "town-west-height" or "town-river-height" or "town-river-orbit"=>"Town",
+            "town-west-orbit" or "town-bend-orbit" or "town-east-orbit" or "town-west-height" or "town-river-height" or "town-river-orbit"=>"Town",
             "forest" or "forest-height" or "forest-orbit" or "forest-steps-orbit"=>"Forest",
             "backwoods" or "backwoods-height" or "backwoods-steps"=>"Backwoods",
             _=>"Farm"
