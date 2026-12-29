@@ -7173,9 +7173,10 @@
       "Layer": "Back"
     },
     "UpdatedUtc": "2026-12-28T17:41:48.790517Z",
-    "Resolved": false,
-    "Resolution": "",
-    "ResolutionCommit": ""
+    "Resolved": true,
+    "Resolution": "Set every plank in the beach assembly on a raised deck with a separate water plane and clear underside.",
+    "ResolutionCommit": "80b966111cf43f7a96d437b88cccf7a6a55b0f69",
+    "ResolvedUtc": "2026-12-29T06:08:24Z"
   },
   {
     "Id": "e31c837ac54341ada1af082ff8d7eb36",
@@ -7694,9 +7695,10 @@
       "Layer": "Buildings"
     },
     "UpdatedUtc": "2026-12-28T17:59:50.538042Z",
-    "Resolved": false,
-    "Resolution": "",
-    "ResolutionCommit": ""
+    "Resolved": true,
+    "Resolution": "Grade the sand from the painted surf across tile boundaries. The sea follows the native water scroll and deepens offshore. The Island shoreline review uses the same shallow profile.",
+    "ResolutionCommit": "80b966111cf43f7a96d437b88cccf7a6a55b0f69",
+    "ResolvedUtc": "2026-12-29T06:08:24Z"
   },
   {
     "Id": "71ca9781bad94fb780a32e0094673fb5",
@@ -7712,9 +7714,10 @@
       "Layer": "Back"
     },
     "UpdatedUtc": "2026-12-28T18:00:56.755098Z",
-    "Resolved": false,
-    "Resolution": "",
-    "ResolutionCommit": ""
+    "Resolved": true,
+    "Resolution": "Separate the exposed wood from its painted teal shadow. Continue the cutout below the flat sea to a separate horizontal bed.",
+    "ResolutionCommit": "80b966111cf43f7a96d437b88cccf7a6a55b0f69",
+    "ResolvedUtc": "2026-12-29T06:08:24Z"
   },
   {
     "Id": "8b7925c86f424dd383338eb02b4c2f35",
@@ -7798,9 +7801,10 @@
     "ModelY": 4.5372314,
     "ModelZ": -6.148985,
     "UpdatedUtc": "2026-12-28T18:05:43.157297Z",
-    "Resolved": false,
-    "Resolution": "",
-    "ResolutionCommit": ""
+    "Resolved": true,
+    "Resolution": "Join the native 492 column to the submerged stone and raise its dry approach to the crest. The marked rock now reaches 33 above the datum.",
+    "ResolutionCommit": "80b966111cf43f7a96d437b88cccf7a6a55b0f69",
+    "ResolvedUtc": "2026-12-29T06:08:24Z"
   },
   {
     "Id": "26b17323ac624a2d9dfd57d3962fd22a",
@@ -7817,9 +7821,10 @@
     "ModelY": -2.5,
     "ModelZ": -8,
     "UpdatedUtc": "2026-12-28T18:06:35.355881Z",
-    "Resolved": false,
-    "Resolution": "",
-    "ResolutionCommit": ""
+    "Resolved": true,
+    "Resolution": "Join the sloping coast to a vertical rock face, continuing below a flat sea. Neighboring tiles share the bend even with the toe outside the camera.",
+    "ResolutionCommit": "80b966111cf43f7a96d437b88cccf7a6a55b0f69",
+    "ResolvedUtc": "2026-12-29T06:08:24Z"
   },
   {
     "Id": "918385b69f5f475eb2933bd15581efd0",
@@ -7830,9 +7835,10 @@
     "Z": 12.354226,
     "Text": "this left and right side should be horizontal hand rails",
     "UpdatedUtc": "2026-12-28T18:07:15.908475Z",
-    "Resolved": false,
-    "Resolution": "",
-    "ResolutionCommit": ""
+    "Resolved": true,
+    "Resolution": "Both rail runs stay horizontal at 12 above the datum over the raised deck at 2.",
+    "ResolutionCommit": "80b966111cf43f7a96d437b88cccf7a6a55b0f69",
+    "ResolvedUtc": "2026-12-29T06:08:24Z"
   },
   {
     "Id": "14ce47e09b6e4845b710ea11c0ae56b9",
@@ -7848,9 +7854,10 @@
       "Layer": "Back"
     },
     "UpdatedUtc": "2026-12-28T18:07:45.904306Z",
-    "Resolved": false,
-    "Resolution": "",
-    "ResolutionCommit": ""
+    "Resolved": true,
+    "Resolution": "Use the transparent pier-end art to separate solid posts and fascia from water showing through the gaps.",
+    "ResolutionCommit": "80b966111cf43f7a96d437b88cccf7a6a55b0f69",
+    "ResolvedUtc": "2026-12-29T06:08:24Z"
   },
   {
     "Id": "ce1be97b2eee484e95b2eb79927a06b4",
@@ -8077,9 +8084,10 @@
       "Layer": "AlwaysFront"
     },
     "UpdatedUtc": "2026-12-28T18:16:46.939766Z",
-    "Resolved": false,
-    "Resolution": "",
-    "ResolutionCommit": ""
+    "Resolved": true,
+    "Resolution": "Cut out the smaller foreground rocks on both native layers and carry their edges down into the sea.",
+    "ResolutionCommit": "80b966111cf43f7a96d437b88cccf7a6a55b0f69",
+    "ResolvedUtc": "2026-12-29T06:08:24Z"
   },
   {
     "Id": "c12d5e49ab07487f861621c8c1d40914",
@@ -8090,9 +8098,10 @@
     "Z": -4.5876274,
     "Text": "rock needs to build more continuous, with section above water, below water, and horizontal water",
     "UpdatedUtc": "2026-12-28T18:17:21.728381Z",
-    "Resolved": false,
-    "Resolution": "",
-    "ResolutionCommit": ""
+    "Resolved": true,
+    "Resolution": "Fit the nine atlas cells to one rounded boulder with a submerged return and a continuous horizontal sea.",
+    "ResolutionCommit": "80b966111cf43f7a96d437b88cccf7a6a55b0f69",
+    "ResolvedUtc": "2026-12-29T06:08:24Z"
   },
   {
     "Id": "be41c067087f4cd68b8fd1d2a7faf312",
@@ -8229,9 +8238,10 @@
     "ModelY": 7.5,
     "ModelZ": 0,
     "UpdatedUtc": "2026-12-28T19:08:25.939694Z",
-    "Resolved": false,
-    "Resolution": "",
-    "ResolutionCommit": ""
+    "Resolved": true,
+    "Resolution": "Raise both slim timber edges in the Beach assembly. The opaque wood sits above the water and the open part stays clear.",
+    "ResolutionCommit": "80b966111cf43f7a96d437b88cccf7a6a55b0f69",
+    "ResolvedUtc": "2026-12-29T06:08:24Z"
   },
   {
     "Id": "22cdefdfdc3c4986b286af90b317e990",
