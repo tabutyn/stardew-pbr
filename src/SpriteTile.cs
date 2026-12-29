@@ -9,7 +9,7 @@ namespace StardewPBR;
 internal readonly record struct SpriteKey(string Family,int Id);
 internal enum ReliefKind : byte { Floor, Face, Cap, EastHigh, WestHigh, SouthHigh, Flight }
 
-internal sealed class SpriteTile
+internal sealed partial class SpriteTile
 {
     internal static readonly int Rise=Reconstruction.Game.CliffRise;
     static readonly ConcurrentDictionary<SpriteKey,SpriteTile> library=new();
@@ -18,7 +18,8 @@ internal sealed class SpriteTile
     internal readonly ReliefKind Kind;
     internal readonly int Row;
     internal readonly TerrainRole Role;
-    internal readonly IndexedModel Model;
+    internal readonly Piece Body;
+    internal IndexedModel Model=>Body.Model;
     internal bool Front=>Kind is ReliefKind.Face or ReliefKind.Cap;
     internal bool Barrier=>Kind is not (ReliefKind.Floor or ReliefKind.Flight);
     internal bool Toe=>Row==3 && Front;
@@ -36,8 +37,7 @@ internal sealed class SpriteTile
     // Keep the exact plane breaks at the lip and toe, never fit a new
     // profile to each occurrence of a rock.
     internal readonly record struct Panel(Vector3 A,Vector3 B,Vector3 C,Vector3 D,Vector3 Normal);
-    readonly Panel[] panels;
-    internal ReadOnlySpan<Panel> Panels=>panels;
+    internal ReadOnlySpan<Panel> Panels=>Body.Panels;
     readonly BankCell[]? cells;
     internal BankCell Cell(int u,int v)=>cells?[v*16+u]??default;
 
@@ -100,13 +100,10 @@ internal sealed class SpriteTile
         };
         if(Kind==ReliefKind.Floor)
         {
-            Model=flat;
-            panels=floor;
+            Body=new(flat,floor);
             return;
         }
         cells=new BankCell[256];
-        var builder=new MeshBuilder();
-        var faces=new List<Panel>();
         for(int v=0;v<16;v++)
         for(int u=0;u<16;u++)
         {
@@ -120,18 +117,35 @@ internal sealed class SpriteTile
             }
             cells[v*16+u]=Front || Kind is ReliefKind.EastHigh or ReliefKind.WestHigh?new(Z(u,v),Z(u+1,v),Z(u+1,v+1),Z(u,v+1)):new(z,z,z,z);
         }
+        Minimum=cells.Min(c=>Math.Min(Math.Min(c.A,c.B),Math.Min(c.C,c.D)));
+        Maximum=cells.Max(c=>Math.Max(Math.Max(c.A,c.B),Math.Max(c.C,c.D)));
+        int margin=Turn?Inset:0;
+        Body=Bake(cells,0,16,margin,16-margin);
+        if(Turn)
+        {
+            West=Bake(cells,0,16,0,Inset);
+            East=Bake(cells,0,16,16-Inset,16);
+        }
+        if(Front)Contacts=new(this);
+    }
+
+    static Piece Bake(BankCell[] samples,int origin,int stride,int left,int right)
+    {
+        var builder=new MeshBuilder();
+        var faces=new List<Panel>();
+        BankCell Cell(int x,int y)=>samples[y*stride+x-origin];
         // Only merge affine cells. The same samples are retained for picking.
         Span<bool> covered=stackalloc bool[256];
         covered.Clear();
         for(int y=0;y<16;y++)
-        for(int x=0;x<16;x++)
+        for(int x=left;x<right;x++)
         {
             if(covered[y*16+x])continue;
             var c=Cell(x,y);
             int r=x+1,b=y+1;
             if(Plane(c,0,0))
             {
-                while(r<16 && !covered[y*16+r] && Plane(Cell(r,y),r-x,0))r++;
+                while(r<right && !covered[y*16+r] && Plane(Cell(r,y),r-x,0))r++;
                 while(b<16)
                 {
                     int u=x;
@@ -150,10 +164,7 @@ internal sealed class SpriteTile
                 return next.A==a && next.B==a+(c.B-c.A) && next.D==a+(c.D-c.A) && next.C==next.B+(c.D-c.A);
             }
         }
-        Minimum=cells.Min(c=>Math.Min(Math.Min(c.A,c.B),Math.Min(c.C,c.D)));
-        Maximum=cells.Max(c=>Math.Max(Math.Max(c.A,c.B),Math.Max(c.C,c.D)));
-        panels=faces.ToArray();
-        Model=builder.Finish();
+        return new(builder.Finish(),faces.ToArray(),stride==16?null:samples);
         static Vector3 P(int u,int v,float z)=>new(u,v+z,z);
     }
 

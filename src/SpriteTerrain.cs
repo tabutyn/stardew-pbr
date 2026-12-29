@@ -5,7 +5,7 @@ namespace StardewPBR;
 internal sealed partial class Terrain
 {
     internal readonly SpriteLandscape? Landscape;
-    internal readonly record struct TileInstance(SpriteTile Asset,Vector3 Offset);
+    internal readonly record struct TileInstance(SpriteTile Asset,SpriteTile.Piece Part,Vector3 Offset);
     internal readonly List<TileInstance> Instances=new();
     bool[]? instanced;
     internal bool Instanced(int x,int y)=>instanced?[y/16*columns+x/16]==true;
@@ -74,7 +74,7 @@ internal sealed partial class Terrain
                     continue;
                 }
                 if(falls)distance[i]=0;
-                var c=asset.Cell(x-left,y-top);
+                var c=placement.Cell(x-left,y-top);
                 SetHilltopCell(x,y,new(c.A+z,c.B+z,c.C+z,c.D+z),true);
             }
             if(!whole || grade)continue;
@@ -88,7 +88,13 @@ internal sealed partial class Terrain
             if(asset!=null)
             {
                 instanced[top/16*columns+left/16]=true;
-                Instances.Add(new(asset,new(left,top+offset,offset)));
+                var origin=new Vector3(left,top+offset,offset);
+                Instances.Add(new(asset,asset.Body,origin));
+                if(asset.Turn)
+                {
+                    Instances.Add(new(asset,placement.West??asset.West!,origin));
+                    Instances.Add(new(asset,placement.East??asset.East!,origin));
+                }
             }
         }
         WaterPixels.RemoveAll(i=>distance[i]==0);

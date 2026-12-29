@@ -85,6 +85,7 @@ internal static class SpriteWorldChecks
         Returns(check);
         WholeLibrary(check);
         TrailBend(check);
+        RockJoins(check);
     }
 
     static void Returns(Action<bool,string> check)
@@ -149,15 +150,19 @@ internal static class SpriteWorldChecks
         check(pieces.Length==4 && pieces.Select(p=>p.Offset.X).Distinct().Count()==4 &&
             pieces.All(p=>p.Offset.Y==48+p.Offset.Z) && asset.Panels.Length>2,
             "Forest and Town turns instance one sculpted 324 mesh with translation alone");
-        bool same=true;
+        bool same=true,core=true;
         foreach(var p in pieces)
         for(int v=0;v<16;v++)
         for(int u=0;u<16;u++)
         {
             int x=(int)p.Offset.X+u,y=48+v;
-            same&=scene.Terrain!.Height(y*frame.Width+x)==p.Offset.Z+asset.Cell(u,v).Center;
+            var placed=map.Landscape!.At(x/16,3);
+            var sample=scene.Terrain!.Height(y*frame.Width+x);
+            same&=sample==p.Offset.Z+placed.Cell(u,v).Center;
+            if(u>=SpriteTile.Inset && u<16-SpriteTile.Inset)
+                core&=sample==p.Offset.Z+asset.Cell(u,v).Center;
         }
-        check(same,"rock 324 heights retain the original mesh at every sample under both caps");
+        check(same && core,"rock 324 keeps the same middle under either cap and samples each end from its installed connector");
         Projection(scene,check);
 
         bool shelf=true;
@@ -204,6 +209,104 @@ internal static class SpriteWorldChecks
             "the lower Forest basin keeps the entire water plane at its local depth");
     }
 
+    static void RockJoins(Action<bool,string> check)
+    {
+        // The exact neighbouring frames of the two native occurrences.
+        TerrainSpriteMap Build(bool forest,Func<int,int,uint>? foliage=null,bool animated=false,string layer="Front")
+        {
+            var b=new TerrainSpriteMap.Builder(3,9,true);
+            int[][] layout=forest?
+                new[]{new[]{445,491,516,541},new[]{440,324,514,539},new[]{0,464,489,514,541}}:
+                new[]{new[]{493,518,543},new[]{299,324,349,922},new[]{0,446,492,517,541}};
+            for(int x=0;x<3;x++)
+            for(int y=0;y<9;y++)
+            {
+                b.Add(x,y,new(Rock,"Back",175,TerrainRole.Ground));
+                if(y>=2 && y-2<layout[x].Length && layout[x][y-2]!=0)
+                    b.Add(x,y,new(Rock,"Buildings",layout[x][y-2],TerrainRole.Wall));
+                if(x==0 && y==3 && foliage!=null)
+                    b.Add(x,y,new("town",layer,880,TerrainRole.Ground),sheet:1,animated:animated,sample:foliage);
+            }
+            return b.Finish();
+        }
+        var town=Build(false);
+        var forest=Build(true);
+        var t=town.Landscape!.At(1,3);
+        var f=forest.Landscape!.At(1,3);
+        check(t.Asset==f.Asset && t.Asset!.Key==new SpriteKey(Rock,324) && t.West!=null && f.West==null &&
+            t.East!=null && t.East==f.East && t.West==Build(false).Landscape!.At(1,3).West,
+            "different neighbours share the same 324 body and equal sockets reuse a single connector");
+        foreach(var map in new[]{town,forest})
+        {
+            var land=map.Landscape!;
+            var center=land.At(1,3);
+            bool fit=true;
+            foreach(int level in new[]{-2,0,2})
+            {
+                var rock=center with {Level=level};
+                fit&=SpriteLandscape.HorizontalGap(land.At(0,3) with {Level=level},rock)==0 &&
+                    SpriteLandscape.HorizontalGap(rock,land.At(2,3) with {Level=level})==0;
+            }
+            fit&=Enumerable.Range(0,16).All(u=>
+                land.At(1,2).Cell(u,15).Bottom==center.Cell(u,0).Top &&
+                land.At(1,4).Cell(u,0).Top==center.Cell(u,15).Bottom);
+            check(fit,$"{(map==town?"Town":"Forest")} 324 plugs into both neighbours at three levels without opening the head or foot");
+            var frame=Slice(map,0,0,3,9);
+            var scene=new Scene(frame);
+            var models=scene.World.Landscape.Value;
+            check(models.Any(p=>p.Model==center.Asset!.Model) && models.Any(p=>p.Model==center.East!.Model) &&
+                models.Any(p=>p.Model==(center.West??center.Asset!.West)!.Model),
+                $"{(map==town?"Town":"Forest")} shadow casters include the body and both plugs");
+            Projection(scene,check);
+        }
+        var tree=Build(false,(_,_)=>0xffffffff);
+        var covered=tree.Landscape!;
+        var underneath=covered.At(1,3);
+        check(underneath.Asset==t.Asset && underneath.West==null && underneath.East==t.East &&
+            covered.HiddenSteps>0 && !covered.Conflicts.ToArray().Any(c=>c.X==0 && c.Y==3 && !c.South) &&
+            SpriteLandscape.HorizontalGap(covered.At(0,3),underneath)==15.5f,
+            "Town Front 880 can cover a mismatched 518 without distorting the west side of 324 or excusing its east side");
+        check(Enumerable.Range(0,27).All(i=>covered.At(i%3,i/3).Z==town.Landscape!.At(i%3,i/3).Z) &&
+            new Scene(Slice(tree,0,0,3,9)).World.Landscape.Value.Any(p=>p.Model==t.Asset!.West!.Model),
+            "covered joints retain original caster triangles and cannot change a field level");
+        check(Build(false,(x,y)=>x==15 && y==7?0u:0xffffffff).Landscape!.At(1,3).West==t.West &&
+            Build(false,(_,_)=>0xfeffffff).Landscape!.At(1,3).West==t.West &&
+            Build(false,(_,_)=>0xffffffff,true).Landscape!.At(1,3).West==t.West &&
+            Build(false,(_,_)=>0xffffffff,layer:"Buildings2").Landscape!.At(1,3).West==t.West,
+            "a one-pixel opening, translucent paint, animated trees and non-foreground art keep the exposed constraint");
+        var bad=new TerrainSpriteMap.Builder(2,3,true);
+        bad.Add(0,1,new(Rock,"Buildings",324,TerrainRole.Wall));
+        bad.Add(1,1,new(Rock,"Buildings",542,TerrainRole.Base));
+        var broken=bad.Finish().Landscape!;
+        check(broken.Conflicts.ToArray().Any(c=>c.X==0 && c.Y==1 && !c.South && c.Gap>16) &&
+            broken.At(0,1).East==null,"a mismatched rock and foot are flagged before the camera fills the cut");
+        bad.Add(1,1,new("town","AlwaysFront",1,TerrainRole.Ground),1,sample:(x,y)=>y==14?0u:0xffffffff);
+        var exposed=bad.Finish().Landscape!;
+        var one=exposed.Conflicts.ToArray().Single(c=>c.X==0 && c.Y==1 && !c.South);
+        var p=exposed.At(0,1);
+        var q=exposed.At(1,1);
+        check(one.Covered==0xbfff && one.Gap==Math.Max(Math.Abs(p.Cell(15,14).B+p.Z-q.Cell(0,14).A-q.Z),
+            Math.Abs(p.Cell(15,14).C+p.Z-q.Cell(0,14).D-q.Z)),
+            "both ends of the only exposed pixel determine the reported gap");
+        bad.Add(0,1,new("town","Front",2,TerrainRole.Ground),1,sample:(_,y)=>y==14?0xffffffff:0u);
+        check(bad.Finish().Landscape!.Conflicts.Length==0,"two static foreground layers can cover complementary parts of a joint");
+        var shoulder=new TerrainSpriteMap.Builder(2,1,true);
+        shoulder.Add(0,0,new(Rock,"Buildings",371,TerrainRole.Base));
+        shoulder.Add(1,0,new(Rock,"Buildings",349,TerrainRole.Wall));
+        var bare=shoulder.Finish().Landscape!;
+        shoulder.Add(0,0,new("town","Front",10,TerrainRole.Ground),1,sample:(_,y)=>y<8?0xffffffff:0u);
+        var partlyHidden=shoulder.Finish().Landscape!;
+        check(bare.Conflicts.Length==1 && bare.Conflicts[0].Gap>16 &&
+            partlyHidden.At(0,0).East!=null && partlyHidden.Conflicts.Length==0,
+            "a hidden offset larger than one course cannot veto the fit along the exposed half");
+        var stack=new TerrainSpriteMap.Builder(1,2,true);
+        stack.Add(0,0,new(Rock,"Front",542,TerrainRole.Wall),sample:(_,_)=>0xffffffff);
+        stack.Add(0,1,new(Rock,"Buildings",324,TerrainRole.Wall));
+        check(stack.Finish().Landscape!.Conflicts.ToArray().Any(c=>c.South),"a structural Front tile cannot hide its own mismatched foot");
+        stack.Add(0,1,new("town","Front",1,TerrainRole.Ground),1,sample:(_,y)=>y==0?0xffffffff:0u);
+        check(stack.Finish().Landscape!.HiddenSteps==1,"a fully painted north edge exempts only its horizontal border");
+    }
+
     static void WholeLibrary(Action<bool,string> check)
     {
         var paints=new[]{"spring","summer","fall","winter"};
@@ -218,18 +321,23 @@ internal static class SpriteWorldChecks
             if(!model.Barrier)continue;
             assets++;
             var coverage=new int[256];
-            var mesh=model.Model;
-            int index=0;
-            foreach(var p in model.Panels)
+            foreach(var part in new[]{model.West,model.Body,model.East})
             {
-                foreach(var v in new[]{p.A,p.B,p.C,p.A,p.C,p.D})
-                    indexed&=v==mesh.Vertices[mesh.Indices[index++]];
-                for(int y=(int)MathF.Round(p.A.Y-p.A.Z);y<(int)MathF.Round(p.C.Y-p.C.Z);y++)
-                for(int x=(int)p.A.X;x<(int)p.C.X;x++)
-                    coverage[y*16+x]++;
-                monotone&=p.D.Y>=p.A.Y-.0001f && p.C.Y>=p.B.Y-.0001f;
+                if(part==null)continue;
+                var mesh=part.Model;
+                int index=0;
+                foreach(var p in part.Panels)
+                {
+                    foreach(var v in new[]{p.A,p.B,p.C,p.A,p.C,p.D})
+                        indexed&=v==mesh.Vertices[mesh.Indices[index++]];
+                    for(int y=(int)MathF.Round(p.A.Y-p.A.Z);y<(int)MathF.Round(p.C.Y-p.C.Z);y++)
+                    for(int x=(int)p.A.X;x<(int)p.C.X;x++)
+                        coverage[y*16+x]++;
+                    monotone&=p.D.Y>=p.A.Y-.0001f && p.C.Y>=p.B.Y-.0001f;
+                }
+                indexed&=index==mesh.Indices.Length;
             }
-            indexed&=index==mesh.Indices.Length && coverage.All(n=>n==1);
+            indexed&=coverage.All(n=>n==1);
         }
         check(assets>80 && indexed,"every Town rock panel projects onto its complete sprite exactly once and matches the GPU indices");
         check(monotone,"no Town sprite triangle folds back along the ground plane");
@@ -365,6 +473,55 @@ internal static class SpriteWorldChecks
             }
         }
         check(returns>0 && steps==0,$"{name} {steps} turf height discontinuities at {returns} side contacts");
+        int previous=0,closed=0;
+        bool fits=true;
+        for(int y=0;y<land.Height;y++)
+        for(int x=0;x<land.Width;x++)
+        {
+            var a=land.At(x,y);
+            if(a.Asset?.Contacts is not { } sockets)continue;
+            var right=land.At(x+1,y);
+            var below=land.At(x,y+1);
+            if(right.Asset?.Contacts is { } other)
+            {
+                float before=sockets.East.Gap(other.West,right.Z-a.Z);
+                float after=SpriteLandscape.HorizontalGap(a,right);
+                if(before>0)previous++;
+                if(before>0 && after==0)closed++;
+                fits&=after<=before;
+            }
+            if(below.Asset?.Contacts is { } foot)
+            {
+                float before=sockets.South.Gap(foot.North,below.Z-a.Z);
+                if(before>0)previous++;
+                float after=0;
+                for(int u=0;u<16;u++)
+                {
+                    var p=a.Cell(u,15);
+                    var q=below.Cell(u,0);
+                    after=Math.Max(after,Math.Max(Math.Abs(p.D+a.Z-q.A-below.Z),Math.Abs(p.C+a.Z-q.B-below.Z)));
+                }
+                if(before>0 && after==0)closed++;
+                fits&=after<=before;
+            }
+            if(a.West==null && a.East==null)continue;
+            for(int u=0;u<16;u++)
+            for(int v=0;v<16;v++)
+            {
+                var cell=a.Cell(u,v);
+                fits&=cell.A-cell.D<=1 && cell.B-cell.C<=1;
+                if(u==0)continue;
+                var left=a.Cell(u-1,v);
+                fits&=left.B==cell.A && left.C==cell.D;
+            }
+        }
+        check(fits && closed>0 && previous-closed==land.Conflicts.Length,
+            $"{name} closed {closed} of {previous} stepped rock borders with {land.Connections} end pieces, no wider joint or fold");
+        File.WriteAllLines(Path.Combine(path,"joints.tsv"),land.Conflicts.ToArray().Select(c=>{
+            var a=land.At(c.X,c.Y);
+            var b=land.At(c.X+(c.South?0:1),c.Y+(c.South?1:0));
+            return $"{c.X}\t{c.Y}\t{(c.South?"S":"E")}\t{a.Asset!.Key.Family}\t{a.Asset.Key.Id}\t{a.Z}\t{b.Asset!.Key.Family}\t{b.Asset.Key.Id}\t{b.Z}\t{c.Gap}";
+        }));
         int mx=forest?74:59,my=forest?2:49;
         var bend=land.At(mx,my);
         float Gap(int x)
@@ -374,14 +531,15 @@ internal static class SpriteWorldChecks
             float gap=0;
             for(int v=0;v<16;v++)
             {
-                var p=a.Asset!.Cell(15,v);
-                var q=b.Asset!.Cell(0,v);
+                var p=a.Cell(15,v);
+                var q=b.Cell(0,v);
                 gap=Math.Max(gap,Math.Max(Math.Abs(p.B+a.Z-q.A-b.Z),Math.Abs(p.C+a.Z-q.D-b.Z)));
             }
             return gap;
         }
         float west=Gap(mx-1),east=Gap(mx);
-        check(bend.Asset!.Key==new SpriteKey(Rock,324) && west<=(forest?0:16) && east<=8,
+        check(bend.Asset!.Key==new SpriteKey(Rock,324) && west==0 && east==0 &&
+            !land.Conflicts.ToArray().Any(c=>c.X==mx && c.Y==my || c.South && c.X==mx && c.Y==my-1),
             $"{name} 324 maximum border steps west {west}, east {east} across all 17 vertices per side");
         foreach(var f in land.Flights)
         {

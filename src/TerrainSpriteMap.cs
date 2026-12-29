@@ -110,6 +110,32 @@ internal sealed class TerrainSpriteMap
 
     int Head(int x,int y)=>(uint)x<Width && (uint)y<Height?heads[y*Width+x]:0;
 
+    internal static bool Foreground(string layer)=>layer.StartsWith("Front",StringComparison.Ordinal) ||
+        layer.StartsWith("AlwaysFront",StringComparison.Ordinal);
+
+    // One bit per segment along the projected native tile boundary.
+    // Only opaque, permanent ink above the structural owner counts.
+    // No dependence on camera, animation phase, actors or review filters.
+    internal readonly record struct Cover(ushort North,ushort East,ushort South,ushort West);
+    internal Cover BorderCover(int i,TerrainSprite? owner)
+    {
+        int north=0,east=0,south=0,west=0;
+        for(int k=heads[i];k!=0;k=entries[k-1].Below)
+        {
+            ref readonly var node=ref entries[k-1];
+            if(node.Sprite==owner)break;
+            if(node.Animated || node.Ink is not { } ink || !Foreground(node.Sprite.Layer))continue;
+            for(int j=0;j<16;j++)
+            {
+                if(ink[j]>>24==255)north|=1<<j;
+                if(ink[16*j+15]>>24==255)east|=1<<j;
+                if(ink[240+j]>>24==255)south|=1<<j;
+                if(ink[16*j]>>24==255)west|=1<<j;
+            }
+        }
+        return new((ushort)north,(ushort)east,(ushort)south,(ushort)west);
+    }
+
     internal int Tile(int x,int y,string layer,string family="outdoorsTileSheet",bool staticOnly=false)
     {
         for(int k=Head(x,y);k!=0;)

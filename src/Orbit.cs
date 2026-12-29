@@ -1137,8 +1137,8 @@ internal sealed partial class Survey
             if(!loft)JoinGround(scene,land,area,scene.Frame.PlumbBanks,scene.Frame.ReviewChannel,basin!=null,
                 scene.Frame.World.PortalStone==null?-1:BackwoodsPortal.East-area.X);
             if(collecting)mesh!.AssetStart=mesh.Ground.Count;
-            foreach(var (asset,offset) in land.Instances)
-                foreach(var p in asset.Panels)
+            foreach(var (_,part,offset) in land.Instances)
+                foreach(var p in part.Panels)
                     Quad(p.A+offset,p.B+offset,p.C+offset,p.D+offset,p.Normal);
             if(collecting)mesh!.AssetEnd=mesh.Ground.Count;
         }

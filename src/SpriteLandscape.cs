@@ -1,13 +1,21 @@
 namespace StardewPBR;
 
-// The map-wide solve has no camera, editor strokes, texture samples or live
-// objects as inputs. Captures only select a window of this assembly.
-internal sealed class SpriteLandscape
+// Levels depend on the structural layout. Permanent foreground alpha
+// affects only the exposed joins. Captures select a window of this assembly.
+internal sealed partial class SpriteLandscape
 {
     internal readonly record struct Placement(SpriteTile? Asset,int Level)
     {
         internal int Seat {get;init;}=0;
         internal int Z=>Level*SpriteTile.Rise+Seat;
+        internal SpriteTile.Piece? West {get;init;}=null;
+        internal SpriteTile.Piece? East {get;init;}=null;
+        internal Terrain.BankCell Cell(int u,int v)
+        {
+            if(West!=null && u<SpriteTile.Inset)return West.Cell(u,v);
+            if(East!=null && u>=16-SpriteTile.Inset)return East.Cell(u,v);
+            return Asset!.Cell(u,v);
+        }
     }
     internal readonly record struct Stair(int X,int Top,int Bottom,int Low)
     {
@@ -206,6 +214,7 @@ internal sealed class SpriteLandscape
             for(int x=flight.X/16;x<flight.X/16+2;x++)
                 grid[y*Width+x]=new(null,flight.Low/SpriteTile.Rise);
 
+        conflicts=FitContacts(map,owners);
         uses=InventoryCounts(map,region,owners);
     }
 

@@ -63,9 +63,11 @@ internal sealed partial class Capture
                         role=TerrainSprite.Room(y,span.Top,span.Bottom);
                 }
                 // Ordinary floor detail already exists in the underlay.
-                // Keep the alpha and pigment of the registered wall pieces.
+                // The static foreground also supplies its true alpha on
+                // assembled maps, even when it has no terrain role.
+                bool cover=(town || forest) && drawn is not AnimatedTile && TerrainSpriteMap.Foreground(name);
                 Func<int,int,uint>? ink=null;
-                if((role!=TerrainRole.Ground || TidalArt.NeedsInk(source,shoreReview,info.Family,id)) &&
+                if((cover || role!=TerrainRole.Ground || TidalArt.NeedsInk(source,shoreReview,info.Family,id)) &&
                     !stamps.TryGetValue((sheet,id),out ink))
                 {
                     if(!atlases.TryGetValue(sheet,out var atlas))

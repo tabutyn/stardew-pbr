@@ -172,7 +172,7 @@ internal sealed partial class Survey
         // This keeps a local lantern from submitting the whole map.
         var tiles=new Dictionary<(int,int),MeshBuilder>();
         if(s.Terrain is { } land)
-            foreach(var (asset,offset) in land.Instances)instances.Add(new(asset.Model,offset));
+            foreach(var (_,part,offset) in land.Instances)instances.Add(new(part.Model,offset));
         for(int i=0;i<terrain.Ground.Count;i++)
         {
             if(i>=terrain.AssetStart && i<terrain.AssetEnd)continue;
