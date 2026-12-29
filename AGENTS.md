@@ -4,6 +4,14 @@ Use [TODO.md](TODO.md) as the shared task list. Check it on the latest `main` be
 
 See the [development instructions](README.md#development) for the build and test commands.
 
+## Shared world geometry and rendering
+
+Gameplay, Model Preview, Object Review, Terrain Review and development tools must use the same world geometry and renderer. Make improvements in the common mod path. Tools may select a scene, camera, lighting or diagnostic channel. Do not develop separate tool meshes, shadow proxies or preview-only renderers.
+
+- Assemble the static world from reusable ground, wall, cliff, stair and other sprite models, using native tile layers and saved terrain guides for placement and joins. Reuse unchanged geometry across frames.
+- Couple each dynamic sprite to its corresponding 3D model, pose and transform. Share repeated mesh data and update the affected instances when the game changes.
+- Use the actual world triangles for lighting and shadow casting, including cutouts, gaps and overhangs. Keep the native 2D art registered to the same surfaces. Compare gameplay and tools on the same assets and record any fallback or remaining mismatch in TODO.md.
+
 ## Model preview notes
 
 Read `world-notes.json` on the latest branch before addressing viewer comments. Skip notes with `Resolved: true`. Keep the original text and coordinates so the user can inspect the result. After fixing and testing a note, set `Resolved` to true, add a short `Resolution`, the source commit in `ResolutionCommit`, and a UTC timestamp in `ResolvedUtc`. Commit the notes with the work. Reopen a note only when its fix is being revisited. Preserve new notes and user deletions when merging. Combine all deleted IDs in [world-note-deletions.json](world-note-deletions.json) and omit their records from the shared notes.
