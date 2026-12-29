@@ -150,10 +150,13 @@ internal sealed class SpriteProfiles
     internal SewerCliff? SewerCliff;
     internal SpriteProfiles? RailroadCliffs,CaveEntryInk,CalderaCrownInk;
     internal SpriteProfiles? SewerApron;
-    internal SpriteProfiles? TownEastInk,TownRiverInk;
+    internal SpriteProfiles? TownRiverInk;
+    // Compatibility for detached frames made before the map snapshot.
+    internal SpriteProfiles? TownEastInk { get; set; }
     internal readonly List<Terrain.CliffCourseMesh> TownMeshes=new();
-    internal bool NativeTownTerrain,TownWestReturn;
-    internal CliffProfile?[]? TownRidge;
+    internal bool NativeTownTerrain { get; set; }
+    internal bool TownWestReturn { get; set; }
+    internal CliffProfile?[]? TownRidge { get; set; }
     internal MountainEastCliff? MountainEastCourse;
     internal MountainMineCliff? MountainMineCourse;
     internal SpriteProfiles? MountainEastInk,MountainMineInk;

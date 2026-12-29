@@ -75,14 +75,8 @@ internal static class TownRiverCliff
 
 internal sealed partial class Terrain
 {
-    void FitTownRiverCliff(Frame frame)
+    void PrepareTownPool(MapWindow area)
     {
-        if(frame.Profiles?.TownRiverInk==null)return;
-        var area=frame.Area;
-        int left=Math.Max(0,TownRiverCliff.Left-area.X),right=Math.Min(w,TownRiverCliff.Right-area.X);
-        int bottom=Math.Min(h,TownRiverCliff.Bottom-area.Y);
-        if(left>=right || bottom<=0)return;
-
         // The first two rows form one upper pool. Keep their
         // existing shore profiles, translated by the height of the weir.
         // Where a tile straddles the curtain, use its per-pixel banks
@@ -103,19 +97,33 @@ internal sealed partial class Terrain
             if(!copied){coast=(ShoreTile?[])coast.Clone();copied=true;}
             coast[j]=null;
         }
+    }
 
+    bool LiftPool(int x,int y,int col,int row)
+    {
+        int i=y*w+x;
+        if(ShoreLevel(x,y)!=TownRiverCliff.Shelf || !TownRiverCliff.UpperBank(col,row) ||
+            distance[i]==0 && !Bank(i) && CoastAt(x,y)==null)return false;
+        elevation[i]+=(short)TownRiverCliff.Shelf;
+        return true;
+    }
+
+    void FitTownRiverCliff(Frame frame)
+    {
+        if(frame.Profiles?.TownRiverInk==null)return;
+        var area=frame.Area;
+        int left=Math.Max(0,TownRiverCliff.Left-area.X),right=Math.Min(w,TownRiverCliff.Right-area.X);
+        int bottom=Math.Min(h,TownRiverCliff.Bottom-area.Y);
+        if(left>=right || bottom<=0)return;
+
+        PrepareTownPool(area);
         for(int y=0;y<bottom;y++)
         for(int x=left;x<right;x++)
         {
             int i=y*w+x,col=x+area.X,row=y+area.Y;
             var tile=Tile(x,y);
             if(tile.Deck || tile.SurfaceZ.HasValue || tile.WaterZ.HasValue || tile.Material.HasValue || IsRamp(i))continue;
-            if(ShoreLevel(x,y)==TownRiverCliff.Shelf && TownRiverCliff.UpperBank(col,row) &&
-                (distance[i]!=0 || Bank(i) || CoastAt(x,y)!=null))
-            {
-                elevation[i]+=(short)TownRiverCliff.Shelf;
-                continue;
-            }
+            if(LiftPool(x,y,col,row))continue;
             if(col>=TownRiverCliff.PathLeft && row>=TownRiverCliff.WeirBottom)continue;
             bool falling=TownRiverCliff.Falling(col,row);
             if(!falling && (Bank(i) || Visible(i) || CoastAt(x,y)!=null))continue;

@@ -51,12 +51,23 @@ internal sealed class TerrainSpriteMap
     readonly record struct Node(TerrainSprite Sprite,int Sheet,int Below,uint[]? Ink,bool Animated,bool Visible);
     readonly Node[] entries;
 
-    TerrainSpriteMap(int width,int height,int[] heads,Node[] entries)
+    readonly Lazy<SpriteLandscape>? assembly;
+    internal SpriteLandscape? Landscape=>assembly?.Value;
+    internal bool UsesAssets=>assembly!=null;
+    internal IEnumerable<(int X,int Y,TerrainSprite Sprite)> Stamps()
+    {
+        for(int i=0;i<heads.Length;i++)
+        for(int k=heads[i];k!=0;k=entries[k-1].Below)
+            yield return (i%Width,i/Width,entries[k-1].Sprite);
+    }
+
+    TerrainSpriteMap(int width,int height,int[] heads,Node[] entries,bool assemble)
     {
         Width=width;Height=height;
         this.heads=heads;
         this.entries=entries;
-        ResolveCourses();
+        if(assemble)assembly=new(()=>new SpriteLandscape(this));
+        else ResolveCourses();
     }
 
     internal sealed class Builder
@@ -66,9 +77,10 @@ internal sealed class TerrainSpriteMap
         readonly List<Node> entries=new();
         readonly Dictionary<(int Sheet,int Frame),uint[]> frames=new();
 
-        internal Builder(int width,int height)
+        readonly bool assemble;
+        internal Builder(int width,int height,bool assemble=false)
         {
-            this.width=width;this.height=height;
+            this.width=width;this.height=height;this.assemble=assemble;
             heads=new int[checked(width*height)];
         }
 
@@ -76,6 +88,8 @@ internal sealed class TerrainSpriteMap
             Func<int,int,uint>? sample=null)
         {
             if((uint)x>=width || (uint)y>=height || sprite.Id<0)return;
+            if(assemble && SpriteTile.Get(new(sprite.Family,sprite.Id)) is {Barrier:true} tile)
+                sprite=sprite with {Role=tile.Role};
             uint[]? pixels=null;
             if(sample!=null && !frames.TryGetValue((sheet,sprite.Id),out pixels))
             {
@@ -89,7 +103,7 @@ internal sealed class TerrainSpriteMap
             heads[index]=entries.Count;
         }
 
-        internal TerrainSpriteMap Finish()=>new(width,height,(int[])heads.Clone(),entries.ToArray());
+        internal TerrainSpriteMap Finish()=>new(width,height,(int[])heads.Clone(),entries.ToArray(),assemble);
     }
 
     int Head(int x,int y)=>(uint)x<Width && (uint)y<Height?heads[y*Width+x]:0;

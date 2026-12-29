@@ -1,0 +1,169 @@
+using System.Collections.Concurrent;
+using System.Numerics;
+using static StardewPBR.Terrain;
+
+namespace StardewPBR;
+
+// A layer chooses which asset is exposed. It never changes the asset's shape.
+// The capture has already normalized seasonal names and checked atlas widths.
+internal readonly record struct SpriteKey(string Family,int Id);
+internal enum ReliefKind : byte { Floor, Face, Cap, EastHigh, WestHigh, SouthHigh, Flight }
+
+internal sealed class SpriteTile
+{
+    internal static readonly int Rise=Reconstruction.Game.CliffRise;
+    static readonly ConcurrentDictionary<SpriteKey,SpriteTile> library=new();
+    internal static SpriteTile Get(SpriteKey key)=>library.GetOrAdd(key,static k=>new(k));
+    internal readonly SpriteKey Key;
+    internal readonly ReliefKind Kind;
+    internal readonly int Row;
+    internal readonly TerrainRole Role;
+    internal readonly IndexedModel Model;
+    internal bool Front=>Kind is ReliefKind.Face or ReliefKind.Cap;
+    internal bool Barrier=>Kind is not (ReliefKind.Floor or ReliefKind.Flight);
+    internal bool Toe=>Row==3 && Front;
+
+    // Survey and the indexed GPU buffer both use the NW-SE diagonal.
+    // Keep the exact plane breaks at the lip and toe, never fit a new
+    // profile to each occurrence of a rock.
+    internal readonly record struct Panel(Vector3 A,Vector3 B,Vector3 C,Vector3 D,Vector3 Normal);
+    readonly Panel[] panels;
+    internal ReadOnlySpan<Panel> Panels=>panels;
+    readonly BankCell[]? cells;
+    internal BankCell Cell(int u,int v)=>cells?[v*16+u]??default;
+
+    static (ReliefKind Kind,int Row) Profile(SpriteKey key)
+    {
+        int id=key.Id;
+        if(key.Family=="outdoorsTileSheet2")return id switch {
+            >=448 and <=451=>(ReliefKind.Face,0),
+            >=464 and <=467=>(ReliefKind.Face,1),
+            482 or 483=>(ReliefKind.Face,2),
+            >=497 and <=499=>(ReliefKind.Face,3),
+            736 or 737 or 752 or 753 or 790=>(ReliefKind.Flight,0),
+            _=>default
+        };
+        if(key.Family=="town" && id is 932 or 963 or 964 or 998 or 999 or 736 or 737)
+            return (ReliefKind.Flight,0);
+        if(key.Family!="outdoorsTileSheet")return default;
+        return id switch {
+            338 or 339=>(ReliefKind.Flight,0),
+            922=>(ReliefKind.Cap,4),
+            391 or 416 or 415=>(ReliefKind.EastHigh,0),
+            394 or 419 or 412 or 364=>(ReliefKind.WestHigh,0),
+            389 or 390 or 413 or 414 or 438 or 439=>(ReliefKind.SouthHigh,0),
+            342 or 440 or 441 or 444=>(ReliefKind.Cap,-1),
+            290 or 291 or 294 or 295 or 296 or 367 or 368 or 445 or 446 or >=464 and <=470=>(ReliefKind.Face,0),
+            299 or 315 or 316 or 319 or 320 or 321 or 392 or 393 or 447 or >=489 and <=496=>(ReliefKind.Face,1),
+            324 or 340 or 341 or 344 or 345 or 346 or 498 or 417 or 418 or 448 or >=514 and <=522=>(ReliefKind.Face,2),
+            349 or 365 or 366 or 369 or 370 or 371 or 396 or 399 or 442 or 443 or 523 or >=539 and <=548=>(ReliefKind.Face,3),
+            _=>default
+        };
+    }
+
+    // Coplanar dry floor IDs share one indexed unit plane. The instance
+    // retains the actual source key for paint, picking and diagnostics.
+    static readonly Vector3[] square={Vector3.Zero,new(16,0,0),new(16,16,0),new(0,16,0)};
+    static readonly IndexedModel flat=new(square,new[]{0,1,2,0,2,3});
+    static readonly Panel[] floor={new(square[0],square[1],square[2],square[3],Vector3.UnitZ)};
+
+    SpriteTile(SpriteKey key)
+    {
+        Key=key;
+        (Kind,Row)=Profile(key);
+        Role=Kind switch {
+            ReliefKind.Floor or ReliefKind.Flight=>TerrainRole.Ground,
+            ReliefKind.Cap when Row==4=>TerrainRole.Base,
+            ReliefKind.SouthHigh or ReliefKind.Cap=>TerrainRole.Crest,
+            ReliefKind.Face when Row==0=>TerrainRole.Crest,
+            ReliefKind.Face when Row==3=>TerrainRole.Base,
+            _=>TerrainRole.Wall
+        };
+        if(Kind==ReliefKind.Floor)
+        {
+            Model=flat;
+            panels=floor;
+            return;
+        }
+        cells=new BankCell[256];
+        var builder=new MeshBuilder();
+        var faces=new List<Panel>();
+        for(int v=0;v<16;v++)
+        for(int u=0;u<16;u++)
+        {
+            float z=Kind switch {
+                ReliefKind.EastHigh when u>=2=>Rise,
+                ReliefKind.WestHigh when u<14=>Rise,
+                ReliefKind.SouthHigh when v>=(key.Id switch {389=>u,390=>15-u,_=>6})=>Rise,
+                _=>0
+            };
+            if(Kind==ReliefKind.Flight)
+            {
+                float a=Reconstruction.Game.StairRise(16-v),b=Reconstruction.Game.StairRise(15-v);
+                cells[v*16+u]=new(a,a,b,b);
+                continue;
+            }
+            cells[v*16+u]=Front?new(Z(u,v),Z(u+1,v),Z(u+1,v+1),Z(u,v+1)):new(z,z,z,z);
+        }
+        // Only merge affine cells. The same samples are retained for picking.
+        Span<bool> covered=stackalloc bool[256];
+        covered.Clear();
+        for(int y=0;y<16;y++)
+        for(int x=0;x<16;x++)
+        {
+            if(covered[y*16+x])continue;
+            var c=Cell(x,y);
+            int r=x+1,b=y+1;
+            if(Plane(c,0,0))
+            {
+                while(r<16 && !covered[y*16+r] && Plane(Cell(r,y),r-x,0))r++;
+                while(b<16)
+                {
+                    int u=x;
+                    while(u<r && !covered[b*16+u] && Plane(Cell(u,b),u-x,b-y))u++;
+                    if(u<r)break;
+                    b++;
+                }
+            }
+            for(int v=y;v<b;v++)covered.Slice(v*16+x,r-x).Fill(true);
+            var panel=new Panel(P(x,y,c.A),P(r,y,Cell(r-1,y).B),P(r,b,Cell(r-1,b-1).C),P(x,b,Cell(x,b-1).D),c.Normal);
+            faces.Add(panel);
+            builder.Quad(panel.A,panel.B,panel.C,panel.D);
+            bool Plane(BankCell next,int dx,int dy)
+            {
+                float a=c.A+dx*(c.B-c.A)+dy*(c.D-c.A);
+                return next.A==a && next.B==a+(c.B-c.A) && next.D==a+(c.D-c.A) && next.C==next.B+(c.D-c.A);
+            }
+        }
+        panels=faces.ToArray();
+        Model=builder.Finish();
+        static Vector3 P(int u,int v,float z)=>new(u,v+z,z);
+    }
+
+    float Z(int u,int v)
+    {
+        // Inverse projection: a diagonal changes the plan position of
+        // both rails. It does not change the height of the plateau.
+        int id=Key.Family=="outdoorsTileSheet"?Key.Id:-1;
+        float shift=id switch {
+            342 or 367 or 392 or 417 or 442=>-u*.5f,
+            368 or 393 or 418 or 443=>8-u*.5f,
+            464 or 489 or 514 or 539=>u*.5f,
+            440 or 465 or 490 or 515 or 540=>u*.5f-8,
+            296 or 321 or 346 or 371=>8-u,
+            _=>0
+        };
+        // The last four sprites of a taper are progressively shorter.
+        float height=id switch {
+            470 or 495 or 520 or 545=>Rise*(1-u/64f),
+            496 or 521 or 546=>Rise*(.75f-u/64f),
+            522 or 547=>Rise*(.5f-u/64f),
+            548=>Rise*(.25f-u/64f),
+            _=>Rise
+        };
+        float remaining=56+shift-(Row*16+v);
+        if(id is 470 or 495 or 496 or 520 or 521 or 522 or >=545 and <=548)
+            return Math.Clamp((64-Row*16-v)*Rise/64f,0,height);
+        return Math.Clamp(remaining*Rise/56f,0,height);
+    }
+}

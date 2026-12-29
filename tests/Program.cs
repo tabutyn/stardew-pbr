@@ -1,6 +1,12 @@
 using StardewPBR;
 using System.Numerics;
 
+if(args.Length==2 && args[0]=="--town-survey")
+{
+    SpriteWorldChecks.SurveyMap(args[1],Check);
+    return;
+}
+
 if(args.Contains("--gpu-check"))
 {
     TriangleChecks.Hardware(Check);
@@ -39,6 +45,7 @@ if(args.Length is 3 or 4 && args[0]=="--survey-draft")
     return;
 }
 
+SpriteWorldChecks.Run(Check);
 TriangleChecks.Run(Check);
 WorldNotesChecks.Run(Check);
 SpriteInventoryChecks.Run(Check);

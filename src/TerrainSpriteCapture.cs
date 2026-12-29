@@ -13,7 +13,10 @@ internal sealed partial class Capture
     TerrainSpriteMap ReadTerrainSprites(GameLocation location,Func<Texture2D,Atlas> read)
     {
         var map=location.Map;
-        var builder=new TerrainSpriteMap.Builder(map.DisplayWidth/64,map.DisplayHeight/64);
+        bool town=location.Name=="Town" || ReviewYard.CliffSource(location.Name)?.Region=="Town" ||
+            location.Name=="Temp" && map.DisplayWidth==130*64 && map.DisplayHeight==110*64 &&
+                map.Layers.Any(l=>l.Id=="Back" && l.Tiles[74,30]?.TileIndex==736 && l.Tiles[75,30]?.TileIndex==737);
+        var builder=new TerrainSpriteMap.Builder(map.DisplayWidth/64,map.DisplayHeight/64,town);
         string source=ReviewYard.CliffSource(location.Name)?.Source ??
             Terrain.MapAsset(location.mapPath.Value??location.Name);
         var sheets=new Dictionary<TileSheet,(int Key,string Family)>();
@@ -44,6 +47,7 @@ internal sealed partial class Capture
                     sheets[sheet]=info=(sheets.Count,family);
                 }
                 var role=TerrainSprite.Classify(source,info.Family,columns,name,x,y,id);
+                if(town && SpriteTile.Get(new(info.Family,id)) is {Barrier:true} tileAsset)role=tileAsset.Role;
                 if(wallpaper!=null)
                 {
                     int u=id%columns*16,v=id/columns*16;

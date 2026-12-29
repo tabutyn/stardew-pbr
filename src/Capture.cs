@@ -2856,7 +2856,7 @@ internal sealed partial class Capture
                 icons.TryGetValue((id,0),out int backdrop))world.FitBackdrop(backdrop);
         var merged=new Dictionary<int,Sprite>();
         var tiles=tileData;
-        terrain.SetCorrections(edits?.Surfaces,region);
+        terrain.SetCorrections(terrainSprites.UsesAssets?null:edits?.Surfaces,region);
         foreach(var tree in forest.Values)terrain.Seat(tree);
         terrain.Join(owner,kinds,merged,forest.Values,profiles,world.ShelfApproaches);
         world.Rim=Standard?terrain.Approaches(tiles,merged.Values):null;
@@ -2954,7 +2954,7 @@ internal sealed partial class Capture
         }
         if(caveBackfill && world.MineWallPaint is { } cave)
             DungeonArt.CutDetachedBorderFloor(cave,w,h,i=>kinds[owner[i]]==Kind.Water);
-        if(edits?.Surfaces is { } corrections)
+        if(!terrainSprites.UsesAssets && edits?.Surfaces is { } corrections)
             foreach(var recess in corrections.Backdrops)
             {
                 int id=kinds.Count;
@@ -3001,7 +3001,7 @@ internal sealed partial class Capture
                 world.Paint[id]=tree;
         }
         return new(w,h,rgb,owner,sprites,lights,trees.Values.Where(t=>t.Top!=0).Concat(forest.Values).Concat(orchardTrees.Values.Where(t=>t.Top!=0)).ToArray(),
-            tiles,region,Standard,underlay){Reconstruction=Reconstruction.Game,Indoors=!outdoorsMap,ReviewChannel=reviewChannel,ShoreReference=bed,TerrainReview=terrainOnly,FixedTerraces=fixedTerraces,NativeFarmCourses=farmCourses,TurfHeights=FitGroundTiers(),
+            tiles,region,Standard,underlay){Reconstruction=Reconstruction.Game,Indoors=!outdoorsMap,ReviewChannel=reviewChannel,ShoreReference=bed,TerrainReview=terrainOnly,FixedTerraces=fixedTerraces,NativeFarmCourses=farmCourses,TurfHeights=terrainSprites.UsesAssets?null:FitGroundTiers(),
             TerraceRise=Hilltop?WalkLevels.HilltopRise:WalkLevels.Rise,Profiles=profiles,TerrainSprites=terrainSprites,World=world,ElevationEdits=edits,Railings=railings.Values.ToArray(),Suspensions=spans};
     }
 }

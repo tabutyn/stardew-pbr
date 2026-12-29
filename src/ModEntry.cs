@@ -53,6 +53,21 @@ public sealed class ModEntry : Mod
             config.ReviewYardStartSection=null;
         }
         live=new LiveLighting(helper,Monitor,config);
+        helper.ConsoleCommands.Add("pbr_terrain_inventory","List Town terrain sprites and how the assembly uses each layer.",(_,_)=>
+        {
+            if(live.ReviewScene?.Terrain?.Landscape is not { } world)
+            {
+                Monitor.Log("Open Town with PBR active to inspect the terrain inventory.",LogLevel.Info);
+                return;
+            }
+            Monitor.Log($"{world.RegionCount} terrain regions · {world.Flights.Length} stairways",LogLevel.Info);
+            foreach(var row in world.Inventory)
+            {
+                var stamp=row.Sprite;
+                Monitor.Log($"{stamp.Family} #{stamp.Id} {stamp.Layer} {stamp.Role} · {row.Function} × {row.Count}",
+                    row.Function=="unassigned"?LogLevel.Warn:LogLevel.Info);
+            }
+        });
         var review=new ReviewYard(helper,Monitor,live,live.Notes,config);
         live.ReviewNote=review.CreateNote;
         live.ReviewNotePosition=review.NotePosition;

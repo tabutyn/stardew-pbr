@@ -302,7 +302,7 @@ internal sealed partial class Terrain
             return;
         }
         if(WaterPixels.Count==0)return;
-        var authored=f.ElevationEdits?.Surfaces?.PondBanks;
+        var authored=Landscape==null?f.ElevationEdits?.Surfaces?.PondBanks:null;
         if(coast!=null && authored is {Length:>0})
         {
             // Legacy broad pond grades are a fallback for the whole
@@ -348,7 +348,7 @@ internal sealed partial class Terrain
         }
         bool Eligible(int i)=>CoastAt(i%w,i/w)==null && face[i]==0 && elevation[i]==0 && Default(i) && !Wet(i) &&
             (EditedShore(i%w,i/w) || !f.PlumbBanks && !NativeCap(i%w,i/w)) &&
-            f.Sprites[f.Owner[i]].Kind is not (Kind.Ridge or Kind.Ledge or Kind.DiagonalRidge);
+            (Landscape!=null || f.Sprites[f.Owner[i]].Kind is not (Kind.Ridge or Kind.Ledge or Kind.DiagonalRidge));
         // Keep the distance field continuous at a cliff or landing. A
         // zero-height corner override can pull a shared water edge out
         // of the lake or reverse the next row in world space.

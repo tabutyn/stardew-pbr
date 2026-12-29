@@ -209,10 +209,13 @@ internal sealed partial class Capture
                 sheets[native]=sheet=read(Game1.content.Load<Texture2D>(native.ImageSource));
             return sheet;
         }
+        if(terrainSprites.UsesAssets)
+        {
+            ReadTownPaint(layer,front,always,Sheet);
+            return;
+        }
         ReadCalderaCrown(layer,Sheet);
         ReadGroveCliffs(layer,front,Sheet);
-        ReadTownCliffs(layer,front,always,Sheet,location.Name=="Town" ||
-            ReviewYard.CliffSource(location.Name)?.Region=="Town" || location.Name=="Temp");
         ReadMountainTrailCliffs(layer,location.Map.GetLayer("Back"),front,Sheet);
         ReadNativeCliffTurns(layer,location.Map.GetLayer("Back"),Sheet);
         if(layer is {LayerWidth:65,LayerHeight:30} && region.Y<BusStopNorthCliff.Bottom &&
@@ -406,13 +409,7 @@ internal sealed partial class Capture
                             data.Spring.Art![(side/25*16+b)*400+side%25*16+a].PackedValue);
                 }
             }
-            var bank=TownCliffCourses.EastBank;
-            // The complete Town course already owns these side tiles.
-            // A second fit from a clipped stamp would change its depth.
-            bool townBank=(townEast && x*16>=bank.Left && x*16<bank.Right && y*16<bank.Bottom) ||
-                (townRiverCliff && x*16>=TownRiverCliff.Left && x*16<TownRiverCliff.Right &&
-                    y*16<(x*16<TownRiverCliff.PathLeft?TownRiverCliff.Bottom:TownRiverCliff.WeirBottom));
-            if(!outside && !farmCourses && !townBank && y>=2 && tile is xTile.Tiles.StaticTile {TileIndex:341 or 344 or 366 or 369,
+            if(!outside && !farmCourses && y>=2 && tile is xTile.Tiles.StaticTile {TileIndex:341 or 344 or 366 or 369,
                 TileSheet:{SheetWidth:25} stripSheet} &&
                 ShoreCatalog.Family(stripSheet.ImageSource).Equals("outdoorsTileSheet",StringComparison.OrdinalIgnoreCase))
             {
@@ -482,11 +479,6 @@ internal sealed partial class Capture
                 }
                 var match=CliffArt.Match(id,Above,stack.FrontCrest,northEdge:y==2);
                 if(match.HasValue)return match;
-                if(townSouth && TownCliffCourses.SouthShort(x,y) && Above(3)<0)
-                    return CliffArt.ShortCourse(id,Above(2),Above(1));
-                if(townMaze && TownCliffCourses.MazeColumn(x,y) && Above(3)<0 &&
-                    always?.Tiles[x,y-3] is xTile.Tiles.StaticTile mazeCrest && mazeCrest.TileSheet==tile.TileSheet)
-                    return CliffArt.Match(id,n=>n==3?mazeCrest.TileIndex:Above(n));
                 if(flower && FlowerDanceCliffs.NorthCourse(x,y,id,Above) is { } festival)return festival;
                 if(id==542 && y>=3 && layer.Tiles[x,y-3] is xTile.Tiles.StaticTile
                     {TileSheet:{SheetWidth:16} other} cover &&
@@ -697,8 +689,12 @@ internal sealed partial class Capture
 
     void FitCliffs()
     {
+        if(terrainSprites.UsesAssets)
+        {
+            FitTownPaint();
+            return;
+        }
         FitGroveCliffs();
-        FitTownCliffArt();
         FitMountainTrailCliffArt();
         FitNativeCliffArt();
         FitSewerCliffArt();

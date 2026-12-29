@@ -190,11 +190,12 @@ internal sealed partial class OrbitMenu
     void UpdateTerrainPreview()
     {
         var desired=DesiredTerrain;
-        bool current=desired.SameGeometry(scene.Frame.ElevationEdits??ElevationEdits.Empty);
+        bool annotations=scene.Terrain?.Landscape!=null;
+        bool current=annotations || desired.SameGeometry(scene.Frame.ElevationEdits??ElevationEdits.Empty);
         if(elevationWork is {IsCompleted:true} finished)
         {
             if(finished.IsCompletedSuccessfully && elevationRequested is TerrainRequest request &&
-               request.Source==scene && (desired.SameGeometry(request.Edits) ||
+               request.Source==scene && (annotations || desired.SameGeometry(request.Edits) ||
                    editingStroke && request.Stroke==elevationStroke))
             {
                 var ready=finished.Result;
@@ -222,7 +223,7 @@ internal sealed partial class OrbitMenu
             elevationWork=null;
         }
         if(elevationWork==null && (elevationRequested is not TerrainRequest last ||
-            last.Source!=scene || !desired.SameGeometry(last.Edits)))
+            last.Source!=scene || !annotations && !desired.SameGeometry(last.Edits)))
         {
             var source=scene;
             elevationRequested=new(source,desired,elevationStroke);
@@ -248,7 +249,7 @@ internal sealed partial class OrbitMenu
             });
         }
         var shown=elevationImage?.Edits??ElevationEdits.Empty;
-        mapRebuilding=elevationWork!=null || !desired.SameGeometry(shown);
+        mapRebuilding=elevationWork!=null || !annotations && !desired.SameGeometry(shown);
     }
 
     void MoveTerrainPointer(int x,int y)
@@ -822,6 +823,8 @@ internal sealed partial class OrbitMenu
             var terrain=shown.Land;
             float? rise=terrain?.AuthoredRise(mouse.X-area.X,mouse.Y-area.Y);
             if(rise.HasValue)Append($"Wall rise {HeightLabel(rise.Value*shown.Scene.Frame.Reconstruction.ZScale)}");
+            else if(terrain?.Landscape is { } model)
+                Append($"{model.Describe((int)mouse.X/16,(int)mouse.Y/16)} · Guides only");
             else if(CliffEditing && !mapRebuilding && DesiredTerrain.Fronts.Any(mark=>mark.TargetHeight.HasValue &&
                 mark.CrestGuide is float row && Math.Abs(row-mouse.Y)<3 &&
                 mouse.X>=mark.Edge.X*ElevationEdits.Cell && mouse.X<mark.Edge.Next.X*ElevationEdits.Cell))
