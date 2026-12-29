@@ -1,0 +1,200 @@
+using System.Diagnostics;
+using System.Numerics;
+using StardewPBR;
+
+// The consumer context stands in for MonoGame. Read back only here, to
+// validate both output textures after the cross-context GPU wait.
+internal static unsafe class CompositeChecks
+{
+    internal static void Controls(Action<bool,string> check)
+    {
+        var original=RenderSettings.Current;
+        try
+        {
+            var set=new RenderSettings();
+            var center=new Vector3(3,5,7);
+            var points=Enumerable.Range(0,set.Samples).Select(i=>set.Point(center,i)).ToArray();
+            check(points.Distinct().Count()==16 && points.All(p=>MathF.Abs((p-center).Length()-4)<.00001f && p.Z==center.Z) &&
+                Vector3.Distance(center,points.Aggregate(Vector3.Zero,(a,b)=>a+b)/16)<.00001f,"16 equal-weight sources are centered on the cursor");
+            check((set with {PointCount=1}).Point(center,0)==center && (set with {LightRadius=0}).Samples==1,
+                "one light or a zero radius gives one source at the center");
+            check(new RenderSettings(-1,18,22,0).Limit()==new RenderSettings(0,16,16,1),"bound all four panel values");
+            RenderSettings.Current=new(.9f,5);
+            var sum=Enumerable.Range(0,5).Select(i=>CameraFocus.Slope(i)).Aggregate(Vector2.Zero,(a,b)=>a+b);
+            check(sum.Length()<1e-6f && CameraFocus.Coverage(45)>0,"five aperture views balance around the same focal plane");
+            RenderSettings.Current=new(0);
+            check(CameraFocus.Coverage(45)==0 && CameraFocus.Slope(0)==default,"zero aperture preserves the center view");
+        }
+        finally{RenderSettings.Current=original;}
+    }
+
+    internal static void Hardware(Action<bool,string> check,bool bench)
+    {
+        using var host=new ShadowContext(legacy:OperatingSystem.IsMacOS() && Environment.GetEnvironmentVariable("PBR_TEST_CORE")!="1");
+        host.Begin();
+        try
+        {
+            const int w=320,h=180;
+            uint Texture()
+            {
+                uint id;
+                ((delegate* unmanaged<int,uint*,void>)host.Get("GenTextures"))(1,&id);
+                ((delegate* unmanaged<uint,uint,void>)host.Get("BindTexture"))(3553,id);
+                ((delegate* unmanaged<uint,int,int,int,int,int,uint,uint,void*,void>)host.Get("TexImage2D"))
+                    (3553,0,0x8058,w,h,0,0x1908,0x1401,null);
+                return id;
+            }
+            uint[] Read(uint id)
+            {
+                var colors=new uint[w*h];
+                ((delegate* unmanaged<uint,uint,void>)host.Get("BindTexture"))(3553,id);
+                fixed(uint* p=colors)((delegate* unmanaged<uint,int,uint,uint,void*,void>)host.Get("GetTexImage"))(3553,0,0x1908,0x1401,p);
+                return colors;
+            }
+            var dest=new Targets(Texture(),Texture(),Texture(),Texture());
+            using var gpu=new ShadowDevice(new ShadowContext(share:true));
+            gpu.InitializeComposite();
+            Console.WriteLine($"Shared compositor on {gpu.Renderer}");
+            var menu=new MenuRelief(w*4,h*4);
+            menu.Cells[0]=new(Vector3.UnitZ,new Material(.75f,.36f),1,false);
+            var ui=new GpuFrame();
+            ui.Interface(menu,new(2,2),300,1);
+            gpu.Composite(ui,dest);
+            check((Read(dest.Emit)[0]&255)>0 && Read(dest.Color)[1]==0xffffffff,"GPU menu pass shades material and preserves empty pixels");
+            var panel=new MeshBuilder();
+            panel.Quad(new(0,0,0),new(12,0,0),new(12,0,22),new(0,0,22));
+            var mesh=panel.Finish();
+            var frame=new GpuFrame{Width=w,Height=h,Rows=h,Data=new Receiver[w*h],Eye=Vector3.UnitZ,
+                Source=new(160,50,24),Ambient=new(.15f),Landscape=new[]{new ModelInstance(mesh,new(154,70,0))}};
+            for(int y=0;y<h;y++)for(int x=0;x<w;x++)
+                frame.Data[y*w+x]=new(new(x+.5f,y+.5f,0,1),new(Vector3.UnitZ,0),new(Vector3.UnitZ,1),new(Vector3.One,-1),default,default);
+            frame.Settings=new(PointCount:1);
+            gpu.Composite(frame,dest);
+            var hard=Read(dest.Color);
+            check(hard[90*w+160]!=hard[90*w+135] && (hard[90*w+160]>>24)>200,"a blocker darkens the center receiver");
+            frame.Settings=new();
+            gpu.Composite(frame,dest);
+            var soft=Read(dest.Color);
+            var glow=Read(dest.Emit);
+            check((soft[90*w+160]>>24)>200 && Enumerable.Range(140,17).Any(x=>
+                (soft[90*w+x]>>24)>(hard[90*w+x]>>24)+5 && (soft[90*w+x]>>24)<205),
+                "partly occluded hexadecagon produces a penumbra beside the dark core");
+            check((glow[50*w+160]&255)>0 && (glow[0]>>24)==255,"second GPU output carries highlights and coverage");
+            int before=gpu.DepthPasses;
+            long transferred=gpu.TransferBytes;
+            frame.Edit(false);
+            gpu.Composite(frame,dest);
+            check(gpu.DepthPasses==before && Read(dest.Color).SequenceEqual(soft),"steady lights reuse all resident depth textures");
+            check(gpu.TransferBytes==transferred,"a stationary surface needs no repeat upload");
+            frame.Edit(false);
+            frame.Store(0,Receiver.Background(new(17,68,219)));
+            gpu.Composite(frame,dest);
+            check(gpu.TransferBytes-transferred==16*sizeof(Receiver),"one changed cell sends only its column in one band");
+            frame.Sky=new(Vector3.Normalize(new Vector3(0,-1,.4f)),default,new(.5f),default,0);
+            gpu.Composite(frame,dest);
+            var day=Read(dest.Color);
+            check(gpu.DepthPasses==before+1 && day[90*w+160]==soft[90*w+160] && day[90*w+135]!=soft[90*w+135],
+                "sun changes refresh only the populated sun layer and respect the wall");
+            frame.Landscape=Array.Empty<ModelInstance>();
+            gpu.Composite(frame,dest);
+            check((Read(dest.Color)[90*w+160]>>24)<150,"clearing a caster removes its shadow");
+            frame.Preview=true;
+            frame.Data[0]=Receiver.Background(new(17,68,219));
+            gpu.Composite(frame,new(dest.Color));
+            check(Read(dest.Color)[0]==0xffdb4411,"preview writes a single shared RGB target");
+            GpuComposite.Start(Console.WriteLine);
+            try
+            {
+                var actual=GpuComposite.Device??throw new Exception("Missing game compositor");
+                var scene=new Scene(new Frame(w,h,Enumerable.Repeat((byte)110,w*h*3).ToArray(),new int[w*h],
+                    new[]{new Sprite(Kind.Ground,0,0,w,h)},new[]{new Vector2(80,70)}) {Reconstruction=Reconstruction.Game});
+                var engine=new Lighting(scene);
+                var poses=new[]{new Cutout(150,90,12,18,dx:1,dy:2)};
+                for(int y=74;y<90;y++)for(int x=146;x<154;x++)poses[0].Paint(x,y);
+                var live=new LightWindow(w,h){View=new(0,0,w,h,128,72),Sky=Sky.Interior,Actors=poses,
+                    RequestedLantern=new Vector3(138,80,25)};
+                engine.PrepareLive(live);
+                var packet=engine.Receivers(live,poses,null,null);
+                actual.Composite(packet,dest);
+                var pixels=Read(dest.Color);
+                check(live.Deferred && packet.Fixtures.Count==1 && live.Fixed==LightMaps.Empty &&
+                    pixels[80*w+150]==0 && Read(dest.PatchEmit)[0]>>24==255,
+                    "live receivers, fixtures and the fractional actor patch bypass CPU depth");
+                long uploaded=actual.TransferBytes;
+                live.RequestedLantern+=Vector3.UnitX;
+                check(live.Next(scene,live.View with {LampX=129},.01f,false,poses,live.RequestedLantern)==LightUpdate.None,
+                    "a cursor-only move bypasses background preparation");
+                engine.PrepareLive(live);
+                actual.Composite(engine.Receivers(live,poses,null,null),dest);
+                check(uploaded==actual.TransferBytes,"moving the cursor reuses the entire static receiver texture");
+                actual.Composite(engine.Receivers(live,Array.Empty<Cutout>(),null,null),dest);
+                check(Read(dest.Color)[80*w+150]!=0,"removing the farmer restores the underlying light field");
+                var survey=new Survey(w,h,new Orbit(23,40),false,new uint[w*h],mesh:Survey.Prepare(scene),
+                    calibration:Reconstruction.Game);
+                survey.Draw(scene,poses,new OrbitLight(scene,Sky.Interior,packet.Source,poses));
+                check(survey.Deferred!=null && survey.Deferred.Landscape==packet.Landscape &&
+                    survey.Deferred.Moving[0].Model==scene.World.Panel(poses[0]).Model,"preview submits the same land and actor meshes");
+                actual.Composite(survey.Deferred!,new(dest.Color));
+                check(Read(dest.Color).Distinct().Count()>10,"free camera renders lit RGB through the shared shader");
+                actual.Composite(engine.Snapshot(125,55,Sky.Interior,0,Options.Default),new(dest.Color));
+                check(Read(dest.Color).Distinct().Count()>10,"the F9 lit camera shares the compositor");
+                if(bench)
+                {
+                    Cutout[] Crowd(int offset)=>Enumerable.Range(0,96).Select(i=>{
+                        int left=i%16*18+8+offset,bottom=28+i/16*24;
+                        var crop=new Cutout(left,bottom,10,16);
+                        for(int y=bottom-15;y<bottom;y++)
+                        for(int x=left-4;x<left+4;x++)if(x==left || (x+y)%3!=0)crop.Paint(x,y);
+                        return crop;
+                    }).ToArray();
+                    var one=Crowd(0);var two=Crowd(1);
+                    var wait=(delegate* unmanaged<void>)host.Get("Finish");
+                    var times=new double[30];
+                    live.Sky=Sky.At(570,1080,1200,0,0);
+                    engine.PrepareLive(live);
+                    long bytes=0,allocation=0;
+                    for(int i=-5;i<times.Length;i++)
+                    {
+                        long start=Stopwatch.GetTimestamp(),beforeBytes=actual.TransferBytes,old=GC.GetAllocatedBytesForCurrentThread();
+                        actual.Composite(engine.Receivers(live,i%2==0?one:two,null,null),dest);
+                        wait();
+                        if(i<0)continue;
+                        times[i]=Stopwatch.GetElapsedTime(start).TotalMilliseconds;
+                        bytes+=actual.TransferBytes-beforeBytes;allocation+=GC.GetAllocatedBytesForCurrentThread()-old;
+                    }
+                    Array.Sort(times);
+                    Console.WriteLine($"96 moving cutouts, 16 points, sun and torch, synchronized median {times[14]:F2} ms p95 {times[28]:F2} ms, caller {allocation/30} B, upload {bytes/30} B");
+                }
+            }
+            finally{GpuComposite.Stop();}
+            if(!bench)return;
+            frame.Preview=false;
+            var placements=Enumerable.Range(0,150).Select(i=>new ModelInstance(mesh,new(i%15*16,i/15*16,0))).ToArray();
+            frame.Landscape=placements;
+            var finish=(delegate* unmanaged<void>)host.Get("Finish");
+            foreach(int count in new[]{1,4,8,16})
+            {
+                frame.Settings=new(PointCount:count);
+                foreach(bool motion in new[]{false,true})
+                {
+                    var ms=new double[30];
+                    long bytes=0,start=gpu.TransferBytes;
+                    for(int i=-5;i<ms.Length;i++)
+                    {
+                        frame.Edit(false);
+                        if(motion)frame.Source=new(100+i,50,24);
+                        long t=Stopwatch.GetTimestamp(),alloc=GC.GetAllocatedBytesForCurrentThread();
+                        gpu.Composite(frame,dest);
+                        finish();
+                        if(i<0)continue;
+                        ms[i]=Stopwatch.GetElapsedTime(t).TotalMilliseconds;
+                        bytes+=GC.GetAllocatedBytesForCurrentThread()-alloc;
+                    }
+                    Array.Sort(ms);
+                    Console.WriteLine($"Points {count}, moving {motion}, synchronized median {ms[14]:F2} ms p95 {ms[28]:F2} ms, caller {bytes/30} B, upload {(gpu.TransferBytes-start)/35} B");
+                }
+            }
+        }
+        finally{host.End();}
+    }
+}

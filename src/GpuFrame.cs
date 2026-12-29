@@ -1,0 +1,179 @@
+using System.Numerics;
+
+namespace StardewPBR;
+
+// The art camera and free camera have different visibility queries, but
+// submit the same receivers, lights and world instances. No device objects
+// cross to a scene worker. Positions retain the map's stored Z convention.
+internal readonly record struct Receiver(Vector4 Position,Vector4 Normal,Vector4 Face,
+    Vector4 Tint,Vector4 Glow,Vector4 SkyReflection)
+{
+    internal const int Texels=6;
+    internal static Receiver Background(Vector3 rgb)=>new(default,default,default,default,new(rgb,0),default);
+}
+internal readonly record struct Emitter(Vector3 Point,Vector3 Color,float Reach,int Exclude=int.MinValue,int Sign=-1);
+internal sealed class GpuFrame
+{
+    internal int Width,Height,Rows;
+    internal Receiver[] Data=Array.Empty<Receiver>();
+    internal const int Band=16;
+    internal (int Left,int Right)[] Changes=Array.Empty<(int,int)>();
+    internal bool Full=true;
+    internal long Revision;
+    internal void Edit(bool full)
+    {
+        Revision++;
+        Full=full;
+        if(full)return;
+        int count=(Rows+Band-1)/Band;
+        if(Changes.Length<count)Changes=new (int,int)[count];
+        Array.Fill(Changes,(Width,0),0,count);
+    }
+    internal void Store(int i,in Receiver value)
+    {
+        if(!Full)
+        {
+            if(Data[i]==value)return;
+            ref var band=ref Changes[i/Width/Band];
+            int x=i%Width;
+            band.Left=Math.Min(x,band.Left);
+            band.Right=Math.Max(x+1,band.Right);
+        }
+        Data[i]=value;
+    }
+    Cutout[]? lastPose;
+    internal ModelInstance[] Landscape=Array.Empty<ModelInstance>(),Moving=Array.Empty<ModelInstance>();
+    internal readonly List<Emitter> Fixtures=new();
+    internal Vector3 Source,Ambient,Eye;
+    internal Sky Sky;
+    internal Reconstruction Scale;
+    internal bool Preview,Shadows=true;
+    internal PixelPatch? Patch;
+    internal RenderSettings Settings=new();
+    internal Vector4[]? Menu;
+    internal float MenuVisibility;
+    MenuRelief? lastMenu;
+    int lastVersion=-1;
+    internal void Interface(MenuRelief menu,Vector2 pointer,float radius,float visibility)
+    {
+        Source=new(pointer,radius);
+        Settings=RenderSettings.Current;
+        MenuVisibility=visibility;
+        Width=menu.Width;Height=Rows=menu.Height;
+        if(menu==lastMenu && menu.Version==lastVersion)return;
+        lastMenu=menu;lastVersion=menu.Version;
+        if(Menu==null || Menu.Length!=2*menu.Cells.Length)Menu=new Vector4[2*menu.Cells.Length];
+        for(int i=0;i<menu.Cells.Length;i++)
+        {
+            ref readonly var sample=ref menu.Cells[i];
+            Menu[i*2]=new(sample.Ink?Vector3.Zero:sample.Normal,sample.Material.Metal);
+            Menu[i*2+1]=new(sample.Material.Rough,sample.Coin?1:0,menu.Step,0);
+        }
+        Revision++;
+    }
+    internal void Begin(Scene scene,Cutout[] actors,int width,int height,Vector3 source,Sky sky,
+        Vector3 ambient,Vector3 eye,bool preview,PixelPatch? patch=null,bool shadows=true)
+    {
+        Width=width;Height=height;Source=source;Sky=sky;Ambient=ambient;Eye=eye;
+        Scale=scene.Frame.Reconstruction;Preview=preview;Shadows=shadows;
+        Patch=patch is {Width:>0}?patch:null;
+        Rows=height+(Patch?.Height??0)/4;
+        if(Data.Length<Rows*width)Data=new Receiver[Rows*width];
+        if(preview)Edit(true);
+        Settings=RenderSettings.Current;
+        var landscape=scene.World.Landscape.Value;
+        if(actors!=lastPose || Landscape!=landscape)
+        {
+            Moving=scene.World.Instances(actors);
+            lastPose=actors;
+            Landscape=landscape;
+        }
+        Fixtures.Clear();
+    }
+}
+
+internal sealed partial class Lighting
+{
+    readonly GpuFrame deferred=new();
+    (int X,int Y,int W,int H,bool Fishing,Vector3 Haze,int Rows) previousGrid;
+    Cutout[]? lastActors;
+    LightWindow? snapshot;
+    internal GpuFrame Snapshot(int x,int y,Sky sky,float time,Options options)
+    {
+        snapshot??=new LightWindow(w,h);
+        snapshot.View=new(0,0,w,h,x,y);snapshot.Seconds=time;snapshot.Sky=sky;
+        PrepareLive(snapshot);
+        return Receivers(snapshot,Array.Empty<Cutout>(),null,null,options);
+    }
+    internal GpuFrame Receivers(LightWindow window,Cutout[] poses,Action? lens,FruitLight? fruit,Options? snapshotOptions=null)
+    {
+        bool rgb=snapshotOptions.HasValue;
+        var options=snapshotOptions??Options.Default;
+        var region=window.View;
+        window.Actors=poses;
+        window.Fruit=fruit;
+        var patch=window.Patch;
+        patch.Begin(region,poses);
+        coverage.Build(region,poses);
+        PrepareMirrors(window,poses);
+        lens?.Invoke();
+        var sky=window.Sky.GetValueOrDefault();
+        var haze=window.Sky==null?new Vector3(4,8,26)*(1-Options.Default.Daylight):
+            sky.Horizon*.022f+new Vector3(10,13,17)*sky.Night;
+        deferred.Begin(map,poses,region.Width,region.Height,window.Source,sky,window.Ambient,calibration.Eye,rgb,patch,options.Shadows);
+        if(fruit is { } f)deferred.Fixtures.Add(new(f.Position,f.Color,-FruitLight.Radius));
+        if(options.Torches)window.Sources?.Emitters(deferred,window.PortalPower,region);
+        var water=System.Runtime.InteropServices.CollectionsMarshal.AsSpan(window.Water);
+        var grid=(region.X,region.Y,region.Width,region.Height,window.Fishing,haze,deferred.Rows);
+        bool fresh=rgb || grid!=previousGrid;
+        deferred.Edit(fresh);
+        if(!fresh && poses==lastActors && water.IsEmpty)return deferred;
+        lastActors=poses;
+        previousGrid=grid;
+        int sample=0,j=0;
+        for(int y=region.Y;y<region.Y+region.Height;y++)
+        for(int x=region.X;x<region.X+region.Width;x++,j++)
+        {
+            int i=y*w+x,owner=coverage.Owners[j];
+            bool wet=sample<water.Length && water[sample].Index==j;
+            if(!fresh && owner==0 && !wet && deferred.Data[j].Position.W<3)continue;
+            if(owner==0 || owner==patch.Owner)
+            {
+                float z=map.Height[i];
+                var m=map.Materials[i];
+                Vector3 tint=Vector3.One,glow=haze,reflectedSun=default;
+                if(wet)
+                {
+                    ref readonly var surface=ref water[sample].Surface;
+                    surface.Apply(mirrors,0,ref tint,ref glow);
+                    if(surface.Sun!=default && !mirrors.ContainsKey(surface.Mirror))
+                        reflectedSun=surface.Sun*new Vector3(.76f,.90f,1)*(surface.Mix*surface.Coverage);
+                }
+                if(rgb)
+                {
+                    uint ink=OrbitArt.Rgb(map.Frame,i);
+                    tint*=new Vector3(ink&255,ink>>8&255,ink>>16&255);
+                }
+                int slot=owner==0?j:j+(region.Height-patch.Y)*region.Width;
+                int id=map.Frame.Owner[i];
+                bool sign=id>=0 && map.Proxies[id].Art.Design==Design.MapMarket &&
+                    ModelLights.JojaPanel(x-map.Proxies[id].Art.X,y-map.Proxies[id].Art.Y);
+                deferred.Store(slot,new(new(x+.5f,y+.5f+z,z,map.CliffFace(i)?2:1),
+                    new(calibration.Normal(options.Normals?map.Normal[i]:map.SurfaceNormal[i]),m.Metal*options.Metal),
+                    new(calibration.Normal(map.SurfaceNormal[i]),m.Rough+options.Roughness),
+                    new(tint,sign?id:-1),new(glow,0),new(reflectedSun,0)));
+            }
+            if(wet)sample++;
+            if(owner>=0)continue;
+            var pose=poses[-1-owner];
+            var face=pose.LocalNormal(x,y);
+            var normal=pose.ShadingNormal(x,y,calibration,face);
+            bool handle=pose.Prop?.MetalAt(x-pose.Left,pose.Y-y)==true;
+            float height=coverage.Heights[j];
+            deferred.Store(j,new(new(x+.5f,y+.5f+height,height,owner==patch.Owner?4:3),
+                new(calibration.Normal(normal),handle?.86f:0),new(calibration.Normal(face),.24f),
+                new(Vector3.One,-1),default,default));
+        }
+        return deferred;
+    }
+}

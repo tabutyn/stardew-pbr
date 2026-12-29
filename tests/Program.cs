@@ -1,9 +1,16 @@
 using StardewPBR;
 using System.Numerics;
 
+if(args.Contains("--composite-check") || args.Contains("--composite-bench"))
+{
+    CompositeChecks.Hardware(Check,args.Contains("--composite-bench"));
+    return;
+}
+
 if(args.Contains("--gpu-check"))
 {
     TriangleChecks.Hardware(Check);
+    CompositeChecks.Hardware(Check,false);
     return;
 }
 
@@ -40,6 +47,7 @@ if(args.Length is 3 or 4 && args[0]=="--survey-draft")
 }
 
 TriangleChecks.Run(Check);
+CompositeChecks.Controls(Check);
 WorldNotesChecks.Run(Check);
 SpriteInventoryChecks.Run(Check);
 NativeShadowChecks.Run(Check);

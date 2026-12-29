@@ -376,7 +376,11 @@ internal sealed partial class OrbitMenu : IClickableMenu,IDisposable
             }
             else
             {
-                screen.SetData(buffer);
+                if(!GameComposite.Draw(log,render.Result.Deferred,screen))
+                {
+                    screen.SetData(buffer);
+                    if(render.Result.Deferred!=null)dirty=true;
+                }
                 spare=visible?.Depth;
                 visible=render.Result;
                 visibleArea=submittedArea;

@@ -13,7 +13,7 @@ Use one geometry set and renderer for the game and all review tools. Static land
 
 ### Shared renderer verification
 
-Use `dotnet run --project tests/Tests.csproj -c Release -- --gpu-check` in a hardware graphics session. It rejects a CPU fallback and known software GL drivers. Use `--gpu-bench` for the end-to-end stage benchmark, including GPU depth readback. See [the renderer description](README.md#how-it-works).
+Use `dotnet run --project tests/Tests.csproj -c Release -- --gpu-check` in a hardware graphics session. It rejects a CPU fallback and known software GL drivers. Use `--composite-bench` for the production lighting stage. The legacy `--gpu-bench` reads back depth only in the test harness. See [the renderer description](README.md#how-it-works).
 
 #### macOS GPU verification
 
@@ -40,7 +40,7 @@ Use `dotnet run --project tests/Tests.csproj -c Release -- --gpu-check` in a har
 
 | Task | Status | Owner | Branch or PR | Notes |
 | --- | --- | --- | --- | --- |
-| Reduce allocation on animated shadow updates | Open | — | 3525772 | GPU vertices and indices remain resident. Each changed depth map currently allocates a fresh CPU array so overlapping frames can sample immutable data. At 512 synthetic actors this reached 5.45 MB per changed composition. Reuse readback storage while keeping older live and preview snapshots valid. |
+| GPU compositing, soft light, 3D controls and performance audit | In progress | macOS | mac/gpu-composite from 4f86a86 | Mac hardware and Release checks passed. Integrated SMAPI check pending. See [the pipeline audit](RENDERING.md). |
 | Mature cactus center and sunflower shadow audit | Ready for review | macOS | faf6020 | Round stem, domed top and original outline. All 269,624 opaque contacts matched across 1,176 native poses. Light clears both mirrored arms. 2,964 Release checks passed. The mature sunflower uses one interval per column and fills 32 gaps in the upright frame. |
 | Address the Mac viewer comments on objects, terrain and cursor | Ready for review | macOS | 004ec56 through 716ee25 | Resolved 197 comments across ten tested batches. Preserved 32 incoming review decisions and 251 deletions. 2,951 Release checks passed. Four coastal crops matched 15,318 solid samples and 6,442 openings at the game angle. Terrain drafts remain separate. |
 | Eight-hour native Town alignment review | Ready for review | Linux | [e573bcf](https://github.com/tabutyn/stardew-pbr/commit/e573bcf) | Native ordinary and festival Town layouts, sprite-fitted architecture and props, selected interiors, shadow and reflection checks, and 70 Object Review stops. [Town audit log](#native-town-alignment-log). |

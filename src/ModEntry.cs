@@ -16,10 +16,10 @@ public sealed class ModEntry : Mod
     public override void Entry(IModHelper helper)
     {
         helper.Events.GameLoop.GameLaunched+=(_,_)=>{
-            ShadowBackend.Start(message=>Monitor.Log(message,LogLevel.Warn));
-            if(ShadowBackend.Device is { } gpu)Monitor.Log($"GPU triangle shadows active on {gpu.Renderer}.",LogLevel.Info);
+            GpuComposite.Start(message=>Monitor.Log(message,LogLevel.Warn));
+            if(GpuComposite.Device is { } gpu)Monitor.Log($"GPU shadows and compositing active on {gpu.Renderer}.",LogLevel.Info);
         };
-        AppDomain.CurrentDomain.ProcessExit+=(_,_)=>ShadowBackend.Stop();
+        AppDomain.CurrentDomain.ProcessExit+=(_,_)=>GpuComposite.Stop();
         var revision=new DirectoryInfo(helper.DirectoryPath).Parent?.Parent?.Name;
         if(revision is {Length:40} && revision.All(Uri.IsHexDigit))
             Monitor.Log($"Loaded Stardew PBR build {revision[..12]}.",LogLevel.Info);
@@ -40,6 +40,7 @@ public sealed class ModEntry : Mod
             Monitor.Log($"Outdoor preview unavailable with this version of MonoGame. {e}",LogLevel.Error);
             return;
         }
+        _=new RenderPanel(helper,Monitor);
         var config=helper.ReadConfig<WorldNotesConfig>();
         if(Environment.GetEnvironmentVariable("PBR_LAUNCH_NOTES") is string notes &&
             Path.IsPathFullyQualified(notes))config.NotesFile=notes;
@@ -176,6 +177,7 @@ internal sealed class PreviewMenu : IClickableMenu, IDisposable
     bool rotating;
     Point pressedPixel;
     Survey? visibleCamera,renderCamera;
+    GpuFrame? snapshot;
     float[]? spareDepth;
     float beforeOrbitZoom;
     bool resolveFocus;
@@ -359,7 +361,12 @@ internal sealed class PreviewMenu : IClickableMenu, IDisposable
             visibleCamera=renderCamera;
             renderCamera=null;
             Clamp();
-            screen.SetData(buffer);
+            if(!GameComposite.Draw(log,renderCamera?.Deferred??snapshot,screen))
+            {
+                if(snapshot!=null)renderer.Result.Render(buffer,submitted!.Value.X,submitted.Value.Y,Layer.Lit,submitted.Value.Options,sky,seconds);
+                screen.SetData(buffer);
+            }
+            snapshot=null;
             displayed=submitted;
             render=null;
         }
@@ -392,6 +399,8 @@ internal sealed class PreviewMenu : IClickableMenu, IDisposable
                 camera.Draw(map,null,new OrbitLight(map,sky,source,null,next.Options));
             });
         }
+        else if(GpuComposite.Active && next.Layer==Layer.Lit)
+            render=Task.Run(()=>{snapshot=engine.Snapshot(next.X,next.Y,sky,seconds,next.Options);});
         else render=Task.Run(()=>engine.Render(buffer,next.X,next.Y,next.Layer,next.Options,sky,seconds));
     }
     static void Label(SpriteBatch b,string text,int y,Color color)

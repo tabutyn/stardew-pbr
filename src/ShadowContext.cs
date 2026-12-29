@@ -4,8 +4,8 @@ namespace StardewPBR;
 
 // The mod does not own MonoGame's GL state. Use a private drawable and
 // restore the calling thread's previous context even on a driver failure.
-// Creation and window disposal happen on the game thread. Submissions are
-// serialized and may run on a worker with no current context.
+// The production context shares textures and sync objects with the game.
+// Only the diagnostic depth comparison runs without a game context.
 internal sealed unsafe class ShadowContext : IDisposable
 {
     const string GL="/System/Library/Frameworks/OpenGL.framework/OpenGL";
@@ -42,18 +42,23 @@ internal sealed unsafe class ShadowContext : IDisposable
             return address;
         }
     }
-    internal ShadowContext()
+    internal readonly bool Legacy,Shared;
+    internal ShadowContext(bool share=false,bool legacy=false)
     {
         try
         {
+            Shared=share;
             if(mac)
             {
                 lib=NativeLibrary.Load(GL);
-                if(CGLChoosePixelFormat(new[]{99,0x3200,73,0},out var format,out int count)!=0 || count==0)
+                var parent=share?Current():0;
+                if(share && parent==0)throw new InvalidOperationException("No game context");
+                Legacy=legacy || share && *(byte*)((delegate* unmanaged<uint,nint>)Get("GetString"))(0x1F02)=='2';
+                if(CGLChoosePixelFormat(new[]{99,Legacy?0x1000:0x3200,73,0},out var format,out int count)!=0 || count==0)
                     throw new InvalidOperationException("OpenGL 3.2 unavailable");
                 try
                 {
-                    if(CGLCreateContext(format,0,out context)!=0)throw new InvalidOperationException("CGL context failed");
+                    if(CGLCreateContext(format,parent,out context)!=0)throw new InvalidOperationException("CGL context failed");
                 }
                 finally{CGLDestroyPixelFormat(format);}
                 return;
@@ -71,11 +76,12 @@ internal sealed unsafe class ShadowContext : IDisposable
             var old=Current();var surface=Window();
             var get=(delegate* unmanaged[Cdecl]<int,int*,int>)Sdl("GL_GetAttribute");
             var set=(delegate* unmanaged[Cdecl]<int,int,int>)Sdl("GL_SetAttribute");
-            int major=2,minor=1,profile=0;
-            get(17,&major);get(18,&minor);get(21,&profile);
+            if(share && old==0)throw new InvalidOperationException("No SDL game context");
+            int major=2,minor=1,profile=0,shared=0;
+            get(17,&major);get(18,&minor);get(21,&profile);get(22,&shared);
             try
             {
-                set(17,3);set(18,2);set(21,1);
+                set(17,3);set(18,2);set(21,1);set(22,share?1:0);
                 byte title=0;
                 window=((delegate* unmanaged[Cdecl]<byte*,int,int,int,int,uint,nint>)Sdl("CreateWindow"))(&title,0,0,1,1,10);
                 if(window!=0)context=((delegate* unmanaged[Cdecl]<nint,nint>)Sdl("GL_CreateContext"))(window);
@@ -83,7 +89,7 @@ internal sealed unsafe class ShadowContext : IDisposable
             }
             finally
             {
-                set(17,major);set(18,minor);set(21,profile);
+                set(17,major);set(18,minor);set(21,profile);set(22,shared);
                 Bind(surface,old);
             }
         }

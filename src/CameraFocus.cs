@@ -10,7 +10,7 @@ internal static class CameraFocus
     public const int Side = 4;
     public const int Views = Side * Side;
     public const float RadiusDegrees = .45f;
-    static readonly float Radius = MathF.Tan(RadiusDegrees * MathF.PI / 180f);
+    static float Radius => RenderSettings.Current.Slope;
     static readonly Vector2[] ring = MakeSamples(false), grid = MakeSamples(true);
 
     static Vector2[] MakeSamples(bool square)
@@ -26,14 +26,22 @@ internal static class CameraFocus
             Vector2 offset = square
                 ? new Vector2(2*(i%Side)-3, 2*(i/Side)-3) / MathF.Sqrt(10)
                 : new Vector2(MathF.Cos(angle),MathF.Sin(angle));
-            result[i] = offset * new Vector2(Radius / MathF.Sqrt(2),Radius);
+            result[i] = offset * new Vector2(1 / MathF.Sqrt(2),1);
         }
         return result;
     }
 
     public static Vector2 Slope(int index, bool square = false, Reconstruction calibration=default)
     {
+        int count=RenderSettings.Current.CameraCount;
+        if(count==1)return Vector2.Zero;
         var slope=(square?grid:ring)[index];
+        if(count!=Views)
+        {
+            float angle=MathF.Tau*(index+.25f)/count;
+            slope=new(MathF.Cos(angle)/MathF.Sqrt(2),MathF.Sin(angle));
+        }
+        slope*=Radius;
         if(calibration.Calibrated)slope.Y*=MathF.Sqrt(2);
         return slope;
     }

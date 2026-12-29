@@ -299,6 +299,29 @@ internal sealed class OrbitLight
     WorldLight Fixture((Vector3 Position,int Post) key)=>
         scene.World.Fixture(key.Position,key.Post,shadows.Value.Moving);
     readonly Cutout[] moving;
+    readonly List<(Emitter Light,bool Pulse)> emitters=new();
+    internal void Emitters(GpuFrame target,float pulse,View? view=null)
+    {
+        foreach(var (light,animated) in emitters)
+        {
+            if(view is View v)
+            {
+                var xy=ArtCamera.Project(light.Point);
+                float r=light.Reach,dy=r*target.Scale.ProjectedRadius;
+                if(xy.X+r<v.X || xy.Y+dy<v.Y || xy.X-r>v.X+v.Width || xy.Y-dy>v.Y+v.Height)continue;
+            }
+            target.Fixtures.Add(animated?light with {Color=light.Color*pulse}:light);
+        }
+    }
+    internal void Begin(GpuFrame target,int width,int height,Vector3 eye)
+    {
+        target.Begin(scene,moving,width,height,lamp,sky,sky.Ambient,eye,true,shadows:options.Shadows);
+        Emitters(target,power);
+    }
+    internal int FixtureCount=>emitters.Count;
+    internal float Metal=>options.Metal;
+    internal float Roughness=>options.Roughness;
+    internal Vector3 Painted(Vector3 p,Vector3 n,int owner)=>scene.Frame.Reconstruction.Normal(Detail(p,n,owner));
     readonly Options options;
     readonly Lazy<WorldLight> shadows;
     WorldLight Prepare()=>scene.World.Lights(sky,lamp,moving);
@@ -307,7 +330,7 @@ internal sealed class OrbitLight
     {
         Pulsing=source.Pulsing;this.power=power;
         scene=source.scene;sky=source.sky;lamp=source.lamp;
-        near=source.near;nearbyFixtures=source.nearbyFixtures;options=source.options;moving=actors;
+        emitters=source.emitters;near=source.near;nearbyFixtures=source.nearbyFixtures;options=source.options;moving=actors;
         shadows=new(Prepare);
     }
     public OrbitLight Refresh(Scene next,Vector3 offset)=>new(next,sky,lamp+offset,null,options);
@@ -339,6 +362,7 @@ internal sealed class OrbitLight
         void Add(Vector3 point,float energy)
         {
             int reach=Lighting.TorchReach;
+            emitters.Add((new(point,new Vector3(1,.57f,.24f)*energy,reach),false));
             for(int y=(int)Floor((point.Y-reach)/64);y<=(int)Floor((point.Y+reach)/64);y++)
             for(int x=(int)Floor((point.X-reach)/64);x<=(int)Floor((point.X+reach)/64);x++)
             {
@@ -372,6 +396,8 @@ internal sealed class OrbitLight
                 var light=source with {Position=source.Position+origin};
                 var point=light.Position;
                 float reach=light.Reach;
+                emitters.Add((new(point,light.Tint,reach,ModelLights.GlowingPost(proxy.Art.Design)?id:int.MinValue,
+                    proxy.Art.Design==Design.MapMarket?id:-1),proxy.Art.Design==Design.PortalFigure));
                 for(int y=(int)Floor((point.Y-reach)/64);y<=(int)Floor((point.Y+reach)/64);y++)
                 for(int x=(int)Floor((point.X-reach)/64);x<=(int)Floor((point.X+reach)/64);x++)
                 {

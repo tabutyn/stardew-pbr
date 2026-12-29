@@ -139,6 +139,7 @@ internal sealed class LiveLighting
     Task? pending;
     LightWindow? work,ready;
     Texture2D? scale,emit;
+    RenderSettings? displayedSettings;
     Texture2D? patchScale,patchEmit;
     Rectangle patchBounds;
     Vector2 patchOffset;
@@ -775,12 +776,31 @@ internal sealed class LiveLighting
                 return;
             }
             var fruit=ready.View.Mode==DisplayMode.Lit?actors.Pickup(renderer.Scene):null;
-            if(fresh || fruit!=ready.Fruit || !ReferenceEquals(displayedActors,shapes))
+            if(ready.Deferred && ready.View.Mode==DisplayMode.Lit && ready.Source!=source)
+            {
+                ready.RequestedLantern=ready.Source=source;
+                fresh=true;
+            }
+            if(fresh || displayedSettings!=RenderSettings.Current || fruit!=ready.Fruit || !ReferenceEquals(displayedActors,shapes))
             {
                 var lens=ready.View.Mode==DisplayMode.Lit && shapes.Length>=128?
                     LensWork?.Invoke(renderer.Scene,shapes,renderer.Coverage):null;
-                renderer.ComposeLive(ready,shapes,lens,fruit);
-                Upload(ready);
+                displayedSettings=RenderSettings.Current;
+                if(ready.Deferred && ready.View.Mode==DisplayMode.Lit)
+                {
+                    var frame=renderer.Receivers(ready,shapes,lens,fruit);
+                    if(!Upload(ready,frame))
+                    {
+                        renderer.PrepareSoftware(ready);
+                        renderer.ComposeLive(ready,shapes,null,fruit);
+                        Upload(ready);
+                    }
+                }
+                else
+                {
+                    renderer.ComposeLive(ready,shapes,lens,fruit);
+                    Upload(ready);
+                }
             }
             if(shown is View last)
             {
@@ -826,7 +846,7 @@ internal sealed class LiveLighting
             shown!.Value.Mode==DisplayMode.Lit?ready?.Source:lanternPosition,pointer);
     }
 
-    void Upload(LightWindow result)
+    bool Upload(LightWindow result,GpuFrame? frame=null)
     {
         var v=result.View;
         if(scale==null || scale.Width!=v.Width || scale.Height!=v.Height)
@@ -836,8 +856,11 @@ internal sealed class LiveLighting
             scale=new Texture2D(device,v.Width,v.Height);
             emit=new Texture2D(device,v.Width,v.Height);
         }
-        scale.SetData(result.Scale,0,v.Width*v.Height);
-        emit!.SetData(result.Emit,0,v.Width*v.Height);
+        if(frame==null)
+        {
+            scale.SetData(result.Scale,0,v.Width*v.Height);
+            emit!.SetData(result.Emit,0,v.Width*v.Height);
+        }
         patchBounds=default;
         var patch=result.Patch;
         if(v.Mode==DisplayMode.Lit && patch.Width>0)
@@ -852,9 +875,13 @@ internal sealed class LiveLighting
             }
             patchBounds=new Rectangle(0,0,patch.Width,patch.Height);
             patchOffset=new Vector2(patch.X*4,patch.Y*4);
-            patchScale.SetData(0,patchBounds,patch.Scale,0,patch.Width*patch.Height);
-            patchEmit!.SetData(0,patchBounds,patch.Emit,0,patch.Width*patch.Height);
+            if(frame==null)
+            {
+                patchScale.SetData(0,patchBounds,patch.Scale,0,patch.Width*patch.Height);
+                patchEmit!.SetData(0,patchBounds,patch.Emit,0,patch.Width*patch.Height);
+            }
         }
+        if(frame!=null && !GameComposite.Draw(log,frame,scale,emit,patchScale,patchEmit))return false;
         if(shown==null)log.Log($"Live lighting ready at {v.Width} x {v.Height}.",LogLevel.Trace);
         if(v.Mode!=DisplayMode.Lit && orbitMesh==null && Renderer!=null)
         {
@@ -863,6 +890,7 @@ internal sealed class LiveLighting
         }
         displayedActors=result.Actors;
         shown=v;
+        return true;
     }
     void Composite(SpriteBatch b,View v)
     {

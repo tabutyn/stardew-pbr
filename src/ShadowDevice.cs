@@ -5,7 +5,7 @@ namespace StardewPBR;
 
 // All buffers and state belong to the private GL context. A mesh upload
 // survives camera changes, both lights and all instances of the model.
-internal sealed unsafe class ShadowDevice : IDisposable
+internal sealed unsafe partial class ShadowDevice : IDisposable
 {
     const uint ArrayBuffer=0x8892,Elements=0x8893,Framebuffer=0x8D40,Renderbuffer=0x8D41;
     const uint Float=0x1406,Depth=0x1902;
@@ -19,7 +19,6 @@ internal sealed unsafe class ShadowDevice : IDisposable
     readonly delegate* unmanaged<int,int,float*,void> translations;
     readonly delegate* unmanaged<int,int,byte,float*,void> transform;
     readonly delegate* unmanaged<uint,int,uint,void*,int,void> draw;
-    readonly delegate* unmanaged<int,int,int,int,uint,uint,void*,void> read;
     readonly delegate* unmanaged<uint> error;
     readonly int locations,projection;
     readonly System.Runtime.CompilerServices.ConditionalWeakTable<IndexedModel,Buffer> buffers=new();
@@ -32,13 +31,11 @@ internal sealed unsafe class ShadowDevice : IDisposable
         internal readonly WeakReference<IndexedModel> Model;
         internal Buffer(IndexedModel m)=>Model=new(m);
     }
-    int width,height;
     long frame;
     internal string Renderer {get;}
     internal int Uploads {get;private set;}
     internal int Draws {get;private set;}
     internal int InstancedDraws {get;private set;}
-    internal int Passes {get;private set;}
     internal ShadowDevice(ShadowContext context)
     {
         gl=context;
@@ -57,67 +54,68 @@ internal sealed unsafe class ShadowDevice : IDisposable
             attribute=(delegate* unmanaged<uint,int,uint,byte,int,void*,void>)Fn("VertexAttribPointer");
             translations=(delegate* unmanaged<int,int,float*,void>)Fn("Uniform3fv");
             transform=(delegate* unmanaged<int,int,byte,float*,void>)Fn("UniformMatrix4fv");
-            draw=(delegate* unmanaged<uint,int,uint,void*,int,void>)Fn("DrawElementsInstanced");
-            read=(delegate* unmanaged<int,int,int,int,uint,uint,void*,void>)Fn("ReadPixels");
+            draw=(delegate* unmanaged<uint,int,uint,void*,int,void>)Fn(gl.Legacy?"DrawElementsInstancedARB":"DrawElementsInstanced");
             error=(delegate* unmanaged<uint>)Fn("GetError");
-            uint program=((delegate* unmanaged<uint>)Fn("CreateProgram"))();
-            void Check(uint handle,bool shader)
-            {
-                int ok=0;
-                ((delegate* unmanaged<uint,uint,int*,void>)Fn(shader?"GetShaderiv":"GetProgramiv"))
-                    (handle,shader?0x8B81u:0x8B82u,&ok);
-                if(ok!=0)return;
-                byte* log=stackalloc byte[2048];
-                int size=0;
-                ((delegate* unmanaged<uint,int,int*,byte*,void>)Fn(shader?"GetShaderInfoLog":"GetProgramInfoLog"))
-                    (handle,2048,&size,log);
-                throw new InvalidOperationException(Encoding.UTF8.GetString(log,size));
-            }
-            void Attach(uint type,string source)
-            {
-                uint shader=((delegate* unmanaged<uint,uint>)Fn("CreateShader"))(type);
-                fixed(byte* text=Encoding.ASCII.GetBytes("#version 150\n"+source+"\0"))
-                {
-                    var ptr=text;
-                    ((delegate* unmanaged<uint,int,byte**,int*,void>)Fn("ShaderSource"))(shader,1,&ptr,null);
-                }
-                ((delegate* unmanaged<uint,void>)Fn("CompileShader"))(shader);
-                Check(shader,true);
-                ((delegate* unmanaged<uint,uint,void>)Fn("AttachShader"))(program,shader);
-                ((delegate* unmanaged<uint,void>)Fn("DeleteShader"))(shader);
-            }
-            Attach(0x8B31,"in vec3 position; uniform mat4 light; uniform vec3 offsets["+Batch+"];"+
-                "void main(){gl_Position=light*vec4(position+offsets[gl_InstanceID],1.0);}");
-            Attach(0x8B30,"void main(){}");
-            fixed(byte* name=Encoding.ASCII.GetBytes("position\0"))
-                ((delegate* unmanaged<uint,uint,byte*,void>)Fn("BindAttribLocation"))(program,0,name);
-            ((delegate* unmanaged<uint,void>)Fn("LinkProgram"))(program);
-            Check(program,false);
-            ((delegate* unmanaged<uint,void>)Fn("UseProgram"))(program);
-            int Uniform(string symbol)
-            {
-                fixed(byte* name=Encoding.ASCII.GetBytes(symbol+"\0"))
-                {
-                    int id=((delegate* unmanaged<uint,byte*,int>)Fn("GetUniformLocation"))(program,name);
-                    return id>=0?id:throw new InvalidOperationException(symbol);
-                }
-            }
+            depthProgram=Link((gl.Legacy?"attribute":"in")+" vec3 position; uniform mat4 light; uniform vec3 offsets["+Batch+"];"+
+                "void main(){gl_Position=light*vec4(position+offsets[gl_InstanceID],1.0);}","void main(){}");
+            ((delegate* unmanaged<uint,void>)Fn("UseProgram"))(depthProgram);
+            int Uniform(string name)=>Location(depthProgram,name);
             projection=Uniform("light");locations=Uniform("offsets[0]");
             uint id=0;
-            ((delegate* unmanaged<int,uint*,void>)Fn("GenVertexArrays"))(1,&id);
-            ((delegate* unmanaged<uint,void>)Fn("BindVertexArray"))(id);
+            ((delegate* unmanaged<int,uint*,void>)Fn(gl.Legacy?"GenVertexArraysAPPLE":"GenVertexArrays"))(1,&id);
+            ((delegate* unmanaged<uint,void>)Fn(gl.Legacy?"BindVertexArrayAPPLE":"BindVertexArray"))(id);
             ((delegate* unmanaged<uint,void>)Fn("EnableVertexAttribArray"))(0);
-            ((delegate* unmanaged<int,uint*,void>)Fn("GenFramebuffers"))(1,&id);
-            ((delegate* unmanaged<uint,uint,void>)Fn("BindFramebuffer"))(Framebuffer,id);
-            ((delegate* unmanaged<int,uint*,void>)Fn("GenRenderbuffers"))(1,&id);
-            ((delegate* unmanaged<uint,uint,void>)Fn("BindRenderbuffer"))(Renderbuffer,id);
-            ((delegate* unmanaged<uint,uint,uint,uint,void>)Fn("FramebufferRenderbuffer"))(Framebuffer,0x8D00,Renderbuffer,id);
-            ((delegate* unmanaged<uint,void>)Fn("DrawBuffer"))(0);
-            ((delegate* unmanaged<uint,void>)Fn("ReadBuffer"))(0);
-            ((delegate* unmanaged<uint,void>)Fn("Enable"))(0x0B71);
             CheckError();
         }
         finally{gl.End();}
+    }
+    readonly uint depthProgram;
+    uint Link(string vertex,string fragment)
+    {
+        nint Fn(string name)=>gl.Get(name);
+        string header=gl.Legacy?"#version 120\n#extension GL_EXT_gpu_shader4 : require\n":"#version 150\n";
+        uint program=((delegate* unmanaged<uint>)Fn("CreateProgram"))();
+        void Check(uint handle,bool shader)
+        {
+            int ok=0;
+            ((delegate* unmanaged<uint,uint,int*,void>)Fn(shader?"GetShaderiv":"GetProgramiv"))
+                (handle,shader?0x8B81u:0x8B82u,&ok);
+            if(ok!=0)return;
+            byte* log=stackalloc byte[2048];
+            int size=0;
+            ((delegate* unmanaged<uint,int,int*,byte*,void>)Fn(shader?"GetShaderInfoLog":"GetProgramInfoLog"))
+                (handle,2048,&size,log);
+            throw new InvalidOperationException(Encoding.UTF8.GetString(log,size));
+        }
+        void Attach(uint type,string source)
+        {
+            uint shader=((delegate* unmanaged<uint,uint>)Fn("CreateShader"))(type);
+            fixed(byte* text=Encoding.ASCII.GetBytes(header+source+"\0"))
+            {
+                var ptr=text;
+                ((delegate* unmanaged<uint,int,byte**,int*,void>)Fn("ShaderSource"))(shader,1,&ptr,null);
+            }
+            ((delegate* unmanaged<uint,void>)Fn("CompileShader"))(shader);
+            Check(shader,true);
+            ((delegate* unmanaged<uint,uint,void>)Fn("AttachShader"))(program,shader);
+            ((delegate* unmanaged<uint,void>)Fn("DeleteShader"))(shader);
+        }
+        Attach(0x8B31,vertex);
+        Attach(0x8B30,fragment);
+        fixed(byte* name=Encoding.ASCII.GetBytes("position\0"))
+            ((delegate* unmanaged<uint,uint,byte*,void>)Fn("BindAttribLocation"))(program,0,name);
+        ((delegate* unmanaged<uint,void>)Fn("LinkProgram"))(program);
+        Check(program,false);
+        return program;
+    }
+    int Location(uint program,string symbol)
+    {
+        nint Fn(string name)=>gl.Get(name);
+        fixed(byte* name=Encoding.ASCII.GetBytes(symbol+"\0"))
+        {
+            int id=((delegate* unmanaged<uint,byte*,int>)Fn("GetUniformLocation"))(program,name);
+            return id>=0?id:throw new InvalidOperationException(symbol);
+        }
     }
     void CheckError()
     {
@@ -139,14 +137,14 @@ internal sealed unsafe class ShadowDevice : IDisposable
         }
         else{bind(ArrayBuffer,b.Vertex);bind(Elements,b.Index);}
     }
-    void Render(LightView view,int left,int top,int w,int h,ModelInstance[] objects)
+    void Render(LightView view,int left,int top,int w,int h,ModelInstance[] objects,int omit=int.MinValue)
     {
         viewport(left,top,w,h);
         var matrix=view.Matrix;
         transform(projection,1,0,(float*)&matrix);
         foreach(var item in objects)
         {
-            if(item.Model.Indices.Length==0 || !view.Intersects(item))continue;
+            if(item.Owner==omit || item.Model.Indices.Length==0 || !view.Intersects(item))continue;
             if(!groups.TryGetValue(item.Model,out var offsets))
                 groups.Add(item.Model,offsets=lists.Count!=0?lists.Pop():new());
             offsets.Add(item.Offset);
@@ -169,39 +167,35 @@ internal sealed unsafe class ShadowDevice : IDisposable
         }
         groups.Clear();
     }
-    internal void Render(DepthField target,ModelInstance[] models)
+    void Collect()
     {
-        gl.Begin();
+        if(frame%16!=0)return;
+        for(int slot=resident.Count-1;slot>=0;slot--)
+        {
+            var b=resident[slot];
+            if(b.Model.TryGetTarget(out _))continue;
+            uint v=b.Vertex,i=b.Index;
+            delete(1,&v);delete(1,&i);
+            resident[slot]=resident[^1];resident.RemoveAt(resident.Count-1);
+        }
+    }
+    public void Dispose()
+    {
         try
         {
-            frame++;
-            if(width<target.Width || height<target.Height)
+            gl.Begin();
+            try
             {
-                width=Math.Max(width,target.Width);height=Math.Max(height,target.Height);
-                ((delegate* unmanaged<uint,uint,int,int,void>)gl.Get("RenderbufferStorage"))
-                    (Renderbuffer,0x8CAC,width,height);
-                if(((delegate* unmanaged<uint,uint>)gl.Get("CheckFramebufferStatus"))(Framebuffer)!=0x8CD5)
-                    throw new InvalidOperationException("Incomplete depth framebuffer");
+                foreach(var buffer in resident)
+                {
+                    uint v=buffer.Vertex,i=buffer.Index;
+                    delete(1,&v);delete(1,&i);
+                }
+                ReleaseComposite();
+                ((delegate* unmanaged<uint,void>)gl.Get("DeleteProgram"))(depthProgram);
             }
-            ((delegate* unmanaged<uint,void>)gl.Get("Clear"))(0x0100);
-            for(int i=0;i<target.Views.Length;i++)
-                Render(target.Views[i],i%3*target.W,i/3*target.H,target.W,target.H,models);
-            // Native art still composites on the CPU. Read the atlas once,
-            // never once per model, cube face or receiving pixel.
-            fixed(float* dst=target.Values)read(0,0,target.Width,target.Height,Depth,Float,dst);
-            CheckError();
-            Passes++;
-            if(frame%16==0)
-            for(int slot=resident.Count-1;slot>=0;slot--)
-            {
-                var b=resident[slot];
-                if(b.Model.TryGetTarget(out _))continue;
-                uint v=b.Vertex,i=b.Index;
-                delete(1,&v);delete(1,&i);
-                resident[slot]=resident[^1];resident.RemoveAt(resident.Count-1);
-            }
+            finally{gl.End();}
         }
-        finally{gl.End();}
+        finally{gl.Dispose();}
     }
-    public void Dispose()=>gl.Dispose();
 }

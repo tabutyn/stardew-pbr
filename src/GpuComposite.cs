@@ -1,0 +1,394 @@
+using System.Numerics;
+
+namespace StardewPBR;
+
+// Only the presentation thread owns this device. The independent CPU
+// reference and the optional depth comparison harness never publish maps
+// to a live renderer.
+internal static class GpuComposite
+{
+    static volatile ShadowDevice? device;
+    internal static bool Active=>device!=null;
+    internal static ShadowDevice? Device=>device;
+    internal static void Start(Action<string> report)
+    {
+        ShadowContext? context=null;
+        ShadowDevice? gpu=null;
+        try
+        {
+            context=new(share:true);
+            gpu=new(context);
+            gpu.InitializeComposite();
+            device=gpu;
+        }
+        catch(Exception error)
+        {
+            if(gpu!=null)gpu.Dispose();else context?.Dispose();
+            report("GPU compositor unavailable. Using software lighting. "+error.Message);
+        }
+    }
+    internal static void Stop()
+    {
+        var old=device;device=null;
+        old?.Dispose();
+    }
+}
+
+internal readonly record struct Targets(uint Color,uint Emit=0,uint PatchColor=0,uint PatchEmit=0);
+
+internal sealed unsafe partial class ShadowDevice
+{
+    const uint Texture=0x0DE1,Color=0x8CE0,RGBA=0x1908;
+    sealed class Image
+    {
+        internal uint Id;
+        internal int W,H;
+    }
+    sealed class LayerCache
+    {
+        internal readonly Image Depth=new();
+        internal Reconstruction Scale;
+        internal ModelInstance[] Models=Array.Empty<ModelInstance>();
+        internal Vector3 Direction;
+        internal DepthField? Sun;
+        internal Vector3[] Positions=Array.Empty<Vector3>();
+        internal int[] Excludes=Array.Empty<int>();
+        internal bool Uses(Reconstruction scale,ModelInstance[] items)=>
+            Depth.Id!=0 && Scale==scale && (ReferenceEquals(Models,items) || Models.AsSpan().SequenceEqual(items));
+    }
+    readonly Image field=new(),menuField=new();
+    WeakReference<GpuFrame>? menuFrame;
+    long menuRevision;
+    readonly LayerCache sunLand=new(),sunPose=new(),lampLand=new(),lampPose=new(),fixedLamps=new();
+    readonly Dictionary<string,int> uniforms=new();
+    readonly Vector3[] ring=new Vector3[16];
+    readonly Vector4[] sources=new Vector4[64],powers=new Vector4[64];
+    uint composite,fbo;
+    internal int Compositions {get;private set;}
+    internal int DepthPasses {get;private set;}
+    internal long TransferBytes {get;private set;}
+    internal bool Legacy=>gl.Legacy;
+    delegate* unmanaged<uint,uint,void> bindTexture;
+    delegate* unmanaged<uint,uint,uint,uint,int,void> attach;
+    delegate* unmanaged<uint,void> use;
+    delegate* unmanaged<int,int,void> number;
+    delegate* unmanaged<int,float,float,float,void> triple;
+    delegate* unmanaged<int,float,float,float,float,void> four;
+    delegate* unmanaged<int,int,float*,void> vectors;
+    delegate* unmanaged<uint,uint,nint> fence;
+    delegate* unmanaged<nint,uint,ulong,void> wait;
+    delegate* unmanaged<nint,void> release;
+    delegate* unmanaged<void> flush;
+    int U(string name)
+    {
+        if(!uniforms.TryGetValue(name,out var id))uniforms[name]=id=Location(composite,name);
+        return id;
+    }
+    void Vec(string name,Vector3 v)=>triple(U(name),v.X,v.Y,v.Z);
+    internal void InitializeComposite()
+    {
+        gl.Begin();
+        try
+        {
+            bindTexture=(delegate* unmanaged<uint,uint,void>)gl.Get("BindTexture");
+            attach=(delegate* unmanaged<uint,uint,uint,uint,int,void>)gl.Get("FramebufferTexture2D");
+            use=(delegate* unmanaged<uint,void>)gl.Get("UseProgram");
+            number=(delegate* unmanaged<int,int,void>)gl.Get("Uniform1i");
+            triple=(delegate* unmanaged<int,float,float,float,void>)gl.Get("Uniform3f");
+            four=(delegate* unmanaged<int,float,float,float,float,void>)gl.Get("Uniform4f");
+            vectors=(delegate* unmanaged<int,int,float*,void>)gl.Get("Uniform4fv");
+            fence=(delegate* unmanaged<uint,uint,nint>)gl.Get("FenceSync");
+            wait=(delegate* unmanaged<nint,uint,ulong,void>)gl.Get("WaitSync");
+            release=(delegate* unmanaged<nint,void>)gl.Get("DeleteSync");
+            flush=(delegate* unmanaged<void>)gl.Get("Flush");
+            string output=gl.Legacy?"#define MULT gl_FragData[0]\n#define ADD gl_FragData[1]\n#define SAMPLE texture2D\n":
+                "out vec4 results[2];\n#define MULT results[0]\n#define ADD results[1]\n#define SAMPLE texture\n";
+            composite=Link(GpuShader.Vertex,output+GpuShader.Fragment);
+            uint id;
+            ((delegate* unmanaged<int,uint*,void>)gl.Get("GenFramebuffers"))(1,&id);fbo=id;
+            ((delegate* unmanaged<uint,uint,void>)gl.Get("BindFramebuffer"))(Framebuffer,fbo);
+            ((delegate* unmanaged<uint,void>)gl.Get("ReadBuffer"))(0);
+            use(composite);
+            int slot=0;
+            foreach(var sampler in new[]{"receivers","sunA","sunB","areaA","areaB","fixtures"})
+                number(U(sampler),slot++);
+            CheckError();
+        }
+        finally{gl.End();}
+    }
+    void Unit(int i)=>((delegate* unmanaged<uint,void>)gl.Get("ActiveTexture"))(0x84C0u+(uint)i);
+    void Allocate(Image image,int w,int h,bool depth)
+    {
+        if(image.Id==0)
+        {
+            uint id;
+            ((delegate* unmanaged<int,uint*,void>)gl.Get("GenTextures"))(1,&id);
+            image.Id=id;
+            bindTexture(Texture,id);
+            var parameter=(delegate* unmanaged<uint,uint,int,void>)gl.Get("TexParameteri");
+            parameter(Texture,0x2800,0x2600);parameter(Texture,0x2801,0x2600);
+            parameter(Texture,0x2802,0x812F);parameter(Texture,0x2803,0x812F);
+        }
+        else bindTexture(Texture,image.Id);
+        if(image.W==w && image.H==h)return;
+        image.W=w;image.H=h;
+        ((delegate* unmanaged<uint,int,int,int,int,int,uint,uint,void*,void>)gl.Get("TexImage2D"))
+            (Texture,0,depth?0x8CAC:0x8814,w,h,0,depth?Depth:RGBA,Float,null);
+        CheckError();
+    }
+    void Complete()
+    {
+        var status=((delegate* unmanaged<uint,uint>)gl.Get("CheckFramebufferStatus"))(Framebuffer);
+        if(status!=0x8CD5)throw new InvalidOperationException($"Incomplete composite target 0x{status:x}");
+    }
+    void DepthTarget(LayerCache layer,Reconstruction scale,ModelInstance[] items,int w,int h)
+    {
+        Allocate(layer.Depth,w,h,true);
+        bindTexture(Texture,0);
+        attach(Framebuffer,0x8D00,Texture,layer.Depth.Id,0);
+        Complete();
+        ((delegate* unmanaged<uint,void>)gl.Get("Clear"))(0x0100);
+        layer.Scale=scale;layer.Models=items;
+        DepthPasses++;
+    }
+    void SunLayer(GpuFrame data,LayerCache layer,ModelInstance[] models)
+    {
+        var dir=data.Sky.Direction;
+        if(!data.Shadows || data.Sky.Beam==Vector3.Zero || models.Length==0)dir=default;
+        if(layer.Direction==dir && (dir==default?layer.Depth.Id!=0:layer.Uses(data.Scale,models)))return;
+        layer.Direction=dir;
+        var sun=layer.Sun=dir==default?null:DepthField.Sun(data.Scale,models,dir,cpu:false);
+        DepthTarget(layer,data.Scale,models,sun?.Width??1,sun?.Height??1);
+        if(sun!=null)Render(sun.Views[0],0,0,sun.W,sun.H,models);
+    }
+
+    const int FaceSize=128,FixtureSize=96;
+    void Cubes(GpuFrame data,LayerCache layer,ModelInstance[] models,int points,int columns,int rows,bool local)
+    {
+        int size=local?FixtureSize:FaceSize;
+        if(!data.Shadows || models.Length==0)points=0;
+        if(layer.Uses(data.Scale,models) && layer.Positions.Length==points)
+        {
+            int i=0;
+            for(;i<points;i++)
+                if(layer.Positions[i]!=(local?data.Fixtures[i].Point:ring[i]) ||
+                    local && layer.Excludes[i]!=data.Fixtures[i].Exclude)break;
+            if(i==points)return;
+        }
+        if(layer.Positions.Length!=points)
+        {
+            layer.Positions=new Vector3[points];layer.Excludes=new int[points];
+        }
+        DepthTarget(layer,data.Scale,models,points==0?1:3*columns*size,points==0?1:2*rows*size);
+        for(int i=0;i<points;i++)
+        {
+            Vector3 source=layer.Positions[i]=local?data.Fixtures[i].Point:ring[i];
+            int omit=layer.Excludes[i]=local?data.Fixtures[i].Exclude:int.MinValue;
+            var cube=DepthField.Lamp(data.Scale,source,size,cpu:false);
+            for(int face=0;face<6;face++)
+                Render(cube.Views[face],(i%columns*3+face%3)*size,(i/columns*2+face/3)*size,size,size,models,omit);
+        }
+    }
+    static ModelInstance[] Local(GpuFrame data,LayerCache layer,ModelInstance[] models)
+    {
+        if(models.Length==0)return models;
+        float reach=144+data.Settings.LightRadius;
+        bool Nearby(ModelInstance m)
+        {
+            var v=data.Source-m.Offset;
+            return data.Scale.Physical(Vector3.Clamp(v,m.Model.Min,m.Model.Max)-v).LengthSquared()<=reach*reach;
+        }
+        int count=0;
+        foreach(var m in models)
+            if(Nearby(m) && (count>=layer.Models.Length || layer.Models[count++]!=m))
+                return Array.FindAll(models,Nearby);
+        return count==layer.Models.Length?layer.Models:Array.FindAll(models,Nearby);
+    }
+    WeakReference<GpuFrame>? lastField;
+    long revision;
+    void UploadReceivers(GpuFrame data)
+    {
+        int width=data.Width*Receiver.Texels;
+        bool full=data.Full || lastField==null || !lastField.TryGetTarget(out var prior) ||
+            prior!=data || revision+1!=data.Revision || field.W!=width || field.H!=data.Rows;
+        Allocate(field,width,data.Rows,false);
+        var store=(delegate* unmanaged<uint,int,void>)gl.Get("PixelStorei");
+        var send=(delegate* unmanaged<uint,int,int,int,int,int,uint,uint,void*,void>)gl.Get("TexSubImage2D");
+        store(0x0CF2,width);
+        fixed(Receiver* pixels=data.Data)
+        {
+            int step=full?data.Rows:GpuFrame.Band;
+            for(int y=0;y<data.Rows;y+=step)
+            {
+                (int l,int r)=full?(0,data.Width):data.Changes[y/step];
+                if(l>=r)continue;
+                int rows=Math.Min(step,data.Rows-y);
+                send(Texture,0,l*Receiver.Texels,y,(r-l)*Receiver.Texels,rows,RGBA,Float,pixels+y*data.Width+l);
+                TransferBytes+=(long)(r-l)*rows*sizeof(Receiver);
+            }
+        }
+        store(0x0CF2,0);
+        if(lastField==null)lastField=new(data);
+        else lastField.SetTarget(data);
+        revision=data.Revision;
+    }
+    void Shading(GpuFrame data,Targets targets)
+    {
+        int n=data.Settings.Samples;
+        for(int i=0;i<n;i++)ring[i]=data.Settings.Point(data.Source,i);
+        int f=data.Fixtures.Count;
+        if(f>sources.Length)throw new InvalidOperationException($"Too many simultaneous light fixtures ({f})");
+        for(int i=0;i<f;i++)
+        {
+            var light=data.Fixtures[i];
+            sources[i]=new(light.Point,light.Reach);
+            powers[i]=new(light.Color,light.Sign);
+        }
+        int rows=(n+3)/4,localRows=Math.Max(1,(f+7)/8);
+        Unit(0);
+        use(depthProgram);
+        ((delegate* unmanaged<uint,void>)gl.Get("EnableVertexAttribArray"))(0);
+        ((delegate* unmanaged<uint,void>)gl.Get("Enable"))(0x0B71);
+        ((delegate* unmanaged<uint,void>)gl.Get("DrawBuffer"))(0);
+        SunLayer(data,sunLand,data.Landscape);
+        SunLayer(data,sunPose,data.Moving);
+        Cubes(data,lampLand,Local(data,lampLand,data.Landscape),n,4,rows,false);
+        Cubes(data,lampPose,Local(data,lampPose,data.Moving),n,4,rows,false);
+        ModelInstance[] all;
+        var prior=fixedLamps.Models;
+        if(f==0)all=Array.Empty<ModelInstance>();
+        else if(data.Moving.Length==0)all=data.Landscape;
+        else if(prior.Length==data.Landscape.Length+data.Moving.Length &&
+            prior.AsSpan(0,data.Landscape.Length).SequenceEqual(data.Landscape) &&
+            prior.AsSpan(data.Landscape.Length).SequenceEqual(data.Moving))all=prior;
+        else all=data.Landscape.Concat(data.Moving).ToArray();
+        Cubes(data,fixedLamps,all,f,8,localRows,true);
+        attach(Framebuffer,0x8D00,Texture,0,0);
+        ((delegate* unmanaged<uint,void>)gl.Get("Disable"))(0x0B71);
+        use(composite);
+        int width=data.Width*Receiver.Texels;
+        UploadReceivers(data);
+        void Set(int i,Image image){Unit(i);bindTexture(Texture,image.Id);}
+        Set(1,sunLand.Depth);Set(2,sunPose.Depth);Set(3,lampLand.Depth);Set(4,lampPose.Depth);Set(5,fixedLamps.Depth);
+        var a=sunLand.Sun?.Views[0].Matrix??default;
+        var b=sunPose.Sun?.Views[0].Matrix??default;
+        transform(U("sunlightA"),1,0,(float*)&a);transform(U("sunlightB"),1,0,(float*)&b);
+        triple(U("bias"),sunLand.Sun?.Bias??-1,sunPose.Sun?.Bias??-1,rows);
+        triple(U("dims"),width,data.Rows,data.Height);
+        four(U("params"),data.Scale.ZScale,data.Preview?0:data.Sky.Night,133+data.Settings.LightRadius,FaceSize);
+        four(U("localGrid"),8,localRows,FixtureSize,0);
+        Vec("ambient",data.Ambient);Vec("eye",data.Eye);Vec("center",data.Source);
+        Vec("beam",data.Sky.Beam);Vec("sunDir",data.Sky.Direction);
+        number(U("count"),n);number(U("preview"),data.Preview?1:0);number(U("occlude"),data.Shadows?1:0);
+        number(U("fixedCount"),f);
+        fixed(Vector3* v=ring)translations(U("lights[0]"),n,(float*)v);
+        if(f>0)
+        {
+            fixed(Vector4* v=sources)vectors(U("places[0]"),f,(float*)v);
+            fixed(Vector4* v=powers)vectors(U("powers[0]"),f,(float*)v);
+        }
+        var patch=data.Patch;
+        if(patch!=null)
+        {
+            four(U("rect"),patch.X,patch.Y,patch.X+patch.Width/4,patch.Y+patch.Height/4);
+            triple(U("patchOffset"),patch.Dx,patch.Dy,0);
+        }
+        else four(U("rect"),0,0,0,0);
+        Output(data,targets);
+        CheckError();
+        Compositions++;
+        frame++;Collect();
+    }
+    void Output(GpuFrame data,Targets targets)
+    {
+        // The full-screen triangle uses gl_VertexID alone. An enabled
+        // array without a mesh buffer is invalid on core GL at title.
+        if(!gl.Legacy)((delegate* unmanaged<uint,void>)gl.Get("DisableVertexAttribArray"))(0);
+        var patch=data.Patch;
+        void Pass(uint color,uint emit,int w,int h,bool sub)
+        {
+            if(color==0 || !data.Preview && emit==0)throw new InvalidOperationException("Missing native render texture");
+            attach(Framebuffer,Color,Texture,color,0);attach(Framebuffer,Color+1,Texture,emit,0);
+            uint* buffers=stackalloc uint[2]{Color,Color+1};
+            ((delegate* unmanaged<int,uint*,void>)gl.Get("DrawBuffers"))(emit==0?1:2,buffers);
+            Complete();
+            number(U("crop"),sub?1:0);
+            viewport(0,0,w,h);
+            ((delegate* unmanaged<uint,int,int,void>)gl.Get("DrawArrays"))(4,0,3);
+            attach(Framebuffer,Color,Texture,0,0);attach(Framebuffer,Color+1,Texture,0,0);
+        }
+        Pass(targets.Color,targets.Emit,data.Width,data.Height,false);
+        if(patch!=null)Pass(targets.PatchColor,targets.PatchEmit,patch.Width,patch.Height,true);
+    }
+    void MenuPass(GpuFrame data,Targets targets)
+    {
+        Unit(0);
+        use(composite);
+        int width=data.Width*2;
+        Allocate(menuField,width,data.Height,false);
+        if(menuFrame==null || !menuFrame.TryGetTarget(out var last) || last!=data || menuRevision!=data.Revision)
+        {
+            fixed(Vector4* pixels=data.Menu)
+                ((delegate* unmanaged<uint,int,int,int,int,int,uint,uint,void*,void>)gl.Get("TexSubImage2D"))
+                    (Texture,0,0,0,width,data.Height,RGBA,Float,pixels);
+            TransferBytes+=(long)width*data.Height*sizeof(Vector4);
+            menuFrame??=new(data);
+            menuFrame.SetTarget(data);menuRevision=data.Revision;
+        }
+        // Before the first world frame all the unused sampler slots
+        // still need complete textures on legacy DesktopGL drivers.
+        if(field.Id==0)
+        {
+            for(int i=1;i<=5;i++){Unit(i);bindTexture(Texture,menuField.Id);}
+            Unit(0);
+        }
+        number(U("preview"),2);
+        triple(U("dims"),width,data.Height,data.MenuVisibility);
+        Vec("center",data.Source);Vec("eye",Vector3.UnitZ);
+        int count=data.Settings.Samples;
+        for(int i=0;i<count;i++)ring[i]=data.Settings.Point(data.Source,i);
+        fixed(Vector3* v=ring)translations(U("lights[0]"),count,(float*)v);
+        number(U("count"),count);
+        Output(data,targets);
+        CheckError();
+        Compositions++;
+        frame++;Collect();
+    }
+
+    // Cross-context GPU waits order both the preceding SpriteBatch sample
+    // and the next one. Neither wait maps memory or stalls for a CPU copy.
+    nint Signal()
+    {
+        var sync=fence(0x9117,0);
+        if(sync==0)throw new InvalidOperationException("Cannot share a graphics fence");
+        flush();return sync;
+    }
+    void Wait(nint sync){wait(sync,0,ulong.MaxValue);release(sync);}
+    internal void Composite(GpuFrame data,Targets targets)
+    {
+        var incoming=gl.Shared?Signal():0;
+        gl.Begin();
+        nint outgoing=0;
+        try
+        {
+            if(incoming!=0)Wait(incoming);
+            if(data.Menu!=null)MenuPass(data,targets);else Shading(data,targets);
+        }
+        finally
+        {
+            try{if(gl.Shared)outgoing=Signal();}
+            finally{gl.End();}
+            if(outgoing!=0)Wait(outgoing);
+        }
+    }
+    void ReleaseComposite()
+    {
+        if(composite==0)return;
+        foreach(var image in new[]{field,menuField,sunLand.Depth,sunPose.Depth,lampLand.Depth,lampPose.Depth,fixedLamps.Depth})
+        {
+            uint id=image.Id;
+            ((delegate* unmanaged<int,uint*,void>)gl.Get("DeleteTextures"))(1,&id);
+        }
+        ((delegate* unmanaged<uint,void>)gl.Get("DeleteProgram"))(composite);
+    }
+}

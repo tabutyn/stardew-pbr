@@ -1,0 +1,167 @@
+namespace StardewPBR;
+
+// Legacy DesktopGL on macOS and the GL 3.2 path use the same equations.
+// Cube orientation is the one in DepthField.Lamp, including the +/-Z caps.
+internal static class GpuShader
+{
+    internal const string Vertex=@"void main() {
+        gl_Position=vec4(gl_VertexID==1?3.0:-1.0,gl_VertexID==2?3.0:-1.0,0.0,1.0);
+    }";
+    internal const string Fragment=@"
+uniform sampler2D receivers, sunA, sunB, areaA, areaB, fixtures;
+uniform mat4 sunlightA, sunlightB;
+uniform vec3 bias, eye, ambient, beam, sunDir, center, dims, patchOffset;
+uniform vec4 rect, params, localGrid;
+uniform vec3 lights[16];
+uniform vec4 places[64], powers[64];
+uniform int count, fixedCount, preview, crop, occlude;
+vec4 field(vec2 p, float channel) {
+    return SAMPLE(receivers,(p*vec2(6.0,1.0)+vec2(channel+.5,.5))/dims.xy);
+}
+bool hides(sampler2D tex,mat4 matrix,vec3 point,float delta) {
+    if(delta<0.0)return false;
+    vec3 q=(matrix*vec4(point,1.0)).xyz*.5+.5;
+    if(any(lessThan(q.xy,vec2(0.0))) || any(greaterThanEqual(q.xy,vec2(1.0))))return false;
+    float d=SAMPLE(tex,q.xy).r;
+    return d<1.0 && q.z-d>.5*delta;
+}
+// Atlas columns contain complete 3x2 cubes. Clamp to the texel centres
+// within this face, even for exactly diagonal rays on two cube faces.
+vec3 cube(vec3 v,float slot,vec3 grid) {
+    vec3 a=abs(v);
+    float d=max(a.x,max(a.y,a.z));
+    if(d<=.25 || d>=144.0)return vec3(0.0,0.0,-1.0);
+    vec2 face,uv;
+    if(a.x>=a.y && a.x>=a.z) {
+        face=vec2(v.x<0.0?1.0:0.0,0.0);
+        uv=vec2(v.x<0.0?v.y:-v.y,-v.z);
+    } else if(a.y>=a.z) {
+        face=v.y<0.0?vec2(0.0,1.0):vec2(2.0,0.0);
+        uv=vec2(v.y<0.0?-v.x:v.x,-v.z);
+    } else {
+        face=vec2(v.z<0.0?2.0:1.0,1.0);
+        uv=vec2(v.z<0.0?v.x:-v.x,-v.y);
+    }
+    float gutter=.5/grid.z;
+    vec2 tile=vec2(mod(slot,grid.x),floor(slot/grid.x));
+    vec2 st=(tile+(face+clamp(.5+.5*uv/d,gutter,1.0-gutter))/vec2(3.0,2.0))/grid.xy;
+    return vec3(st,144.0/143.75*(1.0-.25/d)-.25*(.14+d/grid.z)/(d*d));
+}
+float specular(vec3 n,vec3 l,float metal,float rough,float cosine) {
+    vec3 h=l+eye;
+    float nh=max(0.0,dot(n,h)*inversesqrt(max(.001,dot(h,h))));
+    float alpha=clamp(rough,.06,1.0);
+    float a=alpha*alpha*alpha*alpha+.006;
+    float den=1.0+(a-1.0)*nh*nh;
+    return min(5.0,a/(den*den)*(.017+.69*metal)*cosine);
+}
+void main() {
+    vec2 p=floor(gl_FragCoord.xy);
+    if(preview==2) {
+        vec2 uv=p*vec2(2.0,1.0)+vec2(.5);
+        vec4 norm=SAMPLE(receivers,uv/dims.xy);
+        vec3 material=SAMPLE(receivers,(uv+vec2(1.0,0.0))/dims.xy).xyz;
+        float gain=1.0, shine=0.0;
+        if(dot(norm.xyz,norm.xyz)>0.0) {
+            gain=0.0;
+            for(int i=0;i<count;i++) {
+                vec2 offset=(lights[i].xy-gl_FragCoord.xy*material.z)/center.z;
+                float fall=max(0.0,1.0-dot(offset,offset));
+                vec3 l=normalize(vec3(offset,.96));
+                float nl=max(0.0,dot(norm.xyz,l));
+                float spec=specular(norm.xyz,l,norm.w,material.x,nl);
+                float reflection=material.y>.5?min(.82,spec*.24):
+                    norm.w>.9?min(.47,spec*.14):min(.20,spec*.068);
+                gain+=min(1.0,.86+fall*nl*.16)/float(count);
+                if(material.x!=1.0)shine+=fall*(nl*.027+reflection)/float(count);
+            }
+        }
+        MULT=vec4(vec3(mix(1.0,gain,dims.z)),1.0);
+        ADD=vec4(vec3(1.0,.78,.52)*shine*dims.z,1.0);
+        return;
+    }
+    if(crop==1) {
+        vec2 shifted=rect.xy+floor((p-patchOffset.xy)*.25);
+        p=rect.xy+floor(p*.25);
+        if(all(greaterThanEqual(shifted,rect.xy)) && all(lessThan(shifted,rect.zw)) &&
+           field(shifted,0.0).w==4.0)p=shifted;
+        else if(field(p,0.0).w==4.0)p.y+=dims.z-rect.y;
+    } else if(all(greaterThanEqual(p,rect.xy)) && all(lessThan(p,rect.zw))) {
+        MULT=vec4(0.0);ADD=vec4(0.0);return;
+    }
+    vec4 pos=field(p,0.0), ink=field(p,3.0), glow=field(p,4.0);
+    if(pos.w==0.0) { MULT=vec4(glow.rgb/255.0,1.0);ADD=vec4(0.0);return; }
+    vec4 normal=field(p,1.0),face=field(p,2.0);
+    vec3 n=normal.xyz;
+    bool actor=pos.w>=3.0, cliff=pos.w==2.0;
+    vec3 units=vec3(1.0,1.0,params.x);
+    vec3 point=pos.xyz;
+    vec3 factor=ambient,shine=glow.xyz;
+    if(dot(beam,beam)>0.0 && (occlude==0 ||
+        (!hides(sunA,sunlightA,point,bias.x) && !hides(sunB,sunlightB,point,bias.y)))) {
+        float facing=cliff?smoothstep(0.0,.125,dot(face.xyz,sunDir)):1.0;
+        factor+=beam*(max(0.0,dot(n,sunDir))*facing);
+        shine+=field(p,5.0).xyz;
+    }
+    vec3 delta=(center-point)*units;
+    vec3 diffuse=vec3(0.0),extra=vec3(0.0);
+    if(dot(delta,delta)<params.z*params.z && (actor || face.z<.999 || point.z<center.z)) {
+        for(int i=0;i<count;i++) {
+            vec3 ray=(lights[i]-point)*units;
+            float d2=dot(ray,ray);
+            float fall=1.0-d2/17689.0;
+            if(fall<=0.0 || d2<.0001)continue;
+            float d=sqrt(d2);
+            vec3 l=ray/d;
+            float nl=max(0.0,dot(n,l));
+            if(cliff)nl*=smoothstep(0.0,.125,dot(face.xyz,l));
+            if(occlude!=0) {
+                vec3 uv=cube(-ray+face.xyz*(.12+d/params.w),float(i),vec3(4.0,bias.z,params.w));
+                if(uv.z>SAMPLE(areaA,uv.xy).r || uv.z>SAMPLE(areaB,uv.xy).r)continue;
+            }
+            float energy=1.82*fall*sqrt(fall)/(1.0+d2/3800.0);
+            float dull=actor?.14+.92*nl:(cliff?0.0:.10)+nl*(.94-.45*normal.w);
+            float shineAmount=actor && normal.w==0.0?0.0:128.0*specular(n,l,normal.w,face.w,nl)*energy;
+            if(!actor && !cliff) {
+                vec2 screen=vec2(ray.x,ray.y-ray.z/params.x);
+                float halo=max(0.0,1.0-dot(screen,screen)/92.0)*max(0.0,1.0-abs(d-18.0)/12.0);
+                shineAmount+=18.0*halo*halo;
+            }
+            vec3 tint=vec3(1.0,.74,.43)/float(count);
+            diffuse+=tint*dull*energy;
+            extra+=tint*shineAmount;
+        }
+    }
+    for(int j=0;j<fixedCount;j++) {
+        vec4 source=places[j],color=powers[j];
+        vec3 ray=(source.xyz-point)*units;
+        float d2=dot(ray,ray),fall=1.0-d2/(source.w*source.w);
+        if(fall<=0.0 || d2<.0001 || (ink.w>=0.0 && ink.w==color.w))continue;
+        vec3 l=ray*inversesqrt(d2);
+        float nl=max(0.0,dot(n,l));
+        if(cliff)nl*=smoothstep(0.0,.125,dot(face.xyz,l));
+        if(occlude!=0) {
+            vec3 uv=cube(-ray+face.xyz*.2,float(j),localGrid.xyz);
+            if(uv.z>SAMPLE(fixtures,uv.xy).r)continue;
+        }
+        if(source.w<0.0) {
+            vec3 pulse=color.rgb*fall*fall*(.28+nl)/(1.0+d2/520.0);
+            factor+=pulse;shine+=pulse*44.0;
+        } else {
+            float energy=1.45*fall*fall/(1.0+d2/2050.0);
+            diffuse+=color.rgb*energy*(actor?.14+.92*nl:(cliff?0.0:.10)+nl*(.94-.45*normal.w));
+            if(!actor)extra+=color.rgb*128.0*specular(n,l,normal.w,face.w,nl)*energy;
+        }
+    }
+    factor=(factor+diffuse)*ink.rgb;
+    shine+=extra+diffuse*(actor?0.0:params.y*24.0);
+    if(preview!=0) {
+        MULT=vec4((factor+shine)/255.0,1.0);ADD=vec4(0.0);return;
+    }
+    float gain=clamp(min(factor.x,min(factor.y,factor.z)),0.0,1.0);
+    vec3 residue=factor-gain;
+    if(!actor)shine+=80.0*max(vec3(0.0),residue-1.0);
+    MULT=vec4(residue,1.0-gain);
+    ADD=vec4(shine/255.0,1.0);
+}";
+}
