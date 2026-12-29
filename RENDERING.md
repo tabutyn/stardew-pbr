@@ -12,14 +12,32 @@ The earlier renderer used instanced draws to fill a depth buffer, then transferr
 | Geometry | CPU assembly, persistent GPU buffers | Landscape batches and repeated instances share indexed meshes. Poses choose a model and transform. |
 | Visibility and materials | CPU | The native camera uses registered sprite surfaces. Orbit still rasterizes material visibility and pick depth on the CPU. Changed receiver bands upload to a floating-point texture. |
 | Shadows | GPU | Static and moving sunlight and cursor depth cache independently. A moving cursor updates nearby cubes. Each point renders six faces at 128 by 128. Fixture cubes use 96 by 96. |
-| Light and composition | GPU | A shader computes occlusion, diffuse light, roughness highlights and additive emission. It writes directly into MonoGame textures. GPU fences order the two contexts. Native blending preserves world alpha, and preview receives RGB. |
+| Ambient occlusion | GPU | A half-float RGBA texture stores the geometric normal and unweighted cover. Changes to visible positions, faces or view layout invalidate it. Skip the pass at zero weight. |
+| Light and composition | GPU | A shader applies ambient visibility, diffuse light, roughness highlights and additive emission. It writes directly into MonoGame textures. GPU fences order the two contexts. Native blending preserves world alpha, and preview receives RGB. |
 | Reflections | Hybrid | CPU water sampling prepares tint, reflected artwork and wave attributes. The shader combines them with visible lighting. Reflections do not render a fully lit second world. |
 | Aperture | Hybrid | CPU depth spans feed 16 GPU projections at 0.35°. With geometry off, up to four coplanar quads project the native frame at ground depth. They split where the focus weight changes slope. |
 | Menu | Hybrid | CPU caches atlas pixels and surface attributes. The shader computes pointer illumination and composition. The aperture uses the same settings as the world. |
 
 World shadow depth and finished lighting textures stay on the GPU. The remaining CPU visibility, scene capture and sprite data access mean the entire game is still a hybrid renderer. The software path uses a single cursor source when no shared DesktopGL context is available or a view exceeds 64 fixtures. The F9 diagnostic channels still have CPU reference paths. The CPU metallic bounce diagnostic has no equivalent secondary-ray pass in the GPU compositor.
 
+## Ambient occlusion and lamp balance
+
+The game and Model Preview share [the map pass](src/GpuComposite.cs) and [the lighting shader](src/GpuShader.cs). For each visible point the GPU samples three distances in each of eight directions. It keeps the strongest horizon in each direction. The normal comes from the surface geometry so a painted grass normal cannot occlude flat ground.
+
+Ballroller's Ambient Lightmap Lab stores ambient occlusion separately from direct lighting and filters it within matching surface charts. The live camera also sees moving actors. Instead of requiring packed UV charts, the shader uses a 3 × 3 tent filter with the lab's 0.9 normal agreement threshold, matching surface types and limits on world distance and distance from the tangent plane. The filter runs when the map is sampled. Applying the weight after filtering lets the user adjust contrast without rebuilding geometry. Only the ambient term receives the resulting visibility. Occluders hidden from the camera or outside the view can be missed. A static offline lightmap could capture those, but would need additional handling for moving and edited geometry.
+
+The extra map takes eight bytes per receiver, including the patch behind the player. The renderer can reuse it across changes to the lamp, reflected color or weight when the visible surfaces stay fixed. A changed pose or full upload can require a new pass. No map readback is needed for play. The software fallback lacks the GPU map.
+
+### Matched tests
+
+- A private Fall 3, Year 2 farm copy supplied four views at 9 AM. Each comparison reused one camera, sky, lamp, actor set and native color buffer before aperture. A single ring missed wider contacts. Three distances preserved contacts farther from the walls. Filtering reduced the visible parallel lines along barn roofs at 600%. The slider defaults to 100%.
+- In the 60 × 14 review path sample below, moving the cursor lamp onto the path raised mean brightness from 129.6 to 163.1. The previous build went from 149.4 to 169.2. The full daylight diffuse multiplier for the lamp is now 0.49. Matte and glossy highlight headroom are 0.055 and 0.185 respectively. No sampled path channels reached 255 in the spring morning, noon or winter tests.
+- One Apple M4 run of 90 synchronized 320 × 176 moving-lamp composites measured 1.175 ms median and 1.435 ms p95 with steady receivers. This excludes setup, gameplay and aperture.
+- Reflections of curved actors now project the two edge intersections and the triangle split of each opaque texel through the water plane. Continuous spans cover the curved body. Real gaps between limbs stay open and the bank still occludes farther rays.
+
 ## Daylight gain and lighting study
+
+The following results document the earlier daylight study before the ambient map and revised lamp balance above.
 
 Clear sun and the full-strength cursor used to add together before the output textures were packed. Lowering the lamp by itself left red at the display limit on almost all of the nearby yellow path. The shared [fragment shader](src/GpuShader.cs) now limits peak lighting **before** the live blend or the preview art multiplication. This preserves variations in the underlying sprite. Original view and diagnostic material channels bypass the change.
 

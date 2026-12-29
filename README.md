@@ -28,18 +28,20 @@ The [desktop launchers](tools/launch/README.md) use the latest shared build.
 
 ### 3D controls
 
-Select the **3D** tab immediately left of Exit in the game menu. Click a row to toggle it, or select it with Up and Down and press Space. Left turns the selected feature off and Right turns it on. Changes save immediately. Switch tabs or close the menu as usual.
+Select the **3D** tab immediately left of Exit in the game menu. Click a switch to toggle it, or select it with Up and Down and press Space. Left turns the selected switch off and Right turns it on. Switch tabs or close the menu as usual.
 
-| Switch | Default | Effect |
+| Control | Default | Effect |
 | --- | --- | --- |
 | Aperture camera | On | Focus follows the cursor. **F7** changes the same setting. |
 | 3D geometry | On | Turn it off to project the native 2D world onto one level ground plane. Aperture can still focus on the row under the cursor. Turn it back on to use 3D lighting, model picking and the terrain editor. |
 | Soft shadows | On | The cursor light uses 16 points on a circle with a radius of one source pixel. Off uses one centered light at full power. |
 | Visible fish | On | Show fish and their underwater shadows in RGB, and inspect moving fish in Normal. |
+| Ambient occlusion | 100% | Drag the slider or use Left and Right in 25% steps. 0% removes ambient contact shading. Try 250% for a stronger effect or 600% to inspect edges. Space or Enter on the slider restores 100%. |
+| Show occlusion map | Off | View the amount of ambient light that reaches each visible surface. White means fully open. Dark areas receive less light. This view resets when the game restarts. |
 
-Turning off **3D geometry** turns off and greys out **Soft shadows** and **Visible fish**. Turning geometry back on restores your choices for both.
+The GPU renderer uses the same occlusion settings in the game and in lit Model Preview. The weight saves immediately. Direct sunlight, the cursor lamp and their cast shadows stay independent of this control. Turning off **3D geometry** disables both occlusion controls, **Soft shadows** and **Visible fish** until you restore geometry.
 
-Lens and light sampling are fixed. Earlier slider values are ignored. With both 3D geometry and aperture off, the world stays in its original 2D view.
+Lens and light sampling are fixed. With both 3D geometry and aperture off, the world stays in its original 2D view.
 
 ### How the aperture works
 

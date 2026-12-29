@@ -183,6 +183,7 @@ internal sealed class Reflections
         float top;
         if(actor.Gate is { } fence)top=fence.MaxPoint.Z;
         else if(actor.Prop is { } shape)top=actor.AnchorY-actor.Y+shape.Top;
+        else if(actor.Volume is { } body)top=actor.AnchorY-actor.Y+actor.Top+body.Reach;
         else return true;
         int l=Math.Max(0,actor.Left)>>4, r=Math.Min(w-1,actor.Left+actor.Width-1)>>4;
         int first=Math.Max(0,actor.Y-actor.Top-1)>>4;
@@ -218,7 +219,28 @@ internal sealed class Reflections
             foreach(var (left,right,v) in actor.Rows())
             {
                 int y=actor.Y-1-v;
-                if(actor.Prop!=null || actor.Volume!=null || actor.Gate!=null)
+                if(actor.Volume is { } body && actor.Prop==null && actor.Gate==null)
+                {
+                    for(int x=Math.Max(0,left);x<Math.Min(w,right);x++)
+                    {
+                        uint ink=actor.Pixel(x,y);
+                        foreach(int level in planes)
+                        {
+                            var (a,b)=body.MirrorSpan(x,y,anchor+ground,level);
+                            // Clip at the water plane and sample pixel centers.
+                            // No joins across transparent texels or separate actors.
+                            int start=Math.Max(Math.Max(0,y),(int)Ceiling(a-.5f));
+                            int end=Math.Min(h,(int)Ceiling(b-.5f));
+                            for(int row=start;row<end;row++)
+                            {
+                                int i=x+w*row;
+                                if(Receiver(i) && map.Height[i]==level)StoreActor(moving,i,y,ink);
+                            }
+                        }
+                    }
+                    continue;
+                }
+                if(actor.Prop!=null || actor.Gate!=null)
                 {
                     for(int x=Math.Max(0,left);x<Math.Min(w,right);x++)
                     {

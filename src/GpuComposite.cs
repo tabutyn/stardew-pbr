@@ -56,7 +56,10 @@ internal sealed unsafe partial class ShadowDevice
         internal bool Uses(Reconstruction scale,ModelInstance[] items)=>
             Depth.Id!=0 && Scale==scale && (ReferenceEquals(Models,items) || Models.AsSpan().SequenceEqual(items));
     }
-    readonly Image field=new(),menuField=new();
+    readonly Image field=new(),menuField=new(),occlusionMap=new();
+    bool ambientReady;
+    (Reconstruction Scale,int Height,int PatchY) ambientLayout;
+    internal int AmbientPasses {get;private set;}
     WeakReference<GpuFrame>? menuFrame;
     long menuRevision;
     readonly LayerCache sunLand=new(),sunPose=new(),lampLand=new(),lampPose=new(),fixedLamps=new();
@@ -110,7 +113,7 @@ internal sealed unsafe partial class ShadowDevice
             ((delegate* unmanaged<uint,void>)gl.Get("ReadBuffer"))(0);
             use(composite);
             int slot=0;
-            foreach(var sampler in new[]{"receivers","sunA","sunB","areaA","areaB","fixtures"})
+            foreach(var sampler in new[]{"receivers","sunA","sunB","areaA","areaB","fixtures","visibilityMap"})
                 number(U(sampler),slot++);
             CheckError();
         }
@@ -133,7 +136,7 @@ internal sealed unsafe partial class ShadowDevice
         if(image.W==w && image.H==h)return;
         image.W=w;image.H=h;
         ((delegate* unmanaged<uint,int,int,int,int,int,uint,uint,void*,void>)gl.Get("TexImage2D"))
-            (Texture,0,depth?0x8CAC:0x8814,w,h,0,depth?Depth:RGBA,Float,null);
+            (Texture,0,depth?0x8CAC:image==occlusionMap?0x881A:0x8814,w,h,0,depth?Depth:RGBA,Float,null);
         CheckError();
     }
     void Complete()
@@ -211,6 +214,9 @@ internal sealed unsafe partial class ShadowDevice
         int width=data.Width*Receiver.Texels;
         bool full=data.Full || lastField==null || !lastField.TryGetTarget(out var prior) ||
             prior!=data || revision+1!=data.Revision || field.W!=width || field.H!=data.Rows;
+        var layout=(data.Scale,data.Height,data.Patch?.Y??0);
+        if(full || data.SurfaceChanged || layout!=ambientLayout)ambientReady=false;
+        ambientLayout=layout;
         Allocate(field,width,data.Rows,false);
         var store=(delegate* unmanaged<uint,int,void>)gl.Get("PixelStorei");
         var send=(delegate* unmanaged<uint,int,int,int,int,int,uint,uint,void*,void>)gl.Get("TexSubImage2D");
@@ -281,6 +287,8 @@ internal sealed unsafe partial class ShadowDevice
         Vec("beam",data.Sky.Beam);Vec("sunDir",data.Sky.Direction);
         number(U("count"),n);number(U("preview"),data.Preview?1:0);number(U("occlude"),data.Shadows?1:0);
         number(U("fixedCount"),f);
+        number(U("aoPercent"),data.Settings.Occlusion);
+        number(U("inspectAO"),data.Settings.ShowOcclusion?1:0);
         fixed(Vector3* v=ring)translations(U("lights[0]"),n,(float*)v);
         if(f>0)
         {
@@ -294,10 +302,39 @@ internal sealed unsafe partial class ShadowDevice
             triple(U("patchOffset"),patch.Dx,patch.Dy,0);
         }
         else four(U("rect"),0,0,0,0);
+        AmbientMap(data);
         Output(data,targets);
         CheckError();
         Compositions++;
         frame++;Collect();
+    }
+    // Weight, sun motion and direct lights are deliberately downstream of
+    // this map. Render the extra rows behind the farmer in the same pass.
+    void AmbientMap(GpuFrame data)
+    {
+        Unit(6);
+        if(!data.Shadows || data.Settings.Occlusion==0)
+        {
+            bindTexture(Texture,field.Id);
+            return;
+        }
+        if(!ambientReady)
+        {
+            Allocate(occlusionMap,data.Width,data.Rows,false);
+            bindTexture(Texture,field.Id); // Never sample the active attachment.
+            attach(Framebuffer,Color,Texture,occlusionMap.Id,0);
+            ((delegate* unmanaged<uint,void>)gl.Get("DrawBuffer"))(Color);
+            Complete();
+            if(!gl.Legacy)((delegate* unmanaged<uint,void>)gl.Get("DisableVertexAttribArray"))(0);
+            number(U("preview"),3);
+            viewport(0,0,data.Width,data.Rows);
+            ((delegate* unmanaged<uint,int,int,void>)gl.Get("DrawArrays"))(4,0,3);
+            attach(Framebuffer,Color,Texture,0,0);
+            number(U("preview"),data.Preview?1:0);
+            ambientReady=true;
+            AmbientPasses++;
+        }
+        bindTexture(Texture,occlusionMap.Id);
     }
     void Output(GpuFrame data,Targets targets)
     {
@@ -339,7 +376,7 @@ internal sealed unsafe partial class ShadowDevice
         // still need complete textures on legacy DesktopGL drivers.
         if(field.Id==0)
         {
-            for(int i=1;i<=5;i++){Unit(i);bindTexture(Texture,menuField.Id);}
+            for(int i=1;i<=6;i++){Unit(i);bindTexture(Texture,menuField.Id);}
             Unit(0);
         }
         number(U("preview"),2);
@@ -384,7 +421,7 @@ internal sealed unsafe partial class ShadowDevice
     void ReleaseComposite()
     {
         if(composite==0)return;
-        foreach(var image in new[]{field,menuField,sunLand.Depth,sunPose.Depth,lampLand.Depth,lampPose.Depth,fixedLamps.Depth})
+        foreach(var image in new[]{field,menuField,occlusionMap,sunLand.Depth,sunPose.Depth,lampLand.Depth,lampPose.Depth,fixedLamps.Depth})
         {
             uint id=image.Id;
             ((delegate* unmanaged<int,uint*,void>)gl.Get("DeleteTextures"))(1,&id);

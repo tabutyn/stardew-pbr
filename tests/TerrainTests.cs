@@ -299,6 +299,26 @@ internal static class TerrainTests
         r.UpdateActors(new[]{far,near},mirrors);
         check(winner==new Reflections.ActorSample(31,0xff66cc88) && mirrors[target]==winner,
             "both moving orderings pick the nearer reflected surface");
+        // Curved front and rear facets project farther than a single row.
+        // Preserve literal cuts between limbs while filling the solid torso.
+        var figure=new Cutout(40,39,16,24){IsFarmer=true};
+        for(int py=16;py<39;py++)
+        for(int px=34;px<46;px++)
+            if(py<33 || px<39 || px>40)figure.Paint(px,py,0xff123456);
+        figure.Volume=ActorVolume.FromSprite(figure,.32f,ActorProfile.Default);
+        r.UpdateActors(new[]{figure},mirrors);
+        bool solid=true;
+        for(int px=34;px<46;px++)
+        {
+            var rows=mirrors.Keys.Where(i=>i%w==px).Select(i=>i/w).ToArray();
+            if(rows.Length<16 || rows.Max()-rows.Min()+1!=rows.Length)solid=false;
+        }
+        check(solid && mirrors.Keys.All(i=>r.Receiver(i) && i%w>=34 && i%w<46),
+            "the reflected rounded figure has no missing interior rows or spill onto the bank");
+        check(!mirrors.ContainsKey(57*w+40) && mirrors.ContainsKey(57*w+36) && mirrors.ContainsKey(57*w+44),
+            "the opening between reflected boots stays transparent");
+        r.UpdateActors(Array.Empty<Cutout>(),mirrors);
+        check(mirrors.Count==0,"a departed volume leaves no reflected spans");
         var wave=Reflections.Waves(83,97,1.112f);
         check(Math.Abs(wave.Normal.Length()-1)<.001f && wave!=Reflections.Waves(83,97,2),
             "directional waves keep moving with unit normals");

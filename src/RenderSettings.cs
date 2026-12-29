@@ -14,6 +14,25 @@ internal sealed record RenderSettings
     public bool SoftShadows {get;init;}=true;
     public bool VisibleFish {get;init;}=true;
 
+    internal const int MaxOcclusion=600,OcclusionStep=25;
+    readonly int occlusion=100;
+    public int AmbientOcclusionPercent
+    {
+        get=>occlusion;
+        init=>occlusion=Math.Clamp(value,0,MaxOcclusion);
+    }
+    // Inspection is temporary. A subsequent game should always start in color.
+    internal bool InspectOcclusion {get;init;}
+    internal int Occlusion=>Geometry3D?AmbientOcclusionPercent:0;
+    internal bool ShowOcclusion=>Geometry3D && InspectOcclusion;
+
+    internal RenderSettings AdjustOcclusion(int value)
+    {
+        value=Math.Clamp(value,0,MaxOcclusion);
+        value=(value+OcclusionStep/2)/OcclusionStep*OcclusionStep;
+        return !Geometry3D || AmbientOcclusionPercent==value?this:this with {AmbientOcclusionPercent=value};
+    }
+
     internal bool Available(RenderFeature feature)=>Geometry3D ||
         feature is not (RenderFeature.SoftShadows or RenderFeature.Fish);
     internal bool On(RenderFeature feature)=>feature switch {

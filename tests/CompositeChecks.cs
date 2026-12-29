@@ -11,6 +11,17 @@ internal static unsafe class CompositeChecks
         var set=new RenderSettings();
         check(Enum.GetValues<RenderFeature>().All(f=>set.Available(f) && set.On(f)),
             "all four rendering switches start on");
+        var graded=set.AdjustOcclusion(313) with {InspectOcclusion=true};
+        var disabled=graded.Set(RenderFeature.Geometry,false);
+        check(graded.Occlusion==325 && graded.AdjustOcclusion(-1).Occlusion==0 &&
+            graded.AdjustOcclusion(1000).Occlusion==600 && disabled.Occlusion==0 && !disabled.ShowOcclusion &&
+            disabled.AdjustOcclusion(0).Set(RenderFeature.Geometry,true)==graded,
+            "ambient occlusion weights snap, clamp and survive a temporary return to 2D");
+        var restored=System.Text.Json.JsonSerializer.Deserialize<RenderSettings>(
+            System.Text.Json.JsonSerializer.Serialize(graded));
+        check(restored is {Occlusion:325,ShowOcclusion:false} &&
+            System.Text.Json.JsonSerializer.Deserialize<RenderSettings>("{}")!.Occlusion==100,
+            "3D settings retain the weight, reset temporary map inspection and migrate older saves");
         var center=new Vector3(3,5,7);
         var points=Enumerable.Range(0,set.Samples).Select(i=>set.Point(center,i)).ToArray();
         check(points.Distinct().Count()==16 && points.All(p=>MathF.Abs((p-center).Length()-1)<.00001f && p.Z==center.Z) &&
@@ -222,6 +233,57 @@ internal static unsafe class CompositeChecks
                 actual.Composite(ground,new(dest.Color));
                 check((shade&255)<(open&255) && Read(dest.Color)[mid]==open,
                     "nearby mesh contact shades daylight fill while distant overlaps remain clear");
+                ground.Edit(false);
+                ground.Store(mid+2,adjacent);
+                var offset=ground.Data[mid+4];
+                ground.Store(mid+4,offset with {Position=offset.Position+new Vector4(0,4,4,0)});
+                uint Contact(int weight,bool inspect=false)
+                {
+                    ground.Settings=new(){AmbientOcclusionPercent=weight,InspectOcclusion=inspect};
+                    actual.Composite(ground,new(dest.Color));
+                    return Read(dest.Color)[mid];
+                }
+                var unshaded=Contact(0);
+                ground.Edit(false);
+                var normalAO=Contact(100);
+                int maps=actual.AmbientPasses;
+                ground.Edit(false);
+                var strongAO=Contact(600);
+                check(unshaded==open && (unshaded&255)>(normalAO&255) && (normalAO&255)>(strongAO&255),
+                    "the weight changes the middle distance contact with the same mesh and light");
+                ground.Edit(false);
+                var clearMap=Contact(0,true);
+                ground.Edit(false);
+                ground.Store(mid,ground.Data[mid] with {Glow=new(6,8,12,0)});
+                var mapRGB=Contact(600,true);
+                check(actual.AmbientPasses==maps,
+                    "occlusion weight, map inspection and changes to reflected light reuse unweighted visibility");
+                check(clearMap==0xffffffff && (mapRGB&255)<255 && (mapRGB&0xffffff)==(mapRGB&255)*0x10101,
+                    "map inspection displays only visibility in greyscale");
+                ground.Preview=false;
+                ground.Edit(false);
+                actual.Composite(ground,dest);
+                check(Read(dest.Color)[mid]==0xff000000 && Read(dest.Emit)[mid]==mapRGB,
+                    "the live occlusion map replaces native sprite color and matches preview");
+                ground.Preview=true;
+                ground.Edit(false);
+                ground.Store(mid+4,offset);
+                check(Contact(600,true)==clearMap && actual.AmbientPasses==maps+1,
+                    "moving a receiver refreshes the occlusion map and clears old contact shading");
+                ground.Edit(false);
+                var side=ground.Data[mid+1];
+                ground.Store(mid+1,side with {Face=new(-1,0,0,side.Face.W)});
+                check(Contact(600,true)==clearMap && (Read(dest.Color)[mid+1]&255)<230,
+                    "filtering keeps the perpendicular wall's occlusion off the open floor");
+                ground.Edit(false);
+                ground.Store(mid+1,side);
+                ground.Store(mid+4,offset with {Position=offset.Position+new Vector4(0,4,4,0)});
+                ground.Ambient=Vector3.Zero;
+                ground.Source=new(160.5f,90.5f,31);
+                var directOnly=Contact(0);
+                ground.Edit(false);
+                check((directOnly&255)>16 && Contact(600)==directOnly,
+                    "direct sun and lamp light survive even exaggerated ambient occlusion");
                 if(bench)
                 {
                     Cutout[] Crowd(int offset)=>Enumerable.Range(0,96).Select(i=>{
