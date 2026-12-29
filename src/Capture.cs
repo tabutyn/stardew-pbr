@@ -621,7 +621,7 @@ internal sealed partial class Capture
                 foreach(var p in points)sheet.Paint(p.X,p.Y,p.Color);
                 string name=body?.Name??"";
                 float thickness=heldTool?.15f:swimming?.32f:name.StartsWith("Animals",StringComparison.OrdinalIgnoreCase)?.28f:.18f;
-                if(!millHub.HasValue)sheet.Volume=new ActorVolume(sheet,thickness,profile);
+                if(!millHub.HasValue)sheet.Volume=ActorVolume.FromSprite(sheet,thickness,profile);
                 sheets.Add(sheet);
             }
             points.Clear();

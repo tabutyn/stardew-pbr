@@ -31,6 +31,40 @@ internal sealed class ActorVolume
     readonly bool[] patches;
     public readonly float Reach;
 
+    // Keep a sprite's volume and indexed triangles through animation
+    // repeats. A matching alpha mask can be tinted or moved independently.
+    internal readonly object ShapeKey=new();
+    readonly record struct Variant(int Width,int Top,int Axis,int Foot,float Fraction,ActorProfile Profile,int Mask);
+    static readonly Dictionary<Variant,(byte[] Mask,ActorVolume Model)> library=new();
+    static readonly Queue<Variant> order=new();
+    internal static ActorVolume FromSprite(Cutout pose,float widthFraction,ActorProfile profile)
+    {
+        var hash=new HashCode();
+        var mask=pose.Silhouette;
+        foreach(var alpha in mask)hash.Add(alpha);
+        var key=new Variant(pose.Width,pose.Top,pose.AnchorX-pose.Left,pose.AnchorY-pose.Y,widthFraction,profile,hash.ToHashCode());
+        lock(library)
+        {
+            if(library.TryGetValue(key,out var cached))
+            {
+                if(mask.SequenceEqual(cached.Mask))return new ActorVolume(cached.Model,pose);
+                // Never substitute an unrelated silhouette on a hash collision.
+                return new ActorVolume(pose,widthFraction,profile);
+            }
+            if(order.Count>=256)library.Remove(order.Dequeue());
+            var model=new ActorVolume(pose,widthFraction,profile);
+            library[key]=(mask.ToArray(),model);
+            order.Enqueue(key);
+            return model;
+        }
+    }
+    ActorVolume(ActorVolume model,Cutout pose)
+    {
+        left=pose.Left;top=pose.Y-pose.Top;
+        columns=model.columns;stride=model.stride;depth=model.depth;patches=model.patches;
+        Reach=model.Reach;OffsetFeet=model.OffsetFeet;centerline=model.centerline;ShapeKey=model.ShapeKey;
+    }
+
     internal ActorVolume(Cutout pose,float widthFraction,ActorProfile profile=ActorProfile.Default)
     {
         left=pose.X-pose.Width/2;

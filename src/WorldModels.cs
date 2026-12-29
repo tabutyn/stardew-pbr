@@ -20,7 +20,7 @@ internal sealed class IndexedModel
     }
 }
 
-internal readonly record struct ModelInstance(IndexedModel Model,Vector3 Offset);
+internal readonly record struct ModelInstance(IndexedModel Model,Vector3 Offset,int Owner=-1);
 
 internal sealed class MeshBuilder
 {
@@ -99,6 +99,25 @@ internal sealed class WorldRenderer
         }
         return poses.GetValue(art,s=>new(Survey.Pose(scene,s,this))).Instance;
     }
+    readonly Dictionary<(Vector3,int), (TriangleLights Fixed,TriangleLights Moving)> fixtures=new();
+    internal WorldLight Fixture(Vector3 position,int emittingPost,LightMaps? actors=null)
+    {
+        (TriangleLights Fixed,TriangleLights Moving) cache;
+        lock(fixtures)
+        {
+            if(!fixtures.TryGetValue((position,emittingPost),out cache))
+            {
+                // Bound transient pickup positions and rooms with many lights.
+                if(fixtures.Count==32)fixtures.Remove(fixtures.Keys.First());
+                var scale=scene.Frame.Reconstruction;
+                cache=(new(scale,128,emittingPost),new(scale,128,emittingPost));
+                fixtures.Add((position,emittingPost),cache);
+            }
+        }
+        var fixedMap=cache.Fixed.Get(Landscape.Value,default,position);
+        var liveMap=actors==null?LightMaps.Empty:cache.Moving.Get(actors.Items,default,position);
+        return new(fixedMap,liveMap);
+    }
     internal LightMaps Fixed(Sky sky,Vector3 lamp)=>fixedLights.Get(Landscape.Value,sky,lamp);
     internal LightMaps Moving(Sky sky,Vector3 lamp,Cutout[] actors)
     {
@@ -124,15 +143,21 @@ internal sealed partial class Survey
     internal static float PropSupport(Scene s,Cutout a)=>s.SheetSupport(a)+(a.AnchorY-a.Y);
     static bool Placed(Scene scene,Proxy p)=>p.Solid && p.Width>0 && p.Art.Height>0 &&
         !(scene.Terrain!=null && !scene.Frame.FarmCliffs && p.Art.Kind==Kind.Ridge);
+    static readonly ConditionalWeakTable<object,IndexedModel> bodies=new();
     internal static ModelInstance Pose(Scene s,Cutout a,WorldRenderer library)
     {
-        var emit=Collector(s);
         float front=a.Volume!=null?a.AnchorY+s.ActorSupport(a):a.PlaneY+s.SheetSupport(a);
         var origin=new Vector3(a.Left,front,front-a.Y);
         if(a.Volume!=null)origin+=new Vector3(a.OffsetX*.25f,a.OffsetY*.25f,0);
-        emit.bake=new(origin);
-        emit.Panel(a);
-        return new(library.Share(emit.bake.Finish()),origin);
+        IndexedModel Build()
+        {
+            var emit=Collector(s);
+            emit.bake=new(origin);
+            emit.Panel(a);
+            return library.Share(emit.bake.Finish());
+        }
+        var model=a.Volume is { } body?bodies.GetValue(body.ShapeKey,_=>Build()):Build();
+        return new(model,origin);
     }
     internal static ModelInstance[] Landscape(Scene s,WorldMesh terrain,WorldRenderer library)
     {
@@ -156,12 +181,12 @@ internal sealed partial class Survey
             if(!Placed(s,p) || world.FenceOwners.Contains(i) || world.Signs.ContainsKey(i))continue;
             float support=s.Support(p);
             var offset=Placement(p,support+p.Lift);
-            if(p.Mesh is { } shape)instances.Add(new(library.Shape(shape),offset));
+            if(p.Mesh is { } shape)instances.Add(new(library.Shape(shape),offset,i));
             else
             {
                 emit.bake=new(offset);
                 emit.Solid(p,support);
-                instances.Add(new(library.Share(emit.bake.Finish()),offset));
+                instances.Add(new(library.Share(emit.bake.Finish()),offset,i));
             }
         }
         emit.bake=new();

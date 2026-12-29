@@ -65,7 +65,7 @@ internal sealed class DepthField
         return new(scale,new[]{view},w,h,(.12f+.6f*texel)/radius.Z);
     }
 
-    internal static DepthField Lamp(Reconstruction scale,Vector3 lamp)
+    internal static DepthField Lamp(Reconstruction scale,Vector3 lamp,int size=192)
     {
         var views=new LightView[6];
         Vector4 Row(Vector3 d)=>new(scale.Physical(d),-Vector3.Dot(d,scale.Physical(lamp)));
@@ -76,7 +76,7 @@ internal sealed class DepthField
             views[i]=new(Row(x),Row(Vector3.Cross(f,x)),w*((Far+Near)/(Far-Near))-
                 Vector4.UnitW*(2*Far*Near/(Far-Near)),w);
         }
-        return new(scale,views,192,192,0,lamp);
+        return new(scale,views,size,size,0,lamp);
     }
 
     internal bool Blocks(Vector3 point)
@@ -160,6 +160,7 @@ internal sealed class DepthField
 
 internal sealed record LightMaps(DepthField? SunMap,DepthField? Lantern)
 {
+    internal ModelInstance[] Items {get;init;}=Array.Empty<ModelInstance>();
     internal static readonly LightMaps Empty=new(null,null);
     internal bool Sun(Vector3 p)=>SunMap?.Blocks(p)==true;
     internal bool Lamp(Vector3 p)=>Lantern?.Blocks(p)==true;
@@ -227,7 +228,11 @@ internal sealed class TriangleLights
     ModelInstance[] poses=Array.Empty<ModelInstance>(),local=Array.Empty<ModelInstance>();
     Vector3 direction,source;
     LightMaps last=LightMaps.Empty;
-    internal TriangleLights(Reconstruction scale)=>this.scale=scale;
+    readonly int size,excluded;
+    internal TriangleLights(Reconstruction scale,int size=192,int excluded=int.MinValue)
+    {
+        this.scale=scale;this.size=size;this.excluded=excluded;
+    }
     internal LightMaps Get(ModelInstance[] models,Sky sky,Vector3 lamp)
     {
         lock(this)
@@ -250,6 +255,7 @@ internal sealed class TriangleLights
             {
                 bool Nearby(ModelInstance item)
                 {
+                    if(item.Owner==excluded)return false;
                     var delta=Vector3.Clamp(lamp-item.Offset,item.Model.Min,item.Model.Max)-(lamp-item.Offset);
                     return scale.Physical(delta).LengthSquared()<=144*144;
                 }
@@ -259,14 +265,14 @@ internal sealed class TriangleLights
                     lantern=null;
                     if(nearby.Length!=0)
                     {
-                        lantern=DepthField.Lamp(scale,lamp);
+                        lantern=DepthField.Lamp(scale,lamp,size);
                         ShadowBackend.Draw(lantern,nearby);
                     }
                     local=nearby;
                 }
             }
             poses=models;direction=sun;source=lamp;
-            return last=new(day,lantern);
+            return last=new(day,lantern){Items=models};
         }
     }
 }

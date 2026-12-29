@@ -74,6 +74,7 @@ internal sealed class Cutout
     public uint Pixel(int x,int y)=>color!=null && Covers(x,y)?color[(Y-y-1)*Width+x-X+Width/2]:0;
     public int Top {get;private set;}
     internal int Left=>X-Width/2;
+    internal ReadOnlySpan<byte> Silhouette=>alpha.AsSpan(0,Width*Top);
     internal PropShape? Prop {get;}
     readonly bool shared;
     // Place an immutable icon at a machine without copying its texels

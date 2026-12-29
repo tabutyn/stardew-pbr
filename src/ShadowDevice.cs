@@ -22,13 +22,15 @@ internal sealed unsafe class ShadowDevice : IDisposable
     readonly delegate* unmanaged<int,int,int,int,uint,uint,void*,void> read;
     readonly delegate* unmanaged<uint> error;
     readonly int locations,projection;
-    readonly Dictionary<IndexedModel,Buffer> buffers=new();
+    readonly System.Runtime.CompilerServices.ConditionalWeakTable<IndexedModel,Buffer> buffers=new();
+    readonly List<Buffer> resident=new();
     readonly Dictionary<IndexedModel,List<Vector3>> groups=new();
     readonly Stack<List<Vector3>> lists=new();
     sealed class Buffer
     {
         internal uint Vertex,Index;
-        internal long Used;
+        internal readonly WeakReference<IndexedModel> Model;
+        internal Buffer(IndexedModel m)=>Model=new(m);
     }
     int width,height;
     long frame;
@@ -122,7 +124,7 @@ internal sealed unsafe class ShadowDevice : IDisposable
         uint code=error();
         if(code!=0)throw new InvalidOperationException($"Shadow GL error 0x{code:x}");
     }
-    Buffer Get(IndexedModel model)
+    void Bind(IndexedModel model)
     {
         if(!buffers.TryGetValue(model,out var b))
         {
@@ -131,12 +133,11 @@ internal sealed unsafe class ShadowDevice : IDisposable
             bind(ArrayBuffer,vertex);bind(Elements,index);
             fixed(Vector3* v=model.Vertices)upload(ArrayBuffer,model.Vertices.Length*sizeof(Vector3),v,0x88E4);
             fixed(int* i=model.Indices)upload(Elements,model.Indices.Length*sizeof(int),i,0x88E4);
-            buffers.Add(model,b=new(){Vertex=vertex,Index=index});
+            buffers.Add(model,b=new(model){Vertex=vertex,Index=index});
+            resident.Add(b);
             Uploads++;
         }
         else{bind(ArrayBuffer,b.Vertex);bind(Elements,b.Index);}
-        b.Used=frame;
-        return b;
     }
     void Render(LightView view,int left,int top,int w,int h,ModelInstance[] objects)
     {
@@ -153,7 +154,7 @@ internal sealed unsafe class ShadowDevice : IDisposable
         Vector3* chunk=stackalloc Vector3[Batch];
         foreach(var (mesh,offsets) in groups)
         {
-            Get(mesh);
+            Bind(mesh);
             attribute(0,3,Float,0,sizeof(Vector3),null);
             for(int start=0;start<offsets.Count;start+=Batch)
             {
@@ -191,12 +192,13 @@ internal sealed unsafe class ShadowDevice : IDisposable
             CheckError();
             Passes++;
             if(frame%16==0)
-            foreach(var (model,b) in buffers)
+            for(int slot=resident.Count-1;slot>=0;slot--)
             {
-                if(frame-b.Used<=32)continue;
+                var b=resident[slot];
+                if(b.Model.TryGetTarget(out _))continue;
                 uint v=b.Vertex,i=b.Index;
                 delete(1,&v);delete(1,&i);
-                buffers.Remove(model);
+                resident[slot]=resident[^1];resident.RemoveAt(resident.Count-1);
             }
         }
         finally{gl.End();}

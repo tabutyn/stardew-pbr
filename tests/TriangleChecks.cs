@@ -55,6 +55,24 @@ internal static class TriangleChecks
         check(a.Model==b.Model && b.Offset-a.Offset==new Vector3(24,0,0) &&
             a.Model.Indices.Length==3*faces.Count(f=>f.CastsShadow && f.A!=f.B && f.A!=f.C && f.B!=f.C),
             "the crop caster reuses every physical facet and translates the same asset");
+        Cutout Actor(int left,int foot,int extra)
+        {
+            var pose=new Cutout(left+3,foot,6,10);
+            for(int y=foot-10;y<foot;y++)
+            for(int x=left;x<left+6;x++)
+                if(x>left || y<foot-2+extra)pose.Paint(x,y);
+            pose.Volume=ActorVolume.FromSprite(pose,.2f,ActorProfile.Default);
+            return pose;
+        }
+        var first=scene.World.Panel(Actor(8,24,0));
+        var second=scene.World.Panel(Actor(36,40,0));
+        var third=scene.World.Panel(Actor(36,40,1));
+        check(first.Model==second.Model && second.Offset-first.Offset==new Vector3(28,16,0) && third.Model!=second.Model,
+            "moving the same body reuses its volume while a changed silhouette selects another asset");
+        var fixture=scene.World.Fixture(lamp,int.MinValue,scene.World.Moving(sky,lamp,poses));
+        var cleared=scene.World.Fixture(lamp,int.MinValue,LightMaps.Empty);
+        check(fixture.Moving.Lantern!=null && cleared.Moving.Lantern==null && fixture.Stationary==cleared.Stationary,
+            "fixed emitters keep stationary depth and discard removed crops");
         var window=new LightWindow(size,size){View=new(0,0,size,size,32,62),Actors=poses,
             Sky=sky,RequestedLantern=lamp};
         var engine=new Lighting(scene);

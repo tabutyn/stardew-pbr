@@ -30,28 +30,24 @@ internal readonly record struct Options(bool Torches, bool Shadows, bool Normals
     public static Options Default => new(true,true,true,true,.22f,5,1,0);
 }
 
-// Keep fixed illumination cached while the cursor moves. No GPU objects or
-// game state are accessed by this renderer.
+// Static lighting and the current pose share immutable triangle depth snapshots.
 internal sealed class Lighting
 {
     readonly Scene map;
     WorldLight shadows;
-    readonly PropShape.Shadows torchStamps;
+    WorldLight fruitShadows;
     public Scene Scene=>map;
     readonly int w,h;
     readonly Vector3[] fixedLight, fixedBounce, direct, reflected;
-    readonly float[] fixedShade, shade, sheetShade;
+    readonly float[] fixedShade, shade;
     readonly ActorCoverage coverage;
     internal ActorCoverage Coverage=>coverage;
     readonly Dictionary<int,Reflections.ActorSample> mirrors=new();
     Cutout[]? mirroredPose;
-    // Crowds project the cursor and fixed lamps at the same time.
-    // Small scenes use shade for both passes in sequence instead.
-    float[] torchScratch=Array.Empty<float>();
-    readonly ActorRays.LiveIndex liveIndex=new();
-    ActorRays? casters;
-    Cutout[]? indexedPose;
-    sealed record Torch(int Id,int X,int Y,float BaseZ,int Left,int Top,int Right,int Bottom,float[] Diffuse,Vector3 Tint,int EmittingPost,bool Pulsing);
+    sealed record Torch(Vector3 Source,int Left,int Top,int Right,int Bottom,float[] Diffuse,Vector3 Tint,int EmittingPost,bool Pulsing)
+    {
+        internal WorldLight Shadows;
+    }
     // Illuminate the portal last. Only retain pixels reached by it,
     // including metallic bounce, and never accumulate rounding errors.
     readonly record struct PulsePixel(int I,Vector3 Base,Vector3 Shine,Vector3 Light,Vector3 Bounce);
@@ -105,10 +101,9 @@ internal sealed class Lighting
         map=scene; calibration=scene.Frame.Reconstruction; w=map.W; h=map.H;
         int n=w*h;
         coverage=new ActorCoverage(scene);
-        torchStamps=new(w,local:true);
         fixedLight=new Vector3[n]; fixedBounce=new Vector3[n];
         direct=new Vector3[n]; reflected=new Vector3[n];
-        fixedShade=new float[n]; shade=new float[n];sheetShade=new float[n];
+        fixedShade=new float[n]; shade=new float[n];
     }
     internal float Visibility(int owner, float x, float y, float z, Vector3 ray, float radius,
         Vector3 cliffNormal=default)=>TraceLight(owner,x,y,z,ray,radius,cliffNormal,int.MinValue);
@@ -211,23 +206,11 @@ internal sealed class Lighting
         {
             int l=Math.Max(0,px-radius),r=Math.Min(w,px+radius+1);
             int t=Math.Clamp(top,0,bottom+1);
-            patch=new Torch(-1-torches.Count,px,py+TorchAltitude,altitude-TorchAltitude,l,t,r,bottom+1,new float[(r-l)*(bottom+1-t)],tint,emittingPost,recording!=null);
+            patch=new Torch(lightPosition,l,t,r,bottom+1,new float[(r-l)*(bottom+1-t)],tint,emittingPost,recording!=null);
             torches.Add(patch);
         }
-        if(o.Shadows && maps==null)
-        {
-            Array.Clear(sheetShade,top*w,(bottom-top+1)*w);
-            void Project(Cutout sheet)
-            {
-                float support=map.Terrain?.Support(sheet.X,sheet.AnchorY)??0;
-                sheet.Project(sheetShade,w,h,lampX,groundY-support,altitude-support,radius,o.Radius);
-            }
-            foreach(var sheet in map.Sheets)if(!sheet.Flame)Project(sheet);
-        }
+        if(o.Shadows && torch)maps=map.World.Fixture(lightPosition,emittingPost).Stationary;
         int left=Math.Max(0,midX-radius),right=Math.Min(w-1,midX+radius);
-        float softness=torch?o.Radius*.6f:o.Radius;
-        bool traced=maps==null && live && parallel && o.Shadows && (bottom-top+1)*(right-left+1)>=16384;
-        if(traced)TraceRows(left,top,right,bottom,lampX,groundY,altitude,radius,softness,emittingPost);
         for(int y=top;y<=bottom;y++)
         for(int x=left;x<=right;x++)
         {
@@ -245,8 +228,12 @@ internal sealed class Lighting
             var normal=calibration.Normal(o.Normals?map.Normal[i]:surface);
             bool cliff=map.CliffFace(i);
             float nl=cliff?CliffIncidence(calibration.Normal(surface),normal,l):Max(0,Vector3.Dot(normal,l));
-            float visible=maps!=null?(maps.Lamp(new(x+.5f,y+.5f+z,z))?0:1):traced?sheetShade[i]:o.Shadows?TraceLight(id,x,y+z,z,ray,softness,cliff?surface:default,emittingPost):1;
-            if(maps==null && !traced && o.Shadows && map.Ground[i])visible*=1-sheetShade[i];
+            // Move the receiver towards open space by half a depth texel.
+            // Low grazing beams otherwise pick the floor itself.
+            var contact=new Vector3(x+.5f,y+.5f+z,z);
+            float bias=.12f+Sqrt(d2)/(maps?.Lantern?.W??192);
+            contact+=calibration.Stored(calibration.Normal(surface)*bias);
+            float visible=maps?.Lamp(contact)==true?0:1;
             if(!live)shadow[i]=Max(shadow[i],(1-visible)*fall);
             var m=map.Materials[i];
             float metal=m.Metal*o.Metal, rough=Math.Clamp(m.Rough+(m.Metal>.1f?o.Roughness:0),.06f,1);
@@ -260,7 +247,7 @@ internal sealed class Lighting
             if(recording!=null)Remember(i);
             if(live)
             {
-                if(patch!=null && y>=patch.Top && map.Ground[i])
+                if(patch!=null && y>=patch.Top && x>=patch.Left && x<patch.Right)
                     patch.Diffuse[(y-patch.Top)*(patch.Right-patch.Left)+x-patch.Left]=diffuse;
                 light[i]+=tint*diffuse;
                 bounce[i]+=tint*shine;
@@ -277,30 +264,6 @@ internal sealed class Lighting
                 Cast(x,y+(int)z,z,calibration.Stored(reflectedRay),tint*(370*nl*energy*metal*(1-.5f*rough)),rough,bounce,id,o.Shadows);
             }
         }
-    }
-
-    // Each visibility ray reads the same frozen scene. Replace this worker's
-    // private sheet mask in place, leaving the actor masks and displayed
-    // window alone. Accumulate metals' overlapping light in pixel order.
-    void TraceRows(int left,int top,int right,int bottom,float lampX,float groundY,
-        float altitude,int radius,float softness,int emittingPost)
-    {
-        Parallel.For(0,4,workers,lane=>{
-            for(int first=top+lane*BandRows;first<=bottom;first+=4*BandRows)
-            for(int y=first;y<=Math.Min(first+BandRows-1,bottom);y++)
-            for(int x=left;x<=right;x++)
-            {
-                int i=y*w+x;
-                float z=map.Height[i];
-                if(z>=altitude && map.SurfaceNormal[i].Z>.999f)continue;
-                var ray=new Vector3(lampX-x,groundY-y-z,altitude-z);
-                float d2=calibration.Physical(ray).LengthSquared();
-                if(d2>=radius*radius || d2<.0001f)continue;
-                float visible=TraceLight(map.Frame.Owner[i],x,y+z,z,ray,softness,
-                    map.CliffFace(i)?map.SurfaceNormal[i]:default,emittingPost);
-                sheetShade[i]=map.Ground[i]?visible*(1-sheetShade[i]):visible;
-            }
-        });
     }
 
     // The same model-local sources light the live image and the survey.
@@ -353,7 +316,7 @@ internal sealed class Lighting
     // A walking animal can cross a torch beam without moving the lantern.
     // Subtract only the occluded torch's own direct contribution. Overlapping
     // actors share a coverage mask instead of subtracting the light twice.
-    void MovingShadows(View region,Cutout[] actors,float[] shade,float power)
+    void MovingShadows(View region,float power)
     {
         for(int y=region.Y;y<region.Y+region.Height;y++)
         {
@@ -365,26 +328,16 @@ internal sealed class Lighting
             int left=Math.Max(t.Left,region.X),right=Math.Min(t.Right,region.X+region.Width);
             int top=Math.Max(t.Top,region.Y),bottom=Math.Min(t.Bottom,region.Y+region.Height);
             if(left>=right||top>=bottom)continue;
-            bool active=false;
-            foreach(var actor in actors)
-            {
-                float offset=t.BaseZ-map.ActorSupport(actor);
-                if(Abs(actor.X-t.X)>TorchReach || Abs(actor.AnchorY-t.Y-offset)>TorchReach)continue;
-                if(!active)
-                {
-                    for(int y=top;y<bottom;y++)Array.Clear(shade,y*w+left,right-left);
-                    active=true;
-                }
-                actor.Project(shade,w,h,t.X,t.Y+offset,TorchAltitude+offset,TorchReach,3,torchStamps);
-            }
-            if(!active)continue;
+            t.Shadows=map.World.Fixture(t.Source,t.EmittingPost,shadows.Moving);
+            if(t.Shadows.Moving.Lantern==null)continue;
             for(int y=top;y<bottom;y++)
             for(int x=left;x<right;x++)
             {
                 int i=y*w+x;
-                if(shade[i]>0 && map.Ground[i])
+                float z=map.Height[i];
+                if(t.Shadows.Moving.Lamp(new(x+.5f,y+.5f+z,z)))
                 {
-                    float amount=shade[i]*t.Diffuse[(y-t.Top)*(t.Right-t.Left)+x-t.Left];
+                    float amount=t.Diffuse[(y-t.Top)*(t.Right-t.Left)+x-t.Left];
                     fixedShade[i]+=amount;
                     if(fixtureShade!=null)fixtureShade[i]+=amount*(t.Pulsing?power:1)*t.Tint;
                 }
@@ -520,33 +473,8 @@ internal sealed class Lighting
         ComposeLive(window,window.Actors);
     }
 
-    // Only the terrain, deck and other fixed geometry are queried by
-    // Visibility. A new sprite at the same world texel and height can use
-    // that ray, even if its local normal, tint or draw index differs.
-    // Positive IDs follow the cursor emitter. Each fixed torch has a
-    // negative ID for the lifetime of the scene. Zero denotes an empty slot.
-    struct RayHit
-    {
-        public int Pixel,Light;
-        public float Height,Value;
-    }
-    RayHit[] rays=Array.Empty<RayHit>();
-
-    float ActorVisibility(int i,int col,int row,float z,int id,Vector3 ray,float radius,int emittingPost=int.MinValue)
-    {
-        uint key=unchecked((uint)i*0x9e3779b1u ^ BitConverter.SingleToUInt32Bits(z)*0x85ebca6bu ^
-            (uint)Math.Min(id,0)*0xc2b2ae35u);
-        // Rows of the same band always own the same part of the cache,
-        // including after scrolling or switching back to serial composition.
-        ref var hit=ref rays[((row/BandRows)&(crowdLanes-1))*16384+(key>>18)];
-        if(hit.Pixel==i && hit.Light==id && hit.Height==z)return hit.Value;
-        float value=TraceLight(-1,col,row+z,z,ray,radius,default,emittingPost);
-        hit=new RayHit{Pixel=i,Height=z,Light=id,Value=value};
-        return value;
-    }
-
-    // Only the render thread owns coverage, fixedShade and shade in
-    // live mode. The worker writes into a separate window and sheetShade.
+    // Current poses are resolved on the render thread, independently
+    // of the immutable scene the worker used for the static light maps.
     public void ComposeLive(LightWindow window,Cutout[] current,Action? lens=null,FruitLight? fruit=null)
     {
         var region=window.View;
@@ -586,34 +514,17 @@ internal sealed class Lighting
             return;
         }
         shadows=new(window.Fixed,map.World.Moving(window.Sky.GetValueOrDefault(),window.Source,current));
+        window.Patch.Begin(region,current);
+        fruitShadows=fruit is { } pickup?map.World.Fixture(pickup.Position,int.MinValue,shadows.Moving):default;
         bool crowded=parallel && current.Length>=32 && region.Width*region.Height>=32768;
-        if(crowded && current.Length>=128)
-            PrepareCrowd(window,current);
-        else
-        {
-            coverage.Build(region,current);
-            MovingShadows(region,current,shade,window.PortalPower);
-            PrepareShadows(window,current);
-            PrepareDaylight(window,current);
-            PrepareMirrors(window,current);
-        }
+        void PrepareActors(){coverage.Build(region,current);PrepareMirrors(window,current);}
+        void PrepareFixtures()=>MovingShadows(region,window.PortalPower);
+        if(crowded && torches.Count>0)Parallel.Invoke(workers,PrepareFixtures,PrepareActors);
+        else {PrepareFixtures();PrepareActors();}
         if(crowded)
             ComposeBands(window,current,lens);
         else ComposeRows(window,current,region.Y,region.Y+region.Height);
         window.Patch.Resolve(window);
-    }
-
-    // The geometry and pose are immutable for this draw. Depth, lighting
-    // and mirror preparation have separate destinations. Finish all three
-    // before sampling them or allowing game state to advance.
-    void PrepareCrowd(LightWindow window,Cutout[] current)
-    {
-        if(torches.Count!=0 && torchScratch.Length==0)torchScratch=new float[w*h];
-        Parallel.Invoke(workers,
-            ()=>MovingShadows(window.View,current,torchScratch,window.PortalPower),
-            ()=>PrepareShadows(window,current),
-            ()=>PrepareDaylight(window,current),
-            ()=>{coverage.Build(window.View,current);PrepareMirrors(window,current);});
     }
 
     void PrepareMirrors(LightWindow window,Cutout[] current)
@@ -623,19 +534,6 @@ internal sealed class Lighting
             map.Water!.UpdateActors(current,mirrors);
             mirroredPose=current;
         }
-    }
-
-    void PrepareDaylight(LightWindow window,Cutout[] current)
-    {
-        if(indexedPose==current)return;
-        indexedPose=current;
-        casters=liveIndex.Update(map,current,default,default);
-    }
-
-    void PrepareShadows(LightWindow window,Cutout[] current)
-    {
-        window.Patch.Begin(window.View,current);
-        if(current.Length!=0 && rays.Length==0)rays=new RayHit[16384*crowdLanes];
     }
 
     const int BandRows=8;
@@ -649,7 +547,7 @@ internal sealed class Lighting
 
     // Freeze coverage, reflections, light sources and all shadow masks before
     // distributing interleaved rows. Each job writes disjoint pixels (including
-    // PixelPatch.Remember). All work joins before the GPU sees this frame.
+    // PixelPatch.Remember). All work joins before color upload.
     void ComposeBands(LightWindow window,Cutout[] current,Action? lens)
     {
         var view=window.View;
@@ -719,7 +617,6 @@ internal sealed class Lighting
                 factor=window.Factor[j];
                 glow=window.Glow[j];
                 float exposure=window.Exposure[j];
-                bool ground=map.Ground[i];
                 if(sunBlocked)
                 {
                     factor-=sky.Beam*(SunIncidence(i,sky.Direction)*exposure);
@@ -734,7 +631,7 @@ internal sealed class Lighting
                 {
                     water[sample].Surface.Apply(mirrors,exposure,ref factor,ref glow);
                 }
-                if(ground)
+                if(fixedShade[i]>0)
                 {
                     factor-=fixtureShade==null?torchTint*fixedShade[i]:fixtureShade[i];
                     factor=Vector3.Max(receiver?Vector3.Zero:ambient,factor);
@@ -760,7 +657,6 @@ internal sealed class Lighting
                 var ray=source-point;
                 var physicalRay=calibration.Physical(ray);
                 float d2=physicalRay.LengthSquared();
-                int id=ActorRays.Owner(-1-owner);
                 var shape=current[-1-owner];
                 var face=shape.LocalNormal(col,row);
                 var normal=calibration.Normal(o.Normals?shape.ShadingNormal(col,row,calibration,face):face);
@@ -795,14 +691,15 @@ internal sealed class Lighting
                 if(nearby.Length!=0)
                 foreach(var t in nearby[row/LightCell*tileStride+col/LightCell])
                 {
-                    var tr=new Vector3(t.X+.5f,t.Y+.5f+t.BaseZ,TorchAltitude+t.BaseZ)-point;
+                    if(col<t.Left || col>=t.Right || row<t.Top || row>=t.Bottom)continue;
+                    var tr=t.Source-point;
                     var physicalTorch=calibration.Physical(tr);
                     float d=physicalTorch.LengthSquared();
                     if(d>=TorchReach*TorchReach)continue;
                     float facing=Max(0,Vector3.Dot(normal,physicalTorch)/Sqrt(Max(.001f,d)));
                     float power=(.14f+.92f*facing)*TorchEnergy(d);
-                    if(power>0 && casters?.Blocked(point,tr,id)!=true)
-                        factor+=t.Tint*((t.Pulsing?window.PortalPower:1)*power*ActorVisibility(i,col,row,z,t.Id,tr,3,t.EmittingPost));
+                    if(power>0 && !t.Shadows.Lamp(point))
+                        factor+=t.Tint*((t.Pulsing?window.PortalPower:1)*power);
                 }
             }
             if(nearFruit)
@@ -818,8 +715,7 @@ internal sealed class Lighting
                     var face=actor?.LocalNormal(col,row)??map.Normal[i];
                     var normal=calibration.Normal(o.Normals && actor!=null?actor.ShadingNormal(col,row,calibration,face):face);
                     float nl=Max(0,Vector3.Dot(normal,physical)/Sqrt(Max(.01f,d2)));
-                    int id=owner<0?ActorRays.Owner(-1-owner):map.Frame.Owner[i];
-                    if(casters?.Blocked(point,ray,id)!=true && Visibility(id,col,row+z,z,ray,0)>0)
+                    if(!fruitShadows.Lamp(point))
                     {
                         var pulse=pickup.Color*(fall*fall*(.28f+nl)/(1+d2/520));
                         factor+=pulse;

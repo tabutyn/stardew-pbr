@@ -295,7 +295,9 @@ internal sealed class OrbitLight
     readonly Dictionary<(int,int),List<(FixtureEmitter Light,int Post,bool Pulse,int Sign)>> nearbyFixtures;
     internal bool Pulsing {get;private set;}
     readonly float power=1;
-    readonly ActorRays? rays;
+    readonly System.Collections.Concurrent.ConcurrentDictionary<(Vector3,int),WorldLight> local=new();
+    WorldLight Fixture((Vector3 Position,int Post) key)=>
+        scene.World.Fixture(key.Position,key.Post,shadows.Value.Moving);
     readonly Cutout[] moving;
     readonly Options options;
     readonly Lazy<WorldLight> shadows;
@@ -307,7 +309,6 @@ internal sealed class OrbitLight
         scene=source.scene;sky=source.sky;lamp=source.lamp;
         near=source.near;nearbyFixtures=source.nearbyFixtures;options=source.options;moving=actors;
         shadows=new(Prepare);
-        if(options.Shadows && options.Torches && moving.Length!=0)rays=new(scene,moving);
     }
     public OrbitLight Refresh(Scene next,Vector3 offset)=>new(next,sky,lamp+offset,null,options);
     public OrbitLight WithActors(Cutout[] actors,float seconds=0)
@@ -324,7 +325,6 @@ internal sealed class OrbitLight
         this.options=options;
         this.scene=scene;this.sky=sky;this.lamp=lamp;moving=actors??Array.Empty<Cutout>();
         shadows=new(Prepare);
-        if(options.Shadows && options.Torches && moving.Length!=0)rays=new(scene,moving);
         near=new();
         nearbyFixtures=new();
         if(!options.Torches)return;
@@ -391,7 +391,7 @@ internal sealed class OrbitLight
         if(lantern)return shadows.Value.Lamp(p);
         var terrain=scene.Terrain;
         if(terrain?.BlocksDeck(p.X,p.Y,p.Z,ray)==true)return true;
-        if(rays?.Blocked(p,ray,id,sunlight,lantern)==true)return true;
+        if(moving.Length>0 && new ActorRays(scene,moving).Blocked(p,ray,id))return true;
         float dist=Max(Abs(ray.X),Abs(ray.Y));
         if(dist<1)return false;
         var d=ray/dist;
@@ -414,7 +414,12 @@ internal sealed class OrbitLight
         float dd=physical.LengthSquared(),fall=1-dd/(range*range);
         if(fall<=0 || dd<.01f)return 0;
         float cosine=Vector3.Dot(n,physical)/Sqrt(dd);
-        if(cosine<=0 || (options.Shadows && Obstructed(p,ray,owner,false,light==lamp,emittingPost)))return 0;
+        if(cosine<=0)return 0;
+        if(options.Shadows)
+        {
+            var maps=light==lamp?shadows.Value:local.GetOrAdd((light,emittingPost),Fixture);
+            if(maps.Lamp(p))return 0;
+        }
         // Orbit applies direct exposure to the whole color, while the
         // live pass splits it across diffuse and additive channels.
         return cosine*(torch?.46f*Lighting.TorchEnergy(dd):.85f*fall*Sqrt(fall)/(1+dd/(range*15)));
