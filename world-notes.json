@@ -7030,9 +7030,10 @@
       "Layer": "Back"
     },
     "UpdatedUtc": "2026-12-28T17:25:37.962624Z",
-    "Resolved": false,
-    "Resolution": "",
-    "ResolutionCommit": ""
+    "Resolved": true,
+    "Resolution": "Raised the green pixels on both mixed ground tiles using the seasonal grass palette.",
+    "ResolutionCommit": "85243c8ec2203d28fefed88276d018a4f9109033",
+    "ResolvedUtc": "2026-12-29T05:39:11Z"
   },
   {
     "Id": "bb50b52adda2459f9917e16107ace833",
@@ -7048,9 +7049,10 @@
       "Layer": "Back"
     },
     "UpdatedUtc": "2026-12-28T17:25:52.84168Z",
-    "Resolved": false,
-    "Resolution": "",
-    "ResolutionCommit": ""
+    "Resolved": true,
+    "Resolution": "Raised the green pixels on both mixed ground tiles using the seasonal grass palette.",
+    "ResolutionCommit": "85243c8ec2203d28fefed88276d018a4f9109033",
+    "ResolvedUtc": "2026-12-29T05:39:11Z"
   },
   {
     "Id": "883561315df24ff789b738965120ddde",
@@ -7066,9 +7068,10 @@
       "Layer": "Back"
     },
     "UpdatedUtc": "2026-12-28T17:26:04.395139Z",
-    "Resolved": false,
-    "Resolution": "",
-    "ResolutionCommit": ""
+    "Resolved": true,
+    "Resolution": "Gave the dressed stone a raised surface and beveled joins.",
+    "ResolutionCommit": "85243c8ec2203d28fefed88276d018a4f9109033",
+    "ResolvedUtc": "2026-12-29T05:39:11Z"
   },
   {
     "Id": "dce0f091e5ab4454bb4f1811fa490b2f",
@@ -7093,9 +7096,10 @@
     "Z": 58,
     "Text": "give this rock some geometry",
     "UpdatedUtc": "2026-12-28T17:27:12.673389Z",
-    "Resolved": false,
-    "Resolution": "",
-    "ResolutionCommit": ""
+    "Resolved": true,
+    "Resolution": "Fitted a low stone volume to the opaque pebble outline.",
+    "ResolutionCommit": "85243c8ec2203d28fefed88276d018a4f9109033",
+    "ResolvedUtc": "2026-12-29T05:39:11Z"
   },
   {
     "Id": "22a826ab2d8947aeafca1376a4c57035",
@@ -7111,9 +7115,10 @@
       "Layer": "Back"
     },
     "UpdatedUtc": "2026-12-28T17:27:46.006788Z",
-    "Resolved": false,
-    "Resolution": "",
-    "ResolutionCommit": ""
+    "Resolved": true,
+    "Resolution": "Strengthened grain normals and raised the painted details on the dirt path.",
+    "ResolutionCommit": "85243c8ec2203d28fefed88276d018a4f9109033",
+    "ResolvedUtc": "2026-12-29T05:39:11Z"
   },
   {
     "Id": "4543b246fe4340979f1b3bdb3f7e9961",
@@ -7129,9 +7134,10 @@
       "Layer": "Back"
     },
     "UpdatedUtc": "2026-12-28T17:28:09.294348Z",
-    "Resolved": false,
-    "Resolution": "",
-    "ResolutionCommit": ""
+    "Resolved": true,
+    "Resolution": "Strengthened grain normals and raised the painted details on the dirt path.",
+    "ResolutionCommit": "85243c8ec2203d28fefed88276d018a4f9109033",
+    "ResolvedUtc": "2026-12-29T05:39:11Z"
   },
   {
     "Id": "efe85250f35c416ebbccdd7614ee426a",
@@ -7147,9 +7153,10 @@
       "Layer": "Back"
     },
     "UpdatedUtc": "2026-12-28T17:28:23.57315Z",
-    "Resolved": false,
-    "Resolution": "",
-    "ResolutionCommit": ""
+    "Resolved": true,
+    "Resolution": "Strengthened grain normals and raised the painted details on the dirt path.",
+    "ResolutionCommit": "85243c8ec2203d28fefed88276d018a4f9109033",
+    "ResolvedUtc": "2026-12-29T05:39:11Z"
   },
   {
     "Id": "40bc575acdeb4cef861158a6963f9e18",
@@ -7481,9 +7488,10 @@
       "Layer": "Buildings"
     },
     "UpdatedUtc": "2026-12-28T17:51:30.45586Z",
-    "Resolved": false,
-    "Resolution": "",
-    "ResolutionCommit": ""
+    "Resolved": true,
+    "Resolution": "Fitted upright pink and blue flower clusters using the painted silhouette down to the last stem.",
+    "ResolutionCommit": "85243c8ec2203d28fefed88276d018a4f9109033",
+    "ResolvedUtc": "2026-12-29T05:39:11Z"
   },
   {
     "Id": "174c31f5c9a1448b8735eb27b484e798",
@@ -7499,9 +7507,10 @@
       "Layer": "Buildings"
     },
     "UpdatedUtc": "2026-12-28T17:52:10.257322Z",
-    "Resolved": false,
-    "Resolution": "",
-    "ResolutionCommit": ""
+    "Resolved": true,
+    "Resolution": "Fitted upright pink and blue flower clusters using the painted silhouette down to the last stem.",
+    "ResolutionCommit": "85243c8ec2203d28fefed88276d018a4f9109033",
+    "ResolvedUtc": "2026-12-29T05:39:11Z"
   },
   {
     "Id": "57d9634e8ebe4bafb46592fd6ece3448",
@@ -7512,9 +7521,10 @@
     "Z": 112.34259,
     "Text": "some of this bush is on the ground and should be more straight up",
     "UpdatedUtc": "2026-12-28T17:52:34.190044Z",
-    "Resolved": false,
-    "Resolution": "",
-    "ResolutionCommit": ""
+    "Resolved": true,
+    "Resolution": "Grouped the bush rows into rooted shapes with a projecting base and receding upper leaves.",
+    "ResolutionCommit": "85243c8ec2203d28fefed88276d018a4f9109033",
+    "ResolvedUtc": "2026-12-29T05:39:11Z"
   },
   {
     "Id": "52f89f2719a142dca39f70b10356af1e",
@@ -7574,9 +7584,10 @@
     "Z": 68.88714,
     "Text": "the base of this bush should be out the farthest",
     "UpdatedUtc": "2026-12-28T17:54:26.424857Z",
-    "Resolved": false,
-    "Resolution": "",
-    "ResolutionCommit": ""
+    "Resolved": true,
+    "Resolution": "Grouped the bush rows into rooted shapes with a projecting base and receding upper leaves.",
+    "ResolutionCommit": "85243c8ec2203d28fefed88276d018a4f9109033",
+    "ResolvedUtc": "2026-12-29T05:39:11Z"
   },
   {
     "Id": "efb6d1d090d54687a83b3438825879fc",
@@ -7740,9 +7751,10 @@
       "Layer": "Back"
     },
     "UpdatedUtc": "2026-12-28T18:05:00.787748Z",
-    "Resolved": false,
-    "Resolution": "",
-    "ResolutionCommit": ""
+    "Resolved": true,
+    "Resolution": "Matched island grass tiles to the adjoining turf elevation.",
+    "ResolutionCommit": "85243c8ec2203d28fefed88276d018a4f9109033",
+    "ResolvedUtc": "2026-12-29T05:39:11Z"
   },
   {
     "Id": "362ad1fb52154ff28a4a047a0ab7de80",
@@ -7850,9 +7862,10 @@
     "Z": 15.456333,
     "Text": "all this stuff should be geometry but also somewhat flat on the ground",
     "UpdatedUtc": "2026-12-28T18:08:39.15871Z",
-    "Resolved": false,
-    "Resolution": "",
-    "ResolutionCommit": ""
+    "Resolved": true,
+    "Resolution": "Grouped beach debris into low driftwood shapes with their bases on the sand.",
+    "ResolutionCommit": "85243c8ec2203d28fefed88276d018a4f9109033",
+    "ResolvedUtc": "2026-12-29T05:39:11Z"
   },
   {
     "Id": "01bdfeb2e7984a41b0edbe409fbd4af3",
@@ -7863,9 +7876,10 @@
     "Z": 9.510504,
     "Text": "this stuff in this area should also be debries on the ground",
     "UpdatedUtc": "2026-12-28T18:09:08.624263Z",
-    "Resolved": false,
-    "Resolution": "",
-    "ResolutionCommit": ""
+    "Resolved": true,
+    "Resolution": "Grouped beach debris into low driftwood shapes with their bases on the sand.",
+    "ResolutionCommit": "85243c8ec2203d28fefed88276d018a4f9109033",
+    "ResolvedUtc": "2026-12-29T05:39:11Z"
   },
   {
     "Id": "494e2c502aa24b55b5629fcfcfd1d26a",
@@ -7998,9 +8012,10 @@
     "Z": 7.4425044,
     "Text": "debris modeled on groun",
     "UpdatedUtc": "2026-12-28T18:15:47.395637Z",
-    "Resolved": false,
-    "Resolution": "",
-    "ResolutionCommit": ""
+    "Resolved": true,
+    "Resolution": "Grouped beach debris into low driftwood shapes with their bases on the sand.",
+    "ResolutionCommit": "85243c8ec2203d28fefed88276d018a4f9109033",
+    "ResolvedUtc": "2026-12-29T05:39:11Z"
   },
   {
     "Id": "a93ba12b806a49738ba243c7e093ac02",
@@ -8016,9 +8031,10 @@
       "Layer": "Back"
     },
     "UpdatedUtc": "2026-12-28T18:16:11.239744Z",
-    "Resolved": false,
-    "Resolution": "",
-    "ResolutionCommit": ""
+    "Resolved": true,
+    "Resolution": "Raised the individual stone pixels above the beach using the sand tile palette.",
+    "ResolutionCommit": "85243c8ec2203d28fefed88276d018a4f9109033",
+    "ResolvedUtc": "2026-12-29T05:39:11Z"
   },
   {
     "Id": "898c5adea65148f8a9910bf7fb4622ba",
