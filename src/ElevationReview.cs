@@ -49,10 +49,10 @@ internal sealed partial class OrbitMenu
     Scene? nativeSource;
     Terrain? editorNative;
     TerrainRequest? elevationRequested;
-    Task<(Scene Scene,OrbitMesh Mesh)>? orbitTerrainWork;
+    Task<(Scene Scene,WorldMesh Mesh)>? orbitTerrainWork;
     ElevationImage? orbitTerrainRequested;
     Scene? orbitTerrainScene;
-    OrbitMesh? orbitTerrainGeometry;
+    WorldMesh? orbitTerrainGeometry;
     ElevationEdits? fittedStrokes;
     CliffLayout? fittedCliffs;
     Task<ElevationImage>? elevationWork;

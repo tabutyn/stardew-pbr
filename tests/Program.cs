@@ -1,6 +1,12 @@
 using StardewPBR;
 using System.Numerics;
 
+if(args.Contains("--gpu-check"))
+{
+    TriangleChecks.Hardware(Check);
+    return;
+}
+
 if(args.Length>0 && args[0]=="--merge-approvals")
 {
     if(args.Length!=3)throw new ArgumentException("Usage: --merge-approvals <source-inventory> <destination-inventory>");
@@ -27,6 +33,7 @@ if(args.Length is 3 or 4 && args[0]=="--survey-draft")
     return;
 }
 
+TriangleChecks.Run(Check);
 WorldNotesChecks.Run(Check);
 SpriteInventoryChecks.Run(Check);
 NativeShadowChecks.Run(Check);

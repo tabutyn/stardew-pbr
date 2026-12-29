@@ -84,9 +84,10 @@ internal static class LiveRayChecks
             return body;
         }
         var walker=Panel(40);
-        var wall=Room();
-        Array.Clear(wall.Clearance);
-        for(int u=x-3;u<=x+3;u++)wall.Blockers[46*w+u]=8;
+        var rail=new Cutout(x,46,7,8);
+        for(int u=x-3;u<=x+3;u++)
+        for(int v=38;v<46;v++)rail.Paint(u,v);
+        var wall=new Scene(Room().Frame with {Railings=new[]{rail}});
         LightWindow Render(Lighting engine,Sky sky,View location,params Cutout[] pose)
         {
             var v=new LightWindow(w,h){View=location,Sky=sky,Actors=pose};

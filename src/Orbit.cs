@@ -25,9 +25,8 @@ internal readonly record struct OrbitDrag(Orbit Start,int X,int Y)
     public Orbit At(int x,int y)=>Start.Rotate((X-x)*.32f,(y-Y)*.25f);
 }
 
-// Only immutable map geometry belongs here. One inspector owns the
-// cache and its single render worker. Reuse it for every camera pose.
-internal sealed class OrbitMesh
+// Immutable map patches shared by the art camera, free camera and lights.
+internal sealed class WorldMesh
 {
     internal readonly record struct Patch(Vector3 A,Vector3 B,Vector3 C,Vector3 D,Vector3 N,bool UnderDeck,bool Unpainted=false,bool RockSide=false,bool PaintHiddenGround=false);
     internal readonly List<Patch> Ground=new();
@@ -87,7 +86,7 @@ internal sealed partial class Survey
     internal CursorRipples.Field Rings {get;init;}
     readonly Vector3 pivot,horizontal,down;
     readonly Vector2 anchor;
-    readonly OrbitMesh? mesh;
+    WorldMesh? mesh;
     Scene scene=null!;
     Cutout? sheet;
     int owner=-1;
@@ -102,7 +101,7 @@ internal sealed partial class Survey
     public float[] Depth=>depth;
 
     public Survey(int w,int h,Orbit view,bool normals,uint[] pixels,float[]? reuse=null,
-        OrbitLens? lens=null,OrbitMesh? mesh=null,bool paint=true,
+        OrbitLens? lens=null,WorldMesh? mesh=null,bool paint=true,
         Reconstruction calibration=default,bool elevationMap=false,DisplayMode channel=DisplayMode.Lit)
     {
         this.w=w;this.h=h;this.pixels=pixels;this.normals=normals;this.mesh=mesh;
@@ -175,9 +174,11 @@ internal sealed partial class Survey
     static uint Clay(float v)=>Pack(new(v*.91f,v*.98f,v*1.06f));
 
     // Only the stationary terrain is cached. No graphics resources are touched.
-    public static OrbitMesh Prepare(Scene scene)
+    public static WorldMesh Prepare(Scene scene)=>scene.World.Ground.Value;
+
+    internal static WorldMesh Assemble(Scene scene)
     {
-        var mesh=new OrbitMesh();
+        var mesh=new WorldMesh();
         var setup=new Survey(scene.W,scene.H,new Orbit(0,scene.Frame.Reconstruction.Pitch),false,Array.Empty<uint>(),
             Array.Empty<float>(),mesh:mesh,calibration:scene.Frame.Reconstruction);
         setup.collecting=true;
@@ -215,14 +216,7 @@ internal sealed partial class Survey
         else fragmentNormal=null;
         Array.Fill(depth,float.NegativeInfinity);
         Array.Fill(pixels,0xff221c17u);
-        if(mesh==null || mesh.Source!=scene)
-        {
-            collecting=mesh!=null;
-            mesh?.Ground.Clear();
-            BuildGround(scene);
-            collecting=false;
-            if(mesh!=null)mesh.Finish(scene);
-        }
+        if(mesh?.Source!=scene)mesh=Prepare(scene);
         // Split the screen, not the scene. Each strip traverses the same
         // primitives in the same order. The mutable drawing cursor stays
         // private and only this strip can write its color and depth rows.
@@ -412,12 +406,12 @@ internal sealed partial class Survey
                p.Art.Design!=Design.IslandSuspension && !GorgeBridge.Model(p.Art.Design))continue;
             if(scene.Frame.World.FenceOwners.Contains(id) || scene.Frame.World.Signs.ContainsKey(id))continue;
             if(artAngle && (paint || normals && scene.HasRelief(id)) && p.Mesh?.NativeContacts==true)continue;
-            if(!p.Solid || p.Width<=0 || p.Art.Height<=0 || scene.Terrain!=null && !scene.Frame.FarmCliffs && p.Art.Kind==Kind.Ridge)continue;
+            if(!Placed(scene,p))continue;
             float support=scene.Support(p);
             float level=support+p.Lift;
             if(p.Mesh is { } solid)
             {
-                var offset=new Vector3(p.Art.X,p.Front+level,level);
+                var offset=Placement(p,level);
                 if(!(artAngle && paint && scene.Frame.World.RoomTrim.ContainsKey(id)) &&
                     !InView(solid.Center+offset,solid.Radius))continue;
             }
@@ -549,6 +543,12 @@ internal sealed partial class Survey
         return Pack(ReviewLayers.MaterialColor(value,channel));
     }
 
+    void Cap(Vector3 a,Vector3 b,Vector3 c,Vector3 n,float height)
+    {
+        if(bake!=null)bake.Face(a,b,c);
+        else Triangle(Project(a),Project(b),Project(c),n,height);
+    }
+
     void Bar(Timber bar)
     {
         owner=bar.Owner;timber=bar;
@@ -561,8 +561,8 @@ internal sealed partial class Survey
                 var start=bar.OvalPoint(i);var end=bar.OvalPoint(i+1);
                 var edge=end-start;
                 Quad(start,end,end+dz,start+dz,Vector3.Normalize(new Vector3(edge.Y,-edge.X,0)));
-                Triangle(Project(center),Project(start),Project(end),-Vector3.UnitZ,bar.Lo.Z);
-                Triangle(Project(center+dz),Project(start+dz),Project(end+dz),Vector3.UnitZ,bar.Hi.Z);
+                Cap(center,start,end,-Vector3.UnitZ,bar.Lo.Z);
+                Cap(center+dz,start+dz,end+dz,Vector3.UnitZ,bar.Hi.Z);
             }
             return;
         }
@@ -582,8 +582,8 @@ internal sealed partial class Survey
                 var edge=end-start;
                 var side=Vector3.Normalize(new Vector3(edge.Y,-edge.X,0));
                 Quad(start,end,end+dz,start+dz,side);
-                Triangle(Project(center),Project(start),Project(end),-Vector3.UnitZ,lo.Z);
-                Triangle(Project(center+dz),Project(start+dz),Project(end+dz),Vector3.UnitZ,hi.Z);
+                Cap(center,start,end,-Vector3.UnitZ,lo.Z);
+                Cap(center+dz,start+dz,end+dz,Vector3.UnitZ,hi.Z);
             }
             return;
         }
@@ -619,11 +619,12 @@ internal sealed partial class Survey
         var center=Project(new Vector3(art.Left+art.Width*.5f,front,front-art.Y+art.Top*.5f)+phase);
         float dx=(Abs(cos)*art.Width*.5f+Abs(sin)*volume.Reach)*scale;
         float dy=(Abs(sin)*art.Width*.5f*up+forward*art.Top*.5f+(up+forward)*volume.Reach)*vertical;
-        if(center.X+dx<0 || center.X-dx>rw || center.Y+dy<firstRow || center.Y-dy>endRow)return;
+        if(bake==null && (center.X+dx<0 || center.X-dx>rw || center.Y+dy<firstRow || center.Y-dy>endRow))return;
         var eye=new Vector3(sin*forward,cos*forward,up);
         uint ink=0;
         void Face(Vector3 a,Vector3 b,Vector3 c)
         {
+            if(bake!=null){bake.Face(a+phase,b+phase,c+phase);return;}
             var normal=Vector3.Cross(b-a,c-a);
             if(Vector3.Dot(normal,eye)<=1e-7f)return;
             Triangle(Project(a+phase),Project(b+phase),Project(c+phase),
@@ -699,11 +700,11 @@ internal sealed partial class Survey
         }
         if(s.Prop is { } volume)
         {
-            support+=s.AnchorY-s.Y;
+            support=PropSupport(scene,s);
             var p3=volume.At(s);
             var solid=p3.Mesh!;
             float level=p3.Lift+support;
-            if(!InView(solid.Center+new Vector3(p3.Art.X,p3.Front+level,level),solid.Radius))return;
+            if(!InView(solid.Center+Placement(p3,level),solid.Radius))return;
             foundation=support;
             Solid(p3,support);
             return;
@@ -711,7 +712,7 @@ internal sealed partial class Survey
         var p=Project(new(s.Left+s.Width*.5f,y,offset+s.Top*.5f));
         float dx=Abs(cos)*s.Width*scale*.5f;
         float dy=(Abs(sin*up)*s.Width+forward*s.Top)*vertical*.5f;
-        if(p.X+dx<0 || p.X-dx>rw || p.Y+dy<firstRow || p.Y-dy>endRow)return;
+        if(bake==null && (p.X+dx<0 || p.X-dx>rw || p.Y+dy<firstRow || p.Y-dy>endRow))return;
         bool tree=normals && scene.Frame.Trees!=null && Array.IndexOf(scene.Frame.Trees,s)>=0;
         var normal=cos<0?-Vector3.UnitY:Vector3.UnitY;
         foreach(var (l,r,row) in s.Rows())
@@ -1447,7 +1448,7 @@ internal sealed partial class Survey
         if(p.Mesh!=null)
         {
             float level=p.Lift+baseZ;
-            var offset=new Vector3(p.Art.X,p.Front+level,level);
+            var offset=Placement(p,level);
             bool closed=p.Form is Form.Branch or Form.Shrub or Form.Stone;
             bool building=paint && Builder.Shell(p.Art.Design).Width>0;
             MachinePaint? machine=paint?sheet?.Prop?.MachineTexture:null;
@@ -1516,6 +1517,7 @@ internal sealed partial class Survey
 
     void Quad(Vector3 a,Vector3 b,Vector3 c,Vector3 d,Vector3 normal,bool underDeck=false,bool unpainted=false,bool rockSide=false,bool paintHiddenGround=false)
     {
+        if(bake!=null){bake.Quad(a,b,c,d);return;}
         if(collecting)
         {
             mesh!.Ground.Add(new(a,b,c,d,normal,underDeck,unpainted,rockSide,paintHiddenGround));

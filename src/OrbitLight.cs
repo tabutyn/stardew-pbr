@@ -298,13 +298,16 @@ internal sealed class OrbitLight
     readonly ActorRays? rays;
     readonly Cutout[] moving;
     readonly Options options;
+    readonly Lazy<WorldLight> shadows;
+    WorldLight Prepare()=>scene.World.Lights(sky,lamp,moving);
 
     OrbitLight(OrbitLight source,Cutout[] actors,float power)
     {
         Pulsing=source.Pulsing;this.power=power;
         scene=source.scene;sky=source.sky;lamp=source.lamp;
         near=source.near;nearbyFixtures=source.nearbyFixtures;options=source.options;moving=actors;
-        if(options.Shadows && moving.Length!=0)rays=new(scene,moving,scene.Frame.Reconstruction.Stored(sky.Direction),lamp);
+        shadows=new(Prepare);
+        if(options.Shadows && options.Torches && moving.Length!=0)rays=new(scene,moving);
     }
     public OrbitLight Refresh(Scene next,Vector3 offset)=>new(next,sky,lamp+offset,null,options);
     public OrbitLight WithActors(Cutout[] actors,float seconds=0)
@@ -320,7 +323,8 @@ internal sealed class OrbitLight
     {
         this.options=options;
         this.scene=scene;this.sky=sky;this.lamp=lamp;moving=actors??Array.Empty<Cutout>();
-        if(options.Shadows && moving.Length!=0)rays=new(scene,moving,scene.Frame.Reconstruction.Stored(sky.Direction),lamp);
+        shadows=new(Prepare);
+        if(options.Shadows && options.Torches && moving.Length!=0)rays=new(scene,moving);
         near=new();
         nearbyFixtures=new();
         if(!options.Torches)return;
@@ -383,6 +387,8 @@ internal sealed class OrbitLight
 
     bool Obstructed(Vector3 p,Vector3 ray,int id,bool sunlight,bool lantern,int emittingPost)
     {
+        if(sunlight)return shadows.Value.Sun(p);
+        if(lantern)return shadows.Value.Lamp(p);
         var terrain=scene.Terrain;
         if(terrain?.BlocksDeck(p.X,p.Y,p.Z,ray)==true)return true;
         if(rays?.Blocked(p,ray,id,sunlight,lantern)==true)return true;

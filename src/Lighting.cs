@@ -35,8 +35,8 @@ internal readonly record struct Options(bool Torches, bool Shadows, bool Normals
 internal sealed class Lighting
 {
     readonly Scene map;
-    readonly Sunlight sun;
-    readonly PropShape.Shadows torchStamps,lampStamps;
+    WorldLight shadows;
+    readonly PropShape.Shadows torchStamps;
     public Scene Scene=>map;
     readonly int w,h;
     readonly Vector3[] fixedLight, fixedBounce, direct, reflected;
@@ -48,14 +48,9 @@ internal sealed class Lighting
     // Crowds project the cursor and fixed lamps at the same time.
     // Small scenes use shade for both passes in sequence instead.
     float[] torchScratch=Array.Empty<float>();
-    float[] actorSun=Array.Empty<float>();
     readonly ActorRays.LiveIndex liveIndex=new();
     ActorRays? casters;
     Cutout[]? indexedPose;
-    Vector3 indexedLamp,indexedSun,daySlope;
-    // Signed (pixel+1) stores the result without losing pixel 0. This
-    // cache belongs to composition alone, separate from the terrain job.
-    (int Pixel,float Height)[] sunHits=Array.Empty<(int,float)>();
     sealed record Torch(int Id,int X,int Y,float BaseZ,int Left,int Top,int Right,int Bottom,float[] Diffuse,Vector3 Tint,int EmittingPost,bool Pulsing);
     // Illuminate the portal last. Only retain pixels reached by it,
     // including metallic bounce, and never accumulate rounding errors.
@@ -107,10 +102,10 @@ internal sealed class Lighting
     public Lighting(Scene scene,bool? parallel=null)
     {
         this.parallel=parallel??Environment.ProcessorCount>=4;
-        map=scene; calibration=scene.Frame.Reconstruction;sun=new Sunlight(scene); w=map.W; h=map.H;
+        map=scene; calibration=scene.Frame.Reconstruction; w=map.W; h=map.H;
         int n=w*h;
         coverage=new ActorCoverage(scene);
-        torchStamps=new(w,local:true);lampStamps=new(w,local:true);
+        torchStamps=new(w,local:true);
         fixedLight=new Vector3[n]; fixedBounce=new Vector3[n];
         direct=new Vector3[n]; reflected=new Vector3[n];
         fixedShade=new float[n]; shade=new float[n];sheetShade=new float[n];
@@ -195,7 +190,7 @@ internal sealed class Lighting
             target[b]+=energy*(fall*fall*inv);
         }
     }
-    void Illuminate(int px,int py,bool torch,Options o,Vector3[] light,Vector3[] bounce,float[] shadow,bool live=false,Vector3? source=null,Vector3? emitterTint=null,int emittingPost=int.MinValue,int sign=-1)
+    void Illuminate(int px,int py,bool torch,Options o,Vector3[] light,Vector3[] bounce,float[] shadow,bool live=false,Vector3? source=null,Vector3? emitterTint=null,int emittingPost=int.MinValue,int sign=-1,LightMaps? maps=null)
     {
         var lightPosition=source??(torch?new Vector3(px+.5f,py+TorchAltitude+.5f,TorchAltitude):map.Pick(px,py).Light);
         if(torch && !source.HasValue && map.Terrain!=null){
@@ -219,7 +214,7 @@ internal sealed class Lighting
             patch=new Torch(-1-torches.Count,px,py+TorchAltitude,altitude-TorchAltitude,l,t,r,bottom+1,new float[(r-l)*(bottom+1-t)],tint,emittingPost,recording!=null);
             torches.Add(patch);
         }
-        if(o.Shadows)
+        if(o.Shadows && maps==null)
         {
             Array.Clear(sheetShade,top*w,(bottom-top+1)*w);
             void Project(Cutout sheet)
@@ -231,7 +226,7 @@ internal sealed class Lighting
         }
         int left=Math.Max(0,midX-radius),right=Math.Min(w-1,midX+radius);
         float softness=torch?o.Radius*.6f:o.Radius;
-        bool traced=live && parallel && o.Shadows && (bottom-top+1)*(right-left+1)>=16384;
+        bool traced=maps==null && live && parallel && o.Shadows && (bottom-top+1)*(right-left+1)>=16384;
         if(traced)TraceRows(left,top,right,bottom,lampX,groundY,altitude,radius,softness,emittingPost);
         for(int y=top;y<=bottom;y++)
         for(int x=left;x<=right;x++)
@@ -250,8 +245,8 @@ internal sealed class Lighting
             var normal=calibration.Normal(o.Normals?map.Normal[i]:surface);
             bool cliff=map.CliffFace(i);
             float nl=cliff?CliffIncidence(calibration.Normal(surface),normal,l):Max(0,Vector3.Dot(normal,l));
-            float visible=traced?sheetShade[i]:o.Shadows?TraceLight(id,x,y+z,z,ray,softness,cliff?surface:default,emittingPost):1;
-            if(!traced && o.Shadows && map.Ground[i])visible*=1-sheetShade[i];
+            float visible=maps!=null?(maps.Lamp(new(x+.5f,y+.5f+z,z))?0:1):traced?sheetShade[i]:o.Shadows?TraceLight(id,x,y+z,z,ray,softness,cliff?surface:default,emittingPost):1;
+            if(maps==null && !traced && o.Shadows && map.Ground[i])visible*=1-sheetShade[i];
             if(!live)shadow[i]=Max(shadow[i],(1-visible)*fall);
             var m=map.Materials[i];
             float metal=m.Metal*o.Metal, rough=Math.Clamp(m.Rough+(m.Metal>.1f?o.Roughness:0),.06f,1);
@@ -431,10 +426,11 @@ internal sealed class Lighting
         }
         // A stationary cursor may switch between a passing sprite and
         // the surface behind it. Only reuse the exact same 3D emitter.
+        window.Fixed=map.World.Fixed(window.Sky.GetValueOrDefault(),window.Source);
         var lamp=(x,y,window.Source);
         if(previous==null || lamp!=lastLamp)
         {
-            PrepareLamp(x,y,window.Source,o);
+            PrepareLamp(x,y,window.Source,o,window.Fixed);
             lastLamp=lamp;
         }
         PrepareSurfaces(window,region,o);
@@ -458,7 +454,7 @@ internal sealed class Lighting
     }
 
     (int X,int Y,Vector3 Origin) lastLamp;
-    void PrepareLamp(int x,int y,Vector3 source,Options o)
+    void PrepareLamp(int x,int y,Vector3 source,Options o,LightMaps fixedMaps)
     {
         if(previous is { } prior)
         {
@@ -472,7 +468,7 @@ internal sealed class Lighting
         int sourceRow=(int)Ceiling(source.Y);
         int upper=calibration.Calibrated?(int)Floor(source.Y-source.Z-133*calibration.ProjectedRadius)-2:sourceRow-230;
         previous=(left,Math.Min(w,x+243)-left,Math.Max(0,Math.Min(y-216,upper)),Math.Min(h,sourceRow+232));
-        Illuminate(x,y,false,o,direct,reflected,shade,true,source);
+        Illuminate(x,y,false,o,direct,reflected,shade,true,source,maps:fixedMaps);
     }
 
     void PrepareSurfaces(LightWindow window,View region,Options o)
@@ -485,12 +481,7 @@ internal sealed class Lighting
             // Lift the dark channels without tinting an inspector snapshot.
             ambient=day.Ambient+new Vector3(.47f,.38f,.05f)*day.Night;
             sky=day.Horizon*.022f+new Vector3(10,13,17)*day.Night;
-            if(day.Beam!=Vector3.Zero)
-            {
-                if(sun.BeginLive(day) && parallel && Environment.ProcessorCount>=8 && region.Width*region.Height>=32768)
-                    sun.TraceWindow(region);
-                sun.Project(region,day,Array.Empty<Cutout>(),sheetShade);
-            }
+
         }
         window.Ambient=ambient;
         window.Water.Clear();
@@ -507,8 +498,8 @@ internal sealed class Lighting
                 glow+=(direct[i]+fixedLight[i])*daylight.Night*24;
                 if(daylight.Beam!=Vector3.Zero)
                 {
-                    exposure=sun.CachedVisibility(i);
-                    if(map.Ground[i])exposure*=1-sheetShade[i];
+                    float z=map.Height[i];
+                    exposure=window.Fixed.Sun(new(col+.5f,row+.5f+z,z))?0:1;
                     factor+=daylight.Beam*(SunIncidence(i,daylight.Direction)*exposure);
                 }
             }
@@ -540,8 +531,6 @@ internal sealed class Lighting
         public float Height,Value;
     }
     RayHit[] rays=Array.Empty<RayHit>();
-    int lampId;
-    Vector3 lastSource;
 
     float ActorVisibility(int i,int col,int row,float z,int id,Vector3 ray,float radius,int emittingPost=int.MinValue)
     {
@@ -553,17 +542,6 @@ internal sealed class Lighting
         if(hit.Pixel==i && hit.Light==id && hit.Height==z)return hit.Value;
         float value=TraceLight(-1,col,row+z,z,ray,radius,default,emittingPost);
         hit=new RayHit{Pixel=i,Height=z,Light=id,Value=value};
-        return value;
-    }
-
-    float ActorSun(int i,int col,int row,float height)
-    {
-        // Keep adjacent texels in adjacent slots. The wrapped Y coordinate
-        // preserves the independent row lanes when the camera pans.
-        ref var hit=ref sunHits[(row&255)*512+(col&511)];
-        if(Math.Abs(hit.Pixel)==i+1 && hit.Height==height)return hit.Pixel>0?1:0;
-        float value=sun.ActorVisibility(i,height,daySlope);
-        hit=(value>0?i+1:-i-1,height);
         return value;
     }
 
@@ -607,6 +585,7 @@ internal sealed class Lighting
             }
             return;
         }
+        shadows=new(window.Fixed,map.World.Moving(window.Sky.GetValueOrDefault(),window.Source,current));
         bool crowded=parallel && current.Length>=32 && region.Width*region.Height>=32768;
         if(crowded && current.Length>=128)
             PrepareCrowd(window,current);
@@ -648,47 +627,15 @@ internal sealed class Lighting
 
     void PrepareDaylight(LightWindow window,Cutout[] current)
     {
-        var region=window.View;
-        var sky=window.Sky.GetValueOrDefault();
-        bool casts=sky.Beam!=Vector3.Zero && current.Length>0;
-        var direction=casts?calibration.Stored(sky.Direction):Vector3.Zero;
-        if(indexedPose!=current || indexedLamp!=window.Source || indexedSun!=direction)
-        {
-            indexedPose=current;indexedLamp=window.Source;indexedSun=direction;
-            casters=liveIndex.Update(map,current,direction,window.Source);
-        }
-        if(casts)
-        {
-            var slope=Sunlight.RaySlope(direction);
-            if(sunHits.Length==0)sunHits=new (int,float)[512*256];
-            else if(daySlope!=slope)Array.Clear(sunHits);
-            daySlope=slope;
-            if(actorSun.Length==0)actorSun=new float[w*h];
-            sun.Project(region,sky,current,actorSun,includeStatic:false);
-        }
+        if(indexedPose==current)return;
+        indexedPose=current;
+        casters=liveIndex.Update(map,current,default,default);
     }
 
     void PrepareShadows(LightWindow window,Cutout[] current)
     {
-        var region=window.View;
-        window.Patch.Begin(region,current);
-        for(int y=region.Y;y<region.Y+region.Height;y++)Array.Clear(shade,y*w+region.X,region.Width);
-        var source=window.Source;
-        if(current.Length!=0)
-        {
-            if(rays.Length==0)rays=new RayHit[16384*crowdLanes];
-            if(lampId==0 || lastSource!=source)
-            {
-                if(lampId==int.MaxValue){Array.Clear(rays);lampId=0;}
-                lampId++;
-                lastSource=source;
-            }
-        }
-        foreach(var actor in current)
-        {
-            float support=map.ActorSupport(actor);
-            actor.Project(shade,w,h,source.X-.5f,source.Y-.5f-support,source.Z-support,133,Options.Default.Radius,lampStamps);
-        }
+        window.Patch.Begin(window.View,current);
+        if(current.Length!=0 && rays.Length==0)rays=new RayHit[16384*crowdLanes];
     }
 
     const int BandRows=8;
@@ -723,7 +670,7 @@ internal sealed class Lighting
         var region=window.View;
         var source=window.Source;
         var sky=window.Sky.GetValueOrDefault();
-        bool casts=sky.Beam!=Vector3.Zero && current.Length>0;
+        bool casts=sky.Beam!=Vector3.Zero;
         var tint=new Vector3(1,.74f,.43f);
         var torchTint=new Vector3(1,.57f,.24f);
         Vector3 ambient=window.Ambient;
@@ -747,10 +694,16 @@ internal sealed class Lighting
             int i=row*w+col;
             int owner=coverage.Owners[j];
             bool receiver=j==nextWater;
-            bool cliffShadow=casters!=null && (window.Lamp[j]>0 || casts && window.Exposure[j]>0) &&
-                map.HasCliffFaces && map.CliffFace(i);
+            bool sunBlocked=false,lampBlocked=false;
+            if((owner==0 || owner==window.Patch.Owner) && current.Length!=0)
+            {
+                float z=map.Height[i];
+                var point=new Vector3(col+.5f,row+.5f+z,z);
+                sunBlocked=casts && window.Exposure[j]>0 && shadows.Moving.Sun(point);
+                lampBlocked=(window.Lamp[j]>0 || window.LampSpecular[j]>0) && shadows.Moving.Lamp(point);
+            }
             bool nearFruit=window.Fruit.HasValue && Abs(col+.5f-center.X)<reach && Abs(row+.5f-center.Y)<vertical;
-            if(!nearFruit && owner==0 && !receiver && !cliffShadow && fixedShade[i]==0 && shade[i]==0 && (!casts || actorSun[i]==0))
+            if(!nearFruit && owner==0 && !receiver && !lampBlocked && !sunBlocked && fixedShade[i]==0)
             {
                 // Restore the exact stationary texel, even if a silhouette
                 // or moving shadow occupied it on the previous draw.
@@ -767,13 +720,15 @@ internal sealed class Lighting
                 glow=window.Glow[j];
                 float exposure=window.Exposure[j];
                 bool ground=map.Ground[i];
-                if(casts && ground && actorSun[i]>0)
+                if(sunBlocked)
                 {
-                    // All cutout shadows combine by max coverage. Keep the
-                    // worker's terrain occlusion when a moving shadow overlaps.
-                    float visible=Min(exposure,1-actorSun[i]);
-                    factor-=sky.Beam*(SunIncidence(i,sky.Direction)*(exposure-visible));
-                    exposure=visible;
+                    factor-=sky.Beam*(SunIncidence(i,sky.Direction)*exposure);
+                    exposure=0;
+                }
+                if(lampBlocked)
+                {
+                    factor-=tint*window.Lamp[j];
+                    glow-=tint*(window.LampSpecular[j]+window.Lamp[j]*sky.Night*24);
                 }
                 if(receiver)
                 {
@@ -781,28 +736,10 @@ internal sealed class Lighting
                 }
                 if(ground)
                 {
-                    factor-=(fixtureShade==null?torchTint*fixedShade[i]:fixtureShade[i])+tint*(shade[i]*window.Lamp[j]);
+                    factor-=fixtureShade==null?torchTint*fixedShade[i]:fixtureShade[i];
                     factor=Vector3.Max(receiver?Vector3.Zero:ambient,factor);
                 }
-                else if(cliffShadow)
-                {
-                    // A flat projected foot shadow cannot reach a wall.
-                    // Test the actual current silhouette or volume instead.
-                    float z=map.Height[i];
-                    var point=new Vector3(col+.5f,row+.5f+z,z);
-                    float lamp=window.Lamp[j];
-                    if(lamp>0 && casters!.Blocked(point,source-point,lantern:true))
-                    {
-                        factor-=tint*lamp;
-                        glow-=tint*(window.LampSpecular[j]+lamp*sky.Night*24);
-                    }
-                    if(casts && exposure>0)
-                    {
-                        float incidence=SunIncidence(i,sky.Direction);
-                        if(incidence>0 && casters!.Blocked(point,calibration.Stored(sky.Direction)*160,sunlight:true))
-                            factor-=sky.Beam*(incidence*exposure);
-                    }
-                }
+
             }
             else factor=glow=default;
             if(receiver)
@@ -838,22 +775,21 @@ internal sealed class Lighting
                     float nl=Max(0,Vector3.Dot(normal,physicalRay)/Sqrt(Max(.001f,d2)));
                     float energy=LanternEnergy(d2,fall);
                     float light=(.14f+.92f*nl)*energy;
-                    if(light>0 && casters?.Blocked(point,ray,id,lantern:true)!=true)
+                    if(light>0 && !shadows.Lamp(point))
                     {
-                        float visibility=ActorVisibility(i,col,row,z,lampId,ray,o.Radius);
-                        factor+=tint*(light*visibility);
+                        factor+=tint*light;
                         if(handle && nl>0)
                         {
                             float spec=MetalSpecular(normal,physicalRay/Sqrt(Max(.001f,d2)),calibration.Eye,
                                 .86f*o.Metal,.24f+o.Roughness,nl);
-                            glow=tint*(128*spec*visibility*energy);
+                            glow=tint*(128*spec*energy);
                         }
                     }
                 }
                 if(casts)
                 {
                     float nl=Vector3.Dot(normal,sky.Direction);
-                    if(nl>0 && ActorSun(i,col,row,z)>0 && casters?.Blocked(point,calibration.Stored(sky.Direction)*160,id,sunlight:true)!=true)
+                    if(nl>0 && !shadows.Sun(point))
                         factor+=sky.Beam*nl;
                 }
                 if(nearby.Length!=0)
@@ -930,6 +866,7 @@ internal sealed class Lighting
         if(layer==Layer.Compare){ArtCamera.Compare(map,pixels);return;}
         if(layer==Layer.Height){TerrainOverlay.DrawHeight(map,pixels,visibleSurfaces:true);return;}
         bool lit=layer is Layer.Lit or Layer.Shadows or Layer.Bounce;
+        var fixedMaps=lit && o.Shadows?map.World.Fixed(outdoor.GetValueOrDefault(),map.Pick(px,py).Light):null;
         if(lit){
             if(cache!=o){
                 Array.Clear(fixedLight);Array.Clear(fixedBounce);Array.Clear(fixedShade);
@@ -941,7 +878,7 @@ internal sealed class Lighting
             }
             if(pulse.Length!=0)SetPower(ModelLights.PortalPower(seconds));
             Array.Clear(direct);Array.Clear(reflected);Array.Clear(shade);
-            Illuminate(px,py,false,o,direct,reflected,shade);
+            Illuminate(px,py,false,o,direct,reflected,shade,maps:fixedMaps);
         }
         var rgb=map.Frame.Rgb;
         Vector3 ambient=Vector3.Lerp(new(.105f,.18f,.39f),Vector3.One,o.Daylight);
@@ -950,7 +887,6 @@ internal sealed class Lighting
         {
             ambient=skyLight.Ambient;
             sky=skyLight.Horizon*.022f;
-            if(o.Shadows)sun.Project(new(0,0,w,h,px,py),skyLight,Array.Empty<Cutout>(),sheetShade);
         }
         for(int i=0;i<pixels.Length;i++){
             Vector3 baseColor=new(rgb[i*3],rgb[i*3+1],rgb[i*3+2]);
@@ -971,7 +907,8 @@ internal sealed class Lighting
                 float exposure=1;
                 if(outdoor is Sky day)
                 {
-                    if(o.Shadows)exposure=sun.Visibility(i,day)*(map.Ground[i]?1-sheetShade[i]:1);
+                    float z=map.Height[i];
+                    if(fixedMaps?.Sun(new(i%w+.5f,i/w+.5f+z,z))==true)exposure=0;
                     color+=baseColor*day.Beam*(SunIncidence(i,day.Direction)*exposure);
                 }
                 if(map.Water?.ReceivesLight(i)==true)
@@ -993,6 +930,7 @@ internal enum LightUpdate { None, Ripples, Full }
 
 internal sealed class LightWindow
 {
+    internal LightMaps Fixed=LightMaps.Empty;
     public View View;
     internal FruitLight? Fruit;
     internal Vector3? RequestedLantern;

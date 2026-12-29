@@ -1,0 +1,175 @@
+using System.Numerics;
+using System.Runtime.CompilerServices;
+
+namespace StardewPBR;
+
+// Positions are in the same coordinates as Scene.Pick. Only the projection
+// converts stored elevation to physical length. A pose moves the instance,
+// never the asset's vertex buffer.
+internal sealed class IndexedModel
+{
+    internal readonly Vector3[] Vertices;
+    internal readonly int[] Indices;
+    internal readonly Vector3 Min,Max;
+    internal IndexedModel(Vector3[] vertices,int[] indices)
+    {
+        Vertices=vertices;Indices=indices;
+        if(vertices.Length==0)return;
+        Min=Max=vertices[0];
+        foreach(var v in vertices){Min=Vector3.Min(Min,v);Max=Vector3.Max(Max,v);}
+    }
+}
+
+internal readonly record struct ModelInstance(IndexedModel Model,Vector3 Offset);
+
+internal sealed class MeshBuilder
+{
+    readonly Dictionary<Vector3,int> lookup=new();
+    readonly List<Vector3> vertices=new();
+    readonly List<int> indices=new();
+    readonly Vector3 origin;
+    internal MeshBuilder(Vector3 origin=default)=>this.origin=origin;
+    int Index(Vector3 p)
+    {
+        p-=origin;
+        if(lookup.TryGetValue(p,out int i))return i;
+        lookup[p]=i=vertices.Count;
+        vertices.Add(p);
+        return i;
+    }
+    internal void Face(Vector3 a,Vector3 b,Vector3 c)
+    {
+        if(a==b || b==c || c==a)return;
+        indices.Add(Index(a));indices.Add(Index(b));indices.Add(Index(c));
+    }
+    internal void Quad(Vector3 a,Vector3 b,Vector3 c,Vector3 d)
+    {
+        Face(a,b,c);Face(a,c,d);
+    }
+    internal IndexedModel Finish()=>new(vertices.ToArray(),indices.ToArray());
+}
+
+// One immutable landscape per captured world revision. Retain shapes by
+// identity across revisions, and merge independently fitted identical assets.
+internal sealed class WorldRenderer
+{
+    static readonly ConditionalWeakTable<Structure,IndexedModel> shapes=new();
+    readonly Dictionary<int,WeakReference<IndexedModel>> catalog=new();
+    readonly ConditionalWeakTable<Cutout,Pose> poses=new();
+    sealed record Pose(ModelInstance Instance);
+    readonly Scene scene;
+    internal readonly Lazy<WorldMesh> Ground;
+    internal readonly Lazy<ModelInstance[]> Landscape;
+    readonly TriangleLights fixedLights,movingLights;
+    internal WorldRenderer(Scene scene)
+    {
+        this.scene=scene;
+        Ground=new(()=>Survey.Assemble(scene));
+        Landscape=new(()=>Survey.Landscape(scene,Ground.Value,this));
+        fixedLights=new(scene.Frame.Reconstruction);
+        movingLights=new(scene.Frame.Reconstruction);
+    }
+    internal IndexedModel Shape(Structure shape)=>shapes.GetValue(shape,s=>{
+        var b=new MeshBuilder();
+        foreach(var f in s.WorldFaces)if(f.CastsShadow)b.Face(f.A,f.B,f.C);
+        return Share(b.Finish());
+    });
+    internal IndexedModel Share(IndexedModel m)
+    {
+        var hash=new HashCode();
+        foreach(var v in m.Vertices)hash.Add(v);
+        foreach(int i in m.Indices)hash.Add(i);
+        int key=hash.ToHashCode();
+        lock(catalog)
+        {
+            if(catalog.TryGetValue(key,out var weak) && weak.TryGetTarget(out var old) &&
+                m.Vertices.AsSpan().SequenceEqual(old.Vertices) &&
+                m.Indices.AsSpan().SequenceEqual(old.Indices))return old;
+            if(catalog.Count>=8192)catalog.Clear();
+            catalog[key]=new(m);
+        }
+        return m;
+    }
+    internal ModelInstance Panel(Cutout art)
+    {
+        if(art.Prop is { } prop)
+        {
+            var p=prop.At(art);
+            return new(Shape(p.Mesh!),Survey.Placement(p,Survey.PropSupport(scene,art)+p.Lift));
+        }
+        return poses.GetValue(art,s=>new(Survey.Pose(scene,s,this))).Instance;
+    }
+    internal LightMaps Fixed(Sky sky,Vector3 lamp)=>fixedLights.Get(Landscape.Value,sky,lamp);
+    internal LightMaps Moving(Sky sky,Vector3 lamp,Cutout[] actors)
+    {
+        if(actors.Length==0)return LightMaps.Empty;
+        var moving=new ModelInstance[actors.Length];
+        int n=0;
+        foreach(var a in actors)if(!a.Flame)moving[n++]=Panel(a);
+        if(n!=moving.Length)Array.Resize(ref moving,n);
+        return movingLights.Get(moving,sky,lamp);
+    }
+    internal WorldLight Lights(Sky sky,Vector3 lamp,Cutout[] actors)=>new(Fixed(sky,lamp),Moving(sky,lamp,actors));
+
+}
+
+// Share the primitive emitters with the color pass, including all openings,
+// bevels, gates and animated bodies. Collection precedes any camera culling.
+internal sealed partial class Survey
+{
+    MeshBuilder? bake;
+    static Survey Collector(Scene s)=>new(s.W,s.H,new Orbit(90,30),false,Array.Empty<uint>(),
+        Array.Empty<float>(),calibration:s.Frame.Reconstruction){scene=s,bake=new()};
+    internal static Vector3 Placement(Proxy p,float level)=>new(p.Art.X,p.Front+level,level);
+    internal static float PropSupport(Scene s,Cutout a)=>s.SheetSupport(a)+(a.AnchorY-a.Y);
+    static bool Placed(Scene scene,Proxy p)=>p.Solid && p.Width>0 && p.Art.Height>0 &&
+        !(scene.Terrain!=null && !scene.Frame.FarmCliffs && p.Art.Kind==Kind.Ridge);
+    internal static ModelInstance Pose(Scene s,Cutout a,WorldRenderer library)
+    {
+        var emit=Collector(s);
+        float front=a.Volume!=null?a.AnchorY+s.ActorSupport(a):a.PlaneY+s.SheetSupport(a);
+        var origin=new Vector3(a.Left,front,front-a.Y);
+        if(a.Volume!=null)origin+=new Vector3(a.OffsetX*.25f,a.OffsetY*.25f,0);
+        emit.bake=new(origin);
+        emit.Panel(a);
+        return new(library.Share(emit.bake.Finish()),origin);
+    }
+    internal static ModelInstance[] Landscape(Scene s,WorldMesh terrain,WorldRenderer library)
+    {
+        var instances=new List<ModelInstance>();
+        // Group neighbouring patches into translation-independent blocks.
+        // This keeps a local lantern from submitting the whole map.
+        var tiles=new Dictionary<(int,int),MeshBuilder>();
+        foreach(var q in terrain.Ground)
+        {
+            var key=((int)MathF.Floor(q.A.X/64)*64,(int)MathF.Floor(q.A.Y/64)*64);
+            if(!tiles.TryGetValue(key,out var b))tiles.Add(key,b=new(new(key.Item1,key.Item2,0)));
+            b.Quad(q.A,q.B,q.C,q.D);
+        }
+        foreach(var (cell,b) in tiles)
+            instances.Add(new(library.Share(b.Finish()),new(cell.Item1,cell.Item2,0)));
+        var emit=Collector(s);
+        var world=s.Frame.World;
+        for(int i=0;i<s.Proxies.Length;i++)
+        {
+            var p=s.Proxies[i];
+            if(!Placed(s,p) || world.FenceOwners.Contains(i) || world.Signs.ContainsKey(i))continue;
+            float support=s.Support(p);
+            var offset=Placement(p,support+p.Lift);
+            if(p.Mesh is { } shape)instances.Add(new(library.Shape(shape),offset));
+            else
+            {
+                emit.bake=new(offset);
+                emit.Solid(p,support);
+                instances.Add(new(library.Share(emit.bake.Finish()),offset));
+            }
+        }
+        emit.bake=new();
+        foreach(var bar in s.Fences.Parts)emit.Bar(bar);
+        if(world.PortalStone!=null)emit.DrawPortal();
+        var fixtures=emit.bake.Finish();
+        if(fixtures.Indices.Length>0)instances.Add(new(fixtures,default));
+        foreach(var a in s.Sheets)if(!a.Flame)instances.Add(library.Panel(a));
+        return instances.ToArray();
+    }
+}

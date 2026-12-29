@@ -15,6 +15,11 @@ public sealed class ModEntry : Mod
     MenuLighting? menuLighting;
     public override void Entry(IModHelper helper)
     {
+        helper.Events.GameLoop.GameLaunched+=(_,_)=>{
+            ShadowBackend.Start(message=>Monitor.Log(message,LogLevel.Warn));
+            if(ShadowBackend.Device is { } gpu)Monitor.Log($"GPU triangle shadows active on {gpu.Renderer}.",LogLevel.Info);
+        };
+        AppDomain.CurrentDomain.ProcessExit+=(_,_)=>ShadowBackend.Stop();
         var revision=new DirectoryInfo(helper.DirectoryPath).Parent?.Parent?.Name;
         if(revision is {Length:40} && revision.All(Uri.IsHexDigit))
             Monitor.Log($"Loaded Stardew PBR build {revision[..12]}.",LogLevel.Info);
@@ -174,7 +179,6 @@ internal sealed class PreviewMenu : IClickableMenu, IDisposable
     float[]? spareDepth;
     float beforeOrbitZoom;
     bool resolveFocus;
-    readonly OrbitMesh mesh=new();
 
     internal PreviewMenu(Frame frame,IMonitor monitor)
     {
@@ -378,7 +382,7 @@ internal sealed class PreviewMenu : IClickableMenu, IDisposable
         if(orbit.Active)
         {
             var map=engine.Scene;
-            var camera=new Survey(w,h,orbit,layer==Layer.SurfaceNormals,buffer,spareDepth,mesh:mesh,
+            var camera=new Survey(w,h,orbit,layer==Layer.SurfaceNormals,buffer,spareDepth,mesh:Survey.Prepare(map),
                 calibration:map.Frame.Reconstruction);
             spareDepth=null;
             renderCamera=camera;

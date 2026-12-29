@@ -400,7 +400,7 @@ static class ShoreTileChecks
         check(exact && changed>500,"tile lookup matches the full wake across turns, separate strokes and fading ends");
     }
 
-    static void Ripples(Scene scene,OrbitMesh mesh,Action<bool,string> check)
+    static void Ripples(Scene scene,WorldMesh mesh,Action<bool,string> check)
     {
         int w=scene.W,h=scene.H;
         foreach(var (x,y,z) in new[]{(627f,987f,-62f),(723f,843f,-8f)})

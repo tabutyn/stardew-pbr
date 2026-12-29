@@ -30,7 +30,7 @@ internal sealed partial class OrbitMenu : IClickableMenu,IDisposable
     readonly Func<WorldNote,V3?>? reviewNotePosition;
     readonly Action<V3>? reviewApprove;
     internal bool CanApproveSprite=>reviewApprove!=null && !ElevationReview && !returning;
-    Task<OrbitMesh> mesh;
+    Task<WorldMesh> mesh;
     readonly uint[] buffer;
     V2 origin;
     readonly V2 inset;
@@ -54,7 +54,7 @@ internal sealed partial class OrbitMenu : IClickableMenu,IDisposable
     internal bool ShowingPreview=>ElevationReview || visible!=null;
 
     public OrbitMenu(Scene scene,Cutout[] actors,View view,V3 focus,
-        OrbitDrag start,int x,int y,Task<OrbitMesh> mesh,IMonitor log,WorldNotes notes,ElevationEdits mapEdits,
+        OrbitDrag start,int x,int y,Task<WorldMesh> mesh,IMonitor log,WorldNotes notes,ElevationEdits mapEdits,
         Func<ElevationEdits,ElevationEdits,ElevationEdits> saveElevation,V3? lantern=null,bool elevation=false,
         Func<V3,WorldNote?>? reviewNote=null,bool dragging=false,Func<WorldNote,V3?>? reviewNotePosition=null,
         Action<V3>? reviewApprove=null)
@@ -101,7 +101,7 @@ internal sealed partial class OrbitMenu : IClickableMenu,IDisposable
         return new(x,y+z,z);
     }
 
-    internal void Refresh(Scene next,Task<OrbitMesh> nextMesh)
+    internal void Refresh(Scene next,Task<WorldMesh> nextMesh)
     {
         // Camera coordinates are local to the capture window. Shift the
         // pending pose when crossing a boundary, keeping the displayed

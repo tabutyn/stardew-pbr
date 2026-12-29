@@ -116,7 +116,7 @@ internal sealed class LiveLighting
     ObjectChanges? changes;
     readonly System.Collections.Concurrent.ConcurrentQueue<string> invalidated=new();
     Lighting? Renderer=>scenes.Active?.Renderer;
-    Task<OrbitMesh>? orbitMesh;
+    Task<WorldMesh>? orbitMesh;
     OrbitMenu? orbit;
     readonly LanternMotion lantern=new();
     System.Numerics.Vector3? lanternPosition;

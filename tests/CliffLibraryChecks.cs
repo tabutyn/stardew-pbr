@@ -890,7 +890,7 @@ internal static class CliffLibraryChecks
              ElevationEdits=StandardFarmLines.Initial.Value,Profiles=new SpriteProfiles(caveWidth,h)});
         var survey=new Survey(caveWidth,h,new Orbit(32,26),false,new uint[280*200],
             lens:new OrbitLens(280,200,new Vector3(72,117,22),new Vector2(140,100),8),
-            mesh:new OrbitMesh(),calibration:Reconstruction.Game,paint:false);
+            mesh:new WorldMesh(),calibration:Reconstruction.Game,paint:false);
         survey.Draw(cave);
         int mouth=102*caveWidth+72;
         check(survey.Depth.All(float.IsFinite) && cave.Terrain!.PassageAt(mouth) &&

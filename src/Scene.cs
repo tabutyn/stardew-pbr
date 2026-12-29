@@ -244,6 +244,7 @@ internal sealed class Cutout
 internal sealed class Scene
 {
     public readonly Frame Frame;
+    internal readonly WorldRenderer World;
     public readonly Terrain? Terrain;
     public readonly Reflections? Water;
     internal readonly ShorePaint? ShoreLayers;
@@ -764,6 +765,7 @@ internal sealed class Scene
     internal Scene(Frame frame,Terrain? solvedTerrain,Scene? previous)
     {
         Frame = frame;
+        World=new(this);
         if(frame.Tiles!=null)Terrain=solvedTerrain??new Terrain(frame,frame.Tiles);
         if(Terrain?.HasWater==true && frame.ShoreReference!=null)ShoreLayers=ShorePaint.Build(frame,Terrain);
         W = frame.Width;

@@ -89,7 +89,7 @@ internal static class OrbitWalkTests
         Terrace(check);
     }
 
-    static void CheckStrips(Scene scene,OrbitMesh mesh,Action<bool,string> check)
+    static void CheckStrips(Scene scene,WorldMesh mesh,Action<bool,string> check)
     {
         var lamp=new Vector3(44,63,14);
         var lens=new OrbitLens(151,119,new(70,75,2),new(78.25f,60.5f),1.37f);

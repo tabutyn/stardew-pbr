@@ -3,10 +3,15 @@
     <OutputType>Exe</OutputType>
     <TargetFramework>net8.0</TargetFramework>
     <ImplicitUsings>enable</ImplicitUsings>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     <Nullable>enable</Nullable>
   </PropertyGroup>
   <ItemGroup>
     <InternalsVisibleTo Include="CliffAudit" />
+    <Compile Include="../src/WorldModels.cs" />
+    <Compile Include="../src/TriangleLights.cs" />
+    <Compile Include="../src/ShadowDevice.cs" />
+    <Compile Include="../src/ShadowContext.cs" />
     <Compile Include="../src/WorldNotes.cs" />
     <Compile Include="../src/NativeShadowInk.cs" />
     <Compile Include="../src/MenuRelief.cs" />
