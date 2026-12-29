@@ -8,13 +8,13 @@ internal static class GpuShader
         gl_Position=vec4(gl_VertexID==1?3.0:-1.0,gl_VertexID==2?3.0:-1.0,0.0,1.0);
     }";
     internal const string Fragment=@"
-uniform sampler2D receivers, sunA, sunB, areaA, areaB, fixtures;
+uniform sampler2D receivers, sunA, sunB, areaA, areaB, fixtures, visibilityMap;
 uniform mat4 sunlightA, sunlightB;
 uniform vec3 bias, eye, ambient, beam, sunDir, center, dims, patchOffset;
 uniform vec4 rect, params, localGrid;
 uniform vec3 lights[16];
 uniform vec4 places[64], powers[64];
-uniform int count, fixedCount, preview, crop, occlude;
+uniform int count, fixedCount, preview, crop, occlude, aoPercent, inspectAO;
 vec4 field(vec2 p, float channel) {
     return SAMPLE(receivers,(p*vec2(6.0,1.0)+vec2(channel+.5,.5))/dims.xy);
 }
@@ -58,23 +58,64 @@ float specular(vec3 n,vec3 l,float metal,float rough,float cosine) {
 // Short-range ambient occlusion from visible mesh receivers. The face normal
 // keeps painted normals on a level floor from casting shadows on that floor.
 float contact(vec2 q,vec3 point,vec3 face,vec3 units) {
-    vec4 hit=field(clamp(q,vec2(0.),vec2(dims.x/6.,dims.z)-1.),0.);
+    if(q.x<0. || q.y<0. || q.x*6.>=dims.x || q.y>=dims.z)return 0.;
+    vec4 hit=field(q,0.);
     vec3 d=(hit.xyz-point)*units;
     float d2=dot(d,d)+.01;
-    float cosine=clamp((dot(d,face)-.55)*inversesqrt(d2),0.,1.);
-    return hit.w<=0.?0.:cosine*(1.-smoothstep(2.,155.,d2));
+    float cosine=clamp((dot(d,face)-.45)*inversesqrt(d2),0.,1.);
+    return hit.w<=0.?0.:cosine*(1.-smoothstep(4.,324.,d2));
+}
+// Keep the strongest horizon along a direction so a wall visible in
+// several rings does not count as several independent occluders.
+float horizon(vec2 p,vec2 stepDir,vec3 point,vec3 face,vec3 units) {
+    float nearHit=contact(p+stepDir,point,face,units);
+    float midHit=contact(p+stepDir*2.,point,face,units);
+    float farHit=contact(p+stepDir*4.,point,face,units);
+    return max(nearHit,max(.83*midHit,.55*farHit));
 }
 float ambientCover(vec2 p,vec3 point,vec3 face,vec3 units) {
-    if(occlude==0)return 0.;
     // Behind the moving farmer the extra buffer rows use patch-relative Y.
     if(p.y>=dims.z)p.y-=dims.z-rect.y;
-    return .125*(contact(p+vec2(-2.,0.),point,face,units)+contact(p+vec2(2.,0.),point,face,units)+
-        contact(p+vec2(0.,-2.),point,face,units)+contact(p+vec2(0.,2.),point,face,units)+
-        contact(p+vec2(-3.,-3.),point,face,units)+contact(p+vec2(3.,-3.),point,face,units)+
-        contact(p+vec2(-3.,3.),point,face,units)+contact(p+vec2(3.,3.),point,face,units));
+    float cover=.125*(horizon(p,vec2(-2.,0.),point,face,units)+horizon(p,vec2(2.,0.),point,face,units)+
+        horizon(p,vec2(0.,-2.),point,face,units)+horizon(p,vec2(0.,2.),point,face,units)+
+        horizon(p,vec2(-1.,-1.),point,face,units)+horizon(p,vec2(1.,-1.),point,face,units)+
+        horizon(p,vec2(-1.,1.),point,face,units)+horizon(p,vec2(1.,1.),point,face,units));
+    return cover;
+}
+// The map stores unweighted cover and the geometric face. Use the lightmap
+// lab's 3x3 tent filter and normal threshold. Here a receiver's plane and
+// surface type separate neighboring objects in place of baked UV charts.
+vec4 coverAt(vec2 p) {
+    return SAMPLE(visibilityMap,(p+.5)/vec2(dims.x/6.,dims.y));
+}
+float ambientVisibility(vec2 p,vec4 position,vec3 face,vec3 units) {
+    if(occlude==0 || aoPercent==0)return 1.;
+    float sum=4.*coverAt(p).w,weights=4.;
+    if(p.y>=dims.z)p.y-=dims.z-rect.y;
+    for(int y=-1;y<=1;y++)for(int x=-1;x<=1;x++) {
+        if(x==0 && y==0)continue;
+        vec2 q=p+vec2(float(x),float(y));
+        if(q.x<0. || q.x*6.>=dims.x || q.y<0. || q.y>=dims.z)continue;
+        vec4 tap=coverAt(q);
+        if(dot(tap.xyz,face)<.9)continue;
+        vec4 other=field(q,0.);
+        vec3 d=(other.xyz-position.xyz)*units;
+        if(other.w!=position.w || dot(d,d)>12. || abs(dot(d,face))>.65)continue;
+        float weight=x==0 || y==0?2.:1.;
+        sum+=weight*tap.w;
+        weights+=weight;
+    }
+    return exp2(-.018*float(aoPercent)*sum/weights);
 }
 void main() {
     vec2 p=floor(gl_FragCoord.xy);
+    if(preview==3) {
+        vec4 samplePoint=field(p,0.);
+        vec3 plane=field(p,2.).xyz;
+        float cover=samplePoint.w>0.?ambientCover(p,samplePoint.xyz,plane,vec3(1.,1.,params.x)):0.;
+        MULT=vec4(plane,cover);
+        return;
+    }
     if(preview==2) {
         vec2 uv=p*vec2(2.0,1.0)+vec2(.5);
         vec4 norm=SAMPLE(receivers,uv/dims.xy);
@@ -108,24 +149,35 @@ void main() {
         MULT=vec4(0.0);ADD=vec4(0.0);return;
     }
     vec4 pos=field(p,0.0), ink=field(p,3.0), glow=field(p,4.0);
-    if(pos.w==0.0) { MULT=vec4(glow.rgb/255.0,1.0);ADD=vec4(0.0);return; }
+    if(pos.w==0.0) {
+        // No receiver in the cutaway outside a room.
+        MULT=vec4(inspectAO!=0?vec3(0.):glow.rgb/255.0,1.0);
+        ADD=vec4(0.0);
+        return;
+    }
     vec4 normal=field(p,1.0),face=field(p,2.0);
     vec3 n=normal.xyz;
     bool actor=pos.w>=3.0, cliff=pos.w==2.0;
     vec3 units=vec3(1.0,1.0,params.x);
     vec3 point=pos.xyz;
     float day=localGrid.w;
-    vec3 factor=ambient,shine=glow.xyz;
+    float visibility=ambientVisibility(p,pos,face.xyz,units);
+    if(inspectAO!=0) {
+        // Replace the native RGB using the existing multiply and additive targets.
+        MULT=preview!=0?vec4(vec3(visibility),1.):vec4(0.,0.,0.,1.);
+        ADD=vec4(vec3(visibility),1.);
+        return;
+    }
+    vec3 factor=ambient*visibility,shine=glow.xyz;
     if(day>0.) {
         float tilt=clamp(.5+.5*n.z,0.,1.);
         vec3 fill=mix(vec3(1.13,.82,.67),vec3(.805,.928,1.12),tilt);
-        float cover=ambientCover(p,point,face.xyz,units);
-        factor*=mix(vec3(1.),fill*(.825-.54*cover),day);
+        factor*=mix(vec3(1.),fill*.69,day);
     }
     if(dot(beam,beam)>0.0 && (occlude==0 ||
         (!hides(sunA,sunlightA,point,bias.x) && !hides(sunB,sunlightB,point,bias.y)))) {
         float facing=cliff?smoothstep(0.0,.125,dot(face.xyz,sunDir)):1.0;
-        factor+=beam*mix(vec3(1.),vec3(1.065,1.027,.973),day)*(max(0.0,dot(n,sunDir))*facing);
+        factor+=beam*mix(vec3(1.),vec3(.935,.91,.86),day)*(max(0.0,dot(n,sunDir))*facing);
         shine+=field(p,5.0).xyz;
     }
     vec3 delta=(center-point)*units;
@@ -158,8 +210,8 @@ void main() {
         }
     }
     // Daylight reduces the cursor pool more than reflective glints.
-    diffuse*=mix(1.,.255,day);
-    extra*=mix(1.,.47,day*smoothstep(.12,.57,face.w));
+    diffuse*=mix(1.,.49,day);
+    extra*=mix(1.,.58,day*smoothstep(.12,.57,face.w));
     for(int j=0;j<fixedCount;j++) {
         vec4 source=places[j],color=powers[j];
         vec3 ray=(source.xyz-point)*units;
@@ -189,7 +241,7 @@ void main() {
         vec3 white=factor+extra/255.;
         float peak=max(white.r,max(white.g,white.b));
         float d=max(peak-.925,0.);
-        float headroom=.065+.16*(1.-clamp(face.w,0.,1.));
+        float headroom=.055+.13*(1.-clamp(face.w,0.,1.));
         float response=1.-day*d*d/((headroom+d)*max(peak,.01));
         factor*=response;
         extra*=response;

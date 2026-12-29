@@ -280,6 +280,29 @@ internal sealed class ActorVolume
         return last>first;
     }
 
+    // Intersect this texel's closed volume with the vertical plane at
+    // x + 1/2. Each side has two triangles, split on the a-c diagonal.
+    // Project the two edges and that split through the water. Their
+    // extrema bound a connected interval, including the underside.
+    internal (float First,float Last) MirrorSpan(int x,int y,float front,int level)
+    {
+        int a=(y-top)*stride+x-left,b=a+1,d=a+stride,c=d+1;
+        float axis=2*(front-level)-y;
+        float first=float.PositiveInfinity,last=float.NegativeInfinity;
+        Edge(a,b,0);
+        Edge(a,c,.5f);
+        Edge(d,c,1);
+        return (first,last);
+
+        void Edge(int i,int j,float v)
+        {
+            float center=axis-v+(centerline==null?0:centerline[i]+centerline[j]);
+            float radius=depth[i]+depth[j];
+            first=Math.Min(first,center-radius);
+            last=Math.Max(last,center+radius);
+        }
+    }
+
     internal Vector3 Corner(int x,int y,float front,int side)
     {
         int i=(y-top)*stride+x-left;

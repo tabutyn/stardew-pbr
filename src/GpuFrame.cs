@@ -18,12 +18,12 @@ internal sealed class GpuFrame
     internal Receiver[] Data=Array.Empty<Receiver>();
     internal const int Band=16;
     internal (int Left,int Right)[] Changes=Array.Empty<(int,int)>();
-    internal bool Full=true;
+    internal bool Full=true,SurfaceChanged=true;
     internal long Revision;
     internal void Edit(bool full)
     {
         Revision++;
-        Full=full;
+        Full=SurfaceChanged=full;
         if(full)return;
         int count=(Rows+Band-1)/Band;
         if(Changes.Length<count)Changes=new (int,int)[count];
@@ -33,7 +33,11 @@ internal sealed class GpuFrame
     {
         if(!Full)
         {
-            if(Data[i]==value)return;
+            ref readonly var old=ref Data[i];
+            if(old==value)return;
+            // Lamp motion, animated water tint and reflected art do not
+            // change the ambient visibility of an otherwise static surface.
+            if(old.Position!=value.Position || old.Face!=value.Face)SurfaceChanged=true;
             ref var band=ref Changes[i/Width/Band];
             int x=i%Width;
             band.Left=Math.Min(x,band.Left);
