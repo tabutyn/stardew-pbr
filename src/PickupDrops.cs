@@ -16,6 +16,7 @@ internal sealed class PickupDrops
     readonly Dictionary<Variant,PropShape?> variants=new();
     readonly List<Cutout> next=new(),last=new();
 
+    internal (StardewValley.Object Item,Vector2 Position)? Carried,Intake;
     internal bool SamePose=>next.SequenceEqual(last);
     internal void Finish(List<Cutout> actors)
     {
@@ -42,11 +43,16 @@ internal sealed class PickupDrops
     {
         texture=null!;source=default;form=default;
         if(drop.isSinking.Value || drop.itemQuality is <0 or >4 || drop.Chunks.Count==0)return false;
-        var item=drop.item;
+        return Resolve(drop.item,drop.itemId.Value,out texture,out source,out form);
+    }
+
+    static bool Resolve(Item? item,string? fallback,out Texture2D texture,out Rectangle source,out ForageForm form)
+    {
+        texture=null!;source=default;form=default;
         if(item!=null && (item.GetType()!=typeof(StardewValley.Object) &&
             item.GetType()!=typeof(StardewValley.Objects.ColoredObject) ||
             ((StardewValley.Object)item).bigCraftable.Value || item.IsRecipe))return false;
-        string? id=item?.QualifiedItemId??drop.itemId.Value;
+        string? id=item?.QualifiedItemId??fallback;
         if(id==null)return false;
         if(!id.StartsWith('('))id="(O)"+id;
         if(!DropGeometry.Collectible(id) || ItemRegistry.GetData(id) is not { } data)return false;
@@ -63,6 +69,8 @@ internal sealed class PickupDrops
     internal void Read(GameLocation? location,MapWindow area)
     {
         next.Clear();
+        if(Carried is { } held)ReadCarried(held.Item,held.Position,area);
+        if(Intake is { } taking && Intake!=Carried)ReadCarried(taking.Item,taking.Position,area);
         if(location==null || location!=Game1.currentLocation)return;
         var view=Game1.viewport;
         foreach(var drop in location.debris)
@@ -75,14 +83,7 @@ internal sealed class PickupDrops
             }
             if(!Resolve(drop,out var texture,out var frame,out var form))continue;
 
-            var dye=drop.item as StardewValley.Objects.ColoredObject;
-            Rectangle? overlay=null;
-            if(dye!=null && !dye.ColorSameIndexAsParentSheetIndex)
-            {
-                var layer=ItemRegistry.GetDataOrErrorItem(dye.QualifiedItemId).GetSourceRect(1,dye.ParentSheetIndex);
-                if(layer.Width!=16 || layer.Height!=16 || !texture.Bounds.Contains(layer))continue;
-                overlay=layer;
-            }
+            if(SourceFor(drop.item,texture,frame,form) is not { } art)continue;
             bool menu=drop.item!=null;
             int count=menu?Math.Min(1,drop.Chunks.Count):drop.Chunks.Count;
             bool resource=!menu && drop.debrisType.Value==Debris.DebrisType.RESOURCE;
@@ -101,9 +102,32 @@ internal sealed class PickupDrops
                 // The landing Y stops tracking a chunk once a magnet
                 // pulls it across the map. Follow its current support.
                 if(drop.chunksMoveTowardPlayer)p=p with {Rise=0};
-                Add(texture,new(source,form,ChipForm.None,dye?.color.Value.PackedValue??uint.MaxValue,overlay),p);
+                Add(texture,art with {Frame=source},p);
             }
         }
+    }
+
+    static Source? SourceFor(Item? item,Texture2D texture,Rectangle frame,ForageForm form)
+    {
+        var dye=item as StardewValley.Objects.ColoredObject;
+        Rectangle? overlay=null;
+        if(dye!=null && !dye.ColorSameIndexAsParentSheetIndex)
+        {
+            var layer=ItemRegistry.GetDataOrErrorItem(dye.QualifiedItemId).GetSourceRect(1,dye.ParentSheetIndex);
+            if(layer.Width!=16 || layer.Height!=16 || !texture.Bounds.Contains(layer))return null;
+            overlay=layer;
+        }
+        return new(frame,form,ChipForm.None,dye?.color.Value.PackedValue??uint.MaxValue,overlay);
+    }
+
+    void ReadCarried(StardewValley.Object item,Vector2 position,MapWindow area)
+    {
+        if(!NearView(position) || !Resolve(item,null,out var texture,out var frame,out var form) ||
+            SourceFor(item,texture,frame,form) is not { } art)return;
+        var view=Game1.viewport;
+        var pose=DropGeometry.Project(position.X,position.Y,0,1,false,false,view.X,view.Y,area.X,area.Y);
+        var foot=Game1.player.mount?.GetBoundingBox()??Game1.player.GetBoundingBox();
+        Add(texture,art,pose,(foot.Center.X/4-area.X,foot.Bottom/4-area.Y));
     }
 
     void ReadChips(Debris drop,MapWindow area)
@@ -140,7 +164,7 @@ internal sealed class PickupDrops
             position.Y>=view.Y-640 && position.Y<=view.Y+view.Height+640;
     }
 
-    void Add(Texture2D texture,Source source,DropGeometry.Projection pose)
+    void Add(Texture2D texture,Source source,DropGeometry.Projection pose,(int X,int Y)? foot=null)
     {
         var atlas=textures.GetOrCreateValue(texture);
         if(!atlas.TryGetValue(source,out var art))
@@ -167,7 +191,7 @@ internal sealed class PickupDrops
         }
         if(model==null)return;
         var previous=next.Count<last.Count?last[next.Count]:null;
-        next.Add(source.Chip==ChipForm.None
+        next.Add(foot.HasValue?model.Carry(pose.Left,pose.Top,foot.Value,previous):source.Chip==ChipForm.None
             ?model.PlacePickup(pose.Left,pose.Top,pose.Rise,previous)
             :model.Place(pose.Left,pose.Top,previous,pose.Rise));
     }

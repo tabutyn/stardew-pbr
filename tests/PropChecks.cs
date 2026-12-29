@@ -43,6 +43,27 @@ internal static class PropChecks
             sunlight.Project(view,sky,pose,shared,false);
             return exact.SequenceEqual(shared);
         }
+        foreach(var (slot,expectedForm) in new[]{(382,ForageForm.Coal),(378,ForageForm.CopperOre),
+            (334,ForageForm.Bar),(24,ForageForm.Parsnip)})
+        {
+            var form=ForageArt.Match($"(O){slot}",24,slot%24*16,slot/24*16);
+            var exhibit=new DropGeometry.Art(ink,expectedForm).Fit(1,0,0,false)!.PlacePickup(48,32);
+            var stack=new DropGeometry.Art(ink,form).Fit(1,0,0,false)!;
+            var drop=stack.PlacePickup(48,32);
+            var held=stack.Carry(48,15,(56,48),drop);
+            var panel=scene.World.Panel(held);
+            check(form==expectedForm && DropGeometry.LooseStack(form) &&
+                ReferenceEquals(scene.World.Panel(exhibit).Model,panel.Model) &&
+                ReferenceEquals(scene.World.Panel(drop).Model,panel.Model) &&
+                held.IsCarried && held.SupportAnchor==(56,48) && held.AnchorY==51 &&
+                panel.Model.Min.Z+panel.Offset.Z>DropGeometry.Clearance &&
+                ReferenceEquals(held,stack.Carry(48,15,(56,48),held)) &&
+                !stack.PlacePickup(48,32,previous:held).IsCarried,
+                $"{form} uses one mesh for review, dropped and carried poses with separate support");
+        }
+        check(!DropGeometry.LooseStack(ForageForm.Daffodil) && !DropGeometry.LooseStack(ForageForm.Truffle) &&
+              !DropGeometry.LooseStack(ForageForm.Twig) && !DropGeometry.LooseStack(ForageForm.IceCrate),
+            "wild forage and field debris stay grounded on both the farm and review tiles");
         var dropArt=new DropGeometry.Art(ink,ForageForm.Wood);
         var falling=DropGeometry.Project(97.9f,115.8f,147,.8f,false,true,17,5,4,2);
         var shown=DropGeometry.Project(97.9f,115.8f,147,.8f,true,false,17,5,4,2);

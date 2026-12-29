@@ -38,6 +38,7 @@ internal sealed class Cutout
     uint[]? color;
     public bool IsFarmer {get;set;}
     internal bool IsHeldTool {get;set;}
+    internal bool IsCarried {get;init;}
     internal GateBody? Gate;
     internal FenceStamp? RailArt;
     internal ActorVolume? Volume {get;set;}
@@ -487,7 +488,7 @@ internal sealed class Scene
         var (x,y)=actor.SupportAnchor??(actor.AnchorX,actor.AnchorY);
         if(actor.Prop?.Design==Design.CrabPot && Terrain?.Tile(x,y-1) is {Water:true})
             return Terrain.WaterLevel(x,y-1);
-        return actor.IsFarmer || actor.IsHeldTool?FootSupport(x,y):Terrain?.Support(x,y)??0;
+        return actor.IsFarmer || actor.IsHeldTool || actor.IsCarried?FootSupport(x,y):Terrain?.Support(x,y)??0;
     }
 
     internal float FootSupport(int x,int foot)

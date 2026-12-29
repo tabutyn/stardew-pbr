@@ -14,6 +14,10 @@ internal readonly record struct Sky(Vector3 Direction, Vector3 Ambient, Vector3 
     internal static Sky Interior=>new(Vector3.UnitZ,new Vector3(.84f),Vector3.Zero,Vector3.Zero,0);
     internal static float Minutes(int time)=>time/100*60+time%100;
 
+    // A repeatable, angled morning sun gives even small pickups a visible shadow.
+    internal const int ReviewTime=900;
+    internal static readonly Sky Review=At(Minutes(ReviewTime),Minutes(1900),Minutes(2000),0,0);
+
     public static Sky At(float minutes,float dusk,float dark,float cloud,float rain)
     {
         float t=Sat((minutes-330)/Max(60,dark-330));

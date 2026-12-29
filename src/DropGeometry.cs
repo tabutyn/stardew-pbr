@@ -11,6 +11,9 @@ internal static class DropGeometry
         (ForageForm.None or ForageForm.Twig or ForageForm.ForkedTwig or
          ForageForm.IceCrate or ForageForm.LatchedCrate or ForageForm.BoardedCrate);
     internal static bool Collectible(string id)=>Collectible(ForageArt.Item(id));
+    // Tidal and wild forage are attached to their native tile until picked.
+    // Both review exhibits and regular spawned items follow this rule.
+    internal static bool LooseStack(ForageForm form)=>form>ForageForm.ForkedTwig && Collectible(form);
     internal const int Clearance=3;
 
     internal readonly record struct Projection(int Left,int Top,float PhaseX,float PhaseY,float Scale,int Rise,bool Flip);

@@ -195,13 +195,23 @@ internal sealed class PropShape
     }
 
     public Cutout Place(int left,int top,Cutout? previous=null,int rise=0,(int X,int Y)? support=null)=>
-        previous!=null && previous.Prop==this && previous.X==left+art.X && previous.Y==top+art.Y &&
+        previous is {IsCarried:false} && previous.Prop==this && previous.X==left+art.X && previous.Y==top+art.Y &&
             previous.AnchorY==top+art.Y+rise && previous.SupportAnchor==support
             ?previous:new(art,left,top,this){AnchorY=top+art.Y+rise,SupportAnchor=support};
     // Translate Y and Z together so the screen pixel Y-Z stays fixed.
     // Terrain support stays on the landing tile even at a bank or stair.
     public Cutout PlacePickup(int left,int top,int bounce=0,Cutout? previous=null)=>
         Place(left,top,previous,DropGeometry.Clearance+bounce,(left+art.X,top+art.Y+bounce));
+
+    // The object follows the farmer's support (including raised porches)
+    // while the native hand animation supplies its exact projected position.
+    internal Cutout Carry(int left,int top,(int X,int Y) foot,Cutout? previous=null)
+    {
+        int front=Math.Max(top+art.Y+DropGeometry.Clearance,foot.Y+3);
+        return previous is {IsCarried:true} && previous.Prop==this && previous.X==left+art.X &&
+            previous.Y==top+art.Y && previous.SupportAnchor==foot?previous:
+            new Cutout(art,left,top,this){AnchorY=front,SupportAnchor=foot,IsCarried=true};
+    }
 
     public Proxy At(Cutout item)=>model with {
         Art=model.Art with {X=item.Left,Y=item.Y-item.Height,

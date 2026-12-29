@@ -57,6 +57,8 @@ public sealed class ModEntry : Mod
             config.ReviewYardStartSection=null;
         }
         live=new LiveLighting(helper,Monitor,config);
+        try{ReviewWeather.Hook(inputHarmony);}
+        catch(Exception error){Monitor.Log($"Review weather override unavailable. {error}",LogLevel.Warn);}
         var review=new ReviewYard(helper,Monitor,live,live.Notes,config);
         live.ReviewNote=review.CreateNote;
         live.ReviewNotePosition=review.NotePosition;

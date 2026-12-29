@@ -159,6 +159,7 @@ internal sealed partial class ReviewYard
             if((uint)entry.Y>=layer.LayerHeight)return false;
             var exit=new Point(x,y);
             var outside=new Point(building.Door.X,FrontRow);
+            ReviewWeather.Attach(room);
             roomVisit=new(room,station,exit,outside);
             crossing=true;
             Warp(room,entry,step<0?0:2);

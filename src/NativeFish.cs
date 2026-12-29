@@ -20,7 +20,9 @@ internal sealed class NativeFish
     {
         if(disabled || !RenderSettings.Current.On(RenderFeature.Fish) || scene.Water is not { } water)return;
         water.SwimTime=seconds;
-        if(water.FishTime==Game1.timeOfDay && water.FishAssets==generation)return;
+        bool yard=ReviewYard.IsReviewMap(location.Name);
+        int time=yard?Sky.ReviewTime:Game1.timeOfDay;
+        if(water.FishTime==time && water.FishAssets==generation)return;
         try
         {
             if(helper.ModRegistry.IsLoaded("shekurika.WaterFish"))
@@ -29,9 +31,8 @@ internal sealed class NativeFish
                 log.Log("Visible Fish is active. Skipping the PBR school to avoid duplicate fish.",LogLevel.Info);
                 return;
             }
-            water.FishTime=Game1.timeOfDay;
+            water.FishTime=time;
             water.FishAssets=generation;
-            bool yard=ReviewYard.IsReviewMap(location.Name);
             var here=yard?Game1.getLocationFromName(ReviewYard.IsShoreMap(location.Name)?"Beach":"Mountain"):location;
             if(here?.GetData()?.Fish is not {Count:>0} pool || !here.IsOutdoors)
             {
@@ -48,7 +49,7 @@ internal sealed class NativeFish
             var tanks=Game1.content.Load<Dictionary<string,string>>("Data/AquariumFish");
             var fish=Game1.content.Load<Dictionary<string,string>>("Data/Fish");
             var season=Game1.GetSeasonForLocation(here);
-            bool rain=here.IsRainingHere() || here.IsGreenRainingHere();
+            bool rain=!yard && (here.IsRainingHere() || here.IsGreenRainingHere());
             var random=new Random((int)Game1.stats.DaysPlayed);
             var candidates=new List<(string? Area,SwimMesh Mesh)>();
             foreach(var entry in pool)
@@ -57,7 +58,7 @@ internal sealed class NativeFish
                     entry.ItemId is not string item || !item.StartsWith("(O)",StringComparison.Ordinal))continue;
                 string id=item[3..];
                 if(!tanks.TryGetValue(id,out var record) || !fish.TryGetValue(id,out var data) ||
-                    !FishHabitat.Active(data,Game1.timeOfDay,rain) ||
+                    !FishHabitat.Active(data,time,rain) ||
                     !GameStateQuery.CheckConditions(entry.Condition,here,Game1.player,random:random))continue;
                 var parts=record.Split('/');
                 if(parts.Length<2 || parts[1] is not ("fish" or "float" or "eel") ||

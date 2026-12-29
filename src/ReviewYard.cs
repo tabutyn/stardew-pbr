@@ -91,6 +91,8 @@ internal sealed partial class ReviewYard
         helper.Events.GameLoop.UpdateTicked+=(_,_)=>Update();
         helper.Events.Player.Warped+=(_,e)=>{
             if(!e.IsLocalPlayer)return;
+            if(ReviewWeather.Active(e.NewLocation) || ReviewWeather.Active(e.OldLocation))
+                Game1.updateWeatherIcon();
             if(ReferenceEquals(e.NewLocation,yard))
             {
                 roomVisit=null;
@@ -277,6 +279,7 @@ internal sealed partial class ReviewYard
             reviewAsset=$"{MapAsset}/{page.Key}";
             helper.GameContent.InvalidateCache(reviewAsset);
             var location=new GameLocation(reviewAsset,TemporaryMapPrefix+page.Key);
+            ReviewWeather.Attach(location);
             location.isOutdoors.Value=page.Cliff?.Visit?.Underground!=true;
             location.waterTiles=new WaterTiles(wet);
 
@@ -674,6 +677,9 @@ internal sealed partial class ReviewYard
             (StardewValley.Object)ItemRegistry.Create(id);
         if(LiveObjects.Campfire(item))item.isOn.Value=false;
         item.TileLocation=tile;
+        // Constructors can randomly mirror field objects. Show loose
+        // exhibits in the same orientation as a native drop or held stack.
+        if(spawned && DropGeometry.LooseStack(ForageArt.Item(id)))item.flipped.Value=false;
         item.IsSpawnedObject=spawned;
         return new(1,FrontRow*16,location=>location.objects[tile]=item);
     });

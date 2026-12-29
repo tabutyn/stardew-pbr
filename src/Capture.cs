@@ -68,6 +68,9 @@ internal sealed partial class Capture
             new[]{typeof(SpriteBatch),typeof(int),typeof(int),typeof(float)}),
             prefix:new HarmonyMethod(typeof(Capture),nameof(KeepPlaced)),
             transpiler:new HarmonyMethod(typeof(Capture),nameof(GateDraw)));
+        foreach(var itemType in new[]{typeof(StardewValley.Object),typeof(StardewValley.Objects.ColoredObject)})
+            harmony.Patch(AccessTools.DeclaredMethod(itemType,"drawWhenHeld",new[]{typeof(SpriteBatch),typeof(Vector2),typeof(Farmer)}),
+                postfix:new HarmonyMethod(typeof(Capture),nameof(ObserveCarried)));
         harmony.Patch(AccessTools.Method(typeof(GameLocation),"drawDebris",new[]{typeof(SpriteBatch)}),
             prefix:new HarmonyMethod(typeof(Capture),nameof(KeepDebris)),
             transpiler:new HarmonyMethod(typeof(Capture),nameof(RoutePickupShadows)));
@@ -268,6 +271,13 @@ internal sealed partial class Capture
         !backgroundOnly || detached?.Crops.Owns(__1,__instance)!=true;
     static bool KeepActor()=>!backgroundOnly;
     static bool KeepTransient()=>recording==null;
+    static void ObserveCarried(StardewValley.Object __instance,Vector2 __1,Farmer __2)
+    {
+        if(recording!=null || actorPass==null || __2!=Game1.player)return;
+        // ColoredObject can call the base draw. Keep one pose for the
+        // composed item and never treat a toolbar or inventory icon as held.
+        actorPass.Carried(__instance,__1+new Vector2(Game1.viewport.X,Game1.viewport.Y));
+    }
     static bool KeepDebris(GameLocation __instance)
     {
         if(recording!=null)return false;
@@ -365,6 +375,8 @@ internal sealed partial class Capture
         readonly TrainCapture railway=new();
         readonly PickupDrops drops=new();
         GameLocation? dropLocation;
+        internal void Carried(StardewValley.Object item,Vector2 position)=>drops.Carried=(item,position);
+        internal void IntakeItem(StardewValley.Object item,Vector2 position)=>drops.Intake=(item,position);
         internal void ObserveDrops(GameLocation location)
         {
             if(location==Game1.currentLocation)dropLocation=location;
@@ -398,6 +410,7 @@ internal sealed partial class Capture
             Mode=originalPreview?DisplayMode.Original:mode;
             Objects=objects;
             dropLocation=null;
+            drops.Carried=drops.Intake=null;
             Fruit=null;
             Quads.Clear();
             islandAnchors.Clear();

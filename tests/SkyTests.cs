@@ -6,6 +6,9 @@ internal static class SkyTests
     public static void Run(Action<bool,string> check)
     {
         Sky Day(float m,float c=0)=>Sky.At(m,1140,1200,c,c);
+        check(Sky.Review==Day(Sky.Minutes(900)) && Sky.Review.Rain==0 && Sky.Review.Night==0 &&
+            Sky.Review.Beam.X>.35f && Sky.Review.Direction.X>.45f,
+            "outdoor object review has a fixed clear morning sun with angled cast shadows");
         var morning=Day(400);var noon=Day(765);var late=Day(1100);
         var midnight=Day(Sky.Minutes(2400));
         check(Sky.Minutes(2510)==1510 && Sky.Minutes(1259)==779,"after-midnight times remain monotonic");

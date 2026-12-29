@@ -10,29 +10,37 @@ internal sealed partial class Capture
     // The native harvest animation creates short-lived item sprites. Tag
     // those instances only. A held item, HUD icon or static crop must never
     // start a light just because it uses the same object atlas.
-    sealed record Intake(Farmer Farmer);
-    static readonly ConditionalWeakTable<TemporaryAnimatedSprite,Intake> fruitSprites=new();
+    sealed record Intake(Farmer Farmer,StardewValley.Object Item);
+    static readonly ConditionalWeakTable<TemporaryAnimatedSprite,Intake> intakeSprites=new();
 
     static void BeforeIntake(Farmer __0,out int __state)
     {
         var item=__0.mostRecentlyGrabbedItem as StardewValley.Object??__0.ActiveObject;
-        __state=item is {Category:StardewValley.Object.FruitsCategory}
-            && __0.currentLocation is { } location && location==Game1.currentLocation ? location.temporarySprites.Count : -1;
+        __state=item!=null && (item.Category==StardewValley.Object.FruitsCategory ||
+            DropGeometry.Collectible(item.QualifiedItemId)) && __0.currentLocation is { } location &&
+            location==Game1.currentLocation?location.temporarySprites.Count:-1;
     }
 
     static void AfterIntake(Farmer __0,int __state)
     {
         if(__state<0 || __0.currentLocation?.temporarySprites is not { } list || list.Count<=__state)return;
-        fruitSprites.GetValue(list[__state],_=>new(__0));
+        var item=__0.mostRecentlyGrabbedItem as StardewValley.Object??__0.ActiveObject;
+        if(item!=null)intakeSprites.GetValue(list[__state],_=>new(__0,item));
     }
 
     static bool ObserveIntake(TemporaryAnimatedSprite __instance,bool __1,int __2,int __3)
     {
         if(recording!=null)return false;
-        if(actorPass is { } pass && !__1 && fruitSprites.TryGetValue(__instance,out var intake) &&
+        if(actorPass is { } pass && !__1 && intakeSprites.TryGetValue(__instance,out var intake) &&
             !__instance.local && __instance.alpha>0 && __instance.delayBeforeAnimationStart<=0 &&
             __instance.ticksBeforeAnimationStart<=0)
-            pass.Fruit=(__instance,intake.Farmer,__2,__3);
+        {
+            if(intake.Item.Category==StardewValley.Object.FruitsCategory)
+                pass.Fruit=(__instance,intake.Farmer,__2,__3);
+            if(intake.Farmer==Game1.player && __instance.scale==4 && __instance.rotation==0 &&
+                __instance.sourceRect is {Width:16,Height:16})
+                pass.IntakeItem(intake.Item,__instance.Position+new Vector2(__2,__3));
+        }
         return true;
     }
 
