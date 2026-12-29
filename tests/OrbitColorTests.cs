@@ -106,14 +106,19 @@ internal static class OrbitColorTests
               pixels[At(25,26)]==Pack(Scene.EncodeNormal(scene.Normal[26*w+25])) &&
               scene.SurfaceNormal[26*w+25]==Vector3.UnitZ,
             "normal inspection retains actor direction and shows turf detail on level ground");
-        var channels=new[]{DisplayMode.Lit,DisplayMode.Original,DisplayMode.SurfaceNormals,DisplayMode.Metalness,DisplayMode.Roughness};
-        check(channels.Select(mode=>ReviewLayers.Next(mode)).SequenceEqual(channels.Skip(1).Append(DisplayMode.Lit)) &&
-              ReviewLayers.Next(DisplayMode.Geometry)==DisplayMode.SurfaceNormals,
-            "Q cycles RGB, Original, normal, metal and roughness in the game view");
-        var previewChannels=channels.Append(DisplayMode.Mesh).ToArray();
-        check(previewChannels.Select(mode=>ReviewLayers.Next(mode,preview:true))
-                .SequenceEqual(previewChannels.Skip(1).Append(DisplayMode.Lit)),
-            "Q adds the untextured mesh to the model preview cycle");
+        var channels=new[]{DisplayMode.Lit,DisplayMode.SurfaceNormals,DisplayMode.Metalness,DisplayMode.Roughness};
+        check(Enum.GetValues<DisplayMode>().All(value=>ReviewLayers.ToggleGraphics(value)==
+            (value==DisplayMode.Original?DisplayMode.Lit:DisplayMode.Original)),
+            "Q switches only between Original and remastered RGB from every view");
+        check(channels.Select(ReviewLayers.NextChannel).SequenceEqual(channels.Skip(1).Append(DisplayMode.Lit)),
+            "C cycles RGB, Normal, Metal and Roughness with no artwork or mesh stop");
+        check(new[]{DisplayMode.Original,DisplayMode.Geometry,DisplayMode.Mesh}
+            .All(value=>ReviewLayers.NextChannel(value)==DisplayMode.SurfaceNormals),
+            "C starts material inspection at Normal from outside the cycle");
+        check(channels.Append(DisplayMode.Original).All(value=>InspectorLayers.Channel(InspectorLayers.Select(value))==value) &&
+            InspectorLayers.Channel(Layer.Normals)==DisplayMode.SurfaceNormals &&
+            InspectorLayers.Channel(Layer.Geometry)==DisplayMode.Lit,
+            "F9 diagnostics share the graphics toggle and material channels");
         foreach(var channel in channels.Where(ReviewLayers.IsMaterial))
         {
             var sample=new Survey(w,h,game,false,pixels,null,lens,mesh,channel:channel);

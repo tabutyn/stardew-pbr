@@ -24,6 +24,28 @@ internal readonly record struct FruitLight(Vector3 Position,Vector3 Color)
 }
 
 internal enum Layer { Lit, Original, Height, Normals, Metalness, Roughness, Shadows, Bounce, Geometry, SurfaceNormals, Compare }
+// F9 keeps its numbered diagnostics alongside the shared view controls.
+internal static class InspectorLayers
+{
+    internal static DisplayMode Channel(Layer layer)=>layer switch
+    {
+        Layer.Original=>DisplayMode.Original,
+        Layer.Normals or Layer.SurfaceNormals=>DisplayMode.SurfaceNormals,
+        Layer.Metalness=>DisplayMode.Metalness,
+        Layer.Roughness=>DisplayMode.Roughness,
+        _=>DisplayMode.Lit
+    };
+
+    internal static Layer Select(DisplayMode channel)=>channel switch
+    {
+        DisplayMode.Original=>Layer.Original,
+        DisplayMode.SurfaceNormals=>Layer.SurfaceNormals,
+        DisplayMode.Metalness=>Layer.Metalness,
+        DisplayMode.Roughness=>Layer.Roughness,
+        _=>Layer.Lit
+    };
+}
+
 internal readonly record struct Options(bool Torches, bool Shadows, bool Normals, bool Bounce,
     float Daylight, float Radius, float Metal, float Roughness)
 {

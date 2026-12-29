@@ -206,7 +206,9 @@ internal sealed class PreviewMenu : IClickableMenu, IDisposable
     Vector2 center;
     Point lamp,last;
     bool pinned,drag,disposed,shiftPan;
-    bool Reviewing=>layer is Layer.Geometry or Layer.SurfaceNormals;
+    static bool CanRotate(Layer value,bool rotated)=>value is Layer.Geometry or Layer.SurfaceNormals ||
+        rotated && value is (Layer.Lit or Layer.Original or Layer.Metalness or Layer.Roughness);
+    bool Reviewing=>CanRotate(layer,orbit.Active);
     OrbitDrag? press;
     bool rotating;
     Point pressedPixel;
@@ -308,9 +310,14 @@ internal sealed class PreviewMenu : IClickableMenu, IDisposable
     public override void receiveKeyPress(Keys key)
     {
         if(key is Keys.Escape or Keys.F9) { exitThisMenu(false); return; }
-        if(key is >=Keys.D0 and <=Keys.D9 or Keys.P or Keys.R or Keys.Home or Keys.Left or Keys.Right or Keys.Up or Keys.Down)
+        if(key is >=Keys.D0 and <=Keys.D9 or Keys.Q or Keys.C or Keys.P or Keys.R or Keys.Home or Keys.Left or Keys.Right or Keys.Up or Keys.Down)
         {
             press=null;rotating=false;
+        }
+        if(key is Keys.Q or Keys.C)
+        {
+            var channel=InspectorLayers.Channel(layer);
+            layer=InspectorLayers.Select(key==Keys.Q?ReviewLayers.ToggleGraphics(channel):ReviewLayers.NextChannel(channel));
         }
         if(key is >=Keys.D1 and <=Keys.D8)layer=(Layer)(key-Keys.D1);
         if(key==Keys.P)layer=layer==Layer.Compare?Layer.Original:Layer.Compare;
@@ -396,7 +403,7 @@ internal sealed class PreviewMenu : IClickableMenu, IDisposable
             visibleCamera=renderCamera;
             renderCamera=null;
             Clamp();
-            if(!GameComposite.Draw(log,renderCamera?.Deferred??snapshot,screen))
+            if(!GameComposite.Draw(log,visibleCamera?.Deferred??snapshot,screen))
             {
                 if(snapshot!=null)renderer.Result.Render(buffer,submitted!.Value.X,submitted.Value.Y,Layer.Lit,submitted.Value.Options,sky,seconds);
                 screen.SetData(buffer);
@@ -432,7 +439,7 @@ internal sealed class PreviewMenu : IClickableMenu, IDisposable
         {
             var map=engine.Scene;
             var camera=new Survey(w,h,orbit,layer==Layer.SurfaceNormals,buffer,spareDepth,mesh:Survey.Prepare(map),
-                calibration:map.Frame.Reconstruction);
+                calibration:map.Frame.Reconstruction,channel:InspectorLayers.Channel(layer));
             spareDepth=null;
             renderCamera=camera;
             render=Task.Run(()=>
@@ -472,16 +479,20 @@ internal sealed class PreviewMenu : IClickableMenu, IDisposable
         string state=displayed is Request view && view.View.Active?
             $"Yaw {view.View.Yaw:0.#}°   Elevation {view.View.Elevation:0.#}°":pinned?"Pinned":"Follow mouse";
         string mode=displayed==null?"Building surface maps...":$"{displayed.Value.Layer}   {zoom:0.0}x   {state}";
-        Label(b,$"Stardew PBR    /    {mode}    /    1-8 Layers    9 Geometry    0 Normals    P Compare    Esc Close",3,Color.Wheat);
-        bool reviewing=displayed?.Layer is Layer.Geometry or Layer.SurfaceNormals;
+        Label(b,$"Stardew PBR    /    {mode}    /    Q Original/RGB    C Channel    1-8 Layers    9 Geometry    0 Normal    P Compare    Esc Close",3,Color.Wheat);
+        bool reviewing=displayed is Request shown && CanRotate(shown.Layer,shown.View.Active);
         Label(b,reviewing?"Left drag Rotate / tilt     Right drag Pan     Wheel Zoom     R Game view     Home Fit":
             "Wheel Zoom     Right drag Pan     Click Pin / release     Home Fit",Height-56,Color.White);
         static string State(bool on)=>on?"on":"off";
         if(displayed?.Layer==Layer.Compare)
             Label(b,"Art fit    /    Cyan edges    Gold missing    Pink excess    P Original",Height-30,Color.Wheat);
         else if(displayed is Request rotated && rotated.View.Active)
-            Label(b,rotated.Layer==Layer.Geometry?"3D proxies   /   Upright silhouettes and solid footprints":
-                "World normals   /   Red X     Green -Y     Blue Z",Height-30,Color.Wheat);
+            Label(b,rotated.Layer switch
+            {
+                Layer.Geometry=>"3D proxies   /   Upright silhouettes and solid footprints",
+                Layer.SurfaceNormals=>"World normals   /   Red X     Green -Y     Blue Z",
+                _=>ReviewLayers.Label(InspectorLayers.Channel(rotated.Layer))
+            },Height-30,Color.Wheat);
         else if(displayed is Request r && r.Layer is Layer.Geometry or Layer.SurfaceNormals)
         {
             var hit=renderer.Result.Scene.Pick(r.X,r.Y);

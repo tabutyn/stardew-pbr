@@ -348,6 +348,8 @@ internal sealed class LiveLighting
         };
         events.Input.ButtonPressed+=(_,e)=>{
             if(ReviewEditing?.Invoke()==true)return;
+            if(e.Button is SButton.Q or SButton.C or SButton.M &&
+                Game1.keyboardDispatcher?.Subscriber?.Selected==true && orbit?.Editing!=true)return;
             if(orbit!=null)
             {
                 if(!Available()){CloseOrbit();return;}
@@ -374,7 +376,7 @@ internal sealed class LiveLighting
                         helper.Input.Suppress(e.Button);
                         orbit.receiveKeyPress(noteKey);
                     }
-                    else if((e.Button is SButton.Escape or SButton.F9 or SButton.Q or SButton.Z or SButton.R or SButton.H
+                    else if((e.Button is SButton.Escape or SButton.F9 or SButton.Q or SButton.C or SButton.M or SButton.Z or SButton.R or SButton.H
                         or SButton.D9 or SButton.D0 or SButton.Home or SButton.Left or SButton.Right or SButton.Up or SButton.Down ||
                         orbit.ElevationReview && e.Button is SButton.D2 or SButton.D3 or SButton.D4
                             or SButton.OemOpenBrackets or SButton.OemCloseBrackets or SButton.V ||
@@ -397,10 +399,11 @@ internal sealed class LiveLighting
                 BeginOrbit(new(default,x,y),hit,x,y,elevation:true);
                 return;
             }
-            if(e.Button==SButton.Q && GeometryEnabled && Context.IsPlayerFree && Available())
+            if(e.Button is (SButton.Q or SButton.C) && GeometryEnabled && Context.IsPlayerFree &&
+                Game1.activeClickableMenu==null && Available())
             {
                 helper.Input.Suppress(e.Button);
-                mode=ReviewLayers.Next(mode);
+                mode=e.Button==SButton.Q?ReviewLayers.ToggleGraphics(mode):ReviewLayers.NextChannel(mode);
                 Game1.addHUDMessage(new HUDMessage(ReviewLayers.Label(mode),2));
                 log.Log($"PBR view: {mode}.",LogLevel.Trace);
                 return;

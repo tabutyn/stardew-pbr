@@ -302,9 +302,15 @@ internal sealed partial class OrbitMenu : IClickableMenu,IDisposable
             if(NoteHit(Game1.getMouseX(true),Game1.getMouseY(true)) is V3 hit)reviewApprove(hit);
             return;
         }
-        if(key==Keys.Q)
+        if(key is Keys.Q or Keys.C or Keys.M)
         {
-            target=target with {Channel=ReviewLayers.Next(target.Channel,preview:true)};
+            var channel=key switch
+            {
+                Keys.Q=>ReviewLayers.ToggleGraphics(target.Channel),
+                Keys.C=>ReviewLayers.NextChannel(target.Channel),
+                _=>target.Channel==DisplayMode.Mesh?DisplayMode.Lit:DisplayMode.Mesh
+            };
+            target=target with {Channel=channel};
             Game1.addHUDMessage(new HUDMessage(ReviewLayers.Label(target.Channel),2));
         }
         if(key==Keys.D9)target=target with {Channel=DisplayMode.Lit};
