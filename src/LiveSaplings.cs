@@ -25,7 +25,7 @@ internal sealed class LiveSaplings
     internal readonly SceneArt Art=new();
     bool dirty;
 
-    readonly record struct Variant(Texture2D Texture,SaplingFrame Frame,bool Flip,bool Fertilized);
+    readonly record struct Variant(Texture2D Texture,SaplingFrame Frame,bool Flip,bool Fertilized,WildTreeForm Form);
     sealed class Plant
     {
         internal readonly Vector2 Tile;
@@ -112,7 +112,7 @@ internal sealed class LiveSaplings
         }
         var tex=tree.texture.Value;
         if(tex==null || tex.IsDisposed)return false;
-        var key=new Variant(tex,frame,tree.flipped.Value,tree.fertilized.Value);
+        var key=new Variant(tex,frame,tree.flipped.Value,tree.fertilized.Value,WildTreeGeometry.Sapling(tree.treeType.Value,frame.Height));
         if(plant.Last==key)return true;
         if(!variants.TryGetValue(key,out var shape))
         {
@@ -154,6 +154,6 @@ internal sealed class LiveSaplings
             }
             pixels[y*16+x]=c.PackedValue;
         }
-        return PropShape.Make(Kind.Seedling,pixels,key.Flip);
+        return PropShape.Make(Kind.Seedling,pixels,key.Flip,sapling:key.Form);
     }
 }

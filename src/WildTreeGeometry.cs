@@ -5,7 +5,7 @@ namespace StardewPBR;
 internal enum WildTreeForm
 {
     Ordinary, Mushroom, Mystic, Palm, CoconutPalm, Oak, Maple, Pine, Mahogany, RainOak, RainMaple,
-    BareOak, BareMaple, BareMahogany, BareRainOak, BareRainMaple, Fiddlehead
+    BareOak, BareMaple, BareMahogany, BareRainOak, BareRainMaple, Fiddlehead, YoungMushroom, YoungLeaves
 }
 
 internal readonly record struct WildTreeProfile(WildTreeForm Form,bool Mirror=false,bool Fruit=false)
@@ -59,7 +59,7 @@ internal static class WildTreeGeometry
     }
 
     internal static CrownInk Ink(WildTreeForm form)=>form switch {
-        WildTreeForm.Mushroom=>new(53,71,23,46),
+        WildTreeForm.Mushroom=>new(52,76,20,46),
         WildTreeForm.Mystic=>new(44,96,13,49),
         WildTreeForm.Palm=>new(49,69,33,52),
         WildTreeForm.CoconutPalm=>new(64,82,18,35),
@@ -72,8 +72,40 @@ internal static class WildTreeGeometry
         _=>default
     };
 
+    internal static WildTreeForm Sapling(string? type,int height)=>height!=32?WildTreeForm.Ordinary:type switch
+    {
+        "7"=>WildTreeForm.YoungMushroom,"9"=>WildTreeForm.YoungLeaves,_=>WildTreeForm.Ordinary
+    };
+
+    static Structure Young(WildTreeProfile profile,int width,int height,byte[] mask)
+    {
+        float cx=width*.5f;
+        var faces=new List<Facet>();
+        if(profile.Form==WildTreeForm.YoungMushroom)
+        {
+            float rim=height*.70f;
+            PlantGeometry.Stem(faces,new(cx,-1,0),new(cx,-1,rim),2,1.65f);
+            // The round gill plate sits under a shallow red dome.
+            PlantGeometry.Lobe(faces,new(cx,-1,rim),new(cx,4.25f,2.65f));
+        }
+        else
+        {
+            PlantGeometry.Stem(faces,new(cx,-1,0),new(cx,-1,height*.67f),1.25f,.7f);
+            foreach(int side in new[]{-1,1})
+            {
+                PlantGeometry.Blade(faces,new(cx,-1,height*.48f),new(cx+side*cx,1,height*.57f),2,2);
+                PlantGeometry.Blade(faces,new(cx,-1,height*.61f),new(cx+side*cx*.78f,-3,height*.76f),1.8f,1.7f);
+            }
+            PlantGeometry.Blade(faces,new(cx,-1,height*.6f),new(cx,-5,height*.8f),2.4f,1.8f);
+        }
+        if(profile.Mirror)PlantGeometry.Mirror(faces,width);
+        return PlantGeometry.Stencil(faces,width,height,mask,separateShadowParts:true,tree:true);
+    }
+
     internal static Structure Build(WildTreeProfile profile,int width,int height,int left,int foot,byte[] mask)
     {
+        if(profile.Form is WildTreeForm.YoungMushroom or WildTreeForm.YoungLeaves)
+            return Young(profile,width,height,mask);
         if(profile.Form is WildTreeForm.BareOak or WildTreeForm.BareMaple or WildTreeForm.BareMahogany or
             WildTreeForm.BareRainOak or WildTreeForm.BareRainMaple or WildTreeForm.Fiddlehead)
             return BareTreeGeometry.Build(profile,width,height,left,foot,mask);
@@ -113,7 +145,7 @@ internal static class WildTreeGeometry
             Shoot(24,-4,0,4.5f,23.7f,-4.4f,50,4.2f);
             Shoot(23.7f,-4.4f,50,4.2f,24.1f,-6.8f,61,5.4f);
             // A broad dome rises from a shallower gilled underside.
-            Bowl(24,-6.8f,59,new Vector3(24.1f,16.2f,12.2f),6.45f);
+            Bowl(24,-3,58,new Vector3(24,13.4f,17),5.3f);
         }
 
         void Bowl(float x,float y,float z,Vector3 size,float underside)

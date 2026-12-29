@@ -7,6 +7,16 @@ internal static class BackwoodsChecks
     internal static void Run(Action<bool,string> check)
     {
         Terraces(check);
+        check(MapTree.Island(788,45,5,false)==MapTree.Island(983,48,11,false) &&
+              MapTree.Island(855,48,7,false) is { X:45,Y:5,Width:6,Rows:7 } &&
+              MapTree.Island(369,36,11,false)==MapTree.Island(402,37,12,false) &&
+              MapTree.Island(980,20,11,false)==null,
+            "island tree crowns, trunks and understory share one origin each without absorbing driftwood");
+        check(MapTree.Island(433,9,13,true)==MapTree.Island(561,9,17,true) &&
+              MapTree.Island(437,30,19,true)==MapTree.Island(568,33,23,true) &&
+              MapTree.Island(180,21,1,true)==MapTree.Island(339,21,5,true) &&
+              MapTree.Island(180,23,1,true)!=MapTree.Island(180,21,1,true),
+            "Island Southeast retains two leaning palms and distinct canopy and trunk pairs");
         var pine=new MapTree(9,27,3,6,10,0);
         check(Enumerable.Range(0,4).All(row=>Enumerable.Range(0,3).All(col=>
             MapTree.FromTile(10+25*row+col,9+col,27+row)==pine)) &&

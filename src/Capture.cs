@@ -883,7 +883,7 @@ internal sealed partial class Capture
     readonly string locationName;
     readonly bool reviewChannel,shoreReview;
     readonly (int Width,Atlas Source)? reviewBank;
-    readonly bool outdoorsMap,Standard,dungeonWalls,fixedCave,compactCave,bugLair,caveBackfill,masteryCave,volcano,Hilltop,fixedTerraces;
+    readonly bool islandFarmLayout,outdoorsMap,Standard,dungeonWalls,fixedCave,compactCave,bugLair,caveBackfill,masteryCave,volcano,Hilltop,fixedTerraces;
     readonly int caveColumns;
     readonly MapWindow region;
     readonly List<Draw> draws;
@@ -937,6 +937,7 @@ internal sealed partial class Capture
             world.CliffYard=false; // Only the short demonstration strips need floor extensions.
         }
         string cliffPath=visit?.Asset??farm.mapPath.Value;
+        islandFarmLayout=farm is Farm && Game1.whichFarm==6 || visit?.Source=="Farm_Island";
         Standard=farm is Farm && Game1.whichFarm==0 || visit?.Source=="Farm";
         // Preserve native Hill-top joins when fitting calibrated courses.
         Hilltop=farm is Farm && Game1.whichFarm==3 || ReviewYard.IsHillside(locationName) || visit?.Source=="Farm_Mining";
@@ -1303,12 +1304,12 @@ internal sealed partial class Capture
     {
         // A diagonal can cross screenshot chunks. Resolve the complete run
         // before trees on the upper shelf ask for their root elevation.
-        if((Standard || railBluff || backwoods) && q.Right.X==16 && q.Down.Y==16 &&
+        if((Standard || railBluff || backwoods || islandFarmLayout) && q.Right.X==16 && q.Down.Y==16 &&
             q.Texture.Name?.EndsWith("outdoorsTileSheet",StringComparison.OrdinalIgnoreCase)==true)
         {
             var uv=Vector2.Min(q.Uv,q.Uv+q.Span);
             int tile=(int)MathF.Round(uv.X/16)+25*(int)MathF.Round(uv.Y/16);
-            if(Standard || RailBluff.FenceTile(tile) || backwoods && tile is 411 or 436)
+            if(Standard || RailBluff.FenceTile(tile) || (backwoods || islandFarmLayout) && tile is 411 or 436 or 409)
                 terrain.Register(tile,(int)MathF.Round(q.Origin.X/16),(int)MathF.Round(q.Origin.Y/16));
             return;
         }
@@ -1745,11 +1746,23 @@ internal sealed partial class Capture
         int cavernIndex=(int)MathF.Round(xy.X/16)+32*(int)MathF.Round(xy.Y/16);
         var cavernShrub=cavernTile.IslandCavernShrub?IslandCavern.Shrub(cavernIndex,tx,ty):null;
         var shorePalm=cavernTile.IslandShore?IslandNortheast.Palm(cavernIndex,tx,ty,region.X/16,region.Y/16):null;
+        bool southeast=locationName=="IslandSouthEast";
+        bool islandFarm=islandFarmLayout && tex.Width==512 && tex.Name.EndsWith("_island_tilesheet_1",StringComparison.Ordinal);
+        var orchardGroup=r.X==16 && s.Y==16 && r.Y==0 && s.X==0 && tex.Art!=null && landmark==null &&
+            (islandFarm || southeast && islandTile)?MapTree.Island(cavernIndex,tx,ty,southeast):null;
+        // The repeated trunks on Back are the fill behind the paired
+        // foreground trees. Only the registered pair owns a raised trunk.
+        if(orchardGroup is { Row:5 } border && ((border.X+region.X/16)&1)==0)
+        {
+            orchardGroup=null;
+            k=Kind.Ground;
+        }
+        if(orchardGroup is { Row:13 })shorePalm=orchardGroup;
         bool shoreLip=cavernTile.IslandShore && IslandNortheast.SandLip(cavernIndex);
         if(shoreLip)k=Kind.Ground;
         bool cavernStone=cavernTile.IslandCavern && IslandCavern.Stone(cavernIndex);
         bool cavernVine=cavernTile.IslandCavern && !shorePalm.HasValue && IslandCavern.Attached(cavernIndex);
-        if(cavernShrub.HasValue || shorePalm.HasValue)k=Kind.Canopy;
+        if(cavernShrub.HasValue || shorePalm.HasValue || orchardGroup.HasValue)k=Kind.Canopy;
         if(cavernStone)
         {
             k=Kind.Ridge;
@@ -1831,7 +1844,7 @@ internal sealed partial class Capture
         var townTree=r.X==16 && s.Y==16 && r.Y==0 && s.X==0
             ?TownCanopy(tex,(int)cellTile.X,(int)cellTile.Y,xy.X,xy.Y):null;
         if(mountainTree.HasValue || townTree.HasValue)k=Kind.Canopy;
-        var farmFence=outdoors?terrain.FarmFence(tile,tx,ty):null;
+        var farmFence=outdoorSheet && (Standard || backwoods || islandFarmLayout)?terrain.FarmFence(tile,tx,ty):null;
         if(terrainOnly && (farmFence.HasValue || k is not (Kind.Ground or Kind.Paving or Kind.Water or Kind.Ridge or Kind.Wood) ||
             outdoors && (tile is 411 or 835 or 860 or 885 || tile==436 && terrain.FenceReturn(tile,tx,ty).HasValue)))return;
         if(farmFence is { } farmRail)
@@ -1897,7 +1910,7 @@ internal sealed partial class Capture
         bool side=outdoors && MapGeometry.SideTile(tile);
         bool grassEdge=tex.Art!=null && !Standard && outdoorSheet && GrassTurn.Mark(tile)!=0 && r.X==16 && s.Y==16 &&
             r.Y==0 && s.X==0;
-        if(k==Kind.Canopy && (mountainTree??townTree?.Tree??cavernShrub??shorePalm??MapTree.FromTile(tile,tx,ty)) is MapTree group)
+        if(k==Kind.Canopy && (mountainTree??townTree?.Tree??cavernShrub??shorePalm??orchardGroup??MapTree.FromTile(tile,tx,ty)) is MapTree group)
         {
             if(!forest.TryGetValue(group,out shape))
             {
@@ -1914,7 +1927,7 @@ internal sealed partial class Capture
                 if(shorePalm.HasValue)
                 {
                     shape.CliffRoot=true;
-                    shape.AnchorX=shape.Left+1;
+                    shape.AnchorX=shape.Left+(group.Column==21?shape.Width-2:1);
                 }
             }
             tx=shape.X;ty=shape.Y;
@@ -1948,7 +1961,7 @@ internal sealed partial class Capture
             }
         }
 
-        bool fittedTree=k==Kind.Tree && shape?.WildTree.Authored==true;
+        bool fittedTree=k is Kind.Tree or Kind.Canopy && shape?.WildTree.Authored==true;
         SprinklerStyle sprinkler=default;
         Design model=transport;
         bool stencil=false,machineStencil=false;

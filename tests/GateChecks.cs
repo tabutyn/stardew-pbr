@@ -75,7 +75,7 @@ internal static class GateChecks
             cap.Height(post.X+4,top+5,out var shaftNormal)<18 && shaftNormal.Z==0,
             "the 360 end post keeps the first shaft pixels off its flat top");
         farmFence.Register(409,1,4);
-        check(Rails(409)[0].Hi.Z==11 && farmFence.FarmFence(434,1,5)==farmFence.FarmFence(409,1,4) &&
+        check(Rails(409)[0].Hi.Z==14 && farmFence.FarmFence(434,1,5)==farmFence.FarmFence(409,1,4) &&
             farmFence.PostFrame(1,4)==409,"broken upper rail and lower shaft share one shortened post");
         var fenceWorld=new WorldGeometry();
         var nearPost=post with {Owner=1,NativeWood=true,MapWood=true,Links=Links.East};

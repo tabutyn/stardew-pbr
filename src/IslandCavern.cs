@@ -103,6 +103,11 @@ internal sealed partial class Terrain
         // fitted face there, even when the crown projects over open air.
         for(int u=x;u>=x-4;u--)
             if((uint)u<w && CavernCourse(y*w+u))return Height(y*w+u);
+        // Other cliff palms lean in both directions. Search directly
+        // behind the last trunk texel for the supporting rock face.
+        for(int v=y;v>=Math.Max(0,y-16);v--)
+        for(int u=Math.Max(0,x-2);u<=Math.Min(w-1,x+2);u++)
+            if(IsFace(v*w+u))return Height(v*w+u);
         return null;
     }
 

@@ -740,7 +740,7 @@ internal static class SpriteSkin
             // The painted border stays exact even next to a small facet.
             bool Plane(Vector3[] data)=>
                 MathF.Abs((data[a+1].Z-data[a].Z)-(data[d+1].Z-data[d].Z))<.00005f;
-            if(compactRuns && step==1 && Plane(front) && Plane(back))
+            if(compactRuns && (roots==null || y<h-16) && step==1 && Plane(front) && Plane(back))
             {
                 bool Follows(Vector3[] surface,int from,int offset)=>
                     MathF.Abs(surface[from+offset].Z-surface[from].Z-

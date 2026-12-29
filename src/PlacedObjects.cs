@@ -60,7 +60,11 @@ internal sealed partial class Capture
                 ReadOrchard(orchard,x,y,pixelsFor);
             if(feature is not StardewValley.TerrainFeatures.Tree tree || detached?.Saplings.Owns(tree)==true)continue;
             if(x>=-2 && y>=0 && x*16<w+32 && y*16<h+112)
-                trees[(x,y)]=MapGeometry.TreeAt(x,y);
+            {
+                var art=trees[(x,y)]=MapGeometry.TreeAt(x,y);
+                if(SaplingFrame.ForStage(tree.growthStage.Value) is { } frame)
+                    art.WildTree=new(WildTreeGeometry.Sapling(tree.treeType.Value,frame.Height),tree.flipped.Value);
+            }
         }
         foreach(var clump in farm.resourceClumps)
         {

@@ -94,7 +94,8 @@ internal sealed class PropShape
     }
 
     public static PropShape? Make(Kind kind,uint[] pixels,bool flip,SpriteProfiles.CropForm crop=default,
-        Boulder boulder=Boulder.None,ShrubProfile shrub=default,ForageForm forage=ForageForm.None)
+        Boulder boulder=Boulder.None,ShrubProfile shrub=default,ForageForm forage=ForageForm.None,
+        WildTreeForm sapling=default)
     {
         int rows=kind switch
         {
@@ -107,7 +108,7 @@ internal sealed class PropShape
         };
         int width=kind==Kind.Grass?15:16;
         if(rows==0 || pixels.Length!=width*rows)return null;
-        return Fit(kind,width,rows,pixels,flip,crop,boulder:boulder,shrub:shrub,forage:forage);
+        return Fit(kind,width,rows,pixels,flip,crop,boulder:boulder,shrub:shrub,forage:forage,sapling:sapling);
     }
 
     internal static PropShape? CropPose(bool raised,uint[] pixels,bool flip,SpriteProfiles.CropForm crop,int sway)
@@ -140,10 +141,11 @@ internal sealed class PropShape
 
     static PropShape? Fit(Kind kind,int width,int rows,uint[] pixels,bool flip,
         SpriteProfiles.CropForm crop=default,FieldWoodForm wood=default,Boulder boulder=Boulder.None,
-        ShrubProfile shrub=default,ForageForm forage=ForageForm.None)
+        ShrubProfile shrub=default,ForageForm forage=ForageForm.None,WildTreeForm sapling=default)
     {
         var profiles=new SpriteProfiles(width,rows);
         var stamp=profiles.Shape(0,0,0,width,rows,boulder,crop,wood,mirrored:flip,shrub:shrub,forage:forage)!;
+        if(kind==Kind.Seedling && sapling!=default)stamp.Tree=new(sapling,flip);
         int l=width,r=0,t=rows,b=0;
         uint At(int x,int y)=>pixels[y*width+(flip?width-1-x:x)];
         bool ore=OreGeometry.Model(boulder);
@@ -165,8 +167,8 @@ internal sealed class PropShape
         for(int y=t;y<b;y++)
         for(int x=l;x<r;x++)
             if(Solid(At(x,y)))art.Paint(x,y,At(x,y));
-        return new(art,proxies[0],foliage:shrub.NativeGround || forage!=ForageForm.None && ForageArt.Surface(forage)==Form.Shrub,
-            ownPaint:shrub.NativeGround || forage!=ForageForm.None);
+        return new(art,proxies[0],foliage:sapling!=default || shrub.NativeGround || forage!=ForageForm.None && ForageArt.Surface(forage)==Form.Shrub,
+            ownPaint:sapling!=default || shrub.NativeGround || forage!=ForageForm.None);
     }
 
     internal static PropShape FromArt(Cutout art,Design design,Structure geometry,ShippingLid.Material? lidPaint=null) =>

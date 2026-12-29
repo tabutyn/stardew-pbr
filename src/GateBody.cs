@@ -38,7 +38,7 @@ internal sealed class GateBody
         int i=0;
         if(wood)
         {
-            int height=cell.MapFrame switch {409=>11,>0=>18,_=>cell.MapWood?24:22};
+            int height=cell.MapFrame switch {409=>14,>0=>18,_=>cell.MapWood?24:22};
             parts[i++]=new(cell.Owner,new(x-4,y-3,0),new(x+4,y+5,height),cell.Ink,Oval:true);
         }
         else

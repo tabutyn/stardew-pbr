@@ -559,10 +559,28 @@ internal static class ProfileChecks
         foreach(bool mirror in new[]{false,true})
         {
             var mesh=WildTreeGeometry.Build(new(WildTreeForm.Oak,mirror),48,96,0,0,mask);
+            var vertices=mesh.WorldFaces.SelectMany(f=>new[]{f.A,f.B,f.C}).ToHashSet();
             check(mesh.Hit(13,89,out var z,out _) && z<.7f && mesh.Hit(28,93,out z,out _) && z<.7f &&
-                mesh.WorldFaces.Any(f=>f.B==new Vector3(13,-6,0)) && mesh.WorldFaces.Any(f=>f.C==new Vector3(28,-2,0)),
+                vertices.Contains(new Vector3(13,-6,0)) && vertices.Contains(new Vector3(28,-2,0)) &&
+                mesh.WorldFaces.SequenceEqual(mesh.Faces),
                 $"oak {(mirror?"mirrored":"normal")} drawn contacts and shadow geometry reach both root tips");
         }
+        foreach(string species in new[]{"7","9"})
+        {
+            var young=WildTreeGeometry.Sapling(species,32);
+            var seed=PropShape.Make(Kind.Seedling,Enumerable.Repeat(0xff335577u,512).ToArray(),true,sapling:young)!;
+            var m=seed.At(seed.Place(0,0)).Mesh!;
+            check(young!=default && WildTreeGeometry.Sapling(species,16)==default && m.NativeContacts &&
+                m.WorldFaces.Any(f=>f.A.Z>=15) && m.WorldFaces.Any(f=>f.A.Z==0),
+                $"young tree {species} has a separate rooted stem and raised crown");
+        }
+        var solidRoot=new byte[48*96];
+        for(int y=10;y<96;y++)for(int x=0;x<48;x++)
+            if(y<67 || x>=16 && x<32 && (y>=82 || x>=20 && x<28))solidRoot[y*48+x]=1;
+        var traced=WildTreeGeometry.Build(new(WildTreeForm.Maple),48,96,0,0,solidRoot);
+        check(new[]{17,30}.All(x=>new[]{83,95}.All(y=>traced.Hit(x,y,out var z,out _) && z<.8f)) &&
+              traced.Hit(24,83,out var bole,out _) && bole>6,
+            "four toes meet the soil even when solid bark connects the rear tips to the front ones");
         foreach(var kind in new[]{Kind.Tree,Kind.FruitTree,Kind.Stump,Kind.Canopy})
         {
             var stamps=new SpriteProfiles(w,h);

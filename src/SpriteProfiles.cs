@@ -276,18 +276,31 @@ internal sealed class SpriteProfiles
         // beyond the alpha we could capture for the tree.
         // An occluded trunk can leave its last visible texel well above
         // its root. Keep the empty rows so world height stays fixed.
-        int bottom=Math.Max(sprite.Y+sprite.Height,tree.Y);
-        int rows=bottom-sprite.Y;
-        int right=sprite.X+sprite.Width;
-        if(sprite.Width is <2 or >128 || rows is <2 or >128 ||
-           right<=0 || bottom<=0 || sprite.X>=width || sprite.Y>=height ||
+        // Bounds measured after compositing can exclude a whole root or
+        // split a plant where an adjacent rail or leaf was drawn last.
+        var fitted=sprite;
+        if(tree.Top>0 && sprite.Kind==Kind.Canopy)
+        {
+            int x0=sprite.X,x1=x0+sprite.Width,y0=sprite.Y;
+            foreach(var (a,b,row) in tree.Rows())
+            {
+                x0=Math.Min(a,x0);x1=Math.Max(b,x1);y0=Math.Min(y0,tree.Y-row-1);
+            }
+            fitted=sprite with {X=x0,Width=x1-x0,Y=y0,Height=sprite.Height+sprite.Y-y0};
+        }
+        int bottom=Math.Max(fitted.Y+fitted.Height,tree.Y);
+        int rows=bottom-fitted.Y;
+        int right=fitted.X+fitted.Width;
+        if(fitted.Width is <2 or >128 || rows is <2 or >128 ||
+           right<=0 || bottom<=0 || fitted.X>=width || fitted.Y>=height ||
            !tree.CompleteArt && !tree.WildTree.Authored && !tree.Orchard.Authored &&
-                (sprite.X<0 || sprite.Y<0 || right>width))
+                (fitted.X<0 || fitted.Y<0 || right>width))
             return false;
-        for(int y=Math.Max(0,sprite.Y);y<Math.Min(bottom,height);y++)
-        for(int x=Math.Max(0,sprite.X);x<Math.Min(right,width);x++)
+        for(int y=Math.Max(0,fitted.Y);y<Math.Min(bottom,height);y++)
+        for(int x=Math.Max(0,fitted.X);x<Math.Min(right,width);x++)
             if(owner[y*width+x]==id && !tree.Covers(x,y))return false;
 
+        sprite=fitted;
         var stamp=Shape(id,sprite.X,sprite.Y,sprite.Width,rows)!;
         stamp.Tree=tree.WildTree;
         stamp.Orchard=tree.Orchard;

@@ -8,6 +8,12 @@ namespace StardewPBR;
 // including asymmetric toes and the inset at the back of a stump.
 internal sealed record RootFoot(int[] Ends,float X,float Y)
 {
+    // A second pair of roots flares out behind the front toes. Their
+    // side pixels can join solid bark all the way to the first pair.
+    internal int RearRow {get;init;}
+    internal int Left {get;init;}
+    internal int Right {get;init;}
+
     internal static RootFoot? Trace(int width,int height,byte[] mask,int band,bool stump=false)
     {
         if(width<3 || band<2)return null;
@@ -31,7 +37,20 @@ internal sealed record RootFoot(int[] Ends,float X,float Y)
         for(int i=0;i<width;i++)
             if(i<l || i>r)ends[i]=0;
             else rear=Math.Min(rear,ends[i]);
-        return new(ends,(l+r+1)*.5f,(rear+bottom)*.5f-height);
+        // Use the first wide row of the root flare, even where no
+        // transparent line separates the rear toes from the front pair.
+        int rearRow=0;
+        if(!stump && height>=44 && r-l>=11)
+        {
+            int span=r-l+1;
+            for(int y=Math.Max(0,bottom-15);y<bottom-5;y++)
+            {
+                int n=0;
+                for(int x=l;x<=r;x++)if(mask[y*width+x]!=0)n++;
+                if(n>=span*.67f){rearRow=y;break;}
+            }
+        }
+        return new(ends,(l+r+1)*.5f,(rear+bottom)*.5f-height){RearRow=rearRow,Left=l,Right=r+1};
     }
 
     internal int Edge(int x)
@@ -45,7 +64,15 @@ internal sealed record RootFoot(int[] Ends,float X,float Y)
         int end=Edge(x);
         if(end==0)return 1;
         float t=Math.Clamp((end-y)/5f,0,1);
-        return t*t*(3-2*t);
+        float weight=t*t*(3-2*t);
+        if(RearRow>0 && y>=RearRow-6)
+        {
+            float radius=x<X?X-Left:Right-X;
+            float side=Math.Clamp((Abs(x-X)/radius-.38f)/.31f,0,1);
+            float down=Math.Clamp((y-RearRow+6)/6f,0,1);
+            weight*=1-side*side*(3-2*side)*down*down*(3-2*down);
+        }
+        return weight;
     }
 
     // Shift complete rings together. Blend back to authored branch
@@ -95,20 +122,30 @@ internal static class PlantGeometry
     {
         var roots=tree?RootFoot.Trace(width,height,mask,Math.Min(16,height/3)):null;
         roots?.Seat(faces,height);
+        // Keep the authored crown depth, but cut the rotated and shadow
+        // meshes to the same outline as the original-camera contacts.
+        physicalStencil|=roots!=null && height>=44 && roots.Right-roots.Left>=8;
         int back=Math.Max(1,(int)Ceiling(-faces.Min(f=>Min(f.A.Y,Min(f.B.Y,f.C.Y)))));
         float peak=physicalStencil?faces.Max(f=>Max(f.A.Z,Max(f.B.Z,f.C.Z))):0;
         int front=Math.Max(0,(int)Ceiling(faces.Max(f=>Max(f.A.Y,Max(f.B.Y,f.C.Y)))));
         return SpriteSkin.Shape(new Structure(faces.ToArray(),width,height,back,true,front,separateShadowParts:separateShadowParts),mask,false,
             preserveSolid:!physicalStencil,measuredContacts:true,minimumHeight:minimumHeight,
             stenciledShadowGaps:physicalStencil && separateShadowParts,roots:roots,
-            compactRuns:physicalStencil,forwardPaint:(int)Ceiling(floatHeight),
+            compactRuns:physicalStencil,forwardPaint:tree && physicalStencil?front:(int)Ceiling(floatHeight),
             contour:physicalStencil?Fit:null);
 
         // Transform both sides along the viewing ray. The image stays
         // fixed while the cast footprint follows the new profile.
         (float,float) Fit(int x,int y,float z,float rear)
         {
-            float top=Min(peak,Min(z,height-y))*relief;
+            float top=Min(peak,tree?z:Min(z,height-y))*relief;
+            if(tree && roots!=null && y>height-26)
+            {
+                float lower=Math.Clamp((y-height+26)/8f,0,1);
+                // Continue the stem under the canopy, narrowing the
+                // projection towards the tips before RootFoot seats it.
+                top=Min(top,height-y+1-lower);
+            }
             return (top+floatHeight,Min(rear*relief,Max(0,top-.18f))+floatHeight);
         }
     }

@@ -20,10 +20,33 @@ internal readonly record struct MapTree(int X,int Y,int Width,int Rows,int Colum
         return null;
     }
 
+    // The island farm uses the seasonal 32-column sheet. Its flowering
+    // trees span three render layers, including the two bottom trunk cells.
+    internal static MapTree? Island(int tile,int x,int y,bool southeast)
+    {
+        int u=tile%32,v=tile/32;
+        if(!southeast && u is >=20 and <=25 && (v is >=24 and <=28 ||
+            v is 29 or 30 && u is 22 or 23))return new(x-u+20,y-v+24,6,7,20,24);
+        if(u is 17 or 18 && v is 11 or 12)return new(x-u+17,y-v+11,2,2,17,11);
+        if(!southeast)return null;
+        if(u is >=17 and <=24 && v is >=13 and <=17)
+        {
+            int start=u<21?17:21;
+            return new(x-u+start,y-v+13,4,5,start,13);
+        }
+        if(u is 20 or 21 && v is >=5 and <=7)return new(x-u+20,y-v+5,2,5,20,5);
+        if(u is 19 or 20 && v is >=8 and <=10)return new(x-u+19,y-v+6,2,5,20,5);
+        return IslandCavern.Shrub(tile,x,y);
+    }
+
     public Cutout Make(int height,int lift,byte[]? alpha,int textureWidth,Func<int,uint>? ink=null)
     {
         int bottom=(Y+Rows)*16;
         var sheet=new Cutout(X*16+Width*8,bottom,Width*16,Rows*16,lift);
+        if(textureWidth==400 && Width==3 && Rows==6 && Row==0)
+            sheet.WildTree=new(Column switch {0=>WildTreeForm.Oak,3=>WildTreeForm.Maple,
+                10=>WildTreeForm.Pine,_=>WildTreeForm.Ordinary});
+        if(Column>=17 && textureWidth==512)return sheet;
         // Continue a clipped trunk down to its roots using only the alpha
         // of this tree's own tiles. Do not extend adjacent crowns over gaps.
         if(bottom<=height || alpha==null || Rows<6)return sheet;
