@@ -211,13 +211,14 @@ internal sealed class LiveLighting
             string season=TerrainSeason;
             var edits=ElevationFor(location,season);
             var displayed=scene.Frame.ElevationEdits??ElevationEdits.Empty;
-            if(!edits.Pins.SequenceEqual(displayed.Pins) || !edits.Edges.SequenceEqual(displayed.Edges) ||
-                !edits.Fronts.SequenceEqual(displayed.Fronts) || !edits.SingleEdges.SequenceEqual(displayed.SingleEdges))delay=1;
+            bool annotations=scene.Terrain?.Landscape!=null;
+            if(!annotations && (!edits.Pins.SequenceEqual(displayed.Pins) || !edits.Edges.SequenceEqual(displayed.Edges) ||
+                !edits.Fronts.SequenceEqual(displayed.Fronts) || !edits.SingleEdges.SequenceEqual(displayed.SingleEdges)))delay=1;
             orbit=new OrbitMenu(scene,shapes,view with {Mode=mode},picked.Point,drag,x,y,
                 orbitMesh??=Task.Run(()=>Survey.Prepare(scene)),log,notes,edits,(before,after)=>
                 {
                     var saved=elevationFiles.Update(map,save,name,before,after,season);
-                    if(farm==location && !saved.SameGeometry(before))delay=1;
+                    if(!annotations && farm==location && !saved.SameGeometry(before))delay=1;
                     return saved;
                 },spotlight?picked.Light:lanternPosition,elevation,ReviewNote,dragging,
                 ReviewYard.IsObjectReviewMap(name)?ReviewNotePosition:null,

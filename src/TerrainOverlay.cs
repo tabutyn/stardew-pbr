@@ -114,7 +114,7 @@ internal static class TerrainOverlay
     static float Height(Scene scene,Terrain? terrain,int i)
     {
         if(terrain==null)return scene.CliffFace(i) || scene.Ground[i]?scene.Height[i]:0;
-        if(terrain.Edited(i))return terrain.Height(i);
+        if(terrain.Landscape!=null || terrain.Edited(i))return terrain.Height(i);
         if(terrain==scene.Terrain || scene.Terrain?.Edited(i)!=true)
             return scene.CliffFace(i) || scene.Frame.TerrainReview &&
                 scene.Frame.Sprites[scene.Frame.Owner[i]].Kind==Kind.Ledge?scene.Height[i]:terrain.Height(i);

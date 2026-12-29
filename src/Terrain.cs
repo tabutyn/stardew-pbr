@@ -475,7 +475,8 @@ internal sealed partial class Terrain
         // and stairs. A cropped walk solve can lift a bank before the
         // survey later returns its field to the correct datum.
         bool forestSurvey=f.World.ForestBluffs && f.ElevationEdits is {NativeGuides.Length:>0};
-        var walk=f.FarmCliffs || forestSurvey?null:WalkLevels.Solve(tiles,columns,terraceRise);
+        Landscape=f.TerrainSprites?.Landscape;
+        var walk=Landscape!=null || f.FarmCliffs || forestSurvey?null:WalkLevels.Solve(tiles,columns,terraceRise);
         bool quarry=tiles.Any(t=>t.QuarryLanding);
         bool westGorge=tiles.Any(t=>t.WestGorgeLanding);
         bool upperQuarry=tiles.Any(t=>t.QuarryUpperToe);
@@ -499,12 +500,23 @@ internal sealed partial class Terrain
             var tile=Tile(i%w,i/w);
             bool cap=tile.NorthBank!=0 && f.World.Coast?[i/w/16*columns+i%w/16]==null && NativeCap(i%w,i/w);
             bool water=At(i)==Kind.Water && !cap;
+            if(Landscape!=null && tile.Water && !tile.Deck && !cap)
+            {
+                // Spray, actors and animated ripples may obscure the bed.
+                // Their visible pixels can never carve holes in the shore.
+                if(f.World.Coast?[i/w/16*columns+i%w/16] is { } bank)
+                    water=bank.Height(i%w%16,i/w%16)!=0;
+                else if(f.ShoreReference is { } bed)
+                    water=bed[i]!=WaterSurface.Bed.Land;
+                if(f.Profiles?.TownRiverInk!=null && TownRiverCliff.Falling(f.Area.X+i%w,f.Area.Y+i/w))
+                    water=false;
+            }
             if(water && tile.Water)
             {
                 WaterPixels.Add(i);
                 distance[i]=255;
             }
-            else if(tile.Deck || (tile.Water && !cap && At(i) is not (Kind.Ground or Kind.Paving or Kind.Ridge)))
+            else if(tile.Deck || (Landscape==null && tile.Water && !cap && At(i) is not (Kind.Ground or Kind.Paving or Kind.Ridge)))
                 distance[i]=255;
             if(tile.Deck && tile.Water && (tile.SurfaceZ??0)>(tile.WaterZ??DefaultWater) &&
                 (f.Profiles?.Plank(i%w,i/w)??!water))
@@ -512,11 +524,19 @@ internal sealed partial class Terrain
                 planks[i]=tile.SurfaceZ??0;
                 face[i]=11;
             }
-            int datum=Datum(i%w,i/w);
+            int datum=Landscape!=null?-1:Datum(i%w,i/w);
             // The basket occludes the receiver but still floats over
             // the same water plane when seen from the side.
             bool basket=tile.Water && !cap && f.Sprites[f.Owner[i]].Design==Design.CrabPot;
             elevation[i]=datum>=0?(short)datum:(short)Math.Clamp(water || basket?tile.WaterZ??DefaultWater:tile.SurfaceZ??0,-64,96);
+        }
+        if(Landscape!=null)
+        {
+            ProjectLandscape(f,Landscape);
+            deckLevels=planks.Values.Distinct().ToArray();
+            FitShoreSeams();
+            FinishFloor(f);
+            return;
         }
         if(!f.FarmCliffs && tiles.Any(tile=>tile.EastApron))FitIslandApron(f.Area);
         // Read the terrain underneath foliage and use the fractional
@@ -873,6 +893,12 @@ internal sealed partial class Terrain
         FitFarmEdges(f);
         FitGroundTiers(f);
         FitCliffGrass(f);
+        FinishFloor(f);
+    }
+
+    void FinishFloor(Frame f)
+    {
+        int n=w*h;
         BuildFloor(f,0,w);
         // Distance to the bank, ignoring the bridge surface.
         for(int pass=0;pass<2;pass++)
@@ -891,6 +917,7 @@ internal sealed partial class Terrain
     // editor. Only the authored area needs a new floor and cliff field.
     internal Terrain WithEdits(Frame frame)
     {
+        if(Landscape!=null && ReferenceEquals(Landscape,frame.TerrainSprites?.Landscape))return this;
         // Do not overlay a new drawing on already fitted terrain.
         if(frame.World.Tidal!=null || frame.World.CoastalCrests!=null || frame.TerraceRise==WalkLevels.HilltopRise || hasTurf || HasElevationEdits || HasSewerGrates || frame.Profiles is {WetCliffs.Count:>0})return new Terrain(frame,tiles);
         var next=(Terrain)MemberwiseClone();
@@ -1612,7 +1639,8 @@ internal sealed partial class Terrain
                 for(int row=Math.Max(0,edge-1);row<=Math.Min(edge,h-1);row++)
                     s.OpenTerrainBelow(row*w+x,bottom);
             }
-            if(Edited(i) && (s.Ground[i] || s.Proxies[s.Frame.Owner[i]].Form is Form.Cliff or Form.Plateau))
+            if((Edited(i) || Landscape!=null && !Bank(i) && distance[i]==0 && !Plank(i) &&
+                (kind==Kind.Ridge || IsFace(i) || s.Proxies[s.Frame.Owner[i]].Form is Form.Cliff or Form.Plateau)) && (s.Ground[i] || s.Proxies[s.Frame.Owner[i]].Form is Form.Cliff or Form.Plateau))
             {
                 s.Height[i]=Height(i);
                 s.Ground[i]=!IsFace(i);

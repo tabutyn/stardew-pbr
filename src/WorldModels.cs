@@ -147,6 +147,7 @@ internal sealed partial class Survey
     internal static Vector3 Placement(Proxy p,float level)=>new(p.Art.X,p.Front+level,level);
     internal static float PropSupport(Scene s,Cutout a)=>s.SheetSupport(a)+(a.AnchorY-a.Y);
     static bool Placed(Scene scene,Proxy p)=>p.Solid && p.Width>0 && p.Art.Height>0 &&
+        !(scene.Terrain?.Landscape!=null && p.Form is Form.Cliff or Form.Plateau) &&
         !(scene.Terrain!=null && !scene.Frame.FarmCliffs && p.Art.Kind==Kind.Ridge);
     static readonly ConditionalWeakTable<object,IndexedModel> bodies=new();
     internal static ModelInstance Pose(Scene s,Cutout a,WorldRenderer library)
@@ -170,8 +171,12 @@ internal sealed partial class Survey
         // Group neighbouring patches into translation-independent blocks.
         // This keeps a local lantern from submitting the whole map.
         var tiles=new Dictionary<(int,int),MeshBuilder>();
-        foreach(var q in terrain.Ground)
+        if(s.Terrain is { } land)
+            foreach(var (_,part,offset) in land.Instances)instances.Add(new(part.Model,offset));
+        for(int i=0;i<terrain.Ground.Count;i++)
         {
+            if(i>=terrain.AssetStart && i<terrain.AssetEnd)continue;
+            var q=terrain.Ground[i];
             var key=((int)MathF.Floor(q.A.X/64)*64,(int)MathF.Floor(q.A.Y/64)*64);
             if(!tiles.TryGetValue(key,out var b))tiles.Add(key,b=new(new(key.Item1,key.Item2,0)));
             b.Quad(q.A,q.B,q.C,q.D);

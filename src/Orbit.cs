@@ -30,6 +30,7 @@ internal sealed class WorldMesh
 {
     internal readonly record struct Patch(Vector3 A,Vector3 B,Vector3 C,Vector3 D,Vector3 N,bool UnderDeck,bool Unpainted=false,bool RockSide=false,bool PaintHiddenGround=false);
     internal readonly List<Patch> Ground=new();
+    internal int AssetStart,AssetEnd;
     internal readonly Dictionary<Vector3,Vector3> CoastNormals=new();
     internal Scene? Source;
     internal readonly record struct Batch(int Start,int End,Vector3 Center,Vector3 Radius);
@@ -828,7 +829,7 @@ internal sealed partial class Survey
             // A flat plateau can span hundreds of rows. Its artwork is
             // indexed in world space, so combining adjacent strips is exact.
             bool backdrop=land.HasOrbitBackdrop;
-            bool BackdropAt(int x,int y)=>land.SideCell(y*w+x) || backdrop && land.OrbitBackdropAt(x,y) || Fitted(x,y);
+            bool BackdropAt(int x,int y)=>land.Instanced(x,y) || land.SideCell(y*w+x) || backdrop && land.OrbitBackdropAt(x,y) || Fitted(x,y);
             bool Fitted(int x,int y)=>land.CoastAt(x,y)!=null;
             var runs=new Dictionary<(int,int,float,bool),int>();
             var inclinedRuns=new Dictionary<(int,int,float,float),int>();
@@ -1135,6 +1136,11 @@ internal sealed partial class Survey
             DrawDeck(land);
             if(!loft)JoinGround(scene,land,area,scene.Frame.PlumbBanks,scene.Frame.ReviewChannel,basin!=null,
                 scene.Frame.World.PortalStone==null?-1:BackwoodsPortal.East-area.X);
+            if(collecting)mesh!.AssetStart=mesh.Ground.Count;
+            foreach(var (_,part,offset) in land.Instances)
+                foreach(var p in part.Panels)
+                    Quad(p.A+offset,p.B+offset,p.C+offset,p.D+offset,p.Normal);
+            if(collecting)mesh!.AssetEnd=mesh.Ground.Count;
         }
         else if(scene.Shore.Spans.Count==0)
             Quad(new(0,0,0),new(w,0,0),new(w,h,0),new(0,h,0),Vector3.UnitZ);
@@ -1365,7 +1371,7 @@ internal sealed partial class Survey
             // shared painted row so a flat cap cannot cover the original face.
             var current=land.Tile(x,y);
             var above=land.Tile(x,y-1);
-            bool paintedSeam=current.TownTerrace || above.TownTerrace ||
+            bool paintedSeam=land.Landscape!=null || current.TownTerrace || above.TownTerrace ||
                 current.HilltopCreek || above.HilltopCreek ||
                 current.GroveTerrace || above.GroveTerrace ||
                 current.WildernessRim || above.WildernessRim || current.MeadowCliff || above.MeadowCliff ||
@@ -1433,6 +1439,19 @@ internal sealed partial class Survey
             float low=land.Traced(i-w)||land.IsRamp(i-w)?land.Edges(i-w).Bottom:land.Bed(i-w)-(land.IsFace(i-w)?.5f:0);
             float high=land.Traced(i)||land.IsRamp(i)?land.Edges(i).Top:z+(wall?.5f:0);
             if(Math.Abs(low-high)<.0001f)continue;
+            if(land.Landscape!=null && high>low && !land.OpenWater(i) && !land.OpenWater(i-w))
+            {
+                // The far edge is a retaining wall. Extend the hidden floor
+                // to the back of its foot instead of leaning the wall
+                // along a camera ray. Both panels enter the shadow mesh.
+                var a=new Vector3(x,y+low,low);
+                var b=new Vector3(x,y+high,low);
+                var c=new Vector3(x,y+high,high);
+                var dx=Vector3.UnitX;
+                Quad(a,a+dx,b+dx,b,Vector3.UnitZ,unpainted:true);
+                Quad(b,b+dx,c+dx,c,-Vector3.UnitY,unpainted:true,rockSide:true);
+                continue;
+            }
             if(returns && (land.PaintedReturnCell(i) || land.PaintedReturnCell(i-w) ||
                 land.CoversPaintedReturn(x,y,high-low)))
             {

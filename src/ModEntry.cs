@@ -59,6 +59,35 @@ public sealed class ModEntry : Mod
         live=new LiveLighting(helper,Monitor,config);
         try{ReviewWeather.Hook(inputHarmony);}
         catch(Exception error){Monitor.Log($"Review weather override unavailable. {error}",LogLevel.Warn);}
+        helper.ConsoleCommands.Add("pbr_terrain_inventory","List Town or Forest terrain sprites. Use joints [frame] to inspect exposed steps.",(_,args)=>
+        {
+            if(live.ReviewScene?.Terrain?.Landscape is not { } world)
+            {
+                Monitor.Log("Open Town or Forest with PBR active to inspect the terrain inventory.",LogLevel.Info);
+                return;
+            }
+            Monitor.Log($"{world.RegionCount} terrain regions · {world.Flights.Length} stairways",LogLevel.Info);
+            Monitor.Log($"{world.Connections} fitted ends, {world.HiddenSteps} steps behind foreground, {world.Conflicts.Length} exposed steps including intentional cuts.",LogLevel.Info);
+            if(args.Length>0 && args[0]=="joints")
+            {
+                int? frame=args.Length>1 && int.TryParse(args[1],out int id)?id:null;
+                foreach(var joint in world.Conflicts)
+                {
+                    int x=joint.X,y=joint.Y;
+                    var a=world.At(x,y);
+                    var b=world.At(x+(joint.South?0:1),y+(joint.South?1:0));
+                    if(frame!=null && a.Asset!.Key.Id!=frame && b.Asset!.Key.Id!=frame)continue;
+                    Monitor.Log($"({x},{y}) {(joint.South?"south":"east")} {a.Asset!.Key} at {a.Z} to {b.Asset!.Key} at {b.Z} · step {joint.Gap:0.###} · covered 0x{joint.Covered:x4}",LogLevel.Info);
+                }
+                return;
+            }
+            foreach(var row in world.Inventory)
+            {
+                var stamp=row.Sprite;
+                Monitor.Log($"{stamp.Family} #{stamp.Id} {stamp.Layer} {stamp.Role} · {row.Function} × {row.Count}",
+                    row.Function=="unassigned"?LogLevel.Warn:LogLevel.Info);
+            }
+        });
         var review=new ReviewYard(helper,Monitor,live,live.Notes,config);
         live.ReviewNote=review.CreateNote;
         live.ReviewNotePosition=review.NotePosition;

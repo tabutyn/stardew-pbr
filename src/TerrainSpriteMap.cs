@@ -51,12 +51,25 @@ internal sealed class TerrainSpriteMap
     readonly record struct Node(TerrainSprite Sprite,int Sheet,int Below,uint[]? Ink,bool Animated,bool Visible);
     readonly Node[] entries;
 
-    TerrainSpriteMap(int width,int height,int[] heads,Node[] entries)
+    internal readonly bool Forest;
+    readonly Lazy<SpriteLandscape>? assembly;
+    internal SpriteLandscape? Landscape=>assembly?.Value;
+    internal bool UsesAssets=>assembly!=null;
+    internal IEnumerable<(int X,int Y,TerrainSprite Sprite)> Stamps()
+    {
+        for(int i=0;i<heads.Length;i++)
+        for(int k=heads[i];k!=0;k=entries[k-1].Below)
+            yield return (i%Width,i/Width,entries[k-1].Sprite);
+    }
+
+    TerrainSpriteMap(int width,int height,int[] heads,Node[] entries,bool assemble,bool forest)
     {
         Width=width;Height=height;
         this.heads=heads;
         this.entries=entries;
-        ResolveCourses();
+        Forest=forest;
+        if(assemble)assembly=new(()=>new SpriteLandscape(this));
+        else ResolveCourses();
     }
 
     internal sealed class Builder
@@ -66,9 +79,10 @@ internal sealed class TerrainSpriteMap
         readonly List<Node> entries=new();
         readonly Dictionary<(int Sheet,int Frame),uint[]> frames=new();
 
-        internal Builder(int width,int height)
+        readonly bool assemble,forest;
+        internal Builder(int width,int height,bool assemble=false,bool forest=false)
         {
-            this.width=width;this.height=height;
+            this.width=width;this.height=height;this.assemble=assemble;this.forest=forest;
             heads=new int[checked(width*height)];
         }
 
@@ -76,6 +90,8 @@ internal sealed class TerrainSpriteMap
             Func<int,int,uint>? sample=null)
         {
             if((uint)x>=width || (uint)y>=height || sprite.Id<0)return;
+            if(assemble && SpriteTile.Get(new(sprite.Family,sprite.Id)) is {Barrier:true} tile)
+                sprite=sprite with {Role=tile.Role};
             uint[]? pixels=null;
             if(sample!=null && !frames.TryGetValue((sheet,sprite.Id),out pixels))
             {
@@ -89,10 +105,36 @@ internal sealed class TerrainSpriteMap
             heads[index]=entries.Count;
         }
 
-        internal TerrainSpriteMap Finish()=>new(width,height,(int[])heads.Clone(),entries.ToArray());
+        internal TerrainSpriteMap Finish()=>new(width,height,(int[])heads.Clone(),entries.ToArray(),assemble,forest);
     }
 
     int Head(int x,int y)=>(uint)x<Width && (uint)y<Height?heads[y*Width+x]:0;
+
+    internal static bool Foreground(string layer)=>layer.StartsWith("Front",StringComparison.Ordinal) ||
+        layer.StartsWith("AlwaysFront",StringComparison.Ordinal);
+
+    // One bit per segment along the projected native tile boundary.
+    // Only opaque, permanent ink above the structural owner counts.
+    // No dependence on camera, animation phase, actors or review filters.
+    internal readonly record struct Cover(ushort North,ushort East,ushort South,ushort West);
+    internal Cover BorderCover(int i,TerrainSprite? owner)
+    {
+        int north=0,east=0,south=0,west=0;
+        for(int k=heads[i];k!=0;k=entries[k-1].Below)
+        {
+            ref readonly var node=ref entries[k-1];
+            if(node.Sprite==owner)break;
+            if(node.Animated || node.Ink is not { } ink || !Foreground(node.Sprite.Layer))continue;
+            for(int j=0;j<16;j++)
+            {
+                if(ink[j]>>24==255)north|=1<<j;
+                if(ink[16*j+15]>>24==255)east|=1<<j;
+                if(ink[240+j]>>24==255)south|=1<<j;
+                if(ink[16*j]>>24==255)west|=1<<j;
+            }
+        }
+        return new((ushort)north,(ushort)east,(ushort)south,(ushort)west);
+    }
 
     internal int Tile(int x,int y,string layer,string family="outdoorsTileSheet",bool staticOnly=false)
     {
