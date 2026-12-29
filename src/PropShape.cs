@@ -45,10 +45,12 @@ internal sealed class PropShape
     internal Design Design=>model.Art.Design;
     internal Kind Kind=>model.Art.Kind;
     internal bool NativeContacts=>mesh.NativeContacts;
+    internal Boulder Mineral=>mesh.Mineral;
     internal MachinePaint? MachineTexture { get; }
     internal ShippingLid.Material? LidPaint { get; }
     internal UpholsteryArt? Upholstery { get; }
-    internal bool MetalAt(int x,int rise)=>MachinePaint.MetalTexel(model.Art.Design,art.Width,x,rise,model.Art.Turn);
+    internal bool MetalAt(int x,int rise)=>MachinePaint.MetalTexel(model.Art.Design,art.Width,x,rise,model.Art.Turn) ||
+        mesh.Mineral!=Boulder.None && FieldStone.Polished(mesh.Mineral,art.Pixel(art.Left+x,art.Y-rise));
     public int Depth=>mesh.Depth;
     internal int RearDepth=>mesh.RearDepth;
     internal int ForwardDepth=>mesh.ForwardDepth;

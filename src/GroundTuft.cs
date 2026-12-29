@@ -86,7 +86,9 @@ internal static class GroundTuft
                 break;
         }
         if(mirrored)PlantGeometry.Mirror(faces,16-2*left);
-        return PlantGeometry.Stencil(faces,width,height,mask,minimumHeight:.125f);
+        bool low=form is TuftForm.Broad or TuftForm.Split or TuftForm.Rosette or TuftForm.Dried;
+        return PlantGeometry.Stencil(faces,width,height,mask,minimumHeight:.125f,
+            physicalStencil:low,relief:low?.32f:1);
 
         void Fan(Vector3 hub,bool split,bool wide)
         {

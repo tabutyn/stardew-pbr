@@ -46,8 +46,13 @@ internal static class RarePickups
                 Squash(art==ForageForm.QiFruit);
                 break;
             case ForageForm.LooseStone:
-                Turn(At(8.09f,11.64f,0),5.04f,3.67f,7,new(0,.68f),new(.94f,1),
-                    new(2.55f,.92f),new(3.86f,.54f),new(4.39f,.23f));
+                Turn(At(8.09f,11.64f,0),5.7f,3.95f,7,new(0,.26f),new(1.24f,.78f),
+                    new(3.20f,1),new(5.08f,.82f),new(6.74f,.38f));
+                // Balance the mass on a small foot at the right side of the stone.
+                Vector3 Tilt(Vector3 p)=>p with {X=p.X+1.3f-.46f*p.Z};
+                var tilted=faces.ToArray();
+                faces.Clear();
+                foreach(var f in tilted)SpriteProfiles.Quad(faces,Tilt(f.A),Tilt(f.B),Tilt(f.C),Tilt(f.C));
                 break;
             case ForageForm.SlimeEgg:
             case ForageForm.TigerSlimeEgg:
@@ -97,7 +102,8 @@ internal static class RarePickups
         }
         PlantGeometry.Seat(faces);
         if(mirror)PlantGeometry.Mirror(faces,16-2*left);
-        return PlantGeometry.Stencil(faces,width,height,mask,minimumHeight:.125f,separateShadowParts:true);
+        return PlantGeometry.Stencil(faces,width,height,mask,minimumHeight:.125f,separateShadowParts:true,
+            physicalStencil:art==ForageForm.LooseStone);
 
         void Squash(bool qi)
         {

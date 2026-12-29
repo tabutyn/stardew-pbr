@@ -57,7 +57,7 @@ internal static class GrassArt
                 break;
         }
         if(mirrored)PlantGeometry.Mirror(faces,15-2*left);
-        return PlantGeometry.Stencil(faces,width,height,mask,minimumHeight:.125f);
+        return PlantGeometry.Stencil(faces,width,height,mask,minimumHeight:.125f,physicalStencil:form!=GrassForm.Web);
 
         void Blade(float x,float row,float tipX,float tipRow,float rise,float breadth)=>
             Leaf(At(x,row,.23f),At(tipX,tipRow,rise),breadth,1.25f);

@@ -151,7 +151,8 @@ internal static class OreGeometry
         int depth=(int)MathF.Ceiling(MathF.Max(0,-faces.Min(f=>MathF.Min(f.A.Y,MathF.Min(f.B.Y,f.C.Y)))));
         int forward=(int)MathF.Ceiling(MathF.Max(0,faces.Max(f=>MathF.Max(f.A.Y,MathF.Max(f.B.Y,f.C.Y)))));
         var physical=new Structure(faces.ToArray(),width,height,depth,true,forward,separateShadowParts:true);
-        return SpriteSkin.Shape(physical,ink,false,preserveSolid:true,measuredContacts:true,minimumHeight:.125f);
+        return FieldStone.Fits(form)?FieldStone.Fit(physical,form,left,top,ink):
+            SpriteSkin.Shape(physical,ink,false,preserveSolid:true,measuredContacts:true,minimumHeight:.125f);
 
         void Stone(Boulder model)
         {

@@ -16,10 +16,85 @@ internal static class FieldStone
         _=>Boulder.None
     };
 
+    internal static bool Polished(Boulder form,uint rgba)
+    {
+        if(form==Boulder.None || rgba>>24==0)return false;
+        int r=(byte)rgba,g=(byte)(rgba>>8),b=(byte)(rgba>>16);
+        return form switch {
+            Boulder.TallCrystal or Boulder.LowCrystal or Boulder.CrystalGroup=>true,
+            Boulder.OreRuby=>r>g*2 && b>=g && r>98,
+            Boulder.OreTopaz=>r>150 && g>=80 && g>b+54,
+            Boulder.OreEmerald=>g>r+29 && g>b+12,
+            Boulder.OreAquamarine or Boulder.OreDiamond=>b>r+38 && g>r+16,
+            Boulder.OreIron=>g>=175 && b>=r,
+            Boulder.OreMussel=>b>r+18 && g>r,
+            Boulder.Meteorite=>r>g+64 && b>g+64 && r>=118,
+            _=>false
+        };
+    }
+
+    internal static bool Fits(Boulder form)=>form is Boulder.Meteorite or Boulder.TallCrystal or Boulder.LowCrystal or
+        Boulder.CrystalGroup or Boulder.OreDiamond or Boulder.OreRuby or Boulder.OreTopaz or
+        Boulder.OreEmerald or Boulder.OreAquamarine or Boulder.OreMussel or Boulder.OreIron or
+        Boulder.OreRidge or Boulder.OreSpur or Boulder.OreIcePoint or Boulder.OreIceSplit or
+        Boulder.OreLow or Boulder.OreGemShell or Boulder.OreBroken;
+
+    // Tip positions in the original, uncropped sheet. Each painted peak
+    // bulges towards the eye while its back stays seated in the host rock.
+    static (int X,int Row,float Radius,float Lift)[] Tips(Boulder form)=>form switch {
+        Boulder.OreDiamond=>new[]{(4,3,2.7f,2.6f),(14,3,2.6f,2.8f),(9,9,3f,3.4f)},
+        Boulder.OreRuby=>new[]{(3,4,2.4f,1.9f),(14,5,2f,2.2f),(8,8,2.6f,2.3f)},
+        Boulder.OreTopaz=>new[]{(1,4,3.7f,2.9f),(6,2,2f,3.1f),(14,3,3.5f,3.2f),(9,9,2.2f,3.2f)},
+        Boulder.OreEmerald=>new[]{(3,3,3.2f,3.6f),(12,3,3.6f,2.7f),(4,10,2.2f,2.1f)},
+        Boulder.OreAquamarine=>new[]{(2,4,2.5f,2.4f),(8,3,2.9f,2.9f),(14,5,2.6f,2.4f),
+            (6,9,2f,1.75f),(12,12,1.8f,1.7f)},
+        Boulder.OreIron=>new[]{(3,3,2.4f,2.1f),(12,3,2.6f,2.7f),(8,6,2.2f,2f),
+            (4,9,1.9f,1.85f),(13,10,2f,1.8f)},
+        Boulder.LowCrystal=>new[]{(1,10,2.6f,2.25f),(8,2,4f,3.55f),(15,8,2.5f,2.65f)},
+        Boulder.CrystalGroup=>new[]{(1,7,2.4f,2.5f),(8,1,4f,2.8f),(14,9,2.7f,2.3f)},
+        Boulder.Meteorite=>new[]{(2,1,4f,3.6f),(16,1,4f,3.8f),(30,4,4.2f,3.5f),
+            (21,9,3f,3f),(5,18,3f,2.8f),(24,18,3.1f,2.7f),(12,22,3f,2.65f)},
+        _=>Array.Empty<(int,int,float,float)>()
+    };
+
+    internal static Structure Fit(Structure rock,Boulder form,int left,int top,byte[] ink)
+    {
+        var tips=Tips(form);
+        float scale=form is Boulder.OreRidge or Boulder.OreIcePoint?.55f:1;
+        return SpriteSkin.Shape(rock,ink,false,minimumHeight:.16f,compactRuns:true,
+            forwardPaint:tips.Length>0?4:0,contour:Relief);
+
+        (float,float) Relief(int x,int y,float z,float rear)
+        {
+            float rise=0;
+            foreach(var tip in tips)
+            {
+                float dx=Math.Abs(x+left-tip.X),dy=Math.Abs(y+top-tip.Row);
+                float d=Math.Max(dx,dy)+.42f*Math.Min(dx,dy);
+                rise=Math.Max(rise,tip.Lift*(1-d/tip.Radius));
+            }
+            float peak=rock.Center.Z+rock.Radius.Z;
+            float front=scale*Math.Min(peak,Math.Min(z,rock.Height-y))+rise;
+            return (front,Math.Min(scale*rear,Math.Max(0,front-.22f)));
+        }
+    }
+
     internal static bool Authored(Boulder model)=>model>=Boulder.Meteorite;
 
     internal static Structure Build(Boulder model,int width,int height,int left,int top,byte[] ink,bool mirrored)
     {
+        // Reflect the final triangles, including their diagonals. Rebuilding
+        // a mirrored stencil with the same diagonal changes shadow heights.
+        if(mirrored && Fits(model))
+        {
+            var mask=(byte[])ink.Clone();
+            for(int y=0;y<height;y++)Array.Reverse(mask,y*width,width);
+            var shape=Build(model,width,height,(model==Boulder.Meteorite?32:16)-left-width,top,mask,false);
+            var reflected=shape.Faces.ToList();
+            PlantGeometry.Mirror(reflected,width);
+            return new Structure(reflected.ToArray(),width,height,shape.RearDepth,true,shape.ForwardDepth,
+                separateShadowParts:true){NativeContacts=true};
+        }
         if(OreGeometry.Model(model))return OreGeometry.Build(model,width,height,left,top,ink,mirrored);
         var faces=new List<Facet>();
         int span=model>=Boulder.TallCrystal?16:32;
@@ -81,7 +156,8 @@ internal static class FieldStone
         int behind=(int)MathF.Ceiling(-faces.Min(f=>MathF.Min(f.A.Y,MathF.Min(f.B.Y,f.C.Y))));
         int ahead=(int)MathF.Ceiling(MathF.Max(0,faces.Max(f=>MathF.Max(f.A.Y,MathF.Max(f.B.Y,f.C.Y)))));
         var physical=new Structure(faces.ToArray(),width,height,behind,true,ahead,separateShadowParts:true);
-        return SpriteSkin.Shape(physical,ink,false,preserveSolid:true,measuredContacts:true);
+        return Fits(model)?Fit(physical,model,left,top,ink):
+            SpriteSkin.Shape(physical,ink,false,preserveSolid:true,measuredContacts:true);
 
         // Each rounded boulder has a low broad foot, curved shoulders
         // and a smaller crown rather than a slab between bright lobes.

@@ -30,7 +30,9 @@ internal static class GroundMaterials
                 Clay();break;
         }
         if(mirror^(form==ForageForm.ForkedTwig))PlantGeometry.Mirror(faces,16-2*left);
-        return PlantGeometry.Stencil(faces,width,height,mask,minimumHeight:.125f,separateShadowParts:true);
+        return PlantGeometry.Stencil(faces,width,height,mask,minimumHeight:.125f,separateShadowParts:true,
+            physicalStencil:form is ForageForm.Twig or ForageForm.ForkedTwig or ForageForm.Clay or ForageForm.Sap,
+            floatHeight:form==ForageForm.Sap?.85f:0);
 
         void Twig()
         {

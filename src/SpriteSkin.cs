@@ -604,7 +604,8 @@ internal static class SpriteSkin
 
     internal static Structure Shape(Structure template,byte[] mask,bool transport,float tolerance=0,bool preserveSolid=false,float minimumHeight=0,bool measuredContacts=false,
         bool stenciledShadowGaps=false,RootFoot? roots=null,bool compactRuns=false,
-        Func<int,int,float>? surfaceOffset=null,int forwardPaint=0,Func<int,int,bool>? transmitsLight=null)
+        Func<int,int,float>? surfaceOffset=null,int forwardPaint=0,Func<int,int,bool>? transmitsLight=null,
+        Func<int,int,float,float,(float Front,float Back)>? contour=null)
     {
         int w=template.Width,h=template.Height,stride=w+1;
         var near=new float[mask.Length];
@@ -641,6 +642,7 @@ internal static class SpriteSkin
         bool Casts(int x,int y)=>transmitsLight?.Invoke(x,y)!=true;
         var front=new Vector3[stride*(h+1)];
         var back=new Vector3[front.Length];
+        int rearDepth=template.RearDepth;
         for(int y=0;y<=h;y++)
         for(int x=0;x<=w;x++)
         {
@@ -660,6 +662,8 @@ internal static class SpriteSkin
             float upper=h-y+forwardPaint;
             float z=n==0?0:Math.Clamp(high/n,Math.Min(minimumHeight,h-y),upper);
             float rear=n==0?0:Math.Clamp(low/n,0,Math.Max(0,z-.28f));
+            if(n>0 && contour!=null)
+                (z,rear)=contour(x,y,z,rear);
             if(roots!=null)
             {
                 float weight=roots.Weight(x,y);
@@ -668,6 +672,8 @@ internal static class SpriteSkin
             int i=y*stride+x;
             front[i]=ArtCamera.Surface(x,y-h,z);
             back[i]=ArtCamera.Surface(x,y-h,rear);
+            if(n!=0 && !preserveSolid)
+                rearDepth=Math.Max(rearDepth,(int)MathF.Ceiling(-back[i].Y));
         }
 
         // Large flat tabletops and cabinet doors need only a few facets.
@@ -757,10 +763,11 @@ internal static class SpriteSkin
             if(!Painted(x-1,y))Rim(d,a);
             x+=run-1;
         }
-        var fitted=new Structure(faces.ToArray(),w,h,template.RearDepth,true,
+        var fitted=new Structure(faces.ToArray(),w,h,rearDepth,true,
             forwardDepth:Math.Max(template.ForwardDepth,forwardPaint),physicalFaces:preserveSolid?template.WorldFaces:null,
             separateShadowParts:(preserveSolid || stenciledShadowGaps) && template.SeparateShadowParts);
-        if(measuredContacts)fitted.CopyPaintedContacts(template,mask,minimumHeight,roots);
+        if(contour!=null)fitted.UsePaintedContacts();
+        else if(measuredContacts)fitted.CopyPaintedContacts(template,mask,minimumHeight,roots);
         return fitted;
     }
 }

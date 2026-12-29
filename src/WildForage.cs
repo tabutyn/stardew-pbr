@@ -35,7 +35,8 @@ internal static class WildForage
         if(mirror)PlantGeometry.Mirror(faces,16-2*left);
         return PlantGeometry.Stencil(faces,width,height,mask,minimumHeight:.125f,
             separateShadowParts:art is ForageForm.Morel or ForageForm.Chanterelle or ForageForm.Mushroom or
-                ForageForm.RedCap or ForageForm.PurpleCap or ForageForm.MagmaCap);
+                ForageForm.RedCap or ForageForm.PurpleCap or ForageForm.MagmaCap,
+            physicalStencil:art is ForageForm.Horseradish or ForageForm.Daffodil or ForageForm.Leek or ForageForm.Dandelion);
 
         void Mushroom()
         {

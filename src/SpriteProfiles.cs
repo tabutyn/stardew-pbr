@@ -343,6 +343,7 @@ internal sealed class SpriteProfiles
                     :stamp.Shrub.Authored
                         ?ShrubGeometry.Build(stamp.Shrub,s.Width,s.Height,pixels,stamp.Mirrored)
                         :Foliage(s.Width,s.Height,pixels,s.Kind,stamp.Boulder,offset.Item1,offset.Item2,stamp.CropProfile);
+            if(FieldStone.Authored(stamp.Boulder))mesh.Mineral=stamp.Boulder;
             var form=stamp.Forage!=ForageForm.None?ForageArt.Surface(stamp.Forage):
                 s.Kind switch { Kind.Twig or Kind.Stump or Kind.FallenLog=>Form.Branch, Kind.Rock=>Form.Stone, _=>Form.Shrub };
             proxies[id]=p with { Mesh=mesh,Depth=mesh.Depth,Front=s.Y+s.Height,Form=form };

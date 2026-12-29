@@ -570,6 +570,32 @@ internal sealed class Scene
             if(crosses)return;
             stamp.Clear();
         }
+        // On small props the visible disk can cross from the floor to
+        // another surface even when the depth jump exceeds the radius.
+        // Follow each side of the seam and keep ordinary actors separate.
+        bool Small(Contact c)=>c.Form is Form.Stone or Form.Shrub or Form.Branch &&
+            (c.Owner<0?actors![-1-c.Owner].Prop!=null:Proxies[c.Owner].Mesh!=null);
+        if(hit.Form==Form.Plane || Small(hit))
+        {
+            bool floor=false,prop=false;
+            for(int j=-4;j<=4;j++)
+            for(int i=-4;i<=4;i++)
+            {
+                int d=i*i+j*j;
+                if(d is <3 or >20 || (uint)(x+i)>=W || (uint)(y+j)>=H)continue;
+                var p=Pick(x+i,y+j,actors);
+                bool ground=p.Form==Form.Plane;
+                if(!ground && !Small(p))continue;
+                float bend=ground?0:Math.Min(3,Math.Abs(p.Normal.X*i+p.Normal.Y*j));
+                int index=(j+half)*size+i+half;
+                stamp[index]=1;
+                if(d+bend is <7 or >12)continue;
+                stamp[index]=2;
+                floor|=ground;prop|=!ground;
+            }
+            if(floor && prop)return;
+            stamp.Clear();
+        }
         if(hit.Form is not (Form.Plane or Form.Water))
         {
             // Clip the footprint against the visible sprite. A curved face
@@ -952,7 +978,8 @@ internal sealed class Scene
             var (z,normal)=proxy.Intersect(x+.5f,y+.5f);
             bool pondWater=s.Design==Design.Pond && normal.Z>.999f && Abs(z-Builder.PondWaterZ)<.35f;
             Kind material=pondWater?Kind.Water:GorgeBridge.Model(s.Design)?Kind.Wood:s.Kind;
-            var m=MachinePaint.MetalTexel(s.Design,s.Width,x-s.X,s.Y+s.Height-y)
+            var m=MachinePaint.MetalTexel(s.Design,s.Width,x-s.X,s.Y+s.Height-y) ||
+                proxy.Mesh is { Mineral:not Boulder.None } stone && FieldStone.Polished(stone.Mineral,OrbitArt.Rgb(frame,i))
                 ?new Material(.86f,.24f)
                 :Estimate(material,rgb[i*3],rgb[i*3+1],rgb[i*3+2],Sat(Abs(dx)+Abs(dy)));
             if(MachinePaint.Matte(s.Design) || s.Design is Design.MapGlassPlanter or Design.MapGlassPalm or Design.MapGlassSprout or Design.MapGlassFlower)

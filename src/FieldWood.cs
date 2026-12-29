@@ -22,9 +22,7 @@ internal static class FieldWood
         var end=At(25.2f,6.1f,5.45f);
         var axis=Vector3.Normalize(end-mouth);
         var cross=new Vector3(-axis.Y,axis.X,0);
-        // The jagged break runs across the log on a shallower diagonal
-        // than the bark rings further up the trunk.
-        var cut=new Vector3(.94f,.345f,0);
+        // Cut perpendicular to the log axis so the rim stays round.
 
         // The cut end looks down the length of a tube seated across
         // the ground plane. Put a solid back at the end of the split.
@@ -39,16 +37,16 @@ internal static class FieldWood
         }
         for(int i=0;i<sides;i++)
         {
-            var a=Ring(mouth,cut,8.15f,5.45f,i);
-            var b=Ring(mouth,cut,8.15f,5.45f,i+1);
+            var a=Ring(mouth,cross,5.7f,5.45f,i);
+            var b=Ring(mouth,cross,5.7f,5.45f,i+1);
             var c=Ring(neck,cross,10.35f,5.45f,i+1);
             var d=Ring(neck,cross,10.35f,5.45f,i);
             var e=Ring(shoulder,cross,9.2f,5.45f,i);
             var f=Ring(shoulder,cross,9.2f,5.45f,i+1);
             var g=Ring(end,cross,8.65f,5.0f,i);
             var h=Ring(end,cross,8.65f,5.0f,i+1);
-            var holeA=Ring(mouth,cut,6.15f,3.85f,i);
-            var holeB=Ring(mouth,cut,6.15f,3.85f,i+1);
+            var holeA=Ring(mouth,cross,4.08f,3.85f,i);
+            var holeB=Ring(mouth,cross,4.08f,3.85f,i+1);
             var rimA=Ring(recess,cross,4.7f,2.65f,i);
             var rimB=Ring(recess,cross,4.7f,2.65f,i+1);
             var outside=(a+b)*.5f-mouth;

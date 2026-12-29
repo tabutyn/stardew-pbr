@@ -497,6 +497,8 @@ internal sealed partial class Survey
             // depth as live picking. Rotated views use the physical mesh.
             var sprite=scene.Frame.Sprites[id];
             bool metal=MachinePaint.MetalTexel(sprite.Design,sprite.Width,sx-sprite.X,sprite.Y+sprite.Height-sy);
+            if(scene.Proxies[id].Mesh is { Mineral:not Boulder.None } stone)
+                metal=FieldStone.Polished(stone.Mineral,OrbitArt.Rgb(scene.Frame,i));
             if(ArchitecturalRelief.HasPolish(sprite.Design))
                 metal=ArchitecturalRelief.Polished(sprite.Design,OrbitArt.Rgb(scene.Frame,i));
             var n=scene.HasRelief(id) && fragmentNormal!=null?scene.SurfaceNormal[i]:scene.Normal[i];
@@ -1995,6 +1997,11 @@ internal sealed partial class Survey
                         {
                             if(Soil!=null)ink=Soil.Sample(sx,sy,ink);
                             if(channel==DisplayMode.Original && OriginalInk!=null)ink=OriginalInk.Sample(sx,sy,ink);
+                        }
+                        if(machine!=null)
+                        {
+                            var mineral=owner>=0?scene.Proxies[owner].Mesh?.Mineral:sheet?.Prop?.Mineral;
+                            if(mineral is Boulder form && form!=Boulder.None)metal=FieldStone.Polished(form,ink);
                         }
                         if(owner>=0 && ArchitecturalRelief.HasPolish(scene.Frame.Sprites[owner].Design))
                             metal=ArchitecturalRelief.Polished(scene.Frame.Sprites[owner].Design,ink);

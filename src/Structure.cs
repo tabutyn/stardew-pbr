@@ -59,6 +59,9 @@ internal static class ArtCamera
 internal sealed class Structure
 {
     public readonly Facet[] Faces;
+    // Preserve the source mineral when the same mesh is used for a moving
+    // item, a map capture, or a rotated material preview.
+    internal Boulder Mineral { get; set; }
     // A fitted contact surface can carry painted lobes without turning
     // them into grooves through the authored solid behind the sprite.
     internal Facet[] WorldFaces=>worldFaces??Faces;

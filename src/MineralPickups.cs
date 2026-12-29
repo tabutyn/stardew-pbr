@@ -66,8 +66,8 @@ internal static class MineralPickups
                 break;
             case ForageForm.Geode:
                 Crown(Ground(8.52f,11.4f),4.8f,3.25f,13,.07f,.15f,
-                    new(0,.48f),new(1.47f,.83f),new(3.37f,1),new(4.08f,.93f),
-                    new(4.52f,.99f),new(6.27f,.78f,-.2f),new(7.65f,.49f,-.45f),new(8.12f,.16f,-.68f));
+                    new(0,.36f),new(1.45f,.78f),new(3.9f,1),new(5.35f,.99f),
+                    new(7.08f,.83f,-.1f),new(8.44f,.52f,-.28f),new(9.05f,.15f,-.32f));
                 break;
             case ForageForm.FrozenGeode:
                 Crown(Ground(8.04f,11.8f),4.97f,3.65f,7,.24f,.08f,
@@ -126,7 +126,9 @@ internal static class MineralPickups
         }
         if(art>=ForageForm.Alamite)PlantGeometry.Seat(faces);
         if(mirror)PlantGeometry.Mirror(faces,16-2*left);
-        return PlantGeometry.Stencil(faces,width,height,mask,minimumHeight:.125f,separateShadowParts:true);
+        return PlantGeometry.Stencil(faces,width,height,mask,minimumHeight:.125f,separateShadowParts:true,
+            physicalStencil:art is ForageForm.CopperOre or ForageForm.Geode,
+            floatHeight:art==ForageForm.CopperOre?.8f:0);
 
         void Specimen()
         {

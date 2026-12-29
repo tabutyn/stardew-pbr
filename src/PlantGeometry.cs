@@ -90,15 +90,27 @@ internal sealed record RootFoot(int[] Ends,float X,float Y)
 internal static class PlantGeometry
 {
     internal static Structure Stencil(List<Facet> faces,int width,int height,byte[] mask,float minimumHeight=0,
-        bool separateShadowParts=false,bool physicalStencil=false,bool tree=false)
+        bool separateShadowParts=false,bool physicalStencil=false,bool tree=false,
+        float relief=1,float floatHeight=0)
     {
         var roots=tree?RootFoot.Trace(width,height,mask,Math.Min(16,height/3)):null;
         roots?.Seat(faces,height);
         int back=Math.Max(1,(int)Ceiling(-faces.Min(f=>Min(f.A.Y,Min(f.B.Y,f.C.Y)))));
+        float peak=physicalStencil?faces.Max(f=>Max(f.A.Z,Max(f.B.Z,f.C.Z))):0;
         int front=Math.Max(0,(int)Ceiling(faces.Max(f=>Max(f.A.Y,Max(f.B.Y,f.C.Y)))));
         return SpriteSkin.Shape(new Structure(faces.ToArray(),width,height,back,true,front,separateShadowParts:separateShadowParts),mask,false,
             preserveSolid:!physicalStencil,measuredContacts:true,minimumHeight:minimumHeight,
-            stenciledShadowGaps:physicalStencil && separateShadowParts,roots:roots);
+            stenciledShadowGaps:physicalStencil && separateShadowParts,roots:roots,
+            compactRuns:physicalStencil,forwardPaint:(int)Ceiling(floatHeight),
+            contour:physicalStencil?Fit:null);
+
+        // Transform both sides along the viewing ray. The image stays
+        // fixed while the cast footprint follows the new profile.
+        (float,float) Fit(int x,int y,float z,float rear)
+        {
+            float top=Min(peak,Min(z,height-y))*relief;
+            return (top+floatHeight,Min(rear*relief,Max(0,top-.18f))+floatHeight);
+        }
     }
 
     // Seat a shaped pickup without moving its painted projection.

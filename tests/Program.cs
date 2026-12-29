@@ -38,6 +38,7 @@ ActorCoverageChecks.Run(Check);
 ActorVolumeChecks.Run(Check);
 CritterChecks.Run(Check);
 PropChecks.Run(Check);
+ResourceReviewChecks.Run(Check);
 GeometryTests.Run(Check);
 PlaceableChecks.Run(Check);
 LandmarkChecks.Run(Check);

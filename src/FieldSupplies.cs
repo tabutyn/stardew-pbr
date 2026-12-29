@@ -32,7 +32,8 @@ internal static class FieldSupplies
         if(mirror)PlantGeometry.Mirror(faces,16-2*left);
         bool stencil=art is ForageForm.MixedSeeds or ForageForm.MixedFlowerSeeds or ForageForm.Fiber or
             ForageForm.Hay or ForageForm.GrassStarter or ForageForm.TeaSapling;
-        return PlantGeometry.Stencil(faces,width,height,mask,minimumHeight:.125f,separateShadowParts:true,physicalStencil:stencil);
+        return PlantGeometry.Stencil(faces,width,height,mask,minimumHeight:.125f,separateShadowParts:true,physicalStencil:stencil,
+            floatHeight:art==ForageForm.Fiber?.8f:0);
 
         void Turn(Vector3 foot,float w,float d,params Ring[] rings)=>
             PickupVessel.Turn(faces,foot,w,d,20,false,rings);

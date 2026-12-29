@@ -65,6 +65,7 @@ internal sealed class MachinePaint
             };
         }
         if(Gold(design))return (uint)x<width && rise>0;
+        if(design==Design.LightningRod)return (uint)x<width && rise>2;
         if(design==Design.HeartEffigy)return (uint)x<width && rise>0;
         if(design==Design.ArmorDisplay)return (uint)x<width && rise is >=3 and <=27;
         // The opening animation shortens the grip and finally hides
@@ -172,7 +173,7 @@ internal sealed class MachinePaint
     {
         var pull=Pull(design);
         int x=(int)MathF.Floor(local.X),rise=-(int)MathF.Floor(local.Y-local.Z);
-        shiny=Gold(design) || design==Design.HeartEffigy ||
+        shiny=Gold(design) || design==Design.HeartEffigy || design==Design.LightningRod && local.Z>2 ||
             design==Design.ArmorDisplay && MetalTexel(design,width,x,rise) ||
             design==Design.MiniShippingBin && BinGrip(local) ||
             design==Design.SodaCabinet && local.Y>-.34f && MetalTexel(design,width,x,rise) ||
