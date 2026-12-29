@@ -7,12 +7,13 @@ namespace StardewPBR;
 // the height detail. This includes transitions painted over a base tile.
 internal static class GroundRelief
 {
-    internal enum Finish : byte { None, Turf, Soil, Sand, Snow, Stone, Boards, Other }
+    internal enum Finish : byte { None, Turf, Soil, Sand, Snow, Stone, Boards, Other, Packed }
 
     internal static Finish Classify(string sheet,int tile,string? type)
     {
         var asset=Terrain.MapAsset(sheet);
         bool outdoor=asset.EndsWith("_outdoorsTileSheet",StringComparison.OrdinalIgnoreCase);
+        if(outdoor && tile is 206 or 463 or 589)return Finish.Packed;
         if(type is "Wood" or "Board")return Finish.Boards;
         if(type is "Stone" or "Cobblestone")return Finish.Stone;
         if(outdoor && asset.StartsWith("winter_",StringComparison.OrdinalIgnoreCase))return Finish.Snow;
@@ -66,6 +67,7 @@ internal static class GroundRelief
         Finish.Sand=>1.5f*tone+.074f*Grain(x,y)+.105f*Drift(x,y),
         Finish.Snow=>.85f*tone+.038f*Grain(x,y),
         Finish.Soil=>1.7f*tone+.053f*Grain(x,y),
+        Finish.Packed=>3.1f*tone+.055f*Grain(x,y),
         Finish.Stone=>1.65f*tone,
         Finish.Boards=>1.35f*tone,
         _=>1.15f*tone

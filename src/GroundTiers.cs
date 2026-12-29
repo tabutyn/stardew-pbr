@@ -6,6 +6,7 @@ namespace StardewPBR;
 internal static class GroundTiers
 {
     internal const int Units=16;
+    internal const int IslandTurf=10000;
     internal const int StepHeight=2;
     // Leave room for the half-pixel slope limiter to finish inside the
     // wall mask, past the last grass vertex. Stone itself never moves.
@@ -14,7 +15,7 @@ internal static class GroundTiers
     internal static bool StoneTile(int id,bool town)=>town
         ?id is >=608 and <=611 or >=640 and <=643 or >=672 and <=675 or >=704 and <=707
             or 736 or 737 or 738 or 768 or 769 or 770
-        :id is 812 or 838;
+        :id is 812 or 838 or 206 or 463 or 589;
 
     // Spring palette of the cobbled street, dressed curb and square
     // outdoor blocks, in packed RGBA. Mortar and the surrounding grass
@@ -23,7 +24,10 @@ internal static class GroundTiers
     {
         if((ink>>24)<200)return 0;
         uint rgb=ink&0xffffff;
-        if(!town)return rgb is 0x5c7a92 or 0x479ac3 or 0x88b7cb?12:0;
+        if(!town && id==134)return rgb switch {0x639bcc=>20,0x5680b2=>16,0x485d8e=>10,0x35436b=>5,_=>0};
+        if(!town && id is 206 or 463 or 589)
+            return rgb switch { 0x27b3f7 or 0x24afef=>8,0x26aff2 or 0x22acec=>5,0x23aeee or 0x23aded=>3,_=>0 };
+        if(!town)return rgb switch {0x5c7a92=>12,0x479ac3=>16,0x88b7cb=>20,0x575777=>4,_=>0};
         bool rim=id<736 || id==738;
         if(rgb is 0x628aa2 or 0x6c9aa9 or 0x78abc3 or 0x547384)
             return rim?22:12;
@@ -116,7 +120,12 @@ internal static class GroundTiers
                 {
                     // Frame 446 also carries a separate clump on the face.
                     // Only the narrow cap at the very top belongs to the lawn.
-                    if(id!=446 || v<5)mask[v*16+u]=palette.GetValueOrDefault(ink(id,u,v));
+                    if(id==446 && v>=5)continue;
+                    var color=ink(id,u,v);
+                    byte level=palette.GetValueOrDefault(color);
+                    if(id is 401 or 181 or 463 or 150 or 225 or 250 or 275 || id>=IslandTurf)
+                        level=(color&0xffffff) switch {0x177e1d or 0x14ad32=>2,0x496735 or 0x25db99=>1,_=>level};
+                    mask[v*16+u]=level;
                 }
                 turf|=mask.Any(p=>p>0);
             }

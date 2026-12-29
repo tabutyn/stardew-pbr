@@ -28,6 +28,22 @@ internal static class FarmGroundChecks
             GroundTiers.StoneHeight(true,674,0xff547384)>GroundTiers.StoneHeight(false,812,0xff5c7a92) &&
             GroundTiers.StoneHeight(true,674,0xff18a344)==0,
             "stone curb sits above the paving and leaves adjacent grass and roofing alone");
+        check(GroundTiers.StoneHeight(false,134,0xff639bcc)>GroundTiers.StoneHeight(false,134,0xff8cdcff) &&
+            GroundTiers.StoneHeight(false,838,0xff88b7cb)>GroundTiers.StoneHeight(false,838,0xff5c7a92) &&
+            GroundTiers.StoneHeight(false,589,0xff24afef)>0 &&
+            GroundRelief.Classify("Maps/spring_outdoorsTileSheet",206,"Dirt")==GroundRelief.Finish.Packed,
+            "raised beach pebbles, dressed outdoor blocks and packed soil keep separate relief curves");
+        var islandIDs=Enumerable.Repeat(175,9).ToArray();
+        islandIDs[4]=GroundTiers.IslandTurf+608;
+        var islandField=GroundTiers.Fit(16,16,islandIDs,(id,u,v)=>Ink(id>=GroundTiers.IslandTurf?175:id,u,v))!;
+        check(islandField.All(p=>p==32),"matching island grass continues the mainland tier across both sheet boundaries");
+        check(MapTree.FromTile(232,1,1)!.Value.Make(48,0,null,400).Accent==GroundAccent.Pebble &&
+            MapTree.FromTile(257,1,1)!.Value.Make(48,0,null,400).Accent==GroundAccent.Flower &&
+            MapTree.FromTile(307,1,1)!.Value.Make(48,0,null,400).Accent==GroundAccent.Flower &&
+            MapTree.FromTile(114,1,1)!.Value.Make(48,0,null,400).Accent==GroundAccent.Bush &&
+            MapTree.Island(870,0,0,false)==MapTree.Island(904,2,1,false) &&
+            MapTree.Island(1478,2,4,true)==MapTree.Island(1479,3,4,true),
+            "native blossoms, stones and shrubs use their own profiles and beach litter joins across cells");
         var field=Field(0,w);
         var tiles=new TileInfo[w*h/256];
         var frame=new Frame(w,h,new byte[w*h*3],new int[w*h],

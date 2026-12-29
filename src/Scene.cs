@@ -49,6 +49,7 @@ internal sealed class Cutout
     internal bool TerrainRoot {get;set;}
     internal bool CompleteArt {get;init;}
     internal bool OrchardFruit;
+    internal GroundAccent Accent;
     internal WildTreeProfile WildTree;
     internal OrchardStyle Orchard;
     // A fruit sheet sits in front of its crown but uses the root's ground.

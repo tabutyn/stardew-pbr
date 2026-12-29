@@ -26,7 +26,8 @@ internal sealed partial class Capture
 
     // Tile atlas and frame IDs are captured on the game thread. Never
     // sample the final scene (shadows and passing actors are transient).
-    Atlas? townPavers;
+    Atlas? townPavers,islandTurf,islandSand;
+    readonly List<int> sandStones=new();
     readonly HashSet<int> cappedPaving=new();
     readonly List<(int Cell,int Tile,bool Town)> paving=new();
 
@@ -39,7 +40,9 @@ internal sealed partial class Capture
         var outdoor=location.Map.TileSheets.Where(t=>t.SheetWidth==25 &&
             ShoreCatalog.Family(t.ImageSource).Equals("outdoorsTileSheet",StringComparison.OrdinalIgnoreCase)).ToHashSet();
         var town=location.Map.TileSheets.Where(t=>t.SheetWidth==32 && TownUpgradeArt.Sheet(t.ImageSource)).ToHashSet();
-        if(outdoor.Count==0 && town.Count==0)return;
+        var islands=location.Map.TileSheets.Where(t=>t.SheetWidth==32 &&
+            t.ImageSource.EndsWith("_island_tilesheet_1",StringComparison.OrdinalIgnoreCase)).ToHashSet();
+        if(outdoor.Count==0 && town.Count==0 && islands.Count==0 && locationName!="IslandSouthEast")return;
         var overlays=new List<(int Cell,int Tile)>();
         var layers=new[]{location.Map.GetLayer("Back2"),location.Map.GetLayer("Buildings"),
             location.Map.GetLayer("Front")};
@@ -57,6 +60,17 @@ internal sealed partial class Capture
                     l.Tiles[x,y-1] is { } cap && town.Contains(cap.TileSheet) && cap.TileIndex is 972 or 980 or 981))
                     cappedPaving.Add(j);
             }
+            else if(back.Tiles[x,y] is xTile.Tiles.StaticTile grass && islands.Contains(grass.TileSheet) &&
+                grass.TileIndex is >=608 and <=671)
+            {
+                islandTurf??=read(Game1.content.Load<Texture2D>("Maps/spring_island_tilesheet_1"));
+                ids[j]=GroundTiers.IslandTurf+grass.TileIndex;
+            }
+            else if(back.Tiles[x,y] is { TileIndex:134 } sand && IslandArt.IsSheet(sand.TileSheet.ImageSource))
+            {
+                islandSand??=read(Game1.content.Load<Texture2D>("Maps/island_tilesheet_1"));
+                sandStones.Add(j);
+            }
             else if(back.Tiles[x,y] is xTile.Tiles.StaticTile road && town.Contains(road.TileSheet) &&
                 GroundTiers.StoneTile(road.TileIndex,true))paving.Add((j,road.TileIndex,true));
             foreach(var layer in layers)
@@ -66,7 +80,7 @@ internal sealed partial class Capture
                     overlays.Add((j,t.TileIndex));
         }
         if(paving.Any(t=>t.Town))townPavers=read(Game1.content.Load<Texture2D>("Maps/spring_town"));
-        if(paving.Count==0 && overlays.Count==0 && !ids.Any(id=>id>=0))return;
+        if(sandStones.Count==0 && paving.Count==0 && overlays.Count==0 && !ids.Any(id=>id>=0))return;
         var spring=read(Game1.content.Load<Texture2D>("Maps/spring_outdoorsTileSheet"));
         if(spring is {Width:400,Height:>=384,Art:not null})groundTiles=(spring,ids,overlays);
     }
@@ -74,9 +88,20 @@ internal sealed partial class Capture
     byte[]? FitGroundTiers()
     {
         if(groundTiles is not { } data)return null;
-        uint Ink(int id,int x,int y)=>(uint)id<25*(data.Spring.Height/16)
-            ?data.Spring.Art![(id/25*16+y)*400+id%25*16+x].PackedValue:0;
+        uint Ink(int id,int x,int y)
+        {
+            if(id>=GroundTiers.IslandTurf && islandTurf is { Art:{ } lawn,Width:512,Height:>=336 })
+            {
+                id-=GroundTiers.IslandTurf;
+                return lawn[(id/32*16+y)*512+id%32*16+x].PackedValue;
+            }
+            return (uint)id<25*(data.Spring.Height/16)
+                ?data.Spring.Art![(id/25*16+y)*400+id%25*16+x].PackedValue:0;
+        }
         var field=GroundTiers.Fit(w,h,data.Frames,Ink,data.Overlays);
+        if(sandStones.Count>0 && islandSand is {Art:{ } sand,Width:512,Height:>=80})
+            field=GroundTiers.Pave(w,h,field,sandStones.Select(j=>(j,134,false)).ToList(),
+                (_,_,u,v)=>sand[(64+v)*512+96+u].PackedValue);
         if(paving.Count==0)return field;
         uint Paint(bool town,int id,int x,int y)
         {

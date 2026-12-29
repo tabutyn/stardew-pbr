@@ -237,6 +237,7 @@ internal sealed class SpriteProfiles
         internal readonly bool Mirrored;
         internal readonly ShrubProfile Shrub;
         internal readonly ForageForm Forage;
+        internal GroundAccent Accent;
         internal WildTreeProfile Tree;
         internal OrchardStyle Orchard;
         internal (int Left,int Foot) TreeOrigin;
@@ -288,7 +289,10 @@ internal sealed class SpriteProfiles
             }
             fitted=sprite with {X=x0,Width=x1-x0,Y=y0,Height=sprite.Height+sprite.Y-y0};
         }
-        int bottom=Math.Max(fitted.Y+fitted.Height,tree.Y);
+        // These small clumps often have two or three transparent trailing
+        // rows. Their last opaque row is the actual point of contact.
+        int bottom=tree.Accent==GroundAccent.None?Math.Max(fitted.Y+fitted.Height,tree.Y):
+            Math.Max(fitted.Y+fitted.Height,tree.Rows().Select(run=>tree.Y-run.Item3).DefaultIfEmpty(tree.Y).Max());
         int rows=bottom-fitted.Y;
         int right=fitted.X+fitted.Width;
         if(fitted.Width is <2 or >128 || rows is <2 or >128 ||
@@ -302,6 +306,7 @@ internal sealed class SpriteProfiles
 
         sprite=fitted;
         var stamp=Shape(id,sprite.X,sprite.Y,sprite.Width,rows)!;
+        stamp.Accent=tree.Accent;
         stamp.Tree=tree.WildTree;
         stamp.Orchard=tree.Orchard;
         if(stamp.Tree.Authored || stamp.Orchard.Authored)
@@ -324,7 +329,7 @@ internal sealed class SpriteProfiles
     {
         // Share meshes across identical debris, but keep mirrored or
         // recoloured shapes independent. This cache lives for one build.
-        var cache=new Dictionary<(Kind,int,int,Boulder,int,int,CropForm,FieldWoodForm,ShrubProfile,ForageForm,bool,WildTreeProfile,OrchardStyle,(int,int),string),Structure>();
+        var cache=new Dictionary<(Kind,int,int,Boulder,int,int,CropForm,FieldWoodForm,ShrubProfile,ForageForm,bool,WildTreeProfile,OrchardStyle,(int,int),GroundAccent,string),Structure>();
         for(int id=0;id<proxies.Length;id++)
         {
             var p=proxies[id];var s=p.Art;
@@ -341,7 +346,7 @@ internal sealed class SpriteProfiles
                 ?(0,0):(s.X-stamp.Left,s.Y-stamp.Top);
             var treeOffset=stamp.Tree.Authored || stamp.Orchard.Authored?(s.X-stamp.TreeOrigin.Left,stamp.TreeOrigin.Foot-s.Y-s.Height):default;
             var key=(s.Kind,s.Width,s.Height,stamp.Boulder,offset.Item1,offset.Item2,stamp.CropProfile,
-                stamp.Wood,stamp.Shrub,stamp.Forage,stamp.Mirrored,stamp.Tree,stamp.Orchard,treeOffset,Convert.ToBase64String(pixels));
+                stamp.Wood,stamp.Shrub,stamp.Forage,stamp.Mirrored,stamp.Tree,stamp.Orchard,treeOffset,stamp.Accent,Convert.ToBase64String(pixels));
             if(!cache.TryGetValue(key,out var mesh))
                 cache[key]=mesh=stamp.Tree.Authored
                     ?WildTreeGeometry.Build(stamp.Tree,s.Width,s.Height,treeOffset.Item1,treeOffset.Item2,pixels)
@@ -362,9 +367,10 @@ internal sealed class SpriteProfiles
                         :FieldGrowth.Sculpted(stamp.CropProfile)
                         ?FieldGrowth.Build(s.Width,s.Height,pixels,stamp.CropProfile,stamp.Mirrored,
                             form=>Foliage(s.Width,s.Height,pixels,s.Kind,Boulder.None,0,0,form))
-                        :Foliage(s.Width,s.Height,pixels,s.Kind,stamp.Boulder,offset.Item1,offset.Item2,stamp.CropProfile);
+                        :Foliage(s.Width,s.Height,pixels,s.Kind,stamp.Boulder,offset.Item1,offset.Item2,stamp.CropProfile,stamp.Accent);
             if(FieldStone.Authored(stamp.Boulder))mesh.Mineral=stamp.Boulder;
-            var form=stamp.Forage!=ForageForm.None?ForageArt.Surface(stamp.Forage):
+            var form=stamp.Accent==GroundAccent.Pebble?Form.Stone:
+                stamp.Accent==GroundAccent.Driftwood?Form.Branch:stamp.Forage!=ForageForm.None?ForageArt.Surface(stamp.Forage):
                 s.Kind switch { Kind.Twig or Kind.Stump or Kind.FallenLog=>Form.Branch, Kind.Rock=>Form.Stone, _=>Form.Shrub };
             proxies[id]=p with { Mesh=mesh,Depth=mesh.Depth,Front=s.Y+s.Height,Form=form };
         }
@@ -373,13 +379,14 @@ internal sealed class SpriteProfiles
     // Front and back surfaces have identical art-camera coordinates.
     // Projecting a point along (0,1,1) changes thickness without filling
     // transparent forks, leaf gaps, or the space between separate stems.
-    static Structure Foliage(int w,int h,byte[] pixels,Kind shape,Boulder boulder,int offsetX,int offsetY,CropForm cropForm)
+    static Structure Foliage(int w,int h,byte[] pixels,Kind shape,Boulder boulder,int offsetX,int offsetY,CropForm cropForm,GroundAccent accent=default)
     {
         if(shape==Kind.Plant && cropForm==CropForm.GroundFruit)
             return FieldGrowth.GroundFruit(w,h,pixels,leaves=>
                 Foliage(w,h,leaves,shape,Boulder.None,0,0,CropForm.LowHead));
 
-        bool twig=shape==Kind.Twig, brush=shape==Kind.Brush;
+        bool twig=shape==Kind.Twig || accent==GroundAccent.Driftwood, brush=shape==Kind.Brush;
+        if(accent==GroundAccent.Pebble)shape=Kind.Rock;
         bool crop=shape==Kind.Plant, trellis=shape==Kind.Trellis, grass=shape==Kind.Grass;
         bool tree=shape is Kind.FruitTree or Kind.Tree or Kind.Canopy or Kind.Seedling;
         bool stone=shape==Kind.Rock;
@@ -399,8 +406,8 @@ internal sealed class SpriteProfiles
             if(At(x,y)!=0 && At(x-1,y)!=0 && At(x,y-1)!=0 && At(x-1,y-1)!=0)
                 distance[i]=1+Math.Min(distance[i-1],distance[i-stride]);
         }
-        bool rooted=shape is Kind.Tree or Kind.FruitTree or Kind.Stump or Kind.Seedling ||
-            shape==Kind.Canopy && (h>=56 || h>w);
+        bool rooted=accent==GroundAccent.None && (shape is Kind.Tree or Kind.FruitTree or Kind.Stump or Kind.Seedling ||
+            shape==Kind.Canopy && (h>=56 || h>w));
         int rootBand=shape==Kind.Stump?Math.Min(17,Math.Max(6,h/2)):Math.Min(19,h/4);
         var roots=rooted?RootFoot.Trace(w,h,pixels,rootBand,shape==Kind.Stump):null;
         // Native Town tree 782 has two tiers of root tips. The rear toes
@@ -569,6 +576,17 @@ internal sealed class SpriteProfiles
             // Shifting Z and Y by the same amount retains the painted view.
             float z=Min(-row+(tree?crownLimit:0),center+thickness*toneFactor);
             float rearZ=Max(0,center-thickness);
+            if(accent is GroundAccent.Bush or GroundAccent.Flower)
+            {
+                // Put the foremost painted row at the toe and lean the
+                // crown gently away from it. The rear surface and front
+                // follow the same holes but have independent thickness.
+                float rise=-row;
+                float inset=accent==GroundAccent.Flower?.08f:.14f;
+                float spread=Min(rise*.32f,.4f+radius*.85f);
+                z=rise*(1-inset);
+                rearZ=Max(0,z-spread);
+            }
             if(roots!=null)
             {
                 float lift=roots.Weight(x,y);
@@ -636,7 +654,7 @@ internal sealed class SpriteProfiles
             if(At(x,y+1)==0)Edge(c,d);
             if(At(x-1,y)==0)Edge(d,a);
         }
-        return tree
+        return tree && !twig
             ? new Structure(faces.ToArray(),w,h,Math.Min(h,Math.Max(crownLimit,rootBand)),true,crownLimit,separateShadowParts:shape==Kind.Canopy)
             : new Structure(faces.ToArray(),w,h,h,brush || crop || trellis || grass);
     }

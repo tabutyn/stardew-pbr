@@ -1,5 +1,7 @@
 namespace StardewPBR;
 
+internal enum GroundAccent : byte { None, Flower, Pebble, Bush, Driftwood }
+
 // The outdoor sheet encodes one tree across several map tiles. Recover the
 // origin from the cell in the sheet, even for a tree clipped by the map.
 internal readonly record struct MapTree(int X,int Y,int Width,int Rows,int Column,int Row)
@@ -8,6 +10,7 @@ internal readonly record struct MapTree(int X,int Y,int Width,int Rows,int Colum
     {
         int c=tile%25,r=tile/25;
         if(tile<0 || tile is 16 or 21)return null;
+        if(tile is 232 or 257 or 307)return new(x,y,1,1,c,r);
         if((r<4 && c<6) || (r is 4 or 5 && c is 1 or 4))
             return new(x-c%3,y-r,3,6,c-c%3,0);
         if(r<4 && c is >=10 and <=12 || r is 4 or 5 && c==11)
@@ -28,7 +31,10 @@ internal readonly record struct MapTree(int X,int Y,int Width,int Rows,int Colum
         if(!southeast && u is >=20 and <=25 && (v is >=24 and <=28 ||
             v is 29 or 30 && u is 22 or 23))return new(x-u+20,y-v+24,6,7,20,24);
         if(u is 17 or 18 && v is 11 or 12)return new(x-u+17,y-v+11,2,2,17,11);
+        if(u is >=6 and <=10 && v==25)return new(x-u+6,y,5,1,6,25);
+        if(u is >=6 and <=10 && v is 27 or 28)return new(x-u+6,y-v+27,5,2,6,27);
         if(!southeast)return null;
+        if(tile is 1478 or 1479)return new(x-u+6,y,2,1,6,46);
         if(u is >=17 and <=24 && v is >=13 and <=17)
         {
             int start=u<21?17:21;
@@ -43,6 +49,10 @@ internal readonly record struct MapTree(int X,int Y,int Width,int Rows,int Colum
     {
         int bottom=(Y+Rows)*16;
         var sheet=new Cutout(X*16+Width*8,bottom,Width*16,Rows*16,lift);
+        if(textureWidth==400 && Width==1 && Rows==1 && Column==7)
+            sheet.Accent=Row==9?GroundAccent.Pebble:GroundAccent.Flower;
+        if(textureWidth==400 && Column==13 && Rows is 2 or 3)sheet.Accent=GroundAccent.Bush;
+        if(textureWidth==512 && Column==6 && Row is 25 or 27 or 46)sheet.Accent=GroundAccent.Driftwood;
         if(textureWidth==400 && Width==3 && Rows==6 && Row==0)
             sheet.WildTree=new(Column switch {0=>WildTreeForm.Oak,3=>WildTreeForm.Maple,
                 10=>WildTreeForm.Pine,_=>WildTreeForm.Ordinary});
