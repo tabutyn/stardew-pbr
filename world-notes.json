@@ -7012,9 +7012,10 @@
     "ModelY": 48.561707,
     "ModelZ": 46.06173,
     "UpdatedUtc": "2026-12-28T17:23:44.460466Z",
-    "Resolved": false,
-    "Resolution": "",
-    "ResolutionCommit": ""
+    "Resolved": true,
+    "Resolution": "Give the 394 return a projecting right horn and a rounded outer cheek in the farm and trail layouts.",
+    "ResolutionCommit": "c6bf081b487396266fd92cd3e22dff92168fd565",
+    "ResolvedUtc": "2026-12-29T05:53:53Z"
   },
   {
     "Id": "0c810c830efb4d33b660f373737f9e59",
@@ -7204,9 +7205,10 @@
       "Layer": "Back"
     },
     "UpdatedUtc": "2026-12-28T17:43:55.590728Z",
-    "Resolved": false,
-    "Resolution": "",
-    "ResolutionCommit": ""
+    "Resolved": true,
+    "Resolution": "Use the native stone outline for the side cutout, exposing the lower landing even where a drawn guide covers it.",
+    "ResolutionCommit": "c6bf081b487396266fd92cd3e22dff92168fd565",
+    "ResolvedUtc": "2026-12-29T05:53:53Z"
   },
   {
     "Id": "d1d01b6325cc45df96c7171b9ad33365",
@@ -7223,9 +7225,10 @@
     "ModelY": 68.5,
     "ModelZ": 54,
     "UpdatedUtc": "2026-12-28T17:44:28.99081Z",
-    "Resolved": false,
-    "Resolution": "",
-    "ResolutionCommit": ""
+    "Resolved": true,
+    "Resolution": "Give the 394 return a projecting right horn and a rounded outer cheek in the farm and trail layouts.",
+    "ResolutionCommit": "c6bf081b487396266fd92cd3e22dff92168fd565",
+    "ResolvedUtc": "2026-12-29T05:53:53Z"
   },
   {
     "Id": "0cb64fa4ef4e4972a172b5d20c1d144b",
@@ -7242,9 +7245,10 @@
     "ModelY": 62.75531,
     "ModelZ": 53.255295,
     "UpdatedUtc": "2026-12-28T17:45:22.158721Z",
-    "Resolved": false,
-    "Resolution": "",
-    "ResolutionCommit": ""
+    "Resolved": true,
+    "Resolution": "Keep the stair shoulder high up to the edge and drop sharply to the landing along its outline.",
+    "ResolutionCommit": "c6bf081b487396266fd92cd3e22dff92168fd565",
+    "ResolvedUtc": "2026-12-29T05:53:53Z"
   },
   {
     "Id": "1e9f0a029e7741c89c41c31f17f6d431",
@@ -7457,9 +7461,10 @@
       "Layer": "AlwaysFront"
     },
     "UpdatedUtc": "2026-12-28T17:50:45.621666Z",
-    "Resolved": false,
-    "Resolution": "",
-    "ResolutionCommit": ""
+    "Resolved": true,
+    "Resolution": "Chamfer the opening at the transition between the trail wall and its side.",
+    "ResolutionCommit": "c6bf081b487396266fd92cd3e22dff92168fd565",
+    "ResolvedUtc": "2026-12-29T05:53:53Z"
   },
   {
     "Id": "7d13071468ed4b478f3f93cfe784286c",
@@ -7470,9 +7475,10 @@
     "Z": 78.4668,
     "Text": "these should be on the low ground",
     "UpdatedUtc": "2026-12-28T17:51:02.903489Z",
-    "Resolved": false,
-    "Resolution": "",
-    "ResolutionCommit": ""
+    "Resolved": true,
+    "Resolution": "Seat these posts on the low side of the return using the native fence footing.",
+    "ResolutionCommit": "c6bf081b487396266fd92cd3e22dff92168fd565",
+    "ResolvedUtc": "2026-12-29T05:53:53Z"
   },
   {
     "Id": "d1fc61f8b6de419fa5a7834a356a80dd",
@@ -7535,9 +7541,10 @@
     "Z": 164.16187,
     "Text": "this piece of ground is incorrectly high ground",
     "UpdatedUtc": "2026-12-28T17:52:58.656697Z",
-    "Resolved": false,
-    "Resolution": "",
-    "ResolutionCommit": ""
+    "Resolved": true,
+    "Resolution": "Stop the extra rise on the north rim so the adjoining upper shelf stays at the same level.",
+    "ResolutionCommit": "c6bf081b487396266fd92cd3e22dff92168fd565",
+    "ResolvedUtc": "2026-12-29T05:53:53Z"
   },
   {
     "Id": "63af93f2f1f34854a289b2c2f21fd605",
@@ -7553,9 +7560,10 @@
       "Layer": "Back"
     },
     "UpdatedUtc": "2026-12-28T17:53:24.619689Z",
-    "Resolved": false,
-    "Resolution": "",
-    "ResolutionCommit": ""
+    "Resolved": true,
+    "Resolution": "Keep the painted cap at the full shelf height across the collision strip.",
+    "ResolutionCommit": "c6bf081b487396266fd92cd3e22dff92168fd565",
+    "ResolvedUtc": "2026-12-29T05:53:53Z"
   },
   {
     "Id": "bedb4965d28147be8f35a5b833fae752",
@@ -7571,9 +7579,10 @@
       "Layer": "Back"
     },
     "UpdatedUtc": "2026-12-28T17:53:49.620315Z",
-    "Resolved": false,
-    "Resolution": "",
-    "ResolutionCommit": ""
+    "Resolved": true,
+    "Resolution": "Use the native stone outline for the side cutout, exposing the lower landing even where a drawn guide covers it.",
+    "ResolutionCommit": "c6bf081b487396266fd92cd3e22dff92168fd565",
+    "ResolvedUtc": "2026-12-29T05:53:53Z"
   },
   {
     "Id": "86c66020d80946e1a1aa46bd3840ef74",
@@ -7604,9 +7613,10 @@
     "ModelY": 26.068481,
     "ModelZ": 11.568489,
     "UpdatedUtc": "2026-12-28T17:54:50.571697Z",
-    "Resolved": false,
-    "Resolution": "",
-    "ResolutionCommit": ""
+    "Resolved": true,
+    "Resolution": "Shape individual cave stones with stronger rounded relief while retaining the open entrance.",
+    "ResolutionCommit": "c6bf081b487396266fd92cd3e22dff92168fd565",
+    "ResolvedUtc": "2026-12-29T05:53:53Z"
   },
   {
     "Id": "6046cc787d48491194d189b5f4e404c0",
@@ -7623,9 +7633,10 @@
     "ModelY": 60,
     "ModelZ": 48.5,
     "UpdatedUtc": "2026-12-28T17:56:26.888903Z",
-    "Resolved": false,
-    "Resolution": "",
-    "ResolutionCommit": ""
+    "Resolved": true,
+    "Resolution": "Expose the wooden tread through the open part of the overlapping wall.",
+    "ResolutionCommit": "c6bf081b487396266fd92cd3e22dff92168fd565",
+    "ResolvedUtc": "2026-12-29T05:53:53Z"
   },
   {
     "Id": "29dbd71abc5a44a3b7094204b824e7a9",
@@ -7636,9 +7647,10 @@
     "Z": 135.73,
     "Text": "this should be on the low ground",
     "UpdatedUtc": "2026-12-28T17:57:07.423565Z",
-    "Resolved": false,
-    "Resolution": "",
-    "ResolutionCommit": ""
+    "Resolved": true,
+    "Resolution": "Seat these posts on the low side of the return using the native fence footing.",
+    "ResolutionCommit": "c6bf081b487396266fd92cd3e22dff92168fd565",
+    "ResolvedUtc": "2026-12-29T05:53:53Z"
   },
   {
     "Id": "bac98c7aca6e4833be871856485f4af8",
@@ -7719,9 +7731,10 @@
     "ModelY": 14.5,
     "ModelZ": 0,
     "UpdatedUtc": "2026-12-28T18:03:46.089661Z",
-    "Resolved": false,
-    "Resolution": "",
-    "ResolutionCommit": ""
+    "Resolved": true,
+    "Resolution": "Keep the opaque front cap at mid height over the water.",
+    "ResolutionCommit": "c6bf081b487396266fd92cd3e22dff92168fd565",
+    "ResolvedUtc": "2026-12-29T05:53:53Z"
   },
   {
     "Id": "e4ba5329a4a141aca07065148c08d1c7",
@@ -8249,9 +8262,10 @@
     "ModelY": 121.632065,
     "ModelZ": 115.54402,
     "UpdatedUtc": "2026-12-28T19:10:15.404065Z",
-    "Resolved": false,
-    "Resolution": "",
-    "ResolutionCommit": ""
+    "Resolved": true,
+    "Resolution": "Align the side trim with the landing to eliminate the extra striped slope.",
+    "ResolutionCommit": "c6bf081b487396266fd92cd3e22dff92168fd565",
+    "ResolvedUtc": "2026-12-29T05:53:53Z"
   },
   {
     "Id": "18ac4aa3bc1e4311826d545259e2f3d8",
@@ -8267,9 +8281,10 @@
       "Layer": "Back"
     },
     "UpdatedUtc": "2026-12-28T19:10:39.070759Z",
-    "Resolved": false,
-    "Resolution": "",
-    "ResolutionCommit": ""
+    "Resolved": true,
+    "Resolution": "Use the native stone outline for the side cutout, exposing the lower landing even where a drawn guide covers it.",
+    "ResolutionCommit": "c6bf081b487396266fd92cd3e22dff92168fd565",
+    "ResolvedUtc": "2026-12-29T05:53:53Z"
   },
   {
     "Id": "a7152835069d4ce29a921e48bc041afe",
@@ -8285,9 +8300,10 @@
       "Layer": "Back"
     },
     "UpdatedUtc": "2026-12-28T20:46:20.44717Z",
-    "Resolved": false,
-    "Resolution": "",
-    "ResolutionCommit": ""
+    "Resolved": true,
+    "Resolution": "Keep the stair shoulder high up to the edge and drop sharply to the landing along its outline.",
+    "ResolutionCommit": "c6bf081b487396266fd92cd3e22dff92168fd565",
+    "ResolvedUtc": "2026-12-29T05:53:53Z"
   },
   {
     "Id": "8c1348b7b1f74351b7102fb72f38593b",
@@ -8304,9 +8320,10 @@
     "ModelY": 22.905548,
     "ModelZ": 21.405539,
     "UpdatedUtc": "2026-12-28T20:46:51.460559Z",
-    "Resolved": false,
-    "Resolution": "",
-    "ResolutionCommit": ""
+    "Resolved": true,
+    "Resolution": "Keep the stone beside the steps facing forward and confine the turn to the shoulder.",
+    "ResolutionCommit": "c6bf081b487396266fd92cd3e22dff92168fd565",
+    "ResolvedUtc": "2026-12-29T05:53:53Z"
   },
   {
     "Id": "a29e03168ee648c9ab98e3f27abe4776",
@@ -8323,9 +8340,10 @@
     "ModelY": 24.469818,
     "ModelZ": 19.969809,
     "UpdatedUtc": "2026-12-28T20:47:04.793867Z",
-    "Resolved": false,
-    "Resolution": "",
-    "ResolutionCommit": ""
+    "Resolved": true,
+    "Resolution": "Keep the stone beside the steps facing forward and confine the turn to the shoulder.",
+    "ResolutionCommit": "c6bf081b487396266fd92cd3e22dff92168fd565",
+    "ResolvedUtc": "2026-12-29T05:53:53Z"
   },
   {
     "Id": "2fe7154000984559b7a6cc4b455dbc83",
@@ -8341,9 +8359,10 @@
       "Layer": "Back"
     },
     "UpdatedUtc": "2026-12-28T20:47:24.793667Z",
-    "Resolved": false,
-    "Resolution": "",
-    "ResolutionCommit": ""
+    "Resolved": true,
+    "Resolution": "Seat the dry bridge abutment on its landing instead of lowering it with the creek.",
+    "ResolutionCommit": "c6bf081b487396266fd92cd3e22dff92168fd565",
+    "ResolvedUtc": "2026-12-29T05:53:53Z"
   },
   {
     "Id": "7bbe6d01ed6c4d4ebc3b262d76775545",
@@ -8359,9 +8378,10 @@
       "Layer": "Back"
     },
     "UpdatedUtc": "2026-12-28T20:47:33.393782Z",
-    "Resolved": false,
-    "Resolution": "",
-    "ResolutionCommit": ""
+    "Resolved": true,
+    "Resolution": "Seat the dry bridge abutment on its landing instead of lowering it with the creek.",
+    "ResolutionCommit": "c6bf081b487396266fd92cd3e22dff92168fd565",
+    "ResolvedUtc": "2026-12-29T05:53:53Z"
   },
   {
     "Id": "f8e02de1a6dc4d26a67f737ba6c1883c",
@@ -8377,9 +8397,10 @@
       "Layer": "Front"
     },
     "UpdatedUtc": "2026-12-28T20:48:25.314058Z",
-    "Resolved": false,
-    "Resolution": "",
-    "ResolutionCommit": ""
+    "Resolved": true,
+    "Resolution": "Match the painted crest and front layer to the mid shelf and keep the foreground at the lower grade.",
+    "ResolutionCommit": "c6bf081b487396266fd92cd3e22dff92168fd565",
+    "ResolvedUtc": "2026-12-29T05:53:53Z"
   },
   {
     "Id": "0d780911716f4c52b89d2b71d6449865",
@@ -8395,9 +8416,10 @@
       "Layer": "Front"
     },
     "UpdatedUtc": "2026-12-28T20:49:00.827643Z",
-    "Resolved": false,
-    "Resolution": "",
-    "ResolutionCommit": ""
+    "Resolved": true,
+    "Resolution": "Match the painted crest and front layer to the mid shelf and keep the foreground at the lower grade.",
+    "ResolutionCommit": "c6bf081b487396266fd92cd3e22dff92168fd565",
+    "ResolvedUtc": "2026-12-29T05:53:53Z"
   },
   {
     "Id": "b6024a9cbae74213810b9121fab3ca4b",
@@ -8413,9 +8435,10 @@
       "Layer": "Front"
     },
     "UpdatedUtc": "2026-12-28T20:50:03.845875Z",
-    "Resolved": false,
-    "Resolution": "",
-    "ResolutionCommit": ""
+    "Resolved": true,
+    "Resolution": "Match the painted crest and front layer to the mid shelf and keep the foreground at the lower grade.",
+    "ResolutionCommit": "c6bf081b487396266fd92cd3e22dff92168fd565",
+    "ResolvedUtc": "2026-12-29T05:53:53Z"
   },
   {
     "Id": "d889b36bc384421e9caa3ba53d827c21",
@@ -8431,9 +8454,10 @@
       "Layer": "Front"
     },
     "UpdatedUtc": "2026-12-28T20:51:21.013588Z",
-    "Resolved": false,
-    "Resolution": "",
-    "ResolutionCommit": ""
+    "Resolved": true,
+    "Resolution": "Match the painted crest and front layer to the mid shelf and keep the foreground at the lower grade.",
+    "ResolutionCommit": "c6bf081b487396266fd92cd3e22dff92168fd565",
+    "ResolvedUtc": "2026-12-29T05:53:53Z"
   },
   {
     "Id": "9ad3321c19dc4a5ebbf05eb9882cb28d",
@@ -8449,9 +8473,10 @@
       "Layer": "Back"
     },
     "UpdatedUtc": "2026-12-28T20:54:13.660282Z",
-    "Resolved": false,
-    "Resolution": "",
-    "ResolutionCommit": ""
+    "Resolved": true,
+    "Resolution": "Complete the raised eastern shelf and reconstruct the mixed tile stack as a vertical wall.",
+    "ResolutionCommit": "c6bf081b487396266fd92cd3e22dff92168fd565",
+    "ResolvedUtc": "2026-12-29T05:53:53Z"
   },
   {
     "Id": "1c2f8a9c95ec48da8845ec18e35ef80f",
@@ -8468,9 +8493,10 @@
     "ModelY": 8.702637,
     "ModelZ": -8.259062e-07,
     "UpdatedUtc": "2026-12-28T20:54:24.72691Z",
-    "Resolved": false,
-    "Resolution": "",
-    "ResolutionCommit": ""
+    "Resolved": true,
+    "Resolution": "Complete the raised eastern shelf and reconstruct the mixed tile stack as a vertical wall.",
+    "ResolutionCommit": "c6bf081b487396266fd92cd3e22dff92168fd565",
+    "ResolvedUtc": "2026-12-29T05:53:53Z"
   },
   {
     "Id": "2cc7e9a38e6348a5b35b00ae06b3236f",
@@ -8486,9 +8512,10 @@
       "Layer": "Front"
     },
     "UpdatedUtc": "2026-12-28T20:54:46.045005Z",
-    "Resolved": false,
-    "Resolution": "",
-    "ResolutionCommit": ""
+    "Resolved": true,
+    "Resolution": "Complete the raised eastern shelf and reconstruct the mixed tile stack as a vertical wall.",
+    "ResolutionCommit": "c6bf081b487396266fd92cd3e22dff92168fd565",
+    "ResolvedUtc": "2026-12-29T05:53:53Z"
   },
   {
     "Id": "60386e3ed03247babc3e38c1ef1fcf7f",
