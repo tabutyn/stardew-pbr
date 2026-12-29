@@ -16,10 +16,12 @@ public sealed class ModEntry : Mod
     public override void Entry(IModHelper helper)
     {
         helper.Events.GameLoop.GameLaunched+=(_,_)=>{
+            // ProcessExit can run after SDL destroys its window. Release on
+            // the presentation thread while the game context is still valid.
+            GameRunner.instance.Exiting+=(_,_)=>GpuComposite.Stop();
             GpuComposite.Start(message=>Monitor.Log(message,LogLevel.Warn));
             if(GpuComposite.Device is { } gpu)Monitor.Log($"GPU shadows and compositing active on {gpu.Renderer}.",LogLevel.Info);
         };
-        AppDomain.CurrentDomain.ProcessExit+=(_,_)=>GpuComposite.Stop();
         var revision=new DirectoryInfo(helper.DirectoryPath).Parent?.Parent?.Name;
         if(revision is {Length:40} && revision.All(Uri.IsHexDigit))
             Monitor.Log($"Loaded Stardew PBR build {revision[..12]}.",LogLevel.Info);
@@ -142,7 +144,7 @@ public sealed class ModEntry : Mod
             var location=Game1.currentLocation;
             var frame=Capture.Take(location,false,m=>Monitor.Log(m,LogLevel.Warn),live?.ElevationFor(location));
             Monitor.Log($"Captured {frame.Width} x {frame.Height} map with {frame.Torches.Length} torches.",LogLevel.Trace);
-            Game1.activeClickableMenu=new PreviewMenu(frame,Monitor);
+            Game1.activeClickableMenu=new PreviewMenu(frame,Monitor,live);
         }
         catch(Exception e)
         {
@@ -157,7 +159,8 @@ internal sealed class PreviewMenu : IClickableMenu, IDisposable
     readonly record struct Request(int X,int Y,Layer Layer,Options Options,Orbit View);
     readonly int w,h;
     readonly Sky sky;
-    readonly float seconds;
+    float seconds;
+    readonly LiveLighting? live;
     readonly Texture2D screen;
     readonly IMonitor log;
     readonly uint[] buffer;
@@ -182,8 +185,9 @@ internal sealed class PreviewMenu : IClickableMenu, IDisposable
     float beforeOrbitZoom;
     bool resolveFocus;
 
-    internal PreviewMenu(Frame frame,IMonitor monitor)
+    internal PreviewMenu(Frame frame,IMonitor monitor,LiveLighting? live)
     {
+        this.live=live;
         log=monitor;
         sky=LocalSky.Read(Game1.currentLocation);
         seconds=(float)Game1.currentGameTime.TotalGameTime.TotalSeconds;
@@ -376,7 +380,12 @@ internal sealed class PreviewMenu : IClickableMenu, IDisposable
             resolveFocus=false;
         }
         var next=new Request(lamp.X,lamp.Y,layer,options,orbit);
-        if(next==submitted)return;
+        var scene=renderer.Result.Scene;
+        float now=(float)time.TotalGameTime.TotalSeconds;
+        bool swimming=layer==Layer.Lit && scene.Water is {Fish.Length:>0} && now-seconds>=.08f;
+        if(next==submitted && !swimming)return;
+        seconds=now;
+        live?.UpdateFish(scene,seconds);
         if(layer is Layer.Geometry or Layer.SurfaceNormals or Layer.Original or Layer.Compare && displayed is Request old &&
             old.Layer==layer && old.View==orbit && (!orbit.Active || old.Options==options))
         {

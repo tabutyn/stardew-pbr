@@ -240,6 +240,17 @@ internal sealed partial class Survey
         // Lighting runs only once per opaque pixel after depth testing. Discarded
         // faces and buried terrain cost no shadow rays.
         var eye=new Vector3(sin*forward,cos*forward,up);
+        var fish=light.Underwater(eye);
+        // Composite through visible water only. The depth buffer continues
+        // to describe the surface that catches the lamp and its ripples.
+        bool Below(int id,Vector3 p,out FishLayer.Texel sample)
+        {
+            sample=default;
+            if(id!=-1 || fish==null)return false;
+            int x=(int)Floor(p.X),y=(int)Floor(p.Y-p.Z);
+            return (uint)x<w && (uint)y<h && fish.Read(y*w+x,out sample) &&
+                Abs(p.Z-scene.Height[y*w+x])<=CursorRipples.Amplitude+1;
+        }
         if(GpuComposite.Active && light.FixtureCount<=64)
         {
             // The camera supplies only visible material samples. A single
@@ -264,10 +275,15 @@ internal sealed partial class Survey
                     var normal=light.Painted(point,face,id);
                     bool metal=fragmentMetal![i];
                     var glow=Vector3.Zero;
+                    if(Below(id,point,out var below))
+                    {
+                        rgb*=below.Transmission;
+                        glow+=below.Color;
+                    }
                     if(Rings.Active && id==-1 && Abs(face.Z-1)>.0001f)
                     {
                         float rise=point.Z-WaterHit(point).Z;
-                        rgb*=1+.16f*rise;glow=new Vector3(11,19,25)*Max(0,rise);
+                        rgb*=1+.16f*rise;glow+=new Vector3(11,19,25)*Max(0,rise);
                     }
                     bool sign=(uint)id<scene.Proxies.Length && scene.Proxies[id].Art.Design==Design.MapMarket &&
                         ModelLights.JojaPanel(point.X-scene.Proxies[id].Art.X,point.Y-point.Z-scene.Proxies[id].Art.Y);
@@ -290,6 +306,8 @@ internal sealed partial class Survey
                 var factor=light.Exposure(point,fragmentNormal[i],fragmentOwner[i]);
                 var glint=fragmentMetal![i]?light.HandleGlint(point,fragmentNormal[i],eye,fragmentOwner[i]):Vector3.Zero;
                 var lit=rgb*factor+glint;
+                if(Below(fragmentOwner[i],point,out var below))
+                    lit=lit*below.Transmission+below.Color;
                 if(Rings.Active && channel==DisplayMode.Lit && fragmentOwner[i]==-1 && Abs(fragmentNormal[i].Z-1)>.0001f)
                 {
                     // The triangles already supply the lamp normal. Use
@@ -375,7 +393,7 @@ internal sealed partial class Survey
                         ref var input=ref Deferred.Data[i];
                         input=input with {
                             Tint=input.Tint*new Vector4(water.Tint(source)*(1-mix),1),
-                            Glow=input.Glow+new Vector4(color*new Vector3(.76f,.90f,1)*mix,0)
+                            Glow=input.Glow*(1-mix)+new Vector4(color*new Vector3(.76f,.90f,1)*mix,0)
                         };
                         continue;
                     }

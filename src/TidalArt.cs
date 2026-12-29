@@ -9,6 +9,7 @@ internal sealed class TidalArt
 {
     const string island="island_tilesheet_1", second="outdoorsTileSheet2";
     internal const int BeachWater=-2;
+    internal const float BedDrop=5;
     internal enum Shape : byte { Deck, Rail, Timber, Root, Cliff, Boulder, Skerry }
     internal readonly Shape Form;
     internal readonly int Level;
@@ -203,7 +204,7 @@ internal sealed partial class Terrain
                     for(int r=Math.Max(0,v/16-1);r<=Math.Min((h-1)/16,v/16);r++)
                     for(int c=Math.Max(0,u/16-1);c<=Math.Min(columns-1,u/16);c++)
                         hard|=tidal.ContainsKey(r*columns+c);
-                return new(u,v+level,level-(hard?5:.3f+4.7f*ShoreFit.SandGrade(d)));
+                return new(u,v+level,level-(hard?TidalArt.BedDrop:.3f+(TidalArt.BedDrop-.3f)*ShoreFit.SandGrade(d)));
             }
             int end=Math.Min(w,x+16),bottom=Math.Min(h,y+16);
             yield return (Point(x,y),Point(end,y),Point(end,bottom),Point(x,bottom));

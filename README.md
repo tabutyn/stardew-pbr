@@ -247,6 +247,16 @@ The lighting worker reuses the lantern field while both the cursor and its 3D hi
 
 When the farmer moves between the four screen pixels of a lighting texel, the mod resolves the area around the farmer at screen resolution. The underlying dirt stays in place, and additive highlights stay off the character outline.
 
+### Fish below the surface
+
+Try the Mountain lake, the Beach pier or the water in front of the first Object Review aisle in the lit view. Move the lamp past a swimming fish. Its shadow moves over the bed, and ripples and reflections pass over the fish. Orbit changes the viewing angle through the water. Original view retains the game artwork.
+
+PBR reads Stardew’s location and fish data, including fishing areas, local season, conditions, hours and weather. It uses the game’s aquarium art at runtime. Each fish bends and turns a mesh shaped by the painted texels. The same triangles project sunlight and lantern shadows onto a submerged floor. Open tidal water uses the existing sand bed. Other open water uses an estimated depth of 14 source pixels in freshwater and 19 in the ocean.
+
+The schools are decorative. They use supported swimming species with direct item IDs and enough open water to turn. Catch rolls, inventories and saves are unaffected. The review channel uses the Mountain pool and shore reviews use the Beach pool. During a cast, PBR leaves the native line and bobber clear.
+
+This feature is on by default. Set `UnderwaterFish` to `false` in `config.json` to turn it off. PBR yields to Visible Fish if SMAPI loads that mod. No separate download is required.
+
 ### Water and elevation preview
 
 Walk north from the Hill-top Farm bridge through the stairs. The 3D viewer uses a 30° camera and a square ground grid. It scales vertical heights to about 58% of the old 45° reconstruction while keeping the original sprite positions. Turn the preview sideways to see the physical proportions without the front camera’s vertical stretch. Detected front stairs rise at about 45° across the painted treads. The Hill-top flight spans 71 painted rows, with about 25 units of rise and 28 of horizontal travel. A short upper approach connects it to the terrace and the lower landing stays level. The renderer recognizes native stair art and its adjoining cliff ends. Rear and custom stairs keep their existing profiles. Movement and collision still follow the game map.

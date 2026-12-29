@@ -115,7 +115,7 @@ internal sealed partial class Lighting
         var patch=window.Patch;
         patch.Begin(region,poses);
         coverage.Build(region,poses);
-        PrepareMirrors(window,poses);
+        PrepareMirrors(window,poses,options.Shadows);
         lens?.Invoke();
         var sky=window.Sky.GetValueOrDefault();
         var haze=window.Sky==null?new Vector3(4,8,26)*(1-Options.Default.Daylight):
@@ -145,7 +145,7 @@ internal sealed partial class Lighting
                 if(wet)
                 {
                     ref readonly var surface=ref water[sample].Surface;
-                    surface.Apply(mirrors,0,ref tint,ref glow);
+                    surface.Apply(mirrors,0,ref tint,ref glow,submerged);
                     if(surface.Sun!=default && !mirrors.ContainsKey(surface.Mirror))
                         reflectedSun=surface.Sun*new Vector3(.76f,.90f,1)*(surface.Mix*surface.Coverage);
                 }

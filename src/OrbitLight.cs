@@ -290,6 +290,13 @@ internal sealed class OrbitLight
 {
     readonly Scene scene;
     readonly Sky sky;
+    internal FishLayer? Underwater(Vector3 eye)
+    {
+        if(scene.Water is not {Fish.Length:>0} water)return null;
+        var layer=new FishLayer();
+        layer.Render(scene,null,scene.Frame.Reconstruction.Stored(eye),water.SwimTime,sky,lamp,options.Shadows);
+        return layer;
+    }
     readonly Vector3 lamp;
     readonly Dictionary<(int,int),List<(Vector3 Position,float Energy)>> near;
     readonly Dictionary<(int,int),List<(FixtureEmitter Light,int Post,bool Pulse,int Sign)>> nearbyFixtures;

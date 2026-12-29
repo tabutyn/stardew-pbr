@@ -75,6 +75,7 @@ public sealed class WorldNotesConfig
     public string? TerrainEditsDirectory { get; set; }
     public bool StandardFarmTerrainReview { get; set; }
     public int? ReviewYardStartSection { get; set; }
+    public bool UnderwaterFish { get; set; } = true;
     public bool ReviewYardStartQueue { get; set; }
     public string? SpriteInventoryFile { get; set; }
 }

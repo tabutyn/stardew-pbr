@@ -52,6 +52,7 @@ WorldNotesChecks.Run(Check);
 SpriteInventoryChecks.Run(Check);
 NativeShadowChecks.Run(Check);
 ShoreTileChecks.Run(Check);
+UnderwaterChecks.Run(Check);
 TerrainSpriteChecks.Run(Check);
 CliffLibraryChecks.Run(Check);
 NoteGeometryChecks.Run(Check);

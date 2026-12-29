@@ -13,6 +13,8 @@ internal sealed class LiveLighting
 {
     readonly IModHelper helper;
     readonly IMonitor log;
+    readonly NativeFish fish;
+    internal void UpdateFish(Scene scene,float seconds)=>fish.Update(scene,Game1.currentLocation,helper,log,seconds);
     readonly WorldNotes notes;
     internal WorldNotes Notes=>notes;
     internal Func<System.Numerics.Vector3,WorldNote?>? ReviewNote;
@@ -229,6 +231,7 @@ internal sealed class LiveLighting
     public LiveLighting(IModHelper helper,IMonitor log,WorldNotesConfig noteConfig)
     {
         this.helper=helper;this.log=log;
+        fish=new(noteConfig.UnderwaterFish);
         standardFarmTerrainReview=noteConfig.StandardFarmTerrainReview;
         string? sharedNotes=!Path.IsPathFullyQualified(noteConfig.NotesFile) &&
             noteConfig.SpriteInventoryFile is { } path && Path.IsPathFullyQualified(path)
@@ -246,8 +249,12 @@ internal sealed class LiveLighting
         events.GameLoop.UpdateTicked+=Tick;
         events.GameLoop.OneSecondUpdateTicked+=(_,_)=>{if(Context.IsWorldReady)notes.Refresh();};
         events.Content.AssetsInvalidated+=(_,e)=>{
-            if(farm==null)return;
-            foreach(var name in e.NamesWithoutLocale)invalidated.Enqueue(name.Name);
+            foreach(var name in e.NamesWithoutLocale)
+            {
+                if(farm!=null)invalidated.Enqueue(name.Name);
+                if(name.IsEquivalentTo("Data/AquariumFish") || name.IsEquivalentTo("LooseSprites/AquariumFish") ||
+                    name.IsEquivalentTo("Data/Fish") || name.IsEquivalentTo("Data/Locations"))fish.Refresh();
+            }
         };
         events.Display.RenderingWorld+=(_,_)=>{
             SurfaceCursor.Active=false;
@@ -499,6 +506,15 @@ internal sealed class LiveLighting
         log.Log($"Keeping the previous lighting while waiting to retry. {error}",LogLevel.Warn);
     }
     bool Fishing()=>Game1.player.UsingTool && Game1.player.CurrentTool is StardewValley.Tools.FishingRod;
+    MapWindow? FishingLine()
+    {
+        if(Game1.player.CurrentTool is not StardewValley.Tools.FishingRod rod || !rod.isFishing ||
+            rod.bobber.Value==Vector2.Zero)return null;
+        var from=Game1.player.GetBoundingBox().Center;
+        var to=rod.bobber.Value.ToPoint();
+        return new(Math.Min(from.X,to.X)/4-area.X-12,Math.Min(from.Y,to.Y)/4-area.Y-40,
+            Math.Abs(from.X-to.X)/4+25,Math.Abs(from.Y-to.Y)/4+55);
+    }
     (TreeState Trees,int Orchard,int Shrubs) plants;
     // A stump can change the world without a terrain list event.
     static (TreeState Trees,int Orchard,int Shrubs) ReadPlants(GameLocation location)
@@ -691,6 +707,7 @@ internal sealed class LiveLighting
             var contact=renderer.Scene.Pick(v.LampX,v.LampY,shapes);
             var source=lantern.Advance(renderer.Scene,renderer.Scene.LanternTarget(contact),clock);
             lanternPosition=source;
+            UpdateFish(renderer.Scene,(float)clock);
             if(v.Mode==DisplayMode.Lit)
             {
                 var screen=ArtCamera.Project(source);
@@ -758,6 +775,7 @@ internal sealed class LiveLighting
                     work.Seconds=seconds;
                     work.Sky=LocalSky.Read(Game1.currentLocation);
                     work.Fishing=fishing;
+                    work.Line=fishing?FishingLine():null;
                     work.Actors=shapes;
                     work.RequestedLantern=source;
                     work.Rings=rings;
