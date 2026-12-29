@@ -41,7 +41,7 @@ internal sealed class LiveFurniture
 
     readonly record struct Pose(Vector2 Tile,Rectangle Bounds,Rectangle Source,int Rotation,bool Flip,
         string? Held,bool HeldLow,Rectangle HeldSource,bool HeldFlip,int HeldTurn,HeldDye? Dye,int Top,int Middle,int Bottom,
-        IndoorCactusFrames? HeldCactus)
+        IndoorCactusFrames? HeldCactus,bool ScreenLit)
     {
         public static Pose Read(Furniture item)
         {
@@ -52,7 +52,7 @@ internal sealed class LiveFurniture
                 display?.sourceRect.Value??default,display?.flipped.Value==true,
                 display==null?0:PlacedFurniture.Turn(display),HeldDye.Read(item.heldObject.Value),
                 plant?.topIndex.Value??0,plant?.middleIndex.Value??0,plant?.bottomIndex.Value??0,
-                PlacedFurniture.Cactus(display));
+                PlacedFurniture.Cactus(display),PlacedFurniture.Broadcasting(item));
         }
     }
 

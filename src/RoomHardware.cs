@@ -20,7 +20,7 @@ internal static class ModelLights
     // The lightbox projects onto the street and its surround. Suppress
     // both diffuse and specular on the emitting panel itself.
     internal static bool JojaPanel(float x,float row)=>x is >=67 and <134 && row is >=70 and <86;
-    internal static bool Emits(Design d)=>d is Design.MapMarket or Design.Hutch or Design.MapHutchLamp or Design.PortalFigure ||
+    internal static bool Emits(Design d,bool active=false)=>active && d==Design.FurnitureTubeTV || d is Design.MapMarket or Design.Hutch or Design.MapHutchLamp or Design.PortalFigure ||
         GlowingPost(d) || PortableArcades.Model(d);
 
     // Positions are in the fixture's own front-relative coordinates.
@@ -31,6 +31,8 @@ internal static class ModelLights
     {
         // Cool outward spill under the Joja sign. Both
         // renderers get the same world-space light positions.
+        if(d==Design.FurnitureTubeTV)
+            yield return new(new(15,1,20.5f),new(.44f,.76f,1.15f),Lighting.TorchReach);
         if(d==Design.MapMarket)
         {
             foreach(int x in new[]{82,116})

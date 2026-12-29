@@ -327,6 +327,14 @@ internal static class FurnitureGeometryChecks
         check(Enumerable.Range(6,30).All(y=>shape.Hit(16,y,out float z,out var n) &&
             n==Vector3.UnitY && MathF.Abs(80-y-.5f-z-7)<.001f),
             "the center chimney face runs straight down past the wider mantel wings");
+        var brick=Builder.FitHearth(new HearthArt(HearthLayout.Stock("(F)1792")!.Value,BrickInk,true),mask);
+        check(!brick.BlocksColumn(16,12,33,33) && !brick.BlocksColumn(16,6,33,33) &&
+            brick.BlocksColumn(6,12,33,33) && brick.BlocksColumn(16,12,36.5f,36.5f) &&
+            brick.WorldFaces.Any(f=>f.Normal.Z<-.1f && Math.Abs(f.Normal.X)>.1f),
+            "the curved brick arch stays open through its full depth with a solid keystone");
+        check(!ModelLights.Emits(Design.FurnitureTubeTV) && ModelLights.Emits(Design.FurnitureTubeTV,true) &&
+            ModelLights.Lamps(Design.FurnitureTubeTV).Single().Position.Y>0,
+            "only an active TV emits in front of the screen");
         var fire=art.Sources().Single().Position;
         check(fire.X==16 && fire.Y==-8 && fire.Z>3 &&
               !new HearthArt(layout,BrickInk,false).Sources().Any() &&
@@ -399,6 +407,8 @@ internal static class FurnitureGeometryChecks
         var chair=Fit(0,false,Front);
         var turned=Fit(1,false,Side);
         var flipped=Fit(3,true,Side);
+        check(chair.WorldFaces.Any(f=>f.A.Z>=7 && Math.Abs(f.Normal.X)>.2f && Math.Abs(f.Normal.Y)>.2f && f.Normal.Z==0),
+            "the oak back has round upright spindles");
         check(chair.NativeContacts && turned.NativeContacts && flipped.NativeContacts &&
             chair.Hit(8,23,out float frontSeat,out var top) && frontSeat==8 && top==System.Numerics.Vector3.UnitZ &&
             turned.Hit(8,23,out float sideSeat,out _) && flipped.Hit(7,23,out float flippedSeat,out _) &&
@@ -765,6 +775,8 @@ internal static class FurnitureGeometryChecks
             "turning the measured coffee or dining table preserves the calibrated slab height");
         var tabletop=Fit(Design.FurniturePlankTable,32,39,32,0,8,2,false);
         var moved=Fit(Design.FurniturePlankTable,32,39,32,0,8,2,true);
+        check(Enumerable.Range(0,27).All(y=>tabletop.Hit(13,y,out var z,out var n) && z==12 && n.Z==1) &&
+              Builder.FixedTableRise(Design.FurniturePlankTable)==12,"oak stays level through the entire top and in the clipped fallback");
         check(tabletop.WorldFaces.SequenceEqual(moved.WorldFaces) && tabletop.Hit(16,26,out float surface,out var up) &&
               surface==12 && up==System.Numerics.Vector3.UnitZ &&
               tabletop.Hit(16,28,out _,out var front) && front==System.Numerics.Vector3.UnitY &&

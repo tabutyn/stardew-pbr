@@ -9,6 +9,7 @@ internal sealed partial class Builder
     // must not lift the object attached to the same tabletop.
     internal static int FixedTableRise(Design design)=>design switch
     {
+        Design.FurniturePlankTable=>12,
         Design.FurnitureStoneSlab=>8,
         Design.FurnitureModernTeaTable=>5,
         Design.FurnitureClothTable=>12,
@@ -82,7 +83,7 @@ internal sealed partial class Builder
         b.TableLeg(legs.Select(p=>p.Left).ToArray(),rear);
         b.TableLeg(legs.Select(p=>p.Right).ToArray(),rear);
 
-        return b.SkinMeasuredFurniture(w,h,d,mask);
+        return b.SkinMeasuredFurniture(w,h,d,mask,flatTop:design==Design.FurniturePlankTable?top:0);
     }
 
     static (int Left,int Right) TableRun(byte[] mask,int width,int row,int left,int right)
@@ -94,7 +95,7 @@ internal sealed partial class Builder
         return (left,right);
     }
 
-    Structure SkinMeasuredFurniture(int w,int h,int d,byte[] mask,bool compareGlass=true,int forward=0,bool stencil=false)
+    Structure SkinMeasuredFurniture(int w,int h,int d,byte[] mask,bool compareGlass=true,int forward=0,bool stencil=false,int flatTop=0)
     {
         var facets=new List<Facet>(faces.Count);
         for(int i=0;i<faces.Count;i++)
@@ -107,6 +108,14 @@ internal sealed partial class Builder
                 CastsShadow:transparentFaces?.Contains(i)!=true));
         }
         var solid=new Structure(facets.ToArray(),w,h,d,raisedParts:true,forwardDepth:forward,separateShadowParts:true);
+        // A complete oak slab is already its own stencil. Avoid smoothing
+        // the top into the apron at the last painted row in the art view.
+        if(flatTop!=0 && Enumerable.Range(0,mask.Length).All(i=>
+            solid.Hit(i%w,i/w,out _,out _)==(mask[i]!=0)))
+        {
+            solid.UsePaintedContacts();
+            return solid;
+        }
         var fitted=SpriteSkin.Shape(solid,mask,false,preserveSolid:!stencil,measuredContacts:compareGlass && !stencil,
             stenciledShadowGaps:stencil,compactRuns:stencil);
         if(!compareGlass)

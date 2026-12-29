@@ -7,11 +7,13 @@ internal enum HearthShell { Masonry, Boiler, Maw, Adobe, Burrow, Mantel, BentFlu
 internal readonly record struct HearthLayout(HearthShell Shell,int FlueEnd,int MantelEnd,
     int MouthTop,int JambTop,int Left,int Right,int Sill)
 {
+    internal bool BrickArch {get;init;}
     // The opening is drawn in the front of the masonry. Dark pixels
     // inside it depict the back of the hearth rather than a flat door.
     internal static HearthLayout? Stock(string id)=>id switch
     {
-        "(F)1792" or "(F)1794" or "(F)1796"=>new(HearthShell.Masonry,28,35,40,51,6,26,74),
+        "(F)1792"=>new HearthLayout(HearthShell.Masonry,28,35,40,51,6,26,74){BrickArch=true},
+        "(F)1794" or "(F)1796"=>new(HearthShell.Masonry,28,35,40,51,6,26,74),
         "(F)1798"=>new(HearthShell.Boiler,43,54,55,61,8,25,74),
         "(F)1800"=>new(HearthShell.Maw,0,39,49,58,7,26,73),
         "(F)1866"=>new(HearthShell.Masonry,15,27,31,39,6,26,74),
@@ -151,9 +153,28 @@ internal sealed partial class Builder
     internal static Structure FitHearth(HearthArt art,byte[] paint)
     {
         var builder=new Builder();
-        builder.FurnitureVolume(HearthArt.Width,HearthArt.Height,HearthArt.Depth,art.Body,exterior:true);
+        if(art.Layout.BrickArch)builder.BrickHearth();
+        else builder.FurnitureVolume(HearthArt.Width,HearthArt.Height,HearthArt.Depth,art.Body,exterior:true);
         if(art.CandleHandle)builder.HearthHandle();
         return builder.SkinMeasuredFurniture(HearthArt.Width,HearthArt.Height,HearthArt.Depth,paint);
+    }
+
+    void BrickHearth()
+    {
+        // The arch is cut in a vertical plane. The same arc reaches all
+        // the way to the back of the firebox, independent of camera depth.
+        Box(6,26,7,16,37,73);
+        Box(0,32,0,16,37,44);
+        Box(0,32,2,16,0,4);
+        Box(0,6,1,16,4,37);
+        Box(26,32,1,16,4,37);
+        Box(6,26,13,16,4,37);
+        var arc=Enumerable.Range(0,25).Select(i=>{
+            float angle=MathF.PI*i/24;
+            return (X:16-10*MathF.Cos(angle),Z:26+10*MathF.Sin(angle));
+        }).ToArray();
+        Extrude(1,13,0,0,arc.Select(p=>(p.X,37f)).ToArray(),underside:arc);
+        Eaves(.1f,1.15f,1.8f,arc.Select(p=>(p.X,p.Z+1.8f)).ToArray());
     }
 
     void HearthHandle()

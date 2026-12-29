@@ -349,7 +349,7 @@ internal sealed class OrbitLight
         {
             var d=scene.Proxies[id].Art.Design;
             Pulsing|=d==Design.PortalFigure;
-            if(ModelLights.Emits(d))Index(id,ModelLights.Lamps(d),true);
+            if(ModelLights.Emits(d,d==Design.FurnitureTubeTV && scene.Frame.World.ActiveScreens.Contains(id)))Index(id,ModelLights.Lamps(d),true);
         }
 
         void Index(int id,IEnumerable<FixtureEmitter> sources,bool housing=false)

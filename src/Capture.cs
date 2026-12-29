@@ -2158,6 +2158,7 @@ internal sealed partial class Capture
         {
             turns[id]=decorated.Turn;
             furnitureFeet[id]=decorated.Foot;
+            if(decorated.ScreenLit)world.ActiveScreens.Add(id);
             if(decorated.IndoorPlant is { } plant)
             {
                 world.IndoorPlants.TryAdd(id,plant);

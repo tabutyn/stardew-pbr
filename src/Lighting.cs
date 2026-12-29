@@ -318,7 +318,7 @@ internal sealed class Lighting
         {
             var d=map.Proxies[id].Art.Design;
             if(d==Design.PortalFigure)portals=true;
-            else if(ModelLights.Emits(d))Fixture(id);
+            else if(ModelLights.Emits(d,d==Design.FurnitureTubeTV && map.Frame.World.ActiveScreens.Contains(id)))Fixture(id);
         }
         if(!portals)return;
         recording=new();

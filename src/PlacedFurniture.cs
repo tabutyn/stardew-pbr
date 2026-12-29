@@ -11,6 +11,7 @@ internal sealed class PlacedFurniture
     internal readonly record struct Layer(Rectangle Source,Point Draw);
     internal readonly record struct Piece(Rectangle Source,Rectangle Draw,int Depth,int Turn,Design Design,Layer[]? Layers=null,BedLayout? Bed=null,BookcaseLayout? Bookcase=null,DresserLayout? Dresser=null,UpholsteryLayout? Upholstery=null,AquariumLayout? Aquarium=null,FixtureLayout? Fixture=null,bool FixtureLit=false,HearthLayout? Hearth=null,bool HearthLit=false,Rectangle? WindowPair=null,IndoorPlantLayout? IndoorPlant=null,IndoorWall.Span? Mount=null)
     {
+        internal bool ScreenLit {get;init;}
         internal (int X,int Y) Foot {get;init;}=default;
     }
 
@@ -29,6 +30,11 @@ internal sealed class PlacedFurniture
         var position=new Point((int)MathF.Round(at.X),(int)MathF.Round(at.Y));
         return frozen.GetValueOrDefault((atlas,source,position));
     }
+
+    // TV.screen is set for an active broadcast and cleared by turnOffTV.
+    // Capture only a boolean on the main thread, never the animated sprite.
+    static readonly FieldInfo? Screen=typeof(TV).GetField("screen",BindingFlags.Instance|BindingFlags.NonPublic);
+    internal static bool Broadcasting(Furniture f)=>f is TV && f.QualifiedItemId=="(F)1466" && Screen?.GetValue(f)!=null;
 
     static readonly FieldInfo? DrawOrigin=typeof(Furniture).GetField("drawPosition",
         BindingFlags.Instance|BindingFlags.NonPublic);
@@ -119,7 +125,7 @@ internal sealed class PlacedFurniture
                         (emitter.AlwaysLit || emitter.Kind!=FixtureKind.Window && furniture.lightSource!=null),
                     Hearth:hearth,HearthLit:fire,WindowPair:windowPair,IndoorPlant:IndoorPlant(furniture,texture,source),
                     Mount:walls?.Mount(furniture));
-            pieces.Add(piece with {Foot=Footprint(bounds,area)});
+            pieces.Add(piece with {Foot=Footprint(bounds,area),ScreenLit=Broadcasting(furniture)});
         }
     }
 

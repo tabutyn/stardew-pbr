@@ -55,6 +55,14 @@ internal sealed partial class Builder
         bld.TableLeg(left.ToArray(),seatRear);
         bld.TableLeg(right.ToArray(),seatRear);
 
+        // Keep the same vertical spindle axes through the crest and
+        // the seat, including when the adjacent rods overlap in profile.
+        void Upright(float l,float r,float front,float rear)
+        {
+            if(design==Design.FurnitureSlatChair)
+                bld.Turn((l+r)/2,(front+rear)/2,(r-l)/2,(rear-front)/2,16,(seat-1,1),(17,1));
+            else bld.Box(l,r,front,rear,seat-1,17);
+        }
         int railRear=h-crest;
         if(side)
         {
@@ -65,7 +73,7 @@ internal sealed partial class Builder
             float spacing=(float)railRear/(bench?31:16);
             if(carved)bld.Box(edge+.5f,edge+3.5f,0,railRear,seat-1,17);
             else foreach(var (l,r) in physicalSlats)
-                bld.Box(edge+.5f,edge+3.5f,l*spacing,r*spacing,seat-1,17);
+                Upright(edge+.5f,edge+3.5f,l*spacing,r*spacing);
             if(armed)
             {
                 // Raised arm bars cover source columns 4–13. The last
@@ -101,7 +109,7 @@ internal sealed partial class Builder
             crown[0]=(0,crown[1].Z);
             crown[^1]=(w,crown[^2].Z);
             bld.Roof(railFront,railRear,17,crown);
-            foreach(var (l,r) in spans)bld.Box(l,r,railFront,railRear,seat-1,17);
+            foreach(var (l,r) in spans)Upright(l,r,railFront,railRear);
             if(armed)
             {
                 if(!bench && turn==0)
