@@ -471,12 +471,16 @@ internal sealed partial class Builder
             (0,36),(10.7f,47),(35.5f,72.6f),(78,73),(82,70)},rearRise:ClinicRise);
         Extrude(16,44,0,0,new (float X,float Z)[]{
             (3.02f,35),(10.7f,43),(35.5f,68.6f),(78,69),(80,67)},rearRise:ClinicRise);
-        Extrude(30.2f,44,0,3.55f,new (float X,float Z)[]{
-            (0,62.55f),(1.15f,63.65f),(34.9f,63.65f)});
-        // Windowed dormer, ridge at x55. The orange strip below its
-        // window is a level roof, not a high vertical continuation.
-        Gable(21,46,72,1,19,43,3,(35.42f,100.65f),(54.73f,119.9f),(56.95f,119.9f),(76,100.65f));
-        Box(35,76,21,45,79,96);
+        // The horizontal west return occupies rows 55..66. Seat its
+        // upper surface in the pitch at (28.5,62.5), carrying the short
+        // overhang into the slope above the triangular window.
+        Extrude(25.8f,34.7f,0,3.55f,new (float X,float Z)[]{
+            (0,72.15f),(1.15f,73.25f),(31.5f,73.25f)});
+        Box(3,30,29,35,33,69.7f);
+        // The eave spans columns 35..75 but the blue window wall below
+        // row 47 occupies only 39..71. Expose the two underlying slopes.
+        Gable(21,46,95,1,19,43,3,(35.42f,100.65f),(54.73f,119.9f),(56.95f,119.9f),(76,100.65f));
+        Box(39.1f,72.3f,21,46,74,95);
         Box(35,79,10,25,71,74);
         Box(36,78,16,45,0,72);
         // Pierre's ridge is continuous between x106 and x175, and

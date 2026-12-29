@@ -5,6 +5,21 @@ internal static class ResourceReviewChecks
 {
     internal static void Run(Action<bool,string> check)
     {
+        var grain=new uint[256];
+        for(int row=0;row<16;row++)
+        for(int x=0;x<16;x++)grain[row*16+x]=0xff303030u+(uint)((x+row)*0x030303);
+        var rock=PropShape.Make(Kind.Rock,grain,false)!;
+        var rockPose=rock.Place(20,20);
+        check(rock.HasRelief && Enumerable.Range(0,256).Count(i=>{
+            int x=i%16+20,y=i/16+20;
+            var face=rockPose.LocalNormal(x,y);
+            var shade=rockPose.ShadingNormal(x,y,new Reconstruction(true),face);
+            return Vector3.Distance(shade,face)>.01f && Math.Abs(shade.Length()-1)<.001f;
+        })>60,"stone highlights perturb the shading normal without changing the collision plane");
+        var main=PropShape.Make(Kind.Twig,grain,false,forage:ForageForm.Twig)!.Place(0,0);
+        var fork=PropShape.Make(Kind.Twig,grain,false,forage:ForageForm.ForkedTwig)!.Place(0,0);
+        check(main.LocalHeight(8,9)>2 && fork.LocalHeight(4,12)>.6f && fork.LocalHeight(9,9)>2,
+            "the thick diagonal shaft and the second twig's low branch each have independent raised bark");
         var pixels=PropChecks.Pixels();
         pixels[1+8*16]=0xff706867;pixels[8+8*16]=0xff4040f7;
         pixels[6*16+7]=0;pixels[1*16+12]=0xff304469;

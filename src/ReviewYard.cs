@@ -488,9 +488,13 @@ internal sealed partial class ReviewYard
         var pages=new List<Section>();
         if(queue)
         {
-            var ordered=SpriteInventory.Queue(catalog,item=>item.Id,entries,comments);
+            var ordered=SpriteInventory.Queue(catalog,item=>item.Id,entries,comments).ToArray();
+            var pickups=SpriteInventory.PickupQueue(ordered,item=>item.Id,Status).ToArray();
+            int pickupPage=0;
+            foreach(var page in pickups.Chunk(ExhibitsPerSection))
+                pages.Add(new Section($"{QueueKey}pickups-{++pickupPage}","Loose pickups",page.Select(item=>(item,true)).ToArray()));
             int pageNumber=0;
-            var items=ordered.ToLookup(item=>Status(item.Id));
+            var items=ordered.ExceptBy(pickups.Select(item=>item.Id),item=>item.Id).ToLookup(item=>Status(item.Id));
             // A whole wall or river moves with its first pending review.
             var assemblies=Assemblies().Concat(CliffAssemblies()).Prepend(TownSection()).ToLookup(Priority);
             foreach(var status in Enum.GetValues<SpriteReview>())

@@ -11,6 +11,9 @@ namespace StardewPBR;
 internal sealed partial class LiveObjects
 {
     readonly MapWindow area;
+    readonly bool review;
+    internal bool Hovering(ItemObject item)=>review && pickups.TryGetValue(item.TileLocation,out var pose) &&
+        pose.AnchorY-pose.Y==DropGeometry.Clearance && pose.Prop?.Kind==Kind.Prop;
     readonly TerrainDelta terrain;
     public LiveFurniture Furniture {get;private set;}
     public LiveCrops Crops {get;private set;}
@@ -86,6 +89,7 @@ internal sealed partial class LiveObjects
     public LiveObjects(GameLocation location,MapWindow window)
     {
         area=window;
+        review=ReviewYard.IsReviewMap(location.NameOrUniqueName);
         terrain=new(location);
         Background.Track(location.mapPath.Value);
         Furniture=new(location,area);
@@ -223,7 +227,9 @@ internal sealed partial class LiveObjects
         if(id is "(O)463" or "(O)464" && AddFieldBlock(tile,obj,left,top))return true;
         Kind? kind=obj.IsBreakableStone()?Kind.Rock:obj.IsTwig()?Kind.Twig:obj.IsWeeds()?Kind.Brush:null;
         ForageForm forage=ForageForm.None;
-        if((kind==Kind.Twig || kind==null && Loose(obj)) && obj.GetType()==typeof(ItemObject) &&
+        var dye=review && DropGeometry.Collectible(id)?obj as StardewValley.Objects.ColoredObject:null;
+        bool native=obj.GetType()==typeof(ItemObject) || dye?.GetType()==typeof(StardewValley.Objects.ColoredObject);
+        if((kind==Kind.Twig || kind==null && Loose(obj)) && native &&
             !obj.showNextIndex.Value && ForageArt.Item(id)!=ForageForm.None && ItemRegistry.GetData(id) is { } nativeItem)
         {
             var source=nativeItem.GetSourceRect();
@@ -244,9 +250,11 @@ internal sealed partial class LiveObjects
         {
             // Use the game's current texture and orientation. Leave custom
             // draw overrides and unsupported sprite sizes on the capture path.
-            if(obj.GetType()!=typeof(ItemObject) || obj.showNextIndex.Value)return false;
+            if(!native || obj.showNextIndex.Value)return false;
+            bool drop=review && resource==Kind.Prop && DropGeometry.Collectible(forage);
             var key=(id,resource,obj.flipped.Value);
-            if(!models.TryGetValue(key,out var shape))
+            // Dyed roe and flowers can have different colors at the same ID.
+            if(dye!=null || !models.TryGetValue(key,out var shape))
             {
                 var pixels=Pixels(id,false);
                 if(pixels==null)return false;
@@ -266,11 +274,23 @@ internal sealed partial class LiveObjects
                         }
                     }
                 }
-                var model=PropShape.Make(resource,Array.ConvertAll(pixels,c=>c.PackedValue),key.Item3,boulder:mineral,shrub:shrub,forage:forage);
+                var ink=Array.ConvertAll(pixels,c=>c.PackedValue);
+                if(dye!=null)
+                {
+                    var overlay=dye.ColorSameIndexAsParentSheetIndex?Array.Empty<uint>():
+                        Pixels(id,false,1) is { } layer?Array.ConvertAll(layer,c=>c.PackedValue):null;
+                    if(overlay==null)return false;
+                    TabletopPlacement.Tint(ink,overlay,dye.color.Value.PackedValue);
+                }
+                var model=drop?new DropGeometry.Art(ink,forage).Fit(1,0,0,key.Item3):
+                    PropShape.Make(resource,ink,key.Item3,boulder:mineral,shrub:shrub,forage:forage);
                 if(model==null)return false;
-                models.Add(key,shape=model);
+                shape=model;
+                if(dye==null)models.Add(key,model);
             }
-            sheet=shape.Place(left,top);
+            // The yard represents loose drops with stable native objects.
+            // Actual field forage that needs an action stays on its tile.
+            sheet=drop?shape.PlacePickup(left,top):shape.Place(left,top);
         }
         else
         {

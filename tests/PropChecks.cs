@@ -55,6 +55,23 @@ internal static class PropChecks
         var dropShape=dropArt.Fit(falling.Scale,falling.PhaseX,falling.PhaseY,falling.Flip)!;
         var suspended=dropShape.Place(falling.Left,falling.Top,rise:falling.Rise);
         var settled=dropShape.Place(falling.Left,falling.Top+falling.Rise);
+        var hover=dropShape.PlacePickup(falling.Left,falling.Top+falling.Rise);
+        var airborne=dropShape.PlacePickup(falling.Left,falling.Top,falling.Rise);
+        var restPose=scene.World.Panel(settled);
+        var hoverPose=scene.World.Panel(hover);
+        check(hover.SupportAnchor==(settled.AnchorX,settled.AnchorY) && airborne.SupportAnchor==hover.SupportAnchor &&
+              airborne.AnchorY==hover.AnchorY && hover.AnchorY==settled.Y+3 &&
+              ReferenceEquals(hover,dropShape.PlacePickup(falling.Left,falling.Top+falling.Rise,previous:hover)),
+            "a hovering drop follows its bounce, holds the native landing tile and reuses the stationary pose");
+        check(ReferenceEquals(restPose.Model,hoverPose.Model) &&
+              hoverPose.Offset-restPose.Offset==new Vector3(0,3,3) &&
+              Math.Abs(hoverPose.Model.Min.Z+hoverPose.Offset.Z-3)<.001f &&
+              Enumerable.Range(0,hover.Width*hover.Height).All(i=>{
+                  int x=hover.Left+i%hover.Width,y=hover.Y-hover.Height+i/hover.Width;
+                  return hover.Pixel(x,y)==settled.Pixel(x,y) && (!hover.Covers(x,y) ||
+                      Math.Abs(scene.Pick(x,y,new[]{hover}).Point.Z-scene.Pick(x,y,new[]{settled}).Point.Z-3)<.012f);
+              }),
+            "the shared light mesh and every picked texel rise three pixels along the view ray without shifting the image");
         bool CoversDrop(int x,int y)
         {
             int u=(int)MathF.Floor((x+.5f-falling.PhaseX)/falling.Scale);

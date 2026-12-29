@@ -57,6 +57,15 @@ internal static class SpriteInventoryChecks
                   entry.RevokedUtc==null),
             "the packaged inventory permits explicit dated approvals alongside the stock registries");
 
+        string[] yard={"crop:472","(O)390","(O)294","(O)450","tree:1:5","(O)24",
+            "(O)388","(O)382","(O)922","(O)771","(O)92","(O)535","(O)93","(O)343"};
+        var picks=SpriteInventory.PickupQueue(yard,id=>id,id=>id=="(O)382"?SpriteReview.Approved:SpriteReview.NewRevision);
+        check(picks.SequenceEqual(new[]{"(O)390","(O)388","(O)92","(O)771","(O)535","(O)24"}),
+            "loose materials precede harvested crops and skip approved stacks, trees, mine nodes, boxes and placed equipment");
+        check(stock.Keys.Count(DropGeometry.Collectible)>=643 &&
+            new[]{"(O)Moss","(O)Carrot","(O)386","(O)709","(O)749"}.All(DropGeometry.Collectible),
+            "both stock object sheets contribute to the loose pickup walk");
+
         string directory=Path.Combine(Path.GetTempPath(),"stardew-pbr-inventory-"+Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(directory);
         try

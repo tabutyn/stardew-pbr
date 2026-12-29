@@ -16,8 +16,9 @@ internal static class GroundMaterials
         switch(form)
         {
             case ForageForm.Twig:
-            case ForageForm.ForkedTwig:
                 Twig();break;
+            case ForageForm.ForkedTwig:
+                ForkedTwig();break;
             case ForageForm.Driftwood:
                 Driftwood();break;
             case ForageForm.Wood:
@@ -29,21 +30,42 @@ internal static class GroundMaterials
             case ForageForm.Clay:
                 Clay();break;
         }
-        if(mirror^(form==ForageForm.ForkedTwig))PlantGeometry.Mirror(faces,16-2*left);
+        if(mirror)PlantGeometry.Mirror(faces,16-2*left);
         return PlantGeometry.Stencil(faces,width,height,mask,minimumHeight:.125f,separateShadowParts:true,
             physicalStencil:form is ForageForm.Twig or ForageForm.ForkedTwig or ForageForm.Clay or ForageForm.Sap,
             floatHeight:form==ForageForm.Sap?.85f:0);
 
         void Twig()
         {
-            var toe=At(3.3f,13.6f,.84f);
-            var split=At(8.4f,8.05f,1.25f);
-            Round(toe,split,1.06f,1.25f,8);
-            Round(split,At(13.65f,3.85f,1.36f),1.35f,.85f,8);
-            var elbow=At(5.5f,5.55f,1.75f);
-            Round(split,elbow,1.20f,.81f,8);
-            Round(elbow,At(3.8f,2.9f,2.34f),.83f,.43f,8);
-            Round(elbow,At(6.9f,2.15f,2.4f),.69f,.35f,8);
+            // Frame 294. The sawn end fills columns 0..5. The shaft
+            // follows the light seam through (8,9) to the upper right.
+            var toe=At(2.45f,13.35f,1.65f);
+            var split=At(7.85f,8.48f,1.96f);
+            var shoulder=At(12.5f,5.18f,1.64f);
+            Round(toe,split,2.18f,2.36f,12);
+            Round(split,shoulder,2.36f,1.96f,12);
+            Round(shoulder,At(14.27f,2.48f,1.46f),1.96f,1.33f,10);
+            var elbow=At(5.74f,5.01f,2.05f);
+            Round(split,elbow,1.83f,1.59f,10);
+            Round(elbow,At(2.33f,1.94f,1.97f),1.63f,1.01f,10);
+            Round(elbow,At(6.85f,1.11f,2.42f),1.48f,.85f,10);
+        }
+
+        void ForkedTwig()
+        {
+            // Frame 295 has two distinct branches. The lower one leaves
+            // the trunk at row ten, then bends down over a clear notch.
+            var crown=At(2.23f,2.13f,1.68f);
+            var upper=At(6.13f,5.83f,1.87f);
+            var lower=At(8.98f,9.86f,1.86f);
+            var end=At(13.76f,13.56f,1.74f);
+            Round(crown,upper,2.13f,2.39f,12);
+            Round(upper,lower,2.39f,2.03f,12);
+            Round(lower,end,2.03f,2.26f,12);
+            Round(upper,At(9.55f,1.04f,2.33f),1.56f,.94f,10);
+            var elbow=At(6.23f,11.05f,1.25f);
+            Round(lower,elbow,1.44f,1.13f,10);
+            Round(elbow,At(4.08f,13.04f,.74f),1.13f,.79f,10);
         }
 
         void Driftwood()
