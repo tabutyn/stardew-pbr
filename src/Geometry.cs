@@ -8,13 +8,16 @@ internal enum DisplayMode { Lit, Geometry, SurfaceNormals, Metalness, Roughness,
 
 internal static class ReviewLayers
 {
-    internal static DisplayMode Next(DisplayMode mode,bool preview=false)=>mode switch
+    // Q always compares to the full-color remaster, even after inspection.
+    internal static DisplayMode ToggleGraphics(DisplayMode mode)=>
+        mode==DisplayMode.Original?DisplayMode.Lit:DisplayMode.Original;
+
+    // Original and mesh are outside the material cycle. C enters at Normal.
+    internal static DisplayMode NextChannel(DisplayMode mode)=>mode switch
     {
-        DisplayMode.Lit=>DisplayMode.Original,
         DisplayMode.SurfaceNormals=>DisplayMode.Metalness,
         DisplayMode.Metalness=>DisplayMode.Roughness,
-        DisplayMode.Roughness=>preview?DisplayMode.Mesh:DisplayMode.Lit,
-        DisplayMode.Mesh=>DisplayMode.Lit,
+        DisplayMode.Roughness=>DisplayMode.Lit,
         _=>DisplayMode.SurfaceNormals
     };
 
