@@ -31,7 +31,7 @@ internal readonly record struct Options(bool Torches, bool Shadows, bool Normals
 }
 
 // Static lighting and the current pose share immutable triangle depth snapshots.
-internal sealed class Lighting
+internal sealed partial class Lighting
 {
     readonly Scene map;
     WorldLight shadows;
@@ -348,8 +348,39 @@ internal sealed class Lighting
     // The worker prepares the stationary scene and a single light position.
     // Neither the old actor mask nor the previous pose enters those pixels.
     bool live;
+    OrbitLight? sources;
     public void PrepareLive(LightWindow window)
     {
+        window.Deferred=GpuComposite.Active;
+        if(window.Deferred && window.View.Mode==DisplayMode.Lit)
+        {
+            var view=window.View;
+            window.Source=window.RequestedLantern??map.Pick(view.LampX,view.LampY,window.Actors).Light;
+            window.Sources=sources??=new OrbitLight(map,default,default);
+            window.PortalInView=sources.Pulsing;
+            window.PortalPower=sources.Pulsing?ModelLights.PortalPower(window.Seconds):1;
+            window.Ambient=window.Sky is Sky sun?sun.Ambient+new Vector3(.47f,.38f,.05f)*sun.Night:
+                Vector3.Lerp(new(.105f,.18f,.39f),Vector3.One,Options.Default.Daylight);
+            window.WaveSeconds=window.Seconds;
+            window.Water.Clear();
+            if(map.Water!=null && !window.Fishing)
+            for(int y=0;y<view.Height;y++)
+            for(int x=0;x<view.Width;x++)
+            {
+                int i=(y+view.Y)*w+view.X+x;
+                if(map.Water.ReceivesLight(i))
+                    window.Water.Add((y*view.Width+x,map.Water.Prepare(i,window.Seconds,window.Sky,window.Ambient,
+                        direct,fixedLight,reflected,fixedBounce,rings:window.Rings)));
+            }
+            if(window.Fishing)PrepareFishing(window);
+            _=map.World.Landscape.Value;
+            return;
+        }
+        PrepareSoftware(window);
+    }
+    internal void PrepareSoftware(LightWindow window)
+    {
+        window.Deferred=false;
         var region=window.View;
         window.WaveSeconds=window.Seconds;
         window.Source=window.RequestedLantern??map.Pick(region.LampX,region.LampY,window.Actors).Light;
@@ -387,6 +418,24 @@ internal sealed class Lighting
             lastLamp=lamp;
         }
         PrepareSurfaces(window,region,o);
+        if(window.Fishing)PrepareFishing(window);
+    }
+
+    // Leave native water, the cast and the bobber alone. Once the bobber
+    // settles, transmit only the underwater layer outside the line's bounds.
+    void PrepareFishing(LightWindow window)
+    {
+        if(window.Line is not MapWindow line || map.Water is not {Fish.Length:>0} water)return;
+        var v=window.View;
+        for(int y=v.Y;y<v.Y+v.Height;y++)
+        for(int x=v.X;x<v.X+v.Width;x++)
+        {
+            if((uint)(x-line.X)<line.Width && (uint)(y-line.Y)<line.Height)continue;
+            int i=y*w+x;
+            if(water.Clearance(i)>0)
+                window.Water.Add(((y-v.Y)*v.Width+x-v.X,new Reflections.Sample(i,Vector3.One,default,default,
+                    default,0,0,0,0,Vector3.One)));
+        }
     }
 
     // Only the single background worker writes the static lamp fields.
@@ -397,6 +446,11 @@ internal sealed class Lighting
         var view=shown.View;
         spare.Water.Clear();
         spare.WaveSeconds=seconds;
+        if(shown.Fishing)
+        {
+            spare.Water.AddRange(shown.Water);
+            return;
+        }
         foreach(var sample in shown.Water)
         {
             int j=sample.Index;
@@ -469,7 +523,7 @@ internal sealed class Lighting
 
     public void RenderLive(LightWindow window)
     {
-        PrepareLive(window);
+        PrepareSoftware(window);
         ComposeLive(window,window.Actors);
     }
 
@@ -527,8 +581,11 @@ internal sealed class Lighting
         window.Patch.Resolve(window);
     }
 
-    void PrepareMirrors(LightWindow window,Cutout[] current)
+    readonly FishLayer submerged=new();
+    void PrepareMirrors(LightWindow window,Cutout[] current,bool shadowsEnabled=true)
     {
+        if(window.Water.Count>0)
+            submerged.Render(map,window.View,new(0,1,1),window.WaveSeconds,window.Sky??Sky.Interior,window.Source,shadowsEnabled);
         if(window.Water.Count>0 && !ReferenceEquals(current,mirroredPose))
         {
             map.Water!.UpdateActors(current,mirrors);
@@ -629,7 +686,7 @@ internal sealed class Lighting
                 }
                 if(receiver)
                 {
-                    water[sample].Surface.Apply(mirrors,exposure,ref factor,ref glow);
+                    water[sample].Surface.Apply(mirrors,exposure,ref factor,ref glow,submerged);
                 }
                 if(fixedShade[i]>0)
                 {
@@ -775,6 +832,7 @@ internal sealed class Lighting
             if(pulse.Length!=0)SetPower(ModelLights.PortalPower(seconds));
             Array.Clear(direct);Array.Clear(reflected);Array.Clear(shade);
             Illuminate(px,py,false,o,direct,reflected,shade,maps:fixedMaps);
+            submerged.Render(map,null,new(0,1,1),seconds,outdoor??Sky.Interior,map.Pick(px,py).Light,o.Shadows);
         }
         var rgb=map.Frame.Rgb;
         Vector3 ambient=Vector3.Lerp(new(.105f,.18f,.39f),Vector3.One,o.Daylight);
@@ -811,7 +869,7 @@ internal sealed class Lighting
                 {
                     var added=Vector3.Zero;
                     map.Water.Shade(i,seconds,outdoor,exposure,ambient,direct,fixedLight,reflected,fixedBounce,
-                        ref color,ref added,true);
+                        ref color,ref added,true,submerged);
                     color+=added;
                 }
             }
@@ -826,6 +884,8 @@ internal enum LightUpdate { None, Ripples, Full }
 
 internal sealed class LightWindow
 {
+    internal bool Deferred;
+    internal OrbitLight? Sources;
     internal LightMaps Fixed=LightMaps.Empty;
     public View View;
     internal FruitLight? Fruit;
@@ -836,10 +896,14 @@ internal sealed class LightWindow
     internal float PortalPower=1;
     public LightUpdate Next(Scene scene,View next,float seconds,bool fishing,Cutout[] actors,Vector3? lantern=null)
     {
+        // The GPU cursor is a uniform. Its motion never dirties a view
+        // or forces the water worker to rebuild a stationary window.
+        if(Deferred && View.Mode==DisplayMode.Lit)
+            next=next with {LampX=View.LampX,LampY=View.LampY};
         if(View!=next || Fishing!=fishing)return LightUpdate.Full;
         if(next.Mode!=DisplayMode.Lit)return LightUpdate.None;
         if(seconds-Seconds>=(PortalInView ? .05f : .25f) || seconds<Seconds ||
-            (lantern??scene.Pick(next.LampX,next.LampY,actors).Light)!=Source)return LightUpdate.Full;
+            !Deferred && (lantern??scene.Pick(next.LampX,next.LampY,actors).Light)!=Source)return LightUpdate.Full;
         return Water.Count>0 && seconds-WaveSeconds>=.05f?LightUpdate.Ripples:LightUpdate.None;
     }
 
@@ -851,6 +915,7 @@ internal sealed class LightWindow
 
     public Sky? Sky {get;set;}
     public bool Fishing {get;set;}
+    internal MapWindow? Line;
     public Cutout[] Actors=Array.Empty<Cutout>();
     public readonly uint[] Scale,Emit,BaseScale,BaseEmit;
     public readonly PixelPatch Patch=new();

@@ -154,6 +154,14 @@ internal static class TownDetailChecks
             clinic.Hit(196,60,out _,out var flue) && flue.Y>.99f &&
             clinic.Hit(47,73,out float west,out _) && clinic.Hit(75,77,out float east,out _) && west==east,
             "clinic return continues the pitch, dormer shelf stays level and chimney stands clear");
+        check(clinic.Hit(37,48,out var aWest,out var nWest) && nWest.Z>.6f &&
+            clinic.Hit(73,48,out var aEast,out var nEast) && nEast.Z>.6f &&
+            clinic.Hit(55,48,out var clinicWindow,out var facade) && facade.Y>.99f && clinicWindow>Math.Max(aWest,aEast)+8,
+            "both painted roof strips clear the blue clinic window below the wide gable");
+        check(clinic.Hit(3,62,out var clinicCap,out var capN) && capN.Z>.99f &&
+            clinic.Hit(28,62,out var clinicSeam,out _) && Math.Abs(clinicSeam-clinicCap)<.15f &&
+            clinic.Hit(29,62,out var rising,out var roofN) && rising>clinicSeam && roofN.X<-.5f,
+            "the west return reaches the clicked clinic roof seam before the rising shingles resume");
         var panes=clinic.WorldFaces.Where(f=>!f.CastsShadow).ToArray();
         var clinicPlant=TownNative.Attach(clinic,Design.MapClinicShops,(x,y)=>(x,y) switch {
             (170,93)=>0xff12b971u,(175,101)=>0xff383193u,_=>0xffb78155u

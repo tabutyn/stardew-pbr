@@ -13,6 +13,8 @@ internal sealed class LiveLighting
 {
     readonly IModHelper helper;
     readonly IMonitor log;
+    readonly NativeFish fish;
+    internal void UpdateFish(Scene scene,float seconds)=>fish.Update(scene,Game1.currentLocation,helper,log,seconds);
     readonly WorldNotes notes;
     internal WorldNotes Notes=>notes;
     internal Func<System.Numerics.Vector3,WorldNote?>? ReviewNote;
@@ -139,6 +141,7 @@ internal sealed class LiveLighting
     Task? pending;
     LightWindow? work,ready;
     Texture2D? scale,emit;
+    RenderSettings? displayedSettings;
     Texture2D? patchScale,patchEmit;
     Rectangle patchBounds;
     Vector2 patchOffset;
@@ -229,6 +232,7 @@ internal sealed class LiveLighting
     public LiveLighting(IModHelper helper,IMonitor log,WorldNotesConfig noteConfig)
     {
         this.helper=helper;this.log=log;
+        fish=new(noteConfig.UnderwaterFish);
         standardFarmTerrainReview=noteConfig.StandardFarmTerrainReview;
         string? sharedNotes=!Path.IsPathFullyQualified(noteConfig.NotesFile) &&
             noteConfig.SpriteInventoryFile is { } path && Path.IsPathFullyQualified(path)
@@ -246,8 +250,12 @@ internal sealed class LiveLighting
         events.GameLoop.UpdateTicked+=Tick;
         events.GameLoop.OneSecondUpdateTicked+=(_,_)=>{if(Context.IsWorldReady)notes.Refresh();};
         events.Content.AssetsInvalidated+=(_,e)=>{
-            if(farm==null)return;
-            foreach(var name in e.NamesWithoutLocale)invalidated.Enqueue(name.Name);
+            foreach(var name in e.NamesWithoutLocale)
+            {
+                if(farm!=null)invalidated.Enqueue(name.Name);
+                if(name.IsEquivalentTo("Data/AquariumFish") || name.IsEquivalentTo("LooseSprites/AquariumFish") ||
+                    name.IsEquivalentTo("Data/Fish") || name.IsEquivalentTo("Data/Locations"))fish.Refresh();
+            }
         };
         events.Display.RenderingWorld+=(_,_)=>{
             SurfaceCursor.Active=false;
@@ -499,6 +507,15 @@ internal sealed class LiveLighting
         log.Log($"Keeping the previous lighting while waiting to retry. {error}",LogLevel.Warn);
     }
     bool Fishing()=>Game1.player.UsingTool && Game1.player.CurrentTool is StardewValley.Tools.FishingRod;
+    MapWindow? FishingLine()
+    {
+        if(Game1.player.CurrentTool is not StardewValley.Tools.FishingRod rod || !rod.isFishing ||
+            rod.bobber.Value==Vector2.Zero)return null;
+        var from=Game1.player.GetBoundingBox().Center;
+        var to=rod.bobber.Value.ToPoint();
+        return new(Math.Min(from.X,to.X)/4-area.X-12,Math.Min(from.Y,to.Y)/4-area.Y-40,
+            Math.Abs(from.X-to.X)/4+25,Math.Abs(from.Y-to.Y)/4+55);
+    }
     (TreeState Trees,int Orchard,int Shrubs) plants;
     // A stump can change the world without a terrain list event.
     static (TreeState Trees,int Orchard,int Shrubs) ReadPlants(GameLocation location)
@@ -691,6 +708,7 @@ internal sealed class LiveLighting
             var contact=renderer.Scene.Pick(v.LampX,v.LampY,shapes);
             var source=lantern.Advance(renderer.Scene,renderer.Scene.LanternTarget(contact),clock);
             lanternPosition=source;
+            UpdateFish(renderer.Scene,(float)clock);
             if(v.Mode==DisplayMode.Lit)
             {
                 var screen=ArtCamera.Project(source);
@@ -758,6 +776,7 @@ internal sealed class LiveLighting
                     work.Seconds=seconds;
                     work.Sky=LocalSky.Read(Game1.currentLocation);
                     work.Fishing=fishing;
+                    work.Line=fishing?FishingLine():null;
                     work.Actors=shapes;
                     work.RequestedLantern=source;
                     work.Rings=rings;
@@ -776,12 +795,31 @@ internal sealed class LiveLighting
                 return;
             }
             var fruit=ready.View.Mode==DisplayMode.Lit?actors.Pickup(renderer.Scene):null;
-            if(fresh || fruit!=ready.Fruit || !ReferenceEquals(displayedActors,shapes))
+            if(ready.Deferred && ready.View.Mode==DisplayMode.Lit && ready.Source!=source)
+            {
+                ready.RequestedLantern=ready.Source=source;
+                fresh=true;
+            }
+            if(fresh || displayedSettings!=RenderSettings.Current || fruit!=ready.Fruit || !ReferenceEquals(displayedActors,shapes))
             {
                 var lens=ready.View.Mode==DisplayMode.Lit && shapes.Length>=128?
                     LensWork?.Invoke(renderer.Scene,shapes,renderer.Coverage):null;
-                renderer.ComposeLive(ready,shapes,lens,fruit);
-                Upload(ready);
+                displayedSettings=RenderSettings.Current;
+                if(ready.Deferred && ready.View.Mode==DisplayMode.Lit)
+                {
+                    var frame=renderer.Receivers(ready,shapes,lens,fruit);
+                    if(!Upload(ready,frame))
+                    {
+                        renderer.PrepareSoftware(ready);
+                        renderer.ComposeLive(ready,shapes,null,fruit);
+                        Upload(ready);
+                    }
+                }
+                else
+                {
+                    renderer.ComposeLive(ready,shapes,lens,fruit);
+                    Upload(ready);
+                }
             }
             if(shown is View last)
             {
@@ -827,7 +865,7 @@ internal sealed class LiveLighting
             shown!.Value.Mode==DisplayMode.Lit?ready?.Source:lanternPosition,pointer);
     }
 
-    void Upload(LightWindow result)
+    bool Upload(LightWindow result,GpuFrame? frame=null)
     {
         var v=result.View;
         if(scale==null || scale.Width!=v.Width || scale.Height!=v.Height)
@@ -837,8 +875,11 @@ internal sealed class LiveLighting
             scale=new Texture2D(device,v.Width,v.Height);
             emit=new Texture2D(device,v.Width,v.Height);
         }
-        scale.SetData(result.Scale,0,v.Width*v.Height);
-        emit!.SetData(result.Emit,0,v.Width*v.Height);
+        if(frame==null)
+        {
+            scale.SetData(result.Scale,0,v.Width*v.Height);
+            emit!.SetData(result.Emit,0,v.Width*v.Height);
+        }
         patchBounds=default;
         var patch=result.Patch;
         if(v.Mode==DisplayMode.Lit && patch.Width>0)
@@ -853,9 +894,13 @@ internal sealed class LiveLighting
             }
             patchBounds=new Rectangle(0,0,patch.Width,patch.Height);
             patchOffset=new Vector2(patch.X*4,patch.Y*4);
-            patchScale.SetData(0,patchBounds,patch.Scale,0,patch.Width*patch.Height);
-            patchEmit!.SetData(0,patchBounds,patch.Emit,0,patch.Width*patch.Height);
+            if(frame==null)
+            {
+                patchScale.SetData(0,patchBounds,patch.Scale,0,patch.Width*patch.Height);
+                patchEmit!.SetData(0,patchBounds,patch.Emit,0,patch.Width*patch.Height);
+            }
         }
+        if(frame!=null && !GameComposite.Draw(log,frame,scale,emit,patchScale,patchEmit))return false;
         if(shown==null)log.Log($"Live lighting ready at {v.Width} x {v.Height}.",LogLevel.Trace);
         if(v.Mode!=DisplayMode.Lit && orbitMesh==null && Renderer!=null)
         {
@@ -864,6 +909,7 @@ internal sealed class LiveLighting
         }
         displayedActors=result.Actors;
         shown=v;
+        return true;
     }
     void Composite(SpriteBatch b,View v)
     {

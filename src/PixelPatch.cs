@@ -10,6 +10,8 @@ internal sealed class PixelPatch
     uint[] floorScale=Array.Empty<uint>(),floorEmit=Array.Empty<uint>();
     bool[] covered=Array.Empty<bool>();
     int stride,rows,dx,dy;
+    internal int Dx=>dx;
+    internal int Dy=>dy;
     public int Owner {get;private set;}
 
     // Texel centers are sampled at n+0.5, so the exact half-way case

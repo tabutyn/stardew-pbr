@@ -26,9 +26,22 @@ The [desktop launchers](tools/launch/README.md) use the latest shared build.
 | **Stardew PBR - Terrain Review** | The cliff editor on the offline save. It starts at the north cliff in Height Map by default, or at the [preferred map and view](tools/launch/README.md#terrain-review-start-view) for that profile. The clock stays fixed. Only the line editor hides trees, debris and placed objects. Orbit and normal play keep them visible and support tool clicks. |
 | **Stardew PBR - Object Review** | The custom model review yard, starting at the first page of the current queue. |
 
+### 3D controls
+
+Open the in-game inventory menu and select **3D** immediately left of Exit. Click or drag a slider, use the plus and minus buttons, or choose a row with Up and Down and adjust with Left and Right. Done and Escape close the panel. SMAPI saves these preferences across saves and launcher updates.
+
+| Control | Default | Range |
+| --- | --- | --- |
+| Aperture radius | 0.45° | 0–2° |
+| Camera count | 16 | 1–16 |
+| Light ball radius | 4 source pixels | 0–16 pixels |
+| Point light count | 16 | 1–16 |
+
+One camera or zero aperture radius keeps the center view sharp. One point or zero light radius places the full light at the cursor lamp center. Increasing the light radius spreads out the shadows. Increasing the point count smooths the transition at a higher rendering cost. The radius controls the emitter distribution and leaves the cursor collision size alone.
+
 ### How the aperture works
 
-Sixteen orthographic views form a ring with a 0.45° radius and converge at the focus plane. The cursor sets the target distance and the lens eases toward it in the world and in menus. The ring is rotated slightly so even a straight fence gets sixteen different offsets along each axis. The game draws and lights the world once. The GPU projects that frame through a shared depth mesh into sixteen smaller views and combines them. The full-resolution image stays sharp at the focus plane.
+By default, sixteen orthographic views form a ring with a 0.45° radius and converge at the focus plane. The cursor sets the target distance and the lens eases toward it in the world and in menus. The ring is rotated slightly so even a straight fence gets sixteen different offsets along each axis. The game draws and lights the world once. The GPU projects that frame through a shared depth mesh into sixteen smaller views and combines them. The full-resolution image stays sharp at the focus plane.
 
 In crowded views, lighting and aperture share the current frame’s depth. The CPU can prepare lens geometry while shading the scene. Adjacent samples on the same side of focus can share a strip when the projected difference is less than a quarter of a game pixel. The limit is tighter near focus.
 
@@ -71,7 +84,7 @@ Notes are stored as JSON with the save ID, map name and world-space X, Y and Z i
 
 ### Walkable proxy review yard
 
-Press **F10** from a loaded single-player save to open the sprite review queue. It shows revised geometry first, followed by models ready for their first review, models that need work, and approved models. First reviews start with farm debris, trees, fences, early equipment and crops. After up to three of these pages, pending Forest and Farm banks, hillside steps, and Farm, Backwoods and Forest cliff tours appear together. On a native cliff tour use **J** for another stop or **[** and **]** to change pages. The order refreshes when the queue opens so stations stay in place during a review. Walk along the aisle in front of the models or use **[** and **]** to move between pages. Press **[** on the first page to reach the last page, where approved models appear. Press **]** on the last page to return to the first. Use `pbr_review queue` to refresh from the first page, or `pbr_review 3` to open a fixed reference section. **F10** returns to where you entered. Use the **Stardew PBR - Object Review** shortcut to open the queue directly. **F7** toggles aperture.
+Press **F10** from a loaded single-player save to open the sprite review queue. Loose pickups awaiting review come first, starting with stone, wood, coal, sap and fiber. They hover three source pixels above their landing surface and cast shadows from the same moving meshes used during play. Trees, mine nodes and planted crops remain rooted. The rest of the queue shows revised geometry, models ready for a first review, models that need work, and approved models. First reviews start with farm debris, trees, fences, early equipment and crops. After up to three of these pages, pending Forest and Farm banks, hillside steps, and Farm, Backwoods and Forest cliff tours appear together. On a native cliff tour use **J** for another stop or **[** and **]** to change pages. The order refreshes when the queue opens so stations stay in place during a review. Walk along the aisle in front of the models or use **[** and **]** to move between pages. Press **[** on the first page to reach the last page, where approved models appear. Press **]** on the last page to return to the first. Use `pbr_review queue` to refresh from the first page, or `pbr_review 3` to open a fixed reference section. **F10** returns to where you entered. Use the **Stardew PBR - Object Review** shortcut to open the queue directly. **F7** toggles aperture.
 
 Press **T** in Object Review or enter `pbr_review town` to walk a copy of Pelican Town. Its 70 stops include houses, shops, vehicles, bridges, benches, playground equipment and smaller street fixtures. Use **J** and **Shift+J** to visit the next and previous stops. **Z** opens a note at the indicated point. Press **Enter** to save it. **P** approves the model under the pointer or removes its approval. Repeated trees and street fixtures share a model approval, while each note stays at the exact place you marked. The route uses the base Town map with seasonal artwork and no working doors or events. **[** and **]** move to adjacent review pages.
 
@@ -202,13 +215,15 @@ Look down the right side of the barn to check the two low stacks. From a side vi
 
 Placeables include arched chests, tapered drums, inclined solar panels and irregular decorations measured at eight heights. The common scene assembles terrain patches once per captured landscape, shares indexed physical meshes between placements and attaches moving sprites to their posed models. **Q** shows the untextured physical caster. The native art pass retains the painted silhouettes. Custom artwork can still require a first-use fit.
 
-The sun uses orthographic depth maps. The cursor lantern uses six perspective views packed into a local depth atlas. Gameplay, Model Preview and both review tools sample the same maps. Static and moving layers cache separately. A change to the camera alone leaves the maps valid. The OpenGL backend retains vertex and index buffers and batches repeated placements. A private graphics context keeps MonoGame state separate. The CPU reads depth once per changed map for shading and native compositing. Without a GL context it rasterizes the same triangles.
+The sun uses orthographic depth maps. Each cursor emitter uses six perspective faces packed in a depth atlas. The default arrangement is a regular hexadecagon in the horizontal world plane. Each point supplies 1/16 of the total power. Each point has its own visibility, distance, angle and highlight. Partial coverage produces soft shadow edges.
+
+Gameplay, Model Preview and the lit review cameras submit the same world geometry to the GPU compositor. Static and moving sunlight and cursor shadows cache separately. Camera movement alone preserves the maps. The private OpenGL context shares output textures with MonoGame and orders access with GPU fences. It retains vertex and index buffers and batches repeated placements. The fragment shader samples the depth maps and produces the lighting textures directly. The game still draws the original art. The CPU prepares the scene and visible surface attributes. See the [render pipeline audit](RENDERING.md) for measurements, remaining transfers and fallback behavior.
 
 Run `dotnet run --project tests/Tests.csproj -c Release -- --gpu-check` in a graphics session to check native instancing, cache invalidation, depth and cutout coverage. On Windows or Linux set `PBR_SDL_DIRECTORY` to the folder containing the game's SDL2 library if the standalone check cannot locate SDL2. The check fails on fallback or a recognized software GL renderer. The ordinary tests run the CPU reference without opening a window.
 
 The Release tests cover 69 craftable objects at their measured sprite sizes. Each case checks the selected model, compares its 45° projection with picking, and checks the shadow footprint. These checks run without the game. Use **F9** then **P** in a save with placed items to check the fit against their actual textures.
 
-The CPU renderer caches stationary torch lighting. The cursor sets a hidden lantern target. The lantern eases toward it and slides along reconstructed obstacles as a small sphere. The gold marker shows the position used by the light field. The selector follows the visible surface and bends along the sprite’s outline, including indoors. A moving point light uses a roughness-dependent specular highlight and compares the receiving surface against the light’s depth map. Shiny pixels can redirect light onto nearby ground in one bounce.
+The cursor sets a hidden lantern target. The lantern eases toward it and slides along reconstructed obstacles as a small sphere. The gold marker shows the position used by the light field. The selector follows the visible surface and bends along the sprite’s outline, including indoors. The moving light produces roughness-dependent specular highlights. The software bounce diagnostic remains available in F9.
 
 Chop a tree and wait for the crown to fall. The lighting refreshes for the stump even when the tree stays in the same map tile. Flying leaves, item drops and temporary animations remain visible in play and stay out of the static shadow and reflection maps.
 
@@ -237,6 +252,16 @@ Trees use their terrain feature tile for depth, so a mushroom cap shares its ste
 The lighting worker reuses the lantern field while both the cursor and its 3D hit stay still. Sun depth stays valid while the light direction and the corresponding geometry stay unchanged. The current draw supplies moving shadows and reflected sprites, so picking up an item can clear both before the next wave update. Bank faces, scenery and moving sprites compete by reflected depth, and dry foreground paint clips the water surface. At a painted shoreline, the waterline separates the horizontal water and foam from the dry rock face. Their premultiplied layers recover the game-angle color. The rotated view puts the foam on the water plane, and the river reflects the dry rock texture.
 
 When the farmer moves between the four screen pixels of a lighting texel, the mod resolves the area around the farmer at screen resolution. The underlying dirt stays in place, and additive highlights stay off the character outline.
+
+### Fish below the surface
+
+Try the Mountain lake, the Beach pier or the water in front of the first Object Review aisle in the lit view. Move the lamp past a swimming fish. Its shadow moves over the bed, and ripples and reflections pass over the fish. Orbit changes the viewing angle through the water. Original view retains the game artwork.
+
+PBR reads Stardew’s location and fish data, including fishing areas, local season, conditions, hours and weather. It uses the game’s aquarium art at runtime. Each fish bends and turns a mesh shaped by the painted texels. The same triangles project sunlight and lantern shadows onto a submerged floor. Open tidal water uses the existing sand bed. Other open water uses an estimated depth of 14 source pixels in freshwater and 19 in the ocean.
+
+The schools are decorative. They use supported swimming species with direct item IDs and enough open water to turn. Catch rolls, inventories and saves are unaffected. The review channel uses the Mountain pool and shore reviews use the Beach pool. During a cast, PBR leaves the native line and bobber clear.
+
+This feature is on by default. Set `UnderwaterFish` to `false` in `config.json` to turn it off. PBR yields to Visible Fish if SMAPI loads that mod. No separate download is required.
 
 ### Water and elevation preview
 
@@ -286,7 +311,7 @@ For fixed ground shadows, see the [native shadow audit and read-only sprite scan
 
 ### Measuring crowded views
 
-Run `dotnet run --project tests -c Release -- --render-bench` to compare lighting, geometry, aperture preparation and rotated views with 1 to 512 synthetic sprites. A quarter of the sprites move between two poses. The benchmark reports median and 95th percentile times, allocations on the calling thread and an output checksum for each pass. Use `--gpu-bench` in place of `--render-bench` to run the same workloads with GPU triangle shadows, including buffer uploads and depth readback. Both timings exclude game updates and display costs. Compare runs on the same machine.
+Use `dotnet run --project tests -c Release -- --composite-bench` to time the production GPU compositor and `--render-bench` for the CPU reference. The historical `--gpu-bench` explicitly reads back depth in the test assembly for comparisons with the previous implementation. The mod excludes this code. Compare measurements on the same hardware and workload.
 
 ## License
 

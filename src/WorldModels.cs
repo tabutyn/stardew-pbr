@@ -121,12 +121,17 @@ internal sealed class WorldRenderer
     internal LightMaps Fixed(Sky sky,Vector3 lamp)=>fixedLights.Get(Landscape.Value,sky,lamp);
     internal LightMaps Moving(Sky sky,Vector3 lamp,Cutout[] actors)
     {
-        if(actors.Length==0)return LightMaps.Empty;
+        var moving=Instances(actors);
+        return moving.Length==0?LightMaps.Empty:movingLights.Get(moving,sky,lamp);
+    }
+    internal ModelInstance[] Instances(Cutout[] actors)
+    {
+        if(actors.Length==0)return Array.Empty<ModelInstance>();
         var moving=new ModelInstance[actors.Length];
         int n=0;
         foreach(var a in actors)if(!a.Flame)moving[n++]=Panel(a);
         if(n!=moving.Length)Array.Resize(ref moving,n);
-        return movingLights.Get(moving,sky,lamp);
+        return moving;
     }
     internal WorldLight Lights(Sky sky,Vector3 lamp,Cutout[] actors)=>new(Fixed(sky,lamp),Moving(sky,lamp,actors));
 

@@ -8,6 +8,10 @@ namespace StardewPBR;
 internal sealed class Reflections
 {
     internal readonly CursorRipples Cursor=new();
+    internal volatile Swimmer[] Fish=Array.Empty<Swimmer>();
+    internal int FishTime=-1,FishAssets;
+    internal float SwimTime;
+    internal int Clearance(int i)=>waterDistance[i];
     readonly Scene map;
     readonly Terrain land;
     readonly int[] source;
@@ -251,10 +255,10 @@ internal sealed class Reflections
     }
 
     public void Shade(int i,float seconds,Sky? sky,float exposure,Vector3 ambient,Vector3[] direct,Vector3[] torches,
-        Vector3[] shine,Vector3[] glints,ref Vector3 factor,ref Vector3 emission,bool snapshot=false)
+        Vector3[] shine,Vector3[] glints,ref Vector3 factor,ref Vector3 emission,bool snapshot=false,FishLayer? fish=null)
     {
         Prepare(i,seconds,sky,ambient,direct,torches,shine,glints,snapshot)
-            .Apply(null,exposure,ref factor,ref emission);
+            .Apply(null,exposure,ref factor,ref emission,fish);
     }
 
     // Keep the displacement, static reflection and incident light together
@@ -263,7 +267,7 @@ internal sealed class Reflections
     internal readonly record struct Sample(int Mirror,Vector3 Tint,Vector3 Still,Vector3 Sun,
         Vector3 Incident,float Mix,float ActorMix,float Crest,float Coverage,Vector3 WaterShare)
     {
-        public void Apply(Dictionary<int,ActorSample>? moving,float exposure,ref Vector3 factor,ref Vector3 emission)
+        public void Apply(Dictionary<int,ActorSample>? moving,float exposure,ref Vector3 factor,ref Vector3 emission,FishLayer? fish=null)
         {
             float mix=Mix;
             Vector3 color;
@@ -277,6 +281,11 @@ internal sealed class Reflections
             // Use the premultiplied water's share of each original
             // channel. The stone beneath the wash keeps its own lighting.
             factor*=Vector3.One+WaterShare*(Tint*(1-mix)-Vector3.One);
+            if(fish!=null && Mirror>=0 && fish.Read(Mirror,out var below))
+            {
+                factor*=below.Transmission;
+                emission+=below.Color*(1-mix);
+            }
             emission+=(color*new Vector3(.76f,.90f,1)*mix+new Vector3(2,4,6)*Crest)*Coverage;
         }
     }

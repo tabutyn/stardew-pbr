@@ -14,7 +14,7 @@ internal sealed class Aperture
     FocusDistance distance;
     GameLocation? focusLocation;
     bool enabled = true;
-    internal bool Enabled=>enabled;
+    internal bool Enabled=>enabled && RenderSettings.Current is {CameraCount:>1,ApertureRadius:>0};
 
     internal Aperture(IModHelper helper, IMonitor log, LiveLighting lighting)
     {
@@ -62,7 +62,7 @@ internal sealed class Aperture
     // disable only the lens and leave the lighting and controls intact.
     Action? LensWork(Scene scene,Cutout[] actors,ActorCoverage coverage)
     {
-        if(!enabled || failed!=null || renderer is not { } target)return null;
+        if(!Enabled || failed!=null || renderer is not { } target)return null;
         try
         {
             var view=Focus(scene,actors);
@@ -99,7 +99,7 @@ internal sealed class Aperture
             if (renderer != null) ReleaseRenderer();
             return;
         }
-        if (!enabled || lighting.Inspecting || !Available()
+        if (!Enabled || lighting.Inspecting || !Available()
             || Game1.game1.takingMapScreenshot || Game1.activeClickableMenu is PreviewMenu or OrbitMenu) return;
         try
         {

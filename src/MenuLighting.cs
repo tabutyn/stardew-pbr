@@ -76,6 +76,7 @@ internal sealed class MenuLighting : IDisposable
     DisplayMode mode,lastMode;
     V2 lastPointer;
     int lastVersion=-1;
+    readonly GpuFrame gpuMenu=new();
     IClickableMenu? capturedMenu;
     bool disabled;
     bool lensFailed;
@@ -231,7 +232,8 @@ internal sealed class MenuLighting : IDisposable
             }
             (previous,current)=(current,previous);
             if(!relief.HasSurface)return;
-            if(lastVersion!=relief.Version || mode!=lastMode || pointer!=lastPointer)
+            if(lastVersion!=relief.Version || mode!=lastMode || pointer!=lastPointer ||
+                GpuComposite.Active && mode==DisplayMode.Lit && gpuMenu.Settings!=RenderSettings.Current)
                 Shade(relief,pointer);
             lastVersion=relief.Version;lastMode=mode;lastPointer=pointer;
 
@@ -250,7 +252,7 @@ internal sealed class MenuLighting : IDisposable
                 Paint();
                 try
                 {
-                    lens??=new(device,width,height);
+                    if(lens==null || !lens.Matches(screen)){lens?.Dispose();lens=new(device,width,height);}
                     float focus=focusDistance.Approach(shot.Focus??relief.Focus(pointer.X,pointer.Y),
                         Game1.currentGameTime.TotalGameTime.TotalSeconds);
                     lens.ApplyMenu(screen,relief,focus);
@@ -361,6 +363,11 @@ internal sealed class MenuLighting : IDisposable
     void Shade(MenuRelief relief,V2 pointer)
     {
         float radius=Math.Clamp(lastSize.X*.44f,264,880);
+        if(mode==DisplayMode.Lit && GpuComposite.Active)
+        {
+            gpuMenu.Interface(relief,pointer,radius,titleShot.Stage==TitleStage.None?1:titleShot.Visibility);
+            if(GameComposite.Draw(log,gpuMenu,scale!,highlight))return;
+        }
         for(int y=0,i=0;y<relief.Height;y++)
         for(int x=0;x<relief.Width;x++,i++)
         {

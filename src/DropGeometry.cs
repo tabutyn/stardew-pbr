@@ -5,6 +5,14 @@ namespace StardewPBR;
 
 internal static class DropGeometry
 {
+    // A loose stack can be drawn either from its item or from an atlas
+    // frame. The two twig tiles and breakable supply boxes are scenery.
+    internal static bool Collectible(ForageForm form)=>form is not
+        (ForageForm.None or ForageForm.Twig or ForageForm.ForkedTwig or
+         ForageForm.IceCrate or ForageForm.LatchedCrate or ForageForm.BoardedCrate);
+    internal static bool Collectible(string id)=>Collectible(ForageArt.Item(id));
+    internal const int Clearance=3;
+
     internal readonly record struct Projection(int Left,int Top,float PhaseX,float PhaseY,float Scale,int Rise,bool Flip);
 
     internal static Projection Project(float x,float y,int restY,float scale,bool menu,bool flip,
@@ -94,6 +102,9 @@ internal static class DropGeometry
             var shift=new Vector3(phaseX-left,phaseY+16*scale-bottom,0);
             Vector3 At(Vector3 p)=>p*scale+shift;
             var faces=profile[hand]!.WorldFaces.Select(f=>f with {A=At(f.A),B=At(f.B),C=At(f.C)}).ToList();
+            // Several authored icons already have a small painted lift.
+            // Measure clearance from their actual low point, once per pose.
+            if(chip==ChipForm.None)PlantGeometry.Seat(faces);
             var mesh=PlantGeometry.Stencil(faces,width,height,mask,.125f,separateShadowParts:true);
             if(chip!=ChipForm.None && !mesh.NativeContacts)
                 mesh=SampleTinyChip(mesh,width,height,mask);

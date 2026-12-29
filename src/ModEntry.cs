@@ -16,10 +16,12 @@ public sealed class ModEntry : Mod
     public override void Entry(IModHelper helper)
     {
         helper.Events.GameLoop.GameLaunched+=(_,_)=>{
-            ShadowBackend.Start(message=>Monitor.Log(message,LogLevel.Warn));
-            if(ShadowBackend.Device is { } gpu)Monitor.Log($"GPU triangle shadows active on {gpu.Renderer}.",LogLevel.Info);
+            // ProcessExit can run after SDL destroys its window. Release on
+            // the presentation thread while the game context is still valid.
+            GameRunner.instance.Exiting+=(_,_)=>GpuComposite.Stop();
+            GpuComposite.Start(message=>Monitor.Log(message,LogLevel.Warn));
+            if(GpuComposite.Device is { } gpu)Monitor.Log($"GPU shadows and compositing active on {gpu.Renderer}.",LogLevel.Info);
         };
-        AppDomain.CurrentDomain.ProcessExit+=(_,_)=>ShadowBackend.Stop();
         var revision=new DirectoryInfo(helper.DirectoryPath).Parent?.Parent?.Name;
         if(revision is {Length:40} && revision.All(Uri.IsHexDigit))
             Monitor.Log($"Loaded Stardew PBR build {revision[..12]}.",LogLevel.Info);
@@ -40,6 +42,7 @@ public sealed class ModEntry : Mod
             Monitor.Log($"Outdoor preview unavailable with this version of MonoGame. {e}",LogLevel.Error);
             return;
         }
+        _=new RenderPanel(helper,Monitor);
         var config=helper.ReadConfig<WorldNotesConfig>();
         if(Environment.GetEnvironmentVariable("PBR_LAUNCH_NOTES") is string notes &&
             Path.IsPathFullyQualified(notes))config.NotesFile=notes;
@@ -156,7 +159,7 @@ public sealed class ModEntry : Mod
             var location=Game1.currentLocation;
             var frame=Capture.Take(location,false,m=>Monitor.Log(m,LogLevel.Warn),live?.ElevationFor(location));
             Monitor.Log($"Captured {frame.Width} x {frame.Height} map with {frame.Torches.Length} torches.",LogLevel.Trace);
-            Game1.activeClickableMenu=new PreviewMenu(frame,Monitor);
+            Game1.activeClickableMenu=new PreviewMenu(frame,Monitor,live);
         }
         catch(Exception e)
         {
@@ -171,7 +174,8 @@ internal sealed class PreviewMenu : IClickableMenu, IDisposable
     readonly record struct Request(int X,int Y,Layer Layer,Options Options,Orbit View);
     readonly int w,h;
     readonly Sky sky;
-    readonly float seconds;
+    float seconds;
+    readonly LiveLighting? live;
     readonly Texture2D screen;
     readonly IMonitor log;
     readonly uint[] buffer;
@@ -191,12 +195,14 @@ internal sealed class PreviewMenu : IClickableMenu, IDisposable
     bool rotating;
     Point pressedPixel;
     Survey? visibleCamera,renderCamera;
+    GpuFrame? snapshot;
     float[]? spareDepth;
     float beforeOrbitZoom;
     bool resolveFocus;
 
-    internal PreviewMenu(Frame frame,IMonitor monitor)
+    internal PreviewMenu(Frame frame,IMonitor monitor,LiveLighting? live)
     {
+        this.live=live;
         log=monitor;
         sky=LocalSky.Read(Game1.currentLocation);
         seconds=(float)Game1.currentGameTime.TotalGameTime.TotalSeconds;
@@ -374,7 +380,12 @@ internal sealed class PreviewMenu : IClickableMenu, IDisposable
             visibleCamera=renderCamera;
             renderCamera=null;
             Clamp();
-            screen.SetData(buffer);
+            if(!GameComposite.Draw(log,renderCamera?.Deferred??snapshot,screen))
+            {
+                if(snapshot!=null)renderer.Result.Render(buffer,submitted!.Value.X,submitted.Value.Y,Layer.Lit,submitted.Value.Options,sky,seconds);
+                screen.SetData(buffer);
+            }
+            snapshot=null;
             displayed=submitted;
             render=null;
         }
@@ -384,7 +395,12 @@ internal sealed class PreviewMenu : IClickableMenu, IDisposable
             resolveFocus=false;
         }
         var next=new Request(lamp.X,lamp.Y,layer,options,orbit);
-        if(next==submitted)return;
+        var scene=renderer.Result.Scene;
+        float now=(float)time.TotalGameTime.TotalSeconds;
+        bool swimming=layer==Layer.Lit && scene.Water is {Fish.Length:>0} && now-seconds>=.08f;
+        if(next==submitted && !swimming)return;
+        seconds=now;
+        live?.UpdateFish(scene,seconds);
         if(layer is Layer.Geometry or Layer.SurfaceNormals or Layer.Original or Layer.Compare && displayed is Request old &&
             old.Layer==layer && old.View==orbit && (!orbit.Active || old.Options==options))
         {
@@ -407,6 +423,8 @@ internal sealed class PreviewMenu : IClickableMenu, IDisposable
                 camera.Draw(map,null,new OrbitLight(map,sky,source,null,next.Options));
             });
         }
+        else if(GpuComposite.Active && next.Layer==Layer.Lit)
+            render=Task.Run(()=>{snapshot=engine.Snapshot(next.X,next.Y,sky,seconds,next.Options);});
         else render=Task.Run(()=>engine.Render(buffer,next.X,next.Y,next.Layer,next.Options,sky,seconds));
     }
     static void Label(SpriteBatch b,string text,int y,Color color)

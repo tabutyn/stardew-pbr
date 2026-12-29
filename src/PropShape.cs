@@ -63,7 +63,7 @@ internal sealed class PropShape
         this.art=art;
         this.model=model;
         mesh=model.Mesh!;
-        if(Kind is Kind.Furniture or Kind.Grass or Kind.Chest or Kind.Machine or Kind.Drum or Kind.Box ||
+        if(Kind is Kind.Rock or Kind.Twig or Kind.Furniture or Kind.Grass or Kind.Chest or Kind.Machine or Kind.Drum or Kind.Box ||
             Builder.MeasuredCraftable(Design) ||
             Design is Design.SewingStation or Design.PreservesJar or Design.StardewTrophy or Design.FortuneCat)
             relief=SpriteRelief(art);
@@ -198,6 +198,11 @@ internal sealed class PropShape
         previous!=null && previous.Prop==this && previous.X==left+art.X && previous.Y==top+art.Y &&
             previous.AnchorY==top+art.Y+rise && previous.SupportAnchor==support
             ?previous:new(art,left,top,this){AnchorY=top+art.Y+rise,SupportAnchor=support};
+    // Translate Y and Z together so the screen pixel Y-Z stays fixed.
+    // Terrain support stays on the landing tile even at a bank or stair.
+    public Cutout PlacePickup(int left,int top,int bounce=0,Cutout? previous=null)=>
+        Place(left,top,previous,DropGeometry.Clearance+bounce,(left+art.X,top+art.Y+bounce));
+
     public Proxy At(Cutout item)=>model with {
         Art=model.Art with {X=item.Left,Y=item.Y-item.Height,
             BaseY=model.Art.BaseY==0?0:item.Y+(model.Art.BaseY-art.Y)},Front=item.Y

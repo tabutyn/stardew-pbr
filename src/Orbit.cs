@@ -60,6 +60,7 @@ internal sealed class WorldMesh
 // normals and owner IDs are free to reuse once a frame has completed.
 internal sealed class OrbitBuffers
 {
+    internal GpuFrame? Receivers;
     internal readonly Vector3[] Normals;
     internal readonly int[] Owners;
     internal readonly bool[] Metal;
@@ -188,9 +189,12 @@ internal sealed partial class Survey
         return mesh;
     }
 
+    OrbitBuffers? scratch;
+    internal GpuFrame? Deferred {get;private set;}
     internal void Reuse(OrbitBuffers scratch)
     {
         if(scratch.Normals.Length!=rw*rh)throw new ArgumentException("Mismatched survey buffers");
+        this.scratch=scratch;
         fragmentNormal=scratch.Normals;
         fragmentOwner=scratch.Owners;
         fragmentMetal=scratch.Metal;
@@ -237,6 +241,60 @@ internal sealed partial class Survey
         // Lighting runs only once per opaque pixel after depth testing. Discarded
         // faces and buried terrain cost no shadow rays.
         var eye=new Vector3(sin*forward,cos*forward,up);
+        var fish=light.Underwater(eye);
+        // Composite through visible water only. The depth buffer continues
+        // to describe the surface that catches the lamp and its ripples.
+        bool Below(int id,Vector3 p,out FishLayer.Texel sample)
+        {
+            sample=default;
+            if(id!=-1 || fish==null)return false;
+            int x=(int)Floor(p.X),y=(int)Floor(p.Y-p.Z);
+            return (uint)x<w && (uint)y<h && fish.Read(y*w+x,out sample) &&
+                Abs(p.Z-scene.Height[y*w+x])<=CursorRipples.Amplitude+1;
+        }
+        if(GpuComposite.Active && light.FixtureCount<=64)
+        {
+            // The camera supplies only visible material samples. A single
+            // compositor lights both these and the native sprite camera.
+            DrawGlazing();
+            var target=Deferred=scratch==null?new GpuFrame():scratch.Receivers??=new GpuFrame();
+            light.Begin(target,rw,rh,eye);
+            Parallel.For(0,rh,lightWorkers,y=>
+            {
+                for(int x=0;x<rw;x++)
+                {
+                    int i=y*rw+x;
+                    var rgb=Rgb(pixels[i]);
+                    if(!float.IsFinite(depth[i]) || fragmentOwner![i]==-2)
+                    {
+                        target.Data[i]=Receiver.Background(rgb);
+                        continue;
+                    }
+                    var point=Unproject(x,y,depth[i]);
+                    int id=fragmentOwner[i];
+                    var face=fragmentNormal[i];
+                    var normal=light.Painted(point,face,id);
+                    bool metal=fragmentMetal![i];
+                    var glow=Vector3.Zero;
+                    if(Below(id,point,out var below))
+                    {
+                        rgb*=below.Transmission;
+                        glow+=below.Color;
+                    }
+                    if(Rings.Active && id==-1 && Abs(face.Z-1)>.0001f)
+                    {
+                        float rise=point.Z-WaterHit(point).Z;
+                        rgb*=1+.16f*rise;glow+=new Vector3(11,19,25)*Max(0,rise);
+                    }
+                    bool sign=(uint)id<scene.Proxies.Length && scene.Proxies[id].Art.Design==Design.MapMarket &&
+                        ModelLights.JojaPanel(point.X-scene.Proxies[id].Art.X,point.Y-point.Z-scene.Proxies[id].Art.Y);
+                    target.Data[i]=new(new(point,id<=-3?3:1),new(normal,metal?.86f*light.Metal:0),
+                        new(calibration.Normal(face),metal?.24f+light.Roughness:.9f),new(rgb,sign?id:-1),new(glow,0),default);
+                }
+            });
+            if(scene.Frame.World.ReviewBasin!=null && scene.Water!=null)ReflectChannel(actors,light);
+            return;
+        }
         Parallel.For(0,rh,lightWorkers,y=>
         {
             for(int x=0;x<rw;x++)
@@ -249,6 +307,8 @@ internal sealed partial class Survey
                 var factor=light.Exposure(point,fragmentNormal[i],fragmentOwner[i]);
                 var glint=fragmentMetal![i]?light.HandleGlint(point,fragmentNormal[i],eye,fragmentOwner[i]):Vector3.Zero;
                 var lit=rgb*factor+glint;
+                if(Below(fragmentOwner[i],point,out var below))
+                    lit=lit*below.Transmission+below.Color;
                 if(Rings.Active && channel==DisplayMode.Lit && fragmentOwner[i]==-1 && Abs(fragmentNormal[i].Z-1)>.0001f)
                 {
                     // The triangles already supply the lamp normal. Use
@@ -325,10 +385,19 @@ internal sealed partial class Survey
                     float mix=.21f;
                     if(hit is Vector3 p)
                     {
-                        color=Rgb(ink[j])*light.Exposure(p,fragmentNormal![j],fragmentOwner![j]);
+                        color=Rgb(ink[j])*(Deferred?.Ambient??light.Exposure(p,fragmentNormal![j],fragmentOwner![j]));
                         mix=.66f/(1+Abs(p.Z-level)*.018f);
                     }
                     int source=(int)Floor(point.X)+(int)Floor(point.Y-level)*w;
+                    if(Deferred!=null)
+                    {
+                        ref var input=ref Deferred.Data[i];
+                        input=input with {
+                            Tint=input.Tint*new Vector4(water.Tint(source)*(1-mix),1),
+                            Glow=input.Glow*(1-mix)+new Vector4(color*new Vector3(.76f,.90f,1)*mix,0)
+                        };
+                        continue;
+                    }
                     var pool=Rgb(pixels[i])*water.Tint(source);
                     pixels[i]=Pack(Vector3.Min(new Vector3(255),
                         Vector3.Lerp(pool,color*new Vector3(.76f,.90f,1),mix)));
@@ -340,9 +409,10 @@ internal sealed partial class Survey
             System.Buffers.ArrayPool<float>.Shared.Return(z);
             System.Buffers.ArrayPool<uint>.Shared.Return(ink);
         }
-        static Vector3 Rgb(uint c)=>new(c&255,c>>8&255,c>>16&255);
+
     }
 
+    static Vector3 Rgb(uint c)=>new(c&255,c>>8&255,c>>16&255);
     bool InView(Vector3 point,Vector3 radius)
     {
         var center=Project(point);

@@ -376,7 +376,11 @@ internal sealed partial class OrbitMenu : IClickableMenu,IDisposable
             }
             else
             {
-                screen.SetData(buffer);
+                if(!GameComposite.Draw(log,render.Result.Deferred,screen))
+                {
+                    screen.SetData(buffer);
+                    if(render.Result.Deferred!=null)dirty=true;
+                }
                 spare=visible?.Depth;
                 visible=render.Result;
                 visibleArea=submittedArea;
@@ -396,7 +400,7 @@ internal sealed partial class OrbitMenu : IClickableMenu,IDisposable
         // One last frame clears a fading ring when the camera is idle.
         dirty|=rings.Active || ringsVisible;
         double seconds=time.TotalGameTime.TotalSeconds;
-        if((lighting.Pulsing && target.Channel==DisplayMode.Lit || source.Frame.World.BeachTide &&
+        if(((lighting.Pulsing || source.Water is {Fish.Length:>0}) && target.Channel==DisplayMode.Lit || source.Frame.World.BeachTide &&
             target.Channel is DisplayMode.Lit or DisplayMode.Mesh) && seconds-lastPulse>=.05)
         {
             lastPulse=seconds;

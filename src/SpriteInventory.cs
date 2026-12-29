@@ -214,6 +214,19 @@ internal sealed class SpriteInventory
         });
     }
 
+    // Put commonly magnetized materials first, then the remaining loose
+    // item variants. A fresh approval returns a model to the usual last pages.
+    static readonly Dictionary<string,int> pickupOrder=new[]{
+        "(O)390","(O)388","(O)382","(O)92","(O)771","(O)709","(O)330",
+        "(O)378","(O)380","(O)384","(O)386","(O)535","(O)80","(O)24",
+        "(O)309","(O)310","(O)311","(O)Moss","(O)770","(O)766","(O)767","(O)768","(O)769",
+        "(O)749","(O)536","(O)537","(O)72","(O)254"
+    }.Select((id,rank)=>(id,rank)).ToDictionary(p=>p.id,p=>p.rank,StringComparer.Ordinal);
+
+    internal static IEnumerable<T> PickupQueue<T>(IEnumerable<T> items,Func<T,string> id,Func<string,SpriteReview> status)=>
+        items.Where(item=>DropGeometry.Collectible(id(item)) && status(id(item))!=SpriteReview.Approved)
+            .OrderBy(item=>pickupOrder.GetValueOrDefault(id(item),int.MaxValue));
+
     internal static IEnumerable<T> Queue<T>(IEnumerable<T> items,Func<T,string> id,
         IReadOnlyDictionary<string,SpriteEntry> entries,IReadOnlyDictionary<string,bool> comments)=>
         items.OrderBy(item=>Status(id(item),entries,comments))

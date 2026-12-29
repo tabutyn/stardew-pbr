@@ -27,19 +27,20 @@ internal sealed class DepthField
     internal readonly int W,H,Width,Height;
     internal readonly float[] Values;
     readonly float bias;
+    internal float Bias=>bias;
     readonly Vector3 center;
     readonly Reconstruction calibration;
     const float Near=.25f,Far=144;
     static readonly Vector3[] axes={Vector3.UnitX,-Vector3.UnitX,Vector3.UnitY,-Vector3.UnitY,Vector3.UnitZ,-Vector3.UnitZ};
 
-    DepthField(Reconstruction scale,LightView[] views,int w,int h,float bias,Vector3 center=default)
+    DepthField(Reconstruction scale,LightView[] views,int w,int h,float bias,Vector3 center=default,bool cpu=true)
     {
         calibration=scale;Views=views;W=w;H=h;this.bias=bias;this.center=center;
         Width=w*(views.Length==1?1:3);Height=h*(views.Length==1?1:2);
-        Values=new float[Width*Height];
+        Values=cpu?new float[Width*Height]:Array.Empty<float>();
     }
 
-    internal static DepthField Sun(Reconstruction scale,ModelInstance[] items,Vector3 direction)
+    internal static DepthField Sun(Reconstruction scale,ModelInstance[] items,Vector3 direction,bool cpu=true)
     {
         var z=-Vector3.Normalize(direction);
         var x=Vector3.Normalize(Vector3.Cross(z,Abs(z.Z)>.95f?Vector3.UnitY:Vector3.UnitZ));
@@ -62,10 +63,10 @@ internal sealed class DepthField
         int Size(float half)=>Math.Clamp((int)Ceiling(half*4),32,2048);
         int w=Size(radius.X),h=Size(radius.Y);
         float texel=2*Max(radius.X/w,radius.Y/h);
-        return new(scale,new[]{view},w,h,(.12f+.6f*texel)/radius.Z);
+        return new(scale,new[]{view},w,h,(.12f+.6f*texel)/radius.Z,cpu:cpu);
     }
 
-    internal static DepthField Lamp(Reconstruction scale,Vector3 lamp,int size=192)
+    internal static DepthField Lamp(Reconstruction scale,Vector3 lamp,int size=192,bool cpu=true)
     {
         var views=new LightView[6];
         Vector4 Row(Vector3 d)=>new(scale.Physical(d),-Vector3.Dot(d,scale.Physical(lamp)));
@@ -76,7 +77,7 @@ internal sealed class DepthField
             views[i]=new(Row(x),Row(Vector3.Cross(f,x)),w*((Far+Near)/(Far-Near))-
                 Vector4.UnitW*(2*Far*Near/(Far-Near)),w);
         }
-        return new(scale,views,size,size,0,lamp);
+        return new(scale,views,size,size,0,lamp,cpu);
     }
 
     internal bool Blocks(Vector3 point)
@@ -172,50 +173,14 @@ internal readonly record struct WorldLight(LightMaps Stationary,LightMaps Moving
     internal bool Lamp(Vector3 p)=>Stationary.Lamp(p) || Moving.Lamp(p);
 }
 
-internal static class ShadowBackend
+internal static partial class ShadowBackend
 {
-    static readonly object gate=new();
-    static ShadowDevice? device;
-    static Action<string>? warn;
-    internal static ShadowDevice? Device=>device;
-    internal static void Start(Action<string> report)
-    {
-        lock(gate)
-        {
-            warn=report;
-            if(device!=null)return;
-            ShadowContext? context=null;
-            try
-            {
-                context=new();
-                device=new(context);
-            }
-            catch(Exception e)
-            {
-                context?.Dispose();
-                report("Triangle shadows using CPU rasterization. "+e.Message);
-            }
-        }
-    }
-    internal static void Stop()
-    {
-        lock(gate){device?.Dispose();device=null;}
-    }
+    static partial void Compare(DepthField field,ModelInstance[] models,ref bool done);
     internal static void Draw(DepthField field,ModelInstance[] models)
     {
-        lock(gate)
-        {
-            if(device!=null)
-            {
-                try{device.Render(field,models);return;}
-                catch(Exception e)
-                {
-                    warn?.Invoke("GPU shadow pass failed. Switching to CPU triangles. "+e.Message);
-                    device.Dispose();device=null;
-                }
-            }
-        }
-        field.Software(models);
+        bool done=false;
+        Compare(field,models,ref done);
+        if(!done)field.Software(models);
     }
 }
 

@@ -45,6 +45,10 @@ internal sealed partial class Capture
         harmony.Patch(AccessTools.Method(typeof(StardewValley.Object),"draw",
             new[]{typeof(SpriteBatch),typeof(int),typeof(int),typeof(float),typeof(float)}),
             transpiler:new HarmonyMethod(typeof(Capture),nameof(RouteGroundMarkers)));
+        harmony.Patch(AccessTools.Method(typeof(StardewValley.Objects.ColoredObject),"draw",
+            new[]{typeof(SpriteBatch),typeof(int),typeof(int),typeof(float)}),
+            prefix:new HarmonyMethod(typeof(Capture),nameof(KeepPlaced)),
+            transpiler:new HarmonyMethod(typeof(Capture),nameof(RouteGroundMarkers)));
         harmony.Patch(AccessTools.Method(typeof(StardewValley.Objects.IndoorPot),"draw",
             new[]{typeof(SpriteBatch),typeof(int),typeof(int),typeof(float)}),
             prefix:new HarmonyMethod(typeof(Capture),nameof(KeepPlaced)));
@@ -59,7 +63,8 @@ internal sealed partial class Capture
             prefix:new HarmonyMethod(typeof(Capture),nameof(KeepPlaced)),
             transpiler:new HarmonyMethod(typeof(Capture),nameof(GateDraw)));
         harmony.Patch(AccessTools.Method(typeof(GameLocation),"drawDebris",new[]{typeof(SpriteBatch)}),
-            prefix:new HarmonyMethod(typeof(Capture),nameof(KeepDebris)));
+            prefix:new HarmonyMethod(typeof(Capture),nameof(KeepDebris)),
+            transpiler:new HarmonyMethod(typeof(Capture),nameof(RoutePickupShadows)));
         harmony.Patch(AccessTools.Method(typeof(TemporaryAnimatedSprite),"draw",
             new[]{typeof(SpriteBatch),typeof(bool),typeof(int),typeof(int),typeof(float)}),
             prefix:new HarmonyMethod(typeof(Capture),nameof(ObserveIntake)));
