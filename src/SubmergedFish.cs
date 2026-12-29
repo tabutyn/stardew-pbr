@@ -10,6 +10,7 @@ internal sealed class SwimMesh
     internal readonly record struct Face(int A,int B,int C,uint Ink);
     internal readonly Vector3[] Points;
     internal readonly Face[] Faces;
+    readonly float[] relief;
     internal SwimMesh(uint[] atlas,int width,int frame)
     {
         int columns=width/24;
@@ -36,19 +37,58 @@ internal sealed class SwimMesh
         }
         Points=points.ToArray();
         Faces=faces.ToArray();
+        relief=new float[Points.Length];
         if(Points.Length==0)return;
+
+        // Average the four painted cells at each shared corner. Missing
+        // neighbours round the rim of a fin. Small brightness changes give
+        // scale detail without sampling the next aquarium animation frame.
+        float Height(int x,int y)
+        {
+            if((uint)x>=24 || (uint)y>=24)return 0;
+            uint ink=atlas[(top+y)*width+left+x];
+            if((ink>>24)<80)return 0;
+            float luma=((ink&255)+2*((ink>>8)&255)+((ink>>16)&255))/(4f*255);
+            return .85f+.24f*luma;
+        }
         // Center the painted extent, including asymmetric fins, so the
         // school can reverse without the sprite jumping across its frame.
         float cx=(points.Min(p=>p.X)+points.Max(p=>p.X))*.5f;
         float cy=(points.Min(p=>p.Y)+points.Max(p=>p.Y))*.5f;
         for(int i=0;i<Points.Length;i++)
         {
+            int x=(int)Points[i].X,y=(int)Points[i].Y;
+            relief[i]=(Height(x-1,y-1)+Height(x,y-1)+Height(x-1,y)+Height(x,y))*.25f;
             float u=Points[i].X-cx,v=Points[i].Y-cy;
             // The broad face lies close to the water plane. Keep the
             // crown shallow and each painted cell one full pixel wide.
             float z=.85f*Max(0,1-u*u/144-v*v/64)-.08f*v;
             Points[i]=new(u,v+z,z);
         }
+    }
+
+    // Recompute in physical space after the swimming bend and depth scale.
+    // The extra height affects shading alone. Neither the projected outline
+    // nor the position that casts onto the bed moves.
+    internal void Normals(Reconstruction camera,Vector3[] pose,Vector3[] output,bool detail)
+    {
+        Array.Clear(output,0,Points.Length);
+        Vector3 Edge(int a,int b)
+        {
+            var edge=camera.Physical(pose[b]-pose[a]);
+            if(detail)edge.Z+=relief[b]-relief[a];
+            return edge;
+        }
+        foreach(var face in Faces)
+        {
+            var n=Vector3.Cross(Edge(face.A,face.B),Edge(face.A,face.C));
+            // Reversing the fish mirrors X and reverses triangle winding.
+            if(n.Z<0)n=-n;
+            output[face.A]+=n;
+            output[face.B]+=n;
+            output[face.C]+=n;
+        }
+        for(int i=0;i<Points.Length;i++)output[i]=Vector3.Normalize(output[i]);
     }
 }
 
@@ -82,27 +122,41 @@ internal readonly record struct Swimmer(SwimMesh Mesh,Vector2 Home,float Water,f
 // visible water height, cursor target, camera focus, or the fishing simulation.
 internal sealed class FishLayer
 {
-    internal readonly record struct Texel(Vector3 Paint,float Opacity,float Shadow,float Depth)
+    internal readonly record struct Texel(Vector3 Paint,float Opacity,float Shadow,float Depth,Vector3 Normal)
     {
         internal Vector3 Transmission=>new((1-Opacity)*(1-Shadow));
         internal Vector3 Color=>Paint*Opacity;
+        internal uint Encoded
+        {
+            get
+            {
+                var rgb=Scene.EncodeNormal(Normal);
+                return 0xff000000u|(uint)rgb.X|((uint)rgb.Y<<8)|((uint)rgb.Z<<16);
+            }
+        }
     }
     readonly Dictionary<int,Texel> pixels=new();
     internal int Count=>pixels.Count;
     internal bool Read(int index,out Texel texel)=>pixels.TryGetValue(index,out texel);
-    Vector3[] points=Array.Empty<Vector3>();
+    Vector3[] points=Array.Empty<Vector3>(),normals=Array.Empty<Vector3>();
     Vector2[] screen=Array.Empty<Vector2>();
 
     internal static Vector3 OnBed(Vector3 p,float bed,Vector3 ray)=>p-ray*((p.Z-bed)/ray.Z);
 
-    internal void Render(Scene scene,View? view,Vector3 eye,float seconds,Sky sky,Vector3 lamp,bool shadows)
+    internal void Render(Scene scene,View? view,Vector3 eye,float seconds,Sky sky,Vector3 lamp,bool shadows,bool detail=true)
+        =>Draw(scene,view,eye,seconds,sky,lamp,shadows,detail);
+
+    internal void RenderNormals(Scene scene,View? view,Vector3 eye,float seconds)
+        =>Draw(scene,view,eye,seconds,null,default,false,true);
+
+    void Draw(Scene scene,View? view,Vector3 eye,float seconds,Sky? lighting,Vector3 lamp,bool shadows,bool detail)
     {
         pixels.Clear();
         if(scene.Water is not { } water || eye.Z<=0)return;
         var school=water.Fish;
         if(school.Length==0)return;
         var calibration=scene.Frame.Reconstruction;
-        var sun=calibration.Stored(sky.Direction);
+        var sun=calibration.Stored(lighting.GetValueOrDefault().Direction);
         var eyeSlope=new Vector2(eye.X,eye.Y)/eye.Z;
         foreach(var fish in school)
         {
@@ -110,15 +164,40 @@ internal sealed class FishLayer
             if(view is View v && (fish.Home.X<v.X-96 || fish.Home.X>=v.X+v.Width+96 ||
                 row<v.Y-96 || row>=v.Y+v.Height+96))continue;
             int count=fish.Mesh.Points.Length;
-            if(points.Length<count){points=new Vector3[count];screen=new Vector2[count];}
+            if(points.Length<count)
+            {
+                points=new Vector3[count];
+                normals=new Vector3[count];
+                screen=new Vector2[count];
+            }
             fish.Pose(seconds,points);
+            fish.Mesh.Normals(calibration,points,normals,detail);
+            if(lighting is not Sky sky)
+            {
+                Project(scene,fish,eyeSlope,default,false,0,null);
+                continue;
+            }
             float distance=calibration.Physical(lamp-new Vector3(fish.Home,Max(fish.Water-6,(fish.Water+fish.Bottom)*.5f))).LengthSquared();
             float power=lamp.Z>fish.Water?Max(0,1-distance/6400)/(1+distance/2000):0;
-            var illumination=Vector3.Min(new(1.35f),sky.Ambient+sky.Beam*.72f+new Vector3(1,.77f,.49f)*power);
             float sunShadow=shadows && sun.Z>.04f?Min(.45f,sky.Beam.Length()*.34f):0;
-            if(sunShadow>.01f)Project(scene,fish,eyeSlope,sun,false,sunShadow,default);
-            if(shadows && power>.03f)Project(scene,fish,eyeSlope,lamp,true,power*.55f,default);
-            Project(scene,fish,eyeSlope,default,false,0,illumination);
+            if(sunShadow>.01f)Project(scene,fish,eyeSlope,sun,false,sunShadow,null);
+            if(shadows && power>.03f)Project(scene,fish,eyeSlope,lamp,true,power*.55f,null);
+            Project(scene,fish,eyeSlope,lamp,false,0,sky);
+        }
+    }
+
+    // Normal inspection looks through the interface at the visible body.
+    // Shadows and empty water keep their own surface normals.
+    internal void OverlayNormals(Scene scene,View view,float seconds,uint[] image,int[]? owners=null)
+    {
+        RenderNormals(scene,view,new(0,1,1),seconds);
+        foreach(var (index,texel) in pixels)
+        {
+            int x=index%scene.W-view.X,y=index/scene.W-view.Y;
+            if((uint)x>=view.Width || (uint)y>=view.Height)continue;
+            int i=y*view.Width+x;
+            if(owners!=null && owners[i]<0)continue;
+            image[i]=texel.Encoded;
         }
     }
 
@@ -139,7 +218,7 @@ internal sealed class FishLayer
         return true;
     }
 
-    void Project(Scene scene,Swimmer fish,Vector2 eyeSlope,Vector3 light,bool point,float shadow,Vector3 illumination)
+    void Project(Scene scene,Swimmer fish,Vector2 eyeSlope,Vector3 light,bool point,float shadow,Sky? lighting)
     {
         for(int i=0;i<fish.Mesh.Points.Length;i++)
         {
@@ -184,12 +263,30 @@ internal sealed class FishLayer
                     if(shadow>old.Shadow)pixels[i]=old with {Shadow=shadow};
                     continue;
                 }
-                float depth=(points[face.A].Z*wa+points[face.B].Z*wb+points[face.C].Z*wc)/Abs(area);
-                if(old.Opacity>0 && old.Depth>depth)continue;
+                var position=(points[face.A]*wa+points[face.B]*wb+points[face.C]*wc)/Abs(area);
+                if(old.Opacity>0 && old.Depth>position.Z)continue;
+                var n=Vector3.Normalize(normals[face.A]*wa+normals[face.B]*wb+normals[face.C]*wc);
+                if(lighting is not Sky sky)
+                {
+                    pixels[i]=new(default,1,0,position.Z,n);
+                    continue;
+                }
+                var illumination=sky.Ambient+sky.Beam*(.85f*Max(0,Vector3.Dot(n,sky.Direction)));
+                if(light.Z>fish.Water)
+                {
+                    var ray=scene.Frame.Reconstruction.Physical(light-position);
+                    float d2=ray.LengthSquared();
+                    if(d2<6400)
+                    {
+                        float power=(1-d2/6400)/(1+d2/2000);
+                        illumination+=new Vector3(1,.77f,.49f)*(power*Max(0,Vector3.Dot(n,ray)/Sqrt(d2)));
+                    }
+                }
+                illumination=Vector3.Min(new(1.35f),illumination);
                 uint ink=face.Ink;
                 var color=new Vector3(ink&255,(ink>>8)&255,(ink>>16)&255);
                 var paint=(color*new Vector3(.69f,.89f,.97f)+new Vector3(4,16,22))*illumination;
-                pixels[i]=new(paint,.78f*(ink>>24)/255,old.Shadow,depth);
+                pixels[i]=new(paint,.78f*(ink>>24)/255,old.Shadow,position.Z,n);
             }
         }
         static bool Inclusive(Vector2 edge)=>edge.Y<0 || edge.Y==0 && edge.X>0;

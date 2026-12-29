@@ -294,7 +294,7 @@ internal sealed class OrbitLight
     {
         if(scene.Water is not {Fish.Length:>0} water)return null;
         var layer=new FishLayer();
-        layer.Render(scene,null,scene.Frame.Reconstruction.Stored(eye),water.SwimTime,sky,lamp,options.Shadows);
+        layer.Render(scene,null,scene.Frame.Reconstruction.Stored(eye),water.SwimTime,sky,lamp,options.Shadows,options.Normals);
         return layer;
     }
     readonly Vector3 lamp;

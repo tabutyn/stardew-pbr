@@ -115,7 +115,7 @@ internal sealed partial class Lighting
         var patch=window.Patch;
         patch.Begin(region,poses);
         coverage.Build(region,poses);
-        PrepareMirrors(window,poses,options.Shadows);
+        PrepareMirrors(window,poses,options.Shadows,options.Normals);
         lens?.Invoke();
         var sky=window.Sky.GetValueOrDefault();
         var haze=window.Sky==null?new Vector3(4,8,26)*(1-Options.Default.Daylight):

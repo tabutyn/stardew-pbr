@@ -413,11 +413,13 @@ internal sealed class PreviewMenu : IClickableMenu, IDisposable
         var next=new Request(lamp.X,lamp.Y,layer,options,orbit);
         var scene=renderer.Result.Scene;
         float now=(float)time.TotalGameTime.TotalSeconds;
-        bool swimming=layer==Layer.Lit && scene.Water is {Fish.Length:>0} && now-seconds>=.08f;
+        bool swimming=layer is (Layer.Lit or Layer.SurfaceNormals or Layer.Normals) &&
+            scene.Water is {Fish.Length:>0} && now-seconds>=.08f;
         if(next==submitted && !swimming)return;
         seconds=now;
         live?.UpdateFish(scene,seconds);
-        if(layer is Layer.Geometry or Layer.SurfaceNormals or Layer.Original or Layer.Compare && displayed is Request old &&
+        if(!swimming && layer is (Layer.Geometry or Layer.SurfaceNormals or Layer.Original or Layer.Compare) &&
+            displayed is Request old &&
             old.Layer==layer && old.View==orbit && (!orbit.Active || old.Options==options))
         {
             // The inspection texture is independent of the pointer.
