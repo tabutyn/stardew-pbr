@@ -35,7 +35,7 @@ Select the **3D** tab immediately left of Exit in the game menu. Click a row to 
 | Aperture camera | On | Focus follows the cursor. **F7** changes the same setting. |
 | 3D geometry | On | Turn it off to project the native 2D world onto one level ground plane. Aperture can still focus on the row under the cursor. Turn it back on to use 3D lighting, model picking and the terrain editor. |
 | Soft shadows | On | The cursor light uses 16 points on a circle with a radius of one source pixel. Off uses one centered light at full power. |
-| Visible fish | On | Show swimming fish and their shadows beneath the water in lit views. |
+| Visible fish | On | Show fish and their underwater shadows in RGB, and inspect moving fish in Normal. |
 
 Turning off **3D geometry** turns off and greys out **Soft shadows** and **Visible fish**. Turning geometry back on restores your choices for both.
 
@@ -110,7 +110,7 @@ Point at a model and press **P** to approve the displayed geometry revision. Pre
 
 [`sprite-inventory.json`](sprite-inventory.json) starts with the installed game's object, craftable, and furniture registries plus the yard's buildings, crops, vegetation, and fences. A record with a `geometryRevision` is ready to review unless it has open feedback. `reviewedRevision` and `reviewedUtc` record an explicit approval. The inventory includes registered items whose stock type cannot be placed in the yard.
 
-Move the pointer across visible water to push out a wake. The crests and troughs bend the reflection and tilt the light on the surface. In orbit, both RGB and Mesh show the moving water geometry. Banks stay anchored. Original and material views stay still. Fishing retains the game’s own water effects.
+Move the pointer across visible water to push out a wake. The crests and troughs bend the reflection and tilt the light on the surface. In orbit, both RGB and Mesh show the moving water geometry. Banks stay anchored. Original and material views keep the water flat. Fishing retains the game’s own water effects.
 
 ### Town and Forest terrain assembly
 
@@ -272,6 +272,8 @@ When the farmer moves between the four screen pixels of a lighting texel, the mo
 ### Fish below the surface
 
 Try the Mountain lake, the Beach pier or the water in front of the first Object Review aisle in the lit view. Move the lamp past a swimming fish. Its shadow moves over the bed, and ripples and reflections pass over the fish. Orbit changes the viewing angle through the water. Original view retains the game artwork.
+
+From RGB, press **Q** twice to see **Normal**, or press **0** in orbit. The colors on a swimming fish show the surface directions used by the sun and lantern. These follow the body and fins as they bend and turn. The cursor stays on the water surface. Switch back to RGB to inspect the shadow on the bed.
 
 PBR reads Stardew’s location and fish data, including fishing areas, local season, conditions, hours and weather. It uses the game’s aquarium art at runtime. Fish swim mostly left and right, keeping their broad side toward the surface. They mirror horizontally at each turn so their fins stay upright. The game camera shows each painted texel at its original scale while the tail flexes. The same triangles project sunlight and lantern shadows onto a submerged floor. Open tidal water uses the existing sand bed. Other open water uses an estimated depth of 14 source pixels in freshwater and 19 in the ocean.
 

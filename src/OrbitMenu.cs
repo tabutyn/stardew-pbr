@@ -20,7 +20,7 @@ internal sealed partial class OrbitMenu : IClickableMenu,IDisposable
     readonly OrbitBuffers scratch;
     Cutout[] actors;
     V3 feet;
-    bool dirty,ringsVisible;
+    bool dirty,ringsVisible,fishVisible;
     internal bool Closed {get;private set;}
     readonly Texture2D screen;
     readonly IMonitor log;
@@ -400,7 +400,10 @@ internal sealed partial class OrbitMenu : IClickableMenu,IDisposable
         // One last frame clears a fading ring when the camera is idle.
         dirty|=rings.Active || ringsVisible;
         double seconds=time.TotalGameTime.TotalSeconds;
-        if(((lighting.Pulsing || source.Water is {Fish.Length:>0}) && target.Channel==DisplayMode.Lit || source.Frame.World.BeachTide &&
+        bool swimming=source.Water is {Fish.Length:>0} && target.Channel is (DisplayMode.Lit or DisplayMode.SurfaceNormals);
+        dirty|=swimming!=fishVisible;
+        fishVisible=swimming;
+        if((swimming || lighting.Pulsing && target.Channel==DisplayMode.Lit || source.Frame.World.BeachTide &&
             target.Channel is DisplayMode.Lit or DisplayMode.Mesh) && seconds-lastPulse>=.05)
         {
             lastPulse=seconds;

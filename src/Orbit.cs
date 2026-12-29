@@ -200,6 +200,7 @@ internal sealed partial class Survey
         fragmentMetal=scratch.Metal;
     }
 
+    FishLayer? normalFish;
     int firstRow,endRow;
     static readonly ParallelOptions lightWorkers=new(){MaxDegreeOfParallelism=Math.Clamp(Environment.ProcessorCount-4,2,8)};
     public void Draw(Scene scene,Cutout[]? actors=null,OrbitLight? light=null)
@@ -222,6 +223,13 @@ internal sealed partial class Survey
         Array.Fill(depth,float.NegativeInfinity);
         Array.Fill(pixels,0xff221c17u);
         if(mesh?.Source!=scene)mesh=Prepare(scene);
+        normalFish=null;
+        if(normals && scene.Water is {Fish.Length:>0} water)
+        {
+            var eyeRay=calibration.Stored(new(sin*forward,cos*forward,up));
+            normalFish=new FishLayer();
+            normalFish.RenderNormals(scene,null,eyeRay,water.SwimTime);
+        }
         // Split the screen, not the scene. Each strip traverses the same
         // primitives in the same order. The mutable drawing cursor stays
         // private and only this strip can write its color and depth rows.
@@ -1848,6 +1856,8 @@ internal sealed partial class Survey
         }
         bool inferredCliff=owner>=0 && scene.Proxies[owner].Form is Form.Cliff or Form.Plateau;
         var editedTerrain=inferredCliff?scene.Terrain:null;
+        var fish=normalFish!=null && owner==-1 && normal.Z>.999f &&
+            scene.Water!.Levels.Contains((int)height)?normalFish:null;
         for(int y=Math.Max(firstRow,(int)min.Y);y<=Math.Min(endRow-1,(int)max.Y);y++)
         {
             float l=min.X,r=max.X;
@@ -2140,6 +2150,16 @@ internal sealed partial class Survey
                         }
                         else color=cliffArt || channel==DisplayMode.Original?ink:Pack(OrbitArt.Tint(ink,lightNormal));
                     }
+                }
+                // Only replace the visible water triangle's diagnostic
+                // color. Keep depth and all subsequent occlusion tests.
+                if(fish!=null)
+                {
+                    var hit=Unproject(x,y,z);
+                    int col=(int)Floor(hit.X),row=(int)Floor(hit.Y-hit.Z);
+                    int source=row*w+col;
+                    if((uint)col<w && (uint)row<h && Abs(hit.Z-scene.Height[source])<.01f &&
+                        fish.Read(source,out var body))color=body.Encoded;
                 }
                 pixels[i]=color;
             }
