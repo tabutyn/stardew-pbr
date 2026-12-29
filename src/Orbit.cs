@@ -589,6 +589,18 @@ internal sealed partial class Survey
         var a=bar.Lo;var b=new Vector3(bar.Hi.X,a.Y,a.Z);
         var c=new Vector3(b.X,bar.Hi.Y,a.Z);var d=new Vector3(a.X,c.Y,a.Z);
         var rise=Vector3.UnitZ*(bar.Hi.Z-a.Z);
+        if(bar.Taper>0)
+        {
+            var u=Vector3.UnitX*bar.CutX;var v=Vector3.UnitY*bar.CutY;
+            var aa=a+rise+u+v;var bb=b+rise-u+v;var cc=c+rise-u-v;var dd=d+rise+u-v;
+            Quad(a,b,c,d,-Vector3.UnitZ);
+            Quad(aa,bb,cc,dd,Vector3.UnitZ);
+            Quad(a,b,bb,aa,Vector3.Normalize(new Vector3(0,-rise.Z,v.Y)));
+            Quad(c,d,dd,cc,Vector3.Normalize(new Vector3(0,rise.Z,v.Y)));
+            Quad(b,c,cc,bb,Vector3.Normalize(new Vector3(rise.Z,0,u.X)));
+            Quad(d,a,aa,dd,Vector3.Normalize(new Vector3(-rise.Z,0,u.X)));
+            return;
+        }
         Quad(a,b,c,d,-Vector3.UnitZ);
         Quad(a+rise,b+rise,c+rise,d+rise,Vector3.UnitZ);
         Quad(a,b,b+rise,a+rise,-Vector3.UnitY);

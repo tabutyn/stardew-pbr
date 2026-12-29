@@ -30,6 +30,7 @@ internal sealed class GateBody
     // the whole hinge span. Use the same timbers for captured and live art.
     internal static Timber[] Post(FenceCell cell)
     {
+        if(cell.Material is "323" or "324" or "298")return MaterialPost(cell);
         int x=cell.PostX,y=cell.PostY;
         // Native posts are one log. The dark grain around the end
         // is paint on the level cut, not a smaller piece on top.
@@ -75,6 +76,69 @@ internal sealed class GateBody
         return parts;
     }
 
+    // The game draws a gate on the span between two normal fence tiles.
+    // Those neighbours own the masonry piers, finials and hinge posts.
+    static Timber[] MaterialPost(FenceCell cell)
+    {
+        var parts=new List<Timber>();
+        int x=cell.PostX,y=cell.PostY;
+        void Piece(float left,float back,float right,float front,float low,float high,bool round=false,float taper=0)=>
+            parts.Add(new(cell.Owner,new(x+left,y+back,low),new(x+right,y+front,high),cell.Ink,Oval:round,Taper:taper));
+        void Ring(float r,float low,float high)=>Piece(-r,-r,r,r,low,high,true);
+        bool stone=cell.Material=="323",iron=cell.Material=="324";
+        if(stone)
+        {
+            Piece(-3,-3,3,3,0,12);
+            Piece(-3,-3,3,3,12,15,taper:1);
+        }
+        else if(iron)
+        {
+            Ring(1.5f,0,12);
+            Ring(1.25f,12,12.6f);
+            Ring(1.92f,12.6f,13.5f);
+            Ring(2,13.5f,14.5f);
+            Ring(1.92f,14.5f,15.4f);
+            Ring(1.25f,15.4f,16);
+        }
+        else Ring(3,0,15);
+
+        void Span(Links link,int dx,int dy)
+        {
+            if((cell.Links&link)==0)return;
+            void Rail(float a,float b,float wide,float low,float high,float taper=0)
+            {
+                float rx=dy==0?0:wide,ry=dx==0?0:wide;
+                Piece(Min(a*dx,b*dx)-rx,Min(a*dy,b*dy)-ry,
+                    Max(a*dx,b*dx)+rx,Max(a*dy,b*dy)+ry,low,high,taper:taper);
+            }
+            if(stone)
+            {
+                Rail(2,8,2,0,9);
+                Rail(2,8,2,9,12,1);
+            }
+            else if(iron)
+            {
+                Rail(1,8,1,2,3.5f);
+                Rail(1,8,1,10.5f,12);
+                Rail(3.5f,4.5f,.65f,3,11);
+                // Each half-diamond meets its neighbour on the tile seam.
+                for(int k=0;k<3;k++)
+                {
+                    Rail(5+k,6+k,.65f,6.5f-k,8-k);
+                    Rail(5+k,6+k,.65f,6+k,7.5f+k);
+                }
+            }
+            else
+            {
+                Rail(2,8,1,3,5);
+                Rail(2,8,1,8,11);
+            }
+        }
+        Span(Links.West,-1,0);Span(Links.East,1,0);
+        Span(Links.North,0,-1);Span(Links.South,0,1);
+        return parts.ToArray();
+    }
+
     static Timber[] Leaves(FenceCell cell,bool pairedStart,bool pairedEnd)
     {
         int x=cell.X,y=cell.Y;
@@ -96,7 +160,8 @@ internal sealed class GateBody
             int side=leaf==0 && first && !pairedStart?-1:1;
             int ax=x+side*14*dx,ay=y+side*14*dy;
             int bx=ax+(cell.Open?dy:-side*dx)*span,by=ay+(cell.Open?-dx:-side*dy)*span;
-            int rx=ax==bx?1:0,ry=ay==by?1:0;
+            int width=cell.Material=="323"?2:1;
+            int rx=ax==bx?width:0,ry=ay==by?width:0;
             parts[leaf*2]=new(cell.Owner,new(Min(ax,bx)-rx,Min(ay,by)-ry,8),
                 new(Max(ax,bx)+rx,Max(ay,by)+ry,11),cell.Ink);
             parts[leaf*2+1]=new(cell.Owner,new(bx-1,by-1,7),new(bx+1,by+1,12),0xffaeada7u);
@@ -145,6 +210,19 @@ internal sealed class GateBody
             best=distance;
             height=z;
             normal=front>=part.Hi.Z?Vector3.UnitZ:Vector3.UnitY;
+            if(part.Taper>0)
+            {
+                float dz=part.Hi.Z-part.Lo.Z;
+                float t=(front-part.Lo.Z)/(dz+part.CutY);
+                float side=Math.Min(x+.5f-part.Lo.X,part.Hi.X-x-.5f);
+                float tx=part.CutX>0?side/part.CutX:1;
+                if(Math.Min(t,tx)<1)
+                {
+                    height=part.Lo.Z+Math.Clamp(Math.Min(t,tx),0,1)*dz;
+                    normal=Vector3.Normalize(tx<t?new Vector3(x+.5f<part.Lo.X+part.CutX?-dz:dz,0,part.CutX)
+                        :new Vector3(0,dz,part.CutY));
+                }
+            }
             if(part.Oval && front<part.Hi.Z)
             {
                 var middle=(part.Lo+part.Hi)*.5f;
@@ -179,6 +257,16 @@ internal sealed class GateBody
                     if(!Slab(side,advance,0,float.PositiveInfinity,ref from,ref to))return false;
                 }
                 return true;
+            }
+            if(bar.Taper>0)
+            {
+                float dz=bar.Hi.Z-bar.Lo.Z;
+                var k=new Vector2(bar.CutX,bar.CutY)/dz;
+                float z=p.Z-bar.Lo.Z;
+                return Slab(p.X-k.X*z,ray.X-k.X*ray.Z,bar.Lo.X,float.PositiveInfinity,ref from,ref to) &&
+                    Slab(p.X+k.X*z,ray.X+k.X*ray.Z,float.NegativeInfinity,bar.Hi.X,ref from,ref to) &&
+                    Slab(p.Y-k.Y*z,ray.Y-k.Y*ray.Z,bar.Lo.Y,float.PositiveInfinity,ref from,ref to) &&
+                    Slab(p.Y+k.Y*z,ray.Y+k.Y*ray.Z,float.NegativeInfinity,bar.Hi.Y,ref from,ref to);
             }
             return bar.Bevel==0 ||
                 Slab(p.X+p.Y,ray.X+ray.Y,bar.Lo.X+bar.Lo.Y+bar.Bevel,bar.Hi.X+bar.Hi.Y-bar.Bevel,ref from,ref to) &&
@@ -219,6 +307,7 @@ internal sealed class GateBody
                 for(int y=top;y<bottom;y++)
                 for(int x=left;x<right;x++)
                 {
+                    if(p.Taper>0 && !p.ContainsAt(x-dx+.5f,y-dy+.5f,z))continue;
                     if((p.Bevel!=0 || p.Oval) && !p.Contains(x-dx+.5f,y-dy+.5f))continue;
                     int k=y*width+x;
                     mask[k]=Max(mask[k],.86f);

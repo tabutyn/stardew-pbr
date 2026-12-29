@@ -5,6 +5,18 @@ internal static class GateChecks
 {
     internal static void Run(Action<bool,string> check)
     {
+        GateBody Sample(string material,Links sides=Links.East)=>new(new(1,24,24,sides,false,false,0xffffffff,Material:material),false,false);
+        var masonry=Sample("323");
+        check(masonry.Parts.Any(t=>t.Taper>0) && masonry.Blocks(new(30,24,11),new(0,0,.5f)) &&
+            !masonry.Blocks(new(30,25.9f,11),new(0,0,.5f)) && masonry.Blocks(new(30,25.9f,7),new(0,0,.5f)),
+            "stone fence joins level masonry to a sloping cap and thicker end piers");
+        var metal=Sample("324");
+        check(metal.Parts.Count(t=>t.Oval)>=5 && metal.Blocks(new(28,20,7),new(0,8,0)) &&
+            !metal.Blocks(new(31.5f,20,7),new(0,8,0)) && metal.Blocks(new(31.5f,20,9),new(0,8,0)),
+            "iron grates leave the centers of the diamonds open below rounded knobs");
+        var hardwood=Sample("298");
+        check(hardwood.Parts[0].Oval && hardwood.Blocks(new(26.5f,20,8),new(0,8,0)) &&
+            !hardwood.Blocks(new(26.5f,26.5f,8),Vector3.UnitZ),"hardwood hinge and fence posts have wider round footprints");
         const int w=144,h=112;
         var scene=new Scene(new Frame(w,h,new byte[w*h*3],new int[w*h],
             new[]{new Sprite(Kind.Ground,0,0,w,h)},Array.Empty<Vector2>()));

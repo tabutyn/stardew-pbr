@@ -34,7 +34,7 @@ internal sealed partial class Capture
             "323"=>0xff878792u,"324"=>0xff937d71u,"298"=>0xff426098u,_=>0xff3a527fu
         };
         return new(id,left+8,top+9,links,gate,fence.gatePosition.Value==Fence.gateOpenedPosition,ink,
-            NativeWood:fence.ItemId=="322" && fence.health.Value>0);
+            NativeWood:fence.ItemId=="322" && fence.health.Value>0,Material:fence.health.Value>0?fence.ItemId:null);
     }
 
     // Read the actual placed entities before considering their draw calls.

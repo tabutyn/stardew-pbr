@@ -159,7 +159,7 @@ internal sealed class ObjectSheets
 
 [Flags]
 internal enum Links { None=0, West=1, East=2, North=4, South=8 }
-internal readonly record struct FenceCell(int Owner,int X,int Y,Links Links,bool Gate,bool Open,uint Ink,int ReturnLength=0,bool NativeWood=false,bool MapWood=false,int MapFrame=0)
+internal readonly record struct FenceCell(int Owner,int X,int Y,Links Links,bool Gate,bool Open,uint Ink,int ReturnLength=0,bool NativeWood=false,bool MapWood=false,int MapFrame=0,string? Material=null)
 {
     // The footprint sits four pixels south of the centre of the rails.
     // Preserve the regular 16px grid for finding neighbours. The painted
@@ -168,8 +168,16 @@ internal readonly record struct FenceCell(int Owner,int X,int Y,Links Links,bool
     public int PostY=>Y+(MapFrame switch {361 or 411=>1,386=>4,_=>0});
     public int SupportY=>PostY+4;
 }
-internal readonly record struct Timber(int Owner,Vector3 Lo,Vector3 Hi,uint Ink,int AtlasRow=-1,float Bevel=0,bool Oval=false)
+internal readonly record struct Timber(int Owner,Vector3 Lo,Vector3 Hi,uint Ink,int AtlasRow=-1,float Bevel=0,bool Oval=false,float Taper=0)
 {
+    // Inset across the short axis. Equal sides form a hipped pillar cap.
+    internal float CutX=>Hi.X-Lo.X<=Hi.Y-Lo.Y?Taper:0;
+    internal float CutY=>Hi.Y-Lo.Y<=Hi.X-Lo.X?Taper:0;
+    internal bool ContainsAt(float x,float y,float z)
+    {
+        float t=(z-Lo.Z)/(Hi.Z-Lo.Z);
+        return x>=Lo.X+CutX*t && x<Hi.X-CutX*t && y>=Lo.Y+CutY*t && y<Hi.Y-CutY*t;
+    }
     internal const int OvalSides=16;
     static readonly Vector2[] circle=Enumerable.Range(0,OvalSides).Select(i=>
     {
@@ -251,13 +259,13 @@ internal sealed class FenceGeometry
         {
             int x=cell.X,y=cell.Y;
             float z=land?.Support(cell.PostX,cell.SupportY)??0;
-            void Box(float ax,float ay,float bx,float by,float low,float high,uint ink,float bevel=0,bool oval=false)
+            void Box(float ax,float ay,float bx,float by,float low,float high,uint ink,float bevel=0,bool oval=false,float taper=0)
             {
                 var a=new Vector3(Math.Min(ax,bx),Math.Min(ay,by)+z,z+low);
                 var b=new Vector3(Math.Max(ax,bx),Math.Max(ay,by)+z,z+high);
                 int id=Parts.Count;
                 int row=cell.ReturnLength==0?-1:low switch { 0=>4, 14=>10, _=>18 };
-                Parts.Add(new(cell.Owner,a,b,ink,row,bevel,oval));
+                Parts.Add(new(cell.Owner,a,b,ink,row,bevel,oval,taper));
                 for(int v=Math.Max(0,(int)a.Y);v<Math.Min(h,b.Y);v++)
                 for(int u=Math.Max(0,(int)a.X);u<Math.Min(w,(int)b.X);u++)
                 {
@@ -275,7 +283,7 @@ internal sealed class FenceGeometry
                 Box(x-3,y,x+3,end,14,20,cell.Ink);
                 continue;
             }
-            void Add(in Timber part)=>Box(part.Lo.X,part.Lo.Y,part.Hi.X,part.Hi.Y,part.Lo.Z,part.Hi.Z,part.Ink,part.Bevel,part.Oval);
+            void Add(in Timber part)=>Box(part.Lo.X,part.Lo.Y,part.Hi.X,part.Hi.Y,part.Lo.Z,part.Hi.Z,part.Ink,part.Bevel,part.Oval,part.Taper);
             if(cell.Gate && cell.Links!=Links.None)
             {
                 int dx=(cell.Links&(Links.West|Links.East))!=0?16:0,dy=16-dx;
@@ -301,7 +309,7 @@ internal sealed class FenceGeometry
             Link(Links.North,0,-1);Link(Links.South,0,1);
             var body=new GateBody(cell with {Links=connected},false,false);
             foreach(var part in body.Parts)Add(part);
-            if(cell.NativeWood && !cell.Gate)wooden.Add(cell.Owner,(body,z));
+            if((cell.NativeWood || cell.Material is "323" or "324" or "298") && !cell.Gate)wooden.Add(cell.Owner,(body,z));
         }
     }
     public IEnumerable<int> Occupied=>columns.Keys;
@@ -312,6 +320,7 @@ internal sealed class FenceGeometry
             {
                 var p=Parts[index];
                 if(p.Owner!=except && z>=p.Lo.Z && z<p.Hi.Z &&
+                   (p.Taper==0 || p.ContainsAt(i%width+.5f,i/width+.5f,z)) &&
                    (p.Bevel==0 && !p.Oval || p.Contains(i%width+.5f,i/width+.5f)))return true;
             }
         return false;
