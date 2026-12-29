@@ -62,6 +62,7 @@ internal sealed record ReviewStartup(string Mode,string Slot)
             "town-west-height"=>(new Vector2(10,54),"west Town entrance"),
             "town-river-height" or "town-river-orbit"=>(new Vector2(88,8),"north Town river cliffs"),
             "town-east-orbit"=>(new Vector2(120,70),"east Town cliff"),
+            "town-bend-orbit"=>(new Vector2(63,54),"Town rock 324 bend"),
             "forest-steps-orbit"=>(new Vector2(98,99),"southern Forest steps"),
             "forest-orbit"=>(new Vector2(76,8),"Cindersap Forest"),
             "forest" or "forest-height"=>(new Vector2(69,2),"Cindersap Forest"),
@@ -72,11 +73,18 @@ internal sealed record ReviewStartup(string Mode,string Slot)
             "northwest"=>(new Vector2(7,10),"northwest corner"),
             _=>(new Vector2(39,10),"north cliff")
         };
-        bool orbit=view is "forest-orbit" or "forest-steps-orbit" or "town-east-orbit" or "town-river-orbit";
+        Point? focus=view switch
+        {
+            "town-east-orbit"=>new Point(2023,1294),
+            // Aim at the exposed side of the bend, clear of the tree on Front.
+            "town-bend-orbit"=>new Point(59*16+12,49*16+8),
+            _=>null
+        };
+        bool orbit=focus.HasValue || view is "forest-orbit" or "forest-steps-orbit" or "town-river-orbit";
         bool lit=orbit || view=="walkway";
         string destination=view switch
         {
-            "town-east-orbit" or "town-west-height" or "town-river-height" or "town-river-orbit"=>"Town",
+            "town-bend-orbit" or "town-east-orbit" or "town-west-height" or "town-river-height" or "town-river-orbit"=>"Town",
             "forest" or "forest-height" or "forest-orbit" or "forest-steps-orbit"=>"Forest",
             "backwoods" or "backwoods-height" or "backwoods-steps"=>"Backwoods",
             _=>"Farm"
@@ -163,7 +171,7 @@ internal sealed record ReviewStartup(string Mode,string Slot)
                     if(lit)
                     {
                         if(!live.CanStartOrbit || live.FocusScene(out _) is not {Frame.TerrainReview:false})return;
-                        if(orbit && !live.OpenLaunchOrbit(view=="town-east-orbit"?new Point(2023,1294):null))return;
+                        if(orbit && !live.OpenLaunchOrbit(focus))return;
                         log.Log($"Terrain Review ready at the {place} in lit{(orbit?" orbit":"")} view.",LogLevel.Info);
                         Finish();
                         return;
