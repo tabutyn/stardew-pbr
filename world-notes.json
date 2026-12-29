@@ -8603,9 +8603,10 @@
     "ModelY": -5,
     "ModelZ": 7.5,
     "UpdatedUtc": "2026-12-28T21:02:12.569663Z",
-    "Resolved": false,
-    "Resolution": "",
-    "ResolutionCommit": ""
+    "Resolved": true,
+    "Resolution": "Use a flat masonry face, angled coping, thicker stone piers and a gate leaf reaching the front edge.",
+    "ResolutionCommit": "bd12c030bbf53a5c29107b702918e786b19eea2b",
+    "ResolvedUtc": "2026-12-29T05:31:13Z"
   },
   {
     "Id": "58cfae22c8cf46ea9002d546bbd60238",
@@ -8622,9 +8623,10 @@
     "ModelY": -5,
     "ModelZ": 8.5,
     "UpdatedUtc": "2026-12-28T21:02:40.077406Z",
-    "Resolved": false,
-    "Resolution": "",
-    "ResolutionCommit": ""
+    "Resolved": true,
+    "Resolution": "Use a flat masonry face, angled coping, thicker stone piers and a gate leaf reaching the front edge.",
+    "ResolutionCommit": "bd12c030bbf53a5c29107b702918e786b19eea2b",
+    "ResolvedUtc": "2026-12-29T05:31:13Z"
   },
   {
     "Id": "c29732908b544308bec0d520aed8ca2d",
@@ -8641,9 +8643,10 @@
     "ModelY": -5,
     "ModelZ": 12.5,
     "UpdatedUtc": "2026-12-28T21:03:02.643921Z",
-    "Resolved": false,
-    "Resolution": "",
-    "ResolutionCommit": ""
+    "Resolved": true,
+    "Resolution": "Round iron posts carry ball finials and frame the gate. Vertical bars and open centered diamonds join adjacent panels.",
+    "ResolutionCommit": "bd12c030bbf53a5c29107b702918e786b19eea2b",
+    "ResolvedUtc": "2026-12-29T05:31:13Z"
   },
   {
     "Id": "f50626d35bb14f02bd12a6a76028c2b0",
@@ -8660,9 +8663,10 @@
     "ModelY": -10.5,
     "ModelZ": 15,
     "UpdatedUtc": "2026-12-28T21:03:18.494703Z",
-    "Resolved": false,
-    "Resolution": "",
-    "ResolutionCommit": ""
+    "Resolved": true,
+    "Resolution": "Round iron posts carry ball finials and frame the gate. Vertical bars and open centered diamonds join adjacent panels.",
+    "ResolutionCommit": "bd12c030bbf53a5c29107b702918e786b19eea2b",
+    "ResolvedUtc": "2026-12-29T05:31:13Z"
   },
   {
     "Id": "c96c6a1e68984fb79adde357f7d10523",
@@ -8679,9 +8683,10 @@
     "ModelY": -5,
     "ModelZ": 9.457497,
     "UpdatedUtc": "2026-12-28T21:03:36.027949Z",
-    "Resolved": false,
-    "Resolution": "",
-    "ResolutionCommit": ""
+    "Resolved": true,
+    "Resolution": "Round iron posts carry ball finials and frame the gate. Vertical bars and open centered diamonds join adjacent panels.",
+    "ResolutionCommit": "bd12c030bbf53a5c29107b702918e786b19eea2b",
+    "ResolvedUtc": "2026-12-29T05:31:13Z"
   },
   {
     "Id": "89c7d79154bf416cb1852999e4b9ab14",
@@ -8698,9 +8703,10 @@
     "ModelY": -5,
     "ModelZ": 12.5,
     "UpdatedUtc": "2026-12-28T21:03:57.028704Z",
-    "Resolved": false,
-    "Resolution": "",
-    "ResolutionCommit": ""
+    "Resolved": true,
+    "Resolution": "Turn the hardwood posts into larger cylinders on both fence and hinge tiles.",
+    "ResolutionCommit": "bd12c030bbf53a5c29107b702918e786b19eea2b",
+    "ResolvedUtc": "2026-12-29T05:31:13Z"
   },
   {
     "Id": "7145b1976f8949baa3b6e1799ebeab90",
@@ -8717,9 +8723,10 @@
     "ModelY": -5,
     "ModelZ": 2.5,
     "UpdatedUtc": "2026-12-28T21:04:12.295575Z",
-    "Resolved": false,
-    "Resolution": "",
-    "ResolutionCommit": ""
+    "Resolved": true,
+    "Resolution": "Turn the hardwood posts into larger cylinders on both fence and hinge tiles.",
+    "ResolutionCommit": "bd12c030bbf53a5c29107b702918e786b19eea2b",
+    "ResolvedUtc": "2026-12-29T05:31:13Z"
   },
   {
     "Id": "0e18f543c6d9453bb3818060747fe80a",
