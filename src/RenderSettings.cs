@@ -5,7 +5,7 @@ namespace StardewPBR;
 internal enum RenderFeature { Aperture, Geometry, SoftShadows, Fish }
 
 // Publish one immutable snapshot to the game and its render workers.
-// Persist preferences only. Disabling geometry temporarily masks soft shadows.
+// Persist preferences only. Disabling geometry temporarily masks effects that require 3D.
 internal sealed record RenderSettings
 {
     internal static volatile RenderSettings Current=new();
@@ -14,12 +14,13 @@ internal sealed record RenderSettings
     public bool SoftShadows {get;init;}=true;
     public bool VisibleFish {get;init;}=true;
 
-    internal bool Available(RenderFeature feature)=>feature!=RenderFeature.SoftShadows || Geometry3D;
+    internal bool Available(RenderFeature feature)=>Geometry3D ||
+        feature is not (RenderFeature.SoftShadows or RenderFeature.Fish);
     internal bool On(RenderFeature feature)=>feature switch {
         RenderFeature.Aperture=>ApertureCamera,
         RenderFeature.Geometry=>Geometry3D,
         RenderFeature.SoftShadows=>Geometry3D && SoftShadows,
-        RenderFeature.Fish=>VisibleFish,
+        RenderFeature.Fish=>Geometry3D && VisibleFish,
         _=>throw new ArgumentOutOfRangeException(nameof(feature))};
 
     internal RenderSettings Set(RenderFeature feature,bool value)

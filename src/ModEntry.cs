@@ -43,7 +43,8 @@ public sealed class ModEntry : Mod
             return;
         }
         var config=helper.ReadConfig<WorldNotesConfig>();
-        var panel=new RenderPanel(helper,Monitor,config.UnderwaterFish);
+        var inputHarmony=new Harmony(ModManifest.UniqueID);
+        var panel=new RenderPanel(helper,Monitor,config.UnderwaterFish,inputHarmony);
         if(Environment.GetEnvironmentVariable("PBR_LAUNCH_NOTES") is string notes &&
             Path.IsPathFullyQualified(notes))config.NotesFile=notes;
         if(Environment.GetEnvironmentVariable("PBR_LAUNCH_TERRAIN_EDITS") is string terrainEdits &&
@@ -90,7 +91,6 @@ public sealed class ModEntry : Mod
         live.ReviewNotePosition=review.NotePosition;
         live.ReviewApprove=review.Approve;
         live.ReviewEditing=()=>review.Editing;
-        var inputHarmony=new Harmony(ModManifest.UniqueID);
         OrbitToolInput.Hook(inputHarmony,Monitor);
         TerrainReviewInput.Hook(inputHarmony,live);
         aperture = new Aperture(helper,Monitor,live,panel);

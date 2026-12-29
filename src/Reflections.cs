@@ -13,7 +13,7 @@ internal sealed class Reflections
     volatile Swimmer[] school=Array.Empty<Swimmer>();
     internal Swimmer[] Fish
     {
-        get=>RenderSettings.Current.VisibleFish?school:Array.Empty<Swimmer>();
+        get=>RenderSettings.Current.On(RenderFeature.Fish)?school:Array.Empty<Swimmer>();
         set=>school=value;
     }
     internal int FishTime=-1,FishAssets;
@@ -265,7 +265,7 @@ internal sealed class Reflections
         Vector3[] shine,Vector3[] glints,ref Vector3 factor,ref Vector3 emission,bool snapshot=false,FishLayer? fish=null)
     {
         Prepare(i,seconds,sky,ambient,direct,torches,shine,glints,snapshot)
-            .Apply(null,exposure,ref factor,ref emission,fish);
+            .Apply(null,exposure,ref factor,ref emission,fish,i);
     }
 
     // Keep the displacement, static reflection and incident light together
@@ -274,7 +274,7 @@ internal sealed class Reflections
     internal readonly record struct Sample(int Mirror,Vector3 Tint,Vector3 Still,Vector3 Sun,
         Vector3 Incident,float Mix,float ActorMix,float Crest,float Coverage,Vector3 WaterShare)
     {
-        public void Apply(Dictionary<int,ActorSample>? moving,float exposure,ref Vector3 factor,ref Vector3 emission,FishLayer? fish=null)
+        public void Apply(Dictionary<int,ActorSample>? moving,float exposure,ref Vector3 factor,ref Vector3 emission,FishLayer? fish=null,int receiver=-1)
         {
             float mix=Mix;
             Vector3 color;
@@ -288,7 +288,9 @@ internal sealed class Reflections
             // Use the premultiplied water's share of each original
             // channel. The stone beneath the wash keeps its own lighting.
             factor*=Vector3.One+WaterShare*(Tint*(1-mix)-Vector3.One);
-            if(fish!=null && Mirror>=0 && fish.Read(Mirror,out var below))
+            // Only the reflected ray samples a displaced neighbour. Using
+            // it for the body would skip and duplicate rows as waves move.
+            if(fish!=null && Mirror>=0 && fish.Read(receiver,out var below))
             {
                 factor*=below.Transmission;
                 emission+=below.Color*(1-mix);

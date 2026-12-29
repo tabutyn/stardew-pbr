@@ -19,15 +19,17 @@ internal static unsafe class CompositeChecks
         var hard=set.Set(RenderFeature.SoftShadows,false);
         check(hard.Point(center,0)==center && hard.Samples==1 && hard.Geometry3D,
             "hard shadows use one full-strength source at the center");
-        foreach(var choice in new[]{set,hard})
+        foreach(var choice in new[]{set,hard,set with {VisibleFish=false},hard with {VisibleFish=false}})
         {
             var flat=choice.Set(RenderFeature.Geometry,false);
             check(!flat.Available(RenderFeature.SoftShadows) && !flat.On(RenderFeature.SoftShadows) &&
                 flat.Samples==1 && flat.Set(RenderFeature.SoftShadows,!choice.SoftShadows)==flat &&
-                flat.ApertureCamera && flat.VisibleFish && flat.Set(RenderFeature.Geometry,true)==choice,
-                $"flat mode blocks shadow edits and restores soft shadows {choice.SoftShadows}");
+                !flat.Available(RenderFeature.Fish) && !flat.On(RenderFeature.Fish) &&
+                flat.Set(RenderFeature.Fish,!choice.VisibleFish)==flat &&
+                flat.ApertureCamera && flat.Set(RenderFeature.Geometry,true)==choice,
+                $"flat mode locks both switches and restores shadows {choice.SoftShadows} and fish {choice.VisibleFish}");
         }
-        var saved=hard.Set(RenderFeature.Geometry,false).Set(RenderFeature.Aperture,false).Set(RenderFeature.Fish,false);
+        var saved=hard.Set(RenderFeature.Fish,false).Set(RenderFeature.Geometry,false).Set(RenderFeature.Aperture,false);
         var json=System.Text.Json.JsonSerializer.Serialize(saved);
         check(System.Text.Json.JsonSerializer.Deserialize<RenderSettings>(json)==saved &&
             !saved.ApertureCamera && !saved.VisibleFish && !json.Contains("Radius") && !json.Contains("Count"),
