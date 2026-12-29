@@ -62,12 +62,13 @@ internal sealed partial class Capture
                     else if(wallpaper.Match(sheet.ImageSource,x,y,u,v) is { } span)
                         role=TerrainSprite.Room(y,span.Top,span.Bottom);
                 }
-                // Ordinary floor detail already exists in the underlay.
+                // Keep native floor art below rock cutouts, even when a
+                // stair or floor is only a few pixels wide in this tile.
                 // The static foreground also supplies its true alpha on
                 // assembled maps, even when it has no terrain role.
                 bool cover=(town || forest) && drawn is not AnimatedTile && TerrainSpriteMap.Foreground(name);
                 Func<int,int,uint>? ink=null;
-                if((cover || role!=TerrainRole.Ground || TidalArt.NeedsInk(source,shoreReview,info.Family,id)) &&
+                if((cover || (town || forest) && name=="Back" || role!=TerrainRole.Ground || TidalArt.NeedsInk(source,shoreReview,info.Family,id)) &&
                     !stamps.TryGetValue((sheet,id),out ink))
                 {
                     if(!atlases.TryGetValue(sheet,out var atlas))

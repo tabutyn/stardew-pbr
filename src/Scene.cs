@@ -746,7 +746,7 @@ internal sealed class Scene
             bool rock=Terrain is { } land && land.Edited(i) && land.IsFace(i) &&
                 (Ground[i] || Proxies[visible].Form is Form.Cliff or Form.Plateau ||
                     Frame.Sprites[visible].Kind is Kind.Ground or Kind.Wood or Kind.Paving);
-            if(!floor && !rock)return face;
+            if(!floor && !rock && Terrain?.LayerAt(x,y,out _)!=true)return face;
         }
         else if(visible!=owner)return face;
         if(Vector3.Dot(SurfaceNormal[i],face)<.995f)return face;

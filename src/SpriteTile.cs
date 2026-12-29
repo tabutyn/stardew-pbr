@@ -129,7 +129,7 @@ internal sealed partial class SpriteTile
         if(Front)Contacts=new(this);
     }
 
-    static Piece Bake(BankCell[] samples,int origin,int stride,int left,int right,bool retain=false)
+    static Piece Bake(BankCell[] samples,int origin,int stride,int left,int right,bool retain=false,ulong[]? mask=null)
     {
         var builder=new MeshBuilder();
         var faces=new List<Panel>();
@@ -137,6 +137,8 @@ internal sealed partial class SpriteTile
         // Only merge affine cells. The same samples are retained for picking.
         Span<bool> covered=stackalloc bool[256];
         covered.Clear();
+        if(mask!=null)
+            for(int i=0;i<256;i++)covered[i]=(mask[i/64]&(1UL<<(i%64)))==0;
         for(int y=0;y<16;y++)
         for(int x=left;x<right;x++)
         {

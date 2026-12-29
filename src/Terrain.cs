@@ -1639,7 +1639,18 @@ internal sealed partial class Terrain
                 for(int row=Math.Max(0,edge-1);row<=Math.Min(edge,h-1);row++)
                     s.OpenTerrainBelow(row*w+x,bottom);
             }
-            if((Edited(i) || Landscape!=null && !Bank(i) && distance[i]==0 && !Plank(i) &&
+            if(Landscape!=null && (s.Ground[i] || s.Proxies[s.Frame.Owner[i]].Form is Form.Cliff or Form.Plateau)
+                && LayerAt(x,y,out var layer))
+            {
+                s.Height[i]=Height(i);
+                s.Ground[i]=!IsFace(i);
+                var n=IsFace(i)?FaceNormal(i):IsRamp(i)?RampNormal(i):HasCorners(i)?Corners(i).Normal:Vector3.UnitZ;
+                int pixel=LayerPixel(x,y);
+                s.SurfaceNormal[i]=n;
+                s.Normal[i]=layer.Relief(pixel,n);
+                s.Materials[i]=Scene.ReviewMaterial(layer.MaterialKind(IsRamp(i)),layer.Color(pixel));
+            }
+            else if((Edited(i) || Landscape!=null && !Bank(i) && distance[i]==0 && !Plank(i) &&
                 (kind==Kind.Ridge || IsFace(i) || s.Proxies[s.Frame.Owner[i]].Form is Form.Cliff or Form.Plateau)) && (s.Ground[i] || s.Proxies[s.Frame.Owner[i]].Form is Form.Cliff or Form.Plateau))
             {
                 s.Height[i]=Height(i);

@@ -296,8 +296,12 @@ internal sealed partial class Survey
                     }
                     bool sign=(uint)id<scene.Proxies.Length && scene.Proxies[id].Art.Design==Design.MapMarket &&
                         ModelLights.JojaPanel(point.X-scene.Proxies[id].Art.X,point.Y-point.Z-scene.Proxies[id].Art.Y);
+                    float rough=metal?.24f+light.Roughness:.9f;
+                    if(id==-1 && face.Y+face.Z>.001f && scene.Terrain is {Landscape:not null} land &&
+                        land.LayerMaterial((int)Floor(point.X),(int)Floor(point.Y-point.Z),out var surface))
+                        rough=surface.Rough+light.Roughness;
                     target.Data[i]=new(new(point,id<=-3?3:1),new(normal,metal?.86f*light.Metal:0),
-                        new(calibration.Normal(face),metal?.24f+light.Roughness:.9f),new(rgb,sign?id:-1),new(glow,0),default);
+                        new(calibration.Normal(face),rough),new(rgb,sign?id:-1),new(glow,0),default);
                 }
             });
             if(scene.Frame.World.ReviewBasin!=null && scene.Water!=null)ReflectChannel(actors,light);
@@ -615,7 +619,8 @@ internal sealed partial class Survey
         if(!metal && !underDeck && sheet==null && timber.Ink==0 && (uint)x<w && (uint)y<h)
         {
             int i=y*w+x;
-            if(id==scene.Frame.Owner[i] || id==-1 && scene.Ground[i])value=scene.Materials[i];
+            if(id==-1 && scene.Terrain?.LayerMaterial(x,y,out var surface)==true)value=surface;
+            else if(id==scene.Frame.Owner[i] || id==-1 && scene.Ground[i])value=scene.Materials[i];
         }
         if(MachinePaint.Matte(id>=0?scene.Frame.Sprites[id].Design:sheet?.Prop?.Design??Design.None))
             value=new(0,.97f);
@@ -1419,7 +1424,8 @@ internal sealed partial class Survey
                     // A horizontal shelf here would cover upstream rock
                     // and open water in the original view.
                     Vector3 n=Vector3.Normalize(new Vector3(0,1,-1));
-                    Quad(b,c,e,d,b.Z+c.Z>d.Z+e.Z?n:-n,unpainted:cave || fittedReturn);
+                    Quad(b,c,e,d,b.Z+c.Z>d.Z+e.Z?n:-n,unpainted:cave || fittedReturn,
+                        rockSide:land.SplitAt(x,y) || land.SplitAt(x,y-1));
                     continue;
                 }
                 var f=new Vector3(d.X,d.Y,b.Z);
@@ -1503,7 +1509,7 @@ internal sealed partial class Survey
                 Quad(new(x,y,top),new(x+1,y,top),new(x+1,toe,bottom),new(x,toe,bottom),n);
             }
             else Quad(new(x,y+low,low),new(x+1,y+low,low),new(x+1,y+high,high),new(x,y+high,high),
-                new(0,-.7071068f,.7071068f));
+                new(0,-.7071068f,.7071068f),rockSide:land.SplitAt(x,y) || land.SplitAt(x,y-1));
         }
     }
 
@@ -2107,6 +2113,17 @@ internal sealed partial class Survey
                         bool belowWetCliff=terrainSample && normal.Z>.7f && height<0 &&
                             scene.Terrain is { } shoreLand && (shoreLand.WetCliffRock(sample) || shoreLand.Plank(sample)) &&
                             height<=shoreLand.WaterLevel(sx,sy)+Rings.Tide;
+                        // Keep the original tint and shadows at the game angle.
+                        // In orbit a cut surface samples its own sheet. Exposed
+                        // joins use rock, never a tread below the wall.
+                        uint layerInk=0;
+                        if(!artAngle && terrainSample && !underDeck && !wave && !exposedStone &&
+                            normal.Y+normal.Z>.001f && scene.Terrain is {Landscape:not null} layerLand &&
+                            layerLand.SplitAt(sx,sy) && layerLand.LayerAt(sx,sy,out var layer))
+                        {
+                            uint srcInk=layer.Color(layerLand.LayerPixel(sx,sy));
+                            if(srcInk>>24==255)layerInk=srcInk;
+                        }
                         uint ink=portalPart!=PortalPart.None?PortalInk(p,normal):
                             buildingPaint && !OrbitArt.HasBuildingPaint(scene,owner,p,normal,foundation)
                             ?OrbitArt.UnpaintedBuilding:
@@ -2119,7 +2136,7 @@ internal sealed partial class Survey
                                 ?OrbitArt.Rgb(scene.Frame,sy*w+sx):timber.Sample(scene.Frame.World.RailPaint,p,normal):
                             belowWetCliff?OrbitArt.River(scene,sx,sy,scene.Terrain!.WaterLevel(sx,sy)):
                             underDeck?OrbitArt.River(scene,sx,sy,height):
-                            exposedStone || hiddenCooling?rockInk:
+                            exposedStone || hiddenCooling?rockInk:layerInk!=0?layerInk:
                             shoreRock && (!terrainSample || scene.Terrain?.NativeRiser(sample)!=true)?stonePaint![((int)Floor(p.X+p.Y)&15)+16*((int)Floor(8-p.Z)&31)]:
                             machine!=null?machine.Sample(p-machineOrigin,normal,out metal):
                             sheet?.Prop?.LidPaint is { } lidPaint?lidPaint.Sample(p-machineOrigin,normal):

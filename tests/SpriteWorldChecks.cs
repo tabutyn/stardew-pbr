@@ -82,11 +82,108 @@ internal static class SpriteWorldChecks
             assets.Any(m=>ReferenceEquals(m.Model,SpriteTile.Get(new(Rock,175)).Model)),
             "dry Back tiles retain a reusable floor mesh");
         Projection(scene,check);
+        IndependentLayers(check);
         RigidTerraces(check);
         Returns(check);
         WholeLibrary(check);
         TrailBend(check);
         RockJoins(check);
+    }
+
+    static void IndependentLayers(Action<bool,string> check)
+    {
+        const uint ridge=0xff173f93,wall=0xff1d7731,tread=0xffbd6644;
+        // Two repeated timber flights. Their right borders use the same
+        // two rock layers over matching Back treads. No Town coordinates.
+        const int width=18,height=14;
+        var b=new TerrainSpriteMap.Builder(width,height,true);
+        for(int x=0;x<width;x++)
+        {
+            int u=x%9;
+            for(int y=0;y<height;y++)
+            {
+                if(u is 3 or 4 && y is 4 or 8)
+                    b.Add(x,y,new(Wood,"Back",(y==4?736:752)+u-3,TerrainRole.Ground),1,sample:(_,_)=>tread);
+                else if(u>=3 && u<=5 && y is >=5 and <=7)
+                    b.Add(x,y,new(Rock,"Back",338,TerrainRole.Ground),sample:(_,_)=>tread);
+                else b.Add(x,y,new(Rock,"Back",175,TerrainRole.Ground),sample:(_,_)=>0xff327041);
+            }
+            if(u is 3 or 4)continue;
+            for(int r=0;r<4;r++)
+            {
+                if(u==5 && r==1)
+                {
+                    b.Add(x,6,new(Rock,"Buildings",492,TerrainRole.Wall),sample:(a,_)=>a<4?0u:wall);
+                    b.Add(x,6,new(Rock,"Front",491,TerrainRole.Wall),sample:(a,_)=>a<7?0u:a==7?0x7f000000:ridge);
+                }
+                else b.Add(x,5+r,new(Rock,"Buildings",468+25*r,TerrainRole.Ground));
+            }
+        }
+        var map=b.Finish();
+        var land=map.Landscape!;
+        var cut=land.Layers(5,6)!;
+        var again=land.Layers(14,6)!;
+        check(land.Flights.Length==2 && cut.Parts.Length==3 &&
+            cut.At(0).Layer.Source.Layer=="Back" && cut.At(7).Layer.Source.Layer=="Buildings" &&
+            cut.At(8).Layer.Source.Layer=="Front" && cut.At(0).Stair,
+            "layered terrain resolves a three-deep stack by opacity and flight membership");
+        var frame=Slice(map,0,0,width,height);
+        var scene=new Scene(frame);
+        var terrain=scene.Terrain!;
+        var models=scene.World.Landscape.Value;
+        check(cut.Parts.All(part=>models.Any(m=>m.Model==part.Mesh.Model) &&
+            again.Parts.Any(s=>s.Layer.Source==part.Layer.Source && s.Mesh==part.Mesh)) &&
+            cut.Parts.Select(s=>s.Mesh).Distinct().Count()==3,
+            "each terrain surface reaches the GPU with a separate cached cut shared across placements");
+        bool match=true,partition=true;
+        for(int v=0;v<16;v++)
+        for(int u=0;u<16;u++)
+        {
+            int x=5*16+u,y=6*16+v,i=y*scene.W+x;
+            var owner=cut.At(v*16+u);
+            uint expected=u<4?tread:u<8?wall:ridge;
+            int hits=0;
+            foreach(var part in cut.Parts)
+            foreach(var panel in part.Mesh.Panels)
+                if(panel.A.X<=u && panel.B.X>u && panel.A.Y-panel.A.Z<=v+.01f && panel.D.Y-panel.D.Z>v+.01f)
+                {
+                    hits++;
+                    partition&=owner.Layer.Source==part.Layer.Source;
+                }
+            partition&=hits==1;
+            match&=terrain.LayerAt(x,y,out var layer) && layer.Color(v*16+u)==expected &&
+                terrain.IsRamp(i)==(u<4) && scene.Materials[i]==Scene.ReviewMaterial(u<4?Kind.Wood:Kind.Rock,expected) &&
+                (u>=4 || Math.Abs(terrain.Height(i)-terrain.Height(y*scene.W+4*16))<.001f);
+        }
+        check(partition,"terrain cut triangles leave no gaps or double-covered samples on the source grid");
+        check(match,"stair and wall fragments use their own heights, original frame and material");
+        check(land.DescribePixel(81,103).Contains("Back #338") &&
+            land.DescribePixel(85,103).Contains("Buildings #492") &&
+            land.DescribePixel(90,103).Contains("Front #491"),
+            "the terrain inspector follows the exposed surface within a tile");
+        // Blank composite art makes any accidental sampling of the flattened
+        // game image visible. Use an off-axis lens and the center of each cut.
+        var ground=Survey.Prepare(scene);
+        uint Sample(int x)
+        {
+            const int y=103,size=33;
+            float z=terrain.Height(y*scene.W+x);
+            var image=new uint[size*size];
+            var lens=new OrbitLens(size,size,new(x+.5f,y+.5f+z,z),new Vector2(size*.5f),3);
+            var survey=new Survey(scene.W,scene.H,new(3,scene.Frame.Reconstruction.Pitch),false,
+                image,null,lens,ground,calibration:scene.Frame.Reconstruction,channel:DisplayMode.Original);
+            survey.Draw(scene);
+            return image[size*size/2];
+        }
+        var colors=new[]{Sample(81),Sample(85),Sample(90)};
+        check(colors.SequenceEqual(new[]{tread,wall,ridge}),
+            $"orbit samples each terrain layer's own paint ({string.Join(",",colors.Select(c=>c.ToString("X8")))})");
+        var crop=Slice(map,4,4,3,6);
+        var partial=new Scene(crop);
+        check(Enumerable.Range(0,crop.Owner.Length).All(i=>Math.Abs(partial.Height[i]-
+            scene.Height[(i/crop.Width+64)*frame.Width+i%crop.Width+64])<.001f),
+            "reframing a layered staircase preserves the height of every exposed layer");
+        Projection(scene,check);
     }
 
     static void RigidTerraces(Action<bool,string> check)
@@ -458,20 +555,32 @@ internal static class SpriteWorldChecks
         string name=forest?"Forest":"Town";
         var b=new TerrainSpriteMap.Builder(forest?120:130,forest?120:110,true,forest);
         int count=0;
+        var sheets=new Dictionary<string,int>();
+        var masks=new Dictionary<(string,int),byte[]>();
+        string file=Path.Combine(path,"masks.tsv");
+        if(File.Exists(file))
+            foreach(var row in File.ReadLines(file))
+            {
+                var columns=row.Split(' ');
+                masks[(columns[0],int.Parse(columns[1]))]=Convert.FromHexString(columns[2]);
+            }
         foreach(string line in File.ReadLines(Path.Combine(path,"tiles.txt")))
         {
             var f=line.Split(' ');
             if(f[0]=="Paths")continue;
             int x=int.Parse(f[1]),y=int.Parse(f[2]),id=int.Parse(f[4]);
             string family=ShoreCatalog.Family(f[3]);
-            b.Add(x,y,new(family,f[0],id,TerrainSprite.Classify(name,family,int.Parse(f[5]),f[0],x,y,id)),animated:f[6]=="1");
+            sheets.TryAdd(f[3],sheets.Count);
+            masks.TryGetValue((f[3],id),out var mask);
+            b.Add(x,y,new(family,f[0],id,TerrainSprite.Classify(name,family,int.Parse(f[5]),f[0],x,y,id)),
+                sheets[f[3]],animated:f[6]=="1",sample:mask==null?null:(u,v)=>(uint)mask[v*16+u]<<24);
             count++;
         }
         var map=b.Finish();
         var land=map.Landscape!;
         var report=land.Inventory.ToArray();
         Console.WriteLine(string.Join(" ",report.GroupBy(r=>r.Function).Select(g=>$"{g.Key}={g.Sum(r=>r.Count)}")));
-        Console.WriteLine($"{land.RegionCount} fields, {land.Flights.Length} flights");
+        Console.WriteLine($"{land.RegionCount} fields, {land.Flights.Length} flights, {land.SplitTiles} layered tiles");
         File.WriteAllLines(Path.Combine(path,"usage.tsv"),report.Select(r=>$"{r.Sprite.Family}\t{r.Sprite.Id}\t{r.Sprite.Layer}\t{r.Sprite.Role}\t{r.Function}\t{r.Count}"));
         File.WriteAllLines(Path.Combine(path,"seats.tsv"),Enumerable.Range(0,land.Width*land.Height).Select(i=> {
             int x=i%land.Width,y=i/land.Width;
@@ -527,6 +636,20 @@ internal static class SpriteWorldChecks
                 land.At(129,71).Z==rise && land.At(125,98).Z==rise,
                 "Town seven terrace anchors retain the river path, west entrance and raised east shelves");
             check(land.Flights.Length==4,"Town pairs both stone and both timber flights");
+            if(masks.Count>0)
+            {
+                var westStair=land.Layers(19,46)!;
+                int exposed=0,wrong=0;
+                for(int p=0;p<256;p++)
+                {
+                    var part=westStair.At(p);
+                    if(part.Layer.Source.Id!=737)continue;
+                    int row=(46*16+p/16)*land.Width*16;
+                    exposed++;
+                    if(!part.Stair || Math.Abs(heights[row+19*16+p%16]-heights[row+20*16])>.001f)wrong++;
+                }
+                check(exposed>=56 && wrong==0,$"Town 737 follows adjacent step at {exposed} exposed samples, {wrong} wrong heights");
+            }
         }
         int locked=0,flexed=0;
         bool anchored=true;
@@ -562,6 +685,28 @@ internal static class SpriteWorldChecks
                 Enumerable.Range(15*16,28*16).All(v=>Z(0,v)<=Z(0,v-1) &&
                     Z(0,v-1)-Z(0,v)<1 && Z(0,v)==Z(3,v) && Z(24,v)==rise),
                 "Town west return descends continuously to the west entrance while the central terrace stays level");
+        }
+        if(masks.Count>0)
+        {
+            int exposed=0,wrong=0;
+            foreach(var flight in land.Flights)
+            {
+                for(int v=flight.Top;v<flight.Bottom;v++)
+                foreach(int x in new[]{flight.X/16-1,flight.X/16+2})
+                {
+                    var tile=land.Layers(x,v/16);
+                    if(tile==null)continue;
+                    for(int u=0;u<16;u++)
+                    {
+                        var part=tile.At(v%16*16+u);
+                        if(part.Layer.Tile.Kind!=ReliefKind.Flight)continue;
+                        exposed++;
+                        int row=v*land.Width*16;
+                        if(!part.Stair || Math.Abs(heights[row+x*16+u]-heights[row+flight.X])>.001f)wrong++;
+                    }
+                }
+            }
+            check(exposed>0 && wrong==0,$"{name} {exposed} exposed flank tread pixels, {wrong} height disagreements");
         }
         int returns=0,steps=0;
         for(int y=0;y<land.Height;y++)
@@ -622,8 +767,8 @@ internal static class SpriteWorldChecks
                 fits&=left.B==cell.A && left.C==cell.D;
             }
         }
-        check(fits && closed>0 && previous-closed==land.Conflicts.Length,
-            $"{name} closed {closed} of {previous} stepped rock borders with {land.Connections} end pieces, no wider joint or fold");
+        check(fits && closed>0 && previous-closed==land.Conflicts.Length+land.HiddenSteps,
+            $"{name} closed {closed} of {previous} stepped rock borders with {land.Connections} end pieces, {land.HiddenSteps} behind foreground, no wider joint or fold");
         File.WriteAllLines(Path.Combine(path,"joints.tsv"),land.Conflicts.ToArray().Select(c=>{
             var a=land.At(c.X,c.Y);
             var b=land.At(c.X+(c.South?0:1),c.Y+(c.South?1:0));
@@ -636,8 +781,11 @@ internal static class SpriteWorldChecks
             var a=land.At(x,my);
             var b=land.At(x+1,my);
             float gap=0;
+            int covered=map.BorderCover(my*land.Width+x,land.Source(x,my)?.Source).East |
+                map.BorderCover(my*land.Width+x+1,land.Source(x+1,my)?.Source).West;
             for(int v=0;v<16;v++)
             {
+                if((covered&(1<<v))!=0)continue;
                 var p=a.Cell(15,v);
                 var q=b.Cell(0,v);
                 gap=Math.Max(gap,Math.Max(Math.Abs(p.B+a.Z-q.A-b.Z),Math.Abs(p.C+a.Z-q.D-b.Z)));
@@ -647,7 +795,7 @@ internal static class SpriteWorldChecks
         float west=Gap(mx-1),east=Gap(mx);
         check(bend.Asset!.Key==new SpriteKey(Rock,324) && west==0 && east==0 &&
             !land.Conflicts.ToArray().Any(c=>c.X==mx && c.Y==my || c.South && c.X==mx && c.Y==my-1),
-            $"{name} 324 maximum border steps west {west}, east {east} across all 17 vertices per side");
+            $"{name} 324 maximum border steps west {west}, east {east} across exposed segments on both sides");
         foreach(var f in land.Flights)
         {
             var pitch=Reconstruction.Game.ZScale*f.Rise;
