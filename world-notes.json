@@ -10609,11 +10609,11 @@
     },
     "UpdatedUtc": "2026-12-29T15:55:45.3748471Z",
     "Resolved": true,
-    "Resolution": "Forest now places the same outdoor rock 324 mesh as Town. The upper and lower contacts agree exactly at the farm trail bend. An 8-unit step remains on the east side.",
-    "ResolutionCommit": "3b9d23ffe50f6efbac65154ac39615721d418041",
+    "Resolution": "Forest and Town use the same outdoor rock 324 body. Both sides of the Forest farm trail bend now join their neighbors exactly, including the previous 8-unit step on the east. The covered join under the Town tree is exempt. Verified in gameplay and Terrain Review.",
+    "ResolutionCommit": "991075cb360c0dc68c037aa1917cc2ff08d209c6",
     "ModelId": "cliff:outdoorsTileSheet:324",
     "ModelName": "Diagonal rock · 324",
     "ModelRevision": "f91c45ad9264",
-    "ResolvedUtc": "2026-12-29T16:37:00.033Z"
+    "ResolvedUtc": "2026-12-29T17:34:30.628Z"
   }
 ]
