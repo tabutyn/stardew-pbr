@@ -11,10 +11,16 @@ Use this list for work that needs coordination across Windows, macOS and Linux.
 
 Use one geometry set and renderer for the game and all review tools. Static landscapes assemble from reusable map pieces. Dynamic sprite poses place shared 3D models. Light and shadow use those same triangles. Put fixes in the shared implementation and use tools to inspect it. See [AGENTS.md](AGENTS.md#shared-world-geometry-and-rendering).
 
+### GPU verification handoff
+
+Use a separate worktree of `origin/mac/common-renderer` once available. Run `dotnet run --project tests/Tests.csproj -c Release -- --gpu-check` and the ordinary Release checks. The hardware check must use the real GL backend and report the renderer, instancing, sun reuse, local light movement and agreement with the reference rasterizer. A CPU fallback is a blocker for hardware verification. For an available private test session, check the mature sunflower under moving light in gameplay and Model Preview, followed by a location change. Check for a black screen or lost game context. Preserve saves and do not start a second game. Return results or blockers in this file against the same revision. Keep fixes on a separate branch for integration.
+
 ## Open and active work
 
 | Task | Status | Owner | Branch or PR | Notes |
 | --- | --- | --- | --- | --- |
+| GPU shadow verification on Windows | Open | Windows Stardew Mod | mac/common-renderer | Once the candidate is published, build Release on Windows and run the hardware check below. Record tested SHA, driver, shadow results, timings and any Windows startup or context restore issue here. |
+| GPU shadow verification on Linux | Open | Linux Stardew Mod | mac/common-renderer | Once the candidate is published, test on a hardware-backed desktop on Linux. Record tested SHA, GL renderer, coverage, timings and any SDL or Wayland/X11 issue here. Identify software renderers separately. |
 | Shared world renderer and triangle shadows | In progress | macOS | mac/common-renderer from 911bb5a | Integrate persistent geometry, instances, sun and local shadow maps. Coordinate with sprite geometry and terrain guide work through the same asset and scene boundary. |
 | Address the Mac viewer comments on objects, terrain and cursor | Ready for review | macOS | 004ec56 through 716ee25 | Resolved 197 comments across ten tested batches. Preserved 32 incoming review decisions and 251 deletions. 2,951 Release checks passed. Four coastal crops matched 15,318 solid samples and 6,442 openings at the game angle. Terrain drafts remain separate. |
 | Eight-hour native Town alignment review | Ready for review | Linux | [e573bcf](https://github.com/tabutyn/stardew-pbr/commit/e573bcf) | Native ordinary and festival Town layouts, sprite-fitted architecture and props, selected interiors, shadow and reflection checks, and 70 Object Review stops. [Town audit log](#native-town-alignment-log). |
