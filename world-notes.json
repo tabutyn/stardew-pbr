@@ -10423,5 +10423,25 @@
     "Resolution": "Fitted the physical rock, including its cast footprint, to the original sprite outline in both orientations.",
     "ResolutionCommit": "004ec56101389212b8c5d8838ae8761cb2297b1d",
     "ResolvedUtc": "2026-12-29T05:06:47Z"
+  },
+  {
+    "Id": "0bd9e05ed90945d9a586c311ddd1f359",
+    "Save": "457923996",
+    "Map": "StardewPBR_ReviewYard_queue-1",
+    "X": 120.5,
+    "Y": 187,
+    "Z": 10.5,
+    "Text": "give center of cactus a cylinder with dome top and keep stencil for top and sides",
+    "ModelId": "crop:802",
+    "ModelName": "Cactus Seeds",
+    "ModelRevision": "946e373a5744",
+    "ModelX": 8.5,
+    "ModelY": -5,
+    "ModelZ": 10.5,
+    "UpdatedUtc": "2026-12-29T13:35:31.885213Z",
+    "Resolved": true,
+    "Resolution": "Rounded the central stem into a cylinder with a domed top. The flower and arms keep the painted outline, including the open space under each arm.",
+    "ResolutionCommit": "faf602022d8914bd0d88590abc460fa73d826b98",
+    "ResolvedUtc": "2026-12-29T13:47:11Z"
   }
 ]

@@ -2401,7 +2401,7 @@
     "crop:498": {"name":"Winter Seeds","category":"Crops","asset":"TileSheets/crops","frame":23,"geometryRevision":"c805c73","reviewedRevision":"c805c73","reviewedUtc":"2026-12-28T21:31:43.994729Z"},
     "crop:499": {"name":"Ancient Seeds","category":"Crops","asset":"TileSheets/crops","frame":24,"geometryRevision":"946e373a5744"},
     "crop:745": {"name":"Strawberry Seeds","category":"Crops","asset":"TileSheets/crops","frame":36,"geometryRevision":"c805c73","reviewedRevision":"c805c73","reviewedUtc":"2026-12-28T21:07:22.040123Z"},
-    "crop:802": {"name":"Cactus Seeds","category":"Crops","asset":"TileSheets/crops","frame":41,"geometryRevision":"946e373a5744","reviewedRevision":"c805c73","reviewedUtc":"2026-12-28T21:32:11.494973Z"},
+    "crop:802": {"name":"Cactus Seeds","category":"Crops","asset":"TileSheets/crops","frame":41,"geometryRevision":"faf602022d89","reviewedRevision":"c805c73","reviewedUtc":"2026-12-28T21:32:11.494973Z"},
     "crop:831": {"name":"Taro Tuber","category":"Crops","asset":"TileSheets/crops","frame":42,"geometryRevision":"946e373a5744"},
     "crop:833": {"name":"Pineapple Seeds","category":"Crops","asset":"TileSheets/crops","frame":43,"geometryRevision":"946e373a5744"},
     "crop:885": {"name":"Fiber Seeds","category":"Crops","asset":"TileSheets/crops","frame":44,"geometryRevision":"946e373a5744"},
