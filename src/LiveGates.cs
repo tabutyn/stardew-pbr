@@ -217,8 +217,7 @@ internal sealed partial class LiveObjects
             (long)tex.Width*tex.Height>262144)return false;
         if(!atlases.TryGetValue(tex,out var atlas))
         {
-            atlas=new Color[tex.Width*tex.Height];
-            tex.GetData(atlas);
+            atlas=ShadowTextures.Pixels(tex);
             gateArt.Track(tex.Name);
             atlases[tex]=atlas;
         }

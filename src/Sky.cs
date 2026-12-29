@@ -21,7 +21,11 @@ internal readonly record struct Sky(Vector3 Direction, Vector3 Ambient, Vector3 
         daylight*=daylight*(3-2*daylight);
         bool night=daylight<.5f;
         float phase=night?Sat((minutes-(dusk+dark)*.5f)/600):t;
-        float height=Max(.09f,Sin(PI*phase));
+        // The playable morning begins close to sunrise. Keep a low,
+        // moving sun above the horizon so even a one-tile object has a
+        // readable footprint. Preserve the dimmer moon trajectory.
+        float arc=Sin(PI*phase);
+        float height=night?Max(.09f,arc):Sqrt(.0625f+.9375f*arc*arc);
         var dir=Vector3.Normalize(new Vector3(Cos(phase*PI),-.32f,height*1.48f));
         var warm=new Vector3(1,.53f,.26f);
         var white=new Vector3(1,.96f,.86f);
@@ -30,8 +34,18 @@ internal readonly record struct Sky(Vector3 Direction, Vector3 Ambient, Vector3 
         sky*=1-.22f*cloud;
         var sun=Vector3.Lerp(white,warm,gold);
         // Fade out at the handover, so the change of direction is hidden.
-        var beam=(night?new Vector3(.07f,.12f,.21f):sun*.34f)*
-                 (1-.9f*cloud)*Abs(daylight*2-1);
+        float visibility=(1-.9f*cloud)*Abs(daylight*2-1);
+        var beam=(night?new Vector3(.07f,.12f,.21f):sun*.34f)*visibility;
+        if(!night)
+        {
+            // Move some diffuse daylight into the directional light. A
+            // clear horizontal surface keeps its total irradiance and a
+            // blocked one loses this share through the same triangle map.
+            float grazing=1-dir.Z;
+            var direct=sun*((.10f+.32f*grazing*grazing)*visibility);
+            sky-=direct*dir.Z;
+            beam+=direct;
+        }
         var horizon=Vector3.Lerp(new Vector3(17,32,72),
             Vector3.Lerp(new(92,163,230),new(246,128,62),gold),daylight);
         horizon=Vector3.Lerp(horizon,new Vector3(89,108,131)*(.38f+.62f*daylight),cloud);

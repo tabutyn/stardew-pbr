@@ -27,7 +27,7 @@ internal static class NativeShadowChecks
             copy[at-16*128]==foot && NativeShadowInk.Clear(machine,128,copy)==0,
             "cleaning a private Keg frame clears all four channels once and leaves the source and body intact");
         check(Match(13,27,foot) && Match(14,27,foot) && Match(297,28,Pixel(0,0,0,128)) &&
-            !Match(19,10,Pixel(64,69,78,199)) && !Match(1,25,foot),
+            !Match(19,10,Pixel(64,69,78,199)) && Match(1,25,foot) && !Match(1,8,foot),
             "idle and working machine shadows include above-threshold contact ink and preserve glass and other items");
         check(new[]{105,264}.All(frame=>Match(frame,27,Pixel(50,10,24,171)) &&
             !Match(frame,8,Pixel(50,10,24,171))),"tap shadows stop below the native mounting straps");
@@ -41,6 +41,39 @@ internal static class NativeShadowChecks
             !NativeShadowInk.Remove(ShadowSheet.Greenhouse,43,165,Pixel(106,153,172,172)) &&
             !NativeShadowInk.Remove(ShadowSheet.Pond,93,40,Pixel(30,24,22,128)),
             "building shadows exclude the barn animation strip, greenhouse glass and pond water");
+        var objects=NativeShadowInk.Sheet(@"Maps\springobjects",384,624);
+        var island=NativeShadowInk.Sheet("TileSheets/Objects_2",128,320);
+        check(objects==ShadowSheet.Objects && island==ShadowSheet.Objects2 &&
+            NativeShadowInk.Remove(objects,32,14,0x5e000000) &&
+            NativeShadowInk.Remove(objects,6*16,12*16+9,0x99000000) &&
+            NativeShadowInk.Remove(island,0,80,0x5e000000) &&
+            !NativeShadowInk.Remove(objects,0,80,0x5e000000) &&
+            !NativeShadowInk.Remove(objects,3,32*16+7,0x55000000),
+            "stones, twigs and island rocks lose both footprint shades without erasing translucent item art");
+        check(Match(0,27,foot) && Match(130,31,barn) && Match(232,29,0xd120112b) &&
+            Match(304,30,0x93170c1e) && !Match(105,8,0xab180a32) && !Match(320,26,0xc20e2c62),
+            "field fixtures and layered chests lose base ink while straps and display glass remain");
+        check(NativeShadowInk.Remove(NativeShadowInk.Sheet("TileSheets/furniture",512,1488),2,23,0x61000000) &&
+            NativeShadowInk.Remove(NativeShadowInk.Sheet("TileSheets/joja_furniture",208,336),2,23,0x6b000000) &&
+            !NativeShadowInk.Remove(ShadowSheet.Furniture,85,1180,0x69553d13) &&
+            NativeShadowInk.Sheet("Other/furniture",512,1488)==ShadowSheet.None &&
+            NativeShadowInk.Sheet("TileSheets/furniture",512,1504)==ShadowSheet.None,
+            "native furniture footprints exclude aquarium water, changed sheet sizes and other packs");
+        check(NativeShadowInk.Remove(NativeShadowInk.Sheet("LooseSprites/Fence1",48,352),4,28,0x4a030102) &&
+            NativeShadowInk.Remove(NativeShadowInk.Sheet("Buildings/Mailbox",16,32),8,30,0x590b0012) &&
+            !NativeShadowInk.Remove(ShadowSheet.Mailbox,8,12,0x590b0012) &&
+            NativeShadowInk.Remove(NativeShadowInk.Sheet("Buildings/Hay Pet Bowl",96,128),2,30,0x3a07000c),
+            "fence, mailbox and pet bowl base colors are scoped to the original artwork");
+        var tree=NativeShadowInk.Sheet("TerrainFeatures/tree1_spring",144,160);
+        check(NativeShadowInk.Remove(tree,15,119,0x9b0d030a) && !NativeShadowInk.Remove(tree,15,32,0x9b0d030a) &&
+            NativeShadowInk.Remove(ShadowSheet.Orchard,28,157,0x45080109) &&
+            !NativeShadowInk.Remove(ShadowSheet.Orchard,28,115,0x45080109) &&
+            NativeShadowInk.Remove(ShadowSheet.Grass,8,19,0x3e000000) &&
+            !NativeShadowInk.Remove(ShadowSheet.Grass,8,7,0x3e000000) &&
+            NativeShadowInk.Remove(ShadowSheet.Bushes,18,317,0x9f0e000c) &&
+            NativeShadowInk.Remove(NativeShadowInk.Sheet("TerrainFeatures/upperCavePlants",144,24),10,19,0x3e080000) &&
+            !NativeShadowInk.Remove(ShadowSheet.CavePlants,10,5,0x3e080000),
+            "grass, shrubs and tree bases use shadow-free art without stripping translucent crowns");
         check(NativeShadowInk.Active(true,false,DisplayMode.Original,true) &&
             NativeShadowInk.Active(false,true,DisplayMode.Lit,false) &&
             !NativeShadowInk.Active(false,true,DisplayMode.Original,false) &&

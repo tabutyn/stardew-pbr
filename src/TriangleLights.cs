@@ -63,7 +63,17 @@ internal sealed class DepthField
         int Size(float half)=>Math.Clamp((int)Ceiling(half*4),32,2048);
         int w=Size(radius.X),h=Size(radius.Y);
         float texel=2*Max(radius.X/w,radius.Y/h);
-        return new(scale,new[]{view},w,h,(.12f+.6f*texel)/radius.Z,cpu:cpu);
+        // For low sun, the nearest shadow texel can lie half a row
+        // uphill on the very same flat receiver. Its depth changes by
+        // cot(elevation) per row in light space. Cover that error in
+        // both the CPU comparison and the GL depth sampler.
+        float margin=.12f+.6f*texel;
+        if(Abs(z.Z) is >0 and <.95f)
+        {
+            float slope=Sqrt(1-z.Z*z.Z)/Max(.1f,Abs(z.Z));
+            margin=Max(margin,radius.Y/h*slope+.01f);
+        }
+        return new(scale,new[]{view},w,h,margin/radius.Z,cpu:cpu);
     }
 
     internal static DepthField Lamp(Reconstruction scale,Vector3 lamp,int size=192,bool cpu=true)

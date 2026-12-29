@@ -105,8 +105,7 @@ internal sealed partial class LiveObjects
                 texture.Width!=128 || !texture.Bounds.Contains(frame))return null;
             if(teaAtlas==null)
             {
-                teaAtlas=new Color[texture.Width*texture.Height];
-                texture.GetData(teaAtlas);
+                teaAtlas=ShadowTextures.Pixels(texture);
                 machineArt.Track(texture.Name);
             }
             Span<uint> art=stackalloc uint[16*32];

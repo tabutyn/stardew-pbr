@@ -52,9 +52,15 @@ internal sealed partial class Capture
         harmony.Patch(AccessTools.Method(typeof(StardewValley.Objects.IndoorPot),"draw",
             new[]{typeof(SpriteBatch),typeof(int),typeof(int),typeof(float)}),
             prefix:new HarmonyMethod(typeof(Capture),nameof(KeepPlaced)));
+        var contact=new HarmonyMethod(typeof(Capture),nameof(RouteContacts));
         harmony.Patch(AccessTools.Method(typeof(StardewValley.Objects.Furniture),"draw",
             new[]{typeof(SpriteBatch),typeof(int),typeof(int),typeof(float)}),
-            prefix:new HarmonyMethod(typeof(Capture),nameof(KeepFurniture)));
+            prefix:new HarmonyMethod(typeof(Capture),nameof(KeepFurniture)),transpiler:contact);
+        harmony.Patch(AccessTools.Method(typeof(StardewValley.Object),"DrawShadow",
+            new[]{typeof(SpriteBatch),typeof(Vector2),typeof(Color),typeof(float)}),transpiler:contact);
+        foreach(var (owner,method) in new[]{(typeof(StardewValley.Object),"drawAsProp"),
+            (typeof(StardewValley.Locations.LibraryMuseum),"draw"),(typeof(StardewValley.Buildings.FishPond),"draw")})
+            harmony.Patch(AccessTools.Method(owner,method,new[]{typeof(SpriteBatch)}),transpiler:contact);
         harmony.Patch(AccessTools.Method(typeof(StardewValley.Crop),"draw",
             new[]{typeof(SpriteBatch),typeof(Vector2),typeof(Color),typeof(float)}),
             prefix:new HarmonyMethod(typeof(Capture),nameof(KeepCrop)));
@@ -138,7 +144,7 @@ internal sealed partial class Capture
         if(recording==null)batch.Draw(texture,position,source,tint,angle,origin,scale,effects,depth);
     }
 
-    static IEnumerable<CodeInstruction> RouteLayers(IEnumerable<CodeInstruction> instructions,string method,bool includeObject=false)
+    static IEnumerable<CodeInstruction> RouteLayers(IEnumerable<CodeInstruction> instructions,string method)
     {
         var draw=AccessTools.Method(typeof(SpriteBatch),"Draw",new[]{typeof(Texture2D),typeof(Vector2),
             typeof(Rectangle?),typeof(Color),typeof(float),typeof(Vector2),typeof(float),typeof(SpriteEffects),typeof(float)});
@@ -147,15 +153,6 @@ internal sealed partial class Capture
         {
             if(op.opcode==OpCodes.Callvirt && Equals(op.operand,draw))
             {
-                if(includeObject)
-                {
-                    // Pass the placed object after the SpriteBatch arguments.
-                    // A branch to the original draw must also load the owner.
-                    var owner=new CodeInstruction(OpCodes.Ldarg_0);
-                    owner.labels.AddRange(op.labels);
-                    op.labels.Clear();
-                    yield return owner;
-                }
                 op.opcode=OpCodes.Call;
                 op.operand=route;
             }
@@ -416,9 +413,7 @@ internal sealed partial class Capture
         static Color[] Alpha(Texture2D tex)
         {
             if(tex.Format!=SurfaceFormat.Color || (long)tex.Width*tex.Height>16777216)return Array.Empty<Color>();
-            var pixels=new Color[tex.Width*tex.Height];
-            tex.GetData(pixels);
-            return pixels;
+            return ShadowTextures.Pixels(tex);
         }
 
         // Trim transparent padding to the actual feet. Single-player farmer

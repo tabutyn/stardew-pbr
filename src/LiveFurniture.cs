@@ -171,7 +171,7 @@ internal sealed class LiveFurniture
             Art.Track(texture.Name);
             var crop=cactus.HasValue?texture.Bounds:source;
             var pixels=new Color[crop.Width*crop.Height];
-            texture.GetData(0,crop,pixels,0,pixels.Length);
+            ShadowTextures.Crop(texture,crop,pixels);
             var ink=Array.ConvertAll(pixels,pixel=>pixel.PackedValue);
             if(cactus is { } composite)ink=composite.Paint(ink);
             if(dye is { } pigment)
@@ -182,7 +182,7 @@ internal sealed class LiveFurniture
                     TabletopPlacement.Tint(ink,ink,pigment.Tint);
                 else
                 {
-                    texture.GetData(0,overlay,pixels,0,pixels.Length);
+                    ShadowTextures.Crop(texture,overlay,pixels);
                     TabletopPlacement.Tint(ink,Array.ConvertAll(pixels,pixel=>pixel.PackedValue),pigment.Tint);
                 }
             }
@@ -231,7 +231,7 @@ internal sealed class LiveFurniture
             if(tex.Bounds.Contains(group))
             {
                 var faces=new Color[group.Width*group.Height];
-                tex.GetData(0,group,faces,0,faces.Length);
+                ShadowTextures.Crop(tex,group,faces);
                 var art=new UpholsteryArt(layout,key.Turn,(x,y)=>faces[y*group.Width+x].PackedValue);
                 if(FurnitureShape.Cushions(art,key.Depth) is { } fitted)return fitted;
             }
@@ -242,8 +242,7 @@ internal sealed class LiveFurniture
         {
             if(!atlases.TryGetValue(tex,out var sheet))
             {
-                sheet=new Color[tex.Width*tex.Height];
-                tex.GetData(sheet);
+                sheet=ShadowTextures.Pixels(tex);
                 atlases.Add(tex,sheet);
             }
             for(int y=0;y<r.Height;y++)
@@ -253,7 +252,7 @@ internal sealed class LiveFurniture
         else
         {
             var crop=new Color[pixels.Length];
-            tex.GetData(0,r,crop,0,crop.Length);
+            ShadowTextures.Crop(tex,r,crop);
             for(int i=0;i<pixels.Length;i++)pixels[i]=crop[i].PackedValue;
         }
         return FurnitureShape.Make(key.Design,key.Depth,key.Turn,r.Width,r.Height,key.Flip,pixels);

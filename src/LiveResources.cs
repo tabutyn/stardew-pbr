@@ -191,7 +191,7 @@ internal sealed class LiveResources
                 {
                     for(int v=0;v<h;v++)Array.Copy(atlas,(rect.Y+v)*texture.Width+rect.X,pixels,v*w,w);
                 }
-                else texture.GetData(0,rect,pixels,0,pixels.Length);
+                else ShadowTextures.Crop(texture,rect,pixels);
                 var packed=Array.ConvertAll(pixels,p=>p.PackedValue);
                 // Several clumps sit on one atlas. Reuse only when all
                 // channels match, since the relief also depends on color.

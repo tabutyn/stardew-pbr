@@ -209,6 +209,10 @@ Look down the right side of the barn to check the two low stacks. From a side vi
 
 Placeables include arched chests, tapered drums, inclined solar panels and irregular decorations measured at eight heights. The common scene assembles terrain patches once per captured landscape, shares indexed physical meshes between placements and attaches moving sprites to their posed models. **Q** shows the untextured physical caster. The native art pass retains the painted silhouettes. Custom artwork can still require a first-use fit.
 
+In outdoor PBR views the sun casts shadows from each model’s triangles. Look at a loose stone with the cursor well away from it at sunrise and again in the afternoon. The shadow changes sides and disappears when the stone is picked up. Cloud cover softens the contrast. Interiors use local lights.
+
+World draws and geometry use private copies of the stock sheets with identified translucent ground marks removed. This covers loose items, craftables, fences, furniture, vegetation and buildings. Original view and menus retain the installed art. Unrecognized textures and opaque painted details are left intact.
+
 The sun uses orthographic depth maps. Each cursor emitter uses six perspective faces packed in a depth atlas. Soft shadows place the emitters on a regular hexadecagon in the horizontal world plane. Each point supplies 1/16 of the total power. Each point has its own visibility, distance, angle and highlight. Partial coverage produces soft shadow edges.
 
 Gameplay, Model Preview and the lit review cameras submit the same world geometry to the GPU compositor. Static and moving sunlight and cursor shadows cache separately. Camera movement alone preserves the maps. The private OpenGL context shares output textures with MonoGame and orders access with GPU fences. It retains vertex and index buffers and batches repeated placements. The fragment shader samples the depth maps and produces the lighting textures directly. The game still draws the original art. The CPU prepares the scene and visible surface attributes. See the [render pipeline audit](RENDERING.md) for measurements, remaining transfers and fallback behavior.

@@ -154,6 +154,34 @@ internal static unsafe class CompositeChecks
                 check(Read(dest.Color).Distinct().Count()>10,"free camera renders lit RGB through the shared shader");
                 actual.Composite(engine.Snapshot(125,55,Sky.Interior,0,Options.Default),new(dest.Color));
                 check(Read(dest.Color).Distinct().Count()>10,"the F9 lit camera shares the compositor");
+                // Keep the camera, receiver and distant lantern fixed. Only
+                // the moving mesh and the game's time of day may change.
+                var ground=new GpuFrame();
+                uint[] Daylight(float minute,Cutout[] items)
+                {
+                    var sky=Sky.At(minute,1140,1200,0,0);
+                    ground.Begin(scene,items,w,h,new(-300,0,24),sky,sky.Ambient,Vector3.UnitZ,true);
+                    for(int y=0;y<h;y++)for(int x=0;x<w;x++)
+                        ground.Data[y*w+x]=new(new(x+.5f,y+.5f,0,1),new(Vector3.UnitZ,0),new(Vector3.UnitZ,1),
+                            new(160,160,160,-1),default,default);
+                    actual.Composite(ground,new(dest.Color));
+                    return Read(dest.Color);
+                }
+                var none=Array.Empty<Cutout>();
+                var bare=Daylight(360,none);
+                check(bare.Distinct().Count()==1,"low sun keeps a flat GPU receiver free of self-shadow speckles");
+                var wood=new DropGeometry.Art(PropChecks.Pixels(),ForageForm.Wood).Fit(1,0,0,false)!;
+                var item=new[]{wood.PlacePickup(152,72)};
+                int ShadowSide(uint[] rgb)
+                {
+                    int balance=0;
+                    for(int i=0;i<rgb.Length;i++)
+                        if((rgb[i]&255)+15<(rgb[0]&255))balance+=Math.Sign(i%w-160);
+                    return balance;
+                }
+                check(ShadowSide(Daylight(360,item))<0 && ShadowSide(Daylight(1080,item))>0 &&
+                    Daylight(360,none).SequenceEqual(bare),
+                    "GPU pickup shadow follows the sun and clears on collection without a lamp");
                 if(bench)
                 {
                     Cutout[] Crowd(int offset)=>Enumerable.Range(0,96).Select(i=>{

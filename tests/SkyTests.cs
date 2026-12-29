@@ -11,6 +11,10 @@ internal static class SkyTests
         check(Sky.Minutes(2510)==1510 && Sky.Minutes(1259)==779,"after-midnight times remain monotonic");
         check(morning.Direction.X>0 && late.Direction.X<0 && noon.Direction.Z>late.Direction.Z,
             "shadows reverse and lengthen after noon");
+        var dawn=Day(360);
+        check(dawn.Direction.Z<morning.Direction.Z && dawn.Beam.Y*dawn.Direction.Z>.115f &&
+            Day(360,1).Beam.Y*Day(360,1).Direction.Z<.02f && Sky.Interior.Beam==Vector3.Zero,
+            "opening daylight gives the ground a visible cast shadow while clouds and roofs suppress it");
         check(midnight.Ambient.X<noon.Ambient.X && midnight.Beam.Z>midnight.Beam.X &&
             midnight.Direction.Z>0,"moonlight is cooler and dimmer");
         check(Day(765,1).Beam.Length()<noon.Beam.Length()*.15f && Day(765,1).Rain==1,
