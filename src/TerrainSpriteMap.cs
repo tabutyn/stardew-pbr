@@ -21,7 +21,7 @@ internal readonly record struct TerrainSprite(string Family,string Layer,int Id,
             if(columns!=25)return ground;
             if(back)return CliffVisit.Target(source,family,layer,x,y,id)?wall:ground;
             return id switch {
-                290 or 291 or 294 or 295 or 296 or 342 or 367 or 368 or >=412 and <=415 or
+                290 or 291 or 294 or 295 or 296 or 342 or 367 or 368 or 389 or 390 or >=412 and <=415 or
                     440 or 445 or 446 or >=464 and <=470 or >=1633 and <=1635=>crest,
                 365 or 366 or 369 or 370 or 371 or 396 or 399 or 442 or 443 or 523 or
                     >=539 and <=548 or >=1708 and <=1710 or >=1956 and <=1958=>foot,
@@ -104,6 +104,21 @@ internal sealed class TerrainSpriteMap
             k=node.Below;
         }
         return -1;
+    }
+
+    // Read a specific source layer even when a foreground decoration
+    // covers it. Missing atlas data is different from transparent ink.
+    internal uint? Pixel(string layer,int x,int y,string family="outdoorsTileSheet")
+    {
+        if(x<0 || y<0)return null;
+        for(int k=Head(x/16,y/16);k!=0;)
+        {
+            ref readonly var node=ref entries[k-1];
+            if(node.Sprite.Layer==layer && node.Sprite.Family==family)
+                return node.Ink?[(y%16)*16+x%16];
+            k=node.Below;
+        }
+        return null;
     }
 
     internal int Wall(int x,int y)=>Tile(x,y,"Buildings",staticOnly:true);
@@ -205,7 +220,7 @@ internal sealed class TerrainSpriteMap
         int id=stack.Above(0);
         if(entries[Find(x,y,"Buildings",stack.Sheet)-1].Sprite.Role!=TerrainRole.Base)return 0;
         return Terrain.CliffStack(id,stack.Above(1),stack.Above(2),
-            id is 371 or 396 or 443 or 539 or 542?stack.Above(3):-1)?id:0;
+            id is 365 or 371 or 396 or 443 or 539 or 542?stack.Above(3):-1)?id:0;
     }
 
     // Honor holes down to the next terrain sprite. Furniture and trees

@@ -392,7 +392,7 @@ internal sealed partial class Capture
             int foot=outside?0:tileData[i].CliffFoot;
             if((uint)x>=layer.LayerWidth || (uint)y>=layer.LayerHeight)continue;
             var tile=layer.Tiles[x,y];
-            if(!outside && farmCourses)
+            if(!outside && (farmCourses || locationName=="Backwoods"))
             {
                 int u=x*16-region.X,v=y*16-region.Y;
                 if(Outdoor(front,x,y) is >=412 and <=415)profiles.FarmForeground.Add((u,v));

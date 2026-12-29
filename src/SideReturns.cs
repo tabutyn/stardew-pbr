@@ -259,3 +259,91 @@ internal sealed partial class Terrain
         }
     }
 }
+
+internal sealed partial class Terrain
+{
+    // A guide identifies the two landings. The alpha of each end stone
+    // decides which one is visible through a notch in the painted return.
+    void FitPaintedEnds(Frame frame)
+    {
+        if(frame.TerrainSprites is not { } map)return;
+        int ox=frame.Area.X,oy=frame.Area.Y;
+        bool trail=map.Wall(12,29)==438 && map.Wall(12,31)==419 && map.Wall(16,31)==416;
+        bool beach=map.Wall(39,13)==469 && map.Wall(39,16)==544 && map.Wall(42,16)==541;
+        bool corners=map.Wall(29,4)==467 && map.Wall(36,10)==466 && map.Wall(31,36)==1685;
+        for(int left=0;left+16<=w;left+=16)
+        for(int top=0;top+16<=h;top+=16)
+        {
+            int tx=(ox+left)/16,ty=(oy+top)/16;
+            int tile=map.Wall(tx,ty);
+            if(beach && tx==32 && ty<=6 && map.Wall(33,3)==541 && map.Wall(32,1)==386)
+            {
+                // The fence returns along the low side of the jamb.
+                // Carry the landing beneath its entire post run.
+                int low=left+16<w && (uint)(64-oy)<h?Level(left+16,64-oy):terraceRise;
+                for(int y=top;y<top+16;y++)
+                for(int x=left;x<left+16;x++)
+                    if(HilltopDry(Tile(x,y)) && !Edited(y*w+x))SetHilltopFlat(x,y,low);
+            }
+            if(beach && tx==26 && ty==3 && map.Tile(tx,ty,"Front")==441 && map.Wall(tx,7)==541)
+            {
+                for(int y=top;y<top+16;y++)
+                for(int x=left;x<left+16;x++)
+                {
+                    if(Edited(y*w+x) || Tile(x,y).SurfaceZ!=null ||
+                        map.Pixel("Front",ox+x,oy+y) is not uint ink || ink>>24<128)continue;
+                    SetHilltopFlat(x,y,terraceRise);
+                    distance[y*w+x]=0;
+                }
+            }
+            if(trail && tx==12 && ty==29)
+            {
+                // The lip over the road ends abruptly on the east side,
+                // before the painted planks begin.
+                for(int y=top;y<top+16;y++)
+                for(int x=left;x<left+16;x++)
+                {
+                    if(!HilltopDry(Tile(x,y)) || map.Pixel("Buildings",x+ox,y+oy) is not uint ink)continue;
+                    int z=ink>>24>=128?frame.Reconstruction.CliffRise:0;
+                    SetHilltopFlat(x,y,z);
+                    if(z>0 && y>0 && Level(x,y-1)==0)farmBacks[y*w+x]=0;
+                }
+            }
+            if(corners && ty==3 && tx is >=26 and <=33 && tile==16 &&
+                map.Wall(tx,7) is 542 or 543)
+            {
+                // Empty collision squares must not pull a single patch
+                // of turf down a storey behind a complete rock course.
+                int z=2*terraceRise;
+                for(int y=top;y<top+16;y++)
+                for(int x=left;x<left+16;x++)
+                    if(HilltopDry(Tile(x,y)) && !Edited(y*w+x))SetHilltopFlat(x,y,z);
+            }
+
+            int side=tile switch {466 or 491 or 516=>-1,469 or 494 or 519=>1,_=>0};
+            if(side==0)continue;
+            int outside=left+(side>0?16:-1);
+            if((uint)outside>=w)continue;
+            bool tread=beach && tx==39 && ty is 13 or 14 && map.Tile(tx,ty,"Back") is 338 or 339;
+            for(int y=top;y<top+16;y++)
+            {
+                int near=y*w+outside;
+                if(!tread && (IsFace(near) || Tile(outside,y).Water))continue;
+                for(int u=0;u<16;u++)
+                {
+                    int x=left+(side>0?15-u:u),i=y*w+x;
+                    if(map.Pixel("Buildings",x+ox,y+oy) is not uint ink || ink>>24>=128)break;
+                    if(!HilltopDry(Tile(x,y)) || !IsFace(i) && !tread)continue;
+                    if(IsRamp(near) || HasCorners(near))
+                    {
+                        var (a,b)=HasCorners(near)?(Corners(near).Top,Corners(near).Bottom):Edges(near);
+                        SetHilltopCell(x,y,new(a,a,b,b),false);
+                    }
+                    else SetHilltopFlat(x,y,Level(outside,y));
+                    returnDetail.Remove(i);
+                }
+            }
+        }
+        if(beach)WaterPixels.RemoveAll(i=>distance[i]==0);
+    }
+}

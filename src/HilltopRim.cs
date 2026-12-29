@@ -231,3 +231,139 @@ internal sealed partial class Terrain
         elevation[i]=(short)MathF.Floor(cell.Center);
     }
 }
+
+internal sealed partial class Terrain
+{
+    // These are reverse cliffs: their silhouettes are on Front and the
+    // player's floor runs behind them. There is no visible toe from which
+    // the southern wall solver could infer a rise.
+    void FitHilltopShelves(Frame frame)
+    {
+        if(frame.TerrainSprites is not { } map || map.Wall(56,5)!=441 ||
+            map.Wall(33,20)!=439 || map.Wall(76,51)!=365)return;
+        var area=frame.Area;
+        int rise=terraceRise;
+        var guides=new Dictionary<int,List<int>>();
+        if(frame.ElevationEdits is { } drawing)
+        {
+            var crests=drawing.CrestEdges.ToHashSet();
+            foreach(var s in drawing.Stencils)
+            {
+                if(s.Line!=CliffLine.Crest && !crests.Contains(s.Edge))continue;
+                for(int col=Math.Min(s.AX,s.BX);col<Math.Max(s.AX,s.BX);col++)
+                {
+                    if(!guides.TryGetValue(col,out var rows))guides[col]=rows=new();
+                    rows.Add((s.AY+s.BY+1)/2);
+                }
+            }
+        }
+        int Rim(int col,int row,string layer)
+        {
+            int first=row*16;
+            int guess=first+6;
+            if(guides.TryGetValue(col,out var rows))
+                foreach(int guide in rows)
+                    if(Math.Abs(guide-guess)<9){guess=guide;break;}
+            // A stroke chooses the course. The first covered texel makes
+            // the actual cut, including a one-pixel tooth in the grass.
+            for(int j=first;j<first+16;j++)
+            {
+                if(map.Pixel(layer,col,j) is not uint ink)return guess;
+                if(ink>>24>=128)return j;
+            }
+            return first+16;
+        }
+
+        void Flat(int x,int first,int end,int z,bool front=false)
+        {
+            for(int y=Math.Max(0,first-area.Y);y<Math.Min(h,end-area.Y);y++)
+            {
+                int i=y*w+x;
+                var tile=Tile(x,y);
+                if(Edited(i) || IsRamp(i) && tile.Stair!=0 || tile.SurfaceZ!=null || tile.Material!=null ||
+                    tile.Deck || tile.Molten || tile.Water && !front)continue;
+                SetHilltopFlat(x,y,z);
+                distance[i]=0;
+            }
+        }
+
+        void Rear(int tx,int ty,int last)
+        {
+            int id=map.Tile(tx,ty,"Front");
+            if(id is not (389 or 390 or >=412 and <=415 or 438 or 439))return;
+            for(int col=tx*16;col<(tx+1)*16;col++)
+            {
+                int x=col-area.X;
+                if((uint)x>=w)continue;
+                int lip=Rim(col,ty,"Front"),y=lip-area.Y;
+                // The low approach stays level right up to the rear cut.
+                // Retain the river and the timber crossing behind the lip.
+                Flat(x,ty*16,lip,0);
+                Flat(x,lip,(ty+1)*16,rise,true);
+                Flat(x,(ty+1)*16,last*16,rise);
+                if(y<=0 || y>=h || Edited(y*w+x) || Level(x,y)!=rise)continue;
+                int i=y*w+x;
+                short low=(short)Math.Min(rise,Level(x,y-1));
+                if(low==rise)continue;
+                farmBacks[i]=low;
+                for(int j=y;j<Math.Min(h,(ty+1)*16-area.Y);j++)farmFeet[j*w+x]=low;
+            }
+        }
+
+        for(int tx=7;tx<=31;tx++)
+        {
+            int ty=tx<11?tx+22:tx<=28?33:36;
+            Rear(tx,ty,tx<=28?37:38);
+        }
+        for(int tx=42;tx<=65;tx++)Rear(tx,61,map.Height);
+        for(int tx=56;tx<=76;tx++)
+            Rear(tx,tx>=74?34:35,tx>=74?48:39);
+
+        // The 366 above the NE return and the thin 441 on the orchard
+        // shelf are side trim. Neither can create an extra storey.
+        for(int x=0;x<w;x++)
+        {
+            int u=x+area.X,tx=u/16;
+            if(tx>=78 && map.Wall(78,9)==366)Flat(x,0,12*16,2*rise);
+            if(tx==56)
+            {
+                int end=6*16-area.Y;
+                Flat(x,4*16,6*16,2*rise);
+                // Join the short return to the front without extruding
+                // the ragged edge through the entire wall.
+                for(int y=Math.Max(0,end);y<Math.Min(h,end+12);y++)
+                {
+                    int i=y*w+x;
+                    if(!HilltopDry(Tile(x,y)) || Edited(i) || IsRamp(i))continue;
+                    int plane=10*16-4+rise-area.Y;
+                    float Z(int row)=>Math.Min(2*rise,plane-row);
+                    SetHilltopCell(x,y,new(Z(y),Z(y),Z(y+1),Z(y+1)),true);
+                }
+            }
+            if(tx is 30 or 33 && map.Wall(tx,20) is 438 or 439)
+            {
+                int lip=Rim(u,20,"Buildings");
+                Flat(x,20*16,lip,rise);
+                // A side cap borders the entry to the stairs. The bare
+                // side follows the height of the adjoining tread.
+                int dir=tx==30?1:-1;
+                int board=(tx+dir)*16+8-area.X;
+                if((uint)board>=w)continue;
+                for(int row=Math.Max(0,lip-area.Y);row<Math.Min(h,23*16-area.Y);row++)
+                {
+                    int i=row*w+x;
+                    if(Edited(i) || !HilltopDry(Tile(x,row)))continue;
+                    bool open=map.Pixel("Buildings",u,row+area.Y) is uint ink && ink>>24<128;
+                    if(open && IsRamp(row*w+board))
+                    {
+                        var (a,b)=Edges(row*w+board);
+                        ClearHilltopJoin(i);
+                        SetIncline(i,a,b);
+                    }
+                    else if(!open && row+area.Y<21*16)SetHilltopFlat(x,row,rise);
+                }
+            }
+        }
+        WaterPixels.RemoveAll(i=>distance[i]==0);
+    }
+}

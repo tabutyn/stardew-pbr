@@ -68,7 +68,7 @@ internal sealed partial class Terrain
     public const int DefaultWater = -8;
 
     internal static bool BridgeLanding(int back,int west,int east)=>
-        back is 585 or 589 && east==779 || back is 178 or 589 && west==782;
+        back is 585 or 587 or 589 && east==779 || back is 178 or 587 or 589 && west==782;
 
     internal static bool BridgeTile(int id)=>id is >=779 and <=782 or 809 or 859 or 860 or 884 or 885 or 910;
     // Sparse screen-space coverage, independent of the river floor. The
@@ -220,7 +220,7 @@ internal sealed partial class Terrain
     // Require the entire four-cell run for diagonals with mixed stone courses.
     internal static bool CliffStack(int foot,int lower,int upper,int crown=-1)=>
         (crown==296 && upper==321 && lower==346 && foot is 371 or 396 or 443) ||
-        (foot,lower,upper,crown) is (539,518,493,464) or (443,448,393,368) or (542,345,320,295) ||
+        (foot,lower,upper,crown) is (365,517,492,290) or (539,518,493,464) or (443,448,393,368) or (542,345,320,295) ||
         (foot is 365 or 366 or 369 or 370 or 442 or 443 or >=539 and <=544) &&
         (lower==foot-25 || lower==448 && foot==542) &&
         (upper==foot-50 || upper==447 && foot is 542 or 543);
@@ -861,9 +861,11 @@ internal sealed partial class Terrain
         }
         bool TileAtMap(int x,int y)=>(uint)(x*16-f.Area.X)<w && (uint)(y*16-f.Area.Y)<h;
         ApplyElevationEdits(f);
+        if(hilltop)FitHilltopShelves(f);
         if(!f.FarmCliffs && f.Profiles is {WetCliffs.Count:>0} coastal)FitWetCliffs(coastal);
         if(f.Profiles is {SewerGrates.Count:>0} sewer)FitSewerGrates(f,sewer);
         MatchReturnEdges();
+        FitPaintedEnds(f);
         FitPortal(f);
         RespectCoastEdits();
         FitShoreSeams();
@@ -889,7 +891,7 @@ internal sealed partial class Terrain
     internal Terrain WithEdits(Frame frame)
     {
         // Do not overlay a new drawing on already fitted terrain.
-        if(hasTurf || HasElevationEdits || HasSewerGrates || frame.Profiles is {WetCliffs.Count:>0})return new Terrain(frame,tiles);
+        if(frame.TerraceRise==WalkLevels.HilltopRise || hasTurf || HasElevationEdits || HasSewerGrates || frame.Profiles is {WetCliffs.Count:>0})return new Terrain(frame,tiles);
         var next=(Terrain)MemberwiseClone();
         next.elevation=(short[])elevation.Clone();
         next.face=(byte[])face.Clone();
@@ -903,6 +905,7 @@ internal sealed partial class Terrain
         next.AuthoredWalls=new();
         next.rockCaps=new(rockCaps);
         next.ApplyElevationEdits(frame);
+        next.FitPaintedEnds(frame);
         next.FitPortal(frame);
         next.RespectCoastEdits();
         if(next.HasElevationEdits || frame.TurfHeights!=null)

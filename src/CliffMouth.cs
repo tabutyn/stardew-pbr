@@ -95,6 +95,21 @@ internal sealed class CliffMouth
             sum+=weight*value;
             weights+=weight;
         }
-        return weights==0?0:Math.Clamp((sum/weights-108)/29f,-1.5f,2.25f);
+        if(weights==0 || Opening(x,y))return 0;
+        // Give each jamb its own rounded crown, with valleys where the
+        // painted mortar is dark. Do not blur across the open passage.
+        float local=sum/weights;
+        float ridge=0;
+        for(int v=-1;v<=0;v++)
+        for(int u=-1;u<=0;u++)
+        {
+            int tone=Sample(x+u,y+v);
+            if(tone is >0 and <255)ridge+=(tone-local)*.25f;
+        }
+        float baseDepth=Math.Clamp((local-108)/29f,-1.5f,2.25f);
+        // Keep uniform stone and the underside of the lintel on the
+        // registered plane so the clearance volume remains unchanged.
+        float shape=Math.Clamp((y-26)/6f,0,1);
+        return Math.Clamp(baseDepth+shape*((local-120)/26f+ridge/22f),-2.5f,4.5f);
     }
 }

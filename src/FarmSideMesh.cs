@@ -22,7 +22,7 @@ internal sealed class FarmSideMesh : ShoreMesh
                 int g=(int)(c>>8&255);
                 if(c>>24<128 || g<=(c&255) || g<=(c>>16&255)+8)break;
             }
-            line[y]=(byte)Math.Clamp(u,9,13);
+            line[y]=(byte)Math.Clamp(u,9,14);
         }
         return line;
     }
@@ -35,13 +35,22 @@ internal sealed class FarmSideMesh : ShoreMesh
         float Rim(int y)
         {
             int At(int i)=>line[Math.Clamp(i,0,Length-1)];
-            return (At(y-2)+3*At(y-1)+3*At(y)+At(y+1))/8f-Width;
+            // Keep the projecting horn on the outer stair cap, even
+            // where its brightest part is only one source pixel wide.
+            float smooth=(At(y-2)+3*At(y-1)+3*At(y)+At(y+1))/8f;
+            return Math.Min(14.4f,smooth+Math.Max(0,Math.Max(At(y-1),At(y))-12)*.6f)-Width;
         }
         Vector3 P(float u,int y,int z)=>new(east?Width-u:u,y,z);
         Vector3 Lip(int y)=>P(Rim(y),y,0);
         // A slight outward batter exposes the stone to the game camera.
         // Both endpoints of each vertical line follow the same contour.
-        Vector3 Wall(int y,int z)=>P(Rim(y)+(Rim(y)-6.75f)*z/rise,y,z);
+        Vector3 Wall(int y,int z)
+        {
+            float t=-z/(float)rise;
+            // Rounded stone turns out from the turf then seats at the toe.
+            float rim=Rim(y),swell=(6.75f-rim)*.085f*4*t*(1-t);
+            return P(Math.Min(6.95f,rim+(6.75f-rim)*t+swell),y,z);
+        }
         Panel Oriented(Vector3 a,Vector3 b,Vector3 c,Vector3 d)=>
             east?new(b,a,d,c):new(a,b,c,d);
         void Strip(Vector3 a,Vector3 b,Vector3 c,Vector3 d)=>Add(Oriented(a,b,c,d));

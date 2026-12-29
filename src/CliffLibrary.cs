@@ -61,7 +61,7 @@ internal readonly record struct CliffArt(int Crest,int Upper,int Lower,int Foot,
         399=>(Crest,Upper,Lower)==(467,492,346),
         371 when (Crest,Upper,Lower) is (342,367,346) or (468,518,346) or (296,321,517)=>true,
         371 or 396=>Crest==296 && Upper==321 && (Lower==346 || Foot==371 && Lower==448),
-        365=>Crest is 290 or 467 && Upper==315 && Lower==340,
+        365=>Crest is 290 or 467 && Upper==315 && Lower==340 || (Crest,Upper,Lower)==(290,492,517),
         370=>Crest==295 && Upper==320 && Lower is 345 or 448,
         _=>false
     };
@@ -540,7 +540,12 @@ internal sealed partial class Terrain
 
     void FitFarmEdges(Frame frame)
     {
-        if(!frame.NativeFarmCourses || frame.Profiles is not { } art)return;
+        if(frame.Profiles is not { } art)return;
+        if(!frame.NativeFarmCourses)
+        {
+            if(art.FarmSides.Count>0 && tiles.Any(t=>t.BackwoodsBand!=0))FitSideRuns(frame,art);
+            return;
+        }
         farmBacks=new();
         farmFeet=new();
         // Front-layer grass occludes the last walkable strip. The rear
@@ -746,7 +751,10 @@ internal sealed partial class Terrain
                     if(d==width-1 && j==parts)break;
                     float t=j/(float)parts;
                     float wall=a+(next-a)*t,cap=b+(lip-b)*t;
-                    float k=Smooth((d+t-gap)/3.4f);
+                    // End boulders face out over the lower landing. Only the
+                    // narrow return next to the stair turns into the flight.
+                    float widthOfTurn=3.4f-2.3f*Smooth((row-12)/16f);
+                    float k=Smooth((d+t-gap)/widthOfTurn);
                     float height=nearHeight+(wall-nearHeight)*k;
                     // Exposed stone follows world Y and Z around the
                     // turn. Fade to the actual end rock at the front.

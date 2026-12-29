@@ -270,8 +270,36 @@ internal static class RampChecks
             "steep painted guide courses remain continuous between their measured endpoints");
     }
 
+    static void SurveyEdges(Action<bool,string> check)
+    {
+        var b=new TerrainSpriteMap.Builder(80,65);
+        void Wall(int x,int y,int id)=>b.Add(x,y,new("outdoorsTileSheet","Buildings",id,TerrainRole.Wall));
+        void Front(int x,int y,int id)=>b.Add(x,y,new("outdoorsTileSheet","Front",id,TerrainRole.Crest),
+            sample:(u,v)=>v<6?0u:0xff009000u);
+        Wall(56,5,441);Wall(33,20,439);Wall(76,51,365);
+        Front(52,61,414);
+        Front(34,32,359);Wall(34,33,384);Front(34,33,413);
+        Wall(32,1,386);Wall(33,0,466);Wall(33,3,541);
+        var map=b.Finish();
+        check(FenceCell.FloorRow(map,34,32,0)==526 && FenceCell.FloorRow(map,32,1,0)==65 &&
+              FenceCell.FloorRow(map,35,32,0)==null,"painted posts use the road behind the grass or the lower beach landing");
+        check(Terrain.CliffStack(365,517,492,290) && !Terrain.CliffStack(365,517,492,467) &&
+            new CliffArt(290,492,517,365).Known,"the east bend keeps its mixed straight and corner stack");
+        var f=new Frame(16,32,new byte[16*32*3],new int[16*32],new[]{new Sprite(Kind.Ground,0,0,16,32)},
+            Array.Empty<Vector2>(),Tiles:new TileInfo[2],Area:new(52*16,61*16,16,32))
+            {TerrainSprites=map,TerraceRise=WalkLevels.HilltopRise};
+        var land=new Terrain(f,f.Tiles!);
+        check(land.Level(8,5)==0 && land.Level(8,6)==WalkLevels.HilltopRise &&
+            land.Level(8,25)==WalkLevels.HilltopRise && land.FarmBack(6*16+8),
+            "a cropped reverse cliff follows the first opaque Front pixel and carries the upper floor");
+        var dry=new Terrain(f with {Tiles=new[]{new TileInfo(false,SurfaceZ:7),default}},
+            new[]{new TileInfo(false,SurfaceZ:7),default});
+        check(dry.Level(8,9)==7,"an explicit map height has priority over a reverse cliff");
+    }
+
     internal static void Run(Action<bool,string> check)
     {
+        SurveyEdges(check);
         MainFarmBasin(check);
         MeadowlandStair(check);
         IslandRuns(check);

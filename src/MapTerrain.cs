@@ -351,7 +351,7 @@ internal static class MapTerrain
             }
             // The path continues to the first and last boards. The Back
             // tile is marked wet even where its surface is entirely dirt.
-            bool abutment=forest && m==null && top==null && floor!=null &&
+            bool abutment=(forest || hilltop) && m==null && top==null && floor!=null &&
                 Property("StardewPBR.Height")==null && Property("StardewPBR.WaterZ")==null &&
                 Property("StardewPBR.Deck")==null &&
                 Terrain.BridgeLanding(Stone(floor),FirstStone(x-1,y),FirstStone(x+1,y));
@@ -390,7 +390,7 @@ internal static class MapTerrain
                 int Above(int n)=>buildings.Tiles[x,y-n] is { } t && t.TileSheet==top.TileSheet?t.TileIndex:-1;
                 if(sprites?.OutdoorFoot(x,y) is int measured && measured>0)foot=measured;
                 else if(sprites==null && Terrain.CliffStack(top.TileIndex,Above(1),Above(2),
-                    y>=3 && (top.TileIndex is 371 or 396 or 443 or 539 or 542)?Above(3):-1))foot=top.TileIndex;
+                    y>=3 && (top.TileIndex is 365 or 371 or 396 or 443 or 539 or 542)?Above(3):-1))foot=top.TileIndex;
                 else if(y>=3 && top.TileIndex is >=1956 and <=1958 && top.TileSheet.SheetWidth==25 &&
                     ShoreCatalog.Family(top.TileSheet.ImageSource).Equals("outdoorsTileSheet",StringComparison.OrdinalIgnoreCase))
                 {

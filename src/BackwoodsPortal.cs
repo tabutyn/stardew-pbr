@@ -30,8 +30,11 @@ internal sealed partial class Terrain
         for(int y=Math.Max(0,rear-area.Y);y<Math.Min(h,BackwoodsPortal.Foot-area.Y);y++)
         {
             int z=BackwoodsPortal.Foot-area.Y-y;
-            int top=Math.Min(step,z),bottom=Math.Min(step,z-1);
-            SetRockCourseCell(y*w+x,new(top,top,bottom,bottom));
+            // A short diagonal chamfer connects the forward-facing
+            // brickwork to the side wall at its exposed shoulder.
+            int u=x+area.X-BackwoodsPortal.West;
+            int Z(int dx,int dy)=>Math.Clamp(z-dy-Math.Max(0,15-u-dx),0,step);
+            SetRockCourseCell(y*w+x,new(Z(0,0),Z(1,0),Z(1,1),Z(0,1)));
         }
     }
 

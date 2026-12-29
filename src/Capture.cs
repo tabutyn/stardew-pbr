@@ -1860,7 +1860,8 @@ internal sealed partial class Capture
                 kinds.Add(k);
                 uint ink=tex.Art is { } railInk?railInk[(14*16+12)*tex.Width+9*16+3].PackedValue:0xff31527au;
                 world.Fence(new(placed,cx,cy,farmRail.Links,false,false,ink,NativeWood:true,MapWood:true,
-                    MapFrame:terrain.PostFrame(tx,farmRail.Row)));
+                    MapFrame:terrain.PostFrame(tx,farmRail.Row),
+                    FloorY:FenceCell.FloorRow(terrainSprites,tx+region.X/16,farmRail.Row+region.Y/16,region.Y)));
             }
             else placed=cell.Owner;
         }
