@@ -9,6 +9,9 @@ namespace StardewPBR;
 internal readonly record struct Sky(Vector3 Direction, Vector3 Ambient, Vector3 Beam,
     Vector3 Horizon, float Rain, float Night=0)
 {
+    // Meter from the world clock, independent of camera framing and moving lights.
+    internal float OutdoorExposure {get;init;}=0;
+
     // Indoor art already carries the room tint. Keep the lantern and
     // local lights without projecting weather or a sun through the roof.
     internal static Sky Interior=>new(Vector3.UnitZ,new Vector3(.84f),Vector3.Zero,Vector3.Zero,0);
@@ -53,7 +56,8 @@ internal readonly record struct Sky(Vector3 Direction, Vector3 Ambient, Vector3 
         var horizon=Vector3.Lerp(new Vector3(17,32,72),
             Vector3.Lerp(new(92,163,230),new(246,128,62),gold),daylight);
         horizon=Vector3.Lerp(horizon,new Vector3(89,108,131)*(.38f+.62f*daylight),cloud);
-        return new(dir,sky,beam,horizon,rain,1-daylight);
+        return new(dir,sky,beam,horizon,rain,1-daylight)
+            {OutdoorExposure=daylight*(1-.22f*Sat(cloud))};
     }
 }
 

@@ -276,7 +276,7 @@ internal sealed unsafe partial class ShadowDevice
         triple(U("bias"),sunLand.Sun?.Bias??-1,sunPose.Sun?.Bias??-1,rows);
         triple(U("dims"),width,data.Rows,data.Height);
         four(U("params"),data.Scale.ZScale,data.Preview?0:data.Sky.Night,133+RenderSettings.LightRadius,FaceSize);
-        four(U("localGrid"),8,localRows,FixtureSize,0);
+        four(U("localGrid"),8,localRows,FixtureSize,data.Sky.OutdoorExposure);
         Vec("ambient",data.Ambient);Vec("eye",data.Eye);Vec("center",data.Source);
         Vec("beam",data.Sky.Beam);Vec("sunDir",data.Sky.Direction);
         number(U("count"),n);number(U("preview"),data.Preview?1:0);number(U("occlude"),data.Shadows?1:0);
