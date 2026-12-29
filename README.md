@@ -11,7 +11,7 @@ The title screen and open game menus use their native sprites for surface normal
 1. Install SMAPI 4.5.2 for Stardew Valley 1.6.15.
 2. Build the mod as described below or unpack the test ZIP. Put the StardewPBR folder in Mods. Check that StardewPBR.dll and manifest.json are directly inside that folder.
 3. Launch through SMAPI and go outdoors on your farm. Allow a moment for surface maps and torch lighting to build. Move the mouse to aim the lantern while you walk and use tools. Held tools cast a shadow from the current swing pose.
-4. Press **Q** to switch between **Original** and **Remastered** (lit RGB). Press **C** to cycle **RGB → Normal → Metal → Roughness → RGB**. From any diagnostic view, **Q** goes to Original and another **Q** returns to RGB. From Original, **C** goes directly to Normal. While these shortcuts are active, use a left click for tools.
+4. Press **Q** to crossfade between **Original** and **Remastered** (lit RGB). Press it again during the transition to reverse the fade. Press **C** to cycle **RGB → Normal → Metal → Roughness → RGB**. From any diagnostic view, **Q** goes to Original and another **Q** returns to RGB. From Original, **C** goes directly to Normal. While these shortcuts are active, use a left click for tools.
 5. Left-drag a roof, sprite or cliff to enter model preview and orbit around that point. Click without dragging to use the selected item. Walk with **WASD**. The camera follows your farmer and keeps your pan, zoom and rotation. Drag sideways to turn, up or down to tilt, or drag a different surface to change the pivot. **Shift+left-drag** or middle-drag pans. Scroll to zoom and use **R** to reset the framing. In orbit, **M** switches between the untextured mesh and RGB. **Q** keeps the camera angle and shows the unlit textures. **Esc** returns to the lit game.
 6. Press **F7** to toggle depth of field. Move the cursor from a nearby tree to the ground behind it. Focus follows the visible surface under the pointer, including the farmer when you point at them. The cursor and interface stay sharp. Depth of field stays on during pickups and menus. While a menu is open, the lantern and focus stay on the last world point so moving between buttons leaves the background steady. It pauses during inspection and when lighting is off.
 7. Press **F8** to switch live lighting off or back on. Outdoors, press **F9** to inspect an interactive regional snapshot. Close it with Escape or F9 to resume playing.
@@ -28,7 +28,7 @@ The [desktop launchers](tools/launch/README.md) use the latest shared build.
 
 ### 3D controls
 
-Select the **3D** tab immediately left of Exit in the game menu. Click a switch to toggle it, or select it with Up and Down and press Space. Left turns the selected switch off and Right turns it on. Switch tabs or close the menu as usual.
+Select the **3D** tab immediately left of Exit in the game menu. Click a switch to toggle it, or select it with Up and Down and press Space. Left turns the selected switch off and Right turns it on. Scroll the page with the wheel, drag the scrollbar or use Page Up and Page Down. Moving through the controls with Up and Down also scrolls them into view.
 
 | Control | Default | Effect |
 | --- | --- | --- |
@@ -36,10 +36,13 @@ Select the **3D** tab immediately left of Exit in the game menu. Click a switch 
 | 3D geometry | On | Turn it off to project the native 2D world onto one level ground plane. Aperture can still focus on the row under the cursor. Turn it back on to use 3D lighting, model picking and the terrain editor. |
 | Soft shadows | On | The cursor light uses 16 points on a circle with a radius of one source pixel. Off uses one centered light at full power. |
 | Visible fish | On | Show fish and their underwater shadows in RGB, and inspect moving fish in Normal. |
+| Time of day | Auto | Drag the track to preview outdoor light from 6 AM to 1:50 AM. Left and Right move ten minutes. The tick marks noon. Click **Auto** or press Space on the row to follow the usual lighting schedule. |
 | Ambient occlusion | 100% | Drag the slider or use Left and Right in 25% steps. 0% removes ambient contact shading. Try 250% for a stronger effect or 600% to inspect edges. Space or Enter on the slider restores 100%. |
 | Show occlusion map | Off | View the amount of ambient light that reaches each visible surface. White means fully open. Dark areas receive less light. This view resets when the game restarts. |
 
-The GPU renderer uses the same occlusion settings in the game and in lit Model Preview. The weight saves immediately. Direct sunlight, the cursor lamp and their cast shadows stay independent of this control. Turning off **3D geometry** disables both occlusion controls, **Soft shadows** and **Visible fish** until you restore geometry.
+Time of day previews the sun, sky and shadows for this session. It leaves the save clock, schedules, weather, crop growth and HUD clock alone. Auto follows the current outdoor time in the game and uses 9 AM in the clear Object Review yard. Indoor lighting stays local.
+
+The GPU renderer uses the same occlusion settings in the game and in lit Model Preview. The weight saves immediately. Direct sunlight, the cursor lamp and their cast shadows stay independent of this control. Turning off **3D geometry** disables the time preview, both occlusion controls, **Soft shadows** and **Visible fish** until you restore geometry.
 
 Lens and light sampling are fixed. With both 3D geometry and aperture off, the world stays in its original 2D view.
 
@@ -90,7 +93,7 @@ Notes are stored as JSON with the save ID, map name and world-space X, Y and Z i
 
 Press **F10** from a loaded single-player save to open the sprite review queue. Loose pickups awaiting review come first, starting with stone, wood, coal, sap and fiber. They hover three source pixels above their landing surface and cast shadows from the same moving meshes used during play. Trees, mine nodes and planted crops remain rooted. The rest of the queue shows revised geometry, models ready for a first review, models that need work, and approved models. First reviews start with farm debris, trees, fences, early equipment and crops. After up to three of these pages, pending Forest and Farm banks, hillside steps, and Farm, Backwoods and Forest cliff tours appear together. On a native cliff tour use **J** for another stop or **[** and **]** to change pages. The order refreshes when the queue opens so stations stay in place during a review. Walk along the aisle in front of the models or use **[** and **]** to move between pages. Press **[** on the first page to reach the last page, where approved models appear. Press **]** on the last page to return to the first. Use `pbr_review queue` to refresh from the first page, or `pbr_review 3` to open a fixed reference section. **F10** returns to where you entered. Use the **Stardew PBR - Object Review** shortcut to open the queue directly. **F7** toggles aperture.
 
-Outdoor review pages always show clear 9 a.m. sunlight, so you can compare shadows across visits. Indoor pages keep their room lighting. Your save’s clock and weather stay intact.
+Outdoor review pages default to clear 9 a.m. sunlight, so you can compare shadows across visits. Indoor pages keep their room lighting. Your save’s clock and weather stay intact.
 
 Loose items such as coal, copper ore, copper bars and harvested parsnips use the same model in Object Review, on the ground and in the farmer’s hands. The game controls drop size, bounce and pose. An ore node or a growing parsnip has its own model until it yields an item. Inventory and toolbar icons stay in 2D.
 
@@ -235,7 +238,7 @@ Look down the right side of the barn to check the two low stacks. From a side vi
 
 Placeables include arched chests, tapered drums, inclined solar panels and irregular decorations measured at eight heights. The common scene assembles terrain patches once per captured landscape, shares indexed physical meshes between placements and attaches moving sprites to their posed models. In orbit, **M** shows the untextured physical caster. The native art pass retains the painted silhouettes. Custom artwork can still require a first-use fit.
 
-In outdoor PBR views the sun casts shadows from each model’s triangles. Look at a loose stone with the cursor well away from it at sunrise and again in the afternoon. The shadow changes sides and disappears when the stone is picked up. Cloud cover softens the contrast. Interiors use local lights.
+In outdoor PBR views the sun casts shadows from each model’s triangles. At 6 AM and seasonal dusk, a vertical object on level ground casts a shadow four times its physical height. The morning sun lights the building fronts through noon. In the afternoon it moves behind them. The long evening shadows hold their direction as the direct light fades to dim, cool ambient light. Torches and the cursor lamp stay active. Look at a loose stone with the cursor well away from it at sunrise and again in the afternoon. The shadow changes sides and disappears when the stone is picked up. Cloud cover softens the contrast. Interiors use local lights.
 
 World draws and geometry use private copies of the stock sheets with identified translucent ground marks removed. This covers loose items, craftables, fences, furniture, vegetation and buildings. Original view and menus retain the installed art. Unrecognized textures and opaque painted details are left intact.
 
@@ -312,9 +315,9 @@ Set Deck to true and Height to 12 on a bridge to raise the planks independently 
 
 ### Limits of the alpha
 
-* Live effects run in solo locations. Rooms keep the lantern and torch lighting under neutral ambient light. Sun, moon and weather are outdoors only. Split-screen and multiplayer are excluded. The inspector and live view capture at most 1536 × 1280 source pixels each. New sections can take a moment to build. Opening the inspector uses extra memory.
+* Live effects run in solo locations. Rooms keep the lantern and torch lighting under neutral ambient light. Sun and weather are outdoors only. Split-screen and multiplayer are excluded. The inspector and live view capture at most 1536 × 1280 source pixels each. New sections can take a moment to build. Opening the inspector uses extra memory.
 * Hidden faces, overhanging scenery and painted detail are estimates. Shoreline and cliff recognition depends on tile conventions, sprite colours and visible geometry. Directional shadows have a finite range. Custom art, irregular cliffs, occluded banks and submerged objects need further testing.
-* Water samples the captured scenery and current visible actors. With a steady camera and lamp, only the water pixels need fresh wave samples between sky updates. The game supplies its own underlying day and night tint. Differences between snapshots and gameplay are possible. The preview cannot reconstruct every hidden surface or offscreen character.
+* Water samples the captured scenery and current visible actors. With a steady camera and lamp, only the water pixels need fresh wave samples between sky updates. PBR supplies the outdoor day and night tint in the lit view. Original retains the native lighting. Differences between snapshots and gameplay are possible. The preview cannot reconstruct every hidden surface or offscreen character.
 * Standard farmer layers, character, animal and critter textures are sampled. Unusual texture names, mixed sheets and custom draw effects can be missed. Actor anchors are estimates. A fast pose change can lead the worker by a frame or more. The F9 snapshot freezes the pose at capture time.
 * At a new location the game draws normally while a worker builds the lighting scene. Lighting and focus fade in together over about a fifth of a second once the new view is covered. Capturing a large map can still cause a brief pause. Structural changes such as placing a multi-part machine, attaching a torch to a post or removing a mature tree can still trigger a new capture. The existing lighting stays active until the replacement is ready. Custom pickup art outside the standard 16 × 16 item format may lack a proxy. Toggle F8 twice to refresh other edits, such as changing a tile in place.
 * Capture relies on specific game and MonoGame internals. If the hooks are incompatible the mod logs an error and leaves the preview disabled.
