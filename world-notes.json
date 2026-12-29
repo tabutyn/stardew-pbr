@@ -7881,9 +7881,10 @@
       "Layer": "Buildings"
     },
     "UpdatedUtc": "2026-12-28T18:10:37.054464Z",
-    "Resolved": false,
-    "Resolution": "",
-    "ResolutionCommit": ""
+    "Resolved": true,
+    "Resolution": "Restore the Forest tower using the real WizardHouse door at tile 901 as an inert visual identifier. Review keeps its open traversal.",
+    "ResolutionCommit": "b20f66227395e631fde1d019f486ea1f3b7baf43",
+    "ResolvedUtc": "2026-12-29T05:34:47Z"
   },
   {
     "Id": "43204c5d57fa4d4780bc164a1105affd",
@@ -7894,9 +7895,10 @@
     "Z": 61.664154,
     "Text": "all of this top green should be a flat horziontal surface with normal maps",
     "UpdatedUtc": "2026-12-28T18:11:28.328456Z",
-    "Resolved": false,
-    "Resolution": "",
-    "ResolutionCommit": ""
+    "Resolved": true,
+    "Resolution": "A horizontal surface at one height connects maze hedges. Give the leaves relief normals from the paint.",
+    "ResolutionCommit": "b20f66227395e631fde1d019f486ea1f3b7baf43",
+    "ResolvedUtc": "2026-12-29T05:34:47Z"
   },
   {
     "Id": "d7d67301b4744882ae8bbdd4dffe7864",
@@ -7907,9 +7909,10 @@
     "Z": 67.63208,
     "Text": "this house is broken bottom to top but also its not taking on lighting correctly",
     "UpdatedUtc": "2026-12-28T18:12:37.594737Z",
-    "Resolved": false,
-    "Resolution": "",
-    "ResolutionCommit": ""
+    "Resolved": true,
+    "Resolution": "Restore the native shop and tower match in the walkable festival copy so the entire hut uses its assembled geometry and relief shading.",
+    "ResolutionCommit": "b20f66227395e631fde1d019f486ea1f3b7baf43",
+    "ResolvedUtc": "2026-12-29T05:34:47Z"
   },
   {
     "Id": "249d44650bf643a597bc3b674edfebab",
@@ -7925,9 +7928,10 @@
       "Layer": "Back"
     },
     "UpdatedUtc": "2026-12-28T18:13:22.606987Z",
-    "Resolved": false,
-    "Resolution": "",
-    "ResolutionCommit": ""
+    "Resolved": true,
+    "Resolution": "Carry the cart apron elevation into the lower backdrop behind it without covering stairs, water or edited boundaries.",
+    "ResolutionCommit": "b20f66227395e631fde1d019f486ea1f3b7baf43",
+    "ResolvedUtc": "2026-12-29T05:34:47Z"
   },
   {
     "Id": "fa340484348b447084b5e84588c39da5",
@@ -7938,9 +7942,10 @@
     "Z": 66.49609,
     "Text": "this should emit light",
     "UpdatedUtc": "2026-12-28T18:13:50.156902Z",
-    "Resolved": false,
-    "Resolution": "",
-    "ResolutionCommit": ""
+    "Resolved": true,
+    "Resolution": "Register the paired fire feature and the flames over the hedge as elevated emitters in both views.",
+    "ResolutionCommit": "b20f66227395e631fde1d019f486ea1f3b7baf43",
+    "ResolvedUtc": "2026-12-29T05:34:47Z"
   },
   {
     "Id": "0e0aaf3c7c4c415faa65cfa56a8aeb65",
@@ -7951,9 +7956,10 @@
     "Z": 64.29988,
     "Text": "this flames should emit light",
     "UpdatedUtc": "2026-12-28T18:14:06.263646Z",
-    "Resolved": false,
-    "Resolution": "",
-    "ResolutionCommit": ""
+    "Resolved": true,
+    "Resolution": "Register the paired fire feature and the flames over the hedge as elevated emitters in both views.",
+    "ResolutionCommit": "b20f66227395e631fde1d019f486ea1f3b7baf43",
+    "ResolvedUtc": "2026-12-29T05:34:47Z"
   },
   {
     "Id": "6a1d9b9c62d74ebc9b73cdc0ae92d519",
