@@ -115,8 +115,10 @@ internal static class RenderBench
         var lens=new ApertureMap(w*4,h*4);
         var lighting=new Lighting(scene);
         lighting.RenderLive(field);
-        var sun=new Sunlight(scene);
-        var mask=new float[scene.W*scene.H];
+        // Keep the local light outside the fixture so this stage measures
+        // the production sun pass alone, including instance collection.
+        var outside=new Vector3(-1024);
+        var moving=LightMaps.Empty;
         void Time(string name,Action<Cutout[]> draw,Func<uint> result)
         {
             for(int i=0;i<9;i++)draw(poses[i%3]);
@@ -139,8 +141,8 @@ internal static class RenderBench
             foreach(uint bits in data)h=unchecked((h^bits)*16777619);
             return h;
         }
-        Time("sun",a=>sun.Project(field.View,sky,a,mask,false),
-            ()=>Hash(mask.Select(BitConverter.SingleToUInt32Bits)));
+        Time("sun",a=>moving=scene.World.Moving(sky,outside,a),
+            ()=>Hash(moving.SunMap!.Values.Select(BitConverter.SingleToUInt32Bits)));
         Time("resources",a=>lighting.ComposeLive(field,a),()=>Hash(field.Scale.Concat(field.Emit)));
         Time("lens",a=>lens.Update(scene,a,camera),()=>Hash(lens.Vertices.Take(lens.Count)
             .SelectMany(v=>new[]{BitConverter.SingleToUInt32Bits(v.Position.X),

@@ -15,6 +15,12 @@ if(args.Length>0 && args[0]=="--merge-approvals")
     return;
 }
 
+if(args.Contains("--gpu-bench"))
+{
+    TriangleChecks.Hardware(Check,benchmark:true);
+    return;
+}
+
 if(args.Contains("--render-bench"))
 {
     RenderBench.Run();

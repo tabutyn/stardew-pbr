@@ -91,7 +91,7 @@ internal static class TriangleChecks
             Survey.Prepare(scene)==scene.World.Ground.Value,"gameplay and preview use the same crop scene and lantern visibility");
     }
 
-    internal static void Hardware(Action<bool,string> check)
+    internal static void Hardware(Action<bool,string> check,bool benchmark=false)
     {
         ShadowBackend.Start(Console.WriteLine);
         try
@@ -101,6 +101,13 @@ internal static class TriangleChecks
             if(new[]{"llvmpipe","softpipe","software rasterizer","swiftshader","gdi generic"}.Any(
                 s=>gpu.Renderer.Contains(s,StringComparison.OrdinalIgnoreCase)))
                 throw new Exception("Software graphics driver detected");
+            if(benchmark)
+            {
+                RenderBench.Run();
+                check(ShadowBackend.Device==gpu,"the benchmark kept the GPU context");
+                Console.WriteLine($"Passes {gpu.Passes}, draws {gpu.Draws}, instanced {gpu.InstancedDraws}, uploads {gpu.Uploads}.");
+                return;
+            }
             var arch=Arch();
             var objects=Enumerable.Range(0,150).Select(i=>new ModelInstance(arch,new(i%15*16,i/15*16,0))).ToArray();
             var lamp=new Vector3(30,37,5);

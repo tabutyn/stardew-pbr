@@ -186,11 +186,11 @@ On the standard farm, the western cliff bends at 45 degrees. Move the lantern fr
 
 ## How it works
 
-The mod asks the game to render a map at one pixel per source texel. It routes its own PNG into memory and records the corresponding sprite draws. Alpha coverage and draw order identify the visible sprite at each pixel. A per-surface estimator combines that silhouette, the sprite category and local colour gradients to infer height, normals, metalness and roughness.
+The mod asks the game to render a map at one pixel per source texel. It records the sprite draws and reads the color buffer, with an in-memory PNG fallback. Alpha coverage and draw order identify the visible sprite at each pixel. A per-surface estimator combines that silhouette, the sprite category and local colour gradients to infer height, normals, metalness and roughness.
 
-The orthographic art camera looks down at 45°. Its vertical scale matches the game projection (X, Y − Z). Press **F9**, then **P**. Cyan marks edges and changes of slope. Gold shows visible art missed by the model. Pink shows geometry spilling onto exposed ground. Foreground objects hide occluded areas. Press **P** again for the unchanged art. Use **9** and drag to inspect the volume from another direction.
+The calibrated orthographic art camera looks down at 30°. Physical elevation is scaled by the tangent of 30° to retain the game projection (X, Y − Z) in sprite coordinates. Press **F9**, then **P**. Cyan marks edges and changes of slope. Gold shows visible art missed by the model. Pink shows geometry spilling onto exposed ground. Foreground objects hide occluded areas. Press **P** again for the unchanged art. Use **9** and drag to inspect the volume from another direction.
 
-Building shapes follow roof ridges, porches and wall corners measured in the game’s 45° view. Flat details such as painted shutters and barn braces stay on the wall. Rotate around the farm to see the open chicken pen, the mill sails attached to the hub and the exposed foundation of the greenhouse before repair. Inside the greenhouse, the native window bays, timber rim and angled front corners define the walls. The entry stays open between the jambs.
+Building shapes follow roof ridges, porches and wall corners measured in the native sprite view. Flat details such as painted shutters and barn braces stay on the wall. Rotate around the farm to see the open chicken pen, the mill sails attached to the hub and the exposed foundation of the greenhouse before repair. Inside the greenhouse, the native window bays, timber rim and angled front corners define the walls. The entry stays open between the jambs.
 
 Look down the right side of the barn to check the two low stacks. From a side view the well ridge should line up with the center of the stone ring. In the lit view the mill casts from a flat stone base with clipped corners. Completed buildings with a recognized PBR model use the generated caster during live lighting. Turning off live lighting restores the game’s contact shadows.
 
@@ -228,7 +228,7 @@ Wild tree seeds, sprouts and saplings follow the growth stage, orientation and f
 
 Trees use their terrain feature tile for depth, so a mushroom cap shares its stem’s root. On the standard farm the mod matches upper and lower fence tiles into upright panels and builds the receding rails between rows. The shrinking courses of rock at the end of a ridge form a slope back to ground level.
 
-The lighting worker reuses the lantern field while both the cursor and its 3D hit stay still. It caches sun visibility in map coordinates, rounding the ray slope to keep the largest shift under a sixth of a source pixel per axis. The current draw supplies moving shadows and reflected sprites, so picking up an item can clear both before the next wave update. Bank faces, scenery and moving sprites compete by reflected depth, and dry foreground paint clips the water surface. At a painted shoreline, the waterline separates the horizontal water and foam from the dry rock face. Their premultiplied layers recover the game-angle color. The rotated view puts the foam on the water plane, and the river reflects the dry rock texture.
+The lighting worker reuses the lantern field while both the cursor and its 3D hit stay still. Sun depth stays valid while the light direction and the corresponding geometry stay unchanged. The current draw supplies moving shadows and reflected sprites, so picking up an item can clear both before the next wave update. Bank faces, scenery and moving sprites compete by reflected depth, and dry foreground paint clips the water surface. At a painted shoreline, the waterline separates the horizontal water and foam from the dry rock face. Their premultiplied layers recover the game-angle color. The rotated view puts the foam on the water plane, and the river reflects the dry rock texture.
 
 When the farmer moves between the four screen pixels of a lighting texel, the mod resolves the area around the farmer at screen resolution. The underlying dirt stays in place, and additive highlights stay off the character outline.
 
@@ -280,7 +280,7 @@ For fixed ground shadows, see the [native shadow audit and read-only sprite scan
 
 ### Measuring crowded views
 
-Run `dotnet run --project tests -c Release -- --render-bench` to compare lighting, geometry, aperture preparation and rotated views with 1 to 512 synthetic sprites. A quarter of the sprites move between two poses. The benchmark reports median and 95th percentile times, allocations on the calling thread and an output checksum for each pass. These timings exclude game updates, GPU uploads and display costs. Compare runs on the same machine.
+Run `dotnet run --project tests -c Release -- --render-bench` to compare lighting, geometry, aperture preparation and rotated views with 1 to 512 synthetic sprites. A quarter of the sprites move between two poses. The benchmark reports median and 95th percentile times, allocations on the calling thread and an output checksum for each pass. Use `--gpu-bench` in place of `--render-bench` to run the same workloads with GPU triangle shadows, including buffer uploads and depth readback. Both timings exclude game updates and display costs. Compare runs on the same machine.
 
 ## License
 
