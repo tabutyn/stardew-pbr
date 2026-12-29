@@ -18,7 +18,7 @@ internal sealed class NativeFish
 
     internal void Update(Scene scene,GameLocation location,IModHelper helper,IMonitor log,float seconds)
     {
-        if(disabled || !RenderSettings.Current.VisibleFish || scene.Water is not { } water)return;
+        if(disabled || !RenderSettings.Current.On(RenderFeature.Fish) || scene.Water is not { } water)return;
         water.SwimTime=seconds;
         if(water.FishTime==Game1.timeOfDay && water.FishAssets==generation)return;
         try

@@ -22,12 +22,7 @@ internal sealed class SwimMesh
             int key=x+y*25;
             if(corners.TryGetValue(key,out int known))return known;
             corners.Add(key,points.Count);
-            float u=(x-12)*.86f,v=(y-12)*.86f;
-            float arch=1.4f*Max(0,1-u*u/104-v*v/47);
-            // Crown the flank along the art camera's ray. In broadside
-            // view every shared corner projects to its native texel edge.
-            float z=arch-.30f*v;
-            points.Add(new(u,v+z,z));
+            points.Add(new(x,y,0));
             return points.Count-1;
         }
         for(int y=0;y<24;y++)
@@ -41,27 +36,43 @@ internal sealed class SwimMesh
         }
         Points=points.ToArray();
         Faces=faces.ToArray();
+        if(Points.Length==0)return;
+        // Center the painted extent, including asymmetric fins, so the
+        // school can reverse without the sprite jumping across its frame.
+        float cx=(points.Min(p=>p.X)+points.Max(p=>p.X))*.5f;
+        float cy=(points.Min(p=>p.Y)+points.Max(p=>p.Y))*.5f;
+        for(int i=0;i<Points.Length;i++)
+        {
+            float u=Points[i].X-cx,v=Points[i].Y-cy;
+            // The broad face lies close to the water plane. Keep the
+            // crown shallow and each painted cell one full pixel wide.
+            float z=.85f*Max(0,1-u*u/144-v*v/64)-.08f*v;
+            Points[i]=new(u,v+z,z);
+        }
     }
 }
 
 internal readonly record struct Swimmer(SwimMesh Mesh,Vector2 Home,float Water,float Bottom,float Phase)
 {
-    // Swim around a narrow loop instead of flipping the art at its ends.
+    // Reverse only the horizontal axis at the slow ends of each pass.
+    // Rolling the transverse axis would invert the fins on the return.
     internal void Pose(float time,Span<Vector3> vertices)
     {
         float cycle=time*(.48f+.023f*Phase)+Phase;
         float s=Sin(cycle),c=Cos(cycle);
-        var axis=Vector2.Normalize(new Vector2(13*c,-3*s));
-        var across=new Vector2(-axis.Y,axis.X);
-        Vector2 center=Home+new Vector2(13*s,3*c);
+        float facing=c<0?-1:1;
+        Vector2 center=Home+new Vector2(13*s,.8f*c);
         float scale=Min(1,(Water-Bottom)/12);
         float z=Water-(6-.45f*Sin(cycle*3))*scale;
         for(int i=0;i<Mesh.Points.Length;i++)
         {
             var local=Mesh.Points[i];
-            float bend=Max(0,-local.X)*.16f*Sin(7*time+Phase+.32f*local.X);
-            var xy=center+axis*local.X+across*(local.Y+bend-local.Z*(1-scale));
-            vertices[i]=new Vector3(xy,z+local.Z*scale);
+            float bend=Max(0,-local.X-3)*.14f*Sin(7*time+Phase+.32f*local.X);
+            float height=z+local.Z*scale;
+            // Project the same posed mesh for the camera and bed shadows.
+            // Y-Z stays at the painted row even in the shallower beach water.
+            vertices[i]=new(center.X+facing*local.X,
+                center.Y+local.Y-local.Z+bend+height-Water,height);
         }
     }
 }
@@ -134,7 +145,9 @@ internal sealed class FishLayer
         {
             var p=points[i];
             if(shadow>0)p=OnBed(p,fish.Bottom,point?light-p:light);
-            screen[i]=new Vector2(p.X,p.Y-fish.Water)+eyeSlope*(fish.Water-p.Z);
+            var projected=new Vector2(p.X,p.Y-fish.Water)+eyeSlope*(fish.Water-p.Z);
+            // Shared edges use the same subpixel grid in both directions.
+            screen[i]=new(Round(projected.X*256)/256,Round(projected.Y*256)/256);
         }
         foreach(var face in fish.Mesh.Faces)
         {
@@ -148,12 +161,17 @@ internal sealed class FishLayer
             var ab=b-a;var ac=c-a;
             float area=Cross(ab,ac);
             if(Abs(area)<.00001f)continue;
+            // Half-open edge coverage assigns a sample on a shared edge
+            // to exactly one triangle, even at the midpoint of a lane.
+            float sign=area<0?-1:1;
+            bool edgeA=Inclusive((c-b)*sign),edgeB=Inclusive(-ac*sign),edgeC=Inclusive(ab*sign);
             for(int y=t;y<=bottom;y++)
             for(int x=l;x<=r;x++)
             {
-                var q=new Vector2(x+.5f,y+.5f)-a;
-                float u=Cross(q,ac)/area,v=Cross(ab,q)/area;
-                if(u<0 || v<0 || u+v>1)continue;
+                var pixel=new Vector2(x+.5f,y+.5f);
+                var q=pixel-a;
+                float wa=Cross(c-b,pixel-b)*sign,wb=Cross(q,ac)*sign,wc=Cross(ab,q)*sign;
+                if(wa<0 || wb<0 || wc<0 || wa==0 && !edgeA || wb==0 && !edgeB || wc==0 && !edgeC)continue;
                 int i=y*scene.W+x;
                 if(scene.Height[i]!=fish.Water || !scene.Water!.Receiver(i))continue;
                 // A ray at a grazing angle may reach water again after
@@ -166,7 +184,7 @@ internal sealed class FishLayer
                     if(shadow>old.Shadow)pixels[i]=old with {Shadow=shadow};
                     continue;
                 }
-                float depth=points[face.A].Z*(1-u-v)+points[face.B].Z*u+points[face.C].Z*v;
+                float depth=(points[face.A].Z*wa+points[face.B].Z*wb+points[face.C].Z*wc)/Abs(area);
                 if(old.Opacity>0 && old.Depth>depth)continue;
                 uint ink=face.Ink;
                 var color=new Vector3(ink&255,(ink>>8)&255,(ink>>16)&255);
@@ -174,6 +192,7 @@ internal sealed class FishLayer
                 pixels[i]=new(paint,.78f*(ink>>24)/255,old.Shadow,depth);
             }
         }
+        static bool Inclusive(Vector2 edge)=>edge.Y<0 || edge.Y==0 && edge.X>0;
         static float Cross(Vector2 a,Vector2 b)=>a.X*b.Y-a.Y*b.X;
     }
 }
@@ -206,12 +225,12 @@ internal static class FishHabitat
             {
                 int x=col*80+26+(seed%29+trial*13)%29-area.X;
                 int y=row*64+12+(seed/29%40+trial*17)%40-area.Y;
-                if(x<27 || y<14 || x+27>=scene.W || y+18>=scene.H)continue;
+                if(x<27 || y<15 || x+27>=scene.W || y+15>=scene.H)continue;
                 int i=y*scene.W+x;
                 float level=scene.Height[i];
                 bool valid=true;
-                for(int k=-16;k<=16;k+=4)
-                    if(water.Clearance(i+k)<14 || scene.Height[i+k]!=level){valid=false;break;}
+                for(int k=-24;k<=24;k+=2)
+                    if(water.Clearance(i+k)<16 || scene.Height[i+k]!=level){valid=false;break;}
                 if(!valid || choose(x,y,seed) is not { } mesh)continue;
                 // These lanes are beyond the eight-pixel sand slope. Use
                 // the existing open-water seabed where the map supplies one.

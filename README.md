@@ -28,14 +28,16 @@ The [desktop launchers](tools/launch/README.md) use the latest shared build.
 
 ### 3D controls
 
-Open the in-game menu and select **3D** immediately left of Exit. Click a row to toggle it, or select it with Up and Down and press Space. Left turns the selected feature off and Right turns it on. Done or Escape closes the panel. SMAPI saves the switches across saves and launcher updates.
+Select the **3D** tab immediately left of Exit in the game menu. Click a row to toggle it, or select it with Up and Down and press Space. Left turns the selected feature off and Right turns it on. Changes save immediately. Switch tabs or close the menu as usual.
 
 | Switch | Default | Effect |
 | --- | --- | --- |
 | Aperture camera | On | Focus follows the cursor. **F7** changes the same setting. |
 | 3D geometry | On | Turn it off to project the native 2D world onto one level ground plane. Aperture can still focus on the row under the cursor. Turn it back on to use 3D lighting, model picking and the terrain editor. |
-| Soft shadows | On | The cursor light uses 16 points on a circle with a radius of one source pixel. Off uses one centered light at full power. Flat mode shows this switch greyed out and off. Re-enabling geometry restores the previous choice. |
-| Visible fish | On | Show swimming fish and their shadows beneath the water in lit views. The choice is remembered while viewing the native 2D game. |
+| Soft shadows | On | The cursor light uses 16 points on a circle with a radius of one source pixel. Off uses one centered light at full power. |
+| Visible fish | On | Show swimming fish and their shadows beneath the water in lit views. |
+
+Turning off **3D geometry** turns off and greys out **Soft shadows** and **Visible fish**. Turning geometry back on restores your choices for both.
 
 Lens and light sampling are fixed. Earlier slider values are ignored. With both 3D geometry and aperture off, the world stays in its original 2D view.
 
@@ -255,7 +257,7 @@ When the farmer moves between the four screen pixels of a lighting texel, the mo
 
 Try the Mountain lake, the Beach pier or the water in front of the first Object Review aisle in the lit view. Move the lamp past a swimming fish. Its shadow moves over the bed, and ripples and reflections pass over the fish. Orbit changes the viewing angle through the water. Original view retains the game artwork.
 
-PBR reads Stardew’s location and fish data, including fishing areas, local season, conditions, hours and weather. It uses the game’s aquarium art at runtime. Each fish bends and turns a mesh shaped by the painted texels. The same triangles project sunlight and lantern shadows onto a submerged floor. Open tidal water uses the existing sand bed. Other open water uses an estimated depth of 14 source pixels in freshwater and 19 in the ocean.
+PBR reads Stardew’s location and fish data, including fishing areas, local season, conditions, hours and weather. It uses the game’s aquarium art at runtime. Fish swim mostly left and right, keeping their broad side toward the surface. They mirror horizontally at each turn so their fins stay upright. The game camera shows each painted texel at its original scale while the tail flexes. The same triangles project sunlight and lantern shadows onto a submerged floor. Open tidal water uses the existing sand bed. Other open water uses an estimated depth of 14 source pixels in freshwater and 19 in the ocean.
 
 The schools are decorative. They use supported swimming species with direct item IDs and enough open water to turn. Catch rolls, inventories and saves are unaffected. The review channel uses the Mountain pool and shore reviews use the Beach pool. During a cast, PBR leaves the native line and bobber clear.
 

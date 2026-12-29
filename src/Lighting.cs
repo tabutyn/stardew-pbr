@@ -686,7 +686,7 @@ internal sealed partial class Lighting
                 }
                 if(receiver)
                 {
-                    water[sample].Surface.Apply(mirrors,exposure,ref factor,ref glow,submerged);
+                    water[sample].Surface.Apply(mirrors,exposure,ref factor,ref glow,submerged,i);
                 }
                 if(fixedShade[i]>0)
                 {

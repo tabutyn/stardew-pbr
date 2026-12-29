@@ -55,8 +55,60 @@ static class UnderwaterChecks
         var right=new Vector3(112,56,18);
         int[] Samples(bool body)=>Enumerable.Range(0,w*h).Where(i=>layer.Read(i,out var t) &&
             (body?t.Opacity>0:t.Shadow>0)).ToArray();
+        bool upright=true,whole=true;
+        int firstX=w,lastX=0,firstY=h,lastY=0;
+        foreach(float depth in new float[]{TidalArt.BedDrop,14,19})
+        {
+            water.Fish=new[]{swimmer with {Bottom=swimmer.Water-depth}};
+            for(int step=0;step<96;step++)
+            {
+                float phase=step*MathF.Tau/96;
+                layer.Render(scene,null,view,phase/.48f,dark,left,false);
+                var mask=Samples(true);
+                whole&=mask.Length==117;
+                var fin=mask.Where(i=>layer.Read(i,out var t) && t.Paint.X>t.Paint.Y).ToArray();
+                int x=(mask.Min(i=>i%w)+mask.Max(i=>i%w))/2;
+                int y=(mask.Min(i=>i/w)+mask.Max(i=>i/w))/2;
+                // At a stopped turn either facing is valid.
+                upright&=fin.Length==1 && fin[0]/w<y &&
+                    (step is 24 or 72 || (fin[0]%w>x)==(step<24 || step>72));
+                firstX=Math.Min(firstX,x);lastX=Math.Max(lastX,x);
+                firstY=Math.Min(firstY,y);lastY=Math.Max(lastY,y);
+            }
+        }
+        check(whole,"each painted texel survives a complete swimming cycle at all three bed depths");
+        check(upright && lastX-firstX>=25 && lastY-firstY<=3,
+            "the upper fin stays above the body and reverses with a mostly horizontal pass");
+        // A four-tile review channel has about three tiles of exposed
+        // water once the banks have been fitted.
+        var channelOwners=(int[])owners.Clone();
+        for(int i=0;i<w*h;i++)
+            if(i/w<30 || i/w>=78)channelOwners[i]=1;
+        var channel=new Scene(scene.Frame with {Owner=channelOwners});
+        var lanes=FishHabitat.Populate(channel,false,(_,_,_)=>mesh);
+        bool fits=lanes.Length>0;
+        foreach(var fish in lanes)
+        {
+            channel.Water!.Fish=new[]{fish};
+            for(int step=0;step<40;step++)
+            {
+                layer.Render(channel,null,view,step*.4f,dark,left,false);
+                fits&=layer.Count==117;
+            }
+        }
+        check(fits,"swimming lanes leave space for the entire fish between the review channel banks");
+        water.Fish=new[]{swimmer};
         layer.Render(scene,null,view,0,dark,left,true);
         var body=Samples(true);var shade=Samples(false);
+        var wave=new Reflections.Sample(0,Vector3.One,default,default,default,0,0,0,1,Vector3.One);
+        var gain=Vector3.One;
+        var glow=Vector3.Zero;
+        wave.Apply(null,0,ref gain,ref glow,layer,body[0]);
+        check(layer.Read(body[0],out var pixel) && glow==pixel.Color && gain==pixel.Transmission,
+            "displaced reflections preserve the fish texel directly under the receiver");
+        glow=Vector3.Zero;
+        (wave with {Mirror=body[0]}).Apply(null,0,ref gain,ref glow,layer,0);
+        check(glow==Vector3.Zero,"a wave cannot copy a neighbouring fish texel into open water");
         layer.Render(scene,null,view,0,dark,right,true);
         var other=Samples(false);
         check(body.Length>30 && body.SequenceEqual(Samples(true)) && shade.Length>0 && other.Length>0 &&
@@ -65,6 +117,10 @@ static class UnderwaterChecks
         var settings=RenderSettings.Current;
         try
         {
+            RenderSettings.Current=settings.Set(RenderFeature.Geometry,false);
+            layer.Render(scene,null,view,0,dark,right,true);
+            check(layer.Count==0 && water.Fish.Length==0,
+                "flat geometry hides the school and its shadows even with a saved fish preference");
             RenderSettings.Current=settings.Set(RenderFeature.Fish,false);
             layer.Render(scene,null,view,0,dark,right,true);
             check(layer.Count==0 && water.Fish.Length==0,
