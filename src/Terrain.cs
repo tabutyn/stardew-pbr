@@ -518,7 +518,6 @@ internal sealed partial class Terrain
             bool basket=tile.Water && !cap && f.Sprites[f.Owner[i]].Design==Design.CrabPot;
             elevation[i]=datum>=0?(short)datum:(short)Math.Clamp(water || basket?tile.WaterZ??DefaultWater:tile.SurfaceZ??0,-64,96);
         }
-        deckLevels=planks.Values.Distinct().ToArray();
         if(!f.FarmCliffs && tiles.Any(tile=>tile.EastApron))FitIslandApron(f.Area);
         // Read the terrain underneath foliage and use the fractional
         // position of the drawn cliff edge when picking.
@@ -866,6 +865,8 @@ internal sealed partial class Terrain
         if(f.Profiles is {SewerGrates.Count:>0} sewer)FitSewerGrates(f,sewer);
         MatchReturnEdges();
         FitPaintedEnds(f);
+        FitTidal(f);
+        deckLevels=planks.Values.Distinct().ToArray();
         FitPortal(f);
         RespectCoastEdits();
         FitShoreSeams();
@@ -891,7 +892,7 @@ internal sealed partial class Terrain
     internal Terrain WithEdits(Frame frame)
     {
         // Do not overlay a new drawing on already fitted terrain.
-        if(frame.TerraceRise==WalkLevels.HilltopRise || hasTurf || HasElevationEdits || HasSewerGrates || frame.Profiles is {WetCliffs.Count:>0})return new Terrain(frame,tiles);
+        if(frame.World.Tidal!=null || frame.World.CoastalCrests!=null || frame.TerraceRise==WalkLevels.HilltopRise || hasTurf || HasElevationEdits || HasSewerGrates || frame.Profiles is {WetCliffs.Count:>0})return new Terrain(frame,tiles);
         var next=(Terrain)MemberwiseClone();
         next.elevation=(short[])elevation.Clone();
         next.face=(byte[])face.Clone();

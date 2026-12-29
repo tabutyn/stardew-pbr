@@ -741,7 +741,7 @@ internal sealed class LiveLighting
                     Game1.game1.IsActive && !Game1.dialogueUp && contact.Owner>=0;
                 var mouse=Microsoft.Xna.Framework.Input.Mouse.GetState();
                 var rings=renderer.Scene.Water?.Cursor.Update(renderer.Scene,hover?contact.Point:null,clock,
-                    new(mouse.X,mouse.Y))??default;
+                    new(mouse.X,mouse.Y)).AtSea(renderer.Scene,Game1.currentLocation.waterPosition)??default;
                 var update=ready?.Next(renderer.Scene,v,seconds,fishing,shapes,source)??LightUpdate.Full;
                 if(update==LightUpdate.Ripples)
                 {

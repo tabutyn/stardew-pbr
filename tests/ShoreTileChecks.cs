@@ -4,8 +4,120 @@ namespace StardewPBR;
 
 static class ShoreTileChecks
 {
+    static void TidalChecks(Action<bool,string> check)
+    {
+        var fit=new ShoreFit();
+        var sand=new ShoreFit.Contact[256];
+        for(int i=0;i<256;i++)if(i/16<10)sand[i]=ShoreFit.Contact.Land;
+        fit.Add(0,0,new(Dry.N|Dry.W|Dry.E,-2,sand,true));
+        fit.Solve();
+        var shore=fit.Mesh(0,0);
+        check(shore.Height(8,0)==0 && shore.Height(8,9) is >-2 and <-1.8f && shore.Height(8,10)==-2 &&
+            Enumerable.Range(1,15).All(y=>shore.Height(8,y)-shore.Height(8,y-1) is >=-.4f and <=.001f),
+            "the Beach Farm sand descends gradually over eight pixels and meets the flat tide line");
+
+        const int w=80,h=96,n=w/16;
+        var map=new TerrainSpriteMap.Builder(55,103);
+        const string island="island_tilesheet_1";
+        void Stamp(int x,int y,string layer,int id,Func<int,int,uint> cut,string family=island)=>
+            map.Add(x,y,new(family,layer,id,TerrainRole.Ground),sheet:family.GetHashCode(),sample:cut);
+        uint Solid(int u,int v)=>0xff2655aau;
+        Stamp(50,99,"Buildings",525,(u,v)=>u>=12?Solid(u,v):0);
+        Stamp(54,99,"Buildings",524,(u,v)=>u<4?Solid(u,v):0);
+        Stamp(51,99,"Back",552,Solid);
+        Stamp(51,102,"Buildings",616,(u,v)=>v<3 || u is 6 or 7?Solid(u,v):0);
+        Stamp(52,98,"Back",980,(u,v)=>u is >=4 and <=12?Solid(u,v):0xffadd300u);
+        var tiles=Enumerable.Repeat(new TileInfo(true,WaterZ:-2),n*h/16).ToArray();
+        var f=new Frame(w,h,new byte[3*w*h],new int[w*h],new[]{new Sprite(Kind.Water,0,0,w,h),
+            new Sprite(Kind.Wood,0,0,w,h)},Array.Empty<Vector2>(),Tiles:tiles,Area:new(800,1552,w,h));
+        f.World.BeachTide=true;
+        TidalArt.Read(f.World,map.Finish(),tiles,n,50,97,true,false,false);
+        var bed=new ShoreTile(-2,Enumerable.Repeat(-2f,324).ToArray());
+        f.World.Coast=Enumerable.Repeat<ShoreTile?>(bed,tiles.Length).ToArray();
+        foreach(var (index,piece) in f.World.Tidal!)
+            for(int i=0;i<256;i++)
+                if(piece.Solid(i%16,i/16))f.Owner[(index/n*16+i/16)*w+index%n*16+i%16]=1;
+        var scene=new Scene(f);
+        var terrain=scene.Terrain!;
+        check(terrain.Height(36*w+13)==12 && terrain.Height(46*w+66)==12 &&
+            terrain.Height(36*w+22)==2 && terrain.Bed(36*w+22)==-2 && terrain.OpenWater(36*w+10),
+            "both rails share one height over the detached boards with sea beneath the crossing");
+        check(terrain.WetCliffRock(87*w+22) && !terrain.OpenWater(87*w+22) && terrain.OpenWater(87*w+24) &&
+            scene.Pick(22,87).Point.Z>-2 && scene.Pick(24,87).Point.Z==-2,
+            "the end of the pier casts only through its fascia and posts");
+        check(terrain.Height(20*w+38)>terrain.Height(24*w+38) && terrain.OpenWater(20*w+32) &&
+            terrain.TidalSides.Any(s=>s.D.Z==-7) && terrain.Seabed().Any(s=>s.A.Z==-7 && s.C.Z==-7),
+            "solid roots extend below the sea to a separate floor without lifting teal water");
+        var tide=default(CursorRipples.Field).AtSea(scene,32);
+        check(!tide.Active && tide.Tide is >.45f and <.47f && tide.AtSea(scene,64).Tide==0,
+            "a complete native water scroll raises and lowers the sea without generating any cursor wakes");
+        var geometry=Survey.Prepare(scene);
+        Survey Draw(CursorRipples.Field phase)
+        {
+            var camera=new Survey(w,h,new Orbit(0,45),false,new uint[w*h],mesh:geometry,
+                lens:new(w,h,Vector3.Zero,Vector2.Zero)){Rings=phase};
+            camera.Draw(scene);
+            return camera;
+        }
+        var low=Draw(default);var high=Draw(tide);
+        check(low.SurfaceAt(24,87) is { } gap && Math.Abs(gap.Z+2)<.002f &&
+            high.SurfaceAt(24,87) is { } raised && Math.Abs(raised.Z+2-tide.Tide)<.002f &&
+            high.SurfaceAt(13,36) is { } rail && Math.Abs(rail.Z-12)<.002f,
+            "the orbit tide moves through the opening between the piles without moving the rail");
+
+        var islandArt=new TerrainSpriteMap.Builder(4,4);
+        for(int y=0;y<3;y++)for(int x=0;x<3;x++)
+            islandArt.Add(x,y,new("island_tilesheet_2","Buildings",x+32*y,TerrainRole.Wall),sample:Solid);
+        var cove=new WorldGeometry();
+        TidalArt.Read(cove,islandArt.Finish(),new TileInfo[16],4,0,0,false,true,false);
+        check(cove.Tidal?.Count==9 && cove.Tidal[5].Cell(7,7).Center>1 &&
+            cove.Tidal[5].Cell(15,6).B==cove.Tidal[6].Cell(0,6).A &&
+            cove.Tidal.Values.All(p=>Enumerable.Range(0,256).All(i=>{
+                var c=p.Cell(i%16,i/16);return c.C-c.B>=-1 && c.D-c.A>=-1;})),
+            "one island boulder spans nine source tiles without cracks or folded faces");
+        var turn=new TerrainSpriteMap.Builder(2,5);
+        for(int col=0;col<2;col++)
+        {
+            turn.Add(col,4-col,new("outdoorsTileSheet2","Back2",657,TerrainRole.Base),sample:Solid);
+            turn.Add(col,2,new("outdoorsTileSheet2","Buildings",546,TerrainRole.Wall),sample:Solid);
+        }
+        var joined=new WorldGeometry();
+        TidalArt.Read(joined,turn.Finish(),new TileInfo[2],2,0,2,true,false,false);
+        check(joined.Tidal?.Count==2 && Enumerable.Range(0,16).All(row=>
+            joined.Tidal[0].Cell(15,row).B==joined.Tidal[1].Cell(0,row).A &&
+            joined.Tidal[0].Cell(15,row).C==joined.Tidal[1].Cell(0,row).D) &&
+            joined.Tidal[0].Cell(1,2).Center>joined.Tidal[1].Cell(14,2).Center,
+            "wet cliff bends agree at the seam when both toe markers lie outside the camera");
+        var coastMap=new TerrainSpriteMap.Builder(1,13);
+        coastMap.Add(0,12,new("outdoorsTileSheet2","Back2",658,TerrainRole.Base),sample:Solid);
+        for(int row=0;row<10;row++)coastMap.Add(0,row,new("outdoorsTileSheet","Back",175,TerrainRole.Ground));
+        var atlas=coastMap.Finish();
+        Terrain Approach(int start)
+        {
+            var soil=new TileInfo[10-start];
+            int height=soil.Length*16;
+            var frame=new Frame(16,height,new byte[48*height],new int[16*height],
+                new[]{new Sprite(Kind.Ground,0,0,16,height)},Array.Empty<Vector2>(),Tiles:soil,
+                Area:new(0,start*16,16,height)){TerrainSprites=atlas};
+            TidalArt.Read(frame.World,atlas,soil,1,0,start,true,false,false);
+            return new Terrain(frame,soil);
+        }
+        var full=Approach(0);var cropped=Approach(5);
+        check(full.Height(143*16+6)>59 && full.Height(16*16+6)==0 &&
+            Enumerable.Range(81,63).All(y=>full.Height(y*16+6)==cropped.Height((y-80)*16+6) &&
+                Math.Abs(full.Height(y*16+6)-full.Height((y-1)*16+6))<1),
+            "the dry approach meets the raised cap and keeps its grade when the toe is outside the view");
+        var trim=new TerrainSpriteMap.Builder(1,1);
+        trim.Add(0,0,new("beach","Buildings",285,TerrainRole.Ground),sample:(x,y)=>x>=14?Solid(x,y):0);
+        var quay=new WorldGeometry();
+        TidalArt.Read(quay,trim.Finish(),new[]{new TileInfo(true,WaterZ:-1,Material:Kind.Water)},1,0,0,false,false,true);
+        check(quay.Tidal?[0] is {Elevated:true,Surface:2} cap && !cap.Solid(8,10) && cap.Solid(15,10),
+            "the quay timber rises on the opaque side of the review sprite only");
+    }
+
     internal static void Run(Action<bool,string> check)
     {
+        TidalChecks(check);
         using var stream=typeof(SpriteInventoryChecks).Assembly.GetManifestResourceStream(SpriteInventory.ResourceName)!;
         var entries=SpriteInventory.Read(stream);
         var shores=entries.Where(p=>p.Value.Category==ShoreCatalog.Category).ToArray();
@@ -561,7 +673,8 @@ static class ShoreTileChecks
         var beach=pages.Single(p=>p.Label=="Beach");
         check(beach.Sandy && beach.Ground(0,0)==24 && beach.Ground(25,16)==24 &&
             beach.WaterBase.Sheet=="Maps/spring_beach" && beach.WaterLevel==-1 &&
-            pages.Single(p=>p.Label=="Island").Ground(0,0)==39 && forest.WaterLevel==Terrain.DefaultWater,
+            pages.Single(p=>p.Label=="Island").Ground(0,0)==39 &&
+            pages.Single(p=>p.Label=="Island").WaterLevel==TidalArt.BeachWater && forest.WaterLevel==Terrain.DefaultWater,
             "the review beach continues seasonal sand to its border with a single shallow water level");
         check(beach.Water.Where(c=>c.Value!="").All(c=>
             (entries[c.Value].Frame>=370)==(ShoreTile.Neighbours(c.Key.X,c.Key.Y,beach.Board)!=0)),

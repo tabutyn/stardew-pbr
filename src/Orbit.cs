@@ -149,11 +149,12 @@ internal sealed partial class Survey
     // must not kick the pointer out of the water or drag its own source.
     internal Vector3 WaterHit(Vector3 hit)
     {
-        if(!Rings.Active || up<.05f || scene.Water==null || !Rings.Reaches(hit,hit))return hit;
+        if(up<.05f || scene.Water==null || Rings.Tide==0 && (!Rings.Active || !Rings.Reaches(hit,hit)))return hit;
         foreach(int level in scene.Water.Levels)
         {
             float dz=hit.Z-level;
-            if(Abs(dz)>CursorRipples.Amplitude+.01f)continue;
+            if(level!=TidalArt.BeachWater && !Rings.Active)continue;
+            if(Abs(dz)>(Rings.Active?CursorRipples.Amplitude:0)+Rings.Tide+.01f)continue;
             float run=dz*calibration.ZScale*forward/up;
             Vector3 rest=new(hit.X-sin*run,hit.Y-cos*run,level);
             if(CursorRipples.Wet(scene,rest) && CursorRipples.Wet(scene,hit with { Z=level }))return rest;
@@ -1000,6 +1001,10 @@ internal sealed partial class Survey
             if(scene.Frame.Profiles?.IslandSoutheastArch is { } arch)
                 DrawStreamArchRoof(land,area,IslandSoutheastCliffs.StampLeft,
                     IslandSoutheastCliffs.StampLeft+StreamArch.Width,x=>land.IslandSoutheastRoof(x,arch));
+            foreach(var bed in land.Seabed())
+                Quad(bed.A,bed.B,bed.C,bed.D,Vector3.UnitZ,unpainted:true);
+            foreach(var side in land.TidalSides)
+                Quad(side.A,side.B,side.C,side.D,side.Normal,unpainted:true,rockSide:side.Rock);
             foreach(var seam in land.ShoreSeams)
                 Quad(seam.A,seam.B,seam.C,seam.D,seam.Normal,unpainted:true,rockSide:true);
             // A coastal jamb may occupy the foreground where the sea
@@ -1537,6 +1542,17 @@ internal sealed partial class Survey
                 return;
             }
         }
+        if(Rings.Tide>0 && owner==-1 && normal.Z>0 && height<0 &&
+            channel is DisplayMode.Lit or DisplayMode.Mesh && !normals)
+        {
+            // Lift the water and its shared edge vertices together. Leave
+            // the exposed strand and every solid silhouette stationary.
+            const float level=TidalArt.BeachWater;
+            if(a.Z==level)a.Z+=Rings.Tide;
+            if(b.Z==level)b.Z+=Rings.Tide;
+            if(c.Z==level)c.Z+=Rings.Tide;
+            if(d.Z==level)d.Z+=Rings.Tide;
+        }
         if(!paint && !normals && !elevationMap && owner==-1 && height<0 && normal.Z<.9999f &&
             (scene.Frame.World.ReviewBasin!=null || mesh?.CoastNormals.ContainsKey(a)==true))
         {
@@ -1608,7 +1624,8 @@ internal sealed partial class Survey
             WaterPatch(right[..r],depth+1);
             return;
         }
-        for(int i=0;i<points.Length;i++)points[i].Z+=Rings.At(scene,points[i]);
+        float tide=lo.Z==TidalArt.BeachWater?Rings.Tide:0;
+        for(int i=0;i<points.Length;i++)points[i].Z+=Rings.At(scene,points[i])+tide;
         var origin=points[0];
         if(points.Length==4 && hi.X-lo.X==1 && hi.Y-lo.Y==1 &&
             lo.X==Floor(lo.X) && lo.Y==Floor(lo.Y) &&
@@ -1622,7 +1639,7 @@ internal sealed partial class Survey
                     corners|=1<<((p.X==lo.X?0:1)+(p.Y==lo.Y?0:2));
             if(corners==15)
             {
-                var center=Project(lo+new Vector3(.5f,.5f,Rings.Center(scene,lo)));
+                var center=Project(lo+new Vector3(.5f,.5f,Rings.Center(scene,lo)+tide));
                 // The cross of the diagonals gives the same smooth tangent
                 // as the four-corner derivative used in the reflection pass.
                 var normal=Vector3.Normalize(Vector3.Cross(points[2]-origin,points[3]-points[1]));
@@ -1987,7 +2004,8 @@ internal sealed partial class Survey
                             shelfInk=hearth.Sample(p-new Vector3(proxy.Art.X,proxy.Front+foundation,foundation),normal);
                         }
                         bool belowWetCliff=terrainSample && normal.Z>.7f && height<0 &&
-                            scene.Terrain?.WetCliffRock(sample)==true;
+                            scene.Terrain is { } shoreLand && (shoreLand.WetCliffRock(sample) || shoreLand.Plank(sample)) &&
+                            height<=shoreLand.WaterLevel(sx,sy)+Rings.Tide;
                         uint ink=portalPart!=PortalPart.None?PortalInk(p,normal):
                             buildingPaint && !OrbitArt.HasBuildingPaint(scene,owner,p,normal,foundation)
                             ?OrbitArt.UnpaintedBuilding:

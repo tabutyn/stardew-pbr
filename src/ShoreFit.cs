@@ -69,7 +69,22 @@ internal sealed class ShoreFit
         return result;
     }
 
-    internal readonly record struct Stamp(Dry Edges,int Level,Contact[]? Ink);
+    internal readonly record struct Stamp(Dry Edges,int Level,Contact[]? Ink,bool Sand=false);
+    // Measured from the painted foam, including diagonals and adjoining
+    // tiles. The same smooth grade dies out on either side of the swash.
+    static readonly (int X,int Y,float Span)[] nearShore=(
+        from y in Enumerable.Range(-8,17)
+        from x in Enumerable.Range(-8,17)
+        let d=x*x+y*y
+        where d>0 && d<=64
+        orderby d
+        select (x,y,MathF.Sqrt(d))).ToArray();
+
+    internal static float SandGrade(float distance)
+    {
+        float t=Math.Clamp(distance/8,0,1);
+        return t*t*(3-2*t);
+    }
     readonly Dictionary<(int,int),Stamp> tiles=new();
     readonly Dictionary<(int,int),float[]> heights=new();
 
@@ -105,6 +120,16 @@ internal sealed class ShoreFit
             for(int i=0;i<256;i++)
             {
                 if(tile.Ink[i]==Contact.Water){z[i]=tile.Level;continue;}
+                if(tile.Sand)
+                {
+                    foreach(var p in nearShore)
+                        if(Water(i%16+p.X,i/16+p.Y))
+                        {
+                            z[i]=tile.Level*(1-SandGrade(p.Span));
+                            break;
+                        }
+                    continue;
+                }
                 if(tile.Ink[i]==Contact.Land || tile.Level==-1)continue;
                 // Lateral rock has a short bevel. A north bank has to
                 // accommodate the full projected height of the drop.
@@ -124,11 +149,13 @@ internal sealed class ShoreFit
             }
             bool Water(int u,int v)
             {
-                if((uint)u<16 && v<16)return tile.Ink[v*16+u]==Contact.Water;
+                if((uint)u<16 && (uint)v<16)return tile.Ink[v*16+u]==Contact.Water;
                 int dx=u>>4,dy=v>>4;
                 return tiles.TryGetValue((x+dx,y+dy),out var other)
                     ?other.Ink?[(v&15)*16+(u&15)]==Contact.Water
-                    :(tile.Edges&(dy>0?Dry.S:dx<0?Dry.W:Dry.E))==0;
+                    :(tile.Edges&((dx,dy) switch {
+                        (-1,-1)=>Dry.NW,(1,-1)=>Dry.NE,(-1,1)=>Dry.SW,(1,1)=>Dry.SE,
+                        (0,-1)=>Dry.N,(0,1)=>Dry.S,(-1,0)=>Dry.W,_=>Dry.E}))==0;
             }
         }
         if(pond)FitPondFaces();

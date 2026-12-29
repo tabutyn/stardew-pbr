@@ -515,6 +515,8 @@ internal static class MapTerrain
             if(gorgeBed)surfaceZ=0;
             if(quarryLanding)surfaceZ=WalkLevels.Rise;
             int? waterZ=Height("StardewPBR.WaterZ");
+            if(beachFarm && water && waterZ==null && floor!=null &&
+                ShoreCatalog.Family(floor.TileSheet.ImageSource)=="island_tilesheet_1")waterZ=TidalArt.BeachWater;
             int northBank=water && !deck && surfaceZ==null && y>0 && !location.isWaterTile(x,y-1) &&
                 (material==null && waterZ==null ||
                     ReviewYard.IsReviewMap(location.Name) &&

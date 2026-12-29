@@ -390,12 +390,14 @@ internal sealed partial class OrbitMenu : IClickableMenu,IDisposable
             V3? hit=Game1.game1.IsActive && !Editing && drag==null && pan==null && visible!=null
                 ?NoteHit(x,y)-new V3(source.Frame.Area.X,source.Frame.Area.Y,0):null;
             if(hit.HasValue && visible!=null && visibleArea==source.Frame.Area)hit=visible.WaterHit(hit.Value);
-            rings=water.Cursor.Update(source,hit,time.TotalGameTime.TotalSeconds,new(mouse.X,mouse.Y));
+            rings=water.Cursor.Update(source,hit,time.TotalGameTime.TotalSeconds,new(mouse.X,mouse.Y))
+                .AtSea(source,Game1.currentLocation.waterPosition);
         }
         // One last frame clears a fading ring when the camera is idle.
         dirty|=rings.Active || ringsVisible;
         double seconds=time.TotalGameTime.TotalSeconds;
-        if(lighting.Pulsing && target.Channel==DisplayMode.Lit && seconds-lastPulse>=.05)
+        if((lighting.Pulsing && target.Channel==DisplayMode.Lit || source.Frame.World.BeachTide &&
+            target.Channel is DisplayMode.Lit or DisplayMode.Mesh) && seconds-lastPulse>=.05)
         {
             lastPulse=seconds;
             dirty=true;

@@ -55,7 +55,7 @@ internal static class NoteGeometryChecks
         int drop=-ReviewRiver.WaterLevel,toe=32+drop;
         check(drop<8 && Enumerable.Range(32,drop).All(y=>yard.Pick(40,y).Point.Y==32 &&
             yard.Pick(40,y).Normal==Vector3.UnitY) &&
-            yard.Pick(40,toe).Point.Z==ReviewRiver.WaterLevel && yard.Water.Receiver(toe*w+40) &&
+            yard.Pick(40,toe).Point.Z==ReviewRiver.WaterLevel && yard.Water!=null && yard.Water.Receiver(toe*w+40) &&
             !yard.Water.Receiver((toe-1)*w+40) && !yard.Water.Receiver(63*w+40) && yard.Pick(40,63).Point.Z==0,
             "the review channel is shallower than the ordinary river and keeps the painted lip dry");
         check(yardMesh.Ground.Any(p=>p.A.X==40 && p.A.Y==63 && p.A.Z==0 &&
@@ -409,7 +409,7 @@ internal static class NoteGeometryChecks
         check(native.Normal[Texel(x,crease)].Y>.99f && native.Normal[Texel(x,crease)].Z>0 &&
             native.Review(Texel(x,crease),DisplayMode.SurfaceNormals)==Scene.EncodeNormal(native.Normal[Texel(x,crease)]),
             "coast dirt uses its own texture gradient in the normal preview without tilting the sand");
-        check(!native.Water.Receiver(Texel(x,crease-1)) &&
+        check(native.Water!=null && !native.Water.Receiver(Texel(x,crease-1)) &&
             !native.Water.Receiver(Texel(x,crease+7)) && native.Water.Receiver(Texel(x,crease+8)) &&
             native.Pick(x,crease+8).Point.Z==Terrain.DefaultWater,
             "only water below the fitted coast face receives reflections");

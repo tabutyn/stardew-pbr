@@ -99,7 +99,7 @@ internal sealed partial class Capture
             }
         }
         for(int i=0;i<tileData.Length;i++)Read(i%columns,i/columns,tileData[i],true);
-        if(nativeForest || caldera || grove || meadow)
+        if(nativeForest || caldera || grove || meadow || islandFarmLayout)
         {
             // Meadowlands has several connected banks beneath the same
             // crossing. Retain enough offscreen rock for their shared solve.
@@ -134,7 +134,9 @@ internal sealed partial class Capture
             if(MapTerrain.AuthoredSurface(back) || MapTerrain.AuthoredSurface(top) || top is {TileSheet:{SheetWidth:25} sheet} &&
                 ShoreCatalog.Family(sheet.ImageSource).Equals("outdoorsTileSheet",StringComparison.OrdinalIgnoreCase) &&
                 Terrain.BridgeTile(top.TileIndex))return;
-            Read(tx,ty,new(Water:!caldera,CalderaLava:caldera),false);
+            int? waterZ=islandFarmLayout && back!=null && ShoreCatalog.Family(back.TileSheet.ImageSource)=="island_tilesheet_1"
+                ?TidalArt.BeachWater:null;
+            Read(tx,ty,new(Water:!caldera,CalderaLava:caldera,WaterZ:waterZ),false);
         }
 
         void Read(int tx,int ty,TileInfo t,bool inside)
@@ -146,6 +148,11 @@ internal sealed partial class Capture
                 reviewBank!=null && y>=ReviewYard.WaterStart)return;
             int level=t.WaterZ??Terrain.DefaultWater;
             if(level is >=0 or < -10)return;
+            if(inside && world.Tidal?.ContainsKey(ty*columns+tx)==true)
+            {
+                coast[ty*columns+tx]=new(0,level,null,null,null,true);
+                return;
+            }
             var edges=ShoreTile.Neighbours(x,y,DryAt);
             var above=Upper(x,y);
             var back=floor.Tiles[x,y];
@@ -178,7 +185,8 @@ internal sealed partial class Capture
             bool crossingRock=meadowCrossing && x is >=23 and <=25 && y is 19 or 20;
             var rock=Standard || crossingRock?Sprite(back,true):null;
             bool belowCliff=inside && profiles.WetCliffs.Any(cliff=>cliff.Contains(tx*16,ty*16));
-            if(edges==0 && rock==null && !belowCliff && (!shoreReview || Upper(x,y)==null))return;
+            if(edges==0 && rock==null && !belowCliff &&
+                (!(shoreReview || islandFarmLayout) || above==null))return;
             // Uncatalogued water uses the same shared edges without
             // guessing which of its decorations represents the bank.
             var sprite=Sprite(above)??Sprite(back);
@@ -298,7 +306,9 @@ internal sealed partial class Capture
             // A missing diagonal in a review assembly is explicitly
             // open water. Unknown game tiles retain a geometric fallback.
             if(shoreReview && cell.Art==null)ink=lake;
-            fit.Add(x,y,new(cell.OpenSea?0:cell.Edges,cell.Level,ink));
+            bool sand=world.BeachTide && cell.Level==TidalArt.BeachWater &&
+                cell.Art?.Family=="island_tilesheet_1";
+            fit.Add(x,y,new(cell.OpenSea?0:cell.Edges,cell.Level,ink,sand));
         }
         fit.Solve(shoreReview,pond);
         var sea=new Dictionary<int,ShoreTile>();

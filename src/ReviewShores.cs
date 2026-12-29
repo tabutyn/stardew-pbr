@@ -69,6 +69,9 @@ internal sealed partial class ReviewYard
             int plank=!layout.Board(x-1,y)?487:!layout.Board(x+1,y)?489:488;
             var wood=new StaticTile(back,Sheet("Maps/spring_beach"),BlendMode.Alpha,plank);
             wood.Properties["StardewPBR.Material"]="wood";
+            wood.Properties["StardewPBR.Deck"]="true";
+            wood.Properties["StardewPBR.Height"]="2";
+            wood.Properties["StardewPBR.WaterZ"]=layout.WaterLevel.ToString(System.Globalization.CultureInfo.InvariantCulture);
             back.Tiles[x,y]=wood;
         }
         var (waterAsset,waterFrame)=layout.WaterBase;

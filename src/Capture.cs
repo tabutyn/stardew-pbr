@@ -1058,6 +1058,9 @@ internal sealed partial class Capture
         if(Standard)terrain.ReadTiles(farm,region);
         terrainSprites=ReadTerrainSprites(farm,Pixels);
         tileData=MapTerrain.ReadSprites(farm,w,h,region.X/16,region.Y/16,warn,out fixedTerraces,mapBuildings.Gorge,terrainSprites);
+        TidalArt.Read(world,terrainSprites,tileData,(w+15)/16,region.X/16,region.Y/16,
+            islandFarmLayout,locationName=="IslandSouthEast",shoreReview);
+        world.BeachTide=(islandFarmLayout || shoreReview) && tileData.Any(t=>t.WaterZ==TidalArt.BeachWater);
         if(tileData.Any(t=>t.Water))bed=new WaterSurface.Bed[w*h];
         if(reviewChannel)reviewBank=ReadReviewBank(farm,Pixels);
         else if(tileData.Any(t=>t.NorthBank!=0))ReadShoreToes(farm,Pixels);
@@ -1590,7 +1593,8 @@ internal sealed partial class Capture
         }
         var kind=Classify(tex.Name,(int)MathF.Round(xy.X),(int)MathF.Round(xy.Y),hi.Y-lo.Y,tx,ty,item);
         if(r.X==16 && s.Y==16 && r.Y==0 && s.X==0 && (uint)tx<(w+15)/16 && (uint)ty<(h+15)/16 &&
-            (shoreReview && tex.Name.StartsWith("maps/") && tex.Name!="maps/springobjects" ||
+            ((shoreReview || world.Tidal?.ContainsKey(ty*((w+15)/16)+tx)==true) &&
+                tex.Name.StartsWith("maps/") && tex.Name!="maps/springobjects" ||
              coast.TryGetValue(ty*((w+15)/16)+tx,out var edge) &&
              (ShoreDraw(edge.Art) || ShoreDraw(edge.Cap))))
             kind=Kind.Ground;
@@ -2901,7 +2905,9 @@ internal sealed partial class Capture
             {
                 bool falling=profiles.TownRiverInk!=null && TownRiverCliff.Falling(x+region.X,y+region.Y);
                 bool arch=profiles.MountainMineCourse?.ArchRock(x+region.X,y+region.Y)==true;
-                if(falling || arch || profiles.RiverlandLipAt(i) || profiles.IslandSoutheastStoneAt(i) ||
+                if(world.Tidal!=null && world.Tidal.TryGetValue(cell,out var tidal))
+                    owner[i]=tidal.Solid(x,y)?materials[tidal.Material]:water;
+                else if(falling || arch || profiles.RiverlandLipAt(i) || profiles.IslandSoutheastStoneAt(i) ||
                     hasWetCliffs && profiles.WetCliffs.Any(face=>face.RockAt(x,y)))
                     owner[i]=materials[Kind.Ridge];
                 else if(hasCliffCaps && profiles.CliffCapToe(i)>=0)

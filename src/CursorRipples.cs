@@ -121,6 +121,12 @@ internal sealed class CursorRipples
     internal readonly record struct Field(Drop[]? Drops,double Now,Vector2 Min,Vector2 Max,ulong[]? Nearby,int Stride)
     {
         internal bool Active=>Drops!=null;
+        internal float Tide {get;init;}=0;
+        // Stardew scrolls one 64-pixel water tile per cycle. A tide is
+        // independent of pointer motion and cannot start a cursor stroke.
+        internal Field AtSea(Scene scene,float position)=>this with {
+            Tide=scene.Frame.World.BeachTide ? .23f*(1-MathF.Cos(MathF.Tau*position/64)) : 0
+        };
         // Smooth shoulders on both sides of the travelling crest. The
         // recovery behind it is wider than the initial displacement.
         static float Profile(float offset,float width)

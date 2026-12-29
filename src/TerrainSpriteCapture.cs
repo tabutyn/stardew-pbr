@@ -60,7 +60,8 @@ internal sealed partial class Capture
                 // Ordinary floor detail already exists in the underlay.
                 // Keep the alpha and pigment of the registered wall pieces.
                 Func<int,int,uint>? ink=null;
-                if(role!=TerrainRole.Ground && !stamps.TryGetValue((sheet,id),out ink))
+                if((role!=TerrainRole.Ground || TidalArt.NeedsInk(source,shoreReview,info.Family,id)) &&
+                    !stamps.TryGetValue((sheet,id),out ink))
                 {
                     if(!atlases.TryGetValue(sheet,out var atlas))
                     {

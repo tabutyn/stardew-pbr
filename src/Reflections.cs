@@ -299,11 +299,12 @@ internal sealed class Reflections
         float ring=rise/CursorRipples.Amplitude;
         // Allow the wave to glint on the wet fraction of the shore. Keep
         // its rock and the reflection ray fixed at the water boundary.
-        float wash=0;
+        float wash=level==TidalArt.BeachWater && waterDistance[plane]<=3?
+            rings.Tide*(4-waterDistance[plane])*.45f:0;
         if(rings.Active && waterDistance[plane]<=3)
         {
             float contact=rings.Wave(map,new(x+.5f,y+.5f+level,level));
-            wash=Max(0,contact)*(4-waterDistance[plane])/3f;
+            wash+=Max(0,contact)*(4-waterDistance[plane])/3f;
         }
         if(tilt!=Vector2.Zero)n=Vector3.Normalize(n+new Vector3(tilt*.64f,0));
         int dy=(int)Round(swell*(.45f+1.25f*depth)*amplitude+rise+tilt.Y*1.6f);
