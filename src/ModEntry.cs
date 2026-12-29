@@ -57,7 +57,7 @@ public sealed class ModEntry : Mod
             config.ReviewYardStartSection=null;
         }
         live=new LiveLighting(helper,Monitor,config);
-        try{ReviewWeather.Hook(inputHarmony);}
+        try{ReviewWeather.Hook(inputHarmony,live);}
         catch(Exception error){Monitor.Log($"Review weather override unavailable. {error}",LogLevel.Warn);}
         helper.ConsoleCommands.Add("pbr_terrain_inventory","List Town or Forest terrain sprites. Use joints [frame] to inspect exposed steps.",(_,args)=>
         {
@@ -192,7 +192,8 @@ internal sealed class PreviewMenu : IClickableMenu, IDisposable
     readonly Sky sky;
     float seconds;
     readonly LiveLighting? live;
-    readonly Texture2D screen;
+    Texture2D screen;
+    readonly PreviewFade comparison=new();
     readonly IMonitor log;
     readonly uint[] buffer;
     readonly Task<Lighting> renderer;
@@ -403,6 +404,10 @@ internal sealed class PreviewMenu : IClickableMenu, IDisposable
             visibleCamera=renderCamera;
             renderCamera=null;
             Clamp();
+            if(displayed is Request prior && submitted is Request arrived)
+                comparison.Present(ref screen,InspectorLayers.Channel(prior.Layer),InspectorLayers.Channel(arrived.Layer),
+                    prior.View==arrived.View && prior.Layer is (Layer.Original or Layer.Lit) &&
+                    arrived.Layer is (Layer.Original or Layer.Lit));
             if(!GameComposite.Draw(log,visibleCamera?.Deferred??snapshot,screen))
             {
                 if(snapshot!=null)renderer.Result.Render(buffer,submitted!.Value.X,submitted.Value.Y,Layer.Lit,submitted.Value.Options,sky,seconds);
@@ -469,7 +474,7 @@ internal sealed class PreviewMenu : IClickableMenu, IDisposable
         {
             Clamp();
             var pos=Mid-center*Scale;
-            b.Draw(screen,pos,null,Color.White,0,Vector2.Zero,Scale,SpriteEffects.None,0);
+            comparison.Draw(b,screen,pos,new Vector2(Scale));
             if(!image.View.Active && image.Layer is Layer.Lit or Layer.Geometry or Layer.SurfaceNormals)
             {
                 SurfaceCursor.Draw(b,renderer.Result.Scene,image.X,image.Y,pos,Scale);
@@ -513,6 +518,7 @@ internal sealed class PreviewMenu : IClickableMenu, IDisposable
     {
         if(disposed)return;
         disposed=true;
+        comparison.Dispose();
         screen.Dispose();
     }
 }

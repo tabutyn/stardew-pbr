@@ -5,12 +5,17 @@ using static StardewPBR.Surface;
 namespace StardewPBR;
 
 // Local time is measured in game minutes including hours 24 and 25.
-// Direction points from the terrain to the sun (or to the moon).
+// Direction points from the terrain to the sun.
 internal readonly record struct Sky(Vector3 Direction, Vector3 Ambient, Vector3 Beam,
     Vector3 Horizon, float Rain, float Night=0)
 {
     // Meter from the world clock, independent of camera framing and moving lights.
     internal float OutdoorExposure {get;init;}=0;
+
+    internal int? PreviewMinutes {get;init;}=null;
+
+    internal static Sky Outdoor(float now,float dusk,float dark,float cloud,float rain,int? preview)=>
+        At(preview??now,dusk,dark,cloud,rain) with {PreviewMinutes=preview};
 
     // Indoor art already carries the room tint. Keep the lantern and
     // local lights without projecting weather or a sun through the roof.
@@ -23,38 +28,47 @@ internal readonly record struct Sky(Vector3 Direction, Vector3 Ambient, Vector3 
 
     public static Sky At(float minutes,float dusk,float dark,float cloud,float rain)
     {
-        float t=Sat((minutes-330)/Max(60,dark-330));
+        // Anchor solar noon at 12 even as the seasonal sunset moves.
+        // The vector points *to* the sun. Morning light comes from the
+        // camera side (+Y). The sun passes behind the buildings after noon.
+        const float noon=12*60;
+        float t=minutes<=noon ? .5f*Sat((minutes-RenderSettings.Dawn)/(noon-RenderSettings.Dawn)) :
+            .5f+.5f*Sat((minutes-noon)/Max(60,dusk-noon));
         float daylight=1-Sat((minutes-dusk)/Max(1,dark-dusk));
         daylight*=daylight*(3-2*daylight);
-        bool night=daylight<.5f;
-        float phase=night?Sat((minutes-(dusk+dark)*.5f)/600):t;
-        // The playable morning begins close to sunrise. Keep a low,
-        // moving sun above the horizon so even a one-tile object has a
-        // readable footprint. Preserve the dimmer moon trajectory.
-        float arc=Sin(PI*phase);
-        float height=night?Max(.09f,arc):Sqrt(.0625f+.9375f*arc*arc);
-        var dir=Vector3.Normalize(new Vector3(Cos(phase*PI),-.32f,height*1.48f));
-        var warm=new Vector3(1,.53f,.26f);
+        float arc=Sin(PI*t);
+        float afternoon=Sat((t-.5f)/.44f);
+        const float front=.64f;
+        float forward=front*(1-2*afternoon*afternoon*(3-2*afternoon));
+        // A ground shadow is height * horizontal / vertical. At both
+        // endpoints the horizontal vector is (+/-1, +/-front).
+        const float lowSquared=(1+front*front)/16;
+        float rise=Sqrt(lowSquared+(1.48f*1.48f-lowSquared)*arc*arc);
+        var dir=Vector3.Normalize(new Vector3(Cos(t*PI),forward,rise));
+        var warm=new Vector3(1,.62f,.31f);
         var white=new Vector3(1,.96f,.86f);
-        float gold=Pow(1-Sat(Sin(PI*t)),2);
-        var sky=Vector3.Lerp(new(.63f,.68f,.78f),new(.74f,.77f,.81f),daylight);
+        float gold=Pow(1-Sat(arc),2);
+        var sky=Vector3.Lerp(new(.15f,.19f,.265f),new(.74f,.77f,.81f),daylight);
         sky*=1-.22f*cloud;
         var sun=Vector3.Lerp(white,warm,gold);
-        // Fade out at the handover, so the change of direction is hidden.
-        float visibility=(1-.9f*cloud)*Abs(daylight*2-1);
-        var beam=(night?new Vector3(.07f,.12f,.21f):sun*.34f)*visibility;
-        if(!night)
+        // Hold the long evening projection as it fades to diffuse skylight.
+        // Fixed lamps and the cursor are independent of this beam.
+        float visibility=(1-.9f*cloud)*daylight;
+        var beam=sun*(.34f*visibility);
+        if(visibility>0)
         {
             // Move some diffuse daylight into the directional light. A
             // clear horizontal surface keeps its total irradiance and a
             // blocked one loses this share through the same triangle map.
             float grazing=1-dir.Z;
-            var direct=sun*((.10f+.32f*grazing*grazing)*visibility);
+            // Keep the cast shadow readable as the lower dawn sun grazes the ground.
+            float lowSun=Sat((.36f-dir.Z)/.12f);
+            var direct=sun*((.10f+(.32f+.32f*lowSun)*grazing*grazing)*visibility);
             sky-=direct*dir.Z;
             beam+=direct;
         }
         var horizon=Vector3.Lerp(new Vector3(17,32,72),
-            Vector3.Lerp(new(92,163,230),new(246,128,62),gold),daylight);
+            Vector3.Lerp(new(92,163,230),new(226,122,65),gold),daylight);
         horizon=Vector3.Lerp(horizon,new Vector3(89,108,131)*(.38f+.62f*daylight),cloud);
         return new(dir,sky,beam,horizon,rain,1-daylight)
             {OutdoorExposure=daylight*(1-.22f*Sat(cloud))};
@@ -80,7 +94,7 @@ internal sealed class Sunlight
         {
             if(sheet.X+sheet.Width+256<view.X || sheet.X-sheet.Width>view.X+view.Width+256 ||
                 sheet.Y+256<view.Y || sheet.Y>view.Y+view.Height+256)return;
-            float rise=Max(.34f,d.Z);
+            float rise=Max(.1f,d.Z);
             sheet.Project(mask,w,h,sheet.X+10000*d.X,sheet.AnchorY+10000*d.Y,
                 rise*10000,20000,65,stamps,directional:true);
         }

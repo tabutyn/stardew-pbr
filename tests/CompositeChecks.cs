@@ -170,17 +170,28 @@ internal static unsafe class CompositeChecks
                 // Keep the camera, receiver and distant lantern fixed. Only
                 // the moving mesh and the game's time of day may change.
                 var ground=new GpuFrame();
-                uint[] Daylight(float minute,Cutout[] items)
+                uint[] Daylight(float minute,Cutout[] items,bool wall=false,bool torch=false)
                 {
                     var sky=Sky.At(minute,1140,1200,0,0);
                     ground.Begin(scene,items,w,h,new(-300,0,24),sky,sky.Ambient,Vector3.UnitZ,true);
+                    var n=wall?Vector3.UnitY:Vector3.UnitZ;
+                    if(torch)ground.Fixtures.Add(new(new(160.5f,90.5f,18),new(1,.68f,.25f),90));
                     for(int y=0;y<h;y++)for(int x=0;x<w;x++)
-                        ground.Data[y*w+x]=new(new(x+.5f,y+.5f,0,1),new(Vector3.UnitZ,0),new(Vector3.UnitZ,1),
+                        ground.Data[y*w+x]=new(new(x+.5f,wall?90:y+.5f,wall?90-y:0,1),new(n,0),new(n,1),
                             new(160,160,160,-1),default,default);
                     actual.Composite(ground,new(dest.Color));
                     return Read(dest.Color);
                 }
                 var none=Array.Empty<Cutout>();
+                const int sample=90*w+160;
+                uint front=Daylight(720,none,wall:true)[sample]&255;
+                uint rear=Daylight(1050,none,wall:true)[sample]&255;
+                check(front>rear+15,"direct noon sun reaches building fronts and moves behind them in the afternoon");
+                uint twilight=Daylight(1170,none)[sample]&255;
+                uint dark=Daylight(1200,none)[sample]&255;
+                var torch=Daylight(1200,none,torch:true);
+                check(dark<32 && twilight>dark+20 && (torch[sample]&255)>dark+60 && (torch[0]&255)==dark,
+                    "twilight gives way to a dark yard with a distinct local torch pool");
                 var bare=Daylight(360,none);
                 check(bare.Distinct().Count()==1,"low sun keeps a flat GPU receiver free of self-shadow speckles");
                 var wood=new DropGeometry.Art(PropChecks.Pixels(),ForageForm.Wood).Fit(1,0,0,false)!;
@@ -249,7 +260,11 @@ internal static unsafe class CompositeChecks
                 int maps=actual.AmbientPasses;
                 ground.Edit(false);
                 var strongAO=Contact(600);
-                check(unshaded==open && (unshaded&255)>(normalAO&255) && (normalAO&255)>(strongAO&255),
+                // Rounding can leave one channel unchanged at low weights.
+                // Require actual darkening and no increase in any channel.
+                static bool Darker(uint a,uint b)=>a!=b && (a&255)<=(b&255) &&
+                    (a&0xff00)<=(b&0xff00) && (a&0xff0000)<=(b&0xff0000);
+                check(unshaded==open && Darker(normalAO,unshaded) && Darker(strongAO,normalAO),
                     "the weight changes the middle distance contact with the same mesh and light");
                 ground.Edit(false);
                 var clearMap=Contact(0,true);

@@ -17,7 +17,7 @@ internal sealed class MenuLighting : IDisposable
     [ThreadStatic] static BatchState lastBatch;
     static MenuLighting? instance;
     static readonly BlendState multiply=new()
-        {ColorSourceBlend=Blend.DestinationColor,ColorDestinationBlend=Blend.Zero,ColorWriteChannels=Rgb};
+        {ColorSourceBlend=Blend.DestinationColor,ColorDestinationBlend=Blend.InverseSourceAlpha,ColorWriteChannels=Rgb};
     static readonly BlendState add=new()
         {ColorSourceBlend=Blend.One,ColorDestinationBlend=Blend.One,ColorWriteChannels=Rgb};
 
@@ -73,7 +73,8 @@ internal sealed class MenuLighting : IDisposable
         return TitleShot.Frame(logo || (logoTimer?.GetValue(title) as int? ?? 0)>0,white,duration,birds,menu);
     }
     Color[] scaleColors=Array.Empty<Color>(),highlightColors=Array.Empty<Color>();
-    DisplayMode mode,lastMode;
+    DisplayMode requested,mode,lastMode;
+    GraphicsFade comparison;
     V2 lastPointer;
     int lastVersion=-1;
     readonly GpuFrame gpuMenu=new();
@@ -99,14 +100,14 @@ internal sealed class MenuLighting : IDisposable
         helper.Events.Display.RenderedActiveMenu+=End;
         helper.Events.GameLoop.ReturnedToTitle+=(_,_)=>Dispose();
         helper.Events.Display.MenuChanged+=(_,e)=>{
-            mode=DisplayMode.Lit;lastVersion=-1;focusDistance=default;titleShot=default;
+            comparison=default;requested=mode=DisplayMode.Lit;lastVersion=-1;focusDistance=default;titleShot=default;
             if(e.NewMenu==null)DisposeTargets();
         };
         helper.Events.Input.ButtonPressed+=(_,e)=>{
             if(!world.GeometryEnabled || disabled || !Active || e.Button is not (SButton.Q or SButton.C) ||
                 Game1.keyboardDispatcher?.Subscriber?.Selected==true)return;
             helper.Input.Suppress(e.Button);
-            mode=e.Button==SButton.Q?ReviewLayers.ToggleGraphics(mode):ReviewLayers.NextChannel(mode);
+            requested=e.Button==SButton.Q?ReviewLayers.ToggleGraphics(requested):ReviewLayers.NextChannel(requested);
         };
     }
 
@@ -133,7 +134,9 @@ internal sealed class MenuLighting : IDisposable
     {
         recording=null;
         capturedMenu=null;
-        if(disabled || !world.GeometryEnabled || mode==DisplayMode.Original || !Active)return;
+        if(disabled || !world.GeometryEnabled || !Active)return;
+        mode=comparison.Advance(requested,Game1.currentGameTime.TotalGameTime.TotalSeconds);
+        if(mode==DisplayMode.Original)return;
         capturedMenu=Game1.activeClickableMenu;
         current.Clear();
         recording=this;
@@ -255,7 +258,7 @@ internal sealed class MenuLighting : IDisposable
                     if(lens==null || !lens.Matches(screen)){lens?.Dispose();lens=new(device,width,height);}
                     float focus=focusDistance.Approach(shot.Focus??relief.Focus(pointer.X,pointer.Y),
                         Game1.currentGameTime.TotalGameTime.TotalSeconds);
-                    lens.ApplyMenu(screen,relief,focus);
+                    lens.ApplyMenu(screen,relief,focus,comparison.Strength);
                 }
                 catch(Exception error)
                 {
@@ -278,15 +281,15 @@ internal sealed class MenuLighting : IDisposable
             {
                 if(mode==DisplayMode.Lit)
                 {
-                    Draw(scale!,multiply);
-                    Draw(highlight!,add);
+                    Draw(scale!,multiply,comparison.Strength);
+                    Draw(highlight!,add,comparison.Strength);
                 }
                 else Draw(highlight!,BlendState.AlphaBlend);
             }
-            void Draw(Texture2D texture,BlendState blend)
+            void Draw(Texture2D texture,BlendState blend,float weight=1)
             {
                 batch.Begin(SpriteSortMode.Deferred,blend,SamplerState.PointClamp);
-                try {batch.Draw(texture,dest,Color.White);}
+                try {batch.Draw(texture,dest,Color.White*weight);}
                 finally {batch.End();}
             }
         }

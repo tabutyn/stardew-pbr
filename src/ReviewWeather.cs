@@ -17,8 +17,10 @@ internal static class ReviewWeather
         locations.GetValue(location,static _=>new LocationWeather{Weather="Sun"});
     internal static bool Active(GameLocation? location)=>location!=null && locations.TryGetValue(location,out _);
 
-    internal static void Hook(Harmony harmony)
+    static LiveLighting? world;
+    internal static void Hook(Harmony harmony,LiveLighting live)
     {
+        world=live;
         harmony.Patch(AccessTools.Method(typeof(GameLocation),nameof(GameLocation.GetWeather)),
             prefix:new HarmonyMethod(typeof(ReviewWeather),nameof(Weather)));
         harmony.Patch(AccessTools.Method(typeof(Game1),"DrawLighting",new[]{typeof(GameTime),typeof(RenderTarget2D)}),
@@ -32,7 +34,7 @@ internal static class ReviewWeather
         return false;
     }
 
-    // At night Stardew submits a subtractive lightmap even in a dry yard.
+    // Stardew submits a subtractive lightmap even in a dry review yard.
     // Use opaque black to subtract zero and preserve alpha. White is a
     // daytime sentinel before the draw, but would darken every pixel here.
     // Keep individual light sources and the native render callbacks.
@@ -51,6 +53,10 @@ internal static class ReviewWeather
     static Color Tint(Color native)
     {
         var location=Game1.currentLocation;
-        return Active(location) && location.IsOutdoors?Color.Black:native;
+        if(location?.IsOutdoors!=true)return native;
+        if(Active(location))return Color.Black;
+        // Outdoors the common sky supplies dusk and night. Retain the native
+        // lightmap in Original and blend its tint back as Q fades out.
+        return Color.Lerp(native,Color.Black,world?.SkyWeight??0);
     }
 }

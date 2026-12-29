@@ -14,6 +14,22 @@ internal sealed record RenderSettings
     public bool SoftShadows {get;init;}=true;
     public bool VisibleFish {get;init;}=true;
 
+    // Session-only lighting preview. Never change clock, schedules or save data.
+    internal const int Dawn=360,LastTime=1550,TimeStep=10;
+    internal int? PreviewMinutes {get;init;}
+    internal int? LightingTime=>Geometry3D?PreviewMinutes:null;
+    internal RenderSettings WithTime(int? minutes)
+    {
+        if(!Geometry3D)return this;
+        int? time=minutes is int m?(Math.Clamp(m,Dawn,LastTime)+TimeStep/2)/TimeStep*TimeStep:null;
+        return PreviewMinutes==time?this:this with {PreviewMinutes=time};
+    }
+    internal static string Clock(int minutes)
+    {
+        int hour=minutes/60%24;
+        return $"{(hour+11)%12+1}:{minutes%60:00} {(hour<12?"AM":"PM")}";
+    }
+
     internal const int MaxOcclusion=600,OcclusionStep=25;
     readonly int occlusion=100;
     public int AmbientOcclusionPercent

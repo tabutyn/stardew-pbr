@@ -29,6 +29,8 @@ internal sealed class RenderPanel
         {
             Hook(harmony,Save);
             helper.Events.Display.RenderedActiveMenu+=DrawTab;
+            helper.Events.GameLoop.ReturnedToTitle+=(_,_)=>RenderSettings.Current=
+                RenderSettings.Current with {PreviewMinutes=null,InspectOcclusion=false};
         }
         catch(Exception ex){log.Log($"Could not register the 3D menu page. {ex}",LogLevel.Warn);}
     }
@@ -119,10 +121,26 @@ internal sealed class RenderPanel
             (RenderFeature.SoftShadows,"Soft shadows","Soften the edges of shadows cast by the cursor light."),
             (RenderFeature.Fish,"Visible fish","Show swimming fish and their shadows under the water.")};
         readonly Action save;
-        static readonly int Weight=rows.Length,Inspect=Weight+1;
-        readonly ClickableComponent[] controls=new ClickableComponent[rows.Length+2];
-        bool dragging;
-        int row;
+        static readonly int Time=rows.Length,Weight=Time+1,Inspect=Weight+1;
+        readonly ClickableComponent[] controls=new ClickableComponent[rows.Length+3];
+        readonly int step,capacity;
+        bool dragging,scrolling;
+        int row,first,grab;
+        int Limit=>controls.Length-capacity;
+        Rectangle Rail=>new(xPositionOnScreen+width-68,yPositionOnScreen+146,24,capacity*step);
+        Rectangle Thumb
+        {
+            get
+            {
+                var r=Rail;
+                int h=r.Height*capacity/controls.Length;
+                return new(r.X+3,r.Y+first*(r.Height-h)/Math.Max(1,Limit),r.Width-6,h);
+            }
+        }
+        static int GameMinutes=>ReviewWeather.Active(Game1.currentLocation)?(int)Sky.Minutes(Sky.ReviewTime):
+            Math.Clamp((int)Sky.Minutes(Game1.timeOfDay),RenderSettings.Dawn,RenderSettings.LastTime);
+        static bool Enabled(int index)=>index>=Time?RenderSettings.Current.Geometry3D:
+            RenderSettings.Current.Available(rows[index].Feature);
         internal Page(GameMenu menu,Action save)
         {
             this.save=save;
@@ -131,12 +149,12 @@ internal sealed class RenderPanel
             yPositionOnScreen=menu.yPositionOnScreen;
             width=inventory.width;
             height=inventory.height;
-            int step=(height-188)/controls.Length;
+            capacity=Math.Clamp((height-188)/86,1,controls.Length);
+            step=(height-188)/capacity;
             for(int i=0;i<controls.Length;i++)
             {
-                var bounds=new Rectangle(xPositionOnScreen+60,yPositionOnScreen+146+i*step,width-120,step);
-                string name=i==Weight?"Ambient occlusion":i==Inspect?"Show occlusion map":rows[i].Label;
-                controls[i]=new ClickableComponent(bounds,name){myID=TabId+i+1};
+                string name=i==Time?"Time of day":i==Weight?"Ambient occlusion":i==Inspect?"Show occlusion map":rows[i].Label;
+                controls[i]=new ClickableComponent(Rectangle.Empty,name){myID=TabId+i+1};
             }
             Navigation();
         }
@@ -146,13 +164,25 @@ internal sealed class RenderPanel
             for(int i=0;i<controls.Length;i++)
             {
                 var c=controls[i];
-                c.visible=i>=Weight?RenderSettings.Current.Geometry3D:RenderSettings.Current.Available(rows[i].Feature);
+                bool shown=i>=first && i<first+capacity;
+                c.bounds=shown?new Rectangle(xPositionOnScreen+60,Rail.Top+(i-first)*step,width-144,step):Rectangle.Empty;
+                c.visible=shown && Enabled(i);
                 if(!c.visible)continue;
                 c.upNeighborID=previous?.myID??TabId;
                 c.downNeighborID=-1;
                 if(previous!=null)previous.downNeighborID=c.myID;
                 previous=c;
             }
+        }
+        void Scroll(int top)
+        {
+            first=Math.Clamp(top,0,Limit);
+            row=Math.Clamp(row,first,first+capacity-1);
+            Navigation();
+        }
+        public override void receiveScrollWheelAction(int direction)
+        {
+            if(!dragging && !scrolling)Scroll(first-Math.Sign(direction));
         }
         public override void populateClickableComponentList()=>allClickableComponents=new(controls);
         public override void snapToDefaultClickableComponent()
@@ -163,6 +193,13 @@ internal sealed class RenderPanel
         void Set(bool? value=null)
         {
             var s=RenderSettings.Current;
+            if(!controls[row].visible)return;
+            if(row==Time)
+            {
+                int now=s.LightingTime??GameMinutes;
+                RenderSettings.Current=s.WithTime(value.HasValue?now+(value.Value?1:-1)*RenderSettings.TimeStep:null);
+                return;
+            }
             if(row==Weight)
             {
                 ChangeWeight(value.HasValue?s.AmbientOcclusionPercent+
@@ -182,14 +219,8 @@ internal sealed class RenderPanel
             // A native tab switch does not close its previous page.
             save();
         }
-        Rectangle Track
-        {
-            get
-            {
-                var r=controls[Weight].bounds;
-                return new Rectangle(r.Left+70,r.Center.Y+12,r.Width-92,8);
-            }
-        }
+        static Rectangle Track(Rectangle r)=>new(r.Left+70,r.Center.Y+12,r.Width-92,8);
+        static Rectangle Auto(Rectangle r)=>new(r.Left+262,r.Center.Y-35,90,36);
         void ChangeWeight(int value)
         {
             var s=RenderSettings.Current;
@@ -198,35 +229,58 @@ internal sealed class RenderPanel
             RenderSettings.Current=updated;
             save();
         }
-        void Drag(int x)=>ChangeWeight((int)Math.Round((x-Track.Left)*(double)RenderSettings.MaxOcclusion/Track.Width));
-        public override void leftClickHeld(int x,int y)
+        void Drag(int x,int y)
         {
-            if(dragging)Drag(x);
+            if(scrolling)
+            {
+                Scroll((int)Math.Round((y-grab-Rail.Top)*(double)Limit/(Rail.Height-Thumb.Height)));
+                return;
+            }
+            if(!dragging)return;
+            var track=Track(controls[row].bounds);
+            double t=Math.Clamp((x-track.Left)/(double)track.Width,0,1);
+            if(row==Time)
+                RenderSettings.Current=RenderSettings.Current.WithTime(RenderSettings.Dawn+
+                    (int)Math.Round(t*(RenderSettings.LastTime-RenderSettings.Dawn)));
+            else ChangeWeight((int)Math.Round(t*RenderSettings.MaxOcclusion));
         }
+        public override void leftClickHeld(int x,int y)=>Drag(x,y);
         public override void releaseLeftClick(int x,int y)
         {
-            if(dragging)Drag(x);
-            dragging=false;
+            Drag(x,y);
+            dragging=scrolling=false;
         }
         public override void receiveLeftClick(int x,int y,bool playSound=true)
         {
-            for(int i=0;i<controls.Length;i++)
+            dragging=scrolling=false;
+            if(Limit>0 && Rail.Contains(x,y))
             {
-                if(!controls[i].visible || !controls[i].bounds.Contains(x,y))continue;
+                if(Thumb.Contains(x,y)){scrolling=true;grab=y-Thumb.Top;}
+                else Scroll(first+(y<Thumb.Top?-1:1));
+                return;
+            }
+            for(int i=first;i<first+capacity;i++)
+            {
+                var bounds=controls[i].bounds;
+                if(!controls[i].visible || !bounds.Contains(x,y))continue;
                 row=i;
-                dragging=i==Weight;
-                if(dragging)Drag(x);
+                if(i==Time && Auto(bounds).Contains(x,y)){Set();return;}
+                dragging=i==Weight || i==Time;
+                if(dragging)Drag(x,y);
                 else Set();
                 return;
             }
         }
         public override void receiveKeyPress(Keys key)
         {
-            if(key is Keys.Up or Keys.Down)
+            dragging=scrolling=false;
+            if(key is Keys.PageUp or Keys.PageDown)Scroll(first+(key==Keys.PageUp?-capacity:capacity));
+            else if(key is Keys.Up or Keys.Down)
             {
                 int move=key==Keys.Up?-1:1;
                 do {row=(row+move+controls.Length)%controls.Length;}
-                while(!controls[row].visible);
+                while(!Enabled(row));
+                Scroll(Math.Clamp(first,row-capacity+1,row));
             }
             else if(key is Keys.Left or Keys.Right)Set(key==Keys.Right);
             else if(key is Keys.Space or Keys.Enter)Set();
@@ -238,34 +292,51 @@ internal sealed class RenderPanel
             var font=Game1.smallFont;
             var ink=Game1.textColor;
             var settings=RenderSettings.Current;
-            int x=controls[0].bounds.Left;
+            int x=controls[first].bounds.Left;
             b.DrawString(title,"3D settings",new Vector2(x+12,yPositionOnScreen+80),ink);
             var mouse=new Point(Game1.getMouseX(true),Game1.getMouseY(true));
-            for(int i=0;i<controls.Length;i++)
+            if(Limit>0)
+            {
+                b.Draw(Game1.staminaRect,Rail,ink*.18f);
+                b.Draw(Game1.staminaRect,Thumb,scrolling || Rail.Contains(mouse)?Color.SaddleBrown:ink*.68f);
+            }
+            for(int i=first;i<first+capacity;i++)
             {
                 var name=controls[i].name;
                 string hint=i==Inspect?"Inspect ambient light only. White is open, black is occluded.":
-                    i==Weight?"":rows[i].Hint;
+                    i>=Time?"":rows[i].Hint;
                 var bounds=controls[i].bounds;
                 int y=bounds.Center.Y;
                 bool active=controls[i].visible;
-                bool on=i==Inspect?settings.ShowOcclusion:i!=Weight && settings.On(rows[i].Feature);
+                bool on=i==Inspect?settings.ShowOcclusion:i<Time && settings.On(rows[i].Feature);
                 bool hover=bounds.Contains(mouse);
                 if(active && (row==i || hover))
                     b.Draw(Game1.staminaRect,bounds,Color.SaddleBrown*(hover?.14f:.07f));
                 Color color=active?ink:Color.DimGray;
-                if(i==Weight)
+                if(i==Time || i==Weight)
                 {
-                    string value=active?$"{settings.Occlusion}%":"Requires 3D geometry";
+                    bool time=i==Time;
+                    int minute=time?settings.LightingTime??GameMinutes:0;
+                    string value=!active?"Requires 3D geometry":time?RenderSettings.Clock(minute):$"{settings.Occlusion}%";
+                    if(time && active)
+                    {
+                        var reset=Auto(bounds);
+                        bool follow=!settings.LightingTime.HasValue;
+                        b.Draw(Game1.staminaRect,reset,ink*(follow?.9f:reset.Contains(mouse)?.32f:.14f));
+                        b.DrawString(font,"Auto",reset.Center.ToVector2(),follow?Color.Wheat:ink,
+                            0,font.MeasureString("Auto")/2,.88f,SpriteEffects.None,1);
+                    }
                     b.DrawString(font,name,new Vector2(x+70,y-33),color);
                     b.DrawString(font,value,new Vector2(bounds.Right-14-font.MeasureString(value).X,y-33),color);
-                    var track=Track;
-                    int fill=track.Width*settings.Occlusion/RenderSettings.MaxOcclusion;
+                    var track=Track(bounds);
+                    int fill=time?track.Width*(minute-RenderSettings.Dawn)/(RenderSettings.LastTime-RenderSettings.Dawn):
+                        track.Width*settings.Occlusion/RenderSettings.MaxOcclusion;
                     b.Draw(Game1.staminaRect,track,color*.25f);
                     if(active)
                     {
                         b.Draw(Game1.staminaRect,new Rectangle(track.X,track.Y,fill,track.Height),Color.SaddleBrown);
-                        int normal=track.Left+track.Width*100/RenderSettings.MaxOcclusion;
+                        int normal=track.Left+(time?track.Width*(720-RenderSettings.Dawn)/(RenderSettings.LastTime-RenderSettings.Dawn):
+                            track.Width*100/RenderSettings.MaxOcclusion);
                         b.Draw(Game1.staminaRect,new Rectangle(normal-1,track.Y-4,2,16),color);
                         b.Draw(Game1.staminaRect,new Rectangle(track.X+fill-7,track.Y-7,14,22),color);
                     }

@@ -381,7 +381,7 @@ internal sealed partial class Lighting
             window.Sources=sources??=new OrbitLight(map,default,default);
             window.PortalInView=sources.Pulsing;
             window.PortalPower=sources.Pulsing?ModelLights.PortalPower(window.Seconds):1;
-            window.Ambient=window.Sky is Sky sun?sun.Ambient+new Vector3(.47f,.38f,.05f)*sun.Night:
+            window.Ambient=window.Sky is Sky sun?sun.Ambient:
                 Vector3.Lerp(new(.105f,.18f,.39f),Vector3.One,Options.Default.Daylight);
             window.WaveSeconds=window.Seconds;
             window.Water.Clear();
@@ -507,9 +507,7 @@ internal sealed partial class Lighting
         Vector3 sky=new Vector3(4,8,26)*(1-o.Daylight);
         if(window.Sky is Sky day)
         {
-            // The live target already includes Stardew's blue night tint.
-            // Lift the dark channels without tinting an inspector snapshot.
-            ambient=day.Ambient+new Vector3(.47f,.38f,.05f)*day.Night;
+            ambient=day.Ambient;
             sky=day.Horizon*.022f+new Vector3(10,13,17)*day.Night;
 
         }

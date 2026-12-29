@@ -33,6 +33,35 @@ internal struct WorldPointer
     }
 }
 
+// A reversible comparison. Native artwork remains live under the two
+// blend passes. Repeated Q presses change direction at the current mix.
+internal struct GraphicsFade
+{
+    internal const double Duration=.32;
+    double last,original;
+    bool started,diagnostic;
+    internal float Strength=>1-(float)(original*original*(3-2*original));
+    internal void Snap(DisplayMode mode,double now)
+    {
+        original=mode==DisplayMode.Original?1:0;
+        started=true;
+        last=now;
+    }
+    internal DisplayMode Advance(DisplayMode target,double now)
+    {
+        double step=started?Math.Clamp(now-last,0,.05)/Duration:0;
+        last=now;
+        started=true;
+        // A diagnostic is replaced directly. Avoid a flash of the RGB
+        // pass between a material channel and the Original endpoint.
+        bool wasDiagnostic=diagnostic;
+        diagnostic=target is not (DisplayMode.Original or DisplayMode.Lit);
+        if(wasDiagnostic || diagnostic)original=target==DisplayMode.Original?1:0;
+        else original=Math.Clamp(original+(target==DisplayMode.Original?step:-step),0,1);
+        return target==DisplayMode.Original && original<1?DisplayMode.Lit:target;
+    }
+}
+
 // Match both GPU passes to the same monotonic exposure. Start with the
 // native image at a new destination or after an uncovered camera jump.
 // A normal refresh never drops the old view and must not restart the fade.

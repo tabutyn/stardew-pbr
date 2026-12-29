@@ -22,7 +22,8 @@ internal sealed partial class OrbitMenu : IClickableMenu,IDisposable
     V3 feet;
     bool dirty,ringsVisible,fishVisible;
     internal bool Closed {get;private set;}
-    readonly Texture2D screen;
+    Texture2D screen;
+    readonly PreviewFade comparison=new();
     readonly IMonitor log;
     readonly WorldNotes notes;
     readonly WorldNoteEditor noteEditor;
@@ -382,6 +383,10 @@ internal sealed partial class OrbitMenu : IClickableMenu,IDisposable
             }
             else
             {
+                var result=submitted!.Value;
+                comparison.Present(ref screen,current.Channel,result.Channel,
+                    visible!=null && current.View==result.View && current.Lens==result.Lens &&
+                    visibleArea==submittedArea && !current.Elevation && !result.Elevation);
                 if(!GameComposite.Draw(log,render.Result.Deferred,screen))
                 {
                     screen.SetData(buffer);
@@ -456,7 +461,7 @@ internal sealed partial class OrbitMenu : IClickableMenu,IDisposable
             return;
         }
         if(visible==null || screen.IsDisposed)return;
-        b.Draw(screen,new Vector2(inset.X,inset.Y)*Scale,null,Color.White,0,Vector2.Zero,Scale,SpriteEffects.None,0);
+        comparison.Draw(b,screen,new Vector2(inset.X,inset.Y)*Scale,Scale);
         DrawNotes(b);
         drawMouse(b);
     }
@@ -468,6 +473,7 @@ internal sealed partial class OrbitMenu : IClickableMenu,IDisposable
         elevationTexture?.Dispose();
         elevationGray?.Dispose();
         farmerTexture?.Dispose();
+        comparison.Dispose();
         screen.Dispose(); // first is borrowed from LiveLighting
     }
 }

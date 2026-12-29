@@ -9,7 +9,7 @@ internal static class SkyTests
         check(Sky.Review==Day(Sky.Minutes(900)) && Sky.Review.Rain==0 && Sky.Review.Night==0 &&
             Sky.Review.Beam.X>.35f && Sky.Review.Direction.X>.45f,
             "outdoor object review has a fixed clear morning sun with angled cast shadows");
-        var morning=Day(400);var noon=Day(765);var late=Day(1100);
+        var morning=Day(400);var noon=Day(720);var late=Day(1100);
         var midnight=Day(Sky.Minutes(2400));
         check(Sky.Review.OutdoorExposure==1 && noon.OutdoorExposure==1 &&
             Day(765,1).OutdoorExposure is >0 and <1 && Sky.Interior.OutdoorExposure==0 &&
@@ -23,12 +23,48 @@ internal static class SkyTests
         check(dawn.Direction.Z<morning.Direction.Z && dawn.Beam.Y*dawn.Direction.Z>.115f &&
             Day(360,1).Beam.Y*Day(360,1).Direction.Z<.02f && Sky.Interior.Beam==Vector3.Zero,
             "opening daylight gives the ground a visible cast shadow while clouds and roofs suppress it");
-        check(midnight.Ambient.X<noon.Ambient.X && midnight.Beam.Z>midnight.Beam.X &&
-            midnight.Direction.Z>0,"moonlight is cooler and dimmer");
+        static float Length(Sky sky)=>new Vector2(sky.Direction.X,sky.Direction.Y).Length()/sky.Direction.Z;
+        check(new[]{1020,1140,1200}.All(dusk=>{
+            Sky Local(int time)=>Sky.At(time,dusk,dusk+60,0,0);
+            return MathF.Abs(Length(Local(360))-4)<.0001f && MathF.Abs(Length(Local(dusk))-4)<.0001f &&
+                Local(360).Direction.Y>0 && Local(720).Direction.Y>.35f && Local(720).Direction.Z>.85f &&
+                MathF.Abs(Local(720).Direction.X)<.0001f && Local(dusk-30).Direction.Y<0 &&
+                Local(dusk).Direction==Local(dusk+30).Direction;
+        }),"seasonal sunrise and dusk give four-height shadows and a front-lit noon");
+        check(midnight.Ambient.X<noon.Ambient.X*.3f && midnight.Ambient.Z>midnight.Ambient.X &&
+            midnight.Beam==Vector3.Zero,"night keeps a dim blue ambient term and no directional fill");
+        check(Enumerable.Range(1140,60).All(m=>Day(m).Beam.X>Day(m+1).Beam.X &&
+            Day(m).Ambient.Y>Day(m+1).Ambient.Y) && Day(1200).Beam==Vector3.Zero &&
+            MathF.Abs(Day(1170).Beam.X-.5f*Day(1140).Beam.X)<.0001f,
+            "evening beam and ambient fill fade continuously without an extra light at night");
         check(Day(765,1).Beam.Length()<noon.Beam.Length()*.15f && Day(765,1).Rain==1,
             "storm dims directional light");
-        check(Day(1170).Beam.Length()<.001f && Vector3.Distance(Day(1169).Horizon,Day(1171).Horizon)<12,
-            "horizon and shadow fade at handover");
+        check(Vector3.Distance(Day(1169).Horizon,Day(1171).Horizon)<12,
+            "horizon fades smoothly at twilight");
         check(Sky.At(1100,1010,1080,0,0).Ambient.X<late.Ambient.X,"local seasonal dusk moves the transition");
+        var time=new RenderSettings().WithTime(725);
+        check(time.LightingTime==730 && time.WithTime(1).LightingTime==360 &&
+            time.WithTime(3000).LightingTime==1550 && time.WithTime(null).LightingTime==null &&
+            (time with {Geometry3D=false}).LightingTime==null && RenderSettings.Clock(720)=="12:00 PM" &&
+            RenderSettings.Clock(1440)=="12:00 AM" && RenderSettings.Clock(1550)=="1:50 AM",
+            "preview snaps to ten minutes, supports after midnight, and returns to the live clock");
+        check(Sky.Outdoor(540,1140,1200,0,0,null)==Sky.Review &&
+            Sky.Outdoor(540,1140,1200,0,0,720)==(noon with {PreviewMinutes=720}),
+            "review lighting follows the shared time preview and restores its clear morning");
+        var fade=new GraphicsFade();
+        fade.Snap(DisplayMode.Lit,0);
+        for(int i=1;i<=4;i++)fade.Advance(DisplayMode.Original,i*.04);
+        float mid=fade.Strength;
+        fade.Advance(DisplayMode.Lit,.16);
+        float reverse=fade.Strength;
+        for(int i=5;i<=9;i++)fade.Advance(DisplayMode.Lit,i*.04);
+        check(MathF.Abs(mid-.5f)<.001f && mid==reverse && fade.Strength==1,
+            "Q reverses halfway through the fade without jumping");
+        for(int i=10;i<=18;i++)fade.Advance(DisplayMode.Original,i*.04);
+        check(fade.Strength==0 && fade.Advance(DisplayMode.Original,.76)==DisplayMode.Original &&
+            fade.Advance(DisplayMode.Lit,.8)==DisplayMode.Lit && fade.Strength is >0 and <1 &&
+            fade.Advance(DisplayMode.SurfaceNormals,.84)==DisplayMode.SurfaceNormals && fade.Strength==1 &&
+            fade.Advance(DisplayMode.Original,.88)==DisplayMode.Original && fade.Strength==0,
+            "Original reaches native pixels and diagnostic channels cancel the comparison cleanly");
     }
 }

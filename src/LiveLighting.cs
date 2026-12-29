@@ -100,13 +100,17 @@ internal sealed class LiveLighting
     MapWindow area;
     Task? retiring;
     SceneExposure exposure;
+    GraphicsFade comparison;
+    DisplayMode drawMode=DisplayMode.Lit;
+    internal float SkyWeight=>GeometryEnabled && drawMode==DisplayMode.Lit && farm==Game1.currentLocation &&
+        Renderer!=null && Available() && !Game1.game1.takingMapScreenshot?comparison.Strength:0;
     WorldPointer pointer;
     internal (int X,int Y) Aim {get;private set;}
     internal float Strength {get;private set;}
     GameLocation? failed;
     internal bool Enabled=>enabled;
     internal bool GeometryEnabled=>enabled && RenderSettings.Current.Geometry3D;
-    public bool Inspecting=>GeometryEnabled && (mode!=DisplayMode.Lit || Orbiting);
+    public bool Inspecting=>GeometryEnabled && (drawMode!=DisplayMode.Lit || Orbiting);
     bool repaired,mailIndicator;
     int fieldOfficeRestoration;
     (int Count,int Signature) museumDisplay;
@@ -184,7 +188,7 @@ internal sealed class LiveLighting
     internal Scene? FocusScene(out Cutout[] shapes)
     {
         shapes = cursorActors;
-        return GeometryEnabled && farm == Game1.currentLocation && mode == DisplayMode.Lit &&
+        return GeometryEnabled && farm == Game1.currentLocation && drawMode == DisplayMode.Lit &&
             shown is { Mode: DisplayMode.Lit }
             ? Renderer?.Scene : null;
     }
@@ -309,7 +313,8 @@ internal sealed class LiveLighting
                 if(stagedObjects?.SyncWorld(Game1.currentLocation)??structural)Invalidate(Game1.currentLocation);
             }
             catch(Exception error){RefreshFailed(error);}
-            if(Renderer!=null)actors.Begin(objects,mode,orbit?.OriginalPreview==true);
+            drawMode=comparison.Advance(mode,Game1.currentGameTime.TotalGameTime.TotalSeconds);
+            if(Renderer!=null)actors.Begin(objects,drawMode,orbit?.OriginalPreview==true);
         };
         events.Display.RenderedWorld+=Draw;
         // Keep the simulation and native movement controls running. Only
@@ -629,7 +634,8 @@ internal sealed class LiveLighting
             // Retire the observers, outstanding jobs and 3D cursor together.
             // Re-enabling builds a fresh scene including edits made in 2D.
             if(farm!=null || failed!=null)Reset();
-            mode=DisplayMode.Lit;
+            drawMode=mode=DisplayMode.Lit;
+            comparison=default;
             return;
         }
         if(!enabled || Game1.game1.takingMapScreenshot ||
@@ -698,7 +704,7 @@ internal sealed class LiveLighting
         var p=new Point(view.X+Aim.X,view.Y+Aim.Y);
         int width=Math.Min(w,view.Width/4+66),height=Math.Min(h,view.Height/4+66);
         int x=Math.Clamp(view.X/4-area.X-32,0,w-width),y=Math.Clamp(view.Y/4-area.Y-32,0,h-height);
-        return new(x,y,width,height,Math.Clamp(p.X/4-area.X,0,w-1),Math.Clamp(p.Y/4-area.Y,0,h-1),mode);
+        return new(x,y,width,height,Math.Clamp(p.X/4-area.X,0,w-1),Math.Clamp(p.Y/4-area.Y,0,h-1),drawMode);
     }
     void Draw(object? sender,RenderedWorldEventArgs e)
     {
@@ -779,6 +785,8 @@ internal sealed class LiveLighting
                 var rings=renderer.Scene.Water?.Cursor.Update(renderer.Scene,hover?contact.Point:null,clock,
                     new(mouse.X,mouse.Y)).AtSea(renderer.Scene,Game1.currentLocation.waterPosition)??default;
                 var update=ready?.Next(renderer.Scene,v,seconds,fishing,shapes,source)??LightUpdate.Full;
+                if(v.Mode==DisplayMode.Lit && Game1.currentLocation.IsOutdoors &&
+                    ready?.Sky?.PreviewMinutes!=RenderSettings.Current.LightingTime)update=LightUpdate.Full;
                 if(update==LightUpdate.Ripples)
                 {
                     var shownWindow=ready!;
@@ -840,7 +848,7 @@ internal sealed class LiveLighting
             }
             if(shown is View last)
             {
-                Strength=exposure.Advance(Game1.currentGameTime.TotalGameTime.TotalSeconds);
+                Strength=exposure.Advance(clock)*comparison.Strength;
                 Composite(e.SpriteBatch,last);
             }
         }
