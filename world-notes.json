@@ -10949,5 +10949,24 @@
     "Resolved": false,
     "Resolution": "",
     "ResolutionCommit": ""
+  },
+  {
+    "Id": "7a73f22bcf2947efb198f84b42cce3f0",
+    "Save": "330393898",
+    "Map": "Town",
+    "X": 316.2591,
+    "Y": 774.5612,
+    "Z": 37.581936,
+    "Text": "these stair pixels on the wall are bad",
+    "GroundSprite": {
+      "Number": 737,
+      "Sheet": "Maps\\fall_town",
+      "Layer": "Back"
+    },
+    "UpdatedUtc": "2026-12-29T23:21:00.3197706Z",
+    "Resolved": true,
+    "Resolution": "Stair 737 now follows the neighboring tread through the cutout in rock 494. All 59 exposed pixels matched the tread in gameplay and Terrain Review.",
+    "ResolutionCommit": "0fa50bdbf67147caad854856d23b2ac70051fa49",
+    "ResolvedUtc": "2026-12-29T23:52:18.1529984Z"
   }
 ]

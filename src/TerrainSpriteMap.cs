@@ -44,7 +44,7 @@ internal readonly record struct TerrainSprite(string Family,string Layer,int Id,
     }
 }
 
-internal sealed class TerrainSpriteMap
+internal sealed partial class TerrainSpriteMap
 {
     internal readonly int Width,Height;
     readonly int[] heads;

@@ -5,7 +5,36 @@ namespace StardewPBR;
 internal sealed partial class Terrain
 {
     internal readonly SpriteLandscape? Landscape;
-    internal readonly record struct TileInstance(SpriteTile Asset,SpriteTile.Piece Part,Vector3 Offset);
+    internal readonly record struct TileInstance(SpriteTile Asset,SpriteTile.Piece Part,Vector3 Offset)
+    {
+        internal SpriteLayer? Source {get;init;}=null;
+    }
+
+    int layerX,layerY;
+    internal bool SplitAt(int x,int y)=>Landscape?.Layers((x+layerX)/16,(y+layerY)/16)!=null;
+    internal bool LayerAt(int x,int y,out SpriteLayer layer)
+    {
+        layer=default;
+        if(Landscape==null || (uint)x>=w || (uint)y>=h)return false;
+        int tx=(x+layerX)/16,ty=(y+layerY)/16,i=y*w+x;
+        if(distance[i]!=0 || Plank(i) || Bank(i) || CoastAt(x,y)!=null)return false;
+        if(Landscape.Layers(tx,ty) is { } split)layer=split.At(LayerPixel(x,y)).Layer;
+        else
+        {
+            if(Landscape.Source(tx,ty) is not { } source || !source.Tile.Barrier && !IsRamp(i))return false;
+            layer=source;
+        }
+        return layer.Ink!=null;
+    }
+    internal bool LayerMaterial(int x,int y,out Material material)
+    {
+        material=default;
+        if(!LayerAt(x,y,out var layer))return false;
+        material=Scene.ReviewMaterial(layer.MaterialKind(IsRamp(y*w+x)),layer.Color(LayerPixel(x,y)));
+        return true;
+    }
+    internal int LayerPixel(int x,int y)=>((y+layerY)&15)*16+((x+layerX)&15);
+
     internal readonly List<TileInstance> Instances=new();
     bool[]? instanced;
     internal bool Instanced(int x,int y)=>instanced?[y/16*columns+x/16]==true;
@@ -16,6 +45,7 @@ internal sealed partial class Terrain
     void ProjectLandscape(Frame frame,SpriteLandscape world)
     {
         var area=frame.Area;
+        layerX=area.X;layerY=area.Y;
         if(frame.Profiles!=null || frame.World.Coast!=null)BuildBanks(frame);
         if(frame.Profiles?.TownRiverInk!=null)PrepareTownPool(area);
         instanced=new bool[tiles.Length];
@@ -24,6 +54,8 @@ internal sealed partial class Terrain
         {
             var placement=world.At(tx,ty);
             var asset=placement.Asset;
+            var split=world.Layers(tx,ty);
+            var source=world.Source(tx,ty);
             int z=placement.Z;
             bool grade=world.Grade(tx,ty,out var landing);
             var surface=world.Surface(tx,ty);
@@ -74,10 +106,26 @@ internal sealed partial class Terrain
                     continue;
                 }
                 if(falls)distance[i]=0;
+                if(split!=null)
+                {
+                    ref readonly var part=ref split.At((y-top)*16+x-left);
+                    var a=part.Mesh.Cell(x-left,y-top);
+                    int level=part.Z;
+                    if(part.Stair)SetIncline(i,level+a.A,level+a.D);
+                    else SetHilltopCell(x,y,new(a.A+level,a.B+level,a.C+level,a.D+level),part.Layer.Tile.Barrier);
+                    continue;
+                }
                 var c=placement.Cell(x-left,y-top);
                 SetHilltopCell(x,y,new(c.A+z,c.B+z,c.C+z,c.D+z),asset!=null);
             }
             if(!whole || grade)continue;
+            if(split!=null)
+            {
+                instanced[top/16*columns+left/16]=true;
+                foreach(var part in split.Parts)
+                    Instances.Add(new(part.Layer.Tile,part.Mesh,new(left,top+part.Z,part.Z)){Source=part.Layer});
+                continue;
+            }
             float offset=z;
             if(tread.HasValue)
             {
@@ -89,11 +137,11 @@ internal sealed partial class Terrain
             {
                 instanced[top/16*columns+left/16]=true;
                 var origin=new Vector3(left,top+offset,offset);
-                Instances.Add(new(asset,placement.Transition??asset.Body,origin));
+                Instances.Add(new(asset,placement.Transition??asset.Body,origin){Source=source});
                 if(asset.Turn)
                 {
-                    Instances.Add(new(asset,placement.West??asset.West!,origin));
-                    Instances.Add(new(asset,placement.East??asset.East!,origin));
+                    Instances.Add(new(asset,placement.West??asset.West!,origin){Source=source});
+                    Instances.Add(new(asset,placement.East??asset.East!,origin){Source=source});
                 }
             }
         }

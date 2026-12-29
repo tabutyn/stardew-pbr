@@ -92,7 +92,9 @@ internal static class GroundRelief
                     {
                         if(x%16==0)hint=s.Terrain?.Tile(x,y).GroundFinish??Finish.None;
                         int i=y*w+x;
-                        if(!Floor(s,i)){mask[i]=Finish.None;continue;}
+                        // The owning sprite already supplied the normal.
+                        // Composite derivatives would emboss the next layer.
+                        if(!Floor(s,i) || s.Terrain?.LayerAt(x,y,out _)==true){mask[i]=Finish.None;continue;}
                         uint ink=f.Underlay?[i]??0;
                         int r,g,b;
                         if(ink!=0){r=(byte)ink;g=(byte)(ink>>8);b=(byte)(ink>>16);}

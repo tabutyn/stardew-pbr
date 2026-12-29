@@ -73,6 +73,8 @@ internal sealed partial class SpriteLandscape
         seaBelowField=map.Forest;
         int n=Width*Height;
         grid=new Placement[n];
+        layers=new LayerTile?[n];
+        sources=new SpriteLayer?[n];
         surfaces=new SpriteTile?[n];
         var owners=new TerrainSprite?[n];
         var region=new int[n];
@@ -219,6 +221,7 @@ internal sealed partial class SpriteLandscape
         LockStairSides(stairs);
         if(flexible.Count!=0)GradeFields(flexible,region,stacks,stairs);
         conflicts=FitContacts(map,owners);
+        AssembleLayers(map,owners);
         uses=InventoryCounts(map,region,owners);
     }
 

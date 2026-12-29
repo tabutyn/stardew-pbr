@@ -824,7 +824,7 @@ internal sealed partial class OrbitMenu
             float? rise=terrain?.AuthoredRise(mouse.X-area.X,mouse.Y-area.Y);
             if(rise.HasValue)Append($"Wall rise {HeightLabel(rise.Value*shown.Scene.Frame.Reconstruction.ZScale)}");
             else if(terrain?.Landscape is { } model)
-                Append($"{model.Describe((int)mouse.X/16,(int)mouse.Y/16)} · Guides only");
+                Append($"{model.DescribePixel((int)mouse.X,(int)mouse.Y)} · Guides only");
             else if(CliffEditing && !mapRebuilding && DesiredTerrain.Fronts.Any(mark=>mark.TargetHeight.HasValue &&
                 mark.CrestGuide is float row && Math.Abs(row-mouse.Y)<3 &&
                 mouse.X>=mark.Edge.X*ElevationEdits.Cell && mouse.X<mark.Edge.Next.X*ElevationEdits.Cell))

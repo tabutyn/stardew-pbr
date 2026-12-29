@@ -67,7 +67,7 @@ public sealed class ModEntry : Mod
                 return;
             }
             Monitor.Log($"{world.RegionCount} terrain regions · {world.Flights.Length} stairways · {world.UnmetGrades} unresolved terrain grades",LogLevel.Info);
-            Monitor.Log($"{world.Connections} fitted ends, {world.HiddenSteps} steps behind foreground, {world.Conflicts.Length} exposed steps including intentional cuts.",LogLevel.Info);
+            Monitor.Log($"{world.SplitTiles} layered tiles, {world.Connections} fitted ends, {world.HiddenSteps} steps behind foreground, {world.Conflicts.Length} exposed steps including intentional cuts.",LogLevel.Info);
             if(args.Length>0 && args[0]=="joints")
             {
                 int? frame=args.Length>1 && int.TryParse(args[1],out int id)?id:null;
