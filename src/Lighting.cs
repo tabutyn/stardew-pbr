@@ -384,6 +384,7 @@ internal sealed partial class Lighting
         var region=window.View;
         window.WaveSeconds=window.Seconds;
         window.Source=window.RequestedLantern??map.Pick(region.LampX,region.LampY,window.Actors).Light;
+        window.SwimmingNormals=region.Mode==DisplayMode.SurfaceNormals && map.Water is {Fish.Length:>0};
         if(region.Mode!=DisplayMode.Lit)return;
         var o=Options.Default;
         if(!live)
@@ -546,6 +547,8 @@ internal sealed partial class Lighting
                 window.Emit[k++]=Pack(owner<0?Scene.ReviewActor(current[-1-owner],col,row,region.Mode,calibration):
                     map.Review(i,region.Mode),255);
             }
+            if(region.Mode==DisplayMode.SurfaceNormals)
+                submerged.OverlayNormals(map,region,window.WaveSeconds,window.Emit,coverage.Owners);
             // Indicators are overlays. They cast no shadows and never
             // displace the surface underneath the machine's output.
             foreach(var panel in map.Signs)
@@ -582,10 +585,10 @@ internal sealed partial class Lighting
     }
 
     readonly FishLayer submerged=new();
-    void PrepareMirrors(LightWindow window,Cutout[] current,bool shadowsEnabled=true)
+    void PrepareMirrors(LightWindow window,Cutout[] current,bool shadowsEnabled=true,bool detail=true)
     {
         if(window.Water.Count>0)
-            submerged.Render(map,window.View,new(0,1,1),window.WaveSeconds,window.Sky??Sky.Interior,window.Source,shadowsEnabled);
+            submerged.Render(map,window.View,new(0,1,1),window.WaveSeconds,window.Sky??Sky.Interior,window.Source,shadowsEnabled,detail);
         if(window.Water.Count>0 && !ReferenceEquals(current,mirroredPose))
         {
             map.Water!.UpdateActors(current,mirrors);
@@ -832,7 +835,7 @@ internal sealed partial class Lighting
             if(pulse.Length!=0)SetPower(ModelLights.PortalPower(seconds));
             Array.Clear(direct);Array.Clear(reflected);Array.Clear(shade);
             Illuminate(px,py,false,o,direct,reflected,shade,maps:fixedMaps);
-            submerged.Render(map,null,new(0,1,1),seconds,outdoor??Sky.Interior,map.Pick(px,py).Light,o.Shadows);
+            submerged.Render(map,null,new(0,1,1),seconds,outdoor??Sky.Interior,map.Pick(px,py).Light,o.Shadows,o.Normals);
         }
         var rgb=map.Frame.Rgb;
         Vector3 ambient=Vector3.Lerp(new(.105f,.18f,.39f),Vector3.One,o.Daylight);
@@ -875,6 +878,8 @@ internal sealed partial class Lighting
             }
             pixels[i]=0xff000000u | (uint)Min(255,color.X) | ((uint)Min(255,color.Y)<<8) | ((uint)Min(255,color.Z)<<16);
         }
+        if(layer is Layer.SurfaceNormals or Layer.Normals)
+            submerged.OverlayNormals(map,new(0,0,w,h,px,py),seconds,pixels);
     }
 }
 
@@ -892,7 +897,7 @@ internal sealed class LightWindow
     internal Vector3? RequestedLantern;
     internal CursorRipples.Field Rings;
     public float Seconds,WaveSeconds;
-    internal bool PortalInView;
+    internal bool PortalInView,SwimmingNormals;
     internal float PortalPower=1;
     public LightUpdate Next(Scene scene,View next,float seconds,bool fishing,Cutout[] actors,Vector3? lantern=null)
     {
@@ -901,6 +906,12 @@ internal sealed class LightWindow
         if(Deferred && View.Mode==DisplayMode.Lit)
             next=next with {LampX=View.LampX,LampY=View.LampY};
         if(View!=next || Fishing!=fishing)return LightUpdate.Full;
+        if(next.Mode==DisplayMode.SurfaceNormals)
+        {
+            bool swimming=scene.Water is {Fish.Length:>0};
+            if(swimming!=SwimmingNormals || swimming && (seconds-Seconds>=.05f || seconds<Seconds))
+                return LightUpdate.Full;
+        }
         if(next.Mode!=DisplayMode.Lit)return LightUpdate.None;
         if(seconds-Seconds>=(PortalInView ? .05f : .25f) || seconds<Seconds ||
             !Deferred && (lantern??scene.Pick(next.LampX,next.LampY,actors).Light)!=Source)return LightUpdate.Full;

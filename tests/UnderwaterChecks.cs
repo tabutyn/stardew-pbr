@@ -100,6 +100,34 @@ static class UnderwaterChecks
         water.Fish=new[]{swimmer};
         layer.Render(scene,null,view,0,dark,left,true);
         var body=Samples(true);var shade=Samples(false);
+        // Normal inspection sees the moving body below the plane, but
+        // never changes the plane we pick or the ink of the shadow alone.
+        var samples=body.Select(i=>{layer.Read(i,out var t);return t;}).ToArray();
+        check(samples.All(t=>Math.Abs(t.Normal.Length()-1)<.0001f && t.Normal.Z>0) &&
+            samples.Select(t=>t.Encoded).Distinct().Count()>40 &&
+            samples.Min(t=>t.Normal.X)<-.15f && samples.Max(t=>t.Normal.X)>.15f,
+            "physical fish normals follow both edges and the painted fin cut");
+        float[] Sunlight(float x)
+        {
+            var sun=daylight with {Direction=Vector3.Normalize(new Vector3(x,0,1))};
+            layer.Render(scene,null,view,0,sun,new(0,0,swimmer.Water),false);
+            return body.Select(i=>{layer.Read(i,out var t);return t.Paint.X;}).ToArray();
+        }
+        var east=Sunlight(1);
+        var west=Sunlight(-1);
+        check(samples.Select((s,k)=>(s.Normal.X,Delta:east[k]-west[k])).All(p=>
+                Math.Abs(p.X)<.1f || p.X*p.Delta>0) &&
+            east.Zip(west).Count(p=>Math.Abs(p.First-p.Second)>2)>10,
+            "reversing the sun brightens opposite sides of the swimming body without a lamp");
+        layer.Render(scene,null,view,MathF.PI/.48f,dark,left,false);
+        check(Samples(true).All(i=>layer.Read(i,out var t) && t.Normal.Z>0 && Math.Abs(t.Normal.Length()-1)<.0001f),
+            "a mirrored swimmer keeps its normals above the bed");
+        layer.Render(scene,null,view,0,dark,left,true,false);
+        check(body.SequenceEqual(Samples(true)) && shade.SequenceEqual(Samples(false)) &&
+            body.Where((i,k)=>layer.Read(i,out var t) && (t.Normal-samples[k].Normal).Length()>.1f &&
+                Math.Abs(t.Paint.X-samples[k].Paint.X)>1).Count()>10,
+            "aquarium detail changes the lit body without moving fins or the bed shadow");
+        layer.Render(scene,null,view,0,dark,left,true);
         var wave=new Reflections.Sample(0,Vector3.One,default,default,default,0,0,0,1,Vector3.One);
         var gain=Vector3.One;
         var glow=Vector3.Zero;
@@ -146,6 +174,47 @@ static class UnderwaterChecks
             "neither fins nor shadows paint a dry foreground plank");
         water.Fish=new[]{swimmer};
         var lights=new Lighting(scene);
+        var normalColors=new uint[w*h];
+        var picked=scene.Pick(body[0]%w,body[0]/w);
+        lights.Render(normalColors,71,60,Layer.SurfaceNormals,Options.Default,daylight,0);
+        bool SameNormals(uint[] image)=>body.Select(i=>image[i]).SequenceEqual(samples.Select(t=>t.Encoded));
+        var normalWindow=new LightWindow(56,42){
+            View=new(52,42,56,42,70,60,DisplayMode.SurfaceNormals),Seconds=0};
+        lights.RenderLive(normalWindow);
+        int Local(int i)=>(i/w-42)*56+i%w-52;
+        check(SameNormals(normalColors) && body.All(i=>normalWindow.Emit[Local(i)]==normalColors[i]) &&
+            normalWindow.Next(scene,normalWindow.View,.06f,false,Array.Empty<Cutout>())==LightUpdate.Full,
+            "live cropped normals and preview use the same animated fish even with a stationary pointer");
+        var foreground=new Cutout(80,76,26,26);
+        foreach(int i in body)foreground.Paint(i%w,i/w,0xff803040);
+        lights.ComposeLive(normalWindow,new[]{foreground});
+        check(body.All(i=>normalWindow.Emit[Local(i)]!=normalColors[i]) &&
+            scene.Pick(body[0]%w,body[0]/w)==picked && picked.Point.Z==swimmer.Water,
+            "foreground actors occlude fish normals while water stays the cursor surface");
+        lights.Render(normalColors,71,60,Layer.Normals,Options.Default,daylight,0);
+        check(SameNormals(normalColors),"the detailed normal layer also inspects the submerged mesh");
+        var lens=new OrbitLens(w,h,new(w/2,h/2,0),new(w/2,h/2));
+        (uint[] Colors,float[] Depth) NormalOrbit(float yaw)
+        {
+            var image=new uint[w*h];
+            var camera=new Survey(w,h,new(yaw,30),true,image,lens:lens,calibration:Reconstruction.Game,
+                channel:DisplayMode.SurfaceNormals);
+            camera.Draw(scene);
+            return (image,camera.Depth);
+        }
+        var front=NormalOrbit(0);
+        var side=NormalOrbit(39);
+        check(SameNormals(front.Colors),"orbit starts with the same physical fish normals as the native view");
+        water.Fish=Array.Empty<Swimmer>();
+        var open=NormalOrbit(39);
+        check(!open.Colors.SequenceEqual(side.Colors) && open.Depth.SequenceEqual(side.Depth) &&
+            Enumerable.Range(0,w*h).Where(i=>open.Colors[i]!=side.Colors[i]).Count()>30,
+            "rotated normals reproject the school without replacing the water depth");
+        lights.Render(normalColors,71,60,Layer.SurfaceNormals,Options.Default,daylight,0);
+        check(!SameNormals(normalColors) && shade.Except(body).All(i=>front.Colors[i]==normalColors[i]) &&
+            normalWindow.Next(scene,normalWindow.View,.001f,false,Array.Empty<Cutout>())==LightUpdate.Full,
+            "the last swimmer clears and bed shadows never appear in Normal");
+        water.Fish=new[]{swimmer};
         var rod=new LightWindow(w,h){View=new(0,0,w,h,71,60),Sky=daylight,Fishing=true,Line=new(75,32,32,64)};
         lights.PrepareSoftware(rod);
         check(rod.Water.Count>0 && rod.Water.All(s=>s.Surface.Mix==0 && s.Surface.Tint==Vector3.One &&
