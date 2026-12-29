@@ -8976,9 +8976,10 @@
     "ModelY": -8.5,
     "ModelZ": 8,
     "UpdatedUtc": "2026-12-28T21:13:16.462979Z",
-    "Resolved": false,
-    "Resolution": "",
-    "ResolutionCommit": ""
+    "Resolved": true,
+    "Resolution": "Align the round oak spindles vertically from the seat through the crest, preserving the mirrored side frames.",
+    "ResolutionCommit": "bb8a2a9abdcaa57687705d557b8f853e108cb427",
+    "ResolvedUtc": "2026-12-29T05:29:41Z"
   },
   {
     "Id": "aaf175893e954e4dbde73876b84a2479",
@@ -8995,9 +8996,10 @@
     "ModelY": -10.5,
     "ModelZ": 12,
     "UpdatedUtc": "2026-12-28T21:13:43.396155Z",
-    "Resolved": false,
-    "Resolution": "",
-    "ResolutionCommit": ""
+    "Resolved": true,
+    "Resolution": "Use the measured plane directly for the complete oak top and lock cropped fallback tables to the same twelve-pixel height.",
+    "ResolutionCommit": "bb8a2a9abdcaa57687705d557b8f853e108cb427",
+    "ResolvedUtc": "2026-12-29T05:29:41Z"
   },
   {
     "Id": "1563d63969334859918bc7f4c7b23d23",
@@ -9014,9 +9016,10 @@
     "ModelY": -2.5,
     "ModelZ": 24,
     "UpdatedUtc": "2026-12-28T21:14:21.096207Z",
-    "Resolved": false,
-    "Resolution": "",
-    "ResolutionCommit": ""
+    "Resolved": true,
+    "Resolution": "The Budget TV emits a cool light in both views when the game supplies an active screen. Track power changes with the furniture state.",
+    "ResolutionCommit": "bb8a2a9abdcaa57687705d557b8f853e108cb427",
+    "ResolvedUtc": "2026-12-29T05:29:41Z"
   },
   {
     "Id": "41bcc6919d794dbaad96cefe526d4aed",
@@ -9033,9 +9036,10 @@
     "ModelY": -13,
     "ModelZ": 25.5,
     "UpdatedUtc": "2026-12-28T21:14:41.646448Z",
-    "Resolved": false,
-    "Resolution": "",
-    "ResolutionCommit": ""
+    "Resolved": true,
+    "Resolution": "The brick fireplace now has a curved masonry underside and projecting arch around a recessed firebox.",
+    "ResolutionCommit": "bb8a2a9abdcaa57687705d557b8f853e108cb427",
+    "ResolvedUtc": "2026-12-29T05:29:41Z"
   },
   {
     "Id": "cdd927e85deb48c89211e8dfe9acf8a3",
