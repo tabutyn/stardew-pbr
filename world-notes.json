@@ -5498,9 +5498,10 @@
     "ModelY": -2.5,
     "ModelZ": 14,
     "UpdatedUtc": "2026-12-28T16:44:01.439911Z",
-    "Resolved": false,
-    "Resolution": "",
-    "ResolutionCommit": ""
+    "Resolved": true,
+    "Resolution": "Fit the cylinder to the barrel's actual stave contour and keep every lid contact on one plane.",
+    "ResolutionCommit": "3a741ebc181606c4b0ecfdd2b0c1752c139716e1",
+    "ResolvedUtc": "2026-12-29T05:27:56Z"
   },
   {
     "Id": "4fa85c05078f41b2a9235bf574af8fd2",
@@ -5517,9 +5518,10 @@
     "ModelY": -5,
     "ModelZ": 4.5,
     "UpdatedUtc": "2026-12-28T16:44:37.930067Z",
-    "Resolved": false,
-    "Resolution": "",
-    "ResolutionCommit": ""
+    "Resolved": true,
+    "Resolution": "A crossbar and bail suspend the pot over the logs with open space below it. Increased lit campfire output in both views.",
+    "ResolutionCommit": "3a741ebc181606c4b0ecfdd2b0c1752c139716e1",
+    "ResolvedUtc": "2026-12-29T05:27:56Z"
   },
   {
     "Id": "e36bacae63c649d18a5f29ca7beefe86",
@@ -5536,9 +5538,10 @@
     "ModelY": -1.300003,
     "ModelZ": 18.2,
     "UpdatedUtc": "2026-12-28T16:44:59.761056Z",
-    "Resolved": false,
-    "Resolution": "",
-    "ResolutionCommit": ""
+    "Resolved": true,
+    "Resolution": "Apply the plant's alpha outline to the physical mesh, including leaf gaps in rotated views.",
+    "ResolutionCommit": "3a741ebc181606c4b0ecfdd2b0c1752c139716e1",
+    "ResolvedUtc": "2026-12-29T05:27:56Z"
   },
   {
     "Id": "2daccd57337b4331a76df49c12b43146",
@@ -5575,9 +5578,10 @@
     "ModelY": -4,
     "ModelZ": 14.51128,
     "UpdatedUtc": "2026-12-28T16:48:55.005746Z",
-    "Resolved": false,
-    "Resolution": "",
-    "ResolutionCommit": ""
+    "Resolved": true,
+    "Resolution": "Stencil the tablet and eased base to the actual sprite. Keep the face level inside the arched shoulders and slope both sides toward the foot.",
+    "ResolutionCommit": "3a741ebc181606c4b0ecfdd2b0c1752c139716e1",
+    "ResolvedUtc": "2026-12-29T05:27:56Z"
   },
   {
     "Id": "c74f4bc3d21f4e47b7a3232f3a5a2974",
@@ -5634,9 +5638,10 @@
     "ModelY": -3,
     "ModelZ": 6.5117216,
     "UpdatedUtc": "2026-12-28T16:49:53.326278Z",
-    "Resolved": false,
-    "Resolution": "",
-    "ResolutionCommit": ""
+    "Resolved": true,
+    "Resolution": "Remove the extra upright from the head and extend the front and rear arms equally past the hub.",
+    "ResolutionCommit": "3a741ebc181606c4b0ecfdd2b0c1752c139716e1",
+    "ResolvedUtc": "2026-12-29T05:27:56Z"
   },
   {
     "Id": "94985858434645cd9a7bcb493a704db7",
@@ -6893,9 +6898,10 @@
     "ModelY": -1,
     "ModelZ": 13.5,
     "UpdatedUtc": "2026-12-28T16:49:26.059211Z",
-    "Resolved": false,
-    "Resolution": "",
-    "ResolutionCommit": ""
+    "Resolved": true,
+    "Resolution": "Separate the smoker floor, chamber walls, latch, door and hood. The open right bay now admits light.",
+    "ResolutionCommit": "3a741ebc181606c4b0ecfdd2b0c1752c139716e1",
+    "ResolvedUtc": "2026-12-29T05:27:56Z"
   },
   {
     "Id": "51ab32caa4794c17bc2f8ddc2b08207e",
@@ -6912,9 +6918,10 @@
     "ModelY": -4.6782684,
     "ModelZ": 4.8217297,
     "UpdatedUtc": "2026-12-28T16:50:22.5912Z",
-    "Resolved": false,
-    "Resolution": "",
-    "ResolutionCommit": ""
+    "Resolved": true,
+    "Resolution": "Raise the entire assembly two source pixels along the camera ray, preserving the nozzle projection and opening space below it.",
+    "ResolutionCommit": "3a741ebc181606c4b0ecfdd2b0c1752c139716e1",
+    "ResolvedUtc": "2026-12-29T05:27:56Z"
   },
   {
     "Id": "99a0a4570c394d85a4948fde3b7e24ef",
@@ -6931,9 +6938,10 @@
     "ModelY": -3.199997,
     "ModelZ": 4.3,
     "UpdatedUtc": "2026-12-28T16:50:32.526907Z",
-    "Resolved": false,
-    "Resolution": "",
-    "ResolutionCommit": ""
+    "Resolved": true,
+    "Resolution": "Raise the entire assembly two source pixels along the camera ray, preserving the nozzle projection and opening space below it.",
+    "ResolutionCommit": "3a741ebc181606c4b0ecfdd2b0c1752c139716e1",
+    "ResolvedUtc": "2026-12-29T05:27:56Z"
   },
   {
     "Id": "145bedb6c66548e6ab731df94a69bd9d",
@@ -8106,9 +8114,10 @@
     "ModelY": 0,
     "ModelZ": 6.5,
     "UpdatedUtc": "2026-12-28T19:05:14.155834Z",
-    "Resolved": false,
-    "Resolution": "",
-    "ResolutionCommit": ""
+    "Resolved": true,
+    "Resolution": "Use a broad, planar crab pot lid around the open throat.",
+    "ResolutionCommit": "3a741ebc181606c4b0ecfdd2b0c1752c139716e1",
+    "ResolvedUtc": "2026-12-29T05:27:56Z"
   },
   {
     "Id": "1c0777587d16406285e807e6b73a6c6d",
@@ -8747,9 +8756,10 @@
     "ModelY": -1.1795197,
     "ModelZ": 3.3204825,
     "UpdatedUtc": "2026-12-28T21:05:40.228772Z",
-    "Resolved": false,
-    "Resolution": "",
-    "ResolutionCommit": ""
+    "Resolved": true,
+    "Resolution": "Turn the foot and lower pot into a round tapered vessel below the soil and upper rim.",
+    "ResolutionCommit": "3a741ebc181606c4b0ecfdd2b0c1752c139716e1",
+    "ResolvedUtc": "2026-12-29T05:27:56Z"
   },
   {
     "Id": "cf85262137954e449045a5c14096380d",
@@ -8766,9 +8776,10 @@
     "ModelY": -2.449997,
     "ModelZ": 13.69293,
     "UpdatedUtc": "2026-12-28T21:06:06.216104Z",
-    "Resolved": false,
-    "Resolution": "",
-    "ResolutionCommit": ""
+    "Resolved": true,
+    "Resolution": "Use a single level front board with the support below, without raised trim.",
+    "ResolutionCommit": "3a741ebc181606c4b0ecfdd2b0c1752c139716e1",
+    "ResolvedUtc": "2026-12-29T05:27:56Z"
   },
   {
     "Id": "46f0afdfd589404ab6bdc8dd3ac7e42c",
@@ -9041,9 +9052,10 @@
     "ModelY": -4.1466064,
     "ModelZ": 20.353394,
     "UpdatedUtc": "2026-12-28T21:14:51.363085Z",
-    "Resolved": false,
-    "Resolution": "",
-    "ResolutionCommit": ""
+    "Resolved": true,
+    "Resolution": "Apply the plant's alpha outline to the physical mesh, including leaf gaps in rotated views.",
+    "ResolutionCommit": "3a741ebc181606c4b0ecfdd2b0c1752c139716e1",
+    "ResolvedUtc": "2026-12-29T05:27:56Z"
   },
   {
     "Id": "e5adc2bc011f48b4af879910626a6bf3",
