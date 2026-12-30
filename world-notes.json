@@ -11058,5 +11058,71 @@
     "Resolution": "The path beside the stairs and the ground concealed by the upper grass now follow one continuous slope until they reach the physical back wall. Checked the original marker and both ends from above and in orbit.",
     "ResolutionCommit": "3e200fc988ec261ef5261c89dc219328edcef7b2",
     "ResolvedUtc": "2026-12-30T03:12:22.368374Z"
+  },
+  {
+    "Id": "ce59b9e267994b19a266bfdd9c48f1c9",
+    "Save": "330393898",
+    "Map": "Town",
+    "X": 398.60263,
+    "Y": 695.6065,
+    "Z": 45.924385,
+    "Text": "still an edge here I don\u0027t like",
+    "GroundSprite": {
+      "Number": 403,
+      "Sheet": "Maps\\fall_outdoorsTileSheet",
+      "Layer": "Back"
+    },
+    "UpdatedUtc": "2026-12-30T03:23:13.5255685Z",
+    "Resolved": true,
+    "Resolution": "The slope eases to level ground at the far-right cliff connection. The height at your marker is 54, with no seam into the adjoining field.",
+    "ResolutionCommit": "c8ac28aaf81847ebf5136e8da4f62d39a662fe64",
+    "ResolvedUtc": "2026-12-30T03:49:50.000Z"
+  },
+  {
+    "Id": "11862d3468a7496894f62c191f702373",
+    "Save": "330393898",
+    "Map": "Town",
+    "X": 376.5747,
+    "Y": 699.2979,
+    "Z": 28.674469,
+    "Text": "also this section is not subjected to gaussian lowering",
+    "UpdatedUtc": "2026-12-30T03:23:35.3084405Z",
+    "Resolved": true,
+    "Resolution": "The strip under the grass now follows the same slope as the visible path. The ground at this point measures 43.90 and continues smoothly to the far corner.",
+    "ResolutionCommit": "c8ac28aaf81847ebf5136e8da4f62d39a662fe64",
+    "ResolvedUtc": "2026-12-30T03:49:50.000Z"
+  },
+  {
+    "Id": "b899934296f245088f0b203d51e95d64",
+    "Save": "330393898",
+    "Map": "Town",
+    "X": 335.3359,
+    "Y": 646.64233,
+    "Z": 54,
+    "Text": "with the right distnace defining the radius this is around the start of the gaussian lowering",
+    "GroundSprite": {
+      "Number": 375,
+      "Sheet": "Maps\\fall_outdoorsTileSheet",
+      "Layer": "Back"
+    },
+    "UpdatedUtc": "2026-12-30T03:24:10.4249487Z",
+    "Resolved": true,
+    "Resolution": "The uphill radius now comes from the stair and cliff connections. The slope starts near your north marker at elevation 54.",
+    "ResolutionCommit": "c8ac28aaf81847ebf5136e8da4f62d39a662fe64",
+    "ResolvedUtc": "2026-12-30T03:49:50.000Z"
+  },
+  {
+    "Id": "5e24c4946774404190a6489f0ea80b08",
+    "Save": "330393898",
+    "Map": "Town",
+    "X": 245.55634,
+    "Y": 698.347,
+    "Z": 54,
+    "Text": "with the right side defined this is the start of the gaussian lower",
+    "UpdatedUtc": "2026-12-30T03:24:30.5416913Z",
+    "Resolved": true,
+    "Resolution": "The left side now follows both diagonal cliff connections. The dip starts near your west marker at elevation 53.88 and continues to the stair head.",
+    "ResolutionCommit": "c8ac28aaf81847ebf5136e8da4f62d39a662fe64",
+    "ResolvedUtc": "2026-12-30T03:49:50.000Z"
   }
 ]
