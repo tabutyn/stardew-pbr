@@ -12,6 +12,7 @@
     <Error Condition="!Exists('$(GamePath)/StardewModdingAPI.dll')" Text="Set GamePath to your game folder containing SMAPI." />
   </Target>
   <ItemGroup>
+    <EmbeddedResource Include="../src/ProbeAtlas.html" LogicalName="StardewPBR.ProbeAtlas" />
     <Reference Include="Stardew Valley;StardewValley.GameData;MonoGame.Framework;xTile;StardewModdingAPI">
       <HintPath>$(GamePath)/%(Identity).dll</HintPath>
       <Private>false</Private>

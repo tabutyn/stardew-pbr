@@ -1,0 +1,204 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Probe atlas · Stardew PBR</title>
+<style>
+:root{color-scheme:dark;--fg:#ebf1f4;--soft:#9eacbb;--mint:#8ae0c1;--line:#323d49;--bg:#10151d;--card:#161d26;--accent:#ffcd84}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);font:14px/1.42 system-ui,sans-serif;color:var(--fg)}
+main{width:min(100% - 48px,1490px);margin:0 auto;padding:20px 0}h1,h2,p{margin:0}
+h1{font-size:26px;letter-spacing:-.8px;font-weight:620}h2{font-size:16px;font-weight:600}
+small,.tag,output,.stat,code,.minor{font:12px/1.5 ui-monospace,monospace;color:var(--soft)}
+.tag{letter-spacing:1.7px;text-transform:uppercase;font-size:11px;color:var(--mint);font-weight:600}
+header,.line,.row,.buttons,nav,footer,.choices{display:flex;align-items:center;gap:10px}
+header,.line,footer{justify-content:space-between;flex-wrap:wrap}header{margin-bottom:15px}
+.emblem{display:grid;width:43px;height:43px;place-items:center;border-radius:11px;background:#19322e;border:1px solid #31504a}
+code,.unit{color:var(--mint)}.stat{border-left:1px solid var(--line);padding-left:15px}.stat b{color:var(--fg);display:block;font-size:13px}
+button,select,a{font:inherit;color:var(--fg);border:1px solid var(--line);background:#202934;border-radius:7px;padding:8px 12px;text-align:left;cursor:pointer}
+button:hover,select:hover,a:hover{border-color:#8496a8}button:focus-visible,select:focus-visible,canvas:focus-visible{outline:2px solid var(--accent)}
+button[aria-pressed=true]{background:#1a3533;border-color:#69b39d;color:var(--mint)}a{text-decoration:none;display:inline-flex;align-items:center;gap:8px;font-size:13px}
+nav{gap:8px;margin-bottom:14px}nav button{flex:1;padding:10px 15px;display:grid;grid-template-columns:1fr auto;gap:3px}nav b{font-size:15px}nav span{font-size:13px}nav small{grid-column:1/-1}
+.columns{display:grid;grid-template-columns:minmax(0,1fr) clamp(265px,23vw,338px);gap:14px}
+.panel{border:1px solid var(--line);border-radius:12px;background:var(--card);min-width:0;padding:16px}
+.controls{display:flex;align-items:center;gap:14px;margin-bottom:13px;flex-wrap:wrap}
+label{font-size:12px;color:var(--soft)}select{display:block;margin-top:4px;font-size:14px;padding:7px 8px;min-width:150px}
+input{accent-color:var(--mint);cursor:pointer;min-width:0}input[type=range]{width:100%;margin:7px 0;display:block}
+.expand{flex:1;min-width:86px}output{color:var(--fg)}.canvas-box{position:relative;margin:11px auto 8px;outline:1px solid #41515e;background:#030509}
+canvas{display:block;width:100%;image-rendering:pixelated;image-rendering:crisp-edges;cursor:crosshair}#atlas{aspect-ratio:2;image-rendering:pixelated}
+#selection,#lines{pointer-events:none;position:absolute;inset:0}
+#selection{inset:auto;outline:2px solid var(--accent);box-shadow:0 0 0 3px #0009}
+#lines{background-image:linear-gradient(90deg,#aec4ce33 1px,transparent 1px),linear-gradient(#aec4ce33 1px,transparent 1px)}
+#layerbar{display:flex;gap:4px;align-items:center;margin:12px 0}
+#layerbar button{min-width:29px;flex:1;text-align:center;padding:6px 0;max-width:60px}
+#layerbar .minor{margin-right:6px}.minor{font-size:12px}#caption,#legend,.note{color:var(--soft);font-size:13px}
+#caption{margin:9px 0 4px;min-height:35px}#legend{display:flex;gap:13px;flex-wrap:wrap;margin-top:8px}
+.swatch{width:10px;height:10px;display:inline-block;vertical-align:0;border-radius:2px;margin-right:6px}
+#detail{max-width:230px;margin:13px auto 10px;outline:1px solid #42505e;background:#020407;aspect-ratio:1;image-rendering:pixelated}
+.faces{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin:12px 0}
+.faces button{padding:4px 4px 2px;text-align:center;font-size:11px;line-height:1.7}.faces canvas{aspect-ratio:1;cursor:pointer;image-rendering:pixelated}
+.heading{color:var(--accent);font-weight:600}#readout{font:12px/1.5 ui-monospace,monospace;min-height:55px;color:#c7d5df}
+footer{margin-top:14px;align-items:flex-start}.note{max-width:760px;line-height:1.55}
+details{margin-top:16px;border-top:1px solid var(--line);color:var(--soft);padding:12px 0;max-width:100%}summary{cursor:pointer;color:var(--fg)}
+details p{max-width:920px;margin:9px 0}#err{color:var(--accent)}
+@media(max-width:960px){main{width:calc(100% - 22px)}.columns{grid-template-columns:1fr}.faces{grid-template-columns:repeat(6,1fr)}nav{display:grid;grid-template-columns:1fr 1fr}.panel{padding:11px}nav button{padding:8px;grid-template-columns:auto}nav small{font-size:11px}.stat{font-size:11px}.controls{gap:10px}select{min-width:0}.buttons{gap:5px}.row{flex-wrap:wrap}}
+</style></head>
+<body><main>
+<header><div class="row"><div class="emblem"><svg viewBox="0 0 32 32" width="32" fill="none" stroke="#8ae0c1" stroke-width="1.5"><path d="M3 10 16 3l13 7-13 7zm0 0v13l13 7 13-7V10M16 17v13M3 16l13 7 13-7M9.5 6.5l13 7M22.5 6.5l-13 7"/></svg></div>
+<div><div class="tag">Stardew PBR / Static capture</div><h1>3D probe atlas</h1></div></div>
+<div class="row"><div class="stat">Lighting<b id="time"></b></div><div class="stat">Volume<b>128 × 64 × 32</b></div><div class="stat">Probes<b>4,680</b></div><div class="stat">Rays<b>5,898,240</b></div></div></header>
+<nav id="grids" aria-label="Select grid"></nav>
+<div class="columns">
+<section class="panel">
+<div class="controls">
+<label>Cube face<select id="face"></select></label>
+<label>Channel<select id="mode"><option value="0">Full ray</option><option value="1">Distance band</option><option value="2">Merged cascades</option><option value="3">Absolute difference</option><option value="4">Hit distance</option><option value="5">Surface coverage</option><option value="6">Transmission</option></select></label>
+<label class="expand">Exposure &nbsp;<output id="ev"></output><input type="range" id="gain" min="-2" max="6" step=".25" value="1"></label>
+<a id="save" href="#" download>↓ Save PNG</a></div>
+<div class="line"><h2 id="title">Loading GPU data…</h2><label class="row"><input type="checkbox" id="grid" checked>Tile lines</label></div>
+<div class="canvas-box"><canvas id="atlas" width="256" height="128" tabindex="0" aria-label="Click to select a probe or use the arrow keys to walk the XY grid"></canvas><div id="lines"></div><div id="selection" hidden></div></div>
+<div class="line"><small id="dims"></small><small id="coord"></small></div>
+<div id="layerbar" aria-label="Layer from the bottom"></div>
+<div class="line"><span id="range" class="minor"></span><span class="minor">Rows run south ↓ &nbsp; East →</span></div>
+<p id="caption"></p><div id="legend"></div>
+<div id="err" role="status"></div>
+</section>
+<aside class="panel">
+<div class="line"><span class="tag">Selected probe</span><code id="index"></code></div>
+<canvas id="detail" width="8" height="8" aria-label="Magnified angular samples"></canvas>
+<div class="line"><span id="direction" class="heading"></span><span id="detailres" class="minor"></span></div>
+<div id="faces" class="faces"></div>
+<div id="readout"></div><div class="minor" id="world"></div>
+</aside></div>
+<footer><p class="note">Click a tile to inspect its six directions. Move over the enlarged image for linear RGB and distance. Arrow keys move the probe. Use [ and ] for height. PNG exports contain only the integral image.</p><small id="gpu"></small></footer>
+<details><summary>How to read this capture</summary>
+<p>The camera on each probe looks out through a 90° square face. Forward is map north (−Y). Side faces keep +Z at the top. Up looks toward +Z with south at the top. Down looks at the floor with north at the top. The first row of probes is always on the north side of the volume.</p>
+<p>The GPU traces the game's static shadow triangles in physical XYZ. Sender color comes from the current four-pixel surface chart, including its material lobe and direct illumination. Hidden faces without compatible samples block the ray and contribute zero. Use Surface coverage to see those gaps. Moving actors are excluded. This is a frozen 3D experiment. The live frame still uses the projected solver.</p>
+<p>Full ray finds the nearest surface within 128 physical pixels. Distance band traces a separate segment of the ray. Merged cascades uses that segment, filling open directions from eight surrounding probes on the next coarser grid and four angular samples each. Grid 0 covers the whole range after merging. On coarser grids the merged image starts at that grid’s near limit. The outermost grid has no parent.</p>
+<p>Radiance is displayed with exposure, a smooth roll-off and display gamma. The numeric readout stays linear. Exposure has no effect on distance, coverage or transmission. The gallery is self-contained, with no server, telemetry or external assets.</p>
+</details></main>
+<script>
+'use strict';
+const meta=/*META*/;
+const packets=[/*PACKETS*/];
+const $=id=>document.getElementById(id),faces=['Forward','Right','Back','Left','Up','Down'],axes=['−Y','+X','+Y','−X','+Z','−Z'];
+const W=meta.width,H=meta.height,area=W*H,levels=meta.levels;
+const captions=[
+'Incoming radiance from the nearest triangle within 128 px. Use Surface coverage to separate dark hits, missing senders and open rays.',
+'Only the current distance band contributes. A nearby obstruction before the start of the band is skipped.',
+'Local hits stop light. Open directions receive a filtered sample from the coarser volume. Start at grid 0 to review all four levels.',
+'Absolute RGB difference between the full ray and the merged result. On grid 0 bright patches reveal disagreement. Higher grids also omit nearer intervals.',
+'Distance to the first surface in physical pixels, shown on a logarithmic scale. Black means the ray passed through open space.',
+'Coverage of the full ray. A triangle can block the ray even when its illuminated side has no matching chart sample.',
+'Fraction of the merged direction that stays open through all remaining bands. White is fully open. Black is blocked.'];
+let level=0,z=0,face=0,x=12,y=10,tx=4,ty=4,data,serial=0;
+const lut=new Float32Array(65536);
+for(let i=0;i<65536;i++){const e=i>>10&31;lut[i]=(i&32768?-1:1)*(e===0?(i&1023)*2**-24:e===31?0:(1+(i&1023)/1024)*2**(e-15))}
+const button=(caption,run)=>{const b=document.createElement('button');b.innerHTML=caption;b.onclick=run;return b};
+function press(b,on){b.setAttribute('aria-pressed',on?'true':'false')}
+function setFace(f){face=f;$('face').value=f;display()}
+for(let i=0;i<6;i++){
+ $('face').add(new Option(faces[i]+'  '+axes[i],i));
+ $('faces').append(button('<canvas id="mini'+i+'"></canvas>'+faces[i],()=>setFace(i)));
+}
+levels.forEach((g,i)=>$('grids').append(button('<b>Grid '+i+'</b><span>'+g.step+' px pitch</span><small>'+g.nx+' × '+g.ny+' × '+g.nz+' &nbsp; · &nbsp; '+g.side+' × '+g.side+' / face</small>',()=>choose(i))));
+const clock=meta.minutes;
+$('time').textContent=clock==null?'Live clock':(Math.floor(clock/60)%12||12)+':'+String(clock%60).padStart(2,'0')+(clock%1440<720?' AM':' PM');
+$('gpu').textContent=meta.triangles.toLocaleString()+' triangles · '+meta.gpu.split(' /')[0]+' · '+meta.ms+' ms';
+async function unpack(text){
+ const bytes=Uint8Array.from(atob(text),c=>c.charCodeAt(0));
+ const stream=new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'));
+ return new Uint16Array(await new Response(stream).arrayBuffer());
+}
+async function choose(i){
+ const epoch=++serial,ratio=levels[level].step/levels[i].step;
+ const scaled=n=>Math.floor((n+.5)*ratio);
+ x=scaled(x);y=scaled(y);z=scaled(z);level=i;
+ tx=ty=levels[i].side/2;
+ data=null;$('title').textContent='Loading grid '+i+'…';$('selection').hidden=true;
+ [...$('grids').children].forEach((b,k)=>press(b,i===k));
+ try{
+  const sets=await Promise.all(packets.slice(i*6,i*6+6).map(unpack));
+  if(epoch!==serial)return;
+  if(sets.length!==6||sets.some(v=>v.length!==area*levels[i].nz*12))throw Error('Incomplete probe packet');
+  data=sets;display()
+ }catch(e){$('err').textContent='Could not open the embedded GPU data. Use a recent browser. '+e.message}
+}
+function draw(c,f,one){
+ const g=levels[level],q=g.side,buffer=data[f],span=area*g.nz*4,m=+$('mode').value;
+ const size=one?q:W,h=one?q:H;c.width=size;c.height=h;
+ const ctx=c.getContext('2d'),out=ctx.createImageData(size,h),dest=out.data,exposure=2**(+$('gain').value);
+ const tonemap=v=>255*Math.pow(1-1/(1+v*exposure),1/2.2);
+ let i=0;
+ for(let j=0;j<h;j++){
+  let p=4*(area*z+(one?(y*q+j)*W+x*q:j*W));
+  for(let col=0;col<size;col++,p+=4){
+   let d=lut[buffer[p+3]],r,gc,b;
+   if(m===4){let w=Math.log1p(Math.abs(d))/Math.log(129);r=d?255*(1-w):0;gc=d?255*(1-Math.abs(w-.38)):0;b=d?65+190*w:0}
+   else if(m===5){[r,gc,b]=d===0?[10,18,28]:d<0?[244,154,92]:[85,204,175]}
+   else if(m===6){r=gc=b=255*lut[buffer[p+2*span+3]]}
+   else {
+    let j=p+Math.min(m,2)*span;
+    for(let k=0;k<3;k++){let v=lut[buffer[j+k]];dest[i++]=tonemap(m===3?Math.abs(v-lut[buffer[p+k]]):v)}
+    dest[i++]=255;continue
+   }
+   dest[i++]=r;dest[i++]=gc;dest[i++]=b;dest[i++]=255
+  }
+ }
+ ctx.putImageData(out,0,0)
+}
+function read(){
+ if(!data)return;
+ const g=levels[level],p=4*(area*z+(y*g.side+ty)*W+x*g.side+tx),v=data[face],n=4*area*g.nz;
+ function rgb(k){return [0,1,2].map(i=>lut[v[p+k*n+i]].toFixed(3)).join(' ')}
+ const d=lut[v[p+3]],a=lut[v[p+n+3]];
+ function dist(v){return v===0?'Open':Math.abs(v).toFixed(2)+' px'+(v<0?' · no sender':'')}
+ $('readout').innerHTML='Texel '+tx+', '+ty+' &nbsp; '+dist(d)+'<br>Full &nbsp; '+rgb(0)+'<br>Band &nbsp; '+rgb(1)+'<br>Merged '+rgb(2)+'<br>Band hit &nbsp;'+dist(a)+'<br>Open &nbsp; '+(100*lut[v[p+2*n+3]]).toFixed(1)+'%'
+}
+function inspect(){
+ if(!data)return;
+ const g=levels[level],q=g.side;
+ $('index').textContent='['+[x,y,z].join(', ')+']';
+ $('world').textContent='XYZ  '+[meta.x+(x+.5)*g.step,meta.y+(y+.5)*g.step,meta.z+(z+.5)*g.step].join(' / ')+' px';
+ $('direction').textContent=faces[face]+'  '+axes[face];$('detailres').textContent=q+' × '+q;
+ Object.assign($('selection').style,{left:x*100/g.nx+'%',top:y*100/g.ny+'%',width:100/g.nx+'%',height:100/g.ny+'%'});
+ $('selection').hidden=false;
+ draw($('detail'),face,true);
+ for(let f=0;f<6;f++){draw($('mini'+f),f,true);press($('faces').children[f],f===face)}
+ read()
+}
+function display(){
+ if(!data)return;
+ const g=levels[level],m=+$('mode').value;
+ $('ev').textContent=m>=4?'—':(2**(+$('gain').value)).toFixed(2)+'×';$('gain').disabled=m>=4;
+ $('title').textContent='Grid '+level+' / Layer '+z+' / '+faces[face]+' '+axes[face];
+ $('caption').textContent=captions[m];
+ const legend=m===5?[['#55ccaf','Sampled'],['#f49a5c','Missing sender'],['#0a121c','Open']]:m===4?[['#ffc658','Near'],['#81e29f','Middle'],['#0563ff','Far']]:[];
+ $('legend').innerHTML=legend.map(v=>'<span><i class="swatch" style="background:'+v[0]+'"></i>'+v[1]+'</span>').join('');
+ $('dims').textContent=g.nx+' × '+g.ny+' probes · '+g.side+' × '+g.side+' per face · '+W+' × '+H+' PNG';
+ $('coord').textContent='Z = '+(meta.z+(z+.5)*g.step)+' px';
+ $('layerbar').innerHTML='<span class="minor">Layer</span>';
+ for(let k=0;k<g.nz;k++){const b=button(k,()=>{z=k;display()});press(b,k===z);$('layerbar').append(b)}
+ $('range').textContent='Band '+g.start+'–'+g.end+' px · merged to 128 px';
+ $('lines').style.backgroundSize=100/g.nx+'% '+100/g.ny+'%';
+ draw($('atlas'),face,false);inspect();
+ $('save').href=$('atlas').toDataURL();$('save').download='grid-'+level+'-layer-'+z+'-'+faces[face]+'-'+$('mode').selectedOptions[0].text.replaceAll(' ','-')+'.png'
+}
+function xy(c,e,w,h){
+ const r=c.getBoundingClientRect();
+ return [Math.min(w-1,Math.max(0,Math.floor((e.clientX-r.left)*w/r.width))),Math.min(h-1,Math.max(0,Math.floor((e.clientY-r.top)*h/r.height)))]
+}
+$('atlas').onpointerdown=e=>{const g=levels[level];[x,y]=xy($('atlas'),e,g.nx,g.ny);inspect()};
+$('detail').onpointermove=e=>{const q=levels[level].side;[tx,ty]=xy($('detail'),e,q,q);read()};
+$('grid').onchange=()=>$('lines').hidden=!$('grid').checked;
+$('face').onchange=()=>setFace(+$('face').value);
+$('mode').onchange=display;$('gain').oninput=display;
+document.addEventListener('keydown',e=>{
+ if(!data||e.altKey||e.ctrlKey||e.metaKey||['SELECT','INPUT'].includes(e.target.tagName))return;
+ const g=levels[level];
+ switch(e.key){
+ case 'ArrowLeft':x=Math.max(0,x-1);break;case 'ArrowRight':x=Math.min(g.nx-1,x+1);break;
+ case 'ArrowUp':y=Math.max(0,y-1);break;case 'ArrowDown':y=Math.min(g.ny-1,y+1);break;
+ case '[':z=Math.max(0,z-1);break;case ']':z=Math.min(g.nz-1,z+1);break;default:return
+ }
+ e.preventDefault();display()
+});
+choose(0);
+</script></body></html>

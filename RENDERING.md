@@ -113,6 +113,23 @@ In the SMAPI console, run `pbr_probes status` for device, fixture counts, queue 
 
 Run `dotnet run --project tests -c Release -- --gpu-check` and `--composite-bench` on each target GPU. The synchronized 320×180 test measures the compositor separately from the complete game frame.
 
+### Static 3D probe captures
+
+[Capture instructions](README.md#static-3d-probe-viewer). The [capture pass](src/ProbeAtlas.cs) waits for the current chart to settle in one scene. It builds a [triangle hierarchy](src/ProbeVolume.cs) over the static shadow meshes, applying the camera’s physical Z calibration once. The GPU [traces rays](src/ProbeVolumeShader.cs) in XYZ. Six square 90° faces cover each probe. The 4,680 probes produce 5,898,240 rays and 90 face slices. Each slice is a 256 × 128 image of contiguous probe tiles.
+
+| Grid | XYZ probe counts | Pitch in px | Face | Distance band in px |
+| --- | --- | --- | --- | --- |
+| 0 | 32 × 16 × 8 | 4 | 8 × 8 | [0, 8) |
+| 1 | 16 × 8 × 4 | 8 | 16 × 16 | [8, 24) |
+| 2 | 8 × 4 × 2 | 16 | 32 × 32 | [24, 56) |
+| 3 | 4 × 2 × 1 | 32 | 64 × 64 | [56, 128) |
+
+Each ray records its first hit over the whole distance and independently over its own band. A local hit stops the ray. A clear local segment receives light and transmission from eight neighboring parent centers, filtering four angular samples at each. Grid 0 merges all four bands. Higher grids omit the nearer bands, so a difference from their full rays is expected.
+
+The reference controls for geometry and lighting input. Both traces estimate incident color from the live four-pixel surface chart using the same directional material response. Hidden or back-facing surfaces with no compatible sender still block light. The coverage channel distinguishes those hits from open rays and valid dark samples. Moving meshes are excluded. A zero difference between the traces does not establish that the chart itself is complete.
+
+The extra passes and readback run only on request. The writer compresses the half-float samples into a self-contained HTML file off the render thread. Exposure and overlays are display controls. Numeric radiance stays linear. The live solver and the captured volume are independent.
+
 ### Interior and exterior bounce on Debian
 
 Offline SMAPI compared the same 1920×1080 regions before and after the environment update, using the original four-level build at `68c3f49` and the updated renderer at `6c2c59b`. The table reports mean display luma in the indirect view (0–255, Rec. 709 weights on RGB bytes). It includes the native pointer when visible. The weather channel now tracks the mouse, so that pair also changes the lamp position.

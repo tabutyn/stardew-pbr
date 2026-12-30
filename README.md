@@ -41,7 +41,7 @@ Select the **3D** tab immediately left of Exit in the game menu. Click a switch 
 
 In **gameplay and Object Review**, use **,** and **.** while walking or orbiting to move the sun through 6 AM, 9 AM, noon, 4 PM, 7:30 PM and 10 PM. Indoor previews also stop at 5 and 6 PM. Each change takes 1.15 seconds. Tap again to aim for the next stop, or hold **Shift** for quick ten-minute steps. Wrapping overnight skips the intervening day. Typing notes pauses these shortcuts.
 
-The HUD clock and dial follow the lighting preview. **Live** restores the game clock in play and clear 9 AM in the review yard. Leaving the yard restores your previous preview. Lighting controls leave save time, schedules, weather and crops alone.
+The HUD clock and dial follow the lighting preview. Remastered lighting previews clear the storm tint and hide precipitation so you can compare the same sun angle even on a rainy day. **Live** restores the game clock and local weather in play and clear 9 AM in the review yard. Leaving the yard restores your previous preview. Lighting controls leave save time, schedules, weather and crops alone.
 
 **Farmhouse at sunrise.** Stand inside the main farmhouse by the front door and preview 6 AM in clear weather. Select Sun with **Shift+V**. Compare Off and Strong with **V**. Light comes through the glass beside the front door even though the cutaway hides that wall. Follow the opening across the floor with **,** and **.**. The wall bars, furniture and player should interrupt the light. Late in the day the sun can enter through rear window furniture instead.
 
@@ -74,6 +74,16 @@ At 10 PM, walk along a row of torches beside a painted wall. Look for the wall c
 Press **C** four times from RGB to see the ambient occlusion map in gameplay, Model Preview or F9 with the GPU compositor. White means fully open. Darker areas receive less ambient light. Press **C** again for RGB. The weight saves immediately. Direct sunlight, the cursor lamp and their cast shadows stay independent of this control. Turning off **3D geometry** disables the time preview, the ambient occlusion slider, **Soft shadows** and **Visible fish** until you restore geometry.
 
 Lens and light sampling are fixed. With both 3D geometry and aperture off, the world stays in its original 2D view.
+
+### Static 3D probe viewer
+
+In a lit remastered world with Cascades enabled, frame the area you want to inspect. Stop the time sweep, hold still and press **Ctrl+Shift+F8**. A capture can pause the game briefly. The SMAPI log gives the exact path to a new HTML file in the profile’s `ProbeAtlases` folder. Open it in a recent browser. It works offline.
+
+- Start on **Grid 0 / Layer 0 / Forward**. Each 8 × 8 tile is the entire north-facing image from one of 32 × 16 probes. Click a tile to inspect all six faces. Change height with **[** and **]**. Grid 3 has eight probes, each with 64 × 64 samples per face.
+- Compare **Full ray** to **Merged cascades** at grid 0. Use **Absolute difference** to find missed light or light leaks. **Surface coverage** marks hits with no usable surface color in orange. **Down** is useful above a sunlit floor. **Save PNG** exports exactly one tiled slice without the selection or grid lines.
+- The command `pbr_probe_atlas` does the same thing. Use `pbr_probe_atlas 80 108 0` to repeat a capture at a fixed map X, Y and base height in physical source pixels. The capture covers 128 × 64 × 32 pixels, aligned to four-pixel steps.
+
+These [3D volumes](RENDERING.md#static-3d-probe-captures) are a separate lighting experiment. The live game still uses cascades on the projected surfaces.
 
 ### How the aperture works
 

@@ -83,6 +83,8 @@ public sealed class ModEntry : Mod
             }
             Monitor.Log($"Light in air · {gpu.AirLabel} · {gpu.AirScope}",LogLevel.Info);
         });
+        helper.ConsoleCommands.Add("pbr_probe_atlas",LiveLighting.AtlasHelp,
+            (_,args)=>Monitor.Log(live.RequestAtlas(args),LogLevel.Info));
         const string probeHelp="pbr_probes [status|direct|send|bounce|combined|exact|single|twogrid|cascades]";
         helper.ConsoleCommands.Add("pbr_probes",probeHelp,(_,args)=>
         {

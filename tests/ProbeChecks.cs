@@ -9,6 +9,7 @@ internal static class ProbeChecks
         check(ShadowDevice.PatchBudget(16.7)==3 && ShadowDevice.PatchBudget(21)==2 &&
             ShadowDevice.PatchBudget(33)==1,"late presentations defer distant patches but keep one update");
         NativeRooms(check);
+        ProbeVolumeChecks.Layout(check);
         int last=0;
         for(int l=0;l<RadianceCascades.Levels;l++)
         {
@@ -201,6 +202,7 @@ internal static class ProbeChecks
             differences.Add(changed);
         }
         check(differences.All(n=>n==0),"low torches leave a smooth unbroken pool of light on level ground");
+        if(!benchmark)ProbeVolumeChecks.Hardware(gpu,field,FieldImage,check);
         land.Quad(new(177,80,0),new(177,100,0),new(177,100,12),new(177,80,12));
         light.Landscape=new[]{new ModelInstance(land.Finish(),default)};
         var fence=FieldImage(true);

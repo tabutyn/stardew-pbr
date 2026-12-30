@@ -317,6 +317,7 @@ internal sealed unsafe partial class ShadowDevice
         AmbientMap(data);
         Output(data,targets);
         CheckError();
+        if(Atlas!=null)PendingAtlas(data);
         Compositions++;
         frame++;Collect();
     }

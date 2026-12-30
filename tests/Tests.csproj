@@ -7,6 +7,7 @@
     <Nullable>enable</Nullable>
   </PropertyGroup>
   <ItemGroup>
+    <EmbeddedResource Include="../src/ProbeAtlas.html" LogicalName="StardewPBR.ProbeAtlas" />
     <InternalsVisibleTo Include="CliffAudit" />
     <InternalsVisibleTo Include="WaterAudit" />
     <Compile Include="../src/LakeBed.cs" />
@@ -19,6 +20,9 @@
     <Compile Include="../src/FixtureAtlas.cs" />
     <Compile Include="../src/ProbeShader.cs" />
     <Compile Include="../src/ProbeLighting.cs" />
+    <Compile Include="../src/ProbeAtlas.cs" />
+    <Compile Include="../src/ProbeVolume.cs" />
+    <Compile Include="../src/ProbeVolumeShader.cs" />
     <Compile Include="../src/WindowLight.cs" />
     <Compile Include="../src/RadianceCascades.cs" />
     <Compile Include="../src/RoomTransport.cs" />

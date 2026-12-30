@@ -21,6 +21,18 @@ internal static class RadianceCascades
     internal const int FaceSamples=5;
     internal static int Margin=>4*(End(Levels-1)+Pitch(Levels-1)+FaceSamples+1);
 
+    internal const string SenderLobe=@"
+// Evaluate the sender toward this receiver rather than toward the camera.
+// Bound the power-cosine lobe to the angular resolution of the probes.
+float scatterLobe(vec4 lobe,vec3 outgoingDir) {
+    float gloss=min(1.,length(lobe.xyz));
+    float alignment=clamp(dot(outgoingDir,lobe.xyz)/max(.0001,gloss),0.,1.);
+    float exponent=1.+15.*gloss*gloss;
+    float distribution=(1.+.5*exponent)*pow(alignment,exponent);
+    return mix(1.,distribution,gloss*mix(.04,1.,lobe.w));
+}
+";
+
     // GLSL 1.20 + EXT_gpu_shader4 and 1.50 share this path. RGB is incoming
     // radiance, alpha is remaining transmittance (including a black hit).
     internal const string Fragment=@"
@@ -39,16 +51,7 @@ vec4 directionAt(vec2 c,float binIndex,float side) {
     return SAMPLE(parentDirection,(vec2(binIndex*side,0.)+c+.5)/patchInfo.zw);
 }
 float powerOf(vec3 c){return dot(c,vec3(.2126,.7152,.0722));}
-// Evaluate the sender toward this receiver rather than toward the camera.
-// Bound the power-cosine lobe to the angular resolution of the probes.
-float scatterLobe(vec4 lobe,vec3 outgoingDir) {
-    float gloss=min(1.,length(lobe.xyz));
-    float alignment=clamp(dot(outgoingDir,lobe.xyz)/max(.0001,gloss),0.,1.);
-    float exponent=1.+15.*gloss*gloss;
-    float distribution=(1.+.5*exponent)*pow(alignment,exponent);
-    return mix(1.,distribution,gloss*mix(.04,1.,lobe.w));
-}
-"+RoomTransport.Shader+@"
+"+SenderLobe+RoomTransport.Shader+@"
 // In the art projection a front trim can cover the floor several tiles
 // behind it. Confirm high silhouettes at the actual world sample before
 // stopping a ray. Retain the full cutaway geometry for real shadows.

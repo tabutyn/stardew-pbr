@@ -27,6 +27,29 @@ internal sealed class LiveLighting
     internal Scene? ReviewScene=>farm==Game1.currentLocation && shown!=null?Renderer?.Scene:null;
     internal Frame? ReviewFrame=>ReviewScene?.Frame;
 
+    internal const string AtlasHelp="pbr_probe_atlas [centerX centerY baseZ]  Physical source pixels, Z up. One static capture. May pause rendering briefly.";
+    Task<string>? atlasResult;
+    internal string RequestAtlas(string[] args)
+    {
+        if(atlasResult!=null)return "A probe atlas is already in progress.";
+        if(GpuComposite.Device is not { Grids:ProbeMode.Cascades,Atlas:null } gpu ||
+            ReviewScene is not { } scene || !GeometryEnabled)
+            return "Use remastered 3D lighting with Cascades and wait for the scene.";
+        System.Numerics.Vector3? center=null;
+        if(args.Length>0)
+        {
+            if(args.Length!=3 || !int.TryParse(args[0],out int x) || !int.TryParse(args[1],out int y) ||
+                !int.TryParse(args[2],out int z) || (uint)(x-scene.Frame.Area.X)>=scene.W ||
+                (uint)(y-scene.Frame.Area.Y)>=scene.H || z is < -512 or >512)return AtlasHelp;
+            center=new(x-scene.Frame.Area.X,y-scene.Frame.Area.Y,z);
+        }
+        var done=new TaskCompletionSource<string>();
+        atlasResult=done.Task;
+        gpu.Atlas=new(Path.Combine(Constants.DataPath,"ProbeAtlases"),scene,center,done.SetResult);
+        gpu.RepaintLighting();
+        return "Capturing a 3D probe atlas. Hold still briefly.";
+    }
+
     internal System.Numerics.Vector3? ReviewPick(Point worldPixel,bool includeFloor=false)
     {
         if(Renderer==null || farm!=Game1.currentLocation || shown==null)return null;
@@ -399,6 +422,11 @@ internal sealed class LiveLighting
                     Game1.showRedMessage("GPU lighting is unavailable.");
                     return;
                 }
+                if(compare && indirect)
+                {
+                    Game1.addHUDMessage(new HUDMessage(RequestAtlas(Array.Empty<string>()),2));
+                    return;
+                }
                 if(compare)gpu.Grids=gpu.Grids==ProbeMode.Cascades?ProbeMode.TwoGrid:ProbeMode.Cascades;
                 else gpu.Inspect=gpu.Inspect==LightInspection.Bounce?LightInspection.Combined:LightInspection.Bounce;
                 gpu.RepaintLighting();
@@ -689,6 +717,19 @@ internal sealed class LiveLighting
 
     void Tick(object? sender,UpdateTickedEventArgs e)
     {
+        if(atlasResult is { } result)
+        {
+            if(GpuComposite.Device is { Atlas:{ } request } gpu && (!enabled ||
+                !RenderSettings.Current.Geometry3D || request.Scene!=ReviewScene || gpu.Grids!=ProbeMode.Cascades))
+                gpu.CancelAtlas();
+            if(result.IsCompletedSuccessfully)
+            {
+                atlasResult=null;
+                log.Log(result.Result,LogLevel.Info);
+                if(Context.IsWorldReady)Game1.addHUDMessage(new HUDMessage(result.Result.StartsWith("Saved probe atlas ",StringComparison.Ordinal)
+                    ?"Saved an HTML viewer in ProbeAtlases. Check the SMAPI log for the path.":result.Result,2));
+            }
+        }
         if(!RenderSettings.Current.Geometry3D)
         {
             // Retire the observers, outstanding jobs and 3D cursor together.
