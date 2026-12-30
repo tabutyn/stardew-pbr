@@ -7,8 +7,8 @@ using StardewValley;
 
 namespace StardewPBR;
 
-// This overlay lives in the world pass. It never replaces the game's active
-// menu or owns the camera. Mouse capture lasts until physical release.
+// This overlay leaves the active menu and camera alone. Mouse capture
+// lasts until physical release.
 internal sealed class DeveloperPanel
 {
     readonly IModHelper helper;
@@ -65,7 +65,20 @@ internal sealed class DeveloperPanel
     internal void Bind(LiveLighting world,ReviewYard review)
     {
         live=world;yard=review;
-        helper.Events.Display.Rendered+=(_,e)=>{if(open && CanUse && !Game1.game1.takingMapScreenshot)Draw(e.SpriteBatch);};
+        // Stardew can composite the UI target after SMAPI's Rendered event.
+        // Paint above the clock and stamina bar on the HUD's own target.
+        // The orbit inspector and HUD-free frames still need the final pass.
+        bool onHud=false;
+        helper.Events.Display.Rendering+=(_,_)=>onHud=false;
+        helper.Events.Display.RenderedHud+=(_,e)=>{
+            if(!Visible())return;
+            Draw(e.SpriteBatch);
+            onHud=true;
+        };
+        helper.Events.Display.Rendered+=(_,e)=>{
+            if((!onHud || live.Orbiting) && Visible())Draw(e.SpriteBatch);
+        };
+        bool Visible()=>open && CanUse && !Game1.game1.takingMapScreenshot;
     }
     void Close()
     {
@@ -330,8 +343,8 @@ internal sealed class DeveloperPanel
         if(!graphics && group!=null)Text("<  "+(subgroup??group),18,56,Mint,b.Width-36);
         else
         {
-            Text(graphics?"Reset to Default":"By place",17,56,graphics?Paper:!byTopic?Mint:Quiet,b.Width/2-17);
-            Text(graphics?"Save as Default":"By topic",b.Width/2+9,56,graphics?Gold:byTopic?Mint:Quiet,b.Width/2-16);
+            Text(graphics?"Reset to Default":"By place",17,56,graphics?Paper:!byTopic?Mint:Quiet,b.Width/2-17,graphics?.74f:.9f);
+            Text(graphics?"Save as Default":"By topic",b.Width/2+9,56,graphics?Gold:byTopic?Mint:Quiet,b.Width/2-16,graphics?.74f:.9f);
         }
         for(int i=0;i<Capacity && first+i<rows.Count;i++)
         {
