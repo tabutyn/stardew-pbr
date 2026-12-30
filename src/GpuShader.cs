@@ -4,8 +4,16 @@ namespace StardewPBR;
 // Cube orientation is the one in DepthField.Lamp, including the +/-Z caps.
 internal static partial class GpuShader
 {
-    const string Lookup=@"uniform sampler2D lightTable, poses;
+    internal const string Lookup=@"uniform sampler2D lightTable, poses;
 uniform vec3 tableSize,movingGrid;
+uniform int underground;
+// Share attenuation between the direct pass and cascade senders. Leave
+// headroom at the socket while giving oblique pools a longer shoulder.
+float fixtureEnergy(float fall,float d2) {
+    if(underground!=0)return 1.23*fall*sqrt(fall)/(1.+d2/3350.);
+    return 1.45*fall*fall/(1.+d2/2050.);
+}
+float floorFill(){return underground!=0?.18:.10;}
 uniform vec4 tileGrid;
 vec4 entry(float address) {
     return SAMPLE(lightTable,(vec2(mod(address,tableSize.x),floor(address/tableSize.x))+.5)/tableSize.xy);
@@ -17,7 +25,7 @@ vec3 neighborhood(vec3 point) {
 }
 vec2 nearby(vec3 point){return neighborhood(point).xy;}
 ";
-    const string Cube=@"// Atlas columns contain complete 3x2 cubes. Clamp to the texel centres
+    internal const string Cube=@"// Atlas columns contain complete 3x2 cubes. Clamp to the texel centres
 // within this face, even for exactly diagonal rays on two cube faces.
 vec3 cube(vec3 v,float slot,vec3 grid,vec3 plane) {
     vec3 a=abs(v);
@@ -61,7 +69,6 @@ uniform sampler2D sentLight, receivers, sunA, sunB, areaA, areaB, fixtures, visi
 uniform mat4 sunlightA, sunlightB;
 uniform vec3 stepXA, stepYA, stepXB, stepYB;
 uniform vec3 bias, eye, ambient, beam, sunDir, dims, patchOffset;
-uniform int underground;
 uniform vec3 filters;
 uniform vec4 center; // cursor position and linear light gain
 uniform vec4 rect, params, localGrid, sunSize;
@@ -328,6 +335,7 @@ void main() {
     }
     float exposure=mix(1.,.53,day);
     diffuse+=spill*exposure;
+    float blockedPower=0.,bulb=0.;
     vec2 span=group.xy;
     for(int j=0;j<int(span.y);j++) {
         float address=span.x+float(j)*3.;
@@ -335,6 +343,13 @@ void main() {
         vec3 ray=(source.xyz-point)*units;
         float d2=dot(ray,ray),fall=1.0-d2/(source.w*source.w);
         if(fall<=0.0 || d2<.0001 || (ink.w>=0.0 && ink.w==color.w))continue;
+        vec4 slots=entry(address+2.);
+        if(slots.w>0. && !actor && d2<225.) {
+            // The fitted light stands off the glass along the art camera ray.
+            // Its own bright filament glows even behind the lamp housing.
+            vec2 delta=vec2(ray.x,source.y-source.z-point.y+point.z);
+            bulb=max(bulb,(1.-smoothstep(1.,19.,dot(delta,delta)))*min(1.,color.r));
+        }
         float fraction=source.w>0.?baked*smoothstep(28.,48.,sqrt(d2)):0.;
         if(fraction>=.9999)continue;
         vec3 l=ray*inversesqrt(d2);
@@ -342,7 +357,6 @@ void main() {
         if(cliff)nl*=smoothstep(0.0,.125,dot(face.xyz,l));
         if(occlude!=0) {
             float offset=mix(.2,.12+sqrt(d2)/localGrid.z,day);
-            vec3 slots=entry(address+2.).xyz;
             if(slots.x< -1.)continue;
             if(slots.x>=0.) {
                 vec3 uv=cube(-ray+face.xyz*offset,slots.x,localGrid.xyz,face.xyz);
@@ -350,15 +364,22 @@ void main() {
             }
             if(slots.y>=0.) {
                 vec3 uv=cube(-ray+face.xyz*offset,slots.y,movingGrid,face.xyz);
-                color.rgb*=mix(vec3(1.),movingLight(SAMPLE(poses,uv.xy),uv.z,filters.z),slots.z);
+                vec3 pass=mix(vec3(1.),movingLight(SAMPLE(poses,uv.xy),uv.z,filters.z),slots.z);
+                // Tone compression can nearly erase the loss of one lamp
+                // under several others. Track blocked direct energy from
+                // actual shadow taps on the open floor, before compression.
+                if(underground!=0 && !actor && !cliff && source.w>0.)
+                    blockedPower+=dot(color.rgb*(1.-pass),vec3(.25,.65,.10))*
+                        fixtureEnergy(fall,d2)*(floorFill()+.94*nl);
+                color.rgb*=pass;
             }
         }
         if(source.w<0.0) {
             vec3 pulse=color.rgb*fall*fall*(.28+nl)/(1.0+d2/520.0);
             factor+=pulse;shine+=pulse*44.0;
         } else {
-            float energy=(1.-fraction)*1.45*fall*fall/(1.0+d2/2050.0);
-            diffuse+=color.rgb*energy*mix(1.,.53,day)*(actor?.14+.92*nl:(cliff?0.0:.10)+nl*(.94-.45*normal.w));
+            float energy=(1.-fraction)*fixtureEnergy(fall,d2);
+            diffuse+=color.rgb*energy*mix(1.,.53,day)*(actor?.14+.92*nl:(cliff?0.0:floorFill())+nl*(.94-.45*normal.w));
             if(!actor)extra+=color.rgb*128.0*specular(n,l,normal.w,face.w,nl)*energy;
         }
     }
@@ -391,6 +412,9 @@ void main() {
     float peakLight=max(sum.x,max(sum.y,sum.z));
     float surplus=max(peakLight-.8,0.);
     float gainLight=1.-surplus*surplus/((.68+surplus)*max(peakLight,.001));
+    // Restore contrast on the local direct term only. Keep the ceiling
+    // return, indirect color, cursor and ambient intact in the penumbra.
+    gainLight*=1.-.68*blockedPower/(.19+blockedPower);
     diffuse=cursorDiffuse+localLight*gainLight;
     extra=cursorSpec+localSpec*gainLight;
     if(inspectLight==0) {
@@ -409,6 +433,19 @@ void main() {
         float d=max(peak-.925,0.);
         float headroom=.055+.13*(1.-clamp(face.w,0.,1.));
         float response=1.-day*d*d/((headroom+d)*max(peak,.01));
+        factor*=response;
+        extra*=response;
+    }
+    // Metering happens after the live blend. Roll off bright stone and
+    // ice here, while the light still has its full range, so multiple
+    // lamps cannot erase their texture before the meter sees the room.
+    if(underground!=0 && !actor && pos.w!=1.5 && inspectLight==0) {
+        vec3 art=preview!=0?ink.rgb:mod(floor(max(0.,-glow.w)/vec3(1.,256.,65536.)),256.);
+        shine+=vec3(72.,60.,39.)*bulb*smoothstep(155.,218.,min(art.r,art.g));
+        vec3 lit=(factor*art+extra)/255.;
+        float peak=max(lit.r,max(lit.g,lit.b));
+        float d=max(peak-.65,0.);
+        float response=1.-d*d/((.30+d)*max(peak,.01));
         factor*=response;
         extra*=response;
     }

@@ -147,6 +147,7 @@ public sealed class ModEntry : Mod
         OrbitToolInput.Hook(inputHarmony,Monitor);
         TerrainEditorInput.Hook(inputHarmony,live);
         aperture = new Aperture(helper,Monitor,live);
+        new ViewBrightness(Monitor).Bind(helper,live);
         menuLighting = new MenuLighting(helper,Monitor,new Harmony(ModManifest.UniqueID),live,aperture,panel);
         startup?.Open(helper,Monitor);
         helper.Events.Display.RenderedWorld += live.DrawCursor;

@@ -65,14 +65,14 @@ internal static class DeveloperChecks
         {
             var initial=new DeveloperSettings();
             var before=RenderSettings.Current;
-            var trial=before.AdjustOcclusion(425).AdjustIndirect(650).WithTime(1260) with {Fixtures=false};
+            var trial=before.AdjustOcclusion(425).AdjustIndirect(650).WithTime(1260) with {Fixtures=false,LevelingPercent=65,LevelLimit=11};
             var favorite=initial.Save(path,toggle:Inspection.Shadows);
             var fromDisk=DeveloperSettings.Read(path,initial);
             check(fromDisk.Defaults.Rendering==before && fromDisk.Next(Inspection.Occlusion,true)==Inspection.Shadows &&
                 fromDisk.Next(Inspection.Roughness,false)==Inspection.RGB,
                 "starring a GPU channel preserves defaults and skips unsupported favorites on software");
             var updated=initial.Save(path,GraphicsDefaults.Capture(trial,null,initial.Defaults));
-            check(updated.Defaults.Effective is {Occlusion:425,IndirectPercent:650,Fixtures:false,PreviewMinutes:null} &&
+            check(updated.Defaults.Effective is {Occlusion:425,IndirectPercent:650,Fixtures:false,LevelingPercent:65,LevelLimit:11,PreviewMinutes:null} &&
                 updated.Favorites.Contains(Inspection.Shadows),"saving defaults excludes the clock and retains other favorite edits");
             var reset=favorite.Save(path,toggle:Inspection.Shadows);
             reset.Defaults.Apply(null);

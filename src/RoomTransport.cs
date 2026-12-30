@@ -19,7 +19,9 @@ internal static class RoomTransport
     internal static int Origin(int cell,int extent,int size)=>
         Math.Clamp(cell*4-Halo,-2*Pitch,(Count(extent)+2-size)*Pitch);
 
-    internal const string Shader=@"
+    internal const string Shader=GpuShader.Lookup+GpuShader.Cube+@"
+uniform sampler2D chamberDepth;
+uniform vec3 chamberGrid;
 uniform sampler2D roomDepth, ceilingMap, roomRoutes;
 uniform vec3 roomFill;
 uniform int enclosed;
@@ -83,6 +85,31 @@ vec4 traceRoomRoutes(vec2 cell) {
     return vec4(bits,links,0.);
 }
 float linkAt(vec4 sampleAt,float bit){return mod(floor(sampleAt.a/bit),2.);}
+// A wall lamp also shines up. Feed this light into the ceiling transport
+// directly, even on dark floors that reflect very little. Sample inside
+// the wall height so a roof cannot bridge a sealed rock partition.
+vec3 lightCeiling(vec2 xy) {
+    vec3 roof=vec3(xy,roomGrid.y-6.);
+    vec2 span=nearby(roof);
+    vec3 total=vec3(0.);
+    for(int j=0;j<int(span.y);j++) {
+        float address=span.x+3.*float(j);
+        vec4 socket=entry(address);
+        if(socket.w<=0.)continue;
+        vec3 ray=(roof-socket.xyz)*vec3(1.,1.,layoutInfo.z);
+        float d2=dot(ray,ray),fall=1.-d2/(socket.w*socket.w);
+        if(fall<=0. || ray.z<0.)continue;
+        float slot=entry(address+2.).x;
+        if(slot< -1.)continue;
+        if(slot>=0.) {
+            vec3 sampleAt=cube(ray,slot,chamberGrid,vec3(0.,0.,-1.));
+            if(sampleAt.z>SAMPLE(chamberDepth,sampleAt.xy).r)continue;
+        }
+        float upward=(ray.z+4.)*inversesqrt(16.+d2+8.*ray.z);
+        total+=entry(address+1.).rgb*(.22*upward*fall/(1.+d2/3600.));
+    }
+    return total;
+}
 // A small tent filter gives each emitting texel a continuous footprint.
 // The parent sampler is unlit albedo here. Avoid recycling either the
 // ambient fill or a previous solution through the next lighting pass.
@@ -114,6 +141,7 @@ vec4 toCeiling(vec2 pixel) {
     // Store east and south links once. The reverse paths read the same
     // edge, so the diffusion never crosses a closed room in either direction.
     float links=SAMPLE(roomRoutes,(q*.25+.5)/layoutInfo.xy).z;
+    if(enclosed==3)total+=lightCeiling(q);
     return vec4(.8*total,links);
 }
 vec4 spreadCeiling(vec2 pixel) {

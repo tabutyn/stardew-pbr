@@ -5,7 +5,7 @@ namespace StardewPBR;
 // An authored footprint can belong to a glowing object, a fire animation
 // or simply a pool of light on the floor. The game owns their presence.
 // Keep this separate from placed furniture, windows and held lights.
-internal enum InteriorLightKind { Map, Fireplace, SoloFire, Cauldron, CaveGlow, Ladder }
+internal enum InteriorLightKind { Map, Fireplace, SoloFire, Cauldron, CaveGlow, Ladder, Elevator }
 internal readonly record struct InteriorLight(InteriorLightKind Role,Vector2 Pixel)
 {
     internal static InteriorLightKind? Identify(string room,string? location,string id,bool map,bool attached)
@@ -33,6 +33,13 @@ internal readonly record struct InteriorLight(InteriorLightKind Role,Vector2 Pix
         if(window && id.StartsWith(room,StringComparison.Ordinal) &&
            id.AsSpan(room.Length).StartsWith("_MapLight_",StringComparison.Ordinal) &&
            id.EndsWith("_Glow",StringComparison.Ordinal))return InteriorLightKind.CaveGlow;
+        // The elevator indicator is a separate native light at the upper
+        // left of its tile. Match the floor, never the surrounding _5 stamps.
+        const string prefix="UndergroundMine";
+        if(room.StartsWith(prefix,StringComparison.Ordinal) && location==room &&
+           id.StartsWith("Mine_",StringComparison.Ordinal) && id.EndsWith("_Elevator",StringComparison.Ordinal) &&
+           id.Length>14 && id.AsSpan(5,id.Length-14).SequenceEqual(room.AsSpan(prefix.Length)))
+            return InteriorLightKind.Elevator;
         // Each ladder has a four-point gradient. Its last point is the landing.
         if(room.StartsWith("UndergroundMine",StringComparison.Ordinal) && location==room &&
            id.StartsWith("Mines_",StringComparison.Ordinal) && id.EndsWith("_4",StringComparison.Ordinal))
@@ -69,12 +76,14 @@ internal readonly record struct InteriorLight(InteriorLightKind Role,Vector2 Pix
             if(Fit(scene) is not { } pool)return null;
             return pool with { Color=new(.24f,.34f,.50f),Reach=88 };
         }
-        if(Role is not (InteriorLightKind.CaveGlow or InteriorLightKind.Ladder or InteriorLightKind.Map))
+        if(Role is not (InteriorLightKind.CaveGlow or InteriorLightKind.Ladder or InteriorLightKind.Elevator or InteriorLightKind.Map))
             return Fit(scene,face);
         if(!float.IsFinite(Pixel.X) || !float.IsFinite(Pixel.Y) ||
            Pixel.X<0 || Pixel.Y<0 || Pixel.X>=scene.W || Pixel.Y>=scene.H || scene.Frame.TerrainOnly)return null;
         int i=(int)Pixel.Y*scene.W+(int)Pixel.X;
         float gain=FloorExposure(scene,(int)Pixel.X,(int)Pixel.Y);
+        if(Role==InteriorLightKind.Elevator)
+            return new(new(Pixel.X+8,Pixel.Y+56,40),new Vector3(2.65f,1.71f,.77f)*gain,112,ReplacedLive:true);
         if(Role==InteriorLightKind.Ladder)
             return new(new(Pixel.X,Pixel.Y+21,29),new Vector3(1.8f,2.45f,3.75f)*gain,136,ReplacedLive:true);
         var source=face?.Sample(scene);
@@ -82,8 +91,11 @@ internal readonly record struct InteriorLight(InteriorLightKind Role,Vector2 Pix
         // Stand clear of the wall along the camera ray. Preserve the
         // luminous pixel while keeping the light outside its own mesh.
         var p=source?.Point??ArtCamera.Surface(Pixel.X,Pixel.Y,Math.Max(14,scene.Terrain?.Height(i)??0)+4);
-        p+=new Vector3(0,9,9);
-        return new(p,new Vector3(4.75f,3.23f,1.84f)*gain,192,ReplacedLive:true);
+        // Sample already clears a fitted casing by four. Too much
+        // additional lift shortens every rock's shadow to a contact spot.
+        float lift=source.HasValue?2:3;
+        p+=new Vector3(0,lift,lift);
+        return new(p,new Vector3(4.75f,3.23f,1.84f)*gain,192,ReplacedLive:true,FittedBulb:source.HasValue);
     }
 
     internal Emitter? Fit(Scene scene,LampFace? face=null)
@@ -147,7 +159,7 @@ internal readonly record struct LampFace(int X,int Y,int Radius,LampSurface Surf
             };
         if(columns==32 && tile==1218 && asset.Equals("townInterior_2",StringComparison.OrdinalIgnoreCase))
             return new(left+8,top+13,5);
-        if(columns==16 && asset.Equals("Mines/mine",StringComparison.OrdinalIgnoreCase))
+        if(columns==DungeonArt.Columns && DungeonArt.Sheet("Maps/"+asset))
             return tile switch
             {
                 81 or 82=>new(left+(tile==81?16:0),top+1,4),

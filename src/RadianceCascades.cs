@@ -226,7 +226,7 @@ void main() {
         // color bleed and roll off concentrated highlights without clipping hue.
         moment*=3.4/8.;
         vec3 irradiance=total*(3.4/8.)+reliefBounce(pixel);
-        if(enclosed==2)irradiance+=fromCeiling(pixel,moment);
+        if(enclosed>=2)irradiance+=fromCeiling(pixel,moment);
         // Lift the weak, broad return while bounding even the hottest
         // torch cluster below half the intensity of a white receiver.
         float response=bounceResponse(irradiance);
@@ -263,6 +263,7 @@ internal sealed unsafe partial class ShadowDevice
     bool roomReturn,overheadValid,routesReady;
     internal int RoutePasses {get;private set;}
     int roomParam,fillParam,ceilingGrid,ceilingOrigin;
+    int chamberTile,chamberTable,chamberGrid;
     (int X,int Y,Vector3 Fill)? ceilingKey;
     internal int CeilingSolves {get;private set;}
     readonly HashSet<(int X,int Y)> dirtyDirect=new();
@@ -287,6 +288,11 @@ internal sealed unsafe partial class ShadowDevice
         number(Location(intervalProgram,"roomDepth"),6);
         number(Location(intervalProgram,"ceilingMap"),2);
         number(Location(intervalProgram,"roomRoutes"),4);
+        number(Location(intervalProgram,"lightTable"),7);
+        number(Location(intervalProgram,"chamberDepth"),5);
+        chamberTile=Location(intervalProgram,"tileGrid");
+        chamberTable=Location(intervalProgram,"tableSize");
+        chamberGrid=Location(intervalProgram,"chamberGrid");
         roomParam=Location(intervalProgram,"enclosed");
         fillParam=Location(intervalProgram,"roomFill");
         ceilingGrid=Location(intervalProgram,"roomGrid");
@@ -414,7 +420,14 @@ internal sealed unsafe partial class ShadowDevice
         four(gridParams,geometry.W,geometry.H,data.Scale.ZScale,HalfDepth);
         four(patchParams,x,y,intervalsA.W,intervalsA.H);
         Unit(14);bindTexture(Texture,scattered.Id);
-        number(roomParam,roomReturn?2:data.World?.Frame.Indoors==true?1:0);
+        bool chamber=roomReturn && data.Sky.Underground && data.Fixtures.Count>0;
+        number(roomParam,chamber?3:roomReturn?2:data.World?.Frame.Indoors==true?1:0);
+        if(chamber)
+        {
+            four(chamberTile,tiles.Left,tiles.Top,tiles.Width,tiles.Height);
+            triple(chamberTable,listMap.W,listMap.H,FixtureTiles.Side);
+            triple(chamberGrid,columns,rows,side);
+        }
         if(roomReturn)PrepareCeiling(data,x,y);
         Image input=intervalsA,output=intervalsB;
         Image inDir=directionsA,outDir=directionsB;
@@ -436,8 +449,10 @@ internal sealed unsafe partial class ShadowDevice
         DrawProbe(x,y,w,h,-1,resolved,resolvedDirection);
         if(roomReturn)
         {
-            Unit(2);bindTexture(Texture,sunPose.Depth.Id);
-            Unit(4);bindTexture(Texture,lampPose.Depth.Id);
+            // A translucent pose needs both depth channels and the tint.
+            // Restore the same samplers used on frames with no probe work.
+            Unit(2);bindTexture(Texture,sunPose.Samples.Id);
+            Unit(4);bindTexture(Texture,lampPose.Samples.Id);
         }
         Unit(10);bindTexture(Texture,albedo.Id);
         Unit(14);bindTexture(Texture,resolvedDirection.Id);

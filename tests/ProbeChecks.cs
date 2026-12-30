@@ -110,6 +110,9 @@ internal static class ProbeChecks
               LampFace.Locate("townInterior.png",32,1298,16,16)==left &&
               LampFace.Locate("Maps/Mines/mine",16,81,16,0) is { } west &&
               LampFace.Locate(@"Maps\Mines\mine.xnb",16,82,32,0)==west &&
+              LampFace.Locate("Maps/Mines/mine_frost",16,81,16,0)==west &&
+              LampFace.Locate("Maps/Mines/mine_lava",16,81,16,0)==west &&
+              LampFace.Locate("Maps/Mines/mine_slime",16,81,16,0)==null &&
               LampFace.Locate("Maps/townInterior",32,1866,0,16) is {Surface:LampSurface.Forge} forge &&
               Enumerable.Range(1864,6).All(tile=>
                   LampFace.Locate("Maps/townInterior",32,tile,(tile&1)*16,16)==forge),
@@ -230,10 +233,28 @@ internal static class ProbeChecks
         // No lamp is moved or disabled between the four measurements.
         light.Sky=Sky.Cave(null);
         light.Fixtures.Clear();
+        // Ceiling transport borrows the pose texture units. A translucent
+        // creature must leave exactly the same cursor on compute and idle draws.
+        var previousSource=light.Source;
+        gpu.Inspect=LightInspection.Direct;
+        light.Source=new(130,90,18);
+        light.Moving=new[]{jelly with {Transmission=new(.08f,.62f,.12f)}};
+        int priorSolves=gpu.CeilingSolves;
+        gpu.Composite(light,new(target));
+        var updating=read(target);
+        var steady=FieldImage(true);
+        check(gpu.CeilingSolves>priorSolves && Channel(steady[90*w+144],0)>20 && updating.SequenceEqual(steady),
+            "a stationary cursor stays pixel stable in a slime room during and after a ceiling solve");
+        light.Moving=Array.Empty<ModelInstance>();
+        light.Source=previousSource;
+        gpu.Inspect=LightInspection.Combined;
         foreach(var point in new Vector3[]{new(96,90,16),new(224,90,16),new(160,26,16),new(160,154,16)})
             light.Fixtures.Add(new(point,new(1.1f),192));
         var emptyRoom=FieldImage(true);
-        light.Moving=field.World.Instances(new[]{stone});
+        // Use the low-profile stone from mine floor 5 rather than the taller generic boulder.
+        var ridge=PropShape.Make(Kind.Rock,Enumerable.Repeat(0xff8ab755u,256).ToArray(),false,
+            boulder:Boulder.OreRidge)!.Place(152,80);
+        light.Moving=field.World.Instances(new[]{ridge});
         var roomWithStone=FieldImage(true);
         int Shadow(int dx,int dy)
         {
@@ -242,7 +263,7 @@ internal static class ProbeChecks
             for(int across=-7;across<=7;across++)
             {
                 int i=(90+dy*along+dx*across)*w+160+dx*along-dy*across;
-                if(Channel(roomWithStone[i],0)+6<Channel(emptyRoom[i],0))count++;
+                if(Channel(roomWithStone[i],0)+14<Channel(emptyRoom[i],0))count++;
             }
             return count;
         }
