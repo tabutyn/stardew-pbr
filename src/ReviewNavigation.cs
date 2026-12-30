@@ -169,13 +169,13 @@ internal sealed partial class ReviewYard
         waiting=0;
         pendingRoom=null;
         returningHome=false;
-        live.LaunchBareMap=false;
+        live.RequestBareMap=false;
     }
     internal void ReturnHome()
     {
         if(!Ready())return;
         requested=framing=null;
-        live.LaunchBareMap=false;
+        live.RequestBareMap=false;
         returningHome=true;
         waiting=0;
     }
@@ -185,7 +185,7 @@ internal sealed partial class ReviewYard
         home=null;requested=framing=current=null;destination=null;
         route=Array.Empty<ReviewDestination>();history.Clear();historyIndex=routeIndex=-1;
         returningHome=false;waiting=0;
-        live.LaunchBareMap=false;
+        live.RequestBareMap=false;
     }
     static Point Landing(GameLocation map,Point wanted)
     {
@@ -290,7 +290,7 @@ internal sealed partial class ReviewYard
     void CancelTrip(string message)
     {
         requested=framing=null;
-        live.LaunchBareMap=false;
+        live.RequestBareMap=false;
         destination=null;returningHome=crossing=false;
         if(!Active && !InStudy)Clear();
         Hint(message);
@@ -319,9 +319,9 @@ internal sealed partial class ReviewYard
         if(view=="walkway")return true;
         if(site.Stair==null && view?.EndsWith("-orbit",StringComparison.Ordinal)!=true)
         {
-            live.LaunchBareMap=true;
-            if(!live.OpenLaunchTerrain(view))return false;
-            live.LaunchBareMap=false;
+            live.RequestBareMap=true;
+            if(!live.OpenSceneTerrain(view))return false;
+            live.RequestBareMap=false;
             return true;
         }
         Point? focus=view switch {
@@ -335,6 +335,6 @@ internal sealed partial class ReviewYard
         Orbit? angle=site.Stair!=null?new(35,43):view switch {
             "mountain-robin-orbit"=>new Orbit(32,46),
             "town-approach-orbit"=>new Orbit(165,68),"town-landing-orbit"=>new Orbit(140,36),_=>null};
-        return live.OpenLaunchOrbit(focus,angle,site.Stair!=null?1.65f:view=="town-landing-orbit"?3.5f:1.5f);
+        return live.OpenSceneOrbit(focus,angle,site.Stair!=null?1.65f:view=="town-landing-orbit"?3.5f:1.5f);
     }
 }

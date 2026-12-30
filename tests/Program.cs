@@ -161,7 +161,7 @@ Check(MapWindow.ReviewExtent("Town",@"Maps\Town",2080,1760)==new MapWindow(0,0,2
     MapWindow.ReviewExtent("Town","Maps/Town-Christmas",2080,1760)==null &&
     MapWindow.ReviewExtent("Town","Maps/Town",2048,1760)==null &&
     MapWindow.ReviewExtent("Forest","Maps/Forest",1920,1920)==new MapWindow(0,0,1920,1920),
-    "Terrain Review can open the complete native Town and Forest while play stays windowed");
+    "the terrain editor can open the complete native Town and Forest while play stays windowed");
 var section=MapWindow.Around(5120,4096,4000,2000);
 Check(section.X%16==0 && section.Y%16==0 && section.Width*section.Height<2000000,"bounded tile-aligned regional capture");
 Check(!section.NeedsRefresh(5120,4096,3800,1900,400,200) && section.NeedsRefresh(5120,4096,4600,1900,400,200),"camera margin prevents repeated capture");

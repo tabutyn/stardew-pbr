@@ -22,7 +22,7 @@ World shadow depth and finished lighting textures stay on the GPU. The remaining
 
 ## GPU fixture lighting
 
-Walking, Object Review and lit orbit share the DesktopGL compositor. The game thread samples torch placement and campfire state, the active TV frame and the visible Joja sign tiles. Screen colors follow elapsed time. When the sign is partly out of view the last complete sample stays active. Static fixtures in a captured scene remain available in tools without live objects. The existing cursor, daylight and ambient occlusion controls work independently.
+Walking, the developer yard and lit orbit share the DesktopGL compositor. The game thread samples torch placement and campfire state, the active TV frame and the visible Joja sign tiles. Screen colors follow elapsed time. When the sign is partly out of view the last complete sample stays active. Static fixtures in a captured scene remain available in tools without live objects. The existing cursor, daylight and ambient occlusion controls work independently.
 
 - [Fixture lists](src/FixtureAtlas.cs) address a float texture in 32-unit world cells. A view can pass 64 lights without switching to software. All reachable fixtures contribute. A new static shadow slot renders six faces of the actual world triangles. Motion and color changes reuse the static depth. Offscreen lights stop shading and retain their depth until another light needs the space or the landscape changes. A cold view fills up to eight missing slots per draw, nearest first. A waiting lamp stays dark until it has valid depth.
 - Each occupied moving cell nominates up to three lamps by expected brightness, distance and landscape visibility. The shared moving atlas holds up to twelve winners including fades. A 10% preference for existing sources reduces switching. Nearby shadow tests use the moving triangles. Distant cached spill uses static shadows.
@@ -79,7 +79,7 @@ A separate offscreen game test at 1920 × 1080 used a moving cursor with two vis
 
 ### Live 3D radiance cascades
 
-Gameplay, Object Review and orbit use the same [GPU volume](src/LiveProbes.cs) by default. An atlas pixel describes incoming light from a small range of directions at one point in space. For instance, the center of a north-facing tile looks along map −Y. The upper part looks toward the sky and the lower part looks toward the floor. Each probe also has five other faces.
+Gameplay, the developer yard and orbit use the same [GPU volume](src/LiveProbes.cs) by default. An atlas pixel describes incoming light from a small range of directions at one point in space. For instance, the center of a north-facing tile looks along map −Y. The upper part looks toward the sky and the lower part looks toward the floor. Each probe also has five other faces.
 
 The grid follows the view in snapped steps. The finest spacing `s` ranges from 8 to 22 physical pixels with view size. It has 32 or 40 columns, 24 or 32 rows and eight heights. All levels cover the same box. The following example uses the farmhouse at 1080p with `s = 16`. Directions are sampled at texel centers.
 

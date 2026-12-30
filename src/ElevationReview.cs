@@ -73,7 +73,7 @@ internal sealed partial class OrbitMenu
 
     internal bool ElevationReady=>ElevationReview && elevationGray!=null && !mapRebuilding;
 
-    internal void FocusTerrainReview(string? location)
+    internal void FocusTerrainEditor(string? location)
     {
         mapCenter=FarmerArt();
         mapZoom=DefaultMapZoom;
@@ -134,7 +134,7 @@ internal sealed partial class OrbitMenu
         {
             mapCentered=true;
             mapCenter=FarmerArt();
-            if(scene.Frame.TerrainReview)
+            if(scene.Frame.TerrainOnly)
             {
                 FitMap();
                 showGrayElevation=false;
@@ -241,7 +241,7 @@ internal sealed partial class OrbitMenu
                 {
                     var nativeEdits=ElevationEdits.Empty with {
                         Surfaces=source.Frame.ElevationEdits?.Surfaces??desired.Surfaces};
-                    editorNative??=new Terrain(source.Frame with {ElevationEdits=nativeEdits,TerrainReview=true,TurfHeights=null},tiles);
+                    editorNative??=new Terrain(source.Frame with {ElevationEdits=nativeEdits,TerrainOnly=true,TurfHeights=null},tiles);
                     preview=editorNative.WithEdits(source.Frame with {ElevationEdits=desired});
                 }
                 var (art,gray,range)=TerrainOverlay.Build(source,preview,artCache,tint);

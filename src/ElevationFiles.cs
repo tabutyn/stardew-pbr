@@ -37,7 +37,6 @@ internal sealed class ElevationFiles
     }
 
     readonly string root;
-    readonly bool farmReview;
     readonly string[] legacyRoots;
     static readonly JsonSerializerOptions Json=new(){WriteIndented=true};
     const string SeedResourcePrefix="StardewPBR.TerrainSeeds.";
@@ -94,9 +93,8 @@ internal sealed class ElevationFiles
         });
     }
 
-    internal ElevationFiles(string root,IEnumerable<string>? legacyRoots=null,bool farmReview=false)
+    internal ElevationFiles(string root,IEnumerable<string>? legacyRoots=null)
     {
-        this.farmReview=farmReview;
         this.root=Path.GetFullPath(root);
         this.legacyRoots=legacyRoots?.ToArray()??Array.Empty<string>();
     }
@@ -128,14 +126,11 @@ internal sealed class ElevationFiles
         static bool IsRevision(string name)=>name.Length==40 && name.All(Uri.IsHexDigit);
     }
 
-    ElevationEdits Initial(TerrainMapKey map,string? season)=>
-        farmReview && map.Value=="maps/farm"?Normalize(StandardFarmLines.Initial.Value):Seed(map,season);
-
     internal ElevationEdits Read(TerrainMapKey map,string save,string location,string? season=null)
     {
         string path=Path.Combine(root,map.FileName);
         if(ReadMap(path,map) is { } current)return current;
-        if(ReadLegacy(save,location) is not { } legacy)return Initial(map,season);
+        if(ReadLegacy(save,location) is not { } legacy)return Seed(map,season);
 
         // Import only the active save's legacy map, and only if the shared
         // model has no file yet. An empty shared file also counts as authored.
@@ -162,7 +157,7 @@ internal sealed class ElevationFiles
     {
         string path=Path.Combine(root,map.FileName);
         using var lease=AcquireWriteLock();
-        var latest=ReadMap(path,map)??ReadLegacy(save,location)??Initial(map,season);
+        var latest=ReadMap(path,map)??ReadLegacy(save,location)??Seed(map,season);
         var merged=Merge(latest,Normalize(before),Normalize(after));
         WriteMap(path,map,merged);
         return merged;
@@ -180,13 +175,7 @@ internal sealed class ElevationFiles
         string? json=TryRead(path);
         if(json==null)return null;
         var data=JsonSerializer.Deserialize<MapFile>(json);
-        var saved=Decode(data,map);
-        // The bundled surface-only file predates editable contours.
-        // A deliberately erased drawing has a saved Fronts array.
-        if(farmReview && map.Value=="maps/farm" && !saved.HasEdits &&
-           data is {Surfaces:not null,Fronts:null,ErasedJoins:null})
-            return Initial(map,null) with {Surfaces=saved.Surfaces};
-        return saved;
+        return Decode(data,map);
     }
 
     static ElevationEdits Decode(MapFile? data,TerrainMapKey map)

@@ -48,7 +48,7 @@ internal static class OrbitToolInput
     static void MouseY(ref int __result){if(world is Point p)__result=p.Y-Game1.viewport.Y;}
 }
 
-internal static class TerrainReviewInput
+internal static class TerrainEditorInput
 {
     static LiveLighting? view;
 
@@ -62,7 +62,7 @@ internal static class TerrainReviewInput
         void Patch(string native,string prefix,Type[] signature)
         {
             if(AccessTools.Method(typeof(Game1),native,signature) is { } method)
-                harmony.Patch(method,prefix:new HarmonyMethod(typeof(TerrainReviewInput),prefix));
+                harmony.Patch(method,prefix:new HarmonyMethod(typeof(TerrainEditorInput),prefix));
         }
     }
 

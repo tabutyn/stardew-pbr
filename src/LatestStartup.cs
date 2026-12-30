@@ -6,15 +6,15 @@ using StardewValley.Menus;
 namespace StardewPBR;
 
 // Launch into the real farm. All review choices are made inside X.
-internal sealed record ReviewStartup(string Slot)
+internal sealed record LatestStartup(string Slot)
 {
-    internal static ReviewStartup? Read(IMonitor log)
+    internal static LatestStartup? Read(IMonitor log)
     {
         string? mode=Environment.GetEnvironmentVariable("PBR_LAUNCH_MODE");
         if(mode is null or "" or "game")return null;
-        if(mode is not ("terrain" or "objects" or "play"))
+        if(mode!="play")
         {
-            log.Log($"Unknown Stardew PBR launch mode '{mode}'.",LogLevel.Error);
+            log.Log($"Unsupported launch mode '{mode}'. Open Stardew PBR - Latest, then X for scenes.",LogLevel.Error);
             return null;
         }
 
@@ -73,7 +73,7 @@ internal sealed record ReviewStartup(string Slot)
             }
             catch(Exception error)
             {
-                log.Log($"Could not open Stardew PBR review. {error.Message}",LogLevel.Error);
+                log.Log($"Could not open the Standard Farm. {error.Message}",LogLevel.Error);
                 if(Context.IsWorldReady)Game1.showRedMessage(error.Message);
                 Finish();
             }

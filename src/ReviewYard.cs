@@ -74,7 +74,6 @@ internal sealed partial class ReviewYard
         inventory=SpriteInventory.Open(helper.DirectoryPath,config.NotesFile,config.SpriteInventoryFile);
         editor=new(notes,log,enterSaves:true);
         notes.Changed+=()=>{if(Context.IsWorldReady && (Active || OnLandmark || editor.Editing))Reload();};
-        helper.ConsoleCommands.Add("pbr_review","Open the sprite review queue or a fixed catalog section. Usage: pbr_review [queue|water [map number]|shoreline|cliffs|town|window|section].",Command);
         helper.Events.Content.AssetRequested+=(_,e)=>{
             if(reviewMap!=null && reviewAsset!=null && e.NameWithoutLocale.IsEquivalentTo(reviewAsset))
             {
@@ -120,34 +119,6 @@ internal sealed partial class ReviewYard
             Clear();
             RenderSettings.Current=RenderSettings.Current with {PreviewMinutes=null,SweepStart=null,Transition=null};
         };
-    }
-
-    void Command(string name,string[] args)
-    {
-        // Keep console automation as an alias to the same routes used by X.
-        if(!Context.IsWorldReady || !LiveLighting.Available())return;
-        if(args.Length==0 && CanReturn){ReturnHome();return;}
-        string key=args.FirstOrDefault()?.ToLowerInvariant()??"queue";
-        if(key=="queue"){NextReview();return;}
-        if(key=="window" && InStudy){ReturnHome();return;}
-        var list=Destinations;
-        if(int.TryParse(key,out int sectionIndex) && sectionIndex>0 && sectionIndex<=fixedPages!.Count)
-        {
-            var page=fixedPages[sectionIndex-1];
-            if(list.FirstOrDefault(d=>d.Id=="yard/"+page.Key) is { } found)
-                Navigate(list.Where(d=>d.Id.StartsWith("yard/",StringComparison.Ordinal)).ToArray(),found);
-            else Hint("No exhibits on this page.");
-            return;
-        }
-        var choices=list.Where(d=>key switch {
-            "water"=>d.Topic=="Water","shoreline"=>d.Topic=="Shoreline","cliffs"=>d.Topic=="Cliffs",
-            "town"=>d.Place=="Town" && d.Model!=null,"window"=>d.Id=="study",_=>false}).ToArray();
-        var site=choices.FirstOrDefault();
-        if(key=="water" && args.Length>1)
-            site=int.TryParse(args[1],out int number) && number>0?
-                choices.DistinctBy(d=>d.Map?.MapKey).ElementAtOrDefault(number-1):null;
-        if(site!=null)Navigate(choices,site);
-        else log.Log("Usage: pbr_review [queue|water [map number]|shoreline|cliffs|town|window|section]",LogLevel.Info);
     }
 
     void Input(object? sender,ButtonPressedEventArgs e)
@@ -516,7 +487,7 @@ internal sealed partial class ReviewYard
             int approved=entries.Count(item=>Status(item.Key)==SpriteReview.Approved);
             int changed=entries.Count(item=>item.Value.ReviewedRevision!=null &&
                 item.Value.ReviewedRevision!=item.Value.GeometryRevision);
-            log.Log($"Object Review loaded {entries.Count} sprites, {approved} approved, {changed} revised since approval. Inventory {inventory.FilePath}",LogLevel.Info);
+            log.Log($"Developer yard loaded {entries.Count} sprites, {approved} approved, {changed} revised since approval. Inventory {inventory.FilePath}",LogLevel.Info);
         }
         var catalog=Catalog().ToArray();
         var pages=new List<Section>();
@@ -806,7 +777,7 @@ internal sealed partial class ReviewYard
                 return;
             }
             Reload();
-            log.Log($"Object Review saved {(revoke?"removal":"approval")} for {id} at {revision} in {inventory.FilePath}.",LogLevel.Trace);
+            log.Log($"Developer yard saved {(revoke?"removal":"approval")} for {id} at {revision} in {inventory.FilePath}.",LogLevel.Trace);
             Hint(revoke?$"Approval removed for {station.Exhibit.Name}":$"Approved {station.Exhibit.Name}");
         }
         catch(Exception error)

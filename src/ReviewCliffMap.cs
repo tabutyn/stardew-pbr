@@ -4,7 +4,7 @@ using Size=xTile.Dimensions.Size;
 
 namespace StardewPBR;
 
-// Shared by Object Review and the offline audit. Preserve the coordinate
+// Shared by the developer yard and the offline audit. Preserve the coordinate
 // system so the terrain solver can still identify map-specific formations.
 // Never modify a cached game map or import warps, actions, NPC paths or events.
 internal sealed class ReviewCliffMap

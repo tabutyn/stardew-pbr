@@ -27,7 +27,7 @@ internal readonly record struct InteriorLight(InteriorLightKind Role,Vector2 Pix
     internal Emitter? Fit(Scene scene,LampFace? face=null)
     {
         int x=(int)Pixel.X,y=(int)Pixel.Y;
-        if(!scene.Frame.Indoors || scene.Frame.TerrainReview || !float.IsFinite(Pixel.X) || !float.IsFinite(Pixel.Y) ||
+        if(!scene.Frame.Indoors || scene.Frame.TerrainOnly || !float.IsFinite(Pixel.X) || !float.IsFinite(Pixel.Y) ||
            Pixel.X<0 || Pixel.Y<0 || x>=scene.W || y>=scene.H)return null;
         var frame=scene.Frame;
         int key=y*scene.W+x;

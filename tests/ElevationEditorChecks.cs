@@ -400,7 +400,7 @@ internal static class ElevationEditorChecks
         const int w=160,h=160;
         var frame=new Frame(w,h,new byte[w*h*3],new int[w*h],new[]{new Sprite(Kind.Ground,0,0,w,h)},
             Array.Empty<Vector2>(),Tiles:new TileInfo[w*h/256],Area:new(0,0,w,h),FarmCliffs:true)
-            {TerrainReview=true,Reconstruction=Reconstruction.Game};
+            {TerrainOnly=true,Reconstruction=Reconstruction.Game};
         var changed=frame with {ElevationEdits=old};
         var preview=new Scene(frame).Terrain!.WithEdits(changed);
         var built=new Scene(changed);
@@ -421,8 +421,8 @@ internal static class ElevationEditorChecks
     {
         string root=Path.Combine(Path.GetTempPath(),"pbr-farm-"+Guid.NewGuid().ToString("N"));
         var farm=new TerrainMapKey("maps/farm");
-        var files=new ElevationFiles(root,farmReview:true);
-        var d=files.Read(farm,"test","Farm","fall");
+        var files=new ElevationFiles(root);
+        var d=StandardFarmLines.Initial.Value;
         var ink=new TerrainGuideInk(CliffLayout.Fit(d,Reconstruction.Game.ZScale),
             (e,z)=>(new(e.X*4,e.Y*4-(z??0)),new(e.Next.X*4,e.Next.Y*4-(z??0))),_=>default);
         var faces=ink.Connections.Faces().ToArray();
@@ -440,7 +440,7 @@ internal static class ElevationEditorChecks
         tiles[8*w/16+1]=new(false,SurfaceZ:13);
         var frame=new Frame(w,h,new byte[w*h*3],new int[w*h],new[]{new Sprite(Kind.Ground,0,0,w,h)},
             Array.Empty<Vector2>(),Tiles:tiles,Area:new(origin,0,w,h),FarmCliffs:true)
-            {Reconstruction=Reconstruction.Game,TerrainReview=true};
+            {Reconstruction=Reconstruction.Game,TerrainOnly=true};
         var original=new Scene(frame);
         var changed=frame with {ElevationEdits=d};
         var preview=original.Terrain!.WithEdits(changed);
@@ -490,7 +490,7 @@ internal static class ElevationEditorChecks
                 new[]{new Sprite(Kind.Ground,0,0,width,height)},Array.Empty<Vector2>(),
                 Tiles:Enumerable.Repeat(new TileInfo(false,NativeWalk:7),width*height/256).ToArray(),
                 Area:new(x,y,width,height),FarmCliffs:true)
-                {TerrainReview=true,Reconstruction=Reconstruction.Game,ElevationEdits=d};
+                {TerrainOnly=true,Reconstruction=Reconstruction.Game,ElevationEdits=d};
             return new Scene(crop).Terrain!;
         }
         var pass=Crop(640,0);
@@ -508,7 +508,7 @@ internal static class ElevationEditorChecks
         Frame Window(int x,int y,int width,int height,ElevationEdits drawing)=>new(width,height,
             new byte[3*width*height],new int[width*height],new[]{new Sprite(Kind.Ground,0,0,width,height)},
             Array.Empty<Vector2>(),Tiles:new TileInfo[width*height/256],Area:new(x,y,width,height),FarmCliffs:true)
-            {Reconstruction=Reconstruction.Game,TerrainReview=true,ElevationEdits=drawing};
+            {Reconstruction=Reconstruction.Game,TerrainOnly=true,ElevationEdits=drawing};
         var west=Window(0,320,144,352,closed);
         var scene=new Scene(west with {ElevationEdits=null});
         var live=scene.Terrain!.WithEdits(west);
@@ -548,11 +548,15 @@ internal static class ElevationEditorChecks
 
         try
         {
-            check(!Directory.Exists(root) && new ElevationFiles(root).Read(farm,"test","Farm","fall")
-                    .Stencils.Length!=d.Stencils.Length,
-                "the new drawing is a Terrain Review starting point and reading it writes no save");
-            files.Update(farm,"test","Farm",d,ElevationEdits.Empty);
-            check(!new ElevationFiles(root,farmReview:true).Read(farm,"test","Farm","winter").HasEdits,
+            var initial=files.Read(farm,"test","Farm","fall");
+            check(!Directory.Exists(root) && initial.SameDrawing(ElevationFiles.Seed(farm,"fall")),
+                "the editor opens the same seasonal Farm survey as play without writing a save");
+            var savedDrawing=files.Update(farm,"test","Farm",initial,d,"fall");
+            var loaded=new ElevationFiles(root).Read(farm,"another","Farm","winter");
+            check(loaded.SameDrawing(savedDrawing) && loaded.Stencils.Length==d.Stencils.Length,
+                "a saved Farm drawing survives a change of season and profile");
+            files.Update(farm,"test","Farm",loaded,ElevationEdits.Empty,"winter");
+            check(!new ElevationFiles(root).Read(farm,"test","Farm","winter").HasEdits,
                 "a deliberately erased farm does not regain the starting drawing on reload");
         }
         finally {if(Directory.Exists(root))Directory.Delete(root,true);}
@@ -1346,7 +1350,7 @@ internal static class ElevationEditorChecks
         string root=Path.Combine(Path.GetTempPath(),"pbr-steps-"+Guid.NewGuid().ToString("N"));
         try
         {
-            var files=new ElevationFiles(root,farmReview:true);
+            var files=new ElevationFiles(root);
             var changed=files.Update(key,"1","Backwoods",source,next,"fall");
             var saved=files.Read(key,"2","Backwoods","winter");
             check(saved.SameDrawing(changed) && saved.Stairs.Contains(mark),

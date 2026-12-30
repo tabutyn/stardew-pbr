@@ -1,5 +1,5 @@
 param(
-    [ValidateSet('game','terrain','objects')][string]$Mode = 'game',
+    [ValidateSet('game')][string]$Mode = 'game',
     [string]$SettingsFile,
     [switch]$Install,
     [switch]$PrepareOnly
@@ -7,23 +7,58 @@ param(
 $ErrorActionPreference = 'Stop'
 $launcher = Join-Path $env:LOCALAPPDATA 'StardewPBRLauncher'
 if (!$SettingsFile) { $SettingsFile = Join-Path $launcher 'settings.json' }
-# Old shortcuts still resolve, but no longer select a separate save or review build.
-$Mode = 'game'
-$names = [ordered]@{ game = 'Stardew PBR - Latest' }
+$name = 'Stardew PBR - Latest'
+$powerShellExe = Join-Path $env:WINDIR 'System32\WindowsPowerShell\v1.0\powershell.exe'
+$programs = [Environment]::GetFolderPath('Programs')
+
+function Get-StardewShortcutArguments([string]$Entry) {
+    "-NoProfile -ExecutionPolicy Bypass -File `"$PSCommandPath`" -Mode $Entry -SettingsFile `"$SettingsFile`""
+}
+
+function Move-RetiredStardewShortcuts {
+    # Inspect only links from the old installer, in this user's menu and desktop.
+    $old = @{ terrain = 'Stardew PBR - Terrain Review.lnk'; objects = 'Stardew PBR - Object Review.lnk' }
+    foreach ($folder in @($programs, [Environment]::GetFolderPath('DesktopDirectory'))) {
+        if (!$folder) { continue }
+        foreach ($entry in $old.Keys) {
+            $file = Join-Path $folder $old[$entry]
+            try {
+                if (!(Test-Path -LiteralPath $file -PathType Leaf)) { continue }
+                $item = Get-Item -LiteralPath $file
+                if ($item.Attributes -band [IO.FileAttributes]::ReparsePoint) {
+                    Write-Warning "Check this custom link manually: $file"
+                    continue
+                }
+                $shell = New-Object -ComObject WScript.Shell
+                $link = $shell.CreateShortcut($file)
+                if ($link.TargetPath -ne $powerShellExe -or $link.WorkingDirectory -ne $PSScriptRoot -or
+                    $link.Arguments -ne (Get-StardewShortcutArguments $entry)) {
+                    Write-Warning "Check this custom shortcut manually: $file"
+                    continue
+                }
+                $archive = Join-Path $launcher 'RetiredShortcuts'
+                New-Item -ItemType Directory -Path $archive -Force | Out-Null
+                $copy = Join-Path $archive ($item.Name + '.' + [Guid]::NewGuid().ToString('N') + '.disabled')
+                Move-Item -LiteralPath $file -Destination $copy
+                Write-Host "Archived $file in $archive"
+            } catch {
+                Write-Warning "Could not archive $file. Check it manually. $($_.Exception.Message)"
+            }
+        }
+    }
+}
 
 try {
     $SettingsFile = (Resolve-Path -LiteralPath $SettingsFile).Path
     $settings = Get-Content -LiteralPath $SettingsFile -Raw -Encoding UTF8 | ConvertFrom-Json
     if ($Install) {
-        $programs = [Environment]::GetFolderPath('Programs')
         $shell = New-Object -ComObject WScript.Shell
-        foreach ($key in $names.Keys) {
-            $shortcut = $shell.CreateShortcut((Join-Path $programs ($names[$key] + '.lnk')))
-            $shortcut.TargetPath = Join-Path $env:WINDIR 'System32\WindowsPowerShell\v1.0\powershell.exe'
-            $shortcut.Arguments = "-NoProfile -ExecutionPolicy Bypass -File `"$PSCommandPath`" -Mode $key -SettingsFile `"$SettingsFile`""
-            $shortcut.WorkingDirectory = $PSScriptRoot
-            $shortcut.Save()
-        }
+        $shortcut = $shell.CreateShortcut((Join-Path $programs ($name + '.lnk')))
+        $shortcut.TargetPath = $powerShellExe
+        $shortcut.Arguments = Get-StardewShortcutArguments 'game'
+        $shortcut.WorkingDirectory = $PSScriptRoot
+        $shortcut.Save()
+        Move-RetiredStardewShortcuts
         return
     }
 
@@ -46,7 +81,7 @@ try {
         $slot = [string]$runtime.Save
         if (!$slot -or $slot -match '[\\/]' -or $slot -in '.', '..' -or
             !(Test-Path -LiteralPath (Join-Path $saves "$slot\$slot") -PathType Leaf)) {
-            throw 'The configured offline review save is missing.'
+            throw 'The configured Standard Farm save is missing.'
         }
     }
 
@@ -117,7 +152,8 @@ try {
         Set-Content -LiteralPath $ready -Value $revision
     }
 
-    Write-Host "$($names[$Mode]) ready ($revision)."
+    Move-RetiredStardewShortcuts
+    Write-Host "$name ready ($revision)."
     if (!$PrepareOnly) {
         $edits = if ($settings.TerrainEdits) { $settings.TerrainEdits } else { Join-Path $repo 'terrain-edits' }
         $variables = @{
@@ -145,7 +181,7 @@ try {
     Write-Host $_.Exception.Message -ForegroundColor Red
     if (!$PrepareOnly) {
         Add-Type -AssemblyName System.Windows.Forms
-        [void][System.Windows.Forms.MessageBox]::Show($_.Exception.Message, $names[$Mode], 'OK', 'Information')
+        [void][System.Windows.Forms.MessageBox]::Show($_.Exception.Message, $name, 'OK', 'Information')
     }
     exit 1
 } finally {

@@ -891,7 +891,7 @@ internal static class SpriteWorldChecks
         wet=wet with {Sprites=classes,Tiles=Enumerable.Repeat(new TileInfo(Water:true),4).ToArray(),
             ShoreReference=Enumerable.Range(0,1024).Select(i=>i%32<12?WaterSurface.Bed.Land:WaterSurface.Bed.Lake).ToArray()};
         var dry=new Terrain(wet,wet.Tiles!);
-        var rippled=new Terrain(wet with {Owner=Enumerable.Repeat(1,1024).ToArray(),TerrainReview=true},wet.Tiles!);
+        var rippled=new Terrain(wet with {Owner=Enumerable.Repeat(1,1024).ToArray(),TerrainOnly=true},wet.Tiles!);
         check(dry.WaterPixels.Count==640 && dry.WaterPixels.SequenceEqual(rippled.WaterPixels) &&
             Enumerable.Range(0,1024).All(i=>dry.Height(i)==rippled.Height(i)),
             "town keeps the same exposed bed under temporary waves in play and review");
