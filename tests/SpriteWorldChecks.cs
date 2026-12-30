@@ -15,6 +15,26 @@ internal static class SpriteWorldChecks
 
     internal static void Run(Action<bool,string> check)
     {
+        foreach(int west in new[]{437,439})
+        {
+            var corner=new TerrainSpriteMap.Builder(6,6,true);
+            for(int y=0;y<6;y++)
+            for(int x=0;x<6;x++)
+            {
+                corner.Add(x,y,new(Rock,"Back",175,TerrainRole.Ground));
+                int id=x==3 && y<2?416:x==3 && y==2?415:x==2 && y==2?west:x==2 && y>2?391:0;
+                if(id!=0)corner.Add(x,y,new(Rock,"Buildings",id,TerrainRole.Wall));
+            }
+            var cornerMap=corner.Finish();
+            var placement=cornerMap.Landscape!.At(3,2);
+            var cornerScene=new Scene(Slice(cornerMap,1,1,4,4));
+            var cornerCrop=new Scene(Slice(cornerMap,3,2,2,2));
+            int lip=west==437?0:CliffBoundary.Lip;
+            check(placement.Return?.West==lip && Enumerable.Range(lip,16-lip).All(y=>
+                cornerScene.Height[(16+y)*64+33]==SpriteTile.Rise && cornerCrop.Height[y*32+1]==SpriteTile.Rise) &&
+                cornerScene.Height[15*64+33]<SpriteTile.Rise,
+                $"415 closes the {west} grass turn at shelf height in full and clipped views");
+        }
         TerrainSpriteMap Make(uint ink)
         {
             var b=new TerrainSpriteMap.Builder(12,16,true);

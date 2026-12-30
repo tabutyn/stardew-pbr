@@ -127,6 +127,20 @@ internal sealed class CursorRipples
         internal Field AtSea(Scene scene,float position)=>this with {
             Tide=scene.Frame.World.BeachTide ? .23f*(1-MathF.Cos(MathF.Tau*position/64)) : 0
         };
+
+        internal Field WithImpact(Scene scene,double seconds)
+        {
+            if(scene.Frame.World.Fall is not { } fall || !fall.Impact(scene,out var west,out var east))return this;
+            const double period=.425;
+            int count=Drops?.Length??0;
+            var combined=new Drop[count+4];
+            Drops?.CopyTo(combined,0);
+            var delta=east-west;
+            double latest=Math.Floor(seconds/period)*period;
+            for(int k=0;k<4;k++)
+                combined[count+k]=new(east,latest-(3-k)*period,delta,0,1/delta.LengthSquared(),-1-k);
+            return Index(combined,seconds) with {Tide=Tide};
+        }
         // Smooth shoulders on both sides of the travelling crest. The
         // recovery behind it is wider than the initial displacement.
         static float Profile(float offset,float width)
@@ -228,6 +242,7 @@ internal sealed class CursorRipples
                 float tail=Profile(offset+6.5f,3.4f)-.5f*Profile(offset+10,3);
                 float fade=1-age*age;
                 float h=(front-.42f*hollow+.23f*tail*MathF.Min(1,age*4))*fade*fade;
+                if(d.Stroke<0)h*=.48f;
                 // Smooth bounded overlap. A returning trough cannot erase
                 // the leading edge of a different wave at a crossing.
                 if(h>0)crest+=(1-crest)*h;

@@ -484,9 +484,8 @@ internal sealed class LiveLighting
 
     internal static Point OrbitPointer(ICursorPosition cursor)
     {
-        var p=cursor.ScreenPixels;
-        return new((int)(p.X*Game1.uiViewport.Width/Game1.viewport.Width),
-            (int)(p.Y*Game1.uiViewport.Height/Game1.viewport.Height));
+        var p=cursor.ScreenPixels*ReviewOverlay.WorldToUI(Game1.viewport.Width,Game1.viewport.Height);
+        return p.ToPoint();
     }
 
     internal static bool WorldCamera()=>SceneExposure.WorldCamera(Game1.currentMinigame!=null,
@@ -853,7 +852,8 @@ internal sealed class LiveLighting
                     Game1.game1.IsActive && !Game1.dialogueUp && contact.Owner>=0;
                 var mouse=Microsoft.Xna.Framework.Input.Mouse.GetState();
                 var rings=renderer.Scene.Water?.Cursor.Update(renderer.Scene,hover?contact.Point:null,clock,
-                    new(mouse.X,mouse.Y)).AtSea(renderer.Scene,Game1.currentLocation.waterPosition)??default;
+                    new(mouse.X,mouse.Y)).AtSea(renderer.Scene,Game1.currentLocation.waterPosition)
+                    .WithImpact(renderer.Scene,clock)??default;
                 var update=ready?.Next(renderer.Scene,v,seconds,fishing,shapes,source)??LightUpdate.Full;
                 if(v.Mode==DisplayMode.Lit &&
                     (refreshSky || ready?.Sky?.PreviewMinutes!=LocalSky.PreviewTime))update=LightUpdate.Full;
@@ -950,7 +950,9 @@ internal sealed class LiveLighting
 
     internal void DrawIndoorCursor(object? sender,RenderedEventArgs e)
     {
-        if(!EditingNote && CursorReady() && Renderer!.Scene.Frame.Indoors)DrawCursor(e.SpriteBatch,true);
+        if(EditingNote || !CursorReady() || !Renderer!.Scene.Frame.Indoors)return;
+        using var overlay=new ReviewOverlay(e.SpriteBatch);
+        DrawCursor(e.SpriteBatch,true);
     }
 
     void DrawCursor(SpriteBatch batch,bool overlay)
@@ -961,8 +963,7 @@ internal sealed class LiveLighting
         Vector2? pointer=null;
         if(overlay)
         {
-            var ui=new Vector2((float)Game1.uiViewport.Width/Game1.viewport.Width,
-                (float)Game1.uiViewport.Height/Game1.viewport.Height);
+            var ui=ReviewOverlay.WorldToUI(Game1.viewport.Width,Game1.viewport.Height);
             origin*=ui;
             scale*=ui.X;
             pointer=new(Game1.getMouseX(true),Game1.getMouseY(true));

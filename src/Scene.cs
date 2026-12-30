@@ -546,6 +546,13 @@ internal sealed class Scene
         x=Math.Clamp(x,0,W-1);y=Math.Clamp(y,0,H-1);
         int i=x+y*W,id=Frame.Owner[i];
         float z=Height[i];
+        Vector3? curtain=null;
+        if(Frame.World.Fall is { } fall && fall.Sample(x,y,fall.Phase(Water?.SwimTime??0),
+            out uint ink,out var point,out var normal) && normal.Z<1 && ink>>24>=32 && point.Z>z)
+        {
+            z=point.Z;
+            curtain=normal;
+        }
         if(actors!=null)
         {
             // A moving sheet in front of a wall wins. A sheet hidden by a
@@ -564,6 +571,7 @@ internal sealed class Scene
             var a=actors![-1-id];
             return new(p,a.LocalNormal(x,y),a.Gate!=null?Form.Fence:a.Prop?.Form??Form.Cutout,id){Calibration=Frame.Reconstruction};
         }
+        if(curtain is Vector3 face)return new(p,face,Form.Water,id){Calibration=Frame.Reconstruction};
         Form form=Proxies[id].Form;
         if(Terrain?.Bank(i)==true && !Ground[i] && form==Form.Plane)form=Form.Bank;
         else if(z<0 && (Terrain==null || Terrain.Tile(x,y).Water || Terrain.IsFace(i)))form=Terrain?.IsFace(i)==true || Terrain==null && z!=-Shoreline.Drop?Form.Bank:Form.Water;

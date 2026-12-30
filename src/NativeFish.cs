@@ -18,8 +18,9 @@ internal sealed class NativeFish
 
     internal void Update(Scene scene,GameLocation location,IModHelper helper,IMonitor log,float seconds)
     {
-        if(disabled || !RenderSettings.Current.On(RenderFeature.Fish) || scene.Water is not { } water)return;
+        if(scene.Water is not { } water)return;
         water.SwimTime=seconds;
+        if(disabled || !RenderSettings.Current.On(RenderFeature.Fish))return;
         bool yard=ReviewYard.IsReviewMap(location.Name);
         int time=yard?Sky.ReviewTime:Game1.timeOfDay;
         if(water.FishTime==time && water.FishAssets==generation)return;

@@ -1834,6 +1834,7 @@ internal sealed partial class MapBuildings
         Design.TownPebble=>TownNative.PebbleStone(ink.R,ink.G,ink.B),
         Design.TownBird=>!TownNative.RiderSand(v,ink.R,ink.G,ink.B),
         Design.TownBridgeRail=>TownDetails.BridgeRailStone(ink.PackedValue),
+        Design.TownBridge=>TownDetails.ArchStone(u,v,ink.PackedValue),
         Design.TownTimberPost=>!TownNative.TimberShade(v%16,ink.R,ink.G,ink.B),
         _ when TownFenceArt.Rail(site.Design) || TownFenceArt.Pickets(site.Design) ||
             site.Design is Design.TownPost or Design.TownRight

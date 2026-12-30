@@ -35,6 +35,9 @@ internal sealed partial class Capture
             MapTerrain.FirstFrame(Upper(x,y)) is {TileSheet:{SheetWidth:25} sheet} stamp &&
             ShoreCatalog.Family(sheet.ImageSource).Equals("outdoorsTileSheet",StringComparison.OrdinalIgnoreCase)
                 ?stamp.TileIndex:-1);
+        int TownFrame(xTile.Layers.Layer? layer,int x,int y)=>
+            layer!=null && (uint)x<layer.LayerWidth && (uint)y<layer.LayerHeight &&
+            layer.Tiles[x,y] is {TileSheet:{SheetWidth:32} s} t && TownUpgradeArt.Sheet(s.ImageSource)?t.TileIndex:-1;
         bool DryAt(int x,int y)
         {
             if((uint)x>=floor.LayerWidth || (uint)y>=floor.LayerHeight)return false;
@@ -43,6 +46,9 @@ internal sealed partial class Capture
                 return tileData[ty*columns+tx] is {Water:false,CalderaLava:false};
             if(caldera)return !MapTerrain.CalderaFloor(floor.Tiles[x,y]) ||
                 MapTerrain.AuthoredSurface(floor.Tiles[x,y]) || MapTerrain.AuthoredSurface(Upper(x,y));
+            if(terrainSprites.Layout==TerrainLayout.Town && !MapTerrain.AuthoredSurface(floor.Tiles[x,y]) &&
+                !MapTerrain.AuthoredSurface(Upper(x,y)) && TownDetails.BridgeDeckTile(x,y,
+                    (a,b)=>TownFrame(floor,a,b),(a,b)=>TownFrame(upper,a,b),(a,b)=>TownFrame(front,a,b)))return false;
             bool Pond(Tile? t)=>t!=null && DesertPond.Tile(t.TileSheet.ImageSource,t.TileIndex);
             return !location.isWaterTile(x,y) && !(location.Name=="Desert" &&
                 (Pond(floor.Tiles[x,y]) || Pond(Upper(x,y))));
@@ -226,14 +232,21 @@ internal sealed partial class Capture
                 ShoreCatalog.Family(padSheet.ImageSource).Equals("outdoorstilesheet",StringComparison.OrdinalIgnoreCase))
                 pad=new(read(Game1.content.Load<Texture2D>(padSheet.ImageSource)),25,above.TileIndex,"outdoorstilesheet");
             bool belowCliff=inside && profiles.WetCliffs.Any(cliff=>cliff.Contains(tx*16,ty*16));
-            if(edges==0 && rock==null && pad==null && !belowCliff &&
+            // Town's shadow overlay is not bank paint. A plain river
+            // floor beside a bridge stays submerged even in winter.
+            bool spillway=world.Fall!=null && x is >=93 and <=96 && y is 0 or 1 or 5;
+            bool openRiver=spillway || terrainSprites.Layout==TerrainLayout.Town && edges==0 &&
+                back is {TileSheet:{SheetWidth:25} riverSheet,TileIndex:>=1227 and <=1324} &&
+                ShoreCatalog.Family(riverSheet.ImageSource).Equals("outdoorsTileSheet",StringComparison.OrdinalIgnoreCase) &&
+                (above==null || ShoreCatalog.Family(above.TileSheet.ImageSource).Equals("Shadows",StringComparison.OrdinalIgnoreCase));
+            if(edges==0 && !openRiver && rock==null && pad==null && !belowCliff &&
                 (!(shoreReview || islandFarmLayout) || above==null))return;
             // Uncatalogued water uses the same shared edges without
             // guessing which of its decorations represents the bank.
             var sprite=Sprite(above)??(rock==null?Sprite(back):null);
             // An entirely wet Back frame remains open even next to a
             // collision tile whose atlas cell contains no visible ink.
-            bool openSea=belowCliff || sprite==null && back!=null && SeaInk(back,false) &&
+            bool openSea=openRiver || belowCliff || sprite==null && back!=null && SeaInk(back,false) &&
                 (above==null || SeaInk(above,true));
             var cap=sprite?.Family=="beach" && front!=null && x<front.LayerWidth && y<front.LayerHeight
                 ?Sprite(front.Tiles[x,y]):null;

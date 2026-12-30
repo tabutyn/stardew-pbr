@@ -49,11 +49,39 @@ internal static class TownDetails
         0x6a7fa3 or 0x413b53 or 0x5c5778 or 0x303442 or 0x71afda or 0x5c6bac or 0x6f5a9d or
         0xb9ccdc or 0x595d66 or 0x858997 or 0x434d50 or 0xeaffff or 0xa4b3d3 or 0xa09cbd;
 
+    // The outer arch feet include painted soil and the shadow under
+    // the arch. The soil belongs to the abutment, not the raised stones.
+    internal static bool ArchStone(int u,int v,uint color)
+    {
+        if(color>>24<128)return false;
+        if(v/16!=31 || u/16 is not (12 or 21))return true;
+        return BridgeRailStone(color) || (color&0xffffff) is 0x636a57 or 0x6a9985 or
+            0x688a7d or 0x605a4e or 0xb2ccc1 or 0x7f8378;
+    }
+
     internal static bool BridgeCoping(uint color)=>(color&0xffffff) is 0x72bde1 or 0x71afda or 0xeaffff;
 
     internal static bool BridgeDeckTile(int x,int y,Func<int,int,int> floor,Func<int,int,int> wall,Func<int,int,int> front)
     {
         int paving=floor(x,y);
+        // The north/south bridge uses dry Back tiles for both the
+        // paving and the parapets. Its cap, sill and two rail ends
+        // distinguish it from paths made of the same Town cobbles.
+        if(paving is 905 or 970 or 909)
+        for(int west=x-4;west<=x;west++)
+        {
+            int dx=x-west;
+            if(floor(west,y)!=905 || floor(west+4,y)!=905)continue;
+            for(int north=y-4;north<=y;north++)
+            {
+                if(paving!=(dx==0 || dx==4?905:y==north?970:909))continue;
+                if(front(west,north+4)!=905 || front(west+4,north+4)!=906)continue;
+                bool span=true;
+                for(int i=1;i<=3;i++)
+                    span &= floor(west+i,north)==970 && floor(west+i,north+4)==909 && floor(west+i,north+5)==969;
+                if(span && wall(west,north)==905 && wall(west,north+3)==905)return true;
+            }
+        }
         if(paving is not (909 or 1007 or 1008))return false;
         for(int row=y-2;row<y;row++)
         {

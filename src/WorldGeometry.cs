@@ -13,6 +13,7 @@ internal sealed class WorldGeometry
     public uint[]? Rock, RockPaint, RailPaint, PortalStone;
     internal LakeSediment? BottomArt;
     internal RiverStone? BedStone;
+    internal RiverFall? Fall;
     internal readonly List<(int X,int Y,uint[] Ink)> PadArt=new();
     internal int InlandWater=Terrain.DefaultWater;
     internal HashSet<(int X,int Y)>? DryMargin;

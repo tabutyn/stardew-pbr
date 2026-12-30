@@ -6,6 +6,19 @@ internal static class NoteGeometryChecks
 {
     internal static void Run(Action<bool,string> check)
     {
+        foreach(var (world,ui) in new[]{(1707,1280),(1280,1280),(1707,1024),(1024,1280)})
+        {
+            var toUI=ReviewCoordinates.Ratio(ui,720,world,960);
+            var toBuffer=ReviewCoordinates.Ratio(world,960,ui,720);
+            var point=new Vector2(world-12.5f,941);
+            var inset=new Vector2(-.75f,-.25f);
+            var texture=point/4-inset;
+            var marker=(texture+inset)*4*toUI;
+            check(Vector2.Distance(marker*toBuffer,point)<.001f &&
+                Vector2.Distance(marker/(4*toUI)-inset,texture)<.001f &&
+                Vector2.Distance(new Vector2(ui,720)*toBuffer,new(world,960))<.001f,
+                $"orbit fills {world} world pixels with {ui} UI pixels and a note round-trips at the lower right");
+        }
         const int w=96,h=96;
         var tiles=new TileInfo[w*h/256];
         for(int y=2;y<4;y++)

@@ -37,6 +37,7 @@ internal readonly record struct CliffBoundary(int West=-1,int East=-1,int North=
     // the tile. Side rails and corners share the same break column.
     internal int FirstUpper(int u)
     {
+        if(North>=0 && Rear)return u<North?West:16;
         if(South>=0)
         {
             bool upper=South==Right?u<South:u>=South;

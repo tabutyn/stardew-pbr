@@ -480,12 +480,14 @@ internal sealed class PreviewMenu : IClickableMenu, IDisposable
         float now=(float)time.TotalGameTime.TotalSeconds;
         bool swimming=layer is (Layer.Lit or Layer.SurfaceNormals or Layer.Normals or Layer.Metalness or Layer.Roughness) &&
             scene.Water is {Fish.Length:>0} && now-seconds>=.08f;
+        bool flowing=scene.Frame.World.Fall is { } fall && waterMode!=WaterView.Hidden &&
+            fall.Phase(now)!=fall.Phase(seconds);
         bool relight=layer==Layer.Lit && sky.PreviewMinutes!=LocalSky.PreviewTime;
-        if(next==submitted && !swimming && !relight)return;
+        if(next==submitted && !swimming && !flowing && !relight)return;
         if(relight)sky=LocalSky.Read(Game1.currentLocation);
         seconds=now;
         live?.UpdateFish(scene,seconds);
-        if(!swimming && layer is (Layer.Geometry or Layer.SurfaceNormals or Layer.Original or Layer.Compare) &&
+        if(!swimming && !flowing && layer is (Layer.Geometry or Layer.SurfaceNormals or Layer.Original or Layer.Compare) &&
             displayed is Request old &&
             old.Layer==layer && old.View==orbit && old.Water==waterMode && (!orbit.Active || old.Options==options))
         {
@@ -499,7 +501,8 @@ internal sealed class PreviewMenu : IClickableMenu, IDisposable
         {
             var map=engine.Scene;
             var camera=new Survey(w,h,orbit,layer==Layer.SurfaceNormals,buffer,spareDepth,mesh:Survey.Prepare(map),
-                calibration:map.Frame.Reconstruction,channel:InspectorLayers.Channel(layer)){WaterMode=next.Water};
+                calibration:map.Frame.Reconstruction,channel:InspectorLayers.Channel(layer)){WaterMode=next.Water,
+                AnimationTime=now,Rings=next.Water==WaterView.Hidden?default:default(CursorRipples.Field).WithImpact(map,now)};
             spareDepth=null;
             renderCamera=camera;
             render=Task.Run(()=>

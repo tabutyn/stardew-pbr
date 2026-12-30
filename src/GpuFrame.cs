@@ -198,6 +198,7 @@ internal sealed partial class Lighting
     {
         snapshot??=new LightWindow(w,h);
         snapshot.View=new(0,0,w,h,x,y,mode);snapshot.Seconds=time;snapshot.Sky=sky;
+        snapshot.Rings=default(CursorRipples.Field).WithImpact(map,time);
         PrepareLive(snapshot);
         return Receivers(snapshot,Array.Empty<Cutout>(),null,null,options);
     }
@@ -224,7 +225,9 @@ internal sealed partial class Lighting
         var grid=(region.X,region.Y,region.Width,region.Height,window.Fishing,haze,deferred.Rows);
         bool fresh=rgb || grid!=previousGrid;
         deferred.Edit(fresh);
-        if(!fresh && poses==lastActors && water.IsEmpty)return deferred;
+        var fall=map.Frame.World.Fall;
+        int phase=fall?.Phase(window.WaveSeconds)??0;
+        if(!fresh && poses==lastActors && water.IsEmpty && fall==null)return deferred;
         lastActors=poses;
         previousGrid=grid;
         int sample=0,j=0;
@@ -233,7 +236,7 @@ internal sealed partial class Lighting
         {
             int i=y*w+x,owner=coverage.Owners[j];
             bool wet=sample<water.Length && water[sample].Index==j;
-            if(!fresh && owner==0 && !wet && deferred.Data[j].Position.W<3)continue;
+            if(!fresh && owner==0 && !wet && deferred.Data[j].Position.W<3 && fall?.Covers(x,y)!=true)continue;
             if(owner==0 || owner==patch.Owner)
             {
                 float z=map.Height[i];
@@ -260,9 +263,39 @@ internal sealed partial class Lighting
                 int id=map.Frame.Owner[i];
                 bool sign=id>=0 && map.Proxies[id].Art.Design==Design.MapMarket &&
                     ModelLights.JojaPanel(x-map.Proxies[id].Art.X,y-map.Proxies[id].Art.Y);
-                deferred.Store(slot,new(new(x+.5f,y+.5f+z,z,map.CliffFace(i)?2:1),
+                var receiverFace=calibration.Normal(map.SurfaceNormal[i]);
+                bool cliff=map.CliffFace(i);
+                if(fall!=null && fall.Covers(x,y))
+                {
+                    // Replace the already composited native animation only
+                    // inside its footprint. Restore the clean backing even
+                    // on a frame whose current texel is transparent.
+                    if(!rgb)
+                    {
+                        uint lower=OrbitArt.Rgb(map.Frame,i);
+                        bed+=tint*new Vector3(lower&255,lower>>8&255,lower>>16&255);
+                        tint=default;
+                    }
+                    if(fall.Sample(x,y,phase,out uint ink,out var p,out var flow) && p.Z>=z-.01f)
+                    {
+                        float remain=1-(ink>>24)/255f;
+                        var color=new Vector3(ink&255,ink>>8&255,ink>>16&255);
+                        tint*=remain;
+                        bed=Vector3.Min(new(255),bed*remain+color);
+                        reflectedSun*=remain;
+                        glow=Vector3.Lerp(haze,glow,remain);
+                        if(flow.Z<1 && ink>>24>=32)
+                        {
+                            z=p.Z;
+                            shading=receiverFace=calibration.Normal(flow);
+                            m=new(0,.18f);
+                            cliff=false;
+                        }
+                    }
+                }
+                deferred.Store(slot,new(new(x+.5f,y+.5f+z,z,cliff?2:1),
                     new(shading,m.Metal*options.Metal),
-                    new(calibration.Normal(map.SurfaceNormal[i]),m.Rough+options.Roughness),
+                    new(receiverFace,m.Rough+options.Roughness),
                     new(tint,sign?id:-1),new(glow,Receiver.BedInk(bed)),new(reflectedSun,map.AirHeight(id,z))));
             }
             if(wet)sample++;

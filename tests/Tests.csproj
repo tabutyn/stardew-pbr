@@ -306,6 +306,7 @@
     <Compile Include="../src/TownCliffCourses.cs" />
     <Compile Include="../src/TownRailShelf.cs" />
     <Compile Include="../src/TownRiverCliff.cs" />
+    <Compile Include="../src/RiverFall.cs" />
     <Compile Include="../src/BackwoodsTerraces.cs" />
     <Compile Include="../src/CliffContours.cs" />
     <Compile Include="../src/CliffStroke.cs" />
