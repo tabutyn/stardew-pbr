@@ -20,7 +20,7 @@ internal static class PinSurvey
         return string.Join(" ",layers);
     }
 
-    internal static void Run(string file,SortedDictionary<string,xTile.Map> maps)
+    internal static void Run(string file,SortedDictionary<string,xTile.Map> maps,SortedDictionary<string,Sheet> sheets)
     {
         using var doc=JsonDocument.Parse(File.ReadAllBytes(file));
         var pins=new List<object>();
@@ -54,6 +54,6 @@ internal static class PinSurvey
             if(!contexts.TryGetValue(key,out var sites))contexts.Add(key,sites=new());
             sites.Add($"{asset} {layer.Id} {x},{y}");
         }
-        Console.WriteLine(JsonSerializer.Serialize(new{pins,unknown,frames},new JsonSerializerOptions{WriteIndented=true}));
+        Console.WriteLine(JsonSerializer.Serialize(new{pins,unknown,frames,assemblies=Assemblies.Check(maps,sheets),geometry=Replay.Check(maps,sheets,frames.Values.SelectMany(f=>f.Values).SelectMany(c=>c).ToHashSet())},new JsonSerializerOptions{WriteIndented=true}));
     }
 }

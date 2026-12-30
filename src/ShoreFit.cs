@@ -22,6 +22,9 @@ internal sealed class ShoreFit
 
     // A crossing with a deck still needs its physical supports on
     // the bank. For open water the same stamp belongs to RiverStone.
+    internal static Contact Abutment(uint ink)=>ink>>24<128 || TownDetails.BridgeRailStone(ink)
+        ?Contact.Water:Contact.Land;
+
     internal static Contact[] Pond(Contact[]? lip,Func<int,uint> bed)
     {
         var ink=lip==null?new Contact[256]:(Contact[])lip.Clone();
@@ -242,7 +245,9 @@ internal sealed class ShoreFit
                 float At(int i)=>i<0?p.Level:z[i];
                 float mean=(At(p.W)+At(p.E)+At(p.N)+At(p.S))*.25f;
                 float old=z[p.I];
-                z[p.I]=Math.Clamp(old+1.72f*(mean-old),p.Level,0);
+                // Never let an opaque rock converge to exactly the wet
+                // plane. The receiver uses that equality to draw waves.
+                z[p.I]=Math.Clamp(old+1.72f*(mean-old),p.Level+.5f,0);
                 change=Math.Max(change,Math.Abs(z[p.I]-old));
             }
             if(change<.0002f)break;

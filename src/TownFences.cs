@@ -95,7 +95,7 @@ internal sealed partial class Builder
             int start=Math.Max(0,(int)Math.Floor(height-far-high));
             int end=Math.Min(height,(int)Math.Ceiling(height-near-low));
             if(end<=start)return;
-            AppendPaintedVolume(FenceWidth,end-start,(x,y)=>ink(x,y+start),(x,y,_)=>
+            AppendPaintedVolume(FenceWidth,end-start,(x,y)=>x is >=6 and <10 && ink(x,y+start),(x,y,_)=>
                 (Math.Clamp(height-y-start-near,low,high),
                  Math.Clamp(height-y-start-far,low,high)),compact:true,origin:end-height);
         }
@@ -106,7 +106,7 @@ internal sealed partial class Builder
         float rise=Math.Min(26,height-2);
         bool Cap(int x,int row)=>x<7 && tiles[row/16] is 740 or 772;
         int depth=AppendPaintedVolume(FenceWidth,height,(x,y)=>!Cap(x,y) && ink(x,y),(x,y,_)=>
-            (Math.Min(rise,height-y),Math.Max(0,rise-y)),compact:true);
+            (rise,rise-2),compact:true);
         for(int tile=0;tile<tiles.Length;tile++)
         {
             if(tiles[tile] is not (740 or 772))continue;

@@ -71,6 +71,14 @@ internal static class TownDetailChecks
         for(int x=0;x<16;x++)
             if(x is >=8 and <12 || x is >=2 and <8 && y<32 && (x != 3 || y != 17))
                 returnArt[y*16+x]=1;
+        var lantern=ModelLights.Lamps(Design.MapBlacksmith).Single();
+        check(lantern.NightOnly && lantern.Position.Y>0 && lantern.Position.Z>33 &&
+            ModelLights.Emits(Design.MapBlacksmith) && ModelLights.SignLight(new(40,245,255)).Z>120 &&
+            ModelLights.SignLight(new(180,205,250))==default,
+            "the smithy lantern clears its housing at night and only bright cyan sign letters emit");
+        check(ShoreFit.Abutment(0xff26aff2)==ShoreFit.Contact.Land &&
+            ShoreFit.Abutment(0xff6c8eab)==ShoreFit.Contact.Water && ShoreFit.Abutment(0)==ShoreFit.Contact.Water,
+            "parapet ends preserve exposed dirt beside each abutment and the water under stone");
         var nativeReturn=Builder.TownFenceReturn(Design.TownRight,64,returnArt,new[]{740,772,866,866});
         check(nativeReturn.NativeContacts &&
             Enumerable.Range(0,returnArt.Length).All(i=>
@@ -111,6 +119,9 @@ internal static class TownDetailChecks
             van.Hit(14,100,out _,out var driver) && driver.X<-.2f &&
             van.Hit(48,100,out _,out var passenger) && passenger.X>.2f,
             "the two hood creases flank a flat center below the tilted glass and level cargo roof");
+        check(new[]{90,94,99}.All(y=>van.Hit(19,y,out var leftFold,out _) &&
+            van.Hit(44,y,out var rightFold,out _) && leftFold>21 && rightFold>21),
+            "delivery van hood folds continue front to back on both sides of the windshield");
         var truck=Build(Design.TownPickup,64,112);
         int bedDepth=truck.RearDepth-58;
         check(truck.Column(32,bedDepth)==15 && truck.Column(7,bedDepth)>20 &&

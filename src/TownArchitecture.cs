@@ -12,7 +12,10 @@ internal sealed partial class Builder
         // The apex is at x56; the silver flue cap occupies x35–45.
         // Its narrower shaft disappears into the rear slope at row 29.
         Gable(0,62,0,3,0,65,4,(0,46),(54,99),(58,99),(128,32));
-        Turn(40.5f,56,3.45f,3.2f,16,(73,1),(101,1));
+        // Seat the flue on a pitched flashing that straddles both
+        // sides of the shaft and penetrates the roof at its high end.
+        Turn(40.5f,56,6,5,16,(74,1),(83,1),(87,.76f),(88,.64f));
+        Turn(40.5f,56,3.45f,3.2f,16,(83,1),(101,1));
         Turn(40.5f,56,5.45f,4,20,(99,.64f),(101,1),(103,1));
     }
 
@@ -173,6 +176,12 @@ internal sealed partial class Builder
         Box(76.25f,79.4f,.5f,38,36,46);
         Box(60,73,27.5f,38.25f,48,77.5f);
         Box(60,73.25f,27.25f,38.25f,77.5f,78.75f);
+        // Bracket, hood, suspended glass and sill on the near side of
+        // the coal bay, centred on the source lamp at (23, 89).
+        Box(22,24,0,5,42,44);
+        Box(19,27,0,4,40,42);
+        Box(20,26,0,3,34,40);
+        Box(19,27,0,4,33,35);
         if(!previewShelf)return;
         Turn(24,5,6,4,14,(0,.8f),(11,1),(19,.9f),(21,1));
         Turn(16,3,4,3,12,(0,.8f),(5,1),(9,.84f));

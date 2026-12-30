@@ -315,7 +315,8 @@ internal sealed class OrbitLight
         foreach(var (light,animated) in emitters)
         {
             if(light.ReplacedLive)target.ReplaceableCount++;
-            target.CaptureFixture(animated?light with {Color=light.Color*pulse}:light);
+            float gain=animated?pulse:light.NightOnly?target.Sky.Night:1;
+            target.CaptureFixture(gain==1?light:light with {Color=light.Color*gain});
         }
     }
     internal void Begin(GpuFrame target,int width,int height,Vector3 eye,Cutout[]? visible=null)
@@ -412,7 +413,7 @@ internal sealed class OrbitLight
                 var point=light.Position;
                 float reach=light.Reach;
                 emitters.Add((new(point,light.Tint,reach,ModelLights.GlowingPost(proxy.Art.Design)?id:int.MinValue,
-                    proxy.Art.Design==Design.MapMarket?id:-1,switched || proxy.Art.Design is Design.FurnitureTubeTV or Design.MapMarket),proxy.Art.Design==Design.PortalFigure));
+                    proxy.Art.Design==Design.MapMarket?id:-1,switched || proxy.Art.Design is Design.FurnitureTubeTV or Design.MapMarket,light.NightOnly),proxy.Art.Design==Design.PortalFigure));
                 for(int y=(int)Floor((point.Y-reach)/64);y<=(int)Floor((point.Y+reach)/64);y++)
                 for(int x=(int)Floor((point.X-reach)/64);x<=(int)Floor((point.X+reach)/64);x++)
                 {
@@ -532,7 +533,7 @@ internal sealed class OrbitLight
             {
                 if(sign>=0 && sign==owner && ModelLights.JojaPanel(p.X-scene.Proxies[sign].Art.X,
                     p.Y-p.Z-scene.Proxies[sign].Art.Y))continue;
-                exposure+=light.Tint*(pulse?power:1)*Point(p,n,owner,light.Position,light.Reach,true,post);
+                exposure+=light.Tint*(pulse?power:light.NightOnly?sky.Night:1)*Point(p,n,owner,light.Position,light.Reach,true,post);
             }
         return exposure;
     }

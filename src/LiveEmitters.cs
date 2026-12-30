@@ -84,7 +84,7 @@ internal sealed partial class LiveObjects
         return sum;
     }
 
-    static V3 LampTint(V3 rgb)=>rgb*(2.9f/MathF.Max(.12f,MathF.Max(rgb.X,MathF.Max(rgb.Y,rgb.Z))));
+    static V3 LampTint(V3 rgb)=>rgb*(4.5f/MathF.Max(.12f,MathF.Max(rgb.X,MathF.Max(rgb.Y,rgb.Z))));
     void Market(Scene scene,double time)
     {
         if(scene!=marketScene)
@@ -105,7 +105,7 @@ internal sealed partial class LiveObjects
                 color+=Emitter.Sample(OrbitArt.Rgb(scene.Frame,i));
                 count++;
             }
-            marketColor=count==0?new(.54f,1.93f,2.9f):LampTint(color/count);
+            marketColor=count==0?new(.76f,3.15f,4.5f):LampTint(color/count);
             panelTime=time;
         }
         if(market<0)return;

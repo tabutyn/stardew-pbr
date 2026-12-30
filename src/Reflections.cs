@@ -103,7 +103,20 @@ internal sealed class Reflections
                     for(int row=first;row<end;row++)Store(row);
                 }
                 else if(WaterSurface.TryMirror(new Vector3(x+.5f,y+.5f+z,z),level,out float row))
-                    Store((int)Floor(row));
+                {
+                    int current=(int)Floor(row);
+                    Store(current);
+                    // Rasterize adjacent samples of the same surface as
+                    // a span. Never join two leaf islands across sky.
+                    if(y>0 && scene.Frame.Owner[i-w]==scene.Frame.Owner[i] &&
+                        !scene.Ground[i-w] && scene.Height[i-w]>level &&
+                        WaterSurface.TryMirror(new Vector3(x+.5f,y-.5f+scene.Height[i-w],scene.Height[i-w]),level,out float other))
+                    {
+                        int previous=(int)Floor(other);
+                        for(int r=Math.Max(y,Math.Min(previous,current)+1);r<Math.Min(h,Math.Max(previous,current));r++)
+                            Store(r);
+                    }
+                }
 
                 void Store(int row)
                 {

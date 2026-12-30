@@ -1,0 +1,78 @@
+using StardewPBR;
+using xTile.Tiles;
+
+// Feed complete installed layer stacks to the same assembler used in play.
+// The JSON contains measurements, never pixels from the game.
+static class Replay
+{
+    internal static IEnumerable<object> Check(SortedDictionary<string,xTile.Map> maps,
+        SortedDictionary<string,Sheet> sheets,HashSet<string> selected)
+    {
+        var sites=selected.GroupBy(s=>s.Split(' ')[0]);
+        foreach(var group in sites)
+        {
+            string name=group.Key;
+            var map=maps[name];
+            if(map.GetLayer("Buildings") is not { } walls || map.GetLayer("Back")==null)continue;
+            int w=walls.LayerWidth,h=walls.LayerHeight;
+            SpriteKey? Wall(int x,int y)=>walls.Tiles[x,y] is { } t?
+                new(ShoreCatalog.Family(t.TileSheet.ImageSource),t.TileIndex):null;
+            var layout=name switch {
+                "Maps/Farm"=>TerrainLayout.Farm,"Maps/Town"=>TerrainLayout.Town,
+                "Maps/Backwoods"=>TerrainLayout.Backwoods,"Maps/Forest"=>TerrainLayout.Forest,
+                _=>TerrainSpriteMap.HasCourses(w,h,Wall)?TerrainLayout.Outdoor:TerrainLayout.Legacy
+            };
+            if(layout==TerrainLayout.Legacy)continue;
+            var cells=group.Select(s=>s.Split(' ')[^1].Split(',')).Select(p=>(int.Parse(p[0]),int.Parse(p[1]))).Distinct().ToArray();
+            foreach(string season in new[]{"spring","summer","fall","winter"})
+            {
+                var b=new TerrainSpriteMap.Builder(w,h,layout);
+                var ids=new Dictionary<TileSheet,int>();
+                foreach(var l in map.Layers)
+                {
+                    if(!l.Id.StartsWith("Back") && !l.Id.StartsWith("Buildings") && !TerrainSpriteMap.Foreground(l.Id))continue;
+                    for(int y=0;y<l.LayerHeight;y++)
+                    for(int x=0;x<l.LayerWidth;x++)
+                    {
+                        if(l.Tiles[x,y] is not { } t)continue;
+                        var sheet=t.TileSheet;
+                        if(!ids.ContainsKey(sheet))ids.Add(sheet,ids.Count);
+                        string family=ShoreCatalog.Family(sheet.ImageSource);
+                        if(family=="outdoorsTileSheet" && sheet.SheetWidth!=25 ||
+                            family=="outdoorsTileSheet2" && sheet.SheetWidth!=16)family=sheet.ImageSource;
+                        int id=t is AnimatedTile a?a.TileFrames[0].TileIndex:t.TileIndex;
+                        if(id<0)continue;
+                        var role=TerrainSprite.Classify(name[5..],family,sheet.SheetWidth,l.Id,x,y,id);
+                        if(!sheets.TryGetValue(sheet.ImageSource.Replace("/spring_","/"+season+"_"),out var art))
+                            sheets.TryGetValue(sheet.ImageSource,out art);
+                        int u=id%sheet.SheetWidth*16,v=id/sheet.SheetWidth*16;
+                        uint Pixel(int i,int j)=>BitConverter.ToUInt32(art!.Bytes,4*((v+j)*art.Width+u+i));
+                        b.Add(x,y,new(family,l.Id,id,role),ids[sheet],t is AnimatedTile,
+                            art!=null && u+16<=art.Width && v+16<=art.Height?Pixel:null);
+                    }
+                }
+                var g=b.Finish().Landscape!;
+                int samples=0,structures=0;
+                var details=new List<string>();
+                foreach(var (x,y) in cells)
+                {
+                    var p=g.At(x,y);
+                    if(p.Asset==null){if(season=="spring" && g.Approach(x,y) is {Length:256} a)details.Add($"{x},{y} shelf {p.Z} {a[144].A}");continue;}
+                    structures++;
+                    float lo=float.MaxValue,hi=float.MinValue;
+                    for(int j=0;j<256;j++)
+                    {
+                        var part=g.Layers(x,y)?.At(j);
+                        var c=part?.Mesh.Cell(j%16,j/16)??p.Cell(j%16,j/16);
+                        float z=part is { } q?q.Z+(q.Layer.Tile.Barrier?p.Infill:0):p.Mount;
+                        if(!float.IsFinite(z+c.A+c.B+c.C+c.D))throw new InvalidDataException($"{name} {x},{y} invalid cell");
+                        samples++;
+                        lo=Math.Min(lo,z+c.A);hi=Math.Max(hi,z+c.A);
+                    }
+                    if(season=="spring")details.Add($"{x},{y} {p.Asset.Key.Id} {p.Mount:F1} [{lo:F1},{hi:F1}] "+string.Join(" ",new[]{(-1,0),(1,0),(0,-1),(0,1)}.Select(d=>g.At(x+d.Item1,y+d.Item2)).Select(a=>$"{a.Asset?.Key.Id}@{a.Mount:F1}")));
+                }
+                yield return new{name,season,tiles=cells.Length,structures,samples,details};
+            }
+        }
+    }
+}

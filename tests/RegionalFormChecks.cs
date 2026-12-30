@@ -7,6 +7,36 @@ internal static class RegionalFormChecks
 
     internal static void Run(Action<bool,string> check)
     {
+        var porch=Build(Design.MapCarpenter,160,192);
+        check(porch.Hit(82,188,out float sill,out _) && sill>=1 &&
+            porch.Hit(104,167,out var jamb,out _) && jamb>sill+8,
+            "the carpenter porch has a low step before the recessed entrance on the native canvas");
+        var cart=Build(Design.MapRailCart,16,32);
+        var meter=Build(Design.MapFareMeter,16,32);
+        check(cart.Hit(8,6,out float rim,out _) && cart.Hit(8,10,out var bed,out _) && rim>bed &&
+            cart.Hit(4,29,out var wheel,out _) && wheel<5 && !cart.Hit(8,31,out _,out _) &&
+            meter.Hit(8,6,out var slot,out _) && slot>=18 && meter.Hit(8,30,out var baseZ,out _) && baseZ<3,
+            "paired outdoor fixtures have a recessed cart, distinct wheels and an upright fare meter");
+        var curtain=BoulderRelief.Match("Mountain","loosesprites/cursors",640,2176,64,80);
+        var gate=new SpriteProfiles(64,80);
+        var proxy=Proxy.Build(new[]{new Sprite(Kind.Rock,0,0,64,80)});
+        var block=gate.Shape(0,0,0,64,80,curtain)!;
+        for(int y=0;y<80;y++)for(int x=5;x<59;x++)block.Set(x,y,160);
+        gate.Fit(proxy,false);
+        check(curtain==Boulder.RailClosure && proxy[0].Mesh!.Hit(25,10,out var hi,out _) &&
+            proxy[0].Mesh!.Hit(25,48,out var lo,out _) && Math.Abs(hi-lo-38)<.02f &&
+            !proxy[0].Mesh!.Hit(3,48,out _,out _) &&
+            BoulderRelief.Match("Farm","loosesprites/cursors",640,2176,64,80)==Boulder.None,
+            "only an actually drawn Mountain closure stands vertically over the flight");
+        check(MapTree.FromTile(7,50,106)==MapTree.FromTile(157,50,112) &&
+            MapTree.FromTile(7,50,106) is {Width:4,Rows:7} &&
+            MapTree.FromTile(168,10,2)!=MapTree.FromTile(158,10,1),
+            "map-edge tree crowns keep their own roots above water and independent adjacent plantings");
+        var diagonal=SpriteTile.CroppedDiagonal();
+        check(Enumerable.Range(0,16).All(u=>Math.Abs(diagonal.Cell(u,15).D-
+            SpriteTile.Get(new("outdoorsTileSheet",514)).Cell(u,0).A)<.01f) &&
+            diagonal.Cell(0,0).A+12<diagonal.Cell(15,0).B,
+            "a clipped diagonal begins on the oblique socket and meets the full lower course");
         var tower=Build(Design.MapWizardTower,64,190);
         check(tower.Hit(32,27,out _,out _) && !tower.Hit(10,40,out _,out _) &&
               tower.Faces.Any(f=>f.Normal.X>.60f && f.Normal.Y>.3f) &&

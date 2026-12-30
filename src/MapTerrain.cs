@@ -595,7 +595,8 @@ internal static class MapTerrain
             tiles[localY*columns+localX]=new(water||deck,deck,surfaceZ,
                 waterZ,material,foot,stair,walkable,outdoor?Side(top!.TileIndex):0,taper,rim,arch,
                 tentOpening && walkable || mineOpening || islandCavern && dry && walkable && IslandCavern.Mouth(x,y),desertToe,desertGrade,desertRim,desertNorth,hiddenCheek,
-                BusStopBluff:busBluffs && dry && BusStopBluffs.Covers(x,y),
+                BusStopBluff:busBluffs && dry && BusStopBluffs.Covers(x,y) &&
+                    !(sprites?.Landscape?.At(x,y).Asset is {Kind:ReliefKind.SouthHigh or ReliefKind.WestHigh or ReliefKind.EastHigh}),
                 EastApron:eastApron && dry && IslandApron.Covers(x,y),
                 DesertSouth:desertSouth,DesertMesa:desertMesa,TreehouseTread:treehouseTread,OrbitBackdrop:orbitBackdrop && !treehouseWall,
                 TreehouseLong:longStair && treehouseTread,TreehouseWall:treehouseWall,GorgeBed:gorgeBed,QuarryLanding:quarryLanding,WestGorgeLanding:westLanding,

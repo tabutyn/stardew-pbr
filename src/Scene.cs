@@ -53,6 +53,7 @@ internal sealed class Cutout
     public int AnchorY {get;set;}
     internal int ProxyOwner {get;set;}=-1;
     internal bool TerrainRoot {get;set;}
+    internal bool RootFrame {get;init;}
     internal bool CompleteArt {get;init;}
     internal bool OrchardFruit;
     internal GroundAccent Accent;
@@ -513,6 +514,9 @@ internal sealed class Scene
     internal float ActorSupport(Cutout actor)
     {
         var (x,y)=actor.SupportAnchor??(actor.AnchorX,actor.AnchorY);
+        if(Terrain!=null && (actor.Prop?.Kind is Kind.Tree or Kind.FruitTree or Kind.Seedling ||
+            actor.TerrainRoot && actor.RailArt==null && actor.Accent==GroundAccent.None && actor.Height>=32))
+            (x,y)=Terrain.PlantedFoot(x,y);
         if(actor.Prop?.Design==Design.CrabPot && Terrain?.Tile(x,y-1) is {Water:true})
             return Terrain.WaterLevel(x,y-1);
         return actor.IsFarmer || actor.IsHeldTool || actor.IsCarried?FootSupport(x,y):Terrain?.Support(x,y)??0;
@@ -862,11 +866,12 @@ internal sealed class Scene
                     Art=p.Art with {Level=surveyed?0:frame.Sprites[id].Level,
                         // A partial crown can have a very different center
                         // from the tree tile, even on the low side of a cliff.
-                        FurnitureFoot=(panel.AnchorX,panel.AnchorY)}};
+                        FurnitureFoot=surveyed && p.Art.Kind is Kind.Tree or Kind.Canopy or Kind.FruitTree or Kind.Seedling
+                            ?Terrain.PlantedFoot(panel.AnchorX,panel.AnchorY):(panel.AnchorX,panel.AnchorY)}};
             }
         }
         porches=Proxies.Where(p=>p.Mesh!=null &&
-            p.Art.Design is Design.House or Design.Cottage or Design.Manor or Design.Cabin or Design.Lodge).ToArray();
+            p.Art.Design is Design.House or Design.Cottage or Design.Manor or Design.Cabin or Design.Lodge or Design.MapCarpenter).ToArray();
         if(Terrain!=null && frame.Trees!=null)
             foreach(var tree in frame.Trees)
             {

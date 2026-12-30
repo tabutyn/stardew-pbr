@@ -24,7 +24,7 @@ foreach(var file in Directory.EnumerateFiles(Path.Combine(root,"Maps"),"*.xnb",S
 
 if(survey)
 {
-    PinSurvey.Run(args[2],maps);
+    PinSurvey.Run(args[2],maps,sheets);
     return 0;
 }
 

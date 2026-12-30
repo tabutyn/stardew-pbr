@@ -272,7 +272,7 @@ internal sealed partial class Capture
                 back is {TileSheet:{SheetWidth:25} riverSheet,TileIndex:>=1227 and <=1324} &&
                 ShoreCatalog.Family(riverSheet.ImageSource).Equals("outdoorsTileSheet",StringComparison.OrdinalIgnoreCase) &&
                 (above==null || ShoreCatalog.Family(above.TileSheet.ImageSource).Equals("Shadows",StringComparison.OrdinalIgnoreCase));
-            if(edges==0 && !openRiver && rock==null && pad==null && !belowCliff &&
+            if(edges==0 && !openRiver && !(TownBanks && above?.TileIndex is 940 or 949) && rock==null && pad==null && !belowCliff &&
                 (!(shoreReview || islandFarmLayout) || above==null))return;
             // Uncatalogued water uses the same shared edges without
             // guessing which of its decorations represents the bank.
@@ -283,6 +283,13 @@ internal sealed partial class Capture
                 (above==null || SeaInk(above,true));
             var cap=sprite?.Family=="beach" && front!=null && x<front.LayerWidth && y<front.LayerHeight
                 ?Sprite(front.Tiles[x,y]):null;
+            // A mitred parapet stamp contains shore, air and stone.
+            // Keep its soil on the approach even over a fully wet Back.
+            if(TownBanks && above is {TileSheet:{SheetWidth:32} town,TileIndex:940 or 949} rail &&
+                TownUpgradeArt.Sheet(town.ImageSource) &&
+                TownDetails.BridgeDeckTile(x,y+1,(u,v)=>TownFrame(floor,u,v),
+                    (u,v)=>TownFrame(upper,u,v),(u,v)=>TownFrame(front,u,v)))
+                cap=new(read(Game1.content.Load<Texture2D>(town.ImageSource)),32,rail.TileIndex,"town");
             ShoreArt? deck=null;
             if(meadowCrossing && (inside?t.MeadowBridge:x==25 && y==20) && above is { } board)
             {
@@ -366,7 +373,8 @@ internal sealed partial class Capture
                 int p=(top+v)*art.Source.Width+left+u;
                 var c=pixels[p];
                 if(c.A==255 && art.Source.Shore?[p] is {A:255} spring)c=spring;
-                ink[v*16+u]=ShoreFit.Classify(art.Family,c.PackedValue,ground);
+                ink[v*16+u]=art.Family=="town"?ShoreFit.Abutment(c.PackedValue):
+                    ShoreFit.Classify(art.Family,c.PackedValue,ground);
             }
             return stamps[art]=ink;
         }
@@ -420,9 +428,9 @@ internal sealed partial class Capture
                     }
                 }
             }
-            if(ink!=null && Read(cell.Cap) is { } cap)
+            if(Read(cell.Cap) is { } cap)
             {
-                ink=(ShoreFit.Contact[])ink.Clone();
+                ink=(ShoreFit.Contact[])(ink??lake).Clone();
                 for(int j=0;j<256;j++)
                     if(cap[j]!=ShoreFit.Contact.Water)ink[j]=cap[j];
             }

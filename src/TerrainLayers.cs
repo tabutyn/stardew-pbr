@@ -21,6 +21,17 @@ internal sealed partial class TerrainSpriteMap
         return null;
     }
 
+    internal bool ClearMarker(int x,int y,SpriteKey key)
+    {
+        for(int k=Head(x,y);k!=0;k=entries[k-1].Below)
+        {
+            var n=entries[k-1];
+            if(n.Sprite.Id!=key.Id || n.Sprite.Family!=key.Family)continue;
+            if(n.Ink==null || n.Ink.Any(color=>color>>24>=128))return false;
+        }
+        return true;
+    }
+
     internal IEnumerable<SpriteLayer> TerrainStack(int x,int y,TerrainSprite? structure)
     {
         bool reached=structure==null;
