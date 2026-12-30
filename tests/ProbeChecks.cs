@@ -190,6 +190,44 @@ internal static class ProbeChecks
         var clean=FieldImage(false);
         var cast=FieldImage(true);
         check(clean.SequenceEqual(cast),"low torches leave a smooth unbroken pool of light on level ground");
+        // The ray from a distant wall socket crosses the same receiver
+        // for the entire pose sequence. Let the probe chart settle first.
+        var source=light.Fixtures[0];
+        light.Fixtures[0]=new(new(112,90,15),new(2.2f),136);
+        var plate=new MeshBuilder();
+        plate.Quad(new(160,80,0),new(160,100,0),new(160,100,18),new(160,80,18));
+        var jelly=new ModelInstance(plate.Finish(),default);
+        const int sample=90*w+178;
+        var full=FieldImage(true)[sample];
+        int Channel(uint c,int k)=>(int)((c>>(8*k))&255);
+        uint Through(Vector3 pass)
+        {
+            light.Moving=new[]{jelly with {Transmission=pass}};
+            return FieldImage(true)[sample];
+        }
+        var opaque=Through(default);
+        bool tinted=true;
+        for(int channel=0;channel<3;channel++)
+        {
+            var pixel=Through(SlimeLight.Transmission((byte)(channel==0?240:10),
+                (byte)(channel==1?240:10),(byte)(channel==2?240:10)));
+            int dominant=Channel(pixel,channel);
+            tinted&=dominant>3*Channel(pixel,(channel+1)%3) && dominant>3*Channel(pixel,(channel+2)%3) &&
+                dominant<Channel(full,channel);
+        }
+        check(tinted && Channel(opaque,0)==0 && Channel(full,0)>12,
+            "red, green and blue slime poses transmit only tinted lamp light after the distant probes settle");
+        light.Moving=new[]{jelly with {Transmission=new(.7f,.1f,.1f)},jelly with {Offset=new(5,0,0)}};
+        check(Channel(FieldImage(true)[sample],0)==0,"an opaque caster behind a slime still blocks its transmitted light");
+        var stone=PropShape.Make(Kind.Rock,PropChecks.Pixels(),false)!.Place(152,80);
+        light.Moving=field.World.Instances(new[]{stone});
+        var blocked=FieldImage(true);
+        light.Moving=Array.Empty<ModelInstance>();
+        var uncovered=FieldImage(true);
+        check(Enumerable.Range(0,w*h).Count(i=>i%w>=168 && Channel(blocked[i],0)+10<Channel(uncovered[i],0))>12 &&
+            uncovered[sample]==full,"a breakable rock shadows the far floor and mining it clears that shadow");
+        light.Fixtures[0]=source;
+        FieldImage(true);
         land.Quad(new(177,80,0),new(177,100,0),new(177,100,12),new(177,80,12));
         light.Landscape=new[]{new ModelInstance(land.Finish(),default)};
         var fence=FieldImage(true);

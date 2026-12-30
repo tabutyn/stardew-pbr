@@ -41,6 +41,7 @@ internal sealed class FixtureTiles
                     int p=(y-Top)*Width+x-Left;
                     if(count){counts[p]++;continue;}
                     int index=counts[p]++;
+                    if(actors[i]>=0 && e.Reach>0)Pixels[p].Z=1;
                     Pixels[index]=new(e.Point,e.Reach);
                     Pixels[index+1]=new(e.Color,e.Sign);
                     Pixels[index+2]=new(land[i],actors[i],weights[i],0);
@@ -193,8 +194,8 @@ internal sealed unsafe partial class ShadowDevice
         posedLights.Clear();winners.Clear();occupiedCells.Clear();
         Array.Fill(actorSlots,-1,0,n);Array.Clear(scores,0,n);Array.Clear(fades,0,n);
         if(!data.Shadows || n==0 || data.Moving.Length==0){shadowFades.Clear();return;}
-        Span<int> top=stackalloc int[3];
-        Span<float> best=stackalloc float[3];
+        Span<int> top=stackalloc int[data.Sky.Underground?DynamicSlots:3];
+        Span<float> best=stackalloc float[top.Length];
         foreach(var body in data.Moving)
         {
             var middle=body.Offset+(body.Model.Min+body.Model.Max)*.5f;
@@ -209,13 +210,13 @@ internal sealed unsafe partial class ShadowDevice
                 if(fall<=0)continue;
                 float score=Vector3.Dot(e.Color,new(.21f,.72f,.07f))*fall*fall/(1+d/2050);
                 if(shadowFades.GetValueOrDefault(Key(e))>.5f)score*=1.1f;
-                if(score<=best[2])continue;
+                if(score<=best[^1])continue;
                 if(data.World is { } scene && OrbitLight.LandscapeBlocks(scene,middle,e.Point-middle,body.Owner,e.Exclude))
                     continue;
-                for(int j=0,k=i;j<3;j++)
+                for(int j=0,k=i;j<top.Length;j++)
                     if(score>best[j]){(score,best[j])=(best[j],score);(k,top[j])=(top[j],k);}
             }
-            for(int j=0;j<3;j++)
+            for(int j=0;j<top.Length;j++)
                 if(top[j]>=0)scores[top[j]]=Max(scores[top[j]],best[j]);
         }
         for(int i=0;i<n;i++)
@@ -257,7 +258,7 @@ internal sealed unsafe partial class ShadowDevice
 
     void UploadTiles(GpuFrame data)
     {
-        Unit(8);bindTexture(Texture,fixturePose.Depth.Id);
+        Unit(8);bindTexture(Texture,fixturePose.Samples.Id);
         Unit(7);
         if(!ChangedTable(data.Fixtures)){bindTexture(Texture,listMap.Id);return;}
         tiles.Pack(data.Fixtures,landSlots,actorSlots,fades);

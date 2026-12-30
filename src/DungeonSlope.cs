@@ -1,3 +1,5 @@
+using System.Numerics;
+
 namespace StardewPBR;
 
 internal sealed partial class Terrain
@@ -41,6 +43,58 @@ internal sealed partial class Terrain
             return MineLobbyArt.Rise(near,.88f);
         }
         StoneSurface(frame,Corner);
+    }
+
+    // Painted height is foreshortened on side and foreground walls. The
+    // visible shell ends at the last stone pixel. Continue that exact edge
+    // vertically to the common ceiling, leaving every floor contact intact.
+    internal readonly record struct CaveReturn(Vector3 A,Vector3 B,Vector3 Normal);
+    internal readonly List<CaveReturn> CaveReturns=new();
+
+    // Smooth the hidden end of each connected contour. Neighbours are
+    // linked by shared endpoints, so narrow passages cannot get bridged
+    // across the floor. The lower mesh seam stays pixel-registered.
+    internal IEnumerable<(Vector3 A,Vector3 B,Vector3 C,Vector3 D,Vector3 N)> CaveWalls()
+    {
+        if(CaveReturns.Count==0)yield break;
+        var index=new Dictionary<Vector3,int>();
+        foreach(var e in CaveReturns)
+        {
+            index.TryAdd(e.A,index.Count);
+            index.TryAdd(e.B,index.Count);
+        }
+        var neighbors=new int[index.Count];
+        var positions=new Vector3[index.Count];
+        var next=new Vector3[index.Count];
+        var edges=new (int A,int B)[CaveReturns.Count];
+        foreach(var (v,i) in index)positions[i]=v with {Z=MineLobbyArt.WallTop};
+        for(int j=0;j<edges.Length;j++)
+        {
+            var e=CaveReturns[j];
+            int a=index[e.A],b=index[e.B];
+            edges[j]=(a,b);
+            neighbors[a]++;neighbors[b]++;
+        }
+        for(int k=0;k<8;k++)
+        {
+            Array.Clear(next);
+            foreach(var (a,b) in edges){next[a]+=positions[b];next[b]+=positions[a];}
+            for(int i=0;i<positions.Length;i++)
+                next[i]=neighbors[i]==2?positions[i]*.5f+next[i]*.25f:positions[i];
+            (positions,next)=(next,positions);
+        }
+        Vector3 Top(Vector3 v,int i)=>Vector3.Lerp(v with {Z=MineLobbyArt.WallTop},positions[i],
+            Math.Clamp((MineLobbyArt.WallTop-v.Z)/6,0,1));
+        for(int j=0;j<edges.Length;j++)
+        {
+            var e=CaveReturns[j];
+            var (a,b)=edges[j];
+            var c=Top(e.B,b);
+            var d=Top(e.A,a);
+            var n=new Vector3(d.Y-c.Y,c.X-d.X,0);
+            if(n.LengthSquared()<1e-6f || Vector3.Dot(n,e.Normal)<0)n=e.Normal;
+            yield return (e.A,e.B,c,d,Vector3.Normalize(n));
+        }
     }
 
     // Displace shared vertices along the original camera rays. A broad lobe
@@ -93,7 +147,21 @@ internal sealed partial class Terrain
             // Keep the fine lit facets inside the broader rounded form.
             float luma=tone/(1020f*Math.Max(1,samples));
             float lift=luma>.87f?0:Math.Min(1,luma*1.8f);
-            z[j]=foundation+Math.Clamp(rock+lift,-1.7f,3.2f)*Math.Clamp(Math.Min(baseZ,44-baseZ)/4,0,1);
+            z[j]=foundation+Math.Clamp(rock+lift,-1.7f,3.2f)*Math.Clamp(Math.Min(baseZ,MineLobbyArt.WallTop-baseZ)/4,0,1);
+        }
+        // A wall fixture needs a recess behind its full physical depth.
+        // Lowering along a projection ray also moves the wall north.
+        foreach(var art in frame.Sprites)
+        {
+            if(!DungeonArt.Model(art.Design))continue;
+            int toe=art.Y+art.Height;
+            int rear=toe-Designs.Depth(art.Design,art.Width,art.Height,art.Depth);
+            for(int v=Math.Max(art.Y,0);v<=Math.Min(h,toe);v++)
+            for(int u=Math.Max(0,art.X);u<=Math.Min(w,art.X+art.Width);u++)
+            {
+                int j=v*stride+u;
+                z[j]=Math.Min(z[j],Math.Max(0,rear-v));
+            }
         }
         // Bound both directions after composing the two relief scales.
         for(int j=stride;j<z.Length;j++)z[j]=Math.Min(z[j],z[j-stride]+.98f);
@@ -102,12 +170,28 @@ internal sealed partial class Terrain
         for(int x=0;x<w;x++)
         {
             int i=y*w+x;
-            if(paint[i]!=MineLobbyArt.Rock)continue;
-            int j=y*stride+x;
-            var grade=new BankCell(z[j],z[j+1],z[j+stride+1],z[j+stride]);
-            gradedCourses[i]=grade;
-            face[i]=16;
-            elevation[i]=(short)MathF.Floor(grade.Center);
+            if(paint[i]==MineLobbyArt.Rock)
+            {
+                int j=y*stride+x;
+                var grade=new BankCell(z[j],z[j+1],z[j+stride+1],z[j+stride]);
+                gradedCourses[i]=grade;
+                face[i]=16;
+                elevation[i]=(short)MathF.Floor(grade.Center);
+            }
+            // South-facing lips can be completely hidden by perspective.
+            // A direct floor-to-matte boundary still needs the entire wall.
+            else if(!DungeonWallField || paint[i]!=MineLobbyArt.Floor)continue;
+            if(y>0 && OrbitBackdropAt(x,y-1))Rim(x,y,x+1,y,Vector3.UnitY);
+            if(y+1<h && OrbitBackdropAt(x,y+1))Rim(x+1,y+1,x,y+1,-Vector3.UnitY);
+            if(x>0 && OrbitBackdropAt(x-1,y))Rim(x,y+1,x,y,Vector3.UnitX);
+            if(x+1<w && OrbitBackdropAt(x+1,y))Rim(x+1,y,x+1,y+1,-Vector3.UnitX);
+
+            void Rim(int ax,int ay,int bx,int by,Vector3 inward)
+            {
+                float a=z[ay*stride+ax],b=z[by*stride+bx];
+                if(Math.Min(a,b)>=MineLobbyArt.WallTop)return;
+                CaveReturns.Add(new(new(ax,ay+a,a),new(bx,by+b,b),inward));
+            }
         }
     }
 }

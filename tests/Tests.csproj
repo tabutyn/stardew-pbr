@@ -158,6 +158,7 @@
     <Compile Include="../src/AquariumOrbit.cs" />
     <Compile Include="../src/ShippingLid.cs" />
     <Compile Include="../src/MineLobbyArt.cs" />
+    <Compile Include="../src/MineShaftMouth.cs" />
     <Compile Include="../src/DungeonArt.cs" />
     <Compile Include="../src/VolcanoArt.cs" />
     <Compile Include="../src/DungeonSlope.cs" />
