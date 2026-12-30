@@ -812,6 +812,12 @@ internal static class CliffLibraryChecks
         check(Terrain.PathLanding(558,0,0,Boards) && Terrain.PathLanding(630,0,0,(u,v)=>u==0?Boards(u,v):-1) &&
             !Terrain.PathLanding(630,0,0,(u,v)=>u+v==1?Boards(u,v):-1) && !Terrain.PathLanding(1246,0,0,Boards),
             "end boards pin dry landings in both orientations and leave water and stray boards alone");
+        int Exit(int x,int y)=>(x,y) switch {(-1,0)=>782,(-2,0)=>781,(0,-1)=>885,(0,-2)=>834,_=>-1};
+        check(new[]{654,682,630,607,705}.All(back=>
+            Terrain.PathLanding(back,0,-1,Boards) && Terrain.PathLanding(back,-1,0,Boards) &&
+            Terrain.PathLanding(back,1,0,Exit) && Terrain.PathLanding(back,0,1,Exit)) &&
+            !Terrain.PathLanding(654,2,1,Boards) && !Terrain.PathLanding(654,0,2,Exit) &&
+            !Terrain.PathLanding(-1,0,0,Exit),"plank shoulders follow the span in four directions without claiming the channel");
         var world=new WorldGeometry{Fall=fall};
         var tiles=Enumerable.Range(0,w*h/256).Select(i=>new TileInfo(i/(w/16)>=5)).ToArray();
         var owners=Enumerable.Range(0,w*h).Select(i=>i/w>=80?1:0).ToArray();

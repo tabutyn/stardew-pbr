@@ -11,7 +11,7 @@ internal sealed partial class SpriteLandscape
         // A clipped course can stack in either direction from the known
         // landing. Preserve the fractional socket shift in both Y and Z.
         internal float Infill {get;init;}=0;
-        internal bool FlightEnd {get;init;}=false;
+        internal SpriteTile.Piece? FittedFace {get;init;}=null;
         internal float Mount=>Z+Infill;
         internal SpriteTile.Piece? West {get;init;}=null;
         internal SpriteTile.Piece? East {get;init;}=null;
@@ -19,6 +19,7 @@ internal sealed partial class SpriteLandscape
         internal CliffBoundary? Return {get;init;}=null;
         internal Terrain.BankCell Cell(int u,int v)
         {
+            if(FittedFace!=null)return FittedFace.Cell(u,v);
             if(Transition!=null)return Transition.Cell(u,v);
             if(West!=null && u<SpriteTile.Inset)return West.Cell(u,v);
             if(East!=null && u>=16-SpriteTile.Inset)return East.Cell(u,v);
@@ -304,6 +305,18 @@ internal sealed partial class SpriteLandscape
         LockStairSides(stairs);
         StackInfill(stacks);
         FitFlightEnds(stacks);
+        FitRepeatedFaces();
+        for(int i=0;i<grid.Length-Width;i++)
+        {
+            var top=grid[i];var below=grid[i+Width];
+            if(i%Width==0 || grid[i-1].Asset?.Key is not {Family:"outdoorsTileSheet",Id:464} ||
+                top.Asset?.Key is not {Family:"outdoorsTileSheet",Id:440} ||
+                below.Asset?.Key is not {Family:"outdoorsTileSheet",Id:465} ||
+                top.Mount!=below.Mount || top.Transition!=null || below.Transition!=null ||
+                top.FittedFace!=null || below.FittedFace!=null)continue;
+            grid[i]=top with {Asset=top.Asset.LongDiagonal()};
+            grid[i+Width]=below with {Asset=below.Asset.LongDiagonal()};
+        }
         TieTaperHeads(stacks,region);
         if(map.Layout==TerrainLayout.Backwoods)FitTrailEntrance();
         if(seaBelowField)SeatForestReturns();
@@ -404,8 +417,17 @@ internal sealed partial class SpriteLandscape
             }
             foreach(var (x,y) in pins)
                 if(Open(x,y-1)){Visit(x,y,0);Visit(x+1,y,0);}
-            // One tile of flat backing, then six tiles of easing. A
-            // one-storey descent remains below one unit per projected row.
+            // A graded side can end a row before the main face. Its
+            // cap is a high contact too, but the open ground on the
+            // other side of a rear turn must keep its own grade.
+            foreach(var (x,y) in pins)
+            for(int dx=-1;dx<=1;dx+=2)
+            {
+                if(y<2 || (uint)(x+2*dx)>=Width || !Open(x,y-2) ||
+                    At(x+dx,y-1).Asset?.Kind!=ReliefKind.Cap ||
+                    !Grade(x+2*dx,y-2,out _))continue;
+                Visit(x,y-1,0);Visit(x+1,y-1,0);
+            }
             const int length=7;
             while(queue.TryDequeue(out int p))
             {
@@ -444,24 +466,10 @@ internal sealed partial class SpriteLandscape
                 toes.Add(y*stride+x);toes.Add(y*stride+x+1);
             }
             // Propagate the same maximum grade from fixed low contacts.
-            foreach(int p in fixedRails){distance[p]=length;queue.Enqueue(p);}
-            while(queue.TryDequeue(out int p))
-            {
-                int next=distance[p]-1;
-                int x=p%stride,y=p/stride;
-                for(int j=y-1;j<=y;j++)
-                for(int i=x-1;i<=x;i++)
-                {
-                    if(!Open(i,j))continue;
-                    for(int k=0;k<4;k++)
-                    {
-                        int adjacent=(j+k/2)*stride+i+k%2;
-                        if(distance.GetValueOrDefault(adjacent,length)>=next)continue;
-                        distance[adjacent]=next;
-                        queue.Enqueue(adjacent);
-                    }
-                }
-            }
+            // These are low constraints, just like toes. Propagating a
+            // second full shoulder from the side would lower the front
+            // even where four tiles already suffice to recover the rise.
+            toes.UnionWith(fixedRails);
             var limit=new Dictionary<int,int>();
             foreach(int p in toes){limit[p]=0;queue.Enqueue(p);}
             while(queue.TryDequeue(out int p))

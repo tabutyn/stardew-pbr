@@ -68,6 +68,26 @@ internal sealed partial class MapBuildings
         if(walls==null)return;
         var layers=new[]{walls,map.GetLayer("Buildings2"),map.GetLayer("Front"),map.GetLayer("AlwaysFront")}
             .OfType<MapLayer>().ToArray();
+        if(siteName=="Mountain" && map.GetLayer("Front") is { } facade)
+        {
+            for(int y=1;y<walls.LayerHeight;y++)
+            for(int x=0;x<walls.LayerWidth;x++)
+            {
+                if(walls.Tiles[x,y] is not { TileSheet:{SheetWidth:25} atlas, TileIndex:435 or 921 or 264 } part ||
+                    !atlas.ImageSource.EndsWith("outdoorsTileSheet",StringComparison.OrdinalIgnoreCase))continue;
+                if(part.TileIndex==435 && Matches(facade,atlas,410,x,y-1))
+                    RegisterPart(new(Design.MapTrailPost,x*16,(y-1)*16,(x+1)*16,(y+1)*16),
+                        layers,atlas,(_,row,id)=>id==410+25*row);
+                if(part.TileIndex==921 && y>=2 && Matches(facade,atlas,871,x,y-2) && Matches(facade,atlas,896,x,y-1))
+                    RegisterPart(new(Design.MapPorchTable,x*16,(y-2)*16,(x+1)*16,(y+1)*16),
+                        layers,atlas,(_,row,id)=>id==871+25*row);
+                if(part.TileIndex==264 && y>=5 && x+2<walls.LayerWidth && Matches(walls,atlas,266,x+2,y) &&
+                    Matches(facade,atlas,165,x+1,y-5) && Matches(facade,atlas,240,x+1,y-1))
+                    RegisterPart(new(Design.MapCampTent,x*16,(y-5)*16,(x+3)*16,(y+1)*16),
+                        layers,atlas,(col,row,id)=>id==164+col+25*(row<3?row:row-1) ||
+                            row==2 && col==1 && id==190);
+            }
+        }
         if(standardFarm || siteName=="Forest")
         {
             // Pair each prop before placement. Neither the top alone
@@ -1806,7 +1826,7 @@ internal sealed partial class MapBuildings
         bool theater=TheaterArt.Model(site.Design);
         bool authored=TownStreet.Fixture(site.Design) || site.Design is Design.MapFarmStatue or Design.MapFarmStump or Design.MapFarmFlowers or Design.MapTrailBox || MineLobbyArt.Model(site.Design) || SewerArt.Model(site.Design) || BeachPierArt.Model(site.Design) || TunnelArt.Model(site.Design) || SummitArt.Model(site.Design) || DungeonArt.Model(site.Design) || GuildArt.Model(site.Design) || FieldOfficeArt.Model(site.Design) || RailStationArt.Model(site.Design) || MuseumArt.Model(site.Design) || AnimalRoomArt.Model(site.Design) || TradesRoomArt.Model(site.Design) || (GlassRoomArt.Model(site.Design) || HutchHardware.Model(site.Design)) || ScienceRoomArt.Model(site.Design) || MazeArt.Model(site.Design) || site.Design==Design.MapSummitGateRock;
         authored|=FarmKitchen.Model(site.Design) || WizardRoomArt.Boundary(site.Design) || ManorRoomArt.Model(site.Design) ||
-            site.Design==Design.MapCarpenterGarage;
+            site.Design is Design.MapCarpenterGarage or Design.MapCampTent or Design.MapTrailPost or Design.MapPorchTable;
         bool fixedBounds=authored || (site.Design is Design.TownPost or Design.TownRight or Design.TownLeft) ||
             SaloonArt.Fixture(site.Design) || ShopRoomArt.Fixture(site.Design) ||
             ShopRoomArt.ClinicFixture(site.Design) || gorge || tent || theater || swamp || festival || landmark || site.Design is Design.MapCalderaForge or Design.MapIslandTreehouse;

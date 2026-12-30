@@ -56,7 +56,8 @@ internal static class SpriteSkin
             bool swamp=SwampArt.Model(sprite.Design);
             bool theater=TheaterArt.Model(sprite.Design);
             bool ranch=RanchArt.Model(sprite.Design);
-            bool farmFixture=sprite.Design is Design.MapFarmStatue or Design.MapFarmStump or Design.MapFarmFlowers or Design.MapTrailBox;
+            bool farmFixture=sprite.Design is Design.MapFarmStatue or Design.MapFarmStump or Design.MapFarmFlowers or Design.MapTrailBox or
+                Design.MapCampTent or Design.MapTrailPost or Design.MapPorchTable;
             bool street=sprite.Kind==Kind.House && TownStreet.Building(sprite.Design);
             bool streetFixture=TownStreet.Fixture(sprite.Design);
             int limit=TownDetails.Return(sprite.Design)?512:street?256:measured?160:saloon || stableInterior || maze || trades || greenhouse || workshop || wizard?400:GuildArt.Side(sprite.Design) || station || MuseumArt.Wall(sprite.Design) || ShopRoomArt.Rear(sprite.Design) || sprite.Design==Design.MapCenterRear?320:upgrade || fishShop?224:festival || ranch || field || museum?160:wreck || MarketArt.IsBoat(sprite.Design)?320:sprite.Kind==Kind.Transport || theater?256:cabin?160:128;

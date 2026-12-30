@@ -909,6 +909,7 @@ internal sealed partial class Capture
     readonly int[] owner;
     readonly List<Kind> kinds=new(){Kind.Ground};
     readonly uint[] underlay;
+    HashSet<int>? fenceShade;
     readonly WaterSurface.Bed[]? bed;
     readonly Dictionary<(Kind,int,int),int> parts=new();
     readonly Dictionary<int,(int Base,int Depth)> anchors=new();
@@ -1738,7 +1739,8 @@ internal sealed partial class Capture
                 Design.MapTheaterSign or Design.MapTrafficCone=>Kind.Prop,
                 Design.MapMineCart=>Kind.Transport,
                 _ when MineLobbyArt.Model(siteModel.Design) || DungeonArt.Model(siteModel.Design)=>Kind.Prop,
-                Design.MapSummitGateRock or Design.MapFarmStatue or Design.MapFarmStump or Design.MapFarmFlowers or Design.MapTrailBox=>Kind.Prop,
+                Design.MapSummitGateRock or Design.MapFarmStatue or Design.MapFarmStump or Design.MapFarmFlowers or Design.MapTrailBox or
+                Design.MapCampTent or Design.MapTrailPost or Design.MapPorchTable=>Kind.Prop,
                 _ when BeachPierArt.Model(siteModel.Design)=>Kind.Prop,
                 _ when SewerArt.Model(siteModel.Design) || TunnelArt.Model(siteModel.Design) || SummitArt.Model(siteModel.Design) || GuildArt.Model(siteModel.Design) || FieldOfficeArt.Model(siteModel.Design) || RailStationArt.Model(siteModel.Design) || MuseumArt.Model(siteModel.Design) || ShopRoomArt.Model(siteModel.Design) || SaloonArt.Model(siteModel.Design) || AnimalRoomArt.Model(siteModel.Design) || TradesRoomArt.Model(siteModel.Design) || (GlassRoomArt.Model(siteModel.Design) || HutchHardware.Model(siteModel.Design)) || ScienceRoomArt.Model(siteModel.Design) || CenterRoomArt.Model(siteModel.Design) || WizardRoomArt.Model(siteModel.Design)=>Kind.Prop,
                 Design.KitchenSide or Design.KitchenBack=>Kind.Prop,
@@ -2477,6 +2479,11 @@ internal sealed partial class Capture
                 aquariumArt.Window(x-furnishing.Value.Draw.X,y-furnishing.Value.Draw.Y);
             if(model is Design.MapCenterPipe or Design.MapCenterFloorPipe &&
                 sample is Color pipePaint && CenterRoomArt.PipeBackdrop(pipePaint.PackedValue))continue;
+            // The outdoor fence has a translucent footprint on its
+            // bottom frame. It is already shaded by the individual rails
+            // and round posts, so recover the dry paint beneath it.
+            if(farmFence.HasValue && sample is Color shade && NativeShadowInk.MapRail(tile,shade.PackedValue))
+                (fenceShade??=new()).Add(y*w+x);
             if(transparent && !tankGlass || stamp!=null && OreGeometry.Model(stamp.Boulder) && sample is Color resourceInk &&
                 !OreGeometry.Solid(resourceInk.PackedValue))continue;
             bool greenhouseMatte=GlassRoomArt.Frame(model) && sample is Color dark &&
@@ -2950,7 +2957,8 @@ internal sealed partial class Capture
         for(int i=0;i<owner.Length;i++)
         {
             var c=pixels[i]; int x=i%w,y=i/w;
-            if(terrainOnly || world.Fall?.Covers(x,y)==true && underlay[i]!=0)c=new Color{PackedValue=underlay[i]};
+            if(terrainOnly || underlay[i]!=0 && (world.Fall?.Covers(x,y)==true ||
+                kinds[owner[i]]==Kind.Ground && fenceShade?.Contains(i)==true))c=new Color{PackedValue=underlay[i]};
             else if(live && actors![i])
             {
                 // Restore masonry behind the moving sails from the body

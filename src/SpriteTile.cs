@@ -95,8 +95,9 @@ internal sealed partial class SpriteTile
     static readonly IndexedModel flat=new(square,new[]{0,1,2,0,2,3});
     static readonly Panel[] floor={new(square[0],square[1],square[2],square[3],Vector3.UnitZ)};
 
-    SpriteTile(SpriteKey key)
+    SpriteTile(SpriteKey key,bool diagonal=false)
     {
+        this.diagonal=diagonal;
         Key=key;
         (Kind,Row)=Profile(key);
         Boundary=CliffBoundary.For(key,Kind);
@@ -231,6 +232,13 @@ internal sealed partial class SpriteTile
         static Vector3 P(int u,int v,float z)=>new(u,v+z,z);
     }
 
+    // A 440 over a 465 continues the half-tile descent from the
+    // preceding column. Cache the paired socket once for every map.
+    // A 440 over a full 324 keeps its ordinary, shorter connector.
+    static readonly ConcurrentDictionary<SpriteKey,SpriteTile> diagonalJoins=new();
+    internal SpriteTile LongDiagonal()=>diagonalJoins.GetOrAdd(Key,static k=>new(k,true));
+
+    readonly bool diagonal;
     float Z(int u,int v,bool fullFace=false)
     {
         // Inverse projection: a diagonal changes the plan position of
@@ -260,14 +268,14 @@ internal sealed partial class SpriteTile
         // 440 is the rock lip above either the diagonal block 324 or
         // the shorter shoulder 465. Both share its lower edge. 465
         // turns back onto the half-tile socket of 490.
-        if(id==465)remaining-=8-v*.5f;
+        if(diagonal)remaining=(id==440?64:48)+u*.5f-v;
+        else if(id==465)remaining-=8-v*.5f;
         if(id is 470 or 495 or 496 or 520 or 521 or 522 or >=545 and <=548)
             return Math.Clamp((64-Row*16-v)*Rise/64f+ReliefDepth(id,u,v,Row,Key.Id)*.8f,0,height);
         // Fixed binary fractions make adjoining sockets exactly equal.
         // Leave the turf and base planar. Shape the pictured stones
         // inside their frame, with zero displacement on all four joins.
-        float t=Math.Clamp(remaining,0,56);
-        float z=t<=32?t*31/32:t<=48?31+(t-32)*15/16:46+(t-48);
+        float z=ProfileHeight(remaining);
         float bevel=ReliefDepth(id,u,v,Row,Key.Id);
         float rock=Math.Clamp((z+bevel+Crown(id,u,v))*Rise/54f,0,height);
         if(fullFace)return rock;
@@ -279,12 +287,46 @@ internal sealed partial class SpriteTile
         return id switch {
             291 or 316 or 341 or 366=>rock+(Rise-rock)*Math.Min(1,u*.5f),
             294 or 319 or 344 or 369=>rock+(Rise-rock)*Math.Min(1,(16-u)*.5f),
-            441=>rock*Math.Min(1,u*.5f),
-            444=>rock*Math.Min(1,(16-u)*.5f),
+            441=>rock*EndWeight(u),
+            444=>rock*EndWeight(16-u),
             445 or 466 or 491 or 516 or 541=>rock*EndWeight(u),
             469 or 494 or 519 or 544=>rock*EndWeight(16-u),
             _=>rock
         };
+    }
+
+    internal static Piece ClippedCrest(float west,float east)
+    {
+        float H(int u,int v)=>Rise+(west*(16-u)+east*u)*(16-v)/256f;
+        var cells=new BankCell[256];
+        for(int v=0;v<16;v++)
+        for(int u=0;u<16;u++)
+            cells[v*16+u]=new(H(u,v),H(u+1,v),H(u+1,v+1),H(u,v+1));
+        return Bake(cells,0,16,0,16,retain:true);
+    }
+
+    // The two landings fix the span of a capped run. Repeated middle
+    // stones use measured ports, so an extra row cannot restart a wall.
+    // The interior relief stays relative to the local stone, with its
+    // original scale where the two sockets have their native separation.
+    internal Piece Band(float top,float bottom,SpriteLandscape.Stair? flight,int row,float mount,int side)
+    {
+        var cells=new BankCell[256];
+        float Vertex(int u,int v)
+        {
+            float hi=Z(u,0,true),lo=Z(u,16,true);
+            float t=hi>lo?(hi-Z(u,v,true))/(hi-lo):v/16f;
+            float z=top+(bottom-top)*Math.Clamp(t,0,1);
+            if(side==0)return z;
+            float floor=flight?.Profile(row+v)-mount??0;
+            float inset=side<0?16-u:u;
+            float weight=EndWeight(inset);
+            return z*weight+floor*(1-weight);
+        }
+        for(int v=0;v<16;v++)
+        for(int u=0;u<16;u++)
+            cells[v*16+u]=new(Vertex(u,v),Vertex(u+1,v),Vertex(u+1,v+1),Vertex(u,v+1));
+        return Bake(cells,0,16,0,16,retain:true);
     }
 
     internal Piece FlightEnd(SpriteLandscape.Stair flight,int row,float mount,bool west)
@@ -307,12 +349,18 @@ internal sealed partial class SpriteTile
     // the load-bearing edge inside that common outline for the full
     // course. Otherwise every one-pixel change in alpha generates a fin
     // as tall as the wall. The outside fringe still owns its paint.
-    static float EndWeight(int inset)=>Math.Clamp((inset-5)*.5f,0,1);
+    static float EndWeight(float inset)=>Math.Clamp((inset-5)*.5f,0,1);
 
     // Native turf-to-stone boundaries, sampled every two columns.
     // Hold the grass horizontal up to the lip and bring the rock back
     // under it before the next row of sprites. Zero offsets on all four
     // ports keep repeated, mirrored and alternating stones interchangeable.
+    internal static float ProfileHeight(float remaining)
+    {
+        float t=Math.Clamp(remaining,0,56);
+        return t<=32?t*31/32:t<=48?31+(t-32)*15/16:46+(t-48);
+    }
+
     static float Crown(int id,int u,int v)
     {
         if(v==0 || v==16 || u==0 || u==16)return 0;

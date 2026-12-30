@@ -16,6 +16,7 @@ internal static class SpriteWorldChecks
     internal static void Run(Action<bool,string> check)
     {
         OpenShelf(check);
+        StackedSockets(check);
         foreach(int west in new[]{437,439})
         {
             var corner=new TerrainSpriteMap.Builder(6,6,true);
@@ -902,6 +903,39 @@ internal static class SpriteWorldChecks
             "Farm layered terrain uses the captured pond mask even under animated foreground art");
     }
 
+    static void StackedSockets(Action<bool,string> check)
+    {
+        SpriteTile Tile(int id)=>SpriteTile.Get(new(Rock,id));
+        var head=Tile(440).LongDiagonal();
+        var shoulder=Tile(465).LongDiagonal();
+        check(ReferenceEquals(head,Tile(440).LongDiagonal()) &&
+            Enumerable.Range(0,16).All(u=>head.Cell(u,15).D==shoulder.Cell(u,0).A &&
+                head.Cell(15,u).B==SpriteTile.Rise && head.Cell(0,u).A==Tile(464).Cell(15,u).B &&
+                shoulder.Cell(15,u).B==Tile(464).Cell(0,u).A &&
+                shoulder.Cell(u,15).D==Tile(490).Cell(u,0).A),
+            "the extended diagonal shares all four joins without remeshing the short 440 and 324");
+        foreach(int side in new[]{-1,1})
+        {
+            var upper=Tile(side<0?444:441);
+            var lower=Tile(side<0?469:466);
+            check(Enumerable.Range(0,16).All(u=>upper.Cell(u,15).D==lower.Cell(u,0).A &&
+                upper.Cell(u,15).C==lower.Cell(u,0).B),
+                $"the open cap {upper.Key.Id} follows the cut of the full stone below");
+        }
+        var grid=new TerrainSpriteMap.Builder(8,10,true,true);
+        for(int y=0;y<10;y++)
+        for(int x=0;x<8;x++)
+        {
+            grid.Add(x,y,new(Rock,"Back",175,TerrainRole.Ground));
+            if(y<5)grid.Add(x,y,new(Rock,"Buildings",new[]{468,492,492,517,543}[y],TerrainRole.Wall));
+        }
+        var land=grid.Finish().Landscape!;
+        check(Enumerable.Range(0,4).All(y=>SpriteLandscape.VerticalGap(land.At(3,y),land.At(3,y+1))<.001f) &&
+            land.At(3,1).Cell(8,15).D>land.At(3,2).Cell(8,15).D &&
+            land.At(3,0).Cell(8,15).D==Tile(468).Cell(8,15).D,
+            "repeating a middle row preserves the outer sockets and never restarts the wall");
+    }
+
     static void TrailBend(Action<bool,string> check)
     {
         var b=new TerrainSpriteMap.Builder(4,10,true,true);
@@ -1236,6 +1270,56 @@ internal static class SpriteWorldChecks
         }
     }
 
+    // A native survey contains only the layer, map position, sheet name,
+    // frame ID, sheet width and animation flag for each occupied cell.
+    // Reassemble every layout that uses the outdoor rock library.
+    internal static void SurveyStairs(string path,Action<bool,string> check)
+    {
+        int maps=0,flights=0,joins=0;
+        foreach(var file in Directory.EnumerateFiles(path,"*.txt").OrderBy(p=>p,StringComparer.Ordinal))
+        {
+            var info=Path.GetFileNameWithoutExtension(file).Split('@');
+            string name=info[0];
+            int width=int.Parse(info[1]),height=int.Parse(info[2]);
+            var layout=name.Split('-')[0] switch {
+                "Town"=>TerrainLayout.Town,"Forest" when width==120=>TerrainLayout.Forest,
+                "Farm"=>TerrainLayout.Farm,"Backwoods"=>TerrainLayout.Backwoods,_=>TerrainLayout.Outdoor};
+            var b=new TerrainSpriteMap.Builder(width,height,layout);
+            var walls=new Dictionary<(int,int),SpriteKey>();
+            var sheets=new Dictionary<string,int>();
+            foreach(string line in File.ReadLines(file))
+            {
+                var f=line.Split(' ');
+                int x=int.Parse(f[1]),y=int.Parse(f[2]),id=int.Parse(f[4]);
+                string family=ShoreCatalog.Family(f[3]);
+                sheets.TryAdd(f[3],sheets.Count);
+                b.Add(x,y,new(family,f[0],id,TerrainSprite.Classify(name,family,int.Parse(f[5]),f[0],x,y,id)),
+                    sheets[f[3]],animated:f[6]=="1");
+                if(f[0]=="Buildings" && family is Rock or Wood)walls[(x,y)]=new(family,id);
+            }
+            if(!TerrainSpriteMap.HasCourses(width,height,(x,y)=>walls.TryGetValue((x,y),out var s)?s:null))continue;
+            var land=b.Finish().Landscape!;
+            maps++;
+            foreach(var flight in land.Flights)
+            {
+                flights++;
+                foreach(int x in new[]{flight.X/16-1,(flight.X+flight.Width)/16})
+                {
+                    if((uint)x>=width)continue;
+                    for(int y=Math.Max(1,flight.Top/16-2);y<=Math.Min(height-1,flight.Bottom/16+2);y++)
+                    {
+                        var a=land.At(x,y-1);var btm=land.At(x,y);
+                        if(a.Asset is not {Front:true,Toe:false} || btm.Asset?.Front!=true)continue;
+                        float gap=SpriteLandscape.VerticalGap(a,btm);
+                        check(gap<.001f,$"{name} stair at {flight.X/16},{flight.Top/16} rocks {a.Asset.Key.Id}/{btm.Asset.Key.Id} join at {x},{y} (gap {gap})");
+                        joins++;
+                    }
+                }
+            }
+        }
+        check(joins>0,$"{maps} maps {flights} flights {joins} vertical joins");
+    }
+
     internal static void SurveyMap(string path,Action<bool,string> check,TerrainLayout layout)
     {
         string name=layout==TerrainLayout.Outdoor?"Mountain":layout.ToString();
@@ -1375,6 +1459,12 @@ internal static class SpriteWorldChecks
                 }),
                     $"the clipped cliff at {x} stacks every repeated middle stone on the next socket");
             }
+            check(land.At(21,0).Cell(8,8).A+land.At(21,0).Mount==2*rise &&
+                Enumerable.Range(0,5).All(y=>
+                    SpriteLandscape.HorizontalGap(land.At(20,y),land.At(21,y))<.001f) &&
+                Enumerable.Range(0,4).All(y=>
+                    SpriteLandscape.VerticalGap(land.At(21,y),land.At(21,y+1))<.001f),
+                "a cropped double middle row meets the neighbouring high field without a notch");
             var timber=flights.Single(s=>s.X==144 && s.Top==0);
             foreach(int x in new[]{8,11})
             {
@@ -1404,6 +1494,9 @@ internal static class SpriteWorldChecks
                 "a taper below a second ledge does not pull the uphill toe down");
             check(SpriteLandscape.HorizontalGap(land.At(33,16),land.At(34,16))<.001f,
                 "the diagonal shoulder meets the next front against a raised field");
+            check(land.Approach(31,14)!.All(c=>c.A==2*rise && c.C==2*rise) &&
+                land.At(36,14).Cell(8,14).A+land.At(36,14).Mount==2*rise,
+                "the staggered bluff holds the high field level across the rear shoulder");
             check(land.At(36,14).Transition!=null && land.Grade(37,10,out var behind) &&
                 behind.Z(0,160)==0 && land.Grade(37,14,out var capGrade) && capGrade.Z(0,240)==rise,
                 "the lower rail of the vertical return rises from the preceding toe to the next cap");

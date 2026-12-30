@@ -126,7 +126,12 @@ internal sealed partial class Terrain
             float Z(Vector3 p,int row)
             {
                 float q=Math.Clamp(Math.Max(left-p.X,p.X-right)/shoulder,0,1);
-                float bank=Math.Clamp(foot-row,0,SpriteTile.Rise);
+                // The spray occupies both edge frames. Join the rock
+                // to the same spill profile there instead of carrying
+                // a second, higher waterline through the curtain.
+                float t=Math.Clamp(Math.Min(p.X-left,right-p.X)/16,0,1);
+                float toe=DefaultWater*(t*t*(3-2*t));
+                float bank=Math.Clamp(foot-row+toe,toe,SpriteTile.Rise);
                 return bank+(p.Z-bank)*(q*q*(3-2*q));
             }
             SetHilltopCell(x,y,new(Z(west.Top,y),Z(east.Top,y),

@@ -45,7 +45,7 @@ internal static class MapTerrain
             ForestLines.Matches((x,y)=>Stone(Cell(layer,x,y)));
     }
 
-    static int Stone(xTile.Tiles.Tile? tile)=>
+    internal static int Stone(xTile.Tiles.Tile? tile)=>
         tile?.TileSheet is {SheetWidth:25} sheet &&
         Path.GetFileNameWithoutExtension(sheet.ImageSource.Replace((char)92,'/'))
             .EndsWith("outdoorsTileSheet",StringComparison.OrdinalIgnoreCase)?tile.TileIndex:-1;
@@ -355,7 +355,7 @@ internal static class MapTerrain
                 Property("StardewPBR.Height")==null && Property("StardewPBR.WaterZ")==null &&
                 Property("StardewPBR.Deck")==null &&
                 ((forest || hilltop || townTerrace) && Terrain.BridgeLanding(Stone(floor),FirstStone(x-1,y),FirstStone(x+1,y)) ||
-                Terrain.PathLanding(Stone(floor),x,y,FirstStone) && location.isTilePassable(new Microsoft.Xna.Framework.Vector2(x,y)));
+                Terrain.PathLanding(Stone(floor),x,y,FirstStone));
             bool beachPier=beach && material==null && BeachPierArt.Board(BeachBack(x,y));
             bool sewerChannel=sewer && material==null && SewerArt.Channel(SewerTile(back,x,y));
             bool coveredRanchFoot=ranchRoof && x==RanchArt.CliffFootX && y==RanchArt.CliffFootY && m==null &&

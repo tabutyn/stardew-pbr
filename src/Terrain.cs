@@ -73,14 +73,21 @@ internal sealed partial class Terrain
     internal static bool BridgeLanding(int back,int west,int east)=>
         back is 488 or 585 or 587 or 589 && east==779 || back is 178 or 227 or 587 or 589 && west==782;
 
-    // An end board can meet ordinary path dirt, in either orientation.
-    // A parallel bank or an isolated board is not an entrance.
-    internal static bool PathLanding(int back,int x,int y,Func<int,int,int> wall)=>
-        back is 558 or 630 or 679 or 680 or 681 or 682 or 685 or 706 &&
-        (wall(x+1,y)==779 && wall(x+2,y) is 780 or 781 ||
-         wall(x-1,y)==782 && wall(x-2,y) is 780 or 781 ||
-         wall(x,y+1)==809 && wall(x,y+2) is 834 or 859 or 860 ||
-         wall(x,y-1) is 884 or 885 && wall(x,y-2) is 834 or 859 or 860);
+    // The span defines the entrance. Both edges of a narrow plank path
+    // need a dry shoulder, even if the shore atlas marks the dirt wet.
+    // Never extend this test along the channel beside a middle board.
+    internal static bool PathLanding(int back,int x,int y,Func<int,int,int> wall)
+    {
+        if(back<0 || back>=720)return false;
+        for(int d=-1;d<=1;d++)
+        {
+            if(wall(x+1,y+d)==779 && wall(x+2,y+d) is 780 or 781 ||
+               wall(x-1,y+d)==782 && wall(x-2,y+d) is 780 or 781 ||
+               wall(x+d,y+1)==809 && wall(x+d,y+2) is 834 or 859 or 860 ||
+               wall(x+d,y-1) is 884 or 885 && wall(x+d,y-2) is 834 or 859 or 860)return true;
+        }
+        return false;
+    }
 
     // 834 repeats as many times as the channel requires. Look through
     // the run in the full map, including the part outside this capture.

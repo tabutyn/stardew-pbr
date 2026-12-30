@@ -45,6 +45,9 @@ internal sealed partial class Capture
             int tx=x-ox,ty=y-oy;
             if((uint)tx<columns && (uint)ty<rows)
                 return tileData[ty*columns+tx] is {Water:false,CalderaLava:false};
+            if(Upper(x,y)==null && !MapTerrain.AuthoredSurface(floor.Tiles[x,y]) &&
+                Terrain.PathLanding(MapTerrain.Stone(floor.Tiles[x,y]),x,y,
+                    (u,v)=>MapTerrain.Stone(MapTerrain.FirstFrame(Upper(u,v)))))return true;
             if(caldera)return !MapTerrain.CalderaFloor(floor.Tiles[x,y]) ||
                 MapTerrain.AuthoredSurface(floor.Tiles[x,y]) || MapTerrain.AuthoredSurface(Upper(x,y));
             if(terrainSprites.Layout==TerrainLayout.Town && !MapTerrain.AuthoredSurface(floor.Tiles[x,y]) &&
@@ -259,7 +262,13 @@ internal sealed partial class Capture
             // Town's shadow overlay is not bank paint. A plain river
             // floor beside a bridge stays submerged even in winter.
             bool spillway=world.Fall is {Compact:false} && x is >=93 and <=96 && y is 0 or 1 or 5;
-            bool openRiver=submerged || spillway || terrainSprites.Layout==TerrainLayout.Town && edges==0 &&
+            // The tip of a submerged pair has no dry neighbour of its
+            // own. Its stone colours must not seed another island.
+            bool submergedTip=edges==0 && above==null && y>0 &&
+                back is {TileSheet:{SheetWidth:16} shoal,TileIndex:880} &&
+                floor.Tiles[x,y-1] is { TileIndex:864 } start && start.TileSheet==shoal &&
+                ShoreCatalog.Family(shoal.ImageSource).Equals("outdoorsTileSheet2",StringComparison.OrdinalIgnoreCase);
+            bool openRiver=submergedTip || submerged || spillway || terrainSprites.Layout==TerrainLayout.Town && edges==0 &&
                 back is {TileSheet:{SheetWidth:25} riverSheet,TileIndex:>=1227 and <=1324} &&
                 ShoreCatalog.Family(riverSheet.ImageSource).Equals("outdoorsTileSheet",StringComparison.OrdinalIgnoreCase) &&
                 (above==null || ShoreCatalog.Family(above.TileSheet.ImageSource).Equals("Shadows",StringComparison.OrdinalIgnoreCase));
@@ -285,7 +294,7 @@ internal sealed partial class Capture
             // There is no downstream receiver beyond the map. A final
             // painted lip must not bend down towards imaginary water.
             if(y+1==floor.LayerHeight && sprite!=null && !openSea)edges|=Dry.S;
-            var stamp=new Coast(edges,level,sprite,cap,rock,openSea,deck,pad);
+            var stamp=new Coast(edges,level,sprite,cap,submergedTip?null:rock,openSea,deck,pad);
             if(inside)coast[ty*columns+tx]=stamp;
             else coastBorder[(tx,ty)]=stamp;
         }
@@ -307,6 +316,9 @@ internal sealed partial class Capture
                 if(owner[i]!=water)continue;
                 uint ink=world.BottomArt.Water[j];
                 if(ink>>24!=255)continue;
+                // The orbit pass samples the backing paint again on
+                // disocclusion. Detach the substrate there as well.
+                underlay[i]=ink;
                 rgb[3*i]=(byte)ink;rgb[3*i+1]=(byte)(ink>>8);rgb[3*i+2]=(byte)(ink>>16);
             }
         }

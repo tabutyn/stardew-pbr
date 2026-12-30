@@ -84,6 +84,7 @@ internal sealed partial class Builder
         Design.MapResortBar=>(96,45), Design.MapResortCabana=>(112,49), Design.MapResortUmbrella=>(48,32),
         Design.MapResortSeat=>(16,14), Design.MapResortStool or Design.MapResortTable=>(16,10),
         Design.MapTrailBox=>(16,11),
+        Design.MapCampTent=>(48,52), Design.MapTrailPost=>(16,6), Design.MapPorchTable=>(16,14),
         Design.MapFarmFlowers=>(16,9),
         Design.MapFarmStump=>(16,14),
         Design.MapFarmStatue=>(16,12),
@@ -806,6 +807,19 @@ internal sealed partial class Builder
                     Turn(x,d,.55f,.55f,5,(0,1),(h,1));
                     Turn(x,d,2.6f,1.9f,8,(h-1,.4f),(h,1),(h+1,.8f),(h+2,.35f));
                 }
+                break;
+            case Design.MapCampTent: MapCampTent();break;
+            case Design.MapTrailPost:
+                Box(6,10,1,5,0,27);
+                Box(0,16,0,2,15,21);
+                Box(2,15,0,2,23,29);
+                break;
+            case Design.MapPorchTable:
+                foreach(int x in new[]{1,12})
+                foreach(int y in new[]{1,10})Box(x,x+2,y,y+2,0,13);
+                Box(0,16,0,14,13,16);
+                Turn(8,7,6,6,10,(16,.58f),(24,.9f),(25,1),(27,1));
+                Turn(8,7,7,6,9,(26,.42f),(32,1),(37,.75f),(41,.1f));
                 break;
             case Design.MapTrailBox:
                 // Rows 14–22 are the lid, 23–29 the front. The last
