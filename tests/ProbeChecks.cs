@@ -106,6 +106,7 @@ internal static class ProbeChecks
         var fence=FieldImage(true);
         check((fence[w*90+189]&255)==0 && (fence[w*90+131]&255)>0,
             "a real fence still blocks the low torch on just one side");
+        AirChecks.Hardware(gpu,target,read,check,benchmark,host,light);
         var red=Room(12);
         var placement=new GpuFrame();
         var prior=RenderSettings.Current;
@@ -168,6 +169,16 @@ internal static class ProbeChecks
         check((sunlight[90*w+160]&255)>0 && (sunlight[96*w+160]&255)==0 && (sunlight[90*w+145]&255)==0 &&
             (sunlight[70*w+160]&255)==0 && Study(8,255,LightInspection.Direct).SequenceEqual(sunlight),
             "window projects the real crossbar and a rug albedo swap cannot color direct light on another surface");
+        gpu.SetAir(AirMode.Only);
+        Settle();
+        var windowAir=read(target);
+        // The front edge of this wall is at y=83. Pixel centers
+        // 82.5 and 83.5 fall directly before and after the boundary.
+        check((windowAir[82*w+160]&255)==0 && (windowAir[83*w+160]&255)>0 &&
+              (windowAir[87*w+141]&255)==0 && (windowAir[114*w+160]&255)==0,
+            "air is illuminated only inside the projected window cone, ahead of the wall");
+        AirChecks.Panes(gpu,target,read,check,packet);
+        gpu.SetAir(AirMode.Off);
         // The receiving floor lies outside the wall-only shadow volume.
         // A clear texel behind the opening must transmit even at Z > 1.
         var emitted=Study(255,8,LightInspection.Send);

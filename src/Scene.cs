@@ -489,6 +489,15 @@ internal sealed class Scene
         return Terrain.Support(x,y);
     }
     public readonly Proxy[] Proxies;
+    // Distance above the local foundation, never world elevation. A
+    // plateau should contain the same ground haze as the valley below.
+    readonly float[] foundations;
+    internal float AirHeight(int id,float z)
+    {
+        if((uint)id>=Proxies.Length || Proxies[id].Form is Form.Plane or Form.Cliff or Form.Plateau or Form.Water or Form.Bank)
+            return 0;
+        return Max(0,z-foundations[id]);
+    }
     internal readonly WindowLight Windows;
     public readonly Shoreline Shore;
     public readonly Vector3[] SurfaceNormal;
@@ -883,6 +892,7 @@ internal sealed class Scene
         Signs=fittedSigns.Values.ToArray();
         thin=new bool[count];
         foreach(int i in Fences.Occupied)thin[i]=true;
+        foundations=new float[Proxies.Length];
         var sheets=new Cutout?[frame.Sprites.Length];
         for(int id=0;id<sheets.Length;id++)
         {
@@ -892,7 +902,7 @@ internal sealed class Scene
             if(Terrain==null || frame.SeparateFarmCliffs || s.Kind!=Kind.Ridge)
             {
                 var p=Proxies[id];
-                float support=Support(p);
+                float support=foundations[id]=Support(p);
                 p.Rasterize(id,W,H,Blockers,BlockerOwner,support,overhangs,openings,Terrain);
             }
             if(s.Width>128||s.Height>192)continue;

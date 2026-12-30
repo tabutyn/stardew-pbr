@@ -236,3 +236,30 @@ internal sealed class LanternMotion
         return target;
     }
 }
+
+// Hold the opening light and keep it steady while manipulating the camera.
+// Pixel refers to the presented survey, in its own raster coordinates.
+internal sealed class OrbitLantern
+{
+    readonly LanternMotion spring=new();
+    (int X,int Y)? pixel;
+    bool following;
+
+    internal void Pointer(int x,int y,bool canAim)
+    {
+        if(!canAim)
+        {
+            following=false;
+            spring.Reset();
+        }
+        else if(pixel is { } last && last!=(x,y))following=true;
+        pixel=(x,y);
+    }
+
+    internal Vector3 Track(Scene scene,Survey shown,Vector3 current,double seconds)
+    {
+        if(!following || pixel is not { } target || shown.LightContact(target.X,target.Y) is not Contact hit)
+            return current;
+        return spring.Advance(scene,scene.LanternTarget(hit),seconds);
+    }
+}

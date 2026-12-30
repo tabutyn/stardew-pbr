@@ -299,6 +299,9 @@ internal sealed unsafe partial class ShadowDevice
         number(U("aoPercent"),data.Settings.Occlusion);
         number(U("indirectPercent"),data.Settings.IndirectPercent);
         number(U("inspectAO"),data.InspectOcclusion?1:0);
+        number(U("airMode"),(int)Air);
+        number(U("airScope"),(int)AirScope);
+        number(U("airInside"),data.Sky.WindowStudy || data.Windows.Count>0 || data.World?.Frame.Indoors==true?1:0);
         fixed(Vector3* v=ring)translations(U("lights[0]"),n,(float*)v);
         var patch=data.Patch;
         if(patch!=null)

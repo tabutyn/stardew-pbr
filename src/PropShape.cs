@@ -20,6 +20,7 @@ internal sealed class PropShape
     {
         if(relief==null)return face;
         var d=relief[v*art.Width+u];
+        if(Upholstery!=null)face=Upholstery.CushionNormal(u,v,face);
         return ArchitecturalRelief.Apply(face,d.X,d.Y,camera,Kind==Kind.Grass?
             ArchitecturalRelief.Finish.Blades:ArchitecturalRelief.Finish.Building);
     }
