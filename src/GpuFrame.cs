@@ -8,6 +8,8 @@ namespace StardewPBR;
 internal readonly record struct Receiver(Vector4 Position,Vector4 Normal,Vector4 Face,
     Vector4 Tint,Vector4 Glow,Vector4 SkyReflection)
 {
+    // SkyReflection.w is the height above local terrain for static
+    // geometry. Dynamic poses use their support in Glow.w instead.
     internal const int Texels=6;
     // Static receivers use Glow.w for underwater ink. Moving receivers
     // use it for the elevation of their support instead. All 24-bit
@@ -261,7 +263,7 @@ internal sealed partial class Lighting
                 deferred.Store(slot,new(new(x+.5f,y+.5f+z,z,map.CliffFace(i)?2:1),
                     new(shading,m.Metal*options.Metal),
                     new(calibration.Normal(map.SurfaceNormal[i]),m.Rough+options.Roughness),
-                    new(tint,sign?id:-1),new(glow,Receiver.BedInk(bed)),new(reflectedSun,0)));
+                    new(tint,sign?id:-1),new(glow,Receiver.BedInk(bed)),new(reflectedSun,map.AirHeight(id,z))));
             }
             if(wet)sample++;
             if(owner>=0)continue;

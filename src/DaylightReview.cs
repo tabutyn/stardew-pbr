@@ -28,7 +28,12 @@ internal sealed partial class ReviewYard
         }
         readonly List<Furniture> furnishings=new();
         internal int Layout { get; private set; }
-        internal string LayoutName=>Layout switch {0=>"Reading room",1=>"Fireside",2=>"Gallery",_=>"Empty"};
+        internal const int Layouts=6;
+        internal string LayoutName=>Layout switch
+        {
+            0=>"Reading room",1=>"Fireside",2=>"Gallery",3=>"Empty",
+            4=>"Sunroom",_=>"Sunroom with bookcase"
+        };
         internal Furniture? Fire { get;private set; }
         internal TV? Television { get;private set; }
         internal Furniture? Lamp { get;private set; }
@@ -116,6 +121,26 @@ internal sealed partial class ReviewYard
                     Add("1395",x,7).heldObject.Value=(StardewValley.Object)ItemRegistry.Create($"(O){id}");
                 return;
             }
+            if(Layout is 4 or 5)
+            {
+                // A matched pair. One bookcase cuts into the afternoon
+                // beam, leaving a strip of light on the floor beside it.
+                Fire=Add("1794",1,4);
+                Television=Add("1468",9,4) as TV;
+                Lamp=Add("1443",1,8);
+                Add("1379",3,4);
+                Add("1381",8,4);
+                Add("288",2,7);
+                Add("1395",4,7).heldObject.Value=(StardewValley.Object)ItemRegistry.Create("(O)421");
+                Add("1376",8,7);
+                Add("1291",11,7);
+                Add("416",8,10);
+                Add("1220",2,10);
+                Add("6",4,11);
+                Add("1395",11,10).heldObject.Value=(StardewValley.Object)ItemRegistry.Create("(O)72");
+                if(Layout==5)Add("1283",6,7);
+                return;
+            }
             Add("1283",1,4); // Artist bookcase
             Add("1381",3,4);
             Add("416",8,4); // Blue couch
@@ -174,7 +199,7 @@ internal sealed partial class ReviewYard
     }
 
     sealed record Visit(StudyRoom Room,GameLocation Outside,Point Position,int Facing,int Interval,
-        RenderSettings Settings,LightInspection View,ProbeMode Mode);
+        RenderSettings Settings,LightInspection View,ProbeMode Mode,AirMode Air,AirSource Scope);
     Visit? study;
     bool InStudy=>study!=null && ReferenceEquals(Game1.currentLocation,study.Room);
 
@@ -196,7 +221,7 @@ internal sealed partial class ReviewYard
         var room=new StudyRoom();
         ReviewWeather.Attach(room);
         study=new(room,Game1.currentLocation,Game1.player.TilePoint,Game1.player.FacingDirection,
-            Game1.gameTimeInterval,RenderSettings.Current,gpu.Inspect,gpu.Grids);
+            Game1.gameTimeInterval,RenderSettings.Current,gpu.Inspect,gpu.Grids,gpu.Air,gpu.AirScope);
         RenderSettings.Current=RenderSettings.Current.WithTime(960);
         gpu.Inspect=LightInspection.Combined;
         gpu.Grids=ProbeMode.Cascades;
@@ -229,6 +254,8 @@ internal sealed partial class ReviewYard
         {
             gpu.Inspect=trip.View;
             gpu.Grids=trip.Mode;
+            gpu.Air=trip.Air;
+            gpu.AirScope=trip.Scope;
             gpu.RepaintLighting();
         }
         draggingGain=false;
@@ -269,7 +296,7 @@ internal sealed partial class ReviewYard
                 LightInspection.Direct=>LightInspection.Send,LightInspection.Send=>LightInspection.Bounce,_=>LightInspection.Combined};
             gpu.RepaintLighting();
         }
-        else if(!live.Orbiting && e.Button is SButton.K or SButton.B)
+        else if(e.Button is SButton.K or SButton.B)
         {
             var settings=RenderSettings.Current;
             RenderSettings.Current=e.Button==SButton.K?settings with {StudyLamp=!settings.StudyLamp}:
@@ -278,7 +305,7 @@ internal sealed partial class ReviewYard
         }
         else if(!live.Orbiting && e.Button==SButton.N)
         {
-            room.Arrange((room.Layout+1)%4);
+            room.Arrange((room.Layout+1)%StudyRoom.Layouts);
             // Never trap a walking reviewer inside newly placed furniture.
             if(room.furniture.Any(f=>f!=room.Carpet && f.GetBoundingBox().Intersects(Game1.player.GetBoundingBox())))
                 Game1.player.setTileLocation(new Vector2(5,9));
@@ -348,6 +375,7 @@ internal sealed partial class ReviewYard
             DrawLabel(batch,$"Y  TV    L  Lamp {(room.Lamp?.lightSource!=null?"on":"off")}"+
                 (room.Fire==null?"":$"    H  Fire {(room.Fire.IsOn?"on":"off")}"),226);
         }
+        DrawLabel(batch,$"V  Air {gpu?.AirLabel}    Shift+V  {gpu?.AirScope}",!live.Orbiting && room.Television!=null?251:226);
         if(live.Orbiting)return;
         var r=GainTrack;
         int x=r.X+r.Width*settings.IndirectPercent/RenderSettings.MaxIndirect;

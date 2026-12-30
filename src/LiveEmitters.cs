@@ -157,6 +157,73 @@ internal sealed partial class LiveObjects
         else fires.Remove(tile);
     }
 
+    readonly Dictionary<InteriorLight,Emitter?> indoorLights=new();
+    readonly HashSet<V3> litSockets=new();
+    // A native map pin is usually one cell below a sconce, or immediately
+    // over an illuminated patch of floor. Inspect the actual cells once
+    // per displayed scene and pin on the main thread.
+    LampFace? FindLamp(GameLocation location,InteriorLight pin)
+    {
+        if(pin.Role!=InteriorLightKind.Map)return null;
+        int x=(int)(pin.Pixel.X+area.X)/16,y=(int)(pin.Pixel.Y+area.Y)/16;
+        var map=location.Map;
+        var front=map.GetLayer("Front");
+        var front2=map.GetLayer("Front2");
+        var buildings=map.GetLayer("Buildings");
+        LampFace? Face(xTile.Layers.Layer? layer,int row)
+        {
+            if(layer==null || (uint)x>=layer.LayerWidth || (uint)row>=layer.LayerHeight ||
+               layer.Tiles[x,row] is not { } tile)return null;
+            LampFace? Socket(xTile.Tiles.Tile cell)
+            {
+                var sheet=cell.TileSheet;
+                return LampFace.Locate(sheet.ImageSource,sheet.SheetWidth,cell.TileIndex,x*16-area.X,row*16-area.Y);
+            }
+            if(tile is not xTile.Tiles.AnimatedTile sequence)return Socket(tile);
+            // The first forge frame is the bare masonry. Match the
+            // sequence in authored order, independent of the loaded phase.
+            foreach(var cell in sequence.TileFrames)
+                if(Socket(cell) is { } lamp)return lamp;
+            return null;
+        }
+        LampFace? At(int row)=>Face(front2,row)??Face(front,row)??Face(buildings,row);
+        if((At(y)??At(y-1)??At(y+1)) is { } found)return found;
+        // Some stock wall lamps (e.g. the upper bedroom in SeedShop)
+        // have a marker on the floor, three rows below the wall fixture.
+        for(int row=y-2;row>=y-3;row--)
+            if(front!=null && (uint)x<front.LayerWidth && (uint)row<front.LayerHeight &&
+               front.Tiles[x,row]?.TileIndex is 1344 or 826 && Face(front,row) is { } wall)
+                return wall;
+        return null;
+    }
+
+    void MapLights(Scene scene,GameLocation location)
+    {
+        if(!scene.Frame.Indoors)return;
+        litSockets.Clear();
+        if(indoorLights.Count>1024)indoorLights.Clear();
+        string room=location.NameOrUniqueName;
+        // Read the native list only on the game thread. In particular a
+        // fireplace can start burning at dusk without any map recapture.
+        foreach(var light in Game1.currentLightSources.Values)
+        {
+            if(InteriorLight.Identify(room,light.onlyLocation.Value,light.Id,
+                light.lightContext.Value==LightSource.LightContext.MapLight,
+                light.playerID.Value!=0) is not { } role)continue;
+            Vector2 p=light.position.Value;
+            var pin=new InteriorLight(role,new(p.X/4-area.X,p.Y/4-area.Y));
+            if(!indoorLights.TryGetValue(pin,out var basis))
+            {
+                basis=pin.Fit(scene,FindLamp(location,pin));
+                indoorLights.Add(pin,basis);
+            }
+            Color c=light.color.Value;
+            if(InteriorLight.Modulate(basis,new V3(c.R,c.G,c.B)/255,c.A/255f,light.radius.Value)
+               is { } source && litSockets.Add(source.Point))
+                publishedLights.Add(source);
+        }
+    }
+
     Scene? boundRoom;
     readonly Dictionary<(int X,int Y),RoomSocket> sockets=new();
 
@@ -177,9 +244,11 @@ internal sealed partial class LiveObjects
         {
             boundRoom=scene;
             RoomSocket.Bind(scene,sockets);
+            indoorLights.Clear();
             hearthPresent=scene.Frame.World.Hearths.Count>0;
             flameColors.Clear();flameFrames.Clear();
         }
+        MapLights(scene,location);
         foreach(var item in location.furniture)
         {
             if(item is not TV tv)

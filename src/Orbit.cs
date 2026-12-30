@@ -148,6 +148,17 @@ internal sealed partial class Survey
         return float.IsFinite(z)?Unproject(x,y,z):null;
     }
 
+    // Only read between completed draws. The worker reuses the normal
+    // and owner buffers, while the visible depth remains double buffered.
+    internal Contact? LightContact(int x,int y)
+    {
+        if(fragmentNormal==null || fragmentOwner==null || SurfaceAt(x,y) is not Vector3 point)return null;
+        int i=y*rw+x,id=fragmentOwner[i];
+        if(id==-2 || fragmentNormal[i].LengthSquared()<.01f)return null;
+        var shape=(uint)id<scene.Proxies.Length?scene.Proxies[id].Form:Form.Plane;
+        return new Contact(point,fragmentNormal[i],shape,id){Calibration=calibration};
+    }
+
     // Project the cursor ray back onto the undisturbed receiver. A crest
     // must not kick the pointer out of the water or drag its own source.
     internal Vector3 WaterHit(Vector3 hit)
@@ -327,7 +338,7 @@ internal sealed partial class Survey
                         if(scene.Frame.Owner[src]==id && Abs(point.Z-scene.Height[src])<=1)finish=scene.Materials[src];
                     }
                     target.Data[i]=new(new(point,id<=-3?3:1),new(normal,finish.Metal*light.Metal),
-                        new(calibration.Normal(face),finish.Rough+light.Roughness),new(rgb,sign?id:-1),new(glow,support),default);
+                        new(calibration.Normal(face),finish.Rough+light.Roughness),new(rgb,sign?id:-1),new(glow,support),new(Vector3.Zero,scene.AirHeight(id,point.Z)));
                 }
             });
             if(WaterMode!=WaterView.Hidden && scene.Water is {Levels.Length:1,Bed.Patches.Count:>0})ReflectChannel(actors,light);

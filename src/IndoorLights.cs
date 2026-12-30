@@ -1,0 +1,150 @@
+using System.Numerics;
+
+namespace StardewPBR;
+
+// An authored footprint can belong to a glowing object, a fire animation
+// or simply a pool of light on the floor. The game owns their presence.
+// Keep this separate from placed furniture, windows and held lights.
+internal enum InteriorLightKind { Map, Fireplace, SoloFire, Cauldron }
+internal readonly record struct InteriorLight(InteriorLightKind Role,Vector2 Pixel)
+{
+    internal static InteriorLightKind? Identify(string room,string? location,string id,bool map,bool attached)
+    {
+        if(attached || string.IsNullOrEmpty(room) || string.IsNullOrEmpty(id) ||
+           !string.IsNullOrEmpty(location) && location!=room)return null;
+        if(!id.StartsWith(room,StringComparison.Ordinal) || id.Length<=room.Length)return null;
+        var part=id.AsSpan(room.Length);
+        if(map && part.StartsWith("_MapLight_",StringComparison.Ordinal))return InteriorLightKind.Map;
+        if(part.StartsWith("_Fireplace_",StringComparison.Ordinal))return InteriorLightKind.Fireplace;
+        if(room=="WizardHouse")
+        {
+            if(id=="WizardHouse_1")return InteriorLightKind.SoloFire;
+            if(id is "WizardHouse_2" or "WizardHouse_3" or "WizardHouse_4")return InteriorLightKind.Cauldron;
+        }
+        return null;
+    }
+
+    internal Emitter? Fit(Scene scene,LampFace? face=null)
+    {
+        int x=(int)Pixel.X,y=(int)Pixel.Y;
+        if(!scene.Frame.Indoors || scene.Frame.TerrainReview || !float.IsFinite(Pixel.X) || !float.IsFinite(Pixel.Y) ||
+           Pixel.X<0 || Pixel.Y<0 || x>=scene.W || y>=scene.H)return null;
+        var frame=scene.Frame;
+        int key=y*scene.W+x;
+        var anchor=frame.Sprites[frame.Owner[key]];
+        if(anchor.FurnitureFoot.HasValue || anchor.Kind==Kind.Torch)return null;
+        float support=scene.FootSupport(x,y);
+        if(Role is InteriorLightKind.Fireplace or InteriorLightKind.SoloFire)
+        {
+            // Built-in hearths place a pair of warm sprites four units
+            // apart one tile above the foot. Keep them in the open throat.
+            float z=Math.Max(13+support,scene.Height[key]+3);
+            var strength=Role==InteriorLightKind.SoloFire?new Vector3(.62f,.53f,.36f):new Vector3(.306f,.29f,.214f);
+            return new(ArtCamera.Surface(Pixel.X,Pixel.Y,z),strength,68,ReplacedLive:true);
+        }
+        if(Role==InteriorLightKind.Cauldron)
+            return new(ArtCamera.Surface(Pixel.X,Pixel.Y,5+support),new(.49f,.45f,.32f),48,ReplacedLive:true);
+
+        if(face?.Sample(scene) is { } lamp)return lamp;
+        // Unmarked pools of light are overhead, even if a table or
+        // display stands under the pool. Never make the display emit.
+        return new(new(Pixel.X,Pixel.Y+support,support+42),new(.09f,.082f,.07f),65,ReplacedLive:true);
+    }
+
+    // Stardew's subtractive darkness mask uses black for a white lamp.
+    internal static Emitter? Modulate(Emitter? bulb,Vector3 mask,float alpha,float radius)
+    {
+        if(bulb is not { } e || !(alpha>0 && radius>0) || !float.IsFinite(radius))return null;
+        var power=(Vector3.One-mask)*alpha;
+        if(power.LengthSquared()<.00001f)return null;
+        return e with {Color=e.Color*power,Reach=Math.Clamp(e.Reach*MathF.Sqrt(radius),24,114)};
+    }
+}
+
+// Offsets are in source pixels in the named tile. Some bulbs straddle
+// two atlas cells. Both halves name the same aperture in the world.
+internal enum LampSurface { Bulb, Forge, Panel, Tank, Sign, Orb }
+internal readonly record struct LampFace(int X,int Y,int Radius,LampSurface Surface=LampSurface.Bulb)
+{
+    internal static LampFace? Locate(string sheet,int columns,int tile,int left,int top)
+    {
+        string asset=Terrain.MapAsset(sheet);
+        if(columns==32 && asset.Equals("townInterior",StringComparison.OrdinalIgnoreCase))
+            return tile switch
+            {
+                1344 or 826=>new(left+8,top+6,4),             // wall lamps
+                1297 or 1298=>new(left+(tile==1297?16:0),top+10,3), // oil lamp over a table
+                664 or 665=>new(left+(tile==664?10:6),top+11,4),    // jukebox arches
+                1410 or 1411=>new(left+8,top+(tile==1410?12:14),3,LampSurface.Panel),
+                1382=>new(left+8,top+8,6,LampSurface.Sign),
+                // The glowing bed and flame are a single animated aperture.
+                >=1864 and <=1869=>new(left+((tile&1)==0?16:0),top+9,7,LampSurface.Forge),
+                1318=>new(left,top+14,6,LampSurface.Tank),
+                960=>new(left+8,top+11,5,LampSurface.Orb),
+                _=>null
+            };
+        if(columns==32 && tile==1218 && asset.Equals("townInterior_2",StringComparison.OrdinalIgnoreCase))
+            return new(left+8,top+13,5);
+        if(columns==16 && asset.Equals("Mines/mine",StringComparison.OrdinalIgnoreCase))
+            return tile switch
+            {
+                81 or 82=>new(left+(tile==81?16:0),top+1,4),
+                113 or 97 or 48=>new(left+8,top+8,4),
+                _=>null
+            };
+        if(columns==8 && tile is 3 or 72 or 74 && asset.Equals("SewerTiles",StringComparison.OrdinalIgnoreCase))
+            return new(left+8,top+9,5);
+        return null;
+    }
+
+    // The tile identifies a source. Measure the luminous area within it,
+    // without turning bright paint on unrelated props into point lights.
+    internal Emitter? Sample(Scene scene)
+    {
+        var frame=scene.Frame;
+        Vector3 sum=default;
+        float weight=0,cx=0,cy=0,spatial=0;
+        for(int y=Math.Max(0,Y-Radius);y<Math.Min(scene.H,Y+Radius+1);y++)
+        for(int x=Math.Max(0,X-Radius);x<Math.Min(scene.W,X+Radius+1);x++)
+        {
+            int a=y*scene.W+x;
+            var art=frame.Sprites[frame.Owner[a]];
+            if(art.FurnitureFoot.HasValue || art.Kind is Kind.Torch or Kind.Furniture)continue;
+            int k=a*3;
+            var rgb=new Vector3(frame.Rgb[k],frame.Rgb[k+1],frame.Rgb[k+2])/255;
+            float w=Surface switch
+            {
+                LampSurface.Forge=>MathF.Max(0,rgb.X-.74f)*(1+2*rgb.Y),
+                LampSurface.Panel=>Math.Max(rgb.X,Math.Max(rgb.Y,rgb.Z))-.32f,
+                LampSurface.Tank=>Math.Min(rgb.Y,rgb.Z)-.54f,
+                LampSurface.Sign or LampSurface.Orb=>Math.Max(rgb.X,rgb.Z)-.68f,
+                _=>Math.Min(rgb.X,rgb.Y)-.71f
+            };
+            if(w<=0)continue;
+            // The floor below the forge is already painted orange.
+            // Include its tint but seat the source in the red opening.
+            float mass=Surface==LampSurface.Forge?
+                Math.Max(0,rgb.X-.74f)*Math.Max(0,rgb.X-rgb.Y-.28f):w;
+            cx+=x*mass;cy+=y*mass;spatial+=mass;
+            sum+=rgb*w;weight+=w;
+        }
+        // A single white specular pixel on a dark display is insufficient.
+        if(weight<(Surface==LampSurface.Panel?.8f:.24f) || spatial<.24f)return null;
+        int u=(int)MathF.Round(cx/spatial),v=(int)MathF.Round(cy/spatial);
+        var hit=scene.Pick(u,v);
+        var housing=frame.Sprites[frame.Owner[v*scene.W+u]];
+        if(housing.FurnitureFoot.HasValue || housing.Kind is Kind.Torch or Kind.Furniture)return null;
+        // Project out from the visible surface along the viewing ray,
+        // preserving registration and clearing the lip of its housing.
+        float clearance=Surface==LampSurface.Forge?8:4;
+        Vector3 p=hit.Point+new Vector3(0,clearance,clearance);
+        var tint=sum/weight;
+        float gain=Surface switch
+        {
+            LampSurface.Forge=>.68f,LampSurface.Panel=>.47f,
+            LampSurface.Sign or LampSurface.Tank=>.36f,_=>.54f
+        };
+        var color=Surface==LampSurface.Forge?tint:tint*tint;
+        return new(p,color*gain,Surface==LampSurface.Forge?72:55,ReplacedLive:true);
+    }
+}

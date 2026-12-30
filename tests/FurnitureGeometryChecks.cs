@@ -628,6 +628,19 @@ internal static class FurnitureGeometryChecks
               mesh.WorldFaces.Any(f=>f.Normal.Equals(Vector3.UnitX)),
             "the couch keeps planar faces and a physical bevel through the padded rim");
 
+        var couch=shape.Place(0,0);
+        var camera=Reconstruction.Game;
+        Vector3 Cloth(int row)=>camera.Normal(couch.ShadingNormal(21,row,camera,couch.LocalNormal(21,row)));
+        var rows=Enumerable.Range(4,12).ToArray();
+        var shade=Cloth(rows[0]);
+        check(shade.Y>.35f && shade.Z>.35f && rows.All(row=>Vector3.Dot(Cloth(row),shade)>.999f) &&
+              rows.Any(row=>couch.LocalNormal(21,row)==Vector3.UnitY) &&
+              rows.Any(row=>couch.LocalNormal(21,row)==Vector3.UnitZ),
+            "the sloping backrest receives one continuous lighting direction over its physical stair steps");
+        check(Cloth(21)==Vector3.UnitZ && source.CushionNormal(4,8,Vector3.UnitY)==Vector3.UnitY &&
+              flipped.Upholstery!.CushionNormal(16,12,Vector3.UnitZ)==Vector3.UnitZ,
+            "the fabric lighting slope leaves level seats, arms and turned cushions intact");
+
         var middle=-(source.Depth+source.Toe)*.5f;
         var across=new Vector3(source.Width+6,0,0);
         check(!shape.Blocks(new(-3,middle,.75f),across) && shape.Blocks(new(-3,middle,5),across) &&

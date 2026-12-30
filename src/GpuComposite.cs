@@ -142,7 +142,7 @@ internal sealed unsafe partial class ShadowDevice
         ((delegate* unmanaged<uint,int,int,int,int,int,uint,uint,void*,void>)gl.Get("TexImage2D"))
             (Texture,0,depth?0x8CAC:(image==occlusionMap || image==spread || image==outgoing || image==nearBounce || image==farBounce ||
                 image==intervalsA || image==intervalsB || image==resolved ||
-                image==scattered || image==directionsA || image==directionsB || image==resolvedDirection || image==nearDirection || image==ceilingMap || image==ceilingScratch)?0x881A:0x8814,w,h,0,depth?Depth:RGBA,Float,null);
+                image==scattered || image==directionsA || image==directionsB || image==resolvedDirection || image==nearDirection || image==ceilingMap || image==ceilingScratch || image==roomRoutes)?0x881A:0x8814,w,h,0,depth?Depth:RGBA,Float,null);
         CheckError();
     }
     void Complete()
@@ -299,6 +299,9 @@ internal sealed unsafe partial class ShadowDevice
         number(U("aoPercent"),data.Settings.Occlusion);
         number(U("indirectPercent"),data.Settings.IndirectPercent);
         number(U("inspectAO"),data.InspectOcclusion?1:0);
+        number(U("airMode"),(int)Air);
+        number(U("airScope"),(int)AirScope);
+        number(U("airInside"),data.Sky.WindowStudy || data.Windows.Count>0 || data.World?.Frame.Indoors==true?1:0);
         fixed(Vector3* v=ring)translations(U("lights[0]"),n,(float*)v);
         var patch=data.Patch;
         if(patch!=null)
@@ -427,7 +430,7 @@ internal sealed unsafe partial class ShadowDevice
     {
         if(composite==0)return;
         foreach(var image in new[]{paneMap,field,menuField,occlusionMap,sunLand.Depth,sunPose.Depth,lampLand.Depth,lampPose.Depth,fixedLamps.Depth,fixturePose.Depth,listMap,geometry,albedo,spread,outgoing,nearBounce,farBounce,intervalsA,intervalsB,resolved,frontChart.Depth,
-            finishes,scattered,nearDirection,directionsA,directionsB,resolvedDirection,ceilingMap,ceilingScratch,overhead.Depth})
+            finishes,scattered,nearDirection,directionsA,directionsB,resolvedDirection,ceilingMap,ceilingScratch,roomRoutes,overhead.Depth})
         {
             uint id=image.Id;
             ((delegate* unmanaged<int,uint*,void>)gl.Get("DeleteTextures"))(1,&id);

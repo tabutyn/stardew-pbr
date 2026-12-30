@@ -16,6 +16,7 @@ internal sealed partial class OrbitMenu : IClickableMenu,IDisposable
     readonly record struct Pose(Orbit View,OrbitLens Lens,DisplayMode Channel,bool Elevation=false,WaterView Water=WaterView.Normal);
     Scene scene;
     OrbitLight lighting;
+    readonly OrbitLantern orbitLamp=new();
     Scene lightScene;
     readonly OrbitBuffers scratch;
     Cutout[] actors;
@@ -166,6 +167,12 @@ internal sealed partial class OrbitMenu : IClickableMenu,IDisposable
 
     internal void UpdatePointer(int x,int y)
     {
+        var cursor=Pixel(x,y);
+        orbitLamp.Pointer((int)MathF.Floor(cursor.X),(int)MathF.Floor(cursor.Y),
+            !disposed && !returning && !Editing && Context.IsPlayerFree && Game1.game1.IsActive &&
+            !ElevationReview && current==target && target.Channel==DisplayMode.Lit &&
+            drag==null && pan==null && press==null && !shiftPan &&
+            Mouse.GetState().MiddleButton!=ButtonState.Pressed);
         if(ElevationReview && !disposed && !returning)
         {
             if(Mouse.GetState().LeftButton==ButtonState.Pressed)MoveTerrainPointer(x,y);
@@ -450,6 +457,14 @@ internal sealed partial class OrbitMenu : IClickableMenu,IDisposable
             dirty=true;
         }
         ringsVisible=rings.Active;
+        V3? nextLamp=null;
+        if(visible!=null && current==target && !returning && !Editing &&
+            current.Channel==DisplayMode.Lit && visibleArea==source.Frame.Area && source==lightScene &&
+            (RenderSettings.Current.StudyLamp || !ReviewYard.Study(Game1.currentLocation,out _)))
+        {
+            nextLamp=orbitLamp.Track(source,visible,lighting.Source,seconds);
+            dirty|=nextLamp!=lighting.Source;
+        }
         if(!dirty && current==target && visible!=null)return;
         dirty=false;
         var next=target with {View=current.View.Approach(target.View,.56f),
@@ -467,7 +482,7 @@ internal sealed partial class OrbitMenu : IClickableMenu,IDisposable
             lighting=lighting.Refresh(source,default);
             lightScene=source;
         }
-        lighting=lighting.WithActors(snapshot,(float)seconds,daylight);
+        lighting=lighting.WithActors(snapshot,(float)seconds,daylight,nextLamp);
         var light=lighting;
         render=Task.Run(()=>{camera.Draw(source,snapshot,light);return camera;});
     }

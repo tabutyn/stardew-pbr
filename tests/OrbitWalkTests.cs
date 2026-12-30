@@ -77,6 +77,25 @@ internal static class OrbitWalkTests
         var light=new OrbitLight(scene,default,new Vector3(48,48,64));
         var clean=new Survey(w,w,new Orbit(33,56),false,buffer,null,lens2,mesh);
         clean.Draw(scene,null,light);
+        var orbitLamp=new OrbitLantern();
+        var a=light.Source;
+        orbitLamp.Pointer(48,60,true);
+        check(orbitLamp.Track(scene,clean,a,0)==a,
+            "opening orbit keeps the existing light until the pointer moves");
+        orbitLamp.Pointer(70,70,false);
+        orbitLamp.Pointer(70,70,true);
+        check(orbitLamp.Track(scene,clean,a,.1)==a,"camera dragging and release preserve the old aim");
+        orbitLamp.Pointer(72,72,true);
+        var aimed=orbitLamp.Track(scene,clean,a,.2);
+        var contact=clean.LightContact(72,72);
+        check(contact.HasValue && contact.Value.Point==clean.SurfaceAt(72,72) && aimed!=a &&
+              Vector3.Distance(aimed,scene.LanternTarget(contact.Value))<.01f,
+            "a moved orbit lamp stands off from the surface in the actual tilted view");
+        var relit=light.WithActors(Array.Empty<Cutout>(),position:aimed);
+        check(relit.Source==aimed && light.Source==a,
+            "aim changes only the next light packet, preserving in-flight geometry");
+        orbitLamp.Pointer(-1,w,true);
+        check(orbitLamp.Track(scene,clean,aimed,.3)==aimed,"the lamp holds while the pointer leaves the displayed crop");
         var scratch=new OrbitBuffers(n);
         Array.Fill(scratch.Owners,12345);Array.Fill(scratch.Normals,new Vector3(float.NaN));
         var reused=new uint[n];

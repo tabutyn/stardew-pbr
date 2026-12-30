@@ -94,7 +94,7 @@ float sunShade(sampler2D tex,mat4 matrix,vec3 point,float delta,vec2 size,vec3 p
     }
     return shade/(total.x*total.y);
 }
-"+Cube+@"
+"+Cube+Scattering+@"
 float specular(vec3 n,vec3 l,float metal,float rough,float cosine) {
     vec3 h=l+eye;
     float nh=max(0.0,dot(n,h)*inversesqrt(max(.001,dot(h,h))));
@@ -199,7 +199,7 @@ void main() {
     vec4 pos=field(p,0.0), ink=field(p,3.0), glow=field(p,4.0);
     if(pos.w==0.0) {
         // No receiver in the cutaway outside a room.
-        MULT=vec4(inspectAO!=0?vec3(0.):glow.rgb/255.0,1.0);
+        MULT=vec4(inspectAO!=0 || (inspectLight==0 && airMode==3)?vec3(0.):glow.rgb/255.0,1.0);
         ADD=vec4(0.0);
         return;
     }
@@ -384,6 +384,18 @@ void main() {
     }
     factor*=ink.rgb;
     shine+=extra+diffuse*(actor?0.0:params.y*24.0);
+    if(airMode!=0 && inspectLight==0) {
+        float above=actor?max(point.z-glow.w,0.):field(p,5.).w;
+        vec4 air=lightInAir(point,units,above);
+        if(airMode==3) {
+            vec3 only=air.rgb*4.;
+            MULT=preview!=0?vec4(only,1.):vec4(0.,0.,0.,1.);
+            ADD=vec4(only,1.);
+            return;
+        }
+        factor*=air.a;
+        shine=shine*air.a+255.*air.rgb;
+    }
     if(preview!=0) {
         MULT=vec4((factor+shine)/255.0,1.0);ADD=vec4(0.0);return;
     }

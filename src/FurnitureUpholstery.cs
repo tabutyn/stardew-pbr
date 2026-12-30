@@ -129,8 +129,7 @@ internal sealed class UpholsteryArt
         if(arm && z<Layout.Arm && (Layout.Style!=UpholsteryStyle.Wood || z>=Layout.Arm-2))return true;
 
         int aboveSeat=z-Layout.Seat;
-        int tuck=(int)MathF.Round(Math.Clamp(aboveSeat/(float)(Layout.Crest-Layout.Seat),0,1)*
-            Math.Max(0,backAt-seatBack-2));
+        int tuck=(int)MathF.Round(Math.Clamp(aboveSeat/(float)(Layout.Crest-Layout.Seat),0,1)*BackRun);
         bool back=Side?u<backLine || (u<backLine+5 && d>=backAt-2):
             Turn==0?d>=seatBack+tuck-1:d>=backAt-4 && d<backAt+1;
         if(!back)return false;
@@ -141,6 +140,22 @@ internal sealed class UpholsteryArt
             if(crest<=Layout.Seat && Layout.Style==UpholsteryStyle.Vines)crest=Layout.Crest-2;
         }
         return z<crest;
+    }
+
+    int BackRun=>Math.Max(0,backAt-seatBack-2);
+
+    // The physical cushion is built from whole-texel slices. Interpolate
+    // the lighting normal over the same rise and run, before applying
+    // fabric relief. Keep the seat, arms and rolled piping independent.
+    internal Vector3 CushionNormal(int x,int row,Vector3 face)
+    {
+        if(Turn!=0 || BackRun==0 || x<armWidth || x>=Width-armWidth ||
+            Layout.Style is UpholsteryStyle.Wood or UpholsteryStyle.Vines ||
+            (face!=Vector3.UnitY && face!=Vector3.UnitZ))return face;
+        int aboveSeat=Height-Layout.Seat-seatBack-row;
+        int rise=Layout.Crest-Layout.Seat;
+        if(aboveSeat<=0 || aboveSeat>rise+BackRun-1 || row<=highOutline[x]+1)return face;
+        return Vector3.Normalize(new Vector3(0,rise,BackRun));
     }
 
     internal bool RoundedCrest=>!Side && Layout.Style is UpholsteryStyle.Rolled or UpholsteryStyle.Leather or UpholsteryStyle.Flared;

@@ -371,6 +371,21 @@ internal sealed class LiveLighting
         };
         events.Input.ButtonPressed+=(_,e)=>{
             if(ReviewEditing?.Invoke()==true)return;
+            if(e.Button==SButton.V && orbit?.ElevationReview!=true && orbit?.Editing!=true &&
+                Game1.keyboardDispatcher?.Subscriber?.Selected!=true && Available() && GeometryEnabled &&
+                (Context.IsPlayerFree && Game1.activeClickableMenu==null || TelevisionDialogue()) &&
+                GpuComposite.Device is { } airDevice)
+            {
+                helper.Input.Suppress(e.Button);
+                if(helper.Input.IsDown(SButton.LeftShift) || helper.Input.IsDown(SButton.RightShift))
+                {
+                    airDevice.AirScope=(AirSource)(((int)airDevice.AirScope+1)%4);
+                    airDevice.SetAir(airDevice.Air==AirMode.Off?AirMode.Only:airDevice.Air);
+                }
+                else airDevice.SetAir((AirMode)(((int)airDevice.Air+1)%4));
+                Game1.addHUDMessage(new HUDMessage($"Light in air · {airDevice.AirLabel} · {airDevice.AirScope}",2));
+                return;
+            }
             bool compare=e.Button==SButton.F8 && (helper.Input.IsDown(SButton.LeftShift) || helper.Input.IsDown(SButton.RightShift));
             bool indirect=e.Button==SButton.F8 && (helper.Input.IsDown(SButton.LeftControl) || helper.Input.IsDown(SButton.RightControl));
             if(compare || indirect)
@@ -436,7 +451,10 @@ internal sealed class LiveLighting
                     return;
                 }
             }
-            if(e.Button==SButton.H && Context.IsPlayerFree && CanStartOrbit)
+            // The study uses H for its hearth. This handler runs before
+            // ReviewYard's input handler, so leave the key to that room.
+            if(e.Button==SButton.H && Context.IsPlayerFree && CanStartOrbit &&
+                !ReviewYard.Study(Game1.currentLocation,out bool _))
             {
                 helper.Input.Suppress(e.Button);
                 var (x,y)=OrbitPointer(e.Cursor);
@@ -864,9 +882,14 @@ internal sealed class LiveLighting
             }
             var viewport=Game1.viewport;
             var map=Game1.currentLocation.Map;
-            if(ready==null || ready.View.Mode!=v.Mode || !SceneExposure.Covers(ready.View,area,map.DisplayWidth,map.DisplayHeight,
-                viewport.X,viewport.Y,viewport.Width,viewport.Height))
+            bool covered=ready!=null && SceneExposure.Covers(ready.View,area,map.DisplayWidth,map.DisplayHeight,
+                viewport.X,viewport.Y,viewport.Width,viewport.Height);
+            if(!covered || ready==null || ready.View.Mode!=v.Mode)
             {
+                // A camera cut within one location can leave the old field
+                // entirely off screen. Start the new field on the pointer.
+                // Keep the spring through ordinary panning and mode switches.
+                if(!covered)lantern.Reset();
                 exposure=default;
                 displayedActors=null;
                 shown=null;
