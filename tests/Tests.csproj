@@ -12,6 +12,9 @@
     <Compile Include="../src/TriangleLights.cs" />
     <Compile Include="../src/RenderSettings.cs" />
     <Compile Include="../src/GpuFrame.cs" />
+    <Compile Include="../src/FixtureAtlas.cs" />
+    <Compile Include="../src/ProbeShader.cs" />
+    <Compile Include="../src/ProbeLighting.cs" />
     <Compile Include="../src/GpuComposite.cs" />
     <Compile Include="../src/GpuShader.cs" />
     <Compile Include="../src/ShadowDevice.cs" />

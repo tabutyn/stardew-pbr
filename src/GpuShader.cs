@@ -2,8 +2,43 @@ namespace StardewPBR;
 
 // Legacy DesktopGL on macOS and the GL 3.2 path use the same equations.
 // Cube orientation is the one in DepthField.Lamp, including the +/-Z caps.
-internal static class GpuShader
+internal static partial class GpuShader
 {
+    const string Lookup=@"uniform sampler2D lightTable, poses;
+uniform vec3 tableSize,movingGrid;
+uniform vec4 tileGrid;
+vec4 entry(float address) {
+    return SAMPLE(lightTable,(vec2(mod(address,tableSize.x),floor(address/tableSize.x))+.5)/tableSize.xy);
+}
+vec2 nearby(vec3 point) {
+    vec2 tile=floor(point.xy/tableSize.z)-tileGrid.xy;
+    if(any(lessThan(tile,vec2(0.))) || any(greaterThanEqual(tile,tileGrid.zw)))return vec2(0.);
+    return entry(tile.x+tile.y*tileGrid.z).xy;
+}
+";
+    const string Cube=@"// Atlas columns contain complete 3x2 cubes. Clamp to the texel centres
+// within this face, even for exactly diagonal rays on two cube faces.
+vec3 cube(vec3 v,float slot,vec3 grid) {
+    vec3 a=abs(v);
+    float d=max(a.x,max(a.y,a.z));
+    if(d<=.25 || d>=144.0)return vec3(0.0,0.0,-1.0);
+    vec2 face,uv;
+    if(a.x>=a.y && a.x>=a.z) {
+        face=vec2(v.x<0.0?1.0:0.0,0.0);
+        uv=vec2(v.x<0.0?v.y:-v.y,-v.z);
+    } else if(a.y>=a.z) {
+        face=v.y<0.0?vec2(0.0,1.0):vec2(2.0,0.0);
+        uv=vec2(v.y<0.0?-v.x:v.x,-v.z);
+    } else {
+        face=vec2(v.z<0.0?2.0:1.0,1.0);
+        uv=vec2(v.z<0.0?v.x:-v.x,-v.y);
+    }
+    float gutter=.5/grid.z;
+    vec2 tile=vec2(mod(slot,grid.x),floor(slot/grid.x));
+    vec2 st=(tile+(face+clamp(.5+.5*uv/d,gutter,1.0-gutter))/vec2(3.0,2.0))/grid.xy;
+    return vec3(st,144.0/143.75*(1.0-.25/d)-.25*(.14+d/grid.z)/(d*d));
+}
+";
     internal const string Vertex=@"void main() {
         gl_Position=vec4(gl_VertexID==1?3.0:-1.0,gl_VertexID==2?3.0:-1.0,0.0,1.0);
     }";
@@ -13,7 +48,7 @@ uniform mat4 sunlightA, sunlightB;
 uniform vec3 bias, eye, ambient, beam, sunDir, center, dims, patchOffset;
 uniform vec4 rect, params, localGrid, sunSize;
 uniform vec3 lights[16];
-uniform vec4 places[64], powers[64];
+"+Lookup+Gather+@"
 uniform int count, fixedCount, preview, crop, occlude, aoPercent, inspectAO;
 vec4 field(vec2 p, float channel) {
     return SAMPLE(receivers,(p*vec2(6.0,1.0)+vec2(channel+.5,.5))/dims.xy);
@@ -47,28 +82,7 @@ float bodyShade(sampler2D tex,mat4 matrix,vec3 point,float delta,vec2 size) {
     }
     return shade;
 }
-// Atlas columns contain complete 3x2 cubes. Clamp to the texel centres
-// within this face, even for exactly diagonal rays on two cube faces.
-vec3 cube(vec3 v,float slot,vec3 grid) {
-    vec3 a=abs(v);
-    float d=max(a.x,max(a.y,a.z));
-    if(d<=.25 || d>=144.0)return vec3(0.0,0.0,-1.0);
-    vec2 face,uv;
-    if(a.x>=a.y && a.x>=a.z) {
-        face=vec2(v.x<0.0?1.0:0.0,0.0);
-        uv=vec2(v.x<0.0?v.y:-v.y,-v.z);
-    } else if(a.y>=a.z) {
-        face=v.y<0.0?vec2(0.0,1.0):vec2(2.0,0.0);
-        uv=vec2(v.y<0.0?-v.x:v.x,-v.z);
-    } else {
-        face=vec2(v.z<0.0?2.0:1.0,1.0);
-        uv=vec2(v.z<0.0?v.x:-v.x,-v.y);
-    }
-    float gutter=.5/grid.z;
-    vec2 tile=vec2(mod(slot,grid.x),floor(slot/grid.x));
-    vec2 st=(tile+(face+clamp(.5+.5*uv/d,gutter,1.0-gutter))/vec2(3.0,2.0))/grid.xy;
-    return vec3(st,144.0/143.75*(1.0-.25/d)-.25*(.14+d/grid.z)/(d*d));
-}
+"+Cube+@"
 float specular(vec3 n,vec3 l,float metal,float rough,float cosine) {
     vec3 h=l+eye;
     float nh=max(0.0,dot(n,h)*inversesqrt(max(.001,dot(h,h))));
@@ -242,28 +256,68 @@ void main() {
     // Daylight reduces the cursor pool more than reflective glints.
     diffuse*=mix(1.,.49,day);
     extra*=mix(1.,.58,day*smoothstep(.12,.57,face.w));
-    for(int j=0;j<fixedCount;j++) {
-        vec4 source=places[j],color=powers[j];
+    vec3 cursorDiffuse=diffuse,cursorSpec=extra;
+    vec3 spill=vec3(0.),bounce=vec3(0.);
+    float baked=0.;
+    if(chart.z>0. && !actor && ink.w<0.) {
+        gatherLight(point,face.xyz,spill,bounce,baked);
+        // Exact direct shading on steep, metallic or disoccluded faces.
+        if(chart.w<.5 || face.z<.98 || normal.w>.05 || dot(n,face.xyz)<.97) {
+            spill=vec3(0.);baked=0.;
+        }
+    }
+    float exposure=mix(1.,.53,day);
+    diffuse+=spill*exposure;
+    vec2 span=fixedCount>0?nearby(point):vec2(0.);
+    for(int j=0;j<int(span.y);j++) {
+        float address=span.x+float(j)*3.;
+        vec4 source=entry(address),color=entry(address+1.);
         vec3 ray=(source.xyz-point)*units;
         float d2=dot(ray,ray),fall=1.0-d2/(source.w*source.w);
         if(fall<=0.0 || d2<.0001 || (ink.w>=0.0 && ink.w==color.w))continue;
+        float fraction=source.w>0.?baked*smoothstep(28.,48.,sqrt(d2)):0.;
+        if(fraction>=.9999)continue;
         vec3 l=ray*inversesqrt(d2);
         float nl=max(0.0,dot(n,l));
         if(cliff)nl*=smoothstep(0.0,.125,dot(face.xyz,l));
         if(occlude!=0) {
             float offset=mix(.2,.12+sqrt(d2)/localGrid.z,day);
-            vec3 uv=cube(-ray+face.xyz*offset,float(j),localGrid.xyz);
-            if(uv.z>SAMPLE(fixtures,uv.xy).r)continue;
+            vec3 slots=entry(address+2.).xyz;
+            if(slots.x< -1.)continue;
+            if(slots.x>=0.) {
+                vec3 uv=cube(-ray+face.xyz*offset,slots.x,localGrid.xyz);
+                if(uv.z>SAMPLE(fixtures,uv.xy).r)continue;
+            }
+            if(slots.y>=0.) {
+                vec3 uv=cube(-ray+face.xyz*offset,slots.y,movingGrid);
+                if(uv.z>SAMPLE(poses,uv.xy).r)color.rgb*=1.-slots.z;
+            }
         }
         if(source.w<0.0) {
             vec3 pulse=color.rgb*fall*fall*(.28+nl)/(1.0+d2/520.0);
             factor+=pulse;shine+=pulse*44.0;
         } else {
-            float energy=1.45*fall*fall/(1.0+d2/2050.0);
+            float energy=(1.-fraction)*1.45*fall*fall/(1.0+d2/2050.0);
             diffuse+=color.rgb*energy*mix(1.,.53,day)*(actor?.14+.92*nl:(cliff?0.0:.10)+nl*(.94-.45*normal.w));
             if(!actor)extra+=color.rgb*128.0*specular(n,l,normal.w,face.w,nl)*energy;
         }
     }
+    if(inspectLight==2) {
+        MULT=preview!=0?vec4(bounce*exposure,1.):vec4(0.,0.,0.,1.);
+        ADD=vec4(bounce*exposure,1.);
+        return;
+    }
+    // Compress only overlapping fixture light. Preserve the hue, the
+    // cursor, ambient exposure and highlight contrast of isolated lamps.
+    vec3 localLight=diffuse-cursorDiffuse;
+    vec3 localSpec=extra-cursorSpec;
+    vec3 sum=localLight+localSpec/255.;
+    float peakLight=max(sum.x,max(sum.y,sum.z));
+    float surplus=max(peakLight-.8,0.);
+    float gainLight=1.-surplus*surplus/((.68+surplus)*max(peakLight,.001));
+    diffuse=cursorDiffuse+localLight*gainLight;
+    extra=cursorSpec+localSpec*gainLight;
+    if(inspectLight==0)factor+=bounce*exposure;
     factor+=diffuse;
     if(day>0.) {
         // Soft shoulder on illumination of a white receiver. Scale all channels

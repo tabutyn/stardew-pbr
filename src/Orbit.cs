@@ -260,7 +260,7 @@ internal sealed partial class Survey
             return (uint)x<w && (uint)y<h && fish.Read(y*w+x,out sample) &&
                 Abs(p.Z-scene.Height[y*w+x])<=CursorRipples.Amplitude+1;
         }
-        if(GpuComposite.Active && light.FixtureCount<=64)
+        if(GpuComposite.Active)
         {
             // The camera supplies only visible material samples. A single
             // compositor lights both these and the native sprite camera.

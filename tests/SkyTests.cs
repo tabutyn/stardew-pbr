@@ -46,6 +46,14 @@ internal static class SkyTests
             Length(Sky.Review)>1.7f && Length(Sky.Review)<Length(dawn) &&
             Enumerable.Range(360,780).All(m=>Vector3.Distance(Day(m).Direction,Day(m+1).Direction)<.025f),
             "low sun stays near the camera axis and turns continuously through the afternoon");
+        var dial=new RenderSettings();
+        var hours=new[]{720,960,1170,1320,360,540};
+        check(hours.All(h=>(dial=dial.ReviewStep(0,false,false)).PreviewMinutes==h) &&
+            dial.ReviewStep(0,true,false).ReviewStep(0,true,false).PreviewMinutes==1320,
+            "review clock cycles dawn through night in both directions from the yard morning");
+        check(dial.ReviewStep(0,false,true).PreviewMinutes==550 && dial.ReviewStep(0,true,true).PreviewMinutes==530 &&
+            dial.ToggleSweep(2).ReviewStep(2,false,true) is {Sweeping:false,PreviewMinutes:370},
+            "fine review time changes by ten minutes and stops an active sweep");
         var time=new RenderSettings().WithTime(725);
         check(time.TimeAt(0)==730 && time.WithTime(1).TimeAt(0)==360 &&
             time.WithTime(3000).TimeAt(0)==1560 && time.WithTime(null).TimeAt(0)==null &&

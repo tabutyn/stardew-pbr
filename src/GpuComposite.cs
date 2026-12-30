@@ -65,7 +65,6 @@ internal sealed unsafe partial class ShadowDevice
     readonly LayerCache sunLand=new(),sunPose=new(),lampLand=new(),lampPose=new(),fixedLamps=new();
     readonly Dictionary<string,int> uniforms=new();
     readonly Vector3[] ring=new Vector3[RenderSettings.PointCount];
-    readonly Vector4[] sources=new Vector4[64],powers=new Vector4[64];
     uint composite,fbo;
     internal int Compositions {get;private set;}
     internal int DepthPasses {get;private set;}
@@ -77,7 +76,6 @@ internal sealed unsafe partial class ShadowDevice
     delegate* unmanaged<int,int,void> number;
     delegate* unmanaged<int,float,float,float,void> triple;
     delegate* unmanaged<int,float,float,float,float,void> four;
-    delegate* unmanaged<int,int,float*,void> vectors;
     delegate* unmanaged<uint,uint,nint> fence;
     delegate* unmanaged<nint,uint,ulong,void> wait;
     delegate* unmanaged<nint,void> release;
@@ -99,7 +97,6 @@ internal sealed unsafe partial class ShadowDevice
             number=(delegate* unmanaged<int,int,void>)gl.Get("Uniform1i");
             triple=(delegate* unmanaged<int,float,float,float,void>)gl.Get("Uniform3f");
             four=(delegate* unmanaged<int,float,float,float,float,void>)gl.Get("Uniform4f");
-            vectors=(delegate* unmanaged<int,int,float*,void>)gl.Get("Uniform4fv");
             fence=(delegate* unmanaged<uint,uint,nint>)gl.Get("FenceSync");
             wait=(delegate* unmanaged<nint,uint,ulong,void>)gl.Get("WaitSync");
             release=(delegate* unmanaged<nint,void>)gl.Get("DeleteSync");
@@ -107,13 +104,14 @@ internal sealed unsafe partial class ShadowDevice
             string output=gl.Legacy?"#define MULT gl_FragData[0]\n#define ADD gl_FragData[1]\n#define SAMPLE texture2D\n":
                 "out vec4 results[2];\n#define MULT results[0]\n#define ADD results[1]\n#define SAMPLE texture\n";
             composite=Link(GpuShader.Vertex,output+GpuShader.Fragment);
+            InitializeProbes(output);
             uint id;
             ((delegate* unmanaged<int,uint*,void>)gl.Get("GenFramebuffers"))(1,&id);fbo=id;
             ((delegate* unmanaged<uint,uint,void>)gl.Get("BindFramebuffer"))(Framebuffer,fbo);
             ((delegate* unmanaged<uint,void>)gl.Get("ReadBuffer"))(0);
             use(composite);
             int slot=0;
-            foreach(var sampler in new[]{"receivers","sunA","sunB","areaA","areaB","fixtures","visibilityMap"})
+            foreach(var sampler in new[]{"receivers","sunA","sunB","areaA","areaB","fixtures","visibilityMap","lightTable","poses","terrain","spread","closeBounce","distantBounce"})
                 number(U(sampler),slot++);
             CheckError();
         }
@@ -136,7 +134,7 @@ internal sealed unsafe partial class ShadowDevice
         if(image.W==w && image.H==h)return;
         image.W=w;image.H=h;
         ((delegate* unmanaged<uint,int,int,int,int,int,uint,uint,void*,void>)gl.Get("TexImage2D"))
-            (Texture,0,depth?0x8CAC:image==occlusionMap?0x881A:0x8814,w,h,0,depth?Depth:RGBA,Float,null);
+            (Texture,0,depth?0x8CAC:(image==occlusionMap || image==spread || image==outgoing || image==nearBounce || image==farBounce)?0x881A:0x8814,w,h,0,depth?Depth:RGBA,Float,null);
         CheckError();
     }
     void Complete()
@@ -174,8 +172,8 @@ internal sealed unsafe partial class ShadowDevice
         {
             int i=0;
             for(;i<points;i++)
-                if(layer.Positions[i]!=(local?data.Fixtures[i].Point:ring[i]) ||
-                    local && layer.Excludes[i]!=data.Fixtures[i].Exclude)break;
+                if(layer.Positions[i]!=(local?posedLights[i].Point:ring[i]) ||
+                    local && layer.Excludes[i]!=posedLights[i].Exclude)break;
             if(i==points)return;
         }
         if(layer.Positions.Length!=points)
@@ -185,8 +183,8 @@ internal sealed unsafe partial class ShadowDevice
         DepthTarget(layer,data.Scale,models,points==0?1:3*columns*size,points==0?1:2*rows*size);
         for(int i=0;i<points;i++)
         {
-            Vector3 source=layer.Positions[i]=local?data.Fixtures[i].Point:ring[i];
-            int omit=layer.Excludes[i]=local?data.Fixtures[i].Exclude:int.MinValue;
+            Vector3 source=layer.Positions[i]=local?posedLights[i].Point:ring[i];
+            int omit=layer.Excludes[i]=local?posedLights[i].Exclude:int.MinValue;
             var cube=DepthField.Lamp(data.Scale,source,size,cpu:false);
             for(int face=0;face<6;face++)
                 Render(cube.Views[face],(i%columns*3+face%3)*size,(i/columns*2+face/3)*size,size,size,models,omit);
@@ -242,15 +240,8 @@ internal sealed unsafe partial class ShadowDevice
     {
         int n=data.Settings.Samples;
         for(int i=0;i<n;i++)ring[i]=data.Settings.Point(data.Source,i);
-        int f=data.Fixtures.Count;
-        if(f>sources.Length)throw new InvalidOperationException($"Too many simultaneous light fixtures ({f})");
-        for(int i=0;i<f;i++)
-        {
-            var light=data.Fixtures[i];
-            sources[i]=new(light.Point,light.Reach);
-            powers[i]=new(light.Color,light.Sign);
-        }
-        int rows=(n+3)/4,localRows=Math.Max(1,(f+7)/8);
+        data.ResolveLights();
+        int rows=(n+3)/4;
         Unit(0);
         use(depthProgram);
         ((delegate* unmanaged<uint,void>)gl.Get("EnableVertexAttribArray"))(0);
@@ -260,15 +251,7 @@ internal sealed unsafe partial class ShadowDevice
         SunLayer(data,sunPose,data.Moving);
         Cubes(data,lampLand,Local(data,lampLand,data.Landscape),n,4,rows,false);
         Cubes(data,lampPose,Local(data,lampPose,data.Moving),n,4,rows,false);
-        ModelInstance[] all;
-        var prior=fixedLamps.Models;
-        if(f==0)all=Array.Empty<ModelInstance>();
-        else if(data.Moving.Length==0)all=data.Landscape;
-        else if(prior.Length==data.Landscape.Length+data.Moving.Length &&
-            prior.AsSpan(0,data.Landscape.Length).SequenceEqual(data.Landscape) &&
-            prior.AsSpan(data.Landscape.Length).SequenceEqual(data.Moving))all=prior;
-        else all=data.Landscape.Concat(data.Moving).ToArray();
-        Cubes(data,fixedLamps,all,f,8,localRows,true);
+        FixtureDepth(data);
         attach(Framebuffer,0x8D00,Texture,0,0);
         ((delegate* unmanaged<uint,void>)gl.Get("Disable"))(0x0B71);
         use(composite);
@@ -283,19 +266,19 @@ internal sealed unsafe partial class ShadowDevice
         triple(U("bias"),sunLand.Sun?.Bias??-1,sunPose.Sun?.Bias??-1,rows);
         triple(U("dims"),width,data.Rows,data.Height);
         four(U("params"),data.Scale.ZScale,data.Preview?0:data.Sky.Night,133+RenderSettings.LightRadius,FaceSize);
-        four(U("localGrid"),8,localRows,FixtureSize,data.Sky.OutdoorExposure);
+        UploadTiles(data);
+        BindChart(data);
+        four(U("localGrid"),columns,this.rows,side,data.Sky.OutdoorExposure);
+        four(U("tileGrid"),tiles.Left,tiles.Top,tiles.Width,tiles.Height);
+        triple(U("tableSize"),listMap.W,listMap.H,FixtureTiles.Side);
+        triple(U("movingGrid"),MovingColumns,DynamicSlots/MovingColumns,FixtureSize);
         Vec("ambient",data.Ambient);Vec("eye",data.Eye);Vec("center",data.Source);
         Vec("beam",data.Sky.Beam);Vec("sunDir",data.Sky.Direction);
         number(U("count"),n);number(U("preview"),data.Preview?1:0);number(U("occlude"),data.Shadows?1:0);
-        number(U("fixedCount"),f);
+        number(U("fixedCount"),data.Fixtures.Count);
         number(U("aoPercent"),data.Settings.Occlusion);
         number(U("inspectAO"),data.Settings.ShowOcclusion?1:0);
         fixed(Vector3* v=ring)translations(U("lights[0]"),n,(float*)v);
-        if(f>0)
-        {
-            fixed(Vector4* v=sources)vectors(U("places[0]"),f,(float*)v);
-            fixed(Vector4* v=powers)vectors(U("powers[0]"),f,(float*)v);
-        }
         var patch=data.Patch;
         if(patch!=null)
         {
@@ -377,7 +360,7 @@ internal sealed unsafe partial class ShadowDevice
         // still need complete textures on legacy DesktopGL drivers.
         if(field.Id==0)
         {
-            for(int i=1;i<=6;i++){Unit(i);bindTexture(Texture,menuField.Id);}
+            for(int i=1;i<=12;i++){Unit(i);bindTexture(Texture,menuField.Id);}
             Unit(0);
         }
         number(U("preview"),2);
@@ -422,11 +405,12 @@ internal sealed unsafe partial class ShadowDevice
     void ReleaseComposite()
     {
         if(composite==0)return;
-        foreach(var image in new[]{field,menuField,occlusionMap,sunLand.Depth,sunPose.Depth,lampLand.Depth,lampPose.Depth,fixedLamps.Depth})
+        foreach(var image in new[]{field,menuField,occlusionMap,sunLand.Depth,sunPose.Depth,lampLand.Depth,lampPose.Depth,fixedLamps.Depth,fixturePose.Depth,listMap,geometry,albedo,spread,outgoing,nearBounce,farBounce})
         {
             uint id=image.Id;
             ((delegate* unmanaged<int,uint*,void>)gl.Get("DeleteTextures"))(1,&id);
         }
+        if(probeProgram!=0)((delegate* unmanaged<uint,void>)gl.Get("DeleteProgram"))(probeProgram);
         ((delegate* unmanaged<uint,void>)gl.Get("DeleteProgram"))(composite);
     }
 }

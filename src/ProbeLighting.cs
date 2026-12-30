@@ -1,0 +1,198 @@
+using System.Numerics;
+
+namespace StardewPBR;
+
+internal enum ProbeMode { Exact, Single, Cascades }
+internal enum LightInspection { Combined, Direct, Bounce }
+
+internal sealed unsafe partial class ShadowDevice
+{
+    readonly Image geometry=new(),albedo=new(),spread=new(),outgoing=new(),nearBounce=new(),farBounce=new();
+    uint probeProgram;
+    readonly Dictionary<string,int> probeUniforms=new();
+    int P(string name)
+    {
+        if(!probeUniforms.TryGetValue(name,out var id))probeUniforms[name]=id=Location(probeProgram,name);
+        return id;
+    }
+    internal void RepaintLighting()=>PendingLights=true;
+    internal ProbeMode Grids=ProbeMode.Cascades;
+    internal LightInspection Inspect=LightInspection.Combined;
+    internal int QueuedProbes=>dirtyProbes.Count;
+    internal long OldestProbe=>dirtyProbes.Count==0?0:frame-dirtyProbes.Values.Min(job=>job.Since);
+    internal int ProbePasses {get;private set;}
+    internal long ProbeBytes=>(long)geometry.W*geometry.H*56+(long)farBounce.W*farBounce.H*8;
+    internal double ProbeSubmitMs {get;private set;}
+    const int PatchSize=32;
+    WeakReference<Scene>? chartScene;
+    ProbeMode previousMode;
+    // Keep one pending job per world patch. A newer light edit restarts
+    // the blend, retaining the waiting age of an already queued patch.
+    readonly record struct Job(long Since,long Due,int Pass);
+    readonly Dictionary<(int X,int Y),Job> dirtyProbes=new();
+    readonly Dictionary<LampKey,Emitter> lastSources=new(),currentSources=new();
+    bool lastShadows;
+    void InitializeProbes(string output)
+    {
+        probeProgram=Link(GpuShader.Vertex,output+GpuShader.Probe);
+        use(probeProgram);
+        number(P("fixtures"),5);number(P("lightTable"),7);
+        number(P("terrain"),9);number(P("paint"),10);number(P("outgoing"),11);
+    }
+    void DrawProbe(int x,int y,int w,int h,int phase,Image first,Image? second=null)
+    {
+        attach(Framebuffer,Color,Texture,first.Id,0);
+        attach(Framebuffer,Color+1,Texture,second?.Id??0,0);
+        uint* buffers=stackalloc uint[2]{Color,Color+1};
+        ((delegate* unmanaged<int,uint*,void>)gl.Get("DrawBuffers"))(second==null?1:2,buffers);
+        Complete();
+        number(P("stage"),phase);
+        viewport(x,y,w,h);
+        ((delegate* unmanaged<uint,int,int,void>)gl.Get("DrawArrays"))(4,0,3);
+        attach(Framebuffer,Color,Texture,0,0);
+        attach(Framebuffer,Color+1,Texture,0,0);
+    }
+
+    void StartChart(Scene scene)
+    {
+        chartScene=new(scene);
+        lastSources.Clear();dirtyProbes.Clear();
+        int w=(scene.W+3)/4,h=(scene.H+3)/4;
+        void Clear(Image image,int width,int height)
+        {
+            Allocate(image,width,height,false);
+            attach(Framebuffer,Color,Texture,image.Id,0);
+            ((delegate* unmanaged<uint,void>)gl.Get("DrawBuffer"))(Color);
+            Complete();
+            ((delegate* unmanaged<uint,void>)gl.Get("Clear"))(0x4000);
+            attach(Framebuffer,Color,Texture,0,0);
+        }
+        Unit(9);
+        Clear(spread,w,h);Clear(outgoing,w,h);
+        Clear(nearBounce,w,h);Clear(farBounce,(w+1)/2,(h+1)/2);
+        var buffer=System.Buffers.ArrayPool<Vector4>.Shared.Rent(w*h*2);
+        try
+        {
+            for(int y=0;y<h;y++)for(int x=0;x<w;x++)
+            {
+                int u=Math.Min(x*4+2,scene.W-1),v=Math.Min(y*4+2,scene.H-1),i=v*scene.W+u;
+                int owner=scene.Frame.Owner[i];
+                var rgb=scene.Frame.Rgb;
+                var tint=owner<0?new Vector3(.5f):new Vector3(rgb[3*i],rgb[3*i+1],rgb[3*i+2])/255;
+                buffer[y*w+x]=new(scene.Frame.Reconstruction.Normal(scene.SurfaceNormal[i]),scene.Height[i]);
+                buffer[w*h+y*w+x]=new(tint,owner);
+            }
+            fixed(Vector4* samples=buffer)
+            {
+                var upload=(delegate* unmanaged<uint,int,int,int,int,int,uint,uint,void*,void>)gl.Get("TexSubImage2D");
+                Allocate(geometry,w,h,false);
+                upload(Texture,0,0,0,w,h,RGBA,Float,samples);
+                Allocate(albedo,w,h,false);
+                upload(Texture,0,0,0,w,h,RGBA,Float,samples+w*h);
+            }
+        }
+        finally{System.Buffers.ArrayPool<Vector4>.Shared.Return(buffer);}
+    }
+    void Dirty(Emitter e,Reconstruction scale)
+    {
+        var center=ArtCamera.Project(e.Point);
+        float dx=e.Reach+36,dy=e.Reach*scale.ProjectedRadius+36;
+        int block=4*PatchSize;
+        for(int y=Math.Max(0,(int)(center.Y-dy)/block);y*PatchSize<geometry.H && y*block<=center.Y+dy;y++)
+        for(int x=Math.Max(0,(int)(center.X-dx)/block);x*PatchSize<geometry.W && x*block<=center.X+dx;x++)
+        {
+            var key=(x,y);
+            dirtyProbes[key]=new(dirtyProbes.TryGetValue(key,out var existing)?existing.Since:frame,frame,0);
+        }
+    }
+    void RefreshChart(GpuFrame data)
+    {
+        var scene=data.World!;
+        if(chartScene==null || !chartScene.TryGetTarget(out var previous) || previous!=scene ||
+            previousMode!=Grids || data.Shadows!=lastShadows)StartChart(scene);
+        previousMode=Grids;lastShadows=data.Shadows;
+        currentSources.Clear();
+        foreach(var e in data.Fixtures)
+        {
+            if(e.Reach<=0)continue;
+            var key=Key(e);
+            // Multiple co-located emitters share depth but all add radiance.
+            currentSources[key]=currentSources.TryGetValue(key,out var old)?e with {Color=e.Color+old.Color}:e;
+        }
+        foreach(var (key,e) in lastSources)
+            if(!currentSources.TryGetValue(key,out var now) || now.Reach!=e.Reach)Dirty(e,data.Scale);
+        foreach(var (key,e) in currentSources)
+            if(!lastSources.TryGetValue(key,out var old) || old!=e)Dirty(e,data.Scale);
+        lastSources.Clear();
+        foreach(var item in currentSources)lastSources.Add(item.Key,item.Value);
+        // Wait for complete static visibility. Never bake unshadowed
+        // placeholders into the chart while new depth faces are queued.
+        if(dirtyProbes.Count==0 || pendingLamps.Count>FixtureUpdates)return;
+        use(probeProgram);
+        if(!gl.Legacy)((delegate* unmanaged<uint,void>)gl.Get("DisableVertexAttribArray"))(0);
+        four(P("tileGrid"),tiles.Left,tiles.Top,tiles.Width,tiles.Height);
+        triple(P("tableSize"),listMap.W,listMap.H,FixtureTiles.Side);
+        triple(P("atlas"),geometry.W,geometry.H,data.Scale.ZScale);
+        four(P("localGrid"),columns,rows,side,0);
+        Unit(9);bindTexture(Texture,geometry.Id);
+        Unit(10);bindTexture(Texture,albedo.Id);
+        var focus=ArtCamera.Project(data.Focus)/(PatchSize*4);
+        // A fixed work unit plus a host submission deadline. Keep the
+        // original enqueue time across edits so the outskirts make progress.
+        long started=System.Diagnostics.Stopwatch.GetTimestamp();
+        for(int budget=0;budget<3 && dirtyProbes.Count!=0;budget++)
+        {
+            (int X,int Y) next=default;
+            float best=float.PositiveInfinity;
+            foreach(var (cell,job) in dirtyProbes)
+            {
+                if(frame<job.Due)continue;
+                float distance=Vector2.Distance(focus,new(cell.X+.5f,cell.Y+.5f));
+                float priority=distance-(frame-job.Since)*.25f;
+                if(priority<best){best=priority;next=cell;}
+            }
+            if(float.IsPositiveInfinity(best))break;
+            int phase=dirtyProbes[next].Pass;
+            if(phase==3)dirtyProbes.Remove(next);
+            else dirtyProbes[next]=new(frame,frame+7,phase+1);
+            int x=next.X*PatchSize,y=next.Y*PatchSize;
+            int w=Math.Min(PatchSize,geometry.W-x),h=Math.Min(PatchSize,geometry.H-y);
+            // A seven-sample apron supplies the entire second ring, even
+            // when its neighbor is still in the queue.
+            int left=Math.Max(0,x-7),top=Math.Max(0,y-7);
+            Unit(11);bindTexture(Texture,albedo.Id);
+            DrawProbe(left,top,Math.Min(geometry.W,x+w+7)-left,Math.Min(geometry.H,y+h+7)-top,0,spread,outgoing);
+            bindTexture(Texture,outgoing.Id);
+            // Blend only reflected energy. Immediate light is never delayed,
+            // and the final pass overwrites any remaining energy exactly.
+            if(phase<3)
+            {
+                ((delegate* unmanaged<uint,void>)gl.Get("Enable"))(0x0BE2);
+                ((delegate* unmanaged<float,float,float,float,void>)gl.Get("BlendColor"))(0,0,0,.35f+.15f*phase);
+                ((delegate* unmanaged<uint,uint,void>)gl.Get("BlendFunc"))(0x8003,0x8004);
+            }
+            DrawProbe(x,y,w,h,Grids==ProbeMode.Single?3:1,nearBounce);
+            if(Grids==ProbeMode.Cascades)DrawProbe(x/2,y/2,(w+1)/2,(h+1)/2,2,farBounce);
+            if(phase<3)((delegate* unmanaged<uint,void>)gl.Get("Disable"))(0x0BE2);
+            ProbePasses++;
+            if((System.Diagnostics.Stopwatch.GetTimestamp()-started)*1000.0/System.Diagnostics.Stopwatch.Frequency>.65)break;
+        }
+        use(composite);
+    }
+    void BindChart(GpuFrame data)
+    {
+        bool active=Grids!=ProbeMode.Exact && data.World!=null && data.Fixtures.Any(e=>e.Reach>0);
+        long start=System.Diagnostics.Stopwatch.GetTimestamp();
+        if(active)RefreshChart(data);
+        else
+        {
+            dirtyProbes.Clear();lastSources.Clear();chartScene=null;
+        }
+        PendingLights|=dirtyProbes.Count!=0;
+        ProbeSubmitMs=(System.Diagnostics.Stopwatch.GetTimestamp()-start)*1000.0/System.Diagnostics.Stopwatch.Frequency;
+        four(U("chart"),geometry.W,geometry.H,active?(int)Grids:0,dirtyProbes.Values.Any(job=>job.Pass==0)?0:1);
+        number(U("inspectLight"),(int)Inspect);
+        void Sample(int unit,Image map){Unit(unit);bindTexture(Texture,active?map.Id:field.Id);}
+        Sample(9,geometry);Sample(10,spread);Sample(11,nearBounce);Sample(12,farBounce);
+    }
+}

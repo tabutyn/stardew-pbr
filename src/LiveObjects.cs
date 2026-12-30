@@ -97,6 +97,7 @@ internal sealed partial class LiveObjects
         {
             if(!Inside(tile))continue;
             placed[tile]=obj;
+            TrackLight(tile,obj);
             if(Campfire(obj))campfires.Add(((StardewValley.Torch)obj,obj.isOn.Value));
             if(obj is Fence fence)TrackFence(location,tile,fence);
             else Add(tile,obj);
@@ -311,6 +312,7 @@ internal sealed partial class LiveObjects
             placed.TryGetValue(tile,out var before);
             location.objects.TryGetValue(tile,out var after);
             if(ReferenceEquals(before,after))continue;
+            TrackLight(tile,after);
             if(before is Fence || after is Fence)MarkFence(tile);
             if(before!=null)placed.Remove(tile);
             if(before is Fence)

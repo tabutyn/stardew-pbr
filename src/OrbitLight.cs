@@ -309,14 +309,13 @@ internal sealed class OrbitLight
     readonly List<(Emitter Light,bool Pulse)> emitters=new();
     internal void Emitters(GpuFrame target,float pulse,View? view=null)
     {
+        target.LiveSources=options.Torches;
+        target.Window=view;
+        target.CapturedCount=emitters.Count;
         foreach(var (light,animated) in emitters)
         {
-            if(view is View v)
-            {
-                var xy=ArtCamera.Project(light.Point);
-                float r=light.Reach,dy=r*target.Scale.ProjectedRadius;
-                if(xy.X+r<v.X || xy.Y+dy<v.Y || xy.X-r>v.X+v.Width || xy.Y-dy>v.Y+v.Height)continue;
-            }
+            if(light.ReplacedLive)target.ReplaceableCount++;
+            if(view is View v && !light.Reaches(v,target.Scale))continue;
             target.Fixtures.Add(animated?light with {Color=light.Color*pulse}:light);
         }
     }
@@ -325,7 +324,6 @@ internal sealed class OrbitLight
         target.Begin(scene,moving,width,height,lamp,sky,sky.Ambient,eye,true,shadows:options.Shadows);
         Emitters(target,power);
     }
-    internal int FixtureCount=>emitters.Count;
     internal float Metal=>options.Metal;
     internal float Roughness=>options.Roughness;
     internal Vector3 Painted(Vector3 p,Vector3 n,int owner)=>scene.Frame.Reconstruction.Normal(Detail(p,n,owner));
@@ -362,16 +360,16 @@ internal sealed class OrbitLight
         if(!options.Torches)return;
         foreach(var t in scene.Frame.Torches)
         {
-            float z=scene.Terrain?.Support((int)t.X,(int)t.Y+1)??0;
-            var point=new Vector3(t.X+.5f,t.Y+.5f+z,Lighting.TorchAltitude+z);
-            float energy=scene.Frame.World.Campfires.Contains(t)?Lighting.CampfireGain:1;
-            Add(point,energy);
+            Add(Emitter.Fire(scene,t,scene.Frame.World.Campfires.Contains(t)));
         }
-        foreach(var point in scene.Frame.World.FlamePositions(scene.Terrain))Add(point,1);
-        void Add(Vector3 point,float energy)
+        foreach(var point in scene.Frame.World.FlamePositions(scene.Terrain))
+            Add(new(point,new(1,.57f,.24f),Lighting.TorchReach));
+        void Add(Emitter source)
         {
             int reach=Lighting.TorchReach;
-            emitters.Add((new(point,new Vector3(1,.57f,.24f)*energy,reach),false));
+            var point=source.Point;
+            float energy=source.Color.X;
+            emitters.Add((source,false));
             for(int y=(int)Floor((point.Y-reach)/64);y<=(int)Floor((point.Y+reach)/64);y++)
             for(int x=(int)Floor((point.X-reach)/64);x<=(int)Floor((point.X+reach)/64);x++)
             {
@@ -406,7 +404,7 @@ internal sealed class OrbitLight
                 var point=light.Position;
                 float reach=light.Reach;
                 emitters.Add((new(point,light.Tint,reach,ModelLights.GlowingPost(proxy.Art.Design)?id:int.MinValue,
-                    proxy.Art.Design==Design.MapMarket?id:-1),proxy.Art.Design==Design.PortalFigure));
+                    proxy.Art.Design==Design.MapMarket?id:-1,proxy.Art.Design is Design.FurnitureTubeTV or Design.MapMarket),proxy.Art.Design==Design.PortalFigure));
                 for(int y=(int)Floor((point.Y-reach)/64);y<=(int)Floor((point.Y+reach)/64);y++)
                 for(int x=(int)Floor((point.X-reach)/64);x<=(int)Floor((point.X+reach)/64);x++)
                 {
@@ -424,9 +422,16 @@ internal sealed class OrbitLight
     {
         if(sunlight)return shadows.Value.Sun(p);
         if(lantern)return shadows.Value.Lamp(p);
+        if(moving.Length>0 && new ActorRays(scene,moving).Blocked(p,ray,id))return true;
+        return LandscapeBlocks(scene,p,ray,id,emittingPost);
+    }
+
+    // A conservative broad phase also used to rank the moving shadow
+    // candidates. The actual GPU occlusion test always uses mesh depth.
+    internal static bool LandscapeBlocks(Scene scene,Vector3 p,Vector3 ray,int id,int emittingPost)
+    {
         var terrain=scene.Terrain;
         if(terrain?.BlocksDeck(p.X,p.Y,p.Z,ray)==true)return true;
-        if(moving.Length>0 && new ActorRays(scene,moving).Blocked(p,ray,id))return true;
         float dist=Max(Abs(ray.X),Abs(ray.Y));
         if(dist<1)return false;
         var d=ray/dist;

@@ -35,6 +35,14 @@ internal sealed record RenderSettings
         Sweeping?this with {SweepStart=null,PreviewMinutes=TimeAt(seconds)}:
             this with {SweepStart=seconds,PreviewMinutes=null};
 
+    static readonly int[] reviewStops={360,540,720,960,1170,1320};
+    internal RenderSettings ReviewStep(double seconds,bool earlier,bool fine)
+    {
+        int now=TimeAt(seconds)??(int)Sky.Minutes(Sky.ReviewTime);
+        if(fine)return WithTime(now+(earlier?-TimeStep:TimeStep));
+        return WithTime(earlier?reviewStops.LastOrDefault(t=>t<now,reviewStops[^1]):
+            reviewStops.FirstOrDefault(t=>t>now,reviewStops[0]));
+    }
     internal RenderSettings WithTime(int? minutes)
     {
         if(!Geometry3D)return this;

@@ -11,7 +11,33 @@ internal readonly record struct Receiver(Vector4 Position,Vector4 Normal,Vector4
     internal const int Texels=6;
     internal static Receiver Background(Vector3 rgb)=>new(default,default,default,default,new(rgb,0),default);
 }
-internal readonly record struct Emitter(Vector3 Point,Vector3 Color,float Reach,int Exclude=int.MinValue,int Sign=-1);
+internal readonly record struct Emitter(Vector3 Point,Vector3 Color,float Reach,int Exclude=int.MinValue,int Sign=-1,bool ReplacedLive=false)
+{
+    internal bool Reaches(View v,Reconstruction scale)
+    {
+        var xy=ArtCamera.Project(Point);
+        float r=MathF.Abs(Reach),dy=r*scale.ProjectedRadius;
+        return xy.X+r>=v.X && xy.Y+dy>=v.Y && xy.X-r<=v.X+v.Width && xy.Y-dy<=v.Y+v.Height;
+    }
+
+    internal static Emitter Fire(Scene scene,Vector2 t,bool campfire)
+    {
+        float z=scene.Terrain?.Support((int)t.X,(int)t.Y+1)??0;
+        return new(new(t.X+.5f,t.Y+.5f+z,Lighting.TorchAltitude+z),
+            new Vector3(1,.57f,.24f)*(campfire?Lighting.CampfireGain:1),Lighting.TorchReach,ReplacedLive:true);
+    }
+    internal static Vector3 Smooth(Vector3 from,Vector3 to,double elapsed)=>
+        // Sub-texel draw jitter changes the summation order of sign tiles.
+        // Ignore floating point noise so an idle panel can finish baking.
+        Vector3.DistanceSquared(from,to)<1e-10f?from:
+        Vector3.DistanceSquared(from,to)<.00001f?to:Vector3.Lerp(from,to,1-MathF.Exp(-9*(float)Math.Max(0,elapsed)));
+    internal static Vector3 Sample(uint pixel)
+    {
+        if((pixel>>24)<192)return default;
+        var rgb=new Vector3(pixel&255,(pixel>>8)&255,(pixel>>16)&255)/255;
+        return rgb*MathF.Max(0,(MathF.Max(rgb.X,MathF.Max(rgb.Y,rgb.Z))-.2f)*1.25f);
+    }
+}
 internal sealed class GpuFrame
 {
     internal int Width,Height,Rows;
@@ -48,6 +74,29 @@ internal sealed class GpuFrame
     Cutout[]? lastPose;
     internal ModelInstance[] Landscape=Array.Empty<ModelInstance>(),Moving=Array.Empty<ModelInstance>();
     internal readonly List<Emitter> Fixtures=new();
+    internal Scene? World;
+    internal Vector3 Focus
+    {
+        get
+        {
+            var p=Data[(Height/2)*Width+Width/2].Position;
+            return p.W==0?Source:new(p.X,p.Y,p.Z);
+        }
+    }
+    internal View? Window;
+    internal bool LiveSources;
+    internal int CapturedCount,ReplaceableCount;
+    internal Emitter[]? Presented;
+    // Resolve late, even for orbit frames prepared before a placement or removal.
+    internal void ResolveLights()
+    {
+        if(!LiveSources || World?.LiveEmitters is not { } lights || lights==Presented)return;
+        CapturedCount+=lights.Length-ReplaceableCount;
+        ReplaceableCount=lights.Length;
+        Fixtures.RemoveAll(e=>e.ReplacedLive);
+        foreach(var e in lights)if(Window is not View v || e.Reaches(v,Scale))Fixtures.Add(e);
+        Presented=lights;
+    }
     internal Vector3 Source,Ambient,Eye;
     internal Sky Sky;
     internal Reconstruction Scale;
@@ -92,7 +141,7 @@ internal sealed class GpuFrame
             lastPose=actors;
             Landscape=landscape;
         }
-        Fixtures.Clear();
+        Fixtures.Clear();World=scene;Window=null;LiveSources=false;Presented=null;CapturedCount=ReplaceableCount=0;
     }
 }
 

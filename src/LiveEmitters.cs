@@ -1,0 +1,165 @@
+using Microsoft.Xna.Framework;
+using Microsoft.Xna.Framework.Graphics;
+using StardewValley;
+using StardewValley.Objects;
+using V2=System.Numerics.Vector2;
+using V3=System.Numerics.Vector3;
+
+namespace StardewPBR;
+
+internal sealed partial class LiveObjects
+{
+    // These belong to one staged or displayed capture. Mirror only the
+    // changed keys, even while the corresponding housing is being rebuilt.
+    readonly Dictionary<Vector2,StardewValley.Object> fires=new();
+    readonly List<Emitter> publishedLights=new();
+    readonly Dictionary<TV,(double Time,V3 Color)> colors=new();
+    readonly Dictionary<(Texture2D,Rectangle),V3> screens=new();
+
+    readonly record struct PanelSample(Texture2D Sheet,Rectangle Rect,Color Paint);
+    readonly List<PanelSample> samples=new();
+    Rectangle panel;
+    Scene? marketScene;
+    int market=-1;
+    V3 marketColor;
+    double panelTime;
+
+    // Record only the texels drawn into the lightbox. No GetData calls
+    // inside the SpriteBatch prefix. A moving actor cannot tint the panel.
+    internal void ObserveSign(Texture2D tex,VertexPositionColorTexture[] vertices,int first,int end)
+    {
+        if(market<0 || !TownUpgradeArt.Sheet(tex.Name??""))return;
+        var viewport=Game1.viewport;
+        for(int i=first;i+3<end;i+=4)
+        {
+            var a=vertices[i];var b=vertices[i+1];var d=vertices[i+2];
+            int x=(int)MathF.Round((viewport.X+a.Position.X)/4)-area.X;
+            int y=(int)MathF.Round((viewport.Y+a.Position.Y)/4)-area.Y;
+            var clip=Rectangle.Intersect(new Rectangle(x,y,16,16),panel);
+            if(clip.Width<=0 || clip.Height<=0 || MathF.Abs(b.Position.X-a.Position.X-64)>.1f ||
+                MathF.Abs(d.Position.Y-a.Position.Y-64)>.1f)continue;
+            int u=(int)MathF.Round(a.TextureCoordinate.X*tex.Width);
+            int v=(int)MathF.Round(a.TextureCoordinate.Y*tex.Height);
+            clip.Offset(u-x,v-y);
+            if(tex.Bounds.Contains(clip))samples.Add(new(tex,clip,a.Color));
+        }
+    }
+
+    V3 FrameTint(Texture2D sheet,Rectangle rect)
+    {
+        if(screens.TryGetValue((sheet,rect),out var sum))return sum;
+        if(screens.Count>=256)screens.Clear();
+        var pixels=new Color[rect.Width*rect.Height];
+        try
+        {
+            sheet.GetData(0,rect,pixels,0,pixels.Length);
+            foreach(var pixel in pixels)sum+=Emitter.Sample(pixel.PackedValue);
+        }
+        catch(Exception error)
+        {
+            ShadowTextures.Warn?.Invoke($"Could not sample emitting sprite {sheet.Name}. {error.Message}");
+        }
+        screens[(sheet,rect)]=sum;
+        return sum;
+    }
+
+    static V3 LampTint(V3 rgb)=>rgb*(2.9f/MathF.Max(.12f,MathF.Max(rgb.X,MathF.Max(rgb.Y,rgb.Z))));
+    void Market(Scene scene,double time)
+    {
+        if(scene!=marketScene)
+        {
+            marketScene=scene;
+            samples.Clear();
+            market=Array.FindIndex(scene.Proxies,p=>p.Art.Design==Design.MapMarket && p.Mesh!=null);
+            if(market<0)return;
+            var art=scene.Proxies[market].Art;
+            panel=new(art.X+67,art.Y+70,67,16);
+            V3 color=default;
+            int count=0;
+            for(int y=Math.Max(0,panel.Top);y<Math.Min(scene.H,panel.Bottom);y++)
+            for(int x=Math.Max(0,panel.Left);x<Math.Min(scene.W,panel.Right);x++)
+            {
+                int i=y*scene.W+x;
+                if(scene.Frame.Owner[i]!=market)continue;
+                color+=Emitter.Sample(OrbitArt.Rgb(scene.Frame,i));
+                count++;
+            }
+            marketColor=count==0?new(.54f,1.93f,2.9f):LampTint(color/count);
+            panelTime=time;
+        }
+        if(market<0)return;
+        if(samples.Count>0)
+        {
+            V3 sum=default;
+            int count=0;
+            foreach(var (sheet,rect,paint) in samples)
+            {
+                if(sheet.IsDisposed)continue;
+                sum+=FrameTint(sheet,rect)*new V3(paint.R,paint.G,paint.B)/255;
+                count+=rect.Width*rect.Height;
+            }
+            // Retain the last complete frame when a pan clips the sign.
+            if(count>=panel.Width*panel.Height)
+                marketColor=Emitter.Smooth(marketColor,LampTint(sum/count),time-panelTime);
+            samples.Clear();
+        }
+        panelTime=time;
+        var proxy=scene.Proxies[market];
+        float z=scene.Support(proxy)+proxy.Lift;
+        var origin=new V3(proxy.Art.X,proxy.Front+z,z);
+        foreach(var lamp in ModelLights.Lamps(Design.MapMarket))
+            publishedLights.Add(new(origin+lamp.Position,marketColor,lamp.Reach,Sign:market,ReplacedLive:true));
+    }
+
+    void TrackLight(Vector2 tile,StardewValley.Object? item)
+    {
+        if(item!=null && (item.QualifiedItemId=="(O)93" || Campfire(item)))fires[tile]=item;
+        else fires.Remove(tile);
+    }
+
+    internal bool SyncLights(Scene scene,GameLocation location,double seconds)
+    {
+        if(scene.Frame.TerrainReview)return false;
+        var lights=publishedLights;
+        lights.Clear();
+        Market(scene,seconds);
+        foreach(var (tile,item) in fires)
+        {
+            bool fire=Campfire(item);
+            if(fire && !item.isOn.Value)continue;
+            var t=new V2(16*tile.X+8-area.X,16*tile.Y+(fire?15:12)-area.Y);
+            if(t.X>=0 && t.Y>=0 && t.X<scene.W && t.Y<scene.H)lights.Add(Emitter.Fire(scene,t,fire));
+        }
+        foreach(var item in location.furniture)
+        {
+            if(item is not TV tv)continue;
+            if(PlacedFurniture.Broadcast(tv) is not { } sprite)
+            {
+                colors.Remove(tv);
+                continue;
+            }
+            // Use the broadcast itself, independent of the style and size
+            // of the housing. The video sprite does not include the bezel.
+            var rect=sprite.sourceRect;
+            var bounds=tv.GetBoundingBox();
+            int x=bounds.Center.X/4-area.X,front=bounds.Bottom/4-area.Y;
+            if(x<0 || x>=scene.W || front<1 || front>scene.H)continue;
+            float z=scene.FootSupport(x,front-1);
+            float height=Math.Clamp(bounds.Bottom/4f-(sprite.Position.Y+rect.Height*sprite.scale*.5f)/4,5,56);
+            var tint=new V3(.44f,.76f,1.15f);
+            if(sprite.Texture is {IsDisposed:false} texture && rect.Width>0 && rect.Height>0 && texture.Bounds.Contains(rect))
+            {
+                tint=FrameTint(texture,rect)*(2.5f/(rect.Width*rect.Height));
+                var paint=sprite.color;
+                tint*=new V3(paint.R,paint.G,paint.B)*(Math.Clamp(sprite.alpha,0,1)/255);
+                if(colors.TryGetValue(tv,out var last))tint=Emitter.Smooth(last.Color,tint,seconds-last.Time);
+                colors[tv]=(seconds,tint);
+            }
+            lights.Add(new(new(x,front+1+z,height+z),tint,Lighting.TorchReach,ReplacedLive:true));
+        }
+        if(scene.LiveEmitters is { } previous &&
+           System.Runtime.InteropServices.CollectionsMarshal.AsSpan(lights).SequenceEqual(previous))return false;
+        scene.LiveEmitters=lights.ToArray();
+        return true;
+    }
+}

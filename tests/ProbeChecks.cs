@@ -1,0 +1,146 @@
+using System.Diagnostics;
+using System.Numerics;
+using StardewPBR;
+
+internal static class ProbeChecks
+{
+    internal static void Controls(Action<bool,string> check)
+    {
+        var to=new Vector3(.15f,.3f,.9f);
+        var a=Emitter.Smooth(Vector3.One,to,.05);
+        check(Vector3.Distance(Emitter.Smooth(a,to,.05),Emitter.Smooth(Vector3.One,to,.1))<.00001f &&
+            a.X>to.X && a.X<a.Z && Emitter.Sample(0x00ffffff)==default && Emitter.Sample(0xff101010)==default &&
+            Emitter.Sample(0xff0000ff)==Vector3.UnitX,"screen tint follows elapsed time and excludes dark trim and transparent pixels");
+        check(Emitter.Smooth(to,to+new Vector3(.0000005f),.1)==to,
+            "sub-channel roundoff in an unchanged panel does not requeue the light field");
+        var local=new Emitter(new(0,0,0),Vector3.One,96,ReplacedLive:true);
+        check(local.Reaches(new(0,0,10,10,0,0),default) &&
+            !local.Reaches(new(110,0,10,10,0,0),default),"camera culling respects the full physical light radius");
+        var bins=new FixtureTiles();
+        var lights=Enumerable.Range(0,128).Select(i=>local with {Point=new(i,0,8)}).ToList();
+        var ids=new int[128];
+        bins.Pack(lights,ids,ids,new float[128]);
+        var entry=bins.Pixels[-bins.Top*bins.Width+2-bins.Left];
+        check(entry.Y==128 && bins.Pixels[(int)entry.X+127*3].X==127 && FixtureTiles.Cell(-1)==-1,
+            "a tile crossing the uniform limit retains all 128 entries and negative world coordinates");
+    }
+
+    internal static unsafe void Hardware(ShadowDevice gpu,uint target,Func<uint,uint[]> read,
+        Action<bool,string> check,bool benchmark,ShadowContext host)
+    {
+        const int w=320,h=180;
+        Scene Room(byte green)
+        {
+            var rgb=Enumerable.Repeat((byte)128,w*h*3).ToArray();
+            var room=new Scene(new Frame(w,h,rgb,new int[w*h],new[]{new Sprite(Kind.Ground,0,0,w,h)},Array.Empty<Vector2>()));
+            for(int y=48;y<80;y++)for(int x=0;x<w;x++)
+            {
+                int i=y*w+x;
+                room.Height[i]=80-y-.5f;
+                room.SurfaceNormal[i]=Vector3.UnitY;
+                rgb[i*3]=235;rgb[i*3+1]=rgb[i*3+2]=green;
+            }
+            return room;
+        }
+        var red=Room(12);
+        var gray=Room(235);
+        var wall=new MeshBuilder();
+        wall.Quad(new(0,80,0),new(w,80,0),new(w,80,32),new(0,80,32));
+        var mesh=wall.Finish();
+        var packet=new GpuFrame();
+        var sky=Sky.At(1320,1140,1200,0,0);
+        packet.Begin(red,Array.Empty<Cutout>(),w,h,new(-500,0,0),sky,Vector3.Zero,Vector3.UnitZ,true);
+        packet.Landscape=new[]{new ModelInstance(mesh,Vector3.Zero)};
+        packet.Settings=new(){AmbientOcclusionPercent=0};
+        for(int y=0;y<h;y++)for(int x=0;x<w;x++)
+        {
+            int i=y*w+x;
+            var face=red.SurfaceNormal[i];
+            float z=red.Height[i];
+            packet.Data[i]=new(new(x+.5f,y+.5f+z,z,1),new(face,0),new(face,.9f),new(100,100,100,-1),default,default);
+        }
+        var bulb=new Emitter(new(160,96,13),Vector3.One,96,ReplacedLive:true);
+        packet.LiveSources=true;
+        red.LiveEmitters=new[]{bulb};
+        void Draw()=>gpu.Composite(packet,new(target));
+        int Settle()
+        {
+            int steps=0;
+            do{Draw();steps++;}while(gpu.PendingLights && steps<80);
+            return steps;
+        }
+        const int foot=w*86+160,back=w*44+160;
+        packet.Window=new(0,0,w,h,0,0);
+        var distant=bulb with { Point=new(1400,500,10) };
+        red.LiveEmitters=new[]{bulb,distant};
+        Draw();
+        check(gpu.CapturedLights==2 && gpu.SubmittedLights==1,
+            "late-bound counts distinguish offscreen lights from the visible set");
+        var first=read(target);
+        red.LiveEmitters=new[]{bulb};
+        check((first[foot]&255)>50 && (first[back]&255)==0 && gpu.SubmittedLights==1,
+            "a newly placed torch lights the first frame without crossing a full triangle wall");
+        Settle();
+        var combined=read(target);
+        check(gpu.CapturedLights==1 && gpu.SubmittedLights==1,
+            "dropping an out-of-view emitter keeps one local light and no stale count");
+        gpu.Inspect=LightInspection.Bounce;
+        Draw();var reflected=read(target);
+        gpu.Inspect=LightInspection.Direct;
+        Draw();var direct=read(target);
+        check((reflected[foot]&255)>(reflected[foot]>>8&255)+2 && (reflected[back]&255)==0 &&
+            (combined[foot]&255)>(direct[foot]&255),$"one painted red bounce reaches the floor, sealed side stays dark ({reflected[foot]:x8})");
+        gpu.Inspect=LightInspection.Bounce;
+        packet.World=gray;gray.LiveEmitters=new[]{bulb};
+        Settle();var neutral=read(target);
+        check((neutral[foot]&255)==(neutral[foot]>>8&255) && (neutral[foot]&255)>0,
+            "an identical gray wall has no residual red after a scene switch");
+        Draw();check(neutral.SequenceEqual(read(target)),"repeated indirect draws never feed energy back into the probes");
+        gpu.Inspect=LightInspection.Combined;
+        int passes=gpu.DepthPasses;
+        gray.LiveEmitters=new[]{bulb with {Color=Vector3.UnitZ}};
+        Draw();var blue=read(target);
+        check(gpu.DepthPasses==passes && (blue[foot]>>16&255)>(blue[foot]&255)+40,
+            "animated color changes shade an idle camera immediately and reuse shadow depth");
+        gray.LiveEmitters=Array.Empty<Emitter>();
+        Draw();
+        check((read(target)[foot]&0xffffff)==0 && !gpu.PendingLights && gpu.SubmittedLights==0,
+            "removing a light cancels its pending cache update on the same draw");
+        packet.LiveSources=false;
+        var finish=(delegate* unmanaged<void>)host.Get("Finish");
+        foreach(int count in new[]{63,64,65,128})
+        {
+            packet.Fixtures.Clear();
+            for(int i=0;i<count;i++)packet.Fixtures.Add(new(new(15+i%16*19,85+i/16*12,10),new Vector3(.055f),96));
+            int frames=Settle();
+            var crowded=read(target);
+            check(frames<80 && gpu.SubmittedLights==count && (crowded[foot]&255)>0 && (crowded[back]&255)==0 &&
+                gpu.FixtureUpdates==0,$"{count} light GPU path keeps triangle occlusion and settles in {frames} draws");
+        }
+        var body=new MeshBuilder();
+        body.Quad(new(-4,0,0),new(4,0,0),new(4,0,24),new(-4,0,24));
+        var moving=body.Finish();
+        packet.Moving=new[]{new ModelInstance(moving,new(150,104,0))};
+        Draw();
+        check(gpu.MovingLights is >0 and <=3 && gpu.FixtureUpdates==0,
+            "one moving cell selects at most three casters without rebuilding stationary cubes");
+        if(!benchmark)return;
+        foreach(var mode in new[]{ProbeMode.Exact,ProbeMode.Single,ProbeMode.Cascades})
+        {
+            gpu.Grids=mode;
+            int cold=Settle();
+            double[] times=new double[100];
+            long age=0;
+            for(int i=-10;i<times.Length;i++)
+            {
+                packet.Moving=new[]{new ModelInstance(moving,new(155+15*MathF.Sin(i*.07f),104,0))};
+                var start=Stopwatch.GetTimestamp();
+                Draw();finish();
+                if(i>=0)times[i]=Stopwatch.GetElapsedTime(start).TotalMilliseconds;
+                age=Math.Max(age,gpu.OldestProbe);
+            }
+            Array.Sort(times);
+            Console.WriteLine($"128 lights {mode} settle {cold} draws, {gpu.MovingLights} moving, age {age}, median {times[49]:F2} p95 {times[94]:F2} p99 {times[98]:F2} ms, atlas {gpu.FixtureBytes} probes {gpu.ProbeBytes} bytes");
+        }
+    }
+}

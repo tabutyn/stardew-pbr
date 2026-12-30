@@ -8,6 +8,7 @@ internal static unsafe class CompositeChecks
 {
     internal static void Controls(Action<bool,string> check)
     {
+        ProbeChecks.Controls(check);
         var set=new RenderSettings();
         check(Enum.GetValues<RenderFeature>().All(f=>set.Available(f) && set.On(f)),
             "all four rendering switches start on");
@@ -414,6 +415,7 @@ internal static unsafe class CompositeChecks
                 }
             }
             finally{GpuComposite.Stop();}
+            ProbeChecks.Hardware(gpu,dest.Color,Read,check,bench,host);
             if(!bench)return;
             frame.Preview=false;
             var placements=Enumerable.Range(0,150).Select(i=>new ModelInstance(mesh,new(i%15*16,i/15*16,0))).ToArray();

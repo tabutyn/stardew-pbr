@@ -46,6 +46,7 @@ internal sealed partial class ReviewYard
     List<WorldNote> markers=new();
     GameLocation? yard,origin;
     Point originTile;
+    RenderSettings? priorClock;
     int originDirection,originClock,section,width;
     xTile.Map? reviewMap;
     string? reviewAsset;
@@ -127,6 +128,16 @@ internal sealed partial class ReviewYard
             if(e.Button==SButton.MouseRight)editor.Close();
             else if(e.Button==SButton.MouseLeft)editor.Click(Game1.getMouseX(true),Game1.getMouseY(true));
             else if(e.Button.TryGetKeyboard(out var key))editor.Key(key);
+            return;
+        }
+        if(Active && e.Button is SButton.OemComma or SButton.OemPeriod &&
+            !live.EditingNote && !live.TerrainEditorOpen && Game1.currentLocation.IsOutdoors &&
+            Game1.activeClickableMenu==null && Game1.keyboardDispatcher?.Subscriber?.Selected!=true &&
+            !Game1.dialogueUp && (live.Orbiting || Context.IsPlayerFree))
+        {
+            helper.Input.Suppress(e.Button);
+            bool fine=helper.Input.IsDown(SButton.LeftShift) || helper.Input.IsDown(SButton.RightShift);
+            RenderSettings.Current=RenderSettings.Current.ReviewStep(LocalSky.Seconds,e.Button==SButton.OemComma,fine);
             return;
         }
         if(e.Button==SButton.F10 && (Context.IsPlayerFree || Active && live.Orbiting))
@@ -251,6 +262,8 @@ internal sealed partial class ReviewYard
             }
             if(origin==null)
             {
+                priorClock=RenderSettings.Current;
+                RenderSettings.Current=priorClock with {PreviewMinutes=(int)Sky.Minutes(Sky.ReviewTime),SweepStart=null};
                 origin=Game1.currentLocation;
                 originTile=Game1.player.TilePoint;
                 originDirection=Game1.player.FacingDirection;
@@ -391,6 +404,11 @@ internal sealed partial class ReviewYard
         editor.Close();
         pendingRoom=null;
         roomNotes.Clear();
+        if(priorClock is { } clock)
+        {
+            RenderSettings.Current=RenderSettings.Current with {PreviewMinutes=clock.PreviewMinutes,SweepStart=clock.SweepStart};
+            priorClock=null;
+        }
         yard=origin=null;
         roomVisit=null;
         if(nativeCliff!=null && reviewAsset!=null)helper.GameContent.InvalidateCache(reviewAsset);

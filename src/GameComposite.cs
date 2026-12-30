@@ -21,11 +21,6 @@ internal static class GameComposite
         Texture2D? emit=null,Texture2D? patchColor=null,Texture2D? patchEmit=null)
     {
         if(frame==null || GpuComposite.Device is not { } gpu)return false;
-        if(frame.Fixtures.Count>64)
-        {
-            log.LogOnce("More than 64 fixture lights in view. Using software lighting for this view.",LogLevel.Warn);
-            return false;
-        }
         try
         {
             gpu.Composite(frame,new(TextureName(color),TextureName(emit),TextureName(patchColor),TextureName(patchEmit)));

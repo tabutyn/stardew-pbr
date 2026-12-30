@@ -61,6 +61,31 @@ public sealed class ModEntry : Mod
         catch(Exception error){Monitor.Log($"Review weather override unavailable. {error}",LogLevel.Warn);}
         try{LightingClock.Hook(inputHarmony,live);}
         catch(Exception error){Monitor.Log($"Lighting preview clock unavailable. {error}",LogLevel.Warn);}
+        const string probeHelp="pbr_probes [status|direct|bounce|combined|exact|single|cascades]";
+        helper.ConsoleCommands.Add("pbr_probes",probeHelp,(_,args)=>
+        {
+            if(GpuComposite.Device is not { } gpu)
+            {
+                Monitor.Log("GPU compositing is unavailable.",LogLevel.Info);
+                return;
+            }
+            switch(args.FirstOrDefault()?.ToLowerInvariant())
+            {
+                case "direct":gpu.Inspect=LightInspection.Direct;break;
+                case "bounce":gpu.Inspect=LightInspection.Bounce;break;
+                case "combined":gpu.Inspect=LightInspection.Combined;break;
+                case "exact":gpu.Grids=ProbeMode.Exact;break;
+                case "single":gpu.Grids=ProbeMode.Single;break;
+                case "cascades":gpu.Grids=ProbeMode.Cascades;break;
+                case "status":case null:break;
+                default:Monitor.Log(probeHelp,LogLevel.Info);return;
+            }
+            gpu.RepaintLighting();
+            Monitor.Log($"{gpu.Renderer} · {gpu.Grids} / {gpu.Inspect} · {gpu.SubmittedLights} lights submitted, "+
+                $"{gpu.CapturedLights} in capture · {gpu.FixtureUpdates} static updates · {gpu.MovingLights} moving shadow lights {gpu.CasterPositions} · "+
+                $"{gpu.QueuedProbes} waiting patches, oldest {gpu.OldestProbe} draws · {gpu.ProbeSubmitMs:F2} ms CPU submission · "+
+                $"{(gpu.FixtureBytes+gpu.ProbeBytes)/1048576f:F1} MiB light textures",LogLevel.Info);
+        });
         helper.ConsoleCommands.Add("pbr_terrain_inventory","List the current map’s terrain sprites. Use joints [frame] to inspect exposed steps.",(_,args)=>
         {
             if(live.ReviewScene?.Terrain?.Landscape is not { } world)

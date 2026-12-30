@@ -250,6 +250,7 @@ internal sealed class Cutout
 internal sealed class Scene
 {
     public readonly Frame Frame;
+    internal volatile Emitter[]? LiveEmitters;
     internal readonly WorldRenderer World;
     public readonly Terrain? Terrain;
     public readonly Reflections? Water;

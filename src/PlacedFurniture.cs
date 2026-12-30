@@ -34,6 +34,7 @@ internal sealed class PlacedFurniture
     // TV.screen is set for an active broadcast and cleared by turnOffTV.
     // Capture only a boolean on the main thread, never the animated sprite.
     static readonly FieldInfo? Screen=typeof(TV).GetField("screen",BindingFlags.Instance|BindingFlags.NonPublic);
+    internal static TemporaryAnimatedSprite? Broadcast(TV tv)=>Screen?.GetValue(tv) as TemporaryAnimatedSprite;
     internal static bool Broadcasting(Furniture f)=>f is TV && f.QualifiedItemId=="(F)1466" && Screen?.GetValue(f)!=null;
 
     static readonly FieldInfo? DrawOrigin=typeof(Furniture).GetField("drawPosition",

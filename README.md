@@ -42,6 +42,10 @@ Select the **3D** tab immediately left of Exit in the game menu. Click a switch 
 
 The HUD clock and dial show the time of the outdoor lighting on screen, including during Auto. Live restores the game clock outdoors and shows 9 AM in the clear Object Review yard. Indoor lighting stays local. The preview never changes your save time, schedules, weather or crop growth.
 
+In the outdoor **Object Reviewer**, use **,** and **.** to step backward or forward through 6 AM, 9 AM, noon, 4 PM, 7:30 PM and 10 PM. Hold **Shift** for ten-minute steps. The controls work while walking and in orbit. They pause while typing notes. Leaving the yard restores the previous lighting preview.
+
+To compare the new lighting, try the same spot at 10 PM with one torch and a row of torches. Walk past a wall or stand between two lights. The nearest light changes first, then the surrounding color settles. A TV draws its light from the broadcast, and the Joja sign samples the painted panel. See [GPU fixture lighting](RENDERING.md#gpu-fixture-lighting) for the comparison commands and limits.
+
 The GPU renderer uses the same occlusion settings in the game and in lit Model Preview. The weight saves immediately. Direct sunlight, the cursor lamp and their cast shadows stay independent of this control. Turning off **3D geometry** disables the time preview, both occlusion controls, **Soft shadows** and **Visible fish** until you restore geometry.
 
 Lens and light sampling are fixed. With both 3D geometry and aperture off, the world stays in its original 2D view.

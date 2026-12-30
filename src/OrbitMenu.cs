@@ -412,6 +412,7 @@ internal sealed partial class OrbitMenu : IClickableMenu,IDisposable
         }
         // One last frame clears a fading ring when the camera is idle.
         dirty|=rings.Active || ringsVisible;
+        if(visible?.Deferred is {LiveSources:true} packet && (packet.Presented!=source.LiveEmitters || GpuComposite.Device?.PendingLights==true))dirty=true;
         double seconds=time.TotalGameTime.TotalSeconds;
         bool swimming=source.Water is {Fish.Length:>0} && target.Channel is (DisplayMode.Lit or DisplayMode.SurfaceNormals);
         dirty|=swimming!=fishVisible;

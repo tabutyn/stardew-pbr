@@ -132,6 +132,7 @@ internal sealed class LiveLighting
     bool pendingRipples;
     Cutout[] cursorActors=Array.Empty<Cutout>();
     readonly SceneSwap scenes=new();
+    bool emittersChanged;
     LiveObjects? objects,stagedObjects;
     ObjectChanges? changes;
     readonly System.Collections.Concurrent.ConcurrentQueue<string> invalidated=new();
@@ -323,6 +324,9 @@ internal sealed class LiveLighting
                 SyncFurniture(Game1.currentLocation);
                 if(objects?.SyncMachines()==true && stagedObjects==null)Invalidate(Game1.currentLocation);
                 bool structural=objects?.SyncWorld(Game1.currentLocation)==true;
+                if(Renderer!=null && objects!=null && GpuComposite.Active &&
+                    objects.SyncLights(Renderer.Scene,Game1.currentLocation,LocalSky.Seconds))
+                    emittersChanged=true;
                 if(stagedObjects?.SyncWorld(Game1.currentLocation)??structural)Invalidate(Game1.currentLocation);
             }
             catch(Exception error){RefreshFailed(error);}
@@ -837,6 +841,11 @@ internal sealed class LiveLighting
             {
                 ready.RequestedLantern=ready.Source=source;
                 fresh=true;
+            }
+            if((emittersChanged || GpuComposite.Device?.PendingLights==true) && ready.Deferred)
+            {
+                fresh=true;
+                emittersChanged=false;
             }
             if(fresh || displayedSettings!=RenderSettings.Current || fruit!=ready.Fruit || !ReferenceEquals(displayedActors,shapes))
             {

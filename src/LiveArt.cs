@@ -42,6 +42,7 @@ internal sealed partial class LiveObjects
 
     internal bool Reload(GameLocation location,SceneArt batch)
     {
+        screens.Clear();
         bool structural=Background.AffectedBy(batch);
         bool items=itemArt.AffectedBy(batch) || batch.Contains("Data/Objects");
         bool processors=machineArt.AffectedBy(batch) || batch.Contains("Data/BigCraftables");
