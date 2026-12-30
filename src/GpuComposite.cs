@@ -105,6 +105,7 @@ internal sealed unsafe partial class ShadowDevice
                 "out vec4 results[2];\n#define MULT results[0]\n#define ADD results[1]\n#define SAMPLE texture\n";
             composite=Link(GpuShader.Vertex,output+GpuShader.Fragment);
             InitializeProbes(output);
+            InitializeIntervals(output);
             uint id;
             ((delegate* unmanaged<int,uint*,void>)gl.Get("GenFramebuffers"))(1,&id);fbo=id;
             ((delegate* unmanaged<uint,uint,void>)gl.Get("BindFramebuffer"))(Framebuffer,fbo);
@@ -134,7 +135,8 @@ internal sealed unsafe partial class ShadowDevice
         if(image.W==w && image.H==h)return;
         image.W=w;image.H=h;
         ((delegate* unmanaged<uint,int,int,int,int,int,uint,uint,void*,void>)gl.Get("TexImage2D"))
-            (Texture,0,depth?0x8CAC:(image==occlusionMap || image==spread || image==outgoing || image==nearBounce || image==farBounce)?0x881A:0x8814,w,h,0,depth?Depth:RGBA,Float,null);
+            (Texture,0,depth?0x8CAC:(image==occlusionMap || image==spread || image==outgoing || image==nearBounce || image==farBounce ||
+                image==intervalsA || image==intervalsB || image==resolved)?0x881A:0x8814,w,h,0,depth?Depth:RGBA,Float,null);
         CheckError();
     }
     void Complete()
@@ -240,7 +242,7 @@ internal sealed unsafe partial class ShadowDevice
     {
         int n=data.Settings.Samples;
         for(int i=0;i<n;i++)ring[i]=data.Settings.Point(data.Source,i);
-        data.ResolveLights();
+        data.ResolveLights(Grids);
         int rows=(n+3)/4;
         Unit(0);
         use(depthProgram);
@@ -407,11 +409,12 @@ internal sealed unsafe partial class ShadowDevice
     void ReleaseComposite()
     {
         if(composite==0)return;
-        foreach(var image in new[]{field,menuField,occlusionMap,sunLand.Depth,sunPose.Depth,lampLand.Depth,lampPose.Depth,fixedLamps.Depth,fixturePose.Depth,listMap,geometry,albedo,spread,outgoing,nearBounce,farBounce})
+        foreach(var image in new[]{field,menuField,occlusionMap,sunLand.Depth,sunPose.Depth,lampLand.Depth,lampPose.Depth,fixedLamps.Depth,fixturePose.Depth,listMap,geometry,albedo,spread,outgoing,nearBounce,farBounce,intervalsA,intervalsB,resolved,frontChart.Depth})
         {
             uint id=image.Id;
             ((delegate* unmanaged<int,uint*,void>)gl.Get("DeleteTextures"))(1,&id);
         }
+        if(intervalProgram!=0)((delegate* unmanaged<uint,void>)gl.Get("DeleteProgram"))(intervalProgram);
         if(probeProgram!=0)((delegate* unmanaged<uint,void>)gl.Get("DeleteProgram"))(probeProgram);
         ((delegate* unmanaged<uint,void>)gl.Get("DeleteProgram"))(composite);
     }

@@ -315,8 +315,7 @@ internal sealed class OrbitLight
         foreach(var (light,animated) in emitters)
         {
             if(light.ReplacedLive)target.ReplaceableCount++;
-            if(view is View v && !light.Reaches(v,target.Scale))continue;
-            target.Fixtures.Add(animated?light with {Color=light.Color*pulse}:light);
+            target.CaptureFixture(animated?light with {Color=light.Color*pulse}:light);
         }
     }
     internal void Begin(GpuFrame target,int width,int height,Vector3 eye)

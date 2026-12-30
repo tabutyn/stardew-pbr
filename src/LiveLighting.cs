@@ -370,6 +370,27 @@ internal sealed class LiveLighting
         };
         events.Input.ButtonPressed+=(_,e)=>{
             if(ReviewEditing?.Invoke()==true)return;
+            bool compare=e.Button==SButton.F8 && (helper.Input.IsDown(SButton.LeftShift) || helper.Input.IsDown(SButton.RightShift));
+            bool indirect=e.Button==SButton.F8 && (helper.Input.IsDown(SButton.LeftControl) || helper.Input.IsDown(SButton.RightControl));
+            if(compare || indirect)
+            {
+                if(orbit?.Editing==true || !Context.IsPlayerFree || Game1.activeClickableMenu!=null ||
+                   Game1.keyboardDispatcher?.Subscriber?.Selected==true || !Available())return;
+                helper.Input.Suppress(e.Button);
+                if(GpuComposite.Device is not { } gpu)
+                {
+                    Game1.showRedMessage("GPU lighting is unavailable.");
+                    return;
+                }
+                if(compare)gpu.Grids=gpu.Grids==ProbeMode.Cascades?ProbeMode.TwoGrid:ProbeMode.Cascades;
+                else gpu.Inspect=gpu.Inspect==LightInspection.Bounce?LightInspection.Combined:LightInspection.Bounce;
+                gpu.RepaintLighting();
+                string label=gpu.Grids==ProbeMode.Cascades?"Radiance cascades":"Two-grid lighting";
+                if(gpu.Inspect==LightInspection.Bounce)label+=" - indirect only";
+                Game1.addHUDMessage(new HUDMessage(label,2));
+                log.Log(label,LogLevel.Trace);
+                return;
+            }
             if(e.Button is SButton.Q or SButton.C or SButton.M &&
                 Game1.keyboardDispatcher?.Subscriber?.Selected==true && orbit?.Editing!=true)return;
             if(orbit!=null)

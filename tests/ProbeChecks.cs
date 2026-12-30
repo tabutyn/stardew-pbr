@@ -8,6 +8,17 @@ internal static class ProbeChecks
     {
         check(ShadowDevice.PatchBudget(16.7)==3 && ShadowDevice.PatchBudget(21)==2 &&
             ShadowDevice.PatchBudget(33)==1,"late presentations defer distant patches but keep one update");
+        int last=0;
+        for(int l=0;l<RadianceCascades.Levels;l++)
+        {
+            check(RadianceCascades.Start(l)==last+1 && RadianceCascades.End(l)>last &&
+                RadianceCascades.Rays(l)==(8<<l) && RadianceCascades.Side(l)*RadianceCascades.Rays(l)<=RadianceCascades.Width &&
+                RadianceCascades.Pitch(l)*(RadianceCascades.Side(l)-1)==RadianceCascades.Block-(l==0?1:0),
+                $"cascade {l} covers contiguous samples and fits its angular atlas including the interpolation border");
+            last=RadianceCascades.End(l);
+        }
+        check(last+RadianceCascades.FaceSamples<RadianceCascades.Block && last*4>64,
+            "the full angular hierarchy fits one patch halo and propagates beyond four tiles");
         var to=new Vector3(.15f,.3f,.9f);
         var a=Emitter.Smooth(Vector3.One,to,.05);
         check(Vector3.Distance(Emitter.Smooth(a,to,.05),Emitter.Smooth(Vector3.One,to,.1))<.00001f &&
@@ -18,6 +29,13 @@ internal static class ProbeChecks
         var local=new Emitter(new(0,0,0),Vector3.One,96,ReplacedLive:true);
         check(local.Reaches(new(0,0,10,10,0,0),default) &&
             !local.Reaches(new(110,0,10,10,0,0),default),"camera culling respects the full physical light radius");
+        var frame=new GpuFrame {Window=new(110,0,10,10,0,0)};
+        frame.CaptureFixture(local);
+        frame.ResolveLights(ProbeMode.Cascades);
+        frame.ResolveLights(ProbeMode.Cascades);
+        bool included=frame.Fixtures.Count==1;
+        frame.ResolveLights(ProbeMode.TwoGrid);
+        check(included && frame.Fixtures.Count==0,"outer radiance sees an offscreen light once and restores the old cutoff on comparison");
         var bins=new FixtureTiles();
         var lights=Enumerable.Range(0,128).Select(i=>local with {Point=new(i,0,8)}).ToList();
         var ids=new int[128];
@@ -93,6 +111,41 @@ internal static class ProbeChecks
         check((reflected[foot]&255)>(reflected[foot]>>8&255)+2 && (reflected[back]&255)==0 &&
             (combined[foot]&255)>(direct[foot]&255),$"one painted red bounce reaches the floor, sealed side stays dark ({reflected[foot]:x8})");
         gpu.Inspect=LightInspection.Bounce;
+        check(gpu.Grids==ProbeMode.Cascades && gpu.RadiancePasses>0 && gpu.RadiancePasses%RadianceCascades.Levels==0,
+            "the default hardware path runs complete directional cascades");
+        int traced=gpu.RadiancePasses;
+        Draw();
+        check(gpu.RadiancePasses==traced,"a steady frame reuses merged intervals without a new trace");
+        // Keep the wall, light and camera fixed. Only the gather algorithm
+        // changes. The nearest lit texel is over 28 art pixels away.
+        int Band(uint[] pixels,int y,int x=160)=>Enumerable.Range(-16,33).Sum(i=>(int)(pixels[y*w+x+i]&255));
+        gpu.Grids=ProbeMode.TwoGrid;
+        Settle();
+        var old=read(target);
+        gpu.Grids=ProbeMode.Cascades;
+        Settle();
+        var again=read(target);
+        Console.WriteLine("Red wall row sums old/merged "+string.Join(", ",Enumerable.Range(0,23)
+            .Select(j=>$"{82+j*4}={Band(old,82+j*4)}/{Band(again,82+j*4)}")));
+        check(again.SequenceEqual(reflected),"switching back reproduces the merged image pixel for pixel");
+        check(Band(old,122)==0 && Band(again,122)>0,"a wall beyond the former 28-pixel limit returns colored radiance");
+        check(Band(old,142)==0 && Band(again,142)>0,"the outer interval reaches the receiver through all three merges");
+        check(Band(again,18)==0 && Band(again,38)==0,"a dark back face occludes the far field");
+        check(Band(again,82)>Band(again,142) && Band(again,82)>0,"indirect light falls off away from a painted wall");
+        // The blocker only exists in triangle geometry, not in the 4px
+        // surface grid. A gap must still pass light from the far interval.
+        var barrier=new MeshBuilder();
+        void Panel(int a,int b)=>barrier.Quad(new(a,111,0),new(b,111,0),new(b,111,9),new(a,111,9));
+        Panel(0,110);Panel(210,w);
+        var open=barrier.Finish();
+        packet.Landscape=new[]{new ModelInstance(mesh,default),new ModelInstance(open,default)};
+        Settle();var gap=read(target);
+        Panel(110,210);
+        packet.Landscape=new[]{new ModelInstance(mesh,default),new ModelInstance(barrier.Finish(),default)};
+        Settle();var shut=read(target);
+        Console.WriteLine($"Red wall transmission through gap/closed screen {Band(gap,122)}/{Band(shut,122)}");
+        check(Band(gap,122)>0 && Band(shut,122)==0,"a dark mesh blocks interval transmission, with no shadow proxy in the surface grid");
+        packet.Landscape=new[]{new ModelInstance(mesh,Vector3.Zero)};
         packet.World=gray;gray.LiveEmitters=new[]{bulb};
         Settle();var neutral=read(target);
         check((neutral[foot]&255)==(neutral[foot]>>8&255) && (neutral[foot]&255)>0,
@@ -165,8 +218,8 @@ internal static class ProbeChecks
         if(!benchmark)return;
         // Rotate the order across runs so warm-up, collection and driver
         // work carried over from the last sample do not favor one grid.
-        var modes=new[]{ProbeMode.Exact,ProbeMode.Single,ProbeMode.Cascades};
-        for(int round=0;round<modes.Length;round++)
+        var modes=new[]{ProbeMode.TwoGrid,ProbeMode.Cascades};
+        for(int round=0;round<4;round++)
         for(int m=0;m<modes.Length;m++)
         {
             var mode=modes[(m+round)%modes.Length];
