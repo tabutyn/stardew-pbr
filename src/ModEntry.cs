@@ -131,7 +131,7 @@ public sealed class ModEntry : Mod
         helper.Events.Display.Rendered += live.DrawIndoorCursor;
         (OrbitDrag Press,Point Hit,GameLocation Location,bool Dragged,Point? Release)? grab=null;
         helper.Events.Input.ButtonPressed+=(_,e)=>{
-            if(live.Orbiting || review.Editing || !Context.IsPlayerFree)return;
+            if(live.Orbiting || review.Editing || review.DraggingGain || !Context.IsPlayerFree)return;
             if(e.Button==SButton.MouseLeft && live.CanStartOrbit && OrbitToolInput.CanReplay)
             {
                 var (x,y)=LiveLighting.OrbitPointer(e.Cursor);

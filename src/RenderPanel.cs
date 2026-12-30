@@ -121,8 +121,8 @@ internal sealed class RenderPanel
             (RenderFeature.SoftShadows,"Soft shadows","Soften the edges of shadows cast by the cursor light."),
             (RenderFeature.Fish,"Visible fish","Show swimming fish and their shadows under the water.")};
         readonly Action save;
-        static readonly int Time=rows.Length,Weight=Time+1;
-        readonly ClickableComponent[] controls=new ClickableComponent[rows.Length+2];
+        static readonly int Time=rows.Length,Gain=Time+1,Weight=Time+2;
+        readonly ClickableComponent[] controls=new ClickableComponent[rows.Length+3];
         readonly int step,capacity;
         bool dragging,scrolling;
         int row,first,grab;
@@ -153,7 +153,7 @@ internal sealed class RenderPanel
             step=(height-188)/capacity;
             for(int i=0;i<controls.Length;i++)
             {
-                string name=i==Time?"Time of day":i==Weight?"Ambient occlusion":rows[i].Label;
+                string name=i==Time?"Time of day":i==Gain?"Indirect light":i==Weight?"Ambient occlusion":rows[i].Label;
                 controls[i]=new ClickableComponent(Rectangle.Empty,name){myID=TabId+i+1};
             }
             Navigation();
@@ -203,6 +203,12 @@ internal sealed class RenderPanel
                     s.WithTime((value.Value?now/step+1:(now-1)/step)*step):s.ToggleSweep(seconds);
                 return;
             }
+            if(row==Gain)
+            {
+                RenderSettings.Current=s.AdjustIndirect(value.HasValue?s.IndirectPercent+
+                    (value.Value?1:-1)*RenderSettings.IndirectStep:100);
+                return;
+            }
             if(row==Weight)
             {
                 ChangeWeight(value.HasValue?s.AmbientOcclusionPercent+
@@ -241,6 +247,8 @@ internal sealed class RenderPanel
             if(row==Time)
                 RenderSettings.Current=RenderSettings.Current.WithTime(RenderSettings.Dawn+
                     (int)Math.Round(t*(RenderSettings.LastTime-RenderSettings.Dawn)));
+            else if(row==Gain)RenderSettings.Current=RenderSettings.Current.AdjustIndirect(
+                (int)Math.Round(t*RenderSettings.MaxIndirect));
             else ChangeWeight((int)Math.Round(t*RenderSettings.MaxOcclusion));
         }
         public override void leftClickHeld(int x,int y)=>Drag(x,y);
@@ -269,7 +277,7 @@ internal sealed class RenderPanel
                     RenderSettings.Current=RenderSettings.Current.WithTime(null);
                     return;
                 }
-                dragging=i==Weight || i==Time;
+                dragging=i>=Time;
                 if(dragging)Drag(x,y);
                 else Set();
                 return;
@@ -317,11 +325,13 @@ internal sealed class RenderPanel
                 if(active && (row==i || hover))
                     b.Draw(Game1.staminaRect,bounds,Color.SaddleBrown*(hover?.14f:.07f));
                 Color color=active?ink:Color.DimGray;
-                if(i==Time || i==Weight)
+                if(i>=Time)
                 {
                     bool time=i==Time;
+                    int amount=i==Gain?settings.IndirectPercent:settings.Occlusion;
+                    int maximum=i==Gain?RenderSettings.MaxIndirect:RenderSettings.MaxOcclusion;
                     int minute=time?settings.TimeAt(LocalSky.Seconds)??GameMinutes:0;
-                    string value=!active?"Requires 3D geometry":time?RenderSettings.Clock(minute):$"{settings.Occlusion}%";
+                    string value=!active?"Requires 3D geometry":time?RenderSettings.Clock(minute):i==Gain?settings.IndirectLabel:$"{amount}%";
                     if(time && active)
                     {
                         void Button(Rectangle area,string label,bool selected)
@@ -337,13 +347,13 @@ internal sealed class RenderPanel
                     b.DrawString(font,value,new Vector2(bounds.Right-14-font.MeasureString(value).X,y-33),color);
                     var track=Track(bounds);
                     int fill=time?track.Width*(minute-RenderSettings.Dawn)/(RenderSettings.LastTime-RenderSettings.Dawn):
-                        track.Width*settings.Occlusion/RenderSettings.MaxOcclusion;
+                        track.Width*amount/maximum;
                     b.Draw(Game1.staminaRect,track,color*.25f);
                     if(active)
                     {
                         b.Draw(Game1.staminaRect,new Rectangle(track.X,track.Y,fill,track.Height),Color.SaddleBrown);
                         int normal=track.Left+(time?track.Width*(720-RenderSettings.Dawn)/(RenderSettings.LastTime-RenderSettings.Dawn):
-                            track.Width*100/RenderSettings.MaxOcclusion);
+                            track.Width*100/maximum);
                         b.Draw(Game1.staminaRect,new Rectangle(normal-1,track.Y-4,2,16),color);
                         b.Draw(Game1.staminaRect,new Rectangle(track.X+fill-7,track.Y-7,14,22),color);
                     }

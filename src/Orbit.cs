@@ -276,7 +276,7 @@ internal sealed partial class Survey
             // compositor lights both these and the native sprite camera.
             DrawGlazing();
             var target=Deferred=scratch==null?new GpuFrame():scratch.Receivers??=new GpuFrame();
-            light.Begin(target,rw,rh,eye);
+            light.Begin(target,rw,rh,eye,actors);
             target.InspectOcclusion=channel==DisplayMode.Occlusion;
             Parallel.For(0,rh,lightWorkers,y=>
             {
@@ -307,12 +307,27 @@ internal sealed partial class Survey
                     }
                     bool sign=(uint)id<scene.Proxies.Length && scene.Proxies[id].Art.Design==Design.MapMarket &&
                         ModelLights.JojaPanel(point.X-scene.Proxies[id].Art.X,point.Y-point.Z-scene.Proxies[id].Art.Y);
-                    float rough=metal?.24f+light.Roughness:.9f;
-                    if(id==-1 && face.Y+face.Z>.001f && scene.Terrain is {Landscape:not null} land &&
-                        land.LayerMaterial((int)Floor(point.X),(int)Floor(point.Y-point.Z),out var surface))
-                        rough=surface.Rough+light.Roughness;
-                    target.Data[i]=new(new(point,id<=-3?3:1),new(normal,metal?.86f*light.Metal:0),
-                        new(calibration.Normal(face),rough),new(rgb,sign?id:-1),new(glow,0),default);
+                    int actor=ActorRays.Owner(0)-id;
+                    float support=0;
+                    var finish=metal?new Material(.86f,.24f):new Material(0,.9f);
+                    int sx=(int)Floor(point.X),sy=(int)Floor(point.Y-point.Z);
+                    if(actors!=null && (uint)actor<actors.Length)
+                    {
+                        support=target.Supports[actor];
+                        finish=actors[actor].SurfaceFinish(pixels[i],metal);
+                    }
+                    else if(id==-1 && scene.Frame.Swatch!=null && (uint)sx<scene.W && (uint)sy<scene.H &&
+                        scene.Ground[sy*scene.W+sx] && Abs(point.Z-scene.Height[sy*scene.W+sx])<=1)
+                        finish=scene.Materials[sy*scene.W+sx];
+                    else if(id==-1 && face.Y+face.Z>.001f && scene.Terrain is {Landscape:not null} land &&
+                        land.LayerMaterial(sx,sy,out var surface))finish=surface;
+                    else if(!metal && id>=0 && (uint)sx<scene.W && (uint)sy<scene.H)
+                    {
+                        int src=sy*scene.W+sx;
+                        if(scene.Frame.Owner[src]==id && Abs(point.Z-scene.Height[src])<=1)finish=scene.Materials[src];
+                    }
+                    target.Data[i]=new(new(point,id<=-3?3:1),new(normal,finish.Metal*light.Metal),
+                        new(calibration.Normal(face),finish.Rough+light.Roughness),new(rgb,sign?id:-1),new(glow,support),default);
                 }
             });
             if(WaterMode!=WaterView.Hidden && scene.Water is {Levels.Length:1,Bed.Patches.Count:>0})ReflectChannel(actors,light);

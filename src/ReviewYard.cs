@@ -108,7 +108,7 @@ internal sealed partial class ReviewYard
             pendingStart=null;
             EndStudy();
             Clear();
-            RenderSettings.Current=RenderSettings.Current with {PreviewMinutes=null,SweepStart=null,Transition=null};
+            RenderSettings.Current=RenderSettings.Current with {PreviewMinutes=null,SweepStart=null,Transition=null,IndirectPercent=100};
         };
     }
 
@@ -370,6 +370,7 @@ internal sealed partial class ReviewYard
             if(InStudy)
             {
                 Game1.gameTimeInterval=0;
+                DragGain();
                 if(!crossing && Game1.player.TilePoint.Y>=13 && Context.IsPlayerFree && !live.Orbiting)ToggleStudy();
             }
             return;
