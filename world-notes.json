@@ -11665,5 +11665,33 @@
     "Resolution": "Removed the extra upright slice beside the turn at the west stairs.",
     "ResolutionCommit": "52ce371308cc0aaf45cdd6f16729c94f2a724023",
     "ResolvedUtc": "2026-12-30T14:40:03.413Z"
+  },
+  {
+    "Id": "bf18833aeb9647999a90469b1d01ed12",
+    "Save": "330393898",
+    "Map": "Backwoods",
+    "X": 263.41986,
+    "Y": 408.68695,
+    "Z": 60.94083,
+    "Text": "the incline is akward. the vertical logs should be inclining fron to back, horizontal logs should be un affeected.",
+    "UpdatedUtc": "2026-12-30T14:52:27.0139318Z",
+    "Resolved": true,
+    "Resolution": "The cross rails stay level through the turn. The downhill rails follow the post heights, and the posts remain upright.",
+    "ResolutionCommit": "81259d25d38fd8c50c65dda71d06752c42187ef5",
+    "ResolvedUtc": "2026-12-30T15:23:12.206Z"
+  },
+  {
+    "Id": "5d1f851c13734954afdf96dd0a512c73",
+    "Save": "330393898",
+    "Map": "Backwoods",
+    "X": 264.5,
+    "Y": 428.97678,
+    "Z": 64.34457,
+    "Text": "this line of logs to the should should be increasing in elevation to sell the effect",
+    "UpdatedUtc": "2026-12-30T14:52:55.4133143Z",
+    "Resolved": true,
+    "Resolution": "Both rails now rise toward the north end of the run. The two halves meet at the same height and angle between each pair of posts.",
+    "ResolutionCommit": "81259d25d38fd8c50c65dda71d06752c42187ef5",
+    "ResolvedUtc": "2026-12-30T15:23:12.395Z"
   }
 ]
