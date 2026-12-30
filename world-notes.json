@@ -11044,5 +11044,19 @@
     "Resolution": "The lower path now reaches the far turn at 438. The grass stays level above a sharp drop along the whole back edge, and the outside slope joins the corner without a hole. Checked both Town landings in orbit.",
     "ResolutionCommit": "9c8372201e9f637f2706d4b225a5367d4215d454",
     "ResolvedUtc": "2026-12-30T02:47:53.939743Z"
+  },
+  {
+    "Id": "18f38824184340c981ae56e4bae58db7",
+    "Save": "330393898",
+    "Map": "Town",
+    "X": 354.01892,
+    "Y": 696.4586,
+    "Z": 42.23971,
+    "Text": "now this edge is wrong. this area should all be subject to the same elevation transformation.",
+    "UpdatedUtc": "2026-12-30T02:58:54.1458775Z",
+    "Resolved": true,
+    "Resolution": "The path beside the stairs and the ground concealed by the upper grass now follow one continuous slope until they reach the physical back wall. Checked the original marker and both ends from above and in orbit.",
+    "ResolutionCommit": "3e200fc988ec261ef5261c89dc219328edcef7b2",
+    "ResolvedUtc": "2026-12-30T03:12:22.368374Z"
   }
 ]
