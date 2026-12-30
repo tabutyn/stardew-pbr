@@ -166,13 +166,14 @@ internal sealed class LiveTrees
             models[key]=model=new TreeMotion(form,Pixels(start,0,48,96),wood);
         }
         bool crown=!tree.stump.Value || tree.falling.Value;
-        bool stump=tree.health.Value>-99;
         float angle=crown?tree.shakeRotation:0;
-        if(plant.Model==model && (plant.Sprite!=null)==crown && (plant.Root!=null)==stump &&
+        bool cut=tree.stump.Value || tree.falling.Value;
+        var baseArt=model.Base(angle,cut,tree.health.Value<=-99);
+        if(plant.Model==model && (plant.Sprite!=null)==crown && plant.Root?.Prop==baseArt &&
             plant.Angle==angle)return true;
         int x=(int)plant.Tile.X*16+8-area.X,y=(int)plant.Tile.Y*16+16-area.Y;
-        plant.Sprite=crown?model.Pose(x,y,angle,plant.Sprite):null;
-        plant.Root=stump?model.Stump.Place(x-8,y-32,plant.Root):null;
+        plant.Sprite=crown?model.Pose(x,y,angle,plant.Sprite,cut):null;
+        plant.Root=baseArt?.Place(x-8,y-32,plant.Root);
         plant.Angle=angle;
         plant.Model=model;
         plant.Last=null;
