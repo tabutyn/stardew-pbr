@@ -6,6 +6,8 @@ internal static class ProbeChecks
 {
     internal static void Controls(Action<bool,string> check)
     {
+        check(ShadowDevice.PatchBudget(16.7)==3 && ShadowDevice.PatchBudget(21)==2 &&
+            ShadowDevice.PatchBudget(33)==1,"late presentations defer distant patches but keep one update");
         var to=new Vector3(.15f,.3f,.9f);
         var a=Emitter.Smooth(Vector3.One,to,.05);
         check(Vector3.Distance(Emitter.Smooth(a,to,.05),Emitter.Smooth(Vector3.One,to,.1))<.00001f &&
@@ -107,6 +109,32 @@ internal static class ProbeChecks
         check((read(target)[foot]&0xffffff)==0 && !gpu.PendingLights && gpu.SubmittedLights==0,
             "removing a light cancels its pending cache update on the same draw");
         packet.LiveSources=false;
+        // Two receivers at the same artwork coordinate. Only the lower one
+        // lies beneath the bridge. Never copy light across the depth change.
+        var deck=new MeshBuilder();
+        deck.Quad(new(126,70,24),new(194,70,24),new(194,130,24),new(126,130,24));
+        var ground=packet.Data[foot];
+        var flat=packet.Landscape;
+        packet.Landscape=new[]{flat[0],new ModelInstance(deck.Finish(),Vector3.Zero)};
+        packet.Fixtures.Add(bulb with {Point=new(160,100,37)});
+        gpu.Inspect=LightInspection.Direct;
+        Settle();
+        var under=read(target)[foot]&255;
+        packet.Data[foot]=ground with {Position=ground.Position+new Vector4(0,24,24,0)};
+        Draw();
+        check(under==0 && (read(target)[foot]&255)>30,
+            "receivers above and beneath a bridge at one art coordinate keep separate visibility");
+        packet.Data[foot]=ground;
+        packet.Landscape=flat;
+        packet.Fixtures[0]=bulb with { Color=new Vector3(.45f) };
+        Settle();var one=read(target);
+        packet.Fixtures.Clear();
+        for(int j=0;j<128;j++)packet.Fixtures.Add(bulb with {Color=new Vector3(.45f/128)});
+        Settle();var split=read(target);
+        check(Math.Abs((int)(one[foot]&255)-(int)(split[foot]&255))<=1 &&
+            (one[foot]&255)>30 && gpu.SubmittedLights==128,
+            "128 co-located shares add up to one lamp without a uniform cutoff or duplicate energy");
+        gpu.Inspect=LightInspection.Combined;
         var finish=(delegate* unmanaged<void>)host.Get("Finish");
         foreach(int count in new[]{63,64,65,128})
         {
@@ -125,12 +153,30 @@ internal static class ProbeChecks
         check(gpu.MovingLights is >0 and <=3 && gpu.FixtureUpdates==0,
             "one moving cell selects at most three casters without rebuilding stationary cubes");
         if(!benchmark)return;
-        foreach(var mode in new[]{ProbeMode.Exact,ProbeMode.Single,ProbeMode.Cascades})
+        // Rotate the order across runs so warm-up, collection and driver
+        // work carried over from the last sample do not favor one grid.
+        var modes=new[]{ProbeMode.Exact,ProbeMode.Single,ProbeMode.Cascades};
+        for(int round=0;round<modes.Length;round++)
+        for(int m=0;m<modes.Length;m++)
         {
+            var mode=modes[(m+round)%modes.Length];
             gpu.Grids=mode;
+            for(int j=0;j<packet.Fixtures.Count;j++)
+                packet.Fixtures[j]=packet.Fixtures[j] with {Color=new Vector3(.055f)};
             int cold=Settle();
+            // Retint the identical set of lamps. Include queued GPU work
+            // when comparing refresh cost at the same per-draw budget.
+            for(int j=0;j<packet.Fixtures.Count;j++)
+                packet.Fixtures[j]=packet.Fixtures[j] with {Color=new Vector3(.055f,.035f,.025f)};
+            finish();
+            long refreshStart=Stopwatch.GetTimestamp();
+            int refresh=Settle();
+            finish();
+            double update=Stopwatch.GetElapsedTime(refreshStart).TotalMilliseconds;
+            Console.WriteLine($"128 lights {mode} synchronized color refresh {refresh} draws in {update:F2} ms");
             double[] times=new double[100];
             long age=0;
+            int collections=GC.CollectionCount(0);
             for(int i=-10;i<times.Length;i++)
             {
                 packet.Moving=new[]{new ModelInstance(moving,new(155+15*MathF.Sin(i*.07f),104,0))};
@@ -140,7 +186,7 @@ internal static class ProbeChecks
                 age=Math.Max(age,gpu.OldestProbe);
             }
             Array.Sort(times);
-            Console.WriteLine($"128 lights {mode} settle {cold} draws, {gpu.MovingLights} moving, age {age}, median {times[49]:F2} p95 {times[94]:F2} p99 {times[98]:F2} ms, atlas {gpu.FixtureBytes} probes {gpu.ProbeBytes} bytes");
+            Console.WriteLine($"128 lights {mode} settle {cold} draws, {gpu.MovingLights} moving, age {age}, median {times[49]:F2} p95 {times[94]:F2} p99 {times[98]:F2} ms, atlas {gpu.FixtureBytes} probes {gpu.ProbeBytes} bytes, {GC.CollectionCount(0)-collections} collections");
         }
     }
 }

@@ -24,6 +24,8 @@ internal sealed unsafe partial class ShadowDevice
     internal long ProbeBytes=>(long)geometry.W*geometry.H*56+(long)farBounce.W*farBounce.H*8;
     internal double ProbeSubmitMs {get;private set;}
     const int PatchSize=32;
+    long lastSubmission;
+    internal static int PatchBudget(double elapsedMs)=>elapsedMs>24?1:elapsedMs>18?2:3;
     WeakReference<Scene>? chartScene;
     ProbeMode previousMode;
     // Keep one pending job per world patch. A newer light edit restarts
@@ -105,7 +107,7 @@ internal sealed unsafe partial class ShadowDevice
             dirtyProbes[key]=new(dirtyProbes.TryGetValue(key,out var existing)?existing.Since:frame,frame,0);
         }
     }
-    void RefreshChart(GpuFrame data)
+    void RefreshChart(GpuFrame data,int limit)
     {
         var scene=data.World!;
         if(chartScene==null || !chartScene.TryGetTarget(out var previous) || previous!=scene ||
@@ -140,7 +142,7 @@ internal sealed unsafe partial class ShadowDevice
         // A fixed work unit plus a host submission deadline. Keep the
         // original enqueue time across edits so the outskirts make progress.
         long started=System.Diagnostics.Stopwatch.GetTimestamp();
-        for(int budget=0;budget<3 && dirtyProbes.Count!=0;budget++)
+        for(int budget=0;budget<limit && dirtyProbes.Count!=0;budget++)
         {
             (int X,int Y) next=default;
             float best=float.PositiveInfinity;
@@ -183,14 +185,21 @@ internal sealed unsafe partial class ShadowDevice
     {
         bool active=Grids!=ProbeMode.Exact && data.World!=null && data.Fixtures.Any(e=>e.Reach>0);
         long start=System.Diagnostics.Stopwatch.GetTimestamp();
-        if(active)RefreshChart(data);
+        // Use observed presentation cadence, without a GPU synchronization.
+        // Skip long idle gaps when the previous scene had no pending work.
+        double interval=PendingLights || dirtyProbes.Count>0
+            ?(start-lastSubmission)*1000.0/System.Diagnostics.Stopwatch.Frequency:0;
+        lastSubmission=start;
+        if(active)RefreshChart(data,PatchBudget(interval));
         else
         {
             dirtyProbes.Clear();lastSources.Clear();chartScene=null;
         }
         PendingLights|=dirtyProbes.Count!=0;
         ProbeSubmitMs=(System.Diagnostics.Stopwatch.GetTimestamp()-start)*1000.0/System.Diagnostics.Stopwatch.Frequency;
-        four(U("chart"),geometry.W,geometry.H,active?(int)Grids:0,dirtyProbes.Values.Any(job=>job.Pass==0)?0:1);
+        // Alpha carries the per-sample cache weight. Missing cells always
+        // use exact lighting. An animated sign cannot stall other cells.
+        triple(U("chart"),geometry.W,geometry.H,active?(int)Grids:0);
         number(U("inspectLight"),(int)Inspect);
         void Sample(int unit,Image map){Unit(unit);bindTexture(Texture,active?map.Id:field.Id);}
         Sample(9,geometry);Sample(10,spread);Sample(11,nearBounce);Sample(12,farBounce);

@@ -262,7 +262,7 @@ void main() {
     if(chart.z>0. && !actor && ink.w<0.) {
         gatherLight(point,face.xyz,spill,bounce,baked);
         // Exact direct shading on steep, metallic or disoccluded faces.
-        if(chart.w<.5 || face.z<.98 || normal.w>.05 || dot(n,face.xyz)<.97) {
+        if(face.z<.98 || normal.w>.05 || dot(n,face.xyz)<.97) {
             spill=vec3(0.);baked=0.;
         }
     }

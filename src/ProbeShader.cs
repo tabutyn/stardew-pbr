@@ -92,7 +92,7 @@ void main() {
 }";
     internal const string Gather=@"
 uniform sampler2D terrain, spread, closeBounce, distantBounce;
-uniform vec4 chart;
+uniform vec3 chart;
 uniform int inspectLight;
 void gatherLight(vec3 point,vec3 face,out vec3 wide,out vec3 bounce,out float weight) {
     wide=vec3(0.);bounce=vec3(0.);weight=0.;
@@ -111,12 +111,21 @@ void gatherLight(vec3 point,vec3 face,out vec3 wide,out vec3 bounce,out float we
         wide+=a*fieldLight.rgb;
         weight+=a*fieldLight.a;
         bounce+=a*SAMPLE(closeBounce,uv).rgb;
-        if(chart.z>1.) {
-            vec2 coarse=floor(cell*.5+.5);
-            vec4 refFace=SAMPLE(terrain,(coarse*2.+.5)/chart.xy);
-            if(abs(refFace.w-point.z)<3. && dot(refFace.xyz,face)>.94)
-                bounce+=a*SAMPLE(distantBounce,(coarse+.5)/ceil(chart.xy*.5)).rgb;
-        }
+    }
+    // The wide grid has its own interpolation phase and receiver tests.
+    // Rounding each near coordinate to a wide cell creates alternating
+    // plateaus and sharp transitions as a lit surface rotates.
+    if(chart.z<=1.)return;
+    grid*=.5; base=floor(grid);f=fract(grid);
+    vec2 size=ceil(chart.xy*.5);
+    for(int j=0;j<4;j++) {
+        vec2 corner=vec2(mod(float(j),2.),floor(float(j)*.5));
+        vec2 cell=base+corner;
+        if(any(lessThan(cell,vec2(0.))) || any(greaterThanEqual(cell,size)))continue;
+        vec4 refFace=SAMPLE(terrain,(cell*2.+.5)/chart.xy);
+        if(abs(refFace.w-point.z)>=3. || dot(refFace.xyz,face)<=.94)continue;
+        vec2 w=mix(1.-f,f,corner);
+        bounce+=w.x*w.y*SAMPLE(distantBounce,(cell+.5)/size).rgb;
     }
 }";
 }
