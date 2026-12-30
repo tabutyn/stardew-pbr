@@ -62,6 +62,44 @@ internal static class ProbeChecks
             }
             return room;
         }
+        // The same unbroken field, with and without its own ground triangles
+        // in the depth map. A low torch must never see the floor as a blocker.
+        var field=new Scene(new Frame(w,h,Enumerable.Repeat((byte)160,w*h*3).ToArray(),new int[w*h],
+            new[]{new Sprite(Kind.Ground,0,0,w,h)},Array.Empty<Vector2>()){Reconstruction=Reconstruction.Game});
+        var light=new GpuFrame();
+        light.Begin(field,Array.Empty<Cutout>(),w,h,new(-500,0,0),Sky.Interior,default,Vector3.UnitZ,true);
+        light.Settings=new(){AmbientOcclusionPercent=0};
+        light.Fixtures.Add(Emitter.Fire(field,new(160,90),false));
+        for(int y=0;y<h;y++)for(int x=0;x<w;x++)
+            light.Data[y*w+x]=new(new(x+.5f,y+.5f,0,1),new(Vector3.UnitZ,0),new(Vector3.UnitZ,.9f),
+                new(200,200,200,-1),default,default);
+        var land=new MeshBuilder();
+        land.Quad(new(0,0,0),new(w,0,0),new(w,h,0),new(0,h,0));
+        light.Landscape=new[]{new ModelInstance(land.Finish(),default)};
+        uint[] FieldImage(bool shadows)
+        {
+            light.Shadows=shadows;
+            int draws=0;
+            do{gpu.Composite(light,new(target));}while(gpu.PendingLights && ++draws<80);
+            return read(target);
+        }
+        var differences=new List<int>();
+        foreach(var mode in new[]{ProbeMode.Exact,ProbeMode.TwoGrid,ProbeMode.Cascades})
+        {
+            gpu.Grids=mode;
+            var clean=FieldImage(false);
+            var cast=FieldImage(true);
+            int changed=0;
+            for(int i=0;i<w*h;i++)if(clean[i]!=cast[i])changed++;
+            Console.WriteLine($"Torch on plane {mode}: {changed} pixels changed by self-shadow");
+            differences.Add(changed);
+        }
+        check(differences.All(n=>n==0),"low torches leave a smooth unbroken pool of light on level ground");
+        land.Quad(new(177,80,0),new(177,100,0),new(177,100,12),new(177,80,12));
+        light.Landscape=new[]{new ModelInstance(land.Finish(),default)};
+        var fence=FieldImage(true);
+        check((fence[w*90+189]&255)==0 && (fence[w*90+131]&255)>0,
+            "a real fence still blocks the low torch on just one side");
         var red=Room(12);
         var gray=Room(235);
         var wall=new MeshBuilder();
