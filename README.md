@@ -34,7 +34,7 @@ Click a section heading to fold or expand it. **−** shrinks the panel to a sma
 
 **Scenes → By place → Town → Town north falls** and **Scenes → By topic → Water → Town north falls** take you to the same Town location. The selected list determines where the brackets go. Choose **Return to starting spot** to restore your position and facing. For stair framing use **By topic → Stairs**. For the terrain editor use **Edit terrain here** or **By topic → Terrain**.
 
-**Graphics → Inspection views** selects RGB, Original, normals, metalness, roughness, ambient occlusion, untextured geometry, height, sun shadows, reflections, direct, indirect or outgoing light. Click **+** beside a view to include it in **C**, or **\*** to remove it. GPU diagnostics require an active GPU compositor. In orbit, change **Orbit water** to inspect the bed.
+**Graphics → Inspection views** selects RGB, Original, normals, metalness, roughness, ambient occlusion, untextured geometry, height, sun shadows, reflections, direct, indirect or outgoing light. **C** keeps the current camera, including in Untextured mesh. Left-drag to enter orbit. Click **+** beside a view to include it in **C**, or **\*** to remove it. GPU diagnostics require an active GPU compositor. In orbit, change **Orbit water** to inspect the bed.
 
 Try settings live. **Reset to Default** restores the saved settings. **Save as Default** stores the graphics settings in [graphics-defaults.json](graphics-defaults.json). Stars save immediately without saving any trial adjustments. Commit and sync this file to share it between machines. The clock preview, selected view and travel history stay local to a session.
 
