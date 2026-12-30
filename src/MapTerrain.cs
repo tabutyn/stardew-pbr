@@ -351,7 +351,7 @@ internal static class MapTerrain
             }
             // The path continues to the first and last boards. The Back
             // tile is marked wet even where its surface is entirely dirt.
-            bool abutment=(forest || hilltop) && m==null && top==null && floor!=null &&
+            bool abutment=(forest || hilltop || townTerrace) && m==null && top==null && floor!=null &&
                 Property("StardewPBR.Height")==null && Property("StardewPBR.WaterZ")==null &&
                 Property("StardewPBR.Deck")==null &&
                 Terrain.BridgeLanding(Stone(floor),FirstStone(x-1,y),FirstStone(x+1,y));
@@ -365,8 +365,15 @@ internal static class MapTerrain
             bool calderaLava=caldera && CalderaFloor(floor) && !AuthoredSurface(floor) && !AuthoredSurface(top);
             bool townDeck=townTerrace && material==null && !AuthoredSurface(floor) && !AuthoredSurface(top) &&
                 TownDetails.BridgeDeckTile(x,y,TownFloor,TownWall,TownFront);
+            // The animated Forest waterfall is painted over the
+            // solid upper courses. Its wet Back tiles must not cut a
+            // channel through those rock sprites.
+            bool fallFace=forest && sprites?.Layout==TerrainLayout.Forest &&
+                (FirstStone(x,y)==295 || FirstStone(x,y)==320 && FirstStone(x,y-1)==295) &&
+                Cell(front,x,FirstStone(x,y)==295?y:y-1) is { } flow && flow.TileSheet.ImageSource.Contains("Waterfalls",StringComparison.OrdinalIgnoreCase) &&
+                !AuthoredSurface(floor) && !AuthoredSurface(top);
             bool water=beachPier || townDeck || sewerChannel ||
-                !coveredRanchFoot && !abutment && !molten && !calderaLava && location.isWaterTile(x,y) ||
+                !coveredRanchFoot && !abutment && !fallFace && !molten && !calderaLava && location.isWaterTile(x,y) ||
                 material==Kind.Water || desert && material==null &&
                 (floor!=null && DesertPond.Tile(floor.TileSheet.ImageSource,floor.TileIndex) ||
                  top!=null && DesertPond.Tile(top.TileSheet.ImageSource,top.TileIndex));

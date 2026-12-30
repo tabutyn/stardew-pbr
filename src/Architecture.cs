@@ -81,6 +81,7 @@ internal sealed partial class Builder
         Design.MarketFloatLantern=>(16,10),
         Design.MapResortBar=>(96,45), Design.MapResortCabana=>(112,49), Design.MapResortUmbrella=>(48,32),
         Design.MapResortSeat=>(16,14), Design.MapResortStool or Design.MapResortTable=>(16,10),
+        Design.MapTrailBox=>(16,11),
         Design.MapFarmFlowers=>(16,9),
         Design.MapFarmStump=>(16,14),
         Design.MapFarmStatue=>(16,12),
@@ -802,6 +803,11 @@ internal sealed partial class Builder
                     Turn(x,d,.55f,.55f,5,(0,1),(h,1));
                     Turn(x,d,2.6f,1.9f,8,(h-1,.4f),(h,1),(h+1,.8f),(h+2,.35f));
                 }
+                break;
+            case Design.MapTrailBox:
+                // Rows 14–22 are the lid, 23–29 the front. The last
+                // two rows of the lower frame contain only ground shadow.
+                Box(0,16,2,11,0,7);
                 break;
             case Design.MapFarmStump:
                 Turn(8,7,4,4,16,(0,1.45f),(6,1.05f),(13,1),(14,.92f));

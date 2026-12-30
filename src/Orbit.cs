@@ -2309,7 +2309,7 @@ internal sealed partial class Survey
                         uint layerInk=backInk;
                         if(backInk==0 && !artAngle && terrainSample && !underDeck && !wave && !exposedStone &&
                             normal.Y+normal.Z>.001f && scene.Terrain is {Landscape:not null} layerLand &&
-                            layerLand.SplitAt(sx,sy) && layerLand.LayerAt(sx,sy,out var layer))
+                            layerLand.LayerPaint(sx,sy) && layerLand.LayerAt(sx,sy,out var layer))
                         {
                             uint srcInk=layer.Color(layerLand.LayerPixel(sx,sy));
                             if(srcInk>>24==255)layerInk=srcInk;

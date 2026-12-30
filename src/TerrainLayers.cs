@@ -83,6 +83,11 @@ internal sealed partial class SpriteLandscape
     readonly SpriteLayer?[] sources;
     internal LayerTile? Layers(int x,int y)=>(uint)x<Width && (uint)y<Height?layers[y*Width+x]:null;
     internal SpriteLayer? Source(int x,int y)=>(uint)x<Width && (uint)y<Height?sources[y*Width+x]:null;
+    // The map edge uses a corner of the dirt path between two straight
+    // rocks. Continue the level strip immediately south of it, using its
+    // own seasonal Back texture and surface. Leave collision untouched.
+    int stripRow=-1;
+    internal bool ContinuedFloor(int x,int y)=>x==0 && y>=0 && y==stripRow;
     internal int SplitTiles {get;private set;}
 
     internal string DescribePixel(int x,int y)
@@ -104,7 +109,7 @@ internal sealed partial class SpriteLandscape
         if(part.Stair)
         {
             var c=part.Mesh.Cell(x&15,y&15);
-            kind=c.A>c.D?tread:"Floor";
+            kind=c.A>c.D || c.A>0 && OnStep(tx,ty,y)?tread:"Floor";
         }
         return $"{kind} · {sprite.Layer} #{sprite.Id} · seat {part.Z}";
     }
@@ -123,6 +128,15 @@ internal sealed partial class SpriteLandscape
             if(placement.Asset==null || structures[i]==null)
             {
                 if(surfaces[i]!=null)sources[i]=map.TerrainStack(x,y,null).First();
+                if(x==0 && seaBelowField && map.Tile(x,y,"Back")==203 && map.Wall(x,y)==102 &&
+                    map.Wall(x,y-1)==399 && map.Tile(x+1,y,"Back")==518 && map.Tile(x,y+1,"Back")==253 &&
+                    grid[i+Width].Asset==null && map.TerrainStack(x,y+1,null).FirstOrDefault() is {Source.Id:253} floor)
+                {
+                    sources[i]=floor;
+                    surfaces[i]=floor.Tile;
+                    grid[i]=grid[i+Width];
+                    stripRow=y;
+                }
                 continue;
             }
             var stack=map.TerrainStack(x,y,structures[i]).ToArray();
@@ -134,6 +148,8 @@ internal sealed partial class SpriteLandscape
             Array.Fill(owners,-1);
             var parts=new List<LayerPart>();
             var stair=rim?flights[flightIndex]:AdjacentFlight(x,y);
+            bool againstStep=stair.HasValue && placement.Asset.NarrowEnd &&
+                stack.Any(p=>p.Tile.Kind==ReliefKind.Flight);
             for(int k=0;k<stack.Length;k++)
             {
                 var layer=stack[k];
@@ -143,6 +159,11 @@ internal sealed partial class SpriteLandscape
                     (rim || layer.Tile.Kind==ReliefKind.Flight);
                 var samples=new BankCell[256];
                 int count=0,seat=flight?stair!.Value.Low:placement.Z;
+                // On stacked walls, the exposed toe belongs to the upper
+                // course and the lip showing through it to the next one.
+                if(seaBelowField && !primary && placement.Asset.Toe &&
+                    layer.Tile.Kind is ReliefKind.Cap or ReliefKind.EastHigh or ReliefKind.WestHigh)
+                    seat-=SpriteTile.Rise;
                 for(int pixel=0;pixel<256;pixel++)
                 {
                     if(owners[pixel]>=0 || !last && !layer.Solid(pixel))continue;
@@ -172,7 +193,11 @@ internal sealed partial class SpriteLandscape
                     else if(layer.Tile.Barrier)
                     {
                         var cell=primary?placement.Cell(u,v):layer.Tile.Cell(u,v);
-                        samples[pixel]=rim?TrimReturn(cell,stair!.Value,y*16+v,seat):cell;
+                        // The apron under a cheek can be a tread even
+                        // when a fringe of stone still paints this texel.
+                        if(stair is { } side && (rim || primary && againstStep))
+                            cell=TrimReturn(cell,side,y*16+v,seat);
+                        samples[pixel]=cell;
                     }
                     else if(flight)
                     {
@@ -287,6 +312,9 @@ internal sealed partial class SpriteLandscape
         float a=run.Profile(row)-seat,b=run.Profile(row+1)-seat;
         return new(Math.Max(cell.A,a),Math.Max(cell.B,a),Math.Max(cell.C,b),Math.Max(cell.D,b));
     }
+
+    internal bool OnStep(int x,int y,int row)=>(ReturnAt(x,y)??AdjacentFlight(x,y)) is { } run &&
+        row>=run.Top && row<run.Bottom;
 
     Stair? AdjacentFlight(int x,int y)
     {

@@ -24,6 +24,8 @@ internal sealed partial class SpriteTile
     internal bool Front=>Kind is ReliefKind.Face or ReliefKind.Cap;
     internal bool Barrier=>Kind is not (ReliefKind.Floor or ReliefKind.Flight);
     internal bool Toe=>Row==3 && Front;
+    internal bool NarrowEnd=>Key.Family=="outdoorsTileSheet" && Key.Id is
+        441 or 445 or 466 or 491 or 516 or 541 or 444 or 469 or 494 or 519 or 544;
     // The last stone riser shares its frame with the first cobbles.
     // This exclusive row belongs to the atlas, independent of placement.
     internal bool StoneFoot=>Key is { Family:"town",Id:998 or 999 };
@@ -117,8 +119,8 @@ internal sealed partial class SpriteTile
             float z=Boundary is { Rear:true } edge && v>=edge.FirstUpper(u)?Rise:0;
             if(Kind==ReliefKind.Flight)
             {
-                float a=Reconstruction.Game.StairRise(Math.Max(0,TreadEnd-v));
-                float b=Reconstruction.Game.StairRise(Math.Max(0,TreadEnd-v-1));
+                float a=Reconstruction.Game.StairRise(Math.Max(0,TreadEnd-StairTreads.Row(key,v)));
+                float b=Reconstruction.Game.StairRise(Math.Max(0,TreadEnd-StairTreads.Row(key,v+1)));
                 cells[v*16+u]=new(a,a,b,b);
                 continue;
             }
@@ -223,17 +225,45 @@ internal sealed partial class SpriteTile
         float t=Math.Clamp(remaining,0,56);
         float z=t<=32?t*31/32:t<=48?31+(t-32)*15/16:46+(t-48);
         float bevel=Sculpted?ReliefDepth(id,u,v):Stone(id,u,v)/32;
-        float rock=Math.Clamp((z+bevel)*Rise/54f,0,height);
+        float rock=Math.Clamp((z+bevel+Crown(id,u,v))*Rise/54f,0,height);
         // Half of a turn is drawn on a turf sprite. Match its outer
         // stone rim to the full face next door, and carry the flat
         // shelf all the way through the opposite edge of the tile.
         return id switch {
             291 or 316 or 341 or 366=>rock+(Rise-rock)*Math.Min(1,u*.5f),
             294 or 319 or 344 or 369=>rock+(Rise-rock)*Math.Min(1,(16-u)*.5f),
-            441 or 445 or 466 or 491 or 516 or 541=>rock*Math.Min(1,u*.5f),
-            444 or 469 or 494 or 519 or 544=>rock*Math.Min(1,(16-u)*.5f),
+            441=>rock*Math.Min(1,u*.5f),
+            444=>rock*Math.Min(1,(16-u)*.5f),
+            445 or 466 or 491 or 516 or 541=>rock*EndWeight(u),
+            469 or 494 or 519 or 544=>rock*EndWeight(16-u),
             _=>rock
         };
+    }
+
+    // The end frames narrow to eleven opaque columns at the rim. Keep
+    // the load-bearing edge inside that common outline for the full
+    // course. Otherwise every one-pixel change in alpha generates a fin
+    // as tall as the wall. The outside fringe still owns its paint.
+    static float EndWeight(int inset)=>Math.Clamp((inset-5)*.5f,0,1);
+
+    // Native turf-to-stone boundaries, sampled every two columns.
+    // Hold the grass horizontal up to the lip and bring the rock back
+    // under it before the next row of sprites. Zero offsets on all four
+    // ports keep repeated, mirrored and alternating stones interchangeable.
+    static float Crown(int id,int u,int v)
+    {
+        if(v==0 || v==16 || u==0 || u==16)return 0;
+        ReadOnlySpan<char> lip=id switch {
+            467=>"023333220",
+            468=>"012233320",
+            446=>"022323210",
+            469 or 445 or 466=>"023333210",
+            _=>default
+        };
+        if(lip.IsEmpty)return 0;
+        int x=id is 445 or 466?16-u:u;
+        float cap=(lip[x/2]+lip[(x+1)/2]-2*'0')*.5f;
+        return v<=cap?v:cap*(16-v)/(16-cap);
     }
 
     // The painted middle courses are nearly vertical. A stone can have
@@ -241,7 +271,7 @@ internal sealed partial class SpriteTile
     // game projection. Moving Y and Z together keeps the stencil exact.
     // Keep all four ports and the two-pixel return clear for joining.
     internal bool Sculpted=>Key.Family=="outdoorsTileSheet" && Key.Id is
-        447 or 448 or >=491 and <=494 or >=516 and <=519 or 542 or 543;
+        445 or 446 or 447 or 448 or >=466 and <=469 or >=491 and <=494 or >=516 and <=519 or 542 or 543;
 
     static float ReliefDepth(int id,int u,int v)
     {

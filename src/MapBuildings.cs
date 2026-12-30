@@ -68,6 +68,23 @@ internal sealed partial class MapBuildings
         if(walls==null)return;
         var layers=new[]{walls,map.GetLayer("Buildings2"),map.GetLayer("Front"),map.GetLayer("AlwaysFront")}
             .OfType<MapLayer>().ToArray();
+        if(standardFarm || siteName=="Forest")
+        {
+            // Pair each prop before placement. Neither the top alone
+            // nor roots under a different tree should claim a model.
+            if(map.GetLayer("Front") is { } tops)
+                for(int y=1;y<walls.LayerHeight;y++)
+                for(int x=0;x<walls.LayerWidth;x++)
+                {
+                    if(walls.Tiles[x,y] is not {TileSheet:{SheetWidth:25} sheet,TileIndex:129 or 268} part ||
+                        !sheet.ImageSource.EndsWith("outdoorsTileSheet",StringComparison.OrdinalIgnoreCase))continue;
+                    int lower=part.TileIndex,upper=lower==129?100:243;
+                    if(!Matches(tops,sheet,upper,x,y-1))continue;
+                    var shape=lower==129?Design.MapFarmStump:Design.MapTrailBox;
+                    RegisterPart(new(shape,x*16,(y-1)*16,(x+1)*16,(y+1)*16),
+                        layers,sheet,(_,row,index)=>index==(row==0?upper:lower));
+                }
+        }
         if(standardFarm)
         {
             // These matched flower clusters are on Buildings. Their
@@ -78,16 +95,6 @@ internal sealed partial class MapBuildings
                     ShoreCatalog.Family(flowers.ImageSource).Equals("outdoorsTileSheet",StringComparison.OrdinalIgnoreCase))
                     RegisterPart(new(Design.MapFarmFlowers,x*16,y*16,(x+1)*16,(y+1)*16),
                         layers,flowers,(_,_,index)=>index is 257 or 307);
-            // One sawn trunk, split across two different map layers.
-            // The same roots also appear under full trees.
-            if(map.GetLayer("Front") is { } tops)
-                for(int y=1;y<walls.LayerHeight;y++)
-                for(int x=0;x<walls.LayerWidth;x++)
-                    if(walls.Tiles[x,y] is {TileSheet:{SheetWidth:25} tree,TileIndex:129} &&
-                        tree.ImageSource.EndsWith("outdoorsTileSheet",StringComparison.OrdinalIgnoreCase) &&
-                        Matches(tops,tree,100,x,y-1))
-                        RegisterPart(new(Design.MapFarmStump,x*16,(y-1)*16,(x+1)*16,(y+1)*16),
-                            layers,tree,(_,row,index)=>index==(row==0?100:129));
             if(map.GetLayer("Front") is { } farmFront && walls.LayerWidth>48 && walls.LayerHeight>6 &&
                 walls.Tiles[48,6] is {TileSheet:{SheetWidth:25} stone,TileIndex:835} &&
                 stone.ImageSource.EndsWith("outdoorsTileSheet",StringComparison.OrdinalIgnoreCase) &&
@@ -1786,7 +1793,7 @@ internal sealed partial class MapBuildings
         bool festival=FestivalArt.Model(site.Design);
         bool swamp=SwampArt.Model(site.Design);
         bool theater=TheaterArt.Model(site.Design);
-        bool authored=TownStreet.Fixture(site.Design) || site.Design is Design.MapFarmStatue or Design.MapFarmStump or Design.MapFarmFlowers || MineLobbyArt.Model(site.Design) || SewerArt.Model(site.Design) || BeachPierArt.Model(site.Design) || TunnelArt.Model(site.Design) || SummitArt.Model(site.Design) || DungeonArt.Model(site.Design) || GuildArt.Model(site.Design) || FieldOfficeArt.Model(site.Design) || RailStationArt.Model(site.Design) || MuseumArt.Model(site.Design) || AnimalRoomArt.Model(site.Design) || TradesRoomArt.Model(site.Design) || (GlassRoomArt.Model(site.Design) || HutchHardware.Model(site.Design)) || ScienceRoomArt.Model(site.Design) || MazeArt.Model(site.Design) || site.Design==Design.MapSummitGateRock;
+        bool authored=TownStreet.Fixture(site.Design) || site.Design is Design.MapFarmStatue or Design.MapFarmStump or Design.MapFarmFlowers or Design.MapTrailBox || MineLobbyArt.Model(site.Design) || SewerArt.Model(site.Design) || BeachPierArt.Model(site.Design) || TunnelArt.Model(site.Design) || SummitArt.Model(site.Design) || DungeonArt.Model(site.Design) || GuildArt.Model(site.Design) || FieldOfficeArt.Model(site.Design) || RailStationArt.Model(site.Design) || MuseumArt.Model(site.Design) || AnimalRoomArt.Model(site.Design) || TradesRoomArt.Model(site.Design) || (GlassRoomArt.Model(site.Design) || HutchHardware.Model(site.Design)) || ScienceRoomArt.Model(site.Design) || MazeArt.Model(site.Design) || site.Design==Design.MapSummitGateRock;
         authored|=FarmKitchen.Model(site.Design) || WizardRoomArt.Boundary(site.Design) || ManorRoomArt.Model(site.Design);
         bool fixedBounds=authored || (site.Design is Design.TownPost or Design.TownRight or Design.TownLeft) ||
             SaloonArt.Fixture(site.Design) || ShopRoomArt.Fixture(site.Design) ||

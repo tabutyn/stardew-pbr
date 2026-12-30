@@ -14,6 +14,8 @@ internal sealed partial class Terrain
     bool PortalSurface(int x,int y)=>portalRear!=0 && x+layerX is >=BackwoodsPortal.West and <BackwoodsPortal.East &&
         y+layerY>=portalRear && y+layerY<BackwoodsPortal.Foot;
     internal bool SplitAt(int x,int y)=>Landscape?.Layers((x+layerX)/16,(y+layerY)/16)!=null;
+    internal bool LayerPaint(int x,int y)=>SplitAt(x,y) ||
+        Landscape?.ContinuedFloor((x+layerX)/16,(y+layerY)/16)==true;
     internal bool LayerAt(int x,int y,out SpriteLayer layer)
     {
         layer=default;
@@ -23,7 +25,7 @@ internal sealed partial class Terrain
         if(Landscape.Layers(tx,ty) is { } split)layer=split.At(LayerPixel(x,y)).Layer;
         else
         {
-            if(Landscape.Source(tx,ty) is not { } source || !source.Tile.Barrier && !source.Tile.StoneFoot && !IsRamp(i))return false;
+            if(Landscape.Source(tx,ty) is not { } source || !source.Tile.Barrier && !source.Tile.StoneFoot && !IsRamp(i) && !Landscape.ContinuedFloor(tx,ty))return false;
             layer=source;
         }
         return layer.Ink!=null;
@@ -191,7 +193,8 @@ internal sealed partial class Terrain
                     bool ground=run.HasValue && asset?.Boundary is { } boundary &&
                         (boundary.Rear || boundary.South>=0);
                     if(part.Stair && (!ground || y+area.Y>=run!.Value.Top) &&
-                        a.A==a.B && a.C==a.D && a.A>a.D)SetIncline(i,level+a.A,level+a.D);
+                        a.A==a.B && a.C==a.D && (a.A>a.D || a.A==a.D && a.A>0 &&
+                            world.OnStep(tx,ty,y+area.Y)))SetIncline(i,level+a.A,level+a.D);
                     else SetHilltopCell(x,y,new(a.A+level,a.B+level,a.C+level,a.D+level),
                         !ground && part.Layer.Tile.Barrier);
                     continue;
