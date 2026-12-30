@@ -32,8 +32,10 @@ internal sealed partial class SpriteLandscape
             for(int row=0;row<3;row++)
             {
                 int k=i+row*Width;
+                // The full-width pier replaces the original turning rock.
+                // Retire its side sockets along with its old contact surface.
                 grid[k]=grid[k] with {Seat=foot.Seat,Level=foot.Level,Infill=foot.Infill,
-                    FittedFace=SpriteTile.CascadePier(row,bottom),Joined=true};
+                    FittedFace=SpriteTile.CascadePier(row,bottom),Joined=true,West=null,East=null};
             }
         }
     }

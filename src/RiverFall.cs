@@ -75,6 +75,10 @@ internal sealed class RiverFall
     internal bool Compact=>Span==Stream.Width && Rows==Stream.Height;
     readonly uint[][] frames;
     readonly bool[] covered;
+    readonly (int Left,int Right)[] edges;
+    // Dim mist contributes premultiplied colour. It should never take
+    // the depth, light or normals of the rock or pool behind it.
+    internal static bool SurfaceInk(uint pixel)=>pixel>>24>=128;
     internal readonly record struct Panel(Vector3 A,Vector3 B,Vector3 C,Vector3 Normal,int Start,int End);
     internal readonly Panel[] Panels;
 
@@ -90,6 +94,16 @@ internal sealed class RiverFall
         this.frames=frames;
         foreach(var frame in frames)
             for(int i=0;i<covered.Length;i++)covered[i]|=frame[i]>>24!=0;
+        // Ignore holes *inside* the moving sheet. Outside its two
+        // edges the original stone remains exposed across every phase.
+        edges=new (int,int)[Rows];
+        for(int v=0;v<Rows;v++)
+        {
+            int lo=Span,hi=-1;
+            for(int u=0;u<Span;u++)
+                if(covered[v*Span+u]){lo=Math.Min(lo,u);hi=u;}
+            edges[v]=(lo,hi);
+        }
         // One strip per projected texel over the bend. The upper
         // surface meets the vertical sheet tangentially, without a
         // single broad facet across the entire specular highlight.
@@ -109,6 +123,14 @@ internal sealed class RiverFall
 
     internal bool Covers(int x,int y)=>((uint)(x-X)<Span && (uint)(y-Y)<Rows && covered[(y-Y)*Span+x-X])
         || Next?.Covers(x,y)==true;
+    internal bool ExposedBank(int x,int y)
+    {
+        int u=x-X,v=y-Y;
+        if(u<16 || u>=Span-16 || v<16 || v>=Contact)return Next?.ExposedBank(x,y)==true;
+        var (left,right)=edges[v];
+        return left<=right && (u<left || u>right);
+    }
+
     internal int Phase(double seconds)=>(int)(Math.Max(0,seconds)*1000/interval)%frames.Length;
     internal uint Pixel(int u,int row,int phase)=>frames[phase][row*Span+u];
 
@@ -269,7 +291,8 @@ internal sealed partial class Survey
                 uint ink=fall.Pixel((int)(u*fall.Span),row,phase);
                 // Faint spray still contributes colour, but like live picks and
                 // light receivers it must not replace the underlying surface.
-                if(ink>>24==0 || (ink>>24<32 && (normals || materialChannel || channel==DisplayMode.Mesh)))continue;
+                bool surface=RiverFall.SurfaceInk(ink);
+                if(ink>>24==0 || (!surface && (normals || materialChannel || channel==DisplayMode.Mesh)))continue;
                 float z=a.Z+u*b.Z+v*c.Z;
                 int i=y*rw+x;
                 bool foam=panel.Start==0 || panel.Start==fall.Contact;
@@ -281,7 +304,7 @@ internal sealed partial class Survey
                 else if(materialChannel)pixels[i]=Pack(ReviewLayers.MaterialColor(new(0,.18f),channel));
                 else if(channel==DisplayMode.Mesh)pixels[i]=Pack(OrbitArt.Tint(0xffcf9970u,normal));
                 else pixels[i]=ShorePaint.Over(ink,pixels[i]);
-                if(foam || ink>>24<32)continue;
+                if(foam || !surface)continue;
                 depth[i]=z;
                 if(fragmentNormal==null)continue;
                 fragmentOwner![i]=-1;

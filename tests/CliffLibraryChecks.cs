@@ -796,7 +796,13 @@ internal static class CliffLibraryChecks
         var area=new MapWindow(RiverFall.Left,0,w,h);
         var frames=Enumerable.Range(0,RiverFall.FrameCount).Select(_=>new uint[w*RiverFall.Height]).ToArray();
         for(int k=0;k<frames.Length;k++)frames[k][row*w+x]=0xff704010u+(uint)k;
+        // A cutout changes frame, the outer shoulder never does.
+        frames[0][16*w+22]=0xff404040u;
+        frames[1][16*w+73]=0xff404040u;
         var fall=new RiverFall(area,frames);
+        check(fall.ExposedBank(76,16) && !fall.ExposedBank(52,16) && !fall.ExposedBank(73,16) &&
+            !RiverFall.SurfaceInk(0x2c282723u) && RiverFall.SurfaceInk(0xe0ae8e54u),
+            "animated coverage leaves dry stone outside the spill and weak foam carries colour only");
         var course=RiverFall.Stream;
         var streamFrames=Enumerable.Range(0,course.Frames)
             .Select(k=>Enumerable.Repeat(0xff004000u+(uint)k,course.Width*course.Height).ToArray()).ToArray();

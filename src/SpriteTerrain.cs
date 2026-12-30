@@ -281,7 +281,18 @@ internal sealed partial class Terrain
                 // The tunnel spans three layers. Its arch owns this strip,
                 // so leave room for the tunnel model and omit the tile body.
                 if(PortalSurface(x,y)){whole=false;continue;}
-                if(spill!=null)
+                // Before lifting the upstream pool or replacing its bed,
+                // preserve the opaque lip outside the animated coverage.
+                bool lip=asset?.Front==true && frame.World.Fall is { } drop &&
+                    drop.ExposedBank(x,y) && source is { Ink:not null } stone &&
+                    stone.Solid((y-top)*16+x-left) && !Plank(i) && !Tile(x,y).Deck &&
+                    !Tile(x,y).SiteSurface && !Tile(x,y).SurfaceZ.HasValue;
+                if(lip)
+                {
+                    distance[i]=0;
+                    banks.Remove(i);
+                }
+                else if(spill!=null)
                 {
                     // Continue solid rock immediately behind the falling
                     // sheet. Keep both pools out of the vertical strip.
@@ -293,7 +304,7 @@ internal sealed partial class Terrain
                     continue;
                 }
                 bool falls=asset!=null && frame.Profiles?.TownRiverInk!=null && TownRiverCliff.Falling(x+area.X,y+area.Y,frame.World.Fall!=null);
-                if(LiftPool(x,y,x+area.X,y+area.Y) || Plank(i) || CoastAt(x,y)!=null || !falls && (Bank(i) || distance[i]!=0))
+                if(!lip && (LiftPool(x,y,x+area.X,y+area.Y) || Plank(i) || CoastAt(x,y)!=null || !falls && (Bank(i) || distance[i]!=0)))
                 {
                     if(placement.Level<0 && !Plank(i) && Tile(x,y).WaterZ==null)
                     {

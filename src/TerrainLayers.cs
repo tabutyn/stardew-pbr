@@ -211,6 +211,14 @@ internal sealed partial class SpriteLandscape
                         }
                         samples[pixel]=new(Height(u,v),Height(u+1,v),Height(u+1,v+1),Height(u,v+1));
                     }
+                    else if(!primary && placement.Asset.NarrowEnd && placement.Joined &&
+                        !layer.Tile.Barrier && !flight && !rim && !againstStep)
+                    {
+                        // Fitting an end column joins the solid rock through
+                        // five rows. A hole in that silhouette still exposes
+                        // the dry Back layer, seated on the lower landing.
+                        samples[pixel]=ExposedFloor(placement,u,v);
+                    }
                     else if(placement.FittedFace!=null)
                     {
                         var c=placement.Cell(u,v);

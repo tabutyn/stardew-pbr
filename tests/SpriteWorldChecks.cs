@@ -1369,6 +1369,7 @@ internal static class SpriteWorldChecks
                 fits&=after<=before;
             }
             if(a.West==null && a.East==null)continue;
+            fits&=a.FittedFace==null;
             for(int u=0;u<16;u++)
             for(int v=0;v<16;v++)
             {
@@ -1533,7 +1534,14 @@ internal static class SpriteWorldChecks
                 }),
                     $"the clipped cliff at {x} stacks every repeated middle stone on the next socket");
             }
-            check(land.At(21,0).Cell(8,8).A+land.At(21,0).Mount==2*rise &&
+            // The exposed boulder stands 15 px proud at its centre.
+            // Both corners and the foot, not its mid-face, meet the field.
+            var crown=land.At(21,0);
+            check(crown.Cell(0,0).A+crown.Mount==2*rise &&
+                crown.Cell(15,0).B+crown.Mount==2*rise &&
+                Enumerable.Range(0,16).All(v=>
+                    Math.Abs(crown.Cell(8,v).A+crown.Mount-(2*rise+15*(16-v)/16f))<.001f) &&
+                Enumerable.Range(0,16).All(u=>crown.Cell(u,15).D+crown.Mount==2*rise) &&
                 Enumerable.Range(0,5).All(y=>
                     SpriteLandscape.HorizontalGap(land.At(20,y),land.At(21,y))<.001f) &&
                 Enumerable.Range(0,4).All(y=>
@@ -1667,6 +1675,25 @@ internal static class SpriteWorldChecks
             }
             if(masks.Count>0)
             {
+                foreach(var (col,row) in new[]{(83,29),(86,7),(101,20)})
+                {
+                    int floorCount=0,stoneCount=0;
+                    bool correct=true;
+                    var end=land.Layers(col,row)!;
+                    for(int p=0;p<256;p++)
+                    {
+                        var part=end.At(p);
+                        float z=heights[(row*16+p/16)*width*16+col*16+p%16];
+                        if(part.Layer.Source.Layer=="Back")
+                        {
+                            floorCount++;
+                            correct&=part.Layer.Source.Id==537 && z==part.Z;
+                        }
+                        else if(z>part.Z)stoneCount++;
+                    }
+                    check(correct && floorCount>0 && stoneCount>0,
+                        $"Town end {col},{row} leaves {floorCount} exposed floor pixels below {stoneCount} raised rock pixels");
+                }
                 bool intact=land.At(19,42).Asset?.Key.Id==438 && land.At(22,40).Asset?.Key.Id==439;
                 foreach(int side in new[]{19,22})
                 for(int y=(side==19?42:40)*16;y<44*16;y++)

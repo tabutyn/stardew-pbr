@@ -300,7 +300,7 @@ internal sealed partial class Lighting
                         bed=Vector3.Min(new(255),bed*remain+color);
                         reflectedSun*=remain;
                         glow=Vector3.Lerp(haze,glow,remain);
-                        if(flow.Z<1 && ink>>24>=32)
+                        if(flow.Z<1 && RiverFall.SurfaceInk(ink))
                         {
                             z=p.Z;
                             shading=receiverFace=calibration.Normal(flow);

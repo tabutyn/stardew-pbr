@@ -555,7 +555,7 @@ internal sealed class Scene
         float z=Height[i];
         Vector3? curtain=null;
         if(Frame.World.Fall is { } fall && fall.Sample(x,y,fall.Phase(Water?.SwimTime??0),
-            out uint ink,out var point,out var normal) && normal.Z<1 && ink>>24>=32 && point.Z>z)
+            out uint ink,out var point,out var normal) && normal.Z<1 && RiverFall.SurfaceInk(ink) && point.Z>z)
         {
             z=point.Z;
             curtain=normal;
