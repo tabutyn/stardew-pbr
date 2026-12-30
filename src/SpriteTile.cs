@@ -24,10 +24,10 @@ internal sealed partial class SpriteTile
     internal bool Front=>Kind is ReliefKind.Face or ReliefKind.Cap;
     internal bool Barrier=>Kind is not (ReliefKind.Floor or ReliefKind.Flight);
     internal bool Toe=>Row==3 && Front;
-    // The last stone riser shares its frame with the first cobbles.
-    // This exclusive row belongs to the atlas, independent of placement.
     internal bool NarrowEnd=>Key.Family=="outdoorsTileSheet" && Key.Id is
         441 or 445 or 466 or 491 or 516 or 541 or 444 or 469 or 494 or 519 or 544;
+    // The last stone riser shares its frame with the first cobbles.
+    // This exclusive row belongs to the atlas, independent of placement.
     internal bool StoneFoot=>Key is { Family:"town",Id:998 or 999 };
     internal int TreadEnd=>StoneFoot?5:16;
     internal int ShelfDirection=>Key.Family!="outdoorsTileSheet"?0:Key.Id switch {

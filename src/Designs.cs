@@ -157,6 +157,7 @@ internal enum Design
     MapManorDining, MapManorSeatLeft, MapManorSeatRight, MapManorSeatNorth, MapManorSeatSouth,
     MapManorPrize, MapManorLost, MapManorLedger, MapManorNotice, MapManorHearth, MapManorBed, MapManorSettee,
     KitchenBack, KitchenSide,
+    MapTrailBox,
 }
 
 internal static class Designs

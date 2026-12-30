@@ -130,6 +130,19 @@ internal static class SpriteWorldChecks
                 tile.Panels.ToArray().Any(p=>p.A.Z==p.D.Z && p.A.Z>0 && p.Normal.Z>.999f),
                 $"stair {key.Id} has horizontal mesh treads, exposed 45 degree ground and upright risers without folds");
         }
+        // Directional shadow envelope in the mesh used by the GPU.
+        // Shared sockets remain level, the projecting turf is inside them.
+        foreach(int id in new[]{446,467,468})
+        {
+            var model=SpriteTile.Get(new(Rock,id)).Model;
+            float End(int x)=>model.Vertices.Where(v=>v.X==x).Max(v=>v.Y+v.Z);
+            float middle=model.Vertices.Where(v=>v.X>0 && v.X<16).Max(v=>v.Y+v.Z);
+            check(End(0)==End(16) && middle>End(0)+1 && model.Max.Z==rise,
+                $"rock {id} casts a shaped crest with flat sockets from its indexed vertices");
+        }
+        check(SpriteTile.Get(new(Rock,494)).Model.Vertices.Where(v=>v.X>=11).All(v=>v.Z==0) &&
+            SpriteTile.Get(new(Rock,491)).Model.Vertices.Where(v=>v.X<=5).All(v=>v.Z==0),
+            "exposed rock ends meet the floor inside the sprite fringe on both sides");
         RigidTerraces(check);
         Returns(check);
         WholeLibrary(check);
@@ -1319,6 +1332,10 @@ internal static class SpriteWorldChecks
                 "Forest west corner carries a single level strip of seasonal turf under the rock");
             check(land.At(101,95).Z==0 && land.At(92,99).Z==land.At(92,100).Z &&
                 land.At(7,88).Transition!=null,"Forest stacked returns meet both neighbouring heights");
+            if(land.Layers(47,103)!=null && land.Layers(100,100)!=null)
+                check(land.Layers(47,103)!.At(14*16+10).Z==-2*rise &&
+                    land.Layers(100,100)!.At(7*16+7).Z==-rise &&
+                    land.At(3,28).Z==rise,"Forest toe layers retain the ledge under the trees and at the sewer");
             check(land.Flights.Length==2 && land.At(74,2).Asset==SpriteTile.Get(new(Rock,324)),
                 "Forest pairs the west and sewer stairs and locates the marked 324");
             check(land.ReturnAt(4,28)?.X==80 && land.ReturnAt(7,28)?.X==80 &&

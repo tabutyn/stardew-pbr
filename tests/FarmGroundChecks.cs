@@ -169,6 +169,12 @@ internal static class FarmGroundChecks
             altar.Height(123*w+40)<6 && altar.Height(101*w+40)>19,
             "the shrine has a continuous projecting ledge, upright tablet and grounded front across the tile seams");
 
+        var box=Builder.Make(Design.MapTrailBox,16,32,11);
+        check(box.Hit(8,14,out float lid,out var up) && up.Z>.99f && Math.Abs(lid-7)<.01f &&
+            box.Hit(8,22,out float lip,out _) && Math.Abs(lip-lid)<.01f &&
+            box.Hit(8,25,out _,out var face) && Math.Abs(face.Z)<.01f &&
+            !box.Hit(8,30,out _,out _),"the trail box has one level lid and leaves its painted shadow on the ground");
+
         var stump=Builder.Make(Design.MapFarmStump,16,32,14);
         check(stump.WorldFaces.Length>100 && stump.Hit(9,11,out _,out var n) && n.Z>.9f &&
             stump.Hit(8,25,out _,out _),"a single round sawn stump includes the cut top and roots across both tiles");
