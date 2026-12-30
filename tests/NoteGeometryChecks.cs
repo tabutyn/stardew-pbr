@@ -244,9 +244,9 @@ internal static class NoteGeometryChecks
         var lamp=new Vector3(1000,1000,1000);
         var light=new OrbitLight(smooth,Sky.Interior,lamp,null,Options.Default with {Shadows=false});
         var cache=new OrbitBuffers(w*h);
-        (uint[] ink,float[] z) Reflection(uint color,Orbit view,int bands)
+        (uint[] ink,float[] z) Reflection(uint color,Orbit view,int bands,bool farmer=false)
         {
-            var actor=new Cutout(bankX,top-1,12,30);
+            var actor=new Cutout(bankX,top-1,12,30){IsFarmer=farmer};
             for(int x=actor.Left;x<actor.Left+actor.Width;x++)
             for(int y=actor.Y-actor.Height;y<actor.Y;y++)actor.Paint(x,y,color);
             var buffer=new uint[w*h];
@@ -261,6 +261,10 @@ internal static class NoteGeometryChecks
         var blue=Reflection(0xffff0000,original,4);
         var turned=Reflection(0xff0000ff,new(32,38),4);
         var serial=Reflection(0xff0000ff,new(32,38),1);
+        var player=Reflection(0xff0000ff,new(32,38),4,farmer:true);
+        check(player.z.SequenceEqual(turned.z) && !player.ink.SequenceEqual(turned.ink) &&
+            Reflection(0xff0000ff,new(32,38),4).ink.SequenceEqual(turned.ink),
+            "the orbit reflection follows farmer ownership and restores scenery diffusion on the next pose");
         int changed=0;
         bool wetOnly=true;
         for(int i=top*w;i<w*h;i++)

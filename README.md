@@ -124,7 +124,7 @@ Point at a model and press **P** to approve the displayed geometry revision. Pre
 
 [`sprite-inventory.json`](sprite-inventory.json) starts with the installed game's object, craftable, and furniture registries plus the yard's buildings, crops, vegetation, and fences. A record with a `geometryRevision` is ready to review unless it has open feedback. `reviewedRevision` and `reviewedUtc` record an explicit approval. The inventory includes registered items whose stock type cannot be placed in the yard.
 
-Move the pointer across visible water to push out a wake. The crests and troughs tilt the light and refract the fish below the surface. Reflected sprites stay sharp at the bank and soften over the first tile of water. Fish become clearer as they rise and fade gradually as they dive. Their depth has no effect on reflection strength. In orbit, both RGB and Mesh show the moving water geometry. Banks stay anchored. Original and material views keep the water flat. Fishing retains the game’s own water effects.
+Move the pointer across visible water to push out a wake. The crests and troughs tilt the light and refract the fish below the surface. Reflected sprites stay sharp at the bank and soften over the first tile of water. The farmer’s reflection keeps at least 90% of each original pixel even offshore. Fish become clearer as they rise and fade gradually as they dive. Their depth has no effect on reflection strength. In orbit, both RGB and Mesh show the moving water geometry. Banks stay anchored. Original and material views keep the water flat. Fishing retains the game’s own water effects.
 
 ### Shared outdoor terrain assembly
 

@@ -198,18 +198,18 @@ internal sealed class Reflections
         return false;
     }
 
-    internal readonly record struct ActorSample(int SourceRow,uint Color);
+    internal readonly record struct ActorSample(int SourceRow,uint Color,bool Farmer=false);
 
     // Mirrored depth along (0,1,1) is Y + (2*waterZ - Z), or the
     // original projected row plus a constant for this water plane.
     // Use that same depth for bank faces, other scenery and live sprites.
-    void StoreActor(Dictionary<int,ActorSample> moving,int target,int row,uint color)
+    void StoreActor(Dictionary<int,ActorSample> moving,int target,int row,uint color,bool farmer)
     {
         if(color==0)return;
         int background=Source(target);
         if(background>=0 && background/w>row)return;
         if(moving.TryGetValue(target,out var old) && old.SourceRow>row)return;
-        moving[target]=new(row,color);
+        moving[target]=new(row,color,farmer);
     }
 
     public void UpdateActors(Cutout[] actors,Dictionary<int,ActorSample> moving)
@@ -238,7 +238,7 @@ internal sealed class Reflections
                             for(int row=start;row<end;row++)
                             {
                                 int i=x+w*row;
-                                if(Receiver(i) && map.Height[i]==level)StoreActor(moving,i,y,ink);
+                                if(Receiver(i) && map.Height[i]==level)StoreActor(moving,i,y,ink,actor.IsFarmer);
                             }
                         }
                     }
@@ -255,7 +255,7 @@ internal sealed class Reflections
                             int sample=(int)Floor(mirror);
                             if((uint)sample>=h)continue;
                             int i=x+w*sample;
-                            if(Receiver(i) && map.Height[i]==level)StoreActor(moving,i,y,actor.Pixel(x,y));
+                            if(Receiver(i) && map.Height[i]==level)StoreActor(moving,i,y,actor.Pixel(x,y),actor.IsFarmer);
                         }
                     }
                     continue;
@@ -270,7 +270,7 @@ internal sealed class Reflections
                     {
                         int j=x+w*py;
                         if(!Receiver(j)||map.Height[j]!=level)continue;
-                        StoreActor(moving,j,y,actor.Pixel(x,y));
+                        StoreActor(moving,j,y,actor.Pixel(x,y),actor.IsFarmer);
                     }
                 }
             }
@@ -304,7 +304,7 @@ internal sealed class Reflections
             {
                 uint a=actor.Color;
                 var color=new Vector3(a&255,(a>>8)&255,(a>>16)&255)*Incident;
-                return MirrorRay.From(color,default,ActorMix,clearance);
+                return MirrorRay.From(color,default,ActorMix,clearance,actor.Farmer);
             }
             return MirrorRay.From(Still,Sun,Mix,clearance);
         }

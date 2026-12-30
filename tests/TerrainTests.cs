@@ -281,6 +281,16 @@ internal static class TerrainTests
         check(image.At(70*w+72).Color==.2f*Vector3.UnitY && image.At(70*w+71).Mix==0 &&
             image.At(70*w).Color==.6f*Vector3.UnitX,
             "reflection diffusion stops at dry planks and never wraps between rows");
+        // A single bright farmer texel in open water. Both axes must
+        // share the ten percent budget, including the outline.
+        image.Begin(9,0,9);
+        for(int i=0;i<81;i++)
+            image.Set(i,MirrorRay.From(i==40?Vector3.UnitX:Vector3.Zero,default,.6f,16,i==40));
+        image.BlurRows();
+        check(Math.Abs(image.At(40).Color.X-.9f*.6f)<.00001f &&
+            Math.Abs(image.At(40).Mix-.6f)<.00001f && image.At(39).Color.X is >0 and <.016f &&
+            image.At(38).Color.X==0 && image.At(22).Color.X==0,
+            "farmer reflections retain ninety percent detail after both passes without a broad halo");
         var l=new Lighting(s);
         LightWindow Sample(int mx,int my,float seconds=0,Cutout[]? actors=null,int x=0)
         {
@@ -333,6 +343,9 @@ internal static class TerrainTests
             if(py<33 || px<39 || px>40)figure.Paint(px,py,0xff123456);
         figure.Volume=ActorVolume.FromSprite(figure,.32f,ActorProfile.Default);
         r.UpdateActors(new[]{figure},mirrors);
+        check(mirrors.Count>0 && mirrors.All(entry=>entry.Value.Farmer &&
+            new Reflections.Sample{Mirror=entry.Key}.Resolve(mirrors,16).Farmer),
+            "the winning farmer pose selects the fine reflection filter in the game camera");
         bool solid=true;
         for(int px=34;px<46;px++)
         {

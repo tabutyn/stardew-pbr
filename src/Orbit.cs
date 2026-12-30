@@ -402,7 +402,9 @@ internal sealed partial class Survey
                         mix=.66f/(1+Abs(p.Z-level)*.018f);
                     }
                     int source=(int)Floor(point.X)+(int)Floor(point.Y-level)*w;
-                    image.Set(j,MirrorRay.From(color,default,mix,water.Clearance(source)));
+                    int actor=ActorRays.Owner(0)-fragmentOwner![j];
+                    bool farmer=hit.HasValue && actors!=null && (uint)actor<actors.Length && actors[actor].IsFarmer;
+                    image.Set(j,MirrorRay.From(color,default,mix,water.Clearance(source),farmer));
                 }
             });
             image.BlurRows();
