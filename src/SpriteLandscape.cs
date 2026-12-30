@@ -40,13 +40,22 @@ internal sealed partial class SpriteLandscape
     {
         internal float Rise=>Reconstruction.Game.StairRise(Bottom-Top);
         internal float Board=>Low+Rise;
-        internal float Shelf=>Low+SpriteTile.Rise;
+        internal int EntranceDrop {get;init;}=0;
+        internal float Shelf=>Low+SpriteTile.Rise+EntranceDrop;
         internal float Radius {get;init;}=Width+16;
         internal int Reach=>(int)MathF.Ceiling(Radius+Shelf-Board);
         internal Shoulder West {get;init;}=default;
         internal Shoulder East {get;init;}=default;
-        internal float Profile(int row)=>row<Top?Approach(X,row):
-            Low+Rise*Math.Clamp((Bottom-row)/(float)(Bottom-Top),0,1);
+        internal ReadOnlyMemory<SpriteTile?> Frames {get;init;}=default;
+        internal float Profile(int row)
+        {
+            if(row<Top)return Approach(X,row);
+            if(row>=Bottom)return Low;
+            var tile=Frames.IsEmpty?null:Frames.Span[row/16-Top/16];
+            float projected=tile?.Kind==ReliefKind.Flight
+                ?(row&~15)+StairTreads.Row(tile.Key,row&15):row;
+            return Low+Reconstruction.Game.StairRise(Bottom-projected);
+        }
 
         float Across(float x)=>Math.Max(0,Math.Max(X-x,x-X-Width)-CliffBoundary.Left);
 
@@ -134,6 +143,18 @@ internal sealed partial class SpriteLandscape
             owners[i]=null;
             grid[i]=default;
             region[i]=-1;
+        }
+        // The small inside fillets finish an existing turn. Their
+        // opaque turf does not start a second parallel cliff.
+        for(int i=0;i<n;i++)
+        {
+            if(grid[i].Asset?.Key is not {Family:"outdoorsTileSheet",Id:412 or 415} key)continue;
+            int dx=key.Id==412?1:-1;
+            if(At(i%Width+dx,i/Width).Asset?.Boundary is not {Turn:true} bend ||
+                bend.Exit(-dx)<0)continue;
+            grid[i]=default;
+            region[i]=-1;
+            owners[i]=null;
         }
         var stairs=RegisterStairs(map,region);
         var areas=FindFields(region);
@@ -250,13 +271,17 @@ internal sealed partial class SpriteLandscape
         }
         flights=stairs.Select(s=>new Stair(s.X*16,s.Y*16+s.Head,
             s.Bottom,
-            At(s.X,s.Y+s.Rows).Z,s.Columns*16)).ToArray();
+            At(s.X,s.Y+s.Rows).Z,s.Columns*16) {
+                Frames=Enumerable.Range(s.Y,s.Rows).Select(y=>Surface(s.X,y)).ToArray()
+            }).ToArray();
         foreach(var flight in flights)
             for(int y=flight.Top/16;y*16<flight.Bottom;y++)
             for(int x=flight.X/16;x<(flight.X+flight.Width)/16;x++)
                 grid[y*Width+x]=new(null,flight.Low/SpriteTile.Rise);
 
         LockStairSides(stairs);
+        if(map.Layout==TerrainLayout.Backwoods)FitTrailEntrance();
+        if(seaBelowField)SeatForestReturns();
         if(flexible.Count!=0)GradeFields(flexible,region,stacks,stairs);
         BuildApproaches(region);
         conflicts=FitContacts(map,owners);
@@ -410,16 +435,29 @@ internal sealed partial class SpriteLandscape
                 while(x+columns<Width && Back(columns,0,wood)==769)columns++;
                 columns++;
                 if(x+columns>Width || Back(columns-1,0,wood)!=737)continue;
-                int rows=1;
-                while(y+rows<Height && Back(0,rows,stoneSheet) is 338 or 339)rows++;
-                if(rows<2 || y+rows+1>=Height)continue;
+                // A dry strip between matching full-width boards is
+                // exposed grade. A missing half-board is not a strip.
+                int rows=1,boards=0;
+                while(y+rows+1<Height && Back(0,rows,wood)!=752)
+                {
+                    bool board=Back(0,rows,stoneSheet) is 338 or 339;
+                    bool row=true;
+                    for(int j=0;j<columns;j++)
+                    {
+                        int id=Back(j,rows,stoneSheet);
+                        row&=board?id is 338 or 339:id is 175 or 176 or 177 or 226 or 227;
+                    }
+                    if(!row)break;
+                    if(board)boards++;
+                    rows++;
+                }
+                if(boards==0 || y+rows+1>=Height)continue;
                 bool complete=true;
                 for(int j=0;j<columns;j++)
                 {
                     complete&=Back(j,rows,wood)==(j==0?752:j==columns-1?753:768);
                     for(int k=0;k<=rows;k++)
-                        complete&=region[(y+k)*Width+x+j]==-1 &&
-                            (k==0 || k==rows || Back(j,k,stoneSheet) is 338 or 339);
+                        complete&=region[(y+k)*Width+x+j]==-1;
                 }
                 if(complete)Register(new(x,y,rows+1,GroundRamp.CapInset,columns));
                 continue;
@@ -596,7 +634,7 @@ internal sealed partial class SpriteLandscape
                     else grid[y*Width+x]=new(null,low+courses);
                 }
             }
-            else if(plateau>rail+SpriteTile.Rise && head.Row<=0 && !rigid)
+            else if(plateau>rail+SpriteTile.Rise && head.Row<=0 && !head.Side && !rigid)
             {
                 // Allow a smooth transition only if the inferred field
                 // spans more storeys than this actual stack. Keep a full

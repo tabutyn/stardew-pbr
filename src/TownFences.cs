@@ -166,6 +166,15 @@ internal sealed partial class Builder
         int division=d==Design.TownShort?9:8;
         var left=BodyExtent(0,division);
         var right=BodyExtent(division,FenceWidth);
+        // One bright top row is a horizontal cap. The body starts
+        // immediately below it, with the rails just in front.
+        int Crown((int Left,int Right) post)
+        {
+            for(int y=0;y<12;y++)
+            for(int x=post.Left;x<post.Right;x++)if(ink(x,y))return y;
+            return -1;
+        }
+        int leftCap=Crown(left),rightCap=Crown(right);
         bool AtPost(int x)=>(x>=left.Left && x<left.Right) || (x>=right.Left && x<right.Right);
         // A continuous painted crosspiece sits in front of its two
         // pickets. Blanks between those rows remain open from both sides.
@@ -183,10 +192,11 @@ internal sealed partial class Builder
         {
             var (l,r)=x<=division?left:right;
             bool post=x>=l && x<=r && r>l;
-            float edge=Math.Clamp(Math.Min(x-l,r-x),0,1);
-            float near=y<FenceHeight && bands[y]?.16f:post?.46f+.67f*(1-edge):.72f;
-            float far=post?3.77f-.44f*(1-edge):2.2f;
-            return (Math.Max(0,FenceHeight-y-near),Math.Max(0,FenceHeight-y-far));
+            int cap=x<=division?leftCap:rightCap;
+            float top=post && cap>=0?FenceHeight-cap-1.75f:FenceHeight;
+            float near=y<FenceHeight && bands[y]?.16f:post?.75f:.9f;
+            float far=post?1.75f:1.35f;
+            return (Math.Clamp(FenceHeight-y-near,0,top),Math.Clamp(FenceHeight-y-far,0,top));
         },compact:true);
 
         (int Left,int Right) BodyExtent(int start,int end)

@@ -63,16 +63,8 @@ internal sealed partial class MapBuildings
         if(walls==null)return;
         var layers=new[]{walls,map.GetLayer("Buildings2"),map.GetLayer("Front"),map.GetLayer("AlwaysFront")}
             .OfType<MapLayer>().ToArray();
-        if(standardFarm)
+        if(standardFarm || siteName=="Forest")
         {
-            // These matched flower clusters are on Buildings. Their
-            // translucent contact shadow stays on the underlying lawn.
-            for(int y=0;y<walls.LayerHeight;y++)
-            for(int x=0;x<walls.LayerWidth;x++)
-                if(walls.Tiles[x,y] is {TileSheet:{SheetWidth:25} flowers,TileIndex:257 or 307} &&
-                    ShoreCatalog.Family(flowers.ImageSource).Equals("outdoorsTileSheet",StringComparison.OrdinalIgnoreCase))
-                    RegisterPart(new(Design.MapFarmFlowers,x*16,y*16,(x+1)*16,(y+1)*16),
-                        layers,flowers,(_,_,index)=>index is 257 or 307);
             // One sawn trunk, split across two different map layers.
             // The same roots also appear under full trees.
             if(map.GetLayer("Front") is { } tops)
@@ -83,6 +75,17 @@ internal sealed partial class MapBuildings
                         Matches(tops,tree,100,x,y-1))
                         RegisterPart(new(Design.MapFarmStump,x*16,(y-1)*16,(x+1)*16,(y+1)*16),
                             layers,tree,(_,row,index)=>index==(row==0?100:129));
+        }
+        if(standardFarm)
+        {
+            // These matched flower clusters are on Buildings. Their
+            // translucent contact shadow stays on the underlying lawn.
+            for(int y=0;y<walls.LayerHeight;y++)
+            for(int x=0;x<walls.LayerWidth;x++)
+                if(walls.Tiles[x,y] is {TileSheet:{SheetWidth:25} flowers,TileIndex:257 or 307} &&
+                    ShoreCatalog.Family(flowers.ImageSource).Equals("outdoorsTileSheet",StringComparison.OrdinalIgnoreCase))
+                    RegisterPart(new(Design.MapFarmFlowers,x*16,y*16,(x+1)*16,(y+1)*16),
+                        layers,flowers,(_,_,index)=>index is 257 or 307);
             if(map.GetLayer("Front") is { } farmFront && walls.LayerWidth>48 && walls.LayerHeight>6 &&
                 walls.Tiles[48,6] is {TileSheet:{SheetWidth:25} stone,TileIndex:835} &&
                 stone.ImageSource.EndsWith("outdoorsTileSheet",StringComparison.OrdinalIgnoreCase) &&

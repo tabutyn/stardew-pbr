@@ -1190,6 +1190,9 @@ internal static class ElevationEditorChecks
             west(172,1040)==0 && west(20,1210)==0 && west(20,1368)==-2*step,
             "western steps, raised spur and lower stone shelf have flat connected landings");
 
+        check(Terrain.BridgeLanding(488,-1,779) && Terrain.BridgeLanding(227,782,-1) &&
+            !Terrain.BridgeLanding(488,782,-1) && !Terrain.BridgeLanding(227,-1,779),
+            "Town timber bridge seats both dry approaches only against matching end planks");
         check(Terrain.BridgeLanding(585,-1,779) && Terrain.BridgeLanding(589,-1,779) &&
             Terrain.BridgeLanding(178,782,-1) && Terrain.BridgeLanding(589,782,-1) &&
             !Terrain.BridgeLanding(589,-1,-1) && !Terrain.BridgeLanding(1274,-1,779),

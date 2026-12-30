@@ -71,7 +71,7 @@ internal sealed partial class Terrain
     readonly int inlandWater;
 
     internal static bool BridgeLanding(int back,int west,int east)=>
-        back is 585 or 587 or 589 && east==779 || back is 178 or 587 or 589 && west==782;
+        back is 488 or 585 or 587 or 589 && east==779 || back is 178 or 227 or 587 or 589 && west==782;
 
     internal static bool BridgeTile(int id)=>id is >=779 and <=782 or 809 or 859 or 860 or 884 or 885 or 910;
     // Sparse screen-space coverage, independent of the river floor. The

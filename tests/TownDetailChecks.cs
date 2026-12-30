@@ -40,6 +40,8 @@ internal static class TownDetailChecks
         var picketArt=Wood((x,y)=>(x is >=1 and <=7 or >=9 and <=15) && y>=2 ||
             y is >=6 and <=9 or >=23 and <=27);
         var nativePickets=Builder.TownFence(Design.MapTownFence,picketArt);
+        check(nativePickets.Hit(4,2,out float picketCap,out _) && Math.Abs(picketCap-28.25f)<.01f &&
+            nativePickets.RearDepth<=2,"Town pickets keep a shallow body and fold their bright tip onto a flat cap");
         check(Enumerable.Range(0,picketArt.Length).All(i=>
                 nativePickets.Hit(i%16,i/16,out _,out _)==(picketArt[i]!=0)) &&
             nativePickets.Hit(8,7,out float crossRail,out _) && crossRail>24 &&

@@ -13,6 +13,7 @@ internal sealed partial class Capture
     readonly Dictionary<(int X,int Y),Coast> coastBorder=new();
     Atlas? shoreGround;
     bool[]? forestWater;
+    bool TownBanks=>terrainSprites.Layout==TerrainLayout.Town;
 
     // Take neighbours from the location, including outside the capture.
     // Never infer a new shore at the camera boundary or from moving foam.
@@ -137,7 +138,7 @@ internal sealed partial class Capture
             }
         }
         for(int i=0;i<tileData.Length;i++)Read(i%columns,i/columns,tileData[i],true);
-        if(nativeForest || caldera || grove || meadow || islandFarmLayout)
+        if(nativeForest || TownBanks || caldera || grove || meadow || islandFarmLayout)
         {
             // Meadowlands has several connected banks beneath the same
             // crossing. Retain enough offscreen rock for their shared solve.
@@ -270,7 +271,7 @@ internal sealed partial class Capture
         var fit=new ShoreFit();
         // Keep the inexpensive neighbour-only path on unknown sheets.
         bool nativeRock=coast.Values.Any(cell=>cell.Rock.HasValue);
-        bool pond=Standard && nativeRock;
+        bool pond=(Standard || TownBanks) && nativeRock;
         bool native=shoreReview || nativeRock || coast.Values.Concat(coastBorder.Values)
             .Any(cell=>cell.Art.HasValue || cell.OpenSea || cell.Pad.HasValue);
         var fallback=new Dictionary<(Dry,int),ShoreTile>();
@@ -330,7 +331,12 @@ internal sealed partial class Capture
                 if(u+16<=rock.Source.Width && v+16<=rock.Source.Height)
                 {
                     uint ReadRock(int j)=>pixels[(v+j/16)*rock.Source.Width+u+j%16].PackedValue;
-                    if(cell.Deck!=null)ink=ShoreFit.Pond(ink,ReadRock);
+                    // The paired rock frames straddle a tile seam. In Town
+                    // the visible lower stones belong to the bank as in
+                    // the model yard. Only blue openings expose the bed.
+                    if(cell.Deck!=null || TownBanks && rock.Family=="outdoorstilesheet" &&
+                        rock.Id is >=1243 and <=1245 or >=1266 and <=1270)
+                        ink=ShoreFit.Pond(ink,ReadRock);
                     else
                     {
                         // Buildings describes the exposed lip. The lower
