@@ -290,6 +290,13 @@ internal static class WorldChecks
         check(fitted.Width==16 && fitted.Pixel(64,38)==0xff333333 && fitted.Pixel(79,38)==0xff333333 &&
             fitted.Pixel(72,38)==0xffeeeeee && !fitted.Covers(80,38) && world.Signs[3].Pixel(79,38)==0xff55aaff,
             "adjacent machines keep both bubble edges and the complete product without coplanar overlap");
+        var backing=new Cutout(0,0,20,24);
+        var itemLayer=new Cutout(0,0,16,16);
+        backing.Paint(-2,-13,0xffe2f5ff);backing.Paint(-3,-13,0x80402010);
+        itemLayer.Paint(-2,-7,0xff7c6b6b);
+        var card=WorldGeometry.ProductCard(WorldGeometry.NarrowBackdrop(backing),itemLayer).PlaceIcon(936,523,541);
+        check(card.Pixel(934,510)==0xff7c6b6b && card.Pixel(933,510)==0xff804020 && card.Pixel(932,510)==0 &&
+            card.PlaneY==541,"ready oil and compact backing are one opaque layer at the marked farm texel with clear corners");
         var moved=icon.PlaceIcon(112,icon.Y+8,77);
         bool locked=false;
         try{moved.Paint(112,46);}catch(InvalidOperationException){locked=true;}

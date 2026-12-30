@@ -15,7 +15,7 @@ internal readonly record struct Sky(Vector3 Direction, Vector3 Ambient, Vector3 
     internal int? PreviewMinutes {get;init;}=null;
 
     internal static Sky Outdoor(float now,float dusk,float dark,float cloud,float rain,int? preview)=>
-        At(preview??now,dusk,dark,cloud,rain) with {PreviewMinutes=preview};
+        preview is int time?At(time,dusk,dark,0,0) with {PreviewMinutes=time}:At(now,dusk,dark,cloud,rain);
 
     // Indoor art already carries the room tint. Keep the lantern and
     // local lights without projecting weather or a sun through the roof.

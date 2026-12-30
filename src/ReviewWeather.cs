@@ -17,6 +17,9 @@ internal static class ReviewWeather
         locations.GetValue(location,static _=>new LocationWeather{Weather="Sun"});
     internal static bool Active(GameLocation? location)=>location!=null && locations.TryGetValue(location,out _);
 
+    // Only suppress the precipitation sprites in an active lighting
+    // preview. Keep native weather, watering and schedules untouched.
+    internal static bool ClearPreview=>LocalSky.PreviewTime.HasValue && world?.SkyWeight>0;
     static LiveLighting? world;
     internal static void Hook(Harmony harmony,LiveLighting live)
     {

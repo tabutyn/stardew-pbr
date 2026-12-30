@@ -413,6 +413,14 @@ internal static class GeometryTests
         bool valid=true, bounded=true, registered=true, solid=true;
         var eye=Vector3.Normalize(new Vector3(0,1,1));
         var down=Vector3.Normalize(new Vector3(0,1,-1));
+        check(FarmKitchen.Recognized((x,y,high)=>high==(x>0 && y<2)?FarmKitchen.Tile(x,y):-1) &&
+            !FarmKitchen.Recognized((x,y,high)=>x==3?-1:FarmKitchen.Tile(x,y)),
+            "farmhouse kitchen pairs native Front cupboards with Buildings units at the upgraded kitchen origin");
+        var sideRun=Builder.Make(Design.KitchenSide,16,112,76);
+        var backRun=Builder.Make(Design.KitchenBack,80,48,16);
+        check(sideRun.Hit(10,38,out var topZ,out var topFace) && topZ>=12 && topFace.Z>.9f &&
+            backRun.Hit(4,11,out _,out _) && !backRun.Hit(22,4,out _,out _) &&
+            backRun.Hit(70,23,out _,out _),"continuous side counter at farm note, suspended cupboards and open wall above chopping board");
         foreach(var design in Enum.GetValues<Design>().Where(d=>d!=Design.None))
         {
             (int w,int h)=TransportArt.IsModel(design)?TransportArt.Size(design):

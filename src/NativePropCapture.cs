@@ -100,6 +100,10 @@ internal sealed partial class Capture
     static void GroundMarkerLayer(SpriteBatch batch,Texture2D texture,Vector2 position,Rectangle? source,Color tint,
         float angle,Vector2 origin,float scale,SpriteEffects effects,float depth)
     {
+        // Only the native ready-for-collection balloon. Leave the
+        // game's inventory, title, Original and screenshot tints alone.
+        if(texture==Game1.mouseCursors && source is {X:141,Y:465,Width:20,Height:24} &&
+            tint.A>0 && FilterShadows && recording==null)tint=Color.White;
         // The oval is a separate draw shared with unrelated objects.
         if(texture==Game1.shadowTexture && FilterShadows)return;
         if((texture==Game1.mouseCursors || texture==Game1.mouseCursors_1_6) && texture.Format==SurfaceFormat.Color &&
