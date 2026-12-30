@@ -88,6 +88,31 @@ internal static class DungeonArt
     internal static Kind CompactSurface(int tile)=>tile is >=0 and <=4 or >=6 and <=12 or 17 or 18 or
         >=23 and <=29 or 35 or 41?Kind.Ridge:Kind.Ground;
 
+    // Mine layouts don't all paint the unused margins with black tiles.
+    // Only empty cells connected to the outside are matte. Never cut an
+    // internal gap under a furnishing or cross painted floor or stone.
+    internal static void Outside(byte[] paint,int width,int height)
+    {
+        var pending=new Queue<int>();
+        for(int i=0;i<paint.Length;i++)
+            if(paint[i]==0 && (i<width || i>=paint.Length-width || i%width==0 || i%width==width-1 ||
+                paint[i-1]==MineLobbyArt.Void || paint[i+1]==MineLobbyArt.Void ||
+                paint[i-width]==MineLobbyArt.Void || paint[i+width]==MineLobbyArt.Void))Fill(i);
+        while(pending.TryDequeue(out int i))
+        {
+            if(i%width>0)Fill(i-1);
+            if(i%width+1<width)Fill(i+1);
+            if(i>=width)Fill(i-width);
+            if(i+width<paint.Length)Fill(i+width);
+        }
+        void Fill(int i)
+        {
+            if(paint[i]!=0)return;
+            paint[i]=MineLobbyArt.Void;
+            pending.Enqueue(i);
+        }
+    }
+
     // A complete cave capture can include disconnected Back-layer strips
     // along its outside edges. They remain paint, with no floor behind it.
     internal static void CutDetachedBorderFloor(byte[] paint,int width,int height,Func<int,bool> water)

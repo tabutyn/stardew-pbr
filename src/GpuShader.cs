@@ -10,18 +10,20 @@ uniform vec4 tileGrid;
 vec4 entry(float address) {
     return SAMPLE(lightTable,(vec2(mod(address,tableSize.x),floor(address/tableSize.x))+.5)/tableSize.xy);
 }
-vec2 nearby(vec3 point) {
+vec3 neighborhood(vec3 point) {
     vec2 tile=floor(point.xy/tableSize.z)-tileGrid.xy;
-    if(any(lessThan(tile,vec2(0.))) || any(greaterThanEqual(tile,tileGrid.zw)))return vec2(0.);
-    return entry(tile.x+tile.y*tileGrid.z).xy;
+    if(any(lessThan(tile,vec2(0.))) || any(greaterThanEqual(tile,tileGrid.zw)))return vec3(0.);
+    return entry(tile.x+tile.y*tileGrid.z).xyz;
 }
+vec2 nearby(vec3 point){return neighborhood(point).xy;}
 ";
     const string Cube=@"// Atlas columns contain complete 3x2 cubes. Clamp to the texel centres
 // within this face, even for exactly diagonal rays on two cube faces.
 vec3 cube(vec3 v,float slot,vec3 grid,vec3 plane) {
     vec3 a=abs(v);
     float d=max(a.x,max(a.y,a.z));
-    if(d<=.25 || d>=144.0)return vec3(0.0,0.0,-1.0);
+    const float farDepth=224.; // DepthField.Far
+    if(d<=.25 || d>=farDepth)return vec3(0.0,0.0,-1.0);
     vec2 face,uv,tangent;
     if(a.x>=a.y && a.x>=a.z) {
         face=vec2(v.x<0.0?1.0:0.0,0.0);
@@ -48,7 +50,7 @@ vec3 cube(vec3 v,float slot,vec3 grid,vec3 plane) {
         invDepth+=max(0.,dot(2.*tap-1.-projected,tangent)/facing);
     vec2 tile=vec2(mod(slot,grid.x),floor(slot/grid.x));
     vec2 st=(tile+(face+tap)/vec2(3.0,2.0))/grid.xy;
-    return vec3(st,144.0/143.75*(1.0-.25*invDepth)-.25*(.14+d/grid.z)/(d*d));
+    return vec3(st,farDepth/(farDepth-.25)*(1.0-.25*invDepth)-.25*(.14+d/grid.z)/(d*d));
 }
 ";
     internal const string Vertex=@"void main() {
@@ -60,6 +62,7 @@ uniform mat4 sunlightA, sunlightB;
 uniform vec3 stepXA, stepYA, stepXB, stepYB;
 uniform vec3 bias, eye, ambient, beam, sunDir, dims, patchOffset;
 uniform int underground;
+uniform vec3 filters;
 uniform vec4 center; // cursor position and linear light gain
 uniform vec4 rect, params, localGrid, sunSize;
 uniform vec3 lights[16];
@@ -70,10 +73,18 @@ vec4 field(vec2 p, float channel) {
 }
 // Filter the visibility of each tap separately. Filtering depth itself
 // would interpolate across holes in the mesh.
-float sunShade(sampler2D tex,mat4 matrix,vec3 point,float delta,vec2 size,vec3 plane,vec3 dx,vec3 dy) {
-    if(delta<0.)return 0.;
+vec3 transmitted(vec4 stored) {
+    return vec3(floor(stored.b/256.),mod(stored.b,256.),stored.a)/255.;
+}
+vec3 movingLight(vec4 stored,float receiver,float filtered) {
+    if(receiver>stored.r)return vec3(0.);
+    if(filtered>0. && receiver>stored.g)return transmitted(stored);
+    return vec3(1.);
+}
+vec3 sunShade(sampler2D tex,mat4 matrix,vec3 point,float delta,vec2 size,vec3 plane,vec3 dx,vec3 dy,float filtered) {
+    if(delta<0.)return vec3(0.);
     vec3 q=(matrix*vec4(point,1.)).xyz*.5+.5;
-    if(any(lessThan(q.xy,vec2(0.))) || any(greaterThanEqual(q.xy,vec2(1.))))return 0.;
+    if(any(lessThan(q.xy,vec2(0.))) || any(greaterThanEqual(q.xy,vec2(1.))))return vec3(0.);
     vec2 pixel=q.xy*size-.5;
     vec2 uv=floor(pixel)+.5;
     float wx[6],wy[6];
@@ -87,12 +98,15 @@ float sunShade(sampler2D tex,mat4 matrix,vec3 point,float delta,vec2 size,vec3 p
     // Evaluate the receiver at each texel centre. At grazing angles,
     // even adjacent samples on the same floor differ substantially in depth.
     vec2 slope=vec2(dot(plane,dx),dot(plane,dy));
-    float shade=0.;
+    vec3 shade=vec3(0.);
     for(int y=0;y<6;y++)for(int x=0;x<6;x++) {
         vec2 tap=uv+vec2(float(x)-2.,float(y)-2.);
-        float depth=SAMPLE(tex,tap/size).r;
+        vec4 depth=SAMPLE(tex,tap/size);
         float receiver=q.z+dot(slope,tap-q.xy*size);
-        if(depth<1.)shade+=wx[x]*wy[y]*smoothstep(.4*delta,1.25*delta,receiver-depth);
+        vec3 loss=vec3(depth.r<1.?smoothstep(.4*delta,1.25*delta,receiver-depth.r):0.);
+        if(filtered>0. && depth.g<1.)
+            loss=max(loss,(1.-transmitted(depth))*smoothstep(.4*delta,1.25*delta,receiver-depth.g));
+        shade+=wx[x]*wy[y]*loss;
     }
     return shade/(total.x*total.y);
 }
@@ -224,18 +238,18 @@ void main() {
         vec3 fill=mix(vec3(1.13,.82,.67),vec3(.805,.928,1.12),tilt);
         factor*=mix(vec3(1.),fill*.69,day);
     }
-    float sunlightMask=0.;
+    vec3 sunlightMask=vec3(0.);
     float incidence=dot(n,sunDir);
     if(dot(beam,beam)>0.0 && (incidence>0. || !actor)) {
-        float light=1.;
+        vec3 light=vec3(1.);
         if(occlude!=0) {
             // Small moving parts use their normal offset. On stationary
             // surfaces project the receiving plane through adjacent taps.
             vec3 samplePoint=actor?point+.40*face.xyz/units:point;
             vec3 plane=actor?vec3(0.):face.xyz/max(.1,dot(face.xyz,sunDir));
-            float land=sunShade(sunA,sunlightA,samplePoint,bias.x,sunSize.xy,plane,stepXA,stepYA);
-            float moving=sunShade(sunB,sunlightB,samplePoint,bias.y,sunSize.zw,plane,stepXB,stepYB);
-            light=max(0.,1.-max(land,moving));
+            vec3 land=sunShade(sunA,sunlightA,samplePoint,bias.x,sunSize.xy,plane,stepXA,stepYA,0.);
+            vec3 moving=sunShade(sunB,sunlightB,samplePoint,bias.y,sunSize.zw,plane,stepXB,stepYB,filters.x);
+            light=1.-max(land,moving);
         }
         float facing=cliff?smoothstep(0.0,.125,dot(face.xyz,sunDir)):1.0;
         light*=throughPane(point,false);
@@ -267,9 +281,11 @@ void main() {
             vec3 l=ray/d;
             float nl=max(0.0,dot(n,l));
             if(cliff)nl*=smoothstep(0.0,.125,dot(face.xyz,l));
+            vec3 passLight=vec3(1.);
             if(occlude!=0) {
                 vec3 uv=cube(-ray+face.xyz*(.12+d/params.w),float(i),vec3(4.0,bias.z,params.w),face.xyz);
-                if(uv.z>SAMPLE(areaA,uv.xy).r || uv.z>SAMPLE(areaB,uv.xy).r)continue;
+                if(uv.z>SAMPLE(areaA,uv.xy).r)continue;
+                passLight=movingLight(SAMPLE(areaB,uv.xy),uv.z,filters.y);
             }
             float energy=1.82*fall*sqrt(fall)/(1.0+d2/3800.0);
             float dull=actor?.14+.92*nl:(cliff?0.0:.10)+nl*(.94-.45*normal.w);
@@ -279,7 +295,7 @@ void main() {
                 float halo=max(0.0,1.0-dot(screen,screen)/92.0)*max(0.0,1.0-abs(d-18.0)/12.0);
                 shineAmount+=18.0*halo*halo;
             }
-            vec3 tint=vec3(1.0,.74,.43)*(center.w/float(count));
+            vec3 tint=passLight*vec3(1.0,.74,.43)*(center.w/float(count));
             diffuse+=tint*dull*energy;
             extra+=tint*shineAmount;
         }
@@ -289,6 +305,10 @@ void main() {
     extra*=mix(1.,.58,day*smoothstep(.12,.57,face.w));
     vec3 cursorDiffuse=diffuse,cursorSpec=extra;
     vec3 spill=vec3(0.),bounce=vec3(0.);
+    // The coarse distant direct term contains only stationary depth.
+    // A light with posed casters (including breakable rocks) must be
+    // resolved here, even on a flat floor far from the light.
+    vec3 group=fixedCount>0?neighborhood(point):vec3(0.);
     float baked=0.;
     vec4 moment=vec4(0.);
     if(chart.z>0.) {
@@ -300,13 +320,15 @@ void main() {
         if(actor)bounce*=1./(1.+max(0.,point.z-glow.w)*params.x*.035);
         bounce=receiveLight(bounce,moment,plane,n,clamp(normal.w,0.,1.),clamp(face.w,0.,1.));
         // Exact direct shading on steep, metallic or disoccluded faces.
-        if(actor || ink.w>=0. || face.z<.98 || normal.w>.05 || dot(n,face.xyz)<.97) {
+        // A removed light may still be in the previous probe image until
+        // its patch is traced again. Never reuse it on a now-empty tile.
+        if(group.y==0. || group.z>0. || actor || ink.w>=0. || face.z<.98 || normal.w>.05 || dot(n,face.xyz)<.97) {
             spill=vec3(0.);baked=0.;
         }
     }
     float exposure=mix(1.,.53,day);
     diffuse+=spill*exposure;
-    vec2 span=fixedCount>0?nearby(point):vec2(0.);
+    vec2 span=group.xy;
     for(int j=0;j<int(span.y);j++) {
         float address=span.x+float(j)*3.;
         vec4 source=entry(address),color=entry(address+1.);
@@ -328,7 +350,7 @@ void main() {
             }
             if(slots.y>=0.) {
                 vec3 uv=cube(-ray+face.xyz*offset,slots.y,movingGrid,face.xyz);
-                if(uv.z>SAMPLE(poses,uv.xy).r)color.rgb*=1.-slots.z;
+                color.rgb*=mix(vec3(1.),movingLight(SAMPLE(poses,uv.xy),uv.z,filters.z),slots.z);
             }
         }
         if(source.w<0.0) {

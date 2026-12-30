@@ -147,7 +147,7 @@ internal sealed partial class Capture
             }
         }
         for(int i=0;i<tileData.Length;i++)Read(i%columns,i/columns,tileData[i],true);
-        if(nativeForest || TownBanks || caldera || grove || meadow || islandFarmLayout)
+        if(terrainSprites.UsesAssets || caldera || grove || meadow || islandFarmLayout)
         {
             // Meadowlands has several connected banks beneath the same
             // crossing. Retain enough offscreen rock for their shared solve.
@@ -191,14 +191,16 @@ internal sealed partial class Capture
         {
             // The walking plane is continuous, but its visible planks
             // still need the same cutouts when the game omits a draw.
+            ShoreArt? timber=null;
             if(inside && t.TimberDeck && !t.MeadowBridge &&
                 MapTerrain.FirstFrame(Upper(tx+ox,ty+oy)) is { } span)
             {
                 var boardArt=new ShoreArt(read(Game1.content.Load<Texture2D>(span.TileSheet.ImageSource)),
                     25,span.TileIndex,"outdoorstilesheet");
+                timber=boardArt;
                 VisitDeck(boardArt,(u,v,solid)=>profiles.DeckSample(tx*16+u,ty*16+v,solid));
             }
-            if(!t.Water && !t.CalderaLava || t.Deck && !t.MeadowBridge || t.SewerChannel || t.Molten || t.SurfaceZ!=null ||
+            if(!t.Water && !t.CalderaLava || t.Deck && !t.MeadowBridge && timber==null || t.SewerChannel || t.Molten || t.SurfaceZ!=null ||
                 t.Material is not (null or Kind.Water))return;
             int x=tx+ox,y=ty+oy;
             if((uint)x>=floor.LayerWidth || (uint)y>=floor.LayerHeight ||
@@ -210,13 +212,14 @@ internal sealed partial class Capture
                 coast[ty*columns+tx]=new(0,level,null,null,null,true);
                 return;
             }
+            if(world.Fall?.Curtain(tx*16,ty*16)!=null)return;
             var edges=ShoreTile.Neighbours(x,y,DryAt);
             var above=Upper(x,y);
             var back=floor.Tiles[x,y];
             bool Clear(xTile.Layers.Layer? layer)=>layer==null || x>=layer.LayerWidth ||
                 y>=layer.LayerHeight || layer.Tiles[x,y]==null;
             bool submerged=false;
-            if(inside && edges==0 && back is {TileSheet:{SheetWidth:25} bedSheet} &&
+            if(inside && back is {TileSheet:{SheetWidth:25} bedSheet} &&
                 LakeDecor.Frame(back.TileIndex) && (above==null || LilyPad.Sprite(above.TileIndex)) &&
                 ShoreCatalog.Family(bedSheet.ImageSource).Equals("outdoorstilesheet",StringComparison.OrdinalIgnoreCase))
             {
@@ -252,6 +255,9 @@ internal sealed partial class Capture
             // The two seasonal rock sheets recur in Town, on the Farm
             // and along other rivers, including interior wet cells.
             var rock=Sprite(back,true);
+            // On a bridge end the Back course is still present between
+            // planks. Only borrow geometry from an identified bank.
+            if(timber!=null && rock==null)return;
             ShoreArt? pad=null;
             // Read the active Buildings frame, not the first frame of the
             // rippling border. Only the native pond atlas has these IDs.
@@ -261,22 +267,25 @@ internal sealed partial class Capture
             bool belowCliff=inside && profiles.WetCliffs.Any(cliff=>cliff.Contains(tx*16,ty*16));
             // Town's shadow overlay is not bank paint. A plain river
             // floor beside a bridge stays submerged even in winter.
-            bool spillway=world.Fall is {Compact:false} && x is >=93 and <=96 && y is 0 or 1 or 5;
+            bool spillway=world.Fall is {Compact:false,Wide:false} && x is >=93 and <=96 && y is 0 or 1 or 5;
             // The tip of a submerged pair has no dry neighbour of its
             // own. Its stone colours must not seed another island.
             bool submergedTip=edges==0 && above==null && y>0 &&
                 back is {TileSheet:{SheetWidth:16} shoal,TileIndex:880} &&
                 floor.Tiles[x,y-1] is { TileIndex:864 } start && start.TileSheet==shoal &&
                 ShoreCatalog.Family(shoal.ImageSource).Equals("outdoorsTileSheet2",StringComparison.OrdinalIgnoreCase);
-            bool openRiver=submergedTip || submerged || spillway || terrainSprites.Layout==TerrainLayout.Town && edges==0 &&
+            bool openRiver=submergedTip || submerged || spillway ||
+                back!=null && ShoreFit.OpenBed(ShoreCatalog.Family(back.TileSheet.ImageSource),
+                    back.TileSheet.SheetWidth,back.TileIndex,above!=null) || terrainSprites.Layout==TerrainLayout.Town && edges==0 &&
                 back is {TileSheet:{SheetWidth:25} riverSheet,TileIndex:>=1227 and <=1324} &&
                 ShoreCatalog.Family(riverSheet.ImageSource).Equals("outdoorsTileSheet",StringComparison.OrdinalIgnoreCase) &&
                 (above==null || ShoreCatalog.Family(above.TileSheet.ImageSource).Equals("Shadows",StringComparison.OrdinalIgnoreCase));
-            if(edges==0 && !openRiver && !(TownBanks && above?.TileIndex is 940 or 949) && rock==null && pad==null && !belowCliff &&
+            if(edges==0 && !openRiver && !(TownBanks && above?.TileIndex is 940 or 949) &&
+                rock==null && pad==null && !belowCliff && Sprite(above)==null &&
                 (!(shoreReview || islandFarmLayout) || above==null))return;
             // Uncatalogued water uses the same shared edges without
             // guessing which of its decorations represents the bank.
-            var sprite=Sprite(above)??(rock==null?Sprite(back):null);
+            var sprite=timber!=null?null:Sprite(above)??(rock==null?Sprite(back):null);
             // An entirely wet Back frame remains open even next to a
             // collision tile whose atlas cell contains no visible ink.
             bool openSea=openRiver || belowCliff || sprite==null && back!=null && SeaInk(back,false) &&
@@ -290,7 +299,7 @@ internal sealed partial class Capture
                 TownDetails.BridgeDeckTile(x,y+1,(u,v)=>TownFrame(floor,u,v),
                     (u,v)=>TownFrame(upper,u,v),(u,v)=>TownFrame(front,u,v)))
                 cap=new(read(Game1.content.Load<Texture2D>(town.ImageSource)),32,rail.TileIndex,"town");
-            ShoreArt? deck=null;
+            ShoreArt? deck=timber;
             if(meadowCrossing && (inside?t.MeadowBridge:x==25 && y==20) && above is { } board)
             {
                 deck=new(read(Game1.content.Load<Texture2D>(board.TileSheet.ImageSource)),

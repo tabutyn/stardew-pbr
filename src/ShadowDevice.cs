@@ -20,7 +20,9 @@ internal sealed unsafe partial class ShadowDevice : IDisposable
     readonly delegate* unmanaged<int,int,byte,float*,void> transform;
     readonly delegate* unmanaged<uint,int,uint,void*,int,void> draw;
     readonly delegate* unmanaged<uint> error;
-    readonly int locations,projection;
+    readonly int locations,projection,filterTint;
+    readonly delegate* unmanaged<byte,byte,byte,byte,void> colorMask;
+    bool filterPass;
     readonly System.Runtime.CompilerServices.ConditionalWeakTable<IndexedModel,Buffer> buffers=new();
     readonly List<Buffer> resident=new();
     readonly Dictionary<IndexedModel,List<Vector3>> groups=new();
@@ -56,11 +58,20 @@ internal sealed unsafe partial class ShadowDevice : IDisposable
             transform=(delegate* unmanaged<int,int,byte,float*,void>)Fn("UniformMatrix4fv");
             draw=(delegate* unmanaged<uint,int,uint,void*,int,void>)Fn(gl.Legacy?"DrawElementsInstancedARB":"DrawElementsInstanced");
             error=(delegate* unmanaged<uint>)Fn("GetError");
+            // Filtered shadows store depth in a floating point color target.
+            // NV177 can return clip Z (e.g. 47.83) for gl_FragCoord.z here.
+            // Interpolate clip Z and W together and apply the viewport depth
+            // transform explicitly for both sun and perspective cube faces.
             depthProgram=Link((gl.Legacy?"attribute":"in")+" vec3 position; uniform mat4 light; uniform vec3 offsets["+Batch+"];"+
-                "void main(){gl_Position=light*vec4(position+offsets[gl_InstanceID],1.0);}","void main(){}");
+                (gl.Legacy?"varying":"out")+" vec2 clipZW;"+
+                "void main(){gl_Position=light*vec4(position+offsets[gl_InstanceID],1.0);clipZW=gl_Position.zw;}",
+                (gl.Legacy?"#define OUT gl_FragColor\n":"out vec4 OUT;\n")+
+                (gl.Legacy?"varying":"in")+" vec2 clipZW;uniform vec3 filterTint;"+
+                "void main(){float z=.5*(clipZW.x/clipZW.y)+.5;OUT=vec4(z,z,filterTint.r*256.+filterTint.g,filterTint.b);}");
+            colorMask=(delegate* unmanaged<byte,byte,byte,byte,void>)Fn("ColorMask");
             ((delegate* unmanaged<uint,void>)Fn("UseProgram"))(depthProgram);
             int Uniform(string name)=>Location(depthProgram,name);
-            projection=Uniform("light");locations=Uniform("offsets[0]");
+            projection=Uniform("light");locations=Uniform("offsets[0]");filterTint=Uniform("filterTint");
             uint id=0;
             ((delegate* unmanaged<int,uint*,void>)Fn(gl.Legacy?"GenVertexArraysAPPLE":"GenVertexArrays"))(1,&id);
             ((delegate* unmanaged<uint,void>)Fn(gl.Legacy?"BindVertexArrayAPPLE":"BindVertexArray"))(id);
@@ -144,7 +155,8 @@ internal sealed unsafe partial class ShadowDevice : IDisposable
         transform(clip?apertureMatrix:projection,1,0,(float*)&matrix);
         foreach(var item in objects)
         {
-            if(item.Owner==omit || item.Model.Indices.Length==0 || !view.Intersects(item))continue;
+            if(item.Owner==omit || item.Model.Indices.Length==0 || filterPass && item.Transmission!=default ||
+                !view.Intersects(item))continue;
             if(!groups.TryGetValue(item.Model,out var offsets))
                 groups.Add(item.Model,offsets=lists.Count!=0?lists.Pop():new());
             offsets.Add(item.Offset);
@@ -166,6 +178,25 @@ internal sealed unsafe partial class ShadowDevice : IDisposable
             offsets.Clear();lists.Push(offsets);
         }
         groups.Clear();
+        if(!filterPass)return;
+
+        // Opaque depth remains in red. Keep depth testing on so only the
+        // first translucent surface before that blocker writes GBA. A closed
+        // slime must filter once, not once per front, back and internal face.
+        colorMask(0,1,1,1);
+        foreach(var item in objects)
+        {
+            if(item.Transmission==default || item.Owner==omit || item.Model.Indices.Length==0 || !view.Intersects(item))continue;
+            var c=item.Transmission*255;
+            triple(filterTint,MathF.Round(c.X),MathF.Round(c.Y),MathF.Round(c.Z));
+            Bind(item.Model);
+            attribute(0,3,Float,0,sizeof(Vector3),null);
+            chunk[0]=item.Offset;
+            translations(locations,1,(float*)chunk);
+            draw(4,item.Model.Indices.Length,0x1405,null,1);
+            Draws++;
+        }
+        colorMask(1,0,0,0);
     }
     void Collect()
     {

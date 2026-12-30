@@ -53,6 +53,34 @@ internal sealed partial class Capture
         var sheets=new Dictionary<TileSheet,(int Key,string Family)>();
         var stamps=new Dictionary<(TileSheet,int),Func<int,int,uint>?>();
         var atlases=new Dictionary<TileSheet,Atlas?>();
+        // The four outdoor atlases share structural cutouts. Frost,
+        // leaves and antialiasing are paint, never new steps in a cliff.
+        var shapes=new Dictionary<TileSheet,Atlas?>();
+        var profiles=new Dictionary<(TileSheet,int),Func<int,int,uint>?>();
+        Func<int,int,uint>? Profile(TileSheet sheet,int id,int columns)
+        {
+            if(!layered)return null;
+            if(profiles.TryGetValue((sheet,id),out var cached))return cached;
+            if(!shapes.TryGetValue(sheet,out var atlas))
+            {
+                string path=sheet.ImageSource.Replace((char)92,'/');
+                string name=path[(path.LastIndexOf('/')+1)..];
+                string season=name.Split('_')[0].ToLowerInvariant();
+                if(name.Length>season.Length && season is "summer" or "fall" or "winter" &&
+                    (name[(season.Length+1)..].Equals("outdoorsTileSheet",StringComparison.OrdinalIgnoreCase) ||
+                     name[(season.Length+1)..].Equals("outdoorsTileSheet2",StringComparison.OrdinalIgnoreCase)))
+                {
+                    string reference=path[..(path.Length-name.Length)]+"spring"+name[season.Length..];
+                    try { atlas=read(Game1.content.Load<Texture2D>(reference)); }
+                    catch(Microsoft.Xna.Framework.Content.ContentLoadException) { atlas=null; }
+                }
+                shapes[sheet]=atlas;
+            }
+            int u=id%columns*16,v=id/columns*16;
+            if(atlas?.Art is { } data && atlas.Width==columns*16 && v+16<=atlas.Height)
+                cached=(a,b)=>data[(v+b)*atlas.Width+u+a].PackedValue;
+            return profiles[(sheet,id)]=cached;
+        }
         foreach(var layer in map.Layers)
         {
             string name=layer.Id;
@@ -114,7 +142,8 @@ internal sealed partial class Capture
                         ink=(a,b)=>art[(v+b)*atlas.Width+u+a].PackedValue;
                     stamps[(sheet,id)]=ink;
                 }
-                builder.Add(x,y,new(info.Family,name,id,role),info.Key,drawn is AnimatedTile,ink);
+                builder.Add(x,y,new(info.Family,name,id,role),info.Key,drawn is AnimatedTile,ink,
+                    ink!=null && name!="Back"?Profile(sheet,id,columns):null);
             }
         }
         return builder.Finish();

@@ -108,6 +108,19 @@ internal sealed partial class Capture
     void ReadStreamFall(MapLayer? front,MapLayer? always,Func<TileSheet,Atlas> read)
     {
         if(front==null)return;
+        // Wide sheets are positioned by the animation itself. Scan
+        // full rows even when the camera clips the first column.
+        int Frame(int x,int y)=>FlowTile(front,x,y) is AnimatedTile a && FlowAsset(a) &&
+            a.TileFrames.Length==RiverFall.FrameCount && a.FrameInterval==RiverFall.Interval
+            ?a.TileFrames[0].TileIndex:-1;
+        for(int y=Math.Max(0,region.Y/16-6);y<Math.Min(front.LayerHeight,(region.Y+h+15)/16);y++)
+        for(int x=1;x<front.LayerWidth;x++)
+        {
+            if(Frame(x,y) is not (145 or 409))continue;
+            int columns=RiverFall.WidthAt(Frame,x,y);
+            if(columns!=0)ReadFall(x-1,y,RiverFall.Cascade(columns),columns*7-8,front,always,read);
+        }
+        if(world.Fall!=null)return;
         var course=RiverFall.Stream;
         for(int y=Math.Max(1,region.Y/16-3);y<Math.Min(front.LayerHeight,(region.Y+h+15)/16+1);y++)
         for(int x=Math.Max(1,region.X/16-2);x<Math.Min(front.LayerWidth,(region.X+w+15)/16+1);x++)
@@ -164,7 +177,7 @@ internal sealed partial class Capture
         }
         if(!valid || animatedCount!=expected)return false;
         foreach(var pair in keys)flowPaint[pair.Key]=pair.Value;
-        world.Fall=new(region,frames,tx*16,ty*16,course);
+        world.Fall=new(region,frames,tx*16,ty*16,course){Next=world.Fall};
         return true;
     }
 

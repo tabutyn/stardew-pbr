@@ -425,7 +425,7 @@ internal sealed partial class SpriteTile
             if(side==0)return z;
             float floor=flight?.Profile(row+v)-mount??0;
             float inset=side<0?16-u:u;
-            float weight=EndWeight(inset);
+            float weight=flight.HasValue?TreadWeight(inset):EndWeight(inset);
             return z*weight+floor*(1-weight);
         }
         for(int v=0;v<16;v++)
@@ -441,7 +441,7 @@ internal sealed partial class SpriteTile
         {
             float tread=flight.Profile(row+v)-mount;
             float upper=Z(u,v,true);
-            float weight=EndWeight(west?16-u:u);
+            float weight=TreadWeight(west?16-u:u);
             return tread+Math.Max(0,upper-tread)*weight;
         }
         for(int v=0;v<16;v++)
@@ -449,6 +449,9 @@ internal sealed partial class SpriteTile
             cells[v*16+u]=new(Vertex(u,v),Vertex(u+1,v),Vertex(u+1,v+1),Vertex(u,v+1));
         return Bake(cells,0,16,0,16,retain:true);
     }
+
+    // The shared stair socket must leave all five painted tread columns clear.
+    internal static float TreadWeight(float inset)=>Math.Clamp((inset-5)*.5f,0,1);
 
     // The end caps enter at the two-pixel side rail. Carry that port
     // down every course. The layer mask clips the opaque fringe without

@@ -190,6 +190,106 @@ internal static class ProbeChecks
         var clean=FieldImage(false);
         var cast=FieldImage(true);
         check(clean.SequenceEqual(cast),"low torches leave a smooth unbroken pool of light on level ground");
+        // The ray from a distant wall socket crosses the same receiver
+        // for the entire pose sequence. Let the probe chart settle first.
+        var source=light.Fixtures[0];
+        light.Fixtures[0]=new(new(112,90,15),new(2.2f),136);
+        var plate=new MeshBuilder();
+        plate.Quad(new(160,80,0),new(160,100,0),new(160,100,18),new(160,80,18));
+        var jelly=new ModelInstance(plate.Finish(),default);
+        const int sample=90*w+178;
+        var full=FieldImage(true)[sample];
+        int Channel(uint c,int k)=>(int)((c>>(8*k))&255);
+        uint Through(Vector3 pass)
+        {
+            light.Moving=new[]{jelly with {Transmission=pass}};
+            return FieldImage(true)[sample];
+        }
+        var opaque=Through(default);
+        bool tinted=true;
+        for(int channel=0;channel<3;channel++)
+        {
+            var pixel=Through(SlimeLight.Transmission((byte)(channel==0?240:10),
+                (byte)(channel==1?240:10),(byte)(channel==2?240:10)));
+            int dominant=Channel(pixel,channel);
+            tinted&=dominant>3*Channel(pixel,(channel+1)%3) && dominant>3*Channel(pixel,(channel+2)%3) &&
+                dominant<Channel(full,channel);
+        }
+        check(tinted && Channel(opaque,0)==0 && Channel(full,0)>12,
+            "red, green and blue slime poses transmit only tinted lamp light after the distant probes settle");
+        light.Moving=new[]{jelly with {Transmission=new(.7f,.1f,.1f)},jelly with {Offset=new(5,0,0)}};
+        check(Channel(FieldImage(true)[sample],0)==0,"an opaque caster behind a slime still blocks its transmitted light");
+        var stone=PropShape.Make(Kind.Rock,PropChecks.Pixels(),false)!.Place(152,80);
+        light.Moving=field.World.Instances(new[]{stone});
+        var blocked=FieldImage(true);
+        light.Moving=Array.Empty<ModelInstance>();
+        var uncovered=FieldImage(true);
+        check(Enumerable.Range(0,w*h).Count(i=>i%w>=168 && Channel(blocked[i],0)+10<Channel(uncovered[i],0))>12 &&
+            uncovered[sample]==full,"a breakable rock shadows the far floor and mining it clears that shadow");
+        // Count distinct cast directions on the same floor in a single draw.
+        // No lamp is moved or disabled between the four measurements.
+        light.Sky=Sky.Cave(null);
+        light.Fixtures.Clear();
+        foreach(var point in new Vector3[]{new(96,90,16),new(224,90,16),new(160,26,16),new(160,154,16)})
+            light.Fixtures.Add(new(point,new(1.1f),192));
+        var emptyRoom=FieldImage(true);
+        light.Moving=field.World.Instances(new[]{stone});
+        var roomWithStone=FieldImage(true);
+        int Shadow(int dx,int dy)
+        {
+            int count=0;
+            for(int along=9;along<=26;along++)
+            for(int across=-7;across<=7;across++)
+            {
+                int i=(90+dy*along+dx*across)*w+160+dx*along-dy*across;
+                if(Channel(roomWithStone[i],0)+6<Channel(emptyRoom[i],0))count++;
+            }
+            return count;
+        }
+        int[] prints={Shadow(1,0),Shadow(-1,0),Shadow(0,1),Shadow(0,-1)};
+        check(gpu.MovingLights==4 && prints.All(p=>p>8),
+            $"one rock casts simultaneous shadows away from all four wall lamps ({string.Join(", ",prints)})");
+        for(int j=0;j<12;j++)light.Fixtures.Add(new(new(98+9*j,32,24),new(.05f),192));
+        light.Fixtures.Add(light.Fixtures[0]);
+        FieldImage(true);
+        check(gpu.MovingLights==16,"sixteen mine sockets keep their own moving shadows while coincident sources share depth");
+        light.Moving=Array.Empty<ModelInstance>();
+        light.Fixtures.Clear();
+        // Isolate the faint tail of a mine lamp beyond the old depth cut.
+        // Amplify just this fixture for the 8-bit comparison.
+        var roomSettings=light.Settings;
+        light.Settings=roomSettings with {IndirectPercent=0};
+        light.Fixtures.Add(new(new(10,90,24),new(24),208));
+        var distantClear=FieldImage(true);
+        light.Moving=field.World.Instances(new[]{stone});
+        var distantShadow=FieldImage(true);
+        int distantPixels=Enumerable.Range(0,w*h).Count(i=>i%w is >=169 and <=188 &&
+            Channel(distantShadow[i],0)+5<Channel(distantClear[i],0));
+        check(distantPixels>8,$"a distant sconce shadows the floor past 144 units ({distantPixels} pixels)");
+        light.Moving=Array.Empty<ModelInstance>();
+        light.Settings=roomSettings;
+        light.Fixtures.Clear();
+        light.Fixtures.Add(new(new(100,90,24),new(3,1,.3f),64));
+        gpu.Inspect=LightInspection.Bounce;
+        var litRoom=FieldImage(true);
+        var far=90*w+180;
+        var openField=light.Landscape;
+        var rockWall=new MeshBuilder();
+        rockWall.Quad(new(152,0,0),new(152,h,0),new(152,h,MineLobbyArt.WallTop),new(152,0,MineLobbyArt.WallTop));
+        light.Landscape=new[]{openField[0],new ModelInstance(rockWall.Finish(),default)};
+        var screenedCave=FieldImage(true);
+        check((screenedCave[far]&0xffffff)==0 && Channel(screenedCave[90*w+132],0)>2,
+            $"the full-height mine wall stops ceiling bounce but leaves the lit chamber bright ({screenedCave[far]:x8}, {screenedCave[90*w+132]:x8})");
+        light.Landscape=openField;
+        light.Fixtures.Clear();
+        var darkRoom=FieldImage(true);
+        check(Channel(litRoom[far],0)>Channel(litRoom[far],2) && Channel(litRoom[far],0)>2 &&
+              (darkRoom[far]&0xffffff)==0,
+              $"underground reflected light colors the floor beyond lamp range and clears when extinguished ({litRoom[far]:x8})");
+        gpu.Inspect=LightInspection.Combined;
+        light.Sky=Sky.Interior;
+        light.Fixtures.Add(source);
+        FieldImage(true);
         land.Quad(new(177,80,0),new(177,100,0),new(177,100,12),new(177,80,12));
         light.Landscape=new[]{new ModelInstance(land.Finish(),default)};
         var fence=FieldImage(true);

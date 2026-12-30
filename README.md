@@ -4,7 +4,7 @@ Move a lantern over your own farm, watch shadows move behind the buildings and s
 
 ## Try the preview
 
-This experimental SMAPI mod adds live lighting and depth of field indoors and outdoors in single-player. A small pixel ring follows the surface under the mouse. Try moving up a tree from its roots into its leaves, then through a gap in the branches. The ring casts a warm light at 25% strength with any tool or an empty hand. Selecting the Hand Lantern raises the same light to full strength and adds a suspended marker and dotted guide. When you hand-pick fruit, the visible pickup briefly lights its surroundings in the fruit’s color.
+This experimental SMAPI mod adds live lighting and depth of field indoors and outdoors in single-player. A small pixel ring follows the surface under the mouse. Try moving up a tree from its roots into its leaves, then through a gap in the branches. The ring casts a warm light at 50% strength with any tool or an empty hand. Selecting the Hand Lantern raises the same light to full strength and adds a suspended marker and dotted guide. When you hand-pick fruit, the visible pickup briefly lights its surroundings in the fruit’s color.
 
 The title screen and open game menus use their native sprites for surface normals, metalness, roughness and depth. Move the pointer to aim the menu light and focus the lens. In menus, **Q** compares the artwork and **C** cycles through the material channels. The occlusion map appears in world views. Choose **X → Graphics → Scene → Aperture camera** in the world to change focus effects. The renderer prepares the destination scene during save loading and door transitions so the first revealed world frame already has lighting.
 
@@ -68,6 +68,8 @@ Lens and light sampling are fixed. With both 3D geometry and aperture off, the w
 ### Inspect projected Cascades
 
 The GPU uses four grids on visible surfaces. At spacings of 4, 8, 16 and 32 art pixels, each probe samples 8, 16, 32 and 64 directions respectively. Close detail comes from the dense grid. The wider grids carry light from farther away. Hidden surfaces behind the artwork can miss indirect light.
+
+In the mines, the base light stays at 20% of ordinary indoor lighting. Lanterns light the rock and floor, and the cascades use those lit surfaces and an occlusion-tested ceiling to carry their color deeper into the chamber. In **Indirect light**, look beyond a lantern’s reach for the reflected glow. In **RGB**, a rock in overlapping pools casts a separate shadow away from each visible lantern. A wall can block one of those paths.
 
 Use **X → Graphics → Inspection views**. In **Direct light**, check the window shadow on the rug. In **Outgoing light**, check the color the rug sends. In **Indirect light**, look at the wall beside it after the probes settle. Return to **RGB** for the combined view. To isolate beams, select **Probes & air → Air light source → Sun** and compare **Strong** and **Shafts**.
 

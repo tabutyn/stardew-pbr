@@ -49,7 +49,7 @@ internal sealed partial class TerrainSpriteMap
 {
     internal readonly int Width,Height;
     readonly int[] heads;
-    readonly record struct Node(TerrainSprite Sprite,int Sheet,int Below,uint[]? Ink,bool Animated,bool Visible);
+    readonly record struct Node(TerrainSprite Sprite,int Sheet,int Below,uint[]? Ink,bool Animated,bool Visible,uint[]? Profile);
     readonly Node[] entries;
 
     internal readonly TerrainLayout Layout;
@@ -101,6 +101,7 @@ internal sealed partial class TerrainSpriteMap
         readonly List<Node> entries=new();
         readonly Dictionary<(int Sheet,int Frame),uint[]> frames=new();
 
+        readonly Dictionary<(int Sheet,int Frame),uint[]> profiles=new();
         readonly TerrainLayout layout;
         internal Builder(int width,int height,bool assemble=false,bool forest=false)
             :this(width,height,!assemble?TerrainLayout.Legacy:forest?TerrainLayout.Forest:TerrainLayout.Town) {}
@@ -112,7 +113,7 @@ internal sealed partial class TerrainSpriteMap
         }
 
         internal void Add(int x,int y,TerrainSprite sprite,int sheet=0,bool animated=false,
-            Func<int,int,uint>? sample=null)
+            Func<int,int,uint>? sample=null,Func<int,int,uint>? profile=null)
         {
             if((uint)x>=width || (uint)y>=height || sprite.Id<0)return;
             if(layout!=TerrainLayout.Legacy && SpriteTile.Get(new(sprite.Family,sprite.Id)) is {Barrier:true} tile)
@@ -126,7 +127,14 @@ internal sealed partial class TerrainSpriteMap
             }
             int index=y*width+x;
             bool visible=sprite.Role!=TerrainRole.Ground || sprite.Layer.StartsWith("Back",StringComparison.Ordinal);
-            entries.Add(new(sprite,sheet,heads[index],pixels,animated,visible));
+            uint[]? shape=null;
+            if(profile!=null && !profiles.TryGetValue((sheet,sprite.Id),out shape))
+            {
+                shape=new uint[256];
+                for(int i=0;i<256;i++)shape[i]=profile(i%16,i/16);
+                profiles[(sheet,sprite.Id)]=shape;
+            }
+            entries.Add(new(sprite,sheet,heads[index],pixels,animated,visible,shape));
             heads[index]=entries.Count;
         }
 
@@ -149,7 +157,7 @@ internal sealed partial class TerrainSpriteMap
         {
             ref readonly var node=ref entries[k-1];
             if(node.Sprite==owner)break;
-            if(node.Animated || node.Ink is not { } ink || !Foreground(node.Sprite.Layer))continue;
+            if(node.Animated || (node.Profile??node.Ink) is not { } ink || !Foreground(node.Sprite.Layer))continue;
             for(int j=0;j<16;j++)
             {
                 if(ink[j]>>24==255)north|=1<<j;

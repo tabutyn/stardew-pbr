@@ -18,7 +18,8 @@ internal static class MineLobbyArt
 
     internal static bool VoidInk(int red,int green,int blue)=>red==5 && green==3 && blue==4;
 
-    internal static float Rise(int rows,float slope)=>Math.Clamp(rows*slope,0,44);
+    internal const float WallTop=44;
+    internal static float Rise(int rows,float slope)=>Math.Clamp(rows*slope,0,WallTop);
 
     internal static bool Sheet(string asset)=>asset.Replace((char)92,'/').Equals(Atlas,StringComparison.OrdinalIgnoreCase);
     internal static bool Model(Design design)=>design is Design.MapMineElevator or Design.MapMineHoist or Design.MapMineBoarded or
@@ -138,10 +139,21 @@ internal sealed partial class Builder
 
     void MapMineHatch()
     {
-        Box(1,3,2,13,0,3);
-        Box(13,15,2,13,0,3);
-        Box(2,14,5,8,0,1.6f);
-        Box(2,14,11,13,0,1.6f);
+        var center=MineShaftMouth.Center;
+        var bottom=Vector3.UnitZ*MineShaftMouth.Bottom;
+        for(int i=0;i<MineShaftMouth.Sides;i++)
+        {
+            var a=MineShaftMouth.Bore(i);
+            var b=MineShaftMouth.Bore(i+1);
+            var lowA=a with {Z=bottom.Z};
+            var lowB=b with {Z=bottom.Z};
+            Quad(MineShaftMouth.Lip(i),MineShaftMouth.Lip(i+1),b,a,Vector3.UnitZ);
+            Quad(a,b,lowB,lowA,center-(a+b)*.5f);
+            Tri(center+bottom,lowA,lowB,Vector3.UnitZ);
+        }
+        Box(4,5.25f,11,12.5f,-24,2);
+        Box(10.75f,12,11,12.5f,-24,2);
+        for(int z=0;z>-24;z-=4)Box(4.5f,11.5f,10,11.25f,z-.75f,z+.25f);
     }
 
     void MapMineSupply()=>Turn(8,7,7,6,16,(0,.72f),(3,.94f),(7,1),(11,.94f),(13,.80f));

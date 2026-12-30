@@ -46,7 +46,9 @@ internal sealed unsafe partial class ShadowDevice
     }
     sealed class LayerCache
     {
-        internal readonly Image Depth=new();
+        internal readonly Image Depth=new(),Filtered=new();
+        internal bool Tinted;
+        internal Image Samples=>Tinted?Filtered:Depth;
         internal Reconstruction Scale;
         internal ModelInstance[] Models=Array.Empty<ModelInstance>();
         internal Vector3 Direction;
@@ -156,10 +158,31 @@ internal sealed unsafe partial class ShadowDevice
         Allocate(layer.Depth,w,h,true);
         bindTexture(Texture,0);
         attach(Framebuffer,0x8D00,Texture,layer.Depth.Id,0);
+        layer.Tinted=filterPass=w>1 && (layer==sunPose || layer==lampPose || layer==fixturePose) &&
+            Array.Exists(items,m=>m.Transmission!=default);
+        if(filterPass)
+        {
+            Allocate(layer.Filtered,w,h,false);
+            bindTexture(Texture,0);
+            attach(Framebuffer,Color,Texture,layer.Filtered.Id,0);
+            ((delegate* unmanaged<uint,void>)gl.Get("DrawBuffer"))(Color);
+            ((delegate* unmanaged<float,float,float,float,void>)gl.Get("ClearColor"))(1,1,0,0);
+            ((delegate* unmanaged<uint,void>)gl.Get("Clear"))(0x4000);
+            ((delegate* unmanaged<float,float,float,float,void>)gl.Get("ClearColor"))(0,0,0,0);
+            colorMask(1,0,0,0);
+        }
         Complete();
         ((delegate* unmanaged<uint,void>)gl.Get("Clear"))(0x0100);
         layer.Scale=scale;layer.Models=items;
         DepthPasses++;
+    }
+    void EndFilters()
+    {
+        if(!filterPass)return;
+        colorMask(1,1,1,1);
+        ((delegate* unmanaged<uint,void>)gl.Get("DrawBuffer"))(0);
+        attach(Framebuffer,Color,Texture,0,0);
+        filterPass=false;
     }
     void SunLayer(GpuFrame data,LayerCache layer,ModelInstance[] models)
     {
@@ -181,14 +204,16 @@ internal sealed unsafe partial class ShadowDevice
         }
         Render(sun.Views[0],0,0,sun.W,sun.H,models,clip:clip);
         if(clip)use(depthProgram);
+        EndFilters();
     }
 
     const int FaceSize=128,FixtureSize=96;
     void Cubes(GpuFrame data,LayerCache layer,ModelInstance[] models,int points,int columns,int rows,bool local)
     {
-        int size=local?FixtureSize:FaceSize;
+        int size=local?movingSide:FaceSize;
         if(!data.Shadows || models.Length==0)points=0;
-        if(layer.Uses(data.Scale,models) && layer.Positions.Length==points)
+        if(layer.Uses(data.Scale,models) && layer.Positions.Length==points &&
+            (points==0 || layer.Depth.W==3*columns*size && layer.Depth.H==2*rows*size))
         {
             int i=0;
             for(;i<points;i++)
@@ -209,6 +234,7 @@ internal sealed unsafe partial class ShadowDevice
             for(int face=0;face<6;face++)
                 Render(cube.Views[face],(i%columns*3+face%3)*size,(i/columns*2+face/3)*size,size,size,models,omit);
         }
+        EndFilters();
     }
     static ModelInstance[] Local(GpuFrame data,LayerCache layer,ModelInstance[] models)
     {
@@ -280,7 +306,7 @@ internal sealed unsafe partial class ShadowDevice
         int width=data.Width*Receiver.Texels;
         UploadReceivers(data);
         void Set(int i,Image image){Unit(i);bindTexture(Texture,image.Id);}
-        Set(1,sunLand.Depth);Set(2,sunPose.Depth);Set(3,lampLand.Depth);Set(4,lampPose.Depth);Set(5,fixedLamps.Depth);
+        Set(1,sunLand.Depth);Set(2,sunPose.Samples);Set(3,lampLand.Depth);Set(4,lampPose.Samples);Set(5,fixedLamps.Depth);
         var a=sunLand.Sun?.Views[0].Matrix??default;
         var b=sunPose.Sun?.Views[0].Matrix??default;
         transform(U("sunlightA"),1,0,(float*)&a);transform(U("sunlightB"),1,0,(float*)&b);
@@ -296,7 +322,7 @@ internal sealed unsafe partial class ShadowDevice
         four(U("localGrid"),columns,this.rows,side,data.Sky.OutdoorExposure);
         four(U("tileGrid"),tiles.Left,tiles.Top,tiles.Width,tiles.Height);
         triple(U("tableSize"),listMap.W,listMap.H,FixtureTiles.Side);
-        triple(U("movingGrid"),MovingColumns,DynamicSlots/MovingColumns,FixtureSize);
+        triple(U("movingGrid"),movingColumns,movingRows,movingSide);
         Vec("ambient",data.Ambient);Vec("eye",data.Eye);four(U("center"),data.Source.X,data.Source.Y,data.Source.Z,data.CursorGain);
         Vec("beam",data.Sky.Beam);Vec("sunDir",data.Sky.Direction);
         number(U("count"),n);number(U("preview"),data.Preview?1:0);number(U("occlude"),data.Shadows?1:0);
@@ -304,6 +330,7 @@ internal sealed unsafe partial class ShadowDevice
         number(U("aoPercent"),data.Settings.Occlusion);
         number(U("indirectPercent"),data.Settings.IndirectPercent);
         number(U("underground"),data.Sky.Underground?1:0);
+        triple(U("filters"),sunPose.Tinted?1:0,lampPose.Tinted?1:0,fixturePose.Tinted?1:0);
         number(U("inspectAO"),data.InspectOcclusion?1:0);
         number(U("airMode"),(int)Air);
         number(U("airScope"),(int)AirScope);
@@ -435,7 +462,7 @@ internal sealed unsafe partial class ShadowDevice
     void ReleaseComposite()
     {
         if(composite==0)return;
-        foreach(var image in new[]{paneMap,field,menuField,occlusionMap,sunLand.Depth,sunPose.Depth,lampLand.Depth,lampPose.Depth,fixedLamps.Depth,fixturePose.Depth,listMap,geometry,albedo,spread,outgoing,nearBounce,intervalsA,intervalsB,resolved,frontChart.Depth,
+        foreach(var image in new[]{paneMap,field,menuField,occlusionMap,sunLand.Depth,sunPose.Depth,lampLand.Depth,lampPose.Depth,fixedLamps.Depth,fixturePose.Depth,sunPose.Filtered,lampPose.Filtered,fixturePose.Filtered,listMap,geometry,albedo,spread,outgoing,nearBounce,intervalsA,intervalsB,resolved,frontChart.Depth,
             finishes,scattered,nearDirection,directionsA,directionsB,resolvedDirection,ceilingMap,ceilingScratch,roomRoutes,overhead.Depth})
         {
             uint id=image.Id;

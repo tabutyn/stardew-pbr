@@ -1339,6 +1339,61 @@ internal static class SpriteWorldChecks
         check(joins>0,$"{maps} maps {flights} flights {joins} vertical joins");
     }
 
+    static void CheckSockets(SpriteLandscape land,string name,Action<bool,string> check)
+    {
+        int previous=0,closed=0;
+        bool fits=true;
+        for(int y=0;y<land.Height;y++)
+        for(int x=0;x<land.Width;x++)
+        {
+            var a=land.At(x,y);
+            if(a.Asset?.Contacts==null)continue;
+            var right=land.At(x+1,y);
+            var below=land.At(x,y+1);
+            if(right.Asset?.Contacts!=null)
+            {
+                // Test just the socket operation on the actual installed
+                // rails. A stacked cliff can have fractional infill.
+                float before=SpriteLandscape.HorizontalGap(a with {East=null},right with {West=null});
+                float after=SpriteLandscape.HorizontalGap(a,right);
+                if(before>0)previous++;
+                if(before>0 && after==0)closed++;
+                fits&=after<=before;
+            }
+            if(below.Asset?.Contacts!=null)
+            {
+                float before=SpriteLandscape.VerticalGap(a with {West=null,East=null},below with {West=null,East=null});
+                if(before>0)previous++;
+                float after=SpriteLandscape.VerticalGap(a,below);
+                if(before>0 && after==0)closed++;
+                fits&=after<=before;
+            }
+            if(a.West==null && a.East==null)continue;
+            for(int u=0;u<16;u++)
+            for(int v=0;v<16;v++)
+            {
+                var cell=a.Cell(u,v);
+                // The underside of a sculpted stone may overhang in plan.
+                // Require both rays to descend, face the original camera
+                // and keep every vertex between the two joined profiles.
+                fits&=cell.A-cell.D is >=0 and <2 && cell.B-cell.C is >=0 and <2;
+                int start=u<SpriteTile.Inset?0:16-SpriteTile.Inset;
+                if(start==0?a.West!=null:u>=start && a.East!=null)
+                {
+                    var first=a.Cell(start,v);var last=a.Cell(start+SpriteTile.Inset-1,v);
+                    float t=(u-start)/(float)SpriteTile.Inset;
+                    fits&=cell.A==first.A+(last.B-first.A)*t && cell.D==first.D+(last.C-first.D)*t;
+                }
+                else fits&=cell==a.Asset!.Cell(u,v);
+                if(u==0)continue;
+                var left=a.Cell(u-1,v);
+                fits&=left.B==cell.A && left.C==cell.D;
+            }
+        }
+        check(fits && closed>0 && previous-closed==land.Conflicts.Length+land.HiddenSteps,
+            $"{name} valid={fits}, conflicts={land.Conflicts.Length} closed {closed} of {previous} stepped rock borders with {land.Connections} end pieces, {land.HiddenSteps} behind foreground, no wider joint or fold");
+    }
+
     internal static void SurveyMap(string path,Action<bool,string> check,TerrainLayout layout)
     {
         string name=layout==TerrainLayout.Outdoor?"Mountain":layout.ToString();
@@ -1755,61 +1810,7 @@ internal static class SpriteWorldChecks
             }
         }
         check(returns>0 && steps==0,$"{name} {steps} turf height discontinuities at {returns} side contacts");
-        int previous=0,closed=0;
-        bool fits=true;
-        for(int y=0;y<land.Height;y++)
-        for(int x=0;x<land.Width;x++)
-        {
-            var a=land.At(x,y);
-            if(a.Asset?.Contacts is not { } sockets)continue;
-            var right=land.At(x+1,y);
-            var below=land.At(x,y+1);
-            if(right.Asset?.Contacts is { } other)
-            {
-                float before=sockets.East.Gap(other.West,right.Z-a.Z);
-                float after=SpriteLandscape.HorizontalGap(a,right);
-                if(before>0)previous++;
-                if(before>0 && after==0)closed++;
-                fits&=after<=before;
-            }
-            if(below.Asset?.Contacts is { } foot)
-            {
-                float before=sockets.South.Gap(foot.North,below.Z-a.Z);
-                if(before>0)previous++;
-                float after=0;
-                for(int u=0;u<16;u++)
-                {
-                    var p=a.Cell(u,15);
-                    var q=below.Cell(u,0);
-                    after=Math.Max(after,Math.Max(Math.Abs(p.D+a.Z-q.A-below.Z),Math.Abs(p.C+a.Z-q.B-below.Z)));
-                }
-                if(before>0 && after==0)closed++;
-                fits&=after<=before;
-            }
-            if(a.West==null && a.East==null)continue;
-            for(int u=0;u<16;u++)
-            for(int v=0;v<16;v++)
-            {
-                var cell=a.Cell(u,v);
-                // The underside of a sculpted stone may overhang in plan.
-                // Require both rays to descend, face the original camera
-                // and keep every vertex between the two joined profiles.
-                fits&=cell.A-cell.D is >=0 and <2 && cell.B-cell.C is >=0 and <2;
-                int start=u<SpriteTile.Inset?0:16-SpriteTile.Inset;
-                if(start==0?a.West!=null:u>=start && a.East!=null)
-                {
-                    var first=a.Cell(start,v);var last=a.Cell(start+SpriteTile.Inset-1,v);
-                    float t=(u-start)/(float)SpriteTile.Inset;
-                    fits&=cell.A==first.A+(last.B-first.A)*t && cell.D==first.D+(last.C-first.D)*t;
-                }
-                else fits&=cell==a.Asset!.Cell(u,v);
-                if(u==0)continue;
-                var left=a.Cell(u-1,v);
-                fits&=left.B==cell.A && left.C==cell.D;
-            }
-        }
-        check(fits && closed>0 && previous-closed==land.Conflicts.Length+land.HiddenSteps,
-            $"{name} closed {closed} of {previous} stepped rock borders with {land.Connections} end pieces, {land.HiddenSteps} behind foreground, no wider joint or fold");
+        CheckSockets(land,name,check);
         File.WriteAllLines(Path.Combine(path,"joints.tsv"),land.Conflicts.ToArray().Select(c=>{
             var a=land.At(c.X,c.Y);
             var b=land.At(c.X+(c.South?0:1),c.Y+(c.South?1:0));

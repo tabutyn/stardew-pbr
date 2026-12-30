@@ -49,6 +49,7 @@ internal sealed class Cutout
     internal ActorVolume? Volume {get;set;}
     internal bool CliffRoot;
     internal bool Flame;
+    internal Vector3 ShadowTransmission;
     public int AnchorX {get;set;}
     public int AnchorY {get;set;}
     internal int ProxyOwner {get;set;}=-1;

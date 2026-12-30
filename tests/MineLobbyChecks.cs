@@ -29,8 +29,20 @@ internal static class MineLobbyChecks
             cart.Underside(8,3)<1,
             "the rail cart has an open bed, wheels at track height, and clearance under the floor");
         var hatch=Builder.Make(Design.MapMineHatch,16,16,16);
-        check(hatch.Column(7,6)==0 && hatch.Column(1,6)>2 && hatch.Column(7,9) is >1 and <2,
-            "the two low rungs and the rim leave the mine opening clear at floor height");
+        var facets=hatch.WorldFaces;
+        check(facets.Min(f=>f.A.Z)==-24 && facets.Max(f=>f.A.Z)==2 &&
+              facets.Count(f=>f.Normal.Z==0 && f.Normal.X!=0 && f.Normal.Y!=0 && f.CastsShadow)==64 &&
+              facets.Where(f=>f.Normal.Z>.999f && f.A.Z>-24 && f.A.Z<1).Select(f=>f.A.Z).Distinct().Count()==6,
+            "a cylindrical down shaft has an inward lining and six individual ladder rungs below the rim");
+        var dropFrame=new Frame(48,48,new byte[48*48*3],new int[48*48],
+            new[]{new Sprite(Kind.Ground,0,0,48,48),new Sprite(Kind.Prop,16,16,16,16,Design:Design.MapMineHatch)},
+            Array.Empty<System.Numerics.Vector2>(),Tiles:new TileInfo[9]);
+        var drop=new Scene(dropFrame);
+        var cut=Survey.Prepare(drop).Ground;
+        check(cut.Count(q=>q.A.X is >=16 and <=32 && q.A.Y is >=16 and <=32 &&
+            Math.Abs(System.Numerics.Vector3.Distance(q.D,new(24,24,0))-7.5f)<.001f)==32 &&
+            !cut.Any(q=>q.A.X<24 && q.A.Y<24 && q.C.X>24 && q.C.Y>24),
+            "both the orbit and shadow ground stop at the circular lip without covering the descent");
 
         const int width=32,height=64;
         var stone=new byte[width*height];

@@ -115,7 +115,7 @@ internal sealed class GpuFrame
     internal void CaptureFixture(Emitter e)
     {
         if(Window is not View v || e.Reaches(v,Scale))Fixtures.Add(e);
-        else if(e.Reaches(v,Scale,World?.Frame.Indoors==true?RoomTransport.Margin:RadianceCascades.Margin))fringe.Add(e);
+        else if(e.Reaches(v,Scale,Sky.Underground || World?.Frame.Indoors==true?RoomTransport.Margin:RadianceCascades.Margin))fringe.Add(e);
     }
     // Resolve late, even for orbit frames prepared before a placement or removal.
     internal void ResolveLights()

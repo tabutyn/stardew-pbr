@@ -35,7 +35,10 @@ internal sealed class DepthField
     internal Vector3 SunStepY {get;private init;}
     readonly Vector3 center;
     readonly Reconstruction calibration;
-    const float Near=.25f,Far=144;
+    const float Near=.25f;
+    // Cover the longest cave sconce, including bias at its far edge.
+    // Keep the cube projection in GpuShader in sync with this range.
+    internal const float Far=224;
     static readonly Vector3[] axes={Vector3.UnitX,-Vector3.UnitX,Vector3.UnitY,-Vector3.UnitY,Vector3.UnitZ,-Vector3.UnitZ};
 
     DepthField(Reconstruction scale,LightView[] views,int w,int h,float bias,Vector3 center=default,bool cpu=true)
@@ -300,7 +303,7 @@ internal sealed class TriangleLights
                 {
                     if(item.Owner==excluded)return false;
                     var delta=Vector3.Clamp(position-item.Offset,item.Model.Min,item.Model.Max)-(position-item.Offset);
-                    return scale.Physical(delta).LengthSquared()<=144*144;
+                    return scale.Physical(delta).LengthSquared()<=DepthField.Far*DepthField.Far;
                 }
                 var nearby=Array.FindAll(models,Nearby);
                 if(source!=lamp || !local.AsSpan().SequenceEqual(nearby))

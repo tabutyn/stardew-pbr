@@ -946,7 +946,19 @@ internal sealed partial class Survey
             // A flat plateau can span hundreds of rows. Its artwork is
             // indexed in world space, so combining adjacent strips is exact.
             bool backdrop=land.HasOrbitBackdrop;
-            bool BackdropAt(int x,int y)=>land.Instanced(x,y) || land.SideCell(y*w+x) || backdrop && land.OrbitBackdropAt(x,y) || Fitted(x,y);
+            HashSet<int>? removed=null;
+            foreach(var hatch in scene.Proxies)
+            {
+                if(hatch.Art.Design!=Design.MapMineHatch || hatch.Mesh==null)continue;
+                var at=Placement(hatch,hatch.Lift+scene.Support(hatch));
+                removed??=new();
+                for(int v=Math.Max(0,hatch.Art.Y);v<Math.Min(h,hatch.Art.Y+16);v++)
+                for(int u=Math.Max(0,hatch.Art.X);u<Math.Min(w,hatch.Art.X+16);u++)removed.Add(v*w+u);
+                for(int k=0;k<MineShaftMouth.Sides;k++)
+                    Quad(at+MineShaftMouth.Square(k),at+MineShaftMouth.Square(k+1),
+                        at+MineShaftMouth.Lip(k+1),at+MineShaftMouth.Lip(k),Vector3.UnitZ);
+            }
+            bool BackdropAt(int x,int y)=>removed?.Contains(y*w+x)==true || land.Instanced(x,y) || land.SideCell(y*w+x) || backdrop && land.OrbitBackdropAt(x,y) || Fitted(x,y);
             bool Fitted(int x,int y)=>land.CoastAt(x,y)!=null;
             var runs=new Dictionary<(int,int,float,bool),int>();
             var inclinedRuns=new Dictionary<(int,int,float,float),int>();
@@ -1266,6 +1278,8 @@ internal sealed partial class Survey
                     scene.Frame.World.PortalStone==null?-1:BackwoodsPortal.East-area.X);
                 if(collecting)CliffWall.Assemble(mesh!,start,area);
             }
+            foreach(var edge in land.CaveWalls())
+                Quad(edge.A,edge.B,edge.C,edge.D,edge.N,unpainted:true,rockSide:true);
             if(collecting)mesh!.AssetStart=mesh.Ground.Count;
             foreach(var (_,part,offset) in land.Instances)
                 foreach(var p in part.Panels)
@@ -1415,6 +1429,34 @@ internal sealed partial class Survey
         }
     }
 
+    // Adjacent columns of a painted turn can begin on different rows.
+    // Between their two wall planes the longer concealed approach is
+    // exposed along one side. Close it down to the actual graded floor.
+    bool JoinRearStrip(Terrain land,int neighbor,int stride,int row,int tileRow,int delta,Vector3[] path,Vector3 crest)
+    {
+        var normal=delta<0?Vector3.UnitX:-Vector3.UnitX;
+        int first=neighbor-tileRow*stride;
+        for(int k=0;k<16;k++)
+        {
+            int index=first+k*stride;
+            if(!land.StairFloor(index,out var other) || !land.StairShoulderBack(index))continue;
+            var beside=delta<0?other.East:other.West;
+            if(Math.Abs(beside[^1].Y-(row-tileRow+k)-crest.Z)>.001f)continue;
+            float start=beside[^1].Y;
+            if(start<path[0].Y)return false;
+            for(int j=1;j<path.Length;j++)
+            {
+                var a=path[j-1];
+                var b=path[j];
+                if(b.Y<=start)continue;
+                if(a.Y<start)a=Terrain.RearStrip.AtY(a,b,start);
+                Quad(a,b,b with {Z=crest.Z},a with {Z=crest.Z},normal,unpainted:true,rockSide:true);
+            }
+            return true;
+        }
+        return false;
+    }
+
     void HiddenApproach(Terrain.RearStrip strip)
     {
         for(int k=0;k<strip.Count;k++)
@@ -1539,6 +1581,11 @@ internal sealed partial class Survey
                         if(y+1<h && from.Y<foot[^1].Y)
                         {
                             var to=Edge((west?i:i-1)+w,x,y+1,west?-.5f:.5f).top;
+                            // When the high side ends on a tread before
+                            // the concealed floor reaches the wall, close
+                            // the remaining wedge on that same shared ray.
+                            var far=Edge((west?i-1:i)+w,x,y+1,west?.5f:-.5f).top;
+                            if(far==to && far.Y<=from.Y+.0001f)to=west?b:d;
                             if(to.Y>from.Y+.0001f)
                             {
                                 if(to.Y>foot[^1].Y)to=Terrain.RearStrip.AtY(from,to,foot[^1].Y);
@@ -1665,9 +1712,11 @@ internal sealed partial class Survey
                 // side wall, where the projected edges meet at a point.
                 if(retainingCut)
                 {
-                    if(x>0 && !land.StairShoulderBack(i-1) && !land.FarmBack(i-1) && b!=f && !land.RearCorner(i,out _))
+                    if(x>0 && !land.StairShoulderBack(i-1) && !land.FarmBack(i-1) && b!=f && !land.RearCorner(i,out _) &&
+                        !(land.StairFloor(i,out var westStrip) && JoinRearStrip(land,i-1,w,y,(y+area.Y)&15,-1,westStrip.West,d)))
                         Quad(b,f,d,d,-Vector3.UnitX,unpainted:rearRock,rockSide:rearRock);
-                    if(x+1<w && !land.StairShoulderBack(i+1) && !land.FarmBack(i+1) && c!=g && !land.RearCorner(i+1,out _))
+                    if(x+1<w && !land.StairShoulderBack(i+1) && !land.FarmBack(i+1) && c!=g && !land.RearCorner(i+1,out _) &&
+                        !(land.StairFloor(i,out var eastStrip) && JoinRearStrip(land,i+1,w,y,(y+area.Y)&15,1,eastStrip.East,e)))
                         Quad(c,g,e,e,Vector3.UnitX,unpainted:rearRock,rockSide:rearRock);
                 }
                 continue;
@@ -1810,7 +1859,8 @@ internal sealed partial class Survey
                 float corner=building && Abs(f.Normal.X)>.99f
                     ?-Max(f.A.Y,Max(f.B.Y,f.C.Y)):-1;
                 Triangle(Project(f.A+offset),Project(f.B+offset),Project(f.C+offset),
-                    f.Normal,(f.A.Z+f.B.Z+f.C.Z)/3+level,corner:corner,machine:machine,machineOrigin:offset);
+                    f.Normal,(f.A.Z+f.B.Z+f.C.Z)/3+level,corner:corner,machine:machine,machineOrigin:offset,
+                    spriteInk:!artAngle && p.Art.Design==Design.MapMineHatch?MineShaftMouth.Ink(f):0);
             }
             return;
         }

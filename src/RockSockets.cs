@@ -120,10 +120,9 @@ internal sealed partial class SpriteLandscape
     // a stair, a graded landing, a rear edge or the back of a return.
     static readonly SpriteTile.Port plateau=new(_=>SpriteTile.Rise);
     static readonly SpriteTile.Port field=new(_=>0);
-    Conflict[] FitContacts(TerrainSpriteMap map,TerrainSprite?[] owners)
+    void FitContacts(TerrainSpriteMap map,TerrainSprite?[] owners)
     {
         var covers=new Covers(map,owners);
-        var issues=new List<Conflict>();
         for(int x=0;x+1<Width;x++)
         {
             for(int y=0;y<Height;y++)
@@ -154,6 +153,12 @@ internal sealed partial class SpriteLandscape
             Validate(x+1,false,covers);
         }
 
+    }
+
+    Conflict[] MeasureContacts(TerrainSpriteMap map,TerrainSprite?[] owners)
+    {
+        var covers=new Covers(map,owners);
+        var issues=new List<Conflict>();
         // Report incompatible rock pairs before the survey can cover
         // them with a closure. Sharp field drops stay separate.
         for(int i=0;i<grid.Length;i++)

@@ -24,8 +24,8 @@ internal readonly record struct Sky(Vector3 Direction, Vector3 Ambient, Vector3 
     // Only the GPU can admit this beam and only when glass was measured.
     internal Vector3 WindowBeam {get;init;}=default;
     internal Vector3 FrontBeam {get;init;}=default;
-    // Rock chambers have neither a sun aperture nor a flat plaster ceiling.
-    // Use the ordinary surface cascades for reflected light from the walls.
+    // Sealed rock chambers have no sun aperture. Their indirect light
+    // comes from lit surfaces and the occlusion-tested ceiling return.
     internal bool Underground {get;init;}=false;
     internal static Sky Cave(int? preview)=>Interior with
         {Ambient=Interior.Ambient*.20f,Underground=true,PreviewMinutes=preview};

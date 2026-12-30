@@ -468,7 +468,7 @@ internal sealed partial class Capture
         // Texture identity and proximity distinguish two actors sharing a
         // sprite sheet. The position stays on the ground as a sprite jumps.
         readonly record struct Anchor(Texture2D Texture,int X,int Y,int DrawY,bool Swimming=false,
-            ActorProfile Profile=ActorProfile.Default);
+            ActorProfile Profile=ActorProfile.Default,bool Slime=false);
         readonly List<Anchor> anchors=new(), priorAnchors=new();
         readonly record struct SerpentPart(Texture2D Texture,SerpentArt.Pose Pose);
         readonly List<SerpentPart> serpentAnchors=new(),priorSerpentAnchors=new();
@@ -499,7 +499,8 @@ internal sealed partial class Capture
                     StardewValley.Monsters.Bat or StardewValley.Monsters.Bug or StardewValley.Monsters.Fly => ActorProfile.Winged,
                     _ => ActorProfile.Default
                 };
-                anchors.Add(new(texture,bounds.Center.X/4-Area.X,y,y+c.yJumpOffset/4,Profile:profile));
+                anchors.Add(new(texture,bounds.Center.X/4-Area.X,y,y+c.yJumpOffset/4,Profile:profile,
+                    Slime:c is StardewValley.Monsters.GreenSlime or StardewValley.Monsters.BigSlime));
             }
             foreach(var npc in location.characters)Add(npc);
             foreach(var animal in location.animals.Values)Add(animal);
@@ -565,7 +566,7 @@ internal sealed partial class Capture
         }
 
         void FinishSheet(Texture2D? body=null,int phaseX=0,int phaseY=0,IslandPose? island=null,
-            SerpentArt.Pose? serpent=null,CritterArt.Pose? critter=null,Vector2? millHub=null,bool heldTool=false,bool impact=false)
+            SerpentArt.Pose? serpent=null,CritterArt.Pose? critter=null,Vector2? millHub=null,bool heldTool=false,bool impact=false,Color? bodyTint=null)
         {
             if(points.Count==0)return;
             int l=int.MaxValue,t=int.MaxValue,r=int.MinValue,b=int.MinValue;
@@ -632,6 +633,8 @@ internal sealed partial class Capture
                         if(a.Profile==ActorProfile.Cattle)sheet.SeatHooves(a.Y-a.DrawY);
                         swimming=a.Swimming;
                         profile=a.Profile;
+                        sheet.ShadowTransmission=a.Slime && bodyTint is { } tint
+                            ?SlimeLight.Transmission(tint.R,tint.G,tint.B):default;
                     }
                 }
                 foreach(var p in points)sheet.Paint(p.X,p.Y,p.Color);
@@ -785,7 +788,7 @@ internal sealed partial class Capture
                     AddPixels(Quads[last]);
                 }
                 if(serpentEffects.TryGetValue(i,out int highlight))AddPixels(Quads[highlight]);
-                FinishSheet(q.Texture,serpent:serpentParts.TryGetValue(i,out var pose)?pose:null,critter:wildlife);
+                FinishSheet(q.Texture,serpent:serpentParts.TryGetValue(i,out var pose)?pose:null,critter:wildlife,bodyTint:q.Tint);
             }
             CollectIslandActors();
             int dx=0,dy=0;
@@ -2608,7 +2611,13 @@ internal sealed partial class Capture
             if(masterySurface!=0)world.MineWallPaint![i]=masterySurface;
             if((dungeonTile || mineWall || caveStone) && world.MineWallPaint is { } mine)
             {
-                byte material=mineVoid?MineLobbyArt.Void:mineWall || caveStone?MineLobbyArt.Rock:MineLobbyArt.Floor;
+                // A ladder rung or elevator panel covers the chamber rock.
+                // Its silhouette cannot seed small floor islands inside a wall.
+                bool mounted=landmark is { } fixture && DungeonArt.Model(fixture.Design) && !caveStone;
+                byte material=mounted?MineLobbyArt.Rock:mineVoid?MineLobbyArt.Void:
+                    mineWall || caveStone?MineLobbyArt.Rock:MineLobbyArt.Floor;
+                if(mounted && world.Rock is { } backing)
+                    underlay[i]=backing[(x&15)+16*(y&31)];
                 if(!proceduralMine || mineFloor || material!=MineLobbyArt.Floor || mine[i]!=MineLobbyArt.Rock)
                     mine[i]=material;
                 if(caveStone && sample is Color baseInk)
@@ -2855,6 +2864,7 @@ internal sealed partial class Capture
 
     internal Frame Finish(ElevationEdits? edits=null)
     {
+        if(world.Fall is {Wide:true} drops)drops.Seat(region,terrainSprites.Landscape,world.InlandWater);
         FitCliffs();
         FitCoast(edits);
         if(reviewBank is { } bank)world.ReviewBasin=FitReviewBank(bank.Width,bank.Source);
@@ -2978,7 +2988,7 @@ internal sealed partial class Capture
             var tile=tiles[cell];
             if(kinds[owner[i]] is Kind.Ground or Kind.Water or Kind.Paving or Kind.Ridge)
             {
-                bool falling=profiles.TownRiverInk!=null && TownRiverCliff.Falling(x+region.X,y+region.Y,world.Fall!=null);
+                bool falling=world.Fall?.Curtain(x,y)!=null || profiles.TownRiverInk!=null && TownRiverCliff.Falling(x+region.X,y+region.Y,world.Fall!=null);
                 bool arch=profiles.MountainMineCourse?.ArchRock(x+region.X,y+region.Y)==true;
                 if(world.Tidal!=null && world.Tidal.TryGetValue(cell,out var tidal))
                     owner[i]=tidal.Solid(x,y)?materials[tidal.Material]:water;
@@ -2989,6 +2999,7 @@ internal sealed partial class Capture
                     owner[i]=kinds[owner[i]]==Kind.Ridge?materials[Kind.Ridge]:materials[Kind.Ground];
                 else if(tile.CalderaLava)owner[i]=materials[Kind.Ground];
                 else if(tile.MeadowBridge && profiles.Plank(x,y)==true)owner[i]=materials[Kind.Wood];
+                else if(tile.TimberDeck && profiles.Plank(x,y)==true)owner[i]=materials[Kind.Wood];
                 else if(world.Coast?[cell] is { } piece)
                     owner[i]=piece.Height(x%16,y%16)==0?materials[Kind.Ground]:water;
                 else if(tile.Water && world.ReviewBasin is { } basin && y+region.Y>=basin.North && y+region.Y<basin.South)
@@ -3028,6 +3039,8 @@ internal sealed partial class Capture
                 for(int y=Math.Max(0,-region.Y);y<Math.Min(h,entry.Height-region.Y);y++)
                     Array.Copy(entry.Paint,(y+region.Y)*entry.Width+left+region.X,entryPaint,y*w+left,right-left);
         }
+        if(dungeonWalls && !fixedCave && !volcano && world.MineWallPaint is { } dungeon)
+            DungeonArt.Outside(dungeon,w,h);
         if(caveBackfill && world.MineWallPaint is { } cave)
             DungeonArt.CutDetachedBorderFloor(cave,w,h,i=>kinds[owner[i]]==Kind.Water);
         if(!terrainSprites.UsesAssets && edits?.Surfaces is { } corrections)

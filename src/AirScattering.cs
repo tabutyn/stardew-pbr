@@ -237,17 +237,18 @@ vec4 sunAir(vec3 point,vec3 axis,float reach,float extinction,bool room,float fa
 // Clip the viewing ray to a compact scattering region around the lamp.
 // Visibility comes from the very same static and moving triangle cubes
 // as the surface pass. The point in the air has no receiver normal.
-float pointAir(vec3 fromLight,float radius,float reach,vec3 slots,bool cursor,float falloff) {
+vec3 pointAir(vec3 fromLight,float radius,float reach,vec3 slots,bool cursor,float falloff) {
     float middle=-dot(fromLight,eye);
     float r2=radius*radius;
     float chord=r2-dot(fromLight,fromLight)+middle*middle;
-    if(chord<=0.)return 0.;
+    if(chord<=0.)return vec3(0.);
     float extent=sqrt(chord);
     float lo=max(0.,middle-extent),hi=min(reach,middle+extent);
-    if(hi<=lo)return 0.;
+    if(hi<=lo)return vec3(0.);
     // Keep the larger cursor volume finely sampled as it crosses an edge.
     int steps=cursor?12:8;
-    float stepSize=(hi-lo)/float(steps),total=0.;
+    float stepSize=(hi-lo)/float(steps);
+    vec3 total=vec3(0.);
     float mass=exp(-falloff*(lo+.5*stepSize));
     float ratio=exp(-falloff*stepSize);
     for(int j=0;j<steps;j++) {
@@ -255,11 +256,12 @@ float pointAir(vec3 fromLight,float radius,float reach,vec3 slots,bool cursor,fl
         mass*=ratio;
         float d=lo+(float(j)+.5)*stepSize;
         vec3 p=fromLight+d*eye;
-        float trans=1.;
+        vec3 trans=vec3(1.);
         if(occlude!=0) {
             if(cursor) {
                 vec3 uv=cube(p,0.,vec3(4.,bias.z,params.w),vec3(0.));
-                if(uv.z>SAMPLE(areaA,uv.xy).r || uv.z>SAMPLE(areaB,uv.xy).r)continue;
+                if(uv.z>SAMPLE(areaA,uv.xy).r)continue;
+                trans=movingLight(SAMPLE(areaB,uv.xy),uv.z,filters.y);
             } else {
                 if(slots.x>=0.) {
                     vec3 uv=cube(p,slots.x,localGrid.xyz,vec3(0.));
@@ -267,7 +269,7 @@ float pointAir(vec3 fromLight,float radius,float reach,vec3 slots,bool cursor,fl
                 }
                 if(slots.y>=0.) {
                     vec3 uv=cube(p,slots.y,movingGrid,vec3(0.));
-                    if(uv.z>SAMPLE(poses,uv.xy).r)trans=1.-slots.z;
+                    trans=mix(vec3(1.),movingLight(SAMPLE(poses,uv.xy),uv.z,filters.z),slots.z);
                 }
             }
         }
@@ -299,7 +301,7 @@ vec4 lightInAir(vec3 point,vec3 units,float above) {
     vec3 local=vec3(0.);
     if(count>0 && (airScope==0 || airScope==2)) {
         // The first point on the actual soft source ring owns cube 0.
-        float cursor=pointAir((point-lights[0])*units,48.,reach,vec3(0.),true,depth);
+        vec3 cursor=pointAir((point-lights[0])*units,48.,reach,vec3(0.),true,depth);
         local+=vec3(1.,.74,.43)*(center.w*cursor);
     }
     if(fixedCount>0 && (airScope==0 || airScope==3)) {

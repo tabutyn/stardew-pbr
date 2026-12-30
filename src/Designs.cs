@@ -345,6 +345,7 @@ internal static class Designs
         if(design==Design.TownSewer)return h-1;
         if(design==Design.TownParapet)return Math.Max(1,h-8);
         if(design==Design.RoomWall)return 1;
+        if(design==Design.MapMineHatch)return 16;
         if(design==Design.MapGlassEdging)return 16;
         if(Builder.PetBowlModel(design))return Math.Min(footprint>0?footprint:Builder.PetBowlDepth,Builder.PetBowlDepth);
         if(design==Design.Pond)return Math.Clamp(footprint>0?footprint:72,1,Math.Max(1,Math.Min(72,h-9)));
