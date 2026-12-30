@@ -97,9 +97,26 @@ internal static class OrbitColorTests
         check(nativeInk==SoilPaint.Over(0x69180900,pixels[At(25,26)]) && Same(25,26) &&
             comparison.Depth.SequenceEqual(clean.Depth),
             "Original restores contact paint to the preview floor without modifying PBR or depth");
-        var flat=new Survey(w,h,game,false,pixels,null,lens,mesh,false);
+        var flat=new Survey(w,h,game,false,pixels,null,OrbitLens.FromGame(rw,rh,corner,Vector3.Zero),mesh,false);
         flat.Draw(scene,actors);
         check(!Same(25,26) && !Same(64,36),"clay inspection omits paint without removing the actor");
+        var window=new LightWindow(rw,rh){View=new(17,19,rw,rh,32,40,DisplayMode.Mesh),Actors=actors};
+        new Lighting(scene).RenderLive(window);
+        check(window.Emit.SequenceEqual(pixels),
+            "live mesh draws the untextured triangles at the game crop with the current actor");
+        var calibrated=new Scene(f with {Reconstruction=Reconstruction.Game});
+        var renderer=new Lighting(calibrated);
+        renderer.RenderLive(window);
+        var first=window.Emit.ToArray();
+        window.View=window.View with {X=23,Y=22};
+        window.Actors=Array.Empty<Cutout>();
+        renderer.RenderLive(window);
+        var pan=OrbitLens.FromGame(rw,rh,new(23,22),Vector3.Zero);
+        var expected=new Survey(w,h,new Orbit(0,30),false,pixels,lens:pan,paint:false,
+            calibration:Reconstruction.Game,channel:DisplayMode.Mesh);
+        expected.Draw(calibrated);
+        check(!first.SequenceEqual(window.Emit) && window.Emit.SequenceEqual(pixels),
+            "untextured mesh follows a panned 30 degree game camera and clears the departed actor");
         var normals=new Survey(w,h,game,true,pixels,null,lens,mesh);
         normals.Draw(scene,actors);
         check(pixels[At(64,36)]==Pack(Scene.EncodeNormal(Vector3.UnitY)) &&
