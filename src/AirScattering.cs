@@ -61,11 +61,12 @@ float paneAir(vec3 p,vec3 axis,float reach,vec3 a,vec3 b,vec3 da,vec3 db) {
         vec4 origin=SAMPLE(paneMap,vec2(.5/513.,row));
         float dy=p.y-origin.y;
         float first=0.,last=reach;
-        if(abs(axis.y)<.000001) {
-            if(dy<=origin.w+.01)continue;
+        float inside=dy*paneSide(),speed=axis.y*paneSide();
+        if(abs(speed)<.000001) {
+            if(inside<=origin.w+.01)continue;
         } else {
-            float entry=(origin.w+.01-dy)/axis.y;
-            if(axis.y<0.)last=min(last,entry);else first=max(first,entry);
+            float entry=(origin.w+.01-inside)/speed;
+            if(speed<0.)last=min(last,entry);else first=max(first,entry);
         }
         vec3 hit=p+dy*wallSlope;
         vec2 uv=vec2(hit.x-origin.x,origin.z-hit.z);
@@ -248,7 +249,7 @@ vec4 lightInAir(vec3 point,vec3 units,float above) {
     float depth=room?0.:max(0.,eye.z)/28.;
     float lengthInAir=depth*reach<.001?reach:(1.-exp(-depth*reach))/depth;
     float density=room?1.:exp(-height*units.z/28.);
-    float strength=room?(airMode==1?.044:.121):(airMode==1?.064:.193);
+    float strength=room?(airMode==1?.044:.19):(airMode==1?.064:.30);
     float extinction=1.-exp(-strength*lengthInAir*density/48.);
     vec4 sky=vec4(0.,0.,0.,1.);
     if(airScope<=1)sky=sunAir(point,axis,reach,extinction,room,depth);

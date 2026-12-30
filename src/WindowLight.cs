@@ -37,22 +37,72 @@ internal sealed record WindowLight(Vector4[] Atlas)
         return rows.Count>0?new(rows.ToArray()):Empty;
     }
 
+    // The renderer cuts away the near wall. Match the ground-storey glass
+    // from Buildings/houses to the map entrance, using the door at x=104
+    // as the common registration. The floor meets the front wall one row
+    // behind the entry tile. Skip openings with no corresponding wall.
+    internal static WindowLight Farmhouse(int level,int doorX,int entryY,MapWindow area,
+        RoomPerimeter room,Func<int,int,bool> glass)
+    {
+        var rows=new List<Vector4>();
+        int door=doorX*16+8;
+        void Pane(int left,int right,int top,int bottom,int sillRow)
+        {
+            int x0=door+left-104;
+            int y0=entryY*16;
+            for(int x=x0/16;x<=(x0+right-left-1)/16;x++)
+                if(!room.Caps.TryGetValue((x,entryY-1),out var wall) ||
+                   wall.Trim is not {Rear:false, Cutaway:false, Side:IndoorWall.Side.Front, Strip.South:>0})
+                    return;
+            var line=new Vector4[Stride];
+            line[0]=new(x0-area.X,y0-area.Y,sillRow-top,0);
+            int count=0;
+            for(int y=top;y<bottom;y++)
+            for(int x=left;x<right;x++)
+                if(glass(x,144*Math.Min(level,2)+y))
+                {
+                    line[1+(x-left)+16*(y-top)]=Vector4.One;
+                    count++;
+                }
+            if(count>=8)rows.AddRange(line);
+        }
+        switch(level)
+        {
+            case 0:Pane(75,84,80,93,111);break;
+            case 1:
+                // The 18-pixel cottage window spans two atlas rows.
+                // Split on a mullion so each transmitting pixel lives once.
+                Pane(60,73,78,95,111);
+                Pane(74,78,78,95,111);
+                break;
+            case 2:case 3:
+                Pane(65,80,81,93,110);
+                Pane(132,141,81,93,110);
+                break;
+        }
+        return rows.Count==0?Empty:new(rows.ToArray());
+    }
+
     // The direction is in physical coordinates. Convert the slope to the
     // same vertical units as the mesh before intersecting the wall.
     internal const string Shader=@"
 uniform sampler2D paneMap;
 uniform int panes;
 uniform vec3 wallSlope;
+// Sun points above the horizon. Its vertical slope changes sign at
+// the cutaway front wall. Only the room-facing half-space receives.
+float paneSide(){return wallSlope.z<0.?-1.:1.;}
 float throughPane(vec3 point,bool caster) {
     if(panes==0)return 1.;
     for(int i=0;i<panes;i++) {
         float row=(float(i)+.5)/float(panes);
         vec4 origin=SAMPLE(paneMap,vec2(.5/513.,row));
         float dy=point.y-origin.y;
-        if(caster ? dy>origin.w+.01 : dy<=origin.w+.01)continue;
+        float inside=dy*paneSide();
+        if(caster ? inside>origin.w+.01 : inside<=origin.w+.01)continue;
         vec3 hit=point+dy*wallSlope;
         vec2 uv=vec2(hit.x-origin.x,origin.z-hit.z);
-        // Clip the rear wall and frame from the sun depth pass only.
+        // Clip the exterior wall and frame from the sun depth pass only.
         // The transmitting pixels below supply the exact aperture. Other
         // objects between the pane and the receiver still cast shadows.
         float pad=caster?1.:0.;

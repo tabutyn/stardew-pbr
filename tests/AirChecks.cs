@@ -19,17 +19,20 @@ internal static class AirChecks
             for(int y=1;y<31;y++)for(int x=1;x<15;x++)
                 if(x!=6 && y%3==1)stencil[1+x+y*16]=Vector4.One;
             frame.Windows=new(stencil);
+            foreach(int side in new[]{1,-1})
             foreach(var eye in new[]{Vector3.UnitZ,frame.Scale.Eye,Vector3.Normalize(new Vector3(-.45f,.6f,.55f))})
             {
+                stencil[0].Y=side>0?80:113;
+                frame.Windows=new(stencil.ToArray());
                 frame.Eye=eye;
-                var sun=Vector3.Normalize(new Vector3(0,-1,frame.Scale.ZScale));
+                var sun=Vector3.Normalize(new Vector3(0,-side,frame.Scale.ZScale));
                 frame.Sky=frame.Sky with {Beam=new(3),Direction=sun};
                 gpu.Composite(frame,new(target));
                 var image=read(target);
                 var axis=frame.Scale.Stored(eye);
                 float reach=Math.Min(64,48/axis.Z);
                 float s=Math.Clamp((.45f-Vector3.Dot(eye,sun))/1.3f,0,1);
-                float gain=3*4*255*(.58f+1.05f*s*s*(3-2*s))*(1-MathF.Exp(-.121f*reach/48));
+                float gain=3*2.5f*255*(.58f+1.05f*s*s*(3-2*s))*(1-MathF.Exp(-.19f*reach/48));
                 const int steps=4096;
                 int peak=0,litPixels=0;
                 for(int y=81;y<=112;y++)for(int x=151;x<=174;x++)
@@ -38,7 +41,7 @@ internal static class AirChecks
                     for(int i=0;i<steps;i++)
                     {
                         float d=(i+.5f)*reach/steps;
-                        float dy=y+.5f-80+d*axis.Y;
+                        float dy=side*(y+.5f-stencil[0].Y+d*axis.Y);
                         int u=(int)MathF.Floor(x+.5f-152+d*axis.X);
                         int v=(int)MathF.Floor(32-d*axis.Z-dy);
                         if(dy>3.01f && (uint)u<16 && (uint)v<32 && stencil[1+u+16*v].X!=0)lit++;
@@ -47,7 +50,7 @@ internal static class AirChecks
                     if(expected>0)litPixels++;
                     peak=Math.Max(peak,Math.Abs(expected-(int)(image[y*frame.Width+x]&255)));
                 }
-                check(litPixels>80 && peak<=2,$"thin glass matches 4096 reference samples at {eye} (peak error {peak}, {litPixels} lit)");
+                check(litPixels>80 && peak<=2,$"glass side {side} matches 4096 reference samples at {eye} (peak error {peak}, {litPixels} lit)");
             }
         }
         finally{(frame.Sky,frame.Scale,frame.Shadows,frame.Eye,frame.Windows)=saved;}

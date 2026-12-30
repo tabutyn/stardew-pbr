@@ -1010,6 +1010,18 @@ internal sealed partial class Capture
         if(!farm.IsOutdoors)
         {
             wallpaper=new(farm,mapBuildings.GlassRoom);
+            if(farm is StardewValley.Locations.FarmHouse house && locationName=="FarmHouse" &&
+               IndoorWall.AtlasKey(farm.mapPath.Value) is "farmhouse" or "farmhouse1" or "farmhouse2" &&
+               wallpaper.Perimeter is { } boundary &&
+               Pixels(Game1.content.Load<Texture2D>("Buildings/houses")) is {Width:272,Height:432,Art:{ } facade})
+            {
+                var door=house.getEntryLocation();
+                world.FrontGlass=WindowLight.Farmhouse(house.upgradeLevel,door.X,door.Y,
+                    new(region.X,region.Y,w,h),boundary,(x,y)=>{
+                        var ink=facade[y*272+x];
+                        return ink.A>127 && ink.B>ink.R;
+                    });
+            }
             if(wallpaper.HasWalls || farm is StardewValley.Locations.DecoratableLocation)
             {
                 world.OrbitMatte=new bool[w*h];

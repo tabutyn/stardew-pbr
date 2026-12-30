@@ -388,7 +388,7 @@ void main() {
         float above=actor?max(point.z-glow.w,0.):field(p,5.).w;
         vec4 air=lightInAir(point,units,above);
         if(airMode==3) {
-            vec3 only=air.rgb*4.;
+            vec3 only=air.rgb*2.5;
             MULT=preview!=0?vec4(only,1.):vec4(0.,0.,0.,1.);
             ADD=vec4(only,1.);
             return;

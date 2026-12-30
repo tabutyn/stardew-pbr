@@ -11,6 +11,7 @@ internal sealed class WorldGeometry
     internal readonly HashSet<int> TorchFlames=new();
     internal readonly HashSet<Vector2> Campfires=new();
     public uint[]? Rock, RockPaint, RailPaint, PortalStone;
+    internal WindowLight FrontGlass=WindowLight.Empty;
     internal LakeSediment? BottomArt;
     internal RiverStone? BedStone;
     internal readonly List<(int X,int Y,uint[] Ink)> PadArt=new();

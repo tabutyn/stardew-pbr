@@ -164,8 +164,11 @@ internal sealed class GpuFrame
     internal void Begin(Scene scene,Cutout[] actors,int width,int height,Vector3 source,Sky sky,
         Vector3 ambient,Vector3 eye,bool preview,PixelPatch? patch=null,bool shadows=true)
     {
-        Windows=sky.WindowBeam!=default && sky.Direction.Y<-.04f?scene.Windows:WindowLight.Empty;
-        if(Windows.Count>0)sky=sky with {Beam=sky.WindowBeam};
+        bool front=sky.Direction.Y>.04f;
+        var daylight=front?sky.FrontBeam:sky.WindowBeam;
+        Windows=daylight==default || MathF.Abs(sky.Direction.Y)<=.04f ? WindowLight.Empty :
+            front?scene.Frame.World.FrontGlass:scene.Windows;
+        if(Windows.Count>0)sky=sky with {Beam=daylight};
         Settings=RenderSettings.Current;
         // Only an explicit study comparison should park the point light.
         if(sky.WindowStudy && !Settings.StudyLamp)source=new(-512,-512,32);

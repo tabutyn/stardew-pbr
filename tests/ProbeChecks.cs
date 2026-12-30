@@ -265,6 +265,18 @@ internal static class ProbeChecks
             Settle();
             return read(target);
         }
+        var rear=(packet.Windows,packet.Sky,packet.Landscape);
+        var cutaway=(Vector4[])paneData.Clone();
+        cutaway[0].Y=112;
+        packet.Windows=new(cutaway);
+        packet.Sky=packet.Sky with {Direction=Vector3.Normalize(new(0,1,1))};
+        packet.Landscape=new[]{new ModelInstance(mesh,new(0,32,0))};
+        var dawn=Study(255,8,LightInspection.Direct);
+        var morningSend=Study(255,8,LightInspection.Send);
+        check((dawn[90*w+162]&255)>0 && (dawn[96*w+162]&255)==0 && (dawn[112*w+162]&255)==0 &&
+            (dawn[102*w+162]&255)>0 && (morningSend[90*w+162]&255)>0,
+            "morning sun enters the cutaway, preserves the mullion and reaches the probe sender");
+        (packet.Windows,packet.Sky,packet.Landscape)=rear;
         var sunlight=Study(255,8,LightInspection.Direct);
         check((sunlight[90*w+160]&255)>0 && (sunlight[96*w+160]&255)==0 && (sunlight[90*w+145]&255)==0 &&
             (sunlight[70*w+160]&255)==0 && Study(8,255,LightInspection.Direct).SequenceEqual(sunlight),
