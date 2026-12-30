@@ -118,11 +118,11 @@ internal sealed partial class SpriteLandscape
                     if(owners[pixel]>=0 || !last && !layer.Solid(pixel))continue;
                     owners[pixel]=parts.Count;
                     int u=pixel%16,v=pixel/16;
-                    if(rim && placement.Asset.Kind==ReliefKind.SouthHigh)
+                    if(rim && placement.Asset.Boundary is { } edge && (edge.Rear || edge.South>=0))
                     {
-                        // The mask separates materials, not two elevations.
-                        // Continue the approach across the full rear corner.
-                        samples[pixel]=stair!.Value.RearCell(x*16+u,y*16,v,seat);
+                        // The structural sprite partitions the two fields.
+                        // The layer mask selects paint independently.
+                        samples[pixel]=stair!.Value.AtBoundary(edge,x*16+u,y*16+v,seat);
                     }
                     else if(layer.Tile.Barrier)
                     {
@@ -157,9 +157,9 @@ internal sealed partial class SpriteLandscape
         for(int j=0;j<stairs.Count;j++)
         {
             var s=stairs[j];
-            Trace(s.X-1,ReliefKind.WestHigh,444,438);
-            Trace(s.X+s.Columns,ReliefKind.EastHigh,441,439);
-            void Trace(int x,ReliefKind side,int cap,int turn)
+            Trace(s.X-1,-1,CliffBoundary.Right);
+            Trace(s.X+s.Columns,1,CliffBoundary.Left);
+            void Trace(int x,int dx,int port)
             {
                 if((uint)x>=Width)return;
                 // Follow the actual side until it turns. The two ends
@@ -168,14 +168,14 @@ internal sealed partial class SpriteLandscape
                 for(int y=s.Y+s.Rows-1;y>=0;y--)
                 {
                     int i=y*Width+x;
-                    var tile=grid[i].Asset;
-                    bool corner=tile?.Key==new SpriteKey("outdoorsTileSheet",turn);
-                    if(!corner && tile?.Kind!=side && tile?.Key!=new SpriteKey("outdoorsTileSheet",cap))
+                    if(grid[i].Asset?.Boundary is not { } link ||
+                        link.South!=port && (started || link.North!=port))
                     {
                         if(started || y<=s.Y)break;
                         continue;
                     }
                     started=true;
+                    bool corner=link.Turn;
                     // A long side without a rear turn can belong to a
                     // different terrace farther uphill. Only lock the
                     // extra rows once we have found the matching corner.
@@ -188,17 +188,17 @@ internal sealed partial class SpriteLandscape
                             stairSides.Add(row*Width+x);
                         }
                     }
-                    if(!corner)continue;
-                    // Past the turn the exposed part of each rear rim
-                    // shares the same approach as the ground behind it.
-                    int dx=x<s.X?-1:1;
-                    for(int u=x+dx;(uint)u<Width;u+=dx)
+                    if(!corner){port=link.North;continue;}
+                    // Walk the rear run only through matching connections.
+                    // A second turn belongs to its own descending wall.
+                    int lip=link.Exit(dx);
+                    for(int u=x+dx;lip is >0 and <16 && (uint)u<Width;u+=dx)
                     {
                         int k=y*Width+u;
-                        if(grid[k].Asset is not {Kind:ReliefKind.SouthHigh} lip ||
-                            lip.Key.Id is 438 or 439 || stairReturns.ContainsKey(k))break;
+                        if(grid[k].Asset?.Boundary is not { Rear:true,Turn:false } next ||
+                            next.Exit(-dx)!=lip || stairReturns.ContainsKey(k))break;
                         stairReturns[k]=j;
-                        if(lip.Key.Id is 389 or 390 or 437)break;
+                        lip=next.Exit(dx);
                     }
                     break;
                 }

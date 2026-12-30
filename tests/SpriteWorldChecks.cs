@@ -114,37 +114,63 @@ internal static class SpriteWorldChecks
         }
         check(level,"the entire stair head shares a level lip with the approach and breaks sharply onto the first tread");
 
-        bool joined=true;
-        int seams=0;
+        int turns=0;
+        bool square=true;
         foreach(int x in new[]{run.X/16-1,(run.X+run.Width)/16})
         for(int y=run.Top/16;y>0;y--)
         {
-            if(land.At(x,y).Asset?.Kind!=ReliefKind.SouthHigh || land.Layers(x,y) is not { } tile)continue;
-            var north=land.Approach(x,y-1)!;
+            if(land.At(x,y).Asset?.Boundary is not { Turn:true } edge ||
+                land.Layers(x,y) is not { } tile)continue;
+            turns++;
+            bool left=x*16<run.X;
+            int high=run.Low+SpriteTile.Rise;
             for(int p=0;p<256;p++)
             {
+                int u=p%16,row=p/16;
                 ref readonly var piece=ref tile.At(p);
-                var c=piece.Mesh.Cell(p%16,p/16);
-                if(p<16)
-                {
-                    var previous=north[240+p];
-                    joined&=Math.Abs(c.A+piece.Z-previous.D)<.001f && Math.Abs(c.B+piece.Z-previous.C)<.001f;
-                }
+                var c=piece.Mesh.Cell(u,row);
+                bool shelf=row>=6 && (left?u<14:u>=2);
+                square&=(edge.FirstUpper(u)<=row)==shelf;
+                if(shelf)
+                    square&=c.A+piece.Z==high && c.B==c.A && c.C==c.A && c.D==c.A;
                 else
                 {
-                    ref readonly var up=ref tile.At(p-16);
-                    var n=up.Mesh.Cell(p%16,p/16-1);
-                    joined&=Math.Abs(c.A+piece.Z-n.D-up.Z)<.001f && Math.Abs(c.B+piece.Z-n.C-up.Z)<.001f;
-                    if(up.Layer.Source!=piece.Layer.Source)seams++;
+                    var lower=run.Surface(x*16+u,y*16+row,piece.Z);
+                    square&=c==lower;
                 }
-                if(p%16==0)continue;
-                ref readonly var left=ref tile.At(p-1);
-                var l=left.Mesh.Cell(p%16-1,p/16);
-                joined&=Math.Abs(c.A+piece.Z-l.B-left.Z)<.001f && Math.Abs(c.D+piece.Z-l.C-left.Z)<.001f;
             }
             break;
         }
-        check(joined && seams>0,"rear corner grass and path share all edge vertices across their native masks");
+        check(square && turns==2,"both corners turn through 90 degrees with a flat shelf and a separate approach regardless of the paint mask");
+    }
+
+    static void CheckStairWall(Scene scene,int x,int y,int z,Action<bool,string> check)
+    {
+        var t=scene.Terrain!;
+        int width=scene.Frame.Width,i=y*width+x;
+        var mesh=Survey.Prepare(scene).Ground;
+        var wall=mesh.SingleOrDefault(p=>p.N==-Vector3.UnitY && p.RockSide &&
+            p.A.X==x && p.A.Y==y+z && p.D.Z==z);
+        check(t.Height(i)==z && t.Height(i-width)<z-1 && t.StairShoulderBack(i) &&
+            wall.Unpainted && wall.B.Y==wall.A.Y && wall.C.Y==wall.A.Y && wall.D.Y==wall.A.Y &&
+            wall.A.Z<z-1 && wall.B.Z<z-1 && wall.C.Z==z &&
+            mesh.Any(p=>p.PaintHiddenGround && p.C==wall.B && p.D==wall.A),
+            "a level upper ledge drops onto a real north-facing rock wall and hidden foot");
+        int column=(y+z-1)*width+x;
+        check(t.FloorAt(column)<z && t.FloorAt(column+width)==z,
+            "the hidden floor ends at the physical back of the cliff");
+        bool found=false;
+        foreach(var instance in scene.World.Landscape.Value)
+        {
+            var m=instance.Model;
+            for(int j=0;j<m.Indices.Length;j+=3)
+            {
+                Vector3 V(int k)=>m.Vertices[m.Indices[j+k]]+instance.Offset;
+                if(V(0)==wall.A && V(1)==wall.B && V(2)==wall.C){found=true;break;}
+            }
+            if(found)break;
+        }
+        check(found,"the rear wall uses the same triangles for orbit and GPU lighting");
     }
 
     static void StairCorners(Action<bool,string> check)
@@ -199,6 +225,22 @@ internal static class SpriteWorldChecks
             land.Approach(1,2)==null && land.Approach(7,2)==null &&
             land.Approach(2,4)==null && land.Approach(6,4)==null,
             "both shoulders fan out above the corners and stop at their outside boundaries");
+
+        var shortFlight=new TerrainSpriteMap.Builder(width,height,TerrainLayout.Backwoods);
+        for(int x=0;x<width;x++)
+        for(int y=0;y<height;y++)
+        {
+            bool stair=x is >=3 and <=5 && y is >=4 and <=8;
+            int id=stair?y switch {4=>new[]{736,769,737}[x-3],8=>new[]{752,768,753}[x-3],_=>338}:175;
+            shortFlight.Add(x,y,new(stair && y is 4 or 8?Wood:Rock,"Back",id,TerrainRole.Ground));
+            if(y==3 && x is 1 or 7)shortFlight.Add(x,y,new(Rock,"Front",414,TerrainRole.Crest));
+            if(y>=3 && x is 2 or 6)shortFlight.Add(x,y,new(Rock,"Front",
+                y==3?(x==2?438:439):(x==2?394:391),TerrainRole.Wall));
+        }
+        var smaller=new Scene(Slice(shortFlight.Finish(),0,0,width,height));
+        CheckStairWall(smaller,40,54,SpriteTile.Rise,check);
+        CheckStairWall(smaller,104,54,SpriteTile.Rise,check);
+        Projection(smaller,check);
 
         var shortcut=new TerrainSpriteMap.Builder(width,height,TerrainLayout.Backwoods);
         for(int x=0;x<width;x++)
@@ -852,6 +894,20 @@ internal static class SpriteWorldChecks
                 check(intact,"Town west stair side walls follow offset turns without exposing the lower landing");
                 var step=land.Flights.ToArray().Single(s=>s.X==320);
                 VerifyLanding(land,step,check);
+                // Note 438 at projected (313,679), the shared edge with
+                // 414, and the right-angle turn into the first side tile.
+                var local=new Scene(Slice(map,16,38,10,14));
+                CheckStairWall(local,313-256,678-608,rise,check);
+                CheckStairWall(local,303-256,678-608,rise,check);
+                bool hard=true;
+                for(int x=288;x<318;x++)
+                {
+                    hard&=heights[677*width*16+x]<rise;
+                    for(int y=678;y<688;y++)hard&=heights[y*width*16+x]==rise;
+                }
+                for(int y=678;y<704;y++)
+                    hard&=heights[y*width*16+317]==rise && heights[y*width*16+318]<rise;
+                check(hard,"Town 438 runs level west to 414 and south beside the path with a single sharp corner");
                 check(step.Reach==76 && step.WestSpan==48 && step.EastSpan==32 &&
                     heights[660*width*16+304] is >45 and <53 &&
                     heights[660*width*16+268]==rise && heights[660*width*16+385]==rise,

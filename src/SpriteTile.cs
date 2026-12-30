@@ -16,6 +16,7 @@ internal sealed partial class SpriteTile
     internal static SpriteTile Get(SpriteKey key)=>library.GetOrAdd(key,static k=>new(k));
     internal readonly SpriteKey Key;
     internal readonly ReliefKind Kind;
+    internal readonly CliffBoundary? Boundary;
     internal readonly int Row;
     internal readonly TerrainRole Role;
     internal readonly Piece Body;
@@ -92,6 +93,7 @@ internal sealed partial class SpriteTile
     {
         Key=key;
         (Kind,Row)=Profile(key);
+        Boundary=CliffBoundary.For(key,Kind);
         Role=Kind switch {
             ReliefKind.Floor or ReliefKind.Flight=>TerrainRole.Ground,
             ReliefKind.SouthHigh or ReliefKind.Cap=>TerrainRole.Crest,
@@ -108,8 +110,7 @@ internal sealed partial class SpriteTile
         for(int v=0;v<16;v++)
         for(int u=0;u<16;u++)
         {
-            float z=Kind==ReliefKind.SouthHigh && v>=(key.Id switch {
-                389 or 317=>u,390 or 437=>15-u,_=>6})?Rise:0;
+            float z=Boundary is { Rear:true } edge && v>=edge.FirstUpper(u)?Rise:0;
             if(Kind==ReliefKind.Flight)
             {
                 float a=Reconstruction.Game.StairRise(16-v),b=Reconstruction.Game.StairRise(15-v);
