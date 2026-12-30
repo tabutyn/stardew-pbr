@@ -281,6 +281,16 @@ internal sealed partial class Lighting
                     uint c=OrbitArt.Rgb(map.Frame,i);
                     glow+=ModelLights.SignLight(new(c&255,c>>8&255,c>>16&255));
                 }
+                if(!wet && (uint)id<map.Proxies.Length && map.Proxies[id].Art.Kind==Kind.Furniture)
+                {
+                    float glass=ModelLights.Glass(map.Frame,id,x,y,sky.Night,out var emitted);
+                    if(glass>0)
+                    {
+                        uint c=OrbitArt.Rgb(map.Frame,i);
+                        glow+=emitted+new Vector3(c&255,c>>8&255,c>>16&255)*glass*.71f;
+                        tint*=1-glass;
+                    }
+                }
                 var receiverFace=calibration.Normal(map.SurfaceNormal[i]);
                 bool cliff=map.CliffFace(i);
                 if(fall!=null && fall.Covers(x,y))

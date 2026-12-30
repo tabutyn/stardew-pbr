@@ -174,6 +174,13 @@ internal sealed partial class Builder
         Design.MapMineCart=>(32,18), Design.MapMineHatch=>(16,16),
         Design.MapMineSupply or Design.MapMineCrate or Design.MapMineCoal=>(16,15),
         Design.MapPierLeft or Design.MapPierRight or Design.MapPierPiling or Design.MapPierFascia=>(16,14),
+        Design.CoastCrate or Design.CoastPail or Design.CoastRope=>(16,12),
+        Design.StarterParcel=>(16,11), Design.DecorativeBowl=>(16,12),
+        Design.CoastStack=>(48,28), Design.CoastFireRing=>(32,28),
+        Design.CoastTimber=>(80,43), Design.CoastDrift=>(16,14),
+        Design.CoastTrunk=>(32,11), Design.CoastLeaves=>(16,7),
+        Design.CoastTotem or Design.ValleyPlanter or Design.ValleyCases=>(16,10),
+        Design.ValleyHay=>(32,17),
         Design.MapPierBench=>(48,15), Design.MapPierLamp=>(16,12), Design.MapPierBarrel=>(16,14),
         Design.MapGuildHearth=>(32,26), Design.MapGuildCounter=>(80,26), Design.MapGuildCabinet=>(32,17),
         Design.MapGuildShelf=>(48,20), Design.MapGuildBarrel or Design.MapGuildTable=>(32,22),
@@ -886,7 +893,15 @@ internal sealed partial class Builder
             case Design.MapPierLeft: MapPierEdge(true);break;
             case Design.MapPierRight: MapPierEdge(false);break;
             case Design.MapPierPiling: MapPierPiling();break;
-            case Design.MapPierFascia: Box(0,16,8,12,6,9);break;
+            case Design.MapPierFascia: Box(0,16,7,10,3.5f,BeachPierArt.FrontRise);break;
+            case Design.StarterParcel:
+                Box(0,16,0,11,0,9);
+                Box(0,16,0,11,9,11);
+                break;
+            case Design.DecorativeBowl:
+                TurnRings(8,6,8,6,24,true,(0,.54f),(2,.72f),(6,.95f),(8,1),(8,.84f),(2,.45f));
+                break;
+            case >=Design.CoastCrate and <=Design.ValleyCases: CoastFixture(shape,frameHeight);break;
             case Design.MapPierBench: MapPierBench();break;
             case Design.MapPierLamp: MapPierLamp();break;
             case Design.MapPierBarrel: MapPierBarrel();break;

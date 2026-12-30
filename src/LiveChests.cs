@@ -75,6 +75,12 @@ internal static class ChestArt
     internal static bool TryPose(Chest chest,out Pose pose)
     {
         pose=default;
+        // Starter gifts use their own atlas and have no player chest lid.
+        if(lid!=null && chest.GetType()==typeof(Chest) && chest.giftbox.Value && chest.Items.Count>0)
+        {
+            pose=new("giftbox",chest.giftboxIndex.Value,0,0,chest.tint.Value,Color.Black);
+            return true;
+        }
         if(lid==null || chest.GetType()!=typeof(Chest) || !chest.playerChest.Value || chest.giftbox.Value)return false;
         string id=chest.QualifiedItemId;
         if(id is not ("(BC)130" or "(BC)232" or "(BC)BigChest" or "(BC)BigStoneChest" or "(BC)216" or "(BC)256" or "(BC)248"))
@@ -161,6 +167,25 @@ internal sealed partial class LiveObjects
     PropShape? ChestFrame(Chest source,Vector2 tile,ChestArt.Pose pose)
     {
         if(chestFrames.TryGetValue(pose,out var shape))return shape;
+        if(pose.Id=="giftbox")
+        {
+            var gift=Game1.giftboxTexture;
+            if(gift==null || gift.IsDisposed || gift.Width<16 || (uint)pose.Index>=gift.Height/32 ||
+                Atlas(gift) is not { } pixels)return null;
+            var ink=new uint[16*32];
+            for(int i=0;i<ink.Length;i++)
+            {
+                uint color=pixels[(pose.Index*32+i/16)*gift.Width+i%16].PackedValue;
+                if(color>>24>=224)ink[i]=WorldGeometry.IconInk(0,color,pose.Base.PackedValue);
+            }
+            var body=PlacedShape.Fit(Kind.Chest,Design.StarterParcel,0,0,16,32,false,ink);
+            if(body!=null)
+            {
+                machineArt.Track(gift.Name);
+                if(chestFrames.Count<128)chestFrames.Add(pose,body);
+            }
+            return body;
+        }
         var texture=Game1.bigCraftableSpriteSheet;
         if(ItemRegistry.GetData(pose.Id)?.GetTexture()!=texture || Atlas(texture) is not { } atlas)return null;
         var key=(pose.Id,pose.Index,pose.Start,pose.Lid,pose.Dye!=Color.Black);
@@ -200,7 +225,7 @@ internal sealed partial class LiveObjects
         // makes a vertical kick slide by one pixel against the native art.
         int x=(int)MathF.Round(at.X*16),y=(int)MathF.Round(at.Y*16-hop);
         int rise=(int)MathF.Round(at.Y*16)-y;
-        var sheet=chest.Model.Place(x-area.X,y-area.Y-16,chest.Body,rise);
+        var sheet=chest.Model.Place(x-area.X,y-area.Y-(chest.Pose.Id=="giftbox"?13:16),chest.Body,rise);
         if(pickups.TryGetValue(tile,out var existing) && existing==sheet)return false;
         sheet.ReviewId=obj.QualifiedItemId;
         chest.Body=pickups[tile]=sheet;

@@ -387,6 +387,12 @@ internal sealed partial class Survey
                         int src=sy*scene.W+sx;
                         if(scene.Frame.Owner[src]==id && Abs(point.Z-scene.Height[src])<=1)finish=scene.Materials[src];
                     }
+                    if(face.Y>.45f && (uint)id<scene.Proxies.Length && scene.Proxies[id].Art.Kind==Kind.Furniture)
+                    {
+                        float glass=ModelLights.Glass(scene.Frame,id,sx,sy,target.Sky.Night,out var emitted);
+                        glow+=emitted+rgb*(glass*.71f);
+                        rgb*=1-glass;
+                    }
                     target.Data[i]=new(new(point,id<=-3?3:1),new(normal,finish.Metal*light.Metal),
                         new(calibration.Normal(face),finish.Rough+light.Roughness),new(rgb,sign?id:-1),new(glow,support),new(Vector3.Zero,scene.AirHeight(id,point.Z)));
                 }

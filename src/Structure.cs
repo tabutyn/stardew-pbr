@@ -473,6 +473,7 @@ internal sealed partial class Builder
         // The measured stone bowl rim reaches the top edge. Its own
         // curve already fits the canvas, so retain the exact water Z.
         if(shape==Design.MapMineHatch)zScale=1;
+        if(BeachPierArt.Model(shape))zScale=Min(1,zScale);
         if(PetBowlModel(shape) && width==PetBowlSize && height==PetBowlSize)zScale=1;
         // The chimney does not change the height of the existing stump.
         if(shape is Design.MapRaccoonStump or Design.MapRaccoonHouse)zScale=Min(.87f,zScale);

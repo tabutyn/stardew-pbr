@@ -7,6 +7,11 @@ internal enum TitleStage { None, Logo, Fade, Birds, Menu }
 
 internal readonly record struct TitleShot(TitleStage Stage,float Visibility,float? Focus)
 {
+    // The world has already passed through the lens before menus draw.
+    // Only the animated title sequence needs its own camera. Reprojecting
+    // a composed panel smears thin glyphs even with neutral text depths.
+    internal bool UseLens=>Stage is TitleStage.Logo or TitleStage.Birds;
+
     internal static TitleShot Frame(bool logo,int white,int duration,bool bird,bool menu)
     {
         if(logo)return new(TitleStage.Logo,1,0);

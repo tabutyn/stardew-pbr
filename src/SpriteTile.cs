@@ -293,8 +293,11 @@ internal sealed partial class SpriteTile
             // stay on the same plane across alternating side courses.
             if(id is 391 or 394 or 416 or 419)
             {
-                float shoulder=Math.Clamp((inset-2)/2,0,1)*Math.Clamp((7-inset)/2,0,1);
-                return upper-shoulder*Math.Min(v,16-v)*.875f;
+                // Keep the exposed bevel inside the four painted rock
+                // columns. A recessed strip behind the edge produced a
+                // second projecting wall through foreground foliage.
+                float shoulder=Math.Clamp((inset-2)/2,0,1)*Math.Clamp((6-inset)/2,0,1);
+                return upper-shoulder*Math.Min(v,16-v)*.25f;
             }
             return upper;
         }
@@ -343,7 +346,9 @@ internal sealed partial class SpriteTile
             // above the next course. Keep the shelf wide right up to
             // its two-pixel rim. Only the rock outside the rim turns
             // down to the adjacent wall. Match all four end vertices.
-            float t=Math.Clamp(column/3.25f,0,1);
+            // 319/344 have five columns of stone along their exposed edge.
+            // A two-column turn leaves the middle of the boulder on the turf.
+            float t=Math.Clamp(column/5.5f,0,1);
             t=1-(1-t)*(1-t);
             return rock+(Rise-rock)*t;
         }
@@ -376,7 +381,13 @@ internal sealed partial class SpriteTile
         float bottom=id==470?Rise*.75f:ProfileHeight((diagonal?48:40)+u*.5f)*Rise/54f;
         // Do not fold the face to reach a late lip. A projected
         // texel may span at most two units of vertical drop.
-        start=Math.Min(start,16-(top-bottom)/1.875f);
+        if(id==440 && !diagonal)
+        {
+            // A short 440 sits on 324. Its turf ends later than the
+            // long diagonal, while the bottom edge must still meet 324.
+            start=Math.Min(start+1.5f,16-(top-bottom)/1.96f);
+        }
+        else start=Math.Min(start,16-(top-bottom)/1.875f);
         float t=Math.Clamp((v-start)/(16-start),0,1);
         return face+(top+(bottom-top)*t-face)*strength;
     }
@@ -456,7 +467,7 @@ internal sealed partial class SpriteTile
     // The end caps enter at the two-pixel side rail. Carry that port
     // down every course. The layer mask clips the opaque fringe without
     // folding the wall or displacing a tread behind it.
-    static float EndWeight(float inset)=>Math.Clamp(inset-2,0,1);
+    static float EndWeight(float inset)=>Math.Clamp((inset-2)/1.75f,0,1);
 
     // Native turf-to-stone boundaries, sampled every two columns.
     // Hold the grass horizontal up to the lip and bring the rock back

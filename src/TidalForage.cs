@@ -22,7 +22,9 @@ internal static class TidalForage
         }
         if(mirror)PlantGeometry.Mirror(faces,16-2*left);
         return PlantGeometry.Stencil(faces,width,height,mask,minimumHeight:.125f,
-            separateShadowParts:art is ForageForm.Conch or ForageForm.Coral or ForageForm.Urchin);
+            separateShadowParts:art is ForageForm.Conch or ForageForm.Coral or ForageForm.Urchin,
+            physicalStencil:art is ForageForm.Clam or ForageForm.Cockle or ForageForm.Oyster or
+                ForageForm.Mussel or ForageForm.Nautilus);
 
         void FanShell(bool ridged)
         {

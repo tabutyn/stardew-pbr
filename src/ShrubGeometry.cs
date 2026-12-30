@@ -79,6 +79,6 @@ internal static class ShrubGeometry
                 Lobe(At(.67f,.34f,.34f),.25f,.18f,.21f);
             }
         }
-        return PlantGeometry.Stencil(faces,width,height,mask);
+        return PlantGeometry.Stencil(faces,width,height,mask,physicalStencil:true);
     }
 }
