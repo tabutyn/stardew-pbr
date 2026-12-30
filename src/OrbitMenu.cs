@@ -71,7 +71,7 @@ internal sealed partial class OrbitMenu : IClickableMenu,IDisposable
         Action<V3>? reviewApprove=null)
     {
         lighting=new OrbitLight(scene,LocalSky.Read(Game1.currentLocation),
-            lantern??scene.Pick(view.LampX,view.LampY,actors).Light,actors,RenderSettings.Current.Lighting);
+            lantern??scene.Pick(view.LampX,view.LampY,actors).Light,actors,RenderSettings.Current.Lighting with {CursorLight=HandLantern.Active});
         lightScene=this.scene=scene;this.actors=actors;this.mesh=mesh;this.log=log;this.notes=notes;
         this.reviewNote=reviewNote;
         this.reviewNotePosition=reviewNotePosition;
@@ -178,7 +178,7 @@ internal sealed partial class OrbitMenu : IClickableMenu,IDisposable
         var cursor=Pixel(x,y);
         orbitLamp.Pointer((int)MathF.Floor(cursor.X),(int)MathF.Floor(cursor.Y),
             !disposed && !returning && !Editing && Context.IsPlayerFree && Game1.game1.IsActive &&
-            !ElevationReview && current==target && target.Channel==DisplayMode.Lit &&
+            !ElevationReview && current==target && target.Channel==DisplayMode.Lit && HandLantern.Active &&
             drag==null && pan==null && press==null && !shiftPan &&
             Mouse.GetState().MiddleButton!=ButtonState.Pressed);
         if(ElevationReview && !disposed && !returning)
@@ -452,10 +452,12 @@ internal sealed partial class OrbitMenu : IClickableMenu,IDisposable
             dirty=true;
         }
         ringsVisible=rings.Active;
+        var options=RenderSettings.Current.Lighting with {CursorLight=HandLantern.Active};
+        dirty|=lighting.Settings!=options;
         V3? nextLamp=null;
         if(!DeveloperPanel.HoldsPointer && visible!=null && current==target && !returning && !Editing &&
             current.Channel==DisplayMode.Lit && visibleArea==source.Frame.Area && source==lightScene &&
-            (RenderSettings.Current.StudyLamp || !ReviewYard.Study(Game1.currentLocation,out _)))
+            options.CursorLight)
         {
             nextLamp=orbitLamp.Track(source,visible,lighting.Source,seconds);
             dirty|=nextLamp!=lighting.Source;
@@ -472,10 +474,10 @@ internal sealed partial class OrbitMenu : IClickableMenu,IDisposable
         spare=null;
         camera.Reuse(scratch);
         var snapshot=actors;
-        if(lighting.Settings!=RenderSettings.Current.Lighting)
+        if(lighting.Settings!=options)
         {
             lightScene=source;
-            lighting=new OrbitLight(source,LocalSky.Read(Game1.currentLocation),lighting.Source,snapshot,RenderSettings.Current.Lighting);
+            lighting=new OrbitLight(source,LocalSky.Read(Game1.currentLocation),lighting.Source,snapshot,options);
         }
         else if(lightScene!=source)
         {
@@ -511,6 +513,12 @@ internal sealed partial class OrbitMenu : IClickableMenu,IDisposable
         {
             comparison.Draw(b,screen,new Vector2(inset.X,inset.Y)*Scale,Scale);
             DrawNotes(b);
+            if(!Editing && !DeveloperPanel.HoldsPointer && !OriginalPreview && !HandLantern.Active)
+            {
+                var mouse=new Vector2(Game1.getMouseX(true),Game1.getMouseY(true));
+                var p=Pixel((int)mouse.X,(int)mouse.Y);
+                if(SurfaceCursor.DrawOrbit(b,visible,(int)MathF.Floor(p.X),(int)MathF.Floor(p.Y),mouse,Scale.X))return;
+            }
         }
         // The game's software mouse already uses the current render space.
         drawMouse(b);

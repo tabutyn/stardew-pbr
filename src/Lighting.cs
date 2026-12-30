@@ -49,7 +49,7 @@ internal static class InspectorLayers
 }
 
 internal readonly record struct Options(bool Torches, bool Shadows, bool Normals, bool Bounce,
-    float Daylight, float Radius, float Metal, float Roughness)
+    float Daylight, float Radius, float Metal, float Roughness, bool CursorLight=true)
 {
     public static Options Default => new(true,true,true,true,.22f,5,1,0);
 }
@@ -379,7 +379,7 @@ internal sealed partial class Lighting
         if(window.Deferred && window.View.Mode is DisplayMode.Lit or DisplayMode.Occlusion)
         {
             var view=window.View;
-            window.Source=window.RequestedLantern??map.Pick(view.LampX,view.LampY,window.Actors).Light;
+            window.Source=window.ResolveSource(map);
             window.Sources=sources??=new OrbitLight(map,default,default);
             window.PortalInView=sources.Pulsing;
             window.PortalPower=sources.Pulsing?ModelLights.PortalPower(window.Seconds):1;
@@ -408,7 +408,7 @@ internal sealed partial class Lighting
         window.Deferred=false;
         var region=window.View;
         window.WaveSeconds=window.Seconds;
-        window.Source=window.RequestedLantern??map.Pick(region.LampX,region.LampY,window.Actors).Light;
+        window.Source=window.ResolveSource(map);
         window.InspectingFish=region.Mode is (DisplayMode.SurfaceNormals or DisplayMode.Metalness or DisplayMode.Roughness) && map.Water is {Fish.Length:>0};
         if(region.Mode!=DisplayMode.Lit)return;
         var o=Options.Default;
@@ -436,9 +436,10 @@ internal sealed partial class Lighting
         }
         // A stationary cursor may switch between a passing sprite and
         // the surface behind it. Only reuse the exact same 3D emitter.
-        window.Fixed=map.World.Fixed(window.Sky.GetValueOrDefault(),window.Source);
+        window.Fixed=map.World.Fixed(window.Sky.GetValueOrDefault(),window.Lantern);
         var lamp=(x,y,window.Source);
-        if(previous==null || lamp!=lastLamp)
+        if(!region.CursorLight)ClearLamp();
+        else if(previous==null || lamp!=lastLamp)
         {
             PrepareLamp(x,y,window.Source,o,window.Fixed);
             lastLamp=lamp;
@@ -517,7 +518,7 @@ internal sealed partial class Lighting
     }
 
     (int X,int Y,Vector3 Origin) lastLamp;
-    void PrepareLamp(int x,int y,Vector3 source,Options o,LightMaps fixedMaps)
+    void ClearLamp()
     {
         if(previous is { } prior)
         {
@@ -526,7 +527,13 @@ internal sealed partial class Lighting
                 Array.Clear(direct,row*w+prior.Left,prior.Width);
                 Array.Clear(reflected,row*w+prior.Left,prior.Width);
             }
+            previous=null;
         }
+    }
+
+    void PrepareLamp(int x,int y,Vector3 source,Options o,LightMaps fixedMaps)
+    {
+        ClearLamp();
         int left=Math.Max(0,x-242);
         int sourceRow=(int)Ceiling(source.Y);
         int upper=calibration.Calibrated?(int)Floor(source.Y-source.Z-133*calibration.ProjectedRadius)-2:sourceRow-230;
@@ -624,7 +631,7 @@ internal sealed partial class Lighting
             }
             return;
         }
-        shadows=new(window.Fixed,map.World.Moving(window.Sky.GetValueOrDefault(),window.Source,current));
+        shadows=new(window.Fixed,map.World.Moving(window.Sky.GetValueOrDefault(),window.Lantern,current));
         window.Patch.Begin(region,current);
         fruitShadows=fruit is { } pickup?map.World.Fixture(pickup.Position,int.MinValue,shadows.Moving):default;
         bool crowded=parallel && current.Length>=32 && region.Width*region.Height>=32768;
@@ -643,7 +650,7 @@ internal sealed partial class Lighting
     void PrepareMirrors(LightWindow window,Cutout[] current,bool shadowsEnabled=true,bool detail=true)
     {
         if(window.Water.Count==0)return;
-        submerged.Render(map,window.View,new(0,1,1),window.WaveSeconds,window.Sky??Sky.Interior,window.Source,shadowsEnabled,detail);
+        submerged.Render(map,window.View,new(0,1,1),window.WaveSeconds,window.Sky??Sky.Interior,window.Lantern,shadowsEnabled,detail);
         if(window.Fishing)return;
         if(!ReferenceEquals(current,mirroredPose))
         {
@@ -800,7 +807,7 @@ internal sealed partial class Lighting
                 // Painted clothing and outlines use multiplication only.
                 // A fitted metal handle also responds to the lantern.
                 glow=Vector3.Zero;
-                if(d2<133*133)
+                if(region.CursorLight && d2<133*133)
                 {
                     float fall=1-d2/(133*133);
                     float nl=Max(0,Vector3.Dot(normal,physicalRay)/Sqrt(Max(.001f,d2)));
@@ -969,7 +976,7 @@ internal sealed partial class Lighting
     }
 }
 
-internal readonly record struct View(int X,int Y,int Width,int Height,int LampX,int LampY,DisplayMode Mode=DisplayMode.Lit);
+internal readonly record struct View(int X,int Y,int Width,int Height,int LampX,int LampY,DisplayMode Mode=DisplayMode.Lit,bool CursorLight=true);
 
 internal enum LightUpdate { None, Ripples, Full }
 
@@ -981,6 +988,10 @@ internal sealed class LightWindow
     public View View;
     internal FruitLight? Fruit;
     internal Vector3? RequestedLantern;
+    internal Vector3? Lantern=>View.CursorLight?Source:null;
+    internal Vector3 ResolveSource(Scene scene)=>View.CursorLight?
+        RequestedLantern??scene.Pick(View.LampX,View.LampY,Actors).Light:
+        new Vector3(View.X+View.Width*.5f,View.Y+View.Height*.5f,0);
     internal CursorRipples.Field Rings;
     public float Seconds,WaveSeconds;
     internal bool PortalInView,InspectingFish;
@@ -989,7 +1000,7 @@ internal sealed class LightWindow
     {
         // The GPU cursor is a uniform. Its motion never dirties a view
         // or forces the water worker to rebuild a stationary window.
-        if(Deferred && View.Mode is DisplayMode.Lit or DisplayMode.Occlusion)
+        if(!next.CursorLight || Deferred && View.Mode is DisplayMode.Lit or DisplayMode.Occlusion)
             next=next with {LampX=View.LampX,LampY=View.LampY};
         if(View!=next || Fishing!=fishing)return LightUpdate.Full;
         if(next.Mode is DisplayMode.SurfaceNormals or DisplayMode.Metalness or DisplayMode.Roughness)
@@ -1002,7 +1013,7 @@ internal sealed class LightWindow
         if(scene.Frame.World.Fall is { } fall && Water.Count==0 &&
             fall.Phase(seconds)!=fall.Phase(WaveSeconds))return LightUpdate.Full;
         if(seconds-Seconds>=(PortalInView ? .05f : .25f) || seconds<Seconds ||
-            !Deferred && (lantern??scene.Pick(next.LampX,next.LampY,actors).Light)!=Source)return LightUpdate.Full;
+            next.CursorLight && !Deferred && (lantern??scene.Pick(next.LampX,next.LampY,actors).Light)!=Source)return LightUpdate.Full;
         return Water.Count>0 && seconds-WaveSeconds>=(Rings.Active ? .016f : .05f)?LightUpdate.Ripples:LightUpdate.None;
     }
 

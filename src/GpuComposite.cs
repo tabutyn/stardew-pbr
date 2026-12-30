@@ -118,7 +118,7 @@ internal sealed unsafe partial class ShadowDevice
             number(U("sentLight"),14);
             number(U("incidentDirection"),15);
             int slot=0;
-            foreach(var sampler in new[]{"receivers","sunA","sunB","areaA","areaB","fixtures","visibilityMap","lightTable","poses","terrain","spread","closeBounce","distantBounce"})
+            foreach(var sampler in new[]{"receivers","sunA","sunB","areaA","areaB","fixtures","visibilityMap","lightTable","poses","terrain","spread","closeBounce"})
                 number(U(sampler),slot++);
             CheckError();
         }
@@ -140,11 +140,8 @@ internal sealed unsafe partial class ShadowDevice
         else bindTexture(Texture,image.Id);
         if(image.W==w && image.H==h)return;
         image.W=w;image.H=h;
-        // Live visibility caches store only range and triangle address.
-        // Preserve integer precision and keep legacy RGBA float support.
-        bool segment=!gl.Legacy && (image==spareHits || Array.IndexOf(segments,image)>=0);
         ((delegate* unmanaged<uint,int,int,int,int,int,uint,uint,void*,void>)gl.Get("TexImage2D"))
-            (Texture,0,depth?0x8CAC:segment?0x8230:(image==irradiance || image==arrival || Array.IndexOf(bands,image)>=0 || image==occlusionMap || image==spread || image==outgoing || image==nearBounce || image==farBounce ||
+            (Texture,0,depth?0x8CAC:(image==occlusionMap || image==spread || image==outgoing || image==nearBounce ||
                 image==intervalsA || image==intervalsB || image==resolved ||
                 image==scattered || image==directionsA || image==directionsB || image==resolvedDirection || image==nearDirection || image==ceilingMap || image==ceilingScratch || image==roomRoutes)?0x881A:0x8814,w,h,0,depth?Depth:RGBA,Float,null);
         CheckError();
@@ -215,6 +212,7 @@ internal sealed unsafe partial class ShadowDevice
     }
     static ModelInstance[] Local(GpuFrame data,LayerCache layer,ModelInstance[] models)
     {
+        if(!data.CursorLight)return Array.Empty<ModelInstance>();
         if(models.Length==0)return models;
         float reach=144+RenderSettings.LightRadius;
         bool Nearby(ModelInstance m)
@@ -261,9 +259,9 @@ internal sealed unsafe partial class ShadowDevice
     }
     void Shading(GpuFrame data,Targets targets)
     {
-        int n=data.Settings.Samples;
+        int n=data.CursorLight?data.Settings.Samples:0;
         for(int i=0;i<n;i++)ring[i]=data.Settings.Point(data.Source,i);
-        data.ResolveLights(Grids);
+        data.ResolveLights();
         int rows=(n+3)/4;
         Unit(0);
         use(depthProgram);
@@ -320,7 +318,6 @@ internal sealed unsafe partial class ShadowDevice
         AmbientMap(data);
         Output(data,targets);
         CheckError();
-        if(Atlas!=null)PendingAtlas(data);
         Compositions++;
         frame++;Collect();
     }
@@ -437,15 +434,13 @@ internal sealed unsafe partial class ShadowDevice
     void ReleaseComposite()
     {
         if(composite==0)return;
-        ReleaseVolume();
-        foreach(var image in new[]{paneMap,field,menuField,occlusionMap,sunLand.Depth,sunPose.Depth,lampLand.Depth,lampPose.Depth,fixedLamps.Depth,fixturePose.Depth,listMap,geometry,albedo,spread,outgoing,nearBounce,farBounce,intervalsA,intervalsB,resolved,frontChart.Depth,
+        foreach(var image in new[]{paneMap,field,menuField,occlusionMap,sunLand.Depth,sunPose.Depth,lampLand.Depth,lampPose.Depth,fixedLamps.Depth,fixturePose.Depth,listMap,geometry,albedo,spread,outgoing,nearBounce,intervalsA,intervalsB,resolved,frontChart.Depth,
             finishes,scattered,nearDirection,directionsA,directionsB,resolvedDirection,ceilingMap,ceilingScratch,roomRoutes,overhead.Depth})
         {
             uint id=image.Id;
             ((delegate* unmanaged<int,uint*,void>)gl.Get("DeleteTextures"))(1,&id);
         }
         if(apertureDepth!=0)((delegate* unmanaged<uint,void>)gl.Get("DeleteProgram"))(apertureDepth);
-        if(volumeProgram!=0)((delegate* unmanaged<uint,void>)gl.Get("DeleteProgram"))(volumeProgram);
         if(intervalProgram!=0)((delegate* unmanaged<uint,void>)gl.Get("DeleteProgram"))(intervalProgram);
         if(probeProgram!=0)((delegate* unmanaged<uint,void>)gl.Get("DeleteProgram"))(probeProgram);
         ((delegate* unmanaged<uint,void>)gl.Get("DeleteProgram"))(composite);

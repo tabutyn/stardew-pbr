@@ -240,13 +240,13 @@ internal sealed class FishLayer
     Vector2[] screen=Array.Empty<Vector2>();
     float[] shadowZ=Array.Empty<float>();
 
-    internal void Render(Scene scene,View? view,Vector3 eye,float seconds,Sky sky,Vector3 lamp,bool shadows,bool detail=true)
+    internal void Render(Scene scene,View? view,Vector3 eye,float seconds,Sky sky,Vector3? lamp,bool shadows,bool detail=true)
         =>Draw(scene,view,eye,seconds,sky,lamp,shadows,detail);
 
     internal void RenderNormals(Scene scene,View? view,Vector3 eye,float seconds)
         =>Draw(scene,view,eye,seconds,null,default,false,true);
 
-    void Draw(Scene scene,View? view,Vector3 eye,float seconds,Sky? lighting,Vector3 lamp,bool shadows,bool detail)
+    void Draw(Scene scene,View? view,Vector3 eye,float seconds,Sky? lighting,Vector3? lamp,bool shadows,bool detail)
     {
         pixels.Clear();
         if(scene.Water is not { } water || eye.Z<=0)return;
@@ -268,11 +268,12 @@ internal sealed class FishLayer
         void Shadows(WaterMesh mesh,float level,Swimmer? fish)
         {
             if(!shadows || lighting is not Sky sky)return;
-            float distance=calibration.Physical(lamp-points[mesh.Points.Length/2]).LengthSquared();
-            float power=lamp.Z>level?Max(0,1-distance/6400)/(1+distance/2000):0;
             float sunShadow=sun.Z>.04f?Min(.45f,sky.Beam.Length()*.34f):0;
             if(sunShadow>.01f)Project(scene,mesh,level,fish,eyeSlope,sun,false,sunShadow,null);
-            if(power>.03f)Project(scene,mesh,level,fish,eyeSlope,lamp,true,power*.55f,null);
+            if(lamp is not Vector3 source || source.Z<=level)return;
+            float distance=calibration.Physical(source-points[mesh.Points.Length/2]).LengthSquared();
+            float power=Max(0,1-distance/6400)/(1+distance/2000);
+            if(power>.03f)Project(scene,mesh,level,fish,eyeSlope,source,true,power*.55f,null);
         }
         if(shadows && lighting!=null && RenderSettings.Current.On(RenderFeature.Geometry))
             foreach(var pad in water.Pads)
@@ -289,7 +290,7 @@ internal sealed class FishLayer
             fish.FitPose(seconds,water.Bed,points);
             fish.Mesh.Normals(calibration,points,normals,detail);
             Shadows(fish.Mesh,fish.Water,fish);
-            Project(scene,fish.Mesh,fish.Water,fish,eyeSlope,lamp,false,0,lighting);
+            Project(scene,fish.Mesh,fish.Water,fish,eyeSlope,lamp.GetValueOrDefault(),false,0,lighting,lamp.HasValue);
         }
     }
 
@@ -325,7 +326,7 @@ internal sealed class FishLayer
         return true;
     }
 
-    void Project(Scene scene,WaterMesh mesh,float level,Swimmer? swimmer,Vector2 eyeSlope,Vector3 light,bool point,float shadow,Sky? lighting)
+    void Project(Scene scene,WaterMesh mesh,float level,Swimmer? swimmer,Vector2 eyeSlope,Vector3 light,bool point,float shadow,Sky? lighting,bool cursorLight=false)
     {
         var viewRay=new Vector3(eyeSlope,1);
         var eye=Vector3.Normalize(scene.Frame.Reconstruction.Physical(viewRay));
@@ -398,7 +399,7 @@ internal sealed class FishLayer
                 }
                 var illumination=sky.Ambient+sky.Beam*(.85f*Max(0,Vector3.Dot(n,sky.Direction)));
                 var shine=sky.Beam*Highlight(n,sky.Direction,eye);
-                if(light.Z>level)
+                if(cursorLight && light.Z>level)
                 {
                     var ray=scene.Frame.Reconstruction.Physical(light-position);
                     float d2=ray.LengthSquared();

@@ -42,6 +42,7 @@ public sealed class ModEntry : Mod
             Monitor.Log($"Outdoor preview unavailable with this version of MonoGame. {e}",LogLevel.Error);
             return;
         }
+        HandLantern.Register(helper);
         var config=helper.ReadConfig<WorldNotesConfig>();
         var inputHarmony=new Harmony(ModManifest.UniqueID);
         if(Environment.GetEnvironmentVariable("PBR_LAUNCH_NOTES") is string notes &&
@@ -77,9 +78,7 @@ public sealed class ModEntry : Mod
             }
             Monitor.Log($"Light in air · {gpu.AirLabel} · {gpu.AirScope}",LogLevel.Info);
         });
-        helper.ConsoleCommands.Add("pbr_probe_atlas",LiveLighting.AtlasHelp,
-            (_,args)=>Monitor.Log(live.RequestAtlas(args),LogLevel.Info));
-        const string probeHelp="pbr_probes [status|direct|send|bounce|combined|exact|single|twogrid|projected|volume|cascades]";
+        const string probeHelp="pbr_probes [status|direct|send|bounce|combined]";
         helper.ConsoleCommands.Add("pbr_probes",probeHelp,(_,args)=>
         {
             if(GpuComposite.Device is not { } gpu)
@@ -93,16 +92,11 @@ public sealed class ModEntry : Mod
                 case "send":gpu.Inspect=LightInspection.Send;break;
                 case "bounce":gpu.Inspect=LightInspection.Bounce;break;
                 case "combined":gpu.Inspect=LightInspection.Combined;break;
-                case "exact":gpu.Grids=ProbeMode.Exact;break;
-                case "single":gpu.Grids=ProbeMode.Single;break;
-                case "twogrid":gpu.Grids=ProbeMode.TwoGrid;break;
-                case "projected":gpu.Grids=ProbeMode.Cascades;break;
-                case "cascades":case "volume":gpu.Grids=ProbeMode.Volume;break;
                 case "status":case null:break;
                 default:Monitor.Log(probeHelp,LogLevel.Info);return;
             }
             gpu.RepaintLighting();
-            Monitor.Log($"{gpu.Renderer} · {gpu.Grids} {gpu.VolumeStatus} / {gpu.Inspect} · {gpu.SubmittedLights} lights submitted, "+
+            Monitor.Log($"{gpu.Renderer} · Cascades / {gpu.Inspect} · {gpu.SubmittedLights} lights submitted, "+
                 $"{gpu.CapturedLights} in capture · {gpu.FixtureUpdates} static updates · {gpu.MovingLights} moving shadow lights {gpu.CasterPositions} · "+
                 $"{gpu.QueuedProbes} waiting patches, oldest {gpu.OldestProbe} draws · {gpu.ProbeSubmitMs:F2} ms CPU submission · "+
                 $"{(gpu.FixtureBytes+gpu.ProbeBytes)/1048576f:F1} MiB light textures",LogLevel.Info);

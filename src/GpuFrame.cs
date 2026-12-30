@@ -108,7 +108,7 @@ internal sealed class GpuFrame
     internal int CapturedCount,ReplaceableCount;
     internal Emitter[]? Presented;
     // A light just outside the direct footprint can still illuminate a
-    // surface in the outermost interval. Preserve the old cutoff for A/B.
+    // surface in the outermost interval.
     readonly List<Emitter> fringe=new();
     int appended;
     internal void CaptureFixture(Emitter e)
@@ -117,7 +117,7 @@ internal sealed class GpuFrame
         else if(e.Reaches(v,Scale,World?.Frame.Indoors==true?RoomTransport.Margin:RadianceCascades.Margin))fringe.Add(e);
     }
     // Resolve late, even for orbit frames prepared before a placement or removal.
-    internal void ResolveLights(ProbeMode mode)
+    internal void ResolveLights()
     {
         if(appended>0)Fixtures.RemoveRange(Fixtures.Count-appended,appended);
         if(LiveSources && World?.LiveEmitters is { } lights && lights!=Presented)
@@ -129,7 +129,7 @@ internal sealed class GpuFrame
             foreach(var e in lights)CaptureFixture(e);
             Presented=lights;
         }
-        appended=mode is ProbeMode.Cascades or ProbeMode.Volume?fringe.Count:0;
+        appended=fringe.Count;
         if(appended>0)Fixtures.AddRange(fringe);
     }
     internal Vector3 Source,Ambient,Eye;
@@ -140,7 +140,7 @@ internal sealed class GpuFrame
     // a wall behind it. One terrain query per pose, independent of coverage.
     internal float[] Supports=Array.Empty<float>();
     internal Reconstruction Scale;
-    internal bool Preview,InspectOcclusion,Shadows=true;
+    internal bool Preview,InspectOcclusion,Shadows=true,CursorLight=true;
     internal PixelPatch? Patch;
     internal RenderSettings Settings=new();
     internal Vector4[]? Menu;
@@ -165,7 +165,7 @@ internal sealed class GpuFrame
         Revision++;
     }
     internal void Begin(Scene scene,Cutout[] actors,int width,int height,Vector3 source,Sky sky,
-        Vector3 ambient,Vector3 eye,bool preview,PixelPatch? patch=null,bool shadows=true)
+        Vector3 ambient,Vector3 eye,bool preview,PixelPatch? patch=null,bool shadows=true,bool cursorLight=true)
     {
         bool front=sky.Direction.Y>.04f;
         var daylight=front?sky.FrontBeam:sky.WindowBeam;
@@ -173,8 +173,8 @@ internal sealed class GpuFrame
             front?scene.Frame.World.FrontGlass:scene.Windows;
         if(Windows.Count>0)sky=sky with {Beam=daylight};
         Settings=RenderSettings.Current;
-        // Only an explicit study comparison should park the point light.
-        if(sky.WindowStudy && !Settings.StudyLamp)source=new(-512,-512,32);
+        // Keep the camera focus independent of whether the cursor emits light.
+        CursorLight=cursorLight && (!sky.WindowStudy || Settings.StudyLamp);
         Width=width;Height=height;Source=source;Sky=sky;Ambient=ambient;Eye=eye;
         Scale=scene.Frame.Reconstruction;Preview=preview;Shadows=shadows;InspectOcclusion=false;
         Patch=patch is {Width:>0}?patch:null;
@@ -223,7 +223,7 @@ internal sealed partial class Lighting
         var sky=window.Sky.GetValueOrDefault();
         var haze=window.Sky==null?new Vector3(4,8,26)*(1-Options.Default.Daylight):
             sky.Horizon*.022f+new Vector3(10,13,17)*sky.Night;
-        deferred.Begin(map,poses,region.Width,region.Height,window.Source,sky,window.Ambient,calibration.Eye,rgb,patch,options.Shadows);
+        deferred.Begin(map,poses,region.Width,region.Height,window.Source,sky,window.Ambient,calibration.Eye,rgb,patch,options.Shadows,window.View.CursorLight);
         deferred.InspectOcclusion=region.Mode==DisplayMode.Occlusion;
         if(fruit is { } f)deferred.Fixtures.Add(new(f.Position,f.Color,-FruitLight.Radius));
         if(options.Torches)window.Sources?.Emitters(deferred,window.PortalPower,region);

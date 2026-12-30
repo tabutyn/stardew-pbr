@@ -38,8 +38,9 @@ internal static class SurfaceCursor
         void Pixel(int u,int v,Color color)=>ScreenPixel(batch,origin.X+u*scale,origin.Y+v*scale,scale,color);
         // Project the same source that illuminates the scene. Give it a
         // dark rim to keep the gold marker legible over the lit hotspot.
+        if(lantern is { } source)
         {
-            var p=ArtCamera.Project(lantern??hit.Light);
+            var p=ArtCamera.Project(source);
             int u=(int)MathF.Floor(p.X),v=(int)MathF.Floor(p.Y);
             // Keep the projected diamond and the dotted line together
             // even when the pointer moves outside a cutaway room.
@@ -73,6 +74,19 @@ internal static class SurfaceCursor
         scene.CursorStamp(hit,actors,stamp);
         for(int i=0;i<stamp.Length;i++)
             if(stamp[i]>0)Pixel(x+i%stampWidth-half,y+i/stampWidth-half,stamp[i]==2?new Color(255,244,174):new Color(54,31,22));
+    }
+
+    internal static bool DrawOrbit(SpriteBatch batch,Survey survey,int x,int y,Vector2 center,float scale)
+    {
+        const int size=Scene.CursorStampSize;
+        Span<byte> stamp=stackalloc byte[size*size];
+        if(!survey.CursorStamp(x,y,stamp))return false;
+        // A twig or near-edge-on sheet may be narrower than the ring.
+        if(!stamp.Contains((byte)2))DrawPointer(batch,center,scale);
+        else for(int i=0;i<stamp.Length;i++)
+            if(stamp[i]>0)ScreenPixel(batch,center.X+(i%size-size/2-.5f)*scale,center.Y+(i/size-size/2-.5f)*scale,
+                scale,stamp[i]==2?new Color(255,244,174):new Color(54,31,22));
+        return true;
     }
 
     internal static void DrawPointer(SpriteBatch batch,Vector2 pointer,float scale)

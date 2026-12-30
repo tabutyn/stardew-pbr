@@ -9,7 +9,6 @@ internal static class ProbeChecks
         check(ShadowDevice.PatchBudget(16.7)==3 && ShadowDevice.PatchBudget(21)==2 &&
             ShadowDevice.PatchBudget(33)==1,"late presentations defer distant patches but keep one update");
         NativeRooms(check);
-        ProbeVolumeChecks.Layout(check);
         int last=0;
         for(int l=0;l<RadianceCascades.Levels;l++)
         {
@@ -58,11 +57,9 @@ internal static class ProbeChecks
             !local.Reaches(new(110,0,10,10,0,0),default),"camera culling respects the full physical light radius");
         var frame=new GpuFrame {Window=new(110,0,10,10,0,0)};
         frame.CaptureFixture(local);
-        frame.ResolveLights(ProbeMode.Cascades);
-        frame.ResolveLights(ProbeMode.Cascades);
-        bool included=frame.Fixtures.Count==1;
-        frame.ResolveLights(ProbeMode.TwoGrid);
-        check(included && frame.Fixtures.Count==0,"outer radiance sees an offscreen light once and restores the old cutoff on comparison");
+        frame.ResolveLights();
+        frame.ResolveLights();
+        check(frame.Fixtures.Count==1,"outer radiance sees an offscreen light exactly once across repeated draws");
         var bins=new FixtureTiles();
         var lights=Enumerable.Range(0,128).Select(i=>local with {Point=new(i,0,8)}).ToList();
         var ids=new int[128];
@@ -190,24 +187,9 @@ internal static class ProbeChecks
             do{gpu.Composite(light,new(target));}while(gpu.PendingLights && ++draws<80);
             return read(target);
         }
-        var groundModels=light.Landscape;
-        var differences=new List<int>();
-        foreach(var mode in new[]{ProbeMode.Exact,ProbeMode.TwoGrid,ProbeMode.Cascades})
-        {
-            gpu.Grids=mode;
-            var clean=FieldImage(false);
-            var cast=FieldImage(true);
-            int changed=0;
-            for(int i=0;i<w*h;i++)if(clean[i]!=cast[i])changed++;
-            Console.WriteLine($"Torch on plane {mode}: {changed} pixels changed by self-shadow");
-            differences.Add(changed);
-        }
-        check(differences.All(n=>n==0),"low torches leave a smooth unbroken pool of light on level ground");
-        if(!benchmark)
-        {
-            ProbeVolumeChecks.Hardware(gpu,field,FieldImage,check);
-            ProbeVolumeChecks.InGame(gpu,field,light,FieldImage,check,target,read);
-        }
+        var clean=FieldImage(false);
+        var cast=FieldImage(true);
+        check(clean.SequenceEqual(cast),"low torches leave a smooth unbroken pool of light on level ground");
         land.Quad(new(177,80,0),new(177,100,0),new(177,100,12),new(177,80,12));
         light.Landscape=new[]{new ModelInstance(land.Finish(),default)};
         var fence=FieldImage(true);
@@ -223,13 +205,13 @@ internal static class ProbeChecks
             var roomSky=Sky.Interior with { WindowStudy=true };
             RenderSettings.Current=new();
             placement.Begin(red,Array.Empty<Cutout>(),1,1,cursorAt,roomSky,default,Vector3.UnitY,true);
-            bool started=placement.Source==cursorAt;
+            bool started=placement.CursorLight && placement.Source==cursorAt;
             RenderSettings.Current=prior with {StudyLamp=false};
             placement.Begin(red,Array.Empty<Cutout>(),1,1,cursorAt,roomSky,default,Vector3.UnitY,true);
-            bool parkedStudy=placement.Source.X< -134;
+            bool parkedStudy=!placement.CursorLight && placement.Source==cursorAt;
             placement.Begin(red,Array.Empty<Cutout>(),1,1,cursorAt,Sky.Interior,default,Vector3.UnitY,true);
-            check(started && parkedStudy && placement.Source==cursorAt,
-                "the cursor lamp starts live in the study and the isolation switch cannot darken ordinary rooms");
+            check(started && parkedStudy && placement.CursorLight && placement.Source==cursorAt,
+                "study isolation can mute an equipped lamp without displacing focus or affecting ordinary rooms");
         }
         finally{RenderSettings.Current=prior;}
         var gray=Room(235);
@@ -303,28 +285,6 @@ internal static class ProbeChecks
         var emitted=Study(255,8,LightInspection.Send);
         check((emitted[90*w+160]&255)>100 && (emitted[90*w+160]>>8&255)<15,
             "source inspection sees the colored lit rug before probe integration");
-        if(!benchmark)
-        {
-            // The old projected fixture has just a wall. A volume needs
-            // the actual floor triangles to scatter the sun through glass.
-            gpu.Grids=ProbeMode.Volume;
-            packet.Landscape=new[]{rear.Landscape[0],groundModels[0]};
-            var amber=Study(255,8,LightInspection.Bounce);
-            var jade=Study(8,255,LightInspection.Bounce);
-            int redGain=0,greenGain=0;
-            for(int v=56;v<79;v++)for(int u=150;u<170;u++)
-            {
-                int p=v*w+u;
-                redGain+=(int)(amber[p]&255)-(int)(jade[p]&255);
-                greenGain+=(int)(jade[p]>>8&255)-(int)(amber[p]>>8&255);
-            }
-            check(redGain>100 && greenGain>100,
-                $"live 3D window rays carry the rug color to the wall ({redGain}, {greenGain})");
-            check(Study(255,8,LightInspection.Direct).SequenceEqual(Study(8,255,LightInspection.Direct)),
-                "repainting the floor only affects transported color in 3D");
-            gpu.Grids=ProbeMode.Cascades;
-            packet.Landscape=rear.Landscape;
-        }
         var warm=Study(255,8,LightInspection.Bounce);
         var cool=Study(8,255,LightInspection.Bounce);
         int wallRed=0,wallGreen=0;
@@ -483,7 +443,7 @@ internal static class ProbeChecks
         check((reflected[foot]&255)>(reflected[foot]>>8&255)+2 && (reflected[back]&255)==0 &&
             (combined[foot]&255)>(direct[foot]&255),$"one painted red bounce reaches the floor, sealed side stays dark ({reflected[foot]:x8})");
         gpu.Inspect=LightInspection.Bounce;
-        check(gpu.Grids==ProbeMode.Cascades && gpu.RadiancePasses>0 && gpu.RadiancePasses%RadianceCascades.Levels==0,
+        check(gpu.RadiancePasses>0 && gpu.RadiancePasses%RadianceCascades.Levels==0,
             "the projected comparison path runs complete directional cascades");
         int traced=gpu.RadiancePasses;
         // A raised actor overlaps wall art at projected row 66. Its ground
@@ -500,20 +460,11 @@ internal static class ProbeChecks
         packet.Data[foot]=saved;packet.Edit(true);
         Draw();
         check(gpu.RadiancePasses==traced,"a steady frame reuses merged intervals without a new trace");
-        // Keep the wall, light and camera fixed. Only the gather algorithm
-        // changes. The nearest lit texel is over 28 art pixels away.
         int Band(uint[] pixels,int y,int x=160)=>Enumerable.Range(-16,33).Sum(i=>(int)(pixels[y*w+x+i]&255));
-        gpu.Grids=ProbeMode.TwoGrid;
-        Settle();
-        var old=read(target);
-        gpu.Grids=ProbeMode.Cascades;
-        Settle();
         var again=read(target);
-        Console.WriteLine("Red wall row sums old/merged "+string.Join(", ",Enumerable.Range(0,23)
-            .Select(j=>$"{82+j*4}={Band(old,82+j*4)}/{Band(again,82+j*4)}")));
-        check(again.SequenceEqual(reflected),"switching back reproduces the merged image pixel for pixel");
-        check(Band(old,122)==0 && Band(again,122)>0,"a wall beyond the former 28-pixel limit returns colored radiance");
-        check(Band(old,142)==0 && Band(again,142)>0,"the outer interval reaches the receiver through all three merges");
+        check(again.SequenceEqual(reflected),"restoring the original receiver reproduces the merged image pixel for pixel");
+        check(Band(again,122)>0,"a wall beyond 28 art pixels returns colored radiance");
+        check(Band(again,142)>0,"the outer interval reaches the receiver through all three merges");
         check(Band(again,18)==0 && Band(again,38)==0,"a dark back face occludes the far field");
         check(Band(again,82)>Band(again,142) && Band(again,82)>0,"indirect light falls off away from a painted wall");
         // The blocker only exists in triangle geometry, not in the 4px
@@ -565,14 +516,21 @@ internal static class ProbeChecks
         Settle();var cursor=read(target);
         check(gpu.SubmittedLights==0 && Band(cursor,86)>0 && Band(cursor,38)==0,
             "cursor alone returns light from the painted side of the wall");
+        packet.CursorLight=false;
+        Settle();
+        check(Band(read(target),86)==0,"stowing the lantern removes its bounce from the painted wall");
+        packet.CursorLight=true;
+        Settle();
+        check(read(target).SequenceEqual(cursor),"reequipping relights the same probes at rest");
         packet.Source=new(162,96,13);
         Draw();
         packet.Source=new(164,96,13);
         int smallMotion=Settle();
         var stopped=read(target);
-        gpu.Grids=ProbeMode.Exact;
+        var beforeWorld=packet.World;
+        packet.World=null;
         Draw();
-        gpu.Grids=ProbeMode.Cascades;
+        packet.World=beforeWorld;
         Settle();
         check(smallMotion<80 && !stopped.SequenceEqual(cursor) && stopped.SequenceEqual(read(target)),
             "a burst of small cursor movements settles to the exact cold-start image at the final point");
@@ -664,14 +622,8 @@ internal static class ProbeChecks
         check(gpu.MovingLights is >0 and <=3 && gpu.FixtureUpdates==0,
             "one moving cell selects at most three casters without rebuilding stationary cubes");
         if(!benchmark)return;
-        // Rotate the order across runs so warm-up, collection and driver
-        // work carried over from the last sample do not favor one grid.
-        var modes=new[]{ProbeMode.TwoGrid,ProbeMode.Cascades,ProbeMode.Volume};
         for(int round=0;round<4;round++)
-        for(int m=0;m<modes.Length;m++)
         {
-            var mode=modes[(m+round)%modes.Length];
-            gpu.Grids=mode;
             for(int j=0;j<packet.Fixtures.Count;j++)
                 packet.Fixtures[j]=packet.Fixtures[j] with {Color=new Vector3(.055f)};
             int cold=Settle();
@@ -684,7 +636,7 @@ internal static class ProbeChecks
             int refresh=Settle();
             finish();
             double update=Stopwatch.GetElapsedTime(refreshStart).TotalMilliseconds;
-            Console.WriteLine($"128 lights {mode} synchronized color refresh {refresh} draws in {update:F2} ms");
+            Console.WriteLine($"128 lights Cascades synchronized color refresh {refresh} draws in {update:F2} ms");
             double[] times=new double[100];
             long age=0;
             int collections=GC.CollectionCount(0);
@@ -697,7 +649,7 @@ internal static class ProbeChecks
                 age=Math.Max(age,gpu.OldestProbe);
             }
             Array.Sort(times);
-            Console.WriteLine($"128 lights {mode} settle {cold} draws, {gpu.MovingLights} moving, age {age}, median {times[49]:F2} p95 {times[94]:F2} p99 {times[98]:F2} ms, atlas {gpu.FixtureBytes} probes {gpu.ProbeBytes} bytes, {GC.CollectionCount(0)-collections} collections");
+            Console.WriteLine($"128 lights Cascades settle {cold} draws, {gpu.MovingLights} moving, age {age}, median {times[49]:F2} p95 {times[94]:F2} p99 {times[98]:F2} ms, atlas {gpu.FixtureBytes} probes {gpu.ProbeBytes} bytes, {GC.CollectionCount(0)-collections} collections");
         }
     }
 }

@@ -118,8 +118,8 @@ internal sealed class WorldRenderer
         var liveMap=actors==null?LightMaps.Empty:cache.Moving.Get(actors.Items,default,position);
         return new(fixedMap,liveMap);
     }
-    internal LightMaps Fixed(Sky sky,Vector3 lamp)=>fixedLights.Get(Landscape.Value,sky,lamp);
-    internal LightMaps Moving(Sky sky,Vector3 lamp,Cutout[] actors)
+    internal LightMaps Fixed(Sky sky,Vector3? lamp)=>fixedLights.Get(Landscape.Value,sky,lamp);
+    internal LightMaps Moving(Sky sky,Vector3? lamp,Cutout[] actors)
     {
         var moving=Instances(actors);
         return moving.Length==0?LightMaps.Empty:movingLights.Get(moving,sky,lamp);
@@ -133,7 +133,7 @@ internal sealed class WorldRenderer
         if(n!=moving.Length)Array.Resize(ref moving,n);
         return moving;
     }
-    internal WorldLight Lights(Sky sky,Vector3 lamp,Cutout[] actors)=>new(Fixed(sky,lamp),Moving(sky,lamp,actors));
+    internal WorldLight Lights(Sky sky,Vector3? lamp,Cutout[] actors)=>new(Fixed(sky,lamp),Moving(sky,lamp,actors));
 
 }
 

@@ -263,14 +263,15 @@ internal sealed class TriangleLights
 {
     readonly Reconstruction scale;
     ModelInstance[] poses=Array.Empty<ModelInstance>(),local=Array.Empty<ModelInstance>();
-    Vector3 direction,source;
+    Vector3 direction;
+    Vector3? source;
     LightMaps last=LightMaps.Empty;
     readonly int size,excluded;
     internal TriangleLights(Reconstruction scale,int size=192,int excluded=int.MinValue)
     {
         this.scale=scale;this.size=size;this.excluded=excluded;
     }
-    internal LightMaps Get(ModelInstance[] models,Sky sky,Vector3 lamp)
+    internal LightMaps Get(ModelInstance[] models,Sky sky,Vector3? lamp)
     {
         lock(this)
         {
@@ -288,12 +289,17 @@ internal sealed class TriangleLights
                 }
             }
             var lantern=last.Lantern;
-            if(source!=lamp || motion)
+            if(lamp is not Vector3 position)
+            {
+                local=Array.Empty<ModelInstance>();
+                lantern=null;
+            }
+            else if(source!=lamp || motion)
             {
                 bool Nearby(ModelInstance item)
                 {
                     if(item.Owner==excluded)return false;
-                    var delta=Vector3.Clamp(lamp-item.Offset,item.Model.Min,item.Model.Max)-(lamp-item.Offset);
+                    var delta=Vector3.Clamp(position-item.Offset,item.Model.Min,item.Model.Max)-(position-item.Offset);
                     return scale.Physical(delta).LengthSquared()<=144*144;
                 }
                 var nearby=Array.FindAll(models,Nearby);
@@ -302,7 +308,7 @@ internal sealed class TriangleLights
                     lantern=null;
                     if(nearby.Length!=0)
                     {
-                        lantern=DepthField.Lamp(scale,lamp,size);
+                        lantern=DepthField.Lamp(scale,position,size);
                         ShadowBackend.Draw(lantern,nearby);
                     }
                     local=nearby;

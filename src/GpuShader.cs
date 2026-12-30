@@ -61,7 +61,7 @@ uniform vec3 stepXA, stepYA, stepXB, stepYB;
 uniform vec3 bias, eye, ambient, beam, sunDir, center, dims, patchOffset;
 uniform vec4 rect, params, localGrid, sunSize;
 uniform vec3 lights[16];
-"+Lookup+Gather+VolumeGather+WindowLight.Shader+@"
+"+Lookup+Gather+WindowLight.Shader+@"
 uniform int count, fixedCount, preview, crop, occlude, aoPercent, inspectAO;
 vec4 field(vec2 p, float channel) {
     return SAMPLE(receivers,(p*vec2(6.0,1.0)+vec2(channel+.5,.5))/dims.xy);
@@ -255,7 +255,7 @@ void main() {
     }
     vec3 delta=(center-point)*units;
     vec3 diffuse=vec3(0.0),extra=vec3(0.0);
-    if(dot(delta,delta)<params.z*params.z && (actor || face.z<.999 || point.z<center.z)) {
+    if(count>0 && dot(delta,delta)<params.z*params.z && (actor || face.z<.999 || point.z<center.z)) {
         for(int i=0;i<count;i++) {
             vec3 ray=(lights[i]-point)*units;
             float d2=dot(ray,ray);
@@ -289,20 +289,14 @@ void main() {
     vec3 spill=vec3(0.),bounce=vec3(0.);
     float baked=0.;
     vec4 moment=vec4(0.);
-    if(chart.z==4.) {
-        // Static and moving receivers sample the same physical XYZ volume.
-        gatherVolume(point,face.xyz,bounce,moment);
-        bounce=receiveLight(bounce,moment,face.xyz,n,clamp(normal.w,0.,1.),clamp(face.w,0.,1.));
-    } else if(chart.z==3. || (chart.z>0. && ink.w<0. && !actor)) {
+    if(chart.z>0.) {
         // Moving silhouettes can project over distant surfaces. Keep their
         // own world XY and use their physical support for the chart lookup.
         vec3 samplePoint=actor?vec3(point.xy,glow.w):point;
         vec3 plane=actor?vec3(0.,0.,1.):face.xyz;
         gatherLight(samplePoint,plane,spill,bounce,baked,moment);
-        if(chart.z==3.) {
-            if(actor)bounce*=1./(1.+max(0.,point.z-glow.w)*params.x*.035);
-            bounce=receiveLight(bounce,moment,plane,n,clamp(normal.w,0.,1.),clamp(face.w,0.,1.));
-        }
+        if(actor)bounce*=1./(1.+max(0.,point.z-glow.w)*params.x*.035);
+        bounce=receiveLight(bounce,moment,plane,n,clamp(normal.w,0.,1.),clamp(face.w,0.,1.));
         // Exact direct shading on steep, metallic or disoccluded faces.
         if(actor || ink.w>=0. || face.z<.98 || normal.w>.05 || dot(n,face.xyz)<.97) {
             spill=vec3(0.);baked=0.;
@@ -310,8 +304,6 @@ void main() {
     }
     float exposure=mix(1.,.53,day);
     diffuse+=spill*exposure;
-    // The cascades already apply per-source daylight adaptation at emission.
-    if(chart.z<3.)bounce*=exposure;
     vec2 span=fixedCount>0?nearby(point):vec2(0.);
     for(int j=0;j<int(span.y);j++) {
         float address=span.x+float(j)*3.;
@@ -354,7 +346,7 @@ void main() {
         // blending. Keep probe resolution and show missing coverage as black.
         vec2 cell=floor(vec2(point.x,point.y-point.z)*.25);
         vec3 outgoing=vec3(0.);
-        if(!actor && chart.z>=3. && all(greaterThanEqual(cell,vec2(0.))) && all(lessThan(cell,chart.xy)))
+        if(!actor && chart.z>0. && all(greaterThanEqual(cell,vec2(0.))) && all(lessThan(cell,chart.xy)))
             outgoing=SAMPLE(sentLight,(cell+.5)/chart.xy).rgb;
         MULT=preview!=0?vec4(outgoing,1.):vec4(0.,0.,0.,1.);
         ADD=vec4(outgoing,1.);

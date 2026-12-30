@@ -33,7 +33,7 @@ float scatterLobe(vec4 lobe,vec3 outgoingDir) {
 }
 ";
 
-    // Both transport modes use the same hue-preserving display response.
+    // Apply the hue-preserving display response after merging all intervals.
     // Never feed this gain back into the raw radiance or probe readback.
     internal const string Response=@"
 float bounceResponse(vec3 rgb) {

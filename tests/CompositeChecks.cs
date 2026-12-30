@@ -110,6 +110,20 @@ internal static unsafe class CompositeChecks
             gpu.Composite(frame,dest);
             var soft=Read(dest.Color);
             var glow=Read(dest.Emit);
+            frame.CursorLight=false;
+            gpu.Composite(frame,dest);
+            var stowed=Read(dest.Color);
+            int quiet=gpu.DepthPasses;
+            frame.Source+=new Vector3(30,10,0);
+            gpu.Composite(frame,dest);
+            check(stowed[90*w+160]==stowed[90*w+135] && stowed.SequenceEqual(Read(dest.Color)) &&
+                (Read(dest.Emit)[50*w+160]&0xffffff)==0 && quiet==gpu.DepthPasses,
+                "a bare pointer casts no shadow, emits no light and spends no extra cube passes on motion");
+            frame.Source-=new Vector3(30,10,0);
+            frame.CursorLight=true;
+            gpu.Composite(frame,dest);
+            check(Read(dest.Color).SequenceEqual(soft) && Read(dest.Emit).SequenceEqual(glow),
+                "reequipping restores the same GPU pool and penumbra");
             check(Math.Abs((int)(glow[0]&255)-6)<=1 && Math.Abs((int)(glow[0]>>8&255)-15)<=1 &&
                 Math.Abs((int)(glow[0]>>16&255)-27)<=1,
                 "packed underwater red, green and blue channels receive the same diffuse light in the GPU compositor");
