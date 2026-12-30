@@ -18,6 +18,7 @@ internal sealed partial class Capture
         int TileId(MapLayer? layer,int x,int y)=>At(layer,x,y) is StaticTile tile &&
             Outdoor(tile.TileSheet)?tile.TileIndex:-1;
         ReadMountainMineCliff();
+        if(terrainSprites.UsesAssets)return;
         if(!MountainTrailSteps.Native((x,y)=>TileId(back,x,y),(x,y)=>TileId(walls,x,y)))return;
         var stone=At(walls,8,4)!;
         if(read(stone.TileSheet) is not {Width:400,Height:>=352,Art:not null} palette)return;

@@ -521,6 +521,17 @@ internal sealed partial class MapBuildings
             }
             if(design is Design.MapSpa or Design.MapCarpenter)
                 RegisterDetails(site,layers,sheet);
+            // The garage is a second atlas rectangle without a door
+            // action. Its eaves share Front with the tree crowns. Claim
+            // only the matching stamps, including the overlapping bay.
+            if(design==Design.MapCarpenter && columns==25)
+            {
+                int left=site.Right/16-1,top=site.Bottom/16-6;
+                if(Enumerable.Range(0,36).All(k=>layers.Any(layer=>
+                    Matches(layer,sheet,1566+k%6+25*(k/6),left+k%6,top+k/6))))
+                    RegisterPart(new(Design.MapCarpenterGarage,left*16,top*16,left*16+96,site.Bottom),
+                        layers,sheet,(u,v,tile)=>tile==1566+u+25*v);
+            }
             if(siteName=="Forest" && design==Design.MapLeahCabin && sheet.SheetWidth==25)
                 RegisterPart(new(Design.MapLeahAnnex,site.Right,site.Top-16,site.Right+48,site.Bottom+16),
                     layers,sheet,LeahAnnexArt.Match);
@@ -1794,7 +1805,8 @@ internal sealed partial class MapBuildings
         bool swamp=SwampArt.Model(site.Design);
         bool theater=TheaterArt.Model(site.Design);
         bool authored=TownStreet.Fixture(site.Design) || site.Design is Design.MapFarmStatue or Design.MapFarmStump or Design.MapFarmFlowers or Design.MapTrailBox || MineLobbyArt.Model(site.Design) || SewerArt.Model(site.Design) || BeachPierArt.Model(site.Design) || TunnelArt.Model(site.Design) || SummitArt.Model(site.Design) || DungeonArt.Model(site.Design) || GuildArt.Model(site.Design) || FieldOfficeArt.Model(site.Design) || RailStationArt.Model(site.Design) || MuseumArt.Model(site.Design) || AnimalRoomArt.Model(site.Design) || TradesRoomArt.Model(site.Design) || (GlassRoomArt.Model(site.Design) || HutchHardware.Model(site.Design)) || ScienceRoomArt.Model(site.Design) || MazeArt.Model(site.Design) || site.Design==Design.MapSummitGateRock;
-        authored|=FarmKitchen.Model(site.Design) || WizardRoomArt.Boundary(site.Design) || ManorRoomArt.Model(site.Design);
+        authored|=FarmKitchen.Model(site.Design) || WizardRoomArt.Boundary(site.Design) || ManorRoomArt.Model(site.Design) ||
+            site.Design==Design.MapCarpenterGarage;
         bool fixedBounds=authored || (site.Design is Design.TownPost or Design.TownRight or Design.TownLeft) ||
             SaloonArt.Fixture(site.Design) || ShopRoomArt.Fixture(site.Design) ||
             ShopRoomArt.ClinicFixture(site.Design) || gorge || tent || theater || swamp || festival || landmark || site.Design is Design.MapCalderaForge or Design.MapIslandTreehouse;

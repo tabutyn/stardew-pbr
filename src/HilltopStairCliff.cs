@@ -152,6 +152,7 @@ internal sealed partial class Terrain
 
     void ClearHilltopJoin(int i)
     {
+        returnDetail.Remove(i);
         crossSlope.Remove(i);
         crossGrades.Remove(i);
         gradedCourses.Remove(i);

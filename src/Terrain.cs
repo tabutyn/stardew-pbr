@@ -8,7 +8,7 @@ internal readonly record struct TileInfo(bool Water, bool Deck=false, int? Surfa
     int? WaterZ=null, Kind? Material=null, int CliffFoot=0, int Stair=0, bool Walkable=false, int Side=0, byte TaperFoot=0, byte GrassRim=0, byte ArchFoot=0,
     bool CliffOpening=false, int DesertToe=0, bool DesertGrade=false, bool DesertRim=false, bool DesertNorth=false, bool HiddenStairCheek=false, bool EastApron=false,
     bool DesertSouth=false, bool DesertMesa=false, bool TreehouseTread=false, bool OrbitBackdrop=false, bool TreehouseLong=false, bool TreehouseWall=false,bool GorgeBed=false,bool QuarryLanding=false,bool WestGorgeLanding=false,bool IslandWestLanding=false,bool MineCeiling=false,bool BeachPier=false,bool SewerChannel=false,bool QuarryShoulder=false,bool ForestFarmRim=false,bool QuarryUpperToe=false,bool QuarryEastSide=false,byte TunnelSide=0,bool IslandOutlet=false,byte BackwoodsBand=0,byte RailBluffBand=0,bool IslandTrailReturn=false,bool IslandSandCrossing=false,bool IslandCavern=false,bool IslandCavernShrub=false,bool IslandShore=false,bool IslandEastShelf=false,bool IslandEastReturn=false,bool HilltopShoulder=false,int NorthBank=0,bool Molten=false,
-    short? NativeWalk=null, WalkLevels.Grade? NativeGrade=null, GroundRelief.Finish GroundFinish=default,CliffProfile? Cliff=null,bool StairCrown=false,bool DrainLip=false,bool GroveTerrace=false,bool GroveSand=false,bool HilltopCreek=false,bool GorgeSpur=false,bool TownTerrace=false,bool TownStoneStairs=false,bool NativeFlat=false,bool WildernessRim=false,bool MeadowCliff=false,WalkLevels.NativeStair? NativeStair=null,bool BeachEastReturn=false,byte RiverlandRim=0,bool WildernessPerimeter=false,bool IslandOutletShell=false,bool FourCornersCenter=false,bool FourCornersPond=false,bool BusStopBluff=false,bool MeadowCreek=false,bool FourCornersWest=false,bool IslandSoutheastCliff=false,bool CalderaLava=false,bool GroveEastShelf=false,bool MeadowBridge=false,bool MeadowBridgeLanding=false,bool TownStoneDeck=false);
+    short? NativeWalk=null, WalkLevels.Grade? NativeGrade=null, GroundRelief.Finish GroundFinish=default,CliffProfile? Cliff=null,bool StairCrown=false,bool DrainLip=false,bool GroveTerrace=false,bool GroveSand=false,bool HilltopCreek=false,bool GorgeSpur=false,bool TownTerrace=false,bool TownStoneStairs=false,bool NativeFlat=false,bool WildernessRim=false,bool MeadowCliff=false,WalkLevels.NativeStair? NativeStair=null,bool BeachEastReturn=false,byte RiverlandRim=0,bool WildernessPerimeter=false,bool IslandOutletShell=false,bool FourCornersCenter=false,bool FourCornersPond=false,bool BusStopBluff=false,bool MeadowCreek=false,bool FourCornersWest=false,bool IslandSoutheastCliff=false,bool CalderaLava=false,bool GroveEastShelf=false,bool MeadowBridge=false,bool MeadowBridgeLanding=false,bool TownStoneDeck=false,bool SiteSurface=false);
 
 // All coordinates are local source pixels. Top and Bottom are screen
 // boundaries. The two cheek walls may terminate at different world Y.
@@ -492,7 +492,9 @@ internal sealed partial class Terrain
         // survey later returns its field to the correct datum.
         bool forestSurvey=f.World.ForestBluffs && f.ElevationEdits is {NativeGuides.Length:>0};
         Landscape=f.TerrainSprites?.Landscape;
-        var walk=Landscape!=null || f.FarmCliffs || forestSurvey?null:WalkLevels.Solve(tiles,columns,terraceRise);
+        bool composite=f.TerrainSprites?.Mixed==true && tiles.Any(SiteOwned);
+        bool assembled=Landscape!=null && !composite;
+        var walk=assembled || f.FarmCliffs || forestSurvey?null:WalkLevels.Solve(tiles,columns,terraceRise);
         bool quarry=tiles.Any(t=>t.QuarryLanding);
         bool westGorge=tiles.Any(t=>t.WestGorgeLanding);
         bool upperQuarry=tiles.Any(t=>t.QuarryUpperToe);
@@ -544,15 +546,15 @@ internal sealed partial class Terrain
                 planks[i]=tile.SurfaceZ??0;
                 face[i]=11;
             }
-            int datum=Landscape!=null?-1:Datum(i%w,i/w);
+            int datum=assembled?-1:Datum(i%w,i/w);
             // The basket occludes the receiver but still floats over
             // the same water plane when seen from the side.
             bool basket=tile.Water && !cap && f.Sprites[f.Owner[i]].Design==Design.CrabPot;
             elevation[i]=datum>=0?(short)datum:(short)Math.Clamp(water || basket?tile.WaterZ??inlandWater:tile.SurfaceZ??0,-64,96);
         }
-        if(Landscape!=null)
+        if(assembled)
         {
-            ProjectLandscape(f,Landscape);
+            ProjectLandscape(f,Landscape!);
             FitPortal(f);
             deckLevels=planks.Values.Distinct().ToArray();
             FitShoreSeams();
@@ -914,6 +916,7 @@ internal sealed partial class Terrain
         FitFarmEdges(f);
         FitGroundTiers(f);
         FitCliffGrass(f);
+        if(composite)ProjectLandscape(f,Landscape!,true);
         FinishFloor(f);
     }
 

@@ -48,6 +48,18 @@ internal sealed partial class Builder
         Box(11,54,75,86,0,6);
     }
 
+    void MapCarpenterGarage()
+    {
+        // The shutter and its two jambs face the yard. The blue roof
+        // pitches away from it and stops before the trees at the toe.
+        Across(4,92,0,(4,40),(40,50));
+        Box(3,13,0,6,0,42);
+        Box(83,93,0,6,0,42);
+        Box(13,83,2,5,0,40);
+        Box(2,94,0,5,39,43);
+        Extrude(0,42,0,4,new (float,float)[]{(0,43),(96,43)},rearRise:_=>11);
+    }
+
     void MapAdventureGuild()
     {
         Box(4,108,17,60,0,6);

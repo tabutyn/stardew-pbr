@@ -202,7 +202,7 @@ internal sealed partial class Capture
                 sheets[native]=sheet=read(Game1.content.Load<Texture2D>(native.ImageSource));
             return sheet;
         }
-        if(terrainSprites.UsesAssets)
+        if(terrainSprites.UsesAssets && !terrainSprites.Mixed)
         {
             if(terrainSprites.Layout==TerrainLayout.Town)ReadTownPaint(layer,front,always,Sheet);
             return;
@@ -385,6 +385,7 @@ internal sealed partial class Capture
         foreach(var (i,x,y) in Candidates())
         {
             bool outside=i<0;
+            if(terrainSprites.Mixed && !outside && !Terrain.SiteOwned(tileData[i]))continue;
             int foot=outside?0:tileData[i].CliffFoot;
             if((uint)x>=layer.LayerWidth || (uint)y>=layer.LayerHeight)continue;
             var tile=layer.Tiles[x,y];
@@ -682,7 +683,7 @@ internal sealed partial class Capture
 
     void FitCliffs()
     {
-        if(terrainSprites.UsesAssets)
+        if(terrainSprites.UsesAssets && !terrainSprites.Mixed)
         {
             if(terrainSprites.Layout==TerrainLayout.Town)FitTownPaint();
             return;

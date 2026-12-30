@@ -13,13 +13,100 @@ internal sealed partial class Terrain
     int layerX,layerY,portalRear;
     bool PortalSurface(int x,int y)=>portalRear!=0 && x+layerX is >=BackwoodsPortal.West and <BackwoodsPortal.East &&
         y+layerY>=portalRear && y+layerY<BackwoodsPortal.Foot;
-    internal bool SplitAt(int x,int y)=>Landscape?.Layers((x+layerX)/16,(y+layerY)/16)!=null;
+    internal static bool SiteOwned(TileInfo t)=>t.SiteSurface || t.MineCeiling || t.CliffOpening || t.GorgeBed ||
+        t.QuarryLanding || t.WestGorgeLanding || t.QuarryShoulder || t.GorgeSpur || t.QuarryEastSide ||
+        t.NativeGrade!=null || t.NativeWalk!=null || t.BusStopBluff || t.BeachPier || t.TunnelSide!=0 ||
+        t.MeadowCliff || t.MeadowCreek || t.BeachEastReturn || t.WildernessRim || t.RiverlandRim!=0 ||
+        t.RailBluffBand!=0 || t.WildernessPerimeter || t.HilltopCreek || t.HilltopShoulder ||
+        t.GroveTerrace || t.GroveEastShelf || t.GroveSand || t.MeadowBridge || t.MeadowBridgeLanding ||
+        t.FourCornersPond || t.FourCornersWest || t.FourCornersCenter ||
+        t.IslandOutlet || t.IslandOutletShell || t.IslandShore || t.IslandTrailReturn || t.IslandSandCrossing ||
+        t.IslandCavern || t.IslandCavernShrub || t.IslandEastReturn || t.IslandEastShelf ||
+        t.TreehouseWall || t.TreehouseTread || t.EastApron || t.ArchFoot!=0 ||
+        t.IslandWestLanding || t.IslandSoutheastCliff || t.SurfaceZ.HasValue || t.Material.HasValue;
+    bool compositeSites;
+    // A large rigid shell must have a single support. Prefer the
+    // continuous landing under its front half. The rear roof projection
+    // can overlap a higher field, and a single central cell can be a step.
+    internal (int X,int Y)? Foundation(Proxy proxy)
+    {
+        var art=proxy.Art;
+        if(Landscape==null || art.Width<48 || art.FurnitureFoot!=null ||
+            art.Kind is not (Kind.House or Kind.Barn or Kind.Shed or Kind.Stable or Kind.Glasshouse))return null;
+        int front=(int)proxy.Front,mid=art.X+art.Width/2;
+        var samples=new Dictionary<int,(int Count,int X,int Y)>();
+        for(int depth=0;depth<=Math.Min(32,proxy.Depth/2);depth+=8)
+        for(int x=art.X+8;x<art.X+art.Width;x+=16)
+        {
+            int y=front-depth;
+            if((uint)x>=w || y<=0 || y>h)continue;
+            int i=(y-1)*w+x;
+            if(IsFace(i) || IsRamp(i) || Bank(i) || OpenWater(i) || Plank(i))continue;
+            float z=BareSupport(x,y);
+            if(z!=MathF.Round(z) || z!=Height(i))continue;
+            var s=samples.GetValueOrDefault((int)z);
+            if(s.Count==0 || Math.Abs(mid-x)+depth<Math.Abs(mid-s.X)+front-s.Y)
+                (s.X,s.Y)=(x,y);
+            samples[(int)z]=(s.Count+1,s.X,s.Y);
+        }
+        var best=samples.Values.OrderByDescending(s=>s.Count).ThenByDescending(s=>s.Y).FirstOrDefault();
+        return best.Count>=3?(best.X,best.Y):null;
+    }
+
+    internal bool StructuralContact(int x,int y)
+    {
+        if(Landscape==null)return false;
+        if(compositeSites && SiteOwned(Tile(x,y)))return IsFace(y*w+x) || Tile(x,y).Cliff!=null;
+        return Landscape.At((x+layerX)/16,(y+layerY)/16).Asset?.Barrier==true;
+    }
+    // On-demand diagnostic. Compare shared vertices, not pixel centres
+    // on a sloping field. Emit one record per tile border.
+    internal IEnumerable<(int X,int Y,bool South,float Step)> DrySteps()
+    {
+        if(Landscape==null)yield break;
+        bool Dry(int x,int y)
+        {
+            int i=y*w+x;
+            return !StructuralContact(x,y) && !Bank(i) && !OpenWater(i) && !Plank(i) &&
+                !IsRamp(i) && !IsFace(i) && !PortalSurface(x,y) && CoastAt(x,y)==null &&
+                !Tile(x,y).Water && !(compositeSites && SiteOwned(Tile(x,y)));
+        }
+        for(int y=0;y<h;y+=16)
+        for(int x=0;x<w;x+=16)
+        for(int d=0;d<2;d++)
+        {
+            bool south=d==1;
+            float gap=0;
+            for(int k=0;k<16;k++)
+            {
+                int a=x+(south?k:15),b=y+(south?15:k);
+                if(a+1-d>=w || b+d>=h || !Dry(a,b) || !Dry(a+1-d,b+d))continue;
+                int i=b*w+a;
+                if(south)
+                {
+                    for(int u=0;u<=1;u++)
+                        gap=Math.Max(gap,Math.Abs(GroundEdge(i,a+u,b,u-.5f).Bottom.Z-
+                            GroundEdge(i+w,a+u,b+1,u-.5f).Top.Z));
+                }
+                else
+                {
+                    var l=GroundEdge(i,a+1,b,.5f);
+                    var r=GroundEdge(i+1,a+1,b,-.5f);
+                    gap=Math.Max(gap,Math.Max(Math.Abs(l.Top.Z-r.Top.Z),Math.Abs(l.Bottom.Z-r.Bottom.Z)));
+                }
+            }
+            if(gap>.01f)yield return ((x+layerX)/16,(y+layerY)/16,south,gap);
+        }
+    }
+    internal bool SplitAt(int x,int y)=>Landscape?.Layers((x+layerX)/16,(y+layerY)/16)!=null &&
+        !(compositeSites && SiteOwned(Tile(x,y)));
     internal bool LayerPaint(int x,int y)=>SplitAt(x,y) ||
         Landscape?.ContinuedFloor((x+layerX)/16,(y+layerY)/16)==true;
     internal bool LayerAt(int x,int y,out SpriteLayer layer)
     {
         layer=default;
         if(Landscape==null || (uint)x>=w || (uint)y>=h)return false;
+        if(compositeSites && SiteOwned(Tile(x,y)))return false;
         int tx=(x+layerX)/16,ty=(y+layerY)/16,i=y*w+x;
         if(distance[i]!=0 || Plank(i) || Bank(i) || CoastAt(x,y)!=null || PortalSurface(x,y))return false;
         if(Landscape.Layers(tx,ty) is { } split)layer=split.At(LayerPixel(x,y)).Layer;
@@ -108,12 +195,13 @@ internal sealed partial class Terrain
     // Height view, foot support and the two renderers all read this
     // translated slice of the same map. Partial cells at a capture edge
     // use the ordinary patch emitter with the asset's original corners.
-    void ProjectLandscape(Frame frame,SpriteLandscape world)
+    void ProjectLandscape(Frame frame,SpriteLandscape world,bool composite=false)
     {
+        compositeSites=composite;
         var area=frame.Area;
         layerX=area.X;layerY=area.Y;
         if(frame.World.PortalStone!=null)portalRear=BackwoodsPortal.Rear(frame.Reconstruction.CliffRise);
-        if(frame.Profiles!=null || frame.World.Coast!=null)BuildBanks(frame);
+        if(!composite && (frame.Profiles!=null || frame.World.Coast!=null))BuildBanks(frame);
         if(frame.Profiles?.TownRiverInk!=null)PrepareTownPool(area);
         instanced=new bool[tiles.Length];
         var turns=new List<(int X,int Y,bool West,Vector3[] Path,int SideEnd)>();
@@ -128,6 +216,7 @@ internal sealed partial class Terrain
             bool grade=world.Grade(tx,ty,out var landing);
             var surface=world.Surface(tx,ty);
             int left=tx*16-area.X,top=ty*16-area.Y;
+            if(composite && SiteOwned(Tile(Math.Max(0,left),Math.Max(0,top))))continue;
             bool whole=left>=0 && top>=0 && left+16<=w && top+16<=h && (left&15)==0 && (top&15)==0;
             var apron=world.Approach(tx,ty);
             var run=world.ReturnAt(tx,ty);
@@ -179,6 +268,7 @@ internal sealed partial class Terrain
                         SetHilltopCell(x,y,new(landing.Z(u,row),landing.Z(u+1,row),
                             landing.Z(u+1,row+1),landing.Z(u,row+1)),false);
                     }
+                    else if(composite)SetHilltopFlat(x,y,z);
                     else elevation[i]=(short)z;
                     continue;
                 }
@@ -242,6 +332,11 @@ internal sealed partial class Terrain
             if(split!=null)
             {
                 instanced[top/16*columns+left/16]=true;
+                if(split.TurnSurface is { } turn)
+                {
+                    Instances.Add(new(asset!,turn,new(left,top+z,z)){Source=source});
+                    continue;
+                }
                 foreach(var part in split.Parts)
                     Instances.Add(new(part.Layer.Tile,part.Mesh,new(left,top+part.Z,part.Z)){Source=part.Layer});
                 continue;
@@ -270,6 +365,8 @@ internal sealed partial class Terrain
         {
             int left=stairs.X-area.X,top=stairs.Top-area.Y,bottom=stairs.Bottom-area.Y;
             if(left>=w || left+stairs.Width<=0 || top>=h || bottom<=0)continue;
+            if(composite && SiteOwned(Tile(Math.Max(left,0),Math.Max(top,0))))continue;
+            Ramps.RemoveAll(r=>r.Left<left+stairs.Width && r.Right>left && r.Bottom>top && r.Top<bottom);
             Ramps.Add(new(left,left+stairs.Width,top,bottom,stairs.Low+SpriteTile.Rise,stairs.Low,bottom,bottom)
                 {High=stairs.Low+stairs.Rise});
             for(int y=Math.Max(0,top);y<Math.Min(h,bottom);y++)

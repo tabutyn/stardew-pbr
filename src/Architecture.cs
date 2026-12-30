@@ -57,6 +57,7 @@ internal sealed partial class Builder
         Design.MapAdventureGuild=>(112,66), Design.MapSpa=>(256,90),
         Design.MapRanchSilo=>(48,48), Design.MapRanchWing=>(128,60), Design.MapRanchStable=>(160,76),
         Design.MapLeahAnnex=>(48,55),
+        Design.MapCarpenterGarage=>(96,42),
         Design.MapMinePortal=>(48,7),
         Design.MapCactusLow or Design.MapCactusTall=>(16,10), Design.MapCactusFlower=>(16,12),
         Design.MapDesertPalm=>(48,36),
@@ -644,6 +645,7 @@ internal sealed partial class Builder
             case Design.MapWizardTower: MapWizardTower();break;
             case Design.MapLeahCabin: MapLeahCabin();break;
             case Design.MapLeahAnnex: MapLeahAnnex();break;
+            case Design.MapCarpenterGarage: MapCarpenterGarage();break;
             case Design.MapCarpenter: MapCarpenter();break;
             case Design.MapAdventureGuild: MapAdventureGuild();break;
             case Design.MapSpa: MapSpa();break;

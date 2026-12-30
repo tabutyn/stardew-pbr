@@ -465,7 +465,8 @@ internal sealed class Scene
     // MapGeometry infers a lift from the painted shelf before the
     // surveyed terrain exists. A surveyed root replaces that estimate.
     bool Surveyed(Cutout panel)=>panel.TerrainRoot && Terrain!=null &&
-        Terrain.Edited(Math.Clamp(panel.AnchorY-1,0,H-1)*W+Math.Clamp(panel.AnchorX,0,W-1));
+        (Terrain.Landscape!=null ||
+            Terrain.Edited(Math.Clamp(panel.AnchorY-1,0,H-1)*W+Math.Clamp(panel.AnchorX,0,W-1)));
 
     internal float SheetSupport(Cutout panel)=>
         panel.CliffRoot && Terrain?.CavernRoot(panel.AnchorX,panel.AnchorY) is float root
@@ -840,6 +841,13 @@ internal sealed class Scene
         }
         if(Terrain!=null)
         {
+            if(Terrain.Landscape!=null)
+                for(int id=0;id<Proxies.Length;id++)
+                {
+                    var p=Proxies[id];
+                    if(Terrain.Foundation(p) is { } support)
+                        Proxies[id]=p with {Art=p.Art with {FurnitureFoot=support}};
+                }
             // Re-evaluate on each preview. The previous scene may have had
             // a different cliff under the same unchanged sprite.
             foreach(var panel in (frame.Trees??Array.Empty<Cutout>()).Concat(frame.Railings))

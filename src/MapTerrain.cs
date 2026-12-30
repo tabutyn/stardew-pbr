@@ -629,6 +629,12 @@ internal static class MapTerrain
                 MeadowCliff:nativeCliff && (meadowEast && MeadowlandCliffs.EastTile(x,y) ||
                     meadowWest && MeadowlandCliffs.WestTile(x,y)),
                 StairCrown:outdoor && top!.TileIndex is 438 or 439,
+                // These multi-layer assemblies have their own surveyed
+                // surfaces. Reserve their footprint before projecting the
+                // shared outdoor fields, including off-camera continuations.
+                SiteSurface:AuthoredSurface(floor) || AuthoredSurface(top) ||
+                    mineWall && x*16>=MountainMineCliff.Left && x*16<MountainMineCliff.Right && y*16<MountainMineCliff.Bottom ||
+                    (quarryRim || westGorge!=null) && x>=QuarryLanding.WestRim,
                 GroundFinish:floor==null?default:GroundRelief.Classify(floor.TileSheet.ImageSource,floor.TileIndex,
                     floor.TileIndexProperties.TryGetValue("Type",out var type)?type.ToString():null));
         }

@@ -44,7 +44,10 @@ internal readonly record struct SpriteLayer(TerrainSprite Source,SpriteTile Tile
 {
     internal bool Solid(int index)=>Ink==null || Ink[index]>>24>=128;
     internal uint Color(int index)=>Ink?[index]??0;
-    internal Kind MaterialKind(bool stair)=>Tile.Barrier?Kind.Rock:
+    // The rear lip paints turf on both horizontal surfaces. Stone
+    // belongs to the vertical cut between them.
+    internal Kind MaterialKind(bool stair)=>Tile.Boundary is {Rear:true}?Kind.Ground:
+        Tile.Barrier?Kind.Rock:
         Tile.StoneFoot?Kind.Paving:
         !stair?Kind.Ground:
         Source.Family=="town" || Source.Family=="outdoorsTileSheet2" && Source.Id is 789 or 790 or 791
@@ -64,7 +67,8 @@ internal readonly record struct SpriteLayer(TerrainSprite Source,SpriteTile Tile
         float dx=Tone(u==0?pixel:pixel-1)-Tone(u==15?pixel:pixel+1);
         float dy=Tone(v==0?pixel:pixel-16)-Tone(v==15?pixel:pixel+16);
         var detail=new Vector3(dx,dy,-dy);
-        return Vector3.Normalize(normal+(detail-normal*Vector3.Dot(detail,normal))*(Tile.Front?.66f:.38f));
+        float strength=Tile.Boundary is {Rear:true}?.12f:Tile.Front?.66f:.38f;
+        return Vector3.Normalize(normal+(detail-normal*Vector3.Dot(detail,normal))*strength);
     }
 }
 
@@ -74,6 +78,7 @@ internal sealed partial class SpriteLandscape
     internal sealed class LayerTile
     {
         internal readonly LayerPart[] Parts;
+        internal SpriteTile.Piece? TurnSurface {get;init;}
         readonly int[] owners;
         internal LayerTile(LayerPart[] parts,int[] owners){Parts=parts;this.owners=owners;}
         internal ref readonly LayerPart At(int pixel)=>ref Parts[owners[pixel]];
@@ -212,7 +217,25 @@ internal sealed partial class SpriteLandscape
                 if(!pieces.TryGetValue(cut,out var mesh))pieces.Add(cut,mesh=cut.Bake());
                 parts.Add(new(layer,mesh,seat,flight));
             }
-            layers[i]=new(parts.ToArray(),owners);
+            // At a rear turn the Back soil and the fringe of the upper
+            // sprite paint one ground surface. Use the same two square
+            // rails for the whole tile, even where a single transparent
+            // pixel interrupts the grass. Keep pixel ownership for paint.
+            SpriteTile.Piece? turn=null;
+            if(rim && placement.Asset.Boundary is {Turn:true})
+            {
+                var cells=new BankCell[256];
+                for(int p=0;p<256;p++)
+                {
+                    var part=parts[owners[p]];
+                    var c=part.Mesh.Cell(p%16,p/16);
+                    int dz=part.Z-placement.Z;
+                    cells[p]=new(c.A+dz,c.B+dz,c.C+dz,c.D+dz);
+                }
+                var cut=new SpriteTile.Cut(placement.Asset,cells,new int[256],0);
+                if(!pieces.TryGetValue(cut,out turn))pieces.Add(cut,turn=cut.Bake());
+            }
+            layers[i]=new(parts.ToArray(),owners){TurnSurface=turn};
             SplitTiles++;
         }
     }

@@ -3,7 +3,7 @@ namespace StardewPBR;
 // Coordinates are absolute map tiles. The packed colours are detached copies
 // of 16 x 16 source frames. A preview can share this object with play, even
 // after a map reload, a guide edit or a change of animation phase.
-internal enum TerrainLayout : byte { Legacy,Town,Forest,Farm,Backwoods }
+internal enum TerrainLayout : byte { Legacy,Town,Forest,Farm,Backwoods,Outdoor }
 internal enum TerrainRole : byte { Ground,Base,Wall,Crest }
 
 internal readonly record struct TerrainSprite(string Family,string Layer,int Id,TerrainRole Role)
@@ -56,6 +56,27 @@ internal sealed partial class TerrainSpriteMap
     readonly Lazy<SpriteLandscape>? assembly;
     internal SpriteLandscape? Landscape=>assembly?.Value;
     internal bool UsesAssets=>assembly!=null;
+    // A mixed layout can contain a separate native assembly (e.g. a
+    // waterfall arch or a bridge bed). Keep its captured inputs available.
+    internal bool Mixed=>Layout==TerrainLayout.Outdoor;
+    // Require an installed outdoor atlas with an actual stone course.
+    // A stray boulder, an indoor reuse of an ID or a decorative toe
+    // cannot switch the map to a structural interpretation.
+    internal static bool HasCourses(int width,int height,Func<int,int,SpriteKey?> wall)
+    {
+        for(int x=0;x<width;x++)
+        {
+            int run=0;
+            for(int y=0;y<height;y++)
+            {
+                if(wall(x,y) is not { } key || SpriteTile.Get(key) is not {Front:true} stone)
+                {run=0;continue;}
+                if(stone.Toe && run>=2)return true;
+                run=stone.Toe?0:run+1;
+            }
+        }
+        return false;
+    }
     internal IEnumerable<(int X,int Y,TerrainSprite Sprite)> Stamps()
     {
         for(int i=0;i<heads.Length;i++)

@@ -21,7 +21,8 @@ internal static class SpriteSkin
                 proxies[id]=TabletopPlacement.Frozen(body);
                 continue;
             }
-            bool stencil=frame.World.StencilOwners.Contains(id) || FarmKitchen.Model(sprite.Design);
+            bool stencil=frame.World.StencilOwners.Contains(id) || FarmKitchen.Model(sprite.Design) ||
+                sprite.Design==Design.MapCarpenterGarage;
             bool machine=Builder.AuthoredCraftablePaint(sprite.Design);
             bool completePaint=machine || Builder.FarmObeliskModel(sprite.Design) || Builder.PetBowlModel(sprite.Design) || sprite.Design is Design.Mill or Design.ShippingBin or Design.Hut;
             bool measured=sprite.Design==Design.FurnitureTubeTV || Builder.MeasuredBuilding(sprite.Design) || Builder.MeasuredCraftable(sprite.Design);

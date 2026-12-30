@@ -107,15 +107,23 @@ public sealed class ModEntry : Mod
                 $"{gpu.QueuedProbes} waiting patches, oldest {gpu.OldestProbe} draws · {gpu.ProbeSubmitMs:F2} ms CPU submission · "+
                 $"{(gpu.FixtureBytes+gpu.ProbeBytes)/1048576f:F1} MiB light textures",LogLevel.Info);
         });
-        helper.ConsoleCommands.Add("pbr_terrain_inventory","List the current map’s terrain sprites. Use joints [frame] to inspect exposed steps.",(_,args)=>
+        helper.ConsoleCommands.Add("pbr_terrain_inventory","List terrain sprites. Use joints [frame] for rock contacts or gaps for unsupported ground steps in view.",(_,args)=>
         {
             if(live.ReviewScene?.Terrain?.Landscape is not { } world)
             {
-                Monitor.Log("Open the Standard Farm, Backwoods, Town or Forest with PBR active to inspect the terrain inventory.",LogLevel.Info);
+                Monitor.Log("Open an outdoor map with recognized cliff courses and PBR active.",LogLevel.Info);
                 return;
             }
             Monitor.Log($"{world.RegionCount} terrain regions · {world.Flights.Length} stairways · {world.UnmetGrades} unresolved terrain grades",LogLevel.Info);
             Monitor.Log($"{world.SplitTiles} layered tiles, {world.Connections} fitted ends, {world.HiddenSteps} steps behind foreground, {world.Conflicts.Length} exposed steps including intentional cuts.",LogLevel.Info);
+            if(args.Length>0 && args[0]=="gaps")
+            {
+                var gaps=live.ReviewScene.Terrain.DrySteps().ToArray();
+                Monitor.Log($"{gaps.Length} unmatched dry ground edges in this window.",LogLevel.Info);
+                foreach(var gap in gaps)
+                    Monitor.Log($"({gap.X},{gap.Y}) {(gap.South?"south":"east")} · {gap.Step:0.###}",LogLevel.Warn);
+                return;
+            }
             if(args.Length>0 && args[0]=="joints")
             {
                 int? frame=args.Length>1 && int.TryParse(args[1],out int id)?id:null;

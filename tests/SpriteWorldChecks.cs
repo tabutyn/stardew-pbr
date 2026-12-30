@@ -15,6 +15,7 @@ internal static class SpriteWorldChecks
 
     internal static void Run(Action<bool,string> check)
     {
+        OpenShelf(check);
         foreach(int west in new[]{437,439})
         {
             var corner=new TerrainSpriteMap.Builder(6,6,true);
@@ -555,6 +556,33 @@ internal static class SpriteWorldChecks
             "the floor follows both multi-tile sides to their last connected port while grass above stays level");
     }
 
+    static void OpenShelf(Action<bool,string> check)
+    {
+        check(TerrainSpriteMap.HasCourses(1,4,(_,y)=>new SpriteKey(Rock,467+25*y)) &&
+            !TerrainSpriteMap.HasCourses(1,4,(_,y)=>y==3?new SpriteKey(Rock,542):null),
+            "automatic outdoor assembly requires a real rock course and foot");
+        const int w=24,h=17;
+        var b=new TerrainSpriteMap.Builder(w,h,TerrainLayout.Outdoor);
+        for(int y=0;y<h;y++)
+        for(int x=0;x<w;x++)
+        {
+            b.Add(x,y,new(Rock,"Back",175,TerrainRole.Ground));
+            if(x is >=6 and <=17 && y is >=8 and <=11)
+                b.Add(x,y,new(Rock,"Buildings",467+25*(y-8),TerrainRole.Wall));
+            if(x==5 && y==6)b.Add(x,y,new(Rock,"Buildings",439,TerrainRole.Wall));
+        }
+        var map=b.Finish();
+        var scene=new Scene(Slice(map,0,0,w,h));
+        // Along the centre, beyond the grade wrapping around the ends,
+        // the lower path stays at its original datum all the way out.
+        float Floor(int row)=>scene.Terrain!.Height(row*w*16+11*16+8);
+        check(Floor(0)==0 && Floor(126)==SpriteTile.Rise &&
+            Enumerable.Range(192,h*16-192).All(y=>Floor(y)==0) &&
+            Enumerable.Range(0,126).All(y=>Floor(y)<=Floor(y+1)) &&
+            !scene.Terrain!.DrySteps().Any(),
+            "a field connected around a bluff rolls up to the crest, including buried turns, without a false column");
+    }
+
     static void StairCorners(Action<bool,string> check)
     {
         const int width=10,height=14;
@@ -596,17 +624,22 @@ internal static class SpriteWorldChecks
                     fits&=scene.Terrain.Height(i+u)>=Math.Min(run.Low+SpriteTile.Rise,z)-.001f;
             }
             var turn=land.Layers(x,3);
-            fits&=turn!=null && turn.At(8*16+8).Layer.Source.Id==(x==2?438:439) &&
+            fits&=turn?.TurnSurface!=null && turn.At(8*16+8).Layer.Source.Id==(x==2?438:439) &&
                 turn.At(8*16+inner).Stair && !turn.At(8*16+8).Stair;
         }
         check(fits && ProjectionErrors(scene)==0,
             "both return masks keep their upper corners and expose the adjacent tread without a low-ground slot");
 
         VerifyLanding(land,run,check);
-        check(run.Radius>=64 && land.Approach(2,2)!=null && land.Approach(6,2)!=null &&
-            land.Approach(1,2)==null && land.Approach(7,2)==null &&
-            land.Approach(2,4)==null && land.Approach(6,4)==null,
-            "both shoulders fan out above the corners and stop at their outside boundaries");
+        check(run.Board>run.Shelf && run.Reach==9 && land.Approach(2,2)==null && land.Approach(6,2)==null &&
+            land.Approach(2,4)==null && land.Approach(6,4)==null && new[]{2,6}.All(x=>
+                Enumerable.Range(0,256).All(p=>{
+                    var part=land.Layers(x,3)!.At(p);
+                    var c=part.Mesh.Cell(p%16,p/16);
+                    return c.A+part.Z==run.Shelf && c.B==c.A && c.C==c.A && c.D==c.A &&
+                        part.Layer.MaterialKind(false)==Kind.Ground;
+                })),
+            "a slightly proud timber head eases within its apron and both painted turns remain flat turf");
 
         var shortFlight=new TerrainSpriteMap.Builder(width,height,TerrainLayout.Backwoods);
         for(int x=0;x<width;x++)
@@ -1205,9 +1238,10 @@ internal static class SpriteWorldChecks
 
     internal static void SurveyMap(string path,Action<bool,string> check,TerrainLayout layout)
     {
-        string name=layout.ToString();
+        string name=layout==TerrainLayout.Outdoor?"Mountain":layout.ToString();
         bool forest=layout==TerrainLayout.Forest;
         var (width,height)=layout switch {
+            TerrainLayout.Outdoor=>(135,41),
             TerrainLayout.Farm=>(80,65), TerrainLayout.Backwoods=>(50,40),
             TerrainLayout.Forest=>(120,120), _=>(130,110)};
         var b=new TerrainSpriteMap.Builder(width,height,layout);
@@ -1235,7 +1269,7 @@ internal static class SpriteWorldChecks
         }
         var map=b.Finish();
         var land=map.Landscape!;
-        CheckStairVisits(map,name,check);
+        if(layout!=TerrainLayout.Outdoor)CheckStairVisits(map,name,check);
         var report=land.Inventory.ToArray();
         Console.WriteLine(string.Join(" ",report.GroupBy(r=>r.Function).Select(g=>$"{g.Key}={g.Sum(r=>r.Count)}")));
         Console.WriteLine($"{land.RegionCount} fields, {land.Flights.Length} flights, {land.SplitTiles} layered tiles");
@@ -1323,8 +1357,24 @@ internal static class SpriteWorldChecks
                 }
             }
         }
-        if(flights.Length>0)
+        if(joins>0 || flights.Length>0)
             check(joins>0 && cracks==0,$"{name} open landing seams, {cracks} cracks across {joins} shared ground edges");
+        if(layout==TerrainLayout.Outdoor)
+        {
+            var yard=new Scene(Slice(map,0,0,36,31)).Terrain!;
+            float H(int x,int y)=>heights[y*16*width*16+x*16+8];
+            check(flights.Length==2 && flights.Any(s=>s.X==48 && s.Width==48) &&
+                flights.Any(s=>s.X==144 && s.Top==0),"both Mountain timber flights reach their fields");
+            check(Enumerable.Range(5,16).All(x=>H(x,10)==rise && H(x,25)==0) &&
+                H(22,19)==rise && H(28,14)==2*rise && H(29,22)==rise,
+                "the carpenter yard, building foundation, elevated bluff and foot follow their fields");
+            var gaps=yard.DrySteps().ToArray();
+            check(gaps.Length==0,$"Mountain dry floor steps near the shop: {string.Join(", ",gaps.Take(10))}");
+            check(Enumerable.Range(0,16).All(row=>Math.Abs(
+                land.At(24,13).Cell(15,row).B+land.At(24,13).Z-land.Approach(25,13)![row*16].A)<.001f),
+                "a raised side meets its graded neighbours without counting the upper datum twice");
+            return;
+        }
         if(layout==TerrainLayout.Farm)
         {
             bool clear=land.At(34,6).Asset==null && land.At(34,6).Z==0;
@@ -1349,6 +1399,15 @@ internal static class SpriteWorldChecks
             check(land.Flights.ToArray().Any(s=>s.X==13*16 && s.Width==48 && s.Low==-28 && s.Shelf==rise) &&
                 land.At(12,29).Asset?.Key.Id==438 && land.At(16,29).Asset?.Key.Id==439 && land.At(17,29).Z==rise,
                 "Backwoods entrance follows both corners of the wide stair opening");
+            var entrance=flights.Single(s=>s.X==13*16);
+            check(new[]{12,16}.All(x=>Enumerable.Range(0,256).All(p=>{
+                int u=p%16,v=p/16;
+                var part=land.Layers(x,29)!.At(p);
+                bool upper=v>=6 && (x==12?u<14:u>=2);
+                float z=heights[(29*16+v)*width*16+x*16+u];
+                return part.Layer.MaterialKind(false)==Kind.Ground &&
+                    (upper?z==rise:Math.Abs(z-entrance.Surface(x*16+u,29*16+v).Center)<.001f);
+            })),"Backwoods corners 438 and 439 have flat turf up to the turn and a continuous lower path");
             return;
         }
         if(forest)

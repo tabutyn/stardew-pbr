@@ -21,6 +21,7 @@ internal sealed record ReviewDestination(string Id,string Place,string Topic,str
     }
 
     static readonly (string Key,string Map,string Name,int X,int Y)[] cameras={
+        ("mountain-robin-orbit","Mountain","Robin’s house",12,10),
         ("farm-path-orbit","Farm","North path",41,5),("walkway","Farm","North walkway",41,5),
         ("north","Farm","North cliff",39,10),("west","Farm","West cliffs",9,34),
         ("northwest","Farm","Northwest corner",7,10),("backwoods","Backwoods","Trail art",14,30),

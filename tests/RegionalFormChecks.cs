@@ -17,6 +17,10 @@ internal static class RegionalFormChecks
               cabin.Faces.Any(f=>f.Normal.X>.2f && f.Normal.Z>.2f),
             "Leah's cabin roofs the full siding and keeps its rightward slope");
         var shop=Build(Design.MapCarpenter,156,185);
+        var garage=Build(Design.MapCarpenterGarage,96,96);
+        check(garage.Hit(48,15,out float roof,out _) && garage.Hit(48,81,out float door,out _) &&
+            roof>door+25 && garage.Faces.Any(f=>f.Normal.Z>.8f && f.Normal.Y>.1f),
+            "the garage roof slopes behind the shutter on a separate, shallow foundation");
         check(shop.Hit(43,27,out _,out _) && shop.Hit(110,120,out _,out _) &&
               !shop.Hit(144,30,out _,out _),
             "the carpenter's projecting lower gable has an independent rear annex");

@@ -2,6 +2,7 @@ namespace StardewPBR;
 
 internal static class QuarryLanding
 {
+    internal const int WestRim=82;
     const int West=88, East=106, EntranceRow=26;
 
     internal static bool NativeRim(Func<int,int,int> wall)=>

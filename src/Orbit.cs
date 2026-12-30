@@ -1501,7 +1501,9 @@ internal sealed partial class Survey
                     }
                     else if(!(a.Y==b.Y && a.Y==c.Y && a.Y==d.Y) && (a!=c || b!=d))
                     {
-                        bool stone=!shoreTurn && (land.Landscape!=null || wall || land.IsFace(i-1) ||
+                        bool stone=!shoreTurn && (land.Landscape!=null
+                            ?land.StructuralContact(x,y) || land.StructuralContact(x-1,y)
+                            :wall || land.IsFace(i-1) ||
                             land.Tile(x,y).Cliff!=null || land.Tile(x-1,y).Cliff!=null || land.FarmBack(i));
                         Quad(a,c,d,b,other>z?Vector3.UnitX:-Vector3.UnitX,
                             unpainted:stone || caves && (land.CaveCourse(i) || land.CaveCourse(i-1)),rockSide:stone);
@@ -1626,7 +1628,8 @@ internal sealed partial class Survey
             float low=land.Traced(i-w)||land.IsRamp(i-w)?land.Edges(i-w).Bottom:land.Bed(i-w)-(land.IsFace(i-w)?.5f:0);
             float high=land.Traced(i)||land.IsRamp(i)?land.Edges(i).Top:z+(wall?.5f:0);
             if(Math.Abs(low-high)<.0001f)continue;
-            if(land.Landscape!=null && high>low && !land.OpenWater(i) && !land.OpenWater(i-w))
+            if(land.Landscape!=null && high>low && !land.OpenWater(i) && !land.OpenWater(i-w) &&
+                (land.StructuralContact(x,y) || land.StructuralContact(x,y-1)))
             {
                 // The far edge is a retaining wall. Extend the hidden floor
                 // to the back of its foot instead of leaning the wall

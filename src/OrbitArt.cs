@@ -143,7 +143,7 @@ internal static class OrbitArt
             Design.MapRanchStable=>(.15f,.19f,.51f,.80f),
             Design.MapWizardTower=>(.17f,.23f,.56f,.83f),
             Design.MapLeahCabin=>(.07f,.14f,.58f,.84f),
-            Design.MapCarpenter=>(.64f,.71f,.80f,.95f),
+            Design.MapCarpenter or Design.MapCarpenterGarage=>(.64f,.71f,.80f,.95f),
             Design.MapAdventureGuild=>(.34f,.40f,.69f,.89f),
             Design.MapSpa=>(.79f,.85f,.78f,.93f),
             _=>default
