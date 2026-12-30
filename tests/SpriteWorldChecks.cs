@@ -58,13 +58,21 @@ internal static class SpriteWorldChecks
         {
             int i=y*frame.Width+x;
             if(y<48 || y>=224)flat&=terrain.Height(i)==(y<48?2*rise:0);
-            if(y>0)continuous&=Math.Abs(terrain.Height(i)-terrain.Height(i-frame.Width))<=1.001f;
+            if(y>0)
+            {
+                // A convex stone can turn under its face. Check the two
+                // actual rails at each tile seam independently below.
+                bool stone=world.At(x/16,y/16).Asset?.Sculpted==true ||
+                    world.At(x/16,(y-1)/16).Asset?.Sculpted==true;
+                float drop=terrain.Height(i-frame.Width)-terrain.Height(i);
+                continuous&=stone?drop>=0 && drop<2:Math.Abs(drop)<=1.001f;
+            }
         }
         check(continuous && flat,"town every projected column joins both flat landings and both wall rails without gaps");
         var stair=world.Flights[0];
         float vertical=stair.Rise*Reconstruction.Game.ZScale;
         check(Math.Abs(stair.Bottom-stair.Top-stair.Rise-vertical)<.0001f &&
-            stair.Profile(stair.Bottom)==0 && stair.Profile(stair.Top-32)==rise &&
+            stair.Profile(stair.Bottom)==0 && stair.Profile(stair.Top-stair.Reach)==rise &&
             terrain.IsRamp(stair.Top*frame.Width+68),
             "town timber flight has physical 45 degree pitch, flat lower landing and eased upper approach");
         var window=Slice(map,2,4,7,10);
@@ -89,6 +97,54 @@ internal static class SpriteWorldChecks
         WholeLibrary(check);
         TrailBend(check);
         RockJoins(check);
+    }
+
+    static void VerifyLanding(SpriteLandscape land,SpriteLandscape.Stair run,Action<bool,string> check)
+    {
+        float board=run.Low+run.Rise;
+        int v=run.Top-1;
+        bool level=true;
+        for(int x=run.X;x<run.X+run.Width;x++)
+        {
+            var tiles=land.Approach(x/16,v/16)!;
+            var c=tiles[(v%16)*16+x%16];
+            level&=Math.Abs(c.D-board)<.0001f && Math.Abs(c.C-board)<.0001f &&
+                Math.Abs(c.A-board)<.02f && Math.Abs(c.B-board)<.02f &&
+                run.Profile(v+2)<board-.5f;
+        }
+        check(level,"the entire stair head shares a level lip with the approach and breaks sharply onto the first tread");
+
+        bool joined=true;
+        int seams=0;
+        foreach(int x in new[]{run.X/16-1,(run.X+run.Width)/16})
+        for(int y=run.Top/16;y>0;y--)
+        {
+            if(land.At(x,y).Asset?.Kind!=ReliefKind.SouthHigh || land.Layers(x,y) is not { } tile)continue;
+            var north=land.Approach(x,y-1)!;
+            for(int p=0;p<256;p++)
+            {
+                ref readonly var piece=ref tile.At(p);
+                var c=piece.Mesh.Cell(p%16,p/16);
+                if(p<16)
+                {
+                    var previous=north[240+p];
+                    joined&=Math.Abs(c.A+piece.Z-previous.D)<.001f && Math.Abs(c.B+piece.Z-previous.C)<.001f;
+                }
+                else
+                {
+                    ref readonly var up=ref tile.At(p-16);
+                    var n=up.Mesh.Cell(p%16,p/16-1);
+                    joined&=Math.Abs(c.A+piece.Z-n.D-up.Z)<.001f && Math.Abs(c.B+piece.Z-n.C-up.Z)<.001f;
+                    if(up.Layer.Source!=piece.Layer.Source)seams++;
+                }
+                if(p%16==0)continue;
+                ref readonly var left=ref tile.At(p-1);
+                var l=left.Mesh.Cell(p%16-1,p/16);
+                joined&=Math.Abs(c.A+piece.Z-l.B-left.Z)<.001f && Math.Abs(c.D+piece.Z-l.C-left.Z)<.001f;
+            }
+            break;
+        }
+        check(joined && seams>0,"rear corner grass and path share all edge vertices across their native masks");
     }
 
     static void StairCorners(Action<bool,string> check)
@@ -137,6 +193,12 @@ internal static class SpriteWorldChecks
         }
         check(fits && ProjectionErrors(scene)==0,
             "both return masks keep their upper corners and expose the adjacent tread without a low-ground slot");
+
+        VerifyLanding(land,run,check);
+        check(run.Reach>=64 && land.Approach(2,2)!=null && land.Approach(6,2)!=null &&
+            land.Approach(1,2)==null && land.Approach(7,2)==null &&
+            land.Approach(2,4)==null && land.Approach(6,4)==null,
+            "both shoulders fan out above the corners and stop at their outside boundaries");
 
         var shortcut=new TerrainSpriteMap.Builder(width,height,TerrainLayout.Backwoods);
         for(int x=0;x<width;x++)
@@ -571,14 +633,40 @@ internal static class SpriteWorldChecks
                     for(int y=(int)MathF.Round(p.A.Y-p.A.Z);y<(int)MathF.Round(p.C.Y-p.C.Z);y++)
                     for(int x=(int)p.A.X;x<(int)p.C.X;x++)
                         coverage[y*16+x]++;
-                    monotone&=p.D.Y>=p.A.Y-.0001f && p.C.Y>=p.B.Y-.0001f;
+                    bool Advancing(Vector3 a,Vector3 b)
+                    {
+                        float rows=(b.Y-b.Z)-(a.Y-a.Z);
+                        if(rows<=0)return false;
+                        if(!model.Sculpted)return b.Y>=a.Y-.0001f;
+                        // No reversal in height and no back-facing stone,
+                        // even on the underside of a projecting boulder.
+                        float drop=a.Z-b.Z;
+                        return drop>=0 && drop<2*rows && p.Normal.Y>=0;
+                    }
+                    monotone&=Advancing(p.A,p.D) && Advancing(p.B,p.C);
                 }
                 indexed&=index==mesh.Indices.Length;
             }
             indexed&=coverage.All(n=>n==1);
         }
         check(assets>80 && indexed,"every Town rock panel projects onto its complete sprite exactly once and matches the GPU indices");
-        check(monotone,"no Town sprite triangle folds back along the ground plane");
+        check(monotone,"shelves advance in plan and convex rock faces descend without folding across the camera");
+        var end=SpriteTile.Get(new(Rock,494));
+        var lower=SpriteTile.Get(new(Rock,519));
+        check(end.Cell(5,6).A-end.Cell(0,6).A>2.5f && lower.Cell(9,6).A-lower.Cell(0,6).A>3 &&
+            end.Cell(5,4).Normal.Z>.25f && end.Cell(5,8).Normal.Z<-.2f &&
+            end==SpriteTile.Get(new(ShoreCatalog.Family("Maps/winter_outdoorsTileSheet"),494)),
+            "Farm rock 494 and its foot project from the fixed sockets with a rounded crown and underside in every season");
+        bool mirrored=true;
+        for(int y=0;y<16;y++)
+        for(int x=0;x<16;x++)
+            foreach(int id in new[]{494,519})
+            {
+                var a=SpriteTile.Get(new(Rock,id)).Cell(x,y);
+                var b=SpriteTile.Get(new(Rock,id-3)).Cell(15-x,y);
+                mirrored&=a.A==b.B && a.B==b.A && a.C==b.D && a.D==b.C;
+            }
+        check(mirrored,"the two ends of a rock wall have mirrored geometry, including the stair cut");
         bool joined=true;
         foreach(var stack in new[]{new[]{467,492,517,542},new[]{342,367,392,417,442},
             new[]{368,393,418,443},new[]{440,465,490,515,540},new[]{464,489,514,539},
@@ -762,6 +850,12 @@ internal static class SpriteWorldChecks
                     intact&=heights[row+x]+.001f>=Math.Min(rise,heights[row+20*16]);
                 }
                 check(intact,"Town west stair side walls follow offset turns without exposing the lower landing");
+                var step=land.Flights.ToArray().Single(s=>s.X==320);
+                VerifyLanding(land,step,check);
+                check(step.Reach==76 && step.WestSpan==48 && step.EastSpan==32 &&
+                    heights[660*width*16+304] is >45 and <53 &&
+                    heights[660*width*16+268]==rise && heights[660*width*16+385]==rise,
+                    "Town west dip follows both offset rear lips and leaves the outer terrace untouched");
                 var westStair=land.Layers(19,46)!;
                 int exposed=0,wrong=0;
                 for(int p=0;p<256;p++)

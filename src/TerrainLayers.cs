@@ -118,16 +118,21 @@ internal sealed partial class SpriteLandscape
                     if(owners[pixel]>=0 || !last && !layer.Solid(pixel))continue;
                     owners[pixel]=parts.Count;
                     int u=pixel%16,v=pixel/16;
-                    if(layer.Tile.Barrier)
+                    if(rim && placement.Asset.Kind==ReliefKind.SouthHigh)
+                    {
+                        // The mask separates materials, not two elevations.
+                        // Continue the approach across the full rear corner.
+                        samples[pixel]=stair!.Value.RearCell(x*16+u,y*16,v,seat);
+                    }
+                    else if(layer.Tile.Barrier)
                     {
                         var cell=primary?placement.Cell(u,v):layer.Tile.Cell(u,v);
-                        samples[pixel]=rim?TrimReturn(cell,layer.Tile,stair!.Value,y*16+v,seat):cell;
+                        samples[pixel]=rim?TrimReturn(cell,stair!.Value,y*16+v,seat):cell;
                     }
                     else if(flight)
                     {
                         var run=stair!.Value;
-                        float a=run.Profile(y*16+v)-seat,b=run.Profile(y*16+v+1)-seat;
-                        samples[pixel]=new(a,a,b,b);
+                        samples[pixel]=run.Surface(x*16+u,y*16+v,seat);
                     }
                     else samples[pixel]=ExposedFloor(placement,u,v);
                     count++;
@@ -157,9 +162,10 @@ internal sealed partial class SpriteLandscape
             void Trace(int x,ReliefKind side,int cap,int turn)
             {
                 if((uint)x>=Width)return;
-                int first=Math.Max(0,(s.Y*16+s.Head-Stair.Landing)/16);
+                // Follow the actual side until it turns. The two ends
+                // need not be paired or within a fixed number of rows.
                 bool started=false;
-                for(int y=s.Y+s.Rows-1;y>=first;y--)
+                for(int y=s.Y+s.Rows-1;y>=0;y--)
                 {
                     int i=y*Width+x;
                     var tile=grid[i].Asset;
@@ -170,25 +176,40 @@ internal sealed partial class SpriteLandscape
                         continue;
                     }
                     started=true;
-                    stairReturns[i]=j;
-                    stairSides.Add(i);
-                    if(corner)break;
+                    // A long side without a rear turn can belong to a
+                    // different terrace farther uphill. Only lock the
+                    // extra rows once we have found the matching corner.
+                    if(y>=s.Y || corner)
+                    {
+                        int end=corner?Math.Max(y,s.Y-1):y;
+                        for(int row=y;row<=end;row++)
+                        {
+                            stairReturns[row*Width+x]=j;
+                            stairSides.Add(row*Width+x);
+                        }
+                    }
+                    if(!corner)continue;
+                    // Past the turn the exposed part of each rear rim
+                    // shares the same approach as the ground behind it.
+                    int dx=x<s.X?-1:1;
+                    for(int u=x+dx;(uint)u<Width;u+=dx)
+                    {
+                        int k=y*Width+u;
+                        if(grid[k].Asset is not {Kind:ReliefKind.SouthHigh} lip ||
+                            lip.Key.Id is 438 or 439 || stairReturns.ContainsKey(k))break;
+                        stairReturns[k]=j;
+                        if(lip.Key.Id is 389 or 390 or 437)break;
+                    }
+                    break;
                 }
             }
         }
     }
 
-    static BankCell TrimReturn(BankCell cell,SpriteTile tile,Stair run,int row,int seat)
+    static BankCell TrimReturn(BankCell cell,Stair run,int row,int seat)
     {
-        // Keep the fixed upper rail and reveal only the rock above the
-        // treads. At a turn the solid pixels are the upper field itself.
-        // The original alpha mask determines the opening underneath.
+        // Keep the fixed upper rail and reveal only the rock above the treads.
         float a=run.Profile(row)-seat,b=run.Profile(row+1)-seat;
-        if(tile.Kind==ReliefKind.SouthHigh)
-        {
-            float high=run.Low+SpriteTile.Rise-seat;
-            return new(high,high,high,high);
-        }
         return new(Math.Max(cell.A,a),Math.Max(cell.B,a),Math.Max(cell.C,b),Math.Max(cell.D,b));
     }
 

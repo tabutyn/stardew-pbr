@@ -497,6 +497,8 @@ internal sealed partial class Terrain
         const float K=2.5f;
         static readonly float tail=MathF.Exp(-K);
         static readonly float scale=1/(1-(1+K)*tail);
+        internal static float Weight(float squaredRadius)=>
+            (MathF.Exp(-K*squaredRadius)-tail*(1+K*(1-squaredRadius)))*scale;
         internal float Height(float dx,float row)
         {
             if(row>=0)return Board;
@@ -527,7 +529,7 @@ internal sealed partial class Terrain
                 float z=(lo+hi)*.5f;
                 float dy=Math.Max(0,direction*(row+(z-Board)));
                 float t=Math.Min(1,(dx*dx+dy*dy)/rr);
-                float weight=(MathF.Exp(-K*t)-tail*(1+K*(1-t)))*scale;
+                float weight=Weight(t);
                 if(z<Shelf-cut*weight)lo=z;
                 else hi=z;
             }

@@ -208,8 +208,8 @@ internal sealed partial class SpriteTile
         // inside their frame, with zero displacement on all four joins.
         float t=Math.Clamp(remaining,0,56);
         float z=t<=32?t*31/32:t<=48?31+(t-32)*15/16:46+(t-48);
-        float bevel=Stone(id,u,v);
-        float rock=Math.Clamp((z+bevel/32)*Rise/54f,0,height);
+        float bevel=Sculpted?ReliefDepth(id,u,v):Stone(id,u,v)/32;
+        float rock=Math.Clamp((z+bevel)*Rise/54f,0,height);
         // Half of a turn is drawn on a turf sprite. Match its outer
         // stone rim to the full face next door, and carry the flat
         // shelf all the way through the opposite edge of the tile.
@@ -222,7 +222,43 @@ internal sealed partial class SpriteTile
         };
     }
 
-    // Interior relief knots at 4, 8 and 12 pixels, in 1/32 units.
+    // The painted middle courses are nearly vertical. A stone can have
+    // an underside in plan while its face is still single-valued in the
+    // game projection. Moving Y and Z together keeps the stencil exact.
+    // Keep all four ports and the two-pixel return clear for joining.
+    internal bool Sculpted=>Key.Family=="outdoorsTileSheet" && Key.Id is
+        447 or 448 or >=491 and <=494 or >=516 and <=519 or 542 or 543;
+
+    static float ReliefDepth(int id,int u,int v)
+    {
+        if(u==0 || u==16 || v==0 || v==16)return 0;
+        // Elliptical masses follow the broad light patches between the
+        // painted fissures. The two exposed end columns are mirror images.
+        float x=id is 491 or 516?16-u:u;
+        float Stone(float cx,float cy,float rx,float ry,float depth)
+        {
+            float dx=(x-cx)/rx,dy=(v-cy)/ry;
+            float t=Math.Max(0,1-dx*dx-dy*dy);
+            return depth*t*t;
+        }
+        float z=id switch {
+            491 or 494=>Stone(5.5f,5.75f,5.5f,5.75f,2.85f)+Stone(10,12.5f,4,3.5f,1.22f),
+            516 or 519=>Stone(9,6,6.5f,6,3.45f)+Stone(3.5f,11,3.5f,5,1.5f),
+            492=>Stone(7.5f,8.75f,7,7,3.15f)+Stone(3.5f,2.5f,3.5f,2.5f,1.15f)+
+                Stone(13,4.75f,3,4.5f,1.65f),
+            447 or 493=>Stone(9,3.5f,7,3.5f,1.65f)+Stone(4.5f,10.5f,4.5f,5.5f,2.2f)+
+                Stone(12,11,4,5,2.05f),
+            448 or 517=>Stone(8,5,6,5,2.35f)+Stone(4,11.5f,4,4.5f,1.95f)+
+                Stone(13,11.5f,3,4.5f,1.5f),
+            518=>Stone(10,3.5f,6,3.5f,1.65f)+Stone(3,10,3,6,2.15f)+Stone(10,11,4.5f,4.5f,1.4f),
+            542=>Stone(10,4,6,4,1.8f),
+            543=>Stone(8,4,7,4,1.6f),
+            _=>0
+        };
+        return MathF.Round(z*32)/32;
+    }
+
+    // Interior relief knots for diagonal turns, in 1/32 units.
     // Trace the broad stones and clefts of the outdoor frames once.
     // Keep the perimeter at zero and limit the change between rows to
     // four units so the steepest panel cannot fold in the game camera.
@@ -233,16 +269,8 @@ internal sealed partial class SpriteTile
             324=>Patch( 1,-1, 1,  3, 1, 0,  2,-1,-2),
             489=>Patch( 0,-1, 2,  0, 3,-1,  0, 2,-2),
             490=>Patch( 0, 1,-1, -1, 3, 1, -2,-1,-1),
-            491=>Patch( 0, 0, 3,  0,-1, 2,  0,-2,-1),
-            492=>Patch( 1,-2, 1,  1, 2,-1,  0, 2,-3),
-            493=>Patch(-1, 1, 1, -2,-1, 0,  2, 1, 1),
-            494=>Patch( 3, 0, 0,  2,-1, 0, -1,-2, 0),
             514=>Patch(-1, 3, 0,  0,-1, 0,  2,-2, 0),
             515=>Patch(-1, 0, 1,  3, 2,-1, -1, 0, 0),
-            516=>Patch( 0, 3, 2, -1, 0,-1, -1, 0,-1),
-            517=>Patch(-1, 3, 0,  1, 0, 0,  2,-2, 0),
-            518=>Patch(-1, 2, 3, -2,-1, 0,  2,-1,-2),
-            519=>Patch( 2, 3, 1,  0, 0,-1, -1, 0,-2),
             _=>0
         };
 

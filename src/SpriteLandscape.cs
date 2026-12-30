@@ -19,16 +19,53 @@ internal sealed partial class SpriteLandscape
             return Asset!.Cell(u,v);
         }
     }
+    // The line joining both top corners is a fixed boundary. On the
+    // uphill side, distance is measured to that segment, not its center.
+    // A tangent-subtracted Gaussian reaches the shelf at zero slope.
     internal readonly record struct Stair(int X,int Top,int Bottom,int Low,int Width=32)
     {
         internal float Rise=>Reconstruction.Game.StairRise(Bottom-Top);
-        internal const int Landing=32;
-        internal float Profile(int y)
+        internal int Reach {get;init;}=48;
+        internal int WestSpan {get;init;}=0;
+        internal int EastSpan {get;init;}=0;
+        internal float Profile(int row)=>Height(X,row);
+        // A partially exposed tread is level across its full sprite,
+        // even if the opening extends well into the neighbouring cell.
+        float Height(int x,int row)=>row>=Top?
+            Low+Rise*Math.Clamp((Bottom-row)/(float)(Bottom-Top),0,1):ApproachHeight(x,row);
+
+        float ApproachHeight(int x,int row)
         {
-            if(y>=Top)return Low+Rise*Math.Clamp((Bottom-y)/(float)(Bottom-Top),0,1);
-            float t=Math.Min(1,(Top-y)/(float)Landing);
-            return Low+Rise+(SpriteTile.Rise-Rise)*t*t*(3-2*t);
+            float high=Low+SpriteTile.Rise;
+            // The exposed tread art continues into both side tiles. It
+            // stays level for six pixels before the lateral blend starts.
+            int span=x<X?WestSpan:EastSpan;
+            float dx=Math.Max(0,Math.Max(X-x,x-X-Width)-6)/(float)Math.Max(1,span-6);
+            float dy=Math.Max(0,Top-row)/(float)Reach;
+            float t=dx*dx+dy*dy;
+            if(t>=1)return high;
+            return high+(Rise-SpriteTile.Rise)*Terrain.StairBowl.Weight(t);
         }
+
+        // Ease the exposed ground back onto the rigid upper rail across
+        // the rear lip. At the side it meets the one-pixel bevel between
+        // the upper rail and the last exposed tread. Both layers evaluate
+        // these same vertices, including the ones on the corner's seam.
+        float Rear(int x,int top,int v)
+        {
+            int side=Math.Max(X-x,x-X-Width);
+            float z=side<=6?Height(x,top+v):ApproachHeight(x,top+v);
+            if(v==0)return z;
+            float t=v/16f,along=t*t*(3-2*t);
+            float across=Math.Clamp((side-1)/(1+6*(1-along)),0,1);
+            return z+(Low+SpriteTile.Rise-z)*along*across*across*(3-2*across);
+        }
+        internal Terrain.BankCell RearCell(int x,int top,int v,int seat)=>new(
+            Rear(x,top,v)-seat,Rear(x+1,top,v)-seat,
+            Rear(x+1,top,v+1)-seat,Rear(x,top,v+1)-seat);
+
+        internal Terrain.BankCell Surface(int x,int row,float seat=0)=>new(
+            Height(x,row)-seat,Height(x+1,row)-seat,Height(x+1,row+1)-seat,Height(x,row+1)-seat);
     }
     internal readonly record struct Use(TerrainSprite Sprite,string Function,int Count);
     // A taper continues its top rail back across the supporting ground.
@@ -227,9 +264,87 @@ internal sealed partial class SpriteLandscape
 
         LockStairSides(stairs);
         if(flexible.Count!=0)GradeFields(flexible,region,stacks,stairs);
+        BuildApproaches(region);
         conflicts=FitContacts(map,owners);
         AssembleLayers(map,owners);
         uses=InventoryCounts(map,region,owners);
+    }
+
+    // Solve the approach on the whole map. Each shoulder can end on a
+    // different row. Only ground in the uphill field can open out past
+    // that turn. An adjacent path across a ridge is never part of the dip.
+    readonly Dictionary<int,Terrain.BankCell[]> approaches=new();
+    internal Terrain.BankCell[]? Approach(int x,int y)=>approaches.GetValueOrDefault(y*Width+x);
+
+    void BuildApproaches(int[] region)
+    {
+        for(int j=0;j<flights.Length;j++)
+        {
+            var run=flights[j];
+            int left=run.X/16,right=(run.X+run.Width)/16,head=run.Top/16;
+            int field=head==0?-1:region[(head-1)*Width+left];
+            int west=head,east=head,westSpan=0,eastSpan=0;
+            foreach(var (i,owner) in stairReturns)
+            {
+                if(owner!=j)continue;
+                int x=i%Width,y=i/Width;
+                if(x<left)
+                {
+                    west=Math.Min(west,y);
+                    westSpan=Math.Max(westSpan,left-x);
+                }
+                else
+                {
+                    east=Math.Min(east,y);
+                    eastSpan=Math.Max(eastSpan,x-right+1);
+                }
+            }
+            // Leave two tiles for the blend beyond the farther corner.
+            // A nearer cross-wall caps the reach of the whole landing.
+            int reach=Math.Max(run.Width+16,run.Top-16*Math.Min(west,east)+32);
+            for(int y=head-1;y>=0 && run.Top-(y+1)*16<reach;y--)
+            {
+                bool blocked=false;
+                for(int x=left;x<right;x++)blocked|=region[y*Width+x]!=field || field<0;
+                if(blocked){reach=run.Top-(y+1)*16;break;}
+            }
+            run=flights[j]=run with {Reach=Math.Max(16,reach),WestSpan=16*westSpan,EastSpan=16*eastSpan};
+
+            var open=new HashSet<int>();
+            var pending=new Queue<int>();
+            void Add(int x,int y)
+            {
+                if((uint)x>=Width || y<0 || y>head || x<left-westSpan || x>=right+eastSpan ||
+                    (y+1)*16<=run.Top-run.Reach)return;
+                int i=y*Width+x;
+                if(x<left && y>=west || x>=right && y>=east)return;
+                if(!(y==head && x>=left && x<right) &&
+                    (field<0 || region[i]!=field || grid[i].Asset!=null || grid[i].Transition!=null ||
+                    grid[i].Z!=run.Low+SpriteTile.Rise || grades.ContainsKey(i)))return;
+                if(open.Add(i))pending.Enqueue(i);
+            }
+            for(int x=left;x<right;x++)Add(x,head);
+            while(pending.TryDequeue(out int i))
+            {
+                int x=i%Width,y=i/Width;
+                Add(x-1,y);Add(x+1,y);Add(x,y-1);Add(x,y+1);
+            }
+            foreach(int i in open)
+            {
+                int x=i%Width*16,y=i/Width*16;
+                int rows=Math.Min(16,run.Top-y);
+                var cells=new Terrain.BankCell[16*rows];
+                bool shaped=false;
+                for(int v=0;v<rows;v++)
+                for(int u=0;u<16;u++)
+                {
+                    var c=run.Surface(x+u,y+v);
+                    cells[v*16+u]=c;
+                    shaped|=c.A!=run.Low+SpriteTile.Rise || c.B!=c.A || c.C!=c.A || c.D!=c.A;
+                }
+                if(shaped)approaches[i]=cells;
+            }
+        }
     }
 
     readonly record struct Flight(int X,int Y,bool Timber,int Rows,int Columns=2,bool Shortcut=false)

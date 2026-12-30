@@ -64,14 +64,15 @@ internal sealed partial class Terrain
             var surface=world.Surface(tx,ty);
             int left=tx*16-area.X,top=ty*16-area.Y;
             bool whole=left>=0 && top>=0 && left+16<=w && top+16<=h && (left&15)==0 && (top&15)==0;
-            bool approach=false;
+            var apron=world.Approach(tx,ty);
+            bool approach=apron!=null;
             SpriteLandscape.Stair? tread=null;
             if(asset==null && whole)
             {
                 foreach(var flight in world.Flights)
                 {
                     if(tx*16<flight.X || tx*16>=flight.X+flight.Width || ty*16>=flight.Bottom ||
-                        ty*16+16<=flight.Top-SpriteLandscape.Stair.Landing)continue;
+                        ty*16+16<=flight.Top)continue;
                     approach=true;
                     if(ty*16>=flight.Top && ty*16+16<=flight.Bottom && surface?.Kind==ReliefKind.Flight)
                         tread=flight;
@@ -102,7 +103,10 @@ internal sealed partial class Terrain
                 }
                 if(asset==null && placement.Transition==null)
                 {
-                    if(grade)
+                    int index=(y-top)*16+x-left;
+                    if(apron!=null && index<apron.Length)
+                        SetHilltopCell(x,y,apron[index],false);
+                    else if(grade)
                     {
                         int u=x-left,row=y+area.Y;
                         SetHilltopCell(x,y,new(landing.Z(u,row),landing.Z(u+1,row),
@@ -117,7 +121,7 @@ internal sealed partial class Terrain
                     ref readonly var part=ref split.At((y-top)*16+x-left);
                     var a=part.Mesh.Cell(x-left,y-top);
                     int level=part.Z;
-                    if(part.Stair)SetIncline(i,level+a.A,level+a.D);
+                    if(part.Stair && a.A==a.B && a.C==a.D)SetIncline(i,level+a.A,level+a.D);
                     else SetHilltopCell(x,y,new(a.A+level,a.B+level,a.C+level,a.D+level),part.Layer.Tile.Barrier);
                     continue;
                 }
@@ -155,18 +159,17 @@ internal sealed partial class Terrain
         foreach(var stairs in world.Flights)
         {
             int left=stairs.X-area.X,top=stairs.Top-area.Y,bottom=stairs.Bottom-area.Y;
-            if(left>=w || left+stairs.Width<=0 || top-SpriteLandscape.Stair.Landing>=h || bottom<=0)continue;
+            if(left>=w || left+stairs.Width<=0 || top>=h || bottom<=0)continue;
             Ramps.Add(new(left,left+stairs.Width,top,bottom,stairs.Low+SpriteTile.Rise,stairs.Low,bottom,bottom)
                 {High=stairs.Low+stairs.Rise});
-            for(int y=Math.Max(0,top-SpriteLandscape.Stair.Landing);y<Math.Min(h,bottom);y++)
+            for(int y=Math.Max(0,top);y<Math.Min(h,bottom);y++)
             {
                 float a=stairs.Profile(y+area.Y),b=stairs.Profile(y+area.Y+1);
                 for(int x=Math.Max(0,left);x<Math.Min(w,left+stairs.Width);x++)
                 {
                     int i=y*w+x;
                     if(world.At((area.X+x)/16,(area.Y+y)/16).Asset!=null || distance[i]!=0 || Bank(i) || Plank(i))continue;
-                    if(y<top)SetHilltopCell(x,y,new(a,a,b,b),false);
-                    else SetIncline(i,a,b);
+                    SetIncline(i,a,b);
                 }
             }
         }
