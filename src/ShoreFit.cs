@@ -16,6 +16,14 @@ internal sealed class ShoreFit
         !overlay && columns==25 && family.Equals("outdoorsTileSheet",StringComparison.OrdinalIgnoreCase) &&
         back is 1229 or 1246 or 1249 or 1273 or 1274 or 1322 or 1323;
 
+    // Open-water marker 125 is transparent. Both diagonal tip variants
+    // are submerged, even beside an elevated bridge or a collision marker.
+    internal static bool SubmergedTip(int upper,int lower,int overlay)=>
+        overlay is -1 or 125 && (upper,lower) is (864,880) or (865,881);
+
+    internal static bool BridgeBank(int board,int backing)=>
+        board is 809 or 884 or 885 && backing is >=1243 and <=1245 or >=1266 and <=1270;
+
     internal static bool PondRock(string family,int id)=>family switch
     {
         "outdoorstilesheet"=>id is >=1243 and <=1245 or >=1266 and <=1270,

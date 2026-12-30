@@ -84,6 +84,22 @@ internal sealed partial class MapBuildings
         if(walls==null)return;
         var layers=new[]{walls,map.GetLayer("Buildings2"),map.GetLayer("Front"),map.GetLayer("AlwaysFront")}
             .OfType<MapLayer>().ToArray();
+        if(siteName is "Forest" or "Mountain" && !festivalMap && map.GetLayer("Front") is { } valleyTop)
+        {
+            for(int y=1;y<walls.LayerHeight;y++)
+            for(int x=0;x<walls.LayerWidth;x++)
+            {
+                if(walls.Tiles[x,y] is not {TileSheet:{SheetWidth:25} atlas,TileIndex:148 or 245 or 268} lower ||
+                    !atlas.ImageSource.EndsWith("outdoorsTileSheet",StringComparison.OrdinalIgnoreCase))continue;
+                int first=lower.TileIndex-25;
+                if(!Matches(valleyTop,atlas,first,x,y-1))continue;
+                var form=first switch {123=>Design.ValleyPlanter,220=>Design.ValleyHay,_=>Design.ValleyCases};
+                int width=form==Design.ValleyHay?2:1;
+                if(width==2 && (!Matches(valleyTop,atlas,221,x+1,y-1) || !Matches(walls,atlas,246,x+1,y)))continue;
+                RegisterPart(new(form,x*16,(y-1)*16,(x+width)*16,(y+1)*16),
+                    layers,atlas,(u,v,id)=>id==first+25*v+u);
+            }
+        }
         if(siteName=="Mountain" && map.GetLayer("Front") is { } facade)
         {
             for(int y=1;y<walls.LayerHeight;y++)
@@ -486,7 +502,7 @@ internal sealed partial class MapBuildings
                 townSheet?TownStreet.Door(x,y,entry.TileIndex):Design.None;
             if(design==Design.None)continue;
             if(parts.TryGetValue((x,y),out var mapped) && mapped.Any(cell=>
-                TownUpgradeArt.Model(cell.Site.Design) && cell.Index==entry.TileIndex &&
+                (TownUpgradeArt.Model(cell.Site.Design) || cell.Site.Design==Design.MapFishShop) && cell.Index==entry.TileIndex &&
                 cell.Sheet==entry.TileSheet.ImageSource))continue;
             var sheet=entry.TileSheet;
             int columns=sheet.SheetWidth;
@@ -1642,10 +1658,12 @@ internal sealed partial class MapBuildings
         for(int x=0;x<walls.LayerWidth;x++)
         {
             if(walls.Tiles[x,y] is not { } tile || tile.TileSheet!=sheet)continue;
-            int rows=tile.TileIndex switch {67=>4,80=>3,173=>1,_=>0};
+            int rows=tile.TileIndex switch {67=>4,48 or 80=>3,173=>1,_=>0};
             if(rows==0 || y+rows>walls.LayerHeight)continue;
-            if(!Enumerable.Range(0,rows).All(row=>Matches(walls,sheet,tile.TileIndex+16*row,x,y+row)))continue;
-            var design=tile.TileIndex switch {67=>Design.MapDungeonLadder,80=>Design.MapDungeonElevator,_=>Design.MapMineHatch};
+            var design=tile.TileIndex switch {67=>Design.MapDungeonLadder,48 or 80=>Design.MapDungeonElevator,_=>Design.MapMineHatch};
+            if(design!=Design.MapMineHatch && !Enumerable.Range(0,rows).All(row=>
+                walls.Tiles[x,y+row] is { } cell && cell.TileSheet==sheet &&
+                DungeonArt.Tile(design,row,cell.TileIndex)))continue;
             RegisterPart(new(design,x*16,y*16,(x+1)*16,(y+rows)*16),layers,sheet,
                 (u,v,index)=>u==0 && (design==Design.MapMineHatch?index==173:DungeonArt.Tile(design,v,index)));
         }
@@ -1726,12 +1744,52 @@ internal sealed partial class MapBuildings
             if(BeachPierArt.Board(Board(x,y-1)) || BeachPierArt.Board(Board(x-1,y)) ||
                 BeachPierArt.Board(Board(x+1,y)))Fit(trim,x,y,1,1);
         }
-        if(Matches(walls,sheet,474,37,33))Fit(Design.MapPierBarrel,37,33,1,1);
-        if(Matches(walls,sheet,370,41,33) && Matches(walls,sheet,320,43,34))
-            Fit(Design.MapPierBench,41,33,3,2);
-        foreach(var (x,y) in new[]{(44,31),(90,35)})
-            if(Matches(walls,sheet,401,x,y+3) && layers.Any(layer=>Matches(layer,sheet,369,x,y)))
-                Fit(Design.MapPierLamp,x,y,1,4);
+        bool Has(int x,int y,int index)=>layers.Any(layer=>Matches(layer,sheet,index,x,y));
+        void Patch(Design design,int x,int y,int width,int height,int first)=>
+            RegisterPart(new(design,x*16,y*16,(x+width)*16,(y+height)*16),layers,sheet,
+                (u,v,index)=>index==first+u+BeachPierArt.Columns*v);
+        bool Foliage(int x,int y)=>layers.Any(layer=>(uint)y<layer.LayerHeight &&
+            layer.Tiles[x,y] is { } t && t.TileSheet==sheet && BeachPierArt.Leaves(t.TileIndex));
+        // Enumerate original stamps, including repetitions away from the pier.
+        // Multi-tile props are anchored by one cell and validated at the other end.
+        foreach(var layer in layers)
+        for(int y=0;y<layer.LayerHeight;y++)
+        for(int x=0;x<layer.LayerWidth;x++)
+        {
+            if(layer.Tiles[x,y] is not { } cell || cell.TileSheet!=sheet)continue;
+            int id=cell.TileIndex;
+            switch(id)
+            {
+                case 358 when Has(x+1,y,359) && Has(x+3,y+8,497):
+                    RegisterPart(new(Design.MapFishShop,(x-1)*16,y*16,(x+9)*16,(y+10)*16),
+                        layers,sheet,BeachPierArt.Shop);break;
+                case 474: Fit(Design.MapPierBarrel,x,y,1,1);break;
+                case 318 when Has(x+2,y,320): Fit(Design.MapPierBench,x,y-1,3,2);break;
+                case 369 when Has(x,y+3,401): Fit(Design.MapPierLamp,x,y,1,4);break;
+                case 330: Patch(Design.CoastCrate,x,y,1,1,id);break;
+                case 283 or 317: Patch(Design.CoastRope,x,y,1,1,id);break;
+                case 519: Patch(Design.CoastPail,x,y,1,1,id);break;
+                case 173 when Has(x+1,y+1,191): Patch(Design.CoastFireRing,x,y,2,2,id);break;
+                case 182 when Has(x+2,y+2,218): Patch(Design.CoastStack,x,y,3,3,id);break;
+                case 119 when Has(x+4,y+2,157): Patch(Design.CoastTimber,x,y,5,3,id);break;
+                case 149 when Has(x+1,y+1,167): Patch(Design.CoastTrunk,x,y,2,2,id);break;
+                case 286 when Has(x,y+1,303): Patch(Design.CoastTotem,x,y,1,2,id);break;
+                case var leaf when BeachPierArt.Leaves(leaf):
+                    // Front and AlwaysFront overlap on the same crown.
+                    // Give all courses the same upright plane and base.
+                    if(Foliage(x,y-1))break;
+                    int end=y+1;
+                    while(Foliage(x,end))end++;
+                    RegisterPart(new(Design.CoastLeaves,x*16,y*16,(x+1)*16,end*16),layers,sheet,
+                        (_,_,index)=>BeachPierArt.Leaves(index));
+                    break;
+                case 137 or 138 or 139 or 140 or 153 or 154 or 155 or 156 or 157:
+                    // Register loose log fragments only outside joined piles.
+                    if(!parts.TryGetValue((x,y),out var pieces) || !pieces.Any(p=>p.Site.Design==Design.CoastTimber))
+                        Patch(Design.CoastDrift,x,y,1,1,id);
+                    break;
+            }
+        }
     }
 
     void Kitchen(GameLocation house)
@@ -1844,7 +1902,7 @@ internal sealed partial class MapBuildings
         bool festival=FestivalArt.Model(site.Design);
         bool swamp=SwampArt.Model(site.Design);
         bool theater=TheaterArt.Model(site.Design);
-        bool authored=TownStreet.Fixture(site.Design) || site.Design is Design.MapFarmStatue or Design.MapFarmStump or Design.MapFarmFlowers or Design.MapTrailBox || MineLobbyArt.Model(site.Design) || SewerArt.Model(site.Design) || BeachPierArt.Model(site.Design) || TunnelArt.Model(site.Design) || SummitArt.Model(site.Design) || DungeonArt.Model(site.Design) || GuildArt.Model(site.Design) || FieldOfficeArt.Model(site.Design) || RailStationArt.Model(site.Design) || MuseumArt.Model(site.Design) || AnimalRoomArt.Model(site.Design) || TradesRoomArt.Model(site.Design) || (GlassRoomArt.Model(site.Design) || HutchHardware.Model(site.Design)) || ScienceRoomArt.Model(site.Design) || MazeArt.Model(site.Design) || site.Design==Design.MapSummitGateRock;
+        bool authored=site.Design==Design.MapFishShop && sitePaint.ContainsKey(site) || TownStreet.Fixture(site.Design) || site.Design is Design.MapFarmStatue or Design.MapFarmStump or Design.MapFarmFlowers or Design.MapTrailBox || MineLobbyArt.Model(site.Design) || SewerArt.Model(site.Design) || BeachPierArt.Model(site.Design) || TunnelArt.Model(site.Design) || SummitArt.Model(site.Design) || DungeonArt.Model(site.Design) || GuildArt.Model(site.Design) || FieldOfficeArt.Model(site.Design) || RailStationArt.Model(site.Design) || MuseumArt.Model(site.Design) || AnimalRoomArt.Model(site.Design) || TradesRoomArt.Model(site.Design) || (GlassRoomArt.Model(site.Design) || HutchHardware.Model(site.Design)) || ScienceRoomArt.Model(site.Design) || MazeArt.Model(site.Design) || site.Design==Design.MapSummitGateRock;
         authored|=FarmKitchen.Model(site.Design) || WizardRoomArt.Boundary(site.Design) || ManorRoomArt.Model(site.Design) ||
             site.Design is Design.MapCarpenterGarage or Design.MapCampTent or Design.MapTrailPost or Design.MapPorchTable or Design.MapRailCart or Design.MapFareMeter;
         bool fixedBounds=authored || site.Design==Design.MapCarpenter || (site.Design is Design.TownPost or Design.TownRight or Design.TownLeft) ||
@@ -2012,7 +2070,8 @@ internal sealed partial class MapBuildings
         // own ink and do not stretch the forge facade onto its first ring.
         if(parts.TryGetValue(point,out var attachments))
             foreach(var part in attachments)
-                if(part.Site.Design is Design.TownBoiler or Design.TownFlowerCluster or Design.TownPlantedBox or Design.TownTrough && Match(part))return part.Site;
+                if((part.Site.Design is Design.TownBoiler or Design.TownFlowerCluster or Design.TownPlantedBox or
+                    Design.TownTrough or Design.MapFishShop || BeachPierArt.Model(part.Site.Design)) && Match(part))return part.Site;
         if(cells.TryGetValue(point,out var cell) && Match(cell))return cell.Site;
         if(details.TryGetValue(point,out cell) && Match(cell))return cell.Site;
         if(parts.TryGetValue(point,out var list))

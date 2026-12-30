@@ -124,9 +124,17 @@ internal sealed record RootFoot(int[] Ends,float X,float Y)
 
 internal static class PlantGeometry
 {
+    // Only classify the visible stem. Autumn foliage has similar colours
+    // to bark and must not be pulled into a narrow central column.
+    internal static bool IsBark(uint pixel)
+    {
+        int r=(int)(pixel&255),g=(int)(pixel>>8&255),b=(int)(pixel>>16&255);
+        return pixel>>24>=128 && r>g+6 && g>=b && r>b+13;
+    }
+
     internal static Structure Stencil(List<Facet> faces,int width,int height,byte[] mask,float minimumHeight=0,
         bool separateShadowParts=false,bool physicalStencil=false,bool tree=false,
-        float relief=1,float floatHeight=0)
+        float relief=1,float floatHeight=0,bool[]? bark=null)
     {
         var roots=tree?RootFoot.Trace(width,height,mask,Math.Min(16,height/3)):null;
         roots?.Seat(faces,height);
@@ -154,7 +162,26 @@ internal static class PlantGeometry
                 // projection towards the tips before RootFoot seats it.
                 top=Min(top,height-y+1-lower);
             }
-            return (top+floatHeight,Min(rear*relief,Max(0,top-.18f))+floatHeight);
+            if(bark!=null && y>=height-38 && y<height && Abs(x-width*.5f)<=9)
+            {
+                int left=Math.Min(x,width-1),right=left,row=y*width;
+                if(bark[row+left])
+                {
+                    while(left>0 && bark[row+left-1])left--;
+                    while(right+1<width && bark[row+right+1])right++;
+                    if(right-left is >=2 and <=15 && left<=width/2+3 && right>=width/2-3)
+                    {
+                        // Curved bark relief follows the painted bend of the stem.
+                        float radius=(right-left+1)*.5f;
+                        float u=(x-left-radius)/radius;
+                        float arc=Sqrt(Max(0,1-u*u));
+                        float weight=Math.Clamp((y-height+38)/10f,0,1);
+                        top+=weight*(height-y-1+arc*Min(4,radius)-top);
+                        rear+=weight*(height-y-1-arc*Min(4,radius)-rear);
+                    }
+                }
+            }
+            return (Max(0,top)+floatHeight,Math.Clamp(rear*relief,0,Max(0,top-.18f))+floatHeight);
         }
     }
 

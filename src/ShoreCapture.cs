@@ -182,7 +182,8 @@ internal sealed partial class Capture
             if(MapTerrain.AuthoredSurface(back) || MapTerrain.AuthoredSurface(top) || top is {TileSheet:{SheetWidth:25} sheet} &&
                 ShoreCatalog.Family(sheet.ImageSource).Equals("outdoorsTileSheet",StringComparison.OrdinalIgnoreCase) &&
                 Terrain.BridgeTile(top.TileIndex))return;
-            int? waterZ=islandFarmLayout && back!=null && ShoreCatalog.Family(back.TileSheet.ImageSource)=="island_tilesheet_1"
+            int? waterZ=locationName=="Beach" && back!=null && BeachPierArt.Sheet(back.TileSheet.ImageSource)
+                ?TidalArt.BeachWater:islandFarmLayout && back!=null && ShoreCatalog.Family(back.TileSheet.ImageSource)=="island_tilesheet_1"
                 ?TidalArt.BeachWater:null;
             Read(tx,ty,new(Water:!caldera,CalderaLava:caldera,WaterZ:waterZ),false);
         }
@@ -270,11 +271,20 @@ internal sealed partial class Capture
             bool spillway=world.Fall is {Compact:false,Wide:false} && x is >=93 and <=96 && y is 0 or 1 or 5;
             // The tip of a submerged pair has no dry neighbour of its
             // own. Its stone colours must not seed another island.
-            bool submergedTip=edges==0 && above==null && y>0 &&
-                back is {TileSheet:{SheetWidth:16} shoal,TileIndex:880} &&
-                floor.Tiles[x,y-1] is { TileIndex:864 } start && start.TileSheet==shoal &&
-                ShoreCatalog.Family(shoal.ImageSource).Equals("outdoorsTileSheet2",StringComparison.OrdinalIgnoreCase);
-            bool openRiver=submergedTip || submerged || spillway ||
+            bool submergedTip=y>0 && back is {TileSheet:{SheetWidth:16} shoal} &&
+                floor.Tiles[x,y-1] is { } start && start.TileSheet==shoal &&
+                ShoreCatalog.Family(shoal.ImageSource).Equals("outdoorsTileSheet2",StringComparison.OrdinalIgnoreCase) &&
+                ShoreFit.SubmergedTip(start.TileIndex,back.TileIndex,above==null?-1:MapTerrain.Stone(above));
+            bool seaFloor=back is {TileSheet:{SheetWidth:17} coastSheet,TileIndex:131} &&
+                BeachPierArt.Sheet(coastSheet.ImageSource);
+            if(seaFloor && inside)
+            {
+                var texture=read(Game1.content.Load<Texture2D>(back!.TileSheet.ImageSource));
+                if((texture.Shore??texture.Art) is { } stone && texture.Height>=128)
+                    (world.BedStone??=new(w,h)).Stamp(tx*16,ty*16,j=>
+                        stone[(112+j/16)*texture.Width+192+j%16].PackedValue);
+            }
+            bool openRiver=seaFloor || submergedTip || submerged || spillway ||
                 back!=null && ShoreFit.OpenBed(ShoreCatalog.Family(back.TileSheet.ImageSource),
                     back.TileSheet.SheetWidth,back.TileIndex,above!=null) || terrainSprites.Layout==TerrainLayout.Town && edges==0 &&
                 back is {TileSheet:{SheetWidth:25} riverSheet,TileIndex:>=1227 and <=1324} &&
@@ -447,7 +457,8 @@ internal sealed partial class Capture
                 for(int j=0;j<256;j++)
                     if(cap[j]!=ShoreFit.Contact.Water)ink[j]=cap[j];
             }
-            if(cell.Deck is { } board && ink!=null)
+            if(cell.Deck is { } board && ink!=null &&
+                !(cell.Rock is {Family:"outdoorstilesheet"} bank && ShoreFit.BridgeBank(board.Id,bank.Id)))
             {
                 // Leave the liquid plane under the board silhouette.
                 // Surrounding stone remains exposed through its margins.
@@ -474,7 +485,7 @@ internal sealed partial class Capture
                 }
             }
             bool sand=world.BeachTide && cell.Level==TidalArt.BeachWater &&
-                cell.Art?.Family=="island_tilesheet_1";
+                cell.Art?.Family is "island_tilesheet_1" or "beach";
             bool approach=cell.Cap is {Family:"town",Id:940 or 949};
             fit.Add(x,y,new(cell.OpenSea?0:cell.Edges,cell.Level,ink,sand,
                 approach?cell.Timber|Dry.S:cell.Timber,approach));

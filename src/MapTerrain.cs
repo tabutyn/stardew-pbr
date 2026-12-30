@@ -395,6 +395,11 @@ internal static class MapTerrain
                 material==Kind.Water || desert && material==null &&
                 (floor!=null && DesertPond.Tile(floor.TileSheet.ImageSource,floor.TileIndex) ||
                  top!=null && DesertPond.Tile(top.TileSheet.ImageSource,top.TileIndex));
+            if(beach && material==null && !AuthoredSurface(floor) && !AuthoredSurface(top))
+            {
+                if(BeachPierArt.DryBridge(BeachBack(x,y),top?.TileIndex??-1))water=false;
+                if(BeachBack(x,y)==131)water=true;
+            }
             // 884 and 885 are planks on the first outdoor sheet and
             // diagonal bank sprites on the second. Match the sheet too.
             bool meadowBridge=meadowWest && water && !AuthoredSurface(floor) && !AuthoredSurface(top) &&
@@ -564,6 +569,7 @@ internal static class MapTerrain
                 }
             }
             int? waterZ=Height("StardewPBR.WaterZ");
+            if(beach && water && waterZ==null && BeachBack(x,y)>=0)waterZ=TidalArt.BeachWater;
             if(beachFarm && water && waterZ==null && floor!=null &&
                 ShoreCatalog.Family(floor.TileSheet.ImageSource)=="island_tilesheet_1")waterZ=TidalArt.BeachWater;
             int northBank=water && !deck && surfaceZ==null && y>0 && !location.isWaterTile(x,y-1) &&

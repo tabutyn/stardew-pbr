@@ -78,6 +78,8 @@ internal static class PlacedShape
         if(r-l<2 || b-t<2)return null;
         if(capsule || planter || DisplayArt.Sloth(design) || NativeUtilityFixtures.Model(design) || CurioFigures.Model(design) || design is Design.CrabPot or Design.Bonfire){l=t=0;r=width;b=height;}
         int w=r-l,h=b-t;
+        // The bowl's placement tile includes empty space behind its rim.
+        if(design==Design.DecorativeBowl)depth=Math.Clamp(h/2,2,Math.Max(2,w));
         if(design==Design.BigChest && h>27)design=Design.Chest;
         var sprite=new Sprite(kind,l,t,w,h,kind==Kind.Furniture?height:b,depth,design,Turn:turn);
         var proxy=Proxy.Build(new[]{sprite})[0];
@@ -94,7 +96,7 @@ internal static class PlacedShape
         }
         var mesh=SpriteSkin.FitReviewSolid(design,template,mask) ?? Builder.FitLeafRuns(sprite,mask,art) ?? Builder.FitMeasuredFurniture(sprite,template,mask,art) ??
             SpriteSkin.Shape(template,mask,false,
-            preserveSolid:kind!=Kind.Furniture || design==Design.FurnitureTable || Builder.TableModel(design),
+            preserveSolid:kind!=Kind.Furniture || design is Design.FurnitureTable or Design.DecorativeBowl || Builder.TableModel(design),
             forwardPaint:IrrigationArt.BaseModel(design)?template.ForwardDepth:0,minimumHeight:Builder.CraftableContactMinimum(design),
             measuredContacts:Builder.AuthoredCraftablePaint(design) || IrrigationArt.BaseModel(design) || design==Design.BigChest);
         return new(art,proxy with {Mesh=mesh},foliage:planter);

@@ -488,10 +488,14 @@ internal sealed class Scene
         if(p.Art.Design==Design.IslandSuspension && Terrain.SuspensionAt(p.Art.X,(int)p.Front) is { } grade)
             return grade.Foundation;
         int x=p.Art.X+p.Art.Width/2,y=(int)p.Front;
-        if(BeachPierArt.MarineSupport(p.Art.Design) || p.Art.Design==Design.CrabPot)
+        if(BeachPierArt.MarineSupport(p.Art.Design) || p.Art.Design is Design.CrabPot or Design.CoastStack)
         {
             int row=p.Art.Design==Design.CrabPot?p.Art.Y+7:y-1;
             int u=Math.Clamp(x,0,W-1),v=Math.Clamp(row,0,H-1);
+            // Planks follow the walk, independently of tide height.
+            if(BeachPierArt.MarineSupport(p.Art.Design))
+                return (Terrain.Tile(u,v).SurfaceZ??0)-(p.Art.Design is Design.MapPierLeft or Design.MapPierRight
+                    ?BeachPierArt.SideRise:BeachPierArt.FrontRise);
             if(Terrain.Tile(u,v).Water)return Terrain.WaterLevel(u,v);
         }
         // MapGeometry supplies the foundation for each shelf and rock

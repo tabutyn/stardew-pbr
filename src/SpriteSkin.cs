@@ -570,6 +570,16 @@ internal static class SpriteSkin
                 continue;
             }
             var key=(template,Convert.ToBase64String(mask));
+            if((fishShop && sprite.Width==160 || BeachPierArt.Fixture(sprite.Design) &&
+                sprite.Design!=Design.CoastStack || sprite.Design is Design.MapPierBench or Design.MapPierLamp or
+                    Design.MapPierBarrel or Design.MapBeachCabin) && ink>0)
+            {
+                if(!cache.TryGetValue(key,out var native))
+                    cache[key]=native=Shape(template,mask,fishShop,.35f,measuredContacts:true,
+                        stenciledShadowGaps:true,compactRuns:true);
+                proxies[id]=proxy with {Mesh=native,Depth=native.RearDepth};
+                continue;
+            }
             if(!cache.TryGetValue(key,out var skin))
             {
                 cache[key]=skin=FitReviewSolid(sprite.Design,template,mask) ?? Builder.FitMeasuredFurniture(sprite,template,mask) ?? Shape(template,mask,street || sprite.Kind==Kind.Transport || cabin || theater || swamp || festival || upgrade || woodland || fishShop || ranch,

@@ -102,7 +102,7 @@ internal static class WildTreeGeometry
         return PlantGeometry.Stencil(faces,width,height,mask,separateShadowParts:true,tree:true);
     }
 
-    internal static Structure Build(WildTreeProfile profile,int width,int height,int left,int foot,byte[] mask,bool detached=false)
+    internal static Structure Build(WildTreeProfile profile,int width,int height,int left,int foot,byte[] mask,bool detached=false,bool[]? bark=null)
     {
         if(profile.Form is WildTreeForm.YoungMushroom or WildTreeForm.YoungLeaves)
             return Young(profile,width,height,mask);
@@ -126,7 +126,7 @@ internal static class WildTreeGeometry
         }
         if(profile.Mirror)PlantGeometry.Mirror(faces,Width-2*left);
         return PlantGeometry.Stencil(faces,width,height,mask,minimumHeight:detached ? .25f : 0,
-            tree:true,separateShadowParts:true,physicalStencil:detached || Array.IndexOf(mask,(byte)0)>=0);
+            tree:true,separateShadowParts:true,bark:bark,physicalStencil:detached || Array.IndexOf(mask,(byte)0)>=0);
 
         void Shoot(float x,float y,float z,float size,float tipX,float tipY,float tipZ,float tipSize)=>
             PlantGeometry.Stem(faces,Point(x,y,z),Point(tipX,tipY,tipZ),size,tipSize);

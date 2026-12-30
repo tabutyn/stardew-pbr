@@ -25,6 +25,29 @@ internal static class BeachPierChecks
             pile.Column(8,4)>4 && pile.Column(1,4)>4 && pile.Column(7,0)==0,
             "a bench leaves space underneath and the piling sits below the thin fascia");
 
+        var west=Builder.Make(Design.MapPierLeft,16,16,14);
+        var east=Builder.Make(Design.MapPierRight,16,16,14);
+        check(west.Column(9,10)==BeachPierArt.SideRise && east.Column(6,10)==BeachPierArt.SideRise &&
+            pile.WorldFaces.Any(f=>f.A.Z<=-20) && west.Column(2,10)==0,
+            "the staggered board ends reach the deck and the pile continues underwater");
+        check(BeachPierArt.Shop(2,5,444) && !BeachPierArt.Shop(9,9,519) &&
+            !BeachPierArt.Shop(2,5,330) && BeachPierArt.Shop(1,0,358),
+            "fish shop stamp keeps roof trim and excludes the bucket and open crate");
+        check(BeachPierArt.DryBridge(336,260) && BeachPierArt.DryBridge(336,209) &&
+            !BeachPierArt.DryBridge(336,125) && ShoreFit.SandGrade(0)==0 &&
+            ShoreFit.SandGrade(4)==.5f && ShoreFit.SandGrade(8)==1,
+            "the sand grades to sea level without flooding the bridge approaches");
+        check(ShoreFit.SubmergedTip(865,881,125) && !ShoreFit.SubmergedTip(865,881,809) &&
+            ShoreFit.BridgeBank(809,1244) && !ShoreFit.BridgeBank(809,125),
+            "the mountain rock tip stays on the bed and bridge planks preserve the bank below");
+        var crown=Builder.Make(Design.CoastLeaves,16,48,7);
+        check(crown.Column(7,3)==42 && BeachPierArt.Leaves(64) && !BeachPierArt.Leaves(149),
+            "a three-course crown has one vertical face independent of the trunk");
+        var rim=Builder.Make(Design.DecorativeBowl,16,16,8);
+        var parcel=Builder.Make(Design.StarterParcel,16,32,11);
+        check(rim.Column(8,4)<rim.Column(1,4) && parcel.Column(8,5)>0 && parcel.Column(8,5)==parcel.Column(2,5),
+            "the bowl has a recessed center and the starter parcel has a flat lid");
+
         const int width=48,height=32;
         var profile=new SpriteProfiles(width,height);
         for(int y=0;y<16;y++)

@@ -164,6 +164,7 @@
     <Compile Include="../src/MineShaftMouth.cs" />
     <Compile Include="../src/DungeonArt.cs" />
     <Compile Include="../src/VolcanoArt.cs" />
+    <Compile Include="../src/CaveCourses.cs" />
     <Compile Include="../src/DungeonSlope.cs" />
     <Compile Include="../src/SewerArt.cs" />
     <Compile Include="../src/GuildArt.cs" />

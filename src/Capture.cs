@@ -502,6 +502,10 @@ internal sealed partial class Capture
                 anchors.Add(new(texture,bounds.Center.X/4-Area.X,y,y+c.yJumpOffset/4,Profile:profile,
                     Slime:c is StardewValley.Monsters.GreenSlime or StardewValley.Monsters.BigSlime));
             }
+            // The actors of a scripted scene may be temporary copies
+            // absent from the ordinary location character collection.
+            if(Game1.CurrentEvent?.actors is { } actors)
+                foreach(var actor in actors)Add(actor);
             foreach(var npc in location.characters)Add(npc);
             foreach(var animal in location.animals.Values)Add(animal);
             anchors.AddRange(calderaAnchors);
@@ -1086,6 +1090,8 @@ internal sealed partial class Capture
         furniture=new(farm,region,Pixels,wallpaper,detached?.Furniture);
         profiles=new(w,h);
         if(dungeonWalls && fixedCave)ReadCaveEntry(farm,cliffPath,Pixels);
+        if(mapBuildings.MineLobby || dungeonWalls && !bugLair && !compactCave && !volcano)
+            ReadCaveCourses(farm,Pixels);
         spans=farm is StardewValley.Locations.IslandNorth island
             ?island.suspensionBridges.Select(b=>b.bridgeBounds).Where(b=>b.Width==384 && b.Height==64)
                 .Select(b=>new SuspensionSpan(b.X/4-region.X,b.Y/4-region.Y,b.Width/4,b.Height/4)).ToArray()
@@ -1097,7 +1103,7 @@ internal sealed partial class Capture
         tileData=MapTerrain.ReadSprites(farm,w,h,region.X/16,region.Y/16,warn,out fixedTerraces,mapBuildings.Gorge,terrainSprites);
         TidalArt.Read(world,terrainSprites,tileData,(w+15)/16,region.X/16,region.Y/16,
             islandFarmLayout,locationName=="IslandSouthEast",shoreReview);
-        world.BeachTide=(islandFarmLayout || shoreReview) && tileData.Any(t=>t.WaterZ==TidalArt.BeachWater);
+        world.BeachTide=(islandFarmLayout || shoreReview || locationName=="Beach") && tileData.Any(t=>t.WaterZ==TidalArt.BeachWater);
         if(tileData.Any(t=>t.Water))bed=new WaterSurface.Bed[w*h];
         if(reviewChannel)reviewBank=ReadReviewBank(farm,Pixels);
         else if(tileData.Any(t=>t.NorthBank!=0))ReadShoreToes(farm,Pixels);
@@ -1204,6 +1210,36 @@ internal sealed partial class Capture
             }
             world.ShoreToes[i]=toes;
         }
+    }
+
+    // Read the complete Buildings stack on the game thread. The solver
+    // retains just its floor sockets, independent of viewport and lighting.
+    void ReadCaveCourses(GameLocation location,Func<Texture2D,Atlas> read)
+    {
+        if(location.Map.GetLayer("Buildings") is not { } walls)return;
+        var stamps=new Dictionary<(string,int),CaveCourses.Stamp>();
+        world.CaveCourses=new(walls.LayerWidth,walls.LayerHeight,(x,y)=>{
+            if(walls.Tiles[x,y] is not { } placed)return null;
+            var tile=placed is xTile.Tiles.AnimatedTile animated && animated.TileFrames.Length>0
+                ?animated.TileFrames[0]:placed;
+            int id=tile.TileIndex;
+            string sheet=tile.TileSheet.ImageSource;
+            if(tile.TileSheet.SheetWidth!=16 || id<0 || !DungeonArt.TerrainSheet(sheet))return null;
+            if(stamps.TryGetValue((sheet,id),out var stamp))return stamp;
+            if(read(Game1.content.Load<Texture2D>(sheet)) is not {Art:{ } ink,Width:256} atlas ||
+                id/16*16+16>atlas.Height)return null;
+            var foot=new byte[16];
+            var darkness=DungeonArt.Backdrop(sheet);
+            for(int u=0;u<16;u++)
+            for(int v=15;v>=0;v--)
+            {
+                var art=ink[(id/16*16+v)*256+id%16*16+u];
+                if(art.A<128 || DungeonArt.Matte(darkness,art.R,art.G,art.B))continue;
+                foot[u]=(byte)(v+1);
+                break;
+            }
+            return stamps[(sheet,id)]=new(sheet,id,foot);
+        });
     }
 
     // The two compact entry rooms fit within a small native map. Read

@@ -164,7 +164,9 @@ internal sealed partial class Builder
     {
         // The arch is cut in a vertical plane. The same arc reaches all
         // the way to the back of the firebox, independent of camera depth.
-        Box(6,26,7,16,37,73);
+        // A full-height straight flue starts at the top of the ledge.
+        // Leave just the projecting lip in front of the masonry.
+        Box(6,26,1.5f,16,44,73);
         Box(0,32,0,16,37,44);
         Box(0,32,2,16,0,4);
         Box(0,6,1,16,4,37);

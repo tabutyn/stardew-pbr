@@ -22,7 +22,7 @@ internal sealed class TreeMotion
         paint=Art(W,H,crown,profile.Mirror,out var mask);
         paint.WildTree=profile;
         // Build the moving pieces only on first use for this atlas frame.
-        moving=new(()=>WildTreeGeometry.Build(profile,W,H,0,0,mask,detached:true));
+        moving=new(()=>WildTreeGeometry.Build(profile,W,H,0,0,mask,detached:true,bark:Bark(paint)));
         // The two native layers overlap by several rows. Stencil their
         // union once at rest so an internal seam cannot cast a shadow.
         var joined=(uint[])crown.Clone();
@@ -33,7 +33,7 @@ internal sealed class TreeMotion
         }
         var whole=Art(W,H,joined,profile.Mirror,out var silhouette);
         whole.WildTree=profile;
-        standing=Body(whole,WildTreeGeometry.Build(profile,W,H,0,0,silhouette,detached:true));
+        standing=Body(whole,WildTreeGeometry.Build(profile,W,H,0,0,silhouette,detached:true,bark:Bark(whole)));
         var foot=Art(16,32,stump,profile.Mirror,out var cut);
         // The standing lower frame is bark. A cut disk here would
         // sit directly under the upper stem and receive a circular
@@ -59,6 +59,15 @@ internal sealed class TreeMotion
             mask[y*width+x]=1;
         }
         return art;
+    }
+
+    static bool[] Bark(Cutout art)
+    {
+        var bark=new bool[W*H];
+        for(int y=H/2;y<H;y++)
+        for(int x=0;x<W;x++)
+            bark[y*W+x]=PlantGeometry.IsBark(art.Pixel(x,y));
+        return bark;
     }
 
     static PropShape Body(Cutout art,Structure mesh)=>new(art,

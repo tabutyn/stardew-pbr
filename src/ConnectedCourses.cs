@@ -109,7 +109,13 @@ internal sealed partial class SpriteLandscape
             bool infill=tile.Key is {Family:"outdoorsTileSheet2",Id:96 or 98} && At(s.X,s.Foot-2).Asset?.Row==1;
             bool restart=At(s.X,s.Head).Asset?.Key is {Family:"outdoorsTileSheet",Id:470}
                 && At(s.X,s.Head+1).Asset?.Row==0;
-            if(!infill && !restart && (s.Drop==SpriteTile.Rise || west==null && east==null))continue;
+            // Some diagonal returns omit a middle stone. The remaining
+            // courses repeat row 2 (e.g. 468,518,346,371). Normalize the
+            // whole face between its landings instead of letting it climb
+            // back up on the second copy of the middle row.
+            bool skipped=s.Foot-s.Head==4 && At(s.X,s.Head).Asset?.Row==0 &&
+                At(s.X,s.Head+1).Asset?.Row==2 && At(s.X,s.Head+2).Asset?.Row==2 && tile.Toe;
+            if(!skipped && !infill && !restart && (s.Drop==SpriteTile.Rise || west==null && east==null))continue;
             int Rail(FaceSpan? neighbour)
             {
                 if(neighbour is not { } p)return s.Lip;

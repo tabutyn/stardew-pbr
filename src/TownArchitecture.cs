@@ -354,7 +354,7 @@ internal sealed partial class Builder
     void MapBeachCabin()
     {
         Box(3,77,1,57,0,5);
-        TaperedGable(2,4,4,(0,44,32),(38,51,61),(42,51,61),(80,44,31));
+        Gable(2,57,4,2,0,61,4,(0,25),(39,56),(41,56),(80,25));
     }
 
     // A roof can run deeper at the ridge than at the corners. The side
