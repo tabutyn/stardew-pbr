@@ -1,10 +1,10 @@
 # Cliff and base coverage
 
-Press **L** from a mapped location to visit its temporary Cliffs copy near your current tile. From Object Review, **L** opens the full tour. **[** and **]** change areas in walking view or model preview. **J** and **Shift+J** step through formations on the current map, and **F10** returns to your entry point. The copy keeps the real tile coordinates and neighboring terrain, with no live characters, pickups, gameplay warps or actions. The copy and the live map load the same saved terrain guides.
+Choose **X → Scenes → By topic → Cliffs** for a formation, or find the same view **By place**. Use **[** and **]** for adjacent stops. Choose **Return to starting spot** to go back. Live places keep their characters and interactions. Alternate maps and cutaways use the yard with their native terrain guides and tile coordinates.
 
 ## Finding a frame
 
-Search [coverage.json](coverage.json) under `nativeReview.springGuide` for a review ID, such as `cliff:outdoorsTileSheet:371`. Each group lists a map and the name of a nearby stop. [CliffVisits.json](../../src/CliffVisits.json) gives the stop order and coordinates. The queue sorts pages by review priority. Notes stay attached to the clicked location and approvals use the frame revision in [sprite-inventory.json](../../sprite-inventory.json).
+Search [coverage.json](coverage.json) under `nativeReview.springGuide` for a review ID, such as `cliff:outdoorsTileSheet:371`. Each group lists a map and the name of a nearby stop. [CliffVisits.json](../../src/CliffVisits.json) gives the stop order and coordinates. Next review sorts destinations by review priority while the topic list stays in map order. Notes stay attached to the clicked location and approvals use the frame revision in [sprite-inventory.json](../../sprite-inventory.json).
 
 The 135 stops span 39 original layouts. Two additional pages freeze the alternate wave frame in Beach Farm and Island West. Two cutaways expose nine completely covered frames. Forest stops at Buildings to expose the stones behind the falls and foreground. Beach Farm stops at Back2 to show the concealed ends of its rock courses. These alternate views have separate note locations. The review queue uses these native arrangements for all cliff pages. The compact stair and cliff layouts are used by the automated geometry tests.
 

@@ -84,7 +84,7 @@ For comparison tests, the renderer also accepts a 4×4 square grid with the same
 
 ### Terrain editor
 
-Choose **X → Scenes → Edit terrain here**. The editor opens centered on your farmer in the normal game view. **Shift+left-drag** pans independently while the live farmer marker moves across the map. The wheel zooms, **Home** centers on the farmer and resets zoom, and **H** returns to orbit. **V** switches between Height Map and the terrain art with foreground trees, foliage and debris hidden. Your guide lines remain gold for crests, cyan for bases and pink for side and back edges.
+Choose **X → Scenes → Edit terrain here**. The editor opens centered on your farmer in the normal game view. **Shift+left-drag** pans independently while the live farmer marker moves across the map. The wheel zooms, **Home** centers on the farmer and resets zoom, and **X → Scenes → Close elevation editor** returns to orbit. **V** switches between Height Map and the terrain art with foreground trees, foliage and debris hidden. Your guide lines remain gold for crests, cyan for bases and pink for side and back edges.
 
 **M Sprites** toggles the map sprites over Height Map. Ground is gray, bases are cyan, walls and edges are purple, and crests are yellow. Hover to see the tile ID, sheet, layer and elevation. Turn sprites off for plain elevation shading from black (lowest) to white (highest).
 
@@ -204,9 +204,9 @@ On the standard farm, the outdoor tiles identify the shelf behind the northern r
 
 Left-drag a roof to inspect its shape. Scroll to zoom, Shift-drag to pan, and choose **Scenes → Reset camera** to reset the orbit.
 
-Press **0** to inspect world-space normals from either view. Red encodes X, green encodes negative Y and blue encodes height direction Z. Horizontal ground is periwinkle and a vertical surface facing down the map is dark purple. The colours stay tied to the world when you rotate.
+Choose **Graphics → Normal** to inspect world-space normals from either view. Red encodes X, green encodes negative Y and blue encodes height direction Z. Horizontal ground is periwinkle and a vertical surface facing down the map is dark purple. The colours stay tied to the world when you rotate.
 
-To check the detail in the object reviewer, start in RGB inside the Cabin. Move the light across the back wall and floorboards. Press **Q** for the unlit artwork, then **C** for **Normal**. In orbit, **0** jumps to Normal and **9** returns to RGB. Compare the seams in the boards with the stonework outside and the red siding on the Big Barn. The mod derives these grooves from nearby pixels in the same sprite. They change how light falls across the surface. The solid mesh still determines cursor contact and cast shadows. Unpainted sides stay smooth.
+To check the detail in the object reviewer, start in RGB inside the Cabin. Move the light across the back wall and floorboards. Press **Q** for the unlit artwork, then select **Normal** in Graphics. Select **RGB** to return to lighting. Compare the seams in the boards with the stonework outside and the red siding on the Big Barn. The mod derives these grooves from nearby pixels in the same sprite. They change how light falls across the surface. The solid mesh still determines cursor contact and cast shadows. Unpainted sides stay smooth.
 
 On the outdoor tilesheet, dirt is the local ground level. Light grass rises two source pixels above it and dark grass rises four. A narrow bevel follows the painted borders, including grass laid over another tile. The same borders stay in place through season and lighting changes. Rotate the preview near a path to check the transitions.
 
@@ -238,7 +238,7 @@ Building shapes follow roof ridges, porches and wall corners measured in the nat
 
 Look down the right side of the barn to check the two low stacks. From a side view the well ridge should line up with the center of the stone ring. In the lit view the mill casts from a flat stone base with clipped corners. Completed buildings with a recognized PBR model use the generated caster during live lighting. Turning off live lighting restores the game’s contact shadows.
 
-Placeables include arched chests, tapered drums, inclined solar panels and irregular decorations measured at eight heights. The common scene assembles terrain patches once per captured landscape, shares indexed physical meshes between placements and attaches moving sprites to their posed models. In orbit, **M** shows the untextured physical caster. The native art pass retains the painted silhouettes. Custom artwork can still require a first-use fit.
+Placeables include arched chests, tapered drums, inclined solar panels and irregular decorations measured at eight heights. The common scene assembles terrain patches once per captured landscape, shares indexed physical meshes between placements and attaches moving sprites to their posed models. In orbit, **Graphics → Untextured mesh** shows the physical caster. The native art pass retains the painted silhouettes. Custom artwork can still require a first-use fit.
 
 In outdoor PBR views the sun casts shadows from each model’s triangles. At 6 AM and seasonal dusk, a vertical object on level ground casts a shadow four times its physical height. The morning sun lights building fronts through noon, casting shadows mostly toward the top of the screen. In the afternoon the sun moves behind the buildings and shadows turn toward the camera. Raised grass and sand both receive these shadows. The long evening shadows hold their direction as the direct light fades to dim, cool ambient light. Torches and the cursor lamp stay active. Look at a loose stone with the cursor well away from it at sunrise and again in the afternoon. The shadow changes sides and disappears when the stone is picked up. Cloud cover softens the contrast. Interiors use local lights.
 

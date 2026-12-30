@@ -2,7 +2,7 @@
 
 [The inventory](inventory.json) records the base game’s stationary water sources, overlays and shoreline candidates. It contains frame numbers and placements. It ships no game textures or maps.
 
-Start with the [water review checklist](REVIEW.md). In Object Review, **Shift+L** opens the map tour.
+Start with the [water review checklist](REVIEW.md). Use **X → Scenes → By topic → Water** for the map tour.
 
 ## Rebuild
 
@@ -35,7 +35,7 @@ The Mac scan of 1.6.15 found 259 base layouts and 116 textures. It checked 614,1
 
 The fitted bank, exposed water and floor have separate roles. The floor continues beneath a plank. The surface remains available for reflections, wake displacement and picking. Molten pools and the Sewer retain their dedicated treatment. The bed uses stationary map swatches where available and a neutral sediment material on unmapped sheets. A scene caches the projected floor for the native view. Orbit and the light meshes use the same triangles. The elevation overlay measures the submerged terrain using the same triangle split.
 
-Run the Release test suite for corner, margin, deck, flat-center, material, lighting and camera checks. In Object Review inspect the river in front of the yard, then press **Shift+K** while walking to visit the south pond on the Standard Farm copy. Left-drag to orbit. **U** cycles normal, transparent and hidden water. **M** toggles the mesh. **Q** keeps the original comparison. **H** opens the terrain editor and **V** switches to the normalized height map.
+Run the Release test suite for corner, margin, deck, flat-center, material, lighting and camera checks. Inspect the river in front of the developer yard, then choose **X → Scenes → By place → Farm → South pond**. Left-drag to orbit. In **Graphics**, select **Orbit water** to cycle between normal, transparent and hidden water. Choose **Untextured mesh** for the geometry. **Q** compares the original artwork. Choose **Edit terrain here** in Scenes and use **V** for the height map.
 
 ## Swimming and light
 
