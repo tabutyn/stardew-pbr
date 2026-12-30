@@ -11025,5 +11025,24 @@
     "Resolution": "Town stone steps end five pixels into 998 and 999. The cobbles are flat at street height, including the strips exposed under the cliff walls. Checked both staircases in gameplay and Terrain Review.",
     "ResolutionCommit": "9b7b7486d1aa7f20f96a9e96b02f39d45c64b3a7",
     "ResolvedUtc": "2026-12-30T02:17:13.977748Z"
+  },
+  {
+    "Id": "95c0a8cfa0eb4dcca92590d4c4adee9b",
+    "Save": "330393898",
+    "Map": "Town",
+    "X": 396.46616,
+    "Y": 707.43066,
+    "Z": 54,
+    "Text": "this cliff here is the extent of the elevation change associated with the stair tops",
+    "GroundSprite": {
+      "Number": 438,
+      "Sheet": "Maps\\fall_outdoorsTileSheet",
+      "Layer": "Front"
+    },
+    "UpdatedUtc": "2026-12-30T02:32:36.1274862Z",
+    "Resolved": true,
+    "Resolution": "The lower path now reaches the far turn at 438. The grass stays level above a sharp drop along the whole back edge, and the outside slope joins the corner without a hole. Checked both Town landings in orbit.",
+    "ResolutionCommit": "9c8372201e9f637f2706d4b225a5367d4215d454",
+    "ResolvedUtc": "2026-12-30T02:47:53.939743Z"
   }
 ]
