@@ -20,7 +20,7 @@ internal static class PinSurvey
         return string.Join(" ",layers);
     }
 
-    internal static void Run(string file,SortedDictionary<string,xTile.Map> maps,SortedDictionary<string,Sheet> sheets)
+    internal static void Run(string file,SortedDictionary<string,xTile.Map> maps,SortedDictionary<string,Sheet> sheets,string[] revisions)
     {
         using var doc=JsonDocument.Parse(File.ReadAllBytes(file));
         var pins=new List<object>();
@@ -28,7 +28,13 @@ internal static class PinSurvey
         var frames=new SortedDictionary<string,SortedDictionary<string,List<string>>>(StringComparer.Ordinal);
         foreach(var pin in doc.RootElement.EnumerateArray())
         {
-            if(pin.TryGetProperty("Resolved",out var closed) && closed.GetBoolean())continue;
+            if(revisions.Length==0)
+            {
+                if(pin.TryGetProperty("Resolved",out var closed) && closed.GetBoolean())continue;
+            }
+            else if(!pin.TryGetProperty("ResolutionCommit",out var revision) ||
+                !revisions.Any(r=>r.Length>=7 && revision.GetString()?.StartsWith(r,StringComparison.OrdinalIgnoreCase)==true))
+                continue;
             var id=pin.GetProperty("Id").GetString()!;
             var name=pin.GetProperty("Map").GetString()!;
             string? asset=name==Yard+TownStreet.Page?"Maps/Town":
@@ -54,6 +60,11 @@ internal static class PinSurvey
             if(!contexts.TryGetValue(key,out var sites))contexts.Add(key,sites=new());
             sites.Add($"{asset} {layer.Id} {x},{y}");
         }
-        Console.WriteLine(JsonSerializer.Serialize(new{pins,unknown,frames,assemblies=Assemblies.Check(maps,sheets),geometry=Replay.Check(maps,sheets,frames.Values.SelectMany(f=>f.Values).SelectMany(c=>c).ToHashSet())},new JsonSerializerOptions{WriteIndented=true}));
+        if(revisions.Length!=0 && pins.Count+unknown.Count==0)
+            throw new InvalidDataException("No notes match the requested resolution commits");
+        var selected=frames.Values.SelectMany(f=>f.Values).SelectMany(c=>c).ToHashSet();
+        var report=new{pins,unknown,frames,assemblies=Assemblies.Check(maps,sheets),
+            geometry=Replay.Check(maps,sheets,selected)};
+        Console.WriteLine(JsonSerializer.Serialize(report,new JsonSerializerOptions{WriteIndented=true}));
     }
 }

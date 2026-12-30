@@ -83,7 +83,13 @@ internal sealed class ShoreFit
         return result;
     }
 
-    internal readonly record struct Stamp(Dry Edges,int Level,Contact[]? Ink,bool Sand=false);
+    internal readonly record struct Stamp(Dry Edges,int Level,Contact[]? Ink,bool Sand=false,Dry Timber=0)
+    {
+        // An end board only supports the width of the adjacent bank.
+        // Its transparent half must meet the water right up to the seam.
+        internal bool Supports(Dry edge,int u,int v)=>(Edges&edge)!=0 ||
+            (Timber&edge)!=0 && Ink!=null && Ink[Math.Clamp(v,0,15)*16+Math.Clamp(u,0,15)]!=Contact.Water;
+    }
     // Measured from the painted foam, including diagonals and adjoining
     // tiles. The same smooth grade dies out on either side of the swash.
     static readonly (int X,int Y,float Span)[] nearShore=(
@@ -167,9 +173,9 @@ internal sealed class ShoreFit
                 int dx=u>>4,dy=v>>4;
                 return tiles.TryGetValue((x+dx,y+dy),out var other)
                     ?other.Ink?[(v&15)*16+(u&15)]==Contact.Water
-                    :(tile.Edges&((dx,dy) switch {
+                    :!tile.Supports((dx,dy) switch {
                         (-1,-1)=>Dry.NW,(1,-1)=>Dry.NE,(-1,1)=>Dry.SW,(1,1)=>Dry.SE,
-                        (0,-1)=>Dry.N,(0,1)=>Dry.S,(-1,0)=>Dry.W,_=>Dry.E}))==0;
+                        (0,-1)=>Dry.N,(0,1)=>Dry.S,(-1,0)=>Dry.W,_=>Dry.E},u,v);
             }
         }
         if(pond)FitPondFaces();
@@ -184,7 +190,7 @@ internal sealed class ShoreFit
             var prev=heights.GetValueOrDefault((x,y-1));
             for(int u=0;u<16;u++)
             {
-                float min=prev!=null?prev[240+u]-1:(tile.Edges&Dry.N)!=0?-.5f:tile.Level;
+                float min=prev!=null?prev[240+u]-1:tile.Supports(Dry.N,u,0)?-.5f:tile.Level;
                 for(int i=u;i<256;i+=16)
                 {
                     if(tile.Ink?[i]!=Contact.Water)z[i]=Math.Max(z[i],min);
@@ -196,10 +202,10 @@ internal sealed class ShoreFit
         {
             var z=heights[(x,y)];
             var next=heights.GetValueOrDefault((x,y+1));
-            bool north=(tile.Edges&Dry.N)!=0 && !heights.ContainsKey((x,y-1));
             for(int u=0;u<16;u++)
             {
-                float cap=next!=null?next[u]+1:(tile.Edges&Dry.S)!=0?0:tile.Level+.5f;
+                bool north=tile.Supports(Dry.N,u,0) && !heights.ContainsKey((x,y-1));
+                float cap=next!=null?next[u]+1:tile.Supports(Dry.S,u,15)?0:tile.Level+.5f;
                 for(int i=240+u;i>=0;i-=16)
                 {
                     z[i]=Math.Min(z[i],cap);
@@ -229,7 +235,7 @@ internal sealed class ShoreFit
             {
                 if(index.TryGetValue((x+(u>>4),y+(v>>4)),out int offset))
                     return offset+(v&15)*16+(u&15);
-                return (tile.Edges&edge)!=0?land:-1;
+                return tile.Supports(edge,u,v)?land:-1;
             }
             for(int i=0;i<256;i++)
             {
@@ -291,7 +297,7 @@ internal sealed class ShoreFit
                     (-1,-1)=>Dry.NW,(1,-1)=>Dry.NE,(-1,1)=>Dry.SW,(1,1)=>Dry.SE,
                     (-1,0)=>Dry.W,(1,0)=>Dry.E,(0,-1)=>Dry.N,_=>Dry.S
                 };
-                if((tile.Edges&edge)!=0)return 0;
+                if(tile.Supports(edge,u,v))return 0;
                 water=true;
             }
             return water?tile.Level:sum/count;

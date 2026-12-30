@@ -6,11 +6,19 @@ static class Assemblies
 {
     internal static IEnumerable<object> Check(SortedDictionary<string,xTile.Map> maps,SortedDictionary<string,Sheet> sheets)
     {
-        int carts=0,meters=0,stems=0,crowns=0;
+        int carts=0,meters=0,stems=0,crowns=0,beds=0,landings=0;
         var unmatched=new List<string>();
         foreach(var (asset,map) in maps)
         {
             var front=map.GetLayer("Front");
+            var walls=map.GetLayer("Buildings");
+            int Wall(int x,int y)
+            {
+                if(walls==null || (uint)x>=walls.LayerWidth || (uint)y>=walls.LayerHeight ||
+                    walls.Tiles[x,y] is not {TileSheet:{SheetWidth:25} s} tile ||
+                    !s.ImageSource.EndsWith("_outdoorsTileSheet",StringComparison.OrdinalIgnoreCase))return -1;
+                return tile is xTile.Tiles.AnimatedTile a?a.TileFrames[0].TileIndex:tile.TileIndex;
+            }
             foreach(var l in map.Layers)
             for(int y=0;y<l.LayerHeight;y++)
             for(int x=0;x<l.LayerWidth;x++)
@@ -18,6 +26,14 @@ static class Assemblies
                 if(l.Tiles[x,y] is not {TileSheet:{SheetWidth:25} sheet} t ||
                     !sheet.ImageSource.EndsWith("_outdoorsTileSheet",StringComparison.OrdinalIgnoreCase))continue;
                 int id=t.TileIndex;
+                if(l.Id=="Back" && walls!=null && x<walls.LayerWidth && y<walls.LayerHeight && walls.Tiles[x,y]==null)
+                {
+                    if(id is 1246 or 1322 && ShoreFit.OpenBed(ShoreCatalog.Family(sheet.ImageSource),25,id,false))beds++;
+                    bool approach=Terrain.PathLanding(id,x,y,Wall);
+                    if(approach)landings++;
+                    if(asset=="Maps/Forest" && (x,y) is (38,83) or (41,78) && !approach)
+                        throw new InvalidDataException($"Unseated Forest plank approach {x},{y}");
+                }
                 if(l.Id=="Buildings" && id is 958 or 1057)
                 {
                     if(front==null || y==0 || x>=front.LayerWidth || y>front.LayerHeight ||
@@ -32,11 +48,23 @@ static class Assemblies
                 }
             }
         }
-        yield return new{carts,meters,stems,crowns,unmatched};
+        yield return new{carts,meters,stems,crowns,beds,landings,unmatched};
         foreach(string season in new[]{"spring","summer","fall","winter"})
         {
             var sheet=sheets[$"Maps/{season}_outdoorsTileSheet"];
             uint Pixel(int x,int y)=>BitConverter.ToUInt32(sheet.Bytes,4*(y*sheet.Width+x));
+            var lip=new ShoreFit.Contact[256];
+            var ground=ShoreFit.GroundPalette(Pixel);
+            for(int j=0;j<256;j++)
+                lip[j]=ShoreFit.Classify("outdoorstilesheet",Pixel(237%25*16+j%16,237/25*16+j/16),ground);
+            var bend=new ShoreFit();
+            bend.Add(0,0,new(Dry.W,Terrain.DefaultWater,lip,Timber:Dry.S));
+            bend.Solve(pond:true);
+            var bank=bend.Mesh(0,0);
+            float bankZ=bank.Height(2,13),channelZ=bank.Height(12,15);
+            if(!(bankZ>Terrain.DefaultWater && bankZ<=0) || channelZ!=Terrain.DefaultWater)
+                throw new InvalidDataException($"{season} timber end {bankZ}, {channelZ}");
+            yield return new{season,bankZ,channelZ};
             foreach(var (design,first) in new[]{(Design.MapRailCart,933),(Design.MapFareMeter,1032)})
             {
                 int ink=0,covered=0;
@@ -55,6 +83,8 @@ static class Assemblies
                     {
                         if(mask[i]!=0)covered++;else spill++;
                     }
+                if(ink==0 || covered!=ink || spill!=0)
+                    throw new InvalidDataException($"{season} {design}: {covered}/{ink}, {spill} outside");
                 yield return new{season,model=design.ToString(),ink,covered,spill};
             }
             foreach(int column in new[]{6,16,0})
@@ -87,6 +117,8 @@ static class Assemblies
                 var tips=new List<string>();
                 foreach(var (x,y) in column switch{16=>new[]{(58,89),(37,90),(47,96)},6=>new[]{(44,103)},_=>new[]{(74,91)}})
                     tips.Add($"{x},{y} "+(mesh.Hit(x,y,out var z,out _)?z.ToString("F2"):"clear"));
+                if(errors!=0 || !ink.Any(p=>p))
+                    throw new InvalidDataException($"{season} tree {column}: {errors} stencil errors");
                 yield return new{season,column,errors,tips};
             }
         }

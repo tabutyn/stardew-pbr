@@ -475,7 +475,7 @@ internal sealed partial class SpriteTile
             290=>"011111220",
             296=>"001222210",
             467=>"023333220",
-            468=>"012233332",
+            468=>"012211110",
             446=>"022323210",
             469 or 445 or 466=>"023333210",
             _=>default
@@ -540,7 +540,13 @@ internal sealed partial class SpriteTile
             516 or 519=>Stone(9,6,6.5f,6,3.45f)+Stone(3.5f,11,3.5f,5,1.5f),
             492=>Stone(7.5f,8.75f,7,7,3.15f)+Stone(3.5f,2.5f,3.5f,2.5f,1.15f)+
                 Stone(13,4.75f,3,4.5f,1.65f),
-            447 or 493=>Stone(9,3.5f,7,3.5f,1.65f)+Stone(4.5f,10.5f,4.5f,5.5f,2.2f)+
+            // The moss tuft has a central fan and three hanging
+            // blades. All belong to the rock surface and cast from
+            // the same vertices as the two exposed lower boulders.
+            447=>Stone(4,12,5,5,2.30f)+Stone(12,12,5,5,2.30f)+
+                Stone(8,5,6,5,2.1f)+Stone(5.5f,7,1.75f,4,1.25f)+
+                Stone(8,6,1.25f,3,.75f)+Stone(11,7,1.75f,4,1.35f),
+            493=>Stone(9,3.5f,7,3.5f,1.65f)+Stone(4.5f,10.5f,4.5f,5.5f,2.2f)+
                 Stone(12,11,4,5,2.05f),
             448 or 517=>Stone(8,5,6,5,2.35f)+Stone(4,11.5f,4,4.5f,1.95f)+
                 Stone(13,11.5f,3,4.5f,1.5f),

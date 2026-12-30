@@ -8,7 +8,7 @@ internal sealed partial class Capture
 {
     readonly record struct ShoreArt(Atlas Source,int Columns,int Id,string Family);
     readonly record struct Coast(Dry Edges,int Level,ShoreArt? Art,ShoreArt? Cap,ShoreArt? Rock,bool OpenSea,
-        ShoreArt? Deck=null,ShoreArt? Pad=null);
+        ShoreArt? Deck=null,ShoreArt? Pad=null,Dry Timber=0);
     readonly Dictionary<int,Coast> coast=new();
     readonly Dictionary<(int X,int Y),Coast> coastBorder=new();
     Atlas? shoreGround;
@@ -310,9 +310,10 @@ internal sealed partial class Capture
             // There is no downstream receiver beyond the map. A final
             // painted lip must not bend down towards imaginary water.
             if(y+1==floor.LayerHeight && sprite!=null && !openSea)edges|=Dry.S;
+            Dry shoulder=0;
             if(!openSea && sprite is {Family:"outdoorstilesheet"} && edges!=0 && deck==null)
-                edges|=Terrain.TimberShoulder(x,y,(a,b)=>MapTerrain.Stone(MapTerrain.FirstFrame(Upper(a,b))));
-            var stamp=new Coast(edges,level,sprite,cap,submergedTip?null:rock,openSea,deck,pad);
+                shoulder=Terrain.TimberShoulder(x,y,(a,b)=>MapTerrain.Stone(MapTerrain.FirstFrame(Upper(a,b))));
+            var stamp=new Coast(edges,level,sprite,cap,submergedTip?null:rock,openSea,deck,pad,shoulder);
             if(inside)coast[ty*columns+tx]=stamp;
             else coastBorder[(tx,ty)]=stamp;
         }
@@ -361,7 +362,10 @@ internal sealed partial class Capture
         var fit=new ShoreFit();
         // Keep the inexpensive neighbour-only path on unknown sheets.
         bool nativeRock=coast.Values.Any(cell=>cell.Rock.HasValue);
-        bool pond=(Standard || TownBanks) && nativeRock;
+        // River bends with a plank mouth use the same joined rock
+        // solve as pond corners, including crops with only a painted lip.
+        bool pond=(Standard || TownBanks) && nativeRock ||
+            terrainSprites.Layout==TerrainLayout.Forest && coast.Values.Any(c=>c.Art?.Family=="outdoorstilesheet" || c.Rock.HasValue);
         bool native=shoreReview || nativeRock || coast.Values.Concat(coastBorder.Values)
             .Any(cell=>cell.Art.HasValue || cell.OpenSea || cell.Pad.HasValue);
         var fallback=new Dictionary<(Dry,int),ShoreTile>();
@@ -471,7 +475,7 @@ internal sealed partial class Capture
             }
             bool sand=world.BeachTide && cell.Level==TidalArt.BeachWater &&
                 cell.Art?.Family=="island_tilesheet_1";
-            fit.Add(x,y,new(cell.OpenSea?0:cell.Edges,cell.Level,ink,sand));
+            fit.Add(x,y,new(cell.OpenSea?0:cell.Edges,cell.Level,ink,sand,cell.Timber));
         }
         fit.Solve(shoreReview,pond);
         var sea=new Dictionary<int,ShoreTile>();

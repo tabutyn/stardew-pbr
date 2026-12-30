@@ -12,6 +12,30 @@ internal sealed partial class SpriteLandscape
         internal int Lip=>Head*16+Math.Min(4,Spare/2);
     }
 
+    // A turning rock such as 393 ordinarily continues the diagonal
+    // from its neighbour. Under a curtain the three rows instead form
+    // a vertical pier. Use the same foot socket as the wet base below.
+    void FitCascadeFlanks(TerrainSpriteMap map)
+    {
+        for(int y=0;y+3<Height;y++)
+        for(int x=0;x<Width;x++)
+        {
+            int i=y*Width+x;
+            if(grid[i].Asset?.Key.Id is not (446 or 468) ||
+               !RiverFall.RockStack(map.Wall(x,y),map.Wall(x,y+1),map.Wall(x,y+2),
+                   map.Tile(x,y,"Front","Waterfalls")) ||
+               grid[i+3*Width].Asset?.Key is not {Family:"outdoorsTileSheet2",Id:498})continue;
+            var foot=grid[i+3*Width];
+            float bottom=foot.Cell(8,0).A;
+            for(int row=0;row<3;row++)
+            {
+                int k=i+row*Width;
+                grid[k]=grid[k] with {Seat=foot.Seat,Level=foot.Level,Infill=foot.Infill,
+                    FittedFace=SpriteTile.CascadePier(row,bottom),Joined=true};
+            }
+        }
+    }
+
     internal int JoinedColumns {get;private set;}
 
     void JoinCourses(List<(int X,int Start,int End,int Courses)> stacks)
@@ -268,6 +292,9 @@ internal sealed partial class SpriteTile
         }
         return SurfacePiece(H);
     }
+
+    internal static Piece CascadePier(int row,float foot)=>
+        SurfacePiece((_,v)=>Math.Min(Rise,foot+48-row*16-v));
 
     static Piece SurfacePiece(Func<int,int,float> H)
     {

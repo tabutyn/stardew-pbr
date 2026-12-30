@@ -233,6 +233,15 @@ internal static class MapTerrain
             return Stone(tile is xTile.Tiles.AnimatedTile animated && animated.TileFrames.Length>0?
                 animated.TileFrames[0]:tile);
         }
+        bool WetStack(int x,int y)
+        {
+            if(FirstFrame(Cell(front,x,y)) is not {TileSheet:{SheetWidth:36} sheet} flow ||
+               !ShoreCatalog.Family(sheet.ImageSource).Equals("Waterfalls",StringComparison.OrdinalIgnoreCase))return false;
+            int row=(flow.TileIndex-180)/36;
+            if(row is <0 or >2)return false;
+            int top=y-row;
+            return RiverFall.RockStack(FirstStone(x,top),FirstStone(x,top+1),FirstStone(x,top+2),flow.TileIndex-row*36);
+        }
         bool islandCavern=islandNorth && IslandCavern.Native(IslandSand,
             (x,y)=>IslandEastTile(buildings,x,y),(x,y)=>IslandEastTile(always,x,y));
         bool islandShore=islandCavern && IslandNortheast.Native(IslandSand,(x,y)=>IslandEastTile(buildings,x,y));
@@ -371,8 +380,8 @@ internal static class MapTerrain
             // solid upper courses. Its wet Back tiles must not cut a
             // channel through those rock sprites.
             bool fallFace=forest && sprites?.Layout==TerrainLayout.Forest &&
-                (FirstStone(x,y)==295 || FirstStone(x,y)==320 && FirstStone(x,y-1)==295) &&
-                Cell(front,x,FirstStone(x,y)==295?y:y-1) is { } flow && flow.TileSheet.ImageSource.Contains("Waterfalls",StringComparison.OrdinalIgnoreCase) &&
+                (WetStack(x,y) || (FirstStone(x,y)==295 || FirstStone(x,y)==320 && FirstStone(x,y-1)==295) &&
+                Cell(front,x,FirstStone(x,y)==295?y:y-1) is { } flow && flow.TileSheet.ImageSource.Contains("Waterfalls",StringComparison.OrdinalIgnoreCase)) &&
                 !AuthoredSurface(floor) && !AuthoredSurface(top);
             bool water=beachPier || townDeck || sewerChannel ||
                 !coveredRanchFoot && !abutment && !fallFace && !molten && !calderaLava && location.isWaterTile(x,y) ||

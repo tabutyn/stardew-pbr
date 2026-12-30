@@ -51,13 +51,39 @@ static class Replay
                             art!=null && u+16<=art.Width && v+16<=art.Height?Pixel:null);
                     }
                 }
-                var g=b.Finish().Landscape!;
+                var g=b.Finish().Landscape??throw new InvalidDataException(name+" missing landscape");
                 int samples=0,structures=0;
+                int piers=0;
+                for(int y=0;y+3<h;y++)
+                for(int x=0;x<w;x++)
+                {
+                    var face=g.At(x,y);
+                    if(!face.Joined || face.Asset?.Key.Id is not (446 or 468) ||
+                        g.At(x,y+3).Asset?.Key is not {Family:"outdoorsTileSheet2",Id:498})continue;
+                    piers++;
+                    for(int u=0;u<16;u++)
+                    for(int j=0;j<3;j++)
+                    {
+                        var above=g.At(x,y+j);
+                        var below=g.At(x,y+j+1);
+                        var a=above.Cell(u,15);
+                        var btm=below.Cell(u,0);
+                        if(a.D+above.Mount!=btm.A+below.Mount || a.C+above.Mount!=btm.B+below.Mount)
+                            throw new InvalidDataException($"{name} {season} cascade {x},{y} row {j} column {u}");
+                    }
+                }
+                if(layout==TerrainLayout.Forest && piers<2)
+                    throw new InvalidDataException($"{name} {season} missing paired waterfall supports");
                 var details=new List<string>();
                 foreach(var (x,y) in cells)
                 {
                     var p=g.At(x,y);
-                    if(p.Asset==null){if(season=="spring" && g.Approach(x,y) is {Length:256} a)details.Add($"{x},{y} shelf {p.Z} {a[144].A}");continue;}
+                    if(p.Asset==null)
+                    {
+                        if(season=="spring" && g.Approach(x,y) is {Length:256} a)
+                            details.Add($"{x},{y} shelf {p.Z} {a[144].A}");
+                        continue;
+                    }
                     structures++;
                     float lo=float.MaxValue,hi=float.MinValue;
                     for(int j=0;j<256;j++)
@@ -71,7 +97,7 @@ static class Replay
                     }
                     if(season=="spring")details.Add($"{x},{y} {p.Asset.Key.Id} {p.Mount:F1} [{lo:F1},{hi:F1}] "+string.Join(" ",new[]{(-1,0),(1,0),(0,-1),(0,1)}.Select(d=>g.At(x+d.Item1,y+d.Item2)).Select(a=>$"{a.Asset?.Key.Id}@{a.Mount:F1}")));
                 }
-                yield return new{name,season,tiles=cells.Length,structures,samples,details};
+                yield return new{name,season,tiles=cells.Length,structures,samples,piers,details};
             }
         }
     }

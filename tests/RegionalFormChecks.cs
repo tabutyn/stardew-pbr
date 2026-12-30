@@ -7,6 +7,29 @@ internal static class RegionalFormChecks
 
     internal static void Run(Action<bool,string> check)
     {
+        int Exit(int x,int y)=>(x,y) switch {(0,-1)=>212,(1,-1)=>259,(2,-1)=>884,(2,-2)=>859,_=>-1};
+        check(Terrain.PathLanding(226,0,0,Exit) && !Terrain.PathLanding(1246,0,0,Exit) &&
+            !Terrain.PathLanding(226,0,0,(x,y)=>x==1?-1:Exit(x,y)),
+            "a diagonal plank approach needs the complete flared bank and a dry floor");
+        var shore=new ShoreFit();
+        var ink=new ShoreFit.Contact[256];
+        for(int j=0;j<256;j++)if(j%16<7)ink[j]=ShoreFit.Contact.Bank;
+        shore.Add(0,0,new(Dry.W,-8,ink,Timber:Dry.S));
+        shore.Solve(pond:true);
+        var bend=shore.Mesh(0,0);
+        check(bend.Height(3,15)>-4 && bend.Height(12,15)==-8 &&
+            bend.Panels.All(panel=>panel.D.Y>=panel.A.Y && panel.C.Y>=panel.B.Y),
+            "the timber socket seats its stone and leaves an open level channel at the other end");
+        var crest=SpriteTile.Get(new("outdoorsTileSheet",468));
+        check(crest.Cell(10,1).D<54 && crest.Cell(10,0).A==54,
+            "a one-row grass lip exposes the first boulder on the right of the 468 crest");
+        check(SpriteTile.ReliefDepth(447,11,7)>SpriteTile.ReliefDepth(493,11,7)+1 &&
+            SpriteTile.ReliefDepth(447,4,12)>2 && SpriteTile.ReliefDepth(447,12,12)>2 &&
+            SpriteTile.ReliefDepth(447,16,8)==0,
+            "hanging grass and two exposed stones cast inside the 447 rock sockets");
+        check(RiverFall.RockStack(446,492,517,180) && RiverFall.RockStack(468,393,418,185) &&
+            !RiverFall.RockStack(468,393,418,180) && !RiverFall.RockStack(446,492,518,180),
+            "only matching waterfall strips own the wet-backed flanks");
         var porch=Build(Design.MapCarpenter,160,192);
         check(porch.Hit(82,188,out float sill,out _) && sill>=1 &&
             porch.Hit(104,167,out var jamb,out _) && jamb>sill+8,

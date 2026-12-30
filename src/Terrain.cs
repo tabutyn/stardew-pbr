@@ -79,6 +79,13 @@ internal sealed partial class Terrain
     internal static bool PathLanding(int back,int x,int y,Func<int,int,int> wall)
     {
         if(back<0 || back>=720)return false;
+        // At a flared exit the 212/259 bank turns a second tile
+        // away from the last board. Seat only its dry path, leaving
+        // the bank, the board cutouts and the river at their own levels.
+        for(int side=-1;side<=1;side+=2)
+            if(wall(x,y-1)==212 && wall(x+side,y-1)==259 &&
+               wall(x+2*side,y-1) is 884 or 885 &&
+               wall(x+2*side,y-2) is 859 or 860)return true;
         for(int d=-1;d<=1;d++)
         {
             if(wall(x+1,y+d)==779 && wall(x+2,y+d) is 780 or 781 ||
