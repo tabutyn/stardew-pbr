@@ -33,16 +33,16 @@ internal sealed partial class TerrainSpriteMap
             // Back2 shadow paint, decorations, water and placed objects
             // keep their own existing paths. They are not solid terrain.
             if(n.Sprite.Layer!="Back" && (!tile.Barrier || structure==null))continue;
-            yield return new(n.Sprite,tile,n.Ink);
+            yield return new(n.Sprite,tile,n.Ink,n.Profile);
         }
     }
 }
 
 // Source colour and fine relief always come from the same frame. A missing
 // texture is different from a transparent pixel in a captured texture.
-internal readonly record struct SpriteLayer(TerrainSprite Source,SpriteTile Tile,uint[]? Ink)
+internal readonly record struct SpriteLayer(TerrainSprite Source,SpriteTile Tile,uint[]? Ink,uint[]? Profile=null)
 {
-    internal bool Solid(int index)=>Ink==null || Ink[index]>>24>=128;
+    internal bool Solid(int index)=>(Profile??Ink) is not { } mask || mask[index]>>24>=128;
     internal uint Color(int index)=>Ink?[index]??0;
     // The rear lip paints turf on both horizontal surfaces. Stone
     // belongs to the vertical cut between them.
@@ -147,7 +147,7 @@ internal sealed partial class SpriteLandscape
             var stack=map.TerrainStack(x,y,structures[i]).ToArray();
             sources[i]=stack[0];
             bool rim=stairReturns.TryGetValue(i,out int flightIndex);
-            if(!rim && (stack.Length<2 || stack[0].Ink==null || stack[0].Ink!.All(c=>c>>24>=128)))continue;
+            if(!rim && (stack.Length<2 || (stack[0].Profile??stack[0].Ink) is not { } mask || mask.All(c=>c>>24>=128)))continue;
 
             var owners=new int[256];
             Array.Fill(owners,-1);
@@ -174,7 +174,22 @@ internal sealed partial class SpriteLandscape
                     if(owners[pixel]>=0 || !last && !layer.Solid(pixel))continue;
                     owners[pixel]=parts.Count;
                     int u=pixel%16,v=pixel/16;
-                    if(placement.FittedFace!=null)
+                    if(placement.Asset.Key is {Family:"outdoorsTileSheet",Id:441 or 444} end &&
+                        stair is { } steps && (rim || againstStep))
+                    {
+                        // Seat the entire end on the tread. If the mask
+                        // narrows by a texel halfway down, do not extrude
+                        // a second wall along the edge of that texel.
+                        float Height(int col,int row)
+                        {
+                            int inset=end.Id==441?col:16-col;
+                            float floor=steps.Profile(y*16+row);
+                            float weight=SpriteTile.EndWeight(inset);
+                            return floor+(steps.Shelf-floor)*weight-seat;
+                        }
+                        samples[pixel]=new(Height(u,v),Height(u+1,v),Height(u+1,v+1),Height(u,v+1));
+                    }
+                    else if(placement.FittedFace!=null)
                     {
                         var c=placement.Cell(u,v);
                         float dz=placement.Mount-seat-(layer.Tile.Barrier?placement.Infill:0);
@@ -204,14 +219,6 @@ internal sealed partial class SpriteLandscape
                     else if(layer.Tile.Barrier)
                     {
                         var cell=primary?placement.Cell(u,v):layer.Tile.Cell(u,v);
-                        // Where a tread is actually painted under the cap
-                        // the return continues the two-column upper rail.
-                        // An open rock end keeps its full cut-out instead.
-                        if(primary && (rim || againstStep) && layer.Tile.Key is {Family:"outdoorsTileSheet",Id:441 or 444} key)
-                        {
-                            float Rail(int col)=>SpriteTile.Rise*Math.Min(1,(key.Id==441?col:16-col)*.5f);
-                            cell=new(Rail(u),Rail(u+1),Rail(u+1),Rail(u));
-                        }
                         // The apron under a cheek can be a tread even
                         // when a fringe of stone still paints this texel.
                         if(stair is { } side && (rim || primary && againstStep))

@@ -6,7 +6,11 @@ internal sealed record LiveScene(Lighting Renderer,LightWindow First)
 {
     public static LiveScene Prepare(Frame frame,View view,Sky sky,float seconds,bool fishing,Cutout[] actors)
     {
-        var renderer=new Lighting(new Scene(frame));
+        return PrepareField(new Lighting(new Scene(frame)),view,sky,seconds,fishing,actors);
+    }
+
+    internal static LiveScene PrepareField(Lighting renderer,View view,Sky sky,float seconds,bool fishing,Cutout[] actors)
+    {
         var window=new LightWindow(view.Width,view.Height)
             { View=view,Sky=sky,Seconds=seconds,Fishing=fishing,Actors=actors };
         if(view.CursorLight)
@@ -123,6 +127,30 @@ internal sealed class SceneSwap
             catch when(first.IsCompleted){ }
         }
     }
+    // A completed worker can be many camera steps behind. Keep the
+    // current renderer, actor bindings and lens until the new field is
+    // usable. A cut beyond the captured map needs a fresh capture.
+    internal bool Cover(int width,int height,int x,int y,int w,int h,DisplayMode mode,
+        Func<MapWindow,View> current)
+    {
+        if(next is not {IsCompleted:true} task)return false;
+        var live=task.GetAwaiter().GetResult();
+        var first=live.First;
+        var area=live.Renderer.Scene.Frame.Area;
+        bool Covers(View v)=>SceneExposure.Covers(v,area,width,height,x,y,w,h);
+        if(first.View.Mode==mode && Covers(first.View))return true;
+        var view=current(area);
+        if(!Covers(view))
+        {
+            next=null;
+            return false;
+        }
+        // Reuse the unpublished scene. No game reads on the worker.
+        next=Task.Run(()=>LiveScene.PrepareField(live.Renderer,view,first.Sky!.Value,
+            first.Seconds,first.Fishing,first.Actors));
+        return false;
+    }
+
     public bool Present(Action<Frame>? bind=null)
     {
         if(next is not {IsCompleted:true} task)return false;

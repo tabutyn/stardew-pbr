@@ -338,6 +338,7 @@
     <Compile Include="../src/CliffBoundary.cs" />
     <Compile Include="../src/RockSockets.cs" />
     <Compile Include="../src/SpriteLandscape.cs" />
+    <Compile Include="../src/ConnectedCourses.cs" />
     <Compile Include="../src/StairLanding.cs" />
     <Compile Include="../src/StairTreads.cs" />
     <Compile Include="../src/TrailReturns.cs" />

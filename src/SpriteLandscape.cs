@@ -7,6 +7,7 @@ internal sealed partial class SpriteLandscape
     internal readonly record struct Placement(SpriteTile? Asset,int Level)
     {
         internal int Seat {get;init;}=0;
+        internal bool Joined {get;init;}=false;
         internal int Z=>Level*SpriteTile.Rise+Seat;
         // A clipped course can stack in either direction from the known
         // landing. Preserve the fractional socket shift in both Y and Z.
@@ -354,7 +355,9 @@ internal sealed partial class SpriteLandscape
         BuildApproaches(region);
         JoinOpenShelves(region,stacks);
         JoinGradedSides();
-        conflicts=FitContacts(map,owners);
+        FitContacts(map,owners);
+        JoinCourses(stacks);
+        conflicts=MeasureContacts(map,owners);
         // A side flush with the initial field can be exposed by a
         // connecting shelf. Re-seat its two rails on the final vertices.
         foreach(var (i,tile,source) in buried)

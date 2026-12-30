@@ -83,7 +83,8 @@ internal sealed partial class Terrain
         {
             if(wall(x+1,y+d)==779 && wall(x+2,y+d) is 780 or 781 ||
                wall(x-1,y+d)==782 && wall(x-2,y+d) is 780 or 781 ||
-               wall(x+d,y+1)==809 && wall(x+d,y+2) is 834 or 859 or 860 ||
+               wall(x+d,y+1)==809 && (wall(x+d,y+2) is 834 or 859 or 860 ||
+                   wall(x+d,y+2) is 910 or 885 && wall(x+d,y+3) is 859 or 860 && wall(x+d,y+4) is 884 or 885) ||
                wall(x+d,y-1) is 884 or 885 && wall(x+d,y-2) is 834 or 859 or 860)return true;
         }
         return false;
@@ -585,7 +586,7 @@ internal sealed partial class Terrain
             ProjectLandscape(f,Landscape!);
             FitPortal(f);
             deckLevels=planks.Values.Distinct().ToArray();
-            FitShoreSeams(f.World.ForestBluffs);
+            FitShoreSeams();
             FinishFloor(f);
             return;
         }
@@ -997,7 +998,7 @@ internal sealed partial class Terrain
                 next.returnDetail=returnDetail.ToDictionary(p=>p.Key,p=>(BankCell[])p.Value.Clone());
                 next.MatchReturnEdges();
             }
-            next.FitShoreSeams(frame.World.ForestBluffs);
+            next.FitShoreSeams();
             next.FitFarmEdges(frame);
             next.FitGroundTiers(frame);
             next.FitCliffGrass(frame);

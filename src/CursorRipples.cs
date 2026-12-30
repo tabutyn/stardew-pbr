@@ -130,7 +130,14 @@ internal sealed class CursorRipples
 
         internal Field WithImpact(Scene scene,double seconds)
         {
-            if(scene.Frame.World.Fall is not { } fall || !fall.Impact(scene,out var west,out var east))return this;
+            var result=this;
+            for(var fall=scene.Frame.World.Fall;fall!=null;fall=fall.Next)
+                if(fall.Impact(scene,out var west,out var east))result=result.ImpactLine(west,east,seconds);
+            return result;
+        }
+
+        Field ImpactLine(Vector3 west,Vector3 east,double seconds)
+        {
             const double period=.425;
             int count=Drops?.Length??0;
             var combined=new Drop[count+4];

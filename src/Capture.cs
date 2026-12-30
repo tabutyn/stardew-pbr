@@ -2850,6 +2850,7 @@ internal sealed partial class Capture
 
     internal Frame Finish(ElevationEdits? edits=null)
     {
+        if(world.Fall is {Wide:true} drops)drops.Seat(region,terrainSprites.Landscape,world.InlandWater);
         FitCliffs();
         FitCoast(edits);
         if(reviewBank is { } bank)world.ReviewBasin=FitReviewBank(bank.Width,bank.Source);
@@ -2973,7 +2974,7 @@ internal sealed partial class Capture
             var tile=tiles[cell];
             if(kinds[owner[i]] is Kind.Ground or Kind.Water or Kind.Paving or Kind.Ridge)
             {
-                bool falling=profiles.TownRiverInk!=null && TownRiverCliff.Falling(x+region.X,y+region.Y,world.Fall!=null);
+                bool falling=world.Fall?.Curtain(x,y)!=null || profiles.TownRiverInk!=null && TownRiverCliff.Falling(x+region.X,y+region.Y,world.Fall!=null);
                 bool arch=profiles.MountainMineCourse?.ArchRock(x+region.X,y+region.Y)==true;
                 if(world.Tidal!=null && world.Tidal.TryGetValue(cell,out var tidal))
                     owner[i]=tidal.Solid(x,y)?materials[tidal.Material]:water;
@@ -2984,6 +2985,7 @@ internal sealed partial class Capture
                     owner[i]=kinds[owner[i]]==Kind.Ridge?materials[Kind.Ridge]:materials[Kind.Ground];
                 else if(tile.CalderaLava)owner[i]=materials[Kind.Ground];
                 else if(tile.MeadowBridge && profiles.Plank(x,y)==true)owner[i]=materials[Kind.Wood];
+                else if(tile.TimberDeck && profiles.Plank(x,y)==true)owner[i]=materials[Kind.Wood];
                 else if(world.Coast?[cell] is { } piece)
                     owner[i]=piece.Height(x%16,y%16)==0?materials[Kind.Ground]:water;
                 else if(tile.Water && world.ReviewBasin is { } basin && y+region.Y>=basin.North && y+region.Y<basin.South)

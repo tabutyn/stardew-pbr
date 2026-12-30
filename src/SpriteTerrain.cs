@@ -220,6 +220,9 @@ internal sealed partial class Terrain
             bool whole=left>=0 && top>=0 && left+16<=w && top+16<=h && (left&15)==0 && (top&15)==0;
             var apron=world.Approach(tx,ty);
             var run=world.ReturnAt(tx,ty);
+            var spill=frame.World.Fall?.Curtain(left,top);
+            if(spill!=null && (Tile(Math.Max(0,left),Math.Max(0,top)).SiteSurface ||
+                Tile(Math.Max(0,left),Math.Max(0,top)).Deck))spill=null;
             bool approach=apron!=null;
             SpriteLandscape.Stair? tread=null;
             if(asset==null && whole)
@@ -242,6 +245,17 @@ internal sealed partial class Terrain
                 // The tunnel spans three layers. Its arch owns this strip,
                 // so leave room for the tunnel model and omit the tile body.
                 if(PortalSurface(x,y)){whole=false;continue;}
+                if(spill!=null)
+                {
+                    // Continue solid rock immediately behind the falling
+                    // sheet. Keep both pools out of the vertical strip.
+                    float high=spill.Point(0,y-spill.Y).Z-.25f;
+                    float low=spill.Point(0,y+1-spill.Y).Z-.25f;
+                    distance[i]=0;
+                    SetHilltopCell(x,y,new(high,high,low,low),true);
+                    whole=false;
+                    continue;
+                }
                 bool falls=asset!=null && frame.Profiles?.TownRiverInk!=null && TownRiverCliff.Falling(x+area.X,y+area.Y,frame.World.Fall!=null);
                 if(LiftPool(x,y,x+area.X,y+area.Y) || Plank(i) || CoastAt(x,y)!=null || !falls && (Bank(i) || distance[i]!=0))
                 {
@@ -362,7 +376,7 @@ internal sealed partial class Terrain
                 instanced[top/16*columns+left/16]=true;
                 var origin=new Vector3(left,top+offset,offset);
                 Instances.Add(new(asset,placement.FittedFace??placement.Transition??asset.Body,origin){Source=source});
-                if(asset.Turn)
+                if(asset.Turn && placement.FittedFace==null)
                 {
                     Instances.Add(new(asset,placement.West??asset.West!,origin){Source=source});
                     Instances.Add(new(asset,placement.East??asset.East!,origin){Source=source});

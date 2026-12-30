@@ -10,6 +10,12 @@ internal sealed class ShoreFit
     // Back continues the submerged rock, even
     // on cells surrounded by water. Other blue bed frames contain plants,
     // gravel or a pool shadow, not relief.
+    // Bed frames with an open surface stay under water even on an
+    // inside corner. Dry collision neighbours do not paint a bank.
+    internal static bool OpenBed(string family,int columns,int back,bool overlay)=>
+        !overlay && columns==25 && family.Equals("outdoorsTileSheet",StringComparison.OrdinalIgnoreCase) &&
+        back is 1229 or 1246 or 1249 or 1273 or 1274 or 1322 or 1323;
+
     internal static bool PondRock(string family,int id)=>family switch
     {
         "outdoorstilesheet"=>id is >=1243 and <=1245 or >=1266 and <=1270,

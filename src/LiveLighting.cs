@@ -328,7 +328,11 @@ internal sealed class LiveLighting
                 // The save/warp handlers begin preparation during the game's
                 // transition. The first uncovered world frame consumes it.
                 if(entering && Game1.fadeToBlackAlpha<.98f)scenes.AwaitFirst();
-                if(pending is not {IsCompleted:false} && scenes.Ready && scenes.Present(stagedObjects!.Bind))
+                var vp=Game1.viewport;
+                var map=Game1.currentLocation.Map;
+                if(pending is not {IsCompleted:false} && scenes.Ready &&
+                    scenes.Cover(map.DisplayWidth,map.DisplayHeight,vp.X,vp.Y,vp.Width,vp.Height,drawMode,Current) &&
+                    scenes.Present(stagedObjects!.Bind))
                 {
                     var live=scenes.Active!;
                     var next=live.Renderer.Scene.Frame.Area;
@@ -349,6 +353,11 @@ internal sealed class LiveLighting
                     displayedActors=null;
                     shown=null;
                     if(entering)exposure.Prime();
+                }
+                if(!scenes.Building && stagedObjects!=null)
+                {
+                    stagedObjects=null;
+                    delay=1;
                 }
                 // Rotation is an in-place change. Resolve it after the
                 // game update, on the same draw that uses the new frame.
@@ -774,14 +783,25 @@ internal sealed class LiveLighting
                 v=v with {LampX=Math.Clamp((int)MathF.Floor(screen.X),0,renderer.Scene.W-1),
                     LampY=Math.Clamp((int)MathF.Floor(screen.Y),0,renderer.Scene.H-1)};
             }
+            var viewport=Game1.viewport;
+            var map=Game1.currentLocation.Map;
+            bool Covers(LightWindow field)=>SceneExposure.Covers(field.View,area,map.DisplayWidth,map.DisplayHeight,
+                viewport.X,viewport.Y,viewport.Width,viewport.Height);
             bool fresh=false;
             if(pending is {IsCompleted:true})
             {
                 if(pending.Exception!=null)throw pending.Exception;
                 if(pendingRipples)ready!.PresentRipples(work);
-                else (ready,work)=(work,ready??new LightWindow(0,0));
+                // A quick reversal can make a newer job older than the
+                // displayed field in camera space. Keep the usable pair.
+                else if(ready==null || ready.View.Mode!=v.Mode || !Covers(ready) ||
+                    work.View.Mode==v.Mode && Covers(work))
+                {
+                    (ready,work)=(work,ready??new LightWindow(0,0));
+                    fresh=true;
+                }
+                fresh|=pendingRipples;
                 pendingRipples=false;
-                fresh=true;
                 pending=null;
             }
             if(orbit!=null)
@@ -847,10 +867,7 @@ internal sealed class LiveLighting
                     pending=Task.Run(()=>renderer.PrepareLive(target));
                 }
             }
-            var viewport=Game1.viewport;
-            var map=Game1.currentLocation.Map;
-            bool covered=ready!=null && SceneExposure.Covers(ready.View,area,map.DisplayWidth,map.DisplayHeight,
-                viewport.X,viewport.Y,viewport.Width,viewport.Height);
+            bool covered=ready!=null && Covers(ready);
             if(!covered || ready==null || ready.View.Mode!=v.Mode)
             {
                 // A camera cut within one location can leave the old field
@@ -878,7 +895,7 @@ internal sealed class LiveLighting
                 fresh=true;
                 emittersChanged=false;
             }
-            if(fresh || displayedSettings!=RenderSettings.Current || fruit!=ready.Fruit || !ReferenceEquals(displayedActors,shapes))
+            if(!shown.HasValue || fresh || displayedSettings!=RenderSettings.Current || fruit!=ready.Fruit || !ReferenceEquals(displayedActors,shapes))
             {
                 var lens=ready.View.Mode==DisplayMode.Lit && shapes.Length>=128?
                     LensWork?.Invoke(renderer.Scene,shapes,renderer.Coverage):null;

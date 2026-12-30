@@ -357,7 +357,7 @@ internal sealed partial class SpriteTile
     // the load-bearing edge inside that common outline for the full
     // course. Otherwise every one-pixel change in alpha generates a fin
     // as tall as the wall. The outside fringe still owns its paint.
-    static float EndWeight(float inset)=>Math.Clamp((inset-5)*.5f,0,1);
+    internal static float EndWeight(float inset)=>Math.Clamp((inset-5)*.5f,0,1);
 
     // Native turf-to-stone boundaries, sampled every two columns.
     // Hold the grass horizontal up to the lip and bring the rock back

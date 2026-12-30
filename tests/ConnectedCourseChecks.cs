@@ -1,0 +1,104 @@
+using System.Numerics;
+
+namespace StardewPBR;
+
+internal static class ConnectedCourseChecks
+{
+    internal static void Run(Action<bool,string> check)
+    {
+        const int width=18,height=24;
+        const string rock="outdoorsTileSheet";
+        // Repeat a two-storey course outside Forest at an offset. The
+        // complete map determines the contact, even on a clipped camera.
+        var b=new TerrainSpriteMap.Builder(width,height,TerrainLayout.Outdoor);
+        int[] ids={465,490,515,540,468,493,518,543};
+        int Head(int x)=>5+Math.Clamp(x-6,0,5);
+        for(int x=0;x<width;x++)
+        {
+            for(int y=0;y<height;y++)b.Add(x,y,new(rock,"Back",175,TerrainRole.Ground));
+            for(int row=0;row<ids.Length;row++)
+                b.Add(x,Head(x)+row,new(rock,"Buildings",ids[row],TerrainRole.Wall));
+        }
+        var map=b.Finish();
+        var land=map.Landscape!;
+        int samples=0;
+        bool shared=true,physical=true;
+        for(int x=0;x<width;x++)
+        for(int y=Head(x);y<Head(x)+8;y++)
+        {
+            var a=land.At(x,y);
+            if(!a.Joined)continue;
+            if(y>Head(x))shared&=SpriteLandscape.VerticalGap(land.At(x,y-1),a)==0;
+            if(x>0 && land.At(x-1,y).Joined)
+                shared&=SpriteLandscape.HorizontalGap(land.At(x-1,y),a)==0;
+            for(int u=0;u<16;u++)
+            for(int v=0;v<16;v++)
+            {
+                var c=a.Cell(u,v);
+                physical&=c.A-c.D is >=0 and <=1 && c.B-c.C is >=0 and <=1;
+                samples++;
+            }
+        }
+        check(land.JoinedColumns==width && shared && physical && samples==width*8*256,
+            $"offset double course shares horizontal and vertical rails without folds across {samples} cells");
+        var p=land.At(8,Head(8)+1);
+        check(p.Cell(15,4).B-p.Cell(0,4).A==16,
+            "a one-tile diagonal moves one unit in plan per lateral pixel");
+        Scene Crop(int x,int y,int cols,int rows)
+        {
+            int w=cols*16,h=rows*16;
+            return new Scene(new Frame(w,h,new byte[w*h*3],new int[w*h],new[]{new Sprite(Kind.Ground,0,0,w,h)},
+                Array.Empty<Vector2>(),Tiles:new TileInfo[cols*rows],Area:new(x*16,y*16,w,h))
+                {TerrainSprites=map,Reconstruction=Reconstruction.Game});
+        }
+        var scene=Crop(0,0,width,height);
+        var crop=Crop(5,6,8,11);
+        bool stable=true;
+        for(int y=0;y<crop.H;y++)
+        for(int x=0;x<crop.W;x++)
+            stable&=scene.Pick(x+80,y+96).Point.Z==crop.Pick(x,y).Point.Z;
+        check(stable,"clipped crests, middles and toes keep identical depths after panning");
+        var mesh=Survey.Prepare(scene);
+        var target=scene.Pick(136,160).Point;
+        var lens=new OrbitLens(72,60,target,new(36,30),1.5f);
+        foreach(int yaw in new[]{0,48,-48,85,-85})
+        {
+            var camera=new Survey(scene.W,scene.H,new(yaw,yaw==0?30:42),false,new uint[72*60],null,
+                lens,mesh,calibration:Reconstruction.Game,channel:DisplayMode.Mesh);
+            camera.Draw(scene);
+            int lost=0;
+            for(int y=0;y<60;y++)
+            for(int x=0;x<72;x++)
+                if(camera.SurfaceAt(x,y) is not { } q || !float.IsFinite(q.Z))lost++;
+            check(lost==0,$"connected rock at {yaw} degrees has {lost} missing contacts");
+        }
+
+        var sprite=new TerrainSprite(rock,"Buildings",441,TerrainRole.Crest);
+        var seasonal=new TerrainSpriteMap.Builder(1,1,TerrainLayout.Outdoor);
+        seasonal.Add(0,0,sprite,sample:(x,y)=>x<8?0xff223344u:0u,profile:(x,y)=>x<8?0u:0xff8899aau);
+        var part=seasonal.Finish().TerrainStack(0,0,sprite with {Role=SpriteTile.Get(new(rock,441)).Role}).Single();
+        check(!part.Solid(0) && part.Solid(15) && part.Color(0)==0xff223344 && part.Color(15)==0,
+            "seasonal alpha cannot move a structural contact or substitute reference colors");
+
+        int Fall(int x,int y)=>y is >=0 and <7 && x is >=0 and <=5?
+            145+36*y+(x==0?0:x==5?3:x%2+1):-1;
+        check(RiverFall.WidthAt(Fall,0,0)==8 &&
+            RiverFall.WidthAt((x,y)=>x==5 && y==3?-1:Fall(x,y),0,0)==0,
+            "a wide waterfall requires both complete flanks around repeated center columns");
+        var frames=new[]{Enumerable.Repeat(0xffabcdefu,64*112).ToArray()};
+        var tail=new RiverFall(default,frames,80,80,RiverFall.Cascade(4));
+        var head=new RiverFall(default,frames,0,0,RiverFall.Cascade(4)){Next=tail};
+        head.Seat(default,null,Terrain.DefaultWater);
+        check(head.Curtain(8,32)==null && head.Curtain(96,112)==tail && head.Covers(96,112) &&
+            head.Sample(96,112,0,out var ink,out var point,out var normal) && ink==0xffabcdefu &&
+            point.Y-point.Z==112.5f && Math.Abs(normal.Z)<.001f &&
+            tail.Point(16,26).Y==tail.Point(16,80).Y && tail.Point(16,80).Z==Terrain.DefaultWater,
+            "separate drops have vertical water, a level impact and registered animated picks");
+        int Board(int x,int y)=>x==3?y switch {4=>809,5=>910,6=>859,7=>885,_=>-1}:-1;
+        check(Terrain.PathLanding(175,3,3,Board) && !Terrain.PathLanding(175,3,3,(x,y)=>y==6?-1:Board(x,y)) &&
+            !Terrain.PathLanding(175,1,3,Board),"mixed plank landings need a continuous span and a matching toe");
+        check(ShoreFit.OpenBed(rock,25,1246,false) && ShoreFit.OpenBed(rock,25,1322,false) &&
+            !ShoreFit.OpenBed(rock,25,1322,true) && !ShoreFit.OpenBed("other",25,1246,false),
+            "submerged art does not raise islands or erase a real bank overlay");
+    }
+}

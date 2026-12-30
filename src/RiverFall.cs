@@ -10,13 +10,60 @@ internal sealed class RiverFall
 {
     internal const int Left=TownRiverCliff.FallLeft-16,Width=96,Height=112;
     internal const int FrameCount=17,Interval=100;
-    const int Upper=TownRiverCliff.UpperWater,Lower=Terrain.DefaultWater;
+    int Upper=TownRiverCliff.UpperWater,Lower=Terrain.DefaultWater;
+    internal RiverFall? Next {get;init;}
+    internal bool Wide=>Rows==112 && Lip==24;
+    // Two native waterfall strips have interchangeable centres. Walk
+    // to the terminal column and check the impact row below it. The
+    // caller verifies the duration and every animation before taking ink.
+    internal static int WidthAt(Func<int,int,int> frame,int x,int y)
+    {
+        int start=frame(x,y);
+        if(start is not (145 or 409))return 0;
+        int right=x+1;
+        while(frame(right,y)-start is 1 or 2)right++;
+        if(frame(right,y)!=start+3)return 0;
+        for(int row=1;row<=6;row++)
+            if(frame(x,y+row)!=start+36*row || frame(right,y+row)!=start+3+36*row)return 0;
+        return right-x+3;
+    }
+
+    internal static Course Cascade(int columns)=>new(columns*16,112,24,80-SpriteTile.Rise,80,FrameCount,Interval);
+
+    // The two pool surfaces are one course apart. Seat the whole group
+    // on map datums on the worker before the first scene is published.
+    internal void Seat(MapWindow area,SpriteLandscape? land,int water)
+    {
+        for(var f=this;f!=null;f=f.Next)
+        {
+            if(!f.Wide)continue;
+            int tx=(area.X+f.X+f.Span/2)/16,ty=(area.Y+f.Y)/16;
+            int upper=land?.At(tx,ty).Z??0;
+            int lower=land?.At(tx,ty+5).Z??0;
+            if(upper-lower!=SpriteTile.Rise)upper=lower+SpriteTile.Rise;
+            var delta=new Vector3(0,upper+water-f.Upper,upper+water-f.Upper);
+            for(int k=0;k<f.Panels.Length;k++)
+            {
+                var panel=f.Panels[k];
+                f.Panels[k]=panel with {A=panel.A+delta,B=panel.B+delta,C=panel.C+delta};
+            }
+            f.Upper=upper+water;
+            f.Lower=lower+water;
+        }
+    }
+
+    internal RiverFall? Curtain(int x,int y)
+    {
+        for(var f=this;f!=null;f=f.Next)
+            if(f.Wide && x>=f.X+16 && x<f.X+f.Span-16 && y>=f.Y+16 && y<f.Y+f.Contact)return f;
+        return null;
+    }
     internal const int Pool=80;
     internal readonly int X,Y,Span,Rows,Lip,Contact;
     readonly int bend,interval;
     int DropY=>Contact+Lower;
     internal readonly record struct Course(int Width,int Height,int Lip,int Bend,int Contact,int Frames,int Interval);
-    internal static readonly Course Weir=new(Width,Height,TownRiverCliff.FallLip,38,Pool-Lower,FrameCount,Interval);
+    internal static readonly Course Weir=new(Width,Height,TownRiverCliff.FallLip,38,Pool-Terrain.DefaultWater,FrameCount,Interval);
     internal static readonly Course Stream=new(64,80,12,20,70,8,100);
     internal bool Compact=>Span==Stream.Width && Rows==Stream.Height;
     readonly uint[][] frames;
@@ -31,6 +78,7 @@ internal sealed class RiverFall
         X=left-area.X;Y=top-area.Y;
         Span=course.Width;Rows=course.Height;Lip=course.Lip;bend=course.Bend;
         Contact=course.Contact;interval=course.Interval;
+        if(Wide)Upper=Lower+SpriteTile.Rise;
         covered=new bool[Span*Rows];
         this.frames=frames;
         foreach(var frame in frames)
@@ -45,7 +93,8 @@ internal sealed class RiverFall
         }
     }
 
-    internal bool Covers(int x,int y)=>(uint)(x-X)<Span && (uint)(y-Y)<Rows && covered[(y-Y)*Span+x-X];
+    internal bool Covers(int x,int y)=>((uint)(x-X)<Span && (uint)(y-Y)<Rows && covered[(y-Y)*Span+x-X])
+        || Next?.Covers(x,y)==true;
     internal int Phase(double seconds)=>(int)(Math.Max(0,seconds)*1000/interval)%frames.Length;
     internal uint Pixel(int u,int row,int phase)=>frames[phase][row*Span+u];
 
@@ -59,7 +108,8 @@ internal sealed class RiverFall
     {
         ink=0;point=normal=default;
         int row=y-Y,u=x-X;
-        if((uint)u>=Span || (uint)row>=Rows || (ink=Pixel(u,row,phase))>>24==0)return false;
+        if((uint)u>=Span || (uint)row>=Rows || (ink=Pixel(u,row,phase))>>24==0)
+            return Next!=null && Next.Sample(x,y,phase,out ink,out point,out normal);
         point=Point(u+.5f,row+.5f);
         normal=Panels[row<Lip?0:row<bend?1:row<Contact?2:3].Normal;
         return true;
@@ -152,6 +202,11 @@ internal sealed partial class Survey
     void DrawFall()
     {
         if(scene.Frame.World.Fall is not { } fall || WaterMode==WaterView.Hidden || elevationMap)return;
+        for(var current=fall;current!=null;current=current.Next)DrawCourse(current);
+    }
+
+    void DrawCourse(RiverFall fall)
+    {
         int phase=fall.Phase(AnimationTime);
         foreach(var panel in fall.Panels)
         {

@@ -1538,6 +1538,11 @@ internal sealed partial class Survey
                         if(y+1<h && from.Y<foot[^1].Y)
                         {
                             var to=Edge((west?i:i-1)+w,x,y+1,west?-.5f:.5f).top;
+                            // When the high side ends on a tread before
+                            // the concealed floor reaches the wall, close
+                            // the remaining wedge on that same shared ray.
+                            var far=Edge((west?i-1:i)+w,x,y+1,west?.5f:-.5f).top;
+                            if(far==to && far.Y<=from.Y+.0001f)to=west?b:d;
                             if(to.Y>from.Y+.0001f)
                             {
                                 if(to.Y>foot[^1].Y)to=Terrain.RearStrip.AtY(from,to,foot[^1].Y);

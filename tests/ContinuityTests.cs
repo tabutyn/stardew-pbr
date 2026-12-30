@@ -134,6 +134,24 @@ internal static class ContinuityTests
             a.First.Source==a.Renderer.Scene.Pick(36,24,actors).Light && a.First.Lamp.Max()>0,
             "first destination scene arrives with the lantern already lit");
         a.Renderer.ComposeLive(a.First,actors);
+        var replacement=new SceneSwap();
+        replacement.Stage(Task.FromResult(a));
+        replacement.Present();
+        var shifted=frame with {Area=new MapWindow(16,0,w,h)};
+        var stale=LiveScene.Prepare(shifted,view with {Width=40},sky,1,false,actors);
+        replacement.Stage(Task.FromResult(stale));
+        bool Cover(int x)=>replacement.Cover(640,256,x,0,160,200,view.Mode,
+            _=>view with {X=16,Width=48});
+        check(!Cover(128) && replacement.Active==a && replacement.Building,
+            "a moving camera retains the old renderer while the incoming field is recentered");
+        bool complete=SpinWait.SpinUntil(()=>replacement.Ready,5000);
+        check(complete && Cover(128) && replacement.Present() &&
+            replacement.Active!.Renderer==stale.Renderer && replacement.Active.First.View.X==16 &&
+            replacement.Active.First.Lamp.Max()>0,
+            "a recentered field publishes with its own coordinates, scene and illumination");
+        replacement.Stage(Task.FromResult(stale));
+        check(!Cover(400) && !replacement.Building && replacement.Active!.Renderer==stale.Renderer,
+            "a camera cut outside a staged capture rejects the stale scene without binding its objects");
         var previous=(uint[])a.First.Scale.Clone();
         var refresh=new TaskCompletionSource<LiveScene>();
         queue.Stage(refresh.Task);
