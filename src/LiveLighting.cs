@@ -172,14 +172,14 @@ internal sealed class LiveLighting
 
     internal bool LaunchTerrainReady=>orbit?.ElevationReady==true;
 
-    internal bool OpenLaunchOrbit(Point? focus,Orbit? opening=null)
+    internal bool OpenLaunchOrbit(Point? focus,Orbit? opening=null,float zoom=1.5f)
     {
         var cursor=TerrainPointer();
         var feet=Game1.player.GetBoundingBox();
         int offset=focus.HasValue?-100:100;
         if(!BeginOrbit(new(default,cursor.X+offset,cursor.Y+40),focus??new(feet.Center.X/4,feet.Bottom/4),
             cursor.X,cursor.Y,spotlight:focus.HasValue))return false;
-        if(focus.HasValue)orbit!.FrameLaunchSubject(opening);
+        if(focus.HasValue)orbit!.FrameLaunchSubject(opening,zoom);
         return true;
     }
 

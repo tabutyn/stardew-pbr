@@ -9,12 +9,43 @@ internal enum WaterView { Normal, Transparent, Hidden }
 // foam frame, a reflected sprite or the already composited game window.
 internal sealed record LakeSediment(uint[] Soil,uint[] Stone,uint[] Water,bool Sand);
 
+// The ochre pixels on Back continue the cliff below the water. Accumulate
+// their coverage across tile boundaries before sampling the shared bed.
+// The 5x5 tent sums to 81. Adjacent stamps have disjoint source pixels.
+internal sealed class RiverStone
+{
+    readonly int width,height;
+    readonly byte[] coverage;
+    internal RiverStone(int width,int height)
+    {
+        this.width=width;
+        this.height=height;
+        coverage=new byte[width*height];
+    }
+
+    internal void Stamp(int x,int y,Func<int,uint> read)
+    {
+        for(int i=0;i<256;i++)
+        {
+            uint ink=read(i);
+            if(ink>>24!=255 || WaterSurface.PaintedWater(ink))continue;
+            int cx=x+i%16,cy=y+i/16;
+            for(int v=Math.Max(0,cy-2);v<=Math.Min(height-1,cy+2);v++)
+            for(int u=Math.Max(0,cx-2);u<=Math.Min(width-1,cx+2);u++)
+                coverage[v*width+u]+=(byte)((3-Math.Abs(cx-u))*(3-Math.Abs(cy-v)));
+        }
+    }
+
+    internal float At(int x,int y)=>(uint)x<width && (uint)y<height?coverage[y*width+x]/81f:0;
+}
+
 internal sealed class LakeBed
 {
     internal readonly record struct Patch(Vector3 A,Vector3 B,Vector3 C,Vector3 D,int Level);
     internal readonly List<Patch> Patches=new();
     readonly MapWindow area;
     readonly LakeSediment? art;
+    readonly RiverStone? stone;
     // One entry per water sample. A negative index identifies the paired
     // triangular fans in a one-pixel inlet. Zero is outside the basin.
     readonly int[] cells;
@@ -160,7 +191,7 @@ internal sealed class LakeBed
 
     internal LakeBed(Frame frame,Terrain land)
     {
-        area=frame.Area;art=frame.World.BottomArt;
+        area=frame.Area;art=frame.World.BottomArt;stone=frame.World.BedStone;
         int w=frame.Width,h=frame.Height;
         width=w;height=h;cells=new int[w*h];
         const short dry=short.MinValue;
@@ -220,6 +251,10 @@ internal sealed class LakeBed
             float drop=Drop(d,salty);
             if(d>2 && d<32)
                 drop-=Min(1,Min((d-2)*.25f,(32-d)*.25f))*Stone(x+area.X,y+area.Y)*(salty?.38f:.9f);
+            // A rock shelf falls faster just below the lip. Keep both
+            // the shoreline vertex and the flat deep floor fixed.
+            if(!salty && stone!=null && d>0 && d<32)
+                drop+=stone.At(x,y)*Min(1.25f,Min(d,32-d)*.2f);
             return drop;
         }
         bool Full(int x,int y,short l)
@@ -305,6 +340,11 @@ internal sealed class LakeBed
         // Keep a contrasting edge and sunward facet on the small stones
         // even when the seasonal soil swatch is close to the rock colour.
         var albedo=Vector3.Lerp(soil,rock,gravel*(sandy?.65f:1));
+        if(!sandy && stone!=null)
+        {
+            float rim=stone.At(x-area.X,y-area.Y);
+            albedo=Vector3.Lerp(albedo,rock,.72f*rim);
+        }
         grain+=.32f*(Stone(x,y-1)-Stone(x,y+1));
         float t=Math.Clamp(depth/(sandy?20:16),0,1);
         return Vector3.Clamp(albedo*(1+grain-.18f*t)+new Vector3(0,9,14)*t,Vector3.Zero,new(255));

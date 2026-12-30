@@ -292,7 +292,7 @@ internal sealed class OrbitLight
     readonly Sky sky;
     internal FishLayer? Underwater(Vector3 eye)
     {
-        if(scene.Water is not {Fish.Length:>0} water)return null;
+        if(scene.Water is not { } water || water.Fish.Length==0 && water.Pads.Length==0)return null;
         var layer=new FishLayer();
         layer.Render(scene,null,scene.Frame.Reconstruction.Stored(eye),water.SwimTime,sky,lamp,options.Shadows,options.Normals);
         return layer;

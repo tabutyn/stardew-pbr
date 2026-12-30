@@ -954,6 +954,8 @@ internal sealed partial class Capture
         string cliffPath=visit?.Asset??farm.mapPath.Value;
         islandFarmLayout=farm is Farm && Game1.whichFarm==6 || visit?.Source=="Farm_Island";
         Standard=farm is Farm && Game1.whichFarm==0 || visit?.Source=="Farm";
+        if(Standard || farm is Farm && Game1.whichFarm==1 || visit?.Source=="Farm_Fishing")
+            world.InlandWater=Terrain.FarmWater;
         // Preserve native Hill-top joins when fitting calibrated courses.
         Hilltop=farm is Farm && Game1.whichFarm==3 || ReviewYard.IsHillside(locationName) || visit?.Source=="Farm_Mining";
         outdoorsMap=farm.IsOutdoors;

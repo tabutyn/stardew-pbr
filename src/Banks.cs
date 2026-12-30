@@ -26,7 +26,7 @@ internal sealed partial class Terrain
     // Keep the shared shore mesh and its local water depth unchanged.
     short[]? shoreLevels;
     internal int ShoreLevel(int x,int y)=>shoreLevels?[y/16*columns+x/16]??0;
-    internal int WaterLevel(int x,int y)=>Tile(x,y).WaterZ??(DefaultWater+ShoreLevel(x,y));
+    internal int WaterLevel(int x,int y)=>Tile(x,y).WaterZ??(inlandWater+ShoreLevel(x,y));
 
     // A near bank hides up to one water depth of the bed in the
     // original view. Start each lowered tile with its local bed so a
@@ -42,8 +42,8 @@ internal sealed partial class Terrain
             int x=j%columns*16,y=j/columns*16+offset;
             int left=Math.Max(x,first),right=Math.Min(x+16,end);
             if(left>=right)continue;
-            short bed=(short)(offset+DefaultWater);
-            for(int row=Math.Max(0,y+DefaultWater);row<Math.Min(h,y+16);row++)
+            short bed=(short)(offset+inlandWater);
+            for(int row=Math.Max(0,y+inlandWater);row<Math.Min(h,y+16);row++)
                 floor.AsSpan(row*w+left,right-left).Fill(bed);
         }
     }
@@ -92,18 +92,20 @@ internal sealed partial class Terrain
     // Distance to the waterline in world XY, with a rise of four for
     // every five pixels inland. Eliminate the unknown world Y from
     // dx²+(dy+rise)²=(1.25*rise)². Precompute the bounded footprint once.
-    static readonly (int X,int Y,float Z)[] kernel=BuildKernel(1.25f);
-    static readonly (int X,int Y,float Z)[] gentleKernel=BuildKernel(2.5f);
-    static (int,int,float)[] BuildKernel(float run)
+    static readonly (int X,int Y,float Z)[] kernel=BuildKernel(1.25f,DefaultWater);
+    static readonly (int X,int Y,float Z)[] farmKernel=BuildKernel(1.25f,FarmWater);
+    static readonly (int X,int Y,float Z)[] farmGentleKernel=BuildKernel(2.5f,FarmWater);
+    static readonly (int X,int Y,float Z)[] gentleKernel=BuildKernel(2.5f,DefaultWater);
+    static (int,int,float)[] BuildKernel(float run,int inlandWater)
     {
         float c=run*run-1;
-        int reach=(int)MathF.Ceiling(-DefaultWater*run);
+        int reach=(int)MathF.Ceiling(-inlandWater*run);
         var result=new List<(int,int,float)>();
-        for(int y=-reach+DefaultWater;y<=reach+DefaultWater;y++)
+        for(int y=-reach+inlandWater;y<=reach+inlandWater;y++)
         for(int x=-reach;x<=reach;x++)
         {
             float rise=(y+MathF.Sqrt(y*y+c*(x*x+y*y)))/c;
-            if(rise < -DefaultWater)result.Add((x,y,DefaultWater+rise));
+            if(rise < -inlandWater)result.Add((x,y,inlandWater+rise));
         }
         return result.ToArray();
     }
@@ -118,7 +120,7 @@ internal sealed partial class Terrain
         var window=frame.Area;
         bool Graded(int x,int y)=>graded?.Any(r=>r.Contains(window.X+x,window.Y+y))==true;
         bool Wet(int i)=>distance[i]!=0 && Tile(i%w,i/w).Water;
-        int level=reviewChannel?ReviewRiver.WaterLevel:DefaultWater;
+        int level=reviewChannel?ReviewRiver.WaterLevel:inlandWater;
         bool Default(int i)=>Tile(i%w,i/w) is {SurfaceZ:null} tile &&
             (reviewChannel
                 ?tile.WaterZ==level && tile.Material==Kind.Water
@@ -322,6 +324,8 @@ internal sealed partial class Terrain
             BuildShoreCourses(f,authored);
         if(f.PlumbBanks && authored is not {Length:>0})return;
         int stride=w+1;
+        var grade=inlandWater==FarmWater?(f.PlumbBanks?farmGentleKernel:farmKernel):
+            (f.PlumbBanks?gentleKernel:kernel);
         var vertices=new Dictionary<int,float>();
         bool Wet(int i)=>distance[i]!=0 && Tile(i%w,i/w).Water;
         bool Default(int i)=>Tile(i%w,i/w) is {WaterZ:null,SurfaceZ:null,Material:null};
@@ -330,14 +334,14 @@ internal sealed partial class Terrain
         {
             int i=y*w+x;
             if(!Wet(i) || !Default(i) || Bank(i) || CoastAt(x,y)!=null || f.PlumbBanks && !EditedShore(x,y))continue;
-            if(!Plank(i))elevation[i]=DefaultWater;
+            if(!Plank(i))elevation[i]=(short)inlandWater;
             if((x==0 || Wet(i-1)) && (x==w-1 || Wet(i+1)) &&
                (y==0 || Wet(i-w)) && (y==h-1 || Wet(i+w)))continue;
             for(int v=y;v<=y+1;v++)
             for(int u=x;u<=x+1;u++)
             {
-                if(vertices.GetValueOrDefault(v*stride+u)==DefaultWater)continue;
-                foreach(var (dx,dy,z) in f.PlumbBanks?gentleKernel:kernel)
+                if(vertices.GetValueOrDefault(v*stride+u)==inlandWater)continue;
+                foreach(var (dx,dy,z) in grade)
                 {
                     int px=u+dx,py=v+dy;
                     if((uint)px>w || (uint)py>h)continue;

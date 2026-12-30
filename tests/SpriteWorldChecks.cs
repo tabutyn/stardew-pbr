@@ -146,15 +146,15 @@ internal static class SpriteWorldChecks
         check(square && turns==2,"both corners turn through 90 degrees with a flat shelf and a separate approach regardless of the paint mask");
     }
 
-    // Only the crest stays level. The lower rail climbs smoothly to
-    // that elevation at the outer port, including behind the grass.
+    // The lower rail rises towards the corner but retains a rock face
+    // all the way to the turn. Only the end of the side is flush.
     static void CheckClosedLip(Scene scene,int left,int right,int row,float z,Action<bool,string> check)
     {
         var t=scene.Terrain!;
         int width=scene.W;
         bool west=t.Support(left,row)>t.Support(right-1,row);
         int inner=west?right-1:left,outer=west?left:right-1;
-        bool fits=t.Support(inner,row)<z-1 && Math.Abs(t.Support(outer,row)-z)<.05f;
+        bool fits=t.Support(inner,row)<t.Support(outer,row) && t.Support(outer,row)<z-1;
         float last=t.Support(inner,row);
         for(int k=0;k<right-left;k++)
         {
@@ -166,9 +166,27 @@ internal static class SpriteWorldChecks
             last=foot;
         }
         check(fits && !t.StairShoulderBack(row*width+left-1) && !t.StairShoulderBack(row*width+right),
-            $"stair dip meets the level shelf at the outer corner across {right-left} columns");
+            $"stair dip keeps a visible drop to the far turn across {right-left} columns");
         CheckStairWall(scene,inner,row,(int)z,check);
         CheckStairWall(scene,(inner+outer)/2,row,(int)z,check);
+        CheckStairWall(scene,outer,row,(int)z,check);
+        int turn=west?left:right;
+        var normal=west?-Vector3.UnitX:Vector3.UnitX;
+        var rock=Survey.Prepare(scene).Ground.Where(p=>p.A.X==turn && p.N==normal &&
+            p.RockSide && p.Unpainted && p.A.Y>=row+z && p.A.Y<row+z+10).ToArray();
+        var sides=rock.Where(p=>p.A.Z==z).ToArray();
+        bool closed=sides.Length==10;
+        for(int k=0;k<sides.Length;k++)
+        {
+            var p=sides[k];
+            closed&=p.A.Y==row+z+k && p.D.Y==p.A.Y+1 && p.D.Z==z &&
+                p.B.Y>=row+z && (k==0?p.B==p.A:p.B.Z<z) && p.C.Z<=z && p.C.Y>=p.B.Y;
+            // A cut between two rows adds a triangle at the wall plane.
+            if(k>0 && p.B!=sides[k-1].C)
+                closed&=rock.Any(q=>q.A==sides[k-1].C && q.B==p.B && q.C==p.A && q.D==p.A);
+        }
+        check(closed && sides[^1].C==sides[^1].D,
+            $"rock side at {turn} stays connected along the entire south run and ends flush");
     }
 
     static Survey Overhead(Scene scene,uint[] image)
@@ -246,12 +264,24 @@ internal static class SpriteWorldChecks
         for(int x=240;x<420;x++)
         for(int y=640;y<End(x);y++)
         {
-            double dx=Math.Max(0,Math.Max((318-x-.5)/78,(x+.5-354)/44));
-            double t=dx*dx+Math.Pow(y+.5-center,2)/radius2;
+            double px=x+.5,py=y+.5;
+            double t=Math.Pow(Math.Max(0,(318-px)/78),2)+Math.Pow(py-center,2)/radius2;
             double weight=t>=1?0:(Math.Exp(-2.5*t)-tail*(1+2.5*(1-t)))/(1-3.5*tail);
+            double expected=54+(board-54)*weight;
+            if(px>354)
+            {
+                // The turn is 44 across from the tread, with 10 still
+                // to run south and 18 to blend into the eastern grass.
+                double q=Math.Pow((py-700)/(Math.Sqrt(radius2)+700-center),2);
+                double depth=q>=1?0:5*(Math.Exp(-2.5*q)-tail*(1+2.5*(1-q)))/(1-3.5*tail);
+                double a=(px-354)/44,b=Math.Min(1,(px-398)/18);
+                expected=px<398
+                    ? expected+(54-depth-expected)*a*a*(3-2*a)-depth*44/31*a*a*(1-a)
+                    : 54-depth*(1-b)*(1-b)*(1+2*b-b*18/31);
+            }
             float z=Height(x,y);
             if(!float.IsFinite(z)){missing++;continue;}
-            error=Math.Max(error,Math.Abs(z-(54+(board-54)*weight)));
+            error=Math.Max(error,Math.Abs(z-expected));
             if(!MatchesFloor(scene.Terrain!,(y-area.Y)*scene.W+x-area.X,z))wrongFloor++;
             samples++;
             if(x>=242 && y<End(x-1) && y<End(x-2))CheckNeighbours(Height(x-1,y),Height(x-2,y));
@@ -267,10 +297,21 @@ internal static class SpriteWorldChecks
         check(jump<1 && bend<.1f,
             $"Town smooth away from cliff edges, largest step {jump:F4}, largest slope change {bend:F4}");
         check(Math.Abs(Height(335,646)-54)<.001f && Height(335,653)<53.9f && Height(245,698)>53.8f &&
-            Height(255,698)<53 && Height(376,699) is >43 and <45 &&
-            Height(397,699)>53.99f && Height(398,695)>53.99f &&
+            Height(255,698)<53 && Height(376,699) is >37 and <40 &&
+            Height(397,699) is >48 and <50 && Height(398,695) is >48 and <50 &&
             Height(354,699)<29 && Height(354,700)>53.99f,
-            "Town north and west slope starts, curved floor behind the grass, level far port and sharp inner turn match the four notes");
+            "Town north and west slope starts, hidden ground, visible outer corner and sharp inner turn");
+
+        bool tip=Height(397,700)==54 && Height(398,700) is >48 and <50;
+        for(int x=398;x<418;x++)
+        for(int y=700;y<=710;y++)
+        {
+            float z=Height(x,y);
+            tip&=z>=Height(x,y-1)-.05f && z<=54.001f && z-Height(x,y-1)<1 &&
+                Math.Abs(z-Height(x+1,y))<1 && MatchesFloor(scene.Terrain!,(y-area.Y)*scene.W+x-area.X,z);
+            if(x>=416 || y==710)tip&=Math.Abs(z-54)<.001f;
+        }
+        check(tip,$"Town outer side eases from {Height(398,700):F2} to {Height(398,710):F2} without a second ledge");
 
         // A tread and a cap can meet along a projection ray. From above
         // the join is concealed, while oblique views see its entire side.
@@ -1172,10 +1213,11 @@ internal static class SpriteWorldChecks
                 // floor. Looking north from either side used to expose a
                 // triangle with no surface between the path and the wall.
                 var mesh=Survey.Prepare(local);
-                var lens=new OrbitLens(128,88,new(368-256,695-576,43),new(64,44),2.7f);
-                foreach(int yaw in new[]{135,225})
+                foreach(int yaw in new[]{135,225,140})
                 {
-                    var view=new Survey(local.W,local.H,new(yaw,43),false,new uint[128*88],
+                    var lens=yaw==140?new OrbitLens(128,88,new(397-256,700-576,54),new(64,44),3.5f):
+                        new OrbitLens(128,88,new(368-256,695-576,43),new(64,44),2.7f);
+                    var view=new Survey(local.W,local.H,new(yaw,yaw==140?36:43),false,new uint[128*88],
                         null,lens,mesh,calibration:local.Frame.Reconstruction);
                     view.Draw(local);
                     int gaps=0;
@@ -1192,12 +1234,12 @@ internal static class SpriteWorldChecks
                 for(int y=678;y<704;y++)
                     hard&=heights[y*width*16+317]==rise && heights[y*width*16+318]<rise;
                 check(hard,"Town 438 runs level west to 414 and south beside the path with a single sharp corner");
-                check(step.West.Tiles==5 && step.East==new SpriteLandscape.Shoulder(3,646) &&
+                check(step.West.Tiles==5 && step.East is { Tiles:3,Lip:646,Apron:true } &&
                     Math.Abs(step.Radius-MathF.Sqrt(62*62+MathF.Pow(700-step.Top-step.Board,2)))<.001f &&
                     heights[660*width*16+304]>heights[660*width*16+320] &&
                     heights[660*width*16+304]<rise && heights[660*width*16+320]>step.Board &&
                     heights[660*width*16+268]<rise && heights[660*width*16+385]==rise,
-                    "Town west dip follows the two diagonal returns to the west and ends at the east cliff connection");
+                    "Town west dip follows the diagonals and the east cliff through its final turn");
                 var westStair=land.Layers(19,46)!;
                 int exposed=0,wrong=0;
                 for(int p=0;p<256;p++)

@@ -39,6 +39,24 @@ static class LakeBedChecks
             "submerged half-tile grades reach the flat inland and sea floors two tiles from shore");
         var scene=Pool();
         var bed=scene.Water!.Bed;
+        var stone=new RiverStone(w,h);
+        const uint ochre=0xff115790,blue=0xff967e3b;
+        stone.Stamp(48,16,_=>ochre);
+        stone.Stamp(64,16,i=>i/16+i%16<=18?ochre:blue);
+        check(stone.At(63,24)==1 && stone.At(64,24)==1 && stone.At(65,25)==1 &&
+            stone.At(75,23) is >0 and <1 && stone.At(78,30)==0 &&
+            stone.At(55,31)>stone.At(55,32) && stone.At(55,32)>0 && stone.At(55,34)==0,
+            "native underwater rock joins across two stamps and feathers out at the diagonal toe");
+        var bare=new Scene(scene.Frame with {World=new(){Coast=scene.Frame.World.Coast,BedStone=stone}});
+        var leaf=Enumerable.Repeat(0xff108844u,256).ToArray();
+        var covered=new Scene(scene.Frame with {World=new(){Coast=scene.Frame.World.Coast,BedStone=stone,
+            PadArt={(48,16,leaf)}}});
+        check(covered.Water!.Pads.Length==1 && bare.Water!.Pads.Length==0 &&
+            covered.Water.Bed.Patches.SequenceEqual(bare.Water.Bed.Patches) &&
+            covered.Water.Bed.Height(24*w+56)<bed.Height(24*w+56)-1 &&
+            covered.Water.Bed.Height(64*w+56)==bed.Height(64*w+56) &&
+            covered.Height[24*w+56]==-8 && bare.Water.Receiver(24*w+56) && !covered.Water.Receiver(24*w+56),
+            "floating pads mask only their reflections and preserve the submerged rock relief and flat deep bed");
         float Z(int x,int y)=>bed.Height(y*w+x);
         check(float.IsNaN(Z(13,30)) && float.IsNaN(Z(121,32)) && Z(64,64)==-24 &&
             Z(17,64)>Z(24,64) && Z(24,64)>Z(32,64) && Z(32,64)>Z(40,64) && Z(42,64)>Z(52,64),

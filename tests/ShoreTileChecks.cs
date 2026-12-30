@@ -422,7 +422,7 @@ static class ShoreTileChecks
             stable&=surface.Mirror==i && Math.Abs(surface.Bend.X)+Math.Abs(surface.Bend.Y)<.36f &&
                 Math.Abs(surface.Tint.X/pool.Tint(i).X-1)<.055f && Math.Abs(surface.Normal.Length()-1)<.001f;
         }
-        check(stable,"moving water keeps reflected rows continuous, refraction subpixel and tint changes below 5.5 percent");
+        check(stable,"moving water keeps reflected rows continuous, the slope bounded and tint changes below 5.5 percent");
     }
 
     static void Ripples(Scene scene,WorldMesh mesh,Action<bool,string> check)
@@ -699,7 +699,8 @@ static class ShoreTileChecks
         check(beach.Sandy && beach.Ground(0,0)==24 && beach.Ground(25,16)==24 &&
             beach.WaterBase.Sheet=="Maps/spring_beach" && beach.WaterLevel==-1 &&
             pages.Single(p=>p.Label=="Island").Ground(0,0)==39 &&
-            pages.Single(p=>p.Label=="Island").WaterLevel==TidalArt.BeachWater && forest.WaterLevel==Terrain.DefaultWater,
+            pages.Single(p=>p.Label=="Island").WaterLevel==TidalArt.BeachWater && forest.WaterLevel==Terrain.DefaultWater &&
+            pages.Single(p=>p.Label=="Farm").WaterLevel==Terrain.FarmWater,
             "the review beach continues seasonal sand to its border with a single shallow water level");
         check(beach.Water.Where(c=>c.Value!="").All(c=>
             (entries[c.Value].Frame>=370)==(ShoreTile.Neighbours(c.Key.X,c.Key.Y,beach.Board)!=0)),

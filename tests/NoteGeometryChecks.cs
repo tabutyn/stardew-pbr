@@ -253,7 +253,7 @@ internal static class NoteGeometryChecks
             for(int x=actor.Left;x<actor.Left+actor.Width;x++)
             for(int y=actor.Y-actor.Height;y<actor.Y;y++)actor.Paint(x,y,color);
             var buffer=new uint[w*h];
-            var lens=new OrbitLens(w,h,new(bankX,top+20,-fall),new(bankX,top+26));
+            var lens=new OrbitLens(w,h,new(bankX,top+20,-fall),new(bankX,top+20+fall));
             var camera=new Survey(w,h,view,false,buffer,lens:lens,mesh:mesh,calibration:Reconstruction.Game);
             camera.Reuse(cache);
             camera.DrawBands(smooth,new[]{actor},light,bands);

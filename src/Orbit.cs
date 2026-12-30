@@ -255,7 +255,7 @@ internal sealed partial class Survey
         // faces and buried terrain cost no shadow rays.
         // Composite through visible water only. The depth buffer continues
         // to describe the surface that catches the lamp and its ripples.
-        bool Below(int id,Vector3 p,Vector3 face,out (Vector3 Color,Vector3 Transmission) sample)
+        bool Below(int id,Vector3 p,out (Vector3 Color,Vector3 Transmission) sample)
         {
             sample=default;
             if(WaterMode==WaterView.Hidden || id!=-1 || fish==null)return false;
@@ -266,9 +266,7 @@ internal sealed partial class Survey
             if((uint)x>=w || (uint)y>=h)return false;
             int i=y*w+x;
             if(Abs(rest.Z-scene.Height[i])>.001f || !scene.Water!.Receiver(i))return false;
-            var bend=Rings.Active && scene.Water.Clearance(i)>2?
-                Reflections.Refraction(new(face.X,face.Y)):default;
-            var below=fish.Through(i,w,bend);
+            var below=fish.Through(i,w,Reflections.SubmergedShift(scene.Water.WakeBend(i,Rings)));
             sample=(below.Color,new Vector3(below.Open));
             return true;
         }
@@ -297,7 +295,7 @@ internal sealed partial class Survey
                     var normal=light.Painted(point,face,id);
                     bool metal=fragmentMetal![i];
                     var glow=Vector3.Zero;
-                    if(Below(id,point,face,out var below))
+                    if(Below(id,point,out var below))
                     {
                         rgb*=below.Transmission;
                         glow+=below.Color;
@@ -347,7 +345,7 @@ internal sealed partial class Survey
                 var factor=light.Exposure(point,fragmentNormal[i],fragmentOwner[i]);
                 var glint=fragmentMetal![i]?light.HandleGlint(point,fragmentNormal[i],eye,fragmentOwner[i]):Vector3.Zero;
                 var lit=rgb*factor+glint;
-                if(Below(fragmentOwner[i],point,fragmentNormal[i],out var below))
+                if(Below(fragmentOwner[i],point,out var below))
                     lit=lit*below.Transmission+below.Color;
                 if(WaterMode!=WaterView.Hidden && Rings.Active && channel==DisplayMode.Lit && fragmentOwner[i]==-1 && Abs(fragmentNormal[i].Z-1)>.0001f)
                 {
@@ -438,8 +436,7 @@ internal sealed partial class Survey
                     Vector2 offset=default;
                     if(Rings.Active && water.Clearance(source)>2)
                     {
-                        var (_,tilt)=Rings.Surface(scene,new(source%w,source/w+level,level));
-                        var bend=Reflections.Refraction(tilt)*Math.Clamp((water.Clearance(source)-2)/4f,0,1);
+                        var bend=water.WakeBend(source,Rings);
                         var shift=Reflections.ReflectionShift(bend);
                         offset=new(scale*(cos*shift.X-sin*shift.Y),-vertical*up*(sin*shift.X+cos*shift.Y));
                     }
@@ -1091,6 +1088,15 @@ internal sealed partial class Survey
                     Quad(new(first,row,z),new(x,row,z),new(x,row+1,z),new(first,row+1,z),Vector3.UnitZ,liquid:water);
                 }
             }
+            // Native pad ink already occupies the surface. Include the
+            // exact opaque triangles in the shared caster mesh as well.
+            if(scene.Water is { } pond)
+                foreach(var pad in pond.Pads)
+                for(int k=0;k<pad.Faces.Length;k+=2)
+                {
+                    var f=pad.Faces[k];
+                    Quad(pad.Points[f.A],pad.Points[f.B],pad.Points[f.C],pad.Points[pad.Faces[k+1].C],Vector3.UnitZ);
+                }
             foreach(var (left,right,start,rise) in scene.Frame.World.ShelfApproaches)
             {
                 int back=start+rise;
@@ -1631,7 +1637,7 @@ internal sealed partial class Survey
             // Natural Standard Farm shore walls stand vertically. The
             // water remains level; the lip meets the dry ground at Z=0.
             bool upperWater=land.OpenWater(i-w),lowerWater=land.OpenWater(i);
-            int waterLevel=reviewChannel?ReviewRiver.WaterLevel:Terrain.DefaultWater;
+            int waterLevel=land.WaterLevel(x,upperWater?y-1:y);
             if(plumbBanks && upperWater!=lowerWater &&
                 (high==0 && low==waterLevel || low==0 && high==waterLevel))
             {

@@ -114,7 +114,7 @@ internal sealed partial class Terrain
         if(frame.Profiles!=null || frame.World.Coast!=null)BuildBanks(frame);
         if(frame.Profiles?.TownRiverInk!=null)PrepareTownPool(area);
         instanced=new bool[tiles.Length];
-        var turns=new List<(int X,int Y,bool West,Vector3[] Path)>();
+        var turns=new List<(int X,int Y,bool West,Vector3[] Path,int SideEnd)>();
         for(int ty=Math.Max(0,area.Y/16);ty<world.Height && ty*16<area.Y+h;ty++)
         for(int tx=Math.Max(0,area.X/16);tx<world.Width && tx*16<area.X+w;tx++)
         {
@@ -223,7 +223,16 @@ internal sealed partial class Terrain
                     int corner=left+edge.South;
                     if((uint)corner>=w || corner==0 || x!=(edge.South==CliffBoundary.Right?corner-1:corner))continue;
                     var path=x<corner?strip.East:strip.West;
-                    turns.Add((corner,y,x<corner,path));
+                    // The outside of a closed return is still a rock
+                    // wall after the lower surface emerges behind it.
+                    int sideEnd=y;
+                    if(run is { } flight)
+                    {
+                        var side=x<corner?flight.East:flight.West;
+                        int port=x<corner?flight.X+flight.Width+side.Span:flight.X-side.Span;
+                        if(side.Closed && corner+area.X==port)sideEnd+=side.SouthRun;
+                    }
+                    turns.Add((corner,y,x<corner,path,sideEnd));
                 }
             }
             if(!whole || grade)continue;
@@ -274,14 +283,14 @@ internal sealed partial class Terrain
 
         // The neighbouring ground can be a falling tread or a rising
         // field. Follow it until it actually crosses the wall in world Y.
-        foreach(var (x,y,west,path) in turns)
+        foreach(var (x,y,west,path,sideEnd) in turns)
         for(int row=y;row<h;row++)
         {
             int i=row*w+x;
             var side=GroundEdge(west?i:i-1,x,row,west?-.5f:.5f);
-            if(side.Top.Y>=path[^1].Y)break;
+            if(row>=sideEnd && side.Top.Y>=path[^1].Y)break;
             rearCorners[i]=path;
-            if(side.Bottom.Y>=path[^1].Y)break;
+            if(row+1>=sideEnd && side.Bottom.Y>=path[^1].Y)break;
         }
     }
 }
