@@ -98,7 +98,7 @@ internal sealed record RenderSettings
     }
 
     internal const int MaxOcclusion=600,OcclusionStep=25;
-    readonly int occlusion=100;
+    readonly int occlusion=200;
     public int AmbientOcclusionPercent
     {
         get=>occlusion;

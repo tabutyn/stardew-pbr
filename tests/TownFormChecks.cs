@@ -31,6 +31,9 @@ internal static class TownFormChecks
             trailer.Hit(22,63,out float wheel,out _) && wheel<.7f &&
             trailer.Hit(53,61,out float step,out var stepNormal) && step<=1.4f && stepNormal.Z>.9f,
             "the native trailer fits its roof equipment, paired wheels and step using the same solid as the shadow");
+        check(trailer.Hit(93,6,out float crown,out var lid) && lid.Z>.98f &&
+            trailer.Hit(93,10,out float pipe,out var barrel) && barrel.Y>.9f && crown>pipe && pipe>45,
+            "trailer flue has a level cap on a vertical cylinder above the roof");
         var haley=Build(Design.MapHaleyHouse,127,159);
         check(haley.Hit(22,11,out _,out _) && haley.Hit(83,6,out _,out _) && !haley.Hit(47,10,out _,out _)
             && haley.Hit(87,156,out _,out _) && !haley.Hit(49,155,out _,out _),
@@ -41,6 +44,9 @@ internal static class TownFormChecks
         check(alex.Hit(30,158,out float houseFoot,out var houseWall) && houseFoot<1 && houseWall.Y>.99f &&
             alex.Hit(139,158,out float eastFoot,out _) && eastFoot<1,
             "George and Evelyn's siding reaches the same ground across the two roof sections");
+        check(alex.Hit(13,49,out _,out var brick) && brick.Y>.99f &&
+            alex.Hit(13,55,out _,out var shingle) && shingle.Z>.5f,
+            "masonry ends where the sloping roof crosses the chimney instead of continuing across the shingles");
         var alexPaint=Enumerable.Range(0,142*159).Select(i=>
             alex.Hit(i%142,i/142,out _,out _)?(byte)1:(byte)0).ToArray();
         var alexFacade=SpriteSkin.Shape(alex,alexPaint,true,.6f,stenciledShadowGaps:true,compactRuns:true,
@@ -76,6 +82,17 @@ internal static class TownFormChecks
         check(mayor.Column(23,65)>50 && mayor.Column(72,65)>50 &&
               mayor.Column(45,62)>45 && mayor.Column(4,80)==0,
             "the Mayor's porch has an independent projection above the entry");
+        check(mayor.Hit(24,198,out float postFoot,out var postNormal) && mayor.Hit(24,161,out float postHead,out var shaft) &&
+            Math.Abs(postHead-postFoot-37)<.01f && postNormal.Y>.98f && shaft.Y>.98f,
+            "the porch shaft is a constant cylinder from the square base to its capital");
+        check(Enumerable.Range(98,16).All(x=>
+            mayor.Hit(x,x-53,out _,out var brick) && brick.Y>.99f &&
+            mayor.Hit(x,x-52,out _,out var pitch) && pitch.Z>.5f && pitch.X>.5f),
+            "the Manor flue meets the painted diagonal with roof immediately below all sixteen brick columns");
+        check(mayor.Hit(13,60,out _,out var dormerShingle) && dormerShingle.Z>.5f &&
+            mayor.Hit(38,136,out _,out var trim) && trim.Y>.99f &&
+            mayor.Hit(17,156,out float blue,out _) && blue<29,
+            "the rear pitch, patterned gable edge and recessed blue boards occupy separate planes");
         bool ManorTread(int row,float height)=>mayor.Hit(47,row,out float z,out var n) &&
             MathF.Abs(z-height)<.0001f && n.Z>.99f;
         check(ManorTread(192,7.3f) && ManorTread(197,4.65f) && ManorTread(203,2.35f) &&

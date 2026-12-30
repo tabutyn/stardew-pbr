@@ -379,10 +379,12 @@ internal sealed partial class Builder
         // is painted between x46 and x65. Only the doorway is recessed.
         Eaves(0,41.5f,3.75f,(0,56.5f),(46,102.5f),(65,102.5f),(112,55.75f));
         Roof(.35f,40,0,(4,55),(46,98.75f),(65,98.75f),(80,83.7f));
-        Roof(17,40,0,(80,83.7f),(97,66.75f));
-        Roof(.35f,17,45,(80,83.7f),(97,66.75f));
+        // Red door slats occupy native rows 96..127. The vertical
+        // wall continues above the lintel to the actual sloped eave.
+        Roof(7.5f,40,0,(80,83.7f),(97,66.75f));
+        Roof(.35f,7.5f,47.65f,(80,83.7f),(97,66.75f));
         Roof(.35f,40,0,(97,66.75f),(110,53.75f));
-        Box(80,97,0,17,0,3);Box(80,97,5,17,3,6);Box(80,97,10,17,6,9);
+        Box(80,97,0,7.5f,0,3);Box(80,97,3,7.5f,3,6);Box(80,97,6.75f,7.5f,6,8.5f);
     }
 
     void MapMarket()

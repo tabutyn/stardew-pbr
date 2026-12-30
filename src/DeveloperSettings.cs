@@ -42,7 +42,7 @@ internal sealed record GraphicsDefaults
     // Only the explicit Save as Default command persists this session control.
     public int IndirectPercent {get;init;}=100;
     internal RenderSettings Effective=>Rendering with {IndirectPercent=IndirectPercent};
-    public AirMode Air {get;init;}
+    public AirMode Air {get;init;}=AirMode.Shafts;
     public AirSource Source {get;init;}
     internal static GraphicsDefaults Capture(RenderSettings settings,ShadowDevice? gpu,GraphicsDefaults before)=>
         new(){IndirectPercent=settings.IndirectPercent,Rendering=settings with {PreviewMinutes=null,SweepStart=null,Transition=null},

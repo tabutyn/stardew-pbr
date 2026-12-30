@@ -4,6 +4,16 @@ namespace StardewPBR;
 
 internal static class TownFenceArt
 {
+    // A turned picket is spread across Front and Buildings. Own both
+    // corner pairs together with the return, only when the adjoining
+    // straight stamp proves its direction. Single end panels stay flat.
+    internal static bool JoinedEnd(int id,int x,int y,Func<int,int,int,bool> has)
+    {
+        if(id is not (800 or 802 or 896 or 898))return false;
+        int run=id%32==0?864:866;
+        return has(x,y,id) && has(x,y+1,id+32) && has(x,id<864?y+2:y-1,run);
+    }
+
     internal static bool Rail(Design d)=>d is Design.TownRail or Design.TownRailStart or
         Design.TownRailEnd or Design.TownRailFoot;
 
@@ -48,7 +58,7 @@ internal sealed partial class Builder
         var builder=new Builder();
         bool Ink(int x,int y)=>(uint)x<FenceWidth && (uint)y<height && mask[y*FenceWidth+x]!=0;
         int depth=d==Design.TownPost?builder.NorthSouthTownRail(height,tiles,Ink):
-            builder.EndTownPickets(height,tiles,Ink);
+            builder.EndTownPickets(d,height,tiles,Ink);
         var faces=new List<Facet>();
         builder.AppendTown(faces,true);
         return new(faces.ToArray(),FenceWidth,height,depth,true,separateShadowParts:true){NativeContacts=true};
@@ -95,14 +105,42 @@ internal sealed partial class Builder
             int start=Math.Max(0,(int)Math.Floor(height-far-high));
             int end=Math.Min(height,(int)Math.Ceiling(height-near-low));
             if(end<=start)return;
-            AppendPaintedVolume(FenceWidth,end-start,(x,y)=>ink(x,y+start),(x,y,_)=>
+            // The board joins the axis of each round post. Never
+            // extrude the post's full painted width along the beam.
+            AppendPaintedVolume(FenceWidth,end-start,(x,y)=>x is >=6 and <10 && ink(x,y+start),(x,y,_)=>
                 (Math.Clamp(height-y-start-near,low,high),
                  Math.Clamp(height-y-start-far,low,high)),compact:true,origin:end-height);
         }
     }
 
-    int EndTownPickets(int height,int[] tiles,Func<int,int,bool> ink)
+    int EndTownPickets(Design d,int height,int[] tiles,Func<int,int,bool> ink)
     {
+        if(tiles[0] is 800 or 802 || tiles[^1] is 928 or 930)
+        {
+            // Preserve the actual four-pixel side rail from the straight
+            // tile. The other pickets are perpendicular to it at each end.
+            int start=Array.FindIndex(tiles,t=>t is 864 or 866);
+            int left=d==Design.TownLeft?5:8,right=left+4;
+            if(start>=0)
+            {
+                int row=start*16+8;
+                int a=0,b=16;
+                while(a<b && !ink(a,row))a++;
+                while(b>a && !ink(b-1,row))b--;
+                if(b-a is >=2 and <=6){left=a;right=b;}
+            }
+            bool Side(int x)=>x>=left && x<right;
+            int far=AppendPaintedVolume(16,height,(x,y)=>Side(x) && ink(x,y),(x,y,_)=>
+                (Math.Min(29,height-y),Math.Max(0,29-y)),compact:true);
+            for(int j=0;j<tiles.Length-1;j++)
+            {
+                if(tiles[j] is not (800 or 802 or 896 or 898))continue;
+                int offset=j*16;
+                far=Math.Max(far,AppendPaintedVolume(16,32,(x,y)=>!Side(x) && ink(x,y+offset),
+                    (x,y,_)=>(Math.Clamp(30-y,0,29),Math.Clamp(27-y,0,29)),compact:true,origin:offset+32-height));
+            }
+            return far;
+        }
         float rise=Math.Min(26,height-2);
         bool Cap(int x,int row)=>x<7 && tiles[row/16] is 740 or 772;
         int depth=AppendPaintedVolume(FenceWidth,height,(x,y)=>!Cap(x,y) && ink(x,y),(x,y,_)=>

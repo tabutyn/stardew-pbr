@@ -64,8 +64,11 @@ internal sealed partial class Builder
         Roof(.35f,52,0,(109,50.5f),(124,50.5f),(139.9f,36.5f));
         // The front sill is against the grass. Only the gray chimney
         // projects out above the left roof slope.
-        Box(4.75f,18.75f,36.5f,47,43,82);
-        Box(4.5f,19.25f,36.5f,47,82,84.25f);
+        // At x=5 the last brick is on row 55, dropping to row
+        // 45 at x=16. The front edge of the roof occludes the flue
+        // along this diagonal. Keep masonry on one vertical plane.
+        Box(4,18,43.5f,50,46,78);
+        Box(4,18,43,50,78,81);
     }
 
     void MapMayorHouse()
@@ -79,18 +82,22 @@ internal sealed partial class Builder
         // the entrance roof so its pitch wins the native contact.
         Roof(47.4f,55,0,(2,49.4f),(16,63.4f));
         Roof(47.4f,55,0,(80,111.5f),(142,49.4f));
-        Eaves(10,82,4,(15,57),(45,87),(51,87),(80,57));
-        Box(11,12,65,77,94,97);
-        Box(12,49,65,77,94,98);
-        Box(13,44,67,79,64,94);
+        // The blue fascia is behind the gable edge. Use a separate
+        // fascia plane and keep the dormer's planks behind both roofs.
+        Eaves(12,82,5,(15,59),(25,66),(45,85),(51,85),(70,66),(80,59));
+        // Dormer cap occupies rows 48..59. Its left apron ends at
+        // column 13, leaving the rear pitch visible below the corner.
+        Box(11,12,69,77,94,97);
+        Box(12,49,69,77,94,98);
+        Box(14,44,69,79,64,94);
         // The painted pediment sits over a recessed doorway. Only the
         // porch posts reach the grass at the sides of the entrance.
         Extrude(23.8f,28,50.6f,0,new (float X,float Z)[]{
             (25,53),(46.25f,73.4f),(49.5f,73.4f),(71.8f,53)});
         Box(27.5f,67.5f,25.4f,48,7.3f,51);
         Box(28,67,23.8f,28.5f,44,50.6f);
-        Box(16,19,32.2f,36,0,52);
-        Box(77,80,31.25f,36,0,53);
+        Box(16,19,39,48,0,52);
+        Box(77,80,39,48,0,53);
         MayorPost(24,17.1f,25.7f,13.8f);
         MayorPost(71.9f,15.1f,25.7f,14.1f);
         Box(18,30,16.35f,25.7f,0,1.2f);
@@ -100,8 +107,11 @@ internal sealed partial class Builder
         Box(32,64,15.4f,25.7f,0,2.35f);
         Box(32,64,18.9f,25.7f,2.35f,4.65f);
         Box(32,64,22.15f,25.7f,4.65f,7.3f);
-        Box(98.1f,113.95f,61.25f,71,66,137);
-        Box(98.1f,113.95f,61,71,137,139);
+        // Masonry meets the right pitch at the outlined edge in row 45 of column 98,
+        // descending one row per column to the final brick at 113.
+        // Move the shaft back while keeping its lip on rows 13..24.
+        Box(98,114,80.4f,90,80,116);
+        Box(98,114,80,92,116,118);
 
         // The long planter wraps the right post at the front. Its soil
         // carries the native flowers at Z7 and the lip is a separate rim.
@@ -118,8 +128,9 @@ internal sealed partial class Builder
         {
             Box(x-width/2,x+width/2,front,back,0,2.9f);
             float depth=(front+back)/2;
-            Turn(x,depth,width/2,(back-front)/2,16,(2.9f,1),(5.2f,.91f),
-                (8.4f,.7f),(49.4f,.7f),(52.2f,.87f),(55,1));
+            // Parallel fluting runs from the square plinth to the
+            // pediment. Do not taper either end of the stone shaft.
+            Turn(x,depth,5.45f,(back-front)/2,32,(2.9f,1),(55,1));
         }
     }
 
@@ -270,6 +281,10 @@ internal sealed partial class Builder
                 float rear=Math.Clamp(row-26.1f,0,z);
                 return (z,Math.Max(rear,Math.Min(1.35f,.75f*z)));
             },compact:true);
+        // A narrow flue intersects the curved roof. Its circular cap
+        // and vertical wall cast even when viewed along the trailer.
+        if(Enumerable.Range(89,7).Count(x=>Ink(x,9) && (pixel(x,9)&255)<225)>=4)
+            builder.Turn(93.5f,10.25f,4.25f,2.5f,24,(40,1),(46.7f,1),(47.3f,1.08f));
         int wheels=builder.AppendPaintedVolume(w,h,(x,y)=>Ink(x,y) && Wheel(x,y),(x,y,_)=>
         {
             float radius=MathF.Abs(x-(x<50?22.5f:101.5f))/6.5f;
@@ -290,11 +305,6 @@ internal sealed partial class Builder
             int red=(int)(c&255),green=(int)(c>>8&255),blue=(int)(c>>16&255);
             if(x is >=34 and <=52 && y is >=6 and <=14)
                 return red<210?.95f:.75f; // low rectangular skylight and surrounding lip
-            if(x is >=87 and <=97 && y is >=4 and <=13 && red<225)
-            {
-                float r=MathF.Abs(x-92.5f)/5.5f;
-                return .55f+1.6f*MathF.Sqrt(Math.Max(0,1-r*r));
-            }
             if((x is >=13 and <=29 or >=95 and <=111) && y is >=29 and <=45 ||
                x is >=49 and <=59 && y is >=34 and <=44)
                 return green>red+18 && blue>green+8?-.68f:.44f;

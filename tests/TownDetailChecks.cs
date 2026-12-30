@@ -6,6 +6,24 @@ internal static class TownDetailChecks
 
     internal static void Run(Action<bool,string> check)
     {
+        foreach(bool right in new[]{false,true})
+        {
+            int fenceId=right?866:864;
+            int[] ids={fenceId-64,fenceId-32,fenceId,fenceId,fenceId+32,fenceId+64};
+            bool Has(int x,int y,int k)=>x==5 && (uint)y<ids.Length && ids[y]==k;
+            check(TownFenceArt.JoinedEnd(ids[0],5,0,Has) && TownFenceArt.JoinedEnd(ids[4],5,4,Has) &&
+                !TownFenceArt.JoinedEnd(ids[4],5,4,(x,y,k)=>k!=fenceId && Has(x,y,k)),
+                "native fence ownership needs both corner stamps and a matching side continuation");
+            int first=right?8:5;
+            var ink=Enumerable.Range(0,96*16).Select(i=>(byte)(i%16>=first && i%16<first+4 ||
+                (i/16<32 || i/16>=64) && (right?i%16<7:i%16>9)?1:0)).ToArray();
+            var run=Builder.TownFenceReturn(right?Design.TownRight:Design.TownLeft,96,ink,ids);
+            check(Enumerable.Range(0,ink.Length).All(i=>run.Hit(i%16,i/16,out _,out _)==(ink[i]!=0)) &&
+                Enumerable.Range(4,60).All(d=>run.Column(first+1,run.RearDepth-1-d)==29 &&
+                    run.Underside(first+1,run.RearDepth-1-d)==0) &&
+                run.Column(right?4:13,run.RearDepth-34)==0 && run.WorldFaces.All(f=>f.CastsShadow),
+                "both picket corners join a full-height return without a cross wall or a floating section");
+        }
         var bed=Build(Design.TownPlanter,64,48);
         check(Enumerable.Range(3,42).All(x=>bed.Hit(x,21,out var z,out var n) && z==11 && n.Z>.99f)
             && bed.Column(56,31)==0 && bed.Column(38,31)>0,
@@ -62,7 +80,7 @@ internal static class TownDetailChecks
         var longRail=Builder.TownFenceReturn(Design.TownPost,64,endRun,new[]{361,386,411,436});
         int RailColumn(int depth)=>longRail.RearDepth-depth-1;
         check(new[]{34,15,3}.All(d=>longRail.Column(8,RailColumn(d))==22) &&
-            longRail.Column(8,RailColumn(24))==18 && longRail.ColumnGap(8,RailColumn(24)).Contains(12) &&
+            longRail.Column(4,RailColumn(24))==0 && longRail.Column(8,RailColumn(24))==18 && longRail.ColumnGap(8,RailColumn(24)).Contains(12) &&
             longRail.Underside(8,RailColumn(3))==0 &&
             longRail.WorldFaces.All(f=>f.CastsShadow),
             "the north–south rail seats posts at the three authored crown rows and leaves air between beams");
@@ -234,6 +252,7 @@ internal static class TownDetailChecks
             var paint=SideArt(mirror);
             var fitted=Builder.TownHardware(mirror?Design.TownRightBench:Design.TownSideBench,16,48,paint);
             return fitted.NativeContacts && fitted.WorldFaces.All(f=>f.CastsShadow) &&
+                fitted.Hit(mirror?5:10,36,out float arm,out _) && arm>=10 &&
                 fitted.Hit(mirror?13:2,8,out _,out _) && !fitted.Hit(mirror?10:5,21,out _,out _) &&
                 Enumerable.Range(0,paint.Length).All(i=>fitted.Hit(i%16,i/16,out _,out _)==(paint[i]!=0));
         }),"both native side benches support the painted lips, gaps and feet at the game camera angle");
@@ -917,6 +936,11 @@ internal static class TownDetailChecks
             saloon.Hit(0,46,out _,out var westPitch) && westPitch.X<-.6f &&
             !saloon.Hit(0,38,out _,out _) && saloon.Hit(50,143,out float foot,out _) && foot<1,
             "the Stardrop Saloon has a level stair at the inset door and a single front plane");
+        check(saloon.Hit(88,97,out float doorHead,out var headNormal) &&
+            saloon.Hit(88,127,out float doorFoot,out var footNormal) &&
+            MathF.Abs(doorHead-doorFoot-30)<.01f && doorFoot>=9 && headNormal.Y>.99f && footNormal.Y>.99f &&
+            saloon.Hit(86,73,out float brick,out var wallNormal) && wallNormal.Y>.99f && brick>69,
+            "native saloon door remains vertical from lintel to top tread with brick above");
         var saloonPaint=Enumerable.Range(0,112*144).Select(i=>
             saloon.Hit(i%112,i/112,out _,out _)?(byte)1:(byte)0).ToArray();
         var saloonFit=SpriteSkin.Shape(saloon,saloonPaint,true,.6f,stenciledShadowGaps:true,compactRuns:true,

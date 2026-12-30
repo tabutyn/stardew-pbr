@@ -10,10 +10,10 @@
       "NormalMaps": true,
       "CastShadows": true,
       "Fixtures": true,
-      "AmbientOcclusionPercent": 100
+      "AmbientOcclusionPercent": 200
     },
     "IndirectPercent": 100,
-    "Air": "Off",
+    "Air": "Shafts",
     "Source": "All"
   },
   "Favorites": [

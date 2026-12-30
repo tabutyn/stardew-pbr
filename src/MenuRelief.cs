@@ -50,9 +50,9 @@ internal sealed class MenuRelief
     internal static bool CurrencyFrame(int x,int y,int width,int height)=>
         x==193 && y==373 && width==9 && height is 9 or 10;
 
-    public MenuRelief(int width,int height)
+    public MenuRelief(int width,int height,bool nativePixels=false)
     {
-        Step=Math.Max(4,Math.Max((width+399)/400,(height+239)/240));
+        Step=nativePixels?1:Math.Max(4,Math.Max((width+399)/400,(height+239)/240));
         Width=(width+Step-1)/Step;
         Height=(height+Step-1)/Step;
         Cells=new Sample[Width*Height];
@@ -63,6 +63,37 @@ internal sealed class MenuRelief
         Array.Clear(Cells);
         HasSurface=false;
         Version++;
+    }
+
+    // Only the small currency patches need exact screen coverage. At
+    // 1080p a single ordinary menu cell can be wider than a coin texel.
+    internal sealed class Detail
+    {
+        internal readonly int X,Y;
+        internal readonly MenuRelief Image;
+        internal Detail(int left,int top,int width,int height)
+        {
+            X=left;Y=top;Image=new(width,height,nativePixels:true);
+        }
+        internal void Over(in MenuSprite sprite)
+        {
+            var clip=sprite.Clip;
+            if(clip!=default)
+            {
+                if(clip.Right<=X || clip.Bottom<=Y || clip.Left>=X+Image.Width || clip.Top>=Y+Image.Height)return;
+                clip=new(clip.Left-X,clip.Top-Y,clip.Right-X,clip.Bottom-Y);
+            }
+            Image.Stamp(sprite with {At=sprite.At-new Vector2(X,Y),Clip=clip});
+        }
+    }
+    internal static Detail? CurrencyPatch(in MenuSprite sprite,int width,int height)
+    {
+        var (a,b,c)=(sprite.At,sprite.Right,sprite.Down);
+        var lo=a+Vector2.Min(b,Vector2.Zero)+Vector2.Min(c,Vector2.Zero);
+        var hi=a+Vector2.Max(b,Vector2.Zero)+Vector2.Max(c,Vector2.Zero);
+        int x=Math.Max(0,(int)MathF.Floor(lo.X)),y=Math.Max(0,(int)MathF.Floor(lo.Y));
+        int w=Math.Min(width,(int)MathF.Ceiling(hi.X))-x,h=Math.Min(height,(int)MathF.Ceiling(hi.Y))-y;
+        return w is >0 and <=128 && h is >0 and <=128?new(x,y,w,h):null;
     }
 
     internal void Stamp(in MenuSprite sprite)

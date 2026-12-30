@@ -563,6 +563,10 @@ internal sealed partial class Builder
             return (z,5.55f);
         },compact:true);
         Slat(5.4f,13.15f,19.55f,22.4f,15,22,(x,y)=>x>=5);
+        // The near arm crosses the seat in projection only. Rows
+        // 33..37 form its rim. Keep the gap between the rail and seat.
+        Slat(10,12.25f,1,3,33,38,(x,y)=>x>=4);
+        Slat(6,11,1,3,34,41,(x,y)=>x is >=12 and <=14);
         // The low front rail meets the two visible legs. The other
         // pair sits beneath the far end of the same seat.
         AppendPaintedVolume(w,h,(x,y)=>y>=39 && (y>=40 || X(x)<5) && ink(x,y),(x,y,_)=>

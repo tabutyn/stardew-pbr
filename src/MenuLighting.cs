@@ -33,6 +33,9 @@ internal sealed class MenuLighting : IDisposable
     readonly Aperture aperture;
     readonly IMonitor log;
     MenuRelief? field;
+    readonly List<MenuRelief.Detail> coins=new();
+    readonly List<Texture2D> sparkles=new();
+    readonly Color[] sparklePixels=new Color[128*128];
     Texture2D? scale,highlight;
     RenderTarget2D? copy;
     ApertureRenderer? lens;
@@ -219,6 +222,7 @@ internal sealed class MenuLighting : IDisposable
             if(resized || changed || !current.SequenceEqual(previous))
             {
                 relief.Clear();
+                coins.Clear();
                 var title=capturedMenu as TitleMenu;
                 var gold=Context.IsWorldReady?ItemRegistry.GetData("(O)GoldCoin"):null;
                 var goldAtlas=gold?.GetTexture();
@@ -230,8 +234,17 @@ internal sealed class MenuLighting : IDisposable
                     var pixels=atlases.GetValue(sprite.Texture,Read).Pixels;
                     var art=sprite.Texture==title?.titleButtonsTexture?MenuArt.TitleButtons:
                         GoldCoin(sprite,goldAtlas,goldFrame)?MenuArt.Gold:MenuArt.None;
-                    relief.Stamp(new(pixels,sprite.Texture.Width,sprite.Texture.Height,sprite.At,sprite.Right,
-                        sprite.Down,sprite.Uv,sprite.Span,sprite.Opacity,layer,sprite.Clip,art));
+                    var draw=new MenuSprite(pixels,sprite.Texture.Width,sprite.Texture.Height,sprite.At,sprite.Right,
+                        sprite.Down,sprite.Uv,sprite.Span,sprite.Opacity,layer,sprite.Clip,art);
+                    // Later text, panels and tooltips also occlude a coin.
+                    foreach(var coin in coins)coin.Over(draw);
+                    if(art==MenuArt.Gold && MenuRelief.CurrencyPatch(draw,width,height) is { } patch)
+                    {
+                        coins.Add(patch);
+                        patch.Over(draw);
+                        draw=draw with {Layer=MenuLayer.Ink};
+                    }
+                    relief.Stamp(draw);
                 }
             }
             (previous,current)=(current,previous);
@@ -286,6 +299,7 @@ internal sealed class MenuLighting : IDisposable
                     Draw(highlight!,add,comparison.Strength);
                 }
                 else Draw(highlight!,BlendState.AlphaBlend);
+                if(coins.Count>0)DrawCurrency(device,batch,pointer,comparison.Strength);
             }
             void Draw(Texture2D texture,BlendState blend,float weight=1)
             {
@@ -401,8 +415,48 @@ internal sealed class MenuLighting : IDisposable
         highlight!.SetData(highlightColors);
     }
 
+    void DrawCurrency(GraphicsDevice device,SpriteBatch batch,V2 pointer,float strength)
+    {
+        bool lit=mode==DisplayMode.Lit;
+        float radius=Math.Clamp(lastSize.X*.44f,264,880);
+        batch.Begin(SpriteSortMode.Deferred,lit?add:BlendState.AlphaBlend,SamplerState.PointClamp);
+        try
+        {
+            for(int k=0;k<coins.Count;k++)
+            {
+                var coin=coins[k];
+                var image=coin.Image;
+                if(k>=sparkles.Count)sparkles.Add(new Texture2D(device,128,128));
+                for(int i=0;i<image.Cells.Length;i++)
+                {
+                    var sample=image.Cells[i];
+                    if(!sample.Coin || sample.Ink){sparklePixels[i]=Color.Transparent;continue;}
+                    if(lit)
+                    {
+                        var delta=pointer-new V2(coin.X+i%image.Width+.5f,coin.Y+i/image.Width+.5f);
+                        float s=MenuRelief.Light(sample,delta,radius).Shine*strength;
+                        sparklePixels[i]=new Color(s,s*.78f,s*.52f);
+                    }
+                    else
+                    {
+                        float v=mode==DisplayMode.Metalness?sample.Material.Metal:sample.Material.Rough;
+                        sparklePixels[i]=mode==DisplayMode.SurfaceNormals
+                            ?new Color(.5f+.5f*sample.Normal.X,.5f-.5f*sample.Normal.Y,.5f+.5f*sample.Normal.Z)
+                            :new Color(v,v,v);
+                    }
+                }
+                var rect=new Rectangle(0,0,image.Width,image.Height);
+                sparkles[k].SetData(0,rect,sparklePixels,0,image.Cells.Length);
+                batch.Draw(sparkles[k],new Vector2(coin.X,coin.Y),rect,Color.White);
+            }
+        }
+        finally {batch.End();}
+    }
+
     void DisposeTargets()
     {
+        foreach(var t in sparkles)t.Dispose();
+        sparkles.Clear();coins.Clear();
         scale?.Dispose();highlight?.Dispose();copy?.Dispose();lens?.Dispose();
         scale=highlight=null;copy=null;lens=null;lastVersion=-1;
     }

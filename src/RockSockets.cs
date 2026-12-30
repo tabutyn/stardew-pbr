@@ -120,6 +120,51 @@ internal sealed partial class SpriteLandscape
     // a stair, a graded landing, a rear edge or the back of a return.
     static readonly SpriteTile.Port plateau=new(_=>SpriteTile.Rise);
     static readonly SpriteTile.Port field=new(_=>0);
+    // A narrow return often sees only unclassified grass on its
+    // inside. If a whole side course matches the exposed rock rail
+    // and the next side already agrees, carry that height to the corner.
+    // Compare the complete span before changing a single placement.
+    HashSet<int> AlignReturns(List<(int Index,SpriteTile Tile,TerrainSprite? Source)> buried)
+    {
+        var returns=buried.ToDictionary(p=>p.Index,p=>p.Tile);
+        var lifted=new HashSet<int>();
+        for(int i=0;i<grid.Length-Width;i++)
+        {
+            var toe=grid[i];
+            if(toe.Asset is not {Side:true,Toe:true} tile)continue;
+            int dx=tile.ShelfDirection;
+            int x=i%Width;
+            if((uint)(x-dx)>=Width || (uint)(x+dx)>=Width)continue;
+            var next=grid[i+Width];
+            if(returns.GetValueOrDefault(i+Width)?.Kind!=(dx==1?ReliefKind.EastHigh:ReliefKind.WestHigh) ||
+                next.Level!=toe.Level+1 || next.Transition!=null)continue;
+            int row=3;
+            for(;row>=0;row--)
+            {
+                int j=i-(3-row)*Width;
+                if(j<0)break;
+                var s=grid[j];var adjacent=grid[j-dx];
+                if(s.Asset?.ShelfDirection!=dx || s.Asset.Row!=row || s.Level!=toe.Level ||
+                    s.Mount!=s.Z || adjacent.Asset is not {Front:true,Side:false} front ||
+                    front.Row!=row || front.Key.Family!=tile.Key.Family || adjacent.Mount!=next.Z ||
+                    stairSides.Contains(j) || stairReturns.ContainsKey(j) || grades.ContainsKey(j) ||
+                    approaches.ContainsKey(j) || s.Transition!=null || s.FittedFace!=null)break;
+                var aligned=s with {Level=next.Level};
+                // A diagonal cap can slope across half a tile. Lower
+                // courses must match at all sixteen edge samples.
+                float gap=dx==1?HorizontalGap(adjacent,aligned):HorizontalGap(aligned,adjacent);
+                if(gap>(row==0?8:.01f))break;
+            }
+            if(row>=0 && !(row==0 && i/Width==2))continue;
+            for(int j=i;j>=0 && j>=i-3*Width;j-=Width)
+            {
+                grid[j]=grid[j] with {Level=next.Level};
+                lifted.Add(j);
+            }
+        }
+        return lifted;
+    }
+
     void FitContacts(TerrainSpriteMap map,TerrainSprite?[] owners)
     {
         var covers=new Covers(map,owners);

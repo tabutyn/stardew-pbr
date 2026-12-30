@@ -21,7 +21,7 @@ internal static unsafe class CompositeChecks
         var restored=System.Text.Json.JsonSerializer.Deserialize<RenderSettings>(
             System.Text.Json.JsonSerializer.Serialize(graded));
         check(restored is {Occlusion:325} &&
-            System.Text.Json.JsonSerializer.Deserialize<RenderSettings>("{}") is {Occlusion:100,Samples:16} &&
+            System.Text.Json.JsonSerializer.Deserialize<RenderSettings>("{}") is {Occlusion:200,Samples:16} &&
             System.Text.Json.JsonSerializer.Deserialize<RenderSettings>("""{"SoftShadows":false}""") is {Samples:1},
             "3D settings retain the weight and migrate older saves");
         var gain=set.AdjustIndirect(603);

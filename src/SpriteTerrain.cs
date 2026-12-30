@@ -203,6 +203,7 @@ internal sealed partial class Terrain
         if(frame.World.PortalStone!=null)portalRear=BackwoodsPortal.Rear(frame.Reconstruction.CliffRise);
         if(!composite && (frame.Profiles!=null || frame.World.Coast!=null))BuildBanks(frame);
         if(frame.Profiles?.TownRiverInk!=null)PrepareTownPool(area);
+        var skins=LandscapeTiers(frame,world) is { } levels?new SpriteTile.GroundSkins(levels,w,h):null;
         instanced=new bool[tiles.Length];
         var turns=new List<(int X,int Y,bool West,Vector3[] Path,int SideEnd)>();
         for(int ty=Math.Max(0,area.Y/16);ty<world.Height && ty*16<area.Y+h;ty++)
@@ -250,6 +251,8 @@ internal sealed partial class Terrain
                 (left+16>=w || Tile(left+16,top).SurfaceZ==null) &&
                 (left==0 || Tile(left-16,top).SurfaceZ==null))
                 snow=SpriteTile.Powder(paint);
+            var skin=skins!=null && left>=0 && top>=0 && !approach && asset==null && !grade &&
+                placement.Transition==null && split==null?skins.Fit(left,top,snow):snow;
             for(int y=Math.Max(0,top);y<Math.Min(h,top+16);y++)
             for(int x=Math.Max(0,left);x<Math.Min(w,left+16);x++)
             {
@@ -294,9 +297,9 @@ internal sealed partial class Terrain
                         SetHilltopCell(x,y,new(landing.Z(u,row),landing.Z(u+1,row),
                             landing.Z(u+1,row+1),landing.Z(u,row+1)),false);
                     }
-                    else if(snow!=null)
+                    else if(skin!=null)
                     {
-                        var c0=snow.Cell(x-left,y-top);
+                        var c0=skin.Cell(x-left,y-top);
                         SetHilltopCell(x,y,new(z+c0.A,z+c0.B,z+c0.C,z+c0.D),false);
                     }
                     else if(composite)SetHilltopFlat(x,y,z);
@@ -394,7 +397,7 @@ internal sealed partial class Terrain
             {
                 instanced[top/16*columns+left/16]=true;
                 var origin=new Vector3(left,top+offset,offset);
-                Instances.Add(new(asset,snow??placement.FittedFace??placement.Transition??asset.Body,origin){Source=source});
+                Instances.Add(new(asset,skin??placement.FittedFace??placement.Transition??asset.Body,origin){Source=source});
                 if(asset.Turn && placement.FittedFace==null)
                 {
                     Instances.Add(new(asset,placement.West??asset.West!,origin){Source=source});

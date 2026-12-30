@@ -1,6 +1,6 @@
 namespace StardewPBR;
 
-// Opt-in experiment shared by the live compositor and the orbit camera.
+// Volumetric lighting shared by the live compositor and the orbit camera.
 internal enum AirMode { Off, Soft, Strong, Only, Shafts }
 internal enum AirSource { All, Sun, Cursor, Fixtures }
 

@@ -173,10 +173,23 @@ internal sealed partial class MapBuildings
                         Place(Design.TownBillboard,x,y,4,5,(u,v,k)=>v switch {
                             3=>u is 0 or 3 && k==1936,4=>k==(u is 0 or 3?1968:1971),_=>k==1840+u+32*v});
                         break;
-                    case 864: Run(Design.TownLeft,k=>k==864);break;
+                    case 864 or 866:
+                    {
+                        if(taken.Contains((x,y,id)))break;
+                        int start=y,end=y+1;
+                        while(start>0 && Has(x,start-1,id))start--;
+                        while(end<layer.LayerHeight && Has(x,end,id))end++;
+                        int lo=start,hi=end;
+                        if(start>=2 && TownFenceArt.JoinedEnd(id-64,x,start-2,Has))lo-=2;
+                        if(end+1<layer.LayerHeight && TownFenceArt.JoinedEnd(id+32,x,end,Has))hi+=2;
+                        for(int j=start;j<end;j++)taken.Add((x,j,id));
+                        Place(id==864?Design.TownLeft:Design.TownRight,x,lo,1,hi-lo,(_,row,k)=>
+                            k==id+32*(lo+row<start?lo+row-start:lo+row<end?0:lo+row-end+1));
+                        break;
+                    }
                     case 772 when Has(x,y-1,802):
                         Place(Design.TownPanel,x,y-1,1,2,(_,v,k)=>k==(v==0?802:772));break;
-                    case 740 or 772 or 866: Run(Design.TownRight,k=>k is 740 or 772 or 866);break;
+                    case 740 or 772: Run(Design.TownRight,k=>k is 740 or 772);break;
                     case 804: Rect(Design.TownPanel,1,2);break;
                     case 868: Rect(Design.TownPanel,1,2);break;
                     case 739 when Has(x,y+1,929):Place(Design.TownPanel,x,y,1,2,(_,v,k)=>k==(v==0?739:929));break;

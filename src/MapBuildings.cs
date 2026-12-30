@@ -569,7 +569,7 @@ internal sealed partial class MapBuildings
             if(layer.Tiles[x,y] is not { } tile || tile.TileSheet!=sheet)continue;
             int first=tile.TileIndex;
             var (model,rows)=TownStreet.Column(first);
-            if(rows==0 || !seen.Add((x,y,first)))continue;
+            if(rows==0 || !seen.Add((x,y,first)) || TownFenceArt.JoinedEnd(first,x,y,Present))continue;
             int row=1;
             while(row<rows && Present(x,y+row,first+32*row))row++;
             if(row==rows)

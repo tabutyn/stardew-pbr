@@ -828,6 +828,11 @@ internal static class CliffLibraryChecks
             fall.Point(x,48).Y==80 && fall.Point(x,88).Z==Terrain.DefaultWater &&
             Enumerable.Range(0,112).All(y=>Math.Abs(fall.Point(x,y).Y-fall.Point(x,y).Z-y)<.0001f),
             "the animated Town stencil preserves sprite rows and spills eight pixels past the toe");
+        check(fall.Panels.Length>4 && fall.Panels.Skip(1).SkipLast(2).All(strip=>
+            strip.C.Z<=strip.A.Z && strip.C.Y>=strip.A.Y &&
+            Math.Abs(fall.Point(0,strip.Start+.5f).Z-(strip.A.Z+strip.C.Z)/2)<.0001f &&
+            fall.FlowNormal(strip.Start+.5f).Y>fall.FlowNormal(strip.Start-.5f).Y),
+            "the curved waterfall lip turns gradually and lighting samples the same plane as each orbit strip");
         var rings=default(CursorRipples.Field).WithImpact(scene,1.32);
         check(rings.Active && Enumerable.Range(91,24).Any(y=>Math.Abs(rings.Lift(scene,new(x,y-8,-8)))>.01f) &&
             rings.Lift(scene,new(x,94,0))==0 && !scene.Water!.Cursor.Update(scene,null,1.33).Active,

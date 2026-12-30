@@ -83,7 +83,14 @@ internal sealed class RiverFall
         this.frames=frames;
         foreach(var frame in frames)
             for(int i=0;i<covered.Length;i++)covered[i]|=frame[i]>>24!=0;
-        Panels=new[]{Strip(0,Lip),Strip(Lip,bend),Strip(bend,Contact),Strip(Contact,Rows)};
+        // One strip per projected texel over the bend. The upper
+        // surface meets the vertical sheet tangentially, without a
+        // single broad facet across the entire specular highlight.
+        Panels=new Panel[3+bend-Lip];
+        Panels[0]=Strip(0,Lip);
+        for(int v=Lip;v<bend;v++)Panels[1+v-Lip]=Strip(v,v+1);
+        Panels[^2]=Strip(bend,Contact);
+        Panels[^1]=Strip(Contact,Rows);
         Panel Strip(int start,int end)
         {
             var a=Point(0,start);
@@ -100,8 +107,31 @@ internal sealed class RiverFall
 
     internal Vector3 Point(float u,float row)
     {
-        float z=row<=Lip?Upper:row<bend?Upper+(DropY-bend-Upper)*(row-Lip)/(bend-Lip):Max(Lower,DropY-row);
+        float z=row<=Lip?Upper:row<bend?Rim(row):Max(Lower,DropY-row);
         return new(X+u,Y+row+z,z);
+    }
+
+    float Rim(float row)
+    {
+        // Monotone Hermite profile in Y, slope 1 at the inlet, 0
+        // at the curtain. Cap the rate to keep every Z non-increasing.
+        float span=bend-Lip,run=DropY-Upper-Lip;
+        float slope=Math.Clamp(3*(span-run)/span,0,1);
+        float Vertex(float t)=>Upper+(run-span)*t*t*(3-2*t)+span*slope*t*t*(1-t);
+        // Inside a strip, use exactly the plane seen in orbit for picks and light.
+        float start=Floor(row)-Lip;
+        float z=Vertex(start/span);
+        return z+(Vertex((start+1)/span)-z)*(row-Floor(row));
+    }
+
+    internal Vector3 FlowNormal(float row)
+    {
+        if(row<Lip || row>=Contact)return Vector3.UnitZ;
+        if(row>=bend)return Vector3.UnitY;
+        int v=(int)row-Lip;
+        var a=Panels[v+1].Normal;
+        var b=Panels[v+2].Normal;
+        return Vector3.Normalize(Vector3.Lerp(Panels[v].Normal+a,a+b,row-MathF.Floor(row)));
     }
 
     internal bool Sample(int x,int y,int phase,out uint ink,out Vector3 point,out Vector3 normal)
@@ -111,7 +141,7 @@ internal sealed class RiverFall
         if((uint)u>=Span || (uint)row>=Rows || (ink=Pixel(u,row,phase))>>24==0)
             return Next!=null && Next.Sample(x,y,phase,out ink,out point,out normal);
         point=Point(u+.5f,row+.5f);
-        normal=Panels[row<Lip?0:row<bend?1:row<Contact?2:3].Normal;
+        normal=FlowNormal(row+.5f);
         return true;
     }
 
@@ -230,22 +260,25 @@ internal sealed partial class Survey
                 if(u<0 || u>=1 || v<0 || v>=1)continue;
                 int row=panel.Start+(int)(v*(panel.End-panel.Start));
                 uint ink=fall.Pixel((int)(u*fall.Span),row,phase);
-                if(ink>>24==0)continue;
+                // Faint spray still contributes colour, but like live picks and
+                // light receivers it must not replace the underlying surface.
+                if(ink>>24==0 || (ink>>24<32 && (normals || materialChannel || channel==DisplayMode.Mesh)))continue;
                 float z=a.Z+u*b.Z+v*c.Z;
                 int i=y*rw+x;
-                bool foam=panel.Normal.Z==1;
+                bool foam=panel.Start==0 || panel.Start==fall.Contact;
+                var normal=fall.FlowNormal(panel.Start+v*(panel.End-panel.Start));
                 if(z+(foam?.05f:0)<depth[i])continue;
                 if(WaterMode==WaterView.Transparent && channel!=DisplayMode.Original)
                     ink=(ink>>1)&0x7f7f7f7fu;
-                if(normals)pixels[i]=Pack(Scene.EncodeNormal(calibration.Normal(panel.Normal)));
+                if(normals)pixels[i]=Pack(Scene.EncodeNormal(calibration.Normal(normal)));
                 else if(materialChannel)pixels[i]=Pack(ReviewLayers.MaterialColor(new(0,.18f),channel));
-                else if(channel==DisplayMode.Mesh)pixels[i]=Pack(OrbitArt.Tint(0xffcf9970u,panel.Normal));
+                else if(channel==DisplayMode.Mesh)pixels[i]=Pack(OrbitArt.Tint(0xffcf9970u,normal));
                 else pixels[i]=ShorePaint.Over(ink,pixels[i]);
                 if(foam || ink>>24<32)continue;
                 depth[i]=z;
                 if(fragmentNormal==null)continue;
                 fragmentOwner![i]=-1;
-                fragmentNormal[i]=panel.Normal;
+                fragmentNormal[i]=normal;
                 fragmentMetal![i]=false;
             }
         }

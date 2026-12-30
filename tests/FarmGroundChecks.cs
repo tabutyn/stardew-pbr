@@ -49,6 +49,19 @@ internal static class FarmGroundChecks
         var frame=new Frame(w,h,new byte[w*h*3],new int[w*h],
             new[]{new Sprite(Kind.Ground,0,0,w,h)},Array.Empty<Vector2>(),Tiles:tiles)
             {Reconstruction=Reconstruction.Game,TurfHeights=field};
+        var lawn=new TerrainSpriteMap.Builder(w/16,h/16,TerrainLayout.Outdoor);
+        for(int ty=0;ty<h/16;ty++)
+        for(int tx=0;tx<w/16;tx++)
+            lawn.Add(tx,ty,new("outdoorsTileSheet","Back",tx<2?587:tx==2?175:351,TerrainRole.Ground));
+        var assembled=new Scene(frame with {TerrainSprites=lawn.Finish()});
+        var floor=assembled.Terrain!;
+        check(assembled.Height[20*w+12]==0 && assembled.Height[20*w+38]==2 &&
+            assembled.Height[20*w+80]==4 && assembled.FootSupport(80,20)==4,
+            "assembled native ground retains both grass tiers and supports actors");
+        var raised=floor.Instances.Where(a=>a.Offset.X==80 && a.Offset.Z==a.Offset.Y-16).ToArray();
+        check(raised.Length==1 && raised[0].Part.Cell(0,4).A+raised[0].Offset.Z==4 &&
+            floor.Instances.Any(a=>a.Offset.X==80 && a.Offset.Y==32 && ReferenceEquals(a.Part,raised[0].Part)),
+            "repeated raised lawn reuses the physical mesh at the picked height");
         var scene=new Scene(frame);
         var terrain=scene.Terrain!;
         var offset=new Scene(frame with {Area=new(160,80,w,h)});

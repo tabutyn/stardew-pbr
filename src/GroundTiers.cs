@@ -195,22 +195,7 @@ internal sealed partial class Terrain
                 (y==0 || elevation[i-w]==elevation[i]) && (y==h-1 || elevation[i+w]==elevation[i]))continue;
             levels[j]=levels[j+1]=levels[j+stride]=levels[j+stride+1]=0;
         }
-        // Bound the descent below one pixel per row. This keeps world Y
-        // increasing even at a dark grass patch right against a cliff.
-        const int step=GroundTiers.Units/2;
-        for(int pass=0;pass<2;pass++)
-        {
-            int d=pass==0?1:-1;
-            for(int k=0;k<levels.Length;k++)
-            {
-                int i=pass==0?k:levels.Length-1-k;
-                int z=levels[i];
-                if(z<=step)continue;
-                if(k%stride!=0)z=Math.Min(z,levels[i-d]+step);
-                if(k>=stride)z=Math.Min(z,levels[i-d*stride]+step);
-                levels[i]=(byte)z;
-            }
-        }
+        LimitTiers(levels,stride);
         for(int y=0;y<h;y++)
         for(int x=0;x<w;x++)
         {
@@ -278,5 +263,102 @@ internal sealed partial class Terrain
                 Plant(j%columns*16,(j/columns+1)*16,profile);
         if(frame.Profiles!=null)
             foreach(var (x,y,profile) in frame.Profiles.CliffsOutsideCrop)Plant(x,y,profile);
+    }
+}
+
+internal sealed partial class Terrain
+{
+    static void LimitTiers(byte[] levels,int stride)
+    {
+        // Bound the descent below one pixel per row. This keeps world Y
+        // increasing even at a dark grass patch right against a cliff.
+        const int step=GroundTiers.Units/2;
+        for(int pass=0;pass<2;pass++)
+        {
+            int d=pass==0?1:-1;
+            for(int k=0;k<levels.Length;k++)
+            {
+                int i=pass==0?k:levels.Length-1-k;
+                int z=levels[i];
+                if(z<=step)continue;
+                if(k%stride!=0)z=Math.Min(z,levels[i-d]+step);
+                if(k>=stride)z=Math.Min(z,levels[i-d*stride]+step);
+                levels[i]=(byte)z;
+            }
+        }
+    }
+
+    // Only drape flat Back art. Pin shared vertices at excluded tiles before
+    // limiting the slope so stairs, banks and cliff ports retain their seats.
+    byte[]? LandscapeTiers(Frame f,SpriteLandscape world)
+    {
+        if(f.TurfHeights is not { } field || field.Length!=(w+1)*(h+1) ||
+            (f.Area.X&15)!=0 || (f.Area.Y&15)!=0)return null;
+        int stride=w+1;
+        bool Flight(int left,int top)
+        {
+            foreach(var a in world.Flights)
+                if(left>=a.X && left<a.X+a.Width && top<a.Bottom && top+16>a.Top)return true;
+            return false;
+        }
+        var levels=(byte[])field.Clone();
+        for(int y=0;y<h;y+=16)
+        for(int x=0;x<w;x+=16)
+        {
+            int tx=(x+f.Area.X)/16,ty=(y+f.Area.Y)/16;
+            if((uint)tx>=world.Width || (uint)ty>=world.Height)continue;
+            var t=Tile(x,y);
+            var p=world.At(tx,ty);
+            if(p.Asset==null && p.Transition==null && world.Layers(tx,ty)==null &&
+                world.ReturnAt(tx,ty)==null && world.Surface(tx,ty)?.Kind is null or ReliefKind.Floor &&
+                !world.Grade(tx,ty,out _) && world.Approach(tx,ty)==null &&
+                !SiteOwned(t with {Material=null}) && !t.Water && !t.Deck && !t.Molten && !t.OrbitBackdrop &&
+                t.SurfaceZ==null && t.Material is null or Kind.Ground or Kind.Paving &&
+                CoastAt(x,y)==null && !Flight(tx*16,ty*16))continue;
+            for(int v=y;v<=Math.Min(y+16,h);v++)
+                Array.Clear(levels,v*stride+x,Math.Min(w-x,16)+1);
+        }
+        LimitTiers(levels,stride);
+        return levels;
+    }
+}
+
+internal sealed partial class SpriteTile
+{
+    // Reuse identical 17x17 corner grids for every occurrence in this
+    // landscape. The retained samples and the indexed panels are one bake.
+    internal sealed class GroundSkins
+    {
+        readonly byte[] levels;
+        readonly int w,h;
+        internal GroundSkins(byte[] levels,int w,int h)
+        {
+            this.levels=levels;this.w=w;this.h=h;
+        }
+        readonly Dictionary<(Piece?,string),Piece> cache=new();
+        internal Piece? Fit(int x,int y,Piece? snow)
+        {
+            Span<byte> grid=stackalloc byte[289];
+            grid.Clear();
+            bool raised=false;
+            for(int v=0;v<=16 && v+y<=h;v++)
+            {
+                var line=levels.AsSpan((y+v)*(w+1)+x,Math.Min(16,w-x)+1);
+                line.CopyTo(grid[(v*17)..]);
+                foreach(byte sample in line)raised|=sample!=0;
+            }
+            if(!raised)return snow;
+            var key=(snow,System.Text.Encoding.Latin1.GetString(grid));
+            if(cache.TryGetValue(key,out var skin))return skin;
+            var cells=new Terrain.BankCell[256];
+            const float unit=1f/GroundTiers.Units;
+            for(int j=0;j<256;j++)
+            {
+                int i=j+j/16;
+                var c=snow?.Cell(j%16,j/16)??default;
+                cells[j]=new(c.A+grid[i]*unit,c.B+grid[i+1]*unit,c.C+grid[i+18]*unit,c.D+grid[i+17]*unit);
+            }
+            return cache[key]=Bake(cells,0,16,0,16,retain:true);
+        }
     }
 }

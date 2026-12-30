@@ -87,6 +87,17 @@ internal static class MenuReliefChecks
             MenuRelief.Light(nail,Vector2.Zero,140).Shine>.3f,
             "title nails reflect the pointer without turning the lettering metallic");
         title.Stamp(Layer(MenuLayer.Icon,new(40,0),new(8,8)) with {Art=MenuArt.Gold});
+        foreach(int scale in new[]{3,4})
+        {
+            var coin=Layer(MenuLayer.Icon,new(103,62),new(8*scale)) with {Art=MenuArt.Gold,Clip=new(103,64,136,100)};
+            atlas[0]=atlas[63]=0;
+            var patch=MenuRelief.CurrencyPatch(coin,1920,1080)!;
+            patch.Over(coin);
+            patch.Over(Layer(MenuLayer.Panel,new(103,62),new(scale,8*scale)) with {Pixels=Enumerable.Repeat(0xffffffffu,64).ToArray()});
+            check(patch.X==103 && patch.Y==62 && patch.Image.Step==1 && patch.Image.Width==8*scale &&
+                patch.Image.Cells.Count(c=>c.Coin && !c.Ink)==7*scale*(8*scale-2)-scale*scale,
+                $"file-slot coin at {scale}x follows exact ink, scrolling and later layers");
+        }
         var gold=title.Cells[title.Width+11];
         check(MenuRelief.CurrencyFrame(193,373,9,9) && MenuRelief.CurrencyFrame(193,373,9,10) &&
             !MenuRelief.CurrencyFrame(193,374,9,9) && gold.Coin && gold.Material==new Material(1,.13f) &&

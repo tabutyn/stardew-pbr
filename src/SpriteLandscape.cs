@@ -333,6 +333,7 @@ internal sealed partial class SpriteLandscape
             for(int x=flight.X/16;x<(flight.X+flight.Width)/16;x++)
                 grid[y*Width+x]=new(null,flight.Low/SpriteTile.Rise);
 
+        var lifted=AlignReturns(buried);
         LockStairSides(stairs);
         StackInfill(stacks);
         FitFlightEnds(stacks);
@@ -353,7 +354,7 @@ internal sealed partial class SpriteLandscape
         if(seaBelowField)SeatForestReturns();
         if(flexible.Count!=0)GradeFields(flexible,region,stacks,stairs);
         BuildApproaches(region);
-        JoinOpenShelves(region,stacks);
+        JoinOpenShelves(region,stacks,lifted);
         JoinGradedSides();
         FitContacts(map,owners);
         JoinCourses(stacks);
@@ -417,7 +418,7 @@ internal sealed partial class SpriteLandscape
     // same field. The height difference is local to the stone. Interpolate
     // a single surface over shared field vertices, stopping at other
     // courses, stair landings and the actual low-side contact.
-    void JoinOpenShelves(int[] region,List<(int X,int Start,int End,int Courses)> stacks)
+    void JoinOpenShelves(int[] region,List<(int X,int Start,int End,int Courses)> stacks,HashSet<int> lifted)
     {
         var fields=new Dictionary<int,List<(int X,int Y)>>();
         foreach(var (x,start,end,_) in stacks)
@@ -430,6 +431,16 @@ internal sealed partial class SpriteLandscape
                 head.Z!=At(x,start-1).Z)continue;
             if(!fields.TryGetValue(field,out var pins))fields.Add(field,pins=new());
             pins.Add((x,start));
+        }
+        // The high rail of the fitted return is also a crest constraint
+        // on the open field. Carry both ends into the same grade solver.
+        foreach(int i in lifted)
+        {
+            int j=i+grid[i].Asset!.ShelfDirection;
+            int field=region[j];
+            if(field<0)continue;
+            if(!fields.TryGetValue(field,out var pins))fields.Add(field,pins=new());
+            pins.Add((j%Width,j/Width+1));
         }
         foreach(var (field,pins) in fields)
         {
@@ -495,10 +506,19 @@ internal sealed partial class SpriteLandscape
             // side. This is a fixed horizontal rail, not another crest
             // to extend uphill. Protect both ends of the adjoining tile.
             var fixedRails=new HashSet<int>();
+            var crests=new HashSet<int>();
             foreach(int i in tiles)
             {
                 int x=i%Width,y=i/Width;
-                if(At(x-1,y).Asset?.ShelfDirection!=1 && At(x+1,y).Asset?.ShelfDirection!=-1)continue;
+                if(lifted.Contains(i-1) && At(x-1,y).Asset?.ShelfDirection==1 ||
+                    lifted.Contains(i+1) && At(x+1,y).Asset?.ShelfDirection==-1)
+                {
+                    int corner=y*stride+x;
+                    crests.Add(corner);crests.Add(corner+1);
+                    crests.Add(corner+stride);crests.Add(corner+stride+1);
+                }
+                if((At(x-1,y).Asset?.ShelfDirection!=1 || lifted.Contains(i-1)) &&
+                    (At(x+1,y).Asset?.ShelfDirection!=-1 || lifted.Contains(i+1)))continue;
                 int vertex=y*stride+x;
                 fixedRails.Add(vertex);fixedRails.Add(vertex+1);
                 fixedRails.Add(vertex+stride);fixedRails.Add(vertex+stride+1);
@@ -539,6 +559,7 @@ internal sealed partial class SpriteLandscape
             float Lift(int x,int y)
             {
                 int p=y*stride+x;
+                if(crests.Contains(p))return SpriteTile.Rise;
                 float t=Math.Min(1,Math.Max(0,distance.GetValueOrDefault(p,length)-1)/(reach[x]-1f));
                 return SpriteTile.Rise*Math.Min(limit.GetValueOrDefault(p,4)*.25f,(1-t)*(1-t)*(1+2*t));
             }

@@ -1650,6 +1650,11 @@ internal static class SpriteWorldChecks
                 land.At(129,71).Z==rise && land.At(125,98).Z==rise,
                 "Town seven terrace anchors retain the river path, west entrance and raised east shelves");
             check(land.Flights.Length==4,"Town pairs both stone and both timber flights");
+            foreach(var (edge,first,toe) in new[]{(104,0,2),(107,6,9)})
+                check(Enumerable.Range(first,toe-first+1).All(y=>
+                    land.At(edge,y).Z==rise && land.At(edge-1,y).Z==rise &&
+                    (y==toe || SpriteLandscape.VerticalGap(land.At(edge,y),land.At(edge,y+1))<.001f)),
+                    $"Town northeast return at {edge} meets the raised course through the toe");
             foreach(var (x,toe) in new[]{(320,725),(768,741)})
             {
                 var s=land.Flights.ToArray().Single(r=>r.X==x);
