@@ -11060,25 +11060,6 @@
     "ResolvedUtc": "2026-12-30T03:12:22.368374Z"
   },
   {
-    "Id": "ce59b9e267994b19a266bfdd9c48f1c9",
-    "Save": "330393898",
-    "Map": "Town",
-    "X": 398.60263,
-    "Y": 695.6065,
-    "Z": 45.924385,
-    "Text": "still an edge here I don\u0027t like",
-    "GroundSprite": {
-      "Number": 403,
-      "Sheet": "Maps\\fall_outdoorsTileSheet",
-      "Layer": "Back"
-    },
-    "UpdatedUtc": "2026-12-30T03:23:13.5255685Z",
-    "Resolved": true,
-    "Resolution": "The slope eases to level ground at the far-right cliff connection. The height at your marker is 54, with no seam into the adjoining field.",
-    "ResolutionCommit": "c8ac28aaf81847ebf5136e8da4f62d39a662fe64",
-    "ResolvedUtc": "2026-12-30T03:49:50.000Z"
-  },
-  {
     "Id": "11862d3468a7496894f62c191f702373",
     "Save": "330393898",
     "Map": "Town",
@@ -11124,5 +11105,24 @@
     "Resolution": "The left side now follows both diagonal cliff connections. The dip starts near your west marker at elevation 53.88 and continues to the stair head.",
     "ResolutionCommit": "c8ac28aaf81847ebf5136e8da4f62d39a662fe64",
     "ResolvedUtc": "2026-12-30T03:49:50.000Z"
+  },
+  {
+    "Id": "a0b26c6cac4a483884fdb0e8597e2170",
+    "Save": "330393898",
+    "Map": "Town",
+    "X": 397.00797,
+    "Y": 700.50073,
+    "Z": 54,
+    "Text": "still this corner of the cliff not defined",
+    "GroundSprite": {
+      "Number": 403,
+      "Sheet": "Maps\\fall_outdoorsTileSheet",
+      "Layer": "Back"
+    },
+    "UpdatedUtc": "2026-12-30T03:54:55.7036957Z",
+    "Resolved": true,
+    "Resolution": "The rock face now wraps around the corner. The lower ground is about five units below the grass at the turn and rises smoothly over the last ten units to the end of the south side. Verified in orbit from 15 angles.",
+    "ResolutionCommit": "c8dbfcef69b052f73cf086a36bfec4f3ce3e566c",
+    "ResolvedUtc": "2026-12-30T04:11:30.6113202Z"
   }
 ]
