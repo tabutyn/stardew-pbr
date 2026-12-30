@@ -84,7 +84,7 @@ internal sealed partial class Terrain
             (positions,next)=(next,positions);
         }
         Vector3 Top(Vector3 v,int i)=>Vector3.Lerp(v with {Z=MineLobbyArt.WallTop},positions[i],
-            Math.Clamp((MineLobbyArt.WallTop-v.Z)/6,0,1));
+            Math.Clamp((MineLobbyArt.WallTop-v.Z)/6,0,1)) with {Z=MineLobbyArt.WallTop};
         for(int j=0;j<edges.Length;j++)
         {
             var e=CaveReturns[j];
@@ -181,10 +181,11 @@ internal sealed partial class Terrain
             // South-facing lips can be completely hidden by perspective.
             // A direct floor-to-matte boundary still needs the entire wall.
             else if(!DungeonWallField || paint[i]!=MineLobbyArt.Floor)continue;
-            if(y>0 && OrbitBackdropAt(x,y-1))Rim(x,y,x+1,y,Vector3.UnitY);
-            if(y+1<h && OrbitBackdropAt(x,y+1))Rim(x+1,y+1,x,y+1,-Vector3.UnitY);
-            if(x>0 && OrbitBackdropAt(x-1,y))Rim(x,y+1,x,y,Vector3.UnitX);
-            if(x+1<w && OrbitBackdropAt(x+1,y))Rim(x+1,y,x+1,y+1,-Vector3.UnitX);
+            bool Outside(int u,int v)=>DungeonWallField?paint[v*w+u]==MineLobbyArt.Void:OrbitBackdropAt(u,v);
+            if(y>0 && Outside(x,y-1))Rim(x,y,x+1,y,Vector3.UnitY);
+            if(y+1<h && Outside(x,y+1))Rim(x+1,y+1,x,y+1,-Vector3.UnitY);
+            if(x>0 && Outside(x-1,y))Rim(x,y+1,x,y,Vector3.UnitX);
+            if(x+1<w && Outside(x+1,y))Rim(x+1,y,x+1,y+1,-Vector3.UnitX);
 
             void Rim(int ax,int ay,int bx,int by,Vector3 inward)
             {
