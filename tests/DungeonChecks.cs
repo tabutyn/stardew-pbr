@@ -6,6 +6,7 @@ internal static class DungeonChecks
 {
     internal static void Run(Action<bool,string> check)
     {
+        CaveCourseChecks.Run(check);
         var caveSky=Sky.Cave(900);
         check(caveSky.Underground && caveSky.Ambient==Sky.Interior.Ambient*.20f &&
             caveSky.Beam==Vector3.Zero && caveSky.WindowBeam==Vector3.Zero && !Sky.Interior.Underground,

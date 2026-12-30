@@ -5,6 +5,10 @@ internal sealed partial class Terrain
     readonly byte[]? minePaint;
 
     byte[]? mineRgb;
+    byte[]? chamber;
+    internal bool CaveFace(int i)=>chamber?[i]==MineLobbyArt.Rock;
+    internal bool CaveContact(int a,int b)=>chamber!=null &&
+        (CaveFace(a) && chamber[b]==MineLobbyArt.Floor || CaveFace(b) && chamber[a]==MineLobbyArt.Floor);
     internal bool DungeonWallField {get;private set;}
 
     internal bool OrbitBackdropAt(int x,int y)
@@ -29,21 +33,17 @@ internal sealed partial class Terrain
             FitDungeonWalls(minePaint,frame);
             return;
         }
-        // The lobby has no explicit floor channel. Seed the same chamber
-        // solver from exposed feet only. A single hole inside a wall
-        // (e.g. rail or lamp ink) must not split an entire vertical strip.
+        // Infer the lobby floor from uncovered Back paint. Classify
+        // lateral contacts too, so a north/south return knows which side
+        // faces the room. Rails and fixtures are never support edges.
         var room=(byte[])minePaint.Clone();
-        for(int y=1;y<h;y++)
-        for(int x=0;x<w;x++)
+        for(int i=0;i<room.Length;i++)
         {
-            int i=y*w+x;
-            if(room[i-w]!=MineLobbyArt.Rock || room[i]!=0 ||
-               frame.Sprites[frame.Owner[i]].Kind is not (Kind.Ground or Kind.Paving) ||
-               frame.Rgb[i*3]<=5)continue;
-            bool open=true;
-            for(int d=1;d<=4 && y+d<h;d++)
-                if(minePaint[i+d*w]==MineLobbyArt.Rock){open=false;break;}
-            if(open)room[i]=MineLobbyArt.Floor;
+            if(room[i]!=0)continue;
+            if((frame.Rgb[3*i]|frame.Rgb[3*i+1]|frame.Rgb[3*i+2])==0)
+                room[i]=MineLobbyArt.Void;
+            else if(frame.Sprites[frame.Owner[i]].Kind is Kind.Ground or Kind.Paving)
+                room[i]=MineLobbyArt.Floor;
         }
         FitDungeonWalls(room,frame);
     }

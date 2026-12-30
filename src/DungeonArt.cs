@@ -181,7 +181,7 @@ internal static class DungeonArt
     internal static bool Tile(Design design,int row,int tile)=>design switch
     {
         Design.MapDungeonLadder => (uint)row<=3 && tile==67+16*row,
-        Design.MapDungeonElevator => (uint)row<=2 && tile==80+16*row,
+        Design.MapDungeonElevator => row==0 && tile==48 || (uint)row<=2 && tile==80+16*row,
         _=>false
     };
 
@@ -196,7 +196,7 @@ internal static class DungeonArt
             return x is >=1 and <=4 or >=11 and <=14 ||
                 x is >=1 and <=14 && row is >=6 and <=57 && (row-6)%7<3;
         }
-        return tile==80?y>=9 && x is >=1 and <=14 ||
+        return tile is 48 or 80?y>=9 && x is >=1 and <=14 ||
             y is >=3 and <=8 && x is >=5 and <=10:x is >=1 and <=14;
     }
 
@@ -205,7 +205,7 @@ internal static class DungeonArt
         // The established wall stamps share indices across the palettes.
         // These additional stamps include wall-mounted ladders and doors
         // which follow the cave's silhouette until fitted as separate art.
-        if(MineLobbyArt.WallTile(tile) || tile is 67 or 80 or 83 or 96 or 99 or 112 or 115)
+        if(MineLobbyArt.WallTile(tile) || tile is 48 or 64 or 67 or 80 or 83 or 96 or 99 or 112 or 115)
             return Kind.Ridge;
         return MineLobbyArt.Rail(tile)?Kind.Paving:Kind.Ground;
     }

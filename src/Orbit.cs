@@ -1313,7 +1313,17 @@ internal sealed partial class Survey
                 if(collecting)CliffWall.Assemble(mesh!,start,area);
             }
             foreach(var edge in land.CaveWalls())
-                Quad(edge.A,edge.B,edge.C,edge.D,edge.N,unpainted:true,rockSide:true);
+            {
+                // Turn from the painted silhouette into the continuous
+                // wall within six units. Extending individual notches to
+                // the ceiling produces long needles along the near rim.
+                static Vector3 Shoulder(Vector3 p,Vector3 cap)=>cap with {Z=Math.Min(cap.Z,p.Z+6)};
+                var a=Shoulder(edge.A,edge.D);
+                var b=Shoulder(edge.B,edge.C);
+                if(a!=edge.D || b!=edge.C)
+                    Quad(a,b,edge.C,edge.D,edge.N,unpainted:true,rockSide:true);
+                Quad(edge.A,edge.B,b,a,edge.N,unpainted:true,rockSide:true);
+            }
             if(collecting)mesh!.AssetStart=mesh.Ground.Count;
             foreach(var (_,part,offset) in land.Instances)
                 foreach(var p in part.Panels)
@@ -1669,10 +1679,25 @@ internal sealed partial class Survey
                 bank || land.Bank(i-w) || land.Slope(i)!=0 || land.Slope(i-w)!=0 ||
                 backdrop && land.OrbitBackdropAt(x,y-1))continue;
             if((land.ExistingShelf(i)||land.ExistingShelf(i-w)) && !land.CrossGrade(i) && !land.CrossGrade(i-w))continue;
-            // The generated mine courses already share their corners with
-            // the floor. Closing them to a different cell invents rock in
-            // the unpainted gaps between caves and fills open passages.
-            if(land.DungeonWallField && (land.GradedCourse(i) || land.GradedCourse(i-w)))continue;
+            // The chamber owns its joins. Only close a real stone/floor
+            // boundary, on its shared ray. A box here extends over the
+            // next turn or across a passage in the original camera.
+            if(land.CaveFace(i) || land.CaveFace(i-w))
+            {
+                if(land.CaveContact(i,i-w))
+                {
+                    var (_,left)=Edge(i-w,x,y-1,-.5f);
+                    var (_,right)=Edge(i-w,x+1,y-1,.5f);
+                    var (lo,_)=Edge(i,x,y,-.5f);
+                    var (hi,_)=Edge(i,x+1,y,.5f);
+                    if(left!=lo || right!=hi)
+                    {
+                        var n=Vector3.Normalize(new Vector3(0,1,-1));
+                        Quad(left,right,hi,lo,land.CaveFace(i)?-n:n,unpainted:true,rockSide:true);
+                    }
+                }
+                continue;
+            }
             // These measured rims and shaped treads keep joins on the
             // shared painted row so a flat cap cannot cover the original face.
             var current=land.Tile(x,y);
@@ -2364,7 +2389,9 @@ internal sealed partial class Survey
                     bool behindGrass=rock!=null && terrainSample && !artAngle &&
                         scene.Terrain is {CliffGrass.Count:>0} turf && turf.CliffGrass.TryGetValue(sample,out var grass) &&
                         p.Z<grass.Center-.5f && p.Z<=turf.Height(sample)+.35f;
-                    bool exposedStone=behindGrass || sideRock || returnSide || creekSide || groveSide || quarrySide || westGorgeSide || trailSide || mesaBack && (uint)sx<w && (uint)sy<h &&
+                    bool caveSide=rock!=null && !artAngle && terrainSample && Abs(normal.X)>.82f &&
+                        scene.Terrain?.CaveFace(sample)==true;
+                    bool exposedStone=behindGrass || sideRock || caveSide || returnSide || creekSide || groveSide || quarrySide || westGorgeSide || trailSide || mesaBack && (uint)sx<w && (uint)sy<h &&
                         scene.Terrain!.Tile(sx,sy).DesertMesa;
                     var coolingRock=scene.Frame.World.CalderaRock;
                     bool hiddenCooling=terrainSample && !artAngle && coolingRock!=null &&

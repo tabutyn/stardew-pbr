@@ -1642,10 +1642,12 @@ internal sealed partial class MapBuildings
         for(int x=0;x<walls.LayerWidth;x++)
         {
             if(walls.Tiles[x,y] is not { } tile || tile.TileSheet!=sheet)continue;
-            int rows=tile.TileIndex switch {67=>4,80=>3,173=>1,_=>0};
+            int rows=tile.TileIndex switch {67=>4,48 or 80=>3,173=>1,_=>0};
             if(rows==0 || y+rows>walls.LayerHeight)continue;
-            if(!Enumerable.Range(0,rows).All(row=>Matches(walls,sheet,tile.TileIndex+16*row,x,y+row)))continue;
-            var design=tile.TileIndex switch {67=>Design.MapDungeonLadder,80=>Design.MapDungeonElevator,_=>Design.MapMineHatch};
+            var design=tile.TileIndex switch {67=>Design.MapDungeonLadder,48 or 80=>Design.MapDungeonElevator,_=>Design.MapMineHatch};
+            if(design!=Design.MapMineHatch && !Enumerable.Range(0,rows).All(row=>
+                walls.Tiles[x,y+row] is { } cell && cell.TileSheet==sheet &&
+                DungeonArt.Tile(design,row,cell.TileIndex)))continue;
             RegisterPart(new(design,x*16,y*16,(x+1)*16,(y+rows)*16),layers,sheet,
                 (u,v,index)=>u==0 && (design==Design.MapMineHatch?index==173:DungeonArt.Tile(design,v,index)));
         }
