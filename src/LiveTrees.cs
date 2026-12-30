@@ -8,19 +8,19 @@ namespace StardewPBR;
 
 internal sealed partial class Capture
 {
-    static bool KeepTree(Tree __instance)=>!backgroundOnly || detached?.Saplings.Owns(__instance)!=true;
+    static bool KeepTree(Tree __instance)=>!backgroundOnly || detached?.Trees.Owns(__instance)!=true;
 }
 
-// Wild trees grow in place. During the first five stages their entire
-// native draw fits one sprite. Keep mature crowns, attached products and
-// falling trunks on the existing forest path.
-internal sealed class LiveSaplings
+// Detach planted trees before capturing the terrain. This leaves the
+// correct static owners, normals and shadow receivers behind every pose.
+internal sealed class LiveTrees
 {
     internal static IMonitor? Log;
     readonly MapWindow area;
     readonly Dictionary<Tree,Plant> plants=new(ReferenceEqualityComparer.Instance);
     readonly Dictionary<Texture2D,Color[]> atlases=new();
     readonly Dictionary<Variant,PropShape?> variants=new();
+    readonly Dictionary<(Texture2D,bool,int),TreeMotion> models=new();
     readonly ObjectSheets layer=new();
     internal readonly SceneArt Art=new();
     bool dirty;
@@ -30,11 +30,13 @@ internal sealed class LiveSaplings
     {
         internal readonly Vector2 Tile;
         internal Variant? Last;
-        internal Cutout? Sprite;
+        internal Cutout? Sprite,Root;
+        internal TreeMotion? Model;
+        internal float Angle;
         internal Plant(Vector2 tile)=>Tile=tile;
     }
 
-    internal LiveSaplings(GameLocation map,MapWindow area)
+    internal LiveTrees(GameLocation map,MapWindow area)
     {
         this.area=area;
         foreach(var (tile,feature) in map.terrainFeatures.Pairs)
@@ -42,17 +44,17 @@ internal sealed class LiveSaplings
         Publish();
     }
 
-    bool Inside(Vector2 tile)=>(uint)((int)tile.X*16-area.X+32)<area.Width+64 &&
-        (uint)((int)tile.Y*16-area.Y)<area.Height+112;
+    bool Inside(Vector2 tile)=>(uint)((int)tile.X*16-area.X+112)<area.Width+224 &&
+        (uint)((int)tile.Y*16-area.Y+16)<area.Height+128;
 
     internal bool Owns(Tree tree)=>plants.ContainsKey(tree);
-    internal bool SameOwnership(LiveSaplings next)=>plants.Count==next.plants.Count &&
+    internal bool SameOwnership(LiveTrees next)=>plants.Count==next.plants.Count &&
         plants.Keys.All(next.Owns);
     internal Cutout[] Include(Cutout[] actors,View view)=>layer.Include(actors,view);
 
     bool Add(Vector2 tile,Tree tree)
     {
-        if(tree.GetType()!=typeof(Tree) || tree.growthStage.Value>=Tree.treeStage ||
+        if(tree.GetType()!=typeof(Tree) ||
             !Tree.TryGetData(tree.treeType.Value,out _))return false;
         var plant=new Plant(tile);
         if(!Read(tree,plant))return false;
@@ -85,7 +87,15 @@ internal sealed class LiveSaplings
 
     void Publish()
     {
-        layer.Replace(plants.Values.Select(p=>p.Sprite).OfType<Cutout>());
+        IEnumerable<Cutout> Parts()
+        {
+            foreach(var p in plants.Values)
+            {
+                if(p.Sprite!=null)yield return p.Sprite;
+                if(p.Root!=null)yield return p.Root;
+            }
+        }
+        layer.Replace(Parts());
         dirty=false;
     }
 
@@ -94,24 +104,26 @@ internal sealed class LiveSaplings
         try { return ReadFrame(tree,plant); }
         catch(Exception ex)
         {
-            Log?.LogOnce($"Using map capture for unsupported sapling art. {ex.Message}",LogLevel.Trace);
+            Log?.LogOnce($"Using map capture for unsupported tree art. {ex.Message}",LogLevel.Trace);
             return false;
         }
     }
 
     bool ReadFrame(Tree tree,Plant plant)
     {
-        if(tree.stump.Value || tree.falling.Value ||
-            SaplingFrame.ForStage(tree.growthStage.Value) is not { } frame)return false;
-        if(tree.isTemporarilyInvisible)
+        if(tree.isTemporarilyInvisible || tree.destroy.Value || tree.health.Value<=-99 && !tree.falling.Value)
         {
-            dirty|=plant.Sprite!=null;
-            plant.Sprite=null;
+            dirty|=plant.Sprite!=null || plant.Root!=null;
+            plant.Sprite=plant.Root=null;
             plant.Last=null;
+            plant.Model=null;
             return true;
         }
         var tex=tree.texture.Value;
         if(tex==null || tex.IsDisposed)return false;
+        if(tree.growthStage.Value>=Tree.treeStage)return Mature(tree,plant,tex);
+        if(SaplingFrame.ForStage(tree.growthStage.Value) is not { } frame)return false;
+        if(plant.Model!=null){plant.Root=null;plant.Model=null;dirty=true;}
         var key=new Variant(tex,frame,tree.flipped.Value,tree.fertilized.Value,WildTreeGeometry.Sapling(tree.treeType.Value,frame.Height));
         if(plant.Last==key)return true;
         if(!variants.TryGetValue(key,out var shape))
@@ -128,12 +140,48 @@ internal sealed class LiveSaplings
         return true;
     }
 
-    PropShape? Fit(Variant key)
+    internal Cutout? Bark(Tree tree)=>plants.TryGetValue(tree,out var plant)?plant.Sprite:null;
+
+    bool Mature(Tree tree,Plant plant,Texture2D tex)
     {
-        var tex=key.Texture;
-        var frame=key.Frame;
-        if(tex.Format!=SurfaceFormat.Color || (long)tex.Width*tex.Height>262144 ||
-            frame.X+16>tex.Width || frame.Y+frame.Height>tex.Height)return null;
+        if(tex.Format!=SurfaceFormat.Color || tex.Width is not (48 or 96 or 144) || tex.Height!=160)return false;
+        int start=tex.Width==144 && tree.hasMoss.Value?96:
+            tex.Width==96 && tree.hasSeed.Value?48:0;
+        var key=(tex,tree.flipped.Value,start);
+        if(!models.TryGetValue(key,out var model))
+        {
+            var name=tex.Name?.Replace((char)92,'/').ToLowerInvariant()??"";
+            var form=WildTreeGeometry.Match(name,tex.Width,tex.Height,start,0,48,96,tree.flipped.Value);
+            if(!form.Authored)return false;
+            var atlas=Atlas(tex);
+            uint[] Pixels(int left,int top,int w,int h)
+            {
+                var pixels=new uint[w*h];
+                for(int v=0;v<h;v++)
+                for(int u=0;u<w;u++)pixels[v*w+u]=atlas[(top+v)*tex.Width+left+u].PackedValue;
+                return pixels;
+            }
+            var wood=Pixels(start+32,96,16,32);
+            if(start!=0 && !wood.Any(c=>(c>>24)>=128))wood=Pixels(32,96,16,32);
+            models[key]=model=new TreeMotion(form,Pixels(start,0,48,96),wood);
+        }
+        bool crown=!tree.stump.Value || tree.falling.Value;
+        bool stump=tree.health.Value>-99;
+        float angle=crown?tree.shakeRotation:0;
+        if(plant.Model==model && (plant.Sprite!=null)==crown && (plant.Root!=null)==stump &&
+            plant.Angle==angle)return true;
+        int x=(int)plant.Tile.X*16+8-area.X,y=(int)plant.Tile.Y*16+16-area.Y;
+        plant.Sprite=crown?model.Pose(x,y,angle,plant.Sprite):null;
+        plant.Root=stump?model.Stump.Place(x-8,y-32,plant.Root):null;
+        plant.Angle=angle;
+        plant.Model=model;
+        plant.Last=null;
+        dirty=true;
+        return true;
+    }
+
+    Color[] Atlas(Texture2D tex)
+    {
         if(!atlases.TryGetValue(tex,out var atlas))
         {
             if(atlases.Count>=64)atlases.Clear();
@@ -141,6 +189,16 @@ internal sealed class LiveSaplings
             atlases.Add(tex,atlas);
             Art.Track(tex.Name);
         }
+        return atlas;
+    }
+
+    PropShape? Fit(Variant key)
+    {
+        var tex=key.Texture;
+        var frame=key.Frame;
+        if(tex.Format!=SurfaceFormat.Color || (long)tex.Width*tex.Height>262144 ||
+            frame.X+16>tex.Width || frame.Y+frame.Height>tex.Height)return null;
+        var atlas=Atlas(tex);
         var pixels=new uint[16*frame.Height];
         for(int y=0;y<frame.Height;y++)
         for(int x=0;x<16;x++)

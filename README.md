@@ -4,13 +4,13 @@ Move a lantern over your own farm, watch shadows move behind the buildings and s
 
 ## Try the preview
 
-This experimental SMAPI mod adds live lighting and depth of field indoors and outdoors in single-player. A small pixel ring follows the surface under the mouse. Try moving up a tree from its roots into its leaves, then through a gap in the branches. The lantern targets a point 18 units along the surface normal. Its light spreads gently across the surrounding area. When you hand-pick fruit, the visible pickup briefly lights its surroundings in the fruit’s color.
+This experimental SMAPI mod adds live lighting and depth of field indoors and outdoors in single-player. A small pixel ring follows the surface under the mouse. Try moving up a tree from its roots into its leaves, then through a gap in the branches. The ring works with any tool or an empty hand. Selecting the Hand Lantern adds a suspended light and dotted guide. When you hand-pick fruit, the visible pickup briefly lights its surroundings in the fruit’s color.
 
 The title screen and open game menus use their native sprites for surface normals, metalness, roughness and depth. Move the pointer to aim the menu light and focus the lens. In menus, **Q** compares the artwork and **C** cycles through the material channels. The occlusion map appears in world views. Choose **X → Graphics → Scene → Aperture camera** in the world to change focus effects. The renderer prepares the destination scene during save loading and door transitions so the first revealed world frame already has lighting.
 
 1. Install SMAPI 4.5.2 for Stardew Valley 1.6.15.
 2. Build the mod as described below or unpack the test ZIP. Put the StardewPBR folder in Mods. Check that StardewPBR.dll and manifest.json are directly inside that folder.
-3. Launch through SMAPI and go outdoors on your farm. Allow a moment for surface maps and torch lighting to build. Move the mouse to aim the lantern while you walk and use tools. Held tools cast a shadow from the current swing pose.
+3. Launch through SMAPI and go outdoors on your farm. Allow a moment for surface maps and torch lighting to build. Choose **X → Graphics → Lighting → Hand Lantern → Get one** to add the item to your backpack. Select it on the hotbar and move the mouse to aim. Switch slots to put the light away. Held tools cast a shadow from the current swing pose.
 4. Press **Q** to crossfade between **Original** and **Remastered** (lit RGB). Press it again during the transition to reverse the fade. Press **C** to cycle your favorites. From any diagnostic view, **Q** goes to Original and another **Q** returns to RGB. While these shortcuts are active, use a left click for tools.
 5. Left-drag a roof, sprite or cliff to enter model preview and orbit around that point. Click without dragging to use the selected item. Walk with **WASD**. The camera follows your farmer and keeps your pan, zoom and rotation. Drag sideways to turn, up or down to tilt, or drag a different surface to change the pivot. **Shift+left-drag** or middle-drag pans. Scroll to zoom and use **X → Scenes → Reset camera** to reset the framing. Choose **Untextured mesh** in Graphics to inspect the shape. **Q** keeps the camera angle and shows the unlit textures. **Esc** returns to the lit game.
 6. Press **X** to browse scenes or change graphics in place.
@@ -40,7 +40,7 @@ Try settings live. **Reset to Default** restores the saved settings. **Save as D
 
 ### Graphics controls
 
-**Scene** groups geometry, focus, soft shadows, fish and orbit water. **Time of day** lets you preview or sweep the clock. **Lighting** controls occlusion, indirect light, normal maps, shadows and fixtures. **Probes & air** groups the GPU lighting experiments and exports. Folded headings show the active view, time and lighting settings.
+**Scene** groups geometry, focus, soft shadows, fish and orbit water. **Time of day** lets you preview or sweep the clock. **Lighting** controls occlusion, indirect light, normal maps, shadows and fixtures. **Probes & air** shows Cascades and controls light scattering. Folded headings show the active view, time and lighting settings.
 
 | Control | Default | Effect |
 | --- | --- | --- |
@@ -57,38 +57,17 @@ The HUD clock and dial follow the lighting preview. Remastered lighting previews
 
 **Window study.** Choose **Scenes → By topic → Interiors → Window study** with GPU lighting and 3D geometry on. Use Scenes to change the layout, shutters, floor, finish, lamp, ceiling, TV or fireplace. Some controls appear only in layouts containing that item. You can also interact with objects in the room. Leave through the door or return through Scenes.
 
-**Light in air.** Use **Graphics → Probes & air** to compare Off, Soft, Strong, Only and Shafts. Switch **Air light source** between all lights, sun, cursor and fixtures. Try closing the shutters at 5 PM, then moving the cursor beside the fireplace at night. For outdoor tests try the space between two roofs at 6 PM.
+**Light in air.** Use **Graphics → Probes & air** to compare Off, Soft, Strong, Only and Shafts. Switch **Air light source** between all lights, sun, cursor and fixtures. Try closing the shutters at 5 PM, then moving the cursor beside the fireplace at night. For outdoor tests, look between two roofs or through trees at 6 AM, then compare 6 PM. Shafts isolates lit openings. Strong keeps some light in the surrounding air.
 
-**Indirect light.** Select a colored rug. Inspect Direct light, Outgoing light and Indirect light in turn. Wait for the probes to update between changes. Compare the color on the baseboard at 100% and 600% indirect gain. Return to RGB to see the combined result. Compare the volume and projected grids under **Light probes**. See [the renderer notes](RENDERING.md) for console equivalents.
+**Indirect light.** Select a colored rug. Inspect Direct light, Outgoing light and Indirect light in turn. Wait for the probes to update between changes. Compare the color on the baseboard at 100% and 600% indirect gain. Return to RGB to see the combined result. See [the renderer notes](RENDERING.md) for console equivalents.
 
 Lens and light sampling are fixed. With both 3D geometry and aperture off, the world stays in its original 2D view.
 
-### Inspect the live probe grid
+### Inspect projected Cascades
 
-Open **X → Graphics → Probe grid** in a 3D scene. Use the Volume solver if prompted. The dots mark the selected horizontal slice in the world, including probes inside geometry. Pick a square in the image to magnify one probe. A gold cross marks its position if it is on screen. **Dots** hides the overlay. Use the mouse wheel over the panel or the layer buttons to move vertically. Z and step are physical source pixels.
+The GPU uses four grids on visible surfaces. At spacings of 4, 8, 16 and 32 art pixels, each probe samples 8, 16, 32 and 64 directions respectively. Close detail comes from the dense grid. The wider grids carry light from farther away. Hidden surfaces behind the artwork can miss indirect light.
 
-1. Start with **Direct** at the bottom of the panel. Find a sunlit patch of floor or rug. **Outgoing** shows the coarse surface color chart. The 3D solver shades the actual triangle contacts, so this chart is a guide.
-2. Choose **Light** and look **Down** from just above the rug. Each square shows the incoming light on one cube face at one probe. Grid 0 has 4 × 4 rays per face. Each coarser level halves the spatial counts and doubles the face resolution up to 32 × 32. The band shows the local distances along the face normal. The image includes the merged farther returns. **Gain** brightens only this preview.
-3. Switch to **Ray hits** at the same position and direction. Gold means a contact resolved here, including any farther contact that needed its own shading. Blue means the ray reused a matching coarser sample. Dark means the ray missed within range. A black **Light** pixel with a gold hit can be a shaded surface.
-4. **Surface** shows Grid 0 after combining the six faces, one value per probe for a given surface normal. Up is a floor, Down is a ceiling. A bright rug below a probe can light the underside of a shelf above it, even when the floor receives very little. Switch back to **Light** to see the rays again.
-5. Choose **Indirect** to see the surface result. The shader weights up to eight nearby probes by position, visibility and normal, then applies material response and the **Lighting → Indirect** multiplier. Choose **RGB** to return to the composite. These view buttons change the scene behind the panel.
-
-The preview reads completed GPU textures without tracing more rays or exporting a file. During an update the previous matching slice stays visible until a full sweep finishes. An unavailable grid or fallback is labeled.
-
-To isolate light in the air, use **RGB → Back → Probes & air**, choose **Sun** and compare **Off**, **Strong** and **Shafts** at the same hour. Shafts emphasizes sunlight in gaps between outdoor casters and leaves open sky and full shade clear. Indoors it follows the window panes. The optional cursor and fixture glow is weaker. **Only** shows the original scattering pass. The probe images do not contain air effects.
-
-### Static 3D probe viewer
-
-In a lit remastered world with Cascades enabled, frame the area you want to inspect. Stop the time sweep, hold still and choose **X → Graphics → Probes & air → Export probe atlas**. A capture can pause the game briefly. The SMAPI log gives the exact path to a new HTML file in the profile’s `ProbeAtlases` folder. Open it in a recent browser. It works offline.
-
-- Start on **Grid 0 / Layer 0 / Forward**. Each 8 × 8 tile is the entire north-facing image from one of 32 × 16 probes. Click a tile to inspect all six faces. Change height with **[** and **]**. Grid 3 has eight probes, each with 64 × 64 samples per face.
-- Compare **Full ray** to **Merged cascades** at grid 0. Use **Absolute difference** to find missed light or light leaks. **Surface coverage** shows registered sprite paint in teal, reconstructed material in orange and open rays in dark blue. **Down** is useful above a sunlit floor. **Save PNG** exports exactly one tiled slice without the selection or grid lines.
-- **Coverage** counts how many probe frusta reach each point before occlusion. Move the section through one layer or isolate a single face. Blue overlap between cameras is expected. Red marks an uncovered point in the selected set of frusta.
-- **Clip boundaries** lets you drag to rotate a pair of adjacent probe cameras. Hover over a texel in the enlarged probe to follow the gold ray. Check the near plane against the purple parent plane.
-- **Ground truth** compares merged light to an uninterrupted trace starting at this grid’s near clip. Check the visibility mismatch count, then use **Inspect largest error** to see where a different surface color was sampled. This also works on grids 1–3, where a full ray starting at zero can hit a nearer object outside the band.
-- The command `pbr_probe_atlas` does the same thing. Use `pbr_probe_atlas 80 108 0` to repeat a capture at a fixed map X, Y and base height in physical source pixels. The detail capture covers a 128 × 64 × 32 pixel box, aligned to four-pixel steps. Its far clip is 32 pixels along each face axis. Choose the live capture to check gameplay distances.
-
-For the exact **in-game grids**, run `pbr_probe_atlas live` in the SMAPI console with 3D cascades on. Start in **Merged cascades**. These are the GPU textures used to light the scene. Grid 0 has eight heights with 4 × 4 samples per face. Grid 3 has one height and 32 × 32 samples per face. The viewer also traces independent full rays at those positions for comparison. Time, exposure, camera and light placement matter. Hold them steady while capturing. See [how the renderer uses the pixels](RENDERING.md#live-3d-radiance-cascades).
+Use **X → Graphics → Inspection views**. In **Direct light**, check the window shadow on the rug. In **Outgoing light**, check the color the rug sends. In **Indirect light**, look at the wall beside it after the probes settle. Return to **RGB** for the combined view. To isolate beams, select **Probes & air → Air light source → Sun** and compare **Strong** and **Shafts**.
 
 ### How the aperture works
 
@@ -272,7 +251,7 @@ Run `dotnet run --project tests/Tests.csproj -c Release -- --gpu-check` in a gra
 
 The Release tests cover 69 craftable objects at their measured sprite sizes. Each case checks the selected model, compares its 45° projection with picking, and checks the shadow footprint. These checks run without the game.
 
-The cursor sets a hidden lantern target. The lantern eases toward it and slides along reconstructed obstacles as a small sphere. The gold marker shows the position used by the light field. The selector follows the visible surface and bends along the sprite’s outline, including indoors. The moving light produces roughness-dependent specular highlights.
+With the Hand Lantern selected, the cursor targets a point 18 units along the surface normal. The lantern eases toward it and slides along reconstructed obstacles as a small sphere. The gold marker shows the position used by the light field. The selector follows the visible surface and bends along the sprite’s outline, including indoors. The moving light produces roughness-dependent specular highlights.
 
 Chop a tree and wait for the crown to fall. The lighting refreshes for the stump even when the tree stays in the same map tile. Flying leaves, item drops and temporary animations remain visible in play and stay out of the static shadow and reflection maps.
 

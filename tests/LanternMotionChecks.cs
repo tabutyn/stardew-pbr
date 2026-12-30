@@ -26,6 +26,10 @@ internal static class LanternMotionChecks
             LanternMotion.DisplayOffset(far,Reconstruction.Game,false)==far &&
             LanternMotion.DisplayOffset(new(0,-12),Reconstruction.Game,true)==new Vector2(0,-12),
             "the indoor perimeter guide ends at its diamond within one lift, preserving short and outdoor guides");
+        check(!LanternMotion.Equipped(null) && !LanternMotion.Equipped("(O)93") &&
+            !LanternMotion.Equipped("(BC)BallRoller.StardewPBR_HandLantern") &&
+            LanternMotion.Equipped("(O)BallRoller.StardewPBR_HandLantern"),
+            "only the selected Hand Lantern enables the cursor emitter, never a plain torch or empty slot");
         const int width=128,height=96;
         var frame=new Frame(width,height,new byte[3*width*height],new int[width*height],
             new[]{new Sprite(Kind.Ground,0,0,width,height),new Sprite(Kind.Box,48,26,24,38)},
@@ -93,6 +97,42 @@ internal static class LanternMotionChecks
             "a starfruit lights the same ground yellow while the rest of the scene is stationary");
         lighting.ComposeLive(window,idle);
         check(window.Emit.SequenceEqual(stock),"the last fruit highlight clears as soon as the item sprite leaves");
+        var unlit=window.View with {CursorLight=false};
+        check(window.Next(shifted,unlit,0,false,idle)==LightUpdate.Full,
+            "putting away a held lantern invalidates the field without pointer motion");
+        window.View=unlit;
+        lighting.PrepareSoftware(window);
+        lighting.ComposeLive(window,idle);
+        check(window.Lantern==null && window.Fixed.Lantern==null && window.Lamp.All(v=>v==0) &&
+            window.LampSpecular.All(v=>v==0) && !stock.SequenceEqual(window.Emit),
+            "stowing clears the cached diffuse, specular and shadow fields even with the old target present");
+        check(window.Next(shifted,unlit with {LampX=5,LampY=9},0,false,idle)==LightUpdate.None,
+            "a bare pointer moves on the surface without invalidating software illumination");
+        window.View=unlit with {CursorLight=true};
+        lighting.PrepareSoftware(window);
+        lighting.ComposeLive(window,idle);
+        check(window.Emit.SequenceEqual(stock) && window.Lamp.Any(v=>v>0),
+            "selecting the lantern again at the same spot restores the original light");
+        var orbit=new Survey(25,25,new Orbit(90,60),false,new uint[25*25],calibration:Reconstruction.Game);
+        const int size=Scene.CursorStampSize,mid=size*size/2;
+        var contour=new byte[size*size];
+        check(orbit.CursorStamp(12,12,contour) && contour[mid+3]==2 && contour[mid+3*size]==2,
+            "the orbit cursor follows a facing surface at the projected pointer");
+        for(int y=0;y<25;y++)for(int x=0;x<25;x++)
+            orbit.Depth[25*y+x]=((y-12)+(x>12?24:0))/orbit.Scale;
+        check(orbit.CursorStamp(12,12,contour) && contour[mid+3]==0 && contour[mid-3]==2 &&
+              contour[mid+3*size]!=2 && contour[mid+2*size]==2,
+            "orbit ring wraps a slope and clips behind an intervening edge");
+        orbit.Depth[25*12+12]=float.NegativeInfinity;
+        check(!orbit.CursorStamp(12,12,contour) && !orbit.CursorStamp(-1,0,contour),
+            "orbit leaves the native pointer in empty space");
+        var darkOptions=Options.Default with {CursorLight=false};
+        var surveyDark=new OrbitLight(scene,Sky.Interior,start,idle,darkOptions);
+        var surveyLit=new OrbitLight(scene,Sky.Interior,start,idle,Options.Default);
+        var site=new Vector3(start.X,start.Y,0);
+        check(surveyDark.Exposure(site,Vector3.UnitZ,0).X<surveyLit.Exposure(site,Vector3.UnitZ,0).X &&
+            surveyDark.HandleGlint(site,Vector3.UnitZ,Vector3.UnitZ,0)==Vector3.Zero,
+            "orbit also removes the mouse pool and glint when the lantern is stowed");
         var canopy=new Cutout(88,35,16,24);
         for(int y=13;y<=20;y++)
         for(int x=81;x<95;x++)
@@ -159,7 +199,7 @@ internal static class LanternMotionChecks
         for(int x=0;x<80;x++)
             if(mesh.Hit(x,y,out _,out _))owner[(top+y)*width+left+x]=1;
         var pool=new Scene(frame with {Owner=owner,Sprites=new[]{frame.Sprites[0],pond}});
-        const int size=Scene.CursorStampSize,half=size/2;
+        const int half=size/2;
         var stamp=new byte[size*size];
         var edge=pool.Pick(left+48,top+12);
         pool.CursorStamp(edge,null,stamp);

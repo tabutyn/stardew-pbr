@@ -84,6 +84,11 @@ internal static class DeveloperChecks
             var menu=initial with {Favorites=new[]{Inspection.RGB,Inspection.Mesh,Inspection.Shadows,Inspection.Metal}};
             check(menu.Next(Inspection.RGB,true)==Inspection.Mesh && menu.Next(Inspection.RGB,false,true)==Inspection.Metal,
                 "native menus follow favorites while skipping world-only views");
+            File.WriteAllText(path,"{\"Defaults\":{\"Probes\":\"Volume\",\"Air\":\"Shafts\",\"IndirectPercent\":250}}");
+            var migrated=DeveloperSettings.Read(path,initial);
+            migrated.Save(path,toggle:Inspection.Bounce);
+            check(migrated.Defaults is {Air:AirMode.Shafts,IndirectPercent:250} && !File.ReadAllText(path).Contains("\"Probes\""),
+                "old probe preferences retire without resetting scattering or bounce gain");
             File.WriteAllText(path,"{\"Version\":2}");
             bool rejected=false;
             try{initial.Save(path,toggle:Inspection.Mesh);}catch(InvalidDataException){rejected=true;}

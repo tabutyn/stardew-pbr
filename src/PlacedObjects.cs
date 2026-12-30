@@ -58,7 +58,7 @@ internal sealed partial class Capture
                     SpriteProfiles.CropShape(crop.netSeedIndex.Value,!crop.dead.Value && crop.currentPhase.Value==crop.phaseDays.Count-1));
             if(feature is StardewValley.TerrainFeatures.FruitTree orchard)
                 ReadOrchard(orchard,x,y,pixelsFor);
-            if(feature is not StardewValley.TerrainFeatures.Tree tree || detached?.Saplings.Owns(tree)==true)continue;
+            if(feature is not StardewValley.TerrainFeatures.Tree tree || detached?.Trees.Owns(tree)==true)continue;
             if(x>=-2 && y>=0 && x*16<w+32 && y*16<h+112)
             {
                 var art=trees[(x,y)]=MapGeometry.TreeAt(x,y);
@@ -193,7 +193,10 @@ internal sealed partial class Capture
                 if(model!=Design.None)designs[owner]=model;
                 if(TreeCollectors.IsTapper(model) && farm.terrainFeatures.TryGetValue(tile,out var host) &&
                     host is StardewValley.TerrainFeatures.Tree tree && tree.growthStage.Value>=5 && !tree.stump.Value)
+                {
                     world.TreeMounts[owner]=(left+8,top+16);
+                    if(detached?.Trees.Bark(tree) is { } bark)world.TapperBark[owner]=bark;
+                }
                 if(standing && obj is StardewValley.Objects.Sign sign &&
                     sign.displayItem.Value is StardewValley.Object shown && shown.GetType()==typeof(StardewValley.Object) &&
                     ItemRegistry.GetData(shown.QualifiedItemId) is { } display)

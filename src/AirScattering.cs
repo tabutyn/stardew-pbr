@@ -210,6 +210,18 @@ vec4 sunAir(vec3 point,vec3 axis,float reach,float extinction,bool room,float fa
     } else litFraction=sunColumn(startA,startB,slopeA,slopeB,reach,falloff);
     if(airMode==4 && !room)
         litFraction=shaftContrast(startA,startB,slopeA,slopeB,reach,falloff,litFraction);
+    // The game camera sees sunrise with the sun behind the viewer. Give
+    // those beams the same headroom as sunset, tapering off as the sun
+    // climbs. Shafts already isolate openings. In Strong, concentrate
+    // the lift on rays crossing a shadow rather than clear outdoor air.
+    if(airMode!=1) {
+        // Glass already concentrates the light. Ease off indoors by a
+        // 30 degree sun elevation to preserve detail in the window bars.
+        float lowSun=room?.5*(1.-smoothstep(.28,.5,sunDir.z)):1.-smoothstep(.35,.81,sunDir.z);
+        float morning=smoothstep(.1,.75,sunDir.y)*lowSun;
+        float cut=(airMode==4 || room)?1.:1.-smoothstep(.55,1.,litFraction);
+        phase+=morning*cut*max(0.,1.58-phase);
+    }
     float scatter=phase*extinction*litFraction;
     vec3 sunlit=beam*scatter;
     // Sashes already isolate the indoor beams. Keep the scene's own
@@ -285,7 +297,7 @@ vec4 lightInAir(vec3 point,vec3 units,float above) {
     vec4 sky=vec4(0.,0.,0.,1.);
     if(airScope<=1)sky=sunAir(point,axis,reach,extinction,room,depth);
     vec3 local=vec3(0.);
-    if(airScope==0 || airScope==2) {
+    if(count>0 && (airScope==0 || airScope==2)) {
         // The first point on the actual soft source ring owns cube 0.
         float cursor=pointAir((point-lights[0])*units,48.,reach,vec3(0.),true,depth);
         local+=vec3(1.,.74,.43)*cursor;

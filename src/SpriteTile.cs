@@ -279,6 +279,8 @@ internal sealed partial class SpriteTile
         float bevel=ReliefDepth(id,u,v,Row,Key.Id);
         float rock=Math.Clamp((z+bevel+Crown(id,u,v))*Rise/54f,0,height);
         if(fullFace)return rock;
+        if(id is >=1906 and <=1908 or >=1931 and <=1933 or >=1956 and <=1958)
+            return FarmShrine.Surface((id-1906)%25*16+u,(Row-1)*16+v,rock);
         // Half of a turn is drawn on a turf sprite. Match its outer
         // stone rim to the full face next door, and carry the flat
         // shelf all the way through the opposite edge of the tile.

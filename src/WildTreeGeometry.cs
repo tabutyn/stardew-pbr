@@ -102,13 +102,13 @@ internal static class WildTreeGeometry
         return PlantGeometry.Stencil(faces,width,height,mask,separateShadowParts:true,tree:true);
     }
 
-    internal static Structure Build(WildTreeProfile profile,int width,int height,int left,int foot,byte[] mask)
+    internal static Structure Build(WildTreeProfile profile,int width,int height,int left,int foot,byte[] mask,bool detached=false)
     {
         if(profile.Form is WildTreeForm.YoungMushroom or WildTreeForm.YoungLeaves)
             return Young(profile,width,height,mask);
         if(profile.Form is WildTreeForm.BareOak or WildTreeForm.BareMaple or WildTreeForm.BareMahogany or
             WildTreeForm.BareRainOak or WildTreeForm.BareRainMaple or WildTreeForm.Fiddlehead)
-            return BareTreeGeometry.Build(profile,width,height,left,foot,mask);
+            return BareTreeGeometry.Build(profile,width,height,left,foot,mask,detached);
         var faces=new List<Facet>();
         Vector3 Point(float x,float y,float z)=>new(x-left,y+foot,z);
         switch(profile.Form)
@@ -125,7 +125,7 @@ internal static class WildTreeGeometry
             case WildTreeForm.RainMaple:Rain(true);break;
         }
         if(profile.Mirror)PlantGeometry.Mirror(faces,Width-2*left);
-        return PlantGeometry.Stencil(faces,width,height,mask,tree:true,separateShadowParts:true);
+        return PlantGeometry.Stencil(faces,width,height,mask,tree:true,separateShadowParts:true,physicalStencil:detached);
 
         void Shoot(float x,float y,float z,float size,float tipX,float tipY,float tipZ,float tipSize)=>
             PlantGeometry.Stem(faces,Point(x,y,z),Point(tipX,tipY,tipZ),size,tipSize);

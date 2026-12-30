@@ -109,7 +109,7 @@ internal sealed class LiveGrass
         return patch.Tracked;
     }
 
-    // LiveCrops and LiveSaplings track these features independently.
+    // LiveCrops and LiveTrees track these features independently.
     public bool Apply(TerrainDelta e)
     {
         bool structural=false;

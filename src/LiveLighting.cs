@@ -25,41 +25,7 @@ internal sealed class LiveLighting
     // Use the presented frame even in orbit and normal view. FocusScene
     // only exposes lit frames. Never pick against the previous location.
     internal Scene? ReviewScene=>farm==Game1.currentLocation && shown!=null?Renderer?.Scene:null;
-    internal Vector2? ProbeScreen(Scene scene,System.Numerics.Vector3 physical)
-    {
-        var area=scene.Frame.Area;
-        var p=scene.Frame.Reconstruction.Stored(physical)+new System.Numerics.Vector3(area.X,area.Y,0);
-        if(orbit!=null)return orbit.ProbeScreen(p);
-        var view=Game1.viewport;
-        var pixel=ArtCamera.Project(p)*4;
-        return new Vector2(pixel.X-view.X,pixel.Y-view.Y)*ReviewOverlay.WorldToUI(view.Width,view.Height);
-    }
     internal Frame? ReviewFrame=>ReviewScene?.Frame;
-
-    internal const string AtlasHelp="pbr_probe_atlas [live | centerX centerY baseZ]  Physical source pixels, Z up. One static capture. May pause rendering briefly.";
-    Task<string>? atlasResult;
-    internal string RequestAtlas(string[] args)
-    {
-        if(atlasResult!=null)return "A probe atlas is already in progress.";
-        if(GpuComposite.Device is not { Directional:true,Atlas:null } gpu ||
-            ReviewScene is not { } scene || !GeometryEnabled)
-            return "Use remastered 3D lighting with Cascades and wait for the scene.";
-        System.Numerics.Vector3? center=null;
-        bool live=args.Length==1 && args[0].Equals("live",StringComparison.OrdinalIgnoreCase);
-        if(live && gpu.Grids!=ProbeMode.Volume)return "Enable 3D lighting first with pbr_probes volume.";
-        if(!live && args.Length>0)
-        {
-            if(args.Length!=3 || !int.TryParse(args[0],out int x) || !int.TryParse(args[1],out int y) ||
-                !int.TryParse(args[2],out int z) || (uint)(x-scene.Frame.Area.X)>=scene.W ||
-                (uint)(y-scene.Frame.Area.Y)>=scene.H || z is < -512 or >512)return AtlasHelp;
-            center=new(x-scene.Frame.Area.X,y-scene.Frame.Area.Y,z);
-        }
-        var done=new TaskCompletionSource<string>();
-        atlasResult=done.Task;
-        gpu.Atlas=new(Path.Combine(Constants.DataPath,"ProbeAtlases"),scene,center,done.SetResult,live);
-        gpu.RepaintLighting();
-        return "Capturing a 3D probe atlas. Hold still briefly.";
-    }
 
     internal System.Numerics.Vector3? ReviewPick(Point worldPixel,bool includeFloor=false)
     {
@@ -584,13 +550,13 @@ internal sealed class LiveLighting
     }
     (TreeState Trees,int Orchard,int Shrubs) plants;
     // A stump can change the world without a terrain list event.
-    static (TreeState Trees,int Orchard,int Shrubs) ReadPlants(GameLocation location)
+    static (TreeState Trees,int Orchard,int Shrubs) ReadPlants(GameLocation location,LiveTrees? live)
     {
         var trees=new TreeState();
         int orchard=0,shrubs=0;
         foreach(var (tile,feature) in location.terrainFeatures.Pairs)
         {
-            if(feature is StardewValley.TerrainFeatures.Tree tree)
+            if(feature is StardewValley.TerrainFeatures.Tree tree && live?.Owns(tree)!=true)
                 trees.Add((int)tile.X,(int)tile.Y,tree.stump.Value,tree.falling.Value);
             else if(feature is StardewValley.TerrainFeatures.FruitTree fruit)
                 orchard^=HashCode.Combine(tile,fruit.treeId.Value,fruit.growthStage.Value,fruit.fruit.Count,fruit.stump.Value);
@@ -651,14 +617,13 @@ internal sealed class LiveLighting
             var location=Game1.currentLocation;
             if(farm!=null && farm!=location)Reset();
             if(failed==location || Renderer!=null || scenes.Building || !Retired(waitForOld))return;
-            StageScene(location,ReadPlants(location));
+            StageScene(location);
         }
         catch(Exception error){RefreshFailed(error);}
     }
 
-    void StageScene(GameLocation location,(TreeState Trees,int Orchard,int Shrubs) observed)
+    void StageScene(GameLocation location)
     {
-        plants=observed;
         farm=location;
         delay=0;
         repaired=location is StardewValley.Locations.Beach sand && sand.bridgeFixed.Value;
@@ -670,6 +635,7 @@ internal sealed class LiveLighting
         changes??=new ObjectChanges(location);
         bool bare=BareMap(location);
         var layer=new LiveObjects(location,Capture.Window(location,bare));
+        plants=ReadPlants(location,layer.Trees);
         var capture=Capture.TakeLive(location,layer,m=>log.Log(m,LogLevel.Warn),bare);
         stagedObjects=layer;
         var initial=Current(capture.Area);
@@ -687,19 +653,6 @@ internal sealed class LiveLighting
 
     void Tick(object? sender,UpdateTickedEventArgs e)
     {
-        if(atlasResult is { } result)
-        {
-            if(GpuComposite.Device is { Atlas:{ } request } gpu && (!Enabled ||
-                !RenderSettings.Current.Geometry3D || request.Scene!=ReviewScene || !gpu.Directional))
-                gpu.CancelAtlas();
-            if(result.IsCompletedSuccessfully)
-            {
-                atlasResult=null;
-                log.Log(result.Result,LogLevel.Info);
-                if(Context.IsWorldReady)Game1.addHUDMessage(new HUDMessage(result.Result.StartsWith("Saved probe atlas ",StringComparison.Ordinal)
-                    ?"Saved an HTML viewer in ProbeAtlases. Check the SMAPI log for the path.":result.Result,2));
-            }
-        }
         if(!GeometryEnabled)
         {
             // Retire the observers, outstanding jobs and 3D cursor together.
@@ -735,7 +688,7 @@ internal sealed class LiveLighting
                 if(bare!=BareMap(location) && delay<=0)delay=1;
             }
             if(delay<=0 && e.IsMultipleOf(12) &&
-                (ReadPlants(location)!=plants || MuseumState(location)!=museumDisplay ||
+                (ReadPlants(location,objects?.Trees)!=plants || MuseumState(location)!=museumDisplay ||
                  PetBowlState(location)!=petBowlState))delay=1;
             if(delay<=0)
             {
@@ -748,9 +701,9 @@ internal sealed class LiveLighting
                     v.X/4,v.Y/4,v.Width/4,v.Height/4))delay=1;
             }
             if(delay<=0 || --delay>0)return;
-            var observed=ReadPlants(location);
+            var observed=ReadPlants(location,objects?.Trees);
             if(observed.Trees.Falling){delay=4;return;}
-            StageScene(location,observed);
+            StageScene(location);
         }
         catch(Exception ex){RefreshFailed(ex);}
     }
@@ -783,7 +736,7 @@ internal sealed class LiveLighting
         var p=new Point(view.X+Aim.X,view.Y+Aim.Y);
         int width=Math.Min(w,view.Width/4+66),height=Math.Min(h,view.Height/4+66);
         int x=Math.Clamp(view.X/4-area.X-32,0,w-width),y=Math.Clamp(view.Y/4-area.Y-32,0,h-height);
-        return new(x,y,width,height,Math.Clamp(p.X/4-area.X,0,w-1),Math.Clamp(p.Y/4-area.Y,0,h-1),drawMode);
+        return new(x,y,width,height,Math.Clamp(p.X/4-area.X,0,w-1),Math.Clamp(p.Y/4-area.Y,0,h-1),drawMode,HandLantern.Active);
     }
     void Draw(object? sender,RenderedWorldEventArgs e)
     {
@@ -808,12 +761,17 @@ internal sealed class LiveLighting
             cursorActors=shapes;
             double clock=Game1.currentGameTime.TotalGameTime.TotalSeconds;
             var contact=renderer.Scene.Pick(v.LampX,v.LampY,shapes);
-            var source=lantern.Advance(renderer.Scene,renderer.Scene.LanternTarget(contact),clock);
-            lanternPosition=source;
-            UpdateFish(renderer.Scene,(float)clock);
-            if(v.Mode==DisplayMode.Lit)
+            if(v.CursorLight)
+                lanternPosition=lantern.Advance(renderer.Scene,renderer.Scene.LanternTarget(contact),clock);
+            else if(lanternPosition.HasValue)
             {
-                var screen=ArtCamera.Project(source);
+                lantern.Reset();
+                lanternPosition=null;
+            }
+            UpdateFish(renderer.Scene,(float)clock);
+            if(v.Mode==DisplayMode.Lit && lanternPosition is { } position)
+            {
+                var screen=ArtCamera.Project(position);
                 v=v with {LampX=Math.Clamp((int)MathF.Floor(screen.X),0,renderer.Scene.W-1),
                     LampY=Math.Clamp((int)MathF.Floor(screen.Y),0,renderer.Scene.H-1)};
             }
@@ -864,7 +822,7 @@ internal sealed class LiveLighting
                 var rings=renderer.Scene.Water?.Cursor.Update(renderer.Scene,hover?contact.Point:null,clock,
                     new(mouse.X,mouse.Y)).AtSea(renderer.Scene,Game1.currentLocation.waterPosition)
                     .WithImpact(renderer.Scene,clock)??default;
-                var update=ready?.Next(renderer.Scene,v,seconds,fishing,shapes,source)??LightUpdate.Full;
+                var update=ready?.Next(renderer.Scene,v,seconds,fishing,shapes,lanternPosition)??LightUpdate.Full;
                 if(v.Mode==DisplayMode.Lit &&
                     (refreshSky || ready?.Sky?.PreviewMinutes!=LocalSky.PreviewTime))update=LightUpdate.Full;
                 if(update==LightUpdate.Ripples)
@@ -884,7 +842,7 @@ internal sealed class LiveLighting
                     work.Fishing=fishing;
                     work.Line=fishing?FishingLine():null;
                     work.Actors=shapes;
-                    work.RequestedLantern=source;
+                    work.RequestedLantern=lanternPosition;
                     work.Rings=rings;
                     var target=work;
                     pending=Task.Run(()=>renderer.PrepareLive(target));
@@ -906,9 +864,14 @@ internal sealed class LiveLighting
                 return;
             }
             var fruit=ready.View.Mode==DisplayMode.Lit?actors.Pickup(renderer.Scene):null;
-            if(ready.Deferred && ready.View.Mode==DisplayMode.Lit && ready.Source!=source)
+            // The cursor is a uniform on the GPU. Apply equipment changes
+            // even when a previous scene window is still in flight.
+            if(ready.Deferred && (ready.View.CursorLight!=v.CursorLight ||
+                ready.View.Mode==DisplayMode.Lit && ready.RequestedLantern!=lanternPosition))
             {
-                ready.RequestedLantern=ready.Source=source;
+                ready.View=ready.View with {CursorLight=v.CursorLight};
+                ready.RequestedLantern=lanternPosition;
+                if(lanternPosition is { } source)ready.Source=source;
                 fresh=true;
             }
             if((emittersChanged || GpuComposite.Device?.PendingLights==true) && ready.Deferred)
@@ -979,7 +942,7 @@ internal sealed class LiveLighting
             pointer=new(Game1.getMouseX(true),Game1.getMouseY(true));
         }
         SurfaceCursor.Draw(batch,Renderer!.Scene,cursor.LampX,cursor.LampY,origin,scale,cursorActors,
-            shown!.Value.Mode==DisplayMode.Lit?ready?.Source:lanternPosition,pointer);
+            cursor.CursorLight && shown!.Value.Mode==DisplayMode.Lit?ready?.Lantern:null,pointer);
     }
 
     bool Upload(LightWindow result,GpuFrame? frame=null)

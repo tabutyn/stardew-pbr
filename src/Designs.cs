@@ -364,6 +364,9 @@ internal static class Designs
             return Math.Clamp(footprint,1,Math.Max(1,(int)(h*share)));
         }
         var shell=Builder.Shell(design);
+        // The starter porch projects one pixel past the five-tile
+        // footprint. Preserve its rear trim without stretching the house.
+        if(design==Design.House && w==144 && h==144 && footprint==80)return shell.Depth;
         if(shell.Depth>0)
         {
             int limit=footprint>0?Math.Min(footprint,shell.Depth):shell.Depth;

@@ -886,13 +886,13 @@ internal sealed class Scene
                    Terrain.SuspensionAt(p.Art.X,(int)p.Front) is not { } slope)continue;
                 Proxies[id]=p with {Mesh=slope.Fit(p.Mesh)};
             }
-        if(frame.World.TreeMounts.Count>0 && frame.Trees!=null)
+        if(frame.World.TreeMounts.Count>0)
         {
             var roots=new Dictionary<(int X,int Y),Cutout>();
-            foreach(var tree in frame.Trees)roots.TryAdd((tree.AnchorX,tree.AnchorY),tree);
+            foreach(var tree in frame.Trees??Array.Empty<Cutout>())roots.TryAdd((tree.AnchorX,tree.AnchorY),tree);
             foreach(var (id,root) in frame.World.TreeMounts)
             {
-                if(!roots.TryGetValue(root,out var bark))continue;
+                if(!roots.TryGetValue(root,out var bark) && !frame.World.TapperBark.TryGetValue(id,out bark))continue;
                 var vessel=Proxies[id];
                 Proxy? trunk=(uint)bark.ProxyOwner<Proxies.Length?Proxies[bark.ProxyOwner]:null;
                 int lift=TreeCollectors.Lift(vessel,trunk,bark,TerrainSupport(vessel),
