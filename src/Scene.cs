@@ -96,6 +96,9 @@ internal sealed class Cutout
     // Call only for covered texels. Resources and moving bodies share the
     // same art-camera projection while supplying their own local surfaces.
     int SurfaceIndex(int x,int y)=>(y-Y+Height)*Width+x-Left;
+    // The farmer's paint can sit between texels. Keep the indexed mesh,
+    // orbit view and lighting receivers on the same quarter-pixel phase.
+    internal Vector3 BodyOffset=>Volume==null?default:new(OffsetX*.25f,OffsetY*.25f,0);
     public float LocalHeight(int x,int y)=>
         RailArt!=null?RailArt.Depth[SurfaceIndex(x,y)]:
         Gate?.Height(x,y,out _)??(Prop?.Height(x-Left,y-Y+Height)+(AnchorY-Y))??(AnchorY-y-.5f+(Volume is { } body?body.DepthAt(x,y)+body.ShiftAt(x,y):0));

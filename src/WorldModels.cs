@@ -154,7 +154,7 @@ internal sealed partial class Survey
     {
         float front=a.Volume!=null?a.AnchorY+s.ActorSupport(a):a.PlaneY+s.SheetSupport(a);
         var origin=new Vector3(a.Left,front,front-a.Y);
-        if(a.Volume!=null)origin+=new Vector3(a.OffsetX*.25f,a.OffsetY*.25f,0);
+        origin+=a.BodyOffset;
         IndexedModel Build()
         {
             var emit=Collector(s);

@@ -52,6 +52,10 @@ internal static class SkyTests
             (time with {Geometry3D=false}).TimeAt(0)==null && RenderSettings.Clock(720)=="12:00 PM" &&
             RenderSettings.Clock(1440)=="12:00 AM" && RenderSettings.Clock(1560)=="2:00 AM",
             "preview snaps to ten minutes, supports after midnight, and returns to the live clock");
+        check(RenderSettings.HudTime(360)==600 && RenderSettings.HudTime(725)==1205 &&
+            RenderSettings.HudTime(1445)==2405 && RenderSettings.HudTime(1560)==2600 &&
+            Enumerable.Range(0,241).All(i=>Sky.Minutes(RenderSettings.HudTime(360+5*i))==360+5*i),
+            "HUD time keeps every five-minute preview through 2 AM in the native clock format");
         var auto=time.ToggleSweep(100);
         double end=100+RenderSettings.SweepSeconds;
         check(auto.Sweeping && auto.TimeAt(100)==360 && auto.TimeAt(end)==1560 &&

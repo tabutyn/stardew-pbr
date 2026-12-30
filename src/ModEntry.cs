@@ -59,6 +59,8 @@ public sealed class ModEntry : Mod
         live=new LiveLighting(helper,Monitor,config);
         try{ReviewWeather.Hook(inputHarmony,live);}
         catch(Exception error){Monitor.Log($"Review weather override unavailable. {error}",LogLevel.Warn);}
+        try{LightingClock.Hook(inputHarmony,live);}
+        catch(Exception error){Monitor.Log($"Lighting preview clock unavailable. {error}",LogLevel.Warn);}
         helper.ConsoleCommands.Add("pbr_terrain_inventory","List the current map’s terrain sprites. Use joints [frame] to inspect exposed steps.",(_,args)=>
         {
             if(live.ReviewScene?.Terrain?.Landscape is not { } world)

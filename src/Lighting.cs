@@ -727,7 +727,8 @@ internal sealed partial class Lighting
             if(owner<0)
             {
                 float z=coverage.Heights[j];
-                var point=new Vector3(col+.5f,row+.5f+z,z);
+                var shape=current[-1-owner];
+                var point=new Vector3(col+.5f,row+.5f+z,z)+shape.BodyOffset;
                 if(owner==window.Patch.Owner)
                 {
                     Encode(factor,glow,false,out uint baseScale,out uint baseEmit);
@@ -737,7 +738,6 @@ internal sealed partial class Lighting
                 var ray=source-point;
                 var physicalRay=calibration.Physical(ray);
                 float d2=physicalRay.LengthSquared();
-                var shape=current[-1-owner];
                 var face=shape.LocalNormal(col,row);
                 var normal=calibration.Normal(o.Normals?shape.ShadingNormal(col,row,calibration,face):face);
                 bool handle=shape.Prop?.MetalAt(col-shape.Left,shape.Y-row)==true;
@@ -765,8 +765,7 @@ internal sealed partial class Lighting
                 if(casts)
                 {
                     float nl=Vector3.Dot(normal,sky.Direction);
-                    if(nl>0 && !shadows.Sun(point))
-                        factor+=sky.Beam*nl;
+                    if(nl>0)factor+=sky.Beam*(nl*shadows.BodySun(point,calibration.Normal(face),calibration));
                 }
                 if(nearby.Length!=0)
                 foreach(var t in nearby[row/LightCell*tileStride+col/LightCell])
@@ -785,13 +784,13 @@ internal sealed partial class Lighting
             if(nearFruit)
             {
                 float z=owner<0?coverage.Heights[j]:map.Height[i];
-                var point=new Vector3(col+.5f,row+.5f+z,z);
+                var actor=owner<0?current[-1-owner]:null;
+                var point=new Vector3(col+.5f,row+.5f+z,z)+(actor?.BodyOffset??default);
                 var ray=pickup.Position-point;
                 var physical=calibration.Physical(ray);
                 float d2=physical.LengthSquared(),fall=1-d2/(reach*reach);
                 if(fall>0)
                 {
-                    var actor=owner<0?current[-1-owner]:null;
                     var face=actor?.LocalNormal(col,row)??map.Normal[i];
                     var normal=calibration.Normal(o.Normals && actor!=null?actor.ShadingNormal(col,row,calibration,face):face);
                     float nl=Max(0,Vector3.Dot(normal,physical)/Sqrt(Max(.01f,d2)));

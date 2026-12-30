@@ -279,6 +279,7 @@ internal sealed unsafe partial class ShadowDevice
         var a=sunLand.Sun?.Views[0].Matrix??default;
         var b=sunPose.Sun?.Views[0].Matrix??default;
         transform(U("sunlightA"),1,0,(float*)&a);transform(U("sunlightB"),1,0,(float*)&b);
+        four(U("sunSize"),sunLand.Depth.W,sunLand.Depth.H,sunPose.Depth.W,sunPose.Depth.H);
         triple(U("bias"),sunLand.Sun?.Bias??-1,sunPose.Sun?.Bias??-1,rows);
         triple(U("dims"),width,data.Rows,data.Height);
         four(U("params"),data.Scale.ZScale,data.Preview?0:data.Sky.Night,133+RenderSettings.LightRadius,FaceSize);

@@ -699,7 +699,7 @@ internal sealed partial class Survey
         sheet=art;
         float support=scene.ActorSupport(art);
         float front=art.AnchorY+support;
-        var phase=new Vector3(art.OffsetX*.25f,art.OffsetY*.25f,0);
+        var phase=art.BodyOffset;
         var center=Project(new Vector3(art.Left+art.Width*.5f,front,front-art.Y+art.Top*.5f)+phase);
         float dx=(Abs(cos)*art.Width*.5f+Abs(sin)*volume.Reach)*scale;
         float dy=(Abs(sin)*art.Width*.5f*up+forward*art.Top*.5f+(up+forward)*volume.Reach)*vertical;

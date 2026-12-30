@@ -41,6 +41,8 @@ internal sealed record RenderSettings
         int? time=minutes is int m?(Math.Clamp(m,Dawn,LastTime)+TimeStep/2)/TimeStep*TimeStep:null;
         return !Sweeping && PreviewMinutes==time?this:this with {PreviewMinutes=time,SweepStart=null};
     }
+    // Stardew keeps hours 24 through 26 for the late-night dial and AM label.
+    internal static int HudTime(int minutes)=>minutes/60*100+minutes%60;
     internal static string Clock(int minutes)
     {
         int hour=minutes/60%24;

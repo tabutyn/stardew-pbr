@@ -52,6 +52,7 @@ internal sealed partial class OrbitMenu : IClickableMenu,IDisposable
     float returnTime;
     internal bool ReturningToPbr=>returning || Closed;
     double lastPulse;
+    internal int? HudMinutes {get;private set;}
     internal bool ShowingPreview=>ElevationReview || visible!=null;
 
     public OrbitMenu(Scene scene,Cutout[] actors,View view,V3 focus,
@@ -394,6 +395,7 @@ internal sealed partial class OrbitMenu : IClickableMenu,IDisposable
                 }
                 spare=visible?.Depth;
                 visible=render.Result;
+                HudMinutes=!result.Elevation && result.Channel==DisplayMode.Lit?lighting.PreviewMinutes:null;
                 visibleArea=submittedArea;
                 current=submitted!.Value;
             }
