@@ -1879,16 +1879,16 @@ internal sealed partial class Capture
         }
         bool outdoorSheet=tex.Name.StartsWith("maps/") && tex.Name.EndsWith("outdoorstilesheet");
         bool outdoors=Standard && outdoorSheet;
-        bool islandSide=outdoorSheet && tex.Width==400 && r.X==16 && s.Y==16 && r.Y==0 && s.X==0 &&
+        bool outdoorTile=outdoorSheet && tex.Width==400 && r.X==16 && s.Y==16 && r.Y==0 && s.X==0 &&
             (uint)tx<tileColumns && (uint)ty<(h+15)/16;
-        if(backwoods && islandSide && tex.Art!=null &&
+        if(backwoods && outdoorTile && tex.Art!=null &&
             BackwoodsPortal.Keystone((int)cellTile.X,(int)cellTile.Y,tile))
         {
             world.PortalStone=new uint[256];
             for(int j=0;j<256;j++)
                 world.PortalStone[j]=tex.Art[(66*16+j/16)*400+2*16+j%16].PackedValue;
         }
-        var sideTile=islandSide?tileData[ty*tileColumns+tx]:default;
+        var sideTile=outdoorTile?tileData[ty*tileColumns+tx]:default;
         bool trailStone=sideTile.IslandTrailReturn && tile is 394 or 419 or 444 ||
             sideTile.IslandEastReturn && IslandNortheast.GrassReturn((int)cellTile.X,(int)cellTile.Y,tile);
         var mountainTree=r.X==16 && s.Y==16 && r.Y==0 && s.X==0
@@ -1896,8 +1896,9 @@ internal sealed partial class Capture
         var townTree=r.X==16 && s.Y==16 && r.Y==0 && s.X==0
             ?TownCanopy(tex,(int)cellTile.X,(int)cellTile.Y,xy.X,xy.Y):null;
         if(mountainTree.HasValue || townTree.HasValue)k=Kind.Canopy;
-        var farmFence=outdoorsMap && outdoorSheet && tex.Width==400 && r.X==16 && s.Y==16 &&
-            r.Y==0 && s.X==0?terrain.FarmFence(tile,tx,ty):null;
+        // A matched landmark (including a complete timber enclosure)
+        // owns its stamps. Never emit a second set of posts for it.
+        var farmFence=landmark==null && outdoorsMap && outdoorTile?terrain.FarmFence(tile,tx,ty):null;
         if(terrainOnly && (farmFence.HasValue || k is not (Kind.Ground or Kind.Paving or Kind.Water or Kind.Ridge or Kind.Wood) ||
             outdoors && (tile is 411 or 835 or 860 or 885 || tile==436 && terrain.FenceReturn(tile,tx,ty).HasValue)))return;
         if(farmFence is { } farmRail)
