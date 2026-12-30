@@ -37,6 +37,15 @@ internal readonly record struct Emitter(Vector3 Point,Vector3 Color,float Reach,
         // Ignore floating point noise so an idle panel can finish baking.
         Vector3.DistanceSquared(from,to)<1e-10f?from:
         Vector3.DistanceSquared(from,to)<.00001f?to:Vector3.Lerp(from,to,1-MathF.Exp(-9*(float)Math.Max(0,elapsed)));
+    // Integrate the drawn, alpha-tested flame frames. Clamp variation
+    // in lit area to keep a single small ember from pulsing the room.
+    internal static Vector3 FlameTint(Vector3 sum,Vector3 fallback)
+    {
+        float peak=Math.Max(sum.X,Math.Max(sum.Y,sum.Z));
+        if(peak<=.01f)return fallback;
+        float strength=Math.Clamp(.74f+peak*.005f,.78f,1.16f);
+        return Vector3.Lerp(fallback,sum/peak*strength,.7f);
+    }
     internal static Vector3 Sample(uint pixel)
     {
         if((pixel>>24)<192)return default;
@@ -100,7 +109,7 @@ internal sealed class GpuFrame
     internal void CaptureFixture(Emitter e)
     {
         if(Window is not View v || e.Reaches(v,Scale))Fixtures.Add(e);
-        else if(e.Reaches(v,Scale,RadianceCascades.Margin))fringe.Add(e);
+        else if(e.Reaches(v,Scale,World?.Frame.Indoors==true?RoomTransport.Margin:RadianceCascades.Margin))fringe.Add(e);
     }
     // Resolve late, even for orbit frames prepared before a placement or removal.
     internal void ResolveLights(ProbeMode mode)
@@ -155,15 +164,15 @@ internal sealed class GpuFrame
     {
         Windows=sky.WindowBeam!=default && sky.Direction.Y<-.04f?scene.Windows:WindowLight.Empty;
         if(Windows.Count>0)sky=sky with {Beam=sky.WindowBeam};
-        // Park the inspection lamp outside the study to isolate the sun.
-        if(sky.WindowStudy)source=new(-512,-512,32);
+        Settings=RenderSettings.Current;
+        // Only an explicit study comparison should park the point light.
+        if(sky.WindowStudy && !Settings.StudyLamp)source=new(-512,-512,32);
         Width=width;Height=height;Source=source;Sky=sky;Ambient=ambient;Eye=eye;
         Scale=scene.Frame.Reconstruction;Preview=preview;Shadows=shadows;InspectOcclusion=false;
         Patch=patch is {Width:>0}?patch:null;
         Rows=height+(Patch?.Height??0)/4;
         if(Data.Length<Rows*width)Data=new Receiver[Rows*width];
         if(preview)Edit(true);
-        Settings=RenderSettings.Current;
         var landscape=scene.World.Landscape.Value;
         if(Supports.Length<actors.Length)Supports=new float[actors.Length];
         for(int i=0;i<actors.Length;i++)Supports[i]=scene.ActorSupport(actors[i]);

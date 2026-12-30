@@ -212,7 +212,7 @@ internal sealed unsafe partial class ShadowDevice
     void Dirty(Emitter e,Reconstruction scale)
     {
         var center=ArtCamera.Project(e.Point);
-        float padding=Grids==ProbeMode.Cascades?RadianceCascades.Margin:36;
+        float padding=roomReturn?RoomTransport.Margin:Grids==ProbeMode.Cascades?RadianceCascades.Margin:36;
         float dx=e.Reach+padding,dy=e.Reach*scale.ProjectedRadius+padding;
         int block=4*PatchSize;
         for(int y=Math.Max(0,(int)(center.Y-dy)/block);y*PatchSize<geometry.H && y*block<=center.Y+dy;y++)
@@ -229,11 +229,15 @@ internal sealed unsafe partial class ShadowDevice
     void RefreshChart(GpuFrame data,int limit)
     {
         var scene=data.World!;
-        bool reset=chartScene==null || !chartScene.TryGetTarget(out var previous) || previous!=scene ||
+        bool ceiling=Grids==ProbeMode.Cascades && scene.Frame.Indoors &&
+            (!data.Sky.WindowStudy || data.Settings.StudyCeiling);
+        bool reset=roomReturn!=ceiling || chartScene==null || !chartScene.TryGetTarget(out var previous) || previous!=scene ||
             previousMode!=Grids || data.Shadows!=lastShadows ||
             chartModels==null || !chartModels.TryGetTarget(out var models) || !ReferenceEquals(models,data.Landscape);
         if(reset)
         {
+            roomReturn=ceiling;
+            if(!ceiling){overhead.Models=Array.Empty<ModelInstance>();overheadValid=false;}
             StartChart(scene);
             chartModels=new(data.Landscape);
         }
@@ -248,11 +252,29 @@ internal sealed unsafe partial class ShadowDevice
             currentSources[key]=currentSources.TryGetValue(key,out var old)?e with {Color=e.Color+old.Color}:e;
         }
         foreach(var (key,e) in lastSources)
-            if(!currentSources.TryGetValue(key,out var now) || now.Reach!=e.Reach)Dirty(e,data.Scale);
+        {
+            if(!currentSources.TryGetValue(key,out var now))
+            {
+                Dirty(e,data.Scale);
+                lastSources.Remove(key);
+            }
+            else if(now.Reach!=e.Reach)Dirty(e,data.Scale);
+        }
         foreach(var (key,e) in currentSources)
-            if(!lastSources.TryGetValue(key,out var old) || old!=e)Dirty(e,data.Scale);
-        lastSources.Clear();
-        foreach(var item in currentSources)lastSources.Add(item.Key,item.Value);
+        {
+            if(lastSources.TryGetValue(key,out var old))
+            {
+                if(old==e)continue;
+                // Keep the last *traced* reference when the only change is
+                // a tiny tint fluctuation. A gradual fade accumulates until
+                // it crosses the threshold. Nearby direct stays per-frame.
+                if(e.ReplacedLive && old with {Color=e.Color}==e &&
+                   e.Color!=default && old.Color!=default &&
+                   Vector3.DistanceSquared(old.Color,e.Color)<.012f*.012f)continue;
+            }
+            Dirty(e,data.Scale);
+            lastSources[key]=e;
+        }
         // Wait for complete static visibility. Never bake unshadowed
         // placeholders into the chart while new depth faces are queued.
         if(dirtyProbes.Count==0 || pendingLamps.Count>FixtureUpdates)return;
@@ -341,6 +363,7 @@ internal sealed unsafe partial class ShadowDevice
         else
         {
             dirtyProbes.Clear();dirtyDirect.Clear();lastSources.Clear();chartScene=null;
+            if(!ReferenceEquals(data.Landscape,overhead.Models)){overhead.Models=Array.Empty<ModelInstance>();overheadValid=false;}
             if(!ReferenceEquals(data.Landscape,frontChart.Models))
             {
                 frontChart.Models=Array.Empty<ModelInstance>();

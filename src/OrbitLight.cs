@@ -399,13 +399,16 @@ internal sealed class OrbitLight
             if(proxy.Mesh==null || !housing && !proxy.Mesh.NativeContacts)return;
             float support=scene.Support(proxy)+proxy.Lift;
             Vector3 origin=new(proxy.Art.X,proxy.Front+support,support);
+            // Captured states also serve static previews. In live frames
+            // replace these exact sockets with the current native switch.
+            bool switched=!housing && scene.Frame.Sprites[id].FurnitureFoot!=null;
             foreach(var source in sources)
             {
                 var light=source with {Position=source.Position+origin};
                 var point=light.Position;
                 float reach=light.Reach;
                 emitters.Add((new(point,light.Tint,reach,ModelLights.GlowingPost(proxy.Art.Design)?id:int.MinValue,
-                    proxy.Art.Design==Design.MapMarket?id:-1,proxy.Art.Design is Design.FurnitureTubeTV or Design.MapMarket),proxy.Art.Design==Design.PortalFigure));
+                    proxy.Art.Design==Design.MapMarket?id:-1,switched || proxy.Art.Design is Design.FurnitureTubeTV or Design.MapMarket),proxy.Art.Design==Design.PortalFigure));
                 for(int y=(int)Floor((point.Y-reach)/64);y<=(int)Floor((point.Y+reach)/64);y++)
                 for(int x=(int)Floor((point.X-reach)/64);x<=(int)Floor((point.X+reach)/64);x++)
                 {

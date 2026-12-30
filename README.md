@@ -43,7 +43,9 @@ In **gameplay and Object Review**, use **,** and **.** while walking or orbiting
 
 The HUD clock and dial follow the lighting preview. **Live** restores the game clock in play and clear 9 AM in the review yard. Leaving the yard restores your previous preview. Lighting controls leave save time, schedules, weather and crops alone.
 
-**Window study.** In a loaded single-player game or Object Review with 3D and GPU lighting active, press **Shift+F10** or run `pbr_review window`. This temporary Shed starts at 4 PM with three Basic Windows and a red Cottage Rug. The study parks the cursor lamp outside and selects cascades for the comparison. Press **F10** to return to the same place with your prior lighting preview.
+**Window study.** In a loaded single-player game or Object Review with 3D and GPU lighting active, press **Shift+F10** or run `pbr_review window`. The temporary reading room starts at 4 PM with three Basic Windows, a red Cottage Rug and the cursor lamp on. Press **K** to park the lamp for a clean sunlight comparison. Press **F10** to return to the same place with your prior lighting preview.
+
+While walking, press **N** to cycle through the reading room, fireside lounge, gallery and empty room. In the lounge, try 10 PM with the cursor parked. Press **H** for the hearth, **L** for the lamp and **Y** to pick a TV channel. You can also right-click the fixtures. Move the cursor with **K** enabled during a broadcast. The gallery has a larger TV, a different lamp and objects on tables. **B** isolates the effect of the diffuse ceiling return by switching it off or back on. Give the indirect field time to settle between changes.
 
 **Indirect light.** While walking in the study, drag the gold slider in the upper left. The same control is in the **3D** tab under **Time of day**. It runs from 0× to 12× in 0.25× steps. The tick at 1× marks normal strength. Use 0× to remove the bounce and 6× to make color transfer easier to see. This preview changes only Combined and Bounce. It does not change the light sources or feed energy back into the probes. Leaving the study restores the previous setting.
 
@@ -51,7 +53,7 @@ The HUD clock and dial follow the lighting preview. **Live** restores the game c
 2. Press **I** once for **Direct**. Use **G** while walking to cycle red rug, green rug and bare boards. The rug changes color but the wall above it should stay the same.
 3. Press **I** again for **Send**. The bright floor cells show the color entering the probes. Each cell covers four by four source pixels.
 4. Press **I** for **Bounce**. Wait for the queue to reach zero after each swap. Check the baseboard below the windows for reflected color. Some room fill remains with the sun blocked.
-5. Press **I** once more for **Combined**. With the slider at 6×, alternate the rugs and watch the strip of wall immediately under the windows.
+5. Press **I** once more for **Combined**. With the slider at 6× and the cursor parked, alternate the rugs. Watch the baseboard, sofa, table and far end of the floor. Use **B** to compare how far the color travels.
 6. Keep a colored rug in place. While walking, press **T** to try fabric, brushed metal and polished metal on the same pixels. At 4 PM the polished finish directs most of the reflection away from the back wall. In orbit, check how the highlight follows the viewing angle. The material change is local to the study.
 
 At 10 PM, walk along a row of torches beside a painted wall. Look for the wall color spreading across the ground, and for a break in that color behind a solid obstacle. The nearest light changes first, then the surrounding light settles. A TV draws its light from the broadcast, and the Joja sign samples the painted panel.

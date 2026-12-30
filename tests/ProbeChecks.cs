@@ -26,6 +26,12 @@ internal static class ProbeChecks
             Emitter.Sample(0xff0000ff)==Vector3.UnitX,"screen tint follows elapsed time and excludes dark trim and transparent pixels");
         check(Emitter.Smooth(to,to+new Vector3(.0000005f),.1)==to,
             "sub-channel roundoff in an unchanged panel does not requeue the light field");
+        var warm=new Vector3(1,.62f,.25f);
+        var full=Emitter.FlameTint(new(62,30,10),warm);
+        var low=Emitter.FlameTint(new(21,11,6),warm);
+        check(Emitter.FlameTint(default,warm)==warm && full.X>low.X && low.X>.7f &&
+              full.Y<full.X && full.Z<full.Y && Emitter.FlameTint(new(90,190,265),warm).Z>.8f,
+              "the measured two-flame tint respects palette, caps exposure and falls back for empty frames");
         var local=new Emitter(new(0,0,0),Vector3.One,96,ReplacedLive:true);
         check(local.Reaches(new(0,0,10,10,0,0),default) &&
             !local.Reaches(new(110,0,10,10,0,0),default),"camera culling respects the full physical light radius");
@@ -49,10 +55,10 @@ internal static class ProbeChecks
         Action<bool,string> check,bool benchmark,ShadowContext host)
     {
         const int w=320,h=180;
-        Scene Room(byte green)
+        Scene Room(byte green,bool indoor=false)
         {
             var rgb=Enumerable.Repeat((byte)128,w*h*3).ToArray();
-            var room=new Scene(new Frame(w,h,rgb,new int[w*h],new[]{new Sprite(Kind.Ground,0,0,w,h)},Array.Empty<Vector2>()));
+            var room=new Scene(new Frame(w,h,rgb,new int[w*h],new[]{new Sprite(Kind.Ground,0,0,w,h)},Array.Empty<Vector2>()){Indoors=indoor});
             for(int y=48;y<80;y++)for(int x=0;x<w;x++)
             {
                 int i=y*w+x;
@@ -101,6 +107,23 @@ internal static class ProbeChecks
         check((fence[w*90+189]&255)==0 && (fence[w*90+131]&255)>0,
             "a real fence still blocks the low torch on just one side");
         var red=Room(12);
+        var placement=new GpuFrame();
+        var prior=RenderSettings.Current;
+        var cursorAt=new Vector3(74,85,30);
+        try
+        {
+            var roomSky=Sky.Interior with { WindowStudy=true };
+            RenderSettings.Current=new();
+            placement.Begin(red,Array.Empty<Cutout>(),1,1,cursorAt,roomSky,default,Vector3.UnitY,true);
+            bool started=placement.Source==cursorAt;
+            RenderSettings.Current=prior with {StudyLamp=false};
+            placement.Begin(red,Array.Empty<Cutout>(),1,1,cursorAt,roomSky,default,Vector3.UnitY,true);
+            bool parkedStudy=placement.Source.X< -134;
+            placement.Begin(red,Array.Empty<Cutout>(),1,1,cursorAt,Sky.Interior,default,Vector3.UnitY,true);
+            check(started && parkedStudy && placement.Source==cursorAt,
+                "the cursor lamp starts live in the study and the isolation switch cannot darken ordinary rooms");
+        }
+        finally{RenderSettings.Current=prior;}
         var gray=Room(235);
         var wall=new MeshBuilder();
         wall.Quad(new(0,80,0),new(w,80,0),new(w,80,32),new(0,80,32));
@@ -127,9 +150,9 @@ internal static class ProbeChecks
             if(row is <15 or >17)paneData[1+16*row+u]=Vector4.One;
         packet.Windows=new(paneData);
         packet.Sky=sky with {Beam=Vector3.One,Direction=Vector3.Normalize(new(0,-1,1))};
-        uint[] Study(byte r,byte g,LightInspection inspection,Material? finish=null)
+        uint[] Study(byte r,byte g,LightInspection inspection,Material? finish=null,bool indoor=false)
         {
-            var scene=Room(128);
+            var scene=Room(128,indoor);
             for(int v=88;v<105;v++)for(int u=152;u<168;u++)
             {
                 int p=3*(v*w+u);
@@ -203,6 +226,62 @@ internal static class ProbeChecks
         check(bright>2*dim && broad>dim && matte>dim && traceCount==gpu.RadiancePasses,
             $"metal receiver follows the camera without a new trace, rough response spreads ({bright}, {dim}, {broad}, {matte})");
         packet.Data=original;packet.Eye=Vector3.UnitZ;packet.Edit(true);
+        // The upward-facing floor cannot see another floor pixel directly.
+        // A second, diffuse reflection should bring the lit pigment back
+        // beyond the beam. Test across a patch seam as well as a partition.
+        packet.Sky=packet.Sky with {WindowStudy=true};
+        packet.Settings=packet.Settings.AdjustIndirect(600);
+        uint[] Ceiling(byte r,byte g)=>Study(r,g,LightInspection.Bounce,indoor:true);
+        var redRoom=Ceiling(255,8);
+        var greenRoom=Ceiling(8,255);
+        int Tint(uint[] img,int x,int y)=>(int)(img[y*w+x]&255)-(int)(img[y*w+x]>>8&255);
+        int farR=Tint(redRoom,159,140),farG=Tint(greenRoom,159,140);
+        check(farR>1 && farG< -1 && Tint(redRoom,158,117)>farR &&
+              Math.Abs(Tint(redRoom,159,127)-Tint(redRoom,159,128))<4,
+            $"ceiling returns diffuse floor pigment beyond the pool across a patch seam ({farR}, {farG})");
+        packet.Settings=packet.Settings with {StudyCeiling=false};
+        Settle();
+        check(Tint(read(target),159,140)==0,"disabling the room return clears indirect color on the flat far floor");
+        packet.Settings=packet.Settings with {StudyCeiling=true};
+        var divider=new MeshBuilder();
+        divider.Quad(new(0,119,0),new(w,119,0),new(w,119,56),new(0,119,56));
+        var outside=packet.Landscape;
+        packet.Landscape=new[]{outside[0],new ModelInstance(divider.Finish(),default)};
+        var screened=Ceiling(255,8);
+        int leaked=Tint(screened,159,140);
+        check(leaked==0 && Tint(screened,159,109)>0,
+            $"a full-height partition blocks the ceiling return but keeps the lit side ({leaked})");
+        packet.Landscape=outside;
+        if(benchmark)
+        {
+            // Warm measurements include the GPU work, without a readback
+            // or a screenshot in the timed part of the lamp sweep.
+            var sync=(delegate* unmanaged<void>)host.Get("Finish");
+            foreach(bool active in new[]{false,true,true,false})
+            {
+                packet.Settings=packet.Settings with {StudyCeiling=active};
+                gpu.Inspect=LightInspection.Combined;
+                Settle();
+                double[] ms=new double[144];
+                int before=gpu.RadiancePasses;
+                for(int i=-24;i<ms.Length;i++)
+                {
+                    packet.Source=new(160+110*MathF.Sin(i*.05f),110,25);
+                    sync();
+                    long begin=Stopwatch.GetTimestamp();
+                    Draw();
+                    sync();
+                    if(i>=0)ms[i]=Stopwatch.GetElapsedTime(begin).TotalMilliseconds;
+                }
+                Array.Sort(ms);
+                int roomPasses=gpu.RadiancePasses-before;
+                int settle=Settle();
+                Console.WriteLine($"Room ceiling {active} moving cursor median {ms[72]:F2} p95 {ms[136]:F2} max {ms[143]:F2} ms, {roomPasses} traces incl warmup, settles in {settle} draws");
+            }
+            packet.Source=new(-500,0,0);
+            packet.Settings=packet.Settings with {StudyCeiling=true};
+        }
+        packet.Settings=packet.Settings.AdjustIndirect(100);
         packet.Sky=sky;packet.World=red;packet.Windows=WindowLight.Empty;
         gpu.Inspect=LightInspection.Combined;
         var bulb=new Emitter(new(160,96,13),Vector3.One,96,ReplacedLive:true);
@@ -295,6 +374,19 @@ internal static class ProbeChecks
         Draw();var blue=read(target);
         check(gpu.DepthPasses==passes && (blue[foot]>>16&255)>(blue[foot]&255)+40,
             "animated color changes shade an idle camera immediately and reuse shadow depth");
+        Settle();
+        int baked=gpu.ProbePasses;
+        for(int i=1;i<=3;i++)
+        {
+            gray.LiveEmitters=new[]{bulb with {Color=Vector3.UnitZ+new Vector3(.003f*i,0,0)}};
+            Draw();
+        }
+        check(gpu.ProbePasses==baked && !gpu.PendingLights,
+            "minor flame flicker lets the indirect field settle");
+        gray.LiveEmitters=new[]{bulb with {Color=Vector3.UnitZ+new Vector3(.015f,0,0)}};
+        Draw();
+        check(gpu.ProbePasses>baked && gpu.DepthPasses==passes,
+            "a gradual tint change accumulates against the last traced color and reuses its shadow map");
         gray.LiveEmitters=Array.Empty<Emitter>();
         Draw();
         check((read(target)[foot]&0xffffff)==0 && !gpu.PendingLights && gpu.SubmittedLights==0,

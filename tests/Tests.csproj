@@ -20,6 +20,7 @@
     <Compile Include="../src/ProbeLighting.cs" />
     <Compile Include="../src/WindowLight.cs" />
     <Compile Include="../src/RadianceCascades.cs" />
+    <Compile Include="../src/RoomTransport.cs" />
     <Compile Include="../src/GpuComposite.cs" />
     <Compile Include="../src/GpuShader.cs" />
     <Compile Include="../src/ShadowDevice.cs" />

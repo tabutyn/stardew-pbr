@@ -357,7 +357,13 @@ void main() {
     float gainLight=1.-surplus*surplus/((.68+surplus)*max(peakLight,.001));
     diffuse=cursorDiffuse+localLight*gainLight;
     extra=cursorSpec+localSpec*gainLight;
-    if(inspectLight==0)factor+=bounce;
+    if(inspectLight==0) {
+        // The inspection view stays linear. In the live image, keep a
+        // bright local lamp from bleaching already amplified colour.
+        float peak=max(bounce.r,max(bounce.g,bounce.b));
+        float excess=max(0.,peak-.48);
+        factor+=bounce*(1.-excess*excess/((.55+excess)*max(.01,peak)));
+    }
     factor+=diffuse;
     if(day>0.) {
         // Soft shoulder on illumination of a white receiver. Scale all channels

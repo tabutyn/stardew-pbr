@@ -41,16 +41,30 @@ vec4 directionAt(vec2 c,float binIndex,float side) {
 float powerOf(vec3 c){return dot(c,vec3(.2126,.7152,.0722));}
 // Evaluate the sender toward this receiver rather than toward the camera.
 // Bound the power-cosine lobe to the angular resolution of the probes.
+float scatterLobe(vec4 lobe,vec3 outgoingDir) {
+    float gloss=min(1.,length(lobe.xyz));
+    float alignment=clamp(dot(outgoingDir,lobe.xyz)/max(.0001,gloss),0.,1.);
+    float exponent=1.+15.*gloss*gloss;
+    float distribution=(1.+.5*exponent)*pow(alignment,exponent);
+    return mix(1.,distribution,gloss*mix(.04,1.,lobe.w));
+}
+"+RoomTransport.Shader+@"
+// In the art projection a front trim can cover the floor several tiles
+// behind it. Confirm high silhouettes at the actual world sample before
+// stopping a ray. Retain the full cutaway geometry for real shadows.
+bool blocked(vec2 at,float height){
+    vec2 uv=(at+.625)/layoutInfo.xy;
+    float z=(.5-SAMPLE(frontDepth,uv).r)*(2.*layoutInfo.w);
+    if(z<=height+1.)return false;
+    if(enclosed==0)return true;
+    vec2 xy=uv+vec2(.125,.875)*height/(4.*layoutInfo.xy);
+    return (.5-SAMPLE(roomDepth,xy).r)*(2.*layoutInfo.w)>height+1.;
+}
 vec3 returned(vec2 c,vec3 ray,float d2,float weight,inout vec4 moment) {
     if(weight<=0.)return vec3(0.);
     vec2 uv=(c+.5)/layoutInfo.xy;
-    vec4 lobe=SAMPLE(reflection,uv);
     vec3 dir=ray*inversesqrt(max(.001,d2));
-    float gloss=min(1.,length(lobe.xyz));
-    float alignment=clamp(dot(-dir,lobe.xyz)/max(.0001,gloss),0.,1.);
-    float exponent=1.+15.*gloss*gloss;
-    float distribution=(1.+.5*exponent)*pow(alignment,exponent);
-    float response=mix(1.,distribution,gloss*mix(.04,1.,lobe.w));
+    float response=scatterLobe(SAMPLE(reflection,uv),-dir);
     vec3 rgb=SAMPLE(exitance,uv).rgb*(weight*response);
     moment+=vec4(dir,1.)*powerOf(rgb);
     return rgb;
@@ -68,8 +82,7 @@ vec4 march(vec2 cell,vec4 receiver,vec2 direction,out vec4 moment) {
     // blocker between two levels. Only the interval itself adds light.
     if(layerInfo.x>1.) {
         vec2 seam=cell+direction*(rangeInfo.x-layerInfo.x*.5);
-        float z=(.5-SAMPLE(frontDepth,(seam+.625)/layoutInfo.xy).r)*(2.*layoutInfo.w);
-        if(z>receiver.w+1. && z>plane(floor(seam+.5)).w+1.)return vec4(0.);
+        if(blocked(seam,max(receiver.w,plane(floor(seam+.5)).w)))return vec4(0.);
     }
     for(float i=rangeInfo.x;i<=rangeInfo.y;i+=1.) {
         vec2 offset=floor(direction*i+.5);
@@ -83,8 +96,7 @@ vec4 march(vec2 cell,vec4 receiver,vec2 direction,out vec4 moment) {
         // Sample the same landscape triangles between chart centres. Thin
         // screens missed by both centres must still stop distant radiance.
         vec2 p=cell+direction*(i-.5);
-        float z=(.5-SAMPLE(frontDepth,(p+.625)/layoutInfo.xy).r)*(2.*layoutInfo.w);
-        if(z>max(receiver.w,hit.w)+1.0)return vec4(0.);
+        if(blocked(p,max(receiver.w,hit.w)))return vec4(0.);
         bool edge=dot(hit.xyz,receiver.xyz)<.84;
         if(edge || above>1.5 || abs(hit.w-receiver.w)>2. && toward<0.) {
             float transfer=max(above,0.)*max(toward,0.)/max(.01,d2);
@@ -103,8 +115,7 @@ vec4 march(vec2 cell,vec4 receiver,vec2 direction,out vec4 moment) {
                     if(floorFace.z<.9 || abs(hit.w-floorFace.w)>1.)break;
                     if(j>0) {
                         vec2 mid=q-direction*.5;
-                        float top=(.5-SAMPLE(frontDepth,(mid+.625)/layoutInfo.xy).r)*(2.*layoutInfo.w);
-                        if(top>hit.w+1.)break;
+                        if(blocked(mid,hit.w))break;
                     }
                     vec3 v=physical(q-cell,floorFace.w-receiver.w);
                     float dd=max(1.,dot(v,v));
@@ -181,8 +192,7 @@ vec3 reliefBounce(vec2 cell) {
         if(any(lessThan(c,vec2(0.))) || any(greaterThanEqual(c,layoutInfo.xy)))continue;
         vec4 hit=plane(c);
         if(dot(hit.xyz,receiver.xyz)<.97 || abs(dot(physical(d,hit.w-receiver.w),receiver.xyz))>1.)continue;
-        float z=(.5-SAMPLE(frontDepth,(cell+.5*d+.625)/layoutInfo.xy).r)*(2.*layoutInfo.w);
-        if(z>max(receiver.w,hit.w)+1.)continue;
+        if(blocked(cell+.5*d,max(receiver.w,hit.w)))continue;
         vec4 lit=SAMPLE(exitance,(c+.5)/layoutInfo.xy);
         sum+=lit.rgb*sqrt(slope*lit.a);
     }
@@ -190,6 +200,8 @@ vec3 reliefBounce(vec2 cell) {
 }
 void main() {
     vec2 pixel=floor(gl_FragCoord.xy);
+    if(rangeInfo.z==2.){ MULT=toCeiling(pixel);return; }
+    if(rangeInfo.z>2.){ MULT=spreadCeiling(pixel);return; }
     if(rangeInfo.z>0.) {
         vec2 local=pixel-patchInfo.xy;
         vec3 total=vec3(0.);
@@ -200,7 +212,9 @@ void main() {
         }
         // Each bin covers an eighth of the horizon. Preserve low energy
         // color bleed and roll off concentrated highlights without clipping hue.
+        moment*=3.4/8.;
         vec3 irradiance=total*(3.4/8.)+reliefBounce(pixel);
+        if(enclosed==2)irradiance+=fromCeiling(pixel,moment);
         float peak=max(irradiance.x,max(irradiance.y,irradiance.z));
         // Lift the weak, broad return while bounding even the hottest
         // torch cluster below half the intensity of a white receiver.
@@ -208,7 +222,7 @@ void main() {
         MULT=vec4(irradiance*response,1.);
         // Relief is diffuse. Filter premultiplied moments with the same
         // response and history weights as RGB before normalizing.
-        ADD=vec4(moment.xyz*(3.4/8.),powerOf(irradiance))*response;
+        ADD=vec4(moment.xyz,powerOf(irradiance))*response;
         return;
     }
     float binIndex=floor(pixel.x/layerInfo.z);
@@ -233,13 +247,17 @@ internal sealed unsafe partial class ShadowDevice
 {
     readonly Image intervalsA=new(),intervalsB=new(),resolved=new();
     readonly Image directionsA=new(),directionsB=new(),resolvedDirection=new();
-    readonly LayerCache frontChart=new();
+    readonly LayerCache frontChart=new(),overhead=new();
+    readonly Image ceilingMap=new(),ceilingScratch=new();
+    bool roomReturn,overheadValid;
+    int roomParam,fillParam;
     readonly HashSet<(int X,int Y)> dirtyDirect=new();
     uint intervalProgram;
     int layerParams,patchParams,rangeParams,gridParams;
     internal int RadiancePasses {get;private set;}
     internal long CascadeBytes=>16L*(intervalsA.W*intervalsA.H+intervalsB.W*intervalsB.H+resolved.W*resolved.H)
-        +4L*frontChart.Depth.W*frontChart.Depth.H;
+        +4L*frontChart.Depth.W*frontChart.Depth.H+4L*overhead.Depth.W*overhead.Depth.H
+        +16L*ceilingMap.W*ceilingMap.H;
     const float HalfDepth=2048f;
     bool frontValid;
     void InitializeIntervals(string output)
@@ -252,6 +270,11 @@ internal sealed unsafe partial class ShadowDevice
         number(Location(intervalProgram,"parent"),10);
         number(Location(intervalProgram,"reflection"),14);
         number(Location(intervalProgram,"parentDirection"),15);
+        number(Location(intervalProgram,"roomDepth"),6);
+        number(Location(intervalProgram,"ceilingMap"),2);
+        roomParam=Location(intervalProgram,"enclosed");
+        fillParam=Location(intervalProgram,"roomFill");
+        four(Location(intervalProgram,"roomGrid"),RoomTransport.Pitch,RoomTransport.Height,RoomTransport.Width,RoomTransport.Rows);
         layerParams=Location(intervalProgram,"layerInfo");
         patchParams=Location(intervalProgram,"patchInfo");
         rangeParams=Location(intervalProgram,"rangeInfo");
@@ -285,16 +308,36 @@ internal sealed unsafe partial class ShadowDevice
             ((delegate* unmanaged<uint,void>)gl.Get("Disable"))(0x0B71);
         }
         bindTexture(Texture,frontChart.Depth.Id);
+        // These bindings must be complete on GL 3.2 even outdoors.
+        Unit(6);
+        if(data.World?.Frame.Indoors!=true){bindTexture(Texture,field.Id);return;}
+        Allocate(ceilingMap,RoomTransport.Width,RoomTransport.Rows,false);
+        Allocate(ceilingScratch,RoomTransport.Width,RoomTransport.Rows,false);
+        if(!overheadValid || overhead.Depth.W!=w || overhead.Depth.H!=h || !overhead.Uses(data.Scale,data.Landscape))
+        {
+            use(depthProgram);
+            ((delegate* unmanaged<uint,void>)gl.Get("EnableVertexAttribArray"))(0);
+            ((delegate* unmanaged<uint,void>)gl.Get("Enable"))(0x0B71);
+            ((delegate* unmanaged<uint,void>)gl.Get("DrawBuffer"))(0);
+            DepthTarget(overhead,data.Scale,data.Landscape,w,h);
+            overheadValid=true;
+            var view=new LightView(new(2f/w,0,.25f/w,-1),new(0,2f/h,-.25f/h,-1),
+                new(0,0,-1f/HalfDepth,0),Vector4.UnitW);
+            Render(view,0,0,w,h,data.Landscape);
+            attach(Framebuffer,0x8D00,Texture,0,0);
+            ((delegate* unmanaged<uint,void>)gl.Get("Disable"))(0x0B71);
+        }
+        bindTexture(Texture,overhead.Depth.Id);
     }
 
     void TraceIntervals(GpuFrame data,int x,int y,int w,int h)
     {
-        // The outermost ray and all spatial interpolation taps fit inside a
-        // one-block halo. Shade each dirty block once, including blocks that
-        // overlap other pending jobs. Never sample partially updated sources.
+        // Ceiling transport may span two patches. Shade each overlapping
+        // block once before tracing so no cell reads a stale source.
+        int halo=roomReturn?2:1;
         Unit(11);bindTexture(Texture,albedo.Id);
-        for(int j=y/PatchSize-1;j<=y/PatchSize+1;j++)
-        for(int i=x/PatchSize-1;i<=x/PatchSize+1;i++)
+        for(int j=y/PatchSize-halo;j<=y/PatchSize+halo;j++)
+        for(int i=x/PatchSize-halo;i<=x/PatchSize+halo;i++)
         {
             if(!dirtyDirect.Remove((i,j)))continue;
             int u=i*PatchSize,v=j*PatchSize;
@@ -305,6 +348,26 @@ internal sealed unsafe partial class ShadowDevice
         four(gridParams,geometry.W,geometry.H,data.Scale.ZScale,HalfDepth);
         four(patchParams,x,y,intervalsA.W,intervalsA.H);
         Unit(14);bindTexture(Texture,scattered.Id);
+        number(roomParam,roomReturn?2:data.World?.Frame.Indoors==true?1:0);
+        if(roomReturn)
+        {
+            var fill=data.Ambient*.30f;
+            triple(fillParam,fill.X,fill.Y,fill.Z);
+            Unit(10);bindTexture(Texture,albedo.Id);
+            Unit(2);bindTexture(Texture,field.Id);
+            triple(rangeParams,0,0,2);
+            DrawProbe(0,0,ceilingMap.W,ceilingMap.H,-1,ceilingMap);
+            bindTexture(Texture,ceilingMap.Id);
+            for(int i=0;i<RoomTransport.Steps;i++)
+            {
+                triple(rangeParams,0,0,3);
+                DrawProbe(0,0,ceilingMap.W,ceilingMap.H,-1,ceilingScratch);
+                bindTexture(Texture,ceilingScratch.Id);
+                triple(rangeParams,0,0,4);
+                DrawProbe(0,0,ceilingMap.W,ceilingMap.H,-1,ceilingMap);
+                bindTexture(Texture,ceilingMap.Id);
+            }
+        }
         Image input=intervalsA,output=intervalsB;
         Image inDir=directionsA,outDir=directionsB;
         for(int l=RadianceCascades.Levels-1;l>=0;l--)
@@ -323,6 +386,7 @@ internal sealed unsafe partial class ShadowDevice
         Unit(15);bindTexture(Texture,inDir.Id);
         triple(rangeParams,0,0,1);
         DrawProbe(x,y,w,h,-1,resolved,resolvedDirection);
+        if(roomReturn){Unit(2);bindTexture(Texture,sunPose.Depth.Id);}
         Unit(10);bindTexture(Texture,albedo.Id);
         Unit(14);bindTexture(Texture,resolvedDirection.Id);
         Unit(15);bindTexture(Texture,finishes.Id);
