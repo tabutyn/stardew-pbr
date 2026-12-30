@@ -1365,16 +1365,38 @@ internal static class SpriteWorldChecks
             float H(int x,int y)=>heights[y*16*width*16+x*16+8];
             check(flights.Length==2 && flights.Any(s=>s.X==48 && s.Width==48) &&
                 flights.Any(s=>s.X==144 && s.Top==0),"both Mountain timber flights reach their fields");
-            foreach(int x in new[]{5,6,11,12,13,14,15,17})
+            foreach(int x in new[]{5,6,8,11,12,13,14,15,17})
             {
-                var top=land.At(x,0);var middle=land.At(x,1);var low=land.At(x,2);
-                // The first seven columns of the cheek are exposed stair,
-                // outside the load-bearing socket of the narrow rock.
-                int tread=top.Asset!.NarrowEnd?0x7f:0;
-                check(top.Mount>middle.Mount && middle.Mount>low.Mount &&
-                    SpriteLandscape.VerticalGap(top,middle,tread)==0 && SpriteLandscape.VerticalGap(middle,low,tread)==0,
+                check(Enumerable.Range(0,4).All(y=>
+                {
+                    var upper=land.At(x,y);var below=land.At(x,y+1);
+                    return upper.Cell(8,0).A+upper.Mount>below.Cell(8,0).A+below.Mount &&
+                        SpriteLandscape.VerticalGap(upper,below)<.001f;
+                }),
                     $"the clipped cliff at {x} stacks every repeated middle stone on the next socket");
             }
+            var timber=flights.Single(s=>s.X==144 && s.Top==0);
+            foreach(int x in new[]{8,11})
+            {
+                bool continuous=true;
+                for(int y=0;y<5;y++)
+                {
+                    var p=land.At(x,y);
+                    for(int v=0;v<16;v++)
+                    {
+                        var c=p.Cell(x==8?15:0,v);
+                        continuous&=Math.Abs((x==8?c.B:c.A)+p.Mount-timber.Profile(y*16+v))<.001f &&
+                            Math.Abs((x==8?c.C:c.D)+p.Mount-timber.Profile(y*16+v+1))<.001f;
+                    }
+                }
+                check(continuous,$"the entire inner edge at {x} meets the steps and the floor through every infill stone");
+            }
+            float Mid(int x,int y)=>heights[(y*16+8)*width*16+x*16+8];
+            check(Enumerable.Range(18,39).All(x=>Enumerable.Range(35,6).All(y=>Mid(x,y)<=.001f)) &&
+                Mid(20,37)<0 && Mid(32,37)<0 && Mid(53,40)<0 && Mid(23,40)<-rise,
+                "open ends descend from the upper field, even when the map cuts off a second wall");
+            check(Enumerable.Range(0,16).All(u=>land.Grade(38,17,out var slope) && slope.Z(u,280)==rise) &&
+                H(42,17)==0,"the upper field continues across the lower taper and returns to level before the bank");
             check(land.At(24,11).Asset?.Key.Id==439 && land.At(24,11).Transition!=null,
                 "the graded path exposes the original grass corner at the turn");
             check(Enumerable.Range(33,4).All(x=>land.At(x,19).Z==rise) &&

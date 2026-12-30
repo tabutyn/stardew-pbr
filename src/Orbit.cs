@@ -2070,7 +2070,7 @@ internal sealed partial class Survey
                 if(z<=depth[i])continue;
                 if(drawingBed!=null)
                 {
-                    BottomFragment(x,y,i,z,normal);
+                    BottomFragment(x,y,i,z,normal,spriteInk);
                     continue;
                 }
                 if(editedTerrain?.HasElevationEdits==true)

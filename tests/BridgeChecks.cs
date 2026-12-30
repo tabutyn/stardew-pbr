@@ -13,7 +13,7 @@ internal static class BridgeChecks
         for(int y=32;y<64;y++)
         for(int x=32;x<64;x++)
         {
-            tiles[y/16*6+x/16]=new(true,true);
+            tiles[y/16*6+x/16]=new(true,true,TimberDeck:true);
             profile.DeckSample(x,y,x!=48);
             if(x!=48)owners[y*w+x]=1;
         }
@@ -28,6 +28,12 @@ internal static class BridgeChecks
         check(OrbitArt.River(scene,47,45,-8)==0xffd90000u &&
               OrbitArt.River(scene,47,45,12)!=0xffd90000u,
               "rotating below a board reveals the adjacent river at its own level");
+        int Boards(int x,int y)=>x==1?y switch {0=>809,4=>884,>0 and <4=>834,_=>-1}:-1;
+        check(Enumerable.Range(1,3).All(y=>Terrain.TimberSpan(1,y,5,Boards)) &&
+            !Terrain.TimberSpan(1,1,4,Boards) && !Terrain.TimberSpan(1,1,5,(_,_)=>834),
+            "a vertical bridge can have multiple middle boards but still needs both ends");
+        check(Enumerable.Range(32,32).All(x=>scene.FootSupport(x,45)==0) &&
+            scene.FootSupport(27,45)==-8,"a foot spans plank gaps without lifting the water beyond the deck");
         check(land.Planks.Count()==31*32 && land.Plank(44*w+36) && !land.Plank(44*w+48),
               "bridge uses board coverage behind a foreground object and keeps the open slot");
         check(scene.Pick(47,45).Point.Z==0 && scene.Pick(48,45).Point.Z==-8 &&

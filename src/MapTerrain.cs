@@ -382,7 +382,8 @@ internal static class MapTerrain
             // diagonal bank sprites on the second. Match the sheet too.
             bool meadowBridge=meadowWest && water && !AuthoredSurface(floor) && !AuthoredSurface(top) &&
                 MeadowlandCliffs.CreekBridge(x,y,FirstStone);
-            bool deck=beachPier || townDeck || water && (Terrain.BridgeTile(FirstStone(x,y)) || meadowBridge);
+            bool timber=water && Terrain.TimberSpan(x,y,location.Map.Layers[0].LayerHeight,FirstStone);
+            bool deck=beachPier || townDeck || timber || meadowBridge;
             if(Property("StardewPBR.Deck") is string value)
             {
                 if(bool.TryParse(value,out bool flag))deck=flag;
@@ -654,7 +655,7 @@ internal static class MapTerrain
                 // These multi-layer assemblies have their own surveyed
                 // surfaces. Reserve their footprint before projecting the
                 // shared outdoor fields, including off-camera continuations.
-                PairedApproach:approach,SiteSurface:AuthoredSurface(floor) || AuthoredSurface(top) ||
+                TimberDeck:timber && deck,PairedApproach:approach,SiteSurface:AuthoredSurface(floor) || AuthoredSurface(top) ||
                     mineWall && x*16>=MountainMineCliff.Left && x*16<MountainMineCliff.Right && y*16<MountainMineCliff.Bottom &&
                         !SpriteProfiles.RockTile(Stone(top)) ||
                     (quarryRim || westGorge!=null) && x>=QuarryLanding.WestRim,

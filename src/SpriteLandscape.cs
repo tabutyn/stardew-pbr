@@ -8,9 +8,10 @@ internal sealed partial class SpriteLandscape
     {
         internal int Seat {get;init;}=0;
         internal int Z=>Level*SpriteTile.Rise+Seat;
-        // An infill course can add a fractional rise without changing
-        // either landing. The same translation applies in Y and Z.
+        // A clipped course can stack in either direction from the known
+        // landing. Preserve the fractional socket shift in both Y and Z.
         internal float Infill {get;init;}=0;
+        internal bool FlightEnd {get;init;}=false;
         internal float Mount=>Z+Infill;
         internal SpriteTile.Piece? West {get;init;}=null;
         internal SpriteTile.Piece? East {get;init;}=null;
@@ -302,6 +303,7 @@ internal sealed partial class SpriteLandscape
 
         LockStairSides(stairs);
         StackInfill(stacks);
+        FitFlightEnds(stacks);
         TieTaperHeads(stacks,region);
         if(map.Layout==TerrainLayout.Backwoods)FitTrailEntrance();
         if(seaBelowField)SeatForestReturns();
@@ -850,6 +852,7 @@ internal sealed partial class SpriteLandscape
                     break;
                 }
             }
+            if(end==Height && north>=0 && SeatFromCrest(x,start,end,Level(north)))continue;
             if(!seaBelowField)low=Math.Max(0,low);
             int span=north>=0 && south>=0 && Level(north)>low?Level(north)-low:courses;
             // A complete face is a measurement. A conflicting field

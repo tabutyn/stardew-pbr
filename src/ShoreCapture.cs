@@ -186,6 +186,15 @@ internal sealed partial class Capture
 
         void Read(int tx,int ty,TileInfo t,bool inside)
         {
+            // The walking plane is continuous, but its visible planks
+            // still need the same cutouts when the game omits a draw.
+            if(inside && t.TimberDeck && !t.MeadowBridge &&
+                MapTerrain.FirstFrame(Upper(tx+ox,ty+oy)) is { } span)
+            {
+                var boardArt=new ShoreArt(read(Game1.content.Load<Texture2D>(span.TileSheet.ImageSource)),
+                    25,span.TileIndex,"outdoorstilesheet");
+                VisitDeck(boardArt,(u,v,solid)=>profiles.DeckSample(tx*16+u,ty*16+v,solid));
+            }
             if(!t.Water && !t.CalderaLava || t.Deck && !t.MeadowBridge || t.SewerChannel || t.Molten || t.SurfaceZ!=null ||
                 t.Material is not (null or Kind.Water))return;
             int x=tx+ox,y=ty+oy;
@@ -203,7 +212,21 @@ internal sealed partial class Capture
             var back=floor.Tiles[x,y];
             bool Clear(xTile.Layers.Layer? layer)=>layer==null || x>=layer.LayerWidth ||
                 y>=layer.LayerHeight || layer.Tiles[x,y]==null;
-            if(nativeForest && edges==0 && above==null && Clear(front) && Clear(canopy) &&
+            bool submerged=false;
+            if(inside && edges==0 && back is {TileSheet:{SheetWidth:25} bedSheet} &&
+                LakeDecor.Frame(back.TileIndex) && (above==null || LilyPad.Sprite(above.TileIndex)) &&
+                ShoreCatalog.Family(bedSheet.ImageSource).Equals("outdoorstilesheet",StringComparison.OrdinalIgnoreCase))
+            {
+                var sheetArt=read(Game1.content.Load<Texture2D>(bedSheet.ImageSource));
+                int frame=back.TileIndex,u=frame%25*16,v=frame/25*16;
+                if(sheetArt.Art is { } raw && v+16<=sheetArt.Height && u+16<=sheetArt.Width)
+                {
+                    world.BedArt.Add(LakeDecor.Cut(tx*16,ty*16,frame,
+                        j=>raw[(v+j/16)*sheetArt.Width+u+j%16].PackedValue));
+                    submerged=true;
+                }
+            }
+            if(!submerged && nativeForest && edges==0 && above==null && Clear(front) && Clear(canopy) &&
                 back is {TileSheet:{SheetWidth:25} sheet} &&
                 ShoreCatalog.Family(sheet.ImageSource).Equals("outdoorsTileSheet",StringComparison.OrdinalIgnoreCase) &&
                 back.TileIndex is >=1227 and <=1324 && !ShoreFit.PondRock("outdoorstilesheet",back.TileIndex))
@@ -236,7 +259,7 @@ internal sealed partial class Capture
             // Town's shadow overlay is not bank paint. A plain river
             // floor beside a bridge stays submerged even in winter.
             bool spillway=world.Fall is {Compact:false} && x is >=93 and <=96 && y is 0 or 1 or 5;
-            bool openRiver=spillway || terrainSprites.Layout==TerrainLayout.Town && edges==0 &&
+            bool openRiver=submerged || spillway || terrainSprites.Layout==TerrainLayout.Town && edges==0 &&
                 back is {TileSheet:{SheetWidth:25} riverSheet,TileIndex:>=1227 and <=1324} &&
                 ShoreCatalog.Family(riverSheet.ImageSource).Equals("outdoorsTileSheet",StringComparison.OrdinalIgnoreCase) &&
                 (above==null || ShoreCatalog.Family(above.TileSheet.ImageSource).Equals("Shadows",StringComparison.OrdinalIgnoreCase));
@@ -259,9 +282,33 @@ internal sealed partial class Capture
                 if(inside && deck is { } plank)
                     VisitDeck(plank,(u,v,solid)=>profiles.DeckSample(tx*16+u,ty*16+v,solid));
             }
+            // There is no downstream receiver beyond the map. A final
+            // painted lip must not bend down towards imaginary water.
+            if(y+1==floor.LayerHeight && sprite!=null && !openSea)edges|=Dry.S;
             var stamp=new Coast(edges,level,sprite,cap,rock,openSea,deck,pad);
             if(inside)coast[ty*columns+tx]=stamp;
             else coastBorder[(tx,ty)]=stamp;
+        }
+    }
+
+    // Remove only the detached substrate from the surface albedo.
+    // Floating pads retain their independent animated silhouette.
+    void ClearBedInk(byte[] rgb,int water)
+    {
+        if(world.BedArt.Count==0 || world.BottomArt==null)return;
+        foreach(var item in world.BedArt)
+        {
+            if(item.X+16>w || item.Y+16>h)continue;
+            var leaf=world.PadArt.FirstOrDefault(p=>p.X==item.X && p.Y==item.Y).Ink;
+            for(int j=0;j<256;j++)
+            {
+                if(item.Ink[j]==0 || leaf!=null && leaf[j]>>24==255)continue;
+                int i=(item.Y+j/16)*w+item.X+j%16;
+                if(owner[i]!=water)continue;
+                uint ink=world.BottomArt.Water[j];
+                if(ink>>24!=255)continue;
+                rgb[3*i]=(byte)ink;rgb[3*i+1]=(byte)(ink>>8);rgb[3*i+2]=(byte)(ink>>16);
+            }
         }
     }
 

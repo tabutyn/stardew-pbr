@@ -174,7 +174,13 @@ internal sealed partial class SpriteLandscape
                     if(owners[pixel]>=0 || !last && !layer.Solid(pixel))continue;
                     owners[pixel]=parts.Count;
                     int u=pixel%16,v=pixel/16;
-                    if(rim && placement.Asset.Boundary is { } edge && (edge.Rear || edge.South>=0))
+                    if(placement.FlightEnd)
+                    {
+                        var c=placement.Cell(u,v);
+                        float dz=placement.Mount-seat-(layer.Tile.Barrier?placement.Infill:0);
+                        samples[pixel]=new(c.A+dz,c.B+dz,c.C+dz,c.D+dz);
+                    }
+                    else if(rim && placement.Asset.Boundary is { } edge && (edge.Rear || edge.South>=0))
                     {
                         // The structural sprite partitions the two fields.
                         // The layer mask selects paint independently.

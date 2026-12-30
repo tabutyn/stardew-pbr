@@ -39,7 +39,7 @@ internal sealed class RiverStone
     internal float At(int x,int y)=>(uint)x<width && (uint)y<height?coverage[y*width+x]/81f:0;
 }
 
-internal sealed class LakeBed
+internal sealed partial class LakeBed
 {
     internal readonly record struct Patch(Vector3 A,Vector3 B,Vector3 C,Vector3 D,int Level);
     internal readonly List<Patch> Patches=new();
@@ -316,6 +316,7 @@ internal sealed class LakeBed
                 Emit(u,v,1,z,Edge(u,v,z),Edge(u+1,v,z),Edge(u+1,v+1,z),Edge(u,v+1,z));
             }
         }
+        BuildDetails(frame.World.BedArt,land);
     }
 
     internal Vector3 Color(Vector3 point,int level)

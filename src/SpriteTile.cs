@@ -215,7 +215,11 @@ internal sealed partial class SpriteTile
                 }
             }
             for(int v=y;v<b;v++)covered.Slice(v*16+x,r-x).Fill(true);
-            var panel=new Panel(P(x,y,c.A),P(r,y,Cell(r-1,y).B),P(r,b,Cell(r-1,b-1).C),P(x,b,Cell(x,b-1).D),c.Normal);
+            // A side between a rising tread and a rigid face varies in
+            // both directions. Sample its stone in wall space as well,
+            // otherwise one column of stair paint stretches over it.
+            bool side=Math.Min(MathF.Abs(c.B-c.A),MathF.Abs(c.C-c.D))>4;
+            var panel=new Panel(P(x,y,c.A),P(r,y,Cell(r-1,y).B),P(r,b,Cell(r-1,b-1).C),P(x,b,Cell(x,b-1).D),c.Normal,side);
             Add(panel);
             bool Plane(BankCell next,int dx,int dy)
             {
@@ -227,7 +231,7 @@ internal sealed partial class SpriteTile
         static Vector3 P(int u,int v,float z)=>new(u,v+z,z);
     }
 
-    float Z(int u,int v)
+    float Z(int u,int v,bool fullFace=false)
     {
         // Inverse projection: a diagonal changes the plan position of
         // both rails. It does not change the height of the plateau.
@@ -266,6 +270,7 @@ internal sealed partial class SpriteTile
         float z=t<=32?t*31/32:t<=48?31+(t-32)*15/16:46+(t-48);
         float bevel=ReliefDepth(id,u,v,Row,Key.Id);
         float rock=Math.Clamp((z+bevel+Crown(id,u,v))*Rise/54f,0,height);
+        if(fullFace)return rock;
         // Half of a turn is drawn on a turf sprite. Match its outer
         // stone rim to the full face next door, and carry the flat
         // shelf all the way through the opposite edge of the tile.
@@ -278,6 +283,22 @@ internal sealed partial class SpriteTile
             469 or 494 or 519 or 544=>rock*EndWeight(16-u),
             _=>rock
         };
+    }
+
+    internal Piece FlightEnd(SpriteLandscape.Stair flight,int row,float mount,bool west)
+    {
+        var cells=new BankCell[256];
+        float Vertex(int u,int v)
+        {
+            float tread=flight.Profile(row+v)-mount;
+            float upper=Z(u,v,true);
+            float weight=EndWeight(west?16-u:u);
+            return tread+Math.Max(0,upper-tread)*weight;
+        }
+        for(int v=0;v<16;v++)
+        for(int u=0;u<16;u++)
+            cells[v*16+u]=new(Vertex(u,v),Vertex(u+1,v),Vertex(u+1,v+1),Vertex(u,v+1));
+        return Bake(cells,0,16,0,16,retain:true);
     }
 
     // The end frames narrow to eleven opaque columns at the rim. Keep

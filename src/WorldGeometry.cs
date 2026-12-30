@@ -14,6 +14,7 @@ internal sealed class WorldGeometry
     internal WindowLight FrontGlass=WindowLight.Empty;
     internal LakeSediment? BottomArt;
     internal RiverStone? BedStone;
+    internal readonly List<LakeDecor> BedArt=new();
     internal RiverFall? Fall;
     internal readonly List<(int X,int Y,uint[] Ink)> PadArt=new();
     internal int InlandWater=Terrain.DefaultWater;

@@ -3003,6 +3003,7 @@ internal sealed partial class Capture
                 else if(!tile.Water && kinds[owner[i]]==Kind.Water)owner[i]=materials[Kind.Ground];
             }
         }
+        ClearBedInk(rgb,water);
         if(Standard)Terrain.RemoveFoam(w,h,owner,kinds,tiles,materials[Kind.Ground],world.Coast);
         if(masteryCave && w==MasteryCaveArt.Width && h==MasteryCaveArt.Height &&
             region.X==0 && region.Y==0 && world.MineWallPaint is { } chamber)

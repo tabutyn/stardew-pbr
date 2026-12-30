@@ -36,13 +36,22 @@ internal sealed partial class Survey
             }
             Face(p.A,p.B,p.C);Face(p.A,p.C,p.D);
         }
+        foreach(var piece in bed.Details)
+        {
+            bedLevel=piece.Level;
+            var a=Project(piece.A);var b=Project(piece.B);
+            var c=Project(piece.C);var d=Project(piece.D);
+            var normal=Vector3.Normalize(Vector3.Cross(piece.B-piece.A,piece.D-piece.A));
+            Triangle(a,b,c,normal,bedLevel,spriteInk:piece.Ink);
+            Triangle(a,c,d,normal,bedLevel,spriteInk:piece.Ink);
+        }
         drawingBed=null;
     }
 
-    void BottomFragment(int x,int y,int i,float z,Vector3 normal)
+    void BottomFragment(int x,int y,int i,float z,Vector3 normal,uint pigment)
     {
         var hit=Unproject(x,y,z);
-        var color=drawingBed!.Color(hit,bedLevel);
+        var color=pigment==0?drawingBed!.Color(hit,bedLevel):Rgb(pigment);
         // Depth is measured at the reprojected triangle, not the surface
         // pixel directly above it. Preserve the shallow gravel in daylight.
         float weight=BedVisibility(bedLevel-hit.Z);

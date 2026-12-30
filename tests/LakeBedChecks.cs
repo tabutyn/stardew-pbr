@@ -8,7 +8,7 @@ static class LakeBedChecks
     {
         const int w=144,h=128,n=w*h;
         Scene Pool(int level=-8,int east=8,bool deck=false,bool sea=false,int left=1,int ox=0,
-            bool sewer=false,bool molten=false)
+            bool sewer=false,bool molten=false,bool detail=false)
         {
             var tiles=new TileInfo[n/256];
             var coast=new ShoreTile?[tiles.Length];
@@ -29,6 +29,14 @@ static class LakeBedChecks
             uint[] Swatch(uint ink)=>Enumerable.Repeat(ink,256).ToArray();
             var world=new WorldGeometry{Coast=coast,BeachTide=sea,
                 BottomArt=new(Swatch(0xff5f8abe),Swatch(0xff394f71),Swatch(0xff000000),sea)};
+            if(detail)
+            {
+                // Place a pad over the seam between two pieces of timber.
+                world.BedArt.Add(LakeDecor.Cut(48,48,1212,i=>i%16>=12?0xff114477:0xffca9838));
+                world.BedArt.Add(LakeDecor.Cut(64,48,1213,i=>i%16<4?0xff114477:0xffca9838));
+                world.PadArt.Add((64,48,Swatch(0xff22aa33)));
+                world.BedArt.Add(LakeDecor.Cut(80,48,1322,i=>i%16==5?0xff117722:0xff51477a));
+            }
             return new Scene(new Frame(w,h,rgb,owners,new[]{new Sprite(Kind.Ground,0,0,w,h),
                 new Sprite(Kind.Water,0,0,w,h),new Sprite(Kind.Wood,0,0,w,h)},Array.Empty<Vector2>(),
                 Tiles:tiles,Area:new(ox,0,w,h)){World=world,Reconstruction=Reconstruction.Game});
@@ -39,6 +47,17 @@ static class LakeBedChecks
             "submerged half-tile grades reach the flat inland and sea floors two tiles from shore");
         var scene=Pool();
         var bed=scene.Water!.Bed;
+        var detailed=Pool(detail:true).Water!;
+        var log=detailed.Bed.Details.Where(d=>d.Ink==0xff114477).ToArray();
+        var plant=detailed.Bed.Details.Where(d=>d.Ink==0xff117722).ToArray();
+        check(log.Length==128 && log.All(d=>d.A.Z<-8 && d.B.Z<-8) &&
+            log.Where(d=>d.B.X==64).All(d=>log.Any(t=>t.A==d.B && t.D==d.C)) &&
+            detailed.PadAt(52*w+64) && detailed.Pads.Single().Points.All(p=>p.Z==-8),
+            "timber retains a continuous submerged mesh across the stamp under floating lily pads");
+        check(plant.Length==16 && detailed.Bed.Details.Count==144 &&
+            plant.All(d=>d.A.Y==d.D.Y && d.A.Z>d.D.Z && d.A.Z<-8) &&
+            plant[^1].D.Z==detailed.Bed.Height(63*w+85),
+            "the blade stencil stands upright on the lake bed without a box of gravel or water");
         var stone=new RiverStone(w,h);
         const uint ochre=0xff115790,blue=0xff967e3b;
         stone.Stamp(48,16,_=>ochre);

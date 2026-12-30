@@ -2,6 +2,55 @@ namespace StardewPBR;
 
 internal sealed partial class SpriteLandscape
 {
+    // When the bottom of a bluff is outside the map, its upper field is
+    // the datum. Clamping its missing lower field to zero makes the cap
+    // stand up in front of the path. Resolve from the other end instead.
+    bool SeatFromCrest(int x,int start,int end,int high)
+    {
+        var first=At(x,start).Asset!;
+        if(first.Row>0 ||
+            first.Key.Family is not ("outdoorsTileSheet" or "outdoorsTileSheet2"))return false;
+        float port=high*SpriteTile.Rise;
+        for(int y=start;y<end;y++)
+        {
+            int i=y*Width+x;
+            var tile=grid[i].Asset!;
+            float mount=port-tile.Top;
+            grid[i]=grid[i] with {Level=high-1,Seat=0,Infill=mount-(high-1)*SpriteTile.Rise};
+            port=mount+tile.Bottom;
+        }
+        return true;
+    }
+
+    // An infill tile can be a full-width rock even though the two ends
+    // of the column frame a stair. Carry the same inner rail through
+    // the whole run. The atlas still selects which layer paints each
+    // pixel, but the fringe cannot introduce a separate hanging slab.
+    void FitFlightEnds(List<(int X,int Start,int End,int Courses)> stacks)
+    {
+        foreach(var (x,start,end,_) in stacks)
+        {
+            if(!At(x,end-1).Asset!.NarrowEnd || !At(x,end-1).Asset!.Toe)continue;
+            Stair? adjoining=null;
+            for(int y=start;y<end && adjoining==null;y++)adjoining=AdjacentFlight(x,y);
+            // Complete flights already have fixed side meshes. Only a
+            // stack with extra infill needs the missing end connectors.
+            if(adjoining is not { } flight || flight.Low!=At(x,end-1).Z ||
+                At(x,start).Infill<=0)continue;
+            bool west=x*16<flight.X;
+            if(At(x,end-1).Asset!.Key.Id!=(west?544:541))continue;
+            for(int y=end-1;y>=start;y--)
+            {
+                int i=y*Width+x;
+                var p=grid[i];
+                var rock=p.Asset!;
+                if(rock.Side || rock.Turn || rock.Row<0 || p.Transition!=null || stairReturns.ContainsKey(i) ||
+                    y<end-1 && rock.Toe || y*16<flight.Top)break;
+                grid[i]=p with {Transition=rock.FlightEnd(flight,y*16,p.Mount,west),FlightEnd=true};
+            }
+        }
+    }
+
     // The map can end half way up a course. Several copies of the same
     // intermediate rock then occur *above* the last complete socket pair.
     // Assemble upwards from the foot. Keep fractional offsets (one copy
@@ -70,7 +119,6 @@ internal sealed partial class SpriteLandscape
                 }
             }
             float lower=grades[end*Width+right].Right;
-            float Top(int u)=>lower+(baseZ-lower)*Math.Clamp((right+1-u)/(float)(right-last),0,1);
             // The open end can reach further north than the front.
             // It starts on the low field under the preceding wall and
             // climbs to the cap, then follows the horizontal landing.
@@ -80,10 +128,38 @@ internal sealed partial class SpriteLandscape
             while(rear>0 && grades.ContainsKey((rear-1)*Width+last+1))rear--;
             bool climb=rear<cap && At(last,cap).Asset?.Kind==ReliefKind.Cap &&
                 At(last+1,rear-1).Asset is {Toe:true} && At(last+1,rear-1).Z==lower;
-            for(int col=x;col<=right;col++)
+            // The last column of the taper is the end of the *lower*
+            // wall. Keep the entire upper landing level across its width.
+            // Use free dry soil beyond it to ease back to the lower field.
+            // Stop before any shore, different field or structural sprite.
+            int outer=right;
+            if(climb)
+            {
+                int field=region[(end-1)*Width+right];
+                for(int u=right+1;u<Width && u<=right+4;u++)
+                {
+                    bool dry=field>=0;
+                    for(int y=rear;dry && y*16<grade.Crest;y++)
+                    {
+                        int p=y*Width+u;
+                        dry=region[p]==field && grid[p].Z==lower && !grades.ContainsKey(p) &&
+                            surfaces[p]?.Key is {Family:"outdoorsTileSheet",Id:<720};
+                    }
+                    if(!dry)break;
+                    outer=u;
+                }
+            }
+            int edge=outer==right?last+1:right+1;
+            float Top(int u)
+            {
+                float t=Math.Clamp((outer+1-u)/(float)(outer+1-edge),0,1);
+                return lower+(baseZ-lower)*(outer==right?t:t*t*(3-2*t));
+            }
+            for(int col=x;col<=outer;col++)
             {
                 int begin=end;
-                if(col>last)
+                if(col>right)begin=rear;
+                else if(col>last)
                 {
                     // Grade out at the free side, with the same upper
                     // boundary on both sides of every tile seam.
@@ -93,7 +169,12 @@ internal sealed partial class SpriteLandscape
                 for(int y=begin;y*16<grade.Crest;y++)
                 {
                     int p=y*Width+col;
-                    if(!grades.TryGetValue(p,out var old) || old.Crest!=grade.Crest)break;
+                    if(!grades.TryGetValue(p,out var old))
+                    {
+                        if(col<=right)break;
+                        old=new(lower,lower,lower,grade.Crest,top);
+                    }
+                    if(old.Crest!=grade.Crest)break;
                     grades[p]=climb && y<cap
                         ?new(Top(col),Top(col+1),lower,cap*16,rear*16)
                         :old with {Start=top,Plateau=Top(col),EastPlateau=Top(col+1)};
@@ -110,7 +191,7 @@ internal sealed partial class SpriteLandscape
         foreach(var (p,field) in approaches)
         {
             if(field.Length!=256)continue;
-            foreach(int dx in new[]{-1,1})
+            for(int dx=-1;dx<=1;dx+=2)
             {
                 int i=p+dx;
                 if((uint)(p%Width+2*dx)>=Width || stairSides.Contains(i) ||
