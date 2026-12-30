@@ -12151,5 +12151,50 @@
     "Resolution": "The middle shelf now extends beneath the plant at height 54. The slope returns to level before the water.",
     "ResolutionCommit": "d7089bc117fa5bf5b4af423f03f5d935091f642c",
     "ResolvedUtc": "2026-12-30T19:44:00.902Z"
+  },
+  {
+    "Id": "0883843ef5cb4e58b916024c98e31d33",
+    "Save": "457810770",
+    "Map": "Farm",
+    "X": 1082.5,
+    "Y": 273,
+    "Z": 14.5,
+    "Text": "this is the top edge, all behind is too high",
+    "UpdatedUtc": "2026-12-30T19:36:52.664396Z",
+    "Resolved": true,
+    "Resolution": "The outside porch boards and the rear return now stay level with the marked edge at height 14. The inner rail remains raised.",
+    "ResolutionCommit": "b48bee418fdfc317b284d79110900ea4e37aa67f",
+    "ResolvedUtc": "2026-12-30T20:04:31.446Z"
+  },
+  {
+    "Id": "12e36a2f71a040caae6738fd56eda228",
+    "Save": "457810770",
+    "Map": "Farm",
+    "X": 983.5,
+    "Y": 258,
+    "Z": 39.5,
+    "Text": "I count 11 logs on the top row that should be modeled as logs",
+    "UpdatedUtc": "2026-12-30T19:37:48.464173Z",
+    "Resolved": true,
+    "Resolution": "Eleven round logs with beveled ends run back under the lean-to above six staggered rows.",
+    "ResolutionCommit": "b48bee418fdfc317b284d79110900ea4e37aa67f",
+    "ResolvedUtc": "2026-12-30T20:04:31.446Z"
+  },
+  {
+    "Id": "75dc19b929394fb2afea7ba811e62156",
+    "Save": "457810770",
+    "Map": "Farm",
+    "X": 134.5,
+    "Y": 120.375,
+    "Z": 12.875,
+    "Text": "this shrine monument is not modeled well or at all",
+    "ModelId": "cliff:outdoorsTileSheet:1932",
+    "ModelName": "Shrine · 1932",
+    "ModelRevision": "9452a9f",
+    "UpdatedUtc": "2026-12-30T19:40:05.863878Z",
+    "Resolved": true,
+    "Resolution": "The Farm now uses the nine-tile shrine relief with a carved arched tablet, four candle cups and a level shelf above the base.",
+    "ResolutionCommit": "b48bee418fdfc317b284d79110900ea4e37aa67f",
+    "ResolvedUtc": "2026-12-30T20:04:31.446Z"
   }
 ]
