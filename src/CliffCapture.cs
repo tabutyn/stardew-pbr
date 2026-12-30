@@ -184,13 +184,6 @@ internal sealed partial class Capture
     {
         if(location.Map.GetLayer("Buildings") is not { } layer)return;
         ReadMountainCanopy(location,read);
-        // Identify the stock layout on the whole map. A small capture
-        // of upper grass may not contain any of its supporting walls.
-        farmCourses=Standard && layer.LayerWidth*16==StandardFarmLines.Width &&
-            layer.LayerHeight*16==StandardFarmLines.Height &&
-            StandardFarmLines.Native((x,y)=>layer.Tiles[x,y] is { } t && t.TileSheet.SheetWidth==25 &&
-                ShoreCatalog.Family(t.TileSheet.ImageSource).Equals("outdoorsTileSheet",StringComparison.OrdinalIgnoreCase)
-                    ?t.TileIndex:-1);
         var sheets=new Dictionary<xTile.Tiles.TileSheet,Atlas>();
         var returnWidths=new Dictionary<(Atlas Sheet,int Foot,bool North,bool Covered),float?>();
         int cols=(w+15)/16;
@@ -211,7 +204,7 @@ internal sealed partial class Capture
         }
         if(terrainSprites.UsesAssets)
         {
-            if(!terrainSprites.Forest)ReadTownPaint(layer,front,always,Sheet);
+            if(terrainSprites.Layout==TerrainLayout.Town)ReadTownPaint(layer,front,always,Sheet);
             return;
         }
         ReadCalderaCrown(layer,Sheet);
@@ -691,7 +684,7 @@ internal sealed partial class Capture
     {
         if(terrainSprites.UsesAssets)
         {
-            if(!terrainSprites.Forest)FitTownPaint();
+            if(terrainSprites.Layout==TerrainLayout.Town)FitTownPaint();
             return;
         }
         FitGroveCliffs();

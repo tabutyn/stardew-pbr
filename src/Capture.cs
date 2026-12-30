@@ -2821,7 +2821,7 @@ internal sealed partial class Capture
                 world.OrbitMatte[y*w+x]=tileData[y/16*columns+x/16].IslandShore;
         }
         foreach(var q in draws){FindFeatures(q);if(!terrainOnly)LocateBubble(q);}
-        terrain.TraceCorners();
+        if(!terrainSprites.UsesAssets)terrain.TraceCorners();
         if(wallpaper?.Perimeter is { } room)RegisterPerimeter(room);
         foreach(var q in draws)Paint(q);
         draws.Clear();
@@ -2875,26 +2875,36 @@ internal sealed partial class Capture
         var merged=new Dictionary<int,Sprite>();
         var tiles=tileData;
         terrain.SetCorrections(terrainSprites.UsesAssets?null:edits?.Surfaces,region);
-        foreach(var tree in forest.Values)terrain.Seat(tree);
-        terrain.Join(owner,kinds,merged,forest.Values,profiles,world.ShelfApproaches);
-        world.Rim=Standard?terrain.Approaches(tiles,merged.Values):null;
+        if(!terrainSprites.UsesAssets)
+        {
+            foreach(var tree in forest.Values)terrain.Seat(tree);
+            terrain.Join(owner,kinds,merged,forest.Values,profiles,world.ShelfApproaches);
+            world.Rim=Standard?terrain.Approaches(tiles,merged.Values):null;
+        }
+        // On assembled maps a root uses the same floor as the player.
+        // Adding the old painted shelf estimate would lift it twice.
+        void SeatRoot(Cutout panel)
+        {
+            if(!terrainSprites.UsesAssets)terrain.Seat(panel,world.Rim);
+            else {panel.TerrainRoot=true;panel.Lift=0;}
+        }
         // The last wall tiles can arrive after a tree's first crown tile.
         // Set both the drawn surface and its orbit sheet from the final rim.
         foreach(var tree in forest.Values)
         {
-            terrain.Seat(tree,world.Rim);
+            SeatRoot(tree);
             if(parts.TryGetValue((Kind.Canopy,tree.X,tree.Y),out var id))
                 anchors[id]=(tree.Y+tree.Lift,0);
         }
         foreach(var (root,tree) in trees)
         {
-            terrain.Seat(tree,world.Rim);
+            SeatRoot(tree);
             if(parts.TryGetValue((Kind.Tree,root.Item1,root.Item2),out var id))
                 anchors[id]=(tree.Y+tree.Lift,0);
         }
         foreach(var (root,rail) in railings)
         {
-            terrain.Seat(rail,world.Rim);
+            SeatRoot(rail);
             anchors[parts[(Kind.Railing,root.Item1,root.Item2)]]=(rail.Y+rail.Lift,0);
         }
         var materials=new Dictionary<Kind,int>();

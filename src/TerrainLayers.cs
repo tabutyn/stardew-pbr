@@ -31,8 +31,9 @@ internal readonly record struct SpriteLayer(TerrainSprite Source,SpriteTile Tile
     internal bool Solid(int index)=>Ink==null || Ink[index]>>24>=128;
     internal uint Color(int index)=>Ink?[index]??0;
     internal Kind MaterialKind(bool stair)=>Tile.Barrier?Kind.Rock:
-        stair?Source.Family=="town" || Source.Family=="outdoorsTileSheet2" && Source.Id==790
-            ?Kind.Paving:Kind.Wood:Kind.Ground;
+        !stair?Kind.Ground:
+        Source.Family=="town" || Source.Family=="outdoorsTileSheet2" && Source.Id is 789 or 790 or 791
+            ?Kind.Paving:Tile.Kind==ReliefKind.Flight?Kind.Wood:Kind.Ground;
 
     internal Vector3 Relief(int pixel,Vector3 normal)
     {
@@ -96,18 +97,20 @@ internal sealed partial class SpriteLandscape
             }
             var stack=map.TerrainStack(x,y,structures[i]).ToArray();
             sources[i]=stack[0];
-            if(stack.Length<2 || stack[0].Ink==null || stack[0].Ink!.All(c=>c>>24>=128))continue;
+            bool rim=stairReturns.TryGetValue(i,out int flightIndex);
+            if(!rim && (stack.Length<2 || stack[0].Ink==null || stack[0].Ink!.All(c=>c>>24>=128)))continue;
 
             var owners=new int[256];
             Array.Fill(owners,-1);
             var parts=new List<LayerPart>();
-            var stair=AdjacentFlight(x,y);
+            var stair=rim?flights[flightIndex]:AdjacentFlight(x,y);
             for(int k=0;k<stack.Length;k++)
             {
                 var layer=stack[k];
                 bool last=k==stack.Length-1;
                 bool primary=k==0;
-                bool flight=!layer.Tile.Barrier && stair.HasValue && layer.Tile.Kind==ReliefKind.Flight;
+                bool flight=!layer.Tile.Barrier && stair.HasValue &&
+                    (rim || layer.Tile.Kind==ReliefKind.Flight);
                 var samples=new BankCell[256];
                 int count=0,seat=flight?stair!.Value.Low:placement.Z;
                 for(int pixel=0;pixel<256;pixel++)
@@ -115,8 +118,11 @@ internal sealed partial class SpriteLandscape
                     if(owners[pixel]>=0 || !last && !layer.Solid(pixel))continue;
                     owners[pixel]=parts.Count;
                     int u=pixel%16,v=pixel/16;
-                    if(primary)samples[pixel]=placement.Cell(u,v);
-                    else if(layer.Tile.Barrier)samples[pixel]=layer.Tile.Cell(u,v);
+                    if(layer.Tile.Barrier)
+                    {
+                        var cell=primary?placement.Cell(u,v):layer.Tile.Cell(u,v);
+                        samples[pixel]=rim?TrimReturn(cell,layer.Tile,stair!.Value,y*16+v,seat):cell;
+                    }
                     else if(flight)
                     {
                         var run=stair!.Value;
@@ -136,10 +142,60 @@ internal sealed partial class SpriteLandscape
         }
     }
 
+    // A stair opening includes the side sprites right up to the turn
+    // onto the rear lip. Two equal field levels do not erase that turn.
+    // Walk each side independently. A break or a facing corner ends it.
+    readonly Dictionary<int,int> stairReturns=new();
+
+    void TraceStairReturns(List<Flight> stairs)
+    {
+        for(int j=0;j<stairs.Count;j++)
+        {
+            var s=stairs[j];
+            Trace(s.X-1,ReliefKind.WestHigh,444,438);
+            Trace(s.X+s.Columns,ReliefKind.EastHigh,441,439);
+            void Trace(int x,ReliefKind side,int cap,int turn)
+            {
+                if((uint)x>=Width)return;
+                int first=Math.Max(0,(s.Y*16+s.Head-Stair.Landing)/16);
+                bool started=false;
+                for(int y=s.Y+s.Rows-1;y>=first;y--)
+                {
+                    int i=y*Width+x;
+                    var tile=grid[i].Asset;
+                    bool corner=tile?.Key==new SpriteKey("outdoorsTileSheet",turn);
+                    if(!corner && tile?.Kind!=side && tile?.Key!=new SpriteKey("outdoorsTileSheet",cap))
+                    {
+                        if(started || y<=s.Y)break;
+                        continue;
+                    }
+                    started=true;
+                    stairReturns[i]=j;
+                    stairSides.Add(i);
+                    if(corner)break;
+                }
+            }
+        }
+    }
+
+    static BankCell TrimReturn(BankCell cell,SpriteTile tile,Stair run,int row,int seat)
+    {
+        // Keep the fixed upper rail and reveal only the rock above the
+        // treads. At a turn the solid pixels are the upper field itself.
+        // The original alpha mask determines the opening underneath.
+        float a=run.Profile(row)-seat,b=run.Profile(row+1)-seat;
+        if(tile.Kind==ReliefKind.SouthHigh)
+        {
+            float high=run.Low+SpriteTile.Rise-seat;
+            return new(high,high,high,high);
+        }
+        return new(Math.Max(cell.A,a),Math.Max(cell.B,a),Math.Max(cell.C,b),Math.Max(cell.D,b));
+    }
+
     Stair? AdjacentFlight(int x,int y)
     {
         foreach(var s in flights)
-            if((x*16==s.X-16 || x*16==s.X+32) && y*16<s.Bottom && (y+1)*16>s.Top)return s;
+            if((x*16==s.X-16 || x*16==s.X+s.Width) && y*16<s.Bottom && (y+1)*16>s.Top)return s;
         return null;
     }
 

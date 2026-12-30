@@ -59,11 +59,11 @@ public sealed class ModEntry : Mod
         live=new LiveLighting(helper,Monitor,config);
         try{ReviewWeather.Hook(inputHarmony,live);}
         catch(Exception error){Monitor.Log($"Review weather override unavailable. {error}",LogLevel.Warn);}
-        helper.ConsoleCommands.Add("pbr_terrain_inventory","List Town or Forest terrain sprites. Use joints [frame] to inspect exposed steps.",(_,args)=>
+        helper.ConsoleCommands.Add("pbr_terrain_inventory","List the current map’s terrain sprites. Use joints [frame] to inspect exposed steps.",(_,args)=>
         {
             if(live.ReviewScene?.Terrain?.Landscape is not { } world)
             {
-                Monitor.Log("Open Town or Forest with PBR active to inspect the terrain inventory.",LogLevel.Info);
+                Monitor.Log("Open the Standard Farm, Backwoods, Town or Forest with PBR active to inspect the terrain inventory.",LogLevel.Info);
                 return;
             }
             Monitor.Log($"{world.RegionCount} terrain regions · {world.Flights.Length} stairways · {world.UnmetGrades} unresolved terrain grades",LogLevel.Info);

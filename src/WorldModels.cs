@@ -148,7 +148,7 @@ internal sealed partial class Survey
     internal static float PropSupport(Scene s,Cutout a)=>s.SheetSupport(a)+(a.AnchorY-a.Y);
     static bool Placed(Scene scene,Proxy p)=>p.Solid && p.Width>0 && p.Art.Height>0 &&
         !(scene.Terrain?.Landscape!=null && p.Form is Form.Cliff or Form.Plateau) &&
-        !(scene.Terrain!=null && !scene.Frame.FarmCliffs && p.Art.Kind==Kind.Ridge);
+        !(scene.Terrain!=null && !scene.Frame.SeparateFarmCliffs && p.Art.Kind==Kind.Ridge);
     static readonly ConditionalWeakTable<object,IndexedModel> bodies=new();
     internal static ModelInstance Pose(Scene s,Cutout a,WorldRenderer library)
     {

@@ -28,7 +28,7 @@ internal sealed partial class SpriteLandscape
             var s=stairs[j];
             int low=flights[j].Low/SpriteTile.Rise;
             Lock(s.X-1,-1);
-            Lock(s.X+2,1);
+            Lock(s.X+s.Columns,1);
             void Lock(int x,int direction)
             {
                 if((uint)x>=Width)return;
@@ -132,7 +132,7 @@ internal sealed partial class SpriteLandscape
         {
             var s=stairs[j];
             int low=flights[j].Low;
-            for(int x=s.X-1;x<=s.X+2;x++)
+            for(int x=s.X-1;x<=s.X+s.Columns;x++)
             {
                 Pin(x,s.Y-1,low+rise);
                 Pin(x,s.Y-2,low+rise);

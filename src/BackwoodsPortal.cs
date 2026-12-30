@@ -9,6 +9,7 @@ internal static class BackwoodsPortal
 {
     internal const int West=356,East=384,Top=416,Foot=528,Center=488,Radius=29;
     internal const int Depth=56;
+    internal static int Rear(int rise)=>Math.Min(Top,Center-Radius-rise);
     internal static bool Keystone(int x,int y,int tile)=>x==23 && y==30 && tile==1677;
 
     internal static float Clearance(float y,int rise)
@@ -24,7 +25,7 @@ internal sealed partial class Terrain
     {
         if(f.World.PortalStone==null)return;
         int step=f.Reconstruction.CliffRise;
-        int rear=Math.Min(BackwoodsPortal.Top,BackwoodsPortal.Center-BackwoodsPortal.Radius-step);
+        int rear=BackwoodsPortal.Rear(step);
         var area=f.Area;
         for(int x=Math.Max(0,BackwoodsPortal.West-area.X);x<Math.Min(w,BackwoodsPortal.East-area.X);x++)
         for(int y=Math.Max(0,rear-area.Y);y<Math.Min(h,BackwoodsPortal.Foot-area.Y);y++)

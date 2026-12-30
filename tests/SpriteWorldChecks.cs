@@ -83,11 +83,75 @@ internal static class SpriteWorldChecks
             "dry Back tiles retain a reusable floor mesh");
         Projection(scene,check);
         IndependentLayers(check);
+        StairCorners(check);
         RigidTerraces(check);
         Returns(check);
         WholeLibrary(check);
         TrailBend(check);
         RockJoins(check);
+    }
+
+    static void StairCorners(Action<bool,string> check)
+    {
+        const int width=10,height=14;
+        var b=new TerrainSpriteMap.Builder(width,height,TerrainLayout.Backwoods);
+        for(int x=0;x<width;x++)
+        for(int y=0;y<height;y++)
+        {
+            bool stair=x is >=3 and <=5 && y is >=4 and <=9;
+            int id=stair?y switch {
+                4=>new[]{736,769,737}[x-3],
+                9=>new[]{752,768,753}[x-3],
+                _=>338+x%2
+            }:175;
+            b.Add(x,y,new(stair && y is 4 or 9?Wood:Rock,"Back",id,TerrainRole.Ground),sample:(_,_)=>0xff234516);
+            if(x is not (2 or 6) || y<3)continue;
+            bool left=x==2;
+            int side=y==3?(left?438:439):(left?394:391);
+            b.Add(x,y,new(Rock,"Front",side,TerrainRole.Wall),
+                sample:(u,v)=>(left?u:15-u)<12 && v>=5?0xff384f61:0u);
+        }
+        var map=b.Finish();
+        var land=map.Landscape!;
+        var frame=Slice(map,0,0,width,height);
+        var scene=new Scene(frame);
+        var run=land.Flights.ToArray().Single();
+        check(run.X==48 && run.Width==48 && run.Top==73 && run.Bottom==160 &&
+            land.UnmetGrades==0 && land.At(4,1).Z==run.Low+SpriteTile.Rise,
+            "three-column timber flight takes its full width and height from the matching caps and foot");
+        bool fits=true;
+        foreach(int x in new[]{2,6})
+        {
+            int inner=x==2?15:0;
+            for(int y=3*16;y<run.Bottom;y++)
+            {
+                int i=y*frame.Width+16*x;
+                float z=(run.Profile(y)+run.Profile(y+1))*.5f;
+                fits&=Math.Abs(scene.Terrain!.Height(i+inner)-z)<.001f;
+                for(int u=0;u<16;u++)
+                    fits&=scene.Terrain.Height(i+u)>=Math.Min(run.Low+SpriteTile.Rise,z)-.001f;
+            }
+            var turn=land.Layers(x,3);
+            fits&=turn!=null && turn.At(8*16+8).Layer.Source.Id==(x==2?438:439) &&
+                turn.At(8*16+inner).Stair && !turn.At(8*16+8).Stair;
+        }
+        check(fits && ProjectionErrors(scene)==0,
+            "both return masks keep their upper corners and expose the adjacent tread without a low-ground slot");
+
+        var shortcut=new TerrainSpriteMap.Builder(width,height,TerrainLayout.Backwoods);
+        for(int x=0;x<width;x++)
+        for(int r=0;r<5;r++)
+        {
+            if(x is 3 or 4)
+                shortcut.Add(x,r+3,new(Rock,"Back",r==0?288+x-3:x==4?339:r==4?338:337,TerrainRole.Ground));
+            else if(x is 2 or 5)
+                shortcut.Add(x,r+3,new(Rock,"Buildings",(x==2?444:441)+25*r,TerrainRole.Wall));
+            else if(r>0)
+                shortcut.Add(x,r+3,new(Rock,"Buildings",467+25*(r-1),TerrainRole.Wall));
+        }
+        var restored=shortcut.Finish().Landscape!;
+        check(restored.Flights is [{Width:32,Top:56,Bottom:128}] && restored.UnmetGrades==0,
+            "paired stone cheeks recognize the narrow restored trail independently of the wide entrance");
     }
 
     static void IndependentLayers(Action<bool,string> check)
@@ -298,6 +362,11 @@ internal static class SpriteWorldChecks
         check(dry.WaterPixels.Count==640 && dry.WaterPixels.SequenceEqual(rippled.WaterPixels) &&
             Enumerable.Range(0,1024).All(i=>dry.Height(i)==rippled.Height(i)),
             "town keeps the same exposed bed under temporary waves in play and review");
+        var pond=wet with {FarmCliffs=true,Owner=Enumerable.Repeat(1,1024).ToArray(),
+            TerrainSprites=new TerrainSpriteMap.Builder(2,2,TerrainLayout.Farm).Finish()};
+        var surface=new Terrain(pond,pond.Tiles!);
+        check(surface.WaterPixels.Count==1024 && Enumerable.Range(0,1024).All(i=>surface.Height(i)==-8),
+            "Farm layered terrain uses the captured pond mask even under animated foreground art");
     }
 
     static void TrailBend(Action<bool,string> check)
@@ -550,10 +619,14 @@ internal static class SpriteWorldChecks
 
     // Developer-only replay. Input is a local xTile dump with layer, tile
     // column, row, sheet, frame, sheet width and animation flag per line.
-    internal static void SurveyMap(string path,Action<bool,string> check,bool forest)
+    internal static void SurveyMap(string path,Action<bool,string> check,TerrainLayout layout)
     {
-        string name=forest?"Forest":"Town";
-        var b=new TerrainSpriteMap.Builder(forest?120:130,forest?120:110,true,forest);
+        string name=layout.ToString();
+        bool forest=layout==TerrainLayout.Forest;
+        var (width,height)=layout switch {
+            TerrainLayout.Farm=>(80,65), TerrainLayout.Backwoods=>(50,40),
+            TerrainLayout.Forest=>(120,120), _=>(130,110)};
+        var b=new TerrainSpriteMap.Builder(width,height,layout);
         int count=0;
         var sheets=new Dictionary<string,int>();
         var masks=new Dictionary<(string,int),byte[]>();
@@ -618,6 +691,48 @@ internal static class SpriteWorldChecks
         check(countPixels==heights.Length && bad==0,$"{name} full projection, {bad} mismatches across {countPixels} distinct samples");
         check(overlap>0 && errors==0,$"{name} {errors} height disagreements at {overlap} overlapping crop samples");
         int rise=SpriteTile.Rise;
+        foreach(var f in land.Flights)
+        {
+            var pitch=Reconstruction.Game.ZScale*f.Rise;
+            bool fit=Math.Abs(f.Bottom-f.Top-f.Rise-pitch)<.001f;
+            for(int x=f.X;x<f.X+f.Width;x++)
+            {
+                int i=f.Bottom*land.Width*16+x;
+                fit&=heights[i]==f.Low;
+                for(int y=f.Top;y<f.Bottom;y++)
+                {
+                    float z=heights[y*land.Width*16+x];
+                    fit&=Math.Abs(z-(f.Profile(y)+f.Profile(y+1))*.5f)<.001f;
+                }
+            }
+            check(fit,$"{name} flight at {f.X},{f.Top} reaches its lower landing at physical 45 degrees");
+        }
+        if(layout==TerrainLayout.Farm)
+        {
+            bool clear=land.At(34,6).Asset==null && land.At(34,6).Z==0;
+            for(int y=0;y<128;y++)
+            for(int x=40*16;x<42*16;x++)clear&=heights[y*width*16+x]==0;
+            check(clear && land.UnmetGrades==0 && land.At(8,5).Asset?.Key.Id==1907 &&
+                land.At(34,4).Asset?.Key.Id==1634 && land.At(34,5).Asset?.Key.Id==1659,
+                "Farm seats shrine and cave stone above a clear threshold and flat north path");
+            if(masks.Count>0)
+            {
+                var lintel=land.Layers(34,5)!;
+                check(lintel.Parts.Any(p=>p.Layer.Source.Id==1659) && lintel.Parts.Any(p=>!p.Layer.Tile.Barrier),
+                    "Farm cave lintel exposes the actual underlying ground layer");
+            }
+            return;
+        }
+        if(layout==TerrainLayout.Backwoods)
+        {
+            check(land.UnmetGrades==0 && land.At(1,1).Z==2*rise && land.At(27,13).Z==rise &&
+                land.At(14,30).Z==rise && land.At(14,37).Z==0 && land.At(45,30).Z==0 && land.At(30,36).Z==rise,
+                "Backwoods keeps high woods, middle trail and low road separated at the tunnel");
+            check(land.Flights.ToArray().Any(s=>s.X==13*16 && s.Width==48 && s.Low==0) &&
+                land.At(12,29).Asset?.Key.Id==438 && land.At(16,29).Asset?.Key.Id==439,
+                "Backwoods entrance follows both corners of the wide stair opening");
+            return;
+        }
         if(forest)
         {
             check(land.Flights.Length==2 && land.At(74,2).Asset==SpriteTile.Get(new(Rock,324)),
@@ -638,6 +753,15 @@ internal static class SpriteWorldChecks
             check(land.Flights.Length==4,"Town pairs both stone and both timber flights");
             if(masks.Count>0)
             {
+                bool intact=land.At(19,42).Asset?.Key.Id==438 && land.At(22,40).Asset?.Key.Id==439;
+                foreach(int side in new[]{19,22})
+                for(int y=(side==19?42:40)*16;y<44*16;y++)
+                for(int x=side*16;x<(side+1)*16;x++)
+                {
+                    int row=y*width*16;
+                    intact&=heights[row+x]+.001f>=Math.Min(rise,heights[row+20*16]);
+                }
+                check(intact,"Town west stair side walls follow offset turns without exposing the lower landing");
                 var westStair=land.Layers(19,46)!;
                 int exposed=0,wrong=0;
                 for(int p=0;p<256;p++)
@@ -654,7 +778,7 @@ internal static class SpriteWorldChecks
         int locked=0,flexed=0;
         bool anchored=true;
         foreach(var stair in land.Flights)
-            foreach(int x in new[]{stair.X/16-1,stair.X/16+2})
+            foreach(int x in new[]{stair.X/16-1,(stair.X+stair.Width)/16})
             {
                 int countSide=0;
                 for(int y=stair.Top/16-1;y<=stair.Bottom/16+1;y++)
@@ -692,7 +816,7 @@ internal static class SpriteWorldChecks
             foreach(var flight in land.Flights)
             {
                 for(int v=flight.Top;v<flight.Bottom;v++)
-                foreach(int x in new[]{flight.X/16-1,flight.X/16+2})
+                foreach(int x in new[]{flight.X/16-1,(flight.X+flight.Width)/16})
                 {
                     var tile=land.Layers(x,v/16);
                     if(tile==null)continue;
@@ -796,21 +920,5 @@ internal static class SpriteWorldChecks
         check(bend.Asset!.Key==new SpriteKey(Rock,324) && west==0 && east==0 &&
             !land.Conflicts.ToArray().Any(c=>c.X==mx && c.Y==my || c.South && c.X==mx && c.Y==my-1),
             $"{name} 324 maximum border steps west {west}, east {east} across exposed segments on both sides");
-        foreach(var f in land.Flights)
-        {
-            var pitch=Reconstruction.Game.ZScale*f.Rise;
-            bool fit=Math.Abs(f.Bottom-f.Top-f.Rise-pitch)<.001f;
-            for(int x=f.X;x<f.X+32;x++)
-            {
-                int i=f.Bottom*land.Width*16+x;
-                fit&=heights[i]==f.Low;
-                for(int y=f.Top;y<f.Bottom;y++)
-                {
-                    float z=heights[y*land.Width*16+x];
-                    fit&=Math.Abs(z-(f.Profile(y)+f.Profile(y+1))*.5f)<.001f;
-                }
-            }
-            check(fit,$"{name} flight at {f.X},{f.Top} reaches its lower landing at physical 45 degrees");
-        }
     }
 }

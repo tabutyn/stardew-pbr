@@ -56,22 +56,23 @@ internal sealed partial class SpriteTile
             >=464 and <=467=>(ReliefKind.Face,1),
             482 or 483=>(ReliefKind.Face,2),
             >=497 and <=499=>(ReliefKind.Face,3),
-            736 or 737 or 752 or 753 or 790=>(ReliefKind.Flight,0),
+            736 or 737 or 752 or 753 or 754 or 755 or 768 or 769 or 790=>(ReliefKind.Flight,0),
             _=>default
         };
         if(key.Family=="town" && id is 932 or 963 or 964 or 998 or 999 or 736 or 737)
             return (ReliefKind.Flight,0);
         if(key.Family!="outdoorsTileSheet")return default;
         return id switch {
-            338 or 339=>(ReliefKind.Flight,0),
+            288 or 289 or 337 or 338 or 339=>(ReliefKind.Flight,0),
             922=>(ReliefKind.Face,3),
             391 or 416 or 415=>(ReliefKind.EastHigh,0),
-            394 or 419 or 412 or 364=>(ReliefKind.WestHigh,0),
+            // The tunnel return closes the upper trail around the road.
+            394 or 419 or 412 or 364 or 1627 or 1652 or 1654 or 1677 or 1704=>(ReliefKind.WestHigh,0),
             317 or 389 or 390 or 413 or 414 or 437 or 438 or 439=>(ReliefKind.SouthHigh,0),
             450 or 497 or 822 or >=1633 and <=1635=>(ReliefKind.Face,0),
-            475 or 847 or 1341 or 1343 or 1344=>(ReliefKind.Face,1),
-            500 or 1366 or 1368 or 1369=>(ReliefKind.Face,2),
-            575 or 600 or 897 or 1370 or 1391 or 1393 or 1394=>(ReliefKind.Face,3),
+            >=1658 and <=1660 or >=1906 and <=1908 or 475 or 847 or 1341 or 1343 or 1344=>(ReliefKind.Face,1),
+            1683 or 1685 or >=1931 and <=1933 or 500 or 1366 or 1368 or 1369=>(ReliefKind.Face,2),
+            1708 or 1710 or >=1956 and <=1958 or 575 or 600 or 897 or 1370 or 1391 or 1393 or 1394=>(ReliefKind.Face,3),
             342 or 441 or 444=>(ReliefKind.Cap,-1),
             290 or 291 or 294 or 295 or 296 or 299 or 367 or 368 or 440 or 445 or 446 or >=464 and <=470=>(ReliefKind.Face,0),
             315 or 316 or 319 or 320 or 321 or 324 or 392 or 393 or 447 or >=489 and <=496=>(ReliefKind.Face,1),

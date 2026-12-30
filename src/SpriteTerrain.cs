@@ -10,14 +10,16 @@ internal sealed partial class Terrain
         internal SpriteLayer? Source {get;init;}=null;
     }
 
-    int layerX,layerY;
+    int layerX,layerY,portalRear;
+    bool PortalSurface(int x,int y)=>portalRear!=0 && x+layerX is >=BackwoodsPortal.West and <BackwoodsPortal.East &&
+        y+layerY>=portalRear && y+layerY<BackwoodsPortal.Foot;
     internal bool SplitAt(int x,int y)=>Landscape?.Layers((x+layerX)/16,(y+layerY)/16)!=null;
     internal bool LayerAt(int x,int y,out SpriteLayer layer)
     {
         layer=default;
         if(Landscape==null || (uint)x>=w || (uint)y>=h)return false;
         int tx=(x+layerX)/16,ty=(y+layerY)/16,i=y*w+x;
-        if(distance[i]!=0 || Plank(i) || Bank(i) || CoastAt(x,y)!=null)return false;
+        if(distance[i]!=0 || Plank(i) || Bank(i) || CoastAt(x,y)!=null || PortalSurface(x,y))return false;
         if(Landscape.Layers(tx,ty) is { } split)layer=split.At(LayerPixel(x,y)).Layer;
         else
         {
@@ -46,6 +48,7 @@ internal sealed partial class Terrain
     {
         var area=frame.Area;
         layerX=area.X;layerY=area.Y;
+        if(frame.World.PortalStone!=null)portalRear=BackwoodsPortal.Rear(frame.Reconstruction.CliffRise);
         if(frame.Profiles!=null || frame.World.Coast!=null)BuildBanks(frame);
         if(frame.Profiles?.TownRiverInk!=null)PrepareTownPool(area);
         instanced=new bool[tiles.Length];
@@ -67,7 +70,7 @@ internal sealed partial class Terrain
             {
                 foreach(var flight in world.Flights)
                 {
-                    if(tx*16<flight.X || tx*16>=flight.X+32 || ty*16>=flight.Bottom ||
+                    if(tx*16<flight.X || tx*16>=flight.X+flight.Width || ty*16>=flight.Bottom ||
                         ty*16+16<=flight.Top-SpriteLandscape.Stair.Landing)continue;
                     approach=true;
                     if(ty*16>=flight.Top && ty*16+16<=flight.Bottom && surface?.Kind==ReliefKind.Flight)
@@ -79,6 +82,9 @@ internal sealed partial class Terrain
             for(int x=Math.Max(0,left);x<Math.Min(w,left+16);x++)
             {
                 int i=y*w+x;
+                // The tunnel spans three layers. Its arch owns this strip,
+                // so leave room for the tunnel model and omit the tile body.
+                if(PortalSurface(x,y)){whole=false;continue;}
                 bool falls=asset!=null && frame.Profiles?.TownRiverInk!=null && TownRiverCliff.Falling(x+area.X,y+area.Y);
                 if(LiftPool(x,y,x+area.X,y+area.Y) || Plank(i) || CoastAt(x,y)!=null || !falls && (Bank(i) || distance[i]!=0))
                 {
@@ -149,13 +155,13 @@ internal sealed partial class Terrain
         foreach(var stairs in world.Flights)
         {
             int left=stairs.X-area.X,top=stairs.Top-area.Y,bottom=stairs.Bottom-area.Y;
-            if(left>=w || left+32<=0 || top-SpriteLandscape.Stair.Landing>=h || bottom<=0)continue;
-            Ramps.Add(new(left,left+32,top,bottom,stairs.Low+SpriteTile.Rise,stairs.Low,bottom,bottom)
+            if(left>=w || left+stairs.Width<=0 || top-SpriteLandscape.Stair.Landing>=h || bottom<=0)continue;
+            Ramps.Add(new(left,left+stairs.Width,top,bottom,stairs.Low+SpriteTile.Rise,stairs.Low,bottom,bottom)
                 {High=stairs.Low+stairs.Rise});
             for(int y=Math.Max(0,top-SpriteLandscape.Stair.Landing);y<Math.Min(h,bottom);y++)
             {
                 float a=stairs.Profile(y+area.Y),b=stairs.Profile(y+area.Y+1);
-                for(int x=Math.Max(0,left);x<Math.Min(w,left+32);x++)
+                for(int x=Math.Max(0,left);x<Math.Min(w,left+stairs.Width);x++)
                 {
                     int i=y*w+x;
                     if(world.At((area.X+x)/16,(area.Y+y)/16).Asset!=null || distance[i]!=0 || Bank(i) || Plank(i))continue;

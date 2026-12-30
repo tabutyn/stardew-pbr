@@ -19,7 +19,7 @@ internal sealed partial class SpriteLandscape
             return Asset!.Cell(u,v);
         }
     }
-    internal readonly record struct Stair(int X,int Top,int Bottom,int Low)
+    internal readonly record struct Stair(int X,int Top,int Bottom,int Low,int Width=32)
     {
         internal float Rise=>Reconstruction.Game.StairRise(Bottom-Top);
         internal const int Landing=32;
@@ -62,7 +62,7 @@ internal sealed partial class SpriteLandscape
         if(p.Asset is { } asset)return $"{asset.Kind} #{asset.Key.Id} · seat {p.Z}";
         if(Grade(x,y,out _))return "Landing";
         foreach(var stair in flights)
-            if(x*16>=stair.X && x*16<stair.X+32 && y*16<stair.Bottom && y*16+16>stair.Top)
+            if(x*16>=stair.X && x*16<stair.X+stair.Width && y*16<stair.Bottom && y*16+16>stair.Top)
                 return "Stairs · 45°";
         return "Floor";
     }
@@ -70,7 +70,7 @@ internal sealed partial class SpriteLandscape
     internal SpriteLandscape(TerrainSpriteMap map)
     {
         Width=map.Width;Height=map.Height;
-        seaBelowField=map.Forest;
+        seaBelowField=map.Layout==TerrainLayout.Forest;
         int n=Width*Height;
         grid=new Placement[n];
         layers=new LayerTile?[n];
@@ -106,6 +106,7 @@ internal sealed partial class SpriteLandscape
             region[i]=-1;
         }
         var stairs=RegisterStairs(map,region);
+        TraceStairReturns(stairs);
         var areas=FindFields(region);
         RegionCount=areas.Count;
         int Region(int x,int y)=>(uint)x<Width && (uint)y<Height?region[y*Width+x]:-1;
@@ -204,6 +205,12 @@ internal sealed partial class SpriteLandscape
                 if(adjacent<0)adjacent=Region(x-1,y);
                 if(adjacent>=0){z=Level(adjacent);flush=true;}
             }
+            if(stairReturns.TryGetValue(i,out int flightIndex))
+            {
+                var run=stairs[flightIndex];
+                z=At(run.X,run.Y+run.Rows).Level;
+                flush=false;
+            }
             if(flush)
             {
                 grid[i]=new(null,seaBelowField?z:Math.Max(0,z));
@@ -211,11 +218,11 @@ internal sealed partial class SpriteLandscape
             }
             else grid[i]=grid[i] with {Level=seaBelowField?z:Math.Max(0,z)};
         }
-        flights=stairs.Select(s=>new Stair(s.X*16,s.Y*16+(s.Rows==4?0:s.Timber?9:12),
-            (s.Y+s.Rows)*16+(s.Timber?0:4),At(s.X,s.Y+s.Rows).Z)).ToArray();
+        flights=stairs.Select(s=>new Stair(s.X*16,s.Y*16+s.Head,
+            (s.Y+s.Rows)*16+s.Toe,At(s.X,s.Y+s.Rows).Z,s.Columns*16)).ToArray();
         foreach(var flight in flights)
             for(int y=flight.Top/16;y<flight.Bottom/16;y++)
-            for(int x=flight.X/16;x<flight.X/16+2;x++)
+            for(int x=flight.X/16;x<(flight.X+flight.Width)/16;x++)
                 grid[y*Width+x]=new(null,flight.Low/SpriteTile.Rise);
 
         LockStairSides(stairs);
@@ -225,7 +232,11 @@ internal sealed partial class SpriteLandscape
         uses=InventoryCounts(map,region,owners);
     }
 
-    readonly record struct Flight(int X,int Y,bool Timber,int Rows);
+    readonly record struct Flight(int X,int Y,bool Timber,int Rows,int Columns=2,bool Shortcut=false)
+    {
+        internal int Head=>Shortcut?8:Rows==4?0:Timber?9:12;
+        internal int Toe=>Timber?0:4;
+    }
     List<Flight> RegisterStairs(TerrainSpriteMap map,int[] region)
     {
         var stairs=new List<Flight>();
@@ -235,6 +246,42 @@ internal sealed partial class SpriteLandscape
             int Back(int dx,int dy,string atlas)=>map.Tile(x+dx,y+dy,"Back",atlas);
             const string wood="outdoorsTileSheet2",stone="town";
             int start=Back(0,0,wood);
+            const string stoneSheet="outdoorsTileSheet";
+            // An extra center cap and foot extend the two outside boards
+            // into a wider flight. Validate every tread before taking land.
+            if(start==736 && Back(1,0,wood)==769)
+            {
+                int columns=2;
+                while(x+columns<Width && Back(columns,0,wood)==769)columns++;
+                columns++;
+                if(x+columns>Width || Back(columns-1,0,wood)!=737)continue;
+                int rows=1;
+                while(y+rows<Height && Back(0,rows,stoneSheet) is 338 or 339)rows++;
+                if(rows<2 || y+rows+1>=Height)continue;
+                bool complete=true;
+                for(int j=0;j<columns;j++)
+                {
+                    complete&=Back(j,rows,wood)==(j==0?752:j==columns-1?753:768);
+                    for(int k=0;k<=rows;k++)
+                        complete&=region[(y+k)*Width+x+j]==-1 &&
+                            (k==0 || k==rows || Back(j,k,stoneSheet) is 338 or 339);
+                }
+                if(complete)Register(new(x,y,true,rows+1,columns));
+                continue;
+            }
+            // A restored shortcut has a different top, body and foot.
+            if(Back(0,0,stoneSheet)==288 && Back(1,0,stoneSheet)==289 && y+5<Height &&
+                Back(0,4,stoneSheet)==338 && Back(1,4,stoneSheet)==339 &&
+                map.Tile(x-1,y,"Buildings")==444 && map.Tile(x+2,y,"Buildings")==441 &&
+                map.Tile(x-1,y+4,"Buildings")==544 && map.Tile(x+2,y+4,"Buildings")==541)
+            {
+                bool complete=true;
+                for(int k=0;k<5;k++)
+                    complete&=region[(y+k)*Width+x]==-1 && region[(y+k)*Width+x+1]==-1 &&
+                        (k==0 || k==4 || Back(0,k,stoneSheet)==337 && Back(1,k,stoneSheet)==339);
+                if(complete)Register(new(x,y,true,5,Shortcut:true));
+                continue;
+            }
             if(start is not (736 or 790))
             {
                 // Open head with paired stone cheeks. Check the whole
@@ -272,7 +319,7 @@ internal sealed partial class SpriteLandscape
         {
             stairs.Add(f);
             for(int k=0;k<f.Rows;k++)
-            for(int j=0;j<2;j++)region[(f.Y+k)*Width+f.X+j]=-3;
+            for(int j=0;j<f.Columns;j++)region[(f.Y+k)*Width+f.X+j]=-3;
         }
     }
 

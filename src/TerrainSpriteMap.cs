@@ -3,6 +3,7 @@ namespace StardewPBR;
 // Coordinates are absolute map tiles. The packed colours are detached copies
 // of 16 x 16 source frames. A preview can share this object with play, even
 // after a map reload, a guide edit or a change of animation phase.
+internal enum TerrainLayout : byte { Legacy,Town,Forest,Farm,Backwoods }
 internal enum TerrainRole : byte { Ground,Base,Wall,Crest }
 
 internal readonly record struct TerrainSprite(string Family,string Layer,int Id,TerrainRole Role)
@@ -51,7 +52,7 @@ internal sealed partial class TerrainSpriteMap
     readonly record struct Node(TerrainSprite Sprite,int Sheet,int Below,uint[]? Ink,bool Animated,bool Visible);
     readonly Node[] entries;
 
-    internal readonly bool Forest;
+    internal readonly TerrainLayout Layout;
     readonly Lazy<SpriteLandscape>? assembly;
     internal SpriteLandscape? Landscape=>assembly?.Value;
     internal bool UsesAssets=>assembly!=null;
@@ -62,13 +63,13 @@ internal sealed partial class TerrainSpriteMap
             yield return (i%Width,i/Width,entries[k-1].Sprite);
     }
 
-    TerrainSpriteMap(int width,int height,int[] heads,Node[] entries,bool assemble,bool forest)
+    TerrainSpriteMap(int width,int height,int[] heads,Node[] entries,TerrainLayout layout)
     {
         Width=width;Height=height;
         this.heads=heads;
         this.entries=entries;
-        Forest=forest;
-        if(assemble)assembly=new(()=>new SpriteLandscape(this));
+        Layout=layout;
+        if(layout!=TerrainLayout.Legacy)assembly=new(()=>new SpriteLandscape(this));
         else ResolveCourses();
     }
 
@@ -79,10 +80,13 @@ internal sealed partial class TerrainSpriteMap
         readonly List<Node> entries=new();
         readonly Dictionary<(int Sheet,int Frame),uint[]> frames=new();
 
-        readonly bool assemble,forest;
+        readonly TerrainLayout layout;
         internal Builder(int width,int height,bool assemble=false,bool forest=false)
+            :this(width,height,!assemble?TerrainLayout.Legacy:forest?TerrainLayout.Forest:TerrainLayout.Town) {}
+
+        internal Builder(int width,int height,TerrainLayout layout)
         {
-            this.width=width;this.height=height;this.assemble=assemble;this.forest=forest;
+            this.width=width;this.height=height;this.layout=layout;
             heads=new int[checked(width*height)];
         }
 
@@ -90,7 +94,7 @@ internal sealed partial class TerrainSpriteMap
             Func<int,int,uint>? sample=null)
         {
             if((uint)x>=width || (uint)y>=height || sprite.Id<0)return;
-            if(assemble && SpriteTile.Get(new(sprite.Family,sprite.Id)) is {Barrier:true} tile)
+            if(layout!=TerrainLayout.Legacy && SpriteTile.Get(new(sprite.Family,sprite.Id)) is {Barrier:true} tile)
                 sprite=sprite with {Role=tile.Role};
             uint[]? pixels=null;
             if(sample!=null && !frames.TryGetValue((sheet,sprite.Id),out pixels))
@@ -105,7 +109,7 @@ internal sealed partial class TerrainSpriteMap
             heads[index]=entries.Count;
         }
 
-        internal TerrainSpriteMap Finish()=>new(width,height,(int[])heads.Clone(),entries.ToArray(),assemble,forest);
+        internal TerrainSpriteMap Finish()=>new(width,height,(int[])heads.Clone(),entries.ToArray(),layout);
     }
 
     int Head(int x,int y)=>(uint)x<Width && (uint)y<Height?heads[y*Width+x]:0;

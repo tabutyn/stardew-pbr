@@ -1,9 +1,11 @@
 using StardewPBR;
 using System.Numerics;
 
-if(args.Length==2 && args[0] is "--town-survey" or "--forest-survey")
+if(args.Length==2 && args[0] is "--town-survey" or "--forest-survey" or "--farm-survey" or "--backwoods-survey")
 {
-    SpriteWorldChecks.SurveyMap(args[1],Check,args[0]=="--forest-survey");
+    SpriteWorldChecks.SurveyMap(args[1],Check,args[0] switch {
+        "--forest-survey"=>TerrainLayout.Forest,"--farm-survey"=>TerrainLayout.Farm,
+        "--backwoods-survey"=>TerrainLayout.Backwoods,_=>TerrainLayout.Town});
     return;
 }
 if(args.Contains("--composite-check") || args.Contains("--composite-bench"))

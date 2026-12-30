@@ -17,7 +17,29 @@ internal sealed partial class Capture
             location.Name=="Temp" && map.DisplayWidth==130*64 && map.DisplayHeight==110*64 &&
                 map.Layers.Any(l=>l.Id=="Back" && l.Tiles[74,30]?.TileIndex==736 && l.Tiles[75,30]?.TileIndex==737);
         bool forest=world.ForestBluffs;
-        var builder=new TerrainSpriteMap.Builder(map.DisplayWidth/64,map.DisplayHeight/64,town || forest,forest);
+        // Gate layouts by native sheet, dimensions and landmarks. A custom
+        // map with the same location name can have entirely different art.
+        var walls=map.GetLayer("Buildings");
+        var back=map.GetLayer("Back");
+        int Outdoor(xTile.Layers.Layer? grid,int x,int y,bool trim=false)
+        {
+            if(grid==null || (uint)x>=grid.LayerWidth || (uint)y>=grid.LayerHeight ||
+                MapTerrain.FirstFrame(grid.Tiles[x,y]) is not { } tile)return -1;
+            string family=ShoreCatalog.Family(tile.TileSheet.ImageSource);
+            return tile.TileSheet.SheetWidth==25 && family.Equals("outdoorsTileSheet",StringComparison.OrdinalIgnoreCase) ||
+                trim && tile.TileSheet.SheetWidth==16 && family.Equals("outdoorsTileSheet2",StringComparison.OrdinalIgnoreCase)
+                ?tile.TileIndex:-1;
+        }
+        int Wall(int x,int y)=>Outdoor(walls,x,y);
+        farmCourses=Standard && walls!=null && walls.LayerWidth*16==StandardFarmLines.Width &&
+            walls.LayerHeight*16==StandardFarmLines.Height && StandardFarmLines.Native(Wall);
+        bool trail=(location.Name=="Backwoods" || ReviewYard.CliffSource(location.Name)?.Source=="Backwoods") &&
+            back!=null && back.LayerWidth*16==BackwoodsLines.Width && back.LayerHeight*16==BackwoodsLines.Height &&
+            BackwoodsTrail.Native((x,y)=>Outdoor(back,x,y,true),Wall);
+        var layout=town?TerrainLayout.Town:forest?TerrainLayout.Forest:farmCourses?TerrainLayout.Farm:
+            trail?TerrainLayout.Backwoods:TerrainLayout.Legacy;
+        var builder=new TerrainSpriteMap.Builder(map.DisplayWidth/64,map.DisplayHeight/64,layout);
+        bool layered=layout!=TerrainLayout.Legacy;
         string source=ReviewYard.CliffSource(location.Name)?.Source ??
             Terrain.MapAsset(location.mapPath.Value??location.Name);
         var sheets=new Dictionary<TileSheet,(int Key,string Family)>();
@@ -48,7 +70,7 @@ internal sealed partial class Capture
                     sheets[sheet]=info=(sheets.Count,family);
                 }
                 var role=TerrainSprite.Classify(source,info.Family,columns,name,x,y,id);
-                if((town || forest) && SpriteTile.Get(new(info.Family,id)) is {Barrier:true} tileAsset)role=tileAsset.Role;
+                if(layered && SpriteTile.Get(new(info.Family,id)) is {Barrier:true} tileAsset)role=tileAsset.Role;
                 if(wallpaper!=null)
                 {
                     int u=id%columns*16,v=id/columns*16;
@@ -66,9 +88,9 @@ internal sealed partial class Capture
                 // stair or floor is only a few pixels wide in this tile.
                 // The static foreground also supplies its true alpha on
                 // assembled maps, even when it has no terrain role.
-                bool cover=(town || forest) && drawn is not AnimatedTile && TerrainSpriteMap.Foreground(name);
+                bool cover=layered && drawn is not AnimatedTile && TerrainSpriteMap.Foreground(name);
                 Func<int,int,uint>? ink=null;
-                if((cover || (town || forest) && name=="Back" || role!=TerrainRole.Ground || TidalArt.NeedsInk(source,shoreReview,info.Family,id)) &&
+                if((cover || layered && name=="Back" || role!=TerrainRole.Ground || TidalArt.NeedsInk(source,shoreReview,info.Family,id)) &&
                     !stamps.TryGetValue((sheet,id),out ink))
                 {
                     if(!atlases.TryGetValue(sheet,out var atlas))

@@ -18,6 +18,7 @@ internal sealed record Frame(int Width, int Height, byte[] Rgb, int[] Owner,
     internal TerrainSpriteMap? TerrainSprites {get;init;}
     internal bool TerrainReview {get;init;}
     internal bool Indoors {get;init;}
+    internal bool SeparateFarmCliffs=>FarmCliffs && TerrainSprites?.UsesAssets!=true;
     internal bool PlumbBanks=>FarmCliffs || ReviewChannel;
     public Reconstruction Reconstruction { get; init; }
     internal ElevationEdits? ElevationEdits {get;init;}
@@ -474,7 +475,7 @@ internal sealed class Scene
         // MapGeometry supplies the foundation for each shelf and rock
         // course. A riverbed or sloped bank at its toe cannot carry it
         // below the surrounding landscape.
-        if(Frame.FarmCliffs && p.Form is Form.Cliff or Form.Plateau)
+        if(Frame.SeparateFarmCliffs && p.Form is Form.Cliff or Form.Plateau)
             return Terrain.Tile(Math.Clamp(x,0,W-1),Math.Clamp(y-1,0,H-1)).SurfaceZ??0;
         return Terrain.Support(x,y);
     }
@@ -708,7 +709,7 @@ internal sealed class Scene
         {
             var kind=Frame.Sprites[Frame.Owner[i]].Kind;
             bool rock=Terrain is { } terrain && !Ground[i] && (terrain.IsFace(i) || terrain.NativeRiser(i)) ||
-                Frame.FarmCliffs && Proxies[Frame.Owner[i]].Form==Form.Cliff && n.Y>.2f;
+                Frame.SeparateFarmCliffs && Proxies[Frame.Owner[i]].Form==Form.Cliff && n.Y>.2f;
             bool detail=HasRelief(Frame.Owner[i]) || TreeRelief.IsTree(kind) || rock ||
                 groundDetail && GroundRelief.Floor(this,i);
             return EncodeNormal(Frame.Reconstruction.Normal(detail?Normal[i]:n));
@@ -794,7 +795,7 @@ internal sealed class Scene
                     roomCaps[key]=cap=IndoorWall.Cap(key.Width,key.Height,trim);
                 Proxies[id]=proxy with {Form=Form.Box,Depth=cap.Depth,Mesh=cap};
             }
-            frame.Profiles?.Fit(Proxies,frame.FarmCliffs);
+            frame.Profiles?.Fit(Proxies,frame.SeparateFarmCliffs);
             SpriteSkin.Fit(frame,Proxies);
             foreach(var (id,wall) in frame.World.WallMounts)
             {
@@ -878,7 +879,7 @@ internal sealed class Scene
             var s=frame.Sprites[id];
             if(s.Width<=0||s.Height<=0)continue;
             if(frame.World.FenceOwners.Contains(id) || frame.World.Signs.ContainsKey(id))continue;
-            if(Terrain==null || frame.FarmCliffs || s.Kind!=Kind.Ridge)
+            if(Terrain==null || frame.SeparateFarmCliffs || s.Kind!=Kind.Ridge)
             {
                 var p=Proxies[id];
                 float support=Support(p);
@@ -925,7 +926,7 @@ internal sealed class Scene
             Parallel.For(0,lanes,lane=>BuildSurfaces(luma,lane*H/lanes,(lane+1)*H/lanes));
         }
         else BuildSurfaces(luma,0,H);
-        if(frame.FarmCliffs && frame.Profiles!=null)
+        if(frame.SeparateFarmCliffs && frame.Profiles!=null)
             for(int i=0;i<count;i++)
                 if(Proxies[frame.Owner[i]].Form==Form.Cliff && SurfaceNormal[i].Y>.2f)
                     Normal[i]=frame.Profiles.RockNormal(i%W,i/W,SurfaceNormal[i]);

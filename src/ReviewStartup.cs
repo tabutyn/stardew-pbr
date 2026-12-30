@@ -59,6 +59,7 @@ internal sealed record ReviewStartup(string Mode,string Slot)
         var deadline=DateTime.UtcNow.AddSeconds(90);
         var (cliff,place)=view switch
         {
+            "farm-path-orbit"=>(new Vector2(41,5),"Farm north path"),
             "town-stairs-orbit"=>(new Vector2(20,49),"west Town stairs"),
             "town-west-orbit" or "town-west-height"=>(new Vector2(10,54),"west Town entrance"),
             "town-river-height" or "town-river-orbit"=>(new Vector2(88,8),"north Town river cliffs"),
@@ -76,6 +77,7 @@ internal sealed record ReviewStartup(string Mode,string Slot)
         };
         Point? focus=view switch
         {
+            "farm-path-orbit"=>new Point(41*16,6*16),
             "town-stairs-orbit"=>new Point(20*16+8,45*16+8),
             "town-west-orbit"=>new Point(18*16+8,46*16+8),
             "town-east-orbit"=>new Point(2023,1294),

@@ -495,12 +495,16 @@ internal sealed partial class Terrain
             return walk?[y/16*columns+x/16]??-1;
         }
         Kind At(int i)=>f.Sprites[f.Owner[i]].Kind;
+        // Plumb pond banks already have a wet mask from capture. Re-reading
+        // the composite here would cut the animated foreground out of the
+        // pond and build another bank around those pixels.
+        bool resolveBed=Landscape!=null && !f.PlumbBanks;
         for(int i=0;i<n;i++)
         {
             var tile=Tile(i%w,i/w);
             bool cap=tile.NorthBank!=0 && f.World.Coast?[i/w/16*columns+i%w/16]==null && NativeCap(i%w,i/w);
             bool water=At(i)==Kind.Water && !cap;
-            if(Landscape!=null && tile.Water && !tile.Deck && !cap)
+            if(resolveBed && tile.Water && !tile.Deck && !cap)
             {
                 // Spray, actors and animated ripples may obscure the bed.
                 // Their visible pixels can never carve holes in the shore.
@@ -516,7 +520,7 @@ internal sealed partial class Terrain
                 WaterPixels.Add(i);
                 distance[i]=255;
             }
-            else if(tile.Deck || (Landscape==null && tile.Water && !cap && At(i) is not (Kind.Ground or Kind.Paving or Kind.Ridge)))
+            else if(tile.Deck || (!resolveBed && tile.Water && !cap && At(i) is not (Kind.Ground or Kind.Paving or Kind.Ridge)))
                 distance[i]=255;
             if(tile.Deck && tile.Water && (tile.SurfaceZ??0)>(tile.WaterZ??DefaultWater) &&
                 (f.Profiles?.Plank(i%w,i/w)??!water))
@@ -533,6 +537,7 @@ internal sealed partial class Terrain
         if(Landscape!=null)
         {
             ProjectLandscape(f,Landscape);
+            FitPortal(f);
             deckLevels=planks.Values.Distinct().ToArray();
             FitShoreSeams();
             FinishFloor(f);
@@ -1667,7 +1672,7 @@ internal sealed partial class Terrain
                 s.Normal[i]=BankNormal(s,i,x,y,n);
                 s.Materials[i]=new Material(0,.87f);
             }
-            else if(CrossGrade(i) && (s.Ground[i] || !s.Frame.FarmCliffs && kind==Kind.Ridge))
+            else if(CrossGrade(i) && (s.Ground[i] || !s.Frame.SeparateFarmCliffs && kind==Kind.Ridge))
             {
                 // A painted ridge can be part of a fitted grass grade.
                 // Preserve its fractional surface when classifying it as ground.
@@ -1686,7 +1691,7 @@ internal sealed partial class Terrain
                     n.X>.52f && Tile(x,y).IslandTrailReturn || n.X<-.52f && Tile(x,y).IslandEastReturn);
                 s.Materials[i]=new Material(0,.84f);
             }
-            else if(!s.Frame.FarmCliffs && kind==Kind.Ridge)
+            else if(!s.Frame.SeparateFarmCliffs && kind==Kind.Ridge)
             {
                 s.Ground[i]=true;
                 s.Height[i]=elevation[i];
