@@ -174,10 +174,23 @@ internal static unsafe class CompositeChecks
                 live.View=live.View with {Mode=aoChannel};
                 engine.PrepareLive(live);
                 packet=engine.Receivers(live,poses,null,null);
+                // Production samples patchBounds only. Outside that viewport
+                // the reusable texture can contain arbitrary previous pixels.
+                var priorPatch=Read(dest.PatchEmit);
                 actual.Composite(packet,dest);
+                var aoPatch=Read(dest.PatchEmit);
+                var bounds=packet.Patch!;
+                bool greyPatch=bounds is {Width:>0,Height:>0} && bounds.Width<=w && bounds.Height<=h;
+                bool untouched=true;
+                for(int i=0;i<aoPatch.Length;i++)
+                {
+                    if(i%w<bounds.Width && i/w<bounds.Height)greyPatch&=Grey(aoPatch[i]);
+                    else untouched&=aoPatch[i]==priorPatch[i];
+                }
                 check(aoChannel==DisplayMode.Occlusion && packet.InspectOcclusion &&
-                    Read(dest.Emit).All(Grey) && Read(dest.PatchEmit).All(Grey),
+                    Read(dest.Emit).All(Grey) && greyPatch,
                     "C after Roughness shows the grayscale occlusion map including the live farmer patch");
+                check(untouched,"the occlusion pass preserves every pixel outside the fractional patch");
                 var inspect=new Survey(w,h,new Orbit(23,40),false,new uint[w*h],mesh:Survey.Prepare(scene),
                     calibration:Reconstruction.Game,channel:aoChannel);
                 inspect.Draw(scene,poses,new OrbitLight(scene,Sky.Interior,packet.Source,poses));
