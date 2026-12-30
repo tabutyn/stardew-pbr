@@ -136,6 +136,11 @@ internal sealed record ReviewStartup(string Mode,string Slot)
                         }
                         return;
                     }
+                    if(Environment.GetEnvironmentVariable("PBR_LAUNCH_NIGHT")=="1")
+                    {
+                        RenderSettings.Current=RenderSettings.Current.WithTime(22*60);
+                        log.Log("Previewing 10 PM lighting. The farm clock stays live.",LogLevel.Info);
+                    }
                     log.Log("Latest ready on the Standard Farm.",LogLevel.Info);
                     Finish();
                     return;
