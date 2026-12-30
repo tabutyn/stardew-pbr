@@ -51,6 +51,7 @@ internal sealed unsafe partial class ShadowDevice
         internal ModelInstance[] Models=Array.Empty<ModelInstance>();
         internal Vector3 Direction;
         internal DepthField? Sun;
+        internal WindowLight Panes=WindowLight.Empty;
         internal Vector3[] Positions=Array.Empty<Vector3>();
         internal int[] Excludes=Array.Empty<int>();
         internal bool Uses(Reconstruction scale,ModelInstance[] items)=>
@@ -164,7 +165,10 @@ internal sealed unsafe partial class ShadowDevice
     {
         var dir=data.Sky.Direction;
         if(!data.Shadows || data.Sky.Beam==Vector3.Zero || models.Length==0)dir=default;
-        if(layer.Direction==dir && (dir==default?layer.Depth.Id!=0:layer.Uses(data.Scale,models)))return;
+        var panes=layer==sunLand && dir!=default?data.Windows:WindowLight.Empty;
+        if(layer.Direction==dir && ReferenceEquals(layer.Panes,panes) &&
+            (dir==default?layer.Depth.Id!=0:layer.Uses(data.Scale,models)))return;
+        layer.Panes=panes;
         layer.Direction=dir;
         var sun=layer.Sun=dir==default?null:DepthField.Sun(data.Scale,models,dir,cpu:false);
         DepthTarget(layer,data.Scale,models,sun?.Width??1,sun?.Height??1);

@@ -80,6 +80,11 @@ internal static class SkyTests
             lateSun.Inside(true,true).WindowBeam==default && noon.Inside(true,false).WindowBeam==default &&
             Day(1320).Inside(false,false).WindowBeam==default,
             "only rear-facing daylight enters the pane channel and the closed aperture blocks it");
+        check(dawn.Inside(false,false).FrontBeam.X>0 && dawn.Inside(false,false).WindowBeam==default &&
+            dawn.Inside(false,true).FrontBeam==default && lateSun.Inside(false,false).FrontBeam==default &&
+            Day(1320).Inside(false,false).FrontBeam==default &&
+            Day(360,1).Inside(false,false).FrontBeam.X<dawn.Inside(false,false).FrontBeam.X,
+            "farmhouse dawn faces the cutaway, honors cloud and shutters, and closes at night");
         var time=new RenderSettings().WithTime(725);
         check(time.TimeAt(0)==730 && time.WithTime(1).TimeAt(0)==360 &&
             time.WithTime(3000).TimeAt(0)==1560 && time.WithTime(null).TimeAt(0)==null &&

@@ -23,6 +23,7 @@ internal readonly record struct Sky(Vector3 Direction, Vector3 Ambient, Vector3 
     // The software path has no aperture stencil. Leave its roof opaque.
     // Only the GPU can admit this beam and only when glass was measured.
     internal Vector3 WindowBeam {get;init;}=default;
+    internal Vector3 FrontBeam {get;init;}=default;
     internal bool WindowStudy {get;init;}=false;
     internal Sky Inside(bool study,bool closed)
     {
@@ -31,7 +32,8 @@ internal readonly record struct Sky(Vector3 Direction, Vector3 Ambient, Vector3 
             // In the cutaway study let the skylight fall with dusk. Ordinary
             // rooms already have their native authored indoor exposure.
             Ambient=study?Vector3.Lerp(new(.42f),new(.14f,.17f,.23f),Night):Interior.Ambient,
-            WindowBeam=closed?default:Beam*(3.8f*gain)};
+            WindowBeam=closed?default:Beam*(3.8f*gain),
+            FrontBeam=closed?default:Beam*(3.8f*Math.Clamp((Direction.Y-.04f)*4,0,1))};
     }
     internal static float Minutes(int time)=>time/100*60+time%100;
 

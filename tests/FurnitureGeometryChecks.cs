@@ -386,6 +386,21 @@ internal static class FurnitureGeometryChecks
             atlas.Atlas[1+9*16+8].X==1 && atlas.Atlas[1+19*16+8].X==0 &&
             WindowLight.Read(plate with {Indoors=false}).Count==0,
             "window atlas uses local mounted wall coordinates and preserves a crossbar at nonzero map origins");
+        var boundary=new RoomPerimeter();
+        for(int x=5;x<=12;x++)boundary.Caps[(x,10)]=(165,new(48,false,Strip:new(0,8,16,South:8)));
+        var offset=new MapWindow(64,32,256,160);
+        var front=WindowLight.Farmhouse(1,9,11,offset,boundary,
+            (x,y)=>x is not (64 or 73) && y!=144+86);
+        check(front.Count==2 && front.Atlas[0]==new Vector4(44,144,33,0) &&
+            front.Atlas[WindowLight.Stride]==new Vector4(58,144,33,0) &&
+            front.Atlas.Count(p=>p==Vector4.One)==256 &&
+            front.Atlas[1+8*16]==default && front.Atlas[1+4]==default,
+            "cottage glass follows the actual door, native crossbars and cutaway at a cropped origin");
+        check(WindowLight.Farmhouse(0,9,11,offset,boundary,(_,_)=>true).Count==1 &&
+            WindowLight.Farmhouse(3,9,11,offset,boundary,(_,_)=>true).Count==2 &&
+            WindowLight.Farmhouse(1,9,11,offset,boundary,(_,_)=>false).Count==0 &&
+            WindowLight.Farmhouse(1,9,11,offset,new(),(_,_)=>true).Count==0,
+            "front glass requires the corresponding house wall and painted panes");
         var mask=Enumerable.Range(0,16*32)
             .Select(i=>opened.Painted(i%16,i/16)?(byte)1:(byte)0).ToArray();
         var mesh=Builder.FitFixture(opened,mask);
