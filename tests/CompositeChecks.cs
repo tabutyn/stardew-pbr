@@ -152,6 +152,17 @@ internal static unsafe class CompositeChecks
             gpu.Composite(frame,dest);
             check(restored && Read(dest.Color).SequenceEqual(soft),
                 "changing shadow mode on a stationary frame refreshes the light atlas both ways");
+            // The Forest's southern bank is two courses below datum.
+            // Translate the complete light, blocker and receiver together.
+            var shift=new Vector3(0,-108,-108);
+            var lowBank=new GpuFrame{Width=w,Height=h,Rows=h,Eye=frame.Eye,Ambient=frame.Ambient,
+                Data=frame.Data.Select(r=>r with {Position=r.Position+new Vector4(shift,0)}).ToArray(),
+                Landscape=new[]{new ModelInstance(mesh,new Vector3(154,70,0)+shift)},Source=frame.Source+shift};
+            gpu.Composite(lowBank,dest);
+            var lowPixels=Read(dest.Color);
+            check(Enumerable.Range(35,65).All(y=>lowPixels[y*w+160]==soft[y*w+160]),
+                "cursor lighting and shadow contacts survive a two-course drop on the Forest bank");
+            gpu.Composite(frame,dest);
             int before=gpu.DepthPasses;
             long transferred=gpu.TransferBytes;
             frame.Edit(false);

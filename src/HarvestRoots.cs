@@ -11,7 +11,7 @@ internal static class HarvestRoots
         Vector3 At(float x,float row,float z)=>ArtCamera.Surface(x-left,row-top-height,z);
         switch(art)
         {
-            case ForageForm.Parsnip:Root(8.15f,12.0f,3.45f,2.66f,5.32f,-.38f,3.73f);break;
+            case ForageForm.Parsnip:Root(8,15.5f,3.86f,3.86f,8.55f,0,5.82f);break;
             case ForageForm.Radish:Root(8.0f,11.7f,2.72f,2.10f,4.38f,.2f,3.15f);break;
             case ForageForm.Beet:Root(8.03f,12.7f,3.59f,2.82f,5.22f,-.21f,4.81f);break;
             case ForageForm.Carrot:Carrot();break;
@@ -38,7 +38,7 @@ internal static class HarvestRoots
             case ForageForm.Hops:Hops();break;
         }
         if(mirror)PlantGeometry.Mirror(faces,16-2*left);
-        bool cutLeaves=art is ForageForm.Kale or ForageForm.Wheat or ForageForm.Amaranth or ForageForm.Rhubarb;
+        bool cutLeaves=art is ForageForm.Parsnip or ForageForm.Kale or ForageForm.Wheat or ForageForm.Amaranth or ForageForm.Rhubarb;
         return PlantGeometry.Stencil(faces,width,height,mask,minimumHeight:.125f,separateShadowParts:true,
             physicalStencil:cutLeaves);
 

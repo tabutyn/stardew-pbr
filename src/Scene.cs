@@ -1035,8 +1035,8 @@ internal sealed class Scene
             if(MachinePaint.Matte(s.Design) || s.Design is Design.MapGlassPlanter or Design.MapGlassPalm or Design.MapGlassSprout or Design.MapGlassFlower)
                 m=new(0,.97f);
             if(ArchitecturalRelief.HasPolish(s.Design) &&
-                ArchitecturalRelief.Polished(s.Design,OrbitArt.Rgb(frame,i)))
-                m=s.Design==Design.GoldClock?new(.86f,.24f):new(.46f,.18f);
+                ArchitecturalRelief.Polished(s.Design,OrbitArt.Rgb(frame,i),x-s.X,y-s.Y))
+                m=s.Design is Design.GoldClock or Design.MapWizardTower?new(.86f,.24f):new(.46f,.18f);
             Materials[i]=m;
             if(frame.World.FenceOwners.Contains(id))z=0;
             if(sceneSigns.TryGetValue(id,out var sign))z=sign.PlaneY-y-.5f;

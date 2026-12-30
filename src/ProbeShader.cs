@@ -51,7 +51,7 @@ vec3 environment(vec3 point,vec3 normal,inout vec3 incidentAxis) {
             float fall=1.-d2/17689.;
             if(fall<=0. || d2<.0001 || dot(normal,ray)<=0.)continue;
             if(lampGrid.z>0.) {
-                vec3 uv=cube(-ray+normal*(.12+sqrt(d2)/lampGrid.z),float(i)*4.,lampGrid,vec3(0.));
+                vec3 uv=cube(-ray+normal*(.12+sqrt(d2)/lampGrid.z),float(i)*4.,lampGrid,normal);
                 if(uv.z>SAMPLE(cursorDepth,uv.xy).r)continue;
             }
             float sampleWeight=dot(normal,ray)*inversesqrt(d2)*1.82*fall*sqrt(fall)/(1.+d2/3800.);

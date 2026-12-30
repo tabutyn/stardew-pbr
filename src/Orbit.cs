@@ -655,7 +655,7 @@ internal sealed partial class Survey
             if(scene.Proxies[id].Mesh is { Mineral:not Boulder.None } stone)
                 metal=FieldStone.Polished(stone.Mineral,OrbitArt.Rgb(scene.Frame,i));
             if(ArchitecturalRelief.HasPolish(sprite.Design))
-                metal=ArchitecturalRelief.Polished(sprite.Design,OrbitArt.Rgb(scene.Frame,i));
+                metal=ArchitecturalRelief.Polished(sprite.Design,OrbitArt.Rgb(scene.Frame,i),sx-sprite.X,sy-sprite.Y);
             var n=scene.HasRelief(id) && fragmentNormal!=null?scene.SurfaceNormal[i]:scene.Normal[i];
             NativePixel(x,y,scene.Height[i],n,OrbitArt.Rgb(scene.Frame,i),id,true,metal);
         }
@@ -2114,6 +2114,11 @@ internal sealed partial class Survey
                 float z=a.Z+u*b.Z+v*c.Z;
                 int i=y*rw+x;
                 if(z<=depth[i])continue;
+                // A mirrored camera looks up from below the surface.
+                // Clip at the waterline per sample, even for a triangle
+                // whose other end is an exposed piece of shoreline.
+                if(up<0 && scene.Water is {Levels.Length:1} lake &&
+                    Unproject(x,y,z).Z<=lake.Levels[0]+.0001f)continue;
                 if(drawingBed!=null)
                 {
                     BottomFragment(x,y,i,z,normal,spriteInk);
@@ -2404,7 +2409,10 @@ internal sealed partial class Survey
                             if(mineral is Boulder form && form!=Boulder.None)metal=FieldStone.Polished(form,ink);
                         }
                         if(owner>=0 && ArchitecturalRelief.HasPolish(scene.Frame.Sprites[owner].Design))
-                            metal=ArchitecturalRelief.Polished(scene.Frame.Sprites[owner].Design,ink);
+                        {
+                            var surface=scene.Frame.Sprites[owner];
+                            metal=ArchitecturalRelief.Polished(surface.Design,ink,sx-surface.X,sy-surface.Y);
+                        }
                         if(owner>=0 && scene.Frame.Sprites[owner].Design==Design.MapHaleyHouse &&
                             normal.Y>0 && !hiddenCooling)
                         {

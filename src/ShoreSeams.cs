@@ -45,7 +45,7 @@ internal sealed partial class Terrain
         return (new(edgeX,row+head,head),new(edgeX,row+1+foot,foot));
     }
 
-    void FitShoreSeams()
+    void FitShoreSeams(bool forest=false)
     {
         var panels=new List<ShoreSeam>();
         bool backdrop=HasOrbitBackdrop;
@@ -53,7 +53,12 @@ internal sealed partial class Terrain
         {
             bool caldera=tiles[j].CalderaLava || j%columns>0 && tiles[j-1].CalderaLava ||
                 j>=columns && tiles[j-columns].CalderaLava;
-            if(!tiles[j].MeadowCreek && !tiles[j].FourCornersPond && !caldera)continue;
+            // CoastAt is constant across a tile. Only visit Forest tiles
+            // with a fitted/unfitted boundary to the west or north.
+            bool forestEdge=forest && coast!=null &&
+                (j%columns>0 && (coast[j]!=null)!=(coast[j-1]!=null) ||
+                 j>=columns && (coast[j]!=null)!=(coast[j-columns]!=null));
+            if(!forestEdge && !tiles[j].MeadowCreek && !tiles[j].FourCornersPond && !caldera)continue;
             int left=j%columns*16,top=j/columns*16;
             int right=Math.Min(w,left+16),bottom=Math.Min(h,top+16);
             for(int y=top;y<bottom;y++)

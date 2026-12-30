@@ -15,6 +15,21 @@ internal static class SpriteWorldChecks
 
     internal static void Run(Action<bool,string> check)
     {
+        var farm=new TerrainSpriteMap.Builder(6,5,TerrainLayout.Farm);
+        for(int x=0;x<6;x++)farm.Add(x,2,new(Rock,"Front",413,TerrainRole.Crest));
+        var occluded=new Scene(Slice(farm.Finish(),0,0,6,5));
+        check(occluded.Terrain!.Height(44*96+48)==SpriteTile.Rise && occluded.Terrain.Support(48,45)==0 &&
+            occluded.Terrain.Support(48,54)==SpriteTile.Rise,"foreground grass hides the lower path without lifting the farmer");
+
+        var forest=new TerrainSpriteMap.Builder(4,4,TerrainLayout.Forest);
+        var lawn=Slice(forest.Finish(),0,0,4,4);
+        lawn.World.ForestBluffs=true;
+        for(int j=8;j<16;j++)lawn.Tiles![j]=new(true);
+        Array.Fill(lawn.Owner,1,2048,2048);
+        lawn=lawn with {Profiles=new SpriteProfiles(64,64),Sprites=new[]{lawn.Sprites[0],new Sprite(Kind.Water,0,32,64,32)}};
+        var bank=new Scene(lawn);
+        check(bank.Terrain!.Height(31*64+24)==0 && bank.Terrain.Height(38*64+24)==-8,
+            "Forest water never seeds a second slope across dry grass");
         OpenShelf(check);
         StackedSockets(check);
         foreach(int west in new[]{437,439})
@@ -979,13 +994,14 @@ internal static class SpriteWorldChecks
             var west=SpriteTile.Get(new(Rock,(j==0?445:466+25*j)));
             for(int v=0;v<16;v++)
             {
-                for(int u=0;u<14;u++)
-                    shelf&=left.Cell(u,v).Center==SpriteTile.Rise && right.Cell(u+2,v).Center==SpriteTile.Rise;
+                for(int u=0;u<10;u++)
+                    shelf&=left.Cell(u,v).Center==SpriteTile.Rise && right.Cell(u+6,v).Center==SpriteTile.Rise;
+                if(j>=2)shelf&=left.Cell(12,v).Center<SpriteTile.Rise && right.Cell(3,v).Center<SpriteTile.Rise;
                 shelf&=left.Cell(15,v).B==east.Cell(0,v).A && left.Cell(15,v).C==east.Cell(0,v).D &&
                     right.Cell(0,v).A==west.Cell(15,v).B && right.Cell(0,v).D==west.Cell(15,v).C;
             }
         }
-        check(shelf,"both turf returns keep fourteen flat texels and meet the exposed rock exactly");
+        check(shelf,"both turf returns keep ten flat texels and expose the flared stone ends and meet the exposed rock exactly");
 
         // The toe at the end of a return can touch the next cap
         // directly. This must not add a storey to the grass beside it.

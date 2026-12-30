@@ -109,6 +109,7 @@ internal static class DropGeometry
             // Measure clearance from their actual low point, once per pose.
             if(chip==ChipForm.None)PlantGeometry.Seat(faces);
             var mesh=PlantGeometry.Stencil(faces,width,height,mask,.125f,separateShadowParts:true);
+            if(form==ForageForm.CopperOre)mesh.Mineral=Boulder.OreCopper;
             if(chip!=ChipForm.None && !mesh.NativeContacts)
                 mesh=SampleTinyChip(mesh,width,height,mask);
             var material=chip==ChipForm.None?ForageArt.Surface(form):ResourceChip.Surface(chip);

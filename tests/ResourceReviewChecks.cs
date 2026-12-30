@@ -39,6 +39,16 @@ internal static class ResourceReviewChecks
         }
         foreach(bool flip in new[]{false,true})
         {
+            foreach(int id in new[]{535,92,771,709,330,388,378,380,384,386,80,24,309})
+            {
+                var form=ForageArt.Item("(O)"+id);
+                var placed=PropShape.Make(Kind.Prop,pixels,flip,forage:form)!;
+                var loose=new DropGeometry.Art(pixels,form).Fit(1,0,0,flip)!;
+                check(form!=ForageForm.None && Covers(placed,flip) && Covers(loose,flip),
+                    $"pickup {id} has matching solid coverage in the yard and as loose debris (flip {flip})");
+            }
+            var gravel=PropShape.Make(Kind.Rock,pixels,flip,boulder:Boulder.OreDebris)!;
+            check(gravel.Top<=4.31f && Covers(gravel,flip),$"three low stone lobes share the debris stencil (flip {flip})");
             var ore=PropShape.Make(Kind.Rock,pixels,flip,boulder:Boulder.OreRuby)!;
             var ruby=ore.Place(0,0);
             check(Covers(ore,flip) && ore.MetalAt((flip?7:8)-ruby.Left,ruby.Y-8) &&

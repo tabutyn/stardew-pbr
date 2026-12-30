@@ -281,12 +281,20 @@ internal sealed partial class SpriteTile
         if(fullFace)return rock;
         if(id is >=1906 and <=1908 or >=1931 and <=1933 or >=1956 and <=1958)
             return FarmShrine.Surface((id-1906)%25*16+u,(Row-1)*16+v,rock);
+        float ReturnFace(int column)
+        {
+            // Continue the exposed rock through the four native frames.
+            // Share the same outline at every socket so the wall never
+            // doubles back as the grass bends towards the foot.
+            float t=Math.Clamp((column-1)/4.5f,0,1);
+            return rock+(Rise-rock)*t;
+        }
         // Half of a turn is drawn on a turf sprite. Match its outer
         // stone rim to the full face next door, and carry the flat
         // shelf all the way through the opposite edge of the tile.
         return id switch {
-            291 or 316 or 341 or 366=>rock+(Rise-rock)*Math.Min(1,u*.5f),
-            294 or 319 or 344 or 369=>rock+(Rise-rock)*Math.Min(1,(16-u)*.5f),
+            291 or 316 or 341 or 366=>ReturnFace(u),
+            294 or 319 or 344 or 369=>ReturnFace(16-u),
             441=>rock*EndWeight(u),
             444=>rock*EndWeight(16-u),
             445 or 466 or 491 or 516 or 541=>rock*EndWeight(u),
@@ -418,7 +426,8 @@ internal sealed partial class SpriteTile
             540=>Stone(12,3,4,3,1.25f),
             // Ends, shoulders and short returns. Retain the lip and the
             // lower rail even when only a small part of a stone is visible.
-            291 or 294 or 296=>Stone(6,13,6,3,1.4f),
+            296=>Stone(13,8,3,4,1.5f)+Stone(7,14,5,2.5f,1.15f),
+            291 or 294=>Stone(6,13,6,3,1.4f),
             316 or 319 or 321=>Stone(5,7,5,7,2.9f)+Stone(12,13,4,3,1.2f),
             341 or 344 or 346=>Stone(7,9,7,7,3.15f)+Stone(13,3,3,3,1.25f),
             366 or 369 or 371=>Stone(5,4,5,4,1.85f),

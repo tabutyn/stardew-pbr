@@ -30,7 +30,7 @@ internal static class FieldSupplies
             case ForageForm.GrowthTonic:Carton(8.11f,14.11f,6.59f,3.46f,9.58f);break;
         }
         if(mirror)PlantGeometry.Mirror(faces,16-2*left);
-        bool stencil=art is ForageForm.MixedSeeds or ForageForm.MixedFlowerSeeds or ForageForm.Fiber or
+        bool stencil=art is ForageForm.Acorn or ForageForm.MixedSeeds or ForageForm.MixedFlowerSeeds or ForageForm.Fiber or
             ForageForm.Hay or ForageForm.GrassStarter or ForageForm.TeaSapling;
         return PlantGeometry.Stencil(faces,width,height,mask,minimumHeight:.125f,separateShadowParts:true,physicalStencil:stencil,
             floatHeight:art==ForageForm.Fiber?.8f:0);
@@ -43,12 +43,12 @@ internal static class FieldSupplies
 
         void Acorn()
         {
-            var foot=At(8.17f,12.80f,0);
-            Turn(foot,3.15f,2.84f,new(0,.22f),new(.65f,.55f),new(2.25f,.88f),new(4.91f,1),
+            var foot=At(8.42f,14.42f,0);
+            Turn(foot,3.77f,3.15f,new(0,.22f),new(.65f,.55f),new(2.25f,.88f),new(4.91f,1),
                 new(6.15f,.73f),new(6.58f,.38f));
-            Turn(foot,4.68f,3.77f,new(4.11f,.79f),new(4.56f,1),new(5.89f,.94f),
-                new(7.10f,.64f),new(7.58f,.30f));
-            Stem(foot+new Vector3(0,0,7.3f),foot+new Vector3(-.22f,.19f,8.52f),.45f,.24f);
+            Turn(foot,5.51f,4.28f,new(5.2f,.79f),new(6.2f,1),new(7.89f,.97f),
+                new(9.46f,.74f),new(10.2f,.35f));
+            Stem(foot+new Vector3(0,0,10),foot+new Vector3(-.22f,.19f,11.72f),.45f,.24f);
         }
 
         void Maple()
@@ -134,14 +134,31 @@ internal static class FieldSupplies
 
         void Bundle(bool hay)
         {
+            if(!hay)
+            {
+                // A sheaf lies flat. Cross the tied stems in plan, leaving
+                // the painted gaps open between their fanned ends.
+                for(int n=0;n<7;n++)
+                {
+                    float t=n/6f;
+                    var a=At(1.4f+12*t,1.35f+MathF.Abs(3-n)*.55f,.44f);
+                    var b=At(13.91f-12*t,14.8f-MathF.Abs(3-n)*.27f,.48f);
+                    var tie=At(7.25f+t*1.8f,8.22f,1.4f);
+                    Stem(a,tie,.60f,.84f);
+                    Stem(tie,b,.85f,.64f);
+                }
+                Stem(At(.8f,6,.45f),At(14.8f,10.6f,.5f),.8f,.83f);
+                Stem(At(.85f,9.6f,.45f),At(14.3f,7.2f,.49f),.68f,.83f);
+                return;
+            }
             var middle=At(7.78f,8.63f,1.12f);
             for(int i=0;i<9;i++)
             {
                 float a=Tau*(i+.13f)/9;
                 var dir=new Vector3(Cos(a),Sin(a)*.72f,0);
-                float reach=hay?6.97f:6.43f;
+                const float reach=6.97f;
                 Blade(middle-dir*(2.1f+i%3)+Vector3.UnitZ*((i%3)*.29f),
-                    middle+dir*(reach-((i%3)*.54f))+Vector3.UnitZ*(.38f+i%3*.4f),hay?.57f:.86f,hay?.78f:1.48f);
+                    middle+dir*(reach-((i%3)*.54f))+Vector3.UnitZ*(.38f+i%3*.4f),.57f,.78f);
             }
             Bulb(8.04f,9.11f,.74f,new(2.85f,2.11f,.74f));
         }

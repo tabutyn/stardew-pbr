@@ -213,8 +213,9 @@ internal sealed class GateBody
             float dy=Max(0,Max(back-part.Hi.Z-y-.5f,y+.5f-edge+part.Lo.Z+part.Grade));
             float distance=dx*dx+dy*dy;
             float front=edge-y-.5f;
-            if(ShortCap && part.Oval && y+.5f>=part.Lo.Y-part.Hi.Z+5)
-                front=Math.Min(front,part.Hi.Z-(y+.5f-(part.Lo.Y-part.Hi.Z+5))*.8f);
+            // A five-row painted cap wraps an eight-unit cylinder. Only
+            // compress its texture in Orbit. Lowering the receiver here
+            // embeds the first ring of bark inside its own shadow caster.
             float top=part.Hi.Z;
             if(part.Grade!=0)
             {

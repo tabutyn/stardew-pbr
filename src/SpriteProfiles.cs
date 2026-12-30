@@ -375,7 +375,8 @@ internal sealed class SpriteProfiles
                         ?FieldGrowth.Build(s.Width,s.Height,pixels,stamp.CropProfile,stamp.Mirrored,
                             form=>Foliage(s.Width,s.Height,pixels,s.Kind,Boulder.None,0,0,form))
                         :Foliage(s.Width,s.Height,pixels,s.Kind,stamp.Boulder,offset.Item1,offset.Item2,stamp.CropProfile,stamp.Accent,cactus);
-            if(FieldStone.Authored(stamp.Boulder))mesh.Mineral=stamp.Boulder;
+            if(stamp.Forage==ForageForm.CopperOre)mesh.Mineral=Boulder.OreCopper;
+            else if(FieldStone.Authored(stamp.Boulder))mesh.Mineral=stamp.Boulder;
             var form=stamp.Accent==GroundAccent.Pebble?Form.Stone:
                 stamp.Accent==GroundAccent.Driftwood?Form.Branch:stamp.Forage!=ForageForm.None?ForageArt.Surface(stamp.Forage):
                 s.Kind switch { Kind.Twig or Kind.Stump or Kind.FallenLog=>Form.Branch, Kind.Rock=>Form.Stone, _=>Form.Shrub };

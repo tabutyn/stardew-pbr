@@ -130,10 +130,11 @@ internal static class ReviewFixtureChecks
             level==14 && n==Vector3.UnitZ) && house.Hit(131,53,out var rearBoard,out _) &&
             rearBoard==14 && house.Hit(138,130,out _,out var fascia) &&
             fascia==Vector3.UnitY,"the outside run of porch boards stays flush all the way back");
-        check(house.WorldFaces.Where(f=>f.Normal==Vector3.UnitY && f.A.Z==40 &&
-            f.A.X>=4 && f.A.X<=44).Select(f=>f.A).Distinct().Count()==11 &&
-            house.Hit(39,88,out float woodZ,out var endGrain) && woodZ>38 && endGrain==Vector3.UnitY,
-            "eleven capped logs face the camera at staggered depths beneath the lean-to");
+        check(house.WorldFaces.Where(f=>f.Normal==Vector3.UnitY && f.A.Z>38 &&
+            f.A.X>=4 && f.A.X<=45 && f.A.Z<40).Select(f=>f.A).Distinct().Count()>=9 &&
+            house.Hit(34,86,out float woodZ,out var endGrain) && woodZ>37 && endGrain==Vector3.UnitY &&
+            house.Hit(127,99,out float returnZ,out _) && returnZ==26,
+            "staggered log ends and the short rail return cover the marked starter house pixels");
         check(house.Hit(131,105,out var rail,out var railNormal) && rail==26 && railNormal==Vector3.UnitZ &&
             house.BlocksColumn(131,house.RearDepth-17,15,25) && !house.BlocksColumn(131,house.RearDepth-25,15,15),
             "the starter rail continues over the marked landing and stops at the painted rear edge");

@@ -47,6 +47,18 @@ internal static class TreeChecks
         // pivot and fourteen rows up. Only a felled tree has end grain.
         var upright=new TreeMotion(new(WildTreeForm.Maple),paint,bark);
         var stem=upright.Pose(cx,foot,0);
+        const int pondHeight=256;
+        var tiles=Enumerable.Range(0,w*pondHeight/256).Select(i=>
+            new TileInfo(i/(w/16)>=7,WaterZ:-4)).ToArray();
+        var owner=new int[w*pondHeight];
+        Array.Fill(owner,1,112*w,owner.Length-112*w);
+        var pond=new Scene(new Frame(w,pondHeight,new byte[owner.Length*3],owner,
+            new[]{new Sprite(Kind.Ground,0,0,w,pondHeight),new Sprite(Kind.Water,0,112,w,pondHeight-112)},
+            Array.Empty<System.Numerics.Vector2>(),Tiles:tiles));
+        var reflection=new Dictionary<int,Reflections.ActorSample>();
+        pond.Water!.UpdateActors(new[]{stem},reflection);
+        check(Enumerable.Range(135,27).All(y=>reflection.ContainsKey(y*w+cx)),
+            "contiguous maple bark and leaves cast a continuous reflection across the shallow Farm pond");
         var sawn=upright.Stump.Place(cx-8,foot-32);
         check(stem.LocalHeight(cx+1,foot-14)>11 &&
             stem.LocalNormal(cx+1,foot-14).Y>.7f &&

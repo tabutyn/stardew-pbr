@@ -267,7 +267,7 @@ void main() {
             float nl=max(0.0,dot(n,l));
             if(cliff)nl*=smoothstep(0.0,.125,dot(face.xyz,l));
             if(occlude!=0) {
-                vec3 uv=cube(-ray+face.xyz*(.12+d/params.w),float(i),vec3(4.0,bias.z,params.w),vec3(0.));
+                vec3 uv=cube(-ray+face.xyz*(.12+d/params.w),float(i),vec3(4.0,bias.z,params.w),face.xyz);
                 if(uv.z>SAMPLE(areaA,uv.xy).r || uv.z>SAMPLE(areaB,uv.xy).r)continue;
             }
             float energy=1.82*fall*sqrt(fall)/(1.0+d2/3800.0);

@@ -92,8 +92,12 @@ internal sealed class Reflections
             {
                 if(bank)
                 {
-                    if(cell.Top<level || cell.Bottom<level)continue;
+                    // A submerged toe never owns the mirror. A face
+                    // crossing the plane contributes only its dry part.
+                    if(Max(cell.Top,cell.Bottom)<=level)continue;
                     float a=y+2*(cell.Top-level),b=y+1+2*(cell.Bottom-level);
+                    if(cell.Top<level)a=y+(level-cell.Top)/(cell.Bottom-cell.Top);
+                    if(cell.Bottom<level)b=y+(level-cell.Top)/(cell.Bottom-cell.Top);
                     int first=Math.Max(0,(int)Ceiling(Min(a,b)-.5f));
                     int end=Math.Min(h,(int)Ceiling(Max(a,b)-.5f));
                     for(int row=first;row<end;row++)Store(row);
@@ -280,10 +284,25 @@ internal sealed class Reflections
                         foreach(int level in planes)
                         {
                             if(!WaterSurface.TryMirror(new Vector3(x+.5f,y+.5f+dz,dz),level,out float mirror))continue;
-                            int sample=(int)Floor(mirror);
-                            if((uint)sample>=h)continue;
-                            int i=x+w*sample;
-                            if(Receiver(i) && map.Height[i]==level)StoreActor(moving,i,y,actor.Pixel(x,y),actor.IsFarmer);
+                            int first=(int)Floor(mirror),last=first;
+                            // A tree crown can cover several reflected
+                            // rows per source pixel. Connect adjacent ink
+                            // only, leaving gaps between branches open.
+                            if(actor.Prop is {Kind:Kind.Tree or Kind.FruitTree or Kind.Canopy} && actor.Covers(x,y-1))
+                            {
+                                float previous=actor.LocalHeight(x,y-1)+ground;
+                                if(WaterSurface.TryMirror(new Vector3(x+.5f,y-.5f+previous,previous),level,out float other))
+                                {
+                                    int far=(int)Floor(other);
+                                    first=Math.Min(first,far+1);
+                                    last=Math.Max(last,far-1);
+                                }
+                            }
+                            for(int row=Math.Max(0,first);row<=Math.Min(h-1,last);row++)
+                            {
+                                int i=x+w*row;
+                                if(Receiver(i) && map.Height[i]==level)StoreActor(moving,i,y,actor.Pixel(x,y),actor.IsFarmer);
+                            }
                         }
                     }
                     continue;

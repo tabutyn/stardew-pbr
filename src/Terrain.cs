@@ -585,7 +585,7 @@ internal sealed partial class Terrain
             ProjectLandscape(f,Landscape!);
             FitPortal(f);
             deckLevels=planks.Values.Distinct().ToArray();
-            FitShoreSeams();
+            FitShoreSeams(f.World.ForestBluffs);
             FinishFloor(f);
             return;
         }
@@ -997,7 +997,7 @@ internal sealed partial class Terrain
                 next.returnDetail=returnDetail.ToDictionary(p=>p.Key,p=>(BankCell[])p.Value.Clone());
                 next.MatchReturnEdges();
             }
-            next.FitShoreSeams();
+            next.FitShoreSeams(frame.World.ForestBluffs);
             next.FitFarmEdges(frame);
             next.FitGroundTiers(frame);
             next.FitCliffGrass(frame);

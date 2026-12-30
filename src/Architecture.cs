@@ -827,10 +827,12 @@ internal sealed partial class Builder
                 Box(0,16,2,11,0,7);
                 break;
             case Design.MapFarmStump:
-                Turn(8,7,4,4,16,(0,1.45f),(6,1.05f),(13,1),(14,.92f));
+                // The upper cut spans x5..12, rows 8..15. Keep the
+                // bark upright from the root flare to that same centre.
+                Turn(9,7,4,4,24,(0,1.4f),(5,1.1f),(7,1),(13,1),(14,.94f));
                 foreach(int dx in new[]{-1,1})
                     foreach(int dy in new[]{-1,1})
-                        Turn(8+dx*4,7+dy*4,4,3,8,(0,1),(3,.75f),(6,.3f));
+                        Turn(8+dx*4,7+dy*4,4,3,12,(0,1),(2,.78f),(4,.44f));
                 Turn(8,11,2,3,8,(0,1),(4,.8f),(7,.3f));
                 break;
             case Design.MapFarmStatue:
@@ -928,7 +930,11 @@ internal sealed partial class Builder
                     Box(128,134,front,31,0,landing);
                     // The upright and the long top rail share one height.
                     // They end together at the far edge of the gold strip.
-                    if(starter)Box(129,133,front,21,landing,26);
+                    if(starter)
+                    {
+                        Box(129,133,front,21,landing,26);
+                        Box(127,129,17,21,23,26);
+                    }
                     else Box(128,134,17,31,landing,17);
                     if(starter)
                     {

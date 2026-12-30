@@ -40,12 +40,42 @@ internal sealed partial class Terrain
                 Math.Min(steps[bottom+left],steps[bottom+right]));
             return MineLobbyArt.Rise(near,.88f);
         }
+        // Use the stone ink to lift lit boulder faces and recess dark
+        // cracks. Filter at shared vertices, including across tile joins.
+        // The two sweeps bound the slope so neither the side view nor
+        // the projected contact can fold behind the next row.
+        int stride=w+1;
+        var z=new float[stride*(h+1)];
+        bool painted=frame.Rgb.Length==paint.Length*3;
+        for(int y=0;y<=h;y++)
+        for(int x=0;x<=w;x++)
+        {
+            int j=y*stride+x;
+            float baseZ=Corner(x,y);
+            z[j]=baseZ;
+            if(!painted || baseZ<=0 || baseZ>=44)continue;
+            int samples=0,tone=0;
+            for(int v=Math.Max(0,y-1);v<=Math.Min(y,h-1);v++)
+            for(int u=Math.Max(0,x-1);u<=Math.Min(x,w-1);u++)
+            {
+                int i=v*w+u;
+                if(paint[i]!=MineLobbyArt.Rock)continue;
+                tone+=frame.Rgb[3*i]+2*frame.Rgb[3*i+1]+frame.Rgb[3*i+2];
+                samples++;
+            }
+            if(samples==0)continue;
+            float luma=tone/(1020f*samples);
+            z[j]+=Math.Min(2.8f,Math.Min(baseZ,44-baseZ))*Math.Min(1,luma*1.8f);
+        }
+        for(int j=stride;j<z.Length;j++)z[j]=Math.Min(z[j],z[j-stride]+.98f);
+        for(int j=z.Length-stride-1;j>=0;j--)z[j]=Math.Min(z[j],z[j+stride]+.98f);
         for(int y=0;y<h;y++)
         for(int x=0;x<w;x++)
         {
             int i=y*w+x;
             if(paint[i]!=MineLobbyArt.Rock)continue;
-            var grade=new BankCell(Corner(x,y),Corner(x+1,y),Corner(x+1,y+1),Corner(x,y+1));
+            int j=y*stride+x;
+            var grade=new BankCell(z[j],z[j+1],z[j+stride+1],z[j+stride]);
             gradedCourses[i]=grade;
             face[i]=16;
             elevation[i]=(short)MathF.Floor(grade.Center);

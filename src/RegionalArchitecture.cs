@@ -1,3 +1,5 @@
+using System.Numerics;
+
 namespace StardewPBR;
 
 internal sealed partial class Builder
@@ -6,13 +8,35 @@ internal sealed partial class Builder
     {
         Turn(32,21,27,21,20,(0,.98f),(59,.97f),(82,.93f),(88,.92f));
         Box(8,57,0,5,0,5);
-        Turn(32,22,31,21,20,(88,.86f),(95,1),(103,.91f),(113,.64f),(124,.45f),
-            (134,.29f),(143,.15f),(152,.03f));
+        // The pitched roof meets the eave on a full circular course.
+        Turn(32,22,31,21,36,(88,.86f),(94,1),(97,.98f),(113,.64f),
+            (125,.42f),(141,.17f),(152,.035f),(152.5f,0));
         Roof(1,10,0,(21,29),(26,35),(34,35),(40,28));
-        Box(47,55,16,22,110,122);
-        Box(48,61,16,20,120,124);
-        Box(56,61,16,20,122,137);
         Box(1,6,3,8,88,101);
+
+        // The brass tube leaves the dormer at (38,58) and turns
+        // towards the viewer before the larger objective at (56,44).
+        var socket=P(37,16,118);
+        var elbow=P(51.5f,11,126);
+        var lens=P(56,7,141);
+        Barrel(socket,elbow,2.7f,3.15f);
+        Barrel(elbow,lens,3.2f,3.75f);
+        Barrel(Vector3.Lerp(elbow,lens,.86f),lens,4.05f,4.05f);
+        void Barrel(Vector3 a,Vector3 b,float start,float end)
+        {
+            var axis=Vector3.Normalize(b-a);
+            var u=Vector3.Normalize(Vector3.Cross(axis,Vector3.UnitY));
+            var v=Vector3.Cross(axis,u);
+            Vector3 Rim(int k)=>u*MathF.Cos(k*MathF.Tau/20)+v*MathF.Sin(k*MathF.Tau/20);
+            for(int i=0;i<20;i++)
+            {
+                var s=Rim(i);
+                var t=Rim((i+1)%20);
+                Quad(a+s*start,b+s*end,b+t*end,a+t*start,s+t);
+                Tri(a,a+t*start,a+s*start,-axis);
+                Tri(b,b+s*end,b+t*end,axis);
+            }
+        }
     }
 
     void MapLeahCabin()

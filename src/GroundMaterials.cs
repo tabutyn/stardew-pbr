@@ -32,7 +32,7 @@ internal static class GroundMaterials
         }
         if(mirror)PlantGeometry.Mirror(faces,16-2*left);
         return PlantGeometry.Stencil(faces,width,height,mask,minimumHeight:.125f,separateShadowParts:true,
-            physicalStencil:form is ForageForm.Twig or ForageForm.ForkedTwig or ForageForm.Clay or ForageForm.Sap,
+            physicalStencil:form is ForageForm.Twig or ForageForm.ForkedTwig or ForageForm.Wood or ForageForm.Hardwood or ForageForm.Clay or ForageForm.Sap,
             floatHeight:form==ForageForm.Sap?.85f:0);
 
         void Twig()
@@ -91,30 +91,31 @@ internal static class GroundMaterials
             Round(between,far,hardwood?2.57f:1.8f,hardwood?2.34f:1.33f,12);
             if(hardwood)
             {
-                var branch=At(7.32f,3.92f,2.56f);
-                Round(between,branch,1.6f,1.18f,10);
+                var branch=At(5.48f,3.55f,4.76f);
+                Round(between,branch,1.91f,1.4f,12);
                 Round(Vector3.Lerp(near,between,.6f),At(3.4f,10.6f,1.05f),1.15f,.65f,8);
             }
             else
-                Round(between,At(8.6f,4.55f,1.38f),.97f,.52f,8);
+                Round(between,At(9.46f,4.05f,4.25f),1.14f,.78f,12);
         }
 
         void Sap()
         {
-            var center=At(8.14f,9.2f,2.10f);
-            PlantGeometry.Lobe(faces,center,new(3.13f,2.55f,2.10f));
-            PlantGeometry.Lobe(faces,At(8.1f,7.6f,3.48f),new(2.14f,1.75f,1.96f));
-            Round(At(8.1f,8.25f,3.15f),At(7.55f,5.45f,5.07f),1.89f,.57f,10);
+            // One rounded amber drop with a short tapered neck.
+            PickupVessel.Turn(faces,At(8,11,0),3.25f,2.86f,20,false,
+                new(0,.29f),new(.48f,.65f),new(1.46f,.91f),new(2.5f,1),
+                new(3.68f,.92f),new(5.1f,.64f),new(6.5f,.31f),new(7.55f,.07f));
         }
 
         void Clay()
         {
-            var a=At(6.6f,10.6f,1.75f);
-            var b=At(9.2f,7.1f,2.4f);
-            PlantGeometry.Lobe(faces,a,new(4.25f,3.2f,1.75f));
-            PlantGeometry.Lobe(faces,b,new(4.18f,3.62f,2.4f));
-            PlantGeometry.Lobe(faces,At(11.86f,10.02f,1.36f),new(2.63f,2.34f,1.4f));
-            PlantGeometry.Lobe(faces,At(4.0f,6.95f,1.29f),new(2.89f,2.4f,1.3f));
+            // Five separate lobes, following the five highlights.
+            void Ball(float x,float row,float r)=>PlantGeometry.Lobe(faces,At(x,row,r),new(r,r*.87f,r));
+            Ball(3.8f,6.9f,2.6f);
+            Ball(8.83f,5.7f,2.87f);
+            Ball(2.53f,11.01f,2.1f);
+            Ball(7.36f,11.27f,3.02f);
+            Ball(11.91f,9.68f,2.23f);
         }
 
         void Round(Vector3 a,Vector3 b,float radiusA,float radiusB,int sides)

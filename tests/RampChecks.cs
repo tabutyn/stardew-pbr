@@ -289,8 +289,10 @@ internal static class RampChecks
         Wall(56,5,441);Wall(33,20,439);Wall(76,51,365);
         Front(52,61,414);
         Front(34,32,359);Wall(34,33,384);Front(34,33,413);
+        Wall(77,54,411);Wall(77,55,436);Front(77,55,414);
         Wall(32,1,386);Wall(33,0,466);Wall(33,3,541);
         var map=b.Finish();
+        check(FenceCell.FloorRow(map,77,54,0)==878,"the last upright behind a foreground cliff stays on the lower farm path");
         check(FenceCell.FloorRow(map,34,32,0)==526 && FenceCell.FloorRow(map,32,1,0)==65 &&
               FenceCell.FloorRow(map,35,32,0)==null,"painted posts use the road behind the grass or the lower beach landing");
         check(Terrain.CliffStack(365,517,492,290) && !Terrain.CliffStack(365,517,492,467) &&

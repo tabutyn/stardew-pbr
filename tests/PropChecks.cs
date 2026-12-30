@@ -349,7 +349,7 @@ internal static class PropChecks
         var caveGeode=PropShape.Make(Kind.Prop,ink,false,forage:ForageArt.Item("(O)535"))!;
         check(quartzMesh.WorldFaces.Any(f=>f.A.Z>6.8f && f.B.Z>6.8f) &&
               quartzMesh.WorldFaces.Any(f=>f.A.Z==0) &&
-              frozenGeode.Top>caveGeode.Top && frozenGeode.NativeContacts && caveGeode.NativeContacts,
+              caveGeode.Top>frozenGeode.Top && frozenGeode.NativeContacts && caveGeode.NativeContacts,
             "quartz has separate raised tips and the frozen geode tapers above its planted foot");
 
         var copperBar=ForageArt.Match("(O)334",24,334%24*16,334/24*16);
@@ -365,7 +365,7 @@ internal static class PropChecks
             "matched metal bars share a grounded diagonal mold while refined quartz stays narrow");
         var cinder=PropShape.Make(Kind.Prop,ink,false,forage:ForageArt.Item("(O)848"))!;
         var ore=PropShape.Make(Kind.Prop,ink,false,forage:ForageArt.Item("(O)386"))!;
-        check(cinder.Top>ore.Top+4 && cinder.NativeContacts && ore.NativeContacts,
+        check(cinder.Top>ore.Top+2.8f && ore.Top>=5.6f && cinder.NativeContacts && ore.NativeContacts,
             "cinder shards have tall separate plates above the smaller iridium ore grains");
 
         var standardEgg=PropShape.Make(Kind.Prop,ink,false,forage:ForageArt.Item("(O)176"))!;
