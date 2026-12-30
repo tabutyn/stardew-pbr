@@ -4,7 +4,7 @@ using static System.MathF;
 namespace StardewPBR;
 
 internal enum Form { Plane, Cutout, Box, Gable, Cylinder, Arch, Stone, Fence, Cliff, Plateau, Water, Bank, Branch, Shrub }
-internal enum DisplayMode { Lit, Geometry, SurfaceNormals, Metalness, Roughness, Mesh, Original }
+internal enum DisplayMode { Lit, Geometry, SurfaceNormals, Metalness, Roughness, Mesh, Original, Occlusion }
 
 internal static class ReviewLayers
 {
@@ -17,9 +17,15 @@ internal static class ReviewLayers
     {
         DisplayMode.SurfaceNormals=>DisplayMode.Metalness,
         DisplayMode.Metalness=>DisplayMode.Roughness,
-        DisplayMode.Roughness=>DisplayMode.Lit,
+        DisplayMode.Roughness=>DisplayMode.Occlusion,
+        DisplayMode.Occlusion=>DisplayMode.Lit,
         _=>DisplayMode.SurfaceNormals
     };
+
+    // The visibility map belongs to the world compositor. Native menu
+    // artwork and the software fallback have no such map to inspect.
+    internal static DisplayMode NextWorldChannel(DisplayMode mode)=>
+        mode==DisplayMode.Roughness && !GpuComposite.Active?DisplayMode.Lit:NextChannel(mode);
 
     internal static string Label(DisplayMode mode)=>mode switch
     {
@@ -27,6 +33,7 @@ internal static class ReviewLayers
         DisplayMode.SurfaceNormals=>"Normal",
         DisplayMode.Metalness=>"Metal",
         DisplayMode.Roughness=>"Roughness",
+        DisplayMode.Occlusion=>"Ambient occlusion",
         DisplayMode.Mesh=>"Untextured mesh",
         _=>"RGB"
     };

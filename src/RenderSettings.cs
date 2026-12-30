@@ -28,8 +28,8 @@ internal sealed record RenderSettings
         if(!Geometry3D)return null;
         if(SweepStart is not double start)return PreviewMinutes;
         double phase=Math.Max(0,seconds-start)%(2*SweepSeconds)/SweepSeconds;
-        const int step=5; // 20 shadow updates per second
-        return Dawn+step*(int)Math.Round((1-Math.Abs(1-phase))*(LastTime-Dawn)/step);
+        // Sample the nearest in-game minute at presentation cadence.
+        return Dawn+(int)Math.Round((1-Math.Abs(1-phase))*(LastTime-Dawn));
     }
     internal RenderSettings ToggleSweep(double seconds)=>!Geometry3D?this:
         Sweeping?this with {SweepStart=null,PreviewMinutes=TimeAt(seconds)}:
@@ -56,10 +56,7 @@ internal sealed record RenderSettings
         get=>occlusion;
         init=>occlusion=Math.Clamp(value,0,MaxOcclusion);
     }
-    // Inspection is temporary. A subsequent game should always start in color.
-    internal bool InspectOcclusion {get;init;}
     internal int Occlusion=>Geometry3D?AmbientOcclusionPercent:0;
-    internal bool ShowOcclusion=>Geometry3D && InspectOcclusion;
 
     internal RenderSettings AdjustOcclusion(int value)
     {

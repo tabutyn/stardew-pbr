@@ -398,6 +398,31 @@ static class ShoreTileChecks
             }
         }
         check(exact && changed>500,"tile lookup matches the full wake across turns, separate strokes and fading ends");
+
+        // The return stroke is closer, but the outbound front is already
+        // passing through it. Check the same crest before and after crossing.
+        var loop=new CursorRipples();
+        Vector3 At(int x,int y)=>scene.Pick(x,y).Point;
+        loop.Update(scene,At(58,35),4);
+        loop.Update(scene,At(86,35),4.08);
+        loop.Update(scene,At(86,39),4.16);
+        loop.Update(scene,At(58,39),4.24);
+        var crossing=loop.Update(scene,null,4.26);
+        var later=loop.Update(scene,null,4.37);
+        check(crossing.Wave(scene,At(72,40))>.85f && later.Wave(scene,At(72,42))>.8f,
+            "an outgoing wave passes through the nearer return wake of the same stroke");
+        var energy=new Vector3[w*h];
+        var pool=scene.Water!;
+        bool stable=true;
+        for(int y=20;y<=60;y++)
+        for(int x=30;x<=114;x++)
+        {
+            int i=x+w*y;
+            var surface=pool.Prepare(i,3.1f,null,Vector3.One,energy,energy,energy,energy,rings:crossing);
+            stable&=surface.Mirror==i && Math.Abs(surface.Bend.X)+Math.Abs(surface.Bend.Y)<.36f &&
+                Math.Abs(surface.Tint.X/pool.Tint(i).X-1)<.055f && Math.Abs(surface.Normal.Length()-1)<.001f;
+        }
+        check(stable,"moving water keeps reflected rows continuous, refraction subpixel and tint changes below 5.5 percent");
     }
 
     static void Ripples(Scene scene,WorldMesh mesh,Action<bool,string> check)
@@ -435,7 +460,7 @@ static class ShoreTileChecks
             $"a crest and trailing trough spread across the picked water plane at {hit.Z}");
         var cell=new Vector3(39,37+hit.Z,hit.Z);
         var sample=wake.Surface(scene,cell);
-        check(sample.Rise>2.5f && Math.Abs(sample.Rise-wake.At(scene,cell+new Vector3(.5f,.5f,0)))>.1f,
+        check(sample.Rise>.95f*CursorRipples.Amplitude && sample.Rise-wake.At(scene,cell+new Vector3(.5f,.5f,0))>.035f,
             "a passing crest resolves between grid corners instead of following the diagonal");
         var moved=trail.Update(scene,hit+6*Vector3.UnitX,1.24);
         var hover=trail.Update(scene,hit+6*Vector3.UnitX,1.92);
@@ -498,8 +523,8 @@ static class ShoreTileChecks
 
         var shore=new Vector3(33,31+hit.Z,hit.Z);
         var lap=new CursorRipples().Update(scene,shore+Vector3.UnitX,11);
-        check(lap.Lift(scene,shore)>.65f && lap.Lift(scene,shore-Vector3.UnitX)==0 &&
-            wake.At(scene,new Vector3(40,37+hit.Z,hit.Z))>2,
+        check(lap.Lift(scene,shore)>.3f*CursorRipples.Amplitude && lap.Lift(scene,shore-Vector3.UnitX)==0 &&
+            wake.At(scene,new Vector3(40,37+hit.Z,hit.Z))>.75f*CursorRipples.Amplitude,
             "a raised crest reaches the first fully wet vertex while the adjacent land seam stays fixed");
         int coast=31*w+32;
         var energy=new Vector3[w*h];

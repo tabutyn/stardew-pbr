@@ -23,7 +23,7 @@ internal readonly record struct FruitLight(Vector3 Position,Vector3 Color)
     }
 }
 
-internal enum Layer { Lit, Original, Height, Normals, Metalness, Roughness, Shadows, Bounce, Geometry, SurfaceNormals, Compare }
+internal enum Layer { Lit, Original, Height, Normals, Metalness, Roughness, Shadows, Bounce, Geometry, SurfaceNormals, Compare, Occlusion }
 // F9 keeps its numbered diagnostics alongside the shared view controls.
 internal static class InspectorLayers
 {
@@ -33,6 +33,7 @@ internal static class InspectorLayers
         Layer.Normals or Layer.SurfaceNormals=>DisplayMode.SurfaceNormals,
         Layer.Metalness=>DisplayMode.Metalness,
         Layer.Roughness=>DisplayMode.Roughness,
+        Layer.Occlusion=>DisplayMode.Occlusion,
         _=>DisplayMode.Lit
     };
 
@@ -42,6 +43,7 @@ internal static class InspectorLayers
         DisplayMode.SurfaceNormals=>Layer.SurfaceNormals,
         DisplayMode.Metalness=>Layer.Metalness,
         DisplayMode.Roughness=>Layer.Roughness,
+        DisplayMode.Occlusion=>Layer.Occlusion,
         _=>Layer.Lit
     };
 }
@@ -374,7 +376,7 @@ internal sealed partial class Lighting
     public void PrepareLive(LightWindow window)
     {
         window.Deferred=GpuComposite.Active;
-        if(window.Deferred && window.View.Mode==DisplayMode.Lit)
+        if(window.Deferred && window.View.Mode is DisplayMode.Lit or DisplayMode.Occlusion)
         {
             var view=window.View;
             window.Source=window.RequestedLantern??map.Pick(view.LampX,view.LampY,window.Actors).Light;
@@ -406,7 +408,7 @@ internal sealed partial class Lighting
         var region=window.View;
         window.WaveSeconds=window.Seconds;
         window.Source=window.RequestedLantern??map.Pick(region.LampX,region.LampY,window.Actors).Light;
-        window.SwimmingNormals=region.Mode==DisplayMode.SurfaceNormals && map.Water is {Fish.Length:>0};
+        window.InspectingFish=region.Mode is (DisplayMode.SurfaceNormals or DisplayMode.Metalness or DisplayMode.Roughness) && map.Water is {Fish.Length:>0};
         if(region.Mode!=DisplayMode.Lit)return;
         var o=Options.Default;
         if(!live)
@@ -469,6 +471,7 @@ internal sealed partial class Lighting
         var view=shown.View;
         spare.Water.Clear();
         spare.WaveSeconds=seconds;
+        spare.Rings=rings;
         if(shown.Fishing)
         {
             spare.Water.AddRange(shown.Water);
@@ -527,7 +530,8 @@ internal sealed partial class Lighting
                 if(daylight.Beam!=Vector3.Zero)
                 {
                     float z=map.Height[i];
-                    exposure=window.Fixed.Sun(new(col+.5f,row+.5f+z,z))?0:1;
+                    exposure=window.Fixed.Visibility(new(col+.5f,row+.5f+z,z),
+                        calibration.Normal(map.SurfaceNormal[i]),daylight.Direction);
                     factor+=daylight.Beam*(SunIncidence(i,daylight.Direction)*exposure);
                 }
             }
@@ -567,8 +571,8 @@ internal sealed partial class Lighting
                 window.Emit[k++]=Pack(owner<0?Scene.ReviewActor(current[-1-owner],col,row,region.Mode,calibration):
                     map.Review(i,region.Mode),255);
             }
-            if(region.Mode==DisplayMode.SurfaceNormals)
-                submerged.OverlayNormals(map,region,window.WaveSeconds,window.Emit,coverage.Owners);
+            if(region.Mode is DisplayMode.SurfaceNormals or DisplayMode.Metalness or DisplayMode.Roughness)
+                submerged.OverlayInspection(map,region,window.WaveSeconds,window.Emit,coverage.Owners);
             // Indicators are overlays. They cast no shadows and never
             // displace the surface underneath the machine's output.
             foreach(var panel in map.Signs)
@@ -672,16 +676,18 @@ internal sealed partial class Lighting
             int i=row*w+col;
             int owner=coverage.Owners[j];
             bool receiver=j==nextWater;
-            bool sunBlocked=false,lampBlocked=false;
+            float exposure=window.Exposure[j];
+            bool lampBlocked=false;
             if((owner==0 || owner==window.Patch.Owner) && current.Length!=0)
             {
                 float z=map.Height[i];
                 var point=new Vector3(col+.5f,row+.5f+z,z);
-                sunBlocked=casts && window.Exposure[j]>0 && shadows.Moving.Sun(point);
+                if(casts && exposure>0)
+                    exposure=Min(exposure,shadows.Moving.Visibility(point,calibration.Normal(map.SurfaceNormal[i]),sky.Direction));
                 lampBlocked=(window.Lamp[j]>0 || window.LampSpecular[j]>0) && shadows.Moving.Lamp(point);
             }
             bool nearFruit=window.Fruit.HasValue && Abs(col+.5f-center.X)<reach && Abs(row+.5f-center.Y)<vertical;
-            if(!nearFruit && owner==0 && !receiver && !lampBlocked && !sunBlocked && fixedShade[i]==0)
+            if(!nearFruit && owner==0 && !receiver && !lampBlocked && exposure==window.Exposure[j] && fixedShade[i]==0)
             {
                 // Restore the exact stationary texel, even if a silhouette
                 // or moving shadow occupied it on the previous draw.
@@ -696,12 +702,8 @@ internal sealed partial class Lighting
             {
                 factor=window.Factor[j];
                 glow=window.Glow[j];
-                float exposure=window.Exposure[j];
-                if(sunBlocked)
-                {
-                    factor-=sky.Beam*(SunIncidence(i,sky.Direction)*exposure);
-                    exposure=0;
-                }
+                if(exposure<window.Exposure[j])
+                    factor-=sky.Beam*(SunIncidence(i,sky.Direction)*(window.Exposure[j]-exposure));
                 if(lampBlocked)
                 {
                     factor-=tint*window.Lamp[j];
@@ -765,7 +767,7 @@ internal sealed partial class Lighting
                 if(casts)
                 {
                     float nl=Vector3.Dot(normal,sky.Direction);
-                    if(nl>0)factor+=sky.Beam*(nl*shadows.BodySun(point,calibration.Normal(face),calibration));
+                    if(nl>0)factor+=sky.Beam*(nl*shadows.Visibility(point,calibration.Normal(face),sky.Direction,calibration,body:true));
                 }
                 if(nearby.Length!=0)
                 foreach(var t in nearby[row/LightCell*tileStride+col/LightCell])
@@ -884,7 +886,8 @@ internal sealed partial class Lighting
                 if(outdoor is Sky day)
                 {
                     float z=map.Height[i];
-                    if(fixedMaps?.Sun(new(i%w+.5f,i/w+.5f+z,z))==true)exposure=0;
+                    exposure=fixedMaps?.Visibility(new(i%w+.5f,i/w+.5f+z,z),
+                        calibration.Normal(map.SurfaceNormal[i]),day.Direction)??1;
                     color+=baseColor*day.Beam*(SunIncidence(i,day.Direction)*exposure);
                 }
                 if(map.Water?.ReceivesLight(i)==true)
@@ -897,8 +900,8 @@ internal sealed partial class Lighting
             }
             pixels[i]=0xff000000u | (uint)Min(255,color.X) | ((uint)Min(255,color.Y)<<8) | ((uint)Min(255,color.Z)<<16);
         }
-        if(layer is Layer.SurfaceNormals or Layer.Normals)
-            submerged.OverlayNormals(map,new(0,0,w,h,px,py),seconds,pixels);
+        if(layer is Layer.SurfaceNormals or Layer.Normals or Layer.Metalness or Layer.Roughness)
+            submerged.OverlayInspection(map,new(0,0,w,h,px,py,InspectorLayers.Channel(layer)),seconds,pixels);
     }
 }
 
@@ -916,31 +919,32 @@ internal sealed class LightWindow
     internal Vector3? RequestedLantern;
     internal CursorRipples.Field Rings;
     public float Seconds,WaveSeconds;
-    internal bool PortalInView,SwimmingNormals;
+    internal bool PortalInView,InspectingFish;
     internal float PortalPower=1;
     public LightUpdate Next(Scene scene,View next,float seconds,bool fishing,Cutout[] actors,Vector3? lantern=null)
     {
         // The GPU cursor is a uniform. Its motion never dirties a view
         // or forces the water worker to rebuild a stationary window.
-        if(Deferred && View.Mode==DisplayMode.Lit)
+        if(Deferred && View.Mode is DisplayMode.Lit or DisplayMode.Occlusion)
             next=next with {LampX=View.LampX,LampY=View.LampY};
         if(View!=next || Fishing!=fishing)return LightUpdate.Full;
-        if(next.Mode==DisplayMode.SurfaceNormals)
+        if(next.Mode is DisplayMode.SurfaceNormals or DisplayMode.Metalness or DisplayMode.Roughness)
         {
             bool swimming=scene.Water is {Fish.Length:>0};
-            if(swimming!=SwimmingNormals || swimming && (seconds-Seconds>=.05f || seconds<Seconds))
+            if(swimming!=InspectingFish || swimming && (seconds-Seconds>=.05f || seconds<Seconds))
                 return LightUpdate.Full;
         }
         if(next.Mode!=DisplayMode.Lit)return LightUpdate.None;
         if(seconds-Seconds>=(PortalInView ? .05f : .25f) || seconds<Seconds ||
             !Deferred && (lantern??scene.Pick(next.LampX,next.LampY,actors).Light)!=Source)return LightUpdate.Full;
-        return Water.Count>0 && seconds-WaveSeconds>=.05f?LightUpdate.Ripples:LightUpdate.None;
+        return Water.Count>0 && seconds-WaveSeconds>=(Rings.Active ? .016f : .05f)?LightUpdate.Ripples:LightUpdate.None;
     }
 
     public void PresentRipples(LightWindow spare)
     {
         (Water,spare.Water)=(spare.Water,Water);
         WaveSeconds=spare.WaveSeconds;
+        Rings=spare.Rings;
     }
 
     public Sky? Sky {get;set;}

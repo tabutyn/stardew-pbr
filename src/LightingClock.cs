@@ -26,8 +26,8 @@ internal static class LightingClock
         Game1.realMilliSecondsPerGameTenMinutes*(minute%10)/10;
 
     // The game appends a trailing zero at :00 and otherwise expects two
-    // digits. Auto can also stop five minutes past the hour.
-    static StringBuilder Pad(StringBuilder text,int minute)=>minute%60==5?text.Append('0'):text;
+    // digits. Auto can stop at any minute.
+    static StringBuilder Pad(StringBuilder text,int minute)=>minute%60 is >0 and <10?text.Append('0'):text;
 
     static IEnumerable<CodeInstruction> Draw(IEnumerable<CodeInstruction> instructions,ILGenerator generator)
     {

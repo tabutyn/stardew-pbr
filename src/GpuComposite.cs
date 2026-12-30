@@ -279,6 +279,8 @@ internal sealed unsafe partial class ShadowDevice
         var a=sunLand.Sun?.Views[0].Matrix??default;
         var b=sunPose.Sun?.Views[0].Matrix??default;
         transform(U("sunlightA"),1,0,(float*)&a);transform(U("sunlightB"),1,0,(float*)&b);
+        Vec("stepXA",sunLand.Sun?.SunStepX??default);Vec("stepYA",sunLand.Sun?.SunStepY??default);
+        Vec("stepXB",sunPose.Sun?.SunStepX??default);Vec("stepYB",sunPose.Sun?.SunStepY??default);
         four(U("sunSize"),sunLand.Depth.W,sunLand.Depth.H,sunPose.Depth.W,sunPose.Depth.H);
         triple(U("bias"),sunLand.Sun?.Bias??-1,sunPose.Sun?.Bias??-1,rows);
         triple(U("dims"),width,data.Rows,data.Height);
@@ -289,7 +291,7 @@ internal sealed unsafe partial class ShadowDevice
         number(U("count"),n);number(U("preview"),data.Preview?1:0);number(U("occlude"),data.Shadows?1:0);
         number(U("fixedCount"),f);
         number(U("aoPercent"),data.Settings.Occlusion);
-        number(U("inspectAO"),data.Settings.ShowOcclusion?1:0);
+        number(U("inspectAO"),data.InspectOcclusion?1:0);
         fixed(Vector3* v=ring)translations(U("lights[0]"),n,(float*)v);
         if(f>0)
         {

@@ -56,6 +56,23 @@ internal static class TriangleChecks
         for(int x=4;x<size-4;x++)
             if(floor.Sun(new(x+.5f,y+.5f,0)))falseHits++;
         check(floor.SunMap!=null && falseHits==0,"a clear floor never shadows itself in grazing morning sun");
+        bool unbroken=true;
+        Vector3? lastAxis=null;
+        for(int m=360;m<=1140;m+=5)
+        {
+            var sun=Sky.At(m,1140,1200,0,0);
+            var layer=scene.World.Fixed(sun,farLamp);
+            var axis=Vector3.Normalize(layer.SunMap!.SunStepX);
+            if(lastAxis.HasValue)unbroken&=Vector3.Dot(lastAxis.Value,axis)>.99f;
+            lastAxis=axis;
+            for(int y=4;y<size-4;y+=7)
+            for(int x=4;x<size-4;x+=7)
+                unbroken&=layer.Visibility(new(x+.5f,y+.5f,0),Vector3.UnitZ,sun.Direction)==1;
+        }
+        check(unbroken,"the sun grid turns continuously and keeps open terrain clear throughout Auto");
+        float Through(float x)=>frame.Visibility(new(x,36,5),-Vector3.UnitY,sky.Direction);
+        check(Through(1)<.03f && Through(2) is >.1f and <.9f && Through(6)>.99f,
+            $"filtered arch keeps a dark post, soft edge and clear opening ({Through(1):F3}, {Through(2):F3}, {Through(6):F3})");
         var drop=new DropGeometry.Art(PropChecks.Pixels(),ForageForm.Wood).Fit(1,0,0,false)!;
         var pickup=drop.PlacePickup(40,32);
         var subjects=new[]{pickup};

@@ -99,7 +99,11 @@ internal sealed class Reflections
         // fully wet line rises with the crest, even in a narrow cove.
         return Math.Min(near,far) switch {0=>0,1=>.32f,2=>.64f,3=>.88f,_=>1};
     }
-    internal Vector3 Tint(int i)=>Vector3.Lerp(new(1.02f,1.11f,1.03f),new(.56f,.77f,.9f),waterDistance[i]/16f);
+    internal Vector3 Tint(int i)
+    {
+        float t=waterDistance[i]/16f;
+        return Vector3.Lerp(new(1.02f,1.11f,1.03f),new(.56f,.77f,.9f),t*t*(3-2*t));
+    }
     internal bool ReceivesLight(int i)=>waterDistance[i]!=0 || rim.ContainsKey(i);
 
     // The shore distance used for ripples starts at the visible water,
@@ -273,15 +277,20 @@ internal sealed class Reflections
         }
     }
 
-    // Evaluate both the displacement and the normal in absolute map space.
-    internal static (float Swell,int Drift,Vector3 Normal) Waves(int x,int y,float seconds)
+    // Fine capillary highlights in absolute map coordinates. Never pan
+    // the reflection with the broad swell or restart phase at a tile edge.
+    internal static (float Glint,Vector3 Normal) Waves(int x,int y,float seconds)
     {
-        float a=.17f*x+.25f*y+seconds*1.35f, b=.54f*y-.07f*x-seconds*1.8f;
-        float swell=Sin(a)+.51f*Sin(b);
-        float nx=.17f*Cos(a)-.036f*Cos(b),ny=.25f*Cos(a)+.275f*Cos(b);
-        return (swell,(int)Round(.7f*Cos(.13f*x-.38f*y+seconds)),
-            Vector3.Normalize(new Vector3(nx,ny,1)));
+        // Modulate the phase to avoid a visible interference lattice.
+        float a=.21f*x+1.07f*y+seconds*2.1f+1.7f*Sin(.33f*x+.16f*y-seconds);
+        float b=1.39f*y-.27f*x-seconds*1.7f+1.4f*Sin(.18f*x-.41f*y+seconds);
+        float u=Cos(a),v=Cos(b);
+        return (Max(0,u+v-1)*.5f,Vector3.Normalize(new Vector3(.009f*u-.007f*v,.016f*u+.014f*v,1)));
     }
+
+    internal static Vector2 Refraction(Vector2 tilt)=>tilt*(.36f/(1+Abs(tilt.X)+Abs(tilt.Y)));
+    internal static float WakeGain(float rise)=>1+.054f*rise/CursorRipples.Amplitude;
+    internal static Vector3 Glint(float crest)=>new Vector3(1.85f,2.04f,2.13f)*crest;
 
     public void Shade(int i,float seconds,Sky? sky,float exposure,Vector3 ambient,Vector3[] direct,Vector3[] torches,
         Vector3[] shine,Vector3[] glints,ref Vector3 factor,ref Vector3 emission,bool snapshot=false,FishLayer? fish=null)
@@ -290,11 +299,11 @@ internal sealed class Reflections
             .Apply(null,exposure,ref factor,ref emission,fish,i);
     }
 
-    // Keep the displacement, static reflection and incident light together
+    // Keep refraction, the static reflection and incident light together
     // in the worker's window. The render thread resolves the mirrored texel
     // against this draw's sprites, even between ripple updates.
     internal readonly record struct Sample(int Mirror,Vector3 Tint,Vector3 Still,Vector3 Sun,
-        Vector3 Incident,float Mix,float ActorMix,float Crest,float Coverage,Vector3 WaterShare)
+        Vector3 Incident,float Mix,float ActorMix,float Crest,float Coverage,Vector3 WaterShare,Vector2 Bend=default,int Width=0,Vector3 Normal=default)
     {
         public void Apply(Dictionary<int,ActorSample>? moving,float exposure,ref Vector3 factor,ref Vector3 emission,FishLayer? fish=null,int receiver=-1)
         {
@@ -310,14 +319,13 @@ internal sealed class Reflections
             // Use the premultiplied water's share of each original
             // channel. The stone beneath the wash keeps its own lighting.
             factor*=Vector3.One+WaterShare*(Tint*(1-mix)-Vector3.One);
-            // Only the reflected ray samples a displaced neighbour. Using
-            // it for the body would skip and duplicate rows as waves move.
-            if(fish!=null && Mirror>=0 && fish.Read(receiver,out var below))
+            if(fish!=null && Mirror>=0 && receiver>=0 && fish.Count!=0)
             {
+                var below=fish.Through(receiver,Width,Bend);
                 factor*=below.Transmission;
                 emission+=below.Color*(1-mix);
             }
-            emission+=(color*new Vector3(.76f,.90f,1)*mix+new Vector3(2,4,6)*Crest)*Coverage;
+            emission+=(color*new Vector3(.76f,.90f,1)*mix+Glint(Crest))*Coverage;
         }
     }
 
@@ -329,10 +337,9 @@ internal sealed class Reflections
         int plane=paintedEdge?edge.Water:i;
         float coverage=paintedEdge?edge.Coverage:1;
         int x=plane%w,y=plane/w;
-        var (swell,drift,n)=Waves(x+map.Frame.Area.X,y+map.Frame.Area.Y,seconds);
-        float depth=waterDistance[plane]/16f;
-        // Hold the footprint at the painted edge. Swell grows only
-        // after a full texel of water separates it from dry paint.
+        var (glint,n)=Waves(x+map.Frame.Area.X,y+map.Frame.Area.Y,seconds);
+        // Leave a dry-paint guard around banks and piers. Fade in
+        // refraction only where the whole footprint can see the water.
         float amplitude=Math.Clamp((waterDistance[plane]-2)/4f,0,1);
         float level=map.Height[plane];
         var (rise,tilt)=paintedEdge || !rings.Active ? default : rings.Surface(map,new(x,y+level,level));
@@ -346,30 +353,12 @@ internal sealed class Reflections
             float contact=rings.Wave(map,new(x+.5f,y+.5f+level,level));
             wash+=Max(0,contact)*(4-waterDistance[plane])/3f;
         }
-        if(tilt!=Vector2.Zero)n=Vector3.Normalize(n+new Vector3(tilt*.64f,0));
-        int dy=(int)Round(swell*(.45f+1.25f*depth)*amplitude+rise+tilt.Y*1.6f);
-        int dx=(int)Round(drift*amplitude+tilt.X*1.7f);
-        int j=plane;
-        int horizontal=Math.Sign(dx);
-        for(int k=0;k<Math.Abs(dx);k++)
-        {
-            int next=j+horizontal;
-            if(next/w!=y || (uint)next>=waterDistance.Length || waterDistance[next]==0 ||
-                map.Height[next]!=level)break;
-            j=next;
-        }
-        int step=Math.Sign(dy)*w;
-        for(int k=0;k<Math.Abs(dy);k++)
-        {
-            int next=j+step;
-            if((uint)next>=waterDistance.Length || waterDistance[next]==0 || map.Height[next]!=map.Height[plane])break;
-            j=next;
-        }
-        // The thin wash can cover the cliff, but it has no direct view
-        // into the river. Reusing a neighboring ray here repeats the
-        // bank's edge and can also paint objects up onto the cliff.
-        int s=paintedEdge?-1:Source(j);
-        var waterTint=Tint(plane)*(1+.32f*ring);
+        // Keep the reflected image registered to its plane. Only the
+        // submerged layer refracts, less than half a source pixel.
+        var bend=Refraction(tilt)*amplitude;
+        n=Vector3.Normalize(n+new Vector3(bend*.75f,0));
+        int s=paintedEdge?-1:Source(plane);
+        var waterTint=Tint(plane)*WakeGain(rise);
         Vector3 color,sun=Vector3.Zero;
         float mix,actorMix=.60f;
         if(s>=0)
@@ -405,7 +394,8 @@ internal sealed class Reflections
             float Channel(int shift)=>(byte)(layer.Water>>shift)/(float)Math.Max(1,(int)(byte)(composed>>shift));
             share=new(Channel(0),Channel(8),Channel(16));
         }
-        return new(paintedEdge?-1:j,waterTint,color,sun,ambient+direct[plane]+torches[plane],
-            mix,actorMix,Max(0,swell)*amplitude+Max(0,ring)*6+wash*4,coverage,share);
+        return new(paintedEdge?-1:plane,waterTint,color,sun,ambient+direct[plane]+torches[plane],
+            mix,actorMix,glint*amplitude+Max(0,ring)*3+wash*4,coverage,share,bend,w,
+            paintedEdge?default:n);
     }
 }

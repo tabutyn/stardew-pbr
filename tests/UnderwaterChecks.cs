@@ -137,6 +137,11 @@ static class UnderwaterChecks
         glow=Vector3.Zero;
         (wave with {Mirror=body[0]}).Apply(null,0,ref gain,ref glow,layer,0);
         check(glow==Vector3.Zero,"a wave cannot copy a neighbouring fish texel into open water");
+        int lip=body.First(i=>!layer.Read(i-1,out var side) || side.Opacity==0);
+        layer.Read(lip,out var inside);
+        var bent=layer.Through(lip-1,w,new(.25f,0));
+        check((bent.Color-inside.Color*.25f).Length()<.001f &&
+            bent.Transmission.X is >0 and <1,"refraction blends fractional fin coverage through the water");
         layer.Render(scene,null,view,0,dark,right,true);
         var other=Samples(false);
         check(body.Length>30 && body.SequenceEqual(Samples(true)) && shade.Length>0 && other.Length>0 &&
@@ -205,6 +210,17 @@ static class UnderwaterChecks
         var front=NormalOrbit(0);
         var side=NormalOrbit(39);
         check(SameNormals(front.Colors),"orbit starts with the same physical fish normals as the native view");
+        foreach(var mode in new[]{DisplayMode.Metalness,DisplayMode.Roughness})
+        {
+            var material=new uint[w*h];
+            var diagnostic=new Survey(w,h,new(0,30),false,material,lens:lens,
+                calibration:Reconstruction.Game,channel:mode);
+            diagnostic.Draw(scene);
+            lights.Render(normalColors,71,60,InspectorLayers.Select(mode),Options.Default,daylight,0);
+            uint value=(uint)ReviewLayers.MaterialColor(FishLayer.Scales,mode).X;
+            check(value is >0 and <128 && body.All(i=>material[i]==normalColors[i] &&
+                (material[i]&255)==value),$"{mode} shows the same polished fish scales in both cameras");
+        }
         water.Fish=Array.Empty<Swimmer>();
         var open=NormalOrbit(39);
         check(!open.Colors.SequenceEqual(side.Colors) && open.Depth.SequenceEqual(side.Depth) &&

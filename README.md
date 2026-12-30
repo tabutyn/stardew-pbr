@@ -6,12 +6,12 @@ Move a lantern over your own farm, watch shadows move behind the buildings and s
 
 This experimental SMAPI mod adds live lighting and depth of field indoors and outdoors in single-player. A small pixel ring follows the surface under the mouse. Try moving up a tree from its roots into its leaves, then through a gap in the branches. The lantern targets a point 18 units along the surface normal. Its light spreads gently across the surrounding area. When you hand-pick fruit, the visible pickup briefly lights its surroundings in the fruit’s color.
 
-The title screen and open game menus use their native sprites for surface normals, metalness, roughness and depth. Move the pointer to aim the menu light and focus the lens. The menus use the same **Q** and **C** controls as the world. **F7** toggles the aperture. The renderer prepares the destination scene during save loading and door transitions so the first revealed world frame already has lighting.
+The title screen and open game menus use their native sprites for surface normals, metalness, roughness and depth. Move the pointer to aim the menu light and focus the lens. In menus, **Q** compares the artwork and **C** cycles through the material channels. The occlusion map appears in world views. **F7** toggles the aperture. The renderer prepares the destination scene during save loading and door transitions so the first revealed world frame already has lighting.
 
 1. Install SMAPI 4.5.2 for Stardew Valley 1.6.15.
 2. Build the mod as described below or unpack the test ZIP. Put the StardewPBR folder in Mods. Check that StardewPBR.dll and manifest.json are directly inside that folder.
 3. Launch through SMAPI and go outdoors on your farm. Allow a moment for surface maps and torch lighting to build. Move the mouse to aim the lantern while you walk and use tools. Held tools cast a shadow from the current swing pose.
-4. Press **Q** to crossfade between **Original** and **Remastered** (lit RGB). Press it again during the transition to reverse the fade. Press **C** to cycle **RGB → Normal → Metal → Roughness → RGB**. From any diagnostic view, **Q** goes to Original and another **Q** returns to RGB. From Original, **C** goes directly to Normal. While these shortcuts are active, use a left click for tools.
+4. Press **Q** to crossfade between **Original** and **Remastered** (lit RGB). Press it again during the transition to reverse the fade. Press **C** to cycle **RGB → Normal → Metal → Roughness → Ambient occlusion → RGB**. From any diagnostic view, **Q** goes to Original and another **Q** returns to RGB. From Original, **C** goes directly to Normal. While these shortcuts are active, use a left click for tools.
 5. Left-drag a roof, sprite or cliff to enter model preview and orbit around that point. Click without dragging to use the selected item. Walk with **WASD**. The camera follows your farmer and keeps your pan, zoom and rotation. Drag sideways to turn, up or down to tilt, or drag a different surface to change the pivot. **Shift+left-drag** or middle-drag pans. Scroll to zoom and use **R** to reset the framing. In orbit, **M** switches between the untextured mesh and RGB. **Q** keeps the camera angle and shows the unlit textures. **Esc** returns to the lit game.
 6. Press **F7** to toggle depth of field. Move the cursor from a nearby tree to the ground behind it. Focus follows the visible surface under the pointer, including the farmer when you point at them. The cursor and interface stay sharp. Depth of field stays on during pickups and menus. While a menu is open, the lantern and focus stay on the last world point so moving between buttons leaves the background steady. It pauses during inspection and when lighting is off.
 7. Press **F8** to switch live lighting off or back on. Outdoors, press **F9** to inspect an interactive regional snapshot. Close it with Escape or F9 to resume playing.
@@ -38,11 +38,10 @@ Select the **3D** tab immediately left of Exit in the game menu. Click a switch 
 | Visible fish | On | Show fish and their underwater shadows in RGB, and inspect moving fish in Normal. |
 | Time of day | Live | **Auto** sweeps from 6 AM to 2 AM and back in 24 seconds, repeating until you click **Stop** or drag the slider. The tick marks noon. Left and Right step ten minutes. Space starts or stops Auto. **Live** or Home restores normal lighting. |
 | Ambient occlusion | 100% | Drag the slider or use Left and Right in 25% steps. 0% removes ambient contact shading. Try 250% for a stronger effect or 600% to inspect edges. Space or Enter on the slider restores 100%. |
-| Show occlusion map | Off | View the amount of ambient light that reaches each visible surface. White means fully open. Dark areas receive less light. This view resets when the game restarts. |
 
 The HUD clock and dial show the time of the outdoor lighting on screen, including during Auto. Live restores the game clock outdoors and shows 9 AM in the clear Object Review yard. Indoor lighting stays local. The preview never changes your save time, schedules, weather or crop growth.
 
-The GPU renderer uses the same occlusion settings in the game and in lit Model Preview. The weight saves immediately. Direct sunlight, the cursor lamp and their cast shadows stay independent of this control. Turning off **3D geometry** disables the time preview, both occlusion controls, **Soft shadows** and **Visible fish** until you restore geometry.
+Press **C** four times from RGB to see the ambient occlusion map in gameplay, Model Preview or F9 with the GPU compositor. White means fully open. Darker areas receive less ambient light. Press **C** again for RGB. The weight saves immediately. Direct sunlight, the cursor lamp and their cast shadows stay independent of this control. Turning off **3D geometry** disables the time preview, the ambient occlusion slider, **Soft shadows** and **Visible fish** until you restore geometry.
 
 Lens and light sampling are fixed. With both 3D geometry and aperture off, the world stays in its original 2D view.
 
@@ -178,7 +177,7 @@ These controls apply to the separate **F9** outdoor inspector.
 | Shift+left-drag or right drag | Pan |
 | Home | Fit the captured region |
 | Q | Switch between Original and Remastered RGB |
-| C | Cycle RGB, Normal, Metal and Roughness |
+| C | Cycle RGB, Normal, Metal, Roughness and Ambient occlusion |
 | 1 / 2 | Lit scene / original artwork |
 | 3 / 4 | Normalized grayscale height / detailed lighting normals including the texture relief |
 | 5 / 6 | Metalness / roughness |
@@ -248,7 +247,7 @@ In outdoor PBR views the sun casts shadows from each model’s triangles. At 6 A
 
 World draws and geometry use private copies of the stock sheets with identified translucent ground marks removed. This covers loose items, craftables, fences, furniture, vegetation and buildings. Original view and menus retain the installed art. Unrecognized textures and opaque painted details are left intact.
 
-The sun uses orthographic depth maps. Each cursor emitter uses six perspective faces packed in a depth atlas. Soft shadows place the emitters on a regular hexadecagon in the horizontal world plane. Each point supplies 1/16 of the total power. Each point has its own visibility, distance, angle and highlight. Partial coverage produces soft shadow edges.
+The sun uses orthographic depth maps. Terrain, buildings and moving models share a 6×6 weighted shadow filter. The filter accounts for the slope of each receiving surface so low sun stays smooth on open ground. Auto samples the nearest in-game minute when a frame is prepared. Each cursor emitter uses six perspective faces packed in a depth atlas. Soft shadows place the emitters on a regular hexadecagon in the horizontal world plane. Each point supplies 1/16 of the total power. Each point has its own visibility, distance, angle and highlight. Partial coverage produces soft shadow edges.
 
 Gameplay, Model Preview and the lit review cameras submit the same world geometry to the GPU compositor. Static and moving sunlight and cursor shadows cache separately. Camera movement alone preserves the maps. The private OpenGL context shares output textures with MonoGame and orders access with GPU fences. It retains vertex and index buffers and batches repeated placements. The fragment shader samples the depth maps and produces the lighting textures directly. The game still draws the original art. The CPU prepares the scene and visible surface attributes. See the [render pipeline audit](RENDERING.md) for measurements, remaining transfers and fallback behavior.
 
@@ -290,7 +289,7 @@ When the farmer moves between the four screen pixels of a lighting texel, the mo
 
 Try the Mountain lake, the Beach pier or the water in front of the first Object Review aisle in the lit view. Move the lamp past a swimming fish. Its shadow moves over the bed, and ripples and reflections pass over the fish. Orbit changes the viewing angle through the water. Original view retains the game artwork.
 
-From RGB, press **C** once to see **Normal**, or press **0** in orbit. The colors on a swimming fish show the surface directions used by the sun and lantern. These follow the body and fins as they bend and turn. The cursor stays on the water surface. Switch back to RGB to inspect the shadow on the bed.
+From RGB, press **C** once to see **Normal**, or press **0** in orbit. The colors on a swimming fish show the surface directions used by the sun and lantern. These follow the body and fins as they bend and turn. Metal and Roughness show the scales, which catch small highlights from the sun and cursor lamp. The cursor stays on the water surface. Switch back to RGB to inspect the shadow on the bed.
 
 PBR reads Stardew’s location and fish data, including fishing areas, local season, conditions, hours and weather. It uses the game’s aquarium art at runtime. Fish swim mostly left and right, keeping their broad side toward the surface. They mirror horizontally at each turn so their fins stay upright. The game camera shows each painted texel at its original scale while the tail flexes. The same triangles project sunlight and lantern shadows onto a submerged floor. Open tidal water uses the existing sand bed. Other open water uses an estimated depth of 14 source pixels in freshwater and 19 in the ocean.
 
@@ -306,7 +305,7 @@ Inspect the diagonals on either side of the stairs north of the Hill-top Farm br
 
 The mod reads the map’s water flags, wave draws and underlying tile colors before the game applies its nighttime tint. Translucent foam can move while the bank stays in place. For snowy shores the mod checks the matching spring tile to distinguish blue snow from water while displaying the winter art. Rain, snowflakes and windblown debris stay out of the terrain capture. Custom palettes can still confuse the automatic shoreline detection. Use the tile properties below for exceptions.
 
-On automatic shores the bank climbs away from the closest water edge, rising four source pixels for every five travelled inland. Water defaults to eight source pixels below ground. The projected terrain, surface normals and cursor use the same slope. Authored height overrides and bridge decks remain separate. For a world point (X, Y, Z) at or above level L, the mirror projects to (X, Y + Z − 2L). The receiver must be visible water on that plane. Map-space waves perturb the sampling point and surface normal. The waves gently distort reflections of the sky and scenery. Water shares the land’s changing daylight and weather. The water overlay pauses during rod use to keep fishing tackle visible.
+On automatic shores the bank climbs away from the closest water edge, rising four source pixels for every five travelled inland. Water defaults to eight source pixels below ground. The projected terrain, surface normals and cursor use the same slope. Authored height overrides and bridge decks remain separate. For a world point (X, Y, Z) at or above level L, the mirror projects to (X, Y + Z − 2L). The receiver must be visible water on that plane. Reflections stay aligned with the water plane. Fine surface normals vary continuously across tiles. Cursor wakes travel through one another and bend the transmitted image of fish and their shadows by less than half a source pixel. Water shares the land’s changing daylight and weather. The water overlay pauses during rod use to keep fishing tackle visible.
 
 Map makers can add the following per-tile properties to Back or Buildings. Buildings takes precedence. One tile is 16 source pixels. Hints only change rendering.
 
