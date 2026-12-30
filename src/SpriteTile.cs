@@ -139,6 +139,44 @@ internal sealed partial class SpriteTile
         if(Front)Contacts=new(this);
     }
 
+    // One shallow displacement per winter Back frame. Zero at every
+    // tile port. Quantised samples let coplanar patches share triangles.
+    static readonly System.Runtime.CompilerServices.ConditionalWeakTable<uint[],Piece> snowSkins=new();
+    internal static Piece? Powder(uint[] ink)
+    {
+        var piece=snowSkins.GetValue(ink,static pixels=>
+        {
+            var samples=new float[17*17];
+            bool raised=false;
+            for(int v=1;v<16;v++)
+            for(int u=1;u<16;u++)
+            {
+                float sum=0;
+                for(int b=v-1;b<=v;b++)
+                for(int a=u-1;a<=u;a++)
+                {
+                    uint c=pixels[16*b+a];
+                    int r=(byte)c,g=(byte)(c>>8),blue=(byte)(c>>16);
+                    if(c>>24>=200 && blue>=180 && blue>=r-8 && g>150)
+                        sum+=GroundRelief.SnowDepth(r,g,blue);
+                }
+                float z=MathF.Round(MathF.Max(0,sum*.25f-.16f)*8)/8;
+                samples[v*17+u]=z;
+                raised|=z>0;
+            }
+            if(!raised)return bare;
+            var cells=new BankCell[256];
+            for(int j=0;j<256;j++)
+            {
+                int i=j+j/16;
+                cells[j]=new(samples[i],samples[i+1],samples[i+18],samples[i+17]);
+            }
+            return Bake(cells,0,16,0,16,retain:true);
+        });
+        return piece==bare?null:piece;
+    }
+    static readonly Piece bare=new(flat,floor);
+
     static readonly ConcurrentDictionary<int,Piece> insideCorners=new();
     internal Piece InsideCorner(int lip)=>insideCorners.GetOrAdd(lip,row=>
     {
@@ -353,11 +391,10 @@ internal sealed partial class SpriteTile
         return Bake(cells,0,16,0,16,retain:true);
     }
 
-    // The end frames narrow to eleven opaque columns at the rim. Keep
-    // the load-bearing edge inside that common outline for the full
-    // course. Otherwise every one-pixel change in alpha generates a fin
-    // as tall as the wall. The outside fringe still owns its paint.
-    static float EndWeight(float inset)=>Math.Clamp((inset-5)*.5f,0,1);
+    // The end caps enter at the two-pixel side rail. Carry that port
+    // down every course. The layer mask clips the opaque fringe without
+    // folding the wall or displacing a tread behind it.
+    static float EndWeight(float inset)=>Math.Clamp((inset-2)*.5f,0,1);
 
     // Native turf-to-stone boundaries, sampled every two columns.
     // Hold the grass horizontal up to the lip and bring the rock back
@@ -373,6 +410,8 @@ internal sealed partial class SpriteTile
     {
         if(v==0 || v==16 || u==0 || u==16)return 0;
         ReadOnlySpan<char> lip=id switch {
+            290=>"011111220",
+            296=>"001222210",
             467=>"023333220",
             468=>"012233320",
             446=>"022323210",

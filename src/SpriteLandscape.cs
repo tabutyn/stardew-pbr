@@ -458,7 +458,9 @@ internal sealed partial class SpriteLandscape
                     !Grade(x+2*dx,y-2,out _))continue;
                 Visit(x,y-1,0);Visit(x+1,y-1,0);
             }
-            const int length=7;
+            // Allow more room behind a long crest to return to level while
+            // keeping the outermost row of the field at its original datum.
+            int length=Math.Clamp(pins.Min(pin=>pin.Y)-1,7,10);
             while(queue.TryDequeue(out int p))
             {
                 int x=p%stride,y=p/stride,d=distance[p];

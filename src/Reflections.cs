@@ -57,7 +57,7 @@ internal sealed class Reflections
                     leaves.Add(i);
                     cut[j]=art[j];
                 }
-                var pad=new LilyPad(x,y,level,cut);
+                var pad=new LilyPad(x,y,level,cut,scene.Frame.World.IceFloes.Contains((x,y)));
                 if(pad.Faces.Length>0)pads.Add(pad);
             }
             Pads=pads.ToArray();

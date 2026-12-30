@@ -235,6 +235,18 @@ internal sealed partial class Terrain
                     break;
                 }
             }
+            // A snow skin is a shared Back-sprite mesh. Never emboss
+            // a bridge seat, inclined approach or superimposed object.
+            SpriteTile.Piece? snow=null;
+            if(whole && !grade && !approach && asset==null && split==null && placement.Transition==null &&
+                source is {Ink:{ } paint,Tile.Kind:ReliefKind.Floor} && surface!=null &&
+                Tile(left,top) is {GroundFinish:GroundRelief.Finish.Snow,Water:false,Deck:false,SurfaceZ:null} &&
+                CoastAt(left,top)==null &&
+                (top+16>=h || Tile(left,top+16).SurfaceZ==null) &&
+                (top==0 || Tile(left,top-16).SurfaceZ==null) &&
+                (left+16>=w || Tile(left+16,top).SurfaceZ==null) &&
+                (left==0 || Tile(left-16,top).SurfaceZ==null))
+                snow=SpriteTile.Powder(paint);
             for(int y=Math.Max(0,top);y<Math.Min(h,top+16);y++)
             for(int x=Math.Max(0,left);x<Math.Min(w,left+16);x++)
             {
@@ -267,6 +279,11 @@ internal sealed partial class Terrain
                         int u=x-left,row=y+area.Y;
                         SetHilltopCell(x,y,new(landing.Z(u,row),landing.Z(u+1,row),
                             landing.Z(u+1,row+1),landing.Z(u,row+1)),false);
+                    }
+                    else if(snow!=null)
+                    {
+                        var c0=snow.Cell(x-left,y-top);
+                        SetHilltopCell(x,y,new(z+c0.A,z+c0.B,z+c0.C,z+c0.D),false);
                     }
                     else if(composite)SetHilltopFlat(x,y,z);
                     else elevation[i]=(short)z;
@@ -361,7 +378,7 @@ internal sealed partial class Terrain
             {
                 instanced[top/16*columns+left/16]=true;
                 var origin=new Vector3(left,top+offset,offset);
-                Instances.Add(new(asset,placement.FittedFace??placement.Transition??asset.Body,origin){Source=source});
+                Instances.Add(new(asset,snow??placement.FittedFace??placement.Transition??asset.Body,origin){Source=source});
                 if(asset.Turn)
                 {
                     Instances.Add(new(asset,placement.West??asset.West!,origin){Source=source});

@@ -40,20 +40,47 @@ internal sealed partial class Terrain
                 Math.Min(steps[bottom+left],steps[bottom+right]));
             return MineLobbyArt.Rise(near,.88f);
         }
-        // Use the stone ink to lift lit boulder faces and recess dark
-        // cracks. Filter at shared vertices, including across tile joins.
-        // The two sweeps bound the slope so neither the side view nor
-        // the projected contact can fold behind the next row.
+        StoneSurface(frame,Corner);
+    }
+
+    // Displace shared vertices along the original camera rays. A broad lobe
+    // follows each painted boulder and the finer band lifts its smaller facets.
+    // Neither floor material nor a lantern's white core shapes the rock.
+    void StoneSurface(Frame frame,Func<int,int,float> heightAt)
+    {
+        var paint=minePaint!;
+        var ink=frame.Underlay;
+        var relief=new CliffReliefField(w,h,(x,y)=>{
+            int i=y*w+x;
+            if(paint[i]!=MineLobbyArt.Rock)return (0u,false);
+            uint c=ink?[i]??0;
+            if(c==0)c=0xff000000u | (uint)frame.Rgb[3*i] | (uint)frame.Rgb[3*i+1]<<8 | (uint)frame.Rgb[3*i+2]<<16;
+            return ((c&255)>215 && (c>>8&255)>150?0u:c,false);
+        },new());
+        // Average foundation noise across adjacent stones before adding
+        // relief. Only the substrate is filtered. Keep actual cutouts open.
         int stride=w+1;
-        var z=new float[stride*(h+1)];
-        bool painted=frame.Rgb.Length==paint.Length*3;
+        var bed=new float[stride*(h+1)];
+        for(int y=0;y<=h;y++)
+        for(int x=0;x<=w;x++)bed[y*stride+x]=heightAt(x,y);
+        var z=new float[bed.Length];
         for(int y=0;y<=h;y++)
         for(int x=0;x<=w;x++)
         {
             int j=y*stride+x;
-            float baseZ=Corner(x,y);
-            z[j]=baseZ;
-            if(!painted || baseZ<=0 || baseZ>=44)continue;
+            float baseZ=bed[j];
+            if(baseZ<=0)continue;
+            float sum=0,weights=0;
+            for(int u=Math.Max(x-5,0);u<=Math.Min(w,x+5);u++)
+            {
+                float sample=bed[y*stride+u];
+                if(sample<=0)continue;
+                float weight=6-Math.Abs(x-u);
+                sum+=sample*weight;
+                weights+=weight;
+            }
+            float foundation=baseZ+(sum/weights-baseZ)*Math.Min(1,baseZ/5);
+            float rock=.80f*relief.RoundedDepth(x,y)+.35f*relief.Depth(x,y);
             int samples=0,tone=0;
             for(int v=Math.Max(0,y-1);v<=Math.Min(y,h-1);v++)
             for(int u=Math.Max(0,x-1);u<=Math.Min(x,w-1);u++)
@@ -63,10 +90,12 @@ internal sealed partial class Terrain
                 tone+=frame.Rgb[3*i]+2*frame.Rgb[3*i+1]+frame.Rgb[3*i+2];
                 samples++;
             }
-            if(samples==0)continue;
-            float luma=tone/(1020f*samples);
-            z[j]+=Math.Min(2.8f,Math.Min(baseZ,44-baseZ))*Math.Min(1,luma*1.8f);
+            // Keep the fine lit facets inside the broader rounded form.
+            float luma=tone/(1020f*Math.Max(1,samples));
+            float lift=luma>.87f?0:Math.Min(1,luma*1.8f);
+            z[j]=foundation+Math.Clamp(rock+lift,-1.7f,3.2f)*Math.Clamp(Math.Min(baseZ,44-baseZ)/4,0,1);
         }
+        // Bound both directions after composing the two relief scales.
         for(int j=stride;j<z.Length;j++)z[j]=Math.Min(z[j],z[j-stride]+.98f);
         for(int j=z.Length-stride-1;j>=0;j--)z[j]=Math.Min(z[j],z[j+stride]+.98f);
         for(int y=0;y<h;y++)

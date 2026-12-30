@@ -303,6 +303,7 @@ internal sealed unsafe partial class ShadowDevice
         number(U("fixedCount"),data.Fixtures.Count);
         number(U("aoPercent"),data.Settings.Occlusion);
         number(U("indirectPercent"),data.Settings.IndirectPercent);
+        number(U("underground"),data.Sky.Underground?1:0);
         number(U("inspectAO"),data.InspectOcclusion?1:0);
         number(U("airMode"),(int)Air);
         number(U("airScope"),(int)AirScope);

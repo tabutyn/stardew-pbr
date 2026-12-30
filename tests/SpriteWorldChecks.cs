@@ -157,9 +157,9 @@ internal static class SpriteWorldChecks
             check(End(0)==End(16) && middle>End(0)+1 && model.Max.Z==rise,
                 $"rock {id} casts a shaped crest with flat sockets from its indexed vertices");
         }
-        check(SpriteTile.Get(new(Rock,494)).Model.Vertices.Where(v=>v.X>=11).All(v=>v.Z==0) &&
-            SpriteTile.Get(new(Rock,491)).Model.Vertices.Where(v=>v.X<=5).All(v=>v.Z==0),
-            "exposed rock ends meet the floor inside the sprite fringe on both sides");
+        check(SpriteTile.Get(new(Rock,494)).Model.Vertices.Where(v=>v.X>=14).All(v=>v.Z==0) &&
+            SpriteTile.Get(new(Rock,491)).Model.Vertices.Where(v=>v.X<=2).All(v=>v.Z==0),
+            "exposed rock ends meet the floor at the two transparent rail columns on both sides");
         RigidTerraces(check);
         Returns(check);
         WholeLibrary(check);
@@ -933,6 +933,9 @@ internal static class SpriteWorldChecks
         {
             var upper=Tile(side<0?444:441);
             var lower=Tile(side<0?469:466);
+            check(upper.Cell(side<0?11:4,5).Center>SpriteTile.Rise*.94f &&
+                upper.Cell(side<0?15:0,5).Center==0,
+                $"cap {upper.Key.Id} carries the painted upper corner and keeps its outside margin open");
             check(Enumerable.Range(0,16).All(u=>upper.Cell(u,15).D==lower.Cell(u,0).A &&
                 upper.Cell(u,15).C==lower.Cell(u,0).B),
                 $"the open cap {upper.Key.Id} follows the cut of the full stone below");

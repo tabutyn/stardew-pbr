@@ -6,6 +6,23 @@ internal static class DungeonChecks
 {
     internal static void Run(Action<bool,string> check)
     {
+        var caveSky=Sky.Cave(900);
+        check(caveSky.Underground && caveSky.Ambient==Sky.Interior.Ambient*.20f &&
+            caveSky.Beam==Vector3.Zero && caveSky.WindowBeam==Vector3.Zero && !Sky.Interior.Underground,
+            "cave base is one fifth of a room and admits no direct sunlight");
+        check(InteriorLight.CaveExposure(.22f)==1 && InteriorLight.CaveExposure(.72f) is >.21f and <.23f,
+            "ice floors retain highlight headroom without dimming dark ore rooms");
+        const string room="UndergroundMine31";
+        check(InteriorLight.CavePin(room,room,room+"_MapLight_6_4_Glow",true,false)==InteriorLightKind.CaveGlow &&
+            InteriorLight.CavePin(room,room,"Mines_31_4_2_4",false,false)==InteriorLightKind.Ladder &&
+            InteriorLight.CavePin(room,room,"Mines_31_4_2_5",false,false)==null &&
+            InteriorLight.CavePin(room,"Mine","Mines_31_4_2_4",false,false)==null &&
+            InteriorLight.CavePin(room,room,"Mines_31_4_2_4",false,true)==null,
+            "one light per mine socket, omitting duplicate glow stamps, players and other floors");
+        var fixture=new Emitter(Vector3.One,Vector3.One,149);
+        check(InteriorLight.Modulate(fixture,Vector3.Zero,1,1,true)?.Reach==149 &&
+            InteriorLight.Modulate(fixture,Vector3.Zero,1,1)?.Reach==114,
+            "cave fixture falloff extends beyond the house lamp radius without changing houses");
         check(new[]{"mine","mine_dark","mine_frost","mine_lava","mine_lava_dark","mine_desert","mine_desert_dark"}
                 .All(name=>DungeonArt.Sheet("Maps\\Mines\\"+name)) &&
               !DungeonArt.Sheet("Mods/Custom/mine_frost") && !DungeonArt.Sheet("Maps/Mines/mine_extra"),

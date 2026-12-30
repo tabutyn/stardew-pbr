@@ -235,7 +235,7 @@ internal sealed unsafe partial class ShadowDevice
     void RefreshChart(GpuFrame data,int limit)
     {
         var scene=data.World!;
-        bool ceiling=scene.Frame.Indoors &&
+        bool ceiling=scene.Frame.Indoors && !data.Sky.Underground &&
             (!data.Sky.WindowStudy || data.Settings.StudyCeiling);
         bool reset=roomReturn!=ceiling || chartScene==null || !chartScene.TryGetTarget(out var previous) || previous!=scene ||
             data.Shadows!=lastShadows ||

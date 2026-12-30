@@ -1,6 +1,6 @@
 namespace StardewPBR;
 
-internal enum GroundAccent : byte { None, Flower, Pebble, Bush, Driftwood }
+internal enum GroundAccent : byte { None, Flower, Pebble, Bush, Driftwood, Snow }
 
 // The outdoor sheet encodes one tree across several map tiles. Recover the
 // origin from the cell in the sheet, even for a tree clipped by the map.

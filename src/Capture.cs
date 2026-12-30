@@ -1980,6 +1980,9 @@ internal sealed partial class Capture
                         treeAlpha[tex]=alpha=Array.ConvertAll(tex.Art,c=>c.A);
                     var art=tex.Art;
                     shape=group.Make(h,0,alpha,tex.Width,art!=null?i=>art[i].PackedValue:null);
+                    if(shape.Accent==GroundAccent.Flower && tile is 257 or 307 &&
+                        Terrain.MapAsset(tex.Name).Equals("winter_outdoorsTileSheet",StringComparison.OrdinalIgnoreCase))
+                        shape.Accent=GroundAccent.Snow;
                 }
                 forest.Add(group,shape);
                 if(shorePalm.HasValue)

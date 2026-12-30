@@ -399,6 +399,10 @@ static class UnderwaterChecks
             pond.Receiver(gap) && pond.Bed.Height(leaf)==pond.Bed.Height(gap) && pond.Bed.Height(leaf)<-4 &&
             pond.Levels.Length==1 && pond.Levels[0]==-4 && ReviewRiver.WaterLevel==-4,
             "native lily pad and flower frames float on the raised Farm water with a continuous bed under the cutout");
+        var ice=new LilyPad(48,48,-4,ink,true);
+        check(ice.Faces.Length==144 && ice.Points.All(p=>p.Z==-3) &&
+            ice.Points.Zip(pond.Pads.Single().Points).All(pair=>pair.First.Y-pair.First.Z==pair.Second.Y-pair.Second.Z),
+            "floating winter snow has its own shadow plane and keeps the leaves' cutout independent from the bottom");
         var caster=Survey.Prepare(scene).Ground.Where(q=>!q.Liquid && q.A.Z==-4 && q.N==Vector3.UnitZ);
         check(caster.Count()==72 && caster.All(q=>pond.PadAt((int)q.A.X+(int)(q.A.Y-q.A.Z)*w)),
             "only opaque leaf triangles enter the world shadow mesh, leaving the animated wash open");

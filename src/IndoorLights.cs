@@ -5,7 +5,7 @@ namespace StardewPBR;
 // An authored footprint can belong to a glowing object, a fire animation
 // or simply a pool of light on the floor. The game owns their presence.
 // Keep this separate from placed furniture, windows and held lights.
-internal enum InteriorLightKind { Map, Fireplace, SoloFire, Cauldron }
+internal enum InteriorLightKind { Map, Fireplace, SoloFire, Cauldron, CaveGlow, Ladder }
 internal readonly record struct InteriorLight(InteriorLightKind Role,Vector2 Pixel)
 {
     internal static InteriorLightKind? Identify(string room,string? location,string id,bool map,bool attached)
@@ -22,6 +22,68 @@ internal readonly record struct InteriorLight(InteriorLightKind Role,Vector2 Pix
             if(id is "WizardHouse_2" or "WizardHouse_3" or "WizardHouse_4")return InteriorLightKind.Cauldron;
         }
         return null;
+    }
+
+    // The mine paints a glow at the real lamp and additional overlapping
+    // pools of darkness relief. The latter are not physical emitters.
+    internal static InteriorLightKind? CavePin(string room,string? location,string id,bool window,bool attached)
+    {
+        if(attached || string.IsNullOrEmpty(id) || string.IsNullOrEmpty(room) ||
+           !string.IsNullOrEmpty(location) && location!=room)return null;
+        if(window && id.StartsWith(room,StringComparison.Ordinal) &&
+           id.AsSpan(room.Length).StartsWith("_MapLight_",StringComparison.Ordinal) &&
+           id.EndsWith("_Glow",StringComparison.Ordinal))return InteriorLightKind.CaveGlow;
+        // Each ladder has a four-point gradient. Its last point is the landing.
+        if(room.StartsWith("UndergroundMine",StringComparison.Ordinal) && location==room &&
+           id.StartsWith("Mines_",StringComparison.Ordinal) && id.EndsWith("_4",StringComparison.Ordinal))
+            return InteriorLightKind.Ladder;
+        return null;
+    }
+
+    // Meter only the baked floor close to a socket. Ice scatters far
+    // more light than basalt. Ignore actors, unpainted void and walls.
+    internal static float CaveExposure(float luma)=>1-.78f*Math.Clamp((luma-.34f)/.35f,0,1);
+
+    static float FloorExposure(Scene scene,int x,int y)
+    {
+        int samples=0,sum=0;
+        var rgb=scene.Frame.Rgb;
+        for(int v=Math.Max(0,y);v<Math.Min(scene.H,y+80);v+=4)
+        for(int u=Math.Max(0,x-36);u<Math.Min(scene.W,x+36);u+=4)
+        {
+            int i=v*scene.W+u;
+            if(!scene.Ground[i] || scene.SurfaceNormal[i].Z<.75f)continue;
+            int tone=rgb[i*3]+2*rgb[i*3+1]+rgb[i*3+2];
+            if(tone<=20)continue;
+            sum+=tone;samples++;
+        }
+        return samples>=6?CaveExposure(sum/(1020f*samples)):1;
+    }
+
+    internal Emitter? CaveLamp(Scene scene,LampFace? face)
+    {
+        if(Role==InteriorLightKind.Map && face==null)
+        {
+            // A few pools have no visible lamp, e.g. the open shaft.
+            // Use a faint cool fill there, leaving the sconces dominant.
+            if(Fit(scene) is not { } pool)return null;
+            return pool with { Color=new(.24f,.34f,.50f),Reach=88 };
+        }
+        if(Role is not (InteriorLightKind.CaveGlow or InteriorLightKind.Ladder or InteriorLightKind.Map))
+            return Fit(scene,face);
+        if(!float.IsFinite(Pixel.X) || !float.IsFinite(Pixel.Y) ||
+           Pixel.X<0 || Pixel.Y<0 || Pixel.X>=scene.W || Pixel.Y>=scene.H || scene.Frame.TerrainOnly)return null;
+        int i=(int)Pixel.Y*scene.W+(int)Pixel.X;
+        float gain=FloorExposure(scene,(int)Pixel.X,(int)Pixel.Y);
+        if(Role==InteriorLightKind.Ladder)
+            return new(new(Pixel.X,Pixel.Y+21,29),new Vector3(1.8f,2.45f,3.75f)*gain,136,ReplacedLive:true);
+        var source=face?.Sample(scene);
+        if(Role==InteriorLightKind.Map && source==null)return null;
+        // Stand clear of the wall along the camera ray. Preserve the
+        // luminous pixel while keeping the light outside its own mesh.
+        var p=source?.Point??ArtCamera.Surface(Pixel.X,Pixel.Y,Math.Max(14,scene.Terrain?.Height(i)??0)+4);
+        p+=new Vector3(0,9,9);
+        return new(p,new Vector3(4.75f,3.23f,1.84f)*gain,156,ReplacedLive:true);
     }
 
     internal Emitter? Fit(Scene scene,LampFace? face=null)
@@ -52,12 +114,12 @@ internal readonly record struct InteriorLight(InteriorLightKind Role,Vector2 Pix
     }
 
     // Stardew's subtractive darkness mask uses black for a white lamp.
-    internal static Emitter? Modulate(Emitter? bulb,Vector3 mask,float alpha,float radius)
+    internal static Emitter? Modulate(Emitter? bulb,Vector3 mask,float alpha,float radius,bool cave=false)
     {
         if(bulb is not { } e || !(alpha>0 && radius>0) || !float.IsFinite(radius))return null;
         var power=(Vector3.One-mask)*alpha;
         if(power.LengthSquared()<.00001f)return null;
-        return e with {Color=e.Color*power,Reach=Math.Clamp(e.Reach*MathF.Sqrt(radius),24,114)};
+        return e with {Color=e.Color*power,Reach=Math.Clamp(e.Reach*MathF.Sqrt(radius),24,cave?166:114)};
     }
 }
 

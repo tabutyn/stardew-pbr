@@ -46,7 +46,8 @@ internal sealed partial class Terrain
 
     void FitQuarryRim(Frame f,bool eastGorge)
     {
-        const int first=100*16,last=109*16,low=WalkLevels.Rise,upper=3*WalkLevels.Rise;
+        const int first=100*16,last=109*16;
+        int low=tiles.Any(t=>t.LakeGorge)?0:WalkLevels.Rise,upper=low+2*WalkLevels.Rise;
         var area=f.Area;
         var art=f.Profiles;
         RockCourse Edge(int x)
