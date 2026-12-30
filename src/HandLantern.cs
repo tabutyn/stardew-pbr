@@ -14,8 +14,9 @@ internal static class HandLantern
     const string Icon="Mods/BallRoller.StardewPBR/HandLantern";
     internal static bool Held=>Context.IsWorldReady && Game1.player.TemporaryItem==null &&
         LanternMotion.Equipped(Game1.player.CurrentItem?.QualifiedItemId);
-    internal static bool Active=>Held && (RenderSettings.Current.StudyLamp ||
-        !ReviewYard.Study(Game1.currentLocation,out _));
+    // Sample on the game thread. Render workers receive this frame's gain.
+    internal static float CursorGain=>LanternMotion.Gain(Held,
+        !RenderSettings.Current.StudyLamp && ReviewYard.Study(Game1.currentLocation,out _));
     static bool HasOne=>Game1.player.Items.Any(item=>LanternMotion.Equipped(item?.QualifiedItemId));
     internal static string Status=>Held?"Held":HasOne?"In pack":"Get one";
 
@@ -47,7 +48,7 @@ internal static class HandLantern
                 e.Edit(asset=>asset.AsDictionary<string,ObjectData>().Data[LanternMotion.ItemId]=new()
                 {
                     Name="Hand Lantern",DisplayName="Hand Lantern",
-                    Description="Select on your hotbar to shine a warm light where you point. Switch slots to put it away.",
+                    Description="Select on your hotbar to shine a warm light where you point. Switch slots to return to the dim cursor light.",
                     Type="Basic",Category=StardewValley.Object.CraftingCategory,
                     Texture=Icon,SpriteIndex=0,Price=0,Edibility=-300,
                     ContextTags=new(){"not_placeable"},CanBeGivenAsGift=false,

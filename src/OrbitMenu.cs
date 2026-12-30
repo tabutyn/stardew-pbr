@@ -61,6 +61,7 @@ internal sealed partial class OrbitMenu : IClickableMenu,IDisposable
     float returnTime;
     internal bool ReturningToPbr=>returning || Closed;
     double lastPulse;
+    int lastGameMinute=-1;
     internal int? HudMinutes {get;private set;}
     internal bool ShowingPreview=>ElevationReview || visible!=null;
 
@@ -71,7 +72,7 @@ internal sealed partial class OrbitMenu : IClickableMenu,IDisposable
         Action<V3>? reviewApprove=null)
     {
         lighting=new OrbitLight(scene,LocalSky.Read(Game1.currentLocation),
-            lantern??scene.Pick(view.LampX,view.LampY,actors).Light,actors,RenderSettings.Current.Lighting with {CursorLight=HandLantern.Active});
+            lantern??scene.Pick(view.LampX,view.LampY,actors).Light,actors,RenderSettings.Current.Lighting with {CursorGain=HandLantern.CursorGain});
         lightScene=this.scene=scene;this.actors=actors;this.mesh=mesh;this.log=log;this.notes=notes;
         this.reviewNote=reviewNote;
         this.reviewNotePosition=reviewNotePosition;
@@ -178,7 +179,7 @@ internal sealed partial class OrbitMenu : IClickableMenu,IDisposable
         var cursor=Pixel(x,y);
         orbitLamp.Pointer((int)MathF.Floor(cursor.X),(int)MathF.Floor(cursor.Y),
             !disposed && !returning && !Editing && Context.IsPlayerFree && Game1.game1.IsActive &&
-            !ElevationReview && current==target && target.Channel==DisplayMode.Lit && HandLantern.Active &&
+            !ElevationReview && current==target && target.Channel==DisplayMode.Lit && HandLantern.CursorGain>0 &&
             drag==null && pan==null && press==null && !shiftPan &&
             Mouse.GetState().MiddleButton!=ButtonState.Pressed);
         if(ElevationReview && !disposed && !returning)
@@ -445,14 +446,19 @@ internal sealed partial class OrbitMenu : IClickableMenu,IDisposable
             dirty=true;
         }
         Sky? daylight=null;
+        // A null preview stays null throughout a live day. Sample the
+        // advancing clock too, without redrawing an idle, paused orbit.
+        var preview=LocalSky.PreviewTime;
+        int minute=(int)LocalSky.GameMinutes;
         if(!target.Elevation && target.Channel==DisplayMode.Lit &&
-            lighting.PreviewMinutes!=LocalSky.PreviewTime)
+            (lighting.PreviewMinutes!=preview || preview==null && minute!=lastGameMinute))
         {
+            lastGameMinute=minute;
             daylight=LocalSky.Read(Game1.currentLocation);
             dirty=true;
         }
         ringsVisible=rings.Active;
-        var options=RenderSettings.Current.Lighting with {CursorLight=HandLantern.Active};
+        var options=RenderSettings.Current.Lighting with {CursorGain=HandLantern.CursorGain};
         dirty|=lighting.Settings!=options;
         V3? nextLamp=null;
         if(!DeveloperPanel.HoldsPointer && visible!=null && current==target && !returning && !Editing &&
@@ -513,7 +519,7 @@ internal sealed partial class OrbitMenu : IClickableMenu,IDisposable
         {
             comparison.Draw(b,screen,new Vector2(inset.X,inset.Y)*Scale,Scale);
             DrawNotes(b);
-            if(!Editing && !DeveloperPanel.HoldsPointer && !OriginalPreview && !HandLantern.Active)
+            if(!Editing && !DeveloperPanel.HoldsPointer && !OriginalPreview && HandLantern.CursorGain<1)
             {
                 var mouse=new Vector2(Game1.getMouseX(true),Game1.getMouseY(true));
                 var p=Pixel((int)mouse.X,(int)mouse.Y);

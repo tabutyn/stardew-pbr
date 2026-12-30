@@ -58,7 +58,8 @@ vec3 cube(vec3 v,float slot,vec3 grid,vec3 plane) {
 uniform sampler2D sentLight, receivers, sunA, sunB, areaA, areaB, fixtures, visibilityMap;
 uniform mat4 sunlightA, sunlightB;
 uniform vec3 stepXA, stepYA, stepXB, stepYB;
-uniform vec3 bias, eye, ambient, beam, sunDir, center, dims, patchOffset;
+uniform vec3 bias, eye, ambient, beam, sunDir, dims, patchOffset;
+uniform vec4 center; // cursor position and linear light gain
 uniform vec4 rect, params, localGrid, sunSize;
 uniform vec3 lights[16];
 "+Lookup+Gather+WindowLight.Shader+@"
@@ -253,7 +254,7 @@ void main() {
         ADD=vec4(result,1.);
         return;
     }
-    vec3 delta=(center-point)*units;
+    vec3 delta=(center.xyz-point)*units;
     vec3 diffuse=vec3(0.0),extra=vec3(0.0);
     if(count>0 && dot(delta,delta)<params.z*params.z && (actor || face.z<.999 || point.z<center.z)) {
         for(int i=0;i<count;i++) {
@@ -277,7 +278,7 @@ void main() {
                 float halo=max(0.0,1.0-dot(screen,screen)/92.0)*max(0.0,1.0-abs(d-18.0)/12.0);
                 shineAmount+=18.0*halo*halo;
             }
-            vec3 tint=vec3(1.0,.74,.43)/float(count);
+            vec3 tint=vec3(1.0,.74,.43)*(center.w/float(count));
             diffuse+=tint*dull*energy;
             extra+=tint*shineAmount;
         }

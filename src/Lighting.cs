@@ -49,8 +49,9 @@ internal static class InspectorLayers
 }
 
 internal readonly record struct Options(bool Torches, bool Shadows, bool Normals, bool Bounce,
-    float Daylight, float Radius, float Metal, float Roughness, bool CursorLight=true)
+    float Daylight, float Radius, float Metal, float Roughness, float CursorGain=1)
 {
+    internal bool CursorLight=>CursorGain>0;
     public static Options Default => new(true,true,true,true,.22f,5,1,0);
 }
 
@@ -219,7 +220,7 @@ internal sealed partial class Lighting
         float altitude=lightPosition.Z;
         float lampX=lightPosition.X-.5f,groundY=lightPosition.Y-.5f;
         int radius=torch?TorchReach:133;
-        var tint=emitterTint??(torch?new Vector3(1,.57f,.24f):new Vector3(1,.74f,.43f));
+        var tint=emitterTint??(torch?new Vector3(1,.57f,.24f):new Vector3(1,.74f,.43f)*o.CursorGain);
         // Bound the work by the projected light sphere. Even an elevated
         // source can light the ground or a neighbouring roof.
         int midX=(int)Round(lampX);
@@ -437,11 +438,11 @@ internal sealed partial class Lighting
         // A stationary cursor may switch between a passing sprite and
         // the surface behind it. Only reuse the exact same 3D emitter.
         window.Fixed=map.World.Fixed(window.Sky.GetValueOrDefault(),window.Lantern);
-        var lamp=(x,y,window.Source);
+        var lamp=(x,y,window.Source,region.CursorGain);
         if(!region.CursorLight)ClearLamp();
         else if(previous==null || lamp!=lastLamp)
         {
-            PrepareLamp(x,y,window.Source,o,window.Fixed);
+            PrepareLamp(x,y,window.Source,o with {CursorGain=region.CursorGain},window.Fixed);
             lastLamp=lamp;
         }
         PrepareSurfaces(window,region,o);
@@ -517,7 +518,7 @@ internal sealed partial class Lighting
         }
     }
 
-    (int X,int Y,Vector3 Origin) lastLamp;
+    (int X,int Y,Vector3 Origin,float Gain) lastLamp;
     void ClearLamp()
     {
         if(previous is { } prior)
@@ -650,7 +651,7 @@ internal sealed partial class Lighting
     void PrepareMirrors(LightWindow window,Cutout[] current,bool shadowsEnabled=true,bool detail=true)
     {
         if(window.Water.Count==0)return;
-        submerged.Render(map,window.View,new(0,1,1),window.WaveSeconds,window.Sky??Sky.Interior,window.Lantern,shadowsEnabled,detail);
+        submerged.Render(map,window.View,new(0,1,1),window.WaveSeconds,window.Sky??Sky.Interior,window.Lantern,shadowsEnabled,detail,window.View.CursorGain);
         if(window.Fishing)return;
         if(!ReferenceEquals(current,mirroredPose))
         {
@@ -811,7 +812,7 @@ internal sealed partial class Lighting
                 {
                     float fall=1-d2/(133*133);
                     float nl=Max(0,Vector3.Dot(normal,physicalRay)/Sqrt(Max(.001f,d2)));
-                    float energy=LanternEnergy(d2,fall);
+                    float energy=region.CursorGain*LanternEnergy(d2,fall);
                     float light=(.14f+.92f*nl)*energy;
                     if(light>0 && !shadows.Lamp(point))
                     {
@@ -916,7 +917,7 @@ internal sealed partial class Lighting
             if(pulse.Length!=0)SetPower(ModelLights.PortalPower(seconds));
             Array.Clear(direct);Array.Clear(reflected);Array.Clear(shade);
             Illuminate(px,py,false,o,direct,reflected,shade,maps:fixedMaps);
-            submerged.Render(map,null,new(0,1,1),seconds,outdoor??Sky.Interior,map.Pick(px,py).Light,o.Shadows,o.Normals);
+            submerged.Render(map,null,new(0,1,1),seconds,outdoor??Sky.Interior,map.Pick(px,py).Light,o.Shadows,o.Normals,o.CursorGain);
         }
         var rgb=map.Frame.Rgb;
         Vector3 ambient=Vector3.Lerp(new(.105f,.18f,.39f),Vector3.One,o.Daylight);
@@ -976,7 +977,10 @@ internal sealed partial class Lighting
     }
 }
 
-internal readonly record struct View(int X,int Y,int Width,int Height,int LampX,int LampY,DisplayMode Mode=DisplayMode.Lit,bool CursorLight=true);
+internal readonly record struct View(int X,int Y,int Width,int Height,int LampX,int LampY,DisplayMode Mode=DisplayMode.Lit,float CursorGain=1)
+{
+    internal bool CursorLight=>CursorGain>0;
+}
 
 internal enum LightUpdate { None, Ripples, Full }
 

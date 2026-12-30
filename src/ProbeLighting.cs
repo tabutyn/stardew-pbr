@@ -134,6 +134,7 @@ internal sealed unsafe partial class ShadowDevice
     Vector3? lastLamp;
     Vector3 lastBeam,lastDir,lastFill;
     bool softLamp;
+    float lastCursorGain;
     long lampUpdate;
     float lastExposure;
 
@@ -170,7 +171,7 @@ internal sealed unsafe partial class ShadowDevice
         // Limit cursor changes to the two footprints plus the ray halo.
         // Fast direct lighting stays pixel accurate even within a probe cell.
         bool soft=data.Settings.Samples>1;
-        if(lastLamp is { } previous && soft==softLamp)
+        if(lastLamp is { } previous && soft==softLamp && data.CursorGain==lastCursorGain)
         {
             float travel=data.Scale.Physical(previous-data.Source).LengthSquared();
             if(travel<.01f)return;
@@ -185,7 +186,7 @@ internal sealed unsafe partial class ShadowDevice
         lampUpdate=frame;
         if(lastLamp is { } old)Dirty(new(old,default,134),data.Scale);
         Dirty(new(data.Source,default,134),data.Scale);
-        lastLamp=data.Source;softLamp=soft;
+        lastLamp=data.Source;softLamp=soft;lastCursorGain=data.CursorGain;
     }
 
     void Queue((int X,int Y) key)
@@ -211,7 +212,7 @@ internal sealed unsafe partial class ShadowDevice
             triple(P(LampTaps[i]),point.X,point.Y,point.Z);
         }
         triple(P("lampGrid"),4,count,lampLand.Positions.Length>0?FaceSize:0);
-        triple(P("sourceFlags"),sun?.Bias??-1,count,1-.51f*data.Sky.OutdoorExposure);
+        triple(P("sourceFlags"),sun?.Bias??-1,count,data.CursorGain*(1-.51f*data.Sky.OutdoorExposure));
     }
     static readonly string[] LampTaps={"lampPoints[0]","lampPoints[1]","lampPoints[2]","lampPoints[3]"};
 

@@ -29,7 +29,10 @@ internal static class LanternMotionChecks
         check(!LanternMotion.Equipped(null) && !LanternMotion.Equipped("(O)93") &&
             !LanternMotion.Equipped("(BC)BallRoller.StardewPBR_HandLantern") &&
             LanternMotion.Equipped("(O)BallRoller.StardewPBR_HandLantern"),
-            "only the selected Hand Lantern enables the cursor emitter, never a plain torch or empty slot");
+            "only the selected Hand Lantern enables the full cursor emitter");
+        check(LanternMotion.Gain(false,false)==.25f && LanternMotion.Gain(true,false)==1 &&
+            LanternMotion.Gain(false,true)==0 && LanternMotion.Gain(true,true)==0,
+            "the surface ring keeps quarter power, the item restores full power and the study can mute both");
         const int width=128,height=96;
         var frame=new Frame(width,height,new byte[3*width*height],new int[width*height],
             new[]{new Sprite(Kind.Ground,0,0,width,height),new Sprite(Kind.Box,48,26,24,38)},
@@ -97,18 +100,27 @@ internal static class LanternMotionChecks
             "a starfruit lights the same ground yellow while the rest of the scene is stationary");
         lighting.ComposeLive(window,idle);
         check(window.Emit.SequenceEqual(stock),"the last fruit highlight clears as soon as the item sprite leaves");
-        var unlit=window.View with {CursorLight=false};
+        var fullPool=window.Lamp.ToArray();
+        var fullShine=window.LampSpecular.ToArray();
+        window.View=window.View with {CursorGain=LanternMotion.PointerGain};
+        lighting.PrepareSoftware(window);
+        lighting.ComposeLive(window,idle);
+        check(fullPool.Any(p=>p>0) && fullShine.Any(p=>p>0) &&
+            window.Lamp.SequenceEqual(fullPool.Select(p=>p*.25f)) &&
+            window.LampSpecular.SequenceEqual(fullShine.Select(p=>p*.25f)),
+            "stowing at the same position quarters the cached software pool and glints");
+        var unlit=window.View with {CursorGain=0};
         check(window.Next(shifted,unlit,0,false,idle)==LightUpdate.Full,
-            "putting away a held lantern invalidates the field without pointer motion");
+            "muting the cursor invalidates the field without pointer motion");
         window.View=unlit;
         lighting.PrepareSoftware(window);
         lighting.ComposeLive(window,idle);
         check(window.Lantern==null && window.Fixed.Lantern==null && window.Lamp.All(v=>v==0) &&
             window.LampSpecular.All(v=>v==0) && !stock.SequenceEqual(window.Emit),
-            "stowing clears the cached diffuse, specular and shadow fields even with the old target present");
+            "muting clears the cached diffuse, specular and shadow fields even with the old target present");
         check(window.Next(shifted,unlit with {LampX=5,LampY=9},0,false,idle)==LightUpdate.None,
-            "a bare pointer moves on the surface without invalidating software illumination");
-        window.View=unlit with {CursorLight=true};
+            "a muted pointer moves on the surface without invalidating software illumination");
+        window.View=unlit with {CursorGain=1};
         lighting.PrepareSoftware(window);
         lighting.ComposeLive(window,idle);
         check(window.Emit.SequenceEqual(stock) && window.Lamp.Any(v=>v>0),
@@ -126,13 +138,17 @@ internal static class LanternMotionChecks
         orbit.Depth[25*12+12]=float.NegativeInfinity;
         check(!orbit.CursorStamp(12,12,contour) && !orbit.CursorStamp(-1,0,contour),
             "orbit leaves the native pointer in empty space");
-        var darkOptions=Options.Default with {CursorLight=false};
+        var darkOptions=Options.Default with {CursorGain=0};
         var surveyDark=new OrbitLight(scene,Sky.Interior,start,idle,darkOptions);
         var surveyLit=new OrbitLight(scene,Sky.Interior,start,idle,Options.Default);
         var site=new Vector3(start.X,start.Y,0);
         check(surveyDark.Exposure(site,Vector3.UnitZ,0).X<surveyLit.Exposure(site,Vector3.UnitZ,0).X &&
             surveyDark.HandleGlint(site,Vector3.UnitZ,Vector3.UnitZ,0)==Vector3.Zero,
-            "orbit also removes the mouse pool and glint when the lantern is stowed");
+            "muting in orbit removes the mouse pool and glint");
+        var surveyDim=new OrbitLight(scene,Sky.Interior,start,idle,Options.Default with {CursorGain=LanternMotion.PointerGain});
+        Vector3 FloorLight(OrbitLight l)=>l.Exposure(site,Vector3.UnitZ,0);
+        check(Vector3.Distance(FloorLight(surveyDim),Vector3.Lerp(FloorLight(surveyDark),FloorLight(surveyLit),.25f))<.00001f,
+            "orbit keeps the same ambient floor under the quarter-power cursor");
         var canopy=new Cutout(88,35,16,24);
         for(int y=13;y<=20;y++)
         for(int x=81;x<95;x++)

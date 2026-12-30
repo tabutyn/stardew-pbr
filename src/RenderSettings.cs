@@ -69,9 +69,10 @@ internal sealed record RenderSettings
     }
     internal RenderSettings WithTime(int? minutes)
     {
-        if(!Geometry3D)return this;
+        // A new day clears even a preview hidden by disabling 3D.
+        if(!Geometry3D && minutes.HasValue)return this;
         int? time=minutes is int m?(Math.Clamp(m,Dawn,LastTime)+TimeStep/2)/TimeStep*TimeStep:null;
-        return !Sweeping && Transition==null && PreviewMinutes==time?this:this with {PreviewMinutes=time,SweepStart=null,Transition=null};
+        return SweepStart==null && Transition==null && PreviewMinutes==time?this:this with {PreviewMinutes=time,SweepStart=null,Transition=null};
     }
     // Stardew keeps hours 24 through 26 for the late-night dial and AM label.
     internal static int HudTime(int minutes)=>minutes/60*100+minutes%60;

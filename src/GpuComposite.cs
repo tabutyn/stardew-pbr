@@ -297,7 +297,7 @@ internal sealed unsafe partial class ShadowDevice
         four(U("tileGrid"),tiles.Left,tiles.Top,tiles.Width,tiles.Height);
         triple(U("tableSize"),listMap.W,listMap.H,FixtureTiles.Side);
         triple(U("movingGrid"),MovingColumns,DynamicSlots/MovingColumns,FixtureSize);
-        Vec("ambient",data.Ambient);Vec("eye",data.Eye);Vec("center",data.Source);
+        Vec("ambient",data.Ambient);Vec("eye",data.Eye);four(U("center"),data.Source.X,data.Source.Y,data.Source.Z,data.CursorGain);
         Vec("beam",data.Sky.Beam);Vec("sunDir",data.Sky.Direction);
         number(U("count"),n);number(U("preview"),data.Preview?1:0);number(U("occlude"),data.Shadows?1:0);
         number(U("fixedCount"),data.Fixtures.Count);
@@ -394,7 +394,7 @@ internal sealed unsafe partial class ShadowDevice
         }
         number(U("preview"),2);
         triple(U("dims"),width,data.Height,data.MenuVisibility);
-        Vec("center",data.Source);Vec("eye",Vector3.UnitZ);
+        four(U("center"),data.Source.X,data.Source.Y,data.Source.Z,data.CursorGain);Vec("eye",Vector3.UnitZ);
         int count=data.Settings.Samples;
         for(int i=0;i<count;i++)ring[i]=data.Settings.Point(data.Source,i);
         fixed(Vector3* v=ring)translations(U("lights[0]"),count,(float*)v);

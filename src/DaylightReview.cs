@@ -259,7 +259,7 @@ internal sealed partial class ReviewYard
         if(e.Button is SButton.OemComma or SButton.OemPeriod && RenderSettings.Current.Geometry3D)
         {
             helper.Input.Suppress(e.Button);
-            int now=ReviewWeather.Active(Game1.currentLocation)?(int)Sky.Minutes(Sky.ReviewTime):(int)Sky.Minutes(Game1.timeOfDay);
+            int now=(int)Sky.Minutes(Game1.timeOfDay);
             RenderSettings.Current=RenderSettings.Current.ReviewStep(LocalSky.Seconds,e.Button==SButton.OemComma,
                 shift,now,!Game1.currentLocation.IsOutdoors);
             return true;
@@ -281,7 +281,7 @@ internal sealed partial class ReviewYard
         if(room.Fire!=null)add("Fireplace",()=>StudyAction(SButton.H),"Toggle");
         if(room.Lamp!=null)add("Lamp",()=>StudyAction(SButton.L),"Toggle");
         if(room.Television!=null)add("Television",()=>StudyAction(SButton.Y),"Watch");
-        if(HandLantern.Held)add("Hand Lantern",()=>StudyAction(SButton.K),RenderSettings.Current.StudyLamp?"On":"Off");
+        add("Cursor light",()=>StudyAction(SButton.K),RenderSettings.Current.StudyLamp?"On":"Off");
         add("Ceiling",()=>StudyAction(SButton.B),RenderSettings.Current.StudyCeiling?"On":"Off");
     }
 

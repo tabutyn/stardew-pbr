@@ -8,7 +8,7 @@ internal static class SkyTests
         Sky Day(float m,float c=0)=>Sky.At(m,1140,1200,c,c);
         check(Sky.Review==Day(Sky.Minutes(900)) && Sky.Review.Rain==0 && Sky.Review.Night==0 &&
             Sky.Review.Beam.X>.35f && Sky.Review.Direction.X>0 && Sky.Review.Direction.Y>3*Sky.Review.Direction.X,
-            "the outdoor yard has a fixed clear morning sun with angled cast shadows");
+            "the reference morning sky has angled cast shadows");
         var morning=Day(400);var noon=Day(720);var late=Day(1100);
         var midnight=Day(Sky.Minutes(2400));
         check(Sky.Review.OutdoorExposure==1 && noon.OutdoorExposure==1 &&
@@ -110,7 +110,13 @@ internal static class SkyTests
             "Stop holds the displayed time, a drag pins the sun, Live clears it and flat mode masks it");
         check(Sky.Outdoor(540,1140,1200,0,0,null)==Sky.Review &&
             Sky.Outdoor(540,1140,1200,0,0,720)==(noon with {PreviewMinutes=720}),
-            "review lighting follows the shared time preview and restores its clear morning");
+            "review lighting supports an explicit preview over a clear morning");
+        var resumed=(auto with {Geometry3D=false}).WithTime(null) with {Geometry3D=true};
+        check(resumed.TimeAt(130)==null && step.WithTime(null).TimeAt(1.5)==null &&
+            time.WithTime(null).TimeAt(1)==null && Enumerable.Range(0,120).All(t=>{
+                float m=360+t*10;
+                return Sky.Outdoor(m,1140,1200,0,0,resumed.TimeAt(t))==Day(m);
+            }),"a new day releases pinned, transitioning and hidden Auto previews through all 120 game-clock ticks");
         var fade=new GraphicsFade();
         fade.Snap(DisplayMode.Lit,0);
         for(int i=1;i<=4;i++)fade.Advance(DisplayMode.Original,i*.04);

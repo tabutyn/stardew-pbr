@@ -10,7 +10,7 @@ internal sealed unsafe partial class ShadowDevice
     internal AirSource AirScope;
     internal string AirLabel=>Air switch
     {
-        AirMode.Off=>"Off",AirMode.Soft=>"Soft",AirMode.Strong=>"Strong",AirMode.Shafts=>"Shafts",_=>"Air only"
+        AirMode.Off=>"Off",AirMode.Soft=>"Soft",AirMode.Strong=>"Strong",AirMode.Shafts=>"Shafts 25%",_=>"Air only"
     };
     internal void SetAir(AirMode mode)
     {
@@ -300,7 +300,7 @@ vec4 lightInAir(vec3 point,vec3 units,float above) {
     if(count>0 && (airScope==0 || airScope==2)) {
         // The first point on the actual soft source ring owns cube 0.
         float cursor=pointAir((point-lights[0])*units,48.,reach,vec3(0.),true,depth);
-        local+=vec3(1.,.74,.43)*cursor;
+        local+=vec3(1.,.74,.43)*(center.w*cursor);
     }
     if(fixedCount>0 && (airScope==0 || airScope==3)) {
         // Each fixture list is conservative at the ray midpoint. Limit
@@ -322,8 +322,11 @@ vec4 lightInAir(vec3 point,vec3 units,float above) {
         }
     }
     local*=extinction/max(.01,lengthInAir);
-    if(airMode==4)local*=.25;
+    if(airMode==4)local*=.25; // Keep point sources subordinate to the sun.
     sky.rgb+=local/(1.+2.*max(local.x,max(local.y,local.z)));
+    // Scale the finished beams after the local highlight limit. Leave
+    // transmittance, surface lighting and shadow contrast untouched.
+    if(airMode==4)sky.rgb*=.25;
     return sky;
 }
 ";

@@ -4,13 +4,13 @@ Move a lantern over your own farm, watch shadows move behind the buildings and s
 
 ## Try the preview
 
-This experimental SMAPI mod adds live lighting and depth of field indoors and outdoors in single-player. A small pixel ring follows the surface under the mouse. Try moving up a tree from its roots into its leaves, then through a gap in the branches. The ring works with any tool or an empty hand. Selecting the Hand Lantern adds a suspended light and dotted guide. When you hand-pick fruit, the visible pickup briefly lights its surroundings in the fruit’s color.
+This experimental SMAPI mod adds live lighting and depth of field indoors and outdoors in single-player. A small pixel ring follows the surface under the mouse. Try moving up a tree from its roots into its leaves, then through a gap in the branches. The ring casts a warm light at 25% strength with any tool or an empty hand. Selecting the Hand Lantern raises the same light to full strength and adds a suspended marker and dotted guide. When you hand-pick fruit, the visible pickup briefly lights its surroundings in the fruit’s color.
 
 The title screen and open game menus use their native sprites for surface normals, metalness, roughness and depth. Move the pointer to aim the menu light and focus the lens. In menus, **Q** compares the artwork and **C** cycles through the material channels. The occlusion map appears in world views. Choose **X → Graphics → Scene → Aperture camera** in the world to change focus effects. The renderer prepares the destination scene during save loading and door transitions so the first revealed world frame already has lighting.
 
 1. Install SMAPI 4.5.2 for Stardew Valley 1.6.15.
 2. Build the mod as described below or unpack the test ZIP. Put the StardewPBR folder in Mods. Check that StardewPBR.dll and manifest.json are directly inside that folder.
-3. Launch through SMAPI and go outdoors on your farm. Allow a moment for surface maps and torch lighting to build. Choose **X → Graphics → Lighting → Hand Lantern → Get one** to add the item to your backpack. Select it on the hotbar and move the mouse to aim. Switch slots to put the light away. Held tools cast a shadow from the current swing pose.
+3. Launch through SMAPI and go outdoors on your farm. Allow a moment for surface maps and torch lighting to build. Choose **X → Graphics → Lighting → Hand Lantern → Get one** to add the item to your backpack. Select it on the hotbar and move the mouse to aim. Switch slots to return to the dim ring. Held tools cast a shadow from the current swing pose.
 4. Press **Q** to crossfade between **Original** and **Remastered** (lit RGB). Press it again during the transition to reverse the fade. Press **C** to cycle your favorites. From any diagnostic view, **Q** goes to Original and another **Q** returns to RGB. While these shortcuts are active, use a left click for tools.
 5. Left-drag a roof, sprite or cliff to enter model preview and orbit around that point. Click without dragging to use the selected item. Walk with **WASD**. The camera follows your farmer and keeps your pan, zoom and rotation. Drag sideways to turn, up or down to tilt, or drag a different surface to change the pivot. **Shift+left-drag** or middle-drag pans. Scroll to zoom and use **X → Scenes → Reset camera** to reset the framing. Choose **Untextured mesh** in Graphics to inspect the shape. **Q** keeps the camera angle and shows the unlit textures. **Esc** returns to the lit game.
 6. Press **X** to browse scenes or change graphics in place.
@@ -46,18 +46,18 @@ Try settings live. **Reset to Default** restores the saved settings. **Save as D
 | --- | --- | --- |
 | Aperture camera | On | Focus follows the cursor. |
 | 3D geometry | On | Turn it off to project the native 2D world onto one level ground plane. Aperture can still focus on the row under the cursor. Turn it back on to use 3D lighting, model picking and the terrain editor. |
-| Soft shadows | On | The cursor light uses 16 points on a circle with a radius of one source pixel. Off uses one centered light at full power. |
+| Soft shadows | On | The cursor light uses 16 points on a circle with a radius of one source pixel. Off uses one centered sample at the same brightness. |
 | Visible fish | On | Show fish and their underwater shadows in RGB, and inspect moving fish in Normal. |
 | Time of day | Live | Auto sweeps from 6 AM to 2 AM and back in 24 seconds. Use game clock ends the preview. |
 | Occlusion | 100% | Try 0% for no contact shading, 250% for stronger shading or 600% to inspect edges. |
 
 In **gameplay and the yard**, use **,** and **.** while walking or orbiting to move the sun through 6 AM, 9 AM, noon, 4 PM, 7:30 PM and 10 PM. Indoor previews also stop at 5 and 6 PM. Each change takes 1.15 seconds. Tap again to aim for the next stop, or hold **Shift** for quick ten-minute steps. Wrapping overnight skips the intervening day. Typing notes pauses these shortcuts.
 
-The HUD clock and dial follow the lighting preview. Remastered lighting previews clear the storm tint and hide precipitation so you can compare the same sun angle even on a rainy day. **Use game clock** restores the game clock and local weather in play and clear 9 AM in the review yard. Leaving the yard restores your previous preview. Lighting controls leave save time, schedules, weather and crops alone.
+The HUD clock and dial follow the lighting preview. Remastered lighting previews clear the storm tint and hide precipitation so you can compare the same sun angle even on a rainy day. Each new day starts on the game clock. **X → Graphics → Time of day** shows Live, Preview, Auto or Paused. Choose **Use game clock** to end a time override immediately. Leaving the yard restores your previous preview. Lighting controls leave save time, schedules, weather and crops alone.
 
 **Window study.** Choose **Scenes → By topic → Interiors → Window study** with GPU lighting and 3D geometry on. Use Scenes to change the layout, shutters, floor, finish, lamp, ceiling, TV or fireplace. Some controls appear only in layouts containing that item. You can also interact with objects in the room. Leave through the door or return through Scenes.
 
-**Light in air.** Use **Graphics → Probes & air** to compare Off, Soft, Strong, Only and Shafts. Switch **Air light source** between all lights, sun, cursor and fixtures. Try closing the shutters at 5 PM, then moving the cursor beside the fireplace at night. For outdoor tests, look between two roofs or through trees at 6 AM, then compare 6 PM. Shafts isolates lit openings. Strong keeps some light in the surrounding air.
+**Light in air.** Use **Graphics → Probes & air** to compare Off, Soft, Strong, Only and Shafts. Switch **Air light source** between all lights, sun, cursor and fixtures. Try closing the shutters at 5 PM, then moving the cursor beside the fireplace at night. For outdoor tests, look between two roofs or through trees at 6 AM, then compare 6 PM. Shafts isolates lit openings at 25% of the previous intensity. Strong keeps some light in the surrounding air.
 
 **Indirect light.** Select a colored rug. Inspect Direct light, Outgoing light and Indirect light in turn. Wait for the probes to update between changes. Compare the color on the baseboard at 100% and 600% indirect gain. Return to RGB to see the combined result. See [the renderer notes](RENDERING.md) for console equivalents.
 
@@ -120,7 +120,7 @@ Open **X → Scenes → Developer yard**. Select a category, enter an aisle and 
 
 Use tools, collect items and operate machines. Aisles keep their state through a visit, including trips into their buildings. Leaving the yard restores your backpack and energy and discards the visit's exhibits. Notes, approvals and saved terrain drawings survive. Use the configured offline development profile for testing. This safeguard covers the visit inventory and player resources, not arbitrary changes by other mods or story progression.
 
-Outdoor review pages default to clear 9 a.m. sunlight, so you can compare shadows across visits. Indoor pages keep their room lighting and admit sunlight through supported window furniture. Your save’s clock and weather stay intact.
+Normal locations follow the game clock while you review an area. The temporary developer yard pauses time on entry and uses a clear sky. Set an explicit preview for repeatable comparisons. Indoor pages keep their room lighting and admit sunlight through supported window furniture. Your save’s clock and weather stay intact.
 
 Loose items such as coal, copper ore, copper bars and harvested parsnips use the same model in the developer yard, on the ground and in the farmer’s hands. The game controls drop size, bounce and pose. An ore node or a growing parsnip has its own model until it yields an item. Inventory and toolbar icons stay in 2D.
 
@@ -251,7 +251,7 @@ Run `dotnet run --project tests/Tests.csproj -c Release -- --gpu-check` in a gra
 
 The Release tests cover 69 craftable objects at their measured sprite sizes. Each case checks the selected model, compares its 45° projection with picking, and checks the shadow footprint. These checks run without the game.
 
-With the Hand Lantern selected, the cursor targets a point 18 units along the surface normal. The lantern eases toward it and slides along reconstructed obstacles as a small sphere. The gold marker shows the position used by the light field. The selector follows the visible surface and bends along the sprite’s outline, including indoors. The moving light produces roughness-dependent specular highlights.
+The cursor light targets a point 18 units along the surface normal at either brightness. The lantern eases toward it and slides along reconstructed obstacles as a small sphere. The gold marker shows the position used by the light field. The selector follows the visible surface and bends along the sprite’s outline, including indoors. The moving light produces roughness-dependent specular highlights.
 
 Chop a tree and wait for the crown to fall. The lighting refreshes for the stump even when the tree stays in the same map tile. Flying leaves, item drops and temporary animations remain visible in play and stay out of the static shadow and reflection maps.
 

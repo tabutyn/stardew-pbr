@@ -110,17 +110,30 @@ internal static unsafe class CompositeChecks
             gpu.Composite(frame,dest);
             var soft=Read(dest.Color);
             var glow=Read(dest.Emit);
-            frame.CursorLight=false;
+            frame.CursorGain=LanternMotion.PointerGain;
+            int fullDepth=gpu.DepthPasses;
+            gpu.Composite(frame,dest);
+            var dimPointer=Read(dest.Color);
+            var dimEmit=Read(dest.Emit);
+            check(gpu.DepthPasses==fullDepth,"switching cursor power reuses the same triangle shadow maps");
+            frame.CursorGain=0;
             gpu.Composite(frame,dest);
             var stowed=Read(dest.Color);
+            // The red residue and highlight channels are linear here.
+            int poolIndex=50*w+160;
+            bool Quarter(int a,int b,int off)=>a>b && b>off && Math.Abs((b-off)*4-(a-off))<=4;
+            int R(uint[] pixels)=>(int)(pixels[poolIndex]&255);
+            check(Quarter(R(soft),R(dimPointer),R(stowed)) && Quarter(R(glow),R(dimEmit),R(Read(dest.Emit))) &&
+                  dimPointer[90*w+160]==stowed[90*w+160],
+                $"cursor light keeps the dark core with quarter diffuse and highlight ({R(soft)}, {R(dimPointer)}, {R(glow)}, {R(dimEmit)})");
             int quiet=gpu.DepthPasses;
             frame.Source+=new Vector3(30,10,0);
             gpu.Composite(frame,dest);
             check(stowed[90*w+160]==stowed[90*w+135] && stowed.SequenceEqual(Read(dest.Color)) &&
                 (Read(dest.Emit)[50*w+160]&0xffffff)==0 && quiet==gpu.DepthPasses,
-                "a bare pointer casts no shadow, emits no light and spends no extra cube passes on motion");
+                "a muted pointer casts no shadow, emits no light and spends no extra cube passes on motion");
             frame.Source-=new Vector3(30,10,0);
-            frame.CursorLight=true;
+            frame.CursorGain=1;
             gpu.Composite(frame,dest);
             check(Read(dest.Color).SequenceEqual(soft) && Read(dest.Emit).SequenceEqual(glow),
                 "reequipping restores the same GPU pool and penumbra");

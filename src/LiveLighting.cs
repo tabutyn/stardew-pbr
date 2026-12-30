@@ -103,16 +103,15 @@ internal sealed class LiveLighting
     internal float SkyWeight=>GeometryEnabled && drawMode==DisplayMode.Lit && farm==Game1.currentLocation &&
         Renderer!=null && Available() && !Game1.game1.takingMapScreenshot?comparison.Strength:0;
     // The next preview can be several ticks ahead of a busy GPU. Report
-    // the sky of the frame on screen, including the yard's fixed morning.
+    // the sky of the frame on screen. Null keeps Stardew's own clock.
     internal int? HudMinutes
     {
         get
         {
             if(!GeometryEnabled || farm!=Game1.currentLocation || farm==null ||
                 shown==null || !Available())return null;
-            int? time=orbit?.ShowingPreview==true?orbit.HudMinutes:
+            return orbit?.ShowingPreview==true?orbit.HudMinutes:
                 shown.Value.Mode==DisplayMode.Lit?ready?.Sky?.PreviewMinutes:null;
-            return time??(ReviewWeather.Active(farm)?(int)Sky.Minutes(Sky.ReviewTime):null);
         }
     }
     WorldPointer pointer;
@@ -390,6 +389,7 @@ internal sealed class LiveLighting
         };
         events.GameLoop.SaveLoaded+=(_,_)=>PrepareEntry();
         events.GameLoop.DayStarted+=(_,_)=>{
+            RenderSettings.Current=RenderSettings.Current.WithTime(null);
             if(Renderer==null && scenes.Building && farm==Game1.currentLocation)return;
             Reset();
             PrepareEntry();
@@ -736,7 +736,7 @@ internal sealed class LiveLighting
         var p=new Point(view.X+Aim.X,view.Y+Aim.Y);
         int width=Math.Min(w,view.Width/4+66),height=Math.Min(h,view.Height/4+66);
         int x=Math.Clamp(view.X/4-area.X-32,0,w-width),y=Math.Clamp(view.Y/4-area.Y-32,0,h-height);
-        return new(x,y,width,height,Math.Clamp(p.X/4-area.X,0,w-1),Math.Clamp(p.Y/4-area.Y,0,h-1),drawMode,HandLantern.Active);
+        return new(x,y,width,height,Math.Clamp(p.X/4-area.X,0,w-1),Math.Clamp(p.Y/4-area.Y,0,h-1),drawMode,HandLantern.CursorGain);
     }
     void Draw(object? sender,RenderedWorldEventArgs e)
     {
@@ -866,10 +866,10 @@ internal sealed class LiveLighting
             var fruit=ready.View.Mode==DisplayMode.Lit?actors.Pickup(renderer.Scene):null;
             // The cursor is a uniform on the GPU. Apply equipment changes
             // even when a previous scene window is still in flight.
-            if(ready.Deferred && (ready.View.CursorLight!=v.CursorLight ||
+            if(ready.Deferred && (ready.View.CursorGain!=v.CursorGain ||
                 ready.View.Mode==DisplayMode.Lit && ready.RequestedLantern!=lanternPosition))
             {
-                ready.View=ready.View with {CursorLight=v.CursorLight};
+                ready.View=ready.View with {CursorGain=v.CursorGain};
                 ready.RequestedLantern=lanternPosition;
                 if(lanternPosition is { } source)ready.Source=source;
                 fresh=true;
@@ -942,7 +942,7 @@ internal sealed class LiveLighting
             pointer=new(Game1.getMouseX(true),Game1.getMouseY(true));
         }
         SurfaceCursor.Draw(batch,Renderer!.Scene,cursor.LampX,cursor.LampY,origin,scale,cursorActors,
-            cursor.CursorLight && shown!.Value.Mode==DisplayMode.Lit?ready?.Lantern:null,pointer);
+            cursor.CursorGain==1 && shown!.Value.Mode==DisplayMode.Lit?ready?.Lantern:null,pointer);
     }
 
     bool Upload(LightWindow result,GpuFrame? frame=null)

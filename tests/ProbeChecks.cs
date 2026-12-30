@@ -516,10 +516,15 @@ internal static class ProbeChecks
         Settle();var cursor=read(target);
         check(gpu.SubmittedLights==0 && Band(cursor,86)>0 && Band(cursor,38)==0,
             "cursor alone returns light from the painted side of the wall");
-        packet.CursorLight=false;
+        packet.CursorGain=LanternMotion.PointerGain;
         Settle();
-        check(Band(read(target),86)==0,"stowing the lantern removes its bounce from the painted wall");
-        packet.CursorLight=true;
+        int dimBounce=Band(read(target),86);
+        check(dimBounce>0 && dimBounce<Band(cursor,86),
+            $"stowing at a stationary cursor dims the wall bounce ({Band(cursor,86)} to {dimBounce})");
+        packet.CursorGain=0;
+        Settle();
+        check(Band(read(target),86)==0,"muting the cursor removes its bounce from the painted wall");
+        packet.CursorGain=1;
         Settle();
         check(read(target).SequenceEqual(cursor),"reequipping relights the same probes at rest");
         packet.Source=new(162,96,13);

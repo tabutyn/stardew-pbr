@@ -294,7 +294,7 @@ internal sealed class OrbitLight
     {
         if(scene.Water is not { } water || water.Fish.Length==0 && water.Pads.Length==0)return null;
         var layer=new FishLayer();
-        layer.Render(scene,null,scene.Frame.Reconstruction.Stored(eye),water.SwimTime,sky,options.CursorLight?lamp:null,options.Shadows,options.Normals);
+        layer.Render(scene,null,scene.Frame.Reconstruction.Stored(eye),water.SwimTime,sky,options.CursorLight?lamp:null,options.Shadows,options.Normals,options.CursorGain);
         return layer;
     }
     readonly Vector3 lamp;
@@ -322,7 +322,7 @@ internal sealed class OrbitLight
     {
         // Actor ownership and support indices belong to the poses rasterized
         // this frame, even if the lighting setup predates the last pose.
-        target.Begin(scene,visible??moving,width,height,lamp,sky,sky.Ambient,eye,true,shadows:options.Shadows,cursorLight:options.CursorLight);
+        target.Begin(scene,visible??moving,width,height,lamp,sky,sky.Ambient,eye,true,shadows:options.Shadows,cursorGain:options.CursorGain);
         Emitters(target,power);
     }
     internal Options Settings=>options;
@@ -494,7 +494,7 @@ internal sealed class OrbitLight
         var ray=calibration.Physical(lamp-contact);
         float distance=ray.LengthSquared();
         if(distance<.01f || distance>=125*125)return Vector3.Zero;
-        float power=Point(contact,normal,owner,lamp,125);
+        float power=options.CursorGain*Point(contact,normal,owner,lamp,125);
         if(power<=0)return Vector3.Zero;
         bool glazing=(uint)owner<scene.Frame.Sprites.Length && ArchitecturalRelief.HasGlazing(scene.Frame.Sprites[owner].Design);
         float shine=Lighting.MetalSpecular(normal,ray/Sqrt(distance),eye,(glazing?.46f:.86f)*options.Metal,
@@ -522,7 +522,7 @@ internal sealed class OrbitLight
                 owner<=ActorRays.Owner(0));
             ambient+=sky.Beam*(1.35f*incidence*sun);
         }
-        float direct=options.CursorLight?Point(p,n,owner,lamp,125)*1.25f:0;
+        float direct=options.CursorLight?options.CursorGain*Point(p,n,owner,lamp,125)*1.25f:0;
         var cell=((int)Floor(p.X/64),(int)Floor(p.Y/64));
         if(near.TryGetValue(cell,out var lights))
             foreach(var light in lights)direct+=light.Energy*Point(p,n,owner,light.Position,Lighting.TorchReach,torch:true);

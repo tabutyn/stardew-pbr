@@ -22,7 +22,7 @@ internal sealed class NativeFish
         water.SwimTime=seconds;
         if(disabled || !RenderSettings.Current.On(RenderFeature.Fish))return;
         bool yard=ReviewYard.IsReviewMap(location.Name);
-        int time=yard?Sky.ReviewTime:Game1.timeOfDay;
+        int time=Game1.timeOfDay;
         if(water.FishTime==time && water.FishAssets==generation)return;
         try
         {

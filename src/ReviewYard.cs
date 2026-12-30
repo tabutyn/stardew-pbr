@@ -117,7 +117,7 @@ internal sealed partial class ReviewYard
             ResetRoute();
             EndStudy();
             Clear();
-            RenderSettings.Current=RenderSettings.Current with {PreviewMinutes=null,SweepStart=null,Transition=null};
+            RenderSettings.Current=RenderSettings.Current.WithTime(null);
         };
     }
 
@@ -215,7 +215,6 @@ internal sealed partial class ReviewYard
                 Reload();
                 BeginSession();
                 priorClock=RenderSettings.Current;
-                RenderSettings.Current=priorClock.WithTime((int)Sky.Minutes(Sky.ReviewTime));
                 origin=Game1.currentLocation;
                 originTile=Game1.player.TilePoint;
                 originDirection=Game1.player.FacingDirection;

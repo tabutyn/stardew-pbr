@@ -330,13 +330,16 @@ internal sealed class DeveloperPanel
             if(s.Geometry3D)ActionRow("Orbit water",live.ChangeWater,live.WaterLabel);
         }
         if(!s.Geometry3D)return;
-        int minutes=s.TimeAt(LocalSky.Seconds)??(int)Sky.Minutes(Game1.timeOfDay);
-        if(Section(PanelSection.Time,"Time of day",RenderSettings.Clock(minutes)))
+        int? preview=s.TimeAt(LocalSky.Seconds);
+        int minutes=preview??(int)Sky.Minutes(Game1.timeOfDay);
+        string clockMode=s.Sweeping?"Auto":preview.HasValue?"Preview":
+            ReviewWeather.Active(Game1.currentLocation) || live.TerrainEditorOpen?"Paused":"Live";
+        if(Section(PanelSection.Time,"Time of day",clockMode+" "+RenderSettings.Clock(minutes)))
         {
             rows.Add(new("Preview time",Value:RenderSettings.Clock(minutes),
                 Fraction:Math.Clamp((minutes-360)/1200f,0,1),Slide:f=>Set(RenderSettings.Current.WithTime(360+(int)(1200*f)))));
             ActionRow("Day and night",()=>Set(s.ToggleSweep(LocalSky.Seconds)),s.Sweeping?"Stop":"Auto");
-            ActionRow("Use game clock",()=>Set(s.WithTime(null)));
+            ActionRow("Use game clock",()=>Set(s.WithTime(null)),preview.HasValue?"":clockMode);
         }
         if(Section(PanelSection.Lighting,"Lighting","Indirect "+s.IndirectLabel))
         {

@@ -140,7 +140,9 @@ internal sealed class GpuFrame
     // a wall behind it. One terrain query per pose, independent of coverage.
     internal float[] Supports=Array.Empty<float>();
     internal Reconstruction Scale;
-    internal bool Preview,InspectOcclusion,Shadows=true,CursorLight=true;
+    internal bool Preview,InspectOcclusion,Shadows=true;
+    internal float CursorGain=1;
+    internal bool CursorLight=>CursorGain>0;
     internal PixelPatch? Patch;
     internal RenderSettings Settings=new();
     internal Vector4[]? Menu;
@@ -165,7 +167,7 @@ internal sealed class GpuFrame
         Revision++;
     }
     internal void Begin(Scene scene,Cutout[] actors,int width,int height,Vector3 source,Sky sky,
-        Vector3 ambient,Vector3 eye,bool preview,PixelPatch? patch=null,bool shadows=true,bool cursorLight=true)
+        Vector3 ambient,Vector3 eye,bool preview,PixelPatch? patch=null,bool shadows=true,float cursorGain=1)
     {
         bool front=sky.Direction.Y>.04f;
         var daylight=front?sky.FrontBeam:sky.WindowBeam;
@@ -174,7 +176,7 @@ internal sealed class GpuFrame
         if(Windows.Count>0)sky=sky with {Beam=daylight};
         Settings=RenderSettings.Current;
         // Keep the camera focus independent of whether the cursor emits light.
-        CursorLight=cursorLight && (!sky.WindowStudy || Settings.StudyLamp);
+        CursorGain=sky.WindowStudy && !Settings.StudyLamp?0:cursorGain;
         Width=width;Height=height;Source=source;Sky=sky;Ambient=ambient;Eye=eye;
         Scale=scene.Frame.Reconstruction;Preview=preview;Shadows=shadows;InspectOcclusion=false;
         Patch=patch is {Width:>0}?patch:null;
@@ -203,7 +205,7 @@ internal sealed partial class Lighting
     internal GpuFrame Snapshot(int x,int y,Sky sky,float time,Options options,DisplayMode mode=DisplayMode.Lit)
     {
         snapshot??=new LightWindow(w,h);
-        snapshot.View=new(0,0,w,h,x,y,mode);snapshot.Seconds=time;snapshot.Sky=sky;
+        snapshot.View=new(0,0,w,h,x,y,mode,options.CursorGain);snapshot.Seconds=time;snapshot.Sky=sky;
         snapshot.Rings=default(CursorRipples.Field).WithImpact(map,time);
         PrepareLive(snapshot);
         return Receivers(snapshot,Array.Empty<Cutout>(),null,null,options);
@@ -223,7 +225,7 @@ internal sealed partial class Lighting
         var sky=window.Sky.GetValueOrDefault();
         var haze=window.Sky==null?new Vector3(4,8,26)*(1-Options.Default.Daylight):
             sky.Horizon*.022f+new Vector3(10,13,17)*sky.Night;
-        deferred.Begin(map,poses,region.Width,region.Height,window.Source,sky,window.Ambient,calibration.Eye,rgb,patch,options.Shadows,window.View.CursorLight);
+        deferred.Begin(map,poses,region.Width,region.Height,window.Source,sky,window.Ambient,calibration.Eye,rgb,patch,options.Shadows,window.View.CursorGain);
         deferred.InspectOcclusion=region.Mode==DisplayMode.Occlusion;
         if(fruit is { } f)deferred.Fixtures.Add(new(f.Position,f.Color,-FruitLight.Radius));
         if(options.Torches)window.Sources?.Emitters(deferred,window.PortalPower,region);
