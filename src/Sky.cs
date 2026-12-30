@@ -51,12 +51,24 @@ internal readonly record struct Sky(Vector3 Direction, Vector3 Ambient, Vector3 
         // The vector points *to* the sun. Morning light comes from the
         // camera side (+Y). The sun passes behind the buildings after noon.
         const float noon=12*60;
-        float t=minutes<=noon ? .5f*Sat((minutes-RenderSettings.Dawn)/(noon-RenderSettings.Dawn)) :
-            .5f+.5f*Sat((minutes-noon)/Max(60,dusk-noon));
+        // Both halves meet with the same angular speed, even on short winter days.
+        float am=noon-RenderSettings.Dawn,pm=Max(60,dusk-noon);
+        float t;
+        if(minutes<=noon)
+        {
+            float u=Sat((minutes-RenderSettings.Dawn)/am);
+            t=.5f*(u+(2*am/(am+pm)-1)*u*u*(u-1));
+        }
+        else
+        {
+            float u=Sat((minutes-noon)/pm);
+            t=.5f+.5f*(u+(2*pm/(am+pm)-1)*u*(1-u)*(1-u));
+        }
         float daylight=1-Sat((minutes-dusk)/Max(1,dark-dusk));
         daylight*=daylight*(3-2*daylight);
         float arc=Sin(PI*t);
-        float afternoon=Sat((t-.5f)/.44f);
+        // Sweep in depth before the apex so the shadow never stalls there.
+        float afternoon=Sat((t-.35f)/.59f);
         const float side=.4f;
         float forward=1-2*afternoon*afternoon*(3-2*afternoon);
         // Keep the low sun close to the camera axis. Set the rise from the

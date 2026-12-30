@@ -286,6 +286,25 @@ internal sealed partial class LiveObjects
         }
         else
         {
+            // Any standard one-frame item can move. Its artwork does not
+            // need a hand-authored review entry to own a live silhouette.
+            if(obj.GetType()==typeof(ItemObject) && !obj.isLamp.Value && !obj.showNextIndex.Value &&
+                ItemRegistry.GetData(id)?.GetTexture() is { } tex &&
+                (tex==Game1.objectSpriteSheet || tex==Game1.objectSpriteSheet_2) &&
+                Pixels(id,false) is { } frame)
+            {
+                var key=(id,Kind.Prop,obj.flipped.Value);
+                if(!models.TryGetValue(key,out var fitted))
+                {
+                    fitted=PropShape.Fit(Kind.Prop,16,16,Array.ConvertAll(frame,c=>c.PackedValue),key.Item3);
+                    if(fitted!=null)models.Add(key,fitted);
+                }
+                if(fitted!=null)
+                {
+                    pickups[tile]=fitted.Place(left,top);
+                    return true;
+                }
+            }
             if(!Loose(obj))return false;
             sheet=Picture(id,left+8,top+16);
             if(sheet==null)return false;
@@ -396,6 +415,6 @@ internal sealed partial class LiveObjects
         var placements=potSheets.Include(petterSheets.Include(sheets.Include(actors,view),view),view);
         var props=Furniture.Include(Resources.Include(placements,view),view);
         var pose=Trees.Include(Pasture.Include(Crops.Include(props,view),view),view);
-        return gates.Count>0 || gatesDirty?WithGates(pose,view):pose;
+        return ResolveDraws(gates.Count>0 || gatesDirty?WithGates(pose,view):pose,view);
     }
 }

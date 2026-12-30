@@ -71,8 +71,8 @@ internal static class ShadowTextures
             !name.StartsWith("TileSheets",StringComparison.OrdinalIgnoreCase) &&
             !name.StartsWith("LooseSprites",StringComparison.OrdinalIgnoreCase) &&
             !name.StartsWith("TerrainFeatures",StringComparison.OrdinalIgnoreCase) &&
-            !name.StartsWith("Maps/springobjects",StringComparison.OrdinalIgnoreCase) &&
-            !name.StartsWith(@"Maps\springobjects",StringComparison.OrdinalIgnoreCase))return ShadowSheet.None;
+            !name.StartsWith("Maps/",StringComparison.OrdinalIgnoreCase) &&
+            !name.StartsWith(@"Maps\",StringComparison.OrdinalIgnoreCase))return ShadowSheet.None;
         return NativeShadowInk.Sheet(name,texture.Width,texture.Height);
     }
 

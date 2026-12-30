@@ -3,7 +3,8 @@ using Microsoft.Xna.Framework.Content;
 using StardewPBR;
 using xTile.Tiles;
 
-if(args.Length is <1 or >2 || !Directory.Exists(Path.Combine(args[0],"Maps")))
+bool survey=args.Length==3 && args[1]=="--pins";
+if((!survey && args.Length is (<1 or >2)) || !Directory.Exists(Path.Combine(args[0],"Maps")))
 {
     Console.Error.WriteLine("Pass the game's Content directory to the cliff audit.");
     return 2;
@@ -19,6 +20,12 @@ foreach(var file in Directory.EnumerateFiles(Path.Combine(root,"Maps"),"*.xnb",S
     if(Path.GetFileName(name).Contains('.')){ localized++;continue; }
     if(Sheet.Inspect(file) is { } sheet)sheets.Add(name,sheet);
     else maps.Add(name,content.Load<xTile.Map>(name));
+}
+
+if(survey)
+{
+    PinSurvey.Run(args[2],maps);
+    return 0;
 }
 
 var seasons=new[]{"spring","summer","fall","winter"};

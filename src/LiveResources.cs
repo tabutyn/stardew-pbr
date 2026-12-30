@@ -69,6 +69,7 @@ internal sealed class LiveResources
         Sync(initial:true);
     }
 
+    internal Cutout? Body(ResourceClump source)=>entries.GetValueOrDefault(source)?.Body;
     internal bool Owns(ResourceClump source)=>entries.TryGetValue(source,out var entry) && entry.Body!=null;
     internal Cutout[] Include(Cutout[] actors,View view)=>sheets.Include(actors,view);
 

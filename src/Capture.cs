@@ -411,6 +411,7 @@ internal sealed partial class Capture
             else Contacts=null;
             Mode=originalPreview?DisplayMode.Original:mode;
             Objects=objects;
+            objects?.BeginDraws();
             dropLocation=null;
             drops.Carried=drops.Intake=null;
             Fruit=null;

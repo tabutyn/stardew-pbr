@@ -365,10 +365,13 @@ internal static class TownDetailChecks
         check(Enumerable.Range(0,slideInk.Length).All(i=>
                 nativeSlide.Hit(i%play,i/play,out _,out _)==(slideInk[i]!=0)) &&
             nativeSlide.Hit(45,36,out float chuteLip,out _) && nativeSlide.Hit(45,43,out float chuteFloor,out _) &&
-            chuteLip-chuteFloor>1 && nativeSlide.Hit(78,75,out float chuteExit,out _) && chuteExit<4 &&
+            chuteLip-chuteFloor>2 && nativeSlide.Hit(78,75,out float chuteExit,out _) && chuteExit<2 &&
             nativeSlide.Underside(45,underChute)>20 && !nativeSlide.BlocksColumn(45,underChute,0,18) &&
             nativeSlide.WorldFaces.All(t=>t.CastsShadow),
             "the painted chute has both lips and a trough, an open underside, and a low curved exit");
+        check(Builder.SlideLip(27)==47 && Builder.SlideLip(77)<2 &&
+            Enumerable.Range(27,51).All(x=>Builder.SlideLip(x)-Builder.SlideLip(x+1) is >=0 and <1.1f),
+            "the playground slide joins the deck and runout continuously with a rounded half-pipe");
         uint SwingPaint(int x,int y)=>((x is >=2 and <=5 or >=75 and <=78) && y is >=4 and <75 ||
             x is >=2 and <=78 && y is >=4 and <=8 ||
             x is 17 or 30 or 49 or 62 && y is >=9 and <=57 ||

@@ -69,3 +69,13 @@ diff -u tools/cliff-audit/coverage.json /tmp/cliff-coverage.json
 ```
 
 The tool fails on missing or stale review IDs, unresolved sheets, invalid jumps, unsafe properties, missing paint, inaccessible frames, incomplete coverage of the matched and contextual courses, or a profile without a fitted column. After changing the route or frame rules, pass `src/CliffIndex.json` as a second argument to regenerate the compact page index, update the inventory, rebuild and repeat the audit.
+
+## Expand a pin into related map locations
+
+After building the audit, run this from the repository root. Keep the generated file outside Git.
+
+```sh
+dotnet tools/cliff-audit/bin/Release/net8.0/CliffAudit.dll "$content" --pins world-notes.json > /tmp/pbr-pin-survey.json
+```
+
+The report converts open pins to map tiles using the art camera projection. Each pin lists the complete native tile stack. Look up a sheet and frame in `frames` to find every occurrence grouped by stack, including hidden layers. Compare a failing combination with an intact one, then check each affected stack in the shared renderer. Repetition alone cannot prove a defect. The scan uses base maps and their atlas IDs. Runtime edits, asset replacements and moving entities require live checks. Unmapped pins stay in `unknown`. For alternate farm layouts use the matching yard map because a plain Farm pin has no layout identifier.
