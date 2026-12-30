@@ -46,7 +46,8 @@ In the outdoor **Object Reviewer**, use **,** and **.** to step backward or forw
 At 10 PM, walk along a row of torches beside a painted wall. Look for the wall color spreading across the ground, and for a break in that color behind a solid obstacle. The nearest light changes first, then the surrounding light settles. A TV draws its light from the broadcast, and the Joja sign samples the painted panel.
 
 - **Shift+F8** switches between four GPU radiance cascades (default) and the previous two-grid lighting. Hold the camera still for a moment after switching.
-- **Ctrl+F8** isolates indirect fixture light. This view is dim at its actual strength. Press it again to return to combined lighting.
+- **Ctrl+F8** isolates reflected light at its actual strength. In cascades mode, try moving the cursor lamp over a painted wall, then look at the color on the nearby floor. Press it again to return to combined lighting.
+- The cursor lamp follows the mouse while choosing a TV channel or watching a broadcast. You can also use both lighting comparisons during the broadcast. Other menus keep the last world target.
 - These comparisons last for the session. **F8** alone still toggles live lighting. See [GPU fixture lighting](RENDERING.md#gpu-fixture-lighting) for commands, measurements and limits.
 
 Press **C** four times from RGB to see the ambient occlusion map in gameplay, Model Preview or F9 with the GPU compositor. White means fully open. Darker areas receive less ambient light. Press **C** again for RGB. The weight saves immediately. Direct sunlight, the cursor lamp and their cast shadows stay independent of this control. Turning off **3D geometry** disables the time preview, the ambient occlusion slider, **Soft shadows** and **Visible fish** until you restore geometry.

@@ -26,7 +26,7 @@ Walking, Object Review and lit orbit share the DesktopGL compositor. The game th
 
 - [Fixture lists](src/FixtureAtlas.cs) address a float texture in 32-unit world cells. A view can pass 64 lights without switching to software. All reachable fixtures contribute. A new static shadow slot renders six faces of the actual world triangles. Motion and color changes reuse the static depth. Offscreen lights stop shading and retain their depth until another light needs the space or the landscape changes. A cold view fills up to eight missing slots per draw, nearest first. A waiting lamp stays dark until it has valid depth.
 - Each occupied moving cell nominates up to three lamps by expected brightness, distance and landscape visibility. The shared moving atlas holds up to twelve winners including fades. A 10% preference for existing sources reduces switching. Nearby shadow tests use the moving triangles. Distant cached spill uses static shadows.
-- [Probe updates](src/ProbeLighting.cs) track world patches of 128 source pixels per side. Nearby patches go first and waiting time raises priority. The default budget is three traces per draw, two after an 18 ms interval, one after 24 ms. Up to three cheap fade copies per trace slot can run in the same draw. Submission stops after a job crosses 0.65 ms of host work. This bound excludes GPU execution. Four blend steps seven draws apart ease in reflected color. Removing the last fixture clears the field immediately.
+- [Probe updates](src/ProbeLighting.cs) track world patches of 128 source pixels per side. Nearby patches go first and waiting time raises priority. The default budget is three traces per draw, two after an 18 ms interval, one after 24 ms. Up to three cheap fade copies per trace slot can run in the same draw. Submission stops after a job crosses 0.65 ms of host work. This bound excludes GPU execution. Four blend steps seven draws apart ease in reflected color. Removing the last light clears the field immediately if the cursor, sky and room fill are also inactive.
 - [GPU sampling](src/ProbeShader.cs) blends exact point lighting into cached diffuse light over 28–48 physical units on matching flat surfaces. Height and face tests reject incompatible receivers. Unmatched surfaces keep direct evaluation.
 
 ### Directional radiance cascades
@@ -40,7 +40,11 @@ Walking, Object Review and lit orbit share the DesktopGL compositor. The game th
 | 16 | 32 | 24–44 |
 | 32 | 64 | 48–92 |
 
-A direct-only outgoing texture supplies the color of a lit surface for one diffuse bounce. Each direction stores RGB radiance and remaining transmittance. A hit blocks the continuation even if the surface is black. The march checks the native-resolution depth of the static triangles between chart samples and integrates up a continuous vertical face while it stays visible.
+A direct-only outgoing texture supplies the color of a lit surface for one diffuse bounce. In cascades mode the incident light includes fixtures, the sun, the cursor lamp and 30% of the ambient sky or room tint. The sun and lamp use the existing static triangle depth maps. The soft cursor samples four of the sixteen direct shadow views. Daylight adaptation applies once to the artificial sources. Moving the cursor updates direct light immediately. Nearby motion can share six draws of bounce work, followed by a final update at rest. A sky change refreshes the whole field through the same patch budget.
+
+The resolve also estimates short-range light exchange on textured surfaces. Each 4×4 cell measures the spread of its detail normals relative to the mesh. It gathers direct color from four adjacent cells on the same plane, weighted by the relief at both ends and checked against the front depth. Smooth planes contribute zero through this path. A common response curve lifts faint returns while keeping strong colors bounded. The indirect inspection and combined lighting sample the same result.
+
+Each direction stores RGB radiance and remaining transmittance. A hit blocks the continuation even if the surface is black. The march checks the native-resolution depth of the static triangles between chart samples and integrates up a continuous vertical face while it stays visible.
 
 Starting with the farthest interval, each finer level interpolates compatible coarse probes and averages the two angular bins covering its direction. It composes `L = Lnear + Tnear × Lfar` and `T = Tnear × Tfar`. Only the final pass integrates the eight directions. Two reusable half-float textures carry intermediate intervals. Dirty patches share direct updates and cache the resolved result for fades.
 
@@ -50,7 +54,25 @@ In the SMAPI console, run `pbr_probes status` for device, fixture counts, queue 
 
 Run `dotnet run --project tests -c Release -- --gpu-check` and `--composite-bench` on each target GPU. The synchronized 320×180 test measures the compositor separately from the complete game frame.
 
+### Interior and exterior bounce on Debian
+
+Offline SMAPI compared the same 1920×1080 regions before and after the environment update, using the original four-level build at `68c3f49` and the updated renderer at `6c2c59b`. The table reports mean display luma in the indirect view (0–255, Rec. 709 weights on RGB bytes). It includes the native pointer when visible. The weather channel now tracks the mouse, so that pair also changes the lamp position.
+
+| View | Before | Updated |
+| --- | ---: | ---: |
+| Farmhouse with TV off | 0.00 | 12.60 |
+| Weather channel, above the dialogue | 0.16 | 18.87 |
+| Greenhouse | 0.00 | 12.86 |
+| Starter farm, 9 AM | 0.07 | 10.81 |
+| Torch by the red barns, 10 PM | 1.46 | 11.51 |
+
+The first four scenes used NV177. The last used Intel Iris Xe and the same 150×120 crop as the earlier barn comparison. Its combined luma changed from 78.51 to 83.57. Direct alone measured 77.89 and 77.79. Separate captures can differ slightly with animation.
+
+In two updated runs on Intel, cascades measured 59.3–59.4 FPS stationary and 35.2–36.5 FPS on the moving route. Two grids measured 59.6–60.2 and 33.0–34.5 respectively. Another game session was open. Use these numbers for within-run context only. The standing window spans 180 frames per run and the moving window spans 360. Full cache refresh took 55–56 draws with cascades. The hardware test measured a red sum of 632 on Intel and 630 on NV177 through the open gap, and zero on both after closing the screen.
+
 ### Four-level comparison on Debian
+
+The following measurements predate the environment and relief update.
 
 The same Release build switched between the previous two-grid path and cascades in offline SMAPI, using a copy of a populated Standard Farm at a 10 PM preview. The Intel Iris Xe ran Mesa 25.0.7 with an offscreen 1920×1080 back buffer. Each of four runs (old, new, new, old) recorded 180 stationary frames and 360 frames moving laterally past torch-lit barns. Captures were outside the timed windows. Rates pool the two equal-length runs for each mode.
 
