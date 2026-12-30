@@ -42,6 +42,14 @@ vec3 physical(vec2 d,float dz) {
 // Stop at the first face even when its pigment or incident light is black.
 // A same-plane run is transparent and can continue into the next interval.
 vec4 march(vec2 cell,vec4 receiver,vec2 direction) {
+    // The parent probe may sit half a pitch nearer an obstacle. Check
+    // the shared boundary as well, so interpolation cannot skip a thin
+    // blocker between two levels. Only the interval itself adds light.
+    if(layerInfo.x>1.) {
+        vec2 seam=cell+direction*(rangeInfo.x-layerInfo.x*.5);
+        float z=(.5-SAMPLE(frontDepth,(seam+.625)/layoutInfo.xy).r)*(2.*layoutInfo.w);
+        if(z>receiver.w+1. && z>plane(floor(seam+.5)).w+1.)return vec4(0.);
+    }
     for(float i=rangeInfo.x;i<=rangeInfo.y;i+=1.) {
         vec2 offset=floor(direction*i+.5);
         vec2 c=cell+offset;
@@ -109,13 +117,42 @@ vec4 extend(vec2 local,vec4 receiver,float binIndex) {
     }
     return norm>0.?sum/norm:vec4(0.,0.,0.,1.);
 }
+// Sub-probe creases are absent from the triangle horizon. Approximate
+// their local form factor from both normal maps, gathering only adjacent
+// illuminated pigment on the same plane. Never read the bounce field.
+vec3 reliefBounce(vec2 cell) {
+    float slope=SAMPLE(exitance,(cell+.5)/layoutInfo.xy).a;
+    if(slope<=.001)return vec3(0.);
+    vec4 receiver=plane(cell);
+    vec3 sum=vec3(0.);
+    vec2 stepDir=vec2(1.,0.);
+    for(int i=0;i<4;i++) {
+        vec2 d=stepDir;
+        stepDir=vec2(-d.y,d.x);
+        vec2 c=cell+d;
+        if(any(lessThan(c,vec2(0.))) || any(greaterThanEqual(c,layoutInfo.xy)))continue;
+        vec4 hit=plane(c);
+        if(dot(hit.xyz,receiver.xyz)<.97 || abs(dot(physical(d,hit.w-receiver.w),receiver.xyz))>1.)continue;
+        float z=(.5-SAMPLE(frontDepth,(cell+.5*d+.625)/layoutInfo.xy).r)*(2.*layoutInfo.w);
+        if(z>max(receiver.w,hit.w)+1.)continue;
+        vec4 lit=SAMPLE(exitance,(c+.5)/layoutInfo.xy);
+        sum+=lit.rgb*sqrt(slope*lit.a);
+    }
+    return sum*(.8/4.);
+}
 void main() {
     vec2 pixel=floor(gl_FragCoord.xy);
     if(rangeInfo.z>0.) {
         vec2 local=pixel-patchInfo.xy;
         vec3 total=vec3(0.);
         for(int j=0;j<8;j++)total+=intervalAt(local,float(j),layerInfo.z).rgb;
-        MULT=vec4(total*(1.3/8.),1.);
+        // Each bin covers an eighth of the horizon. Preserve low energy
+        // color bleed and roll off concentrated highlights without clipping hue.
+        vec3 irradiance=total*(3.4/8.)+reliefBounce(pixel);
+        float peak=max(irradiance.x,max(irradiance.y,irradiance.z));
+        // Lift the weak, broad return while bounding even the hottest
+        // torch cluster below half the intensity of a white receiver.
+        MULT=vec4(irradiance/(.36+2.12*peak),1.);
         return;
     }
     float binIndex=floor(pixel.x/layerInfo.z);

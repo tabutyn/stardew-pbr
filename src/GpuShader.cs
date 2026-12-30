@@ -270,6 +270,8 @@ void main() {
     }
     float exposure=mix(1.,.53,day);
     diffuse+=spill*exposure;
+    // The cascades already apply per-source daylight adaptation at emission.
+    if(chart.z<3.)bounce*=exposure;
     vec2 span=fixedCount>0?nearby(point):vec2(0.);
     for(int j=0;j<int(span.y);j++) {
         float address=span.x+float(j)*3.;
@@ -305,8 +307,8 @@ void main() {
         }
     }
     if(inspectLight==2) {
-        MULT=preview!=0?vec4(bounce*exposure,1.):vec4(0.,0.,0.,1.);
-        ADD=vec4(bounce*exposure,1.);
+        MULT=preview!=0?vec4(bounce,1.):vec4(0.,0.,0.,1.);
+        ADD=vec4(bounce,1.);
         return;
     }
     // Compress only overlapping fixture light. Preserve the hue, the
@@ -319,7 +321,7 @@ void main() {
     float gainLight=1.-surplus*surplus/((.68+surplus)*max(peakLight,.001));
     diffuse=cursorDiffuse+localLight*gainLight;
     extra=cursorSpec+localSpec*gainLight;
-    if(inspectLight==0)factor+=bounce*exposure;
+    if(inspectLight==0)factor+=bounce;
     factor+=diffuse;
     if(day>0.) {
         // Soft shoulder on illumination of a white receiver. Scale all channels

@@ -39,6 +39,7 @@ internal sealed unsafe partial class ShadowDevice
     {
         probeProgram=Link(GpuShader.Vertex,output+GpuShader.Probe);
         use(probeProgram);
+        number(P("sunDepth"),1);number(P("cursorDepth"),3);
         number(P("fixtures"),5);number(P("lightTable"),7);
         number(P("terrain"),9);number(P("paint"),10);number(P("outgoing"),11);
     }
@@ -54,6 +55,25 @@ internal sealed unsafe partial class ShadowDevice
         ((delegate* unmanaged<uint,int,int,void>)gl.Get("DrawArrays"))(4,0,3);
         attach(Framebuffer,Color,Texture,0,0);
         attach(Framebuffer,Color+1,Texture,0,0);
+    }
+
+    // Approximate the spread of relief normals over the 4x4 source texels.
+    // A smooth plane exchanges no energy with its coplanar neighbours.
+    static float Relief(Scene scene,int x,int y,Vector3 face)
+    {
+        float energy=0;
+        int count=0;
+        for(int v=y;v<Math.Min(y+4,scene.H);v++)
+        for(int u=x;u<Math.Min(x+4,scene.W);u++)
+        {
+            int i=v*scene.W+u;
+            var plane=scene.SurfaceNormal[i];
+            if(Vector3.Dot(face,plane)<.97f)continue;
+            float tilt=1-Vector3.Dot(plane,scene.Normal[i]);
+            if(tilt<.5f)energy+=MathF.Max(0,2*tilt);
+            count++;
+        }
+        return MathF.Min(.45f,MathF.Sqrt(energy/Math.Max(1,count)));
     }
 
     void StartChart(Scene scene)
@@ -83,7 +103,10 @@ internal sealed unsafe partial class ShadowDevice
                 var rgb=scene.Frame.Rgb;
                 var tint=owner<0?new Vector3(.5f):new Vector3(rgb[3*i],rgb[3*i+1],rgb[3*i+2])/255;
                 buffer[y*w+x]=new(scene.Frame.Reconstruction.Normal(scene.SurfaceNormal[i]),scene.Height[i]);
-                buffer[w*h+y*w+x]=new(tint,owner);
+                // RGBA32F. Integer alpha identifies the fixture to exclude,
+                // fractional alpha carries the local spread to the GPU.
+                float relief=Grids==ProbeMode.Cascades?Relief(scene,x*4,y*4,scene.SurfaceNormal[i]):0;
+                buffer[w*h+y*w+x]=new(tint,owner+relief);
             }
             fixed(Vector4* samples=buffer)
             {
@@ -96,6 +119,82 @@ internal sealed unsafe partial class ShadowDevice
         }
         finally{System.Buffers.ArrayPool<Vector4>.Shared.Return(buffer);}
     }
+    Vector3? lastLamp;
+    Vector3 lastBeam,lastDir,lastFill;
+    bool softLamp;
+    long lampUpdate;
+    float lastExposure;
+
+    // Global changes must reach unlit rooms and distant surfaces as well.
+    // Ignore sub-minute sky drift until the accumulated difference matters.
+    void EnvironmentChanges(GpuFrame data,bool reset)
+    {
+        var sky=data.Sky;
+        var fill=data.Ambient;
+        if(reset || Vector3.DistanceSquared(fill,lastFill)>.0004f ||
+           (fill==default)!=(lastFill==default) || MathF.Abs(lastExposure-sky.OutdoorExposure)>.025f ||
+           Vector3.DistanceSquared(lastBeam,sky.Beam)>.0004f ||
+           (lastBeam==default)!=(sky.Beam==default) ||
+           sky.Beam!=default && Vector3.DistanceSquared(lastDir,sky.Direction)>.0016f)
+        {
+            lastExposure=sky.OutdoorExposure;
+            lastBeam=sky.Beam;lastDir=sky.Direction;lastFill=fill;
+            for(int y=0;y*PatchSize<geometry.H;y++)
+            for(int x=0;x*PatchSize<geometry.W;x++)
+            {
+                dirtyDirect.Add((x,y));
+                Queue((x,y));
+            }
+        }
+        if(reset)lastLamp=null;
+        // Limit cursor changes to the two footprints plus the ray halo.
+        // Fast direct lighting stays pixel accurate even within a probe cell.
+        bool soft=data.Settings.Samples>1;
+        if(lastLamp is { } previous && soft==softLamp)
+        {
+            float travel=data.Scale.Physical(previous-data.Source).LengthSquared();
+            if(travel<.01f)return;
+            // Coalesce small movements. Request a final draw so a cursor
+            // that comes to rest between refreshes still settles in place.
+            if(travel<32*32 && frame-lampUpdate<6)
+            {
+                PendingLights=true;
+                return;
+            }
+        }
+        lampUpdate=frame;
+        if(lastLamp is { } old)Dirty(new(old,default,134),data.Scale);
+        Dirty(new(data.Source,default,134),data.Scale);
+        lastLamp=data.Source;softLamp=soft;
+    }
+
+    void Queue((int X,int Y) key)
+    {
+        dirtyProbes[key]=new(dirtyProbes.TryGetValue(key,out var existing)?existing.Since:frame,frame,0);
+    }
+
+    void BindEnvironment(GpuFrame data)
+    {
+        void Set(string name,Vector3 v)=>triple(P(name),v.X,v.Y,v.Z);
+        var sun=sunLand.Sun;
+        var m=sun?.Views[0].Matrix??default;
+        transform(P("sunMatrix"),1,0,(float*)&m);
+        Set("solarBeam",data.Sky.Beam);Set("solarDir",data.Sky.Direction);
+        Set("skyFill",data.Ambient*.30f);
+        Set("lampOrigin",data.Source);
+        // Four evenly spaced taps of the same soft shadow ring. A hard
+        // lamp uses slot zero only. The direct pass keeps all 16 samples.
+        int count=data.Settings.Samples>1?4:1;
+        for(int i=0;i<count;i++)
+        {
+            var point=ring[i*4];
+            triple(P(LampTaps[i]),point.X,point.Y,point.Z);
+        }
+        triple(P("lampGrid"),4,count,lampLand.Positions.Length>0?FaceSize:0);
+        four(P("sourceFlags"),Grids==ProbeMode.Cascades?1:0,sun?.Bias??-1,count,1-.51f*data.Sky.OutdoorExposure);
+    }
+    static readonly string[] LampTaps={"lampPoints[0]","lampPoints[1]","lampPoints[2]","lampPoints[3]"};
+
     void Dirty(Emitter e,Reconstruction scale)
     {
         var center=ArtCamera.Project(e.Point);
@@ -110,19 +209,21 @@ internal sealed unsafe partial class ShadowDevice
                 x*block<=center.X+e.Reach && (x+1)*block>=center.X-e.Reach &&
                 y*block<=center.Y+e.Reach*scale.ProjectedRadius && (y+1)*block>=center.Y-e.Reach*scale.ProjectedRadius)
                 dirtyDirect.Add(key);
-            dirtyProbes[key]=new(dirtyProbes.TryGetValue(key,out var existing)?existing.Since:frame,frame,0);
+            Queue(key);
         }
     }
     void RefreshChart(GpuFrame data,int limit)
     {
         var scene=data.World!;
-        if(chartScene==null || !chartScene.TryGetTarget(out var previous) || previous!=scene ||
+        bool reset=chartScene==null || !chartScene.TryGetTarget(out var previous) || previous!=scene ||
             previousMode!=Grids || data.Shadows!=lastShadows ||
-            chartModels==null || !chartModels.TryGetTarget(out var models) || !ReferenceEquals(models,data.Landscape))
+            chartModels==null || !chartModels.TryGetTarget(out var models) || !ReferenceEquals(models,data.Landscape);
+        if(reset)
         {
             StartChart(scene);
             chartModels=new(data.Landscape);
         }
+        if(Grids==ProbeMode.Cascades)EnvironmentChanges(data,reset);
         previousMode=Grids;lastShadows=data.Shadows;
         currentSources.Clear();
         foreach(var e in data.Fixtures)
@@ -144,10 +245,11 @@ internal sealed unsafe partial class ShadowDevice
         if(Grids==ProbeMode.Cascades)PrepareIntervals(data);
         use(probeProgram);
         if(!gl.Legacy)((delegate* unmanaged<uint,void>)gl.Get("DisableVertexAttribArray"))(0);
+        BindEnvironment(data);
         four(P("tileGrid"),tiles.Left,tiles.Top,tiles.Width,tiles.Height);
         triple(P("tableSize"),listMap.W,listMap.H,FixtureTiles.Side);
         triple(P("atlas"),geometry.W,geometry.H,data.Scale.ZScale);
-        four(P("localGrid"),columns,rows,side,0);
+        four(P("localGrid"),columns,rows,side,data.Sky.OutdoorExposure);
         Unit(9);bindTexture(Texture,geometry.Id);
         Unit(10);bindTexture(Texture,albedo.Id);
         var focus=ArtCamera.Project(data.Focus)/(PatchSize*4);
@@ -208,7 +310,10 @@ internal sealed unsafe partial class ShadowDevice
     }
     void BindChart(GpuFrame data)
     {
-        bool active=Grids!=ProbeMode.Exact && data.World!=null && data.Fixtures.Any(e=>e.Reach>0);
+        bool environment=Grids==ProbeMode.Cascades && data.World is { } world &&
+            (data.Sky.Beam!=default || data.Ambient!=default ||
+             new Emitter(data.Source,default,134).Reaches(new(0,0,world.W,world.H,0,0),data.Scale));
+        bool active=Grids!=ProbeMode.Exact && data.World!=null && (environment || data.Fixtures.Any(e=>e.Reach>0));
         long start=System.Diagnostics.Stopwatch.GetTimestamp();
         // Use observed presentation cadence, without a GPU synchronization.
         // Skip long idle gaps when the previous scene had no pending work.

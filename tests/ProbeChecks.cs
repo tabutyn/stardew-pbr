@@ -161,6 +161,57 @@ internal static class ProbeChecks
         Draw();
         check((read(target)[foot]&0xffffff)==0 && !gpu.PendingLights && gpu.SubmittedLights==0,
             "removing a light cancels its pending cache update on the same draw");
+        // A room without a registered fixture can still have a lamp,
+        // ambient illumination and a sunlit exterior.
+        gpu.Inspect=LightInspection.Bounce;
+        packet.Source=new(160,96,13);
+        Settle();var cursor=read(target);
+        check(gpu.SubmittedLights==0 && Band(cursor,86)>0 && Band(cursor,38)==0,
+            "cursor alone returns light from the painted side of the wall");
+        packet.Source=new(162,96,13);
+        Draw();
+        packet.Source=new(164,96,13);
+        int smallMotion=Settle();
+        var stopped=read(target);
+        gpu.Grids=ProbeMode.Exact;
+        Draw();
+        gpu.Grids=ProbeMode.Cascades;
+        Settle();
+        check(smallMotion<80 && !stopped.SequenceEqual(cursor) && stopped.SequenceEqual(read(target)),
+            "a burst of small cursor movements settles to the exact cold-start image at the final point");
+        packet.Source=new(30,96,13);
+        Settle();var moved=read(target);
+        check(Band(moved,86,30)>Band(cursor,86,30) && Band(moved,86)<Band(cursor,86),
+            "moving the cursor refreshes the old and new bounce footprints");
+        packet.Source=new(-500,0,0);
+        packet.Sky=Sky.Interior;
+        packet.Ambient=packet.Sky.Ambient;
+        Settle();var interior=read(target);
+        check(Band(interior,86)>0 && Band(interior,38)==0,
+            "room fill returns from nearby painted walls even with every fixture off");
+        var grain=Room(235);
+        for(int i=w*80;i<w*h;i++)grain.Normal[i]=Vector3.Normalize(new(i%2==0?.28f:-.28f,0,1));
+        packet.World=grain;
+        Settle();var textured=read(target);
+        check(Band(textured,158)>Band(interior,158)+80,
+            "adjacent relief normals exchange nearby color over an otherwise level floor");
+        packet.World=gray;
+        packet.Ambient=Vector3.Zero;
+        packet.Sky=sky with { Beam=Vector3.One, Direction=Vector3.UnitY };
+        Settle();var sunlit=read(target);
+        packet.Sky=packet.Sky with {OutdoorExposure=1};
+        Settle();
+        check(Band(read(target),86)==Band(sunlit,86),
+            "daylight adaptation on artificial lights never dims the solar bounce");
+        packet.Sky=packet.Sky with {Direction=-Vector3.UnitY};
+        Settle();var unlit=read(target);
+        check(Band(sunlit,86)>0 && Band(unlit,86)==0,
+            "only solar illumination on the front face reflects from the wall");
+        packet.Sky=sky;
+        Settle();
+        check(Band(read(target),86)==0 && !gpu.PendingLights,
+            "a fully dark scene retains no indirect floor or wall energy");
+        gpu.Inspect=LightInspection.Combined;
         packet.LiveSources=false;
         // Two receivers at the same artwork coordinate. Only the lower one
         // lies beneath the bridge. Never copy light across the depth change.

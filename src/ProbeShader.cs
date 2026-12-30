@@ -6,7 +6,11 @@ internal static partial class GpuShader
     // coordinate. The stored height disambiguates vertically stacked floors.
     // These coordinates are independent of the current display camera.
     internal const string Probe=@"
-uniform sampler2D terrain, paint, fixtures, outgoing;
+uniform sampler2D terrain, paint, fixtures, outgoing, sunDepth, cursorDepth;
+uniform vec3 skyFill, solarBeam, solarDir, lampOrigin, lampGrid;
+uniform vec4 sourceFlags; // cascades, sun bias, cursor tap count, cursor weight
+uniform mat4 sunMatrix;
+uniform vec3 lampPoints[4];
 uniform vec4 localGrid;
 uniform vec3 atlas;
 uniform int stage;
@@ -14,6 +18,37 @@ uniform int stage;
 vec3 pointAt(vec2 cell,float z) {
     vec2 art=cell*4.+2.5;
     return vec3(art.x,art.y+z,z);
+}
+// Illuminate the sending surface, using the world shadow maps already
+// rendered for direct shading. Never include last frame's bounced light.
+vec3 environment(vec3 point,vec3 normal) {
+    vec3 light=skyFill;
+    float cosine=dot(normal,solarDir);
+    if(cosine>0. && dot(solarBeam,solarBeam)>0.) {
+        vec3 uv=(sunMatrix*vec4(point,1.)).xyz*.5+.5;
+        bool outside=any(lessThan(uv.xy,vec2(0.))) || any(greaterThanEqual(uv.xy,vec2(1.)));
+        if(sourceFlags.y<0. || outside || uv.z<=SAMPLE(sunDepth,uv.xy).r+sourceFlags.y)
+            light+=cosine*solarBeam;
+    }
+    vec3 units=vec3(1.,1.,atlas.z);
+    vec3 delta=(lampOrigin-point)*units;
+    if(dot(delta,delta)<18000.) {
+        float pool=0.;
+        for(int i=0;i<4;i++) {
+            if(float(i)>=sourceFlags.z)break;
+            vec3 ray=(lampPoints[i]-point)*units;
+            float d2=dot(ray,ray);
+            float fall=1.-d2/17689.;
+            if(fall<=0. || d2<.0001 || dot(normal,ray)<=0.)continue;
+            if(lampGrid.z>0.) {
+                vec3 uv=cube(-ray+normal*(.12+sqrt(d2)/lampGrid.z),float(i)*4.,lampGrid);
+                if(uv.z>SAMPLE(cursorDepth,uv.xy).r)continue;
+            }
+            pool+=dot(normal,ray)*inversesqrt(d2)*1.82*fall*sqrt(fall)/(1.+d2/3800.);
+        }
+        light+=vec3(1.,.74,.43)*(pool*sourceFlags.w/sourceFlags.z);
+    }
+    return light;
 }
 void direct(vec2 cell) {
     vec2 uv=(cell+.5)/atlas.xy;
@@ -31,7 +66,7 @@ void direct(vec2 cell) {
         float fall=1.-d2/(source.w*source.w);
         if(fall<=0. || d2<.0001)continue;
         vec4 color=entry(address+1.);
-        if(color.w>=0. && color.w==pigment.w)continue;
+        if(color.w>=0. && color.w==floor(pigment.w))continue;
         float slot=entry(address+2.).x;
         if(slot>=0.) {
             vec3 test=cube(-ray+info.xyz*.2,slot,localGrid.xyz);
@@ -43,8 +78,10 @@ void direct(vec2 cell) {
         incident+=intensity*nl;
     }
     // Separate direct-only exitance. No previous bounce can enter this pass.
+    // Apply daylight adaptation to artificial lights exactly once.
+    if(sourceFlags.x>0.)incident=incident*mix(1.,.53,localGrid.w)+environment(point,info.xyz);
     MULT=vec4(distant,1.);
-    ADD=vec4(pigment.rgb*min(incident,vec3(3.)),1.);
+    ADD=vec4(pigment.rgb*min(incident,vec3(3.)),fract(pigment.w));
 }
 // March in the fixed art chart, testing the physical height of the segment
 // against the frontmost surface. Do not see through an intervening crest.
@@ -105,7 +142,14 @@ void gatherLight(vec3 point,vec3 face,out vec3 wide,out vec3 bounce,out float we
         if(any(lessThan(cell,vec2(0.))) || any(greaterThanEqual(cell,chart.xy)))continue;
         vec2 uv=(cell+.5)/chart.xy;
         vec4 sampleFace=SAMPLE(terrain,uv);
-        if(abs(sampleFace.w-point.z)>2.5 || dot(sampleFace.xyz,face)<.94)continue;
+        if(dot(sampleFace.xyz,face)<.94)continue;
+        float dz=sampleFace.w-point.z;
+        if(chart.z==3.) {
+            // A vertical wall changes Z every row. Test distance to the
+            // receiving plane so adjacent taps on that wall still blend.
+            vec2 d=(cell-grid)*4.;
+            if(abs(dot(face,vec3(d.x,d.y+dz,dz*params.x)))>1.5)continue;
+        } else if(abs(dz)>2.5)continue;
         vec2 w=mix(1.-f,f,corner);
         float a=w.x*w.y;
         vec4 fieldLight=SAMPLE(spread,uv);

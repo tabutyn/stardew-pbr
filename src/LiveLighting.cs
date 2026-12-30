@@ -374,7 +374,8 @@ internal sealed class LiveLighting
             bool indirect=e.Button==SButton.F8 && (helper.Input.IsDown(SButton.LeftControl) || helper.Input.IsDown(SButton.RightControl));
             if(compare || indirect)
             {
-                if(orbit?.Editing==true || !Context.IsPlayerFree || Game1.activeClickableMenu!=null ||
+                if(orbit?.Editing==true ||
+                   ((!Context.IsPlayerFree || Game1.activeClickableMenu!=null) && !TelevisionDialogue()) ||
                    Game1.keyboardDispatcher?.Subscriber?.Selected==true || !Available())return;
                 helper.Input.Suppress(e.Button);
                 if(GpuComposite.Device is not { } gpu)
@@ -729,8 +730,17 @@ internal sealed class LiveLighting
         // SMAPI's absolute position may still reference the previous
         // viewport on the first tick through a door.
         var mouse=helper.Input.GetCursorPosition().ScreenPixels;
-        return pointer.Read(view.X,view.Y,view.Width,view.Height,(int)mouse.X,(int)mouse.Y,
-            Game1.activeClickableMenu!=null || Game1.dialogueUp);
+        bool hold=(Game1.activeClickableMenu!=null || Game1.dialogueUp) && !TelevisionDialogue();
+        return pointer.Read(view.X,view.Y,view.Width,view.Height,(int)mouse.X,(int)mouse.Y,hold);
+    }
+
+    static bool TelevisionDialogue()
+    {
+        if(Game1.activeClickableMenu is not StardewValley.Menus.DialogueBox dialogue)return false;
+        // Stardew keeps callbacks around after a broadcast. Check the
+        // current question or the actual playing screen as well.
+        return dialogue.isQuestion && Game1.currentLocation?.afterQuestion?.Target is StardewValley.Objects.TV ||
+            Game1.afterDialogues?.Target is StardewValley.Objects.TV tv && PlacedFurniture.Broadcast(tv)!=null;
     }
 
     View Current()=>Current(area);
