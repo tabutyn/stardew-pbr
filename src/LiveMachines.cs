@@ -38,12 +38,13 @@ internal sealed partial class LiveObjects
         var machine=new Machine(obj);
         machines[tile]=machine;
         if(obj.GetType()!=typeof(ItemObject) || obj.isLamp.Value || !MachinePose.Supported)return false;
-        var design=Designs.Craft(-1,obj.Name,false,obj.QualifiedItemId);
+        var design=Designs.Craft(obj.ParentSheetIndex,obj.Name,false,obj.QualifiedItemId);
         if(design==Design.AutoPetter)return AddPetter(tile,machine);
-        bool reviewedProcessor=design is Design.AutoGrabber or Design.MushroomLog or Design.Crystalarium or Design.CoffeeMaker ||
-            CapsuleArt.Model(design) || Builder.AuthoredMachine(design) && design is not (Design.FarmTapper or Design.Textile or Design.Cask or Design.WoodChipper or Design.MiniForge);
-        if(!reviewedProcessor && design is not (Design.Jar or Design.Press or Design.Kiln or Design.Furnace or Design.Machine))
-            return false;
+        // Select by the native draw contract. A newly modelled single-frame
+        // craftable automatically gets live placement, even before review.
+        if(design is Design.FarmTapper or Design.Textile or Design.Cask or Design.WoodChipper or Design.MiniForge ||
+            obj.Name=="Incubator")return false;
+        if(design==Design.None)design=Design.Machine;
         var data=ItemRegistry.GetData(obj.QualifiedItemId);
         if(data==null || data.GetTexture()!=Game1.bigCraftableSpriteSheet)return false;
         machine.Design=design;
@@ -88,7 +89,8 @@ internal sealed partial class LiveObjects
             for(int y=0;y<32;y++)
             for(int x=0;x<16;x++)
                 samples[16*y+x]=atlas[(rect.Y+y)*texture.Width+rect.X+x].PackedValue;
-            model=PlacedShape.Machine(design,samples);
+            model=PlacedShape.Machine(design,samples) ??
+                PropShape.Fit(Kind.Machine,16,32,samples.ToArray(),false);
             machineFrames[key]=model;
         }
         if(model==null)return false;

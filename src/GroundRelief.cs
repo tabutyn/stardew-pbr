@@ -65,13 +65,18 @@ internal static class GroundRelief
     {
         Finish.Turf=>1.22f*tone+.035f*(Grain(x,y)+Grain(x,y-1)),
         Finish.Sand=>1.5f*tone+.074f*Grain(x,y)+.105f*Drift(x,y),
-        Finish.Snow=>.85f*tone+.038f*Grain(x,y),
+        Finish.Snow=>1.10f*tone+.018f*Grain(x,y),
         Finish.Soil=>1.7f*tone+.053f*Grain(x,y),
         Finish.Packed=>3.1f*tone+.055f*Grain(x,y),
         Finish.Stone=>1.65f*tone,
         Finish.Boards=>1.35f*tone,
         _=>1.15f*tone
     };
+
+    // White drift over a blue, compacted base. Hue as well as
+    // brightness matters, since both snow colours have full blue.
+    internal static float SnowDepth(int r,int g,int b)=>
+        Math.Clamp((r*2+g-b-208)/520f,0,.55f);
 
     // Reuse the capture's luma scratch after all cutouts are complete.
     // Only the final lighting normals persist on the scene.
@@ -101,6 +106,8 @@ internal static class GroundRelief
                         else {r=f.Rgb[3*i];g=f.Rgb[3*i+1];b=f.Rgb[3*i+2];}
                         var finish=mask[i]=Material(f.Sprites[f.Owner[i]].Kind,hint,r,g,b);
                         float tone=(.32f*r+.53f*g+.15f*b)/255;
+                        if(finish==Finish.Snow)
+                            tone=SnowDepth(r,g,b);
                         heights[i]=Height(finish,tone,x+f.Area.X,y+f.Area.Y);
                     }
                 }
@@ -129,6 +136,23 @@ internal static class GroundRelief
                         dx*=scale;dy*=scale;
                     }
                     var face=s.SurfaceNormal[i];
+                    // Average only the broad slope of contiguous dry
+                    // surfaces, never their painted detail or a cliff.
+                    if(s.Terrain is { } land && !land.IsRamp(i) && face.Z>.65f)
+                    {
+                        var axis=face*4;
+                        void Add(int j)
+                        {
+                            if(mask[j]==Finish.None || Math.Abs(s.Height[j]-s.Height[i])>1 ||
+                                s.SurfaceNormal[j].Z<=.65f || land.IsRamp(j))return;
+                            axis+=s.SurfaceNormal[j];
+                        }
+                        if(x>0)Add(i-1);
+                        if(x+1<w)Add(i+1);
+                        if(y>0)Add(i-w);
+                        if(y+1<h)Add(i+w);
+                        if(axis.X!=0 || axis.Y!=0)face=Vector3.Normalize(axis);
+                    }
                     if(face==Vector3.UnitZ)
                         s.Normal[i]=Vector3.Normalize(new(dx,dy,camera.ZScale));
                     else

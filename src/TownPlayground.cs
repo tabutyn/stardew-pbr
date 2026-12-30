@@ -17,6 +17,17 @@ internal sealed partial class Builder
             {NativeContacts=true};
     }
 
+    internal static float SlideLip(float x)
+    {
+        // Cubic end sections meet the straight run with matching slope.
+        const float slope=(47-1.6f)/43;
+        if(x<=27)return 47;
+        if(x<33)return 47-slope*(x-27)*(x-27)/12;
+        if(x<69)return 47-slope*(x-30);
+        if(x<77)return 1.6f+slope*(77-x)*(77-x)/16;
+        return 1.6f;
+    }
+
     void FitSlide(Func<int,int,bool> ink,Func<int,int,uint> art)
     {
         const int h=PlaygroundSize;
@@ -47,17 +58,19 @@ internal sealed partial class Builder
             if(right.Bottom<=right.Top)right=left;
             return ((left.Top+right.Top)*.5f,(left.Bottom+right.Bottom)*.5f);
         }
-        // Retain both lips and an open trough. The near lip seats where
-        // the last painted row meets the sand, so the foot stays low.
+        // The narrow painted throat is partly hidden by the deck. Its
+        // lower edge cannot determine the height of the whole chute.
+        // Ease the centreline out of the 47px landing and level it onto
+        // the sand. Fit one continuous circular trough between the rails.
         AppendPaintedVolume(h,h,Chute,(x,y,_)=>
         {
             var (top,bottom)=CrossSection(x);
             float span=Math.Max(1,bottom-top);
-            float across=Math.Clamp((y-top)/span,0,1);
-            float rim=h-bottom-1.4f;
-            float trough=Math.Clamp(span*.19f,0,Math.Max(0,rim-.35f));
-            float z=rim-4*trough*across*(1-across);
-            return (Math.Max(0,z),Math.Max(0,z-1.15f));
+            float across=Math.Clamp(2*(y-top)/span-1,-1,1);
+            float rim=SlideLip(x);
+            float radius=Math.Min(.32f*span,Math.Max(0,rim-.55f));
+            float z=rim-radius*MathF.Sqrt(Math.Max(0,1-across*across));
+            return (z,Math.Max(0,z-1.15f));
         },compact:true);
 
         // Behind the climbing face the landing is horizontal. Its

@@ -49,6 +49,15 @@ internal static class SkyTests
             Length(Sky.Review)>1.7f && Length(Sky.Review)<Length(dawn) &&
             Enumerable.Range(360,780).All(m=>Vector3.Distance(Day(m).Direction,Day(m+1).Direction)<.025f),
             "low sun stays near the camera axis and turns continuously through the afternoon");
+        check(new[]{1020,1140,1200}.All(dusk=>{
+            Vector2 Tip(int minute)
+            {
+                var d=Sky.At(minute,dusk,dusk+60,0,0).Direction;
+                return -18*new Vector2(d.X,d.Y)/d.Z;
+            }
+            var steps=Enumerable.Range(0,6).Select(i=>Tip(700+i*10)-Tip(690+i*10)).ToArray();
+            return steps.All(d=>d.Y>.28f) && steps.Max(d=>d.Length())<1.6f*steps.Min(d=>d.Length());
+        }),"an 18px post shadow advances every ten minutes through solar noon in every season");
         var dial=new RenderSettings();
         var hours=new[]{720,960,1170,1320,360,540};
         check(hours.All(h=>(dial=dial.ReviewStep(0,false,false)).PreviewMinutes==h) &&

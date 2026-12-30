@@ -133,7 +133,7 @@ internal sealed partial class Terrain
     void FitStreamFall(RiverFall stream)
     {
         int left=stream.X,right=left+stream.Span,top=stream.Y;
-        const int shoulder=32;
+        const int shoulder=48;
         int first=Math.Max(0,left-shoulder),last=Math.Min(w,right+shoulder);
         int foot=top+stream.Contact;
         bool copied=false;
@@ -175,7 +175,10 @@ internal sealed partial class Terrain
             var east=GroundEdge(i,x+1,y,.5f);
             float Z(Vector3 p,int row)
             {
-                float q=Math.Clamp(Math.Max(left-p.X,p.X-right)/shoulder,0,1);
+                // The two full stone columns straddling the spill use
+                // identical course heights. Only the next dry column
+                // blends into the neighbouring terrain.
+                float q=Math.Clamp((Math.Max(left-p.X,p.X-right)-32)/(shoulder-32),0,1);
                 // The spray occupies both edge frames. Join the rock
                 // to the same spill profile there instead of carrying
                 // a second, higher waterline through the curtain.

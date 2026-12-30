@@ -132,6 +132,7 @@
     <Compile Include="../src/SerpentArt.cs" />
     <Compile Include="../src/CritterArt.cs" />
     <Compile Include="../src/PropShape.cs" />
+    <Compile Include="../src/DrawPose.cs" />
     <Compile Include="../src/LiveScene.cs" />
     <Compile Include="../src/LanternMotion.cs" />
     <Compile Include="../src/Geometry.cs" />

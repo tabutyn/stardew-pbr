@@ -59,6 +59,7 @@ uniform sampler2D sentLight, receivers, sunA, sunB, areaA, areaB, fixtures, visi
 uniform mat4 sunlightA, sunlightB;
 uniform vec3 stepXA, stepYA, stepXB, stepYB;
 uniform vec3 bias, eye, ambient, beam, sunDir, dims, patchOffset;
+uniform int underground;
 uniform vec4 center; // cursor position and linear light gain
 uniform vec4 rect, params, localGrid, sunSize;
 uniform vec3 lights[16];
@@ -341,7 +342,9 @@ void main() {
     }
     // Display-only gain. Do not change the sending cells, source maps,
     // direct term, or cascade history, including when the slider is zero.
-    bounce*=float(indirectPercent)*.01;
+    // Enclosed stone returns more of the fixtures' light. Only raise
+    // measured indirect illumination, preserving dark unlit passages.
+    bounce*=float(indirectPercent)*(underground!=0?.016:.01);
     if(inspectLight==3) {
         // Raw static source cells, before interval tracing and temporal
         // blending. Keep probe resolution and show missing coverage as black.

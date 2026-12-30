@@ -94,6 +94,7 @@ internal sealed class LiveFurniture
         }
     }
 
+    internal Cutout? Body(Furniture item)=>entries.GetValueOrDefault(item)?.Sheet;
     public bool Owns(Furniture item)=>entries.TryGetValue(item,out var state) && state.Sheet!=null;
     public Cutout[] Include(Cutout[] actors,View view)=>layer.Include(actors,view);
 

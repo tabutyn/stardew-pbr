@@ -302,6 +302,8 @@ internal sealed partial class Capture
             // There is no downstream receiver beyond the map. A final
             // painted lip must not bend down towards imaginary water.
             if(y+1==floor.LayerHeight && sprite!=null && !openSea)edges|=Dry.S;
+            if(!openSea && sprite is {Family:"outdoorstilesheet"} && edges!=0 && deck==null)
+                edges|=Terrain.TimberShoulder(x,y,(a,b)=>MapTerrain.Stone(MapTerrain.FirstFrame(Upper(a,b))));
             var stamp=new Coast(edges,level,sprite,cap,submergedTip?null:rock,openSea,deck,pad);
             if(inside)coast[ty*columns+tx]=stamp;
             else coastBorder[(tx,ty)]=stamp;
@@ -450,7 +452,12 @@ internal sealed partial class Capture
                 {
                     var art=new uint[256];
                     for(int j=0;j<256;j++)art[j]=leaf[(v+j/16)*pad.Source.Width+u+j%16].PackedValue;
-                    if((uint)x<columns && (uint)y<(h+15)/16)world.PadArt.Add((x*16,y*16,art));
+                    if((uint)x<columns && (uint)y<(h+15)/16)
+                    {
+                        world.PadArt.Add((x*16,y*16,art));
+                        if(Terrain.MapAsset(pad.Source.Name).Equals("winter_outdoorsTileSheet",StringComparison.OrdinalIgnoreCase))
+                            world.IceFloes.Add((x*16,y*16));
+                    }
                 }
             }
             bool sand=world.BeachTide && cell.Level==TidalArt.BeachWater &&

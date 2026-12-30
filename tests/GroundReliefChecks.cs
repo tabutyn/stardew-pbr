@@ -7,6 +7,15 @@ internal static class GroundReliefChecks
 {
     internal static void Run(Action<bool,string> check)
     {
+        var ink=Enumerable.Repeat(0xffffcc88u,256).ToArray();
+        for(int y=4;y<12;y++)for(int x=4;x<12;x++)ink[16*y+x]=0xffffffff;
+        var skin=SpriteTile.Powder(ink);
+        check(skin!=null && skin==SpriteTile.Powder(ink) && skin.Cell(8,8).Center>skin.Cell(1,1).Center &&
+              skin.Cell(8,8).Center<.5f && Enumerable.Range(0,16).All(x=>skin.Cell(x,0).Top==0 &&
+              skin.Cell(x,15).Bottom==0 && skin.Cell(0,x).A==0 && skin.Cell(15,x).C==0),
+            "the same snow frame reuses one shallow white mound with four flat sockets");
+        check(SpriteTile.Powder(Enumerable.Repeat(0xff408020u,256).ToArray())==null,
+            "a winter palette cannot raise unpainted soil or dark foliage");
         const int w=96,h=64;
         var camera=Reconstruction.Game;
         check(GroundRelief.Classify("Maps/fall_outdoorsTileSheet",175,null)==Finish.Turf &&

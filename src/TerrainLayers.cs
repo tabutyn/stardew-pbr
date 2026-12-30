@@ -184,7 +184,8 @@ internal sealed partial class SpriteLandscape
                         {
                             int inset=end.Id==441?col:16-col;
                             float floor=steps.Profile(y*16+row);
-                            float weight=SpriteTile.EndWeight(inset);
+                            // Up to five tread columns show through the cheek.
+                            float weight=Math.Clamp((inset-5)*.5f,0,1);
                             return floor+(steps.Shelf-floor)*weight-seat;
                         }
                         samples[pixel]=new(Height(u,v),Height(u+1,v),Height(u+1,v+1),Height(u,v+1));
@@ -200,7 +201,10 @@ internal sealed partial class SpriteLandscape
                         // The structural sprite partitions the two fields.
                         // The layer mask selects paint independently.
                         var run=stair!.Value;
-                        if(v<edge.FirstUpper(u))
+                        // The outside of a painted rear turn belongs to
+                        // the path. Never raise transparent Back pixels
+                        // above the approach inside the square corner.
+                        if(v<edge.FirstUpper(u) || edge.Turn && !primary && !stack[0].Solid(pixel))
                             samples[pixel]=run.Surface(x*16+u,y*16+v,seat);
                         else if(placement.Z!=run.Low)
                         {

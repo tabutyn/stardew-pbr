@@ -56,7 +56,9 @@ internal static class ReviewWeather
     static Color Tint(Color native)
     {
         var location=Game1.currentLocation;
-        if(location?.IsOutdoors!=true)return native;
+        if(location==null)return native;
+        if(LocalSky.Cave(location))return Color.Lerp(native,Color.Black,world?.SkyWeight??0);
+        if(!location.IsOutdoors)return native;
         if(Active(location))return Color.Black;
         // Outdoors the common sky supplies dusk and night. Retain the native
         // lightmap in Original and blend its tint back as Q fades out.

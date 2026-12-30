@@ -41,10 +41,13 @@ internal sealed class LilyPad : WaterMesh
 {
     internal static bool Sprite(int id)=>id is >=1293 and <=1296 or >=1318 and <=1321;
     internal readonly int Level;
-    internal LilyPad(int x,int y,int level,uint[] art):base(art,16,0,0,16,255)
+    internal LilyPad(int x,int y,int level,uint[] art,bool ice=false):base(art,16,0,0,16,255)
     {
         Level=level;
-        for(int i=0;i<Points.Length;i++)Points[i]+=new Vector3(x,y+level,level);
+        // Opaque winter floes ride above the liquid. Keep their
+        // footprint on the native ray and the bed at its own height.
+        float z=ice?level+1:level;
+        for(int i=0;i<Points.Length;i++)Points[i]+=new Vector3(x,y+z,z);
     }
 }
 

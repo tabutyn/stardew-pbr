@@ -66,6 +66,7 @@ internal sealed class GpuFrame
     internal (int Left,int Right)[] Changes=Array.Empty<(int,int)>();
     internal bool Full=true,SurfaceChanged=true;
     internal long Revision;
+    internal bool Mismatch(int pixel,int owner)=>(Data[pixel].Position.W>=3)!=(owner<0);
     internal void Edit(bool full)
     {
         Revision++;

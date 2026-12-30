@@ -295,6 +295,7 @@ internal static class MapTerrain
             ?QuarryLanding.Measure(GorgeWalkable,QuarrySand):null;
         var westGorge=mine && QuarryLanding.NativeWest(IslandStone)
             ?QuarryLanding.MeasureWest(GorgeWalkable):null;
+        bool lakeGorge=quarry?.Count>0 && westGorge?.Count>0;
         bool gorgeSpur=westGorge!=null && Terrain.NativeGorgeSpur(IslandStone,BackTile);
         // Decide for the whole location, even when a small capture
         // contains only a regular cliff beside a measured landing.
@@ -522,7 +523,7 @@ internal static class MapTerrain
             bool westLanding=westGorge!=null && dry && !gorgeBed && foot==0 && stair==0 &&
                 westGorge.Contains((x,y));
             if(gorgeBed)surfaceZ=0;
-            if(quarryLanding)surfaceZ=WalkLevels.Rise;
+            if(quarryLanding)surfaceZ??=lakeGorge?0:WalkLevels.Rise;
             // The measured path can run clear across the map. Only pin
             // the actual abutment. The approach meets the low path at
             // the opposite rim and stops at the first solid rock course.
@@ -535,7 +536,9 @@ internal static class MapTerrain
                 bool fringe=rock is 102 or 125 or 136 or 419 &&
                     (westGorge.Contains((x,y+1)) || westGorge.Contains((x-1,y+1)));
                 approach=westLanding || fringe;
-                if(approach && QuarryLanding.Approach(x*16,y*16)==WalkLevels.Rise)surfaceZ=WalkLevels.Rise;
+                // A walkable shore fixes both ends of the level deck.
+                // The upper surface begins only at the back of the spur.
+                if(approach && y<28)surfaceZ??=0;
                 if(!approach && rock>=0 && SpriteProfiles.RockTile(rock))
                 {
                     var stone=SpriteTile.Get(new("outdoorsTileSheet",rock));
@@ -655,9 +658,11 @@ internal static class MapTerrain
                 // These multi-layer assemblies have their own surveyed
                 // surfaces. Reserve their footprint before projecting the
                 // shared outdoor fields, including off-camera continuations.
-                TimberDeck:timber && deck,PairedApproach:approach,SiteSurface:AuthoredSurface(floor) || AuthoredSurface(top) ||
+                TimberDeck:timber && deck,PairedApproach:approach,LakeGorge:lakeGorge,SiteSurface:AuthoredSurface(floor) || AuthoredSurface(top) ||
                     mineWall && x*16>=MountainMineCliff.Left && x*16<MountainMineCliff.Right && y*16<MountainMineCliff.Bottom &&
-                        !SpriteProfiles.RockTile(Stone(top)) ||
+                        (!SpriteProfiles.RockTile(Stone(top)) ||
+                         x*16>=MountainMineCliff.ArchLeft-16 && x*16<=MountainMineCliff.ArchRight &&
+                         y*16>=MountainMineCliff.ArchTop && y*16<MountainMineCliff.ArchBottom) ||
                     (quarryRim || westGorge!=null) && x>=QuarryLanding.WestRim,
                 GroundFinish:floor==null?default:GroundRelief.Classify(floor.TileSheet.ImageSource,floor.TileIndex,
                     floor.TileIndexProperties.TryGetValue("Type",out var type)?type.ToString():null));
