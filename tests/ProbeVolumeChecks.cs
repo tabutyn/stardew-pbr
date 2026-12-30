@@ -16,7 +16,7 @@ internal static class ProbeVolumeChecks
             start=g.End;
             count+=g.Columns*g.Rows*g.Layers;
         }
-        check(count==4680 && start==128,"all probe layers cover a common 3D extent out to the trace limit");
+        check(count==4680 && start==32,"all probe layers cover a common 3D extent out to the trace limit");
         foreach(int pitch in new[]{8,16,22})
         {
             var box=new ProbeBox(new(16,48,-pitch),pitch,40,32,8);
@@ -25,8 +25,9 @@ internal static class ProbeVolumeChecks
             {
                 var grid=new ProbeVolume(l,box);
                 check(grid.Columns*grid.Resolution==box.Width && grid.Rows*grid.Resolution==box.Height &&
-                    grid.Layers*grid.Pitch==box.Z*box.Step && grid.Start==end && grid.Start<grid.End &&
-                    (l!=3 || grid.End==128),$"live grid {l} at pitch {pitch} keeps one physical box and contiguous rays");
+                    grid.Layers*grid.Pitch==box.Z*box.Step && grid.Start==end && grid.Start<grid.End && grid.End==grid.Pitch &&
+                    (l==0 || 2*grid.Start==grid.Pitch) &&
+                    (l!=3 || grid.End==8*pitch),$"live grid {l} at pitch {pitch} keeps one physical box and contiguous rays");
                 end=grid.End;
             }
         }
@@ -85,6 +86,7 @@ internal static class ProbeVolumeChecks
             packet.Edit(true);
             packet.Fixtures.Clear();
             check((draw(true)[foot]&0xffffff)==0,"removing the only source clears volume light");
+            WallSweep(gpu,field,packet,draw,check);
         }
         finally
         {
@@ -95,59 +97,123 @@ internal static class ProbeVolumeChecks
         }
     }
 
-    static void CheckReadback(ShadowDevice gpu,Scene field,GpuFrame packet,Func<bool,uint[]> draw,
-        uint[] expected,Action<bool,string> check)
+    static string[] Capture(ShadowDevice gpu,Scene field,Func<bool,uint[]> draw,out uint[] colors)
     {
         var path=Path.Combine(Path.GetTempPath(),"pbr-live-"+Guid.NewGuid().ToString("N"));
         var done=new TaskCompletionSource<string>();
         try
         {
-            var box=ProbeBox.Place(packet,null);
             gpu.Atlas=new(path,field,null,s=>done.TrySetResult(s),Live:true);
-            var atCapture=draw(true);
+            colors=draw(true);
             if(!done.Task.Wait(30000) || !done.Task.Result.StartsWith("Saved probe atlas ",StringComparison.Ordinal))
                 throw new InvalidOperationException(done.Task.IsCompleted?done.Task.Result:"Live probe export timed out");
             var file=File.ReadAllText(Directory.GetFiles(path,"*.html").Single());
             const string marker="const packets=[";
             int a=file.IndexOf(marker,StringComparison.Ordinal)+marker.Length;
             int b=file.IndexOf("];",a,StringComparison.Ordinal);
-            var packets=file[a..b].Split(',',StringSplitOptions.TrimEntries|StringSplitOptions.RemoveEmptyEntries);
-            check(packets.Length==24 && expected.SequenceEqual(atCapture) && expected.SequenceEqual(draw(true)),
-                "a live readback preserves shading and includes every GPU face");
-            int hits=0,red=0;
-            bool consistent=true;
-            for(int level=0;level<4;level++)
-            for(int face=0;face<6;face++)
-            {
-                using var input=new MemoryStream(Convert.FromBase64String(packets[6*level+face].Trim('"')));
-                using var gzip=new GZipStream(input,CompressionMode.Decompress);
-                int span=(box.Z>>level)*box.Height*box.Width*4;
-                var raw=new byte[3*span*2];
-                gzip.ReadExactly(raw);
-                var px=System.Runtime.InteropServices.MemoryMarshal.Cast<byte,Half>(raw.AsSpan());
-                for(int i=0;i<span;i+=4*13)
-                {
-                    float trans=(float)px[2*span+i+3];
-                    consistent&=trans>=0 && trans<=1;
-                    if(px[span+i+3]==(Half)0)
-                    {
-                        if(level==3)consistent&=trans==1;
-                        continue;
-                    }
-                    hits++;
-                    if((float)px[span+i]>.01f)red++;
-                    consistent&=trans==0;
-                    for(int c=0;c<3;c++)
-                        consistent&=Math.Abs((float)px[span+i+c]-(float)px[2*span+i+c])<.003f;
-                }
-            }
-            check(consistent && hits>100 && red>10,
-                $"actual GPU texels stop at opaque hits and match independent interval color ({hits} hits, {red} red)");
+            return file[a..b].Split(',',StringSplitOptions.TrimEntries|StringSplitOptions.RemoveEmptyEntries);
         }
         finally
         {
             if(Directory.Exists(path))Directory.Delete(path,true);
         }
+    }
+
+    // A real, zero-thickness wall. Sweep it across all three handoffs as
+    // seen from grid zero. Even corner rays must change band at exactly
+    // the same axial depth. Use a second probe looking away as a control.
+    static void WallSweep(ShadowDevice gpu,Scene field,GpuFrame packet,Func<bool,uint[]> draw,Action<bool,string> check)
+    {
+        var box=ProbeBox.Place(packet,null);
+        int column=box.X/2;
+        float seam=box.Corner.X+(column+.5f)*box.Step;
+        packet.Fixtures.Add(new(new(seam-12,90,22),new(1,.02f,.01f),96));
+        foreach(float delta in new[]{-.25f,0f,.25f})
+        {
+            float x=seam+delta;
+            var wall=new MeshBuilder();
+            wall.Quad(new(x,-128,-256),new(x,384,-256),new(x,384,256),new(x,-128,256));
+            packet.Landscape=new[]{new ModelInstance(wall.Finish(),default)};
+            draw(true);
+            var packets=Capture(gpu,field,draw,out _);
+            int stride=box.Width*box.Height*box.Z*4;
+            var pixels=Decode(packets[1],stride); // +X
+            int held=0,lit=0,clear=0;
+            for(int boundary=0;boundary<3;boundary++)
+            {
+                int cx=column-(1<<boundary);
+                float expected=(box.Step<<boundary)+delta;
+                for(int j=0;j<4;j++)for(int i=0;i<4;i++)
+                {
+                    int at=4*(cx*4+i+box.Width*(box.Height*2+box.Y*2+j));
+                    float u=(i+.5f)*.5f-1,v=(j+.5f)*.5f-1;
+                    float range=expected*MathF.Sqrt(1+u*u+v*v);
+                    bool local=pixels[stride+at+3]!=(Half)0;
+                    if(Math.Abs(Math.Abs((float)pixels[at+3])-range)<.05f &&
+                        local==(expected<box.Step) && pixels[2*stride+at+3]==(Half)0 &&
+                        pixels[3*stride+at+3]!=(Half)0)held++;
+                    if((float)pixels[2*stride+at]>.01f)lit++;
+                    int away=at+16*(column+1-cx);
+                    if(pixels[away+3]==(Half)0 && pixels[2*stride+away+3]==(Half)1)clear++;
+                }
+            }
+            check(held==48 && clear==48 && lit>0,
+                $"thin wall offset {delta} across three axial splits blocks {held}/48, red {lit}, open {clear}/48");
+        }
+    }
+
+    static Half[] Decode(string packet,int span)
+    {
+        using var input=new MemoryStream(Convert.FromBase64String(packet.Trim('"')));
+        using var gzip=new GZipStream(input,CompressionMode.Decompress);
+        var samples=new Half[4*span];
+        gzip.ReadExactly(System.Runtime.InteropServices.MemoryMarshal.AsBytes(samples.AsSpan()));
+        if(gzip.ReadByte()!=-1)throw new InvalidDataException("Unexpected probe channels");
+        return samples;
+    }
+
+    static void CheckReadback(ShadowDevice gpu,Scene field,GpuFrame packet,Func<bool,uint[]> draw,
+        uint[] expected,Action<bool,string> check)
+    {
+        var box=ProbeBox.Place(packet,null);
+        var packets=Capture(gpu,field,draw,out var atCapture);
+        check(packets.Length==24 && expected.SequenceEqual(atCapture) && expected.SequenceEqual(draw(true)),
+            "a live readback preserves shading and includes every GPU face");
+        int hits=0,red=0,reused=0,resolved=0;
+        bool consistent=true;
+        for(int level=0;level<4;level++)
+        for(int face=0;face<6;face++)
+        {
+            int span=(box.Z>>level)*box.Height*box.Width*4;
+            var px=Decode(packets[6*level+face],span);
+            for(int i=0;i<span;i+=4*13)
+            {
+                float trans=(float)px[2*span+i+3];
+                float reference=(float)px[3*span+i+3];
+                consistent&=trans==(reference==0?1:0);
+                if(reference<0)reused++;
+                if(reference>0 && px[span+i+3]==(Half)0)resolved++;
+                for(int c=0;c<3;c++)
+                {
+                    if(level==0)consistent&=px[3*span+i+c]==px[i+c];
+                    if(reference>=0)consistent&=Math.Abs((float)px[3*span+i+c]-(float)px[2*span+i+c])<.003f;
+                }
+                if(px[span+i+3]==(Half)0)
+                {
+                    if(level==3)consistent&=trans==1;
+                    continue;
+                }
+                hits++;
+                if((float)px[span+i]>.01f)red++;
+                consistent&=trans==0;
+                for(int c=0;c<3;c++)
+                    consistent&=Math.Abs((float)px[span+i+c]-(float)px[2*span+i+c])<.003f;
+            }
+        }
+        check(reused>0 && resolved>0,
+            $"both matching parent links ({reused}) and disocclusion repairs ({resolved}) feed the live volume");
+        check(consistent && hits>100 && red>10,
+            $"actual GPU texels stop at opaque hits and match independent interval color ({hits} hits, {red} red)");
     }
 
     // Use the production export, then decode the exact packets the viewer
@@ -176,12 +242,8 @@ internal static class ProbeVolumeChecks
                 var g=new ProbeVolume(level);
                 for(int face=4;face<=5;face++)
                 {
-                    using var input=new MemoryStream(Convert.FromBase64String(packets[6*level+face].Trim('"')));
-                    using var gzip=new GZipStream(input,CompressionMode.Decompress);
                     int span=g.Layers*ProbeVolume.Height*ProbeVolume.Width*4;
-                    var raw=new byte[3*span*2];
-                    gzip.ReadExactly(raw);
-                    var px=System.Runtime.InteropServices.MemoryMarshal.Cast<byte,Half>(raw.AsSpan());
+                    var px=Decode(packets[6*level+face],span);
                     for(int z=0;z<g.Layers;z++)
                     {
                         int q=g.Resolution,x=ProbeVolume.Width/2+q/2,y=z*ProbeVolume.Height+ProbeVolume.Height/2+q/2;
@@ -190,7 +252,8 @@ internal static class ProbeVolumeChecks
                         if(face==4){upward&=d==0 && band==0 && open==1;continue;}
                         float expected=g.Center(Vector3.Zero,0,0,z).Z*MathF.Sqrt(1+2f/(q*q));
                         downward&=Math.Abs(d-expected)<.025f;
-                        interval&=expected>=g.Start && expected<g.End
+                        float axial=g.Center(Vector3.Zero,0,0,z).Z;
+                        interval&=axial>=g.Start && axial<g.End
                             ?band==d && open==0 && px[at]==px[at+2*span]:band==0;
                         lit|=(float)px[at]>.001f;
                     }

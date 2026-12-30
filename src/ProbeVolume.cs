@@ -7,14 +7,17 @@ namespace StardewPBR;
 // calibration is on entry from world space and exit to the sender chart.
 internal readonly record struct ProbeVolume(int Level,ProbeBox? Live=null)
 {
-    internal const int Levels=4,Width=256,Height=128,Reach=128;
-    internal int Pitch=>(Live?.Step??4)<<Level;
+    internal const int Levels=4,Width=256,Height=128,DetailStep=4;
+    internal int Pitch=>(Live?.Step??DetailStep)<<Level;
     internal int Columns=>(Live?.X??32)>>Level;
     internal int Rows=>(Live?.Y??16)>>Level;
     internal int Layers=>8>>Level;
     internal int Resolution=>(Live.HasValue?4:8)<<Level;
-    internal int Start=>Live?.Start(Level)??(Level==0?0:2*Pitch-8);
-    internal int End=>Live?.End(Level)??(Level==Levels-1?Reach:4*Pitch-8);
+    // Face-normal distances. A 90 degree square at Pitch/2 touches
+    // its neighbours on both axes. The finest cell also owns the origin.
+    internal int Start=>Level==0?0:Pitch/2;
+    internal int End=>Pitch;
+    internal int Reach=>Live?.Reach??(DetailStep<<(Levels-1));
     internal Vector3 Center(Vector3 corner,int x,int y,int z)=>
         corner+(new Vector3(x,y,z)+new Vector3(.5f))*Pitch;
     internal static Vector3 Corner(Vector3 target)=>
@@ -47,9 +50,9 @@ internal readonly record struct ProbeVolume(int Level,ProbeBox? Live=null)
             internal Vector3 Mid=>A+B+C;
         }
         internal Tree(ModelInstance[] models,Reconstruction camera,Vector3 corner,Scene? scene=null,
-            Vector3? extent=null,CancellationToken cancel=default)
+            Vector3? extent=null,CancellationToken cancel=default,int reach=DetailStep<<(Levels-1))
         {
-            Vector3 low=corner-new Vector3(Reach),high=corner+(extent??new Vector3(128,64,32))+new Vector3(Reach);
+            Vector3 low=corner-new Vector3(reach),high=corner+(extent??new Vector3(128,64,32))+new Vector3(reach);
             bool Outside(Vector3 min,Vector3 max)=>max.X<low.X || min.X>high.X ||
                 max.Y<low.Y || min.Y>high.Y || max.Z<low.Z || min.Z>high.Z;
             var faces=new List<Face>();

@@ -115,13 +115,14 @@ internal sealed unsafe partial class ShadowDevice
         if(volumeProgram==0)
         {
             string outputs=gl.Legacy?
-                "#define MULT gl_FragData[0]\n#define ADD gl_FragData[1]\n#define SCATTER gl_FragData[2]\n#define SAMPLE texture2D\n":
-                "out vec4 results[3];\n#define MULT results[0]\n#define ADD results[1]\n#define SCATTER results[2]\n#define SAMPLE texture\n";
+                "#define MULT gl_FragData[0]\n#define ADD gl_FragData[1]\n#define SCATTER gl_FragData[2]\n#define REFERENCE gl_FragData[3]\n#define SAMPLE texture2D\n":
+                "out vec4 results[4];\n#define MULT results[0]\n#define ADD results[1]\n#define SCATTER results[2]\n#define REFERENCE results[3]\n#define SAMPLE texture\n";
             volumeProgram=Link(GpuShader.Vertex,outputs+GpuShader.VolumeTrace);
             volumePanes=PaneUniforms(volumeProgram);
         }
         use(volumeProgram);
         number(V("operation"),operation);
+        number(V("cutaway"),roomReturn && nodes==volumeNodes?1:0);
         BindEnvironment(data,V);
         BindWindows(data,volumePanes);
         four(V("tileGrid"),tiles.Left,tiles.Top,tiles.Width,tiles.Height);
@@ -133,6 +134,7 @@ internal sealed unsafe partial class ShadowDevice
         VolumeSampler("coarser",4,field);VolumeSampler("fixtures",5,fixedLamps.Depth);
         VolumeSampler("cached",6,field);VolumeSampler("lightTable",7,listMap);
         VolumeSampler("finishMap",15,finishes);
+        VolumeSampler("parentHits",10,field);
         bool ceiling=roomReturn && ceilingKey.HasValue && (operation==2 || operation==0 && nodes==volumeNodes);
         var key=ceilingKey.GetValueOrDefault();
         VolumeSampler("roomLight",12,ceiling?ceilingMap:field);
@@ -148,16 +150,18 @@ internal sealed unsafe partial class ShadowDevice
         Unit(4);bindTexture(Texture,lampPose.Depth.Id);
         Unit(0);bindTexture(Texture,field.Id);
     }
-    void Linear()
+    void VolumeUniforms(ProbeVolume level,int width,int height,int face)
     {
-        var parameter=(delegate* unmanaged<uint,uint,int,void>)gl.Get("TexParameteri");
-        parameter(Texture,0x2800,0x2601);parameter(Texture,0x2801,0x2601);
+        four(V("counts"),level.Columns,level.Rows,level.Layers,level.Resolution);
+        four(V("limits"),level.Start,level.End,level.Reach,face);
+        triple(V("image"),width,height,level.Pitch);
     }
     byte[][] TraceAtlas(GpuFrame data,ProbeVolume.Tree? tree,Vector3 corner,ProbeBox? live)
     {
         var map=data.World!;
         var nodes=new Image();var heights=new Image();
         var first=new Image();var local=new Image();var child=new Image();var parent=new Image();
+        var reference=new Image();var previous=new Image();
         var packets=new byte[6*ProbeVolume.Levels][];
         try
         {
@@ -168,10 +172,9 @@ internal sealed unsafe partial class ShadowDevice
             }
             else BindVolume(data,volumeNodes,volumePaint,volumeWords,corner,0);
             Unit(8);
-            foreach(var buffer in new[]{parent,child})
+            foreach(var buffer in new[]{parent,child,previous,reference})
             {
                 Allocate(buffer,1,1,false);
-                Linear();
             }
             int w=live?.Width??ProbeVolume.Width,h=live?.Height??ProbeVolume.Height;
             for(int face=0;face<6;face++)
@@ -180,27 +183,31 @@ internal sealed unsafe partial class ShadowDevice
                 var level=new ProbeVolume(i,live);
                 int rows=h*level.Layers;
                 VolumeSampler("coarser",4,parent);
+                VolumeSampler("parentHits",10,previous);
                 Unit(8);
                 Allocate(first,w,rows,false);Allocate(local,w,rows,false);Allocate(child,w,rows,false);
-                four(V("counts"),level.Columns,level.Rows,level.Layers,level.Resolution);
-                four(V("limits"),level.Start,level.End,ProbeVolume.Reach,face);
-                triple(V("image"),w,h,level.Pitch);
-                DrawProbe(0,0,w,rows,-1,first,local,child);
-                // Each channel has half-float linear RGB plus a signed
-                // distance or transmittance. Keep full precision until export.
+                Allocate(reference,w,rows,false);
+                VolumeUniforms(level,w,h,face);
+                DrawProbe(0,0,w,rows,-1,first,local,child,reference);
+                // Reference follows the same [near, reach) interval as
+                // merged, including when a closer surface hides that band.
                 int stride=w*rows*8;
-                var bytes=packets[6*i+face]=new byte[stride*3];
+                var bytes=packets[6*i+face]=new byte[stride*4];
                 fixed(byte* p=bytes)
                 {
                     int offset=0;
-                    foreach(var image in !live.HasValue?new[]{first,local,child}:new[]{first,local})
+                    foreach(var image in new[]{first,local,child,reference})
                     {
-                        bindTexture(Texture,image.Id);
-                        ((delegate* unmanaged<uint,int,uint,uint,void*,void>)gl.Get("GetTexImage"))
-                            (Texture,0,RGBA,0x140B,p+offset);
+                        if(!live.HasValue || image!=child)
+                        {
+                            bindTexture(Texture,image.Id);
+                            ((delegate* unmanaged<uint,int,uint,uint,void*,void>)gl.Get("GetTexImage"))
+                                (Texture,0,RGBA,0x140B,p+offset);
+                        }
                         offset+=stride;
                     }
                 }
+                (previous,reference)=(reference,previous);
                 CheckError();
                 (parent,child)=(child,parent);
             }
@@ -229,7 +236,7 @@ internal sealed unsafe partial class ShadowDevice
         {
             RestoreVolumeBindings();
             Unit(8);bindTexture(Texture,fixturePose.Depth.Id);
-            foreach(var texture in new[]{nodes,heights,first,local,child,parent})
+            foreach(var texture in new[]{nodes,heights,first,local,child,parent,previous,reference})
             {
                 uint id=texture.Id;
                 if(id!=0)((delegate* unmanaged<int,uint*,void>)gl.Get("DeleteTextures"))(1,&id);

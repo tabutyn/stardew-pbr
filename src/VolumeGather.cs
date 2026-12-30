@@ -60,9 +60,9 @@ float probeVisibility(vec3 cell,vec3 v){
     vec2 texel=clamp(floor(2.+2.*uv/m),vec2(0.),vec2(3.))+.5;
     vec2 p=vec2(cell.x+face*volumeSize.x,cell.y+cell.z*volumeSize.y);
     vec2 contact=SAMPLE(distantBounce,(p+texel*.25)/vec2(volumeSize.x*6.,volumeSize.y*volumeSize.z)).rg;
-    if(contact.y<1.)return 1.;
-    vec2 d=texel*.5-1.;
-    float depth=contact.x*inversesqrt(1.+dot(d,d))/volumeBox.w;
+    // Negative depth is a validated far link. The gather only tests the near cell.
+    if(contact.y<1. || contact.x<0. || contact.x>=volumeBox.w)return 1.;
+    float depth=contact.x/volumeBox.w;
     return 1.-smoothstep(.08,.29,m-depth);
 }
 void gatherVolume(vec3 point,vec3 n,out vec3 color,out vec4 moment){

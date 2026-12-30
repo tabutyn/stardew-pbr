@@ -3,14 +3,15 @@ namespace StardewPBR;
 internal static partial class GpuShader
 {
     internal const string VolumeTrace=Sender+@"
-uniform sampler2D nodes,surfaceZ,coarser,cached,finishMap;
+uniform sampler2D nodes,surfaceZ,coarser,parentHits,cached,finishMap;
 uniform sampler2D roomLight;
 uniform vec4 roomArea;
+uniform int cutaway;
 uniform int operation; // reference export, trace geometry, relight
 uniform vec4 treeSize; // stream width, height, end, physical Z scale
 uniform vec4 space;    // world dimensions and sender chart dimensions
 uniform vec4 counts;   // columns, rows, layers, angular side
-uniform vec4 limits;   // first distance, end distance, maximum, cube face
+uniform vec4 limits;   // face-normal near, far, last far, cube face
 uniform vec3 corner;
 uniform vec3 image;    // width, slice height, probe pitch
 vec4 word(float i){
@@ -24,12 +25,13 @@ vec3 directionFor(vec2 f,float face) {
     if(face<4.5)return vec3(f.x,-f.y,1.);
     return vec3(f.x,f.y,-1.);
 }
-// Search together for the exact first hit and the first hit in this
-// cascade's interval. An obstacle before start cannot hide a later sender
-// from a fine probe whose near segment happens to be clear.
+// d is the vector to a unit-depth face, not unit length. Thus t is
+// axial and the four disjoint slabs meet even at cube edges and corners.
+// Keep the first contact after near, even past far. Its address validates
+// the continuation once per static scene, without tracing on relights.
 vec4 castVolume(vec3 o,vec3 d){
     vec3 inv=1./d; // even-sized faces sample half texels, never zero
-    vec4 best=vec4(limits.zy,0.,0.);
+    vec4 best=vec4(limits.zz,0.,0.);
     float index=0.;
     while(index<treeSize.z) {
         vec4 lo=word(index),hi=word(index+1.);
@@ -55,7 +57,7 @@ vec4 castVolume(vec3 o,vec3 d){
             if(w<-.00001 || u+w>1.00001)continue;
             float t=dot(f,q)/det;
             if(t<=.002)continue;
-            if(t<best.x)best.xz=vec2(t,index-3.);
+            if(operation==0 && t<best.x)best.xz=vec2(t,index-3.);
             if(t>=limits.x && t<best.y)best.yw=vec2(t,index-3.);
         }
     }
@@ -108,24 +110,48 @@ vec4 incident(vec3 o,vec3 d,float t,float id){
         mod(finish,256.)/255.,floor(finish/256.)/255.,distant,lobe);
     return vec4(power*scatterLobe(lobe,-d),painted?t:-t);
 }
-// Bilinear filtering at the intersection of the four child directions
-// integrates the matching parent cone. Interpolate the eight bracketing
-// parent probe centres separately. Never filter across face boundaries.
-vec4 farther(vec3 grid,vec2 pixel,float face) {
+// Reproject the child continuation hit into each neighbouring parent
+// camera. Reject a different first triangle, an opposite side, a sample
+// outside this face or a parent whose near plane skips the contact.
+// Match texel centres explicitly: filtering triangle addresses is invalid.
+float linkParent(vec3 grid,float face,vec3 d,vec3 normal,float axial,float id) {
     vec3 p=(grid+.5)*.5-.5;
     vec3 alpha=fract(p),size=counts.xyz*.5;
-    float faces=operation==0?1.:6.;
-    vec4 avg=vec4(0.);
+    vec3 forward=directionFor(vec2(0.),face);
+    vec3 right=directionFor(vec2(1.,0.),face)-forward;
+    vec3 down=directionFor(vec2(0.,1.),face)-forward;
+    vec2 dims=image.xy*vec2(operation==0?1.:6.,size.z);
+    float q=2.*counts.w;
+    float best=16.,link=-1.;
     for(int i=0;i<8;i++) {
         vec3 offset=mod(floor(float(i)/vec3(1.,2.,4.)),2.);
-        vec3 w=mix(1.-alpha,alpha,offset);
         vec3 at=clamp(floor(p)+offset,vec3(0.),size-1.);
-        vec2 uv=at.xy*(2.*counts.w)+2.*pixel;
+        vec3 v=d*axial+(grid+.5-2.*(at+.5))*image.z;
+        float z=dot(v,forward);
+        if(z<limits.y || z>=limits.z)continue;
+        vec2 local=vec2(dot(v,right),dot(v,down))/z;
+        if(max(abs(local.x),abs(local.y))>=1.)continue;
+        vec2 samplePos=floor((local+1.)*counts.w)+.5;
+        vec3 ray=directionFor(samplePos/counts.w-1.,face);
+        if(dot(normal,ray)*dot(normal,d)<=0.)continue;
+        vec2 uv=at.xy*q+samplePos;
         uv.y+=image.y*at.z;
         if(operation!=0)uv.x+=image.x*face;
-        avg+=w.x*w.y*w.z*SAMPLE(coarser,uv/(image.xy*vec2(faces,size.z)));
+        vec4 parent=SAMPLE(parentHits,uv/dims);
+        float address=operation==0?abs(parent.w)*256.:parent.y;
+        if(address!=id)continue;
+        // Same triangle can span a whole wall. Limit the actual footprint
+        // of the angular sample, particularly for grazing oblique rays.
+        float depth=dot(normal,v)/dot(normal,ray);
+        vec3 residual=v-depth*ray;
+        vec3 weights=mix(1.-alpha,alpha,offset);
+        float cost=dot(residual,residual)+1.-weights.x*weights.y*weights.z;
+        if(cost<best){
+            best=cost;
+            link=floor(uv.y)*dims.x+floor(uv.x);
+        }
     }
-    return avg;
+    return link;
 }
 void main(){
     vec2 p=gl_FragCoord.xy;
@@ -133,33 +159,64 @@ void main(){
     vec2 pixel=mod(p,counts.w);
     vec3 o=corner+(grid+.5)*image.z;
     float face=operation==0?limits.w:floor(p.x/image.x);
-    vec3 d=normalize(directionFor(2.*pixel/counts.w-1.,face));
+    vec3 d=directionFor(2.*pixel/counts.w-1.,face);
     vec4 hit;
+    // A negative cache depth encodes the selected parent texel. All
+    // addresses fit exactly in FP32. Far hits never occlude a receiver
+    // inside one cell, so only near hits need a positive depth there.
+    float link=-1.;
     if(operation==2){
-        hit=vec4(limits.z,limits.y,0.,0.);
+        hit=vec4(limits.zz,0.,0.);
         hit.yw=SAMPLE(cached,p/(image.xy*vec2(6.,counts.z))).rg;
+        if(hit.y<0.){
+            link=-1.-hit.y;
+            hit.y=limits.y;
+        }
     }else{
         hit=castVolume(o,d);
-        if(operation==1){MULT=vec4(hit.yw,0.,0.);return;}
+        // Keep exact depths around the optional ceiling. A parent hit
+        // can drift by up to four pixels. RefreshChart invalidates this
+        // cache on a cutaway toggle, even before ceilingMap is ready.
+        bool nearRoof=cutaway!=0 && o.z+d.z*hit.y>=48.*treeSize.w-4.;
+        if(hit.y>=limits.y && hit.y<limits.z && !nearRoof){
+            vec3 normal=normalize(cross(word(hit.w+1.).xyz,word(hit.w+2.).xyz));
+            link=linkParent(grid,face,d,normal,hit.y,hit.w);
+        }
+        if(operation==1){
+            MULT=vec4(link>=0.?-1.-link:hit.y,hit.w,0.,0.);
+            return;
+        }
     }
-    // Optional indoor diffuse boundary for the ceiling omitted by the art.
-    // Test against the triangles first, in the correct distance interval.
+    // Evaluate the current room footprint after geometry caching.
     if(roomArea.z>0. && d.z>0. && o.z<48.*treeSize.w){
         float t=(48.*treeSize.w-o.z)/d.z;
         vec2 uv=(o.xy+d.xy*t-roomArea.xy)/(16.*roomArea.zw);
         if(all(greaterThanEqual(uv,vec2(0.))) && all(lessThan(uv,vec2(1.)))){
             if(t<hit.x)hit.xz=vec2(t,-1.);
-            if(t>=limits.x && t<hit.y)hit.yw=vec2(t,-1.);
+            if(t>=limits.x && t<hit.y){hit.yw=vec2(t,-1.);link=-1.;}
         }
     }
-    vec4 segment=hit.y<limits.y?incident(o,d,hit.y,hit.w):vec4(0.);
-    vec4 merged=vec4(0.,0.,0.,1.);
-    if(hit.y<limits.y)merged=vec4(segment.rgb,0.);
-    else if(counts.z>1.)merged=farther(grid,pixel,face);
+    float len=length(d);
+    bool covered=hit.y<limits.z;
+    bool local=hit.y<limits.y;
+    bool reuse=link>=0.;
+    vec2 dims=image.xy*vec2(operation==0?1.:6.,counts.z*.5);
+    float row=floor((link+.5)/dims.x);
+    vec2 uv=(vec2(link-row*dims.x,row)+.5)/dims;
+    // An open path stays open. If no compatible parent sees the target
+    // (thin wall, disocclusion, face seam), shade the cached triangle here.
+    vec4 direct=vec4(0.);
+    if(covered && (operation==0 || !reuse))
+        direct=incident(o,d/len,hit.y*len,hit.w);
+    vec4 merged=covered?vec4(reuse?SAMPLE(coarser,uv).rgb:direct.rgb,0.):vec4(0.,0.,0.,1.);
     if(operation==2){MULT=merged;return;}
-    MULT=hit.x<limits.z?(hit.x==hit.y?segment:incident(o,d,hit.x,hit.z)):vec4(0.);
-    ADD=segment;
+    MULT=hit.x<limits.z?(hit.x==hit.y?direct:incident(o,d/len,hit.x*len,hit.z)):vec4(0.);
+    ADD=local?direct:vec4(0.);
     SCATTER=merged;
+    // FP32 while sampling this level as parent. Power-of-two scaling
+    // keeps the sign and nonzero status representable in the FP16 file.
+    // Address one is reserved for the analytic ceiling. Negative = reused.
+    REFERENCE=vec4(direct.rgb,abs(hit.w)*(reuse?-1.:1.)/256.);
 }
 ";
 }
