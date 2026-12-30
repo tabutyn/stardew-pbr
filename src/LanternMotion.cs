@@ -21,7 +21,7 @@ internal sealed class LanternMotion
     }
 
     internal const float Radius=2.75f;
-    const float Frequency=17,Speed=400;
+    const float Frequency=23,Speed=400;
     Vector3 position,velocity;
     MapWindow area;
     double previous;
@@ -29,7 +29,7 @@ internal sealed class LanternMotion
     Scene? captured;
     Stack<Vector3>? route;
     Vector3 requested,goal,routeGoal;
-    double stalled,nextSearch;
+    double nextSearch;
     static readonly Vector3[] Axes={
         Vector3.UnitX,-Vector3.UnitX,Vector3.UnitY,-Vector3.UnitY,Vector3.UnitZ,-Vector3.UnitZ
     };
@@ -38,7 +38,7 @@ internal sealed class LanternMotion
     {
         initialized=false;
         velocity=default;
-        route=null;captured=null;stalled=nextSearch=0;
+        route=null;captured=null;nextSearch=0;
     }
 
     internal Vector3 Advance(Scene scene,Vector3 target,double time)
@@ -57,23 +57,24 @@ internal sealed class LanternMotion
             goal=FindSpace(scene,target);
         }
         target=goal;
-        if(route!=null && calibration.Physical(goal-routeGoal).LengthSquared()>24*24)route=null;
-        while(route?.TryPeek(out var waypoint)==true)
+        if(route!=null && calibration.Physical(goal-routeGoal).LengthSquared()>12*12)route=null;
+        if(route!=null)
         {
-            if(calibration.Physical(position-waypoint).LengthSquared()>.36f)
+            // Rejoin the direct approach as soon as the corner clears.
+            if(ClearSegment(scene,position,goal))route=null;
+            else
             {
-                target=waypoint;
-                break;
+                while(route.TryPeek(out var p) && calibration.Physical(position-p).LengthSquared()<.0025f)route.Pop();
+                if(route.Count>1)target=route.Peek();
+                else route=null;
             }
-            route.Pop();
-            if(route.Count==0)route=null;
         }
 
         if(!initialized || !scene.LanternFits(position,Radius))
         {
             position=initialized?FindSpace(scene,position):goal;
             initialized=true;
-            route=null;stalled=0;
+            route=null;
             velocity=default;
             return position;
         }
@@ -86,34 +87,54 @@ internal sealed class LanternMotion
             velocity=Vector3.Zero;
             return position=target;
         }
-        var damped=velocity+Frequency*difference;
-        float decay=MathF.Exp(-Frequency*dt);
-        var offset=(difference+damped*dt)*decay-difference;
-        velocity=(velocity-Frequency*damped*dt)*decay;
+        Vector3 offset;
+        if(route!=null)
+        {
+            // A corner is a turn, not a stopping point. Follow each tested
+            // segment at the usual speed and keep the sweep at every step.
+            offset=-difference;
+            velocity=Vector3.Zero;
+        }
+        else
+        {
+            var damped=velocity+Frequency*difference;
+            float decay=MathF.Exp(-Frequency*dt);
+            offset=(difference+damped*dt)*decay-difference;
+            velocity=(velocity-Frequency*damped*dt)*decay;
+        }
         float length=calibration.Physical(offset).Length();
         if(length>Speed*dt)offset*=Speed*dt/length;
         int steps=Math.Max(1,(int)MathF.Ceiling(MathF.Min(length,Speed*dt)/(Radius*.45f)));
         Vector3 step=offset/steps;
-        bool collided=false;
-        for(int i=0;i<steps;i++)collided|=Slide(scene,step);
+        bool collided=false,roof=false;
+        var turn=before;
+        for(int i=0;i<steps;i++)
+        {
+            collided|=Slide(scene,step,ref roof);
+            if(i==steps/2)turn=position;
+        }
+        // At low frame rates the sweep can go around a corner while the
+        // straight line between displayed positions cuts through it.
+        if(collided && steps>6 && !ClearSegment(scene,before,position,Radius*.5f))
+        {
+            position=turn;
+            velocity=Vector3.Zero;
+        }
         if(collided && calibration.Physical(position-target).LengthSquared()>2)
         {
             float oldDistance=calibration.Physical(before-target).Length();
             float distance=calibration.Physical(position-target).Length();
-            stalled=oldDistance-distance<4*dt?stalled+dt:0;
-            if(stalled>.12 && time>=nextSearch)
+            if((roof || oldDistance-distance<.5f*Math.Min(length,Speed*dt)) && time>=nextSearch)
             {
                 route=Detour(scene,position,goal);
                 routeGoal=goal;
-                nextSearch=time+.35;
-                stalled=0;
+                nextSearch=time+(route==null ? .35 : .05);
             }
         }
-        else stalled=0;
         return position;
     }
 
-    bool Slide(Scene scene,Vector3 step)
+    bool Slide(Scene scene,Vector3 step,ref bool roof)
     {
         var scale=scene.Frame.Reconstruction;
         bool collided=false;
@@ -136,6 +157,8 @@ internal sealed class LanternMotion
             scene.LanternFits(position+step*solid,Radius,out var normal);
             position+=step*clear;
             if(normal==Vector3.Zero){velocity=Vector3.Zero;return true;}
+            // Do not slide deeper beneath a roof while trying to climb it.
+            if(step.Z>0 && normal.Z<-.35f)roof=true;
             var tangent=WithoutNormal(scale.Physical(step)*(1-clear),normal);
             velocity=scale.Stored(WithoutNormal(scale.Physical(velocity),normal));
             if(tangent.LengthSquared()<.0001f)break;
@@ -147,13 +170,18 @@ internal sealed class LanternMotion
     static Vector3 WithoutNormal(Vector3 step,Vector3 normal)=>
         step-Math.Min(0,Vector3.Dot(step,normal))*normal;
 
-    static bool ClearSegment(Scene scene,Vector3 start,Vector3 end)
+    static bool ClearSegment(Scene scene,Vector3 start,Vector3 end,float clearance=Radius)
     {
-        float length=scene.Frame.Reconstruction.Physical(end-start).Length();
+        if(start.X==end.X && start.Y==end.Y)
+            return scene.LanternColumn(start,end.Z,clearance);
+        var delta=end-start;
+        float length=scene.Frame.Reconstruction.Physical(delta).Length();
         int count=Math.Max(1,(int)MathF.Ceiling(length/(Radius*.45f)));
-        for(int i=1;i<=count;i++)
-            if(!scene.LanternFits(Vector3.Lerp(start,end,(float)i/count),Radius))return false;
-        return true;
+        // Preserve constant axes exactly on a path tangent to a wall.
+        // A weighted sum of the endpoints can round into that wall.
+        for(int i=1;i<count;i++)
+            if(!scene.LanternFits(start+delta*((float)i/count),clearance))return false;
+        return scene.LanternFits(end,clearance);
     }
 
     // Look for a short way around a shelf only after the spring and wall slide stall.
@@ -161,44 +189,99 @@ internal sealed class LanternMotion
     {
         const float stride=Radius*2;
         var scale=new Vector3(1,1,1/scene.Frame.Reconstruction.ZScale);
-        float Distance(Vector3 p)=>((goal-p)/scale).Length();
-        float limit=Distance(start)+60;
-        var open=new PriorityQueue<Vector3,float>();
-        var previous=new Dictionary<Vector3,Vector3>{{Vector3.Zero,Vector3.Zero}};
-        var cost=new Dictionary<Vector3,float>{{Vector3.Zero,0}};
-        open.Enqueue(Vector3.Zero,0);
-        for(int visited=0;visited<360 && open.TryDequeue(out var cell,out _);visited++)
+        // A wide obstruction can exhaust the local search before it
+        // reaches either end. Test a few parallel lanes, sides first.
+        var side=Math.Abs(goal.X-start.X)>Math.Abs(goal.Y-start.Y)?Vector3.UnitY:Vector3.UnitX;
+        bool Lane(Vector3 a,Vector3 b)=>ClearSegment(scene,start,a) && ClearSegment(scene,goal,b) &&
+            ClearSegment(scene,a,b);
+        for(int i=1;i<=4;i++)
         {
-            var at=start+cell*stride*scale;
-            if(Distance(at)<=stride*1.8f && ClearSegment(scene,at,goal))
+            var shift=side*(i*stride);
+            if(Lane(start+shift,goal+shift))return new(new[]{goal,goal+shift,start+shift});
+            if(Lane(start-shift,goal-shift))return new(new[]{goal,goal-shift,start-shift});
+        }
+        // A lamp under an eave may have to back out before rising.
+        // Check each vertical interval once. At a blocked endpoint,
+        // approach that endpoint from a nearby open column instead.
+        float rise=stride*scale.Z;
+        var up=start;
+        var down=goal;
+        List<Vector3>? departure=null,arrival=null;
+        for(float z=Math.Max(start.Z,goal.Z)+rise;z<256+2*rise;z+=rise)
+        {
+            if(!Ascend(ref up,ref departure,start,z) || !Ascend(ref down,ref arrival,goal,z))break;
+            if(!ClearSegment(scene,up,down))continue;
+            var path=new Stack<Vector3>();
+            path.Push(goal);
+            if(arrival!=null)foreach(var p in arrival)path.Push(p);
+            path.Push(down);
+            path.Push(up);
+            if(departure!=null)
+                for(int i=departure.Count-1;i>=0;i--)path.Push(departure[i]);
+            return path;
+        }
+        return null;
+
+        bool Ascend(ref Vector3 from,ref List<Vector3>? edge,Vector3 original,float z)
+        {
+            var raised=new Vector3(from.X,from.Y,z);
+            if(ClearSegment(scene,from,raised))
             {
-                var reversed=new List<Vector3>{goal};
-                for(;cell!=Vector3.Zero;cell=previous[cell])reversed.Add(start+cell*stride*scale);
-                var corners=new List<Vector3>();
-                var from=start;
-                for(int near=reversed.Count-1;near>=0;)
-                {
-                    int far=0;
-                    while(far<near && !ClearSegment(scene,from,reversed[far]))far++;
-                    from=reversed[far];
-                    corners.Add(from);
-                    near=far-1;
-                }
-                corners.Reverse();
-                return new(corners);
+                from=raised;
+                return true;
             }
-            foreach(var dir in Axes)
+            if(edge!=null)return false;
+            edge=Exit(scene,original,z,scale);
+            if(edge==null)return false;
+            from=new(edge[^1].X,edge[^1].Y,z);
+            return true;
+        }
+    }
+
+    static List<Vector3>? Exit(Scene scene,Vector3 start,float elevation,Vector3 scale)
+    {
+        float high=256+Radius*scale.Z;
+        bool Open(Vector3 p)=>ClearSegment(scene,p,new(p.X,p.Y,high));
+        int blocked=0;
+        for(int k=1;k<=16 && blocked!=255;k++)
+        for(int dir=0;dir<8;dir++)
+        {
+            if((blocked & (1<<dir))!=0)continue;
+            var axis=dir<4?Axes[dir]:.7071f*(Axes[(dir-4)/2]+Axes[2+dir%2]);
+            var p=start+axis*(2*k*Radius);
+            if(!ClearSegment(scene,p-axis*(2*Radius),p))blocked|=1<<dir;
+            else if(Open(p) && ClearSegment(scene,start,p))return new(){p};
+        }
+        var open=new Queue<Vector3>();
+        var prev=new Dictionary<Vector3,Vector3>();
+        var step=Radius*scale;
+        prev[Vector3.Zero]=Vector3.Zero;
+        open.Enqueue(Vector3.Zero);
+        for(int n=0;n<450 && open.TryDequeue(out var cell);n++)
+        {
+            var at=start+cell*step;
+            if(at.Z<=elevation && Open(at))
             {
-                var adjacent=cell+dir;
-                var next=start+adjacent*stride*scale;
-                // Prefer a route along or down a surface over climbing
-                // above a tree or wall when either path is open.
-                float nextCost=cost[cell]+stride*(dir.Z>0?1.8f:1),estimate=nextCost+Distance(next);
-                if(estimate>limit || cost.TryGetValue(adjacent,out var old) && nextCost>=old ||
-                    !ClearSegment(scene,at,next))continue;
-                cost[adjacent]=nextCost;
-                previous[adjacent]=cell;
-                open.Enqueue(adjacent,estimate);
+                var path=new List<Vector3>();
+                while(cell!=Vector3.Zero)
+                {
+                    path.Add(start+cell*step);
+                    cell=prev[cell];
+                }
+                path.Reverse();
+                return path;
+            }
+            for(int x=-1;x<=1;x++)
+            for(int y=-1;y<=1;y++)
+            for(int z=-1;z<=1;z++)
+            {
+                var next=cell+new Vector3(x,y,z);
+                if(prev.ContainsKey(next))continue;
+                var p=start+next*step;
+                if(!scene.LanternFits(p,Radius)){prev.Add(next,next);continue;}
+                if(!ClearSegment(scene,at,p))continue;
+                prev.Add(next,cell);
+                open.Enqueue(next);
             }
         }
         return null;

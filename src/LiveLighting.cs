@@ -882,9 +882,14 @@ internal sealed class LiveLighting
             }
             var viewport=Game1.viewport;
             var map=Game1.currentLocation.Map;
-            if(ready==null || ready.View.Mode!=v.Mode || !SceneExposure.Covers(ready.View,area,map.DisplayWidth,map.DisplayHeight,
-                viewport.X,viewport.Y,viewport.Width,viewport.Height))
+            bool covered=ready!=null && SceneExposure.Covers(ready.View,area,map.DisplayWidth,map.DisplayHeight,
+                viewport.X,viewport.Y,viewport.Width,viewport.Height);
+            if(!covered || ready==null || ready.View.Mode!=v.Mode)
             {
+                // A camera cut within one location can leave the old field
+                // entirely off screen. Start the new field on the pointer.
+                // Keep the spring through ordinary panning and mode switches.
+                if(!covered)lantern.Reset();
                 exposure=default;
                 displayedActors=null;
                 shown=null;

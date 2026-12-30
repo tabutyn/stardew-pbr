@@ -346,7 +346,12 @@ internal sealed class Scene
     internal bool LanternFits(Vector3 center,float radius,out Vector3 normal)=>
         LanternClear(center,radius,true,out normal);
 
-    bool LanternClear(Vector3 center,float radius,bool findNormal,out Vector3 normal)
+    // A vertical sweep has a fixed footprint. Test the complete height
+    // interval once, including thin branches and separate bridge planks.
+    internal bool LanternColumn(Vector3 center,float otherZ,float radius)=>
+        LanternClear(center with {Z=Math.Min(center.Z,otherZ)},radius,false,out _,Math.Max(center.Z,otherZ));
+
+    bool LanternClear(Vector3 center,float radius,bool findNormal,out Vector3 normal,float? endZ=null)
     {
         normal=Vector3.Zero;
         if(center.X<0 || center.X>=W || center.Y<0 || center.Y>=H)
@@ -363,7 +368,7 @@ internal sealed class Scene
             float dx=center.X-Math.Clamp(center.X,x,x+1),dy=center.Y-Math.Clamp(center.Y,y,y+1);
             float reach=rs-dx*dx-dy*dy;
             if(reach<=0)continue;
-            float half=Sqrt(reach)/zScale,low=center.Z-half,high=center.Z+half;
+            float half=Sqrt(reach)/zScale,low=center.Z-half,high=(endZ??center.Z)+half;
             int i=y*W+x;
             if(Terrain is { } land)
             {
@@ -373,7 +378,7 @@ internal sealed class Scene
                     if(!findNormal)return false;
                     Hit(dx,dy,Math.Max(0,center.Z-floor)*zScale,Vector3.UnitZ);
                 }
-                if(land.BlocksDeck(x+.5f,y+.5f,low,new Vector3(0,0,2*half),out float deck))
+                if(land.BlocksDeck(x+.5f,y+.5f,low,new Vector3(0,0,high-low),out float deck))
                 {
                     float z=center.Z-Math.Clamp(center.Z,deck-1,deck);
                     if(!findNormal)return false;

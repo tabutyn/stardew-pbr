@@ -182,10 +182,88 @@ internal static class LanternMotionChecks
             LanternMotion.FindSpace(pool,pool.LanternTarget(edge)),LanternMotion.Radius),
             "the open surface keeps its projected ring and the rim lantern still finds clear space");
 
+        CrossingChecks(check);
+
         var closeToEdge=new Vector3(46.5f,55,8);
         var nearest=LanternMotion.FindSpace(room,closeToEdge);
         check(nearest.Z==closeToEdge.Z && nearest.X<closeToEdge.X &&
             room.LanternFits(nearest,LanternMotion.Radius),
             "an indoor target overlapping a wall snaps into nearby air at the same height");
+    }
+
+    static void CrossingChecks(Action<bool,string> check)
+    {
+        const int w=384,h=192;
+        var camera=Reconstruction.Game;
+        var room=new Scene(new Frame(w,h,new byte[3*w*h],new int[w*h],
+            new[]{new Sprite(Kind.Ground,0,0,w,h)},Array.Empty<Vector2>())
+            {Reconstruction=camera,Indoors=true});
+        var lamp=new LanternMotion();
+        bool Sweep(Vector3 start,Vector3 end,int fps,float seconds,bool reverse=false)
+        {
+            lamp.Reset();
+            var last=lamp.Advance(room,start,0);
+            for(int i=1;i<=fps*seconds;i++)
+            {
+                if(reverse && i==fps/4)end=start;
+                var point=lamp.Advance(room,end,(double)i/fps);
+                if(!room.LanternFits(point,LanternMotion.Radius) ||
+                    camera.Physical(point-last).Length()*fps>400.05f)return false;
+                for(int j=1;j<12;j++)
+                    if(!room.LanternFits(Vector3.Lerp(last,point,j/12f),.5f))return false;
+                last=point;
+            }
+            return camera.Physical(last-end).Length()<1;
+        }
+
+        // Match a low oblique cursor move from the reading room. Stepping
+        // around the end of the case used to stop at every route corner.
+        for(int y=110;y<126;y++)Array.Fill(room.Blockers,(byte)48,y*w+86,42);
+        check(new[]{30,60,120}.All(hz=>Sweep(new(106.3f,142,18.38f),new(119.7f,75.15f,31.18f),hz,.65f)),
+            "the lamp clears a bookcase and relights the selected floor at low and high frame rates");
+
+        check(Sweep(new(263.5f,56.5f,8),new(8.5f,161.5f,31),24,1.5f),
+            "a dropped frame still shows a clear turn around the corner of a shelf");
+
+        // The rising path sits exactly one radius from a wall. Weighted
+        // interpolation of a constant X can put one sample inside it.
+        Array.Clear(room.Blockers);
+        for(int y=0;y<h;y++)
+        {
+            Array.Fill(room.Blockers,(byte)58,y*w+246,3);
+            Array.Fill(room.Blockers,(byte)58,y*w+298,3);
+        }
+        check(Sweep(new(201.5f,126.5f,31),new(310.5f,54.5f,8),20,1.2f),
+            "an exactly tangent climb clears parallel walls even at 20 frames per second");
+
+        // This wall spans the full width. Neither end is reachable by
+        // sliding and the local search cannot see the far side.
+        Array.Clear(room.Blockers);
+        Array.Fill(room.Blockers,(byte)96,80*w,20*w);
+        Vector3 near=new(70,124,18),far=new(70,38,18);
+        check(Sweep(near,far,60,.85f) && Sweep(far,near,60,.85f),
+            "the lantern takes a clear overhead route in both directions across a wide obstacle");
+        check(Sweep(near,far,60,.8f,true),
+            "reversing the pointer cancels a climb instead of visiting the stale target");
+
+        // Two broad projecting eaves either side of the same wall. The
+        // emitter has to back out before climbing and return under the
+        // other eave to light the chosen spot.
+        for(int y=8;y<181;y++)
+        for(int x=28;x<116;x++)
+        {
+            if(y is >=80 and <100)continue;
+            int i=x+y*w;
+            room.Blockers[i]=68;
+            room.BlockerOwner[i]=Terrain.ShadowOwner;
+            room.OpenTerrainBelow(i,42);
+        }
+        check(room.LanternColumn(near,32,LanternMotion.Radius) && room.LanternFits(near with {Z=85},LanternMotion.Radius) &&
+            !room.LanternColumn(near,85,LanternMotion.Radius) &&
+            !room.LanternColumn(near with {Z=85},near.Z,LanternMotion.Radius),
+            "clear endpoints on opposite sides of a raised roof cannot bypass the vertical sweep");
+        check(room.LanternFits(near,LanternMotion.Radius) && !room.LanternFits(near with {Z=45},LanternMotion.Radius) &&
+            Sweep(near,far,60,1.5f) && Sweep(far,near,30,1.5f),
+            "two covered targets stay reachable when neither one has room for a vertical climb");
     }
 }
