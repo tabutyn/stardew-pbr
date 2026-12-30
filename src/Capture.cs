@@ -900,6 +900,7 @@ internal sealed partial class Capture
     readonly bool islandFarmLayout,outdoorsMap,Standard,dungeonWalls,fixedCave,compactCave,bugLair,caveBackfill,masteryCave,volcano,Hilltop,fixedTerraces;
     readonly int caveColumns;
     readonly MapWindow region;
+    readonly FinishSwatch? swatch;
     readonly List<Draw> draws;
     internal MapWindow Area=>region;
     readonly int w,h;
@@ -974,6 +975,7 @@ internal sealed partial class Capture
         this.terrainOnly=terrainOnly;
 
         var masks=new Dictionary<Texture2D,Atlas>();
+        swatch=ReviewYard.Swatch(farm,area,Pixels);
         Atlas Pixels(Texture2D tex)
         {
             // Direct atlas readers can sample outside a recorded quad.
@@ -3041,7 +3043,7 @@ internal sealed partial class Capture
                 world.Paint[id]=tree;
         }
         return new(w,h,rgb,owner,sprites,lights,trees.Values.Where(t=>t.Top!=0).Concat(forest.Values).Concat(orchardTrees.Values.Where(t=>t.Top!=0)).ToArray(),
-            tiles,region,Standard,underlay){Reconstruction=Reconstruction.Game,Indoors=!outdoorsMap,ReviewChannel=reviewChannel,ShoreReference=bed,TerrainReview=terrainOnly,FixedTerraces=fixedTerraces,NativeFarmCourses=farmCourses,TurfHeights=terrainSprites.UsesAssets?null:FitGroundTiers(),
+            tiles,region,Standard,underlay){Swatch=swatch,Reconstruction=Reconstruction.Game,Indoors=!outdoorsMap,ReviewChannel=reviewChannel,ShoreReference=bed,TerrainReview=terrainOnly,FixedTerraces=fixedTerraces,NativeFarmCourses=farmCourses,TurfHeights=terrainSprites.UsesAssets?null:FitGroundTiers(),
             TerraceRise=Hilltop?WalkLevels.HilltopRise:WalkLevels.Rise,Profiles=profiles,TerrainSprites=terrainSprites,World=world,ElevationEdits=edits,Railings=railings.Values.ToArray(),Suspensions=spans};
     }
 }

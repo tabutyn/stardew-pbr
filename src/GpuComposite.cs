@@ -104,7 +104,9 @@ internal sealed unsafe partial class ShadowDevice
             string output=gl.Legacy?"#define MULT gl_FragData[0]\n#define ADD gl_FragData[1]\n#define SAMPLE texture2D\n":
                 "out vec4 results[2];\n#define MULT results[0]\n#define ADD results[1]\n#define SAMPLE texture\n";
             composite=Link(GpuShader.Vertex,output+GpuShader.Fragment);
-            InitializeProbes(output);
+            string three=gl.Legacy?output+"#define SCATTER gl_FragData[2]\n":
+                output.Replace("results[2];","results[3];")+"#define SCATTER results[2]\n";
+            InitializeProbes(three);
             InitWindows();
             InitializeIntervals(output);
             uint id;
@@ -113,6 +115,7 @@ internal sealed unsafe partial class ShadowDevice
             ((delegate* unmanaged<uint,void>)gl.Get("ReadBuffer"))(0);
             use(composite);
             number(U("sentLight"),14);
+            number(U("incidentDirection"),15);
             int slot=0;
             foreach(var sampler in new[]{"receivers","sunA","sunB","areaA","areaB","fixtures","visibilityMap","lightTable","poses","terrain","spread","closeBounce","distantBounce"})
                 number(U(sampler),slot++);
@@ -138,7 +141,8 @@ internal sealed unsafe partial class ShadowDevice
         image.W=w;image.H=h;
         ((delegate* unmanaged<uint,int,int,int,int,int,uint,uint,void*,void>)gl.Get("TexImage2D"))
             (Texture,0,depth?0x8CAC:(image==occlusionMap || image==spread || image==outgoing || image==nearBounce || image==farBounce ||
-                image==intervalsA || image==intervalsB || image==resolved)?0x881A:0x8814,w,h,0,depth?Depth:RGBA,Float,null);
+                image==intervalsA || image==intervalsB || image==resolved ||
+                image==scattered || image==directionsA || image==directionsB || image==resolvedDirection || image==nearDirection)?0x881A:0x8814,w,h,0,depth?Depth:RGBA,Float,null);
         CheckError();
     }
     void Complete()
@@ -293,6 +297,7 @@ internal sealed unsafe partial class ShadowDevice
         number(U("count"),n);number(U("preview"),data.Preview?1:0);number(U("occlude"),data.Shadows?1:0);
         number(U("fixedCount"),data.Fixtures.Count);
         number(U("aoPercent"),data.Settings.Occlusion);
+        number(U("indirectPercent"),data.Settings.IndirectPercent);
         number(U("inspectAO"),data.InspectOcclusion?1:0);
         fixed(Vector3* v=ring)translations(U("lights[0]"),n,(float*)v);
         var patch=data.Patch;
@@ -376,7 +381,7 @@ internal sealed unsafe partial class ShadowDevice
         // still need complete textures on legacy DesktopGL drivers.
         if(field.Id==0)
         {
-            for(int i=1;i<=14;i++){Unit(i);bindTexture(Texture,menuField.Id);}
+            for(int i=1;i<=15;i++){Unit(i);bindTexture(Texture,menuField.Id);}
             Unit(0);
         }
         number(U("preview"),2);
@@ -421,7 +426,8 @@ internal sealed unsafe partial class ShadowDevice
     void ReleaseComposite()
     {
         if(composite==0)return;
-        foreach(var image in new[]{paneMap,field,menuField,occlusionMap,sunLand.Depth,sunPose.Depth,lampLand.Depth,lampPose.Depth,fixedLamps.Depth,fixturePose.Depth,listMap,geometry,albedo,spread,outgoing,nearBounce,farBounce,intervalsA,intervalsB,resolved,frontChart.Depth})
+        foreach(var image in new[]{paneMap,field,menuField,occlusionMap,sunLand.Depth,sunPose.Depth,lampLand.Depth,lampPose.Depth,fixedLamps.Depth,fixturePose.Depth,listMap,geometry,albedo,spread,outgoing,nearBounce,farBounce,intervalsA,intervalsB,resolved,frontChart.Depth,
+            finishes,scattered,nearDirection,directionsA,directionsB,resolvedDirection})
         {
             uint id=image.Id;
             ((delegate* unmanaged<int,uint*,void>)gl.Get("DeleteTextures"))(1,&id);

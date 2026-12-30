@@ -511,6 +511,7 @@ internal sealed class LiveLighting
     }
     bool refreshSky;
     internal void RefreshStudy()=>refreshSky=true;
+    internal void RefreshStudyMaterial()=>Invalidate(Game1.currentLocation);
     void Invalidate(GameLocation location)
     {
         if(farm==location && delay<=0)delay=12;

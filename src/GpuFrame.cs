@@ -9,7 +9,8 @@ internal readonly record struct Receiver(Vector4 Position,Vector4 Normal,Vector4
     Vector4 Tint,Vector4 Glow,Vector4 SkyReflection)
 {
     internal const int Texels=6;
-    // The RGBA32F receiver has one spare scalar in Glow. All 24-bit
+    // Static receivers use Glow.w for underwater ink. Moving receivers
+    // use it for the elevation of their support instead. All 24-bit
     // integers round-trip exactly and cost no additional texture reads.
     internal static float BedInk(Vector3 rgb)=>
         MathF.Round(rgb.X)+256*MathF.Round(rgb.Y)+65536*MathF.Round(rgb.Z);
@@ -120,6 +121,10 @@ internal sealed class GpuFrame
     internal Vector3 Source,Ambient,Eye;
     internal Sky Sky;
     internal WindowLight Windows=WindowLight.Empty;
+    // Glow.w on a moving receiver is the supporting elevation for its probe
+    // lookup. Sample at its world footprint even when the sprite overlaps
+    // a wall behind it. One terrain query per pose, independent of coverage.
+    internal float[] Supports=Array.Empty<float>();
     internal Reconstruction Scale;
     internal bool Preview,InspectOcclusion,Shadows=true;
     internal PixelPatch? Patch;
@@ -160,6 +165,8 @@ internal sealed class GpuFrame
         if(preview)Edit(true);
         Settings=RenderSettings.Current;
         var landscape=scene.World.Landscape.Value;
+        if(Supports.Length<actors.Length)Supports=new float[actors.Length];
+        for(int i=0;i<actors.Length;i++)Supports[i]=scene.ActorSupport(actors[i]);
         if(actors!=lastPose || Landscape!=landscape)
         {
             Moving=scene.World.Instances(actors);
@@ -253,11 +260,12 @@ internal sealed partial class Lighting
             var face=pose.LocalNormal(x,y);
             var normal=pose.ShadingNormal(x,y,calibration,face);
             bool handle=pose.Prop?.MetalAt(x-pose.Left,pose.Y-y)==true;
+            var finish=pose.SurfaceFinish(pose.Pixel(x,y),handle);
             float height=coverage.Heights[j];
             var point=new Vector3(x+.5f,y+.5f+height,height)+pose.BodyOffset;
             deferred.Store(j,new(new(point,owner==patch.Owner?4:3),
-                new(calibration.Normal(normal),handle?.86f:0),new(calibration.Normal(face),.24f),
-                new(Vector3.One,-1),default,default));
+                new(calibration.Normal(normal),finish.Metal*options.Metal),new(calibration.Normal(face),finish.Rough+options.Roughness),
+                new(Vector3.One,-1),new(Vector3.Zero,deferred.Supports[-1-owner]),default));
         }
         return deferred;
     }

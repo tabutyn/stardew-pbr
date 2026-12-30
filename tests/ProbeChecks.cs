@@ -127,12 +127,13 @@ internal static class ProbeChecks
             if(row is <15 or >17)paneData[1+16*row+u]=Vector4.One;
         packet.Windows=new(paneData);
         packet.Sky=sky with {Beam=Vector3.One,Direction=Vector3.Normalize(new(0,-1,1))};
-        uint[] Study(byte r,byte g,LightInspection inspection)
+        uint[] Study(byte r,byte g,LightInspection inspection,Material? finish=null)
         {
             var scene=Room(128);
             for(int v=88;v<105;v++)for(int u=152;u<168;u++)
             {
                 int p=3*(v*w+u);
+                if(finish.HasValue)scene.Materials[v*w+u]=finish.Value;
                 scene.Frame.Rgb[p]=r;scene.Frame.Rgb[p+1]=g;scene.Frame.Rgb[p+2]=8;
             }
             packet.World=scene;
@@ -159,6 +160,49 @@ internal static class ProbeChecks
             wallGreen+=(int)(cool[p]>>8&255)-(int)(warm[p]>>8&255);
         }
         check(wallRed>400 && wallGreen>400,$"window-lit floor returns actual rug pigment to the unlit wall ({wallRed}, {wallGreen})");
+        uint[] Look(LightInspection view,int gain)
+        {
+            gpu.Inspect=view;
+            packet.Settings=packet.Settings.AdjustIndirect(gain);
+            Draw();
+            return read(target);
+        }
+        int GreenWall(uint[] image)=>Enumerable.Range(56,23).Sum(v=>Enumerable.Range(150,20)
+            .Sum(u=>(int)(image[v*w+u]>>8&255)));
+        int traceCount=gpu.RadiancePasses;
+        var sending=Look(LightInspection.Send,100);
+        var off=Look(LightInspection.Combined,0);
+        var boosted=Look(LightInspection.Bounce,400);
+        check(off.SequenceEqual(sunlight) && Look(LightInspection.Direct,1200).SequenceEqual(sunlight) &&
+            Look(LightInspection.Send,1200).SequenceEqual(sending) && Look(LightInspection.Bounce,0).All(p=>(p&0xffffff)==0),
+            "0x gives direct only and 12x leaves direct and sending passes unchanged");
+        check(GreenWall(boosted)>3*GreenWall(cool) && Look(LightInspection.Bounce,100).SequenceEqual(cool) &&
+            traceCount==gpu.RadiancePasses,"indirect slider changes settled wall color without retracing or feeding itself");
+        int brushed=GreenWall(Study(8,255,LightInspection.Bounce,new(1,.72f)));
+        int mirror=GreenWall(Study(8,255,LightInspection.Bounce,new(1,.08f)));
+        int cloth=GreenWall(Study(8,255,LightInspection.Bounce,new(0,.92f)));
+        check(cloth>brushed && brushed>mirror && mirror<cloth/4,
+            $"grazing window reflection moves away from wall as the floor becomes polished ({cloth}, {brushed}, {mirror})");
+        // Only the viewing direction changes. The incoming light hits the wall
+        // from the floor, so its mirror axis points upward into the room.
+        var original=packet.Data.ToArray();
+        int Receiver(float metal,float rough,Vector3 eye)
+        {
+            for(int v=56;v<79;v++)for(int u=150;u<170;u++)
+            {
+                int i=v*w+u;
+                packet.Data[i]=original[i] with {Normal=new(Vector3.UnitY,metal),Face=new(Vector3.UnitY,rough)};
+            }
+            packet.Edit(true);
+            packet.Eye=Vector3.Normalize(eye);
+            return GreenWall(Look(LightInspection.Bounce,100));
+        }
+        traceCount=gpu.RadiancePasses;
+        int bright=Receiver(1,.12f,new(0,1,1)),dim=Receiver(1,.12f,new(0,1,-1));
+        int broad=Receiver(1,.9f,new(0,1,-1)),matte=Receiver(0,.9f,new(0,1,-1));
+        check(bright>2*dim && broad>dim && matte>dim && traceCount==gpu.RadiancePasses,
+            $"metal receiver follows the camera without a new trace, rough response spreads ({bright}, {dim}, {broad}, {matte})");
+        packet.Data=original;packet.Eye=Vector3.UnitZ;packet.Edit(true);
         packet.Sky=sky;packet.World=red;packet.Windows=WindowLight.Empty;
         gpu.Inspect=LightInspection.Combined;
         var bulb=new Emitter(new(160,96,13),Vector3.One,96,ReplacedLive:true);
@@ -196,6 +240,18 @@ internal static class ProbeChecks
         check(gpu.Grids==ProbeMode.Cascades && gpu.RadiancePasses>0 && gpu.RadiancePasses%RadianceCascades.Levels==0,
             "the default hardware path runs complete directional cascades");
         int traced=gpu.RadiancePasses;
+        // A raised actor overlaps wall art at projected row 66. Its ground
+        // support is at row 86, on the lit side of the wall.
+        var saved=packet.Data[foot];
+        packet.Data[foot]=saved with {Position=new(160.5f,86.5f,20,3)};
+        packet.Edit(true);Draw();
+        var actorLit=read(target)[foot];
+        packet.Data[foot]=saved with {Position=new(160.5f,44.5f,20,3)};
+        packet.Edit(true);Draw();
+        var actorDark=read(target)[foot];
+        check((actorLit&255)>(actorLit>>8&255)+1 && (actorDark&0xffffff)==0 && gpu.RadiancePasses==traced,
+            $"moving receiver follows the supported side of a wall without baking the actor ({actorLit:x8}, {actorDark:x8})");
+        packet.Data[foot]=saved;packet.Edit(true);
         Draw();
         check(gpu.RadiancePasses==traced,"a steady frame reuses merged intervals without a new trace");
         // Keep the wall, light and camera fixed. Only the gather algorithm
