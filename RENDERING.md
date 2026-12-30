@@ -34,6 +34,23 @@ In the SMAPI console, run `pbr_probes status` for the GPU, submitted and capture
 
 Run `dotnet run --project tests -c Release -- --gpu-check` and `--composite-bench` on each target GPU. The synchronized 320×180 test measures the compositor separately from the complete game frame.
 
+## Debian fixture measurements
+
+On [24dcfb5](https://github.com/tabutyn/stardew-pbr/commit/24dcfb5228666ce1a43fa147812a18f4ee23fd26), a disposable SMAPI 4.5.2 session ran the Object Reviewer in Stardew Valley 1.6.15 on Intel Iris Xe, Mesa 25.0.7. The private game copy used system SDL2 for a GPU-backed offscreen 1920×1080 buffer. The test placed ordinary torches in a deliberately dense cluster at 10 PM. Times are intervals between game render callbacks, including game work, with no screenshot readbacks during measurement. There were 180 intervals per stationary sample and 399 per scripted sweep of about 34 tiles out and back.
+
+| Run | Average FPS | Median ms | p95 ms | p99 ms |
+| --- | ---: | ---: | ---: | ---: |
+| Stationary, no fixtures | 59.0 | 16.48 | 24.77 | 28.08 |
+| Stationary, 128 fixtures | 60.0 | 16.45 | 28.99 | 31.98 |
+| Sweep, no fixtures | 58.2 | 17.22 | 22.92 | 25.92 |
+| Sweep, 128 fixtures | 57.4 | 17.69 | 22.80 | 27.13 |
+
+Treat small differences as run variation. The sweep missed the 60 FPS target. Individual frames also exceeded 16.7 ms at rest. Visible lights went from 128 to 60 and back with zero static cubes redrawn. The first lamp appeared on the next draw and finished updating after 27 draws (455 ms). Adding another 127 simultaneously took 72 draws (1.17 s) to settle. The active count fell to zero on the next draw after removal. Both cameras showed 128 lights, and the save clock stayed at 6 AM.
+
+In three rotating benchmark rounds on the same Intel GPU, medians of the 100-draw medians were 1.21 ms for uncached direct only, 1.42 ms for one grid with bounce and 1.39 ms for two grids with bounce. The median synchronized time for the complete 128-light color change was 67.74 ms with one grid and 65.92 ms with two, spread across 23–24 draws. The two grids cut the number of far samples by about three quarters. Timing differences are small and occasional synchronized stalls exceeded 30 ms in all three modes. The benchmark allocated 31,715,328 bytes of fixture textures and 208,960 bytes of probe textures at this size.
+
+Both Intel Iris Xe and NVIDIA NV177 passed the hardware checks on Debian with the game's SDL. Native Windows and macOS driver timings remain open. During development a separate native TV and Town route verified two weather frames, a controlled blue tint, immediate switch-off, two sign sources and no residual sign light back in the farmhouse.
+
 ## Ambient occlusion and lamp balance
 
 The game and Model Preview share [the map pass](src/GpuComposite.cs) and [the lighting shader](src/GpuShader.cs). For each visible point the GPU samples three distances in each of eight directions. It keeps the strongest horizon in each direction. The normal comes from the surface geometry so a painted grass normal cannot occlude flat ground.
