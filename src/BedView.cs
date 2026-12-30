@@ -60,18 +60,25 @@ internal sealed partial class Survey
 
     void ThroughWater()
     {
-        if(up<=0 || channel==DisplayMode.Original || scene.Water is not { } water ||
+        if(up<=0 || elevationMap || channel==DisplayMode.Original || scene.Water is not { } water ||
             water.Bed.Patches.Count==0 || WaterMode==WaterView.Normal && (!paint || materialChannel))return;
         // Render only the submerged triangles with the identical camera
         // and depth test. Their nearest hit is behind the visible water.
-        var layer=(Survey)MemberwiseClone();
         int count=rw*rh;
         var buffer=scratch?.Bottom??new BedBuffer(count);
         if(scratch!=null)scratch.Bottom=buffer;
-        layer.pixels=buffer.Ink;layer.depth=buffer.Depth;
-        layer.fragmentNormal=buffer.Normal;
-        layer.normalFish=null;
-        layer.DrawBottom(water.Bed);
+        // Fish, ripples and lights can change every draw while the
+        // camera and the submerged geometry stay still.
+        var lens=new OrbitLens(rw,rh,pivot,anchor,scale);
+        if(buffer.Source!=water.Bed || buffer.View!=view || buffer.Lens!=lens)
+        {
+            var layer=new Survey(w,h,view,false,buffer.Ink,buffer.Depth,lens,calibration:calibration)
+                {scene=scene,endRow=rh,fragmentNormal=buffer.Normal};
+            layer.DrawBottom(water.Bed);
+            buffer.Source=water.Bed;
+            buffer.View=view;
+            buffer.Lens=lens;
+        }
         bool hidden=WaterMode==WaterView.Hidden;
         Parallel.For(0,rh,lightWorkers,y=>{
             for(int x=0;x<rw;x++)
@@ -109,6 +116,9 @@ internal sealed partial class Survey
 
 internal sealed class BedBuffer
 {
+    internal LakeBed? Source;
+    internal Orbit View;
+    internal OrbitLens Lens;
     internal readonly float[] Depth;
     internal readonly uint[] Ink;
     internal readonly Vector3[] Normal;

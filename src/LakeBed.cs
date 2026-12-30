@@ -169,7 +169,17 @@ internal sealed class LakeBed
             int row=y+level;
             Vector3 A=new(x,row,level-a),B=new(x+size,row,level-b),
                 C=new(x+size,row+size,level-c),D=new(x,row+size,level-d);
-            bool turn=a+c==0 && b+d>0;
+            if(size==1 && a+b+c+d==0)
+            {
+                // A one-pixel inlet can touch dry bank on all four
+                // corners. Its boundary is pinned, but its centre is wet.
+                var sink=new Vector3(x+.5f,row+.5f,level-Drop(.5f,sea || level==TidalArt.BeachWater));
+                Patches.Add(new(A,B,sink,D,level));
+                Patches.Add(new(C,D,sink,B,level));
+                bottom[y*w+x]=sink.Z;
+                return;
+            }
+            bool turn=size==1 && a+c==0 && b+d>0;
             Patches.Add(turn?new(B,C,D,A,level):new(A,B,C,D,level));
             // Sample the two actual A-C triangles for the height map.
             for(int v=0;v<size;v++)

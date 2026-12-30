@@ -455,7 +455,8 @@ internal sealed partial class OrbitMenu : IClickableMenu,IDisposable
         submitted=next;
         submittedArea=source.Frame.Area;
         var camera=new Survey(source.W,source.H,next.View,next.Channel==DisplayMode.SurfaceNormals,buffer,spare,next.Lens,
-            prepared?.Result??orbitTerrainGeometry,next.Channel!=DisplayMode.Mesh,source.Frame.Reconstruction,channel:next.Channel){Soil=soil,OriginalInk=contacts,Rings=rings,WaterMode=next.Water};
+            prepared?.Result??orbitTerrainGeometry,next.Channel!=DisplayMode.Mesh,source.Frame.Reconstruction,channel:next.Channel){Soil=soil,OriginalInk=contacts,
+                Rings=next.Water==WaterView.Hidden?default:rings,WaterMode=next.Water};
         spare=null;
         camera.Reuse(scratch);
         var snapshot=actors;

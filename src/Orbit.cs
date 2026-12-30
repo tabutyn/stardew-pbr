@@ -77,8 +77,8 @@ internal sealed class OrbitBuffers
 internal sealed partial class Survey
 {
     readonly int w,h,rw,rh;
-    float[] depth;
-    uint[] pixels;
+    readonly float[] depth;
+    readonly uint[] pixels;
     readonly float sin,cos,up,forward,scale,vertical;
     readonly bool normals,paint,artAngle,elevationMap;
     readonly Reconstruction calibration;
@@ -226,7 +226,7 @@ internal sealed partial class Survey
         Array.Fill(pixels,0xff221c17u);
         if(mesh?.Source!=scene)mesh=Prepare(scene);
         normalFish=null;
-        if((normals || materialChannel) && scene.Water is {Fish.Length:>0} water)
+        if(WaterMode!=WaterView.Hidden && (normals || materialChannel) && scene.Water is {Fish.Length:>0} water)
         {
             var eyeRay=calibration.Stored(new(sin*forward,cos*forward,up));
             normalFish=new FishLayer();
@@ -252,7 +252,7 @@ internal sealed partial class Survey
         // Lighting runs only once per opaque pixel after depth testing. Discarded
         // faces and buried terrain cost no shadow rays.
         var eye=new Vector3(sin*forward,cos*forward,up);
-        var fish=light.Underwater(eye);
+        var fish=WaterMode==WaterView.Hidden?null:light.Underwater(eye);
         // Composite through visible water only. The depth buffer continues
         // to describe the surface that catches the lamp and its ripples.
         bool Below(int id,Vector3 p,Vector3 face,out (Vector3 Color,Vector3 Transmission) sample)
