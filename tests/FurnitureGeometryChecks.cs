@@ -379,6 +379,17 @@ internal static class FurnitureGeometryChecks
         var plate=new Frame(64,96,new byte[64*96*3],new int[64*96],
             new[]{new Sprite(Kind.Furniture,24,16,16,32)},Array.Empty<Vector2>(),Area:new MapWindow(160,80,64,96)){Indoors=true};
         plate.World.Fixtures.Add(0,opened);
+        check(ModelLights.Glass(plate,0,32,25,0,out var sky) is >0 and <1 && sky.X>0 &&
+            ModelLights.Glass(plate,0,32,35,0,out var trim)==0 && trim==Vector3.Zero &&
+            ModelLights.Glass(plate,0,32,25,1,out var dark)==0 && dark==Vector3.Zero,
+            "only daylight on pane pixels adds sky light at a nonzero window origin");
+        var broadcast=new Frame(64,64,new byte[64*64*3],new int[64*64],
+            new[]{new Sprite(Kind.Furniture,16,8,30,44,Design:Design.FurnitureTubeTV)},Array.Empty<Vector2>());
+        bool off=ModelLights.Glass(broadcast,0,31,28,0,out _)==0;
+        broadcast.World.ActiveScreens.Add(0);
+        check(off && ModelLights.Glass(broadcast,0,31,28,1,out var litScreen)>0 &&
+            litScreen.Z>litScreen.X && ModelLights.Glass(broadcast,0,17,28,1,out _)==0,
+            "active TV glass retains cool light inside the bezel while the off state stays unlit");
         check(WindowLight.Read(plate).Count==0,"an unattached furnishing cannot cut a sunlight hole in the roof");
         plate.World.WallMounts.Add(0,new(160,96,224,144));
         var atlas=WindowLight.Read(plate);
