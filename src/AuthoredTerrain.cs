@@ -51,7 +51,7 @@ internal sealed partial class Terrain
         // Use the closed regions for its fill, as for the old file with
         // only surface corrections. Do not write into the saved drawing.
         if(frame.NativeFarmCourses && (raw==null || raw.NativeGuides.Length>0 && !raw.Authored().HasEdits ||
-            !frame.TerrainReview && !raw.HasEdits && raw.Surfaces!=null))
+            !frame.TerrainOnly && !raw.HasEdits && raw.Surfaces!=null))
             raw=StandardFarmLines.Initial.Value;
         if(raw?.HasEdits!=true)return;
         if(raw.Stencils.Length!=0 && tiles.Any(t=>t.BackwoodsBand!=0) &&
@@ -655,7 +655,7 @@ internal sealed partial class Terrain
             {
                 int i=y*w+x;
                 float z=Height(i);
-                if(frame.TerrainReview && frame.Sprites[frame.Owner[i]] is {Kind:Kind.Ledge} shelf)
+                if(frame.TerrainOnly && frame.Sprites[frame.Owner[i]] is {Kind:Kind.Ledge} shelf)
                     z=Max(z,MapGeometry.Lift+shelf.Level);
                 float worldY=y+.5f+z+area.Y;
                 int row=Grid(worldY)-y0;

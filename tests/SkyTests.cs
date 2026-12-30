@@ -8,7 +8,7 @@ internal static class SkyTests
         Sky Day(float m,float c=0)=>Sky.At(m,1140,1200,c,c);
         check(Sky.Review==Day(Sky.Minutes(900)) && Sky.Review.Rain==0 && Sky.Review.Night==0 &&
             Sky.Review.Beam.X>.35f && Sky.Review.Direction.X>0 && Sky.Review.Direction.Y>3*Sky.Review.Direction.X,
-            "outdoor object review has a fixed clear morning sun with angled cast shadows");
+            "the outdoor yard has a fixed clear morning sun with angled cast shadows");
         var morning=Day(400);var noon=Day(720);var late=Day(1100);
         var midnight=Day(Sky.Minutes(2400));
         check(Sky.Review.OutdoorExposure==1 && noon.OutdoorExposure==1 &&

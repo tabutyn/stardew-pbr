@@ -43,4 +43,4 @@ Each lane takes its depth from the floor at its centre. When a turn or dive appr
 
 In RGB, the visible floor contribution falls from 89% at the lip to about 34% under 16 units of water before surface reflections. Fish fade with their own submersion. The GPU lights the transmitted sediment independently of the native blue water color. Move the cursor across a reflected figure to check that the image bends with the moving wake and settles afterward. In orbit, the planar reflection pass supports a single water level per scene.
 
-The seasonal fixtures exercise the Object Review river and Standard Farm south pond. The inventory lists other layouts for region-specific validation.
+The seasonal fixtures exercise the developer yard river and Standard Farm south pond. The inventory lists other layouts for region-specific validation.

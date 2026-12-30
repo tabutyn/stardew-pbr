@@ -4,6 +4,44 @@ internal static class DeveloperChecks
 {
     internal static void Run(Action<bool,string> check)
     {
+        var nav=new PanelNavigation();
+        nav.Enter(new("By place"));
+        nav.First=34;
+        nav.Enter(new("Town",Group:"Town"));
+        nav.First=2;
+        nav.Graphics=true;
+        nav.Toggle(PanelSection.Lighting);
+        nav.Toggle(PanelSection.Views);
+        nav.First=7;
+        nav.Compact=true;
+        nav.Compact=false;
+        check(nav.Expanded(PanelSection.Lighting) && nav.Expanded(PanelSection.Views) && nav.First==7,
+            "restoring the compact panel keeps both chosen sections and the viewport");
+        nav.Toggle(PanelSection.Views);
+        nav.Graphics=false;
+        check(nav.Current?.Group=="Town" && nav.First==2 && !nav.Expanded(PanelSection.Views) &&
+            nav.Expanded(PanelSection.Lighting),"tabs keep independent offsets and each section folds independently");
+        nav.Back();
+        check(nav.Current?.Title=="By place" && nav.First==34,"Back returns to the same visible scene entries");
+        nav.Home();
+        nav.Back();
+        check(nav.Current==null && nav.First==0,"travel clears nested scene history");
+        var compact=PanelLayout.Fit(1080,6,12);
+        check(!compact.Paged && compact.First==0 && compact.Height<400,
+            "folded graphics releases the unused world area and hides the pager");
+        var longList=PanelLayout.Fit(720,80,0);
+        int end=80-longList.Capacity;
+        check(longList.Paged && longList.FromThumb(-50)==0 && longList.FromThumb(900)==end &&
+            PanelLayout.Fit(720,80,end).ThumbY==longList.Rail-longList.Thumb,
+            "dragging beyond either rail end reaches the first and last pages");
+        check(longList.Reveal(6,6+longList.Capacity-1)==6 && longList.Reveal(2,30)==2 &&
+            longList.Reveal(3,6)==0,"new controls stay visible with their header when space allows");
+        check(new[]{360,540,720,900,1080,1440}.All(h=>Enumerable.Range(0,160).All(n=>{
+            var fit=PanelLayout.Fit(h,n,200);
+            return fit.Height<=h-24 && fit.First+fit.Visible==n && fit.Paged==(fit.Visible<n) &&
+                fit.FromThumb(fit.ThumbY)==fit.First;
+        })),"menu height, paging and scrollbar agree across UI scales including empty lists");
+
         var landmarks=ReviewDestination.Landmarks().ToArray();
         foreach(var (name,visits) in new[]{("Water",CliffVisit.WaterStops),("Cliffs",CliffVisit.Stops)})
             check(landmarks.Where(d=>d.Topic==name).Select(d=>d.Map).SequenceEqual(visits),

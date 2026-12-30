@@ -48,7 +48,7 @@ public sealed class ModEntry : Mod
             Path.IsPathFullyQualified(notes))config.NotesFile=notes;
         if(Environment.GetEnvironmentVariable("PBR_LAUNCH_TERRAIN_EDITS") is string terrainEdits &&
             Path.IsPathFullyQualified(terrainEdits))config.TerrainEditsDirectory=terrainEdits;
-        var startup=ReviewStartup.Read(Monitor);
+        var startup=LatestStartup.Read(Monitor);
         var panel=new DeveloperPanel(helper,Monitor,config);
         live=new LiveLighting(helper,Monitor,config);
         try{ReviewWeather.Hook(inputHarmony,live);}
@@ -150,7 +150,7 @@ public sealed class ModEntry : Mod
         live.ReviewApprove=review.Approve;
         live.ReviewEditing=()=>review.Editing;
         OrbitToolInput.Hook(inputHarmony,Monitor);
-        TerrainReviewInput.Hook(inputHarmony,live);
+        TerrainEditorInput.Hook(inputHarmony,live);
         aperture = new Aperture(helper,Monitor,live);
         menuLighting = new MenuLighting(helper,Monitor,new Harmony(ModManifest.UniqueID),live,aperture,panel);
         startup?.Open(helper,Monitor);

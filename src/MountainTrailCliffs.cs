@@ -2,7 +2,7 @@ namespace StardewPBR;
 
 // The native stair cheeks straddle two mixed-atlas columns on each
 // side. Resolve them as one bank around the same board profile used by
-// Terrain Review, even when the captured view starts below the head.
+// the terrain editor, even when the captured view starts below the head.
 internal sealed class StairCliffBank
 {
     internal const int Width=48,Height=80,Parts=4;

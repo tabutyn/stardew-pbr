@@ -67,16 +67,16 @@ internal sealed class LiveLighting
 
     readonly ElevationFiles elevationFiles;
     static bool saveRestored;
-    static bool TerrainReview(GameLocation location)=>
+    static bool SupportsBareMap(GameLocation location)=>
         (location is Farm && Game1.whichFarm==0 || location.Name=="Backwoods" ||
          MapWindow.ReviewExtent(location.Name,location.mapPath.Value,
              location.Map.DisplayWidth/4,location.Map.DisplayHeight/4).HasValue);
     // The editor needs a bare map. In play the game draws every tree
     // and building again, so the lens and the lights need their owners too.
-    internal bool LaunchBareMap { get; set; }
+    internal bool RequestBareMap { get; set; }
     (OrbitDrag Press,Point Hit,int X,int Y)? awaitingEditor;
-    bool BareMap(GameLocation location)=>TerrainReview(location) &&
-        (LaunchBareMap || awaitingEditor.HasValue || TerrainEditorOpen);
+    bool BareMap(GameLocation location)=>SupportsBareMap(location) &&
+        (RequestBareMap || awaitingEditor.HasValue || TerrainEditorOpen);
     internal bool TerrainEditorOpen=>orbit?.ElevationReview==true;
     static string ElevationSave=>Game1.uniqueIDForThisGame.ToString(System.Globalization.CultureInfo.InvariantCulture);
 
@@ -180,7 +180,7 @@ internal sealed class LiveLighting
     internal void ToggleOrbit()
     {
         if(orbit!=null){CloseOrbitForReview();return;}
-        if(!OpenLaunchOrbit(null))DeveloperPanel.Message("Wait for 3D geometry to load.");
+        if(!OpenSceneOrbit(null))DeveloperPanel.Message("Wait for 3D geometry to load.");
     }
     internal void ToggleEditor()
     {
@@ -194,7 +194,7 @@ internal sealed class LiveLighting
     internal bool SelectView(Inspection view)
     {
         if(!GeometryEnabled || TerrainEditorOpen || EditingNote)return false;
-        if(view==Inspection.Mesh && orbit==null && !OpenLaunchOrbit(null))return false;
+        if(view==Inspection.Mesh && orbit==null && !OpenSceneOrbit(null))return false;
         if(GpuComposite.Device is { } gpu && gpu.Inspect!=view.Light())
         {
             gpu.Inspect=view.Light();
@@ -234,7 +234,7 @@ internal sealed class LiveLighting
 
     internal bool LaunchTerrainReady=>orbit?.ElevationReady==true;
 
-    internal bool OpenLaunchOrbit(Point? focus,Orbit? opening=null,float zoom=1.5f)
+    internal bool OpenSceneOrbit(Point? focus,Orbit? opening=null,float zoom=1.5f)
     {
         var cursor=TerrainPointer();
         var feet=Game1.player.GetBoundingBox();
@@ -245,17 +245,17 @@ internal sealed class LiveLighting
         return true;
     }
 
-    internal bool OpenLaunchTerrain(string? location)
+    internal bool OpenSceneTerrain(string? location)
     {
-        if(TerrainReview(Game1.currentLocation) && Renderer?.Scene.Frame.TerrainReview!=true)return false;
+        if(SupportsBareMap(Game1.currentLocation) && Renderer?.Scene.Frame.TerrainOnly!=true)return false;
         var cursor=TerrainPointer();
         var feet=Game1.player.GetBoundingBox();
         if(!BeginOrbit(new(default,cursor.X,cursor.Y),new(feet.Center.X/4,feet.Bottom/4),
             cursor.X,cursor.Y,elevation:true))return false;
-        orbit!.FocusTerrainReview(location);
+        orbit!.FocusTerrainEditor(location);
         if(Renderer?.Scene is {Terrain: { } terrain} scene &&
             (scene.Frame.FarmCliffs || Game1.currentLocation.Name=="Backwoods"))
-            log.Log($"Terrain Review fitted {terrain.FittedRockColumns} rock columns on {Game1.currentLocation.Name}.",LogLevel.Info);
+            log.Log($"Terrain editor fitted {terrain.FittedRockColumns} rock columns on {Game1.currentLocation.Name}.",LogLevel.Info);
         return true;
     }
 
@@ -278,13 +278,13 @@ internal sealed class LiveLighting
         try
         {
             var scene=renderer.Scene;
-            if(elevation && TerrainReview(Game1.currentLocation) && !scene.Frame.TerrainReview)
+            if(elevation && SupportsBareMap(Game1.currentLocation) && !scene.Frame.TerrainOnly)
             {
                 awaitingEditor=(drag,hit,x,y);
                 delay=1;
                 return true;
             }
-            var shapes=scene.Frame.TerrainReview?Array.Empty<Cutout>():cursorActors;
+            var shapes=scene.Frame.TerrainOnly?Array.Empty<Cutout>():cursorActors;
             var picked=scene.Pick(hit.X-area.X,hit.Y-area.Y,shapes);
             var location=Game1.currentLocation;
             string save=ElevationSave;
@@ -320,7 +320,7 @@ internal sealed class LiveLighting
         notes.Changed+=()=>orbit?.ReloadNotes();
         elevationFiles=new ElevationFiles(
             ElevationFiles.StorageDirectory(noteConfig.TerrainEditsDirectory,noteConfig.NotesFile,Constants.DataPath),
-            ElevationFiles.LegacyInstallations(helper.DirectoryPath),farmReview:noteConfig.StandardFarmTerrainReview);
+            ElevationFiles.LegacyInstallations(helper.DirectoryPath));
         var events=helper.Events;
         events.GameLoop.UpdateTicking+=(_,_)=>{
             if(Context.IsWorldReady && TerrainEditorOpen)Game1.gameTimeInterval=0;
@@ -717,7 +717,7 @@ internal sealed class LiveLighting
             }
             if(scenes.Building || !Retired() || !Context.IsPlayerFree || Game1.fadeToBlack || Game1.player.UsingTool)return;
             {
-                bool bare=Renderer.Scene.Frame.TerrainReview;
+                bool bare=Renderer.Scene.Frame.TerrainOnly;
                 if(bare && awaitingEditor is { } request && CanStartOrbit)
                 {
                     awaitingEditor=null;
@@ -825,7 +825,7 @@ internal sealed class LiveLighting
                     bool fallback=false;
                     var soil=objects?.Crops.Snapshot(out fallback);
                     if(fallback)Invalidate(Game1.currentLocation);
-                    bool terrainOnly=renderer.Scene.Frame.TerrainReview;
+                    bool terrainOnly=renderer.Scene.Frame.TerrainOnly;
                     orbit.Follow(terrainOnly?Array.Empty<Cutout>():shapes,!terrainOnly && changed,terrainOnly?null:soil,
                         terrainOnly?null:actors.Contacts?.Snapshot(area));
                     orbit.update(Game1.currentGameTime);

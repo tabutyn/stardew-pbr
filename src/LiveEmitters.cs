@@ -229,7 +229,7 @@ internal sealed partial class LiveObjects
 
     internal bool SyncLights(Scene scene,GameLocation location,double seconds)
     {
-        if(scene.Frame.TerrainReview)return false;
+        if(scene.Frame.TerrainOnly)return false;
         var lights=publishedLights;
         lights.Clear();
         Market(scene,seconds);

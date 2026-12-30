@@ -18,7 +18,8 @@ internal sealed record Frame(int Width, int Height, byte[] Rgb, int[] Owner,
     internal bool ReviewChannel {get;init;}
     internal WaterSurface.Bed[]? ShoreReference {get;init;}
     internal TerrainSpriteMap? TerrainSprites {get;init;}
-    internal bool TerrainReview {get;init;}
+    // Hide actors and props while editing the live map. This is a capture filter.
+    internal bool TerrainOnly {get;init;}
     internal bool Indoors {get;init;}
     internal FinishSwatch? Swatch {get;init;}
     internal bool SeparateFarmCliffs=>FarmCliffs && TerrainSprites?.UsesAssets!=true;

@@ -4,7 +4,7 @@ Start **Stardew PBR - Latest**. In **X → Scenes → By topic → Water**, choo
 
 The [100 stops](../../src/WaterVisits.json) cover 47 layouts. The tour visits the live map where available. Unloaded farm types, festivals, mine floors and cutaways use their original map assets as yard exhibits. **Shoreline** contains the assembled sprite comparisons.
 
-To resume, enter `pbr_review water 15` in the SMAPI console, replacing 15 with any map number below. The checklist is manual. **P** approves an individual model and does not check off a map.
+To resume, open **X → Scenes → By topic → Water** and choose the stop by name. The numbers below group stops by map. The checklist is manual. **P** approves an individual model and does not check off a map.
 
 ## At each stop
 

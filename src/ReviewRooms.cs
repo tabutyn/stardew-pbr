@@ -13,7 +13,6 @@ internal sealed partial class ReviewYard
     const string InteriorPrefix="StardewPBR_ReviewRoom_";
     internal static bool IsInteriorMap(string name)=>name.StartsWith(InteriorPrefix,StringComparison.Ordinal) ||
         name.StartsWith("Temp_"+InteriorPrefix,StringComparison.Ordinal);
-    internal static bool IsObjectReviewMap(string name)=>IsReviewMap(name) || IsInteriorMap(name);
 
     // Room coordinates belong to a specific building variant. Jump to the
     // saved room, even if its exhibit moved to a different queue page.

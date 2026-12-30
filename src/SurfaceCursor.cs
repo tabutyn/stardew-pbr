@@ -65,7 +65,7 @@ internal static class SurfaceCursor
         if(overlay is Vector2 pointer)
         {
             // Keep the indoor overlay above the cutaway, but sample the same
-            // depth contour as the outdoor and object review views.
+            // depth contour as the outdoor and yard views.
             origin=pointer-new Vector2(x+.5f,y+.5f)*scale;
         }
         const int stampWidth=Scene.CursorStampSize,half=stampWidth/2;

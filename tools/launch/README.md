@@ -1,8 +1,24 @@
 # Stardew PBR - Latest
 
-One shortcut fetches shared `main`, advances a clean checkout when safe, builds the committed revision once and opens your configured offline Standard Farm. Press **X** in play or orbit for **Scenes** and **Graphics**. With no explicit Standard Farm profile, Latest opens the title screen. Old Terrain and Object shortcut arguments lead to the same startup. Old start-view files have no effect.
+One shortcut fetches shared `main`, advances a clean checkout when safe, builds the committed revision once and opens your configured offline Standard Farm. Press **X** in play or orbit for **Scenes** and **Graphics**. With no explicit Standard Farm profile, Latest opens the title screen. The launcher rejects the retired `terrain` and `objects` arguments. Old start-view files have no effect.
 
 Keep the existing offline game, saves and drafts. Choose a **copy** of a Standard Farm save for development. Close an existing game before launching another. Use the preparation command to test the paths and build without starting SMAPI.
+
+## Upgrade from the two review shortcuts
+
+1. Update the checkout containing your launcher to the latest shared `main`. Preserve any local changes. The running launcher only picks up new script code on its next invocation.
+2. Run the preparation and install commands for your platform below. Keep **Stardew PBR - Latest** as the only shortcut. Unpin the retired entries from your Dock, taskbar or favorites. Check custom shortcuts and copies from other checkouts manually.
+3. Open **Latest**. Use **X → Scenes → By place → Developer yard** for exhibits, **X → Scenes → Edit terrain here** for the current map, or **By topic** to find a review route.
+
+The updated installer, successful preparation and normal startup archive recognized Object Review and Terrain Review shortcuts from the applications menu and desktop. The migration checks the launcher path and generated contents, skips customized or linked entries and keeps recovered shortcuts under the following user folders with a `.disabled` suffix.
+
+| System | Archive |
+| --- | --- |
+| Mac | `~/Library/Application Support/Stardew PBR/Previous launchers` |
+| Linux | `$XDG_STATE_HOME/stardew-pbr-launcher/retired` (defaults to `~/.local/state/stardew-pbr-launcher/retired`) |
+| Windows | `%LOCALAPPDATA%\StardewPBRLauncher\RetiredShortcuts` |
+
+Existing Standard Farm profile settings still work. The migration leaves saves, notes, approvals, terrain edits and graphics preferences in place.
 
 ## macOS and Linux
 
@@ -51,4 +67,4 @@ The Start menu entry prefers `LatestRuntime`, then an existing `TerrainRuntime` 
 
 ## Shared work
 
-The launcher reads review records, graphics defaults and terrain from your checkout even when it builds in the cache. It never pushes. Commit and sync intentional changes to `graphics-defaults.json`, `sprite-inventory.json`, `world-notes.json`, `world-note-deletions.json` and `terrain-edits/` through Git. If an incoming change overlaps a draft, reconcile the draft before relying on updated review records. Preserve the previous shortcuts for recovery until the new launcher has been verified on that platform.
+The launcher reads review records, graphics defaults and terrain from your checkout even when it builds in the cache. It never pushes. Commit and sync intentional changes to `graphics-defaults.json`, `sprite-inventory.json`, `world-notes.json`, `world-note-deletions.json` and `terrain-edits/` through Git. If an incoming change overlaps a draft, reconcile the draft before relying on updated review records.
