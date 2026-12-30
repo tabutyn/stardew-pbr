@@ -11693,5 +11693,24 @@
     "Resolution": "Both rails now rise toward the north end of the run. The two halves meet at the same height and angle between each pair of posts.",
     "ResolutionCommit": "81259d25d38fd8c50c65dda71d06752c42187ef5",
     "ResolvedUtc": "2026-12-30T15:23:12.395Z"
+  },
+  {
+    "Id": "ceb023e00bbd4488a4ca1d71bcbf80ae",
+    "Save": "330393898",
+    "Map": "Backwoods",
+    "X": 202.45824,
+    "Y": 526.6421,
+    "Z": 54,
+    "Text": "throughout this corner and other corner are too spikey, some of the pixels are gound pixels and should not be part of the 3d sprite",
+    "GroundSprite": {
+      "Number": 438,
+      "Sheet": "Maps\\fall_outdoorsTileSheet",
+      "Layer": "Buildings"
+    },
+    "UpdatedUtc": "2026-12-30T15:31:16.9447774Z",
+    "Resolved": true,
+    "Resolution": "The two stair turns now keep the grass level to the lip. The turf and rock share one connected surface, so individual corner pixels no longer rise into spikes.",
+    "ResolutionCommit": "0099e43793cd3eda1e62ac4f444d38837976167f",
+    "ResolvedUtc": "2026-12-30T16:25:07.377Z"
   }
 ]
