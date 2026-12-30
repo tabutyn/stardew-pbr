@@ -532,6 +532,12 @@ internal static class SpriteSkin
             if(art!=null && TownNative.FitFacade(sprite))
             {
                 uint Pixel(int x,int y)=>art.Pixel(sprite.X+x,sprite.Y+y);
+                if(sprite.Design==Design.MapMuseum)
+                {
+                    var portico=Builder.FitMuseum(mask,Pixel);
+                    proxies[id]=proxy with {Mesh=portico,Depth=portico.RearDepth};
+                    continue;
+                }
                 var hull=sprite.Design switch
                 {
                     Design.MapCommunityHall=>TownDetails.HallLeaves(template,Pixel),

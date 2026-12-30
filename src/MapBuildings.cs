@@ -1828,7 +1828,10 @@ internal sealed partial class MapBuildings
         var stamps=new int[(site.Bottom-site.Top)/16];
         Array.Fill(stamps,-1);
         foreach(var (point,cell) in paint)
-            stamps[(point.Y*16-site.Top)/16]=cell.Index;
+        {
+            int row=(point.Y*16-site.Top)/16;
+            if(stamps[row] is not (896 or 898))stamps[row]=cell.Index;
+        }
         return stamps;
     }
 

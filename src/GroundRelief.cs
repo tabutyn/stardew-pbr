@@ -15,7 +15,8 @@ internal static class GroundRelief
         bool outdoor=asset.EndsWith("_outdoorsTileSheet",StringComparison.OrdinalIgnoreCase);
         if(outdoor && tile is 206 or 463 or 589)return Finish.Packed;
         if(type is "Wood" or "Board")return Finish.Boards;
-        if(type is "Stone" or "Cobblestone")return Finish.Stone;
+        if(type is "Stone" or "Cobblestone" ||
+            asset.EndsWith("_town",StringComparison.OrdinalIgnoreCase) && GroundTiers.StoneTile(tile,true))return Finish.Stone;
         if(outdoor && asset.StartsWith("winter_",StringComparison.OrdinalIgnoreCase))return Finish.Snow;
         if(type=="Grass" || outdoor && tile==175)return Finish.Turf;
         if(type=="Sand" || asset.EndsWith("_beach",StringComparison.OrdinalIgnoreCase) ||
@@ -68,7 +69,7 @@ internal static class GroundRelief
         Finish.Snow=>1.10f*tone+.018f*Grain(x,y),
         Finish.Soil=>1.7f*tone+.053f*Grain(x,y),
         Finish.Packed=>3.1f*tone+.055f*Grain(x,y),
-        Finish.Stone=>1.65f*tone,
+        Finish.Stone=>2.15f*tone,
         Finish.Boards=>1.35f*tone,
         _=>1.15f*tone
     };

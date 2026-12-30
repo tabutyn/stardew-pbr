@@ -419,14 +419,20 @@ internal sealed class SpriteProfiles
         }
         bool rooted=accent==GroundAccent.None && (shape is Kind.Tree or Kind.FruitTree or Kind.Stump or Kind.Seedling ||
             shape==Kind.Canopy && (h>=56 || h>w || h>=32 && w<=32));
-        int rootBand=shape==Kind.Stump?Math.Min(17,Math.Max(6,h/2)):Math.Min(w>=80?27:19,h/4);
+        int rootBand=shape==Kind.Stump?Math.Min(17,Math.Max(6,h/2)):Math.Min(w>=80 || shape==Kind.Canopy && w==64 && h==112?27:19,h/4);
         var roots=rooted?RootFoot.Trace(w,h,pixels,rootBand,shape==Kind.Stump):null;
         // Native Town tree 782 has two tiers of root tips. The rear toes
         // reach the soil 15 rows above the center toe, even with connected
         // bark between those tiers. Keep the crown's full 4x7 frame.
         bool spur=shape==Kind.Canopy && w==64 && h==112 && roots!=null &&
             roots.Ends.Count(end=>end>0) is >=24 and <=31;
-        if(spur)roots=roots! with {Y=(roots.Ends.Max()-h-21)*.5f};
+        if(spur)
+        {
+            // Both upper toes have reached the grass by the first wide
+            // flare, before the connected lower bark narrows again.
+            int rear=roots!.RearRow>0?roots.RearRow:h-21;
+            roots=roots with {Y=(roots.Ends.Max()+rear)*.5f-h,RearRow=rear};
+        }
         int rootToe=roots?.Ends.Max()??0;
         var trunk=tree?new (float Center,float Radius)[h+1]:Array.Empty<(float,float)>();
         if(tree)
@@ -636,7 +642,7 @@ internal sealed class SpriteProfiles
                 if(spur && y>h-29)
                 {
                     float side=Math.Clamp((Math.Abs(x-roots.X)-4f)/4f,0,1);
-                    float toe=Math.Clamp((y-h+29)/8f,0,1);
+                    float toe=Math.Clamp((y-roots.RearRow+8)/8f,0,1);
                     lift*=1-side*toe*toe*(3-2*toe);
                 }
                 // The central root projects in front of the narrower

@@ -6,7 +6,7 @@ namespace StardewPBR;
 internal static class GroundTiers
 {
     internal const int Units=16;
-    internal const int IslandTurf=10000;
+    internal const int IslandTurf=10000,SecondaryTurf=20000,StreetTurf=30000;
     internal const int StepHeight=2;
     // Leave room for the half-pixel slope limiter to finish inside the
     // wall mask, past the last grass vertex. Stone itself never moves.
@@ -30,8 +30,9 @@ internal static class GroundTiers
         if(!town)return rgb switch {0x5c7a92=>12,0x479ac3=>16,0x88b7cb=>20,0x575777=>4,_=>0};
         bool rim=id<736 || id==738;
         if(rgb is 0x628aa2 or 0x6c9aa9 or 0x78abc3 or 0x547384)
-            return rim?22:12;
-        return rim && rgb is 0x3c515f or 0x495777?9:0;
+            return rim?44:24;
+        if(rgb==0x456780)return rim?32:15;
+        return rim && rgb is 0x3c515f or 0x495777 or 0x313d47?18:0;
     }
 
     internal static byte[] Pave(int w,int h,byte[]? ground,List<(int Cell,int Tile,bool Town)> sites,
@@ -41,7 +42,7 @@ internal static class GroundTiers
         int cols=(w+15)/16+2;
         // A vertex belongs to four texels, including those beyond the
         // window. Sum all four contributions before rounding once.
-        var shared=new byte[field.Length];
+        var shared=new ushort[field.Length];
         var masks=new Dictionary<(int,bool),byte[]>();
         foreach(var (cell,id,town) in sites)
         {
@@ -56,7 +57,7 @@ internal static class GroundTiers
                     mask[j]+=value;mask[j+1]+=value;mask[j+17]+=value;mask[j+18]+=value;
                 }
             }
-            // Four samples total at most 88. The spare high bit marks
+            // A dressed edge can now sum to 176. Bit 15 marks
             // only vertices touching the elevated course, including seams.
             bool upper=raised?.Contains(cell)==true;
             int left=(cell%cols-1)*16,top=(cell/cols-1)*16;
@@ -65,13 +66,13 @@ internal static class GroundTiers
             {
                 int j=(top+y)*(w+1)+left+x;
                 shared[j]+=mask[y*17+x];
-                if(upper)shared[j]|=128;
+                if(upper)shared[j]|=0x8000;
             }
         }
         for(int i=0;i<field.Length;i++)
         {
-            int level=shared[i]>=128?2*StepHeight*Units:0;
-            int relief=((shared[i]&127)+2)/4;
+            int level=shared[i]>=0x8000?2*StepHeight*Units:0;
+            int relief=((shared[i]&0x7fff)+2)/4;
             field[i]=(byte)Math.Max(field[i],level+relief);
         }
         return field;
@@ -123,8 +124,8 @@ internal static class GroundTiers
                     if(id==446 && v>=5)continue;
                     var color=ink(id,u,v);
                     byte level=palette.GetValueOrDefault(color);
-                    if(id is 401 or 181 or 463 or 150 or 225 or 250 or 275 || id>=IslandTurf)
-                        level=(color&0xffffff) switch {0x177e1d or 0x14ad32=>2,0x496735 or 0x25db99=>1,_=>level};
+                    if(id is 401 or 181 or 463 or 150 or 151 or 152 or 420 or 225 or 250 or 275 || id>=IslandTurf)
+                        level=(color&0xffffff) switch {0x177e1d or 0x14ad32=>2,0x496735 or 0x25db99 or 0x24b76b=>1,_=>level};
                     mask[v*16+u]=level;
                 }
                 turf|=mask.Any(p=>p>0);

@@ -21,7 +21,7 @@ internal static class FarmGroundChecks
         uint Blocks(bool town,int id,int x,int y)=>!town?0xff5c7a92:x==7?0xff434a64:0xff628aa2;
         var road=GroundTiers.Pave(32,16,null,new(){(5,736,true),(6,737,true)},Blocks);
         var roadCrop=GroundTiers.Pave(16,16,null,new(){(3,736,true),(4,737,true)},Blocks);
-        check(road[33*6+3]==12 && road[33*6+7]<12 && road[33*6+16]==12 &&
+        check(road[33*6+3]==24 && road[33*6+7]<24 && road[33*6+16]==24 &&
             Enumerable.Range(0,17).All(y=>road[33*y+16]==roadCrop[17*y]),
             "Town stones have raised faces and low grout with continuous crop-edge vertices");
         check(GroundTiers.StoneTile(674,true) && !GroundTiers.StoneTile(839,false) &&

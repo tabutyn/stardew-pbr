@@ -976,35 +976,39 @@ internal sealed class LiveLighting
         !Game1.game1.takingMapScreenshot && Game1.activeClickableMenu==null && Context.IsPlayerFree &&
         !Game1.fadeToBlack && shown.HasValue && Renderer!=null && !Orbiting;
 
+    bool cursorOnHud;
+
     [EventPriority(EventPriority.Low)]
     internal void DrawCursor(object? sender,RenderedWorldEventArgs e)
     {
-        bool editing=ReviewEditing?.Invoke()==true;
-        if(!editing && !CursorReady())return;
-        SurfaceCursor.Active=true;
-        if(!editing && !Renderer!.Scene.Frame.Indoors)DrawCursor(e.SpriteBatch,false);
+        cursorOnHud=false;
+        SurfaceCursor.Active=!Game1.game1.takingMapScreenshot &&
+            (EditingNote || DeveloperPanel.HoldsPointer || CursorReady());
     }
 
-    internal void DrawIndoorCursor(object? sender,RenderedEventArgs e)
+    // The outdoor ring used to be painted under the native toolbar. Draw
+    // it on the same target after the HUD, ahead of the review panels.
+    internal void DrawHudCursor(object? sender,RenderedHudEventArgs e)
     {
-        if(EditingNote || !CursorReady() || !Renderer!.Scene.Frame.Indoors)return;
-        using var overlay=new ReviewOverlay(e.SpriteBatch);
-        DrawCursor(e.SpriteBatch,true);
+        if(!CursorReady() || EditingNote || DeveloperPanel.HoldsPointer)return;
+        DrawOverlay(e.SpriteBatch);
+        cursorOnHud=true;
     }
 
-    void DrawCursor(SpriteBatch batch,bool overlay)
+    internal void DrawOverlayCursor(object? sender,RenderedEventArgs e)
     {
+        if(cursorOnHud || EditingNote || DeveloperPanel.HoldsPointer || !CursorReady())return;
+        DrawOverlay(e.SpriteBatch);
+    }
+
+    void DrawOverlay(SpriteBatch batch)
+    {
+        using var overlay=new ReviewOverlay(batch);
         var cursor=Current();
-        var origin=new Vector2(area.X*4-Game1.viewport.X,area.Y*4-Game1.viewport.Y);
-        float scale=4;
-        Vector2? pointer=null;
-        if(overlay)
-        {
-            var ui=ReviewOverlay.WorldToUI(Game1.viewport.Width,Game1.viewport.Height);
-            origin*=ui;
-            scale*=ui.X;
-            pointer=new(Game1.getMouseX(true),Game1.getMouseY(true));
-        }
+        var ui=ReviewOverlay.WorldToUI(Game1.viewport.Width,Game1.viewport.Height);
+        var origin=new Vector2(area.X*4-Game1.viewport.X,area.Y*4-Game1.viewport.Y)*ui;
+        float scale=4*ui.X;
+        var pointer=OrbitPointer(helper.Input.GetCursorPosition()).ToVector2();
         SurfaceCursor.Draw(batch,Renderer!.Scene,cursor.LampX,cursor.LampY,origin,scale,cursorActors,
             cursor.CursorGain==1 && shown!.Value.Mode==DisplayMode.Lit?ready?.Lantern:null,pointer);
     }

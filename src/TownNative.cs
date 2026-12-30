@@ -171,7 +171,6 @@ internal static class TownNative
 
     internal static float BlacksmithInset(int x,int y,uint ink)
     {
-        if(x is >=48 and <=62 && y is >=96 and <=123)return -.85f;
         bool window=x is >=30 and <=49 && y is >=61 and <=81;
         int r=(int)(ink&255),g=(int)(ink>>8&255),b=(int)(ink>>16&255);
         return window && r<75 && g<75 && b<75?-1.7f:0;
@@ -260,8 +259,6 @@ internal static class TownNative
         if(y>=glass+38 && y<=glass+46 && x is (>=8 and <=21 or >=43 and <=55) &&
             g>r+24 && b>r+35)return .75f;
         if(y>=glass+44 && y<=glass+49 && x is >=22 and <=42 && r<108 && g<123 && b<128)return -.65f;
-        if(!van && x is >=12 and <=52 && y is >=20 and <=42 &&
-            (ink&0xffffff) is 0x223872 or 0x4160ad)return -.52f;
         return 0;
     }
 

@@ -176,14 +176,16 @@ internal sealed partial class MapBuildings
                     case 864 or 866:
                     {
                         if(taken.Contains((x,y,id)))break;
-                        int start=y,end=y+1;
+                        int start=y;
                         while(start>0 && Has(x,start-1,id))start--;
-                        while(end<layer.LayerHeight && Has(x,end,id))end++;
+                        int end=TownFenceArt.ReturnEnd(x,start,layer.LayerHeight,id,Has);
                         int lo=start,hi=end;
                         if(start>=2 && TownFenceArt.JoinedEnd(id-64,x,start-2,Has))lo-=2;
                         if(end+1<layer.LayerHeight && TownFenceArt.JoinedEnd(id+32,x,end,Has))hi+=2;
-                        for(int j=start;j<end;j++)taken.Add((x,j,id));
+                        bool overlap=hi>end && Has(x,end,id);
+                        for(int j=start;j<end+(overlap?1:0);j++)taken.Add((x,j,id));
                         Place(id==864?Design.TownLeft:Design.TownRight,x,lo,1,hi-lo,(_,row,k)=>
+                            overlap && lo+row==end && k==id ||
                             k==id+32*(lo+row<start?lo+row-start:lo+row<end?0:lo+row-end+1));
                         break;
                     }

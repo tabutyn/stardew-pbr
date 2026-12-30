@@ -65,13 +65,18 @@ internal static class SurfaceCursor
         }
         if(overlay is Vector2 pointer)
         {
-            // Keep the indoor overlay above the cutaway, but sample the same
-            // depth contour as the outdoor and yard views.
+            // Anchor the depth contour at the UI pointer even if the cursor
+            // moves past the last visible pixel of an indoor cutaway.
             origin=pointer-new Vector2(x+.5f,y+.5f)*scale;
         }
         const int stampWidth=Scene.CursorStampSize,half=stampWidth/2;
         Span<byte> stamp=stackalloc byte[stampWidth*stampWidth];
         scene.CursorStamp(hit,actors,stamp);
+        if(overlay is Vector2 center && !stamp.Contains((byte)2))
+        {
+            DrawPointer(batch,center,scale);
+            return;
+        }
         for(int i=0;i<stamp.Length;i++)
             if(stamp[i]>0)Pixel(x+i%stampWidth-half,y+i/stampWidth-half,stamp[i]==2?new Color(255,244,174):new Color(54,31,22));
     }

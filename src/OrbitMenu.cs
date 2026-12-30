@@ -529,7 +529,8 @@ internal sealed partial class OrbitMenu : IClickableMenu,IDisposable
             var presented=current.Channel==DisplayMode.Lit?brightness.Apply(screen):screen;
             comparison.Draw(b,presented,new Vector2(inset.X,inset.Y)*Scale,Scale);
             DrawNotes(b);
-            if(!Editing && !DeveloperPanel.HoldsPointer && !OriginalPreview && HandLantern.CursorGain<1)
+            if(Editing || DeveloperPanel.HoldsPointer)return;
+            if(!OriginalPreview && HandLantern.CursorGain<1)
             {
                 var mouse=new Vector2(Game1.getMouseX(true),Game1.getMouseY(true));
                 var p=Pixel((int)mouse.X,(int)mouse.Y);

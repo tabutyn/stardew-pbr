@@ -516,6 +516,18 @@ internal sealed partial class Builder
             (5.2f,4.1f),compact:true);
         AppendPaintedVolume(width,h,(x,y)=>y>=26 && (y>26 || ink(x,28)) && ink(x,y),(x,y,_)=>
             (Math.Max(.4f,h-y-1.25f),Math.Max(0,h-y-2.7f)),compact:true);
+        // The three outer columns turn forward at each end. Fold the
+        // painted arm over the seat, then drop the front post onto it.
+        // Clip each part to the end stamp so wider benches keep two arms.
+        for(int end=0;end<2;end++)
+        {
+            int left=end==0?1:width-4;
+            bool End(int x,int y)=>x>=left && x<left+3 && ink(x,y);
+            AppendPaintedVolume(width,h,(x,y)=>y is >=12 and <22 && End(x,y),(x,y,_)=>
+                (Math.Clamp(h-y-2,10,12),Math.Clamp(h-y-8,10,12)),compact:true);
+            AppendPaintedVolume(width,h,(x,y)=>y is >=18 and <24 && End(x,y),(x,y,_)=>
+                (Math.Clamp(h-y-2,6,11),Math.Clamp(h-y-3.8f,6,11)),compact:true);
+        }
         // Feet beneath the rear of the seat align to the same source
         // columns as the front legs, while the ground in between is open.
         for(int x=0;x<width;x++)
@@ -1142,9 +1154,19 @@ internal sealed partial class Builder
         // The van windshield starts at row 73 and the pickup at 57.
         // Both mirrors sit 48 source rows above the base.
         Box(8,56,7,delivery?82:75,5,14);
-        Box(8,56,6,23,11,16);
-        Across(12,52,16,(18,20),(23,20),(33,31),(46,31));
-        Across(11,53,20,(27,30),(30,34),(48,34),(50,28));
+        if(delivery)
+        {
+            Box(8,56,6,23,11,16);
+            Across(12,52,16,(18,20),(23,20),(33,31),(46,31));
+            Across(11,53,20,(27,30),(30,34),(48,34),(50,28));
+        }
+        else
+        {
+            // The first cab row is 42. Its roof must end at D+Z=70,
+            // before any of the bed boards, even on the centerline.
+            Across(12,52,14,(21,18),(29,29),(36,29));
+            Across(11,53,20,(27,30),(30,34),(36,34));
+        }
         Box(1.85f,10.5f,24,26.4f,21.3f,24);
         Box(54.2f,64,24,26.4f,21.3f,24);
         Box(1.05f,1.85f,24.45f,25.45f,21.8f,23.65f);
@@ -1152,13 +1174,16 @@ internal sealed partial class Builder
         Box(56.5f,58.85f,25,33,18,22);
         // Two pressed ridges run lengthwise from the grille to the
         // windshield. Keep their separation through the hood's depth.
-        float[] nose=delivery?new float[]{7,17,19,21,43,45,47,57}:new float[]{7,23,41,57};
-        float[] glass=delivery?new float[]{7,16,18,20,44,46,48,57}:new float[]{7,16,48,57};
-        float[] top=delivery?new float[]{16,21,22,21,21,22,21,16}:new float[]{16,21,21,16};
+        float[] nose=delivery?new float[]{7,17,19,21,43,45,47,57}:new float[]{7,22,43,57};
+        float[] glass=delivery?new float[]{7,16,18,20,44,46,48,57}:new float[]{7,15,49,57};
+        float[] top=delivery?new float[]{16,21,22,21,21,22,21,16}:new float[]{14,18,18,14};
         for(int k=0;k<top.Length-1;k++)
         {
-            var a=P(nose[k],6,top[k]);var b=P(nose[k+1],6,top[k+1]);
-            var c=P(glass[k+1],19,top[k+1]);var e=P(glass[k],19,top[k]);
+            // The pickup grille meets the green hood at row 96.
+            // Both shoulders spread outward toward the windshield.
+            float front=delivery?6:2,back=delivery?19:21;
+            var a=P(nose[k],front,top[k]);var b=P(nose[k+1],front,top[k+1]);
+            var c=P(glass[k+1],back,top[k+1]);var e=P(glass[k],back,top[k]);
             Quad(a,b,c,e,Vector3.UnitZ);
             Quad(a,b,b with{Z=12},a with{Z=12},Vector3.UnitY);
             Quad(c,e,e with{Z=12},c with{Z=12},-Vector3.UnitY);
@@ -1178,7 +1203,7 @@ internal sealed partial class Builder
         }
         else
         {
-            Box(9,55,45,81,12,15);
+            Box(9,55,36,81,12,15);
             var bed=new (float Depth,float Left,float Right,float Top,float Sill)[]{
                 (46,6.1f,58.85f,21.1f,14),(55,6.35f,58.65f,21,14),
                 (58,7.1f,57.85f,21,14),(67,7.35f,57.65f,21,14),

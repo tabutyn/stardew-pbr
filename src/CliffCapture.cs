@@ -26,7 +26,7 @@ internal sealed partial class Capture
 
     // Tile atlas and frame IDs are captured on the game thread. Never
     // sample the final scene (shadows and passing actors are transient).
-    Atlas? townPavers,islandTurf,islandSand;
+    Atlas? townPavers,islandTurf,islandSand,secondaryTurf;
     readonly List<int> sandStones=new();
     readonly HashSet<int> cappedPaving=new();
     readonly List<(int Cell,int Tile,bool Town)> paving=new();
@@ -39,10 +39,12 @@ internal sealed partial class Capture
         Array.Fill(ids,-1);
         var outdoor=location.Map.TileSheets.Where(t=>t.SheetWidth==25 &&
             ShoreCatalog.Family(t.ImageSource).Equals("outdoorsTileSheet",StringComparison.OrdinalIgnoreCase)).ToHashSet();
+        var secondary=location.Map.TileSheets.Where(t=>t.SheetWidth==16 &&
+            ShoreCatalog.Family(t.ImageSource).Equals("outdoorsTileSheet2",StringComparison.OrdinalIgnoreCase)).ToHashSet();
         var town=location.Map.TileSheets.Where(t=>t.SheetWidth==32 && TownUpgradeArt.Sheet(t.ImageSource)).ToHashSet();
         var islands=location.Map.TileSheets.Where(t=>t.SheetWidth==32 &&
             t.ImageSource.EndsWith("_island_tilesheet_1",StringComparison.OrdinalIgnoreCase)).ToHashSet();
-        if(outdoor.Count==0 && town.Count==0 && islands.Count==0 && locationName!="IslandSouthEast")return;
+        if(outdoor.Count==0 && secondary.Count==0 && town.Count==0 && islands.Count==0 && locationName!="IslandSouthEast")return;
         var overlays=new List<(int Cell,int Tile)>();
         var layers=new[]{location.Map.GetLayer("Back2"),location.Map.GetLayer("Buildings"),
             location.Map.GetLayer("Front")};
@@ -50,7 +52,10 @@ internal sealed partial class Capture
         {
             int x=Math.Clamp(region.X/16+j%columns-1,0,back.LayerWidth-1);
             int y=Math.Clamp(region.Y/16+j/columns-1,0,back.LayerHeight-1);
-            if(back.Tiles[x,y] is xTile.Tiles.StaticTile tile && outdoor.Contains(tile.TileSheet))
+            // Animated flower patches have a stable floor even when their
+            // blossom ink changes. Use the authored first frame on every layer.
+            var frame=MapTerrain.FirstFrame(back.Tiles[x,y]);
+            if(frame is { } tile && outdoor.Contains(tile.TileSheet))
             {
                 ids[j]=tile.TileIndex;
                 if(GroundTiers.StoneTile(tile.TileIndex,false))paving.Add((j,tile.TileIndex,false));
@@ -60,7 +65,12 @@ internal sealed partial class Capture
                     l.Tiles[x,y-1] is { } cap && town.Contains(cap.TileSheet) && cap.TileIndex is 972 or 980 or 981))
                     cappedPaving.Add(j);
             }
-            else if(back.Tiles[x,y] is xTile.Tiles.StaticTile grass && islands.Contains(grass.TileSheet) &&
+            else if(frame is { } extra && secondary.Contains(extra.TileSheet))
+            {
+                secondaryTurf??=read(Game1.content.Load<Texture2D>("Maps/spring_outdoorsTileSheet2"));
+                ids[j]=GroundTiers.SecondaryTurf+extra.TileIndex;
+            }
+            else if(frame is { } grass && islands.Contains(grass.TileSheet) &&
                 grass.TileIndex is >=608 and <=671)
             {
                 islandTurf??=read(Game1.content.Load<Texture2D>("Maps/spring_island_tilesheet_1"));
@@ -71,11 +81,15 @@ internal sealed partial class Capture
                 islandSand??=read(Game1.content.Load<Texture2D>("Maps/island_tilesheet_1"));
                 sandStones.Add(j);
             }
-            else if(back.Tiles[x,y] is xTile.Tiles.StaticTile road && town.Contains(road.TileSheet) &&
-                GroundTiers.StoneTile(road.TileIndex,true))paving.Add((j,road.TileIndex,true));
+            else if(frame is { } road && town.Contains(road.TileSheet) &&
+                GroundTiers.StoneTile(road.TileIndex,true))
+            {
+                ids[j]=GroundTiers.StreetTurf+road.TileIndex;
+                paving.Add((j,road.TileIndex,true));
+            }
             foreach(var layer in layers)
                 if(layer!=null && x<layer.LayerWidth && y<layer.LayerHeight &&
-                    layer.Tiles[x,y] is xTile.Tiles.StaticTile t && outdoor.Contains(t.TileSheet) &&
+                    MapTerrain.FirstFrame(layer.Tiles[x,y]) is { } t && outdoor.Contains(t.TileSheet) &&
                     GroundTiers.GrassOverlay(t.TileIndex))
                     overlays.Add((j,t.TileIndex));
         }
@@ -90,10 +104,14 @@ internal sealed partial class Capture
         if(groundTiles is not { } data)return null;
         uint Ink(int id,int x,int y)
         {
-            if(id>=GroundTiers.IslandTurf && islandTurf is { Art:{ } lawn,Width:512,Height:>=336 })
+            if(id>=GroundTiers.IslandTurf)
             {
-                id-=GroundTiers.IslandTurf;
-                return lawn[(id/32*16+y)*512+id%32*16+x].PackedValue;
+                var (sheet,offset,cols)=id>=GroundTiers.StreetTurf?(townPavers,GroundTiers.StreetTurf,32):
+                    id>=GroundTiers.SecondaryTurf?(secondaryTurf,GroundTiers.SecondaryTurf,16):
+                    (islandTurf,GroundTiers.IslandTurf,32);
+                id-=offset;
+                if(sheet is not {Art:{ } art} atlas || atlas.Width!=cols*16 || id>=cols*(atlas.Height/16))return 0;
+                return art[(id/cols*16+y)*atlas.Width+id%cols*16+x].PackedValue;
             }
             return (uint)id<25*(data.Spring.Height/16)
                 ?data.Spring.Art![(id/25*16+y)*400+id%25*16+x].PackedValue:0;
