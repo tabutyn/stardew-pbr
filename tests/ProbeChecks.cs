@@ -145,6 +145,16 @@ internal static class ProbeChecks
             check(frames<80 && gpu.SubmittedLights==count && (crowded[foot]&255)>0 && (crowded[back]&255)==0 &&
                 gpu.FixtureUpdates==0,$"{count} light GPU path keeps triangle occlusion and settles in {frames} draws");
         }
+        var hidden=packet.Fixtures.GetRange(60,68);
+        packet.Fixtures.RemoveRange(60,68);
+        Draw();
+        check(gpu.SubmittedLights==60 && gpu.FixtureUpdates==0,
+            "lights beyond the panned view stop shading without redrawing stationary depth");
+        packet.Fixtures.AddRange(hidden);
+        Draw();
+        check(gpu.SubmittedLights==128 && gpu.FixtureUpdates==0,
+            "panning back reuses all 68 returning shadow maps before the probe queue settles");
+        Settle();
         var body=new MeshBuilder();
         body.Quad(new(-4,0,0),new(4,0,0),new(4,0,24),new(-4,0,24));
         var moving=body.Finish();

@@ -135,14 +135,29 @@ internal sealed unsafe partial class ShadowDevice
                 if(!needed.Add(key))continue;
                 if(!residentLamps.ContainsKey(key))pendingLamps.Add(i);
             }
-            retiring.Clear();
-            foreach(var key in residentLamps.Keys)if(!needed.Contains(key))retiring.Add(key);
-            foreach(var key in retiring){free.Push(residentLamps[key]);residentLamps.Remove(key);}
             if(pendingLamps.Count!=0)
             {
+                // A camera pan drops the light from the tile list immediately,
+                // but its immutable depth can be reused on the return trip.
+                // Evict only as many inactive slots as this draw will fill.
+                var center=data.Focus;
+                int reclaim=Math.Min(pendingLamps.Count,8)-free.Count;
+                if(reclaim>0)
+                {
+                    retiring.Clear();
+                    foreach(var key in residentLamps.Keys)
+                        if(!needed.Contains(key))retiring.Add(key);
+                    retiring.Sort((a,b)=>Vector3.DistanceSquared(b.Position,center)
+                        .CompareTo(Vector3.DistanceSquared(a.Position,center)));
+                    for(int j=0;j<reclaim;j++)
+                    {
+                        var old=retiring[j];
+                        free.Push(residentLamps[old]);
+                        residentLamps.Remove(old);
+                    }
+                }
                 // Populate only a few missing static cubes on a cold view.
                 // Never use an old shadow for a new emitter waiting its turn.
-                var center=data.Focus;
                 if(pendingLamps.Count>8)pendingLamps.Sort((a,b)=>
                     Vector3.DistanceSquared(lights[a].Point,center).CompareTo(Vector3.DistanceSquared(lights[b].Point,center)));
                 attach(Framebuffer,0x8D00,Texture,fixedLamps.Depth.Id,0);
