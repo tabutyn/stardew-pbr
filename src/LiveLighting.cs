@@ -104,6 +104,19 @@ internal sealed class LiveLighting
     DisplayMode drawMode=DisplayMode.Lit;
     internal float SkyWeight=>GeometryEnabled && drawMode==DisplayMode.Lit && farm==Game1.currentLocation &&
         Renderer!=null && Available() && !Game1.game1.takingMapScreenshot?comparison.Strength:0;
+    // The next preview can be several ticks ahead of a busy GPU. Report
+    // the sky of the frame on screen, including the yard's fixed morning.
+    internal int? HudMinutes
+    {
+        get
+        {
+            if(!GeometryEnabled || farm!=Game1.currentLocation || farm?.IsOutdoors!=true ||
+                shown==null || !Available())return null;
+            int? time=orbit?.ShowingPreview==true?orbit.HudMinutes:
+                shown.Value.Mode==DisplayMode.Lit?ready?.Sky?.PreviewMinutes:null;
+            return time??(ReviewWeather.Active(farm)?(int)Sky.Minutes(Sky.ReviewTime):null);
+        }
+    }
     WorldPointer pointer;
     internal (int X,int Y) Aim {get;private set;}
     internal float Strength {get;private set;}

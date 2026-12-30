@@ -502,7 +502,12 @@ internal sealed class OrbitLight
         var ambient=sky.Ambient*(.70f+.10f*Max(0,n.Z));
         var direction=sky.Direction;
         float incidence=Vector3.Dot(direction,n);
-        if(incidence>0 && sky.Beam!=Vector3.Zero && (!options.Shadows || !Blocked(p,calibration.Stored(direction)*160,owner,sunlight:true)))ambient+=sky.Beam*(1.35f*incidence);
+        if(incidence>0 && sky.Beam!=Vector3.Zero)
+        {
+            float sun=!options.Shadows?1:owner<=ActorRays.Owner(0)?
+                shadows.Value.BodySun(point,geometric,calibration):shadows.Value.Sun(p)?0:1;
+            ambient+=sky.Beam*(1.35f*incidence*sun);
+        }
         float direct=Point(p,n,owner,lamp,125)*1.25f;
         var cell=((int)Floor(p.X/64),(int)Floor(p.Y/64));
         if(near.TryGetValue(cell,out var lights))

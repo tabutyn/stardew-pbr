@@ -90,6 +90,41 @@ internal sealed class DepthField
         return new(scale,views,size,size,0,lamp,cpu);
     }
 
+    // Match the cubic 4x4 comparison filter in GpuShader.bodyShade
+    // for the software renderer. The shadow map includes an empty border.
+    internal float BodyShade(Vector3 point)
+    {
+        ref readonly var view=ref Views[0];
+        var p=new Vector4(point,1);
+        float u=(Vector4.Dot(p,view.X)+1)*(.5f*W),v=(Vector4.Dot(p,view.Y)+1)*(.5f*H);
+        if(u<0 || v<0 || u>=W || v>=H)return 0;
+        float depth=(Vector4.Dot(p,view.Z)+1)*.5f;
+        u-=.5f;v-=.5f;
+        int col=(int)Floor(u),row=(int)Floor(v);
+        static void Weights(float t,Span<float> values)
+        {
+            float s=1-t;
+            values[0]=s*s*s/6;
+            values[1]=(4+t*t*(3*t-6))/6;
+            values[2]=(4+s*s*(3*s-6))/6;
+            values[3]=t*t*t/6;
+        }
+        Span<float> wx=stackalloc float[4],wy=stackalloc float[4];
+        Weights(u-col,wx);Weights(v-row,wy);
+        float shade=0;
+        for(int y=0;y<4;y++)
+        for(int x=0;x<4;x++)
+        {
+            int i=col+x-1,j=row+y-1;
+            if((uint)i>=W || (uint)j>=H)continue;
+            float sample=Values[j*W+i];
+            if(sample>=1)continue;
+            float t=Math.Clamp((depth-sample-.4f*bias)/(.85f*bias),0,1);
+            shade+=wx[x]*wy[y]*t*t*(3-2*t);
+        }
+        return shade;
+    }
+
     internal bool Blocks(Vector3 point)
     {
         int face=0;
@@ -180,6 +215,11 @@ internal sealed record LightMaps(DepthField? SunMap,DepthField? Lantern)
 internal readonly record struct WorldLight(LightMaps Stationary,LightMaps Moving)
 {
     internal bool Sun(Vector3 p)=>Stationary.Sun(p) || Moving.Sun(p);
+    internal float BodySun(Vector3 p,Vector3 normal,Reconstruction camera)
+    {
+        p+=camera.Stored(.4f*normal);
+        return 1-Max(Stationary.SunMap?.BodyShade(p)??0,Moving.SunMap?.BodyShade(p)??0);
+    }
     internal bool Lamp(Vector3 p)=>Stationary.Lamp(p) || Moving.Lamp(p);
 }
 

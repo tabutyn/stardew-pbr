@@ -245,6 +245,53 @@ internal static unsafe class CompositeChecks
                 check(yard.ActorSupport(walkers[0])==GroundTiers.StepHeight && yard.ActorSupport(walkers[1])==0 &&
                     grassPixels>40 && sandPixels>40 && Math.Abs(grassPixels-sandPixels)<25,
                     $"morning sun casts off-sprite shadows across raised grass ({grassPixels}) and sand ({sandPixels})");
+                var walking=new Cutout(140,136,16,28,dx:2,dy:-1){IsFarmer=true};
+                for(int y=109;y<136;y++)for(int x=134;x<146;x++)walking.Paint(x,y);
+                walking.Volume=ActorVolume.FromSprite(walking,.18f,ActorProfile.Default);
+                var shifted=yardLight.Receivers(clear,new[]{walking},null,null);
+                int chest=120*w+140;
+                var hit=shifted.Data[chest].Position;
+                float z=walking.LocalHeight(140,120);
+                check(hit.W==4 && MathF.Abs(hit.X-141)<.001f && MathF.Abs(hit.Y-z-120.25f)<.001f &&
+                    MathF.Abs(hit.Z-z)<.001f,"walking farmer receivers follow both subpixel mesh offsets");
+
+                // Sweep across the grazing angles where one shadow texel
+                // used to black out individual pixels for a single frame.
+                var sweep=yardLight.Receivers(clear,walkers,null,null);
+                sweep.Settings=new(){AmbientOcclusionPercent=0};
+                var cells=Enumerable.Range(0,w*h).Where(i=>sweep.Data[i].Position.W==3).ToArray();
+                var history=new Queue<uint[]>();
+                static int Red(uint c)=>(int)(c&255)+255-(int)(c>>24);
+                int spikes=0;
+                for(int m=600;m<=975;m+=5)
+                {
+                    sweep.Sky=Sky.At(m,1140,1200,0,0);
+                    sweep.Ambient=sweep.Sky.Ambient;
+                    actual.Composite(sweep,dest);
+                    var now=Read(dest.Color);
+                    if(history.Count==2)
+                    {
+                        var first=history.Dequeue();
+                        var previous=history.Peek();
+                        foreach(int i in cells)
+                            if(Math.Abs(Red(now[i])-Red(first[i]))<10 &&
+                                Math.Abs(Red(previous[i])-Red(now[i]))>25)spikes++;
+                    }
+                    history.Enqueue(now);
+                }
+                check(cells.Length>500 && spikes<12,$"moving daylight keeps a stationary farmer stable ({spikes} isolated flashes)");
+                var wallMesh=new MeshBuilder();
+                wallMesh.Quad(new(0,175,0),new(300,175,0),new(300,175,150),new(0,175,150));
+                sweep.Sky=Sky.Review;
+                sweep.Ambient=Sky.Review.Ambient;
+                actual.Composite(sweep,dest);
+                int exposed=Red(Read(dest.Color)[chest]);
+                var saved=sweep.Landscape;
+                sweep.Landscape=new[]{new ModelInstance(wallMesh.Finish(),Vector3.Zero)};
+                actual.Composite(sweep,dest);
+                check(exposed>Red(Read(dest.Color)[chest])+35,
+                    "a continuous wall still shades the farmer through the filtered visibility test");
+                sweep.Landscape=saved;
                 // The live blend has no access to the albedo. Compare a lit path
                 // against the same receiver with preview art already present.
                 const int mid=90*w+160;

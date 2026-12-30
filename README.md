@@ -40,7 +40,7 @@ Select the **3D** tab immediately left of Exit in the game menu. Click a switch 
 | Ambient occlusion | 100% | Drag the slider or use Left and Right in 25% steps. 0% removes ambient contact shading. Try 250% for a stronger effect or 600% to inspect edges. Space or Enter on the slider restores 100%. |
 | Show occlusion map | Off | View the amount of ambient light that reaches each visible surface. White means fully open. Dark areas receive less light. This view resets when the game restarts. |
 
-Time of day previews the sun, sky and shadows for this session. It leaves the save clock, schedules, weather, crop growth and HUD clock alone. Live follows the current outdoor time in the game and uses 9 AM in the clear Object Review yard. Indoor lighting stays local.
+The HUD clock and dial show the time of the outdoor lighting on screen, including during Auto. Live restores the game clock outdoors and shows 9 AM in the clear Object Review yard. Indoor lighting stays local. The preview never changes your save time, schedules, weather or crop growth.
 
 The GPU renderer uses the same occlusion settings in the game and in lit Model Preview. The weight saves immediately. Direct sunlight, the cursor lamp and their cast shadows stay independent of this control. Turning off **3D geometry** disables the time preview, both occlusion controls, **Soft shadows** and **Visible fish** until you restore geometry.
 

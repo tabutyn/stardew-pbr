@@ -11,7 +11,7 @@ internal static class GpuShader
 uniform sampler2D receivers, sunA, sunB, areaA, areaB, fixtures, visibilityMap;
 uniform mat4 sunlightA, sunlightB;
 uniform vec3 bias, eye, ambient, beam, sunDir, center, dims, patchOffset;
-uniform vec4 rect, params, localGrid;
+uniform vec4 rect, params, localGrid, sunSize;
 uniform vec3 lights[16];
 uniform vec4 places[64], powers[64];
 uniform int count, fixedCount, preview, crop, occlude, aoPercent, inspectAO;
@@ -24,6 +24,28 @@ bool hides(sampler2D tex,mat4 matrix,vec3 point,float delta) {
     if(any(lessThan(q.xy,vec2(0.0))) || any(greaterThanEqual(q.xy,vec2(1.0))))return false;
     float d=SAMPLE(tex,q.xy).r;
     return d<1.0 && q.z-d>.5*delta;
+}
+// Cubic B-spline weights keep visibility continuous when the sun moves
+// across a shadow texel. Only moving bodies need the extra comparisons.
+// Filter the visibility of each tap separately. Filtering depth itself
+// would interpolate across the empty space between a limb and the torso.
+vec4 weights(float t) {
+    float s=1.-t;
+    return vec4(s*s*s,4.+t*t*(3.*t-6.),4.+s*s*(3.*s-6.),t*t*t)/6.;
+}
+float bodyShade(sampler2D tex,mat4 matrix,vec3 point,float delta,vec2 size) {
+    if(delta<0.)return 0.;
+    vec3 q=(matrix*vec4(point,1.)).xyz*.5+.5;
+    if(any(lessThan(q.xy,vec2(0.))) || any(greaterThanEqual(q.xy,vec2(1.))))return 0.;
+    vec2 pixel=q.xy*size-.5;
+    vec2 uv=floor(pixel)+.5;
+    vec4 wx=weights(fract(pixel.x)),wy=weights(fract(pixel.y));
+    float shade=0.;
+    for(int y=0;y<4;y++)for(int x=0;x<4;x++) {
+        float depth=SAMPLE(tex,(uv+vec2(float(x)-1.,float(y)-1.))/size).r;
+        if(depth<1.)shade+=wx[x]*wy[y]*smoothstep(.4*delta,1.25*delta,q.z-depth);
+    }
+    return shade;
 }
 // Atlas columns contain complete 3x2 cubes. Clamp to the texel centres
 // within this face, even for exactly diagonal rays on two cube faces.
@@ -174,11 +196,19 @@ void main() {
         vec3 fill=mix(vec3(1.13,.82,.67),vec3(.805,.928,1.12),tilt);
         factor*=mix(vec3(1.),fill*.69,day);
     }
-    if(dot(beam,beam)>0.0 && (occlude==0 ||
-        (!hides(sunA,sunlightA,point,bias.x) && !hides(sunB,sunlightB,point,bias.y)))) {
+    float incidence=dot(n,sunDir);
+    if(dot(beam,beam)>0.0 && (incidence>0. || !actor)) {
+        float light=1.;
+        if(occlude!=0) {
+            if(actor) {
+                vec3 samplePoint=point+.40*face.xyz/units;
+                light=1.-max(bodyShade(sunA,sunlightA,samplePoint,bias.x,sunSize.xy),
+                             bodyShade(sunB,sunlightB,samplePoint,bias.y,sunSize.zw));
+            } else if(hides(sunA,sunlightA,point,bias.x) || hides(sunB,sunlightB,point,bias.y))light=0.;
+        }
         float facing=cliff?smoothstep(0.0,.125,dot(face.xyz,sunDir)):1.0;
-        factor+=beam*mix(vec3(1.),vec3(.935,.91,.86),day)*(max(0.0,dot(n,sunDir))*facing);
-        shine+=field(p,5.0).xyz;
+        factor+=light*beam*mix(vec3(1.),vec3(.935,.91,.86),day)*(max(0.0,incidence)*facing);
+        shine+=light*field(p,5.0).xyz;
     }
     vec3 delta=(center-point)*units;
     vec3 diffuse=vec3(0.0),extra=vec3(0.0);
