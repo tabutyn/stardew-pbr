@@ -231,7 +231,7 @@ internal sealed class LiveLighting
     View? shown;
     Capture.ActorPass actors=new();
     Cutout[]? displayedActors;
-    internal bool CanStartOrbit=>GeometryEnabled && Available() && farm==Game1.currentLocation &&
+    internal bool CanStartOrbit=>GeometryEnabled && !Directed && Available() && farm==Game1.currentLocation &&
         shown.HasValue && Renderer!=null && !Game1.fadeToBlack && !Game1.player.UsingTool;
 
     internal bool LaunchTerrainReady=>orbit?.ElevationReady==true;
@@ -491,7 +491,10 @@ internal sealed class LiveLighting
     }
 
     internal static bool WorldCamera()=>SceneExposure.WorldCamera(Game1.currentMinigame!=null,
-        Game1.farmEvent!=null,Game1.eventUp,Game1.CurrentEvent?.playerControlSequence==true);
+        Game1.farmEvent!=null,Game1.eventUp || Game1.CurrentEvent!=null);
+
+    static bool Directed=>SceneExposure.Directed(Game1.eventUp || Game1.CurrentEvent!=null,
+        Game1.CurrentEvent?.playerControlSequence==true);
 
     // During SMAPI's post-load countdown the native game can already draw.
     // Use the restored location once its actual player and map are ready.
@@ -719,7 +722,9 @@ internal sealed class LiveLighting
             }
             if(scenes.Building || !Retired() || Game1.fadeToBlack)return;
             // Do not defer a requested structural refresh until the tool is put away.
-            if(Game1.player.UsingTool?delay<=0:!Context.IsPlayerFree)return;
+            // Scripted pans can leave the current map section while input
+            // is locked. Keep streaming ahead of the camera in that case.
+            if(!Directed && (Game1.player.UsingTool?delay<=0:!Context.IsPlayerFree))return;
             {
                 bool bare=Renderer.Scene.Frame.TerrainOnly;
                 if(bare && awaitingEditor is { } request && CanStartOrbit)
@@ -755,6 +760,7 @@ internal sealed class LiveLighting
         var view=Game1.viewport;
         // SMAPI's absolute position may still reference the previous
         // viewport on the first tick through a door.
+        if(Directed)return (view.Width/2,view.Height/2);
         var mouse=helper.Input.GetCursorPosition().ScreenPixels;
         bool hold=DeveloperPanel.HoldsPointer || (Game1.activeClickableMenu!=null || Game1.dialogueUp) && !TelevisionDialogue();
         return pointer.Read(view.X,view.Y,view.Width,view.Height,(int)mouse.X,(int)mouse.Y,hold);
@@ -778,7 +784,7 @@ internal sealed class LiveLighting
         var p=new Point(view.X+Aim.X,view.Y+Aim.Y);
         int width=Math.Min(w,view.Width/4+66),height=Math.Min(h,view.Height/4+66);
         int x=Math.Clamp(view.X/4-area.X-32,0,w-width),y=Math.Clamp(view.Y/4-area.Y-32,0,h-height);
-        return new(x,y,width,height,Math.Clamp(p.X/4-area.X,0,w-1),Math.Clamp(p.Y/4-area.Y,0,h-1),drawMode,HandLantern.CursorGain);
+        return new(x,y,width,height,Math.Clamp(p.X/4-area.X,0,w-1),Math.Clamp(p.Y/4-area.Y,0,h-1),drawMode,Directed?0:HandLantern.CursorGain);
     }
     void Draw(object? sender,RenderedWorldEventArgs e)
     {
@@ -972,7 +978,7 @@ internal sealed class LiveLighting
         }
         catch(Exception ex){Fail(ex);}
     }
-    bool CursorReady()=>GeometryEnabled && mode!=DisplayMode.Original && Available() && farm==Game1.currentLocation &&
+    bool CursorReady()=>!Directed && GeometryEnabled && mode!=DisplayMode.Original && Available() && farm==Game1.currentLocation &&
         !Game1.game1.takingMapScreenshot && Game1.activeClickableMenu==null && Context.IsPlayerFree &&
         !Game1.fadeToBlack && shown.HasValue && Renderer!=null && !Orbiting;
 

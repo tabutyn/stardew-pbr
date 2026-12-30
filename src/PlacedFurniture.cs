@@ -181,6 +181,7 @@ internal sealed class PlacedFurniture
 
     internal static Design Model(Furniture furniture)
     {
+        if(furniture.QualifiedItemId=="(F)1364")return Design.DecorativeBowl;
         if(!furniture.isGroundFurniture())return Design.FurniturePanel;
         if(furniture is FishTankFurniture)return Design.FurnitureTank;
         if(furniture is TV && furniture.QualifiedItemId=="(F)1466")return Design.FurnitureTubeTV;

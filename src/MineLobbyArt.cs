@@ -151,9 +151,13 @@ internal sealed partial class Builder
             Quad(a,b,lowB,lowA,center-(a+b)*.5f);
             Tri(center+bottom,lowA,lowB,Vector3.UnitZ);
         }
-        Box(4,5.25f,11,12.5f,-24,2);
-        Box(10.75f,12,11,12.5f,-24,2);
-        for(int z=0;z>-24;z-=4)Box(4.5f,11.5f,10,11.25f,z-.75f,z+.25f);
+        // Native 173: uprights at columns 2..4 and 11..13, exposed
+        // crossbars at rows 3 and 8. Project their fronts through those
+        // rows while keeping the rails inside the same circular cut.
+        Box(3,4.75f,10.75f,12,-24,2);
+        Box(11.25f,13,10.75f,12,-24,2);
+        foreach(int z in new[]{0,-5,-10,-15,-20,-23})
+            Box(2.75f,13.25f,11.75f,12.25f,z-.9f,z+.25f);
     }
 
     void MapMineSupply()=>Turn(8,7,7,6,16,(0,.72f),(3,.94f),(7,1),(11,.94f),(13,.80f));

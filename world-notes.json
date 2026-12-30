@@ -14670,9 +14670,10 @@
     "ModelY": -2,
     "ModelZ": 18.5,
     "UpdatedUtc": "2026-12-30T16:37:14.7471581Z",
-    "Resolved": false,
-    "Resolution": "",
-    "ResolutionCommit": ""
+    "Resolved": true,
+    "Resolution": "Daylight now lifts the glass inside the measured window panes and leaves the frame and night lighting alone.",
+    "ResolutionCommit": "4e093160dab64096dd3b480448526c22db63815a",
+    "ResolvedUtc": "2026-12-30T23:37:55Z"
   },
   {
     "Id": "4732c84696ca4c44ab2a54234784482c",
@@ -14689,9 +14690,10 @@
     "ModelY": -2.5,
     "ModelZ": 28,
     "UpdatedUtc": "2026-12-30T16:38:40.1631305Z",
-    "Resolved": false,
-    "Resolution": "",
-    "ResolutionCommit": ""
+    "Resolved": true,
+    "Resolution": "The active screen keeps a faint cool response on dark frames and throws its light out in front of the bezel.",
+    "ResolutionCommit": "4e093160dab64096dd3b480448526c22db63815a",
+    "ResolvedUtc": "2026-12-30T23:37:55Z"
   },
   {
     "Id": "e71554eb606f4fd6ab1673946c7bd82e",
@@ -14708,9 +14710,10 @@
     "ModelY": -42.47917,
     "ModelZ": 43.020832,
     "UpdatedUtc": "2026-12-30T19:33:14.2389768Z",
-    "Resolved": false,
-    "Resolution": "",
-    "ResolutionCommit": ""
+    "Resolved": true,
+    "Resolution": "Extended the west rear roof pitch to cover the last five rows of shingles on the small Coop.",
+    "ResolutionCommit": "4e093160dab64096dd3b480448526c22db63815a",
+    "ResolvedUtc": "2026-12-30T23:37:55Z"
   },
   {
     "Id": "cda9a7b6746848cb9c4e32bf51989ade",
@@ -14721,9 +14724,10 @@
     "Z": 8.5,
     "Text": "model this as a box",
     "UpdatedUtc": "2026-12-30T20:05:25.2462141Z",
-    "Resolved": false,
-    "Resolution": "",
-    "ResolutionCommit": ""
+    "Resolved": true,
+    "Resolution": "The unopened starter gift now uses a live box and lid fitted to its own gift atlas.",
+    "ResolutionCommit": "4e093160dab64096dd3b480448526c22db63815a",
+    "ResolvedUtc": "2026-12-30T23:37:55Z"
   },
   {
     "Id": "0680f6957e254bec9478d0ae05b43555",
@@ -14734,9 +14738,10 @@
     "Z": 19.218712,
     "Text": "this needs to be modeled as a cylinder with open top like a cup",
     "UpdatedUtc": "2026-12-30T20:06:10.6447037Z",
-    "Resolved": false,
-    "Resolution": "",
-    "ResolutionCommit": ""
+    "Resolved": true,
+    "Resolution": "Gave the decorative bowl a round lip, recessed middle and a footprint fitted to the bowl on the table.",
+    "ResolutionCommit": "4e093160dab64096dd3b480448526c22db63815a",
+    "ResolvedUtc": "2026-12-30T23:37:55Z"
   },
   {
     "Id": "2aba43b4c8d54115a274b74a6cd4b1c1",
@@ -14747,9 +14752,10 @@
     "Z": 44,
     "Text": "chimney goes strigh up from here",
     "UpdatedUtc": "2026-12-30T20:06:34.9443939Z",
-    "Resolved": false,
-    "Resolution": "",
-    "ResolutionCommit": ""
+    "Resolved": true,
+    "Resolution": "The brick chimney rises vertically from the mantel with a small setback at the front.",
+    "ResolutionCommit": "4e093160dab64096dd3b480448526c22db63815a",
+    "ResolvedUtc": "2026-12-30T23:37:55Z"
   },
   {
     "Id": "777d989bb2ab44f1962e6524e6950ddc",
@@ -14760,9 +14766,10 @@
     "Z": 19.186481,
     "Text": "Theres a weid cliff projection here. I think maybe we don't need invisible cliff edge projectsion anywhere",
     "UpdatedUtc": "2026-12-30T20:33:21.7846826Z",
-    "Resolved": false,
-    "Resolution": "",
-    "ResolutionCommit": ""
+    "Resolved": true,
+    "Resolution": "Reduced the extra shoulder on the cliff edge and exposed floor through clear margins of the side art.",
+    "ResolutionCommit": "4e093160dab64096dd3b480448526c22db63815a",
+    "ResolvedUtc": "2026-12-30T23:37:55Z"
   },
   {
     "Id": "0d687864003a42629cfbd53ed5b955c4",
@@ -14776,9 +14783,10 @@
     "ModelName": "Diagonal crest · 440",
     "ModelRevision": "9452a9f",
     "UpdatedUtc": "2026-12-30T20:34:03.3786898Z",
-    "Resolved": false,
-    "Resolution": "",
-    "ResolutionCommit": ""
+    "Resolved": true,
+    "Resolution": "Kept the grass on the short 440 lip higher before it joins the lower rock.",
+    "ResolutionCommit": "4e093160dab64096dd3b480448526c22db63815a",
+    "ResolvedUtc": "2026-12-30T23:37:55Z"
   },
   {
     "Id": "64bf0ac80acc4d08b6549df6f99ec320",
@@ -14794,9 +14802,10 @@
       "Layer": "Buildings"
     },
     "UpdatedUtc": "2026-12-30T20:34:30.3955075Z",
-    "Resolved": false,
-    "Resolution": "",
-    "ResolutionCommit": ""
+    "Resolved": true,
+    "Resolution": "Mounted the flower stencil over a box planter using the paired Forest frames.",
+    "ResolutionCommit": "4e093160dab64096dd3b480448526c22db63815a",
+    "ResolvedUtc": "2026-12-30T23:37:55Z"
   },
   {
     "Id": "b8507f4685a14ee28f48b359c185f58e",
@@ -14812,9 +14821,10 @@
       "Layer": "Buildings"
     },
     "UpdatedUtc": "2026-12-30T20:34:54.1127489Z",
-    "Resolved": false,
-    "Resolution": "",
-    "ResolutionCommit": ""
+    "Resolved": true,
+    "Resolution": "Stacked the native hay frames into two lower bales and a raised top bale.",
+    "ResolutionCommit": "4e093160dab64096dd3b480448526c22db63815a",
+    "ResolvedUtc": "2026-12-30T23:37:55Z"
   },
   {
     "Id": "61c496d471074dedb2942f826fdf72b5",
@@ -14828,9 +14838,10 @@
     "ModelName": "Rock face · 518",
     "ModelRevision": "8f598a940994",
     "UpdatedUtc": "2026-12-30T22:16:49.295301Z",
-    "Resolved": false,
-    "Resolution": "",
-    "ResolutionCommit": ""
+    "Resolved": true,
+    "Resolution": "Fitted the shortened cliff run across its skipped and repeated middle courses between the two landings.",
+    "ResolutionCommit": "4e093160dab64096dd3b480448526c22db63815a",
+    "ResolvedUtc": "2026-12-30T23:37:55Z"
   },
   {
     "Id": "93b32734c6a0489e9409f9c06693d0a1",
@@ -15079,9 +15090,10 @@
     "Z": 71.569176,
     "Text": "model not big enough for bush",
     "UpdatedUtc": "2026-12-30T22:22:58.8449105Z",
-    "Resolved": false,
-    "Resolution": "",
-    "ResolutionCommit": ""
+    "Resolved": true,
+    "Resolution": "Clipped the physical shrub mesh and shadow to the painted silhouette.",
+    "ResolutionCommit": "4e093160dab64096dd3b480448526c22db63815a",
+    "ResolvedUtc": "2026-12-30T23:37:55Z"
   },
   {
     "Id": "8fd75bbf8cff437ab7fd2176ef090ee7",
@@ -15095,9 +15107,10 @@
     "ModelName": "Wall crest · 466",
     "ModelRevision": "8f598a940994",
     "UpdatedUtc": "2026-12-30T22:23:20.2708328Z",
-    "Resolved": false,
-    "Resolution": "",
-    "ResolutionCommit": ""
+    "Resolved": true,
+    "Resolution": "Exposed the floor in transparent side margins and tapered the first painted cliff columns.",
+    "ResolutionCommit": "4e093160dab64096dd3b480448526c22db63815a",
+    "ResolvedUtc": "2026-12-30T23:37:55Z"
   },
   {
     "Id": "eed2da94949a442dbf6a98d87610707f",
@@ -15233,8 +15246,840 @@
     "ModelName": "Corner wall · 344",
     "ModelRevision": "b89e48cc564a",
     "UpdatedUtc": "2026-12-30T22:26:42.9618287Z",
-    "Resolved": false,
-    "Resolution": "",
-    "ResolutionCommit": ""
+    "Resolved": true,
+    "Resolution": "Widened the rock return to follow the exposed stone along tile 344.",
+    "ResolutionCommit": "4e093160dab64096dd3b480448526c22db63815a",
+    "ResolvedUtc": "2026-12-30T23:37:55Z"
+  },
+  {
+    "Id": "41d8f4419f02442794b227428c8cd4b7",
+    "Save": "457810770",
+    "Map": "Beach",
+    "X": 444.5,
+    "Y": 31,
+    "Z": 11.5,
+    "Text": "This tree line back here is all broken",
+    "UpdatedUtc": "2026-12-30T22:45:30.401352Z",
+    "Resolved": true,
+    "Resolution": "Joined the overlapping tree canopy courses into upright runs across the rear Beach layers.",
+    "ResolutionCommit": "4e093160dab64096dd3b480448526c22db63815a",
+    "ResolvedUtc": "2026-12-30T23:37:55Z"
+  },
+  {
+    "Id": "24018f986279444280eb9aeda3895f6f",
+    "Save": "457810770",
+    "Map": "Beach",
+    "X": 402.46545,
+    "Y": 64,
+    "Z": 4.116047,
+    "Text": "this and to the right is not vertically stacked",
+    "UpdatedUtc": "2026-12-30T22:45:42.295468Z",
+    "Resolved": true,
+    "Resolution": "Matched the paired trunk tiles as one upright base below the Beach canopy.",
+    "ResolutionCommit": "4e093160dab64096dd3b480448526c22db63815a",
+    "ResolvedUtc": "2026-12-30T23:37:55Z"
+  },
+  {
+    "Id": "f72850fa3288480986a5d31e5dbbb589",
+    "Save": "457810770",
+    "Map": "Beach",
+    "X": 330.5,
+    "Y": 63,
+    "Z": 7.5,
+    "Text": "this isnt vertically stacked",
+    "UpdatedUtc": "2026-12-30T22:45:52.561053Z",
+    "Resolved": true,
+    "Resolution": "Joined the upper and lower halves of the carved post into a standing piece.",
+    "ResolutionCommit": "4e093160dab64096dd3b480448526c22db63815a",
+    "ResolvedUtc": "2026-12-30T23:37:55Z"
+  },
+  {
+    "Id": "8c8abd3efd7e44e28066f9eeed64159e",
+    "Save": "457810770",
+    "Map": "Beach",
+    "X": 246.5,
+    "Y": 96,
+    "Z": 9.5,
+    "Text": "this should all be projected more on the ground and connected",
+    "UpdatedUtc": "2026-12-30T22:46:10.863171Z",
+    "Resolved": true,
+    "Resolution": "Joined the five-column driftwood stamp in a low pile with separate short log fragments.",
+    "ResolutionCommit": "4e093160dab64096dd3b480448526c22db63815a",
+    "ResolvedUtc": "2026-12-30T23:37:55Z"
+  },
+  {
+    "Id": "5e980118d0e24474a4c1c6d750307a5e",
+    "Save": "457810770",
+    "Map": "Beach",
+    "X": 126.5,
+    "Y": 131.5,
+    "Z": -4,
+    "Text": "all beach needs a lot of work, shore line elevation proportional to coast diastance, depth in water proprtioanly to shore distance.",
+    "GroundSprite": {
+      "Number": 193,
+      "Sheet": "Maps/spring_beach",
+      "Layer": "Buildings"
+    },
+    "UpdatedUtc": "2026-12-30T22:46:54.628674Z",
+    "Resolved": true,
+    "Resolution": "Used the shallow beach waterline and the distance from the shore for the graded sand and bed.",
+    "ResolutionCommit": "4e093160dab64096dd3b480448526c22db63815a",
+    "ResolvedUtc": "2026-12-30T23:37:55Z"
+  },
+  {
+    "Id": "f8e05fa07a7342dca47f5a3d5a9d7fb3",
+    "Save": "457810770",
+    "Map": "Beach",
+    "X": 89.5,
+    "Y": 209.72223,
+    "Z": -7.7777777,
+    "Text": "these rocks should not be high points, put on ocean bed",
+    "GroundSprite": {
+      "Number": 131,
+      "Sheet": "Maps/spring_beach",
+      "Layer": "Back"
+    },
+    "UpdatedUtc": "2026-12-30T22:47:12.76119Z",
+    "Resolved": true,
+    "Resolution": "Moved the submerged beach rock texture onto the sea floor.",
+    "ResolutionCommit": "4e093160dab64096dd3b480448526c22db63815a",
+    "ResolvedUtc": "2026-12-30T23:37:55Z"
+  },
+  {
+    "Id": "544c943419774d3188005400a13f206e",
+    "Save": "457810770",
+    "Map": "Beach",
+    "X": 87.5,
+    "Y": 422,
+    "Z": 5.5,
+    "Text": "build rock as one piece with some under the water sitting on the ocean bed",
+    "UpdatedUtc": "2026-12-30T22:47:37.212088Z",
+    "Resolved": true,
+    "Resolution": "Combined the nine rock tiles into one outcrop extending below the tide to the bed.",
+    "ResolutionCommit": "4e093160dab64096dd3b480448526c22db63815a",
+    "ResolvedUtc": "2026-12-30T23:37:55Z"
+  },
+  {
+    "Id": "49b49b28a8fe4f8ca61579fe65be97bc",
+    "Save": "457810770",
+    "Map": "Beach",
+    "X": 170.64429,
+    "Y": 499.6443,
+    "Z": -4.1072545,
+    "Text": "all these uneven floor boards need to be part of walk",
+    "UpdatedUtc": "2026-12-30T22:48:04.079159Z",
+    "Resolved": true,
+    "Resolution": "Extended the ends of the boards and seated their tops at walk height independently of water elevation.",
+    "ResolutionCommit": "4e093160dab64096dd3b480448526c22db63815a",
+    "ResolvedUtc": "2026-12-30T23:37:55Z"
+  },
+  {
+    "Id": "9b21d1447e3d4373be5c9796fde06319",
+    "Save": "457810770",
+    "Map": "Beach",
+    "X": 167.5,
+    "Y": 624,
+    "Z": 10.5,
+    "Text": "model as open box",
+    "UpdatedUtc": "2026-12-30T22:48:13.361106Z",
+    "Resolved": true,
+    "Resolution": "Gave the crate an open center and a bottom with raised sides.",
+    "ResolutionCommit": "4e093160dab64096dd3b480448526c22db63815a",
+    "ResolvedUtc": "2026-12-30T23:37:55Z"
+  },
+  {
+    "Id": "60ffade868924088957099fc81008b86",
+    "Save": "457810770",
+    "Map": "Beach",
+    "X": 248.5,
+    "Y": 401.5975,
+    "Z": -4.902495,
+    "Text": "cylinders holding up walk, go to ocean bed under water",
+    "UpdatedUtc": "2026-12-30T22:48:35.08467Z",
+    "Resolved": true,
+    "Resolution": "The pier stands on round piles extending down through the water to the sea floor.",
+    "ResolutionCommit": "4e093160dab64096dd3b480448526c22db63815a",
+    "ResolvedUtc": "2026-12-30T23:37:55Z"
+  },
+  {
+    "Id": "7aa39611e88f4989b49fca42ffb93c66",
+    "Save": "457810770",
+    "Map": "Beach",
+    "X": 283.5,
+    "Y": 399,
+    "Z": 6.5,
+    "Text": "project down and give normal",
+    "UpdatedUtc": "2026-12-30T22:48:45.084334Z",
+    "Resolved": true,
+    "Resolution": "Laid the rope coil on the deck with curved relief.",
+    "ResolutionCommit": "4e093160dab64096dd3b480448526c22db63815a",
+    "ResolvedUtc": "2026-12-30T23:37:55Z"
+  },
+  {
+    "Id": "00bf55dc53a84fd5ad76b28c66c10529",
+    "Save": "457810770",
+    "Map": "Beach",
+    "X": 476.5,
+    "Y": 552,
+    "Z": 64.49999,
+    "Text": "front pixels on roof trim",
+    "UpdatedUtc": "2026-12-30T22:49:03.551054Z",
+    "Resolved": true,
+    "Resolution": "Kept the front roof trim in the registered shop silhouette.",
+    "ResolutionCommit": "4e093160dab64096dd3b480448526c22db63815a",
+    "ResolvedUtc": "2026-12-30T23:37:55Z"
+  },
+  {
+    "Id": "b12051a638e6468fba11d5884cef625d",
+    "Save": "457810770",
+    "Map": "Beach",
+    "X": 458.5,
+    "Y": 560,
+    "Z": 27.5,
+    "Text": "stencil column beter",
+    "UpdatedUtc": "2026-12-30T22:49:13.268132Z",
+    "Resolved": true,
+    "Resolution": "Fitted the post at the shop front to the native painted edges.",
+    "ResolutionCommit": "4e093160dab64096dd3b480448526c22db63815a",
+    "ResolvedUtc": "2026-12-30T23:37:55Z"
+  },
+  {
+    "Id": "f4437573b29c49bc814978481a81a030",
+    "Save": "457810770",
+    "Map": "Beach",
+    "X": 531.5,
+    "Y": 556.33044,
+    "Z": 48.83045,
+    "Text": "your front detail missed severly",
+    "UpdatedUtc": "2026-12-30T22:49:41.068215Z",
+    "Resolved": true,
+    "Resolution": "Matched the lower facade details to the shop stamp and excluded separate deck objects.",
+    "ResolutionCommit": "4e093160dab64096dd3b480448526c22db63815a",
+    "ResolvedUtc": "2026-12-30T23:37:55Z"
+  },
+  {
+    "Id": "709fbf9dcfc2426390cc6037021cb3bf",
+    "Save": "457810770",
+    "Map": "Beach",
+    "X": 584.5,
+    "Y": 528.7302,
+    "Z": 38.230194,
+    "Text": "mesh too big for building",
+    "UpdatedUtc": "2026-12-30T22:49:56.83512Z",
+    "Resolved": true,
+    "Resolution": "Restricted the shop to its ten by ten atlas pattern and actual opaque outline.",
+    "ResolutionCommit": "4e093160dab64096dd3b480448526c22db63815a",
+    "ResolvedUtc": "2026-12-30T23:37:55Z"
+  },
+  {
+    "Id": "c13c961265054f098083cca5cb4848ff",
+    "Save": "457810770",
+    "Map": "Beach",
+    "X": 686.5,
+    "Y": 557,
+    "Z": 7.5,
+    "Text": "look at the bench before you model it so it matches",
+    "UpdatedUtc": "2026-12-30T22:50:13.485103Z",
+    "Resolved": true,
+    "Resolution": "Fitted the two bench rows to a slatted seat and back with supports below.",
+    "ResolutionCommit": "4e093160dab64096dd3b480448526c22db63815a",
+    "ResolvedUtc": "2026-12-30T23:37:55Z"
+  },
+  {
+    "Id": "017c8a33fd0c4496b2238c9d5927ad23",
+    "Save": "457810770",
+    "Map": "Beach",
+    "X": 712.5,
+    "Y": 558.94324,
+    "Z": 51.44325,
+    "Text": "we have these in town, do better",
+    "UpdatedUtc": "2026-12-30T22:50:23.012952Z",
+    "Resolved": true,
+    "Resolution": "Gave the pier lamp a stepped pole, lantern frame and shaped cap.",
+    "ResolutionCommit": "4e093160dab64096dd3b480448526c22db63815a",
+    "ResolvedUtc": "2026-12-30T23:37:55Z"
+  },
+  {
+    "Id": "de32c089769144629c30361d066c7d2b",
+    "Save": "457810770",
+    "Map": "Beach",
+    "X": 599.5,
+    "Y": 541.2498,
+    "Z": 4.74979,
+    "Text": "this is cylinder",
+    "UpdatedUtc": "2026-12-30T22:50:32.434854Z",
+    "Resolved": true,
+    "Resolution": "Replaced the straight-sided bin with a round vessel and raised rim.",
+    "ResolutionCommit": "4e093160dab64096dd3b480448526c22db63815a",
+    "ResolvedUtc": "2026-12-30T23:37:55Z"
+  },
+  {
+    "Id": "6a6bc7e285b741248887b12ed10646fd",
+    "Save": "457810770",
+    "Map": "Beach",
+    "X": 578.5,
+    "Y": 528,
+    "Z": 5.5,
+    "Text": "not part of building this box and walkway below",
+    "UpdatedUtc": "2026-12-30T22:50:52.202018Z",
+    "Resolved": true,
+    "Resolution": "Kept the open crate and deck separate from the shop facade.",
+    "ResolutionCommit": "4e093160dab64096dd3b480448526c22db63815a",
+    "ResolvedUtc": "2026-12-30T23:37:55Z"
+  },
+  {
+    "Id": "8bc96ec98f4e4fd0bc4237ddad5b8689",
+    "Save": "457810770",
+    "Map": "Beach",
+    "X": 580.5,
+    "Y": 560,
+    "Z": 10.5,
+    "Text": "model this bucket bowl",
+    "UpdatedUtc": "2026-12-30T22:51:06.001443Z",
+    "Resolved": true,
+    "Resolution": "Fitted the bucket as a round open vessel with its own rim.",
+    "ResolutionCommit": "4e093160dab64096dd3b480448526c22db63815a",
+    "ResolvedUtc": "2026-12-30T23:37:55Z"
+  },
+  {
+    "Id": "337a443e45544f0395dcc4135d9ec434",
+    "Save": "457810770",
+    "Map": "Beach",
+    "X": 436.5,
+    "Y": 480,
+    "Z": 5.5,
+    "Text": "all these boxes and ropes need models",
+    "UpdatedUtc": "2026-12-30T22:51:21.435664Z",
+    "Resolved": true,
+    "Resolution": "Matched crate, pail and rope frames separately from the shop and planks.",
+    "ResolutionCommit": "4e093160dab64096dd3b480448526c22db63815a",
+    "ResolvedUtc": "2026-12-30T23:37:55Z"
+  },
+  {
+    "Id": "b41f1e7a1f0f4978a7e4aebbeb7dc46e",
+    "Save": "457810770",
+    "Map": "Beach",
+    "X": 680.5,
+    "Y": 314.90112,
+    "Z": 4.401108,
+    "Text": "mesh not big enough for shell",
+    "UpdatedUtc": "2026-12-30T22:51:38.183867Z",
+    "Resolved": true,
+    "Resolution": "Used the shell outline to fit its physical mesh and shadow.",
+    "ResolutionCommit": "4e093160dab64096dd3b480448526c22db63815a",
+    "ResolvedUtc": "2026-12-30T23:37:55Z"
+  },
+  {
+    "Id": "4de3f13844734cb7a3166db76c7b842a",
+    "Save": "457810770",
+    "Map": "Beach",
+    "X": 783.5,
+    "Y": 336,
+    "Z": 0.5,
+    "Text": "should be flat down fire place",
+    "UpdatedUtc": "2026-12-30T22:51:50.297937Z",
+    "Resolved": true,
+    "Resolution": "Set the fire ring low on the sand with a raised outer rim.",
+    "ResolutionCommit": "4e093160dab64096dd3b480448526c22db63815a",
+    "ResolvedUtc": "2026-12-30T23:37:55Z"
+  },
+  {
+    "Id": "d0e4df9821a947d4be7a4b3fcb8fb0a5",
+    "Save": "457810770",
+    "Map": "Beach",
+    "X": 825.5,
+    "Y": 364.95712,
+    "Z": 3.457125,
+    "Text": "mesh should be bigger",
+    "UpdatedUtc": "2026-12-30T22:51:56.134043Z",
+    "Resolved": true,
+    "Resolution": "Extended physical shell coverage to the native silhouette.",
+    "ResolutionCommit": "4e093160dab64096dd3b480448526c22db63815a",
+    "ResolvedUtc": "2026-12-30T23:37:55Z"
+  },
+  {
+    "Id": "18505414eb084f7eb7d8be01ee5bd488",
+    "Save": "457810770",
+    "Map": "Beach",
+    "X": 775.5,
+    "Y": 139.5,
+    "Z": 51,
+    "Text": "this is tip of flat front",
+    "UpdatedUtc": "2026-12-30T22:52:12.233557Z",
+    "Resolved": true,
+    "Resolution": "Straightened the front plane at the tip of the Beach cabin gable.",
+    "ResolutionCommit": "4e093160dab64096dd3b480448526c22db63815a",
+    "ResolvedUtc": "2026-12-30T23:37:55Z"
+  },
+  {
+    "Id": "687651b7687f4869aaf3827d6b512853",
+    "Save": "457810770",
+    "Map": "Beach",
+    "X": 924.5,
+    "Y": 224,
+    "Z": -2.5,
+    "Text": "water needs to be removed",
+    "GroundSprite": {
+      "Number": 336,
+      "Sheet": "Maps/spring_beach",
+      "Layer": "Back"
+    },
+    "UpdatedUtc": "2026-12-30T22:52:29.248962Z",
+    "Resolved": true,
+    "Resolution": "Kept water off the dry bridge approach with the matching shore overlay.",
+    "ResolutionCommit": "4e093160dab64096dd3b480448526c22db63815a",
+    "ResolvedUtc": "2026-12-30T23:37:55Z"
+  },
+  {
+    "Id": "c72f9c51f2204932a7f1d7666ece9120",
+    "Save": "457810770",
+    "Map": "Beach",
+    "X": 995.5,
+    "Y": 224,
+    "Z": -1.5,
+    "Text": "water running up side",
+    "GroundSprite": {
+      "Number": 336,
+      "Sheet": "Maps/spring_beach",
+      "Layer": "Back"
+    },
+    "UpdatedUtc": "2026-12-30T22:52:36.66665Z",
+    "Resolved": true,
+    "Resolution": "Removed the liquid surface from the matching dry bridge flank.",
+    "ResolutionCommit": "4e093160dab64096dd3b480448526c22db63815a",
+    "ResolvedUtc": "2026-12-30T23:37:55Z"
+  },
+  {
+    "Id": "da59d7bc917545079ec2521ba9338b50",
+    "Save": "457810770",
+    "Map": "Beach",
+    "X": 855.5,
+    "Y": 108,
+    "Z": 7.5,
+    "Text": "weird bench",
+    "UpdatedUtc": "2026-12-30T22:52:59.967565Z",
+    "Resolved": true,
+    "Resolution": "Matched the bench on the sand to the same native slats and legs as the pier bench.",
+    "ResolutionCommit": "4e093160dab64096dd3b480448526c22db63815a",
+    "ResolvedUtc": "2026-12-30T23:37:55Z"
+  },
+  {
+    "Id": "2250302919ca47ce93c842c45c761431",
+    "Save": "457810770",
+    "Map": "Beach",
+    "X": 462.5,
+    "Y": 498.33118,
+    "Z": 56.83117,
+    "Text": "model not big enough back here",
+    "UpdatedUtc": "2026-12-30T22:53:20.701029Z",
+    "Resolved": true,
+    "Resolution": "Registered the rear of the fish shop along with the rest of its painted roof.",
+    "ResolutionCommit": "4e093160dab64096dd3b480448526c22db63815a",
+    "ResolvedUtc": "2026-12-30T23:37:55Z"
+  },
+  {
+    "Id": "da795cc6bc754d458f46043a4d6c0ac8",
+    "Save": "457810770",
+    "Map": "Backwoods",
+    "X": 522.5,
+    "Y": 338.21466,
+    "Z": 97.71465,
+    "Text": "tree mesh still not segmenting green from brown",
+    "Evidence": {
+      "Camera": "Game",
+      "Channel": "RGB",
+      "Build": "c45e608641221b10da7aa9b11e244cd71836610a",
+      "Surface": {
+        "Id": "tree:3:5",
+        "Kind": "Tree",
+        "Form": "Shrub",
+        "Owner": -37,
+        "X": 496,
+        "Y": 176,
+        "Width": 48,
+        "Height": 96,
+        "Asset": "TerrainFeatures/tree3_spring",
+        "Pose": "48x96-bf00119e"
+      },
+      "Positional": false,
+      "Zoom": 0.75
+    },
+    "Screenshot": {
+      "File": "world-note-images/da795cc6bc754d458f46043a4d6c0ac8.png",
+      "Width": 1707,
+      "Height": 960,
+      "X": 806,
+      "Y": 312
+    },
+    "ModelId": "tree:3:5",
+    "ModelName": "Tree 3 · stage 5",
+    "ModelRevision": "af27c3d0839d",
+    "UpdatedUtc": "2026-12-30T23:07:14.584319Z",
+    "Resolved": true,
+    "Resolution": "Separated the lower bark run from foliage and rounded the trunk under the needles.",
+    "ResolutionCommit": "4e093160dab64096dd3b480448526c22db63815a",
+    "ResolvedUtc": "2026-12-30T23:37:55Z"
+  },
+  {
+    "Id": "3807a530762d4c5cabbc74b0f52e9725",
+    "Save": "457810770",
+    "Map": "Mountain",
+    "X": 99.5,
+    "Y": 279.23627,
+    "Z": 32.736256,
+    "Text": "where cliff here",
+    "Evidence": {
+      "Camera": "Game",
+      "Channel": "RGB",
+      "Build": "c45e608641221b10da7aa9b11e244cd71836610a",
+      "Surface": {
+        "Id": "sprite:Ground:Fence:1536x656",
+        "Kind": "Ground",
+        "Form": "Fence",
+        "Owner": 2,
+        "X": 0,
+        "Y": 0,
+        "Width": 1536,
+        "Height": 656
+      },
+      "Positional": false,
+      "Zoom": 0.75
+    },
+    "Screenshot": {
+      "File": "world-note-images/3807a530762d4c5cabbc74b0f52e9725.png",
+      "Width": 1707,
+      "Height": 960,
+      "X": 397,
+      "Y": 278
+    },
+    "ModelId": "cliff:outdoorsTileSheet:441",
+    "ModelName": "Stair edge · 441",
+    "ModelRevision": "5fa6ed1f69df",
+    "UpdatedUtc": "2026-12-30T23:07:33.965673Z",
+    "Resolved": true,
+    "Resolution": "Widened the transition into the exposed stone on the 441 cap and matched the side beneath.",
+    "ResolutionCommit": "4e093160dab64096dd3b480448526c22db63815a",
+    "ResolvedUtc": "2026-12-30T23:37:55Z"
+  },
+  {
+    "Id": "fa833118373743fb9109e5ec73847be4",
+    "Save": "457810770",
+    "Map": "Mountain",
+    "X": 518.5,
+    "Y": 591.71545,
+    "Z": 23.215462,
+    "Text": "lets try to follow this tree shape for better lighting",
+    "Evidence": {
+      "Camera": "Game",
+      "Channel": "RGB",
+      "Build": "c45e608641221b10da7aa9b11e244cd71836610a",
+      "Surface": {
+        "Id": "tree:2:5",
+        "Kind": "Tree",
+        "Form": "Shrub",
+        "Owner": -29,
+        "X": 496,
+        "Y": 496,
+        "Width": 48,
+        "Height": 96,
+        "Asset": "TerrainFeatures/tree2_spring",
+        "Pose": "48x96-7bb2811a"
+      },
+      "Positional": false,
+      "Zoom": 0.75
+    },
+    "Screenshot": {
+      "File": "world-note-images/fa833118373743fb9109e5ec73847be4.png",
+      "Width": 1707,
+      "Height": 960,
+      "X": 724,
+      "Y": 610
+    },
+    "ModelId": "tree:2:5",
+    "ModelName": "Tree 2 · stage 5",
+    "ModelRevision": "af27c3d0839d",
+    "UpdatedUtc": "2026-12-30T23:08:22.613637Z",
+    "Resolved": true,
+    "Resolution": "Traced the bend in the bark for curved trunk lighting in both standing and moving tree poses.",
+    "ResolutionCommit": "4e093160dab64096dd3b480448526c22db63815a",
+    "ResolvedUtc": "2026-12-30T23:37:55Z"
+  },
+  {
+    "Id": "a1b3643848c8450fa07731705c8b8170",
+    "Save": "457810770",
+    "Map": "Mountain",
+    "X": 719.5,
+    "Y": 590.3854,
+    "Z": 22.885363,
+    "Text": "the models for all these bushes in this area need work. stencil the sprite and cover it better",
+    "Evidence": {
+      "Camera": "Game",
+      "Channel": "RGB",
+      "Build": "c45e608641221b10da7aa9b11e244cd71836610a",
+      "Surface": {
+        "Id": "actor:Bush:30x34-3e8b6d7e",
+        "Kind": "Bush",
+        "Form": "Shrub",
+        "Owner": -23,
+        "X": 705,
+        "Y": 554,
+        "Width": 30,
+        "Height": 34,
+        "Pose": "30x34-3e8b6d7e"
+      },
+      "Positional": true,
+      "Zoom": 0.75
+    },
+    "Screenshot": {
+      "File": "world-note-images/a1b3643848c8450fa07731705c8b8170.png",
+      "Width": 1707,
+      "Height": 960,
+      "X": 729,
+      "Y": 606
+    },
+    "ModelId": "actor:Bush:30x34-3e8b6d7e",
+    "ModelName": "Bush",
+    "ModelRevision": "c45e608641221b10da7aa9b11e244cd71836610a",
+    "UpdatedUtc": "2026-12-30T23:08:48.165738Z",
+    "Resolved": true,
+    "Resolution": "Used the full shrub stencil for the physical surface and shadow.",
+    "ResolutionCommit": "4e093160dab64096dd3b480448526c22db63815a",
+    "ResolvedUtc": "2026-12-30T23:37:55Z"
+  },
+  {
+    "Id": "3e8a887200a14e02b316d0abb3f13f51",
+    "Save": "457810770",
+    "Map": "Mountain",
+    "X": 910.1447,
+    "Y": 431.1687,
+    "Z": -5.456719,
+    "Text": "weird pieces ruining lake bed",
+    "Evidence": {
+      "Camera": "Orbit",
+      "Channel": "RGB",
+      "Build": "c45e608641221b10da7aa9b11e244cd71836610a",
+      "Surface": {
+        "Id": "sprite:Ground:Plane:1536x656",
+        "Kind": "Ground",
+        "Form": "Plane",
+        "Owner": 2,
+        "X": 0,
+        "Y": 0,
+        "Width": 1536,
+        "Height": 656
+      },
+      "Positional": true,
+      "Yaw": 344.95996,
+      "Elevation": 29,
+      "Zoom": 2.0736003
+    },
+    "Screenshot": {
+      "File": "world-note-images/3e8a887200a14e02b316d0abb3f13f51.png",
+      "Width": 428,
+      "Height": 241,
+      "X": 195,
+      "Y": 145
+    },
+    "GroundSprite": {
+      "Number": 881,
+      "Sheet": "Maps/spring_outdoorsTileSheet2",
+      "Layer": "Back"
+    },
+    "ModelId": "tile:outdoorsTileSheet2:Back:881",
+    "ModelName": "Ground",
+    "ModelRevision": "c45e608641221b10da7aa9b11e244cd71836610a",
+    "UpdatedUtc": "2026-12-30T23:09:24.180429Z",
+    "Resolved": true,
+    "Resolution": "Kept the paired rock tips under the transparent marker on the lake bed.",
+    "ResolutionCommit": "4e093160dab64096dd3b480448526c22db63815a",
+    "ResolvedUtc": "2026-12-30T23:37:55Z"
+  },
+  {
+    "Id": "ddc73465515c4b3eb64161959f288a52",
+    "Save": "457810770",
+    "Map": "Mountain",
+    "X": 912.8161,
+    "Y": 423.08264,
+    "Z": -2.0647656e-07,
+    "Text": "these pixels hsould be on the cliff layer",
+    "Evidence": {
+      "Camera": "Orbit",
+      "Channel": "RGB",
+      "Build": "c45e608641221b10da7aa9b11e244cd71836610a",
+      "Surface": {
+        "Id": "sprite:Wood:Plane:560x384",
+        "Kind": "Wood",
+        "Form": "Plane",
+        "Owner": 205,
+        "X": 736,
+        "Y": 112,
+        "Width": 560,
+        "Height": 384
+      },
+      "Positional": true,
+      "Yaw": 0,
+      "Elevation": 29.25,
+      "Zoom": 2.9859846
+    },
+    "Screenshot": {
+      "File": "world-note-images/ddc73465515c4b3eb64161959f288a52.png",
+      "Width": 428,
+      "Height": 241,
+      "X": 197,
+      "Y": 96
+    },
+    "GroundSprite": {
+      "Number": 809,
+      "Sheet": "Maps/spring_outdoorsTileSheet",
+      "Layer": "Buildings"
+    },
+    "ModelId": "tile:outdoorsTileSheet:Buildings:809",
+    "ModelName": "Wood",
+    "ModelRevision": "c45e608641221b10da7aa9b11e244cd71836610a",
+    "UpdatedUtc": "2026-12-30T23:09:41.964046Z",
+    "Resolved": true,
+    "Resolution": "Preserved the rock bank beneath the bridge head instead of clearing it for the board mask.",
+    "ResolutionCommit": "4e093160dab64096dd3b480448526c22db63815a",
+    "ResolvedUtc": "2026-12-30T23:37:55Z"
+  },
+  {
+    "Id": "ddaf94ed11d94074bdb8b62ca5d3168d",
+    "Save": "457810770",
+    "Map": "Mountain",
+    "X": 927.48553,
+    "Y": 422.88037,
+    "Z": -3.097149e-07,
+    "Text": "these should be in cliff layer",
+    "Evidence": {
+      "Camera": "Orbit",
+      "Channel": "RGB",
+      "Build": "c45e608641221b10da7aa9b11e244cd71836610a",
+      "Surface": {
+        "Id": "sprite:Wood:Plane:560x384",
+        "Kind": "Wood",
+        "Form": "Plane",
+        "Owner": 205,
+        "X": 736,
+        "Y": 112,
+        "Width": 560,
+        "Height": 384
+      },
+      "Positional": true,
+      "Yaw": 0,
+      "Elevation": 29.25,
+      "Zoom": 2.9859846
+    },
+    "Screenshot": {
+      "File": "world-note-images/ddaf94ed11d94074bdb8b62ca5d3168d.png",
+      "Width": 428,
+      "Height": 241,
+      "X": 252,
+      "Y": 21
+    },
+    "GroundSprite": {
+      "Number": 809,
+      "Sheet": "Maps/spring_outdoorsTileSheet",
+      "Layer": "Buildings"
+    },
+    "ModelId": "tile:outdoorsTileSheet:Buildings:809",
+    "ModelName": "Wood",
+    "ModelRevision": "c45e608641221b10da7aa9b11e244cd71836610a",
+    "UpdatedUtc": "2026-12-30T23:09:49.962474Z",
+    "Resolved": true,
+    "Resolution": "Kept the native cliff layer under the matching bridge planks.",
+    "ResolutionCommit": "4e093160dab64096dd3b480448526c22db63815a",
+    "ResolvedUtc": "2026-12-30T23:37:55Z"
+  },
+  {
+    "Id": "0d1a073d849c4677969ea3cc1bda5750",
+    "Save": "457810770",
+    "Map": "Mountain",
+    "X": 503.5,
+    "Y": 233.78009,
+    "Z": 81.28009,
+    "Text": "these boxes need to be modeled",
+    "Evidence": {
+      "Camera": "Game",
+      "Channel": "RGB",
+      "Build": "c45e608641221b10da7aa9b11e244cd71836610a",
+      "Surface": {
+        "Id": "sprite:Ground:Plane:1536x656",
+        "Kind": "Ground",
+        "Form": "Plane",
+        "Owner": 2,
+        "X": 0,
+        "Y": 0,
+        "Width": 1536,
+        "Height": 656
+      },
+      "Positional": true,
+      "Zoom": 0.75
+    },
+    "Screenshot": {
+      "File": "world-note-images/0d1a073d849c4677969ea3cc1bda5750.png",
+      "Width": 1707,
+      "Height": 960,
+      "X": 474,
+      "Y": 340
+    },
+    "GroundSprite": {
+      "Number": 268,
+      "Sheet": "Maps/spring_outdoorsTileSheet",
+      "Layer": "Buildings"
+    },
+    "ModelId": "tile:outdoorsTileSheet:Buildings:268",
+    "ModelName": "Ground",
+    "ModelRevision": "c45e608641221b10da7aa9b11e244cd71836610a",
+    "UpdatedUtc": "2026-12-30T23:10:35.531239Z",
+    "Resolved": true,
+    "Resolution": "Joined the Mountain box frames into a stack with distinct upper and lower cases.",
+    "ResolutionCommit": "4e093160dab64096dd3b480448526c22db63815a",
+    "ResolvedUtc": "2026-12-30T23:37:55Z"
+  },
+  {
+    "Id": "6537289acc4d40d8850225614e481634",
+    "Save": "457810770",
+    "Map": "Mine",
+    "X": 376.5,
+    "Y": 150.5,
+    "Z": 0,
+    "Text": "hole and lader mesh dont match well at all",
+    "Evidence": {
+      "Camera": "Game",
+      "Channel": "RGB",
+      "Build": "c45e608641221b10da7aa9b11e244cd71836610a",
+      "Surface": {
+        "Id": "sprite:Ground:Plane:1160x224",
+        "Kind": "Ground",
+        "Form": "Plane",
+        "Owner": 1,
+        "X": 13,
+        "Y": 54,
+        "Width": 1160,
+        "Height": 224
+      },
+      "Positional": true,
+      "Zoom": 0.75
+    },
+    "Screenshot": {
+      "File": "world-note-images/6537289acc4d40d8850225614e481634.png",
+      "Width": 1707,
+      "Height": 960,
+      "X": 852,
+      "Y": 549
+    },
+    "GroundSprite": {
+      "Number": 173,
+      "Sheet": "Maps/Mines/mine",
+      "Layer": "Buildings"
+    },
+    "ModelId": "tile:mine:Buildings:173",
+    "ModelName": "Ground",
+    "ModelRevision": "c45e608641221b10da7aa9b11e244cd71836610a",
+    "UpdatedUtc": "2026-12-30T23:12:35.413309Z",
+    "Resolved": true,
+    "Resolution": "Aligned the shaft ladder rails and rungs with the native opening.",
+    "ResolutionCommit": "4e093160dab64096dd3b480448526c22db63815a",
+    "ResolvedUtc": "2026-12-30T23:37:55Z"
   }
 ]

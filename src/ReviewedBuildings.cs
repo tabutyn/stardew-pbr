@@ -279,6 +279,11 @@ internal sealed partial class Builder
             Box(width-4,width,3,40,0,29);
         }
         int roofBack=design==Design.Coop?43:48;
+        // Extend the short west pitch without scaling the ridge or the
+        // adjoining pen. The exposed rear edge recedes into the main roof.
+        if(design==Design.Coop)
+            Extrude(43,48,0,lip,new (float X,float Z)[]{(0,33),(4,36),(16,49),(24,58)},
+                backAt:x=>48-Math.Max(0,x-8)*5/16);
         Roof(roofBack-3,roofBack-1,0,wall);
         Eaves(0,roofBack,lip,roof);
     }

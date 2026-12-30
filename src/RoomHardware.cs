@@ -45,6 +45,28 @@ internal static class HutchHardware
 
 internal static class ModelLights
 {
+    // Restrict the sky response to measured panes and the active screen
+    // to the area inside the bezel. The housing stays normally lit.
+    internal static float Glass(Frame frame,int owner,int x,int y,float night,out Vector3 addition)
+    {
+        addition=default;
+        if((uint)owner>=frame.Sprites.Length)return 0;
+        ref readonly var sprite=ref frame.Sprites[owner];
+        if(sprite.Kind!=Kind.Furniture)return 0;
+        int u=x-sprite.X,v=y-sprite.Y;
+        if(sprite.Design==Design.FurnitureTubeTV && frame.World.ActiveScreens.Contains(owner) &&
+            u is >=5 and <25 && v is >=14 and <30)
+        {
+            addition=new(5,9,14);
+            return .8f;
+        }
+        if(!frame.World.Fixtures.TryGetValue(owner,out var fixture) ||
+            fixture.Layout.Kind!=FixtureKind.Window || !fixture.Pane(u,v))return 0;
+        float day=1-Math.Clamp(night,0,1);
+        addition=new Vector3(15,18,20)*day;
+        return .52f*day;
+    }
+
     // A glowing glass housing emits over its whole area. Its center
     // point must not project its own tiny frame across the ground.
     // Other emitters and the sun still see the complete ironwork.
@@ -75,7 +97,7 @@ internal static class ModelLights
         // Cool outward spill under the Joja sign. Both
         // renderers get the same world-space light positions.
         if(d==Design.FurnitureTubeTV)
-            yield return new(new(15,1,20.5f),new(.44f,.76f,1.15f),Lighting.TorchReach);
+            yield return new(new(15,3,20.5f),new(.44f,.76f,1.15f),Lighting.TorchReach);
         if(d==Design.MapBlacksmith)
             yield return new(new(23,5,38),new(2.1f,1.23f,.5f),Lighting.TorchReach,NightOnly:true);
         if(d==Design.MapMarket)

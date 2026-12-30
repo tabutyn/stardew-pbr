@@ -502,6 +502,10 @@ internal sealed partial class Capture
                 anchors.Add(new(texture,bounds.Center.X/4-Area.X,y,y+c.yJumpOffset/4,Profile:profile,
                     Slime:c is StardewValley.Monsters.GreenSlime or StardewValley.Monsters.BigSlime));
             }
+            // The actors of a scripted scene may be temporary copies
+            // absent from the ordinary location character collection.
+            if(Game1.CurrentEvent?.actors is { } actors)
+                foreach(var actor in actors)Add(actor);
             foreach(var npc in location.characters)Add(npc);
             foreach(var animal in location.animals.Values)Add(animal);
             anchors.AddRange(calderaAnchors);
@@ -1099,7 +1103,7 @@ internal sealed partial class Capture
         tileData=MapTerrain.ReadSprites(farm,w,h,region.X/16,region.Y/16,warn,out fixedTerraces,mapBuildings.Gorge,terrainSprites);
         TidalArt.Read(world,terrainSprites,tileData,(w+15)/16,region.X/16,region.Y/16,
             islandFarmLayout,locationName=="IslandSouthEast",shoreReview);
-        world.BeachTide=(islandFarmLayout || shoreReview) && tileData.Any(t=>t.WaterZ==TidalArt.BeachWater);
+        world.BeachTide=(islandFarmLayout || shoreReview || locationName=="Beach") && tileData.Any(t=>t.WaterZ==TidalArt.BeachWater);
         if(tileData.Any(t=>t.Water))bed=new WaterSurface.Bed[w*h];
         if(reviewChannel)reviewBank=ReadReviewBank(farm,Pixels);
         else if(tileData.Any(t=>t.NorthBank!=0))ReadShoreToes(farm,Pixels);

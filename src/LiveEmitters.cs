@@ -287,11 +287,15 @@ internal sealed partial class LiveObjects
             {
                 tint=FrameTint(texture,rect)*(2.5f/(rect.Width*rect.Height));
                 var paint=sprite.color;
-                tint*=new V3(paint.R,paint.G,paint.B)*(Math.Clamp(sprite.alpha,0,1)/255);
+                float alpha=Math.Clamp(sprite.alpha,0,1);
+                // The switched-on phosphor stays faintly blue between
+                // dark frames. A blank channel must not black out the spill.
+                tint=V3.Max(tint*new V3(paint.R,paint.G,paint.B)/255,
+                    new V3(.11f,.19f,.29f))*alpha;
                 if(colors.TryGetValue(tv,out var last))tint=Emitter.Smooth(last.Color,tint,seconds-last.Time);
                 colors[tv]=(seconds,tint);
             }
-            lights.Add(new(new(x,front+1+z,height+z),tint,Lighting.TorchReach,ReplacedLive:true));
+            lights.Add(new(new(x,front+3+z,height+z),tint,Lighting.TorchReach,ReplacedLive:true));
         }
         flameFrames.Clear();
         if(scene.LiveEmitters is { } previous &&

@@ -14,6 +14,8 @@ internal static class MenuReliefChecks
         check(flight.Focus==-300 && flight.Visibility==.5f && flight.Allows(MenuLayer.Bird) &&
             TitleShot.Frame(false,0,2000,true,true).Focus==0 && TitleShot.Frame(false,0,2000,false,false).Focus==null,
             "intro follows the fading flight, then the title, and releases focus outside these shots");
+        check(!default(TitleShot).UseLens && !TitleShot.Frame(false,0,0,true,true).UseLens &&
+            flight.UseLens && splash.UseLens,"in-game hover text and interactive title menus stay sharp after the world lens");
         var field=new MenuRelief(33,17);
         var atlas=new uint[64];
         for(int y=0;y<8;y++)

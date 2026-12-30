@@ -255,7 +255,7 @@ internal sealed class MenuLighting : IDisposable
             lastVersion=relief.Version;lastMode=mode;lastPointer=pointer;
 
             var dest=new Rectangle(0,0,width,height);
-            if(target!=null && !lensFailed && aperture.Enabled && mode==DisplayMode.Lit && target.Bounds==viewport.Bounds)
+            if(shot.UseLens && target!=null && !lensFailed && aperture.Enabled && mode==DisplayMode.Lit && target.Bounds==viewport.Bounds)
             {
                 var screen=target;
                 if(target.RenderTargetUsage!=RenderTargetUsage.PreserveContents)
