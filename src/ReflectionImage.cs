@@ -5,16 +5,20 @@ namespace StardewPBR;
 // Only the image above the interface diffuses. Keep coverage premultiplied
 // with both light terms so a soft silhouette also transmits the right amount
 // of water. The compositor still applies sunlight visibility at the receiver.
-internal readonly record struct MirrorRay(Vector4 Light,Vector3 Sun,float Spread)
+internal readonly record struct MirrorRay(Vector4 Light,Vector3 Sun,float Spread,bool Farmer)
 {
+    // At full spread the two filter passes retain sqrt(.90) each.
+    // Split the remaining weight equally between the two adjacent texels.
+    static readonly float FarmerTap=(1-MathF.Sqrt(.90f))*.5f;
+
     internal float Mix=>Light.W;
     internal Vector3 Color=>new(Light.X,Light.Y,Light.Z);
-    internal static MirrorRay From(Vector3 color,Vector3 sun,float mix,int clearance)
+    internal static MirrorRay From(Vector3 color,Vector3 sun,float mix,int clearance,bool farmer=false)
     {
         // The contact and its first neighbour stay crisp. At one tile
         // offshore the filter reaches its full two-source-pixel radius.
         float t=Math.Clamp((clearance-2)/14f,0,1);
-        return new(new(color*mix,mix),sun*mix,t*t*(3-2*t));
+        return new(new(color*mix,mix),sun*mix,t*t*(3-2*t),farmer);
     }
 
     internal MirrorRay Filter(in MirrorRay left,in MirrorRay right,in MirrorRay farLeft,in MirrorRay farRight)
@@ -23,11 +27,21 @@ internal readonly record struct MirrorRay(Vector4 Light,Vector3 Sun,float Spread
         // reach past a missing sample into a different reflection.
         var a=left.Mix>0?left:this;
         var b=right.Mix>0?right:this;
+        // Limit both sides of the silhouette. A full-strength tap from
+        // neighbouring water would leave a blurry outline around the farmer.
+        if(Farmer || a.Farmer || b.Farmer)
+        {
+            float tap=FarmerTap*Spread;
+            return new(Light+tap*(a.Light+b.Light-2*Light),
+                Sun+tap*(a.Sun+b.Sun-2*Sun),Spread,Farmer);
+        }
         var c=left.Mix>0 && farLeft.Mix>0?farLeft:a;
         var d=right.Mix>0 && farRight.Mix>0?farRight:b;
+        if(c.Farmer)c=this;
+        if(d.Farmer)d=this;
         float near=.25f*Spread,far=.085f*Spread*Spread;
         return new(Light+near*(a.Light+b.Light-2*Light)+far*(c.Light+d.Light-2*Light),
-            Sun+near*(a.Sun+b.Sun-2*Sun)+far*(c.Sun+d.Sun-2*Sun),Spread);
+            Sun+near*(a.Sun+b.Sun-2*Sun)+far*(c.Sun+d.Sun-2*Sun),Spread,Farmer);
     }
 }
 
