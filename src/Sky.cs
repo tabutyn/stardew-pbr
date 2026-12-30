@@ -28,7 +28,9 @@ internal readonly record struct Sky(Vector3 Direction, Vector3 Ambient, Vector3 
     {
         float gain=Math.Clamp((-Direction.Y-.04f)*4,0,1);
         return Interior with {Direction=Direction,PreviewMinutes=PreviewMinutes,WindowStudy=study,
-            Ambient=study?new Vector3(.42f):Interior.Ambient,
+            // In the cutaway study let the skylight fall with dusk. Ordinary
+            // rooms already have their native authored indoor exposure.
+            Ambient=study?Vector3.Lerp(new(.42f),new(.14f,.17f,.23f),Night):Interior.Ambient,
             WindowBeam=closed?default:Beam*(3.8f*gain)};
     }
     internal static float Minutes(int time)=>time/100*60+time%100;

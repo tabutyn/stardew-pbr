@@ -16,7 +16,7 @@ internal sealed partial class LiveObjects
     readonly Dictionary<TV,(double Time,V3 Color)> colors=new();
     readonly Dictionary<(Texture2D,Rectangle),V3> screens=new();
 
-    readonly record struct PanelSample(Texture2D Sheet,Rectangle Rect,Color Paint);
+    readonly record struct PanelSample(Texture2D Sheet,Rectangle Rect,Color Paint,Point At=default);
     readonly List<PanelSample> samples=new();
     Rectangle panel;
     Scene? marketScene;
@@ -26,8 +26,29 @@ internal sealed partial class LiveObjects
 
     // Record only the texels drawn into the lightbox. No GetData calls
     // inside the SpriteBatch prefix. A moving actor cannot tint the panel.
-    internal void ObserveSign(Texture2D tex,VertexPositionColorTexture[] vertices,int first,int end)
+    readonly List<PanelSample> flameFrames=new();
+    readonly Dictionary<(int X,int Y),(double Time,V3 Color)> flameColors=new();
+    bool hearthPresent;
+
+    internal void ObserveEmitters(Texture2D tex,VertexPositionColorTexture[] vertices,int first,int end)
     {
+        if(hearthPresent && tex==Game1.mouseCursors)
+        {
+            for(int i=first;i+3<end;i+=4)
+            {
+                var a=vertices[i];
+                int u=(int)MathF.Round(a.TextureCoordinate.X*tex.Width);
+                int v=(int)MathF.Round(a.TextureCoordinate.Y*tex.Height);
+                if(!HearthArt.FlameFrame(u,v))continue;
+                int px=(int)MathF.Round((Game1.viewport.X+a.Position.X)/4)-area.X;
+                int py=(int)MathF.Round((Game1.viewport.Y+a.Position.Y)/4)-area.Y;
+                int height=(int)MathF.Round(vertices[i+2].TextureCoordinate.Y*tex.Height)-v;
+                var frame=new Rectangle(u,v,12,height);
+                if(height<=0 || height>16 || !tex.Bounds.Contains(frame))continue;
+                // Two independently animated flames share one socket.
+                flameFrames.Add(new(tex,frame,a.Color,new(px,py)));
+            }
+        }
         if(market<0 || !TownUpgradeArt.Sheet(tex.Name??""))return;
         var viewport=Game1.viewport;
         for(int i=first;i+3<end;i+=4)
@@ -92,7 +113,7 @@ internal sealed partial class LiveObjects
         {
             V3 sum=default;
             int count=0;
-            foreach(var (sheet,rect,paint) in samples)
+            foreach(var (sheet,rect,paint,_) in samples)
             {
                 if(sheet.IsDisposed)continue;
                 sum+=FrameTint(sheet,rect)*new V3(paint.R,paint.G,paint.B)/255;
@@ -111,11 +132,33 @@ internal sealed partial class LiveObjects
             publishedLights.Add(new(origin+lamp.Position,marketColor,lamp.Reach,Sign:market,ReplacedLive:true));
     }
 
+    V3 Flame((int X,int Y) foot,V3 fallback,double seconds)
+    {
+        V3 sum=default;
+        int frames=0;
+        foreach(var (sheet,rect,paint,at) in flameFrames)
+        {
+            if(sheet.IsDisposed || foot.Y-at.Y!=24 || foot.X-at.X is not (9 or 3))continue;
+            sum+=FrameTint(sheet,rect)*new V3(paint.R,paint.G,paint.B)/255;
+            frames++;
+        }
+        bool found=flameColors.TryGetValue(foot,out var recent);
+        // Keep the last sampled hue if the animation has left the viewport.
+        if(frames==0)return found?recent.Color:fallback;
+        V3 color=Emitter.FlameTint(sum/frames,fallback);
+        if(found)color=Emitter.Smooth(recent.Color,color,seconds-recent.Time);
+        flameColors[foot]=(seconds,color);
+        return color;
+    }
+
     void TrackLight(Vector2 tile,StardewValley.Object? item)
     {
         if(item!=null && (item.QualifiedItemId=="(O)93" || Campfire(item)))fires[tile]=item;
         else fires.Remove(tile);
     }
+
+    Scene? boundRoom;
+    readonly Dictionary<(int X,int Y),RoomSocket> sockets=new();
 
     internal bool SyncLights(Scene scene,GameLocation location,double seconds)
     {
@@ -130,9 +173,29 @@ internal sealed partial class LiveObjects
             var t=new V2(16*tile.X+8-area.X,16*tile.Y+(fire?15:12)-area.Y);
             if(t.X>=0 && t.Y>=0 && t.X<scene.W && t.Y<scene.H)lights.Add(Emitter.Fire(scene,t,fire));
         }
+        if(boundRoom!=scene)
+        {
+            boundRoom=scene;
+            RoomSocket.Bind(scene,sockets);
+            hearthPresent=scene.Frame.World.Hearths.Count>0;
+            flameColors.Clear();flameFrames.Clear();
+        }
         foreach(var item in location.furniture)
         {
-            if(item is not TV tv)continue;
+            if(item is not TV tv)
+            {
+                if(sockets.Count==0)continue;
+                var foot=PlacedFurniture.Footprint(item.GetBoundingBox(),area);
+                if(!sockets.TryGetValue(foot,out var socket))continue;
+                int start=lights.Count;
+                socket.Emit(item.QualifiedItemId,item.IsOn,item.lightSource!=null,lights);
+                if(socket.Fire!=null)
+                {
+                    if(start==lights.Count)flameColors.Remove(foot);
+                    else lights[start]=lights[start] with {Color=Flame(foot,lights[start].Color,seconds)};
+                }
+                continue;
+            }
             if(PlacedFurniture.Broadcast(tv) is not { } sprite)
             {
                 colors.Remove(tv);
@@ -157,6 +220,7 @@ internal sealed partial class LiveObjects
             }
             lights.Add(new(new(x,front+1+z,height+z),tint,Lighting.TorchReach,ReplacedLive:true));
         }
+        flameFrames.Clear();
         if(scene.LiveEmitters is { } previous &&
            System.Runtime.InteropServices.CollectionsMarshal.AsSpan(lights).SequenceEqual(previous))return false;
         scene.LiveEmitters=lights.ToArray();

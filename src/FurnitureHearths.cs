@@ -125,12 +125,13 @@ internal sealed class HearthArt
         return row<=Layout.MantelEnd || depth>=1;
     }
 
-    internal IEnumerable<FixtureEmitter> Sources()
+    internal IEnumerable<FixtureEmitter> Sources(bool? active=null)
     {
-        if(!Lit)yield break;
-        float depth=8;
-        float x=(Layout.Left+Layout.Right)*.5f;
-        yield return new(new(x,-depth,Height-(Layout.Sill-11)-.5f-depth),new(1,.62f,.25f),88);
+        if(!(active??Lit))yield break;
+        // The two 12x11 flames begin at (7,56) and (13,56). Keep their
+        // projected midpoint at (16,61.5), just inside the open throat so
+        // the firebed does not hide the light from the floor at the lip.
+        yield return new(new(16,-2.5f,16),new(1,.62f,.25f),88);
     }
 
     internal uint Sample(Vector3 local,Vector3 normal)

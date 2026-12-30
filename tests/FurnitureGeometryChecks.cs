@@ -336,7 +336,26 @@ internal static class FurnitureGeometryChecks
             ModelLights.Lamps(Design.FurnitureTubeTV).Single().Position.Y>0,
             "only an active TV emits in front of the screen");
         var fire=art.Sources().Single().Position;
-        check(fire.X==16 && fire.Y==-8 && fire.Z>3 &&
+        var inactive=new HearthArt(layout,BrickInk,false);
+        var activeSource=inactive.Sources(true).Single();
+        var relay=new RoomSocket(layout,null,new[]{new Emitter(activeSource.Position,activeSource.Tint,
+            activeSource.Reach,ReplacedLive:true)});
+        var current=new List<Emitter>();
+        relay.Emit("(F)1794",false,true,current);
+        relay.Emit("(F)1798",true,true,current);
+        relay.Emit("(F)1794",true,false,current);
+        check(current.Count==1 && current[0].Point==fire && current[0].ReplacedLive &&
+              activeSource==art.Sources().Single() && !art.Sources(false).Any(),
+            "a lit fireplace uses its model cavity, clears on switch-off and ignores a replacement stove");
+        var fixture=FixtureLayout.Stock("(F)2736")!.Value;
+        var lamp=new RoomSocket(null,fixture,current.ToArray());
+        current.Clear();
+        lamp.Emit("(F)2736",true,false,current);
+        lamp.Emit("(F)1614",false,true,current);
+        lamp.Emit("(F)2736",false,true,current);
+        check(current.Count==1,"a switched furniture light follows its native light source and cannot alias a window");
+        check(fire.X==16 && fire.Y==-2.5f && HearthArt.Height+fire.Y-fire.Z==61.5f &&
+              art.Mouth((int)fire.X,61) && !art.Body(16,2,(int)fire.Z) &&
               !new HearthArt(layout,BrickInk,false).Sources().Any() &&
               HearthLayout.Stock("(F)CustomFireplace")==null &&
               HearthArt.FlameFrame(252,1985) && HearthArt.FlameFrame(276,1985) &&

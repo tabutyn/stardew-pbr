@@ -326,7 +326,7 @@ internal sealed partial class Capture
         bool railway=false,mill=false,shipping=false;
         if(list==null)
         {
-            actorPass!.Objects?.ObserveSign(tex,____vertexArray,__0,__1);
+            actorPass!.Objects?.ObserveEmitters(tex,____vertexArray,__0,__1);
             actorPass.Contacts?.Observe(tex,____vertexArray,__0,__1,actorPass.Area);
             var name=tex.Name??"";
             railway=actorPass.TrackTrain && TrainCapture.Atlas(name);

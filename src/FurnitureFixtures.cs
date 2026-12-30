@@ -172,9 +172,9 @@ internal sealed class FixtureArt
         _=>false
     };
 
-    internal FixtureEmitter[] Sources()
+    internal FixtureEmitter[] Sources(bool? active=null)
     {
-        if(!Lit)return Array.Empty<FixtureEmitter>();
+        if(!(active??Lit) || Layout.Kind==FixtureKind.Window)return Array.Empty<FixtureEmitter>();
         int row=Layout.BulbRow;
         float depth=Layout.Wall?Layout.Depth*.36f:Layout.Depth*.5f;
         float reach=Layout.Wall?64:Layout.Kind==FixtureKind.Table?71:76;

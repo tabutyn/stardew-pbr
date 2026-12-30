@@ -6,8 +6,8 @@ internal sealed class ShoreFit
 {
     internal enum Contact : byte { Water, Bank, Land }
 
-    // On the standard outdoor sheets the exposed bank is painted twice.
-    // Buildings supplies the lip, Back continues the submerged rock, even
+    // On the seasonal sheets Buildings supplies the exposed lip.
+    // Back continues the submerged rock, even
     // on cells surrounded by water. Other blue bed frames contain plants,
     // gravel or a pool shadow, not relief.
     internal static bool PondRock(string family,int id)=>family switch
@@ -17,6 +17,8 @@ internal sealed class ShoreFit
         _=>false
     };
 
+    // A crossing with a deck still needs its physical supports on
+    // the bank. For open water the same stamp belongs to RiverStone.
     internal static Contact[] Pond(Contact[]? lip,Func<int,uint> bed)
     {
         var ink=lip==null?new Contact[256]:(Contact[])lip.Clone();

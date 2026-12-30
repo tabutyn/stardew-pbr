@@ -24,6 +24,111 @@ internal sealed partial class ReviewYard
         {
             for(int x=4;x<=6;x++)Place("1614",x,1);
             SetRug(0);
+            Arrange(0);
+        }
+        readonly List<Furniture> furnishings=new();
+        internal int Layout { get; private set; }
+        internal string LayoutName=>Layout switch {0=>"Reading room",1=>"Fireside",2=>"Gallery",_=>"Empty"};
+        internal Furniture? Fire { get;private set; }
+        internal TV? Television { get;private set; }
+        internal Furniture? Lamp { get;private set; }
+
+        internal void SwitchFire()
+        {
+            if(Fire==null)return;
+            Fire.IsOn=!Fire.IsOn;
+            Fire.setFireplace(playSound:false,broadcast:false);
+        }
+
+        internal void SwitchLamp()
+        {
+            if(Lamp==null)return;
+            if(Lamp.lightSource==null)Lamp.addLights();
+            else Lamp.removeLights();
+        }
+
+        internal void ClearLights()
+        {
+            if(Fire?.IsOn==true)SwitchFire();
+            if(Lamp?.lightSource!=null)Lamp.removeLights();
+        }
+
+        internal bool UseAt(Vector2 mouse)
+        {
+            foreach(var item in furnishings)
+            {
+                if(item!=Television && item!=Fire && item!=Lamp)continue;
+                var source=PlacedFurniture.Source(item);
+                var pt=PlacedFurniture.Position(item,item.GetBoundingBox(),source);
+                if(!new Rectangle((int)pt.X,(int)pt.Y,source.Width,source.Height)
+                    .Contains((int)(mouse.X/4),(int)(mouse.Y/4)))continue;
+                if(item==Fire)SwitchFire();
+                else if(item==Lamp)SwitchLamp();
+                else Television!.checkForAction(Game1.player,false);
+                return true;
+            }
+            return false;
+        }
+
+        internal void Arrange(int layout)
+        {
+            ClearLights();
+            foreach(var item in furnishings)furniture.Remove(item);
+            furnishings.Clear();
+            Layout=layout;
+            Fire=null;Lamp=null;Television=null;
+            if(Layout==3)return;
+            // Use real game items so live placement, screen captures, orbit
+            // and shadow maps see the same poses as in a decorated home.
+            Furniture Add(string id,int x,int y)
+            {
+                var item=Place(id,x,y);
+                furnishings.Add(item);
+                return item;
+            }
+            // Leave the pane projection at (5,4) clear and a central aisle
+            // through to the south door. Pale wood shows the reflected hue.
+            if(Layout==1)
+            {
+                Fire=Add("1794",1,4);
+                Television=Add("1466",9,4) as TV;
+                Lamp=Add("1447",11,7);
+                Add("1395",8,5).heldObject.Value=(StardewValley.Object)ItemRegistry.Create("(O)421");
+                Add("288",2,8);
+                Add("1220",8,8);
+                Add("416",1,11);
+                Add("1379",11,11);
+                Add("714",8,11);
+                Add("1376",1,7);
+                return;
+            }
+            if(Layout==2)
+            {
+                Television=Add("1468",8,4) as TV;
+                Lamp=Add("1443",3,7);
+                Add("2322",1,4);
+                Add("1379",11,5);
+                Add("714",1,10);
+                Add("1280",9,10);
+                // Identical tables, contrasting held materials, silhouettes
+                // and apertures for testing the spacing of their shadows.
+                foreach(var (x,id) in new[]{(1,72),(5,336),(7,390),(9,421)})
+                    Add("1395",x,7).heldObject.Value=(StardewValley.Object)ItemRegistry.Create($"(O){id}");
+                return;
+            }
+            Add("1283",1,4); // Artist bookcase
+            Add("1381",3,4);
+            Add("416",8,4); // Blue couch
+            Add("1379",11,4);
+            Add("1848",8,1);
+            Add("288",1,8); // Blue armchair
+            Add("1395",3,8).heldObject.Value=(StardewValley.Object)ItemRegistry.Create("(O)421");
+            Add("1220",8,7); // Birch tea table
+            Add("6",10,7);
+            Add("714",1,11); // Birch dresser
+            Add("1376",3,11);
+            Add("1291",10,11);
+            Add("1299",9,11);
         }
         Furniture Place(string id,int x,int y)
         {
@@ -78,6 +183,7 @@ internal sealed partial class ReviewYard
         if(crossing || !Context.IsPlayerFree || !LiveLighting.Available() || live.Orbiting || editor.Editing)return;
         if(study is { } trip)
         {
+            trip.Room.ClearLights();
             crossing=true;
             Warp(trip.Outside,trip.Position,trip.Facing);
             return;
@@ -95,7 +201,7 @@ internal sealed partial class ReviewYard
         gpu.Inspect=LightInspection.Combined;
         gpu.Grids=ProbeMode.Cascades;
         crossing=true;
-        Warp(room,new(3,8),0);
+        Warp(room,new(5,9),0);
     }
 
     bool StudyWarp(GameLocation location)
@@ -117,7 +223,8 @@ internal sealed partial class ReviewYard
         if(study is not { } trip)return;
         var before=trip.Settings;
         RenderSettings.Current=RenderSettings.Current with {PreviewMinutes=before.PreviewMinutes,
-            Transition=before.Transition,SweepStart=before.SweepStart,IndirectPercent=before.IndirectPercent};
+            Transition=before.Transition,SweepStart=before.SweepStart,IndirectPercent=before.IndirectPercent,
+            StudyLamp=before.StudyLamp,StudyCeiling=before.StudyCeiling};
         if(GpuComposite.Device is { } gpu)
         {
             gpu.Inspect=trip.View;
@@ -162,6 +269,26 @@ internal sealed partial class ReviewYard
                 LightInspection.Direct=>LightInspection.Send,LightInspection.Send=>LightInspection.Bounce,_=>LightInspection.Combined};
             gpu.RepaintLighting();
         }
+        else if(!live.Orbiting && e.Button is SButton.K or SButton.B)
+        {
+            var settings=RenderSettings.Current;
+            RenderSettings.Current=e.Button==SButton.K?settings with {StudyLamp=!settings.StudyLamp}:
+                settings with {StudyCeiling=!settings.StudyCeiling};
+            GpuComposite.Device?.RepaintLighting();
+        }
+        else if(!live.Orbiting && e.Button==SButton.N)
+        {
+            room.Arrange((room.Layout+1)%4);
+            // Never trap a walking reviewer inside newly placed furniture.
+            if(room.furniture.Any(f=>f!=room.Carpet && f.GetBoundingBox().Intersects(Game1.player.GetBoundingBox())))
+                Game1.player.setTileLocation(new Vector2(5,9));
+            live.RefreshStudyMaterial();
+        }
+        else if(!live.Orbiting && e.Button==SButton.H && room.Fire!=null)room.SwitchFire();
+        else if(!live.Orbiting && e.Button==SButton.L && room.Lamp!=null)room.SwitchLamp();
+        else if(!live.Orbiting && e.Button==SButton.Y && room.Television!=null)
+            room.Television.checkForAction(Game1.player,false);
+        else if(!live.Orbiting && e.Button.IsActionButton())room.UseAt(e.Cursor.AbsolutePixels);
         else if(!live.Orbiting && e.Button==SButton.G)room.SetRug((room.Rug+1)%3);
         else if(!live.Orbiting && e.Button==SButton.T && room.Carpet!=null)
         {
@@ -208,11 +335,19 @@ internal sealed partial class ReviewYard
         var gpu=GpuComposite.Device;
         if(Game1.activeClickableMenu!=null)return;
         string time=RenderSettings.Clock(live.HudMinutes??(int)Sky.Minutes(Sky.ReviewTime));
-        DrawLabel(batch,$"Window study    {time}    , .  Time    G  {room.Surface}    J  {(room.Closed?"Closed":"Open")}    F10  Return",20);
-        DrawLabel(batch,$"I  {gpu?.Inspect}    {gpu?.Grids}    {gpu?.QueuedProbes} patches waiting    Try 4 to 6 PM",44);
         var settings=RenderSettings.Current;
+        DrawLabel(batch,$"Window study    {time}    , .  Time",20);
+        DrawLabel(batch,$"I  {gpu?.Inspect}    {gpu?.Grids}    {gpu?.QueuedProbes} waiting",44);
         DrawLabel(batch,$"Indirect light  {settings.IndirectLabel}"+(live.Orbiting?"":"    0 to 12x"),68);
-        if(room.Carpet!=null)DrawLabel(batch,$"T  {room.FinishLabel}",126);
+        DrawLabel(batch,$"K  Cursor {(settings.StudyLamp?"on":"off")}    J  Sun {(room.Closed?"blocked":"open")}",126);
+        DrawLabel(batch,$"B  Ceiling bounce {(settings.StudyCeiling?"on":"off")}",151);
+        DrawLabel(batch,$"G  {room.Surface}"+(room.Carpet==null?"":$"    T  {room.FinishLabel}"),176);
+        DrawLabel(batch,$"N  {room.LayoutName}    F10  Return",201);
+        if(!live.Orbiting && room.Television!=null)
+        {
+            DrawLabel(batch,$"Y  TV    L  Lamp {(room.Lamp?.lightSource!=null?"on":"off")}"+
+                (room.Fire==null?"":$"    H  Fire {(room.Fire.IsOn?"on":"off")}"),226);
+        }
         if(live.Orbiting)return;
         var r=GainTrack;
         int x=r.X+r.Width*settings.IndirectPercent/RenderSettings.MaxIndirect;

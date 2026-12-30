@@ -11338,16 +11338,16 @@
     "X": 711.5,
     "Y": 832.30914,
     "Z": -6.1908646,
-    "Text": "lily pad should cast shadow",
+    "Text": "lily pad should cast shadow\nReopen: The lilly pad needs to be build independent of the lake building architecture. The lily pad is another layer on top. currently the lil has prevented the under water cliff from forming",
     "GroundSprite": {
       "Number": 1294,
       "Sheet": "Maps/spring_outdoorsTileSheet",
       "Layer": "Buildings"
     },
-    "UpdatedUtc": "2026-12-30T03:59:11.915795Z",
+    "UpdatedUtc": "2026-12-30T04:23:53.143371Z",
     "Resolved": true,
-    "Resolution": "The opaque leaf casts sun and lantern shadows onto the pond bed. The animated ring stays transparent and the submerged rock under the pad stays below water.",
-    "ResolutionCommit": "90af032688416194b367043069154cb0c7731606",
-    "ResolvedUtc": "2026-12-30T04:15:33Z"
+    "Resolution": "The lily casts its own shadow. Its animation leaves the underwater rock relief and lake bed intact across the whole tile, including the join with the next bank.",
+    "ResolutionCommit": "7295f1d989a51fe46ca76eb24f56047ba3446960",
+    "ResolvedUtc": "2026-12-30T04:41:37Z"
   }
 ]

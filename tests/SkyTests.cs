@@ -71,6 +71,11 @@ internal static class SkyTests
             dial.WithTime(360).ReviewStep(8,true,false).TimeAt(8)==1320,
             "wrapping the night stop never sweeps backwards through noon");
         var lateSun=Day(960);
+        var dimStudy=Day(1320).Inside(true,false);
+        check(dimStudy.Ambient.X<.2f && dimStudy.Ambient.Z>dimStudy.Ambient.X &&
+              Day(1320).Inside(false,false).Ambient==Sky.Interior.Ambient &&
+              noon.Inside(true,false).Ambient==new Vector3(.42f),
+            "only the lighting study cuts back its skylight after dusk");
         check(lateSun.Inside(false,false).WindowBeam.X>0 && lateSun.Inside(false,false).Beam==default &&
             lateSun.Inside(true,true).WindowBeam==default && noon.Inside(true,false).WindowBeam==default &&
             Day(1320).Inside(false,false).WindowBeam==default,

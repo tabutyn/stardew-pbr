@@ -2,6 +2,41 @@ using System.Numerics;
 
 namespace StardewPBR;
 
+// Maps are immutable on the render thread. Bind each fitted light once
+// per scene, keyed by the native unlifted foot, then follow the game state
+// even if the fireplace was unlit at capture. Do not hold Furniture here.
+internal readonly record struct RoomSocket(HearthLayout? Fire,FixtureLayout? Fixture,Emitter[] Lights)
+{
+    internal static void Bind(Scene scene,Dictionary<(int X,int Y),RoomSocket> targets)
+    {
+        targets.Clear();
+        var world=scene.Frame.World;
+        foreach(var (id,art) in world.Hearths)
+            Add(id,art.Layout,null,art.Sources(true));
+        foreach(var (id,art) in world.Fixtures)
+            if(art.Layout.Kind!=FixtureKind.Window)Add(id,null,art.Layout,art.Sources(true));
+
+        void Add(int id,HearthLayout? fire,FixtureLayout? fixture,IEnumerable<FixtureEmitter> sources)
+        {
+            var body=scene.Proxies[id];
+            if(body.Mesh?.NativeContacts!=true || scene.Frame.Sprites[id].FurnitureFoot is not { } foot)return;
+            float support=scene.Support(body)+body.Lift;
+            Vector3 origin=new(body.Art.X,body.Front+support,support);
+            targets[foot]=new(fire,fixture,sources.Select(s=>
+                new Emitter(origin+s.Position,s.Tint,s.Reach,ReplacedLive:true)).ToArray());
+        }
+    }
+
+    internal void Emit(string id,bool burning,bool on,List<Emitter> output)
+    {
+        // A housing can be removed or replaced at the same foot while
+        // the next capture is being prepared.
+        if(Fire is { } hearth ? burning && HearthLayout.Stock(id)==hearth :
+            Fixture is { } lamp && (lamp.AlwaysLit || on) && FixtureLayout.Stock(id)==lamp)
+            output.AddRange(Lights);
+    }
+}
+
 internal static class HutchHardware
 {
     internal static bool Model(Design d)=>d is Design.MapHutchBowl or Design.MapHutchTap

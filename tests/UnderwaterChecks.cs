@@ -36,6 +36,16 @@ static class UnderwaterChecks
         check(school.Length>0 && school.SequenceEqual(FishHabitat.Populate(scene,(_,_,_)=>mesh)) &&
             FishHabitat.Populate(scene,(_,_,_)=>null).Length==0,
             "fish use deterministic open lanes and cannot invent a species for an empty pool");
+        // A lily and the opposite shore leave a very short run of
+        // possible centers between the 40 and 53 search columns.
+        var small=Enumerable.Range(0,w*h).Select(i=>
+            i%w is >=6 and <=88 && i/w is >=34 and <=66?0:1).ToArray();
+        var pond=new Scene(scene.Frame with {Owner=small});
+        var compact=FishHabitat.Populate(pond,(_,_,_)=>mesh);
+        check(compact.Length==1 && compact[0].Home.X is >40 and <53 &&
+            Enumerable.Range(-24,49).All(dx=>pond.Water!.Clearance((int)compact[0].Home.X+dx+50*w)==16) &&
+            FishHabitat.Populate(pond,(_,_,_)=>null).Length==0,
+            "a small pond finds a full clear stroke between search columns only with eligible fish");
         var swimmer=new Swimmer(mesh,new(80,54),-8,-22,0);
         var posed=new Vector3[mesh.Points.Length];
         bool immersed=true;

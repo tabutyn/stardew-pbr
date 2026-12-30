@@ -78,6 +78,8 @@ internal sealed record RenderSettings
 
     // A display gain for the single bounce. Never feed this into a light
     // or cache, or persist a diagnostic exaggeration in the save.
+    internal bool StudyLamp {get;init;}=true;
+    internal bool StudyCeiling {get;init;}=true;
     internal const int MaxIndirect=1200,IndirectStep=25;
     internal int IndirectPercent {get;init;}=100;
     internal string IndirectLabel=>$"{IndirectPercent/100f:0.##}x";
