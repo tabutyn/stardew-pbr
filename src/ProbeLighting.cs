@@ -46,13 +46,14 @@ internal sealed unsafe partial class ShadowDevice
         number(P("fixtures"),5);number(P("lightTable"),7);
         number(P("terrain"),9);number(P("paint"),10);number(P("outgoing"),11);
     }
-    void DrawProbe(int x,int y,int w,int h,int phase,Image first,Image? second=null,Image? third=null)
+    void DrawProbe(int x,int y,int w,int h,int phase,Image first,Image? second=null,Image? third=null,Image? fourth=null)
     {
         attach(Framebuffer,Color,Texture,first.Id,0);
         attach(Framebuffer,Color+1,Texture,second?.Id??0,0);
         if(third!=null)attach(Framebuffer,Color+2,Texture,third.Id,0);
-        uint* buffers=stackalloc uint[3]{Color,Color+1,Color+2};
-        ((delegate* unmanaged<int,uint*,void>)gl.Get("DrawBuffers"))(third!=null?3:second==null?1:2,buffers);
+        if(fourth!=null)attach(Framebuffer,Color+3,Texture,fourth.Id,0);
+        uint* buffers=stackalloc uint[4]{Color,Color+1,Color+2,Color+3};
+        ((delegate* unmanaged<int,uint*,void>)gl.Get("DrawBuffers"))(fourth!=null?4:third!=null?3:second==null?1:2,buffers);
         Complete();
         if(phase>=0)number(P("stage"),phase);
         viewport(x,y,w,h);
@@ -60,6 +61,7 @@ internal sealed unsafe partial class ShadowDevice
         attach(Framebuffer,Color,Texture,0,0);
         attach(Framebuffer,Color+1,Texture,0,0);
         if(third!=null)attach(Framebuffer,Color+2,Texture,0,0);
+        if(fourth!=null)attach(Framebuffer,Color+3,Texture,0,0);
     }
 
     // Approximate the spread of relief normals over the 4x4 source texels.

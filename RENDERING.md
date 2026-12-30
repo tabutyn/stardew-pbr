@@ -85,14 +85,16 @@ The grid follows the view in snapped steps. The finest spacing `s` ranges from 8
 
 | Grid | XYZ probe counts | Spacing | Face | Ray interval |
 | --- | --- | --- | --- | --- |
-| 0 | 32 × 24 × 8 | 16 | 4 × 4 | [0, 24) |
-| 1 | 16 × 12 × 4 | 32 | 8 × 8 | [24, 48) |
-| 2 | 8 × 6 × 2 | 64 | 16 × 16 | [48, 80) |
-| 3 | 4 × 3 × 1 | 128 | 32 × 32 | [80, 128) |
+| 0 | 32 × 24 × 8 | 16 | 4 × 4 | [0, 16) |
+| 1 | 16 × 12 × 4 | 32 | 8 × 8 | [16, 32) |
+| 2 | 8 × 6 × 2 | 64 | 16 × 16 | [32, 64) |
+| 3 | 4 × 3 × 1 | 128 | 32 × 32 | [64, 128) |
 
-1. **Find the surface.** A background job indexes the existing static world triangles. The GPU [traces a ray](src/ProbeVolumeShader.cs) in physical XYZ, caching distance and triangle index for each interval. The boundaries are 0, 1.5s, 3s, 5s and 128. The first opaque hit blocks the rest even if it emits no light. The indoor cutaway also has an optional estimated diffuse ceiling.
+The bands are half-open along the **face axis**. For a physical point offset `v` from the probe the clip distance is `max(abs(v.x), abs(v.y), abs(v.z))`. The viewer reports the length of the actual ray to the hit, up to √3 times that distance at a corner. For a 90° face, the width at depth d is 2d. Each coarser face therefore just meets the adjacent face at its near plane, half its own probe spacing. Overlap between neighbors beyond that plane is intentional. From one origin the four bands partition [0, 8s) with no double count. Neighboring levels have different origins, so a hit must also pass a visibility check before reuse.
+
+1. **Find the surface.** A background job indexes the existing static world triangles. The GPU [traces in physical XYZ](src/ProbeVolumeShader.cs) from each near plane to the outer clip. The first opaque hit blocks the rest even if it emits no light. The indoor cutaway also has an optional estimated diffuse ceiling. The initial trace extends beyond the local interval to validate distant visibility. This costs extra work when rebuilding the field and avoids repeating the trace during relighting.
 2. **Shade the hit.** The registered sprite supplies color, finish and compatible detail normal when the hit matches its depth and owner. Otherwise the triangle uses material sampled at its center from the model, including underpaint for covered ground and neutral paint on unseen building sides. Missing artwork is approximate. The GPU evaluates sky fill, windowed sunlight, cursor and nearby fixtures at the hit using static shadow maps. Color, metalness, roughness and the direction back to the probe determine the outgoing RGB. No previous frame of bounce is fed into this calculation.
-3. **Merge far to near.** For each open direction, the next level contributes four angular samples from each of eight neighboring probe centers. A local hit replaces that continuation. The stored alpha measures remaining transmission. This is where coarse sampling can soften thin edges and leak color.
+3. **Merge far to near.** Local hits win and open rays stay open. For a distant hit, reproject its position into the same face of up to eight neighboring coarser probes. Reject out-of-band or off-face projections and require the parent’s first contact to be the same triangle on the same side. Choose the least squared positional error plus a penalty of one minus the trilinear weight, with a total below 16. This limits drift per step to under four physical pixels. Cache the accepted texel address and reuse its merged RGB. Without a match, shade the original contact. The two-channel visibility cache stores the triangle and either positive axial depth or a negative encoded link. The merge keeps binary transmission. Color can still differ across a triangle, especially at material edges or under a moving highlight.
 4. **Light a game pixel.** The [integration pass](src/VolumeGather.cs) sums the 96 directions of each finest probe for six signed axes, weighting by cube texel solid angle and cosine. It retains RGB and the brightness-weighted arrival direction, applying the same highlight response as projected cascades to both. The raw captured radiance stays linear. Each static or moving receiver uses its own physical XYZ, interpolates neighboring probes, rejects samples behind the surface or blocked in the near band and blends axes using the geometric normal. The pixel’s detailed normal, viewing direction, metalness and roughness shape the final response. Indirect strength scales this term separately from direct light.
 5. **Update.** Entry and camera moves spread triangle tracing across draws. While panning within a scene, the previous completed field and its visibility distances remain available until the next one is ready. Changing illumination reuses intersections and updates one level per draw. A change mid-sweep queues another sweep. The static field excludes moving casters, which still receive bounce and cast direct shadows. The CPU fallback omits this transport. A failed volume build, including a crop exceeding one million triangles, switches that scene to projected cascades and reports why in `pbr_probes status`.
 
@@ -137,24 +139,41 @@ Run `dotnet run --project tests -c Release -- --gpu-check` and `--composite-benc
 
 ### Static 3D probe captures
 
-[Capture instructions](README.md#static-3d-probe-viewer). The [capture pass](src/ProbeAtlas.cs) waits for the current field to settle in one scene. With `pbr_probe_atlas live`, the merged channel comes directly from all four live GPU textures. The two reference channels are independent traces through the same geometry at the same positions, with the current lighting. Animated light can differ slightly between draws. The signed hit distance distinguishes visible paint (positive), reconstructed material or the estimated ceiling (negative) and a miss (zero).
+[Capture instructions](README.md#static-3d-probe-viewer). The [capture pass](src/ProbeAtlas.cs) waits for the current field to settle in one scene. With `pbr_probe_atlas live`, the merged channel comes directly from all four live GPU textures. The other channels record a full ray from the origin, the local interval and an uninterrupted reference from the near plane through the outer clip. They use the same static geometry and current lighting. Animated light can differ slightly between draws. The signed hit distance distinguishes visible paint (positive), reconstructed material or the estimated ceiling (negative) and a miss (zero).
 
 For a finer inspection, the default detail capture omits the estimated ceiling. It builds a [triangle hierarchy](src/ProbeVolume.cs) over the static shadow meshes, applying the camera’s physical Z calibration once. The GPU [traces rays](src/ProbeVolumeShader.cs) in XYZ. Six square 90° faces cover each probe. The 4,680 probes produce 5,898,240 rays and 90 face slices. Each slice is a 256 × 128 image of contiguous probe tiles.
 
 | Grid | XYZ probe counts | Pitch in px | Face | Distance band in px |
 | --- | --- | --- | --- | --- |
-| 0 | 32 × 16 × 8 | 4 | 8 × 8 | [0, 8) |
-| 1 | 16 × 8 × 4 | 8 | 16 × 16 | [8, 24) |
-| 2 | 8 × 4 × 2 | 16 | 32 × 32 | [24, 56) |
-| 3 | 4 × 2 × 1 | 32 | 64 × 64 | [56, 128) |
+| 0 | 32 × 16 × 8 | 4 | 8 × 8 | [0, 4) |
+| 1 | 16 × 8 × 4 | 8 | 16 × 16 | [4, 8) |
+| 2 | 8 × 4 × 2 | 16 | 32 × 32 | [8, 16) |
+| 3 | 4 × 2 × 1 | 32 | 64 × 64 | [16, 32) |
 
-Each ray records its first hit over the whole distance and independently over its own band. A local hit stops the ray. A clear local segment receives light and transmission from eight neighboring parent centers, filtering four angular samples at each. Grid 0 merges all four bands. Higher grids omit the nearer bands, so a difference from their full rays is expected.
+The detail grid uses the same clip rule at a smaller scale. **Coverage** counts geometric frusta before occlusion, sampling 16 × 16 XY positions per cell. **Clip boundaries** draws two adjacent 90° frusta and a nearby parent plane. **Ground truth** compares the merged RGB and transmission to the uninterrupted reference from the same near clip. This isolates handoff errors on every grid. A full ray from zero can hit a closer surface on grids 1–3. Reference RGB bypasses parent reuse. A shared intersection, lighting or material error can still affect both results.
 
-The full ray and interval share the same hit shader. Inspect coverage separately, since agreement between two rays cannot establish paint accuracy. The writer compresses the half-float samples into a self-contained HTML file off the render thread. Exposure and overlays are display controls. Numeric radiance stays linear. Readback occurs only on request.
+The writer compresses the half-float samples into a self-contained HTML file off the render thread. Exposure and overlays are display controls. Numeric radiance stays linear. Readback occurs only on request.
+
+### Visibility-checked handoffs on Debian
+
+The previous 3D renderer (366f022) blended neighboring directions without verifying which surface they reached. The comparison below used the same offline SMAPI farm copy on Mesa NV177, 1920 × 1080, clear weather preview, air scattering off, 100 stationary frames and the same 120-frame moving cursor path after warmup. Numbers show previous → updated. The two runs were consecutive, so animations and frame pacing vary.
+
+| Location | Time | Still FPS | Moving cursor FPS | Moving p95 ms | Grid 0 mean absolute luminance error |
+| --- | --- | --- | --- | --- | --- |
+| Farmhouse | 6 AM | 59.93 → 60.00 | 59.88 → 59.65 | 20.16 → 20.37 | 0.01454 → 0.00044 |
+| Farmhouse | 6 PM | 60.31 → 60.01 | 59.77 → 59.79 | 19.08 → 20.13 | 0.01446 → 0.00039 |
+| Barn row | 6 AM | 38.08 → 40.28 | 29.97 → 30.04 | 43.75 → 41.32 | 0.03448 → 0.00202 |
+| Barn row | 6 PM | 37.57 → 38.53 | 30.80 → 29.25 | 42.10 → 44.50 | 0.03500 → 0.00170 |
+
+For each live export, compare merged linear luminance (0.2126R + 0.7152G + 0.0722B) against its uninterrupted ray. The axial and old radial clips have different reach, so this comparison uses only matching grid positions, directions and identical exported signed first-hit distances, including shared misses. Across 3,005,602 of 3,145,728 grid 0 rays, mean absolute error fell from 0.02694 to 0.00130. All 3,145,728 updated grid 0 rays agreed with the reference on blocked versus open. This measures consistency with the static trace. It cannot certify the underlying scene or the final shading at a receiver.
+
+At 6 AM the kitchen’s indirect preview mean luma rose from 15.49 to 20.26 on the 0–255 display scale, combined from 118.93 to 121.24. At 6 PM the barn front went from 22.96 to 29.59 indirect and 45.33 to 47.27 combined. Direct means changed by at most 0.01 in those samples. Measured every other pixel in each axis, kitchen [523,742) × [85,431) and barn [408,845) × [108,300).
+
+Roughly 22% of distant grid 0 hits indoors and 25% outdoors could reuse a parent. Others used the cached original hit. Reported probe textures stayed at 21.52 MiB indoors and rose from 69.70 to 72.08 MiB outdoors with the extended triangle crop. The 320 × 180 compositor benchmark with 128 lights measured a median synchronized four-draw color refresh of 7.04 → 6.34 ms on Intel Iris Xe and 42.93 → 47.54 ms on NV177 across four runs per build. The barn scene still falls short of 60 FPS.
 
 ### 3D versus projected on Debian
 
-On Mesa NV177 (25.0.7, OpenGL 4.3), two consecutive offscreen SMAPI runs used the same disposable farm, a clear time preview, 1920 × 1080 and scattering in air disabled. The previous build used the projected solver. The new build used the live volume. Both used the same indirect strength and highlight response. Each cell below is **projected → 3D**. FPS was measured over 100 stationary frames and 120 frames on the same cursor path after warmup.
+This earlier comparison predates the visibility checks above. On Mesa NV177 (25.0.7, OpenGL 4.3), two consecutive offscreen SMAPI runs used the same disposable farm, a clear time preview, 1920 × 1080 and scattering in air disabled. The previous build used the projected solver. The new build used the live volume. Both used the same indirect strength and highlight response. Each cell below is **projected → 3D**. FPS was measured over 100 stationary frames and 120 frames on the same cursor path after warmup.
 
 | Location | Time | Still FPS | Moving cursor FPS | Moving p95 frame ms | Probe textures MiB |
 | --- | --- | --- | --- | --- | --- |

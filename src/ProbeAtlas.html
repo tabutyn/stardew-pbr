@@ -39,6 +39,26 @@ footer{margin-top:14px;align-items:flex-start}.note{max-width:760px;line-height:
 details{margin-top:16px;border-top:1px solid var(--line);color:var(--soft);padding:12px 0;max-width:100%}summary{cursor:pointer;color:var(--fg)}
 details p{max-width:920px;margin:9px 0}#err{color:var(--accent)}
 @media(max-width:960px){main{width:calc(100% - 22px)}.columns{grid-template-columns:1fr}.faces{grid-template-columns:repeat(6,1fr)}nav{display:grid;grid-template-columns:1fr 1fr}.panel{padding:11px}nav button{padding:8px;grid-template-columns:auto}nav small{font-size:11px}.stat{font-size:11px}.controls{gap:10px}select{min-width:0}.buttons{gap:5px}.row{flex-wrap:wrap}}
+[hidden]{display:none!important}
+#views{flex-wrap:wrap;gap:5px;background:#0f141b;border-radius:9px;padding:4px;margin-bottom:12px}
+#views button{flex:1;white-space:nowrap;text-align:center;font-size:13px}
+#diagnostic{margin:12px 0}#diagram{aspect-ratio:2;image-rendering:auto;cursor:grab;touch-action:none}
+#section{background:#0d131c;border-radius:8px;border:1px solid var(--line);padding:10px}
+#triptych{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+#triptych canvas,#locator{outline:1px solid #405266;margin:6px 0}
+#triptych div:last-child{align-self:center}
+#triptych button{margin-top:14px}
+#triptych{align-items:start}
+#zoom{position:relative;max-width:230px;margin:13px auto 10px}#detail{margin:0}#marker{position:absolute;pointer-events:none;outline:1px solid #ffcf80;box-shadow:0 0 0 2px #000a}
+#locator{min-width:min(310px,100%);max-height:none}
+@media(max-width:640px){#triptych{grid-template-columns:1fr}}
+#metrics{font:13px/1.6 ui-monospace,monospace;color:var(--mint);margin-top:8px}
+#locator{width:auto;max-width:100%;margin:8px auto}
+#probeLine{margin-top:12px}#probeLine b{font-size:13px;color:var(--fg)}
+#hitHint{color:var(--mint);min-height:23px}
+#description{margin-top:8px;color:var(--soft);font-size:13px}
+#dragHint{color:var(--soft);font-size:12px}
+#compareLegend{display:flex;gap:12px;flex-wrap:wrap}
 </style></head>
 <body><main>
 <header><div class="row"><div class="emblem"><svg viewBox="0 0 32 32" width="32" fill="none" stroke="#8ae0c1" stroke-width="1.5"><path d="M3 10 16 3l13 7-13 7zm0 0v13l13 7 13-7V10M16 17v13M3 16l13 7 13-7M9.5 6.5l13 7M22.5 6.5l-13 7"/></svg></div>
@@ -47,34 +67,50 @@ details p{max-width:920px;margin:9px 0}#err{color:var(--accent)}
 <nav id="grids" aria-label="Select grid"></nav>
 <div class="columns">
 <section class="panel">
+<div id="views" class="buttons" aria-label="Diagnostic view"><button>Probe atlas</button><button>Coverage</button><button>Clip boundaries</button><button>Ground truth</button></div>
 <div class="controls">
 <label>Cube face<select id="face"></select></label>
 <label>Channel<select id="mode"><option value="0">Full ray</option><option value="1">Distance band</option><option value="2">Merged cascades</option><option value="3">Absolute difference</option><option value="4">Hit distance</option><option value="5">Surface coverage</option><option value="6">Transmission</option></select></label>
 <label class="expand">Exposure &nbsp;<output id="ev"></output><input type="range" id="gain" min="-2" max="6" step=".25" value="1"></label>
 <a id="save" href="#" download>↓ Save PNG</a></div>
-<div class="line"><h2 id="title">Loading GPU data…</h2><label class="row"><input type="checkbox" id="grid" checked>Tile lines</label></div>
-<div class="canvas-box"><canvas id="atlas" width="256" height="128" tabindex="0" aria-label="Click to select a probe or use the arrow keys to walk the XY grid"></canvas><div id="lines"></div><div id="selection" hidden></div></div>
-<div class="line"><small id="dims"></small><small id="coord"></small></div>
 <div id="layerbar" aria-label="Layer from the bottom"></div>
+<div class="line"><h2 id="title">Loading GPU data…</h2><label class="row"><input type="checkbox" id="grid" checked>Tile lines</label></div>
+<div id="diagnostic" hidden>
+<div id="section">
+<div class="line"><label id="faceOnly"><input type="checkbox" id="single">Selected face only</label><small id="dragHint">Drag to rotate</small><output id="measurement"></output></div>
+<canvas id="diagram" width="1120" height="550" aria-label="Physical section through the probe grid"></canvas>
+<label id="sliceControl">Slice height inside layer<input id="slice" type="range" min="0" max="100" step="1" value="50"></label>
+<label id="angleControl">Rotate camera<input id="angle" type="range" min="-180" max="180" step="1" value="-26"></label>
+</div>
+<div id="triptych">
+<div><span class="tag">Uninterrupted ray</span><canvas id="truth"></canvas></div>
+<div><span class="tag">Merged cascades</span><canvas id="actual"></canvas></div>
+<div><span class="tag">Absolute RGB error</span><canvas id="difference"></canvas></div><div id="results"><span class="tag">Slice statistics</span><div id="summary"></div><button id="peak">Inspect largest error ↗</button></div></div>
+<div id="metrics"></div><div id="description"></div>
+<div class="line" id="probeLine"><b id="locatorTitle">Select a probe</b><small id="hitHint"></small></div>
+<canvas id="locator" hidden></canvas>
+</div>
+<div class="canvas-box" id="box"><canvas id="atlas" width="256" height="128" tabindex="0" aria-label="Click to select a probe or use the arrow keys to walk the XY grid"></canvas><div id="lines"></div><div id="selection" hidden></div></div>
+<div class="line"><small id="dims"></small><small id="coord"></small></div>
 <div class="line"><span id="range" class="minor"></span><span class="minor">Rows run south ↓ &nbsp; East →</span></div>
 <p id="caption"></p><div id="legend"></div>
 <div id="err" role="status"></div>
 </section>
 <aside class="panel">
 <div class="line"><span class="tag">Selected probe</span><code id="index"></code></div>
-<canvas id="detail" width="8" height="8" aria-label="Magnified angular samples"></canvas>
+<div id="zoom"><canvas id="detail" width="8" height="8" aria-label="Magnified angular samples"></canvas><span id="marker"></span></div>
 <div class="line"><span id="direction" class="heading"></span><span id="detailres" class="minor"></span></div>
 <div id="faces" class="faces"></div>
 <div id="readout"></div><div class="minor" id="world"></div>
 <div class="minor" id="ray"></div><div class="minor" id="contact"></div>
 </aside></div>
-<footer><p class="note">Click a tile to inspect its six directions. Move over the enlarged image for linear RGB and distance. Arrow keys move the probe. Use [ and ] for height. PNG exports contain only the integral image.</p><small id="gpu"></small></footer>
+<footer><p class="note">Click a pixel to inspect its probe and direction. Move over the enlarged image for linear RGB and distance. Arrow keys move the probe. Use [ and ] for height. PNG exports contain only the integral image.</p><small id="gpu"></small></footer>
 <details><summary>How to read this capture</summary>
 <p>The camera on each probe looks out through a 90° square face. Forward is map north (−Y). Side faces keep +Z at the top. Up looks toward +Z with south at the top. Down looks at the floor with north at the top. The first row of probes is always on the north side of the volume.</p>
 <p>The GPU traces the game's static shadow triangles in physical XYZ. Each hit is lit at its physical position using the sun, cursor, fixtures, shadow maps and material response. A registered sprite texel supplies color when visible. Otherwise the mesh supplies its own paint, covered ground or neutral finish. Moving actors are excluded. <span id="origin">This detail capture traces a denser subvolume with the same mesh, material and interval shaders. It omits the estimated indoor ceiling.</span></p>
-<p>Full ray finds the nearest surface within 128 physical pixels. Distance band traces a separate segment of the ray. Merged cascades uses that segment, filling open directions from eight surrounding probes on the next coarser grid and four angular samples each. Grid 0 covers the whole range after merging. On coarser grids the merged image starts at that grid’s near limit. The outermost grid has no parent.</p>
+<p>Clips are measured along the face axis. The hit distance in the readout follows the actual ray, which is longer near a corner. Distance band includes the near plane and excludes the far plane. The GPU checks the first triangle beyond that band and projects its position into neighboring parent probes. Compatible hits can supply light. When they disagree, the GPU shades the cached contact directly. Open sky stays open. Grid 0 covers the whole range after merging. On coarser grids the merged image starts at that grid’s near limit. The outermost grid has no parent.</p>
 <p>The game collects the 96 directions at each finest live probe into six lighting values for surfaces facing east, west, north, south, up and down. A ray near the edge of a cube face covers less sky than one at the center. A ray almost parallel to a surface lights it less than one pointing along its normal. Each game pixel interpolates visible probes near its actual XYZ, using the surface normal and finish to combine their colors. Moving characters also sample this volume.</p>
-<p>Radiance is displayed with exposure, a smooth roll-off and display gamma. The numeric readout stays linear. Exposure has no effect on distance, coverage or transmission. The gallery is self-contained, with no server, telemetry or external assets.</p>
+<p>Radiance is displayed with exposure, a smooth roll-off and display gamma. The numeric readout stays linear. Exposure has no effect on distance, coverage or transmission. Coverage counts physical frusta before occlusion. The interval diagram shows a selected probe, its neighbor and its nearest parent. Ground truth compares the same near-to-outer range at every level. It checks the merge against a separate shade of the same scene and materials, with no parent filtering. It does not validate mesh completeness or the material model. The gallery is self-contained, with no server, telemetry or external assets.</p>
 </details></main>
 <script>
 'use strict';
@@ -82,10 +118,12 @@ const meta=/*META*/;
 const packets=[/*PACKETS*/];
 const $=id=>document.getElementById(id),faces=['Forward','Right','Back','Left','Up','Down'],axes=['−Y','+X','+Y','−X','+Z','−Z'];
 const W=meta.width,H=meta.height,area=W*H,levels=meta.levels;
+const reach=levels[levels.length-1].end;
+let view=0;
 const captions=[
-'Incoming radiance from the nearest triangle within 128 px. Use Surface coverage to separate dark hits, reconstructed materials and open rays.',
+'Incoming radiance from the nearest triangle within the outer clip. Use Surface coverage to separate dark hits, reconstructed materials and open rays.',
 'Only the current distance band contributes. A nearby obstruction before the start of the band is skipped.',
-'Local hits stop light. Open directions receive a filtered sample from the coarser volume. Start at grid 0 to review all four levels.',
+'Local hits stop light. Distant contacts reuse a matching parent or receive a fresh shade. Open rays stay open. Start at grid 0 to review all four levels.',
 'Absolute RGB difference between the full ray and the merged result. On grid 0 bright patches reveal disagreement. Higher grids also omit nearer intervals.',
 'Distance to the first surface in physical pixels, shown on a logarithmic scale. Black means the ray passed through open space.',
 'Coverage of the full ray. Teal uses a registered sprite texel. Orange uses the triangle material, including covered floors and unpainted sides. Both evaluate direct light at the hit.',
@@ -129,12 +167,12 @@ async function choose(i){
  try{
   const sets=await Promise.all(packets.slice(i*6,i*6+6).map(unpack));
   if(epoch!==serial)return;
-  if(sets.length!==6||sets.some(v=>v.length!==area*levels[i].nz*12))throw Error('Incomplete probe packet');
+  if(sets.length!==6||sets.some(v=>v.length!==area*levels[i].nz*16))throw Error('Incomplete probe packet');
   data=sets;display()
  }catch(e){$('err').textContent='Could not open the embedded GPU data. Use a recent browser. '+e.message}
 }
-function draw(c,f,one){
- const g=levels[level],q=g.side,buffer=data[f],span=area*g.nz*4,m=+$('mode').value;
+function draw(c,f,one,modeOverride){
+ const g=levels[level],q=g.side,buffer=data[f],span=area*g.nz*4,m=modeOverride??+$('mode').value;
  const size=one?q:W,h=one?q:H;c.width=size;c.height=h;
  const ctx=c.getContext('2d'),out=ctx.createImageData(size,h),dest=out.data,exposure=2**(+$('gain').value);
  const tonemap=v=>255*Math.pow(1-1/(1+v*exposure),1/2.2);
@@ -143,12 +181,12 @@ function draw(c,f,one){
   let p=4*(area*z+(one?(y*q+j)*W+x*q:j*W));
   for(let col=0;col<size;col++,p+=4){
    let d=lut[buffer[p+3]],r,gc,b;
-   if(m===4){let w=Math.log1p(Math.abs(d))/Math.log(129);r=d?255*(1-w):0;gc=d?255*(1-Math.abs(w-.38)):0;b=d?65+190*w:0}
+   if(m===4){let w=Math.log1p(Math.abs(d))/Math.log(1+reach*Math.sqrt(3));r=d?255*(1-w):0;gc=d?255*(1-Math.abs(w-.38)):0;b=d?65+190*w:0}
    else if(m===5){[r,gc,b]=d===0?[10,18,28]:d<0?[244,154,92]:[85,204,175]}
    else if(m===6){r=gc=b=255*lut[buffer[p+2*span+3]]}
    else {
-    let j=p+Math.min(m,2)*span;
-    for(let k=0;k<3;k++){let v=lut[buffer[j+k]];dest[i++]=tonemap(m===3?Math.abs(v-lut[buffer[p+k]]):v)}
+    let j=p+(m===7?3:Math.min(m,2))*span;
+    for(let k=0;k<3;k++){let v=lut[buffer[j+k]];dest[i++]=tonemap(m===3||m===8?Math.abs(v-lut[buffer[p+k+(m===8?3*span:0)]]):v)}
     dest[i++]=255;continue
    }
    dest[i++]=r;dest[i++]=gc;dest[i++]=b;dest[i++]=255
@@ -163,11 +201,16 @@ function read(){
  const d=lut[v[p+3]],a=lut[v[p+n+3]];
  function dist(v){return v===0?'Open':Math.abs(v).toFixed(2)+' px'+(v<0?' · mesh material':'')}
  const u=2*(tx+.5)/g.side-1,t=2*(ty+.5)/g.side-1;
- const dir=[[u,-1,-t],[1,u,-t],[-u,1,-t],[-1,-u,-t],[u,-t,1],[u,t,-1]][face].map(c=>c/Math.hypot(1,u,t));
- const origin=[meta.x+(x+.5)*g.step,meta.y+(y+.5)*g.step,meta.z+(z+.5)*g.step];
+ const dir=directions(u,t,face).map(c=>c/Math.hypot(1,u,t));
+ const origin=mapPos(x,y,z,g);
  $('ray').textContent='Ray   '+dir.map(v=>v.toFixed(2)).join(' / ');
- $('contact').textContent=d===0?'No surface within 128 px':'Hit   '+dir.map((v,k)=>(origin[k]+Math.abs(d)*v).toFixed(1)).join(' / ')+' px';
- $('readout').innerHTML='Texel '+tx+', '+ty+' &nbsp; '+dist(d)+'<br>Full &nbsp; '+rgb(0)+'<br>Band &nbsp; '+rgb(1)+'<br>Merged '+rgb(2)+'<br>Band hit &nbsp;'+dist(a)+'<br>Open &nbsp; '+(100*lut[v[p+2*n+3]]).toFixed(1)+'%'
+ $('contact').textContent=d===0?'No surface within outer clip':'Hit   '+dir.map((v,k)=>(origin[k]+Math.abs(d)*v).toFixed(1)).join(' / ')+' px';
+ $('readout').innerHTML='Texel '+tx+', '+ty+' &nbsp; '+dist(d)+'<br>Full &nbsp; '+rgb(0)+'<br>Band &nbsp; '+rgb(1)+'<br>Merged '+rgb(2)+'<br>Band hit &nbsp;'+dist(a)+'<br>Open &nbsp; '+(100*lut[v[p+2*n+3]]).toFixed(1)+'%';
+ const code=lut[v[p+3*n+3]];
+ // A CSS marker leaves the underlying inspected texel and PNG intact.
+ $('marker').style.cssText='left:'+100*tx/g.side+'%;top:'+100*ty/g.side+'%;width:'+100/g.side+'%;height:'+100/g.side+'%';
+ $('readout').innerHTML+='<br>Reference '+rgb(3)+'<br>'+(code===0?'Open beyond near':a!==0?'Local band hit':code<0?'Parent sample':'Reshaded continuation');
+ if(view===2)boundaries()
 }
 function inspect(){
  if(!data)return;
@@ -177,14 +220,24 @@ function inspect(){
  $('direction').textContent=faces[face]+'  '+axes[face];$('detailres').textContent=q+' × '+q;
  Object.assign($('selection').style,{left:x*100/g.nx+'%',top:y*100/g.ny+'%',width:100/g.nx+'%',height:100/g.ny+'%'});
  $('selection').hidden=false;
- draw($('detail'),face,true);
- for(let f=0;f<6;f++){draw($('mini'+f),f,true);press($('faces').children[f],f===face)}
+ draw($('detail'),face,true,view?2:undefined);
+ for(let f=0;f<6;f++){draw($('mini'+f),f,true,view?2:undefined);press($('faces').children[f],f===face)}
  read()
 }
 function display(){
  if(!data)return;
  const g=levels[level],m=+$('mode').value;
- $('ev').textContent=m>=4?'—':(2**(+$('gain').value)).toFixed(2)+'×';$('gain').disabled=m>=4;
+ const atlas=view===0,geometric=view===1||view===2;
+ [...$('views').children].forEach((b,i)=>press(b,i===view));
+ $('mode').parentElement.hidden=!atlas;$('grid').parentElement.hidden=!atlas;$('save').hidden=!atlas;
+ $('gain').parentElement.hidden=geometric;$('diagnostic').hidden=atlas;$('box').hidden=!atlas;
+ $('section').hidden=!geometric;$('triptych').hidden=view!==3;
+ $('sliceControl').hidden=$('faceOnly').hidden=view!==1;
+ $('angleControl').hidden=$('dragHint').hidden=view!==2;
+ $('probeLine').hidden=$('locator').hidden=!geometric;
+ $('caption').hidden=$('legend').hidden=!atlas;
+ $('hitHint').textContent='';
+ $('ev').textContent=atlas&&m>=4?'—':(2**(+$('gain').value)).toFixed(2)+'×';$('gain').disabled=atlas&&m>=4;
  $('title').textContent='Grid '+level+' / Layer '+z+' / '+faces[face]+' '+axes[face];
  $('caption').textContent=captions[m];
  const legend=m===5?[['#55ccaf','Sprite texel'],['#f49a5c','Mesh material'],['#0a121c','Open']]:m===4?[['#ffc658','Near'],['#81e29f','Middle'],['#0563ff','Far']]:[];
@@ -193,16 +246,150 @@ function display(){
  $('coord').textContent='Z = '+(meta.z+(z+.5)*g.step)+' px';
  $('layerbar').innerHTML='<span class="minor">Layer</span>';
  for(let k=0;k<g.nz;k++){const b=button(k,()=>{z=k;display()});press(b,k===z);$('layerbar').append(b)}
- $('range').textContent='Band '+g.start+'–'+g.end+' px · merged to 128 px';
+ $('range').textContent='Axial band ['+g.start+', '+g.end+') px · merged to '+reach+' px';
  $('lines').style.backgroundSize=100/g.nx+'% '+100/g.ny+'%';
+ if(geometric)draw($('locator'),face,false,2);
+ if(view===1)coverage();
+ if(view===3)comparison();
  draw($('atlas'),face,false);inspect();
  $('save').href=$('atlas').toDataURL();$('save').download='grid-'+level+'-layer-'+z+'-'+faces[face]+'-'+$('mode').selectedOptions[0].text.replaceAll(' ','-')+'.png'
 }
+[...$('views').children].forEach((b,i)=>b.onclick=()=>{view=i;display()});
+const directions=(u,v,f)=>[[u,-1,-v],[1,u,-v],[-u,1,-v],[-1,-u,-v],[u,-v,1],[u,v,-1]][f];
+const mapPos=(i,j,k,g)=>[i,j,k].map((v,a)=>[meta.x,meta.y,meta.z][a]+(v+.5)*g.step);
+function coverage(){
+ if(!data||view!==1)return;
+ const g=levels[level],single=$('single').checked,c=$('diagram'),ctx=c.getContext('2d');
+ const depth=(z+Number($('slice').value)/100)*g.step;
+ // Each face spans its entire axial depth to the left and right. Their
+ // union is a cubic shell. Count centres in nested cubes instead of
+ // scanning every probe at every pixel. Units below are grid pitches.
+ const width=g.nx*16,height=g.ny*16,Z=depth/g.step;
+ c.width=width;c.height=height;c.style.aspectRatio=width+'/'+height;
+ c.style.imageRendering='pixelated';c.style.cursor='crosshair';
+ const image=ctx.createImageData(width,height),rgb=image.data;
+ const near=g.start/g.step,far=g.end/g.step;
+ const range=(p,r,n)=>Math.max(0,Math.min(n-1,Math.ceil(p+r-.5)-1)-Math.max(0,Math.floor(p-r-.5)+1)+1);
+ const dim=[g.nx,g.ny,g.nz],axis=[1,0,1,0,2,2][face],sign=[-1,1,1,-1,1,-1][face];
+ function count(X,Y){
+  function cube(r){return range(X,r,g.nx)*range(Y,r,g.ny)*range(Z,r,g.nz)}
+  if(!single)return cube(far)-cube(near);
+  const p=[X,Y,Z],a=(axis+1)%3,b=(axis+2)%3;
+  let n=0;
+  for(let i=0;i<dim[axis];i++){
+   const r=sign*(p[axis]-i-.5);
+   if(r>=near&&r<far)n+=range(p[a],r+1e-9,dim[a])*range(p[b],r+1e-9,dim[b]);
+  }
+  return n
+ }
+ let gaps=0,one=0,many=0;
+ for(let j=0;j<height;j++)for(let i=0;i<width;i++){
+  const n=count((i+.5)/16,(j+.5)/16);
+  if(!n)gaps++;else if(n===1)one++;else many++;
+  rgb.set(!n?[247,108,95,255]:n===1?[117,219,182,255]:[82,Math.max(85,183-n*11),244,255],4*(j*width+i));
+ }
+ ctx.putImageData(image,0,0);
+ ctx.strokeStyle='#0c122650';ctx.lineWidth=.5;
+ ctx.beginPath();
+ for(let i=16;i<width;i+=16){ctx.moveTo(i,0);ctx.lineTo(i,height)}
+ for(let i=16;i<height;i+=16){ctx.moveTo(0,i);ctx.lineTo(width,i)}
+ ctx.stroke();
+ const rate=n=>(100*n/(width*height)).toFixed(1)+'%';
+ $('measurement').textContent='XY slice · Z '+(meta.z+depth).toFixed(2)+' px';
+ $('metrics').innerHTML='<span style="color:#f76c5f">■ Gap '+rate(gaps)+'</span> &nbsp; ■ Single '+rate(one)+' &nbsp; <span style="color:#79aaff">■ Overlap '+rate(many)+'</span>';
+ $('description').textContent='Top view of physical frusta on this grid, sampled 16 × 16 times per XY cell before geometry blocks rays. Overlap between neighbors is expected. A single face omits the five other directions. Half-open outer limits can expose gaps exactly on a layer boundary.';
+ $('locatorTitle').textContent='Select a probe · merged light';
+ c.onpointermove=e=>{
+  const [i,j]=xy(c,e,width,height),X=(i+.5)/16,Y=(j+.5)/16;
+  $('hitHint').textContent='XY '+(meta.x+X*g.step).toFixed(1)+' / '+(meta.y+Y*g.step).toFixed(1)+' · '+count(X,Y)+' covering'
+ };
+ c.onpointerdown=e=>{[x,y]=xy(c,e,g.nx,g.ny);inspect()};
+}
+$('slice').oninput=coverage;
+$('single').onchange=coverage;
+let tilt=.52;
+function boundaries(){
+ if(!data||view!==2)return;
+ const g=levels[level],c=$('diagram'),ctx=c.getContext('2d');
+ c.width=1120;c.height=550;c.style.aspectRatio='1120/550';c.style.imageRendering='auto';c.style.cursor='grab';
+ const yaw=Number($('angle').value)*Math.PI/180;
+ const add=(a,b,k=1)=>a.map((n,i)=>n+k*b[i]);
+ const right=directions(1,0,face).map((n,i)=>n-directions(0,0,face)[i]);
+ const center=mapPos(x,y,z,g);
+ const second=add(center,right,g.step);
+ const neighbor=second.some((v,i)=>v>=[meta.x,meta.y,meta.z][i]+[g.nx,g.ny,g.nz][i]*g.step)?add(center,right,-g.step):second;
+ const parent=level<3?mapPos(x>>1,y>>1,z>>1,levels[level+1]):null;
+ const u=2*(tx+.5)/g.side-1,v=2*(ty+.5)/g.side-1;
+ const ray=directions(u,v,face);
+ const shapes=[];
+ function loop(origin,t){return [[-1,-1],[1,-1],[1,1],[-1,1]].map(([a,b])=>add(origin,directions(a,b,face),t))}
+ function line(a,b,color,weight=2,dash=[]){shapes.push({a,b,color,weight,dash})}
+ function plane(rect,color,weight=2){rect.forEach((a,i)=>line(a,rect[(i+1)%4],color,weight))}
+ function frustum(origin,color){
+  const near=loop(origin,g.start),far=loop(origin,g.end);
+  plane(near,color,4);plane(far,color);
+  far.forEach((a,i)=>{line(near[i],a,color);if(g.start)line(origin,near[i],color,1,[5,6])});
+  line(origin,add(origin,directions(0,0,face),g.end),color,1,[5,8])
+ }
+ if(parent){plane(loop(parent,g.end),'#c897fc',3);line(parent,add(parent,directions(0,0,face),g.end),'#c897fc',2,[5,5])}
+ frustum(neighbor,'#6390d1');frustum(center,'#79e2bc');
+ const tip=add(center,ray,g.end);
+ line(add(center,ray,g.start),tip,'#ffce80',4);
+ function project(a){
+  const [X,Y,Z]=add(a,center,-1);
+  return [X*Math.cos(yaw)-Y*Math.sin(yaw),(X*Math.sin(yaw)+Y*Math.cos(yaw))*Math.sin(tilt)-Z*Math.cos(tilt)]
+ }
+ const dots=shapes.flatMap(s=>[project(s.a),project(s.b)]);
+ const range=i=>{const vals=dots.map(p=>p[i]);return [Math.min(...vals),Math.max(...vals)]};
+ const [l,r]=range(0),[t,b]=range(1),scale=Math.min(858/(r-l),440/(b-t));
+ function at(a){const [i,j]=project(a);return [560+(i-(l+r)/2)*scale,275+(j-(t+b)/2)*scale]}
+ for(const s of shapes){ctx.beginPath();ctx.setLineDash(s.dash);ctx.strokeStyle=s.color;ctx.lineWidth=s.weight;ctx.moveTo(...at(s.a));ctx.lineTo(...at(s.b));ctx.stroke()}
+ function mark(a,name,color){
+  const [i,j]=at(a);ctx.fillStyle=color;ctx.beginPath();ctx.arc(i,j,6,0,2*Math.PI);ctx.fill();
+  ctx.font='bold 17px system-ui';ctx.lineWidth=5;ctx.strokeStyle='#0d131c';ctx.strokeText(name,i+10,j+6);ctx.fillText(name,i+10,j+6)
+ }
+ mark(center,'Probe','#79e2bc');mark(neighbor,'Neighbor','#8fbdf9');if(parent)mark(parent,'Parent','#cf9fff');mark(tip,'Far clip','#ffce80');
+ $('measurement').textContent='Near '+g.start+' · far '+g.end+' · pitch '+g.step+' px';
+ $('metrics').textContent='Ray length '+(g.start*Math.hypot(...ray)).toFixed(2)+' – '+(g.end*Math.hypot(...ray)).toFixed(2)+' px · Far endpoint '+tip.map(n=>n.toFixed(1)).join(' / ');
+ $('description').textContent='The two 90° frusta look along '+axes[face]+'. Thick lines show near planes. The gold segment follows the selected texel. '+(parent?'Purple shows the nearest parent’s near plane. Its origin differs, so the shader reprojects the hit before borrowing color.':'This grid ends the trace.')+' Move over the enlarged probe to change the ray.';
+ $('locatorTitle').textContent='Select a probe · merged light';
+ c.onpointerdown=e=>{c.setPointerCapture(e.pointerId)};
+ c.onpointermove=e=>{
+  if(!c.hasPointerCapture(e.pointerId))return;
+  $('angle').value=((Number($('angle').value)+e.movementX+540)%360)-180;
+  tilt=Math.min(1.56,Math.max(-1.56,tilt+e.movementY*.01));boundaries()
+ };
+}
+$('angle').oninput=boundaries;
+function comparison(){
+ draw($('truth'),face,false,7);draw($('actual'),face,false,2);draw($('difference'),face,false,8);
+ const g=levels[level],buf=data[face],n=area*g.nz*4;
+ let sum=0,worst=0,blocked=0,shared=0,repaired=0,peak=0;
+ for(let i=4*area*z;i<4*area*(z+1);i+=4){
+  const code=lut[buf[i+3*n+3]];
+  if((code===0)!==(lut[buf[i+2*n+3]]>.5))blocked++;
+  if(code<0)shared++;else if(code&&buf[i+n+3]===0)repaired++;
+  for(let k=0;k<3;k++){
+   const e=Math.abs(lut[buf[i+3*n+k]]-lut[buf[i+2*n+k]]);
+   sum+=e;if(e>worst){worst=e;peak=i/4-area*z}
+  }
+ }
+ $('metrics').textContent='';
+ $('summary').innerHTML='<p>Mean absolute RGB error &nbsp; <code>'+(sum/(3*area)).toFixed(6)+'</code></p><p>Peak channel error &nbsp; <code>'+worst.toFixed(5)+'</code></p><p>Visibility mismatches &nbsp; <code>'+blocked+' / '+area+'</code></p>';
+ $('peak').disabled=!worst;
+ $('peak').onclick=()=>selectRay(peak%W,Math.floor(peak/W));
+ $('description').textContent='Both views start at '+g.start+' px and end at '+reach+' px along '+axes[face]+'. '+shared.toLocaleString()+' distant rays reused matching parent light and '+repaired.toLocaleString()+' were shaded at the original contact. Errors use the same display exposure. Statistics use linear values. Select any tile to check its numerical values.';
+}
+
 function xy(c,e,w,h){
  const r=c.getBoundingClientRect();
  return [Math.min(w-1,Math.max(0,Math.floor((e.clientX-r.left)*w/r.width))),Math.min(h-1,Math.max(0,Math.floor((e.clientY-r.top)*h/r.height)))]
 }
-$('atlas').onpointerdown=e=>{const g=levels[level];[x,y]=xy($('atlas'),e,g.nx,g.ny);inspect()};
+function selectRay(col,row){
+ const q=levels[level].side;
+ x=Math.floor(col/q);y=Math.floor(row/q);tx=col%q;ty=row%q;inspect()
+}
+for(const id of ['atlas','locator','actual','truth','difference'])$(id).onpointerdown=e=>selectRay(...xy($(id),e,W,H));
 $('detail').onpointermove=e=>{const q=levels[level].side;[tx,ty]=xy($('detail'),e,q,q);read()};
 $('grid').onchange=()=>$('lines').hidden=!$('grid').checked;
 $('face').onchange=()=>setFace(+$('face').value);

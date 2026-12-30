@@ -9,8 +9,7 @@ internal readonly record struct ProbeBox(Vector3 Corner,int Step,int X,int Y,int
     internal Vector3 Extent=>new(X*Step,Y*Step,Z*Step);
     internal int Width=>X*4;
     internal int Height=>Y*4;
-    internal int Start(int level)=>level==0?0:End(level-1);
-    internal int End(int level)=>level switch {0=>Step*3/2,1=>Step*3,2=>Step*5,_=>ProbeVolume.Reach};
+    internal int Reach=>Step<<(ProbeVolume.Levels-1);
     internal static ProbeBox Place(GpuFrame frame,ProbeBox? last)
     {
         var scene=frame.World!;
@@ -107,7 +106,7 @@ internal sealed unsafe partial class ShadowDevice
         // Nothing from Game1, the mutable display packet or GL may be read
         // on this thread. A warp cancels the build and discards its result.
         preparedVolume=Task.Run(()=>new VolumeData(
-            new ProbeVolume.Tree(models,camera,plan.Corner,scene,plan.Extent,token),
+            new ProbeVolume.Tree(models,camera,plan.Corner,scene,plan.Extent,token,plan.Reach),
             needsPaint?ProbeVolume.Paint(scene,token):null),token);
     }
 
@@ -155,17 +154,18 @@ internal sealed unsafe partial class ShadowDevice
                 int height=plan.Height*(plan.Z>>i);
                 Allocate(segments[i],plan.Width*6,height,false);
                 Allocate(bands[i],plan.Width*6,height,false);
-                Linear();
             }
             Unit(8);bindTexture(Texture,fixturePose.Depth.Id);
         }
         if(!gl.Legacy)((delegate* unmanaged<uint,void>)gl.Get("DisableVertexAttribArray"))(0);
         // Geometry is invariant across cursor movement, fixture changes
-        // and time previews. Cache t and the triangle address for each ray.
+        // and time previews. Cache a depth or parent link plus the triangle
+        // address. Each parent is complete before its children start.
         if(traceLevel>=0)
         {
             BindVolume(data,volumeNodes,volumePaint,volumeWords,plan.Corner,1);
             VolumeLevel(plan,traceLevel);
+            VolumeSampler("parentHits",10,traceLevel==3?field:segments[traceLevel+1]);
             var dest=segments[traceLevel];
             int rows=Math.Min(dest.H-traceRow,Math.Max(1,65536/dest.W));
             DrawProbe(0,traceRow,dest.W,rows,-1,dest);
@@ -204,9 +204,7 @@ internal sealed unsafe partial class ShadowDevice
 
     void VolumeLevel(ProbeBox b,int level)
     {
-        four(V("counts"),b.X>>level,b.Y>>level,b.Z>>level,4<<level);
-        four(V("limits"),b.Start(level),b.End(level),ProbeVolume.Reach,0);
-        triple(V("image"),b.Width,b.Height,b.Step<<level);
+        VolumeUniforms(new ProbeVolume(level,b),b.Width,b.Height,0);
     }
 
     void VolumeSources(GpuFrame data)
