@@ -18,25 +18,37 @@ vec2 nearby(vec3 point) {
 ";
     const string Cube=@"// Atlas columns contain complete 3x2 cubes. Clamp to the texel centres
 // within this face, even for exactly diagonal rays on two cube faces.
-vec3 cube(vec3 v,float slot,vec3 grid) {
+vec3 cube(vec3 v,float slot,vec3 grid,vec3 plane) {
     vec3 a=abs(v);
     float d=max(a.x,max(a.y,a.z));
     if(d<=.25 || d>=144.0)return vec3(0.0,0.0,-1.0);
-    vec2 face,uv;
+    vec2 face,uv,tangent;
     if(a.x>=a.y && a.x>=a.z) {
         face=vec2(v.x<0.0?1.0:0.0,0.0);
         uv=vec2(v.x<0.0?v.y:-v.y,-v.z);
+        tangent=vec2(v.x<0.0?plane.y:-plane.y,-plane.z);
     } else if(a.y>=a.z) {
         face=v.y<0.0?vec2(0.0,1.0):vec2(2.0,0.0);
         uv=vec2(v.y<0.0?-v.x:v.x,-v.z);
+        tangent=vec2(v.y<0.0?-plane.x:plane.x,-plane.z);
     } else {
         face=vec2(v.z<0.0?2.0:1.0,1.0);
         uv=vec2(v.z<0.0?v.x:-v.x,-v.y);
+        tangent=vec2(v.z<0.0?plane.x:-plane.x,-plane.y);
     }
-    float gutter=.5/grid.z;
+    // A low torch sees many ground pixels through a single shadow texel.
+    // Intersect the texel-centre ray with the geometric receiver plane.
+    // Perspective depth is linear in reciprocal distance. Only compensate
+    // toward the light, retaining the original guard on the opposite edge.
+    vec2 projected=uv/d;
+    vec2 tap=(clamp(floor((.5+.5*projected)*grid.z),0.,grid.z-1.)+.5)/grid.z;
+    float invDepth=1./d;
+    float facing=dot(v,plane);
+    if(facing<-.0001)
+        invDepth+=max(0.,dot(2.*tap-1.-projected,tangent)/facing);
     vec2 tile=vec2(mod(slot,grid.x),floor(slot/grid.x));
-    vec2 st=(tile+(face+clamp(.5+.5*uv/d,gutter,1.0-gutter))/vec2(3.0,2.0))/grid.xy;
-    return vec3(st,144.0/143.75*(1.0-.25/d)-.25*(.14+d/grid.z)/(d*d));
+    vec2 st=(tile+(face+tap)/vec2(3.0,2.0))/grid.xy;
+    return vec3(st,144.0/143.75*(1.0-.25*invDepth)-.25*(.14+d/grid.z)/(d*d));
 }
 ";
     internal const string Vertex=@"void main() {
@@ -239,7 +251,7 @@ void main() {
             float nl=max(0.0,dot(n,l));
             if(cliff)nl*=smoothstep(0.0,.125,dot(face.xyz,l));
             if(occlude!=0) {
-                vec3 uv=cube(-ray+face.xyz*(.12+d/params.w),float(i),vec3(4.0,bias.z,params.w));
+                vec3 uv=cube(-ray+face.xyz*(.12+d/params.w),float(i),vec3(4.0,bias.z,params.w),vec3(0.));
                 if(uv.z>SAMPLE(areaA,uv.xy).r || uv.z>SAMPLE(areaB,uv.xy).r)continue;
             }
             float energy=1.82*fall*sqrt(fall)/(1.0+d2/3800.0);
@@ -289,11 +301,11 @@ void main() {
             vec3 slots=entry(address+2.).xyz;
             if(slots.x< -1.)continue;
             if(slots.x>=0.) {
-                vec3 uv=cube(-ray+face.xyz*offset,slots.x,localGrid.xyz);
+                vec3 uv=cube(-ray+face.xyz*offset,slots.x,localGrid.xyz,face.xyz);
                 if(uv.z>SAMPLE(fixtures,uv.xy).r)continue;
             }
             if(slots.y>=0.) {
-                vec3 uv=cube(-ray+face.xyz*offset,slots.y,movingGrid);
+                vec3 uv=cube(-ray+face.xyz*offset,slots.y,movingGrid,face.xyz);
                 if(uv.z>SAMPLE(poses,uv.xy).r)color.rgb*=1.-slots.z;
             }
         }
