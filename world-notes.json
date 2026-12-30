@@ -10968,5 +10968,24 @@
     "Resolution": "Stair 737 now follows the neighboring tread through the cutout in rock 494. All 59 exposed pixels matched the tread in gameplay and Terrain Review.",
     "ResolutionCommit": "0fa50bdbf67147caad854856d23b2ac70051fa49",
     "ResolvedUtc": "2026-12-29T23:52:18.1529984Z"
+  },
+  {
+    "Id": "4a90dfd58fdc42ed9dee762969ce590d",
+    "Save": "330393898",
+    "Map": "Farm",
+    "X": 624.50415,
+    "Y": 118.86198,
+    "Z": 33.196384,
+    "Text": "still note seeing the nice 3d sprites we had before",
+    "GroundSprite": {
+      "Number": 494,
+      "Sheet": "Maps\\fall_outdoorsTileSheet",
+      "Layer": "Buildings"
+    },
+    "UpdatedUtc": "2026-12-30T00:32:28.9256347Z",
+    "Resolved": true,
+    "Resolution": "Restored rounded stone relief on the north wall, including the crown and underside of rock 494. Verified the shared mesh from both sides of the Farm path.",
+    "ResolutionCommit": "0464db1a22be335d0113492c045c3bb31db972a1",
+    "ResolvedUtc": "2026-12-30T00:52:36.427386Z"
   }
 ]
