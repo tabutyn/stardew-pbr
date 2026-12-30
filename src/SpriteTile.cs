@@ -295,6 +295,16 @@ internal sealed partial class SpriteTile
         };
     }
 
+    internal static Piece ClippedCrest(float west,float east)
+    {
+        float H(int u,int v)=>Rise+(west*(16-u)+east*u)*(16-v)/256f;
+        var cells=new BankCell[256];
+        for(int v=0;v<16;v++)
+        for(int u=0;u<16;u++)
+            cells[v*16+u]=new(H(u,v),H(u+1,v),H(u+1,v+1),H(u,v+1));
+        return Bake(cells,0,16,0,16,retain:true);
+    }
+
     // The two landings fix the span of a capped run. Repeated middle
     // stones use measured ports, so an extra row cannot restart a wall.
     // The interior relief stays relative to the local stone, with its

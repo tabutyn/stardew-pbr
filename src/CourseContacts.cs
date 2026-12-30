@@ -82,6 +82,32 @@ internal sealed partial class SpriteLandscape
             if(!free || span<=SpriteTile.Rise || side!=0 &&
                 (flight==null || flight.Value.Low!=bottom.Z || (x*16<flight.Value.X)!=(side<0)))continue;
 
+            // At a clipped map edge the neighbouring crest can start
+            // one row later. Count four courses up from the shared toe.
+            // Leave any overrun above that crest on the plateau, meeting
+            // a taller clipped neighbour only along its exposed port.
+            if(side==0 && y-head==4 && At(x,head+1).Asset!.Row==1 &&
+                At(x,head+2).Asset!.Row==1 && At(x,head+3).Asset!.Row==2 &&
+                (RepeatedNeighbour(-1) || RepeatedNeighbour(1)))
+            {
+                var capPiece=SpriteTile.ClippedCrest(Excess(-1),Excess(1));
+                grid[head*Width+x]=new(crest,bottom.Level){Seat=bottom.Seat,FittedFace=capPiece};
+                var start=At(x,head+1).Asset!;
+                grid[(head+1)*Width+x]=new(start,bottom.Level){Seat=bottom.Seat,
+                    FittedFace=start.Band(SpriteTile.Rise,start.Top,null,0,0,0)};
+                continue;
+            }
+            bool RepeatedNeighbour(int dx)=>At(x+dx,y).Asset?.Toe==true &&
+                At(x+dx,y).Z==bottom.Z && (At(x+dx,head+1).Asset?.Row==0 ||
+                At(x+dx,head).Infill>0);
+            float Excess(int dx)
+            {
+                var neighbour=At(x+dx,head);
+                if(neighbour.Infill<=0 || neighbour.Asset?.Front!=true)return 0;
+                var cell=neighbour.Cell(dx<0?15:0,0);
+                return Math.Clamp((dx<0?cell.B:cell.A)+neighbour.Mount-bottom.Z-SpriteTile.Rise,0,16);
+            }
+
             if(side!=0 && head>0 && At(x,head-1).Asset is {Kind:ReliefKind.Cap} cap &&
                 cap.Key.Id==(side<0?444:441))head--;
             // Preserve the outer sockets of each course. Only repeated

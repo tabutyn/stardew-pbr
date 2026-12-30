@@ -1459,6 +1459,12 @@ internal static class SpriteWorldChecks
                 }),
                     $"the clipped cliff at {x} stacks every repeated middle stone on the next socket");
             }
+            check(land.At(21,0).Cell(8,8).A+land.At(21,0).Mount==2*rise &&
+                Enumerable.Range(0,5).All(y=>
+                    SpriteLandscape.HorizontalGap(land.At(20,y),land.At(21,y))<.001f) &&
+                Enumerable.Range(0,4).All(y=>
+                    SpriteLandscape.VerticalGap(land.At(21,y),land.At(21,y+1))<.001f),
+                "a cropped double middle row meets the neighbouring high field without a notch");
             var timber=flights.Single(s=>s.X==144 && s.Top==0);
             foreach(int x in new[]{8,11})
             {
