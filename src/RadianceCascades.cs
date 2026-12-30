@@ -24,7 +24,7 @@ internal static class RadianceCascades
     // GLSL 1.20 + EXT_gpu_shader4 and 1.50 share this path. RGB is incoming
     // radiance, alpha is remaining transmittance (including a black hit).
     internal const string Fragment=@"
-uniform sampler2D chartGeometry, exitance, frontDepth, parent;
+uniform sampler2D chartGeometry, exitance, frontDepth, parent, reflection, parentDirection;
 uniform vec4 layoutInfo; // grid width, height, z scale, depth half range
 uniform vec4 patchInfo;  // global corner, scratch width and height
 uniform vec4 layerInfo;  // pitch, directions, probes/axis, parent probes/axis
@@ -35,13 +35,34 @@ vec4 plane(vec2 c) {
 vec4 intervalAt(vec2 c,float binIndex,float side) {
     return SAMPLE(parent,(vec2(binIndex*side,0.)+c+.5)/patchInfo.zw);
 }
+vec4 directionAt(vec2 c,float binIndex,float side) {
+    return SAMPLE(parentDirection,(vec2(binIndex*side,0.)+c+.5)/patchInfo.zw);
+}
+float powerOf(vec3 c){return dot(c,vec3(.2126,.7152,.0722));}
+// Evaluate the sender toward this receiver rather than toward the camera.
+// Bound the power-cosine lobe to the angular resolution of the probes.
+vec3 returned(vec2 c,vec3 ray,float d2,float weight,inout vec4 moment) {
+    if(weight<=0.)return vec3(0.);
+    vec2 uv=(c+.5)/layoutInfo.xy;
+    vec4 lobe=SAMPLE(reflection,uv);
+    vec3 dir=ray*inversesqrt(max(.001,d2));
+    float gloss=min(1.,length(lobe.xyz));
+    float alignment=clamp(dot(-dir,lobe.xyz)/max(.0001,gloss),0.,1.);
+    float exponent=1.+15.*gloss*gloss;
+    float distribution=(1.+.5*exponent)*pow(alignment,exponent);
+    float response=mix(1.,distribution,gloss*mix(.04,1.,lobe.w));
+    vec3 rgb=SAMPLE(exitance,uv).rgb*(weight*response);
+    moment+=vec4(dir,1.)*powerOf(rgb);
+    return rgb;
+}
 vec3 physical(vec2 d,float dz) {
     return vec3(4.*d.x,4.*d.y+dz,layoutInfo.z*dz);
 }
 // At a change of tangent plane the surfaces exchange diffuse energy.
 // Stop at the first face even when its pigment or incident light is black.
 // A same-plane run is transparent and can continue into the next interval.
-vec4 march(vec2 cell,vec4 receiver,vec2 direction) {
+vec4 march(vec2 cell,vec4 receiver,vec2 direction,out vec4 moment) {
+    moment=vec4(0.);
     // The parent probe may sit half a pitch nearer an obstacle. Check
     // the shared boundary as well, so interpolation cannot skip a thin
     // blocker between two levels. Only the interval itself adds light.
@@ -66,15 +87,13 @@ vec4 march(vec2 cell,vec4 receiver,vec2 direction) {
         if(z>max(receiver.w,hit.w)+1.0)return vec4(0.);
         bool edge=dot(hit.xyz,receiver.xyz)<.84;
         if(edge || above>1.5 || abs(hit.w-receiver.w)>2. && toward<0.) {
-            vec3 incident=SAMPLE(exitance,(c+.5)/layoutInfo.xy).rgb;
             float transfer=max(above,0.)*max(toward,0.)/max(.01,d2);
-            vec3 light=incident*transfer/(1.+d2/950.);
+            vec3 light=vec3(0.);
             // Conversely a wall ray first reaches the strip of floor
             // directly at its foot. Integrate the remaining downward
             // elevations along this azimuth. Stop at a step, obstacle or
             // change of plane, including dark geometry between samples.
             if(receiver.z<.4 && hit.z>.9 && ray.z<0. && direction.y>0.) {
-                light=vec3(0.);
                 float height=-ray.z;
                 for(int j=0;j<=12;j++) {
                     if(i+float(j)>23.)break;
@@ -91,9 +110,10 @@ vec4 march(vec2 cell,vec4 receiver,vec2 direction) {
                     float dd=max(1.,dot(v,v));
                     float exchange=max(0.,dot(receiver.xyz,v))*max(0.,dot(floorFace.xyz,-v))/dd;
                     float width=min(1.,4.*height/dd);
-                    light+=SAMPLE(exitance,(q+.5)/layoutInfo.xy).rgb*exchange*width/(1.+dd/2000.);
+                    light+=returned(q,v,dd,exchange*width/(1.+dd/2000.),moment);
                 }
             }
+            else light=returned(c,ray,d2,transfer/(1.+d2/950.),moment);
             // A horizontal ray sees the foot of a wall first. Integrate
             // the rest of that same face in elevation, without crossing
             // a silhouette, gap or bend into a different surface. One
@@ -109,7 +129,7 @@ vec4 march(vec2 cell,vec4 receiver,vec2 direction) {
                     float geometry=max(dot(v,receiver.xyz),0.)*max(dot(-v,strip.xyz),0.)/max(.01,dd);
                     // Width of this strip in elevation shrinks with range.
                     float width=min(1.,4.*layoutInfo.z*inversesqrt(max(1.,dd)));
-                    light+=SAMPLE(exitance,(higher+.5)/layoutInfo.xy).rgb*geometry*width/(1.+dd/2000.);
+                    light+=returned(higher,v,dd,geometry*width/(1.+dd/2000.),moment);
                 }
             }
             return vec4(light,0.);
@@ -120,7 +140,8 @@ vec4 march(vec2 cell,vec4 receiver,vec2 direction) {
 // A bin subtends exactly the union of its two children in the next,
 // angularly finer, cascade. Interpolate only between compatible surfaces.
 // A disocclusion has no known continuation, never borrow across a wall.
-vec4 extend(vec2 local,vec4 receiver,float binIndex) {
+vec4 extend(vec2 local,vec4 receiver,float binIndex,out vec4 moment) {
+    moment=vec4(0.);
     float side=layerInfo.w;
     vec2 uv=local*.5,base=floor(uv),f=fract(uv);
     vec4 sum=vec4(0.);
@@ -139,7 +160,9 @@ vec4 extend(vec2 local,vec4 receiver,float binIndex) {
         vec4 l=intervalAt(sampleCell,binIndex*2.,side);
         vec4 r=intervalAt(sampleCell,binIndex*2.+1.,side);
         sum+=(l+r)*(.5*w);norm+=w;
+        moment+=(directionAt(sampleCell,binIndex*2.,side)+directionAt(sampleCell,binIndex*2.+1.,side))*(.5*w);
     }
+    moment/=max(.00001,norm);
     return norm>0.?sum/norm:vec4(0.,0.,0.,1.);
 }
 // Sub-probe creases are absent from the triangle horizon. Approximate
@@ -170,40 +193,52 @@ void main() {
     if(rangeInfo.z>0.) {
         vec2 local=pixel-patchInfo.xy;
         vec3 total=vec3(0.);
-        for(int j=0;j<8;j++)total+=intervalAt(local,float(j),layerInfo.z).rgb;
+        vec4 moment=vec4(0.);
+        for(int j=0;j<8;j++) {
+            total+=intervalAt(local,float(j),layerInfo.z).rgb;
+            moment+=directionAt(local,float(j),layerInfo.z);
+        }
         // Each bin covers an eighth of the horizon. Preserve low energy
         // color bleed and roll off concentrated highlights without clipping hue.
         vec3 irradiance=total*(3.4/8.)+reliefBounce(pixel);
         float peak=max(irradiance.x,max(irradiance.y,irradiance.z));
         // Lift the weak, broad return while bounding even the hottest
         // torch cluster below half the intensity of a white receiver.
-        MULT=vec4(irradiance/(.36+2.12*peak),1.);
+        float response=1./(.36+2.12*peak);
+        MULT=vec4(irradiance*response,1.);
+        // Relief is diffuse. Filter premultiplied moments with the same
+        // response and history weights as RGB before normalizing.
+        ADD=vec4(moment.xyz*(3.4/8.),powerOf(irradiance))*response;
         return;
     }
     float binIndex=floor(pixel.x/layerInfo.z);
     vec2 local=vec2(pixel.x-binIndex*layerInfo.z,pixel.y);
     vec2 cell=patchInfo.xy+local*layerInfo.x;
-    if(any(greaterThanEqual(cell,layoutInfo.xy))){MULT=vec4(0.,0.,0.,1.);return;}
+    if(any(greaterThanEqual(cell,layoutInfo.xy))){MULT=vec4(0.,0.,0.,1.);ADD=vec4(0.);return;}
     float angle=6.2831853*(binIndex+.5)/layerInfo.y;
     vec4 receiver=plane(cell);
-    vec4 nearPart=march(cell,receiver,vec2(cos(angle),sin(angle)));
+    vec4 moment;
+    vec4 nearPart=march(cell,receiver,vec2(cos(angle),sin(angle)),moment);
     if(nearPart.a>0. && layerInfo.w>0.) {
-        vec4 farPart=extend(local,receiver,binIndex);
+        vec4 farther;
+        vec4 farPart=extend(local,receiver,binIndex,farther);
+        moment+=nearPart.a*farther;
         nearPart=vec4(nearPart.rgb+nearPart.a*farPart.rgb,nearPart.a*farPart.a);
     }
-    MULT=nearPart;
+    MULT=nearPart;ADD=moment;
 }";
 }
 
 internal sealed unsafe partial class ShadowDevice
 {
     readonly Image intervalsA=new(),intervalsB=new(),resolved=new();
+    readonly Image directionsA=new(),directionsB=new(),resolvedDirection=new();
     readonly LayerCache frontChart=new();
     readonly HashSet<(int X,int Y)> dirtyDirect=new();
     uint intervalProgram;
     int layerParams,patchParams,rangeParams,gridParams;
     internal int RadiancePasses {get;private set;}
-    internal long CascadeBytes=>8L*(intervalsA.W*intervalsA.H+intervalsB.W*intervalsB.H+resolved.W*resolved.H)
+    internal long CascadeBytes=>16L*(intervalsA.W*intervalsA.H+intervalsB.W*intervalsB.H+resolved.W*resolved.H)
         +4L*frontChart.Depth.W*frontChart.Depth.H;
     const float HalfDepth=2048f;
     bool frontValid;
@@ -215,6 +250,8 @@ internal sealed unsafe partial class ShadowDevice
         number(Location(intervalProgram,"exitance"),11);
         number(Location(intervalProgram,"frontDepth"),12);
         number(Location(intervalProgram,"parent"),10);
+        number(Location(intervalProgram,"reflection"),14);
+        number(Location(intervalProgram,"parentDirection"),15);
         layerParams=Location(intervalProgram,"layerInfo");
         patchParams=Location(intervalProgram,"patchInfo");
         rangeParams=Location(intervalProgram,"rangeInfo");
@@ -227,6 +264,9 @@ internal sealed unsafe partial class ShadowDevice
         Allocate(intervalsA,RadianceCascades.Width,PatchSize,false);
         Allocate(intervalsB,RadianceCascades.Width,PatchSize,false);
         Allocate(resolved,geometry.W,geometry.H,false);
+        Allocate(directionsA,intervalsA.W,intervalsA.H,false);
+        Allocate(directionsB,intervalsB.W,intervalsB.H,false);
+        Allocate(resolvedDirection,geometry.W,geometry.H,false);
         int w=geometry.W*4,h=geometry.H*4;
         // Native art camera. Larger Z wins at (X,Y-Z). Use a regular depth
         // attachment so even sub-probe-width triangles occlude a march.
@@ -258,28 +298,34 @@ internal sealed unsafe partial class ShadowDevice
         {
             if(!dirtyDirect.Remove((i,j)))continue;
             int u=i*PatchSize,v=j*PatchSize;
-            DrawProbe(u,v,Math.Min(PatchSize,geometry.W-u),Math.Min(PatchSize,geometry.H-v),0,spread,outgoing);
+            DrawProbe(u,v,Math.Min(PatchSize,geometry.W-u),Math.Min(PatchSize,geometry.H-v),0,spread,outgoing,scattered);
         }
         bindTexture(Texture,outgoing.Id);
         use(intervalProgram);
         four(gridParams,geometry.W,geometry.H,data.Scale.ZScale,HalfDepth);
         four(patchParams,x,y,intervalsA.W,intervalsA.H);
-        Unit(10);
+        Unit(14);bindTexture(Texture,scattered.Id);
         Image input=intervalsA,output=intervalsB;
+        Image inDir=directionsA,outDir=directionsB;
         for(int l=RadianceCascades.Levels-1;l>=0;l--)
         {
             int side=RadianceCascades.Side(l),rays=RadianceCascades.Rays(l);
             four(layerParams,RadianceCascades.Pitch(l),rays,side,l+1<RadianceCascades.Levels?RadianceCascades.Side(l+1):0);
             triple(rangeParams,RadianceCascades.Start(l),RadianceCascades.End(l),0);
-            bindTexture(Texture,input.Id);
-            DrawProbe(0,0,side*rays,side,-1,output);
+            Unit(10);bindTexture(Texture,input.Id);
+            Unit(15);bindTexture(Texture,inDir.Id);
+            DrawProbe(0,0,side*rays,side,-1,output,outDir);
             (input,output)=(output,input);
+            (inDir,outDir)=(outDir,inDir);
             RadiancePasses++;
         }
-        bindTexture(Texture,input.Id);
+        Unit(10);bindTexture(Texture,input.Id);
+        Unit(15);bindTexture(Texture,inDir.Id);
         triple(rangeParams,0,0,1);
-        DrawProbe(x,y,w,h,-1,resolved);
-        bindTexture(Texture,albedo.Id);
+        DrawProbe(x,y,w,h,-1,resolved,resolvedDirection);
+        Unit(10);bindTexture(Texture,albedo.Id);
+        Unit(14);bindTexture(Texture,resolvedDirection.Id);
+        Unit(15);bindTexture(Texture,finishes.Id);
         use(probeProgram);
     }
 }

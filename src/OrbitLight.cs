@@ -318,9 +318,11 @@ internal sealed class OrbitLight
             target.CaptureFixture(animated?light with {Color=light.Color*pulse}:light);
         }
     }
-    internal void Begin(GpuFrame target,int width,int height,Vector3 eye)
+    internal void Begin(GpuFrame target,int width,int height,Vector3 eye,Cutout[]? visible=null)
     {
-        target.Begin(scene,moving,width,height,lamp,sky,sky.Ambient,eye,true,shadows:options.Shadows);
+        // Actor ownership and support indices belong to the poses rasterized
+        // this frame, even if the lighting setup predates the last pose.
+        target.Begin(scene,visible??moving,width,height,lamp,sky,sky.Ambient,eye,true,shadows:options.Shadows);
         Emitters(target,power);
     }
     internal float Metal=>options.Metal;

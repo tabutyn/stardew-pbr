@@ -274,10 +274,19 @@ void main() {
     vec3 cursorDiffuse=diffuse,cursorSpec=extra;
     vec3 spill=vec3(0.),bounce=vec3(0.);
     float baked=0.;
-    if(chart.z>0. && !actor && ink.w<0.) {
-        gatherLight(point,face.xyz,spill,bounce,baked);
+    vec4 moment=vec4(0.);
+    if(chart.z==3. || (chart.z>0. && ink.w<0. && !actor)) {
+        // Moving silhouettes can project over distant surfaces. Keep their
+        // own world XY and use their physical support for the chart lookup.
+        vec3 samplePoint=actor?vec3(point.xy,glow.w):point;
+        vec3 plane=actor?vec3(0.,0.,1.):face.xyz;
+        gatherLight(samplePoint,plane,spill,bounce,baked,moment);
+        if(chart.z==3.) {
+            if(actor)bounce*=1./(1.+max(0.,point.z-glow.w)*params.x*.035);
+            bounce=receiveLight(bounce,moment,plane,n,clamp(normal.w,0.,1.),clamp(face.w,0.,1.));
+        }
         // Exact direct shading on steep, metallic or disoccluded faces.
-        if(face.z<.98 || normal.w>.05 || dot(n,face.xyz)<.97) {
+        if(actor || ink.w>=0. || face.z<.98 || normal.w>.05 || dot(n,face.xyz)<.97) {
             spill=vec3(0.);baked=0.;
         }
     }
@@ -319,6 +328,9 @@ void main() {
             if(!actor)extra+=color.rgb*128.0*specular(n,l,normal.w,face.w,nl)*energy;
         }
     }
+    // Display-only gain. Do not change the sending cells, source maps,
+    // direct term, or cascade history, including when the slider is zero.
+    bounce*=float(indirectPercent)*.01;
     if(inspectLight==3) {
         // Raw static source cells, before interval tracing and temporal
         // blending. Keep probe resolution and show missing coverage as black.

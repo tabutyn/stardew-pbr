@@ -24,6 +24,14 @@ internal static unsafe class CompositeChecks
             System.Text.Json.JsonSerializer.Deserialize<RenderSettings>("{}") is {Occlusion:100,Samples:16} &&
             System.Text.Json.JsonSerializer.Deserialize<RenderSettings>("""{"SoftShadows":false}""") is {Samples:1},
             "3D settings retain the weight and migrate older saves");
+        var gain=set.AdjustIndirect(603);
+        check(set.IndirectPercent==100 && gain.IndirectPercent==600 &&
+            gain.AdjustIndirect(-1).IndirectPercent==0 && gain.AdjustIndirect(2000).IndirectPercent==1200 &&
+            gain.Set(RenderFeature.Geometry,false).AdjustIndirect(0).IndirectPercent==600,
+            "indirect review gain snaps to quarters between 0x and 12x and locks in 2D");
+        check(System.Text.Json.JsonSerializer.Deserialize<RenderSettings>(
+            System.Text.Json.JsonSerializer.Serialize(gain))==set,
+            "diagnostic gain never leaks into persisted settings");
         var center=new Vector3(3,5,7);
         var points=Enumerable.Range(0,set.Samples).Select(i=>set.Point(center,i)).ToArray();
         check(points.Distinct().Count()==16 && points.All(p=>MathF.Abs((p-center).Length()-1)<.00001f && p.Z==center.Z) &&

@@ -4,6 +4,8 @@ using static StardewPBR.Surface;
 
 namespace StardewPBR;
 
+internal sealed record FinishSwatch(int[] Pixels,Material Finish);
+
 internal sealed record Frame(int Width, int Height, byte[] Rgb, int[] Owner,
     Sprite[] Sprites, Vector2[] Torches,Cutout[]? Trees=null,TileInfo[]? Tiles=null,MapWindow Area=default,
     bool FarmCliffs=false,uint[]? Underlay=null)
@@ -18,6 +20,7 @@ internal sealed record Frame(int Width, int Height, byte[] Rgb, int[] Owner,
     internal TerrainSpriteMap? TerrainSprites {get;init;}
     internal bool TerrainReview {get;init;}
     internal bool Indoors {get;init;}
+    internal FinishSwatch? Swatch {get;init;}
     internal bool SeparateFarmCliffs=>FarmCliffs && TerrainSprites?.UsesAssets!=true;
     internal bool PlumbBanks=>FarmCliffs || ReviewChannel;
     public Reconstruction Reconstruction { get; init; }
@@ -74,6 +77,8 @@ internal sealed class Cutout
         color[(Y-y-1)*Width+x-X+Width/2]=rgba;
     }
     public uint Pixel(int x,int y)=>color!=null && Covers(x,y)?color[(Y-y-1)*Width+x-X+Width/2]:0;
+    internal Material SurfaceFinish(uint ink,bool metal)=>MachinePaint.Matte(Prop?.Design??Design.None)
+        ?new Material(0,.97f):Scene.ReviewMaterial(Prop?.Kind??Kind.Farmer,ink,metal);
     public int Top {get;private set;}
     internal int Left=>X-Width/2;
     internal ReadOnlySpan<byte> Silhouette=>alpha.AsSpan(0,Width*Top);
@@ -693,8 +698,7 @@ internal sealed class Scene
         uint ink=actor.Pixel(x,y);
         if(ReviewLayers.IsMaterial(mode))
         {
-            var material=MachinePaint.Matte(actor.Prop?.Design??Design.None)?new Material(0,.97f):
-                ReviewMaterial(actor.Prop?.Kind??Kind.Farmer,ink,actor.Prop?.MetalAt(x-actor.Left,actor.Y-y)==true);
+            var material=actor.SurfaceFinish(ink,actor.Prop?.MetalAt(x-actor.Left,actor.Y-y)==true);
             return ReviewLayers.MaterialColor(material,mode);
         }
         var face=actor.LocalNormal(x,y);
@@ -942,6 +946,8 @@ internal sealed class Scene
         Fences.Apply(this);
         groundDetail=!frame.Indoors && (frame.Underlay!=null || frame.Tiles!=null);
         if(groundDetail)GroundRelief.Apply(this,luma);
+        if(frame.Swatch is { } swatch)
+            foreach(int index in swatch.Pixels)Materials[index]=swatch.Finish;
         for(int i=0;i<count;i++)
             if(CliffFace(i)){HasCliffFaces=true;break;}
         if(Terrain?.HasWater==true)Water=new Reflections(this);

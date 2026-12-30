@@ -76,6 +76,18 @@ internal sealed record RenderSettings
         return $"{(hour+11)%12+1}:{minutes%60:00} {(hour<12?"AM":"PM")}";
     }
 
+    // A display gain for the single bounce. Never feed this into a light
+    // or cache, or persist a diagnostic exaggeration in the save.
+    internal const int MaxIndirect=1200,IndirectStep=25;
+    internal int IndirectPercent {get;init;}=100;
+    internal string IndirectLabel=>$"{IndirectPercent/100f:0.##}x";
+    internal RenderSettings AdjustIndirect(int value)
+    {
+        value=Math.Clamp(value,0,MaxIndirect);
+        value=(value+IndirectStep/2)/IndirectStep*IndirectStep;
+        return !Geometry3D || IndirectPercent==value?this:this with {IndirectPercent=value};
+    }
+
     internal const int MaxOcclusion=600,OcclusionStep=25;
     readonly int occlusion=100;
     public int AmbientOcclusionPercent

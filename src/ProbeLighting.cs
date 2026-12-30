@@ -8,6 +8,7 @@ internal enum LightInspection { Combined, Direct, Bounce, Send }
 internal sealed unsafe partial class ShadowDevice
 {
     readonly Image geometry=new(),albedo=new(),spread=new(),outgoing=new(),nearBounce=new(),farBounce=new();
+    readonly Image finishes=new(),scattered=new(),nearDirection=new();
     uint probeProgram;
     readonly Dictionary<string,int> probeUniforms=new();
     int P(string name)
@@ -21,7 +22,7 @@ internal sealed unsafe partial class ShadowDevice
     internal int QueuedProbes=>dirtyProbes.Count;
     internal long OldestProbe=>dirtyProbes.Count==0?0:frame-dirtyProbes.Values.Min(job=>job.Since);
     internal int ProbePasses {get;private set;}
-    internal long ProbeBytes=>(long)geometry.W*geometry.H*56+(long)farBounce.W*farBounce.H*8+CascadeBytes;
+    internal long ProbeBytes=>(long)geometry.W*geometry.H*88+(long)farBounce.W*farBounce.H*8+CascadeBytes;
     internal double ProbeSubmitMs {get;private set;}
     const int PatchSize=RadianceCascades.Block;
     long lastSubmission;
@@ -39,22 +40,25 @@ internal sealed unsafe partial class ShadowDevice
     {
         probeProgram=Link(GpuShader.Vertex,output+GpuShader.Probe);
         use(probeProgram);
+        number(P("finishMap"),15);number(P("mergedDirection"),14);
         number(P("sunDepth"),1);number(P("cursorDepth"),3);
         number(P("fixtures"),5);number(P("lightTable"),7);
         number(P("terrain"),9);number(P("paint"),10);number(P("outgoing"),11);
     }
-    void DrawProbe(int x,int y,int w,int h,int phase,Image first,Image? second=null)
+    void DrawProbe(int x,int y,int w,int h,int phase,Image first,Image? second=null,Image? third=null)
     {
         attach(Framebuffer,Color,Texture,first.Id,0);
         attach(Framebuffer,Color+1,Texture,second?.Id??0,0);
-        uint* buffers=stackalloc uint[2]{Color,Color+1};
-        ((delegate* unmanaged<int,uint*,void>)gl.Get("DrawBuffers"))(second==null?1:2,buffers);
+        if(third!=null)attach(Framebuffer,Color+2,Texture,third.Id,0);
+        uint* buffers=stackalloc uint[3]{Color,Color+1,Color+2};
+        ((delegate* unmanaged<int,uint*,void>)gl.Get("DrawBuffers"))(third!=null?3:second==null?1:2,buffers);
         Complete();
         if(phase>=0)number(P("stage"),phase);
         viewport(x,y,w,h);
         ((delegate* unmanaged<uint,int,int,void>)gl.Get("DrawArrays"))(4,0,3);
         attach(Framebuffer,Color,Texture,0,0);
         attach(Framebuffer,Color+1,Texture,0,0);
+        if(third!=null)attach(Framebuffer,Color+2,Texture,0,0);
     }
 
     // Approximate the spread of relief normals over the 4x4 source texels.
@@ -92,8 +96,9 @@ internal sealed unsafe partial class ShadowDevice
         }
         Unit(9);
         Clear(spread,w,h);Clear(outgoing,w,h);
+        Clear(nearDirection,w,h);Clear(scattered,w,h);
         Clear(nearBounce,w,h);Clear(farBounce,(w+1)/2,(h+1)/2);
-        var buffer=System.Buffers.ArrayPool<Vector4>.Shared.Rent(w*h*2);
+        var buffer=System.Buffers.ArrayPool<Vector4>.Shared.Rent(w*h*3);
         try
         {
             for(int y=0;y<h;y++)for(int x=0;x<w;x++)
@@ -107,6 +112,12 @@ internal sealed unsafe partial class ShadowDevice
                 // fractional alpha carries the local spread to the GPU.
                 float relief=Grids==ProbeMode.Cascades?Relief(scene,x*4,y*4,scene.SurfaceNormal[i]):0;
                 buffer[w*h+y*w+x]=new(tint,owner+relief);
+                // The fourth RGBA32F component holds two exact 8-bit material
+                // values. Geometric normals remain separate for visibility.
+                var m=scene.Materials[i];
+                float packed=MathF.Round(Math.Clamp(m.Metal,0,1)*255)+256*MathF.Round(Math.Clamp(m.Rough,0,1)*255);
+                var normal=scene.Normal[i]!=default?scene.Normal[i]:scene.SurfaceNormal[i];
+                buffer[2*w*h+y*w+x]=new(scene.Frame.Reconstruction.Normal(normal),packed);
             }
             fixed(Vector4* samples=buffer)
             {
@@ -115,6 +126,8 @@ internal sealed unsafe partial class ShadowDevice
                 upload(Texture,0,0,0,w,h,RGBA,Float,samples);
                 Allocate(albedo,w,h,false);
                 upload(Texture,0,0,0,w,h,RGBA,Float,samples+w*h);
+                Allocate(finishes,w,h,false);
+                upload(Texture,0,0,0,w,h,RGBA,Float,samples+2*w*h);
             }
         }
         finally{System.Buffers.ArrayPool<Vector4>.Shared.Return(buffer);}
@@ -254,6 +267,8 @@ internal sealed unsafe partial class ShadowDevice
         four(P("localGrid"),columns,rows,side,data.Sky.OutdoorExposure);
         Unit(9);bindTexture(Texture,geometry.Id);
         Unit(10);bindTexture(Texture,albedo.Id);
+        Unit(15);bindTexture(Texture,finishes.Id);
+        Unit(14);bindTexture(Texture,resolvedDirection.Id);
         var focus=ArtCamera.Project(data.Focus)/(PatchSize*4);
         // A fixed work unit plus a host submission deadline. Keep the
         // original enqueue time across edits so the outskirts make progress.
@@ -302,7 +317,7 @@ internal sealed unsafe partial class ShadowDevice
                 ((delegate* unmanaged<float,float,float,float,void>)gl.Get("BlendColor"))(0,0,0,.35f+.15f*phase);
                 ((delegate* unmanaged<uint,uint,void>)gl.Get("BlendFunc"))(0x8003,0x8004);
             }
-            DrawProbe(x,y,w,h,Grids==ProbeMode.Cascades?4:Grids==ProbeMode.Single?3:1,nearBounce);
+            DrawProbe(x,y,w,h,Grids==ProbeMode.Cascades?4:Grids==ProbeMode.Single?3:1,nearBounce,Grids==ProbeMode.Cascades?nearDirection:null);
             if(Grids==ProbeMode.TwoGrid)DrawProbe(x/2,y/2,(w+1)/2,(h+1)/2,2,farBounce);
             if(phase<3)((delegate* unmanaged<uint,void>)gl.Get("Disable"))(0x0BE2);
             ProbePasses++;
@@ -339,6 +354,6 @@ internal sealed unsafe partial class ShadowDevice
         triple(U("chart"),geometry.W,geometry.H,active?(int)Grids:0);
         number(U("inspectLight"),(int)Inspect);
         void Sample(int unit,Image map){Unit(unit);bindTexture(Texture,active?map.Id:field.Id);}
-        Sample(9,geometry);Sample(10,spread);Sample(11,nearBounce);Sample(12,farBounce);Sample(14,outgoing);
+        Sample(9,geometry);Sample(10,spread);Sample(11,nearBounce);Sample(12,farBounce);Sample(14,outgoing);Sample(15,nearDirection);
     }
 }
