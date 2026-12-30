@@ -28,6 +28,7 @@ internal static class RegionalFormChecks
             SpriteTile.ReliefDepth(447,16,8)==0,
             "hanging grass and two exposed stones cast inside the 447 rock sockets");
         check(RiverFall.RockStack(446,492,517,180) && RiverFall.RockStack(468,393,418,185) &&
+            RiverFall.RockStack(446,492,517,185) && RiverFall.RockStack(446,493,518,180) &&
             !RiverFall.RockStack(468,393,418,180) && !RiverFall.RockStack(446,492,518,180),
             "only matching waterfall strips own the wet-backed flanks");
         var porch=Build(Design.MapCarpenter,160,192);

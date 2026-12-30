@@ -51,15 +51,18 @@ static class Replay
                             art!=null && u+16<=art.Width && v+16<=art.Height?Pixel:null);
                     }
                 }
-                var g=b.Finish().Landscape??throw new InvalidDataException(name+" missing landscape");
+                var built=b.Finish();
+                var g=built.Landscape??throw new InvalidDataException(name+" missing landscape");
                 int samples=0,structures=0;
                 int piers=0;
                 for(int y=0;y+3<h;y++)
                 for(int x=0;x<w;x++)
                 {
                     var face=g.At(x,y);
-                    if(!face.Joined || face.Asset?.Key.Id is not (446 or 468) ||
-                        g.At(x,y+3).Asset?.Key is not {Family:"outdoorsTileSheet2",Id:498})continue;
+                    if(face.Asset?.Key.Id is not (295 or 446 or 468) ||
+                        built.Tile(x,y,"Front","Waterfalls") is not (180 or 185) ||
+                        g.At(x,y+3).Asset?.Key is not {Family:"outdoorsTileSheet2",Id:497 or 498})continue;
+                    if(!face.Joined)throw new InvalidDataException($"{name} {season} missing pier {x},{y}");
                     piers++;
                     for(int u=0;u<16;u++)
                     for(int j=0;j<3;j++)
@@ -72,7 +75,7 @@ static class Replay
                             throw new InvalidDataException($"{name} {season} cascade {x},{y} row {j} column {u}");
                     }
                 }
-                if(layout==TerrainLayout.Forest && piers<2)
+                if(layout==TerrainLayout.Forest && piers<5)
                     throw new InvalidDataException($"{name} {season} missing paired waterfall supports");
                 var details=new List<string>();
                 foreach(var (x,y) in cells)

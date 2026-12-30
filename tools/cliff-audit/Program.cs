@@ -108,7 +108,23 @@ foreach(var tour in CliffVisit.Stops.GroupBy(v=>v.Page))
             if(map.GetLayer("Back").Tiles[stop.X,stop.Y]==null || map.GetLayer("Buildings").Tiles[stop.X,stop.Y]!=null ||
                copy.Water[stop.X,stop.Y] || stop.X<border || stop.X>=copy.Water.GetLength(0)-border)
                 failures.Add(stop.Label+" entrance");
-            if(!copy.Stations.Keys.Any(k=>Math.Abs(k.X-stop.X)<=13 && Math.Abs(k.Y-stop.Y)<=10))
+            // A shared water-tour stop may be a pond with no cliff
+            // sprites. Require an actual shoreline within the viewport.
+            bool Shore()
+            {
+                int w=copy.Water.GetLength(0),h=copy.Water.GetLength(1);
+                for(int y=Math.Max(1,stop.Y-10);y<Math.Min(h-1,stop.Y+11);y++)
+                for(int x=Math.Max(1,stop.X-13);x<Math.Min(w-1,stop.X+14);x++)
+                {
+                    if(!copy.Water[x,y])continue;
+                    int wet=(copy.Water[x-1,y]?1:0)+(copy.Water[x+1,y]?1:0)+
+                        (copy.Water[x,y-1]?1:0)+(copy.Water[x,y+1]?1:0);
+                    if(wet is 2 or 3)return true;
+                }
+                return false;
+            }
+            if(!copy.Stations.Keys.Any(k=>Math.Abs(k.X-stop.X)<=13 && Math.Abs(k.Y-stop.Y)<=10) &&
+                !(CliffVisit.WaterStops.Contains(stop) && Shore()))
                 failures.Add(stop.Label+" empty");
         }
         foreach(var ((x,y),ids) in copy.Stations)

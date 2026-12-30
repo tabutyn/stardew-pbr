@@ -28,10 +28,12 @@ internal sealed class RiverFall
         return right-x+3;
     }
 
-    // These two wet-backed rock stacks frame a wide curtain. The
+    // These wet-backed rock stacks frame a wide curtain. The
     // waterfall sheet uses a stride of 36 between successive courses.
     internal static bool RockStack(int crest,int middle,int low,int firstFlow)=>
-        (crest,middle,low,firstFlow) is (446,492,517,180) or (468,393,418,185);
+        (crest,middle,low,firstFlow) is (446 or 468,492,517,180 or 185) or
+            (446 or 468,493,518,180 or 185) or (468,393,418,185) or
+            (295,493,518,180) or (295,320,481,180);
 
     internal static Course Cascade(int columns)=>new(columns*16,112,24,80-SpriteTile.Rise,80,FrameCount,Interval);
 

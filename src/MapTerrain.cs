@@ -235,12 +235,21 @@ internal static class MapTerrain
         }
         bool WetStack(int x,int y)
         {
-            if(FirstFrame(Cell(front,x,y)) is not {TileSheet:{SheetWidth:36} sheet} flow ||
-               !ShoreCatalog.Family(sheet.ImageSource).Equals("Waterfalls",StringComparison.OrdinalIgnoreCase))return false;
-            int row=(flow.TileIndex-180)/36;
-            if(row is <0 or >2)return false;
+            // The lower landing can use a second stone sheet and the
+            // middle cascade frame can sit behind a foreground shrub.
+            int row=FirstStone(x,y) switch {
+                295 or 446 or 468=>0,320 or 393 or 492 or 493=>1,517 or 518=>2,
+                -1 when Cell(buildings,x,y) is {TileIndex:481,TileSheet:{SheetWidth:16} alt} &&
+                    ShoreCatalog.Family(alt.ImageSource)=="outdoorsTileSheet2"=>2,
+                _=>-1
+            };
             int top=y-row;
-            return RiverFall.RockStack(FirstStone(x,top),FirstStone(x,top+1),FirstStone(x,top+2),flow.TileIndex-row*36);
+            if(row<0 || FirstFrame(Cell(front,x,top)) is not {TileSheet:{SheetWidth:36} sheet} flow ||
+               !ShoreCatalog.Family(sheet.ImageSource).Equals("Waterfalls",StringComparison.OrdinalIgnoreCase))return false;
+            int low=FirstStone(x,top+2);
+            if(low<0 && Cell(buildings,x,top+2) is {TileIndex:481,TileSheet:{SheetWidth:16} other} &&
+                ShoreCatalog.Family(other.ImageSource)=="outdoorsTileSheet2")low=481;
+            return RiverFall.RockStack(FirstStone(x,top),FirstStone(x,top+1),low,flow.TileIndex);
         }
         bool islandCavern=islandNorth && IslandCavern.Native(IslandSand,
             (x,y)=>IslandEastTile(buildings,x,y),(x,y)=>IslandEastTile(always,x,y));
@@ -376,12 +385,10 @@ internal static class MapTerrain
             bool calderaLava=caldera && CalderaFloor(floor) && !AuthoredSurface(floor) && !AuthoredSurface(top);
             bool townDeck=townTerrace && material==null && !AuthoredSurface(floor) && !AuthoredSurface(top) &&
                 TownDetails.BridgeDeckTile(x,y,TownFloor,TownWall,TownFront);
-            // The animated Forest waterfall is painted over the
+            // A native animated waterfall is painted over the
             // solid upper courses. Its wet Back tiles must not cut a
             // channel through those rock sprites.
-            bool fallFace=forest && sprites?.Layout==TerrainLayout.Forest &&
-                (WetStack(x,y) || (FirstStone(x,y)==295 || FirstStone(x,y)==320 && FirstStone(x,y-1)==295) &&
-                Cell(front,x,FirstStone(x,y)==295?y:y-1) is { } flow && flow.TileSheet.ImageSource.Contains("Waterfalls",StringComparison.OrdinalIgnoreCase)) &&
+            bool fallFace=sprites?.UsesAssets==true && WetStack(x,y) &&
                 !AuthoredSurface(floor) && !AuthoredSurface(top);
             bool water=beachPier || townDeck || sewerChannel ||
                 !coveredRanchFoot && !abutment && !fallFace && !molten && !calderaLava && location.isWaterTile(x,y) ||

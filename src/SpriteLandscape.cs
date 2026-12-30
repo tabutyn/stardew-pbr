@@ -371,7 +371,7 @@ internal sealed partial class SpriteLandscape
         JoinGradedSides();
         FitContacts(map,owners);
         JoinCourses(stacks);
-        if(seaBelowField)FitCascadeFlanks(map);
+        FitCascadeFlanks(map);
         conflicts=MeasureContacts(map,owners);
         // A side flush with the initial field can be exposed by a
         // connecting shelf. Re-seat its two rails on the final vertices.

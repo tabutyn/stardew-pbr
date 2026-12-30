@@ -21,10 +21,12 @@ internal sealed partial class SpriteLandscape
         for(int x=0;x<Width;x++)
         {
             int i=y*Width+x;
-            if(grid[i].Asset?.Key.Id is not (446 or 468) ||
-               !RiverFall.RockStack(map.Wall(x,y),map.Wall(x,y+1),map.Wall(x,y+2),
-                   map.Tile(x,y,"Front","Waterfalls")) ||
-               grid[i+3*Width].Asset?.Key is not {Family:"outdoorsTileSheet2",Id:498})continue;
+            if(grid[i].Asset?.Key.Id is not (295 or 446 or 468))continue;
+            int low=map.Wall(x,y+2);
+            if(low<0 && map.Tile(x,y+2,"Buildings","outdoorsTileSheet2")==481)low=481;
+            if(!RiverFall.RockStack(map.Wall(x,y),map.Wall(x,y+1),low,map.Tile(x,y,"Front","Waterfalls")) ||
+               grid[i+3*Width].Asset?.Key is not {Family:"outdoorsTileSheet2",Id:497 or 498} ||
+               grid[i+Width].Asset==null || grid[i+2*Width].Asset==null)continue;
             var foot=grid[i+3*Width];
             float bottom=foot.Cell(8,0).A;
             for(int row=0;row<3;row++)
