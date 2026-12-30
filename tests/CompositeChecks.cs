@@ -92,6 +92,7 @@ internal static unsafe class CompositeChecks
                 Source=new(160,50,24),Ambient=new(.15f),Landscape=new[]{new ModelInstance(mesh,new(154,70,0))}};
             for(int y=0;y<h;y++)for(int x=0;x<w;x++)
                 frame.Data[y*w+x]=new(new(x+.5f,y+.5f,0,1),new(Vector3.UnitZ,0),new(Vector3.UnitZ,1),new(Vector3.One,-1),default,default);
+            frame.Data[0]=frame.Data[0] with {Glow=new Vector4(0,0,0,Receiver.BedInk(new(40,100,180)))};
             frame.Settings=new(){SoftShadows=false};
             gpu.Composite(frame,dest);
             var hard=Read(dest.Color);
@@ -100,6 +101,9 @@ internal static unsafe class CompositeChecks
             gpu.Composite(frame,dest);
             var soft=Read(dest.Color);
             var glow=Read(dest.Emit);
+            check(Math.Abs((int)(glow[0]&255)-6)<=1 && Math.Abs((int)(glow[0]>>8&255)-15)<=1 &&
+                Math.Abs((int)(glow[0]>>16&255)-27)<=1,
+                "packed underwater red, green and blue channels receive the same diffuse light in the GPU compositor");
             check((soft[90*w+160]>>24)>200 && Enumerable.Range(140,17).Any(x=>
                 (soft[90*w+x]>>24)>(hard[90*w+x]>>24)+5 && (soft[90*w+x]>>24)<205),
                 "partly occluded hexadecagon produces a penumbra beside the dark core");

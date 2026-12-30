@@ -243,7 +243,9 @@ internal sealed partial class Survey
             strip.endRow=rh*(i+1)/bands;
             strip.Raster(actors,signs);
         });
-        ThroughWater();
+        var eye=new Vector3(sin*forward,cos*forward,up);
+        var fish=WaterMode==WaterView.Hidden || fragmentNormal==null?null:light?.Underwater(eye);
+        ThroughWater(fish);
         if(fragmentNormal==null || light==null)
         {
             DrawGlazing();
@@ -251,8 +253,6 @@ internal sealed partial class Survey
         }
         // Lighting runs only once per opaque pixel after depth testing. Discarded
         // faces and buried terrain cost no shadow rays.
-        var eye=new Vector3(sin*forward,cos*forward,up);
-        var fish=WaterMode==WaterView.Hidden?null:light.Underwater(eye);
         // Composite through visible water only. The depth buffer continues
         // to describe the surface that catches the lamp and its ripples.
         bool Below(int id,Vector3 p,Vector3 face,out (Vector3 Color,Vector3 Transmission) sample)
@@ -268,7 +268,8 @@ internal sealed partial class Survey
             if(Abs(rest.Z-scene.Height[i])>.001f || !scene.Water!.Receiver(i))return false;
             var bend=Rings.Active && scene.Water.Clearance(i)>2?
                 Reflections.Refraction(new(face.X,face.Y)):default;
-            sample=fish.Through(i,w,bend);
+            var below=fish.Through(i,w,bend);
+            sample=(below.Color,new Vector3(below.Open));
             return true;
         }
         if(GpuComposite.Active)
@@ -316,7 +317,7 @@ internal sealed partial class Survey
                         new(calibration.Normal(face),rough),new(rgb,sign?id:-1),new(glow,0),default);
                 }
             });
-            if(WaterMode!=WaterView.Hidden && scene.Frame.World.ReviewBasin!=null && scene.Water!=null)ReflectChannel(actors,light);
+            if(WaterMode!=WaterView.Hidden && scene.Water is {Levels.Length:1,Bed.Patches.Count:>0})ReflectChannel(actors,light);
             return;
         }
         Parallel.For(0,rh,lightWorkers,y=>
@@ -343,17 +344,17 @@ internal sealed partial class Survey
                 pixels[i]=Pack(Vector3.Min(new Vector3(255),lit));
             }
         });
-        if(WaterMode!=WaterView.Hidden && scene.Frame.World.ReviewBasin!=null && scene.Water!=null)ReflectChannel(actors,light);
+        if(WaterMode!=WaterView.Hidden && scene.Water is {Levels.Length:1,Bed.Patches.Count:>0})ReflectChannel(actors,light);
         DrawGlazing();
     }
 
-    // Reflect the inspection camera across the yard's water plane. Use
+    // Reflect the inspection camera across a single water plane. Use
     // independent depth so the reflection can never win a cursor pick.
     // The main pass is already shaded, so its lighting scratch is free.
     void ReflectChannel(Cutout[]? actors,OrbitLight light)
     {
-        const int level=ReviewRiver.WaterLevel;
         var water=scene.Water!;
+        int level=water.Levels[0];
         int first=rh,last=0;
         var z=System.Buffers.ArrayPool<float>.Shared.Rent(rw*rh);
         var ink=System.Buffers.ArrayPool<uint>.Shared.Rent(rw*rh);
@@ -393,8 +394,8 @@ internal sealed partial class Survey
                     if(float.IsPositiveInfinity(z[j]))continue;
                     int i=(rh-y-1)*rw+x;
                     var point=Unproject(x,rh-1-y,depth[i]);
-                    // Keep the planar image continuous through a passing
-                    // wave. Its surface normal and transmitted fish still move.
+                    // First resolve the unbroken planar image, then offset
+                    // the filtered result along the wake in mirror space.
                     var hit=mirror.SurfaceAt(x,y);
                     Vector3 color=light.Horizon;
                     float mix=.21f;
@@ -419,7 +420,15 @@ internal sealed partial class Survey
                     int i=(rh-y-1)*rw+x;
                     var point=Unproject(x,rh-1-y,depth[i]);
                     int source=(int)Floor(point.X)+(int)Floor(point.Y-level)*w;
-                    var ray=image.At(j);
+                    Vector2 offset=default;
+                    if(Rings.Active && water.Clearance(source)>2)
+                    {
+                        var (_,tilt)=Rings.Surface(scene,new(source%w,source/w+level,level));
+                        var bend=Reflections.Refraction(tilt)*Math.Clamp((water.Clearance(source)-2)/4f,0,1);
+                        var shift=Reflections.ReflectionShift(bend);
+                        offset=new(scale*(cos*shift.X-sin*shift.Y),-vertical*up*(sin*shift.X+cos*shift.Y));
+                    }
+                    var ray=image.At(j,offset);
                     float strength=WaterMode==WaterView.Transparent?.15f:1;
                     var reflected=ray.Color*new Vector3(.76f,.90f,1)*strength;
                     var transmission=Vector3.Lerp(Vector3.One,water.Tint(source),strength)*(1-ray.Mix*strength);
@@ -1720,7 +1729,7 @@ internal sealed partial class Survey
         }
         if(unpainted && artAngle)return;
         float height=(a.Z+b.Z+c.Z+d.Z)*.25f;
-        if(up<0 && height==ReviewRiver.WaterLevel && owner==-1)return;
+        if(up<0 && owner==-1 && scene.Water is {Levels.Length:1} water && height==water.Levels[0])return;
         if(Rings.Active && channel is DisplayMode.Lit or DisplayMode.Mesh && !normals && !underDeck &&
             owner==-1 && a.Z==b.Z && b.Z==c.Z && c.Z==d.Z && normal.Z>.9999f &&
             scene.Water!=null && scene.Water.Levels.Contains((int)a.Z) && a.Z==(int)a.Z)

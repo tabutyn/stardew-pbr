@@ -50,20 +50,23 @@ internal readonly record struct MirrorRay(Vector4 Light,Vector3 Sun,float Spread
 internal sealed class ReflectionImage
 {
     MirrorRay[] pixels=Array.Empty<MirrorRay>();
-    int stride,offset,rows;
+    int stride,offset,rows,pad,columns;
 
-    internal void Begin(int width,int firstRow,int endRow)
+    internal void Begin(int width,int firstRow,int endRow,int margin=0)
     {
-        stride=width;
-        rows=endRow-firstRow;
-        offset=(2-firstRow)*stride;
+        pad=margin;columns=width;
+        stride=width+2*pad;
+        rows=endRow-firstRow+2*pad;
+        offset=(2-firstRow+pad)*stride+pad;
         int size=(rows+4)*stride;
         // Leave headroom when the waterline scrolls by one row per frame.
         if(pixels.Length<size)pixels=new MirrorRay[Math.Max(size,pixels.Length+pixels.Length/4)];
         else Array.Clear(pixels,0,size);
     }
 
-    internal void Set(int index,MirrorRay ray)=>pixels[index+offset]=ray;
+    int Address(int index)=>index+offset+(pad==0?0:index/columns*(2*pad));
+    internal void Set(int index,MirrorRay ray)=>pixels[Address(index)]=ray;
+    internal void SetBorder(int x,int y,MirrorRay ray)=>pixels[y*stride+x+offset]=ray;
 
     internal void BlurRows()
     {
@@ -83,9 +86,32 @@ internal sealed class ReflectionImage
         }
     }
 
-    internal MirrorRay At(int index)
+    // The mirror remains a continuous, stationary image until the last
+    // lookup. A moving crest bends both the reflected light and its mask.
+    // Never interpolate a silhouette with a dry shore or a previous row.
+    internal MirrorRay At(int index,Vector2 shift)
     {
-        int i=index+offset;
+        int address=Address(index);
+        var center=Filtered(address);
+        if(shift==default)return center;
+        int x=address%stride,y=address/stride;
+        int dx=(int)MathF.Floor(shift.X),dy=(int)MathF.Floor(shift.Y);
+        float u=shift.X-dx,v=shift.Y-dy;
+        MirrorRay Read(int a,int b)
+        {
+            if((uint)(x+a)>=stride || (uint)(y+b-2)>=rows)return center;
+            int j=address+a+b*stride;
+            return pixels[j].Mix>0?Filtered(j):center;
+        }
+        static MirrorRay Blend(MirrorRay a,MirrorRay b,float t)=>new(
+            Vector4.Lerp(a.Light,b.Light,t),Vector3.Lerp(a.Sun,b.Sun,t),a.Spread,a.Farmer);
+        return Blend(Blend(Read(dx,dy),Read(dx+1,dy),u),
+            Blend(Read(dx,dy+1),Read(dx+1,dy+1),u),v);
+    }
+
+    internal MirrorRay At(int index)=>Filtered(Address(index));
+    MirrorRay Filtered(int i)
+    {
         ref readonly var center=ref pixels[i];
         return center.Spread==0?center:center.Filter(pixels[i-stride],pixels[i+stride],
             pixels[i-2*stride],pixels[i+2*stride]);

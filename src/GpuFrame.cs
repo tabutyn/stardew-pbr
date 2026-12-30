@@ -9,6 +9,10 @@ internal readonly record struct Receiver(Vector4 Position,Vector4 Normal,Vector4
     Vector4 Tint,Vector4 Glow,Vector4 SkyReflection)
 {
     internal const int Texels=6;
+    // The RGBA32F receiver has one spare scalar in Glow. All 24-bit
+    // integers round-trip exactly and cost no additional texture reads.
+    internal static float BedInk(Vector3 rgb)=>
+        MathF.Round(rgb.X)+256*MathF.Round(rgb.Y)+65536*MathF.Round(rgb.Z);
     internal static Receiver Background(Vector3 rgb)=>new(default,default,default,default,new(rgb,0),default);
 }
 internal readonly record struct Emitter(Vector3 Point,Vector3 Color,float Reach,int Exclude=int.MinValue,int Sign=-1,bool ReplacedLive=false)
@@ -211,12 +215,12 @@ internal sealed partial class Lighting
             {
                 float z=map.Height[i];
                 var m=map.Materials[i];
-                Vector3 tint=Vector3.One,glow=haze,reflectedSun=default;
+                Vector3 tint=Vector3.One,glow=haze,reflectedSun=default,bed=default;
                 if(wet)
                 {
                     ref readonly var surface=ref water[sample].Surface;
                     var image=ReflectionAt(j,surface,window.Fishing);
-                    surface.Apply(image,0,ref tint,ref glow,submerged,i);
+                    bed=surface.Apply(image,0,ref tint,ref glow,submerged,i);
                     reflectedSun=image.Sun*new Vector3(.76f,.90f,1)*surface.Coverage;
                 }
                 if(rgb)
@@ -236,7 +240,7 @@ internal sealed partial class Lighting
                 deferred.Store(slot,new(new(x+.5f,y+.5f+z,z,map.CliffFace(i)?2:1),
                     new(shading,m.Metal*options.Metal),
                     new(calibration.Normal(map.SurfaceNormal[i]),m.Rough+options.Roughness),
-                    new(tint,sign?id:-1),new(glow,0),new(reflectedSun,0)));
+                    new(tint,sign?id:-1),new(glow,Receiver.BedInk(bed)),new(reflectedSun,0)));
             }
             if(wet)sample++;
             if(owner>=0)continue;

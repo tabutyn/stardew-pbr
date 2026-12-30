@@ -45,6 +45,28 @@ static class LakeBedChecks
             "pond soil follows the water footprint and levels out below a flat water plane");
         check(Z(104,56)<Z(111,56) && Z(104,56)<Z(104,48) && Z(104,56)>Z(88,72),
             "the floor grades radially around a projecting corner");
+        var start=new Vector3(47,56,-12);
+        check(bed.Trace(start,new(2,0,1),-8,out var bank) && bank.Z is >-24 and <-12 &&
+            Math.Abs(start.X-bank.X-2*(start.Z-bank.Z))<.0001f &&
+            bed.Trace(new(bank.X,bank.Y,-8),Vector3.UnitZ,-8,out var above) &&
+            Vector3.Distance(bank,above)<.0001f && bed.Trace(start,new(-2,0,1),-8,out var flat) && flat.Z==-24,
+            "a slanting shadow meets the first sloped triangle or the level floor according to light direction");
+        check(!bed.Trace(new(10,30,-8),-Vector3.UnitX+Vector3.UnitZ,-8,out _) &&
+            !bed.Trace(start,Vector3.UnitX,-8,out _) && !bed.Trace(start,Vector3.UnitZ,-6,out _),
+            "bed rays cannot start on dry ground, run horizontally or jump between surface levels");
+        var projected=Survey.NativeBottom(scene,bed);
+        int rays=0,missed=0;
+        for(int i=0;i<n;i++)
+        {
+            if(!scene.Water.Receiver(i))continue;
+            rays++;
+            if(!bed.Trace(new(i%w+.5f,i/w+.5f-8,-8),new(0,1,1),-8,out var point) ||
+                Math.Abs((projected[i]>>24)-255*Survey.BedVisibility(-8-point.Z))>.51f)missed++;
+        }
+        check(rays>8000 && missed==0 && Survey.BedVisibility(1)>.8f &&
+            Survey.BedVisibility(5)>Survey.BedVisibility(10) && Survey.BedVisibility(10)>Survey.BedVisibility(16) &&
+            Survey.BedVisibility(16)>.30f && Survey.BedVisibility(20)<Survey.BedVisibility(16),
+            $"water transmits textured shallows and fades to depth on the same triangles as all {rays} viewing rays ({missed} misses)");
         var narrow=Pool(east:3);
         check(narrow.Water!.Bed.Height(64*w+31) is >-17 and <-14 &&
             narrow.Water.Bed.Height(64*w+32) is >-17 and <-14,"opposing banks meet before a narrow channel reaches lake depth");

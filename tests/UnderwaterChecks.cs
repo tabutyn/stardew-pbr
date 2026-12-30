@@ -31,9 +31,9 @@ static class UnderwaterChecks
             new[]{new Sprite(Kind.Water,0,0,w,h),new Sprite(Kind.Wood,0,0,16,h)},Array.Empty<Vector2>(),
             Tiles:tiles,Area:new(0,0,w,h)){Reconstruction=Reconstruction.Game});
         var water=scene.Water!;
-        var school=FishHabitat.Populate(scene,false,(_,_,_)=>mesh);
-        check(school.Length>0 && school.SequenceEqual(FishHabitat.Populate(scene,false,(_,_,_)=>mesh)) &&
-            FishHabitat.Populate(scene,true,(_,_,_)=>null).Length==0,
+        var school=FishHabitat.Populate(scene,(_,_,_)=>mesh);
+        check(school.Length>0 && school.SequenceEqual(FishHabitat.Populate(scene,(_,_,_)=>mesh)) &&
+            FishHabitat.Populate(scene,(_,_,_)=>null).Length==0,
             "fish use deterministic open lanes and cannot invent a species for an empty pool");
         var swimmer=new Swimmer(mesh,new(80,54),-8,-22,0);
         var posed=new Vector3[mesh.Points.Length];
@@ -85,7 +85,7 @@ static class UnderwaterChecks
         for(int i=0;i<w*h;i++)
             if(i/w<30 || i/w>=78)channelOwners[i]=1;
         var channel=new Scene(scene.Frame with {Owner=channelOwners});
-        var lanes=FishHabitat.Populate(channel,false,(_,_,_)=>mesh);
+        var lanes=FishHabitat.Populate(channel,(_,_,_)=>mesh);
         bool fits=lanes.Length>0;
         foreach(var fish in lanes)
         {
@@ -97,6 +97,35 @@ static class UnderwaterChecks
             }
         }
         check(fits,"swimming lanes leave space for the entire fish between the review channel banks");
+        // Wood can cover a continuous bed. For this case make the upper
+        // two tile rows genuinely dry so the ground slopes up to the lip.
+        var slopeTiles=tiles.Select((tile,i)=>i<2*(w/16)?new TileInfo(false):tile).ToArray();
+        var slope=new Scene(scene.Frame with {Owner=channelOwners,Tiles=slopeTiles});
+        var shoal=swimmer with {Home=new(80,38),Phase=MathF.PI/2,Bottom=-24};
+        var fit=new Vector3[posed.Length];
+        bool clearBed=true,risen=false;
+        for(int step=0;step<48;step++)
+        {
+            shoal.Pose(step*.4f,posed);
+            shoal.FitPose(step*.4f,slope.Water!.Bed,fit);
+            risen|=fit[0].Z>posed[0].Z+2;
+            for(int k=0;k<fit.Length;k++)
+            {
+                var p=fit[k];
+                clearBed&=p.Z<shoal.Water && slope.Water.Bed.Trace(new(p.X,p.Y,shoal.Water),
+                    Vector3.UnitZ,shoal.Water,out var floor) && p.Z>floor.Z &&
+                    Vector2.Distance(ArtCamera.Project(p),ArtCamera.Project(posed[k]))<.0001f;
+            }
+        }
+        check(clearBed && risen,"turns and dives lift the whole mesh over a sloping riverbed without moving its painted fins");
+        var tight=(int[])owners.Clone();
+        for(int i=0;i<w*h;i++)if(i/w<46 || i/w>=87)tight[i]=1;
+        var river=new Scene(scene.Frame with {Owner=tight});
+        var narrow=FishHabitat.Populate(river,(_,_,_)=>mesh);
+        check(narrow.Length>0 && narrow.All(f=>f.Bottom==river.Water!.Bed.Height(
+            (int)f.Home.X+(int)(f.Home.Y-f.Water)*w)) &&
+            narrow.All(f=>narrow.Count(g=>Vector2.Distance(f.Home,g.Home)<28)==1),
+            "a narrow river between candidate rows supplies real floor levels and separated swimming lanes");
         water.Fish=new[]{swimmer};
         layer.Render(scene,null,view,0,dark,left,true);
         var body=Samples(true);var shade=Samples(false);
@@ -149,6 +178,18 @@ static class UnderwaterChecks
         wave.Apply(default,0,ref gain,ref glow,layer,body[0]);
         check(layer.Read(body[0],out var pixel) && glow==pixel.Color && gain==pixel.Transmission,
             "displaced reflections preserve the fish texel directly under the receiver");
+        int shadowPixel=shade.Except(body).First();
+        var bedSample=wave with {Substrate=0x907495c2u,Width=w};
+        Vector3 BedLight(FishLayer? fish,out Vector3 surface)
+        {
+            surface=Vector3.One;
+            var sky=Vector3.Zero;
+            return bedSample.Apply(default,0,ref surface,ref sky,fish,shadowPixel);
+        }
+        var shaded=BedLight(layer,out var sea);
+        var clearBedInk=BedLight(null,out var openSea);
+        check(sea==openSea && shaded.X>0 && shaded.X<clearBedInk.X*.95f,
+            "an isolated fish shadow attenuates sediment without darkening the surface or its reflection");
         var actorReflection=MirrorRay.From(new(140,115,170),Vector3.One,.62f,16);
         var clearGain=Vector3.One;
         var clearGlow=Vector3.Zero;
