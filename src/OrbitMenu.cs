@@ -22,6 +22,7 @@ internal sealed partial class OrbitMenu : IClickableMenu,IDisposable
     Cutout[] actors;
     V3 feet;
     bool dirty,ringsVisible,fishVisible;
+    readonly bool spinningVane;
     internal bool Closed {get;private set;}
     Texture2D screen;
     readonly PreviewFade comparison=new();
@@ -73,6 +74,7 @@ internal sealed partial class OrbitMenu : IClickableMenu,IDisposable
         lighting=new OrbitLight(scene,LocalSky.Read(Game1.currentLocation),
             lantern??scene.Pick(view.LampX,view.LampY,actors).Light,actors,RenderSettings.Current.Lighting);
         lightScene=this.scene=scene;this.actors=actors;this.mesh=mesh;this.log=log;this.notes=notes;
+        spinningVane=Array.Exists(scene.Proxies,p=>p.Art.Design==Design.MapCarpenter);
         this.reviewNote=reviewNote;
         this.reviewNotePosition=reviewNotePosition;
         this.reviewApprove=reviewApprove;
@@ -438,7 +440,7 @@ internal sealed partial class OrbitMenu : IClickableMenu,IDisposable
         bool swimming=source.Water is {Fish.Length:>0} && target.Channel is (DisplayMode.Lit or DisplayMode.SurfaceNormals or DisplayMode.Metalness or DisplayMode.Roughness);
         dirty|=swimming!=fishVisible;
         fishVisible=swimming;
-        if((swimming || source.Frame.World.Fall!=null || lighting.Pulsing && target.Channel==DisplayMode.Lit || source.Frame.World.BeachTide &&
+        if((swimming || spinningVane && source==scene || source.Frame.World.Fall!=null || lighting.Pulsing && target.Channel==DisplayMode.Lit || source.Frame.World.BeachTide &&
             target.Channel is DisplayMode.Lit or DisplayMode.Mesh) && seconds-lastPulse>=.05)
         {
             lastPulse=seconds;

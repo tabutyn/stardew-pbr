@@ -174,7 +174,7 @@ internal sealed partial class SpriteLandscape
                     if(owners[pixel]>=0 || !last && !layer.Solid(pixel))continue;
                     owners[pixel]=parts.Count;
                     int u=pixel%16,v=pixel/16;
-                    if(placement.FlightEnd)
+                    if(placement.FittedFace!=null)
                     {
                         var c=placement.Cell(u,v);
                         float dz=placement.Mount-seat-(layer.Tile.Barrier?placement.Infill:0);
@@ -204,6 +204,14 @@ internal sealed partial class SpriteLandscape
                     else if(layer.Tile.Barrier)
                     {
                         var cell=primary?placement.Cell(u,v):layer.Tile.Cell(u,v);
+                        // Where a tread is actually painted under the cap
+                        // the return continues the two-column upper rail.
+                        // An open rock end keeps its full cut-out instead.
+                        if(primary && (rim || againstStep) && layer.Tile.Key is {Family:"outdoorsTileSheet",Id:441 or 444} key)
+                        {
+                            float Rail(int col)=>SpriteTile.Rise*Math.Min(1,(key.Id==441?col:16-col)*.5f);
+                            cell=new(Rail(u),Rail(u+1),Rail(u+1),Rail(u));
+                        }
                         // The apron under a cheek can be a tread even
                         // when a fringe of stone still paints this texel.
                         if(stair is { } side && (rim || primary && againstStep))

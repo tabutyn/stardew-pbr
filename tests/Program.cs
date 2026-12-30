@@ -1,6 +1,11 @@
 using StardewPBR;
 using System.Numerics;
 
+if(args.Length==2 && args[0]=="--stair-survey")
+{
+    SpriteWorldChecks.SurveyStairs(args[1],Check);
+    return;
+}
 if(args.Length==2 && args[0] is "--town-survey" or "--forest-survey" or "--farm-survey" or "--backwoods-survey" or "--mountain-survey")
 {
     SpriteWorldChecks.SurveyMap(args[1],Check,args[0] switch {

@@ -356,7 +356,7 @@ internal sealed partial class Terrain
             {
                 instanced[top/16*columns+left/16]=true;
                 var origin=new Vector3(left,top+offset,offset);
-                Instances.Add(new(asset,placement.Transition??asset.Body,origin){Source=source});
+                Instances.Add(new(asset,placement.FittedFace??placement.Transition??asset.Body,origin){Source=source});
                 if(asset.Turn)
                 {
                     Instances.Add(new(asset,placement.West??asset.West!,origin){Source=source});

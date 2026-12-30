@@ -563,6 +563,8 @@ internal sealed partial class Survey
             }
             owner=id;foundation=level;
             Solid(p,support);
+            if(!artAngle && p.Art.Design==Design.MapCarpenter)
+                RoofVane(Placement(p,level),p.Width/160f);
         }
         if(elevationMap)return;
         foreach(var part in scene.Fences.Parts)
@@ -686,6 +688,30 @@ internal sealed partial class Survey
     {
         if(bake!=null)bake.Face(a,b,c);
         else Triangle(Project(a),Project(b),Project(c),n,height);
+    }
+
+    // The upper atlas frame is animated. Keep the hub on the annex
+    // mast, and rotate only the two paddles in the vertical plane.
+    void RoofVane(Vector3 offset,float scaleX)
+    {
+        var pivot=offset+new Vector3(19*scaleX,-96,86);
+        float a=(float)(AnimationTime*Math.PI);
+        var axis=new Vector3(Cos(a),0,Sin(a));
+        var across=new Vector3(-axis.Z,0,axis.X);
+        void Blade(Vector3 center,Vector3 length,Vector3 width,uint ink)
+        {
+            var p=Project(center-length-width);
+            var q=Project(center+length-width);
+            var r=Project(center+length+width);
+            var s=Project(center-length+width);
+            var n=cos<0?-Vector3.UnitY:Vector3.UnitY;
+            Triangle(p,q,r,n,center.Z,spriteInk:ink);
+            Triangle(r,s,p,n,center.Z,spriteInk:ink);
+        }
+        Blade(pivot-Vector3.UnitZ*3,Vector3.UnitZ*3,Vector3.UnitX,0xff504439u);
+        Blade(pivot,axis*7,across*.6f,0xff655142u);
+        for(int sign=-1;sign<=1;sign+=2)
+            Blade(pivot+axis*(sign*5.6f),axis*1.8f,across*1.6f,0xffad967au);
     }
 
     void Bar(Timber bar)
@@ -1973,7 +1999,7 @@ internal sealed partial class Survey
              scene.Proxies[owner].Art.Design==Design.MapOasis && normal.Y<0);
         bool detailed=normals && sheet==null && !underDeck && spriteInk==0 &&
             scene.HasRelief(owner);
-        bool buildingPaint=(paint || detailed) && !artAngle && owner>=0 && sheet==null &&
+        bool buildingPaint=spriteInk==0 && (paint || detailed) && !artAngle && owner>=0 && sheet==null &&
             OrbitArt.Building(scene.Proxies[owner].Art);
         bool ranch=paint && owner>=0 && RanchArt.Model(scene.Proxies[owner].Art.Design);
         bool treehouse=paint && !artAngle && owner>=0 && scene.Proxies[owner].Art.Design==Design.MapIslandTreehouse &&

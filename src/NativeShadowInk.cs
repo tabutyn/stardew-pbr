@@ -63,6 +63,9 @@ internal static class NativeShadowInk
 
     // A building can contain an animation strip with the very same dark
     // ink as its footprint. Do not erase door frames, glass, water or trim.
+    internal static bool MapRail(int id,uint pixel)=>
+        id is >=383 and <=386 or 411 && pixel==0x59140d14u;
+
     internal static bool Remove(ShadowSheet sheet,int x,int y,uint pixel)
     {
         byte a=(byte)(pixel>>24);

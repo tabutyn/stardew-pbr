@@ -46,7 +46,68 @@ internal sealed partial class SpriteLandscape
                 var rock=p.Asset!;
                 if(rock.Side || rock.Turn || rock.Row<0 || p.Transition!=null || stairReturns.ContainsKey(i) ||
                     y<end-1 && rock.Toe || y*16<flight.Top)break;
-                grid[i]=p with {Transition=rock.FlightEnd(flight,y*16,p.Mount,west),FlightEnd=true};
+                grid[i]=p with {FittedFace=rock.FlightEnd(flight,y*16,p.Mount,west)};
+            }
+        }
+    }
+
+    // Walk from a real foot to a real crest. A repeated run may reset
+    // from the second middle frame to the first, which splits the
+    // elevation solver's otherwise ordered stack. Collect it by continuity
+    // of the front instead. Keep complete ordinary courses instanced.
+    void FitRepeatedFaces()
+    {
+        for(int x=0;x<Width;x++)
+        for(int y=4;y<Height;y++)
+        {
+            if(At(x,y).Asset is not {Toe:true,Side:false} toe)continue;
+            int side=toe.Key.Id switch {544=>-1,541=>1,_=>0};
+            int head=y-1;
+            while(head>=0 && At(x,head).Asset is {Front:true,Row:1 or 2,Side:false})head--;
+            if(head<0 || y-head<=3 || At(x,head).Asset is not {Front:true,Side:false,Row:0} crest)continue;
+            if(side==0 && (head!=0 || crest.Key.Id is not (467 or 468 or 446 or 470) ||
+                toe.Key.Id is not (542 or 543 or 523)))continue;
+            var bottom=At(x,y);
+            Stair? flight=null;
+            float span=0;
+            bool free=true;
+            for(int v=head;v<=y;v++)
+            {
+                var p=At(x,v);
+                if(p.Transition!=null || p.FittedFace!=null || p.Infill!=0 || p.Asset!.Turn ||
+                    stairReturns.ContainsKey(v*Width+x)){free=false;break;}
+                flight??=AdjacentFlight(x,v);
+                span+=p.Asset.Top-p.Asset.Bottom;
+            }
+            if(!free || span<=SpriteTile.Rise || side!=0 &&
+                (flight==null || flight.Value.Low!=bottom.Z || (x*16<flight.Value.X)!=(side<0)))continue;
+
+            if(side!=0 && head>0 && At(x,head-1).Asset is {Kind:ReliefKind.Cap} cap &&
+                cap.Key.Id==(side<0?444:441))head--;
+            // Preserve the outer sockets of each course. Only repeated
+            // middle art shares a span. If the sequence restarts (1,2,1),
+            // the whole repeated interval shares the two original rows.
+            int first=head+(At(x,head).Asset!.Kind==ReliefKind.Cap?2:1);
+            int last=y-1;
+            bool restart=false;
+            for(int v=first+1;v<=last;v++)
+                restart|=At(x,v).Asset!.Row<At(x,v-1).Asset!.Row;
+            for(int v=head;v<=y;v++)
+            {
+                var p=At(x,v);
+                var tile=p.Asset!;
+                float top=tile.Top,low=tile.Bottom;
+                if(v>=first && v<=last)
+                {
+                    int a=v,b=v;
+                    while(a>first && (restart || At(x,a-1).Asset!.Row==tile.Row))a--;
+                    while(b<last && (restart || At(x,b+1).Asset!.Row==tile.Row))b++;
+                    float hi=At(x,a).Asset!.Top,lo=At(x,b).Asset!.Bottom;
+                    float Port(int index)=>hi+(lo-hi)*(index-a)/(b-a+1);
+                    top=Port(v);low=Port(v+1);
+                }
+                grid[v*Width+x]=new(tile,bottom.Level) {Seat=bottom.Seat,
+                    FittedFace=tile.Band(top,low,flight,v*16,bottom.Z,side)};
             }
         }
     }
@@ -224,8 +285,11 @@ internal sealed partial class SpriteLandscape
         var south=grid[i+Width];
         float a=south.Cell(0,0).A+south.Z-z,b=south.Cell(15,0).B+south.Z-z;
         if((b-a)*dx<=0)return false;
-        float low=Math.Min(a,b),high=Math.Max(a,b);
-        grid[i]=grid[i] with {Asset=tile,Transition=SpriteTile.Transition(tile,new(low,low,high,high))};
+        // The outside of the turn is still the continuous approach.
+        // Share every vertex with the adjoining field, including the
+        // uphill side. Only the sprite's actual lip owns a discontinuity.
+        float high=Math.Max(a,b);
+        grid[i]=grid[i] with {Asset=tile,Transition=SpriteTile.RaisedTurn(tile,apron,z,high)};
         approaches.Remove(i);
         return true;
     }

@@ -159,6 +159,7 @@ internal enum Design
     KitchenBack, KitchenSide,
     MapTrailBox,
     MapCarpenterGarage,
+    MapCampTent, MapTrailPost, MapPorchTable,
 }
 
 internal static class Designs

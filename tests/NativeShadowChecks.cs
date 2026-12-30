@@ -9,6 +9,8 @@ internal static class NativeShadowChecks
             index%8*16+5,index/8*32+row,ink);
         var foot=Pixel(0,9,24,105);
         var barn=Pixel(18,0,11,89);
+        check(NativeShadowInk.MapRail(385,0x59140d14u) && !NativeShadowInk.MapRail(385,0xff140d14u) &&
+            !NativeShadowInk.MapRail(360,0x59140d14u),"only the translucent map fence footprint yields to cast shadows");
         var machine=NativeShadowInk.Sheet(@"TileSheets\Craftables",128,1472);
         check(machine==ShadowSheet.Craftables &&
             NativeShadowInk.Sheet("tilesheets/Crops.xnb",256,1024)==ShadowSheet.Crops &&

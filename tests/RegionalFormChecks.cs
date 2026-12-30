@@ -27,6 +27,16 @@ internal static class RegionalFormChecks
         var guild=Build(Design.MapAdventureGuild,112,153);
         check(guild.Hit(13,149,out _,out _) && guild.Hit(95,149,out _,out _) &&
               !guild.Hit(57,151,out _,out _),"guild posts follow the two short bases around the entry");
+        var tent=Build(Design.MapCampTent,48,96);
+        var post=Build(Design.MapTrailPost,16,32);
+        var planter=Build(Design.MapPorchTable,16,48);
+        check(tent.Faces.Any(f=>f.Normal.X>.6f && f.Normal.Z>.3f) &&
+            tent.Faces.Any(f=>f.Normal.X<-.6f && f.Normal.Z>.3f) &&
+            tent.Hit(24,77,out float opening,out _) && tent.Hit(10,77,out float flap,out _) &&
+            opening+6<flap,"the camp has two pitched panels and a recessed opening between its flaps");
+        check(post.Hit(7,29,out _,out _) && !post.Hit(2,29,out _,out _) &&
+            planter.Hit(2,45,out _,out _) && !planter.Hit(8,45,out _,out _),
+            "the trail sign and flower table have individual supports with open gaps");
         var spa=Build(Design.MapSpa,252,181);
         check(spa.Hit(126,15,out var ridge,out var top) && ridge>60 && top.Z>.7f &&
               !spa.Hit(0,6,out _,out _) && spa.Hit(222,170,out _,out _),

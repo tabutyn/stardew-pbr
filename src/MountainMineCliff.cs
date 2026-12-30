@@ -28,11 +28,14 @@ internal sealed class MountainMineCliff
         for(int x=Left;x<=Right;x++)
         {
             int col=x-Left;
-            float toe=92+.5f*Math.Clamp(x-974,0,96);
+            // Match the adjoining four-row stone course. The stream
+            // interrupts the art, but has the same mounting sockets.
+            float toe=ArchTop+56+.5f*Math.Clamp(x-61*16,0,6*16);
             for(int y=Bottom;y>=0;y--)
             {
-                float z=Shelf*Unit((toe-y)/(Shelf+6));
-                float detail=relief.Depth(col,y)*Unit(Math.Min(z,Shelf-z)/5);
+                float z=SpriteTile.ProfileHeight(toe-y)*Shelf/54f;
+                float border=Unit(Math.Min(Math.Abs(x-ArchLeft),Math.Abs(x-ArchRight))/5f);
+                float detail=relief.Depth(col,y)*Unit(Math.Min(z,Shelf-z)/5)*border;
                 int i=y*Stride+col;
                 float fitted=Math.Clamp(z+detail,0,Shelf);
                 heights[i]=y==Bottom?fitted:Math.Min(fitted,heights[i+Stride]+1);

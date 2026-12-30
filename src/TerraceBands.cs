@@ -262,6 +262,19 @@ internal sealed partial class SpriteTile
 
     // A flexible return keeps the sprite's cross section and stencil.
     // Only its two boundary elevations vary. Faces never enter this path.
+    internal static Piece RaisedTurn(SpriteTile edge,Terrain.BankCell[] apron,float seat,float high)
+    {
+        var cells=new Terrain.BankCell[256];
+        for(int i=0;i<cells.Length;i++)
+        {
+            var a=apron[i];
+            cells[i]=edge.Cell(i%16,i/16).A==0
+                ?new(a.A-seat,a.B-seat,a.C-seat,a.D-seat)
+                :new(high,high,high,high);
+        }
+        return Bake(cells,0,16,0,16,true);
+    }
+
     internal static Piece Transition(SpriteTile? edge,Rails rails)=>FitRails(edge,
         v=>rails.LowNorth+(rails.LowSouth-rails.LowNorth)*(v/16f),
         v=>rails.HighNorth+(rails.HighSouth-rails.HighNorth)*(v/16f));
