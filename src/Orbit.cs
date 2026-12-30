@@ -1248,6 +1248,34 @@ internal sealed partial class Survey
     // Side walls are edge-on in gameplay. Join the surface boundaries
     // that separate when the inspector camera turns. At a bridge only
     // the river bed participates in these joins, never the raised boards.
+    // A projected row spans both sides of the rear plane. Split it
+    // at the wall and at the hidden floor, leaving open air above that
+    // floor. A diagonal connection here projects a fin past the corner.
+    void CornerSide(Vector3 a,Vector3 b,Vector3 c,Vector3 d,int row,Vector2 foot)
+    {
+        bool west=a.Z>c.Z;
+        if(!west){(a,c)=(c,a);(b,d)=(d,b);}
+        Vector3 n=west?Vector3.UnitX:-Vector3.UnitX;
+        (Vector3 top,Vector3 bottom) Clip(int r,Vector3 high,Vector3 low)
+        {
+            float z=Math.Min(high.Z,Math.Max(low.Z,foot.X-r));
+            float lower=Math.Min(z,Math.Max(low.Z,foot.Y));
+            return (new(high.X,r+z,z),new(high.X,r+lower,lower));
+        }
+        var p=Clip(row,a,c);
+        var q=Clip(row+1,b,d);
+        // The two strips meet precisely at the foot, even if its
+        // projected row falls between consecutive integer samples.
+        if(row+1>foot.X-foot.Y && b.Y>=foot.X && d.Z<=foot.Y)
+        {
+            var corner=new Vector3(a.X,foot.X,foot.Y);
+            q=(corner,corner);
+            Quad(corner,d,b,b,n,unpainted:true,rockSide:true);
+        }
+        if(a!=p.top || b!=q.top)Quad(a,p.top,q.top,b,n,unpainted:true,rockSide:true);
+        if(c!=p.bottom || d!=q.bottom)Quad(p.bottom,c,d,q.bottom,n,unpainted:true,rockSide:true);
+    }
+
     void JoinGround(Scene scene,Terrain land,MapWindow area,bool plumbBanks,bool reviewChannel,bool continuousBasin,int portalEdge)
     {
         // Use the same fractional rim as the diagonal strips above.
@@ -1340,7 +1368,9 @@ internal sealed partial class Survey
                     }
                     // Two diagonal strips already share a vertical line.
                     // Different row cuts on that line have no side area.
-                    if(!(a.Y==b.Y && a.Y==c.Y && a.Y==d.Y) && (a!=c || b!=d))
+                    if(land.Landscape!=null && land.RearCorner(i,out var foot))
+                        CornerSide(a,b,c,d,y,foot);
+                    else if(!(a.Y==b.Y && a.Y==c.Y && a.Y==d.Y) && (a!=c || b!=d))
                         Quad(a,c,d,b,other>z?Vector3.UnitX:-Vector3.UnitX,
                             unpainted:caves && (land.CaveCourse(i) || land.CaveCourse(i-1)));
                 }
@@ -1395,7 +1425,8 @@ internal sealed partial class Survey
                     (current.NativeStair!=null || current.NativeGrade is {Shape:not WalkLevels.GradeShape.FullTile}) ||
                 land.IsRamp(i-w) &&
                     (above.NativeStair!=null || above.NativeGrade is {Shape:not WalkLevels.GradeShape.FullTile});
-            if(land.FarmBack(i) || land.CrossGrade(i) || land.CrossGrade(i-w) || land.GradedCourse(i) || land.GradedCourse(i-w))
+            if(land.FarmBack(i) || land.CrossGrade(i) || land.CrossGrade(i-w) || land.GradedCourse(i) || land.GradedCourse(i-w) ||
+                land.Landscape!=null && z>land.Bed(i-w) && land.StairShoulderBack(i))
             {
                 var (_,b)=Edge(i-w,x,y-1,-.5f);
                 var (_,c)=Edge(i-w,x+1,y-1,.5f);
@@ -1436,7 +1467,8 @@ internal sealed partial class Survey
                 bool hiddenVineTurn=land.VineFace(i) || land.VineFace(i-w);
                 // The original camera sees only the painted rear lip.
                 // Its underside and the new vertical wall exist in orbit.
-                bool rearRock=land.FarmBack(i) && !scene.Frame.NativeFarmCourses;
+                bool rearRock=land.FarmBack(i) && !scene.Frame.NativeFarmCourses ||
+                    land.Landscape!=null && land.StairShoulderBack(i);
                 Quad(b,c,g,f,Vector3.UnitZ,unpainted:hiddenVineTurn || rearRock,paintHiddenGround:rearRock);
                 Quad(f,g,e,d,b.Z+c.Z>d.Z+e.Z?Vector3.UnitY:-Vector3.UnitY,
                     unpainted:hiddenVineTurn || rearRock,rockSide:rearRock);
@@ -1445,8 +1477,10 @@ internal sealed partial class Survey
                 // side wall, where the projected edges meet at a point.
                 if(retainingCut)
                 {
-                    if(x>0 && !land.StairShoulderBack(i-1) && !land.FarmBack(i-1) && b!=f)Quad(b,f,d,d,-Vector3.UnitX);
-                    if(x+1<w && !land.StairShoulderBack(i+1) && !land.FarmBack(i+1) && c!=g)Quad(c,g,e,e,Vector3.UnitX);
+                    if(x>0 && !land.StairShoulderBack(i-1) && !land.FarmBack(i-1) && b!=f && !land.RearCorner(i,out _))
+                        Quad(b,f,d,d,-Vector3.UnitX,unpainted:rearRock,rockSide:rearRock);
+                    if(x+1<w && !land.StairShoulderBack(i+1) && !land.FarmBack(i+1) && c!=g && !land.RearCorner(i+1,out _))
+                        Quad(c,g,e,e,Vector3.UnitX,unpainted:rearRock,rockSide:rearRock);
                 }
                 continue;
             }
