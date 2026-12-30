@@ -40,6 +40,8 @@ Try settings live. **Reset to Default** restores the saved settings. **Save as D
 
 ### Graphics controls
 
+Choose **X → Graphics → Scene → Dynamic lighting audit** in Remastered RGB and close X. Cyan marks pixels owned by live meshes. An orange outline identifies a native draw the observer could not match to a body. It can also be an attachment or a separate effect. Pink marks a mismatch between live coverage and the GPU inputs. Point at a highlighted area for the instance, source rectangle and frame revision. The audit reads the prepared inputs on the CPU and leaves the GPU outputs on the device. A clean count cannot detect art already captured on the ground. Check orange outlines when a silhouette remains.
+
 **Scene** groups geometry, focus, soft shadows, fish and orbit water. **Time of day** lets you preview or sweep the clock. **Lighting** controls occlusion, indirect light, normal maps, shadows and fixtures. **Probes & air** shows Cascades and controls light scattering. Folded headings show the active view, time and lighting settings.
 
 | Control | Default | Effect |

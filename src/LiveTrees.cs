@@ -140,6 +140,7 @@ internal sealed class LiveTrees
         return true;
     }
 
+    internal Cutout? Root(Tree tree)=>plants.GetValueOrDefault(tree)?.Root;
     internal Cutout? Bark(Tree tree)=>plants.TryGetValue(tree,out var plant)?plant.Sprite:null;
 
     bool Mature(Tree tree,Plant plant,Texture2D tex)

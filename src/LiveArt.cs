@@ -44,6 +44,12 @@ internal sealed partial class LiveObjects
     {
         screens.Clear();
         bool structural=Background.AffectedBy(batch);
+        if(leafPixels.Keys.Any(t=>batch.Contains(t.Name)))
+        {
+            leafModels.Clear();
+            leafPixels.Clear();
+            structural=true;
+        }
         bool items=itemArt.AffectedBy(batch) || batch.Contains("Data/Objects");
         bool processors=machineArt.AffectedBy(batch) || batch.Contains("Data/BigCraftables");
         foreach(var texture in atlases.Keys.Where(t=>batch.Contains(t.Name)).ToArray())

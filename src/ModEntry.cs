@@ -35,6 +35,7 @@ public sealed class ModEntry : Mod
             LiveResources.Hook(harmony,Monitor);
             LiveTrees.Log=Monitor;
             LiveCrops.Hook(harmony,Monitor);
+            Capture.HookMotion(harmony,Monitor);
             SurfaceCursor.Hook(harmony);
         }
         catch(Exception e)

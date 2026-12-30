@@ -11,6 +11,8 @@ namespace StardewPBR;
 // uploaded. The actual game renders movement, water, tools and effects.
 internal sealed class LiveLighting
 {
+    internal bool InspectMotion;
+    GpuFrame? inspected;
     readonly IModHelper helper;
     readonly IMonitor log;
     readonly NativeFish fish=new();
@@ -364,6 +366,7 @@ internal sealed class LiveLighting
             }
             catch(Exception error){RefreshFailed(error);}
             drawMode=comparison.Advance(mode,Game1.currentGameTime.TotalGameTime.TotalSeconds);
+            if(objects!=null)objects.InspectMotion=InspectMotion;
             if(Renderer!=null)actors.Begin(objects,drawMode,orbit?.OriginalPreview==true);
         };
         events.Display.RenderedWorld+=Draw;
@@ -494,7 +497,7 @@ internal sealed class LiveLighting
     internal void RefreshStudyMaterial()=>Invalidate(Game1.currentLocation);
     void Invalidate(GameLocation location)
     {
-        if(farm==location && delay<=0)delay=12;
+        if(farm==location && delay<=0)delay=1;
     }
     void Reset()
     {
@@ -510,6 +513,7 @@ internal sealed class LiveLighting
         Strength=0;
         changes?.Dispose();
         changes=null;
+        inspected=null;
         objects=stagedObjects=null;
         invalidated.Clear();
         ShadowTextures.Reload();
@@ -676,7 +680,9 @@ internal sealed class LiveLighting
                 PrepareEntry(waitForOld:Game1.fadeToBlackAlpha<.98f);
                 return;
             }
-            if(scenes.Building || !Retired() || !Context.IsPlayerFree || Game1.fadeToBlack || Game1.player.UsingTool)return;
+            if(scenes.Building || !Retired() || Game1.fadeToBlack)return;
+            // Do not defer a requested structural refresh until the tool is put away.
+            if(Game1.player.UsingTool?delay<=0:!Context.IsPlayerFree)return;
             {
                 bool bare=Renderer.Scene.Frame.TerrainOnly;
                 if(bare && awaitingEditor is { } request && CanStartOrbit)
@@ -882,11 +888,13 @@ internal sealed class LiveLighting
             {
                 var lens=ready.View.Mode==DisplayMode.Lit && shapes.Length>=128?
                     LensWork?.Invoke(renderer.Scene,shapes,renderer.Coverage):null;
+                inspected=null;
                 displayedSettings=RenderSettings.Current;
                 if(ready.Deferred && ready.View.Mode is DisplayMode.Lit or DisplayMode.Occlusion)
                 {
                     var frame=renderer.Receivers(ready,shapes,lens,fruit);
-                    if(!Upload(ready,frame))
+                    if(Upload(ready,frame))inspected=frame;
+                    else
                     {
                         renderer.PrepareSoftware(ready);
                         renderer.ComposeLive(ready,shapes,null,fruit);
@@ -903,6 +911,18 @@ internal sealed class LiveLighting
             {
                 Strength=exposure.Advance(clock)*comparison.Strength;
                 Composite(e.SpriteBatch,last);
+                if(InspectMotion && objects!=null && inspected is { } packet && packet.World==renderer.Scene &&
+                    last==ready.View && ReferenceEquals(ready.Actors,shapes))
+                {
+                    var aim=new Point((Game1.viewport.X+Aim.X)/4-area.X,(Game1.viewport.Y+Aim.Y)/4-area.Y);
+                    string info=objects.Inspect(batch,last,aim,shapes,renderer.Coverage,packet);
+                    string text="Cyan  live    Orange  unmatched draw    Pink  stale receiver\n"+info;
+                    float scale=Math.Min(1,(Game1.viewport.Width-32)/Game1.smallFont.MeasureString(text).X);
+                    var size=Game1.smallFont.MeasureString(text)*scale;
+                    int x=(int)(Game1.viewport.Width-size.X)/2;
+                    batch.Draw(Game1.staminaRect,new Rectangle(x-6,12,(int)size.X+12,(int)size.Y+8),Color.Black*.8f);
+                    batch.DrawString(Game1.smallFont,text,new Vector2(x,16),Color.White,0,Vector2.Zero,scale,SpriteEffects.None,0);
+                }
             }
         }
         catch(Exception ex){Fail(ex);}

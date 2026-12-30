@@ -11,6 +11,17 @@ internal static class NativeShadowChecks
         var barn=Pixel(18,0,11,89);
         check(NativeShadowInk.MapRail(385,0x59140d14u) && !NativeShadowInk.MapRail(385,0xff140d14u) &&
             !NativeShadowInk.MapRail(360,0x59140d14u),"only the translucent map fence footprint yields to cast shadows");
+        foreach(var (season,color) in new[]{("spring",0xff4078c2u),("summer",0xff4078c2u),("fall",0xff3e69bau),("winter",0xffcbb392u)})
+        {
+            var sheet=NativeShadowInk.Sheet($"Maps/{season}_town",512,1152);
+            var rgba=new uint[512*640];
+            int mark=634*512+133;
+            rgba[mark]=rgba[mark+32]=rgba[mark+64]=color;
+            rgba[mark+1]=0xff554f4e;
+            check(NativeShadowInk.Clear(sheet,512,rgba)==2 && rgba[mark]==0 && rgba[mark+32]==0 &&
+                rgba[mark+64]==color && rgba[mark+1]==0xff554f4e,
+                $"{season} removes the two baked swing marks without repainting the frame or adjacent tiles");
+        }
         var machine=NativeShadowInk.Sheet(@"TileSheets\Craftables",128,1472);
         check(machine==ShadowSheet.Craftables &&
             NativeShadowInk.Sheet("tilesheets/Crops.xnb",256,1024)==ShadowSheet.Crops &&

@@ -5,7 +5,7 @@ namespace StardewPBR;
 
 // One per item art variant in a location. Instances share their immutable
 // source pixels, triangle mesh, front hits and overhead shadow columns.
-internal sealed class PropShape
+internal sealed partial class PropShape
 {
     readonly Cutout art;
     readonly Proxy model;
@@ -140,13 +140,16 @@ internal sealed class PropShape
             wood:width==32 && height==32?wood:FieldWoodForm.None,boulder:boulder);
     }
 
-    static PropShape? Fit(Kind kind,int width,int rows,uint[] pixels,bool flip,
+    internal static PropShape? Fit(Kind kind,int width,int rows,uint[] pixels,bool flip,
         SpriteProfiles.CropForm crop=default,FieldWoodForm wood=default,Boulder boulder=Boulder.None,
-        ShrubProfile shrub=default,ForageForm forage=ForageForm.None,WildTreeForm sapling=default,int sway=0)
+        ShrubProfile shrub=default,ForageForm forage=ForageForm.None,WildTreeForm sapling=default,int sway=0,
+        OrchardStyle orchard=default,int foot=0)
     {
         var profiles=new SpriteProfiles(width,rows);
         var stamp=profiles.Shape(0,0,0,width,rows,boulder,crop,wood,mirrored:flip,shrub:shrub,forage:forage)!;
         stamp.CropSway=sway;
+        stamp.Orchard=orchard;
+        if(orchard.Authored)stamp.TreeOrigin=(0,foot);
         if(kind==Kind.Seedling && sapling!=default)stamp.Tree=new(sapling,flip);
         int l=width,r=0,t=rows,b=0;
         uint At(int x,int y)=>pixels[y*width+(flip?width-1-x:x)];

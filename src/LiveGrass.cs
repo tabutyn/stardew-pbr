@@ -98,6 +98,8 @@ internal sealed class LiveGrass
     }
     bool Inside(Vector2 tile)=>(uint)((int)tile.X*16-area.X+32)<area.Width+64 &&
         (uint)((int)tile.Y*16-area.Y+32)<area.Height+64;
+    internal Cutout? Stem(Grass tuft,int i)=>patches.TryGetValue(tuft,out var patch) && patch.Tracked && i<patch.Count
+        ?patch.Stems[i]:null;
     public bool Owns(Grass tuft)=>patches.TryGetValue(tuft,out var patch) && patch.Tracked;
     public Cutout[] Include(Cutout[] actors,View view)=>layer.Include(actors,view);
 

@@ -313,6 +313,57 @@ internal static unsafe class CompositeChecks
                 check(ShadowSide(Daylight(360,item))<0 && ShadowSide(Daylight(1080,item))>0 &&
                     Daylight(360,none).SequenceEqual(bare),
                     "GPU pickup shadow follows the sun and clears on collection without a lamp");
+                {
+                    var baseFrame=new Frame(w,h,Enumerable.Repeat((byte)110,w*h*3).ToArray(),new int[w*h],
+                        new[]{new Sprite(Kind.Ground,0,0,w,h)},Array.Empty<Vector2>()) {Reconstruction=Reconstruction.Game};
+                    var surface=new Scene(baseFrame);
+                    var pipe=new Lighting(surface);
+                    var win=new LightWindow(w,h){View=new(0,0,w,h,144,123),Sky=Sky.Review,
+                        RequestedLantern=new Vector3(144,123,21)};
+                    pipe.PrepareLive(win);
+                    (uint[] Sc,uint[] Em,Receiver[] R) DrawTrial(Lighting render,LightWindow win0,Cutout[] group)
+                    {
+                        var pkt=render.Receivers(win0,group,null,null);
+                        for(int i=0;i<w*h;i++)
+                            if(pkt.Mismatch(i,render.Coverage.Owners[i]))throw new InvalidOperationException($"Stale receiver at {i}");
+                        actual.Composite(pkt,dest);
+                        return (Read(dest.Color),Read(dest.Emit),pkt.Data.Take(w*h).ToArray());
+                    }
+                    var dry=DrawTrial(pipe,win,none);
+                    int Different((uint[] Sc,uint[] Em,Receiver[] R) a,(uint[] Sc,uint[] Em,Receiver[] R) b)=>
+                        Enumerable.Range(0,w*h).Count(i=>a.Sc[i]!=b.Sc[i] || a.Em[i]!=b.Em[i]);
+                    var one=wood.PlacePickup(133,112);
+                    var blocker=wood.PlacePickup(138,113);
+                    var batch=new[]{one,blocker};
+                    var nudgedBody=wood.Pose(one,DrawPose.From(new(134,112),default,Vector2.One,0));
+                    var turned=wood.Pose(one,DrawPose.From(new(148,121),new(8,8),new(1.25f,.93f),.28f));
+                    var publication=new PoseFrame();
+                    var edits=new Dictionary<Cutout,Cutout>{{one,nudgedBody}};
+                    var a=publication.Publish(batch,edits);
+                    var b=publication.Publish(batch,edits);
+                    edits[one]=turned;
+                    var moved=publication.Publish(batch,edits);
+                    check(ReferenceEquals(a,b) && a!=moved && a[0]==nudgedBody && moved[0]==turned &&
+                        moved[1]==blocker && one!=nudgedBody && one.Left==nudgedBody.Left-1 &&
+                        nudgedBody.SupportAnchor==one.SupportAnchor && turned.SupportAnchor==one.SupportAnchor,
+                        "native translations and rotation publish independent poses with the original support");
+                    var hidden=publication.Publish(batch,edits,new(){one});
+                    check(hidden.Length==1 && hidden[0]==blocker && publication.Publish(batch,edits)[0]==turned,
+                        "temporarily invisible items vacate their old receiver and reappear in the current pose");
+                    var start=DrawTrial(pipe,win,batch);
+                    var hitTrial=DrawTrial(pipe,win,a);
+                    var after=DrawTrial(pipe,win,moved);
+                    var empty=DrawTrial(pipe,win,none);
+                    var direct=DrawTrial(pipe,win,moved);
+                    check(Different(start,hitTrial)>0 && Different(hitTrial,after)>0 && Different(after,direct)==0 &&
+                        after.R.SequenceEqual(direct.R) && Different(empty,dry)==0 && empty.R.SequenceEqual(dry.R),
+                        "GPU overlapping hit and turn match a clean draw and restore both lighting outputs on removal");
+                    var crowded=Enumerable.Range(0,144).Select(i=>wood.PlacePickup(10+i%16*17,16+i/16*15)).ToArray();
+                    var all=DrawTrial(pipe,win,crowded);
+                    var cleared=DrawTrial(pipe,win,none);
+                    check(Different(all,dry)>0 && Different(cleared,dry)==0 && cleared.R.SequenceEqual(dry.R),
+                        "all 144 moving casters clear in one frame, including occlusion and receiver data");
+                }
                 // Compare the same moving mesh on raised turf and level sand.
                 // Ignore its own pixels and isolate direct sun from lamps and AO.
                 var turf=new byte[(w+1)*(h+1)];

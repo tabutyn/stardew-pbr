@@ -327,6 +327,8 @@ internal sealed class DeveloperPanel
                     RenderFeature.Fish=>"Visible fish",_=>"Soft shadows"};
                 rows.Add(new(name,s.Available(f)?()=>Set(s.Set(f,!s.On(f))):null,On(s.On(f))));
             }
+            if(s.Geometry3D && gpu!=null)
+                ActionRow("Dynamic lighting audit",()=>live.InspectMotion=!live.InspectMotion,On(live.InspectMotion));
             if(s.Geometry3D)ActionRow("Orbit water",live.ChangeWater,live.WaterLabel);
         }
         if(!s.Geometry3D)return;

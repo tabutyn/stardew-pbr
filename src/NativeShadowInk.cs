@@ -5,7 +5,7 @@ namespace StardewPBR;
 internal enum ShadowSheet
 {
     None, Craftables, Crops, Building, Barn, Hut, Pond, Bin, Greenhouse,
-    Objects, Objects2, Furniture, Fence, Grass, CavePlants, Bushes, Tree, Orchard, Cabin, Mailbox, PetBowl
+    Objects, Objects2, Furniture, Fence, Grass, CavePlants, Bushes, Tree, Orchard, Cabin, Mailbox, PetBowl, Town
 }
 
 internal static class NativeShadowInk
@@ -25,6 +25,7 @@ internal static class NativeShadowInk
         }
         return (key,width,height) switch
         {
+            ("maps/spring_town" or "maps/summer_town" or "maps/fall_town" or "maps/winter_town",512,1152)=>ShadowSheet.Town,
             ("maps/springobjects",384,624)=>ShadowSheet.Objects,
             ("tilesheets/objects_2",128,320)=>ShadowSheet.Objects2,
             ("tilesheets/furniture" or "tilesheets/furniturefront",512,1488) or
@@ -69,6 +70,11 @@ internal static class NativeShadowInk
     internal static bool Remove(ShadowSheet sheet,int x,int y,uint pixel)
     {
         byte a=(byte)(pixel>>24);
+        // The shadows of the two seats are opaque seasonal sand paint
+        // on the upper layer. Preserve both posts, chain ends and base sand.
+        if(sheet==ShadowSheet.Town)
+            return a==255 && y is >=631 and <=634 && x is (>=127 and <142) or (>=159 and <174) &&
+                TownNative.PlaygroundSand((byte)pixel,(byte)(pixel>>8),(byte)(pixel>>16),39);
         if(a is 0 or 255)return false;
         // Packed premultiplied Color values are AABBGGRR. Look up the
         // original atlas before clipping or flipping a multi-tile sprite.
@@ -173,9 +179,11 @@ internal static class NativeShadowInk
     {
         int count=0;
         if(sheet==ShadowSheet.None || sheet==ShadowSheet.Greenhouse)return count;
-        for(int i=0;i<copy.Length;i++)
+        int start=sheet==ShadowSheet.Town?Math.Min(copy.Length,width*631):0;
+        int end=sheet==ShadowSheet.Town?Math.Min(copy.Length,width*635):copy.Length;
+        for(int i=start;i<end;i++)
         {
-            if(copy[i]>>24 is 0 or 255 || !Remove(sheet,i%width,i/width,copy[i]))continue;
+            if(!Remove(sheet,i%width,i/width,copy[i]))continue;
             copy[i]=0;
             count++;
         }
