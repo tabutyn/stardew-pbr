@@ -188,12 +188,19 @@ internal sealed partial class MapGeometry
             _=>int.MinValue
         };
         if(row==int.MinValue)return null;
+        // A lone painted fragment can be scenery on a different map.
+        if(SideRail(x,row) && !FarmPost(x,row-1) && !FarmPost(x,row+1) &&
+            returnTiles.GetValueOrDefault((x,row+1))!=436 && !CrossRail(x-1,row) && !CrossRail(x+1,row))return null;
         bool across=CrossRail(x,row),side=SideRail(x,row);
         Links links=Links.None;
         if(FarmPost(x-1,row) && (across || CrossRail(x-1,row)))links|=Links.West;
         if(FarmPost(x+1,row) && (across || CrossRail(x+1,row)))links|=Links.East;
-        if(SideRail(x,row-1) && (side || returnTiles.GetValueOrDefault((x,row))==436))links|=Links.North;
-        if(side && (SideRail(x,row+1) ||
+        // At a downhill turn the cross rail sits above the first
+        // upright frame. The reverse turn uses the 436 foot instead.
+        bool Starts(int r)=>returnTiles.GetValueOrDefault((x,r))==361;
+        if(SideRail(x,row-1) && (side || returnTiles.GetValueOrDefault((x,row))==436) ||
+            Starts(row) && CrossRail(x,row-1))links|=Links.North;
+        if(across && Starts(row+1) || side && (SideRail(x,row+1) ||
             CrossRail(x,row+1) && returnTiles.GetValueOrDefault((x,row+1))==436))links|=Links.South;
         return (row,links);
     }
@@ -203,10 +210,15 @@ internal sealed partial class MapGeometry
         or >=1906 and <=1908 or >=1931 and <=1933 or >=1956 and <=1958
         or >=1633 and <=1635 or >=1658 and <=1660 or >=1683 and <=1685 or >=1708 and <=1710;
 
+    public void RegisterFence(int tile,int x,int y)
+    {
+        if(RailBluff.FenceTile(tile))fenceTiles[(x,y)]=tile;
+        if(tile is 361 or 386 or 411 or 436)returnTiles[(x,y)]=tile;
+    }
+
     public void Register(int tile,int x,int y)
     {
-        if(tile is >=358 and <=361 or >=383 and <=386 or 409)fenceTiles[(x,y)]=tile;
-        if(tile is 361 or 386 or 411 or 436)returnTiles[(x,y)]=tile;
+        RegisterFence(tile,x,y);
         if(tile is 470 or 495 or 496 or >=520 and <=522 or >=545 and <=548)returns[(x,y)]=tile;
         if(IsCliff(tile))cliffs[(x,y)]=tile;
         if(tile is 290 or 291 or 295 or 316 or 341 or >=412 and <=415 or 439 or 436)

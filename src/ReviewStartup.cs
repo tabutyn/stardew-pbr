@@ -109,7 +109,12 @@ internal sealed record ReviewStartup(string Mode,string Slot)
             cliff=new Vector2(site.X,site.Y);
             orbit=lit=true;
         }
-        if(view=="stair-review")SelectStair(false);
+        if(view=="backwoods-steps-orbit")
+        {
+            stop=Array.FindIndex(StairVisit.Stops,s=>s.Map=="Backwoods")-1;
+            SelectStair(false);
+        }
+        else if(view=="stair-review")SelectStair(false);
         live.LaunchBareMap=Terrain && !lit;
         bool loading=false,warping=false,opening=false;
         bool? previousPause=null;

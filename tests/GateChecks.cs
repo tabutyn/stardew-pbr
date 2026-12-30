@@ -3,6 +3,49 @@ using StardewPBR;
 
 internal static class GateChecks
 {
+    static void SlopingRails(Action<bool,string> check)
+    {
+        var map=new MapGeometry(144,144);
+        map.RegisterFence(358,2,2);
+        map.RegisterFence(359,3,2);
+        map.RegisterFence(361,2,3);
+        map.RegisterFence(386,2,4);
+        check(map.FarmFence(358,2,2)==(2,Links.East|Links.South) &&
+            map.FarmFence(361,2,3)==(3,Links.North|Links.South),"cross rail links to the first downhill span in both directions");
+        var world=new WorldGeometry();
+        foreach(var (x,y) in new[]{(2,4),(3,2),(2,2),(2,3)})
+        {
+            int frame=map.PostFrame(x,y);
+            world.Fence(new(y*10+x,x*16+8,y*16+24,map.FarmFence(frame,x,y)!.Value.Links,
+                false,false,0,NativeWood:true,MapWood:true,MapFrame:frame));
+        }
+        var grades=FenceGrade.Solve(world,c=>c.Owner switch {22=>46,23=>54,32=>47,_=>44});
+        Timber[] Parts(int x,int y)
+        {
+            var key=(x*16+8,y*16+24);
+            var grade=grades[key];
+            var offset=new Vector3(0,grade.Level,grade.Level);
+            return GateBody.Post(world.Fences[key],grade)
+                .Select(t=>t with {Lo=t.Lo+offset,Hi=t.Hi+offset}).ToArray();
+        }
+        var corner=Parts(2,2);var across=Parts(3,2);var next=Parts(2,3);var end=Parts(2,4);
+        check(corner[0].Lo.Z==46 && corner[0].Hi.Z==across[0].Hi.Z &&
+            corner[1].Hi.Z==across[1].Hi.Z && corner[1].Grade==0 && across[1].Grade==0,
+            "level cross rails extend the lower post into the soil");
+        static bool Meet(Timber a,Timber b)=>MathF.Abs(a.Hi.Y-b.Lo.Y)<.001f &&
+            MathF.Abs(a.Hi.Z+a.Grade-b.Hi.Z)<.001f && a.Grade<0 && b.Grade<0 &&
+            Vector3.Distance(a.TopNormal,b.TopNormal)<.001f;
+        check(Meet(corner[3],next[1]) && Meet(corner[4],next[2]) && Meet(next[3],end[1]) &&
+            Meet(next[4],end[2]) && next[0].Grade==0,"north and south rails meet on one slope between upright offset posts");
+        var body=new GateBody(world.Fences[(40,72)],false,false,grades[(40,72)]);
+        var bar=body.Parts[1];
+        float foot=bar.Lo.Y-bar.Hi.Z;
+        float z=body.Height(40,(int)foot,out var n);
+        check(MathF.Abs(z-bar.Hi.Z-bar.OffsetAt((int)foot+.5f+z))<.001f &&
+            n==bar.TopNormal && body.Blocks(new(40,(int)foot+.5f+z,z-1),new(.1f,0,0)),
+            "painted contact, surface normal and ray intersection agree on the graded rail");
+    }
+
     internal static void Run(Action<bool,string> check)
     {
         GateBody Sample(string material,Links sides=Links.East)=>new(new(1,24,24,sides,false,false,0xffffffff,Material:material),false,false);
@@ -69,6 +112,7 @@ internal static class GateChecks
             farmFence.FarmFence(358,2,4)==farmFence.FarmFence(383,2,5) &&
             farmFence.FarmFence(411,2,3)==(3,Links.North|Links.South),
             "farm fence turns share one post across tile layers and keep both directions connected");
+        SlopingRails(check);
         var farmPost=new GateBody(post with {NativeWood=true,MapWood=true,Links=Links.None},false,false).Parts.Single();
         check(farmPost.Oval && farmPost.Lo.Z==0 && farmPost.Hi.Z==24,
             "a farm fence post has a full shaft and one flat round cap");

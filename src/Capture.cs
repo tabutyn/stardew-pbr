@@ -1341,13 +1341,14 @@ internal sealed partial class Capture
     {
         // A diagonal can cross screenshot chunks. Resolve the complete run
         // before trees on the upper shelf ask for their root elevation.
-        if((Standard || railBluff || backwoods || islandFarmLayout) && q.Right.X==16 && q.Down.Y==16 &&
+        if(outdoorsMap && q.Right.X==16 && q.Down.Y==16 &&
             q.Texture.Name?.EndsWith("outdoorsTileSheet",StringComparison.OrdinalIgnoreCase)==true)
         {
             var uv=Vector2.Min(q.Uv,q.Uv+q.Span);
             int tile=(int)MathF.Round(uv.X/16)+25*(int)MathF.Round(uv.Y/16);
-            if(Standard || RailBluff.FenceTile(tile) || (backwoods || islandFarmLayout) && tile is 411 or 436 or 409)
-                terrain.Register(tile,(int)MathF.Round(q.Origin.X/16),(int)MathF.Round(q.Origin.Y/16));
+            int x=(int)MathF.Round(q.Origin.X/16),y=(int)MathF.Round(q.Origin.Y/16);
+            if(Standard)terrain.Register(tile,x,y);
+            else terrain.RegisterFence(tile,x,y);
             return;
         }
     }
@@ -1895,7 +1896,8 @@ internal sealed partial class Capture
         var townTree=r.X==16 && s.Y==16 && r.Y==0 && s.X==0
             ?TownCanopy(tex,(int)cellTile.X,(int)cellTile.Y,xy.X,xy.Y):null;
         if(mountainTree.HasValue || townTree.HasValue)k=Kind.Canopy;
-        var farmFence=outdoorSheet && (Standard || backwoods || islandFarmLayout)?terrain.FarmFence(tile,tx,ty):null;
+        var farmFence=outdoorsMap && outdoorSheet && tex.Width==400 && r.X==16 && s.Y==16 &&
+            r.Y==0 && s.X==0?terrain.FarmFence(tile,tx,ty):null;
         if(terrainOnly && (farmFence.HasValue || k is not (Kind.Ground or Kind.Paving or Kind.Water or Kind.Ridge or Kind.Wood) ||
             outdoors && (tile is 411 or 835 or 860 or 885 || tile==436 && terrain.FenceReturn(tile,tx,ty).HasValue)))return;
         if(farmFence is { } farmRail)

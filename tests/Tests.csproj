@@ -332,6 +332,8 @@
     <Compile Include="../src/TerrainOverlay.cs" />
     <Compile Include="../src/TerrainSpriteMap.cs" />
     <Compile Include="../src/SpriteTile.cs" />
+    <Compile Include="../src/CliffWall.cs" />
+    <Compile Include="../src/FenceGrade.cs" />
     <Compile Include="../src/CliffBoundary.cs" />
     <Compile Include="../src/RockSockets.cs" />
     <Compile Include="../src/SpriteLandscape.cs" />

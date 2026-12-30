@@ -12,23 +12,23 @@ internal sealed class GateBody
     internal readonly Vector3 MinPoint,MaxPoint;
     internal readonly bool NativeWood,ShortCap;
 
-    internal GateBody(FenceCell cell,bool pairedStart,bool pairedEnd)
+    internal GateBody(FenceCell cell,bool pairedStart,bool pairedEnd,FenceGrade grade=default)
     {
         NativeWood=cell.NativeWood && !cell.Gate;
         ShortCap=NativeWood && cell.MapFrame is >=358 and <=360;
-        Parts=cell.Gate && cell.Links!=Links.None?Leaves(cell,pairedStart,pairedEnd):Post(cell);
+        Parts=cell.Gate && cell.Links!=Links.None?Leaves(cell,pairedStart,pairedEnd):Post(cell,grade);
         MinPoint=new(float.PositiveInfinity);
         MaxPoint=new(float.NegativeInfinity);
         foreach(var part in Parts)
         {
-            MinPoint=Vector3.Min(MinPoint,part.Lo);
-            MaxPoint=Vector3.Max(MaxPoint,part.Hi);
+            MinPoint=Vector3.Min(MinPoint,part.Lo with {Z=part.Lo.Z+Min(0,part.Grade)});
+            MaxPoint=Vector3.Max(MaxPoint,part.Hi with {Z=part.Hi.Z+Max(0,part.Grade)});
         }
     }
 
     // Each post owns its half of both rails. A neighbouring gate owns
     // the whole hinge span. Use the same timbers for captured and live art.
-    internal static Timber[] Post(FenceCell cell)
+    internal static Timber[] Post(FenceCell cell,FenceGrade grade=default)
     {
         if(cell.Material is "323" or "324" or "298")return MaterialPost(cell);
         int x=cell.PostX,y=cell.PostY;
@@ -40,7 +40,7 @@ internal sealed class GateBody
         if(wood)
         {
             int height=cell.MapFrame switch {409=>14,>0=>18,_=>cell.MapWood?24:22};
-            parts[i++]=new(cell.Owner,new(x-4,y-3,0),new(x+4,y+5,height),cell.Ink,Oval:true);
+            parts[i++]=new(cell.Owner,new(x-4,y-3,-grade.Extension),new(x+4,y+5,height),cell.Ink,Oval:true);
         }
         else
         {
@@ -68,8 +68,18 @@ internal sealed class GateBody
             if(wood && dx!=0)y1++;
             bool legacy=cell.MapWood && cell.MapFrame==0;
             float upper=legacy?15:wood?11:8,lower=legacy?7:3;
-            parts[i++]=new(cell.Owner,new(x0,y0,upper),new(x1,y1,upper+3),cell.Ink);
-            parts[i++]=new(cell.Owner,new(x0,y0,lower),new(x1,y1,lower+(wood?3:2)),cell.Ink);
+            float north=dy<0?grade.North:0,south=dy>0?grade.South:0;
+            if(north!=south)
+            {
+                // Span the actual post center to the shared seam. Raise
+                // both Y and Z at each end to retain the same paint.
+                y0=(dy<0?by:y)+along+north;
+                y1=(dy>0?by:y)+along+south;
+            }
+            Timber Beam(float bottom,float thickness)=>new(cell.Owner,new(x0,y0,bottom+north),
+                new(x1,y1,bottom+north+thickness),cell.Ink,Grade:south-north);
+            parts[i++]=Beam(upper,3);
+            parts[i++]=Beam(lower,wood?3:2);
         }
         Rail(Links.West,-1,0);Rail(Links.East,1,0);
         Rail(Links.North,0,-1);Rail(Links.South,0,1);
@@ -200,16 +210,22 @@ internal sealed class GateBody
         {
             float dx=Max(0,Max(part.Lo.X-x-.5f,x+.5f-part.Hi.X));
             var (back,edge)=part.DepthAt(Math.Clamp(x+.5f,part.Lo.X+.001f,part.Hi.X-.001f));
-            float dy=Max(0,Max(back-part.Hi.Z-y-.5f,y+.5f-edge+part.Lo.Z));
+            float dy=Max(0,Max(back-part.Hi.Z-y-.5f,y+.5f-edge+part.Lo.Z+part.Grade));
             float distance=dx*dx+dy*dy;
             float front=edge-y-.5f;
             if(ShortCap && part.Oval && y+.5f>=part.Lo.Y-part.Hi.Z+5)
                 front=Math.Min(front,part.Hi.Z-(y+.5f-(part.Lo.Y-part.Hi.Z+5))*.8f);
-            float z=Math.Clamp(front,part.Lo.Z,part.Hi.Z);
+            float top=part.Hi.Z;
+            if(part.Grade!=0)
+            {
+                float across=(y+.5f-back+top)/(edge-back-part.Grade);
+                top+=part.Grade*Math.Clamp(across,0,1);
+            }
+            float z=front>=top?top:Max(front,part.Lo.Z+part.Grade);
             if(distance>best || distance==best && z<=height)continue;
             best=distance;
             height=z;
-            normal=front>=part.Hi.Z?Vector3.UnitZ:Vector3.UnitY;
+            normal=front>=top?part.TopNormal:Vector3.UnitY;
             if(part.Taper>0)
             {
                 float dz=part.Hi.Z-part.Lo.Z;
@@ -246,7 +262,7 @@ internal sealed class GateBody
             float from=.00001f,to=.99999f;
             if(!Slab(p.X,ray.X,bar.Lo.X,bar.Hi.X,ref from,ref to) ||
                !Slab(p.Y,ray.Y,bar.Lo.Y,bar.Hi.Y,ref from,ref to) ||
-               !Slab(p.Z,ray.Z,bar.Lo.Z,bar.Hi.Z,ref from,ref to))return false;
+               !Slab(p.Z-bar.OffsetAt(p.Y),ray.Z-bar.Slope*ray.Y,bar.Lo.Z,bar.Hi.Z,ref from,ref to))return false;
             if(bar.Oval)
             {
                 for(int i=0;i<Timber.OvalSides;i++)

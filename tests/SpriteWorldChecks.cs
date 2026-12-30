@@ -222,7 +222,7 @@ internal static class SpriteWorldChecks
         CheckStairWall(scene,outer,row,(int)z,check);
         int turn=west?left:right;
         var normal=west?-Vector3.UnitX:Vector3.UnitX;
-        var rock=Survey.Prepare(scene).Ground.Where(p=>p.A.X==turn && p.N==normal &&
+        var rock=Survey.Prepare(scene).Walls.Select(w=>w.Contact).Where(p=>p.A.X==turn && p.N==normal &&
             p.RockSide && p.Unpainted && p.A.Y>=row+z && p.A.Y<row+z+south).ToArray();
         var sides=rock.Where(p=>p.A.Z==z).ToArray();
         bool closed=sides.Length==south;
@@ -384,9 +384,16 @@ internal static class SpriteWorldChecks
     {
         var t=scene.Terrain!;
         int width=scene.Frame.Width,i=y*width+x;
-        var mesh=Survey.Prepare(scene).Ground;
-        var wall=mesh.SingleOrDefault(p=>p.N==-Vector3.UnitY && p.RockSide &&
-            p.A.X==x && p.A.Y==y+z && p.D.Z==z);
+        var built=Survey.Prepare(scene);
+        var mesh=built.Ground;
+        var span=built.Walls.SingleOrDefault(w=>w.Contact.N==-Vector3.UnitY && w.Contact.RockSide &&
+            w.Contact.A.X==x && w.Contact.A.Y==y+z && w.Contact.D.Z==z);
+        var wall=span.Contact;
+        var parts=mesh.GetRange(span.Start,span.Count);
+        check(parts.Count>0 && parts[0].A==wall.A && parts[0].B==wall.B &&
+            parts[^1].C==wall.C && parts[^1].D==wall.D &&
+            parts.Zip(parts.Skip(1)).All(t=>t.First.D==t.Second.A && t.First.C==t.Second.B),
+            "rear stone courses share both contacts without a gap");
         check(t.Height(i)==z && t.Height(i-width)<z-1 && t.StairShoulderBack(i) &&
             wall.Unpainted && wall.B.Y==wall.A.Y && wall.C.Y==wall.A.Y && wall.D.Y==wall.A.Y &&
             wall.A.Z<z-1 && wall.B.Z<z-1 && wall.C.Z==z &&
@@ -395,6 +402,8 @@ internal static class SpriteWorldChecks
         int column=(y+z-1)*width+x;
         check(t.FloorAt(column)<z && t.FloorAt(column+width)==z,
             "the hidden floor ends at the physical back of the cliff");
+        var face=parts.Where(p=>p.A!=p.B && p.B!=p.C && p.A!=p.C)
+            .OrderByDescending(p=>MathF.Abs(p.C.Y-wall.A.Y)).FirstOrDefault();
         bool found=false;
         foreach(var instance in scene.World.Landscape.Value)
         {
@@ -402,7 +411,7 @@ internal static class SpriteWorldChecks
             for(int j=0;j<m.Indices.Length;j+=3)
             {
                 Vector3 V(int k)=>m.Vertices[m.Indices[j+k]]+instance.Offset;
-                if(V(0)==wall.A && V(1)==wall.B && V(2)==wall.C){found=true;break;}
+                if(V(0)==face.A && V(1)==face.B && V(2)==face.C && face.A!=face.B){found=true;break;}
             }
             if(found)break;
         }
@@ -826,8 +835,9 @@ internal static class SpriteWorldChecks
         var land=scene.Terrain!;
         int edge=54*frame.Width+12;
         check(land.Height(edge-frame.Width)==0 && land.Height(edge)==SpriteTile.Rise &&
-            Survey.Prepare(scene).Ground.Any(p=>p.Unpainted && p.N==-Vector3.UnitY &&
-                p.A.Y==p.C.Y && p.C.Z-p.A.Z==SpriteTile.Rise),
+            Survey.Prepare(scene).Walls.Any(w=>w.Contact.Unpainted && w.Contact.N==-Vector3.UnitY &&
+                w.Contact.A.Y==w.Contact.C.Y && w.Contact.C.Z-w.Contact.A.Z==SpriteTile.Rise &&
+                w.Count>1 && Survey.Prepare(scene).Ground.GetRange(w.Start,w.Count).Any(p=>p.C.Y>p.A.Y)),
             "town rear crest drops sharply with a plumb backing and a closed foot");
         Projection(scene,check);
         var repeat=new TerrainSpriteMap.Builder(10,10,true);
@@ -1065,6 +1075,7 @@ internal static class SpriteWorldChecks
                     {
                         float rows=(b.Y-b.Z)-(a.Y-a.Z);
                         if(rows<=0)return false;
+                        if(p.RockSide)return p.B.X>p.A.X && p.C.X>p.D.X && p.Normal.Y+p.Normal.Z>0;
                         if(!model.Sculpted)return b.Y>=a.Y-.0001f;
                         // No reversal in height and no back-facing stone,
                         // even on the underside of a projecting boulder.
@@ -1079,6 +1090,16 @@ internal static class SpriteWorldChecks
         }
         check(assets>80 && indexed,"every Town rock panel projects onto its complete sprite exactly once and matches the GPU indices");
         check(monotone,"shelves advance in plan and convex rock faces descend without folding across the camera");
+        check(new[]{342,367,392,417,442,368,393,418,443}.All(id=>{
+            var tile=SpriteTile.Get(new(Rock,id));
+            return tile.Sculpted && tile.Body!.Panels.ToArray().Select(p=>p.Normal).Distinct().Count()>5;
+        }),"diagonal courses use sculpted sprite surfaces, including the returns");
+        check(new[]{391,394,416,419}.All(id=>{
+            var tile=SpriteTile.Get(new(Rock,id));
+            var side=tile.Panels.ToArray().Where(p=>p.RockSide).ToArray();
+            return side.Length>16 && side.Any(p=>MathF.Abs(p.Normal.Y)>.02f) &&
+                side.All(p=>p.B.X>p.A.X && p.C.X>p.D.X);
+        }),"narrow returns carry rock relief between native texel centers");
         var end=SpriteTile.Get(new(Rock,494));
         var lower=SpriteTile.Get(new(Rock,519));
         check(end.Cell(5,6).A-end.Cell(0,6).A>2.5f && lower.Cell(9,6).A-lower.Cell(0,6).A>3 &&
@@ -1163,6 +1184,11 @@ internal static class SpriteWorldChecks
             }
             check(joined,$"{site.Name} whole top and foot meet their landings");
             var mesh=Survey.Prepare(scene);
+            var faces=mesh.Walls.Where(w=>w.Count>=6).ToArray();
+            if(faces.Length!=0)
+                check(faces.Any(w=>mesh.Ground.GetRange(w.Start,w.Count).Any(p=>
+                    MathF.Abs(Vector3.Dot(p.N,w.Contact.N))<.99f)),
+                    $"{site.Name} exposes modeled stones between the wall contacts");
             var lens=new OrbitLens(112,80,new(mid-left*16,head+run.Board,run.Board),new(56,40),1.65f);
             int gaps=0;
             foreach(int yaw in new[]{35,75,135,205,275,325})
@@ -1552,7 +1578,18 @@ internal static class SpriteWorldChecks
             for(int v=0;v<16;v++)
             {
                 var cell=a.Cell(u,v);
-                fits&=cell.A-cell.D<=1 && cell.B-cell.C<=1;
+                // The underside of a sculpted stone may overhang in plan.
+                // Require both rays to descend, face the original camera
+                // and keep every vertex between the two joined profiles.
+                fits&=cell.A-cell.D is >=0 and <2 && cell.B-cell.C is >=0 and <2;
+                int start=u<SpriteTile.Inset?0:16-SpriteTile.Inset;
+                if(start==0?a.West!=null:u>=start && a.East!=null)
+                {
+                    var first=a.Cell(start,v);var last=a.Cell(start+SpriteTile.Inset-1,v);
+                    float t=(u-start)/(float)SpriteTile.Inset;
+                    fits&=cell.A==first.A+(last.B-first.A)*t && cell.D==first.D+(last.C-first.D)*t;
+                }
+                else fits&=cell==a.Asset!.Cell(u,v);
                 if(u==0)continue;
                 var left=a.Cell(u-1,v);
                 fits&=left.B==cell.A && left.C==cell.D;

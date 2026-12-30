@@ -43,7 +43,7 @@ internal sealed partial class SpriteTile
     // Survey and the indexed GPU buffer both use the NW-SE diagonal.
     // Keep the exact plane breaks at the lip and toe, never fit a new
     // profile to each occurrence of a rock.
-    internal readonly record struct Panel(Vector3 A,Vector3 B,Vector3 C,Vector3 D,Vector3 Normal);
+    internal readonly record struct Panel(Vector3 A,Vector3 B,Vector3 C,Vector3 D,Vector3 Normal,bool RockSide=false);
     internal ReadOnlySpan<Panel> Panels=>Body.Panels;
     readonly BankCell[]? cells;
     internal BankCell Cell(int u,int v)=>cells?[v*16+u]??default;
@@ -151,6 +151,11 @@ internal sealed partial class SpriteTile
         var builder=new MeshBuilder();
         var faces=new List<Panel>();
         BankCell Cell(int x,int y)=>samples[y*stride+x-origin];
+        void Add(Panel p)
+        {
+            faces.Add(p);
+            builder.Quad(p.A,p.B,p.C,p.D);
+        }
         // Only merge affine cells. The same samples are retained for picking.
         Span<bool> covered=stackalloc bool[256];
         covered.Clear();
@@ -161,6 +166,42 @@ internal sealed partial class SpriteTile
         {
             if(covered[y*16+x])continue;
             var c=Cell(x,y);
+            // Some returns project 27 units of wall into one sprite
+            // column. Keep its perimeter and the original pick ray fixed.
+            // Split both halves, including clipped layers and transitions.
+            bool Narrow(BankCell q)=>q.A==q.D && q.B==q.C && MathF.Abs(q.B-q.A)>10;
+            if(Narrow(c))
+            {
+                bool Join(int v)=>v>=0 && v<16 && (mask==null || (mask[v/4]&(1UL<<((v%4)*16+x)))!=0)
+                    && Cell(x,v)==c;
+                bool above=Join(y-1),below=Join(y+1);
+                float direction=MathF.Sign(c.A-c.B);
+                Vector3 Sample(int column,int row,bool shared)
+                {
+                    float t=column/16f,z=c.A+t*(c.B-c.A);
+                    float s=column%8/8f;
+                    float u=x+t;
+                    if(shared && s!=0)
+                    {
+                        float detail=CliffWall.Relief(row+z,z);
+                        // Stay between the pinned columns in screen space.
+                        float offset=direction*(detail-1.2f)*.21f*s*(1-s);
+                        // Neighbouring vertices are 16/256 apart. Keep
+                        // at least 2/256 between them even on sharp lips.
+                        u+=Math.Clamp(MathF.Round(offset*256),-7,7)/256;
+                    }
+                    return new(u,row+z,z);
+                }
+                var a=Sample(0,y,above);var d=Sample(0,y+1,below);
+                for(int j=1;j<=16;j++)
+                {
+                    var east=Sample(j,y,above);var south=Sample(j,y+1,below);
+                    var n=Vector3.Normalize(Vector3.Cross(south-a,d-east));
+                    Add(new(a,east,south,d,n,true));
+                    a=east;d=south;
+                }
+                continue;
+            }
             int r=x+1,b=y+1;
             if(Plane(c,0,0))
             {
@@ -175,8 +216,7 @@ internal sealed partial class SpriteTile
             }
             for(int v=y;v<b;v++)covered.Slice(v*16+x,r-x).Fill(true);
             var panel=new Panel(P(x,y,c.A),P(r,y,Cell(r-1,y).B),P(r,b,Cell(r-1,b-1).C),P(x,b,Cell(x,b-1).D),c.Normal);
-            faces.Add(panel);
-            builder.Quad(panel.A,panel.B,panel.C,panel.D);
+            Add(panel);
             bool Plane(BankCell next,int dx,int dy)
             {
                 float a=c.A+dx*(c.B-c.A)+dy*(c.D-c.A);
@@ -218,13 +258,13 @@ internal sealed partial class SpriteTile
         // turns back onto the half-tile socket of 490.
         if(id==465)remaining-=8-v*.5f;
         if(id is 470 or 495 or 496 or 520 or 521 or 522 or >=545 and <=548)
-            return Math.Clamp((64-Row*16-v)*Rise/64f,0,height);
+            return Math.Clamp((64-Row*16-v)*Rise/64f+ReliefDepth(id,u,v,Row,Key.Id)*.8f,0,height);
         // Fixed binary fractions make adjoining sockets exactly equal.
         // Leave the turf and base planar. Shape the pictured stones
         // inside their frame, with zero displacement on all four joins.
         float t=Math.Clamp(remaining,0,56);
         float z=t<=32?t*31/32:t<=48?31+(t-32)*15/16:46+(t-48);
-        float bevel=Sculpted?ReliefDepth(id,u,v):Stone(id,u,v)/32;
+        float bevel=ReliefDepth(id,u,v,Row,Key.Id);
         float rock=Math.Clamp((z+bevel+Crown(id,u,v))*Rise/54f,0,height);
         // Half of a turn is drawn on a turf sprite. Match its outer
         // stone rim to the full face next door, and carry the flat
@@ -270,15 +310,14 @@ internal sealed partial class SpriteTile
     // an underside in plan while its face is still single-valued in the
     // game projection. Moving Y and Z together keeps the stencil exact.
     // Keep all four ports and the two-pixel return clear for joining.
-    internal bool Sculpted=>Key.Family=="outdoorsTileSheet" && Key.Id is
-        445 or 446 or 447 or 448 or >=466 and <=469 or >=491 and <=494 or >=516 and <=519 or 542 or 543;
+    internal bool Sculpted=>Front;
 
-    static float ReliefDepth(int id,int u,int v)
+    internal static float ReliefDepth(int id,int u,int v,int row=0,int frame=0)
     {
         if(u==0 || u==16 || v==0 || v==16)return 0;
         // Elliptical masses follow the broad light patches between the
         // painted fissures. The two exposed end columns are mirror images.
-        float x=id is 491 or 516?16-u:u;
+        float x=id is 491 or 516 or 291 or 316 or 341 or 366 or 441 or 445 or 466 or 541?16-u:u;
         float Stone(float cx,float cy,float rx,float ry,float depth)
         {
             float dx=(x-cx)/rx,dy=(v-cy)/ry;
@@ -286,6 +325,36 @@ internal sealed partial class SpriteTile
             return depth*t*t;
         }
         float z=id switch {
+            // Rising and falling bends. Heights are in the same units as
+            // the straight course. Each ellipse follows a painted boulder.
+            342=>Stone(12,13,4,3,1.15f),
+            367=>Stone(10,9,6,7,2.9f)+Stone(3,13,3,3,1.4f),
+            368=>Stone(11,12,5,4,1.85f),
+            392=>Stone(6,7,6,6,2.8f)+Stone(12,12,4,4,1.55f),
+            393=>Stone(9,5,7,5,2.55f)+Stone(5,12,5,4,1.7f),
+            417=>Stone(4,10,4,6,2.5f)+Stone(11,5,5,5,2.4f),
+            418=>Stone(6,6,6,6,2.7f)+Stone(13,12,3,4,1.85f),
+            442=>Stone(4,3.5f,4,3.5f,1.4f),
+            443=>Stone(7,6,7,6,2.8f),
+            440 or 299=>Stone(5,12,5,4,1.65f),
+            464=>Stone(8,8,7,7,2.85f)+Stone(3,3,3,3,1.3f),
+            465=>Stone(8,8,7,7,1.95f)+Stone(3,3,3,3,.8f),
+            324 or 489=>Stone(6,9,6,7,3.1f)+Stone(12,4,4,4,1.8f),
+            490=>Stone(11,8,5,7,2.9f)+Stone(4,12,4,4,1.8f),
+            349 or 514=>Stone(10,8,6,7,2.9f)+Stone(4,4,4,4,1.65f),
+            515=>Stone(6,6,6,6,2.65f)+Stone(13,11,3,4,1.65f),
+            539 or 922=>Stone(9,5,7,5,2.35f),
+            540=>Stone(12,3,4,3,1.25f),
+            // Ends, shoulders and short returns. Retain the lip and the
+            // lower rail even when only a small part of a stone is visible.
+            291 or 294 or 296=>Stone(6,13,6,3,1.4f),
+            316 or 319 or 321=>Stone(5,7,5,7,2.9f)+Stone(12,13,4,3,1.2f),
+            341 or 344 or 346=>Stone(7,9,7,7,3.15f)+Stone(13,3,3,3,1.25f),
+            366 or 369 or 371=>Stone(5,4,5,4,1.85f),
+            441 or 444=>Stone(13,8,3,7,1.7f),
+            445 or 466 or 469=>Stone(5,7,5,7,2.65f)+Stone(3,14,3,2,.8f),
+            541 or 544=>Stone(6,4,6,4,1.8f),
+            446 or 467 or 468=>Stone(id==467?5:10,10,5,6,2.3f)+Stone(id==467?13:3,13,3,3,1.15f),
             491 or 494=>Stone(5.5f,5.75f,5.5f,5.75f,2.85f)+Stone(10,12.5f,4,3.5f,1.22f),
             516 or 519=>Stone(9,6,6.5f,6,3.45f)+Stone(3.5f,11,3.5f,5,1.5f),
             492=>Stone(7.5f,8.75f,7,7,3.15f)+Stone(3.5f,2.5f,3.5f,2.5f,1.15f)+
@@ -297,39 +366,14 @@ internal sealed partial class SpriteTile
             518=>Stone(10,3.5f,6,3.5f,1.65f)+Stone(3,10,3,6,2.15f)+Stone(10,11,4.5f,4.5f,1.4f),
             542=>Stone(10,4,6,4,1.8f),
             543=>Stone(8,4,7,4,1.6f),
-            _=>0
+            // Less common outdoor and alternate-sheet courses use the
+            // same fitted stone family, selected once per atlas frame.
+            _=>row switch {
+                0=>Stone(6+frame%5,10,6,6,2.25f),
+                1 or 2=>Stone(6+frame%5,7,6,7,2.9f)+Stone(frame%2==0?3:13,13,3,3,1.35f),
+                _=>Stone(6+frame%5,4,6,4,1.85f)
+            }
         };
         return MathF.Round(z*32)/32;
-    }
-
-    // Interior relief knots for diagonal turns, in 1/32 units.
-    // Trace the broad stones and clefts of the outdoor frames once.
-    // Keep the perimeter at zero and limit the change between rows to
-    // four units so the steepest panel cannot fold in the game camera.
-    static float Stone(int id,int u,int v)
-    {
-        if(u==0 || v==0 || u==16 || v==16)return 0;
-        return id switch {
-            324=>Patch( 1,-1, 1,  3, 1, 0,  2,-1,-2),
-            489=>Patch( 0,-1, 2,  0, 3,-1,  0, 2,-2),
-            490=>Patch( 0, 1,-1, -1, 3, 1, -2,-1,-1),
-            514=>Patch(-1, 3, 0,  0,-1, 0,  2,-2, 0),
-            515=>Patch(-1, 0, 1,  3, 2,-1, -1, 0, 0),
-            _=>0
-        };
-
-        float Patch(int a,int b,int c,int d,int e,int f,int g,int h,int i)
-        {
-            int Knot(int x,int y)=>(x,y) switch {
-                (1,1)=>a,(2,1)=>b,(3,1)=>c,
-                (1,2)=>d,(2,2)=>e,(3,2)=>f,
-                (1,3)=>g,(2,3)=>h,(3,3)=>i,
-                _=>0
-            };
-            int x=u/4,y=v/4,dx=u%4,dy=v%4;
-            // Match the two triangles of the indexed patch.
-            return ((4-Math.Max(dx,dy))*Knot(x,y)+Math.Min(dx,dy)*Knot(x+1,y+1)+
-                (dx>=dy?(dx-dy)*Knot(x+1,y):(dy-dx)*Knot(x,y+1)))*.25f;
-        }
     }
 }

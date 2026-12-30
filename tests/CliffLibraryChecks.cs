@@ -570,7 +570,8 @@ internal static class CliffLibraryChecks
         var rock=Survey.Prepare(foreground);
         check(foreground.Terrain!.FarmBack(22*width+21) && foreground.Height[23*width+21]==TownTerraces.Terrace &&
             foreground.Terrain.FloorAt(31*width+21)==0 && foreground.FootSupport(21,30)==0 &&
-            rock.Ground.Any(p=>p.RockSide && p.A.Y==p.D.Y && p.D.Z-p.A.Z==TownTerraces.Terrace),
+            rock.Walls.Any(w=>w.Contact.A.Y==w.Contact.D.Y && w.Contact.D.Z-w.Contact.A.Z==TownTerraces.Terrace &&
+                w.Count>1 && rock.Ground[w.Start].A==w.Contact.A && rock.Ground[w.Start+w.Count-1].D==w.Contact.D),
             "the Town back lip has a vertical stone panel with a separate walkable floor under the turf");
         check(Enumerable.Range(TownRiverCliff.PathLeft,TownRiverCliff.PathRight-TownRiverCliff.PathLeft)
             .All(x=>Enumerable.Range(0,TownRiverCliff.WeirBottom).All(y=>TownRiverCliff.Height(x,y)==0)),
@@ -1307,16 +1308,17 @@ internal static class CliffLibraryChecks
                 "both grass shoulders stay at full height from the yellow tips down to the top tread");
             var stairs=land.Ramps.Single();
             var stairMesh=Survey.Prepare(scene);
-            check(new[]{stairs.Left,stairs.Right}.All(edge=>stairMesh.Ground.Any(q=>
+            var spans=stairMesh.Walls.Select(w=>w.Contact).Concat(stairMesh.Ground.Where(p=>!p.RockSide)).ToArray();
+            check(new[]{stairs.Left,stairs.Right}.All(edge=>spans.Any(q=>
                     q.A.X==edge && q.B.X==edge && q.C.X==edge && q.D.X==edge &&
                     Math.Abs(q.N.X)>.99f && Math.Max(q.A.Z,q.B.Z)==rise && Math.Min(q.A.Z,q.B.Z)<rise)),
                 "the stair opening has a sharp drop along both retaining edges");
             int cap=stairs.Top-32;
-            check(new[]{stairs.Left-2,stairs.Right+1}.All(x=>stairMesh.Ground.Any(q=>
+            check(new[]{stairs.Left-2,stairs.Right+1}.All(x=>spans.Any(q=>
                     q.A.X==x && q.B.X==x+1 && q.A.Y==cap+rise && q.B.Y==q.A.Y &&
                     q.C.Y==q.A.Y && q.D.Y==q.A.Y && q.N.Y== -1 &&
                     q.D.Z==rise && q.A.Z<rise)) &&
-                !stairMesh.Ground.Any(q=>q.A.X==256 && q.N.Y== -1 &&
+                !spans.Any(q=>q.A.X==256 && q.N.Y== -1 &&
                     q.A.Y==cap+rise && q.D.Z==rise),
                 "both back cuts are vertical and leave the center of the trail open");
             check(new[]{stairs.Left-2,stairs.Right+1}.All(x=>{

@@ -217,8 +217,13 @@ internal readonly record struct FenceCell(int Owner,int X,int Y,Links Links,bool
     public int PostY=>Y+(MapFrame switch {361 or 411=>1,386=>4,_=>0});
     public int SupportY=>FloorY??PostY+4;
 }
-internal readonly record struct Timber(int Owner,Vector3 Lo,Vector3 Hi,uint Ink,int AtlasRow=-1,float Bevel=0,bool Oval=false,float Taper=0)
+internal readonly record struct Timber(int Owner,Vector3 Lo,Vector3 Hi,uint Ink,int AtlasRow=-1,float Bevel=0,bool Oval=false,float Taper=0,float Grade=0)
 {
+    // Lo and Hi describe the north cross section. Grade is the change
+    // in height at the south end of a sloped timber.
+    internal float Slope=>Grade==0?0:Grade/(Hi.Y-Lo.Y);
+    internal float OffsetAt(float y)=>(y-Lo.Y)*Slope;
+    internal Vector3 TopNormal=>Grade==0?Vector3.UnitZ:Vector3.Normalize(new Vector3(0,-Slope,1));
     // Inset across the short axis. Equal sides form a hipped pillar cap.
     internal float CutX=>Hi.X-Lo.X<=Hi.Y-Lo.Y?Taper:0;
     internal float CutY=>Hi.Y-Lo.Y<=Hi.X-Lo.X?Taper:0;
@@ -304,17 +309,19 @@ internal sealed class FenceGeometry
     public FenceGeometry(int w,int h,WorldGeometry data,Terrain? land)
     {
         width=w;
+        var grades=FenceGrade.Solve(data,c=>land?.Support(c.PostX,c.SupportY)??0);
         foreach(var cell in data.Fences.Values)
         {
             int x=cell.X,y=cell.Y;
-            float z=land?.Support(cell.PostX,cell.SupportY)??0;
-            void Box(float ax,float ay,float bx,float by,float low,float high,uint ink,float bevel=0,bool oval=false,float taper=0)
+            var grade=grades[(x,y)];
+            float z=grade.Level;
+            void Box(float ax,float ay,float bx,float by,float low,float high,uint ink,float bevel=0,bool oval=false,float taper=0,float tilt=0)
             {
                 var a=new Vector3(Math.Min(ax,bx),Math.Min(ay,by)+z,z+low);
                 var b=new Vector3(Math.Max(ax,bx),Math.Max(ay,by)+z,z+high);
                 int id=Parts.Count;
                 int row=cell.ReturnLength==0?-1:low switch { 0=>4, 14=>10, _=>18 };
-                Parts.Add(new(cell.Owner,a,b,ink,row,bevel,oval,taper));
+                Parts.Add(new(cell.Owner,a,b,ink,row,bevel,oval,taper,tilt));
                 for(int v=Math.Max(0,(int)a.Y);v<Math.Min(h,b.Y);v++)
                 for(int u=Math.Max(0,(int)a.X);u<Math.Min(w,(int)b.X);u++)
                 {
@@ -332,7 +339,7 @@ internal sealed class FenceGeometry
                 Box(x-3,y,x+3,end,14,20,cell.Ink);
                 continue;
             }
-            void Add(in Timber part)=>Box(part.Lo.X,part.Lo.Y,part.Hi.X,part.Hi.Y,part.Lo.Z,part.Hi.Z,part.Ink,part.Bevel,part.Oval,part.Taper);
+            void Add(in Timber part)=>Box(part.Lo.X,part.Lo.Y,part.Hi.X,part.Hi.Y,part.Lo.Z,part.Hi.Z,part.Ink,part.Bevel,part.Oval,part.Taper,part.Grade);
             if(cell.Gate && cell.Links!=Links.None)
             {
                 int dx=(cell.Links&(Links.West|Links.East))!=0?16:0,dy=16-dx;
@@ -356,7 +363,7 @@ internal sealed class FenceGeometry
             }
             Link(Links.West,-1,0);Link(Links.East,1,0);
             Link(Links.North,0,-1);Link(Links.South,0,1);
-            var body=new GateBody(cell with {Links=connected},false,false);
+            var body=new GateBody(cell with {Links=connected},false,false,grade);
             foreach(var part in body.Parts)Add(part);
             if((cell.NativeWood || cell.Material is "323" or "324" or "298") && !cell.Gate)wooden.Add(cell.Owner,(body,z));
         }
@@ -368,7 +375,8 @@ internal sealed class FenceGeometry
             foreach(int index in list)
             {
                 var p=Parts[index];
-                if(p.Owner!=except && z>=p.Lo.Z && z<p.Hi.Z &&
+                float local=z-p.OffsetAt(i/width+.5f);
+                if(p.Owner!=except && local>=p.Lo.Z && local<p.Hi.Z &&
                    (p.Taper==0 || p.ContainsAt(i%width+.5f,i/width+.5f,z)) &&
                    (p.Bevel==0 && !p.Oval || p.Contains(i%width+.5f,i/width+.5f)))return true;
             }

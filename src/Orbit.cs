@@ -31,6 +31,7 @@ internal sealed class WorldMesh
     internal readonly record struct Patch(Vector3 A,Vector3 B,Vector3 C,Vector3 D,Vector3 N,bool UnderDeck,bool Unpainted=false,bool RockSide=false,bool PaintHiddenGround=false,bool Liquid=false);
     internal readonly List<Patch> Ground=new();
     internal int AssetStart,AssetEnd;
+    internal readonly List<CliffWall> Walls=new();
     internal readonly Dictionary<Vector3,Vector3> CoastNormals=new();
     internal Scene? Source;
     internal readonly record struct Batch(int Start,int End,Vector3 Center,Vector3 Radius);
@@ -739,8 +740,10 @@ internal sealed partial class Survey
             Quad(d,a,aa,dd,Vector3.Normalize(new Vector3(-rise.Z,0,u.X)));
             return;
         }
-        Quad(a,b,c,d,-Vector3.UnitZ);
-        Quad(a+rise,b+rise,c+rise,d+rise,Vector3.UnitZ);
+        c.Z+=bar.Grade;d.Z+=bar.Grade;
+        var top=bar.TopNormal;
+        Quad(a,b,c,d,-top);
+        Quad(a+rise,b+rise,c+rise,d+rise,top);
         Quad(a,b,b+rise,a+rise,-Vector3.UnitY);
         Quad(c,d,d+rise,c+rise,Vector3.UnitY);
         Quad(b,c,c+rise,b+rise,Vector3.UnitX);
@@ -1208,12 +1211,17 @@ internal sealed partial class Survey
             foreach(var wall in land.AuthoredWalls)
                 if(wall.Normal.Y<=0)Quad(wall.A,wall.B,wall.C,wall.D,wall.Normal);
             DrawDeck(land);
-            if(!loft)JoinGround(scene,land,area,scene.Frame.PlumbBanks,scene.Frame.ReviewChannel,basin!=null,
-                scene.Frame.World.PortalStone==null?-1:BackwoodsPortal.East-area.X);
+            if(!loft)
+            {
+                int start=mesh?.Ground.Count??0;
+                JoinGround(scene,land,area,scene.Frame.PlumbBanks,scene.Frame.ReviewChannel,basin!=null,
+                    scene.Frame.World.PortalStone==null?-1:BackwoodsPortal.East-area.X);
+                if(collecting)CliffWall.Assemble(mesh!,start,area);
+            }
             if(collecting)mesh!.AssetStart=mesh.Ground.Count;
             foreach(var (_,part,offset) in land.Instances)
                 foreach(var p in part.Panels)
-                    Quad(p.A+offset,p.B+offset,p.C+offset,p.D+offset,p.Normal);
+                    Quad(p.A+offset,p.B+offset,p.C+offset,p.D+offset,p.Normal,rockSide:p.RockSide);
             if(collecting)mesh!.AssetEnd=mesh.Ground.Count;
         }
         else if(scene.Shore.Spans.Count==0)
@@ -1439,7 +1447,7 @@ internal sealed partial class Survey
                 bool west=CliffCap(i-1);
                 var (a,b)=Edge(west?i-1:i,x,y,west?.5f:-.5f);
                 float foot=land.Bed(west?i:i-1);
-                Quad(a with {Z=foot},b with {Z=foot},b,a,west?Vector3.UnitX:-Vector3.UnitX,unpainted:true);
+                Quad(a with {Z=foot},b with {Z=foot},b,a,west?Vector3.UnitX:-Vector3.UnitX,unpainted:true,rockSide:true);
             }
             else if(reviewChannel && !continuousBasin && x>0 && land.Tile(x,y).Water && land.Tile(x-1,y).Water &&
                 !bank && !land.Bank(i-1) && land.OpenWater(i)!=land.OpenWater(i-1))
@@ -1491,8 +1499,12 @@ internal sealed partial class Survey
                         }
                     }
                     else if(!(a.Y==b.Y && a.Y==c.Y && a.Y==d.Y) && (a!=c || b!=d))
+                    {
+                        bool stone=!shoreTurn && (land.Landscape!=null || wall || land.IsFace(i-1) ||
+                            land.Tile(x,y).Cliff!=null || land.Tile(x-1,y).Cliff!=null || land.FarmBack(i));
                         Quad(a,c,d,b,other>z?Vector3.UnitX:-Vector3.UnitX,
-                            unpainted:caves && (land.CaveCourse(i) || land.CaveCourse(i-1)));
+                            unpainted:stone || caves && (land.CaveCourse(i) || land.CaveCourse(i-1)),rockSide:stone);
+                    }
                 }
             }
             if(y>0 && land.SideCell(i-w))continue;
@@ -1512,7 +1524,7 @@ internal sealed partial class Survey
                 // so it cannot cover the exposed water on the same ray.
                 if(foot<0 && land.Tile(x,lowerRow).Water)
                     foot=Math.Min(foot,land.WaterLevel(x,lowerRow));
-                Quad(a with {Z=foot},b with {Z=foot},b,a,north?Vector3.UnitY:-Vector3.UnitY,unpainted:true);
+                Quad(a with {Z=foot},b with {Z=foot},b,a,north?Vector3.UnitY:-Vector3.UnitY,unpainted:true,rockSide:foot>=0);
                 // The water or low shelf extends beneath the projected
                 // crest until it meets the foot of this vertical return.
                 Quad(new(x,y+foot,foot),new(x+1,y+foot,foot),
