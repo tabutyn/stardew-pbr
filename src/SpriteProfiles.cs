@@ -285,7 +285,9 @@ internal sealed class SpriteProfiles
         // Bounds measured after compositing can exclude a whole root or
         // split a plant where an adjacent rail or leaf was drawn last.
         var fitted=sprite;
-        if(tree.Top>0 && sprite.Kind==Kind.Canopy)
+        if(tree.RootFrame && sprite.Kind==Kind.Canopy)
+            fitted=sprite with {X=tree.X-tree.Width/2,Y=tree.Y-tree.Height,Width=tree.Width,Height=tree.Height};
+        else if(tree.Top>0 && sprite.Kind==Kind.Canopy)
         {
             int x0=sprite.X,x1=x0+sprite.Width,y0=sprite.Y;
             foreach(var (a,b,row) in tree.Rows())
@@ -302,7 +304,7 @@ internal sealed class SpriteProfiles
         int right=fitted.X+fitted.Width;
         if(fitted.Width is <2 or >128 || rows is <2 or >128 ||
            right<=0 || bottom<=0 || fitted.X>=width || fitted.Y>=height ||
-           !tree.CompleteArt && !tree.WildTree.Authored && !tree.Orchard.Authored &&
+           !tree.CompleteArt && !tree.RootFrame && !tree.WildTree.Authored && !tree.Orchard.Authored &&
                 (fitted.X<0 || fitted.Y<0 || right>width))
             return false;
         for(int y=Math.Max(0,fitted.Y);y<Math.Min(bottom,height);y++)
@@ -416,8 +418,8 @@ internal sealed class SpriteProfiles
                 distance[i]=1+Math.Min(distance[i-1],distance[i-stride]);
         }
         bool rooted=accent==GroundAccent.None && (shape is Kind.Tree or Kind.FruitTree or Kind.Stump or Kind.Seedling ||
-            shape==Kind.Canopy && (h>=56 || h>w));
-        int rootBand=shape==Kind.Stump?Math.Min(17,Math.Max(6,h/2)):Math.Min(19,h/4);
+            shape==Kind.Canopy && (h>=56 || h>w || h>=32 && w<=32));
+        int rootBand=shape==Kind.Stump?Math.Min(17,Math.Max(6,h/2)):Math.Min(w>=80?27:19,h/4);
         var roots=rooted?RootFoot.Trace(w,h,pixels,rootBand,shape==Kind.Stump):null;
         // Native Town tree 782 has two tiers of root tips. The rear toes
         // reach the soil 15 rows above the center toe, even with connected
@@ -425,6 +427,7 @@ internal sealed class SpriteProfiles
         bool spur=shape==Kind.Canopy && w==64 && h==112 && roots!=null &&
             roots.Ends.Count(end=>end>0) is >=24 and <=31;
         if(spur)roots=roots! with {Y=(roots.Ends.Max()-h-21)*.5f};
+        int rootToe=roots?.Ends.Max()??0;
         var trunk=tree?new (float Center,float Radius)[h+1]:Array.Empty<(float,float)>();
         if(tree)
         {
@@ -585,6 +588,16 @@ internal sealed class SpriteProfiles
             // Shifting Z and Y by the same amount retains the painted view.
             float z=Min(-row+(tree?crownLimit:0),center+thickness*toneFactor);
             float rearZ=Max(0,center-thickness);
+            if(boulder==Boulder.RailClosure)
+            {
+                // Mountain.draw covers the open treads with a separate
+                // 64x80 sprite only while the pass is blocked. Its face
+                // stands on the lower field. Give the rear enough depth
+                // to intersect the boards, leaving the open flight intact.
+                float rise=-row;
+                z=Max(0,rise-1.5f);
+                rearZ=Max(0,rise-40);
+            }
             if(boulder==Boulder.Glittering)
             {
                 // A stream blockage sits on the submerged bed but its
@@ -625,6 +638,16 @@ internal sealed class SpriteProfiles
                     float side=Math.Clamp((Math.Abs(x-roots.X)-4f)/4f,0,1);
                     float toe=Math.Clamp((y-h+29)/8f,0,1);
                     lift*=1-side*toe*toe*(3-2*toe);
+                }
+                // The central root projects in front of the narrower
+                // stem and the rear pair. Move both coordinates down
+                // the camera ray, preserving the actual alpha holes.
+                if(shape==Kind.Canopy && roots.RearRow>0)
+                {
+                    float tip=rootToe;
+                    float r=Math.Clamp((y-roots.RearRow)/Max(1,tip-roots.RearRow),0,1);
+                    float centerToe=Max(0,1-Math.Abs(x-roots.X)/6);
+                    z+=centerToe*4*r*(1-r)*2.5f;
                 }
                 z*=lift;rearZ*=lift;
             }

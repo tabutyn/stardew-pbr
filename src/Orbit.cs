@@ -340,6 +340,7 @@ internal sealed partial class Survey
                     }
                     bool sign=(uint)id<scene.Proxies.Length && scene.Proxies[id].Art.Design==Design.MapMarket &&
                         ModelLights.JojaPanel(point.X-scene.Proxies[id].Art.X,point.Y-point.Z-scene.Proxies[id].Art.Y);
+                    if(sign && light.Settings.Torches)glow+=ModelLights.SignLight(rgb);
                     int actor=ActorRays.Owner(0)-id;
                     float support=0;
                     var finish=metal?new Material(.86f,.24f):new Material(0,.9f);

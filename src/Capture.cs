@@ -1744,13 +1744,14 @@ internal sealed partial class Capture
                 Design.MapMineCart=>Kind.Transport,
                 _ when MineLobbyArt.Model(siteModel.Design) || DungeonArt.Model(siteModel.Design)=>Kind.Prop,
                 Design.MapSummitGateRock or Design.MapFarmStatue or Design.MapFarmStump or Design.MapFarmFlowers or Design.MapTrailBox or
-                Design.MapCampTent or Design.MapTrailPost or Design.MapPorchTable=>Kind.Prop,
+                Design.MapCampTent or Design.MapTrailPost or Design.MapPorchTable or Design.MapRailCart or Design.MapFareMeter=>Kind.Prop,
                 _ when BeachPierArt.Model(siteModel.Design)=>Kind.Prop,
                 _ when SewerArt.Model(siteModel.Design) || TunnelArt.Model(siteModel.Design) || SummitArt.Model(siteModel.Design) || GuildArt.Model(siteModel.Design) || FieldOfficeArt.Model(siteModel.Design) || RailStationArt.Model(siteModel.Design) || MuseumArt.Model(siteModel.Design) || ShopRoomArt.Model(siteModel.Design) || SaloonArt.Model(siteModel.Design) || AnimalRoomArt.Model(siteModel.Design) || TradesRoomArt.Model(siteModel.Design) || (GlassRoomArt.Model(siteModel.Design) || HutchHardware.Model(siteModel.Design)) || ScienceRoomArt.Model(siteModel.Design) || CenterRoomArt.Model(siteModel.Design) || WizardRoomArt.Model(siteModel.Design)=>Kind.Prop,
                 Design.KitchenSide or Design.KitchenBack=>Kind.Prop,
                 Design.MapCalderaForge=>Kind.Machine,
                 Design.MarketFloatLantern=>Kind.Prop,
                 _ when MarketArt.IsBoat(siteModel.Design)=>Kind.Transport,
+                Design.TownPebble=>Kind.Rock,
                 _ when PublicScenery.IsModel(siteModel.Design) || TownStreet.Fixture(siteModel.Design)=>Kind.Prop,
                 Design.MapSwampTree or Design.MapSwampSapling or Design.MapWitchCauldron or
                 Design.MapWitchShrineLeft or Design.MapWitchShrineCenter or Design.MapWitchShrineRight=>Kind.Prop,
@@ -2324,7 +2325,7 @@ internal sealed partial class Capture
             if(!world.Paint.TryGetValue(id,out shape))
             {
                 world.Paint[id]=shape=new Cutout(l+spanX/2,t+spanY,spanX,spanY);
-                if(transport!=Design.None || exhibit.Design!=Design.None)silhouettes[id]=new Rectangle(l,t,spanX,spanY);
+                if(transport!=Design.None || exhibit.Design!=Design.None || boulder==Boulder.RailClosure)silhouettes[id]=new Rectangle(l,t,spanX,spanY);
             }
         }
         if(tex.Name=="tilesheets/craftables")craftableOwners.Add(id);

@@ -53,6 +53,27 @@ internal sealed partial class Terrain
         return best.Count>=3?(best.X,best.Y):null;
     }
 
+    // A planted trunk and every pose of its crown share one foundation.
+    // If the contact is painted across a steep toe, look just ahead of
+    // it for the first dry, level majority across the root footprint.
+    internal (int X,int Y) PlantedFoot(int x,int foot)
+    {
+        if((uint)x>=w || (uint)(foot-1)>=h || !IsFace((foot-1)*w+x) && !Tile(x,foot-1).Water)return (x,foot);
+        for(int y=foot;y<=Math.Min(h,foot+12);y++)
+        {
+            int low=-1,mid=-1,high=-1;
+            for(int u=Math.Max(0,x-4);u<=Math.Min(w-1,x+4);u+=2)
+            {
+                int i=(y-1)*w+u;
+                if(IsFace(i) || IsRamp(i) || Tile(u,y-1).Water)continue;
+                low=mid;mid=high;high=u;
+                if(low>=0 && high-low<=6 && Math.Abs(Support(low,y)-Support(mid,y))<=1 &&
+                    Math.Abs(Support(high,y)-Support(mid,y))<=1)return (mid,y);
+            }
+        }
+        return (x,foot);
+    }
+
     internal bool StructuralContact(int x,int y)
     {
         if(Landscape==null)return false;

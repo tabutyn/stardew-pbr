@@ -62,6 +62,22 @@ internal sealed partial class MapBuildings
             Kitchen(location);
             return;
         }
+        // These two fixtures share the outdoor atlas across maps.
+        // Require the matching top and foot from the same tilesheet.
+        if(location.Map.GetLayer("Buildings") is { } bases && location.Map.GetLayer("Front") is { } topsLayer)
+        {
+            for(int y=1;y<bases.LayerHeight;y++)
+            for(int x=0;x<bases.LayerWidth;x++)
+            {
+                if(bases.Tiles[x,y] is not {TileSheet:{SheetWidth:25} atlas,TileIndex:958 or 1057} item ||
+                    !atlas.ImageSource.EndsWith("outdoorsTileSheet",StringComparison.OrdinalIgnoreCase))continue;
+                int upper=item.TileIndex-25;
+                if(!Matches(topsLayer,atlas,upper,x,y-1))continue;
+                var design=item.TileIndex==958?Design.MapRailCart:Design.MapFareMeter;
+                RegisterPart(new(design,x*16,(y-1)*16,(x+1)*16,(y+1)*16),
+                    new[]{bases,topsLayer},atlas,(_,row,id)=>id==upper+25*row);
+            }
+        }
         if(!standardFarm && !dungeon && !slime && !animalHouse && !festivalMap && !greenhouse && siteName is not ("Town" or "Woods" or "Beach" or "BeachNightMarket" or "Desert" or "Forest" or "Mountain" or "Railroad" or "IslandWest" or "IslandNorth" or "Caldera" or "IslandEast" or "IslandSouth" or "WitchSwamp" or "WitchHut" or "Mine" or "Sewer" or "AdventureGuild" or "Summit" or "Tunnel" or "IslandFieldOffice" or "ArchaeologyHouse" or "Saloon" or "ManorHouse" or "SeedShop" or "Hospital" or "CommunityCenter" or "Blacksmith" or "FishShop" or "Greenhouse" or "ScienceHouse" or "WizardHouse" or "WizardHouseBasement"))return;
         var map=location.Map;
         var walls=map.GetLayer("Buildings");
@@ -520,10 +536,11 @@ internal sealed partial class MapBuildings
                 // use the same atlas block as the building.
                 if(design==Design.MapMarket && point.Y*16==site.Bottom-16 &&
                    point.X*16>site.Left && point.X*16<site.Right-16)continue;
-                // The carpenter's patio links to the same atlas patch,
-                // but its paving and yard props stand apart from the house.
+                // The fence is a continuation of the annex strip. Its
+                // two front jambs are separated by an open gate. Leave
+                // the telescope and ground out of the building mask.
                 if(design==Design.MapCarpenter && point.X*16<site.Left+48 &&
-                   point.Y*16>=site.Top+7*16)continue;
+                   point.Y*16>=site.Bottom-80 && !Builder.PatioFence(index))continue;
                 cells.TryAdd(point,new(site,sheet.ImageSource,columns,index));
             }
             // The three treads are in Back, below the door action.
@@ -1826,8 +1843,8 @@ internal sealed partial class MapBuildings
         bool theater=TheaterArt.Model(site.Design);
         bool authored=TownStreet.Fixture(site.Design) || site.Design is Design.MapFarmStatue or Design.MapFarmStump or Design.MapFarmFlowers or Design.MapTrailBox || MineLobbyArt.Model(site.Design) || SewerArt.Model(site.Design) || BeachPierArt.Model(site.Design) || TunnelArt.Model(site.Design) || SummitArt.Model(site.Design) || DungeonArt.Model(site.Design) || GuildArt.Model(site.Design) || FieldOfficeArt.Model(site.Design) || RailStationArt.Model(site.Design) || MuseumArt.Model(site.Design) || AnimalRoomArt.Model(site.Design) || TradesRoomArt.Model(site.Design) || (GlassRoomArt.Model(site.Design) || HutchHardware.Model(site.Design)) || ScienceRoomArt.Model(site.Design) || MazeArt.Model(site.Design) || site.Design==Design.MapSummitGateRock;
         authored|=FarmKitchen.Model(site.Design) || WizardRoomArt.Boundary(site.Design) || ManorRoomArt.Model(site.Design) ||
-            site.Design is Design.MapCarpenterGarage or Design.MapCampTent or Design.MapTrailPost or Design.MapPorchTable;
-        bool fixedBounds=authored || (site.Design is Design.TownPost or Design.TownRight or Design.TownLeft) ||
+            site.Design is Design.MapCarpenterGarage or Design.MapCampTent or Design.MapTrailPost or Design.MapPorchTable or Design.MapRailCart or Design.MapFareMeter;
+        bool fixedBounds=authored || site.Design==Design.MapCarpenter || (site.Design is Design.TownPost or Design.TownRight or Design.TownLeft) ||
             SaloonArt.Fixture(site.Design) || ShopRoomArt.Fixture(site.Design) ||
             ShopRoomArt.ClinicFixture(site.Design) || gorge || tent || theater || swamp || festival || landmark || site.Design is Design.MapCalderaForge or Design.MapIslandTreehouse;
         if(tent)bottom+=Builder.TentFooting;

@@ -22,7 +22,7 @@ internal static class SpriteSkin
                 continue;
             }
             bool stencil=frame.World.StencilOwners.Contains(id) || FarmKitchen.Model(sprite.Design) ||
-                sprite.Design==Design.MapCarpenterGarage;
+                sprite.Design is Design.MapCarpenterGarage or Design.MapCarpenter;
             bool machine=Builder.AuthoredCraftablePaint(sprite.Design);
             bool completePaint=machine || Builder.FarmObeliskModel(sprite.Design) || Builder.PetBowlModel(sprite.Design) || sprite.Design is Design.Mill or Design.ShippingBin or Design.Hut;
             bool measured=sprite.Design==Design.FurnitureTubeTV || Builder.MeasuredBuilding(sprite.Design) || Builder.MeasuredCraftable(sprite.Design);
@@ -57,10 +57,10 @@ internal static class SpriteSkin
             bool theater=TheaterArt.Model(sprite.Design);
             bool ranch=RanchArt.Model(sprite.Design);
             bool farmFixture=sprite.Design is Design.MapFarmStatue or Design.MapFarmStump or Design.MapFarmFlowers or Design.MapTrailBox or
-                Design.MapCampTent or Design.MapTrailPost or Design.MapPorchTable;
+                Design.MapCampTent or Design.MapTrailPost or Design.MapPorchTable or Design.MapRailCart or Design.MapFareMeter;
             bool street=sprite.Kind==Kind.House && TownStreet.Building(sprite.Design);
             bool streetFixture=TownStreet.Fixture(sprite.Design);
-            int limit=TownDetails.Return(sprite.Design)?512:street?256:measured?160:saloon || stableInterior || maze || trades || greenhouse || workshop || wizard?400:GuildArt.Side(sprite.Design) || station || MuseumArt.Wall(sprite.Design) || ShopRoomArt.Rear(sprite.Design) || sprite.Design==Design.MapCenterRear?320:upgrade || fishShop?224:festival || ranch || field || museum?160:wreck || MarketArt.IsBoat(sprite.Design)?320:sprite.Kind==Kind.Transport || theater?256:cabin?160:128;
+            int limit=sprite.Design==Design.MapCarpenter?224:TownDetails.Return(sprite.Design)?512:street?256:measured?160:saloon || stableInterior || maze || trades || greenhouse || workshop || wizard?400:GuildArt.Side(sprite.Design) || station || MuseumArt.Wall(sprite.Design) || ShopRoomArt.Rear(sprite.Design) || sprite.Design==Design.MapCenterRear?320:upgrade || fishShop?224:festival || ranch || field || museum?160:wreck || MarketArt.IsBoat(sprite.Design)?320:sprite.Kind==Kind.Transport || theater?256:cabin?160:128;
             if((sprite.Kind is not (Kind.Furniture or Kind.Transport) && !street && !streetFixture && !measured && !stencil && !cabin && !tent && !forge && !treehouse && !theater && !swamp && !festival && !mine && !pier && !sewer && !tunnel && !guild && !station && !field && !museum && !saloon && !shop && !center && !wizard && !stableInterior && !maze && !trades && !greenhouse && !workshop && !summit && !fishShop && !upgrade && !woodland && !ranch && !farmFixture && sprite.Design!=Design.MarketFloatLantern &&
                 !PublicScenery.IsModel(sprite.Design) && !ResortArt.IsModel(sprite.Design) && !DesertArt.IsModel(sprite.Design)) || proxy.Mesh is not { } template ||
                sprite.Width<2 || sprite.Width>limit || sprite.Height<2 || sprite.Height>limit)continue;
@@ -567,11 +567,11 @@ internal static class SpriteSkin
             if(!cache.TryGetValue(key,out var skin))
             {
                 cache[key]=skin=FitReviewSolid(sprite.Design,template,mask) ?? Builder.FitMeasuredFurniture(sprite,template,mask) ?? Shape(template,mask,street || sprite.Kind==Kind.Transport || cabin || theater || swamp || festival || upgrade || woodland || fishShop || ranch,
-                    wreck?.9f:street || cabin || theater || swamp || festival || upgrade || woodland || fishShop || ranch?.6f:0,preserveSolid:street || FarmKitchen.Model(sprite.Design) || sprite.Design==Design.MapTownFountain || streetFixture && sprite.Design is not
+                    wreck?.9f:street || cabin || theater || swamp || festival || upgrade || woodland || fishShop || ranch?.6f:0,preserveSolid:street || sprite.Design==Design.MapCarpenter || FarmKitchen.Model(sprite.Design) || sprite.Design==Design.MapTownFountain || streetFixture && sprite.Design is not
                         (Design.TownTuft or Design.TownBloom) || farmFixture || measured || Builder.FixedTableRise(sprite.Design)>0 || sprite.Design==Design.StoneFireplace || TheaterArt.ClosedShell(sprite.Design) || mine || sewer || tunnel || guild || maze || stableInterior || IceFestivalArt.Model(sprite.Design) || FlowerFestivalArt.Model(sprite.Design) || trades || greenhouse || center || wizard || shop || saloon || workshop || station || field && !FieldOfficeArt.Specimen(sprite.Design) && sprite.Design!=Design.MapFieldCanvas || museum && !MuseumArt.Exhibit(sprite.Design) && sprite.Design!=Design.MapMuseumDivider || summit || pier || woodland || fishShop || ranch || TownUpgradeArt.ClosedShell(sprite.Design),
                     forwardPaint:IrrigationArt.BaseModel(sprite.Design)?template.ForwardDepth:0,minimumHeight:MuseumArt.Exhibit(sprite.Design)?MuseumArt.TableTop:
                         Math.Max(Builder.CraftableContactMinimum(sprite.Design),FieldOfficeArt.Support(sprite.Design)),
-                    measuredContacts:street || FarmKitchen.Model(sprite.Design) || streetFixture || measured || HutchHardware.Model(sprite.Design) ||
+                    measuredContacts:street || sprite.Design==Design.MapCarpenter || FarmKitchen.Model(sprite.Design) || streetFixture || measured || HutchHardware.Model(sprite.Design) ||
                         sprite.Design is Design.MapAnimalBarrel or Design.MapAnimalPen or Design.MapAnimalWood or Design.MapAnimalTools or Design.MapAnimalFeed or Design.MapGlassPot or Design.MapGlassEdging);
             }
             proxies[id]=proxy with { Mesh=skin };

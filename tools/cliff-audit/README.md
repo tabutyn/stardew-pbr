@@ -79,3 +79,13 @@ dotnet tools/cliff-audit/bin/Release/net8.0/CliffAudit.dll "$content" --pins wor
 ```
 
 The report converts open pins to map tiles using the art camera projection. Each pin lists the complete native tile stack. Look up a sheet and frame in `frames` to find every occurrence grouped by stack, including hidden layers. Compare a failing combination with an intact one, then check each affected stack in the shared renderer. Repetition alone cannot prove a defect. The scan uses base maps and their atlas IDs. Runtime edits, asset replacements and moving entities require live checks. Unmapped pins stay in `unknown`. For alternate farm layouts use the matching yard map because a plain Farm pin has no layout identifier.
+
+## Replaying resolved notes
+
+Use the resolution commit prefixes after the note file. This selects that batch even after the queue has moved on. Omit the prefixes to scan current open notes.
+
+```sh
+dotnet tools/cliff-audit/bin/Release/net8.0/CliffAudit.dll "$content" --pins world-notes.json 70d913d 6353f44 aca015f > /tmp/map-replay.json
+```
+
+Check `unknown` for missing maps. The `frames` table includes every matched placement, grouped by its original layer stack. The `geometry` array replays the supported terrain layouts for each season. It checks finite cell heights and the waterfall joins. The `assemblies` array reports bridge approaches, bed frames, street fixtures and tree coverage. The fixture and tree checks compare the reconstructed silhouettes with native atlas masks. These tests cannot identify an unrecorded moving object from a path tile alone.

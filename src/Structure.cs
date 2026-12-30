@@ -217,7 +217,8 @@ internal sealed class Structure
         for(int i=0;i<mask.Length;i++)
         {
             if(mask[i]==0 || !float.IsFinite(original.visible[i]))continue;
-            if(roots!=null && roots.Ends[i%Width]>0 && i/Width>=roots.Ends[i%Width]-5)continue;
+            if(roots!=null && (roots.Weight(i%Width,i/Width)<1 ||
+                roots.Weight(i%Width+1,i/Width+1)<1))continue;
             if(original.visible[i]<Math.Min(minimumHeight,Height-i/Width-.5f) && float.IsFinite(visible[i]))continue;
             visible[i]=original.visible[i];
             normals[i]=original.normals[i];

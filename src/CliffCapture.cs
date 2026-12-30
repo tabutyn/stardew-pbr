@@ -202,6 +202,8 @@ internal sealed partial class Capture
                 sheets[native]=sheet=read(Game1.content.Load<Texture2D>(native.ImageSource));
             return sheet;
         }
+        if(!terrainOnly && location.Map.TileSheets.Any(t=>t.SheetWidth==32 && TownUpgradeArt.Sheet(t.ImageSource)))
+            ReadPlantings(location.Map.Layers,Sheet);
         ReadStreamFall(front,always,Sheet);
         if(terrainSprites.UsesAssets && !terrainSprites.Mixed)
         {

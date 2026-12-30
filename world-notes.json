@@ -6309,18 +6309,18 @@
     "X": 1651.5,
     "Y": 842.53125,
     "Z": 21.03125,
-    "Text": "the hood actually should not be flat, it has two creases on the hood",
+    "Text": "the hood actually should not be flat, it has two creases on the hood\nreopened: you messed up the two creases which are moslty front to back",
     "ModelId": "town:MapMarketVan",
     "ModelName": "Joja delivery van",
     "ModelRevision": "town-detail-1",
     "ModelX": 3.5,
     "ModelY": -21.46875,
     "ModelZ": 21.03125,
-    "UpdatedUtc": "2026-12-28T15:38:55.0499459Z",
+    "UpdatedUtc": "2026-12-30T22:05:27.359675Z",
     "Resolved": true,
-    "Resolution": "Split the van hood into a level center and two angled shoulders with creases at the grille edges.",
-    "ResolutionCommit": "b276bddd9cb5ba19cf75e5b45150c78b16e345a2",
-    "ResolvedUtc": "2026-12-28T16:11:58Z"
+    "Resolution": "Turned the two hood creases to run along the van from windscreen to nose.",
+    "ResolutionCommit": "70d913de6e0c6ad4c7b928d5154ea95634542189",
+    "ResolvedUtc": "2026-12-30T22:41:13Z"
   },
   {
     "Id": "824d0a8ea61f493eb3c273c7482465fa",
@@ -12941,9 +12941,10 @@
     "ModelName": "Stair edge · 441",
     "ModelRevision": "9452a9f",
     "UpdatedUtc": "2026-12-30T21:15:16.019912Z",
-    "Resolved": false,
-    "Resolution": "",
-    "ResolutionCommit": ""
+    "Resolved": true,
+    "Resolution": "Fitted the outer cliff caps to the narrow painted stone edge and kept the turf level at the join.",
+    "ResolutionCommit": "70d913de6e0c6ad4c7b928d5154ea95634542189",
+    "ResolvedUtc": "2026-12-30T22:41:13Z"
   },
   {
     "Id": "039ba6196041448799dc53f2395f3301",
@@ -12957,9 +12958,10 @@
     "ModelName": "Stair edge · 444",
     "ModelRevision": "9452a9f",
     "UpdatedUtc": "2026-12-30T21:15:22.103528Z",
-    "Resolved": false,
-    "Resolution": "",
-    "ResolutionCommit": ""
+    "Resolved": true,
+    "Resolution": "Fitted the outer cliff caps to the narrow painted stone edge and kept the turf level at the join.",
+    "ResolutionCommit": "70d913de6e0c6ad4c7b928d5154ea95634542189",
+    "ResolvedUtc": "2026-12-30T22:41:13Z"
   },
   {
     "Id": "608273a97e074d74a96495b312fd200e",
@@ -12973,9 +12975,10 @@
     "ModelName": "Corner crest · 294",
     "ModelRevision": "b89e48cc564a",
     "UpdatedUtc": "2026-12-30T21:15:55.688524Z",
-    "Resolved": false,
-    "Resolution": "",
-    "ResolutionCommit": ""
+    "Resolved": true,
+    "Resolution": "Continued the high shelf through the matched return stack and restricted the rock turn to its exposed rim.",
+    "ResolutionCommit": "70d913de6e0c6ad4c7b928d5154ea95634542189",
+    "ResolvedUtc": "2026-12-30T22:41:13Z"
   },
   {
     "Id": "467b742b048743818a2edaf71ba4fb89",
@@ -12986,9 +12989,10 @@
     "Z": 83.39533,
     "Text": "model has wierd piece here",
     "UpdatedUtc": "2026-12-30T21:16:23.453535Z",
-    "Resolved": false,
-    "Resolution": "",
-    "ResolutionCommit": ""
+    "Resolved": true,
+    "Resolution": "Fitted tree root tips to the planted foot and kept the trunk on its own side of the cliff.",
+    "ResolutionCommit": "70d913de6e0c6ad4c7b928d5154ea95634542189",
+    "ResolvedUtc": "2026-12-30T22:41:13Z"
   },
   {
     "Id": "0bc9456904674fffb6d989234f33aa08",
@@ -12999,9 +13003,10 @@
     "Z": 94.49719,
     "Text": "this trunk is on the top part of the geometry making it lit weird",
     "UpdatedUtc": "2026-12-30T21:17:03.737072Z",
-    "Resolved": false,
-    "Resolution": "",
-    "ResolutionCommit": ""
+    "Resolved": true,
+    "Resolution": "Fitted tree root tips to the planted foot and kept the trunk on its own side of the cliff.",
+    "ResolutionCommit": "70d913de6e0c6ad4c7b928d5154ea95634542189",
+    "ResolvedUtc": "2026-12-30T22:41:13Z"
   },
   {
     "Id": "a2369272c7b54410b23eef98fef810e5",
@@ -13015,9 +13020,10 @@
     "ModelName": "Corner base · 369",
     "ModelRevision": "b89e48cc564a",
     "UpdatedUtc": "2026-12-30T21:18:13.920238Z",
-    "Resolved": false,
-    "Resolution": "",
-    "ResolutionCommit": ""
+    "Resolved": true,
+    "Resolution": "Continued the high shelf through the matched return stack and restricted the rock turn to its exposed rim.",
+    "ResolutionCommit": "70d913de6e0c6ad4c7b928d5154ea95634542189",
+    "ResolvedUtc": "2026-12-30T22:41:13Z"
   },
   {
     "Id": "31350d2e24b2410cab1d6d077e386252",
@@ -13033,9 +13039,10 @@
       "Layer": "Back"
     },
     "UpdatedUtc": "2026-12-30T21:18:31.520385Z",
-    "Resolved": false,
-    "Resolution": "",
-    "ResolutionCommit": ""
+    "Resolved": true,
+    "Resolution": "The drawn Mountain passage blocker now has an upright boulder stencil separate from the stair flight.",
+    "ResolutionCommit": "70d913de6e0c6ad4c7b928d5154ea95634542189",
+    "ResolvedUtc": "2026-12-30T22:41:13Z"
   },
   {
     "Id": "f486ff5998504374b365f933f5fcf54d",
@@ -13046,9 +13053,10 @@
     "Z": 74.64,
     "Text": "these root tips, all of them, should be projected onto the ground behind",
     "UpdatedUtc": "2026-12-30T21:19:01.403661Z",
-    "Resolved": false,
-    "Resolution": "",
-    "ResolutionCommit": ""
+    "Resolved": true,
+    "Resolution": "Fitted tree root tips to the planted foot and kept the trunk on its own side of the cliff.",
+    "ResolutionCommit": "70d913de6e0c6ad4c7b928d5154ea95634542189",
+    "ResolvedUtc": "2026-12-30T22:41:13Z"
   },
   {
     "Id": "4c8cbac602cc4ed2a4e22eb8319edb6d",
@@ -13062,9 +13070,10 @@
     "ModelName": "Wall crest · 468",
     "ModelRevision": "9452a9f",
     "UpdatedUtc": "2026-12-30T21:19:35.387011Z",
-    "Resolved": false,
-    "Resolution": "",
-    "ResolutionCommit": ""
+    "Resolved": true,
+    "Resolution": "Reduced the turf lip on the 468 crest so the exposed rock begins higher and the boulder drops more steeply.",
+    "ResolutionCommit": "70d913de6e0c6ad4c7b928d5154ea95634542189",
+    "ResolvedUtc": "2026-12-30T22:41:13Z"
   },
   {
     "Id": "d5910b95aca843758f0a4a2d0e6a38b5",
@@ -13078,9 +13087,10 @@
     "ModelName": "Corner wall · 344",
     "ModelRevision": "b89e48cc564a",
     "UpdatedUtc": "2026-12-30T21:20:17.753842Z",
-    "Resolved": false,
-    "Resolution": "",
-    "ResolutionCommit": ""
+    "Resolved": true,
+    "Resolution": "Continued the high shelf through the matched return stack and restricted the rock turn to its exposed rim.",
+    "ResolutionCommit": "70d913de6e0c6ad4c7b928d5154ea95634542189",
+    "ResolvedUtc": "2026-12-30T22:41:13Z"
   },
   {
     "Id": "a3cdf38897e144d48eccf16de065372b",
@@ -13094,9 +13104,10 @@
     "ModelName": "Corner wall · 344",
     "ModelRevision": "b89e48cc564a",
     "UpdatedUtc": "2026-12-30T21:20:34.436881Z",
-    "Resolved": false,
-    "Resolution": "",
-    "ResolutionCommit": ""
+    "Resolved": true,
+    "Resolution": "Continued the high shelf through the matched return stack and restricted the rock turn to its exposed rim.",
+    "ResolutionCommit": "70d913de6e0c6ad4c7b928d5154ea95634542189",
+    "ResolvedUtc": "2026-12-30T22:41:13Z"
   },
   {
     "Id": "eb97ed8f939747588c400415b96a85e2",
@@ -13107,9 +13118,10 @@
     "Z": 73.75919,
     "Text": "project these root tips to the ground",
     "UpdatedUtc": "2026-12-30T21:20:48.354315Z",
-    "Resolved": false,
-    "Resolution": "",
-    "ResolutionCommit": ""
+    "Resolved": true,
+    "Resolution": "Fitted tree root tips to the planted foot and kept the trunk on its own side of the cliff.",
+    "ResolutionCommit": "70d913de6e0c6ad4c7b928d5154ea95634542189",
+    "ResolvedUtc": "2026-12-30T22:41:13Z"
   },
   {
     "Id": "079b9b4a32ec4f1181b7970e9e73d850",
@@ -13120,9 +13132,10 @@
     "Z": 120.67494,
     "Text": "project root tips on to ground",
     "UpdatedUtc": "2026-12-30T21:21:00.786845Z",
-    "Resolved": false,
-    "Resolution": "",
-    "ResolutionCommit": ""
+    "Resolved": true,
+    "Resolution": "Fitted tree root tips to the planted foot and kept the trunk on its own side of the cliff.",
+    "ResolutionCommit": "70d913de6e0c6ad4c7b928d5154ea95634542189",
+    "ResolvedUtc": "2026-12-30T22:41:13Z"
   },
   {
     "Id": "0efa63d736b34f6caf6cf9bf9f2ee74a",
@@ -13138,9 +13151,10 @@
       "Layer": "Back"
     },
     "UpdatedUtc": "2026-12-30T21:21:50.270647Z",
-    "Resolved": false,
-    "Resolution": "",
-    "ResolutionCommit": ""
+    "Resolved": true,
+    "Resolution": "Continued the high shelf through the matched return stack and restricted the rock turn to its exposed rim.",
+    "ResolutionCommit": "70d913de6e0c6ad4c7b928d5154ea95634542189",
+    "ResolvedUtc": "2026-12-30T22:41:13Z"
   },
   {
     "Id": "84a3fb436e6743efae1010e0013f9117",
@@ -13156,9 +13170,10 @@
       "Layer": "Back"
     },
     "UpdatedUtc": "2026-12-30T21:21:58.386892Z",
-    "Resolved": false,
-    "Resolution": "",
-    "ResolutionCommit": ""
+    "Resolved": true,
+    "Resolution": "Continued the high shelf through the matched return stack and restricted the rock turn to its exposed rim.",
+    "ResolutionCommit": "70d913de6e0c6ad4c7b928d5154ea95634542189",
+    "ResolvedUtc": "2026-12-30T22:41:13Z"
   },
   {
     "Id": "891bc3b4d4974d53b8cecf041c0defbd",
@@ -13172,9 +13187,10 @@
     "ModelName": "Rock face · 519",
     "ModelRevision": "d261ac6",
     "UpdatedUtc": "2026-12-30T21:22:08.636842Z",
-    "Resolved": false,
-    "Resolution": "",
-    "ResolutionCommit": ""
+    "Resolved": true,
+    "Resolution": "Retained the exposed stone at the bottom of the return and its contact with the path.",
+    "ResolutionCommit": "70d913de6e0c6ad4c7b928d5154ea95634542189",
+    "ResolvedUtc": "2026-12-30T22:41:13Z"
   },
   {
     "Id": "0e02def4ed9849d8aea8f63411aa9bf2",
@@ -13190,9 +13206,10 @@
       "Layer": "Buildings"
     },
     "UpdatedUtc": "2026-12-30T21:22:22.603522Z",
-    "Resolved": false,
-    "Resolution": "",
-    "ResolutionCommit": ""
+    "Resolved": true,
+    "Resolution": "Refit the whole carpenter shop, including the annex roof, upright frontage, low porch step and side rails.",
+    "ResolutionCommit": "70d913de6e0c6ad4c7b928d5154ea95634542189",
+    "ResolvedUtc": "2026-12-30T22:41:13Z"
   },
   {
     "Id": "7c9748b6a617469eb781019ecb8c9972",
@@ -13203,9 +13220,10 @@
     "Z": 68,
     "Text": "front on roof",
     "UpdatedUtc": "2026-12-30T21:22:30.786861Z",
-    "Resolved": false,
-    "Resolution": "",
-    "ResolutionCommit": ""
+    "Resolved": true,
+    "Resolution": "Refit the whole carpenter shop, including the annex roof, upright frontage, low porch step and side rails.",
+    "ResolutionCommit": "70d913de6e0c6ad4c7b928d5154ea95634542189",
+    "ResolvedUtc": "2026-12-30T22:41:13Z"
   },
   {
     "Id": "2a2d32bf11f1474ba9d6dd937be9912e",
@@ -13216,9 +13234,10 @@
     "Z": 51.13333,
     "Text": "front detail not like front of house at all",
     "UpdatedUtc": "2026-12-30T21:22:50.286852Z",
-    "Resolved": false,
-    "Resolution": "",
-    "ResolutionCommit": ""
+    "Resolved": true,
+    "Resolution": "Refit the whole carpenter shop, including the annex roof, upright frontage, low porch step and side rails.",
+    "ResolutionCommit": "70d913de6e0c6ad4c7b928d5154ea95634542189",
+    "ResolvedUtc": "2026-12-30T22:41:13Z"
   },
   {
     "Id": "434ba30b999a41e0bc7def472b33c0d7",
@@ -13229,9 +13248,10 @@
     "Z": 8,
     "Text": "no porch",
     "UpdatedUtc": "2026-12-30T21:22:59.3208Z",
-    "Resolved": false,
-    "Resolution": "",
-    "ResolutionCommit": ""
+    "Resolved": true,
+    "Resolution": "Refit the whole carpenter shop, including the annex roof, upright frontage, low porch step and side rails.",
+    "ResolutionCommit": "70d913de6e0c6ad4c7b928d5154ea95634542189",
+    "ResolvedUtc": "2026-12-30T22:41:13Z"
   },
   {
     "Id": "59c27d1045d345f28314d18469ccfdce",
@@ -13242,9 +13262,10 @@
     "Z": 27.5,
     "Text": "you need to just actually look at this house before you try to model it",
     "UpdatedUtc": "2026-12-30T21:23:32.421918Z",
-    "Resolved": false,
-    "Resolution": "",
-    "ResolutionCommit": ""
+    "Resolved": true,
+    "Resolution": "Refit the whole carpenter shop, including the annex roof, upright frontage, low porch step and side rails.",
+    "ResolutionCommit": "70d913de6e0c6ad4c7b928d5154ea95634542189",
+    "ResolvedUtc": "2026-12-30T22:41:13Z"
   },
   {
     "Id": "7f0d514046cb496d9ce536619c554459",
@@ -13258,9 +13279,10 @@
     "ModelName": "Diagonal · 470",
     "ModelRevision": "9452a9f",
     "UpdatedUtc": "2026-12-30T21:24:36.904867Z",
-    "Resolved": false,
-    "Resolution": "",
-    "ResolutionCommit": ""
+    "Resolved": true,
+    "Resolution": "Matched the tapered lip to the adjoining stone and extended the illustrated cliff edge into the turn.",
+    "ResolutionCommit": "70d913de6e0c6ad4c7b928d5154ea95634542189",
+    "ResolvedUtc": "2026-12-30T22:41:13Z"
   },
   {
     "Id": "d858bf85ee1042f083560dc7895075ef",
@@ -13274,9 +13296,10 @@
     "ModelName": "Diagonal crest · 440",
     "ModelRevision": "9452a9f",
     "UpdatedUtc": "2026-12-30T21:24:46.288948Z",
-    "Resolved": false,
-    "Resolution": "",
-    "ResolutionCommit": ""
+    "Resolved": true,
+    "Resolution": "Matched the tapered lip to the adjoining stone and extended the illustrated cliff edge into the turn.",
+    "ResolutionCommit": "70d913de6e0c6ad4c7b928d5154ea95634542189",
+    "ResolvedUtc": "2026-12-30T22:41:13Z"
   },
   {
     "Id": "4e914ba4364740279afadcf208cb5f40",
@@ -13290,9 +13313,10 @@
     "ModelName": "Diagonal crest · 440",
     "ModelRevision": "9452a9f",
     "UpdatedUtc": "2026-12-30T21:24:51.721921Z",
-    "Resolved": false,
-    "Resolution": "",
-    "ResolutionCommit": ""
+    "Resolved": true,
+    "Resolution": "Matched the tapered lip to the adjoining stone and extended the illustrated cliff edge into the turn.",
+    "ResolutionCommit": "70d913de6e0c6ad4c7b928d5154ea95634542189",
+    "ResolvedUtc": "2026-12-30T22:41:13Z"
   },
   {
     "Id": "d28fe773997147658212ff68625fec35",
@@ -13323,9 +13347,10 @@
     "ModelName": "Playground slide",
     "ModelRevision": "town-native-4",
     "UpdatedUtc": "2026-12-30T21:25:54.488979Z",
-    "Resolved": false,
-    "Resolution": "",
-    "ResolutionCommit": ""
+    "Resolved": true,
+    "Resolution": "Straightened the slide fascia and refit its supports inside the native silhouette.",
+    "ResolutionCommit": "70d913de6e0c6ad4c7b928d5154ea95634542189",
+    "ResolvedUtc": "2026-12-30T22:41:13Z"
   },
   {
     "Id": "d9a8f12a81824ccf8ba0872cbb658b52",
@@ -13360,9 +13385,10 @@
       "Layer": "Front"
     },
     "UpdatedUtc": "2026-12-30T21:26:37.923682Z",
-    "Resolved": false,
-    "Resolution": "",
-    "ResolutionCommit": ""
+    "Resolved": true,
+    "Resolution": "Treated a transparent marker in the turf run as continuous upper grass.",
+    "ResolutionCommit": "70d913de6e0c6ad4c7b928d5154ea95634542189",
+    "ResolvedUtc": "2026-12-30T22:41:13Z"
   },
   {
     "Id": "69a9521c5f004f2ab638336526b91133",
@@ -13378,9 +13404,10 @@
       "Layer": "Buildings"
     },
     "UpdatedUtc": "2026-12-30T21:26:47.55562Z",
-    "Resolved": false,
-    "Resolution": "",
-    "ResolutionCommit": ""
+    "Resolved": true,
+    "Resolution": "Treated a transparent marker in the turf run as continuous upper grass.",
+    "ResolutionCommit": "70d913de6e0c6ad4c7b928d5154ea95634542189",
+    "ResolvedUtc": "2026-12-30T22:41:13Z"
   },
   {
     "Id": "b4b80d111ae34117a68d927c1a07c286",
@@ -13396,9 +13423,10 @@
       "Layer": "Back"
     },
     "UpdatedUtc": "2026-12-30T21:26:52.405629Z",
-    "Resolved": false,
-    "Resolution": "",
-    "ResolutionCommit": ""
+    "Resolved": true,
+    "Resolution": "Treated a transparent marker in the turf run as continuous upper grass.",
+    "ResolutionCommit": "70d913de6e0c6ad4c7b928d5154ea95634542189",
+    "ResolvedUtc": "2026-12-30T22:41:13Z"
   },
   {
     "Id": "b29a456a62244acdb05db961435225b1",
@@ -13882,9 +13910,10 @@
     "ModelName": "Rock face · 447",
     "ModelRevision": "cba255a8aea8",
     "UpdatedUtc": "2026-12-30T21:05:07.7186875Z",
-    "Resolved": false,
-    "Resolution": "",
-    "ResolutionCommit": ""
+    "Resolved": true,
+    "Resolution": "Modeled a projecting fan, three hanging blades and the two exposed boulders on 447.",
+    "ResolutionCommit": "6353f4484f592c68763257ecb3ac263a706dfb76",
+    "ResolvedUtc": "2026-12-30T22:41:13Z"
   },
   {
     "Id": "7533e1752e3b46a5af8a66299aed01bb",
@@ -13963,9 +13992,10 @@
     "ModelName": "Wall crest · 446",
     "ModelRevision": "9452a9f",
     "UpdatedUtc": "2026-12-30T21:07:19.821766Z",
-    "Resolved": false,
-    "Resolution": "",
-    "ResolutionCommit": ""
+    "Resolved": true,
+    "Resolution": "Aligned the wet-backed rock columns as vertical waterfall supports with a shared base socket.",
+    "ResolutionCommit": "aca015f309e546355f58db2071b43103af99a82e",
+    "ResolvedUtc": "2026-12-30T22:41:13Z"
   },
   {
     "Id": "47c6bc598e1945acb64e2b982a8ce09c",
@@ -13981,9 +14011,10 @@
       "Layer": "Back"
     },
     "UpdatedUtc": "2026-12-30T21:08:08.7191355Z",
-    "Resolved": false,
-    "Resolution": "",
-    "ResolutionCommit": ""
+    "Resolved": true,
+    "Resolution": "Preserved the submerged floor on uncovered bed frames and kept the water above it level even at concave banks.",
+    "ResolutionCommit": "6353f4484f592c68763257ecb3ac263a706dfb76",
+    "ResolvedUtc": "2026-12-30T22:41:13Z"
   },
   {
     "Id": "5b2a5a2f2aad4ed385e6104faf83f37c",
@@ -13999,9 +14030,10 @@
       "Layer": "Back"
     },
     "UpdatedUtc": "2026-12-30T21:08:21.1856988Z",
-    "Resolved": false,
-    "Resolution": "",
-    "ResolutionCommit": ""
+    "Resolved": true,
+    "Resolution": "Seated the dry approaches at the first and last boards, including the angled shoulder beyond the last plank.",
+    "ResolutionCommit": "6353f4484f592c68763257ecb3ac263a706dfb76",
+    "ResolvedUtc": "2026-12-30T22:41:13Z"
   },
   {
     "Id": "73feabaa1b7b40dcbff46990aabfa0eb",
@@ -14017,9 +14049,10 @@
       "Layer": "Back"
     },
     "UpdatedUtc": "2026-12-30T21:08:29.385849Z",
-    "Resolved": false,
-    "Resolution": "",
-    "ResolutionCommit": ""
+    "Resolved": true,
+    "Resolution": "Seated the dry approaches at the first and last boards, including the angled shoulder beyond the last plank.",
+    "ResolutionCommit": "6353f4484f592c68763257ecb3ac263a706dfb76",
+    "ResolvedUtc": "2026-12-30T22:41:13Z"
   },
   {
     "Id": "cd01593095594f51846c46aaf9a24a09",
@@ -14033,9 +14066,10 @@
     "ModelName": "River 237 · W",
     "ModelRevision": "90af032",
     "UpdatedUtc": "2026-12-30T21:08:43.3857322Z",
-    "Resolved": false,
-    "Resolution": "",
-    "ResolutionCommit": ""
+    "Resolved": true,
+    "Resolution": "Fitted the bank against the painted width of the timber end. All four seasons measure level ground at the land side and open water at the other side.",
+    "ResolutionCommit": "6353f4484f592c68763257ecb3ac263a706dfb76",
+    "ResolvedUtc": "2026-12-30T22:41:13Z"
   },
   {
     "Id": "9018db616e574bb0ba8e63f7c3390ce8",
@@ -14051,9 +14085,10 @@
       "Layer": "Back"
     },
     "UpdatedUtc": "2026-12-30T21:08:55.4360833Z",
-    "Resolved": false,
-    "Resolution": "",
-    "ResolutionCommit": ""
+    "Resolved": true,
+    "Resolution": "Preserved the submerged floor on uncovered bed frames and kept the water above it level even at concave banks.",
+    "ResolutionCommit": "6353f4484f592c68763257ecb3ac263a706dfb76",
+    "ResolvedUtc": "2026-12-30T22:41:13Z"
   },
   {
     "Id": "0ffe337acd75476781be7a49a9661274",
@@ -14069,9 +14104,10 @@
       "Layer": "Back"
     },
     "UpdatedUtc": "2026-12-30T21:09:02.6220331Z",
-    "Resolved": false,
-    "Resolution": "",
-    "ResolutionCommit": ""
+    "Resolved": true,
+    "Resolution": "Preserved the submerged floor on uncovered bed frames and kept the water above it level even at concave banks.",
+    "ResolutionCommit": "6353f4484f592c68763257ecb3ac263a706dfb76",
+    "ResolvedUtc": "2026-12-30T22:41:13Z"
   },
   {
     "Id": "dd7fa9be4a564415a843ba8578369a5d",
@@ -14085,9 +14121,10 @@
     "ModelName": "Wall crest · 468",
     "ModelRevision": "9452a9f",
     "UpdatedUtc": "2026-12-30T21:09:27.3360205Z",
-    "Resolved": false,
-    "Resolution": "",
-    "ResolutionCommit": ""
+    "Resolved": true,
+    "Resolution": "Reduced the turf lip on the 468 crest so the exposed rock begins higher and the boulder drops more steeply.",
+    "ResolutionCommit": "6353f4484f592c68763257ecb3ac263a706dfb76",
+    "ResolvedUtc": "2026-12-30T22:41:13Z"
   },
   {
     "Id": "951ce8e81fcb41c9a8f2f73f442668f0",
@@ -14192,5 +14229,430 @@
     "Resolution": "Joined the lower return and seated the layered toe under the upper course. Verified the edges of the marked column beside the sewer.",
     "ResolutionCommit": "8f598a9409949d8ba9ac7a5e87d4a8bbf66f7bd1",
     "ResolvedUtc": "2026-12-30T22:08:28.132Z"
+  },
+  {
+    "Id": "1f05a32df77e4ce19a166cbc1bdbd869",
+    "Save": "457810770",
+    "Map": "BusStop",
+    "X": 190.5,
+    "Y": 432,
+    "Z": 6.5,
+    "Text": "this tree is diconnected",
+    "UpdatedUtc": "2026-12-30T21:54:20.632818Z",
+    "Resolved": true,
+    "Resolution": "Grouped multi-tile tree crowns with their own trunks and planted the base above the bank instead of on the riverbed.",
+    "ResolutionCommit": "70d913de6e0c6ad4c7b928d5154ea95634542189",
+    "ResolvedUtc": "2026-12-30T22:41:13Z"
+  },
+  {
+    "Id": "aeb4b2c4a4ad40db87fdb6536dfaeaef",
+    "Save": "457810770",
+    "Map": "BusStop",
+    "X": 592.5,
+    "Y": 52.921875,
+    "Z": 27.421875,
+    "Text": "this grass up here should be highground",
+    "GroundSprite": {
+      "Number": 277,
+      "Sheet": "Maps/spring_outdoorsTileSheet",
+      "Layer": "Buildings"
+    },
+    "UpdatedUtc": "2026-12-30T21:55:24.039195Z",
+    "Resolved": true,
+    "Resolution": "Gave connected shelf grass priority over the half-height approach. The measured rise is now 54.",
+    "ResolutionCommit": "70d913de6e0c6ad4c7b928d5154ea95634542189",
+    "ResolvedUtc": "2026-12-30T22:41:13Z"
+  },
+  {
+    "Id": "b7c42f8389254ba9ae903b7fee0985ab",
+    "Save": "457810770",
+    "Map": "BusStop",
+    "X": 504.5,
+    "Y": 49.25,
+    "Z": 39.75,
+    "Text": "this piece doesnt understand its on a 45",
+    "ModelId": "cliff:outdoorsTileSheet:465",
+    "ModelName": "Diagonal crest · 465",
+    "ModelRevision": "9452a9f",
+    "UpdatedUtc": "2026-12-30T21:55:56.807167Z",
+    "Resolved": true,
+    "Resolution": "Continued the clipped diagonal onto its lower socket across the map edge.",
+    "ResolutionCommit": "70d913de6e0c6ad4c7b928d5154ea95634542189",
+    "ResolvedUtc": "2026-12-30T22:41:13Z"
+  },
+  {
+    "Id": "521d1117cf614e4d8aed8e8cc9526e93",
+    "Save": "457810770",
+    "Map": "BusStop",
+    "X": 277.5,
+    "Y": 60.20459,
+    "Z": 17.70459,
+    "Text": "trunk tips projected onto ground",
+    "UpdatedUtc": "2026-12-30T21:56:12.028896Z",
+    "Resolved": true,
+    "Resolution": "Brought the root flare forward of the trunk and projected the tips to the support at its base.",
+    "ResolutionCommit": "70d913de6e0c6ad4c7b928d5154ea95634542189",
+    "ResolvedUtc": "2026-12-30T22:41:13Z"
+  },
+  {
+    "Id": "6c56d877453f4ba9b13e408a135042f4",
+    "Save": "457810770",
+    "Map": "BusStop",
+    "X": 233.5,
+    "Y": 48.5,
+    "Z": 0,
+    "Text": "model this cart and other carts in the game with boxes and good geometry",
+    "GroundSprite": {
+      "Number": 958,
+      "Sheet": "Maps/spring_outdoorsTileSheet",
+      "Layer": "Buildings"
+    },
+    "UpdatedUtc": "2026-12-30T21:56:30.045099Z",
+    "Resolved": true,
+    "Resolution": "Joined the paired outdoor cart frames into a standing cart with a recessed bed and separate wheels.",
+    "ResolutionCommit": "70d913de6e0c6ad4c7b928d5154ea95634542189",
+    "ResolvedUtc": "2026-12-30T22:41:13Z"
+  },
+  {
+    "Id": "8eef0a78514743d69a6b92f3bc85c92e",
+    "Save": "457810770",
+    "Map": "BusStop",
+    "X": 175.5,
+    "Y": 77.726265,
+    "Z": 45.226265,
+    "Text": "this tree should be a bit infront of the one on the left",
+    "UpdatedUtc": "2026-12-30T21:56:57.711519Z",
+    "Resolved": true,
+    "Resolution": "Brought the root flare forward of the trunk and projected the tips to the support at its base.",
+    "ResolutionCommit": "70d913de6e0c6ad4c7b928d5154ea95634542189",
+    "ResolvedUtc": "2026-12-30T22:41:13Z"
+  },
+  {
+    "Id": "833369a3643e44839c289186c8a15de8",
+    "Save": "457810770",
+    "Map": "BusStop",
+    "X": 174.5,
+    "Y": 76.26756,
+    "Z": 40.767567,
+    "Text": "base should be in front of main member",
+    "UpdatedUtc": "2026-12-30T21:57:09.461788Z",
+    "Resolved": true,
+    "Resolution": "Brought the root flare forward of the trunk and projected the tips to the support at its base.",
+    "ResolutionCommit": "70d913de6e0c6ad4c7b928d5154ea95634542189",
+    "ResolvedUtc": "2026-12-30T22:41:13Z"
+  },
+  {
+    "Id": "4ca776be548f493491e1671e9d511da2",
+    "Save": "457810770",
+    "Map": "BusStop",
+    "X": 205.5,
+    "Y": 155.5,
+    "Z": 0,
+    "Text": "this cliff should be on the high ground like below",
+    "ModelId": "cliff:outdoorsTileSheet:438",
+    "ModelName": "Stair edge · 438",
+    "ModelRevision": "b1bdc7588bc7",
+    "UpdatedUtc": "2026-12-30T21:57:24.509926Z",
+    "Resolved": true,
+    "Resolution": "Removed a lower shelf override on the high Bus Stop cap.",
+    "ResolutionCommit": "70d913de6e0c6ad4c7b928d5154ea95634542189",
+    "ResolvedUtc": "2026-12-30T22:41:13Z"
+  },
+  {
+    "Id": "ad41493b65b94934aaba519a30dffd57",
+    "Save": "457810770",
+    "Map": "BusStop",
+    "X": 215.5,
+    "Y": 187.66019,
+    "Z": 18.16018,
+    "Text": "geometry needs to stencil sprite better",
+    "UpdatedUtc": "2026-12-30T21:57:43.877461Z",
+    "Resolved": true,
+    "Resolution": "Tightened coverage for partial tree frames against the painted silhouette. This path marker had no saved model ID. Check the original view again.",
+    "ResolutionCommit": "70d913de6e0c6ad4c7b928d5154ea95634542189",
+    "ResolvedUtc": "2026-12-30T22:41:13Z"
+  },
+  {
+    "Id": "7670a3fe129a468a910106dc137f2cf7",
+    "Save": "457810770",
+    "Map": "BusStop",
+    "X": 281.5,
+    "Y": 166.5,
+    "Z": 0,
+    "Text": "model this as upright",
+    "GroundSprite": {
+      "Number": 1032,
+      "Sheet": "Maps/spring_outdoorsTileSheet",
+      "Layer": "Front"
+    },
+    "UpdatedUtc": "2026-12-30T21:57:54.127407Z",
+    "Resolved": true,
+    "Resolution": "Joined the meter head and stand into one upright silhouette.",
+    "ResolutionCommit": "70d913de6e0c6ad4c7b928d5154ea95634542189",
+    "ResolvedUtc": "2026-12-30T22:41:13Z"
+  },
+  {
+    "Id": "3177e36ab97f4092a50f9c1fb50789ff",
+    "Save": "457810770",
+    "Map": "Town",
+    "X": 247.5,
+    "Y": 1072,
+    "Z": 16.5,
+    "Text": "this is all horizontal fence top with no opening",
+    "ModelId": "town:MapTownFence",
+    "ModelName": "Picket fence",
+    "ModelRevision": "d261ac6",
+    "UpdatedUtc": "2026-12-30T21:59:03.475125Z",
+    "Resolved": true,
+    "Resolution": "Used a thin continuous horizontal fence top with open space underneath.",
+    "ResolutionCommit": "70d913de6e0c6ad4c7b928d5154ea95634542189",
+    "ResolvedUtc": "2026-12-30T22:41:13Z"
+  },
+  {
+    "Id": "2ca1ff423c8349cc861b7017b7b8b0b5",
+    "Save": "457810770",
+    "Map": "Town",
+    "X": 75.5,
+    "Y": 1195.5,
+    "Z": 54,
+    "Text": "this needs a hot fix, the tree just north requires this edge to be lowered",
+    "ModelId": "cliff:outdoorsTileSheet:419",
+    "ModelName": "Stair edge · 419",
+    "ModelRevision": "9452a9f",
+    "UpdatedUtc": "2026-12-30T22:00:11.994841Z",
+    "Resolved": true,
+    "Resolution": "Cut back the stone shoulder beside the tree while holding the shared end heights.",
+    "ResolutionCommit": "70d913de6e0c6ad4c7b928d5154ea95634542189",
+    "ResolvedUtc": "2026-12-30T22:41:13Z"
+  },
+  {
+    "Id": "93da5f0b33e445fdb4c69dc1eb88a250",
+    "Save": "457810770",
+    "Map": "Town",
+    "X": 153.5,
+    "Y": 1326.2314,
+    "Z": 86.731476,
+    "Text": "this is base of chimney",
+    "ModelId": "town:MapSamHouse",
+    "ModelName": "Sam and Jodi's house",
+    "ModelRevision": "6fdf4a6",
+    "UpdatedUtc": "2026-12-30T22:00:31.660323Z",
+    "Resolved": true,
+    "Resolution": "Fitted the chimney base to the roof pitch.",
+    "ResolutionCommit": "70d913de6e0c6ad4c7b928d5154ea95634542189",
+    "ResolvedUtc": "2026-12-30T22:41:13Z"
+  },
+  {
+    "Id": "cab7bb0643544d9b9ce0caabbc5bb59b",
+    "Save": "457810770",
+    "Map": "Town",
+    "X": 341.5,
+    "Y": 1601.85,
+    "Z": -4.6500716,
+    "Text": "water on cliff",
+    "GroundSprite": {
+      "Number": 1270,
+      "Sheet": "Maps/spring_outdoorsTileSheet",
+      "Layer": "Back"
+    },
+    "UpdatedUtc": "2026-12-30T22:01:14.128279Z",
+    "Resolved": true,
+    "Resolution": "Held opaque bank contacts above the ripple plane so water stops at the rock.",
+    "ResolutionCommit": "70d913de6e0c6ad4c7b928d5154ea95634542189",
+    "ResolvedUtc": "2026-12-30T22:41:13Z"
+  },
+  {
+    "Id": "5aab287abcf345c98bf7543c867e3074",
+    "Save": "457810770",
+    "Map": "Town",
+    "X": 424.5,
+    "Y": 1625.5,
+    "Z": -8,
+    "Text": "reflection here has odd pixels and missing horizontal strips",
+    "GroundSprite": {
+      "Number": 209,
+      "Sheet": "Maps/spring_outdoorsTileSheet",
+      "Layer": "Buildings2"
+    },
+    "UpdatedUtc": "2026-12-30T22:01:35.428164Z",
+    "Resolved": true,
+    "Resolution": "Connected neighboring reflection samples from the same surface, preserving gaps between different objects.",
+    "ResolutionCommit": "70d913de6e0c6ad4c7b928d5154ea95634542189",
+    "ResolvedUtc": "2026-12-30T22:41:13Z"
+  },
+  {
+    "Id": "7ded423c3f434b88a2b8e9fd9ebd02ec",
+    "Save": "457810770",
+    "Map": "Town",
+    "X": 701.5,
+    "Y": 1666.5,
+    "Z": -8,
+    "Text": "reflection of tree here is missing lots of pixels",
+    "GroundSprite": {
+      "Number": 1269,
+      "Sheet": "Maps/spring_outdoorsTileSheet",
+      "Layer": "Back"
+    },
+    "UpdatedUtc": "2026-12-30T22:02:00.041292Z",
+    "Resolved": true,
+    "Resolution": "Connected neighboring reflection samples from the same surface, preserving gaps between different objects.",
+    "ResolutionCommit": "70d913de6e0c6ad4c7b928d5154ea95634542189",
+    "ResolvedUtc": "2026-12-30T22:41:13Z"
+  },
+  {
+    "Id": "4e2438b1ead34ab4b22ded0b29e931b0",
+    "Save": "457810770",
+    "Map": "Town",
+    "X": 814.5,
+    "Y": 1693.5,
+    "Z": -8,
+    "Text": "tree above water is broken and missing",
+    "GroundSprite": {
+      "Number": 7,
+      "Sheet": "Maps/spring_outdoorsTileSheet",
+      "Layer": "AlwaysFront"
+    },
+    "UpdatedUtc": "2026-12-30T22:02:22.160519Z",
+    "Resolved": true,
+    "Resolution": "Grouped multi-tile tree crowns with their own trunks and planted the base above the bank instead of on the riverbed.",
+    "ResolutionCommit": "70d913de6e0c6ad4c7b928d5154ea95634542189",
+    "ResolvedUtc": "2026-12-30T22:41:13Z"
+  },
+  {
+    "Id": "dcdfd6ecdff14df2b7d4fed9f60d6670",
+    "Save": "457810770",
+    "Map": "Town",
+    "X": 925.5,
+    "Y": 1687.5,
+    "Z": -8,
+    "Text": "tree above water is on ground under water",
+    "GroundSprite": {
+      "Number": 7,
+      "Sheet": "Maps/spring_outdoorsTileSheet",
+      "Layer": "AlwaysFront"
+    },
+    "UpdatedUtc": "2026-12-30T22:02:34.509741Z",
+    "Resolved": true,
+    "Resolution": "Grouped multi-tile tree crowns with their own trunks and planted the base above the bank instead of on the riverbed.",
+    "ResolutionCommit": "70d913de6e0c6ad4c7b928d5154ea95634542189",
+    "ResolvedUtc": "2026-12-30T22:41:13Z"
+  },
+  {
+    "Id": "78491b7aa0474f88afb4003ab15bec06",
+    "Save": "457810770",
+    "Map": "Town",
+    "X": 1201.5,
+    "Y": 1496,
+    "Z": -3.5,
+    "Text": "weird ground because of bridge",
+    "GroundSprite": {
+      "Number": 940,
+      "Sheet": "Maps/spring_town",
+      "Layer": "Buildings"
+    },
+    "UpdatedUtc": "2026-12-30T22:02:54.440082Z",
+    "Resolved": true,
+    "Resolution": "Kept dry abutment paint on its approach and separated it from the bridge deck and water.",
+    "ResolutionCommit": "70d913de6e0c6ad4c7b928d5154ea95634542189",
+    "ResolvedUtc": "2026-12-30T22:41:13Z"
+  },
+  {
+    "Id": "3bd70f2e189247f5bf22d3bb71b43f3c",
+    "Save": "457810770",
+    "Map": "Town",
+    "X": 1738.5,
+    "Y": 1424,
+    "Z": 11.5,
+    "Text": "this is all flence top no wall edge",
+    "ModelId": "town:MapTownFence",
+    "ModelName": "Picket fence",
+    "ModelRevision": "d261ac6",
+    "UpdatedUtc": "2026-12-30T22:03:23.724869Z",
+    "Resolved": true,
+    "Resolution": "Used a thin continuous horizontal fence top with open space underneath.",
+    "ResolutionCommit": "70d913de6e0c6ad4c7b928d5154ea95634542189",
+    "ResolvedUtc": "2026-12-30T22:41:13Z"
+  },
+  {
+    "Id": "7e0d5319f58e4529b668650628db0a2f",
+    "Save": "457810770",
+    "Map": "Town",
+    "X": 1478.5,
+    "Y": 1280,
+    "Z": 7.5,
+    "Text": "lamp should be on front of house.\nWhen illuminated should be a point light that casts shadows",
+    "UpdatedUtc": "2026-12-30T22:03:57.525577Z",
+    "Resolved": true,
+    "Resolution": "Moved the lamp to the front bracket and added a shadow-casting light that brightens at dusk.",
+    "ResolutionCommit": "70d913de6e0c6ad4c7b928d5154ea95634542189",
+    "ResolvedUtc": "2026-12-30T22:41:13Z"
+  },
+  {
+    "Id": "6204a191b13545fbab4e17ec96bec462",
+    "Save": "457810770",
+    "Map": "Town",
+    "X": 1688.9946,
+    "Y": 1075.8894,
+    "Z": 18.892654,
+    "Text": "horizontal part of fence on post makes unconvincing shadows",
+    "ModelId": "town:TownRail",
+    "ModelName": "Timber rails",
+    "ModelRevision": "town-native-rail-foot-2",
+    "UpdatedUtc": "2026-12-30T22:04:35.860211Z",
+    "Resolved": true,
+    "Resolution": "Narrowed the crossboards so the posts stand clear of the rail.",
+    "ResolutionCommit": "70d913de6e0c6ad4c7b928d5154ea95634542189",
+    "ResolvedUtc": "2026-12-30T22:41:13Z"
+  },
+  {
+    "Id": "5cf9dd3dcbd44f58b42774d7d2669195",
+    "Save": "457810770",
+    "Map": "Town",
+    "X": 1769.5,
+    "Y": 1049.9731,
+    "Z": 3.4730556,
+    "Text": "this rock too shiny",
+    "ModelId": "town:TownPebble",
+    "ModelName": "Small stones",
+    "ModelRevision": "town-ground-1",
+    "UpdatedUtc": "2026-12-30T22:04:49.924289Z",
+    "Resolved": true,
+    "Resolution": "Reduced the pebble specular response and removed the metal finish.",
+    "ResolutionCommit": "70d913de6e0c6ad4c7b928d5154ea95634542189",
+    "ResolvedUtc": "2026-12-30T22:41:13Z"
+  },
+  {
+    "Id": "6d20ee31aa054962806797228175f69b",
+    "Save": "457810770",
+    "Map": "Town",
+    "X": 1533.5,
+    "Y": 830,
+    "Z": 75.5,
+    "Text": "jojo mark sign letters should look like they are glowwing with light bloom. Try to use cascade radiance effectively to get this sign to make major contribution to the area",
+    "ModelId": "town:MapMarket",
+    "ModelName": "JojaMart",
+    "ModelRevision": "town-native-4",
+    "UpdatedUtc": "2026-12-30T22:06:29.126375Z",
+    "Resolved": true,
+    "Resolution": "Brightened the sign lettering and raised the contribution from the two local cyan emitters to bloom and indirect light.",
+    "ResolutionCommit": "70d913de6e0c6ad4c7b928d5154ea95634542189",
+    "ResolvedUtc": "2026-12-30T22:41:13Z"
+  },
+  {
+    "Id": "17bc63866ce9486baf70de19435ce12d",
+    "Save": "457810770",
+    "Map": "Town",
+    "X": 1678.5,
+    "Y": 646.9667,
+    "Z": 53.466667,
+    "Text": "cliff not lined up well here",
+    "ModelId": "cliff:outdoorsTileSheet:468",
+    "ModelName": "Wall crest · 468",
+    "ModelRevision": "9452a9f",
+    "UpdatedUtc": "2026-12-30T22:07:11.657559Z",
+    "Resolved": true,
+    "Resolution": "Reduced the turf lip on the 468 crest so the exposed rock begins higher and the boulder drops more steeply.",
+    "ResolutionCommit": "6353f4484f592c68763257ecb3ac263a706dfb76",
+    "ResolvedUtc": "2026-12-30T22:41:13Z"
   }
 ]

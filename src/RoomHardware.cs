@@ -55,7 +55,15 @@ internal static class ModelLights
     // The lightbox projects onto the street and its surround. Suppress
     // both diffuse and specular on the emitting panel itself.
     internal static bool JojaPanel(float x,float row)=>x is >=67 and <134 && row is >=70 and <86;
-    internal static bool Emits(Design d,bool active=false)=>active && d==Design.FurnitureTubeTV || d is Design.MapMarket or Design.Hutch or Design.MapHutchLamp or Design.PortalFigure ||
+    // The lettering is cyan. Avoid lighting blue trim, steel, the
+    // white surround or a replacement closed-shop panel.
+    internal static Vector3 SignLight(Vector3 rgb)
+    {
+        float energy=Math.Clamp((Math.Min(rgb.Y,rgb.Z)-rgb.X-96)/80,0,1);
+        return new Vector3(12,154,181)*energy;
+    }
+
+    internal static bool Emits(Design d,bool active=false)=>d==Design.MapBlacksmith || active && d==Design.FurnitureTubeTV || d is Design.MapMarket or Design.Hutch or Design.MapHutchLamp or Design.PortalFigure ||
         GlowingPost(d) || PortableArcades.Model(d);
 
     // Positions are in the fixture's own front-relative coordinates.
@@ -68,10 +76,12 @@ internal static class ModelLights
         // renderers get the same world-space light positions.
         if(d==Design.FurnitureTubeTV)
             yield return new(new(15,1,20.5f),new(.44f,.76f,1.15f),Lighting.TorchReach);
+        if(d==Design.MapBlacksmith)
+            yield return new(new(23,5,38),new(2.1f,1.23f,.5f),Lighting.TorchReach,NightOnly:true);
         if(d==Design.MapMarket)
         {
             foreach(int x in new[]{82,116})
-                yield return new(new(x,8,68),new(.54f,1.93f,2.9f),Lighting.TorchReach);
+                yield return new(new(x,8,68),new(.76f,3.15f,4.5f),Lighting.TorchReach);
         }
         // Just outside the rim on the red membrane's front axis.
         if(d==Design.PortalFigure)

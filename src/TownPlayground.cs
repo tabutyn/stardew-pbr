@@ -66,10 +66,15 @@ internal sealed partial class Builder
         {
             var (top,bottom)=CrossSection(x);
             float span=Math.Max(1,bottom-top);
-            float across=Math.Clamp(2*(y-top)/span-1,-1,1);
             float rim=SlideLip(x);
             float radius=Math.Min(.32f*span,Math.Max(0,rim-.55f));
-            float z=rim-radius*MathF.Sqrt(Math.Max(0,1-across*across));
+            // The last four rows are the outside of the near sidewall.
+            // Project a vertical fascia from the rim. Wrapping the inner
+            // curve around it made the first support bend up the chute.
+            float wall=Math.Min(4,Math.Min(rim-.55f,span*.28f));
+            float edge=bottom-wall;
+            float across=Math.Clamp(2*(y-top)/Math.Max(.5f,edge-top)-1,-1,1);
+            float z=y>=edge?rim-(y-edge):rim-radius*MathF.Sqrt(Math.Max(0,1-across*across));
             return (z,Math.Max(0,z-1.15f));
         },compact:true);
 
@@ -101,7 +106,7 @@ internal sealed partial class Builder
         // The exposed legs beneath the chute drop to their own painted
         // feet. The leg silhouettes stay separate from the chute strip.
         AppendPaintedVolume(h,h,(x,y)=>x>=32 && ink(x,y) && !Chute(x,y),(x,y,_)=>
-            (Math.Max(0,h-y-4.5f),Math.Max(0,h-y-7.65f)),compact:true);
+            (Math.Max(0,h-y-4),Math.Max(0,h-y-7)),compact:true);
     }
 
     void FitSwings(Func<int,int,bool> ink)
