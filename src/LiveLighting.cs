@@ -172,13 +172,15 @@ internal sealed class LiveLighting
 
     internal bool LaunchTerrainReady=>orbit?.ElevationReady==true;
 
-    internal bool OpenLaunchOrbit(Point? focus)
+    internal bool OpenLaunchOrbit(Point? focus,Orbit? opening=null)
     {
         var cursor=TerrainPointer();
         var feet=Game1.player.GetBoundingBox();
         int offset=focus.HasValue?-100:100;
-        return BeginOrbit(new(default,cursor.X+offset,cursor.Y+40),focus??new(feet.Center.X/4,feet.Bottom/4),
-            cursor.X,cursor.Y,spotlight:focus.HasValue);
+        if(!BeginOrbit(new(default,cursor.X+offset,cursor.Y+40),focus??new(feet.Center.X/4,feet.Bottom/4),
+            cursor.X,cursor.Y,spotlight:focus.HasValue))return false;
+        if(focus.HasValue)orbit!.FrameLaunchSubject(opening);
+        return true;
     }
 
     internal bool OpenLaunchTerrain(string? location)
@@ -241,7 +243,6 @@ internal sealed class LiveLighting
                 },spotlight?picked.Light:lanternPosition,elevation,ReviewNote,dragging,
                 ReviewYard.IsObjectReviewMap(name)?ReviewNotePosition:null,
                 ReviewYard.IsObjectReviewMap(name)?ReviewApprove:null);
-            if(spotlight)orbit.FrameLaunchSubject();
             log.Log(elevation?"Opened the elevation inspector.":"Opened the orbit inspector.",LogLevel.Trace);
             return true;
         }
@@ -420,7 +421,7 @@ internal sealed class LiveLighting
                         helper.Input.Suppress(e.Button);
                         orbit.receiveKeyPress(noteKey);
                     }
-                    else if((e.Button is SButton.Escape or SButton.F9 or SButton.Q or SButton.C or SButton.M or SButton.Z or SButton.R or SButton.H
+                    else if((e.Button is SButton.Escape or SButton.F9 or SButton.Q or SButton.C or SButton.M or SButton.U or SButton.Z or SButton.R or SButton.H
                         or SButton.D9 or SButton.D0 or SButton.Home or SButton.Left or SButton.Right or SButton.Up or SButton.Down ||
                         orbit.ElevationReview && e.Button is SButton.D2 or SButton.D3 or SButton.D4
                             or SButton.OemOpenBrackets or SButton.OemCloseBrackets or SButton.V ||

@@ -7,6 +7,20 @@ namespace StardewPBR;
 // Its visible surface can belong to several different xTile layers.
 internal sealed partial class TerrainSpriteMap
 {
+    // The stair art on Back can extend underneath a cheek. Only
+    // ordinary soil and turf can continue across hidden ground.
+    internal SpriteLayer? BackFloor(int x,int y)
+    {
+        for(int k=Head(x,y);k!=0;k=entries[k-1].Below)
+        {
+            ref readonly var n=ref entries[k-1];
+            if(n.Sprite.Layer!="Back" || n.Ink==null)continue;
+            var layer=new SpriteLayer(n.Sprite,SpriteTile.Get(new(n.Sprite.Family,n.Sprite.Id)),n.Ink);
+            return layer.MaterialKind(stair:true)==Kind.Ground?layer:null;
+        }
+        return null;
+    }
+
     internal IEnumerable<SpriteLayer> TerrainStack(int x,int y,TerrainSprite? structure)
     {
         bool reached=structure==null;

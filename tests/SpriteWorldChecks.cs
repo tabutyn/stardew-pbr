@@ -166,6 +166,42 @@ internal static class SpriteWorldChecks
     }
 
 
+    // Look straight down so the wall cannot hide a mismatched floor.
+    // Trace each sample from the open stair path to the far end of
+    // the return, including the strip hidden in the game camera.
+    static void CheckHiddenSlope(Scene scene,int reference,int left,int right,int row,int high,
+        Action<bool,string> check,uint? backing=null)
+    {
+        var terrain=scene.Terrain!;
+        int wall=row+high;
+        int width=scene.W,height=scene.H;
+        var image=new uint[width*height];
+        var lens=new OrbitLens(width,height,new(width/2,height/2,0),new(width/2,height/2));
+        var mesh=Survey.Prepare(scene);
+        var top=new Survey(width,height,new(0,90),false,image,null,lens,mesh,
+            calibration:scene.Frame.Reconstruction,channel:DisplayMode.Original);
+        top.Draw(scene);
+        int first=(int)MathF.Ceiling(row+terrain.Support(left,row)-.5f);
+        bool same=first<wall,paint=true;
+        int count=0;
+        for(int y=first;y<wall;y++)
+        {
+            float expected=top.SurfaceAt(reference,y)?.Z??float.NaN;
+            for(int x=left;x<right;x++)
+            {
+                float z=top.SurfaceAt(x,y)?.Z??float.NaN;
+                same&=float.IsFinite(z) && Math.Abs(z-expected)<.002f &&
+                    terrain.FloorAt(y*width+x)==(int)MathF.Floor(z);
+                if(backing.HasValue)paint&=image[y*width+x]==backing;
+                count++;
+            }
+        }
+        check(same && top.SurfaceAt(left,wall-1)?.Z<terrain.Support(left,row)-.05f &&
+            Math.Abs((top.SurfaceAt(left,wall)?.Z??0)-high)<.001f,
+            $"the hidden slope matches the open path, floor and sharp rear cut across {count} samples");
+        if(backing.HasValue)check(paint,"concealed stair ground keeps the Back paint beneath the upper grass");
+    }
+
     static void CheckStairWall(Scene scene,int x,int y,int z,Action<bool,string> check)
     {
         var t=scene.Terrain!;
@@ -307,7 +343,8 @@ internal static class SpriteWorldChecks
         {
             bool stair=x is >=3 and <=5 && y is >=4 and <=8;
             int id=stair?y switch {4=>new[]{736,769,737}[x-3],8=>new[]{752,768,753}[x-3],_=>338}:175;
-            shortFlight.Add(x,y,new(stair && y is 4 or 8?Wood:Rock,"Back",id,TerrainRole.Ground));
+            shortFlight.Add(x,y,new(stair && y is 4 or 8?Wood:Rock,"Back",id,TerrainRole.Ground),
+                sample:(_,_)=>0xff224477);
             if(y==3 && x is 1 or 7)shortFlight.Add(x,y,new(Rock,"Front",414,TerrainRole.Crest));
             if(y>=3 && x is 2 or 6)shortFlight.Add(x,y,new(Rock,"Front",
                 y==3?(x==2?438:439):(x==2?394:391),TerrainRole.Wall));
@@ -319,9 +356,14 @@ internal static class SpriteWorldChecks
 
         shortFlight.Add(0,3,new(Rock,"Front",439,TerrainRole.Crest));
         shortFlight.Add(8,3,new(Rock,"Front",438,TerrainRole.Crest));
-        var paired=new Scene(Slice(shortFlight.Finish(),0,0,width,height));
+        var closed=shortFlight.Finish();
+        check(closed.BackFloor(3,4)==null && closed.BackFloor(6,3)?.Source.Id==175,
+            "a hidden return can reuse turf without continuing a stair onto the slope");
+        var paired=new Scene(Slice(closed,0,0,width,height));
         CheckClosedLip(paired,2,46,54,SpriteTile.Rise,check);
         CheckClosedLip(paired,98,142,54,SpriteTile.Rise,check);
+        CheckHiddenSlope(paired,64,2,46,54,SpriteTile.Rise,check,0xff224477);
+        CheckHiddenSlope(paired,64,98,142,54,SpriteTile.Rise,check,0xff224477);
         Projection(paired,check);
 
         var shortcut=new TerrainSpriteMap.Builder(width,height,TerrainLayout.Backwoods);
@@ -995,9 +1037,12 @@ internal static class SpriteWorldChecks
                 // completes the east lip. The next flight has a matched
                 // pair on each side, with unequal widths.
                 CheckClosedLip(local,354-256,398-256,646-576,rise,check);
+                CheckHiddenSlope(local,340-256,354-256,398-256,646-576,rise,check);
                 var other=new Scene(Slice(map,44,36,11,16));
                 CheckClosedLip(other,738-704,766-704,646-576,rise,check);
                 CheckClosedLip(other,802-704,846-704,646-576,rise,check);
+                CheckHiddenSlope(other,784-704,738-704,766-704,646-576,rise,check);
+                CheckHiddenSlope(other,784-704,802-704,846-704,646-576,rise,check);
                 // The rising outside of a closed turn crosses the hidden
                 // floor. Looking north from either side used to expose a
                 // triangle with no surface between the path and the wall.

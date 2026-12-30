@@ -46,7 +46,7 @@ static class ShoreTileChecks
             scene.Pick(22,87).Point.Z>-2 && scene.Pick(24,87).Point.Z==-2,
             "the end of the pier casts only through its fascia and posts");
         check(terrain.Height(20*w+38)>terrain.Height(24*w+38) && terrain.OpenWater(20*w+32) &&
-            terrain.TidalSides.Any(s=>s.D.Z==-7) && terrain.Seabed().Any(s=>s.A.Z==-7 && s.C.Z==-7),
+            terrain.TidalSides.Any(s=>s.D.Z==-7) && scene.Water!.Bed.Patches.Any(s=>s.A.Z==-7 && s.B.Z==-7),
             "solid roots extend below the sea to a separate floor without lifting teal water");
         var tide=default(CursorRipples.Field).AtSea(scene,32);
         check(!tide.Active && tide.Tide is >.45f and <.47f && tide.AtSea(scene,64).Tide==0,

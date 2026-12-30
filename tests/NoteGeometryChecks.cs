@@ -140,6 +140,9 @@ internal static class NoteGeometryChecks
         var smooth=Yard(0,w,false);
         var noisy=Yard(0,w,true);
         var land=smooth.Terrain!;
+        check(smooth.Water!.Bed.Patches.SequenceEqual(noisy.Water!.Bed.Patches) &&
+            Enumerable.Range(0,w*h).Where(land.Visible).All(i=>smooth.Water.Bed.Height(i)<ReviewRiver.WaterLevel),
+            "all wet corners of the channel descend below the waterline independently of foam and sand animation");
         var mesh=Survey.Prepare(smooth);
         var noisyMesh=Survey.Prepare(noisy);
         check(mesh.Ground.SequenceEqual(noisyMesh.Ground),

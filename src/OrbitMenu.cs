@@ -13,7 +13,7 @@ namespace StardewPBR;
 // inspector. No second capture or change of scale on the first mouse move.
 internal sealed partial class OrbitMenu : IClickableMenu,IDisposable
 {
-    readonly record struct Pose(Orbit View,OrbitLens Lens,DisplayMode Channel,bool Elevation=false);
+    readonly record struct Pose(Orbit View,OrbitLens Lens,DisplayMode Channel,bool Elevation=false,WaterView Water=WaterView.Normal);
     Scene scene;
     OrbitLight lighting;
     Scene lightScene;
@@ -88,10 +88,10 @@ internal sealed partial class OrbitMenu : IClickableMenu,IDisposable
         if(elevation)ToggleElevation();
     }
 
-    internal void FrameLaunchSubject()
+    internal void FrameLaunchSubject(Orbit? opening)
     {
         var lens=target.Lens;
-        target=target with {Lens=lens with {Anchor=new(lens.Width*.6f,lens.Height*.5f),Zoom=1.5f},
+        target=target with {View=opening??target.View,Lens=lens with {Anchor=new(lens.Width*.6f,lens.Height*.5f),Zoom=1.5f},
             Channel=DisplayMode.Lit};
     }
 
@@ -277,6 +277,18 @@ internal sealed partial class OrbitMenu : IClickableMenu,IDisposable
     }
     internal bool CanTravel=>!Editing && !editingStroke;
 
+    internal static WaterView NextWater(WaterView mode)
+    {
+        var next=mode switch
+        {
+            WaterView.Normal=>WaterView.Transparent,
+            WaterView.Transparent=>WaterView.Hidden,
+            _=>WaterView.Normal
+        };
+        Game1.addHUDMessage(new HUDMessage($"Water {next.ToString().ToLowerInvariant()}",2));
+        return next;
+    }
+
     public override void receiveKeyPress(Keys key)
     {
         if(Editing){NoteKey(key);return;}
@@ -302,6 +314,11 @@ internal sealed partial class OrbitMenu : IClickableMenu,IDisposable
         if(key==Keys.P && reviewApprove!=null)
         {
             if(NoteHit(Game1.getMouseX(true),Game1.getMouseY(true)) is V3 hit)reviewApprove(hit);
+            return;
+        }
+        if(key==Keys.U)
+        {
+            target=target with {Water=NextWater(target.Water)};
             return;
         }
         if(key is Keys.Q or Keys.C or Keys.M)
@@ -438,7 +455,8 @@ internal sealed partial class OrbitMenu : IClickableMenu,IDisposable
         submitted=next;
         submittedArea=source.Frame.Area;
         var camera=new Survey(source.W,source.H,next.View,next.Channel==DisplayMode.SurfaceNormals,buffer,spare,next.Lens,
-            prepared?.Result??orbitTerrainGeometry,next.Channel!=DisplayMode.Mesh,source.Frame.Reconstruction,channel:next.Channel){Soil=soil,OriginalInk=contacts,Rings=rings};
+            prepared?.Result??orbitTerrainGeometry,next.Channel!=DisplayMode.Mesh,source.Frame.Reconstruction,channel:next.Channel){Soil=soil,OriginalInk=contacts,
+                Rings=next.Water==WaterView.Hidden?default:rings,WaterMode=next.Water};
         spare=null;
         camera.Reuse(scratch);
         var snapshot=actors;

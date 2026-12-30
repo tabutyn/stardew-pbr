@@ -89,7 +89,9 @@ internal static class TerrainOverlay
         {
             int x=i%scene.W,y=i/scene.W;
             float z=terrain?.OrbitBackdropAt(x,y)==true?float.NaN:
-                (visibleSurfaces?scene.Height[i]:Height(scene,terrain,i))*scale;
+                (visibleSurfaces?scene.Height[i]:
+                 scene.Water is { } water && float.IsFinite(water.Bed.Height(i)) && terrain?.Visible(i)==true
+                     ?water.Bed.Height(i):Height(scene,terrain,i))*scale;
             height[i]=z;
             if(!float.IsFinite(z))continue;
             low=Math.Min(low,z);

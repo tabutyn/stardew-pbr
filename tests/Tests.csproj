@@ -8,6 +8,9 @@
   </PropertyGroup>
   <ItemGroup>
     <InternalsVisibleTo Include="CliffAudit" />
+    <InternalsVisibleTo Include="WaterAudit" />
+    <Compile Include="../src/LakeBed.cs" />
+    <Compile Include="../src/BedView.cs" />
     <Compile Include="../src/WorldModels.cs" />
     <Compile Include="../src/TriangleLights.cs" />
     <Compile Include="../src/RenderSettings.cs" />

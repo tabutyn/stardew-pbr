@@ -28,7 +28,7 @@ internal readonly record struct OrbitDrag(Orbit Start,int X,int Y)
 // Immutable map patches shared by the art camera, free camera and lights.
 internal sealed class WorldMesh
 {
-    internal readonly record struct Patch(Vector3 A,Vector3 B,Vector3 C,Vector3 D,Vector3 N,bool UnderDeck,bool Unpainted=false,bool RockSide=false,bool PaintHiddenGround=false);
+    internal readonly record struct Patch(Vector3 A,Vector3 B,Vector3 C,Vector3 D,Vector3 N,bool UnderDeck,bool Unpainted=false,bool RockSide=false,bool PaintHiddenGround=false,bool Liquid=false);
     internal readonly List<Patch> Ground=new();
     internal int AssetStart,AssetEnd;
     internal readonly Dictionary<Vector3,Vector3> CoastNormals=new();
@@ -60,6 +60,7 @@ internal sealed class WorldMesh
 // normals and owner IDs are free to reuse once a frame has completed.
 internal sealed class OrbitBuffers
 {
+    internal BedBuffer? Bottom;
     internal GpuFrame? Receivers;
     internal readonly ReflectionImage Reflections=new();
     internal readonly Vector3[] Normals;
@@ -225,7 +226,7 @@ internal sealed partial class Survey
         Array.Fill(pixels,0xff221c17u);
         if(mesh?.Source!=scene)mesh=Prepare(scene);
         normalFish=null;
-        if((normals || materialChannel) && scene.Water is {Fish.Length:>0} water)
+        if(WaterMode!=WaterView.Hidden && (normals || materialChannel) && scene.Water is {Fish.Length:>0} water)
         {
             var eyeRay=calibration.Stored(new(sin*forward,cos*forward,up));
             normalFish=new FishLayer();
@@ -242,6 +243,7 @@ internal sealed partial class Survey
             strip.endRow=rh*(i+1)/bands;
             strip.Raster(actors,signs);
         });
+        ThroughWater();
         if(fragmentNormal==null || light==null)
         {
             DrawGlazing();
@@ -250,13 +252,13 @@ internal sealed partial class Survey
         // Lighting runs only once per opaque pixel after depth testing. Discarded
         // faces and buried terrain cost no shadow rays.
         var eye=new Vector3(sin*forward,cos*forward,up);
-        var fish=light.Underwater(eye);
+        var fish=WaterMode==WaterView.Hidden?null:light.Underwater(eye);
         // Composite through visible water only. The depth buffer continues
         // to describe the surface that catches the lamp and its ripples.
         bool Below(int id,Vector3 p,Vector3 face,out (Vector3 Color,Vector3 Transmission) sample)
         {
             sample=default;
-            if(id!=-1 || fish==null)return false;
+            if(WaterMode==WaterView.Hidden || id!=-1 || fish==null)return false;
             // Project through the undisturbed surface, then bend the
             // transmitted ray by the local slope, never by whole rows.
             var rest=WaterHit(p);
@@ -299,7 +301,7 @@ internal sealed partial class Survey
                         rgb*=below.Transmission;
                         glow+=below.Color;
                     }
-                    if(Rings.Active && id==-1 && Abs(face.Z-1)>.0001f)
+                    if(WaterMode!=WaterView.Hidden && Rings.Active && id==-1 && Abs(face.Z-1)>.0001f)
                     {
                         float rise=point.Z-WaterHit(point).Z;
                         rgb*=Reflections.WakeGain(rise);glow+=Reflections.Glint(3*Max(0,rise)/CursorRipples.Amplitude);
@@ -314,7 +316,7 @@ internal sealed partial class Survey
                         new(calibration.Normal(face),rough),new(rgb,sign?id:-1),new(glow,0),default);
                 }
             });
-            if(scene.Frame.World.ReviewBasin!=null && scene.Water!=null)ReflectChannel(actors,light);
+            if(WaterMode!=WaterView.Hidden && scene.Frame.World.ReviewBasin!=null && scene.Water!=null)ReflectChannel(actors,light);
             return;
         }
         Parallel.For(0,rh,lightWorkers,y=>
@@ -331,7 +333,7 @@ internal sealed partial class Survey
                 var lit=rgb*factor+glint;
                 if(Below(fragmentOwner[i],point,fragmentNormal[i],out var below))
                     lit=lit*below.Transmission+below.Color;
-                if(Rings.Active && channel==DisplayMode.Lit && fragmentOwner[i]==-1 && Abs(fragmentNormal[i].Z-1)>.0001f)
+                if(WaterMode!=WaterView.Hidden && Rings.Active && channel==DisplayMode.Lit && fragmentOwner[i]==-1 && Abs(fragmentNormal[i].Z-1)>.0001f)
                 {
                     // The triangles already supply the lamp normal. Use
                     // their actual height for a narrow crest highlight.
@@ -341,7 +343,7 @@ internal sealed partial class Survey
                 pixels[i]=Pack(Vector3.Min(new Vector3(255),lit));
             }
         });
-        if(scene.Frame.World.ReviewBasin!=null && scene.Water!=null)ReflectChannel(actors,light);
+        if(WaterMode!=WaterView.Hidden && scene.Frame.World.ReviewBasin!=null && scene.Water!=null)ReflectChannel(actors,light);
         DrawGlazing();
     }
 
@@ -418,14 +420,15 @@ internal sealed partial class Survey
                     var point=Unproject(x,rh-1-y,depth[i]);
                     int source=(int)Floor(point.X)+(int)Floor(point.Y-level)*w;
                     var ray=image.At(j);
-                    var reflected=ray.Color*new Vector3(.76f,.90f,1);
-                    var transmission=water.Tint(source)*(1-ray.Mix);
+                    float strength=WaterMode==WaterView.Transparent?.15f:1;
+                    var reflected=ray.Color*new Vector3(.76f,.90f,1)*strength;
+                    var transmission=Vector3.Lerp(Vector3.One,water.Tint(source),strength)*(1-ray.Mix*strength);
                     if(Deferred!=null)
                     {
                         ref var input=ref Deferred.Data[i];
                         input=input with {
                             Tint=input.Tint*new Vector4(transmission,1),
-                            Glow=input.Glow*(1-ray.Mix)+new Vector4(reflected,0)
+                            Glow=input.Glow*(1-ray.Mix*strength)+new Vector4(reflected,0)
                         };
                         continue;
                     }
@@ -877,7 +880,8 @@ internal sealed partial class Survey
                         foreach(var p in land.CoastAt(x,y)!.Panels)
                         {
                             Vector3 n=p.Normal;
-                            Quad(p.A+offset,p.B+offset,p.C+offset,p.D+offset,n);
+                            Quad(p.A+offset,p.B+offset,p.C+offset,p.D+offset,n,
+                                liquid:n.Z>.99999f && p.A.Z==land.CoastAt(x,y)!.Level);
                             if(!collecting || n.Z>=.9999f)continue;
                             // Accumulate in map coordinates so the clay
                             // highlight crosses a boundary between frames.
@@ -1060,7 +1064,7 @@ internal sealed partial class Survey
                         }
                     }
                     if(collecting)runs[key]=mesh!.Ground.Count;
-                    Quad(new(first,row,z),new(x,row,z),new(x,row+1,z),new(first,row+1,z),Vector3.UnitZ);
+                    Quad(new(first,row,z),new(x,row,z),new(x,row+1,z),new(first,row+1,z),Vector3.UnitZ,liquid:water);
                 }
             }
             foreach(var (left,right,start,rise) in scene.Frame.World.ShelfApproaches)
@@ -1103,8 +1107,6 @@ internal sealed partial class Survey
             if(scene.Frame.Profiles?.IslandSoutheastArch is { } arch)
                 DrawStreamArchRoof(land,area,IslandSoutheastCliffs.StampLeft,
                     IslandSoutheastCliffs.StampLeft+StreamArch.Width,x=>land.IslandSoutheastRoof(x,arch));
-            foreach(var bed in land.Seabed())
-                Quad(bed.A,bed.B,bed.C,bed.D,Vector3.UnitZ,unpainted:true);
             foreach(var side in land.TidalSides)
                 Quad(side.A,side.B,side.C,side.D,side.Normal,unpainted:true,rockSide:side.Rock);
             foreach(var seam in land.ShoreSeams)
@@ -1205,7 +1207,8 @@ internal sealed partial class Survey
         {
             if(Max(Max(p.A.X,p.B.X),Max(p.C.X,p.D.X))<=area.X ||
                 Min(Min(p.A.X,p.B.X),Min(p.C.X,p.D.X))>=area.X+w)continue;
-            Quad(p.A-offset,p.B-offset,p.C-offset,p.D-offset,p.Normal);
+            Quad(p.A-offset,p.B-offset,p.C-offset,p.D-offset,p.Normal,
+                liquid:p.Normal.Z>.99999f && p.A.Z==ReviewRiver.WaterLevel);
         }
         Margin(0,Math.Min(w,ReviewRiver.Basin.Start-area.X));
         Margin(Math.Max(0,basin.End-area.X),w);
@@ -1268,48 +1271,61 @@ internal sealed partial class Survey
     // A projected row spans both sides of the rear plane. Split it
     // at the wall and at the hidden floor, leaving open air above that
     // floor. A diagonal connection here projects a fin past the corner.
-    void CornerSide(Vector3 a,Vector3 b,Vector3 c,Vector3 d,int row,Vector2 foot)
+    void CornerSide(Vector3 a,Vector3 b,Vector3 c,Vector3 d,int row,Vector3[] path)
     {
         bool west=a.Z>c.Z;
         if(!west){(a,c)=(c,a);(b,d)=(d,b);}
         Vector3 n=west?Vector3.UnitX:-Vector3.UnitX;
-        // At a closing turn the outer ground rises back to the shelf.
-        // It crosses the vertical back before reaching the top. Split
-        // that segment at the physical wall plane so the lower strip
-        // faces into the dip and the upper strip faces out of it.
-        if(c.Y<foot.X && d.Y>c.Y && c.Z>=foot.Y && d.Z>foot.Y)
+        float wall=path[^1].Y;
+        if(c.Y>=wall || d.Y<=c.Y)
         {
-            var end=d.Y<=foot.X?d:
-                Vector3.Lerp(c,d,(foot.X-c.Y)/(d.Y-c.Y)) with {Y=foot.X};
-            Quad(c with {Z=foot.Y},end with {Z=foot.Y},end,c,-n,unpainted:true,rockSide:true);
-            var start=new Vector3(a.X,foot.X,foot.X-row);
-            if(d.Y<=foot.X)
-                Quad(a,start,start with {Z=foot.X-row-1},b,n,unpainted:true,rockSide:true);
-            else
-            {
-                Quad(a,start,end,b,n,unpainted:true,rockSide:true);
-                Quad(end,d,b,b,n,unpainted:true,rockSide:true);
-            }
+            if(a!=c || b!=d)Quad(a,c,d,b,n,unpainted:true,rockSide:true);
             return;
         }
-        (Vector3 top,Vector3 bottom) Clip(int r,Vector3 high,Vector3 low)
+        // Above the physical cut the grass meets a plumb wall. Below
+        // it only differences between the two ground profiles need rock.
+        var start=new Vector3(a.X,wall,wall-row);
+        var end=d.Y<=wall?d:Terrain.RearStrip.AtY(c,d,wall);
+        if(d.Y<=wall)
+            Quad(a,start,start with {Z=wall-row-1},b,n,unpainted:true,rockSide:true);
+        else
         {
-            float z=Math.Min(high.Z,Math.Max(low.Z,foot.X-r));
-            float lower=Math.Min(z,Math.Max(low.Z,foot.Y));
-            return (new(high.X,r+z,z),new(high.X,r+lower,lower));
+            Quad(a,start,end,b,n,unpainted:true,rockSide:true);
+            Quad(end,d,b,b,n,unpainted:true,rockSide:true);
         }
-        var p=Clip(row,a,c);
-        var q=Clip(row+1,b,d);
-        // The two strips meet precisely at the foot, even if its
-        // projected row falls between consecutive integer samples.
-        if(row+1>foot.X-foot.Y && b.Y>=foot.X && d.Z<=foot.Y)
+        // Split at every vertex of the hidden path. Where the two
+        // profiles agree, no side triangle or shadow caster exists.
+        var low=c;
+        var high=c with {Z=Terrain.RearStrip.Height(path,c.Y)};
+        for(int k=1;k<path.Length;k++)
         {
-            var corner=new Vector3(a.X,foot.X,foot.Y);
-            q=(corner,corner);
-            Quad(corner,d,b,b,n,unpainted:true,rockSide:true);
+            var p=path[k];
+            if(p.Y<=low.Y)continue;
+            bool last=p.Y>=end.Y;
+            var next=last?end:Terrain.RearStrip.AtY(c,d,p.Y);
+            var other=last?next with {Z=Terrain.RearStrip.Height(path,next.Y)}:p;
+            if(Math.Abs(high.Z-low.Z)>.0001f || Math.Abs(other.Z-next.Z)>.0001f)
+                Quad(high,low,next,other,high.Z+other.Z>low.Z+next.Z?n:-n,unpainted:true,rockSide:true);
+            if(last)break;
+            low=next;
+            high=other;
         }
-        if(a!=p.top || b!=q.top)Quad(a,p.top,q.top,b,n,unpainted:true,rockSide:true);
-        if(c!=p.bottom || d!=q.bottom)Quad(p.bottom,c,d,q.bottom,n,unpainted:true,rockSide:true);
+    }
+
+    void HiddenApproach(Terrain.RearStrip strip)
+    {
+        var left=strip.West;
+        var right=strip.East;
+        for(int k=1;k<Math.Max(left.Length,right.Length);k++)
+        {
+            var a=left[Math.Min(k-1,left.Length-1)];
+            var b=right[Math.Min(k-1,right.Length-1)];
+            var c=right[Math.Min(k,right.Length-1)];
+            var d=left[Math.Min(k,left.Length-1)];
+            var cross=Vector3.Cross(c-a,d-b);
+            if(cross.Z>0)
+                Quad(a,b,c,d,Vector3.Normalize(cross),unpainted:true,paintHiddenGround:true);
+        }
     }
 
     void JoinGround(Scene scene,Terrain land,MapWindow area,bool plumbBanks,bool reviewChannel,bool continuousBasin,int portalEdge)
@@ -1505,7 +1521,13 @@ internal sealed partial class Survey
                 // Its underside and the new vertical wall exist in orbit.
                 bool rearRock=land.FarmBack(i) && !scene.Frame.NativeFarmCourses ||
                     land.Landscape!=null && land.StairShoulderBack(i);
-                Quad(b,c,g,f,Vector3.UnitZ,unpainted:hiddenVineTurn || rearRock,paintHiddenGround:rearRock);
+                if(rearRock && land.StairFloor(i,out var floor))
+                {
+                    HiddenApproach(floor);
+                    f=floor.West[^1];
+                    g=floor.East[^1];
+                }
+                else Quad(b,c,g,f,Vector3.UnitZ,unpainted:hiddenVineTurn || rearRock,paintHiddenGround:rearRock);
                 Quad(f,g,e,d,b.Z+c.Z>d.Z+e.Z?Vector3.UnitY:-Vector3.UnitY,
                     unpainted:hiddenVineTurn || rearRock,rockSide:rearRock);
                 // At the ends of a rear stair cut, the lower plane runs
@@ -1688,12 +1710,12 @@ internal sealed partial class Survey
         }
     }
 
-    void Quad(Vector3 a,Vector3 b,Vector3 c,Vector3 d,Vector3 normal,bool underDeck=false,bool unpainted=false,bool rockSide=false,bool paintHiddenGround=false)
+    void Quad(Vector3 a,Vector3 b,Vector3 c,Vector3 d,Vector3 normal,bool underDeck=false,bool unpainted=false,bool rockSide=false,bool paintHiddenGround=false,bool liquid=false)
     {
         if(bake!=null){bake.Quad(a,b,c,d);return;}
         if(collecting)
         {
-            mesh!.Ground.Add(new(a,b,c,d,normal,underDeck,unpainted,rockSide,paintHiddenGround));
+            mesh!.Ground.Add(new(a,b,c,d,normal,underDeck,unpainted,rockSide,paintHiddenGround,liquid || underDeck));
             return;
         }
         if(unpainted && artAngle)return;
@@ -1747,8 +1769,9 @@ internal sealed partial class Survey
         }
         a=Project(a);b=Project(b);c=Project(c);d=Project(d);
         uint ink=unpainted && !rockSide && !underDeck && !paintHiddenGround?OrbitArt.UnpaintedBuilding:0;
-        Triangle(a,b,c,normal,height,underDeck,spriteInk:ink,rockSide:rockSide);
-        Triangle(a,c,d,normal,height,underDeck,spriteInk:ink,rockSide:rockSide);
+        bool backFloor=paintHiddenGround && unpainted && !rockSide && !underDeck && scene.Terrain?.Landscape!=null;
+        Triangle(a,b,c,normal,height,underDeck,spriteInk:ink,rockSide:rockSide,backFloor:backFloor);
+        Triangle(a,c,d,normal,height,underDeck,spriteInk:ink,rockSide:rockSide,backFloor:backFloor);
     }
 
     // Keep each child inside its parent on BOTH axes. A weighted float
@@ -1840,7 +1863,7 @@ internal sealed partial class Survey
     }
 
     void Triangle(Vector3 a,Vector3 b,Vector3 c,Vector3 normal,float height,bool underDeck=false,float corner=-1,
-        uint spriteInk=0,MachinePaint? machine=null,Vector3 machineOrigin=default,Vector3 tones=default,bool wave=false,bool rockSide=false)
+        uint spriteInk=0,MachinePaint? machine=null,Vector3 machineOrigin=default,Vector3 tones=default,bool wave=false,bool rockSide=false,bool backFloor=false)
     {
         IndoorWall.Trim trim=default;
         bool roomTrim=owner>=0 && scene.Frame.World.RoomTrim.TryGetValue(owner,out trim);
@@ -1954,6 +1977,11 @@ internal sealed partial class Survey
                 float z=a.Z+u*b.Z+v*c.Z;
                 int i=y*rw+x;
                 if(z<=depth[i])continue;
+                if(drawingBed!=null)
+                {
+                    BottomFragment(x,y,i,z,normal);
+                    continue;
+                }
                 if(editedTerrain?.HasElevationEdits==true)
                 {
                     var point=Unproject(x,y,z);
@@ -2049,7 +2077,24 @@ internal sealed partial class Survey
                         sy=GlassRoomArt.CapRow(scene.Proxies[owner].Art,sx,sy);
                     var lightNormal=normal;
                     bool metal=false;
-                    if(rockLight && (uint)sx<w && (uint)sy<h)
+                    // The concealed part of the approach projects onto
+                    // the grass above it. Only the Back sprite owns the
+                    // dirt and surface detail on this side of the wall.
+                    uint backInk=0;
+                    if(backFloor && (uint)sx<w && (uint)sy<h && scene.Frame.TerrainSprites is { } map)
+                    {
+                        int mx=sx+scene.Frame.Area.X,my=sy+scene.Frame.Area.Y;
+                        if(map.BackFloor(mx/16,my/16) is { } floor)
+                        {
+                            int pixel=(my&15)*16+(mx&15);
+                            if(floor.Color(pixel)>>24==255)
+                            {
+                                backInk=floor.Color(pixel);
+                                lightNormal=floor.Relief(pixel,normal);
+                            }
+                        }
+                    }
+                    else if(rockLight && (uint)sx<w && (uint)sy<h)
                     {
                         int j=sy*w+sx;
                         if((reviewGround || coastGround && scene.Terrain?.CoastAt(sx,sy)!=null) &&
@@ -2186,8 +2231,8 @@ internal sealed partial class Survey
                         // Keep the original tint and shadows at the game angle.
                         // In orbit a cut surface samples its own sheet. Exposed
                         // joins use rock, never a tread below the wall.
-                        uint layerInk=0;
-                        if(!artAngle && terrainSample && !underDeck && !wave && !exposedStone &&
+                        uint layerInk=backInk;
+                        if(backInk==0 && !artAngle && terrainSample && !underDeck && !wave && !exposedStone &&
                             normal.Y+normal.Z>.001f && scene.Terrain is {Landscape:not null} layerLand &&
                             layerLand.SplitAt(sx,sy) && layerLand.LayerAt(sx,sy,out var layer))
                         {

@@ -1078,8 +1078,9 @@ internal sealed partial class Terrain
             float bottom=HasCorners(i-w)?Corners(i-w).Bottom:
                 IsRamp(i-w)?Edges(i-w).Bottom:Height(i-w);
             int start=Math.Max(0,y+(int)MathF.Ceiling(bottom-.5f));
+            bool shaped=StairFloor(i,out var strip);
             for(int row=start;row<Math.Min(h,y+shelf);row++)
-                floor[row*w+x]=(short)MathF.Floor(bottom);
+                floor[row*w+x]=(short)MathF.Floor(shaped?strip.Floor(row+.5f):bottom);
         }
 
         foreach(var (i,low) in farmBacks)

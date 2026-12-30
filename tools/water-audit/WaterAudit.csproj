@@ -1,0 +1,15 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net8.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../../tests/Tests.csproj" />
+    <Reference Include="MonoGame.Framework;xTile">
+      <HintPath>$(GamePath)/%(Identity).dll</HintPath>
+    </Reference>
+    <Compile Include="../Sheet.cs" />
+  </ItemGroup>
+</Project>
