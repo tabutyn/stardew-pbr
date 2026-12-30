@@ -8,6 +8,7 @@ internal static class ProbeChecks
     {
         check(ShadowDevice.PatchBudget(16.7)==3 && ShadowDevice.PatchBudget(21)==2 &&
             ShadowDevice.PatchBudget(33)==1,"late presentations defer distant patches but keep one update");
+        NativeRooms(check);
         int last=0;
         for(int l=0;l<RadianceCascades.Levels;l++)
         {
@@ -68,6 +69,86 @@ internal static class ProbeChecks
         var entry=bins.Pixels[-bins.Top*bins.Width+2-bins.Left];
         check(entry.Y==128 && bins.Pixels[(int)entry.X+127*3].X==127 && FixtureTiles.Cell(-1)==-1,
             "a tile crossing the uniform limit retains all 128 entries and negative world coordinates");
+    }
+
+    static void NativeRooms(Action<bool,string> check)
+    {
+        const string saloon="Saloon",key="Saloon_MapLight__5_9";
+        var role=InteriorLight.Identify(saloon,saloon,key,true,false);
+        check(role==InteriorLightKind.Map && InteriorLight.Identify(saloon,null,"Saloon_Fireplace_22_17_1",false,false)==InteriorLightKind.Fireplace &&
+              InteriorLight.Identify("WizardHouse",null,"WizardHouse_3",false,false)==InteriorLightKind.Cauldron,
+              "built-in sconces, fireplaces and cauldron fires come from the current room");
+        check(InteriorLight.Identify("SeedShop",null,key,true,false)==null &&
+              InteriorLight.Identify(saloon,"FarmHouse",key,true,false)==null && InteriorLight.Identify(saloon,saloon,key,true,true)==null &&
+              InteriorLight.Identify(saloon,"",key,false,false)==null && InteriorLight.Identify(saloon,"","Furniture_Saloon_1_1",false,false)==null &&
+              InteriorLight.Identify(saloon,"","Saloon_WindowLight__1_1",false,false)==null,
+              "exclude other rooms, the player, placed furniture and window masks from the map light list");
+        const int w=96,h=96;
+        byte[] rgb=new byte[w*h*3];int[] ids=new int[w*h];
+        var ground=new Sprite(Kind.Ground,0,0,w,h);
+        var wall=new Sprite(Kind.Prop,8,8,48,32);
+        var background=new Frame(w,h,rgb,ids,new[]{ground,wall},Array.Empty<Vector2>()){Indoors=true};
+        var room=new Scene(background);
+        for(int y=21;y<26;y++)for(int x=22;x<27;x++)
+        {
+            int p=y*w+x;
+            ids[p]=1;
+            room.Height[p]=47.5f-y;
+            rgb[p*3]=255;rgb[p*3+1]=244;rgb[p*3+2]=192;
+        }
+        var pin=new InteriorLight(InteriorLightKind.Map,new(24,40));
+        var face=LampFace.Locate("Maps/townInterior",32,1344,16,16);
+        var socket=pin.Fit(room,face);
+        check(socket is {ReplacedLive:true} bulb && bulb.Color.X>bulb.Color.Y && bulb.Color.Y>bulb.Color.Z &&
+              bulb.Point.Z>room.Height[w*24+24] && ArtCamera.Project(bulb.Point)==new Vector2(24.5f,23.5f),
+              "a map marker on the floor below a painted sconce emits from the visible bulb at game pitch");
+        check(pin.Fit(room) is { } pool && pool.Point==new Vector3(24,40,42) &&
+              LampFace.Locate("Maps/townInterior",32,1450,16,16)==null &&
+              LampFace.Locate("Maps/townInterior",32,1073,16,16)==null &&
+              LampFace.Locate("Maps/townInterior",32,1067,16,16)==null &&
+              LampFace.Locate("Maps/Mod",32,1344,16,16)==null && LampFace.Locate("Maps/townInterior",16,1344,16,16)==null,
+              "unmarked pools light from above without turning bright beds, exhibits, billiards or modded atlas tiles into lamps");
+        check(LampFace.Locate("Maps/townInterior",32,1297,0,16) is { } left &&
+              LampFace.Locate("townInterior.png",32,1298,16,16)==left &&
+              LampFace.Locate("Maps/Mines/mine",16,81,16,0) is { } west &&
+              LampFace.Locate(@"Maps\Mines\mine.xnb",16,82,32,0)==west &&
+              LampFace.Locate("Maps/townInterior",32,1866,0,16) is {Surface:LampSurface.Forge} forge &&
+              Enumerable.Range(1864,6).All(tile=>
+                  LampFace.Locate("Maps/townInterior",32,tile,(tile&1)*16,16)==forge),
+              "two markers flanking one table lamp, mine bulb or forge share one physical source");
+        check(face?.Sample(new Scene(background with {Rgb=new byte[rgb.Length]}))==null &&
+              face?.Sample(new Scene(background with {Sprites=new[]{ground,new Sprite(Kind.Furniture,8,8,48,32)}}))==null,
+              "an unlit or covered socket cannot illuminate the room from a hidden light bulb");
+        var furnace=new Scene(background with {Rgb=new byte[rgb.Length]});
+        var aperture=LampFace.Locate("Maps/townInterior",32,1864,32,32)!.Value;
+        for(int y=35;y<=48;y++)for(int x=41;x<=55;x++)
+        {
+            int p=y*w+x;
+            bool ember=y is >=36 and <=40;
+            furnace.Height[p]=47.5f-y;
+            furnace.Frame.Rgb[3*p]=255;
+            furnace.Frame.Rgb[3*p+1]=(byte)(ember?5:190);
+            furnace.Frame.Rgb[3*p+2]=(byte)(ember?5:96);
+        }
+        check(aperture.Sample(furnace) is { } heat && ArtCamera.Project(heat.Point)==new Vector2(48.5f,38.5f) &&
+              heat.Point.Z>16 && heat.Color.X>heat.Color.Y && heat.Color.Y>heat.Color.Z && heat.Color.Z>.04f,
+              "forge color includes the orange hearth but the source clears the sill at the red flame");
+        var below=(pin with {Pixel=new(24,72)}).Fit(room,face);
+        check(below==socket && LampFace.Locate("Maps/townInterior",32,936,16,16)==null &&
+              LampFace.Locate("Maps/townInterior",32,1382,16,16) is {Surface:LampSurface.Sign},
+              "a distant marker stays on the same sconce and bare forge masonry alone is not a bulb");
+        var fire=new InteriorLight(InteriorLightKind.Fireplace,new(72,44)).Fit(room);
+        var red=InteriorLight.Modulate(fire,new(0,.25f,.5f),1,2);
+        check(fire is { } original && red is {ReplacedLive:true} hearth &&
+              hearth.Color==original.Color*new Vector3(1,.75f,.5f) &&
+              hearth.Color.X>hearth.Color.Y && hearth.Color.Y>hearth.Color.Z && ArtCamera.Project(hearth.Point)==new Vector2(72,44) &&
+              InteriorLight.Modulate(fire,Vector3.One,1,2)==null && InteriorLight.Modulate(fire,default,0,2)==null &&
+              InteriorLight.Modulate(fire,default,1,float.NaN)==null,
+              "native hearth masks preserve the flame point and quench at transparent or unlit entries");
+        check(pin.Fit(new Scene(background with {Indoors=false}))==null &&
+              (pin with {Pixel=new(-1,8)}).Fit(room)==null && (pin with {Pixel=new(w,12)}).Fit(room)==null &&
+              (pin with {Pixel=new(20,float.NaN)}).Fit(room)==null,
+              "interior light markers cannot project beyond a capture or into an outdoor map");
     }
 
     internal static unsafe void Hardware(ShadowDevice gpu,uint target,Func<uint,uint[]> read,
