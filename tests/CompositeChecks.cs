@@ -12,17 +12,18 @@ internal static unsafe class CompositeChecks
         var set=new RenderSettings();
         check(Enum.GetValues<RenderFeature>().All(f=>set.Available(f) && set.On(f)),
             "all four rendering switches start on");
-        var graded=set.AdjustOcclusion(313) with {InspectOcclusion=true};
+        var graded=set.AdjustOcclusion(313);
         var disabled=graded.Set(RenderFeature.Geometry,false);
         check(graded.Occlusion==325 && graded.AdjustOcclusion(-1).Occlusion==0 &&
-            graded.AdjustOcclusion(1000).Occlusion==600 && disabled.Occlusion==0 && !disabled.ShowOcclusion &&
+            graded.AdjustOcclusion(1000).Occlusion==600 && disabled.Occlusion==0 &&
             disabled.AdjustOcclusion(0).Set(RenderFeature.Geometry,true)==graded,
             "ambient occlusion weights snap, clamp and survive a temporary return to 2D");
         var restored=System.Text.Json.JsonSerializer.Deserialize<RenderSettings>(
             System.Text.Json.JsonSerializer.Serialize(graded));
-        check(restored is {Occlusion:325,ShowOcclusion:false} &&
-            System.Text.Json.JsonSerializer.Deserialize<RenderSettings>("{}")!.Occlusion==100,
-            "3D settings retain the weight, reset temporary map inspection and migrate older saves");
+        check(restored is {Occlusion:325} &&
+            System.Text.Json.JsonSerializer.Deserialize<RenderSettings>("{}") is {Occlusion:100,Samples:16} &&
+            System.Text.Json.JsonSerializer.Deserialize<RenderSettings>("""{"SoftShadows":false}""") is {Samples:1},
+            "3D settings retain the weight and migrate older saves");
         var center=new Vector3(3,5,7);
         var points=Enumerable.Range(0,set.Samples).Select(i=>set.Point(center,i)).ToArray();
         check(points.Distinct().Count()==16 && points.All(p=>MathF.Abs((p-center).Length()-1)<.00001f && p.Z==center.Z) &&
@@ -168,6 +169,26 @@ internal static unsafe class CompositeChecks
                 check(Read(dest.Color).Distinct().Count()>10,"free camera renders lit RGB through the shared shader");
                 actual.Composite(engine.Snapshot(125,55,Sky.Interior,0,Options.Default),new(dest.Color));
                 check(Read(dest.Color).Distinct().Count()>10,"the F9 lit camera shares the compositor");
+                var aoChannel=ReviewLayers.NextWorldChannel(DisplayMode.Roughness);
+                static bool Grey(uint c)=>(c&0xffffff)==(c&255)*0x10101;
+                live.View=live.View with {Mode=aoChannel};
+                engine.PrepareLive(live);
+                packet=engine.Receivers(live,poses,null,null);
+                actual.Composite(packet,dest);
+                check(aoChannel==DisplayMode.Occlusion && packet.InspectOcclusion &&
+                    Read(dest.Emit).All(Grey) && Read(dest.PatchEmit).All(Grey),
+                    "C after Roughness shows the grayscale occlusion map including the live farmer patch");
+                var inspect=new Survey(w,h,new Orbit(23,40),false,new uint[w*h],mesh:Survey.Prepare(scene),
+                    calibration:Reconstruction.Game,channel:aoChannel);
+                inspect.Draw(scene,poses,new OrbitLight(scene,Sky.Interior,packet.Source,poses));
+                actual.Composite(inspect.Deferred!,new(dest.Color));
+                check(inspect.Deferred!.InspectOcclusion && Read(dest.Color).All(Grey) &&
+                    engine.Snapshot(125,55,Sky.Interior,0,Options.Default,aoChannel).InspectOcclusion,
+                    "orbit and F9 inspect the shared visibility map");
+                live.View=live.View with {Mode=ReviewLayers.NextWorldChannel(aoChannel)};
+                engine.PrepareLive(live);
+                check(live.View.Mode==DisplayMode.Lit && !engine.Receivers(live,poses,null,null).InspectOcclusion,
+                    "leaving occlusion restores RGB without changing the saved 3D settings");
                 // Keep the camera, receiver and distant lantern fixed. Only
                 // the moving mesh and the game's time of day may change.
                 var ground=new GpuFrame();
@@ -293,6 +314,25 @@ internal static unsafe class CompositeChecks
                 check(exposed>Red(Read(dest.Color)[chest])+35,
                     "a continuous wall still shades the farmer through the filtered visibility test");
                 sweep.Landscape=saved;
+                // Static and moving layers both cast a continuous penumbra
+                // onto a ground receiver. The center remains in full shade.
+                var panelField=new GpuFrame{Width=w,Height=h,Rows=h,Data=new Receiver[w*h],Eye=Vector3.UnitZ,
+                    Source=new(-300,50,24),Ambient=new(.15f),Scale=Reconstruction.Game,
+                    Settings=new(){AmbientOcclusionPercent=0},Preview=true,
+                    Sky=new Sky(Vector3.Normalize(new(0,-1,.5f)),default,new(.95f),default,0)};
+                for(int y=0;y<h;y++)for(int x=0;x<w;x++)
+                    panelField.Data[y*w+x]=new(new(x+.5f,y+.5f,0,1),new(Vector3.UnitZ,0),new(Vector3.UnitZ,1),
+                        new(200,200,200,-1),default,default);
+                panelField.Landscape=new[]{new ModelInstance(mesh,new(154,70,0))};
+                actual.Composite(panelField,new(dest.Color));
+                var penumbra=Read(dest.Color);
+                panelField.Moving=panelField.Landscape;
+                panelField.Landscape=Array.Empty<ModelInstance>();
+                actual.Composite(panelField,new(dest.Color));
+                var edge=penumbra.Skip(w*80+149).Take(22).Select(Red).ToArray();
+                check(penumbra.SequenceEqual(Read(dest.Color)) && edge[0]>edge[11]+40 &&
+                    edge.Skip(1).Take(9).Any(v=>v>edge[11]+4 && v<edge[0]-4),
+                    "static and moving casters give the same filtered edge and solid core on terrain");
                 // The live blend has no access to the albedo. Compare a lit path
                 // against the same receiver with preview art already present.
                 const int mid=90*w+160;
@@ -337,7 +377,8 @@ internal static unsafe class CompositeChecks
                 ground.Store(mid+4,offset with {Position=offset.Position+new Vector4(0,4,4,0)});
                 uint Contact(int weight,bool inspect=false)
                 {
-                    ground.Settings=new(){AmbientOcclusionPercent=weight,InspectOcclusion=inspect};
+                    ground.Settings=new(){AmbientOcclusionPercent=weight};
+                    ground.InspectOcclusion=inspect;
                     actual.Composite(ground,new(dest.Color));
                     return Read(dest.Color)[mid];
                 }

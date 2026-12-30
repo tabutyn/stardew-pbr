@@ -509,8 +509,8 @@ internal sealed class OrbitLight
         float incidence=Vector3.Dot(direction,n);
         if(incidence>0 && sky.Beam!=Vector3.Zero)
         {
-            float sun=!options.Shadows?1:owner<=ActorRays.Owner(0)?
-                shadows.Value.BodySun(point,geometric,calibration):shadows.Value.Sun(p)?0:1;
+            float sun=!options.Shadows?1:shadows.Value.Visibility(point,geometric,direction,calibration,
+                owner<=ActorRays.Owner(0));
             ambient+=sky.Beam*(1.35f*incidence*sun);
         }
         float direct=Point(p,n,owner,lamp,125)*1.25f;

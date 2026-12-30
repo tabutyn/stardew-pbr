@@ -224,7 +224,7 @@ internal sealed partial class Survey
         Array.Fill(pixels,0xff221c17u);
         if(mesh?.Source!=scene)mesh=Prepare(scene);
         normalFish=null;
-        if(normals && scene.Water is {Fish.Length:>0} water)
+        if((normals || materialChannel) && scene.Water is {Fish.Length:>0} water)
         {
             var eyeRay=calibration.Stored(new(sin*forward,cos*forward,up));
             normalFish=new FishLayer();
@@ -252,13 +252,21 @@ internal sealed partial class Survey
         var fish=light.Underwater(eye);
         // Composite through visible water only. The depth buffer continues
         // to describe the surface that catches the lamp and its ripples.
-        bool Below(int id,Vector3 p,out FishLayer.Texel sample)
+        bool Below(int id,Vector3 p,Vector3 face,out (Vector3 Color,Vector3 Transmission) sample)
         {
             sample=default;
             if(id!=-1 || fish==null)return false;
-            int x=(int)Floor(p.X),y=(int)Floor(p.Y-p.Z);
-            return (uint)x<w && (uint)y<h && fish.Read(y*w+x,out sample) &&
-                Abs(p.Z-scene.Height[y*w+x])<=CursorRipples.Amplitude+1;
+            // Project through the undisturbed surface, then bend the
+            // transmitted ray by the local slope, never by whole rows.
+            var rest=WaterHit(p);
+            int x=(int)Floor(rest.X),y=(int)Floor(rest.Y-rest.Z);
+            if((uint)x>=w || (uint)y>=h)return false;
+            int i=y*w+x;
+            if(Abs(rest.Z-scene.Height[i])>.001f || !scene.Water!.Receiver(i))return false;
+            var bend=Rings.Active && scene.Water.Clearance(i)>2?
+                Reflections.Refraction(new(face.X,face.Y)):default;
+            sample=fish.Through(i,w,bend);
+            return true;
         }
         if(GpuComposite.Active)
         {
@@ -267,6 +275,7 @@ internal sealed partial class Survey
             DrawGlazing();
             var target=Deferred=scratch==null?new GpuFrame():scratch.Receivers??=new GpuFrame();
             light.Begin(target,rw,rh,eye);
+            target.InspectOcclusion=channel==DisplayMode.Occlusion;
             Parallel.For(0,rh,lightWorkers,y=>
             {
                 for(int x=0;x<rw;x++)
@@ -284,7 +293,7 @@ internal sealed partial class Survey
                     var normal=light.Painted(point,face,id);
                     bool metal=fragmentMetal![i];
                     var glow=Vector3.Zero;
-                    if(Below(id,point,out var below))
+                    if(Below(id,point,face,out var below))
                     {
                         rgb*=below.Transmission;
                         glow+=below.Color;
@@ -292,7 +301,7 @@ internal sealed partial class Survey
                     if(Rings.Active && id==-1 && Abs(face.Z-1)>.0001f)
                     {
                         float rise=point.Z-WaterHit(point).Z;
-                        rgb*=1+.16f*rise;glow+=new Vector3(11,19,25)*Max(0,rise);
+                        rgb*=Reflections.WakeGain(rise);glow+=Reflections.Glint(3*Max(0,rise)/CursorRipples.Amplitude);
                     }
                     bool sign=(uint)id<scene.Proxies.Length && scene.Proxies[id].Art.Design==Design.MapMarket &&
                         ModelLights.JojaPanel(point.X-scene.Proxies[id].Art.X,point.Y-point.Z-scene.Proxies[id].Art.Y);
@@ -319,14 +328,14 @@ internal sealed partial class Survey
                 var factor=light.Exposure(point,fragmentNormal[i],fragmentOwner[i]);
                 var glint=fragmentMetal![i]?light.HandleGlint(point,fragmentNormal[i],eye,fragmentOwner[i]):Vector3.Zero;
                 var lit=rgb*factor+glint;
-                if(Below(fragmentOwner[i],point,out var below))
+                if(Below(fragmentOwner[i],point,fragmentNormal[i],out var below))
                     lit=lit*below.Transmission+below.Color;
                 if(Rings.Active && channel==DisplayMode.Lit && fragmentOwner[i]==-1 && Abs(fragmentNormal[i].Z-1)>.0001f)
                 {
                     // The triangles already supply the lamp normal. Use
                     // their actual height for a narrow crest highlight.
                     float rise=point.Z-WaterHit(point).Z;
-                    lit=lit*(1+.16f*rise)+new Vector3(11,19,25)*Max(0,rise);
+                    lit=lit*Reflections.WakeGain(rise)+Reflections.Glint(3*Max(0,rise)/CursorRipples.Amplitude);
                 }
                 pixels[i]=Pack(Vector3.Min(new Vector3(255),lit));
             }
@@ -379,20 +388,9 @@ internal sealed partial class Survey
                     if(float.IsPositiveInfinity(z[j]))continue;
                     int i=(rh-y-1)*rw+x;
                     var point=Unproject(x,rh-1-y,depth[i]);
-                    int mx=x,my=y;
-                    if(Rings.Active && Abs(point.Z-level)>.001f && Rings.Reaches(point,point))
-                    {
-                        // Bend only the mirrored lookup. Leave both the
-                        // bank mask and the original depth test in place.
-                        var (_,tilt)=Rings.Surface(scene,new(Floor(point.X),Floor(point.Y),level));
-                        int ox=x+(int)Round((tilt.X*cos-tilt.Y*sin)*scale*1.65f);
-                        int oy=y-(int)Round((tilt.X*sin+tilt.Y*cos+point.Z-level)*scale);
-                        if((uint)ox<rw && (uint)oy<rh && !float.IsPositiveInfinity(z[oy*rw+ox]))
-                        {
-                            mx=ox;my=oy;j=my*rw+mx;
-                        }
-                    }
-                    var hit=mirror.SurfaceAt(mx,my);
+                    // Keep the planar image continuous through a passing
+                    // wave. Its surface normal and transmitted fish still move.
+                    var hit=mirror.SurfaceAt(x,y);
                     Vector3 color=light.Horizon;
                     float mix=.21f;
                     if(hit is Vector3 p)
@@ -2210,7 +2208,7 @@ internal sealed partial class Survey
                     int col=(int)Floor(hit.X),row=(int)Floor(hit.Y-hit.Z);
                     int source=row*w+col;
                     if((uint)col<w && (uint)row<h && Abs(hit.Z-scene.Height[source])<.01f &&
-                        fish.Read(source,out var body))color=body.Encoded;
+                        fish.Read(source,out var body))color=body.Inspection(channel);
                 }
                 pixels[i]=color;
             }

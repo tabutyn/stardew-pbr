@@ -425,7 +425,7 @@ internal sealed class LiveLighting
                 Game1.activeClickableMenu==null && Available())
             {
                 helper.Input.Suppress(e.Button);
-                mode=e.Button==SButton.Q?ReviewLayers.ToggleGraphics(mode):ReviewLayers.NextChannel(mode);
+                mode=e.Button==SButton.Q?ReviewLayers.ToggleGraphics(mode):ReviewLayers.NextWorldChannel(mode);
                 Game1.addHUDMessage(new HUDMessage(ReviewLayers.Label(mode),2));
                 log.Log($"PBR view: {mode}.",LogLevel.Trace);
                 return;
@@ -852,7 +852,7 @@ internal sealed class LiveLighting
                 var lens=ready.View.Mode==DisplayMode.Lit && shapes.Length>=128?
                     LensWork?.Invoke(renderer.Scene,shapes,renderer.Coverage):null;
                 displayedSettings=RenderSettings.Current;
-                if(ready.Deferred && ready.View.Mode==DisplayMode.Lit)
+                if(ready.Deferred && ready.View.Mode is DisplayMode.Lit or DisplayMode.Occlusion)
                 {
                     var frame=renderer.Receivers(ready,shapes,lens,fruit);
                     if(!Upload(ready,frame))
@@ -929,7 +929,7 @@ internal sealed class LiveLighting
         }
         patchBounds=default;
         var patch=result.Patch;
-        if(v.Mode==DisplayMode.Lit && patch.Width>0)
+        if(v.Mode is (DisplayMode.Lit or DisplayMode.Occlusion) && patch.Width>0)
         {
             if(patchScale==null || patchScale.Width<patch.Width || patchScale.Height<patch.Height)
             {
@@ -975,7 +975,7 @@ internal sealed class LiveLighting
         b.End();
         try
         {
-            if(v.Mode==DisplayMode.Lit)
+            if(v.Mode is DisplayMode.Lit or DisplayMode.Occlusion)
             {
                 Pass(scale!,patchScale,multiply);
                 Pass(emit!,patchEmit,add);

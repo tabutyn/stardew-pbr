@@ -10,7 +10,7 @@ internal sealed class CursorRipples
     // fading so a sweep in the channel can reach both banks.
     const double Lifetime=1.61;
     const float Radius=29.4f;
-    internal const float Amplitude=2.8f;
+    internal const float Amplitude=1.25f;
     const int Capacity=48; // one bit per segment in a water tile
     const float TileSize=16;
     internal readonly record struct Drop(Vector3 Point,double Start,Vector3 Delta,double Duration,
@@ -201,41 +201,39 @@ internal sealed class CursorRipples
             ulong bits=Nearby==null?(1UL<<Drops.Length)-1:
                 Nearby[(int)((p.Y-Min.Y)/TileSize)*Stride+(int)((p.X-Min.X)/TileSize)];
             if(bits==0 || !Wet(scene,p))return 0;
-            float height=0,best=float.PositiveInfinity;
-            Vector3 source=default;
-            double time=0;
+            float crest=0,trough=0;
             while(bits!=0)
             {
                 int i=BitOperations.TrailingZeroCount(bits);
                 bits&=bits-1;
-                // Project onto the entire stroke, interpolating both the
-                // pressure point and its emission time. Adjacent segments
-                // share one crest, including at corners and slow turns.
                 ref readonly var d=ref Drops[i];
-                if(MathF.Abs(p.Z-d.Point.Z)<.01f && Now-d.Start<Lifetime)
-                {
-                    float t=Math.Clamp(Vector3.Dot(d.Point-p,d.Delta)*d.InverseLengthSquared,0,1);
-                    var q=d.Point-t*d.Delta;
-                    float distance2=Vector3.DistanceSquared(p,q);
-                    if(distance2<=best)
-                    {
-                        best=distance2;
-                        source=q;
-                        time=d.Start-t*d.Duration;
-                    }
-                }
-                if(bits!=0 && Drops[BitOperations.TrailingZeroCount(bits)].Stroke==d.Stroke)continue;
-                float age=(float)((Now-time)/Lifetime);
-                float offset=MathF.Sqrt(best)-(1+age*Radius);
-                best=float.PositiveInfinity;
-                if(age>=1 || offset is < -13 or > 3.8f || !Connected(scene,source,p))continue;
-                float front=Profile(offset,offset<0?1.55f:3.8f);
-                float trough=Profile(offset+2.25f,offset< -2.25f?3.5f:2.25f);
-                float tail=Profile(offset+6.3f,3.2f)-.55f*Profile(offset+10,3);
+                if(MathF.Abs(p.Z-d.Point.Z)>=.01f || Now-d.Start>=Lifetime)continue;
+                // Each local closest approach emits its own travelling wave.
+                // A shared vertex belongs to the preceding segment, and only
+                // if the next segment heads away. Consult the actual neighbours
+                // even across index cells so subdivision cannot add seams.
+                float t=Math.Clamp(Vector3.Dot(d.Point-p,d.Delta)*d.InverseLengthSquared,0,1);
+                if(t==1 && i>0 && Drops[i-1].Stroke==d.Stroke)continue;
+                if(t==0 && i+1<Drops.Length && Drops[i+1].Stroke==d.Stroke &&
+                    Vector3.Dot(p-d.Point,Drops[i+1].Delta)>0)continue;
+                float age=(float)((Now-d.Start+t*d.Duration)/Lifetime);
+                if(age>=1)continue;
+                var source=d.Point-t*d.Delta;
+                float radius=1+age*Radius;
+                float offset=Vector3.Distance(p,source)-radius;
+                if(offset is < -13 or > 4 || !Connected(scene,source,p))continue;
+                float width=MathF.Min(2.6f,radius);
+                float front=Profile(offset,offset<0?width:4);
+                float hollow=Profile(offset+width,offset< -width?3.3f:width);
+                float tail=Profile(offset+6.5f,3.4f)-.5f*Profile(offset+10,3);
                 float fade=1-age*age;
-                height+=(front-.76f*trough+.40f*tail*MathF.Min(1,age*4))*fade*fade;
+                float h=(front-.42f*hollow+.23f*tail*MathF.Min(1,age*4))*fade*fade;
+                // Smooth bounded overlap. A returning trough cannot erase
+                // the leading edge of a different wave at a crossing.
+                if(h>0)crest+=(1-crest)*h;
+                else trough+=(1-trough)*-h;
             }
-            return Math.Clamp(height,-1,1);
+            return crest-(1-crest)*trough;
         }
     }
 }

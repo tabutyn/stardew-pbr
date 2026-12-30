@@ -30,7 +30,7 @@ internal sealed class RenderPanel
             Hook(harmony,Save);
             helper.Events.Display.RenderedActiveMenu+=DrawTab;
             helper.Events.GameLoop.ReturnedToTitle+=(_,_)=>RenderSettings.Current=
-                RenderSettings.Current with {PreviewMinutes=null,SweepStart=null,InspectOcclusion=false};
+                RenderSettings.Current with {PreviewMinutes=null,SweepStart=null};
         }
         catch(Exception ex){log.Log($"Could not register the 3D menu page. {ex}",LogLevel.Warn);}
     }
@@ -121,8 +121,8 @@ internal sealed class RenderPanel
             (RenderFeature.SoftShadows,"Soft shadows","Soften the edges of shadows cast by the cursor light."),
             (RenderFeature.Fish,"Visible fish","Show swimming fish and their shadows under the water.")};
         readonly Action save;
-        static readonly int Time=rows.Length,Weight=Time+1,Inspect=Weight+1;
-        readonly ClickableComponent[] controls=new ClickableComponent[rows.Length+3];
+        static readonly int Time=rows.Length,Weight=Time+1;
+        readonly ClickableComponent[] controls=new ClickableComponent[rows.Length+2];
         readonly int step,capacity;
         bool dragging,scrolling;
         int row,first,grab;
@@ -153,7 +153,7 @@ internal sealed class RenderPanel
             step=(height-188)/capacity;
             for(int i=0;i<controls.Length;i++)
             {
-                string name=i==Time?"Time of day":i==Weight?"Ambient occlusion":i==Inspect?"Show occlusion map":rows[i].Label;
+                string name=i==Time?"Time of day":i==Weight?"Ambient occlusion":rows[i].Label;
                 controls[i]=new ClickableComponent(Rectangle.Empty,name){myID=TabId+i+1};
             }
             Navigation();
@@ -207,11 +207,6 @@ internal sealed class RenderPanel
             {
                 ChangeWeight(value.HasValue?s.AmbientOcclusionPercent+
                     (value.Value?1:-1)*RenderSettings.OcclusionStep:100);
-                return;
-            }
-            if(row==Inspect)
-            {
-                RenderSettings.Current=s with {InspectOcclusion=value??!s.InspectOcclusion};
                 return;
             }
             var feature=rows[row].Feature;
@@ -313,12 +308,11 @@ internal sealed class RenderPanel
             for(int i=first;i<first+capacity;i++)
             {
                 var name=controls[i].name;
-                string hint=i==Inspect?"Inspect ambient light only. White is open, black is occluded.":
-                    i>=Time?"":rows[i].Hint;
+                string hint=i>=Time?"":rows[i].Hint;
                 var bounds=controls[i].bounds;
                 int y=bounds.Center.Y;
                 bool active=controls[i].visible;
-                bool on=i==Inspect?settings.ShowOcclusion:i<Time && settings.On(rows[i].Feature);
+                bool on=i<Time && settings.On(rows[i].Feature);
                 bool hover=bounds.Contains(mouse);
                 if(active && (row==i || hover))
                     b.Draw(Game1.staminaRect,bounds,Color.SaddleBrown*(hover?.14f:.07f));

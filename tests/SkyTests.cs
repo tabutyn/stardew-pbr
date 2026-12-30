@@ -62,13 +62,13 @@ internal static class SkyTests
             "preview snaps to ten minutes, supports after midnight, and returns to the live clock");
         check(RenderSettings.HudTime(360)==600 && RenderSettings.HudTime(725)==1205 &&
             RenderSettings.HudTime(1445)==2405 && RenderSettings.HudTime(1560)==2600 &&
-            Enumerable.Range(0,241).All(i=>Sky.Minutes(RenderSettings.HudTime(360+5*i))==360+5*i),
-            "HUD time keeps every five-minute preview through 2 AM in the native clock format");
+            Enumerable.Range(0,1201).All(i=>Sky.Minutes(RenderSettings.HudTime(360+i))==360+i),
+            "HUD time keeps every minute of preview through 2 AM in the native clock format");
         var auto=time.ToggleSweep(100);
         double end=100+RenderSettings.SweepSeconds;
         check(auto.Sweeping && auto.TimeAt(100)==360 && auto.TimeAt(end)==1560 &&
             auto.TimeAt(end+RenderSettings.SweepSeconds)==360 && auto.TimeAt(100+3*RenderSettings.SweepSeconds)==1560 &&
-            Enumerable.Range(0,241).All(i=>auto.TimeAt(end-i*.05)==1560-5*i && auto.TimeAt(end+i*.05)==1560-5*i),
+            Enumerable.Range(0,1201).All(i=>auto.TimeAt(end-i*.01)==1560-i && auto.TimeAt(end+i*.01)==1560-i),
             "Auto sweeps 6 AM to 2 AM and back at the same speed without a midnight jump");
         var stopped=auto.ToggleSweep(103.05);
         check(!stopped.Sweeping && stopped.TimeAt(400)==665 && auto.WithTime(720).TimeAt(103)==720 &&

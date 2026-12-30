@@ -28,6 +28,11 @@ internal sealed class DepthField
     internal readonly float[] Values;
     readonly float bias;
     internal float Bias=>bias;
+    // A one-texel displacement along either light axis, divided by
+    // the physical depth range of this map. Different caster layers
+    // can have very different bounds.
+    internal Vector3 SunStepX {get;private init;}
+    internal Vector3 SunStepY {get;private init;}
     readonly Vector3 center;
     readonly Reconstruction calibration;
     const float Near=.25f,Far=144;
@@ -43,7 +48,10 @@ internal sealed class DepthField
     internal static DepthField Sun(Reconstruction scale,ModelInstance[] items,Vector3 direction,bool cpu=true)
     {
         var z=-Vector3.Normalize(direction);
-        var x=Vector3.Normalize(Vector3.Cross(z,Abs(z.Z)>.95f?Vector3.UnitY:Vector3.UnitZ));
+        // Use one continuous frame for the whole solar arc. Switching
+        // reference axes near the zenith rotated the sampling grid at once.
+        var right=Abs(z.X)<.99f?Vector3.UnitX:Vector3.UnitY;
+        var x=Vector3.Normalize(right-z*Vector3.Dot(right,z));
         var y=Vector3.Cross(z,x);
         var min=new Vector3(float.PositiveInfinity);
         var max=new Vector3(float.NegativeInfinity);
@@ -59,21 +67,25 @@ internal sealed class DepthField
         var radius=(max-min)*.5f+new Vector3(2);
         var origin=(max+min)*.5f;
         Vector4 Row(Vector3 axis,float mid,float limit)=>new Vector4(scale.Physical(axis),-mid)/limit;
-        var view=new LightView(Row(x,origin.X,radius.X),Row(y,origin.Y,radius.Y),Row(z,origin.Z,radius.Z),Vector4.UnitW);
-        int Size(float half)=>Math.Clamp((int)Ceiling(half*4),32,2048);
+        // Keep a fixed physical texel pitch as the projected bounds
+        // expand. Add a pair of texels at a time so the grid phase at
+        // the centre does not flip by half a pixel when the size changes.
+        int Size(float half)=>Math.Clamp(2*(int)Ceiling(half*2),32,2048);
         int w=Size(radius.X),h=Size(radius.Y);
+        radius.X=Max(radius.X,w*.25f);
+        radius.Y=Max(radius.Y,h*.25f);
+        var view=new LightView(Row(x,origin.X,radius.X),Row(y,origin.Y,radius.Y),Row(z,origin.Z,radius.Z),Vector4.UnitW);
         float texel=2*Max(radius.X/w,radius.Y/h);
-        // For low sun, the nearest shadow texel can lie half a row
-        // uphill on the very same flat receiver. Its depth changes by
-        // cot(elevation) per row in light space. Cover that error in
-        // both the CPU comparison and the GL depth sampler.
+        // The unfiltered visibility query can miss the receiver by half
+        // a texel along each axis. Cover the full error on a level floor.
         float margin=.12f+.6f*texel;
         if(Abs(z.Z) is >0 and <.95f)
+            margin=Max(margin,(Abs(x.Z)*radius.X/w+Abs(y.Z)*radius.Y/h)/Max(.1f,Abs(z.Z))+.01f);
+        return new(scale,new[]{view},w,h,margin/radius.Z,cpu:cpu)
         {
-            float slope=Sqrt(1-z.Z*z.Z)/Max(.1f,Abs(z.Z));
-            margin=Max(margin,radius.Y/h*slope+.01f);
-        }
-        return new(scale,new[]{view},w,h,margin/radius.Z,cpu:cpu);
+            SunStepX=x*(radius.X/(w*radius.Z)),
+            SunStepY=y*(radius.Y/(h*radius.Z))
+        };
     }
 
     internal static DepthField Lamp(Reconstruction scale,Vector3 lamp,int size=192,bool cpu=true)
@@ -90,9 +102,9 @@ internal sealed class DepthField
         return new(scale,views,size,size,0,lamp,cpu);
     }
 
-    // Match the cubic 4x4 comparison filter in GpuShader.bodyShade
-    // for the software renderer. The shadow map includes an empty border.
-    internal float BodyShade(Vector3 point)
+    // Match the GPU's 6x6 filter. Project the receiving plane onto the
+    // same depth axis as each tap so a low sun cannot stripe a flat floor.
+    internal float SunShade(Vector3 point,Vector3 plane)
     {
         ref readonly var view=ref Views[0];
         var p=new Vector4(point,1);
@@ -101,28 +113,33 @@ internal sealed class DepthField
         float depth=(Vector4.Dot(p,view.Z)+1)*.5f;
         u-=.5f;v-=.5f;
         int col=(int)Floor(u),row=(int)Floor(v);
-        static void Weights(float t,Span<float> values)
+        static float Weights(float t,Span<float> values)
         {
-            float s=1-t;
-            values[0]=s*s*s/6;
-            values[1]=(4+t*t*(3*t-6))/6;
-            values[2]=(4+s*s*(3*s-6))/6;
-            values[3]=t*t*t/6;
+            float total=0;
+            for(int i=0;i<6;i++)
+            {
+                float d=(i-2-t)/3;
+                float w=1-d*d;
+                total+=values[i]=w*w*w;
+            }
+            return total;
         }
-        Span<float> wx=stackalloc float[4],wy=stackalloc float[4];
-        Weights(u-col,wx);Weights(v-row,wy);
+        Span<float> wx=stackalloc float[6],wy=stackalloc float[6];
+        float sum=Weights(u-col,wx)*Weights(v-row,wy);
+        float dx=Vector3.Dot(plane,SunStepX),dy=Vector3.Dot(plane,SunStepY);
         float shade=0;
-        for(int y=0;y<4;y++)
-        for(int x=0;x<4;x++)
+        for(int y=0;y<6;y++)
+        for(int x=0;x<6;x++)
         {
-            int i=col+x-1,j=row+y-1;
+            int i=col+x-2,j=row+y-2;
             if((uint)i>=W || (uint)j>=H)continue;
             float sample=Values[j*W+i];
             if(sample>=1)continue;
-            float t=Math.Clamp((depth-sample-.4f*bias)/(.85f*bias),0,1);
+            float receiver=depth+dx*(i-u)+dy*(j-v);
+            float t=Math.Clamp((receiver-sample-.4f*bias)/(.85f*bias),0,1);
             shade+=wx[x]*wy[y]*t*t*(3-2*t);
         }
-        return shade;
+        return Math.Clamp(shade/sum,0,1);
     }
 
     internal bool Blocks(Vector3 point)
@@ -209,16 +226,21 @@ internal sealed record LightMaps(DepthField? SunMap,DepthField? Lantern)
     internal ModelInstance[] Items {get;init;}=Array.Empty<ModelInstance>();
     internal static readonly LightMaps Empty=new(null,null);
     internal bool Sun(Vector3 p)=>SunMap?.Blocks(p)==true;
+    internal float Visibility(Vector3 p,Vector3 normal,Vector3 sun)=>
+        SunMap==null?1:1-SunMap.SunShade(p,ReceiverPlane(normal,sun));
+    internal static Vector3 ReceiverPlane(Vector3 normal,Vector3 sun)=>
+        normal/MathF.Max(.1f,Vector3.Dot(normal,sun));
     internal bool Lamp(Vector3 p)=>Lantern?.Blocks(p)==true;
 }
 
 internal readonly record struct WorldLight(LightMaps Stationary,LightMaps Moving)
 {
     internal bool Sun(Vector3 p)=>Stationary.Sun(p) || Moving.Sun(p);
-    internal float BodySun(Vector3 p,Vector3 normal,Reconstruction camera)
+    internal float Visibility(Vector3 p,Vector3 normal,Vector3 sun,Reconstruction camera,bool body)
     {
-        p+=camera.Stored(.4f*normal);
-        return 1-Max(Stationary.SunMap?.BodyShade(p)??0,Moving.SunMap?.BodyShade(p)??0);
+        if(body)p+=camera.Stored(.4f*normal);
+        var plane=body?default:LightMaps.ReceiverPlane(normal,sun);
+        return 1-Max(Stationary.SunMap?.SunShade(p,plane)??0,Moving.SunMap?.SunShade(p,plane)??0);
     }
     internal bool Lamp(Vector3 p)=>Stationary.Lamp(p) || Moving.Lamp(p);
 }

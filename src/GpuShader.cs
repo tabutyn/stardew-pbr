@@ -45,6 +45,7 @@ vec3 cube(vec3 v,float slot,vec3 grid) {
     internal const string Fragment=@"
 uniform sampler2D receivers, sunA, sunB, areaA, areaB, fixtures, visibilityMap;
 uniform mat4 sunlightA, sunlightB;
+uniform vec3 stepXA, stepYA, stepXB, stepYB;
 uniform vec3 bias, eye, ambient, beam, sunDir, center, dims, patchOffset;
 uniform vec4 rect, params, localGrid, sunSize;
 uniform vec3 lights[16];
@@ -53,34 +54,33 @@ uniform int count, fixedCount, preview, crop, occlude, aoPercent, inspectAO;
 vec4 field(vec2 p, float channel) {
     return SAMPLE(receivers,(p*vec2(6.0,1.0)+vec2(channel+.5,.5))/dims.xy);
 }
-bool hides(sampler2D tex,mat4 matrix,vec3 point,float delta) {
-    if(delta<0.0)return false;
-    vec3 q=(matrix*vec4(point,1.0)).xyz*.5+.5;
-    if(any(lessThan(q.xy,vec2(0.0))) || any(greaterThanEqual(q.xy,vec2(1.0))))return false;
-    float d=SAMPLE(tex,q.xy).r;
-    return d<1.0 && q.z-d>.5*delta;
-}
-// Cubic B-spline weights keep visibility continuous when the sun moves
-// across a shadow texel. Only moving bodies need the extra comparisons.
 // Filter the visibility of each tap separately. Filtering depth itself
-// would interpolate across the empty space between a limb and the torso.
-vec4 weights(float t) {
-    float s=1.-t;
-    return vec4(s*s*s,4.+t*t*(3.*t-6.),4.+s*s*(3.*s-6.),t*t*t)/6.;
-}
-float bodyShade(sampler2D tex,mat4 matrix,vec3 point,float delta,vec2 size) {
+// would interpolate across holes in the mesh.
+float sunShade(sampler2D tex,mat4 matrix,vec3 point,float delta,vec2 size,vec3 plane,vec3 dx,vec3 dy) {
     if(delta<0.)return 0.;
     vec3 q=(matrix*vec4(point,1.)).xyz*.5+.5;
     if(any(lessThan(q.xy,vec2(0.))) || any(greaterThanEqual(q.xy,vec2(1.))))return 0.;
     vec2 pixel=q.xy*size-.5;
     vec2 uv=floor(pixel)+.5;
-    vec4 wx=weights(fract(pixel.x)),wy=weights(fract(pixel.y));
-    float shade=0.;
-    for(int y=0;y<4;y++)for(int x=0;x<4;x++) {
-        float depth=SAMPLE(tex,(uv+vec2(float(x)-1.,float(y)-1.))/size).r;
-        if(depth<1.)shade+=wx[x]*wy[y]*smoothstep(.4*delta,1.25*delta,q.z-depth);
+    float wx[6],wy[6];
+    vec2 total=vec2(0.);
+    for(int i=0;i<6;i++) {
+        vec2 d=(vec2(float(i)-2.)-fract(pixel))/3.;
+        vec2 w=1.-d*d;
+        w=w*w*w;
+        total+=w;wx[i]=w.x;wy[i]=w.y;
     }
-    return shade;
+    // Evaluate the receiver at each texel centre. At grazing angles,
+    // even adjacent samples on the same floor differ substantially in depth.
+    vec2 slope=vec2(dot(plane,dx),dot(plane,dy));
+    float shade=0.;
+    for(int y=0;y<6;y++)for(int x=0;x<6;x++) {
+        vec2 tap=uv+vec2(float(x)-2.,float(y)-2.);
+        float depth=SAMPLE(tex,tap/size).r;
+        float receiver=q.z+dot(slope,tap-q.xy*size);
+        if(depth<1.)shade+=wx[x]*wy[y]*smoothstep(.4*delta,1.25*delta,receiver-depth);
+    }
+    return shade/(total.x*total.y);
 }
 "+Cube+@"
 float specular(vec3 n,vec3 l,float metal,float rough,float cosine) {
@@ -214,11 +214,13 @@ void main() {
     if(dot(beam,beam)>0.0 && (incidence>0. || !actor)) {
         float light=1.;
         if(occlude!=0) {
-            if(actor) {
-                vec3 samplePoint=point+.40*face.xyz/units;
-                light=1.-max(bodyShade(sunA,sunlightA,samplePoint,bias.x,sunSize.xy),
-                             bodyShade(sunB,sunlightB,samplePoint,bias.y,sunSize.zw));
-            } else if(hides(sunA,sunlightA,point,bias.x) || hides(sunB,sunlightB,point,bias.y))light=0.;
+            // Small moving parts use their normal offset. On stationary
+            // surfaces project the receiving plane through adjacent taps.
+            vec3 samplePoint=actor?point+.40*face.xyz/units:point;
+            vec3 plane=actor?vec3(0.):face.xyz/max(.1,dot(face.xyz,sunDir));
+            float land=sunShade(sunA,sunlightA,samplePoint,bias.x,sunSize.xy,plane,stepXA,stepYA);
+            float moving=sunShade(sunB,sunlightB,samplePoint,bias.y,sunSize.zw,plane,stepXB,stepYB);
+            light=max(0.,1.-max(land,moving));
         }
         float facing=cliff?smoothstep(0.0,.125,dot(face.xyz,sunDir)):1.0;
         factor+=light*beam*mix(vec3(1.),vec3(.935,.91,.86),day)*(max(0.0,incidence)*facing);

@@ -126,6 +126,12 @@ internal sealed class FishLayer
     {
         internal Vector3 Transmission=>new((1-Opacity)*(1-Shadow));
         internal Vector3 Color=>Paint*Opacity;
+        internal uint Inspection(DisplayMode channel)
+        {
+            if(!ReviewLayers.IsMaterial(channel))return Encoded;
+            uint value=(uint)ReviewLayers.MaterialColor(Scales,channel).X;
+            return 0xff000000u|value*0x10101;
+        }
         internal uint Encoded
         {
             get
@@ -136,8 +142,37 @@ internal sealed class FishLayer
         }
     }
     readonly Dictionary<int,Texel> pixels=new();
+    internal static readonly Material Scales=new(.22f,.38f);
     internal int Count=>pixels.Count;
     internal bool Read(int index,out Texel texel)=>pixels.TryGetValue(index,out texel);
+    // Refract the transmitted image only, with the same fractional weights
+    // for premultiplied body color and the shadow on the bed.
+    internal (Vector3 Color,Vector3 Transmission) Through(int index,int width,Vector2 shift)
+    {
+        pixels.TryGetValue(index,out var here);
+        var color=here.Color;
+        var pass=here.Transmission;
+        if(shift.X!=0)
+        {
+            pixels.TryGetValue(index+Math.Sign(shift.X),out var side);
+            color+=(side.Color-here.Color)*Abs(shift.X);
+            pass+=(side.Transmission-here.Transmission)*Abs(shift.X);
+        }
+        if(shift.Y!=0)
+        {
+            pixels.TryGetValue(index+Math.Sign(shift.Y)*width,out var side);
+            color+=(side.Color-here.Color)*Abs(shift.Y);
+            pass+=(side.Transmission-here.Transmission)*Abs(shift.Y);
+        }
+        return (color,pass);
+    }
+
+    static float Highlight(Vector3 n,Vector3 direction,Vector3 eye)
+    {
+        float nl=Max(0,Vector3.Dot(n,direction));
+        float spec=Lighting.MetalSpecular(n,direction,eye,Scales.Metal,Scales.Rough,nl);
+        return 38*spec/(1+spec);
+    }
     Vector3[] points=Array.Empty<Vector3>(),normals=Array.Empty<Vector3>();
     Vector2[] screen=Array.Empty<Vector2>();
 
@@ -186,9 +221,9 @@ internal sealed class FishLayer
         }
     }
 
-    // Normal inspection looks through the interface at the visible body.
-    // Shadows and empty water keep their own surface normals.
-    internal void OverlayNormals(Scene scene,View view,float seconds,uint[] image,int[]? owners=null)
+    // Material inspection looks through the water at the visible body.
+    // Bed shadows and open water keep the material of the surface.
+    internal void OverlayInspection(Scene scene,View view,float seconds,uint[] image,int[]? owners=null)
     {
         RenderNormals(scene,view,new(0,1,1),seconds);
         foreach(var (index,texel) in pixels)
@@ -197,7 +232,7 @@ internal sealed class FishLayer
             if((uint)x>=view.Width || (uint)y>=view.Height)continue;
             int i=y*view.Width+x;
             if(owners!=null && owners[i]<0)continue;
-            image[i]=texel.Encoded;
+            image[i]=texel.Inspection(view.Mode);
         }
     }
 
@@ -220,6 +255,7 @@ internal sealed class FishLayer
 
     void Project(Scene scene,Swimmer fish,Vector2 eyeSlope,Vector3 light,bool point,float shadow,Sky? lighting)
     {
+        var eye=Vector3.Normalize(scene.Frame.Reconstruction.Physical(new(eyeSlope,1)));
         for(int i=0;i<fish.Mesh.Points.Length;i++)
         {
             var p=points[i];
@@ -272,6 +308,7 @@ internal sealed class FishLayer
                     continue;
                 }
                 var illumination=sky.Ambient+sky.Beam*(.85f*Max(0,Vector3.Dot(n,sky.Direction)));
+                var shine=sky.Beam*Highlight(n,sky.Direction,eye);
                 if(light.Z>fish.Water)
                 {
                     var ray=scene.Frame.Reconstruction.Physical(light-position);
@@ -279,13 +316,17 @@ internal sealed class FishLayer
                     if(d2<6400)
                     {
                         float power=(1-d2/6400)/(1+d2/2000);
-                        illumination+=new Vector3(1,.77f,.49f)*(power*Max(0,Vector3.Dot(n,ray)/Sqrt(d2)));
+                        var direction=ray/Sqrt(d2);
+                        var lamp=new Vector3(1,.77f,.49f)*power;
+                        illumination+=lamp*Max(0,Vector3.Dot(n,direction));
+                        shine+=lamp*Highlight(n,direction,eye);
                     }
                 }
                 illumination=Vector3.Min(new(1.35f),illumination);
                 uint ink=face.Ink;
                 var color=new Vector3(ink&255,(ink>>8)&255,(ink>>16)&255);
                 var paint=(color*new Vector3(.69f,.89f,.97f)+new Vector3(4,16,22))*illumination;
+                paint+=shine*Vector3.Lerp(Vector3.One,color/255,Scales.Metal);
                 pixels[i]=new(paint,.78f*(ink>>24)/255,old.Shadow,position.Z,n);
             }
         }

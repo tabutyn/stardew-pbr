@@ -309,7 +309,7 @@ internal sealed partial class OrbitMenu : IClickableMenu,IDisposable
             var channel=key switch
             {
                 Keys.Q=>ReviewLayers.ToggleGraphics(target.Channel),
-                Keys.C=>ReviewLayers.NextChannel(target.Channel),
+                Keys.C=>ReviewLayers.NextWorldChannel(target.Channel),
                 _=>target.Channel==DisplayMode.Mesh?DisplayMode.Lit:DisplayMode.Mesh
             };
             target=target with {Channel=channel};
@@ -414,7 +414,7 @@ internal sealed partial class OrbitMenu : IClickableMenu,IDisposable
         dirty|=rings.Active || ringsVisible;
         if(visible?.Deferred is {LiveSources:true} packet && (packet.Presented!=source.LiveEmitters || GpuComposite.Device?.PendingLights==true))dirty=true;
         double seconds=time.TotalGameTime.TotalSeconds;
-        bool swimming=source.Water is {Fish.Length:>0} && target.Channel is (DisplayMode.Lit or DisplayMode.SurfaceNormals);
+        bool swimming=source.Water is {Fish.Length:>0} && target.Channel is (DisplayMode.Lit or DisplayMode.SurfaceNormals or DisplayMode.Metalness or DisplayMode.Roughness);
         dirty|=swimming!=fishVisible;
         fishVisible=swimming;
         if((swimming || lighting.Pulsing && target.Channel==DisplayMode.Lit || source.Frame.World.BeachTide &&

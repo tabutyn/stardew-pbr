@@ -235,7 +235,7 @@ internal sealed class PreviewMenu : IClickableMenu, IDisposable
     Point lamp,last;
     bool pinned,drag,disposed,shiftPan;
     static bool CanRotate(Layer value,bool rotated)=>value is Layer.Geometry or Layer.SurfaceNormals ||
-        rotated && value is (Layer.Lit or Layer.Original or Layer.Metalness or Layer.Roughness);
+        rotated && value is (Layer.Lit or Layer.Original or Layer.Metalness or Layer.Roughness or Layer.Occlusion);
     bool Reviewing=>CanRotate(layer,orbit.Active);
     OrbitDrag? press;
     bool rotating;
@@ -345,7 +345,7 @@ internal sealed class PreviewMenu : IClickableMenu, IDisposable
         if(key is Keys.Q or Keys.C)
         {
             var channel=InspectorLayers.Channel(layer);
-            layer=InspectorLayers.Select(key==Keys.Q?ReviewLayers.ToggleGraphics(channel):ReviewLayers.NextChannel(channel));
+            layer=InspectorLayers.Select(key==Keys.Q?ReviewLayers.ToggleGraphics(channel):ReviewLayers.NextWorldChannel(channel));
         }
         if(key is >=Keys.D1 and <=Keys.D8)layer=(Layer)(key-Keys.D1);
         if(key==Keys.P)layer=layer==Layer.Compare?Layer.Original:Layer.Compare;
@@ -452,7 +452,7 @@ internal sealed class PreviewMenu : IClickableMenu, IDisposable
         var next=new Request(lamp.X,lamp.Y,layer,options,orbit);
         var scene=renderer.Result.Scene;
         float now=(float)time.TotalGameTime.TotalSeconds;
-        bool swimming=layer is (Layer.Lit or Layer.SurfaceNormals or Layer.Normals) &&
+        bool swimming=layer is (Layer.Lit or Layer.SurfaceNormals or Layer.Normals or Layer.Metalness or Layer.Roughness) &&
             scene.Water is {Fish.Length:>0} && now-seconds>=.08f;
         bool relight=layer==Layer.Lit && Game1.currentLocation.IsOutdoors && sky.PreviewMinutes!=LocalSky.PreviewTime;
         if(next==submitted && !swimming && !relight)return;
@@ -482,8 +482,8 @@ internal sealed class PreviewMenu : IClickableMenu, IDisposable
                 camera.Draw(map,null,new OrbitLight(map,sky,source,null,next.Options));
             });
         }
-        else if(GpuComposite.Active && next.Layer==Layer.Lit)
-            render=Task.Run(()=>{snapshot=engine.Snapshot(next.X,next.Y,sky,seconds,next.Options);});
+        else if(GpuComposite.Active && next.Layer is Layer.Lit or Layer.Occlusion)
+            render=Task.Run(()=>{snapshot=engine.Snapshot(next.X,next.Y,sky,seconds,next.Options,InspectorLayers.Channel(next.Layer));});
         else render=Task.Run(()=>engine.Render(buffer,next.X,next.Y,next.Layer,next.Options,sky,seconds));
     }
     static void Label(SpriteBatch b,string text,int y,Color color)

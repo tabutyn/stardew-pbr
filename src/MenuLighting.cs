@@ -107,7 +107,8 @@ internal sealed class MenuLighting : IDisposable
             if(!world.GeometryEnabled || disabled || !Active || e.Button is not (SButton.Q or SButton.C) ||
                 Game1.keyboardDispatcher?.Subscriber?.Selected==true)return;
             helper.Input.Suppress(e.Button);
-            requested=e.Button==SButton.Q?ReviewLayers.ToggleGraphics(requested):ReviewLayers.NextChannel(requested);
+            requested=e.Button==SButton.Q?ReviewLayers.ToggleGraphics(requested):
+                requested==DisplayMode.Roughness?DisplayMode.Lit:ReviewLayers.NextChannel(requested);
         };
     }
 

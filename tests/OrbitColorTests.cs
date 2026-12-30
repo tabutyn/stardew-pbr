@@ -106,12 +106,12 @@ internal static class OrbitColorTests
               pixels[At(25,26)]==Pack(Scene.EncodeNormal(scene.Normal[26*w+25])) &&
               scene.SurfaceNormal[26*w+25]==Vector3.UnitZ,
             "normal inspection retains actor direction and shows turf detail on level ground");
-        var channels=new[]{DisplayMode.Lit,DisplayMode.SurfaceNormals,DisplayMode.Metalness,DisplayMode.Roughness};
+        var channels=new[]{DisplayMode.Lit,DisplayMode.SurfaceNormals,DisplayMode.Metalness,DisplayMode.Roughness,DisplayMode.Occlusion};
         check(Enum.GetValues<DisplayMode>().All(value=>ReviewLayers.ToggleGraphics(value)==
             (value==DisplayMode.Original?DisplayMode.Lit:DisplayMode.Original)),
             "Q switches only between Original and remastered RGB from every view");
         check(channels.Select(ReviewLayers.NextChannel).SequenceEqual(channels.Skip(1).Append(DisplayMode.Lit)),
-            "C cycles RGB, Normal, Metal and Roughness with no artwork or mesh stop");
+            "C cycles RGB, Normal, Metal, Roughness and ambient occlusion with no artwork or mesh stop");
         check(new[]{DisplayMode.Original,DisplayMode.Geometry,DisplayMode.Mesh}
             .All(value=>ReviewLayers.NextChannel(value)==DisplayMode.SurfaceNormals),
             "C starts material inspection at Normal from outside the cycle");

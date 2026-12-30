@@ -100,7 +100,7 @@ internal sealed class GpuFrame
     internal Vector3 Source,Ambient,Eye;
     internal Sky Sky;
     internal Reconstruction Scale;
-    internal bool Preview,Shadows=true;
+    internal bool Preview,InspectOcclusion,Shadows=true;
     internal PixelPatch? Patch;
     internal RenderSettings Settings=new();
     internal Vector4[]? Menu;
@@ -128,7 +128,7 @@ internal sealed class GpuFrame
         Vector3 ambient,Vector3 eye,bool preview,PixelPatch? patch=null,bool shadows=true)
     {
         Width=width;Height=height;Source=source;Sky=sky;Ambient=ambient;Eye=eye;
-        Scale=scene.Frame.Reconstruction;Preview=preview;Shadows=shadows;
+        Scale=scene.Frame.Reconstruction;Preview=preview;Shadows=shadows;InspectOcclusion=false;
         Patch=patch is {Width:>0}?patch:null;
         Rows=height+(Patch?.Height??0)/4;
         if(Data.Length<Rows*width)Data=new Receiver[Rows*width];
@@ -151,10 +151,10 @@ internal sealed partial class Lighting
     (int X,int Y,int W,int H,bool Fishing,Vector3 Haze,int Rows) previousGrid;
     Cutout[]? lastActors;
     LightWindow? snapshot;
-    internal GpuFrame Snapshot(int x,int y,Sky sky,float time,Options options)
+    internal GpuFrame Snapshot(int x,int y,Sky sky,float time,Options options,DisplayMode mode=DisplayMode.Lit)
     {
         snapshot??=new LightWindow(w,h);
-        snapshot.View=new(0,0,w,h,x,y);snapshot.Seconds=time;snapshot.Sky=sky;
+        snapshot.View=new(0,0,w,h,x,y,mode);snapshot.Seconds=time;snapshot.Sky=sky;
         PrepareLive(snapshot);
         return Receivers(snapshot,Array.Empty<Cutout>(),null,null,options);
     }
@@ -174,6 +174,7 @@ internal sealed partial class Lighting
         var haze=window.Sky==null?new Vector3(4,8,26)*(1-Options.Default.Daylight):
             sky.Horizon*.022f+new Vector3(10,13,17)*sky.Night;
         deferred.Begin(map,poses,region.Width,region.Height,window.Source,sky,window.Ambient,calibration.Eye,rgb,patch,options.Shadows);
+        deferred.InspectOcclusion=region.Mode==DisplayMode.Occlusion;
         if(fruit is { } f)deferred.Fixtures.Add(new(f.Position,f.Color,-FruitLight.Radius));
         if(options.Torches)window.Sources?.Emitters(deferred,window.PortalPower,region);
         var water=System.Runtime.InteropServices.CollectionsMarshal.AsSpan(window.Water);
@@ -207,12 +208,17 @@ internal sealed partial class Lighting
                     uint ink=OrbitArt.Rgb(map.Frame,i);
                     tint*=new Vector3(ink&255,ink>>8&255,ink>>16&255);
                 }
+                // Water lighting follows the continuous wave field rather
+                // than the repeating relief of each animated sprite tile.
+                var shading=calibration.Normal(options.Normals?map.Normal[i]:map.SurfaceNormal[i]);
+                if(wet && options.Normals && water[sample].Surface.Normal!=default)
+                    shading=water[sample].Surface.Normal;
                 int slot=owner==0?j:j+(region.Height-patch.Y)*region.Width;
                 int id=map.Frame.Owner[i];
                 bool sign=id>=0 && map.Proxies[id].Art.Design==Design.MapMarket &&
                     ModelLights.JojaPanel(x-map.Proxies[id].Art.X,y-map.Proxies[id].Art.Y);
                 deferred.Store(slot,new(new(x+.5f,y+.5f+z,z,map.CliffFace(i)?2:1),
-                    new(calibration.Normal(options.Normals?map.Normal[i]:map.SurfaceNormal[i]),m.Metal*options.Metal),
+                    new(shading,m.Metal*options.Metal),
                     new(calibration.Normal(map.SurfaceNormal[i]),m.Rough+options.Roughness),
                     new(tint,sign?id:-1),new(glow,0),new(reflectedSun,0)));
             }
