@@ -438,7 +438,8 @@ internal static class GeometryTests
                 design<Design.Chest?(96,112):(16,30);
             var model=Builder.Make(design,w,h,Designs.Depth(design,w,h,0));
             bool Inside(Vector3 p)=>p.X>=-.001f && p.X<=w+.001f && p.Y<=model.ForwardDepth+.001f &&
-                p.Y>=-model.RearDepth-.001f && p.Z>=-.001f && p.Z-p.Y<=h+.001f;
+                p.Y>=-model.RearDepth-.001f && p.Z>=(design==Design.MapMineHatch?MineShaftMouth.Bottom:0)-.001f &&
+                p.Z-p.Y<=h+.001f;
             foreach(var f in model.Faces)
             {
                 valid&=MathF.Abs(f.Normal.Length()-1)<.0001f &&

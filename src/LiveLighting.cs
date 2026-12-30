@@ -126,6 +126,20 @@ internal sealed class LiveLighting
     bool repaired,mailIndicator;
     int fieldOfficeRestoration;
     (int Count,int Signature) museumDisplay;
+    int mineOpenings;
+
+    // The down ladder is drawn into Buildings when the last monster dies
+    // or a stone breaks, without adding a game object or changing floors.
+    static int MineOpenings(GameLocation location)
+    {
+        if(location is not StardewValley.Locations.MineShaft ||
+            location.Map.GetLayer("Buildings") is not { } layer)return 0;
+        int key=0;
+        for(int y=0;y<layer.LayerHeight;y++)
+        for(int x=0;x<layer.LayerWidth;x++)
+            if(layer.Tiles[x,y]?.TileIndex==173)key=HashCode.Combine(key,x,y);
+        return key;
+    }
     int petBowlState;
     int checkoutState;
     bool pendingRipples;
@@ -642,6 +656,7 @@ internal sealed class LiveLighting
         fieldOfficeRestoration=FieldOfficeRestoration(location);
         mailIndicator=location is Farm && Game1.mailbox.Count>0;
         museumDisplay=MuseumState(location);
+        mineOpenings=MineOpenings(location);
         petBowlState=PetBowlState(location);
         checkoutState=location.Name=="SeedShop"?ShopRoomArt.CheckoutState(Game1.player.MaxItems):0;
         changes??=new ObjectChanges(location);
@@ -702,7 +717,7 @@ internal sealed class LiveLighting
                 if(bare!=BareMap(location) && delay<=0)delay=1;
             }
             if(delay<=0 && e.IsMultipleOf(12) &&
-                (ReadPlants(location,objects?.Trees)!=plants || MuseumState(location)!=museumDisplay ||
+                (ReadPlants(location,objects?.Trees)!=plants || MuseumState(location)!=museumDisplay || MineOpenings(location)!=mineOpenings ||
                  PetBowlState(location)!=petBowlState))delay=1;
             if(delay<=0)
             {

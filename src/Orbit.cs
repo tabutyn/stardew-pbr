@@ -945,7 +945,19 @@ internal sealed partial class Survey
             // A flat plateau can span hundreds of rows. Its artwork is
             // indexed in world space, so combining adjacent strips is exact.
             bool backdrop=land.HasOrbitBackdrop;
-            bool BackdropAt(int x,int y)=>land.Instanced(x,y) || land.SideCell(y*w+x) || backdrop && land.OrbitBackdropAt(x,y) || Fitted(x,y);
+            HashSet<int>? removed=null;
+            foreach(var hatch in scene.Proxies)
+            {
+                if(hatch.Art.Design!=Design.MapMineHatch || hatch.Mesh==null)continue;
+                var at=Placement(hatch,hatch.Lift+scene.Support(hatch));
+                removed??=new();
+                for(int v=Math.Max(0,hatch.Art.Y);v<Math.Min(h,hatch.Art.Y+16);v++)
+                for(int u=Math.Max(0,hatch.Art.X);u<Math.Min(w,hatch.Art.X+16);u++)removed.Add(v*w+u);
+                for(int k=0;k<MineShaftMouth.Sides;k++)
+                    Quad(at+MineShaftMouth.Square(k),at+MineShaftMouth.Square(k+1),
+                        at+MineShaftMouth.Lip(k+1),at+MineShaftMouth.Lip(k),Vector3.UnitZ);
+            }
+            bool BackdropAt(int x,int y)=>removed?.Contains(y*w+x)==true || land.Instanced(x,y) || land.SideCell(y*w+x) || backdrop && land.OrbitBackdropAt(x,y) || Fitted(x,y);
             bool Fitted(int x,int y)=>land.CoastAt(x,y)!=null;
             var runs=new Dictionary<(int,int,float,bool),int>();
             var inclinedRuns=new Dictionary<(int,int,float,float),int>();
@@ -1265,6 +1277,8 @@ internal sealed partial class Survey
                     scene.Frame.World.PortalStone==null?-1:BackwoodsPortal.East-area.X);
                 if(collecting)CliffWall.Assemble(mesh!,start,area);
             }
+            foreach(var edge in land.CaveWalls())
+                Quad(edge.A,edge.B,edge.C,edge.D,edge.N,unpainted:true,rockSide:true);
             if(collecting)mesh!.AssetStart=mesh.Ground.Count;
             foreach(var (_,part,offset) in land.Instances)
                 foreach(var p in part.Panels)
@@ -1844,7 +1858,8 @@ internal sealed partial class Survey
                 float corner=building && Abs(f.Normal.X)>.99f
                     ?-Max(f.A.Y,Max(f.B.Y,f.C.Y)):-1;
                 Triangle(Project(f.A+offset),Project(f.B+offset),Project(f.C+offset),
-                    f.Normal,(f.A.Z+f.B.Z+f.C.Z)/3+level,corner:corner,machine:machine,machineOrigin:offset);
+                    f.Normal,(f.A.Z+f.B.Z+f.C.Z)/3+level,corner:corner,machine:machine,machineOrigin:offset,
+                    spriteInk:!artAngle && p.Art.Design==Design.MapMineHatch?MineShaftMouth.Ink(f):0);
             }
             return;
         }

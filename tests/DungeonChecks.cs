@@ -175,6 +175,11 @@ internal static class DungeonChecks
             stone.Pick(11,19).Point.Z==0 && Enumerable.Range(6,13).All(y=>
                 stone.Pick(11,y).Point.Y<stone.Pick(11,y+1).Point.Y),
             "mine rock follows lit facets with a continuous slope to the original cave floor");
+        var backing=Survey.Prepare(scene).Ground.Where(q=>q.Unpainted && q.RockSide && q.C.Z==MineLobbyArt.WallTop).ToArray();
+        check(backing.Length==width && backing.All(q=>q.C.Z==44 && q.D.Z==44 &&
+            Math.Abs(q.A.X-q.D.X)<.0001f && Math.Abs(q.A.Y-q.D.Y)<.0001f &&
+            Math.Abs(q.B.X-q.C.X)<.0001f && Math.Abs(q.B.Y-q.C.Y)<.0001f && q.Unpainted && !q.Liquid),
+            "short painted cave faces rise vertically to the common shadow-casting ceiling");
         var wall=scene.Pick(12,8);
         check(wall.Point.Z>8 && wall.Normal.Y>.9f && scene.Pick(12,19).Point.Z==0 &&
               view.SurfaceAt(12,8) is Vector3 surface && Vector3.Distance(surface,wall.Point)<.003f,
@@ -182,6 +187,22 @@ internal static class DungeonChecks
         check(view.SurfaceAt(12,3)==null && view.SurfaceAt(12,22) is {Z:0},
             "the camera removes matte darkness and retains even a pitch-black physical cave floor");
 
+        var pocket=new byte[width*height];
+        for(int y=3;y<height-3;y++)
+        for(int x=3;x<width-3;x++)pocket[y*width+x]=
+            x==3 || y<8 || x>=width-6?MineLobbyArt.Rock:MineLobbyArt.Floor;
+        pocket[12*width+12]=0;
+        DungeonArt.Outside(pocket,width,height);
+        check(pocket[12*width+12]==0 && pocket[0]==MineLobbyArt.Void &&
+            pocket[width*height-1]==MineLobbyArt.Void,"unpainted mine margins stay empty without cutting an enclosed fixture");
+        var roomFrame=new Frame(width,height,new byte[paint.Length*3],new int[paint.Length],
+            new[]{new Sprite(Kind.Ground,0,0,width,height)},Array.Empty<Vector2>(),Tiles:new TileInfo[4]);
+        roomFrame.World.MineWallPaint=pocket;
+        var caveRim=new Scene(roomFrame).Terrain!.CaveWalls().ToArray();
+        check(caveRim.Length==2*(width+height-12) && caveRim.All(q=>q.C.Z==44 && q.D.Z==44 &&
+              q.A.Z>=0 && q.B.Z>=0 && Math.Abs(q.N.Length()-1)<.001f) &&
+              caveRim.SelectMany(q=>new[]{q.C,q.D}).GroupBy(v=>v).All(g=>g.Count()==2),
+            "one-, three- and five-pixel rock strips and a hidden south lip share a continuous level ceiling");
         var crop=new byte[16*16];
         for(int y=0;y<16;y++)
             Array.Copy(paint,y*width+16,crop,y*16,16);

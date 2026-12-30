@@ -20,7 +20,23 @@ internal sealed class IndexedModel
     }
 }
 
-internal readonly record struct ModelInstance(IndexedModel Model,Vector3 Offset,int Owner=-1);
+internal readonly record struct ModelInstance(IndexedModel Model,Vector3 Offset,int Owner=-1)
+{
+    // Per draw, since different slimes can share the exact same pose mesh.
+    internal Vector3 Transmission {get;init;}=default;
+}
+
+internal static class SlimeLight
+{
+    internal static Vector3 Transmission(byte red,byte green,byte blue)
+    {
+        // Transmit a share of the incoming spectrum, never emit light.
+        // Leave a little neutral scatter and keep even white jelly darker
+        // than a clear ray. Black slimes absorb most of the incident light.
+        var rgb=new Vector3(red,green,blue)/255;
+        return new Vector3(.065f)+rgb*(.68f/Math.Max(.55f,Math.Max(rgb.X,Math.Max(rgb.Y,rgb.Z))));
+    }
+}
 
 internal sealed class MeshBuilder
 {
@@ -163,7 +179,7 @@ internal sealed partial class Survey
             return library.Share(emit.bake.Finish());
         }
         var model=a.Volume is { } body?bodies.GetValue(body.ShapeKey,_=>Build()):Build();
-        return new(model,origin);
+        return new(model,origin){Transmission=a.ShadowTransmission};
     }
     internal static ModelInstance[] Landscape(Scene s,WorldMesh terrain,WorldRenderer library)
     {
