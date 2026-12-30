@@ -352,6 +352,7 @@
 
     <Compile Include="../src/WaterSurface.cs" />
     <Compile Include="../src/Reflections.cs" />
+    <Compile Include="../src/ReflectionImage.cs" />
     <Compile Include="../src/SubmergedFish.cs" />
     <Compile Include="../src/CursorRipples.cs" />
     <Compile Include="../src/MapWindow.cs" />

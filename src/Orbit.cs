@@ -61,6 +61,7 @@ internal sealed class WorldMesh
 internal sealed class OrbitBuffers
 {
     internal GpuFrame? Receivers;
+    internal readonly ReflectionImage Reflections=new();
     internal readonly Vector3[] Normals;
     internal readonly int[] Owners;
     internal readonly bool[] Metal;
@@ -380,6 +381,8 @@ internal sealed partial class Survey
             };
             if(mesh==null)mirror.BuildGround(scene);
             mirror.Raster(actors,Array.Empty<Cutout>());
+            var image=scratch?.Reflections??new ReflectionImage();
+            image.Begin(rw,first,last);
             Parallel.For(first,last,lightWorkers,y=>
             {
                 for(int x=0;x<rw;x++)
@@ -399,18 +402,32 @@ internal sealed partial class Survey
                         mix=.66f/(1+Abs(p.Z-level)*.018f);
                     }
                     int source=(int)Floor(point.X)+(int)Floor(point.Y-level)*w;
+                    image.Set(j,MirrorRay.From(color,default,mix,water.Clearance(source)));
+                }
+            });
+            image.BlurRows();
+            Parallel.For(first,last,lightWorkers,y=>
+            {
+                for(int x=0;x<rw;x++)
+                {
+                    int j=y*rw+x;
+                    if(float.IsPositiveInfinity(z[j]))continue;
+                    int i=(rh-y-1)*rw+x;
+                    var point=Unproject(x,rh-1-y,depth[i]);
+                    int source=(int)Floor(point.X)+(int)Floor(point.Y-level)*w;
+                    var ray=image.At(j);
+                    var reflected=ray.Color*new Vector3(.76f,.90f,1);
+                    var transmission=water.Tint(source)*(1-ray.Mix);
                     if(Deferred!=null)
                     {
                         ref var input=ref Deferred.Data[i];
                         input=input with {
-                            Tint=input.Tint*new Vector4(water.Tint(source)*(1-mix),1),
-                            Glow=input.Glow*(1-mix)+new Vector4(color*new Vector3(.76f,.90f,1)*mix,0)
+                            Tint=input.Tint*new Vector4(transmission,1),
+                            Glow=input.Glow*(1-ray.Mix)+new Vector4(reflected,0)
                         };
                         continue;
                     }
-                    var pool=Rgb(pixels[i])*water.Tint(source);
-                    pixels[i]=Pack(Vector3.Min(new Vector3(255),
-                        Vector3.Lerp(pool,color*new Vector3(.76f,.90f,1),mix)));
+                    pixels[i]=Pack(Vector3.Min(new Vector3(255),Rgb(pixels[i])*transmission+reflected));
                 }
             });
         }

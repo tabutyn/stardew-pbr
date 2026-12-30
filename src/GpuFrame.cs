@@ -199,9 +199,9 @@ internal sealed partial class Lighting
                 if(wet)
                 {
                     ref readonly var surface=ref water[sample].Surface;
-                    surface.Apply(mirrors,0,ref tint,ref glow,submerged,i);
-                    if(surface.Sun!=default && !mirrors.ContainsKey(surface.Mirror))
-                        reflectedSun=surface.Sun*new Vector3(.76f,.90f,1)*(surface.Mix*surface.Coverage);
+                    var image=ReflectionAt(j,surface,window.Fishing);
+                    surface.Apply(image,0,ref tint,ref glow,submerged,i);
+                    reflectedSun=image.Sun*new Vector3(.76f,.90f,1)*surface.Coverage;
                 }
                 if(rgb)
                 {
