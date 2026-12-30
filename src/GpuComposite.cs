@@ -105,12 +105,14 @@ internal sealed unsafe partial class ShadowDevice
                 "out vec4 results[2];\n#define MULT results[0]\n#define ADD results[1]\n#define SAMPLE texture\n";
             composite=Link(GpuShader.Vertex,output+GpuShader.Fragment);
             InitializeProbes(output);
+            InitWindows();
             InitializeIntervals(output);
             uint id;
             ((delegate* unmanaged<int,uint*,void>)gl.Get("GenFramebuffers"))(1,&id);fbo=id;
             ((delegate* unmanaged<uint,uint,void>)gl.Get("BindFramebuffer"))(Framebuffer,fbo);
             ((delegate* unmanaged<uint,void>)gl.Get("ReadBuffer"))(0);
             use(composite);
+            number(U("sentLight"),14);
             int slot=0;
             foreach(var sampler in new[]{"receivers","sunA","sunB","areaA","areaB","fixtures","visibilityMap","lightTable","poses","terrain","spread","closeBounce","distantBounce"})
                 number(U(sampler),slot++);
@@ -162,7 +164,15 @@ internal sealed unsafe partial class ShadowDevice
         layer.Direction=dir;
         var sun=layer.Sun=dir==default?null:DepthField.Sun(data.Scale,models,dir,cpu:false);
         DepthTarget(layer,data.Scale,models,sun?.Width??1,sun?.Height??1);
-        if(sun!=null)Render(sun.Views[0],0,0,sun.W,sun.H,models);
+        if(sun==null)return;
+        bool clip=layer==sunLand && data.Windows.Count>0;
+        if(clip)
+        {
+            use(apertureDepth);
+            BindWindows(data,depthPanes);
+        }
+        Render(sun.Views[0],0,0,sun.W,sun.H,models,clip:clip);
+        if(clip)use(depthProgram);
     }
 
     const int FaceSize=128,FixtureSize=96;
@@ -249,6 +259,7 @@ internal sealed unsafe partial class ShadowDevice
         ((delegate* unmanaged<uint,void>)gl.Get("EnableVertexAttribArray"))(0);
         ((delegate* unmanaged<uint,void>)gl.Get("Enable"))(0x0B71);
         ((delegate* unmanaged<uint,void>)gl.Get("DrawBuffer"))(0);
+        UploadWindows(data.Windows);
         SunLayer(data,sunLand,data.Landscape);
         SunLayer(data,sunPose,data.Moving);
         Cubes(data,lampLand,Local(data,lampLand,data.Landscape),n,4,rows,false);
@@ -272,6 +283,7 @@ internal sealed unsafe partial class ShadowDevice
         four(U("params"),data.Scale.ZScale,data.Preview?0:data.Sky.Night,133+RenderSettings.LightRadius,FaceSize);
         UploadTiles(data);
         BindChart(data);
+        BindWindows(data,viewPanes);
         four(U("localGrid"),columns,this.rows,side,data.Sky.OutdoorExposure);
         four(U("tileGrid"),tiles.Left,tiles.Top,tiles.Width,tiles.Height);
         triple(U("tableSize"),listMap.W,listMap.H,FixtureTiles.Side);
@@ -409,11 +421,12 @@ internal sealed unsafe partial class ShadowDevice
     void ReleaseComposite()
     {
         if(composite==0)return;
-        foreach(var image in new[]{field,menuField,occlusionMap,sunLand.Depth,sunPose.Depth,lampLand.Depth,lampPose.Depth,fixedLamps.Depth,fixturePose.Depth,listMap,geometry,albedo,spread,outgoing,nearBounce,farBounce,intervalsA,intervalsB,resolved,frontChart.Depth})
+        foreach(var image in new[]{paneMap,field,menuField,occlusionMap,sunLand.Depth,sunPose.Depth,lampLand.Depth,lampPose.Depth,fixedLamps.Depth,fixturePose.Depth,listMap,geometry,albedo,spread,outgoing,nearBounce,farBounce,intervalsA,intervalsB,resolved,frontChart.Depth})
         {
             uint id=image.Id;
             ((delegate* unmanaged<int,uint*,void>)gl.Get("DeleteTextures"))(1,&id);
         }
+        if(apertureDepth!=0)((delegate* unmanaged<uint,void>)gl.Get("DeleteProgram"))(apertureDepth);
         if(intervalProgram!=0)((delegate* unmanaged<uint,void>)gl.Get("DeleteProgram"))(intervalProgram);
         if(probeProgram!=0)((delegate* unmanaged<uint,void>)gl.Get("DeleteProgram"))(probeProgram);
         ((delegate* unmanaged<uint,void>)gl.Get("DeleteProgram"))(composite);

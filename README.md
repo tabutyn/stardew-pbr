@@ -39,9 +39,17 @@ Select the **3D** tab immediately left of Exit in the game menu. Click a switch 
 | Time of day | Live | **Auto** sweeps from 6 AM to 2 AM and back in 24 seconds, repeating until you click **Stop** or drag the slider. The tick marks noon. Left and Right step ten minutes. Space starts or stops Auto. **Live** or Home restores normal lighting. |
 | Ambient occlusion | 100% | Drag the slider or use Left and Right in 25% steps. 0% removes ambient contact shading. Try 250% for a stronger effect or 600% to inspect edges. Space or Enter on the slider restores 100%. |
 
-The HUD clock and dial show the time of the outdoor lighting on screen, including during Auto. Live restores the game clock outdoors and shows 9 AM in the clear Object Review yard. Indoor lighting stays local. The preview never changes your save time, schedules, weather or crop growth.
+In **gameplay and Object Review**, use **,** and **.** while walking or orbiting to move the sun through 6 AM, 9 AM, noon, 4 PM, 7:30 PM and 10 PM. Indoor previews also stop at 5 and 6 PM. Each change takes 1.15 seconds. Tap again to aim for the next stop, or hold **Shift** for quick ten-minute steps. Wrapping overnight skips the intervening day. Typing notes pauses these shortcuts.
 
-In the outdoor **Object Reviewer**, use **,** and **.** to step backward or forward through 6 AM, 9 AM, noon, 4 PM, 7:30 PM and 10 PM. Hold **Shift** for ten-minute steps. The controls work while walking and in orbit. They pause while typing notes. Leaving the yard restores the previous lighting preview.
+The HUD clock and dial follow the lighting preview. **Live** restores the game clock in play and clear 9 AM in the review yard. Leaving the yard restores your previous preview. Lighting controls leave save time, schedules, weather and crops alone.
+
+**Window study.** In a loaded single-player game or Object Review with 3D and GPU lighting active, press **Shift+F10** or run `pbr_review window`. This temporary Shed starts at 4 PM with three Basic Windows and a red Cottage Rug. The study parks the cursor lamp outside and selects cascades for the comparison. Press **F10** to return to the same place with your prior lighting preview.
+
+1. In lit RGB, press **.** twice, pausing at 5 and 6 PM. Follow the shape of the panes as sunlight moves off the rug. Return to 4 PM with **,**. While walking, use **J** to block or readmit the sun.
+2. Press **I** once for **Direct**. Use **G** while walking to cycle red rug, green rug and bare boards. The rug changes color but the wall above it should stay the same.
+3. Press **I** again for **Send**. The bright floor cells show the color entering the probes. Each cell covers four by four source pixels.
+4. Press **I** for **Bounce**. Wait for the queue to reach zero after each swap. Check the baseboard below the windows for reflected color. Some room fill remains with the sun blocked.
+5. Press **I** once more for **Combined**. Check that the wall tint is subtle and the window bars remain clear on the floor.
 
 At 10 PM, walk along a row of torches beside a painted wall. Look for the wall color spreading across the ground, and for a break in that color behind a solid obstacle. The nearest light changes first, then the surrounding light settles. A TV draws its light from the broadcast, and the Joja sign samples the painted panel.
 
@@ -103,7 +111,7 @@ Notes are stored as JSON with the save ID, map name and world-space X, Y and Z i
 
 Press **F10** from a loaded single-player save to open the sprite review queue. Loose pickups awaiting review come first, starting with stone, wood, coal, sap and fiber. They hover three source pixels above their landing surface and cast shadows from the same moving meshes used during play. Trees, mine nodes and planted crops remain rooted. The rest of the queue shows revised geometry, models ready for a first review, models that need work, and approved models. First reviews start with farm debris, trees, fences, early equipment and crops. After up to three of these pages, pending Forest and Farm banks, hillside steps, and Farm, Backwoods and Forest cliff tours appear together. On a native cliff tour use **J** for another stop or **[** and **]** to change pages. The order refreshes when the queue opens so stations stay in place during a review. Walk along the aisle in front of the models or use **[** and **]** to move between pages. Press **[** on the first page to reach the last page, where approved models appear. Press **]** on the last page to return to the first. Use `pbr_review queue` to refresh from the first page, or `pbr_review 3` to open a fixed reference section. **F10** returns to where you entered. Use the **Stardew PBR - Object Review** shortcut to open the queue directly. **F7** toggles aperture.
 
-Outdoor review pages default to clear 9 a.m. sunlight, so you can compare shadows across visits. Indoor pages keep their room lighting. Your save’s clock and weather stay intact.
+Outdoor review pages default to clear 9 a.m. sunlight, so you can compare shadows across visits. Indoor pages keep their room lighting and admit sunlight through supported window furniture. Your save’s clock and weather stay intact.
 
 Loose items such as coal, copper ore, copper bars and harvested parsnips use the same model in Object Review, on the ground and in the farmer’s hands. The game controls drop size, bounce and pose. An ore node or a growing parsnip has its own model until it yields an item. Inventory and toolbar icons stay in 2D.
 

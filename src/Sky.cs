@@ -20,6 +20,17 @@ internal readonly record struct Sky(Vector3 Direction, Vector3 Ambient, Vector3 
     // Indoor art already carries the room tint. Keep the lantern and
     // local lights without projecting weather or a sun through the roof.
     internal static Sky Interior=>new(Vector3.UnitZ,new Vector3(.84f),Vector3.Zero,Vector3.Zero,0);
+    // The software path has no aperture stencil. Leave its roof opaque.
+    // Only the GPU can admit this beam and only when glass was measured.
+    internal Vector3 WindowBeam {get;init;}=default;
+    internal bool WindowStudy {get;init;}=false;
+    internal Sky Inside(bool study,bool closed)
+    {
+        float gain=Math.Clamp((-Direction.Y-.04f)*4,0,1);
+        return Interior with {Direction=Direction,PreviewMinutes=PreviewMinutes,WindowStudy=study,
+            Ambient=study?new Vector3(.42f):Interior.Ambient,
+            WindowBeam=closed?default:Beam*(3.8f*gain)};
+    }
     internal static float Minutes(int time)=>time/100*60+time%100;
 
     // A repeatable, angled morning sun gives even small pickups a visible shadow.

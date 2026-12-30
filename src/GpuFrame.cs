@@ -119,6 +119,7 @@ internal sealed class GpuFrame
     }
     internal Vector3 Source,Ambient,Eye;
     internal Sky Sky;
+    internal WindowLight Windows=WindowLight.Empty;
     internal Reconstruction Scale;
     internal bool Preview,InspectOcclusion,Shadows=true;
     internal PixelPatch? Patch;
@@ -147,6 +148,10 @@ internal sealed class GpuFrame
     internal void Begin(Scene scene,Cutout[] actors,int width,int height,Vector3 source,Sky sky,
         Vector3 ambient,Vector3 eye,bool preview,PixelPatch? patch=null,bool shadows=true)
     {
+        Windows=sky.WindowBeam!=default && sky.Direction.Y<-.04f?scene.Windows:WindowLight.Empty;
+        if(Windows.Count>0)sky=sky with {Beam=sky.WindowBeam};
+        // Park the inspection lamp outside the study to isolate the sun.
+        if(sky.WindowStudy)source=new(-512,-512,32);
         Width=width;Height=height;Source=source;Sky=sky;Ambient=ambient;Eye=eye;
         Scale=scene.Frame.Reconstruction;Preview=preview;Shadows=shadows;InspectOcclusion=false;
         Patch=patch is {Width:>0}?patch:null;

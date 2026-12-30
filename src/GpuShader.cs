@@ -55,13 +55,13 @@ vec3 cube(vec3 v,float slot,vec3 grid,vec3 plane) {
         gl_Position=vec4(gl_VertexID==1?3.0:-1.0,gl_VertexID==2?3.0:-1.0,0.0,1.0);
     }";
     internal const string Fragment=@"
-uniform sampler2D receivers, sunA, sunB, areaA, areaB, fixtures, visibilityMap;
+uniform sampler2D sentLight, receivers, sunA, sunB, areaA, areaB, fixtures, visibilityMap;
 uniform mat4 sunlightA, sunlightB;
 uniform vec3 stepXA, stepYA, stepXB, stepYB;
 uniform vec3 bias, eye, ambient, beam, sunDir, center, dims, patchOffset;
 uniform vec4 rect, params, localGrid, sunSize;
 uniform vec3 lights[16];
-"+Lookup+Gather+@"
+"+Lookup+Gather+WindowLight.Shader+@"
 uniform int count, fixedCount, preview, crop, occlude, aoPercent, inspectAO;
 vec4 field(vec2 p, float channel) {
     return SAMPLE(receivers,(p*vec2(6.0,1.0)+vec2(channel+.5,.5))/dims.xy);
@@ -235,6 +235,7 @@ void main() {
             light=max(0.,1.-max(land,moving));
         }
         float facing=cliff?smoothstep(0.0,.125,dot(face.xyz,sunDir)):1.0;
+        light*=throughPane(point,false);
         factor+=light*beam*mix(vec3(1.),vec3(.935,.91,.86),day)*(max(0.0,incidence)*facing);
         shine+=light*field(p,5.0).xyz;
     }
@@ -317,6 +318,17 @@ void main() {
             diffuse+=color.rgb*energy*mix(1.,.53,day)*(actor?.14+.92*nl:(cliff?0.0:.10)+nl*(.94-.45*normal.w));
             if(!actor)extra+=color.rgb*128.0*specular(n,l,normal.w,face.w,nl)*energy;
         }
+    }
+    if(inspectLight==3) {
+        // Raw static source cells, before interval tracing and temporal
+        // blending. Keep probe resolution and show missing coverage as black.
+        vec2 cell=floor(vec2(point.x,point.y-point.z)*.25);
+        vec3 outgoing=vec3(0.);
+        if(!actor && chart.z==3. && all(greaterThanEqual(cell,vec2(0.))) && all(lessThan(cell,chart.xy)))
+            outgoing=SAMPLE(sentLight,(cell+.5)/chart.xy).rgb;
+        MULT=preview!=0?vec4(outgoing,1.):vec4(0.,0.,0.,1.);
+        ADD=vec4(outgoing,1.);
+        return;
     }
     if(inspectLight==2) {
         MULT=preview!=0?vec4(bounce,1.):vec4(0.,0.,0.,1.);

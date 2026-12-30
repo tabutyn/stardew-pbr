@@ -69,6 +69,31 @@ vec4 march(vec2 cell,vec4 receiver,vec2 direction) {
             vec3 incident=SAMPLE(exitance,(c+.5)/layoutInfo.xy).rgb;
             float transfer=max(above,0.)*max(toward,0.)/max(.01,d2);
             vec3 light=incident*transfer/(1.+d2/950.);
+            // Conversely a wall ray first reaches the strip of floor
+            // directly at its foot. Integrate the remaining downward
+            // elevations along this azimuth. Stop at a step, obstacle or
+            // change of plane, including dark geometry between samples.
+            if(receiver.z<.4 && hit.z>.9 && ray.z<0. && direction.y>0.) {
+                light=vec3(0.);
+                float height=-ray.z;
+                for(int j=0;j<=12;j++) {
+                    if(i+float(j)>23.)break;
+                    vec2 q=c+direction*float(j);
+                    if(any(lessThan(q,vec2(0.))) || any(greaterThanEqual(q,layoutInfo.xy)))break;
+                    vec4 floorFace=plane(q);
+                    if(floorFace.z<.9 || abs(hit.w-floorFace.w)>1.)break;
+                    if(j>0) {
+                        vec2 mid=q-direction*.5;
+                        float top=(.5-SAMPLE(frontDepth,(mid+.625)/layoutInfo.xy).r)*(2.*layoutInfo.w);
+                        if(top>hit.w+1.)break;
+                    }
+                    vec3 v=physical(q-cell,floorFace.w-receiver.w);
+                    float dd=max(1.,dot(v,v));
+                    float exchange=max(0.,dot(receiver.xyz,v))*max(0.,dot(floorFace.xyz,-v))/dd;
+                    float width=min(1.,4.*height/dd);
+                    light+=SAMPLE(exitance,(q+.5)/layoutInfo.xy).rgb*exchange*width/(1.+dd/2000.);
+                }
+            }
             // A horizontal ray sees the foot of a wall first. Integrate
             // the rest of that same face in elevation, without crossing
             // a silhouette, gap or bend into a different surface. One

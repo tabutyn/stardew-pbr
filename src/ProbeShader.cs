@@ -14,7 +14,7 @@ uniform vec3 lampPoints[4];
 uniform vec4 localGrid;
 uniform vec3 atlas;
 uniform int stage;
-"+Lookup+Cube+@"
+"+Lookup+Cube+WindowLight.Shader+@"
 vec3 pointAt(vec2 cell,float z) {
     vec2 art=cell*4.+2.5;
     return vec3(art.x,art.y+z,z);
@@ -27,8 +27,11 @@ vec3 environment(vec3 point,vec3 normal) {
     if(cosine>0. && dot(solarBeam,solarBeam)>0.) {
         vec3 uv=(sunMatrix*vec4(point,1.)).xyz*.5+.5;
         bool outside=any(lessThan(uv.xy,vec2(0.))) || any(greaterThanEqual(uv.xy,vec2(1.)));
-        if(sourceFlags.y<0. || outside || uv.z<=SAMPLE(sunDepth,uv.xy).r+sourceFlags.y)
-            light+=cosine*solarBeam;
+        // The shadow volume encloses casters. A receiver can lie beyond
+        // its far plane. A clear texel still means open sky there.
+        float depth=SAMPLE(sunDepth,uv.xy).r;
+        if(sourceFlags.y<0. || outside || depth>=1. || uv.z<=depth+sourceFlags.y)
+            light+=cosine*solarBeam*throughPane(point,false);
     }
     vec3 units=vec3(1.,1.,atlas.z);
     vec3 delta=(lampOrigin-point)*units;
@@ -134,6 +137,7 @@ uniform vec3 chart;
 uniform int inspectLight;
 void gatherLight(vec3 point,vec3 face,out vec3 wide,out vec3 bounce,out float weight) {
     wide=vec3(0.);bounce=vec3(0.);weight=0.;
+    float coverage=0.;
     vec2 grid=(vec2(point.x,point.y-point.z)-2.5)*.25;
     vec2 base=floor(grid),f=fract(grid);
     for(int j=0;j<4;j++) {
@@ -155,8 +159,12 @@ void gatherLight(vec3 point,vec3 face,out vec3 wide,out vec3 bounce,out float we
         vec4 fieldLight=SAMPLE(spread,uv);
         wide+=a*fieldLight.rgb;
         weight+=a*fieldLight.a;
+        coverage+=a;
         bounce+=a*SAMPLE(closeBounce,uv).rgb;
     }
+    // Incompatible taps carry no estimate. A valid occluded (black)
+    // sample still counts. Fade to zero when only a sliver is supported.
+    if(chart.z==3.)bounce/=max(.25,coverage);
     // The wide grid has its own interpolation phase and receiver tests.
     // Rounding each near coordinate to a wide cell creates alternating
     // plateaus and sharp transitions as a lit surface rotates.

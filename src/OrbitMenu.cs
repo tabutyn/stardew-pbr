@@ -441,7 +441,7 @@ internal sealed partial class OrbitMenu : IClickableMenu,IDisposable
             dirty=true;
         }
         Sky? daylight=null;
-        if(!target.Elevation && target.Channel==DisplayMode.Lit && Game1.currentLocation.IsOutdoors &&
+        if(!target.Elevation && target.Channel==DisplayMode.Lit &&
             lighting.PreviewMinutes!=LocalSky.PreviewTime)
         {
             daylight=LocalSky.Read(Game1.currentLocation);
