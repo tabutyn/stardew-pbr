@@ -33,9 +33,17 @@ float scatterLobe(vec4 lobe,vec3 outgoingDir) {
 }
 ";
 
+    // Both transport modes use the same hue-preserving display response.
+    // Never feed this gain back into the raw radiance or probe readback.
+    internal const string Response=@"
+float bounceResponse(vec3 rgb) {
+    return 1./(.36+2.12*max(rgb.x,max(rgb.y,rgb.z)));
+}
+";
+
     // GLSL 1.20 + EXT_gpu_shader4 and 1.50 share this path. RGB is incoming
     // radiance, alpha is remaining transmittance (including a black hit).
-    internal const string Fragment=@"
+    internal const string Fragment=Response+@"
 uniform sampler2D chartGeometry, exitance, frontDepth, parent, reflection, parentDirection;
 uniform vec4 layoutInfo; // grid width, height, z scale, depth half range
 uniform vec4 patchInfo;  // global corner, scratch width and height
@@ -219,10 +227,9 @@ void main() {
         moment*=3.4/8.;
         vec3 irradiance=total*(3.4/8.)+reliefBounce(pixel);
         if(enclosed==2)irradiance+=fromCeiling(pixel,moment);
-        float peak=max(irradiance.x,max(irradiance.y,irradiance.z));
         // Lift the weak, broad return while bounding even the hottest
         // torch cluster below half the intensity of a white receiver.
-        float response=1./(.36+2.12*peak);
+        float response=bounceResponse(irradiance);
         MULT=vec4(irradiance*response,1.);
         // Relief is diffuse. Filter premultiplied moments with the same
         // response and history weights as RGB before normalizing.
@@ -344,6 +351,50 @@ internal sealed unsafe partial class ShadowDevice
         bindTexture(Texture,overhead.Depth.Id);
     }
 
+    void PrepareCeiling(GpuFrame data,int x,int y)
+    {
+        four(ceilingGrid,RoomTransport.Pitch,RoomTransport.Height,ceilingMap.W,ceilingMap.H);
+        // The moving lamp depth texture is only needed for the final
+        // composite. Reuse its sampler for indoor static paths.
+        Unit(4);
+        if(!routesReady)
+        {
+            bindTexture(Texture,field.Id);
+            triple(rangeParams,0,0,5);
+            DrawProbe(0,0,geometry.W,geometry.H,-1,roomRoutes);
+            routesReady=true;
+            RoutePasses++;
+        }
+        bindTexture(Texture,roomRoutes.Id);
+        // The same lit ceiling can serve adjacent floor patches.
+        // Any new outgoing light, layout or room ambient invalidates it.
+        int u=RoomTransport.Origin(x,geometry.W,ceilingMap.W);
+        int v=RoomTransport.Origin(y,geometry.H,ceilingMap.H);
+        var fill=data.Ambient*.30f;
+        if(ceilingKey!=(u,v,fill))
+        {
+            triple(ceilingOrigin,u,v,0);
+            triple(fillParam,fill.X,fill.Y,fill.Z);
+            Unit(10);bindTexture(Texture,albedo.Id);
+            Unit(2);bindTexture(Texture,field.Id);
+            triple(rangeParams,0,0,2);
+            DrawProbe(0,0,ceilingMap.W,ceilingMap.H,-1,ceilingMap);
+            bindTexture(Texture,ceilingMap.Id);
+            for(int i=0;i<RoomTransport.Steps;i++)
+            {
+                triple(rangeParams,0,0,3);
+                DrawProbe(0,0,ceilingMap.W,ceilingMap.H,-1,ceilingScratch);
+                bindTexture(Texture,ceilingScratch.Id);
+                triple(rangeParams,0,0,4);
+                DrawProbe(0,0,ceilingMap.W,ceilingMap.H,-1,ceilingMap);
+                bindTexture(Texture,ceilingMap.Id);
+            }
+            ceilingKey=(u,v,fill);
+            CeilingSolves++;
+        }
+        else { Unit(2);bindTexture(Texture,ceilingMap.Id); }
+    }
+
     void TraceIntervals(GpuFrame data,int x,int y,int w,int h)
     {
         // Ceiling transport may span two patches. Shade each overlapping
@@ -364,49 +415,7 @@ internal sealed unsafe partial class ShadowDevice
         four(patchParams,x,y,intervalsA.W,intervalsA.H);
         Unit(14);bindTexture(Texture,scattered.Id);
         number(roomParam,roomReturn?2:data.World?.Frame.Indoors==true?1:0);
-        if(roomReturn)
-        {
-            four(ceilingGrid,RoomTransport.Pitch,RoomTransport.Height,ceilingMap.W,ceilingMap.H);
-            // The moving lamp depth texture is only needed for the final
-            // composite. Reuse its sampler for indoor static paths.
-            Unit(4);
-            if(!routesReady)
-            {
-                bindTexture(Texture,field.Id);
-                triple(rangeParams,0,0,5);
-                DrawProbe(0,0,geometry.W,geometry.H,-1,roomRoutes);
-                routesReady=true;
-                RoutePasses++;
-            }
-            bindTexture(Texture,roomRoutes.Id);
-            // The same lit ceiling can serve adjacent floor patches.
-            // Any new outgoing light, layout or room ambient invalidates it.
-            int u=RoomTransport.Origin(x,geometry.W,ceilingMap.W);
-            int v=RoomTransport.Origin(y,geometry.H,ceilingMap.H);
-            var fill=data.Ambient*.30f;
-            if(ceilingKey!=(u,v,fill))
-            {
-                triple(ceilingOrigin,u,v,0);
-                triple(fillParam,fill.X,fill.Y,fill.Z);
-                Unit(10);bindTexture(Texture,albedo.Id);
-                Unit(2);bindTexture(Texture,field.Id);
-                triple(rangeParams,0,0,2);
-                DrawProbe(0,0,ceilingMap.W,ceilingMap.H,-1,ceilingMap);
-                bindTexture(Texture,ceilingMap.Id);
-                for(int i=0;i<RoomTransport.Steps;i++)
-                {
-                    triple(rangeParams,0,0,3);
-                    DrawProbe(0,0,ceilingMap.W,ceilingMap.H,-1,ceilingScratch);
-                    bindTexture(Texture,ceilingScratch.Id);
-                    triple(rangeParams,0,0,4);
-                    DrawProbe(0,0,ceilingMap.W,ceilingMap.H,-1,ceilingMap);
-                    bindTexture(Texture,ceilingMap.Id);
-                }
-                ceilingKey=(u,v,fill);
-                CeilingSolves++;
-            }
-            else { Unit(2);bindTexture(Texture,ceilingMap.Id); }
-        }
+        if(roomReturn)PrepareCeiling(data,x,y);
         Image input=intervalsA,output=intervalsB;
         Image inDir=directionsA,outDir=directionsB;
         for(int l=RadianceCascades.Levels-1;l>=0;l--)

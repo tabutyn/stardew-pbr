@@ -190,6 +190,7 @@ internal static class ProbeChecks
             do{gpu.Composite(light,new(target));}while(gpu.PendingLights && ++draws<80);
             return read(target);
         }
+        var groundModels=light.Landscape;
         var differences=new List<int>();
         foreach(var mode in new[]{ProbeMode.Exact,ProbeMode.TwoGrid,ProbeMode.Cascades})
         {
@@ -202,7 +203,11 @@ internal static class ProbeChecks
             differences.Add(changed);
         }
         check(differences.All(n=>n==0),"low torches leave a smooth unbroken pool of light on level ground");
-        if(!benchmark)ProbeVolumeChecks.Hardware(gpu,field,FieldImage,check);
+        if(!benchmark)
+        {
+            ProbeVolumeChecks.Hardware(gpu,field,FieldImage,check);
+            ProbeVolumeChecks.InGame(gpu,field,light,FieldImage,check);
+        }
         land.Quad(new(177,80,0),new(177,100,0),new(177,100,12),new(177,80,12));
         light.Landscape=new[]{new ModelInstance(land.Finish(),default)};
         var fence=FieldImage(true);
@@ -298,6 +303,28 @@ internal static class ProbeChecks
         var emitted=Study(255,8,LightInspection.Send);
         check((emitted[90*w+160]&255)>100 && (emitted[90*w+160]>>8&255)<15,
             "source inspection sees the colored lit rug before probe integration");
+        if(!benchmark)
+        {
+            // The old projected fixture has just a wall. A volume needs
+            // the actual floor triangles to scatter the sun through glass.
+            gpu.Grids=ProbeMode.Volume;
+            packet.Landscape=new[]{rear.Landscape[0],groundModels[0]};
+            var amber=Study(255,8,LightInspection.Bounce);
+            var jade=Study(8,255,LightInspection.Bounce);
+            int redGain=0,greenGain=0;
+            for(int v=56;v<79;v++)for(int u=150;u<170;u++)
+            {
+                int p=v*w+u;
+                redGain+=(int)(amber[p]&255)-(int)(jade[p]&255);
+                greenGain+=(int)(jade[p]>>8&255)-(int)(amber[p]>>8&255);
+            }
+            check(redGain>100 && greenGain>100,
+                $"live 3D window rays carry the rug color to the wall ({redGain}, {greenGain})");
+            check(Study(255,8,LightInspection.Direct).SequenceEqual(Study(8,255,LightInspection.Direct)),
+                "repainting the floor only affects transported color in 3D");
+            gpu.Grids=ProbeMode.Cascades;
+            packet.Landscape=rear.Landscape;
+        }
         var warm=Study(255,8,LightInspection.Bounce);
         var cool=Study(8,255,LightInspection.Bounce);
         int wallRed=0,wallGreen=0;
@@ -457,7 +484,7 @@ internal static class ProbeChecks
             (combined[foot]&255)>(direct[foot]&255),$"one painted red bounce reaches the floor, sealed side stays dark ({reflected[foot]:x8})");
         gpu.Inspect=LightInspection.Bounce;
         check(gpu.Grids==ProbeMode.Cascades && gpu.RadiancePasses>0 && gpu.RadiancePasses%RadianceCascades.Levels==0,
-            "the default hardware path runs complete directional cascades");
+            "the projected comparison path runs complete directional cascades");
         int traced=gpu.RadiancePasses;
         // A raised actor overlaps wall art at projected row 66. Its ground
         // support is at row 86, on the lit side of the wall.
@@ -639,7 +666,7 @@ internal static class ProbeChecks
         if(!benchmark)return;
         // Rotate the order across runs so warm-up, collection and driver
         // work carried over from the last sample do not favor one grid.
-        var modes=new[]{ProbeMode.TwoGrid,ProbeMode.Cascades};
+        var modes=new[]{ProbeMode.TwoGrid,ProbeMode.Cascades,ProbeMode.Volume};
         for(int round=0;round<4;round++)
         for(int m=0;m<modes.Length;m++)
         {

@@ -8,7 +8,7 @@ namespace StardewPBR;
 // iterate over the inspection volumes during normal gameplay.
 internal sealed unsafe partial class ShadowDevice
 {
-    internal sealed record AtlasRequest(string Directory,Scene Scene,Vector3? Center,Action<string> Report);
+    internal sealed record AtlasRequest(string Directory,Scene Scene,Vector3? Center,Action<string> Report,bool Live=false);
     internal AtlasRequest? Atlas;
     int atlasWait;
     internal void CancelAtlas()
@@ -20,12 +20,13 @@ internal sealed unsafe partial class ShadowDevice
     void PendingAtlas(GpuFrame data)
     {
         if(Atlas is not { } request)return;
-        if(request.Scene==data.World && Grids==ProbeMode.Cascades && QueuedProbes!=0 && ++atlasWait<180)
+        if(request.Scene==data.World && Directional && QueuedProbes!=0 && ++atlasWait<180)
         {
             PendingLights=true;
             return;
         }
-        if(request.Scene!=data.World || Grids!=ProbeMode.Cascades || QueuedProbes!=0 ||
+        if(request.Scene!=data.World || !Directional || QueuedProbes!=0 ||
+            request.Live && (Grids!=ProbeMode.Volume || !volumeReady || displayPlan!=volumePlan) ||
             chartScene==null || !chartScene.TryGetTarget(out var active) || active!=request.Scene)
         {
             CancelAtlas();
@@ -37,15 +38,16 @@ internal sealed unsafe partial class ShadowDevice
         {
             var location=data.Scale.Physical(data.Focus);
             var center=request.Center??new Vector3(location.X,location.Y,Math.Max(0,location.Z-16));
-            var corner=ProbeVolume.Corner(center);
-            var tree=new ProbeVolume.Tree(data.Landscape,data.Scale,corner);
-            var raw=TraceAtlas(data,tree,corner);
+            var live=request.Live?displayPlan:null;
+            var corner=live?.Corner??ProbeVolume.Corner(center);
+            var tree=request.Live?null:new ProbeVolume.Tree(data.Landscape,data.Scale,corner,request.Scene);
+            var raw=TraceAtlas(data,tree,corner,live);
             var area=request.Scene.Frame.Area;
             var meta=JsonSerializer.Serialize(new {
                 x=corner.X+area.X,y=corner.Y+area.Y,z=corner.Z,scale=data.Scale.ZScale,
-                minutes=data.Sky.PreviewMinutes,triangles=tree.Triangles,gpu=Renderer,ms=watch.ElapsedMilliseconds,
-                width=ProbeVolume.Width,height=ProbeVolume.Height,
-                levels=Enumerable.Range(0,ProbeVolume.Levels).Select(i=>new ProbeVolume(i)).Select(g=>new {
+                minutes=data.Sky.PreviewMinutes,live=request.Live,triangles=tree?.Triangles??volumeTriangles,gpu=Renderer,ms=watch.ElapsedMilliseconds,
+                width=live?.Width??ProbeVolume.Width,height=live?.Height??ProbeVolume.Height,
+                levels=Enumerable.Range(0,ProbeVolume.Levels).Select(i=>new ProbeVolume(i,live)).Select(g=>new {
                     nx=g.Columns,ny=g.Rows,nz=g.Layers,side=g.Resolution,step=g.Pitch,start=g.Start,end=g.End
                 })
             });
@@ -84,57 +86,105 @@ internal sealed unsafe partial class ShadowDevice
         catch(Exception e){report("Could not save probe atlas. "+e.Message);}
     }
 
-    // The production context already owns the world chart and the
-    // material lobe. Trace the very same caster triangles, in physical XYZ.
-    byte[][] TraceAtlas(GpuFrame data,ProbeVolume.Tree tree,Vector3 corner)
+    // One transport program for live and diagnostic rays. All temporary
+    // bindings use the same private context as the native triangle shadows.
+    uint volumeProgram;
+    PaneLocations volumePanes;
+    readonly Dictionary<string,int> volumeUniforms=new();
+    int V(string name)
     {
-        var map=data.World!;
-        var nodes=new Image();var heights=new Image();
-        var first=new Image();var local=new Image();var child=new Image();var parent=new Image();
-        uint program=0;
-        var packets=new byte[6*ProbeVolume.Levels][];
-        var parameter=(delegate* unmanaged<uint,uint,int,void>)gl.Get("TexParameteri");
+        if(!volumeUniforms.TryGetValue(name,out int loc))volumeUniforms[name]=loc=Location(volumeProgram,name);
+        return loc;
+    }
+    void VolumeSampler(string name,int slot,Image image)
+    {
+        number(V(name),slot);Unit(slot);bindTexture(Texture,image.Id);
+    }
+    void UploadVolume(Image nodes,Image heights,ProbeVolume.Tree tree,Vector4[]? paint,Scene scene)
+    {
         var send=(delegate* unmanaged<uint,int,int,int,int,int,uint,uint,void*,void>)gl.Get("TexSubImage2D");
-        try
+        Unit(0);
+        Allocate(nodes,ProbeVolume.Tree.Row,tree.Stream.Length/ProbeVolume.Tree.Row,false);
+        fixed(Vector4* p=tree.Stream)send(Texture,0,0,0,nodes.W,nodes.H,RGBA,Float,p);
+        if(paint==null)return; // camera move within the same landscape
+        Allocate(heights,scene.W,scene.H,false);
+        fixed(Vector4* p=paint)send(Texture,0,0,0,scene.W,scene.H,RGBA,Float,p);
+    }
+    void BindVolume(GpuFrame data,Image nodes,Image heights,int words,Vector3 corner,int operation)
+    {
+        if(volumeProgram==0)
         {
             string outputs=gl.Legacy?
                 "#define MULT gl_FragData[0]\n#define ADD gl_FragData[1]\n#define SCATTER gl_FragData[2]\n#define SAMPLE texture2D\n":
                 "out vec4 results[3];\n#define MULT results[0]\n#define ADD results[1]\n#define SCATTER results[2]\n#define SAMPLE texture\n";
-            program=Link(GpuShader.Vertex,outputs+GpuShader.VolumeTrace);
-            use(program);
-            int At(string name)=>Location(program,name);
-            void Sampler(string name,int slot,Image texture)
+            volumeProgram=Link(GpuShader.Vertex,outputs+GpuShader.VolumeTrace);
+            volumePanes=PaneUniforms(volumeProgram);
+        }
+        use(volumeProgram);
+        number(V("operation"),operation);
+        BindEnvironment(data,V);
+        BindWindows(data,volumePanes);
+        four(V("tileGrid"),tiles.Left,tiles.Top,tiles.Width,tiles.Height);
+        triple(V("tableSize"),listMap.W,listMap.H,FixtureTiles.Side);
+        triple(V("atlas"),geometry.W,geometry.H,data.Scale.ZScale);
+        four(V("localGrid"),columns,rows,side,data.Sky.OutdoorExposure);
+        VolumeSampler("nodes",0,nodes);VolumeSampler("sunDepth",1,sunLand.Depth);
+        VolumeSampler("surfaceZ",2,heights);VolumeSampler("cursorDepth",3,lampLand.Depth);
+        VolumeSampler("coarser",4,field);VolumeSampler("fixtures",5,fixedLamps.Depth);
+        VolumeSampler("cached",6,field);VolumeSampler("lightTable",7,listMap);
+        VolumeSampler("finishMap",15,finishes);
+        bool ceiling=roomReturn && ceilingKey.HasValue && (operation==2 || operation==0 && nodes==volumeNodes);
+        var key=ceilingKey.GetValueOrDefault();
+        VolumeSampler("roomLight",12,ceiling?ceilingMap:field);
+        four(V("roomArea"),key.X,key.Y,ceiling?ceilingMap.W:0,ceiling?ceilingMap.H:0);
+        four(V("treeSize"),nodes.W,nodes.H,words,data.Scale.ZScale);
+        four(V("space"),heights.W,heights.H,geometry.W,geometry.H);
+        triple(V("corner"),corner.X,corner.Y,corner.Z);
+    }
+    void RestoreVolumeBindings()
+    {
+        use(composite);
+        Unit(2);bindTexture(Texture,sunPose.Depth.Id);
+        Unit(4);bindTexture(Texture,lampPose.Depth.Id);
+        Unit(0);bindTexture(Texture,field.Id);
+    }
+    void Linear()
+    {
+        var parameter=(delegate* unmanaged<uint,uint,int,void>)gl.Get("TexParameteri");
+        parameter(Texture,0x2800,0x2601);parameter(Texture,0x2801,0x2601);
+    }
+    byte[][] TraceAtlas(GpuFrame data,ProbeVolume.Tree? tree,Vector3 corner,ProbeBox? live)
+    {
+        var map=data.World!;
+        var nodes=new Image();var heights=new Image();
+        var first=new Image();var local=new Image();var child=new Image();var parent=new Image();
+        var packets=new byte[6*ProbeVolume.Levels][];
+        try
+        {
+            if(tree!=null)
             {
-                number(At(name),slot);Unit(slot);bindTexture(Texture,texture.Id);
+                UploadVolume(nodes,heights,tree,ProbeVolume.Paint(map),map);
+                BindVolume(data,nodes,heights,tree.Size,corner,0);
             }
-            Unit(0);
-            Allocate(nodes,ProbeVolume.Tree.Row,tree.Stream.Length/ProbeVolume.Tree.Row,false);
-            fixed(Vector4* p=tree.Stream)send(Texture,0,0,0,nodes.W,nodes.H,RGBA,Float,p);
-            Allocate(heights,map.W,map.H,false);
-            fixed(float* p=map.Height)send(Texture,0,0,0,map.W,map.H,0x1903,Float,p);
-            Sampler("nodes",0,nodes);Sampler("senders",1,outgoing);Sampler("lobes",2,scattered);
-            Sampler("cells",3,geometry);Sampler("surfaceZ",4,heights);
-            four(At("treeSize"),nodes.W,nodes.H,tree.Size,data.Scale.ZScale);
-            four(At("space"),map.W,map.H,geometry.W,geometry.H);
-            triple(At("corner"),corner.X,corner.Y,corner.Z);
-            Unit(6);
+            else BindVolume(data,volumeNodes,volumePaint,volumeWords,corner,0);
+            Unit(8);
             foreach(var buffer in new[]{parent,child})
             {
                 Allocate(buffer,1,1,false);
-                parameter(Texture,0x2800,0x2601);parameter(Texture,0x2801,0x2601);
+                Linear();
             }
-            const int w=ProbeVolume.Width,h=ProbeVolume.Height;
+            int w=live?.Width??ProbeVolume.Width,h=live?.Height??ProbeVolume.Height;
             for(int face=0;face<6;face++)
             for(int i=ProbeVolume.Levels-1;i>=0;i--)
             {
-                var level=new ProbeVolume(i);
+                var level=new ProbeVolume(i,live);
                 int rows=h*level.Layers;
-                Sampler("coarser",5,parent);
-                Unit(6);
+                VolumeSampler("coarser",4,parent);
+                Unit(8);
                 Allocate(first,w,rows,false);Allocate(local,w,rows,false);Allocate(child,w,rows,false);
-                four(At("counts"),level.Columns,level.Rows,level.Layers,level.Resolution);
-                four(At("limits"),level.Start,level.End,ProbeVolume.Reach,face);
-                triple(At("image"),w,h,level.Pitch);
+                four(V("counts"),level.Columns,level.Rows,level.Layers,level.Resolution);
+                four(V("limits"),level.Start,level.End,ProbeVolume.Reach,face);
+                triple(V("image"),w,h,level.Pitch);
                 DrawProbe(0,0,w,rows,-1,first,local,child);
                 // Each channel has half-float linear RGB plus a signed
                 // distance or transmittance. Keep full precision until export.
@@ -143,7 +193,7 @@ internal sealed unsafe partial class ShadowDevice
                 fixed(byte* p=bytes)
                 {
                     int offset=0;
-                    foreach(var image in new[]{first,local,child})
+                    foreach(var image in !live.HasValue?new[]{first,local,child}:new[]{first,local})
                     {
                         bindTexture(Texture,image.Id);
                         ((delegate* unmanaged<uint,int,uint,uint,void*,void>)gl.Get("GetTexImage"))
@@ -154,12 +204,31 @@ internal sealed unsafe partial class ShadowDevice
                 CheckError();
                 (parent,child)=(child,parent);
             }
+            // Read each of the four real game textures once. Full rays
+            // and isolated intervals above use the same probe origins.
+            if(live.HasValue)
+            {
+                Unit(8);
+                var saved=new byte[6*w*h*live.Value.Z*8];
+                for(int i=0;i<ProbeVolume.Levels;i++)
+                {
+                    int rows=h*(live.Value.Z>>i);
+                    bindTexture(Texture,bands[i].Id);
+                    fixed(byte* p=saved)
+                        ((delegate* unmanaged<uint,int,uint,uint,void*,void>)gl.Get("GetTexImage"))
+                            (Texture,0,RGBA,0x140B,p);
+                    CheckError();
+                    for(int face=0;face<6;face++)
+                    for(int row=0;row<rows;row++)
+                        System.Buffer.BlockCopy(saved,(row*6+face)*w*8,packets[6*i+face],(2*rows+row)*w*8,w*8);
+                }
+            }
             return packets;
         }
         finally
         {
-            use(composite);
-            if(program!=0)((delegate* unmanaged<uint,void>)gl.Get("DeleteProgram"))(program);
+            RestoreVolumeBindings();
+            Unit(8);bindTexture(Texture,fixturePose.Depth.Id);
             foreach(var texture in new[]{nodes,heights,first,local,child,parent})
             {
                 uint id=texture.Id;

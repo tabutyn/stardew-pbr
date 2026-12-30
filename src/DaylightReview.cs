@@ -224,7 +224,7 @@ internal sealed partial class ReviewYard
             Game1.gameTimeInterval,RenderSettings.Current,gpu.Inspect,gpu.Grids,gpu.Air,gpu.AirScope);
         RenderSettings.Current=RenderSettings.Current.WithTime(960);
         gpu.Inspect=LightInspection.Combined;
-        gpu.Grids=ProbeMode.Cascades;
+        gpu.Grids=ProbeMode.Volume;
         crossing=true;
         Warp(room,new(5,9),0);
     }

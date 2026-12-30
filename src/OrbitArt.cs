@@ -517,7 +517,7 @@ internal static class OrbitArt
         // The same shelf can be covered by several overlapping pieces
         // at one height. Whichever triangle wins, the ground art is the
         // same. Do not search a neighbouring row for its colour.
-        if(owner>=0 && f.Sprites[owner].Kind==Kind.Ledge &&
+        if(owner>=0 && f.Sprites[owner].Kind==Kind.Ledge && (uint)f.Owner[i]<f.Sprites.Length &&
             f.Sprites[f.Owner[i]].Kind==Kind.Ledge && f.Sprites[owner].Level==f.Sprites[f.Owner[i]].Level)
             return Rgb(f,i);
         if(owner>=0 && f.World.Paint.TryGetValue(owner,out var atlas) && atlas.Pixel(x,y) is uint color && color!=0)

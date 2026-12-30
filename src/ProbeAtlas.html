@@ -42,8 +42,8 @@ details p{max-width:920px;margin:9px 0}#err{color:var(--accent)}
 </style></head>
 <body><main>
 <header><div class="row"><div class="emblem"><svg viewBox="0 0 32 32" width="32" fill="none" stroke="#8ae0c1" stroke-width="1.5"><path d="M3 10 16 3l13 7-13 7zm0 0v13l13 7 13-7V10M16 17v13M3 16l13 7 13-7M9.5 6.5l13 7M22.5 6.5l-13 7"/></svg></div>
-<div><div class="tag">Stardew PBR / Static capture</div><h1>3D probe atlas</h1></div></div>
-<div class="row"><div class="stat">Lighting<b id="time"></b></div><div class="stat">Volume<b>128 × 64 × 32</b></div><div class="stat">Probes<b>4,680</b></div><div class="stat">Rays<b>5,898,240</b></div></div></header>
+<div><div class="tag" id="source">Stardew PBR / Detail capture</div><h1>3D probe atlas</h1></div></div>
+<div class="row"><div class="stat">Lighting<b id="time"></b></div><div class="stat">Volume<b id="extent"></b></div><div class="stat">Probes<b id="count"></b></div><div class="stat">Rays<b id="rays"></b></div></div></header>
 <nav id="grids" aria-label="Select grid"></nav>
 <div class="columns">
 <section class="panel">
@@ -66,12 +66,14 @@ details p{max-width:920px;margin:9px 0}#err{color:var(--accent)}
 <div class="line"><span id="direction" class="heading"></span><span id="detailres" class="minor"></span></div>
 <div id="faces" class="faces"></div>
 <div id="readout"></div><div class="minor" id="world"></div>
+<div class="minor" id="ray"></div><div class="minor" id="contact"></div>
 </aside></div>
 <footer><p class="note">Click a tile to inspect its six directions. Move over the enlarged image for linear RGB and distance. Arrow keys move the probe. Use [ and ] for height. PNG exports contain only the integral image.</p><small id="gpu"></small></footer>
 <details><summary>How to read this capture</summary>
 <p>The camera on each probe looks out through a 90° square face. Forward is map north (−Y). Side faces keep +Z at the top. Up looks toward +Z with south at the top. Down looks at the floor with north at the top. The first row of probes is always on the north side of the volume.</p>
-<p>The GPU traces the game's static shadow triangles in physical XYZ. Sender color comes from the current four-pixel surface chart, including its material lobe and direct illumination. Hidden faces without compatible samples block the ray and contribute zero. Use Surface coverage to see those gaps. Moving actors are excluded. This is a frozen 3D experiment. The live frame still uses the projected solver.</p>
+<p>The GPU traces the game's static shadow triangles in physical XYZ. Each hit is lit at its physical position using the sun, cursor, fixtures, shadow maps and material response. A registered sprite texel supplies color when visible. Otherwise the mesh supplies its own paint, covered ground or neutral finish. Moving actors are excluded. <span id="origin">This detail capture traces a denser subvolume with the same mesh, material and interval shaders. It omits the estimated indoor ceiling.</span></p>
 <p>Full ray finds the nearest surface within 128 physical pixels. Distance band traces a separate segment of the ray. Merged cascades uses that segment, filling open directions from eight surrounding probes on the next coarser grid and four angular samples each. Grid 0 covers the whole range after merging. On coarser grids the merged image starts at that grid’s near limit. The outermost grid has no parent.</p>
+<p>The game collects the 96 directions at each finest live probe into six lighting values for surfaces facing east, west, north, south, up and down. A ray near the edge of a cube face covers less sky than one at the center. A ray almost parallel to a surface lights it less than one pointing along its normal. Each game pixel interpolates visible probes near its actual XYZ, using the surface normal and finish to combine their colors. Moving characters also sample this volume.</p>
 <p>Radiance is displayed with exposure, a smooth roll-off and display gamma. The numeric readout stays linear. Exposure has no effect on distance, coverage or transmission. The gallery is self-contained, with no server, telemetry or external assets.</p>
 </details></main>
 <script>
@@ -81,12 +83,12 @@ const packets=[/*PACKETS*/];
 const $=id=>document.getElementById(id),faces=['Forward','Right','Back','Left','Up','Down'],axes=['−Y','+X','+Y','−X','+Z','−Z'];
 const W=meta.width,H=meta.height,area=W*H,levels=meta.levels;
 const captions=[
-'Incoming radiance from the nearest triangle within 128 px. Use Surface coverage to separate dark hits, missing senders and open rays.',
+'Incoming radiance from the nearest triangle within 128 px. Use Surface coverage to separate dark hits, reconstructed materials and open rays.',
 'Only the current distance band contributes. A nearby obstruction before the start of the band is skipped.',
 'Local hits stop light. Open directions receive a filtered sample from the coarser volume. Start at grid 0 to review all four levels.',
 'Absolute RGB difference between the full ray and the merged result. On grid 0 bright patches reveal disagreement. Higher grids also omit nearer intervals.',
 'Distance to the first surface in physical pixels, shown on a logarithmic scale. Black means the ray passed through open space.',
-'Coverage of the full ray. A triangle can block the ray even when its illuminated side has no matching chart sample.',
+'Coverage of the full ray. Teal uses a registered sprite texel. Orange uses the triangle material, including covered floors and unpainted sides. Both evaluate direct light at the hit.',
 'Fraction of the merged direction that stays open through all remaining bands. White is fully open. Black is blocked.'];
 let level=0,z=0,face=0,x=12,y=10,tx=4,ty=4,data,serial=0;
 const lut=new Float32Array(65536);
@@ -99,6 +101,16 @@ for(let i=0;i<6;i++){
  $('faces').append(button('<canvas id="mini'+i+'"></canvas>'+faces[i],()=>setFace(i)));
 }
 levels.forEach((g,i)=>$('grids').append(button('<b>Grid '+i+'</b><span>'+g.step+' px pitch</span><small>'+g.nx+' × '+g.ny+' × '+g.nz+' &nbsp; · &nbsp; '+g.side+' × '+g.side+' / face</small>',()=>choose(i))));
+const firstGrid=levels[0];
+$('extent').textContent=[firstGrid.nx,firstGrid.ny,firstGrid.nz].map(n=>n*firstGrid.step).join(' × ');
+$('count').textContent=levels.reduce((n,g)=>n+g.nx*g.ny*g.nz,0).toLocaleString();
+$('rays').textContent=levels.reduce((n,g)=>n+area*6*g.nz,0).toLocaleString();
+$('atlas').style.aspectRatio=W+'/'+H;
+if(meta.live){
+ $('source').textContent='Stardew PBR / Live GPU capture';
+ $('origin').textContent='Merged cascades is a direct readback of the four in-game GPU textures. Full ray and Distance band use fresh rays at the same probes. An estimated indoor ceiling also counts as a mesh return.';
+ $('mode').value='2';z=1;x=Math.floor(firstGrid.nx/2);y=Math.floor(firstGrid.ny/2);
+}
 const clock=meta.minutes;
 $('time').textContent=clock==null?'Live clock':(Math.floor(clock/60)%12||12)+':'+String(clock%60).padStart(2,'0')+(clock%1440<720?' AM':' PM');
 $('gpu').textContent=meta.triangles.toLocaleString()+' triangles · '+meta.gpu.split(' /')[0]+' · '+meta.ms+' ms';
@@ -149,7 +161,12 @@ function read(){
  const g=levels[level],p=4*(area*z+(y*g.side+ty)*W+x*g.side+tx),v=data[face],n=4*area*g.nz;
  function rgb(k){return [0,1,2].map(i=>lut[v[p+k*n+i]].toFixed(3)).join(' ')}
  const d=lut[v[p+3]],a=lut[v[p+n+3]];
- function dist(v){return v===0?'Open':Math.abs(v).toFixed(2)+' px'+(v<0?' · no sender':'')}
+ function dist(v){return v===0?'Open':Math.abs(v).toFixed(2)+' px'+(v<0?' · mesh material':'')}
+ const u=2*(tx+.5)/g.side-1,t=2*(ty+.5)/g.side-1;
+ const dir=[[u,-1,-t],[1,u,-t],[-u,1,-t],[-1,-u,-t],[u,-t,1],[u,t,-1]][face].map(c=>c/Math.hypot(1,u,t));
+ const origin=[meta.x+(x+.5)*g.step,meta.y+(y+.5)*g.step,meta.z+(z+.5)*g.step];
+ $('ray').textContent='Ray   '+dir.map(v=>v.toFixed(2)).join(' / ');
+ $('contact').textContent=d===0?'No surface within 128 px':'Hit   '+dir.map((v,k)=>(origin[k]+Math.abs(d)*v).toFixed(1)).join(' / ')+' px';
  $('readout').innerHTML='Texel '+tx+', '+ty+' &nbsp; '+dist(d)+'<br>Full &nbsp; '+rgb(0)+'<br>Band &nbsp; '+rgb(1)+'<br>Merged '+rgb(2)+'<br>Band hit &nbsp;'+dist(a)+'<br>Open &nbsp; '+(100*lut[v[p+2*n+3]]).toFixed(1)+'%'
 }
 function inspect(){
@@ -170,7 +187,7 @@ function display(){
  $('ev').textContent=m>=4?'—':(2**(+$('gain').value)).toFixed(2)+'×';$('gain').disabled=m>=4;
  $('title').textContent='Grid '+level+' / Layer '+z+' / '+faces[face]+' '+axes[face];
  $('caption').textContent=captions[m];
- const legend=m===5?[['#55ccaf','Sampled'],['#f49a5c','Missing sender'],['#0a121c','Open']]:m===4?[['#ffc658','Near'],['#81e29f','Middle'],['#0563ff','Far']]:[];
+ const legend=m===5?[['#55ccaf','Sprite texel'],['#f49a5c','Mesh material'],['#0a121c','Open']]:m===4?[['#ffc658','Near'],['#81e29f','Middle'],['#0563ff','Far']]:[];
  $('legend').innerHTML=legend.map(v=>'<span><i class="swatch" style="background:'+v[0]+'"></i>'+v[1]+'</span>').join('');
  $('dims').textContent=g.nx+' × '+g.ny+' probes · '+g.side+' × '+g.side+' per face · '+W+' × '+H+' PNG';
  $('coord').textContent='Z = '+(meta.z+(z+.5)*g.step)+' px';

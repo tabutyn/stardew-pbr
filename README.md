@@ -66,7 +66,7 @@ Inside the study, close the shutters with **J**. At night, select **Cursor** and
 
 At 10 PM, walk along a row of torches beside a painted wall. Look for the wall color spreading across the ground, and for a break in that color behind a solid obstacle. The nearest light changes first, then the surrounding light settles. A TV draws its light from the broadcast, and the Joja sign samples the painted panel.
 
-- **Shift+F8** switches between four GPU radiance cascades (default) and the previous two-grid lighting. Hold the camera still for a moment after switching.
+- **Shift+F8** switches between the default 3D GPU probe volume and the previous projected cascades. Wait for each field to settle before comparing. Direct shadows update immediately.
 - **Ctrl+F8** isolates reflected light at the selected indirect strength. In cascades mode, try moving the cursor lamp over a painted wall, then look at the color on the nearby floor. Press it again to return to combined lighting.
 - The cursor lamp follows the mouse while choosing a TV channel or watching a broadcast. You can also use both lighting comparisons during the broadcast. Other menus keep the last world target.
 - These comparisons last for the session. **F8** alone still toggles live lighting. See [GPU fixture lighting](RENDERING.md#gpu-fixture-lighting) for commands, measurements and limits.
@@ -80,10 +80,10 @@ Lens and light sampling are fixed. With both 3D geometry and aperture off, the w
 In a lit remastered world with Cascades enabled, frame the area you want to inspect. Stop the time sweep, hold still and press **Ctrl+Shift+F8**. A capture can pause the game briefly. The SMAPI log gives the exact path to a new HTML file in the profile’s `ProbeAtlases` folder. Open it in a recent browser. It works offline.
 
 - Start on **Grid 0 / Layer 0 / Forward**. Each 8 × 8 tile is the entire north-facing image from one of 32 × 16 probes. Click a tile to inspect all six faces. Change height with **[** and **]**. Grid 3 has eight probes, each with 64 × 64 samples per face.
-- Compare **Full ray** to **Merged cascades** at grid 0. Use **Absolute difference** to find missed light or light leaks. **Surface coverage** marks hits with no usable surface color in orange. **Down** is useful above a sunlit floor. **Save PNG** exports exactly one tiled slice without the selection or grid lines.
+- Compare **Full ray** to **Merged cascades** at grid 0. Use **Absolute difference** to find missed light or light leaks. **Surface coverage** shows registered sprite paint in teal, reconstructed material in orange and open rays in dark blue. **Down** is useful above a sunlit floor. **Save PNG** exports exactly one tiled slice without the selection or grid lines.
 - The command `pbr_probe_atlas` does the same thing. Use `pbr_probe_atlas 80 108 0` to repeat a capture at a fixed map X, Y and base height in physical source pixels. The capture covers 128 × 64 × 32 pixels, aligned to four-pixel steps.
 
-These [3D volumes](RENDERING.md#static-3d-probe-captures) are a separate lighting experiment. The live game still uses cascades on the projected surfaces.
+For the exact **in-game grids**, run `pbr_probe_atlas live` in the SMAPI console with 3D cascades on. Start in **Merged cascades**. These are the GPU textures used to light the scene. Grid 0 has eight heights with 4 × 4 samples per face. Grid 3 has one height and 32 × 32 samples per face. The viewer also traces independent full rays at those positions for comparison. Time, exposure, camera and light placement matter. Hold them steady while capturing. See [how the renderer uses the pixels](RENDERING.md#live-3d-radiance-cascades).
 
 ### How the aperture works
 
