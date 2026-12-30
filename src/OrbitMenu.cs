@@ -149,7 +149,7 @@ internal sealed partial class OrbitMenu : IClickableMenu,IDisposable
 
     // Keep the sub-texel viewport translation separate from the raster.
     // UI zoom and the world's zoom may be different.
-    Vector2 Scale=>new(4f*Game1.uiViewport.Width/worldWidth,4f*Game1.uiViewport.Height/worldHeight);
+    Vector2 Scale=>4*ReviewOverlay.WorldToUI(worldWidth,worldHeight);
     V2 Pixel(int x,int y)=>new V2(x/Scale.X,y/Scale.Y)-inset;
     V3? NoteHit(int x,int y)
     {
@@ -434,7 +434,7 @@ internal sealed partial class OrbitMenu : IClickableMenu,IDisposable
                 ?NoteHit(x,y)-new V3(source.Frame.Area.X,source.Frame.Area.Y,0):null;
             if(hit.HasValue && visible!=null && visibleArea==source.Frame.Area)hit=visible.WaterHit(hit.Value);
             rings=water.Cursor.Update(source,hit,time.TotalGameTime.TotalSeconds,new(mouse.X,mouse.Y))
-                .AtSea(source,Game1.currentLocation.waterPosition);
+                .AtSea(source,Game1.currentLocation.waterPosition).WithImpact(source,time.TotalGameTime.TotalSeconds);
         }
         // One last frame clears a fading ring when the camera is idle.
         dirty|=rings.Active || ringsVisible;
@@ -443,7 +443,7 @@ internal sealed partial class OrbitMenu : IClickableMenu,IDisposable
         bool swimming=source.Water is {Fish.Length:>0} && target.Channel is (DisplayMode.Lit or DisplayMode.SurfaceNormals or DisplayMode.Metalness or DisplayMode.Roughness);
         dirty|=swimming!=fishVisible;
         fishVisible=swimming;
-        if((swimming || lighting.Pulsing && target.Channel==DisplayMode.Lit || source.Frame.World.BeachTide &&
+        if((swimming || source.Frame.World.Fall!=null || lighting.Pulsing && target.Channel==DisplayMode.Lit || source.Frame.World.BeachTide &&
             target.Channel is DisplayMode.Lit or DisplayMode.Mesh) && seconds-lastPulse>=.05)
         {
             lastPulse=seconds;
@@ -472,7 +472,7 @@ internal sealed partial class OrbitMenu : IClickableMenu,IDisposable
         submitted=next;
         submittedArea=source.Frame.Area;
         var camera=new Survey(source.W,source.H,next.View,next.Channel==DisplayMode.SurfaceNormals,buffer,spare,next.Lens,
-            prepared?.Result??orbitTerrainGeometry,next.Channel!=DisplayMode.Mesh,source.Frame.Reconstruction,channel:next.Channel){Soil=soil,OriginalInk=contacts,
+            prepared?.Result??orbitTerrainGeometry,next.Channel!=DisplayMode.Mesh,source.Frame.Reconstruction,channel:next.Channel){Soil=soil,OriginalInk=contacts,AnimationTime=seconds,
                 Rings=next.Water==WaterView.Hidden?default:rings,WaterMode=next.Water};
         spare=null;
         camera.Reuse(scratch);
@@ -491,6 +491,7 @@ internal sealed partial class OrbitMenu : IClickableMenu,IDisposable
         if(disposed)return;
         if(ElevationReview)
         {
+            using var overlay=new ReviewOverlay(b);
             DrawElevation(b);
             if(!TerrainEraseVisible())
             {
@@ -506,8 +507,12 @@ internal sealed partial class OrbitMenu : IClickableMenu,IDisposable
             return;
         }
         if(visible==null || screen.IsDisposed)return;
-        comparison.Draw(b,screen,new Vector2(inset.X,inset.Y)*Scale,Scale);
-        DrawNotes(b);
+        using(new ReviewOverlay(b))
+        {
+            comparison.Draw(b,screen,new Vector2(inset.X,inset.Y)*Scale,Scale);
+            DrawNotes(b);
+        }
+        // The game's software mouse already uses the current render space.
         drawMouse(b);
     }
     public void Dispose()

@@ -19,6 +19,9 @@ internal static class SkyTests
         check(Sky.Minutes(2510)==1510 && Sky.Minutes(1259)==779,"after-midnight times remain monotonic");
         check(morning.Direction.X>0 && late.Direction.X<0 && noon.Direction.Z>late.Direction.Z,
             "shadows reverse and lengthen after noon");
+        check(Sky.Outdoor(540,1140,1200,1,1,360)==(Day(360) with {PreviewMinutes=360}) &&
+            Sky.Outdoor(540,1140,1200,1,1,null)==Day(540,1),
+            "preview admits clear dawn sunlight and returning to Live restores the rainy sky");
         var dawn=Day(360);
         check(dawn.Direction.Z<morning.Direction.Z && dawn.Beam.Y*dawn.Direction.Z>.115f &&
             Day(360,1).Beam.Y*Day(360,1).Direction.Z<.02f && Sky.Interior.Beam==Vector3.Zero,

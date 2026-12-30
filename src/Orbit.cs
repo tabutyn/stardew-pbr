@@ -257,6 +257,7 @@ internal sealed partial class Survey
         var eye=new Vector3(sin*forward,cos*forward,up);
         var fish=WaterMode==WaterView.Hidden || fragmentNormal==null?null:light?.Underwater(eye);
         ThroughWater(fish);
+        DrawFall();
         if(fragmentNormal==null || light==null)
         {
             DrawGlazing();

@@ -999,6 +999,8 @@ internal sealed class LightWindow
                 return LightUpdate.Full;
         }
         if(next.Mode!=DisplayMode.Lit)return LightUpdate.None;
+        if(scene.Frame.World.Fall is { } fall && Water.Count==0 &&
+            fall.Phase(seconds)!=fall.Phase(WaveSeconds))return LightUpdate.Full;
         if(seconds-Seconds>=(PortalInView ? .05f : .25f) || seconds<Seconds ||
             !Deferred && (lantern??scene.Pick(next.LampX,next.LampY,actors).Light)!=Source)return LightUpdate.Full;
         return Water.Count>0 && seconds-WaveSeconds>=(Rings.Active ? .016f : .05f)?LightUpdate.Ripples:LightUpdate.None;

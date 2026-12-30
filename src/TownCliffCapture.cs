@@ -28,6 +28,45 @@ internal sealed partial class Capture
                 (x,y)=>At(always,x,y) is { } tile && FlowSheet(tile.TileSheet.ImageSource) && tile.TileSheet.SheetWidth==36))
         {
             townRiverCliff=true;
+            // Copy only the matched map's active animation sequences
+            // on the game thread. No texture access from the worker.
+            if(region.X<RiverFall.Left+RiverFall.Width && region.X+w>RiverFall.Left && region.Y<RiverFall.Height)
+            {
+                var frames=Enumerable.Range(0,RiverFall.FrameCount)
+                    .Select(_=>new uint[RiverFall.Width*RiverFall.Height]).ToArray();
+                int animatedCount=0;
+                bool valid=true;
+                foreach(var layer in new[]{front,always})
+                for(int row=0;row<RiverFall.Height/16;row++)
+                for(int col=0;col<RiverFall.Width/16;col++)
+                {
+                    var tile=At(layer,RiverFall.Left/16+col,row);
+                    if(tile==null || !Sheet(tile.TileSheet,36,"Waterfalls"))continue;
+                    if(read(tile.TileSheet) is not {Width:576,Art:{ } ink} atlas){valid=false;continue;}
+                    var sequence=tile as AnimatedTile;
+                    if(sequence!=null)
+                    {
+                        if(sequence.FrameInterval!=RiverFall.Interval || sequence.TileFrames.Length!=frames.Length)
+                            {valid=false;continue;}
+                        animatedCount++;
+                    }
+                    for(int k=0;k<frames.Length;k++)
+                    {
+                        int id=sequence?.TileFrames[k].TileIndex??tile.TileIndex;
+                        int left=id%36*16,top=id/36*16;
+                        if(id<0 || top+16>atlas.Height){valid=false;continue;}
+                        for(int v=0;v<16;v++)
+                        for(int u=0;u<16;u++)
+                        {
+                            int at=(row*16+v)*RiverFall.Width+col*16+u;
+                            var color=ink[(v+top)*576+left+u].PackedValue;
+                            frames[k][at]=ShorePaint.Over(color,frames[k][at]);
+                        }
+                    }
+                }
+                // Four by four curtain and six by three impact tiles.
+                if(valid && animatedCount==4*4+6*3)world.Fall=new(region,frames);
+            }
             foreach(var layer in new[]{walls,front,always})
             {
                 if(layer==null)continue;

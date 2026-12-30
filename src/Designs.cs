@@ -156,6 +156,7 @@ internal enum Design
     MapSpiritFeastCarved, MapSpiritFeastHarvest, MapFestivalChairLeft, MapFestivalChairRight, MapMazePen, TownWinterDisplay,
     MapManorDining, MapManorSeatLeft, MapManorSeatRight, MapManorSeatNorth, MapManorSeatSouth,
     MapManorPrize, MapManorLost, MapManorLedger, MapManorNotice, MapManorHearth, MapManorBed, MapManorSettee,
+    KitchenBack, KitchenSide,
 }
 
 internal static class Designs

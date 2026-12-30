@@ -11,6 +11,7 @@ internal sealed partial class SpriteLandscape
         internal SpriteTile.Piece? West {get;init;}=null;
         internal SpriteTile.Piece? East {get;init;}=null;
         internal SpriteTile.Piece? Transition {get;init;}=null;
+        internal CliffBoundary? Return {get;init;}=null;
         internal Terrain.BankCell Cell(int u,int v)
         {
             if(Transition!=null)return Transition.Cell(u,v);
@@ -150,6 +151,9 @@ internal sealed partial class SpriteLandscape
         {
             if(grid[i].Asset?.Key is not {Family:"outdoorsTileSheet",Id:412 or 415} key)continue;
             int dx=key.Id==412?1:-1;
+            // A side continuing from the north needs its actual corner
+            // mesh below. Only clear fillets with no incoming side.
+            if(At(i%Width,i/Width-1).Asset?.Kind==grid[i].Asset?.Kind)continue;
             if(At(i%Width+dx,i/Width).Asset?.Boundary is not {Turn:true} bend ||
                 bend.Exit(-dx)<0)continue;
             grid[i]=default;
@@ -285,6 +289,22 @@ internal sealed partial class SpriteLandscape
         if(flexible.Count!=0)GradeFields(flexible,region,stacks,stairs);
         BuildApproaches(region);
         conflicts=FitContacts(map,owners);
+        // A 415 at the end of a side course turns onto the rear lip
+        // to its west. Continuing the two-pixel side all the way south
+        // cuts a slot through the raised field. Read both neighbours on
+        // the full map, including corners outside the camera window.
+        for(int y=1;y<Height-1;y++)
+        for(int x=1;x<Width;x++)
+        {
+            int i=y*Width+x;
+            var part=grid[i];
+            if(part.Asset?.Key is not {Family:"outdoorsTileSheet",Id:415} || part.Transition!=null ||
+                grid[i-Width].Asset?.Kind!=ReliefKind.EastHigh ||
+                grid[i-1].Asset?.Boundary is not {East:>=0} edge ||
+                grid[i+Width].Asset!=null || grid[i+Width].Z!=part.Z+SpriteTile.Rise)continue;
+            grid[i]=part with {Transition=part.Asset.InsideCorner(edge.East),
+                Return=new CliffBoundary(West:edge.East,North:CliffBoundary.Left)};
+        }
         AssembleLayers(map,owners);
         uses=InventoryCounts(map,region,owners);
     }

@@ -144,7 +144,8 @@ internal sealed partial class Capture
     static void WeatherLayer(SpriteBatch batch,Texture2D texture,Vector2 position,Rectangle? source,
         Color tint,float angle,Vector2 origin,float scale,SpriteEffects effects,float depth)
     {
-        if(recording==null)batch.Draw(texture,position,source,tint,angle,origin,scale,effects,depth);
+        if(recording==null && !ReviewWeather.ClearPreview)
+            batch.Draw(texture,position,source,tint,angle,origin,scale,effects,depth);
     }
 
     static IEnumerable<CodeInstruction> RouteLayers(IEnumerable<CodeInstruction> instructions,string method)
@@ -1628,12 +1629,13 @@ internal sealed partial class Capture
              coast.TryGetValue(ty*((w+15)/16)+tx,out var edge) &&
              (ShoreDraw(edge.Art) || ShoreDraw(edge.Cap))))
             kind=Kind.Ground;
-        // Composite only the authenticated curtain, spray and shade
-        // into the terrain paint. Keep the underlying bed and ownership.
+        // Keep the native backing clean below a separately animated
+        // fall. Only unmatched animation layouts need the baked paint.
         if(r==new Vector2(16,0) && s==new Vector2(0,16) &&
             MathF.Abs(q.Span.X-16)<.01f && MathF.Abs(q.Span.Y-16)<.01f && tex.Art is { } flow &&
             TownFlowPaint(tex.Name,(int)cellTile.X,(int)cellTile.Y,(int)xy.X,(int)xy.Y))
         {
+            if(world.Fall!=null)return;
             int u0=(int)xy.X-(int)lo.X,v0=(int)xy.Y-(int)lo.Y;
             var tint=q.Tint;
             for(int y=top;y<bottom;y++)
@@ -1738,6 +1740,7 @@ internal sealed partial class Capture
                 Design.MapSummitGateRock or Design.MapFarmStatue or Design.MapFarmStump or Design.MapFarmFlowers=>Kind.Prop,
                 _ when BeachPierArt.Model(siteModel.Design)=>Kind.Prop,
                 _ when SewerArt.Model(siteModel.Design) || TunnelArt.Model(siteModel.Design) || SummitArt.Model(siteModel.Design) || GuildArt.Model(siteModel.Design) || FieldOfficeArt.Model(siteModel.Design) || RailStationArt.Model(siteModel.Design) || MuseumArt.Model(siteModel.Design) || ShopRoomArt.Model(siteModel.Design) || SaloonArt.Model(siteModel.Design) || AnimalRoomArt.Model(siteModel.Design) || TradesRoomArt.Model(siteModel.Design) || (GlassRoomArt.Model(siteModel.Design) || HutchHardware.Model(siteModel.Design)) || ScienceRoomArt.Model(siteModel.Design) || CenterRoomArt.Model(siteModel.Design) || WizardRoomArt.Model(siteModel.Design)=>Kind.Prop,
+                Design.KitchenSide or Design.KitchenBack=>Kind.Prop,
                 Design.MapCalderaForge=>Kind.Machine,
                 Design.MarketFloatLantern=>Kind.Prop,
                 _ when MarketArt.IsBoat(siteModel.Design)=>Kind.Transport,
@@ -2163,7 +2166,7 @@ internal sealed partial class Capture
             shape=world.Paint[id];
         }
         else if(wallSpan is { } wallKey)id=RoomPanel(wallKey);
-        else if(exhibit.Design!=Design.None || TownStreet.Fixture(model) || AnimalRoomArt.Model(model) || TradesRoomArt.Model(model) || (GlassRoomArt.Model(model) || HutchHardware.Model(model)) || ScienceRoomArt.Model(model) || WizardRoomArt.Model(model) || MazeArt.Model(model))
+        else if(exhibit.Design!=Design.None || FarmKitchen.Model(model) || TownStreet.Fixture(model) || AnimalRoomArt.Model(model) || TradesRoomArt.Model(model) || (GlassRoomArt.Model(model) || HutchHardware.Model(model)) || ScienceRoomArt.Model(model) || WizardRoomArt.Model(model) || MazeArt.Model(model))
         {
             if(!restorations.TryGetValue((model,tx,ty),out id))
             {
@@ -2944,7 +2947,7 @@ internal sealed partial class Capture
         for(int i=0;i<owner.Length;i++)
         {
             var c=pixels[i]; int x=i%w,y=i/w;
-            if(terrainOnly)c=new Color{PackedValue=underlay[i]};
+            if(terrainOnly || world.Fall?.Covers(x,y)==true && underlay[i]!=0)c=new Color{PackedValue=underlay[i]};
             else if(live && actors![i])
             {
                 // Restore masonry behind the moving sails from the body
@@ -2959,7 +2962,7 @@ internal sealed partial class Capture
             var tile=tiles[cell];
             if(kinds[owner[i]] is Kind.Ground or Kind.Water or Kind.Paving or Kind.Ridge)
             {
-                bool falling=profiles.TownRiverInk!=null && TownRiverCliff.Falling(x+region.X,y+region.Y);
+                bool falling=profiles.TownRiverInk!=null && TownRiverCliff.Falling(x+region.X,y+region.Y,world.Fall!=null);
                 bool arch=profiles.MountainMineCourse?.ArchRock(x+region.X,y+region.Y)==true;
                 if(world.Tidal!=null && world.Tidal.TryGetValue(cell,out var tidal))
                     owner[i]=tidal.Solid(x,y)?materials[tidal.Material]:water;

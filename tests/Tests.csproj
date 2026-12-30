@@ -180,6 +180,7 @@
     <Compile Include="../src/GreenhouseFittings.cs" />
     <Compile Include="../src/RoomHardware.cs" />
     <Compile Include="../src/TradesRoomArt.cs" />
+    <Compile Include="../src/FarmKitchen.cs" />
     <Compile Include="../src/BlacksmithFittings.cs" />
     <Compile Include="../src/FishShopFittings.cs" />
     <Compile Include="../src/FieldOfficeArt.cs" />
@@ -306,6 +307,7 @@
     <Compile Include="../src/TownCliffCourses.cs" />
     <Compile Include="../src/TownRailShelf.cs" />
     <Compile Include="../src/TownRiverCliff.cs" />
+    <Compile Include="../src/RiverFall.cs" />
     <Compile Include="../src/BackwoodsTerraces.cs" />
     <Compile Include="../src/CliffContours.cs" />
     <Compile Include="../src/CliffStroke.cs" />

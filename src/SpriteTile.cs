@@ -138,6 +138,14 @@ internal sealed partial class SpriteTile
         if(Front)Contacts=new(this);
     }
 
+    static readonly ConcurrentDictionary<int,Piece> insideCorners=new();
+    internal Piece InsideCorner(int lip)=>insideCorners.GetOrAdd(lip,row=>
+    {
+        var samples=(BankCell[])cells!.Clone();
+        Array.Fill(samples,new BankCell(Rise,Rise,Rise,Rise),row*16,256-row*16);
+        return Bake(samples,0,16,0,16,retain:true);
+    });
+
     static Piece Bake(BankCell[] samples,int origin,int stride,int left,int right,bool retain=false,ulong[]? mask=null)
     {
         var builder=new MeshBuilder();

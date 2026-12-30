@@ -346,6 +346,7 @@ internal sealed partial class LiveObjects
         return structural;
     }
 
+    readonly System.Runtime.CompilerServices.ConditionalWeakTable<Cutout,Cutout> narrowCards=new(),wideCards=new();
     void MakeSign(Vector2 tile,Machine machine)
     {
         machine.Layers=Array.Empty<Cutout>();
@@ -354,7 +355,8 @@ internal sealed partial class LiveObjects
         bubble??=Picture("#bubble",0,0,true);
         if(bubble==null)return;
         var back=machine.Narrow?(compact??=WorldGeometry.NarrowBackdrop(bubble)):bubble;
-        machine.Layers=new[]{back.PlaceIcon(cx,top-5,top+12),item.PlaceIcon(cx,top-11,top+13)};
+        var card=(machine.Narrow?narrowCards:wideCards).GetValue(item,p=>WorldGeometry.ProductCard(back,p));
+        machine.Layers=new[]{card.PlaceIcon(cx,top-5,top+13)};
     }
 
     void PublishSigns()

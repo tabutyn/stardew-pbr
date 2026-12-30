@@ -14,6 +14,7 @@ internal sealed class WorldGeometry
     internal WindowLight FrontGlass=WindowLight.Empty;
     internal LakeSediment? BottomArt;
     internal RiverStone? BedStone;
+    internal RiverFall? Fall;
     internal readonly List<(int X,int Y,uint[] Ink)> PadArt=new();
     internal int InlandWater=Terrain.DefaultWater;
     internal HashSet<(int X,int Y)>? DryMargin;
@@ -114,6 +115,24 @@ internal sealed class WorldGeometry
             if(color!=0)target.Paint(target.X+x,y,color);
         }
         return target;
+    }
+
+    // A product and the balloon are one opaque paper cutout. Two
+    // displaced cards would exchange order looking from behind, and
+    // let the icon drift off the balloon at a grazing angle.
+    internal static Cutout ProductCard(Cutout back,Cutout item)
+    {
+        var result=new Cutout(0,0,back.Width,back.Height);
+        for(int y=-back.Height;y<0;y++)
+        for(int x=-back.Width/2;x<back.Width/2;x++)
+        {
+            uint ink=IconInk(back.Pixel(x,y),item.Pixel(x,y+6),uint.MaxValue);
+            uint a=ink>>24;
+            if(a<128)continue;
+            uint Channel(int bit)=>Math.Min(255u,(((ink>>bit)&255)*255+a/2)/a);
+            result.Paint(x,y,0xff000000u|Channel(0)|Channel(8)<<8|Channel(16)<<16);
+        }
+        return result;
     }
 
     // SpriteBatch uses premultiplied texels. Preserve the base behind

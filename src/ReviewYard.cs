@@ -863,9 +863,8 @@ internal sealed partial class ReviewYard
     {
         screen=default;
         if(NotePosition(n) is not V3 p)return false;
-        float sx=Game1.uiViewport.Width/(float)Game1.viewport.Width;
-        float sy=Game1.uiViewport.Height/(float)Game1.viewport.Height;
-        screen=new((p.X*4-Game1.viewport.X)*sx,((p.Y-p.Z)*4-Game1.viewport.Y)*sy);
+        var v=Game1.viewport;
+        screen=new Vector2(p.X*4-v.X,(p.Y-p.Z)*4-v.Y)*ReviewOverlay.WorldToUI(v.Width,v.Height);
         return true;
     }
 
@@ -888,8 +887,9 @@ internal sealed partial class ReviewYard
     void Draw(SpriteBatch b)
     {
         if(Game1.game1.takingMapScreenshot)return;
+        if(!InStudy && (!Active || live.Orbiting))return;
+        using var overlay=new ReviewOverlay(b);
         if(InStudy){StudyLegend(b);return;}
-        if(!Active || live.Orbiting)return;
         var cursor=helper.Input.GetCursorPosition().AbsolutePixels/4f;
         var station=InRoom?roomVisit!.Station:YardStation(cursor.X,cursor.Y);
         string page=InRoom?$"{station!.Exhibit.Name} interior  ·  F10 returns to the aisle":

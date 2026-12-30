@@ -340,6 +340,9 @@ static class ShoreTileChecks
         check(ShoreFit.PondRock("outdoorstilesheet",1269) && ShoreFit.PondRock("outdoorstilesheet2",852) &&
             !ShoreFit.PondRock("outdoorstilesheet",852) && !ShoreFit.PondRock("outdoorstilesheet",1246),
             "the lower pond rock comes from its own outdoor atlas and ignores the blue pool floor");
+        check(new[]{837,838,853,868,869}.All(id=>ShoreFit.PondRock("outdoorstilesheet2",id)) &&
+            !ShoreFit.PondRock("outdoorstilesheet2",870) && !ShoreFit.PondRock("town",869),
+            "both diagonal ends of the Town river rock stay on the bed, scoped to the outdoor sheet");
         var lip=Enumerable.Range(0,256).Select(i=>i<8*16?ShoreFit.Contact.Land:
             i<14*16?ShoreFit.Contact.Bank:ShoreFit.Contact.Water).ToArray();
         const uint rock=0xff443388,water=0xffcc8855;

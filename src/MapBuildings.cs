@@ -57,6 +57,11 @@ internal sealed partial class MapBuildings
         bool festivalMap=FestivalArt.Temporary(location.Name,inFestival);
         if(FestivalArt.TownLayout(location.Name,inFestival,location.mapPath.Value))siteName="Town";
         bool standardFarm=location is Farm && Game1.whichFarm==0 || visit?.Source=="Farm";
+        if(location is StardewValley.Locations.FarmHouse || reviewRoom?.StartsWith("FarmHouse",StringComparison.Ordinal)==true)
+        {
+            Kitchen(location);
+            return;
+        }
         if(!standardFarm && !dungeon && !slime && !animalHouse && !festivalMap && !greenhouse && siteName is not ("Town" or "Woods" or "Beach" or "BeachNightMarket" or "Desert" or "Forest" or "Mountain" or "Railroad" or "IslandWest" or "IslandNorth" or "Caldera" or "IslandEast" or "IslandSouth" or "WitchSwamp" or "WitchHut" or "Mine" or "Sewer" or "AdventureGuild" or "Summit" or "Tunnel" or "IslandFieldOffice" or "ArchaeologyHouse" or "Saloon" or "ManorHouse" or "SeedShop" or "Hospital" or "CommunityCenter" or "Blacksmith" or "FishShop" or "Greenhouse" or "ScienceHouse" or "WizardHouse" or "WizardHouseBasement"))return;
         var map=location.Map;
         var walls=map.GetLayer("Buildings");
@@ -1677,6 +1682,30 @@ internal sealed partial class MapBuildings
                 Fit(Design.MapPierLamp,x,y,1,4);
     }
 
+    void Kitchen(GameLocation house)
+    {
+        if(house.Map.GetLayer("Buildings") is not { } low || house.Map.GetLayer("Front") is not { } high)return;
+        for(int y=0;y+2<low.LayerHeight;y++)
+        for(int x=0;x+5<low.LayerWidth;x++)
+        {
+            if(low.Tiles[x,y] is not {TileIndex:191,TileSheet:{SheetWidth:12} sheet} ||
+                IndoorWall.AtlasKey(sheet.ImageSource)!="farmhouse_tiles")continue;
+            int At(int u,int v,bool above)
+            {
+                var layer=above?high:low;
+                return x+u<layer.LayerWidth && y+v<layer.LayerHeight &&
+                    layer.Tiles[x+u,y+v] is { } cell && cell.TileSheet==sheet?cell.TileIndex:-1;
+            }
+            if(!FarmKitchen.Recognized(At))continue;
+            var layers=new[]{low,high};
+            RegisterPart(new(Design.KitchenBack,(x+1)*16,y*16,(x+6)*16,(y+3)*16),
+                layers,sheet,(u,v,i)=>FarmKitchen.Tile(u+1,v)==i);
+            if(Enumerable.Range(2,5).All(v=>At(0,v,false)==FarmKitchen.Tile(0,v)))
+                RegisterPart(new(Design.KitchenSide,x*16,y*16,(x+1)*16,(y+7)*16),
+                    layers,sheet,(u,v,i)=>FarmKitchen.Tile(u,v)==i);
+        }
+    }
+
     void RegisterPart(Site site,MapLayer[] layers,TileSheet sheet,Func<int,int,int,bool> matches)
     {
         int left=site.Left/16,top=site.Top/16;
@@ -1761,7 +1790,7 @@ internal sealed partial class MapBuildings
         bool swamp=SwampArt.Model(site.Design);
         bool theater=TheaterArt.Model(site.Design);
         bool authored=TownStreet.Fixture(site.Design) || site.Design is Design.MapFarmStatue or Design.MapFarmStump or Design.MapFarmFlowers || MineLobbyArt.Model(site.Design) || SewerArt.Model(site.Design) || BeachPierArt.Model(site.Design) || TunnelArt.Model(site.Design) || SummitArt.Model(site.Design) || DungeonArt.Model(site.Design) || GuildArt.Model(site.Design) || FieldOfficeArt.Model(site.Design) || RailStationArt.Model(site.Design) || MuseumArt.Model(site.Design) || AnimalRoomArt.Model(site.Design) || TradesRoomArt.Model(site.Design) || (GlassRoomArt.Model(site.Design) || HutchHardware.Model(site.Design)) || ScienceRoomArt.Model(site.Design) || MazeArt.Model(site.Design) || site.Design==Design.MapSummitGateRock;
-        authored|=WizardRoomArt.Boundary(site.Design) || ManorRoomArt.Model(site.Design);
+        authored|=FarmKitchen.Model(site.Design) || WizardRoomArt.Boundary(site.Design) || ManorRoomArt.Model(site.Design);
         bool fixedBounds=authored || (site.Design is Design.TownPost or Design.TownRight or Design.TownLeft) ||
             SaloonArt.Fixture(site.Design) || ShopRoomArt.Fixture(site.Design) ||
             ShopRoomArt.ClinicFixture(site.Design) || gorge || tent || theater || swamp || festival || landmark || site.Design is Design.MapCalderaForge or Design.MapIslandTreehouse;
@@ -1837,6 +1866,7 @@ internal sealed partial class MapBuildings
         Design.TownPebble=>TownNative.PebbleStone(ink.R,ink.G,ink.B),
         Design.TownBird=>!TownNative.RiderSand(v,ink.R,ink.G,ink.B),
         Design.TownBridgeRail=>TownDetails.BridgeRailStone(ink.PackedValue),
+        Design.TownBridge=>TownDetails.ArchStone(u,v,ink.PackedValue),
         Design.TownTimberPost=>!TownNative.TimberShade(v%16,ink.R,ink.G,ink.B),
         _ when TownFenceArt.Rail(site.Design) || TownFenceArt.Pickets(site.Design) ||
             site.Design is Design.TownPost or Design.TownRight

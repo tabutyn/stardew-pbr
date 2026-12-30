@@ -323,6 +323,21 @@ internal static class TownDetailChecks
             farCoping==nearCoping && deckRail.Hit(50,15,out float deckToe,out _) &&
             deckToe<1 && deckRail.WorldFaces.All(f=>f.CastsShadow),
             "the native bridge rail has a level coping and a solid stone face down to the deck");
+        check(!TownDetails.ArchStone(12*16,31*16,0xff1fa8e8) &&
+            !TownDetails.ArchStone(21*16,31*16,0xff26aff2) &&
+            TownDetails.ArchStone(12*16+9,31*16,0xff6c8eab) &&
+            TownDetails.ArchStone(12*16+9,31*16,0xff688a7d) &&
+            TownDetails.ArchStone(21*16,31*16,0xff7f8378) &&
+            !TownDetails.ArchStone(21*16,31*16,0xffffffc7) &&
+            !TownDetails.ArchStone(13*16,31*16,0x59110819),
+            "arch corners keep sand and transparent shadow off the raised stone");
+        int Floor(int x,int y)=>x<52 || x>56 || y<102 || y>107?-1:x is 52 or 56?905:y==102?970:y==107?969:909;
+        int Rail(int x,int y)=>x==52 && y is >=102 and <=105?905:-1;
+        int Cap(int x,int y)=>y==106?x==52?905:x==56?906:-1:-1;
+        check(Enumerable.Range(0,25).All(i=>TownDetails.BridgeDeckTile(52+i%5,102+i/5,Floor,Rail,Cap)) &&
+            !TownDetails.BridgeDeckTile(54,104,Floor,Rail,(_,_)=>-1) &&
+            !TownDetails.BridgeDeckTile(53,107,Floor,Rail,Cap),
+            "the five by five south crossing carries deck over water, excluding its ground landing");
         int BridgeFloor(int x,int y)=>x==3 && y is 53 or 54?909:-1;
         int BridgeWall(int x,int y)=>x==3?(y==52?945:y==55?1009:-1):-1;
         int BridgeFront(int x,int y)=>x==3 && y==54?977:-1;

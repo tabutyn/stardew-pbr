@@ -528,7 +528,7 @@ internal sealed partial class Terrain
                     water=bank.Height(i%w%16,i/w%16)!=0;
                 else if(f.ShoreReference is { } bed)
                     water=bed[i]!=WaterSurface.Bed.Land;
-                if(f.Profiles?.TownRiverInk!=null && TownRiverCliff.Falling(f.Area.X+i%w,f.Area.Y+i/w))
+                if(f.Profiles?.TownRiverInk!=null && TownRiverCliff.Falling(f.Area.X+i%w,f.Area.Y+i/w,f.World.Fall!=null))
                     water=false;
             }
             if(water && tile.Water)

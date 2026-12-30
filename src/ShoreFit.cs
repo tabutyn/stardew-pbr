@@ -13,7 +13,10 @@ internal sealed class ShoreFit
     internal static bool PondRock(string family,int id)=>family switch
     {
         "outdoorstilesheet"=>id is >=1243 and <=1245 or >=1266 and <=1270,
-        "outdoorstilesheet2"=>id is 820 or 835 or 896 or 961 or >=848 and <=852,
+        // The second bank sheet includes both ends of the diagonal
+        // course. In particular 868/869 have no Buildings tile at all.
+        "outdoorstilesheet2"=>id is 820 or 821 or >=832 and <=838 or >=848 and <=853 or
+            864 or >=866 and <=869 or 882 or 883 or 896 or 961,
         _=>false
     };
 

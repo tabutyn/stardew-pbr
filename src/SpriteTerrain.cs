@@ -153,7 +153,7 @@ internal sealed partial class Terrain
                 // The tunnel spans three layers. Its arch owns this strip,
                 // so leave room for the tunnel model and omit the tile body.
                 if(PortalSurface(x,y)){whole=false;continue;}
-                bool falls=asset!=null && frame.Profiles?.TownRiverInk!=null && TownRiverCliff.Falling(x+area.X,y+area.Y);
+                bool falls=asset!=null && frame.Profiles?.TownRiverInk!=null && TownRiverCliff.Falling(x+area.X,y+area.Y,frame.World.Fall!=null);
                 if(LiftPool(x,y,x+area.X,y+area.Y) || Plank(i) || CoastAt(x,y)!=null || !falls && (Bank(i) || distance[i]!=0))
                 {
                     if(placement.Level<0 && !Plank(i) && Tile(x,y).WaterZ==null)
@@ -202,7 +202,7 @@ internal sealed partial class Terrain
                 var c=placement.Cell(x-left,y-top);
                 SetHilltopCell(x,y,new(c.A+z,c.B+z,c.C+z,c.D+z),asset!=null);
             }
-            if(asset?.Boundary is { Rear:true } edge)
+            if((placement.Return??asset?.Boundary) is { Rear:true } edge)
             {
                 // Keep the concealed lower floor and the vertical back
                 // keyed to the same native break as the visible shelf.

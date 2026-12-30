@@ -17,7 +17,8 @@ internal static class TownRiverCliff
         (448,464,465,482,483,451) && flow(93,1) && flow(95,3);
 
     internal static bool UpperBank(int x,int y)=>x is >=FallLeft-16 and <FallRight+16 && y<FallLip;
-    internal static bool Falling(int x,int y)=>x is >=FallLeft and <FallRight && y is >=FallLip and <FallFoot;
+    internal static bool Falling(int x,int y,bool separate=false)=>
+        x is >=FallLeft and <FallRight && y>=FallLip && y<(separate?RiverFall.Pool:FallFoot);
 
     static float Unit(float t)=>Math.Clamp(t,0,1);
     static float Smooth(float t)

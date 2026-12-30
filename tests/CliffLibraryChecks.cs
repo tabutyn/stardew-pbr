@@ -777,6 +777,7 @@ internal static class CliffLibraryChecks
                 {Profiles=profile,Reconstruction=Reconstruction.Game};
             return new Terrain(frame,data);
         }
+        CheckFallingWater(check);
         var wholeRiver=River(0,112);
         var clippedRiver=River(32,80);
         const int riverCol=80,riverWidth=160;
@@ -786,6 +787,48 @@ internal static class CliffLibraryChecks
                 !wholeRiver.Visible(row*riverWidth+riverCol) &&
                 wholeRiver.Height(row*riverWidth+riverCol)==clippedRiver.Height((row-32)*riverWidth+riverCol)),
             "separate upper and lower pools meet the same native waterfall face across camera windows");
+    }
+
+    static void CheckFallingWater(Action<bool,string> check)
+    {
+        const int w=RiverFall.Width,h=128,row=48,x=48;
+        var area=new MapWindow(RiverFall.Left,0,w,h);
+        var frames=Enumerable.Range(0,RiverFall.FrameCount).Select(_=>new uint[w*RiverFall.Height]).ToArray();
+        for(int k=0;k<frames.Length;k++)frames[k][row*w+x]=0xff704010u+(uint)k;
+        var fall=new RiverFall(area,frames);
+        var world=new WorldGeometry{Fall=fall};
+        var tiles=Enumerable.Range(0,w*h/256).Select(i=>new TileInfo(i/(w/16)>=5)).ToArray();
+        var owners=Enumerable.Range(0,w*h).Select(i=>i/w>=80?1:0).ToArray();
+        var scene=new Scene(new Frame(w,h,new byte[3*w*h],owners,
+            new[]{new Sprite(Kind.Ground,0,0,w,h),new Sprite(Kind.Water,0,0,w,h)},Array.Empty<System.Numerics.Vector2>(),
+            Tiles:tiles,Area:area){Reconstruction=Reconstruction.Game,World=world});
+        check(fall.Phase(0)==0 && fall.Phase(.1)==1 && fall.Phase(1.61)==16 && fall.Phase(1.71)==0 &&
+            fall.Point(x,48).Y==80 && fall.Point(x,88).Z==Terrain.DefaultWater &&
+            Enumerable.Range(0,112).All(y=>Math.Abs(fall.Point(x,y).Y-fall.Point(x,y).Z-y)<.0001f),
+            "the animated Town stencil preserves sprite rows and spills eight pixels past the toe");
+        var rings=default(CursorRipples.Field).WithImpact(scene,1.32);
+        check(rings.Active && Enumerable.Range(91,24).Any(y=>Math.Abs(rings.Lift(scene,new(x,y-8,-8)))>.01f) &&
+            rings.Lift(scene,new(x,94,0))==0 && !scene.Water!.Cursor.Update(scene,null,1.33).Active,
+            "falling water pushes the pool without starting a mouse stroke or moving another water level");
+        var light=new Lighting(scene);
+        var receiver=light.Snapshot(45,50,Sky.Review,.21f,Options.Default).Data[row*w+x];
+        var next=light.Snapshot(45,50,Sky.Review,.31f,Options.Default).Data[row*w+x];
+        check(Math.Abs(receiver.Position.Z-31.5f)<.01f && receiver.Glow.W==(frames[2][row*w+x]&0xffffff) &&
+            next.Glow.W==(frames[3][row*w+x]&0xffffff) && next.Position==receiver.Position,
+            "the shared GPU inputs advance native animation independently of the solid ledge behind it");
+        var lens=new OrbitLens(w,h,new(48,64,0),new(48,64),1);
+        var pixels=new uint[w*h];
+        var camera=new Survey(w,h,new(0,30),false,pixels,lens:lens,calibration:Reconstruction.Game,
+            channel:DisplayMode.Original){AnimationTime=.21};
+        camera.Draw(scene);
+        check(pixels[row*w+x]==frames[2][row*w+x] && Math.Abs(camera.SurfaceAt(x,row)!.Value.Z-31.5f)<.01f &&
+            Math.Abs(camera.SurfaceAt(x-1,row)!.Value.Z)<.01f && scene.Pick(x,row).Point.Z==31.5f,
+            "the animated fall and its transparent neighbour pick separate surfaces");
+        var hidden=new Survey(w,h,new(0,30),false,pixels,lens:lens,calibration:Reconstruction.Game)
+            {WaterMode=WaterView.Hidden};
+        hidden.Draw(scene);
+        check(Math.Abs(hidden.SurfaceAt(x,row)!.Value.Z)<.01f && scene.Water!.Bed.Height(94*w+x)<-8,
+            "hiding the waterfall exposes the backing and the submerged bed remains below the pool");
     }
 
     static void CheckFlowerCliffs(Action<bool,string> check)

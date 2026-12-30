@@ -11349,5 +11349,185 @@
     "Resolution": "The lily casts its own shadow. Its animation leaves the underwater rock relief and lake bed intact across the whole tile, including the join with the next bank.",
     "ResolutionCommit": "7295f1d989a51fe46ca76eb24f56047ba3446960",
     "ResolvedUtc": "2026-12-30T04:41:37Z"
+  },
+  {
+    "Id": "769112f0a2a146bc8da6a821d048e4b9",
+    "Save": "457923996",
+    "Map": "StardewPBR_ReviewYard_cliffs-map-Town",
+    "X": 636.84814,
+    "Y": 1662.4819,
+    "Z": -5.5183268,
+    "Text": "this piece is weird",
+    "GroundSprite": {
+      "Number": 869,
+      "Sheet": "Maps/spring_outdoorsTileSheet2",
+      "Layer": "Back"
+    },
+    "UpdatedUtc": "2026-12-30T13:46:36.873081Z",
+    "Resolved": true,
+    "Resolution": "Town 869 now continues the diagonal rock into the bed under level water at the west bend.",
+    "ResolutionCommit": "f38ff952159e4f1873932cdf42a4769059da6b30",
+    "ResolvedUtc": "2026-12-30T14:16:10Z"
+  },
+  {
+    "Id": "71f0b26f94374138abb229e7a33f076d",
+    "Save": "457923996",
+    "Map": "StardewPBR_ReviewYard_cliffs-map-Town",
+    "X": 827.7364,
+    "Y": 1680.8875,
+    "Z": -0.8859998,
+    "Text": "this needs to be broken up into a water layer below and bridge layer above",
+    "GroundSprite": {
+      "Number": 1229,
+      "Sheet": "Maps/spring_outdoorsTileSheet",
+      "Layer": "Back"
+    },
+    "UpdatedUtc": "2026-12-30T13:47:27.651472Z",
+    "Resolved": true,
+    "Resolution": "The five-tile Town crossing now has a separate deck with a continuous river and submerged bed beneath the parapets.",
+    "ResolutionCommit": "f38ff952159e4f1873932cdf42a4769059da6b30",
+    "ResolvedUtc": "2026-12-30T14:16:10Z"
+  },
+  {
+    "Id": "883fbcf08b5041659dcfcfb163ecf00d",
+    "Save": "457923996",
+    "Map": "StardewPBR_ReviewYard_cliffs-map-Town",
+    "X": 915.5,
+    "Y": 1673.5,
+    "Z": 0,
+    "Text": "water pixels not on water",
+    "GroundSprite": {
+      "Number": 1272,
+      "Sheet": "Maps/spring_outdoorsTileSheet",
+      "Layer": "Back"
+    },
+    "UpdatedUtc": "2026-12-30T13:47:40.618239Z",
+    "Resolved": true,
+    "Resolution": "The plain river tiles beside the south crossing stay at the water level, including where a shadow is painted over them.",
+    "ResolutionCommit": "f38ff952159e4f1873932cdf42a4769059da6b30",
+    "ResolvedUtc": "2026-12-30T14:16:10Z"
+  },
+  {
+    "Id": "b3d5853f87ca476697e9d21c1d79e2eb",
+    "Save": "457923996",
+    "Map": "StardewPBR_ReviewYard_cliffs-map-Town",
+    "X": 1116.5,
+    "Y": 1647.3469,
+    "Z": -6.1531134,
+    "Text": "same sprite weird mesh",
+    "GroundSprite": {
+      "Number": 869,
+      "Sheet": "Maps/spring_outdoorsTileSheet2",
+      "Layer": "Back"
+    },
+    "UpdatedUtc": "2026-12-30T13:48:11.918146Z",
+    "Resolved": true,
+    "Resolution": "The same 869 rock at the east bend now slopes down under the water. Verified both sites in all four seasons.",
+    "ResolutionCommit": "f38ff952159e4f1873932cdf42a4769059da6b30",
+    "ResolvedUtc": "2026-12-30T14:16:10Z"
+  },
+  {
+    "Id": "356aee0d9754463ca6f7b7693ecbb1b4",
+    "Save": "457923996",
+    "Map": "StardewPBR_ReviewYard_cliffs-map-Town",
+    "X": 1142.4473,
+    "Y": 1512.0448,
+    "Z": 1.9073486e-06,
+    "Text": "this is ground pixel attached to bridge. like around the stair cases this needs to be a back ground later and then for ground bridge sprites",
+    "GroundSprite": {
+      "Number": 207,
+      "Sheet": "Maps/spring_outdoorsTileSheet",
+      "Layer": "Back"
+    },
+    "UpdatedUtc": "2026-12-30T13:50:19.684357Z",
+    "Resolved": true,
+    "Resolution": "The mark is on Back 207 west of the bridge. At the adjacent arch, soil and shadow at both ends now stay off the elevated stone mesh in all seasons. Please check this spot again at 75% zoom.",
+    "ResolutionCommit": "f38ff952159e4f1873932cdf42a4769059da6b30",
+    "ResolvedUtc": "2026-12-30T14:16:10Z"
+  },
+  {
+    "Id": "6f782fa1ac074ad0b08c4533ed1c105c",
+    "Save": "457923996",
+    "Map": "StardewPBR_ReviewYard_cliffs-map-Town",
+    "X": 1633.5,
+    "Y": 449,
+    "Z": 40.5,
+    "Text": "there are strange cutouts on the map here",
+    "GroundSprite": {
+      "Number": 415,
+      "Sheet": "Maps/spring_outdoorsTileSheet",
+      "Layer": "Buildings"
+    },
+    "UpdatedUtc": "2026-12-30T13:51:32.334297Z",
+    "Resolved": true,
+    "Resolution": "Tile 415 at (102,25) now joins the west lip to the upper east bank. The exposed grass meets the shelf without a rectangular hole.",
+    "ResolutionCommit": "f38ff952159e4f1873932cdf42a4769059da6b30",
+    "ResolvedUtc": "2026-12-30T14:16:10Z"
+  },
+  {
+    "Id": "16a34404850444898d71ddcffe64f01e",
+    "Save": "457923996",
+    "Map": "StardewPBR_ReviewYard_cliffs-map-Town",
+    "X": 1633.5,
+    "Y": 339,
+    "Z": 40.5,
+    "Text": "strange cutout on the map here",
+    "GroundSprite": {
+      "Number": 415,
+      "Sheet": "Maps/spring_outdoorsTileSheet",
+      "Layer": "Buildings"
+    },
+    "UpdatedUtc": "2026-12-30T13:51:40.16755Z",
+    "Resolved": true,
+    "Resolution": "Tile 415 at (102,18) now continues the grass at the inset turn after the six-pixel lip of 439.",
+    "ResolutionCommit": "f38ff952159e4f1873932cdf42a4769059da6b30",
+    "ResolvedUtc": "2026-12-30T14:16:10Z"
+  },
+  {
+    "Id": "3c66e3d155344395a60450dc1121f1d6",
+    "Save": "457923996",
+    "Map": "StardewPBR_ReviewYard_cliffs-map-Town",
+    "X": 1649.5,
+    "Y": 304,
+    "Z": 40.5,
+    "Text": "strange cutout on the map here",
+    "GroundSprite": {
+      "Number": 415,
+      "Sheet": "Maps/spring_outdoorsTileSheet",
+      "Layer": "Buildings"
+    },
+    "UpdatedUtc": "2026-12-30T13:51:47.484553Z",
+    "Resolved": true,
+    "Resolution": "Tile 415 at (103,16) now fills the return to the upper grass across the cap of 437, including clipped views.",
+    "ResolutionCommit": "f38ff952159e4f1873932cdf42a4769059da6b30",
+    "ResolvedUtc": "2026-12-30T14:16:10Z"
+  },
+  {
+    "Id": "95fc12dbd2e84d319a759568466c385f",
+    "Save": "330393898",
+    "Map": "Farm",
+    "X": 934.0987,
+    "Y": 541,
+    "Z": 30.041502,
+    "Text": "these cut outs need to be opaque",
+    "UpdatedUtc": "2026-12-30T14:16:21.7185138Z",
+    "Resolved": true,
+    "Resolution": "The oil icon and balloon now turn together as one opaque cutout in orbit. The live collection balloon also draws at full opacity in Lit.",
+    "ResolutionCommit": "2c17038113fc36efd9bcd42eafcf5a89ce3b3346",
+    "ResolvedUtc": "2026-12-30T14:30:06.715018Z"
+  },
+  {
+    "Id": "6c25d1783660436db063b1a68b1a2805",
+    "Save": "330393898",
+    "Map": "FarmHouse",
+    "X": 26.78835,
+    "Y": 80,
+    "Z": 9.595874,
+    "Text": "all these cuboards need geometry",
+    "UpdatedUtc": "2026-12-30T14:17:05.7678487Z",
+    "Resolved": true,
+    "Resolution": "Fitted the L-shaped counter, cupboard doors, shelving, oven, sink and fridge to the farmhouse tile layers. The marked tile now picks the top of the counter.",
+    "ResolutionCommit": "2c17038113fc36efd9bcd42eafcf5a89ce3b3346",
+    "ResolvedUtc": "2026-12-30T14:30:06.715018Z"
   }
 ]

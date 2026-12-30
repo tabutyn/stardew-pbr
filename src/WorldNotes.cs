@@ -2,6 +2,13 @@ using System.Text.Json;
 
 namespace StardewPBR;
 
+internal static class ReviewCoordinates
+{
+    internal static System.Numerics.Vector2 Ratio(int toWidth,int toHeight,int fromWidth,int fromHeight)=>
+        Math.Min(Math.Min(toWidth,toHeight),Math.Min(fromWidth,fromHeight))<=0
+            ?System.Numerics.Vector2.One:new(toWidth/(float)fromWidth,toHeight/(float)fromHeight);
+}
+
 // Keep the native (zero-based) tile number and its source, independent
 // of inventory and approval IDs. A cell can have several painted layers.
 public sealed record GroundSprite(int Number,string Sheet,string Layer)
