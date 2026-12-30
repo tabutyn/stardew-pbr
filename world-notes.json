@@ -11006,5 +11006,24 @@
     "Resolution": "Corner 438 now turns west into 414 along a flat upper shelf. A sharp rear wall separates it from the lower stair approach. Verified in Town from both sides.",
     "ResolutionCommit": "40117e13c1dbcfc37dae5c1bbe7d155898682d97",
     "ResolvedUtc": "2026-12-30T01:13:46.573655Z"
+  },
+  {
+    "Id": "e86c8b06aff240eb83f58cdef86b31cf",
+    "Save": "330393898",
+    "Map": "Town",
+    "X": 333.56186,
+    "Y": 744.7209,
+    "Z": 19.535986,
+    "Text": "stair bottom here",
+    "GroundSprite": {
+      "Number": 998,
+      "Sheet": "Maps\\fall_town",
+      "Layer": "Back"
+    },
+    "UpdatedUtc": "2026-12-30T02:05:00.5393011Z",
+    "Resolved": true,
+    "Resolution": "Town stone steps end five pixels into 998 and 999. The cobbles are flat at street height, including the strips exposed under the cliff walls. Checked both staircases in gameplay and Terrain Review.",
+    "ResolutionCommit": "9b7b7486d1aa7f20f96a9e96b02f39d45c64b3a7",
+    "ResolvedUtc": "2026-12-30T02:17:13.977748Z"
   }
 ]
