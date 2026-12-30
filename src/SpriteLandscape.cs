@@ -8,6 +8,10 @@ internal sealed partial class SpriteLandscape
     {
         internal int Seat {get;init;}=0;
         internal int Z=>Level*SpriteTile.Rise+Seat;
+        // An infill course can add a fractional rise without changing
+        // either landing. The same translation applies in Y and Z.
+        internal float Infill {get;init;}=0;
+        internal float Mount=>Z+Infill;
         internal SpriteTile.Piece? West {get;init;}=null;
         internal SpriteTile.Piece? East {get;init;}=null;
         internal SpriteTile.Piece? Transition {get;init;}=null;
@@ -85,12 +89,14 @@ internal sealed partial class SpriteLandscape
     // high side, never by rescaling the stone.
     internal readonly record struct Landing(float Left,float Right,float Plateau,int Crest,int Start)
     {
+        internal float? EastPlateau {get;init;}=null;
         internal float Z(int u,int y)
         {
             float rail=Left+(Right-Left)*u/16;
             if(Start==Crest)return rail;
             float t=Math.Clamp((y-Start)/(float)(Crest-Start),0,1);
-            return Plateau+(rail-Plateau)*t*t*(3-2*t);
+            float back=EastPlateau is float east?Plateau+(east-Plateau)*u/16:Plateau;
+            return back+(rail-back)*t*t*(3-2*t);
         }
     }
     readonly Dictionary<int,Landing> grades=new();
@@ -224,6 +230,16 @@ internal sealed partial class SpriteLandscape
             int field=x+stone.ShelfDirection;
             if(Region(field,y)<0)continue;
             int high=At(field,y).Level;
+            // At a break in the map a return can see low, unclassified
+            // fill on the inside, even though its outside socket is
+            // physically joined to a complete rising course.
+            var facing=At(x-stone.ShelfDirection,y);
+            int turn=y+4-stone.Row;
+            if(start==0 && At(x,turn).Asset is {Kind:ReliefKind.Cap} &&
+                At(field,turn+1).Asset is {Row:0,Side:false} &&
+                facing.Asset is {Front:true,Side:false} next && next.Row==stone.Row &&
+                next.Key.Family==stone.Key.Family && facing.Level==high)
+                high=facing.Level+1;
             grid[i]=new(stone,high-1);
         }
         var buried=new List<(int Index,SpriteTile Tile,TerrainSprite? Source)>();
@@ -268,7 +284,7 @@ internal sealed partial class SpriteLandscape
             }
             if(flush)
             {
-                if(dx!=0 && low>=0 && high>=0)buried.Add((i,tile,owners[i]));
+                if(dx!=0 && low>=0 && high>=0 || tile.Boundary is {Turn:true})buried.Add((i,tile,owners[i]));
                 grid[i]=new(null,seaBelowField?z:Math.Max(0,z));
                 owners[i]=null;
             }
@@ -285,16 +301,19 @@ internal sealed partial class SpriteLandscape
                 grid[y*Width+x]=new(null,flight.Low/SpriteTile.Rise);
 
         LockStairSides(stairs);
+        StackInfill(stacks);
+        TieTaperHeads(stacks,region);
         if(map.Layout==TerrainLayout.Backwoods)FitTrailEntrance();
         if(seaBelowField)SeatForestReturns();
         if(flexible.Count!=0)GradeFields(flexible,region,stacks,stairs);
         BuildApproaches(region);
-        conflicts=FitContacts(map,owners);
         JoinOpenShelves(region,stacks);
+        conflicts=FitContacts(map,owners);
         // A side flush with the initial field can be exposed by a
         // connecting shelf. Re-seat its two rails on the final vertices.
         foreach(var (i,tile,source) in buried)
         {
+            if(tile.Boundary is {Turn:true})continue;
             int dx=tile.Kind==ReliefKind.EastHigh?1:-1;
             if(!approaches.TryGetValue(i+dx,out var upper) || upper.Length!=256 ||
                 grades.ContainsKey(i-dx))continue;
@@ -332,6 +351,8 @@ internal sealed partial class SpriteLandscape
             grid[i]=part with {Transition=part.Asset.InsideCorner(edge.East),
                 Return=new CliffBoundary(West:edge.East,North:CliffBoundary.Left)};
         }
+        foreach(var (i,tile,source) in buried)
+            if(tile.Boundary is {Turn:true} edge && CloseRaisedTurn(i,tile,edge))owners[i]=source;
         AssembleLayers(map,owners);
         uses=InventoryCounts(map,region,owners);
     }
@@ -355,7 +376,7 @@ internal sealed partial class SpriteLandscape
             if(start==0 || end==Height || end-start<3)continue;
             int field=region[(start-1)*Width+x];
             var head=At(x,start);
-            if(field<0 || field!=region[end*Width+x] || head.Asset!.Row>0 ||
+            if(field<0 || field!=region[end*Width+x] && !grades.ContainsKey(end*Width+x) || head.Asset!.Row>0 ||
                 head.Asset.Side || !At(x,end-1).Asset!.Toe || Grade(x,start-1,out _) ||
                 head.Z!=At(x,start-1).Z)continue;
             if(!fields.TryGetValue(field,out var pins))fields.Add(field,pins=new());

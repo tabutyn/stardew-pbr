@@ -1634,7 +1634,7 @@ internal sealed partial class Capture
         // fall. Only unmatched animation layouts need the baked paint.
         if(r==new Vector2(16,0) && s==new Vector2(0,16) &&
             MathF.Abs(q.Span.X-16)<.01f && MathF.Abs(q.Span.Y-16)<.01f && tex.Art is { } flow &&
-            TownFlowPaint(tex.Name,(int)cellTile.X,(int)cellTile.Y,(int)xy.X,(int)xy.Y))
+            FlowPaint(tex.Name,(int)cellTile.X,(int)cellTile.Y,(int)xy.X,(int)xy.Y))
         {
             if(world.Fall!=null)return;
             int u0=(int)xy.X-(int)lo.X,v0=(int)xy.Y-(int)lo.Y;

@@ -17,6 +17,34 @@ internal static class WestGorgeSlope
 
 internal sealed partial class Terrain
 {
+    void FitBridgeApproach(MapWindow area)
+    {
+        for(int j=0;j<tiles.Length;j++)
+        {
+            if(!tiles[j].PairedApproach)continue;
+            int left=j%columns*16,top=j/columns*16;
+            var edge=tiles[j].WestGorgeLanding?null:Landscape?.At((left+area.X)/16,(top+area.Y)/16).Asset;
+            for(int y=top;y<Math.Min(h,top+16);y++)
+            for(int x=left;x<Math.Min(w,left+16);x++)
+            {
+                int i=y*w+x;
+                if(IsRamp(i) || Bank(i) || CoastAt(x,y)!=null)continue;
+                if(edge is {Side:true} or {Kind:ReliefKind.Cap})
+                {
+                    // Use the same rigid return on the upper socket of
+                    // the deck, including the turn at the end of a face.
+                    var c=edge.Cell(x-left,y-top);
+                    int offset=WalkLevels.Rise-SpriteTile.Rise;
+                    SetHilltopCell(x,y,new(c.A+offset,c.B+offset,c.C+offset,c.D+offset),true);
+                    continue;
+                }
+                int col=x+area.X,row=y+area.Y;
+                float Z(int u,int v)=>QuarryLanding.Approach(col+u,row+v);
+                SetHilltopCell(x,y,new(Z(0,0),Z(1,0),Z(1,1),Z(0,1)),false);
+            }
+        }
+    }
+
     readonly Dictionary<int,bool> westGorgeSurfaces=new();
     internal bool WestGorgeSurface(int i)=>westGorgeSurfaces.ContainsKey(i);
     internal bool WestGorgeFace(int i)=>westGorgeSurfaces.GetValueOrDefault(i);

@@ -9,7 +9,7 @@ internal readonly record struct GorgeSpan(int Left,int Top,int Width,bool West)
     internal int Bottom=>Top+Height;
     internal int Bank=>West?Left-8:Right+8;
     internal int LaneCenter=>Top+48;
-    internal int NativeLanding=>West?0:WalkLevels.Rise;
+    internal int NativeLanding=>WalkLevels.Rise;
     internal Design Model=>West?Design.MapGorgeWest:Design.MapGorgeEast;
 
     internal GorgeSpan Local(MapWindow area)=>this with {Left=Left-area.X,Top=Top-area.Y};
@@ -20,6 +20,21 @@ internal readonly record struct GorgeSpan(int Left,int Top,int Width,bool West)
 
 internal static class GorgeBridge
 {
+    // Level where the two facing spans would meet. Blend the landward
+    // approach into the low road, keeping a full-height bank around the
+    // abutment and continuing the plateau around its southern return.
+    internal static float Approach(int x,int y,int rim,int abutment,int turn)
+    {
+        static float Ease(float t){t=Math.Clamp(t,0,1);return t*t*(3-2*t);}
+        float across=Ease((x-rim)/(float)Math.Max(16,abutment-rim-48));
+        // Let the approach narrow on the upstream side. The low
+        // shoreline stays open while the outer cliff retains its height.
+        float upstream=Ease((turn-64-y)/96f);
+        float bank=Ease((x-abutment+32)/32f);
+        across+=(bank-across)*upstream;
+        float south=Ease((y-turn)/64f);
+        return WalkLevels.Rise*(across+(1-across)*south);
+    }
     internal const int Bed=-8;
     internal const int BedLeft=91*16,BedRight=104*16,BedTop=24*16,BedBottom=30*16;
     internal const int BedPaintX=93*16,BedPaintY=29*16;

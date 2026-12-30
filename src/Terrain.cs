@@ -8,7 +8,7 @@ internal readonly record struct TileInfo(bool Water, bool Deck=false, int? Surfa
     int? WaterZ=null, Kind? Material=null, int CliffFoot=0, int Stair=0, bool Walkable=false, int Side=0, byte TaperFoot=0, byte GrassRim=0, byte ArchFoot=0,
     bool CliffOpening=false, int DesertToe=0, bool DesertGrade=false, bool DesertRim=false, bool DesertNorth=false, bool HiddenStairCheek=false, bool EastApron=false,
     bool DesertSouth=false, bool DesertMesa=false, bool TreehouseTread=false, bool OrbitBackdrop=false, bool TreehouseLong=false, bool TreehouseWall=false,bool GorgeBed=false,bool QuarryLanding=false,bool WestGorgeLanding=false,bool IslandWestLanding=false,bool MineCeiling=false,bool BeachPier=false,bool SewerChannel=false,bool QuarryShoulder=false,bool ForestFarmRim=false,bool QuarryUpperToe=false,bool QuarryEastSide=false,byte TunnelSide=0,bool IslandOutlet=false,byte BackwoodsBand=0,byte RailBluffBand=0,bool IslandTrailReturn=false,bool IslandSandCrossing=false,bool IslandCavern=false,bool IslandCavernShrub=false,bool IslandShore=false,bool IslandEastShelf=false,bool IslandEastReturn=false,bool HilltopShoulder=false,int NorthBank=0,bool Molten=false,
-    short? NativeWalk=null, WalkLevels.Grade? NativeGrade=null, GroundRelief.Finish GroundFinish=default,CliffProfile? Cliff=null,bool StairCrown=false,bool DrainLip=false,bool GroveTerrace=false,bool GroveSand=false,bool HilltopCreek=false,bool GorgeSpur=false,bool TownTerrace=false,bool TownStoneStairs=false,bool NativeFlat=false,bool WildernessRim=false,bool MeadowCliff=false,WalkLevels.NativeStair? NativeStair=null,bool BeachEastReturn=false,byte RiverlandRim=0,bool WildernessPerimeter=false,bool IslandOutletShell=false,bool FourCornersCenter=false,bool FourCornersPond=false,bool BusStopBluff=false,bool MeadowCreek=false,bool FourCornersWest=false,bool IslandSoutheastCliff=false,bool CalderaLava=false,bool GroveEastShelf=false,bool MeadowBridge=false,bool MeadowBridgeLanding=false,bool TownStoneDeck=false,bool SiteSurface=false);
+    short? NativeWalk=null, WalkLevels.Grade? NativeGrade=null, GroundRelief.Finish GroundFinish=default,CliffProfile? Cliff=null,bool StairCrown=false,bool DrainLip=false,bool GroveTerrace=false,bool GroveSand=false,bool HilltopCreek=false,bool GorgeSpur=false,bool TownTerrace=false,bool TownStoneStairs=false,bool NativeFlat=false,bool WildernessRim=false,bool MeadowCliff=false,WalkLevels.NativeStair? NativeStair=null,bool BeachEastReturn=false,byte RiverlandRim=0,bool WildernessPerimeter=false,bool IslandOutletShell=false,bool FourCornersCenter=false,bool FourCornersPond=false,bool BusStopBluff=false,bool MeadowCreek=false,bool FourCornersWest=false,bool IslandSoutheastCliff=false,bool CalderaLava=false,bool GroveEastShelf=false,bool MeadowBridge=false,bool MeadowBridgeLanding=false,bool TownStoneDeck=false,bool SiteSurface=false,bool PairedApproach=false);
 
 // All coordinates are local source pixels. Top and Bottom are screen
 // boundaries. The two cheek walls may terminate at different world Y.
@@ -72,6 +72,15 @@ internal sealed partial class Terrain
 
     internal static bool BridgeLanding(int back,int west,int east)=>
         back is 488 or 585 or 587 or 589 && east==779 || back is 178 or 227 or 587 or 589 && west==782;
+
+    // An end board can meet ordinary path dirt, in either orientation.
+    // A parallel bank or an isolated board is not an entrance.
+    internal static bool PathLanding(int back,int x,int y,Func<int,int,int> wall)=>
+        back is 558 or 630 or 680 or 681 or 685 &&
+        (wall(x+1,y)==779 && wall(x+2,y) is 780 or 781 ||
+         wall(x-1,y)==782 && wall(x-2,y) is 780 or 781 ||
+         wall(x,y+1)==809 && wall(x,y+2) is 859 or 860 ||
+         wall(x,y-1) is 884 or 885 && wall(x,y-2) is 859 or 860);
 
     internal static bool BridgeTile(int id)=>id is >=779 and <=782 or 809 or 859 or 860 or 884 or 885 or 910;
     // Sparse screen-space coverage, independent of the river floor. The
@@ -506,7 +515,8 @@ internal sealed partial class Terrain
             {
                 var t=Tile(x,y);
                 if(t.QuarryLanding)return terraceRise;
-                if(t.WestGorgeLanding || t.QuarryUpperToe || t.BackwoodsBand==BackwoodsTrail.Foot)return 0;
+                if(t.WestGorgeLanding)return t.SurfaceZ??0;
+                if(t.QuarryUpperToe || t.BackwoodsBand==BackwoodsTrail.Foot)return 0;
                 if(t.BackwoodsBand==BackwoodsTrail.Landing)return terraceRise;
             }
             if(Tile(x,y).RailBluffBand==RailBluff.Ledge)return terraceRise;
@@ -922,6 +932,8 @@ internal sealed partial class Terrain
 
     void FinishFloor(Frame f)
     {
+        FitBridgeApproach(f.Area);
+        if(f.World.Fall is {Compact:true} stream)FitStreamFall(stream);
         int n=w*h;
         BuildFloor(f,0,w);
         // Distance to the bank, ignoring the bridge surface.

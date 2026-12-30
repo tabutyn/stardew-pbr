@@ -188,7 +188,15 @@ internal sealed partial class SpriteLandscape
         var tile=turn.Asset!;
         if(grades.ContainsKey(other) || surfaces[other]?.Kind!=ReliefKind.Floor)return null;
         var port=east?tile.Contacts!.East:tile.Contacts!.West;
-        var target=(grid[other].Z-turn.Z) switch
+        // A turning rock can meet the first row of a raised field
+        // before meeting the next front. Its socket is the final shared
+        // edge of the field, not the original flood-fill level.
+        var target=tile.Row<=0 && approaches.TryGetValue(other,out var apron) && apron.Length==256
+            ?new SpriteTile.Port(v=>{
+                var c=apron[Math.Min(v,15)*16+(east?0:15)];
+                return (east?v==16?c.D:c.A:v==16?c.C:c.B)-turn.Mount;
+            })
+            :(grid[other].Z-turn.Z) switch
         {
             0 when tile.Toe=>field,
             int z when z==SpriteTile.Rise && tile.Row<=0=>plateau,
@@ -221,7 +229,7 @@ internal sealed partial class SpriteLandscape
                     var q=b.Cell(u,0);
                     var before=a.Asset.Cell(u,15);
                     var after=b.Asset.Cell(u,0);
-                    int dz=a.Z-b.Z;
+                    float dz=a.Mount-b.Mount;
                     valid=Math.Abs(p.D-q.A+dz)<=Math.Abs(before.D-after.A+dz) &&
                           Math.Abs(p.C-q.B+dz)<=Math.Abs(before.C-after.B+dz);
                 }
@@ -244,7 +252,7 @@ internal sealed partial class SpriteLandscape
             if((covered&(1<<v))!=0)continue;
             var p=a.Cell(15,v);
             var q=b.Cell(0,v);
-            gap=Math.Max(gap,Math.Max(Math.Abs(p.B+a.Z-q.A-b.Z),Math.Abs(p.C+a.Z-q.D-b.Z)));
+            gap=Math.Max(gap,Math.Max(Math.Abs(p.B+a.Mount-q.A-b.Mount),Math.Abs(p.C+a.Mount-q.D-b.Mount)));
         }
         return gap;
     }
@@ -256,7 +264,7 @@ internal sealed partial class SpriteLandscape
             if((covered&(1<<u))!=0)continue;
             var p=a.Cell(u,15);
             var q=b.Cell(u,0);
-            gap=Math.Max(gap,Math.Max(Math.Abs(p.D+a.Z-q.A-b.Z),Math.Abs(p.C+a.Z-q.B-b.Z)));
+            gap=Math.Max(gap,Math.Max(Math.Abs(p.D+a.Mount-q.A-b.Mount),Math.Abs(p.C+a.Mount-q.B-b.Mount)));
         }
         return gap;
     }

@@ -33,6 +33,17 @@ internal static class ProfileChecks
             mesh.Faces.Any(f=>f.Normal.Y<-.25f) && mesh.Faces.Any(f=>f.Normal.X>.65f) &&
             Enumerable.Range(0,mesh.Depth).Count(y=>mesh.Column(20,y)>0)>12,
             "boulders sit at their painted foot and cast shadows from a deep volume");
+        var blockage=new SpriteProfiles(39,48);
+        var block=blockage.Shape(0,0,0,39,48,Boulder.Glittering)!;
+        for(int y=0;y<48;y++)
+        for(int x=0;x<39;x++)block.Set(x,y,112);
+        var inlet=Proxy.Build(new[]{new Sprite(Kind.Rock,0,0,39,48)});
+        blockage.Fit(inlet,false);
+        var plug=inlet[0].Mesh!;
+        check(plug.Hit(19,11,out float crown,out _) && crown+Terrain.DefaultWater>=33 &&
+            plug.Hit(19,47,out float bed,out _) && bed<=1 &&
+            plug.ForwardDepth==-Terrain.DefaultWater,
+            "a blocked stream seats its boulder on the submerged bed and into the arch above it");
     }
 
     static void MountainPortal(Action<bool,string> check)

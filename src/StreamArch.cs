@@ -39,20 +39,25 @@ internal sealed partial class Survey
 {
     void DrawStreamArchRoof(Terrain land,MapWindow area,int left,int right,Func<int,(int Row,float Height)> read)
     {
-        int first=Math.Max(left,area.X),last=Math.Min(right-1,area.X+w);
+        int first=Math.Max(left,area.X),last=Math.Min(right,area.X+w);
+        var recess=new Vector3(0,-StreamArch.Depth,0);
+        Vector3? previous=null;
         for(int col=first;col<last;col++)
         {
-            var (westRow,a)=read(col);
-            var (eastRow,b)=read(col+1);
-            if(a<12 || b<12 || westRow<area.Y || eastRow<area.Y ||
-                westRow>=area.Y+h || eastRow>=area.Y+h)continue;
-            int x=col-area.X;
-            if(land.Edited((westRow-area.Y)*w+x))continue;
-            var west=new Vector3(x,westRow+a-area.Y,a);
-            var east=new Vector3(x+1,eastRow+b-area.Y,b);
-            var recess=new Vector3(0,-StreamArch.Depth,0);
-            var normal=Vector3.Normalize(new Vector3(b-a,0,-1));
+            var (opening,height)=read(col);
+            int x=col-area.X,y=opening-area.Y-1,i=y*w+x;
+            if(height<=0 || (uint)y>=h || land.Edited(i)){previous=null;continue;}
+            // Follow both bottom vertices of the last stone in this
+            // column. Joining the centres of adjacent columns leaves
+            // daylight at every step in the silhouette.
+            var west=land.GroundEdge(i,x,y,-.5f).Bottom;
+            var east=land.GroundEdge(i,x+1,y,.5f).Bottom;
+            if(previous is { } p && Math.Abs(p.Z-west.Z)>.0001f)
+                Quad(p,west,west+recess,p+recess,p.Z<west.Z?Vector3.UnitX:-Vector3.UnitX,
+                    unpainted:true,rockSide:true);
+            var normal=Vector3.Normalize(new Vector3(east.Z-west.Z,0,-1));
             Quad(west,east,east+recess,west+recess,normal,unpainted:true,rockSide:true);
+            previous=east;
         }
     }
 }

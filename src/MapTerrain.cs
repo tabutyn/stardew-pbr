@@ -351,10 +351,11 @@ internal static class MapTerrain
             }
             // The path continues to the first and last boards. The Back
             // tile is marked wet even where its surface is entirely dirt.
-            bool abutment=(forest || hilltop || townTerrace) && m==null && top==null && floor!=null &&
+            bool abutment=m==null && top==null && floor!=null &&
                 Property("StardewPBR.Height")==null && Property("StardewPBR.WaterZ")==null &&
                 Property("StardewPBR.Deck")==null &&
-                Terrain.BridgeLanding(Stone(floor),FirstStone(x-1,y),FirstStone(x+1,y));
+                ((forest || hilltop || townTerrace) && Terrain.BridgeLanding(Stone(floor),FirstStone(x-1,y),FirstStone(x+1,y)) ||
+                Terrain.PathLanding(Stone(floor),x,y,FirstStone) && location.isTilePassable(new Microsoft.Xna.Framework.Vector2(x,y)));
             bool beachPier=beach && material==null && BeachPierArt.Board(BeachBack(x,y));
             bool sewerChannel=sewer && material==null && SewerArt.Channel(SewerTile(back,x,y));
             bool coveredRanchFoot=ranchRoof && x==RanchArt.CliffFootX && y==RanchArt.CliffFootY && m==null &&
@@ -521,6 +522,27 @@ internal static class MapTerrain
                 westGorge.Contains((x,y));
             if(gorgeBed)surfaceZ=0;
             if(quarryLanding)surfaceZ=WalkLevels.Rise;
+            // The measured path can run clear across the map. Only pin
+            // the actual abutment. The approach meets the low path at
+            // the opposite rim and stops at the first solid rock course.
+            bool approach=false;
+            if(dry && !gorgeBed && quarry?.Count>0 && westGorge!=null && x>=QuarryLanding.WestRim)
+            {
+                int rock=Stone(top);
+                // Trees and a grass return can hide a piece of the
+                // landing. Do not cut a hole in the field below them.
+                bool fringe=rock is 102 or 125 or 136 or 419 &&
+                    (westGorge.Contains((x,y+1)) || westGorge.Contains((x-1,y+1)));
+                approach=westLanding || fringe;
+                if(approach && QuarryLanding.Approach(x*16,y*16)==WalkLevels.Rise)surfaceZ=WalkLevels.Rise;
+                if(!approach && rock>=0 && SpriteProfiles.RockTile(rock))
+                {
+                    var stone=SpriteTile.Get(new("outdoorsTileSheet",rock));
+                    int inside=stone.Side?stone.ShelfDirection:rock switch {441=>1,444=>-1,_=>0};
+                    approach=inside!=0 && westGorge.Contains((x+inside,y)) &&
+                        QuarryLanding.Approach((x+inside)*16,y*16)==WalkLevels.Rise;
+                }
+            }
             int? waterZ=Height("StardewPBR.WaterZ");
             if(beachFarm && water && waterZ==null && floor!=null &&
                 ShoreCatalog.Family(floor.TileSheet.ImageSource)=="island_tilesheet_1")waterZ=TidalArt.BeachWater;
@@ -632,8 +654,9 @@ internal static class MapTerrain
                 // These multi-layer assemblies have their own surveyed
                 // surfaces. Reserve their footprint before projecting the
                 // shared outdoor fields, including off-camera continuations.
-                SiteSurface:AuthoredSurface(floor) || AuthoredSurface(top) ||
-                    mineWall && x*16>=MountainMineCliff.Left && x*16<MountainMineCliff.Right && y*16<MountainMineCliff.Bottom ||
+                PairedApproach:approach,SiteSurface:AuthoredSurface(floor) || AuthoredSurface(top) ||
+                    mineWall && x*16>=MountainMineCliff.Left && x*16<MountainMineCliff.Right && y*16<MountainMineCliff.Bottom &&
+                        !SpriteProfiles.RockTile(Stone(top)) ||
                     (quarryRim || westGorge!=null) && x>=QuarryLanding.WestRim,
                 GroundFinish:floor==null?default:GroundRelief.Classify(floor.TileSheet.ImageSource,floor.TileIndex,
                     floor.TileIndexProperties.TryGetValue("Type",out var type)?type.ToString():null));

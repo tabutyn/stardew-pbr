@@ -584,6 +584,18 @@ internal sealed class SpriteProfiles
             // Shifting Z and Y by the same amount retains the painted view.
             float z=Min(-row+(tree?crownLimit:0),center+thickness*toneFactor);
             float rearZ=Max(0,center-thickness);
+            if(boulder==Boulder.Glittering)
+            {
+                // A stream blockage sits on the submerged bed but its
+                // crown wedges into the arch. Retain the rounded front
+                // and carry the solid rear behind the opening. Moving
+                // along the art ray preserves every painted contact.
+                float rise=-row;
+                float join=Math.Clamp(rise/StreamArch.Depth,0,1);
+                float shoulder=BoulderRelief.At(boulder,x+offsetX,y+offsetY);
+                z=rise+join*(-Terrain.DefaultWater-4+Math.Min(4,shoulder*.36f));
+                rearZ=Min(rearZ,Max(0,z-StreamArch.Depth));
+            }
             if(cropForm==CropForm.Cactus)
                 (z,rearZ)=cactus.Section(x,y,h,radius);
             if(accent is GroundAccent.Bush or GroundAccent.Flower)
@@ -667,6 +679,7 @@ internal sealed class SpriteProfiles
         return tree && !twig
             ? new Structure(faces.ToArray(),w,h,Math.Min(h,Math.Max(crownLimit,rootBand)),true,crownLimit,separateShadowParts:shape==Kind.Canopy)
             : new Structure(faces.ToArray(),w,h,h,brush || crop || trellis || grass,
+                forwardDepth:boulder==Boulder.Glittering?-Terrain.DefaultWater:0,
                 separateShadowParts:cropForm==CropForm.Cactus){NativeContacts=cropForm==CropForm.Cactus};
     }
 

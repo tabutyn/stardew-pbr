@@ -3,7 +3,7 @@ using static System.MathF;
 
 namespace StardewPBR;
 
-// The Town weir paints two animated layers over a continuous rock course.
+// Each cascade paints its animated layers over a continuous rock course.
 // Keep those texels on a separate folded surface. Y-Z stays equal to the
 // native sprite row along the feeder, over the lip and into the spray.
 internal sealed class RiverFall
@@ -11,37 +11,47 @@ internal sealed class RiverFall
     internal const int Left=TownRiverCliff.FallLeft-16,Width=96,Height=112;
     internal const int FrameCount=17,Interval=100;
     const int Upper=TownRiverCliff.UpperWater,Lower=Terrain.DefaultWater;
-    const int Lip=TownRiverCliff.FallLip,Toe=72,DropY=Toe+8,Contact=DropY-Lower;
     internal const int Pool=80;
-    internal readonly int X,Y;
+    internal readonly int X,Y,Span,Rows,Lip,Contact;
+    readonly int bend,interval;
+    int DropY=>Contact+Lower;
+    internal readonly record struct Course(int Width,int Height,int Lip,int Bend,int Contact,int Frames,int Interval);
+    internal static readonly Course Weir=new(Width,Height,TownRiverCliff.FallLip,38,Pool-Lower,FrameCount,Interval);
+    internal static readonly Course Stream=new(64,80,12,20,70,8,100);
+    internal bool Compact=>Span==Stream.Width && Rows==Stream.Height;
     readonly uint[][] frames;
-    readonly bool[] covered=new bool[Width*Height];
+    readonly bool[] covered;
     internal readonly record struct Panel(Vector3 A,Vector3 B,Vector3 C,Vector3 Normal,int Start,int End);
     internal readonly Panel[] Panels;
 
-    internal RiverFall(MapWindow area,uint[][] frames)
+    internal RiverFall(MapWindow area,uint[][] frames):this(area,frames,Left,0,Weir){}
+
+    internal RiverFall(MapWindow area,uint[][] frames,int left,int top,Course course)
     {
-        X=Left-area.X;Y=-area.Y;
+        X=left-area.X;Y=top-area.Y;
+        Span=course.Width;Rows=course.Height;Lip=course.Lip;bend=course.Bend;
+        Contact=course.Contact;interval=course.Interval;
+        covered=new bool[Span*Rows];
         this.frames=frames;
         foreach(var frame in frames)
             for(int i=0;i<covered.Length;i++)covered[i]|=frame[i]>>24!=0;
-        Panels=new[]{Strip(0,Lip),Strip(Lip,38),Strip(38,Contact),Strip(Contact,Height)};
+        Panels=new[]{Strip(0,Lip),Strip(Lip,bend),Strip(bend,Contact),Strip(Contact,Rows)};
         Panel Strip(int start,int end)
         {
             var a=Point(0,start);
-            var b=Point(Width,start);
+            var b=Point(Span,start);
             var c=Point(0,end);
             return new(a,b,c,Vector3.Normalize(Vector3.Cross(b-a,c-a)),start,end);
         }
     }
 
-    internal bool Covers(int x,int y)=>(uint)(x-X)<Width && (uint)(y-Y)<Height && covered[(y-Y)*Width+x-X];
-    internal int Phase(double seconds)=>(int)(Math.Max(0,seconds)*1000/Interval)%frames.Length;
-    internal uint Pixel(int u,int row,int phase)=>frames[phase][row*Width+u];
+    internal bool Covers(int x,int y)=>(uint)(x-X)<Span && (uint)(y-Y)<Rows && covered[(y-Y)*Span+x-X];
+    internal int Phase(double seconds)=>(int)(Math.Max(0,seconds)*1000/interval)%frames.Length;
+    internal uint Pixel(int u,int row,int phase)=>frames[phase][row*Span+u];
 
     internal Vector3 Point(float u,float row)
     {
-        float z=row<=Lip?Upper:row<38?Upper+(DropY-38-Upper)*(row-Lip)/(38-Lip):Max(Lower,DropY-row);
+        float z=row<=Lip?Upper:row<bend?Upper+(DropY-bend-Upper)*(row-Lip)/(bend-Lip):Max(Lower,DropY-row);
         return new(X+u,Y+row+z,z);
     }
 
@@ -49,9 +59,9 @@ internal sealed class RiverFall
     {
         ink=0;point=normal=default;
         int row=y-Y,u=x-X;
-        if((uint)u>=Width || (uint)row>=Height || (ink=Pixel(u,row,phase))>>24==0)return false;
+        if((uint)u>=Span || (uint)row>=Rows || (ink=Pixel(u,row,phase))>>24==0)return false;
         point=Point(u+.5f,row+.5f);
-        normal=Panels[row<Lip?0:row<38?1:row<Contact?2:3].Normal;
+        normal=Panels[row<Lip?0:row<bend?1:row<Contact?2:3].Normal;
         return true;
     }
 
@@ -59,9 +69,70 @@ internal sealed class RiverFall
     // The emitter never becomes the previous point in a cursor stroke.
     internal bool Impact(Scene scene,out Vector3 west,out Vector3 east)
     {
-        int y=Y+Contact+3,l=Math.Max(1,X+21),r=Math.Min(scene.W-2,X+Width-21);
+        int y=Y+Contact+3,l=Math.Max(1,X+21),r=Math.Min(scene.W-2,X+Span-21);
         west=new(l,y+Lower,Lower);east=new(r,y+Lower,Lower);
         return l<r && CursorRipples.Wet(scene,west) && CursorRipples.Wet(scene,east);
+    }
+}
+
+internal sealed partial class Terrain
+{
+    // Lift the feeder and both banks as a single course. Only the middle
+    // columns spill. Leave the water bed below the spray available for
+    // reflections. A cropped capture retains the same map-space profile.
+    void FitStreamFall(RiverFall stream)
+    {
+        int left=stream.X,right=left+stream.Span,top=stream.Y;
+        const int shoulder=32;
+        int first=Math.Max(0,left-shoulder),last=Math.Min(w,right+shoulder);
+        int foot=top+stream.Contact;
+        bool copied=false;
+        for(int y=Math.Max(0,top-48);y<Math.Min(h,foot);y++)
+        for(int x=first;x<last;x++)
+        {
+            int i=y*w+x,j=y/16*columns+x/16;
+            var t=tiles[j];
+            if(t.Deck || t.SurfaceZ.HasValue || t.WaterZ.HasValue || t.Material.HasValue || IsRamp(i))continue;
+            if(y<top+16 && t.Water)
+            {
+                shoreLevels??=new short[tiles.Length];
+                shoreLevels[j]=(short)SpriteTile.Rise;
+                elevation[i]+=(short)SpriteTile.Rise;
+                continue;
+            }
+            bool flow=x>=left+16 && x<right-16 && y>=top+16;
+            if(!flow && (t.Water || Bank(i) || CoastAt(x,y)!=null))continue;
+            if(flow)
+            {
+                if(coast?[j]!=null)
+                {
+                    if(!copied){coast=(ShoreTile?[])coast.Clone();copied=true;}
+                    coast[j]=null;
+                }
+                banks.Remove(i);
+                distance[i]=0;
+            }
+            if(flow)
+            {
+                float a=stream.Point(0,y-top).Z,b=stream.Point(0,y+1-top).Z;
+                SetHilltopCell(x,y,new(a,a,b,b),true);
+                continue;
+            }
+            // At the outer shoulders join the existing mesh at each
+            // vertex. A rectangular replacement would cut a new cliff
+            // along both sides of the water.
+            var west=GroundEdge(i,x,y,-.5f);
+            var east=GroundEdge(i,x+1,y,.5f);
+            float Z(Vector3 p,int row)
+            {
+                float q=Math.Clamp(Math.Max(left-p.X,p.X-right)/shoulder,0,1);
+                float bank=Math.Clamp(foot-row,0,SpriteTile.Rise);
+                return bank+(p.Z-bank)*(q*q*(3-2*q));
+            }
+            SetHilltopCell(x,y,new(Z(west.Top,y),Z(east.Top,y),
+                Z(east.Bottom,y+1),Z(west.Bottom,y+1)),true);
+        }
+        WaterPixels.RemoveAll(i=>i%w>=left+16 && i%w<right-16 && i/w>=top+16 && i/w<foot && distance[i]==0);
     }
 }
 
@@ -95,7 +166,7 @@ internal sealed partial class Survey
                 float u=(dx*c.Y-dy*c.X)/det,v=(dy*b.X-dx*b.Y)/det;
                 if(u<0 || u>=1 || v<0 || v>=1)continue;
                 int row=panel.Start+(int)(v*(panel.End-panel.Start));
-                uint ink=fall.Pixel((int)(u*RiverFall.Width),row,phase);
+                uint ink=fall.Pixel((int)(u*fall.Span),row,phase);
                 if(ink>>24==0)continue;
                 float z=a.Z+u*b.Z+v*c.Z;
                 int i=y*rw+x;

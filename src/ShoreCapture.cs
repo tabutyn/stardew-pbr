@@ -235,7 +235,7 @@ internal sealed partial class Capture
             bool belowCliff=inside && profiles.WetCliffs.Any(cliff=>cliff.Contains(tx*16,ty*16));
             // Town's shadow overlay is not bank paint. A plain river
             // floor beside a bridge stays submerged even in winter.
-            bool spillway=world.Fall!=null && x is >=93 and <=96 && y is 0 or 1 or 5;
+            bool spillway=world.Fall is {Compact:false} && x is >=93 and <=96 && y is 0 or 1 or 5;
             bool openRiver=spillway || terrainSprites.Layout==TerrainLayout.Town && edges==0 &&
                 back is {TileSheet:{SheetWidth:25} riverSheet,TileIndex:>=1227 and <=1324} &&
                 ShoreCatalog.Family(riverSheet.ImageSource).Equals("outdoorsTileSheet",StringComparison.OrdinalIgnoreCase) &&

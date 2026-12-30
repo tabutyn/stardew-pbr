@@ -58,6 +58,15 @@ internal static class GeometryTests
             land.Support(120,48)==GorgeBridge.Bed && land.Height(48*w+180)==GorgeBridge.Bed &&
             land.GorgeFoundation(16,96)==-8 && land.GorgeFoundation(144,96)==52,
             "broken decks use their own landings while the opening and lower rock keep their own heights");
+        var paired=(TileInfo[])tiles.Clone();
+        paired[2*w/16]=paired[3*w/16]=new(false,SurfaceZ:60,WestGorgeLanding:true,PairedApproach:true);
+        var linked=new Scene(new Frame(w,h,new byte[w*h*3],new int[w*h],
+            new[]{new Sprite(Kind.Ground,0,0,w,h)},Array.Empty<Vector2>(),Tiles:paired,Area:area)
+            {World=new WorldGeometry{GorgeSpans=spans}}).Terrain!;
+        check(linked.Support(80,48)==60 && linked.Support(180,48)==60 &&
+            linked.GorgeFoundation(16,96)==52 && linked.GorgeFoundation(144,96)==52 &&
+            linked.Support(120,48)==GorgeBridge.Bed &&
+            spans.All(s=>s.NativeLanding==60),"the measured pair keeps the two suspended spans level across an open gorge");
         check(Enumerable.Range(0,h-1).All(y=>land.Height((y+1)*w+120)-land.Height(y*w+120)>-1) &&
             land.Height(120)>-.1f && land.Height(96*w+120)==0,
             "the gorge bed rises to the adjoining rock without folding its projected rows");

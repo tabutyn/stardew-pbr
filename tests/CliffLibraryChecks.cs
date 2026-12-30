@@ -797,6 +797,21 @@ internal static class CliffLibraryChecks
         var frames=Enumerable.Range(0,RiverFall.FrameCount).Select(_=>new uint[w*RiverFall.Height]).ToArray();
         for(int k=0;k<frames.Length;k++)frames[k][row*w+x]=0xff704010u+(uint)k;
         var fall=new RiverFall(area,frames);
+        var course=RiverFall.Stream;
+        var streamFrames=Enumerable.Range(0,course.Frames)
+            .Select(k=>Enumerable.Repeat(0xff004000u+(uint)k,course.Width*course.Height).ToArray()).ToArray();
+        var stream=new RiverFall(new(16,16,96,112),streamFrames,32,48,course);
+        check(stream.Phase(.8)==0 && stream.Covers(79,111) && !stream.Covers(80,111) &&
+            stream.Sample(79,111,7,out var spray,out var contact,out _) && spray==0xff004007u &&
+            contact.Z==Terrain.DefaultWater && stream.Point(32,0).Z==SpriteTile.Rise+Terrain.DefaultWater &&
+            Enumerable.Range(0,course.Height).All(y=>{
+                var p=stream.Point(32,y);
+                return Math.Abs(p.Y-p.Z-y-32)<.001f && p.Y<=stream.Point(32,y+1).Y;
+            }),"the eight-frame stream has its own crop, spill height and continuous projected curtain");
+        int Boards(int x,int y)=>(x,y) switch {(1,0)=>779,(2,0)=>780,(0,1)=>809,(0,2)=>860,_=>-1};
+        check(Terrain.PathLanding(558,0,0,Boards) && Terrain.PathLanding(630,0,0,(u,v)=>u==0?Boards(u,v):-1) &&
+            !Terrain.PathLanding(630,0,0,(u,v)=>u+v==1?Boards(u,v):-1) && !Terrain.PathLanding(1246,0,0,Boards),
+            "end boards pin dry landings in both orientations and leave water and stray boards alone");
         var world=new WorldGeometry{Fall=fall};
         var tiles=Enumerable.Range(0,w*h/256).Select(i=>new TileInfo(i/(w/16)>=5)).ToArray();
         var owners=Enumerable.Range(0,w*h).Select(i=>i/w>=80?1:0).ToArray();

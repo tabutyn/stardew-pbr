@@ -6,7 +6,8 @@ internal sealed class MountainMineCliff
 {
     internal const int Left=656,Right=1104,Bottom=160;
     internal const int ArchLeft=736,ArchRight=800,ArchTop=32,ArchBottom=96;
-    const int Shelf=WalkLevels.Rise,Stride=Right-Left+1;
+    static readonly int Shelf=SpriteTile.Rise;
+    const int Stride=Right-Left+1;
     readonly float[] heights=new float[Stride*(Bottom+1)];
     readonly CliffReliefField relief;
     readonly StreamArch arch;
@@ -28,11 +29,9 @@ internal sealed class MountainMineCliff
         {
             int col=x-Left;
             float toe=92+.5f*Math.Clamp(x-974,0,96);
-            float west=Unit((x-661)/12f);
-            west*=west*(3-2*west);
             for(int y=Bottom;y>=0;y--)
             {
-                float z=Shelf*Unit((toe-y)/(Shelf+6))*west;
+                float z=Shelf*Unit((toe-y)/(Shelf+6));
                 float detail=relief.Depth(col,y)*Unit(Math.Min(z,Shelf-z)/5);
                 int i=y*Stride+col;
                 float fitted=Math.Clamp(z+detail,0,Shelf);
@@ -99,9 +98,9 @@ internal sealed partial class Terrain
         for(int col=Math.Max(left,MountainMineCliff.ArchLeft);col<Math.Min(right,MountainMineCliff.ArchRight);col++)
         {
             var (opening,ceiling)=cliff.OpeningAt(col);
-            if(ceiling<12)continue;
+            if(ceiling<=0)continue;
             int front=(int)MathF.Floor(opening+ceiling)-area.Y;
-            caveTunnels.Add((col-area.X,front-StreamArch.Depth,front,DefaultWater,ceiling,WalkLevels.Rise));
+            caveTunnels.Add((col-area.X,front-StreamArch.Depth,front,DefaultWater,ceiling,(short)SpriteTile.Rise));
         }
     }
 }

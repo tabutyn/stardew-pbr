@@ -334,6 +334,7 @@
     <Compile Include="../src/ElevationScale.cs" />
     <Compile Include="../src/TerrainOverlay.cs" />
     <Compile Include="../src/TerrainSpriteMap.cs" />
+    <Compile Include="../src/CourseContacts.cs" />
     <Compile Include="../src/SpriteTile.cs" />
     <Compile Include="../src/CliffWall.cs" />
     <Compile Include="../src/FenceGrade.cs" />

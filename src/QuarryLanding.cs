@@ -5,6 +5,9 @@ internal static class QuarryLanding
     internal const int WestRim=82;
     const int West=88, East=106, EntranceRow=26;
 
+    internal static float Approach(int x,int y)=>
+        GorgeBridge.Approach(x,y,WestRim*16,(West+1)*16,(EntranceRow+2)*16);
+
     internal static bool NativeRim(Func<int,int,int> wall)=>
         (wall(100,23),wall(101,23),wall(102,23),wall(103,23),wall(104,23))==(541,542,543,365,366) &&
         (wall(106,17),wall(106,18),wall(106,19))==(491,516,541) &&

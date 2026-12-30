@@ -16,7 +16,8 @@ internal static class DeveloperChecks
         check(ReferenceEquals(byTopic,byPlace) &&
             landmarks.Where(s=>s.Title=="South pond" && s.Place=="Farm").Select(s=>s.Id).Distinct().Count()==1,
             "place and topic indexes share one waterfall and one Farm pond address");
-        check(landmarks.Where(d=>d.Camera!=null).Select(d=>d.Camera).Distinct().Count()==22 &&
+        check(landmarks.Where(d=>d.Camera!=null).Select(d=>d.Camera).Distinct().Count()==23 &&
+            landmarks.Single(d=>d.Camera=="mountain-north-orbit") is { Place:"Mountain",Map:{ X:10,Y:5 } } &&
             landmarks.Single(d=>d.Camera=="mountain-robin-orbit") is { Place:"Mountain",Map:{ X:12,Y:10 } },
             "the former startup views and Robin’s house are selectable destinations");
         check(Enum.GetValues<Inspection>().All(v=>InspectionViews.Current(v.Surface(),v.Light())==v),

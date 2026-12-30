@@ -326,6 +326,7 @@ internal sealed partial class ReviewYard
         }
         Point? focus=view switch {
             "mountain-robin-orbit"=>new(14*16,16*16),
+            "mountain-north-orbit"=>new(10*16,2*16),
             "farm-path-orbit"=>new(41*16,6*16),"town-stairs-orbit"=>new(20*16+8,45*16+8),
             "town-landing-orbit"=>new(24*16+13,40*16+CliffBoundary.Lip),"town-approach-orbit"=>new(323,656),
             "town-west-orbit"=>new(18*16+8,46*16+8),"town-east-orbit"=>new(2023,1294),
@@ -334,7 +335,8 @@ internal sealed partial class ReviewYard
             focus=new(run.X+run.Width/2,run.Top);
         Orbit? angle=site.Stair!=null?new(35,43):view switch {
             "mountain-robin-orbit"=>new Orbit(32,46),
+            "mountain-north-orbit"=>new Orbit(12,46),
             "town-approach-orbit"=>new Orbit(165,68),"town-landing-orbit"=>new Orbit(140,36),_=>null};
-        return live.OpenLaunchOrbit(focus,angle,site.Stair!=null?1.65f:view=="town-landing-orbit"?3.5f:1.5f);
+        return live.OpenLaunchOrbit(focus,angle,site.Stair!=null?1.65f:view=="town-landing-orbit"?3.5f:view=="mountain-north-orbit"?2.25f:1.5f);
     }
 }

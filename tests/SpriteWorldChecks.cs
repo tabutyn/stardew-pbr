@@ -1365,6 +1365,23 @@ internal static class SpriteWorldChecks
             float H(int x,int y)=>heights[y*16*width*16+x*16+8];
             check(flights.Length==2 && flights.Any(s=>s.X==48 && s.Width==48) &&
                 flights.Any(s=>s.X==144 && s.Top==0),"both Mountain timber flights reach their fields");
+            foreach(int x in new[]{5,6,11,12,13,14,15,17})
+            {
+                var top=land.At(x,0);var middle=land.At(x,1);var low=land.At(x,2);
+                // The first seven columns of the cheek are exposed stair,
+                // outside the load-bearing socket of the narrow rock.
+                int tread=top.Asset!.NarrowEnd?0x7f:0;
+                check(top.Mount>middle.Mount && middle.Mount>low.Mount &&
+                    SpriteLandscape.VerticalGap(top,middle,tread)==0 && SpriteLandscape.VerticalGap(middle,low,tread)==0,
+                    $"the clipped cliff at {x} stacks every repeated middle stone on the next socket");
+            }
+            check(land.At(24,11).Asset?.Key.Id==439 && land.At(24,11).Transition!=null,
+                "the graded path exposes the original grass corner at the turn");
+            check(Enumerable.Range(33,4).All(x=>land.At(x,19).Z==rise) &&
+                land.At(35,16).Z==rise && land.At(36,16).Z==rise,
+                "a taper below a second ledge does not pull the uphill toe down");
+            check(SpriteLandscape.HorizontalGap(land.At(33,16),land.At(34,16))<.001f,
+                "the diagonal shoulder meets the next front against a raised field");
             check(Enumerable.Range(5,16).All(x=>H(x,10)==rise && H(x,25)==0) &&
                 H(22,19)==rise && H(28,14)==2*rise && H(29,22)==rise,
                 "the carpenter yard, building foundation, elevated bluff and foot follow their fields");

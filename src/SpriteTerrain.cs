@@ -277,7 +277,7 @@ internal sealed partial class Terrain
                 {
                     ref readonly var part=ref split.At((y-top)*16+x-left);
                     var a=part.Mesh.Cell(x-left,y-top);
-                    int level=part.Z;
+                    float level=part.Z+(part.Layer.Tile.Barrier?placement.Infill:0);
                     // The sprite mask selects colour. A fragment of rock
                     // paint on the approach still has a walkable floor.
                     bool ground=run.HasValue && asset?.Boundary is { } boundary &&
@@ -290,7 +290,8 @@ internal sealed partial class Terrain
                     continue;
                 }
                 var c=placement.Cell(x-left,y-top);
-                SetHilltopCell(x,y,new(c.A+z,c.B+z,c.C+z,c.D+z),asset!=null);
+                float mount=placement.Mount;
+                SetHilltopCell(x,y,new(c.A+mount,c.B+mount,c.C+mount,c.D+mount),asset!=null);
             }
             if((placement.Return??asset?.Boundary) is { Rear:true } edge)
             {
@@ -302,7 +303,7 @@ internal sealed partial class Terrain
                     if(v>=16 || (uint)x>=w || y<=0 || y>=h)continue;
                     int i=y*w+x;
                     if(Bank(i) || Bank(i-w) || Plank(i) || Plank(i-w) || distance[i]!=0 || distance[i-w]!=0)continue;
-                    float shelf=run.HasValue?GroundEdge(i,x,y,-.5f).Top.Z:z+SpriteTile.Rise;
+                    float shelf=run.HasValue || placement.Transition!=null?GroundEdge(i,x,y,-.5f).Top.Z:z+SpriteTile.Rise;
                     if(!run.HasValue && Height(i)!=shelf)continue;
                     float lower=HasCorners(i-w)?Corners(i-w).Bottom:Height(i-w);
                     if(lower>=shelf)continue;
@@ -338,10 +339,13 @@ internal sealed partial class Terrain
                     continue;
                 }
                 foreach(var part in split.Parts)
-                    Instances.Add(new(part.Layer.Tile,part.Mesh,new(left,top+part.Z,part.Z)){Source=part.Layer});
+                {
+                    float mount=part.Z+(part.Layer.Tile.Barrier?placement.Infill:0);
+                    Instances.Add(new(part.Layer.Tile,part.Mesh,new(left,top+mount,mount)){Source=part.Layer});
+                }
                 continue;
             }
-            float offset=z;
+            float offset=placement.Mount;
             if(tread.HasValue)
             {
                 asset=surface;

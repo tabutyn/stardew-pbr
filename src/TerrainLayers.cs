@@ -102,7 +102,7 @@ internal sealed partial class SpriteLandscape
         if(Layers(tx,ty) is not { } tile)
         {
             var p=At(tx,ty);
-            if(p.Asset is { } asset)return $"{asset.Kind} #{asset.Key.Id} · seat {p.Z}";
+            if(p.Asset is { } asset)return $"{asset.Kind} #{asset.Key.Id} · seat {p.Mount}";
             if(Grade(tx,ty,out _))return "Landing";
             foreach(var s in flights)
                 if(x>=s.X && x<s.X+s.Width && y>=s.Top && y<s.Bottom)return tread;
@@ -116,7 +116,7 @@ internal sealed partial class SpriteLandscape
             var c=part.Mesh.Cell(x&15,y&15);
             kind=c.A>c.D || c.A>0 && OnStep(tx,ty,y)?tread:"Floor";
         }
-        return $"{kind} · {sprite.Layer} #{sprite.Id} · seat {part.Z}";
+        return $"{kind} · {sprite.Layer} #{sprite.Id} · seat {part.Z+(part.Layer.Tile.Barrier?At(tx,ty).Infill:0)}";
     }
 
     // Clip each surface in the authored projection. Hidden triangles don't
@@ -153,7 +153,7 @@ internal sealed partial class SpriteLandscape
             Array.Fill(owners,-1);
             var parts=new List<LayerPart>();
             var stair=rim?flights[flightIndex]:AdjacentFlight(x,y);
-            bool againstStep=stair.HasValue && placement.Asset.NarrowEnd &&
+            bool againstStep=stair.HasValue && (placement.Asset.NarrowEnd || placement.Infill>0) &&
                 stack.Any(p=>p.Tile.Kind==ReliefKind.Flight);
             for(int k=0;k<stack.Length;k++)
             {
@@ -201,7 +201,7 @@ internal sealed partial class SpriteLandscape
                         // The apron under a cheek can be a tread even
                         // when a fringe of stone still paints this texel.
                         if(stair is { } side && (rim || primary && againstStep))
-                            cell=TrimReturn(cell,side,y*16+v,seat);
+                            cell=TrimReturn(cell,side,y*16+v,seat+placement.Infill);
                         samples[pixel]=cell;
                     }
                     else if(flight)
@@ -329,7 +329,7 @@ internal sealed partial class SpriteLandscape
         }
     }
 
-    static BankCell TrimReturn(BankCell cell,Stair run,int row,int seat)
+    static BankCell TrimReturn(BankCell cell,Stair run,int row,float seat)
     {
         // Keep the fixed upper rail and reveal only the rock above the treads.
         float a=run.Profile(row)-seat,b=run.Profile(row+1)-seat;
