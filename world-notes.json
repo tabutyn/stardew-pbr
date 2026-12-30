@@ -12196,5 +12196,19 @@
     "Resolution": "The Farm now uses the nine-tile shrine relief with a carved arched tablet, four candle cups and a level shelf above the base.",
     "ResolutionCommit": "b48bee418fdfc317b284d79110900ea4e37aa67f",
     "ResolvedUtc": "2026-12-30T20:04:31.446Z"
+  },
+  {
+    "Id": "27a16344049c4734bba5d6788a4fdca3",
+    "Save": "457810770",
+    "Map": "Farm",
+    "X": 1129.5,
+    "Y": 380.5,
+    "Z": 10,
+    "Text": "this tree the top is casting a shadow on the trunk strangly",
+    "UpdatedUtc": "2026-12-30T20:15:52.908275Z",
+    "Resolved": true,
+    "Resolution": "The standing maple now has continuous bark. The flat cut surface appears only as the tree falls. At 6:20 AM the dark band disappeared and the tree still shaded the ground.",
+    "ResolutionCommit": "af27c3d0839d21ea6ca1db7b5eee7d3e343910f4",
+    "ResolvedUtc": "2026-12-30T20:30:35.426Z"
   }
 ]
