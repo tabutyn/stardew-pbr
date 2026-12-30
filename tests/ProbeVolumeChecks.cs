@@ -31,6 +31,11 @@ internal static class ProbeVolumeChecks
                 end=grid.End;
             }
         }
+        var slice=new ProbeSlice(new(Vector3.Zero,8,32,24,8),4,0,1,0,ProbeImage.Surface,1);
+        check(Enumerable.Range(0,6).Select(i=>(slice with {Face=i}).ImageIndex).SequenceEqual(new[]{4,0,1,3,2,5}) &&
+            !(slice with {Level=1}).Valid && !(slice with {Face=-1}).Valid &&
+            (slice with {Level=1,Mode=ProbeImage.Light}).Valid,
+            "surface directions address the six signed axes of grid zero while angular images span all grids");
         var model=new MeshBuilder();
         for(int i=0;i<10;i++)model.Face(new(i,0,0),new(i,10,0),new(i,0,12));
         var shared=model.Finish();
@@ -45,7 +50,8 @@ internal static class ProbeVolumeChecks
 
     // A ceiling with no sprite pixels at its altitude. Rays can only
     // reach its underside by intersecting real triangles above the floor.
-    internal static void InGame(ShadowDevice gpu,Scene field,GpuFrame packet,Func<bool,uint[]> draw,Action<bool,string> check)
+    internal static void InGame(ShadowDevice gpu,Scene field,GpuFrame packet,Func<bool,uint[]> draw,Action<bool,string> check,
+        uint target,Func<uint,uint[]> read)
     {
         var (mode,look,land)=(gpu.Grids,gpu.Inspect,packet.Landscape);
         int foot=160+90*field.W;
@@ -66,6 +72,31 @@ internal static class ProbeVolumeChecks
                 "four live XYZ intervals settle and cache their actual triangle hits");
             check((empty[foot]&0xffffff)==0 && (red[foot]&255)>(red[foot]>>8&255)+3,
                 $"a hidden underside returns red light to the floor ({red[foot]:x8} vs {empty[foot]:x8})");
+            var plan=gpu.CurrentGrid(field)!.Value;
+            var slice=new ProbeSlice(plan,gpu.VolumePasses,0,1,4,ProbeImage.Light,8);
+            int prior=gpu.VolumeTraces;
+            uint[] Sample(ProbeSlice pick)
+            {
+                if(!gpu.DrawSlice(field,pick,target))throw new InvalidOperationException("No live slice.");
+                var image=read(target);
+                return Enumerable.Range(0,plan.Height).SelectMany(y=>image.AsSpan(y*field.W,plan.Width).ToArray()).ToArray();
+            }
+            var up=Sample(slice);
+            check(up.Any(x=>(x&255)>(x>>8&255)+10) && up.Any(x=>(x&0xffffff)==0),
+                "probe inspector shows a red underside and dark open rays on the upward face");
+            var paths=Sample(slice with {Mode=ProbeImage.Paths});
+            var down=Sample(slice with {Face=5,Mode=ProbeImage.Paths});
+            check(paths.Distinct().Count()>=2 && !down.SequenceEqual(paths),
+                "probe inspector distinguishes open paths from contacts and up from down");
+            var surface=Sample(slice with {Mode=ProbeImage.Surface});
+            var underside=Sample(slice with {Mode=ProbeImage.Surface,Face=5});
+            check(surface.Any(x=>(x&255)>(x>>8&255)+10) && !surface.SequenceEqual(underside) &&
+                surface.Select((x,i)=>x==surface[i/plan.Width/4*4*plan.Width+(i%plan.Width/4)*4]).All(same=>same),
+                "the inspector reads the signed upward lighting integral once per grid cell");
+            var coarse=Sample(slice with {Level=3,Layer=0,Face=5,Mode=ProbeImage.Paths});
+            check(coarse.Length==up.Length && !gpu.DrawSlice(field,slice with {Level=3},target) &&
+                !gpu.DrawSlice(field,slice with {Sweep=-1},target) && gpu.VolumeTraces==prior && gpu.VolumePasses==slice.Sweep,
+                "probe inspection rejects stale or invalid slices without tracing or changing the lighting");
             CheckReadback(gpu,field,packet,draw,red,check);
             int traces=gpu.VolumeTraces;
             count=gpu.VolumePasses;

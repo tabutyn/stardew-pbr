@@ -88,6 +88,7 @@ internal sealed unsafe partial class ShadowDevice
             if(id!=0)((delegate* unmanaged<int,uint*,void>)gl.Get("DeleteTextures"))(1,&id);
         }
         if(integrateProgram!=0)((delegate* unmanaged<uint,void>)gl.Get("DeleteProgram"))(integrateProgram);
+        if(sliceProgram!=0)((delegate* unmanaged<uint,void>)gl.Get("DeleteProgram"))(sliceProgram);
     }
     void BeginVolume(GpuFrame data,ProbeBox plan)
     {

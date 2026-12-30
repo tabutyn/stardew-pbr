@@ -25,6 +25,15 @@ internal sealed class LiveLighting
     // Use the presented frame even in orbit and normal view. FocusScene
     // only exposes lit frames. Never pick against the previous location.
     internal Scene? ReviewScene=>farm==Game1.currentLocation && shown!=null?Renderer?.Scene:null;
+    internal Vector2? ProbeScreen(Scene scene,System.Numerics.Vector3 physical)
+    {
+        var area=scene.Frame.Area;
+        var p=scene.Frame.Reconstruction.Stored(physical)+new System.Numerics.Vector3(area.X,area.Y,0);
+        if(orbit!=null)return orbit.ProbeScreen(p);
+        var view=Game1.viewport;
+        var pixel=ArtCamera.Project(p)*4;
+        return new Vector2(pixel.X-view.X,pixel.Y-view.Y)*ReviewOverlay.WorldToUI(view.Width,view.Height);
+    }
     internal Frame? ReviewFrame=>ReviewScene?.Frame;
 
     internal const string AtlasHelp="pbr_probe_atlas [live | centerX centerY baseZ]  Physical source pixels, Z up. One static capture. May pause rendering briefly.";

@@ -10,7 +10,7 @@ internal static class GameComposite
 {
     static readonly FieldInfo? name=typeof(Texture).GetField("glTexture",
         BindingFlags.Public|BindingFlags.NonPublic|BindingFlags.Instance);
-    static uint TextureName(Texture2D? texture)
+    internal static uint TextureName(Texture2D? texture)
     {
         if(texture==null)return 0;
         if(name?.GetValue(texture) is int id && id>0)return (uint)id;

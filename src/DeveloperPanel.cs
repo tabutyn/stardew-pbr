@@ -10,7 +10,7 @@ namespace StardewPBR;
 
 // This overlay leaves the active menu and camera alone. Mouse capture
 // lasts until physical release.
-internal sealed class DeveloperPanel
+internal sealed partial class DeveloperPanel
 {
     readonly IModHelper helper;
     readonly IMonitor monitor;
@@ -39,7 +39,7 @@ internal sealed class DeveloperPanel
             var ui=Game1.uiViewport;
             // Rest the handle below the vanilla clock while inspecting the scene.
             int width=Math.Min(nav.Compact?158:376,ui.Width);
-            int height=nav.Compact?44:Layout.Height;
+            int height=nav.Compact?44:gridOpen?Math.Min(686,ui.Height-24):Layout.Height;
             return new(Math.Max(0,ui.Width-width-12),nav.Compact?Math.Min(308,ui.Height-56):12,width,height);
         }
     }
@@ -68,7 +68,10 @@ internal sealed class DeveloperPanel
         helper.Events.Input.ButtonPressed+=Press;
         helper.Events.Input.MouseWheelScrolled+=(_,e)=>{
             if(open && !nav.Compact && !worldPress && Bounds.Contains(Pointer()) && drag==null && thumbGrab==null && CanUse)
-                Scroll(-Math.Sign(e.Delta)*3);
+            {
+                if(gridOpen)StepLayer(Math.Sign(e.Delta));
+                else Scroll(-Math.Sign(e.Delta)*3);
+            }
         };
         helper.Events.GameLoop.UpdateTicking+=(_,_)=>Update();
     }
@@ -93,6 +96,7 @@ internal sealed class DeveloperPanel
     void Close()
     {
         open=nav.Compact=panelPress=HoldsPointer=OwnsClick=false;
+        CloseGrid();
         drag=null;thumbGrab=null;rows.Clear();
     }
     void Scroll(int step)=>nav.First=PanelLayout.Fit(Game1.uiViewport.Height,rows.Count,nav.First+step).First;
@@ -163,8 +167,10 @@ internal sealed class DeveloperPanel
         {
             if(x>=b.Width-Button){Close();return;}
             if(x>=b.Width-2*Button){nav.Compact=true;return;}
+            CloseGrid();
             nav.Graphics=x>=(b.Width-2*Button)/2;
         }
+        else if(gridOpen){GridClick(p);return;}
         else if(y<Top)
         {
             if(y<48 || y>=88 || x<8 || x>=b.Width-8)return;
@@ -312,6 +318,7 @@ internal sealed class DeveloperPanel
         var gpu=GpuComposite.Device;
         ActionRow("Live rendering",()=>Set(s with {Enabled=!s.Enabled}),On(s.Enabled));
         if(!s.Enabled)return;
+        if(s.Geometry3D)rows.Add(new("Probe grid",gpu==null?null:OpenGrid,gpu==null?"GPU required":"Live 3D",Branch:true));
         if(Section(PanelSection.Views,"Inspection views",live.ViewMode.Label()))
         {
             foreach(var v in Enum.GetValues<Inspection>())
@@ -369,7 +376,7 @@ internal sealed class DeveloperPanel
     void Draw(SpriteBatch batch)
     {
         using var overlay=new ReviewOverlay(batch);
-        if(nav.Graphics && !nav.Compact)Build();
+        if(nav.Graphics && !nav.Compact && !gridOpen)Build();
         var b=Bounds;
         Point pointer=Pointer();
         void Fill(Rectangle box,Color color)=>batch.Draw(Game1.staminaRect,box,color);
@@ -423,6 +430,12 @@ internal sealed class DeveloperPanel
             {
                 Box(b.Width-23+i*2,20+i*2,3,3,Paper);
                 Box(b.Width-23+i*2,20-i*2,3,3,Paper);
+            }
+            if(gridOpen)
+            {
+                DrawGrid(batch,b,pointer);
+                if(HoldsPointer)SurfaceCursor.DrawPointer(batch,pointer.ToVector2(),3);
+                return;
             }
             if(!nav.Graphics && nav.Current is { } page)
             {

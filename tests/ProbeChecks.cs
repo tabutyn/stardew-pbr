@@ -206,7 +206,7 @@ internal static class ProbeChecks
         if(!benchmark)
         {
             ProbeVolumeChecks.Hardware(gpu,field,FieldImage,check);
-            ProbeVolumeChecks.InGame(gpu,field,light,FieldImage,check);
+            ProbeVolumeChecks.InGame(gpu,field,light,FieldImage,check,target,read);
         }
         land.Quad(new(177,80,0),new(177,100,0),new(177,100,12),new(177,80,12));
         light.Landscape=new[]{new ModelInstance(land.Finish(),default)};

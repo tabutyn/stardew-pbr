@@ -40,6 +40,7 @@ internal sealed partial class OrbitMenu
         }
     }
 
+    internal Vector2? ProbeScreen(V3 point)=>visible==null || ElevationReview?null:NoteScreen(point);
     Vector2 NoteScreen(V3 point)
     {
         var projected=visible!.Project(point-new V3(visibleArea.X,visibleArea.Y,0));
