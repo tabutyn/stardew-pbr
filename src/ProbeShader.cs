@@ -5,15 +5,15 @@ internal static partial class GpuShader
     // Each probe is attached to the baked world surface at a native art
     // coordinate. The stored height disambiguates vertically stacked floors.
     // These coordinates are independent of the current display camera.
-    internal const string Probe=@"
-uniform sampler2D terrain, paint, fixtures, outgoing, sunDepth, cursorDepth, finishMap, mergedDirection;
+    internal const string Sender=@"
+uniform sampler2D fixtures, sunDepth, cursorDepth;
 uniform vec3 skyFill, solarBeam, solarDir, lampOrigin, lampGrid;
 uniform vec4 sourceFlags; // cascades, sun bias, cursor tap count, cursor weight
 uniform mat4 sunMatrix;
 uniform vec3 lampPoints[4];
 uniform vec4 localGrid;
 uniform vec3 atlas;
-uniform int stage;
+
 "+Lookup+Cube+WindowLight.Shader+@"
 vec3 pointAt(vec2 cell,float z) {
     vec2 art=cell*4.+2.5;
@@ -62,18 +62,15 @@ vec3 environment(vec3 point,vec3 normal,inout vec3 incidentAxis) {
     }
     return light;
 }
-void direct(vec2 cell) {
-    vec2 uv=(cell+.5)/atlas.xy;
-    vec4 info=SAMPLE(terrain,uv);
-    vec4 pigment=SAMPLE(paint,uv);
-    vec4 finish=SAMPLE(finishMap,uv);
-    float metal=mod(finish.w,256.)/255.;
-    float rough=floor(finish.w/256.)/255.;
-    vec3 n=dot(finish.xyz,info.xyz)>.5?finish.xyz:info.xyz;
+// Illuminate an arbitrary triangle contact, including hidden faces. Only
+// direct sources enter the outgoing lobe, so transport remains one bounce.
+vec3 shadeSender(vec3 point,vec3 n,vec3 geometric,vec4 pigment,float metal,float rough,
+                 out vec3 distant,out vec4 lobe) {
     vec3 incidentAxis=vec3(0.);
-    vec3 point=pointAt(cell,info.w);
+
     vec2 span=nearby(point);
-    vec3 distant=vec3(0.), incident=vec3(0.);
+    distant=vec3(0.);
+    vec3 incident=vec3(0.);
     for(int i=0;i<int(span.y);i++) {
         float address=span.x+3.*float(i);
         vec4 source=entry(address);
@@ -86,10 +83,10 @@ void direct(vec2 cell) {
         if(color.w>=0. && color.w==floor(pigment.w))continue;
         float slot=entry(address+2.).x;
         if(slot>=0.) {
-            vec3 test=cube(-ray+info.xyz*.2,slot,localGrid.xyz,info.xyz);
+            vec3 test=cube(-ray+geometric*.2,slot,localGrid.xyz,geometric);
             if(test.z>SAMPLE(fixtures,test.xy).r)continue;
         }
-        float nl=max(0.,dot(info.xyz,ray)*inversesqrt(d2));
+        float nl=max(0.,dot(geometric,ray)*inversesqrt(d2));
         vec3 intensity=color.rgb*1.45*fall*fall/(1.+d2/2050.);
         distant+=intensity*(.10+.94*nl)*smoothstep(28.,48.,sqrt(d2));
         float facing=sourceFlags.x>0.?max(0.,dot(n,ray)*inversesqrt(d2)):nl;
@@ -98,7 +95,7 @@ void direct(vec2 cell) {
     }
     // Separate direct-only exitance. No previous bounce can enter this pass.
     // Apply daylight adaptation to artificial lights exactly once.
-    SCATTER=vec4(0.);
+    lobe=vec4(0.);
     if(sourceFlags.x>0.) {
         float adapt=mix(1.,.53,localGrid.w);
         incidentAxis*=adapt;
@@ -107,11 +104,29 @@ void direct(vec2 cell) {
         // carries both source coherence and gloss. Bare metal has no
         // diffuse component. Dielectrics return a small neutral highlight.
         vec3 axis=reflect(-incidentAxis,n)/max(.00001,energy(incident));
-        SCATTER=vec4(axis*(1.-rough*rough),metal);
+        lobe=vec4(axis*(1.-rough*rough),metal);
         pigment.rgb=mix(pigment.rgb,vec3(1.),.04*(1.-metal));
     }
+    return pigment.rgb*min(incident,vec3(3.));
+}
+";
+    internal const string Probe=Sender+@"
+uniform sampler2D terrain, paint, outgoing, finishMap, mergedDirection;
+uniform int stage;
+void direct(vec2 cell) {
+    vec2 uv=(cell+.5)/atlas.xy;
+    vec4 info=SAMPLE(terrain,uv);
+    vec4 pigment=SAMPLE(paint,uv);
+    vec4 finish=SAMPLE(finishMap,uv);
+    float metal=mod(finish.w,256.)/255.;
+    float rough=floor(finish.w/256.)/255.;
+    vec3 n=dot(finish.xyz,info.xyz)>.5?finish.xyz:info.xyz;
+    vec3 distant;
+    vec4 lobe;
+    vec3 emitted=shadeSender(pointAt(cell,info.w),n,info.xyz,pigment,metal,rough,distant,lobe);
     MULT=vec4(distant,1.);
-    ADD=vec4(pigment.rgb*min(incident,vec3(3.)),fract(pigment.w));
+    ADD=vec4(emitted,fract(pigment.w));
+    SCATTER=lobe;
 }
 // March in the fixed art chart, testing the physical height of the segment
 // against the frontmost surface. Do not see through an intervening crest.

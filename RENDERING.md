@@ -26,8 +26,9 @@ Walking, Object Review and lit orbit share the DesktopGL compositor. The game th
 
 - [Fixture lists](src/FixtureAtlas.cs) address a float texture in 32-unit world cells. A view can pass 64 lights without switching to software. All reachable fixtures contribute. A new static shadow slot renders six faces of the actual world triangles. Motion and color changes reuse the static depth. Offscreen lights stop shading and retain their depth until another light needs the space or the landscape changes. A cold view fills up to eight missing slots per draw, nearest first. A waiting lamp stays dark until it has valid depth.
 - Each occupied moving cell nominates up to three lamps by expected brightness, distance and landscape visibility. The shared moving atlas holds up to twelve winners including fades. A 10% preference for existing sources reduces switching. Nearby shadow tests use the moving triangles. Distant cached spill uses static shadows.
-- [Probe updates](src/ProbeLighting.cs) track world patches of 128 source pixels per side. Nearby patches go first and waiting time raises priority. The default budget is three traces per draw, two after an 18 ms interval, one after 24 ms. Up to three cheap fade copies per trace slot can run in the same draw. Submission stops after a job crosses 0.65 ms of host work. This bound excludes GPU execution. Four blend steps seven draws apart ease in reflected color. Removing the last light clears the field immediately if the cursor, sky and room fill are also inactive.
-- [GPU sampling](src/ProbeShader.cs) blends exact point lighting into cached diffuse light over 28–48 physical units on matching flat surfaces. Height and face tests reject incompatible receivers. Unmatched surfaces keep direct evaluation.
+- [Live volumes](src/LiveProbes.cs) cache triangle intersections. Direct fixtures stay per pixel, while light changes refresh the four grids from coarse to fine. See [live 3D radiance cascades](#live-3d-radiance-cascades).
+- In projected comparison mode, [probe updates](src/ProbeLighting.cs) track world patches of 128 source pixels per side. Nearby patches go first and waiting time raises priority. The default budget is three traces per draw, two after an 18 ms interval, one after 24 ms. Up to three cheap fade copies per trace slot can run in the same draw. Submission stops after a job crosses 0.65 ms of host work. This bound excludes GPU execution. Four blend steps seven draws apart ease in reflected color. Removing the last light clears the field immediately if the cursor, sky and room fill are also inactive.
+- In the earlier chart modes, [GPU sampling](src/ProbeShader.cs) blends exact point lighting into cached diffuse light over 28–48 physical units on matching flat surfaces. Height and face tests reject incompatible receivers. Unmatched surfaces keep direct evaluation.
 
 ### Lit rooms
 
@@ -37,11 +38,11 @@ The cursor lamp follows the selected surface even in the window study. **K** par
 
 In a private Debian SMAPI run, the Saloon, Guild, museum, Wizard’s Tower, ranch, Leah’s cottage and General Store kept the same scene while the test removed the active fire sources, restored them, then cleared the room light list. All 21 changes reached the GPU by the next sampled draw. The probe queue was empty by sample 60 in each case. With fixed framing, removing and restoring the fires changed the bounce view by 4.5–20.2 levels on average near the hearth, measured as the largest absolute RGB difference at every other pixel in a 192 × 140 crop. All 47,040 settled bounce samples returned to their original values after relighting. This test changed the light list, leaving the decorative flame animation in place. The tower test includes the cauldron.
 
-Indoor cascades estimate diffuse return from the ceiling omitted by the cutaway art. [RoomTransport](src/RoomTransport.cs) gathers outgoing surface radiance on a one-tile grid three tiles above the floor. Five separable filter steps propagate it through connected cells. Nine smoothly weighted samples return light and direction to receivers along visible paths. A second projected depth view distinguishes a hidden front wall from a blocker between a floor point and the ceiling. This is a bounded approximation of the upper hemisphere. It does not model an actual ceiling mesh or feed the result into later frames. Thin dividers and overhangs can still be missed. Tests cover a full-height partition, an open receiver and a patch seam. **B** in the study compares the same room with this term disabled.
+Indoor cascades estimate diffuse return from the ceiling omitted by the cutaway art. [RoomTransport](src/RoomTransport.cs) gathers outgoing surface radiance on a one-tile grid three tiles above the floor. Five separable filter steps propagate it through connected cells. In the live volume, upward rays sample this plane when it precedes the nearest triangle. The earlier projected mode returns light through nine weighted samples per receiver. A second projected depth view distinguishes a hidden front wall from a blocker between a floor point and the ceiling. This is a bounded approximation of the upper hemisphere. It does not model an actual ceiling mesh or feed the result into later frames. Thin dividers and overhangs can still be missed. Tests cover a full-height partition, an open receiver and a patch seam. **B** in the study compares the same room with this term disabled.
 
-The GPU traces the nine paths out and nine paths back once per static chart. Two nine-bit masks and the east and south connections fit in a half-float texture, eight bytes per 4 × 4 art sample. Moving a light updates outgoing radiance and the ceiling solution while preserving these geometric tests. Geometry changes discard both. Adjacent patches can share a solution only while the aligned bounds, fill and outgoing radiance stay unchanged. Two empty texels at the trimmed map edges prevent texture clamping from repeating bright walls.
+The chart caches nine paths out and nine return paths once per static chart. The 3D solver only needs the outgoing paths and ceiling links. Two nine-bit masks and the east and south connections fit in a half-float texture, eight bytes per 4 × 4 art sample. Moving a light updates outgoing radiance and the ceiling solution while preserving these geometric tests. Geometry changes discard both. Adjacent patches can share a solution only while the aligned bounds, fill and outgoing radiance stay unchanged. Two empty texels at the trimmed map edges prevent texture clamping from repeating bright walls.
 
-In a Debian comparison against the uncached path, each GPU reproduced all 300 settled channel frames exactly. With a 480 × 270 receiver target and a 1216 × 784 room, the Mesa NV177 median fell from 16.73 to 11.81 ms over 576 moving frames per build. In the longer Iris Xe run at a 60 Hz target the median went from 4.19 to 4.11 ms. Neither path exceeded 16.67 ms in those 1,800 samples. Under unpaced load Iris median increased from 2.96 to 3.25 ms while frames over 16.67 ms fell from 86 to 34 out of 4,200. These synchronized timings cover the compositor after warmup. Full game costs and other drivers may differ.
+In a previous Debian comparison of projected lighting against the uncached path, each GPU reproduced all 300 settled channel frames exactly. With a 480 × 270 receiver target and a 1216 × 784 room, the Mesa NV177 median fell from 16.73 to 11.81 ms over 576 moving frames per build. In the longer Iris Xe run at a 60 Hz target the median went from 4.19 to 4.11 ms. Neither path exceeded 16.67 ms in those 1,800 samples. Under unpaced load Iris median increased from 2.96 to 3.25 ms while frames over 16.67 ms fell from 86 to 34 out of 4,200. These synchronized timings cover the compositor after warmup. Full game costs and other drivers may differ.
 
 Before caching, on Debian with Mesa NV177 a 320×180 moving-cursor test measured 3.90–3.97 ms median with the ceiling off and 4.00–4.39 ms on. The 95th percentile rose from 5.12–5.27 to 8.38–8.74 ms. These are synchronized compositor measurements. In the furnished 4 PM SMAPI study at 6×, swapping red and green rugs with the cursor parked changed at least one channel by two or more byte values on 550 of 550 table samples and 1,320 of 1,320 far-floor samples. The dresser changed much less. These are sample regions in one view, with the diagnostic gain amplified.
 
@@ -76,7 +77,28 @@ The fixture-only replay got slower on Intel. The all-source measurement includes
 
 A separate offscreen game test at 1920 × 1080 used a moving cursor with two visits per mode, 120 warmup frames and 360 measured intervals each. On Intel with Strong, barn row, farm trees and the Saloon held about 60 FPS. The forest ran at 48.7 FPS and Mountain lake at 32.2, close to their 47.6 and 31.8 with air off. On NV177 the same five Strong views ran at 29.9, 33.1, 43.0, 30.2 and 24.9 FPS respectively. Measure the intended location and machine before choosing a default.
 
+### Live 3D radiance cascades
+
+Gameplay, Object Review and orbit use the same [GPU volume](src/LiveProbes.cs) by default. An atlas pixel describes incoming light from a small range of directions at one point in space. For instance, the center of a north-facing tile looks along map −Y. The upper part looks toward the sky and the lower part looks toward the floor. Each probe also has five other faces.
+
+The grid follows the view in snapped steps. The finest spacing `s` ranges from 8 to 22 physical pixels with view size. It has 32 or 40 columns, 24 or 32 rows and eight heights. All levels cover the same box. The following example uses the farmhouse at 1080p with `s = 16`. Directions are sampled at texel centers.
+
+| Grid | XYZ probe counts | Spacing | Face | Ray interval |
+| --- | --- | --- | --- | --- |
+| 0 | 32 × 24 × 8 | 16 | 4 × 4 | [0, 24) |
+| 1 | 16 × 12 × 4 | 32 | 8 × 8 | [24, 48) |
+| 2 | 8 × 6 × 2 | 64 | 16 × 16 | [48, 80) |
+| 3 | 4 × 3 × 1 | 128 | 32 × 32 | [80, 128) |
+
+1. **Find the surface.** A background job indexes the existing static world triangles. The GPU [traces a ray](src/ProbeVolumeShader.cs) in physical XYZ, caching distance and triangle index for each interval. The boundaries are 0, 1.5s, 3s, 5s and 128. The first opaque hit blocks the rest even if it emits no light. The indoor cutaway also has an optional estimated diffuse ceiling.
+2. **Shade the hit.** The registered sprite supplies color, finish and compatible detail normal when the hit matches its depth and owner. Otherwise the triangle uses material sampled at its center from the model, including underpaint for covered ground and neutral paint on unseen building sides. Missing artwork is approximate. The GPU evaluates sky fill, windowed sunlight, cursor and nearby fixtures at the hit using static shadow maps. Color, metalness, roughness and the direction back to the probe determine the outgoing RGB. No previous frame of bounce is fed into this calculation.
+3. **Merge far to near.** For each open direction, the next level contributes four angular samples from each of eight neighboring probe centers. A local hit replaces that continuation. The stored alpha measures remaining transmission. This is where coarse sampling can soften thin edges and leak color.
+4. **Light a game pixel.** The [integration pass](src/VolumeGather.cs) sums the 96 directions of each finest probe for six signed axes, weighting by cube texel solid angle and cosine. It retains RGB and the brightness-weighted arrival direction, applying the same highlight response as projected cascades to both. The raw captured radiance stays linear. Each static or moving receiver uses its own physical XYZ, interpolates neighboring probes, rejects samples behind the surface or blocked in the near band and blends axes using the geometric normal. The pixel’s detailed normal, viewing direction, metalness and roughness shape the final response. Indirect strength scales this term separately from direct light.
+5. **Update.** Entry and camera moves spread triangle tracing across draws. While panning within a scene, the previous completed field and its visibility distances remain available until the next one is ready. Changing illumination reuses intersections and updates one level per draw. A change mid-sweep queues another sweep. The static field excludes moving casters, which still receive bounce and cast direct shadows. The CPU fallback omits this transport. A failed volume build, including a crop exceeding one million triangles, switches that scene to projected cascades and reports why in `pbr_probes status`.
+
 ### Directional radiance cascades
+
+The following describes the previous projected comparison mode. Both paths share direct lighting, windows, material response and review controls.
 
 [Four fragment passes](src/RadianceCascades.cs) trace contiguous intervals in a 2D field fixed to the art projection. Each probe is anchored at the physical position and normal of its surface. The chart includes fixtures beyond direct view to cover the outer rays and interpolation taps.
 
@@ -109,13 +131,15 @@ The session-only indirect slider multiplies the result after gathering. Combined
 
 The field represents the foremost painted surface at each artwork coordinate. Hidden floors, thin walls and bridge undersides can miss light or leak color. Moving casters affect the nearby direct shadows. The indirect field uses static geometry. The software fallback omits these GPU passes.
 
-In the SMAPI console, run `pbr_probes status` for device, fixture counts, queue age, CPU submission time and texture memory. Use `pbr_probes direct`, `send`, `bounce` or `combined` to inspect contributions. Send shows the unfiltered static source cells in cascades mode. Bright colors clip in the diagnostic display. Compare `pbr_probes exact` (uncached direct), `single` (two ranges on one grid), `twogrid` (the previous independent grids) and `cascades` (default). **Shift+F8** toggles the last two modes. **Ctrl+F8** toggles indirect and combined lighting. Q and C retain their graphics and material bindings.
+In the SMAPI console, run `pbr_probes status` for device, fixture counts, queue age, CPU submission time and texture memory. Use `pbr_probes direct`, `send`, `bounce` or `combined` to inspect contributions. Send shows the unfiltered static source cells in cascades mode. Bright colors clip in the diagnostic display. Compare `pbr_probes exact` (uncached direct), `single` (two ranges on one grid), `twogrid` (the previous independent grids), `projected` (surface cascades) and `volume` or `cascades` (default 3D). **Shift+F8** toggles projected and 3D. **Ctrl+F8** toggles indirect and combined lighting. Q and C retain their graphics and material bindings.
 
 Run `dotnet run --project tests -c Release -- --gpu-check` and `--composite-bench` on each target GPU. The synchronized 320×180 test measures the compositor separately from the complete game frame.
 
 ### Static 3D probe captures
 
-[Capture instructions](README.md#static-3d-probe-viewer). The [capture pass](src/ProbeAtlas.cs) waits for the current chart to settle in one scene. It builds a [triangle hierarchy](src/ProbeVolume.cs) over the static shadow meshes, applying the camera’s physical Z calibration once. The GPU [traces rays](src/ProbeVolumeShader.cs) in XYZ. Six square 90° faces cover each probe. The 4,680 probes produce 5,898,240 rays and 90 face slices. Each slice is a 256 × 128 image of contiguous probe tiles.
+[Capture instructions](README.md#static-3d-probe-viewer). The [capture pass](src/ProbeAtlas.cs) waits for the current field to settle in one scene. With `pbr_probe_atlas live`, the merged channel comes directly from all four live GPU textures. The two reference channels are independent traces through the same geometry at the same positions, with the current lighting. Animated light can differ slightly between draws. The signed hit distance distinguishes visible paint (positive), reconstructed material or the estimated ceiling (negative) and a miss (zero).
+
+For a finer inspection, the default detail capture omits the estimated ceiling. It builds a [triangle hierarchy](src/ProbeVolume.cs) over the static shadow meshes, applying the camera’s physical Z calibration once. The GPU [traces rays](src/ProbeVolumeShader.cs) in XYZ. Six square 90° faces cover each probe. The 4,680 probes produce 5,898,240 rays and 90 face slices. Each slice is a 256 × 128 image of contiguous probe tiles.
 
 | Grid | XYZ probe counts | Pitch in px | Face | Distance band in px |
 | --- | --- | --- | --- | --- |
@@ -126,11 +150,33 @@ Run `dotnet run --project tests -c Release -- --gpu-check` and `--composite-benc
 
 Each ray records its first hit over the whole distance and independently over its own band. A local hit stops the ray. A clear local segment receives light and transmission from eight neighboring parent centers, filtering four angular samples at each. Grid 0 merges all four bands. Higher grids omit the nearer bands, so a difference from their full rays is expected.
 
-The reference controls for geometry and lighting input. Both traces estimate incident color from the live four-pixel surface chart using the same directional material response. Hidden or back-facing surfaces with no compatible sender still block light. The coverage channel distinguishes those hits from open rays and valid dark samples. Moving meshes are excluded. A zero difference between the traces does not establish that the chart itself is complete.
+The full ray and interval share the same hit shader. Inspect coverage separately, since agreement between two rays cannot establish paint accuracy. The writer compresses the half-float samples into a self-contained HTML file off the render thread. Exposure and overlays are display controls. Numeric radiance stays linear. Readback occurs only on request.
 
-The extra passes and readback run only on request. The writer compresses the half-float samples into a self-contained HTML file off the render thread. Exposure and overlays are display controls. Numeric radiance stays linear. The live solver and the captured volume are independent.
+### 3D versus projected on Debian
 
-### Interior and exterior bounce on Debian
+On Mesa NV177 (25.0.7, OpenGL 4.3), two consecutive offscreen SMAPI runs used the same disposable farm, a clear time preview, 1920 × 1080 and scattering in air disabled. The previous build used the projected solver. The new build used the live volume. Both used the same indirect strength and highlight response. Each cell below is **projected → 3D**. FPS was measured over 100 stationary frames and 120 frames on the same cursor path after warmup.
+
+| Location | Time | Still FPS | Moving cursor FPS | Moving p95 frame ms | Probe textures MiB |
+| --- | --- | --- | --- | --- | --- |
+| Farmhouse | 6 AM | 60.00 → 59.95 | 59.16 → 59.66 | 21.43 → 21.59 | 1.65 → 21.52 |
+| Farmhouse | 6 PM | 60.03 → 60.14 | 59.79 → 59.75 | 19.70 → 21.76 | 1.65 → 21.52 |
+| Barn row | 6 AM | 38.35 → 34.10 | 29.17 → 27.25 | 53.33 → 45.96 | 14.20 → 69.26 |
+| Barn row | 6 PM | 34.62 → 34.63 | 28.02 → 27.76 | 49.55 → 44.40 | 14.20 → 69.26 |
+
+These are short game samples including frame pacing. Probe texture counts come from the renderer and exclude driver overhead, other render targets and any spare visibility buffer allocated after recentering. At the barns, even the stationary 95th percentile exceeded 70 ms in both builds.
+
+At 6 AM the kitchen floor and living room direct images had identical sampled luma. The indirect channel averaged 20.99 → 12.36 on the kitchen tiles and 13.10 → 15.56 on the living room floor. In the 6 PM barn view the facade changed from 11.49 to 17.12 and the open path from 6.93 to below 0.01. These are display luma values on a 0–255 scale, sampled every other pixel in fixed crops. Flat ground can receive very little bounce when the upper hemisphere sees mostly sky. Brightness alone is not a measure of accuracy.
+
+At the same high-detail farmhouse capture (80, 108, 0), all 8,101 previously unpainted hits in the first north-facing slice now returned nonzero color. All 4,882 open rays remained open. This checks coverage on that slice. Reconstructed artwork can still be approximate. The hardware regression independently checks a hidden ceiling, two receiver heights, colored rug bounce through window glass, stale light removal and agreement between live and independently traced opaque intervals.
+
+The separate synchronized 320 × 180 compositor test used 128 lights and a moving occluder. Four rotating rounds on each GPU gave the following medians. Refresh includes every draw to settle a simultaneous retint. Steady time is the median of the four per-round medians. The cached 3D field took four draws to refresh, versus 23 for projected. Initial geometry and lighting took 28 versus 23 draws. These benchmark timings exclude the rest of the game.
+
+| Mesa GPU | Steady frame ms, projected → 3D | Full color refresh ms, projected → 3D |
+| --- | --- | --- |
+| Intel Iris Xe | 1.59 → 1.69 | 56.44 → 9.55 |
+| NV177 | 7.69 → 9.27 | 138.74 → 41.67 |
+
+### Earlier projected bounce on Debian
 
 Offline SMAPI compared the same 1920×1080 regions before and after the environment update, using the original four-level build at `68c3f49` and the updated renderer at `6c2c59b`. The table reports mean display luma in the indirect view (0–255, Rec. 709 weights on RGB bytes). It includes the native pointer when visible. The weather channel now tracks the mouse, so that pair also changes the lamp position.
 

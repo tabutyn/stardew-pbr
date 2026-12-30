@@ -22,6 +22,8 @@
     <Compile Include="../src/ProbeLighting.cs" />
     <Compile Include="../src/ProbeAtlas.cs" />
     <Compile Include="../src/ProbeVolume.cs" />
+    <Compile Include="../src/LiveProbes.cs" />
+    <Compile Include="../src/VolumeGather.cs" />
     <Compile Include="../src/ProbeVolumeShader.cs" />
     <Compile Include="../src/WindowLight.cs" />
     <Compile Include="../src/RadianceCascades.cs" />

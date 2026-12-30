@@ -126,7 +126,7 @@ internal sealed class GpuFrame
             foreach(var e in lights)CaptureFixture(e);
             Presented=lights;
         }
-        appended=mode==ProbeMode.Cascades?fringe.Count:0;
+        appended=mode is ProbeMode.Cascades or ProbeMode.Volume?fringe.Count:0;
         if(appended>0)Fixtures.AddRange(fringe);
     }
     internal Vector3 Source,Ambient,Eye;

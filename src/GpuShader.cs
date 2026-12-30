@@ -61,7 +61,7 @@ uniform vec3 stepXA, stepYA, stepXB, stepYB;
 uniform vec3 bias, eye, ambient, beam, sunDir, center, dims, patchOffset;
 uniform vec4 rect, params, localGrid, sunSize;
 uniform vec3 lights[16];
-"+Lookup+Gather+WindowLight.Shader+@"
+"+Lookup+Gather+VolumeGather+WindowLight.Shader+@"
 uniform int count, fixedCount, preview, crop, occlude, aoPercent, inspectAO;
 vec4 field(vec2 p, float channel) {
     return SAMPLE(receivers,(p*vec2(6.0,1.0)+vec2(channel+.5,.5))/dims.xy);
@@ -275,7 +275,11 @@ void main() {
     vec3 spill=vec3(0.),bounce=vec3(0.);
     float baked=0.;
     vec4 moment=vec4(0.);
-    if(chart.z==3. || (chart.z>0. && ink.w<0. && !actor)) {
+    if(chart.z==4.) {
+        // Static and moving receivers sample the same physical XYZ volume.
+        gatherVolume(point,face.xyz,bounce,moment);
+        bounce=receiveLight(bounce,moment,face.xyz,n,clamp(normal.w,0.,1.),clamp(face.w,0.,1.));
+    } else if(chart.z==3. || (chart.z>0. && ink.w<0. && !actor)) {
         // Moving silhouettes can project over distant surfaces. Keep their
         // own world XY and use their physical support for the chart lookup.
         vec3 samplePoint=actor?vec3(point.xy,glow.w):point;
@@ -336,7 +340,7 @@ void main() {
         // blending. Keep probe resolution and show missing coverage as black.
         vec2 cell=floor(vec2(point.x,point.y-point.z)*.25);
         vec3 outgoing=vec3(0.);
-        if(!actor && chart.z==3. && all(greaterThanEqual(cell,vec2(0.))) && all(lessThan(cell,chart.xy)))
+        if(!actor && chart.z>=3. && all(greaterThanEqual(cell,vec2(0.))) && all(lessThan(cell,chart.xy)))
             outgoing=SAMPLE(sentLight,(cell+.5)/chart.xy).rgb;
         MULT=preview!=0?vec4(outgoing,1.):vec4(0.,0.,0.,1.);
         ADD=vec4(outgoing,1.);
