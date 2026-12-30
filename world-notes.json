@@ -8948,9 +8948,10 @@
     "ModelY": -2.5525665,
     "ModelZ": 6.9474373,
     "UpdatedUtc": "2026-12-29T22:24:05.696643Z",
-    "Resolved": false,
-    "Resolution": "",
-    "ResolutionCommit": ""
+    "Resolved": true,
+    "Resolution": "Raised the geode above its support and stretched the rounded body vertically to fit the shell.",
+    "ResolutionCommit": "b89e48cc564a7663876dc3cc53cd6ea6b735fff8",
+    "ResolvedUtc": "2026-12-30T21:08:56Z"
   },
   {
     "Id": "578e251cce02416193bac90a28be7f47",
@@ -10550,9 +10551,10 @@
     "Z": -108,
     "Text": "down here theres a strang shadow below the light",
     "UpdatedUtc": "2026-12-28T12:05:21.1236447Z",
-    "Resolved": false,
-    "Resolution": "",
-    "ResolutionCommit": ""
+    "Resolved": true,
+    "Resolution": "Corrected cursor shadow depth sampling at the receiver surface and checked the lower Forest level on the Mac GPU.",
+    "ResolutionCommit": "b89e48cc564a7663876dc3cc53cd6ea6b735fff8",
+    "ResolvedUtc": "2026-12-30T21:08:56Z"
   },
   {
     "Id": "7f373fb26e2a47f7807c0d83c62bb6bb",
@@ -10563,9 +10565,10 @@
     "Z": -3.6511319,
     "Text": "weird change in elevation",
     "UpdatedUtc": "2026-12-28T12:06:14.9731745Z",
-    "Resolved": false,
-    "Resolution": "",
-    "ResolutionCommit": ""
+    "Resolved": true,
+    "Resolution": "Removed the second bank slope on the dry Forest path. The marked ground now stays level with the surrounding field.",
+    "ResolutionCommit": "b89e48cc564a7663876dc3cc53cd6ea6b735fff8",
+    "ResolvedUtc": "2026-12-30T21:08:56Z"
   },
   {
     "Id": "9f1b68eb37eb42fa9a769f788c23f7fc",
@@ -10576,9 +10579,10 @@
     "Z": -2.468037,
     "Text": "weird change in elevation",
     "UpdatedUtc": "2026-12-28T12:06:22.6397222Z",
-    "Resolved": false,
-    "Resolution": "",
-    "ResolutionCommit": ""
+    "Resolved": true,
+    "Resolution": "Removed the second bank slope on the dry Forest path. The marked ground now stays level with the surrounding field.",
+    "ResolutionCommit": "b89e48cc564a7663876dc3cc53cd6ea6b735fff8",
+    "ResolvedUtc": "2026-12-30T21:08:56Z"
   },
   {
     "Id": "834d300fc4534fd3ad7e6248a177da58",
@@ -10589,9 +10593,10 @@
     "Z": -4.895083,
     "Text": "weird change in elevaiton",
     "UpdatedUtc": "2026-12-28T12:06:34.7064648Z",
-    "Resolved": false,
-    "Resolution": "",
-    "ResolutionCommit": ""
+    "Resolved": true,
+    "Resolution": "Removed the second bank slope on the dry Forest path. The marked ground now stays level with the surrounding field.",
+    "ResolutionCommit": "b89e48cc564a7663876dc3cc53cd6ea6b735fff8",
+    "ResolvedUtc": "2026-12-30T21:08:56Z"
   },
   {
     "Id": "4f5bfff2174349a6a015063628641d27",
@@ -10602,9 +10607,10 @@
     "Z": -3.3533592,
     "Text": "weird change in elevations",
     "UpdatedUtc": "2026-12-28T12:06:43.1066151Z",
-    "Resolved": false,
-    "Resolution": "",
-    "ResolutionCommit": ""
+    "Resolved": true,
+    "Resolution": "Removed the second bank slope on the dry Forest path. The marked ground now stays level with the surrounding field.",
+    "ResolutionCommit": "b89e48cc564a7663876dc3cc53cd6ea6b735fff8",
+    "ResolvedUtc": "2026-12-30T21:08:56Z"
   },
   {
     "Id": "0db6ae7d29ff4d5892ee2eb1bc88b772",
@@ -10615,9 +10621,10 @@
     "Z": -5.9633923,
     "Text": "weird elevation",
     "UpdatedUtc": "2026-12-28T12:06:57.5731599Z",
-    "Resolved": false,
-    "Resolution": "",
-    "ResolutionCommit": ""
+    "Resolved": true,
+    "Resolution": "Removed the second bank slope on the dry Forest path. The marked ground now stays level with the surrounding field.",
+    "ResolutionCommit": "b89e48cc564a7663876dc3cc53cd6ea6b735fff8",
+    "ResolvedUtc": "2026-12-30T21:08:56Z"
   },
   {
     "Id": "cac44e72b6b4457a981ae388605dbe2b",
@@ -10628,9 +10635,10 @@
     "Z": -3.1791325,
     "Text": "weird elevation",
     "UpdatedUtc": "2026-12-28T12:07:36.9233715Z",
-    "Resolved": false,
-    "Resolution": "",
-    "ResolutionCommit": ""
+    "Resolved": true,
+    "Resolution": "Removed the second bank slope on the dry Forest path. The marked ground now stays level with the surrounding field.",
+    "ResolutionCommit": "b89e48cc564a7663876dc3cc53cd6ea6b735fff8",
+    "ResolvedUtc": "2026-12-30T21:08:56Z"
   },
   {
     "Id": "446490c7e8444ba6b28ff1a689c00240",
@@ -10641,9 +10649,10 @@
     "Z": -5.0492005,
     "Text": "weird elevation",
     "UpdatedUtc": "2026-12-28T12:07:47.0900177Z",
-    "Resolved": false,
-    "Resolution": "",
-    "ResolutionCommit": ""
+    "Resolved": true,
+    "Resolution": "Removed the second bank slope on the dry Forest path. The marked ground now stays level with the surrounding field.",
+    "ResolutionCommit": "b89e48cc564a7663876dc3cc53cd6ea6b735fff8",
+    "ResolvedUtc": "2026-12-30T21:08:56Z"
   },
   {
     "Id": "34a9a6927c1a46669a180a35a68bc4fe",
@@ -10654,9 +10663,10 @@
     "Z": -4.845067,
     "Text": "this has a torn piece of geometry",
     "UpdatedUtc": "2026-12-28T12:08:09.7568879Z",
-    "Resolved": false,
-    "Resolution": "",
-    "ResolutionCommit": ""
+    "Resolved": true,
+    "Resolution": "Joined the fitted Forest bank to the neighboring water and bed at the open seam.",
+    "ResolutionCommit": "b89e48cc564a7663876dc3cc53cd6ea6b735fff8",
+    "ResolvedUtc": "2026-12-30T21:08:56Z"
   },
   {
     "Id": "ba76067a3ec946429d60b0da04fb029f",
@@ -10667,9 +10677,10 @@
     "Z": 5.691688,
     "Text": "there posts should be stacked vertically and be built from cylinders",
     "UpdatedUtc": "2026-12-28T12:09:00.8234054Z",
-    "Resolved": false,
-    "Resolution": "",
-    "ResolutionCommit": ""
+    "Resolved": true,
+    "Resolution": "Kept the shaft and flat end grain on one upright cylinder and removed the inset at the transition.",
+    "ResolutionCommit": "b89e48cc564a7663876dc3cc53cd6ea6b735fff8",
+    "ResolvedUtc": "2026-12-30T21:08:56Z"
   },
   {
     "Id": "ff229c8b4bcb4d5da96a8d501c3e639b",
@@ -10677,12 +10688,13 @@
     "Map": "Forest",
     "X": 1751.7158,
     "Y": 379.67056,
-    "Z": -0.00003528841,
+    "Z": -3.528841e-05,
     "Text": "stump not built correctly verticall",
     "UpdatedUtc": "2026-12-28T12:09:12.5569959Z",
-    "Resolved": false,
-    "Resolution": "",
-    "ResolutionCommit": ""
+    "Resolved": true,
+    "Resolution": "Rebuilt the two-tile Forest stump as an upright cut trunk with a flared root base.",
+    "ResolutionCommit": "b89e48cc564a7663876dc3cc53cd6ea6b735fff8",
+    "ResolvedUtc": "2026-12-30T21:08:56Z"
   },
   {
     "Id": "c4261e067d0a4c43a9693670f3bfdec2",
@@ -10707,9 +10719,10 @@
     "Z": 54,
     "Text": "problem here where high ground is on low ground",
     "UpdatedUtc": "2026-12-28T13:39:30.6749927Z",
-    "Resolved": false,
-    "Resolution": "",
-    "ResolutionCommit": ""
+    "Resolved": true,
+    "Resolution": "Excluded the empty foreground stamp from the high shelf so the path stays at floor height.",
+    "ResolutionCommit": "b89e48cc564a7663876dc3cc53cd6ea6b735fff8",
+    "ResolvedUtc": "2026-12-30T21:08:56Z"
   },
   {
     "Id": "ce15ba2ea7704ca8ab7f0b762a0f75d8",
@@ -10720,9 +10733,10 @@
     "Z": 54,
     "Text": "this cliff here and others like it, I want the space left by the irregular line to be the front side of the irregular line mostly going down",
     "UpdatedUtc": "2026-12-28T13:42:15.4917376Z",
-    "Resolved": false,
-    "Resolution": "",
-    "ResolutionCommit": ""
+    "Resolved": true,
+    "Resolution": "Extended the exposed stone face beneath the irregular grass edge on both orientations of the cliff return.",
+    "ResolutionCommit": "b89e48cc564a7663876dc3cc53cd6ea6b735fff8",
+    "ResolvedUtc": "2026-12-30T21:08:56Z"
   },
   {
     "Id": "5da69910389d48ada74c9390283a901c",
@@ -10747,9 +10761,10 @@
     "Z": 173.40622,
     "Text": "telescope should be two cylinders with different sized ends coming towards the camera slightly.\nThe model needs normal maps and metal for telescope",
     "UpdatedUtc": "2026-12-28T13:48:11.9416114Z",
-    "Resolved": false,
-    "Resolution": "",
-    "ResolutionCommit": ""
+    "Resolved": true,
+    "Resolution": "Angled the telescope toward the camera with two different barrel diameters, curved normals and polished metal.",
+    "ResolutionCommit": "b89e48cc564a7663876dc3cc53cd6ea6b735fff8",
+    "ResolvedUtc": "2026-12-30T21:08:56Z"
   },
   {
     "Id": "cddb31062dd2463db30566cb2e6a1179",
@@ -10760,9 +10775,10 @@
     "Z": 159.34596,
     "Text": "top detail should match the cone shaped top better",
     "UpdatedUtc": "2026-12-28T13:49:02.4752911Z",
-    "Resolved": false,
-    "Resolution": "",
-    "ResolutionCommit": ""
+    "Resolved": true,
+    "Resolution": "Refined the tower cone with a smoother circular profile and tip.",
+    "ResolutionCommit": "b89e48cc564a7663876dc3cc53cd6ea6b735fff8",
+    "ResolvedUtc": "2026-12-30T21:08:56Z"
   },
   {
     "Id": "0bf804940b9c4ee48d2c80a58048d49d",
@@ -11046,9 +11062,10 @@
     "ModelY": -0.99017334,
     "ModelZ": 6.5098195,
     "UpdatedUtc": "2026-12-29T22:20:06.579733Z",
-    "Resolved": false,
-    "Resolution": "",
-    "ResolutionCommit": ""
+    "Resolved": true,
+    "Resolution": "Rounded the sap drop and smoothed its normals across the bulb.",
+    "ResolutionCommit": "b89e48cc564a7663876dc3cc53cd6ea6b735fff8",
+    "ResolvedUtc": "2026-12-30T21:08:56Z"
   },
   {
     "Id": "e386c82546dc4f61a85a10fb26bf3c0a",
@@ -11057,7 +11074,7 @@
     "X": 456.5,
     "Y": 190.24327,
     "Z": 4.743268,
-    "Text": "shadow shows this isn\u0027t a very top down acurate model",
+    "Text": "shadow shows this isn't a very top down acurate model",
     "ModelId": "(O)771",
     "ModelName": "Fiber",
     "ModelRevision": "1eaf7d65dc77",
@@ -11065,9 +11082,10 @@
     "ModelY": -1.7567291,
     "ModelZ": 4.743268,
     "UpdatedUtc": "2026-12-29T22:20:38.746691Z",
-    "Resolved": false,
-    "Resolution": "",
-    "ResolutionCommit": ""
+    "Resolved": true,
+    "Resolution": "Spread the fiber into a low fan of distinct blades so its shadow follows the bundle.",
+    "ResolutionCommit": "b89e48cc564a7663876dc3cc53cd6ea6b735fff8",
+    "ResolvedUtc": "2026-12-30T21:08:56Z"
   },
   {
     "Id": "633f49738f1043af8fae478834e573cb",
@@ -11084,9 +11102,10 @@
     "ModelY": -3.451294,
     "ModelZ": 7.0487094,
     "UpdatedUtc": "2026-12-29T22:20:54.213392Z",
-    "Resolved": false,
-    "Resolution": "",
-    "ResolutionCommit": ""
+    "Resolved": true,
+    "Resolution": "Gave the two projecting hardwood limbs their own volume.",
+    "ResolutionCommit": "b89e48cc564a7663876dc3cc53cd6ea6b735fff8",
+    "ResolvedUtc": "2026-12-30T21:08:56Z"
   },
   {
     "Id": "fc0276c51d6848019e46a5a615ddbb35",
@@ -11103,9 +11122,10 @@
     "ModelY": -3.3118439,
     "ModelZ": 6.188156,
     "UpdatedUtc": "2026-12-29T22:21:18.346819Z",
-    "Resolved": false,
-    "Resolution": "",
-    "ResolutionCommit": ""
+    "Resolved": true,
+    "Resolution": "Built the clay pile from five overlapping round lobes.",
+    "ResolutionCommit": "b89e48cc564a7663876dc3cc53cd6ea6b735fff8",
+    "ResolvedUtc": "2026-12-30T21:08:56Z"
   },
   {
     "Id": "7427cdf694634d8088d200d63a2a9186",
@@ -11122,9 +11142,10 @@
     "ModelY": -3.2908936,
     "ModelZ": 5.2090993,
     "UpdatedUtc": "2026-12-29T22:21:48.530094Z",
-    "Resolved": false,
-    "Resolution": "",
-    "ResolutionCommit": ""
+    "Resolved": true,
+    "Resolution": "Added copper highlights on exposed metal and kept the stone matrix matte.",
+    "ResolutionCommit": "b89e48cc564a7663876dc3cc53cd6ea6b735fff8",
+    "ResolvedUtc": "2026-12-30T21:08:56Z"
   },
   {
     "Id": "930f1c469e4d41d8aa92ffaec3569c14",
@@ -11133,7 +11154,7 @@
     "X": 902.5,
     "Y": 189.89987,
     "Z": 5.3998756,
-    "Text": "normal doesn\u0027t cover properly. mesh also doesnt cover correctly",
+    "Text": "normal doesn't cover properly. mesh also doesnt cover correctly",
     "ModelId": "(O)380",
     "ModelName": "Iron Ore",
     "ModelRevision": "1eaf7d65dc77",
@@ -11141,9 +11162,10 @@
     "ModelY": -2.1001282,
     "ModelZ": 5.3998756,
     "UpdatedUtc": "2026-12-29T22:22:27.914227Z",
-    "Resolved": false,
-    "Resolution": "",
-    "ResolutionCommit": ""
+    "Resolved": true,
+    "Resolution": "Refitted the iron ore lobes to the painted outline and carried their normals to the rim.",
+    "ResolutionCommit": "b89e48cc564a7663876dc3cc53cd6ea6b735fff8",
+    "ResolvedUtc": "2026-12-30T21:08:56Z"
   },
   {
     "Id": "a1dc500a87304bb188934207226a4d2e",
@@ -11152,7 +11174,7 @@
     "X": 1015.5,
     "Y": 190.5,
     "Z": 7,
-    "Text": "mesh doesn\u0027t cover sprite and needs normal",
+    "Text": "mesh doesn't cover sprite and needs normal",
     "ModelId": "(O)384",
     "ModelName": "Gold Ore",
     "ModelRevision": "1eaf7d65dc77",
@@ -11160,9 +11182,10 @@
     "ModelY": -1.5,
     "ModelZ": 7,
     "UpdatedUtc": "2026-12-29T22:22:55.313355Z",
-    "Resolved": false,
-    "Resolution": "",
-    "ResolutionCommit": ""
+    "Resolved": true,
+    "Resolution": "Extended the gold ore body to the sprite perimeter with shaped surface normals.",
+    "ResolutionCommit": "b89e48cc564a7663876dc3cc53cd6ea6b735fff8",
+    "ResolvedUtc": "2026-12-30T21:08:56Z"
   },
   {
     "Id": "7c4019b699114148936af5eef767f4a5",
@@ -11179,9 +11202,10 @@
     "ModelY": -2.151535,
     "ModelZ": 6.3484616,
     "UpdatedUtc": "2026-12-29T22:23:20.413413Z",
-    "Resolved": false,
-    "Resolution": "",
-    "ResolutionCommit": ""
+    "Resolved": true,
+    "Resolution": "Reshaped the iridium core and extended the projecting crystals to the sprite outline.",
+    "ResolutionCommit": "b89e48cc564a7663876dc3cc53cd6ea6b735fff8",
+    "ResolvedUtc": "2026-12-30T21:08:56Z"
   },
   {
     "Id": "388ea0f2721a4ae3bb90a0d4805a504a",
@@ -11198,9 +11222,10 @@
     "ModelY": 2.1423492,
     "ModelZ": 7.6423473,
     "UpdatedUtc": "2026-12-29T22:24:26.913319Z",
-    "Resolved": false,
-    "Resolution": "",
-    "ResolutionCommit": ""
+    "Resolved": true,
+    "Resolution": "Moved the left quartz tip out to the painted point.",
+    "ResolutionCommit": "b89e48cc564a7663876dc3cc53cd6ea6b735fff8",
+    "ResolvedUtc": "2026-12-30T21:08:56Z"
   },
   {
     "Id": "dd35c68bb38a4f2ca13765b8c17aa373",
@@ -11217,9 +11242,10 @@
     "ModelY": 0.38452148,
     "ModelZ": 7.8845177,
     "UpdatedUtc": "2026-12-29T22:25:07.879935Z",
-    "Resolved": false,
-    "Resolution": "",
-    "ResolutionCommit": ""
+    "Resolved": true,
+    "Resolution": "Rounded the parsnip around its long axis and fitted its projected outline to the stencil.",
+    "ResolutionCommit": "b89e48cc564a7663876dc3cc53cd6ea6b735fff8",
+    "ResolvedUtc": "2026-12-30T21:08:56Z"
   },
   {
     "Id": "f72127dddc7647ef900956368705337a",
@@ -11236,9 +11262,10 @@
     "ModelY": 1.7554932,
     "ModelZ": 10.255486,
     "UpdatedUtc": "2026-12-29T22:25:24.146604Z",
-    "Resolved": false,
-    "Resolution": "",
-    "ResolutionCommit": ""
+    "Resolved": true,
+    "Resolution": "Enlarged the acorn volume to cover the painted nut.",
+    "ResolutionCommit": "b89e48cc564a7663876dc3cc53cd6ea6b735fff8",
+    "ResolvedUtc": "2026-12-30T21:08:56Z"
   },
   {
     "Id": "69e80ea4f824410b8700f2b8965b20e3",
@@ -11255,9 +11282,10 @@
     "ModelY": -1.0332794,
     "ModelZ": 5.4667215,
     "UpdatedUtc": "2026-12-29T22:47:03.169Z",
-    "Resolved": false,
-    "Resolution": "",
-    "ResolutionCommit": ""
+    "Resolved": true,
+    "Resolution": "Turned the projecting wood twig upward.",
+    "ResolutionCommit": "b89e48cc564a7663876dc3cc53cd6ea6b735fff8",
+    "ResolvedUtc": "2026-12-30T21:08:56Z"
   },
   {
     "Id": "2ce57ba8bbb64ef98f076ed2d02088f5",
@@ -12716,5 +12744,208 @@
     "Resolution": "The two sides of the waterfall now descend to the same water level as the curtain while keeping the upper bank level.",
     "ResolutionCommit": "50e3d9d20241849ca36fa448d2d9515d2f5781f0",
     "ResolvedUtc": "2026-12-30T20:34:24.722Z"
+  },
+  {
+    "Id": "c4776301657845cd86b2bd38886b5a9f",
+    "Save": "457810770",
+    "Map": "Farm",
+    "X": 978.5,
+    "Y": 253.7071,
+    "Z": 37.20711,
+    "Text": "those logs you made really suck",
+    "UpdatedUtc": "2026-12-30T20:13:54.050431Z",
+    "Resolved": true,
+    "Resolution": "Restacked the farmhouse firewood in six staggered rows with varied log sizes and beveled ends.",
+    "ResolutionCommit": "b89e48cc564a7663876dc3cc53cd6ea6b735fff8",
+    "ResolvedUtc": "2026-12-30T21:08:56Z"
+  },
+  {
+    "Id": "b948f56248484bdd9f5d097c4d84290a",
+    "Save": "457810770",
+    "Map": "Farm",
+    "X": 1192.5,
+    "Y": 315.75876,
+    "Z": 5.258749,
+    "Text": "model should be shorter and match better",
+    "UpdatedUtc": "2026-12-30T20:14:35.324897Z",
+    "Resolved": true,
+    "Resolution": "Lowered the three-stone cluster and fitted each lobe to the sprite.",
+    "ResolutionCommit": "b89e48cc564a7663876dc3cc53cd6ea6b735fff8",
+    "ResolvedUtc": "2026-12-30T21:08:56Z"
+  },
+  {
+    "Id": "5e540e24173f4c0b93303ca4f1a04747",
+    "Save": "457810770",
+    "Map": "Farm",
+    "X": 398.5,
+    "Y": 845.1413,
+    "Z": 10.641297,
+    "Text": "this is part of the circular opening. opening is facing camera kinda of",
+    "UpdatedUtc": "2026-12-30T20:17:36.158203Z",
+    "Resolved": true,
+    "Resolution": "Tilted the fallen log opening toward the camera and widened the hollow behind its raised rim.",
+    "ResolutionCommit": "b89e48cc564a7663876dc3cc53cd6ea6b735fff8",
+    "ResolvedUtc": "2026-12-30T21:08:56Z"
+  },
+  {
+    "Id": "6ec2780f46334a0ca9962cd612e26ef9",
+    "Save": "457810770",
+    "Map": "Farm",
+    "X": 132.5,
+    "Y": 782.47253,
+    "Z": 1.9725038,
+    "Text": "left and right root tip should be thinner and longer",
+    "UpdatedUtc": "2026-12-30T20:18:08.658083Z",
+    "Resolved": true,
+    "Resolution": "Extended and tapered both outer stump roots.",
+    "ResolutionCommit": "b89e48cc564a7663876dc3cc53cd6ea6b735fff8",
+    "ResolvedUtc": "2026-12-30T21:08:56Z"
+  },
+  {
+    "Id": "e2bc92cff7d14ea9967c2d55dd8246f8",
+    "Save": "457810770",
+    "Map": "Farm",
+    "X": 240.5,
+    "Y": 1042.5,
+    "Z": 54,
+    "Text": "when player stand behind this cliff he is raised up to the height of this cliff",
+    "GroundSprite": {
+      "Number": 413,
+      "Sheet": "Maps/spring_outdoorsTileSheet",
+      "Layer": "Front"
+    },
+    "UpdatedUtc": "2026-12-30T20:18:47.774774Z",
+    "Resolved": true,
+    "Resolution": "Kept the walking surface behind the foreground cliff at the lower level while retaining the visible rim.",
+    "ResolutionCommit": "b89e48cc564a7663876dc3cc53cd6ea6b735fff8",
+    "ResolvedUtc": "2026-12-30T21:08:56Z"
+  },
+  {
+    "Id": "30db809a49af436ebbeca8e8e953d099",
+    "Save": "457810770",
+    "Map": "Farm",
+    "X": 687.5,
+    "Y": 810.5,
+    "Z": -4,
+    "Text": "here the rock underwater is blocking the tree refleciton which is wrong",
+    "GroundSprite": {
+      "Number": 852,
+      "Sheet": "Maps/spring_outdoorsTileSheet2",
+      "Layer": "Back"
+    },
+    "UpdatedUtc": "2026-12-30T20:19:45.942884Z",
+    "Resolved": true,
+    "Resolution": "Clipped reflected banks at water level and joined adjacent tree samples so the submerged rock leaves the reflection visible.",
+    "ResolutionCommit": "b89e48cc564a7663876dc3cc53cd6ea6b735fff8",
+    "ResolvedUtc": "2026-12-30T21:08:56Z"
+  },
+  {
+    "Id": "f802c58d71324d8082e3fe6d062872eb",
+    "Save": "457810770",
+    "Map": "Farm",
+    "X": 1190.5,
+    "Y": 1045.5,
+    "Z": 108,
+    "Text": "this ground is supposed to be the elevation from the left with the cliff behind going down",
+    "GroundSprite": {
+      "Number": 375,
+      "Sheet": "Maps/spring_outdoorsTileSheet",
+      "Layer": "Back"
+    },
+    "UpdatedUtc": "2026-12-30T20:20:47.274766Z",
+    "Resolved": true,
+    "Resolution": "Closed the short side gap between rock courses so this field continues the left shelf and descends once toward the pond.",
+    "ResolutionCommit": "b89e48cc564a7663876dc3cc53cd6ea6b735fff8",
+    "ResolvedUtc": "2026-12-30T21:08:56Z"
+  },
+  {
+    "Id": "526218b65da448a98550d77db8d70bbc",
+    "Save": "457810770",
+    "Map": "Farm",
+    "X": 1240.5,
+    "Y": 947.9005,
+    "Z": 66.40051,
+    "Text": "this post is on the low ground behind the high ground",
+    "UpdatedUtc": "2026-12-30T20:21:07.591318Z",
+    "Resolved": true,
+    "Resolution": "Anchored the side post to the lower path behind the painted cliff.",
+    "ResolutionCommit": "b89e48cc564a7663876dc3cc53cd6ea6b735fff8",
+    "ResolvedUtc": "2026-12-30T21:08:56Z"
+  },
+  {
+    "Id": "9f7259d7bab94e2086fcfdd351adb675",
+    "Save": "457810770",
+    "Map": "Farm",
+    "X": 1240.5,
+    "Y": 367.5,
+    "Z": 14,
+    "Text": "the posts are well aligned but there is strange shadow here",
+    "UpdatedUtc": "2026-12-30T20:22:32.174716Z",
+    "Resolved": true,
+    "Resolution": "Assigned the bark above each side cap to the preceding cylinder so light follows the surface through the join.",
+    "ResolutionCommit": "b89e48cc564a7663876dc3cc53cd6ea6b735fff8",
+    "ResolvedUtc": "2026-12-30T21:08:56Z"
+  },
+  {
+    "Id": "6e7f5a51722249c48d3f3789ede414ec",
+    "Save": "457810770",
+    "Map": "Farm",
+    "X": 1071.5,
+    "Y": 255,
+    "Z": 25.5,
+    "Text": "a few missing pixel going left from the hand rail",
+    "UpdatedUtc": "2026-12-30T20:23:09.191548Z",
+    "Resolved": true,
+    "Resolution": "Extended the short farmhouse handrail return to cover the missing left pixels.",
+    "ResolutionCommit": "b89e48cc564a7663876dc3cc53cd6ea6b735fff8",
+    "ResolvedUtc": "2026-12-30T21:08:56Z"
+  },
+  {
+    "Id": "dadff64db3cc4d94bc21f908b0b1b21a",
+    "Save": "457810770",
+    "Map": "Farm",
+    "X": 919.5,
+    "Y": 154.9,
+    "Z": 14.4,
+    "Text": "posts seem find but strange shadows",
+    "UpdatedUtc": "2026-12-30T20:23:43.458584Z",
+    "Resolved": true,
+    "Resolution": "Matched the post lighting surface to the full cylinder and removed the sunken strip at the cap.",
+    "ResolutionCommit": "b89e48cc564a7663876dc3cc53cd6ea6b735fff8",
+    "ResolvedUtc": "2026-12-30T21:08:56Z"
+  },
+  {
+    "Id": "eb4f962ea25f41b8b057e9c249119677",
+    "Save": "457810770",
+    "Map": "Farm",
+    "X": 758.5,
+    "Y": 87.5,
+    "Z": 48,
+    "Text": "this cliff 3d tile is not capturing cliff well",
+    "ModelId": "cliff:outdoorsTileSheet:296",
+    "ModelName": "Diagonal · 296",
+    "ModelRevision": "9452a9f",
+    "UpdatedUtc": "2026-12-30T20:24:08.493994Z",
+    "Resolved": true,
+    "Resolution": "Fitted two projecting rock lobes beneath the diagonal grass edge on outdoor tile 296.",
+    "ResolutionCommit": "b89e48cc564a7663876dc3cc53cd6ea6b735fff8",
+    "ResolvedUtc": "2026-12-30T21:08:56Z"
+  },
+  {
+    "Id": "6dd2469fd2ff42da95c0ab28b7500fc8",
+    "Save": "457810770",
+    "Map": "FarmCave",
+    "X": 93.5,
+    "Y": 56.62,
+    "Z": 21.119999,
+    "Text": "all the mine wall sprites need better 3d geometry",
+    "ModelId": "cliff:mine:108",
+    "ModelName": "Mine wall · 108",
+    "ModelRevision": "14680c7e962f",
+    "UpdatedUtc": "2026-12-30T20:24:44.744018Z",
+    "Resolved": true,
+    "Resolution": "Added stone relief across shared mine wall corners using the painted rock detail, with a bounded slope and level floor.",
+    "ResolutionCommit": "b89e48cc564a7663876dc3cc53cd6ea6b735fff8",
+    "ResolvedUtc": "2026-12-30T21:08:56Z"
   }
 ]
