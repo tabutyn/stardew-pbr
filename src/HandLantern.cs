@@ -16,7 +16,8 @@ internal static class HandLantern
         LanternMotion.Equipped(Game1.player.CurrentItem?.QualifiedItemId);
     // Sample on the game thread. Render workers receive this frame's gain.
     internal static float CursorGain=>LanternMotion.Gain(Held,
-        !RenderSettings.Current.StudyLamp && ReviewYard.Study(Game1.currentLocation,out _));
+        !RenderSettings.Current.StudyLamp && ReviewYard.Study(Game1.currentLocation,out _),
+        Game1.currentLocation is { } location && LocalSky.Cave(location));
     static bool HasOne=>Game1.player.Items.Any(item=>LanternMotion.Equipped(item?.QualifiedItemId));
     internal static string Status=>Held?"Held":HasOne?"In pack":"Get one";
 

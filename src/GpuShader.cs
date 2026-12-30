@@ -10,7 +10,9 @@ uniform int underground;
 // Share attenuation between the direct pass and cascade senders. Leave
 // headroom at the socket while giving oblique pools a longer shoulder.
 float fixtureEnergy(float fall,float d2) {
-    if(underground!=0)return 1.23*fall*sqrt(fall)/(1.+d2/3350.);
+    // Underground, soften the hot spot and spread a greater fraction of
+    // the light to the outer floor. Keep the socket's finite reach.
+    if(underground!=0)return .53*fall*sqrt(fall)/(1.+d2/6650.);
     return 1.45*fall*fall/(1.+d2/2050.);
 }
 float floorFill(){return underground!=0?.18:.10;}
@@ -387,7 +389,7 @@ void main() {
     // direct term, or cascade history, including when the slider is zero.
     // Enclosed stone returns more of the fixtures' light. Only raise
     // measured indirect illumination, preserving dark unlit passages.
-    bounce*=float(indirectPercent)*(underground!=0?.016:.01);
+    bounce*=float(indirectPercent)*(underground!=0?.013:.01);
     if(inspectLight==3) {
         // Raw static source cells, before interval tracing and temporal
         // blending. Keep probe resolution and show missing coverage as black.

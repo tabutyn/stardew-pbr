@@ -33,6 +33,9 @@ internal static class LanternMotionChecks
         check(LanternMotion.Gain(false,false)==.5f && LanternMotion.Gain(true,false)==1 &&
             LanternMotion.Gain(false,true)==0 && LanternMotion.Gain(true,true)==0,
             "the surface ring keeps half power, the item restores full power and the study can mute both");
+        check(LanternMotion.Gain(false,false,true)==.8f && LanternMotion.Gain(true,false,true)==1 &&
+            LanternMotion.Gain(false,true,true)==0 && LanternMotion.Gain(true,true,true)==0,
+            "mine cursor raises the empty-hand light to 80 percent, respecting the held lantern and mute");
         const int width=128,height=96;
         var frame=new Frame(width,height,new byte[3*width*height],new int[width*height],
             new[]{new Sprite(Kind.Ground,0,0,width,height),new Sprite(Kind.Box,48,26,24,38)},

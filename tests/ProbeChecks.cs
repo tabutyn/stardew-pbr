@@ -229,14 +229,23 @@ internal static class ProbeChecks
         var uncovered=FieldImage(true);
         check(Enumerable.Range(0,w*h).Count(i=>i%w>=168 && Channel(blocked[i],0)+10<Channel(uncovered[i],0))>12 &&
             uncovered[sample]==full,"a breakable rock shadows the far floor and mining it clears that shadow");
-        // Count distinct cast directions on the same floor in a single draw.
-        // No lamp is moved or disabled between the four measurements.
+        // Compare identical low-power sockets on the same white floor. The
+        // cave has a lower peak but a greater fraction reaches the outer floor.
+        gpu.Inspect=LightInspection.Direct;
+        light.Fixtures.Clear();
+        light.Fixtures.Add(new(new(160.5f,90.5f,20),new(.45f),192));
+        var ordinary=FieldImage(true);
         light.Sky=Sky.Cave(null);
+        var cave=FieldImage(true);
+        int Near(uint[] a)=>Channel(a[90*w+160],0);
+        int Outer(uint[] a)=>Channel(a[90*w+230],0);
+        check(Near(cave)>40 && Near(cave)*3<Near(ordinary)*2 &&
+            Outer(cave)*Near(ordinary)>Outer(ordinary)*Near(cave)*2,
+            $"cave sockets spread a dimmer peak over a wider pool ({Near(cave)}/{Outer(cave)} vs {Near(ordinary)}/{Outer(ordinary)})");
         light.Fixtures.Clear();
         // Ceiling transport borrows the pose texture units. A translucent
         // creature must leave exactly the same cursor on compute and idle draws.
         var previousSource=light.Source;
-        gpu.Inspect=LightInspection.Direct;
         light.Source=new(130,90,18);
         light.Moving=new[]{jelly with {Transmission=new(.08f,.62f,.12f)}};
         int priorSolves=gpu.CeilingSolves;
@@ -248,6 +257,7 @@ internal static class ProbeChecks
         light.Moving=Array.Empty<ModelInstance>();
         light.Source=previousSource;
         gpu.Inspect=LightInspection.Combined;
+        // Count distinct cast directions in one draw with all four lamps.
         foreach(var point in new Vector3[]{new(96,90,16),new(224,90,16),new(160,26,16),new(160,154,16)})
             light.Fixtures.Add(new(point,new(1.1f),192));
         var emptyRoom=FieldImage(true);

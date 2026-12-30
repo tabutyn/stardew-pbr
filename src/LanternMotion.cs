@@ -7,7 +7,9 @@ namespace StardewPBR;
 internal sealed class LanternMotion
 {
     internal const float PointerGain=.5f;
-    internal static float Gain(bool held,bool muted)=>muted?0:held?1:PointerGain;
+    internal const float CavePointerGain=.8f;
+    internal static float Gain(bool held,bool muted,bool underground=false)=>
+        muted?0:held?1:underground?CavePointerGain:PointerGain;
     internal const string ItemId="BallRoller.StardewPBR_HandLantern";
     internal const string QualifiedId="(O)"+ItemId;
     internal static bool Equipped(string? heldItem)=>heldItem==QualifiedId;

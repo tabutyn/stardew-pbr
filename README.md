@@ -4,7 +4,7 @@ Move a lantern over your own farm, watch shadows move behind the buildings and s
 
 ## Try the preview
 
-This experimental SMAPI mod adds live lighting and depth of field indoors and outdoors in single-player. A small pixel ring follows the surface under the mouse. Try moving up a tree from its roots into its leaves, then through a gap in the branches. The ring casts a warm light at 50% strength with any tool or an empty hand. Selecting the Hand Lantern raises the same light to full strength and adds a suspended marker and dotted guide. When you hand-pick fruit, the visible pickup briefly lights its surroundings in the fruit’s color.
+This experimental SMAPI mod adds live lighting and depth of field indoors and outdoors in single-player. A small pixel ring follows the surface under the mouse. Try moving up a tree from its roots into its leaves, then through a gap in the branches. The ring casts a warm light at 50% strength with any tool or an empty hand, rising to 80% in caves. Selecting the Hand Lantern raises the same light to full strength and adds a suspended marker and dotted guide. When you hand-pick fruit, the visible pickup briefly lights its surroundings in the fruit’s color.
 
 The title screen and open game menus use their native sprites for surface normals, metalness, roughness and depth. Move the pointer to aim the menu light and focus the lens. In menus, **Q** compares the artwork and **C** cycles through the material channels. The occlusion map appears in world views. Choose **X → Graphics → Scene → Aperture camera** in the world to change focus effects. The renderer prepares the destination scene during save loading and door transitions so the first revealed world frame already has lighting.
 
