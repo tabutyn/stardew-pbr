@@ -308,6 +308,7 @@ internal sealed partial class SpriteLandscape
         if(flexible.Count!=0)GradeFields(flexible,region,stacks,stairs);
         BuildApproaches(region);
         JoinOpenShelves(region,stacks);
+        JoinGradedSides();
         conflicts=FitContacts(map,owners);
         // A side flush with the initial field can be exposed by a
         // connecting shelf. Re-seat its two rails on the final vertices.

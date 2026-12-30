@@ -67,6 +67,8 @@ internal static class GeometryTests
             linked.GorgeFoundation(16,96)==52 && linked.GorgeFoundation(144,96)==52 &&
             linked.Support(120,48)==GorgeBridge.Bed &&
             spans.All(s=>s.NativeLanding==60),"the measured pair keeps the two suspended spans level across an open gorge");
+        check(QuarryLanding.Approach(88*16,22*16)==WalkLevels.Rise,
+            "the full high bank continues behind the upstream return");
         check(Enumerable.Range(0,h-1).All(y=>land.Height((y+1)*w+120)-land.Height(y*w+120)>-1) &&
             land.Height(120)>-.1f && land.Height(96*w+120)==0,
             "the gorge bed rises to the adjoining rock without folding its projected rows");

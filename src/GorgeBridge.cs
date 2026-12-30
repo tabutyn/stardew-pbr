@@ -30,7 +30,7 @@ internal static class GorgeBridge
         // Let the approach narrow on the upstream side. The low
         // shoreline stays open while the outer cliff retains its height.
         float upstream=Ease((turn-64-y)/96f);
-        float bank=Ease((x-abutment+32)/32f);
+        float bank=Ease((x-abutment+48)/32f);
         across+=(bank-across)*upstream;
         float south=Ease((y-turn)/64f);
         return WalkLevels.Rise*(across+(1-across)*south);

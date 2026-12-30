@@ -1382,6 +1382,9 @@ internal static class SpriteWorldChecks
                 "a taper below a second ledge does not pull the uphill toe down");
             check(SpriteLandscape.HorizontalGap(land.At(33,16),land.At(34,16))<.001f,
                 "the diagonal shoulder meets the next front against a raised field");
+            check(land.At(36,14).Transition!=null && land.Grade(37,10,out var behind) &&
+                behind.Z(0,160)==0 && land.Grade(37,14,out var capGrade) && capGrade.Z(0,240)==rise,
+                "the lower rail of the vertical return rises from the preceding toe to the next cap");
             check(Enumerable.Range(5,16).All(x=>H(x,10)==rise && H(x,25)==0) &&
                 H(22,19)==rise && H(28,14)==2*rise && H(29,22)==rise,
                 "the carpenter yard, building foundation, elevated bluff and foot follow their fields");

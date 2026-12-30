@@ -71,6 +71,15 @@ internal sealed partial class SpriteLandscape
             }
             float lower=grades[end*Width+right].Right;
             float Top(int u)=>lower+(baseZ-lower)*Math.Clamp((right+1-u)/(float)(right-last),0,1);
+            // The open end can reach further north than the front.
+            // It starts on the low field under the preceding wall and
+            // climbs to the cap, then follows the horizontal landing.
+            int cap=end-1;
+            while(cap>0 && At(last,cap-1).Asset is {Front:true,Side:false})cap--;
+            int rear=cap;
+            while(rear>0 && grades.ContainsKey((rear-1)*Width+last+1))rear--;
+            bool climb=rear<cap && At(last,cap).Asset?.Kind==ReliefKind.Cap &&
+                At(last+1,rear-1).Asset is {Toe:true} && At(last+1,rear-1).Z==lower;
             for(int col=x;col<=right;col++)
             {
                 int begin=end;
@@ -85,8 +94,39 @@ internal sealed partial class SpriteLandscape
                 {
                     int p=y*Width+col;
                     if(!grades.TryGetValue(p,out var old) || old.Crest!=grade.Crest)break;
-                    grades[p]=old with {Start=top,Plateau=Top(col),EastPlateau=Top(col+1)};
+                    grades[p]=climb && y<cap
+                        ?new(Top(col),Top(col+1),lower,cap*16,rear*16)
+                        :old with {Start=top,Plateau=Top(col),EastPlateau=Top(col+1)};
                 }
+            }
+        }
+    }
+
+    // At a rising return both neighbours can move. Sample the final
+    // field on one side and the ramp on the other, keeping all rigid
+    // stone faces and the staircase frame outside this operation.
+    void JoinGradedSides()
+    {
+        foreach(var (p,field) in approaches)
+        {
+            if(field.Length!=256)continue;
+            foreach(int dx in new[]{-1,1})
+            {
+                int i=p+dx;
+                if((uint)(p%Width+2*dx)>=Width || stairSides.Contains(i) ||
+                    grid[i].Asset is not { } tile || tile.Boundary is {Turn:true} ||
+                    tile.Kind!=(dx>0?ReliefKind.WestHigh:ReliefKind.EastHigh) ||
+                    !grades.TryGetValue(i+dx,out var ramp))continue;
+                int row=i/Width*16;
+                float seat=grid[i].Mount;
+                float High(int v)
+                {
+                    var c=field[Math.Min(15,v)*16+(dx>0?15:0)];
+                    return (dx>0?v==16?c.C:c.B:v==16?c.D:c.A)-seat;
+                }
+                float Low(int v)=>ramp.Z(dx>0?0:16,row+v)-seat;
+                if(Enumerable.Range(0,17).Any(v=>High(v)<Low(v)))continue;
+                grid[i]=grid[i] with {Transition=SpriteTile.FitRails(tile,Low,High)};
             }
         }
     }
