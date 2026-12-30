@@ -15,8 +15,79 @@ internal sealed class LakeBed
     internal readonly List<Patch> Patches=new();
     readonly MapWindow area;
     readonly LakeSediment? art;
-    readonly float[] bottom;
-    internal float Height(int i)=>bottom[i];
+    // One entry per water sample. A negative index identifies the paired
+    // triangular fans in a one-pixel inlet. Zero is outside the basin.
+    readonly int[] cells;
+    readonly int width,height;
+    internal float Height(int i)
+    {
+        int id=cells[i];
+        if(id==0)return float.NaN;
+        var p=Patches[Math.Abs(id)-1];
+        return Trace(new(i%width+.5f,i/width+.5f+p.Level,p.Level),Vector3.UnitZ,p.Level,out var hit)
+            ?hit.Z:float.NaN;
+    }
+
+    // Follow the ray away from a light (or the eye) to the first actual
+    // submerged triangle. Step between XY cells, never across a dry strip,
+    // another water level or a cut edge of this camera's reconstruction.
+    internal bool Trace(Vector3 start,Vector3 toward,float level,out Vector3 hit)
+    {
+        hit=default;
+        if(toward.Z<=.00001f)return false;
+        var ray=-toward/toward.Z;
+        float u=start.X,v=start.Y-level;
+        int x=(int)Floor(u),y=(int)Floor(v);
+        int sx=Math.Sign(ray.X),sy=Math.Sign(ray.Y);
+        if(x==u && sx<0)x--;
+        if(y==v && sy<0)y--;
+        float dx=sx==0?float.PositiveInfinity:Abs(1/ray.X);
+        float dy=sy==0?float.PositiveInfinity:Abs(1/ray.Y);
+        float tx=sx==0?dx:(sx<0?u-x:x+1-u)*dx;
+        float ty=sy==0?dy:(sy<0?v-y:y+1-v)*dy;
+        int last=0;
+        while((uint)x<width && (uint)y<height)
+        {
+            int id=cells[y*width+x];
+            if(id==0)return false;
+            if(id!=last)
+            {
+                int k=Math.Abs(id)-1;
+                var patch=Patches[k];
+                if(patch.Level!=level)return false;
+                float t=Intersect(patch);
+                if(id<0)t=Min(t,Intersect(Patches[k+1]));
+                if(float.IsFinite(t))
+                {
+                    hit=start+t*ray;
+                    return true;
+                }
+                last=id;
+            }
+            float next=Min(tx,ty);
+            if(!float.IsFinite(next))break;
+            if(tx==next){x+=sx;tx+=dx;}
+            if(ty==next){y+=sy;ty+=dy;}
+        }
+        return false;
+
+        float Intersect(Patch p)=>Min(Face(p.A,p.B,p.C),Face(p.A,p.C,p.D));
+        float Face(Vector3 a,Vector3 b,Vector3 c)
+        {
+            var ab=b-a;var ac=c-a;
+            var h=Vector3.Cross(ray,ac);
+            float det=Vector3.Dot(ab,h);
+            if(Abs(det)<1e-7f)return float.PositiveInfinity;
+            var from=start-a;
+            float r=Vector3.Dot(from,h)/det;
+            if(r<-.00001f || r>1.00001f)return float.PositiveInfinity;
+            var q=Vector3.Cross(from,ab);
+            float s=Vector3.Dot(ray,q)/det;
+            if(s<-.00001f || r+s>1.00001f)return float.PositiveInfinity;
+            float t=Vector3.Dot(ac,q)/det;
+            return t>=-.00001f?Max(0,t):float.PositiveInfinity;
+        }
+    }
 
     // Stored height units, at half-tile intervals. Zero slope on entry
     // into the flat centre. The values are distances BELOW the local sea.
@@ -91,7 +162,7 @@ internal sealed class LakeBed
     {
         area=frame.Area;art=frame.World.BottomArt;
         int w=frame.Width,h=frame.Height;
-        bottom=new float[w*h];Array.Fill(bottom,float.NaN);
+        width=w;height=h;cells=new int[w*h];
         const short dry=short.MinValue;
         var levels=new short[w*h];
         int left=w,right=0,top=h,end=0;
@@ -176,19 +247,13 @@ internal sealed class LakeBed
                 var sink=new Vector3(x+.5f,row+.5f,level-Drop(.5f,sea || level==TidalArt.BeachWater));
                 Patches.Add(new(A,B,sink,D,level));
                 Patches.Add(new(C,D,sink,B,level));
-                bottom[y*w+x]=sink.Z;
+                cells[y*w+x]=1-Patches.Count;
                 return;
             }
             bool turn=size==1 && a+c==0 && b+d>0;
             Patches.Add(turn?new(B,C,D,A,level):new(A,B,C,D,level));
-            // Sample the two actual A-C triangles for the height map.
             for(int v=0;v<size;v++)
-            for(int u=0;u<size;u++)
-            {
-                float s=(u+.5f)/size,t=(v+.5f)/size;
-                bottom[(y+v)*w+x+u]=level-(turn? (b+d)*.5f :
-                    s>=t?a+(b-a)*s+(c-b)*t:a+(c-d)*s+(d-a)*t);
-            }
+                Array.Fill(cells,Patches.Count,(y+v)*w+x,size);
         }
         for(int y=top;y<end;y+=step)
         for(int x=left;x<right;x+=step)
@@ -229,7 +294,7 @@ internal sealed class LakeBed
         Vector3 Sample(uint ink,Vector3 fallback)=>(ink>>24)<90?fallback:new(ink&255,(ink>>8)&255,(ink>>16)&255);
         Vector3 soil=sandy?new(218,186,132):new(170,128,80);
         Vector3 rock=new(118,97,82);
-        float grain=((int)(Hash(x,y)&15)-7)*.009f;
+        float grain=((int)(Hash(x,y)&15)-7)*.013f;
         if(art!=null)
         {
             soil=Sample(art.Soil[i],soil);
@@ -237,8 +302,11 @@ internal sealed class LakeBed
             var water=art.Water[i];
             grain+=((int)(water&255)+(int)(water>>8&255)+(int)(water>>16&255)-360)*.00022f;
         }
-        var albedo=Vector3.Lerp(soil,rock,gravel*(sandy?.5f:.95f));
+        // Keep a contrasting edge and sunward facet on the small stones
+        // even when the seasonal soil swatch is close to the rock colour.
+        var albedo=Vector3.Lerp(soil,rock,gravel*(sandy?.65f:1));
+        grain+=.32f*(Stone(x,y-1)-Stone(x,y+1));
         float t=Math.Clamp(depth/(sandy?20:16),0,1);
-        return Vector3.Clamp(albedo*(.88f+grain-.24f*t)+new Vector3(0,9,14)*t,Vector3.Zero,new(255));
+        return Vector3.Clamp(albedo*(1+grain-.18f*t)+new Vector3(0,9,14)*t,Vector3.Zero,new(255));
     }
 }

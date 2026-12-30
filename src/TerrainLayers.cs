@@ -152,7 +152,22 @@ internal sealed partial class SpriteLandscape
                     {
                         // The structural sprite partitions the two fields.
                         // The layer mask selects paint independently.
-                        samples[pixel]=stair!.Value.AtBoundary(edge,x*16+u,y*16+v,seat);
+                        var run=stair!.Value;
+                        if(v<edge.FirstUpper(u))
+                            samples[pixel]=run.Surface(x*16+u,y*16+v,seat);
+                        else if(placement.Z!=run.Low)
+                        {
+                            // A linked diagonal can bound a second, graded
+                            // terrace. Preserve its original upper rail.
+                            var c=placement.Cell(u,v);
+                            int dz=placement.Z-seat;
+                            samples[pixel]=new(c.A+dz,c.B+dz,c.C+dz,c.D+dz);
+                        }
+                        else
+                        {
+                            float z=run.Shelf-seat;
+                            samples[pixel]=new(z,z,z,z);
+                        }
                     }
                     else if(layer.Tile.Barrier)
                     {
@@ -202,7 +217,12 @@ internal sealed partial class SpriteLandscape
                     if(grid[i].Asset?.Boundary is not { } link ||
                         link.South!=port && (started || link.North!=port))
                     {
-                        if(started || y<=s.Y)break;
+                        // The head can begin on the first tread while
+                        // the matching cap projects one tile farther up.
+                        // Only accept a cap pointing into the same corner.
+                        if(started || y<s.Y || y==s.Y && (y==0 ||
+                            grid[i-Width].Asset is not {Kind:ReliefKind.Cap,Boundary:{ } cap} ||
+                            cap.North!=port))break;
                         continue;
                     }
                     started=true;

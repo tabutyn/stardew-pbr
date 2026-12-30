@@ -35,4 +35,10 @@ The fitted bank, exposed water and floor have separate roles. The floor continue
 
 Run the Release test suite for corner, margin, deck, flat-center, material, lighting and camera checks. In Object Review inspect the river in front of the yard, then press **Shift+K** while walking to visit the south pond on the Standard Farm copy. Left-drag to orbit. **U** cycles normal, transparent and hidden water. **M** toggles the mesh. **Q** keeps the original comparison. **H** opens the terrain editor and **V** switches to the normalized height map.
 
-This pass covers geometry and inspection. Fish movement and projected fish shadows still use their existing estimated depth. The inventory records coverage for subsequent regional tuning.
+## Swimming and light
+
+Each lane takes its depth from the floor at its centre. When a turn or dive approaches a shoal, the whole fish rises along the game camera ray, keeping the painted outline and the gaps between fins. Sun and lantern rays from those same vertices intersect the first floor triangles along their paths. The camera checks the nearest bed again so a foreground bank can hide a farther shadow.
+
+In RGB, the visible floor contribution falls from 89% at the lip to about 34% under 16 units of water before surface reflections. Fish fade with their own submersion. The GPU lights the transmitted sediment independently of the native blue water color. Move the cursor across a reflected figure to check that the image bends with the moving wake and settles afterward. In orbit, the planar reflection pass supports a single water level per scene.
+
+The seasonal fixtures exercise the Object Review river and Standard Farm south pond. The inventory lists other layouts for region-specific validation.

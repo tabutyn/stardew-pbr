@@ -356,6 +356,24 @@ internal static class TerrainTests
             "the reflected rounded figure has no missing interior rows or spill onto the bank");
         check(!mirrors.ContainsKey(57*w+40) && mirrors.ContainsKey(57*w+36) && mirrors.ContainsKey(57*w+44),
             "the opening between reflected boots stays transparent");
+        var stroke=new CursorRipples();
+        stroke.Update(s,s.Pick(31,61).Point,0);
+        var disturbance=stroke.Update(s,s.Pick(42,64).Point,.07);
+        var live=new LightWindow(w,h){View=new(0,0,w,h,40,72),Rings=disturbance};
+        l.PrepareSoftware(live);
+        var farmer=new[]{figure};
+        var movingImage=l.Receivers(live,farmer,null,null).Data.ToArray();
+        // Leave the exact same crest, surface shading and highlights.
+        // Only the sampling position of the reflected figure changes.
+        for(int i=0;i<live.Water.Count;i++)
+        {
+            var sample=live.Water[i];
+            live.Water[i]=(sample.Index,sample.Surface with {Bend=default});
+        }
+        var steadyImage=l.Receivers(live,farmer,null,null).Data;
+        var warped=Enumerable.Range(0,w*h).Where(i=>movingImage[i].Glow!=steadyImage[i].Glow).ToArray();
+        check(warped.Length>4 && warped.All(r.Receiver) && warped.Any(mirrors.ContainsKey),
+            "an active cursor wake displaces the reflected farmer on wet pixels independently of glints");
         r.UpdateActors(Array.Empty<Cutout>(),mirrors);
         check(mirrors.Count==0,"a departed volume leaves no reflected spans");
         var wave=Reflections.Waves(83,97,1.112f);

@@ -1085,7 +1085,7 @@
     "(O)384": {"name":"Gold Ore","category":"Objects","asset":"Maps/springobjects","frame":384,"geometryRevision":"1eaf7d65dc77"},
     "(O)386": {"name":"Iridium Ore","category":"Objects","asset":"Maps/springobjects","frame":386,"geometryRevision":"1eaf7d65dc77"},
     "(O)388": {"name":"Wood","category":"Objects","asset":"Maps/springobjects","frame":388,"geometryRevision":"1eaf7d65dc77","revokedUtc":"2026-12-29T15:32:55Z"},
-    "(O)390": {"name":"Stone","category":"Objects","asset":"Maps/springobjects","frame":390,"geometryRevision":"1eaf7d65dc77"},
+    "(O)390": {"name":"Stone","category":"Objects","asset":"Maps/springobjects","frame":390,"geometryRevision":"1eaf7d65dc77","reviewedRevision":"1eaf7d65dc77","reviewedUtc":"2026-12-29T17:20:22.131707Z"},
     "(O)392": {"name":"Nautilus Shell","category":"Objects","asset":"Maps/springobjects","frame":392,"geometryRevision":"1eaf7d65dc77"},
     "(O)393": {"name":"Coral","category":"Objects","asset":"Maps/springobjects","frame":393,"geometryRevision":"1eaf7d65dc77"},
     "(O)394": {"name":"Rainbow Shell","category":"Objects","asset":"Maps/springobjects","frame":394,"geometryRevision":"1eaf7d65dc77"},

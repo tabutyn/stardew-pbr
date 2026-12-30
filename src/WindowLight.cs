@@ -107,11 +107,13 @@ internal sealed unsafe partial class ShadowDevice
         var panes=data.Windows;
         number(locations.Count,panes.Count);
         number(locations.Sampler,13);
+        // DesktopGL validates the pane sampler even on outdoor draws
+        // that never enter the window branch. Reuse the receiver texture.
+        Unit(13);bindTexture(Texture,panes.Count==0?field.Id:paneMap.Id);
+        Unit(0);
         if(panes.Count==0)return;
         var dir=data.Scale.Stored(data.Sky.Direction);
         var slope=dir / -dir.Y;
         triple(locations.Slope,slope.X,slope.Y,slope.Z);
-        Unit(13);bindTexture(Texture,paneMap.Id);
-        Unit(0);
     }
 }

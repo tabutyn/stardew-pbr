@@ -370,6 +370,12 @@ void main() {
         factor*=response;
         extra*=response;
     }
+    // Premultiplied lake bed albedo belongs under the same diffuse
+    // lighting as this receiver. Keep reflections and glints above it.
+    if(!actor && glow.w>0.) {
+        vec3 bed=mod(floor(glow.w/vec3(1.,256.,65536.)),256.);
+        shine+=factor*bed;
+    }
     factor*=ink.rgb;
     shine+=extra+diffuse*(actor?0.0:params.y*24.0);
     if(preview!=0) {

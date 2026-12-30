@@ -292,6 +292,9 @@ internal sealed class Reflections
         return (Max(0,u+v-1)*.5f,Vector3.Normalize(new Vector3(.009f*u-.007f*v,.016f*u+.014f*v,1)));
     }
 
+    // Only cursor wakes perturb the reflected image. Limit the mirror
+    // offset to about two source pixels, with zero offset in still water.
+    internal static Vector2 ReflectionShift(Vector2 bend)=>bend*6;
     internal static Vector2 Refraction(Vector2 tilt)=>tilt*(.36f/(1+Abs(tilt.X)+Abs(tilt.Y)));
     internal static float WakeGain(float rise)=>1+.054f*rise/CursorRipples.Amplitude;
     internal static Vector3 Glint(float crest)=>new Vector3(1.85f,2.04f,2.13f)*crest;
@@ -300,7 +303,7 @@ internal sealed class Reflections
     // in the worker's window. The render thread resolves the mirrored texel
     // against this draw's sprites, even between ripple updates.
     internal readonly record struct Sample(int Mirror,Vector3 Tint,Vector3 Still,Vector3 Sun,
-        Vector3 Incident,float Mix,float ActorMix,float Crest,float Coverage,Vector3 WaterShare,Vector2 Bend=default,int Width=0,Vector3 Normal=default,Vector3 BedTint=default)
+        Vector3 Incident,float Mix,float ActorMix,float Crest,float Coverage,Vector3 WaterShare,Vector2 Bend=default,int Width=0,Vector3 Normal=default,uint Substrate=0)
     {
         internal MirrorRay Resolve(Dictionary<int,ActorSample>? moving,int clearance)
         {
@@ -313,20 +316,27 @@ internal sealed class Reflections
             return MirrorRay.From(Still,Sun,Mix,clearance);
         }
 
-        internal void Apply(in MirrorRay image,float exposure,ref Vector3 factor,ref Vector3 emission,FishLayer? fish=null,int receiver=-1)
+        // Return the diffuse bed ink separately. It shares the receiver's
+        // illumination, including sun visibility, without dividing by a
+        // near-zero red channel in the game's blue water artwork.
+        internal Vector3 Apply(in MirrorRay image,float exposure,ref Vector3 factor,ref Vector3 emission,FishLayer? fish=null,int receiver=-1)
         {
             float mix=image.Mix;
             var color=image.Color+image.Sun*exposure;
             // Use the premultiplied water's share of each original
             // channel. The stone beneath the wash keeps its own lighting.
-            factor*=Vector3.One+WaterShare*((Tint+BedTint)*(1-mix)-Vector3.One);
+            float open=1,lit=1;
             if(fish!=null && Mirror>=0 && receiver>=0 && fish.Count!=0)
             {
                 var below=fish.Through(receiver,Width,Bend);
-                factor*=below.Transmission;
+                lit=below.Transmission.X;
+                open=Substrate==0?lit:below.Open;
                 emission+=below.Color*(1-mix);
             }
+            float weight=(Substrate>>24)/255f;
+            factor*=Vector3.One+WaterShare*(Tint*((1-mix)*(1-weight)*open)-Vector3.One);
             emission+=(color*new Vector3(.76f,.90f,1)+Glint(Crest))*Coverage;
+            return Substrate==0?default:Survey.Transmitted(Substrate)*(lit*weight*(1-mix));
         }
     }
 
@@ -354,24 +364,13 @@ internal sealed class Reflections
             float contact=rings.Wave(map,new(x+.5f,y+.5f+level,level));
             wash+=Max(0,contact)*(4-waterDistance[plane])/3f;
         }
-        // Keep the reflected image registered to its plane. Only the
-        // submerged layer refracts, less than half a source pixel.
+        // Keep geometric hits fixed. Sample the reflection and the
+        // transmitted school at different offsets along the same tilt.
         var bend=Refraction(tilt)*amplitude;
         n=Vector3.Normalize(n+new Vector3(bend*.75f,0));
         int s=paintedEdge?-1:Source(plane);
         var waterTint=Tint(plane)*WakeGain(rise);
-        // Express the transmitted floor as an albedo correction. The
-        // compositor lights it with the water instead of emitting light.
-        Vector3 floorTint=default;
-        if(!paintedEdge && bottom.Length!=0 && bottom[plane]!=0)
-        {
-            uint grain=bottom[plane];
-            int j=plane*3;
-            var rgb=map.Frame.Rgb;
-            var baseInk=new Vector3(rgb[j],rgb[j+1],rgb[j+2]);
-            var substrate=Survey.Transmitted(grain)/Vector3.Max(baseInk,new Vector3(28));
-            floorTint=(substrate-waterTint)*((grain>>24)/255f);
-        }
+        uint grain=!paintedEdge && bottom.Length!=0?bottom[plane]:0;
         Vector3 color,sun=Vector3.Zero;
         float mix,actorMix=.60f;
         if(s>=0)
@@ -409,6 +408,6 @@ internal sealed class Reflections
         }
         return new(paintedEdge?-1:plane,waterTint,color,sun,ambient+direct[plane]+torches[plane],
             mix,actorMix,glint*amplitude+Max(0,ring)*3+wash*4,coverage,share,bend,w,
-            paintedEdge?default:n,floorTint);
+            paintedEdge?default:n,grain);
     }
 }

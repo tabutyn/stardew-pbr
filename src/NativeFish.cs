@@ -81,7 +81,7 @@ internal sealed class NativeFish
                 return choices.Length==0?null:choices[seed%choices.Length];
             }
             water.Fish=candidates.Count==0?Array.Empty<Swimmer>():
-                FishHabitat.Populate(scene,here.Name is "Beach" or "BeachNightMarket" or "IslandSouth" or "IslandWest",Pick);
+                FishHabitat.Populate(scene,Pick);
         }
         catch(Exception ex)
         {

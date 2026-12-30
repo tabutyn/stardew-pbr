@@ -82,9 +82,8 @@ internal sealed record ReviewStartup(string Mode,string Slot)
             "farm-path-orbit"=>new Point(41*16,6*16),
             "town-stairs-orbit"=>new Point(20*16+8,45*16+8),
             "town-landing-orbit"=>new Point(24*16+12,40*16+13),
-            // Aim beside the lip on the visible approach. The adjacent
-            // ground at world (354,696) is occluded in the game view.
-            "town-approach-orbit"=>new Point(353,665),
+            // Frame both cliff connections and the full uphill approach.
+            "town-approach-orbit"=>new Point(323,656),
             "town-west-orbit"=>new Point(18*16+8,46*16+8),
             "town-east-orbit"=>new Point(2023,1294),
             // Aim at the exposed side of the bend, clear of the tree on Front.
@@ -187,7 +186,7 @@ internal sealed record ReviewStartup(string Mode,string Slot)
                     if(lit)
                     {
                         if(!live.CanStartOrbit || live.FocusScene(out _) is not {Frame.TerrainReview:false})return;
-                        Orbit? openingView=view=="town-approach-orbit"?new Orbit(155,65):null;
+                        Orbit? openingView=view=="town-approach-orbit"?new Orbit(165,68):null;
                         if(orbit && !live.OpenLaunchOrbit(focus,openingView))return;
                         log.Log($"Terrain Review ready at the {place} in lit{(orbit?" orbit":"")} view.",LogLevel.Info);
                         Finish();

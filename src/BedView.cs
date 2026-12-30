@@ -43,10 +43,9 @@ internal sealed partial class Survey
     {
         var hit=Unproject(x,y,z);
         var color=drawingBed!.Color(hit,bedLevel);
-        // Modest visibility through normal water. The inspection modes
-        // can expose the full albedo without altering shoreline or fish.
-        float drop=Max(0,bedLevel-hit.Z);
-        float weight=.36f/(1+.14f*drop);
+        // Depth is measured at the reprojected triangle, not the surface
+        // pixel directly above it. Preserve the shallow gravel in daylight.
+        float weight=BedVisibility(bedLevel-hit.Z);
         var physical=calibration.Normal(normal);
         color*=.92f+Vector3.Dot(physical,new Vector3(-.18f,.25f,.08f));
         uint ink=Pack(Vector3.Min(color,new Vector3(255)));
@@ -55,10 +54,12 @@ internal sealed partial class Survey
         if(fragmentNormal!=null)fragmentNormal[i]=normal;
     }
 
-    internal static Vector3 Transmitted(uint ink)=>Vector3.Min(new Vector3(255),
-        Rgb(ink)*new Vector3(.43f,.89f,.99f)+new Vector3(4,19,47));
+    internal static float BedVisibility(float depth)=>.89f*Exp(-.061f*Max(0,depth));
 
-    void ThroughWater()
+    internal static Vector3 Transmitted(uint ink)=>Vector3.Min(new Vector3(255),
+        Rgb(ink)*new Vector3(.73f,.98f,1.06f)+new Vector3(3,16,34));
+
+    void ThroughWater(FishLayer? fish)
     {
         if(up<=0 || elevationMap || channel==DisplayMode.Original || scene.Water is not { } water ||
             water.Bed.Patches.Count==0 || WaterMode==WaterView.Normal && (!paint || materialChannel))return;
@@ -106,7 +107,17 @@ internal sealed partial class Survey
                 {
                     bool clear=WaterMode==WaterView.Transparent;
                     var rgb=clear?Vector3.Lerp(Rgb(ink),Transmitted(ink),.32f):Transmitted(ink);
-                    pixels[i]=Pack(Vector3.Lerp(Rgb(pixels[i]),rgb,clear?.82f:(ink>>24)/255f));
+                    // Only the sediment receives the shadow. The open
+                    // fraction of the fish is applied over both layers later.
+                    if(fish!=null)
+                    {
+                        int j=(int)Floor(p.X)+w*(int)Floor(p.Y-p.Z);
+                        var bend=Rings.Active && water.Clearance(j)>2?
+                            Reflections.Refraction(new(fragmentNormal![i].X,fragmentNormal[i].Y)):default;
+                        var below=fish.Through(j,w,bend);
+                        if(below.Open>.0001f)rgb*=below.Transmission.X/below.Open;
+                    }
+                    pixels[i]=Pack(Vector3.Lerp(Rgb(pixels[i]),rgb,clear?.88f:(ink>>24)/255f));
                 }
                 else if(!materialChannel)pixels[i]=Pack(Vector3.Lerp(Rgb(pixels[i]),Rgb(Shade(n,p.Z)),.75f));
             }

@@ -268,7 +268,7 @@ internal sealed unsafe partial class ShadowDevice
         Unit(9);bindTexture(Texture,geometry.Id);
         Unit(10);bindTexture(Texture,albedo.Id);
         Unit(15);bindTexture(Texture,finishes.Id);
-        Unit(14);bindTexture(Texture,resolvedDirection.Id);
+        Unit(14);bindTexture(Texture,Grids==ProbeMode.Cascades?resolvedDirection.Id:field.Id);
         var focus=ArtCamera.Project(data.Focus)/(PatchSize*4);
         // A fixed work unit plus a host submission deadline. Keep the
         // original enqueue time across edits so the outskirts make progress.
