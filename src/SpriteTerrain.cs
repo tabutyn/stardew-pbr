@@ -37,10 +37,61 @@ internal sealed partial class Terrain
     }
     internal int LayerPixel(int x,int y)=>((y+layerY)&15)*16+((x+layerX)&15);
 
-    // The side wall and the rear wall meet at a plumb line. Keep its
-    // world Y and the height of the hidden floor for affected side strips.
-    readonly Dictionary<int,Vector2> rearCorners=new();
-    internal bool RearCorner(int i,out Vector2 foot)=>rearCorners.TryGetValue(i,out foot);
+    // The first covered row is the start of the hidden ground. Its end
+    // is the vertical plane of the rear wall, in world coordinates. Keep
+    // the sampled paths for floor queries, side closures and both renderers.
+    internal readonly record struct RearStrip(Vector3[] West,Vector3[] East)
+    {
+        // Interpolate Z only. Interpolating all three components can
+        // move an integer column off the common edge by a float ulp.
+        internal static Vector3 AtY(Vector3 a,Vector3 b,float y)=>
+            new(a.X,y,a.Z+(b.Z-a.Z)*((y-a.Y)/(b.Y-a.Y)));
+
+        internal static float Height(Vector3[] path,float y)
+        {
+            for(int j=1;j<path.Length;j++)
+            {
+                var a=path[j-1];
+                var b=path[j];
+                if(y>b.Y)continue;
+                if(y<=a.Y)return a.Z;
+                if(y==b.Y)return b.Z;
+                return AtY(a,b,y).Z;
+            }
+            return path[^1].Z;
+        }
+
+        internal float Floor(float y)=>(Height(West,y)+Height(East,y))*.5f;
+    }
+
+    readonly Dictionary<int,RearStrip> stairFloors=new();
+    internal bool StairFloor(int i,out RearStrip floor)=>stairFloors.TryGetValue(i,out floor);
+    readonly Dictionary<int,Vector3[]> rearCorners=new();
+    internal bool RearCorner(int i,out Vector3[] path)=>rearCorners.TryGetValue(i,out path!);
+
+    Vector3[] HiddenPath(Vector3 start,int lip,int wall,SpriteLandscape.Stair? flight)
+    {
+        var end=new Vector3(start.X,wall,start.Z);
+        if(!flight.HasValue || lip+layerY>=flight.Value.Top || start.Y>=wall)
+            return new[]{start,end};
+        var run=flight.Value;
+        var path=new List<Vector3>{start};
+        // Sample on the very same rows as the exposed approach. Adjacent
+        // triangles then share vertices right up to the fractional cut.
+        for(int row=lip+1;;row++)
+        {
+            float z=run.Approach((int)start.X+layerX,row+layerY);
+            var next=new Vector3(start.X,row+z,z);
+            var last=path[^1];
+            if(next.Y<=last.Y)continue;
+            if(next.Y>=wall)
+            {
+                path.Add(next.Y==wall?next:RearStrip.AtY(last,next,wall));
+                return path.ToArray();
+            }
+            path.Add(next);
+        }
+    }
 
     internal readonly List<TileInstance> Instances=new();
     bool[]? instanced;
@@ -57,6 +108,7 @@ internal sealed partial class Terrain
         if(frame.Profiles!=null || frame.World.Coast!=null)BuildBanks(frame);
         if(frame.Profiles?.TownRiverInk!=null)PrepareTownPool(area);
         instanced=new bool[tiles.Length];
+        var turns=new List<(int X,int Y,bool West,Vector3[] Path)>();
         for(int ty=Math.Max(0,area.Y/16);ty<world.Height && ty*16<area.Y+h;ty++)
         for(int tx=Math.Max(0,area.X/16);tx<world.Width && tx*16<area.X+w;tx++)
         {
@@ -147,13 +199,17 @@ internal sealed partial class Terrain
                     int shelf=z+SpriteTile.Rise;
                     if(Height(i)!=shelf || Height(i-w)>=shelf)continue;
                     stairShoulderBacks[i]=shelf;
+                    var run=world.ReturnAt(tx,ty);
+                    if(!run.HasValue && !edge.Turn)continue;
+                    var west=GroundEdge(i-w,x,y-1,-.5f).Bottom;
+                    var east=GroundEdge(i-w,x+1,y-1,.5f).Bottom;
+                    var strip=new RearStrip(HiddenPath(west,y,y+shelf,run),HiddenPath(east,y,y+shelf,run));
+                    if(run.HasValue)stairFloors[i]=strip;
                     if(!edge.Turn)continue;
                     int corner=left+edge.South;
                     if((uint)corner>=w || corner==0 || x!=(edge.South==CliffBoundary.Right?corner-1:corner))continue;
-                    float side=x<corner?.5f:-.5f;
-                    float foot=GroundEdge(i-w,corner,y-1,side).Bottom.Z;
-                    for(int row=y;row<h && row+foot<y+shelf;row++)
-                        rearCorners[row*w+corner]=new(y+shelf,foot);
+                    var path=x<corner?strip.East:strip.West;
+                    turns.Add((corner,y,x<corner,path));
                 }
             }
             if(!whole || grade)continue;
@@ -200,6 +256,18 @@ internal sealed partial class Terrain
                     SetIncline(i,a,b);
                 }
             }
+        }
+
+        // The neighbouring ground can be a falling tread or a rising
+        // field. Follow it until it actually crosses the wall in world Y.
+        foreach(var (x,y,west,path) in turns)
+        for(int row=y;row<h;row++)
+        {
+            int i=row*w+x;
+            var side=GroundEdge(west?i:i-1,x,row,west?-.5f:.5f);
+            if(side.Top.Y>=path[^1].Y)break;
+            rearCorners[i]=path;
+            if(side.Bottom.Y>=path[^1].Y)break;
         }
     }
 }

@@ -88,10 +88,10 @@ internal sealed partial class OrbitMenu : IClickableMenu,IDisposable
         if(elevation)ToggleElevation();
     }
 
-    internal void FrameLaunchSubject()
+    internal void FrameLaunchSubject(Orbit? opening)
     {
         var lens=target.Lens;
-        target=target with {Lens=lens with {Anchor=new(lens.Width*.6f,lens.Height*.5f),Zoom=1.5f},
+        target=target with {View=opening??target.View,Lens=lens with {Anchor=new(lens.Width*.6f,lens.Height*.5f),Zoom=1.5f},
             Channel=DisplayMode.Lit};
     }
 
