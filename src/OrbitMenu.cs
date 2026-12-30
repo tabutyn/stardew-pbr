@@ -88,10 +88,10 @@ internal sealed partial class OrbitMenu : IClickableMenu,IDisposable
         if(elevation)ToggleElevation();
     }
 
-    internal void FrameLaunchSubject(Orbit? opening)
+    internal void FrameLaunchSubject(Orbit? opening,float zoom)
     {
         var lens=target.Lens;
-        float zoom=opening.HasValue?Math.Min(1.5f,Math.Min(lens.Width/216f,lens.Height/160f)):1.5f;
+        if(opening.HasValue)zoom*=Math.Min(1,Math.Min(lens.Width/324f,lens.Height/240f));
         target=target with {View=opening??target.View,Lens=lens with {
             Anchor=new(lens.Width*(opening.HasValue?.5f:.6f),lens.Height*.5f),Zoom=zoom},
             Channel=DisplayMode.Lit};

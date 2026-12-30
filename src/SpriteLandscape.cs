@@ -26,12 +26,15 @@ internal sealed partial class SpriteLandscape
         internal bool Closed=>Lip>0;
         internal int Span=>Tiles*16-(Closed?CliffBoundary.Left:0);
         internal int Radius=>Math.Max(1,Span-CliffBoundary.Left);
+        internal int SouthRun=>Closed?16-Lip%16:0;
+        internal bool Apron {get;init;}=false;
+        internal int Columns=>Tiles+(Apron?1:0);
+        internal int Outside=>Columns*16-Span;
     }
 
-    // One height function in horizontal WORLD coordinates. Its zero-distance
-    // set is the straight top step, not the width of a painted cliff. The
-    // northern and lateral extents can differ, but the same Gaussian and
-    // its zero-gradient cutoff apply on both sides of every sprite seam.
+    // One lower surface in world coordinates. Open slopes fade with distance
+    // to the top step. At a closed return the connected edge also controls
+    // the height at the last corner and along its south-facing continuation.
     internal readonly record struct Stair(int X,int Top,int Bottom,int Low,int Width=32)
     {
         internal float Rise=>Reconstruction.Game.StairRise(Bottom-Top);
@@ -44,11 +47,7 @@ internal sealed partial class SpriteLandscape
         internal float Profile(int row)=>row<Top?Approach(X,row):
             Low+Rise*Math.Clamp((Bottom-row)/(float)(Bottom-Top),0,1);
 
-        float Across(float x)
-        {
-            float d=Math.Max(X-x,x-X-Width)-CliffBoundary.Left;
-            return d<=0?0:d/(x<X?West:East).Radius;
-        }
+        float Across(float x)=>Math.Max(0,Math.Max(X-x,x-X-Width)-CliffBoundary.Left);
 
         float Weight(float dx,float fromHead)
         {
@@ -57,23 +56,65 @@ internal sealed partial class SpriteLandscape
             return t>=1?0:Math.Clamp(Terrain.StairBowl.Weight(t),0,1);
         }
 
+        // Along the lip, keep a share of the descent for the remaining
+        // length around the turn. A cubic eases to level at the last port.
+        // Limit the rise to half the available run, so its steepest part
+        // (1.5 times the average) still projects in the original row order.
+        float Lowering(Shoulder side,float d,float fromHead)
+        {
+            if(d==0 || !side.Closed)return Weight(d/side.Radius,fromHead);
+            float across=side.Radius,south=side.SouthRun;
+            float depth=Math.Abs(Shelf-Board);
+            float share=south/Math.Max(across+south,2*depth);
+            float turn=side.Lip-Top+(Shelf-Board);
+            float along=fromHead-turn;
+            if(d>=across+side.Outside)return 0;
+            float tip;
+            if(along<=0)
+            {
+                // Reach the same northern boundary as the open path.
+                float v=along/Math.Max(1,Radius+turn);
+                tip=v<=-1?0:Math.Clamp(Terrain.StairBowl.Weight(v*v),0,1);
+            }
+            else
+            {
+                float v=Math.Min(1,along/south);
+                tip=(1-v)*(1-v)*(1+2*v);
+            }
+            tip*=share;
+
+            // Interpolate through the corner with a common tangent on
+            // both sides. The grass beyond the apron stays level.
+            float slope=2*tip/(across+side.Outside);
+            if(d>=across)
+            {
+                float u=(d-across)/side.Outside;
+                return (1-u)*(1-u)*(tip*(1+2*u)-slope*(d-across));
+            }
+            float t=d/across;
+            float center=Weight(0,fromHead);
+            return center+(tip-center)*(t*t*(3-2*t))+slope*d*t*(1-t);
+        }
+
         internal float Ground(float x,float worldY)=>
-            Shelf+(Board-Shelf)*Weight(Across(x),worldY-(Top+Board));
+            Shelf+(Board-Shelf)*Lowering(x<X?West:East,Across(x),worldY-(Top+Board));
 
         // The map stores row = Y - Z. Intersect that ray with the same
         // surface for ordinary tiles, split layers and concealed triangles.
         // Bracket in local elevation to keep adjacent vertices identical.
         internal float Approach(int x,int row)
         {
+            var side=x<X?West:East;
             float dx=Across(x),drop=Shelf-Board;
             int r=row-Top;
-            if(dx>=1 || drop==0 || r+drop<=-Radius)return Shelf;
+            if(drop==0 || r+drop<=-Radius || dx>0 &&
+                dx>=side.Radius+(side.Closed?side.Outside:0))return Shelf;
             if(r==0 && dx==0)return Board;
             float lo=Math.Min(0,drop),hi=Math.Max(0,drop);
             for(int j=0;j<23;j++)
             {
                 float z=(lo+hi)*.5f;
-                if(z<drop*(1-Weight(dx,r+z)))lo=z;
+                if(z<drop*(1-Lowering(side,dx,r+z)))lo=z;
                 else hi=z;
             }
             float result=Board+(lo+hi)*.5f;
@@ -308,7 +349,15 @@ internal sealed partial class SpriteLandscape
                 {
                     var edge=grid[y*Width+x].Asset!.Boundary!.Value;
                     span++;
-                    if(span>1 && edge.Turn)return new(span,y*16+edge.Exit(-dx));
+                    if(span>1 && edge.Turn)
+                    {
+                        // The final two columns of the corner and the
+                        // adjacent dry tile are the outside of the turn.
+                        int outer=x+dx;
+                        bool apron=(uint)outer<Width && Clear(y*Width+outer);
+                        if(apron)limit[outer]=y+1;
+                        return new(span,y*16+edge.Exit(-dx)){Apron=apron};
+                    }
                     // At a port on the top of a tile the lip continues
                     // one row north. This tile was already seated by the
                     // terrace solver. Only claim its lower surface.
@@ -353,14 +402,14 @@ internal sealed partial class SpriteLandscape
             // of the boundary tiles joins this surface in AssembleLayers.
             var open=new HashSet<int>();
             var pending=new Queue<int>();
+            bool Clear(int i)=>field>=0 && region[i]==field && grid[i].Asset==null &&
+                grid[i].Transition==null && grid[i].Z==run.Shelf && !grades.ContainsKey(i);
             void Add(int x,int y)
             {
-                if((uint)x>=Width || y<0 || y>head || x<left-west.Tiles || x>=right+east.Tiles ||
+                if((uint)x>=Width || y<0 || y>head || x<left-west.Columns || x>=right+east.Columns ||
                     (y+1)*16<=run.Top-run.Reach || y>=limit.GetValueOrDefault(x,head+1))return;
                 int i=y*Width+x;
-                if(!(y==head && x>=left && x<right) &&
-                    (field<0 || region[i]!=field || grid[i].Asset!=null || grid[i].Transition!=null ||
-                    grid[i].Z!=run.Shelf || grades.ContainsKey(i)))return;
+                if(!(y==head && x>=left && x<right) && !Clear(i))return;
                 if(open.Add(i))pending.Enqueue(i);
             }
             for(int x=left;x<right;x++)Add(x,head);
