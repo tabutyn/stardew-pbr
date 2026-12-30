@@ -5912,9 +5912,10 @@
     "ModelY": 20,
     "ModelZ": 95.5,
     "UpdatedUtc": "2026-12-30T21:25:12.288763Z",
-    "Resolved": false,
-    "Resolution": "",
-    "ResolutionCommit": ""
+    "Resolved": true,
+    "Resolution": "The Town and yard slide now use a shared circular trough with two raised rims. Checked all four seasonal silhouettes.",
+    "ResolutionCommit": "021c1078754342b210537e1d7ea1081b5e85c1c2",
+    "ResolvedUtc": "2026-12-30T21:51:05.094Z"
   },
   {
     "Id": "dc5e30c1689e4a5eb9d0adaa28aed6f5",
@@ -13305,9 +13306,10 @@
     "ModelName": "Playground slide",
     "ModelRevision": "town-native-4",
     "UpdatedUtc": "2026-12-30T21:25:28.655502Z",
-    "Resolved": false,
-    "Resolution": "",
-    "ResolutionCommit": ""
+    "Resolved": true,
+    "Resolution": "Joined the curved slide to the 47-pixel landing, eased the descent and leveled the exit at the sand. All four native silhouettes are covered without spill.",
+    "ResolutionCommit": "021c1078754342b210537e1d7ea1081b5e85c1c2",
+    "ResolvedUtc": "2026-12-30T21:51:05.094Z"
   },
   {
     "Id": "22f9c3a3f0b84c7b9da76b0b40e6f1af",
@@ -13339,9 +13341,10 @@
       "Layer": "Buildings"
     },
     "UpdatedUtc": "2026-12-30T21:26:13.872255Z",
-    "Resolved": false,
-    "Resolution": "",
-    "ResolutionCommit": ""
+    "Resolved": true,
+    "Resolution": "Removed both opaque seat shadows on the private seasonal Town sheets in Remastered. Preserved the posts, native sand, and Original art.",
+    "ResolutionCommit": "021c1078754342b210537e1d7ea1081b5e85c1c2",
+    "ResolvedUtc": "2026-12-30T21:51:05.094Z"
   },
   {
     "Id": "cf12aa4112ba45a8978f1ad204bab313",

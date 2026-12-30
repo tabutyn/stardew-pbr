@@ -1,0 +1,59 @@
+using System.Text.Json;
+using StardewPBR;
+
+// Search the native layers, including occluded tiles. An occurrence is a
+// candidate for a regression test, never evidence of a defect by itself.
+internal static class PinSurvey
+{
+    const string Yard="StardewPBR_ReviewYard_";
+
+    static string Signature(xTile.Map map,int x,int y,Action<string>? collect=null)
+    {
+        var layers=new List<string>();
+        foreach(var l in map.Layers)
+            if((uint)x<l.LayerWidth && (uint)y<l.LayerHeight && l.Tiles[x,y] is { } t)
+            {
+                var frame=$"{t.TileSheet.ImageSource}#{t.TileIndex}";
+                collect?.Invoke(frame);
+                layers.Add($"{l.Id}={frame}");
+            }
+        return string.Join(" ",layers);
+    }
+
+    internal static void Run(string file,SortedDictionary<string,xTile.Map> maps)
+    {
+        using var doc=JsonDocument.Parse(File.ReadAllBytes(file));
+        var pins=new List<object>();
+        var unknown=new List<string>();
+        var frames=new SortedDictionary<string,SortedDictionary<string,List<string>>>(StringComparer.Ordinal);
+        foreach(var pin in doc.RootElement.EnumerateArray())
+        {
+            if(pin.TryGetProperty("Resolved",out var closed) && closed.GetBoolean())continue;
+            var id=pin.GetProperty("Id").GetString()!;
+            var name=pin.GetProperty("Map").GetString()!;
+            string? asset=name==Yard+TownStreet.Page?"Maps/Town":
+                name.StartsWith(Yard,StringComparison.Ordinal)?
+                    CliffVisit.Stops.FirstOrDefault(v=>Yard+v.MapKey==name)?.Asset:"Maps/"+name;
+            int x=(int)Math.Floor(pin.GetProperty("X").GetDouble()/16);
+            int y=(int)Math.Floor((pin.GetProperty("Y").GetDouble()-pin.GetProperty("Z").GetDouble())/16);
+            if(asset==null || !maps.TryGetValue(asset,out var map) || Signature(map,x,y,k=>frames.TryAdd(k,new(StringComparer.Ordinal))) is not {Length:>0} stack)
+            {
+                unknown.Add(id);
+                continue;
+            }
+            pins.Add(new{id,asset,x,y,stack});
+        }
+        foreach(var (asset,map) in maps)
+        foreach(var layer in map.Layers)
+        for(int y=0;y<layer.LayerHeight;y++)
+        for(int x=0;x<layer.LayerWidth;x++)
+        {
+            if(layer.Tiles[x,y] is not { } t ||
+                !frames.TryGetValue($"{t.TileSheet.ImageSource}#{t.TileIndex}",out var contexts))continue;
+            var key=Signature(map,x,y);
+            if(!contexts.TryGetValue(key,out var sites))contexts.Add(key,sites=new());
+            sites.Add($"{asset} {layer.Id} {x},{y}");
+        }
+        Console.WriteLine(JsonSerializer.Serialize(new{pins,unknown,frames},new JsonSerializerOptions{WriteIndented=true}));
+    }
+}
