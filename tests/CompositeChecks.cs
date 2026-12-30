@@ -206,6 +206,45 @@ internal static unsafe class CompositeChecks
                 check(ShadowSide(Daylight(360,item))<0 && ShadowSide(Daylight(1080,item))>0 &&
                     Daylight(360,none).SequenceEqual(bare),
                     "GPU pickup shadow follows the sun and clears on collection without a lamp");
+                // Compare the same moving mesh on raised turf and level sand.
+                // Ignore its own pixels and isolate direct sun from lamps and AO.
+                var turf=new byte[(w+1)*(h+1)];
+                Array.Fill(turf,(byte)(GroundTiers.StepHeight*GroundTiers.Units),0,(w+1)*90);
+                var yard=new Scene(new Frame(w,h,new byte[w*h*3],new int[w*h],
+                    new[]{new Sprite(Kind.Ground,0,0,w,h)},Array.Empty<Vector2>(),
+                    Tiles:new TileInfo[((w+15)/16)*((h+15)/16)])
+                    {Reconstruction=Reconstruction.Game,TurfHeights=turf});
+                var yardLight=new Lighting(yard);
+                var walkers=new[]{46,136}.Select(y=>{
+                    var actor=new Cutout(140,y,16,28){IsFarmer=true};
+                    for(int j=y-27;j<y;j++)for(int x=134;x<146;x++)actor.Paint(x,j);
+                    actor.Volume=ActorVolume.FromSprite(actor,.32f,ActorProfile.Default);
+                    return actor;
+                }).ToArray();
+                var clear=new LightWindow(w,h){View=new(0,0,w,h,0,0),Sky=Sky.Review,Actors=walkers,
+                    RequestedLantern=new(-300,0,24)};
+                yardLight.PrepareLive(clear);
+                uint[] SunPass(Cutout[] actors)
+                {
+                    var field=yardLight.Receivers(clear,actors,null,null);
+                    field.Settings=new(){AmbientOcclusionPercent=0};
+                    actual.Composite(field,dest);
+                    return Read(dest.Color);
+                }
+                var covered=SunPass(walkers);
+                var uncovered=SunPass(none);
+                int Footprint(int row)
+                {
+                    static int Green(uint pixel)=>(int)(pixel>>8&255)+255-(int)(pixel>>24);
+                    int count=0;
+                    for(int y=row;y<row+50;y++)for(int x=90;x<134;x++)
+                        if(Green(uncovered[y*w+x])-Green(covered[y*w+x])>35)count++;
+                    return count;
+                }
+                int grassPixels=Footprint(0),sandPixels=Footprint(90);
+                check(yard.ActorSupport(walkers[0])==GroundTiers.StepHeight && yard.ActorSupport(walkers[1])==0 &&
+                    grassPixels>40 && sandPixels>40 && Math.Abs(grassPixels-sandPixels)<25,
+                    $"morning sun casts off-sprite shadows across raised grass ({grassPixels}) and sand ({sandPixels})");
                 // The live blend has no access to the albedo. Compare a lit path
                 // against the same receiver with preview art already present.
                 const int mid=90*w+160;

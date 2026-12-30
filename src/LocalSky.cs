@@ -4,10 +4,13 @@ namespace StardewPBR;
 
 internal static class LocalSky
 {
+    internal static double Seconds=>Game1.currentGameTime?.TotalGameTime.TotalSeconds??0;
+    internal static int? PreviewTime=>RenderSettings.Current.TimeAt(Seconds);
+
     public static Sky Read(GameLocation here)
     {
         if(!here.IsOutdoors)return Sky.Interior;
-        var preview=RenderSettings.Current.LightingTime;
+        var preview=PreviewTime;
         if(ReviewWeather.Active(here))return preview.HasValue?
             Sky.Outdoor(Sky.Minutes(Sky.ReviewTime),Sky.Minutes(1900),Sky.Minutes(2000),0,0,preview):Sky.Review;
         float cloud=here.IsLightningHere()?1:here.IsRainingHere()||here.IsGreenRainingHere()?.9f:

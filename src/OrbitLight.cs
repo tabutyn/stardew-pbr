@@ -333,18 +333,20 @@ internal sealed class OrbitLight
     readonly Lazy<WorldLight> shadows;
     WorldLight Prepare()=>scene.World.Lights(sky,lamp,moving);
 
-    OrbitLight(OrbitLight source,Cutout[] actors,float power)
+    internal int? PreviewMinutes=>sky.PreviewMinutes;
+    OrbitLight(OrbitLight source,Cutout[] actors,float power,Sky sun)
     {
         Pulsing=source.Pulsing;this.power=power;
-        scene=source.scene;sky=source.sky;lamp=source.lamp;
+        scene=source.scene;sky=sun;lamp=source.lamp;
         emitters=source.emitters;near=source.near;nearbyFixtures=source.nearbyFixtures;options=source.options;moving=actors;
         shadows=new(Prepare);
     }
     public OrbitLight Refresh(Scene next,Vector3 offset)=>new(next,sky,lamp+offset,null,options);
-    public OrbitLight WithActors(Cutout[] actors,float seconds=0)
+    public OrbitLight WithActors(Cutout[] actors,float seconds=0,Sky? daylight=null)
     {
         float level=Pulsing?ModelLights.PortalPower(seconds):1;
-        return ReferenceEquals(actors,moving) && level==power?this:new(this,actors,level);
+        var sun=daylight??sky;
+        return ReferenceEquals(actors,moving) && level==power && sun==sky?this:new(this,actors,level,sun);
     }
 
     public OrbitLight(Scene scene,Sky sky,Vector3 lamp,Cutout[]? actors=null)

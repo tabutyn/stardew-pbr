@@ -30,7 +30,7 @@ internal sealed class RenderPanel
             Hook(harmony,Save);
             helper.Events.Display.RenderedActiveMenu+=DrawTab;
             helper.Events.GameLoop.ReturnedToTitle+=(_,_)=>RenderSettings.Current=
-                RenderSettings.Current with {PreviewMinutes=null,InspectOcclusion=false};
+                RenderSettings.Current with {PreviewMinutes=null,SweepStart=null,InspectOcclusion=false};
         }
         catch(Exception ex){log.Log($"Could not register the 3D menu page. {ex}",LogLevel.Warn);}
     }
@@ -196,8 +196,11 @@ internal sealed class RenderPanel
             if(!controls[row].visible)return;
             if(row==Time)
             {
-                int now=s.LightingTime??GameMinutes;
-                RenderSettings.Current=s.WithTime(value.HasValue?now+(value.Value?1:-1)*RenderSettings.TimeStep:null);
+                double seconds=LocalSky.Seconds;
+                int now=s.TimeAt(seconds)??GameMinutes;
+                const int step=RenderSettings.TimeStep;
+                RenderSettings.Current=value.HasValue?
+                    s.WithTime((value.Value?now/step+1:(now-1)/step)*step):s.ToggleSweep(seconds);
                 return;
             }
             if(row==Weight)
@@ -220,7 +223,8 @@ internal sealed class RenderPanel
             save();
         }
         static Rectangle Track(Rectangle r)=>new(r.Left+70,r.Center.Y+12,r.Width-92,8);
-        static Rectangle Auto(Rectangle r)=>new(r.Left+262,r.Center.Y-35,90,36);
+        static Rectangle Auto(Rectangle r)=>new(r.Left+248,r.Center.Y-35,94,36);
+        static Rectangle Live(Rectangle r)=>new(r.Left+350,r.Center.Y-35,86,36);
         void ChangeWeight(int value)
         {
             var s=RenderSettings.Current;
@@ -265,6 +269,11 @@ internal sealed class RenderPanel
                 if(!controls[i].visible || !bounds.Contains(x,y))continue;
                 row=i;
                 if(i==Time && Auto(bounds).Contains(x,y)){Set();return;}
+                if(i==Time && Live(bounds).Contains(x,y))
+                {
+                    RenderSettings.Current=RenderSettings.Current.WithTime(null);
+                    return;
+                }
                 dragging=i==Weight || i==Time;
                 if(dragging)Drag(x,y);
                 else Set();
@@ -283,6 +292,7 @@ internal sealed class RenderPanel
                 Scroll(Math.Clamp(first,row-capacity+1,row));
             }
             else if(key is Keys.Left or Keys.Right)Set(key==Keys.Right);
+            else if(key==Keys.Home && row==Time)RenderSettings.Current=RenderSettings.Current.WithTime(null);
             else if(key is Keys.Space or Keys.Enter)Set();
             else if(key!=Keys.Escape)base.receiveKeyPress(key);
         }
@@ -316,15 +326,18 @@ internal sealed class RenderPanel
                 if(i==Time || i==Weight)
                 {
                     bool time=i==Time;
-                    int minute=time?settings.LightingTime??GameMinutes:0;
+                    int minute=time?settings.TimeAt(LocalSky.Seconds)??GameMinutes:0;
                     string value=!active?"Requires 3D geometry":time?RenderSettings.Clock(minute):$"{settings.Occlusion}%";
                     if(time && active)
                     {
-                        var reset=Auto(bounds);
-                        bool follow=!settings.LightingTime.HasValue;
-                        b.Draw(Game1.staminaRect,reset,ink*(follow?.9f:reset.Contains(mouse)?.32f:.14f));
-                        b.DrawString(font,"Auto",reset.Center.ToVector2(),follow?Color.Wheat:ink,
-                            0,font.MeasureString("Auto")/2,.88f,SpriteEffects.None,1);
+                        void Button(Rectangle area,string label,bool selected)
+                        {
+                            b.Draw(Game1.staminaRect,area,ink*(selected?.9f:area.Contains(mouse)?.32f:.14f));
+                            b.DrawString(font,label,area.Center.ToVector2(),selected?Color.Wheat:ink,
+                                0,font.MeasureString(label)/2,.88f,SpriteEffects.None,1);
+                        }
+                        Button(Auto(bounds),settings.Sweeping?"Stop":"Auto",settings.Sweeping);
+                        Button(Live(bounds),"Live",!settings.Sweeping && !settings.PreviewMinutes.HasValue);
                     }
                     b.DrawString(font,name,new Vector2(x+70,y-33),color);
                     b.DrawString(font,value,new Vector2(bounds.Right-14-font.MeasureString(value).X,y-33),color);

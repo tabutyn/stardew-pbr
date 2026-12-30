@@ -189,7 +189,7 @@ internal sealed class PreviewMenu : IClickableMenu, IDisposable
 {
     readonly record struct Request(int X,int Y,Layer Layer,Options Options,Orbit View);
     readonly int w,h;
-    readonly Sky sky;
+    Sky sky;
     float seconds;
     readonly LiveLighting? live;
     Texture2D screen;
@@ -427,7 +427,9 @@ internal sealed class PreviewMenu : IClickableMenu, IDisposable
         float now=(float)time.TotalGameTime.TotalSeconds;
         bool swimming=layer is (Layer.Lit or Layer.SurfaceNormals or Layer.Normals) &&
             scene.Water is {Fish.Length:>0} && now-seconds>=.08f;
-        if(next==submitted && !swimming)return;
+        bool relight=layer==Layer.Lit && Game1.currentLocation.IsOutdoors && sky.PreviewMinutes!=LocalSky.PreviewTime;
+        if(next==submitted && !swimming && !relight)return;
+        if(relight)sky=LocalSky.Read(Game1.currentLocation);
         seconds=now;
         live?.UpdateFish(scene,seconds);
         if(!swimming && layer is (Layer.Geometry or Layer.SurfaceNormals or Layer.Original or Layer.Compare) &&
