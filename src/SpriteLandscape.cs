@@ -47,22 +47,14 @@ internal sealed partial class SpriteLandscape
             return high+(Rise-SpriteTile.Rise)*Terrain.StairBowl.Weight(t);
         }
 
-        // Ease the exposed ground back onto the rigid upper rail across
-        // the rear lip. At the side it meets the one-pixel bevel between
-        // the upper rail and the last exposed tread. Both layers evaluate
-        // these same vertices, including the ones on the corner's seam.
-        float Rear(int x,int top,int v)
+        // Only the lower field follows the approach. The high side
+        // owns a separate set of vertices right up to the boundary.
+        internal Terrain.BankCell AtBoundary(CliffBoundary edge,int x,int row,int seat)
         {
-            int side=Math.Max(X-x,x-X-Width);
-            float z=side<=6?Height(x,top+v):ApproachHeight(x,top+v);
-            if(v==0)return z;
-            float t=v/16f,along=t*t*(3-2*t);
-            float across=Math.Clamp((side-1)/(1+6*(1-along)),0,1);
-            return z+(Low+SpriteTile.Rise-z)*along*across*across*(3-2*across);
+            if((row&15)<edge.FirstUpper(x&15))return Surface(x,row,seat);
+            float z=Low+SpriteTile.Rise-seat;
+            return new(z,z,z,z);
         }
-        internal Terrain.BankCell RearCell(int x,int top,int v,int seat)=>new(
-            Rear(x,top,v)-seat,Rear(x+1,top,v)-seat,
-            Rear(x+1,top,v+1)-seat,Rear(x,top,v+1)-seat);
 
         internal Terrain.BankCell Surface(int x,int row,float seat=0)=>new(
             Height(x,row)-seat,Height(x+1,row)-seat,Height(x+1,row+1)-seat,Height(x,row+1)-seat);

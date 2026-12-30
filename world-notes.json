@@ -10987,5 +10987,24 @@
     "Resolution": "Restored rounded stone relief on the north wall, including the crown and underside of rock 494. Verified the shared mesh from both sides of the Farm path.",
     "ResolutionCommit": "0464db1a22be335d0113492c045c3bb31db972a1",
     "ResolvedUtc": "2026-12-30T00:52:36.427386Z"
+  },
+  {
+    "Id": "6ae7fe1551e64a299c221dedc73c4813",
+    "Save": "330393898",
+    "Map": "Town",
+    "X": 313.21725,
+    "Y": 729.1821,
+    "Z": 49.57383,
+    "Text": "still bad edge",
+    "GroundSprite": {
+      "Number": 438,
+      "Sheet": "Maps\\fall_outdoorsTileSheet",
+      "Layer": "Front"
+    },
+    "UpdatedUtc": "2026-12-30T00:58:06.0819292Z",
+    "Resolved": true,
+    "Resolution": "Corner 438 now turns west into 414 along a flat upper shelf. A sharp rear wall separates it from the lower stair approach. Verified in Town from both sides.",
+    "ResolutionCommit": "40117e13c1dbcfc37dae5c1bbe7d155898682d97",
+    "ResolvedUtc": "2026-12-30T01:13:46.573655Z"
   }
 ]

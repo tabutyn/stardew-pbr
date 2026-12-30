@@ -37,6 +37,11 @@ internal sealed partial class Terrain
     }
     internal int LayerPixel(int x,int y)=>((y+layerY)&15)*16+((x+layerX)&15);
 
+    // The side wall and the rear wall meet at a plumb line. Keep its
+    // world Y and the height of the hidden floor for affected side strips.
+    readonly Dictionary<int,Vector2> rearCorners=new();
+    internal bool RearCorner(int i,out Vector2 foot)=>rearCorners.TryGetValue(i,out foot);
+
     internal readonly List<TileInstance> Instances=new();
     bool[]? instanced;
     internal bool Instanced(int x,int y)=>instanced?[y/16*columns+x/16]==true;
@@ -127,6 +132,28 @@ internal sealed partial class Terrain
                 }
                 var c=placement.Cell(x-left,y-top);
                 SetHilltopCell(x,y,new(c.A+z,c.B+z,c.C+z,c.D+z),asset!=null);
+            }
+            if(asset?.Boundary is { Rear:true } edge)
+            {
+                // Keep the concealed lower floor and the vertical back
+                // keyed to the same native break as the visible shelf.
+                for(int u=0;u<16;u++)
+                {
+                    int v=edge.FirstUpper(u),x=left+u,y=top+v;
+                    if(v>=16 || (uint)x>=w || y<=0 || y>=h)continue;
+                    int i=y*w+x;
+                    if(Bank(i) || Bank(i-w) || Plank(i) || Plank(i-w) || distance[i]!=0 || distance[i-w]!=0)continue;
+                    int shelf=z+SpriteTile.Rise;
+                    if(Height(i)!=shelf || Height(i-w)>=shelf)continue;
+                    stairShoulderBacks[i]=shelf;
+                    if(!edge.Turn)continue;
+                    int corner=left+edge.South;
+                    if((uint)corner>=w || corner==0 || x!=(edge.South==CliffBoundary.Right?corner-1:corner))continue;
+                    float side=x<corner?.5f:-.5f;
+                    float foot=GroundEdge(i-w,corner,y-1,side).Bottom.Z;
+                    for(int row=y;row<h && row+foot<y+shelf;row++)
+                        rearCorners[row*w+corner]=new(y+shelf,foot);
+                }
             }
             if(!whole || grade)continue;
             if(split!=null)
