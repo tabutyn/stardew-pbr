@@ -58,10 +58,16 @@ internal sealed unsafe partial class ShadowDevice : IDisposable
             transform=(delegate* unmanaged<int,int,byte,float*,void>)Fn("UniformMatrix4fv");
             draw=(delegate* unmanaged<uint,int,uint,void*,int,void>)Fn(gl.Legacy?"DrawElementsInstancedARB":"DrawElementsInstanced");
             error=(delegate* unmanaged<uint>)Fn("GetError");
+            // Filtered shadows store depth in a floating point color target.
+            // NV177 can return clip Z (e.g. 47.83) for gl_FragCoord.z here.
+            // Interpolate clip Z and W together and apply the viewport depth
+            // transform explicitly for both sun and perspective cube faces.
             depthProgram=Link((gl.Legacy?"attribute":"in")+" vec3 position; uniform mat4 light; uniform vec3 offsets["+Batch+"];"+
-                "void main(){gl_Position=light*vec4(position+offsets[gl_InstanceID],1.0);}",
+                (gl.Legacy?"varying":"out")+" vec2 clipZW;"+
+                "void main(){gl_Position=light*vec4(position+offsets[gl_InstanceID],1.0);clipZW=gl_Position.zw;}",
                 (gl.Legacy?"#define OUT gl_FragColor\n":"out vec4 OUT;\n")+
-                "uniform vec3 filterTint; void main(){OUT=vec4(gl_FragCoord.zz,filterTint.r*256.+filterTint.g,filterTint.b);}");
+                (gl.Legacy?"varying":"in")+" vec2 clipZW;uniform vec3 filterTint;"+
+                "void main(){float z=.5*(clipZW.x/clipZW.y)+.5;OUT=vec4(z,z,filterTint.r*256.+filterTint.g,filterTint.b);}");
             colorMask=(delegate* unmanaged<byte,byte,byte,byte,void>)Fn("ColorMask");
             ((delegate* unmanaged<uint,void>)Fn("UseProgram"))(depthProgram);
             int Uniform(string name)=>Location(depthProgram,name);
