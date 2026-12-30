@@ -195,6 +195,27 @@ internal static class AirChecks
             gpu.SetAir(AirMode.Strong);var strong=Image();
             check(Red(original,102)==0 && Red(soft,102)>0 && Red(strong,102)>Red(soft,102),
                 "only the lit part of the air column adds light over a shadowed floor");
+            gpu.SetAir(AirMode.Shafts);
+            var shafts=Image();
+            check(shafts[96*w+208]==original[96*w+208] && shafts[96*w+60]==original[96*w+60] &&
+                Red(shafts,80)>Red(original,80)+8,
+                $"shafts isolate the roof gap and preserve open sky and full shade (gap {Red(original,80)} to {Red(shafts,80)})");
+            frame.Moving=new[]{new ModelInstance(leaves,new(38,0,0))};
+            var closed=Image();
+            gpu.SetAir(AirMode.Off);
+            check(Red(closed,80)==Red(Image(),80),"a moving caster closes the gap without residual haze");
+            frame.Moving=Array.Empty<ModelInstance>();
+            var noon=frame.Sky;
+            frame.Eye=frame.Scale.Eye;
+            frame.Sky=Sky.At(1080,1120,1200,0,0);
+            var evening=Image();
+            gpu.SetAir(AirMode.Shafts);
+            var filtered=Image();
+            check(Red(evening,222)==Red(filtered,222),
+                $"low sun over open ground has no veil from below-ground samples ({Red(evening,222)}, {Red(filtered,222)})");
+            frame.Sky=noon;
+            frame.Eye=Vector3.UnitZ;
+            gpu.SetAir(AirMode.Strong);
             gpu.Inspect=LightInspection.Direct;
             check(Image().SequenceEqual(original),"the isolated direct channel contains no air");
             gpu.SetAir(AirMode.Off);

@@ -57,11 +57,25 @@ The HUD clock and dial follow the lighting preview. Remastered lighting previews
 
 **Window study.** Choose **Scenes → By topic → Interiors → Window study** with GPU lighting and 3D geometry on. Use Scenes to change the layout, shutters, floor, finish, lamp, ceiling, TV or fireplace. Some controls appear only in layouts containing that item. You can also interact with objects in the room. Leave through the door or return through Scenes.
 
-**Light in air.** Use **Graphics → Probes & air** to compare Off, Soft, Strong and Only. Switch **Air light source** between all lights, sun, cursor and fixtures. Try closing the shutters at 5 PM, then moving the cursor beside the fireplace at night. For outdoor tests try the space between two roofs at 6 PM.
+**Light in air.** Use **Graphics → Probes & air** to compare Off, Soft, Strong, Only and Shafts. Switch **Air light source** between all lights, sun, cursor and fixtures. Try closing the shutters at 5 PM, then moving the cursor beside the fireplace at night. For outdoor tests try the space between two roofs at 6 PM.
 
 **Indirect light.** Select a colored rug. Inspect Direct light, Outgoing light and Indirect light in turn. Wait for the probes to update between changes. Compare the color on the baseboard at 100% and 600% indirect gain. Return to RGB to see the combined result. Compare the volume and projected grids under **Light probes**. See [the renderer notes](RENDERING.md) for console equivalents.
 
 Lens and light sampling are fixed. With both 3D geometry and aperture off, the world stays in its original 2D view.
+
+### Inspect the live probe grid
+
+Open **X → Graphics → Probe grid** in a 3D scene. Use the Volume solver if prompted. The dots mark the selected horizontal slice in the world, including probes inside geometry. Pick a square in the image to magnify one probe. A gold cross marks its position if it is on screen. **Dots** hides the overlay. Use the mouse wheel over the panel or the layer buttons to move vertically. Z and step are physical source pixels.
+
+1. Start with **Direct** at the bottom of the panel. Find a sunlit patch of floor or rug. **Outgoing** shows the coarse surface color chart. The 3D solver shades the actual triangle contacts, so this chart is a guide.
+2. Choose **Light** and look **Down** from just above the rug. Each square shows the incoming light on one cube face at one probe. Grid 0 has 4 × 4 rays per face. Each coarser level halves the spatial counts and doubles the face resolution up to 32 × 32. The band shows the local distances along the face normal. The image includes the merged farther returns. **Gain** brightens only this preview.
+3. Switch to **Ray hits** at the same position and direction. Gold means a contact resolved here, including any farther contact that needed its own shading. Blue means the ray reused a matching coarser sample. Dark means the ray missed within range. A black **Light** pixel with a gold hit can be a shaded surface.
+4. **Surface** shows Grid 0 after combining the six faces, one value per probe for a given surface normal. Up is a floor, Down is a ceiling. A bright rug below a probe can light the underside of a shelf above it, even when the floor receives very little. Switch back to **Light** to see the rays again.
+5. Choose **Indirect** to see the surface result. The shader weights up to eight nearby probes by position, visibility and normal, then applies material response and the **Lighting → Indirect** multiplier. Choose **RGB** to return to the composite. These view buttons change the scene behind the panel.
+
+The preview reads completed GPU textures without tracing more rays or exporting a file. During an update the previous matching slice stays visible until a full sweep finishes. An unavailable grid or fallback is labeled.
+
+To isolate light in the air, use **RGB → Back → Probes & air**, choose **Sun** and compare **Off**, **Strong** and **Shafts** at the same hour. Shafts emphasizes sunlight in gaps between outdoor casters and leaves open sky and full shade clear. Indoors it follows the window panes. The optional cursor and fixture glow is weaker. **Only** shows the original scattering pass. The probe images do not contain air effects.
 
 ### Static 3D probe viewer
 

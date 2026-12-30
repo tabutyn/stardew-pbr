@@ -55,7 +55,7 @@ public sealed class ModEntry : Mod
         catch(Exception error){Monitor.Log($"Review weather override unavailable. {error}",LogLevel.Warn);}
         try{LightingClock.Hook(inputHarmony,live);}
         catch(Exception error){Monitor.Log($"Lighting preview clock unavailable. {error}",LogLevel.Warn);}
-        helper.ConsoleCommands.Add("pbr_air","pbr_air [off|soft|strong|only] [all|sun|cursor|fixtures]",(_,args)=>
+        helper.ConsoleCommands.Add("pbr_air","pbr_air [off|soft|strong|only|shafts] [all|sun|cursor|fixtures]",(_,args)=>
         {
             if(GpuComposite.Device is not { } gpu)
             {
@@ -69,7 +69,7 @@ public sealed class ModEntry : Mod
                     !Enum.IsDefined(typeof(AirMode),selected) || args.Length==2 &&
                     (!Enum.TryParse(args[1],true,out source) || !Enum.IsDefined(typeof(AirSource),source)))
                 {
-                    Monitor.Log("pbr_air [off|soft|strong|only] [all|sun|cursor|fixtures]",LogLevel.Info);
+                    Monitor.Log("pbr_air [off|soft|strong|only|shafts] [all|sun|cursor|fixtures]",LogLevel.Info);
                     return;
                 }
                 gpu.AirScope=source;

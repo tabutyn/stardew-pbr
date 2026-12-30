@@ -1,7 +1,7 @@
 namespace StardewPBR;
 
 // Opt-in experiment shared by the live compositor and the orbit camera.
-internal enum AirMode { Off, Soft, Strong, Only }
+internal enum AirMode { Off, Soft, Strong, Only, Shafts }
 internal enum AirSource { All, Sun, Cursor, Fixtures }
 
 internal sealed unsafe partial class ShadowDevice
@@ -10,7 +10,7 @@ internal sealed unsafe partial class ShadowDevice
     internal AirSource AirScope;
     internal string AirLabel=>Air switch
     {
-        AirMode.Off=>"Off",AirMode.Soft=>"Soft",AirMode.Strong=>"Strong",_=>"Air only"
+        AirMode.Off=>"Off",AirMode.Soft=>"Soft",AirMode.Strong=>"Strong",AirMode.Shafts=>"Shafts",_=>"Air only"
     };
     internal void SetAir(AirMode mode)
     {
@@ -170,6 +170,32 @@ float sunColumn(vec3 a,vec3 b,vec3 da,vec3 db,float reach,float falloff) {
     }
     return total*stepMass;
 }
+// Directional contrast across the beam, in physical pixels. Spread
+// neighbouring taps across the width of a tile instead of reproducing
+// a second hard silhouette at a fixed distance. No screen-space history.
+float shaftContrast(vec3 a,vec3 b,vec3 da,vec3 db,float reach,float falloff,float lit) {
+    if(occlude==0 || lit<=.001)return 0.;
+    // Compare the same altitude. At sunset one side of the full 3D
+    // perpendicular would sample below even a completely flat field.
+    vec3 across=vec3(cross(eye,sunDir).xy,0.);
+    across=dot(across,across)<.0001?vec3(1.,0.,0.):normalize(across);
+    vec3 sideA=(sunlightA*vec4(across,0.)).xyz*.5;
+    vec3 sideB=(sunlightB*vec4(across,0.)).xyz*.5;
+    float mass=1.-exp(-reach*falloff);
+    vec2 sides=vec2(0.);
+    for(int i=0;i<16;i++){
+        float f=(float(i)+.5)/16.;
+        float d=reach*falloff<.001?f*reach:-log(1.-f*mass)/falloff;
+        float width=2.+16.*fract(f*7.);
+        sides.x+=airDepth(a+sideA*width,b+sideB*width,da,db,d);
+        sides.y+=airDepth(a-sideA*width,b-sideB*width,da,db,d);
+    }
+    // Reward openings bounded on both sides, less so an isolated
+    // edge. Uninterrupted sky and fully shaded ground contribute zero.
+    vec2 contrast=max(vec2(0.),lit-sides/16.-.03);
+    float opening=.3*min(contrast.x,contrast.y)+.35*(contrast.x+contrast.y);
+    return opening*mix(4.4,2.6,smoothstep(.2,.8,sunDir.z));
+}
 vec4 sunAir(vec3 point,vec3 axis,float reach,float extinction,bool room,float falloff) {
     if(dot(beam,beam)<=.000001)return vec4(0.,0.,0.,1.);
     vec3 startA=(sunlightA*vec4(point,1.)).xyz*.5+.5;
@@ -182,8 +208,13 @@ vec4 sunAir(vec3 point,vec3 axis,float reach,float extinction,bool room,float fa
         litFraction=paneAir(point,axis,reach,startA,startB,slopeA,slopeB);
         if(litFraction<0.)litFraction=overlappingPanes(point,axis,reach,startA,startB,slopeA,slopeB);
     } else litFraction=sunColumn(startA,startB,slopeA,slopeB,reach,falloff);
+    if(airMode==4 && !room)
+        litFraction=shaftContrast(startA,startB,slopeA,slopeB,reach,falloff,litFraction);
     float scatter=phase*extinction*litFraction;
     vec3 sunlit=beam*scatter;
+    // Sashes already isolate the indoor beams. Keep the scene's own
+    // contrast between them, with no global attenuation in either case.
+    if(airMode==4)return vec4(sunlit,1.);
     // The world buffer holds display colours. Give direct light some
     // headroom on the existing sprite as in-scattering gets brighter.
     float peak=max(sunlit.r,max(sunlit.g,sunlit.b));
@@ -279,6 +310,7 @@ vec4 lightInAir(vec3 point,vec3 units,float above) {
         }
     }
     local*=extinction/max(.01,lengthInAir);
+    if(airMode==4)local*=.25;
     sky.rgb+=local/(1.+2.*max(local.x,max(local.y,local.z)));
     return sky;
 }
