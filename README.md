@@ -6,7 +6,7 @@ Move a lantern over your own farm, watch shadows move behind the buildings and s
 
 This experimental SMAPI mod adds live lighting and depth of field indoors and outdoors in single-player. A small pixel ring follows the surface under the mouse. Try moving up a tree from its roots into its leaves, then through a gap in the branches. The lantern targets a point 18 units along the surface normal. Its light spreads gently across the surrounding area. When you hand-pick fruit, the visible pickup briefly lights its surroundings in the fruit’s color.
 
-The title screen and open game menus use their native sprites for surface normals, metalness, roughness and depth. Move the pointer to aim the menu light and focus the lens. In menus, **Q** compares the artwork and **C** cycles through the material channels. The occlusion map appears in world views. Choose **X → Graphics → Aperture camera** in the world to change focus effects. The renderer prepares the destination scene during save loading and door transitions so the first revealed world frame already has lighting.
+The title screen and open game menus use their native sprites for surface normals, metalness, roughness and depth. Move the pointer to aim the menu light and focus the lens. In menus, **Q** compares the artwork and **C** cycles through the material channels. The occlusion map appears in world views. Choose **X → Graphics → Scene → Aperture camera** in the world to change focus effects. The renderer prepares the destination scene during save loading and door transitions so the first revealed world frame already has lighting.
 
 1. Install SMAPI 4.5.2 for Stardew Valley 1.6.15.
 2. Build the mod as described below or unpack the test ZIP. Put the StardewPBR folder in Mods. Check that StardewPBR.dll and manifest.json are directly inside that folder.
@@ -17,11 +17,13 @@ The title screen and open game menus use their native sprites for surface normal
 
 ### One launcher and one world
 
-[Stardew PBR - Latest](tools/launch/README.md) updates the mod and opens the configured Standard Farm. A normal SMAPI launch also has the tools. Press **X** while walking or orbiting. The panel keeps the current camera and zoom. Drag in the world to move the camera, Shift-drag to pan and scroll over the world to zoom. Over the panel the light stays put. Scroll the list or use Prev and Next at the bottom.
+[Stardew PBR - Latest](tools/launch/README.md) updates the mod and opens the configured Standard Farm. A normal SMAPI launch also has the tools. Press **X** while walking or orbiting. The panel keeps the current camera and zoom. Drag in the world to move the camera, Shift-drag to pan and scroll over the world to zoom. Over the panel the light stays put.
+
+Click a section heading to fold or expand it. **−** shrinks the panel to a small tab below the clock. Click the tab or press **X** to restore it. **Esc** closes the panel. Scenes and Graphics remember their own scroll positions and open sections during the session. Scroll long lists with the wheel, drag the scrollbar, or use **Prev** and **Next**. **Back** returns to your previous position in the scene list.
 
 | Control | Action |
 | --- | --- |
-| X | Open or close Scenes and Graphics |
+| X | Open, restore or close Scenes and Graphics |
 | Q | Crossfade Original and remastered RGB |
 | C | Cycle starred inspection views |
 | Comma and period | Animate to the previous or next lighting stop. Hold Shift for ten minutes. |
@@ -32,11 +34,13 @@ The title screen and open game menus use their native sprites for surface normal
 
 **Scenes → By place → Town → Town north falls** and **Scenes → By topic → Water → Town north falls** take you to the same Town location. The selected list determines where the brackets go. Choose **Return to starting spot** to restore your position and facing. For stair framing use **By topic → Stairs**. For the terrain editor use **Edit terrain here** or **By topic → Terrain**.
 
-**Graphics** selects RGB, Original, normals, metalness, roughness, ambient occlusion, untextured geometry, height, sun shadows, reflections, direct, indirect or outgoing light. Click **+** beside a view to include it in **C**, or **\*** to remove it. GPU diagnostics require an active GPU compositor. In orbit, change **Orbit water** to inspect the bed.
+**Graphics → Inspection views** selects RGB, Original, normals, metalness, roughness, ambient occlusion, untextured geometry, height, sun shadows, reflections, direct, indirect or outgoing light. Click **+** beside a view to include it in **C**, or **\*** to remove it. GPU diagnostics require an active GPU compositor. In orbit, change **Orbit water** to inspect the bed.
 
 Try settings live. **Reset to Default** restores the saved settings. **Save as Default** stores the graphics settings in [graphics-defaults.json](graphics-defaults.json). Stars save immediately without saving any trial adjustments. Commit and sync this file to share it between machines. The clock preview, selected view and travel history stay local to a session.
 
 ### Graphics controls
+
+**Scene** groups geometry, focus, soft shadows, fish and orbit water. **Time of day** lets you preview or sweep the clock. **Lighting** controls occlusion, indirect light, normal maps, shadows and fixtures. **Probes & air** groups the GPU lighting experiments and exports. Folded headings show the active view, time and lighting settings.
 
 | Control | Default | Effect |
 | --- | --- | --- |
@@ -53,7 +57,7 @@ The HUD clock and dial follow the lighting preview. Remastered lighting previews
 
 **Window study.** Choose **Scenes → By topic → Interiors → Window study** with GPU lighting and 3D geometry on. Use Scenes to change the layout, shutters, floor, finish, lamp, ceiling, TV or fireplace. Some controls appear only in layouts containing that item. You can also interact with objects in the room. Leave through the door or return through Scenes.
 
-**Light in air.** Use Graphics to compare Off, Soft, Strong and Only. Switch **Air light source** between all lights, sun, cursor and fixtures. Try closing the shutters at 5 PM, then moving the cursor beside the fireplace at night. For outdoor tests try the space between two roofs at 6 PM.
+**Light in air.** Use **Graphics → Probes & air** to compare Off, Soft, Strong and Only. Switch **Air light source** between all lights, sun, cursor and fixtures. Try closing the shutters at 5 PM, then moving the cursor beside the fireplace at night. For outdoor tests try the space between two roofs at 6 PM.
 
 **Indirect light.** Select a colored rug. Inspect Direct light, Outgoing light and Indirect light in turn. Wait for the probes to update between changes. Compare the color on the baseboard at 100% and 600% indirect gain. Return to RGB to see the combined result. Compare the volume and projected grids under **Light probes**. See [the renderer notes](RENDERING.md) for console equivalents.
 
@@ -61,7 +65,7 @@ Lens and light sampling are fixed. With both 3D geometry and aperture off, the w
 
 ### Static 3D probe viewer
 
-In a lit remastered world with Cascades enabled, frame the area you want to inspect. Stop the time sweep, hold still and choose **X → Graphics → Export probe atlas**. A capture can pause the game briefly. The SMAPI log gives the exact path to a new HTML file in the profile’s `ProbeAtlases` folder. Open it in a recent browser. It works offline.
+In a lit remastered world with Cascades enabled, frame the area you want to inspect. Stop the time sweep, hold still and choose **X → Graphics → Probes & air → Export probe atlas**. A capture can pause the game briefly. The SMAPI log gives the exact path to a new HTML file in the profile’s `ProbeAtlases` folder. Open it in a recent browser. It works offline.
 
 - Start on **Grid 0 / Layer 0 / Forward**. Each 8 × 8 tile is the entire north-facing image from one of 32 × 16 probes. Click a tile to inspect all six faces. Change height with **[** and **]**. Grid 3 has eight probes, each with 64 × 64 samples per face.
 - Compare **Full ray** to **Merged cascades** at grid 0. Use **Absolute difference** to find missed light or light leaks. **Surface coverage** shows registered sprite paint in teal, reconstructed material in orange and open rays in dark blue. **Down** is useful above a sunlit floor. **Save PNG** exports exactly one tiled slice without the selection or grid lines.
@@ -119,7 +123,7 @@ Notes are stored as JSON with the save ID, map name and world-space X, Y and Z i
 
 ### Developer yard
 
-Open **X → Scenes → By place → Developer yard**. Select a category, enter an aisle and choose **Exhibits in this aisle** for individual objects. **Next review** follows the inventory queue. Changes to reviews affect the itinerary while exhibit addresses stay fixed. Model-relative notes follow the same model. Unmatched old position-only pins remain available under the yard for manual identification.
+Open **X → Scenes → Developer yard**. Select a category, enter an aisle and choose **Exhibits in this aisle** for individual objects. **Next review** follows the inventory queue. Changes to reviews affect the itinerary while exhibit addresses stay fixed. Model-relative notes follow the same model. Unmatched old position-only pins remain available under the yard for manual identification.
 
 Use tools, collect items and operate machines. Aisles keep their state through a visit, including trips into their buildings. Leaving the yard restores your backpack and energy and discards the visit's exhibits. Notes, approvals and saved terrain drawings survive. Use the configured offline development profile for testing. This safeguard covers the visit inventory and player resources, not arbitrary changes by other mods or story progression.
 
@@ -206,7 +210,7 @@ On the standard farm, the outdoor tiles identify the shelf behind the northern r
 
 Left-drag a roof to inspect its shape. Scroll to zoom, Shift-drag to pan, and choose **Scenes → Reset camera** to reset the orbit.
 
-Choose **Graphics → Normal** to inspect world-space normals from either view. Red encodes X, green encodes negative Y and blue encodes height direction Z. Horizontal ground is periwinkle and a vertical surface facing down the map is dark purple. The colours stay tied to the world when you rotate.
+Choose **Graphics → Inspection views → Normal** to inspect world-space normals from either view. Red encodes X, green encodes negative Y and blue encodes height direction Z. Horizontal ground is periwinkle and a vertical surface facing down the map is dark purple. The colours stay tied to the world when you rotate.
 
 To check the detail in the developer yard, start in RGB inside the Cabin. Move the light across the back wall and floorboards. Press **Q** for the unlit artwork, then select **Normal** in Graphics. Select **RGB** to return to lighting. Compare the seams in the boards with the stonework outside and the red siding on the Big Barn. The mod derives these grooves from nearby pixels in the same sprite. They change how light falls across the surface. The solid mesh still determines cursor contact and cast shadows. Unpainted sides stay smooth.
 
@@ -222,7 +226,7 @@ On the Hill-top Farm, look down on the bridge stairs to see the opening widen an
 
 At a bridge, light can pass under the boards and through gaps in the wood. The planks have a one-pixel underside. Sunlight and the mouse lantern cast shadows on the river below. The water continues under the deck when you rotate the view.
 
-For a closer look at cliffs, left-drag the rim to open model preview and select **Graphics → Untextured mesh**. The renderer samples each source column of recognized outdoor rock stacks before foliage covers it. Only grass connected to the crest can raise the rim. Isolated weeds remain painted on the wall. The rim drops vertically, then short bevels blend the outline into a shared flat face. The two side outlines follow the exposed pixels independently. Horizontal cuts follow the sides of the stair opening. At the Hill-top bridge, inspect the left cliff from above and from the front. The grass edge and the foot of the diagonal follow separate pixel outlines, while its middle stays on the slanted wall. Open ends reveal the path below. The unlit rock pixels supply a normal map for broad highlights and fine cracks, so a painted crack changes the light without displacing a wall or the cursor. Unrecognized stacks and explicit height overrides retain the existing terrain fit.
+For a closer look at cliffs, left-drag the rim to open model preview and select **Graphics → Inspection views → Untextured mesh**. The renderer samples each source column of recognized outdoor rock stacks before foliage covers it. Only grass connected to the crest can raise the rim. Isolated weeds remain painted on the wall. The rim drops vertically, then short bevels blend the outline into a shared flat face. The two side outlines follow the exposed pixels independently. Horizontal cuts follow the sides of the stair opening. At the Hill-top bridge, inspect the left cliff from above and from the front. The grass edge and the foot of the diagonal follow separate pixel outlines, while its middle stays on the slanted wall. Open ends reveal the path below. The unlit rock pixels supply a normal map for broad highlights and fine cracks, so a painted crack changes the light without displacing a wall or the cursor. Unrecognized stacks and explicit height overrides retain the existing terrain fit.
 
 In Town, move the light across the street to check how the cobbles and curbs rise above the mortar. These surfaces follow the map tiles in both normal play and visits through Scenes. On trees, check the trunk from the side as well as the front. The trunk centers over the root tips where they meet the ground.
 
@@ -240,7 +244,7 @@ Building shapes follow roof ridges, porches and wall corners measured in the nat
 
 Look down the right side of the barn to check the two low stacks. From a side view the well ridge should line up with the center of the stone ring. In the lit view the mill casts from a flat stone base with clipped corners. Completed buildings with a recognized PBR model use the generated caster during live lighting. Turning off live lighting restores the game’s contact shadows.
 
-Placeables include arched chests, tapered drums, inclined solar panels and irregular decorations measured at eight heights. The common scene assembles terrain patches once per captured landscape, shares indexed physical meshes between placements and attaches moving sprites to their posed models. In orbit, **Graphics → Untextured mesh** shows the physical caster. The native art pass retains the painted silhouettes. Custom artwork can still require a first-use fit.
+Placeables include arched chests, tapered drums, inclined solar panels and irregular decorations measured at eight heights. The common scene assembles terrain patches once per captured landscape, shares indexed physical meshes between placements and attaches moving sprites to their posed models. In orbit, **Graphics → Inspection views → Untextured mesh** shows the physical caster. The native art pass retains the painted silhouettes. Custom artwork can still require a first-use fit.
 
 In outdoor PBR views the sun casts shadows from each model’s triangles. At 6 AM and seasonal dusk, a vertical object on level ground casts a shadow four times its physical height. The morning sun lights building fronts through noon, casting shadows mostly toward the top of the screen. In the afternoon the sun moves behind the buildings and shadows turn toward the camera. Raised grass and sand both receive these shadows. The long evening shadows hold their direction as the direct light fades to dim, cool ambient light. Torches and the cursor lamp stay active. Look at a loose stone with the cursor well away from it at sunrise and again in the afternoon. The shadow changes sides and disappears when the stone is picked up. Cloud cover softens the contrast. Interiors use local lights.
 
