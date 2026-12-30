@@ -11501,5 +11501,33 @@
     "Resolution": "Tile 415 at (103,16) now fills the return to the upper grass across the cap of 437, including clipped views.",
     "ResolutionCommit": "f38ff952159e4f1873932cdf42a4769059da6b30",
     "ResolvedUtc": "2026-12-30T14:16:10Z"
+  },
+  {
+    "Id": "95fc12dbd2e84d319a759568466c385f",
+    "Save": "330393898",
+    "Map": "Farm",
+    "X": 934.0987,
+    "Y": 541,
+    "Z": 30.041502,
+    "Text": "these cut outs need to be opaque",
+    "UpdatedUtc": "2026-12-30T14:16:21.7185138Z",
+    "Resolved": true,
+    "Resolution": "The oil icon and balloon now turn together as one opaque cutout in orbit. The live collection balloon also draws at full opacity in Lit.",
+    "ResolutionCommit": "2c17038113fc36efd9bcd42eafcf5a89ce3b3346",
+    "ResolvedUtc": "2026-12-30T14:30:06.715018Z"
+  },
+  {
+    "Id": "6c25d1783660436db063b1a68b1a2805",
+    "Save": "330393898",
+    "Map": "FarmHouse",
+    "X": 26.78835,
+    "Y": 80,
+    "Z": 9.595874,
+    "Text": "all these cuboards need geometry",
+    "UpdatedUtc": "2026-12-30T14:17:05.7678487Z",
+    "Resolved": true,
+    "Resolution": "Fitted the L-shaped counter, cupboard doors, shelving, oven, sink and fridge to the farmhouse tile layers. The marked tile now picks the top of the counter.",
+    "ResolutionCommit": "2c17038113fc36efd9bcd42eafcf5a89ce3b3346",
+    "ResolvedUtc": "2026-12-30T14:30:06.715018Z"
   }
 ]
