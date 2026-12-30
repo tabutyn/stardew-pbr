@@ -85,16 +85,6 @@ internal sealed partial class SpriteLandscape
     internal readonly int Width,Height,RegionCount;
     readonly bool seaBelowField;
     internal Placement At(int x,int y)=>(uint)x<Width && (uint)y<Height?grid[y*Width+x]:default;
-    internal string Describe(int x,int y)
-    {
-        var p=At(x,y);
-        if(p.Asset is { } asset)return $"{asset.Kind} #{asset.Key.Id} · seat {p.Z}";
-        if(Grade(x,y,out _))return "Landing";
-        foreach(var stair in flights)
-            if(x*16>=stair.X && x*16<stair.X+stair.Width && y*16<stair.Bottom && y*16+16>stair.Top)
-                return "Stairs · 45°";
-        return "Floor";
-    }
 
     internal SpriteLandscape(TerrainSpriteMap map)
     {
@@ -248,9 +238,10 @@ internal sealed partial class SpriteLandscape
             else grid[i]=grid[i] with {Level=seaBelowField?z:Math.Max(0,z)};
         }
         flights=stairs.Select(s=>new Stair(s.X*16,s.Y*16+s.Head,
-            (s.Y+s.Rows)*16+s.Toe,At(s.X,s.Y+s.Rows).Z,s.Columns*16)).ToArray();
+            s.Bottom,
+            At(s.X,s.Y+s.Rows).Z,s.Columns*16)).ToArray();
         foreach(var flight in flights)
-            for(int y=flight.Top/16;y<flight.Bottom/16;y++)
+            for(int y=flight.Top/16;y*16<flight.Bottom;y++)
             for(int x=flight.X/16;x<(flight.X+flight.Width)/16;x++)
                 grid[y*Width+x]=new(null,flight.Low/SpriteTile.Rise);
 
@@ -339,10 +330,15 @@ internal sealed partial class SpriteLandscape
         }
     }
 
-    readonly record struct Flight(int X,int Y,bool Timber,int Rows,int Columns=2,bool Shortcut=false)
+    // Rows counts only sprites containing treads. The next Back row
+    // supplies the lower field, even when it is paved like the foot.
+    readonly record struct Flight(int X,int Y,int Rows,int Head,int Columns=2)
     {
-        internal int Head=>Shortcut?8:Rows==4?0:Timber?9:12;
-        internal int Toe=>Timber?0:4;
+        internal int EndRow {get;init;}=16;
+        internal int Bottom=>(Y+Rows-1)*16+EndRow;
+        // A mixed foot ends partway through a tile. The rock opening
+        // continues past the riser through the first full paving tile.
+        internal int SideEnd=>Y+Rows+(EndRow<16?1:0);
     }
     List<Flight> RegisterStairs(TerrainSpriteMap map,int[] region)
     {
@@ -373,7 +369,7 @@ internal sealed partial class SpriteLandscape
                         complete&=region[(y+k)*Width+x+j]==-1 &&
                             (k==0 || k==rows || Back(j,k,stoneSheet) is 338 or 339);
                 }
-                if(complete)Register(new(x,y,true,rows+1,columns));
+                if(complete)Register(new(x,y,rows+1,9,columns));
                 continue;
             }
             // A restored shortcut has a different top, body and foot.
@@ -386,7 +382,7 @@ internal sealed partial class SpriteLandscape
                 for(int k=0;k<5;k++)
                     complete&=region[(y+k)*Width+x]==-1 && region[(y+k)*Width+x+1]==-1 &&
                         (k==0 || k==4 || Back(0,k,stoneSheet)==337 && Back(1,k,stoneSheet)==339);
-                if(complete)Register(new(x,y,true,5,Shortcut:true));
+                if(complete)Register(new(x,y,5,8));
                 continue;
             }
             if(start is not (736 or 790))
@@ -399,12 +395,12 @@ internal sealed partial class SpriteLandscape
                 for(int j=0;j<2;j++)
                 for(int k=0;k<4;k++)
                     open&=region[(y+k)*Width+x+j]==-1 && (k==3 || Back(j,k,"outdoorsTileSheet") is 338 or 339);
-                if(open)Register(new(x,y,true,4));
+                if(open)Register(new(x,y,4,0));
                 continue;
             }
-            if(y+5>=Height)continue;
             bool timber=start==736;
-            if(Back(1,0,wood)!=(timber?737:790))continue;
+            int length=timber?5:4;
+            if(y+length>=Height || Back(1,0,wood)!=(timber?737:790))continue;
             bool match=true;
             for(int j=0;j<2;j++)
             {
@@ -415,16 +411,17 @@ internal sealed partial class SpriteLandscape
                 }
                 else match&=Back(j,1,stone)==932 && Back(j,2,stone) is 963 or 964 &&
                     Back(j,3,stone) is 998 or 999;
-                for(int k=0;k<5;k++)match&=region[(y+k)*Width+x+j]==-1;
+                for(int k=0;k<length;k++)match&=region[(y+k)*Width+x+j]==-1;
             }
             if(!match)continue;
-            Register(new(x,y,timber,5));
+            Register(new(x,y,length,timber?9:12));
         }
         return stairs;
 
         void Register(Flight f)
         {
-            stairs.Add(f);
+            int end=Surface(f.X,f.Y+f.Rows-1)!.TreadEnd;
+            stairs.Add(f with {EndRow=end});
             for(int k=0;k<f.Rows;k++)
             for(int j=0;j<f.Columns;j++)region[(f.Y+k)*Width+f.X+j]=-3;
         }

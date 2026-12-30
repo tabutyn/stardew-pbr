@@ -92,6 +92,7 @@ internal static class SpriteWorldChecks
         Projection(scene,check);
         IndependentLayers(check);
         StairCorners(check);
+        StoneLanding(check);
         RigidTerraces(check);
         Returns(check);
         WholeLibrary(check);
@@ -171,6 +172,59 @@ internal static class SpriteWorldChecks
             if(found)break;
         }
         check(found,"the rear wall uses the same triangles for orbit and GPU lighting");
+    }
+
+    static void StoneLanding(Action<bool,string> check)
+    {
+        // A raised street tests translation of both halves of the foot
+        // mesh. The left shoulder exposes the paving under a second layer.
+        const int w=9,h=18,tx=3,top=4*16+12,toe=7*16+5;
+        var b=new TerrainSpriteMap.Builder(w,h,TerrainLayout.Town);
+        for(int y=0;y<h;y++)
+        for(int x=0;x<w;x++)
+        {
+            bool opening=x==tx || x==tx+1;
+            bool stone=x>=tx-1 && x<=tx+1;
+            int id=stone?y switch {
+                4=>790,5=>932,6=>963+(x&1),7=>998+((x+1)&1),8=>736+((x+1)&1),_=>175
+            }:175;
+            string family=id==790?Wood:id==175?Rock:"town";
+            b.Add(x,y,new(family,"Back",id,TerrainRole.Ground),sample:(_,_)=>0xff778899);
+            if(y>=12 && y<16 || !opening && y>=4 && y<8)
+                b.Add(x,y,new(Rock,"Buildings",467+25*(y%4),TerrainRole.Wall),
+                    sample:(u,_)=>u<13?0xff663322:0u);
+        }
+        var map=b.Finish();
+        var world=map.Landscape!;
+        var s=world.Flights.ToArray().Single();
+        var scene=new Scene(Slice(map,0,0,w,h));
+        var t=scene.Terrain!;
+        check(s.Top==top && s.Bottom==toe && s.Low==SpriteTile.Rise &&
+            Math.Abs(s.Rise-Reconstruction.Game.StairRise(41))<.001f,
+            "Town stone stair uses exactly 41 sloped rows above a raised street");
+        bool seated=true;
+        for(int x=tx*16-3;x<(tx+2)*16;x++)
+        for(int y=toe-5;y<toe+31;y++)
+        {
+            int i=y*scene.W+x;
+            float z=s.Low+Reconstruction.Game.StairRise(Math.Max(0,toe-y-.5f));
+            seated&=t.IsRamp(i)==(y<toe) && Math.Abs(t.Height(i)-z)<.001f &&
+                Math.Abs(t.Support(x,y)-(s.Low+Reconstruction.Game.StairRise(Math.Max(0,toe-y))))<.001f;
+        }
+        check(seated && world.DescribePixel(48,toe-1).Contains("Stairs") &&
+            world.DescribePixel(48,toe)=="Floor" && world.DescribePixel(47,toe).StartsWith("Floor"),
+            "treads, exposed shoulders, foot support and inspector switch together at the first cobble");
+        foreach(int id in new[]{998,999})
+        {
+            var tile=SpriteTile.Get(new("town",id));
+            var instance=scene.World.Landscape.Value.Single(m=>m.Model==tile.Model);
+            var vertices=instance.Model.Vertices;
+            check(instance.Offset.Z==s.Low && vertices.Any(v=>v.Y==5 && v.Z==0) &&
+                vertices.Any(v=>v.Y==16 && v.Z==0) &&
+                vertices.All(v=>Math.Abs(v.Z-Reconstruction.Game.StairRise(Math.Max(0,5-(v.Y-v.Z))))<.001f) &&
+                SpriteTile.Get(new("town",id-262)).Kind==ReliefKind.Floor,
+                $"Town {id} GPU triangles land at row five and the next paver is flat");
+        }
     }
 
     static void StairCorners(Action<bool,string> check)
@@ -881,6 +935,16 @@ internal static class SpriteWorldChecks
                 land.At(129,71).Z==rise && land.At(125,98).Z==rise,
                 "Town seven terrace anchors retain the river path, west entrance and raised east shelves");
             check(land.Flights.Length==4,"Town pairs both stone and both timber flights");
+            foreach(var (x,toe) in new[]{(320,725),(768,741)})
+            {
+                var s=land.Flights.ToArray().Single(r=>r.X==x);
+                int street=0;
+                for(int y=toe;y<toe+31;y++)
+                for(int u=x;u<x+32;u++)
+                    if(heights[y*width*16+u]==s.Low)street++;
+                check(s.Bottom==toe && s.Top==toe-41 && street==992,
+                    $"Town {x} last riser meets the first cobble with {street}/992 flat street samples");
+            }
             if(masks.Count>0)
             {
                 bool intact=land.At(19,42).Asset?.Key.Id==438 && land.At(22,40).Asset?.Key.Id==439;
@@ -909,7 +973,8 @@ internal static class SpriteWorldChecks
                     hard&=heights[y*width*16+317]==rise && heights[y*width*16+318]<rise;
                 check(hard,"Town 438 runs level west to 414 and south beside the path with a single sharp corner");
                 check(step.Reach==76 && step.WestSpan==48 && step.EastSpan==32 &&
-                    heights[660*width*16+304] is >45 and <53 &&
+                    heights[660*width*16+304]>heights[660*width*16+320] &&
+                    heights[660*width*16+304]<rise && heights[660*width*16+320]>step.Low+step.Rise &&
                     heights[660*width*16+268]==rise && heights[660*width*16+385]==rise,
                     "Town west dip follows both offset rear lips and leaves the outer terrace untouched");
                 var westStair=land.Layers(19,46)!;
@@ -920,9 +985,9 @@ internal static class SpriteWorldChecks
                     if(part.Layer.Source.Id!=737)continue;
                     int row=(46*16+p/16)*land.Width*16;
                     exposed++;
-                    if(!part.Stair || Math.Abs(heights[row+19*16+p%16]-heights[row+20*16])>.001f)wrong++;
+                    if(part.Stair || heights[row+19*16+p%16]!=step.Low || heights[row+20*16]!=step.Low)wrong++;
                 }
-                check(exposed>=56 && wrong==0,$"Town 737 follows adjacent step at {exposed} exposed samples, {wrong} wrong heights");
+                check(exposed>=56 && wrong==0,$"Town 737 shares the flat street at {exposed} exposed samples, {wrong} wrong heights");
             }
         }
         int locked=0,flexed=0;

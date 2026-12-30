@@ -24,6 +24,10 @@ internal sealed partial class SpriteTile
     internal bool Front=>Kind is ReliefKind.Face or ReliefKind.Cap;
     internal bool Barrier=>Kind is not (ReliefKind.Floor or ReliefKind.Flight);
     internal bool Toe=>Row==3 && Front;
+    // The last stone riser shares its frame with the first cobbles.
+    // This exclusive row belongs to the atlas, independent of placement.
+    internal bool StoneFoot=>Key is { Family:"town",Id:998 or 999 };
+    internal int TreadEnd=>StoneFoot?5:16;
     internal int ShelfDirection=>Key.Family!="outdoorsTileSheet"?0:Key.Id switch {
         291 or 316 or 341 or 366=>1,
         294 or 319 or 344 or 369=>-1,
@@ -60,7 +64,7 @@ internal sealed partial class SpriteTile
             736 or 737 or 752 or 753 or 754 or 755 or 768 or 769 or 790=>(ReliefKind.Flight,0),
             _=>default
         };
-        if(key.Family=="town" && id is 932 or 963 or 964 or 998 or 999 or 736 or 737)
+        if(key.Family=="town" && id is 932 or 963 or 964 or 998 or 999)
             return (ReliefKind.Flight,0);
         if(key.Family!="outdoorsTileSheet")return default;
         return id switch {
@@ -113,7 +117,8 @@ internal sealed partial class SpriteTile
             float z=Boundary is { Rear:true } edge && v>=edge.FirstUpper(u)?Rise:0;
             if(Kind==ReliefKind.Flight)
             {
-                float a=Reconstruction.Game.StairRise(16-v),b=Reconstruction.Game.StairRise(15-v);
+                float a=Reconstruction.Game.StairRise(Math.Max(0,TreadEnd-v));
+                float b=Reconstruction.Game.StairRise(Math.Max(0,TreadEnd-v-1));
                 cells[v*16+u]=new(a,a,b,b);
                 continue;
             }

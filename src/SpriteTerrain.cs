@@ -23,7 +23,7 @@ internal sealed partial class Terrain
         if(Landscape.Layers(tx,ty) is { } split)layer=split.At(LayerPixel(x,y)).Layer;
         else
         {
-            if(Landscape.Source(tx,ty) is not { } source || !source.Tile.Barrier && !IsRamp(i))return false;
+            if(Landscape.Source(tx,ty) is not { } source || !source.Tile.Barrier && !source.Tile.StoneFoot && !IsRamp(i))return false;
             layer=source;
         }
         return layer.Ink!=null;
@@ -79,7 +79,8 @@ internal sealed partial class Terrain
                     if(tx*16<flight.X || tx*16>=flight.X+flight.Width || ty*16>=flight.Bottom ||
                         ty*16+16<=flight.Top)continue;
                     approach=true;
-                    if(ty*16>=flight.Top && ty*16+16<=flight.Bottom && surface?.Kind==ReliefKind.Flight)
+                    if(ty*16>=flight.Top && surface?.Kind==ReliefKind.Flight &&
+                        ty*16+surface.TreadEnd==Math.Min(flight.Bottom,ty*16+16))
                         tread=flight;
                     break;
                 }
@@ -126,7 +127,7 @@ internal sealed partial class Terrain
                     ref readonly var part=ref split.At((y-top)*16+x-left);
                     var a=part.Mesh.Cell(x-left,y-top);
                     int level=part.Z;
-                    if(part.Stair && a.A==a.B && a.C==a.D)SetIncline(i,level+a.A,level+a.D);
+                    if(part.Stair && a.A==a.B && a.C==a.D && a.A>a.D)SetIncline(i,level+a.A,level+a.D);
                     else SetHilltopCell(x,y,new(a.A+level,a.B+level,a.C+level,a.D+level),part.Layer.Tile.Barrier);
                     continue;
                 }

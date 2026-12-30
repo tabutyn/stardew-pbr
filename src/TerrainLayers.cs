@@ -31,6 +31,7 @@ internal readonly record struct SpriteLayer(TerrainSprite Source,SpriteTile Tile
     internal bool Solid(int index)=>Ink==null || Ink[index]>>24>=128;
     internal uint Color(int index)=>Ink?[index]??0;
     internal Kind MaterialKind(bool stair)=>Tile.Barrier?Kind.Rock:
+        Tile.StoneFoot?Kind.Paving:
         !stair?Kind.Ground:
         Source.Family=="town" || Source.Family=="outdoorsTileSheet2" && Source.Id is 789 or 790 or 791
             ?Kind.Paving:Tile.Kind==ReliefKind.Flight?Kind.Wood:Kind.Ground;
@@ -72,10 +73,25 @@ internal sealed partial class SpriteLandscape
 
     internal string DescribePixel(int x,int y)
     {
-        if(Layers(x/16,y/16) is not { } tile)return Describe(x/16,y/16);
+        const string tread="Stairs · 45°";
+        int tx=x/16,ty=y/16;
+        if(Layers(tx,ty) is not { } tile)
+        {
+            var p=At(tx,ty);
+            if(p.Asset is { } asset)return $"{asset.Kind} #{asset.Key.Id} · seat {p.Z}";
+            if(Grade(tx,ty,out _))return "Landing";
+            foreach(var s in flights)
+                if(x>=s.X && x<s.X+s.Width && y>=s.Top && y<s.Bottom)return tread;
+            return "Floor";
+        }
         ref readonly var part=ref tile.At((y&15)*16+(x&15));
         var sprite=part.Layer.Source;
-        string kind=part.Stair?"Stairs · 45°":part.Layer.Tile.Kind.ToString();
+        string kind=part.Layer.Tile.Kind.ToString();
+        if(part.Stair)
+        {
+            var c=part.Mesh.Cell(x&15,y&15);
+            kind=c.A>c.D?tread:"Floor";
+        }
         return $"{kind} · {sprite.Layer} #{sprite.Id} · seat {part.Z}";
     }
 
@@ -165,7 +181,7 @@ internal sealed partial class SpriteLandscape
                 // Follow the actual side until it turns. The two ends
                 // need not be paired or within a fixed number of rows.
                 bool started=false;
-                for(int y=s.Y+s.Rows-1;y>=0;y--)
+                for(int y=s.SideEnd-1;y>=0;y--)
                 {
                     int i=y*Width+x;
                     if(grid[i].Asset?.Boundary is not { } link ||

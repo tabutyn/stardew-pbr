@@ -32,7 +32,7 @@ internal sealed partial class SpriteLandscape
             void Lock(int x,int direction)
             {
                 if((uint)x>=Width)return;
-                int bottom=s.Y+s.Rows;
+                int bottom=s.SideEnd;
                 for(int y=Math.Max(0,s.Y-1);y<Math.Min(Height,bottom+2);y++)
                 {
                     int i=y*Width+x;
