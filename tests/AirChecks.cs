@@ -80,8 +80,33 @@ internal static class AirChecks
         {
             var only=Image();
             int full=Red(only,80),half=Red(only,102),dark=Red(only,60);
-            check(full>30 && dark==0 && half>full*.37f && half<full*.61f,
-                $"illuminated air follows the visible ray length under two canopies and their opening ({dark}, {half}, {full})");
+            // With vertical sunlight, each roof stops lighting in the
+            // portion of the view ray below its physical height. Integrate
+            // exponential density analytically, including oblique exits.
+            (int Left,int Right,int Height)[] paired={(32,72,96),(86,128,43)};
+            static float RoofTransmission(float x,Vector3 eye,float scale,float densityHeight,
+                (int Left,int Right,int Height)[] blockers)
+            {
+                float end=eye.Z==0?72:Math.Min(72,48/eye.Z);
+                float Mass(float d)=>eye.Z==0?d:1-MathF.Exp(-eye.Z*d/densityHeight);
+                float Covered(float left,float right,float h)
+                {
+                    float bottom=0,top=eye.Z==0?end:Math.Min(end,h*scale/eye.Z);
+                    if(MathF.Abs(eye.X)>.00001f)
+                    {
+                        float a=(left-x)/eye.X,b=(right-x)/eye.X;
+                        bottom=Math.Max(0,Math.Min(a,b));top=Math.Min(top,Math.Max(a,b));
+                    }
+                    else if(x<left || x>=right)return 0;
+                    return bottom<top?Mass(top)-Mass(bottom):0;
+                }
+                float shadow=0;
+                foreach(var (left,right,height) in blockers)shadow+=Covered(left,right,height);
+                return 1-shadow/Mass(end);
+            }
+            float expected=RoofTransmission(102.5f,frame.Eye,frame.Scale.ZScale,28,paired);
+            check(full>30 && dark==0 && MathF.Abs(half-expected*full)<3,
+                $"air under two canopies tracks integrated density above the lower roof ({dark}, {half}, {full}, expected {expected*full:F2})");
             int depths=gpu.DepthPasses;
             check(Image().SequenceEqual(only) && gpu.DepthPasses==depths,
                 "stationary air reuses the surface shadow maps exactly without shimmer");
@@ -106,9 +131,60 @@ internal static class AirChecks
             check(Red(altitude,75)==full && Red(altitude,76)==full,
                 "raising the whole foundation leaves mist at ground level");
             for(int x=74;x<=78;x++)Surface(x,0);
+            int peakError=0,compared=0;
+            double totalError=0;
+            foreach(float yaw in new[]{0f,-.6f,.6f})
+            foreach(float elevation in new[]{.5f,.70710678f,.9f})
+            {
+                float speed=MathF.Sqrt(1-elevation*elevation);
+                frame.Eye=new(MathF.Sin(yaw)*speed,MathF.Cos(yaw)*speed,elevation);
+                var exposure=Image();
+                int clear=Red(exposure,208,66);
+                for(int x=19;x<151;x++)
+                {
+                    float mass=RoofTransmission(x+.5f,frame.Eye,frame.Scale.ZScale,28,paired);
+                    int error=Math.Abs(Red(exposure,x,66)-(int)MathF.Round(clear*mass));
+                    totalError+=error;compared++;
+                    peakError=Math.Max(peakError,error);
+                }
+            }
+            check(peakError<=5 && totalError/compared<=.95,
+                $"oblique air behind and in front of roof edges follows the physical ray at {compared} points, peak {peakError}, mean {totalError/compared:F3}");
             frame.Eye=frame.Scale.Eye;
-            check(Red(Image(),60,66)==0 && Red(Image(),102,66)==0,
-                "stored vertical correction places the 30 degree camera ray below the overhang");
+            var registered=Image();
+            check(Red(registered,60,66)==0 && Red(registered,102,66)>0 &&
+                  Red(registered,102,66)<Red(registered,80,66),
+                "the physical 30 degree ray clears a lower roof but stays under a tall one");
+            // At a low angle, alternate narrow gaps and leaves. The slats
+            // have known widths and heights, independent of the GPU atlas.
+            var roofs=frame.Landscape;
+            var canopy=new MeshBuilder();
+            (int Left,int Right,int Height)[] strips={
+                (44,48,80),(49,53,96),(56,57,56),(62,63,88),(67,75,78),
+                (78,86,68),(87,89,64),(100,112,64),(115,116,92)
+            };
+            foreach(var (left,right,height) in strips)
+                canopy.Quad(new(left,0,height),new(right,0,height),new(right,h,height),new(left,h,height));
+            frame.Landscape=new[]{floor[0],new ModelInstance(canopy.Finish(),default)};
+            int largest=0,rays=0;
+            double square=0;
+            foreach(float pitch in new[]{0f,.1f,.259f,.31f,.36f,.41f,.5f,.65f})
+            foreach(float turn in new[]{-.55f,.55f,.95f})
+            {
+                float speed=MathF.Sqrt(1-pitch*pitch);
+                frame.Eye=new(MathF.Sin(turn)*speed,MathF.Cos(turn)*speed,pitch);
+                var image=Image();
+                int lit=Red(image,208,66);
+                for(int x=20;x<130;x++)
+                {
+                    float expectedAir=RoofTransmission(x+.5f,frame.Eye,frame.Scale.ZScale,28,strips);
+                    int error=Math.Abs(Red(image,x,66)-(int)MathF.Round(lit*expectedAir));
+                    largest=Math.Max(largest,error);square+=error*error;rays++;
+                }
+            }
+            check(largest<=9 && Math.Sqrt(square/rays)<=2.5,
+                $"sun shafts cross thin leaves and one-pixel gaps, {rays} rays, peak {largest}, RMS {Math.Sqrt(square/rays):F2}");
+            frame.Landscape=roofs;
             frame.Eye=Vector3.UnitZ;
             gpu.SetAir(AirMode.Off);
             var original=Image();

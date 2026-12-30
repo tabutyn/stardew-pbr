@@ -45,6 +45,35 @@ In a Debian comparison against the uncached path, each GPU reproduced all 300 se
 
 Before caching, on Debian with Mesa NV177 a 320×180 moving-cursor test measured 3.90–3.97 ms median with the ceiling off and 4.00–4.39 ms on. The 95th percentile rose from 5.12–5.27 to 8.38–8.74 ms. These are synchronized compositor measurements. In the furnished 4 PM SMAPI study at 6×, swapping red and green rugs with the cursor parked changed at least one channel by two or more byte values on 550 of 550 table samples and 1,320 of 1,320 far-floor samples. The dresser changed much less. These are sample regions in one view, with the diagnostic gain amplified.
 
+### Light in air
+
+The optional GPU effect in `AirScattering.cs` runs in the combined lighting pass for walking and orbit. A point in shadow can still have a lit shaft in front of it. Starting at the visible surface, follow the ray toward the eye. Convert physical distance to world coordinates using the same vertical scale as the surface lighting. Test both the landscape and current moving triangle maps at the positions on that ray. A shadow can extend past the caster along the light direction, so a sample beyond the last depth still needs the comparison when it is inside the projected map.
+
+- **Outdoors.** The density at physical height $h$ above local ground is $e^{-h/28}$. Stop at height 48 or after 72 physical units, whichever comes first. Use the surface's local ground for the segment. This approximation can miss a change in ground level between the surface and the eye.
+- **Sun.** Divide the segment into 40 intervals of equal integrated density, shorter near the ground. Project four consecutive endpoints at a time. Where shadow visibility changes, evaluate the four half steps too. At a grazing angle, a slit can fall between adjacent endpoints. Blend in those extra samples even across apparently uniform groups as the camera drops from about 29° to 21°. The positions stay fixed in optical depth as the blend changes. No temporal history or random sample pattern is required.
+- **Interiors.** Keep density uniform up to the room ceiling at stored Z 48, with a maximum reach of 64 physical units. Walk the projected pane texels and integrate the length seen through each opening. When pane projections overlap, use a sampled union so the same sunlight cannot count twice.
+- **Point lights.** Clip to the part of the ray inside each light volume. The cursor uses 12 midpoints. Nearby fixtures use eight and keep a shorter outdoor reach of 48 for the spatial lookup. Static and moving shadow tests use the existing cube maps where available. The cursor samples the first point in its soft shadow ring.
+- **Display.** Apply transmittance to the surface and add scattered light with a highlight limit in the existing display space. This is an approximation of single scattering. It adds no new emitters or geometry to the radiance cascades. Air only displays four times the Strong scattered component on black. Source filtering acts only on this pass. Off skips the ray work.
+
+`AirChecks.cs` tests against the analytic illuminated length under paired roofs and alternating one-pixel slits. The reference clips rays to the known rectangular blockers and integrates density independently of the GPU shadow maps. The fixture, sash and blocker checks cover indoor visibility. Use `dotnet run --project tests/Tests.csproj -c Release -- --gpu-check` on hardware with a working SDL/OpenGL context.
+
+#### Debian air measurements
+
+The 30° walking camera and lower orbit views use the same shader. The paired roof check measured at most one brightness level of error across 1,188 rays. Across 2,640 narrow slit samples, the worst difference was 7 levels and the RMS error was 1.17 in the 4× diagnostic view. Both Mesa drivers agreed.
+
+A private SMAPI replay captured seven locations at 4 PM and 6 PM and reused the same frame buffers, poses and lights. The dense reference used 384 sun samples and 192 local light samples. Across 2,385,792 Air only pixels per adapter, the fraction with a maximum RGB error over 8/255 dropped from 0.305% for an early 24-step exponential prototype to 0.020% for the adaptive version. With air off, the additive output was byte-identical in RGB to the previous release.
+
+The timing baseline below is the uniform air shader from `ba9b4f7`. Each entry shows extra milliseconds above Off for the lighting composite on the internal light grid. The replay timed submission through GPU completion after six warmups, using two medians of 34 draws in opposite pass orders and averaging the 14 views.
+
+| Mesa adapter | Sun only | Fixtures only | All sources at Strong |
+| --- | --- | --- | --- |
+| Intel Iris Xe | 0.610 → 0.512 | 0.099 → 0.211 | 0.893 → 0.592 |
+| NV177 | 3.142 → 2.029 | 0.989 → 0.719 | 4.373 → 2.914 |
+
+The fixture-only replay got slower on Intel. The all-source measurement includes the cursor and shares work between sources. Timings include driver overhead and fluctuate with clock speeds.
+
+A separate offscreen game test at 1920 × 1080 used a moving cursor with two visits per mode, 120 warmup frames and 360 measured intervals each. On Intel with Strong, barn row, farm trees and the Saloon held about 60 FPS. The forest ran at 48.7 FPS and Mountain lake at 32.2, close to their 47.6 and 31.8 with air off. On NV177 the same five Strong views ran at 29.9, 33.1, 43.0, 30.2 and 24.9 FPS respectively. Measure the intended location and machine before choosing a default.
+
 ### Directional radiance cascades
 
 [Four fragment passes](src/RadianceCascades.cs) trace contiguous intervals in a 2D field fixed to the art projection. Each probe is anchored at the physical position and normal of its surface. The chart includes fixtures beyond direct view to cover the outer rays and interpolation taps.
