@@ -584,13 +584,13 @@ internal sealed class LiveLighting
     }
     (TreeState Trees,int Orchard,int Shrubs) plants;
     // A stump can change the world without a terrain list event.
-    static (TreeState Trees,int Orchard,int Shrubs) ReadPlants(GameLocation location)
+    static (TreeState Trees,int Orchard,int Shrubs) ReadPlants(GameLocation location,LiveTrees? live)
     {
         var trees=new TreeState();
         int orchard=0,shrubs=0;
         foreach(var (tile,feature) in location.terrainFeatures.Pairs)
         {
-            if(feature is StardewValley.TerrainFeatures.Tree tree)
+            if(feature is StardewValley.TerrainFeatures.Tree tree && live?.Owns(tree)!=true)
                 trees.Add((int)tile.X,(int)tile.Y,tree.stump.Value,tree.falling.Value);
             else if(feature is StardewValley.TerrainFeatures.FruitTree fruit)
                 orchard^=HashCode.Combine(tile,fruit.treeId.Value,fruit.growthStage.Value,fruit.fruit.Count,fruit.stump.Value);
@@ -651,14 +651,13 @@ internal sealed class LiveLighting
             var location=Game1.currentLocation;
             if(farm!=null && farm!=location)Reset();
             if(failed==location || Renderer!=null || scenes.Building || !Retired(waitForOld))return;
-            StageScene(location,ReadPlants(location));
+            StageScene(location);
         }
         catch(Exception error){RefreshFailed(error);}
     }
 
-    void StageScene(GameLocation location,(TreeState Trees,int Orchard,int Shrubs) observed)
+    void StageScene(GameLocation location)
     {
-        plants=observed;
         farm=location;
         delay=0;
         repaired=location is StardewValley.Locations.Beach sand && sand.bridgeFixed.Value;
@@ -670,6 +669,7 @@ internal sealed class LiveLighting
         changes??=new ObjectChanges(location);
         bool bare=BareMap(location);
         var layer=new LiveObjects(location,Capture.Window(location,bare));
+        plants=ReadPlants(location,layer.Trees);
         var capture=Capture.TakeLive(location,layer,m=>log.Log(m,LogLevel.Warn),bare);
         stagedObjects=layer;
         var initial=Current(capture.Area);
@@ -735,7 +735,7 @@ internal sealed class LiveLighting
                 if(bare!=BareMap(location) && delay<=0)delay=1;
             }
             if(delay<=0 && e.IsMultipleOf(12) &&
-                (ReadPlants(location)!=plants || MuseumState(location)!=museumDisplay ||
+                (ReadPlants(location,objects?.Trees)!=plants || MuseumState(location)!=museumDisplay ||
                  PetBowlState(location)!=petBowlState))delay=1;
             if(delay<=0)
             {
@@ -748,9 +748,9 @@ internal sealed class LiveLighting
                     v.X/4,v.Y/4,v.Width/4,v.Height/4))delay=1;
             }
             if(delay<=0 || --delay>0)return;
-            var observed=ReadPlants(location);
+            var observed=ReadPlants(location,objects?.Trees);
             if(observed.Trees.Falling){delay=4;return;}
-            StageScene(location,observed);
+            StageScene(location);
         }
         catch(Exception ex){RefreshFailed(ex);}
     }

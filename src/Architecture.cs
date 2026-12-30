@@ -10,7 +10,8 @@ internal sealed partial class Builder
     // through that footprint. Keep the front anchored at the drawn base.
     internal static (int Width,int Depth) Shell(Design shape)=>shape switch
     {
-        Design.House or Design.Cottage=>(144,72),
+        Design.House=>(144,81),
+        Design.Cottage=>(144,72),
         Design.Manor=>(145,54),
         Design.Cabin or Design.Lodge or Design.StoneCabin=>(80,40),
         _ when FarmObeliskModel(shape)=>(ObeliskWidth,ObeliskDepth), Design.GoldClock=>(48,32), Design.Pond=>(80,72),
@@ -902,9 +903,12 @@ internal sealed partial class Builder
                 if(!wide)
                 {
                     bool starter=shape==Design.House;
-                    Box(0,left+3,starter?16:21,starter?43:48,starter?14:10,starter?51:46);
-                    if(starter)Across(0,left+4,51,(16,51),(43,57));
-                    else Box(0,left+4,21,48,46,52);
+                    if(starter)HouseFirewood();
+                    else
+                    {
+                        Box(0,left+3,21,48,10,46);
+                        Box(0,left+4,21,48,46,52);
+                    }
                     // Leave the slot between the cabin and the right rail open.
                     int landing=shape==Design.House?14:10;
                     Box(128,134,front,31,0,landing);
@@ -912,8 +916,18 @@ internal sealed partial class Builder
                     // They end together at the far edge of the gold strip.
                     if(starter)Box(129,133,front,21,landing,26);
                     else Box(128,134,17,31,landing,17);
-                    Box(130,134,66,71,0,24);
-                    Box(134,144,1,71,0,24);
+                    if(starter)
+                    {
+                        // The run of outside boards and the short return
+                        // under the eave share the porch's level top.
+                        Box(130,134,71,81,0,14);
+                        Box(134,144,1,81,0,14);
+                    }
+                    else
+                    {
+                        Box(130,134,66,71,0,24);
+                        Box(134,144,1,71,0,24);
+                    }
                 }
                 else
                 {

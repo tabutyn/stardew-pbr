@@ -701,7 +701,11 @@ internal static class SpriteSkin
             if(roots!=null)
             {
                 float weight=roots.Weight(x,y);
-                z*=weight;rear*=weight;
+                // Leave the front of a rooted toe above the ground even
+                // where the rear of the bark meets it. Keep the bottom
+                // edge at zero and the same projected silhouette.
+                z=Math.Max(z*weight,Math.Min(minimumHeight,h-y));
+                rear*=weight;
             }
             int i=y*stride+x;
             front[i]=ArtCamera.Surface(x,y-h,z);

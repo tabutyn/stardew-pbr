@@ -403,27 +403,14 @@ internal sealed partial class Terrain
     {
         internal int? DrawnTop {get;init;}=null;
 
-        // One registration across all nine altar tiles. Keep a level
-        // ledge above the plinth, an arched upright and two pairs of
-        // projecting candle cups. The remaining texels stay native rock.
-        static float Shrine(float x,int row,float stone)
-        {
-            float d=Math.Abs(x-24);
-            if(row>=31 && d<=18)
-            {
-                float top=11-Math.Max(0,d-16)*.6f;
-                return Math.Min(top,Math.Max(0,48-row));
-            }
-            if(d<=10 && row>=13+Math.Max(0,d-6)*.9f && row<31)
-                return 42-row-Math.Max(0,d-8)*.8f-(row<16?16-row:0);
-            float Cup(float u,float v)=>Math.Max(0,1-u*u/20-v*v/12);
-            float cup=Math.Max(Cup(d-13.5f,row-10),Cup(d-18.5f,row-26));
-            return stone+4.5f*cup;
-        }
-
         internal float Z(int y)
         {
-            if(y>=Toe)return Low+Profile.Chip(Column,y-Origin);
+            if(y>=Toe)
+            {
+                float tip=Profile.Chip(Column,y-Origin);
+                return Low+(Profile.Art.Foot is >=1956 and <=1958
+                    ?FarmShrine.Surface((Profile.Art.Foot-1956)*16+Column+.5f,y-Origin-16,tip):tip);
+            }
             if(Profile.Art.Tall)
             {
                 // The crown and foot share the ordinary four-tile rock
@@ -462,7 +449,7 @@ internal sealed partial class Terrain
                 z+=4.5f*MathF.Max(0,dome);
             }
             if(Profile.Art.Foot is >=1956 and <=1958)
-                z=Shrine((Profile.Art.Foot-1956)*16+Column+.5f,v-16,z-Low)+Low;
+                z=FarmShrine.Surface((Profile.Art.Foot-1956)*16+Column+.5f,v-16,z-Low)+Low;
             return Math.Clamp(z,Low,High);
         }
     }
@@ -1050,5 +1037,39 @@ internal sealed partial class Terrain
                 else SetRockCourseCell(i,cell);
             }
         }
+    }
+}
+
+// One 48x48 relief across all nine Grandpa's Shrine tiles. The atlas
+// outlines are in projected rows. Subtract a row from a fixed depth
+// for an upright and hold Z constant for horizontal surfaces.
+internal static class FarmShrine
+{
+    internal static float Surface(float x,float row,float stone)
+    {
+        float d=Math.Abs(x-24);
+        if(row>=31 && row<=48 && d<=18)
+        {
+            float bevel=Math.Max(0,d-16)*.6f;
+            float front=47-bevel;
+            if(row>=40 && row<=44 && d<4)front-=1; // recessed medallion
+            return Math.Max(0,Math.Min(11-bevel,front-row));
+        }
+        float arch=12+Math.Max(0,d-5)*.8f;
+        if(d<=10 && row>=arch && row<31)
+        {
+            float rim=Math.Max(0,d-8)*.55f;
+            float inset=d<=7 && row>=18 && row<29?.5f:0;
+            return 42-Math.Max(row,arch+3)-rim-inset;
+        }
+        float Cup(float u,float v)
+        {
+            float side=Math.Abs(u);
+            if(side>4 || v< -5 || v>5)return stone;
+            if(v< -2)return side<=1?stone+2:stone;
+            float lip=stone+4.5f-side*side*.24f;
+            return Math.Max(stone,lip-Math.Max(0,v-1)*1.125f);
+        }
+        return Math.Max(Cup(d-13.5f,row-11),Cup(d-18.5f,row-26));
     }
 }

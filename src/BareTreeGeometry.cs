@@ -9,7 +9,7 @@ internal static class BareTreeGeometry
 {
     readonly record struct Joint(float X,float Row,float Depth,float Radius);
 
-    internal static Structure Build(WildTreeProfile profile,int width,int height,int left,int foot,byte[] mask)
+    internal static Structure Build(WildTreeProfile profile,int width,int height,int left,int foot,byte[] mask,bool detached=false)
     {
         var faces=new List<Facet>();
         switch(profile.Form)
@@ -23,7 +23,7 @@ internal static class BareTreeGeometry
         }
         if(profile.Mirror)PlantGeometry.Mirror(faces,WildTreeGeometry.Width-2*left);
         return PlantGeometry.Stencil(faces,width,height,mask,tree:true,separateShadowParts:true,
-            physicalStencil:profile.Form!=WildTreeForm.Fiddlehead);
+            physicalStencil:detached || profile.Form!=WildTreeForm.Fiddlehead);
 
         Vector3 Position(Joint j)
         {

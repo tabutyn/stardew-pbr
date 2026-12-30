@@ -798,7 +798,7 @@ internal static class GeometryTests
             "the captured closed Barn panel restores a caster only when the native draw covers its opening");
 
         var farmhouse=Fit(Design.House,144,144,80);
-        check(Enumerable.Range(0,12).All(d=>farmhouse.Column(82,71-d)==(d<2?6:14)) &&
+        check(Enumerable.Range(0,12).All(d=>farmhouse.Column(82,farmhouse.RearDepth-1-d)==(d<2?6:14)) &&
             farmhouse.Hit(22,63,out _,out var leanTo) && leanTo.Y>.18f && Upright(farmhouse,110,12),
             "two farmhouse steps rise to the landing and the lean-to follows a shallow pitch");
         check(Enumerable.Range(0,134).Where(x=>x is <129 or >132).All(x=>farmhouse.Hit(x,120,out float z,out var n) && z==14 && n==Vector3.UnitZ) &&

@@ -59,6 +59,43 @@ internal sealed partial class Builder
         Box(63,112,2,52,0,14);
     }
 
+    void HouseFirewood()
+    {
+        Across(0,50,51,(16,51),(43,57));
+        Box(0,49,38,43,14,51);
+        Box(0,2,16,38,14,51);
+        Box(46,49,16,38,14,51);
+
+        // Eleven billets run into the shed. The end-grain rows in the
+        // sprite locate their front caps along Y, independent of height.
+        ReadOnlySpan<int> ends=stackalloc int[]{91,83,83,89,88,90,85,89,85,88,91};
+        for(int row=0;row<7;row++)
+        for(int i=0;i<11;i++)
+        {
+            float x=4+4*i,z=16+4*row;
+            float front=row==6?144-ends[i]-z:14+(i*3+row*4)%7;
+            var center=P(x,front,z);
+            var back=P(x,38,z);
+            static Vector3 Rim(int step)
+            {
+                float angle=step*MathF.PI/4;
+                return new(MathF.Cos(angle),0,MathF.Sin(angle));
+            }
+            for(int k=0;k<8;k++)
+            {
+                var a=Rim(k);
+                var b=Rim(k+1);
+                var radial=Vector3.Normalize(a+b);
+                var shoulder=center-Vector3.UnitY*.45f;
+                Tri(center,center+a*1.6f,center+b*1.6f,Vector3.UnitY);
+                Quad(center+a*1.6f,center+b*1.6f,shoulder+b*2,shoulder+a*2,
+                    Vector3.Normalize(Vector3.UnitY+radial));
+                Quad(shoulder+a*2,shoulder+b*2,back+b*2,back+a*2,radial);
+                Tri(back,back+a*2,back+b*2,-Vector3.UnitY);
+            }
+        }
+    }
+
     void HouseMailbox()
     {
         // Local 12 x 32. The red flag occupies the rightmost column

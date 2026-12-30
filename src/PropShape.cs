@@ -72,7 +72,7 @@ internal sealed class PropShape
             MachineTexture=MachinePaint.From(art,model.Art.Design,foliage?MachinePaint.LeafWrap.From(art,model):default,opening:model.Art.Turn);
         // Shared resources repeat many times per frame. Store one depth
         // stamp per variant, sharing its holes across all placements.
-        if(model.Art.Kind is Kind.Seedling or Kind.Plant or Kind.Trellis or Kind.Grass or Kind.GiantCrop or Kind.Stump or Kind.FallenLog or Kind.Rock &&
+        if(model.Art.Kind is Kind.Tree or Kind.Seedling or Kind.Plant or Kind.Trellis or Kind.Grass or Kind.GiantCrop or Kind.Stump or Kind.FallenLog or Kind.Rock &&
             mesh.Width==art.Width && mesh.Height==art.Height)
         {
             DepthStamp=new float[art.Width*art.Height];

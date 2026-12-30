@@ -169,6 +169,11 @@ internal static class FarmGroundChecks
             altar.Height(123*w+40)<6 && altar.Height(101*w+40)>19,
             "the shrine has a continuous projecting ledge, upright tablet and grounded front across the tile seams");
 
+        static float Altar(int x,int y)=>SpriteTile.Get(new("outdoorsTileSheet",
+            1906+x/16+y/16*25)).Cell(x%16,y%16).A;
+        check(Altar(22,27)>14 && Altar(24,18)>Altar(24,27) && Altar(10,11)>Altar(15,11)+2 &&
+            Altar(5,26)>Altar(10,26)+2 && Altar(31,35)==11 && Altar(32,35)==11 && Altar(24,47)==0,
+            "the shared nine-tile shrine carries its carved face, candle cups and plinth into the Farm");
         var box=Builder.Make(Design.MapTrailBox,16,32,11);
         check(box.Hit(8,14,out float lid,out var up) && up.Z>.99f && Math.Abs(lid-7)<.01f &&
             box.Hit(8,22,out float lip,out _) && Math.Abs(lip-lid)<.01f &&
