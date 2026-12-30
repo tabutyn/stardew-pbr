@@ -199,7 +199,7 @@ void main() {
     vec4 pos=field(p,0.0), ink=field(p,3.0), glow=field(p,4.0);
     if(pos.w==0.0) {
         // No receiver in the cutaway outside a room.
-        MULT=vec4(inspectAO!=0 || (inspectLight==0 && airMode==3)?vec3(0.):glow.rgb/255.0,1.0);
+        MULT=vec4(inspectAO!=0 || inspectLight>=4 || (inspectLight==0 && airMode==3)?vec3(0.):glow.rgb/255.0,1.0);
         ADD=vec4(0.0);
         return;
     }
@@ -222,6 +222,7 @@ void main() {
         vec3 fill=mix(vec3(1.13,.82,.67),vec3(.805,.928,1.12),tilt);
         factor*=mix(vec3(1.),fill*.69,day);
     }
+    float sunlightMask=0.;
     float incidence=dot(n,sunDir);
     if(dot(beam,beam)>0.0 && (incidence>0. || !actor)) {
         float light=1.;
@@ -236,8 +237,21 @@ void main() {
         }
         float facing=cliff?smoothstep(0.0,.125,dot(face.xyz,sunDir)):1.0;
         light*=throughPane(point,false);
+        sunlightMask=light;
         factor+=light*beam*mix(vec3(1.),vec3(.935,.91,.86),day)*(max(0.0,incidence)*facing);
         shine+=light*field(p,5.0).xyz;
+    }
+    // Reuse the receiver and both real shadow atlases in the same draw.
+    if(inspectLight>=4) {
+        vec3 result=vec3(sunlightMask);
+        if(inspectLight==5)result=vec3(clamp(.16+point.z*params.x/128.,0.,1.));
+        if(inspectLight==6) {
+            vec3 reflection=mod(floor(max(0.,-ink.w-1.)/vec3(1.,256.,65536.)),256.);
+            result=(field(p,5.).rgb*sunlightMask+(pos.w==1.5?reflection:vec3(0.)))/255.;
+        }
+        MULT=preview!=0?vec4(result,1.):vec4(0.,0.,0.,1.);
+        ADD=vec4(result,1.);
+        return;
     }
     vec3 delta=(center-point)*units;
     vec3 diffuse=vec3(0.0),extra=vec3(0.0);

@@ -11,7 +11,6 @@ internal sealed partial class ReviewYard
 {
     internal static bool IsCliffMap(string name)=>SavedMapName(name).StartsWith(MapPrefix+CliffAssembly.Prefix,StringComparison.Ordinal);
     internal static bool IsHillside(string name)=>SavedMapName(name)==MapPrefix+CliffAssembly.Hillside;
-    bool CliffPages=>sections.Count>0 && sections.All(page=>page.Cliff!=null);
 
     ReviewCliffMap? nativeCliff;
     int cliffStop;
@@ -19,21 +18,6 @@ internal sealed partial class ReviewYard
     static readonly CliffAssembly Streets=new(
         TownStreet.Stops.Select(s=>new CliffVisit(s.Label,"Town",s.X,s.Y)).ToArray(),
         TownStreet.Page,"Pelican Town",TownStreet.Stops.Select(s=>s.Id).ToArray());
-    static Section TownSection()=>new(Streets.Key,Streets.Label,Array.Empty<(Exhibit,bool)>(),Cliff:Streets);
-    bool InTown=>sections.Count!=0 && sections[section].Key==TownStreet.Page;
-
-    void OpenTown()
-    {
-        if(Active && !InRoom && InTown)
-        {
-            // Same-name warps need not raise Warped. Return to the first
-            // stop in place so input cannot get stuck waiting for arrival.
-            if(!crossing && !editor.Editing && StardewModdingAPI.Context.IsPlayerFree)MoveToStop(-cliffStop);
-            return;
-        }
-        Open(0,town:true);
-    }
-
     void MoveToStop(int step)
     {
         var stops=sections[section].Cliff!.Visits;
@@ -78,7 +62,6 @@ internal sealed partial class ReviewYard
     IEnumerable<Section> CliffAssemblies()=>CliffAssembly.Native().Select(cliff=>
         new Section(cliff.Key,$"{CliffAssembly.Category} · {cliff.Label}",Array.Empty<(Exhibit,bool)>(),Cliff:cliff));
 
-    bool WaterPages=>sections.Count>0 && sections[section].WaterTour;
 
     List<Section> WaterSections()
     {
@@ -86,7 +69,7 @@ internal sealed partial class ReviewYard
         return CliffVisit.WaterMaps.Select(pair=>{
             var stops=pair.Value;
             return new Section(pair.Key,stops[0].Label,Array.Empty<(Exhibit,bool)>(),
-                Cliff:new CliffAssembly(stops,pair.Key,stops[0].Label,Array.Empty<string>()),WaterTour:true);
+                Cliff:new CliffAssembly(stops,pair.Key,stops[0].Label,Array.Empty<string>()));
         }).ToList();
     }
 

@@ -9,9 +9,14 @@ internal enum RenderFeature { Aperture, Geometry, SoftShadows, Fish }
 internal sealed record RenderSettings
 {
     internal static volatile RenderSettings Current=new();
+    public bool Enabled {get;init;}=true;
     public bool ApertureCamera {get;init;}=true;
     public bool Geometry3D {get;init;}=true;
     public bool SoftShadows {get;init;}=true;
+    public bool NormalMaps {get;init;}=true;
+    public bool CastShadows {get;init;}=true;
+    public bool Fixtures {get;init;}=true;
+    internal Options Lighting=>Options.Default with {Torches=Fixtures,Shadows=CastShadows,Normals=NormalMaps};
     public bool VisibleFish {get;init;}=true;
 
     // Session-only lighting preview. Never change clock, schedules or save data.
@@ -81,7 +86,8 @@ internal sealed record RenderSettings
     internal bool StudyLamp {get;init;}=true;
     internal bool StudyCeiling {get;init;}=true;
     internal const int MaxIndirect=1200,IndirectStep=25;
-    internal int IndirectPercent {get;init;}=100;
+    readonly int indirect=100;
+    internal int IndirectPercent {get=>indirect;init=>indirect=Math.Clamp(value,0,MaxIndirect);}
     internal string IndirectLabel=>$"{IndirectPercent/100f:0.##}x";
     internal RenderSettings AdjustIndirect(int value)
     {

@@ -182,7 +182,27 @@ internal static unsafe class CompositeChecks
                 actual.Composite(survey.Deferred!,new(dest.Color));
                 check(Read(dest.Color).Distinct().Count()>10,"free camera renders lit RGB through the shared shader");
                 actual.Composite(engine.Snapshot(125,55,Sky.Interior,0,Options.Default),new(dest.Color));
-                check(Read(dest.Color).Distinct().Count()>10,"the F9 lit camera shares the compositor");
+                check(Read(dest.Color).Distinct().Count()>10,"the reference camera shares the compositor");
+                var inspection=new GpuFrame{Width=w,Height=h,Rows=h,Data=frame.Data.ToArray(),Eye=Vector3.UnitZ,
+                    Source=frame.Source,Ambient=frame.Ambient,Landscape=frame.Landscape,
+                    Sky=new Sky(Vector3.Normalize(new(0,-1,1)),Vector3.One,Vector3.One,default,0)};
+                inspection.Data[3]=inspection.Data[3] with {Position=new(3,0,0,1.5f),Glow=new(99,100,250,0),
+                    Tint=new(Vector3.One,Receiver.MirrorInk(new(23,60,221)))};
+                actual.Inspect=LightInspection.Reflections;
+                actual.Composite(inspection,dest);
+                var reflection=Read(dest.Emit);
+                check((reflection[3]&0xffffff)==0xdd3c17 && (reflection[0]&0xffffff)==0,
+                    "reflections exclude foreground fish, glow and bed ink in the live blend");
+                actual.Inspect=LightInspection.Height;
+                actual.Composite(inspection,dest);
+                var height=Read(dest.Emit);
+                check((height[1]&255)>(height[0]&255),"height inspection reads the actual raised actor surface");
+                actual.Inspect=LightInspection.Shadows;
+                actual.Composite(inspection,dest);
+                var shadow=Read(dest.Emit);
+                check(shadow.Any(c=>(c&255)<64) && shadow.Any(c=>(c&255)>190),
+                    "live shadow inspection separates a blocker from free sun receivers");
+                actual.Inspect=LightInspection.Combined;
                 var aoChannel=ReviewLayers.NextWorldChannel(DisplayMode.Roughness);
                 static bool Grey(uint c)=>(c&0xffffff)==(c&255)*0x10101;
                 live.View=live.View with {Mode=aoChannel};

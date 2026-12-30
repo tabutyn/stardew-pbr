@@ -461,7 +461,8 @@ internal sealed partial class Survey
                     {
                         ref var input=ref Deferred.Data[i];
                         input=input with {
-                            Tint=input.Tint*new Vector4(transmission,1),
+                            Position=new Vector4(input.Position.X,input.Position.Y,input.Position.Z,1.5f),
+                            Tint=new Vector4(new Vector3(input.Tint.X,input.Tint.Y,input.Tint.Z)*transmission,Receiver.MirrorInk(reflected)),
                             Glow=input.Glow*(1-ray.Mix*strength)+new Vector4(reflected,0)
                         };
                         continue;

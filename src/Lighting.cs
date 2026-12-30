@@ -24,7 +24,7 @@ internal readonly record struct FruitLight(Vector3 Position,Vector3 Color)
 }
 
 internal enum Layer { Lit, Original, Height, Normals, Metalness, Roughness, Shadows, Bounce, Geometry, SurfaceNormals, Compare, Occlusion }
-// F9 keeps its numbered diagnostics alongside the shared view controls.
+// Reference render checks use the same surface channels as live inspection.
 internal static class InspectorLayers
 {
     internal static DisplayMode Channel(Layer layer)=>layer switch

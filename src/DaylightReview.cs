@@ -199,7 +199,7 @@ internal sealed partial class ReviewYard
     }
 
     sealed record Visit(StudyRoom Room,GameLocation Outside,Point Position,int Facing,int Interval,
-        RenderSettings Settings,LightInspection View,ProbeMode Mode,AirMode Air,AirSource Scope);
+        RenderSettings Settings);
     Visit? study;
     bool InStudy=>study!=null && ReferenceEquals(Game1.currentLocation,study.Room);
 
@@ -213,7 +213,7 @@ internal sealed partial class ReviewYard
             Warp(trip.Outside,trip.Position,trip.Facing);
             return;
         }
-        if(GpuComposite.Device is not { } gpu || !RenderSettings.Current.Geometry3D)
+        if(GpuComposite.Device==null || !RenderSettings.Current.Geometry3D)
         {
             Hint("Window review requires 3D geometry and GPU lighting.");
             return;
@@ -221,10 +221,8 @@ internal sealed partial class ReviewYard
         var room=new StudyRoom();
         ReviewWeather.Attach(room);
         study=new(room,Game1.currentLocation,Game1.player.TilePoint,Game1.player.FacingDirection,
-            Game1.gameTimeInterval,RenderSettings.Current,gpu.Inspect,gpu.Grids,gpu.Air,gpu.AirScope);
+            Game1.gameTimeInterval,RenderSettings.Current);
         RenderSettings.Current=RenderSettings.Current.WithTime(960);
-        gpu.Inspect=LightInspection.Combined;
-        gpu.Grids=ProbeMode.Volume;
         crossing=true;
         Warp(room,new(5,9),0);
     }
@@ -248,17 +246,7 @@ internal sealed partial class ReviewYard
         if(study is not { } trip)return;
         var before=trip.Settings;
         RenderSettings.Current=RenderSettings.Current with {PreviewMinutes=before.PreviewMinutes,
-            Transition=before.Transition,SweepStart=before.SweepStart,IndirectPercent=before.IndirectPercent,
-            StudyLamp=before.StudyLamp,StudyCeiling=before.StudyCeiling};
-        if(GpuComposite.Device is { } gpu)
-        {
-            gpu.Inspect=trip.View;
-            gpu.Grids=trip.Mode;
-            gpu.Air=trip.Air;
-            gpu.AirScope=trip.Scope;
-            gpu.RepaintLighting();
-        }
-        draggingGain=false;
+            Transition=before.Transition,SweepStart=before.SweepStart};
         study=null;
     }
 
@@ -276,34 +264,38 @@ internal sealed partial class ReviewYard
                 shift,now,!Game1.currentLocation.IsOutdoors);
             return true;
         }
-        if(e.Button==SButton.F10 && (shift || InStudy))
-        {
-            helper.Input.Suppress(e.Button);
-            if(live.CloseOrbitForReview())ToggleStudy();
-            return true;
-        }
-        if(!InStudy)return false;
+        if(!InStudy || live.Orbiting || !e.Button.IsActionButton())return false;
+        study!.Room.UseAt(e.Cursor.AbsolutePixels);
+        helper.Input.Suppress(e.Button);
+        return true;
+    }
+
+    internal void StudyControls(Action<string,Action,string> add)
+    {
+        if(!InStudy)return;
         var room=study!.Room;
-        if(!live.Orbiting && e.Button==SButton.MouseLeft &&
-            LiveLighting.OrbitPointer(e.Cursor) is var pointer && GainHit(pointer.X,pointer.Y))
-        {
-            draggingGain=true;
-            SetGain(pointer.X);
-        }
-        else if(e.Button==SButton.I && GpuComposite.Device is { } gpu)
-        {
-            gpu.Inspect=gpu.Inspect switch {LightInspection.Combined=>LightInspection.Direct,
-                LightInspection.Direct=>LightInspection.Send,LightInspection.Send=>LightInspection.Bounce,_=>LightInspection.Combined};
-            gpu.RepaintLighting();
-        }
-        else if(e.Button is SButton.K or SButton.B)
+        add("Room layout",()=>StudyAction(SButton.N),room.LayoutName);
+        add("Windows",()=>StudyAction(SButton.J),room.Closed?"Closed":"Open");
+        add("Floor",()=>StudyAction(SButton.G),room.Surface);
+        if(room.Carpet!=null)add("Finish",()=>StudyAction(SButton.T),room.FinishLabel);
+        if(room.Fire!=null)add("Fireplace",()=>StudyAction(SButton.H),"Toggle");
+        if(room.Lamp!=null)add("Lamp",()=>StudyAction(SButton.L),"Toggle");
+        if(room.Television!=null)add("Television",()=>StudyAction(SButton.Y),"Watch");
+        add("Cursor light",()=>StudyAction(SButton.K),RenderSettings.Current.StudyLamp?"On":"Off");
+        add("Ceiling",()=>StudyAction(SButton.B),RenderSettings.Current.StudyCeiling?"On":"Off");
+    }
+
+    void StudyAction(SButton key)
+    {
+        var room=study!.Room;
+        if(key is SButton.K or SButton.B)
         {
             var settings=RenderSettings.Current;
-            RenderSettings.Current=e.Button==SButton.K?settings with {StudyLamp=!settings.StudyLamp}:
+            RenderSettings.Current=key==SButton.K?settings with {StudyLamp=!settings.StudyLamp}:
                 settings with {StudyCeiling=!settings.StudyCeiling};
-            GpuComposite.Device?.RepaintLighting();
+            live.RefreshControls();
         }
-        else if(!live.Orbiting && e.Button==SButton.N)
+        else if(key==SButton.N)
         {
             room.Arrange((room.Layout+1)%StudyRoom.Layouts);
             // Never trap a walking reviewer inside newly placed furniture.
@@ -311,77 +303,25 @@ internal sealed partial class ReviewYard
                 Game1.player.setTileLocation(new Vector2(5,9));
             live.RefreshStudyMaterial();
         }
-        else if(!live.Orbiting && e.Button==SButton.H && room.Fire!=null)room.SwitchFire();
-        else if(!live.Orbiting && e.Button==SButton.L && room.Lamp!=null)room.SwitchLamp();
-        else if(!live.Orbiting && e.Button==SButton.Y && room.Television!=null)
+        else if(key==SButton.H && room.Fire!=null)room.SwitchFire();
+        else if(key==SButton.L && room.Lamp!=null)room.SwitchLamp();
+        else if(key==SButton.Y && room.Television!=null)
             room.Television.checkForAction(Game1.player,false);
-        else if(!live.Orbiting && e.Button.IsActionButton())room.UseAt(e.Cursor.AbsolutePixels);
-        else if(!live.Orbiting && e.Button==SButton.G)room.SetRug((room.Rug+1)%3);
-        else if(!live.Orbiting && e.Button==SButton.T && room.Carpet!=null)
+        else if(key==SButton.G)room.SetRug((room.Rug+1)%3);
+        else if(key==SButton.T && room.Carpet!=null)
         {
             room.Finish=(room.Finish+1)%3;
             live.RefreshStudyMaterial();
         }
-        else if(!live.Orbiting && e.Button==SButton.J)
+        else if(key==SButton.J)
         {
             room.Closed=!room.Closed;
             live.RefreshStudy();
         }
-        else if(live.Orbiting || !(e.Button.IsActionButton() || e.Button.IsUseToolButton()))return false;
-        helper.Input.Suppress(e.Button);
-        return true;
     }
-    bool draggingGain;
-    internal bool DraggingGain=>draggingGain;
-    static Rectangle GainTrack=>new(22,103,Math.Max(60,Math.Min(320,Game1.uiViewport.Width-72)),8);
-    static bool GainHit(int x,int y)
-    {
-        var r=GainTrack;
-        r.Inflate(10,10);
-        return r.Contains(x,y);
-    }
-    static void SetGain(int x)
-    {
-        var r=GainTrack;
-        float position=Math.Clamp((x-r.X)/(float)r.Width,0,1);
-        RenderSettings.Current=RenderSettings.Current.AdjustIndirect((int)MathF.Round(position*RenderSettings.MaxIndirect));
-    }
-    void DragGain()
-    {
-        if(!draggingGain)return;
-        if(Microsoft.Xna.Framework.Input.Mouse.GetState().LeftButton!=Microsoft.Xna.Framework.Input.ButtonState.Pressed || !Context.IsPlayerFree || live.Orbiting || crossing)
-        {
-            draggingGain=false;
-            return;
-        }
-        SetGain(LiveLighting.OrbitPointer(helper.Input.GetCursorPosition()).X);
-    }
+
     void StudyLegend(SpriteBatch batch)
     {
-        var room=study!.Room;
-        var gpu=GpuComposite.Device;
-        if(Game1.activeClickableMenu!=null)return;
-        string time=RenderSettings.Clock(live.HudMinutes??(int)Sky.Minutes(Sky.ReviewTime));
-        var settings=RenderSettings.Current;
-        DrawLabel(batch,$"Window study    {time}    , .  Time",20);
-        DrawLabel(batch,$"I  {gpu?.Inspect}    {gpu?.Grids}    {gpu?.QueuedProbes} waiting",44);
-        DrawLabel(batch,$"Indirect light  {settings.IndirectLabel}"+(live.Orbiting?"":"    0 to 12x"),68);
-        DrawLabel(batch,$"K  Cursor {(settings.StudyLamp?"on":"off")}    J  Sun {(room.Closed?"blocked":"open")}",126);
-        DrawLabel(batch,$"B  Ceiling bounce {(settings.StudyCeiling?"on":"off")}",151);
-        DrawLabel(batch,$"G  {room.Surface}"+(room.Carpet==null?"":$"    T  {room.FinishLabel}"),176);
-        DrawLabel(batch,$"N  {room.LayoutName}    F10  Return",201);
-        if(!live.Orbiting && room.Television!=null)
-        {
-            DrawLabel(batch,$"Y  TV    L  Lamp {(room.Lamp?.lightSource!=null?"on":"off")}"+
-                (room.Fire==null?"":$"    H  Fire {(room.Fire.IsOn?"on":"off")}"),226);
-        }
-        DrawLabel(batch,$"V  Air {gpu?.AirLabel}    Shift+V  {gpu?.AirScope}",!live.Orbiting && room.Television!=null?251:226);
-        if(live.Orbiting)return;
-        var r=GainTrack;
-        int x=r.X+r.Width*settings.IndirectPercent/RenderSettings.MaxIndirect;
-        batch.Draw(Game1.staminaRect,r,Color.Black*.75f);
-        batch.Draw(Game1.staminaRect,new Rectangle(r.X,r.Y,x-r.X,r.Height),Color.Goldenrod);
-        batch.Draw(Game1.staminaRect,new Rectangle(r.X+r.Width*100/RenderSettings.MaxIndirect-1,r.Y-3,2,14),Color.Wheat);
-        batch.Draw(Game1.staminaRect,new Rectangle(x-6,r.Y-5,12,18),Color.White);
+        if(Game1.activeClickableMenu==null)DrawLabel(batch,$"Window study   ·   {study!.Room.LayoutName}   ·   X Scenes",20);
     }
 }

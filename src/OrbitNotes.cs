@@ -25,7 +25,7 @@ internal sealed partial class OrbitMenu
             var saved=notes.Load();
             foreach(var note in saved)
             {
-                if(note.Save!=SaveId && (reviewNotePosition==null || note.ModelId==null))continue;
+                if(note.Save!=SaveId && !ReviewYard.IsCliffMap(note.Map) && (reviewNotePosition==null || note.ModelId==null))continue;
                 V3? point=reviewNotePosition!=null?reviewNotePosition(note):
                     note.Map==Map?new V3(note.X,note.Y,note.Z):null;
                 if(point is V3 p && float.IsFinite(p.X) && float.IsFinite(p.Y) && float.IsFinite(p.Z))

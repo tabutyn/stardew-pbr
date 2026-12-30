@@ -325,6 +325,7 @@ internal sealed class OrbitLight
         target.Begin(scene,visible??moving,width,height,lamp,sky,sky.Ambient,eye,true,shadows:options.Shadows);
         Emitters(target,power);
     }
+    internal Options Settings=>options;
     internal float Metal=>options.Metal;
     internal float Roughness=>options.Roughness;
     internal Vector3 Painted(Vector3 p,Vector3 n,int owner)=>scene.Frame.Reconstruction.Normal(Detail(p,n,owner));

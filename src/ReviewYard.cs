@@ -13,8 +13,8 @@ using V3=System.Numerics.Vector3;
 
 namespace StardewPBR;
 
-// The yard and its exhibit rooms are temporary locations reached through
-// direct requests. The loaded save never registers them.
+// Stable addresses in the developer yard. Keep the mutable contents out
+// of the farm save and materialize each aisle only on first use per visit.
 internal sealed partial class ReviewYard
 {
     const string MapAsset="Mods/BallRoller.StardewPBR/ReviewYard";
@@ -51,14 +51,13 @@ internal sealed partial class ReviewYard
     xTile.Map? reviewMap;
     string? reviewAsset;
     bool crossing;
-    (int Section,bool Queue)? pendingStart;
     string SaveId=>Game1.uniqueIDForThisGame.ToString(System.Globalization.CultureInfo.InvariantCulture);
     internal bool Editing=>editor.Editing;
     internal bool Active=>yard!=null && (ReferenceEquals(yard,Game1.currentLocation) || InRoom);
 
     record Model(string Id,string Name,string Category);
     sealed record Exhibit(string Id,string Name,string Category,Func<int,Installation> Create):Model(Id,Name,Category);
-    sealed record Section(string Key,string Label,(Exhibit Exhibit,bool Visible)[] Slots,ShoreLayout? Coast=null,CliffAssembly? Cliff=null,bool WaterTour=false);
+    sealed record Section(string Key,string Label,(Exhibit Exhibit,bool Visible)[] Slots,ShoreLayout? Coast=null,CliffAssembly? Cliff=null);
     sealed record Installation(int Width,int FootY,Action<GameLocation> Place);
     sealed record Station(Model Exhibit,int Left,int Width,int FootY,string? Revision)
     {
@@ -74,7 +73,7 @@ internal sealed partial class ReviewYard
         this.notes=notes;
         inventory=SpriteInventory.Open(helper.DirectoryPath,config.NotesFile,config.SpriteInventoryFile);
         editor=new(notes,log,enterSaves:true);
-        notes.Changed+=()=>{if(Active)Reload();};
+        notes.Changed+=()=>{if(Context.IsWorldReady && (Active || OnLandmark || editor.Editing))Reload();};
         helper.ConsoleCommands.Add("pbr_review","Open the sprite review queue or a fixed catalog section. Usage: pbr_review [queue|water [map number]|shoreline|cliffs|town|window|section].",Command);
         helper.Events.Content.AssetRequested+=(_,e)=>{
             if(reviewMap!=null && reviewAsset!=null && e.NameWithoutLocale.IsEquivalentTo(reviewAsset))
@@ -86,15 +85,26 @@ internal sealed partial class ReviewYard
         helper.Events.Input.ButtonPressed+=Input;
         helper.Events.Input.MouseWheelScrolled+=(_,e)=>editor.Wheel(e.Delta);
         helper.Events.Display.Rendered+=(_,e)=>Draw(e.SpriteBatch);
-        if(config.ReviewYardStartQueue || config.ReviewYardStartSection is >0)
-            helper.Events.GameLoop.SaveLoaded+=(_,_)=>pendingStart=config.ReviewYardStartQueue || config.ReviewYardStartSection==1
-                ?(0,true):(config.ReviewYardStartSection!.Value-1,false);
+        helper.Events.GameLoop.Saving+=(_,_)=>{
+            // An external save request can arrive during a visit. Restore the
+            // actual inventory before serialization, then end the visit.
+            if(session==null && study==null)return;
+            RestoreSession();
+            returningHome=true;
+            waiting=0;
+            requested=framing=null;
+        };
         helper.Events.GameLoop.UpdateTicked+=(_,_)=>Update();
         helper.Events.Player.Warped+=(_,e)=>{
             if(!e.IsLocalPlayer)return;
             if(ReviewWeather.Active(e.NewLocation) || ReviewWeather.Active(e.OldLocation))
                 Game1.updateWeatherIcon();
             if(StudyWarp(e.NewLocation))return;
+            if(session!=null && e.NewLocation!=yard && e.NewLocation!=roomVisit?.Room)
+            {
+                Clear();
+                return;
+            }
             if(ReferenceEquals(e.NewLocation,yard))
             {
                 roomVisit=null;
@@ -105,35 +115,44 @@ internal sealed partial class ReviewYard
                 Clear();
         };
         helper.Events.GameLoop.ReturnedToTitle+=(_,_)=>{
-            pendingStart=null;
+            ResetRoute();
             EndStudy();
             Clear();
-            RenderSettings.Current=RenderSettings.Current with {PreviewMinutes=null,SweepStart=null,Transition=null,IndirectPercent=100};
+            RenderSettings.Current=RenderSettings.Current with {PreviewMinutes=null,SweepStart=null,Transition=null};
         };
     }
 
     void Command(string name,string[] args)
     {
-        if(args.Length==1 && args[0].Equals("window",StringComparison.OrdinalIgnoreCase))ToggleStudy();
-        else if(study!=null)return;
-        else if(args.Length==0)Switch();
-        else if(args.Length==1 && string.Equals(args[0],"queue",StringComparison.OrdinalIgnoreCase))Open(0,rebuildQueue:true);
-        else if(args.Length is 1 or 2 && args[0].Equals("water",StringComparison.OrdinalIgnoreCase))
+        // Keep console automation as an alias to the same routes used by X.
+        if(!Context.IsWorldReady || !LiveLighting.Available())return;
+        if(args.Length==0 && CanReturn){ReturnHome();return;}
+        string key=args.FirstOrDefault()?.ToLowerInvariant()??"queue";
+        if(key=="queue"){NextReview();return;}
+        if(key=="window" && InStudy){ReturnHome();return;}
+        var list=Destinations;
+        if(int.TryParse(key,out int sectionIndex) && sectionIndex>0 && sectionIndex<=fixedPages!.Count)
         {
-            int page=1;
-            if(args.Length==2 && (!int.TryParse(args[1],out page) || page<1 || page>CliffVisit.WaterMaps.Count))
-                log.Log($"Use pbr_review water 1 through {CliffVisit.WaterMaps.Count}.",LogLevel.Info);
-            else Open(page-1,water:true);
+            var page=fixedPages[sectionIndex-1];
+            if(list.FirstOrDefault(d=>d.Id=="yard/"+page.Key) is { } found)
+                Navigate(list.Where(d=>d.Id.StartsWith("yard/",StringComparison.Ordinal)).ToArray(),found);
+            else Hint("No exhibits on this page.");
+            return;
         }
-        else if(args.Length==1 && args[0].Equals("shoreline",StringComparison.OrdinalIgnoreCase))Open(0,shoreline:true);
-        else if(args.Length==1 && args[0].Equals("cliffs",StringComparison.OrdinalIgnoreCase))Open(0,cliffs:true);
-        else if(args.Length==1 && args[0].Equals("town",StringComparison.OrdinalIgnoreCase))OpenTown();
-        else if(args.Length==1 && int.TryParse(args[0],out int number) && number>0)Open(number-1,rebuildQueue:false);
+        var choices=list.Where(d=>key switch {
+            "water"=>d.Topic=="Water","shoreline"=>d.Topic=="Shoreline","cliffs"=>d.Topic=="Cliffs",
+            "town"=>d.Place=="Town" && d.Model!=null,"window"=>d.Id=="study",_=>false}).ToArray();
+        var site=choices.FirstOrDefault();
+        if(key=="water" && args.Length>1)
+            site=int.TryParse(args[1],out int number) && number>0?
+                choices.DistinctBy(d=>d.Map?.MapKey).ElementAtOrDefault(number-1):null;
+        if(site!=null)Navigate(choices,site);
         else log.Log("Usage: pbr_review [queue|water [map number]|shoreline|cliffs|town|window|section]",LogLevel.Info);
     }
 
     void Input(object? sender,ButtonPressedEventArgs e)
     {
+        if(DeveloperPanel.Consumed==e.Button)return;
         if(editor.Editing)
         {
             helper.Input.Suppress(e.Button);
@@ -142,75 +161,41 @@ internal sealed partial class ReviewYard
             else if(e.Button.TryGetKeyboard(out var key))editor.Key(key);
             return;
         }
-        if(LightingInput(e) || study!=null)return;
-        if(e.Button==SButton.F10 && (Context.IsPlayerFree || Active && live.Orbiting))
+        if(LightingInput(e) || crossing || !Context.IsWorldReady || live.EditingNote ||
+            Game1.activeClickableMenu!=null || Game1.keyboardDispatcher?.Subscriber?.Selected==true)return;
+        if(e.Button is SButton.OemOpenBrackets or SButton.OemCloseBrackets &&
+            !live.TerrainEditorOpen && (Context.IsPlayerFree || live.Orbiting))
         {
             helper.Input.Suppress(e.Button);
-            if(live.CloseOrbitForReview())Switch();
+            StepReview(e.Button==SButton.OemOpenBrackets?-1:1);
             return;
         }
-        if(e.Button==SButton.L && !Active && Context.IsWorldReady && (Context.IsPlayerFree || live.Orbiting) &&
-            CliffVisit.ForAsset(Game1.currentLocation.mapPath.Value) is { } visit)
+        if(!Context.IsPlayerFree || live.Orbiting || !LiveLighting.Available())return;
+        if(!Active)
         {
-            helper.Input.Suppress(e.Button);
-            if(live.CloseOrbitForReview())Open(0,cliffs:true,fromNativeMap:visit);
+            if(e.Button is SButton.Z or SButton.P)
+            {
+                helper.Input.Suppress(e.Button);
+                Reload();
+                if(!live.GeometryEnabled){Hint("Enable 3D geometry to pick a surface.");return;}
+                var p=LiveLighting.OrbitPointer(e.Cursor).ToVector2();
+                var nearest=markers.LastOrDefault(n=>TryScreen(n,out var a) && Vector2.DistanceSquared(a,p)<144);
+                if(e.Button==SButton.Z && nearest!=null){editor.Open(nearest,true,live.ReviewScene);return;}
+                if(live.ReviewPick((e.Cursor.AbsolutePixels/4f).ToPoint(),true) is V3 hit)
+                {
+                    if(e.Button==SButton.P)Approve(hit);
+                    else editor.Open(CreateNote(hit)!,false,live.ReviewScene);
+                }
+            }
             return;
         }
-        bool bracket=e.Button is SButton.OemOpenBrackets or SButton.OemCloseBrackets;
-        int step=e.Button==SButton.OemCloseBrackets?1:-1;
-        if(bracket && Active && nativeCliff!=null && live.Orbiting && !live.TerrainEditorOpen)
-        {
-            helper.Input.Suppress(e.Button);
-            if(live.CloseOrbitForReview())StepPage(step);
-            return;
-        }
-        if(!Active || !Context.IsPlayerFree || live.Orbiting)return;
         if(e.Button==SButton.MouseRight && !InRoom && !crossing &&
             TryCampfire((e.Cursor.AbsolutePixels/4f).ToPoint()))
         {
             helper.Input.Suppress(e.Button);
             return;
         }
-        if(e.Button==SButton.T && !InRoom)
-        {
-            helper.Input.Suppress(e.Button);
-            OpenTown();
-        }
-        else if(e.Button==SButton.J && nativeCliff!=null && !crossing)
-        {
-            helper.Input.Suppress(e.Button);
-            MoveToStop(helper.Input.IsDown(SButton.LeftShift) || helper.Input.IsDown(SButton.RightShift)?-1:1);
-        }
-        else if(e.Button==SButton.J && !ShorePages && !CliffPages)
-        {
-            helper.Input.Suppress(e.Button);
-            JumpToNotes();
-        }
-        else if(e.Button==SButton.K && !InRoom)
-        {
-            helper.Input.Suppress(e.Button);
-            if(helper.Input.IsDown(SButton.LeftShift) || helper.Input.IsDown(SButton.RightShift))
-            {
-                var pond=CliffVisit.Stops.Single(v=>v.Source=="Farm" && v.Label=="South pond");
-                if(nativeCliff!=null && sections[section].Key==pond.MapKey)
-                    MoveToStop(Array.IndexOf(sections[section].Cliff!.Visits,pond)-cliffStop);
-                else Open(0,cliffs:true,fromNativeMap:pond,atStop:true);
-            }
-            else Open(0,rebuildQueue:true,shoreline:!ShorePages);
-        }
-        else if(e.Button==SButton.L && !InRoom)
-        {
-            helper.Input.Suppress(e.Button);
-            if(helper.Input.IsDown(SButton.LeftShift) || helper.Input.IsDown(SButton.RightShift))
-                Open(0,rebuildQueue:true,water:!WaterPages);
-            else Open(0,rebuildQueue:true,cliffs:!CliffPages || WaterPages);
-        }
-        else if(bracket)
-        {
-            helper.Input.Suppress(e.Button);
-            StepPage(step);
-        }
-        else if(e.Button==SButton.P)
+        if(e.Button==SButton.P)
         {
             helper.Input.Suppress(e.Button);
             var pixel=(e.Cursor.AbsolutePixels/4f).ToPoint();
@@ -236,20 +221,7 @@ internal sealed partial class ReviewYard
         }
     }
 
-    void Switch()
-    {
-        if(InRoom)LeaveRoom();
-        else if(Active)Leave();
-        else Open(0,rebuildQueue:true);
-    }
-
-    void StepPage(int step)
-    {
-        if(!InRoom && sections.Count>1)Open((section+step+sections.Count)%sections.Count);
-    }
-
-    void Open(int index,bool fromRight=false,bool? rebuildQueue=null,bool shoreline=false,bool cliffs=false,
-        bool town=false,CliffVisit? fromNativeMap=null,bool atStop=false,bool water=false)
+    void Open(int index,bool fromRight=false,CliffVisit? fromNativeMap=null,bool water=false)
     {
         if(crossing || InRoom || editor.Editing || !Context.IsPlayerFree)return;
         if(!LiveLighting.Available())
@@ -260,13 +232,8 @@ internal sealed partial class ReviewYard
 
         try
         {
-            var pages=water?WaterSections():cliffs?CliffSections():shoreline?ShoreSections():rebuildQueue.HasValue || sections.Count==0?BuildSections(rebuildQueue??true):sections;
-            if(town)
-            {
-                if(!pages.Any(page=>page.Key==TownStreet.Page))pages=BuildSections(true);
-                index=pages.FindIndex(page=>page.Key==TownStreet.Page);
-            }
-            else if(fromNativeMap!=null)index=pages.FindIndex(page=>page.Key==fromNativeMap.MapKey);
+            var pages=fromNativeMap==null?(fixedPages??=BuildSections()):water?WaterSections():CliffSections();
+            if(fromNativeMap!=null)index=pages.FindIndex(page=>page.Key==fromNativeMap.MapKey);
             if(index<0 || index>=pages.Count)
             {
                 Hint($"Review yard sections run from 1 to {pages.Count}.");
@@ -274,6 +241,8 @@ internal sealed partial class ReviewYard
             }
             if(origin==null)
             {
+                Reload();
+                BeginSession();
                 priorClock=RenderSettings.Current;
                 RenderSettings.Current=priorClock.WithTime((int)Sky.Minutes(Sky.ReviewTime));
                 origin=Game1.currentLocation;
@@ -289,7 +258,26 @@ internal sealed partial class ReviewYard
             {
                 sections=pages;
                 section=index;
-                MoveToStop(-cliffStop);
+                if(fromNativeMap!=null)
+                {
+                    var stops=page.Cliff.Visits;
+                    int nextStop=Array.FindIndex(stops,v=>v.X==fromNativeMap.X && v.Y==fromNativeMap.Y);
+                    MoveToStop((nextStop<0?0:nextStop)-cliffStop);
+                }
+                return;
+            }
+            if(page.Cliff?.Visit==null && aisles.TryGetValue(page.Key,out var cached))
+            {
+                sections=pages;
+                section=index;
+                yard=cached.Location;
+                width=cached.Width;
+                nativeCliff=null;
+                stations.Clear();stations.AddRange(cached.Stations);
+                if(ReferenceEquals(yard,Game1.currentLocation)){FocusStation();return;}
+                crossing=true;
+                var start=page.Cliff?.Entrance??page.Coast?.Entrance??(LeftStart,FrontRow);
+                Warp(yard,new Point(fromRight?width-RightMargin:start.X,start.Y),fromRight?3:1);
                 return;
             }
             var placements=new List<(Station Station,Installation Placement)>();
@@ -321,13 +309,7 @@ internal sealed partial class ReviewYard
             markers.Clear();
             nativeCliff=native;
             cliffStop=0;
-            if(page.Key==TownStreet.Page)
-            {
-                foreach(var stop in TownStreet.Stops)
-                    if(entries.TryGetValue(stop.Id,out var target))
-                        stations.Add(new(new Model(stop.Id,target.Name,target.Category),stop.X,1,stop.Y*16,target.GeometryRevision));
-            }
-            else if(native!=null)
+            if(native!=null)
             {
                 foreach(var ((x,y),ids) in native.Stations)
                 foreach(string id in ids)
@@ -348,6 +330,7 @@ internal sealed partial class ReviewYard
                 try {placement.Place(location);stations.Add(station);}
                 catch(Exception error){log.Log($"Couldn't place {station.Exhibit.Id} for review. {error.Message}",LogLevel.Warn);}
             }
+            if(native==null)aisles[page.Key]=new(location,stations.ToArray(),newWidth);
             yard=location;
             sections=pages;
             section=index;
@@ -362,8 +345,8 @@ internal sealed partial class ReviewYard
             {
                 if(fromNativeMap!=null)
                 {
-                    tile=atStop?new Point(fromNativeMap.X,fromNativeMap.Y):Game1.player.TilePoint;
-                    direction=atStop?2:Game1.player.FacingDirection;
+                    tile=new Point(fromNativeMap.X,fromNativeMap.Y);
+                    direction=2;
                     var visits=page.Cliff!.Visits;
                     var closest=visits.MinBy(stop=>Vector2.DistanceSquared(new(tile.X,tile.Y),new(stop.X,stop.Y)));
                     cliffStop=Array.IndexOf(visits,closest!);
@@ -383,24 +366,23 @@ internal sealed partial class ReviewYard
 
     void Update()
     {
+        if(editor.Editing)editor.Update();
+        try{AdvanceRoute();}
+        catch(Exception ex)
+        {
+            log.Log($"Review navigation failed. {ex}",LogLevel.Error);
+            CancelTrip("Could not reach that stop. See the SMAPI log.");
+        }
         if(study!=null)
         {
             if(InStudy)
             {
                 Game1.gameTimeInterval=0;
-                DragGain();
                 if(!crossing && Game1.player.TilePoint.Y>=13 && Context.IsPlayerFree && !live.Orbiting)ToggleStudy();
             }
             return;
         }
-        if(pendingStart is { } start && !crossing && !Game1.fadeToBlack &&
-            Context.IsPlayerFree && LiveLighting.Available())
-        {
-            pendingStart=null;
-            if(!Active)Open(start.Section,rebuildQueue:start.Queue);
-        }
         if(!Active)return;
-        editor.Update();
         // Leave plenty of time for reviewing without advancing the day.
         Game1.gameTimeInterval=0;
         if(crossing || editor.Editing || !Context.IsPlayerFree || live.Orbiting)return;
@@ -432,6 +414,7 @@ internal sealed partial class ReviewYard
 
     void Clear()
     {
+        RestoreSession();
         editor.Close();
         pendingRoom=null;
         roomNotes.Clear();
@@ -446,12 +429,10 @@ internal sealed partial class ReviewYard
         nativeCliff=null;
         reviewMap=null;
         reviewAsset=null;
-        sections.Clear();
-        entries.Clear();
-        comments.Clear();
-        reviewLoaded=false;
+        sections=new();
         stations.Clear();
         markers.Clear();
+        if(Context.IsWorldReady && OnLandmark && destination==null)Reload();
         crossing=false;
     }
 
@@ -513,8 +494,7 @@ internal sealed partial class ReviewYard
         return map;
     }
 
-    // Prioritize familiar farm models and keep the regular catalog behind
-    // them. The Fish Pond stays at the entrance for the review launcher.
+    // Keep category addresses independent of review state.
     static readonly (string Key,string Label,string[] Ids)[] starterSections={
         ("farm","Everyday farm",new[]{"building:Fish Pond","(BC)130","building:Coop","building:Barn",
             "building:Silo","building:Shed","(O)621","(O)645","(BC)8","fence:322:False",
@@ -528,7 +508,7 @@ internal sealed partial class ReviewYard
             "(F)1614","(F)1792","(F)2048","(F)2076","(F)1376","(F)1466"})
     };
 
-    List<Section> BuildSections(bool queue)
+    List<Section> BuildSections()
     {
         Reload();
         if(reviewLoaded)
@@ -538,27 +518,8 @@ internal sealed partial class ReviewYard
                 item.Value.ReviewedRevision!=item.Value.GeometryRevision);
             log.Log($"Object Review loaded {entries.Count} sprites, {approved} approved, {changed} revised since approval. Inventory {inventory.FilePath}",LogLevel.Info);
         }
-        var catalog=Catalog(queue).ToArray();
+        var catalog=Catalog().ToArray();
         var pages=new List<Section>();
-        if(queue)
-        {
-            var ordered=SpriteInventory.Queue(catalog,item=>item.Id,entries,comments).ToArray();
-            var pickups=SpriteInventory.PickupQueue(ordered,item=>item.Id,Status).ToArray();
-            int pickupPage=0;
-            foreach(var page in pickups.Chunk(ExhibitsPerSection))
-                pages.Add(new Section($"{QueueKey}pickups-{++pickupPage}","Loose pickups",page.Select(item=>(item,true)).ToArray()));
-            int pageNumber=0;
-            var items=ordered.ExceptBy(pickups.Select(item=>item.Id),item=>item.Id).ToLookup(item=>Status(item.Id));
-            // A whole wall or river moves with its first pending review.
-            var assemblies=Assemblies().Concat(CliffAssemblies()).Prepend(TownSection()).ToLookup(Priority);
-            foreach(var status in Enum.GetValues<SpriteReview>())
-            {
-                var aisles=items[status].Chunk(ExhibitsPerSection).Select(page=>
-                    new Section($"{QueueKey}{++pageNumber}",SpriteInventory.Label(status),page.Select(item=>(item,true)).ToArray()));
-                pages.AddRange(SpriteInventory.Pages(status,aisles,assemblies[status],page=>page.Key));
-            }
-            return pages;
-        }
         var byId=catalog.ToDictionary(e=>e.Id,StringComparer.Ordinal);
         var featured=new HashSet<string>(StringComparer.Ordinal);
         foreach(var (key,label,ids) in starterSections)
@@ -579,8 +540,8 @@ internal sealed partial class ReviewYard
             pages.Add(new(key,group.Key,slots));
         }
         pages.AddRange(Assemblies());
-        pages.AddRange(CliffAssemblies());
-        pages.Add(TownSection());
+        foreach(var cliff in CliffAssembly.Build())
+            pages.Add(new(cliff.Key,cliff.Label,Array.Empty<(Exhibit,bool)>(),Cliff:cliff));
         return pages;
     }
 
@@ -606,7 +567,7 @@ internal sealed partial class ReviewYard
         public override bool doAction(Vector2 tile,Farmer who)=>false;
     }
 
-    IEnumerable<Exhibit> Catalog(bool expanded)
+    IEnumerable<Exhibit> Catalog()
     {
         var buildings=DataLoader.Buildings(Game1.content);
         foreach(var (id,data) in buildings.OrderBy(p=>p.Key,StringComparer.Ordinal))
@@ -708,7 +669,6 @@ internal sealed partial class ReviewYard
             yield return new($"clump:{index}",label,"Vegetation and resources",x=>
                 new(2,FrontRow*16,location=>location.resourceClumps.Add(
                     new ResourceClump(index,2,2,new Vector2(x,FrontRow-2)))));
-        if(!expanded)yield break;
         var displayed=smallObjects.Select(item=>item.Item1).ToHashSet(StringComparer.Ordinal);
         foreach(var (key,data) in DataLoader.Objects(Game1.content).OrderBy(pair=>pair.Key,StringComparer.Ordinal))
         {
@@ -752,6 +712,17 @@ internal sealed partial class ReviewYard
 
     internal WorldNote? CreateNote(V3 hit)
     {
+        if(!Active)
+        {
+            var pin=new WorldNote{Map=Game1.currentLocation.NameOrUniqueName,Save=SaveId,X=hit.X,Y=hit.Y,Z=hit.Z};
+            if(LandmarkStation(hit) is { } model)
+            {
+                pin.ModelId=model.Exhibit.Id;
+                pin.ModelName=model.Exhibit.Name;
+                pin.ModelRevision=model.Revision;
+            }
+            return pin;
+        }
         // An aisle spans a whole column. Its bare floor must never
         // open a review against the machine at the far end of it.
         if(Active && !InRoom && GroundSprite.At(live.ReviewScene,hit.X,hit.Y,hit.Z) &&
@@ -762,7 +733,7 @@ internal sealed partial class ReviewYard
         {
             // Unidentified pieces are precisely what a map audit should
             // capture. Keep a positional note without approving a neighbor.
-            if((InTown || WaterPages) && !InRoom)
+            if(nativeCliff!=null && !InRoom)
                 return new WorldNote {Map=SavedMapName(yard!.NameOrUniqueName),Save=SaveId,X=hit.X,Y=hit.Y,Z=hit.Z};
             return null;
         }
@@ -776,7 +747,16 @@ internal sealed partial class ReviewYard
 
     internal V3? NotePosition(WorldNote note)
     {
-        if(!Active)return null;
+        if(!Active)
+        {
+            string name=SavedMapName(note.Map);
+            var place=Game1.currentLocation;
+            bool here=name==place.NameOrUniqueName && (note.Save==SaveId || note.ModelId!=null);
+            if(!here && IsCliffMap(name) && CliffSource(name) is {Phase:0,Through:null} source)
+                here=TerrainMapKey.From(source.Asset,source.Region)==TerrainMapKey.From(place.mapPath.Value,place.Name);
+            return here && float.IsFinite(note.X) && float.IsFinite(note.Y) && float.IsFinite(note.Z)?
+                new V3(note.X,note.Y,note.Z):null;
+        }
         if(InRoom)
         {
             if(SavedMapName(note.Map)!=SavedMapName(roomVisit!.Room.NameOrUniqueName))return null;
@@ -784,12 +764,6 @@ internal sealed partial class ReviewYard
                 ?new V3(note.X,note.Y,note.Z):null;
         }
         if(IsInteriorMap(note.Map))return null;
-        // The Town page has one persistent map space. Markers at the
-        // far end of town must survive loading a different camera crop.
-        if(note.ModelId!=null && InTown)
-            return SavedMapName(note.Map)==MapPrefix+TownStreet.Page && Streets.Models.Contains(note.ModelId) &&
-                float.IsFinite(note.X) && float.IsFinite(note.Y) && float.IsFinite(note.Z)
-                ?new V3(note.X,note.Y,note.Z):null;
         if(note.ModelId==null)
             return SavedMapName(note.Map)==SavedMapName(yard!.NameOrUniqueName) &&
                 float.IsFinite(note.X) && float.IsFinite(note.Y) && float.IsFinite(note.Z)
@@ -808,7 +782,7 @@ internal sealed partial class ReviewYard
         return station.Anchor+new V3(x,y,z);
     }
 
-    Station? StationAt(V3 hit)=>InRoom?roomVisit!.Station:Active?YardStation(hit.X,hit.Y-hit.Z):null;
+    Station? StationAt(V3 hit)=>InRoom?roomVisit!.Station:Active?YardStation(hit.X,hit.Y-hit.Z):LandmarkStation(hit);
 
     SpriteReview Status(string id)=>SpriteInventory.Status(id,entries,comments);
 
@@ -850,7 +824,7 @@ internal sealed partial class ReviewYard
         try
         {
             var saved=notes.Load();
-            markers=saved.Where(n=>(n.ModelId!=null || n.Save==SaveId) && NotePosition(n)!=null).ToList();
+            markers=saved.Where(n=>(n.ModelId!=null || n.Save==SaveId || IsCliffMap(n.Map)) && NotePosition(n)!=null).ToList();
             IndexRooms(saved);
             comments=SpriteInventory.Comments(saved);
             entries=inventory.Load();
@@ -887,33 +861,21 @@ internal sealed partial class ReviewYard
     void Draw(SpriteBatch b)
     {
         if(Game1.game1.takingMapScreenshot)return;
-        if(!InStudy && (!Active || live.Orbiting))return;
+        if(live.Orbiting || !Context.IsWorldReady || !Active && !InStudy && !OnLandmark && !editor.Editing)return;
         using var overlay=new ReviewOverlay(b);
-        if(InStudy){StudyLegend(b);return;}
+        if(!Active)
+        {
+            if(InStudy)StudyLegend(b);
+            else if(OnLandmark)DrawLabel(b,$"{current!.Title}   ·   [ ] Review   ·   X Scenes",20);
+            foreach(var note in markers)
+                if(TryScreen(note,out var point))WorldNoteEditor.Marker(b,point,note.Resolved);
+            editor.Draw(b);
+            return;
+        }
         var cursor=helper.Input.GetCursorPosition().AbsolutePixels/4f;
         var station=InRoom?roomVisit!.Station:YardStation(cursor.X,cursor.Y);
-        string page=InRoom?$"{station!.Exhibit.Name} interior  ·  F10 returns to the aisle":
-            $"{section+1}/{sections.Count}  ·  {sections[section].Label}";
-        if(!InRoom)
-        {
-            if(nativeCliff!=null)
-            {
-                var visits=sections[section].Cliff!.Visits;
-                var title=$"{section+1}/{sections.Count}  ·  {visits[cliffStop].Label}";
-                var nextStop=$"J {cliffStop+1}/{visits.Length}";
-                page=WaterPages?$"Water {title}  ·  [ ] Maps  ·  {nextStop}  ·  Shift+L Queue":
-                    $"{title}  ·  [ ] Areas  ·  {nextStop}  ·  F10 Return";
-            }
-            if(!WaterPages)
-            {
-                if(!InTown)page+="  ·  T Town";
-                page+=ShorePages?"  ·  K Queue":"  ·  K Shoreline";
-                page+=CliffPages?"  ·  L Queue":"  ·  L Cliffs";
-                if(!CliffPages)page+="  ·  Shift+L Water";
-            }
-        }
-        if(nativeCliff==null && !ShorePages && !CliffPages && NextRoom() is { } next)
-            page+=$"  ·  J  {next.Name} ({next.Count} open)";
+        string page=InRoom?$"{station!.Exhibit.Name} interior   ·   X Scenes":
+            $"{sections[section].Label}   ·   [ ] Review   ·   X Scenes";
         DrawLabel(b,page,20);
         if(station!=null)
         {

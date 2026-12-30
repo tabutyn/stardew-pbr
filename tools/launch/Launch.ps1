@@ -7,11 +7,9 @@ param(
 $ErrorActionPreference = 'Stop'
 $launcher = Join-Path $env:LOCALAPPDATA 'StardewPBRLauncher'
 if (!$SettingsFile) { $SettingsFile = Join-Path $launcher 'settings.json' }
-$names = [ordered]@{
-    game = 'Stardew PBR - Latest'
-    terrain = 'Stardew PBR - Terrain Review'
-    objects = 'Stardew PBR - Object Review'
-}
+# Old shortcuts still resolve, but no longer select a separate save or review build.
+$Mode = 'game'
+$names = [ordered]@{ game = 'Stardew PBR - Latest' }
 
 try {
     $SettingsFile = (Resolve-Path -LiteralPath $SettingsFile).Path
@@ -31,13 +29,20 @@ try {
 
     $repo = (Resolve-Path -LiteralPath $settings.Repo).Path
     $runtime = $settings.Runtime
-    if ($Mode -eq 'terrain' -and $settings.TerrainRuntime) { $runtime = $settings.TerrainRuntime }
+    $startup = 'game'
+    if ($settings.LatestRuntime.Save) {
+        $runtime = $settings.LatestRuntime
+        $startup = 'play'
+    } elseif ($settings.TerrainRuntime.Save) {
+        $runtime = $settings.TerrainRuntime
+        $startup = 'play'
+    }
     $game = (Resolve-Path -LiteralPath $runtime.Game).Path
     $exe = Join-Path $game 'StardewModdingAPI.exe'
     $profileDirectory = (Resolve-Path -LiteralPath $runtime.Profile).Path
     $saves = Join-Path $profileDirectory 'StardewValley\Saves'
     if (!(Test-Path -LiteralPath $exe -PathType Leaf)) { throw 'The offline SMAPI game is missing.' }
-    if ($Mode -ne 'game') {
+    if ($startup -eq 'play') {
         $slot = [string]$runtime.Save
         if (!$slot -or $slot -match '[\\/]' -or $slot -in '.', '..' -or
             !(Test-Path -LiteralPath (Join-Path $saves "$slot\$slot") -PathType Leaf)) {
@@ -49,11 +54,9 @@ try {
     try { $locked = $mutex.WaitOne(0) } catch [System.Threading.AbandonedMutexException] { $locked = $true }
     if (!$locked) { throw 'Another Stardew PBR shortcut is already starting.' }
     if (!$PrepareOnly) {
-        $offlineGames = @($settings.Runtime.Game, $settings.TerrainRuntime.Game) |
-            Where-Object { $_ } | ForEach-Object { Join-Path $_ 'StardewModdingAPI.exe' }
-        $running = Get-CimInstance Win32_Process -Filter "Name = 'StardewModdingAPI.exe'" |
-            Where-Object { $_.ExecutablePath -in $offlineGames }
-        if ($running) { throw 'Close the open offline Stardew window before switching modes.' }
+        if (Get-Process -Name 'StardewModdingAPI','Stardew Valley' -ErrorAction SilentlyContinue) {
+            throw 'Close the running Stardew session before starting another.'
+        }
     }
 
     Write-Host 'Checking the latest shared version...'
@@ -76,6 +79,25 @@ try {
     }
     $revision = & git -C $repo rev-parse origin/main
     if ($LASTEXITCODE -or $revision -notmatch '^[0-9a-f]{40}$') { throw 'Could not identify shared main.' }
+    # Advance shared preferences and review records only when local drafts are safe.
+    $branch = & git -C $repo branch --show-current
+    if ($branch -eq 'main') {
+        & git -C $repo merge-base --is-ancestor $revision HEAD
+        if (!$LASTEXITCODE) {
+            $revision = & git -C $repo rev-parse HEAD
+        } else {
+            & git -C $repo merge-base --is-ancestor HEAD $revision
+            if (!$LASTEXITCODE) {
+                & git -C $repo read-tree --dry-run -m -u HEAD $revision
+                if (!$LASTEXITCODE) {
+                    & git -C $repo merge --ff-only --no-autostash $revision
+                    if ($LASTEXITCODE) { throw 'Could not fast-forward safely. Check local drafts.' }
+                } else {
+                    Write-Host 'Keeping the checkout and drafts unchanged. Building from shared main.'
+                }
+            }
+        }
+    }
     $build = Join-Path $launcher "launch-builds\$revision"
     $mods = Join-Path $build 'Mods'
     $mod = Join-Path $mods 'StardewPBR'
@@ -97,11 +119,11 @@ try {
 
     Write-Host "$($names[$Mode]) ready ($revision)."
     if (!$PrepareOnly) {
-        $edits = if ($Mode -eq 'terrain' -and $settings.TerrainEdits) { $settings.TerrainEdits } else { Join-Path $repo 'terrain-edits' }
+        $edits = if ($settings.TerrainEdits) { $settings.TerrainEdits } else { Join-Path $repo 'terrain-edits' }
         $variables = @{
             APPDATA = $profileDirectory
             SMAPI_MODS_PATH = $mods
-            PBR_LAUNCH_MODE = $Mode
+            PBR_LAUNCH_MODE = $startup
             PBR_LAUNCH_SAVE = $runtime.Save
             PBR_LAUNCH_SAVES = $saves
             PBR_LAUNCH_NOTES = (Join-Path $repo 'world-notes.json')

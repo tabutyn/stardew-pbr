@@ -16,7 +16,7 @@ internal sealed class Aperture
     bool plane;
     internal bool Enabled=>RenderSettings.Current.ApertureCamera;
 
-    internal Aperture(IModHelper helper, IMonitor log, LiveLighting lighting, RenderPanel panel)
+    internal Aperture(IModHelper helper, IMonitor log, LiveLighting lighting)
     {
         this.lighting=lighting;
         lighting.LensWork=LensWork;
@@ -24,16 +24,6 @@ internal sealed class Aperture
         var events = helper.Events;
         events.Display.RenderedWorld += Draw;
         events.GameLoop.ReturnedToTitle += (_, _) => Reset();
-        events.Input.ButtonPressed += (_, e) =>
-        {
-            if (e.Button != SButton.F7 || lighting.EditingNote ||
-                !MenuLighting.Active && (!Context.IsPlayerFree || !Available())) return;
-            helper.Input.Suppress(e.Button);
-            panel.ToggleAperture();
-            if (!Enabled) Reset();
-            if(Context.IsWorldReady)
-                Game1.addHUDMessage(new HUDMessage(Enabled ? "Aperture on" : "Aperture off", 2));
-        };
     }
 
     static bool Available() => LiveLighting.Available();
@@ -104,7 +94,7 @@ internal sealed class Aperture
             return;
         }
         if (lighting.Inspecting || !Available()
-            || Game1.game1.takingMapScreenshot || Game1.activeClickableMenu is PreviewMenu or OrbitMenu) return;
+            || Game1.game1.takingMapScreenshot || Game1.activeClickableMenu is OrbitMenu) return;
         try
         {
             if(failed!=null)throw new InvalidOperationException("Aperture preparation failed.",failed);
@@ -144,7 +134,7 @@ internal sealed class Aperture
         {
             RenderSettings.Current=RenderSettings.Current with {ApertureCamera=false};
             Reset();
-            log.Log($"Aperture disabled. Press F7 to retry. {ex}", LogLevel.Error);
+            log.Log($"Aperture disabled. Use X > Graphics > Aperture camera to retry. {ex}", LogLevel.Error);
         }
     }
 }

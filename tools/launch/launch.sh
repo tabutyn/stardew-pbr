@@ -16,28 +16,24 @@ if [[ $mode == install ]]; then
         *) die "The Unix shortcut installer supports macOS and Linux." ;;
     esac
     mkdir -p "$menu"
-    for entry in game terrain objects; do
-        case "$entry" in
-            game) name='Stardew PBR - Latest' ;;
-            terrain) name='Stardew PBR - Terrain Review' ;;
-            objects) name='Stardew PBR - Object Review' ;;
-        esac
-        if [[ $platform == Darwin ]]; then
-            printf '#!/bin/bash\nexec /bin/bash %q %q\n' "$script" "$entry" > "$menu/$name.command"
-            chmod +x "$menu/$name.command"
-        else
-            desktop_script=$(printf '%s' "${script//%/%%}" | sed 's/[\\"$`]/\\\\\\&/g')
-            printf '[Desktop Entry]\nType=Application\nName=%s\nExec=/bin/bash "%s" %s\nTerminal=true\nCategories=Game;\n' \
-                "$name" "$desktop_script" "$entry" > "$menu/stardew-pbr-$entry.desktop"
-        fi
-    done
-    printf 'Installed the three Stardew PBR launchers in %s\n' "$menu"
+    entry=game
+    name='Stardew PBR - Latest'
+    if [[ $platform == Darwin ]]; then
+        printf '#!/bin/bash\nexec /bin/bash %q %q\n' "$script" "$entry" > "$menu/$name.command"
+        chmod +x "$menu/$name.command"
+    else
+        desktop_script=$(printf '%s' "${script//%/%%}" | sed 's/[\\"$`]/\\\\\\&/g')
+        printf '[Desktop Entry]\nType=Application\nName=%s\nExec=/bin/bash "%s" %s\nTerminal=true\nCategories=Game;\n' \
+            "$name" "$desktop_script" "$entry" > "$menu/stardew-pbr-$entry.desktop"
+    fi
+    printf 'Installed Stardew PBR - Latest in %s\n' "$menu"
     exit
 fi
 
 case "$mode" in
-    game|terrain|objects) ;;
-    *) die "Usage: bash launch.sh [game|terrain|objects] [--prepare], or bash launch.sh install." ;;
+    game|terrain|objects) mode=game ;; # Old shortcuts enter the same world.
+    --prepare) mode=game; set -- game --prepare ;;
+    *) die "Usage: bash launch.sh [game] [--prepare], or bash launch.sh install." ;;
 esac
 case "${2:-}" in
     ''|--prepare) ;;
@@ -49,17 +45,18 @@ source "$settings"
 repo=$(cd -- "${repo:?Set repo in $settings}" && pwd -P)
 game=${game:?Set game in $settings}
 profile=${profile:?Set profile in $settings}
-save=${save:-}
-startup=$mode
+save=
+startup=game
 edits=${terrain_edits:-"$repo/terrain-edits"}
-if [[ $mode == game && -n ${latest_save:-} ]]; then
+if [[ -n ${latest_save:-} ]]; then
     profile=${latest_profile:-$profile}
     save=$latest_save
     startup=play
-elif [[ $mode == terrain ]]; then
+elif [[ -n ${terrain_save:-} ]]; then
+    startup=play
     game=${terrain_game:-$game}
     profile=${terrain_profile:-$profile}
-    save=${terrain_save:-$save}
+    save=$terrain_save
 fi
 game=$(cd -- "$game" && pwd -P)
 profile=$(cd -- "$profile" && pwd -P)
@@ -78,6 +75,10 @@ mkdir -p "$cache"
 mkdir "$lock" 2>/dev/null || die "Another Stardew PBR launcher is starting or running."
 trap 'rmdir "$lock"' EXIT
 trap 'exit 1' HUP INT TERM
+if [[ "${2:-}" != --prepare ]] && command -v pgrep >/dev/null &&
+    pgrep -f '(^|/)(StardewModdingAPI|Stardew Valley)( |$)' >/dev/null; then
+    die "Close the running Stardew session before starting another."
+fi
 printf 'Checking the latest shared version...\n'
 git -C "$repo" fetch --no-tags origin main
 revision=$(git -C "$repo" rev-parse origin/main)

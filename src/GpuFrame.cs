@@ -16,6 +16,9 @@ internal readonly record struct Receiver(Vector4 Position,Vector4 Normal,Vector4
     // integers round-trip exactly and cost no additional texture reads.
     internal static float BedInk(Vector3 rgb)=>
         MathF.Round(rgb.X)+256*MathF.Round(rgb.Y)+65536*MathF.Round(rgb.Z);
+    // A water receiver has no sign owner. Use the negative (non-owner)
+    // range to keep reflection ink separate from fish, foam and bed light.
+    internal static float MirrorInk(Vector3 rgb)=>-1-BedInk(Vector3.Clamp(rgb,Vector3.Zero,new Vector3(255)));
     internal static Receiver Background(Vector3 rgb)=>new(default,default,default,default,new(rgb,0),default);
 }
 internal readonly record struct Emitter(Vector3 Point,Vector3 Color,float Reach,int Exclude=int.MinValue,int Sign=-1,bool ReplacedLive=false)
@@ -194,7 +197,7 @@ internal sealed class GpuFrame
 internal sealed partial class Lighting
 {
     readonly GpuFrame deferred=new();
-    (int X,int Y,int W,int H,bool Fishing,Vector3 Haze,int Rows) previousGrid;
+    (int X,int Y,int W,int H,bool Fishing,Vector3 Haze,int Rows,bool Normals) previousGrid;
     Cutout[]? lastActors;
     LightWindow? snapshot;
     internal GpuFrame Snapshot(int x,int y,Sky sky,float time,Options options,DisplayMode mode=DisplayMode.Lit)
@@ -208,7 +211,7 @@ internal sealed partial class Lighting
     internal GpuFrame Receivers(LightWindow window,Cutout[] poses,Action? lens,FruitLight? fruit,Options? snapshotOptions=null)
     {
         bool rgb=snapshotOptions.HasValue;
-        var options=snapshotOptions??Options.Default;
+        var options=snapshotOptions??RenderSettings.Current.Lighting;
         var region=window.View;
         window.Actors=poses;
         window.Fruit=fruit;
@@ -225,7 +228,7 @@ internal sealed partial class Lighting
         if(fruit is { } f)deferred.Fixtures.Add(new(f.Position,f.Color,-FruitLight.Radius));
         if(options.Torches)window.Sources?.Emitters(deferred,window.PortalPower,region);
         var water=System.Runtime.InteropServices.CollectionsMarshal.AsSpan(window.Water);
-        var grid=(region.X,region.Y,region.Width,region.Height,window.Fishing,haze,deferred.Rows);
+        var grid=(region.X,region.Y,region.Width,region.Height,window.Fishing,haze,deferred.Rows,options.Normals);
         bool fresh=rgb || grid!=previousGrid;
         deferred.Edit(fresh);
         var fall=map.Frame.World.Fall;
@@ -245,11 +248,13 @@ internal sealed partial class Lighting
                 float z=map.Height[i];
                 var m=map.Materials[i];
                 Vector3 tint=Vector3.One,glow=haze,reflectedSun=default,bed=default;
+                float reflection=-1;
                 if(wet)
                 {
                     ref readonly var surface=ref water[sample].Surface;
                     var image=ReflectionAt(j,surface,window.Fishing);
                     bed=surface.Apply(image,0,ref tint,ref glow,submerged,i);
+                    reflection=Receiver.MirrorInk(image.Color*new Vector3(.76f,.90f,1)*surface.Coverage);
                     reflectedSun=image.Sun*new Vector3(.76f,.90f,1)*surface.Coverage;
                 }
                 if(rgb)
@@ -296,10 +301,10 @@ internal sealed partial class Lighting
                         }
                     }
                 }
-                deferred.Store(slot,new(new(x+.5f,y+.5f+z,z,cliff?2:1),
+                deferred.Store(slot,new(new(x+.5f,y+.5f+z,z,cliff?2:wet?1.5f:1),
                     new(shading,m.Metal*options.Metal),
                     new(receiverFace,m.Rough+options.Roughness),
-                    new(tint,sign?id:-1),new(glow,Receiver.BedInk(bed)),new(reflectedSun,map.AirHeight(id,z))));
+                    new(tint,sign?id:reflection),new(glow,Receiver.BedInk(bed)),new(reflectedSun,map.AirHeight(id,z))));
             }
             if(wet)sample++;
             if(owner>=0)continue;

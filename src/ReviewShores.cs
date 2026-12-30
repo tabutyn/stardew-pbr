@@ -7,23 +7,11 @@ namespace StardewPBR;
 
 internal sealed partial class ReviewYard
 {
-    bool ShorePages=>sections.Count>0 && sections.All(page=>page.Coast!=null);
-
-    List<Section> ShoreSections()
-    {
-        Reload();
-        return Assemblies().OrderBy(page=>Priority(page)).ToList();
-    }
-
     IEnumerable<Section> Assemblies()=>ShoreLayout.Build(entries,FrontRow)
         .Select(coast=>new Section(coast.Key,$"{ShoreCatalog.Category} · {coast.Label}",
             Array.Empty<(Exhibit,bool)>(),coast));
 
-    SpriteReview Priority(Section page)=>(page.Cliff?.Models??page.Coast!.Models).Min(Status);
-
-    string? CliffHit(float x,float y)=>InTown?
-        (live.ReviewFrame is { } frame?TownStreet.Target(frame,(int)MathF.Floor(x),(int)MathF.Floor(y)):null):
-        nativeCliff!=null?
+    string? CliffHit(float x,float y)=>nativeCliff!=null?
         nativeCliff.Hit((int)MathF.Floor(x),(int)MathF.Floor(y)):sections[section].Cliff?.ModelAt(x,y);
 
     bool AssemblyHit(int x,int y)=>sections[section].Coast?.TileAt(x,y)!=null || CliffHit(x,y)!=null;
@@ -33,7 +21,6 @@ internal sealed partial class ReviewYard
         if(sections[section].Cliff!=null)
         {
             if(CliffHit(x,y) is not string id)return null;
-            if(InTown)return stations.FirstOrDefault(s=>s.Exhibit.Id==id);
             return stations.FirstOrDefault(s=>s.Exhibit.Id==id && s.Left==(int)(x/16) && s.FootY==(int)(y/16)*16);
         }
         if(sections[section].Coast is not { } layout)

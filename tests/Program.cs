@@ -53,6 +53,7 @@ if(args.Length is 3 or 4 && args[0]=="--survey-draft")
     return;
 }
 
+DeveloperChecks.Run(Check);
 SpriteWorldChecks.Run(Check);
 TriangleChecks.Run(Check);
 CompositeChecks.Controls(Check);

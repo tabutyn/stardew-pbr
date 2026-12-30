@@ -3,7 +3,7 @@ using System.Numerics;
 namespace StardewPBR;
 
 internal enum ProbeMode { Exact, Single, TwoGrid, Cascades, Volume }
-internal enum LightInspection { Combined, Direct, Bounce, Send }
+internal enum LightInspection { Combined, Direct, Bounce, Send, Shadows, Height, Reflections }
 
 internal sealed unsafe partial class ShadowDevice
 {

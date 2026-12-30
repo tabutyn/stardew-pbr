@@ -67,8 +67,7 @@ internal sealed class LiveLighting
 
     readonly ElevationFiles elevationFiles;
     static bool saveRestored;
-    readonly bool standardFarmTerrainReview;
-    bool TerrainReview(GameLocation location)=>standardFarmTerrainReview &&
+    static bool TerrainReview(GameLocation location)=>
         (location is Farm && Game1.whichFarm==0 || location.Name=="Backwoods" ||
          MapWindow.ReviewExtent(location.Name,location.mapPath.Value,
              location.Map.DisplayWidth/4,location.Map.DisplayHeight/4).HasValue);
@@ -118,7 +117,6 @@ internal sealed class LiveLighting
         ColorSourceBlend=Blend.One, ColorDestinationBlend=Blend.One,
         AlphaSourceBlend=Blend.Zero,AlphaDestinationBlend=Blend.One
     };
-    bool enabled=true;
     DisplayMode mode=DisplayMode.Lit;
     int delay=1;
     GameLocation? farm;
@@ -146,8 +144,8 @@ internal sealed class LiveLighting
     internal (int X,int Y) Aim {get;private set;}
     internal float Strength {get;private set;}
     GameLocation? failed;
-    internal bool Enabled=>enabled;
-    internal bool GeometryEnabled=>enabled && RenderSettings.Current.Geometry3D;
+    internal bool Enabled=>RenderSettings.Current.Enabled;
+    internal bool GeometryEnabled=>Enabled && RenderSettings.Current.Geometry3D;
     public bool Inspecting=>GeometryEnabled && (drawMode!=DisplayMode.Lit || Orbiting);
     bool repaired,mailIndicator;
     int fieldOfficeRestoration;
@@ -167,6 +165,45 @@ internal sealed class LiveLighting
     readonly LanternMotion lantern=new();
     System.Numerics.Vector3? lanternPosition;
     internal bool Orbiting=>orbit!=null;
+    internal Inspection ViewMode=>InspectionViews.Current(orbit?.Channel??mode,GpuComposite.Device?.Inspect??LightInspection.Combined);
+    internal string WaterLabel=>orbit?.Water.ToString()??"Open orbit";
+    internal void RefreshControls()
+    {
+        GpuComposite.Device?.RepaintLighting();
+        orbit?.RefreshControls();
+    }
+    internal void ChangeWater()
+    {
+        if(orbit==null)ToggleOrbit();
+        if(orbit?.ElevationReview==false)orbit.receiveKeyPress(Microsoft.Xna.Framework.Input.Keys.U);
+    }
+    internal void ToggleOrbit()
+    {
+        if(orbit!=null){CloseOrbitForReview();return;}
+        if(!OpenLaunchOrbit(null))DeveloperPanel.Message("Wait for 3D geometry to load.");
+    }
+    internal void ToggleEditor()
+    {
+        if(orbit!=null){orbit.receiveKeyPress(Microsoft.Xna.Framework.Input.Keys.H);return;}
+        var feet=Game1.player.GetBoundingBox();
+        var p=TerrainPointer();
+        if(!BeginOrbit(new(default,p.X,p.Y),new(feet.Center.X/4,feet.Bottom/4),p.X,p.Y,elevation:true))
+            DeveloperPanel.Message("Wait for 3D geometry to load.");
+    }
+    internal void ResetCamera()=>orbit?.receiveKeyPress(Microsoft.Xna.Framework.Input.Keys.Home);
+    internal bool SelectView(Inspection view)
+    {
+        if(!GeometryEnabled || TerrainEditorOpen || EditingNote)return false;
+        if(view==Inspection.Mesh && orbit==null && !OpenLaunchOrbit(null))return false;
+        if(GpuComposite.Device is { } gpu && gpu.Inspect!=view.Light())
+        {
+            gpu.Inspect=view.Light();
+            gpu.RepaintLighting();
+        }
+        if(orbit!=null)orbit.Select(view.Surface());
+        else mode=view.Surface();
+        return true;
+    }
     void CloseOrbit()
     {
         if(orbit==null)return;
@@ -266,8 +303,7 @@ internal sealed class LiveLighting
                     if(!annotations && farm==location && !saved.SameGeometry(before))delay=1;
                     return saved;
                 },spotlight?picked.Light:lanternPosition,elevation,ReviewNote,dragging,
-                ReviewYard.IsObjectReviewMap(name)?ReviewNotePosition:null,
-                ReviewYard.IsObjectReviewMap(name)?ReviewApprove:null);
+                ReviewNotePosition,ReviewApprove);
             log.Log(elevation?"Opened the elevation inspector.":"Opened the orbit inspector.",LogLevel.Trace);
             return true;
         }
@@ -277,7 +313,6 @@ internal sealed class LiveLighting
     public LiveLighting(IModHelper helper,IMonitor log,WorldNotesConfig noteConfig)
     {
         this.helper=helper;this.log=log;
-        standardFarmTerrainReview=noteConfig.StandardFarmTerrainReview;
         string? sharedNotes=!Path.IsPathFullyQualified(noteConfig.NotesFile) &&
             noteConfig.SpriteInventoryFile is { } path && Path.IsPathFullyQualified(path)
             ?Path.GetDirectoryName(path):null;
@@ -285,12 +320,11 @@ internal sealed class LiveLighting
         notes.Changed+=()=>orbit?.ReloadNotes();
         elevationFiles=new ElevationFiles(
             ElevationFiles.StorageDirectory(noteConfig.TerrainEditsDirectory,noteConfig.NotesFile,Constants.DataPath),
-            ElevationFiles.LegacyInstallations(helper.DirectoryPath),farmReview:standardFarmTerrainReview);
+            ElevationFiles.LegacyInstallations(helper.DirectoryPath),farmReview:noteConfig.StandardFarmTerrainReview);
         var events=helper.Events;
-        // Hold the offline review clock without telling the game to pause
-        // tool swings, charged tools, movement or other gameplay updates.
-        if(standardFarmTerrainReview)
-            events.GameLoop.UpdateTicking+=(_,_)=>{if(Context.IsWorldReady)Game1.gameTimeInterval=0;};
+        events.GameLoop.UpdateTicking+=(_,_)=>{
+            if(Context.IsWorldReady && TerrainEditorOpen)Game1.gameTimeInterval=0;
+        };
         events.GameLoop.UpdateTicked+=Tick;
         events.GameLoop.OneSecondUpdateTicked+=(_,_)=>{if(Context.IsWorldReady)notes.Refresh();};
         events.Content.AssetsInvalidated+=(_,e)=>{
@@ -306,7 +340,7 @@ internal sealed class LiveLighting
             Strength=0;
             actors.End();
             if(!GeometryEnabled || Game1.game1.takingMapScreenshot ||
-                Game1.activeClickableMenu is PreviewMenu or OrbitMenu)return;
+                Game1.activeClickableMenu is OrbitMenu)return;
             if(!Available())
             {
                 if(farm!=null)SuspendWorld();
@@ -369,11 +403,11 @@ internal sealed class LiveLighting
             orbit.draw(e.SpriteBatch);
         };
         events.GameLoop.UpdateTicked+=(_,_)=>{
-            if(orbit==null)return;
+            if(orbit==null || DeveloperPanel.HoldsPointer)return;
             var p=orbit.ElevationReview?TerrainPointer():OrbitPointer(helper.Input.GetCursorPosition());
             orbit.UpdatePointer(p.X,p.Y);
         };
-        events.Input.MouseWheelScrolled+=(_,e)=>orbit?.receiveScrollWheelAction(e.Delta);
+        events.Input.MouseWheelScrolled+=(_,e)=>{if(!DeveloperPanel.HoldsPointer)orbit?.receiveScrollWheelAction(e.Delta);};
         events.GameLoop.ReturnedToTitle+=(_,_)=>Reset();
         events.Specialized.LoadStageChanged+=(_,e)=>{
             saveRestored=e.NewStage==LoadStage.Loaded;
@@ -395,118 +429,43 @@ internal sealed class LiveLighting
             catch(Exception error){RefreshFailed(error);}
         };
         events.Input.ButtonPressed+=(_,e)=>{
-            if(ReviewEditing?.Invoke()==true)return;
-            if(e.Button==SButton.V && orbit?.ElevationReview!=true && orbit?.Editing!=true &&
-                Game1.keyboardDispatcher?.Subscriber?.Selected!=true && Available() && GeometryEnabled &&
-                (Context.IsPlayerFree && Game1.activeClickableMenu==null || TelevisionDialogue()) &&
-                GpuComposite.Device is { } airDevice)
-            {
-                helper.Input.Suppress(e.Button);
-                if(helper.Input.IsDown(SButton.LeftShift) || helper.Input.IsDown(SButton.RightShift))
-                {
-                    airDevice.AirScope=(AirSource)(((int)airDevice.AirScope+1)%4);
-                    airDevice.SetAir(airDevice.Air==AirMode.Off?AirMode.Only:airDevice.Air);
-                }
-                else airDevice.SetAir((AirMode)(((int)airDevice.Air+1)%4));
-                Game1.addHUDMessage(new HUDMessage($"Light in air · {airDevice.AirLabel} · {airDevice.AirScope}",2));
-                return;
-            }
-            bool compare=e.Button==SButton.F8 && (helper.Input.IsDown(SButton.LeftShift) || helper.Input.IsDown(SButton.RightShift));
-            bool indirect=e.Button==SButton.F8 && (helper.Input.IsDown(SButton.LeftControl) || helper.Input.IsDown(SButton.RightControl));
-            if(compare || indirect)
-            {
-                if(orbit?.Editing==true ||
-                   ((!Context.IsPlayerFree || Game1.activeClickableMenu!=null) && !TelevisionDialogue()) ||
-                   Game1.keyboardDispatcher?.Subscriber?.Selected==true || !Available())return;
-                helper.Input.Suppress(e.Button);
-                if(GpuComposite.Device is not { } gpu)
-                {
-                    Game1.showRedMessage("GPU lighting is unavailable.");
-                    return;
-                }
-                if(compare && indirect)
-                {
-                    Game1.addHUDMessage(new HUDMessage(RequestAtlas(Array.Empty<string>()),2));
-                    return;
-                }
-                if(compare)gpu.Grids=gpu.Grids==ProbeMode.Volume?ProbeMode.Cascades:ProbeMode.Volume;
-                else gpu.Inspect=gpu.Inspect==LightInspection.Bounce?LightInspection.Combined:LightInspection.Bounce;
-                gpu.RepaintLighting();
-                string label=gpu.Grids switch {ProbeMode.Volume=>"3D radiance cascades",ProbeMode.Cascades=>"Projected cascades",_=>gpu.Grids.ToString()};
-                if(gpu.Inspect==LightInspection.Bounce)label+=" - indirect only";
-                Game1.addHUDMessage(new HUDMessage(label,2));
-                log.Log(label,LogLevel.Trace);
-                return;
-            }
-            if(e.Button is SButton.Q or SButton.C or SButton.M &&
-                Game1.keyboardDispatcher?.Subscriber?.Selected==true && orbit?.Editing!=true)return;
+            if(DeveloperPanel.Consumed==e.Button || ReviewEditing?.Invoke()==true)return;
             if(orbit!=null)
             {
                 if(!Available()){CloseOrbit();return;}
-                if(e.Button==SButton.F8 && !orbit.Editing)CloseOrbit();
-                else
+                if(!orbit.Editing && Game1.keyboardDispatcher?.Subscriber?.Selected==true)return;
+                if(e.Button is SButton.MouseRight or SButton.MouseLeft)
                 {
-                    if(e.Button is SButton.MouseRight or SButton.MouseLeft)
+                    helper.Input.Suppress(e.Button);
+                    if(e.Button==SButton.MouseLeft)
                     {
-                        helper.Input.Suppress(e.Button);
-                        if(e.Button==SButton.MouseLeft)
-                        {
-                            var p=orbit.ElevationReview?TerrainPointer():OrbitPointer(e.Cursor);
-                            orbit.receiveLeftClick(p.X,p.Y);
-                        }
-                        else if(orbit.ElevationReview)
-                        {
-                            var p=TerrainPointer();
-                            orbit.SampleElevation(p.X,p.Y);
-                        }
-                        else if(orbit.Editing)orbit.EndNote();
+                        var p=orbit.ElevationReview?TerrainPointer():OrbitPointer(e.Cursor);
+                        orbit.receiveLeftClick(p.X,p.Y);
                     }
-                    else if(orbit.Editing && e.Button.TryGetKeyboard(out Microsoft.Xna.Framework.Input.Keys noteKey))
+                    else if(orbit.ElevationReview)
                     {
-                        helper.Input.Suppress(e.Button);
-                        orbit.receiveKeyPress(noteKey);
+                        var p=TerrainPointer();
+                        orbit.SampleElevation(p.X,p.Y);
                     }
-                    else if((e.Button is SButton.Escape or SButton.F9 or SButton.Q or SButton.C or SButton.M or SButton.U or SButton.Z or SButton.R or SButton.H
-                        or SButton.D9 or SButton.D0 or SButton.Home or SButton.Left or SButton.Right or SButton.Up or SButton.Down ||
-                        orbit.ElevationReview && e.Button is SButton.D2 or SButton.D3 or SButton.D4
-                            or SButton.OemOpenBrackets or SButton.OemCloseBrackets or SButton.V ||
-                        orbit.GuideEditing && e.Button is SButton.T or SButton.B or SButton.E ||
-                        e.Button==SButton.P && orbit.CanApproveSprite) &&
-                        e.Button.TryGetKeyboard(out var orbitKey))
-                    {
-                        helper.Input.Suppress(e.Button);
-                        orbit.receiveKeyPress(orbitKey);
-                        if(orbit.ReturningToPbr)mode=DisplayMode.Lit;
-                    }
-                    return;
+                    else if(orbit.Editing)orbit.EndNote();
+                }
+                else if(orbit.Editing && e.Button.TryGetKeyboard(out Microsoft.Xna.Framework.Input.Keys noteKey))
+                {
+                    helper.Input.Suppress(e.Button);
+                    orbit.receiveKeyPress(noteKey);
+                }
+                else if((e.Button is SButton.Escape or SButton.Z ||
+                    orbit.ElevationReview && e.Button is SButton.M or SButton.R or SButton.Home or SButton.D2 or SButton.D3 or SButton.D4
+                        or SButton.OemOpenBrackets or SButton.OemCloseBrackets or SButton.V ||
+                    orbit.GuideEditing && e.Button is SButton.T or SButton.B or SButton.E ||
+                    e.Button==SButton.P && orbit.CanApproveSprite) &&
+                    e.Button.TryGetKeyboard(out var orbitKey))
+                {
+                    helper.Input.Suppress(e.Button);
+                    orbit.receiveKeyPress(orbitKey);
+                    if(orbit.ReturningToPbr)mode=DisplayMode.Lit;
                 }
             }
-            // The study uses H for its hearth. This handler runs before
-            // ReviewYard's input handler, so leave the key to that room.
-            if(e.Button==SButton.H && Context.IsPlayerFree && CanStartOrbit &&
-                !ReviewYard.Study(Game1.currentLocation,out bool _))
-            {
-                helper.Input.Suppress(e.Button);
-                var (x,y)=OrbitPointer(e.Cursor);
-                var hit=(e.Cursor.AbsolutePixels/4f).ToPoint();
-                BeginOrbit(new(default,x,y),hit,x,y,elevation:true);
-                return;
-            }
-            if(e.Button is (SButton.Q or SButton.C) && GeometryEnabled && Context.IsPlayerFree &&
-                Game1.activeClickableMenu==null && Available())
-            {
-                helper.Input.Suppress(e.Button);
-                mode=e.Button==SButton.Q?ReviewLayers.ToggleGraphics(mode):ReviewLayers.NextWorldChannel(mode);
-                Game1.addHUDMessage(new HUDMessage(ReviewLayers.Label(mode),2));
-                log.Log($"PBR view: {mode}.",LogLevel.Trace);
-                return;
-            }
-            if(e.Button!=SButton.F8 || !Context.IsPlayerFree || !Available())return;
-            helper.Input.Suppress(e.Button);
-            enabled=!enabled;
-            mode=DisplayMode.Lit;
-            Reset();
-            Game1.addHUDMessage(new HUDMessage(enabled?"Mouse lantern on":"Mouse lantern off",2));
         };
     }
 
@@ -595,7 +554,7 @@ internal sealed class LiveLighting
     {
         Reset();
         failed=Game1.currentLocation;
-        log.Log($"Lighting skipped this location. Change locations or toggle F8 to retry. {error}",LogLevel.Error);
+        log.Log($"Lighting skipped this location. Change locations to retry. {error}",LogLevel.Error);
     }
     void RefreshFailed(Exception error)
     {
@@ -721,7 +680,7 @@ internal sealed class LiveLighting
     {
         if(atlasResult is { } result)
         {
-            if(GpuComposite.Device is { Atlas:{ } request } gpu && (!enabled ||
+            if(GpuComposite.Device is { Atlas:{ } request } gpu && (!Enabled ||
                 !RenderSettings.Current.Geometry3D || request.Scene!=ReviewScene || !gpu.Directional))
                 gpu.CancelAtlas();
             if(result.IsCompletedSuccessfully)
@@ -732,7 +691,7 @@ internal sealed class LiveLighting
                     ?"Saved an HTML viewer in ProbeAtlases. Check the SMAPI log for the path.":result.Result,2));
             }
         }
-        if(!RenderSettings.Current.Geometry3D)
+        if(!GeometryEnabled)
         {
             // Retire the observers, outstanding jobs and 3D cursor together.
             // Re-enabling builds a fresh scene including edits made in 2D.
@@ -741,8 +700,8 @@ internal sealed class LiveLighting
             comparison=default;
             return;
         }
-        if(!enabled || Game1.game1.takingMapScreenshot ||
-            Game1.activeClickableMenu is PreviewMenu or OrbitMenu)return;
+        if(Game1.game1.takingMapScreenshot ||
+            Game1.activeClickableMenu is OrbitMenu)return;
         if(!Available())
         {
             if(farm!=null)SuspendWorld();
@@ -757,7 +716,6 @@ internal sealed class LiveLighting
                 return;
             }
             if(scenes.Building || !Retired() || !Context.IsPlayerFree || Game1.fadeToBlack || Game1.player.UsingTool)return;
-            if(standardFarmTerrainReview)
             {
                 bool bare=Renderer.Scene.Frame.TerrainReview;
                 if(bare && awaitingEditor is { } request && CanStartOrbit)
@@ -794,7 +752,7 @@ internal sealed class LiveLighting
         // SMAPI's absolute position may still reference the previous
         // viewport on the first tick through a door.
         var mouse=helper.Input.GetCursorPosition().ScreenPixels;
-        bool hold=(Game1.activeClickableMenu!=null || Game1.dialogueUp) && !TelevisionDialogue();
+        bool hold=DeveloperPanel.HoldsPointer || (Game1.activeClickableMenu!=null || Game1.dialogueUp) && !TelevisionDialogue();
         return pointer.Read(view.X,view.Y,view.Width,view.Height,(int)mouse.X,(int)mouse.Y,hold);
     }
 
@@ -821,7 +779,7 @@ internal sealed class LiveLighting
     void Draw(object? sender,RenderedWorldEventArgs e)
     {
         if(!GeometryEnabled || !Available() || farm!=Game1.currentLocation ||
-            Game1.game1.takingMapScreenshot || Game1.activeClickableMenu is PreviewMenu or OrbitMenu ||
+            Game1.game1.takingMapScreenshot || Game1.activeClickableMenu is OrbitMenu ||
             Renderer is not { } renderer || work==null){actors.End();return;}
         try
         {
@@ -891,7 +849,7 @@ internal sealed class LiveLighting
                 bool fishing=Fishing();
                 // Use the actual pointer hit, before the lamp's collision
                 // response and smoothing move its projected position.
-                bool hover=v.Mode==DisplayMode.Lit && !fishing && CursorReady() && !EditingNote &&
+                bool hover=!DeveloperPanel.HoldsPointer && v.Mode==DisplayMode.Lit && !fishing && CursorReady() && !EditingNote &&
                     Game1.game1.IsActive && !Game1.dialogueUp && contact.Owner>=0;
                 var mouse=Microsoft.Xna.Framework.Input.Mouse.GetState();
                 var rings=renderer.Scene.Water?.Cursor.Update(renderer.Scene,hover?contact.Point:null,clock,

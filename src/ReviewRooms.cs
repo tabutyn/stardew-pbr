@@ -53,6 +53,16 @@ internal sealed partial class ReviewYard
         var id=pendingRoom;
         pendingRoom=null;
         int page=sections.FindIndex(s=>s.Slots.Any(slot=>slot.Visible && slot.Exhibit.Id==id));
+        if(page<0 && fixedPages!=null)
+        {
+            int index=fixedPages.FindIndex(s=>s.Slots.Any(slot=>slot.Visible && slot.Exhibit.Id==id));
+            if(index>=0)
+            {
+                Open(index);
+                if(crossing)pendingRoom=id;
+                return;
+            }
+        }
         if(page>=0 && page!=section)
         {
             Open(page);
@@ -179,6 +189,7 @@ internal sealed partial class ReviewYard
     {
         crossing=false;
         if(InRoom)roomVisit!.Room.warps.Clear();
+        else FocusStation();
         editor.Close();
         Reload();
     }

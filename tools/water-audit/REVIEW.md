@@ -1,25 +1,16 @@
 # Water review checklist
 
-Start **Stardew PBR – Object Review**. Once you can walk in the yard, press **Shift+L**. The first stop is the southwest bend in Town. Press **]** once for the small pond on the right side of the Standard Farm, then **J** for the south pond.
+Start **Stardew PBR - Latest**. In **X → Scenes → By topic → Water**, choose **Town SW bend** or any other stop. **[** and **]** move between stops. To visit the same place by region, use **By place → Town**. Choose **Return to starting spot** in Scenes to go back.
 
-The route uses [100 stops](../../src/WaterVisits.json) on 47 copies of game layouts. It keeps map coordinates, tile layers and water marks. You can inspect a festival layout without starting the event. Live actors, scripted effects and changes made to your own farm need a separate check in **Latest**.
-
-| While walking | What happens |
-| --- | --- |
-| **[** or **]** | Previous or next map. The order below stays fixed as model approvals change. |
-| **J** or **Shift+J** | Next or previous stop on this map. The counter wraps. |
-| **Shift+L** | Switch between the water tour and the model queue. |
-| **Shift+K** | Jump to the Standard Farm south pond. |
-| **K** | Open the separate Shoreline sprite assemblies for comparison. |
-| **F10** | Leave Object Review. |
+The [100 stops](../../src/WaterVisits.json) cover 47 layouts. The tour visits the live map where available. Unloaded farm types, festivals, mine floors and cutaways use their original map assets as yard exhibits. **Shoreline** contains the assembled sprite comparisons.
 
 To resume, enter `pbr_review water 15` in the SMAPI console, replacing 15 with any map number below. The checklist is manual. **P** approves an individual model and does not check off a map.
 
 ## At each stop
 
 1. **Find the join.** Walk along the edge. Press **Q** to compare Original and PBR from the same position. Watch for a notch, an isolated square of dry ground or a reflection ending on a straight tile boundary.
-2. **Look below the surface.** Return to PBR. Left-drag to orbit. Press **U** once for transparent water and again to hide the surface. The bed should descend from the lip and level out about two tiles offshore where there is room. Narrow channels can stay shallow. Look along the bank from both directions. If the far end disappears, walk closer and check it again near the center of the view.
-3. **Check motion.** Press **U** to restore water and **Esc** to leave orbit. Move the cursor across a bend and stop. Ripples should reach the bank, distort the reflection and settle. Watch a fish turn over the shallows. Check its shadow, fins and depth fade. A floating leaf should cast a shadow while the bed continues underneath.
+2. **Look below the surface.** Return to PBR. Left-drag to orbit. Use **X → Graphics → Orbit water** once for transparent water and again to hide the surface. The bed should descend from the lip and level out about two tiles offshore where there is room. Narrow channels can stay shallow. Look along the bank from both directions. If the far end disappears, walk closer and check it again near the center of the view.
+3. **Check motion.** Use **Orbit water** to restore water and **Esc** to leave orbit. Move the cursor across a bend and stop. Ripples should reach the bank, distort the reflection and settle. Watch a fish turn over the shallows. Check its shadow, fins and depth fade. A floating leaf should cast a shadow while the bed continues underneath.
 4. **Report a fault.** Point at the exact spot, press **Z**, describe the failure and press **Enter**. Include the map number, stop and view, for example “01 SW bend, hidden water, gap under the second diagonal.” Report positions even when the spot has no model name. Check off a row after visiting all its stops.
 
 The tour uses sample fish from the Mountain pool where the water fits a safe path. Fish in a review copy do not predict catches. In a live save, check location, season, weather and time. For example, the [Standard Farm ponds](https://stardewvalleywiki.com/Farm_Pond) normally yield trash.

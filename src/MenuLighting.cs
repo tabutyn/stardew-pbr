@@ -82,7 +82,7 @@ internal sealed class MenuLighting : IDisposable
     bool disabled;
     bool lensFailed;
 
-    internal MenuLighting(IModHelper helper,IMonitor log,Harmony harmony,LiveLighting world,Aperture aperture)
+    internal MenuLighting(IModHelper helper,IMonitor log,Harmony harmony,LiveLighting world,Aperture aperture,DeveloperPanel panel)
     {
         this.world=world;
         this.aperture=aperture;
@@ -108,12 +108,12 @@ internal sealed class MenuLighting : IDisposable
                 Game1.keyboardDispatcher?.Subscriber?.Selected==true)return;
             helper.Input.Suppress(e.Button);
             requested=e.Button==SButton.Q?ReviewLayers.ToggleGraphics(requested):
-                requested==DisplayMode.Roughness?DisplayMode.Lit:ReviewLayers.NextChannel(requested);
+                panel.NextMenuView(requested);
         };
     }
 
-    internal static bool Active=>!RenderPanel.IsOpen && !Context.IsSplitScreen && !Game1.game1.takingMapScreenshot &&
-        Game1.activeClickableMenu is not (null or PreviewMenu or OrbitMenu);
+    internal static bool Active=>!Context.IsSplitScreen && !Game1.game1.takingMapScreenshot &&
+        Game1.activeClickableMenu is not (null or OrbitMenu);
 
     static void UseScreenBuffer(Game1 __instance,ref bool __result)
     {

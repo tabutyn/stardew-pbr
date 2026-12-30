@@ -6,7 +6,7 @@ See the [development instructions](README.md#development) for the build and test
 
 ## Shared world geometry and rendering
 
-Gameplay, Model Preview, Object Review, Terrain Review and development tools must use the same world geometry and renderer. Make improvements in the common mod path. Tools may select a scene, camera, lighting or diagnostic channel. Do not develop separate tool meshes, shadow proxies or preview-only renderers.
+Gameplay, orbit, the developer yard and terrain editing must use the same world geometry and renderer. Add review destinations to the shared X scene catalog and graphics experiments to X → Graphics. Keep Latest as the single launcher. Preserve the user’s starting location and avoid forcing a review stop at startup. Make improvements in the common mod path. Tools may select a scene, camera, lighting or diagnostic channel. Do not develop separate tool meshes, shadow proxies or preview-only renderers.
 
 - Assemble the static world from reusable ground, wall, cliff, stair and other sprite models, using native tile layers and saved terrain guides for placement and joins. Reuse unchanged geometry across frames.
 - Couple each dynamic sprite to its corresponding 3D model, pose and transform. Share repeated mesh data and update the affected instances when the game changes.
@@ -21,4 +21,4 @@ Read `world-notes.json` on the latest branch before addressing viewer comments. 
 
 Use [sprite-inventory.json](sprite-inventory.json) to publish a model for review. Change the affected entry's `geometryRevision` to a stable revision identifier and preserve its `reviewedRevision` and `reviewedUtc` values. Use the same model ID in review notes. An open note flags work to do and an explicit approval applies to one geometry revision.
 
-When syncing Object Review, check the launcher's inventory for local decisions before updating the checkout. Carry those decisions into the shared inventory with their original timestamps, including `revokedUtc` for removals. The [approval merge command](README.md#walkable-proxy-review-yard) preserves the receiving checkout's geometry revisions. Never infer approvals from resolved comments.
+When syncing Object Review, check the launcher's inventory for local decisions before updating the checkout. Carry those decisions into the shared inventory with their original timestamps, including `revokedUtc` for removals. The [approval merge command](README.md#developer-yard) preserves the receiving checkout's geometry revisions. Never infer approvals from resolved comments.

@@ -1,0 +1,27 @@
+{
+  "Version": 1,
+  "Defaults": {
+    "Rendering": {
+      "Enabled": true,
+      "ApertureCamera": true,
+      "Geometry3D": true,
+      "SoftShadows": true,
+      "VisibleFish": true,
+      "NormalMaps": true,
+      "CastShadows": true,
+      "Fixtures": true,
+      "AmbientOcclusionPercent": 100
+    },
+    "IndirectPercent": 100,
+    "Probes": "Volume",
+    "Air": "Off",
+    "Source": "All"
+  },
+  "Favorites": [
+    "RGB",
+    "Normal",
+    "Metal",
+    "Roughness",
+    "Occlusion"
+  ]
+}

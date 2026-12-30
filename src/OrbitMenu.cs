@@ -9,7 +9,7 @@ using V3=System.Numerics.Vector3;
 
 namespace StardewPBR;
 
-// Orbit starts in the current viewport. F9 remains the full map
+// Orbit starts in the current viewport with the shared scene and live
 // inspector. No second capture or change of scale on the first mouse move.
 internal sealed partial class OrbitMenu : IClickableMenu,IDisposable
 {
@@ -31,6 +31,14 @@ internal sealed partial class OrbitMenu : IClickableMenu,IDisposable
     readonly Func<V3,WorldNote?>? reviewNote;
     readonly Func<WorldNote,V3?>? reviewNotePosition;
     readonly Action<V3>? reviewApprove;
+    internal DisplayMode Channel=>target.Channel;
+    internal WaterView Water=>target.Water;
+    internal void Select(DisplayMode mode)
+    {
+        target=target with {Channel=mode};
+        dirty=true;
+    }
+    internal void RefreshControls()=>dirty=true;
     internal bool CanApproveSprite=>reviewApprove!=null && !ElevationReview && !returning;
     Task<WorldMesh> mesh;
     readonly uint[] buffer;
@@ -63,7 +71,7 @@ internal sealed partial class OrbitMenu : IClickableMenu,IDisposable
         Action<V3>? reviewApprove=null)
     {
         lighting=new OrbitLight(scene,LocalSky.Read(Game1.currentLocation),
-            lantern??scene.Pick(view.LampX,view.LampY,actors).Light,actors);
+            lantern??scene.Pick(view.LampX,view.LampY,actors).Light,actors,RenderSettings.Current.Lighting);
         lightScene=this.scene=scene;this.actors=actors;this.mesh=mesh;this.log=log;this.notes=notes;
         this.reviewNote=reviewNote;
         this.reviewNotePosition=reviewNotePosition;
@@ -301,7 +309,7 @@ internal sealed partial class OrbitMenu : IClickableMenu,IDisposable
     public override void receiveKeyPress(Keys key)
     {
         if(Editing){NoteKey(key);return;}
-        if(key is Keys.Escape or Keys.F9)
+        if(key==Keys.Escape)
         {
             if(returning || visible==null){Closed=true;return;}
             returning=true;
@@ -330,19 +338,6 @@ internal sealed partial class OrbitMenu : IClickableMenu,IDisposable
             target=target with {Water=NextWater(target.Water)};
             return;
         }
-        if(key is Keys.Q or Keys.C or Keys.M)
-        {
-            var channel=key switch
-            {
-                Keys.Q=>ReviewLayers.ToggleGraphics(target.Channel),
-                Keys.C=>ReviewLayers.NextWorldChannel(target.Channel),
-                _=>target.Channel==DisplayMode.Mesh?DisplayMode.Lit:DisplayMode.Mesh
-            };
-            target=target with {Channel=channel};
-            Game1.addHUDMessage(new HUDMessage(ReviewLayers.Label(target.Channel),2));
-        }
-        if(key==Keys.D9)target=target with {Channel=DisplayMode.Lit};
-        if(key==Keys.D0)target=target with {Channel=DisplayMode.SurfaceNormals};
         if(key is Keys.R or Keys.Home)
         {
             drag=null;pan=null;shiftPan=false;
@@ -377,7 +372,7 @@ internal sealed partial class OrbitMenu : IClickableMenu,IDisposable
         else if(!Game1.game1.IsActive){drag=null;pan=null;shiftPan=false;}
         else if(!shiftPan)
         {
-            if(!Editing && drag==null && mouse.MiddleButton==ButtonState.Pressed)MovePan(x,y);
+            if(!DeveloperPanel.HoldsPointer && !Editing && drag==null && mouse.MiddleButton==ButtonState.Pressed)MovePan(x,y);
             else pan=null;
         }
 
@@ -430,7 +425,7 @@ internal sealed partial class OrbitMenu : IClickableMenu,IDisposable
         CursorRipples.Field rings=default;
         if(target.Channel is DisplayMode.Lit or DisplayMode.Mesh && source.Water is { } water && !returning)
         {
-            V3? hit=Game1.game1.IsActive && !Editing && drag==null && pan==null && visible!=null
+            V3? hit=!DeveloperPanel.HoldsPointer && Game1.game1.IsActive && !Editing && drag==null && pan==null && visible!=null
                 ?NoteHit(x,y)-new V3(source.Frame.Area.X,source.Frame.Area.Y,0):null;
             if(hit.HasValue && visible!=null && visibleArea==source.Frame.Area)hit=visible.WaterHit(hit.Value);
             rings=water.Cursor.Update(source,hit,time.TotalGameTime.TotalSeconds,new(mouse.X,mouse.Y))
@@ -458,7 +453,7 @@ internal sealed partial class OrbitMenu : IClickableMenu,IDisposable
         }
         ringsVisible=rings.Active;
         V3? nextLamp=null;
-        if(visible!=null && current==target && !returning && !Editing &&
+        if(!DeveloperPanel.HoldsPointer && visible!=null && current==target && !returning && !Editing &&
             current.Channel==DisplayMode.Lit && visibleArea==source.Frame.Area && source==lightScene &&
             (RenderSettings.Current.StudyLamp || !ReviewYard.Study(Game1.currentLocation,out _)))
         {
@@ -477,7 +472,12 @@ internal sealed partial class OrbitMenu : IClickableMenu,IDisposable
         spare=null;
         camera.Reuse(scratch);
         var snapshot=actors;
-        if(lightScene!=source)
+        if(lighting.Settings!=RenderSettings.Current.Lighting)
+        {
+            lightScene=source;
+            lighting=new OrbitLight(source,LocalSky.Read(Game1.currentLocation),lighting.Source,snapshot,RenderSettings.Current.Lighting);
+        }
+        else if(lightScene!=source)
         {
             lighting=lighting.Refresh(source,default);
             lightScene=source;

@@ -18,7 +18,7 @@ The earlier renderer used instanced draws to fill a depth buffer, then transferr
 | Aperture | Hybrid | CPU depth spans feed 16 GPU projections at 0.35°. With geometry off, up to four coplanar quads project the native frame at ground depth. They split where the focus weight changes slope. |
 | Menu | Hybrid | CPU caches atlas pixels and surface attributes. The shader computes pointer illumination and composition. The aperture uses the same settings as the world. |
 
-World shadow depth and finished lighting textures stay on the GPU. The remaining CPU visibility, scene capture and sprite data access mean the entire game is still a hybrid renderer. The software path uses a single cursor source when no shared DesktopGL context is available. The F9 diagnostic channels still have CPU reference paths. The CPU metallic bounce diagnostic has no equivalent secondary-ray pass in the GPU compositor.
+World shadow depth and finished lighting textures stay on the GPU. The remaining CPU visibility, scene capture and sprite data access mean the entire game is still a hybrid renderer. The software path uses a single cursor source when no shared DesktopGL context is available. The test suite retains the CPU reference channels. The CPU metallic bounce diagnostic has no equivalent secondary-ray pass in the GPU compositor.
 
 ## GPU fixture lighting
 
@@ -131,7 +131,7 @@ The session-only indirect slider multiplies the result after gathering. Combined
 
 The field represents the foremost painted surface at each artwork coordinate. Hidden floors, thin walls and bridge undersides can miss light or leak color. Moving casters affect the nearby direct shadows. The indirect field uses static geometry. The software fallback omits these GPU passes.
 
-In the SMAPI console, run `pbr_probes status` for device, fixture counts, queue age, CPU submission time and texture memory. Use `pbr_probes direct`, `send`, `bounce` or `combined` to inspect contributions. Send shows the unfiltered static source cells in cascades mode. Bright colors clip in the diagnostic display. Compare `pbr_probes exact` (uncached direct), `single` (two ranges on one grid), `twogrid` (the previous independent grids), `projected` (surface cascades) and `volume` or `cascades` (default 3D). **Shift+F8** toggles projected and 3D. **Ctrl+F8** toggles indirect and combined lighting. Q and C retain their graphics and material bindings.
+In the SMAPI console, run `pbr_probes status` for device, fixture counts, queue age, CPU submission time and texture memory. Use `pbr_probes direct`, `send`, `bounce` or `combined` to inspect contributions. Send shows the unfiltered static source cells in cascades mode. Bright colors clip in the diagnostic display. Compare `pbr_probes exact` (uncached direct), `single` (two ranges on one grid), `twogrid` (the previous independent grids), `projected` (surface cascades) and `volume` or `cascades` (default 3D). Use **X → Graphics → Light probes** to select the grid. Select **Indirect light** or **RGB** for the combined result. Q and C retain their graphics and material bindings.
 
 Run `dotnet run --project tests -c Release -- --gpu-check` and `--composite-bench` on each target GPU. The synchronized 320×180 test measures the compositor separately from the complete game frame.
 

@@ -28,7 +28,7 @@ internal sealed class WorldNoteEditor
 
     // Resolve only on opening a pin, on the game thread. No texture reads
     // on pointer movement, and no map or graphics references in saved notes.
-    GroundSprite? ReadTile(WorldNote note)
+    internal GroundSprite? ReadTile(WorldNote note)
     {
         var map=Game1.currentLocation.Map;
         IEnumerable<GroundSprite> Layers(int x,int y)
