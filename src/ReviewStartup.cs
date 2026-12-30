@@ -99,10 +99,20 @@ internal sealed record ReviewStartup(string Mode,string Slot)
             "backwoods" or "backwoods-height" or "backwoods-steps"=>"Backwoods",
             _=>"Farm"
         };
+        int stop=-1;
+        void SelectStair(bool previous)
+        {
+            stop=StairVisit.Next(stop,previous);
+            var site=StairVisit.Stops[stop];
+            destination=site.Map;
+            place=site.Name;
+            cliff=new Vector2(site.X,site.Y);
+            orbit=lit=true;
+        }
+        if(view=="stair-review")SelectStair(false);
         live.LaunchBareMap=Terrain && !lit;
         bool loading=false,warping=false,opening=false;
         bool? previousPause=null;
-        int stop=-1;
         bool travelling=true;
         helper.Events.GameLoop.UpdateTicked+=Update;
         if(Terrain)
@@ -128,12 +138,8 @@ internal sealed record ReviewStartup(string Mode,string Slot)
                 Game1.keyboardDispatcher?.Subscriber?.Selected==true ||
                 !Context.IsPlayerFree && !live.Orbiting || !live.CloseOrbitForReview())return;
             helper.Input.Suppress(e.Button);
-            stop=StairVisit.Next(stop,e.Button==SButton.PageUp);
-            var site=StairVisit.Stops[stop];
-            destination=site.Map;
-            place=site.Name;
-            cliff=new Vector2(site.X,site.Y);
-            orbit=lit=travelling=true;
+            SelectStair(e.Button==SButton.PageUp);
+            travelling=true;
             warping=opening=false;
             deadline=DateTime.UtcNow.AddSeconds(90);
             helper.Events.GameLoop.UpdateTicked+=Update;

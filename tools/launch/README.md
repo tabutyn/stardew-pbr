@@ -14,7 +14,7 @@ To verify a refresh, check the SMAPI log for `Loaded Stardew PBR build` followed
 
 ## Stair review
 
-In **Terrain Review**, press **Page Down** to open lit orbit above the central stone steps in Town. Press it again to visit the west stone steps, north and east timber steps, Forest west and sewer steps, and the Backwoods south steps. **Page Up** goes in reverse and starts at Backwoods. The route wraps around. Wait for the camera to settle before moving again.
+In **Terrain Review**, press **Page Down** to open lit orbit above the central stone steps in Town. You can also use the `stair-review` start view to open directly at this first stop. Press it again to visit the west stone steps, north and east timber steps, Forest west and sewer steps, and the Backwoods south steps. **Page Up** goes in reverse and starts at Backwoods. The route wraps around. Wait for the camera to settle before moving again.
 
 The camera targets the middle of the top step on each assembled flight. The shortcuts move the farmer on this offline visit and leave the saved start view and terrain lines alone. Finish a stroke or close the note editor before changing locations.
 
