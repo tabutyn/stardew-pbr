@@ -284,8 +284,20 @@ internal sealed partial class SpriteTile
         int id=Key.Family=="outdoorsTileSheet"?Key.Id:-1;
         // The two outer texels of a grass return are the exposed
         // edge. The rest of these frames is walkable shelf.
-        if(Kind==ReliefKind.EastHigh)return Math.Min(1,u*.5f)*Rise;
-        if(Kind==ReliefKind.WestHigh)return Math.Min(1,(16-u)*.5f)*Rise;
+        if(Kind is ReliefKind.EastHigh or ReliefKind.WestHigh)
+        {
+            float inset=Kind==ReliefKind.EastHigh?u:16-u;
+            float upper=Math.Min(1,inset*.5f)*Rise;
+            // Shave back the exposed rock between the turf and the two
+            // edge sockets. The end rows and the grass under the tree
+            // stay on the same plane across alternating side courses.
+            if(id is 391 or 394 or 416 or 419)
+            {
+                float shoulder=Math.Clamp((inset-2)/2,0,1)*Math.Clamp((7-inset)/2,0,1);
+                return upper-shoulder*Math.Min(v,16-v)*.875f;
+            }
+            return upper;
+        }
         float shift=id switch {
             342 or 367 or 392 or 417 or 442=>-u*.5f,
             368 or 393 or 418 or 443=>8-u*.5f,
@@ -309,7 +321,10 @@ internal sealed partial class SpriteTile
         if(diagonal)remaining=(id==440?64:48)+u*.5f-v;
         else if(id==465)remaining-=8-v*.5f;
         if(id is 470 or 495 or 496 or 520 or 521 or 522 or >=545 and <=548)
-            return Math.Clamp((64-Row*16-v)*Rise/64f+ReliefDepth(id,u,v,Row,Key.Id)*.8f,0,height);
+        {
+            float taper=Math.Clamp((64-Row*16-v)*Rise/64f+ReliefDepth(id,u,v,Row,Key.Id)*.8f,0,height);
+            return id==470?LipHeight(id,u,v,taper):taper;
+        }
         // Fixed binary fractions make adjoining sockets exactly equal.
         // Leave the turf and base planar. Shape the pictured stones
         // inside their frame, with zero displacement on all four joins.
@@ -324,13 +339,19 @@ internal sealed partial class SpriteTile
             // Continue the exposed rock through the four native frames.
             // Share the same outline at every socket so the wall never
             // doubles back as the grass bends towards the foot.
-            float t=Math.Clamp((column-1)/4.5f,0,1);
+            // The return is a vertical continuation of the side
+            // above the next course. Keep the shelf wide right up to
+            // its two-pixel rim. Only the rock outside the rim turns
+            // down to the adjacent wall. Match all four end vertices.
+            float t=Math.Clamp(column/3.25f,0,1);
+            t=1-(1-t)*(1-t);
             return rock+(Rise-rock)*t;
         }
         // Half of a turn is drawn on a turf sprite. Match its outer
         // stone rim to the full face next door, and carry the flat
         // shelf all the way through the opposite edge of the tile.
         return id switch {
+            440=>LipHeight(id,u,v,rock),
             291 or 316 or 341 or 366=>ReturnFace(u),
             294 or 319 or 344 or 369=>ReturnFace(16-u),
             441=>rock*EndWeight(u),
@@ -341,9 +362,47 @@ internal sealed partial class SpriteTile
         };
     }
 
+    // The sloped courses have a horizontal grass shelf in plan. Use
+    // the measured grass-to-rock contour, tapering back to the exact
+    // four existing edge profiles so mixed neighbours still fit.
+    float LipHeight(int id,int u,int v,float face)
+    {
+        if(u==0 || u==16 || v==0 || v==16)return face;
+        ReadOnlySpan<byte> lip=id==440?
+            stackalloc byte[]{7,8,10,11,11,12,12,14,15}:stackalloc byte[]{0,2,6,8,9,10,11,13,15};
+        float start=(lip[u/2]+lip[(u+1)/2])*.5f;
+        float strength=Math.Min(1,Math.Min(u,16-u)/3f);
+        float top=id==470?Rise*(1-u/64f):Rise;
+        float bottom=id==470?Rise*.75f:ProfileHeight((diagonal?48:40)+u*.5f)*Rise/54f;
+        // Do not fold the face to reach a late lip. A projected
+        // texel may span at most two units of vertical drop.
+        start=Math.Min(start,16-(top-bottom)/1.875f);
+        float t=Math.Clamp((v-start)/(16-start),0,1);
+        return face+(top+(bottom-top)*t-face)*strength;
+    }
+
+    internal static Piece CroppedDiagonal()
+    {
+        float H(int u,int v)=>ProfileHeight(40+u-v-u*v/32f)*Rise/54f;
+        var cells=new BankCell[256];
+        for(int v=0;v<16;v++)
+        for(int u=0;u<16;u++)
+            cells[v*16+u]=new(H(u,v),H(u+1,v),H(u+1,v+1),H(u,v+1));
+        return Bake(cells,0,16,0,16,retain:true);
+    }
+
     internal static Piece ClippedCrest(float west,float east)
     {
-        float H(int u,int v)=>Rise+(west*(16-u)+east*u)*(16-v)/256f;
+        // A clipped-out neighbour constrains just the shared edge.
+        // Continue the standing face across the centre of the boulder
+        // instead of extending a single sloping plane over its crown.
+        float H(int u,int v)
+        {
+            float ends=(west*(16-u)+east*u)/16;
+            float blend=Math.Min(1,Math.Min(u,16-u)/4f);
+            float rise=ends+(Math.Max(ends,15)-ends)*blend;
+            return Rise+rise*(16-v)/16;
+        }
         var cells=new BankCell[256];
         for(int v=0;v<16;v++)
         for(int u=0;u<16;u++)
@@ -397,7 +456,7 @@ internal sealed partial class SpriteTile
     // The end caps enter at the two-pixel side rail. Carry that port
     // down every course. The layer mask clips the opaque fringe without
     // folding the wall or displacing a tread behind it.
-    static float EndWeight(float inset)=>Math.Clamp((inset-2)*.5f,0,1);
+    static float EndWeight(float inset)=>Math.Clamp(inset-2,0,1);
 
     // Native turf-to-stone boundaries, sampled every two columns.
     // Hold the grass horizontal up to the lip and bring the rock back
@@ -416,7 +475,7 @@ internal sealed partial class SpriteTile
             290=>"011111220",
             296=>"001222210",
             467=>"023333220",
-            468=>"012233320",
+            468=>"012211110",
             446=>"022323210",
             469 or 445 or 466=>"023333210",
             _=>default
@@ -481,7 +540,13 @@ internal sealed partial class SpriteTile
             516 or 519=>Stone(9,6,6.5f,6,3.45f)+Stone(3.5f,11,3.5f,5,1.5f),
             492=>Stone(7.5f,8.75f,7,7,3.15f)+Stone(3.5f,2.5f,3.5f,2.5f,1.15f)+
                 Stone(13,4.75f,3,4.5f,1.65f),
-            447 or 493=>Stone(9,3.5f,7,3.5f,1.65f)+Stone(4.5f,10.5f,4.5f,5.5f,2.2f)+
+            // The moss tuft has a central fan and three hanging
+            // blades. All belong to the rock surface and cast from
+            // the same vertices as the two exposed lower boulders.
+            447=>Stone(4,12,5,5,2.30f)+Stone(12,12,5,5,2.30f)+
+                Stone(8,5,6,5,2.1f)+Stone(5.5f,7,1.75f,4,1.25f)+
+                Stone(8,6,1.25f,3,.75f)+Stone(11,7,1.75f,4,1.35f),
+            493=>Stone(9,3.5f,7,3.5f,1.65f)+Stone(4.5f,10.5f,4.5f,5.5f,2.2f)+
                 Stone(12,11,4,5,2.05f),
             448 or 517=>Stone(8,5,6,5,2.35f)+Stone(4,11.5f,4,4.5f,1.95f)+
                 Stone(13,11.5f,3,4.5f,1.5f),

@@ -278,12 +278,18 @@ internal sealed partial class SpriteLandscape
             // landing on both sides. Their paint is still present but
             // there is no exposed riser to instantiate there.
             bool flush=low>=0 && high>=0 && At(x-dx,y-dy).Level==At(x+dx,y+dy).Level;
-            // 317 is transparent on the outdoor atlas. Keep the
-            // surrounding field constraints but do not put a diagonal
-            // shelf over clear foreground and an opaque path.
-            if(tile.Key is {Family:"outdoorsTileSheet",Id:317} && owners[i]?.Layer=="Front" &&
-                map.BackFloor(x,y)!=null)
+            // Transparent collision stamps can be repeated across
+            // Buildings, Front and AlwaysFront. Their ports constrain the
+            // flood fill, but the grass below them is one connected floor.
+            if(tile.Key is {Family:"outdoorsTileSheet",Id:317} &&
+                !stairReturns.ContainsKey(i) && map.BackFloor(x,y)!=null &&
+                map.ClearMarker(x,y,tile.Key))
             {
+                var west=At(x-1,y);
+                var south=At(x,y+1);
+                if(west.Asset==null && south.Asset==null && west.Z==south.Z &&
+                    x>0 && y+1<Height)z=west.Level;
+                else if(At(x,y-1).Asset?.Kind==ReliefKind.WestHigh && high>=0)z=Level(high);
                 grid[i]=new(null,z);
                 owners[i]=null;
                 continue;
@@ -348,6 +354,14 @@ internal sealed partial class SpriteLandscape
             grid[i]=top with {Asset=top.Asset.LongDiagonal()};
             grid[i+Width]=below with {Asset=below.Asset.LongDiagonal()};
         }
+        // At the north crop the diagonal sometimes starts on the
+        // shoulder itself. The next tile is the third course, so its
+        // west edge must descend a full row alongside the second.
+        for(int x=1;x<Width-1 && Height>1;x++)
+            if(grid[x].Asset?.Key is {Family:"outdoorsTileSheet",Id:465} &&
+                grid[x-1].Asset?.Key.Id==490 && grid[Width+x].Asset?.Key.Id==514 &&
+                grid[x].Transition==null)
+                grid[x]=grid[x] with {FittedFace=SpriteTile.CroppedDiagonal()};
         TieTaperHeads(stacks,region);
         if(map.Layout==TerrainLayout.Backwoods)FitTrailEntrance();
         if(seaBelowField)SeatForestReturns();
@@ -357,6 +371,7 @@ internal sealed partial class SpriteLandscape
         JoinGradedSides();
         FitContacts(map,owners);
         JoinCourses(stacks);
+        FitCascadeFlanks(map);
         conflicts=MeasureContacts(map,owners);
         // A side flush with the initial field can be exposed by a
         // connecting shelf. Re-seat its two rails on the final vertices.
@@ -517,6 +532,16 @@ internal sealed partial class SpriteLandscape
             // These are low constraints, just like toes. Propagating a
             // second full shoulder from the side would lower the front
             // even where four tiles already suffice to recover the rise.
+            // A clipped top row behind a full crest has no route
+            // uphill. Its lateral return must not pull the exposed
+            // grass down towards a low, out-of-map neighbour.
+            foreach(var (x,y) in pins)
+                if(y<=2)
+                    for(int row=0;row<=y;row++)
+                    {
+                        fixedRails.Remove(row*stride+x);
+                        fixedRails.Remove(row*stride+x+1);
+                    }
             toes.UnionWith(fixedRails);
             var limit=new Dictionary<int,int>();
             foreach(int p in toes){limit[p]=0;queue.Enqueue(p);}

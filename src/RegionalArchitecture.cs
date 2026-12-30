@@ -74,26 +74,68 @@ internal sealed partial class Builder
         Quad(P(0,3,0),P(48,3,0),P(48,52,0),P(0,52,0),P(0,0,1));
     }
 
+    internal static bool PatioFence(int id)=>id is 811 or 836 or 861 or 886 or 911 or 888 or 913;
+
     void MapCarpenter()
     {
-        // The rear annex opens on the upper landing. The main entrance
-        // opens below it and sits farther forward on the hillside.
-        Box(5,87,87,100,0,8);
-        Gable(72,94,8,2,66,95,3,(1,61),(19,68),(78,68),(101,57));
-        Eaves(76,101,3,(53,61),(80,77),(103,61));
-        Box(15,25,91,98,62,75);
-        Turn(19,96,1.6f,1.6f,8,(74,1),(82,1));
-        Box(74,88,82,93,59,71);
-        Box(48,142,0,71,0,8);
-        TaperedGable(6,6,4,3,16,(41,47,36),(95,84,64),(100,84,64),(160,45,40));
-        Box(65,103,47,70,8,62);
-        Box(125,139,36,49,42,92);
-        Box(124,141,35,50,88,94);
-        Box(72,136,0,13,0,6);
-        Box(76,131,3,12,6,10);
-        foreach(int x in new[]{77,125})Box(x,x+5,3,9,10,49);
-        Across(70,135,48,(2,51),(13,55));
-        Box(11,54,75,86,0,6);
+        // The two doors belong to the same foundation, 80 source pixels
+        // apart in depth. All measurements are relative to the front sill.
+        // The annex has a hipped blue roof with a flat ridge and a deep
+        // fascia. Its front wall finishes behind the main roof.
+        Gable(81,105,0,4,79,104,3,(6,48),(22,62),(80,62),(96,48));
+        Box(11,88,79,82,0,3);
+        Box(10,14,79,82,0,47);
+        Box(27,53,78,82,31,35);
+        foreach(int x in new[]{27,49})Box(x,x+4,78,82,0,32);
+        Box(31,49,80,82,0,31);
+        Window(33,48,78,39,51);
+        Turn(84,93,5,5,10,(53,1),(69,1),(73,1.2f));
+        Turn(23,96,1.35f,1.35f,8,(59,1),(86,1));
+
+        // The front ridge runs back from the circular loft window. The
+        // eaves overhang the framing, with no solid block across the yard.
+        Gable(5,57,0,4,2,51,3,(48,45),(102,99),(106,99),(156,51));
+        Box(126,139,34,46,61,88);
+        Box(125,140,33,47,87,92);
+        Across(67,89,64,(41,65),(51,73));
+        Box(66,92,39,53,66,69);
+        Box(53,154,2,6,45,49);
+        foreach(int x in new[]{53,151})Box(x,x+4,2,6,0,46);
+        foreach(int x in new[]{87,117})Box(x,x+4,2,6,49,79);
+        Window(95,113,2,64,82);
+        Window(66,79,2,12,33);
+        Window(128,141,2,12,33);
+        Box(91,118,1,6,37,43);
+        Box(94,115,0,2,38,42);
+        // Open porch. The two jambs, recessed door and cap have their
+        // own depth. The low top is also the farmer's support surface.
+        Box(72,135,0,9,0,2);
+        Box(78,130,2,10,2,4);
+        Box(95,112,4,6,4,32);
+        foreach(int x in new[]{91,112})Box(x,x+4,1,6,4,33);
+        Box(91,116,1,6,30,34);
+        Box(99,107,3,5,17,24);
+
+        // Thin north-south fence and two separate gate returns. The
+        // paving, gate opening and telescope remain independent.
+        Box(5,9,3,86,16,23);
+        foreach(int d in new[]{3,25,47,69,83})Box(5,9,d,d+3,0,22);
+        foreach(var (l,r) in new[]{(4,16),(32,48)})
+        {
+            Box(l,r,3,5,6,9);
+            Box(l,r,3,5,19,22);
+            foreach(int x in new[]{l,r-5})Box(x,x+5,1,6,0,25);
+        }
+
+        void Window(int l,int r,int d,int bottom,int top)
+        {
+            Box(l,r,d+1,d+4,bottom,top);
+            Box(l-1,r+1,d-1,d+3,top-1,top+1);
+            Box(l-1,r+1,d-1,d+3,bottom-1,bottom+1);
+            int mid=(l+r)/2,bar=(bottom+top)/2;
+            Box(mid-1,mid+1,d,d+2,bottom,top);
+            Box(l,r,d,d+2,bar-1,bar+1);
+        }
     }
 
     void MapCarpenterGarage()

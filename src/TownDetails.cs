@@ -1146,11 +1146,12 @@ internal sealed partial class Builder
         Box(1.05f,1.85f,24.45f,25.45f,21.8f,23.65f);
         Box(6,8,25,33,18,22);
         Box(56.5f,58.85f,25,33,18,22);
-        // Highlight breaks run from x16 and x48 at the windshield to
-        // x23 and x41 at the grille. Both shoulders slope down.
-        float[] nose={7,23,41,57},glass={7,16,48,57};
-        float[] top={16,21,21,16};
-        for(int k=0;k<3;k++)
+        // Two pressed ridges run lengthwise from the grille to the
+        // windshield. Keep their separation through the hood's depth.
+        float[] nose=delivery?new float[]{7,17,19,21,43,45,47,57}:new float[]{7,23,41,57};
+        float[] glass=delivery?new float[]{7,16,18,20,44,46,48,57}:new float[]{7,16,48,57};
+        float[] top=delivery?new float[]{16,21,22,21,21,22,21,16}:new float[]{16,21,21,16};
+        for(int k=0;k<top.Length-1;k++)
         {
             var a=P(nose[k],6,top[k]);var b=P(nose[k+1],6,top[k+1]);
             var c=P(glass[k+1],19,top[k+1]);var e=P(glass[k],19,top[k]);
@@ -1158,7 +1159,7 @@ internal sealed partial class Builder
             Quad(a,b,b with{Z=12},a with{Z=12},Vector3.UnitY);
             Quad(c,e,e with{Z=12},c with{Z=12},-Vector3.UnitY);
             if(k==0)Quad(a,e,e with{Z=12},a with{Z=12},-Vector3.UnitX);
-            if(k==2)Quad(b,c,c with{Z=12},b with{Z=12},Vector3.UnitX);
+            if(k==top.Length-2)Quad(b,c,c with{Z=12},b with{Z=12},Vector3.UnitX);
         }
         foreach(int x in new[]{8,44})Box(x,x+12,6,13,9,16);
         TownFender(true);

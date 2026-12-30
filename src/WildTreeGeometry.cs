@@ -126,7 +126,7 @@ internal static class WildTreeGeometry
         }
         if(profile.Mirror)PlantGeometry.Mirror(faces,Width-2*left);
         return PlantGeometry.Stencil(faces,width,height,mask,minimumHeight:detached ? .25f : 0,
-            tree:true,separateShadowParts:true,physicalStencil:detached);
+            tree:true,separateShadowParts:true,physicalStencil:detached || Array.IndexOf(mask,(byte)0)>=0);
 
         void Shoot(float x,float y,float z,float size,float tipX,float tipY,float tipZ,float tipSize)=>
             PlantGeometry.Stem(faces,Point(x,y,z),Point(tipX,tipY,tipZ),size,tipSize);

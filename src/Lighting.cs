@@ -327,13 +327,14 @@ internal sealed partial class Lighting
             float z=map.Support(proxy)+proxy.Lift;
             foreach(var lamp in ModelLights.Lamps(proxy.Art.Design))
             {
+                if(lamp.NightOnly && options.Daylight>=1)continue;
                 var pos=new Vector3(proxy.Art.X,proxy.Front+z,z)+lamp.Position;
                 var pixel=ArtCamera.Project(pos);
                 int x=(int)MathF.Floor(pixel.X),y=(int)MathF.Floor(pixel.Y);
                 if(x<=-TorchReach || x>=w+TorchReach ||
                     pixel.Y>=h+TorchReach*calibration.ProjectedRadius || pos.Y<=-TorchReach)continue;
                 if(moving)fixtureShade??=new Vector3[w*h];
-                Illuminate(x,y,true,options,fixedLight,fixedBounce,fixedShade,moving,pos,lamp.Tint,
+                Illuminate(x,y,true,options,fixedLight,fixedBounce,fixedShade,moving,pos,lamp.Tint*(lamp.NightOnly?1-options.Daylight:1),
                     ModelLights.GlowingPost(proxy.Art.Design)?id:int.MinValue,proxy.Art.Design==Design.MapMarket?id:-1);
             }
         }

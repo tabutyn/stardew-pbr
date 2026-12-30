@@ -2,7 +2,7 @@ namespace StardewPBR;
 
 internal enum Boulder
 {
-    None, MinePile, Glittering, Meteorite, FarmHeap, RoundClump, ClusterClump,
+    None, MinePile, Glittering, RailClosure, Meteorite, FarmHeap, RoundClump, ClusterClump,
     TallCrystal, LowCrystal, CrystalGroup,
     OreDiamond, OreRuby, OreJade, OreAmethyst, OreTopaz, OreEmerald, OreAquamarine, OreMussel,
     OreRidge, OreSpur, OreRounded, OreGemShell, OreMystic, OreIcePoint, OreLow, OreIceSplit,
@@ -17,6 +17,7 @@ internal static class BoulderRelief
     internal static Boulder Match(string location,string asset,int u,int v,int w,int h) =>
         (location,asset,u,v,w,h) switch
         {
+            ("Mountain","loosesprites/cursors",640,2176,64,80)=>Boulder.RailClosure,
             ("Mountain","loosesprites/cursors",646,1218,48,80)=>Boulder.MinePile,
             ("Mountain","loosesprites/cursors",439,1385,39,48)=>Boulder.Glittering,
             _=>Boulder.None
@@ -47,7 +48,7 @@ internal static class BoulderRelief
 
     internal static float At(Boulder boulder,float x,float y)
     {
-        if(boulder==Boulder.None)return 0;
+        if(boulder is Boulder.None or Boulder.RailClosure)return 0;
         float depth=0;
         foreach(var lobe in boulder==Boulder.MinePile?Pile:Purple)
             depth=Math.Max(depth,lobe.At(x,y));

@@ -32,7 +32,10 @@ internal sealed record RootFoot(int[] Ends,float X,float Y)
         int l=anchor,r=anchor;
         while(l>0 && ends[l-1]>0 && Abs(ends[l-1]-ends[l])<=8)l--;
         while(r+1<width && ends[r+1]>0 && Abs(ends[r+1]-ends[r])<=8)r++;
-        if(l>=r || !stump && r-l>=32)return null;
+        // A double-width trunk can fan out over three complete tiles.
+        // Reject a cropped canopy by its span relative to the source
+        // canvas, not by a two-tile limit on the root flare.
+        if(l>=r || !stump && r-l>=Math.Max(32,width/2))return null;
         int rear=bottom;
         for(int i=0;i<width;i++)
             if(i<l || i>r)ends[i]=0;
@@ -43,11 +46,14 @@ internal sealed record RootFoot(int[] Ends,float X,float Y)
         if(!stump && height>=44 && r-l>=11)
         {
             int span=r-l+1;
-            for(int y=Math.Max(0,bottom-15);y<bottom-5;y++)
+            int reach=Math.Min(band,Math.Clamp(span,15,27));
+            for(int y=Math.Max(0,bottom-reach);y<bottom-5;y++)
             {
                 int n=0;
                 for(int x=l;x<=r;x++)if(mask[y*width+x]!=0)n++;
-                if(n>=span*.67f){rearRow=y;break;}
+                if(n<span*.67f)continue;
+                if(y>bottom-reach)rearRow=y;
+                break;
             }
         }
         return new(ends,(l+r+1)*.5f,(rear+bottom)*.5f-height){RearRow=rearRow,Left=l,Right=r+1};
@@ -63,12 +69,14 @@ internal sealed record RootFoot(int[] Ends,float X,float Y)
     {
         int end=Edge(x);
         if(end==0)return 1;
-        float t=Math.Clamp((end-y)/5f,0,1);
+        // A short rear toe can be joined to a longer foreground root
+        // by opaque bark. Seat the outer flare as well as its last row.
+        float radius=x<X?X-Left:Right-X;
+        float side=Math.Clamp((Abs(x-X)/radius-.34f)/.28f,0,1);
+        float t=Math.Clamp((end-y-side*1.5f)/5f,0,1);
         float weight=t*t*(3-2*t);
         if(RearRow>0 && y>=RearRow-6)
         {
-            float radius=x<X?X-Left:Right-X;
-            float side=Math.Clamp((Abs(x-X)/radius-.38f)/.31f,0,1);
             float down=Math.Clamp((y-RearRow+6)/6f,0,1);
             weight*=1-side*side*(3-2*side)*down*down*(3-2*down);
         }

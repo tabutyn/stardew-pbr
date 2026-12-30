@@ -44,7 +44,7 @@ internal readonly record struct FixtureLayout(FixtureKind Kind,int Height,int Sh
     internal bool Paired=>Kind is not (FixtureKind.Cup or FixtureKind.Tripod or FixtureKind.Stump or FixtureKind.Window);
 }
 
-internal readonly record struct FixtureEmitter(Vector3 Position,Vector3 Tint,float Reach);
+internal readonly record struct FixtureEmitter(Vector3 Position,Vector3 Tint,float Reach,bool NightOnly=false);
 
 internal sealed class FixtureArt
 {

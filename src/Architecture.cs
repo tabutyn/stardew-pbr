@@ -85,6 +85,7 @@ internal sealed partial class Builder
         Design.MapResortSeat=>(16,14), Design.MapResortStool or Design.MapResortTable=>(16,10),
         Design.MapTrailBox=>(16,11),
         Design.MapCampTent=>(48,52), Design.MapTrailPost=>(16,6), Design.MapPorchTable=>(16,14),
+        Design.MapRailCart=>(16,14), Design.MapFareMeter=>(16,8),
         Design.MapFarmFlowers=>(16,9),
         Design.MapFarmStump=>(16,14),
         Design.MapFarmStatue=>(16,12),
@@ -809,6 +810,22 @@ internal sealed partial class Builder
                 }
                 break;
             case Design.MapCampTent: MapCampTent();break;
+            case Design.MapRailCart:
+                foreach(int x in new[]{3,10})
+                foreach(int y in new[]{1,10})Box(x,x+3,y,y+3,0,5);
+                Box(1,15,0,13,4,7);
+                Box(1,15,0,2,7,15);
+                Box(1,15,12,14,7,15);
+                foreach(int x in new[]{0,14})Box(x,x+2,0,14,7,15);
+                foreach(int y in new[]{0,12})Box(0,16,y,y+2,14,16);
+                break;
+            case Design.MapFareMeter:
+                Box(2,14,0,8,0,3);
+                Box(0,16,0,7,3,24);
+                Box(1,15,0,8,23,25);
+                Box(3,13,0,1,6,15);
+                foreach(int x in new[]{4,7,10})Box(x,x+1,0,1,19,22);
+                break;
             case Design.MapTrailPost:
                 Box(6,10,1,5,0,27);
                 Box(0,16,0,2,15,21);

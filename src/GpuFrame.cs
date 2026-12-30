@@ -22,7 +22,7 @@ internal readonly record struct Receiver(Vector4 Position,Vector4 Normal,Vector4
     internal static float MirrorInk(Vector3 rgb)=>-1-BedInk(Vector3.Clamp(rgb,Vector3.Zero,new Vector3(255)));
     internal static Receiver Background(Vector3 rgb)=>new(default,default,default,default,new(rgb,0),default);
 }
-internal readonly record struct Emitter(Vector3 Point,Vector3 Color,float Reach,int Exclude=int.MinValue,int Sign=-1,bool ReplacedLive=false)
+internal readonly record struct Emitter(Vector3 Point,Vector3 Color,float Reach,int Exclude=int.MinValue,int Sign=-1,bool ReplacedLive=false,bool NightOnly=false)
 {
     internal bool FittedBulb {get;init;}
     internal bool Reaches(View v,Reconstruction scale,int margin=0)
@@ -276,6 +276,11 @@ internal sealed partial class Lighting
                 int id=map.Frame.Owner[i];
                 bool sign=id>=0 && map.Proxies[id].Art.Design==Design.MapMarket &&
                     ModelLights.JojaPanel(x-map.Proxies[id].Art.X,y-map.Proxies[id].Art.Y);
+                if(sign && options.Torches)
+                {
+                    uint c=OrbitArt.Rgb(map.Frame,i);
+                    glow+=ModelLights.SignLight(new(c&255,c>>8&255,c>>16&255));
+                }
                 var receiverFace=calibration.Normal(map.SurfaceNormal[i]);
                 bool cliff=map.CliffFace(i);
                 if(fall!=null && fall.Covers(x,y))

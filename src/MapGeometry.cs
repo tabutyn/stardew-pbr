@@ -19,7 +19,10 @@ internal readonly record struct MapTree(int X,int Y,int Width,int Rows,int Colum
         if(r is 3 or 4 && c is 13 or 14)return new(x-c+13,y-r+3,2,2,13,3);
         if(r<4 && c is >=16 and <=21 || r is >=4 and <=6 && c is 18 or 19)
             return new(x-c+16,y-r,6,7,16,0);
-        if(r is >=4 and <=6 && c is 7 or 8)return new(x-c+7,y-r+4,2,3,7,4);
+        // The leafy crown spans four cells. Its two central columns
+        // continue another three rows, often beyond the map boundary.
+        if(r<4 && c is >=6 and <=9 || r is >=4 and <=6 && c is 7 or 8)
+            return new(x-c+6,y-r,4,7,6,0);
         return null;
     }
 
@@ -48,7 +51,25 @@ internal readonly record struct MapTree(int X,int Y,int Width,int Rows,int Colum
     public Cutout Make(int height,int lift,byte[]? alpha,int textureWidth,Func<int,uint>? ink=null)
     {
         int bottom=(Y+Rows)*16;
-        var sheet=new Cutout(X*16+Width*8,bottom,Width*16,Rows*16,lift);
+        var sheet=new Cutout(X*16+Width*8,bottom,Width*16,Rows*16,lift)
+        {
+            RootFrame=textureWidth==400 && alpha!=null && (Width,Rows) is (6,7) or (4,7)
+        };
+        // A tree growing over the north map edge can have only its
+        // trunk on the map. Keep the complete root frame even when no
+        // part of the original canopy could have been captured.
+        if(sheet.RootFrame && alpha!=null)
+        {
+            int firstRoot=(Width/2-1)*16;
+            for(int y=Rows*16-32;y<Rows*16;y++)
+            for(int x=firstRoot;x<firstRoot+32;x++)
+            {
+                int at=(Row*16+y)*textureWidth+Column*16+x;
+                if((uint)at>=alpha.Length || alpha[at]<128)continue;
+                if(ink!=null)sheet.Paint(X*16+x,Y*16+y,ink(at));
+                else sheet.Paint(X*16+x,Y*16+y);
+            }
+        }
         if(textureWidth==400 && Width==1 && Rows==1 && Column==7)
             sheet.Accent=Row==9?GroundAccent.Pebble:GroundAccent.Flower;
         if(textureWidth==400 && Column==13 && Rows is 2 or 3)sheet.Accent=GroundAccent.Bush;
@@ -60,7 +81,7 @@ internal readonly record struct MapTree(int X,int Y,int Width,int Rows,int Colum
         // Continue a clipped trunk down to its roots using only the alpha
         // of this tree's own tiles. Do not extend adjacent crowns over gaps.
         if(bottom<=height || alpha==null || Rows<6)return sheet;
-        int first=Width==6?2:1,last=Width==6?4:2;
+        int first=Width==6?2:1,last=Width==6?4:Width==4?3:2;
         for(int y=Math.Max(height,(Y+4)*16);y<bottom;y++)
         for(int x=first*16;x<last*16;x++)
         {
