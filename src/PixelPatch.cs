@@ -22,7 +22,13 @@ internal sealed class PixelPatch
     {
         Owner=Width=Height=0;
         if(actors.Length==0)return;
-        var farmer=actors[^1];
+        // Tools, loose pickups and a passing train can follow the
+        // farmer. Keep the correction on the same painted body even
+        // when a later sprite has a different pixel phase.
+        int index=actors.Length-1;
+        for(int i=index;i>=0;i--)
+            if(actors[i].IsFarmer){index=i;break;}
+        var farmer=actors[index];
         dx=farmer.OffsetX;dy=farmer.OffsetY;
         if((dx|dy)==0)return;
         int left=farmer.X-farmer.Width/2-view.X,top=farmer.Y-farmer.Top-view.Y;
@@ -30,7 +36,7 @@ internal sealed class PixelPatch
         stride=Math.Min(view.Width,left+farmer.Width+1)-X;
         rows=Math.Min(view.Height,top+farmer.Top+1)-Y;
         if(stride<=0||rows<=0)return;
-        Owner=-actors.Length;
+        Owner=-1-index;
         int count=stride*rows;
         Width=stride*4;Height=rows*4;
         if(covered.Length<count)

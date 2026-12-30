@@ -33,7 +33,7 @@ internal static class TreeChecks
             if(x>=21 && x<26 || (x-21)*(x-21)+(y-35)*(y-35)<380 && !(x<20 && y==34))
                 paint[y*48+x]=0xff338844;
         var bark=new uint[16*32];
-        for(int y=20;y<32;y++)for(int x=3;x<=12;x++)bark[y*16+x]=0xff374770;
+        for(int y=14;y<32;y++)for(int x=3;x<=12;x++)bark[y*16+x]=0xff374770;
 
         const int w=224,h=144,cx=112,foot=110;
         var scene=new Scene(new Frame(w,h,new byte[w*h*3],new int[w*h],
@@ -41,22 +41,48 @@ internal static class TreeChecks
         var renderer=new Lighting(scene);
         var window=new LightWindow(w,h){View=new(0,0,w,h,112,44)};
         var tree=new TreeMotion(new(WildTreeForm.Maple,true),paint,bark);
+        var barkPose=tree.Trunk.Place(cx-8,foot-32);
         var root=tree.Stump.Place(cx-8,foot-32);
+        // Farm note at (1129.5,370.5), one pixel right of the maple
+        // pivot and fourteen rows up. Only a felled tree has end grain.
+        var upright=new TreeMotion(new(WildTreeForm.Maple),paint,bark);
+        var stem=upright.Pose(cx,foot,0);
+        var sawn=upright.Stump.Place(cx-8,foot-32);
+        check(stem.LocalHeight(cx+1,foot-14)>11 &&
+            stem.LocalNormal(cx+1,foot-14).Y>.7f &&
+            sawn.LocalHeight(cx+1,foot-14)<=10 && sawn.LocalNormal(cx+1,foot-14).Z>.7f,
+            "the marked maple shows upright bark beneath its crown until the axe exposes the cut top");
         var still=tree.Pose(cx,foot,0);
-        var frame=renderer.Receivers(window,new[]{still,root},null,null);
-        var planted=frame.Moving[1];
+        var frame=renderer.Receivers(window,new[]{still},null,null);
+        var planted=scene.World.Panel(barkPose);
         var crown=frame.Moving[0];
-        check(ReferenceEquals(still,tree.Pose(cx,foot,0,still)) && frame.Moving.Length==2 &&
+        check(ReferenceEquals(still,tree.Pose(cx,foot,0,still)) && frame.Moving.Length==1 &&
+            tree.Base(0,false,false)==null && tree.Base(.016f,false,false)==tree.Trunk &&
+            tree.Base(0,true,false)==tree.Stump && tree.Base(0,true,true)==null &&
             ReferenceEquals(crown.Model,scene.World.Panel(tree.Pose(cx+16,foot,0)).Model),
-            "standing trees reuse the crown mesh and keep the stump independent");
+            "a standing tree shares one continuous caster, separating bark on shake and a cut disk on fall");
+        bool joined=true;
+        for(int y=0;y<96;y++)
+        for(int x=0;x<48;x++)
+        {
+            uint ink=paint[y*48+47-x];
+            if(ink==0 && y>=64 && x>=16 && x<32)ink=bark[(y-64)*16+31-x];
+            int px=cx-24+x,py=foot-96+y;
+            joined&=still.Covers(px,py)==(ink!=0) && (ink==0 ||
+                still.Pixel(px,py)==ink && frame.Data[py*w+px].Position.W==3);
+        }
+        check(joined && !tree.Pose(cx,foot,0,still,cut:true).Covers(cx,foot-2),
+            "the mirrored standing silhouette includes each root tip and releases the base even before rotation");
         int vacated=0,painted=0;
         bool clean=true,registered=true,casters=true;
         var last=still;
+        var plantedCut=scene.World.Panel(root);
         foreach(float angle in new[]{.016f,-.016f,.68f,-.68f,1.49f,-1.49f})
         {
             var now=tree.Pose(cx,foot,angle,last);
-            frame=renderer.Receivers(window,new[]{now,root},null,null);
-            casters&=frame.Moving.Length==2 && frame.Moving[1]==planted &&
+            bool cut=Math.Abs(angle)>.1f;
+            frame=renderer.Receivers(window,new[]{now,cut?root:barkPose},null,null);
+            casters&=frame.Moving.Length==2 && frame.Moving[1]==(cut?plantedCut:planted) &&
                 frame.Moving[0]!=crown && now.SupportAnchor==(cx,foot);
             var mesh=now.Prop!.At(now).Mesh!;
             float c=MathF.Cos(angle),s=MathF.Sin(angle);
@@ -86,7 +112,7 @@ internal static class TreeChecks
         check(clean && vacated>3000,
             "vacated tree pixels return to static ground receivers in the same GPU frame");
         frame=renderer.Receivers(window,new[]{root},null,null);
-        check(frame.Moving.Length==1 && frame.Moving[0]==planted &&
+        check(frame.Moving.Length==1 && frame.Moving[0]==plantedCut && planted!=plantedCut &&
             frame.Data[(foot-5)*w+cx].Position.W==3,
             "a felled crown leaves only the planted stump in the shadow and lighting passes");
         frame=renderer.Receivers(window,Array.Empty<Cutout>(),null,null);

@@ -324,6 +324,65 @@ internal static unsafe class CompositeChecks
                 check(hit.W==4 && MathF.Abs(hit.X-141)<.001f && MathF.Abs(hit.Y-z-120.25f)<.001f &&
                     MathF.Abs(hit.Z-z)<.001f,"walking farmer receivers follow both subpixel mesh offsets");
 
+                // A tool or a pickup is drawn after the player. Give the
+                // background a bright additive term that must never land
+                // on the moving outline, even at a half-texel step.
+                bool alignedInk=true;
+                foreach(int dy in new[]{-1,0,1,2})
+                foreach(int dx in new[]{-1,0,1,2})
+                {
+                    var wearer=new Cutout(141,137,16,28,dx:dx,dy:dy){IsFarmer=true};
+                    for(int y=111;y<137;y++)for(int x=135;x<147;x++)
+                        if(x!=135 || y%3!=0)wearer.Paint(x,y);
+                    wearer.Volume=ActorVolume.FromSprite(wearer,.18f,ActorProfile.Default);
+                    var tool=new Cutout(167,133,4,8,dx:1){IsHeldTool=true};
+                    tool.Paint(167,130);
+                    var packetBody=yardLight.Receivers(clear,new[]{wearer,tool,item[0]},null,null);
+                    packetBody.Settings=new(){AmbientOcclusionPercent=0};
+                    packetBody.Source=new(140,130,25);
+                    actual.Composite(packetBody,dest);
+                    var fix=packetBody.Patch;
+                    if(fix==null){alignedInk&=(dx|dy)==0;continue;}
+                    var addition=Read(dest.PatchEmit);
+                    alignedInk&=fix.Owner==-1;
+                    int litFloor=0;
+                    for(int y=0;y<fix.Height;y++)
+                    for(int x=0;x<fix.Width;x++)
+                    {
+                        bool painted=wearer.Covers(fix.X+((x-dx)>>2),fix.Y+((y-dy)>>2));
+                        if((addition[y*w+x]&0xffffff)==0)continue;
+                        if(painted)alignedInk=false;
+                        else litFloor++;
+                    }
+                    alignedInk&=litFloor>0;
+                }
+                check(alignedInk,"all sixteen walking phases keep bright ground light off the farmer with a tool and a pickup");
+
+                // At 06:20 the light reaches the front of the whole shaft.
+                // A horizontal stump cap used to cut a dark stripe through it.
+                var leaves=new uint[48*96];
+                for(int row=6;row<82;row++)for(int col=3;col<45;col++)
+                    if(row<55 || col>=21 && col<=27)leaves[row*48+col]=0xff317542;
+                var bark=new uint[16*32];
+                for(int row=12;row<32;row++)for(int col=3;col<13;col++)bark[row*16+col]=0xff734322;
+                var maple=new TreeMotion(new(WildTreeForm.Maple),leaves,bark);
+                uint[] Morning(Cutout[] plants)
+                {
+                    var light=yardLight.Receivers(clear,plants,null,null);
+                    light.Settings=new(){AmbientOcclusionPercent=0};
+                    light.Sky=Sky.At(380,1140,1200,0,0);
+                    light.Ambient=light.Sky.Ambient;
+                    light.Source=new(-300,0,24);
+                    actual.Composite(light,dest);
+                    return Read(dest.Color);
+                }
+                var daylight=Morning(none);
+                var grown=Morning(new[]{maple.Pose(140,136,0)});
+                var strip=Enumerable.Range(119,10).Select(y=>Red(grown[y*w+141])).ToArray();
+                check(strip.Min()>180 && strip.Max()-strip.Min()<20 &&
+                    Enumerable.Range(0,40*w).Count(i=>Red(daylight[i])-Red(grown[i])>10)>20,
+                    "low morning sun lights continuous bark across the maple joint while its shadow falls on the field");
+
                 // Sweep across the grazing angles where one shadow texel
                 // used to black out individual pixels for a single frame.
                 var sweep=yardLight.Receivers(clear,walkers,null,null);

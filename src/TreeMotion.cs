@@ -10,17 +10,36 @@ internal sealed class TreeMotion
 {
     const int W=WildTreeGeometry.Width,H=WildTreeGeometry.Height;
     readonly Cutout paint;
-    readonly Structure upright;
     readonly PropShape standing;
+    readonly Lazy<Structure> moving;
+    readonly Lazy<PropShape> trunk;
+    PropShape? detached;
+    internal PropShape Trunk=>trunk.Value;
     internal readonly PropShape Stump;
 
     internal TreeMotion(WildTreeProfile profile,uint[] crown,uint[] stump)
     {
         paint=Art(W,H,crown,profile.Mirror,out var mask);
         paint.WildTree=profile;
-        upright=WildTreeGeometry.Build(profile,W,H,0,0,mask,detached:true);
-        standing=Body(paint,upright);
+        // Build the moving pieces only on first use for this atlas frame.
+        moving=new(()=>WildTreeGeometry.Build(profile,W,H,0,0,mask,detached:true));
+        // The two native layers overlap by several rows. Stencil their
+        // union once at rest so an internal seam cannot cast a shadow.
+        var joined=(uint[])crown.Clone();
+        for(int i=0;i<stump.Length;i++)
+        {
+            int j=(i/16+H-32)*W+16+i%16;
+            if((joined[j]>>24)<128)joined[j]=stump[i];
+        }
+        var whole=Art(W,H,joined,profile.Mirror,out var silhouette);
+        whole.WildTree=profile;
+        standing=Body(whole,WildTreeGeometry.Build(profile,W,H,0,0,silhouette,detached:true));
         var foot=Art(16,32,stump,profile.Mirror,out var cut);
+        // The standing lower frame is bark. A cut disk here would
+        // sit directly under the upper stem and receive a circular
+        // shadow even in grazing light. Keep the authored stem section
+        // in its native (16,64) crop until the crown breaks free.
+        trunk=new(()=>Body(foot,WildTreeGeometry.Build(profile,16,32,16,0,cut,detached:true)));
         var wood=new List<Facet>();
         PlantGeometry.Stem(wood,new(8,-4,0),new(8,-4,10),6,4);
         Stump=Body(foot,PlantGeometry.Stencil(wood,16,32,cut,minimumHeight:.25f,
@@ -46,9 +65,17 @@ internal sealed class TreeMotion
         new(new(Kind.Tree,0,0,art.Width,art.Height),Form.Shrub,art.Height,mesh.Depth,mesh),
         foliage:true,ownPaint:true);
 
-    internal Cutout Pose(int x,int foot,float angle,Cutout? last=null)
+    internal PropShape? Base(float angle,bool cut,bool removed)=>
+        removed?null:cut?Stump:Abs(angle)<.00001f?null:Trunk;
+
+    internal Cutout Pose(int x,int foot,float angle,Cutout? last=null,bool cut=false)
     {
-        if(Abs(angle)<.00001f)return standing.Place(x-W/2,foot-H,last);
+        if(Abs(angle)<.00001f)
+        {
+            var body=cut?(detached??=Body(paint,moving.Value)):standing;
+            return body.Place(x-W/2,foot-H,last);
+        }
+        var upright=moving.Value;
         float c=Cos(angle),s=Sin(angle);
         int left=(int)Floor(Min(0,s*H)-Abs(c)*W/2),right=(int)Ceiling(Max(0,s*H)+Abs(c)*W/2);
         int top=(int)Floor(Min(0,-c*H)-Abs(s)*W/2),bottom=(int)Ceiling(Max(0,-c*H)+Abs(s)*W/2);
