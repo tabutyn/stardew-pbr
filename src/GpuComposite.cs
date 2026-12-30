@@ -210,9 +210,10 @@ internal sealed unsafe partial class ShadowDevice
     const int FaceSize=128,FixtureSize=96;
     void Cubes(GpuFrame data,LayerCache layer,ModelInstance[] models,int points,int columns,int rows,bool local)
     {
-        int size=local?FixtureSize:FaceSize;
+        int size=local?movingSide:FaceSize;
         if(!data.Shadows || models.Length==0)points=0;
-        if(layer.Uses(data.Scale,models) && layer.Positions.Length==points)
+        if(layer.Uses(data.Scale,models) && layer.Positions.Length==points &&
+            (points==0 || layer.Depth.W==3*columns*size && layer.Depth.H==2*rows*size))
         {
             int i=0;
             for(;i<points;i++)
@@ -321,7 +322,7 @@ internal sealed unsafe partial class ShadowDevice
         four(U("localGrid"),columns,this.rows,side,data.Sky.OutdoorExposure);
         four(U("tileGrid"),tiles.Left,tiles.Top,tiles.Width,tiles.Height);
         triple(U("tableSize"),listMap.W,listMap.H,FixtureTiles.Side);
-        triple(U("movingGrid"),MovingColumns,DynamicSlots/MovingColumns,FixtureSize);
+        triple(U("movingGrid"),movingColumns,movingRows,movingSide);
         Vec("ambient",data.Ambient);Vec("eye",data.Eye);four(U("center"),data.Source.X,data.Source.Y,data.Source.Z,data.CursorGain);
         Vec("beam",data.Sky.Beam);Vec("sunDir",data.Sky.Direction);
         number(U("count"),n);number(U("preview"),data.Preview?1:0);number(U("occlude"),data.Shadows?1:0);

@@ -326,7 +326,7 @@ internal sealed unsafe partial class ShadowDevice
         bindTexture(Texture,frontChart.Depth.Id);
         // These bindings must be complete on GL 3.2 even outdoors.
         Unit(6);
-        if(data.World?.Frame.Indoors!=true){bindTexture(Texture,field.Id);return;}
+        if(!roomReturn && data.World?.Frame.Indoors!=true){bindTexture(Texture,field.Id);return;}
         if(roomReturn)Allocate(roomRoutes,geometry.W,geometry.H,false);
         int nx=Math.Min(RoomTransport.Count(geometry.W)+4,RoomTransport.Width);
         int ny=Math.Min(RoomTransport.Count(geometry.H)+4,RoomTransport.Rows);

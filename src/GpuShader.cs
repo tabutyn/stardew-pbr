@@ -22,7 +22,8 @@ vec2 nearby(vec3 point){return neighborhood(point).xy;}
 vec3 cube(vec3 v,float slot,vec3 grid,vec3 plane) {
     vec3 a=abs(v);
     float d=max(a.x,max(a.y,a.z));
-    if(d<=.25 || d>=144.0)return vec3(0.0,0.0,-1.0);
+    const float farDepth=224.; // DepthField.Far
+    if(d<=.25 || d>=farDepth)return vec3(0.0,0.0,-1.0);
     vec2 face,uv,tangent;
     if(a.x>=a.y && a.x>=a.z) {
         face=vec2(v.x<0.0?1.0:0.0,0.0);
@@ -49,7 +50,7 @@ vec3 cube(vec3 v,float slot,vec3 grid,vec3 plane) {
         invDepth+=max(0.,dot(2.*tap-1.-projected,tangent)/facing);
     vec2 tile=vec2(mod(slot,grid.x),floor(slot/grid.x));
     vec2 st=(tile+(face+tap)/vec2(3.0,2.0))/grid.xy;
-    return vec3(st,144.0/143.75*(1.0-.25*invDepth)-.25*(.14+d/grid.z)/(d*d));
+    return vec3(st,farDepth/(farDepth-.25)*(1.0-.25*invDepth)-.25*(.14+d/grid.z)/(d*d));
 }
 ";
     internal const string Vertex=@"void main() {
@@ -319,7 +320,9 @@ void main() {
         if(actor)bounce*=1./(1.+max(0.,point.z-glow.w)*params.x*.035);
         bounce=receiveLight(bounce,moment,plane,n,clamp(normal.w,0.,1.),clamp(face.w,0.,1.));
         // Exact direct shading on steep, metallic or disoccluded faces.
-        if(group.z>0. || actor || ink.w>=0. || face.z<.98 || normal.w>.05 || dot(n,face.xyz)<.97) {
+        // A removed light may still be in the previous probe image until
+        // its patch is traced again. Never reuse it on a now-empty tile.
+        if(group.y==0. || group.z>0. || actor || ink.w>=0. || face.z<.98 || normal.w>.05 || dot(n,face.xyz)<.97) {
             spill=vec3(0.);baked=0.;
         }
     }

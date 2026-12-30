@@ -83,7 +83,7 @@ internal readonly record struct InteriorLight(InteriorLightKind Role,Vector2 Pix
         // luminous pixel while keeping the light outside its own mesh.
         var p=source?.Point??ArtCamera.Surface(Pixel.X,Pixel.Y,Math.Max(14,scene.Terrain?.Height(i)??0)+4);
         p+=new Vector3(0,9,9);
-        return new(p,new Vector3(4.75f,3.23f,1.84f)*gain,156,ReplacedLive:true);
+        return new(p,new Vector3(4.75f,3.23f,1.84f)*gain,192,ReplacedLive:true);
     }
 
     internal Emitter? Fit(Scene scene,LampFace? face=null)
@@ -119,7 +119,7 @@ internal readonly record struct InteriorLight(InteriorLightKind Role,Vector2 Pix
         if(bulb is not { } e || !(alpha>0 && radius>0) || !float.IsFinite(radius))return null;
         var power=(Vector3.One-mask)*alpha;
         if(power.LengthSquared()<.00001f)return null;
-        return e with {Color=e.Color*power,Reach=Math.Clamp(e.Reach*MathF.Sqrt(radius),24,cave?166:114)};
+        return e with {Color=e.Color*power,Reach=Math.Clamp(e.Reach*MathF.Sqrt(radius),24,cave?208:114)};
     }
 }
 

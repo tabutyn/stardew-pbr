@@ -226,7 +226,69 @@ internal static class ProbeChecks
         var uncovered=FieldImage(true);
         check(Enumerable.Range(0,w*h).Count(i=>i%w>=168 && Channel(blocked[i],0)+10<Channel(uncovered[i],0))>12 &&
             uncovered[sample]==full,"a breakable rock shadows the far floor and mining it clears that shadow");
-        light.Fixtures[0]=source;
+        // Count distinct cast directions on the same floor in a single draw.
+        // No lamp is moved or disabled between the four measurements.
+        light.Sky=Sky.Cave(null);
+        light.Fixtures.Clear();
+        foreach(var point in new Vector3[]{new(96,90,16),new(224,90,16),new(160,26,16),new(160,154,16)})
+            light.Fixtures.Add(new(point,new(1.1f),192));
+        var emptyRoom=FieldImage(true);
+        light.Moving=field.World.Instances(new[]{stone});
+        var roomWithStone=FieldImage(true);
+        int Shadow(int dx,int dy)
+        {
+            int count=0;
+            for(int along=9;along<=26;along++)
+            for(int across=-7;across<=7;across++)
+            {
+                int i=(90+dy*along+dx*across)*w+160+dx*along-dy*across;
+                if(Channel(roomWithStone[i],0)+6<Channel(emptyRoom[i],0))count++;
+            }
+            return count;
+        }
+        int[] prints={Shadow(1,0),Shadow(-1,0),Shadow(0,1),Shadow(0,-1)};
+        check(gpu.MovingLights==4 && prints.All(p=>p>8),
+            $"one rock casts simultaneous shadows away from all four wall lamps ({string.Join(", ",prints)})");
+        for(int j=0;j<12;j++)light.Fixtures.Add(new(new(98+9*j,32,24),new(.05f),192));
+        light.Fixtures.Add(light.Fixtures[0]);
+        FieldImage(true);
+        check(gpu.MovingLights==16,"sixteen mine sockets keep their own moving shadows while coincident sources share depth");
+        light.Moving=Array.Empty<ModelInstance>();
+        light.Fixtures.Clear();
+        // Isolate the faint tail of a mine lamp beyond the old depth cut.
+        // Amplify just this fixture for the 8-bit comparison.
+        var roomSettings=light.Settings;
+        light.Settings=roomSettings with {IndirectPercent=0};
+        light.Fixtures.Add(new(new(10,90,24),new(24),208));
+        var distantClear=FieldImage(true);
+        light.Moving=field.World.Instances(new[]{stone});
+        var distantShadow=FieldImage(true);
+        int distantPixels=Enumerable.Range(0,w*h).Count(i=>i%w is >=169 and <=188 &&
+            Channel(distantShadow[i],0)+5<Channel(distantClear[i],0));
+        check(distantPixels>8,$"a distant sconce shadows the floor past 144 units ({distantPixels} pixels)");
+        light.Moving=Array.Empty<ModelInstance>();
+        light.Settings=roomSettings;
+        light.Fixtures.Clear();
+        light.Fixtures.Add(new(new(100,90,24),new(3,1,.3f),64));
+        gpu.Inspect=LightInspection.Bounce;
+        var litRoom=FieldImage(true);
+        var far=90*w+180;
+        var openField=light.Landscape;
+        var rockWall=new MeshBuilder();
+        rockWall.Quad(new(152,0,0),new(152,h,0),new(152,h,MineLobbyArt.WallTop),new(152,0,MineLobbyArt.WallTop));
+        light.Landscape=new[]{openField[0],new ModelInstance(rockWall.Finish(),default)};
+        var screenedCave=FieldImage(true);
+        check((screenedCave[far]&0xffffff)==0 && Channel(screenedCave[90*w+132],0)>2,
+            $"the full-height mine wall stops ceiling bounce but leaves the lit chamber bright ({screenedCave[far]:x8}, {screenedCave[90*w+132]:x8})");
+        light.Landscape=openField;
+        light.Fixtures.Clear();
+        var darkRoom=FieldImage(true);
+        check(Channel(litRoom[far],0)>Channel(litRoom[far],2) && Channel(litRoom[far],0)>2 &&
+              (darkRoom[far]&0xffffff)==0,
+              $"underground reflected light colors the floor beyond lamp range and clears when extinguished ({litRoom[far]:x8})");
+        gpu.Inspect=LightInspection.Combined;
+        light.Sky=Sky.Interior;
+        light.Fixtures.Add(source);
         FieldImage(true);
         land.Quad(new(177,80,0),new(177,100,0),new(177,100,12),new(177,80,12));
         light.Landscape=new[]{new ModelInstance(land.Finish(),default)};

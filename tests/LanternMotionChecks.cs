@@ -30,9 +30,9 @@ internal static class LanternMotionChecks
             !LanternMotion.Equipped("(BC)BallRoller.StardewPBR_HandLantern") &&
             LanternMotion.Equipped("(O)BallRoller.StardewPBR_HandLantern"),
             "only the selected Hand Lantern enables the full cursor emitter");
-        check(LanternMotion.Gain(false,false)==.25f && LanternMotion.Gain(true,false)==1 &&
+        check(LanternMotion.Gain(false,false)==.5f && LanternMotion.Gain(true,false)==1 &&
             LanternMotion.Gain(false,true)==0 && LanternMotion.Gain(true,true)==0,
-            "the surface ring keeps quarter power, the item restores full power and the study can mute both");
+            "the surface ring keeps half power, the item restores full power and the study can mute both");
         const int width=128,height=96;
         var frame=new Frame(width,height,new byte[3*width*height],new int[width*height],
             new[]{new Sprite(Kind.Ground,0,0,width,height),new Sprite(Kind.Box,48,26,24,38)},
@@ -106,9 +106,9 @@ internal static class LanternMotionChecks
         lighting.PrepareSoftware(window);
         lighting.ComposeLive(window,idle);
         check(fullPool.Any(p=>p>0) && fullShine.Any(p=>p>0) &&
-            window.Lamp.SequenceEqual(fullPool.Select(p=>p*.25f)) &&
-            window.LampSpecular.SequenceEqual(fullShine.Select(p=>p*.25f)),
-            "stowing at the same position quarters the cached software pool and glints");
+            window.Lamp.SequenceEqual(fullPool.Select(p=>p*.5f)) &&
+            window.LampSpecular.SequenceEqual(fullShine.Select(p=>p*.5f)),
+            "stowing at the same position halves the cached software pool and glints");
         var unlit=window.View with {CursorGain=0};
         check(window.Next(shifted,unlit,0,false,idle)==LightUpdate.Full,
             "muting the cursor invalidates the field without pointer motion");
@@ -147,8 +147,8 @@ internal static class LanternMotionChecks
             "muting in orbit removes the mouse pool and glint");
         var surveyDim=new OrbitLight(scene,Sky.Interior,start,idle,Options.Default with {CursorGain=LanternMotion.PointerGain});
         Vector3 FloorLight(OrbitLight l)=>l.Exposure(site,Vector3.UnitZ,0);
-        check(Vector3.Distance(FloorLight(surveyDim),Vector3.Lerp(FloorLight(surveyDark),FloorLight(surveyLit),.25f))<.00001f,
-            "orbit keeps the same ambient floor under the quarter-power cursor");
+        check(Vector3.Distance(FloorLight(surveyDim),Vector3.Lerp(FloorLight(surveyDark),FloorLight(surveyLit),.5f))<.00001f,
+            "orbit keeps the same ambient floor under the half-power cursor");
         var canopy=new Cutout(88,35,16,24);
         for(int y=13;y<=20;y++)
         for(int x=81;x<95;x++)

@@ -121,11 +121,11 @@ internal static unsafe class CompositeChecks
             var stowed=Read(dest.Color);
             // The red residue and highlight channels are linear here.
             int poolIndex=50*w+160;
-            bool Quarter(int a,int b,int off)=>a>b && b>off && Math.Abs((b-off)*4-(a-off))<=4;
+            bool HalfPower(int a,int b,int off)=>a>b && b>off && Math.Abs((b-off)*2-(a-off))<=4;
             int R(uint[] pixels)=>(int)(pixels[poolIndex]&255);
-            check(Quarter(R(soft),R(dimPointer),R(stowed)) && Quarter(R(glow),R(dimEmit),R(Read(dest.Emit))) &&
+            check(HalfPower(R(soft),R(dimPointer),R(stowed)) && HalfPower(R(glow),R(dimEmit),R(Read(dest.Emit))) &&
                   dimPointer[90*w+160]==stowed[90*w+160],
-                $"cursor light keeps the dark core with quarter diffuse and highlight ({R(soft)}, {R(dimPointer)}, {R(glow)}, {R(dimEmit)})");
+                $"cursor light keeps the dark core with half diffuse and highlight ({R(soft)}, {R(dimPointer)}, {R(glow)}, {R(dimEmit)})");
             int quiet=gpu.DepthPasses;
             frame.Source+=new Vector3(30,10,0);
             gpu.Composite(frame,dest);

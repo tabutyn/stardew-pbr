@@ -67,7 +67,9 @@ internal sealed class FixtureTiles
 
 internal sealed unsafe partial class ShadowDevice
 {
-    const int DynamicSlots=12,MovingColumns=4;
+    const int DynamicSlots=12;
+    int movingColumns=4,movingRows=3,movingSide=FixtureSize;
+    readonly Dictionary<LampKey,int> caveSlots=new();
     readonly LayerCache fixturePose=new();
     readonly Image listMap=new();
     readonly FixtureTiles tiles=new();
@@ -90,7 +92,8 @@ internal sealed unsafe partial class ShadowDevice
     internal string CasterPositions=>string.Join(", ",posedLights.Select(e=>$"({e.Point.X:0},{e.Point.Y:0},{e.Point.Z:0})"));
     internal bool PendingLights {get;private set;}
     internal long FixtureBytes=>(long)fixedLamps.Depth.W*fixedLamps.Depth.H*4+
-        (long)fixturePose.Depth.W*fixturePose.Depth.H*4+(long)listMap.W*listMap.H*16;
+        (long)fixturePose.Depth.W*fixturePose.Depth.H*4+(long)fixturePose.Filtered.W*fixturePose.Filtered.H*16+
+        (long)listMap.W*listMap.H*16;
     static LampKey Key(Emitter e)=>new(e.Point,e.Exclude);
 
     // A light keeps its six faces when another one is inserted ahead of it,
@@ -182,7 +185,47 @@ internal sealed unsafe partial class ShadowDevice
             for(int i=0;i<n;i++)landSlots[i]=residentLamps.GetValueOrDefault(Key(lights[i]),-2);
         }
         ChooseMoving(data);
-        Cubes(data,fixturePose,data.Moving,posedLights.Count,MovingColumns,DynamicSlots/MovingColumns,true);
+        // Keep small stones resolved in the outer part of a lamp's pool.
+        // Fit the moving atlas to the actual number of distinct sockets.
+        int slots=posedLights.Count;
+        movingColumns=slots<=DynamicSlots?4:(int)Ceiling(Sqrt(slots*2f/3));
+        movingRows=Math.Max(3,(slots+movingColumns-1)/movingColumns);
+        movingSide=Math.Min(data.Sky.Underground?128:FixtureSize,4096/Math.Max(3*movingColumns,2*movingRows));
+        Cubes(data,fixturePose,data.Moving,slots,movingColumns,movingRows,true);
+    }
+
+    // A representative point can be behind a rock wall while the rest of
+    // the cell is exposed. Test the actual model bounds against every pool.
+    // Stationary depth still determines line of sight at each receiver.
+    void ChamberShadows(GpuFrame data)
+    {
+        shadowFades.Clear();
+        caveSlots.Clear();
+        for(int i=0;i<data.Fixtures.Count;i++)
+        {
+            var e=data.Fixtures[i];
+            if(e.Reach==0 || e.Color==default)continue;
+            var key=Key(e);
+            if(!caveSlots.TryGetValue(key,out int slot))
+            {
+                bool touches=false;
+                foreach(var body in data.Moving)
+                {
+                    if(body.Owner==e.Exclude || body.Model.Indices.Length==0)continue;
+                    var local=e.Point-body.Offset;
+                    var delta=Vector3.Clamp(local,body.Model.Min,body.Model.Max)-local;
+                    if(data.Scale.Physical(delta).LengthSquared()>e.Reach*e.Reach)continue;
+                    touches=true;
+                    break;
+                }
+                if(!touches)continue;
+                slot=posedLights.Count;
+                caveSlots.Add(key,slot);
+                posedLights.Add(e);
+            }
+            actorSlots[i]=slot;
+            fades[i]=1;
+        }
     }
 
     readonly HashSet<(int X,int Y,int Z)> occupiedCells=new();
@@ -194,7 +237,8 @@ internal sealed unsafe partial class ShadowDevice
         posedLights.Clear();winners.Clear();occupiedCells.Clear();
         Array.Fill(actorSlots,-1,0,n);Array.Clear(scores,0,n);Array.Clear(fades,0,n);
         if(!data.Shadows || n==0 || data.Moving.Length==0){shadowFades.Clear();return;}
-        Span<int> top=stackalloc int[data.Sky.Underground?DynamicSlots:3];
+        if(data.Sky.Underground || data.World?.Frame.Indoors==true){ChamberShadows(data);return;}
+        Span<int> top=stackalloc int[3];
         Span<float> best=stackalloc float[top.Length];
         foreach(var body in data.Moving)
         {
