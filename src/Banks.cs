@@ -304,6 +304,10 @@ internal sealed partial class Terrain
             return;
         }
         if(WaterPixels.Count==0)return;
+        // Forest water stamps own the full bank, including the inside
+        // corners. A second distance ramp at a foam or bed gap cuts into
+        // the neighbouring lawn and leaves unmatched vertices at turns.
+        if(Landscape!=null && f.World.ForestBluffs)return;
         var authored=Landscape==null?f.ElevationEdits?.Surfaces?.PondBanks:null;
         if(coast!=null && authored is {Length:>0})
         {

@@ -10,6 +10,8 @@ internal static class DungeonChecks
         check(caveSky.Underground && caveSky.Ambient==Sky.Interior.Ambient*.20f &&
             caveSky.Beam==Vector3.Zero && caveSky.WindowBeam==Vector3.Zero && !Sky.Interior.Underground,
             "cave base is one fifth of a room and admits no direct sunlight");
+        check(InteriorLight.CaveExposure(.22f)==1 && InteriorLight.CaveExposure(.72f) is >.21f and <.23f,
+            "ice floors retain highlight headroom without dimming dark ore rooms");
         const string room="UndergroundMine31";
         check(InteriorLight.CavePin(room,room,room+"_MapLight_6_4_Glow",true,false)==InteriorLightKind.CaveGlow &&
             InteriorLight.CavePin(room,room,"Mines_31_4_2_4",false,false)==InteriorLightKind.Ladder &&
@@ -166,6 +168,13 @@ internal static class DungeonChecks
         var view=new Survey(width,height,new Orbit(0,45),false,new uint[paint.Length],null,
             OrbitLens.FromGame(width,height,default,default));
         view.Draw(scene);
+        var lit=new byte[paint.Length*3];
+        for(int v=7;v<12;v++)for(int u=8;u<14;u++)Array.Fill(lit,(byte)185,(v*width+u)*3,3);
+        var stone=new Scene(frame with {Rgb=lit});
+        check(stone.Pick(11,8).Point.Z>stone.Pick(5,8).Point.Z+.4f &&
+            stone.Pick(11,19).Point.Z==0 && Enumerable.Range(6,13).All(y=>
+                stone.Pick(11,y).Point.Y<stone.Pick(11,y+1).Point.Y),
+            "mine rock follows lit facets with a continuous slope to the original cave floor");
         var wall=scene.Pick(12,8);
         check(wall.Point.Z>8 && wall.Normal.Y>.9f && scene.Pick(12,19).Point.Z==0 &&
               view.SurfaceAt(12,8) is Vector3 surface && Vector3.Distance(surface,wall.Point)<.003f,

@@ -882,10 +882,10 @@ internal static class ProfileChecks
 
         // Crop origin is (1,2). The physical cut face has an open
         // entrance along the trunk axis and solid wood at its back.
-        var start=new Vector3(6.6f,.35f,5.35f);
-        var intoMouth=new Vector3(5.5f,-5.8f,0);
+        var start=new Vector3(7.7f,1.75f,7.55f);
+        var intoMouth=new Vector3(4.8f,-6f,-.63f);
         check(!body.Blocks(start,intoMouth) && body.Blocks(start,intoMouth*3) &&
-              body.Blocks(start+Vector3.UnitZ*4,intoMouth),
+              body.Blocks(start+Vector3.UnitZ*6.85f,intoMouth),
             "a ray enters the hollow log until it meets the back, while the rim blocks higher light");
     }
 

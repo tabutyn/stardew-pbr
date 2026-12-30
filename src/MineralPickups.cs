@@ -65,9 +65,10 @@ internal static class MineralPickups
                     new(0,.3f),new(1.45f,.63f),new(2.9f,1),new(4.9f,.70f),new(5.72f,.30f,-.23f));
                 break;
             case ForageForm.Geode:
-                Crown(Ground(8.52f,11.4f),4.8f,3.25f,13,.07f,.15f,
-                    new(0,.36f),new(1.45f,.78f),new(3.9f,1),new(5.35f,.99f),
-                    new(7.08f,.83f,-.1f),new(8.44f,.52f,-.28f),new(9.05f,.15f,-.32f));
+                // Upright, gently elongated ellipsoid with a rounded base.
+                Crown(Ground(8.14f,13.68f),4.6f,4.32f,24,0,.015f,
+                    new(0,.13f),new(.45f,.43f),new(1.4f,.71f),new(3,.93f),new(4.95f,1),
+                    new(6.9f,.93f),new(8.5f,.71f),new(9.45f,.43f),new(9.9f,.13f));
                 break;
             case ForageForm.FrozenGeode:
                 Crown(Ground(8.04f,11.8f),4.97f,3.65f,7,.24f,.08f,
@@ -95,9 +96,9 @@ internal static class MineralPickups
                     new(0,.55f),new(1.05f,1),new(1.85f,.62f));
                 break;
             case ForageForm.IronOre:
-                Crown(Ground(6.74f,9.5f),2.36f,2.21f,8,.13f,.12f,
+                Crown(Ground(7.45f,10.48f),3.35f,2.83f,8,.13f,.12f,
                     new(0,.49f),new(1.04f,.88f),new(2.35f,1),new(3.77f,.73f),new(4.5f,.34f,-.24f));
-                Crown(Ground(9.73f,10.15f),2.02f,1.49f,7,.42f,.13f,
+                Crown(Ground(10.98f,10.38f),2.93f,2.05f,7,.42f,.13f,
                     new(0,.42f),new(.83f,1),new(1.84f,.93f),new(2.58f,.47f,.21f));
                 break;
             case ForageForm.Coal:
@@ -107,15 +108,15 @@ internal static class MineralPickups
                     new(0,.50f),new(.74f,1),new(2.08f,.79f),new(2.54f,.42f,.18f));
                 break;
             case ForageForm.GoldOre:
-                Crown(Ground(7.92f,10.55f),3.07f,2.49f,10,.2f,.20f,
+                Crown(Ground(7.93f,10.22f),4.08f,3.11f,10,.2f,.20f,
                     new(0,.46f),new(1.12f,.81f),new(2.2f,1),new(3.29f,.82f),new(4.0f,.62f,-.32f));
                 break;
             case ForageForm.IridiumOre:
-                Crown(Ground(7.97f,10.11f),2.86f,2.33f,8,.35f,.17f,
+                Crown(Ground(7.97f,10.11f),3.2f,2.91f,8,.35f,.17f,
                     new(0,.39f),new(.86f,.78f),new(1.61f,1),new(2.33f,.85f),new(3.07f,.49f));
-                Spike(Point(7.56f,9.54f,1.38f),Point(7.15f,6.45f,3.75f),1.15f,.28f,5,.18f);
-                Spike(Point(8.42f,9.8f,1.39f),Point(10.9f,8.5f,2.63f),1.04f,.35f,5,.19f);
-                Spike(Point(6.64f,10.11f,.94f),Point(4.92f,10.12f,1.7f),1.16f,.28f,5,.35f);
+                Spike(Point(7.56f,9.54f,1.38f),Point(7.22f,4.1f,5.64f),1.15f,.28f,5,.18f);
+                Spike(Point(8.42f,9.8f,1.39f),Point(12.64f,8.5f,3.28f),1.04f,.35f,5,.19f);
+                Spike(Point(6.64f,10.11f,.94f),Point(3.55f,7.22f,2.93f),1.16f,.28f,5,.35f);
                 break;
             case ForageForm.RadioactiveOre:
                 Crown(Ground(8.02f,10.3f),2.85f,2.45f,11,.10f,.19f,
@@ -127,8 +128,9 @@ internal static class MineralPickups
         if(art>=ForageForm.Alamite)PlantGeometry.Seat(faces);
         if(mirror)PlantGeometry.Mirror(faces,16-2*left);
         return PlantGeometry.Stencil(faces,width,height,mask,minimumHeight:.125f,separateShadowParts:true,
-            physicalStencil:art is ForageForm.CopperOre or ForageForm.Geode,
-            floatHeight:art==ForageForm.CopperOre?.8f:0);
+            physicalStencil:art is ForageForm.CopperOre or ForageForm.Geode or ForageForm.IronOre or
+                ForageForm.GoldOre or ForageForm.IridiumOre or ForageForm.Quartz,
+            floatHeight:art is ForageForm.CopperOre or ForageForm.Geode ? .8f : 0);
 
         void Specimen()
         {
@@ -415,7 +417,7 @@ internal static class MineralPickups
             Spike(stem,Point(fire?8.8f:6.16f,4.7f,7.36f),2.47f,fire?.47f:.64f,6,.15f);
             Spike(Point(8.97f,13.08f,1.14f),Point(11.85f,8.25f,5.87f),
                 fire?1.85f:1.71f,.39f,5,.32f);
-            Spike(Point(5.75f,13.75f,1.05f),Point(2.27f,8.83f,3.91f),
+            Spike(Point(5.75f,13.75f,1.05f),Point(fire?2.27f:1.38f,fire?8.83f:9.68f,3.91f),
                 1.62f,.26f,5,.20f);
             Spike(Point(7.45f,14.2f,.68f),Point(fire?10.95f:9.53f,12,3.45f),
                 1.35f,.46f,5,.14f);

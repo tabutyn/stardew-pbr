@@ -128,11 +128,24 @@ internal static class GateChecks
         int top=(int)(last[0].Lo.Y-last[0].Hi.Z);
         check(Enumerable.Range(0,8).All(row=>last[0].CapRow(last[0].Lo.Y+row+.5f)<top+5) &&
             cap.Height(post.X+4,top+4,out var capNormal)==18 && capNormal.Z==1 &&
-            cap.Height(post.X+4,top+5,out var shaftNormal)<18 && shaftNormal.Z==0,
-            "the 360 end post keeps the first shaft pixels off its flat top");
+            cap.Height(post.X+4,top+7,out var rimNormal)==18 && rimNormal.Z==1 &&
+            cap.Height(post.X+4,top+8,out var shaftNormal)<18 && shaftNormal.Z==0,
+            "the 360 end post maps its short cap onto the full physical cylinder");
         farmFence.Register(409,1,4);
         check(Rails(409)[0].Hi.Z==14 && farmFence.FarmFence(434,1,5)==farmFence.FarmFence(409,1,4) &&
             farmFence.PostFrame(1,4)==409,"broken upper rail and lower shaft share one shortened post");
+        var sideWorld=new WorldGeometry();
+        var north=post with {Owner=1,NativeWood=true,MapWood=true,MapFrame=386,Links=Links.South};
+        sideWorld.Fence(north);
+        sideWorld.Fence(north with {Owner=2,Y=72,Links=Links.North});
+        var sideOwners=new int[w*h];
+        for(int y=32;y<64;y++)Array.Fill(sideOwners,y<48?1:2,y*w+44,8);
+        var sideScene=new Scene(scene.Frame with {Owner=sideOwners,World=sideWorld,
+            Sprites=WorldGeometry.Bounds(w,h,sideOwners,new[]{Kind.Ground,Kind.Fence,Kind.Fence})});
+        int mark=49*w+48;
+        check(sideScene.Height[mark] is >15 and <16 && sideScene.Normal[mark].Y>.95f &&
+            sideScene.Height[mark+6*w]==18 && sideScene.Normal[mark+6*w].Z==1,
+            "Farm side post bark continues over the 386 seam until the next flat end grain");
         var fenceWorld=new WorldGeometry();
         var nearPost=post with {Owner=1,NativeWood=true,MapWood=true,Links=Links.East};
         var nextPost=nearPost with {Owner=2,X=64,Links=Links.West};

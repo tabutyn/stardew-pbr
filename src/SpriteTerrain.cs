@@ -325,6 +325,11 @@ internal sealed partial class Terrain
                     float lower=HasCorners(i-w)?Corners(i-w).Bottom:Height(i-w);
                     if(lower>=shelf)continue;
                     stairShoulderBacks[i]=(int)MathF.Round(shelf);
+                    // Front-layer turf is painted OVER feet still on the
+                    // path behind it. Only the actor support changes here.
+                    if(!run.HasValue && source?.Source.Layer=="Front")
+                        for(int j=y;j<Math.Min(h,top+16);j++)
+                            farmFeet[j*w+x]=(short)MathF.Round(lower);
                     if(!run.HasValue && !edge.Turn)continue;
                     var west=GroundEdge(i-w,x,y-1,-.5f).Bottom;
                     var east=GroundEdge(i-w,x+1,y-1,.5f).Bottom;

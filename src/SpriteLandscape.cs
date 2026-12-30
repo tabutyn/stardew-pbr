@@ -168,6 +168,18 @@ internal sealed partial class SpriteLandscape
             region[i]=-1;
             owners[i]=null;
         }
+        // A single filler square sometimes separates the toe of a
+        // return from its matching upright. Carry the same side through
+        // that gap so a pond at the foot cannot flood into the meadow.
+        if(map.Layout==TerrainLayout.Farm)
+        for(int i=Width;i<n-Width;i++)
+        {
+            if(region[i]!=-1 || grid[i-Width].Asset is not {Toe:true,Side:true} toe ||
+                grid[i+Width].Asset is not { } side)continue;
+            if((toe.Key.Id,side.Key.Id) is not ((369,419) or (366,416)))continue;
+            grid[i]=new(side,0);
+            region[i]=-2;
+        }
         var stairs=RegisterStairs(map,region);
         // A run-out is a ramp between two regions, just like a staircase.
         // Do not flood through the ramp and then raise individual columns
@@ -193,7 +205,15 @@ internal sealed partial class SpriteLandscape
         {
             var tile=At(x,y).Asset;
             if(tile==null)continue;
-            if(tile.Kind==ReliefKind.SouthHigh)Connect(Region(x,y+1),Region(x,y-1),1,2);
+            if(tile.Kind==ReliefKind.SouthHigh)
+            {
+                // A complete painted rear bank is a measured one-rise
+                // contact. Do not stack a second rise on its high field
+                // to satisfy an overlapping front course on the Farm.
+                bool rear=map.Layout==TerrainLayout.Farm && tile.Key.Id is 413 or 414 &&
+                    owners[y*Width+x]?.Layer=="Front";
+                Connect(Region(x,y+1),Region(x,y-1),1,rear?8:2);
+            }
             if(tile.Kind is ReliefKind.EastHigh or ReliefKind.WestHigh)
             {
                 int dx=tile.Kind==ReliefKind.EastHigh?1:-1;
@@ -257,6 +277,16 @@ internal sealed partial class SpriteLandscape
             // landing on both sides. Their paint is still present but
             // there is no exposed riser to instantiate there.
             bool flush=low>=0 && high>=0 && At(x-dx,y-dy).Level==At(x+dx,y+dy).Level;
+            // 317 is transparent on the outdoor atlas. Keep the
+            // surrounding field constraints but do not put a diagonal
+            // shelf over clear foreground and an opaque path.
+            if(tile.Key is {Family:"outdoorsTileSheet",Id:317} && owners[i]?.Layer=="Front" &&
+                map.BackFloor(x,y)!=null)
+            {
+                grid[i]=new(null,z);
+                owners[i]=null;
+                continue;
+            }
             if(tile.Kind==ReliefKind.SouthHigh && low>=0)
             {
                 // At a return only the front socket can expose this
@@ -428,7 +458,9 @@ internal sealed partial class SpriteLandscape
                     !Grade(x+2*dx,y-2,out _))continue;
                 Visit(x,y-1,0);Visit(x+1,y-1,0);
             }
-            const int length=7;
+            // Allow more room behind a long crest to return to level while
+            // keeping the outermost row of the field at its original datum.
+            int length=Math.Clamp(pins.Min(pin=>pin.Y)-1,7,10);
             while(queue.TryDequeue(out int p))
             {
                 int x=p%stride,y=p/stride,d=distance[p];
@@ -585,7 +617,6 @@ internal sealed partial class SpriteLandscape
             }
             float radius=Math.Max(Distance(west),Distance(east));
             if(radius==0)radius=run.Radius;
-            if(run.Board<run.Shelf)radius*=1.45f;
             // Bound the steepest derivative of the Gaussian on the
             // short continuation south of the board so it cannot fold.
             radius=Math.Max(radius,1.75f*Math.Abs(run.Shelf-run.Board));

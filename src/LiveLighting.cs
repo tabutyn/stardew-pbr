@@ -168,7 +168,6 @@ internal sealed class LiveLighting
     internal bool SelectView(Inspection view)
     {
         if(!GeometryEnabled || TerrainEditorOpen || EditingNote)return false;
-        if(view==Inspection.Mesh && orbit==null && !OpenSceneOrbit(null))return false;
         if(GpuComposite.Device is { } gpu && gpu.Inspect!=view.Light())
         {
             gpu.Inspect=view.Light();

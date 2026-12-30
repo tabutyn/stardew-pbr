@@ -13,7 +13,7 @@ internal static class ArchitecturalRelief
     {
         if(indoors && s.Kind is Kind.Ground or Kind.Wood or Kind.Paving)return Finish.Floor;
         if(s.Kind==Kind.Grass || s.Design is Design.MapMazeAlong or Design.MapMazeAcross)return Finish.Blades;
-        if(s.Design==Design.MapMazeWitchHut)return Finish.Building;
+        if(s.Design is Design.MapMazeWitchHut or Design.MapWizardTower)return Finish.Building;
         if(s.Craftable || Builder.MeasuredCraftable(s.Design))return Finish.Building;
         if(IndoorWall.Model(s.Design))return Finish.Wall;
         if(s.Design is Design.GoldClock or Design.Silo or Design.SewingStation or Design.PreservesJar or Design.StardewTrophy or Design.FortuneCat ||
@@ -81,14 +81,16 @@ internal static class ArchitecturalRelief
     }
 
     internal static bool HasGlazing(Design design)=>design==Design.Greenhouse || GlassRoomArt.Frame(design);
-    internal static bool HasPolish(Design design)=>design==Design.GoldClock || HasGlazing(design);
+    internal static bool HasPolish(Design design)=>design is Design.GoldClock or Design.MapWizardTower || HasGlazing(design);
 
     // Keep the clock enamel and painted greenhouse timber diffuse.
     // The cool pane tint is shared by the interior and exterior views.
-    internal static bool Polished(Design design,uint rgba)
+    internal static bool Polished(Design design,uint rgba,int x=-1,int row=-1)
     {
         int r=(byte)rgba,g=(byte)(rgba>>8),b=(byte)(rgba>>16);
         return design switch {
+            Design.MapWizardTower=>x is >=36 and <=60 && row is >=40 and <=60 &&
+                (x>=51 || row>=53) && r>=185 && r>g+22 && g>b+22,
             Design.GoldClock=>r>105 && r>b+38 && g>b && r>=g,
             _ when HasGlazing(design)=>b>95 && b>r+25 && g>r-10,
             _=>false

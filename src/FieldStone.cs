@@ -26,6 +26,7 @@ internal static class FieldStone
             Boulder.OreTopaz=>r>150 && g>=80 && g>b+54,
             Boulder.OreEmerald=>g>r+29 && g>b+12,
             Boulder.OreAquamarine or Boulder.OreDiamond=>b>r+38 && g>r+16,
+            Boulder.OreCopper=>r>g+16 && r>b+32 && r>=115,
             Boulder.OreIron=>g>=175 && b>=r,
             Boulder.OreMussel=>b>r+18 && g>r,
             Boulder.Meteorite=>r>g+64 && b>g+64 && r>=118,
@@ -37,7 +38,7 @@ internal static class FieldStone
         Boulder.CrystalGroup or Boulder.OreDiamond or Boulder.OreRuby or Boulder.OreTopaz or
         Boulder.OreEmerald or Boulder.OreAquamarine or Boulder.OreMussel or Boulder.OreIron or
         Boulder.OreRidge or Boulder.OreSpur or Boulder.OreIcePoint or Boulder.OreIceSplit or
-        Boulder.OreLow or Boulder.OreGemShell or Boulder.OreBroken;
+        Boulder.OreDebris or Boulder.OreLow or Boulder.OreGemShell or Boulder.OreBroken;
 
     // Tip positions in the original, uncropped sheet. Each painted peak
     // bulges towards the eye while its back stays seated in the host rock.

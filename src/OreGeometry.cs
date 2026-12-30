@@ -132,9 +132,9 @@ internal static class OreGeometry
                 Rock(8,9.15f,4.28f,3.55f,form==Boulder.OreEggTall?8.6f:7.35f,14,lean:.4f);
                 break;
             case Boulder.OreDebris:
-                Rock(7.9f,8.8f,4.95f,3.7f,7.25f,9);
-                Rock(4.1f,13.05f,2.65f,2.0f,3.55f,8);
-                Rock(11.85f,12.65f,2.8f,2.05f,4.15f,8);
+                Rock(7.9f,7.9f,6.4f,4.8f,4.3f,9);
+                Rock(3.9f,12.65f,3.35f,2.3f,2.1f,8);
+                Rock(11.85f,12.45f,3.3f,2.35f,2.45f,8);
                 break;
             case Boulder.OreCoalSharp:
             case Boulder.OreCoalRound:

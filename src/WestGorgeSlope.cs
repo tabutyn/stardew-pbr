@@ -128,7 +128,7 @@ internal sealed partial class Terrain
         for(int i=1;i<SpurContacts.Length;i++)
         {
             var a=SpurContacts[i-1];var b=SpurContacts[i];
-            if(x<=b.X)return y+.5f>=a.Start+(b.Start-a.Start)*(x-a.X+.5f)/(float)(b.X-a.X);
+            if(x<=b.X)return y+1>=a.Start+(b.Start-a.Start)*(x-a.X+.5f)/(float)(b.X-a.X);
         }
         return false;
     }

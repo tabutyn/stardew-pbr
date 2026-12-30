@@ -211,6 +211,8 @@ internal readonly record struct FenceCell(int Owner,int X,int Y,Links Links,bool
     {
         if(map.Tile(x,y,"Front") is >=358 and <=360 && map.Wall(x,y+1) is >=383 and <=385 &&
             map.Tile(x,y+1,"Front") is 413 or 414)return y*16+14-origin;
+        if(map.Wall(x,y) is 386 or 411 && map.Wall(x,y+1)==436 &&
+            map.Tile(x,y+1,"Front") is >=412 and <=415)return y*16+14-origin;
         if(map.Wall(x,y) is 386 or 411 && map.Wall(x+1,0)==466 &&
             map.Wall(x+1,3)==541 && y<4)return 4*16+1-origin;
         return null;
@@ -391,8 +393,20 @@ internal sealed class FenceGeometry
         // The capture owns the native silhouette, including the top
         // pixels just past a cut corner. Give those pixels fence depth
         // instead of leaving them on the background floor.
-        foreach(var (id,(body,support)) in wooden)
+        var cells=scene.Frame.World.Fences;
+        foreach(var cell in cells.Values)
         {
+            int id=cell.Owner;
+            if(!wooden.TryGetValue(id,out var post))continue;
+            var body=post.Body;
+            // Side returns share a sprite. The rows above this cap are
+            // the previous upright's bark, even on a descending run.
+            var previous=post;
+            int capStart=int.MinValue;
+            if(cell.MapWood && cell.MapFrame is 386 or 411 &&
+                cells.TryGetValue((cell.X,cell.Y-16),out var north) && Linked(id,north.Owner) &&
+                wooden.TryGetValue(north.Owner,out previous))
+                capStart=(int)(body.Parts[0].Lo.Y-body.Parts[0].Hi.Z);
             var art=scene.Frame.Sprites[id];
             int left=Math.Min(art.X,(int)body.MinPoint.X-2);
             int right=Math.Max(art.X+art.Width,(int)body.MaxPoint.X+2);
@@ -403,7 +417,8 @@ internal sealed class FenceGeometry
             {
                 int i=y*width+x;
                 if(scene.Frame.Owner[i]!=id)continue;
-                scene.Height[i]=body.Height(x,y,out var normal)+support;
+                var surface=y<capStart?previous:post;
+                scene.Height[i]=surface.Body.Height(x,y,out var normal)+surface.Support;
                 scene.SurfaceNormal[i]=scene.Normal[i]=normal;
             }
         }

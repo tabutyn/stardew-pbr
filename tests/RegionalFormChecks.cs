@@ -12,6 +12,11 @@ internal static class RegionalFormChecks
               tower.Faces.Any(f=>f.Normal.X>.60f && f.Normal.Y>.3f) &&
               tower.Faces.Any(f=>f.Normal.X<-.60f && f.Normal.Y>.3f),
             "the wizard roof narrows above a genuinely round tower");
+        check(tower.Hit(47,56,out float tube,out _) && tube>120 &&
+            tower.Hit(56,44,out float lens,out _) && lens>tube &&
+            ArchitecturalRelief.Polished(Design.MapWizardTower,0xff55afff,47,56) &&
+            !ArchitecturalRelief.Polished(Design.MapWizardTower,0xff55afff,28,93),
+            "the two brass telescope sections project through the dormer and their metal stops at the roof");
         var cabin=Build(Design.MapLeahCabin,80,80);
         check(cabin.Hit(42,2,out _,out _) && cabin.Hit(56,78,out _,out _) &&
               cabin.Faces.Any(f=>f.Normal.X>.2f && f.Normal.Z>.2f),

@@ -40,6 +40,26 @@ internal readonly record struct InteriorLight(InteriorLightKind Role,Vector2 Pix
         return null;
     }
 
+    // Meter only the baked floor close to a socket. Ice scatters far
+    // more light than basalt. Ignore actors, unpainted void and walls.
+    internal static float CaveExposure(float luma)=>1-.78f*Math.Clamp((luma-.34f)/.35f,0,1);
+
+    static float FloorExposure(Scene scene,int x,int y)
+    {
+        int samples=0,sum=0;
+        var rgb=scene.Frame.Rgb;
+        for(int v=Math.Max(0,y);v<Math.Min(scene.H,y+80);v+=4)
+        for(int u=Math.Max(0,x-36);u<Math.Min(scene.W,x+36);u+=4)
+        {
+            int i=v*scene.W+u;
+            if(!scene.Ground[i] || scene.SurfaceNormal[i].Z<.75f)continue;
+            int tone=rgb[i*3]+2*rgb[i*3+1]+rgb[i*3+2];
+            if(tone<=20)continue;
+            sum+=tone;samples++;
+        }
+        return samples>=6?CaveExposure(sum/(1020f*samples)):1;
+    }
+
     internal Emitter? CaveLamp(Scene scene,LampFace? face)
     {
         if(Role==InteriorLightKind.Map && face==null)
@@ -54,15 +74,16 @@ internal readonly record struct InteriorLight(InteriorLightKind Role,Vector2 Pix
         if(!float.IsFinite(Pixel.X) || !float.IsFinite(Pixel.Y) ||
            Pixel.X<0 || Pixel.Y<0 || Pixel.X>=scene.W || Pixel.Y>=scene.H || scene.Frame.TerrainOnly)return null;
         int i=(int)Pixel.Y*scene.W+(int)Pixel.X;
+        float gain=FloorExposure(scene,(int)Pixel.X,(int)Pixel.Y);
         if(Role==InteriorLightKind.Ladder)
-            return new(new(Pixel.X,Pixel.Y+21,29),new(1.8f,2.45f,3.75f),136,ReplacedLive:true);
+            return new(new(Pixel.X,Pixel.Y+21,29),new Vector3(1.8f,2.45f,3.75f)*gain,136,ReplacedLive:true);
         var source=face?.Sample(scene);
         if(Role==InteriorLightKind.Map && source==null)return null;
         // Stand clear of the wall along the camera ray. Preserve the
         // luminous pixel while keeping the light outside its own mesh.
         var p=source?.Point??ArtCamera.Surface(Pixel.X,Pixel.Y,Math.Max(14,scene.Terrain?.Height(i)??0)+4);
         p+=new Vector3(0,9,9);
-        return new(p,new(4.75f,3.23f,1.84f),156,ReplacedLive:true);
+        return new(p,new Vector3(4.75f,3.23f,1.84f)*gain,156,ReplacedLive:true);
     }
 
     internal Emitter? Fit(Scene scene,LampFace? face=null)

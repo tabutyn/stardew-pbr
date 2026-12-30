@@ -66,14 +66,23 @@ internal sealed partial class Builder
         Box(0,2,16,38,14,51);
         Box(46,49,16,38,14,51);
 
-        // Eleven billets run into the shed. The end-grain rows in the
-        // sprite locate their front caps along Y, independent of height.
-        ReadOnlySpan<int> ends=stackalloc int[]{91,83,83,89,88,90,85,89,85,88,91};
-        for(int row=0;row<7;row++)
-        for(int i=0;i<11;i++)
+        // The painted rounds are packed in alternating rows. Each tuple
+        // gives the end grain's centre in the 144px frame and its radius.
+        // Derive the depth from the cut face so an end never floats off
+        // the log or slides when the camera turns.
+        (float x,float y,float radius)[][] courses={
+            new[]{(5f,109f,1.65f),(10.5f,108f,2.9f),(16f,109f,1.8f),(21.5f,108f,2.85f),(27f,109f,1.75f),(31f,109f,1.7f),(37f,108f,2.85f),(43f,109f,1.85f)},
+            new[]{(6.5f,104f,2.8f),(12f,103f,1.6f),(17f,103f,2.75f),(23f,102f,1.9f),(27f,103f,1.8f),(35f,105f,2.1f),(40f,104f,1.6f),(45f,105f,2.4f)},
+            new[]{(5.5f,98f,2.3f),(11f,99f,2.9f),(17f,99f,1.7f),(22f,100f,2.85f),(28f,99f,1.7f),(33f,100f,2.9f),(38f,99f,1.7f),(43f,100f,2.25f)},
+            new[]{(5f,94f,1.75f),(9f,94f,1.75f),(15f,95f,2.75f),(20f,93f,1.8f),(26f,94f,2.85f),(32f,94f,1.6f),(36f,94f,1.6f),(42f,95f,2.9f)},
+            new[]{(4f,91f,1.55f),(7f,91f,1.55f),(10f,91f,1.55f),(14.5f,91f,2.8f),(20f,88f,1.7f),(23f,90f,2.85f),(28f,88f,1.7f),(32f,88f,1.7f),(39f,91f,2.8f),(45f,92f,1.75f)},
+            new[]{(6.5f,83f,2.8f),(11f,83f,1.8f),(15f,87f,1.7f),(18f,87f,1.7f),(26f,85f,1.8f),(30f,88f,1.7f),(35.5f,85f,2.9f),(40f,88f,1.75f),(44f,88f,1.65f)}
+        };
+        for(int row=0;row<courses.Length;row++)
+        foreach(var (x,y,r) in courses[row])
         {
-            float x=4+4*i,z=16+4*row;
-            float front=row==6?144-ends[i]-z:14+(i*3+row*4)%7;
+            float z=row==0?14+r:16+4.65f*row;
+            float front=144-y-z;
             var center=P(x,front,z);
             var back=P(x,38,z);
             static Vector3 Rim(int step)
@@ -87,11 +96,11 @@ internal sealed partial class Builder
                 var b=Rim(k+1);
                 var radial=Vector3.Normalize(a+b);
                 var shoulder=center-Vector3.UnitY*.45f;
-                Tri(center,center+a*1.6f,center+b*1.6f,Vector3.UnitY);
-                Quad(center+a*1.6f,center+b*1.6f,shoulder+b*2,shoulder+a*2,
+                Tri(center,center+a*(r-.32f),center+b*(r-.32f),Vector3.UnitY);
+                Quad(center+a*(r-.32f),center+b*(r-.32f),shoulder+b*r,shoulder+a*r,
                     Vector3.Normalize(Vector3.UnitY+radial));
-                Quad(shoulder+a*2,shoulder+b*2,back+b*2,back+a*2,radial);
-                Tri(back,back+a*2,back+b*2,-Vector3.UnitY);
+                Quad(shoulder+a*r,shoulder+b*r,back+b*r,back+a*r,radial);
+                Tri(back,back+a*r,back+b*r,-Vector3.UnitY);
             }
         }
     }

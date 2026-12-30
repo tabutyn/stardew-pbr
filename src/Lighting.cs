@@ -120,6 +120,7 @@ internal sealed partial class Lighting
     }
     Options? cache;
     readonly Reconstruction calibration;
+    float[]? meshDepth;
     public Lighting(Scene scene,bool? parallel=null)
     {
         this.parallel=parallel??Environment.ProcessorCount>=4;
@@ -410,6 +411,7 @@ internal sealed partial class Lighting
         var region=window.View;
         window.WaveSeconds=window.Seconds;
         window.Source=window.ResolveSource(map);
+        if(region.Mode==DisplayMode.Mesh)_=Survey.Prepare(map);
         window.InspectingFish=region.Mode is (DisplayMode.SurfaceNormals or DisplayMode.Metalness or DisplayMode.Roughness) && map.Water is {Fish.Length:>0};
         if(region.Mode!=DisplayMode.Lit)return;
         var o=Options.Default;
@@ -597,6 +599,21 @@ internal sealed partial class Lighting
         var region=window.View;
         window.Actors=current;
         window.Fruit=fruit;
+        if(region.Mode==DisplayMode.Mesh)
+        {
+            // Use the same triangles as orbit, without entering the inspector.
+            // Composite applies the remaining viewport offset and game zoom.
+            var origin=new Vector2(region.X,region.Y);
+            // Keep the depth origin fixed when the game pans across a face.
+            var crop=OrbitLens.FromGame(region.Width,region.Height,origin,Vector3.Zero);
+            int size=region.Width*region.Height;
+            if(meshDepth?.Length!=size)meshDepth=new float[size];
+            var camera=new Survey(w,h,new Orbit(0,calibration.Pitch),false,window.Emit,meshDepth,
+                crop,Survey.Prepare(map),paint:false,calibration:calibration,channel:DisplayMode.Mesh)
+                { Rings=window.Rings,AnimationTime=window.Seconds };
+            camera.Draw(map,current);
+            return;
+        }
         if(region.Mode!=DisplayMode.Lit)
         {
             coverage.Build(region,current);

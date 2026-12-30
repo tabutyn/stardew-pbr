@@ -63,44 +63,51 @@ internal sealed partial class Terrain
         var bed=new float[stride*(h+1)];
         for(int y=0;y<=h;y++)
         for(int x=0;x<=w;x++)bed[y*stride+x]=heightAt(x,y);
-        var below=new float[w+1];
-        var row=new float[w+1];
-        for(int y=h;y>=0;y--)
+        var z=new float[bed.Length];
+        for(int y=0;y<=h;y++)
+        for(int x=0;x<=w;x++)
         {
-            for(int x=0;x<=w;x++)
+            int j=y*stride+x;
+            float baseZ=bed[j];
+            if(baseZ<=0)continue;
+            float sum=0,weights=0;
+            for(int u=Math.Max(x-5,0);u<=Math.Min(w,x+5);u++)
             {
-                float z=bed[y*stride+x];
-                if(z>0)
-                {
-                    float sum=0,weights=0;
-                    for(int u=Math.Max(x-5,0);u<=Math.Min(w,x+5);u++)
-                    {
-                        float sample=bed[y*stride+u];
-                        if(sample<=0)continue;
-                        float weight=6-Math.Abs(x-u);
-                        sum+=sample*weight;
-                        weights+=weight;
-                    }
-                    z+=(sum/weights-z)*Math.Min(1,z/5);
-                    float rock=.80f*relief.RoundedDepth(x,y)+.35f*relief.Depth(x,y);
-                    z+=Math.Clamp(rock,-1.7f,3.2f)*Math.Min(1,z/6);
-                    // Maintain strictly positive depth advance towards the
-                    // player even on steep walls. A floor vertex stays zero.
-                    if(y<h)z=Math.Min(z,below[x]+.985f);
-                }
-                row[x]=z;
+                float sample=bed[y*stride+u];
+                if(sample<=0)continue;
+                float weight=6-Math.Abs(x-u);
+                sum+=sample*weight;
+                weights+=weight;
             }
-            if(y<h)
-            for(int x=0;x<w;x++)
+            float foundation=baseZ+(sum/weights-baseZ)*Math.Min(1,baseZ/5);
+            float rock=.80f*relief.RoundedDepth(x,y)+.35f*relief.Depth(x,y);
+            int samples=0,tone=0;
+            for(int v=Math.Max(0,y-1);v<=Math.Min(y,h-1);v++)
+            for(int u=Math.Max(0,x-1);u<=Math.Min(x,w-1);u++)
             {
-                int i=y*w+x;
+                int i=v*w+u;
                 if(paint[i]!=MineLobbyArt.Rock)continue;
-                var grade=new BankCell(row[x],row[x+1],below[x+1],below[x]);
-                gradedCourses[i]=grade;
-                face[i]=16;
-                elevation[i]=(short)MathF.Floor(grade.Center);
+                tone+=frame.Rgb[3*i]+2*frame.Rgb[3*i+1]+frame.Rgb[3*i+2];
+                samples++;
             }
-            (below,row)=(row,below);
+            // Keep the fine lit facets inside the broader rounded form.
+            float luma=tone/(1020f*Math.Max(1,samples));
+            float lift=luma>.87f?0:Math.Min(1,luma*1.8f);
+            z[j]=foundation+Math.Clamp(rock+lift,-1.7f,3.2f)*Math.Clamp(Math.Min(baseZ,44-baseZ)/4,0,1);
+        }
+        // Bound both directions after composing the two relief scales.
+        for(int j=stride;j<z.Length;j++)z[j]=Math.Min(z[j],z[j-stride]+.98f);
+        for(int j=z.Length-stride-1;j>=0;j--)z[j]=Math.Min(z[j],z[j+stride]+.98f);
+        for(int y=0;y<h;y++)
+        for(int x=0;x<w;x++)
+        {
+            int i=y*w+x;
+            if(paint[i]!=MineLobbyArt.Rock)continue;
+            int j=y*stride+x;
+            var grade=new BankCell(z[j],z[j+1],z[j+stride+1],z[j+stride]);
+            gradedCourses[i]=grade;
+            face[i]=16;
+            elevation[i]=(short)MathF.Floor(grade.Center);
         }
     }
 }
