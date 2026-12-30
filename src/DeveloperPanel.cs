@@ -346,6 +346,13 @@ internal sealed class DeveloperPanel
         if(Section(PanelSection.Lighting,"Lighting","Indirect "+s.IndirectLabel))
         {
             rows.Add(new("Hand Lantern",HandLantern.Give,HandLantern.Status));
+            if(gpu!=null)
+            {
+                rows.Add(new("Auto brightness",Value:s.LevelingPercent==0?"Off":s.LevelingPercent+"%",Fraction:s.LevelingPercent/100f,
+                    Slide:f=>Set(RenderSettings.Current with {LevelingPercent=5*(int)MathF.Round(20*f)})));
+                rows.Add(new("Gain limit",Value:s.LevelLimit==0?"Off":$"{s.LevelLimit*.1f:0.0} EV",Fraction:s.LevelLimit/20f,
+                    Slide:f=>Set(RenderSettings.Current with {LevelLimit=(int)MathF.Round(20*f)})));
+            }
             rows.Add(new("Occlusion",Value:s.Occlusion+"%",Fraction:s.Occlusion/(float)RenderSettings.MaxOcclusion,
                 Slide:f=>Set(RenderSettings.Current.AdjustOcclusion((int)(f*RenderSettings.MaxOcclusion)))));
             rows.Add(new("Indirect",Value:s.IndirectLabel,Fraction:s.IndirectPercent/(float)RenderSettings.MaxIndirect,

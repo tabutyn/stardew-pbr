@@ -19,6 +19,10 @@ internal static class DungeonChecks
             InteriorLight.CavePin(room,"Mine","Mines_31_4_2_4",false,false)==null &&
             InteriorLight.CavePin(room,room,"Mines_31_4_2_4",false,true)==null,
             "one light per mine socket, omitting duplicate glow stamps, players and other floors");
+        check(InteriorLight.CavePin(room,room,"Mine_31_Elevator",false,false)==InteriorLightKind.Elevator &&
+              InteriorLight.CavePin(room,room,"Mine_5_Elevator",false,false)==null &&
+              InteriorLight.CavePin(room,room,"Mine_31_Elevator",false,true)==null,
+              "the active elevator supplies one independent light on its own floor only");
         var fixture=new Emitter(Vector3.One,Vector3.One,149);
         check(InteriorLight.Modulate(fixture,Vector3.Zero,1,1,true)?.Reach==149 &&
             InteriorLight.Modulate(fixture,Vector3.Zero,1,1)?.Reach==114,

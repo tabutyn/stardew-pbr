@@ -26,6 +26,7 @@ internal sealed partial class OrbitMenu : IClickableMenu,IDisposable
     internal bool Closed {get;private set;}
     Texture2D screen;
     readonly PreviewFade comparison=new();
+    readonly ViewBrightness brightness;
     readonly IMonitor log;
     readonly WorldNotes notes;
     readonly WorldNoteEditor noteEditor;
@@ -79,6 +80,7 @@ internal sealed partial class OrbitMenu : IClickableMenu,IDisposable
         this.reviewNote=reviewNote;
         this.reviewNotePosition=reviewNotePosition;
         this.reviewApprove=reviewApprove;
+        brightness=new(log);
         noteEditor=new(notes,log);
         ReloadNotes();
         this.saveElevation=saveElevation;
@@ -519,7 +521,8 @@ internal sealed partial class OrbitMenu : IClickableMenu,IDisposable
         if(visible==null || screen.IsDisposed)return;
         using(new ReviewOverlay(b))
         {
-            comparison.Draw(b,screen,new Vector2(inset.X,inset.Y)*Scale,Scale);
+            var presented=current.Channel==DisplayMode.Lit?brightness.Apply(screen):screen;
+            comparison.Draw(b,presented,new Vector2(inset.X,inset.Y)*Scale,Scale);
             DrawNotes(b);
             if(!Editing && !DeveloperPanel.HoldsPointer && !OriginalPreview && HandLantern.CursorGain<1)
             {
@@ -539,6 +542,7 @@ internal sealed partial class OrbitMenu : IClickableMenu,IDisposable
         elevationTexture?.Dispose();
         elevationGray?.Dispose();
         farmerTexture?.Dispose();
+        brightness.Dispose();
         comparison.Dispose();
         screen.Dispose(); // first is borrowed from LiveLighting
     }

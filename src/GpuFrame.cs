@@ -11,7 +11,8 @@ internal readonly record struct Receiver(Vector4 Position,Vector4 Normal,Vector4
     // SkyReflection.w is the height above local terrain for static
     // geometry. Dynamic poses use their support in Glow.w instead.
     internal const int Texels=6;
-    // Static receivers use Glow.w for underwater ink. Moving receivers
+    // Static receivers use positive Glow.w for underwater ink and negative
+    // for dry mine albedo (to reserve highlight headroom). Moving receivers
     // use it for the elevation of their support instead. All 24-bit
     // integers round-trip exactly and cost no additional texture reads.
     internal static float BedInk(Vector3 rgb)=>
@@ -23,6 +24,7 @@ internal readonly record struct Receiver(Vector4 Position,Vector4 Normal,Vector4
 }
 internal readonly record struct Emitter(Vector3 Point,Vector3 Color,float Reach,int Exclude=int.MinValue,int Sign=-1,bool ReplacedLive=false)
 {
+    internal bool FittedBulb {get;init;}
     internal bool Reaches(View v,Reconstruction scale,int margin=0)
     {
         var xy=ArtCamera.Project(Point);
@@ -200,7 +202,7 @@ internal sealed class GpuFrame
 internal sealed partial class Lighting
 {
     readonly GpuFrame deferred=new();
-    (int X,int Y,int W,int H,bool Fishing,Vector3 Haze,int Rows,bool Normals) previousGrid;
+    (int X,int Y,int W,int H,bool Fishing,Vector3 Haze,int Rows,bool Normals,bool Underground) previousGrid;
     Cutout[]? lastActors;
     LightWindow? snapshot;
     internal GpuFrame Snapshot(int x,int y,Sky sky,float time,Options options,DisplayMode mode=DisplayMode.Lit)
@@ -231,7 +233,7 @@ internal sealed partial class Lighting
         if(fruit is { } f)deferred.Fixtures.Add(new(f.Position,f.Color,-FruitLight.Radius));
         if(options.Torches)window.Sources?.Emitters(deferred,window.PortalPower,region);
         var water=System.Runtime.InteropServices.CollectionsMarshal.AsSpan(window.Water);
-        var grid=(region.X,region.Y,region.Width,region.Height,window.Fishing,haze,deferred.Rows,options.Normals);
+        var grid=(region.X,region.Y,region.Width,region.Height,window.Fishing,haze,deferred.Rows,options.Normals,sky.Underground);
         bool fresh=rgb || grid!=previousGrid;
         deferred.Edit(fresh);
         var fall=map.Frame.World.Fall;
@@ -304,10 +306,16 @@ internal sealed partial class Lighting
                         }
                     }
                 }
+                float materialInk=Receiver.BedInk(bed);
+                if(sky.Underground && !rgb && !wet && materialInk==0)
+                {
+                    var pixels=map.Frame.Rgb;
+                    materialInk=-(pixels[3*i]+256*pixels[3*i+1]+65536*pixels[3*i+2]);
+                }
                 deferred.Store(slot,new(new(x+.5f,y+.5f+z,z,cliff?2:wet?1.5f:1),
                     new(shading,m.Metal*options.Metal),
                     new(receiverFace,m.Rough+options.Roughness),
-                    new(tint,sign?id:reflection),new(glow,Receiver.BedInk(bed)),new(reflectedSun,map.AirHeight(id,z))));
+                    new(tint,sign?id:reflection),new(glow,materialInk),new(reflectedSun,map.AirHeight(id,z))));
             }
             if(wet)sample++;
             if(owner>=0)continue;

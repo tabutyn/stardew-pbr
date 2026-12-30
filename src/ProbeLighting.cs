@@ -32,7 +32,7 @@ internal sealed unsafe partial class ShadowDevice
     readonly record struct Job(long Since,long Due,int Pass);
     readonly Dictionary<(int X,int Y),Job> dirtyProbes=new();
     readonly Dictionary<LampKey,Emitter> lastSources=new(),currentSources=new();
-    bool lastShadows;
+    bool lastShadows,lastUnderground;
     void InitializeProbes(string output)
     {
         probeProgram=Link(GpuShader.Vertex,output+GpuShader.Probe);
@@ -238,7 +238,7 @@ internal sealed unsafe partial class ShadowDevice
         bool ceiling=(scene.Frame.Indoors || data.Sky.Underground) &&
             (!data.Sky.WindowStudy || data.Settings.StudyCeiling);
         bool reset=roomReturn!=ceiling || chartScene==null || !chartScene.TryGetTarget(out var previous) || previous!=scene ||
-            data.Shadows!=lastShadows ||
+            data.Shadows!=lastShadows || data.Sky.Underground!=lastUnderground ||
             chartModels==null || !chartModels.TryGetTarget(out var models) || !ReferenceEquals(models,data.Landscape);
         if(reset)
         {
@@ -249,6 +249,7 @@ internal sealed unsafe partial class ShadowDevice
         }
         EnvironmentChanges(data,reset);
         lastShadows=data.Shadows;
+        lastUnderground=data.Sky.Underground;
         currentSources.Clear();
         foreach(var e in data.Fixtures)
         {
@@ -288,6 +289,7 @@ internal sealed unsafe partial class ShadowDevice
         PrepareIntervals(data);
         use(probeProgram);
         if(!gl.Legacy)((delegate* unmanaged<uint,void>)gl.Get("DisableVertexAttribArray"))(0);
+        number(P("underground"),data.Sky.Underground?1:0);
         BindEnvironment(data);
         BindWindows(data,probePanes);
         four(P("tileGrid"),tiles.Left,tiles.Top,tiles.Width,tiles.Height);

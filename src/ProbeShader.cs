@@ -87,8 +87,8 @@ vec3 shadeSender(vec3 point,vec3 n,vec3 geometric,vec4 pigment,float metal,float
             if(test.z>SAMPLE(fixtures,test.xy).r)continue;
         }
         float nl=max(0.,dot(geometric,ray)*inversesqrt(d2));
-        vec3 intensity=color.rgb*1.45*fall*fall/(1.+d2/2050.);
-        distant+=intensity*(.10+.94*nl)*smoothstep(28.,48.,sqrt(d2));
+        vec3 intensity=color.rgb*fixtureEnergy(fall,d2);
+        distant+=intensity*(floorFill()+.94*nl)*smoothstep(28.,48.,sqrt(d2));
         float facing=max(0.,dot(n,ray)*inversesqrt(d2));
         incident+=intensity*facing;
         incidentAxis+=ray*inversesqrt(d2)*(energy(intensity)*facing);

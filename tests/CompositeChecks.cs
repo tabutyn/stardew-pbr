@@ -87,6 +87,41 @@ internal static unsafe class CompositeChecks
             using var gpu=new ShadowDevice(new ShadowContext(share:true));
             gpu.InitializeComposite();
             Console.WriteLine($"Shared compositor on {gpu.Renderer}");
+            // One neutral patch stays fixed while the rest of the screen
+            // changes. The whole frame must meter together, including edges.
+            {
+                var image=new uint[w*h];
+                var settings=new RenderSettings {LevelingPercent=100,LevelLimit=7};
+                void Paint(uint rgb)
+                {
+                    Array.Fill(image,rgb);
+                    image[0]=image[^1]=0xab505050;
+                    image[w*h/2]=0xab282828;
+                    ((delegate* unmanaged<uint,uint,void>)host.Get("BindTexture"))(3553,dest.Color);
+                    ((delegate* unmanaged<uint,uint,int,void>)host.Get("TexParameteri"))(3553,0x2801,0x2600);
+                    fixed(uint* p=image)((delegate* unmanaged<uint,int,int,int,int,int,uint,uint,void*,void>)host.Get("TexSubImage2D"))
+                        (3553,0,0,0,w,h,0x1908,0x1401,p);
+                }
+                double time=0;
+                uint[] Meter(int frames)
+                {
+                    for(int j=0;j<frames;j++)gpu.LevelView(dest.Color,dest.Emit,w,h,settings,time+=.1);
+                    return Read(dest.Emit);
+                }
+                Paint(0xff090909);
+                var start=Meter(1);
+                var lifted=Meter(30);
+                check((start[0]&255)>80 && (start[0]&255)<(lifted[0]&255) && (lifted[0]&255) is >=106 and <=110 &&
+                    lifted[0]==lifted[^1] && (lifted[0]>>24)==0xab && (lifted[w*h/2]&255)<80 &&
+                    Read(dest.Color).SequenceEqual(image),"bounded view gain eases up uniformly while preserving alpha, contrast and original RGB");
+                Paint(0xffdedede);
+                var changing=Meter(1);
+                var dimmed=Meter(30);
+                check((changing[0]&255)>80 && (dimmed[0]&255) is >=48 and <=51 &&
+                    (dimmed[1]&255)>(lifted[1]&255),"bright surroundings ease exposure down while bright rooms stay brighter than dark rooms");
+                settings=settings with {LevelLimit=0};
+                check(Meter(1).SequenceEqual(image),"zero gain limit is an exact bypass");
+            }
             var menu=new MenuRelief(w*4,h*4);
             menu.Cells[0]=new(Vector3.UnitZ,new Material(.75f,.36f),1,false);
             var ui=new GpuFrame();

@@ -26,6 +26,7 @@
     <Compile Include="../src/RadianceCascades.cs" />
     <Compile Include="../src/RoomTransport.cs" />
     <Compile Include="../src/GpuComposite.cs" />
+    <Compile Include="../src/ExposureMeter.cs" />
     <Compile Include="../src/GpuShader.cs" />
     <Compile Include="../src/AirScattering.cs" />
     <Compile Include="../src/ShadowDevice.cs" />
