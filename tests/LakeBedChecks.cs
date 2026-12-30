@@ -1,0 +1,110 @@
+using System.Numerics;
+
+namespace StardewPBR;
+
+static class LakeBedChecks
+{
+    internal static void Run(Action<bool,string> check)
+    {
+        const int w=144,h=128,n=w*h;
+        Scene Pool(int level=-8,int east=8,bool deck=false,bool sea=false,int left=1,int ox=0,
+            bool sewer=false,bool molten=false)
+        {
+            var tiles=new TileInfo[n/256];
+            var coast=new ShoreTile?[tiles.Length];
+            var water=new ShoreTile(level,Enumerable.Repeat((float)level,324).ToArray());
+            var owners=new int[n];
+            var rgb=new byte[3*n];
+            for(int i=0;i<n;i++)
+            {
+                int x=i%w/16,y=i/w/16,k=y*(w/16)+x;
+                bool wet=x>=left && x<east && y>=1 && y<7 && (x!=east-1 || y>=3);
+                bool board=deck && x==4 && wet;
+                tiles[k]=new(wet,board,board?1:null,WaterZ:wet?level:null,
+                    SewerChannel:sewer && wet,Molten:molten && wet);
+                if(wet && !board)coast[k]=water;
+                owners[i]=board?2:wet?1:0;
+                rgb[3*i]=wet?(byte)45:(byte)72;rgb[3*i+1]=145;rgb[3*i+2]=wet?(byte)189:(byte)51;
+            }
+            uint[] Swatch(uint ink)=>Enumerable.Repeat(ink,256).ToArray();
+            var world=new WorldGeometry{Coast=coast,BeachTide=sea,
+                BottomArt=new(Swatch(0xff5f8abe),Swatch(0xff394f71),Swatch(0xff000000),sea)};
+            return new Scene(new Frame(w,h,rgb,owners,new[]{new Sprite(Kind.Ground,0,0,w,h),
+                new Sprite(Kind.Water,0,0,w,h),new Sprite(Kind.Wood,0,0,w,h)},Array.Empty<Vector2>(),
+                Tiles:tiles,Area:new(ox,0,w,h)){World=world,Reconstruction=Reconstruction.Game});
+        }
+        check(Enumerable.Range(0,5).Select(i=>LakeBed.Drop(8*i,false)).SequenceEqual(new float[]{0,3,8,13,16}) &&
+            Enumerable.Range(0,5).Select(i=>LakeBed.Drop(8*i,true)).SequenceEqual(new float[]{0,4,11,17,20}) &&
+            Enumerable.Range(1,159).All(i=>LakeBed.Drop(i*.25f,false)>=LakeBed.Drop((i-1)*.25f,false)),
+            "submerged half-tile grades reach the flat inland and sea floors two tiles from shore");
+        var scene=Pool();
+        var bed=scene.Water!.Bed;
+        float Z(int x,int y)=>bed.Height(y*w+x);
+        check(float.IsNaN(Z(13,30)) && float.IsNaN(Z(121,32)) && Z(64,64)==-24 &&
+            Z(17,64)>Z(24,64) && Z(24,64)>Z(32,64) && Z(32,64)>Z(40,64) && Z(42,64)>Z(52,64),
+            "pond soil follows the water footprint and levels out below a flat water plane");
+        check(Z(104,56)<Z(111,56) && Z(104,56)<Z(104,48) && Z(104,56)>Z(88,72),
+            "the floor grades radially around a projecting corner");
+        var narrow=Pool(east:3);
+        check(narrow.Water!.Bed.Height(64*w+31) is >-17 and <-14 &&
+            narrow.Water.Bed.Height(64*w+32) is >-17 and <-14,"opposing banks meet before a narrow channel reaches lake depth");
+        var bridge=Pool(deck:true);
+        check(bridge.Terrain!.Plank(64*w+72) && bridge.Water!.Bed.Height(64*w+72)==Z(72,64) &&
+            !bridge.Water.Receiver(64*w+72),"the deck hides the pond without turning the water under it into an island");
+        var salt=Pool(-2,sea:true);
+        check(salt.Water!.Bed.Height(64*w+64)==-22 && Pool(-1,sea:true).Water!.Bed.Height(64*w+64)==-21 &&
+            Pool(-6).Water!.Bed.Height(64*w+64)==-22,"tidal, sandy review and river planes each retain their own datum");
+        check(Pool(sewer:true).Water?.Bed.Patches.Count is null or 0 &&
+            Pool(molten:true).Water?.Bed.Patches.Count is null or 0,"sewer and molten surfaces do not inherit pond sediment");
+        var cropped=Pool(east:7,left:0,ox:16).Water!.Bed;
+        check(Enumerable.Range(38,69).All(x=>Math.Abs(Z(x+16,63)-cropped.Height(63*w+x))<.001f),
+            "world-space grades and gravel stay fixed across overlapping camera captures");
+        var shared=new Dictionary<Vector2,float>();
+        bool joined=true;
+        foreach(var q in bed.Patches)
+        foreach(var p in new[]{q.A,q.B,q.C,q.D})
+        {
+            var key=new Vector2(p.X,p.Y);
+            if(shared.TryGetValue(key,out float z))joined&=Math.Abs(p.Z-z)<.0001f;
+            shared[key]=p.Z;
+        }
+        check(joined && shared.Count>300 && bed.Patches.Count<n/4,
+            "the reusable basin joins adjacent tiles at identical vertices with a sparse interior");
+        var shadows=scene.World.Landscape.Value.SelectMany(m=>m.Model.Vertices.Select(v=>v+m.Offset)).ToHashSet();
+        check(bed.Patches.All(p=>shadows.Contains(p.A) && shadows.Contains(p.C)) &&
+            !shadows.Contains(new(64,56,-8)),"light geometry includes the bed triangles without a solid lid at water level");
+        var overlay=TerrainOverlay.Build(scene);
+        check(Math.Abs(overlay.Range.Min+24*Reconstruction.Game.ZScale)<.01f &&
+            overlay.Gray[64*w+64]<overlay.Gray[64*w+17] && overlay.Gray[64*w+17]<overlay.Gray[64*w+2],
+            "the normalized height map shows depth from shore to bottom");
+        var lens=new OrbitLens(w,h,new(w/2,h/2,0),new(w/2,h/2));
+        (Survey camera,uint[] rgb) Shot(WaterView mode,DisplayMode channel=DisplayMode.Lit,int yaw=0)
+        {
+            var pixels=new uint[n];
+            var camera=new Survey(w,h,new(yaw,yaw==0?30:55),channel==DisplayMode.SurfaceNormals,pixels,
+                lens:lens,mesh:Survey.Prepare(scene),paint:channel!=DisplayMode.Mesh,
+                calibration:Reconstruction.Game,channel:channel){WaterMode=mode};
+            camera.Draw(scene);
+            return (camera,pixels);
+        }
+        var (normal,wet)=Shot(WaterView.Normal);
+        var (clear,thin)=Shot(WaterView.Transparent);
+        var (dry,soil)=Shot(WaterView.Hidden);
+        int at=80*w+64;
+        check(Math.Abs(dry.SurfaceAt(64,80)!.Value.Z+24)<.001f &&
+            Math.Abs(normal.SurfaceAt(64,80)!.Value.Z+8)<.001f && normal.Depth.SequenceEqual(clear.Depth) &&
+            wet[at]!=thin[at] && thin[at]!=soil[at] && wet[4]==soil[4] && (soil[at]&255)<240,
+            "transparent orbit preserves the receiver and hidden orbit picks shaded sediment without altering dry ground");
+        check(Shot(WaterView.Normal,DisplayMode.Original).rgb.SequenceEqual(Shot(WaterView.Hidden,DisplayMode.Original).rgb),
+            "the original comparison ignores underwater inspection modes");
+        foreach(var mode in new[]{DisplayMode.Mesh,DisplayMode.SurfaceNormals,DisplayMode.Lit})
+        {
+            var a=Shot(WaterView.Normal,mode,44);
+            var b=Shot(WaterView.Hidden,mode,44);
+            check(a.rgb.Zip(b.rgb).Count(p=>p.First!=p.Second)>700 &&
+                a.camera.Depth.Zip(b.camera.Depth).Count(p=>p.First-p.Second>1)>700 &&
+                a.camera.Depth.Zip(b.camera.Depth).All(p=>float.IsFinite(p.First)==float.IsFinite(p.Second)),
+                $"rotated {mode} exposes the same sloped floor with no cracks or new shoreline silhouette");
+        }
+    }
+}

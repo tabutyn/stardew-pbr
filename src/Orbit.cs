@@ -28,7 +28,7 @@ internal readonly record struct OrbitDrag(Orbit Start,int X,int Y)
 // Immutable map patches shared by the art camera, free camera and lights.
 internal sealed class WorldMesh
 {
-    internal readonly record struct Patch(Vector3 A,Vector3 B,Vector3 C,Vector3 D,Vector3 N,bool UnderDeck,bool Unpainted=false,bool RockSide=false,bool PaintHiddenGround=false);
+    internal readonly record struct Patch(Vector3 A,Vector3 B,Vector3 C,Vector3 D,Vector3 N,bool UnderDeck,bool Unpainted=false,bool RockSide=false,bool PaintHiddenGround=false,bool Liquid=false);
     internal readonly List<Patch> Ground=new();
     internal int AssetStart,AssetEnd;
     internal readonly Dictionary<Vector3,Vector3> CoastNormals=new();
@@ -60,6 +60,7 @@ internal sealed class WorldMesh
 // normals and owner IDs are free to reuse once a frame has completed.
 internal sealed class OrbitBuffers
 {
+    internal BedBuffer? Bottom;
     internal GpuFrame? Receivers;
     internal readonly ReflectionImage Reflections=new();
     internal readonly Vector3[] Normals;
@@ -76,8 +77,8 @@ internal sealed class OrbitBuffers
 internal sealed partial class Survey
 {
     readonly int w,h,rw,rh;
-    readonly float[] depth;
-    readonly uint[] pixels;
+    float[] depth;
+    uint[] pixels;
     readonly float sin,cos,up,forward,scale,vertical;
     readonly bool normals,paint,artAngle,elevationMap;
     readonly Reconstruction calibration;
@@ -242,6 +243,7 @@ internal sealed partial class Survey
             strip.endRow=rh*(i+1)/bands;
             strip.Raster(actors,signs);
         });
+        ThroughWater();
         if(fragmentNormal==null || light==null)
         {
             DrawGlazing();
@@ -256,7 +258,7 @@ internal sealed partial class Survey
         bool Below(int id,Vector3 p,Vector3 face,out (Vector3 Color,Vector3 Transmission) sample)
         {
             sample=default;
-            if(id!=-1 || fish==null)return false;
+            if(WaterMode==WaterView.Hidden || id!=-1 || fish==null)return false;
             // Project through the undisturbed surface, then bend the
             // transmitted ray by the local slope, never by whole rows.
             var rest=WaterHit(p);
@@ -299,7 +301,7 @@ internal sealed partial class Survey
                         rgb*=below.Transmission;
                         glow+=below.Color;
                     }
-                    if(Rings.Active && id==-1 && Abs(face.Z-1)>.0001f)
+                    if(WaterMode!=WaterView.Hidden && Rings.Active && id==-1 && Abs(face.Z-1)>.0001f)
                     {
                         float rise=point.Z-WaterHit(point).Z;
                         rgb*=Reflections.WakeGain(rise);glow+=Reflections.Glint(3*Max(0,rise)/CursorRipples.Amplitude);
@@ -314,7 +316,7 @@ internal sealed partial class Survey
                         new(calibration.Normal(face),rough),new(rgb,sign?id:-1),new(glow,0),default);
                 }
             });
-            if(scene.Frame.World.ReviewBasin!=null && scene.Water!=null)ReflectChannel(actors,light);
+            if(WaterMode!=WaterView.Hidden && scene.Frame.World.ReviewBasin!=null && scene.Water!=null)ReflectChannel(actors,light);
             return;
         }
         Parallel.For(0,rh,lightWorkers,y=>
@@ -331,7 +333,7 @@ internal sealed partial class Survey
                 var lit=rgb*factor+glint;
                 if(Below(fragmentOwner[i],point,fragmentNormal[i],out var below))
                     lit=lit*below.Transmission+below.Color;
-                if(Rings.Active && channel==DisplayMode.Lit && fragmentOwner[i]==-1 && Abs(fragmentNormal[i].Z-1)>.0001f)
+                if(WaterMode!=WaterView.Hidden && Rings.Active && channel==DisplayMode.Lit && fragmentOwner[i]==-1 && Abs(fragmentNormal[i].Z-1)>.0001f)
                 {
                     // The triangles already supply the lamp normal. Use
                     // their actual height for a narrow crest highlight.
@@ -341,7 +343,7 @@ internal sealed partial class Survey
                 pixels[i]=Pack(Vector3.Min(new Vector3(255),lit));
             }
         });
-        if(scene.Frame.World.ReviewBasin!=null && scene.Water!=null)ReflectChannel(actors,light);
+        if(WaterMode!=WaterView.Hidden && scene.Frame.World.ReviewBasin!=null && scene.Water!=null)ReflectChannel(actors,light);
         DrawGlazing();
     }
 
@@ -418,14 +420,15 @@ internal sealed partial class Survey
                     var point=Unproject(x,rh-1-y,depth[i]);
                     int source=(int)Floor(point.X)+(int)Floor(point.Y-level)*w;
                     var ray=image.At(j);
-                    var reflected=ray.Color*new Vector3(.76f,.90f,1);
-                    var transmission=water.Tint(source)*(1-ray.Mix);
+                    float strength=WaterMode==WaterView.Transparent?.15f:1;
+                    var reflected=ray.Color*new Vector3(.76f,.90f,1)*strength;
+                    var transmission=Vector3.Lerp(Vector3.One,water.Tint(source),strength)*(1-ray.Mix*strength);
                     if(Deferred!=null)
                     {
                         ref var input=ref Deferred.Data[i];
                         input=input with {
                             Tint=input.Tint*new Vector4(transmission,1),
-                            Glow=input.Glow*(1-ray.Mix)+new Vector4(reflected,0)
+                            Glow=input.Glow*(1-ray.Mix*strength)+new Vector4(reflected,0)
                         };
                         continue;
                     }
@@ -877,7 +880,8 @@ internal sealed partial class Survey
                         foreach(var p in land.CoastAt(x,y)!.Panels)
                         {
                             Vector3 n=p.Normal;
-                            Quad(p.A+offset,p.B+offset,p.C+offset,p.D+offset,n);
+                            Quad(p.A+offset,p.B+offset,p.C+offset,p.D+offset,n,
+                                liquid:n.Z>.99999f && p.A.Z==land.CoastAt(x,y)!.Level);
                             if(!collecting || n.Z>=.9999f)continue;
                             // Accumulate in map coordinates so the clay
                             // highlight crosses a boundary between frames.
@@ -1060,7 +1064,7 @@ internal sealed partial class Survey
                         }
                     }
                     if(collecting)runs[key]=mesh!.Ground.Count;
-                    Quad(new(first,row,z),new(x,row,z),new(x,row+1,z),new(first,row+1,z),Vector3.UnitZ);
+                    Quad(new(first,row,z),new(x,row,z),new(x,row+1,z),new(first,row+1,z),Vector3.UnitZ,liquid:water);
                 }
             }
             foreach(var (left,right,start,rise) in scene.Frame.World.ShelfApproaches)
@@ -1103,8 +1107,6 @@ internal sealed partial class Survey
             if(scene.Frame.Profiles?.IslandSoutheastArch is { } arch)
                 DrawStreamArchRoof(land,area,IslandSoutheastCliffs.StampLeft,
                     IslandSoutheastCliffs.StampLeft+StreamArch.Width,x=>land.IslandSoutheastRoof(x,arch));
-            foreach(var bed in land.Seabed())
-                Quad(bed.A,bed.B,bed.C,bed.D,Vector3.UnitZ,unpainted:true);
             foreach(var side in land.TidalSides)
                 Quad(side.A,side.B,side.C,side.D,side.Normal,unpainted:true,rockSide:side.Rock);
             foreach(var seam in land.ShoreSeams)
@@ -1205,7 +1207,8 @@ internal sealed partial class Survey
         {
             if(Max(Max(p.A.X,p.B.X),Max(p.C.X,p.D.X))<=area.X ||
                 Min(Min(p.A.X,p.B.X),Min(p.C.X,p.D.X))>=area.X+w)continue;
-            Quad(p.A-offset,p.B-offset,p.C-offset,p.D-offset,p.Normal);
+            Quad(p.A-offset,p.B-offset,p.C-offset,p.D-offset,p.Normal,
+                liquid:p.Normal.Z>.99999f && p.A.Z==ReviewRiver.WaterLevel);
         }
         Margin(0,Math.Min(w,ReviewRiver.Basin.Start-area.X));
         Margin(Math.Max(0,basin.End-area.X),w);
@@ -1688,12 +1691,12 @@ internal sealed partial class Survey
         }
     }
 
-    void Quad(Vector3 a,Vector3 b,Vector3 c,Vector3 d,Vector3 normal,bool underDeck=false,bool unpainted=false,bool rockSide=false,bool paintHiddenGround=false)
+    void Quad(Vector3 a,Vector3 b,Vector3 c,Vector3 d,Vector3 normal,bool underDeck=false,bool unpainted=false,bool rockSide=false,bool paintHiddenGround=false,bool liquid=false)
     {
         if(bake!=null){bake.Quad(a,b,c,d);return;}
         if(collecting)
         {
-            mesh!.Ground.Add(new(a,b,c,d,normal,underDeck,unpainted,rockSide,paintHiddenGround));
+            mesh!.Ground.Add(new(a,b,c,d,normal,underDeck,unpainted,rockSide,paintHiddenGround,liquid || underDeck));
             return;
         }
         if(unpainted && artAngle)return;
@@ -1954,6 +1957,11 @@ internal sealed partial class Survey
                 float z=a.Z+u*b.Z+v*c.Z;
                 int i=y*rw+x;
                 if(z<=depth[i])continue;
+                if(drawingBed!=null)
+                {
+                    BottomFragment(x,y,i,z,normal);
+                    continue;
+                }
                 if(editedTerrain?.HasElevationEdits==true)
                 {
                     var point=Unproject(x,y,z);

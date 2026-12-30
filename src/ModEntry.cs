@@ -215,7 +215,8 @@ public sealed class ModEntry : Mod
 
 internal sealed class PreviewMenu : IClickableMenu, IDisposable
 {
-    readonly record struct Request(int X,int Y,Layer Layer,Options Options,Orbit View);
+    WaterView waterMode;
+    readonly record struct Request(int X,int Y,Layer Layer,Options Options,Orbit View,WaterView Water);
     readonly int w,h;
     Sky sky;
     float seconds;
@@ -343,6 +344,7 @@ internal sealed class PreviewMenu : IClickableMenu, IDisposable
         {
             press=null;rotating=false;
         }
+        if(key==Keys.U && orbit.Active)waterMode=OrbitMenu.NextWater(waterMode);
         if(key is Keys.Q or Keys.C)
         {
             var channel=InspectorLayers.Channel(layer);
@@ -450,7 +452,7 @@ internal sealed class PreviewMenu : IClickableMenu, IDisposable
             focus=renderer.Result.Scene.Pick(lamp.X,lamp.Y).Point;
             resolveFocus=false;
         }
-        var next=new Request(lamp.X,lamp.Y,layer,options,orbit);
+        var next=new Request(lamp.X,lamp.Y,layer,options,orbit,waterMode);
         var scene=renderer.Result.Scene;
         float now=(float)time.TotalGameTime.TotalSeconds;
         bool swimming=layer is (Layer.Lit or Layer.SurfaceNormals or Layer.Normals or Layer.Metalness or Layer.Roughness) &&
@@ -462,7 +464,7 @@ internal sealed class PreviewMenu : IClickableMenu, IDisposable
         live?.UpdateFish(scene,seconds);
         if(!swimming && layer is (Layer.Geometry or Layer.SurfaceNormals or Layer.Original or Layer.Compare) &&
             displayed is Request old &&
-            old.Layer==layer && old.View==orbit && (!orbit.Active || old.Options==options))
+            old.Layer==layer && old.View==orbit && old.Water==waterMode && (!orbit.Active || old.Options==options))
         {
             // The inspection texture is independent of the pointer.
             displayed=submitted=next;
@@ -474,7 +476,7 @@ internal sealed class PreviewMenu : IClickableMenu, IDisposable
         {
             var map=engine.Scene;
             var camera=new Survey(w,h,orbit,layer==Layer.SurfaceNormals,buffer,spareDepth,mesh:Survey.Prepare(map),
-                calibration:map.Frame.Reconstruction,channel:InspectorLayers.Channel(layer));
+                calibration:map.Frame.Reconstruction,channel:InspectorLayers.Channel(layer)){WaterMode=next.Water};
             spareDepth=null;
             renderCamera=camera;
             render=Task.Run(()=>

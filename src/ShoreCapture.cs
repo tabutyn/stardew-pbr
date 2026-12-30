@@ -48,6 +48,44 @@ internal sealed partial class Capture
                 (Pond(floor.Tiles[x,y]) || Pond(Upper(x,y))));
         }
 
+        if(tileData.Any(t=>t.Water && !t.Molten && !t.SewerChannel))
+        {
+            // Snapshot the same seasonal sand/soil and stationary water
+            // grains that back the bank. The worker never opens an asset.
+            var margin=world.DryMargin=new();
+            for(int ty=-2;ty<rows+2;ty++)
+            for(int tx=-2;tx<columns+2;tx++)
+                if(((uint)tx>=columns || (uint)ty>=rows) && DryAt(ox+tx,oy+ty))margin.Add((tx,ty));
+            TileSheet? outdoor=null,sand=null;
+            foreach(var sheet in location.Map.TileSheets)
+            {
+                string family=ShoreCatalog.Family(sheet.ImageSource).ToLowerInvariant();
+                if(family=="outdoorstilesheet" && sheet.SheetWidth==25)outdoor??=sheet;
+                if(family=="beach" || family=="island_tilesheet_1")sand??=sheet;
+            }
+            bool coastSand=world.BeachTide || location.Name is "Beach" or "BeachNightMarket" ||
+                shoreReview && tileData.Any(t=>t.Water && t.WaterZ==-1) && sand!=null;
+            var source=coastSand?sand??outdoor:outdoor;
+            if(source!=null)
+            {
+                bool island=source==sand && ShoreCatalog.Family(source.ImageSource).Equals("island_tilesheet_1",StringComparison.OrdinalIgnoreCase);
+                var atlas=read(Game1.content.Load<Texture2D>(source.ImageSource));
+                uint[] TileInk(Atlas tex,int id)
+                {
+                    var ink=new uint[256];
+                    if((tex.Shore??tex.Art) is not { } pixels || tex.Width<16)return ink;
+                    int cols=tex.Width/16,u=id%cols*16,v=id/cols*16;
+                    if(v+16<=tex.Height)
+                        for(int i=0;i<256;i++)ink[i]=pixels[(v+i/16)*tex.Width+u+i%16].PackedValue;
+                    return ink;
+                }
+                var rocks=outdoor==null?new uint[256]:
+                    TileInk(read(Game1.content.Load<Texture2D>(outdoor.ImageSource)),ReviewRiver.NorthFace);
+                world.BottomArt=new(TileInk(atlas,source==outdoor?226:island?39:24),rocks,
+                    TileInk(atlas,source==outdoor?1246:island?197:75),coastSand);
+            }
+        }
+
         ShoreArt? Sprite(Tile? placed,bool pondRock=false)
         {
             if(placed==null)return null;

@@ -420,7 +420,7 @@ internal sealed class LiveLighting
                         helper.Input.Suppress(e.Button);
                         orbit.receiveKeyPress(noteKey);
                     }
-                    else if((e.Button is SButton.Escape or SButton.F9 or SButton.Q or SButton.C or SButton.M or SButton.Z or SButton.R or SButton.H
+                    else if((e.Button is SButton.Escape or SButton.F9 or SButton.Q or SButton.C or SButton.M or SButton.U or SButton.Z or SButton.R or SButton.H
                         or SButton.D9 or SButton.D0 or SButton.Home or SButton.Left or SButton.Right or SButton.Up or SButton.Down ||
                         orbit.ElevationReview && e.Button is SButton.D2 or SButton.D3 or SButton.D4
                             or SButton.OemOpenBrackets or SButton.OemCloseBrackets or SButton.V ||

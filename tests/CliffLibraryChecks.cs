@@ -16,7 +16,8 @@ internal static class CliffLibraryChecks
             CliffVisit.ForAsset("Maps/FarmHouse")==null,
             "walkthrough direct entry selects the exact live layout and skips cutaway and foam variants");
         var idSet=native.SelectMany(p=>p.Models).ToHashSet();
-        check(pages.Length==4 && native.Length==43 && native.Sum(p=>p.Visits.Length)==134 &&
+        check(pages.Length==4 && native.Length==43 && native.Sum(p=>p.Visits.Length)==135 &&
+            CliffVisit.Stops.Any(v=>v is {Source:"Farm",X:39,Y:48,Label:"South pond"}) &&
             CliffVisit.Stops.Any(v=>v is {Source:"Forest",X:74,Y:5}) &&
             CliffVisit.Target("Forest","outdoorsTileSheet","Buildings",74,2,324) &&
             idSet.Contains(CliffVisit.Id("outdoorsTileSheet",324)) &&

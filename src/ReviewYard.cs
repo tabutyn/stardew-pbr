@@ -186,7 +186,14 @@ internal sealed partial class ReviewYard
         else if(e.Button==SButton.K && !InRoom)
         {
             helper.Input.Suppress(e.Button);
-            Open(0,rebuildQueue:true,shoreline:!ShorePages);
+            if(helper.Input.IsDown(SButton.LeftShift) || helper.Input.IsDown(SButton.RightShift))
+            {
+                var pond=CliffVisit.Stops.Single(v=>v.Source=="Farm" && v.Label=="South pond");
+                if(nativeCliff!=null && sections[section].Key==pond.MapKey)
+                    MoveToStop(Array.IndexOf(sections[section].Cliff!.Visits,pond)-cliffStop);
+                else Open(0,cliffs:true,fromNativeMap:pond,atStop:true);
+            }
+            else Open(0,rebuildQueue:true,shoreline:!ShorePages);
         }
         else if(e.Button==SButton.L && !InRoom)
         {
@@ -237,7 +244,7 @@ internal sealed partial class ReviewYard
     }
 
     void Open(int index,bool fromRight=false,bool? rebuildQueue=null,bool shoreline=false,bool cliffs=false,
-        bool town=false,CliffVisit? fromNativeMap=null)
+        bool town=false,CliffVisit? fromNativeMap=null,bool atStop=false)
     {
         if(crossing || InRoom || editor.Editing || !Context.IsPlayerFree)return;
         if(!LiveLighting.Available())
@@ -341,8 +348,8 @@ internal sealed partial class ReviewYard
             {
                 if(fromNativeMap!=null)
                 {
-                    tile=Game1.player.TilePoint;
-                    direction=Game1.player.FacingDirection;
+                    tile=atStop?new Point(fromNativeMap.X,fromNativeMap.Y):Game1.player.TilePoint;
+                    direction=atStop?2:Game1.player.FacingDirection;
                     var visits=page.Cliff!.Visits;
                     var closest=visits.MinBy(stop=>Vector2.DistanceSquared(new(tile.X,tile.Y),new(stop.X,stop.Y)));
                     cliffStop=Array.IndexOf(visits,closest!);

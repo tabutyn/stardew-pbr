@@ -3,6 +3,7 @@
   {"Label":"Grandpa's shrine","Source":"Farm","X":9,"Y":10},
   {"Label":"Cave entrance","Source":"Farm","X":33,"Y":10},
   {"Label":"Southeast ledge","Source":"Farm","X":72,"Y":54},
+  {"Label":"South pond","Source":"Farm","X":39,"Y":48},
   {"Label":"Northern trail","Source":"Backwoods","X":20,"Y":12},
   {"Label":"Trail bend","Source":"Backwoods","X":26,"Y":28},
   {"Label":"Hill-top shelf","Source":"Farm_Mining","X":60,"Y":10},
