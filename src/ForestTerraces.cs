@@ -304,7 +304,7 @@ internal sealed partial class Terrain
             if(a.BX<=a.AX || b.BX<=b.AX || Math.Min(b.AY,b.BY)<=Math.Max(a.AY,a.BY))continue;
             float shelf=low+step;
             float board=low+step*(calibration.Calibrated?.8f:1);
-            if(calibration.Calibrated)FitForestStairApproach(a,area,new StairBowl(shelf,board,40));
+            if(calibration.Calibrated)FitForestStairApproach(a,area,new StairLanding(shelf,board,40));
             foreach(var (row,left,right) in regions.Treads(a,b))
             {
                 if((uint)(row-area.Y)>=h)continue;
@@ -326,12 +326,12 @@ internal sealed partial class Terrain
     // The upper tread joins the low point of the approach. The dip
     // opens out behind the cheek walls and stops at the opening on both
     // sides, leaving the crown of the surrounding cliff at shelf height.
-    void FitForestStairApproach(StairGuide top,MapWindow area,StairBowl bowl)
+    void FitForestStairApproach(StairGuide top,MapWindow area,StairLanding bowl)
     {
         const int cheekDepth=24;
         float mid=(top.AX+top.BX)*.5f;
         float Row(float col)=>top.AY+(top.BY-top.AY)*Math.Clamp((col-top.AX)/(top.BX-top.AX),0,1);
-        float Z(int col,int row)=>bowl.Height(col-mid,row-Row(col));
+        float Z(int col,int row)=>bowl.Open(row-Row(col),col,top.AX,top.BX,bowl.Radius-(top.BX-top.AX)*.5f);
         int left=Math.Max(area.X,(int)Floor(mid-bowl.Radius));
         int right=Math.Min(area.X+w,(int)Ceiling(mid+bowl.Radius));
         int first=Math.Max(area.Y,Math.Min(top.AY,top.BY)-(int)Ceiling(bowl.Radius+bowl.Shelf-bowl.Board));

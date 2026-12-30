@@ -114,8 +114,8 @@ internal sealed partial class Terrain
         float upperShelf=IslandTreehouseArt.LowerRise,lowerShelf=IslandTreehouseArt.LandingZ;
         float upperBoard=IslandTreehouseArt.SeatedHeight(upperLip);
         float lowerBoard=IslandTreehouseArt.SeatedHeight(lowerLip);
-        var upper=new StairBowl(upperShelf,upperBoard,upperLip-upperLanding-(upperShelf-upperBoard));
-        var lower=new StairBowl(lowerShelf,lowerBoard,28);
+        var upper=new StairLanding(upperShelf,upperBoard,upperLip-upperLanding-(upperShelf-upperBoard));
+        var lower=new StairLanding(lowerShelf,lowerBoard,28);
         var area=frame.Area;
         for(int y=Math.Max(0,upperLanding-area.Y);y<Math.Min(h,lowerToe-area.Y);y++)
         for(int x=Math.Max(0,left-area.X);x<Math.Min(w,right-area.X);x++)
@@ -130,10 +130,8 @@ internal sealed partial class Terrain
 
             var bowl=row<upperLip?upper:lower;
             int lip=row<upperLip?upperLip:lowerLip;
-            float center=(left+right)*.5f;
             if(row+1<=lip-bowl.Radius-(bowl.Shelf-bowl.Board))continue;
-            float Z(int u,int v)=>bowl.Height(area.X+x+u-center,row+v-lip);
-            SetHilltopCell(x,y,new(Z(0,0),Z(1,0),Z(1,1),Z(0,1)),false);
+            SetHilltopCell(x,y,bowl.Strip(row-lip),false);
         }
     }
 }

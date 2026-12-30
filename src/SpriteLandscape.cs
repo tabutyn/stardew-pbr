@@ -26,7 +26,8 @@ internal sealed partial class SpriteLandscape
         internal bool Closed=>Lip>0;
         internal int Span=>Tiles*16-(Closed?CliffBoundary.Left:0);
         internal int Radius=>Math.Max(1,Span-CliffBoundary.Left);
-        internal int SouthRun=>Closed?16-Lip%16:0;
+        internal int SideTiles {get;init;}=0;
+        internal int SouthRun=>Closed?(1+SideTiles)*16-Lip%16:0;
         internal bool Apron {get;init;}=false;
         internal int Columns=>Tiles+(Apron?1:0);
         internal int Outside=>Columns*16-Span;
@@ -49,77 +50,17 @@ internal sealed partial class SpriteLandscape
 
         float Across(float x)=>Math.Max(0,Math.Max(X-x,x-X-Width)-CliffBoundary.Left);
 
-        float Weight(float dx,float fromHead)
+        StairLanding Landing=>new(Shelf,Board,Radius);
+        StairLanding.Side Side(float x)
         {
-            float dy=fromHead/Radius;
-            float t=dx*dx+dy*dy;
-            return t>=1?0:Math.Clamp(Terrain.StairBowl.Weight(t),0,1);
-        }
-
-        // Along the lip, keep a share of the descent for the remaining
-        // length around the turn. A cubic eases to level at the last port.
-        // Limit the rise to half the available run, so its steepest part
-        // (1.5 times the average) still projects in the original row order.
-        float Lowering(Shoulder side,float d,float fromHead)
-        {
-            if(d==0 || !side.Closed)return Weight(d/side.Radius,fromHead);
-            float across=side.Radius,south=side.SouthRun;
-            float depth=Math.Abs(Shelf-Board);
-            float share=south/Math.Max(across+south,2*depth);
-            float turn=side.Lip-Top+(Shelf-Board);
-            float along=fromHead-turn;
-            if(d>=across+side.Outside)return 0;
-            float tip;
-            if(along<=0)
-            {
-                // Reach the same northern boundary as the open path.
-                float v=along/Math.Max(1,Radius+turn);
-                tip=v<=-1?0:Math.Clamp(Terrain.StairBowl.Weight(v*v),0,1);
-            }
-            else
-            {
-                float v=Math.Min(1,along/south);
-                tip=(1-v)*(1-v)*(1+2*v);
-            }
-            tip*=share;
-
-            // Interpolate through the corner with a common tangent on
-            // both sides. The grass beyond the apron stays level.
-            float slope=2*tip/(across+side.Outside);
-            if(d>=across)
-            {
-                float u=(d-across)/side.Outside;
-                return (1-u)*(1-u)*(tip*(1+2*u)-slope*(d-across));
-            }
-            float t=d/across;
-            float center=Weight(0,fromHead);
-            return center+(tip-center)*(t*t*(3-2*t))+slope*d*t*(1-t);
+            var side=x<X?West:East;
+            return new(side.Radius,side.Lip-Top,side.SouthRun,side.Outside);
         }
 
         internal float Ground(float x,float worldY)=>
-            Shelf+(Board-Shelf)*Lowering(x<X?West:East,Across(x),worldY-(Top+Board));
+            Landing.Ground(worldY-(Top+Board),Across(x),Side(x));
 
-        // The map stores row = Y - Z. Intersect that ray with the same
-        // surface for ordinary tiles, split layers and concealed triangles.
-        // Bracket in local elevation to keep adjacent vertices identical.
-        internal float Approach(int x,int row)
-        {
-            var side=x<X?West:East;
-            float dx=Across(x),drop=Shelf-Board;
-            int r=row-Top;
-            if(drop==0 || r+drop<=-Radius || dx>0 &&
-                dx>=side.Radius+(side.Closed?side.Outside:0))return Shelf;
-            if(r==0 && dx==0)return Board;
-            float lo=Math.Min(0,drop),hi=Math.Max(0,drop);
-            for(int j=0;j<23;j++)
-            {
-                float z=(lo+hi)*.5f;
-                if(z<drop*(1-Lowering(side,dx,r+z)))lo=z;
-                else hi=z;
-            }
-            float result=Board+(lo+hi)*.5f;
-            return MathF.Abs(result-Shelf)<.00001f?Shelf:result;
-        }
+        internal float Approach(int x,int row)=>Landing.Height(row-Top,Across(x),Side(x));
 
         // Sprite masks can expose a tread beyond the nominal stair width.
         // The tread itself is rigid. Its hidden neighbour uses Approach.
@@ -195,8 +136,8 @@ internal sealed partial class SpriteLandscape
             region[i]=-1;
         }
         var stairs=RegisterStairs(map,region);
-        TraceStairReturns(stairs);
         var areas=FindFields(region);
+        TraceStairReturns(stairs,region);
         RegionCount=areas.Count;
         int Region(int x,int y)=>(uint)x<Width && (uint)y<Height?region[y*Width+x]:-1;
         var edges=new Dictionary<(int High,int Low,int Courses),int>();
@@ -355,19 +296,24 @@ internal sealed partial class SpriteLandscape
                         // adjacent dry tile are the outside of the turn.
                         int outer=x+dx;
                         bool apron=(uint)outer<Width && Clear(y*Width+outer);
-                        if(apron)limit[outer]=y+1;
-                        return new(span,y*16+edge.Exit(-dx)){Apron=apron};
+                        int south=y+1;
+                        while(south<head && stairReturns.GetValueOrDefault(south*Width+x,-1)==j &&
+                            grid[south*Width+x].Asset?.Boundary is { Rear:false } linkDown &&
+                            linkDown.North==edge.South && linkDown.South==edge.South)south++;
+                        if(apron)limit[outer]=south;
+                        return new(span,y*16+edge.Exit(-dx)){Apron=apron,SideTiles=south-y-1};
                     }
-                    // At a port on the top of a tile the lip continues
-                    // one row north. This tile was already seated by the
-                    // terrace solver. Only claim its lower surface.
-                    if(edge.Exit(dx)!=0 || y==0 || (uint)(x+dx)>=Width)continue;
-                    int next=(y-1)*Width+x+dx;
+                    // A diagonal may continue one row north or south.
+                    // Keep the seated upper rail and claim only its lower floor.
+                    int port=edge.Exit(dx);
+                    int adjacent=port switch {0=>y-1,16=>y+1,_=>-1};
+                    if((uint)adjacent>=Height || adjacent>=head || (uint)(x+dx)>=Width)continue;
+                    int next=adjacent*Width+x+dx;
                     var tile=grid[next];
                     if(tile.Z==run.Shelf && tile.Transition!=null &&
-                        tile.Asset?.Boundary is {Rear:true,Turn:false} link && link.Exit(-dx)==16 &&
+                        tile.Asset?.Boundary is {Rear:true,Turn:false} link && link.Exit(-dx)==16-port &&
                         stairReturns.TryAdd(next,j))
-                        limit[x+dx]=y-1;
+                        limit[x+dx]=adjacent;
                 }
                 return new(span);
             }
@@ -456,11 +402,11 @@ internal sealed partial class SpriteLandscape
             const string wood="outdoorsTileSheet2",stone="town";
             int start=Back(0,0,wood);
             const string stoneSheet="outdoorsTileSheet";
-            // An extra center cap and foot extend the two outside boards
-            // into a wider flight. Validate every tread before taking land.
-            if(start==736 && Back(1,0,wood)==769)
+            // Count complete columns and rows between the two end caps.
+            // A two-wide staircase follows exactly the same rule as a wide one.
+            if(start==736)
             {
-                int columns=2;
+                int columns=1;
                 while(x+columns<Width && Back(columns,0,wood)==769)columns++;
                 columns++;
                 if(x+columns>Width || Back(columns-1,0,wood)!=737)continue;
@@ -475,7 +421,7 @@ internal sealed partial class SpriteLandscape
                         complete&=region[(y+k)*Width+x+j]==-1 &&
                             (k==0 || k==rows || Back(j,k,stoneSheet) is 338 or 339);
                 }
-                if(complete)Register(new(x,y,rows+1,9,columns));
+                if(complete)Register(new(x,y,rows+1,GroundRamp.CapInset,columns));
                 continue;
             }
             // A restored shortcut has a different top, body and foot.
@@ -491,7 +437,7 @@ internal sealed partial class SpriteLandscape
                 if(complete)Register(new(x,y,5,8));
                 continue;
             }
-            if(start is not (736 or 790))
+            if(start!=790)
             {
                 // Open head with paired stone cheeks. Check the whole
                 // tread run and both toe caps before reserving the cut.
@@ -504,23 +450,15 @@ internal sealed partial class SpriteLandscape
                 if(open)Register(new(x,y,4,0));
                 continue;
             }
-            bool timber=start==736;
-            int length=timber?5:4;
-            if(y+length>=Height || Back(1,0,wood)!=(timber?737:790))continue;
+            if(Back(1,0,wood)!=790)continue;
             bool match=true;
             for(int j=0;j<2;j++)
             {
-                if(timber)
-                {
-                    match&=Back(j,4,wood)==752+j;
-                    for(int k=1;k<=3;k++)match&=Back(j,k,"outdoorsTileSheet") is 338 or 339;
-                }
-                else match&=Back(j,1,stone)==932 && Back(j,2,stone) is 963 or 964 &&
+                match&=Back(j,1,stone)==932 && Back(j,2,stone) is 963 or 964 &&
                     Back(j,3,stone) is 998 or 999;
-                for(int k=0;k<length;k++)match&=region[(y+k)*Width+x+j]==-1;
+                for(int k=0;k<4;k++)match&=region[(y+k)*Width+x+j]==-1;
             }
-            if(!match)continue;
-            Register(new(x,y,length,timber?9:12));
+            if(match)Register(new(x,y,4,12));
         }
         return stairs;
 

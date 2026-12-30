@@ -1399,6 +1399,16 @@ internal sealed partial class Survey
             var normal=Vector3.Cross(nearRight-left,nearLeft-right);
             if(normal.LengthSquared()>0)Quad(left,right,nearRight,nearLeft,Vector3.Normalize(normal.Z<0?-normal:normal));
         }
+        // A vertical back and its hidden floor replace a diagonal join.
+        // At either end of that run the neighbour can still have a
+        // diagonal, especially where the stair paint meets a broken toe.
+        // Seal the triangular difference once at each exposed end.
+        Vector3 endFloor=default,endFoot=default,endCrest=default;
+        void FinishBack()
+        {
+            if(endFloor!=endFoot && endFloor.X<w)
+                Quad(endFloor,endFoot,endCrest,endCrest,Vector3.UnitX,unpainted:true,rockSide:true);
+        }
         for(int y=0;y<h;y++)
         for(int x=0;x<w;x++)
         {
@@ -1602,6 +1612,12 @@ internal sealed partial class Survey
                 var dx=Vector3.UnitX;
                 Quad(a,a+dx,b+dx,b,Vector3.UnitZ,unpainted:true);
                 Quad(b,b+dx,c+dx,c,-Vector3.UnitY,unpainted:true,rockSide:true);
+                if(a!=endFloor || c!=endCrest)
+                {
+                    FinishBack();
+                    if(x>0)Quad(a,b,c,c,-Vector3.UnitX,unpainted:true,rockSide:true);
+                }
+                endFloor=a+dx;endFoot=b+dx;endCrest=c+dx;
                 continue;
             }
             if(returns && (land.PaintedReturnCell(i) || land.PaintedReturnCell(i-w) ||
@@ -1649,6 +1665,7 @@ internal sealed partial class Survey
             else Quad(new(x,y+low,low),new(x+1,y+low,low),new(x+1,y+high,high),new(x,y+high,high),
                 new(0,-.7071068f,.7071068f),rockSide:land.SplitAt(x,y) || land.SplitAt(x,y-1));
         }
+        FinishBack();
     }
 
     void DrawDeck(Terrain land)

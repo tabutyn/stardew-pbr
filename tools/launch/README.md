@@ -12,6 +12,12 @@ To pick a starting view for one offline profile, put a file named `start-view.tx
 
 To verify a refresh, check the SMAPI log for `Loaded Stardew PBR build` followed by the first 12 characters of the commit. When Terrain Review opens on the Standard Farm, `Terrain Review fitted` reports the count of rock columns used for the current drawing.
 
+## Stair review
+
+In **Terrain Review**, press **Page Down** to open lit orbit above the central stone steps in Town. Press it again to visit the west stone steps, north and east timber steps, Forest west and sewer steps, and the Backwoods south steps. **Page Up** goes in reverse and starts at Backwoods. The route wraps around. Wait for the camera to settle before moving again.
+
+The camera targets the middle of the top step on each assembled flight. The shortcuts move the farmer on this offline visit and leave the saved start view and terrain lines alone. Finish a stroke or close the note editor before changing locations.
+
 ## Windows
 
 Create `%LOCALAPPDATA%\StardewPBRLauncher\settings.json` with your local paths. The `Game` folder contains `StardewModdingAPI.exe`. The `Profile` folder contains `StardewValley\Saves`. Set `Save` to the name of a folder in `Saves`. If you have a separate terrain review profile, use the optional `TerrainRuntime` and point `TerrainEdits` at its existing draft directory. `GitHubAccount` is optional when the default account has access to the repo.

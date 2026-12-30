@@ -6,7 +6,7 @@ internal static class FourCornersCenter
     internal const int Foot=736,Head=800,Outlet=896;
     const int Shelf=WalkLevels.Rise;
     const float Board=48;
-    static readonly Terrain.StairBowl Approach=new(Shelf,Board,32);
+    static readonly StairLanding Approach=new(Shelf,Board,32);
 
     // The middle rear-facing flight has a three-row repeated course,
     // with the lower entry and the painted outlet on different sides.
@@ -43,7 +43,7 @@ internal static class FourCornersCenter
         const int landing=Head+24;
         float high=GroundRamp.Grade(row-landing,Outlet-landing,Shelf,8);
         if(!calibrated || row>=landing)return high*side;
-        float z0=Approach.RearHeight(x-(BoardLeft+BoardRight)*.5f,row-Head);
+        float z0=Approach.Height(row-Head);
         return (z0+(Shelf-z0)*outside)*side;
     }
 }

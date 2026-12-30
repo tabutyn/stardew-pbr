@@ -23,7 +23,7 @@ The [desktop launchers](tools/launch/README.md) use the latest shared build.
 | Shortcut | Opens |
 | --- | --- |
 | **Stardew PBR - Latest** | Modded Stardew at the title screen. |
-| **Stardew PBR - Terrain Review** | The cliff editor on the offline save. It starts at the north cliff in Height Map by default, or at the [preferred map and view](tools/launch/README.md#terrain-review-start-view) for that profile. The clock stays fixed. Only the line editor hides trees, debris and placed objects. Orbit and normal play keep them visible and support tool clicks. |
+| **Stardew PBR - Terrain Review** | The cliff editor on the offline save. It starts at the north cliff in Height Map by default, or at the [preferred map and view](tools/launch/README.md#terrain-review-start-view) for that profile. The clock stays fixed. Only the line editor hides trees, debris and placed objects. Orbit and normal play keep them visible and support tool clicks. Press **Page Down** or **Page Up** to [inspect seven stair landings in lit orbit](tools/launch/README.md#stair-review). |
 | **Stardew PBR - Object Review** | The custom model review yard, starting at the first page of the current queue. |
 
 ### 3D controls

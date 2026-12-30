@@ -150,7 +150,8 @@ internal static class BackwoodsChecks
         int head=BackwoodsTrail.Top*800+232;
         check(Math.Abs(calibratedLand.Edges(head).Top-.8f*rise)<.001f &&
             Math.Abs(calibratedLand.Corners(head-800).Bottom-calibratedLand.Edges(head).Top)<.001f &&
-            calibratedLand.Height(head-10*800)<calibratedLand.Height(head-10*800+16) &&
+            calibratedLand.Height(head-10*800)>calibratedLand.Height(head-800) &&
+            Enumerable.Range(-16,33).All(d=>calibratedLand.Height(head-10*800)==calibratedLand.Height(head-10*800+d)) &&
             Enumerable.Range(1,63).All(d=>calibratedLand.Height(head-d*800)<=calibratedLand.Height(head-(d+1)*800)) &&
             calibratedLand.Height(head-60*800)==rise &&
             calibratedLand.Edges((BackwoodsTrail.Bottom-1)*800+228).Bottom==0,

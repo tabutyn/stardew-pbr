@@ -256,9 +256,9 @@ internal sealed partial class Terrain
         var relief=frame.Profiles?.GroveCliffRelief;
         bool eastReturn=frame.Profiles?.GroveEastReturn==true;
         const int first=SecretGrove.HighTop-38;
-        var upper=new StairBowl(SecretGrove.Summit,SecretGrove.Board(SecretGrove.Summit),26);
-        var lower=new StairBowl(SecretGrove.Rise,SecretGrove.Board(SecretGrove.Rise),33);
-        var eastBowl=new StairBowl(SecretGrove.Middle,SecretGrove.Board(SecretGrove.Middle),29);
+        var upper=new StairLanding(SecretGrove.Summit,SecretGrove.Board(SecretGrove.Summit),26);
+        var lower=new StairLanding(SecretGrove.Rise,SecretGrove.Board(SecretGrove.Rise),33);
+        var eastBowl=new StairLanding(SecretGrove.Middle,SecretGrove.Board(SecretGrove.Middle),29);
 
         float Height(SecretGrove.Band band,int col,int row,bool approach=false)
         {
@@ -275,11 +275,11 @@ internal sealed partial class Terrain
                     GroundRamp.ApproachEase(end-start,board,frame.Reconstruction));
             }
             if(approach && band==SecretGrove.Band.Upper)
-                return upper.Height(col-(SecretGrove.HighLeft+SecretGrove.HighRight)*.5f,row-SecretGrove.HighTop);
+                return upper.Height(row-SecretGrove.HighTop);
             if(approach && band==SecretGrove.Band.Lower)
-                return lower.Height(col-(SecretGrove.LowLeft+SecretGrove.LowRight)*.5f,row-SecretGrove.LowTop);
+                return lower.Height(row-SecretGrove.LowTop);
             if(approach && band==SecretGrove.Band.EastHigh)
-                return eastBowl.Height(col-(SecretGrove.EastLeft+SecretGrove.EastRight)*.5f,row-SecretGrove.EastTop);
+                return eastBowl.Height(row-SecretGrove.EastTop);
             return SecretGrove.SculptedHeight(band,col,row,relief);
         }
 

@@ -199,11 +199,10 @@ internal sealed partial class Terrain
                 Left=stairs.Left-area.X,Right=stairs.Right-area.X,Top=stairs.Top-area.Y,Bottom=stairs.Bottom-area.Y,
                 High=stairs.Shelf*.8f,Ease=GroundRamp.ApproachEase(stairs.Bottom-stairs.Top,stairs.Shelf*.8f,frame.Reconstruction)
             };
-            var bowl=new StairBowl(ramp.Shelf,ramp.High,31);
+            var landing=new StairLanding(ramp.Shelf,ramp.High,31);
             int left=Math.Max(0,ramp.Left),right=Math.Min(w,ramp.Right);
             int top=Math.Max(0,ramp.Top-43),bottom=Math.Min(h,ramp.Bottom+32);
             if(left>=right || top>=bottom)continue;
-            float center=(ramp.Left+ramp.Right)*.5f;
             for(int y=top;y<bottom;y++)
             for(int x=left;x<right;x++)
             {
@@ -212,8 +211,7 @@ internal sealed partial class Terrain
                 int i=y*w+x;
                 if(y<ramp.Top)
                 {
-                    float Z(int u,int v)=>bowl.Height(x+u-center,y+v-ramp.Top);
-                    SetTownCell(x,y,new(Z(0,0),Z(1,0),Z(1,1),Z(0,1)),false);
+                    SetTownCell(x,y,landing.Strip(y-ramp.Top),false);
                 }
                 else if(y<ramp.Bottom)
                 {

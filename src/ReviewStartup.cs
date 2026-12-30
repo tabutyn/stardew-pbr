@@ -6,7 +6,7 @@ using StardewValley.Menus;
 
 namespace StardewPBR;
 
-// The shortcuts opt into a single startup action on a named offline save.
+// The shortcuts opt into a named offline save. Only Terrain Review enables stair travel.
 // The normal mod runs without a startup action.
 internal sealed record ReviewStartup(string Mode,string Slot)
 {
@@ -102,12 +102,49 @@ internal sealed record ReviewStartup(string Mode,string Slot)
         live.LaunchBareMap=Terrain && !lit;
         bool loading=false,warping=false,opening=false;
         bool? previousPause=null;
+        int stop=-1;
+        bool travelling=true;
         helper.Events.GameLoop.UpdateTicked+=Update;
+        if(Terrain)
+        {
+            helper.Events.Input.ButtonPressed+=Step;
+            helper.Events.GameLoop.ReturnedToTitle+=Leave;
+        }
+
+        void Leave(object? sender,ReturnedToTitleEventArgs e)
+        {
+            helper.Events.Input.ButtonPressed-=Step;
+            helper.Events.GameLoop.ReturnedToTitle-=Leave;
+            Finish();
+        }
+
+        // Reuse the normal warp, capture and lit orbit startup. Travel
+        // stays disabled during strokes, note editing and scene changes.
+        void Step(object? sender,ButtonPressedEventArgs e)
+        {
+            if(e.Button is not (SButton.PageDown or SButton.PageUp) || !loading || travelling ||
+                !Context.IsWorldReady || review.Active || live.EditingNote || Game1.eventUp ||
+                Game1.activeClickableMenu!=null || Game1.fadeToBlack || Game1.player.UsingTool ||
+                Game1.keyboardDispatcher?.Subscriber?.Selected==true ||
+                !Context.IsPlayerFree && !live.Orbiting || !live.CloseOrbitForReview())return;
+            helper.Input.Suppress(e.Button);
+            stop=StairVisit.Next(stop,e.Button==SButton.PageUp);
+            var site=StairVisit.Stops[stop];
+            destination=site.Map;
+            place=site.Name;
+            cliff=new Vector2(site.X,site.Y);
+            orbit=lit=travelling=true;
+            warping=opening=false;
+            deadline=DateTime.UtcNow.AddSeconds(90);
+            helper.Events.GameLoop.UpdateTicked+=Update;
+        }
 
         void Finish()
         {
             live.LaunchBareMap=false;
             if(previousPause.HasValue)Game1.options.pauseWhenOutOfFocus=previousPause.Value;
+            previousPause=null;
+            travelling=false;
             helper.Events.GameLoop.UpdateTicked-=Update;
         }
 
@@ -185,14 +222,25 @@ internal sealed record ReviewStartup(string Mode,string Slot)
                     }
                     if(lit)
                     {
-                        if(!live.CanStartOrbit || live.FocusScene(out _) is not {Frame.TerrainReview:false})return;
-                        Orbit? openingView=view switch
+                        if(!live.CanStartOrbit || live.FocusScene(out _) is not {Frame.TerrainReview:false} scene)return;
+                        if(stop>=0)
+                        {
+                            var site=StairVisit.Stops[stop];
+                            if(scene.Terrain?.Landscape is not { } land || site.Flight(land) is not { } run)
+                                throw new InvalidOperationException($"No matching staircase for {place}.");
+                            focus=new Point(run.X+run.Width/2,run.Top);
+                            var area=scene.Frame.Area;
+                            if((uint)(focus.Value.X-area.X)>=area.Width || (uint)(focus.Value.Y-area.Y)>=area.Height) return;
+                        }
+                        Orbit? openingView=stop>=0?new Orbit(35,43):view switch
                         {
                             "town-approach-orbit"=>new Orbit(165,68),
                             "town-landing-orbit"=>new Orbit(140,36),
                             _=>null
                         };
-                        if(orbit && !live.OpenLaunchOrbit(focus,openingView,view=="town-landing-orbit"?3.5f:1.5f))return;
+                        float zoom=stop>=0?1.65f:view=="town-landing-orbit"?3.5f:1.5f;
+                        if(orbit && !live.OpenLaunchOrbit(focus,openingView,zoom))return;
+                        if(stop>=0)Game1.addHUDMessage(new HUDMessage($"{stop+1}/{StairVisit.Stops.Length}  {place}",2));
                         log.Log($"Terrain Review ready at the {place} in lit{(orbit?" orbit":"")} view.",LogLevel.Info);
                         Finish();
                         return;

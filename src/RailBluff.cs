@@ -170,8 +170,8 @@ internal sealed partial class Terrain
             return (lip-area.Y,toe-area.Y);
         }
 
-        var westBowl=new StairBowl(WalkLevels.Rise,RailBluff.StairRise,34);
-        var eastBowl=new StairBowl(2*WalkLevels.Rise,WalkLevels.Rise+RailBluff.StairRise,40);
+        var westBowl=new StairLanding(WalkLevels.Rise,RailBluff.StairRise,34);
+        var eastBowl=new StairLanding(2*WalkLevels.Rise,WalkLevels.Rise+RailBluff.StairRise,40);
 
         for(int y=0;y<h;y++)
         for(int x=0;x<w;x++)
@@ -198,11 +198,8 @@ internal sealed partial class Terrain
                 }
                 else
                 {
-                    var bowl=eastTread?eastBowl:westBowl;
-                    float mid=eastTread?(RailApproach.StairBoardLeft+RailApproach.StairRight)*.5f:
-                        (RailBluff.StairLeft+RailBluff.StairRight)*.5f;
-                    float Z(int dx,int dy)=>bowl.Height(worldColumn+dx-mid,worldRow+dy-top);
-                    SetHilltopCell(x,y,new(Z(0,0),Z(1,0),Z(1,1),Z(0,1)),false);
+                    var landing=eastTread?eastBowl:westBowl;
+                    SetHilltopCell(x,y,landing.Strip(worldRow-top),false);
                 }
             }
             else if(band==RailApproach.EastWalk ||

@@ -197,7 +197,7 @@ internal sealed partial class SpriteLandscape
     // from another flight or continuing down the far side.
     readonly Dictionary<int,int> stairReturns=new();
 
-    void TraceStairReturns(List<Flight> stairs)
+    void TraceStairReturns(List<Flight> stairs,int[] region)
     {
         var ends=new List<(int Tile,int Owner)>();
         for(int j=0;j<stairs.Count;j++)
@@ -259,6 +259,26 @@ internal sealed partial class SpriteLandscape
             }
         }
         foreach(var (tile,owner) in ends)stairReturns.TryAdd(tile,owner);
+
+        // The outside corner may be followed by more side pieces before
+        // the grass joins the path. Trace actual matching ports, reserving
+        // the walls of other staircases first. Never cross a different field.
+        foreach(var (tile,owner) in ends)
+        {
+            if(stairReturns[tile]!=owner)continue;
+            var s=stairs[owner];
+            int x=tile%Width,dx=x<s.X?-1:1;
+            if(s.Y==0 || (uint)(x+dx)>=Width)continue;
+            int outside=region[(s.Y-1)*Width+s.X];
+            if(outside<0 || region[tile+dx]!=outside)continue;
+            int port=grid[tile].Asset!.Boundary!.Value.South;
+            for(int i=tile+Width;i<s.Y*Width;i+=Width)
+            {
+                if(region[i+dx]!=outside || grid[i].Asset?.Boundary is not {Rear:false} link ||
+                    link.North!=port || link.South!=port || !stairReturns.TryAdd(i,owner))break;
+                stairSides.Add(i);
+            }
+        }
     }
 
     static BankCell TrimReturn(BankCell cell,Stair run,int row,int seat)

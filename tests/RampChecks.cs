@@ -73,6 +73,16 @@ internal static class RampChecks
             land.Support(Mid,ramp.Bottom+1)==ramp.Low,
             "the 45 degree grade stops at each painted end and joins a short upper approach and flat toe");
 
+        // An obstacle at one side of the landing ends the connected
+        // shelf at row 64. Neither half may continue into the water.
+        var blocked=Make(rise:36,reconstruction:calibration,foreground:false,
+            change:tiles=>tiles[3*C+3]=new(true)).Terrain!;
+        check(Enumerable.Range(Left,32).All(x=>Near(blocked.Corners(64*W+x).Top,36) &&
+            Near(blocked.Support(x,78),blocked.Support(Mid,78)) &&
+            Near(blocked.Support(x,Start),ramp.High)) && blocked.Height(62*W+Left)==0 && blocked.Height(62*W+Mid)==36 &&
+            blocked.Support(Mid,78)>36 && blocked.Support(Mid,78)<ramp.High,
+            "an obstruction above one side stops the whole stair approach on a shared level row");
+
         var lens=OrbitLens.FromGame(W,H,Vector2.Zero,new(64,128,36));
         var photo=new Survey(W,H,new(0,30),false,new uint[W*H],null,lens,Survey.Prepare(scene),
             calibration:calibration);

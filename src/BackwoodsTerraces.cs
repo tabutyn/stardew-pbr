@@ -159,8 +159,8 @@ internal sealed partial class Terrain
         float mid=(top.AX+top.BX)*.5f;
         // The drawn cheeks on this flight already include part of
         // each shoulder. Stop the bowl within the remaining grass.
-        var bowl=new StairBowl(rise,board,Math.Min(52,mid-top.AX+20));
-        float Z(int x,int y)=>bowl.Height(x-mid,y-Row(top,x));
+        var bowl=new StairLanding(rise,board,Math.Min(52,mid-top.AX+20));
+        float Z(int x,int y)=>bowl.Open(y-Row(top,x),x,top.AX,top.BX,20);
         if(calibration.Calibrated)
         {
             for(int col=Math.Max(area.X,top.AX-20);col<Math.Min(area.X+w,top.BX+20);col++)

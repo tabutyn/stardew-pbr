@@ -408,8 +408,8 @@ internal sealed partial class Terrain
             int rise=original.Shelf-original.Low;
             var ramp=original with {High=original.Low+.8f*rise,
                 Ease=GroundRamp.ApproachEase(spanRows,.8f*rise,calibration)};
-            bool bowl=art!=null && rise==calibration.CliffRise && FitStairApproach(ramp);
-            if(!bowl)
+            bool fitted=art!=null && rise==calibration.CliffRise && FitStairApproach(ramp);
+            if(!fitted)
             {
                 int lift=(int)MathF.Round(calibration.StairRise(spanRows));
                 if(Math.Abs(lift-rise)<=1)continue;
@@ -422,32 +422,44 @@ internal sealed partial class Terrain
                 for(int x=ramp.Left;x<ramp.Right;x++)SetIncline(y*w+x,a,b);
             }
 
-            if(bowl)continue;
-            float shift=ramp.High-original.High;
-            for(int x=Math.Max(0,ramp.Left-shoulder);x<Math.Min(w,ramp.Right+shoulder);x++)
+            if(fitted)continue;
+
+            // Uncatalogued flights still have a rigid board and one
+            // approach. Measure the continuous shelf across its full
+            // width before touching a cell. Independent column spans
+            // would pull adjacent vertices apart at any obstruction.
+            bool DryShelf(int x,int y)
             {
-                // Stop at the edge of the continuous dirt or grass landing.
-                // Profiles of adjoining cliffs and separately authored grades stay intact.
-                int first=ramp.Top;
-                while(first>Math.Max(0,ramp.Top-approach))
-                {
-                    int i=(first-1)*w+x;
-                    var tile=Tile(x,first-1);
-                    if(face[i]!=0 || elevation[i]!=original.High || tile.Water || tile.Deck ||
-                        tile.SurfaceZ.HasValue)break;
-                    first--;
-                }
-                int span=ramp.Top-first;
-                if(span==0)continue;
-                float Side(int edge)=>Math.Clamp(1-Math.Max(ramp.Left-edge,edge-ramp.Right)/(float)shoulder,0,1);
-                float left=shift*Side(x),right=shift*Side(x+1);
-                for(int y=first;y<ramp.Top;y++)
-                {
-                    float a=(y-first)/(float)span,b=(y+1-first)/(float)span;
-                    SetHilltopCell(x,y,new BankCell(original.High+a*left,original.High+a*right,
-                        original.High+b*right,original.High+b*left),false);
-                }
+                int i=y*w+x;
+                var tile=Tile(x,y);
+                return face[i]==0 && elevation[i]==original.High && !tile.Water && !tile.Deck &&
+                    !tile.SurfaceZ.HasValue && !tile.Molten && tile.NativeGrade==null;
             }
+            int first=ramp.Top;
+            while(first>Math.Max(0,ramp.Top-approach))
+            {
+                int x=ramp.Left;
+                while(x<ramp.Right && DryShelf(x,first-1))x++;
+                if(x!=ramp.Right)break;
+                first--;
+            }
+            if(first==ramp.Top)continue;
+            bool Clear(int x)
+            {
+                for(int y=first;y<ramp.Top;y++)if(!DryShelf(x,y))return false;
+                return true;
+            }
+            int left=ramp.Left,right=ramp.Right;
+            while(left>0 && ramp.Left-left<shoulder && Clear(left-1))left--;
+            while(right<w && right-ramp.Right<shoulder && Clear(right))right++;
+            float shift=ramp.High-original.High;
+            float radius=Math.Max(ramp.Top-first+shift,1.75f*Math.Abs(shift));
+            var landing=new StairLanding(original.High,ramp.High,radius);
+            float Z(int x,int y)=>landing.Open(y-ramp.Top,x,ramp.Left,ramp.Right,
+                x<ramp.Left?ramp.Left-left:right-ramp.Right);
+            for(int y=first;y<ramp.Top;y++)
+            for(int x=left;x<right;x++)
+                SetHilltopCell(x,y,new(Z(x,y),Z(x+1,y),Z(x+1,y+1),Z(x,y+1)),false);
         }
     }
 

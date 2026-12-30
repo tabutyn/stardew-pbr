@@ -488,55 +488,6 @@ internal sealed partial class Terrain
     // Their outside yellow tips are five pixels into the second tile.
     const int CrownReach=32-5;
 
-    // Evaluate a round Gaussian in ground coordinates. Subtract its
-    // tangent at the cutoff so height AND slope meet the flat shelf.
-    // The source row is world Y minus Z. Solve for Z on that ray so
-    // the bowl stays circular in plan without moving a painted pixel.
-    internal readonly record struct StairBowl(float Shelf,float Board,float Radius)
-    {
-        const float K=2.5f;
-        static readonly float tail=MathF.Exp(-K);
-        static readonly float scale=1/(1-(1+K)*tail);
-        internal static float Weight(float squaredRadius)=>
-            (MathF.Exp(-K*squaredRadius)-tail*(1+K*(1-squaredRadius)))*scale;
-        internal float Height(float dx,float row)
-        {
-            if(row>=0)return Board;
-            // A level board is the south boundary of the bowl. Recover
-            // its round shape north of the retaining walls.
-            dx*=Smooth(-row/24f);
-            float cut=Shelf-Board;
-            float rr=Radius*Radius;
-            if(dx*dx+(row+cut)*(row+cut)>=rr && row+cut<=0)return Shelf;
-            return Solve(dx,row,-1,rr);
-        }
-
-        // The upper landing is south of a rear-facing flight. Its
-        // depression is measured along the same world-space projection.
-        internal float RearHeight(float dx,float row)
-        {
-            if(row<=0)return Board;
-            if(row+Shelf-Board>=Radius)return Shelf;
-            dx*=Smooth(row/24f);
-            return Solve(dx,row,1,Radius*Radius);
-        }
-
-        float Solve(float dx,float row,int direction,float rr)
-        {
-            float cut=Shelf-Board,lo=Board,hi=Shelf;
-            for(int j=0;j<17;j++)
-            {
-                float z=(lo+hi)*.5f;
-                float dy=Math.Max(0,direction*(row+(z-Board)));
-                float t=Math.Min(1,(dx*dx+dy*dy)/rr);
-                float weight=Weight(t);
-                if(z<Shelf-cut*weight)lo=z;
-                else hi=z;
-            }
-            return (lo+hi)*.5f;
-        }
-    }
-
     Dictionary<int,short> farmBacks=new(),farmFeet=new();
     internal bool FarmBack(int i)=>farmBacks.Count!=0 && farmBacks.ContainsKey(i);
 
@@ -592,8 +543,8 @@ internal sealed partial class Terrain
 
         float radius=mid-ramp.Left+CrownReach;
         if(first>0)radius=Math.Min(radius,top-first-(ramp.Shelf-ramp.High));
-        var bowl=new StairBowl(ramp.Shelf,ramp.High,radius);
-        float Z(int x,int y)=>bowl.Height(x-mid,y-top);
+        var bowl=new StairLanding(ramp.Shelf,ramp.High,radius);
+        float Z(int x,int y)=>bowl.Open(y-top,x,ramp.Left,ramp.Right,CrownReach);
 
         // On the north side of the paired cap, the hollow can spread
         // into the meadow. Past the cap, lower only the stair opening.
@@ -648,10 +599,10 @@ internal sealed partial class Terrain
                 (face[i]==0?Level(x,y)!=ramp.Shelf:y<first || !CrossGrade(i) && !GradedCourse(i)))return false;
         }
         int mid=(ramp.Left+ramp.Right)/2;
-        var bowl=new StairBowl(ramp.Shelf,ramp.High,Math.Min(mid-left,reach-(ramp.Shelf-ramp.High)));
+        var bowl=new StairLanding(ramp.Shelf,ramp.High,Math.Min(mid-left,reach-(ramp.Shelf-ramp.High)));
         float Z(int x,int y,bool path,bool west)
         {
-            if(path)return bowl.Height(x-mid,y-top);
+            if(path)return bowl.Height(y-top);
             int i=y*w+(west?left-1:right);
             float outer=HasCorners(i)?(west?Corners(i).B:Corners(i).A):ramp.Shelf;
             int d=west?ramp.Left-x:x-ramp.Right;

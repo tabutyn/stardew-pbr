@@ -185,8 +185,7 @@ internal sealed partial class Terrain
         };
         int last=Math.Min(w,MeadowlandCliffs.East-area.X);
         int bottom=Math.Min(h,MeadowlandCliffs.South-area.Y);
-        var bowl=new StairBowl(ramp.Shelf,ramp.High,23);
-        float mid=(ramp.Left+ramp.Right)*.5f;
+        var landing=new StairLanding(ramp.Shelf,ramp.High,23);
         for(int x=0;x<last;x++)
         {
             int col=area.X+x;
@@ -214,8 +213,7 @@ internal sealed partial class Terrain
                     }
                     else
                     {
-                        float Z(int u,int v)=>bowl.Height(x+u-mid,y+v-ramp.Top);
-                        SetHilltopCell(x,y,new(Z(0,0),Z(1,0),Z(1,1),Z(0,1)),false);
+                        SetHilltopCell(x,y,landing.Strip(y-ramp.Top),false);
                     }
                     continue;
                 }

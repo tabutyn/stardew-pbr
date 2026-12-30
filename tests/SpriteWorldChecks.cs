@@ -92,6 +92,11 @@ internal static class SpriteWorldChecks
         Projection(scene,check);
         IndependentLayers(check);
         StairCorners(check);
+        ExtendedStairs(check);
+        int total=StairVisit.Stops.Length;
+        check(StairVisit.Next(-1,false)==0 && StairVisit.Next(-1,true)==total-1 &&
+            Enumerable.Range(0,total).All(j=>StairVisit.Next(StairVisit.Next(j,false),true)==j),
+            "stair review cycles through every stop in both directions");
         StoneLanding(check);
         RigidTerraces(check);
         Returns(check);
@@ -148,7 +153,7 @@ internal static class SpriteWorldChecks
 
     // The lower rail rises towards the corner but retains a rock face
     // all the way to the turn. Only the end of the side is flush.
-    static void CheckClosedLip(Scene scene,int left,int right,int row,float z,Action<bool,string> check)
+    static void CheckClosedLip(Scene scene,int left,int right,int row,float z,Action<bool,string> check,int south=10)
     {
         var t=scene.Terrain!;
         int width=scene.W;
@@ -162,7 +167,7 @@ internal static class SpriteWorldChecks
             float foot=t.Support(x,row);
             fits&=foot>=last-.001f && foot<=z+.001f;
             if(foot<z-.001f)fits&=t.StairShoulderBack(row*width+x);
-            for(int y=row;y<row+10;y++)fits&=t.Height(y*width+x)==z;
+            for(int y=row;y<row+south;y++)fits&=t.Height(y*width+x)==z;
             last=foot;
         }
         check(fits && !t.StairShoulderBack(row*width+left-1) && !t.StairShoulderBack(row*width+right),
@@ -173,9 +178,9 @@ internal static class SpriteWorldChecks
         int turn=west?left:right;
         var normal=west?-Vector3.UnitX:Vector3.UnitX;
         var rock=Survey.Prepare(scene).Ground.Where(p=>p.A.X==turn && p.N==normal &&
-            p.RockSide && p.Unpainted && p.A.Y>=row+z && p.A.Y<row+z+10).ToArray();
+            p.RockSide && p.Unpainted && p.A.Y>=row+z && p.A.Y<row+z+south).ToArray();
         var sides=rock.Where(p=>p.A.Z==z).ToArray();
-        bool closed=sides.Length==10;
+        bool closed=sides.Length==south;
         for(int k=0;k<sides.Length;k++)
         {
             var p=sides[k];
@@ -410,6 +415,80 @@ internal static class SpriteWorldChecks
                 SpriteTile.Get(new("town",id-262)).Kind==ReliefKind.Floor,
                 $"Town {id} GPU triangles land at row five and the next paver is flat");
         }
+    }
+
+    static void ExtendedStairs(Action<bool,string> check)
+    {
+        // Both rear corners turn south. The left one continues along
+        // two more tiles. On the right the second port points away.
+        const int w=12,h=16,head=7;
+        TerrainSpriteMap Make(int rows,bool missing=false)
+        {
+            var b=new TerrainSpriteMap.Builder(w,h,TerrainLayout.Town);
+            for(int y=0;y<h;y++)
+            for(int x=0;x<w;x++)
+            {
+                int r=y-head;
+                bool tread=x is 5 or 6 && r>=0 && r<rows;
+                bool end=tread && (r==0 || r==rows-1);
+                int id=!tread?175:r==0?736+x-5:r==rows-1?752+x-5:missing && r==1 && x==6?175:338;
+                b.Add(x,y,new(end?Wood:Rock,"Back",id,TerrainRole.Ground),end?1:0,sample:(_,_)=>0xff456789);
+                int stone=(x,y) switch {
+                    (2 or 7,4)=>439,(4 or 9,4)=>438,(3 or 8,4)=>413,
+                    (4,>4)=>394,(7,>4)=>391,
+                    (2,5 or 6)=>391,(9,5)=>394,(9,6)=>391,_=>-1
+                };
+                if(stone>0)b.Add(x,y,new(Rock,"Front",stone,TerrainRole.Wall));
+            }
+            return b.Finish();
+        }
+
+        var map=Make(4);
+        var world=map.Landscape!;
+        var run=world.Flights.ToArray().Single();
+        check(run.Top==121 && run.Bottom==176 && run.West.SouthRun==42 && run.East.SouthRun==26 &&
+            world.ReturnAt(2,6)==run && world.ReturnAt(9,6)==null &&
+            Make(6).Landscape!.Flights is [{Width:32,Top:121,Bottom:208}] &&
+            Make(4,true).Landscape!.Flights.Length==0,
+            "paired caps measure narrow flights of different lengths and stop at mismatched treads and side ports");
+        var scene=new Scene(Slice(map,0,0,w,h));
+        var terrain=scene.Terrain!;
+        bool continuous=true,monotone=true;
+        foreach(var side in new[]{run.West,run.East})
+        {
+            bool left=side==run.West;
+            int x=left?run.X-side.Span:run.X+run.Width+side.Span;
+            int inner=left?run.X:run.X+run.Width;
+            for(int row=run.Top-run.Reach;row<=side.Lip;row++)
+            {
+                float last=run.Approach(inner,row);
+                for(int j=1;j<=side.Span+side.Outside;j++)
+                {
+                    float next=run.Approach(inner+(left?-j:j),row);
+                    monotone&=next>=last-.0001f;
+                    last=next;
+                }
+            }
+            float z=run.Ground(x,side.Lip+run.Shelf);
+            continuous&=z<run.Shelf-1;
+            for(int k=1;k<=side.SouthRun;k++)
+            {
+                float next=run.Ground(x,side.Lip+run.Shelf+k);
+                continuous&=next>=z && next-z<1;
+                z=next;
+            }
+            continuous&=z==run.Shelf;
+            for(int row=side.Lip;row<side.Lip+side.SouthRun;row++)
+            {
+                int inside=row*scene.W+(left?x:x-1),outside=row*scene.W+(left?x-1:x);
+                float v=terrain.Height(outside);
+                continuous&=terrain.Height(inside)==run.Shelf && v<run.Shelf &&
+                    Math.Abs(v-(run.Approach(x,row)+run.Approach(x,row+1))*.5f)<.25f;
+            }
+        }
+        check(monotone,"unequal wall lengths cannot put a second low spot between a stair and either corner");
+        check(continuous && ProjectionErrors(scene)==0,
+            "the floor follows both multi-tile sides to their last connected port while grass above stays level");
     }
 
     static void StairCorners(Action<bool,string> check)
@@ -1001,6 +1080,48 @@ internal static class SpriteWorldChecks
 
     // Developer-only replay. Input is a local xTile dump with layer, tile
     // column, row, sheet, frame, sheet width and animation flag per line.
+    static void CheckStairVisits(TerrainSpriteMap map,string name,Action<bool,string> check)
+    {
+        var land=map.Landscape!;
+        var sites=StairVisit.Stops.Where(s=>s.Map==name).ToArray();
+        var flights=land.Flights.ToArray();
+        check(sites.Length==flights.Length && flights.All(f=>sites.Count(s=>s.Flight(land)==f)==1),
+            $"{name} each stair review stop resolves to a different complete flight");
+        foreach(var site in sites)
+        {
+            var run=site.Flight(land)!.Value;
+            int mid=run.X+run.Width/2;
+            // Leave room for the lower landing to project behind the
+            // step in reverse views, including flights below sea level.
+            int left=Math.Clamp(mid/16-8,0,land.Width-16),north=Math.Clamp(run.Top/16-8,0,land.Height-23);
+            var scene=new Scene(Slice(map,left,north,16,23));
+            var t=scene.Terrain!;
+            int head=run.Top-north*16;
+            bool joined=true;
+            for(int x=run.X-left*16;x<run.X+run.Width-left*16;x++)
+            {
+                int i=head*scene.W+x;
+                joined&=Math.Abs(t.Edges(i).Top-run.Board)<.001f &&
+                    Math.Abs(t.Corners(i-scene.W).Bottom-run.Board)<.001f &&
+                    t.Edges(i+(run.Bottom-run.Top-1)*scene.W).Bottom==run.Low &&
+                    t.Height(i+(run.Bottom-run.Top)*scene.W)==run.Low;
+            }
+            check(joined,$"{site.Name} whole top and foot meet their landings");
+            var mesh=Survey.Prepare(scene);
+            var lens=new OrbitLens(112,80,new(mid-left*16,head+run.Board,run.Board),new(56,40),1.65f);
+            int gaps=0;
+            foreach(int yaw in new[]{35,75,135,205,275,325})
+            {
+                var orbit=new Survey(scene.W,scene.H,new(yaw,43),false,new uint[112*80],null,lens,mesh,
+                    calibration:scene.Frame.Reconstruction,channel:DisplayMode.Lit);
+                orbit.Draw(scene);
+                for(int y=0;y<80;y++)
+                for(int x=0;x<112;x++)if(orbit.SurfaceAt(x,y)==null)gaps++;
+            }
+            check(gaps==0,$"{site.Name} lit stair landing has {gaps} gaps in six directions");
+        }
+    }
+
     internal static void SurveyMap(string path,Action<bool,string> check,TerrainLayout layout)
     {
         string name=layout.ToString();
@@ -1033,6 +1154,7 @@ internal static class SpriteWorldChecks
         }
         var map=b.Finish();
         var land=map.Landscape!;
+        CheckStairVisits(map,name,check);
         var report=land.Inventory.ToArray();
         Console.WriteLine(string.Join(" ",report.GroupBy(r=>r.Function).Select(g=>$"{g.Key}={g.Sum(r=>r.Count)}")));
         Console.WriteLine($"{land.RegionCount} fields, {land.Flights.Length} flights, {land.SplitTiles} layered tiles");
@@ -1206,7 +1328,7 @@ internal static class SpriteWorldChecks
                 CheckHiddenSlope(local,340-256,354-256,398-256,646-576,rise,check);
                 var other=new Scene(Slice(map,44,36,11,16));
                 CheckClosedLip(other,738-704,766-704,646-576,rise,check);
-                CheckClosedLip(other,802-704,846-704,646-576,rise,check);
+                CheckClosedLip(other,802-704,846-704,646-576,rise,check,south:26);
                 CheckHiddenSlope(other,784-704,738-704,766-704,646-576,rise,check);
                 CheckHiddenSlope(other,784-704,802-704,846-704,646-576,rise,check);
                 // The rising outside of a closed turn crosses the hidden

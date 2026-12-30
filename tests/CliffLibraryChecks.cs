@@ -1139,11 +1139,11 @@ internal static class CliffLibraryChecks
             int mid=(r.Left+r.Right)/2;
             float Z(int dx,int north)=>land.Support(mid+dx,r.Top-north);
             return Math.Abs((Z(0,0)-r.Low)/rise-.8f)<.001f &&
-                Z(0,0)==Z(6,0) && Z(6,0)==Z(12,0) && Z(0,10)<Z(12,10) &&
-                Math.Abs(Z(-13,10)-Z(12,10))<.001f &&
+                Z(0,0)==Z(6,0) && Z(6,0)==Z(12,0) && Z(0,10)>Z(0,0) &&
+                Enumerable.Range(r.Left,r.Right-r.Left).All(x=>Math.Abs(Z(x-mid,10)-Z(0,10))<.001f) &&
                 Enumerable.Range(0,Math.Min(r.Top,64)).All(d=>Z(0,d)<=Z(0,d+1)+.001f) &&
                 Enumerable.Range(0,r.Right-mid+28).All(d=>Z(d,0)<=Z(d+1,0)+.001f);
-        }),label+"the landing has one round minimum at 80% and never dips again behind the rim");
+        }),label+"the whole landing rises together from the 80% board and never dips again behind the rim");
         check(land.Ramps.All(r=>Enumerable.Range(r.Left,r.Right-r.Left).All(x=>{
             int first=r.Top*w+x;
             var a=land.Corners(first-w);
@@ -1242,7 +1242,7 @@ internal static class CliffLibraryChecks
                 "both upper rocks wrap around the outline of the stair opening");
             // Tile 439, world (210.51,132.50,54) maps to the 78th row.
             check(land.Height(78*w+210)==rise && land.Height(78*w+301)==rise &&
-                land.Height(78*w+220)==rise && land.Height(78*w+256)<land.Height(78*w+246) &&
+                land.Height(78*w+220)==rise && land.Height(78*w+256)==land.Height(78*w+246) && land.Height(78*w+246)<rise &&
                 land.Height(36*w+256)==rise && land.Height(12*w+256)==rise,
                 "the yellow stroke on 439 marks the full-height cutoff and the north meadow stays level");
             // The marker positions on 438, 439 and 394 are on the

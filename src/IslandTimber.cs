@@ -131,8 +131,7 @@ internal sealed partial class Terrain
                 Top=stair.Top-area.Y,Bottom=stair.Bottom-area.Y,
                 Ease=GroundRamp.ApproachEase(stair.Bottom-stair.Top,stair.High-stair.Low,frame.Reconstruction)
             };
-            var bowl=new StairBowl(ramp.Shelf,ramp.High,site.Radius);
-            float middle=(ramp.Left+ramp.Right)*.5f;
+            var landing=new StairLanding(ramp.Shelf,ramp.High,site.Radius);
             int first=Math.Max(0,ramp.Top-site.Radius-(int)MathF.Ceiling(ramp.Shelf-ramp.High));
             for(int y=first;y<Math.Min(h,ramp.Bottom);y++)
             for(int x=Math.Max(0,ramp.Left);x<Math.Min(w,ramp.Right);x++)
@@ -148,8 +147,7 @@ internal sealed partial class Terrain
                 }
                 else if(!IsFace(i) && (tile.NativeWalk==ramp.Shelf || tile.NativeGrade.HasValue))
                 {
-                    float Z(int u,int v)=>bowl.Height(x+u-middle,y+v-ramp.Top);
-                    SetHilltopCell(x,y,new(Z(0,0),Z(1,0),Z(1,1),Z(0,1)),false);
+                    SetHilltopCell(x,y,landing.Strip(y-ramp.Top),false);
                 }
             }
             if(ramp.Left<0 || ramp.Right>w || ramp.Top<0 || ramp.Bottom>=h)continue;
