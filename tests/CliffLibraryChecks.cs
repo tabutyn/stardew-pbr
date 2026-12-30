@@ -8,6 +8,16 @@ internal static class CliffLibraryChecks
     {
         using var stream=typeof(SpriteInventory).Assembly.GetManifestResourceStream(SpriteInventory.ResourceName)!;
         var entries=SpriteInventory.Read(stream);
+        var tour=CliffVisit.WaterMaps;
+        check(tour.Count==47 && tour.Values.SelectMany(v=>v).SequenceEqual(CliffVisit.WaterStops) &&
+            tour.Values.All(stops=>stops.Select(s=>(s.X,s.Y)).Distinct().Count()==stops.Length &&
+                stops.All(s=>s.X>=0 && s.Y>=0 && s.Through==null && s.Phase==0)),
+            "water tour visits dry stops in stable map order independently of review priorities");
+        check(tour.Values.First()[0] is {Source:"Town",X:22,Y:99} &&
+            tour.Values.Skip(1).First() is {Length:2} ponds && ponds[0] is {Source:"Farm",X:72,Y:27} &&
+            ponds[1]==CliffVisit.Stops.Single(s=>s.Source=="Farm" && s.Label=="South pond") &&
+            tour.Values.All(v=>v[0].Region.Length!=0 && v.All(s=>s.Asset==v[0].Asset)),
+            "water tour begins at the Town bend and reuses the Farm pond shortcut and note coordinates");
         var pages=CliffAssembly.Build().ToArray();
         var native=CliffAssembly.Native().ToArray();
         check(CliffVisit.ForAsset("maps/ToWN") is {Source:"Town",Phase:0,Through:null} &&

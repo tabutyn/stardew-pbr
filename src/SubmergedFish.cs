@@ -439,6 +439,8 @@ internal static class FishHabitat
 
     // Anchor lanes to map coordinates so recapturing a cropped view doesn't
     // re-roll the population. Keep the whole loop in the same body of water.
+    static readonly int[] SearchColumns={40,27,53,33,47,37,43,31,49,35,45,29,51,39,41};
+
     internal static Swimmer[] Populate(Scene scene,Func<int,int,int,SwimMesh?> choose)
     {
         var list=new List<Swimmer>();
@@ -449,9 +451,9 @@ internal static class FishHabitat
         for(int col=area.X/80;col*80<area.X+scene.W;col++)
         {
             int seed=unchecked((row*73856093 ^ col*19349663 ^ 62791)*1640531513)&int.MaxValue;
-            // Narrow rivers can run entirely through the gap between
-            // successive random bands. Search that gap in world space.
-            for(int trial=0;trial<54;trial++)
+            // Keep existing paths first. Between the three river lanes
+            // a pond may have just a few valid centers for the full stroke.
+            for(int trial=0;trial<6+SearchColumns.Length*16;trial++)
             {
                 int x=col*80-area.X,y=row*64-area.Y;
                 if(trial<6)
@@ -462,7 +464,7 @@ internal static class FishHabitat
                 else
                 {
                     int fallback=trial-6;
-                    x+=fallback<16?40:fallback<32?27:53;
+                    x+=SearchColumns[fallback/16];
                     y+=2+4*(fallback%16);
                 }
                 if(x<27 || y<15 || x+27>=scene.W || y+15>=scene.H)continue;

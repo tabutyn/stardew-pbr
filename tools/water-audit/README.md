@@ -2,6 +2,8 @@
 
 [The inventory](inventory.json) records the base game’s stationary water sources, overlays and shoreline candidates. It contains frame numbers and placements. It ships no game textures or maps.
 
+Start with the [water review checklist](REVIEW.md). In Object Review, **Shift+L** opens the map tour.
+
 ## Rebuild
 
 Use .NET 8 and the game’s own MonoGame and xTile assemblies. On Apple silicon, run the second command with x64 .NET under Rosetta if the game libraries are x64.

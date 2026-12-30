@@ -216,12 +216,9 @@ internal sealed partial class Capture
                 else coastBorder[(tx,ty)]=lava;
                 return;
             }
-            // The yard also shows isolated wetland plants. Their solid
-            // pixels interrupt reflections even in the middle of a pool.
-            // The Meadowlands crossing paints submerged stone under its
-            // boards. Its Back stamp still supplies the bank at a crop edge.
-            bool crossingRock=meadowCrossing && x is >=23 and <=25 && y is 19 or 20;
-            var rock=Standard || crossingRock?Sprite(back,true):null;
+            // The two seasonal rock sheets recur in Town, on the Farm
+            // and along other rivers, including interior wet cells.
+            var rock=Sprite(back,true);
             ShoreArt? pad=null;
             // Read the active Buildings frame, not the first frame of the
             // rippling border. Only the native pond atlas has these IDs.
@@ -233,7 +230,7 @@ internal sealed partial class Capture
                 (!(shoreReview || islandFarmLayout) || above==null))return;
             // Uncatalogued water uses the same shared edges without
             // guessing which of its decorations represents the bank.
-            var sprite=Sprite(above)??Sprite(back);
+            var sprite=Sprite(above)??(rock==null?Sprite(back):null);
             // An entirely wet Back frame remains open even next to a
             // collision tile whose atlas cell contains no visible ink.
             bool openSea=belowCliff || sprite==null && back!=null && SeaInk(back,false) &&
@@ -327,11 +324,21 @@ internal sealed partial class Capture
         void Add(int x,int y,Coast cell)
         {
             var ink=cell.OpenSea?lake:Read(cell.Art);
-            if(cell.Pad==null && cell.Rock is { } rock && (rock.Source.Shore??rock.Source.Art) is { } pixels)
+            if(cell.Rock is { } rock && (rock.Source.Shore??rock.Source.Art) is { } pixels)
             {
                 int u=rock.Id%rock.Columns*16,v=rock.Id/rock.Columns*16;
                 if(u+16<=rock.Source.Width && v+16<=rock.Source.Height)
-                    ink=ShoreFit.Pond(ink,j=>pixels[(v+j/16)*rock.Source.Width+u+j%16].PackedValue);
+                {
+                    uint ReadRock(int j)=>pixels[(v+j/16)*rock.Source.Width+u+j%16].PackedValue;
+                    if(cell.Deck!=null)ink=ShoreFit.Pond(ink,ReadRock);
+                    else
+                    {
+                        // Buildings describes the exposed lip. The lower
+                        // Back course is submerged even under a moving pad.
+                        ink??=lake;
+                        (world.BedStone??=new(w,h)).Stamp(x*16,y*16,ReadRock);
+                    }
+                }
             }
             if(ink!=null && Read(cell.Cap) is { } cap)
             {
@@ -357,9 +364,6 @@ internal sealed partial class Capture
                 {
                     var art=new uint[256];
                     for(int j=0;j<256;j++)art[j]=leaf[(v+j/16)*pad.Source.Width+u+j%16].PackedValue;
-                    // On the south pond the brown Back stamp is submerged
-                    // stone. Keep the entire pool open around the leaf.
-                    ink=lake;
                     if((uint)x<columns && (uint)y<(h+15)/16)world.PadArt.Add((x*16,y*16,art));
                 }
             }

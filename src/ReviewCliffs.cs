@@ -48,7 +48,7 @@ internal sealed partial class ReviewYard
     {
         if(!IsCliffMap(name))return null;
         string key=SavedMapName(name)[MapPrefix.Length..];
-        return key==TownStreet.Page?Streets.Visit:CliffVisit.Pages.GetValueOrDefault(key);
+        return key==TownStreet.Page?Streets.Visit:CliffVisit.Pages.GetValueOrDefault(key)??CliffVisit.WaterMaps.GetValueOrDefault(key)?[0];
     }
 
     ReviewCliffMap LoadCliff(CliffVisit visit)
@@ -77,6 +77,18 @@ internal sealed partial class ReviewYard
 
     IEnumerable<Section> CliffAssemblies()=>CliffAssembly.Native().Select(cliff=>
         new Section(cliff.Key,$"{CliffAssembly.Category} · {cliff.Label}",Array.Empty<(Exhibit,bool)>(),Cliff:cliff));
+
+    bool WaterPages=>sections.Count>0 && sections[section].WaterTour;
+
+    List<Section> WaterSections()
+    {
+        Reload();
+        return CliffVisit.WaterMaps.Select(pair=>{
+            var stops=pair.Value;
+            return new Section(pair.Key,stops[0].Label,Array.Empty<(Exhibit,bool)>(),
+                Cliff:new CliffAssembly(stops,pair.Key,stops[0].Label,Array.Empty<string>()),WaterTour:true);
+        }).ToList();
+    }
 
     List<Section> CliffSections()
     {
