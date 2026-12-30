@@ -163,6 +163,7 @@ internal sealed partial class LiveObjects
                 var cell=gate.Cell with {Open=pose==1};
                 var body=new GateBody(cell,gate.PairedStart,gate.PairedEnd);
                 state=(draw,Picture(body,cell,draw));
+                state.Value.Art.ReviewId=gate.Source.QualifiedItemId;
             }
             if(ReferenceEquals(state.Value.Art,gate.Active))continue;
             gate.Active=state.Value.Art;

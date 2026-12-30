@@ -202,6 +202,7 @@ internal sealed partial class LiveObjects
         int rise=(int)MathF.Round(at.Y*16)-y;
         var sheet=chest.Model.Place(x-area.X,y-area.Y-16,chest.Body,rise);
         if(pickups.TryGetValue(tile,out var existing) && existing==sheet)return false;
+        sheet.ReviewId=obj.QualifiedItemId;
         chest.Body=pickups[tile]=sheet;
         return true;
     }

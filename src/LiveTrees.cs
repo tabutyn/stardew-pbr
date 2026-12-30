@@ -135,6 +135,8 @@ internal sealed class LiveTrees
         int left=(int)plant.Tile.X*16-area.X;
         int top=(int)plant.Tile.Y*16+16-frame.Height-area.Y;
         plant.Sprite=shape.Place(left,top,plant.Sprite);
+        plant.Sprite.ReviewId=$"tree:{tree.treeType.Value}:{tree.growthStage.Value}";
+        plant.Sprite.ReviewAsset=tex.Name;
         plant.Last=key;
         dirty=true;
         return true;
@@ -175,6 +177,9 @@ internal sealed class LiveTrees
         int x=(int)plant.Tile.X*16+8-area.X,y=(int)plant.Tile.Y*16+16-area.Y;
         plant.Sprite=crown?model.Pose(x,y,angle,plant.Sprite,cut):null;
         plant.Root=baseArt?.Place(x-8,y-32,plant.Root);
+        var id=$"tree:{tree.treeType.Value}:{Tree.treeStage}";
+        if(plant.Root!=null){plant.Root.ReviewId=id;plant.Root.ReviewAsset=tex.Name;}
+        if(plant.Sprite!=null){plant.Sprite.ReviewId=id;plant.Sprite.ReviewAsset=tex.Name;}
         plant.Angle=angle;
         plant.Model=model;
         plant.Last=null;

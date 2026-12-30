@@ -30,7 +30,7 @@ internal sealed partial class OrbitMenu : IClickableMenu,IDisposable
     readonly IMonitor log;
     readonly WorldNotes notes;
     readonly WorldNoteEditor noteEditor;
-    readonly Func<V3,WorldNote?>? reviewNote;
+    readonly Func<V3,NoteSurface?,WorldNote?>? reviewNote;
     readonly Func<WorldNote,V3?>? reviewNotePosition;
     readonly Action<V3>? reviewApprove;
     internal DisplayMode Channel=>target.Channel;
@@ -53,6 +53,7 @@ internal sealed partial class OrbitMenu : IClickableMenu,IDisposable
     internal bool ElevationReview=>target.Elevation;
     readonly Func<ElevationEdits,ElevationEdits,ElevationEdits> saveElevation;
     Survey? visible;
+    int[]? spareOwners;
     MapWindow visibleArea,submittedArea;
     float[]? spare;
     Task<Survey>? render;
@@ -70,7 +71,7 @@ internal sealed partial class OrbitMenu : IClickableMenu,IDisposable
     public OrbitMenu(Scene scene,Cutout[] actors,View view,V3 focus,
         OrbitDrag start,int x,int y,Task<WorldMesh> mesh,IMonitor log,WorldNotes notes,ElevationEdits mapEdits,
         Func<ElevationEdits,ElevationEdits,ElevationEdits> saveElevation,V3? lantern=null,bool elevation=false,
-        Func<V3,WorldNote?>? reviewNote=null,bool dragging=false,Func<WorldNote,V3?>? reviewNotePosition=null,
+        Func<V3,NoteSurface?,WorldNote?>? reviewNote=null,bool dragging=false,Func<WorldNote,V3?>? reviewNotePosition=null,
         Action<V3>? reviewApprove=null)
     {
         lighting=new OrbitLight(scene,LocalSky.Read(Game1.currentLocation),
@@ -406,6 +407,7 @@ internal sealed partial class OrbitMenu : IClickableMenu,IDisposable
             if(discard)
             {
                 spare=render.Result.Depth;
+                spareOwners=render.Result.PickOwners;
                 discard=false;
             }
             else
@@ -420,6 +422,7 @@ internal sealed partial class OrbitMenu : IClickableMenu,IDisposable
                     if(render.Result.Deferred!=null)dirty=true;
                 }
                 spare=visible?.Depth;
+                spareOwners=visible?.PickOwners;
                 visible=render.Result;
                 HudMinutes=!result.Elevation && result.Channel==DisplayMode.Lit?lighting.PreviewMinutes:null;
                 visibleArea=submittedArea;
@@ -483,6 +486,8 @@ internal sealed partial class OrbitMenu : IClickableMenu,IDisposable
                 Rings=next.Water==WaterView.Hidden?default:rings,WaterMode=next.Water};
         spare=null;
         camera.Reuse(scratch);
+        camera.PickOwners=spareOwners??new int[buffer.Length];
+        spareOwners=null;
         var snapshot=actors;
         if(lighting.Settings!=options)
         {

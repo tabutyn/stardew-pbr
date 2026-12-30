@@ -6,7 +6,7 @@ using StardewValley;
 
 namespace StardewPBR;
 
-internal sealed class WorldNoteEditor
+internal sealed partial class WorldNoteEditor
 {
     readonly WorldNotes notes;
     readonly IMonitor log;
@@ -105,6 +105,7 @@ internal sealed class WorldNoteEditor
     {
         if(input!=null)Game1.game1.Window.TextInput-=OnNoteTextInput;
         input=null;editing=null;noteError="";noteScroll=0;
+        picture=null;AwaitingFrame=false;
         backspace=default;
     }
 
@@ -112,6 +113,7 @@ internal sealed class WorldNoteEditor
     {
         if(editing==null || input==null)return;
         string text=input.Text.Trim();
+        if(!delete && AwaitingFrame){noteError="Waiting for the game image. Save again in a moment.";return;}
         if(!delete && text.Length==0){noteError="Enter a note before saving.";return;}
         editing.Text=text;
         editing.UpdatedUtc=DateTime.UtcNow;
@@ -124,7 +126,7 @@ internal sealed class WorldNoteEditor
         }
         try
         {
-            if(!notes.Save(editing,delete))
+            if(!notes.Save(editing,delete,picture))
             {
                 noteError="This note was deleted. Copy any new text before closing.";
                 return;
@@ -133,7 +135,12 @@ internal sealed class WorldNoteEditor
         }
         catch(Exception ex)
         {
-            noteError="Could not save. Check the notes file and permissions.";
+            if(picture!=null && !delete)
+            {
+                picture=null;
+                noteError="Save failed. Save again to try without the screenshot.";
+            }
+            else noteError="Could not save. Check the notes file and permissions.";
             log.Log($"Could not save world notes. {ex.Message}",LogLevel.Warn);
         }
     }
@@ -262,6 +269,8 @@ internal sealed class WorldNoteEditor
                     editing.ResolutionCommit[..Math.Min(7,editing.ResolutionCommit.Length)]+")"):
                 (enterSaves?"Enter saves · Shift+Enter adds a line":"Ctrl+Enter saves · Enter adds a line")+
                 (OperatingSystem.IsMacOS()?" · Option+Backspace deletes a word":" · Ctrl+Backspace deletes a word");
+        if(noteError.Length==0 && !existing && picture!=null)
+            hint="Screenshot ready · "+editing.ModelId+"   "+hint;
         var hintText=new NoteText(hint);
         var hintLines=hintText.Lines(panel.Width-40,MeasureNote);
         for(int j=0;j<Math.Min(2,hintLines.Count);j++)

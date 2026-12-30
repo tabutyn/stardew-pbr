@@ -12,6 +12,7 @@ internal sealed record Frame(int Width, int Height, byte[] Rgb, int[] Owner,
 {
     // Inferred vertical distance between adjacent walkable terraces.
     public int TerraceRise { get; init; }=WalkLevels.Rise;
+    internal IReadOnlyDictionary<int,SpriteOrigin>? ReviewSources {get;init;}
     internal byte[]? TurfHeights {get;init;}
     internal bool NativeFarmCourses {get;init;}
     internal bool FixedTerraces {get;init;}
@@ -52,6 +53,9 @@ internal sealed class Cutout
     internal Vector3 ShadowTransmission;
     public int AnchorX {get;set;}
     public int AnchorY {get;set;}
+    // Source identity follows the posed cutout, even after it moves
+    // off the tile where it was spawned.
+    internal string? ReviewId,ReviewAsset;
     internal int ProxyOwner {get;set;}=-1;
     internal bool TerrainRoot {get;set;}
     internal bool RootFrame {get;init;}
@@ -98,7 +102,7 @@ internal sealed class Cutout
         AnchorY=Y=top+art.Y;
         Width=art.Width;Height=art.Height;Top=art.Top;
         alpha=art.alpha;color=art.color;shared=true;
-        Prop=prop;
+        Prop=prop;ReviewId=art.ReviewId;ReviewAsset=art.ReviewAsset;
     }
 
     // Call only for covered texels. Resources and moving bodies share the

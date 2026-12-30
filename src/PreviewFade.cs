@@ -9,6 +9,11 @@ namespace StardewPBR;
 internal sealed class PreviewFade : IDisposable
 {
     Texture2D? previous;
+    // Borrow the exact textures used for presentation, including level
+    // adjustment. A note may be requested halfway through a Q comparison.
+    internal Texture2D? Presented {get;private set;}
+    internal Texture2D? Underneath {get;private set;}
+    internal byte Amount {get;private set;}
     GraphicsFade fade;
     bool blending;
     DisplayMode channel;
@@ -40,7 +45,11 @@ internal sealed class PreviewFade : IDisposable
             if(amount>=1)blending=false;
             else batch.Draw(previous!,at,null,Color.White,0,Vector2.Zero,scale,SpriteEffects.None,0);
         }
-        batch.Draw(screen,at,null,Color.White*amount,0,Vector2.Zero,scale,SpriteEffects.None,0);
+        var tint=Color.White*amount;
+        Presented=screen;
+        Underneath=amount<1?previous:null;
+        Amount=tint.A;
+        batch.Draw(screen,at,null,tint,0,Vector2.Zero,scale,SpriteEffects.None,0);
     }
 
     public void Dispose()=>previous?.Dispose();

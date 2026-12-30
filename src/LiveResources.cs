@@ -205,7 +205,13 @@ internal sealed class LiveResources
                 if(shapes.Count>=128)shapes.Clear();
                 shapes.Add(key,frame);
             }
-            return frame.Model?.Place(x,y,last);
+            var placed=frame.Model?.Place(x,y,last);
+            if(placed!=null)
+            {
+                placed.ReviewId=state.Crop!=null?"giantcrop:"+state.Crop:"resource:"+state.Index;
+                placed.ReviewAsset=texture.Name;
+            }
+            return placed;
         }
         catch(Exception ex)
         {

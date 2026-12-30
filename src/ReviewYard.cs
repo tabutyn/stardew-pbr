@@ -155,7 +155,7 @@ internal sealed partial class ReviewYard
                 if(live.ReviewPick((e.Cursor.AbsolutePixels/4f).ToPoint(),true) is V3 hit)
                 {
                     if(e.Button==SButton.P)Approve(hit);
-                    else editor.Open(CreateNote(hit)!,false,live.ReviewScene);
+                    else EditWorld(CreateNote(hit)!,e.Cursor);
                 }
             }
             return;
@@ -188,7 +188,7 @@ internal sealed partial class ReviewYard
                 Hint("Point at the ground or a model and press Z once the scene loads.");
                 return;
             }
-            if(CreateNote(contact) is { } draft)editor.Open(draft,false,live.ReviewScene);
+            if(CreateNote(contact) is { } draft)EditWorld(draft,e.Cursor);
         }
     }
 
@@ -703,9 +703,7 @@ internal sealed partial class ReviewYard
         {
             // Unidentified pieces are precisely what a map audit should
             // capture. Keep a positional note without approving a neighbor.
-            if(nativeCliff!=null && !InRoom)
-                return new WorldNote {Map=SavedMapName(yard!.NameOrUniqueName),Save=SaveId,X=hit.X,Y=hit.Y,Z=hit.Z};
-            return null;
+            return new WorldNote {Map=SavedMapName(Game1.currentLocation.NameOrUniqueName),Save=SaveId,X=hit.X,Y=hit.Y,Z=hit.Z};
         }
         var local=InRoom?hit:hit-station.Anchor;
         return new WorldNote{
@@ -721,7 +719,7 @@ internal sealed partial class ReviewYard
         {
             string name=SavedMapName(note.Map);
             var place=Game1.currentLocation;
-            bool here=name==place.NameOrUniqueName && (note.Save==SaveId || note.ModelId!=null);
+            bool here=name==place.NameOrUniqueName && (note.Save==SaveId || !note.Positional);
             if(!here && IsCliffMap(name) && CliffSource(name) is {Phase:0,Through:null} source)
                 here=TerrainMapKey.From(source.Asset,source.Region)==TerrainMapKey.From(place.mapPath.Value,place.Name);
             return here && float.IsFinite(note.X) && float.IsFinite(note.Y) && float.IsFinite(note.Z)?
@@ -734,7 +732,7 @@ internal sealed partial class ReviewYard
                 ?new V3(note.X,note.Y,note.Z):null;
         }
         if(IsInteriorMap(note.Map))return null;
-        if(note.ModelId==null)
+        if(note.Positional)
             return SavedMapName(note.Map)==SavedMapName(yard!.NameOrUniqueName) &&
                 float.IsFinite(note.X) && float.IsFinite(note.Y) && float.IsFinite(note.Z)
                 ?new V3(note.X,note.Y,note.Z):null;
@@ -794,7 +792,7 @@ internal sealed partial class ReviewYard
         try
         {
             var saved=notes.Load();
-            markers=saved.Where(n=>(n.ModelId!=null || n.Save==SaveId || IsCliffMap(n.Map)) && NotePosition(n)!=null).ToList();
+            markers=saved.Where(n=>(!n.Positional || n.Save==SaveId || IsCliffMap(n.Map)) && NotePosition(n)!=null).ToList();
             IndexRooms(saved);
             comments=SpriteInventory.Comments(saved);
             entries=inventory.Load();

@@ -268,8 +268,14 @@ internal static class NoteGeometryChecks
             var buffer=new uint[w*h];
             var lens=new OrbitLens(w,h,new(bankX,top+20,-fall),new(bankX,top+20+fall));
             var camera=new Survey(w,h,view,false,buffer,lens:lens,mesh:mesh,calibration:Reconstruction.Game);
+            actor.ReviewId="actor:probe";
+            camera.PickOwners=new int[buffer.Length];
             camera.Reuse(cache);
             camera.DrawBands(smooth,new[]{actor},light,bands);
+            int body=Array.IndexOf(camera.PickOwners,ActorRays.Owner(0));
+            check(body>=0 && camera.SurfaceOwner(body%w,body/w)?.Id=="actor:probe" &&
+                camera.SurfaceOwner(-1,0)==null && camera.SurfaceOwner(w,h)==null,
+                $"the presented orbit hit retains the foreground owner through reflections at {view}, {bands} bands");
             return(buffer,camera.Depth);
         }
         var original=new Orbit(0,30);

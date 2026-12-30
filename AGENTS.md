@@ -14,6 +14,8 @@ Gameplay, orbit, the developer yard and terrain editing must use the same world 
 
 ## Model preview notes
 
+For new pins inspect `ModelId`, `Evidence.Surface` and the marked local PNG in `world-note-images/<note ID>.png` when available. Use the map layer stack as context for the picked part. Keep screenshots local to the machine that captured them. Preserve the JSON evidence when syncing or resolving notes.
+
 Read `world-notes.json` on the latest branch before addressing viewer comments. Skip notes with `Resolved: true`. Keep the original text and coordinates so the user can inspect the result. After fixing and testing a note, set `Resolved` to true, add a short `Resolution`, the source commit in `ResolutionCommit`, and a UTC timestamp in `ResolvedUtc`. Commit the notes with the work. Reopen a note only when its fix is being revisited. Preserve new notes and user deletions when merging. Combine all deleted IDs in [world-note-deletions.json](world-note-deletions.json) and omit their records from the shared notes.
 
 

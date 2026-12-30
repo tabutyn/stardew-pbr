@@ -102,6 +102,32 @@ internal sealed partial class Survey
     int[]? fragmentOwner;
     bool[]? fragmentMetal;
 
+    // Depth and selection live as long as the image being displayed.
+    // The lighting scratch buffer is reused for reflections and the next
+    // draw, and diagnostic channels do not necessarily light fragments.
+    internal int[]? PickOwners {get;set;}
+    Cutout[]? pickActors;
+    int sheetPick=-1;
+    internal NoteSurface? SurfaceOwner(int x,int y)
+    {
+        if(PickOwners==null || SurfaceAt(x,y) is not Vector3 hit)return null;
+        int id=PickOwners[y*rw+x],actor=ActorRays.Owner(0)-id;
+        if(pickActors!=null && (uint)actor<pickActors.Length)
+            return NoteSurface.Actor(pickActors[actor],scene.Frame.Area,actor);
+        if(id<0)
+        {
+            int u=(int)Floor(hit.X),v=(int)Floor(hit.Y-hit.Z);
+            if((uint)u<w && (uint)v<h)
+            {
+                int back=scene.Frame.Owner[v*w+u];
+                if((uint)back<scene.Frame.Sprites.Length &&
+                    scene.Frame.Sprites[back].Kind is Kind.Ground or Kind.Paving or Kind.Water or Kind.Ridge or Kind.Wood)
+                    id=back;
+            }
+        }
+        return NoteSurface.Static(scene,id,(uint)id<scene.Proxies.Length?scene.Proxies[id].Form.ToString():"Terrain");
+    }
+
     public float Scale=>scale;
     public float[] Depth=>depth;
 
@@ -245,6 +271,7 @@ internal sealed partial class Survey
 
     internal void DrawBands(Scene scene,Cutout[]? actors,OrbitLight? light,int bands)
     {
+        if(PickOwners!=null)pickActors=actors;
         this.scene=scene;owner=-1;sheet=null;firstRow=0;endRow=rh;
         if(paint && light!=null && !materialChannel && channel!=DisplayMode.Original)
         {
@@ -529,6 +556,7 @@ internal sealed partial class Survey
                 uint ink=paint?OrbitArt.Sample(scene,-1,null,u,v):flat;
                 pixels[i]=materialChannel?MaterialPixel(-1,u,v,ink,false):ink;
                 depth[i]=z;
+                if(PickOwners!=null)PickOwners[i]=-1;
                 if(fragmentNormal==null)continue;
                 fragmentNormal[i]=Vector3.UnitZ;
                 fragmentOwner![i]=-1;
@@ -595,7 +623,12 @@ internal sealed partial class Survey
             NativeSurfaces();
         timber=default;owner=-1;
         foreach(var s in scene.Sheets)
-            if(!Crown(s.ProxyOwner))Panel(s);
+        {
+            if(Crown(s.ProxyOwner))continue;
+            sheetPick=s.ProxyOwner;
+            Panel(s);
+        }
+        sheetPick=-1;
         if(townCrowns)
         {
             sheet=null;
@@ -669,6 +702,7 @@ internal sealed partial class Survey
         int i=y*rw+x;
         if(!authoredOrder && d<=depth[i])return;
         depth[i]=d;
+        if(PickOwners!=null)PickOwners[i]=id==-1 && sheetPick>=0?sheetPick:id;
         if(normals)
         {
             pixels[i]=Pack(Scene.EncodeNormal(calibration.Normal(normal)));
@@ -2208,6 +2242,7 @@ internal sealed partial class Survey
                     }
                 }
                 depth[i]=z;
+                if(PickOwners!=null)PickOwners[i]=owner==-1 && sheetPick>=0?sheetPick:owner;
                 if(tones.X>0)
                 {
                     pixels[i]=Clay(tones.X+u*tones.Y+v*tones.Z);

@@ -71,6 +71,7 @@ internal sealed partial class LiveObjects
         }
         int left=(int)tile.X*16-area.X,top=(int)tile.Y*16-area.Y;
         fixture.Body=prop.Place(left,top-style.Lift,prior);
+        fixture.Body.ReviewId=obj.QualifiedItemId;
         if(fixture.Pose.Hidden)pickups.Remove(tile);
         else pickups[tile]=fixture.Body;
         return true;

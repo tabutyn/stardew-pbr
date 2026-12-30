@@ -175,7 +175,7 @@ internal sealed partial class LiveObjects
         var pixels=Pixels(id,bubble);
         if(pixels==null)return null;
         int w=bubble?20:16,h=bubble?24:16;
-        var layer=new Cutout(x,bottom,w,h);
+        var layer=new Cutout(x,bottom,w,h){ReviewId=id};
         for(int j=0;j<h;j++)
         for(int i=0;i<w;i++)
         {
@@ -203,6 +203,7 @@ internal sealed partial class LiveObjects
             models.Add(key,shape=body);
         }
         pickups[tile]=shape.Place(left,top);
+        pickups[tile].ReviewId=id;
         return true;
     }
 
@@ -302,6 +303,7 @@ internal sealed partial class LiveObjects
                 if(fitted!=null)
                 {
                     pickups[tile]=fitted.Place(left,top);
+                    pickups[tile].ReviewId=id;
                     return true;
                 }
             }
@@ -309,6 +311,7 @@ internal sealed partial class LiveObjects
             sheet=Picture(id,left+8,top+16);
             if(sheet==null)return false;
         }
+        sheet.ReviewId=id;
         pickups[tile]=sheet;
         return true;
     }

@@ -580,7 +580,7 @@ internal sealed partial class Capture
                 var bounds=body==null?(Game1.player.mount?.GetBoundingBox()??Game1.player.GetBoundingBox()):default;
                 var root=(X:bounds.Center.X/4-Area.X,Y:bounds.Bottom/4-Area.Y);
                 var sheet=new Cutout(l+(r-l+1)/2,b+1,r-l+1,b-t+1,dx:phaseX,dy:phaseY)
-                    {SupportAnchor=heldTool?root:null};
+                    {SupportAnchor=heldTool?root:null,ReviewAsset=body?.Name};
                 bool swimming=false;
                 var profile=ActorProfile.Default;
                 // Reuse the standing anchor across the walk cycle, even
@@ -912,6 +912,7 @@ internal sealed partial class Capture
     readonly Color[] pixels;
     readonly int[] owner;
     readonly List<Kind> kinds=new(){Kind.Ground};
+    readonly Dictionary<int,SpriteOrigin> reviewSources=new();
     readonly uint[] underlay;
     HashSet<int>? fenceShade;
     readonly WaterSurface.Bed[]? bed;
@@ -2191,6 +2192,11 @@ internal sealed partial class Capture
         {
             parts.Add((k,tx,ty),id=kinds.Count);kinds.Add(k);
         }
+        // Keep the first native draw for each assembled prop. Ground is
+        // shared across cells and uses the map's actual layer at the pin.
+        if(id>0 && k is not (Kind.Ground or Kind.Paving or Kind.Wood or Kind.Water or Kind.Ridge) && tex.Name.Length>0)
+            reviewSources.TryAdd(id,new(tex.Name,(int)MathF.Round(xy.X),(int)MathF.Round(xy.Y),
+                (int)MathF.Round(Math.Abs(q.Span.X)),(int)MathF.Round(Math.Abs(q.Span.Y))));
         if(model is Design.MapTradeTank or Design.MapCenterTank || GlassRoomArt.Frame(model))
             world.FixtureGlazing.Add(id);
         if(pondLayer is { } pondBounds)
@@ -3090,7 +3096,7 @@ internal sealed partial class Capture
                 world.Paint[id]=tree;
         }
         return new(w,h,rgb,owner,sprites,lights,trees.Values.Where(t=>t.Top!=0).Concat(forest.Values).Concat(orchardTrees.Values.Where(t=>t.Top!=0)).ToArray(),
-            tiles,region,Standard,underlay){Swatch=swatch,Reconstruction=Reconstruction.Game,Indoors=!outdoorsMap,ReviewChannel=reviewChannel,ShoreReference=bed,TerrainOnly=terrainOnly,FixedTerraces=fixedTerraces,NativeFarmCourses=farmCourses,TurfHeights=FitGroundTiers(),
+            tiles,region,Standard,underlay){ReviewSources=reviewSources,Swatch=swatch,Reconstruction=Reconstruction.Game,Indoors=!outdoorsMap,ReviewChannel=reviewChannel,ShoreReference=bed,TerrainOnly=terrainOnly,FixedTerraces=fixedTerraces,NativeFarmCourses=farmCourses,TurfHeights=FitGroundTiers(),
             TerraceRise=Hilltop?WalkLevels.HilltopRise:WalkLevels.Rise,Profiles=profiles,TerrainSprites=terrainSprites,World=world,ElevationEdits=edits,Railings=railings.Values.ToArray(),Suspensions=spans};
     }
 }

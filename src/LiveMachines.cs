@@ -98,6 +98,7 @@ internal sealed partial class LiveObjects
         machine.Index=index;
         machine.Offset=offset;
         machine.Body=model.Place(left,top-16,machine.Body);
+        machine.Body.ReviewId=obj.QualifiedItemId;
         machine.Hidden=obj.isTemporarilyInvisible;
         if(machine.Hidden)pickups.Remove(tile);
         else pickups[tile]=machine.Body;

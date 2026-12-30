@@ -47,7 +47,7 @@ internal sealed partial class ReviewYard
             yield return new(model.Id,"Developer yard",model.Category,model.Name,Page:sections[section].Key,Model:model.Id);
         }
     }
-    internal IEnumerable<WorldNote> UnplacedNotes()=>notes.Load().Where(n=>IsQueueMap(n.Map) && n.ModelId==null);
+    internal IEnumerable<WorldNote> UnplacedNotes()=>notes.Load().Where(n=>IsQueueMap(n.Map) && n.Positional);
     internal bool HasRoute=>route.Length>0 || history.Count>0;
     internal IReadOnlyList<ReviewDestination> Destinations=>catalog??=Index();
     internal void BackToAisle(){if(live.CloseOrbitForReview())LeaveRoom();}

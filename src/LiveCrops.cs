@@ -147,7 +147,13 @@ internal sealed partial class LiveCrops
         int y=(int)MathF.Ceiling(pose.Position.Y/4-.5f)-24-area.Y;
         if(shape==null)return null;
         if(key.Sway!=0){x-=FieldGrowth.Pad;y-=FieldGrowth.Pad;}
-        return pot==null?shape.Place(x,y):PlacedShape.OnPotSoil(shape,pot,x,y);
+        var body=pot==null?shape.Place(x,y):PlacedShape.OnPotSoil(shape,pot,x,y);
+        if(body!=null)
+        {
+            body.ReviewId="crop:"+crop.netSeedIndex.Value;
+            body.ReviewAsset=tex.Name;
+        }
+        return body;
     }
 
     PropShape? Build(Variant key)

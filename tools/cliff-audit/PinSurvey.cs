@@ -47,7 +47,11 @@ internal static class PinSurvey
                 unknown.Add(id);
                 continue;
             }
-            pins.Add(new{id,asset,x,y,stack});
+            // The native layers are context. A foreground model can own
+            // the pinned pixel even when every tile in the stack is flat.
+            JsonElement? Field(string key)=>pin.TryGetProperty(key,out var value)?value:null;
+            pins.Add(new{id,asset,x,y,stack,modelId=Field("ModelId"),revision=Field("ModelRevision"),
+                evidence=Field("Evidence"),screenshot=Field("Screenshot")});
         }
         foreach(var (asset,map) in maps)
         foreach(var layer in map.Layers)

@@ -32,6 +32,7 @@
     <Compile Include="../src/ShadowDevice.cs" />
     <Compile Include="../src/ShadowContext.cs" />
     <Compile Include="../src/WorldNotes.cs" />
+    <Compile Include="../src/NoteEvidence.cs" />
     <Compile Include="../src/NativeShadowInk.cs" />
     <Compile Include="../src/MenuRelief.cs" />
     <Compile Include="../src/TerrainStrokeBounds.cs" />

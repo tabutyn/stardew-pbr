@@ -46,6 +46,9 @@ public sealed class WorldNote
     public float Y { get; set; }
     public float Z { get; set; }
     public string Text { get; set; } = "";
+    public NoteEvidence? Evidence { get; set; }
+    public NoteImage? Screenshot { get; set; }
+    internal bool Positional=>ModelId==null || Evidence?.Positional==true;
     public GroundSprite? GroundSprite { get; set; }
     internal string Header(float width,Func<string,float> measure)
     {
@@ -65,6 +68,24 @@ public sealed class WorldNote
     public float? ModelX { get; set; }
     public float? ModelY { get; set; }
     public float? ModelZ { get; set; }
+    internal void Attach(NoteSurface surface,string camera,string channel,string? build,
+        float? yaw=null,float? elevation=null,float? zoom=null)
+    {
+        // A position with a runtime ID is still a location in this save.
+        // Only catalog exhibits have movable model-relative coordinates.
+        bool positional=ModelId==null;
+        if(positional)
+        {
+            if(surface.Owner<0 && surface.Kind!="Terrain")GroundSprite=null;
+            ModelId=GroundSprite is { } tile
+                ?$"tile:{ShoreCatalog.Family(tile.Sheet)}:{tile.Layer}:{tile.Number}"
+                :surface.Id;
+            ModelName=surface.Design??surface.Kind;
+            ModelRevision=build;
+        }
+        Evidence=new(camera,channel,build,surface,positional,yaw,elevation,zoom);
+    }
+
     internal WorldNote Copy()=>(WorldNote)MemberwiseClone();
     public DateTime UpdatedUtc { get; set; }
     // Keep completed notes in the viewer for inspection. Removing a note
@@ -139,7 +160,12 @@ internal sealed class WorldNotes
         return notes;
     }
 
-    internal bool Save(WorldNote note,bool delete)
+    // Derive paths only from generated IDs. Never use an imported
+    // screenshot path as a filesystem instruction.
+    static string? ImageName(string id)=>Guid.TryParseExact(id,"N",out _)?
+        $"world-note-images/{id}.png":null;
+
+    internal bool Save(WorldNote note,bool delete,NotePicture? picture=null)
     {
         using var mutex=new Mutex(false,"StardewPBR.WorldNotes");
         bool locked;
@@ -168,7 +194,34 @@ internal sealed class WorldNotes
                 if(index<0)notes.Add(note);
                 else notes[index]=note;
             }
-            Write(path,notes);
+            string? name=ImageName(note.Id);
+            string? file=name==null?null:Path.Combine(Path.GetDirectoryName(path)!,name);
+            var previous=note.Screenshot;
+            bool created=false;
+            try
+            {
+                if(!delete && picture!=null && file!=null && previous==null)
+                {
+                    Directory.CreateDirectory(Path.GetDirectoryName(file)!);
+                    string temp=file+"."+Guid.NewGuid().ToString("N")+".tmp";
+                    try
+                    {
+                        using(var output=File.Create(temp))picture.Write(output);
+                        File.Move(temp,file);
+                        created=true;
+                        note.Screenshot=new(name!,picture.Width,picture.Height,picture.X,picture.Y);
+                    }
+                    finally {if(File.Exists(temp))File.Delete(temp);}
+                }
+                Write(path,notes);
+            }
+            catch
+            {
+                note.Screenshot=previous;
+                if(created)File.Delete(file!);
+                throw;
+            }
+            if(delete && file!=null && previous?.File==name)File.Delete(file);
             observed=Snapshot();
         }
         finally {mutex.ReleaseMutex();}

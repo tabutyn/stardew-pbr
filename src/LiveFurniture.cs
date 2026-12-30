@@ -287,10 +287,12 @@ internal sealed class LiveFurniture
             state.Pose=pose;
             state.Generation=generation;
             state.Sheet=Place(item,pose);
+            if(state.Sheet!=null)state.Sheet.ReviewId=item.QualifiedItemId;
             state.Display=null;
             if(state.Sheet!=null && pose.Held!=null)
             {
                 state.Display=Display(item,pose,state.Sheet);
+                if(state.Display!=null)state.Display.ReviewId=pose.Held;
                 // Leave unsupported held-item drawing with the game.
                 if(state.Display==null)state.Sheet=null;
             }

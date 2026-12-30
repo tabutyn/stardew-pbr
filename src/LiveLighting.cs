@@ -19,7 +19,7 @@ internal sealed class LiveLighting
     internal void UpdateFish(Scene scene,float seconds)=>fish.Update(scene,Game1.currentLocation,helper,log,seconds);
     readonly WorldNotes notes;
     internal WorldNotes Notes=>notes;
-    internal Func<System.Numerics.Vector3,WorldNote?>? ReviewNote;
+    internal Func<System.Numerics.Vector3,NoteSurface?,WorldNote?>? ReviewNote;
     internal Func<WorldNote,System.Numerics.Vector3?>? ReviewNotePosition;
     internal Action<System.Numerics.Vector3>? ReviewApprove;
     internal Func<bool>? ReviewEditing;
@@ -28,6 +28,19 @@ internal sealed class LiveLighting
     // only exposes lit frames. Never pick against the previous location.
     internal Scene? ReviewScene=>farm==Game1.currentLocation && shown!=null?Renderer?.Scene:null;
     internal Frame? ReviewFrame=>ReviewScene?.Frame;
+    internal string ReviewChannel=>InspectionViews.Current(shown?.Mode??DisplayMode.Original,
+        GpuComposite.Device?.Inspect??LightInspection.Combined).ToString();
+
+    internal NoteSurface? ReviewOwner(Point pixel)
+    {
+        if(ReviewScene is not { } scene)return null;
+        var area=scene.Frame.Area;
+        int x=pixel.X-area.X,y=pixel.Y-area.Y;
+        if((uint)x>=scene.W || (uint)y>=scene.H)return null;
+        var hit=scene.Pick(x,y,cursorActors);
+        return hit.Owner<0?NoteSurface.Actor(cursorActors[-1-hit.Owner],area,-1-hit.Owner):
+            NoteSurface.Static(scene,hit.Owner,hit.Form.ToString());
+    }
 
     internal System.Numerics.Vector3? ReviewPick(Point worldPixel,bool includeFloor=false)
     {

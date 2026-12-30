@@ -204,6 +204,7 @@ internal sealed class LiveGrass
             int left=(int)MathF.Ceiling(b.Origin.X/4-.5f)-area.X;
             int top=(int)MathF.Ceiling(b.Origin.Y/4-.5f)-area.Y;
             patch.Stems[i]=shape.Place(left,top,patch.Stems[i]);
+            patch.Stems[i].ReviewAsset=b.Texture.Name;
         }
         return true;
     }

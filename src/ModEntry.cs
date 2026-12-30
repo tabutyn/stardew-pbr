@@ -24,7 +24,10 @@ public sealed class ModEntry : Mod
         };
         var revision=new DirectoryInfo(helper.DirectoryPath).Parent?.Parent?.Name;
         if(revision is {Length:40} && revision.All(Uri.IsHexDigit))
+        {
+            WorldNoteEditor.Build=revision;
             Monitor.Log($"Loaded Stardew PBR build {revision[..12]}.",LogLevel.Info);
+        }
         try
         {
             var harmony=new Harmony(ModManifest.UniqueID);
@@ -140,7 +143,7 @@ public sealed class ModEntry : Mod
             }
         });
         var review=new ReviewYard(helper,Monitor,live,live.Notes,config);
-        live.ReviewNote=review.CreateNote;
+        live.ReviewNote=review.CreateOrbitNote;
         live.ReviewNotePosition=review.NotePosition;
         live.ReviewApprove=review.Approve;
         live.ReviewEditing=()=>review.Editing;
@@ -150,6 +153,7 @@ public sealed class ModEntry : Mod
         new ViewBrightness(Monitor).Bind(helper,live);
         menuLighting = new MenuLighting(helper,Monitor,new Harmony(ModManifest.UniqueID),live,aperture,panel);
         startup?.Open(helper,Monitor);
+        helper.Events.Display.RenderedWorld += review.ObserveWorld;
         helper.Events.Display.RenderedWorld += live.DrawCursor;
         helper.Events.Display.Rendered += live.DrawIndoorCursor;
         panel.Bind(live,review);
