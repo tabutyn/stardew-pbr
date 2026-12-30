@@ -8,6 +8,8 @@ namespace StardewPBR;
 internal sealed class Reflections
 {
     internal readonly CursorRipples Cursor=new();
+    internal readonly LakeBed Bed;
+    readonly uint[] bottom;
     // All views, including shadow receivers, see the same switch. Retain
     // the school so enabling it within a game tick restores the same fish.
     volatile Swimmer[] school=Array.Empty<Swimmer>();
@@ -33,6 +35,8 @@ internal sealed class Reflections
     public Reflections(Scene scene)
     {
         map=scene;land=scene.Terrain!;
+        Bed=new(scene.Frame,land);
+        bottom=Survey.NativeBottom(scene,Bed);
         w=scene.W;h=scene.H;
         source=new int[w*h];
         var heights=new HashSet<int>();
@@ -296,7 +300,7 @@ internal sealed class Reflections
     // in the worker's window. The render thread resolves the mirrored texel
     // against this draw's sprites, even between ripple updates.
     internal readonly record struct Sample(int Mirror,Vector3 Tint,Vector3 Still,Vector3 Sun,
-        Vector3 Incident,float Mix,float ActorMix,float Crest,float Coverage,Vector3 WaterShare,Vector2 Bend=default,int Width=0,Vector3 Normal=default)
+        Vector3 Incident,float Mix,float ActorMix,float Crest,float Coverage,Vector3 WaterShare,Vector2 Bend=default,int Width=0,Vector3 Normal=default,Vector3 BedTint=default)
     {
         internal MirrorRay Resolve(Dictionary<int,ActorSample>? moving,int clearance)
         {
@@ -315,7 +319,7 @@ internal sealed class Reflections
             var color=image.Color+image.Sun*exposure;
             // Use the premultiplied water's share of each original
             // channel. The stone beneath the wash keeps its own lighting.
-            factor*=Vector3.One+WaterShare*(Tint*(1-mix)-Vector3.One);
+            factor*=Vector3.One+WaterShare*((Tint+BedTint)*(1-mix)-Vector3.One);
             if(fish!=null && Mirror>=0 && receiver>=0 && fish.Count!=0)
             {
                 var below=fish.Through(receiver,Width,Bend);
@@ -356,6 +360,18 @@ internal sealed class Reflections
         n=Vector3.Normalize(n+new Vector3(bend*.75f,0));
         int s=paintedEdge?-1:Source(plane);
         var waterTint=Tint(plane)*WakeGain(rise);
+        // Express the transmitted floor as an albedo correction. The
+        // compositor lights it with the water instead of emitting light.
+        Vector3 floorTint=default;
+        if(!paintedEdge && bottom.Length!=0 && bottom[plane]!=0)
+        {
+            uint grain=bottom[plane];
+            int j=plane*3;
+            var rgb=map.Frame.Rgb;
+            var baseInk=new Vector3(rgb[j],rgb[j+1],rgb[j+2]);
+            var substrate=Survey.Transmitted(grain)/Vector3.Max(baseInk,new Vector3(28));
+            floorTint=(substrate-waterTint)*((grain>>24)/255f);
+        }
         Vector3 color,sun=Vector3.Zero;
         float mix,actorMix=.60f;
         if(s>=0)
@@ -393,6 +409,6 @@ internal sealed class Reflections
         }
         return new(paintedEdge?-1:plane,waterTint,color,sun,ambient+direct[plane]+torches[plane],
             mix,actorMix,glint*amplitude+Max(0,ring)*3+wash*4,coverage,share,bend,w,
-            paintedEdge?default:n);
+            paintedEdge?default:n,floorTint);
     }
 }

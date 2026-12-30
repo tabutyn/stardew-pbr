@@ -3,7 +3,7 @@ using System.Numerics;
 namespace StardewPBR;
 
 internal enum ProbeMode { Exact, Single, TwoGrid, Cascades }
-internal enum LightInspection { Combined, Direct, Bounce }
+internal enum LightInspection { Combined, Direct, Bounce, Send }
 
 internal sealed unsafe partial class ShadowDevice
 {
@@ -135,7 +135,8 @@ internal sealed unsafe partial class ShadowDevice
            (fill==default)!=(lastFill==default) || MathF.Abs(lastExposure-sky.OutdoorExposure)>.025f ||
            Vector3.DistanceSquared(lastBeam,sky.Beam)>.0004f ||
            (lastBeam==default)!=(sky.Beam==default) ||
-           sky.Beam!=default && Vector3.DistanceSquared(lastDir,sky.Direction)>.0016f)
+           sky.Beam!=default && Vector3.DistanceSquared(lastDir,sky.Direction)>
+               (data.Windows.Count>0 && sky.PreviewMinutes.HasValue?0f:.0016f))
         {
             lastExposure=sky.OutdoorExposure;
             lastBeam=sky.Beam;lastDir=sky.Direction;lastFill=fill;
@@ -246,6 +247,7 @@ internal sealed unsafe partial class ShadowDevice
         use(probeProgram);
         if(!gl.Legacy)((delegate* unmanaged<uint,void>)gl.Get("DisableVertexAttribArray"))(0);
         BindEnvironment(data);
+        BindWindows(data,probePanes);
         four(P("tileGrid"),tiles.Left,tiles.Top,tiles.Width,tiles.Height);
         triple(P("tableSize"),listMap.W,listMap.H,FixtureTiles.Side);
         triple(P("atlas"),geometry.W,geometry.H,data.Scale.ZScale);
@@ -337,6 +339,6 @@ internal sealed unsafe partial class ShadowDevice
         triple(U("chart"),geometry.W,geometry.H,active?(int)Grids:0);
         number(U("inspectLight"),(int)Inspect);
         void Sample(int unit,Image map){Unit(unit);bindTexture(Texture,active?map.Id:field.Id);}
-        Sample(9,geometry);Sample(10,spread);Sample(11,nearBounce);Sample(12,farBounce);
+        Sample(9,geometry);Sample(10,spread);Sample(11,nearBounce);Sample(12,farBounce);Sample(14,outgoing);
     }
 }

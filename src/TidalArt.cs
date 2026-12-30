@@ -184,33 +184,6 @@ internal sealed partial class Terrain
     // The water mesh continues through the silhouette. Only the exposed
     // perimeter descends to the seabed. Never extrude a pixel by itself.
     internal readonly List<(Vector3 A,Vector3 B,Vector3 C,Vector3 D,Vector3 Normal,bool Rock)> TidalSides=new();
-    Dictionary<int,TidalArt>? tidal;
-    bool beachTide;
-    internal IEnumerable<(Vector3 A,Vector3 B,Vector3 C,Vector3 D)> Seabed()
-    {
-        if(!beachTide && tidal==null)yield break;
-        for(int j=0;j<tiles.Length;j++)
-        {
-            bool solid=tidal?.ContainsKey(j)==true;
-            if(!solid && (!beachTide || tiles[j].WaterZ!=TidalArt.BeachWater || !tiles[j].Water))continue;
-            int x=j%columns*16,y=j/columns*16,level=WaterLevel(x,y);
-            // Separate the bed from the water. Sample the shared
-            // distance field at corners, never at the tile center.
-            Vector3 Point(int u,int v)
-            {
-                float d=distance[Math.Min(v,h-1)*w+Math.Min(u,w-1)];
-                bool hard=false;
-                if(tidal!=null)
-                    for(int r=Math.Max(0,v/16-1);r<=Math.Min((h-1)/16,v/16);r++)
-                    for(int c=Math.Max(0,u/16-1);c<=Math.Min(columns-1,u/16);c++)
-                        hard|=tidal.ContainsKey(r*columns+c);
-                return new(u,v+level,level-(hard?TidalArt.BedDrop:.3f+(TidalArt.BedDrop-.3f)*ShoreFit.SandGrade(d)));
-            }
-            int end=Math.Min(w,x+16),bottom=Math.Min(h,y+16);
-            yield return (Point(x,y),Point(end,y),Point(end,bottom),Point(x,bottom));
-        }
-    }
-
     // Meet the top of a sea cliff from the dry side. A missing native
     // grade must not create a second cliff along the back of the cap.
     // Preserve marked terrain, other courses, stairs and water.
@@ -256,11 +229,10 @@ internal sealed partial class Terrain
 
     void FitTidal(Frame f)
     {
-        beachTide=f.World.BeachTide;
         if(f.World.CoastalCrests is { } rims)MeetCoastalCrests(f,rims);
 
         if(f.World.Tidal is not { } pieces)return;
-        tidal=pieces;
+        const float BedFoot=TidalArt.BedDrop;
         foreach(var (index,piece) in pieces)
         {
             int left=index%columns*16,top=index/columns*16;
@@ -301,7 +273,7 @@ internal sealed partial class Terrain
                     Vector3 normal=dy==0?new(dx,0,0):Vector3.Normalize(new Vector3(0,dy,-dy));
                     bool rock=piece.Material==Kind.Ridge;
                     TidalSides.Add((p,q,r,s,normal,rock));
-                    TidalSides.Add((s,r,r with {Z=piece.Level-5},s with {Z=piece.Level-5},new(dx,dy,0),rock));
+                    TidalSides.Add((s,r,r with {Z=piece.Level-BedFoot},s with {Z=piece.Level-BedFoot},new(dx,dy,0),rock));
                 }
                 Rim(-1,0,a,d);Rim(1,0,b,c);Rim(0,-1,a,b);Rim(0,1,d,c);
             }

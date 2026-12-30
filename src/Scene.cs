@@ -484,6 +484,7 @@ internal sealed class Scene
         return Terrain.Support(x,y);
     }
     public readonly Proxy[] Proxies;
+    internal readonly WindowLight Windows;
     public readonly Shoreline Shore;
     public readonly Vector3[] SurfaceNormal;
     internal readonly bool HasCliffFaces;
@@ -772,6 +773,7 @@ internal sealed class Scene
     internal Scene(Frame frame,Terrain? solvedTerrain,Scene? previous)
     {
         Frame = frame;
+        Windows=WindowLight.Read(frame);
         World=new(this);
         if(frame.Tiles!=null)Terrain=solvedTerrain??new Terrain(frame,frame.Tiles);
         if(Terrain?.HasWater==true && frame.ShoreReference!=null)ShoreLayers=ShorePaint.Build(frame,Terrain);

@@ -117,6 +117,50 @@ internal static class ProbeChecks
             float z=red.Height[i];
             packet.Data[i]=new(new(x+.5f,y+.5f+z,z,1),new(face,0),new(face,.9f),new(100,100,100,-1),default,default);
         }
+        // An opaque wall and a projected two-pane opening. Swap only the
+        // albedo under the direct beam. At the wall, direct must be identical
+        // while the settled indirect changes hue outside the lit pixels.
+        var paneData=new Vector4[WindowLight.Stride];
+        paneData[0]=new(152,80,32,3);
+        for(int row=8;row<24;row++)
+        for(int u=2;u<14;u++)
+            if(row is <15 or >17)paneData[1+16*row+u]=Vector4.One;
+        packet.Windows=new(paneData);
+        packet.Sky=sky with {Beam=Vector3.One,Direction=Vector3.Normalize(new(0,-1,1))};
+        uint[] Study(byte r,byte g,LightInspection inspection)
+        {
+            var scene=Room(128);
+            for(int v=88;v<105;v++)for(int u=152;u<168;u++)
+            {
+                int p=3*(v*w+u);
+                scene.Frame.Rgb[p]=r;scene.Frame.Rgb[p+1]=g;scene.Frame.Rgb[p+2]=8;
+            }
+            packet.World=scene;
+            gpu.Inspect=inspection;
+            Settle();
+            return read(target);
+        }
+        var sunlight=Study(255,8,LightInspection.Direct);
+        check((sunlight[90*w+160]&255)>0 && (sunlight[96*w+160]&255)==0 && (sunlight[90*w+145]&255)==0 &&
+            (sunlight[70*w+160]&255)==0 && Study(8,255,LightInspection.Direct).SequenceEqual(sunlight),
+            "window projects the real crossbar and a rug albedo swap cannot color direct light on another surface");
+        // The receiving floor lies outside the wall-only shadow volume.
+        // A clear texel behind the opening must transmit even at Z > 1.
+        var emitted=Study(255,8,LightInspection.Send);
+        check((emitted[90*w+160]&255)>100 && (emitted[90*w+160]>>8&255)<15,
+            "source inspection sees the colored lit rug before probe integration");
+        var warm=Study(255,8,LightInspection.Bounce);
+        var cool=Study(8,255,LightInspection.Bounce);
+        int wallRed=0,wallGreen=0;
+        for(int v=56;v<79;v++)for(int u=150;u<170;u++)
+        {
+            int p=v*w+u;
+            wallRed+=(int)(warm[p]&255)-(int)(cool[p]&255);
+            wallGreen+=(int)(cool[p]>>8&255)-(int)(warm[p]>>8&255);
+        }
+        check(wallRed>400 && wallGreen>400,$"window-lit floor returns actual rug pigment to the unlit wall ({wallRed}, {wallGreen})");
+        packet.Sky=sky;packet.World=red;packet.Windows=WindowLight.Empty;
+        gpu.Inspect=LightInspection.Combined;
         var bulb=new Emitter(new(160,96,13),Vector3.One,96,ReplacedLive:true);
         packet.LiveSources=true;
         red.LiveEmitters=new[]{bulb};

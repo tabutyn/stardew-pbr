@@ -357,6 +357,16 @@ internal static class FurnitureGeometryChecks
             (x,y)=>FixtureArt.WindowPane(Ink(x,y,true),Ink(x,y,false)));
         var opened=Window(true);
         var closed=Window(false);
+        var plate=new Frame(64,96,new byte[64*96*3],new int[64*96],
+            new[]{new Sprite(Kind.Furniture,24,16,16,32)},Array.Empty<Vector2>(),Area:new MapWindow(160,80,64,96)){Indoors=true};
+        plate.World.Fixtures.Add(0,opened);
+        check(WindowLight.Read(plate).Count==0,"an unattached furnishing cannot cut a sunlight hole in the roof");
+        plate.World.WallMounts.Add(0,new(160,96,224,144));
+        var atlas=WindowLight.Read(plate);
+        check(atlas.Count==1 && atlas.Atlas[0]==new Vector4(24,64,48,3) &&
+            atlas.Atlas[1+9*16+8].X==1 && atlas.Atlas[1+19*16+8].X==0 &&
+            WindowLight.Read(plate with {Indoors=false}).Count==0,
+            "window atlas uses local mounted wall coordinates and preserves a crossbar at nonzero map origins");
         var mask=Enumerable.Range(0,16*32)
             .Select(i=>opened.Painted(i%16,i/16)?(byte)1:(byte)0).ToArray();
         var mesh=Builder.FitFixture(opened,mask);

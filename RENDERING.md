@@ -48,9 +48,15 @@ Each direction stores RGB radiance and remaining transmittance. A hit blocks the
 
 Starting with the farthest interval, each finer level interpolates compatible coarse probes and averages the two angular bins covering its direction. It composes `L = Lnear + Tnear × Lfar` and `T = Tnear × Tfar`. Only the final pass integrates the eight directions. Two reusable half-float textures carry intermediate intervals. Dirty patches share direct updates and cache the resolved result for fades.
 
+For rear-wall window furniture the GPU projects the incoming daylight ray through the measured 16×32 pane mask at its wall mount. Both direct and sending passes use that mask. The sun depth pass clips the backing wall at the opening and retains geometry between it and the floor. A clear depth texel admits sunlight even beyond the farthest caster. Map artwork without a registered window and the CPU fallback keep an opaque roof.
+
+A ray leaving the wall now integrates the visible floor beyond the first strip at its foot. Each strip is weighted by its apparent angular size and both surface orientations. A change of level, an intervening triangle or the end of the plane stops the search. At resolve, incompatible neighbors lose their weight and dark samples from the same plane keep theirs. This reduces dark grid seams without borrowing through a wall.
+
+The cascades track direction during tracing and resolve to diffuse RGB on static surfaces. The material controls for metal and roughness affect direct highlights. The bounce has no view-dependent reflection lobe and moving actors do not sample it. Use the window study in the [review controls](README.md) to check color transfer independently of direct highlights.
+
 The field represents the foremost painted surface at each artwork coordinate. Hidden floors, thin walls and bridge undersides can miss light or leak color. Moving casters affect the nearby direct shadows. The indirect field uses static geometry. The software fallback omits these GPU passes.
 
-In the SMAPI console, run `pbr_probes status` for device, fixture counts, queue age, CPU submission time and texture memory. Use `pbr_probes direct`, `bounce` or `combined` to inspect contributions. Compare `pbr_probes exact` (uncached direct), `single` (two ranges on one grid), `twogrid` (the previous independent grids) and `cascades` (default). **Shift+F8** toggles the last two modes. **Ctrl+F8** toggles indirect and combined lighting. Q and C retain their graphics and material bindings.
+In the SMAPI console, run `pbr_probes status` for device, fixture counts, queue age, CPU submission time and texture memory. Use `pbr_probes direct`, `send`, `bounce` or `combined` to inspect contributions. Send shows the unfiltered static source cells in cascades mode. Bright colors clip in the diagnostic display. Compare `pbr_probes exact` (uncached direct), `single` (two ranges on one grid), `twogrid` (the previous independent grids) and `cascades` (default). **Shift+F8** toggles the last two modes. **Ctrl+F8** toggles indirect and combined lighting. Q and C retain their graphics and material bindings.
 
 Run `dotnet run --project tests -c Release -- --gpu-check` and `--composite-bench` on each target GPU. The synchronized 320×180 test measures the compositor separately from the complete game frame.
 

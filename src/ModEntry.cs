@@ -61,7 +61,7 @@ public sealed class ModEntry : Mod
         catch(Exception error){Monitor.Log($"Review weather override unavailable. {error}",LogLevel.Warn);}
         try{LightingClock.Hook(inputHarmony,live);}
         catch(Exception error){Monitor.Log($"Lighting preview clock unavailable. {error}",LogLevel.Warn);}
-        const string probeHelp="pbr_probes [status|direct|bounce|combined|exact|single|twogrid|cascades]";
+        const string probeHelp="pbr_probes [status|direct|send|bounce|combined|exact|single|twogrid|cascades]";
         helper.ConsoleCommands.Add("pbr_probes",probeHelp,(_,args)=>
         {
             if(GpuComposite.Device is not { } gpu)
@@ -72,6 +72,7 @@ public sealed class ModEntry : Mod
             switch(args.FirstOrDefault()?.ToLowerInvariant())
             {
                 case "direct":gpu.Inspect=LightInspection.Direct;break;
+                case "send":gpu.Inspect=LightInspection.Send;break;
                 case "bounce":gpu.Inspect=LightInspection.Bounce;break;
                 case "combined":gpu.Inspect=LightInspection.Combined;break;
                 case "exact":gpu.Grids=ProbeMode.Exact;break;
@@ -215,7 +216,8 @@ public sealed class ModEntry : Mod
 
 internal sealed class PreviewMenu : IClickableMenu, IDisposable
 {
-    readonly record struct Request(int X,int Y,Layer Layer,Options Options,Orbit View);
+    WaterView waterMode;
+    readonly record struct Request(int X,int Y,Layer Layer,Options Options,Orbit View,WaterView Water);
     readonly int w,h;
     Sky sky;
     float seconds;
@@ -343,6 +345,7 @@ internal sealed class PreviewMenu : IClickableMenu, IDisposable
         {
             press=null;rotating=false;
         }
+        if(key==Keys.U && orbit.Active)waterMode=OrbitMenu.NextWater(waterMode);
         if(key is Keys.Q or Keys.C)
         {
             var channel=InspectorLayers.Channel(layer);
@@ -450,19 +453,19 @@ internal sealed class PreviewMenu : IClickableMenu, IDisposable
             focus=renderer.Result.Scene.Pick(lamp.X,lamp.Y).Point;
             resolveFocus=false;
         }
-        var next=new Request(lamp.X,lamp.Y,layer,options,orbit);
+        var next=new Request(lamp.X,lamp.Y,layer,options,orbit,waterMode);
         var scene=renderer.Result.Scene;
         float now=(float)time.TotalGameTime.TotalSeconds;
         bool swimming=layer is (Layer.Lit or Layer.SurfaceNormals or Layer.Normals or Layer.Metalness or Layer.Roughness) &&
             scene.Water is {Fish.Length:>0} && now-seconds>=.08f;
-        bool relight=layer==Layer.Lit && Game1.currentLocation.IsOutdoors && sky.PreviewMinutes!=LocalSky.PreviewTime;
+        bool relight=layer==Layer.Lit && sky.PreviewMinutes!=LocalSky.PreviewTime;
         if(next==submitted && !swimming && !relight)return;
         if(relight)sky=LocalSky.Read(Game1.currentLocation);
         seconds=now;
         live?.UpdateFish(scene,seconds);
         if(!swimming && layer is (Layer.Geometry or Layer.SurfaceNormals or Layer.Original or Layer.Compare) &&
             displayed is Request old &&
-            old.Layer==layer && old.View==orbit && (!orbit.Active || old.Options==options))
+            old.Layer==layer && old.View==orbit && old.Water==waterMode && (!orbit.Active || old.Options==options))
         {
             // The inspection texture is independent of the pointer.
             displayed=submitted=next;
@@ -474,7 +477,7 @@ internal sealed class PreviewMenu : IClickableMenu, IDisposable
         {
             var map=engine.Scene;
             var camera=new Survey(w,h,orbit,layer==Layer.SurfaceNormals,buffer,spareDepth,mesh:Survey.Prepare(map),
-                calibration:map.Frame.Reconstruction,channel:InspectorLayers.Channel(layer));
+                calibration:map.Frame.Reconstruction,channel:InspectorLayers.Channel(layer)){WaterMode=next.Water};
             spareDepth=null;
             renderCamera=camera;
             render=Task.Run(()=>

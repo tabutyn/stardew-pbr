@@ -173,14 +173,22 @@ internal sealed partial class Survey
         var tiles=new Dictionary<(int,int),MeshBuilder>();
         if(s.Terrain is { } land)
             foreach(var (_,part,offset) in land.Instances)instances.Add(new(part.Model,offset));
+        void Add(Vector3 a,Vector3 b,Vector3 c,Vector3 d)
+        {
+            var key=((int)MathF.Floor(a.X/64)*64,(int)MathF.Floor(a.Y/64)*64);
+            if(!tiles.TryGetValue(key,out var block))tiles.Add(key,block=new(new(key.Item1,key.Item2,0)));
+            block.Quad(a,b,c,d);
+        }
         for(int i=0;i<terrain.Ground.Count;i++)
         {
             if(i>=terrain.AssetStart && i<terrain.AssetEnd)continue;
             var q=terrain.Ground[i];
-            var key=((int)MathF.Floor(q.A.X/64)*64,(int)MathF.Floor(q.A.Y/64)*64);
-            if(!tiles.TryGetValue(key,out var b))tiles.Add(key,b=new(new(key.Item1,key.Item2,0)));
-            b.Quad(q.A,q.B,q.C,q.D);
+            // Clear water receives reflections but cannot be an opaque
+            // roof over the floor in the light's view.
+            if(!q.Liquid)Add(q.A,q.B,q.C,q.D);
         }
+        if(s.Water is { } water)
+            foreach(var q in water.Bed.Patches)Add(q.A,q.B,q.C,q.D);
         foreach(var (cell,b) in tiles)
             instances.Add(new(library.Share(b.Finish()),new(cell.Item1,cell.Item2,0)));
         var emit=Collector(s);

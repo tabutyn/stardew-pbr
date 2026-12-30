@@ -110,7 +110,7 @@ internal sealed class LiveLighting
     {
         get
         {
-            if(!GeometryEnabled || farm!=Game1.currentLocation || farm?.IsOutdoors!=true ||
+            if(!GeometryEnabled || farm!=Game1.currentLocation || farm==null ||
                 shown==null || !Available())return null;
             int? time=orbit?.ShowingPreview==true?orbit.HudMinutes:
                 shown.Value.Mode==DisplayMode.Lit?ready?.Sky?.PreviewMinutes:null;
@@ -421,7 +421,7 @@ internal sealed class LiveLighting
                         helper.Input.Suppress(e.Button);
                         orbit.receiveKeyPress(noteKey);
                     }
-                    else if((e.Button is SButton.Escape or SButton.F9 or SButton.Q or SButton.C or SButton.M or SButton.Z or SButton.R or SButton.H
+                    else if((e.Button is SButton.Escape or SButton.F9 or SButton.Q or SButton.C or SButton.M or SButton.U or SButton.Z or SButton.R or SButton.H
                         or SButton.D9 or SButton.D0 or SButton.Home or SButton.Left or SButton.Right or SButton.Up or SButton.Down ||
                         orbit.ElevationReview && e.Button is SButton.D2 or SButton.D3 or SButton.D4
                             or SButton.OemOpenBrackets or SButton.OemCloseBrackets or SButton.V ||
@@ -509,6 +509,8 @@ internal sealed class LiveLighting
         // determines whether a further background refresh is necessary.
         if(stagedObjects?.Reload(location,batch)??structural)Invalidate(location);
     }
+    bool refreshSky;
+    internal void RefreshStudy()=>refreshSky=true;
     void Invalidate(GameLocation location)
     {
         if(farm==location && delay<=0)delay=12;
@@ -834,8 +836,8 @@ internal sealed class LiveLighting
                 var rings=renderer.Scene.Water?.Cursor.Update(renderer.Scene,hover?contact.Point:null,clock,
                     new(mouse.X,mouse.Y)).AtSea(renderer.Scene,Game1.currentLocation.waterPosition)??default;
                 var update=ready?.Next(renderer.Scene,v,seconds,fishing,shapes,source)??LightUpdate.Full;
-                if(v.Mode==DisplayMode.Lit && Game1.currentLocation.IsOutdoors &&
-                    ready?.Sky?.PreviewMinutes!=LocalSky.PreviewTime)update=LightUpdate.Full;
+                if(v.Mode==DisplayMode.Lit &&
+                    (refreshSky || ready?.Sky?.PreviewMinutes!=LocalSky.PreviewTime))update=LightUpdate.Full;
                 if(update==LightUpdate.Ripples)
                 {
                     var shownWindow=ready!;
@@ -849,6 +851,7 @@ internal sealed class LiveLighting
                     work.View=v;
                     work.Seconds=seconds;
                     work.Sky=LocalSky.Read(Game1.currentLocation);
+                    refreshSky=false;
                     work.Fishing=fishing;
                     work.Line=fishing?FishingLine():null;
                     work.Actors=shapes;

@@ -75,7 +75,7 @@ internal sealed partial class ReviewYard
         inventory=SpriteInventory.Open(helper.DirectoryPath,config.NotesFile,config.SpriteInventoryFile);
         editor=new(notes,log,enterSaves:true);
         notes.Changed+=()=>{if(Active)Reload();};
-        helper.ConsoleCommands.Add("pbr_review","Open the sprite review queue or a fixed catalog section. Usage: pbr_review [queue|shoreline|cliffs|town|section].",Command);
+        helper.ConsoleCommands.Add("pbr_review","Open the sprite review queue or a fixed catalog section. Usage: pbr_review [queue|shoreline|cliffs|town|window|section].",Command);
         helper.Events.Content.AssetRequested+=(_,e)=>{
             if(reviewMap!=null && reviewAsset!=null && e.NameWithoutLocale.IsEquivalentTo(reviewAsset))
             {
@@ -94,6 +94,7 @@ internal sealed partial class ReviewYard
             if(!e.IsLocalPlayer)return;
             if(ReviewWeather.Active(e.NewLocation) || ReviewWeather.Active(e.OldLocation))
                 Game1.updateWeatherIcon();
+            if(StudyWarp(e.NewLocation))return;
             if(ReferenceEquals(e.NewLocation,yard))
             {
                 roomVisit=null;
@@ -105,19 +106,23 @@ internal sealed partial class ReviewYard
         };
         helper.Events.GameLoop.ReturnedToTitle+=(_,_)=>{
             pendingStart=null;
+            EndStudy();
             Clear();
+            RenderSettings.Current=RenderSettings.Current with {PreviewMinutes=null,SweepStart=null,Transition=null};
         };
     }
 
     void Command(string name,string[] args)
     {
-        if(args.Length==0)Switch();
+        if(args.Length==1 && args[0].Equals("window",StringComparison.OrdinalIgnoreCase))ToggleStudy();
+        else if(study!=null)return;
+        else if(args.Length==0)Switch();
         else if(args.Length==1 && string.Equals(args[0],"queue",StringComparison.OrdinalIgnoreCase))Open(0,rebuildQueue:true);
         else if(args.Length==1 && args[0].Equals("shoreline",StringComparison.OrdinalIgnoreCase))Open(0,shoreline:true);
         else if(args.Length==1 && args[0].Equals("cliffs",StringComparison.OrdinalIgnoreCase))Open(0,cliffs:true);
         else if(args.Length==1 && args[0].Equals("town",StringComparison.OrdinalIgnoreCase))OpenTown();
         else if(args.Length==1 && int.TryParse(args[0],out int number) && number>0)Open(number-1,rebuildQueue:false);
-        else log.Log("Usage: pbr_review [queue|shoreline|cliffs|town|section]",LogLevel.Info);
+        else log.Log("Usage: pbr_review [queue|shoreline|cliffs|town|window|section]",LogLevel.Info);
     }
 
     void Input(object? sender,ButtonPressedEventArgs e)
@@ -130,16 +135,7 @@ internal sealed partial class ReviewYard
             else if(e.Button.TryGetKeyboard(out var key))editor.Key(key);
             return;
         }
-        if(Active && e.Button is SButton.OemComma or SButton.OemPeriod &&
-            !live.EditingNote && !live.TerrainEditorOpen && Game1.currentLocation.IsOutdoors &&
-            Game1.activeClickableMenu==null && Game1.keyboardDispatcher?.Subscriber?.Selected!=true &&
-            !Game1.dialogueUp && (live.Orbiting || Context.IsPlayerFree))
-        {
-            helper.Input.Suppress(e.Button);
-            bool fine=helper.Input.IsDown(SButton.LeftShift) || helper.Input.IsDown(SButton.RightShift);
-            RenderSettings.Current=RenderSettings.Current.ReviewStep(LocalSky.Seconds,e.Button==SButton.OemComma,fine);
-            return;
-        }
+        if(LightingInput(e) || study!=null)return;
         if(e.Button==SButton.F10 && (Context.IsPlayerFree || Active && live.Orbiting))
         {
             helper.Input.Suppress(e.Button);
@@ -186,7 +182,14 @@ internal sealed partial class ReviewYard
         else if(e.Button==SButton.K && !InRoom)
         {
             helper.Input.Suppress(e.Button);
-            Open(0,rebuildQueue:true,shoreline:!ShorePages);
+            if(helper.Input.IsDown(SButton.LeftShift) || helper.Input.IsDown(SButton.RightShift))
+            {
+                var pond=CliffVisit.Stops.Single(v=>v.Source=="Farm" && v.Label=="South pond");
+                if(nativeCliff!=null && sections[section].Key==pond.MapKey)
+                    MoveToStop(Array.IndexOf(sections[section].Cliff!.Visits,pond)-cliffStop);
+                else Open(0,cliffs:true,fromNativeMap:pond,atStop:true);
+            }
+            else Open(0,rebuildQueue:true,shoreline:!ShorePages);
         }
         else if(e.Button==SButton.L && !InRoom)
         {
@@ -237,7 +240,7 @@ internal sealed partial class ReviewYard
     }
 
     void Open(int index,bool fromRight=false,bool? rebuildQueue=null,bool shoreline=false,bool cliffs=false,
-        bool town=false,CliffVisit? fromNativeMap=null)
+        bool town=false,CliffVisit? fromNativeMap=null,bool atStop=false)
     {
         if(crossing || InRoom || editor.Editing || !Context.IsPlayerFree)return;
         if(!LiveLighting.Available())
@@ -263,7 +266,7 @@ internal sealed partial class ReviewYard
             if(origin==null)
             {
                 priorClock=RenderSettings.Current;
-                RenderSettings.Current=priorClock with {PreviewMinutes=(int)Sky.Minutes(Sky.ReviewTime),SweepStart=null};
+                RenderSettings.Current=priorClock.WithTime((int)Sky.Minutes(Sky.ReviewTime));
                 origin=Game1.currentLocation;
                 originTile=Game1.player.TilePoint;
                 originDirection=Game1.player.FacingDirection;
@@ -341,8 +344,8 @@ internal sealed partial class ReviewYard
             {
                 if(fromNativeMap!=null)
                 {
-                    tile=Game1.player.TilePoint;
-                    direction=Game1.player.FacingDirection;
+                    tile=atStop?new Point(fromNativeMap.X,fromNativeMap.Y):Game1.player.TilePoint;
+                    direction=atStop?2:Game1.player.FacingDirection;
                     var visits=page.Cliff!.Visits;
                     var closest=visits.MinBy(stop=>Vector2.DistanceSquared(new(tile.X,tile.Y),new(stop.X,stop.Y)));
                     cliffStop=Array.IndexOf(visits,closest!);
@@ -362,6 +365,15 @@ internal sealed partial class ReviewYard
 
     void Update()
     {
+        if(study!=null)
+        {
+            if(InStudy)
+            {
+                Game1.gameTimeInterval=0;
+                if(!crossing && Game1.player.TilePoint.Y>=13 && Context.IsPlayerFree && !live.Orbiting)ToggleStudy();
+            }
+            return;
+        }
         if(pendingStart is { } start && !crossing && !Game1.fadeToBlack &&
             Context.IsPlayerFree && LiveLighting.Available())
         {
@@ -406,7 +418,7 @@ internal sealed partial class ReviewYard
         roomNotes.Clear();
         if(priorClock is { } clock)
         {
-            RenderSettings.Current=RenderSettings.Current with {PreviewMinutes=clock.PreviewMinutes,SweepStart=clock.SweepStart};
+            RenderSettings.Current=RenderSettings.Current with {PreviewMinutes=clock.PreviewMinutes,SweepStart=clock.SweepStart,Transition=clock.Transition};
             priorClock=null;
         }
         yard=origin=null;
@@ -856,7 +868,9 @@ internal sealed partial class ReviewYard
 
     void Draw(SpriteBatch b)
     {
-        if(!Active || live.Orbiting || Game1.game1.takingMapScreenshot)return;
+        if(Game1.game1.takingMapScreenshot)return;
+        if(InStudy){StudyLegend(b);return;}
+        if(!Active || live.Orbiting)return;
         var cursor=helper.Input.GetCursorPosition().AbsolutePixels/4f;
         var station=InRoom?roomVisit!.Station:YardStation(cursor.X,cursor.Y);
         string page=InRoom?$"{station!.Exhibit.Name} interior  ·  F10 returns to the aisle":
