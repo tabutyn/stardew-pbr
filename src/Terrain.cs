@@ -1039,8 +1039,17 @@ internal sealed partial class Terrain
             }
             else if(IsRamp(i) || HasCorners(i) && !GradedCourse(i))
             {
-                var (a,b)=HasCorners(i)?(Corners(i).Top,Corners(i).Bottom):Edges(i);
-                WriteGrade(x,y,a,b);
+                if(Landscape!=null && CrossGrade(i))
+                {
+                    var c=Corners(i);
+                    WriteSpan(x,y+c.Top,c.Top,y+.5f+c.Center,c.Center);
+                    WriteSpan(x,y+.5f+c.Center,c.Center,y+1+c.Bottom,c.Bottom);
+                }
+                else
+                {
+                    var (a,b)=HasCorners(i)?(Corners(i).Top,Corners(i).Bottom):Edges(i);
+                    WriteGrade(x,y,a,b);
+                }
             }
             else if(!IsFace(i) && elevation[i]!=0)
             {
@@ -1078,9 +1087,22 @@ internal sealed partial class Terrain
             float bottom=HasCorners(i-w)?Corners(i-w).Bottom:
                 IsRamp(i-w)?Edges(i-w).Bottom:Height(i-w);
             int start=Math.Max(0,y+(int)MathF.Ceiling(bottom-.5f));
-            bool shaped=StairFloor(i,out var strip);
-            for(int row=start;row<Math.Min(h,y+shelf);row++)
-                floor[row*w+x]=(short)MathF.Floor(shaped?strip.Floor(row+.5f):bottom);
+            if(StairFloor(i,out var strip))
+            {
+                // The vertical line through a pixel center crosses the
+                // actual A-C diagonal, including the final clipped quad.
+                for(int k=0;k<strip.Count;k++)
+                {
+                    var (a,b,c,d)=strip.Quad(k);
+                    var firstEdge=(a+b)*.5f;
+                    var middle=(a+c)*.5f;
+                    var lastEdge=(c+d)*.5f;
+                    WriteSpan(x,firstEdge.Y,firstEdge.Z,middle.Y,middle.Z);
+                    WriteSpan(x,middle.Y,middle.Z,lastEdge.Y,lastEdge.Z);
+                }
+            }
+            else for(int row=start;row<Math.Min(h,y+shelf);row++)
+                floor[row*w+x]=(short)MathF.Floor(bottom);
         }
 
         foreach(var (i,low) in farmBacks)
@@ -1100,9 +1122,9 @@ internal sealed partial class Terrain
         WriteShoreSeamFloor(first,end);
         OpenPortal(f,first,end);
         OpenCliffMouths(first,end);
-        void WriteGrade(int x,int y,float a,float b)
+        void WriteGrade(int x,int y,float a,float b)=>WriteSpan(x,y+a,a,y+1+b,b);
+        void WriteSpan(int x,float start,float a,float finish,float b)
         {
-            float start=y+a,finish=y+1+b;
             int row=Math.Max(0,(int)MathF.Ceiling(start-.5f));
             for(;row<h && row+.5f<finish;row++)
                 floor[row*w+x]=(short)MathF.Floor(a+(b-a)*((row+.5f-start)/(finish-start)));

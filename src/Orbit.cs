@@ -1290,8 +1290,13 @@ internal sealed partial class Survey
             Quad(a,start,end,b,n,unpainted:true,rockSide:true);
             Quad(end,d,b,b,n,unpainted:true,rockSide:true);
         }
-        // Split at every vertex of the hidden path. Where the two
-        // profiles agree, no side triangle or shadow caster exists.
+        CloseToPath(c,end,path,n);
+    }
+
+    // Split at every vertex of the hidden path. Where the two
+    // profiles agree, no side triangle or shadow caster exists.
+    void CloseToPath(Vector3 c,Vector3 end,Vector3[] path,Vector3 n)
+    {
         var low=c;
         var high=c with {Z=Terrain.RearStrip.Height(path,c.Y)};
         for(int k=1;k<path.Length;k++)
@@ -1299,7 +1304,7 @@ internal sealed partial class Survey
             var p=path[k];
             if(p.Y<=low.Y)continue;
             bool last=p.Y>=end.Y;
-            var next=last?end:Terrain.RearStrip.AtY(c,d,p.Y);
+            var next=last?end:Terrain.RearStrip.AtY(c,end,p.Y);
             var other=last?next with {Z=Terrain.RearStrip.Height(path,next.Y)}:p;
             if(Math.Abs(high.Z-low.Z)>.0001f || Math.Abs(other.Z-next.Z)>.0001f)
                 Quad(high,low,next,other,high.Z+other.Z>low.Z+next.Z?n:-n,unpainted:true,rockSide:true);
@@ -1311,14 +1316,9 @@ internal sealed partial class Survey
 
     void HiddenApproach(Terrain.RearStrip strip)
     {
-        var left=strip.West;
-        var right=strip.East;
-        for(int k=1;k<Math.Max(left.Length,right.Length);k++)
+        for(int k=0;k<strip.Count;k++)
         {
-            var a=left[Math.Min(k-1,left.Length-1)];
-            var b=right[Math.Min(k-1,right.Length-1)];
-            var c=right[Math.Min(k,right.Length-1)];
-            var d=left[Math.Min(k,left.Length-1)];
+            var (a,b,c,d)=strip.Quad(k);
             var cross=Vector3.Cross(c-a,d-b);
             if(cross.Z>0)
                 Quad(a,b,c,d,Vector3.Normalize(cross),unpainted:true,paintHiddenGround:true);
@@ -1418,7 +1418,23 @@ internal sealed partial class Survey
                     // Two diagonal strips already share a vertical line.
                     // Different row cuts on that line have no side area.
                     if(land.Landscape!=null && land.RearCorner(i,out var foot))
+                    {
                         CornerSide(a,b,c,d,y,foot);
+                        // A cap can replace a tread at the very next row.
+                        // The join between those rows also has a side,
+                        // clipped against the same concealed ground.
+                        bool west=a.Z>c.Z;
+                        var from=west?d:b;
+                        if(y+1<h && from.Y<foot[^1].Y)
+                        {
+                            var to=Edge((west?i:i-1)+w,x,y+1,west?-.5f:.5f).top;
+                            if(to.Y>from.Y+.0001f)
+                            {
+                                if(to.Y>foot[^1].Y)to=Terrain.RearStrip.AtY(from,to,foot[^1].Y);
+                                CloseToPath(from,to,foot,west?Vector3.UnitX:-Vector3.UnitX);
+                            }
+                        }
+                    }
                     else if(!(a.Y==b.Y && a.Y==c.Y && a.Y==d.Y) && (a!=c || b!=d))
                         Quad(a,c,d,b,other>z?Vector3.UnitX:-Vector3.UnitX,
                             unpainted:caves && (land.CaveCourse(i) || land.CaveCourse(i-1)));

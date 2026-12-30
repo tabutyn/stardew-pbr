@@ -61,7 +61,13 @@ internal sealed partial class Terrain
             return path[^1].Z;
         }
 
-        internal float Floor(float y)=>(Height(West,y)+Height(East,y))*.5f;
+        internal int Count=>Math.Max(West.Length,East.Length)-1;
+        internal (Vector3 A,Vector3 B,Vector3 C,Vector3 D) Quad(int index)
+        {
+            int w=West.Length-1,e=East.Length-1;
+            return (West[Math.Min(index,w)],East[Math.Min(index,e)],
+                East[Math.Min(index+1,e)],West[Math.Min(index+1,w)]);
+        }
     }
 
     readonly Dictionary<int,RearStrip> stairFloors=new();
@@ -69,7 +75,7 @@ internal sealed partial class Terrain
     readonly Dictionary<int,Vector3[]> rearCorners=new();
     internal bool RearCorner(int i,out Vector3[] path)=>rearCorners.TryGetValue(i,out path!);
 
-    Vector3[] HiddenPath(Vector3 start,int lip,int wall,SpriteLandscape.Stair? flight)
+    Vector3[] HiddenPath(Vector3 start,int lip,float wall,SpriteLandscape.Stair? flight)
     {
         var end=new Vector3(start.X,wall,start.Z);
         if(!flight.HasValue || lip+layerY>=flight.Value.Top || start.Y>=wall)
@@ -122,6 +128,7 @@ internal sealed partial class Terrain
             int left=tx*16-area.X,top=ty*16-area.Y;
             bool whole=left>=0 && top>=0 && left+16<=w && top+16<=h && (left&15)==0 && (top&15)==0;
             var apron=world.Approach(tx,ty);
+            var run=world.ReturnAt(tx,ty);
             bool approach=apron!=null;
             SpriteLandscape.Stair? tread=null;
             if(asset==null && whole)
@@ -179,8 +186,14 @@ internal sealed partial class Terrain
                     ref readonly var part=ref split.At((y-top)*16+x-left);
                     var a=part.Mesh.Cell(x-left,y-top);
                     int level=part.Z;
-                    if(part.Stair && a.A==a.B && a.C==a.D && a.A>a.D)SetIncline(i,level+a.A,level+a.D);
-                    else SetHilltopCell(x,y,new(a.A+level,a.B+level,a.C+level,a.D+level),part.Layer.Tile.Barrier);
+                    // The sprite mask selects colour. A fragment of rock
+                    // paint on the approach still has a walkable floor.
+                    bool ground=run.HasValue && asset?.Boundary is { } boundary &&
+                        (boundary.Rear || boundary.South>=0);
+                    if(part.Stair && (!ground || y+area.Y>=run!.Value.Top) &&
+                        a.A==a.B && a.C==a.D && a.A>a.D)SetIncline(i,level+a.A,level+a.D);
+                    else SetHilltopCell(x,y,new(a.A+level,a.B+level,a.C+level,a.D+level),
+                        !ground && part.Layer.Tile.Barrier);
                     continue;
                 }
                 var c=placement.Cell(x-left,y-top);
@@ -196,10 +209,11 @@ internal sealed partial class Terrain
                     if(v>=16 || (uint)x>=w || y<=0 || y>=h)continue;
                     int i=y*w+x;
                     if(Bank(i) || Bank(i-w) || Plank(i) || Plank(i-w) || distance[i]!=0 || distance[i-w]!=0)continue;
-                    int shelf=z+SpriteTile.Rise;
-                    if(Height(i)!=shelf || Height(i-w)>=shelf)continue;
-                    stairShoulderBacks[i]=shelf;
-                    var run=world.ReturnAt(tx,ty);
+                    float shelf=run.HasValue?GroundEdge(i,x,y,-.5f).Top.Z:z+SpriteTile.Rise;
+                    if(!run.HasValue && Height(i)!=shelf)continue;
+                    float lower=HasCorners(i-w)?Corners(i-w).Bottom:Height(i-w);
+                    if(lower>=shelf)continue;
+                    stairShoulderBacks[i]=(int)MathF.Round(shelf);
                     if(!run.HasValue && !edge.Turn)continue;
                     var west=GroundEdge(i-w,x,y-1,-.5f).Bottom;
                     var east=GroundEdge(i-w,x+1,y-1,.5f).Bottom;

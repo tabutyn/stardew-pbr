@@ -110,7 +110,8 @@ internal static class SpriteWorldChecks
             var tiles=land.Approach(x/16,v/16)!;
             var c=tiles[(v%16)*16+x%16];
             level&=Math.Abs(c.D-board)<.0001f && Math.Abs(c.C-board)<.0001f &&
-                Math.Abs(c.A-board)<.02f && Math.Abs(c.B-board)<.02f &&
+                Math.Abs(c.A-run.Ground(x,v+c.A))<.0001f && Math.Abs(c.B-run.Ground(x+1,v+c.B))<.0001f &&
+                Math.Abs(c.A-board)<.04f && Math.Abs(c.B-board)<.04f &&
                 run.Profile(v+2)<board-.5f;
         }
         check(level,"the entire stair head shares a level lip with the approach and breaks sharply onto the first tread");
@@ -145,61 +146,147 @@ internal static class SpriteWorldChecks
         check(square && turns==2,"both corners turn through 90 degrees with a flat shelf and a separate approach regardless of the paint mask");
     }
 
-    // Compare the whole rear face, including its two terminal pixels.
-    // Its hidden foot must be straight in world space, independent of
-    // paint alpha and the placement of the camera window.
+    // Only the crest stays level. The lower rail climbs smoothly to
+    // that elevation at the outer port, including behind the grass.
     static void CheckClosedLip(Scene scene,int left,int right,int row,float z,Action<bool,string> check)
     {
         var t=scene.Terrain!;
-        float foot=t.Support(left,row);
-        bool flat=foot<z-1;
-        for(int x=left;x<right;x++)
+        int width=scene.W;
+        bool west=t.Support(left,row)>t.Support(right-1,row);
+        int inner=west?right-1:left,outer=west?left:right-1;
+        bool fits=t.Support(inner,row)<z-1 && Math.Abs(t.Support(outer,row)-z)<.05f;
+        float last=t.Support(inner,row);
+        for(int k=0;k<right-left;k++)
         {
-            int i=row*scene.Frame.Width+x;
-            flat&=t.StairShoulderBack(i) && Math.Abs(t.Support(x,row)-foot)<.001f;
-            for(int y=row;y<row+10;y++)flat&=t.Height(y*scene.Frame.Width+x)==z;
+            int x=inner+(west?-k:k);
+            float foot=t.Support(x,row);
+            fits&=foot>=last-.001f && foot<=z+.001f;
+            if(foot<z-.001f)fits&=t.StairShoulderBack(row*width+x);
+            for(int y=row;y<row+10;y++)fits&=t.Height(y*width+x)==z;
+            last=foot;
         }
-        check(flat && !t.StairShoulderBack(row*scene.Frame.Width+left-1) && !t.StairShoulderBack(row*scene.Frame.Width+right),
-            $"stair dip and level shelf meet all {right-left} columns between opposing corners");
-        CheckStairWall(scene,left,row,(int)z,check);
-        CheckStairWall(scene,right-1,row,(int)z,check);
+        check(fits && !t.StairShoulderBack(row*width+left-1) && !t.StairShoulderBack(row*width+right),
+            $"stair dip meets the level shelf at the outer corner across {right-left} columns");
+        CheckStairWall(scene,inner,row,(int)z,check);
+        CheckStairWall(scene,(inner+outer)/2,row,(int)z,check);
     }
 
+    static Survey Overhead(Scene scene,uint[] image)
+    {
+        int w=scene.W,h=scene.H;
+        var lens=new OrbitLens(w,h,new(w/2,h/2,0),new(w/2,h/2));
+        var top=new Survey(w,h,new(0,90),false,image,null,lens,Survey.Prepare(scene),
+            calibration:scene.Frame.Reconstruction,channel:DisplayMode.Original);
+        top.Draw(scene);
+        return top;
+    }
 
-    // Look straight down so the wall cannot hide a mismatched floor.
-    // Trace each sample from the open stair path to the far end of
-    // the return, including the strip hidden in the game camera.
+    static bool MatchesFloor(Terrain terrain,int i,float z)
+    {
+        int stored=terrain.FloorAt(i);
+        return z>=stored-.0001f && z<stored+1.0001f;
+    }
+
+    // Check the triangles from above. Neither the projected row nor the
+    // center column specifies how high the ground is behind a corner.
     static void CheckHiddenSlope(Scene scene,int reference,int left,int right,int row,int high,
         Action<bool,string> check,uint? backing=null)
     {
         var terrain=scene.Terrain!;
-        int wall=row+high;
-        int width=scene.W,height=scene.H;
-        var image=new uint[width*height];
-        var lens=new OrbitLens(width,height,new(width/2,height/2,0),new(width/2,height/2));
-        var mesh=Survey.Prepare(scene);
-        var top=new Survey(width,height,new(0,90),false,image,null,lens,mesh,
-            calibration:scene.Frame.Reconstruction,channel:DisplayMode.Original);
-        top.Draw(scene);
-        int first=(int)MathF.Ceiling(row+terrain.Support(left,row)-.5f);
-        bool same=first<wall,paint=true;
+        int wall=row+high,width=scene.W;
+        var image=new uint[width*scene.H];
+        var top=Overhead(scene,image);
+        var area=scene.Frame.Area;
+        var run=terrain.Landscape!.Flights.ToArray().Single(s=>s.X<=reference+area.X && s.X+s.Width>=reference+area.X);
+        bool same=true,paint=true;
         int count=0;
-        for(int y=first;y<wall;y++)
+        for(int x=left;x<right;x++)
         {
-            float expected=top.SurfaceAt(reference,y)?.Z??float.NaN;
-            for(int x=left;x<right;x++)
+            same&=Math.Abs((top.SurfaceAt(x,wall)?.Z??0)-high)<.001f;
+            int first=(int)MathF.Ceiling(row+terrain.Support(x,row)-.5f);
+            for(int y=first;y<wall;y++)
             {
+                float expected=run.Ground(x+area.X+.5f,y+area.Y+.5f);
                 float z=top.SurfaceAt(x,y)?.Z??float.NaN;
-                same&=float.IsFinite(z) && Math.Abs(z-expected)<.002f &&
-                    terrain.FloorAt(y*width+x)==(int)MathF.Floor(z);
+                same&=Math.Abs(z-expected)<.035f && MatchesFloor(terrain,y*width+x,z);
                 if(backing.HasValue)paint&=image[y*width+x]==backing;
                 count++;
             }
         }
-        check(same && top.SurfaceAt(left,wall-1)?.Z<terrain.Support(left,row)-.05f &&
-            Math.Abs((top.SurfaceAt(left,wall)?.Z??0)-high)<.001f,
-            $"the hidden slope matches the open path, floor and sharp rear cut across {count} samples");
+        check(same && count>0,$"the hidden slope matches the continuous ground, floor and sharp rear cut across {count} samples");
         if(backing.HasValue)check(paint,"concealed stair ground keeps the Back paint beneath the upper grass");
+    }
+
+    // Independent world-space regression at the west Town stairs. Use
+    // measured cliff ports and the rigid 41-row flight. This catches a
+    // uniform strip, a changed radius, a tile edge and a missing floor
+    // even when the game camera and a recropped view agree perfectly.
+    static void WestLanding(TerrainSpriteMap map,Action<bool,string> check)
+    {
+        var scene=new Scene(Slice(map,13,35,15,16));
+        var top=Overhead(scene,new uint[scene.W*scene.H]);
+        var area=scene.Frame.Area;
+        float Height(int x,int y)=>top.SurfaceAt(x-area.X,y-area.Y)?.Z??float.NaN;
+        double board=41/(1+1/Math.Sqrt(3));
+        double center=684+board;
+        double radius2=62*62+Math.Pow(center-700,2);
+        double tail=Math.Exp(-2.5);
+        int samples=0,wrongFloor=0,missing=0;
+        double error=0;
+        float jump=0,bend=0;
+        // The second diagonal ends at (272,726). East of the 438
+        // corner, the hidden strip ends at the actual wall at Y=700.
+        static int End(int x)=>x switch {
+            <272=>694+x-240,
+            <288=>726+((x-272)*2+1)*6/32,
+            <318=>732,
+            <354=>710,
+            _=>700
+        };
+        for(int x=240;x<420;x++)
+        for(int y=640;y<End(x);y++)
+        {
+            double dx=Math.Max(0,Math.Max((318-x-.5)/78,(x+.5-354)/44));
+            double t=dx*dx+Math.Pow(y+.5-center,2)/radius2;
+            double weight=t>=1?0:(Math.Exp(-2.5*t)-tail*(1+2.5*(1-t)))/(1-3.5*tail);
+            float z=Height(x,y);
+            if(!float.IsFinite(z)){missing++;continue;}
+            error=Math.Max(error,Math.Abs(z-(54+(board-54)*weight)));
+            if(!MatchesFloor(scene.Terrain!,(y-area.Y)*scene.W+x-area.X,z))wrongFloor++;
+            samples++;
+            if(x>=242 && y<End(x-1) && y<End(x-2))CheckNeighbours(Height(x-1,y),Height(x-2,y));
+            if(y>=642)CheckNeighbours(Height(x,y-1),Height(x,y-2));
+            void CheckNeighbours(float near,float far)
+            {
+                jump=Math.Max(jump,Math.Abs(z-near));
+                bend=Math.Max(bend,Math.Abs(z-2*near+far));
+            }
+        }
+        check(samples==12880 && missing==0 && wrongFloor==0 && error<.03,
+            $"Town continuous ground over {samples} samples, {missing} gaps, {wrongFloor} floor errors, max height error {error:F4}");
+        check(jump<1 && bend<.1f,
+            $"Town smooth away from cliff edges, largest step {jump:F4}, largest slope change {bend:F4}");
+        check(Math.Abs(Height(335,646)-54)<.001f && Height(335,653)<53.9f && Height(245,698)>53.8f &&
+            Height(255,698)<53 && Height(376,699) is >43 and <45 &&
+            Height(397,699)>53.99f && Height(398,695)>53.99f &&
+            Height(354,699)<29 && Height(354,700)>53.99f,
+            "Town north and west slope starts, curved floor behind the grass, level far port and sharp inner turn match the four notes");
+
+        // A tread and a cap can meet along a projection ray. From above
+        // the join is concealed, while oblique views see its entire side.
+        var mesh=Survey.Prepare(scene);
+        var lens=new OrbitLens(128,88,new(323-area.X,692-area.Y,36),new(64,44),1.5f);
+        foreach(int yaw in new[]{35,45,60,75,135,165,205,225})
+        {
+            var orbit=new Survey(scene.W,scene.H,new(yaw,43),false,new uint[128*88],null,lens,mesh,
+                calibration:scene.Frame.Reconstruction,channel:DisplayMode.Lit);
+            orbit.Draw(scene);
+            int holes=0;
+            for(int y=0;y<88;y++)
+            for(int x=0;x<128;x++)
+                if(orbit.SurfaceAt(x,y)==null)holes++;
+            check(holes==0,$"Town landing and tread sides at yaw {yaw} have {holes} gaps");
+        }
     }
 
     static void CheckStairWall(Scene scene,int x,int y,int z,Action<bool,string> check)
@@ -332,7 +419,7 @@ internal static class SpriteWorldChecks
             "both return masks keep their upper corners and expose the adjacent tread without a low-ground slot");
 
         VerifyLanding(land,run,check);
-        check(run.Reach>=64 && land.Approach(2,2)!=null && land.Approach(6,2)!=null &&
+        check(run.Radius>=64 && land.Approach(2,2)!=null && land.Approach(6,2)!=null &&
             land.Approach(1,2)==null && land.Approach(7,2)==null &&
             land.Approach(2,4)==null && land.Approach(6,4)==null,
             "both shoulders fan out above the corners and stop at their outside boundaries");
@@ -961,6 +1048,39 @@ internal static class SpriteWorldChecks
             }
             check(fit,$"{name} flight at {f.X},{f.Top} reaches its lower landing at physical 45 degrees");
         }
+        // An open shoulder must not acquire a wall on the boundary
+        // between ordinary tiles. Compare both ends of each shared edge.
+        var flights=land.Flights.ToArray();
+        int joins=0,cracks=0;
+        for(int y=0;y<height;y++)
+        for(int x=0;x<width;x++)
+        {
+            if(land.Approach(x,y) is not { } cells)continue;
+            foreach(var (dx,dy) in new[]{(-1,0),(1,0),(0,-1),(0,1)})
+            {
+                int nx=x+dx,ny=y+dy;
+                if((uint)nx>=width || (uint)ny>=height)continue;
+                var other=land.At(nx,ny);
+                if(other.Asset!=null || other.Transition!=null || other.Z!=land.At(x,y).Z ||
+                    land.Grade(nx,ny,out _) || flights.Any(f=>nx*16>=f.X && nx*16<f.X+f.Width &&
+                        ny*16<f.Bottom && ny*16+16>f.Top && dy==1))continue;
+                var neighbour=land.Approach(nx,ny);
+                for(int v=0;v<16;v++)
+                {
+                    int index=dy==0?v*16+(dx<0?0:15):(dy<0?0:240)+v;
+                    int next=index-15*dx-240*dy;
+                    if(index>=cells.Length || neighbour!=null && next>=neighbour.Length)continue;
+                    var a=cells[index];
+                    var adjacent=neighbour?[next]??new Terrain.BankCell(other.Z,other.Z,other.Z,other.Z);
+                    bool match=dx<0?a.A==adjacent.B && a.D==adjacent.C:dx>0?a.B==adjacent.A && a.C==adjacent.D:
+                        dy<0?a.A==adjacent.D && a.B==adjacent.C:a.D==adjacent.A && a.C==adjacent.B;
+                    joins++;
+                    if(!match)cracks++;
+                }
+            }
+        }
+        if(flights.Length>0)
+            check(joins>0 && cracks==0,$"{name} open landing seams, {cracks} cracks across {joins} shared ground edges");
         if(layout==TerrainLayout.Farm)
         {
             bool clear=land.At(34,6).Asset==null && land.At(34,6).Z==0;
@@ -991,6 +1111,10 @@ internal static class SpriteWorldChecks
         {
             check(land.Flights.Length==2 && land.At(74,2).Asset==SpriteTile.Get(new(Rock,324)),
                 "Forest pairs the west and sewer stairs and locates the marked 324");
+            check(land.ReturnAt(4,28)?.X==80 && land.ReturnAt(7,28)?.X==80 &&
+                land.At(4,28).Asset?.Key.Id==438 && land.At(7,28).Asset?.Key.Id==439 &&
+                land.Approach(4,27)!=null && land.Approach(7,27)!=null,
+                "Forest west stair follows the raised caps to both corners and eases into the open field");
             check(land.At(111,0).Z==rise && land.At(1,25).Z==rise && land.At(9,56).Z==rise &&
                 land.At(1,51).Z==2*rise && land.At(100,63).Z==rise && land.At(117,60).Z==2*rise &&
                 land.At(55,105).Z==-rise && land.At(96,100).Z==-rise && land.At(0,119).Z==-2*rise &&
@@ -1026,6 +1150,7 @@ internal static class SpriteWorldChecks
                     intact&=heights[row+x]+.001f>=Math.Min(rise,heights[row+20*16]);
                 }
                 check(intact,"Town west stair side walls follow offset turns without exposing the lower landing");
+                WestLanding(map,check);
                 var step=land.Flights.ToArray().Single(s=>s.X==320);
                 VerifyLanding(land,step,check);
                 // Note 438 at projected (313,679), the shared edge with
@@ -1067,11 +1192,12 @@ internal static class SpriteWorldChecks
                 for(int y=678;y<704;y++)
                     hard&=heights[y*width*16+317]==rise && heights[y*width*16+318]<rise;
                 check(hard,"Town 438 runs level west to 414 and south beside the path with a single sharp corner");
-                check(step.Reach==76 && step.West.Tiles==3 && step.East==new SpriteLandscape.Shoulder(3,646) &&
+                check(step.West.Tiles==5 && step.East==new SpriteLandscape.Shoulder(3,646) &&
+                    Math.Abs(step.Radius-MathF.Sqrt(62*62+MathF.Pow(700-step.Top-step.Board,2)))<.001f &&
                     heights[660*width*16+304]>heights[660*width*16+320] &&
-                    heights[660*width*16+304]<rise && heights[660*width*16+320]>step.Low+step.Rise &&
-                    heights[660*width*16+268]==rise && heights[660*width*16+385]==rise,
-                    "Town west dip follows both offset rear lips and leaves the outer terrace untouched");
+                    heights[660*width*16+304]<rise && heights[660*width*16+320]>step.Board &&
+                    heights[660*width*16+268]<rise && heights[660*width*16+385]==rise,
+                    "Town west dip follows the two diagonal returns to the west and ends at the east cliff connection");
                 var westStair=land.Layers(19,46)!;
                 int exposed=0,wrong=0;
                 for(int p=0;p<256;p++)
@@ -1115,10 +1241,12 @@ internal static class SpriteWorldChecks
                 return a.Z==0 && b.Z==0 && c.Z==rise && a.Asset==b.Asset && b.Asset==c.Asset;
             }),"Town west entrance, east stair wall and rear cliff share the same four rigid rocks and one rise");
             float Z(int x,int v)=>heights[v*land.Width*16+16*x+8];
+            var westFlight=land.Flights.ToArray().Single(f=>f.X==320);
+            float EastGround(int v)=>v>=646?rise:(westFlight.Approach(392,v)+westFlight.Approach(393,v+1))*.5f;
             check(Z(0,14*16)==2*rise && Z(0,43*16)==rise &&
                 Enumerable.Range(15*16,28*16).All(v=>Z(0,v)<=Z(0,v-1) &&
                     Z(0,v-1)-Z(0,v)<1 && Z(0,v)==Z(3,v) && Z(26,v)==rise &&
-                    Z(24,v)==(v is >=608 and <646?Z(20,v):rise)),
+                    Math.Abs(Z(24,v)-EastGround(v))<.001f),
                 "Town west return descends continuously to the west entrance while the central terrace stays level");
         }
         if(masks.Count>0)
