@@ -376,7 +376,7 @@ internal sealed unsafe partial class ShadowDevice
         // still need complete textures on legacy DesktopGL drivers.
         if(field.Id==0)
         {
-            for(int i=1;i<=12;i++){Unit(i);bindTexture(Texture,menuField.Id);}
+            for(int i=1;i<=14;i++){Unit(i);bindTexture(Texture,menuField.Id);}
             Unit(0);
         }
         number(U("preview"),2);
