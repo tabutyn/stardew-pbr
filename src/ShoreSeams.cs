@@ -45,7 +45,7 @@ internal sealed partial class Terrain
         return (new(edgeX,row+head,head),new(edgeX,row+1+foot,foot));
     }
 
-    void FitShoreSeams(bool forest=false)
+    void FitShoreSeams()
     {
         var panels=new List<ShoreSeam>();
         bool backdrop=HasOrbitBackdrop;
@@ -53,17 +53,16 @@ internal sealed partial class Terrain
         {
             bool caldera=tiles[j].CalderaLava || j%columns>0 && tiles[j-1].CalderaLava ||
                 j>=columns && tiles[j-columns].CalderaLava;
-            // CoastAt is constant across a tile. Only visit Forest tiles
-            // with a fitted/unfitted boundary to the west or north.
-            bool forestEdge=forest && coast!=null &&
+            // Two fitted cells already share exact edge knots. Join
+            // only to unmeshed ground at the end of a fitted course.
+            bool coastEdge=coast!=null &&
                 (j%columns>0 && (coast[j]!=null)!=(coast[j-1]!=null) ||
                  j>=columns && (coast[j]!=null)!=(coast[j-columns]!=null));
-            if(!forestEdge && !tiles[j].MeadowCreek && !tiles[j].FourCornersPond && !caldera)continue;
+            if(!coastEdge && !tiles[j].MeadowCreek && !tiles[j].FourCornersPond && !caldera)continue;
             int left=j%columns*16,top=j/columns*16;
             int right=Math.Min(w,left+16),bottom=Math.Min(h,top+16);
-            for(int y=top;y<bottom;y++)
-            for(int x=left;x<right;x++)
-                Join(x,y);
+            for(int y=top;y<bottom;y++)Join(left,y);
+            for(int x=left+1;x<right;x++)Join(x,top);
         }
         ShoreSeams=panels.ToArray();
 
@@ -72,14 +71,14 @@ internal sealed partial class Terrain
             int i=y*w+x;
             if(Edited(i) || backdrop && OrbitBackdropAt(x,y))return;
             bool fit=CoastAt(x,y)!=null;
-            if(x>0 && fit!=(CoastAt(x-1,y)!=null) && !Edited(i-1) &&
+            if(x>0 && x%16==0 && fit!=(CoastAt(x-1,y)!=null) && !Edited(i-1) &&
                 (!backdrop || !OrbitBackdropAt(x-1,y)))
             {
                 var (a,b)=ShoreEdge(i-1,x,y,.5f);
                 var (c,d)=ShoreEdge(i,x,y,-.5f);
                 if(a!=c || b!=d)panels.Add(new(a,c,d,b,a.Z+b.Z>c.Z+d.Z?Vector3.UnitX:-Vector3.UnitX));
             }
-            if(y==0 || fit==(CoastAt(x,y-1)!=null) || Edited(i-w) ||
+            if(y==0 || y%16!=0 || fit==(CoastAt(x,y-1)!=null) || Edited(i-w) ||
                 backdrop && OrbitBackdropAt(x,y-1))return;
             var (_,a0)=ShoreEdge(i-w,x,y-1,-.5f);
             var (_,b0)=ShoreEdge(i-w,x+1,y-1,.5f);

@@ -60,6 +60,7 @@ if(args.Length is 3 or 4 && args[0]=="--survey-draft")
 
 DeveloperChecks.Run(Check);
 SpriteWorldChecks.Run(Check);
+ConnectedCourseChecks.Run(Check);
 TriangleChecks.Run(Check);
 CompositeChecks.Controls(Check);
 WorldNotesChecks.Run(Check);

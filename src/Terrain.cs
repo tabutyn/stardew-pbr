@@ -83,11 +83,15 @@ internal sealed partial class Terrain
         {
             if(wall(x+1,y+d)==779 && wall(x+2,y+d) is 780 or 781 ||
                wall(x-1,y+d)==782 && wall(x-2,y+d) is 780 or 781 ||
-               wall(x+d,y+1)==809 && wall(x+d,y+2) is 834 or 859 or 860 ||
+               BridgeHead(x+d,y+1,wall) ||
                wall(x+d,y-1) is 884 or 885 && wall(x+d,y-2) is 834 or 859 or 860)return true;
         }
         return false;
     }
+
+    static bool BridgeHead(int x,int y,Func<int,int,int> wall)=>
+        wall(x,y)==809 && (wall(x,y+1) is 834 or 859 or 860 ||
+            wall(x,y+1) is 910 or 885 && wall(x,y+2) is 859 or 860 && wall(x,y+3) is 884 or 885);
 
     // A terminal plank has a dry shoulder beside the end grain. A
     // middle board has open water on both sides. Measure the neighbouring
@@ -95,8 +99,8 @@ internal sealed partial class Terrain
     internal static Dry TimberShoulder(int x,int y,Func<int,int,int> wall)
     {
         bool End(int u,int v)=>wall(x,y+v)==(u>0?779:782) && wall(x+u,y+v) is 780 or 781;
-        bool Tip(int u,int v)=>(v>0?wall(x+u,y)==809:wall(x+u,y) is 884 or 885) &&
-            wall(x+u,y+v) is 834 or 859 or 860;
+        bool Tip(int u,int v)=>v>0?BridgeHead(x+u,y,wall):
+            wall(x+u,y) is 884 or 885 && wall(x+u,y-1) is 834 or 859 or 860;
         Dry edges=0;
         if(End(1,-1)||End(-1,-1))edges|=Dry.N;
         if(End(1,1)||End(-1,1))edges|=Dry.S;
@@ -601,7 +605,7 @@ internal sealed partial class Terrain
             ProjectLandscape(f,Landscape!);
             FitPortal(f);
             deckLevels=planks.Values.Distinct().ToArray();
-            FitShoreSeams(f.World.ForestBluffs);
+            FitShoreSeams();
             FinishFloor(f);
             return;
         }
@@ -1013,7 +1017,7 @@ internal sealed partial class Terrain
                 next.returnDetail=returnDetail.ToDictionary(p=>p.Key,p=>(BankCell[])p.Value.Clone());
                 next.MatchReturnEdges();
             }
-            next.FitShoreSeams(frame.World.ForestBluffs);
+            next.FitShoreSeams();
             next.FitFarmEdges(frame);
             next.FitGroundTiers(frame);
             next.FitCliffGrass(frame);
