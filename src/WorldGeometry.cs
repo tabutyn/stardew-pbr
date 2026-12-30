@@ -17,6 +17,7 @@ internal sealed class WorldGeometry
     internal readonly List<LakeDecor> BedArt=new();
     internal RiverFall? Fall;
     internal readonly List<(int X,int Y,uint[] Ink)> PadArt=new();
+    internal readonly HashSet<(int X,int Y)> IceFloes=new();
     internal int InlandWater=Terrain.DefaultWater;
     internal HashSet<(int X,int Y)>? DryMargin;
     internal ReviewRiver.Basin? ReviewBasin;

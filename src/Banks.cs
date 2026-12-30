@@ -334,6 +334,9 @@ internal sealed partial class Terrain
         {
             int i=y*w+x;
             if(!Wet(i) || !Default(i) || Bank(i) || CoastAt(x,y)!=null || f.PlumbBanks && !EditedShore(x,y))continue;
+            // A suspended deck has a wet bed but is not an exposed lake
+            // edge. Its submerged pixels must not pull the path down.
+            if(Tile(x,y).TimberDeck)continue;
             if(!Plank(i))elevation[i]=(short)inlandWater;
             if((x==0 || Wet(i-1)) && (x==w-1 || Wet(i+1)) &&
                (y==0 || Wet(i-w)) && (y==h-1 || Wet(i+w)))continue;
@@ -351,6 +354,9 @@ internal sealed partial class Terrain
             }
         }
         bool Eligible(int i)=>CoastAt(i%w,i/w)==null && face[i]==0 && elevation[i]==0 && Default(i) && !Wet(i) &&
+            // The measured bank is the whole slope. The broad fallback
+            // kernel can reach through it into the next dry tile.
+            !(coast!=null && i+16*w<h*w && CoastAt(i%w,i/w+16)!=null && !Tile(i%w,i/w).Water) &&
             (EditedShore(i%w,i/w) || !f.PlumbBanks && !NativeCap(i%w,i/w)) &&
             (Landscape!=null || f.Sprites[f.Owner[i]].Kind is not (Kind.Ridge or Kind.Ledge or Kind.DiagonalRidge));
         // Keep the distance field continuous at a cliff or landing. A

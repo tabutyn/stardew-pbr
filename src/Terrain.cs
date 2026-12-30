@@ -8,7 +8,7 @@ internal readonly record struct TileInfo(bool Water, bool Deck=false, int? Surfa
     int? WaterZ=null, Kind? Material=null, int CliffFoot=0, int Stair=0, bool Walkable=false, int Side=0, byte TaperFoot=0, byte GrassRim=0, byte ArchFoot=0,
     bool CliffOpening=false, int DesertToe=0, bool DesertGrade=false, bool DesertRim=false, bool DesertNorth=false, bool HiddenStairCheek=false, bool EastApron=false,
     bool DesertSouth=false, bool DesertMesa=false, bool TreehouseTread=false, bool OrbitBackdrop=false, bool TreehouseLong=false, bool TreehouseWall=false,bool GorgeBed=false,bool QuarryLanding=false,bool WestGorgeLanding=false,bool IslandWestLanding=false,bool MineCeiling=false,bool BeachPier=false,bool SewerChannel=false,bool QuarryShoulder=false,bool ForestFarmRim=false,bool QuarryUpperToe=false,bool QuarryEastSide=false,byte TunnelSide=0,bool IslandOutlet=false,byte BackwoodsBand=0,byte RailBluffBand=0,bool IslandTrailReturn=false,bool IslandSandCrossing=false,bool IslandCavern=false,bool IslandCavernShrub=false,bool IslandShore=false,bool IslandEastShelf=false,bool IslandEastReturn=false,bool HilltopShoulder=false,int NorthBank=0,bool Molten=false,
-    short? NativeWalk=null, WalkLevels.Grade? NativeGrade=null, GroundRelief.Finish GroundFinish=default,CliffProfile? Cliff=null,bool StairCrown=false,bool DrainLip=false,bool GroveTerrace=false,bool GroveSand=false,bool HilltopCreek=false,bool GorgeSpur=false,bool TownTerrace=false,bool TownStoneStairs=false,bool NativeFlat=false,bool WildernessRim=false,bool MeadowCliff=false,WalkLevels.NativeStair? NativeStair=null,bool BeachEastReturn=false,byte RiverlandRim=0,bool WildernessPerimeter=false,bool IslandOutletShell=false,bool FourCornersCenter=false,bool FourCornersPond=false,bool BusStopBluff=false,bool MeadowCreek=false,bool FourCornersWest=false,bool IslandSoutheastCliff=false,bool CalderaLava=false,bool GroveEastShelf=false,bool MeadowBridge=false,bool MeadowBridgeLanding=false,bool TownStoneDeck=false,bool SiteSurface=false,bool PairedApproach=false,bool TimberDeck=false);
+    short? NativeWalk=null, WalkLevels.Grade? NativeGrade=null, GroundRelief.Finish GroundFinish=default,CliffProfile? Cliff=null,bool StairCrown=false,bool DrainLip=false,bool GroveTerrace=false,bool GroveSand=false,bool HilltopCreek=false,bool GorgeSpur=false,bool TownTerrace=false,bool TownStoneStairs=false,bool NativeFlat=false,bool WildernessRim=false,bool MeadowCliff=false,WalkLevels.NativeStair? NativeStair=null,bool BeachEastReturn=false,byte RiverlandRim=0,bool WildernessPerimeter=false,bool IslandOutletShell=false,bool FourCornersCenter=false,bool FourCornersPond=false,bool BusStopBluff=false,bool MeadowCreek=false,bool FourCornersWest=false,bool IslandSoutheastCliff=false,bool CalderaLava=false,bool GroveEastShelf=false,bool MeadowBridge=false,bool MeadowBridgeLanding=false,bool TownStoneDeck=false,bool SiteSurface=false,bool PairedApproach=false,bool TimberDeck=false,bool LakeGorge=false);
 
 // All coordinates are local source pixels. Top and Bottom are screen
 // boundaries. The two cheek walls may terminate at different world Y.
@@ -87,6 +87,22 @@ internal sealed partial class Terrain
                wall(x+d,y-1) is 884 or 885 && wall(x+d,y-2) is 834 or 859 or 860)return true;
         }
         return false;
+    }
+
+    // A terminal plank has a dry shoulder beside the end grain. A
+    // middle board has open water on both sides. Measure the neighbouring
+    // span before constraining any edge of a shoreline mesh.
+    internal static Dry TimberShoulder(int x,int y,Func<int,int,int> wall)
+    {
+        bool End(int u,int v)=>wall(x,y+v)==(u>0?779:782) && wall(x+u,y+v) is 780 or 781;
+        bool Tip(int u,int v)=>(v>0?wall(x+u,y)==809:wall(x+u,y) is 884 or 885) &&
+            wall(x+u,y+v) is 834 or 859 or 860;
+        Dry edges=0;
+        if(End(1,-1)||End(-1,-1))edges|=Dry.N;
+        if(End(1,1)||End(-1,1))edges|=Dry.S;
+        if(Tip(-1,1)||Tip(-1,-1))edges|=Dry.W;
+        if(Tip(1,1)||Tip(1,-1))edges|=Dry.E;
+        return edges;
     }
 
     // 834 repeats as many times as the channel requires. Look through
@@ -532,7 +548,7 @@ internal sealed partial class Terrain
             if(quarry || westGorge || upperQuarry)
             {
                 var t=Tile(x,y);
-                if(t.QuarryLanding)return terraceRise;
+                if(t.QuarryLanding)return t.SurfaceZ??terraceRise;
                 if(t.WestGorgeLanding)return t.SurfaceZ??0;
                 if(t.QuarryUpperToe || t.BackwoodsBand==BackwoodsTrail.Foot)return 0;
                 if(t.BackwoodsBand==BackwoodsTrail.Landing)return terraceRise;
@@ -875,7 +891,7 @@ internal sealed partial class Terrain
             BareSupport(span.Left-1,span.Top+span.Depth/2),BareSupport(span.Right,span.Top+span.Depth/2)));
         gorgeDecks=Array.ConvertAll(f.World.GorgeSpans,span=>(span,
             (uint)span.Bank<w && span.LaneCenter>0 && span.LaneCenter<=h
-                ?BareSupport(span.Bank,span.LaneCenter):span.NativeLanding));
+                ?BareSupport(span.Bank,span.LaneCenter):tiles.Any(t=>t.LakeGorge)?0:span.NativeLanding));
         FitGorgeFloor(f.Area);
         FitGorgeSpur(f.Area);
         if(f.Reconstruction.Calibrated)

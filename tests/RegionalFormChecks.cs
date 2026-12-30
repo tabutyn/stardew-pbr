@@ -27,6 +27,10 @@ internal static class RegionalFormChecks
         var guild=Build(Design.MapAdventureGuild,112,153);
         check(guild.Hit(13,149,out _,out _) && guild.Hit(95,149,out _,out _) &&
               !guild.Hit(57,151,out _,out _),"guild posts follow the two short bases around the entry");
+        check(guild.Hit(25,17,out var flue,out _) && flue>=89 &&
+            guild.Hit(22,49,out var baseBrick,out _) && baseBrick>65 &&
+            guild.Hit(74,77,out _,out var pitch) && pitch.Z>.4f,
+            "guild flue cap, sloping chimney intersection and right roof belong to their own surfaces");
         var tent=Build(Design.MapCampTent,48,96);
         var post=Build(Design.MapTrailPost,16,32);
         var planter=Build(Design.MapPorchTable,16,48);

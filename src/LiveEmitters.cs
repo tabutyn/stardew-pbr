@@ -164,7 +164,7 @@ internal sealed partial class LiveObjects
     // per displayed scene and pin on the main thread.
     LampFace? FindLamp(GameLocation location,InteriorLight pin)
     {
-        if(pin.Role!=InteriorLightKind.Map)return null;
+        if(pin.Role is not (InteriorLightKind.Map or InteriorLightKind.CaveGlow))return null;
         int x=(int)(pin.Pixel.X+area.X)/16,y=(int)(pin.Pixel.Y+area.Y)/16;
         var map=location.Map;
         var front=map.GetLayer("Front");
@@ -199,7 +199,8 @@ internal sealed partial class LiveObjects
 
     void MapLights(Scene scene,GameLocation location)
     {
-        if(!scene.Frame.Indoors)return;
+        bool cave=LocalSky.Cave(location);
+        if(!scene.Frame.Indoors && !cave)return;
         litSockets.Clear();
         if(indoorLights.Count>1024)indoorLights.Clear();
         string room=location.NameOrUniqueName;
@@ -207,18 +208,21 @@ internal sealed partial class LiveObjects
         // fireplace can start burning at dusk without any map recapture.
         foreach(var light in Game1.currentLightSources.Values)
         {
-            if(InteriorLight.Identify(room,light.onlyLocation.Value,light.Id,
+            var native=cave?InteriorLight.CavePin(room,light.onlyLocation.Value,light.Id,
+                light.lightContext.Value==LightSource.LightContext.WindowLight,light.playerID.Value!=0):null;
+            if((native??InteriorLight.Identify(room,light.onlyLocation.Value,light.Id,
                 light.lightContext.Value==LightSource.LightContext.MapLight,
-                light.playerID.Value!=0) is not { } role)continue;
+                light.playerID.Value!=0)) is not { } role)continue;
             Vector2 p=light.position.Value;
             var pin=new InteriorLight(role,new(p.X/4-area.X,p.Y/4-area.Y));
             if(!indoorLights.TryGetValue(pin,out var basis))
             {
-                basis=pin.Fit(scene,FindLamp(location,pin));
+                var face=FindLamp(location,pin);
+                basis=cave?pin.CaveLamp(scene,face):pin.Fit(scene,face);
                 indoorLights.Add(pin,basis);
             }
             Color c=light.color.Value;
-            if(InteriorLight.Modulate(basis,new V3(c.R,c.G,c.B)/255,c.A/255f,light.radius.Value)
+            if(InteriorLight.Modulate(basis,new V3(c.R,c.G,c.B)/255,c.A/255f,light.radius.Value,cave)
                is { } source && litSockets.Add(source.Point))
                 publishedLights.Add(source);
         }

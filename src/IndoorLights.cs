@@ -5,7 +5,7 @@ namespace StardewPBR;
 // An authored footprint can belong to a glowing object, a fire animation
 // or simply a pool of light on the floor. The game owns their presence.
 // Keep this separate from placed furniture, windows and held lights.
-internal enum InteriorLightKind { Map, Fireplace, SoloFire, Cauldron }
+internal enum InteriorLightKind { Map, Fireplace, SoloFire, Cauldron, CaveGlow, Ladder }
 internal readonly record struct InteriorLight(InteriorLightKind Role,Vector2 Pixel)
 {
     internal static InteriorLightKind? Identify(string room,string? location,string id,bool map,bool attached)
@@ -22,6 +22,47 @@ internal readonly record struct InteriorLight(InteriorLightKind Role,Vector2 Pix
             if(id is "WizardHouse_2" or "WizardHouse_3" or "WizardHouse_4")return InteriorLightKind.Cauldron;
         }
         return null;
+    }
+
+    // The mine paints a glow at the real lamp and additional overlapping
+    // pools of darkness relief. The latter are not physical emitters.
+    internal static InteriorLightKind? CavePin(string room,string? location,string id,bool window,bool attached)
+    {
+        if(attached || string.IsNullOrEmpty(id) || string.IsNullOrEmpty(room) ||
+           !string.IsNullOrEmpty(location) && location!=room)return null;
+        if(window && id.StartsWith(room,StringComparison.Ordinal) &&
+           id.AsSpan(room.Length).StartsWith("_MapLight_",StringComparison.Ordinal) &&
+           id.EndsWith("_Glow",StringComparison.Ordinal))return InteriorLightKind.CaveGlow;
+        // Each ladder has a four-point gradient. Its last point is the landing.
+        if(room.StartsWith("UndergroundMine",StringComparison.Ordinal) && location==room &&
+           id.StartsWith("Mines_",StringComparison.Ordinal) && id.EndsWith("_4",StringComparison.Ordinal))
+            return InteriorLightKind.Ladder;
+        return null;
+    }
+
+    internal Emitter? CaveLamp(Scene scene,LampFace? face)
+    {
+        if(Role==InteriorLightKind.Map && face==null)
+        {
+            // A few pools have no visible lamp, e.g. the open shaft.
+            // Use a faint cool fill there, leaving the sconces dominant.
+            if(Fit(scene) is not { } pool)return null;
+            return pool with { Color=new(.24f,.34f,.50f),Reach=88 };
+        }
+        if(Role is not (InteriorLightKind.CaveGlow or InteriorLightKind.Ladder or InteriorLightKind.Map))
+            return Fit(scene,face);
+        if(!float.IsFinite(Pixel.X) || !float.IsFinite(Pixel.Y) ||
+           Pixel.X<0 || Pixel.Y<0 || Pixel.X>=scene.W || Pixel.Y>=scene.H || scene.Frame.TerrainOnly)return null;
+        int i=(int)Pixel.Y*scene.W+(int)Pixel.X;
+        if(Role==InteriorLightKind.Ladder)
+            return new(new(Pixel.X,Pixel.Y+21,29),new(1.8f,2.45f,3.75f),136,ReplacedLive:true);
+        var source=face?.Sample(scene);
+        if(Role==InteriorLightKind.Map && source==null)return null;
+        // Stand clear of the wall along the camera ray. Preserve the
+        // luminous pixel while keeping the light outside its own mesh.
+        var p=source?.Point??ArtCamera.Surface(Pixel.X,Pixel.Y,Math.Max(14,scene.Terrain?.Height(i)??0)+4);
+        p+=new Vector3(0,9,9);
+        return new(p,new(4.75f,3.23f,1.84f),156,ReplacedLive:true);
     }
 
     internal Emitter? Fit(Scene scene,LampFace? face=null)
@@ -52,12 +93,12 @@ internal readonly record struct InteriorLight(InteriorLightKind Role,Vector2 Pix
     }
 
     // Stardew's subtractive darkness mask uses black for a white lamp.
-    internal static Emitter? Modulate(Emitter? bulb,Vector3 mask,float alpha,float radius)
+    internal static Emitter? Modulate(Emitter? bulb,Vector3 mask,float alpha,float radius,bool cave=false)
     {
         if(bulb is not { } e || !(alpha>0 && radius>0) || !float.IsFinite(radius))return null;
         var power=(Vector3.One-mask)*alpha;
         if(power.LengthSquared()<.00001f)return null;
-        return e with {Color=e.Color*power,Reach=Math.Clamp(e.Reach*MathF.Sqrt(radius),24,114)};
+        return e with {Color=e.Color*power,Reach=Math.Clamp(e.Reach*MathF.Sqrt(radius),24,cave?166:114)};
     }
 }
 

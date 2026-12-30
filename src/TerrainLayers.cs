@@ -185,7 +185,10 @@ internal sealed partial class SpriteLandscape
                         // The structural sprite partitions the two fields.
                         // The layer mask selects paint independently.
                         var run=stair!.Value;
-                        if(v<edge.FirstUpper(u))
+                        // The outside of a painted rear turn belongs to
+                        // the path. Never raise transparent Back pixels
+                        // above the approach inside the square corner.
+                        if(v<edge.FirstUpper(u) || edge.Turn && !primary && !stack[0].Solid(pixel))
                             samples[pixel]=run.Surface(x*16+u,y*16+v,seat);
                         else if(placement.Z!=run.Low)
                         {

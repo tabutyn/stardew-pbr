@@ -585,6 +585,7 @@ internal sealed partial class SpriteLandscape
             }
             float radius=Math.Max(Distance(west),Distance(east));
             if(radius==0)radius=run.Radius;
+            if(run.Board<run.Shelf)radius*=1.45f;
             // Bound the steepest derivative of the Gaussian on the
             // short continuation south of the board so it cannot fold.
             radius=Math.Max(radius,1.75f*Math.Abs(run.Shelf-run.Board));

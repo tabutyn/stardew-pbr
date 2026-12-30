@@ -6,6 +6,16 @@ internal static class BridgeChecks
 {
     internal static void Run(Action<bool,string> check)
     {
+        int Span(int x,int y)=>y==0?x switch {0=>779,1=>780,2=>781,3=>782,_=>-1}:-1;
+        int Path(int x,int y)=>x==0?y switch {0=>809,1=>834,2=>859,3=>884,_=>-1}:-1;
+        check(Terrain.TimberShoulder(0,-1,Span)==Dry.S && Terrain.TimberShoulder(3,1,Span)==Dry.N &&
+            Terrain.TimberShoulder(1,0,Path)==Dry.W && Terrain.TimberShoulder(-1,3,Path)==Dry.E,
+            "wet shoulder meshes join the dry end grain on all four plank orientations");
+        check(Terrain.TimberShoulder(2,-1,Span)==0 && Terrain.TimberShoulder(1,1,Path)==0 &&
+            Terrain.TimberShoulder(3,1,(x,y)=>x==3 && y==0?782:-1)==0,
+            "neither open channels nor isolated end tiles can raise a wet shoulder");
+        check(Terrain.OnSpur(1322,470) && Terrain.OnSpur(1518,526) && !Terrain.OnSpur(1322,449) &&
+            !Terrain.OnSpur(1518,524),"the high spur begins at its rear lip without raising the lake approach");
         const int w=96,h=96;
         var tiles=Enumerable.Repeat(new TileInfo(true),w*h/256).ToArray();
         var owners=new int[w*h];

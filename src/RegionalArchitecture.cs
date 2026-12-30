@@ -87,7 +87,7 @@ internal sealed partial class Builder
     void MapAdventureGuild()
     {
         Box(4,108,17,60,0,6);
-        Gable(17,59,8,4,2,66,4,(0,44),(53,88),(57,88),(112,44));
+        Gable(17,59,8,4,1,66,4,(0,42),(53,88),(57,88),(112,42));
         foreach(int x in new[]{20,92})
         {
             Turn(x,7,6,6,10,(5,1),(9,.9f),(10,.8f),(51,.8f),(54,1),(56,1));
@@ -97,8 +97,15 @@ internal sealed partial class Builder
         Box(34,80,15,25,0,5);
         Box(4,30,0,12,0,7);
         Box(82,108,0,12,0,7);
-        Box(16,32,36,49,72,93);
-        Box(14,33,35,50,91,96);
+        // The flue emerges from the left pitch. Cut the foot to the
+        // pitch, so the base disappears diagonally into the shingles.
+        // A thin lip leaves the dark chimney aperture recessed.
+        Box(17,32,34,48,56,92);
+        Box(16,33,33,49,90,93);
+        Box(16,33,33,35,93,96);
+        Box(16,33,47,49,93,96);
+        Box(16,18,35,47,93,96);
+        Box(31,33,35,47,93,96);
     }
 
     void MapSpa()

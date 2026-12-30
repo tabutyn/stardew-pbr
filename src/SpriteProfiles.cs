@@ -394,7 +394,7 @@ internal sealed class SpriteProfiles
                 Foliage(w,h,leaves,shape,Boulder.None,0,0,CropForm.LowHead));
 
         bool twig=shape==Kind.Twig || accent==GroundAccent.Driftwood, brush=shape==Kind.Brush;
-        if(accent==GroundAccent.Pebble)shape=Kind.Rock;
+        if(accent is GroundAccent.Pebble or GroundAccent.Snow)shape=Kind.Rock;
         bool crop=shape==Kind.Plant, trellis=shape==Kind.Trellis, grass=shape==Kind.Grass;
         bool tree=shape is Kind.FruitTree or Kind.Tree or Kind.Canopy or Kind.Seedling;
         bool stone=shape==Kind.Rock;
@@ -598,6 +598,13 @@ internal sealed class SpriteProfiles
             }
             if(cropForm==CropForm.Cactus)
                 (z,rearZ)=cactus.Section(x,y,h,radius);
+            if(accent==GroundAccent.Snow)
+            {
+                // One rounded mound centred on the footprint. Keep its
+                // base on the floor and its silhouette on the camera ray.
+                z=Min(h*.43f,Sqrt(Max(0,radius)*h*.48f));
+                rearZ=0;
+            }
             if(accent is GroundAccent.Bush or GroundAccent.Flower)
             {
                 // Put the foremost painted row at the toe and lean the

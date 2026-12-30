@@ -22,6 +22,7 @@ internal sealed partial class Terrain
         for(int j=0;j<tiles.Length;j++)
         {
             if(!tiles[j].PairedApproach)continue;
+            bool level=tiles[j].LakeGorge;
             int left=j%columns*16,top=j/columns*16;
             var edge=tiles[j].WestGorgeLanding?null:Landscape?.At((left+area.X)/16,(top+area.Y)/16).Asset;
             for(int y=top;y<Math.Min(h,top+16);y++)
@@ -29,6 +30,12 @@ internal sealed partial class Terrain
             {
                 int i=y*w+x;
                 if(IsRamp(i) || Bank(i) || CoastAt(x,y)!=null)continue;
+                if(level)
+                {
+                    if(top+area.Y<WestGorgeSlope.Start && tiles[j].Material==null)
+                        SetHilltopCell(x,y,new(0,0,0,0),false);
+                    continue;
+                }
                 if(edge is {Side:true} or {Kind:ReliefKind.Cap})
                 {
                     // Use the same rigid return on the upper socket of
@@ -109,17 +116,36 @@ internal sealed partial class Terrain
         return 0;
     }
 
+    // The rear rim is a discontinuity. Keep the land between the
+    // rear and front lips level. Sample the side once per cell to avoid
+    // a reversed triangle where the crest goes behind the road.
+    internal static bool OnSpur(int x,int y)
+    {
+        if(x<WestGorgeSlope.Left || x>SpurContacts[^1].X)return false;
+        if(x==SpurContacts[^1].X)return y>=SpurContacts[^1].Start;
+        if(x<SpurContacts[0].X)
+            return y>=464-18*(x-WestGorgeSlope.Left)/(float)(SpurContacts[0].X-WestGorgeSlope.Left);
+        for(int i=1;i<SpurContacts.Length;i++)
+        {
+            var a=SpurContacts[i-1];var b=SpurContacts[i];
+            if(x<=b.X)return y+.5f>=a.Start+(b.Start-a.Start)*(x-a.X+.5f)/(float)(b.X-a.X);
+        }
+        return false;
+    }
+
     void FitGorgeSpur(MapWindow area)
     {
         if(!tiles.Any(tile=>tile.GorgeSpur))return;
         for(int y=Math.Max(0,446-area.Y);y<Math.Min(h,656-area.Y);y++)
-        for(int x=Math.Max(0,SpurContacts[0].X-area.X);x<Math.Min(w,SpurContacts[^1].X-area.X);x++)
+        for(int x=Math.Max(0,SpurContacts[0].X-area.X);x<Math.Min(w,SpurContacts[^1].X+1-area.X);x++)
         {
             int i=y*w+x;
             if(!Tile(x,y).GorgeSpur || !HilltopDry(Tile(x,y)) || CoastAt(x,y)!=null ||
                 Bank(i) || IsRamp(i))continue;
             int col=x+area.X,row=y+area.Y;
-            float Z(int u,int v)=>GorgeSpurHeight(col+u,row+v);
+            bool level=Tile(x,y).LakeGorge;
+            bool high=level && OnSpur(col,row);
+            float Z(int u,int v)=>level && row<553?(high?WalkLevels.Rise:0):GorgeSpurHeight(col+u,row+v);
             var cell=new BankCell(Z(0,0),Z(1,0),Z(1,1),Z(0,1));
             bool wall=cell.Top-cell.Bottom>.25f;
             SetHilltopCell(x,y,cell,wall);
@@ -158,7 +184,9 @@ internal sealed partial class Terrain
                 int i=y*w+x;
                 if(IsRamp(i))continue;
 
-                var cell=new BankCell(Z(west,x,y),Z(east,x+1,y),
+                var cell=tile.LakeGorge && y<Math.Min(west.Lip,east.Lip)
+                    ?(OnSpur(x+area.X,y+area.Y)?new BankCell(rise,rise,rise,rise):default)
+                    :new BankCell(Z(west,x,y),Z(east,x+1,y),
                     Z(east,x+1,y+1),Z(west,x,y+1));
                 traced.Remove(i);
                 gradedCourses.Remove(i);

@@ -9,9 +9,19 @@ internal static class LocalSky
     internal static float GameMinutes=>Sky.Minutes(Game1.timeOfDay)+
         Math.Clamp(10f*Game1.gameTimeInterval/Math.Max(1,Game1.realMilliSecondsPerGameTenMinutes),0,10);
 
+    internal static bool Cave(GameLocation here)
+    {
+        if(here is StardewValley.Locations.MineShaft or StardewValley.Locations.VolcanoDungeon)return true;
+        var visit=ReviewYard.CliffSource(here.Name);
+        string path=visit?.Asset??here.mapPath.Value;
+        return visit?.Dungeon==true || (visit?.Region??here.Name)=="Mine" ||
+            DungeonArt.FixedCave(path) || DungeonArt.CompactCave(path) || DungeonArt.Lair(path) ||
+            MasteryCaveArt.Native(path);
+    }
     public static Sky Read(GameLocation here)
     {
         var preview=PreviewTime;
+        if(Cave(here))return Sky.Cave(preview);
         if(!here.IsOutdoors)
         {
             bool study=ReviewYard.Study(here,out bool closed);

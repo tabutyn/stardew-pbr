@@ -40,15 +40,67 @@ internal sealed partial class Terrain
                 Math.Min(steps[bottom+left],steps[bottom+right]));
             return MineLobbyArt.Rise(near,.88f);
         }
-        for(int y=0;y<h;y++)
-        for(int x=0;x<w;x++)
-        {
+        StoneSurface(frame,Corner);
+    }
+
+    // Displace shared vertices along the original camera rays. A broad lobe
+    // follows each painted boulder and the finer band lifts its smaller facets.
+    // Neither floor material nor a lantern's white core shapes the rock.
+    void StoneSurface(Frame frame,Func<int,int,float> heightAt)
+    {
+        var paint=minePaint!;
+        var ink=frame.Underlay;
+        var relief=new CliffReliefField(w,h,(x,y)=>{
             int i=y*w+x;
-            if(paint[i]!=MineLobbyArt.Rock)continue;
-            var grade=new BankCell(Corner(x,y),Corner(x+1,y),Corner(x+1,y+1),Corner(x,y+1));
-            gradedCourses[i]=grade;
-            face[i]=16;
-            elevation[i]=(short)MathF.Floor(grade.Center);
+            if(paint[i]!=MineLobbyArt.Rock)return (0u,false);
+            uint c=ink?[i]??0;
+            if(c==0)c=0xff000000u | (uint)frame.Rgb[3*i] | (uint)frame.Rgb[3*i+1]<<8 | (uint)frame.Rgb[3*i+2]<<16;
+            return ((c&255)>215 && (c>>8&255)>150?0u:c,false);
+        },new());
+        // Average foundation noise across adjacent stones before adding
+        // relief. Only the substrate is filtered. Keep actual cutouts open.
+        int stride=w+1;
+        var bed=new float[stride*(h+1)];
+        for(int y=0;y<=h;y++)
+        for(int x=0;x<=w;x++)bed[y*stride+x]=heightAt(x,y);
+        var below=new float[w+1];
+        var row=new float[w+1];
+        for(int y=h;y>=0;y--)
+        {
+            for(int x=0;x<=w;x++)
+            {
+                float z=bed[y*stride+x];
+                if(z>0)
+                {
+                    float sum=0,weights=0;
+                    for(int u=Math.Max(x-5,0);u<=Math.Min(w,x+5);u++)
+                    {
+                        float sample=bed[y*stride+u];
+                        if(sample<=0)continue;
+                        float weight=6-Math.Abs(x-u);
+                        sum+=sample*weight;
+                        weights+=weight;
+                    }
+                    z+=(sum/weights-z)*Math.Min(1,z/5);
+                    float rock=.80f*relief.RoundedDepth(x,y)+.35f*relief.Depth(x,y);
+                    z+=Math.Clamp(rock,-1.7f,3.2f)*Math.Min(1,z/6);
+                    // Maintain strictly positive depth advance towards the
+                    // player even on steep walls. A floor vertex stays zero.
+                    if(y<h)z=Math.Min(z,below[x]+.985f);
+                }
+                row[x]=z;
+            }
+            if(y<h)
+            for(int x=0;x<w;x++)
+            {
+                int i=y*w+x;
+                if(paint[i]!=MineLobbyArt.Rock)continue;
+                var grade=new BankCell(row[x],row[x+1],below[x+1],below[x]);
+                gradedCourses[i]=grade;
+                face[i]=16;
+                elevation[i]=(short)MathF.Floor(grade.Center);
+            }
+            (below,row)=(row,below);
         }
     }
 }
