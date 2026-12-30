@@ -7,7 +7,7 @@ internal static class SkyTests
     {
         Sky Day(float m,float c=0)=>Sky.At(m,1140,1200,c,c);
         check(Sky.Review==Day(Sky.Minutes(900)) && Sky.Review.Rain==0 && Sky.Review.Night==0 &&
-            Sky.Review.Beam.X>.35f && Sky.Review.Direction.X>.45f,
+            Sky.Review.Beam.X>.35f && Sky.Review.Direction.X>0 && Sky.Review.Direction.Y>3*Sky.Review.Direction.X,
             "outdoor object review has a fixed clear morning sun with angled cast shadows");
         var morning=Day(400);var noon=Day(720);var late=Day(1100);
         var midnight=Day(Sky.Minutes(2400));
@@ -42,12 +42,26 @@ internal static class SkyTests
         check(Vector3.Distance(Day(1169).Horizon,Day(1171).Horizon)<12,
             "horizon fades smoothly at twilight");
         check(Sky.At(1100,1010,1080,0,0).Ambient.X<late.Ambient.X,"local seasonal dusk moves the transition");
+        check(dawn.Direction.Y>2*dawn.Direction.X && late.Direction.Y<2*late.Direction.X &&
+            Length(Sky.Review)>1.7f && Length(Sky.Review)<Length(dawn) &&
+            Enumerable.Range(360,780).All(m=>Vector3.Distance(Day(m).Direction,Day(m+1).Direction)<.025f),
+            "low sun stays near the camera axis and turns continuously through the afternoon");
         var time=new RenderSettings().WithTime(725);
-        check(time.LightingTime==730 && time.WithTime(1).LightingTime==360 &&
-            time.WithTime(3000).LightingTime==1550 && time.WithTime(null).LightingTime==null &&
-            (time with {Geometry3D=false}).LightingTime==null && RenderSettings.Clock(720)=="12:00 PM" &&
-            RenderSettings.Clock(1440)=="12:00 AM" && RenderSettings.Clock(1550)=="1:50 AM",
+        check(time.TimeAt(0)==730 && time.WithTime(1).TimeAt(0)==360 &&
+            time.WithTime(3000).TimeAt(0)==1560 && time.WithTime(null).TimeAt(0)==null &&
+            (time with {Geometry3D=false}).TimeAt(0)==null && RenderSettings.Clock(720)=="12:00 PM" &&
+            RenderSettings.Clock(1440)=="12:00 AM" && RenderSettings.Clock(1560)=="2:00 AM",
             "preview snaps to ten minutes, supports after midnight, and returns to the live clock");
+        var auto=time.ToggleSweep(100);
+        double end=100+RenderSettings.SweepSeconds;
+        check(auto.Sweeping && auto.TimeAt(100)==360 && auto.TimeAt(end)==1560 &&
+            auto.TimeAt(end+RenderSettings.SweepSeconds)==360 && auto.TimeAt(100+3*RenderSettings.SweepSeconds)==1560 &&
+            Enumerable.Range(0,241).All(i=>auto.TimeAt(end-i*.05)==1560-5*i && auto.TimeAt(end+i*.05)==1560-5*i),
+            "Auto sweeps 6 AM to 2 AM and back at the same speed without a midnight jump");
+        var stopped=auto.ToggleSweep(103.05);
+        check(!stopped.Sweeping && stopped.TimeAt(400)==665 && auto.WithTime(720).TimeAt(103)==720 &&
+            auto.WithTime(null).TimeAt(103)==null && (auto with {Geometry3D=false}).TimeAt(103)==null,
+            "Stop holds the displayed time, a drag pins the sun, Live clears it and flat mode masks it");
         check(Sky.Outdoor(540,1140,1200,0,0,null)==Sky.Review &&
             Sky.Outdoor(540,1140,1200,0,0,720)==(noon with {PreviewMinutes=720}),
             "review lighting follows the shared time preview and restores its clear morning");

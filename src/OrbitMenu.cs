@@ -420,6 +420,13 @@ internal sealed partial class OrbitMenu : IClickableMenu,IDisposable
             lastPulse=seconds;
             dirty=true;
         }
+        Sky? daylight=null;
+        if(!target.Elevation && target.Channel==DisplayMode.Lit && Game1.currentLocation.IsOutdoors &&
+            lighting.PreviewMinutes!=LocalSky.PreviewTime)
+        {
+            daylight=LocalSky.Read(Game1.currentLocation);
+            dirty=true;
+        }
         ringsVisible=rings.Active;
         if(!dirty && current==target && visible!=null)return;
         dirty=false;
@@ -437,7 +444,7 @@ internal sealed partial class OrbitMenu : IClickableMenu,IDisposable
             lighting=lighting.Refresh(source,default);
             lightScene=source;
         }
-        lighting=lighting.WithActors(snapshot,(float)seconds);
+        lighting=lighting.WithActors(snapshot,(float)seconds,daylight);
         var light=lighting;
         render=Task.Run(()=>{camera.Draw(source,snapshot,light);return camera;});
     }

@@ -15,14 +15,31 @@ internal sealed record RenderSettings
     public bool VisibleFish {get;init;}=true;
 
     // Session-only lighting preview. Never change clock, schedules or save data.
-    internal const int Dawn=360,LastTime=1550,TimeStep=10;
+    internal const int Dawn=360,LastTime=26*60,TimeStep=10;
     internal int? PreviewMinutes {get;init;}
-    internal int? LightingTime=>Geometry3D?PreviewMinutes:null;
+    internal const double SweepSeconds=12;
+    internal double? SweepStart {get;init;}
+    internal bool Sweeping=>Geometry3D && SweepStart.HasValue;
+
+    // Sample the same triangle wave on the game thread for the menu and
+    // each renderer. Skip missed poses instead of queuing shadow passes.
+    internal int? TimeAt(double seconds)
+    {
+        if(!Geometry3D)return null;
+        if(SweepStart is not double start)return PreviewMinutes;
+        double phase=Math.Max(0,seconds-start)%(2*SweepSeconds)/SweepSeconds;
+        const int step=5; // 20 shadow updates per second
+        return Dawn+step*(int)Math.Round((1-Math.Abs(1-phase))*(LastTime-Dawn)/step);
+    }
+    internal RenderSettings ToggleSweep(double seconds)=>!Geometry3D?this:
+        Sweeping?this with {SweepStart=null,PreviewMinutes=TimeAt(seconds)}:
+            this with {SweepStart=seconds,PreviewMinutes=null};
+
     internal RenderSettings WithTime(int? minutes)
     {
         if(!Geometry3D)return this;
         int? time=minutes is int m?(Math.Clamp(m,Dawn,LastTime)+TimeStep/2)/TimeStep*TimeStep:null;
-        return PreviewMinutes==time?this:this with {PreviewMinutes=time};
+        return !Sweeping && PreviewMinutes==time?this:this with {PreviewMinutes=time,SweepStart=null};
     }
     internal static string Clock(int minutes)
     {

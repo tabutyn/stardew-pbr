@@ -786,7 +786,7 @@ internal sealed class LiveLighting
                     new(mouse.X,mouse.Y)).AtSea(renderer.Scene,Game1.currentLocation.waterPosition)??default;
                 var update=ready?.Next(renderer.Scene,v,seconds,fishing,shapes,source)??LightUpdate.Full;
                 if(v.Mode==DisplayMode.Lit && Game1.currentLocation.IsOutdoors &&
-                    ready?.Sky?.PreviewMinutes!=RenderSettings.Current.LightingTime)update=LightUpdate.Full;
+                    ready?.Sky?.PreviewMinutes!=LocalSky.PreviewTime)update=LightUpdate.Full;
                 if(update==LightUpdate.Ripples)
                 {
                     var shownWindow=ready!;

@@ -4,7 +4,7 @@ using static StardewPBR.Surface;
 
 namespace StardewPBR;
 
-// Local time is measured in game minutes including hours 24 and 25.
+// Local time is measured in game minutes up to 26:00.
 // Direction points from the terrain to the sun.
 internal readonly record struct Sky(Vector3 Direction, Vector3 Ambient, Vector3 Beam,
     Vector3 Horizon, float Rain, float Night=0)
@@ -38,13 +38,15 @@ internal readonly record struct Sky(Vector3 Direction, Vector3 Ambient, Vector3 
         daylight*=daylight*(3-2*daylight);
         float arc=Sin(PI*t);
         float afternoon=Sat((t-.5f)/.44f);
-        const float front=.64f;
-        float forward=front*(1-2*afternoon*afternoon*(3-2*afternoon));
-        // A ground shadow is height * horizontal / vertical. At both
-        // endpoints the horizontal vector is (+/-1, +/-front).
-        const float lowSquared=(1+front*front)/16;
-        float rise=Sqrt(lowSquared+(1.48f*1.48f-lowSquared)*arc*arc);
-        var dir=Vector3.Normalize(new Vector3(Cos(t*PI),forward,rise));
+        const float side=.4f;
+        float forward=1-2*afternoon*afternoon*(3-2*afternoon);
+        // Keep the low sun close to the camera axis. Set the rise from the
+        // horizontal length at dawn/dusk for a four-height shadow there.
+        // Ease the climb so short objects still reach past their footprint.
+        const float lowSquared=(1+side*side)/16;
+        float climb=arc*arc*(.07f+.93f*arc*arc);
+        float rise=Sqrt(lowSquared+(1.72f*1.72f-lowSquared)*climb*climb);
+        var dir=Vector3.Normalize(new Vector3(side*Cos(t*PI),forward,rise));
         var warm=new Vector3(1,.62f,.31f);
         var white=new Vector3(1,.96f,.86f);
         float gold=Pow(1-Sat(arc),2);
@@ -63,7 +65,7 @@ internal readonly record struct Sky(Vector3 Direction, Vector3 Ambient, Vector3 
             float grazing=1-dir.Z;
             // Keep the cast shadow readable as the lower dawn sun grazes the ground.
             float lowSun=Sat((.36f-dir.Z)/.12f);
-            var direct=sun*((.10f+(.32f+.32f*lowSun)*grazing*grazing)*visibility);
+            var direct=sun*((.23f+(.76f+.08f*lowSun)*grazing*grazing)*visibility);
             sky-=direct*dir.Z;
             beam+=direct;
         }
