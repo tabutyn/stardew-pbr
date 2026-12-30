@@ -61,6 +61,7 @@ internal sealed record ReviewStartup(string Mode,string Slot)
         {
             "farm-path-orbit"=>(new Vector2(41,5),"Farm north path"),
             "town-stairs-orbit"=>(new Vector2(20,49),"west Town stairs"),
+            "town-landing-orbit"=>(new Vector2(20,49),"west Town landing corner"),
             "town-west-orbit" or "town-west-height"=>(new Vector2(10,54),"west Town entrance"),
             "town-river-height" or "town-river-orbit"=>(new Vector2(88,8),"north Town river cliffs"),
             "town-east-orbit"=>(new Vector2(120,70),"east Town cliff"),
@@ -79,6 +80,7 @@ internal sealed record ReviewStartup(string Mode,string Slot)
         {
             "farm-path-orbit"=>new Point(41*16,6*16),
             "town-stairs-orbit"=>new Point(20*16+8,45*16+8),
+            "town-landing-orbit"=>new Point(24*16+12,40*16+13),
             "town-west-orbit"=>new Point(18*16+8,46*16+8),
             "town-east-orbit"=>new Point(2023,1294),
             // Aim at the exposed side of the bend, clear of the tree on Front.
@@ -89,7 +91,7 @@ internal sealed record ReviewStartup(string Mode,string Slot)
         bool lit=orbit || view=="walkway";
         string destination=view switch
         {
-            "town-west-orbit" or "town-stairs-orbit" or "town-bend-orbit" or "town-east-orbit" or "town-west-height" or "town-river-height" or "town-river-orbit"=>"Town",
+            "town-west-orbit" or "town-stairs-orbit" or "town-landing-orbit" or "town-bend-orbit" or "town-east-orbit" or "town-west-height" or "town-river-height" or "town-river-orbit"=>"Town",
             "forest" or "forest-height" or "forest-orbit" or "forest-steps-orbit"=>"Forest",
             "backwoods" or "backwoods-height" or "backwoods-steps"=>"Backwoods",
             _=>"Farm"

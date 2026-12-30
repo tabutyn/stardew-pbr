@@ -1695,6 +1695,17 @@ internal sealed partial class Capture
             ?mapBuildings.Match(tex.Name,(int)cellTile.X,(int)cellTile.Y,
                 lo.X,lo.Y,xy.X,xy.Y,q.Span.X,q.Span.Y):null;
         if(checkoutPack)landmark=new(Design.MapShopCheckout,48,272,144,304);
+        // The little grass clumps above Town's stairs can be the entire
+        // Back tile. Hiding their model in review must retain the turf.
+        if(terrainOnly && landmark is { Design:Design.TownTuft or Design.TownBloom or Design.TownSeed } &&
+            (uint)tx<(w+15)/16 && (uint)ty<(h+15)/16 &&
+            floors[ty*((w+15)/16)+tx] is {Columns:>0} turf &&
+            Terrain.MatchesBack(tex.Name,turf.Sheet,turf.Columns,turf.Tile,
+                lo.X,lo.Y,xy.X,xy.Y,q.Span.X,q.Span.Y))
+        {
+            k=Kind.Ground;
+            landmark=null;
+        }
         if(landmark is {Design:Design.MapWizardRoomRune})
         {
             // The drawn ritual outline lies on the board floor.

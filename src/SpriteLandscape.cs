@@ -19,6 +19,15 @@ internal sealed partial class SpriteLandscape
             return Asset!.Cell(u,v);
         }
     }
+    // A facing turn closes the ledge. Its south port, two pixels
+    // inside the outer tile edge, is where the lateral blend may start.
+    internal readonly record struct Shoulder(int Tiles,int Lip=0)
+    {
+        internal bool Closed=>Lip>0;
+        internal int Extent=>Tiles+(Closed?1:0);
+        internal int Corner=>Tiles*16-CliffBoundary.Left;
+    }
+
     // The line joining both top corners is a fixed boundary. On the
     // uphill side, distance is measured to that segment, not its center.
     // A tangent-subtracted Gaussian reaches the shelf at zero slope.
@@ -26,25 +35,37 @@ internal sealed partial class SpriteLandscape
     {
         internal float Rise=>Reconstruction.Game.StairRise(Bottom-Top);
         internal int Reach {get;init;}=48;
-        internal int WestSpan {get;init;}=0;
-        internal int EastSpan {get;init;}=0;
+        internal Shoulder West {get;init;}=default;
+        internal Shoulder East {get;init;}=default;
         internal float Profile(int row)=>Height(X,row);
         // A partially exposed tread is level across its full sprite,
         // even if the opening extends well into the neighbouring cell.
-        float Height(int x,int row)=>row>=Top?
-            Low+Rise*Math.Clamp((Bottom-row)/(float)(Bottom-Top),0,1):ApproachHeight(x,row);
-
-        float ApproachHeight(int x,int row)
+        float Height(int x,int row)
         {
-            float high=Low+SpriteTile.Rise;
-            // The exposed tread art continues into both side tiles. It
-            // stays level for six pixels before the lateral blend starts.
-            int span=x<X?WestSpan:EastSpan;
-            float dx=Math.Max(0,Math.Max(X-x,x-X-Width)-6)/(float)Math.Max(1,span-6);
-            float dy=Math.Max(0,Top-row)/(float)Reach;
+            var side=x<X?West:East;
+            int distance=Math.Max(X-x,x-X-Width);
+            bool outside=side.Closed && distance>=side.Corner;
+            if(row>=Top && !outside)
+                return Low+Rise*Math.Clamp((Bottom-row)/(float)(Bottom-Top),0,1);
+
+            // A closed lip has one continuous foot at the approach height
+            // of that row. Only the open ground beyond its far turn eases
+            // back onto the plateau. Unpaired lips keep the six-pixel
+            // tread margin and the original lateral falloff.
+            int start=side.Closed?side.Corner:6;
+            float dx=Math.Max(0,distance-start)/(float)Math.Max(1,side.Extent*16-start);
+            int north=outside?Math.Min(row,side.Lip):row;
+            float dy=(Top-north)/(float)Reach;
             float t=dx*dx+dy*dy;
+            float high=Low+SpriteTile.Rise;
             if(t>=1)return high;
-            return high+(Rise-SpriteTile.Rise)*Terrain.StairBowl.Weight(t);
+            float weight=Terrain.StairBowl.Weight(t);
+            if(outside && row>side.Lip)
+            {
+                float v=Math.Min(1,(row-side.Lip)/(float)(16-side.Lip%16));
+                weight*=1-v*v*(3-2*v);
+            }
+            return high+(Rise-SpriteTile.Rise)*weight;
         }
 
         // Only the lower field follows the approach. The high side
@@ -267,6 +288,7 @@ internal sealed partial class SpriteLandscape
             int left=run.X/16,right=(run.X+run.Width)/16,head=run.Top/16;
             int field=head==0?-1:region[(head-1)*Width+left];
             int west=head,east=head,westSpan=0,eastSpan=0;
+            int westLip=0,eastLip=0;
             foreach(var (i,owner) in stairReturns)
             {
                 if(owner!=j)continue;
@@ -275,11 +297,15 @@ internal sealed partial class SpriteLandscape
                 {
                     west=Math.Min(west,y);
                     westSpan=Math.Max(westSpan,left-x);
+                    if(x<left-1 && grid[i].Asset?.Boundary is {Turn:true} turn)
+                        westLip=16*y+turn.East;
                 }
                 else
                 {
                     east=Math.Min(east,y);
                     eastSpan=Math.Max(eastSpan,x-right+1);
+                    if(x>right && grid[i].Asset?.Boundary is {Turn:true} turn)
+                        eastLip=16*y+turn.West;
                 }
             }
             // Leave two tiles for the blend beyond the farther corner.
@@ -291,16 +317,20 @@ internal sealed partial class SpriteLandscape
                 for(int x=left;x<right;x++)blocked|=region[y*Width+x]!=field || field<0;
                 if(blocked){reach=run.Top-(y+1)*16;break;}
             }
-            run=flights[j]=run with {Reach=Math.Max(16,reach),WestSpan=16*westSpan,EastSpan=16*eastSpan};
+            run=flights[j]=run with {Reach=Math.Max(16,reach),
+                West=new(westSpan,westLip),East=new(eastSpan,eastLip)};
 
             var open=new HashSet<int>();
             var pending=new Queue<int>();
             void Add(int x,int y)
             {
-                if((uint)x>=Width || y<0 || y>head || x<left-westSpan || x>=right+eastSpan ||
+                if((uint)x>=Width || y<0 || y>head || x<left-run.West.Extent || x>=right+run.East.Extent ||
                     (y+1)*16<=run.Top-run.Reach)return;
                 int i=y*Width+x;
-                if(x<left && y>=west || x>=right && y>=east)return;
+                // Continue around a closing corner for one open tile.
+                // The upper shelf itself never enters the floor fill.
+                if(x<left && (y>west || y==west && x>=left-westSpan) ||
+                    x>=right && (y>east || y==east && x<right+eastSpan))return;
                 if(!(y==head && x>=left && x<right) &&
                     (field<0 || region[i]!=field || grid[i].Asset!=null || grid[i].Transition!=null ||
                     grid[i].Z!=run.Low+SpriteTile.Rise || grades.ContainsKey(i)))return;

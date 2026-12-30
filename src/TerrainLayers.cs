@@ -163,13 +163,14 @@ internal sealed partial class SpriteLandscape
         }
     }
 
-    // A stair opening includes the side sprites right up to the turn
-    // onto the rear lip. Two equal field levels do not erase that turn.
-    // Walk each side independently. A break or a facing corner ends it.
+    // Side walls have first claim on their turns. Then follow each
+    // matching rear lip through its far corner, without taking a turn
+    // from another flight or continuing down the far side.
     readonly Dictionary<int,int> stairReturns=new();
 
     void TraceStairReturns(List<Flight> stairs)
     {
+        var ends=new List<(int Tile,int Owner)>();
         for(int j=0;j<stairs.Count;j++)
         {
             var s=stairs[j];
@@ -205,14 +206,17 @@ internal sealed partial class SpriteLandscape
                         }
                     }
                     if(!corner){port=link.North;continue;}
-                    // Walk the rear run only through matching connections.
-                    // A second turn belongs to its own descending wall.
                     int lip=link.Exit(dx);
                     for(int u=x+dx;lip is >0 and <16 && (uint)u<Width;u+=dx)
                     {
                         int k=y*Width+u;
-                        if(grid[k].Asset?.Boundary is not { Rear:true,Turn:false } next ||
+                        if(grid[k].Asset?.Boundary is not { Rear:true } next ||
                             next.Exit(-dx)!=lip || stairReturns.ContainsKey(k))break;
+                        if(next.Turn)
+                        {
+                            ends.Add((k,j));
+                            break;
+                        }
                         stairReturns[k]=j;
                         lip=next.Exit(dx);
                     }
@@ -220,6 +224,7 @@ internal sealed partial class SpriteLandscape
                 }
             }
         }
+        foreach(var (tile,owner) in ends)stairReturns.TryAdd(tile,owner);
     }
 
     static BankCell TrimReturn(BankCell cell,Stair run,int row,int seat)

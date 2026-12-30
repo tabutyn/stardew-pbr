@@ -1271,6 +1271,25 @@ internal sealed partial class Survey
         bool west=a.Z>c.Z;
         if(!west){(a,c)=(c,a);(b,d)=(d,b);}
         Vector3 n=west?Vector3.UnitX:-Vector3.UnitX;
+        // At a closing turn the outer ground rises back to the shelf.
+        // It crosses the vertical back before reaching the top. Split
+        // that segment at the physical wall plane so the lower strip
+        // faces into the dip and the upper strip faces out of it.
+        if(c.Y<foot.X && d.Y>c.Y && c.Z>=foot.Y && d.Z>foot.Y)
+        {
+            var end=d.Y<=foot.X?d:
+                Vector3.Lerp(c,d,(foot.X-c.Y)/(d.Y-c.Y)) with {Y=foot.X};
+            Quad(c with {Z=foot.Y},end with {Z=foot.Y},end,c,-n,unpainted:true,rockSide:true);
+            var start=new Vector3(a.X,foot.X,foot.X-row);
+            if(d.Y<=foot.X)
+                Quad(a,start,start with {Z=foot.X-row-1},b,n,unpainted:true,rockSide:true);
+            else
+            {
+                Quad(a,start,end,b,n,unpainted:true,rockSide:true);
+                Quad(end,d,b,b,n,unpainted:true,rockSide:true);
+            }
+            return;
+        }
         (Vector3 top,Vector3 bottom) Clip(int r,Vector3 high,Vector3 low)
         {
             float z=Math.Min(high.Z,Math.Max(low.Z,foot.X-r));

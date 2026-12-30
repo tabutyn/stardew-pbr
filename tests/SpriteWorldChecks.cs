@@ -145,6 +145,27 @@ internal static class SpriteWorldChecks
         check(square && turns==2,"both corners turn through 90 degrees with a flat shelf and a separate approach regardless of the paint mask");
     }
 
+    // Compare the whole rear face, including its two terminal pixels.
+    // Its hidden foot must be straight in world space, independent of
+    // paint alpha and the placement of the camera window.
+    static void CheckClosedLip(Scene scene,int left,int right,int row,float z,Action<bool,string> check)
+    {
+        var t=scene.Terrain!;
+        float foot=t.Support(left,row);
+        bool flat=foot<z-1;
+        for(int x=left;x<right;x++)
+        {
+            int i=row*scene.Frame.Width+x;
+            flat&=t.StairShoulderBack(i) && Math.Abs(t.Support(x,row)-foot)<.001f;
+            for(int y=row;y<row+10;y++)flat&=t.Height(y*scene.Frame.Width+x)==z;
+        }
+        check(flat && !t.StairShoulderBack(row*scene.Frame.Width+left-1) && !t.StairShoulderBack(row*scene.Frame.Width+right),
+            $"stair dip and level shelf meet all {right-left} columns between opposing corners");
+        CheckStairWall(scene,left,row,(int)z,check);
+        CheckStairWall(scene,right-1,row,(int)z,check);
+    }
+
+
     static void CheckStairWall(Scene scene,int x,int y,int z,Action<bool,string> check)
     {
         var t=scene.Terrain!;
@@ -295,6 +316,13 @@ internal static class SpriteWorldChecks
         CheckStairWall(smaller,40,54,SpriteTile.Rise,check);
         CheckStairWall(smaller,104,54,SpriteTile.Rise,check);
         Projection(smaller,check);
+
+        shortFlight.Add(0,3,new(Rock,"Front",439,TerrainRole.Crest));
+        shortFlight.Add(8,3,new(Rock,"Front",438,TerrainRole.Crest));
+        var paired=new Scene(Slice(shortFlight.Finish(),0,0,width,height));
+        CheckClosedLip(paired,2,46,54,SpriteTile.Rise,check);
+        CheckClosedLip(paired,98,142,54,SpriteTile.Rise,check);
+        Projection(paired,check);
 
         var shortcut=new TerrainSpriteMap.Builder(width,height,TerrainLayout.Backwoods);
         for(int x=0;x<width;x++)
@@ -960,9 +988,31 @@ internal static class SpriteWorldChecks
                 VerifyLanding(land,step,check);
                 // Note 438 at projected (313,679), the shared edge with
                 // 414, and the right-angle turn into the first side tile.
-                var local=new Scene(Slice(map,16,38,10,14));
-                CheckStairWall(local,313-256,678-608,rise,check);
-                CheckStairWall(local,303-256,678-608,rise,check);
+                var local=new Scene(Slice(map,16,36,11,16));
+                CheckStairWall(local,313-256,678-576,rise,check);
+                CheckStairWall(local,303-256,678-576,rise,check);
+                // The far 438 next to the marked grass at (396,653)
+                // completes the east lip. The next flight has a matched
+                // pair on each side, with unequal widths.
+                CheckClosedLip(local,354-256,398-256,646-576,rise,check);
+                var other=new Scene(Slice(map,44,36,11,16));
+                CheckClosedLip(other,738-704,766-704,646-576,rise,check);
+                CheckClosedLip(other,802-704,846-704,646-576,rise,check);
+                // The rising outside of a closed turn crosses the hidden
+                // floor. Looking north from either side used to expose a
+                // triangle with no surface between the path and the wall.
+                var mesh=Survey.Prepare(local);
+                var lens=new OrbitLens(128,88,new(368-256,695-576,43),new(64,44),2.7f);
+                foreach(int yaw in new[]{135,225})
+                {
+                    var view=new Survey(local.W,local.H,new(yaw,43),false,new uint[128*88],
+                        null,lens,mesh,calibration:local.Frame.Reconstruction);
+                    view.Draw(local);
+                    int gaps=0;
+                    for(int y=0;y<88;y++)
+                    for(int x=0;x<128;x++)if(view.SurfaceAt(x,y)==null)gaps++;
+                    check(gaps==0,$"Town stair approach at yaw {yaw} has {gaps} gaps at the far turn");
+                }
                 bool hard=true;
                 for(int x=288;x<318;x++)
                 {
@@ -972,7 +1022,7 @@ internal static class SpriteWorldChecks
                 for(int y=678;y<704;y++)
                     hard&=heights[y*width*16+317]==rise && heights[y*width*16+318]<rise;
                 check(hard,"Town 438 runs level west to 414 and south beside the path with a single sharp corner");
-                check(step.Reach==76 && step.WestSpan==48 && step.EastSpan==32 &&
+                check(step.Reach==76 && step.West.Tiles==3 && step.East==new SpriteLandscape.Shoulder(3,646) &&
                     heights[660*width*16+304]>heights[660*width*16+320] &&
                     heights[660*width*16+304]<rise && heights[660*width*16+320]>step.Low+step.Rise &&
                     heights[660*width*16+268]==rise && heights[660*width*16+385]==rise,
@@ -1022,7 +1072,8 @@ internal static class SpriteWorldChecks
             float Z(int x,int v)=>heights[v*land.Width*16+16*x+8];
             check(Z(0,14*16)==2*rise && Z(0,43*16)==rise &&
                 Enumerable.Range(15*16,28*16).All(v=>Z(0,v)<=Z(0,v-1) &&
-                    Z(0,v-1)-Z(0,v)<1 && Z(0,v)==Z(3,v) && Z(24,v)==rise),
+                    Z(0,v-1)-Z(0,v)<1 && Z(0,v)==Z(3,v) && Z(26,v)==rise &&
+                    Z(24,v)==(v is >=608 and <646?Z(20,v):rise)),
                 "Town west return descends continuously to the west entrance while the central terrace stays level");
         }
         if(masks.Count>0)
