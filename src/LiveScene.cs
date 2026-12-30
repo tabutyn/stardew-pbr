@@ -134,6 +134,8 @@ internal sealed class SceneSwap
         Func<MapWindow,View> current)
     {
         if(next is not {IsCompleted:true} task)return false;
+        // A failed refresh must release its slot before the caller retries.
+        if(!task.IsCompletedSuccessfully)next=null;
         var live=task.GetAwaiter().GetResult();
         var first=live.First;
         var area=live.Renderer.Scene.Frame.Area;

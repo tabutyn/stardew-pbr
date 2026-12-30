@@ -152,6 +152,12 @@ internal static class ContinuityTests
         replacement.Stage(Task.FromResult(stale));
         check(!Cover(400) && !replacement.Building && replacement.Active!.Renderer==stale.Renderer,
             "a camera cut outside a staged capture rejects the stale scene without binding its objects");
+        var failure=new InvalidOperationException("test field failure");
+        replacement.Stage(Task.FromException<LiveScene>(failure));
+        bool coverageFailed=false;
+        try { Cover(128); } catch(InvalidOperationException e) when(e==failure){coverageFailed=true;}
+        check(coverageFailed && !replacement.Building && replacement.Active!.Renderer==stale.Renderer,
+            "a failed coverage job leaves the active field visible and releases the refresh slot");
         var previous=(uint[])a.First.Scale.Clone();
         var refresh=new TaskCompletionSource<LiveScene>();
         queue.Stage(refresh.Task);

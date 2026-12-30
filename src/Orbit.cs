@@ -1414,6 +1414,34 @@ internal sealed partial class Survey
         }
     }
 
+    // Adjacent columns of a painted turn can begin on different rows.
+    // Between their two wall planes the longer concealed approach is
+    // exposed along one side. Close it down to the actual graded floor.
+    bool JoinRearStrip(Terrain land,int neighbor,int stride,int row,int tileRow,int delta,Vector3[] path,Vector3 crest)
+    {
+        var normal=delta<0?Vector3.UnitX:-Vector3.UnitX;
+        int first=neighbor-tileRow*stride;
+        for(int k=0;k<16;k++)
+        {
+            int index=first+k*stride;
+            if(!land.StairFloor(index,out var other) || !land.StairShoulderBack(index))continue;
+            var beside=delta<0?other.East:other.West;
+            if(Math.Abs(beside[^1].Y-(row-tileRow+k)-crest.Z)>.001f)continue;
+            float start=beside[^1].Y;
+            if(start<path[0].Y)return false;
+            for(int j=1;j<path.Length;j++)
+            {
+                var a=path[j-1];
+                var b=path[j];
+                if(b.Y<=start)continue;
+                if(a.Y<start)a=Terrain.RearStrip.AtY(a,b,start);
+                Quad(a,b,b with {Z=crest.Z},a with {Z=crest.Z},normal,unpainted:true,rockSide:true);
+            }
+            return true;
+        }
+        return false;
+    }
+
     void HiddenApproach(Terrain.RearStrip strip)
     {
         for(int k=0;k<strip.Count;k++)
@@ -1669,9 +1697,11 @@ internal sealed partial class Survey
                 // side wall, where the projected edges meet at a point.
                 if(retainingCut)
                 {
-                    if(x>0 && !land.StairShoulderBack(i-1) && !land.FarmBack(i-1) && b!=f && !land.RearCorner(i,out _))
+                    if(x>0 && !land.StairShoulderBack(i-1) && !land.FarmBack(i-1) && b!=f && !land.RearCorner(i,out _) &&
+                        !(land.StairFloor(i,out var westStrip) && JoinRearStrip(land,i-1,w,y,(y+area.Y)&15,-1,westStrip.West,d)))
                         Quad(b,f,d,d,-Vector3.UnitX,unpainted:rearRock,rockSide:rearRock);
-                    if(x+1<w && !land.StairShoulderBack(i+1) && !land.FarmBack(i+1) && c!=g && !land.RearCorner(i+1,out _))
+                    if(x+1<w && !land.StairShoulderBack(i+1) && !land.FarmBack(i+1) && c!=g && !land.RearCorner(i+1,out _) &&
+                        !(land.StairFloor(i,out var eastStrip) && JoinRearStrip(land,i+1,w,y,(y+area.Y)&15,1,eastStrip.East,e)))
                         Quad(c,g,e,e,Vector3.UnitX,unpainted:rearRock,rockSide:rearRock);
                 }
                 continue;

@@ -43,6 +43,16 @@ internal sealed partial class TerrainSpriteMap
 internal readonly record struct SpriteLayer(TerrainSprite Source,SpriteTile Tile,uint[]? Ink,uint[]? Profile=null)
 {
     internal bool Solid(int index)=>(Profile??Ink) is not { } mask || mask[index]>>24>=128;
+    // Buildings and paired retaining walls have fixed square sockets.
+    // A free Front edge hangs over the approach. Trace its first solid
+    // structural pixel once per column, ignoring holes inside the turf.
+    internal int Lip(CliffBoundary edge,SpriteLandscape.Stair run,int u)
+    {
+        int row=edge.FirstUpper(u);
+        if(edge.Turn && Source.Layer=="Front" && !run.West.Closed && !run.East.Closed)
+            while(row<16 && !Solid(row*16+u))row++;
+        return row;
+    }
     internal uint Color(int index)=>Ink?[index]??0;
     // The rear lip paints turf on both horizontal surfaces. Stone
     // belongs to the vertical cut between them.
@@ -185,7 +195,7 @@ internal sealed partial class SpriteLandscape
                             int inset=end.Id==441?col:16-col;
                             float floor=steps.Profile(y*16+row);
                             // Up to five tread columns show through the cheek.
-                            float weight=Math.Clamp((inset-5)*.5f,0,1);
+                            float weight=SpriteTile.TreadWeight(inset);
                             return floor+(steps.Shelf-floor)*weight-seat;
                         }
                         samples[pixel]=new(Height(u,v),Height(u+1,v),Height(u+1,v+1),Height(u,v+1));
@@ -204,7 +214,7 @@ internal sealed partial class SpriteLandscape
                         // The outside of a painted rear turn belongs to
                         // the path. Never raise transparent Back pixels
                         // above the approach inside the square corner.
-                        if(v<edge.FirstUpper(u) || edge.Turn && !primary && !stack[0].Solid(pixel))
+                        if(v<stack[0].Lip(edge,run,u))
                             samples[pixel]=run.Surface(x*16+u,y*16+v,seat);
                         else if(placement.Z!=run.Low)
                         {

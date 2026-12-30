@@ -463,7 +463,20 @@ internal sealed partial class SpriteLandscape
             }
             // Allow more room behind a long crest to return to level while
             // keeping the outermost row of the field at its original datum.
-            int length=Math.Clamp(pins.Min(pin=>pin.Y)-1,7,10);
+            const int shoulder=7;
+            int length=Math.Clamp(pins.Min(pin=>pin.Y)-1,shoulder,10);
+            // Extend uphill behind the crest, without extending sideways
+            // into a level field or building foundation. Taper the extra
+            // reach by a tile per vertex past each end of a run.
+            var reach=new int[stride];
+            Array.Fill(reach,shoulder);
+            foreach(var (crest,_) in pins)
+            for(int d=0;d<length-shoulder;d++)
+            {
+                int l=Math.Max(0,crest-d),r=Math.Min(Width,crest+1+d);
+                reach[l]=Math.Max(reach[l],length-d);
+                reach[r]=Math.Max(reach[r],length-d);
+            }
             while(queue.TryDequeue(out int p))
             {
                 int x=p%stride,y=p/stride,d=distance[p];
@@ -526,7 +539,7 @@ internal sealed partial class SpriteLandscape
             float Lift(int x,int y)
             {
                 int p=y*stride+x;
-                float t=Math.Max(0,distance.GetValueOrDefault(p,length)-1)/(length-1f);
+                float t=Math.Min(1,Math.Max(0,distance.GetValueOrDefault(p,length)-1)/(reach[x]-1f));
                 return SpriteTile.Rise*Math.Min(limit.GetValueOrDefault(p,4)*.25f,(1-t)*(1-t)*(1+2*t));
             }
             // Buried corners still occupy a cell in the original barrier

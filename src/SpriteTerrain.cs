@@ -330,7 +330,9 @@ internal sealed partial class Terrain
                 // keyed to the same native break as the visible shelf.
                 for(int u=0;u<16;u++)
                 {
-                    int v=edge.FirstUpper(u),x=left+u,y=top+v;
+                    int v=run is { } steps && split!=null && source is { } rock
+                        ?rock.Lip(edge,steps,u):edge.FirstUpper(u);
+                    int x=left+u,y=top+v;
                     if(v>=16 || (uint)x>=w || y<=0 || y>=h)continue;
                     int i=y*w+x;
                     if(Bank(i) || Bank(i-w) || Plank(i) || Plank(i-w) || distance[i]!=0 || distance[i-w]!=0)continue;

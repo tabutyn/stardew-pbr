@@ -80,6 +80,15 @@ internal static class ConnectedCourseChecks
         check(!part.Solid(0) && part.Solid(15) && part.Color(0)==0xff223344 && part.Color(15)==0,
             "seasonal alpha cannot move a structural contact or substitute reference colors");
 
+        var lipMask=new uint[256];
+        lipMask[8*16+2]=0xff112233;
+        var turn=new SpriteLayer(new(rock,"Front",439,TerrainRole.Wall),SpriteTile.Get(new(rock,439)),null,lipMask);
+        var rear=turn.Tile.Boundary!.Value;
+        var open=new SpriteLandscape.Stair(32,96,137,0);
+        var closed=open with {West=new SpriteLandscape.Shoulder(3,54)};
+        check(turn.Lip(rear,open,2)==8 && turn.Lip(rear,open,1)==16 && turn.Lip(rear,closed,2)==6 &&
+            (turn with {Source=turn.Source with {Layer="Buildings"}}).Lip(rear,open,2)==6,
+            "the front fringe exposes its path while a paired corner and solid wall retain their square sockets");
         int Fall(int x,int y)=>y is >=0 and <7 && x is >=0 and <=5?
             145+36*y+(x==0?0:x==5?3:x%2+1):-1;
         check(RiverFall.WidthAt(Fall,0,0)==8 &&
