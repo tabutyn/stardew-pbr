@@ -112,9 +112,7 @@ internal sealed partial class Survey
                     if(fish!=null)
                     {
                         int j=(int)Floor(p.X)+w*(int)Floor(p.Y-p.Z);
-                        var bend=Rings.Active && water.Clearance(j)>2?
-                            Reflections.Refraction(new(fragmentNormal![i].X,fragmentNormal[i].Y)):default;
-                        var below=fish.Through(j,w,bend);
+                        var below=fish.Through(j,w,Reflections.SubmergedShift(water.WakeBend(j,Rings)));
                         if(below.Open>.0001f)rgb*=below.Transmission.X/below.Open;
                     }
                     pixels[i]=Pack(Vector3.Lerp(Rgb(pixels[i]),rgb,clear?.88f:(ink>>24)/255f));

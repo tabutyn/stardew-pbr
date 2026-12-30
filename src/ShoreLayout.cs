@@ -156,7 +156,7 @@ internal sealed class ShoreLayout
     // Sand and the marsh mats meet the surface almost flush. Keep the
     // entire connected body, including its unpainted center, at one level.
     internal int WaterLevel=>Label=="Island"?TidalArt.BeachWater:
-        Label is "Beach" or "Swamp" or "Marsh"?-1:Terrain.DefaultWater;
+        Label is "Beach" or "Swamp" or "Marsh"?-1:Label=="Farm"?Terrain.FarmWater:Terrain.DefaultWater;
 
     internal IEnumerable<(int X,int Y)> Boards=>boards;
     internal bool Board(int x,int y)=>boards.Contains((x,y));

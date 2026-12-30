@@ -8,7 +8,7 @@ internal sealed partial class Capture
 {
     readonly record struct ShoreArt(Atlas Source,int Columns,int Id,string Family);
     readonly record struct Coast(Dry Edges,int Level,ShoreArt? Art,ShoreArt? Cap,ShoreArt? Rock,bool OpenSea,
-        ShoreArt? Deck=null);
+        ShoreArt? Deck=null,ShoreArt? Pad=null);
     readonly Dictionary<int,Coast> coast=new();
     readonly Dictionary<(int X,int Y),Coast> coastBorder=new();
     Atlas? shoreGround;
@@ -184,7 +184,7 @@ internal sealed partial class Capture
             int x=tx+ox,y=ty+oy;
             if((uint)x>=floor.LayerWidth || (uint)y>=floor.LayerHeight ||
                 reviewBank!=null && y>=ReviewYard.WaterStart)return;
-            int level=t.WaterZ??Terrain.DefaultWater;
+            int level=t.WaterZ??world.InlandWater;
             if(level is >=0 or < -10)return;
             if(inside && world.Tidal?.ContainsKey(ty*columns+tx)==true)
             {
@@ -222,8 +222,14 @@ internal sealed partial class Capture
             // boards. Its Back stamp still supplies the bank at a crop edge.
             bool crossingRock=meadowCrossing && x is >=23 and <=25 && y is 19 or 20;
             var rock=Standard || crossingRock?Sprite(back,true):null;
+            ShoreArt? pad=null;
+            // Read the active Buildings frame, not the first frame of the
+            // rippling border. Only the native pond atlas has these IDs.
+            if(above is {TileSheet:{SheetWidth:25} padSheet} && LilyPad.Sprite(above.TileIndex) &&
+                ShoreCatalog.Family(padSheet.ImageSource).Equals("outdoorstilesheet",StringComparison.OrdinalIgnoreCase))
+                pad=new(read(Game1.content.Load<Texture2D>(padSheet.ImageSource)),25,above.TileIndex,"outdoorstilesheet");
             bool belowCliff=inside && profiles.WetCliffs.Any(cliff=>cliff.Contains(tx*16,ty*16));
-            if(edges==0 && rock==null && !belowCliff &&
+            if(edges==0 && rock==null && pad==null && !belowCliff &&
                 (!(shoreReview || islandFarmLayout) || above==null))return;
             // Uncatalogued water uses the same shared edges without
             // guessing which of its decorations represents the bank.
@@ -242,7 +248,7 @@ internal sealed partial class Capture
                 if(inside && deck is { } plank)
                     VisitDeck(plank,(u,v,solid)=>profiles.DeckSample(tx*16+u,ty*16+v,solid));
             }
-            var stamp=new Coast(edges,level,sprite,cap,rock,openSea,deck);
+            var stamp=new Coast(edges,level,sprite,cap,rock,openSea,deck,pad);
             if(inside)coast[ty*columns+tx]=stamp;
             else coastBorder[(tx,ty)]=stamp;
         }
@@ -269,7 +275,7 @@ internal sealed partial class Capture
         bool nativeRock=coast.Values.Any(cell=>cell.Rock.HasValue);
         bool pond=Standard && nativeRock;
         bool native=shoreReview || nativeRock || coast.Values.Concat(coastBorder.Values)
-            .Any(cell=>cell.Art.HasValue || cell.OpenSea);
+            .Any(cell=>cell.Art.HasValue || cell.OpenSea || cell.Pad.HasValue);
         var fallback=new Dictionary<(Dry,int),ShoreTile>();
         HashSet<uint>? ground=null;
         if(shoreGround is { Width:400,Height:>=448 } atlas && (atlas.Shore??atlas.Art) is { } soil)
@@ -321,7 +327,7 @@ internal sealed partial class Capture
         void Add(int x,int y,Coast cell)
         {
             var ink=cell.OpenSea?lake:Read(cell.Art);
-            if(cell.Rock is { } rock && (rock.Source.Shore??rock.Source.Art) is { } pixels)
+            if(cell.Pad==null && cell.Rock is { } rock && (rock.Source.Shore??rock.Source.Art) is { } pixels)
             {
                 int u=rock.Id%rock.Columns*16,v=rock.Id/rock.Columns*16;
                 if(u+16<=rock.Source.Width && v+16<=rock.Source.Height)
@@ -344,6 +350,19 @@ internal sealed partial class Capture
             // A missing diagonal in a review assembly is explicitly
             // open water. Unknown game tiles retain a geometric fallback.
             if(shoreReview && cell.Art==null)ink=lake;
+            if(cell.Pad is { } pad && pad.Source.Art is { } leaf)
+            {
+                int u=pad.Id%pad.Columns*16,v=pad.Id/pad.Columns*16;
+                if(u+16<=pad.Source.Width && v+16<=pad.Source.Height)
+                {
+                    var art=new uint[256];
+                    for(int j=0;j<256;j++)art[j]=leaf[(v+j/16)*pad.Source.Width+u+j%16].PackedValue;
+                    // On the south pond the brown Back stamp is submerged
+                    // stone. Keep the entire pool open around the leaf.
+                    ink=lake;
+                    if((uint)x<columns && (uint)y<(h+15)/16)world.PadArt.Add((x*16,y*16,art));
+                }
+            }
             bool sand=world.BeachTide && cell.Level==TidalArt.BeachWater &&
                 cell.Art?.Family=="island_tilesheet_1";
             fit.Add(x,y,new(cell.OpenSea?0:cell.Edges,cell.Level,ink,sand));

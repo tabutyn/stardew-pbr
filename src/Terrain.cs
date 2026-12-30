@@ -66,6 +66,9 @@ internal sealed partial class Terrain
     public readonly List<int> WaterPixels = new();
     public bool HasWater => WaterPixels.Count!=0;
     public const int DefaultWater = -8;
+    // Vertically shallow banks leave the original projected rock run intact.
+    internal const int FarmWater = -4;
+    readonly int inlandWater;
 
     internal static bool BridgeLanding(int back,int west,int east)=>
         back is 585 or 587 or 589 && east==779 || back is 178 or 587 or 589 && west==782;
@@ -451,6 +454,7 @@ internal sealed partial class Terrain
     public Terrain(Frame f, TileInfo[] tiles)
     {
         w=f.Width; h=f.Height; columns=(w+15)/16;
+        inlandWater=f.World.InlandWater;
         terraceRise=f.TerraceRise is >0 and <=WalkLevels.Rise?f.TerraceRise:WalkLevels.Rise;
         bool hilltop=terraceRise==WalkLevels.HilltopRise;
         // Keep map-specific measured grades and explicit landing systems.
@@ -522,7 +526,7 @@ internal sealed partial class Terrain
             }
             else if(tile.Deck || (!resolveBed && tile.Water && !cap && At(i) is not (Kind.Ground or Kind.Paving or Kind.Ridge)))
                 distance[i]=255;
-            if(tile.Deck && tile.Water && (tile.SurfaceZ??0)>(tile.WaterZ??DefaultWater) &&
+            if(tile.Deck && tile.Water && (tile.SurfaceZ??0)>(tile.WaterZ??inlandWater) &&
                 (f.Profiles?.Plank(i%w,i/w)??!water))
             {
                 planks[i]=tile.SurfaceZ??0;
@@ -532,7 +536,7 @@ internal sealed partial class Terrain
             // The basket occludes the receiver but still floats over
             // the same water plane when seen from the side.
             bool basket=tile.Water && !cap && f.Sprites[f.Owner[i]].Design==Design.CrabPot;
-            elevation[i]=datum>=0?(short)datum:(short)Math.Clamp(water || basket?tile.WaterZ??DefaultWater:tile.SurfaceZ??0,-64,96);
+            elevation[i]=datum>=0?(short)datum:(short)Math.Clamp(water || basket?tile.WaterZ??inlandWater:tile.SurfaceZ??0,-64,96);
         }
         if(Landscape!=null)
         {

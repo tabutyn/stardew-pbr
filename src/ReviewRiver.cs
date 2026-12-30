@@ -5,7 +5,7 @@ namespace StardewPBR;
 // Straight shoreline courses from the Riverland farm's outdoor atlas.
 internal static class ReviewRiver
 {
-    internal const int WaterLevel=-6;
+    internal const int WaterLevel=Terrain.FarmWater;
     internal const int Left=3;
     internal const int NorthFace=184;
     internal const int AtlasColumns=25;

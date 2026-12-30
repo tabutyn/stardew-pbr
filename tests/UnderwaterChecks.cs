@@ -7,6 +7,7 @@ static class UnderwaterChecks
     public static void Run(Action<bool,string> check)
     {
         const int w=160,h=128;
+        FloatingLeaves(check);
         const string schedule="test/0/dart/3/9/600 1200 1600 2200/summer/rainy";
         check(FishHabitat.Active(schedule,600,true) && !FishHabitat.Active(schedule,1200,true) &&
             FishHabitat.Active(schedule,1650,true) && !FishHabitat.Active(schedule,1750,false) &&
@@ -207,6 +208,28 @@ static class UnderwaterChecks
         var bent=layer.Through(lip-1,w,new(.25f,0));
         check((bent.Color-inside.Color*.25f).Length()<.001f &&
             bent.Transmission.X is >0 and <1,"refraction blends fractional fin coverage through the water");
+        var diagonal=layer.Through(lip-2-w,w,new(1.5f,.5f));
+        var taps=new[]{lip-1-w,lip-w,lip-1,lip}.Select(i=>layer.Read(i,out var tap)?tap.Color:default);
+        check(Vector3.Distance(diagonal.Color,taps.Aggregate(Vector3.Zero,(a,b)=>a+b)*.25f)<.001f &&
+            diagonal.Open is >=0 and <=1 && diagonal.Transmission.X is >=0 and <=1,
+            "a multi-pixel diagonal wake mixes four premultiplied samples across a fin edge");
+        var path=new CursorRipples();
+        path.Update(scene,scene.Pick(62,61).Point,1);
+        path.Update(scene,scene.Pick(98,61).Point,1.1);
+        var wake=path.Update(scene,null,1.18);
+        var darkness=new Vector3[w*h];
+        int displaced=0;
+        bool sameRay=true;
+        foreach(int i in body)
+        {
+            var disturbed=water.Prepare(i,1.18f,null,Vector3.One,darkness,darkness,darkness,darkness,rings:wake);
+            var shift=Reflections.SubmergedShift(disturbed.Bend);
+            sameRay&=disturbed.Bend==water.WakeBend(i,wake) && shift.Length()<2.53f;
+            var through=layer.Through(i,w,shift);
+            if(shift.Length()>.25f && Vector3.Distance(through.Color,layer.Through(i,w,default).Color)>.05f)displaced++;
+        }
+        check(sameRay && displaced>5 && water.WakeBend(lip,default)==default && body.SequenceEqual(Samples(true)),
+            "a moving wake visibly refracts the same fish in both views without moving the physical pose");
         layer.Render(scene,null,view,0,dark,right,true);
         var other=Samples(false);
         check(body.Length>30 && body.SequenceEqual(Samples(true)) && shade.Length>0 && other.Length>0 &&
@@ -345,5 +368,42 @@ static class UnderwaterChecks
             "both snapshot and rotated lit cameras include the underwater pass");
         layer.Render(scene,null,view,0,daylight,left,true);
         check(layer.Count==0,"departed fish leave no shadow or stale color");
+    }
+
+    static void FloatingLeaves(Action<bool,string> check)
+    {
+        const int w=112,h=112;
+        var ink=new uint[256];
+        for(int v=4;v<12;v++)
+        for(int u=3;u<13;u++)ink[v*16+u]=u==7?0x8dffffff:0xff357920;
+        var world=new WorldGeometry{InlandWater=Terrain.FarmWater};
+        world.PadArt.Add((48,48,ink));
+        var tiles=Enumerable.Repeat(new TileInfo(true),w*h/256).ToArray();
+        var scene=new Scene(new Frame(w,h,new byte[3*w*h],new int[w*h],
+            new[]{new Sprite(Kind.Water,0,0,w,h)},Array.Empty<Vector2>(),Tiles:tiles,
+            Area:new(0,0,w,h)){World=world,Reconstruction=Reconstruction.Game});
+        var pond=scene.Water!;
+        int leaf=56*w+54,gap=leaf+1;
+        check(LilyPad.Sprite(1294) && LilyPad.Sprite(1321) && !LilyPad.Sprite(1297) &&
+            pond.Pads.Single().Faces.Length==144 && !pond.Receiver(leaf) && !pond.ReceivesLight(leaf) &&
+            pond.Receiver(gap) && pond.Bed.Height(leaf)==pond.Bed.Height(gap) && pond.Bed.Height(leaf)<-4 &&
+            pond.Levels.Length==1 && pond.Levels[0]==-4 && ReviewRiver.WaterLevel==-4,
+            "native lily pad and flower frames float on the raised Farm water with a continuous bed under the cutout");
+        var caster=Survey.Prepare(scene).Ground.Where(q=>!q.Liquid && q.A.Z==-4 && q.N==Vector3.UnitZ);
+        check(caster.Count()==72 && caster.All(q=>pond.PadAt((int)q.A.X+(int)(q.A.Y-q.A.Z)*w)),
+            "only opaque leaf triangles enter the world shadow mesh, leaving the animated wash open");
+        var layer=new FishLayer();
+        var sun=Sky.Review with {Direction=Vector3.UnitZ};
+        var off=new Vector3(-500,0,20);
+        var eye=new Vector3(0,1,1);
+        layer.Render(scene,null,eye,0,sun,off,true);
+        var shade=Enumerable.Range(0,w*h).Where(i=>layer.Read(i,out var t) && t.Shadow>0).ToArray();
+        check(pond.Fish.Length==0 && shade.Length==72 && shade.All(i=>i/w>60 && i%w!=55 && pond.Receiver(i)),
+            "a floating pad casts a cutout sun shadow on the sediment even in a pond without fish");
+        layer.Render(scene,null,eye,0,Sky.Interior,new(73,51,23),true);
+        check(layer.Count>0 && !shade.All(i=>layer.Read(i,out _)),
+            "a nearby lantern moves the pad shadow independently of its surface ink");
+        layer.Render(scene,null,eye,0,sun,off,false);
+        check(layer.Count==0,"turning shadows off also clears stationary leaf shadows");
     }
 }

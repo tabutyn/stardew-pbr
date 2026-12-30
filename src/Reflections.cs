@@ -10,6 +10,9 @@ internal sealed class Reflections
     internal readonly CursorRipples Cursor=new();
     internal readonly LakeBed Bed;
     readonly uint[] bottom;
+    internal readonly LilyPad[] Pads;
+    readonly HashSet<int>? leaves;
+    internal bool PadAt(int index)=>leaves?.Contains(index)==true;
     // All views, including shadow receivers, see the same switch. Retain
     // the school so enabling it within a game tick restores the same fish.
     volatile Swimmer[] school=Array.Empty<Swimmer>();
@@ -38,6 +41,27 @@ internal sealed class Reflections
         Bed=new(scene.Frame,land);
         bottom=Survey.NativeBottom(scene,Bed);
         w=scene.W;h=scene.H;
+        Pads=Array.Empty<LilyPad>();
+        if(scene.Frame.World.PadArt.Count>0)
+        {
+            leaves=new();
+            var pads=new List<LilyPad>();
+            foreach(var (x,y,art) in scene.Frame.World.PadArt)
+            {
+                int level=land.WaterLevel(x,y);
+                var cut=new uint[256];
+                for(int j=0;j<256;j++)
+                {
+                    int i=(y+j/16)*w+x+j%16;
+                    if(art[j]>>24!=255 || !land.Visible(i) || scene.Height[i]!=level)continue;
+                    leaves.Add(i);
+                    cut[j]=art[j];
+                }
+                var pad=new LilyPad(x,y,level,cut);
+                if(pad.Faces.Length>0)pads.Add(pad);
+            }
+            Pads=pads.ToArray();
+        }
         source=new int[w*h];
         var heights=new HashSet<int>();
         columns=(w+15)/16;
@@ -89,7 +113,7 @@ internal sealed class Reflections
         }
     }
     internal bool Receiver(int i)=>map.Frame.Sprites[map.Frame.Owner[i]].Kind==Kind.Water &&
-        WaterSurface.Receives(land.Visible(i),false,false);
+        WaterSurface.Receives(land.Visible(i),false,false) && !PadAt(i);
     bool BankSurface(int i)=>land.Bank(i) && !map.Ground[i] && map.Frame.Sprites[map.Frame.Owner[i]].Kind is
         Kind.Water or Kind.Ground or Kind.Paving or Kind.Ridge;
 
@@ -141,7 +165,7 @@ internal sealed class Reflections
         var pending=new Queue<int>();
         foreach(var (i,layers) in paint.MixedWater)
         {
-            if(waterDistance[i]!=0)continue;
+            if(waterDistance[i]!=0 || PadAt(i))continue;
             int water=WaterNeighbor(i);
             if(water<0)continue;
             rim.Add(i,new(water,1,Alpha(layers.Water,1)));
@@ -154,7 +178,7 @@ internal sealed class Reflections
             for(int side=0;side<4;side++)
             {
                 int j=Neighbor(i,side);
-                if(j<0 || waterDistance[j]!=0 || rim.ContainsKey(j))continue;
+                if(j<0 || waterDistance[j]!=0 || PadAt(j) || rim.ContainsKey(j))continue;
                 var layer=paint.At(j);
                 if(layer.Rock==0 || layer.Water==0)continue;
                 byte d=(byte)(from.Distance+1);
@@ -295,6 +319,16 @@ internal sealed class Reflections
     // Only cursor wakes perturb the reflected image. Limit the mirror
     // offset to about two source pixels, with zero offset in still water.
     internal static Vector2 ReflectionShift(Vector2 bend)=>bend*6;
+    // A transmitted ray bends into the water opposite the mirror ray.
+    // Limit the apparent travel to 2.52 art pixels, even at a wake crossing.
+    internal static Vector2 SubmergedShift(Vector2 bend)=>-7*bend;
+    internal Vector2 WakeBend(int i,CursorRipples.Field rings)
+    {
+        if(!rings.Active || Clearance(i)<=2)return default;
+        float level=map.Height[i];
+        var (_,tilt)=rings.Surface(map,new(i%w,i/w+level,level));
+        return Refraction(tilt)*Math.Clamp((Clearance(i)-2)/4f,0,1);
+    }
     internal static Vector2 Refraction(Vector2 tilt)=>tilt*(.36f/(1+Abs(tilt.X)+Abs(tilt.Y)));
     internal static float WakeGain(float rise)=>1+.054f*rise/CursorRipples.Amplitude;
     internal static Vector3 Glint(float crest)=>new Vector3(1.85f,2.04f,2.13f)*crest;
@@ -328,7 +362,7 @@ internal sealed class Reflections
             float open=1,lit=1;
             if(fish!=null && Mirror>=0 && receiver>=0 && fish.Count!=0)
             {
-                var below=fish.Through(receiver,Width,Bend);
+                var below=fish.Through(receiver,Width,SubmergedShift(Bend));
                 lit=below.Transmission.X;
                 open=Substrate==0?lit:below.Open;
                 emission+=below.Color*(1-mix);
