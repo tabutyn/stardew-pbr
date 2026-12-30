@@ -95,8 +95,7 @@ internal readonly record struct InteriorLight(InteriorLightKind Role,Vector2 Pix
         // additional lift shortens every rock's shadow to a contact spot.
         float lift=source.HasValue?2:3;
         p+=new Vector3(0,lift,lift);
-        return new Emitter(p,new Vector3(4.75f,3.23f,1.84f)*gain,192,ReplacedLive:true)
-            {FittedBulb=source.HasValue};
+        return new(p,new Vector3(4.75f,3.23f,1.84f)*gain,192,ReplacedLive:true,FittedBulb:source.HasValue);
     }
 
     internal Emitter? Fit(Scene scene,LampFace? face=null)

@@ -22,9 +22,9 @@ internal readonly record struct Receiver(Vector4 Position,Vector4 Normal,Vector4
     internal static float MirrorInk(Vector3 rgb)=>-1-BedInk(Vector3.Clamp(rgb,Vector3.Zero,new Vector3(255)));
     internal static Receiver Background(Vector3 rgb)=>new(default,default,default,default,new(rgb,0),default);
 }
-internal readonly record struct Emitter(Vector3 Point,Vector3 Color,float Reach,int Exclude=int.MinValue,int Sign=-1,bool ReplacedLive=false,bool NightOnly=false)
+internal readonly record struct Emitter(Vector3 Point,Vector3 Color,float Reach,int Exclude=int.MinValue,int Sign=-1,bool ReplacedLive=false,
+    bool NightOnly=false,bool FittedBulb=false)
 {
-    internal bool FittedBulb {get;init;}
     internal bool Reaches(View v,Reconstruction scale,int margin=0)
     {
         var xy=ArtCamera.Project(Point);
