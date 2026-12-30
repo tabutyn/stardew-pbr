@@ -94,6 +94,16 @@ internal sealed class SwimMesh
 
 internal readonly record struct Swimmer(SwimMesh Mesh,Vector2 Home,float Water,float Bottom,float Phase)
 {
+    // A slow dive independent of the turn. Leave room for the raised
+    // crown and moving fins even over the five-pixel tidal bed.
+    internal float SwimDepth(float time)
+    {
+        float column=Water-Bottom;
+        float margin=2.4f*Min(1,column/12);
+        float low=Min(14,column-margin);
+        return margin+(low-margin)*(.5f+.5f*Sin(.24f*time+Phase));
+    }
+
     // Reverse only the horizontal axis at the slow ends of each pass.
     // Rolling the transverse axis would invert the fins on the return.
     internal void Pose(float time,Span<Vector3> vertices)
@@ -103,7 +113,7 @@ internal readonly record struct Swimmer(SwimMesh Mesh,Vector2 Home,float Water,f
         float facing=c<0?-1:1;
         Vector2 center=Home+new Vector2(13*s,.8f*c);
         float scale=Min(1,(Water-Bottom)/12);
-        float z=Water-(6-.45f*Sin(cycle*3))*scale;
+        float z=Water-SwimDepth(time);
         for(int i=0;i<Mesh.Points.Length;i++)
         {
             var local=Mesh.Points[i];
@@ -143,6 +153,10 @@ internal sealed class FishLayer
     }
     readonly Dictionary<int,Texel> pixels=new();
     internal static readonly Material Scales=new(.22f,.38f);
+    // Attenuate the submerged contribution by the water above each
+    // fragment. Open fins keep their atlas alpha. The surface has its
+    // own reflection and glints, independent of the presence of a fish.
+    internal static float Visibility(float depth)=>.98f*Exp(-.072f*Max(0,depth-1));
     internal int Count=>pixels.Count;
     internal bool Read(int index,out Texel texel)=>pixels.TryGetValue(index,out texel);
     // Refract the transmitted image only, with the same fractional weights
@@ -212,7 +226,7 @@ internal sealed class FishLayer
                 Project(scene,fish,eyeSlope,default,false,0,null);
                 continue;
             }
-            float distance=calibration.Physical(lamp-new Vector3(fish.Home,Max(fish.Water-6,(fish.Water+fish.Bottom)*.5f))).LengthSquared();
+            float distance=calibration.Physical(lamp-new Vector3(fish.Home,fish.Water-fish.SwimDepth(seconds))).LengthSquared();
             float power=lamp.Z>fish.Water?Max(0,1-distance/6400)/(1+distance/2000):0;
             float sunShadow=shadows && sun.Z>.04f?Min(.45f,sky.Beam.Length()*.34f):0;
             if(sunShadow>.01f)Project(scene,fish,eyeSlope,sun,false,sunShadow,null);
@@ -327,7 +341,7 @@ internal sealed class FishLayer
                 var color=new Vector3(ink&255,(ink>>8)&255,(ink>>16)&255);
                 var paint=(color*new Vector3(.69f,.89f,.97f)+new Vector3(4,16,22))*illumination;
                 paint+=shine*Vector3.Lerp(Vector3.One,color/255,Scales.Metal);
-                pixels[i]=new(paint,.78f*(ink>>24)/255,old.Shadow,position.Z,n);
+                pixels[i]=new(paint,Visibility(fish.Water-position.Z)*(ink>>24)/255,old.Shadow,position.Z,n);
             }
         }
         static bool Inclusive(Vector2 edge)=>edge.Y<0 || edge.Y==0 && edge.X>0;

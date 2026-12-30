@@ -61,7 +61,7 @@ public sealed class ModEntry : Mod
         catch(Exception error){Monitor.Log($"Review weather override unavailable. {error}",LogLevel.Warn);}
         try{LightingClock.Hook(inputHarmony,live);}
         catch(Exception error){Monitor.Log($"Lighting preview clock unavailable. {error}",LogLevel.Warn);}
-        const string probeHelp="pbr_probes [status|direct|bounce|combined|exact|single|cascades]";
+        const string probeHelp="pbr_probes [status|direct|bounce|combined|exact|single|twogrid|cascades]";
         helper.ConsoleCommands.Add("pbr_probes",probeHelp,(_,args)=>
         {
             if(GpuComposite.Device is not { } gpu)
@@ -76,6 +76,7 @@ public sealed class ModEntry : Mod
                 case "combined":gpu.Inspect=LightInspection.Combined;break;
                 case "exact":gpu.Grids=ProbeMode.Exact;break;
                 case "single":gpu.Grids=ProbeMode.Single;break;
+                case "twogrid":gpu.Grids=ProbeMode.TwoGrid;break;
                 case "cascades":gpu.Grids=ProbeMode.Cascades;break;
                 case "status":case null:break;
                 default:Monitor.Log(probeHelp,LogLevel.Info);return;

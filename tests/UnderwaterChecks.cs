@@ -103,6 +103,21 @@ static class UnderwaterChecks
         // Normal inspection sees the moving body below the plane, but
         // never changes the plane we pick or the ink of the shadow alone.
         var samples=body.Select(i=>{layer.Read(i,out var t);return t;}).ToArray();
+        float MeanVisibility(float phase)
+        {
+            var fish=swimmer with {Phase=phase};
+            water.Fish=new[]{fish};
+            layer.Render(scene,null,view,0,dark,left,false);
+            var mask=Samples(true);
+            check(mask.Length==117 && mask.All(i=>layer.Read(i,out var t) &&
+                Math.Abs(t.Opacity-FishLayer.Visibility(fish.Water-t.Depth))<.00001f),
+                $"swimming at phase {phase:F2} preserves the fin cuts and uses actual submersion for each texel");
+            return mask.Average(i=>{layer.Read(i,out var t);return t.Opacity;});
+        }
+        float shallow=MeanVisibility(-MathF.PI/2),mid=MeanVisibility(0),deep=MeanVisibility(MathF.PI/2);
+        check(shallow>.85f && shallow>mid+.15f && mid>deep+.15f && deep>.3f,
+            "a fish becomes clearer as it rises from the bed and stays visible throughout a dive");
+        water.Fish=new[]{swimmer};
         check(samples.All(t=>Math.Abs(t.Normal.Length()-1)<.0001f && t.Normal.Z>0) &&
             samples.Select(t=>t.Encoded).Distinct().Count()>40 &&
             samples.Min(t=>t.Normal.X)<-.15f && samples.Max(t=>t.Normal.X)>.15f,
@@ -131,11 +146,20 @@ static class UnderwaterChecks
         var wave=new Reflections.Sample(0,Vector3.One,default,default,default,0,0,0,1,Vector3.One);
         var gain=Vector3.One;
         var glow=Vector3.Zero;
-        wave.Apply(null,0,ref gain,ref glow,layer,body[0]);
+        wave.Apply(default,0,ref gain,ref glow,layer,body[0]);
         check(layer.Read(body[0],out var pixel) && glow==pixel.Color && gain==pixel.Transmission,
             "displaced reflections preserve the fish texel directly under the receiver");
+        var actorReflection=MirrorRay.From(new(140,115,170),Vector3.One,.62f,16);
+        var clearGain=Vector3.One;
+        var clearGlow=Vector3.Zero;
+        wave.Apply(actorReflection,1,ref clearGain,ref clearGlow);
+        gain=Vector3.One;glow=Vector3.Zero;
+        wave.Apply(actorReflection,1,ref gain,ref glow,layer,body[0]);
+        check(Vector3.Distance(glow,clearGlow+pixel.Color*.38f)<.0001f &&
+            Vector3.Distance(gain,clearGain*pixel.Transmission)<.0001f,
+            "only the transmitted light changes under a reflection when a fish swims into view");
         glow=Vector3.Zero;
-        (wave with {Mirror=body[0]}).Apply(null,0,ref gain,ref glow,layer,0);
+        (wave with {Mirror=body[0]}).Apply(default,0,ref gain,ref glow,layer,0);
         check(glow==Vector3.Zero,"a wave cannot copy a neighbouring fish texel into open water");
         int lip=body.First(i=>!layer.Read(i-1,out var side) || side.Opacity==0);
         layer.Read(lip,out var inside);

@@ -292,30 +292,27 @@ internal sealed class Reflections
     internal static float WakeGain(float rise)=>1+.054f*rise/CursorRipples.Amplitude;
     internal static Vector3 Glint(float crest)=>new Vector3(1.85f,2.04f,2.13f)*crest;
 
-    public void Shade(int i,float seconds,Sky? sky,float exposure,Vector3 ambient,Vector3[] direct,Vector3[] torches,
-        Vector3[] shine,Vector3[] glints,ref Vector3 factor,ref Vector3 emission,bool snapshot=false,FishLayer? fish=null)
-    {
-        Prepare(i,seconds,sky,ambient,direct,torches,shine,glints,snapshot)
-            .Apply(null,exposure,ref factor,ref emission,fish,i);
-    }
-
     // Keep refraction, the static reflection and incident light together
     // in the worker's window. The render thread resolves the mirrored texel
     // against this draw's sprites, even between ripple updates.
     internal readonly record struct Sample(int Mirror,Vector3 Tint,Vector3 Still,Vector3 Sun,
         Vector3 Incident,float Mix,float ActorMix,float Crest,float Coverage,Vector3 WaterShare,Vector2 Bend=default,int Width=0,Vector3 Normal=default)
     {
-        public void Apply(Dictionary<int,ActorSample>? moving,float exposure,ref Vector3 factor,ref Vector3 emission,FishLayer? fish=null,int receiver=-1)
+        internal MirrorRay Resolve(Dictionary<int,ActorSample>? moving,int clearance)
         {
-            float mix=Mix;
-            Vector3 color;
             if(moving!=null && moving.TryGetValue(Mirror,out var actor))
             {
                 uint a=actor.Color;
-                color=new Vector3(a&255,(a>>8)&255,(a>>16)&255)*Incident;
-                mix=ActorMix;
+                var color=new Vector3(a&255,(a>>8)&255,(a>>16)&255)*Incident;
+                return MirrorRay.From(color,default,ActorMix,clearance);
             }
-            else color=Still+Sun*exposure;
+            return MirrorRay.From(Still,Sun,Mix,clearance);
+        }
+
+        internal void Apply(in MirrorRay image,float exposure,ref Vector3 factor,ref Vector3 emission,FishLayer? fish=null,int receiver=-1)
+        {
+            float mix=image.Mix;
+            var color=image.Color+image.Sun*exposure;
             // Use the premultiplied water's share of each original
             // channel. The stone beneath the wash keeps its own lighting.
             factor*=Vector3.One+WaterShare*(Tint*(1-mix)-Vector3.One);
@@ -325,7 +322,7 @@ internal sealed class Reflections
                 factor*=below.Transmission;
                 emission+=below.Color*(1-mix);
             }
-            emission+=(color*new Vector3(.76f,.90f,1)*mix+Glint(Crest))*Coverage;
+            emission+=(color*new Vector3(.76f,.90f,1)+Glint(Crest))*Coverage;
         }
     }
 

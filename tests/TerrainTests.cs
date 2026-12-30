@@ -257,6 +257,30 @@ internal static class TerrainTests
         check(r.Source(48*w+40)==47*w+40 && r.Source(55*w+40)==40*w+40,"reflected face joins the waterline");
         check(s.Terrain!.Tile(66,60).Water && !r.Receiver(60*w+66) && r.Receiver(60*w+72),
               "river footprint continues under the deck and through a one-pixel gap");
+        // A vertical edge reflected across the same bank. Sample the
+        // transition near the bank, half a tile out, and in open water.
+        var image=new ReflectionImage();
+        image.Begin(w,48,h);
+        for(int y=48;y<h;y++)
+        for(int x=0;x<w;x++)
+        {
+            int i=y*w+x;
+            if(!r.Receiver(i))continue;
+            bool reflectedObject=x<40 || x>=80;
+            image.Set(i,MirrorRay.From(reflectedObject?Vector3.UnitX:Vector3.UnitY,reflectedObject?Vector3.UnitZ:default,
+                reflectedObject?.6f:.2f,r.Clearance(i)));
+        }
+        image.BlurRows();
+        var sharp=image.At(49*w+39);
+        var middle=image.At(55*w+39);
+        var soft=image.At(68*w+39);
+        check(sharp.Color.X==.6f && sharp.Color.Y==0 && sharp.Color.X>middle.Color.X &&
+            middle.Color.X>soft.Color.X && soft.Color.Y>.05f && soft.Sun.Z==soft.Color.X &&
+            Math.Abs(soft.Mix-soft.Color.X-soft.Color.Y)<.0001f,
+            "shore contact stays sharp as reflected albedo, sunlight and coverage diffuse together offshore");
+        check(image.At(70*w+72).Color==.2f*Vector3.UnitY && image.At(70*w+71).Mix==0 &&
+            image.At(70*w).Color==.6f*Vector3.UnitX,
+            "reflection diffusion stops at dry planks and never wraps between rows");
         var l=new Lighting(s);
         LightWindow Sample(int mx,int my,float seconds=0,Cutout[]? actors=null,int x=0)
         {
@@ -274,6 +298,8 @@ internal static class TerrainTests
         for(int x=43;x<52;x++)for(int y=25;y<40;y++)pose.Paint(x,y,0xff0000ff);
         var d=Sample(40,72,2,new[]{pose});
         var bare=Sample(40,72,2);
+        check(d.Emit[64*w+42]!=bare.Emit[64*w+42] && d.Emit[64*w+40]==bare.Emit[64*w+40],
+            "the moving reflection softens into adjacent water within its two-pixel footprint");
         check(d.Emit[62*w+48]!=bare.Emit[62*w+48] && bare.Emit.SequenceEqual(c.Emit),"moving reflection clears immediately when actor leaves");
         l.ComposeLive(d,Array.Empty<Cutout>());
         check(d.Emit.SequenceEqual(bare.Emit) && d.Scale.SequenceEqual(bare.Scale),
@@ -330,7 +356,8 @@ internal static class TerrainTests
         (Vector3,Vector3) OpenWater(int i,Sky sky)
         {
             Vector3 factor=Vector3.One,emission=Vector3.Zero;
-            r.Shade(i,1.125f,sky,1,sky.Ambient,empty,empty,empty,empty,ref factor,ref emission);
+            var sample=r.Prepare(i,1.125f,sky,sky.Ambient,empty,empty,empty,empty);
+            sample.Apply(sample.Resolve(null,r.Clearance(i)),1,ref factor,ref emission);
             return (factor,emission);
         }
         bool noSpots=true,noRings=true;

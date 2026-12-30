@@ -609,16 +609,33 @@ internal sealed partial class Lighting
     }
 
     readonly FishLayer submerged=new();
+    readonly ReflectionImage reflections=new();
     void PrepareMirrors(LightWindow window,Cutout[] current,bool shadowsEnabled=true,bool detail=true)
     {
-        if(window.Water.Count>0)
-            submerged.Render(map,window.View,new(0,1,1),window.WaveSeconds,window.Sky??Sky.Interior,window.Source,shadowsEnabled,detail);
-        if(window.Water.Count>0 && !ReferenceEquals(current,mirroredPose))
+        if(window.Water.Count==0)return;
+        submerged.Render(map,window.View,new(0,1,1),window.WaveSeconds,window.Sky??Sky.Interior,window.Source,shadowsEnabled,detail);
+        if(window.Fishing)return;
+        if(!ReferenceEquals(current,mirroredPose))
         {
             map.Water!.UpdateActors(current,mirrors);
             mirroredPose=current;
         }
+        int width=window.View.Width;
+        var surfaces=System.Runtime.InteropServices.CollectionsMarshal.AsSpan(window.Water);
+        reflections.Begin(width,surfaces[0].Index/width,surfaces[^1].Index/width+1);
+        foreach(ref readonly var sample in surfaces)
+        {
+            ref readonly var surface=ref sample.Surface;
+            if(surface.Mirror>=0)
+                reflections.Set(sample.Index,surface.Resolve(mirrors,map.Water!.Clearance(surface.Mirror)));
+        }
+        reflections.BlurRows();
     }
+
+    // The dry part of the painted foam and the native fishing line stay
+    // outside the filter, including when a different view used it last.
+    MirrorRay ReflectionAt(int index,in Reflections.Sample surface,bool fishing)
+        =>fishing || surface.Mirror<0?surface.Resolve(null,0):reflections.At(index);
 
     const int BandRows=8;
     // Split each row group in two on crowded maps when enough cores
@@ -711,7 +728,8 @@ internal sealed partial class Lighting
                 }
                 if(receiver)
                 {
-                    water[sample].Surface.Apply(mirrors,exposure,ref factor,ref glow,submerged,i);
+                    ref readonly var surface=ref water[sample].Surface;
+                    surface.Apply(ReflectionAt(j,surface,window.Fishing),exposure,ref factor,ref glow,submerged,i);
                 }
                 if(fixedShade[i]>0)
                 {
@@ -866,6 +884,16 @@ internal sealed partial class Lighting
             ambient=skyLight.Ambient;
             sky=skyLight.Horizon*.022f;
         }
+        Reflections.Sample Surface(int index)=>map.Water!.Prepare(index,seconds,outdoor,ambient,
+            direct,fixedLight,reflected,fixedBounce,snapshot:true);
+        if(layer==Layer.Lit && map.Water is { } water && map.Terrain!.WaterPixels is {Count:>0} pool)
+        {
+            reflections.Begin(w,pool[0]/w,pool[^1]/w+1);
+            foreach(int index in pool)
+                if(water.Receiver(index))
+                    reflections.Set(index,Surface(index).Resolve(null,water.Clearance(index)));
+            reflections.BlurRows();
+        }
         for(int i=0;i<pixels.Length;i++){
             Vector3 baseColor=new(rgb[i*3],rgb[i*3+1],rgb[i*3+2]);
             var m=map.Materials[i];
@@ -893,8 +921,8 @@ internal sealed partial class Lighting
                 if(map.Water?.ReceivesLight(i)==true)
                 {
                     var added=Vector3.Zero;
-                    map.Water.Shade(i,seconds,outdoor,exposure,ambient,direct,fixedLight,reflected,fixedBounce,
-                        ref color,ref added,true,submerged);
+                    var surface=Surface(i);
+                    surface.Apply(ReflectionAt(i,surface,false),exposure,ref color,ref added,submerged,i);
                     color+=added;
                 }
             }

@@ -43,7 +43,11 @@ The HUD clock and dial show the time of the outdoor lighting on screen, includin
 
 In the outdoor **Object Reviewer**, use **,** and **.** to step backward or forward through 6 AM, 9 AM, noon, 4 PM, 7:30 PM and 10 PM. Hold **Shift** for ten-minute steps. The controls work while walking and in orbit. They pause while typing notes. Leaving the yard restores the previous lighting preview.
 
-To compare the new lighting, try the same spot at 10 PM with one torch and a row of torches. Walk past a wall or stand between two lights. The nearest light changes first, then the surrounding color settles. A TV draws its light from the broadcast, and the Joja sign samples the painted panel. See [GPU fixture lighting](RENDERING.md#gpu-fixture-lighting) for the comparison commands and limits.
+At 10 PM, walk along a row of torches beside a painted wall. Look for the wall color spreading across the ground, and for a break in that color behind a solid obstacle. The nearest light changes first, then the surrounding light settles. A TV draws its light from the broadcast, and the Joja sign samples the painted panel.
+
+- **Shift+F8** switches between four GPU radiance cascades (default) and the previous two-grid lighting. Hold the camera still for a moment after switching.
+- **Ctrl+F8** isolates indirect fixture light. This view is dim at its actual strength. Press it again to return to combined lighting.
+- These comparisons last for the session. **F8** alone still toggles live lighting. See [GPU fixture lighting](RENDERING.md#gpu-fixture-lighting) for commands, measurements and limits.
 
 Press **C** four times from RGB to see the ambient occlusion map in gameplay, Model Preview or F9 with the GPU compositor. White means fully open. Darker areas receive less ambient light. Press **C** again for RGB. The weight saves immediately. Direct sunlight, the cursor lamp and their cast shadows stay independent of this control. Turning off **3D geometry** disables the time preview, the ambient occlusion slider, **Soft shadows** and **Visible fish** until you restore geometry.
 
@@ -120,7 +124,7 @@ Point at a model and press **P** to approve the displayed geometry revision. Pre
 
 [`sprite-inventory.json`](sprite-inventory.json) starts with the installed game's object, craftable, and furniture registries plus the yard's buildings, crops, vegetation, and fences. A record with a `geometryRevision` is ready to review unless it has open feedback. `reviewedRevision` and `reviewedUtc` record an explicit approval. The inventory includes registered items whose stock type cannot be placed in the yard.
 
-Move the pointer across visible water to push out a wake. The crests and troughs bend the reflection and tilt the light on the surface. In orbit, both RGB and Mesh show the moving water geometry. Banks stay anchored. Original and material views keep the water flat. Fishing retains the game’s own water effects.
+Move the pointer across visible water to push out a wake. The crests and troughs tilt the light and refract the fish below the surface. Reflected sprites stay sharp at the bank and soften over the first tile of water. Fish become clearer as they rise and fade gradually as they dive. Their depth has no effect on reflection strength. In orbit, both RGB and Mesh show the moving water geometry. Banks stay anchored. Original and material views keep the water flat. Fishing retains the game’s own water effects.
 
 ### Shared outdoor terrain assembly
 

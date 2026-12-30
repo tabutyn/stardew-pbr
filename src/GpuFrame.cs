@@ -13,11 +13,12 @@ internal readonly record struct Receiver(Vector4 Position,Vector4 Normal,Vector4
 }
 internal readonly record struct Emitter(Vector3 Point,Vector3 Color,float Reach,int Exclude=int.MinValue,int Sign=-1,bool ReplacedLive=false)
 {
-    internal bool Reaches(View v,Reconstruction scale)
+    internal bool Reaches(View v,Reconstruction scale,int margin=0)
     {
         var xy=ArtCamera.Project(Point);
         float r=MathF.Abs(Reach),dy=r*scale.ProjectedRadius;
-        return xy.X+r>=v.X && xy.Y+dy>=v.Y && xy.X-r<=v.X+v.Width && xy.Y-dy<=v.Y+v.Height;
+        return xy.X+r>=v.X-margin && xy.Y+dy>=v.Y-margin &&
+               xy.X-r<=v.X+v.Width+margin && xy.Y-dy<=v.Y+v.Height+margin;
     }
 
     internal static Emitter Fire(Scene scene,Vector2 t,bool campfire)
@@ -87,15 +88,30 @@ internal sealed class GpuFrame
     internal bool LiveSources;
     internal int CapturedCount,ReplaceableCount;
     internal Emitter[]? Presented;
-    // Resolve late, even for orbit frames prepared before a placement or removal.
-    internal void ResolveLights()
+    // A light just outside the direct footprint can still illuminate a
+    // surface in the outermost interval. Preserve the old cutoff for A/B.
+    readonly List<Emitter> fringe=new();
+    int appended;
+    internal void CaptureFixture(Emitter e)
     {
-        if(!LiveSources || World?.LiveEmitters is not { } lights || lights==Presented)return;
-        CapturedCount+=lights.Length-ReplaceableCount;
-        ReplaceableCount=lights.Length;
-        Fixtures.RemoveAll(e=>e.ReplacedLive);
-        foreach(var e in lights)if(Window is not View v || e.Reaches(v,Scale))Fixtures.Add(e);
-        Presented=lights;
+        if(Window is not View v || e.Reaches(v,Scale))Fixtures.Add(e);
+        else if(e.Reaches(v,Scale,RadianceCascades.Margin))fringe.Add(e);
+    }
+    // Resolve late, even for orbit frames prepared before a placement or removal.
+    internal void ResolveLights(ProbeMode mode)
+    {
+        if(appended>0)Fixtures.RemoveRange(Fixtures.Count-appended,appended);
+        if(LiveSources && World?.LiveEmitters is { } lights && lights!=Presented)
+        {
+            CapturedCount+=lights.Length-ReplaceableCount;
+            ReplaceableCount=lights.Length;
+            Fixtures.RemoveAll(e=>e.ReplacedLive);
+            fringe.RemoveAll(e=>e.ReplacedLive);
+            foreach(var e in lights)CaptureFixture(e);
+            Presented=lights;
+        }
+        appended=mode==ProbeMode.Cascades?fringe.Count:0;
+        if(appended>0)Fixtures.AddRange(fringe);
     }
     internal Vector3 Source,Ambient,Eye;
     internal Sky Sky;
@@ -141,7 +157,7 @@ internal sealed class GpuFrame
             lastPose=actors;
             Landscape=landscape;
         }
-        Fixtures.Clear();World=scene;Window=null;LiveSources=false;Presented=null;CapturedCount=ReplaceableCount=0;
+        Fixtures.Clear();fringe.Clear();appended=0;World=scene;Window=null;LiveSources=false;Presented=null;CapturedCount=ReplaceableCount=0;
     }
 }
 
@@ -199,9 +215,9 @@ internal sealed partial class Lighting
                 if(wet)
                 {
                     ref readonly var surface=ref water[sample].Surface;
-                    surface.Apply(mirrors,0,ref tint,ref glow,submerged,i);
-                    if(surface.Sun!=default && !mirrors.ContainsKey(surface.Mirror))
-                        reflectedSun=surface.Sun*new Vector3(.76f,.90f,1)*(surface.Mix*surface.Coverage);
+                    var image=ReflectionAt(j,surface,window.Fishing);
+                    surface.Apply(image,0,ref tint,ref glow,submerged,i);
+                    reflectedSun=image.Sun*new Vector3(.76f,.90f,1)*surface.Coverage;
                 }
                 if(rgb)
                 {

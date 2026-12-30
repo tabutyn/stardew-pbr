@@ -1,0 +1,79 @@
+using System.Numerics;
+
+namespace StardewPBR;
+
+// Only the image above the interface diffuses. Keep coverage premultiplied
+// with both light terms so a soft silhouette also transmits the right amount
+// of water. The compositor still applies sunlight visibility at the receiver.
+internal readonly record struct MirrorRay(Vector4 Light,Vector3 Sun,float Spread)
+{
+    internal float Mix=>Light.W;
+    internal Vector3 Color=>new(Light.X,Light.Y,Light.Z);
+    internal static MirrorRay From(Vector3 color,Vector3 sun,float mix,int clearance)
+    {
+        // The contact and its first neighbour stay crisp. At one tile
+        // offshore the filter reaches its full two-source-pixel radius.
+        float t=Math.Clamp((clearance-2)/14f,0,1);
+        return new(new(color*mix,mix),sun*mix,t*t*(3-2*t));
+    }
+
+    internal MirrorRay Filter(in MirrorRay left,in MirrorRay right,in MirrorRay farLeft,in MirrorRay farRight)
+    {
+        // Extend the last wet sample across a clipped footprint. Never
+        // reach past a missing sample into a different reflection.
+        var a=left.Mix>0?left:this;
+        var b=right.Mix>0?right:this;
+        var c=left.Mix>0 && farLeft.Mix>0?farLeft:a;
+        var d=right.Mix>0 && farRight.Mix>0?farRight:b;
+        float near=.25f*Spread,far=.085f*Spread*Spread;
+        return new(Light+near*(a.Light+b.Light-2*Light)+far*(c.Light+d.Light-2*Light),
+            Sun+near*(a.Sun+b.Sun-2*Sun)+far*(c.Sun+d.Sun-2*Sun),Spread);
+    }
+}
+
+// One reusable strip covering the water rows in this view. Write the
+// horizontal pass in place. The vertical pass can then be read in parallel.
+internal sealed class ReflectionImage
+{
+    MirrorRay[] pixels=Array.Empty<MirrorRay>();
+    int stride,offset,rows;
+
+    internal void Begin(int width,int firstRow,int endRow)
+    {
+        stride=width;
+        rows=endRow-firstRow;
+        offset=(2-firstRow)*stride;
+        int size=(rows+4)*stride;
+        // Leave headroom when the waterline scrolls by one row per frame.
+        if(pixels.Length<size)pixels=new MirrorRay[Math.Max(size,pixels.Length+pixels.Length/4)];
+        else Array.Clear(pixels,0,size);
+    }
+
+    internal void Set(int index,MirrorRay ray)=>pixels[index+offset]=ray;
+
+    internal void BlurRows()
+    {
+        for(int y=2;y<rows+2;y++)
+        {
+            MirrorRay previous=default,before=default;
+            int end=(y+1)*stride;
+            for(int i=y*stride;i<end;i++)
+            {
+                var center=pixels[i];
+                if(center.Spread>0)
+                    pixels[i]=center.Filter(previous,i+1<end?pixels[i+1]:default,
+                        before,i+2<end?pixels[i+2]:default);
+                before=previous;
+                previous=center;
+            }
+        }
+    }
+
+    internal MirrorRay At(int index)
+    {
+        int i=index+offset;
+        ref readonly var center=ref pixels[i];
+        return center.Spread==0?center:center.Filter(pixels[i-stride],pixels[i+stride],
+            pixels[i-2*stride],pixels[i+2*stride]);
+    }
+}

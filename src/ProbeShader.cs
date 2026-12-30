@@ -60,6 +60,7 @@ bool openPath(vec2 cell,vec2 offset,float z0,float z1) {
 void main() {
     vec2 cell=floor(gl_FragCoord.xy);
     if(stage==0){direct(cell);return;}
+    if(stage==4){MULT=SAMPLE(outgoing,(cell+.5)/atlas.xy);return;}
     bool farBand=stage==2;
     if(farBand)cell*=2.;
     vec4 info=SAMPLE(terrain,(cell+.5)/atlas.xy);
@@ -115,7 +116,7 @@ void gatherLight(vec3 point,vec3 face,out vec3 wide,out vec3 bounce,out float we
     // The wide grid has its own interpolation phase and receiver tests.
     // Rounding each near coordinate to a wide cell creates alternating
     // plateaus and sharp transitions as a lit surface rotates.
-    if(chart.z<=1.)return;
+    if(chart.z!=2.)return;
     grid*=.5; base=floor(grid);f=fract(grid);
     vec2 size=ceil(chart.xy*.5);
     for(int j=0;j<4;j++) {

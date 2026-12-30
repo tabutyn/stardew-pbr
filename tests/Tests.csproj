@@ -15,6 +15,7 @@
     <Compile Include="../src/FixtureAtlas.cs" />
     <Compile Include="../src/ProbeShader.cs" />
     <Compile Include="../src/ProbeLighting.cs" />
+    <Compile Include="../src/RadianceCascades.cs" />
     <Compile Include="../src/GpuComposite.cs" />
     <Compile Include="../src/GpuShader.cs" />
     <Compile Include="../src/ShadowDevice.cs" />
@@ -352,6 +353,7 @@
 
     <Compile Include="../src/WaterSurface.cs" />
     <Compile Include="../src/Reflections.cs" />
+    <Compile Include="../src/ReflectionImage.cs" />
     <Compile Include="../src/SubmergedFish.cs" />
     <Compile Include="../src/CursorRipples.cs" />
     <Compile Include="../src/MapWindow.cs" />
