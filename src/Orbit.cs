@@ -149,6 +149,26 @@ internal sealed partial class Survey
         return float.IsFinite(z)?Unproject(x,y,z):null;
     }
 
+    // The presented depth buffer stays paired with the displayed image
+    // while the worker fills the next one. Measure a small sphere in
+    // camera space so the ring narrows on slopes and stops at depth gaps.
+    internal bool CursorStamp(int x,int y,Span<byte> stamp)
+    {
+        const int size=Scene.CursorStampSize,half=size/2;
+        stamp.Clear();
+        if((uint)x>=rw || (uint)y>=rh || !float.IsFinite(depth[y*rw+x]))return false;
+        float center=depth[y*rw+x],dy=scale/vertical;
+        for(int v=Math.Max(-half,-y);v<=Math.Min(half,rh-1-y);v++)
+        for(int u=Math.Max(-4,-x);u<=Math.Min(4,rw-1-x);u++)
+        {
+            float z=(depth[(y+v)*rw+x+u]-center)*scale;
+            float d=u*u+v*v*dy*dy+z*z;
+            if(d is >=4 and <=18)
+                stamp[(v+half)*size+u+half]=(byte)(d is >=7 and <=12?2:1);
+        }
+        return true;
+    }
+
     // Only read between completed draws. The worker reuses the normal
     // and owner buffers, while the visible depth remains double buffered.
     internal Contact? LightContact(int x,int y)

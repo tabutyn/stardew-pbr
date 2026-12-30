@@ -42,18 +42,16 @@ internal sealed record GraphicsDefaults
     // Only the explicit Save as Default command persists this session control.
     public int IndirectPercent {get;init;}=100;
     internal RenderSettings Effective=>Rendering with {IndirectPercent=IndirectPercent};
-    public ProbeMode Probes {get;init;}=ProbeMode.Volume;
     public AirMode Air {get;init;}
     public AirSource Source {get;init;}
     internal static GraphicsDefaults Capture(RenderSettings settings,ShadowDevice? gpu,GraphicsDefaults before)=>
         new(){IndirectPercent=settings.IndirectPercent,Rendering=settings with {PreviewMinutes=null,SweepStart=null,Transition=null},
-            Probes=gpu?.Grids??before.Probes,Air=gpu?.Air??before.Air,Source=gpu?.AirScope??before.Source};
+            Air=gpu?.Air??before.Air,Source=gpu?.AirScope??before.Source};
 
     internal void Apply(ShadowDevice? gpu)
     {
         RenderSettings.Current=Effective;
         if(gpu==null)return;
-        gpu.Grids=Probes;
         gpu.Inspect=LightInspection.Combined;
         gpu.AirScope=Source;
         gpu.SetAir(Air);

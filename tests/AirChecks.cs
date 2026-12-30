@@ -59,12 +59,12 @@ internal static class AirChecks
     internal static unsafe void Hardware(ShadowDevice gpu,uint target,Func<uint,uint[]> read,
         Action<bool,string> check,bool benchmark,ShadowContext host,GpuFrame frame)
     {
-        var savedMode=gpu.Grids;
+        var savedWorld=frame.World;
         var savedInspection=gpu.Inspect;
         var savedAir=gpu.Air;
         var savedScope=gpu.AirScope;
         gpu.AirScope=AirSource.All;
-        gpu.Grids=ProbeMode.Exact;
+        frame.World=null; // Isolate air from the surface lighting cache.
         gpu.SetAir(AirMode.Only);
         frame.Fixtures.Clear();
         frame.Sky=Sky.Interior with {Beam=new(1,.8f,.5f)};
@@ -213,6 +213,28 @@ internal static class AirChecks
             var filtered=Image();
             check(Red(evening,222)==Red(filtered,222),
                 $"low sun over open ground has no veil from below-ground samples ({Red(evening,222)}, {Red(filtered,222)})");
+            // Same geometry and view direction. Compare light added above
+            // each sky's own direct-only reference, not raw floor brightness.
+            (int Gap,int Edge,int Open) MorningLight(int minutes)
+            {
+                frame.Sky=Sky.At(minutes,1120,1200,0,0);
+                gpu.SetAir(AirMode.Off);var off=Image();
+                gpu.SetAir(AirMode.Strong);var air=Image();
+                gpu.SetAir(AirMode.Shafts);var gaps=Image();
+                int gap=0,edge=0;
+                for(int y=32;y<120;y+=4)
+                for(int x=8;x<160;x++)
+                {
+                    gap=Math.Max(gap,Red(gaps,x,y)-Red(off,x,y));
+                    edge=Math.Max(edge,Red(air,x,y)-Red(off,x,y));
+                }
+                return (gap,edge,Red(gaps,222)-Red(off,222));
+            }
+            var dawn=MorningLight(360);var dusk=MorningLight(1120);
+            check(dawn.Gap>=20 && dawn.Gap>=.75f*dusk.Gap && dawn.Open==0 && dusk.Open==0,
+                $"shafts through the dawn gap approach dusk without brightening clear ground ({dawn.Gap}, {dusk.Gap}, open {dawn.Open})");
+            check(dawn.Edge>=40 && dawn.Edge>=.55f*dusk.Edge,
+                $"Strong brings out partially sunlit columns at dawn ({dawn.Edge}, dusk {dusk.Edge})");
             frame.Sky=noon;
             frame.Eye=Vector3.UnitZ;
             gpu.SetAir(AirMode.Strong);
@@ -231,6 +253,9 @@ internal static class AirChecks
             var cursor=Image();
             check(Red(cursor,168)>20 && Red(cursor,187)==0,
                 $"the cursor lights visible air at night and stops at a real wall ({Red(cursor,168)}, {Red(cursor,187)})");
+            frame.CursorLight=false;
+            check(Red(Image(),168)==0,"stowing the lantern clears the shaft at the old pointer");
+            frame.CursorLight=true;
             frame.Source=new(194.5f,96.5f,32f);
             var other=Image();
             check(Red(other,168)==0 && Red(other,187)>20,
@@ -287,7 +312,7 @@ internal static class AirChecks
         finally
         {
             gpu.AirScope=savedScope;
-            gpu.SetAir(savedAir);gpu.Inspect=savedInspection;gpu.Grids=savedMode;
+            gpu.SetAir(savedAir);gpu.Inspect=savedInspection;frame.World=savedWorld;
         }
     }
 }

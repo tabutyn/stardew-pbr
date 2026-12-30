@@ -294,7 +294,7 @@ internal sealed class OrbitLight
     {
         if(scene.Water is not { } water || water.Fish.Length==0 && water.Pads.Length==0)return null;
         var layer=new FishLayer();
-        layer.Render(scene,null,scene.Frame.Reconstruction.Stored(eye),water.SwimTime,sky,lamp,options.Shadows,options.Normals);
+        layer.Render(scene,null,scene.Frame.Reconstruction.Stored(eye),water.SwimTime,sky,options.CursorLight?lamp:null,options.Shadows,options.Normals);
         return layer;
     }
     readonly Vector3 lamp;
@@ -322,7 +322,7 @@ internal sealed class OrbitLight
     {
         // Actor ownership and support indices belong to the poses rasterized
         // this frame, even if the lighting setup predates the last pose.
-        target.Begin(scene,visible??moving,width,height,lamp,sky,sky.Ambient,eye,true,shadows:options.Shadows);
+        target.Begin(scene,visible??moving,width,height,lamp,sky,sky.Ambient,eye,true,shadows:options.Shadows,cursorLight:options.CursorLight);
         Emitters(target,power);
     }
     internal Options Settings=>options;
@@ -331,7 +331,7 @@ internal sealed class OrbitLight
     internal Vector3 Painted(Vector3 p,Vector3 n,int owner)=>scene.Frame.Reconstruction.Normal(Detail(p,n,owner));
     readonly Options options;
     readonly Lazy<WorldLight> shadows;
-    WorldLight Prepare()=>scene.World.Lights(sky,lamp,moving);
+    WorldLight Prepare()=>scene.World.Lights(sky,options.CursorLight?lamp:null,moving);
 
     internal int? PreviewMinutes=>sky.PreviewMinutes;
     internal Vector3 Source=>lamp;
@@ -465,7 +465,7 @@ internal sealed class OrbitLight
         if(cosine<=0)return 0;
         if(options.Shadows)
         {
-            var maps=light==lamp?shadows.Value:local.GetOrAdd((light,emittingPost),Fixture);
+            var maps=options.CursorLight && light==lamp?shadows.Value:local.GetOrAdd((light,emittingPost),Fixture);
             if(maps.Lamp(p))return 0;
         }
         // Orbit applies direct exposure to the whole color, while the
@@ -487,6 +487,7 @@ internal sealed class OrbitLight
 
     internal Vector3 HandleGlint(Vector3 point,Vector3 normal,Vector3 eye,int owner)
     {
+        if(!options.CursorLight)return Vector3.Zero;
         var calibration=scene.Frame.Reconstruction;
         var contact=point+calibration.Stored(calibration.Normal(normal)*.7f);
         normal=calibration.Normal(Detail(point,normal,owner));
@@ -521,7 +522,7 @@ internal sealed class OrbitLight
                 owner<=ActorRays.Owner(0));
             ambient+=sky.Beam*(1.35f*incidence*sun);
         }
-        float direct=Point(p,n,owner,lamp,125)*1.25f;
+        float direct=options.CursorLight?Point(p,n,owner,lamp,125)*1.25f:0;
         var cell=((int)Floor(p.X/64),(int)Floor(p.Y/64));
         if(near.TryGetValue(cell,out var lights))
             foreach(var light in lights)direct+=light.Energy*Point(p,n,owner,light.Position,Lighting.TorchReach,torch:true);

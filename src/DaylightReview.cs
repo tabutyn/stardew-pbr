@@ -281,7 +281,7 @@ internal sealed partial class ReviewYard
         if(room.Fire!=null)add("Fireplace",()=>StudyAction(SButton.H),"Toggle");
         if(room.Lamp!=null)add("Lamp",()=>StudyAction(SButton.L),"Toggle");
         if(room.Television!=null)add("Television",()=>StudyAction(SButton.Y),"Watch");
-        add("Cursor light",()=>StudyAction(SButton.K),RenderSettings.Current.StudyLamp?"On":"Off");
+        if(HandLantern.Held)add("Hand Lantern",()=>StudyAction(SButton.K),RenderSettings.Current.StudyLamp?"On":"Off");
         add("Ceiling",()=>StudyAction(SButton.B),RenderSettings.Current.StudyCeiling?"On":"Off");
     }
 

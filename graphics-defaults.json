@@ -13,7 +13,6 @@
       "AmbientOcclusionPercent": 100
     },
     "IndirectPercent": 100,
-    "Probes": "Volume",
     "Air": "Off",
     "Source": "All"
   },

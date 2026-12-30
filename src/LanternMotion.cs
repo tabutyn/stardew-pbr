@@ -6,6 +6,10 @@ namespace StardewPBR;
 // a damped, collision-tested path to it on the game thread.
 internal sealed class LanternMotion
 {
+    internal const string ItemId="BallRoller.StardewPBR_HandLantern";
+    internal const string QualifiedId="(O)"+ItemId;
+    internal static bool Equipped(string? heldItem)=>heldItem==QualifiedId;
+
     // Spacing in art pixels. Keep the ring and diamond clear at every zoom.
     internal const float DotPitch=2.5f;
     internal static int GuideDots(float distance)
