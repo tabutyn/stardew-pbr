@@ -2,6 +2,10 @@
 
 The three shortcuts build the current shared `main` and reuse that build until it changes. Each machine uses its own offline SMAPI copy and an existing local save. Terrain Review requires a Standard Farm. Object Review can use any configured single-player save. The shortcuts keep the save folders and terrain drafts in place.
 
+## Farm lighting comparison
+
+For the offline Standard Farm auto-load (`play`), set `PBR_LAUNCH_NIGHT=1` for one launch to preview 10 PM outside the farmhouse. On Unix, use `PBR_LAUNCH_NIGHT=1 bash tools/launch/launch.sh game` with `latest_save` and `latest_profile` set to your offline copy. The game clock continues. Choose **Time of day → Live** to follow it. This flag has no effect in the title menu or either review mode.
+
 ## Terrain Review start view
 
 To pick a starting view for one offline profile, put a file named `start-view.txt` in the folder configured for terrain edits. Put one word on its first line. Use `forest` to open the full Cindersap Forest over the saved season’s art, `forest-height` to open Height Map, or `forest-orbit` for a lit orbit beside the ranch. The matching choices for the north trail are `backwoods` and `backwoods-height`. Removing this preference restores the Standard Farm north cliff. Use `farm-path-orbit` to open lit orbit at the Farm’s north path. Use `town-east-orbit` to inspect the east Town cliff in lit orbit or `town-west-orbit` for the west entrance. Use `town-stairs-orbit` to center the camera on the west stairs. Use `town-west-height` to inspect the entrance in Height Map. Use `town-river-height` for the north river bends or `town-river-orbit` for the same area in lit orbit. Use `town-bend-orbit` for the exposed side of rock 324 at tile (59, 49). Height Map shows the map sprites by default. Press M to compare with plain grayscale. Hover for the tile ID, sheet, layer and solved height. A one-run `PBR_TERRAIN_VIEW` setting takes priority. The preference never changes the save, the map drawings, normal play or Object Review.

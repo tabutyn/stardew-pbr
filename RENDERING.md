@@ -26,15 +26,58 @@ Walking, Object Review and lit orbit share the DesktopGL compositor. The game th
 
 - [Fixture lists](src/FixtureAtlas.cs) address a float texture in 32-unit world cells. A view can pass 64 lights without switching to software. All reachable fixtures contribute. A new static shadow slot renders six faces of the actual world triangles. Motion and color changes reuse the static depth. Offscreen lights stop shading and retain their depth until another light needs the space or the landscape changes. A cold view fills up to eight missing slots per draw, nearest first. A waiting lamp stays dark until it has valid depth.
 - Each occupied moving cell nominates up to three lamps by expected brightness, distance and landscape visibility. The shared moving atlas holds up to twelve winners including fades. A 10% preference for existing sources reduces switching. Nearby shadow tests use the moving triangles. Distant cached spill uses static shadows.
-- [Probe updates](src/ProbeLighting.cs) operate on fixed world patches of 128 source pixels per side. They merge edits, rank proximity and waiting time, and submit up to three patches per draw, stopping after 0.65 ms of host submission. Late presentation intervals over 18 or 24 ms lower the next budget to two patches or one. This limits CPU scheduling work. GPU execution can take longer. Four blend steps seven draws apart ease in reflected color. Removing the last fixture clears the field immediately.
-- [GPU sampling](src/ProbeShader.cs) blends exact point lighting into cached diffuse light over 28–48 physical units on matching flat surfaces. The 4-pixel grid samples eight directions nearby. The 8-pixel grid samples sixteen directions farther out. A separate direct-only texture supplies painted outgoing color for a single diffuse bounce. Height and face tests reject mismatched receivers. Unmatched surfaces keep direct evaluation.
-- This is a surface cache. It represents the foremost painted surface at each native artwork coordinate. Half-hidden floors, thin walls and bridge undersides can miss indirect light or leak some color. The second segment uses sampled heights. The first segment uses mesh depth. The software fallback does not run the GPU probe passes.
+- [Probe updates](src/ProbeLighting.cs) track world patches of 128 source pixels per side. Nearby patches go first and waiting time raises priority. The default budget is three traces per draw, two after an 18 ms interval, one after 24 ms. Up to three cheap fade copies per trace slot can run in the same draw. Submission stops after a job crosses 0.65 ms of host work. This bound excludes GPU execution. Four blend steps seven draws apart ease in reflected color. Removing the last fixture clears the field immediately.
+- [GPU sampling](src/ProbeShader.cs) blends exact point lighting into cached diffuse light over 28–48 physical units on matching flat surfaces. Height and face tests reject incompatible receivers. Unmatched surfaces keep direct evaluation.
 
-In the SMAPI console, run `pbr_probes status` for the GPU, submitted and captured lights, moving caster positions, static updates, queue size, age in draws, CPU submission time and texture memory. Use `pbr_probes direct`, `pbr_probes bounce` or `pbr_probes combined` to inspect the result. Compare `pbr_probes exact` (uncached direct), `pbr_probes single` (both ranges on one grid) and `pbr_probes cascades` (two grids). The defaults are combined and cascades. These commands apply to the current session. Q and C retain their graphics and material bindings.
+### Directional radiance cascades
+
+[Four fragment passes](src/RadianceCascades.cs) trace contiguous intervals in a 2D field fixed to the art projection. Each probe is anchored at the physical position and normal of its surface. The chart includes fixtures beyond direct view to cover the outer rays and interpolation taps.
+
+| Probe spacing in art pixels | Angular bins | Sample distances in art pixels, step 4 |
+| ---: | ---: | ---: |
+| 4 | 8 | 4–8 |
+| 8 | 16 | 12–20 |
+| 16 | 32 | 24–44 |
+| 32 | 64 | 48–92 |
+
+A direct-only outgoing texture supplies the color of a lit surface for one diffuse bounce. Each direction stores RGB radiance and remaining transmittance. A hit blocks the continuation even if the surface is black. The march checks the native-resolution depth of the static triangles between chart samples and integrates up a continuous vertical face while it stays visible.
+
+Starting with the farthest interval, each finer level interpolates compatible coarse probes and averages the two angular bins covering its direction. It composes `L = Lnear + Tnear × Lfar` and `T = Tnear × Tfar`. Only the final pass integrates the eight directions. Two reusable half-float textures carry intermediate intervals. Dirty patches share direct updates and cache the resolved result for fades.
+
+The field represents the foremost painted surface at each artwork coordinate. Hidden floors, thin walls and bridge undersides can miss light or leak color. Moving casters affect the nearby direct shadows. The indirect field uses static geometry. The software fallback omits these GPU passes.
+
+In the SMAPI console, run `pbr_probes status` for device, fixture counts, queue age, CPU submission time and texture memory. Use `pbr_probes direct`, `bounce` or `combined` to inspect contributions. Compare `pbr_probes exact` (uncached direct), `single` (two ranges on one grid), `twogrid` (the previous independent grids) and `cascades` (default). **Shift+F8** toggles the last two modes. **Ctrl+F8** toggles indirect and combined lighting. Q and C retain their graphics and material bindings.
 
 Run `dotnet run --project tests -c Release -- --gpu-check` and `--composite-bench` on each target GPU. The synchronized 320×180 test measures the compositor separately from the complete game frame.
 
+### Four-level comparison on Debian
+
+The same Release build switched between the previous two-grid path and cascades in offline SMAPI, using a copy of a populated Standard Farm at a 10 PM preview. The Intel Iris Xe ran Mesa 25.0.7 with an offscreen 1920×1080 back buffer. Each of four runs (old, new, new, old) recorded 180 stationary frames and 360 frames moving laterally past torch-lit barns. Captures were outside the timed windows. Rates pool the two equal-length runs for each mode.
+
+| Farm test | Two grids | Cascades |
+| --- | ---: | ---: |
+| Standing, FPS | 60.1 | 60.1 |
+| Moving, FPS | 43.0 | 45.4 |
+| Moving, p95 frame times by run | 32.61 / 30.92 ms | 25.13 / 29.78 ms |
+| Full field after switching, mean | 1.17 s | 0.82 s |
+| Stationary lights submitted, including offscreen sources | 25 | 34 |
+
+Both paths fell below 60 FPS in motion. The scene, presentation timing and other laptop workloads affect these short samples. Resolving the field once per change allows subsequent fades to reuse the same result. The 1280×1040 chart needs about 5.9 MiB of extra GPU storage for depth, the resolved field and interval scratch.
+
+Bounced light is subtle in combined color. In a 150×120 screen crop around one torch beside two red barns, 2,381 pixels crossed a red-channel threshold of 4/255 in the old indirect-only view and 5,174 did with cascades. Both runs repeated these counts. For a controlled comparison, [the GPU wall test](tests/ProbeChecks.cs) sums the red channel across 33 pixels at 42 and 62 art pixels from the face. The old result was 0 at both distances. Cascades returned 99 and 33. Closing a gap with triangles absent from the coarse grid reduced the 42-pixel sum from 99 to 0.
+
+The separate 128-light compositor benchmark alternates order over four rounds per mode. Settled time is the median of four 100-draw medians. Retint time is the median total across all draws needed to settle after changing every source color, including synchronization. It spans multiple frames.
+
+| Mesa renderer | Settled two grids → cascades | Retint two grids → cascades |
+| --- | ---: | ---: |
+| Intel Iris Xe | 1.55 → 1.59 ms | 39.30 → 40.86 ms |
+| NV177 | 10.27 → 9.81 ms | 201.22 → 146.82 ms |
+
+On Intel, the isolated compositor took slightly longer even though the farm route improved. Retint times varied from 32.70 to 74.94 ms on the new path. These are Linux driver measurements. Windows and macOS still need native checks.
+
 ## Debian fixture measurements
+
+These earlier figures cover the two independent grids before the four-level merge.
 
 On [24dcfb5](https://github.com/tabutyn/stardew-pbr/commit/24dcfb5228666ce1a43fa147812a18f4ee23fd26), a disposable SMAPI 4.5.2 session ran the Object Reviewer in Stardew Valley 1.6.15 on Intel Iris Xe, Mesa 25.0.7. The private game copy used system SDL2 for a GPU-backed offscreen 1920×1080 buffer. The test placed ordinary torches in a deliberately dense cluster at 10 PM. Times are intervals between game render callbacks, including game work, with no screenshot readbacks during measurement. There were 180 intervals per stationary sample and 399 per scripted sweep of about 34 tiles out and back.
 
