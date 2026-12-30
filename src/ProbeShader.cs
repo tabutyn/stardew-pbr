@@ -41,7 +41,7 @@ vec3 environment(vec3 point,vec3 normal) {
             float fall=1.-d2/17689.;
             if(fall<=0. || d2<.0001 || dot(normal,ray)<=0.)continue;
             if(lampGrid.z>0.) {
-                vec3 uv=cube(-ray+normal*(.12+sqrt(d2)/lampGrid.z),float(i)*4.,lampGrid);
+                vec3 uv=cube(-ray+normal*(.12+sqrt(d2)/lampGrid.z),float(i)*4.,lampGrid,vec3(0.));
                 if(uv.z>SAMPLE(cursorDepth,uv.xy).r)continue;
             }
             pool+=dot(normal,ray)*inversesqrt(d2)*1.82*fall*sqrt(fall)/(1.+d2/3800.);
@@ -69,7 +69,7 @@ void direct(vec2 cell) {
         if(color.w>=0. && color.w==floor(pigment.w))continue;
         float slot=entry(address+2.).x;
         if(slot>=0.) {
-            vec3 test=cube(-ray+info.xyz*.2,slot,localGrid.xyz);
+            vec3 test=cube(-ray+info.xyz*.2,slot,localGrid.xyz,info.xyz);
             if(test.z>SAMPLE(fixtures,test.xy).r)continue;
         }
         float nl=max(0.,dot(info.xyz,ray)*inversesqrt(d2));

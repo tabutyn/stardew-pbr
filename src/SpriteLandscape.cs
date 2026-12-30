@@ -40,12 +40,16 @@ internal sealed partial class SpriteLandscape
         internal float Profile(int row)=>Height(X,row);
         // A partially exposed tread is level across its full sprite,
         // even if the opening extends well into the neighbouring cell.
-        float Height(int x,int row)
+        float Height(int x,int row)=>Sample(x,row,false);
+        // The hidden approach continues the bowl to the board height.
+        // Only the exposed flight continues down the staircase.
+        internal float Approach(int x,int row)=>Sample(x,Math.Min(Top,row),true);
+        float Sample(int x,int row,bool behindLip)
         {
             var side=x<X?West:East;
             int distance=Math.Max(X-x,x-X-Width);
-            bool outside=side.Closed && distance>=side.Corner;
-            if(row>=Top && !outside)
+            bool outside=!behindLip && side.Closed && distance>=side.Corner;
+            if(!behindLip && row>=Top && !outside)
                 return Low+Rise*Math.Clamp((Bottom-row)/(float)(Bottom-Top),0,1);
 
             // A closed lip has one continuous foot at the approach height
@@ -102,6 +106,7 @@ internal sealed partial class SpriteLandscape
     readonly Stair[] flights;
     readonly Use[] uses;
     internal ReadOnlySpan<Stair> Flights=>flights;
+    internal Stair? ReturnAt(int x,int y)=>stairReturns.TryGetValue(y*Width+x,out int j)?flights[j]:null;
     internal ReadOnlySpan<Use> Inventory=>uses;
     internal readonly int Width,Height,RegionCount;
     readonly bool seaBelowField;

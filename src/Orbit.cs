@@ -1271,48 +1271,61 @@ internal sealed partial class Survey
     // A projected row spans both sides of the rear plane. Split it
     // at the wall and at the hidden floor, leaving open air above that
     // floor. A diagonal connection here projects a fin past the corner.
-    void CornerSide(Vector3 a,Vector3 b,Vector3 c,Vector3 d,int row,Vector2 foot)
+    void CornerSide(Vector3 a,Vector3 b,Vector3 c,Vector3 d,int row,Vector3[] path)
     {
         bool west=a.Z>c.Z;
         if(!west){(a,c)=(c,a);(b,d)=(d,b);}
         Vector3 n=west?Vector3.UnitX:-Vector3.UnitX;
-        // At a closing turn the outer ground rises back to the shelf.
-        // It crosses the vertical back before reaching the top. Split
-        // that segment at the physical wall plane so the lower strip
-        // faces into the dip and the upper strip faces out of it.
-        if(c.Y<foot.X && d.Y>c.Y && c.Z>=foot.Y && d.Z>foot.Y)
+        float wall=path[^1].Y;
+        if(c.Y>=wall || d.Y<=c.Y)
         {
-            var end=d.Y<=foot.X?d:
-                Vector3.Lerp(c,d,(foot.X-c.Y)/(d.Y-c.Y)) with {Y=foot.X};
-            Quad(c with {Z=foot.Y},end with {Z=foot.Y},end,c,-n,unpainted:true,rockSide:true);
-            var start=new Vector3(a.X,foot.X,foot.X-row);
-            if(d.Y<=foot.X)
-                Quad(a,start,start with {Z=foot.X-row-1},b,n,unpainted:true,rockSide:true);
-            else
-            {
-                Quad(a,start,end,b,n,unpainted:true,rockSide:true);
-                Quad(end,d,b,b,n,unpainted:true,rockSide:true);
-            }
+            if(a!=c || b!=d)Quad(a,c,d,b,n,unpainted:true,rockSide:true);
             return;
         }
-        (Vector3 top,Vector3 bottom) Clip(int r,Vector3 high,Vector3 low)
+        // Above the physical cut the grass meets a plumb wall. Below
+        // it only differences between the two ground profiles need rock.
+        var start=new Vector3(a.X,wall,wall-row);
+        var end=d.Y<=wall?d:Terrain.RearStrip.AtY(c,d,wall);
+        if(d.Y<=wall)
+            Quad(a,start,start with {Z=wall-row-1},b,n,unpainted:true,rockSide:true);
+        else
         {
-            float z=Math.Min(high.Z,Math.Max(low.Z,foot.X-r));
-            float lower=Math.Min(z,Math.Max(low.Z,foot.Y));
-            return (new(high.X,r+z,z),new(high.X,r+lower,lower));
+            Quad(a,start,end,b,n,unpainted:true,rockSide:true);
+            Quad(end,d,b,b,n,unpainted:true,rockSide:true);
         }
-        var p=Clip(row,a,c);
-        var q=Clip(row+1,b,d);
-        // The two strips meet precisely at the foot, even if its
-        // projected row falls between consecutive integer samples.
-        if(row+1>foot.X-foot.Y && b.Y>=foot.X && d.Z<=foot.Y)
+        // Split at every vertex of the hidden path. Where the two
+        // profiles agree, no side triangle or shadow caster exists.
+        var low=c;
+        var high=c with {Z=Terrain.RearStrip.Height(path,c.Y)};
+        for(int k=1;k<path.Length;k++)
         {
-            var corner=new Vector3(a.X,foot.X,foot.Y);
-            q=(corner,corner);
-            Quad(corner,d,b,b,n,unpainted:true,rockSide:true);
+            var p=path[k];
+            if(p.Y<=low.Y)continue;
+            bool last=p.Y>=end.Y;
+            var next=last?end:Terrain.RearStrip.AtY(c,d,p.Y);
+            var other=last?next with {Z=Terrain.RearStrip.Height(path,next.Y)}:p;
+            if(Math.Abs(high.Z-low.Z)>.0001f || Math.Abs(other.Z-next.Z)>.0001f)
+                Quad(high,low,next,other,high.Z+other.Z>low.Z+next.Z?n:-n,unpainted:true,rockSide:true);
+            if(last)break;
+            low=next;
+            high=other;
         }
-        if(a!=p.top || b!=q.top)Quad(a,p.top,q.top,b,n,unpainted:true,rockSide:true);
-        if(c!=p.bottom || d!=q.bottom)Quad(p.bottom,c,d,q.bottom,n,unpainted:true,rockSide:true);
+    }
+
+    void HiddenApproach(Terrain.RearStrip strip)
+    {
+        var left=strip.West;
+        var right=strip.East;
+        for(int k=1;k<Math.Max(left.Length,right.Length);k++)
+        {
+            var a=left[Math.Min(k-1,left.Length-1)];
+            var b=right[Math.Min(k-1,right.Length-1)];
+            var c=right[Math.Min(k,right.Length-1)];
+            var d=left[Math.Min(k,left.Length-1)];
+            var cross=Vector3.Cross(c-a,d-b);
+            if(cross.Z>0)
+                Quad(a,b,c,d,Vector3.Normalize(cross),unpainted:true,paintHiddenGround:true);
+        }
     }
 
     void JoinGround(Scene scene,Terrain land,MapWindow area,bool plumbBanks,bool reviewChannel,bool continuousBasin,int portalEdge)
@@ -1508,7 +1521,13 @@ internal sealed partial class Survey
                 // Its underside and the new vertical wall exist in orbit.
                 bool rearRock=land.FarmBack(i) && !scene.Frame.NativeFarmCourses ||
                     land.Landscape!=null && land.StairShoulderBack(i);
-                Quad(b,c,g,f,Vector3.UnitZ,unpainted:hiddenVineTurn || rearRock,paintHiddenGround:rearRock);
+                if(rearRock && land.StairFloor(i,out var floor))
+                {
+                    HiddenApproach(floor);
+                    f=floor.West[^1];
+                    g=floor.East[^1];
+                }
+                else Quad(b,c,g,f,Vector3.UnitZ,unpainted:hiddenVineTurn || rearRock,paintHiddenGround:rearRock);
                 Quad(f,g,e,d,b.Z+c.Z>d.Z+e.Z?Vector3.UnitY:-Vector3.UnitY,
                     unpainted:hiddenVineTurn || rearRock,rockSide:rearRock);
                 // At the ends of a rear stair cut, the lower plane runs
@@ -1750,8 +1769,9 @@ internal sealed partial class Survey
         }
         a=Project(a);b=Project(b);c=Project(c);d=Project(d);
         uint ink=unpainted && !rockSide && !underDeck && !paintHiddenGround?OrbitArt.UnpaintedBuilding:0;
-        Triangle(a,b,c,normal,height,underDeck,spriteInk:ink,rockSide:rockSide);
-        Triangle(a,c,d,normal,height,underDeck,spriteInk:ink,rockSide:rockSide);
+        bool backFloor=paintHiddenGround && unpainted && !rockSide && !underDeck && scene.Terrain?.Landscape!=null;
+        Triangle(a,b,c,normal,height,underDeck,spriteInk:ink,rockSide:rockSide,backFloor:backFloor);
+        Triangle(a,c,d,normal,height,underDeck,spriteInk:ink,rockSide:rockSide,backFloor:backFloor);
     }
 
     // Keep each child inside its parent on BOTH axes. A weighted float
@@ -1843,7 +1863,7 @@ internal sealed partial class Survey
     }
 
     void Triangle(Vector3 a,Vector3 b,Vector3 c,Vector3 normal,float height,bool underDeck=false,float corner=-1,
-        uint spriteInk=0,MachinePaint? machine=null,Vector3 machineOrigin=default,Vector3 tones=default,bool wave=false,bool rockSide=false)
+        uint spriteInk=0,MachinePaint? machine=null,Vector3 machineOrigin=default,Vector3 tones=default,bool wave=false,bool rockSide=false,bool backFloor=false)
     {
         IndoorWall.Trim trim=default;
         bool roomTrim=owner>=0 && scene.Frame.World.RoomTrim.TryGetValue(owner,out trim);
@@ -2057,7 +2077,24 @@ internal sealed partial class Survey
                         sy=GlassRoomArt.CapRow(scene.Proxies[owner].Art,sx,sy);
                     var lightNormal=normal;
                     bool metal=false;
-                    if(rockLight && (uint)sx<w && (uint)sy<h)
+                    // The concealed part of the approach projects onto
+                    // the grass above it. Only the Back sprite owns the
+                    // dirt and surface detail on this side of the wall.
+                    uint backInk=0;
+                    if(backFloor && (uint)sx<w && (uint)sy<h && scene.Frame.TerrainSprites is { } map)
+                    {
+                        int mx=sx+scene.Frame.Area.X,my=sy+scene.Frame.Area.Y;
+                        if(map.BackFloor(mx/16,my/16) is { } floor)
+                        {
+                            int pixel=(my&15)*16+(mx&15);
+                            if(floor.Color(pixel)>>24==255)
+                            {
+                                backInk=floor.Color(pixel);
+                                lightNormal=floor.Relief(pixel,normal);
+                            }
+                        }
+                    }
+                    else if(rockLight && (uint)sx<w && (uint)sy<h)
                     {
                         int j=sy*w+sx;
                         if((reviewGround || coastGround && scene.Terrain?.CoastAt(sx,sy)!=null) &&
@@ -2194,8 +2231,8 @@ internal sealed partial class Survey
                         // Keep the original tint and shadows at the game angle.
                         // In orbit a cut surface samples its own sheet. Exposed
                         // joins use rock, never a tread below the wall.
-                        uint layerInk=0;
-                        if(!artAngle && terrainSample && !underDeck && !wave && !exposedStone &&
+                        uint layerInk=backInk;
+                        if(backInk==0 && !artAngle && terrainSample && !underDeck && !wave && !exposedStone &&
                             normal.Y+normal.Z>.001f && scene.Terrain is {Landscape:not null} layerLand &&
                             layerLand.SplitAt(sx,sy) && layerLand.LayerAt(sx,sy,out var layer))
                         {
