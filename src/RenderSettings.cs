@@ -17,7 +17,9 @@ internal sealed record RenderSettings
     // Session-only lighting preview. Never change clock, schedules or save data.
     internal const int Dawn=360,LastTime=26*60,TimeStep=10;
     internal int? PreviewMinutes {get;init;}
-    internal const double SweepSeconds=12;
+    internal const double SweepSeconds=12, TravelSeconds=1.15;
+    internal readonly record struct Travel(int From,double Start,double Duration);
+    internal Travel? Transition {get;init;}
     internal double? SweepStart {get;init;}
     internal bool Sweeping=>Geometry3D && SweepStart.HasValue;
 
@@ -26,28 +28,45 @@ internal sealed record RenderSettings
     internal int? TimeAt(double seconds)
     {
         if(!Geometry3D)return null;
+        if(Transition is { } motion && PreviewMinutes is int to)
+        {
+            double t=Math.Clamp((seconds-motion.Start)/motion.Duration,0,1);
+            t=t*t*(3-2*t);
+            return motion.From+(int)Math.Round((to-motion.From)*t);
+        }
         if(SweepStart is not double start)return PreviewMinutes;
         double phase=Math.Max(0,seconds-start)%(2*SweepSeconds)/SweepSeconds;
         // Sample the nearest in-game minute at presentation cadence.
         return Dawn+(int)Math.Round((1-Math.Abs(1-phase))*(LastTime-Dawn));
     }
     internal RenderSettings ToggleSweep(double seconds)=>!Geometry3D?this:
-        Sweeping?this with {SweepStart=null,PreviewMinutes=TimeAt(seconds)}:
-            this with {SweepStart=seconds,PreviewMinutes=null};
+        Sweeping?this with {Transition=null,SweepStart=null,PreviewMinutes=TimeAt(seconds)}:
+            this with {Transition=null,SweepStart=seconds,PreviewMinutes=null};
 
     static readonly int[] reviewStops={360,540,720,960,1170,1320};
-    internal RenderSettings ReviewStep(double seconds,bool earlier,bool fine)
+    static readonly int[] windowStops={360,540,720,960,1020,1080,1170,1320};
+    internal RenderSettings ReviewStep(double seconds,bool earlier,bool fine,int live=540,bool indoor=false)
     {
-        int now=TimeAt(seconds)??(int)Sky.Minutes(Sky.ReviewTime);
-        if(fine)return WithTime(now+(earlier?-TimeStep:TimeStep));
-        return WithTime(earlier?reviewStops.LastOrDefault(t=>t<now,reviewStops[^1]):
-            reviewStops.FirstOrDefault(t=>t>now,reviewStops[0]));
+        if(!Geometry3D)return this;
+        // A second tap advances the destination even if the previous animation
+        // is still in flight. Always start at the currently visible time.
+        int from=TimeAt(seconds)??live;
+        int now=PreviewMinutes??from;
+        var stops=indoor?windowStops:reviewStops;
+        int next=fine?now+(earlier?-TimeStep:TimeStep):
+            earlier?stops.LastOrDefault(t=>t<now,stops[^1]):stops.FirstOrDefault(t=>t>now,stops[0]);
+        var result=WithTime(next);
+        int to=result.PreviewMinutes!.Value;
+        // The clock stops at 2 AM. Wrapping overnight must never rewind
+        // through a full sunny day or briefly relight a dark room.
+        if(from==to || (earlier?to>now:to<now))return result;
+        return result with {Transition=new(from,seconds,fine?.22:TravelSeconds)};
     }
     internal RenderSettings WithTime(int? minutes)
     {
         if(!Geometry3D)return this;
         int? time=minutes is int m?(Math.Clamp(m,Dawn,LastTime)+TimeStep/2)/TimeStep*TimeStep:null;
-        return !Sweeping && PreviewMinutes==time?this:this with {PreviewMinutes=time,SweepStart=null};
+        return !Sweeping && Transition==null && PreviewMinutes==time?this:this with {PreviewMinutes=time,SweepStart=null,Transition=null};
     }
     // Stardew keeps hours 24 through 26 for the late-night dial and AM label.
     internal static int HudTime(int minutes)=>minutes/60*100+minutes%60;

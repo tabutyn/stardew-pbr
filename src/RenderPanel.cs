@@ -30,7 +30,7 @@ internal sealed class RenderPanel
             Hook(harmony,Save);
             helper.Events.Display.RenderedActiveMenu+=DrawTab;
             helper.Events.GameLoop.ReturnedToTitle+=(_,_)=>RenderSettings.Current=
-                RenderSettings.Current with {PreviewMinutes=null,SweepStart=null};
+                RenderSettings.Current with {PreviewMinutes=null,SweepStart=null,Transition=null};
         }
         catch(Exception ex){log.Log($"Could not register the 3D menu page. {ex}",LogLevel.Warn);}
     }

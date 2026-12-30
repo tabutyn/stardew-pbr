@@ -137,11 +137,11 @@ internal sealed unsafe partial class ShadowDevice : IDisposable
         }
         else{bind(ArrayBuffer,b.Vertex);bind(Elements,b.Index);}
     }
-    void Render(LightView view,int left,int top,int w,int h,ModelInstance[] objects,int omit=int.MinValue)
+    void Render(LightView view,int left,int top,int w,int h,ModelInstance[] objects,int omit=int.MinValue,bool clip=false)
     {
         viewport(left,top,w,h);
         var matrix=view.Matrix;
-        transform(projection,1,0,(float*)&matrix);
+        transform(clip?apertureMatrix:projection,1,0,(float*)&matrix);
         foreach(var item in objects)
         {
             if(item.Owner==omit || item.Model.Indices.Length==0 || !view.Intersects(item))continue;
@@ -158,7 +158,7 @@ internal sealed unsafe partial class ShadowDevice : IDisposable
             {
                 int count=Math.Min(Batch,offsets.Count-start);
                 for(int i=0;i<count;i++)chunk[i]=offsets[start+i];
-                translations(locations,count,(float*)chunk);
+                translations(clip?apertureOffsets:locations,count,(float*)chunk);
                 draw(4,mesh.Indices.Length,0x1405,null,count);
                 Draws++;
                 if(count>1)InstancedDraws++;

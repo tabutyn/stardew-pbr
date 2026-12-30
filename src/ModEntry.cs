@@ -61,7 +61,7 @@ public sealed class ModEntry : Mod
         catch(Exception error){Monitor.Log($"Review weather override unavailable. {error}",LogLevel.Warn);}
         try{LightingClock.Hook(inputHarmony,live);}
         catch(Exception error){Monitor.Log($"Lighting preview clock unavailable. {error}",LogLevel.Warn);}
-        const string probeHelp="pbr_probes [status|direct|bounce|combined|exact|single|twogrid|cascades]";
+        const string probeHelp="pbr_probes [status|direct|send|bounce|combined|exact|single|twogrid|cascades]";
         helper.ConsoleCommands.Add("pbr_probes",probeHelp,(_,args)=>
         {
             if(GpuComposite.Device is not { } gpu)
@@ -72,6 +72,7 @@ public sealed class ModEntry : Mod
             switch(args.FirstOrDefault()?.ToLowerInvariant())
             {
                 case "direct":gpu.Inspect=LightInspection.Direct;break;
+                case "send":gpu.Inspect=LightInspection.Send;break;
                 case "bounce":gpu.Inspect=LightInspection.Bounce;break;
                 case "combined":gpu.Inspect=LightInspection.Combined;break;
                 case "exact":gpu.Grids=ProbeMode.Exact;break;
@@ -455,7 +456,7 @@ internal sealed class PreviewMenu : IClickableMenu, IDisposable
         float now=(float)time.TotalGameTime.TotalSeconds;
         bool swimming=layer is (Layer.Lit or Layer.SurfaceNormals or Layer.Normals or Layer.Metalness or Layer.Roughness) &&
             scene.Water is {Fish.Length:>0} && now-seconds>=.08f;
-        bool relight=layer==Layer.Lit && Game1.currentLocation.IsOutdoors && sky.PreviewMinutes!=LocalSky.PreviewTime;
+        bool relight=layer==Layer.Lit && sky.PreviewMinutes!=LocalSky.PreviewTime;
         if(next==submitted && !swimming && !relight)return;
         if(relight)sky=LocalSky.Read(Game1.currentLocation);
         seconds=now;

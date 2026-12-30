@@ -54,6 +54,27 @@ internal static class SkyTests
         check(dial.ReviewStep(0,false,true).PreviewMinutes==550 && dial.ReviewStep(0,true,true).PreviewMinutes==530 &&
             dial.ToggleSweep(2).ReviewStep(2,false,true) is {Sweeping:false,PreviewMinutes:370},
             "fine review time changes by ten minutes and stops an active sweep");
+        var step=new RenderSettings().ReviewStep(1,false,false,795);
+        double middle=1+RenderSettings.TravelSeconds*.5;
+        var forward=step.ReviewStep(middle,false,false);
+        var earlierStep=step.ReviewStep(middle,true,false);
+        check(step.TimeAt(1)==795 && step.TimeAt(middle) is >=877 and <=878 && step.TimeAt(3)==960 &&
+            forward.TimeAt(middle)==step.TimeAt(middle) && forward.TimeAt(4)==1170 &&
+            earlierStep.TimeAt(middle)==step.TimeAt(middle) && earlierStep.TimeAt(4)==720,
+            "gameplay steps from the live clock and rapidly redirects without jumping to the previous destination");
+        var roomStep=step.ReviewStep(4,false,false,540,true);
+        check(roomStep.TimeAt(4)==960 && roomStep.TimeAt(5.2)==1020 &&
+            roomStep.ReviewStep(6,false,false,540,true).TimeAt(8)==1080 &&
+            roomStep.WithTime(null).TimeAt(4.5)==null && roomStep.WithTime(960).TimeAt(4.5)==960,
+            "window hours sweep through late afternoon and the Live button and slider interrupt immediately");
+        check(dial.WithTime(1320).ReviewStep(8,false,false).TimeAt(8)==360 &&
+            dial.WithTime(360).ReviewStep(8,true,false).TimeAt(8)==1320,
+            "wrapping the night stop never sweeps backwards through noon");
+        var lateSun=Day(960);
+        check(lateSun.Inside(false,false).WindowBeam.X>0 && lateSun.Inside(false,false).Beam==default &&
+            lateSun.Inside(true,true).WindowBeam==default && noon.Inside(true,false).WindowBeam==default &&
+            Day(1320).Inside(false,false).WindowBeam==default,
+            "only rear-facing daylight enters the pane channel and the closed aperture blocks it");
         var time=new RenderSettings().WithTime(725);
         check(time.TimeAt(0)==730 && time.WithTime(1).TimeAt(0)==360 &&
             time.WithTime(3000).TimeAt(0)==1560 && time.WithTime(null).TimeAt(0)==null &&

@@ -9,8 +9,18 @@ internal static class LocalSky
 
     public static Sky Read(GameLocation here)
     {
-        if(!here.IsOutdoors)return Sky.Interior;
         var preview=PreviewTime;
+        if(!here.IsOutdoors)
+        {
+            bool study=ReviewYard.Study(here,out bool closed);
+            Sky light=ReviewWeather.Active(here)?Sky.Outdoor(Sky.Minutes(Sky.ReviewTime),1140,1200,0,0,preview)
+                :Outside(Game1.getFarm(),preview);
+            return light.Inside(study,closed);
+        }
+        return Outside(here,preview);
+    }
+    static Sky Outside(GameLocation here,int? preview)
+    {
         if(ReviewWeather.Active(here))return preview.HasValue?
             Sky.Outdoor(Sky.Minutes(Sky.ReviewTime),Sky.Minutes(1900),Sky.Minutes(2000),0,0,preview):Sky.Review;
         float cloud=here.IsLightningHere()?1:here.IsRainingHere()||here.IsGreenRainingHere()?.9f:
