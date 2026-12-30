@@ -19,6 +19,25 @@ internal static class ProbeChecks
         }
         check(last+RadianceCascades.FaceSamples<RadianceCascades.Block && last*4>64,
             "the full angular hierarchy fits one patch halo and propagates beyond four tiles");
+        // A projected receiver can sit almost three tiles above its
+        // floor. Test every clipped chart edge and both exterior guards.
+        bool fits=true,shared=true;
+        foreach(int height in new[]{0,RoomTransport.Height})
+        for(int cells=1;cells<=512;cells++)
+        {
+            int pitch=RoomTransport.Pitch,count=RoomTransport.Count(cells);
+            int max=height==0?RoomTransport.Width:RoomTransport.Rows;
+            int span=Math.Min(count+4,max);
+            for(int c=0;c<cells;c+=RadianceCascades.Block)
+            {
+                int left=RoomTransport.Origin(c,cells,span),right=left+span*pitch;
+                fits&=left%pitch==0 && left<=Math.Max(c*4-RoomTransport.Halo,0) &&
+                    right>=Math.Min((c+RadianceCascades.Block)*4+RoomTransport.Halo+height,count*pitch);
+                if(count+4<=max)shared&=left==-2*pitch && right==(count+2)*pitch;
+            }
+        }
+        check(fits,"clipped ceiling covers all filter taps and raised contacts through odd and partial patches");
+        check(shared,"compact rooms reuse one aligned ceiling with two empty texels at either end");
         var to=new Vector3(.15f,.3f,.9f);
         var a=Emitter.Smooth(Vector3.One,to,.05);
         check(Vector3.Distance(Emitter.Smooth(a,to,.05),Emitter.Smooth(Vector3.One,to,.1))<.00001f &&
@@ -250,6 +269,17 @@ internal static class ProbeChecks
         check(farR>1 && farG< -1 && Tint(redRoom,158,117)>farR &&
               Math.Abs(Tint(redRoom,159,127)-Tint(redRoom,159,128))<4,
             $"ceiling returns diffuse floor pigment beyond the pool across a patch seam ({farR}, {farG})");
+        int connections=gpu.RoutePasses,solves=gpu.CeilingSolves;
+        packet.Source=new(148,126,24);
+        Settle();
+        var lampRoom=read(target);
+        packet.Source=new(-500,0,0);
+        Settle();
+        check(connections>0 && gpu.RoutePasses==connections && !lampRoom.SequenceEqual(greenRoom) &&
+            greenRoom.SequenceEqual(read(target)),
+            "a moving cursor changes indoor bounce and clears exactly without retracing static ceiling paths");
+        check(gpu.CeilingSolves==solves+2,
+            "each cursor change shares one fresh indoor lighting solution across all six floor patches");
         packet.Settings=packet.Settings with {StudyCeiling=false};
         Settle();
         check(Tint(read(target),159,140)==0,"disabling the room return clears indirect color on the flat far floor");
@@ -262,7 +292,11 @@ internal static class ProbeChecks
         int leaked=Tint(screened,159,140);
         check(leaked==0 && Tint(screened,159,109)>0,
             $"a full-height partition blocks the ceiling return but keeps the lit side ({leaked})");
+        int closedPaths=gpu.RoutePasses;
         packet.Landscape=outside;
+        Settle();
+        check(closedPaths>connections && gpu.RoutePasses>closedPaths && redRoom.SequenceEqual(read(target)),
+            "removing an interior partition restores the original return and rebuilds its paths");
         if(benchmark)
         {
             // Warm measurements include the GPU work, without a readback

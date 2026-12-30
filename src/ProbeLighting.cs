@@ -83,6 +83,8 @@ internal sealed unsafe partial class ShadowDevice
     void StartChart(Scene scene)
     {
         chartScene=new(scene);
+        ceilingKey=null;
+        routesReady=false;
         lastSources.Clear();dirtyProbes.Clear();dirtyDirect.Clear();
         int w=(scene.W+3)/4,h=(scene.H+3)/4;
         void Clear(Image image,int width,int height)

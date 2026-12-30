@@ -200,6 +200,7 @@ vec3 reliefBounce(vec2 cell) {
 }
 void main() {
     vec2 pixel=floor(gl_FragCoord.xy);
+    if(rangeInfo.z==5.){ MULT=traceRoomRoutes(pixel);return; }
     if(rangeInfo.z==2.){ MULT=toCeiling(pixel);return; }
     if(rangeInfo.z>2.){ MULT=spreadCeiling(pixel);return; }
     if(rangeInfo.z>0.) {
@@ -248,16 +249,19 @@ internal sealed unsafe partial class ShadowDevice
     readonly Image intervalsA=new(),intervalsB=new(),resolved=new();
     readonly Image directionsA=new(),directionsB=new(),resolvedDirection=new();
     readonly LayerCache frontChart=new(),overhead=new();
-    readonly Image ceilingMap=new(),ceilingScratch=new();
-    bool roomReturn,overheadValid;
-    int roomParam,fillParam;
+    readonly Image ceilingMap=new(),ceilingScratch=new(),roomRoutes=new();
+    bool roomReturn,overheadValid,routesReady;
+    internal int RoutePasses {get;private set;}
+    int roomParam,fillParam,ceilingGrid,ceilingOrigin;
+    (int X,int Y,Vector3 Fill)? ceilingKey;
+    internal int CeilingSolves {get;private set;}
     readonly HashSet<(int X,int Y)> dirtyDirect=new();
     uint intervalProgram;
     int layerParams,patchParams,rangeParams,gridParams;
     internal int RadiancePasses {get;private set;}
     internal long CascadeBytes=>16L*(intervalsA.W*intervalsA.H+intervalsB.W*intervalsB.H+resolved.W*resolved.H)
         +4L*frontChart.Depth.W*frontChart.Depth.H+4L*overhead.Depth.W*overhead.Depth.H
-        +16L*ceilingMap.W*ceilingMap.H;
+        +16L*ceilingMap.W*ceilingMap.H+8L*roomRoutes.W*roomRoutes.H;
     const float HalfDepth=2048f;
     bool frontValid;
     void InitializeIntervals(string output)
@@ -272,9 +276,11 @@ internal sealed unsafe partial class ShadowDevice
         number(Location(intervalProgram,"parentDirection"),15);
         number(Location(intervalProgram,"roomDepth"),6);
         number(Location(intervalProgram,"ceilingMap"),2);
+        number(Location(intervalProgram,"roomRoutes"),4);
         roomParam=Location(intervalProgram,"enclosed");
         fillParam=Location(intervalProgram,"roomFill");
-        four(Location(intervalProgram,"roomGrid"),RoomTransport.Pitch,RoomTransport.Height,RoomTransport.Width,RoomTransport.Rows);
+        ceilingGrid=Location(intervalProgram,"roomGrid");
+        ceilingOrigin=Location(intervalProgram,"roomOrigin");
         layerParams=Location(intervalProgram,"layerInfo");
         patchParams=Location(intervalProgram,"patchInfo");
         rangeParams=Location(intervalProgram,"rangeInfo");
@@ -311,8 +317,11 @@ internal sealed unsafe partial class ShadowDevice
         // These bindings must be complete on GL 3.2 even outdoors.
         Unit(6);
         if(data.World?.Frame.Indoors!=true){bindTexture(Texture,field.Id);return;}
-        Allocate(ceilingMap,RoomTransport.Width,RoomTransport.Rows,false);
-        Allocate(ceilingScratch,RoomTransport.Width,RoomTransport.Rows,false);
+        if(roomReturn)Allocate(roomRoutes,geometry.W,geometry.H,false);
+        int nx=Math.Min(RoomTransport.Count(geometry.W)+4,RoomTransport.Width);
+        int ny=Math.Min(RoomTransport.Count(geometry.H)+4,RoomTransport.Rows);
+        Allocate(ceilingMap,nx,ny,false);
+        Allocate(ceilingScratch,nx,ny,false);
         if(!overheadValid || overhead.Depth.W!=w || overhead.Depth.H!=h || !overhead.Uses(data.Scale,data.Landscape))
         {
             use(depthProgram);
@@ -321,6 +330,8 @@ internal sealed unsafe partial class ShadowDevice
             ((delegate* unmanaged<uint,void>)gl.Get("DrawBuffer"))(0);
             DepthTarget(overhead,data.Scale,data.Landscape,w,h);
             overheadValid=true;
+            ceilingKey=null;
+            routesReady=false;
             var view=new LightView(new(2f/w,0,.25f/w,-1),new(0,2f/h,-.25f/h,-1),
                 new(0,0,-1f/HalfDepth,0),Vector4.UnitW);
             Render(view,0,0,w,h,data.Landscape);
@@ -340,6 +351,7 @@ internal sealed unsafe partial class ShadowDevice
         for(int i=x/PatchSize-halo;i<=x/PatchSize+halo;i++)
         {
             if(!dirtyDirect.Remove((i,j)))continue;
+            ceilingKey=null;
             int u=i*PatchSize,v=j*PatchSize;
             DrawProbe(u,v,Math.Min(PatchSize,geometry.W-u),Math.Min(PatchSize,geometry.H-v),0,spread,outgoing,scattered);
         }
@@ -351,22 +363,46 @@ internal sealed unsafe partial class ShadowDevice
         number(roomParam,roomReturn?2:data.World?.Frame.Indoors==true?1:0);
         if(roomReturn)
         {
-            var fill=data.Ambient*.30f;
-            triple(fillParam,fill.X,fill.Y,fill.Z);
-            Unit(10);bindTexture(Texture,albedo.Id);
-            Unit(2);bindTexture(Texture,field.Id);
-            triple(rangeParams,0,0,2);
-            DrawProbe(0,0,ceilingMap.W,ceilingMap.H,-1,ceilingMap);
-            bindTexture(Texture,ceilingMap.Id);
-            for(int i=0;i<RoomTransport.Steps;i++)
+            four(ceilingGrid,RoomTransport.Pitch,RoomTransport.Height,ceilingMap.W,ceilingMap.H);
+            // The moving lamp depth texture is only needed for the final
+            // composite. Reuse its sampler for indoor static paths.
+            Unit(4);
+            if(!routesReady)
             {
-                triple(rangeParams,0,0,3);
-                DrawProbe(0,0,ceilingMap.W,ceilingMap.H,-1,ceilingScratch);
-                bindTexture(Texture,ceilingScratch.Id);
-                triple(rangeParams,0,0,4);
+                bindTexture(Texture,field.Id);
+                triple(rangeParams,0,0,5);
+                DrawProbe(0,0,geometry.W,geometry.H,-1,roomRoutes);
+                routesReady=true;
+                RoutePasses++;
+            }
+            bindTexture(Texture,roomRoutes.Id);
+            // The same lit ceiling can serve adjacent floor patches.
+            // Any new outgoing light, layout or room ambient invalidates it.
+            int u=RoomTransport.Origin(x,geometry.W,ceilingMap.W);
+            int v=RoomTransport.Origin(y,geometry.H,ceilingMap.H);
+            var fill=data.Ambient*.30f;
+            if(ceilingKey!=(u,v,fill))
+            {
+                triple(ceilingOrigin,u,v,0);
+                triple(fillParam,fill.X,fill.Y,fill.Z);
+                Unit(10);bindTexture(Texture,albedo.Id);
+                Unit(2);bindTexture(Texture,field.Id);
+                triple(rangeParams,0,0,2);
                 DrawProbe(0,0,ceilingMap.W,ceilingMap.H,-1,ceilingMap);
                 bindTexture(Texture,ceilingMap.Id);
+                for(int i=0;i<RoomTransport.Steps;i++)
+                {
+                    triple(rangeParams,0,0,3);
+                    DrawProbe(0,0,ceilingMap.W,ceilingMap.H,-1,ceilingScratch);
+                    bindTexture(Texture,ceilingScratch.Id);
+                    triple(rangeParams,0,0,4);
+                    DrawProbe(0,0,ceilingMap.W,ceilingMap.H,-1,ceilingMap);
+                    bindTexture(Texture,ceilingMap.Id);
+                }
+                ceilingKey=(u,v,fill);
+                CeilingSolves++;
             }
+            else { Unit(2);bindTexture(Texture,ceilingMap.Id); }
         }
         Image input=intervalsA,output=intervalsB;
         Image inDir=directionsA,outDir=directionsB;
@@ -386,7 +422,11 @@ internal sealed unsafe partial class ShadowDevice
         Unit(15);bindTexture(Texture,inDir.Id);
         triple(rangeParams,0,0,1);
         DrawProbe(x,y,w,h,-1,resolved,resolvedDirection);
-        if(roomReturn){Unit(2);bindTexture(Texture,sunPose.Depth.Id);}
+        if(roomReturn)
+        {
+            Unit(2);bindTexture(Texture,sunPose.Depth.Id);
+            Unit(4);bindTexture(Texture,lampPose.Depth.Id);
+        }
         Unit(10);bindTexture(Texture,albedo.Id);
         Unit(14);bindTexture(Texture,resolvedDirection.Id);
         Unit(15);bindTexture(Texture,finishes.Id);

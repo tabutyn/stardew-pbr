@@ -13,12 +13,19 @@ internal static class RoomTransport
     internal const int Rows=Width+Height/Pitch;
     internal const int Margin=Halo+Pitch+Height;
 
+    // Clip padded room edges while keeping two uncovered texels for
+    // the separable filter. All origins stay on the same patch lattice.
+    internal static int Count(int cells)=>(cells*4+Pitch-1)/Pitch;
+    internal static int Origin(int cell,int extent,int size)=>
+        Math.Clamp(cell*4-Halo,-2*Pitch,(Count(extent)+2-size)*Pitch);
+
     internal const string Shader=@"
-uniform sampler2D roomDepth, ceilingMap;
+uniform sampler2D roomDepth, ceilingMap, roomRoutes;
 uniform vec3 roomFill;
 uniform int enclosed;
 uniform vec4 roomGrid; // pitch, ceiling elevation, width and rows
-vec2 ceilingOrigin(){return patchInfo.xy*4.-vec2((roomGrid.z*roomGrid.x-4.*patchInfo.w)*.5);}
+uniform vec3 roomOrigin;
+vec2 ceilingOrigin(){return roomOrigin.xy;}
 vec3 contactAt(vec2 cell,float z){
     return vec3(cell*4.+2.5+vec2(0.,z),z);
 }
@@ -44,6 +51,38 @@ float connected(vec2 q,vec2 stepDir) {
         if(roomTop(q+stepDir*(float(i)/8.),z)>z+1.)return 0.;
     return 1.;
 }
+// Every patch uses the same global ceiling lattice. Cache only the
+// occlusion tests on the fixed triangles. Incoming color, outgoing
+// lobes and moving lights are still evaluated for each lighting update.
+// The two nine-bit masks are represented exactly even in RGBA16F.
+vec4 traceRoomRoutes(vec2 cell) {
+    vec4 hit=plane(cell);
+    vec2 bits=vec2(0.);
+    if(hit.w>=-1. && hit.w<roomGrid.y) {
+        vec3 p=contactAt(cell,hit.w);
+        vec2 base=floor(p.xy/roomGrid.x)+.5;
+        vec3 start=p+vec3(hit.xy*1.5,0.);
+        float bit=1.;
+        for(int j=-1;j<=1;j++)
+        for(int i=-1;i<=1;i++) {
+            vec2 q=(base+vec2(float(i),float(j)))*roomGrid.x;
+            bool receive=openCeiling(start,q);
+            if(receive)bits.y+=bit;
+            if(hit.z>=.45 && hit.w<=16. && all(lessThan(abs(q-p.xy),vec2(roomGrid.x)))) {
+                bool send=all(equal(hit.xy,vec2(0.)))?receive:openCeiling(p,q);
+                if(send)bits.x+=bit;
+            }
+            bit*=2.;
+        }
+    }
+    // The ceiling centers coincide with one in sixteen surface cells.
+    vec2 q=cell*4.,stepDir=vec2(roomGrid.x,0.);
+    float links=0.;
+    if(all(equal(mod(q,roomGrid.x),vec2(.5*roomGrid.x))))
+        links=connected(q,stepDir)+2.*connected(q,stepDir.yx);
+    return vec4(bits,links,0.);
+}
+float linkAt(vec4 sampleAt,float bit){return mod(floor(sampleAt.a/bit),2.);}
 // A small tent filter gives each emitting texel a continuous footprint.
 // The parent sampler is unlit albedo here. Avoid recycling either the
 // ambient fill or a previous solution through the next lighting pass.
@@ -61,21 +100,22 @@ vec4 toCeiling(vec2 pixel) {
         vec2 blend=1.-abs(q-p.xy)/roomGrid.x;
         if(min(blend.x,blend.y)<=0.)continue;
         vec2 uv=(c+.5)/layoutInfo.xy;
+        vec2 tap=floor(q/roomGrid.x)-floor(p.xy/roomGrid.x);
+        float bit=exp2(4.+tap.x+3.*tap.y);
+        if(mod(floor(SAMPLE(roomRoutes,uv).x/bit),2.)<.5)continue;
         vec4 lobe=SAMPLE(reflection,uv);
         vec3 color=mix(SAMPLE(parent,uv).rgb,vec3(1.),.04*(1.-lobe.w));
         vec3 lit=max(vec3(0.),SAMPLE(exitance,uv).rgb-color*roomFill);
-        if(max(lit.r,max(lit.g,lit.b))<.0005 || !openCeiling(p,q))continue;
+        if(max(lit.r,max(lit.g,lit.b))<.0005)continue;
         vec3 v=normalize(vec3(q-p.xy,(roomGrid.y-p.z)*layoutInfo.z));
         float share=blend.x*blend.y*max(0.,dot(hit.xyz,v))*(16./(roomGrid.x*roomGrid.x));
         total+=lit*(share*scatterLobe(lobe,v));
     }
     // Store east and south links once. The reverse paths read the same
     // edge, so the diffusion never crosses a closed room in either direction.
-    vec2 stepDir=vec2(roomGrid.x,0.);
-    float links=connected(q,stepDir)+2.*connected(q,stepDir.yx);
+    float links=SAMPLE(roomRoutes,(q*.25+.5)/layoutInfo.xy).z;
     return vec4(.8*total,links);
 }
-float linkAt(vec4 sampleAt,float bit){return mod(floor(sampleAt.a/bit),2.);}
 vec4 spreadCeiling(vec2 pixel) {
     vec2 uv=(pixel+.5)/roomGrid.zw;
     bool horizontal=rangeInfo.z==3.;
@@ -96,10 +136,14 @@ vec3 fromCeiling(vec2 cell,inout vec4 moment) {
     vec4 hit=plane(cell);
     if(hit.w< -1. || hit.w>=roomGrid.y)return vec3(0.);
     vec3 p=contactAt(cell,hit.w);
-    vec2 origin=ceilingOrigin(),base=floor((p.xy-origin)/roomGrid.x);
+    vec2 origin=ceilingOrigin(),base=floor(p.xy/roomGrid.x)-origin/roomGrid.x;
+    float routes=SAMPLE(roomRoutes,(cell+.5)/layoutInfo.xy).y;
     vec3 total=vec3(0.);
     for(int j=-1;j<=1;j++)
     for(int i=-1;i<=1;i++) {
+        float visible=mod(routes,2.);
+        routes=floor(routes*.5);
+        if(visible<.5)continue;
         vec2 sampleAt=base+vec2(float(i),float(j))+.5;
         vec2 q=origin+sampleAt*roomGrid.x;
         vec3 v=vec3(q-p.xy,(roomGrid.y-p.z)*layoutInfo.z);
@@ -112,8 +156,7 @@ vec3 fromCeiling(vec2 cell,inout vec4 moment) {
         float weight=b.x*b.y*clamp(.5+.5*hit.z,0.,1.);
         if(weight<=0.)continue;
         vec3 rgb=weight*SAMPLE(ceilingMap,sampleAt/roomGrid.zw).rgb;
-        vec3 start=p+vec3(hit.xy*1.5,0.);
-        if(dot(rgb,rgb)<1e-13 || !openCeiling(start,q))continue;
+        if(dot(rgb,rgb)<1e-13)continue;
         total+=rgb;
         moment+=vec4(normalize(v),1.)*powerOf(rgb);
     }
