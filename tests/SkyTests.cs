@@ -92,7 +92,13 @@ internal static class SkyTests
         check(samples.Length==4 && samples.All(e=>e.Point.Z==CeilingPanel.Height && !e.NightOnly && !e.ReplacedLive) &&
               samples.Select(e=>e.Point.X).Distinct().Count()==2 && samples.Select(e=>e.Point.Y).Distinct().Count()==2 &&
               samples.Sum(e=>e.Color.X) is >.15f and <.19f,
-            "the square ceiling source has fixed power and four separate shadow samples");
+            "the daytime ceiling source has four separate shadow samples");
+        var panel=samples[0];
+        check(samples.All(s=>s.Ceiling) && panel.Gain(noon.Inside(false,false))==1 &&
+              panel.Gain(Day(1170).Inside(false,false))==1.75f &&
+              panel.Gain(midnight.Inside(false,false))==2.5f &&
+              (panel with {Ceiling=false}).Gain(midnight.Inside(false,false))==1,
+            "only the square panel ramps up through dusk, keeping room ambient at zero");
         var lateSun=Day(960);
         var dimStudy=Day(1320).Inside(true,false);
         check(dimStudy.Ambient==default &&

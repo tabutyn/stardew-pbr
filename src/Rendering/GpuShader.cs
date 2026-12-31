@@ -76,6 +76,7 @@ uniform vec3 bias, eye, ambient, beam, sunDir, dims, patchOffset, skyRadiance;
 uniform vec3 filters;
 uniform vec3 areaFilm;
 uniform vec4 center; // cursor position and linear light gain
+uniform vec3 orb; // physical radius, luminous core radius, image stretch or zero
 uniform vec4 rect, params, localGrid, sunSize;
 uniform vec3 lights[16];
 "+Lookup+Gather+WindowLight.Shader+@"
@@ -577,6 +578,28 @@ void main() {
         }
         factor*=air.a;
         shine=shine*air.a+255.*air.rgb;
+    }
+    // Trace toward the eye from the nearest visible receiver. Both
+    // cameras use physical units here. The lamp can pass behind a chair
+    // or skim a wall without painting its silhouette onto the foreground.
+    if(orb.z>0. && inspectLight==0 && count>0) {
+        float along=dot(delta,eye);
+        vec3 perpendicular=delta-eye*along;
+        float r2=dot(perpendicular,perpendicular);
+        float chord2=orb.x*orb.x-r2;
+        if(chord2>0.) {
+            float halfChord=sqrt(chord2);
+            float visible=clamp(along+halfChord,0.,2.*halfChord);
+            // Compensate for the camera stretching native artwork in Y.
+            // Keep the physical chord for occlusion and a round image.
+            float v2=perpendicular.z*perpendicular.z/max(.0001,1.-eye.z*eye.z);
+            float radius=sqrt(r2+(orb.z*orb.z-1.)*v2);
+            float opacity=smoothstep(0.,1.65,visible)*(1.-smoothstep(orb.x-.4,orb.x,radius));
+            float core=1.-smoothstep(orb.y*.65,orb.x,radius);
+            vec3 body=mix(vec3(242.,100.,19.),vec3(255.,242.,172.),core);
+            factor*=1.-opacity;
+            shine=mix(shine,body,opacity);
+        }
     }
     if(preview!=0) {
         MULT=vec4((factor+shine)/255.0,1.0);ADD=vec4(0.0);return;

@@ -287,6 +287,13 @@ internal static unsafe class CompositeChecks
                 check(live.Deferred && packet.Fixtures.Count==1 && live.Fixed==LightMaps.Empty &&
                     pixels[80*w+150]==0 && Read(dest.PatchEmit)[0]>>24==255,
                     "live receivers, fixtures and the fractional actor patch bypass CPU depth");
+                // The emitter at (138,80,25) projects to row 55. Its
+                // diameter comes from the same radius as lamp collisions.
+                var orb=Read(dest.Emit);
+                int OrbRed(int x,int y)=>(int)(orb[y*w+x]&255);
+                check(OrbRed(137,55)>220 && OrbRed(135,55)>95 && OrbRed(134,55)<100 &&
+                      Math.Abs(OrbRed(138,52)-OrbRed(135,55))<=2 && OrbRed(138,51)<100,
+                    $"the live orb follows the suspended lamp and projected radius ({OrbRed(137,55)}, {OrbRed(135,55)}, {OrbRed(134,55)}, {OrbRed(138,52)}, {OrbRed(138,51)})");
                 long uploaded=actual.TransferBytes;
                 live.RequestedLantern+=Vector3.UnitX;
                 check(live.Next(scene,live.View with {LampX=129},.01f,false,poses,live.RequestedLantern)==LightUpdate.None,
@@ -667,7 +674,10 @@ internal static unsafe class CompositeChecks
                 for(int i=0;i<w*h;i++)ground.Data[i]=ground.Data[i] with {Tint=sand};
                 actual.Composite(ground,new(dest.Color));
                 var pathLight=Read(dest.Color);
-                check((pathLight[mid]&255)<255 && ((pathLight[mid]>>8)&255)>((pathLight[0]>>8)&255)+4,
+                // The top-down camera sees the luminous body at mid. Read
+                // the actual sand immediately beyond its collision radius.
+                int sandPixel=mid+(int)MathF.Ceiling(LanternMotion.Radius)+1;
+                check((pathLight[sandPixel]&255)<255 && ((pathLight[sandPixel]>>8)&255)>((pathLight[0]>>8)&255)+4,
                     "a daylight lantern warms a bright path without clipping red");
                 ground.Preview=false;
                 ground.Edit(true);
@@ -686,6 +696,14 @@ internal static unsafe class CompositeChecks
                     return true;
                 }
                 check(Enumerable.Range(0,w*h).All(Matches),"daylight matches across live blend and RGB preview");
+                var behind=ground.Data[mid];
+                ground.Edit(false);
+                ground.Store(mid,behind with {Position=new(160.5f,90.5f,48,1)});
+                actual.Composite(ground,dest);
+                check((pathLight[mid]&255)==255 && (Read(dest.Emit)[mid]&255)<100,
+                    "the nearest receiver hides the cursor sphere when the lamp is behind it");
+                ground.Edit(false);
+                ground.Store(mid,behind);
                 var open=Daylight(540,none)[mid];
                 ground.Edit(false);
                 var adjacent=ground.Data[mid+2];

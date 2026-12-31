@@ -282,7 +282,9 @@ Both Intel Iris Xe and NVIDIA NV177 passed the hardware checks on Debian with th
 
 ## Room lighting and exposure
 
-The capture uses the native floor groups in decorated interiors. Other interiors use connected floor regions after trimming a tile around their boundaries to separate narrow passages. Centers stay in map space when the view moves. Each square is 24 art pixels wide at Z 42. Four equal-weight samples share the fixture shadow and radiance paths for gameplay and orbit. Their power stays fixed throughout the day. The visible ceiling is cut away. The light does not add a roof to the scene.
+The capture uses the native floor groups in decorated interiors. Other interiors use connected floor regions after trimming a tile around their boundaries to separate narrow passages. Centers stay in map space when the view moves. Each square is 24 art pixels wide at Z 42. Four equal-weight samples share the fixture shadow and radiance paths for gameplay and orbit. The four samples brighten together through the local dusk transition, reaching 2.5 times their daytime output after dark. They retain the same shadow origins. The visible ceiling is cut away. The light does not add a roof to the scene.
+
+The lit GPU view draws the moving lamp at its actual world position. A ray from the visible surface toward the camera clips the orb against foreground geometry. The radius comes from lamp collision and the core from the emitting source. The projection compensates for the vertical stretch of the game art as the camera rotates. The surface selection ring remains on the picked object.
 
 Direct sun tests the individual pane texels and scene depth. The room solver caches two other paths through the measured area and center of each window. The floor sees sky above the window and the ceiling sees sunlit ground below. The outside map is unavailable indoors, so the latter uses a neutral 25% reflector under the current sun and sky. Outdoor trees and ground colors are not reconstructed in that estimate. Both paths test indoor geometry. The projected room grid spreads light across connected surfaces. A full partition blocks the return.
 

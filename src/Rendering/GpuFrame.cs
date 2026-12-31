@@ -44,6 +44,8 @@ internal readonly record struct Emitter(Vector3 Point,Vector3 Color,float Reach,
     internal MineSource Profile {get;init;}=MineSource.Automatic;
     internal byte Part {get;init;}=0;
     internal bool Hearth {get;init;}=false;
+    internal bool Ceiling {get;init;}=false;
+    internal float Gain(Sky sky)=>Ceiling?CeilingPanel.Gain(sky):NightOnly?sky.Night:1;
     internal bool Reaches(View v,Reconstruction scale,int margin=0)
     {
         var xy=ArtCamera.Project(Point);
@@ -165,6 +167,7 @@ internal sealed class GpuFrame
     internal Reconstruction Scale;
     internal bool Preview,InspectOcclusion,Shadows=true;
     internal float CursorGain=1;
+    internal float OrbStretch=1;
     internal bool StudyLight=>Settings.Lab.Enabled && Settings.Geometry3D && Sky.WindowStudy && World!=null;
     internal bool CursorLight=>CursorGain>0 && !StudyLight;
     internal PixelPatch? Patch;
@@ -203,6 +206,7 @@ internal sealed class GpuFrame
         // Keep the camera focus independent of whether the cursor emits light.
         CursorGain=sky.WindowStudy && !Settings.StudyLamp?0:cursorGain;
         Width=width;Height=height;Source=source;Sky=sky;Ambient=ambient;Eye=eye;
+        OrbStretch=scene.Frame.Reconstruction.ScreenStretch;
         Scale=scene.Frame.Reconstruction;Preview=preview;Shadows=shadows;InspectOcclusion=false;
         Patch=patch is {Width:>0}?patch:null;
         Rows=height+(Patch?.Height??0)/4;

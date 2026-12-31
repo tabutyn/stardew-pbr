@@ -757,7 +757,8 @@ internal static class ProbeChecks
         // room emitters used by both the orbit and walking camera.
         kitchen.Frame.World.CeilingCenters=new[]{new Vector2(160,140)};
         packet.Sky=Sky.Interior;
-        packet.Fixtures.AddRange(kitchen.FixedLights);
+        var ceilingRig=new OrbitLight(kitchen,packet.Sky,packet.Source);
+        ceilingRig.Emitters(packet,1);
         gpu.Inspect=LightInspection.Combined;
         Settle();
         var panelNight=read(target);
@@ -766,9 +767,17 @@ internal static class ProbeChecks
             Channel(panelNight[140*w+80],0)<centerLight,
             $"a centered ceiling square lights its room, falls off and stops at the partition ({centerLight})");
         packet.Fixtures.Clear();
+        packet.Sky=Sky.At(1320,1140,1200,0,0).Inside(false,false);
+        ceilingRig.Emitters(packet,1);
+        Settle();
+        var lateRoom=read(target);
+        check(Channel(lateRoom[belowPane],0)>centerLight*1.6f && Channel(lateRoom[98*w+160],0)==0,
+            $"dusk brightens the same panel without washing light through the wall ({centerLight} to {Channel(lateRoom[belowPane],0)})");
+        packet.Fixtures.Clear();
         Settle();
         check(Channel(read(target)[belowPane],0)==0,
             "an unlit interior returns to zero after the ceiling light goes out");
+        packet.CapturedCount=packet.ReplaceableCount=0;
         packet.Landscape=outside;
         packet.Sky=sky;packet.World=red;packet.Windows=WindowLight.Empty;
         gpu.Inspect=LightInspection.Combined;

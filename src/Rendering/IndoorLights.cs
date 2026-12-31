@@ -7,13 +7,16 @@ namespace StardewPBR;
 internal static class CeilingPanel
 {
     internal const float Height=42, Width=24;
+    // Use the sky's continuous dusk transition. All four taps change
+    // together, so darkening a room never moves its shadows.
+    internal static float Gain(Sky sky)=>1+1.5f*sky.PaneDarkness;
     internal static IEnumerable<Emitter> Samples(Vector2 center)
     {
         float offset=Width/MathF.Sqrt(12);
         var color=new Vector3(.16f,.134f,.103f)/4;
         for(int y=-1;y<=1;y+=2)
         for(int x=-1;x<=1;x+=2)
-            yield return new(new(center.X+x*offset,center.Y+y*offset,Height),color,144);
+            yield return new(new(center.X+x*offset,center.Y+y*offset,Height),color,144) {Ceiling=true};
     }
 
     // Work on the full native map, never the camera crop. Named floor

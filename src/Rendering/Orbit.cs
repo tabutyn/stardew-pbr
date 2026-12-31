@@ -290,6 +290,7 @@ internal sealed partial class Survey : WorldPrimitives
             DrawGlazing();
             var target=Deferred=scratch==null?new GpuFrame():scratch.Receivers??=new GpuFrame();
             light.Begin(target,rw,rh,eye,actors);
+            target.OrbStretch=vertical/scale;
             target.InspectOcclusion=channel==DisplayMode.Occlusion;
             Parallel.For(0,rh,lightWorkers,y=>
             {
