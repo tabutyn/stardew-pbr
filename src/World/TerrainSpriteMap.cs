@@ -72,12 +72,14 @@ internal sealed partial class TerrainSpriteMap
     readonly IReadOnlyDictionary<SpriteKey,TerrainRole>? assignments;
     static SpriteTile Resolve(SpriteKey key,IReadOnlyDictionary<SpriteKey,TerrainRole>? choices)=>
         choices!=null && choices.TryGetValue(key,out var role)?SpriteTile.Get(key,role):SpriteTile.Get(key);
-    internal SpriteTile AssetFor(SpriteKey key)=>Resolve(key,assignments);
+    readonly Dictionary<SpriteKey,SpriteTile> authored=new();
+    internal SpriteTile AssetFor(SpriteKey key)=>authored.TryGetValue(key,out var body)?body:Resolve(key,assignments);
     internal SpriteTile Asset(TerrainSprite s)=>AssetFor(new(s.Family,s.Id));
-    internal bool Assigned(TerrainSprite s)=>assignments?.ContainsKey(new(s.Family,s.Id))==true;
+    internal bool Assigned(TerrainSprite s)=>authored.ContainsKey(new(s.Family,s.Id)) ||
+        assignments?.ContainsKey(new(s.Family,s.Id))==true;
     internal bool HasAssignment(int x,int y)
     {
-        if(assignments!=null)
+        if(assignments!=null || authored.Count!=0)
             for(int k=Head(x,y);k!=0;k=entries[k-1].Below)
                 if(Assigned(entries[k-1].Sprite))return true;
         return false;
@@ -114,9 +116,14 @@ internal sealed partial class TerrainSpriteMap
     }
 
     TerrainSpriteMap(int width,int height,int[] heads,Node[] entries,TerrainLayout layout,
-        IReadOnlyDictionary<SpriteKey,TerrainRole>? assignments)
+        IReadOnlyDictionary<SpriteKey,TerrainRole>? assignments,IReadOnlyDictionary<SpriteKey,SpriteTile.Piece>? models)
     {
         this.assignments=assignments;
+        if(models!=null)foreach(var (key,body) in models)
+        {
+            var original=Resolve(key,assignments);
+            if(original.Barrier)authored[key]=new(key,original.Role,body);
+        }
         Width=width;Height=height;
         this.heads=heads;
         this.entries=entries;
@@ -139,9 +146,11 @@ internal sealed partial class TerrainSpriteMap
             :this(width,height,!assemble?TerrainLayout.Legacy:forest?TerrainLayout.Forest:TerrainLayout.Town) {}
 
         readonly Dictionary<SpriteKey,TerrainRole>? assignments;
+        readonly IReadOnlyDictionary<SpriteKey,SpriteTile.Piece>? models;
         internal Builder(int width,int height,TerrainLayout layout,
-            IReadOnlyDictionary<SpriteKey,TerrainRole>? assignments=null)
+            IReadOnlyDictionary<SpriteKey,TerrainRole>? assignments=null,IReadOnlyDictionary<SpriteKey,SpriteTile.Piece>? models=null)
         {
+            this.models=models;
             if(assignments?.Count>0)
             {
                 // Saved choices can outlive a catalog revision. Only an
@@ -159,7 +168,7 @@ internal sealed partial class TerrainSpriteMap
         {
             if((uint)x>=width || (uint)y>=height || sprite.Id<0)return;
             var key=new SpriteKey(sprite.Family,sprite.Id);
-            bool assigned=assignments?.ContainsKey(key)==true;
+            bool assigned=models?.ContainsKey(key)==true || assignments?.ContainsKey(key)==true;
             // A partial map may lack a complete stock course. Opt it into
             // mixed terrain only when a corrected sprite actually occurs.
             hasCorrection|=assigned;
@@ -190,7 +199,7 @@ internal sealed partial class TerrainSpriteMap
         }
 
         internal TerrainSpriteMap Finish()=>new(width,height,(int[])heads.Clone(),entries.ToArray(),
-            hasCorrection && layout==TerrainLayout.Legacy?TerrainLayout.Outdoor:layout,hasCorrection?assignments:null);
+            hasCorrection && layout==TerrainLayout.Legacy?TerrainLayout.Outdoor:layout,hasCorrection?assignments:null,models);
     }
 
     int Head(int x,int y)=>(uint)x<Width && (uint)y<Height?heads[y*Width+x]:0;

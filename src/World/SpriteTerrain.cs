@@ -199,7 +199,11 @@ internal sealed partial class Terrain
         if(Reserved(x,y))return false;
         int tx=(x+layerX)/16,ty=(y+layerY)/16,i=y*w+x;
         if(distance[i]!=0 || Plank(i) || Bank(i) || CoastAt(x,y)!=null || PortalSurface(x,y))return false;
-        if(Landscape.Layers(tx,ty) is { } split)layer=split.At(LayerPixel(x,y)).Layer;
+        if(Landscape.Layers(tx,ty) is { } split)
+        {
+            if(!split.Covered(LayerPixel(x,y)))return false;
+            layer=split.At(LayerPixel(x,y)).Layer;
+        }
         else
         {
             if(Landscape.Source(tx,ty) is not { } source || !source.Tile.Barrier && !source.Tile.StoneFoot && !IsRamp(i))return false;
@@ -211,7 +215,7 @@ internal sealed partial class Terrain
     {
         material=default;
         if(!LayerAt(x,y,out var layer))return false;
-        material=Scene.ReviewMaterial(layer.MaterialKind(IsRamp(y*w+x)),layer.Color(LayerPixel(x,y)));
+        material=Scene.ReviewMaterial(layer.Finish(LayerPixel(x,y),IsRamp(y*w+x)),layer.Color(LayerPixel(x,y)));
         return true;
     }
     internal int LayerPixel(int x,int y)=>((y+layerY)&15)*16+((x+layerX)&15);
@@ -233,7 +237,7 @@ internal sealed partial class Terrain
         var cut=part.Select(keep);
         if(cut.Panels.Length==0)return;
         Instances.Add(new(tile,cut,new(x,y+z,z)){Source=layer});
-        foreach(var p in cut.Panels)clippedPanels.Add((y+(int)MathF.Round(p.A.Y-p.A.Z))*w+x+(int)p.A.X);
+        foreach(var p in cut.Panels)clippedPanels.Add((y+p.Pixel/16)*w+x+p.Pixel%16);
     }
 
     // Height view, foot support and the two renderers all read this
@@ -372,6 +376,7 @@ internal sealed partial class Terrain
                 if(falls)distance[i]=0;
                 if(split!=null)
                 {
+                    if(!split.Covered((y-top)*16+x-left))continue;
                     ref readonly var part=ref split.At((y-top)*16+x-left);
                     var a=part.Mesh.Cell(x-left,y-top);
                     float level=part.Z+(part.Layer.Tile.Barrier?placement.Infill:0);

@@ -309,7 +309,8 @@ internal sealed partial class Terrain
             if(place.Asset is {Barrier:true})
             {
                 var split=Landscape.Layers(u,v);
-                if(split==null || split.At(((y+f.Area.Y)&15)*16+((x+f.Area.X)&15)).Layer.Tile.Barrier)
+                int pixel=((y+f.Area.Y)&15)*16+((x+f.Area.X)&15);
+                if(split==null || !split.Covered(pixel) || split.At(pixel).Layer.Tile.Barrier)
                     return false;
             }
             return place.Z==0 && !Landscape.Grade(u,v,out _) && Landscape.Approach(u,v)==null &&

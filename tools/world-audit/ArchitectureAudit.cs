@@ -38,7 +38,12 @@ static class ArchitectureAudit
             int key=y*(w/16)+x;
             if(!cells.Add(key))continue;
             if(sprites.Landscape?.At(x,y).Asset is {Barrier:true})visible++;
-            else removed.Add(new{x,y,stamp.Family,stamp.Id,stamp.Layer});
+            else
+            {
+                string? why=sprites.Landscape?.Replacement(x,y);
+                if(sprites.Landscape==null)why="no structural layout";
+                removed.Add(new{x,y,stamp.Family,stamp.Id,stamp.Layer,why});
+            }
         }
         foreach(var p in full.PublishedRocks())
         {

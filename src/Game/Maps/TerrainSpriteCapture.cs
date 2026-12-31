@@ -9,6 +9,7 @@ internal sealed partial class Capture
     // Only this step touches xTile. Read past the camera so both ends of a
     // flight or a crest above the viewport still constrain the same level.
     internal static readonly SpriteAssignments Assignments=new(SpriteAssignments.DefaultPath);
+    internal static readonly SculptStore Sculpts=new(SculptStore.DefaultPath);
     readonly TerrainSpriteMap terrainSprites;
 
     TerrainSpriteMap ReadTerrainSprites(GameLocation location,Func<Texture2D,Atlas> read)
@@ -20,9 +21,9 @@ internal sealed partial class Capture
         bool forest=world.ForestBluffs;
         var layout=MapTerrain.LayoutFor(map,town,forest,outdoorsMap);
         var assignments=Assignments.Roles;
-        var builder=new TerrainSpriteMap.Builder(map.DisplayWidth/64,map.DisplayHeight/64,layout,assignments);
+        var builder=new TerrainSpriteMap.Builder(map.DisplayWidth/64,map.DisplayHeight/64,layout,assignments,Sculpts.Models);
         var back=map.GetLayer("Back");
-        bool layered=layout!=TerrainLayout.Legacy || MapTerrain.HasReviewedSheet(map,assignments);
+        bool layered=layout!=TerrainLayout.Legacy || Sculpts.Models.Count>0 || MapTerrain.HasReviewedSheet(map,assignments);
         string source=Terrain.MapAsset(location.mapPath.Value??location.Name);
         var sheets=new Dictionary<TileSheet,(int Key,string Family)>();
         var stamps=new Dictionary<(TileSheet,int),Func<int,int,uint>?>();

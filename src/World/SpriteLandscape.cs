@@ -4,6 +4,8 @@ namespace StardewPBR;
 // affects only the exposed joins. Captures select a window of this assembly.
 internal sealed partial class SpriteLandscape
 {
+    readonly Dictionary<int,string> replaced=new();
+    internal string? Replacement(int x,int y)=>replaced.GetValueOrDefault(y*Width+x);
     internal readonly record struct Placement(SpriteTile? Asset,int Level)
     {
         internal int Seat {get;init;}=0;
@@ -25,6 +27,7 @@ internal sealed partial class SpriteLandscape
         float z;
         if(Layers(x/16,y/16) is { } split)
         {
+            if(!split.Covered(v*16+u))return default;
             ref readonly var part=ref split.At(v*16+u);
             c=part.Mesh.Cell(u,v);
             z=part.Z+(part.Layer.Tile.Barrier?p.Infill:0);
@@ -166,6 +169,7 @@ internal sealed partial class SpriteLandscape
             int x=i%Width,y=i/Width;
             if(At(x,y-1).Asset!=null || At(x,y+1).Asset!=null ||
                 At(x-1,y).Asset!=null || At(x+1,y).Asset!=null)continue;
+            replaced[i]="isolated toe on ground";
             owners[i]=null;
             grid[i]=default;
             region[i]=-1;
@@ -182,6 +186,7 @@ internal sealed partial class SpriteLandscape
             if(At(i%Width,i/Width-1).Asset?.Kind==grid[i].Asset?.Kind)continue;
             if(At(i%Width+dx,i/Width).Asset?.Boundary is not {Turn:true} bend ||
                 bend.Exit(-dx)<0)continue;
+            replaced[i]="inside corner trim";
             grid[i]=default;
             region[i]=-1;
             owners[i]=null;
@@ -331,6 +336,7 @@ internal sealed partial class SpriteLandscape
                 if(west.Asset==null && south.Asset==null && west.Z==south.Z &&
                     x>0 && y+1<Height)z=west.Level;
                 else if(At(x,y-1).Asset?.Kind==ReliefKind.WestHigh && high>=0)z=Level(high);
+                replaced[i]="transparent collision marker";
                 grid[i]=new(null,z);
                 owners[i]=null;
                 continue;
@@ -365,6 +371,7 @@ internal sealed partial class SpriteLandscape
             if(flush)
             {
                 if(dx!=0 && low>=0 && high>=0 || tile.Boundary is {Turn:true})buried.Add((i,tile,owners[i]));
+                replaced[i]="flush landing";
                 grid[i]=new(null,seaBelowField?z:Math.Max(0,z));
                 owners[i]=null;
             }
@@ -378,7 +385,10 @@ internal sealed partial class SpriteLandscape
         foreach(var flight in flights)
             for(int y=flight.Top/16;y*16<flight.Bottom;y++)
             for(int x=flight.X/16;x<(flight.X+flight.Width)/16;x++)
+            {
+                if(grid[y*Width+x].Asset!=null)replaced[y*Width+x]="stair tread";
                 grid[y*Width+x]=new(null,flight.Low/SpriteTile.Rise);
+            }
 
         var returns=buried.ToDictionary(p=>p.Index,p=>p.Tile);
         var lifted=AlignReturns(returns);

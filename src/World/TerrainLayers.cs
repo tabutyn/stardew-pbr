@@ -49,6 +49,30 @@ internal sealed partial class TerrainSpriteMap
         return true;
     }
 
+    // A connected return has one physical support, sometimes painted by
+    // several superimposed fragments. Clip it to their union. A layer can
+    // supply a pixel only when it has actual ink at that position.
+    internal SpriteLayer ReturnPaint(int x,int y,SpriteLayer layer)
+    {
+        if((layer.Profile??layer.Ink) is not { } mask || layer.Ink==null || mask.All(c=>c>>24>=128))return layer;
+        uint[] paint=(uint[])layer.Ink.Clone(),profile=(uint[])mask.Clone();
+        bool below=false;
+        for(int k=Head(x,y);k!=0;k=entries[k-1].Below)
+        {
+            var entry=entries[k-1];
+            if(!below){below=entry.Sprite==layer.Source;continue;}
+            if(entry.Ink==null || entry.Animated)continue;
+            var shape=entry.Profile??entry.Ink;
+            for(int i=0;i<256;i++)
+            {
+                if(profile[i]>>24>=128 || shape[i]>>24<128)continue;
+                paint[i]=entry.Ink[i];
+                profile[i]=shape[i];
+            }
+        }
+        return layer with {Ink=paint,Profile=profile};
+    }
+
     internal IEnumerable<SpriteLayer> TerrainStack(int x,int y,TerrainSprite? structure)
     {
         bool reached=structure==null;
@@ -98,6 +122,13 @@ internal readonly record struct SpriteLayer(TerrainSprite Source,SpriteTile Tile
     internal uint Color(int index)=>Ink?[index]??0;
     // The rear lip paints turf on both horizontal surfaces. Stone
     // belongs to the vertical cut between them.
+    internal Kind Finish(int pixel,bool stair)=>Tile.Body.Labels?[pixel] switch
+    {
+        '1' or '4' or '5'=>Kind.Ground,
+        '2' or '3'=>Kind.Grass,
+        '6'=>Kind.Rock,
+        _=>MaterialKind(stair)
+    };
     internal Kind MaterialKind(bool stair)=>Tile.Boundary is {Rear:true}?Kind.Ground:
         Tile.Barrier?Kind.Rock:
         Tile.StoneFoot?Kind.Paving:
@@ -132,6 +163,7 @@ internal sealed partial class SpriteLandscape
         internal readonly LayerPart[] Parts;
         readonly int[] owners;
         internal LayerTile(LayerPart[] parts,int[] owners){Parts=parts;this.owners=owners;}
+        internal bool Covered(int pixel)=>owners[pixel]>=0;
         internal ref readonly LayerPart At(int pixel)=>ref Parts[owners[pixel]];
     }
 
@@ -154,6 +186,7 @@ internal sealed partial class SpriteLandscape
                 if(x>=s.X && x<s.X+s.Width && y>=s.Top && y<s.Bottom)return tread;
             return "Floor";
         }
+        if(!tile.Covered((y&15)*16+(x&15)))return "Open";
         ref readonly var part=ref tile.At((y&15)*16+(x&15));
         var sprite=part.Layer.Source;
         string kind=part.Layer.Tile.Kind.ToString();
@@ -191,24 +224,14 @@ internal sealed partial class SpriteLandscape
             // the same baked body for full and alpha-stencilled placements.
             if(DoubleCourse.Variant(placement.Asset.Key) || CliffSpan.Variant(placement.Asset.Key) ||
                 TrackBeds.Profile(placement.Asset.Key))stack[0]=stack[0] with {Tile=placement.Asset};
-            sources[i]=stack[0];
-            // Paint behind a structural corner can show through the
-            // rim. A second cliff stamp in the same course is not a
-            // second foot. Retain its paint on the connected body.
             if(CliffSpan.Corner(placement.Asset.Key) || TrackBeds.Profile(placement.Asset.Key))
-            {
-                if(stack.Length>1 && stack[0].Ink is { } ink && ink.Any(c=>c>>24<128))
-                {
-                    var paint=(uint[])ink.Clone();
-                    for(int p=0;p<256;p++)
-                    for(int j=1;j<stack.Length && paint[p]>>24<128;j++)
-                        paint[p]=stack[j].Color(p);
-                    sources[i]=stack[0] with {Ink=paint};
-                }
-                continue;
-            }
+                stack=new[]{map.ReturnPaint(x,y,stack[0])};
+            sources[i]=stack[0];
+            // Even a return or a single stamp must respect its silhouette.
+            // The exposed Back pixels keep their own support. A missing
+            // backing leaves a hole instead of stretching the rock over it.
             bool rim=stairReturns.TryGetValue(i,out int flightIndex);
-            if(!rim && (stack.Length<2 || (stack[0].Profile??stack[0].Ink) is not { } mask || mask.All(c=>c>>24>=128)))continue;
+            if(!rim && ((stack[0].Profile??stack[0].Ink) is not { } mask || mask.All(c=>c>>24>=128)))continue;
 
             var owners=new int[256];
             Array.Fill(owners,-1);
@@ -217,7 +240,6 @@ internal sealed partial class SpriteLandscape
             for(int k=0;k<stack.Length;k++)
             {
                 var layer=stack[k];
-                bool last=k==stack.Length-1;
                 bool primary=k==0;
                 bool flight=!layer.Tile.Barrier && stair.HasValue &&
                     (rim || layer.Tile.Kind==ReliefKind.Flight);
@@ -236,8 +258,8 @@ internal sealed partial class SpriteLandscape
                     // landing. Paint in front of it does not make it stone.
                     bool shelf=rim && placement.Asset.Boundary is {Rear:true} rear &&
                         v>=rear.FirstUpper(u);
-                    if(!last && (!layer.Solid(pixel) ||
-                        rim && primary && layer.Tile.Boundary is {Rear:true} && !shelf))continue;
+                    if(!layer.Solid(pixel) ||
+                        rim && primary && layer.Tile.Boundary is {Rear:true} && !shelf)continue;
                     owners[pixel]=parts.Count;
                     // An alpha cut selects cells. It never retargets a rock vertex
                     // to the adjacent flight, soil or another layer's profile.
@@ -434,7 +456,7 @@ internal sealed partial class SpriteTile
         {
             var body=asset.Barrier?asset.Body:TerrainCatalog.Body(TerrainCatalog.FloorGrid);
             if(cells!=body.Cells)return SpriteTile.Bake(cells,0,16,0,16,true,mask);
-            if(mask.All(word=>word==ulong.MaxValue))return body;
+            if(body.Bevel==null && mask.All(word=>word==ulong.MaxValue))return body;
             return body.Select(j=>(mask[j/64]&(1UL<<(j%64)))!=0);
         }
     }
@@ -445,14 +467,32 @@ internal sealed partial class SpriteTile
         {
             var indices=new List<int>();
             var kept=new List<Panel>();
-            for(int j=0;j<panels.Length;j++)
+            int index=0;
+            foreach(var panel in panels)
             {
-                var a=panels[j].A;
-                if(!visible(16*(int)MathF.Round(a.Y-a.Z)+(int)a.X))continue;
-                kept.Add(panels[j]);
-                for(int k=0;k<6;k++)indices.Add(Model.Indices[6*j+k]);
+                int start=index;
+                index+=panel.C==panel.D?3:6;
+                int pixel=panel.Pixel;
+                if(!visible(pixel))continue;
+                // A bevel emits one real triangle in the indexed model
+                // and repeats its last corner only in the survey quad.
+                if(index-start==6 && Bevel?[pixel] is char tip && tip!='0')
+                {
+                    int Pick(int k)=>Model.Indices[start+(((tip-'0'+k)%4) switch {3=>5,var n=>n})];
+                    int a=Pick(0),b=Pick(1),c=Pick(2);
+                    indices.Add(a);indices.Add(b);indices.Add(c);
+                    var v=Model.Vertices;
+                    var n=Vector3.Normalize(Vector3.Cross(v[b]-v[a],v[c]-v[a]));
+                    kept.Add(new(v[a],v[b],v[c],v[c],n,panel.RockSide));
+                }
+                else
+                {
+                    kept.Add(panel);
+                    for(int k=start;k<index;k++)indices.Add(Model.Indices[k]);
+                }
             }
-            return kept.Count==panels.Length?this:new(new(Model.Vertices,indices.ToArray()),kept.ToArray(),strip);
+            return indices.Count==Model.Indices.Length?this:
+                new(new(Model.Vertices,indices.ToArray()),kept.ToArray(),strip){Labels=Labels,Bevel=Bevel};
         }
     }
 }

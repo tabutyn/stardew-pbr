@@ -57,7 +57,12 @@ internal sealed partial class SpriteTile
     // Survey and the indexed GPU buffer both use the NW-SE diagonal.
     // Keep the exact plane breaks at the lip and toe, never fit a new
     // profile to each occurrence of a rock.
-    internal readonly record struct Panel(Vector3 A,Vector3 B,Vector3 C,Vector3 D,Vector3 Normal,bool RockSide=false);
+    internal readonly record struct Panel(Vector3 A,Vector3 B,Vector3 C,Vector3 D,Vector3 Normal,bool RockSide=false)
+    {
+        // A corner bevel can rotate the first vertex away from NW.
+        internal int Pixel=>16*(int)MathF.Round(Math.Min(Math.Min(A.Y-A.Z,B.Y-B.Z),Math.Min(C.Y-C.Z,D.Y-D.Z)))+
+            (int)Math.Min(Math.Min(A.X,B.X),Math.Min(C.X,D.X));
+    }
     internal ReadOnlySpan<Panel> Panels=>Body.Panels;
     readonly BankCell[]? cells;
     internal BankCell Cell(int u,int v)=>cells?[v*16+u]??default;
@@ -145,7 +150,7 @@ internal sealed partial class SpriteTile
         };
     }
 
-    SpriteTile(SpriteKey key,TerrainRole? role=null)
+    internal SpriteTile(SpriteKey key,TerrainRole? role=null,Piece? sculpt=null)
     {
         Key=key;
         Role=role??NativeRole(key);
@@ -156,7 +161,7 @@ internal sealed partial class SpriteTile
             Body=new(new(square.ToArray(),flat.Indices.ToArray()),floor);
             return;
         }
-        Body=TerrainCatalog.Body(key);
+        Body=sculpt??TerrainCatalog.Body(key);
         cells=Body.Cells;
         Minimum=cells.Min(c=>Math.Min(Math.Min(c.A,c.B),Math.Min(c.C,c.D)));
         Maximum=cells.Max(c=>Math.Max(Math.Max(c.A,c.B),Math.Max(c.C,c.D)));

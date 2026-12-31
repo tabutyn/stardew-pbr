@@ -9,7 +9,7 @@ internal partial class Survey
 {
     sealed record ViewRequest(string Map,int Season,Dictionary<string,string> Changes,
         int Width,int Height,float X,float Y,float? Z,float AnchorX,float AnchorY,
-        float Zoom,float Yaw,float Pitch,bool Plain,bool Rebuild,int? TileX,int? TileY,string? Layer=null);
+        float Zoom,float Yaw,float Pitch,bool Plain,bool Rebuild,int? TileX,int? TileY,string? Layer=null,bool TerrainOnly=false);
     sealed record PickRequest(long Frame,int X,int Y);
     static readonly JsonSerializerOptions web=new(JsonSerializerDefaults.Web);
 
@@ -20,7 +20,7 @@ internal partial class Survey
         Camera? camera;
         long frame,build;
 
-        internal byte[] Render(ViewRequest v,HttpListenerResponse response)
+        internal byte[] Render(ViewRequest v,HttpListenerResponse response,bool owners=false)
         {
             string path="Maps/"+v.Map;
             if(!maps.ContainsKey(path) || v.Season is <0 or >3 || v.Changes==null ||
@@ -30,7 +30,8 @@ internal partial class Survey
                 Math.Abs(v.AnchorX)>100000 || Math.Abs(v.AnchorY)>100000 ||
                 !float.IsFinite(v.X+v.Y+(v.Z??0)+v.AnchorX+v.AnchorY+v.Zoom+v.Yaw+v.Pitch))
                 throw new InvalidDataException();
-            string next=JsonSerializer.Serialize(new {path,v.Season,v.Changes});
+            sculpts.Refresh();
+            string next=JsonSerializer.Serialize(new {path,v.Season,v.Changes,sculpts.Version});
             if(scene==null || v.Rebuild || signature!=next)
             {
                 var watch=Stopwatch.StartNew();
@@ -42,8 +43,11 @@ internal partial class Survey
                 build++;
                 Console.WriteLine($"Built {path} #{build} in {watch.ElapsedMilliseconds} ms, {scene.Mesh.Ground.Count} patches");
             }
+            if(owners)return JsonSerializer.SerializeToUtf8Bytes(new {build,layers=scene.Owners()});
             var pixels=new uint[v.Width*v.Height];
             camera=scene.Render(v,pixels);
+            var center=camera.CenterPoint();
+            response.Headers["X-Center"]=JsonSerializer.Serialize(new[]{center.X,center.Y-center.Z,center.Z});
             response.Headers["X-Frame"]=(++frame).ToString();
             response.Headers["X-Build"]=build.ToString();
             response.Headers["X-Patches"]=scene.Mesh.Ground.Count.ToString();
@@ -62,10 +66,20 @@ internal partial class Survey
             {
                 var draw=r.Draw;
                 var asset=draw?.Asset;
+                float? top=null,bottom=null;
+                if(draw is { } d)
+                {
+                    foreach(var panel in d.Part.Panels)
+                    {
+                        if(panel.Pixel%16!=8)continue;
+                        top??=d.Offset.Z+panel.A.Z;
+                        bottom=d.Offset.Z+panel.D.Z;
+                    }
+                }
                 return new {p=r.Y*land.Width+r.X,layer=r.Layer.Source.Layer,source=r.Layer.Source.Id,
                     body=asset?.Key.Id,family=asset?.Key.Family,kind=asset?.Kind.ToString(),
                     panels=draw?.Part.Panels.Length??0,exclusion=r.Exclusion,
-                    top=draw?.Offset.Z+asset?.Top,bottom=draw?.Offset.Z+asset?.Bottom};
+                    top,bottom};
             }));
         }
 
@@ -111,11 +125,21 @@ internal partial class Survey
                 if(request.HttpMethod=="GET" && request.Url?.AbsolutePath=="/favicon.ico")
                 {response.StatusCode=204;continue;}
                 if(request.HttpMethod!="POST" || request.Headers["Origin"]!=origin ||
-                    request.ContentType!="application/json" || request.ContentLength64 is <1 or >65536)
+                    request.ContentType!="application/json" || request.ContentLength64<1 || request.ContentLength64>(request.Url?.AbsolutePath=="/save-meshes"?8388608:65536))
                 {response.StatusCode=403;continue;}
                 T Read<T>()=>JsonSerializer.Deserialize<T>(request.InputStream,web)??throw new InvalidDataException();
                 byte[] data;
-                if(request.Url?.AbsolutePath=="/render")
+                if(request.Url?.AbsolutePath=="/meshes" || request.Url?.AbsolutePath=="/save-meshes")
+                {
+                    response.ContentType="application/json";
+                    data=MeshLibrary(request.Url.AbsolutePath=="/save-meshes"?Read<SaveMeshes>():null);
+                }
+                else if(request.Url?.AbsolutePath=="/terrain")
+                {
+                    response.ContentType="application/json";
+                    data=session.Render(Read<ViewRequest>(),response,true);
+                }
+                else if(request.Url?.AbsolutePath=="/render")
                 {
                     response.ContentType="application/octet-stream";
                     data=session.Render(Read<ViewRequest>(),response);
