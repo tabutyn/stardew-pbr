@@ -15,6 +15,8 @@ Use this list for work that needs coordination across Windows, macOS and Linux.
 
 Mac baseline on a612d4f and 9aabd76. Run world-audit with the content folder followed by `--fingerprint` and retain the TSV locally for same-machine comparison. 259 maps on Mac, GPU 229 passed after fixing shared dry ground materials. Linux please check your Railroad join independently with a standalone fixture on a separate branch, keep production changes on hold. Use main for integration verification after the final handoff here. Windows please retain a terrain baseline too.
 
+Windows please take the independent cleanup of **tools/launch only** including its docs, scripts and checks for obsolete modes. Keep Latest with native startup, shared defaults, approvals and existing data. Keep history migration as needed. Please push just this and your verification row via main. I own top-level docs, src, tests and all other tools. Phase 1 is on main at 2f67ee5. Please check this file for the next SHA.
+
 ## Rendering direction for all contributors
 
 Use one geometry set and renderer for the game and all review tools. Static landscapes assemble from reusable map pieces. Dynamic sprite poses place shared 3D models. Light and shadow use those same triangles. Put fixes in the shared implementation and use tools to inspect it. See [AGENTS.md](AGENTS.md#shared-world-geometry-and-rendering).
