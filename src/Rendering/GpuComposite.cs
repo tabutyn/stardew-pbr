@@ -324,7 +324,7 @@ internal sealed unsafe partial class ShadowDevice
             // A controlled comparison. The native window beam, cursor and
             // point fixture behind the same panel would count emission twice.
             data.Fixtures.Clear();
-            data.Sky=sky with {Beam=default,OutdoorExposure=0};
+            data.Sky=sky with {Beam=default,WindowSky=default,WindowGround=default,DiffuseSky=default,OutdoorExposure=0};
             data.Ambient=new(.085f,.093f,.12f);
             ShadeFrame(data,targets);
         }
@@ -393,6 +393,7 @@ internal sealed unsafe partial class ShadowDevice
         four(U("tileGrid"),tiles.Left,tiles.Top,tiles.Width,tiles.Height);
         triple(U("tableSize"),listMap.W,listMap.H,FixtureTiles.Side);
         triple(U("movingGrid"),movingColumns,movingRows,movingSide);
+        Vec("skyRadiance",data.World?.Frame.Indoors==true || data.Sky.Underground?Vector3.Zero:data.Sky.DiffuseSky);
         Vec("ambient",data.Ambient);Vec("eye",data.Eye);four(U("center"),data.Source.X,data.Source.Y,data.Source.Z,data.CursorGain);
         Vec("beam",data.Sky.Beam);Vec("sunDir",data.Sky.Direction);
         number(U("count"),n);number(U("preview"),data.Preview?1:0);number(U("occlude"),data.Shadows?1:0);
@@ -539,7 +540,7 @@ internal sealed unsafe partial class ShadowDevice
         EndArea();
         if(cursorProgram!=0)((delegate* unmanaged<uint,void>)gl.Get("DeleteProgram"))(cursorProgram);
         foreach(var image in new[]{meterTiles[0],meterTiles[1],meterStops[0],meterStops[1],paneMap,field,menuField,cursorFilm,cursorChart,fireChart,cursorOdd,cursorEven,occlusionMap,scatterDepth.Depth,sunLand.Depth,sunPose.Depth,lampLand.Depth,lampPose.Depth,fixedLamps.Depth,fixturePose.Depth,sunPose.Filtered,lampPose.Filtered,fixturePose.Filtered,listMap,geometry,albedo,spread,outgoing,nearBounce,intervalsA,intervalsB,resolved,frontChart.Depth,
-            finishes,scattered,nearDirection,directionsA,directionsB,resolvedDirection,ceilingMap,ceilingScratch,roomRoutes,overhead.Depth})
+            finishes,scattered,nearDirection,directionsA,directionsB,resolvedDirection,ceilingMap,ceilingScratch,roomRoutes,openings,overhead.Depth})
         {
             uint id=image.Id;
             ((delegate* unmanaged<int,uint*,void>)gl.Get("DeleteTextures"))(1,&id);

@@ -82,12 +82,33 @@ internal static class SkyTests
         check(dial.WithTime(1320).ReviewStep(8,false,false).TimeAt(8)==360 &&
             dial.WithTime(360).ReviewStep(8,true,false).TimeAt(8)==1320,
             "wrapping the night stop never sweeps backwards through noon");
+        var tiles=from y in Enumerable.Range(0,6) from x in Enumerable.Range(0,8) select (X:x,Y:y);
+        var pair=tiles.Concat(tiles.Select(p=>(X:p.X+9,p.Y)));
+        var centers=CeilingPanel.Centers(pair.Append((8,2)),false).ToArray();
+        check(centers.SequenceEqual(new[]{new Vector2(64,48),new Vector2(208,48)}) &&
+              CeilingPanel.Centers(tiles.Reverse(),true).Single()==centers[0],
+            "one centered square per room, stable across tile order and a one-tile doorway");
+        var samples=CeilingPanel.Samples(centers[0]).ToArray();
+        check(samples.Length==4 && samples.All(e=>e.Point.Z==CeilingPanel.Height && !e.NightOnly && !e.ReplacedLive) &&
+              samples.Select(e=>e.Point.X).Distinct().Count()==2 && samples.Select(e=>e.Point.Y).Distinct().Count()==2 &&
+              samples.Sum(e=>e.Color.X) is >.15f and <.19f,
+            "the square ceiling source has fixed power and four separate shadow samples");
         var lateSun=Day(960);
         var dimStudy=Day(1320).Inside(true,false);
-        check(dimStudy.Ambient.X<.2f && dimStudy.Ambient.Z>dimStudy.Ambient.X &&
+        check(dimStudy.Ambient==default &&
               Day(1320).Inside(false,false).Ambient==Sky.Interior.Ambient &&
-              noon.Inside(true,false).Ambient==new Vector3(.42f),
-            "only the lighting study cuts back its skylight after dusk");
+              noon.Inside(true,false).Ambient==Sky.Interior.Ambient &&
+              Sky.Interior.Ambient==default && noon.Inside(false,false).DiffuseSky==default,
+            "native and study rooms have zero constant illumination and no sky through the roof");
+        var interior=noon.Inside(false,false);
+        check(interior.WindowGround.X>.2f && interior.WindowSky==noon.DiffuseSky &&
+              noon.Inside(false,true) is { WindowSky:var a,WindowGround:var b } && a==default && b==default &&
+              dimStudy.WindowGround==default && dimStudy.WindowSky==default,
+            "sunlit ground returns daylight from below through open windows until dusk");
+        check(new[]{dawn,morning,noon,late}.All(s=>s.Ambient.Z<.04f &&
+              s.Beam.X*s.Direction.Z>.57f && s.DiffuseSky.Z>.24f) &&
+              Day(720,1).DiffuseSky.X>noon.DiffuseSky.X && midnight.DiffuseSky==default,
+            "clear daylight mostly arrives in the directional beam and overcast light uses sky visibility");
         check(lateSun.Inside(false,false).WindowBeam.X<=lateSun.Beam.X &&
             dawn.Inside(false,false).FrontBeam.X<=dawn.Beam.X &&
             noon.Inside(false,false).PaneDarkness==0 && noon.Inside(false,true).PaneDarkness==1 &&

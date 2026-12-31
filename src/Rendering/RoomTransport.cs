@@ -23,7 +23,8 @@ internal static class RoomTransport
 uniform sampler2D chamberDepth;
 uniform vec3 chamberGrid;
 uniform sampler2D roomDepth, ceilingMap, roomRoutes;
-uniform vec3 roomFill;
+uniform vec3 roomFill,roomSun,roomSky,roomGround;
+uniform int openings;
 uniform int enclosed;
 uniform vec4 roomGrid; // pitch, ceiling elevation, width and rows
 uniform vec3 roomOrigin;
@@ -53,10 +54,38 @@ float connected(vec2 q,vec2 stepDir) {
         if(roomTop(q+stepDir*(float(i)/8.),z)>z+1.)return 0.;
     return 1.;
 }
+// Only the static routing pass binds the glass table in place of
+// ceilingMap. Look up through a pane from the floor to the sky, or down
+// through it from the ceiling to the sunlit ground outside.
+// An overcast sky and windows facing away from the sun can still feed
+// diffuse light, but neither can bypass a partition or a closed pane.
+float apertureView(vec3 p,vec3 n) {
+    float visible=0.;
+    for(int i=0;i<openings;i++) {
+        vec4 pane=SAMPLE(ceilingMap,vec2((float(i)+.5)/float(openings),.5));
+        vec3 delta=pane.xyz-p;
+        vec3 ray=delta*vec3(1.,1.,layoutInfo.z);
+        float facing=-ray.y*sign(pane.w);
+        float d2=dot(ray,ray);
+        if(facing<=0. || ray.z*n.z<=0. || d2>=9216.)continue;
+        float area=abs(pane.w)*layoutInfo.z;
+        float projected=facing*max(0.,dot(n,ray))/d2;
+        if(projected<=0.)continue;
+        bool clear=true;
+        int steps=int(ceil(max(abs(delta.x),abs(delta.y))));
+        for(int k=0;k<steps;k++) {
+            vec3 q=p+delta*((float(k)+.5)/float(steps));
+            if(roomTop(q.xy,q.z)>q.z+1.){clear=false;break;}
+        }
+        if(clear)visible+=projected*area/(3.14159*d2+area)*(1.-smoothstep(4096.,9216.,d2));
+    }
+    return min(1.,visible);
+}
 // Every patch uses the same global ceiling lattice. Cache only the
 // occlusion tests on the fixed triangles. Incoming color, outgoing
 // lobes and moving lights are still evaluated for each lighting update.
-// The two nine-bit masks are represented exactly even in RGBA16F.
+// Two nine-bit masks plus two link bits. Half floats store all
+// integers through 2048 exactly, including the packed 11-bit word.
 vec4 traceRoomRoutes(vec2 cell) {
     vec4 hit=plane(cell);
     vec2 bits=vec2(0.);
@@ -79,10 +108,14 @@ vec4 traceRoomRoutes(vec2 cell) {
     }
     // The ceiling centers coincide with one in sixteen surface cells.
     vec2 q=cell*4.,stepDir=vec2(roomGrid.x,0.);
-    float links=0.;
-    if(all(equal(mod(q,roomGrid.x),vec2(.5*roomGrid.x))))
-        links=connected(q,stepDir)+2.*connected(q,stepDir.yx);
-    return vec4(bits,links,0.);
+    float exterior=0.;
+    if(all(equal(mod(q,roomGrid.x),vec2(.5*roomGrid.x)))) {
+        float links=connected(q,stepDir)+2.*connected(q,stepDir.yx);
+        bits.x+=512.*links;
+        exterior=apertureView(vec3(q,roomGrid.y),vec3(0.,0.,-1.));
+    }
+    float sky=hit.z>=.45 && hit.w>=-1. && hit.w<=16.?apertureView(contactAt(cell,hit.w),hit.xyz):0.;
+    return vec4(bits,exterior,sky);
 }
 float linkAt(vec4 sampleAt,float bit){return mod(floor(sampleAt.a/bit),2.);}
 // A wall lamp also shines up. Feed this light into the ceiling transport
@@ -130,10 +163,24 @@ vec4 toCeiling(vec2 pixel) {
         vec2 uv=(c+.5)/layoutInfo.xy;
         vec2 tap=floor(q/roomGrid.x)-floor(p.xy/roomGrid.x);
         float bit=exp2(4.+tap.x+3.*tap.y);
-        if(mod(floor(SAMPLE(roomRoutes,uv).x/bit),2.)<.5)continue;
+        vec4 routes=SAMPLE(roomRoutes,uv);
+        if(mod(floor(routes.x/bit),2.)<.5)continue;
         vec4 lobe=SAMPLE(reflection,uv);
         vec3 color=mix(SAMPLE(parent,uv).rgb,vec3(1.),.04*(1.-lobe.w));
         vec3 lit=max(vec3(0.),SAMPLE(exitance,uv).rgb-color*roomFill);
+        vec3 diffuseSky=color*roomSky*routes.w;
+        // A window covers a small fraction of a room. Account for diffuse
+        // interreflection of that footprint in the ceiling solve, before
+        // spreading over connected paths. Never amplify a lamp or ambient.
+        float solar=max(0.,SAMPLE(parentDirection,uv).a-1.);
+        vec3 sunlit=min(lit,color*roomSun*solar);
+        // Surface samples are display-referred. A direct sun patch has
+        // already been exposed, whereas the sky term is still weighted by
+        // the small solid angle of the opening. Keep a soft shoulder on
+        // bright patches so a wider pane cannot wash out the whole floor.
+        vec3 window=32.*sunlit+160.*diffuseSky;
+        float peak=max(window.r,max(window.g,window.b));
+        lit+=window*((1.-lobe.w)/(1.+peak/9.));
         if(max(lit.r,max(lit.g,lit.b))<.0005)continue;
         vec3 v=normalize(vec3(q-p.xy,(roomGrid.y-p.z)*layoutInfo.z));
         float share=blend.x*blend.y*max(0.,dot(hit.xyz,v))*(16./(roomGrid.x*roomGrid.x));
@@ -141,7 +188,11 @@ vec4 toCeiling(vec2 pixel) {
     }
     // Store east and south links once. The reverse paths read the same
     // edge, so the diffusion never crosses a closed room in either direction.
-    float links=SAMPLE(roomRoutes,(q*.25+.5)/layoutInfo.xy).z;
+    vec4 ceilingRoute=SAMPLE(roomRoutes,(q*.25+.5)/layoutInfo.xy);
+    float links=floor(ceilingRoute.x/512.);
+    // Upward light reaches the ceiling even when a high sun misses the
+    // floor. Distribute it with the floor return over connected paths.
+    total+=roomGround*(160.*ceilingRoute.z);
     if(enclosed==3)total+=lightCeiling(q);
     return vec4(.8*total,links);
 }

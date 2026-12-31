@@ -29,7 +29,8 @@ vec3 pointAt(vec2 cell,float z) {
 // Luminance-weighted direction toward the incident light. Converging
 // sources sharpen the lobe, opposing lights broaden it. Fill has no axis.
 float energy(vec3 rgb){return dot(rgb,vec3(.2126,.7152,.0722));}
-vec3 environment(vec3 point,vec3 normal,inout vec3 incidentAxis) {
+vec3 environment(vec3 point,vec3 normal,inout vec3 incidentAxis,out float sunCosine) {
+    sunCosine=0.;
     vec3 light=skyFill;
     float cosine=dot(normal,solarDir);
     if(cosine>0. && dot(solarBeam,solarBeam)>0.) {
@@ -40,7 +41,8 @@ vec3 environment(vec3 point,vec3 normal,inout vec3 incidentAxis) {
         float depth=SAMPLE(sunDepth,uv.xy).r;
         if(sourceFlags.x<0. || outside || depth>=1. || uv.z<=depth+sourceFlags.x)
         {
-            vec3 sun=cosine*solarBeam*throughPane(point,false);
+            sunCosine=cosine*throughPane(point,false);
+            vec3 sun=sunCosine*solarBeam;
             light+=sun;
             incidentAxis+=solarDir*energy(sun);
         }
@@ -85,7 +87,7 @@ vec3 environment(vec3 point,vec3 normal,inout vec3 incidentAxis) {
 // Illuminate an arbitrary triangle contact, including hidden faces. Only
 // direct sources enter the outgoing lobe, so transport remains one bounce.
 vec3 shadeSender(vec3 point,vec3 n,vec3 geometric,vec4 pigment,float metal,float rough,
-                 out vec3 distant,out vec4 lobe) {
+                 out vec3 distant,out vec4 lobe,out float sunCosine) {
     vec3 incidentAxis=vec3(0.);
 
     vec2 span=nearby(point);
@@ -130,7 +132,7 @@ vec3 shadeSender(vec3 point,vec3 n,vec3 geometric,vec4 pigment,float metal,float
     // Apply daylight adaptation to artificial lights exactly once.
     float adapt=mix(1.,.53,localGrid.w);
     incidentAxis*=adapt;
-    incident=incident*adapt+environment(point,n,incidentAxis);
+    incident=incident*adapt+environment(point,n,incidentAxis,sunCosine);
     // Store the first angular moment of the reflected lobe. Its length
     // carries both source coherence and gloss. Bare metal has no
     // diffuse component. Dielectrics return a small neutral highlight.
@@ -154,7 +156,8 @@ void direct(vec2 cell) {
     vec3 n=dot(finish.xyz,info.xyz)>.5?finish.xyz:info.xyz;
     vec3 distant;
     vec4 lobe;
-    vec3 emitted=shadeSender(pointAt(cell,info.w),n,info.xyz,pigment,metal,rough,distant,lobe);
+    float sunCosine;
+    vec3 emitted=shadeSender(pointAt(cell,info.w),n,info.xyz,pigment,metal,rough,distant,lobe,sunCosine);
     // Measured emitting fractions of the 4x4 chart footprint. They
     // contribute once, before the directional march and room return.
     // Do not multiply emission by a reflected or glossy lobe.
@@ -163,7 +166,9 @@ void direct(vec2 cell) {
         vec3(.047,.604,.710)*((mask-32.)/192.)*emissionGain.y;
     lobe.xyz*=energy(emitted)/max(.0001,energy(emitted+self));
     emitted+=self;
-    MULT=vec4(distant,1.);
+    // Alpha zero marks a missing cell. Above one, retain precisely the
+    // sun that cleared both the pane mask and the landscape shadow.
+    MULT=vec4(distant,1.+sunCosine);
     ADD=vec4(emitted,fract(pigment.w));
     SCATTER=lobe;
 }
@@ -179,9 +184,9 @@ uniform sampler2D terrain, spread, closeBounce, incidentDirection;
 uniform int indirectPercent;
 uniform vec3 chart;
 uniform int inspectLight;
-void gatherLight(vec3 point,vec3 face,out vec3 wide,out vec3 bounce,out float weight,out vec4 moment) {
+void gatherLight(vec3 point,vec3 face,out vec3 wide,out vec3 bounce,out float weight,out vec4 moment,out float cover) {
     moment=vec4(0.);
-    wide=vec3(0.);bounce=vec3(0.);weight=0.;
+    wide=vec3(0.);bounce=vec3(0.);weight=0.;cover=0.;
     float coverage=0.;
     vec2 grid=(vec2(point.x,point.y-point.z)-2.5)*.25;
     vec2 base=floor(grid),f=fract(grid);
@@ -201,13 +206,16 @@ void gatherLight(vec3 point,vec3 face,out vec3 wide,out vec3 bounce,out float we
         float a=w.x*w.y;
         vec4 fieldLight=SAMPLE(spread,uv);
         wide+=a*fieldLight.rgb;
-        weight+=a*fieldLight.a;
+        weight+=a*min(1.,fieldLight.a);
         coverage+=a;
-        bounce+=a*SAMPLE(closeBounce,uv).rgb;
+        vec4 incoming=SAMPLE(closeBounce,uv);
+        bounce+=a*incoming.rgb;
+        cover+=a*incoming.a;
         moment+=a*SAMPLE(incidentDirection,uv);
     }
     // Incompatible taps carry no estimate. A valid occluded (black)
     // sample still counts. Fade to zero when only a sliver is supported.
+    cover/=max(.0001,coverage);
     bounce/=max(.25,coverage);
     moment/=max(.25,coverage);
 }

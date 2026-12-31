@@ -2,6 +2,73 @@ using System.Numerics;
 
 namespace StardewPBR;
 
+// One fixed square panel per room. Four equal-area quadrature points
+// use the normal shadow atlases and bounce paths in both cameras.
+internal static class CeilingPanel
+{
+    internal const float Height=42, Width=24;
+    internal static IEnumerable<Emitter> Samples(Vector2 center)
+    {
+        float offset=Width/MathF.Sqrt(12);
+        var color=new Vector3(.16f,.134f,.103f)/4;
+        for(int y=-1;y<=1;y+=2)
+        for(int x=-1;x<=1;x+=2)
+            yield return new(new(center.X+x*offset,center.Y+y*offset,Height),color,144);
+    }
+
+    // Work on the full native map, never the camera crop. Named floor
+    // regions are authoritative. For maps without them, shrink the floor
+    // by one tile first so a narrow doorway does not join two rooms.
+    internal static IEnumerable<Vector2> Centers(IEnumerable<(int X,int Y)> tiles,bool named)
+    {
+        var floor=tiles.ToHashSet();
+        bool Clear((int X,int Y) p)
+        {
+            for(int y=p.Y-1;y<=p.Y+1;y++)
+            for(int x=p.X-1;x<=p.X+1;x++)
+                if(!floor.Contains((x,y)))return false;
+            return true;
+        }
+        // The traversal consumes its pending set. Preserve the full
+        // footprint for checking the panel samples against the walls.
+        var inside=named?floor.ToHashSet():floor.Where(Clear).ToHashSet();
+        if(inside.Count==0)inside=new(floor);
+        var queue=new Queue<(int X,int Y)>();
+        var region=new List<(int X,int Y)>();
+        foreach(var start in inside.OrderBy(p=>p.Y).ThenBy(p=>p.X).ToArray())
+        {
+            if(!inside.Remove(start))continue;
+            region.Clear();
+            queue.Enqueue(start);
+            while(queue.TryDequeue(out var p))
+            {
+                region.Add(p);
+                Visit(p.X+1,p.Y);Visit(p.X-1,p.Y);
+                Visit(p.X,p.Y+1);Visit(p.X,p.Y-1);
+            }
+            if(region.Count<(named?6:4))continue;
+            float x=(float)region.Average(p=>p.X),y=(float)region.Average(p=>p.Y);
+            // On an L-shaped floor the centroid can fall outside the room.
+            // Keep the entire sample footprint on the same side of a wall.
+            if(!region.Contains(((int)MathF.Round(x),(int)MathF.Round(y))) ||
+               !Fits(x,y))
+            {
+                var best=region.MinBy(t=>(Fits(t.X,t.Y)?0:1,(t.X-x)*(t.X-x)+(t.Y-y)*(t.Y-y)));
+                x=best.X;y=best.Y;
+            }
+            yield return new(x*16+8,y*16+8);
+        }
+        bool Fits(float x,float y)
+        {
+            for(int v=-1;v<=1;v+=2)
+            for(int u=-1;u<=1;u+=2)
+                if(!floor.Contains(((int)MathF.Floor(x+.5f+.45f*u),(int)MathF.Floor(y+.5f+.45f*v))))return false;
+            return true;
+        }
+        void Visit(int x,int y){if(inside.Remove((x,y)))queue.Enqueue((x,y));}
+    }
+}
+
 // An authored footprint can belong to a glowing object, a fire animation
 // or simply a pool of light on the floor. The game owns their presence.
 // Keep this separate from placed furniture, windows and held lights.

@@ -8,9 +8,9 @@ internal static class DungeonChecks
     {
         CaveCourseChecks.Run(check);
         var caveSky=Sky.Cave(900);
-        check(caveSky.Underground && caveSky.Ambient==Sky.Interior.Ambient*.20f &&
+        check(caveSky.Underground && caveSky.Ambient==default &&
             caveSky.Beam==Vector3.Zero && caveSky.WindowBeam==Vector3.Zero && !Sky.Interior.Underground,
-            "cave base is one fifth of a room and admits no direct sunlight");
+            "sealed caves have no ambient fill and admit no direct sunlight");
         check(InteriorLight.CaveExposure(.22f)==1 && InteriorLight.CaveExposure(.72f) is >.21f and <.23f,
             "ice floors retain highlight headroom without dimming dark ore rooms");
         const string room="UndergroundMine31";

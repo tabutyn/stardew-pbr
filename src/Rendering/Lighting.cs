@@ -303,7 +303,7 @@ internal sealed partial class Lighting
             if(moving)fixtureShade??=new Vector3[w*h];
             Illuminate((int)fire.X,(int)(fire.Y-fire.Z),true,options,fixedLight,fixedBounce,fixedShade,moving,fire);
         }
-        foreach(var lamp in map.WallLights)
+        foreach(var lamp in map.FixedLights)
         {
             if(moving)fixtureShade??=new Vector3[w*h];
             var p=ArtCamera.Project(lamp.Point);

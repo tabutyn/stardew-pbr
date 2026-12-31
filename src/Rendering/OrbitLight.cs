@@ -387,7 +387,7 @@ internal sealed class OrbitLight
 
     void IndexFixtures()
     {
-        foreach(var lamp in scene.WallLights)
+        foreach(var lamp in scene.FixedLights)
             AddFixture(lamp,false);
         foreach(var (id,fixture) in scene.Frame.World.Fixtures)Index(id,fixture.Sources());
         foreach(var (id,hearth) in scene.Frame.World.Hearths)if(hearth.Lit)Index(id,hearth.Sources());
