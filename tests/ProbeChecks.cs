@@ -9,6 +9,7 @@ internal static class ProbeChecks
         check(ShadowDevice.PatchBudget(16.7)==3 && ShadowDevice.PatchBudget(21)==2 &&
             ShadowDevice.PatchBudget(33)==1,"late presentations defer distant patches but keep one update");
         NativeRooms(check);
+        AreaChecks.Controls(check);
         int last=0;
         for(int l=0;l<RadianceCascades.Levels;l++)
         {
@@ -160,6 +161,7 @@ internal static class ProbeChecks
     internal static unsafe void Hardware(ShadowDevice gpu,uint target,Func<uint,uint[]> read,
         Action<bool,string> check,bool benchmark,ShadowContext host)
     {
+        AreaChecks.Hardware(gpu,target,read,check);
         const int w=320,h=180;
         Scene Room(byte green,bool indoor=false)
         {

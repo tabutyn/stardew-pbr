@@ -19,6 +19,7 @@
     <Compile Include="../src/PanelLayout.cs" />
     <Compile Include="../src/RenderSettings.cs" />
     <Compile Include="../src/GpuFrame.cs" />
+    <Compile Include="../src/Area*.cs" />
     <Compile Include="../src/IndoorLights.cs" />
     <Compile Include="../src/FixtureAtlas.cs" />
     <Compile Include="../src/ProbeShader.cs" />

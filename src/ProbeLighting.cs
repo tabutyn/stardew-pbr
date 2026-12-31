@@ -2,7 +2,7 @@ using System.Numerics;
 
 namespace StardewPBR;
 
-internal enum LightInspection { Combined, Direct, Bounce, Send, Shadows, Height, Reflections }
+internal enum LightInspection { Combined, Direct, Bounce, Send, Shadows, Height, Reflections, Emission, Interval0, Interval1, Interval2, Interval3, Coverage, Direction, Visibility, Error }
 
 internal sealed unsafe partial class ShadowDevice
 {
@@ -37,6 +37,7 @@ internal sealed unsafe partial class ShadowDevice
     {
         probeProgram=Link(GpuShader.Vertex,output+GpuShader.Probe);
         use(probeProgram);
+        number(P("studyField"),8);
         number(P("finishMap"),15);number(P("mergedDirection"),14);
         number(P("sunDepth"),1);number(P("cursorDepth"),3);
         number(P("fixtures"),5);number(P("lightTable"),7);
@@ -247,7 +248,8 @@ internal sealed unsafe partial class ShadowDevice
             StartChart(scene);
             chartModels=new(data.Landscape);
         }
-        EnvironmentChanges(data,reset);
+        bool updated=UpdateArea(data,reset);
+        EnvironmentChanges(data,reset || updated);
         lastShadows=data.Shadows;
         lastUnderground=data.Sky.Underground;
         currentSources.Clear();
@@ -290,6 +292,10 @@ internal sealed unsafe partial class ShadowDevice
         use(probeProgram);
         if(!gl.Legacy)((delegate* unmanaged<uint,void>)gl.Get("DisableVertexAttribArray"))(0);
         number(P("underground"),data.Sky.Underground?1:0);
+        four(P("studyMap"),areaField.W,areaField.H,data.Rows,studySource.HasValue?1:0);
+        var origin=studySource?.Origin??default;
+        triple(P("studyOrigin"),origin.X,origin.Y,origin.Z);
+        Unit(8);bindTexture(Texture,studySource.HasValue?areaField.Id:field.Id);
         BindEnvironment(data);
         BindWindows(data,probePanes);
         four(P("tileGrid"),tiles.Left,tiles.Top,tiles.Width,tiles.Height);
@@ -350,7 +356,7 @@ internal sealed unsafe partial class ShadowDevice
         bool environment=data.World is { } world &&
             (data.Sky.Beam!=default || data.Ambient!=default ||
              data.CursorLight && new Emitter(data.Source,default,134).Reaches(new(0,0,world.W,world.H,0,0),data.Scale));
-        bool active=data.World!=null && (environment || data.Fixtures.Any(e=>e.Reach>0));
+        bool active=data.World!=null && (environment || studySource!=null || data.Fixtures.Any(e=>e.Reach>0));
         long start=System.Diagnostics.Stopwatch.GetTimestamp();
         // Use observed presentation cadence, without a GPU synchronization.
         // Skip long idle gaps when the previous scene had no pending work.
@@ -360,6 +366,7 @@ internal sealed unsafe partial class ShadowDevice
         if(active)RefreshChart(data,PatchBudget(interval));
         else
         {
+            if(previousArea!=null)UpdateArea(data,false);
             dirtyProbes.Clear();dirtyDirect.Clear();lastSources.Clear();chartScene=null;
             if(!ReferenceEquals(data.Landscape,overhead.Models)){overhead.Models=Array.Empty<ModelInstance>();overheadValid=false;}
             if(!ReferenceEquals(data.Landscape,frontChart.Models))
@@ -373,7 +380,9 @@ internal sealed unsafe partial class ShadowDevice
         // Alpha carries the per-sample cache weight. Missing cells always
         // use exact lighting. An animated sign cannot stall other cells.
         triple(U("chart"),geometry.W,geometry.H,active?1:0);
-        number(U("inspectLight"),(int)Inspect);
+        Unit(8);bindTexture(Texture,fixturePose.Samples.Id);
+        number(U("inspectLight"),!data.StudyLight && (int)Inspect>=7?0:(int)Inspect);
+        if(data.StudyLight)FinishArea();
         void Sample(int unit,Image map){Unit(unit);bindTexture(Texture,active?map.Id:field.Id);}
         Sample(9,geometry);Sample(10,spread);Sample(11,nearBounce);
         Sample(14,outgoing);Sample(15,nearDirection);

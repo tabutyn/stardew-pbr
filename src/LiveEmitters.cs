@@ -299,7 +299,7 @@ internal sealed partial class LiveObjects
                 if(socket.Fire!=null)
                 {
                     if(start==lights.Count)flameColors.Remove(foot);
-                    else lights[start]=lights[start] with {Color=Flame(foot,lights[start].Color,seconds)};
+                    else lights[start]=lights[start] with {Hearth=true,Color=Flame(foot,lights[start].Color,seconds)};
                 }
                 continue;
             }
