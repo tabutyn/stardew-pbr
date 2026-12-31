@@ -11,6 +11,8 @@ internal sealed partial class Capture
     sealed record BuildingFrame(int Owner,Kind Kind,Design Design,Rectangle Bounds,int Foot,int Depth);
     readonly Dictionary<Atlas,List<BuildingFrame>> buildingFrames=new();
 
+    readonly List<(ObjectPart Part, Atlas Sheet)> logParts=new();
+
     void ReadObjectAssets(GameLocation location,Func<Texture2D,Atlas> read)
     {
         if(location is not Farm)return;
@@ -58,6 +60,13 @@ internal sealed partial class Capture
 
         if(!location.IsOutdoors)return;
         var map=location.Map;
+        var sheets=new Dictionary<xTile.Tiles.TileSheet,Atlas>();
+        Atlas Sheet(xTile.Tiles.TileSheet s)
+        {
+            if(!sheets.TryGetValue(s,out var tex))
+                sheets[s]=tex=read(Game1.content.Load<Texture2D>(s.ImageSource));
+            return tex;
+        }
         var groups=new Dictionary<(xTile.Tiles.TileSheet Sheet,MapTree Plant),List<ObjectPart>>();
         foreach(var layer in map.Layers)
         {
@@ -68,12 +77,13 @@ internal sealed partial class Capture
                 if(layer.Tiles[x,y] is not xTile.Tiles.StaticTile tile || tile.TileSheet.SheetWidth!=25)continue;
                 var part=new ObjectPart(layer.Id,x,y,tile.TileIndex);
                 var sheet=tile.TileSheet;
-                if(ObjectAsset.Plant(ShoreCatalog.Family(sheet.ImageSource),sheet.SheetWidth,part) is not { } plant)continue;
+                string family=ShoreCatalog.Family(sheet.ImageSource);
+                if(ObjectAsset.Log(family,part))logParts.Add((part,Sheet(sheet)));
+                if(ObjectAsset.Plant(family,sheet.SheetWidth,part) is not { } plant)continue;
                 if(!groups.TryGetValue((sheet,plant),out var cells))groups.Add((sheet,plant),cells=new());
                 cells.Add(part);
             }
         }
-        var sheets=new Dictionary<xTile.Tiles.TileSheet,Atlas>();
         foreach(var ((sheet,plant),cells) in groups)
         {
             if(!ObjectAsset.Rooted(plant,cells,map.DisplayHeight/64))continue;
@@ -81,8 +91,7 @@ internal sealed partial class Capture
             int left=group.X*16,top=group.Y*16;
             var bounds=new Rectangle(left,top,group.Width*16,group.Rows*16);
             if(!bounds.Intersects(new Rectangle(0,0,w,h)) || forest.ContainsKey(group))continue;
-            if(!sheets.TryGetValue(sheet,out var tex))
-                sheets[sheet]=tex=read(Game1.content.Load<Texture2D>(sheet.ImageSource));
+            var tex=Sheet(sheet);
             if(tex.Width!=400 || tex.Height<(group.Row+group.Rows)*16 || tex.Art is not { } ink)continue;
             if(!treeAlpha.TryGetValue(tex,out var alpha))
                 treeAlpha[tex]=alpha=Array.ConvertAll(ink,c=>c.A);
@@ -102,6 +111,40 @@ internal sealed partial class Capture
             silhouettes.Add(id,bounds);
             anchors.Add(id,(body.Y,0));
         }
+    }
+
+    // Pair the placed map cells using exactly the same post and direction
+    // lookup that produced the physical timbers. A root can have two layers
+    // at one coordinate, in particular where a horizontal run turns.
+    void BindLogs()
+    {
+        if(logParts.Count==0)return;
+        var parts=new Dictionary<int,List<ObjectPart>>();
+        foreach(var (part,sheet) in logParts)
+        {
+            int x=part.X-region.X/16,y=part.Y-region.Y/16;
+            if(terrain.FarmFence(part.Tile,x,y) is not { } rail ||
+                !world.Fences.TryGetValue((x*16+8,rail.Row*16+24),out var post) ||
+                !post.MapWood || sheet.Art is not { } pixels || sheet.Width!=400)continue;
+            int u=part.Tile%25*16,v=part.Tile/25*16;
+            if(v+16>sheet.Height)continue;
+            if(!parts.TryGetValue(post.Owner,out var cells))
+            {
+                parts.Add(post.Owner,cells=new());
+                int top=rail.Row*16;
+                var body=new Cutout(x*16+8,top+32,16,32){CompleteArt=true};
+                int frame=post.MapFrame;
+                var source=new SpriteOrigin(sheet.Name,frame%25*16,frame/25*16,16,16);
+                world.Objects.Add(post.Owner,new($"log:{frame}:{(int)post.Links}",part.X,rail.Row+region.Y/16,
+                    source,cells.AsReadOnly(),body));
+                reviewSources[post.Owner]=source;
+                silhouettes[post.Owner]=new(x*16,top,16,32);
+            }
+            cells.Add(part);
+            var paint=world.Objects[post.Owner].Paint;
+            ObjectAsset.PaintFrame(paint,x*16,y*16,16,16,(i,j)=>pixels[(v+j)*sheet.Width+u+i].PackedValue);
+        }
+        logParts.Clear();
     }
 
     BuildingFrame? NativeBuilding(Atlas atlas,Vector2 lo,Vector2 hi)

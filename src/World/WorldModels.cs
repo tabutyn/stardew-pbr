@@ -219,8 +219,27 @@ internal sealed partial class WorldAssembly
                 instances.Add(new(library.Share(emit.bake.Finish()),offset,i));
             }
         }
-        emit.bake=new();
-        foreach(var bar in s.Fences.Parts)emit.Bar(bar);
+        // One reusable mesh per native map post and its two half rails.
+        // Translate before rounding the log ends so distant instances have
+        // identical vertices. Keep slope and extension in the local shape.
+        var posts=world.Fences.Values.Where(c=>c.MapWood).ToDictionary(c=>c.Owner);
+        var remaining=new MeshBuilder();
+        foreach(var section in s.Fences.Parts.GroupBy(p=>p.Owner))
+        {
+            if(!posts.TryGetValue(section.Key,out var post))
+            {
+                emit.bake=remaining;
+                foreach(var bar in section)emit.Bar(bar);
+                continue;
+            }
+            float z=section.First().Lo.Z;
+            var origin=new Vector3(post.X,post.Y+z,z);
+            emit.bake=new();
+            foreach(var part in section)
+                emit.Bar(part with {Lo=part.Lo-origin,Hi=part.Hi-origin});
+            instances.Add(new(library.Share(emit.bake.Finish()),origin,post.Owner));
+        }
+        emit.bake=remaining;
         if(world.PortalStone!=null)emit.DrawPortal();
         var fixtures=emit.bake.Finish();
         if(fixtures.Indices.Length>0)instances.Add(new(fixtures,default));

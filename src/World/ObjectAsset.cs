@@ -16,6 +16,10 @@ internal sealed record ObjectAsset(string Key, int TileX, int TileY, SpriteOrigi
         return false;
     }
 
+    internal static bool Log(string family,ObjectPart part)=>
+        part.Tile is >=358 and <=361 or >=383 and <=386 or 409 or 411 or 434 or 436 &&
+        family.Equals("outdoorsTileSheet",StringComparison.OrdinalIgnoreCase) && DrawLayer(part.Layer);
+
     internal static MapTree? Plant(string family,int columns,ObjectPart part)
     {
         if(columns!=25 || !family.Equals("outdoorsTileSheet",StringComparison.OrdinalIgnoreCase) ||

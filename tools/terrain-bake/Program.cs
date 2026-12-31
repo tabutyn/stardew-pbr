@@ -3,6 +3,11 @@ using System.Numerics;
 using StardewPBR;
 using static StardewPBR.Terrain;
 
+if(args is ["--buildings",var target])
+{
+    BuildingBake.Write(target);
+    return;
+}
 if(args.Length!=1)throw new ArgumentException("Specify the output .bin.gz file.");
 var keys=TerrainCatalog.Registered().Append(TerrainCatalog.FloorGrid).ToArray();
 // Finish the archive in memory so a bad model cannot truncate the last good bake.

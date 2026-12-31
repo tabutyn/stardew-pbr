@@ -2894,6 +2894,7 @@ internal sealed partial class Capture
         if(!terrainSprites.UsesAssets)terrain.TraceCorners();
         if(wallpaper?.Perimeter is { } room)RegisterPerimeter(room);
         foreach(var q in draws)Paint(q);
+        BindLogs();
         draws.Clear();
         // The recruitment board occupies the bottom half of two
         // facade tiles and the row below. Leave the upper wall intact.

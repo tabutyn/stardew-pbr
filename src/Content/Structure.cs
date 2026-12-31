@@ -441,6 +441,7 @@ internal sealed partial class Builder
         else if(FurnitureModel(shape))b.FurnitureGeometry(shape,turn);
         else if(WizardRoomArt.Model(shape))b.Box(0,100,0,100,0,100);
         else if(NativeStorage.Model(shape))b.StorageCase(shape,turn);
+        else if(BuildingModels.Supports(shape))b.PlaceBuilding(shape,height,closedDoor);
         else if(shell.Width>0)b.Architecture(shape,height,closedDoor);
         else if(sections!=default && Sections.Useful(shape))
         {
