@@ -8,9 +8,7 @@ if(args.Length==2 && args[0]=="--stair-survey")
 }
 if(args.Length==2 && args[0] is "--town-survey" or "--forest-survey" or "--farm-survey" or "--backwoods-survey" or "--mountain-survey")
 {
-    SpriteWorldChecks.SurveyMap(args[1],Check,args[0] switch {
-        "--forest-survey"=>TerrainLayout.Forest,"--farm-survey"=>TerrainLayout.Farm,
-        "--mountain-survey"=>TerrainLayout.Outdoor,"--backwoods-survey"=>TerrainLayout.Backwoods,_=>TerrainLayout.Town});
+    SpriteWorldChecks.SurveyMap(args[1],Check,args[0][2..^"-survey".Length]);
     return;
 }
 if(args.Contains("--composite-check") || args.Contains("--composite-bench"))

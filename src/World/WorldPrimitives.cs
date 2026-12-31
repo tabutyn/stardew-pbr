@@ -17,7 +17,7 @@ internal abstract partial class WorldPrimitives
     internal static float PropSupport(Scene s,Cutout a)=>s.SheetSupport(a)+(a.AnchorY-a.Y);
     internal static bool Placed(Scene scene,Proxy p)=>p.Solid && p.Width>0 && p.Art.Height>0 &&
         !(scene.Terrain?.Landscape!=null && p.Form is Form.Cliff or Form.Plateau) &&
-        !(scene.Terrain!=null && !scene.Frame.SeparateFarmCliffs && p.Art.Kind==Kind.Ridge);
+        !(scene.Terrain!=null && !scene.Frame.DetachedCliffs && p.Art.Kind==Kind.Ridge);
 
     protected void EmitBody(Cutout art,ActorVolume volume,float front,Vector3 phase)
     {

@@ -8,7 +8,7 @@ internal readonly record struct TileInfo(bool Water, bool Deck=false, int? Surfa
     int? WaterZ=null, Kind? Material=null, int CliffFoot=0, int Stair=0, bool Walkable=false, int Side=0, byte TaperFoot=0, byte GrassRim=0, byte ArchFoot=0,
     bool CliffOpening=false, int DesertToe=0, bool DesertGrade=false, bool DesertRim=false, bool DesertNorth=false, bool HiddenStairCheek=false, bool EastApron=false,
     bool DesertSouth=false, bool DesertMesa=false, bool TreehouseTread=false, bool OrbitBackdrop=false, bool TreehouseLong=false, bool TreehouseWall=false,bool GorgeBed=false,bool QuarryLanding=false,bool WestGorgeLanding=false,bool IslandWestLanding=false,bool MineCeiling=false,bool BeachPier=false,bool SewerChannel=false,bool QuarryShoulder=false,bool ForestFarmRim=false,bool QuarryUpperToe=false,bool QuarryEastSide=false,byte TunnelSide=0,bool IslandOutlet=false,byte BackwoodsBand=0,byte RailBluffBand=0,bool IslandTrailReturn=false,bool IslandSandCrossing=false,bool IslandCavern=false,bool IslandCavernShrub=false,bool IslandShore=false,bool IslandEastShelf=false,bool IslandEastReturn=false,bool HilltopShoulder=false,int NorthBank=0,bool Molten=false,
-    short? NativeWalk=null, WalkLevels.Grade? NativeGrade=null, GroundRelief.Finish GroundFinish=default,CliffProfile? Cliff=null,bool StairCrown=false,bool DrainLip=false,bool GroveTerrace=false,bool GroveSand=false,bool HilltopCreek=false,bool GorgeSpur=false,bool TownTerrace=false,bool TownStoneStairs=false,bool NativeFlat=false,bool WildernessRim=false,bool MeadowCliff=false,WalkLevels.NativeStair? NativeStair=null,bool BeachEastReturn=false,byte RiverlandRim=0,bool WildernessPerimeter=false,bool IslandOutletShell=false,bool FourCornersCenter=false,bool FourCornersPond=false,bool BusStopBluff=false,bool MeadowCreek=false,bool FourCornersWest=false,bool IslandSoutheastCliff=false,bool CalderaLava=false,bool GroveEastShelf=false,bool MeadowBridge=false,bool MeadowBridgeLanding=false,bool TownStoneDeck=false,bool SiteSurface=false,bool PairedApproach=false,bool TimberDeck=false,bool LakeGorge=false,bool BusStopRim=false);
+    short? NativeWalk=null, WalkLevels.Grade? NativeGrade=null, GroundRelief.Finish GroundFinish=default,CliffProfile? Cliff=null,bool StairCrown=false,bool GroveTerrace=false,bool GroveSand=false,bool HilltopCreek=false,bool GorgeSpur=false,bool TownTerrace=false,bool TownStoneStairs=false,bool NativeFlat=false,bool WildernessRim=false,bool MeadowCliff=false,WalkLevels.NativeStair? NativeStair=null,bool BeachEastReturn=false,byte RiverlandRim=0,bool WildernessPerimeter=false,bool IslandOutletShell=false,bool FourCornersCenter=false,bool FourCornersPond=false,bool BusStopBluff=false,bool MeadowCreek=false,bool FourCornersWest=false,bool IslandSoutheastCliff=false,bool CalderaLava=false,bool GroveEastShelf=false,bool MeadowBridge=false,bool MeadowBridgeLanding=false,bool TownStoneDeck=false,bool SiteSurface=false,bool PairedApproach=false,bool TimberDeck=false,bool LakeGorge=false,bool BusStopRim=false);
 
 // All coordinates are local source pixels. Top and Bottom are screen
 // boundaries. The two cheek walls may terminate at different world Y.
@@ -557,7 +557,7 @@ internal sealed partial class Terrain
         bool hilltop=terraceRise==WalkLevels.HilltopRise;
         // Keep map-specific measured grades and explicit landing systems.
         // Regular outdoor courses share the same physical calibration.
-        if(f.Reconstruction.Calibrated && !f.FarmCliffs && !f.FixedTerraces &&
+        if(f.Reconstruction.Calibrated && !f.DetachedCliffs && !f.FixedTerraces &&
             (hilltop || terraceRise==WalkLevels.Rise) && tiles.Any(t=>t.Cliff!=null || t.IslandSoutheastCliff))
             terraceRise=f.Reconstruction.CliffRise;
         this.tiles=tiles;
@@ -578,7 +578,7 @@ internal sealed partial class Terrain
         Landscape=f.TerrainSprites?.Landscape;
         bool composite=f.TerrainSprites?.Mixed==true && tiles.Any(SiteOwned);
         bool assembled=Landscape!=null && !composite;
-        var walk=assembled || f.FarmCliffs?null:WalkLevels.Solve(tiles,columns,terraceRise);
+        var walk=assembled || f.DetachedCliffs?null:WalkLevels.Solve(tiles,columns,terraceRise);
         bool quarry=tiles.Any(t=>t.QuarryLanding);
         bool westGorge=tiles.Any(t=>t.WestGorgeLanding);
         bool upperQuarry=tiles.Any(t=>t.QuarryUpperToe);
@@ -653,7 +653,6 @@ internal sealed partial class Terrain
         if(!assembled)
         {
             world.Stage=SurfaceInput.Turf;
-            FitFarmEdges(f);
             if(composite)ReserveSurfaces(true);
             FitGroundTiers(f);
             FitCliffGrass(f);
@@ -678,11 +677,11 @@ internal sealed partial class Terrain
     void CollectConstraints(Frame f,bool hilltop,bool quarry,bool westGorge,bool upperQuarry,
         short[]? walk,Func<int,int,int> Datum,Func<int,Kind> At)
     {
-        if(!f.FarmCliffs && tiles.Any(tile=>tile.EastApron))FitIslandApron(f.Area);
+        if(!f.DetachedCliffs && tiles.Any(tile=>tile.EastApron))FitIslandApron(f.Area);
         // Read the terrain underneath foliage and use the fractional
         // position of the drawn cliff edge when picking.
         bool Ridge(int x,int y)=>Tile(x,y).Material==Kind.Ridge ||
-            (minePaint==null && !f.FarmCliffs && At(y*w+x)==Kind.Ridge);
+            (minePaint==null && !f.DetachedCliffs && At(y*w+x)==Kind.Ridge);
         void Wall(int x,int bottom,int rise,float offset,int slope)
         {
             int low=bottom<h?elevation[bottom*w+x]:0;
@@ -786,7 +785,7 @@ internal sealed partial class Terrain
             for(int x=0;x<w;x++)
             {
                 var cell=Tile(x,y);
-                if(!f.FarmCliffs && cell.TaperFoot!=0 && y%16==15)
+                if(!f.DetachedCliffs && cell.TaperFoot!=0 && y%16==15)
                 {
                     int across=(cell.TaperFoot-1)*16+x%16;
                     int bottom=y-3;
@@ -796,13 +795,13 @@ internal sealed partial class Terrain
                     PutCourse(x,left,right,Datum);
                     continue;
                 }
-                if(!f.FarmCliffs && cell.ArchFoot!=0 && y%16==15)
+                if(!f.DetachedCliffs && cell.ArchFoot!=0 && y%16==15)
                 {
                     Arch(x,y,cell.ArchFoot);
                     continue;
                 }
                 int foot=cell.CliffFoot;
-                if(!f.FarmCliffs && foot!=0 && y%16==15)
+                if(!f.DetachedCliffs && foot!=0 && y%16==15)
                 {
                     if(AttachedSide(x,y,foot,out _) ||
                        hilltop && HilltopShelfReturn(f.Area,x,y,foot))continue;
@@ -873,7 +872,7 @@ internal sealed partial class Terrain
             }
         }
         world.Stage=SurfaceInput.Stone;
-        if(!f.FarmCliffs && f.Profiles!=null)
+        if(!f.DetachedCliffs && f.Profiles!=null)
         {
             foreach(var (i,toe) in f.Profiles.CliffCaps)
                 if(!IsFace(i) && i/w<toe-terraceRise && !Tile(i%w,i/w).SurfaceZ.HasValue)
@@ -908,7 +907,7 @@ internal sealed partial class Terrain
                 else SetIncline(y*w+x,IslandTreehouseArt.Height(row),IslandTreehouseArt.Height(row+1));
             }
         world.Stage=SurfaceInput.Stone;
-        if(!f.FarmCliffs)FitSideReturns(f.Profiles);
+        if(!f.DetachedCliffs)FitSideReturns(f.Profiles);
         if(hilltop && f.Profiles!=null)
         {
             FitHilltopNorthShelf(f.Profiles,f.Area);
@@ -916,7 +915,7 @@ internal sealed partial class Terrain
         }
         // Resolve the whole shoreline where map layers are available.
         // Legacy snapshots only have a visible north wall.
-        if(!f.FarmCliffs)
+        if(!f.DetachedCliffs)
         {
             if(!tiles.Any(t=>t.FourCornersCenter))BuildRearApproaches();
             BuildGrassTurns(f.Profiles);
@@ -990,7 +989,7 @@ internal sealed partial class Terrain
         if(f.Profiles!=null)
         {
             FitVineWalls(f.Profiles);
-            if(!f.FarmCliffs)
+            if(!f.DetachedCliffs)
             {
                 FitCliffMouths(f.Profiles);
                 FitPaintedCliffReturns(f.Profiles,f.Area);
@@ -1033,7 +1032,7 @@ internal sealed partial class Terrain
         world.Stage=SurfaceInput.Stone;
         if(Landscape==null)PlacePartialCourses(f);
         if(hilltop)FitHilltopShelves(f);
-        if(!f.FarmCliffs && f.Profiles is {WetCliffs.Count:>0} coastal)FitWetCliffs(coastal);
+        if(!f.DetachedCliffs && f.Profiles is {WetCliffs.Count:>0} coastal)FitWetCliffs(coastal);
         if(f.Profiles is {SewerGrates.Count:>0} sewer)FitSewerGrates(f,sewer);
         MatchReturnEdges();
         FitPaintedEnds(f);
@@ -1193,7 +1192,6 @@ internal sealed partial class Terrain
                 floor[row*w+x]=low;
         }
 
-        WriteSideFloor();
         WriteWetCliffFloor(first,end);
         WriteRiverlandCapFloor(first,end);
         WriteIslandOutletShell(f.Area,first,end);
@@ -1679,7 +1677,7 @@ internal sealed partial class Terrain
         {
             var kind=s.Frame.Sprites[s.Frame.Owner[i]].Kind;
             int x=i%w,y=i/w;
-            if(IsFace(i) && !SideCell(i))
+            if(IsFace(i))
             {
                 if(Traced(i) || GradedCourse(i))
                 {
@@ -1760,7 +1758,7 @@ internal sealed partial class Terrain
                 s.Normal[i]=BankNormal(s,i,x,y,n);
                 s.Materials[i]=new Material(0,.87f);
             }
-            else if(CrossGrade(i) && (s.Ground[i] || !s.Frame.SeparateFarmCliffs && kind==Kind.Ridge))
+            else if(CrossGrade(i) && (s.Ground[i] || !s.Frame.DetachedCliffs && kind==Kind.Ridge))
             {
                 // A painted ridge can be part of a fitted grass grade.
                 // Preserve its fractional surface when classifying it as ground.
@@ -1779,7 +1777,7 @@ internal sealed partial class Terrain
                     n.X>.52f && Tile(x,y).IslandTrailReturn || n.X<-.52f && Tile(x,y).IslandEastReturn);
                 s.Materials[i]=new Material(0,.84f);
             }
-            else if(!s.Frame.SeparateFarmCliffs && kind==Kind.Ridge)
+            else if(!s.Frame.DetachedCliffs && kind==Kind.Ridge)
             {
                 s.Ground[i]=true;
                 s.Height[i]=elevation[i];

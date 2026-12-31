@@ -1022,7 +1022,7 @@ internal sealed partial class Survey : WorldPrimitives
         // cannot see the slope. Preserve the visible bank's own texels.
         bool shoreRock=!wave && rock!=null && owner<0 && sheet==null && height<0 &&
             (normal.Z>0 && normal.Z<.99f && normal.Y+normal.Z<=0 ||
-             scene.Frame.FarmCliffs && normal.Y>.99f && Abs(normal.Z)<.01f);
+             scene.Frame.PlumbBanks && normal.Y>.99f && Abs(normal.Z)<.01f);
         bool sideRock=rock!=null && sheet==null && (rockSide && !artAngle || Abs(normal.X)>.99f && Abs(normal.Z)<.01f &&
             (owner>=0 ? scene.Proxies[owner].Form is Form.Plateau or Form.Cliff : scene.Terrain!=null));
         bool mesaBack=rock!=null && sheet==null && owner<0 && !artAngle && normal.Y<-.99f &&

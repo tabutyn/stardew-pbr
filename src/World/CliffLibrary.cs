@@ -479,34 +479,6 @@ internal sealed partial class Terrain
     Dictionary<int,short> farmBacks=new(),farmFeet=new();
     internal bool FarmBack(int i)=>farmBacks.Count!=0 && farmBacks.ContainsKey(i);
 
-    void FitFarmEdges(Frame frame)
-    {
-        if(frame.Profiles is not { } art)return;
-        if(!frame.NativeFarmCourses)
-        {
-            if(art.FarmSides.Count>0 && tiles.Any(t=>t.BackwoodsBand!=0))FitSideRuns(frame,art);
-            return;
-        }
-        farmBacks=new();
-        farmFeet=new();
-        // Front-layer grass occludes the last walkable strip. The rear
-        // cut sits at the world lip, a full rise beyond its projected row.
-        foreach(var (left,top) in art.FarmForeground)
-        for(int x=Math.Max(left,0);x<Math.Min(left+16,w);x++)
-        for(int y=Math.Max(top,1);y<Math.Min(top+16,h);y++)
-        {
-            int i=y*w+x;
-            if(IsFace(i) || IsFace(i-w) || IsRamp(i) || IsRamp(i-w) ||
-                elevation[i]-elevation[i-w]<24)continue;
-            short low=elevation[i-w];
-            farmBacks[i]=low;
-            for(int j=y;j<Math.Min(top+16,h);j++)farmFeet[j*w+x]=low;
-            break;
-        }
-
-        FitSideRuns(frame,art);
-    }
-
     Dictionary<int,int> stairShoulderBacks=new();
     internal bool StairShoulderBack(int i)=>stairShoulderBacks.ContainsKey(i);
 

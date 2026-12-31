@@ -262,30 +262,25 @@ internal sealed partial class Terrain
 
 internal sealed partial class Terrain
 {
-    // A guide identifies the two landings. The alpha of each end stone
-    // decides which one is visible through a notch in the painted return.
+    // End-stone alpha exposes the landing behind a painted return.
     void FitPaintedEnds(Frame frame)
     {
         if(frame.TerrainSprites is not { } map)return;
         int ox=frame.Area.X,oy=frame.Area.Y;
-        bool trail=map.Wall(12,29)==438 && map.Wall(12,31)==419 && map.Wall(16,31)==416;
-        bool beach=map.Wall(39,13)==469 && map.Wall(39,16)==544 && map.Wall(42,16)==541;
-        bool corners=map.Wall(29,4)==467 && map.Wall(36,10)==466 && map.Wall(31,36)==1685;
+        bool masked=false;
+        // Four consecutive frames in a column of the same outdoor sheet.
+        bool FullReturn(int x,int y,int head)=>map.Outdoor(x,y+3) is { } course &&
+            course.Frame(3,"Buildings",true)==head && course.Frame(2,"Buildings",true)==head+25 &&
+            course.Frame(1,"Buildings",true)==head+50 && course.Frame(0,"Buildings",true)==head+75;
         for(int left=0;left+16<=w;left+=16)
         for(int top=0;top+16<=h;top+=16)
         {
             int tx=(ox+left)/16,ty=(oy+top)/16;
             int tile=map.Wall(tx,ty);
-            if(beach && tx==32 && ty<=6 && map.Wall(33,3)==541 && map.Wall(32,1)==386)
-            {
-                // The fence returns along the low side of the jamb.
-                // Carry the landing beneath its entire post run.
-                int low=left+16<w && (uint)(64-oy)<h?Level(left+16,64-oy):terraceRise;
-                for(int y=top;y<top+16;y++)
-                for(int x=left;x<left+16;x++)
-                    if(HilltopDry(Tile(x,y)))SurveyLevel(x,y,low);
-            }
-            if(beach && tx==26 && ty==3 && map.Tile(tx,ty,"Front")==441 && map.Wall(tx,7)==541)
+            // A cap can be on Front over water. Only solid cap pixels
+            // cover the water and only a complete course supports the cap.
+            int cap=Tile(left,top).Water?map.Tile(tx,ty,"Front",staticOnly:true):-1;
+            if(cap is 441 or 444 && FullReturn(tx,ty+1,cap+25))
             {
                 for(int y=top;y<top+16;y++)
                 for(int x=left;x<left+16;x++)
@@ -294,37 +289,29 @@ internal sealed partial class Terrain
                         map.Pixel("Front",ox+x,oy+y) is not uint ink || ink>>24<128)continue;
                     SurveyLevel(x,y,terraceRise);
                     distance[y*w+x]=0;
+                    masked=true;
                 }
             }
-            if(trail && tx==12 && ty==29)
+            // A rail along the low side of a return shares its foot landing.
+            if(tile is 386 or 411 or 436 or 383)
             {
-                // The lip over the road ends abruptly on the east side,
-                // before the painted planks begin.
-                for(int y=top;y<top+16;y++)
-                for(int x=left;x<left+16;x++)
+                int start=ty;
+                while(map.Wall(tx,start-1) is 386 or 411 or 436)start--;
+                if(FullReturn(tx+1,start,466) && map.Wall(tx,start+3) is 386 or 411)
                 {
-                    if(!HilltopDry(Tile(x,y)) || map.Pixel("Buildings",x+ox,y+oy) is not uint ink)continue;
-                    int z=ink>>24>=128?frame.Reconstruction.CliffRise:0;
-                    SurveyLevel(x,y,z);
-                    if(z>0 && y>0 && Level(x,y-1)==0)farmBacks[y*w+x]=0;
+                    int toe=(start+4)*16-oy;
+                    int low=left+16<w && (uint)toe<h?Level(left+16,toe):terraceRise;
+                    for(int y=top;y<top+16;y++)
+                    for(int x=left;x<left+16;x++)
+                        if(HilltopDry(Tile(x,y)))SurveyLevel(x,y,low);
                 }
             }
-            if(corners && ty==3 && tx is >=26 and <=33 && tile==16 &&
-                map.Wall(tx,7) is 542 or 543)
-            {
-                // Empty collision squares must not pull a single patch
-                // of turf down a storey behind a complete rock course.
-                int z=2*terraceRise;
-                for(int y=top;y<top+16;y++)
-                for(int x=left;x<left+16;x++)
-                    if(HilltopDry(Tile(x,y)))SurveyLevel(x,y,z);
-            }
-
             int side=tile switch {466 or 491 or 516=>-1,469 or 494 or 519=>1,_=>0};
             if(side==0)continue;
             int outside=left+(side>0?16:-1);
             if((uint)outside>=w)continue;
-            bool tread=beach && tx==39 && ty is 13 or 14 && map.Tile(tx,ty,"Back") is 338 or 339;
+            bool tread=tile is 466 or 469 && FullReturn(tx,ty,tile) &&
+                map.Tile(tx,ty,"Back") is 338 or 339 && map.Tile(tx+side,ty,"Back") is 338 or 339;
             for(int y=top;y<top+16;y++)
             {
                 int near=y*w+outside;
@@ -353,6 +340,6 @@ internal sealed partial class Terrain
                 }
             }
         }
-        if(beach)WaterPixels.RemoveAll(i=>distance[i]==0);
+        if(masked)WaterPixels.RemoveAll(i=>distance[i]==0);
     }
 }

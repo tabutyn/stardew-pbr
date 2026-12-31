@@ -28,7 +28,7 @@ internal static class NoteGeometryChecks
         for(int x=32;x<80;x++)owners[y*w+x]=1;
         var frame=new Frame(w,h,new byte[3*w*h],owners,
             new[]{new Sprite(Kind.Ground,0,0,w,h),new Sprite(Kind.Water,0,0,w,h)},
-            Array.Empty<Vector2>(),Tiles:tiles,FarmCliffs:true){Profiles=new(w,h)};
+            Array.Empty<Vector2>(),Tiles:tiles,PlumbBanks:true){Profiles=new(w,h)};
         var scene=new Scene(frame);
         var land=scene.Terrain!;
         var lip=scene.Pick(40,32);
@@ -147,7 +147,7 @@ internal static class NoteGeometryChecks
         // the wall. Only the latter belongs in the wall's normal field.
         rgb[Texel(x,crease-1)*3+1]=240;
         rgb[Texel(x,crease+1)*3+1]=120;
-        var nativeFrame=frame with {Rgb=rgb,Tiles=tiles,FarmCliffs=false};
+        var nativeFrame=frame with {Rgb=rgb,Tiles=tiles,PlumbBanks=false};
         var native=new Scene(nativeFrame);
         var lip=native.Pick(x,top+4);
         var face=native.Pick(x,crease);
@@ -191,7 +191,7 @@ internal static class NoteGeometryChecks
             backing[i]=wet?sea:stone;
             reference[i]=WaterSurface.Reference(backing[i]);
         }
-        var scene=new Scene(frame with {FarmCliffs=false,Tiles=tiles,Rgb=rgb,
+        var scene=new Scene(frame with {PlumbBanks=false,Tiles=tiles,Rgb=rgb,
             Owner=owner,Underlay=backing,ShoreReference=reference});
         int wall=(toe-1)*w+x,water=toe*w+x;
         var bank=scene.Pick(x,toe-1);

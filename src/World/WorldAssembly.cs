@@ -103,7 +103,7 @@ internal sealed partial class WorldAssembly : WorldPrimitives
                     Quad(at+MineShaftMouth.Square(k),at+MineShaftMouth.Square(k+1),
                         at+MineShaftMouth.Lip(k+1),at+MineShaftMouth.Lip(k),Vector3.UnitZ);
             }
-            bool BackdropAt(int x,int y)=>removed?.Contains(y*w+x)==true || land.Instanced(x,y) || land.SideCell(y*w+x) || backdrop && land.OrbitBackdropAt(x,y) || Fitted(x,y);
+            bool BackdropAt(int x,int y)=>removed?.Contains(y*w+x)==true || land.Instanced(x,y) || backdrop && land.OrbitBackdropAt(x,y) || Fitted(x,y);
             bool Fitted(int x,int y)=>land.CoastAt(x,y)!=null;
             var runs=new Dictionary<(int,int,float,bool),int>();
             var inclinedRuns=new Dictionary<(int,int,float,float),int>();
@@ -387,16 +387,6 @@ internal sealed partial class WorldAssembly : WorldPrimitives
                 var cell=land.Corners(i);
                 Quad(new(x,y+cell.A,cell.A),new(x+1,y+cell.B,cell.B),
                     new(x+1,y+1+cell.C,cell.C),new(x,y+1+cell.D,cell.D),cell.Normal);
-            }
-            foreach(var side in land.SideRuns)
-            {
-                var offset=new Vector3(side.Left,side.Top+side.High,side.High);
-                for(int j=0;j<side.Panels.Count;j++)
-                {
-                    var panel=side.Panels[j];
-                    Quad(panel.A+offset,panel.B+offset,panel.C+offset,panel.D+offset,panel.Normal,
-                        rockSide:panel.Normal.Z<.8f);
-                }
             }
             foreach(var (i,tuft) in land.CliffGrass)
             {

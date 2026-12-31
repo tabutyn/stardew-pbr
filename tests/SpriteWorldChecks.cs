@@ -29,11 +29,14 @@ internal static class SpriteWorldChecks
             var land=new Terrain(f,f.Tiles);
             check(land.Height(40*80+40)==12 && land.Support(40,41)==12 && land.Height(40*80+24)==0,
                 $"{layout} explicit map elevation survives the final projection without lifting its neighbor");
+            var banks=new Terrain(f with {PlumbBanks=true},f.Tiles);
+            check(Enumerable.Range(0,80*80).All(i=>land.Height(i)==banks.Height(i) &&
+                land.SourceAt(i)==banks.SourceAt(i)), $"{layout} changing shore style leaves dry terrain intact");
             if(layout==TerrainLayout.Outdoor)
                 check(land.DrySteps().Count(step=>step.Step==12)==4,
                     "the final join audit includes all four boundaries of an authored height override");
         }
-        var farm=new TerrainSpriteMap.Builder(6,5,TerrainLayout.Farm);
+        var farm=new TerrainSpriteMap.Builder(6,5,TerrainLayout.Outdoor);
         for(int x=0;x<6;x++)farm.Add(x,2,new(Rock,"Front",413,TerrainRole.Crest));
         var occluded=new Scene(Slice(farm.Finish(),0,0,6,5));
         check(occluded.Terrain!.Height(44*96+48)==SpriteTile.Rise && occluded.Terrain.Support(48,45)==0 &&
@@ -581,7 +584,7 @@ internal static class SpriteWorldChecks
     static void StairCorners(Action<bool,string> check)
     {
         const int width=10,height=14;
-        var b=new TerrainSpriteMap.Builder(width,height,TerrainLayout.Backwoods);
+        var b=new TerrainSpriteMap.Builder(width,height,TerrainLayout.Outdoor);
         for(int x=0;x<width;x++)
         for(int y=0;y<height;y++)
         {
@@ -644,7 +647,7 @@ internal static class SpriteWorldChecks
                 })),
             "a slightly proud timber head eases within its apron and both painted turns remain flat turf");
 
-        var shortFlight=new TerrainSpriteMap.Builder(width,height,TerrainLayout.Backwoods);
+        var shortFlight=new TerrainSpriteMap.Builder(width,height,TerrainLayout.Outdoor);
         for(int x=0;x<width;x++)
         for(int y=0;y<height;y++)
         {
@@ -673,7 +676,7 @@ internal static class SpriteWorldChecks
         CheckHiddenSlope(paired,64,98,142,54,SpriteTile.Rise,check,0xff224477);
         Projection(paired,check);
 
-        var shortcut=new TerrainSpriteMap.Builder(width,height,TerrainLayout.Backwoods);
+        var shortcut=new TerrainSpriteMap.Builder(width,height,TerrainLayout.Outdoor);
         for(int x=0;x<width;x++)
         for(int r=0;r<5;r++)
         {
@@ -895,8 +898,8 @@ internal static class SpriteWorldChecks
         check(dry.WaterPixels.Count==640 && dry.WaterPixels.SequenceEqual(rippled.WaterPixels) &&
             Enumerable.Range(0,1024).All(i=>dry.Height(i)==rippled.Height(i)),
             "town keeps the same exposed bed under temporary waves in play and review");
-        var pond=wet with {FarmCliffs=true,Owner=Enumerable.Repeat(1,1024).ToArray(),
-            TerrainSprites=new TerrainSpriteMap.Builder(2,2,TerrainLayout.Farm).Finish()};
+        var pond=wet with {PlumbBanks=true,Owner=Enumerable.Repeat(1,1024).ToArray(),
+            TerrainSprites=new TerrainSpriteMap.Builder(2,2,TerrainLayout.Outdoor).Finish()};
         var surface=new Terrain(pond,pond.Tiles!);
         check(surface.WaterPixels.Count==1024 && Enumerable.Range(0,1024).All(i=>surface.Height(i)==-8),
             "Farm layered terrain uses the captured pond mask even under animated foreground art");
@@ -1001,7 +1004,8 @@ internal static class SpriteWorldChecks
         check(Enumerable.Range(2,4).All(y=>join.At(2,y).Z+SpriteTile.Rise==join.At(3,y).Z),
             "a second cap under a return cannot raise a strip of turf above its neighboring field");
 
-        var river=new TerrainSpriteMap.Builder(4,12,true,true);
+        var river=new TerrainSpriteMap.Builder(4,12,TerrainLayout.Outdoor);
+        for(int x=0;x<4;x++)river.Add(x,10,new(Rock,"Back",1246,TerrainRole.Ground));
         for(int x=0;x<4;x++)
         for(int j=0;j<4;j++)river.Add(x,6+j,new(Rock,"Buildings",467+25*j,TerrainRole.Wall));
         var wet=Slice(river.Finish(),0,10,4,2);
@@ -1252,7 +1256,7 @@ internal static class SpriteWorldChecks
             int width=int.Parse(info[1]),height=int.Parse(info[2]);
             var layout=name.Split('-')[0] switch {
                 "Town"=>TerrainLayout.Town,"Forest" when width==120=>TerrainLayout.Forest,
-                "Farm"=>TerrainLayout.Farm,"Backwoods"=>TerrainLayout.Backwoods,_=>TerrainLayout.Outdoor};
+                _=>TerrainLayout.Outdoor};
             var b=new TerrainSpriteMap.Builder(width,height,layout);
             var walls=new Dictionary<(int,int),SpriteKey>();
             var sheets=new Dictionary<string,int>();
@@ -1312,14 +1316,14 @@ internal static class SpriteWorldChecks
         check(rigid && sprites>0,$"{name} keeps {sprites} rigid sprites, {land.Conflicts.Length} exposed contacts for asset review");
     }
 
-    internal static void SurveyMap(string path,Action<bool,string> check,TerrainLayout layout)
+    internal static void SurveyMap(string path,Action<bool,string> check,string site)
     {
-        string name=layout==TerrainLayout.Outdoor?"Mountain":layout.ToString();
-        bool forest=layout==TerrainLayout.Forest;
-        var (width,height)=layout switch {
-            TerrainLayout.Outdoor=>(135,41),
-            TerrainLayout.Farm=>(80,65), TerrainLayout.Backwoods=>(50,40),
-            TerrainLayout.Forest=>(120,120), _=>(130,110)};
+        string name=char.ToUpperInvariant(site[0])+site[1..];
+        bool forest=name=="Forest";
+        var layout=name switch {"Forest"=>TerrainLayout.Forest,"Town"=>TerrainLayout.Town,_=>TerrainLayout.Outdoor};
+        var (width,height)=name switch {
+            "Mountain"=>(135,41),"Farm"=>(80,65),"Backwoods"=>(50,40),
+            "Forest"=>(120,120),_=>(130,110)};
         var b=new TerrainSpriteMap.Builder(width,height,layout);
         int count=0;
         var sheets=new Dictionary<string,int>();
@@ -1345,7 +1349,7 @@ internal static class SpriteWorldChecks
         }
         var map=b.Finish();
         var land=map.Landscape!;
-        if(layout!=TerrainLayout.Outdoor)CheckStairVisits(map,name,check);
+        if(name!="Mountain")CheckStairVisits(map,name,check);
         var report=land.Inventory.ToArray();
         Console.WriteLine(string.Join(" ",report.GroupBy(r=>r.Function).Select(g=>$"{g.Key}={g.Sum(r=>r.Count)}")));
         Console.WriteLine($"{land.RegionCount} fields, {land.Flights.Length} flights, {land.SplitTiles} layered tiles");
@@ -1435,7 +1439,7 @@ internal static class SpriteWorldChecks
         }
         if(joins>0 || flights.Length>0)
             check(joins>0 && cracks==0,$"{name} open landing seams, {cracks} cracks across {joins} shared ground edges");
-        if(layout==TerrainLayout.Outdoor)
+        if(name=="Mountain")
         {
             var yard=new Scene(Slice(map,0,0,36,31)).Terrain!;
             float H(int x,int y)=>heights[y*16*width*16+x*16+8];
@@ -1509,7 +1513,7 @@ internal static class SpriteWorldChecks
                 "a raised side meets its graded neighbours without counting the upper datum twice");
             return;
         }
-        if(layout==TerrainLayout.Farm)
+        if(name=="Farm")
         {
             check(land.At(73,63).Asset==null && land.Source(73,63)?.Source.Id==587 &&
                 land.Surface(73,63)?.Key.Id==587 && land.Grade(73,63,out var ground) &&
@@ -1529,7 +1533,7 @@ internal static class SpriteWorldChecks
             }
             return;
         }
-        if(layout==TerrainLayout.Backwoods)
+        if(name=="Backwoods")
         {
             check(land.UnmetGrades==0 && land.At(1,1).Z==2*rise && land.At(27,13).Z==rise &&
                 land.At(14,30).Z==rise && land.At(14,37).Z==-28 && land.At(45,30).Z==0 && land.At(30,36).Z==rise,

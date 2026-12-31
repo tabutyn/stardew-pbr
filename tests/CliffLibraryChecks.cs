@@ -427,7 +427,7 @@ internal static class CliffLibraryChecks
     static void CheckNativeCliffTurns(Action<bool,string> check)
     {
         const int width=112,left=208,top=96;
-        var map=new TerrainSpriteMap.Builder(20,16,TerrainLayout.Backwoods);
+        var map=new TerrainSpriteMap.Builder(20,16,TerrainLayout.Outdoor);
         var rock=new CliffArt(469,494,519,544,444);
         for(int x=0;x<20;x++)
         for(int y=0;y<16;y++)
@@ -880,18 +880,7 @@ internal static class CliffLibraryChecks
 
     static void FarmCourses(CliffProfile rock,Action<bool,string> check)
     {
-        const int w=64,h=160;
         int rise=Reconstruction.Game.CliffRise;
-        var tiles=new TileInfo[w*h/256];
-        var profiles=new SpriteProfiles(w,h);
-        for(int x=1;x<=2;x++)
-        {
-            tiles[7*4+x]=new(false,CliffFoot:542,Cliff:rock);
-            profiles.RegisterCliff(x,7,rock);
-        }
-        var frame=new Frame(w,h,new byte[w*h*3],new int[w*h],new[]{new Sprite(Kind.Ground,0,0,w,h)},
-            Array.Empty<Vector2>(),Tiles:tiles,Area:new(144,0,w,h),FarmCliffs:true)
-            {Reconstruction=Reconstruction.Game,Profiles=profiles,NativeFarmCourses=true};
         check(!typeof(Terrain).Assembly.GetManifestResourceNames().Any(n=>
             n.StartsWith("StardewPBR.TerrainSeeds.",StringComparison.Ordinal)),
             "the terrain build ships no map drawing resources");
@@ -906,8 +895,6 @@ internal static class CliffLibraryChecks
         terraces=WalkLevels.Solve(stack,3,rise);
         check(terraces!=null && terraces[1]==rise && terraces[15]==0 && terraces[33]<0,
             "a wet break prevents an unrelated rock face lifting the upper terrace");
-        check(!StandardFarmLayout.Native((x,y)=>543),
-            "a custom Farm does not inherit stock terrace outlines from individual rock tiles");
         check(CliffArt.Match(541,new CliffArt(16,491,516,541).At,466)==new CliffArt(466,491,516,541) &&
             CliffArt.Match(544,new CliffArt(413,494,519,544).At,469)==new CliffArt(469,494,519,544) &&
             CliffArt.Match(1957,new CliffArt(259,1907,1932,1957).At,468)==new CliffArt(468,1907,1932,1957) &&

@@ -8,7 +8,7 @@ Start [Stardew PBR - Latest](tools/launch/README.md). Press **X** to select a na
 | --- | --- | --- |
 | 1. Read native data | [Game](src/Game/Capture.cs) and [map adapter](src/Game/Maps/MapTerrain.cs) | Collect layers, map dimensions, sprite frames and changes to live objects. Convert game types at the boundary. |
 | 2. Identify an asset | [Content](src/Content) | Add a reusable shape, paint fit and material. Keep the stable ID when revising geometry. [CliffAtlas](src/Content/CliffAtlas.cs) classifies native cliff art. [RoomCatalog](src/Content/RoomCatalog.cs) registers the Saloon and Manor families and rejects duplicate designs. |
-| 3. Resolve placement | [WorldBuilder](src/World/WorldBuilder.cs) and [guides](src/World/Guides) | Resolve support, joins and replacement of previous patches before publication. Describe regional anchors in [location data](src/Content/Locations). Only competing stair patches currently use the explicit priority policy. |
+| 3. Resolve placement | [WorldBuilder](src/World/WorldBuilder.cs) and [SpriteLandscape](src/World/SpriteLandscape.cs) | Resolve support, joins and replacement of previous patches before publication. [Location adapters](src/Content/Locations) still handle some mixed surfaces and landmarks. Only competing stair patches currently use the explicit priority policy. |
 | 4. Assemble the scene | [WorldAssembly](src/World/WorldAssembly.cs) and [WorldModels](src/World/WorldModels.cs) | Emit joined terrain, indexed model instances and transforms. The scene owns cached ground and caster geometry. Reuse it across camera changes. |
 | 5. Shade a view | [Rendering](src/Rendering) | Gameplay resolves native sprite coverage. Orbit rasterizes the scene from the selected angle. Both encode visible surfaces through [Receiver](src/Rendering/GpuFrame.cs) and use the [GPU compositor](src/Rendering/GpuComposite.cs). [PoseSnapshot](src/Rendering/ActorCoverage.cs) detects changed cutouts even if the caller reuses an array. |
 | 6. Inspect the result | [Developer](src/Developer) and [X panel](src/Game/Developer/DeveloperPanel.cs) | Request a location, view or setting. Pick the displayed surface for feedback. Keep the saved decisions separate from the [packaged catalog](src/Content/SpriteCatalog.cs). |
@@ -18,11 +18,11 @@ For a new instance of an existing sprite, start with its native match and transf
 ## How the Standard Farm gets its heights
 
 1. The native sheet family and tile ID identify a [baked body](tools/terrain-bake/README.md). The map, tile position and layer identify a placement. Two terrain layers can contribute different parts of one cell.
-2. [SpriteLandscape](src/World/SpriteLandscape.cs) finds connected ground across the full layout before selecting the camera window. On the stock Standard Farm this produces nine regions. The number and boundaries come from the tiles. The saved Farm drawings remain in the repository for comparison and are excluded from the build.
+2. [SpriteLandscape](src/World/SpriteLandscape.cs) finds connected ground across the full layout before selecting the camera window. On the stock Standard Farm this produces nine regions. The number and boundaries come from the tiles. All saved drawings are archived and excluded from the build. Standard Farm and Backwoods use the same outdoor detection as other maps.
 3. Compatible rock stacks connect the regions. A complete course rises 54 world units, so matching courses on a common lower level reach the same height. A side return, crest and toe have distinct contact profiles. Count complete courses, not individual atlas rows. Seat the stack from its base and report incompatible endpoints. Only the intervening ground may grade between supports.
 4. [TerrainLayers](src/World/TerrainLayers.cs) selects exposed paint. A partial rock placement references the same vertices and selects original pairs of triangles. [WorldAssembly](src/World/WorldAssembly.cs) publishes terrain for play, orbit, picking and shadows. A camera cut supplies no evidence for a physical wall. Add real sides and undersides to the asset when needed.
 
-Coverage is still incomplete for physical surfaces hidden by opaque foregrounds. The current masks can represent visible portions from several layers without preserving a complete independent floor under every solid. Turf detail, some landings, water and regional terrain still have runtime construction paths. Other maps may still consume legacy surveys. Use [the contact scan](tools/world-audit/README.md#rigid-rocks) to separate a changed asset from a disagreement between rigid placements.
+Coverage is still incomplete for physical surfaces hidden by opaque foregrounds. The current masks can represent visible portions from several layers without preserving a complete independent floor under every solid. Turf detail, some landings, water and regional terrain still have runtime construction paths. Some mixed locations still use coded contact and support rules. The launcher, runtime and scanners no longer read a drawing to set terrain heights. Use [the contact scan](tools/world-audit/README.md#rigid-rocks) to separate a changed asset from a disagreement between rigid placements.
 
 ## What builds where
 
@@ -49,7 +49,7 @@ dotnet build src -c Release -p:GamePath="$game"
 dotnet build tools/world-audit -c Release -p:GamePath="$game"
 dotnet tools/world-audit/bin/Release/net8.0/WorldAudit.dll "$content" --fingerprint --overlap > layouts.tsv
 dotnet tools/world-audit/bin/Release/net8.0/WorldAudit.dll "$content" Farm_Mining --claims > farm.tsv 2> decisions.txt
-dotnet run --project tests -c Release -- --survey-audit
+dotnet run --project tools/cliff-audit -c Release -p:GamePath="$game" -- "$content" --final
 ```
 
 Use the runtime architecture compatible with the game libraries. On Apple silicon the installed x64 game libraries may require an x64 .NET runtime for the map tools. See the [cliff](tools/cliff-audit/README.md) and [water](tools/water-audit/README.md) scans for broader coverage.

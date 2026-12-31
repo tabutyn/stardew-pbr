@@ -121,7 +121,7 @@ internal static class BackwoodsChecks
             !stone.UnderCliffLip(At(371,518),1),
             "the road tunnel clears the center of the arch while blocking rays through its rim and piers");
 
-        var map=new TerrainSpriteMap.Builder(30,24,TerrainLayout.Backwoods);
+        var map=new TerrainSpriteMap.Builder(30,24,TerrainLayout.Outdoor);
         var course=new CliffArt(467,492,517,542);
         for(int x=0;x<30;x++)
         for(int y=0;y<24;y++)

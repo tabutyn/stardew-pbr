@@ -3065,7 +3065,8 @@ internal sealed partial class Capture
                 world.Paint[id]=tree;
         }
         return new(w,h,rgb,owner,sprites,lights,trees.Values.Where(t=>t.Top!=0).Concat(forest.Values).Concat(orchardTrees.Values.Where(t=>t.Top!=0)).ToArray(),
-            tiles,region,Standard,underlay){ReviewSources=reviewSources,Reconstruction=Reconstruction.Game,Indoors=!outdoorsMap,ShoreReference=bed,FixedTerraces=fixedTerraces,NativeFarmCourses=farmCourses,TurfHeights=FitGroundTiers(),
+            tiles,region,PlumbBanks:Standard,Underlay:underlay){
+            DetachedCliffs=Standard && !terrainSprites.UsesAssets,ReviewSources=reviewSources,Reconstruction=Reconstruction.Game,Indoors=!outdoorsMap,ShoreReference=bed,FixedTerraces=fixedTerraces,TurfHeights=FitGroundTiers(),
             TerraceRise=Hilltop?WalkLevels.HilltopRise:WalkLevels.Rise,Profiles=profiles,TerrainSprites=terrainSprites,World=world,Railings=railings.Values.ToArray(),Suspensions=spans};
     }
 }

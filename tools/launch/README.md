@@ -32,7 +32,6 @@ latest_profile="$profile"
 latest_save='MyStandardFarm_123456789'
 dotnet='/absolute/path/to/dotnet'
 # Optional when drafts already live outside the checkout
-# terrain_edits='/absolute/path/to/existing/terrain-edits'
 ```
 
 ```bash
@@ -53,8 +52,7 @@ Save local paths in `%LOCALAPPDATA%\StardewPBRLauncher\settings.json`. The profi
     "Game": "D:/StardewOffline/Game",
     "Profile": "D:/StardewOffline/Profile",
     "Save": "MyStandardFarm_123456789"
-  },
-  "TerrainEdits": "C:/Repos/stardew-pbr/terrain-edits"
+  }
 }
 ```
 
@@ -67,4 +65,4 @@ To open the title screen, omit `Save` from `LatestRuntime`. If the entire `Lates
 
 ## Shared work
 
-Latest caches one build per commit. It advances local `main` only when safe and keeps a committed local `main` that includes newer work. It never pushes. Notes, approvals, graphics defaults and saved terrain stay outside the build cache. Commit and sync intentional changes to `graphics-defaults.json`, `sprite-inventory.json`, `world-notes.json`, `world-note-deletions.json` and `terrain-edits/` through Git. If an incoming change overlaps a draft, reconcile the draft before relying on updated review records.
+Latest caches one build per commit. It advances local `main` only when safe and keeps a committed local `main` that includes newer work. It never pushes. Notes, approvals and graphics defaults stay outside the build cache. Sync changes to `graphics-defaults.json`, `sprite-inventory.json`, `world-notes.json` and `world-note-deletions.json` through Git. Historical terrain drawings stay in the repository. Latest does not read them.

@@ -288,7 +288,7 @@ internal static class CliffTests
         ridge.Join(owner,items,solids,profiles:art);
         var sprites=items.Select((k,i)=>solids.GetValueOrDefault(i,new Sprite(k,0,0,0,0))).ToArray();
         var scene=new Scene(new Frame(w*2,h,new byte[6*w*h],owner,sprites,Array.Empty<Vector2>(),
-            FarmCliffs:true){Profiles=art});
+            PlumbBanks:true){DetachedCliffs=true,Profiles=art});
         int id=Array.FindIndex(sprites,s=>s.Kind==Kind.DiagonalRidge);
         var p=scene.Proxies[id];
         check(p.Mesh!=null && owner[72*w*2+70]==2 && owner[68*w*2+111]==0,
@@ -1131,7 +1131,7 @@ internal static class CliffTests
         var world=new WorldGeometry{Rim=rim};
         var frame=new Frame(w,h,new byte[3*w*h],owners,kinds.Select((k,i)=>
             sprites.GetValueOrDefault(i,new Sprite(k,0,0,0,0))).ToArray(),Array.Empty<Vector2>(),Tiles:tiles,
-            FarmCliffs:true){World=world};
+            PlumbBanks:true){DetachedCliffs=true,World=world};
         var scene=new Scene(frame);
         var land=scene.Terrain!;
         float Z(int y)=>scene.Pick(center,y).Point.Z;

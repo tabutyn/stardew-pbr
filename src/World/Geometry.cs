@@ -218,7 +218,7 @@ internal readonly record struct Proxy(Sprite Art,Form Form,float Front,float Dep
 
     public void Rasterize(int id,int w,int h,byte[] heights,int[] owners,float support=0,
         Dictionary<int,(int Owner,float Bottom)>? overhangs=null,
-        Dictionary<int,(int Owner,ShadowGap Gap)>? openings=null,Terrain? terrain=null)
+        Dictionary<int,(int Owner,ShadowGap Gap)>? openings=null)
     {
         if(!Solid || Art.Width<=0 || Art.Height<=0)return;
         if(Mesh!=null)

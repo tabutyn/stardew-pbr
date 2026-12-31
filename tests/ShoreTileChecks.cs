@@ -362,7 +362,7 @@ static class ShoreTileChecks
         foreach(var (x,y) in fit.Cells)coast[y*3+x]=fit.Mesh(x,y);
         var frame=new Frame(w,h,new byte[3*w*h],Enumerable.Range(0,w*h).Select(i=>i/w>=24?1:0).ToArray(),
             new[]{new Sprite(Kind.Ground,0,0,w,h),new Sprite(Kind.Water,0,0,w,h)},Array.Empty<Vector2>(),
-            Tiles:Enumerable.Range(0,12).Select(i=>new TileInfo(i>=3)).ToArray(),FarmCliffs:true)
+            Tiles:Enumerable.Range(0,12).Select(i=>new TileInfo(i>=3)).ToArray(),PlumbBanks:true)
             {World=new(){Coast=coast}};
         var scene=new Scene(frame);
         check(Enumerable.Range(0,h).All(y=>Math.Abs(scene.Height[y*w+23]-Math.Clamp((23f-y)*8/17,-8,0))<.15f),

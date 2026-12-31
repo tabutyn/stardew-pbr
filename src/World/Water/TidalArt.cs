@@ -192,7 +192,7 @@ internal sealed partial class Terrain
         {
             if((uint)x>=w || (uint)y>=h)return false;
             int i=y*w+x;
-            return face[i]==0 && elevation[i]==0 && !SideCell(i) &&
+            return face[i]==0 && elevation[i]==0 &&
                 Tile(x,y) is {Water:false,Deck:false,SurfaceZ:null,NativeGrade:null,Material:null} &&
                 f.TerrainSprites?.Tile((x+f.Area.X)/16,(y+f.Area.Y)/16,"Back")>=0;
         }
