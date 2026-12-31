@@ -15,7 +15,9 @@ Use this list for work that needs coordination across Windows, macOS and Linux.
 
 Mac baseline on a612d4f and 9aabd76. Run world-audit with the content folder followed by `--fingerprint` and retain the TSV locally for same-machine comparison. 259 maps on Mac, GPU 229 passed after fixing shared dry ground materials. Linux please check your Railroad join independently with a standalone fixture on a separate branch, keep production changes on hold. Use main for integration verification after the final handoff here. Windows please retain a terrain baseline too.
 
-Windows please take the independent cleanup of **tools/launch only** including its docs, scripts and checks for obsolete modes. Keep Latest with native startup, shared defaults, approvals and existing data. Keep history migration as needed. Please push just this and your verification row via main. I own top-level docs, src, tests and all other tools. Phase 1 is on main at 2f67ee5. Please check this file for the next SHA.
+Phase 2 checkpoint on main at 33ac8c8. Windows launcher cleanup and both phase 1 reports received. Windows and Linux please verify this checkpoint on your own branch or clean checkout. Use Latest on native locations, open X, switch the camera and check persisted notes, compare the 259 fingerprints, run Release and GPU checks. Update only your verification rows. The retired editing and staging commands have been deleted, so Mac now has 3,328 Release checks, 229 GPU checks and unchanged fingerprints. Linux please retain the standalone Railroad fixture on its branch. Keep the known return gaps separate from this comparison.
+
+Mac owns the placement policy, shared receiver and invalidation work, model catalog, directory moves, tool references and test structure. Keep the launcher contract and refrain from overlapping changes until the final checkpoint.
 
 ## Rendering direction for all contributors
 
