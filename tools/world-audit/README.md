@@ -38,7 +38,22 @@ Run the following subset with native maps to reproduce the joined-edge checks.
 dotnet tools/world-audit/bin/Release/net8.0/WorldAudit.dll "$game/Content" --fingerprint --overlap --contacts Railroad Forest Forest-IceFestival Forest-IceFestival2
 ```
 
-At both outer Railroad columns the audit compares both endpoints of every edge segment across nine joins, including rows 46 and 47. It checks that the roof is raised, the track stays walkable, and a ray below the roof is clear. In Forest and both Ice Festival layouts, nine columns of continuous rock must meet both landings exactly two rises apart. This checks 2,592 endpoint comparisons per layout. Each layout is also rebuilt through a cropped window with the location names removed, retaining native tile data. Surface heights, faces and supports must still match the full view. These checks exercise terrain geometry before the game draws sprites or lights.
+The Railroad fixture checks all exposed outdoor #518 faces for physical rise and validates the original 256-cell indexed body at (1, 42) on AlwaysFront. It compares both ends of every segment along all four borders, then rebuilds the isolated stamp from a crop. Across the two outer columns the audit checks rows 32–48 on the west and 40–48 on the east. It checks that the roof is raised, the track stays walkable, and a ray below the roof is clear. In Forest and both Ice Festival layouts, nine columns of continuous rock must meet both landings exactly two rises apart. This checks 2,592 endpoint comparisons per layout. Each layout is also rebuilt through a cropped window with the location names removed, retaining native tile data. Surface heights, faces and supports must still match the full view. These checks exercise terrain geometry before the game draws sprites or lights.
+
+### Published placement checks
+
+The scanner compares the solved layer list with actual draws in both directions. A missing rock needs an explicit reason. A substituted draw must come from the allowed terrain profiles. The `walls` line counts the front-facing Wall sources, including separate visible parts on overlapping layers. `structural` also includes crests, bases and returns. The categories follow the current roles and differ from older primary-layer counts.
+
+The combined Linux run at `5270ab4` checked 259 installed layouts. 36 supplied indexed structural layers. The remaining layouts still have the general layout and surface checks. Across the 36, the renderer published 26,737 of 27,708 structural parts. Shore reservations accounted for 941 exclusions and explicit elevations for 30. These reasons explain precedence. Inspect the masked shoreline separately to establish whether each reservation is correct.
+
+| Native layout | Wall parts drawn / proposed | Original | Baked variants |
+| --- | ---: | ---: | ---: |
+| Railroad | 715 / 715 | 534 | 181 |
+| Mountain | 596 / 604 | 564 | 32 |
+| Forest | 934 / 948 | 788 | 146 |
+| Farm | 118 / 118 | 118 | 0 |
+
+On Railroad all 202 instances of #518 rise. 201 retain the original body and one uses an end profile. The HTML check exercises an oblique pick at (1, 42), changes #518 to Ground, checks that all 202 placements clear and restores the exact frame. The 272 seasonal passes recorded zero dry steps on Railroad and Farm. Forest had seven each in spring, summer and fall, zero in winter. The separate Railroad rock scan still flags 585 neighboring pairs, including intentional offsets and potential seams. The four borders at the selected stamp match.
 
 ## Investigating a contact
 

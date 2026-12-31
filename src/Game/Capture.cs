@@ -1095,7 +1095,7 @@ internal sealed partial class Capture
         ReadCliffs(farm,Pixels);
         if(bed!=null || tileData.Any(t=>t.CalderaLava))ReadCoast(farm,Pixels);
         backwoods=locationName=="Backwoods" && tileData.Any(t=>t.BackwoodsBand!=0);
-        railBluff=locationName=="Railroad" && tileData.Any(t=>t.RailBluffBand!=0);
+        railBluff=locationName=="Railroad" && tileData.Any(t=>t.TrackSupport!=0);
         lights=farm.objects.Pairs.Where(p=>p.Value.QualifiedItemId=="(O)93" ||
                 LiveObjects.Campfire(p.Value) && p.Value.isOn.Value)
             .Select(p=>{
@@ -1943,7 +1943,7 @@ internal sealed partial class Capture
         else if(outdoorSheet && (railBluff || backwoods))
         {
             int? pair=terrain.FenceFoot(tile,tx,ty);
-            if(pair.HasValue || (railBluff || backwoods) && RailBluff.FenceTile(tile))
+            if(pair.HasValue || (railBluff || backwoods) && TrackArt.FenceTile(tile))
             {
                 // A complete rail shares a foot across both painted rows.
                 // At a cut end the one visible row still retains its holes.
@@ -1957,12 +1957,7 @@ internal sealed partial class Capture
         // The sides of a shelf have no frontal projection. Use a complete
         // stone course from this location's own seasonal outdoor sheet.
         if(outdoorsMap && outdoorSheet && world.Rock==null && tex.Art!=null && tex.Width==400 && tex.Height>=22*16)
-        {
-            world.Rock=new uint[16*32];
-            for(int row=0;row<32;row++)
-            for(int col=0;col<16;col++)
-                world.Rock[row*16+col]=tex.Art[(19*16+row)*tex.Width+17*16+col].PackedValue | 0xff000000u;
-        }
+            world.Rock=RockSurface.Atlas((u,v)=>tex.Art[v*tex.Width+u].PackedValue);
         if(outdoorSheet && world.Rock is { } stoneAtlas && world.RockPaint==null && tile is 492 or 517 &&
             r.X==16 && s.Y==16 && r.Y==0 && s.X==0 && lo.X==(int)lo.X && lo.Y==(int)lo.Y)
             ReadRockPaint(stoneAtlas,tile,(int)lo.X,(int)lo.Y);

@@ -86,6 +86,29 @@ sealed class TileAuthor
         // Inverse projection: a diagonal changes the plan position of
         // both rails. It does not change the height of the plateau.
         int id=Key.Family=="outdoorsTileSheet"?Key.Id:-1;
+        if(CliffSpan.Middle(Key))
+        {
+            int frame=Key.Family==CliffSpan.Through?Key.Id:-1;
+            return (16-v)*CliffSpan.Pitch/16+ReliefDepth(frame,u,v,Row,Key.Id);
+        }
+        if(CliffSpan.Corner(Key) || CliffSpan.End(Key))
+        {
+            int length=Key.Id/CliffSpan.Stride,row=Key.Id%CliffSpan.Stride;
+            if(CliffSpan.Rising(Key))v=16-v;
+            float high=CliffSpan.Rise(length);
+            float along=row==0 ? high-(Rise-SpriteTile.ProfileHeight(56-v)):
+                Math.Max(0,high-(16*row+v)*CliffSpan.Pitch/16);
+            if(CliffSpan.End(Key))
+            {
+                float edge=Key.Family==CliffSpan.LeftEnd?u:16-u;
+                float face=along+ReliefDepth(-1,u,v,Row,row);
+                return Math.Max(0,face)*Rail(edge);
+            }
+            float inset=Key.Family is CliffSpan.West or CliffSpan.UpWest?16-u:u;
+            // The turf turns to follow the rock. Its inner port is shared
+            // with the straight wall, the outer port with the upper field.
+            return along+(high-along)*Rail(inset);
+        }
         if(DoubleCourse.Variant(Key))
         {
             // Equal straight sockets on all four edges. Keep the same

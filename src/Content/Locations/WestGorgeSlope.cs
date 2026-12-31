@@ -29,7 +29,7 @@ internal sealed partial class Terrain
             for(int x=left;x<Math.Min(w,left+16);x++)
             {
                 int i=y*w+x;
-                if(IsRamp(i) || Bank(i) || CoastAt(x,y)!=null)continue;
+                if(Instanced(x,y) || IsRamp(i) || Bank(i) || CoastAt(x,y)!=null)continue;
                 if(level)
                 {
                     if(top+area.Y<WestGorgeSlope.Start && tiles[j].Material==null)

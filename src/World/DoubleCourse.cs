@@ -41,7 +41,13 @@ internal sealed partial class SpriteLandscape
     {
         if(end-start!=DoubleCourse.Rows)return false;
         var keys=new SpriteKey[DoubleCourse.Rows];
-        for(int i=0;i<keys.Length;i++)keys[i]=grid[(start+i)*Width+x].Asset!.Key;
+        for(int i=0;i<keys.Length;i++)
+        {
+            var asset=grid[(start+i)*Width+x].Asset!;
+            var role=i==0?TerrainRole.Crest:i==keys.Length-1?TerrainRole.Base:TerrainRole.Wall;
+            if(asset.Role!=role)return false;
+            keys[i]=asset.Key;
+        }
         if(!DoubleCourse.Select(keys))return false;
         for(int i=2;i<6;i++)grid[(start+i)*Width+x]=new(SpriteTile.Get(keys[i]),0);
         return true;

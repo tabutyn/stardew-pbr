@@ -8,7 +8,7 @@ internal enum TerrainRole : byte { Ground,Base,Wall,Crest }
 
 internal readonly record struct TerrainSprite(string Family,string Layer,int Id,TerrainRole Role)
 {
-    internal string Label=>Role==TerrainRole.Wall?"Wall / edge":Role.ToString();
+    internal string Label=>Role.ToString();
 
     // xTile can use different separators, seasons and case for the same
     // native art. A custom atlas with a different row stride is unrelated.
@@ -27,28 +27,29 @@ internal readonly record struct TerrainSprite(string Family,string Layer,int Id,
     internal static TerrainRole Room(int row,int top,int bottom)=>
         row*16<=top?TerrainRole.Crest:(row+1)*16>=bottom?TerrainRole.Base:TerrainRole.Wall;
 
-    internal static TerrainRole Classify(string source,string family,int columns,string layer,int x,int y,int id)
+    // Resolve before sampling alpha. The scanner, the Atlas and live
+    // capture must all request the same ink on a structural layer.
+    internal static TerrainRole Classify(string source,string family,int columns,string layer,int x,int y,int id,
+        TerrainLayout layout=TerrainLayout.Legacy)
     {
         const TerrainRole ground=TerrainRole.Ground,wall=TerrainRole.Wall,crest=TerrainRole.Crest,foot=TerrainRole.Base;
-        bool back=layer.StartsWith("Back",StringComparison.Ordinal);
         if(family=="outdoorsTileSheet")
         {
             if(columns!=25)return ground;
-            if(back)return CliffAtlas.Target(source,family,layer,x,y,id)?wall:ground;
-            return id switch {
-                290 or 291 or 294 or 295 or 296 or 342 or 367 or 368 or 389 or 390 or >=412 and <=415 or
-                    440 or 445 or 446 or >=464 and <=470 or >=1633 and <=1635=>crest,
-                365 or 366 or 369 or 370 or 371 or 396 or 399 or 442 or 443 or 523 or
-                    >=539 and <=548 or >=1708 and <=1710 or >=1956 and <=1958=>foot,
-                315 or 316 or 319 or 320 or 321 or >=340 and <=341 or >=344 and <=346 or
-                    391 or 392 or 393 or 394 or >=416 and <=419 or 438 or 439 or 441 or 444 or
-                    447 or 448 or >=489 and <=496 or >=514 and <=522 or >=1658 and <=1660 or
-                    >=1683 and <=1685 or >=1906 and <=1908 or >=1931 and <=1933=>wall,
-                _=>CliffAtlas.Target(source,family,layer,x,y,id)?wall:ground
-            };
+            bool back=layer.StartsWith("Back",StringComparison.Ordinal);
+            if(!back || layout!=TerrainLayout.Legacy)
+            {
+                var role=SpriteTile.NativeRole(new(family,id));
+                if(role!=ground)return role;
+            }
+            if(!back && id is 1684 or 1709)return id==1684?wall:foot;
         }
-        if(family=="outdoorsTileSheet2" && (columns!=16 || id is 612 or 613 or 628 or 736 or 737 or 752 or 753 or 768 or 769))
-            return ground;
+        if(family=="outdoorsTileSheet2")
+        {
+            if(columns!=16 || id is 612 or 613 or 628 or 736 or 737 or 752 or 753 or 768 or 769)return ground;
+            var role=SpriteTile.NativeRole(new(family,id));
+            if(role!=ground)return role;
+        }
         if(!CliffAtlas.Target(source,family,layer,x,y,id))return ground;
         return family switch {
             "DesertTiles" when id is >=119 and <=122=>crest,
@@ -67,11 +68,10 @@ internal sealed partial class TerrainSpriteMap
     readonly Node[] entries;
 
     internal readonly TerrainLayout Layout;
-    // An assignment replaces the structural asset only. Keep the source
-    // identity, ink, cover and layer order intact, including seasonal skins.
-    readonly IReadOnlyDictionary<SpriteKey,SpriteTile>? assignments;
-    static SpriteTile Resolve(SpriteKey key,IReadOnlyDictionary<SpriteKey,SpriteTile>? choices)=>
-        choices!=null && choices.TryGetValue(key,out var tile)?tile:SpriteTile.Get(key);
+    // Edits can only name a role. Model identity always comes from the layer.
+    readonly IReadOnlyDictionary<SpriteKey,TerrainRole>? assignments;
+    static SpriteTile Resolve(SpriteKey key,IReadOnlyDictionary<SpriteKey,TerrainRole>? choices)=>
+        choices!=null && choices.TryGetValue(key,out var role)?SpriteTile.Get(key,role):SpriteTile.Get(key);
     internal SpriteTile AssetFor(SpriteKey key)=>Resolve(key,assignments);
     internal SpriteTile Asset(TerrainSprite s)=>AssetFor(new(s.Family,s.Id));
     internal bool Assigned(TerrainSprite s)=>assignments?.ContainsKey(new(s.Family,s.Id))==true;
@@ -100,8 +100,8 @@ internal sealed partial class TerrainSpriteMap
             {
                 if(wall(x,y) is not { } key || SpriteTile.Get(key) is not {Front:true} stone)
                 {run=0;continue;}
-                if(stone.Toe && run>=2)return true;
-                run=stone.Toe?0:run+1;
+                if(stone.EndsCourse && run>=2)return true;
+                run=stone.EndsCourse?0:run+1;
             }
         }
         return false;
@@ -114,7 +114,7 @@ internal sealed partial class TerrainSpriteMap
     }
 
     TerrainSpriteMap(int width,int height,int[] heads,Node[] entries,TerrainLayout layout,
-        IReadOnlyDictionary<SpriteKey,SpriteTile>? assignments)
+        IReadOnlyDictionary<SpriteKey,TerrainRole>? assignments)
     {
         this.assignments=assignments;
         Width=width;Height=height;
@@ -138,9 +138,9 @@ internal sealed partial class TerrainSpriteMap
         internal Builder(int width,int height,bool assemble=false,bool forest=false)
             :this(width,height,!assemble?TerrainLayout.Legacy:forest?TerrainLayout.Forest:TerrainLayout.Town) {}
 
-        readonly Dictionary<SpriteKey,SpriteTile>? assignments;
+        readonly Dictionary<SpriteKey,TerrainRole>? assignments;
         internal Builder(int width,int height,TerrainLayout layout,
-            IReadOnlyDictionary<SpriteKey,SpriteTile>? assignments=null)
+            IReadOnlyDictionary<SpriteKey,TerrainRole>? assignments=null)
         {
             if(assignments?.Count>0)this.assignments=new(assignments);
             this.width=width;this.height=height;this.layout=layout;
@@ -229,13 +229,13 @@ internal sealed partial class TerrainSpriteMap
         return -1;
     }
 
-    // Structural pattern matching (e.g. stair endpoints) uses the chosen
-    // model. Tile and Pixel still return the painted identity and color.
+    // Ignore a declassified cliff when matching structural patterns.
+    // All other matches use the original frame number.
     internal int ModelId(int x,int y,string layer,string family="outdoorsTileSheet",bool staticOnly=false)
     {
         int id=Tile(x,y,layer,family,staticOnly);
-        if(id<0 || assignments==null || !assignments.TryGetValue(new(family,id),out var tile))return id;
-        return tile.Kind==ReliefKind.Floor?-1:tile.Key.Id;
+        return id>=0 && assignments!=null && assignments.TryGetValue(new(family,id),out var role)
+            && role==TerrainRole.Ground?-1:id;
     }
 
     // Read a specific source layer even when a foreground decoration
@@ -318,7 +318,7 @@ internal sealed partial class TerrainSpriteMap
                     if(id<0)continue;
                     string layer=stack.Above(n)==id?"Buildings":"Front";
                     int index=Find(x,y-n,layer,node.Sheet);
-                    if(index!=0 && entries[index-1].Sprite.Id==id)
+                    if(index!=0 && entries[index-1].Sprite.Id==id && !SpriteTile.Get(new(stamp.Family,id)).Side)
                         Set(index,n>=3?TerrainRole.Crest:TerrainRole.Wall);
                 }
             }
@@ -350,7 +350,10 @@ internal sealed partial class TerrainSpriteMap
     {
         if(Outdoor(x,y) is not { } stack)return null;
         int id=stack.Above(0);
-        if(entries[Find(x,y,"Buildings",stack.Sheet)-1].Sprite.Role!=TerrainRole.Base)return 0;
+        var stamp=entries[Find(x,y,"Buildings",stack.Sheet)-1].Sprite;
+        // A descending crest also meets the lower landing. The map adapter
+        // must agree with the connected solver at that physical socket.
+        if(!Asset(stamp).EndsCourse)return 0;
         return Terrain.CliffStack(id,stack.Above(1),stack.Above(2),
             id is 365 or 371 or 396 or 443 or 539 or 542?stack.Above(3):-1)?id:0;
     }

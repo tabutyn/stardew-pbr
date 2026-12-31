@@ -7,7 +7,7 @@ namespace StardewPBR;
 internal readonly record struct TileInfo(bool Water, bool Deck=false, int? SurfaceZ=null,
     int? WaterZ=null, Kind? Material=null, int CliffFoot=0, int Stair=0, bool Walkable=false, int Side=0, byte TaperFoot=0, byte GrassRim=0, byte ArchFoot=0,
     bool CliffOpening=false, int DesertToe=0, bool DesertGrade=false, bool DesertRim=false, bool DesertNorth=false, bool HiddenStairCheek=false, bool EastApron=false,
-    bool DesertSouth=false, bool DesertMesa=false, bool TreehouseTread=false, bool OrbitBackdrop=false, bool TreehouseLong=false, bool TreehouseWall=false,bool GorgeBed=false,bool QuarryLanding=false,bool WestGorgeLanding=false,bool IslandWestLanding=false,bool MineCeiling=false,bool BeachPier=false,bool SewerChannel=false,bool QuarryShoulder=false,bool ForestFarmRim=false,bool QuarryUpperToe=false,bool QuarryEastSide=false,byte TunnelSide=0,bool IslandOutlet=false,byte BackwoodsBand=0,byte RailBluffBand=0,bool IslandTrailReturn=false,bool IslandSandCrossing=false,bool IslandCavern=false,bool IslandCavernShrub=false,bool IslandShore=false,bool IslandEastShelf=false,bool IslandEastReturn=false,bool HilltopShoulder=false,int NorthBank=0,bool Molten=false,
+    bool DesertSouth=false, bool DesertMesa=false, bool TreehouseTread=false, bool OrbitBackdrop=false, bool TreehouseLong=false, bool TreehouseWall=false,bool GorgeBed=false,bool QuarryLanding=false,bool WestGorgeLanding=false,bool IslandWestLanding=false,bool MineCeiling=false,bool BeachPier=false,bool SewerChannel=false,bool QuarryShoulder=false,bool ForestFarmRim=false,bool QuarryUpperToe=false,bool QuarryEastSide=false,byte TunnelSide=0,bool IslandOutlet=false,byte BackwoodsBand=0,byte TrackSupport=0,bool IslandTrailReturn=false,bool IslandSandCrossing=false,bool IslandCavern=false,bool IslandCavernShrub=false,bool IslandShore=false,bool IslandEastShelf=false,bool IslandEastReturn=false,bool HilltopShoulder=false,int NorthBank=0,bool Molten=false,
     short? NativeWalk=null, WalkLevels.Grade? NativeGrade=null, GroundRelief.Finish GroundFinish=default,CliffProfile? Cliff=null,bool StairCrown=false,bool GroveTerrace=false,bool GroveSand=false,bool HilltopCreek=false,bool GorgeSpur=false,bool TownTerrace=false,bool TownStoneStairs=false,bool NativeFlat=false,bool WildernessRim=false,bool MeadowCliff=false,WalkLevels.NativeStair? NativeStair=null,bool BeachEastReturn=false,byte RiverlandRim=0,bool WildernessPerimeter=false,bool IslandOutletShell=false,bool FourCornersCenter=false,bool FourCornersPond=false,bool BusStopBluff=false,bool MeadowCreek=false,bool FourCornersWest=false,bool IslandSoutheastCliff=false,bool CalderaLava=false,bool GroveEastShelf=false,bool MeadowBridge=false,bool MeadowBridgeLanding=false,bool TownStoneDeck=false,bool SiteSurface=false,bool PairedApproach=false,bool TimberDeck=false,bool LakeGorge=false,bool BusStopRim=false);
 
 // All coordinates are local source pixels. Top and Bottom are screen
@@ -594,7 +594,7 @@ internal sealed partial class Terrain
                 if(t.QuarryUpperToe || t.BackwoodsBand==BackwoodsTrail.Foot)return 0;
                 if(t.BackwoodsBand==BackwoodsTrail.Landing)return terraceRise;
             }
-            if(Tile(x,y).RailBluffBand==RailBluff.Ledge)return terraceRise;
+
             return walk?[y/16*columns+x/16]??-1;
         }
         Kind At(int i)=>f.Sprites[f.Owner[i]].Kind;
@@ -658,7 +658,7 @@ internal sealed partial class Terrain
             FitCliffGrass(f);
         }
         if(composite)PlaceLandscape(f,true);
-        if(tiles.Any(t=>t.RailBluffBand is RailBasin.Track or TrackBeds.Shelter))
+        if(tiles.Any(t=>t.TrackSupport is TrackBeds.Track or TrackBeds.Shelter))
         {
             world.Stage=SurfaceInput.Sprite;
             PlaceTracks(f);
@@ -932,7 +932,7 @@ internal sealed partial class Terrain
         if(tiles.Any(t=>t.IslandWestLanding))FitIslandWestLanding(f);
         if(tiles.Any(t=>t.ForestFarmRim))FitForestFarmRim(f);
         if(tiles.Any(t=>t.BackwoodsBand!=0))FitBackwoodsTrail(f.Area);
-        if(tiles.Any(t=>t.RailBluffBand is not (0 or RailBasin.Track or TrackBeds.Shelter)))RailBluff.SurveyRailroad(f,new(this,nameof(RailBluff.SurveyRailroad)));
+
         world.Stage=SurfaceInput.Landing;
         FitNativeWalk(f);
         world.Stage=SurfaceInput.Shore;
@@ -1619,7 +1619,7 @@ internal sealed partial class Terrain
         if((uint)x<w && (uint)(foot-1)<h && Tile(x,foot-1) is {Deck:true} deck &&
             (deck.TimberDeck || deck.BeachPier))
             return deck.SurfaceZ??0;
-        if((uint)x<w && (uint)(foot-1)<h && Tile(x,foot-1).RailBluffBand==RailBasin.Track)return 0;
+        if((uint)x<w && (uint)(foot-1)<h && Tile(x,foot-1).TrackSupport==TrackBeds.Track)return 0;
         if(farmFeet.Count!=0 && (uint)x<w && farmFeet.TryGetValue((foot-1)*w+x,out short low))return low;
         return BareSupport(x,foot);
     }
@@ -1838,8 +1838,6 @@ internal sealed partial class Terrain
             int col=x+frame.Area.X-CalderaCrown.Left,row=y+frame.Area.Y-CalderaCrown.Top;
             if(crown.Sample(col,row)!=0)return crown.RockNormal(col,row,normal,side);
         }
-        if(Tile(x,y).RailBluffBand!=0 && frame.Profiles?.RailroadCliffs is { } ink)
-            return ink.RockNormal(x+1,y+frame.Area.Y,normal);
         if(frame.Profiles is {SewerCliff:{ } cliff,SewerApron:{ } apron})
         {
             var area=cliff.ForestArea(frame.Area);

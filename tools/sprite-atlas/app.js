@@ -11,7 +11,8 @@ function modal(title,body){$('dialogTitle').textContent=title;$('dialogBody').in
 btn('close',()=>$('dialog').close());
 (async()=>{
 let {records:maps,frames:F,art,actors,library,stats,meshes,hash}=JSON.parse(new TextDecoder().decode(await unzip(DATA)));
-const byName=new Map(maps.map(m=>[m.n,m])),colors=['#aebcb9','#2be0f4','#bd75fa','#ffd354','#ffac69','#8ba6cc','#96de86','#ff5797'],roles=['Ground','Base','Wall','Crest','Stairs','Other layer','Logic','Edge'];
+const byName=new Map(maps.map(m=>[m.n,m])),colors=['#aebcb9','#2be0f4','#bd75fa','#ffd354','#ffac69','#8ba6cc','#96de86'],terrainRoles=['Ground','Base','Wall','Crest'];
+const layerLabels=['Stairs','Other layer','Logic'],labels=[...terrainRoles,...layerLabels];
 const sources={'Native':'#41cda6','Registered':'#fbd478','Snapshot':'#6be4ce','Candidate':'#dfadfc','My group':'#ff8870'};
 const L='sprite-atlas-v1',caches=new Map,pixels=new Map;
 let notes=[];try{notes=JSON.parse(localStorage.getItem(L)||'[]')}catch{}
@@ -37,7 +38,6 @@ function role(k,M=m){
  const assigned=orbit.role(f,M,l);
  if(assigned!=null)return assigned;
  if(f.kind==='Flight'||f.r==='Stairs')return 4;
- if(f.kind==='WestHigh'||f.kind==='EastHigh')return 7;
  if(r)return r;
  if(M.parts.has(k))return 2;
  if(M.names[l].startsWith('Back'))return 0;
@@ -202,14 +202,14 @@ function list(){
  for(let i=start;i<end;i++){
  let e=shown[i],b=document.createElement('button');b.style.top=58*i+'px';if(sel===e)b.className='active';
  b.title=tab?e.t+' · '+e.sub:e.t;
- if(!tab)b.innerHTML='<canvas width="40" height="40" class="tile"></canvas><span class="idtxt grow">#'+F[e.f].i+'</span><span class="rolename"><i class="dot" style="background:'+colors[roles.indexOf(e.cat)]+'"></i>'+esc(e.cat)+'</span>';
+ if(!tab)b.innerHTML='<canvas width="40" height="40" class="tile"></canvas><span class="idtxt grow">#'+F[e.f].i+'</span><span class="rolename"><i class="dot" style="background:'+colors[labels.indexOf(e.cat)]+'"></i>'+esc(e.cat)+'</span>';
  else b.innerHTML='<canvas width="40" height="40" class="tile"></canvas><span class="grow cut">'+esc(e.t)+'<small class="cut">'+esc(e.sub)+'</small></span><span class="sub">'+esc(audit(e)?.length??e.count)+'</span>';
  fitImg(b.firstChild,(tab===1&&sourceFrame(e.g.a))||artFor(e));b.onclick=()=>chooseEntry(e,true);box.appendChild(b)
  }}
 $('items').onscroll=list;
 function structural(k,M=m){
  const l=Math.floor(k/M.N),f=tile(k,M),r=f?orbit.role(f,M,l):null;
- return r==null?M.r[l][k%M.N]:r===1||r===2||r===3||r===7
+ return r==null?M.r[l][k%M.N]:r>0&&r<4
 }
 function overlaps(k,M=m){
  let p=k%M.N;return M.all.filter(l=>structural(l*M.N+p,M)).map(l=>l*M.N+p)
@@ -254,14 +254,20 @@ function updateItems(){
  let lookup=new Map;
  for(let p=0;p<m.N;p++)for(let k of keys(p)){
  let f=tile(k),r=role(k),id=m.layers[Math.floor(k/m.N)][p],key=id+'|'+r;
- if(!lookup.has(key))lookup.set(key,{f:id,k,p,sites:[],t:'#'+f.i+'  ·  '+roles[r],cat:roles[r],sub:'',search:''});
+ if(!lookup.has(key))lookup.set(key,{f:id,k,p,sites:[],t:'#'+f.i+'  ·  '+labels[r],cat:labels[r],sub:'',search:''});
  lookup.get(key).sites.push(k);
  }
  items=[...lookup.values()].sort((a,b)=>F[a.f].i-F[b.f].i);items.forEach(x=>x.count=x.sites.length);
  let cats=new Set(items.map(e=>e.cat));
- let opts=[['All','All roles'],...['Ground','Base','Wall','Edge','Crest','Stairs','Other layer','Logic'].filter(x=>cats.has(x))];
- if(opts.some(x=>['Base','Wall','Edge','Crest'].includes(x)))opts.push('Stacked cliff layers','Different cliff IDs','No cliff placement','Placed heights differ');
- choose('filter',opts);
+ const options=(name,entries)=>{
+   const visible=entries.filter(x=>cats.has(x));
+   return visible.length?'<optgroup label="'+name+'">'+visible.map(x=>option(x,x)).join('')+'</optgroup>':''
+ };
+ $('filter').innerHTML=option('All','All tiles')+options('Terrain roles',terrainRoles)+options('Other content',layerLabels);
+ if(terrainRoles.slice(1).some(x=>cats.has(x))){
+   const checks=['Stacked cliff layers','Different cliff IDs','No cliff placement','Placed heights differ'];
+   $('filter').insertAdjacentHTML('beforeend','<optgroup label="Checks">'+checks.map(x=>option(x,x)).join('')+'</optgroup>');
+ }
  }else if(tab===1){
  let user=notes.filter(n=>n.type==='group'&&n.map===m.n&&n.tiles?.length).map(n=>({label:n.note||'My group',src:'My group',cat:'My group',keys:n.tiles.map(t=>m.names.indexOf(t.layer)*m.N+t.y*m.w+t.x).filter(k=>k>=0&&tile(k))}));
  items=user.concat(m.groups).map(groupEntry).filter(x=>x&&(mode==='all'||x.g.src===mode)).sort((a,b)=>b.pts.size-a.pts.size);
@@ -359,7 +365,7 @@ function locations(){
 function inspect(){
  locations();
  let f=F[sel.f],k=sel.k,r=role(k);
- $('aside').innerHTML='<section class="row tileTitle">'+thumb('hero',64)+'<h2>#'+f.i+' · '+esc(roles[r])+'</h2></section>'+
+ $('aside').innerHTML='<section class="row tileTitle">'+thumb('hero',64)+'<h2>#'+f.i+' · '+esc(labels[r])+'</h2></section>'+
  '<section class="stack preview"><canvas id="context" width="352" height="352" aria-label="Selected tile and its neighbors"></canvas><div class="row tight"><button id="prev" aria-label="Previous location">‹</button><select id="place" aria-label="Location" class="grow"></select><button id="next" aria-label="Next location">›</button></div><div id="other" class="row" hidden><button id="jump" class="mini grow">Open here ↗</button></div></section>'+
  '<section id="wirepanel" class="wirepanel"></section>';
  fitImg($('hero'),artFor(sel));
@@ -506,10 +512,15 @@ async function loadShape(a,neighbors=[]){
 const tileModels=new Map();
 function showTerrain(f,M,k){
  const pane=$('wirepanel');
- let key=orbit.body(f,M,k)??(f.f+'#'+f.i);
+ const placed=M.published?.get(k);
+ const id=placed?.panels?placed.family+'#'+placed.body:f.f+'#'+f.i;
  let owner=M.groups.find(g=>g.a?.whole&&g.keys.includes(k));
- // The dry surface is shared. Never use a floor for unrelated scenery or missing rock.
- if(!TILE_MODELS[key])key=role(k,M)===0&&f.kind==='Floor'&&!f.empty?'plane':'';
+ // Flat ground is a template. Cache the decoded geometry per sprite,
+ // separately from the same ID's unmodified cliff body.
+ const flat=orbit.role(f,M,Math.floor(k/M.N))===0||
+    (!TILE_MODELS[id]&&role(k,M)===0&&f.kind==='Floor'&&!f.empty);
+ const shape=TILE_MODELS[flat?'plane':id];
+ let key=flat?'ground:'+id:shape?id:'';
  if(owner)key='object:'+M.n+':'+k;
  if(pane.dataset.key===key)return;
  const token=++loadNo;
@@ -527,11 +538,11 @@ function showTerrain(f,M,k){
   pane.querySelector('.wirefoot').lastElementChild.outerHTML='<button id="wholeLink">Open '+esc(owner.label)+' ↗</button>';
   btn('wholeLink',()=>openObject(M,owner))
  }
- if(!tileModels.has(key))tileModels.set(key,unzip(owner?SHAPES[owner.a.shape]:TILE_MODELS[key]).then(unpackModel));
+ if(!tileModels.has(key))tileModels.set(key,unzip(owner?SHAPES[owner.a.shape]:shape).then(unpackModel));
  tileModels.get(key).then(([v,i])=>{
  if(token!==loadNo||!pane.isConnected)return;
  bindMesh(v,i);
- $('metrics').textContent=key==='plane'?'Shared plane':fmt(i.length/3)+' triangles'
+ $('metrics').textContent=!owner&&flat?'Ground · 2 triangles':fmt(i.length/3)+' triangles'
  }).catch(e=>{if(token===loadNo)$('metrics').textContent='Mesh unavailable';console.error(e)})
 }
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&$('wirepanel')?.classList.contains('enlarged'))$('expandMesh').click()});
@@ -616,7 +627,7 @@ function startGroup(ks){
 }
 btn('newGroup',()=>startGroup([]));btn('cancelGroup',()=>{edit=null;$('editBar').hidden=true;makeMap()});
 function tileRecord(k,M=m){
- let [x,y]=pos(k,M),f=tile(k,M);return {x,y,layer:lname(k,M),sheet:f.a,art:sourceName(f),imageKey:hash[getArt(f)],id:f.i,identified:roles[role(k,M)]}
+ let [x,y]=pos(k,M),f=tile(k,M);return {x,y,layer:lname(k,M),sheet:f.a,art:sourceName(f),imageKey:hash[getArt(f)],id:f.i,identified:labels[role(k,M)]}
 }
 function saveNote(n){
  notes.push({...n,build:stats.version,created:new Date().toISOString()});

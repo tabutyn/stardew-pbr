@@ -10,11 +10,14 @@ internal partial class Survey
     {
         readonly int w,h,season;
         readonly byte[] rgb;
-        internal readonly Dictionary<SpriteKey,SpriteTile> Assignments;
+        internal readonly Dictionary<SpriteKey,TerrainRole> Assignments;
         internal Scene Scene {get;private set;}=null!;
         internal WorldMesh Mesh {get;private set;}=null!;
 
-        internal Preview(string path,int season,Dictionary<SpriteKey,SpriteTile> assignments)
+        internal Terrain.RockPlacement[] Rocks {get;private set;}=Array.Empty<Terrain.RockPlacement>();
+        readonly Dictionary<int,string?[]> published=new();
+
+        internal Preview(string path,int season,Dictionary<SpriteKey,TerrainRole> assignments)
         {
             var map=maps[path];
             w=map.DisplayWidth/4;
@@ -61,21 +64,34 @@ internal partial class Survey
                 TerraceRise=name=="Farm_Mining"?WalkLevels.HilltopRise:WalkLevels.Rise
             };
             frame.World.ForestBluffs=forest;
+            if(sprites.Stamps().Any(s=>s.Item3.Family=="outdoorsTileSheet") &&
+                Seasonal("Maps/spring_outdoorsTileSheet") is {Width:400,Height:>=352} art)
+                frame.World.Rock=RockSurface.Atlas((x,y)=>BitConverter.ToUInt32(art.Bytes,(y*art.Width+x)*4));
             Scene=new Scene(frame);
             Mesh=Camera.Prepare(Scene);
+            if(Scene.Terrain is not { } terrain)return;
+            Rocks=terrain.PublishedRocks().ToArray();
+            foreach(var rock in Rocks)
+            {
+                int index=rock.Y*(w/16)+rock.X;
+                if(!published.TryGetValue(index,out var mask))published[index]=mask=new string?[256];
+                if(rock.Draw is not { } draw)continue;
+                foreach(var panel in draw.Part.Panels)
+                    mask[(int)MathF.Round(panel.A.Y-panel.A.Z)*16+(int)panel.A.X]=rock.Layer.Source.Layer;
+            }
         }
 
         // Invert the actual visible surface, including the slope along
         // a tile. A screen-space rectangle would mark the wrong cliff.
         internal string? Layer(int x,int y)
         {
-            if((uint)x>=w || (uint)y>=h || Scene.Frame.TerrainSprites?.Landscape is not { } land)return null;
-            if(land.Layers(x/16,y/16) is { } split)
-                return split.At((y%16)*16+x%16).Layer.Source.Layer;
-            return land.Source(x/16,y/16)?.Source.Layer;
+            if((uint)x>=w || (uint)y>=h || Scene.Terrain is not { } terrain)return null;
+            if(published.TryGetValue(y/16*(w/16)+x/16,out var mask))
+                return mask[(y%16)*16+x%16]??(terrain.LayerAt(x,y,out var lower) && !lower.Tile.Barrier?lower.Source.Layer:null);
+            return terrain.LayerAt(x,y,out var source)?source.Source.Layer:null;
         }
 
-        static void Outline(Camera camera,ViewRequest v,uint[] pixels)
+        void Outline(Camera camera,ViewRequest v,uint[] pixels)
         {
             if(v.TileX is not int tx || v.TileY is not int ty)return;
             int left=tx*16,top=ty*16;
@@ -83,7 +99,9 @@ internal partial class Survey
             {
                 if(camera.SurfaceAt(x,y) is not { } hit)return false;
                 float u=hit.X-left,t=hit.Y-hit.Z-top;
-                return u>=0 && u<16 && t>=0 && t<16;
+                if(u<0 || u>=16 || t<0 || t>=16)return false;
+                return v.Layer==null || !published.ContainsKey(ty*(w/16)+tx) ||
+                    Layer(left+(int)u,top+(int)t)==v.Layer;
             }
             for(int y=0;y<v.Height;y++)
             for(int x=0;x<v.Width;x++)

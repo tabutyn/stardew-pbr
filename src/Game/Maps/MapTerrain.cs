@@ -262,20 +262,7 @@ internal static partial class MapTerrain
                 BackwoodsTread(x,y)>=0 && !location.Water(x,y) &&
                 (BackwoodsTrail.TerraceInk(IslandStone(x,y)) ||
                 location.Passable(new Microsoft.Xna.Framework.Vector2(x,y)))):null;
-        int RailroadArt(xTile.Layers.Layer? layer,int x,int y)=>
-            Cell(layer,x,y) is {TileSheet:{SheetWidth:16} sheet} tile &&
-            Path.GetFileNameWithoutExtension(sheet.ImageSource.Replace((char)92,'/'))
-                .EndsWith("_outdoorsTileSheet2",StringComparison.OrdinalIgnoreCase)?tile.TileIndex:Stone(Cell(layer,x,y));
         var tracks=sprites?.Tracks??TrackBeds.Measure(back?.LayerWidth??0,back?.LayerHeight??0,BackTile);
-        bool railBluff=tracks.Runs.Count>0 && RailBluff.Native(IslandStone,(x,y)=>RailroadArt(back,x,y));
-        bool railUpper=railBluff && RailBluff.NativeUpper(IslandStone);
-        bool railEast=railBluff && RailApproach.Native(IslandStone,(x,y)=>RailroadArt(back,x,y));
-        bool railWest=railBluff && RailApproach.NativeWest(IslandStone);
-        var basin=railBluff && railWest && railEast && back!=null?
-            RailBasin.Measure(back.LayerWidth,back.LayerHeight,tracks,WallTile,FrontTile):null;
-        var railTerrace=railBluff?RailBluff.Terrace((x,y)=>RailroadArt(back,x,y)>=0 &&
-            !location.Water(x,y) && (railWest || railUpper && x>=22 || RailBluff.OnShelf(IslandStone(x,y)) ||
-                location.Passable(new Microsoft.Xna.Framework.Vector2(x,y))),railUpper):null;
         bool mountainTrail=siteName=="Mountain" && MountainTrailSteps.Native(BackTile,WallTile);
         bool forest=siteName=="Forest";
         bool flowerCliffs=FlowerDanceCliffs.Native(WallTile,FrontTile);
@@ -297,7 +284,7 @@ internal static partial class MapTerrain
         // Decide for the whole location, even when a small capture
         // contains only a regular cliff beside a measured landing.
         fixedTerraces=walkPlan!=null || wizardLoft || fourCornersPassages || islandNorth ||
-            islandSouth || islandEast || railBluff || backwoods!=null || forestRim ||
+            islandSouth || islandEast || tracks.Runs.Count>0 || backwoods!=null || forestRim ||
             quarryShoulder || quarryRim || westGorge!=null;
         bool QuarrySand(int x,int y)=>
             QuarryLanding.SupportsScenery(x,y,Stone(Cell(back,x,y)),IslandStone(x,y)) && !location.Water(x,y);
@@ -476,26 +463,14 @@ internal static partial class MapTerrain
             // obstacles (crops, actors, buildings) don't divide a terrace.
             bool walkable=!water && !molten && floor!=null &&
                 location.Passable(new Microsoft.Xna.Framework.Vector2(x,y));
-            byte railBand=railEast && nativeCliff?RailApproach.Band(x,y):(byte)0;
-            if(railBand==0 && railWest && nativeCliff)
-                railBand=RailApproach.WestBand(x,y);
-            if(railBand==0 && railBluff && nativeCliff)
-                railBand=RailBluff.Band(x,y,RailroadArt(buildings,x,y),railTerrace?.Contains((x,y))==true,railUpper);
-            if(basin!=null && nativeCliff)
-            {
-                railBand=basin.Join(x,y,railBand,WallTile(x,y),FrontTile(x,y));
-                if(railBand>=RailBasin.Floor)foot=0;
-            }
+            byte railBand=0;
             bool sleeper=tracks.Contains(x,y);
             if(nativeCliff && !molten && (sleeper || tracks.Return(x,y)!=null))
             {
-                railBand=sleeper?RailBasin.Track:TrackBeds.Shelter;
+                railBand=sleeper?TrackBeds.Track:TrackBeds.Shelter;
                 foot=0;
                 stair=0;
             }
-            if(railBand is RailBluff.Face or RailBluff.Upper or RailApproach.NorthWall or
-                RailApproach.YardWall or RailApproach.MixedStairCheek or RailApproach.EastWalk or RailApproach.EastReturn or
-                RailApproach.WestWall)foot=0;
             bool outdoor=top!=null && top.TileSheet.SheetWidth==25 &&
                 top.TileSheet.ImageSource.Contains("outdoor",StringComparison.OrdinalIgnoreCase);
             byte taper=0;
@@ -651,7 +626,7 @@ internal static partial class MapTerrain
                 IslandSandCrossing:sandCrossing && dry && (IslandSandCrossing.Ground(x,y,IslandSand(x,y)) ||
                     IslandSandCrossing.TurnTile(x,y) && Stone(top)==441),
                 BackwoodsBand:backwoods!=null && dry && foot==0?BackwoodsTrail.Band(x,y,backwoods,backwoodsShortcut):(byte)0,
-                RailBluffBand:railBand,HilltopShoulder:hilltopShoulder && x==65 && y==20,
+                TrackSupport:railBand,HilltopShoulder:hilltopShoulder && x==65 && y==20,
                 NorthBank:ShoreCap.NorthBank(northBank)?northBank:0,Molten:molten && !water,
                 NativeWalk:nativeWalk,NativeGrade:nativeGrade,NativeStair:nativeStair,
                 BeachEastReturn:beachEastReturn && nativeCliff && x==49 && y is >=9 and <12,
@@ -685,7 +660,7 @@ internal static partial class MapTerrain
 
     // Capture the neighboring alpha masks for an incomplete layout only
     // if its sheet could actually contain one of the corrected sprites.
-    internal static bool HasReviewedSheet(xTile.Map map,IReadOnlyDictionary<SpriteKey,SpriteTile>? choices)=>
+    internal static bool HasReviewedSheet(xTile.Map map,IReadOnlyDictionary<SpriteKey,TerrainRole>? choices)=>
         choices is {Count:>0} && map.TileSheets.Any(sheet=>
         {
             string family=TerrainSprite.SheetFamily(sheet.ImageSource,sheet.SheetWidth);

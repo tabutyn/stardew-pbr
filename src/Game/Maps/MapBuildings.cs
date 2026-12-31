@@ -279,12 +279,12 @@ internal sealed partial class MapBuildings
             return;
         }
         if(siteName=="Railroad" && map.TileSheets.FirstOrDefault(s=>
-            s.SheetWidth==16 && RailBluff.BoulderSheet(s.ImageSource)) is { } summitRock &&
+            s.SheetWidth==16 && TrackArt.BoulderSheet(s.ImageSource)) is { } summitRock &&
             Matches(walls,summitRock,40,24,34) && Matches(walls,summitRock,41,25,34) &&
             Matches(walls,summitRock,56,24,35) && Matches(walls,summitRock,57,25,35))
         {
             var site=new Site(Design.MapSummitGateRock,24*16,34*16,26*16,36*16);
-            RegisterPart(site,layers,summitRock,RailBluff.BoulderTile);
+            RegisterPart(site,layers,summitRock,TrackArt.BoulderTile);
         }
         if(siteName=="AdventureGuild")
         {

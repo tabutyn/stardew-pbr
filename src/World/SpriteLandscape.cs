@@ -162,7 +162,7 @@ internal sealed partial class SpriteLandscape
         // one-row ends where a side or another course joins the toe.
         for(int i=0;i<n;i++)
         {
-            if(grid[i].Asset?.Toe!=true || owners[i] is { } toe && map.Assigned(toe))continue;
+            if(grid[i].Asset?.EndsCourse!=true || owners[i] is { } toe && map.Assigned(toe))continue;
             int x=i%Width,y=i/Width;
             if(At(x,y-1).Asset!=null || At(x,y+1).Asset!=null ||
                 At(x-1,y).Asset!=null || At(x+1,y).Asset!=null)continue;
@@ -190,7 +190,7 @@ internal sealed partial class SpriteLandscape
         // Keep the native floor here. There is no additional rock stamp.
         var saddles=new List<int>();
         for(int i=Width;i<n-Width;i++)
-            if(region[i]==-1 && grid[i-Width].Asset is {Toe:true,Side:true} toe &&
+            if(region[i]==-1 && grid[i-Width].Asset is {EndsCourse:true,Side:true} toe &&
                 grid[i+Width].Asset?.Kind==(toe.ShelfDirection<0?ReliefKind.WestHigh:ReliefKind.EastHigh) &&
                 i%Width>0 && i%Width<Width-1 && region[i-1]==-1 && region[i+1]==-1 &&
                 map.Wall(i%Width,i/Width)>=0)
@@ -228,11 +228,11 @@ internal sealed partial class SpriteLandscape
         {
             var tile=At(x,y).Asset;
             if(tile==null)continue;
-            if(tile.Kind==ReliefKind.SouthHigh)
+            if(tile.Role==TerrainRole.Crest && tile.Kind==ReliefKind.SouthHigh)
             {
                 Connect(Region(x,y+1),Region(x,y-1),1,2);
             }
-            if(tile.Kind is ReliefKind.EastHigh or ReliefKind.WestHigh)
+            if(tile.Role==TerrainRole.Crest && tile.Kind is ReliefKind.EastHigh or ReliefKind.WestHigh)
             {
                 int dx=tile.Kind==ReliefKind.EastHigh?1:-1;
                 Connect(Region(x+dx,y),Region(x-dx,y),1,2);
@@ -241,7 +241,7 @@ internal sealed partial class SpriteLandscape
             int first=y,courses=0;
             do
             {
-                if(At(x,y).Asset!.Toe && At(x,y+1).Asset is not {Toe:true})courses++;
+                if(At(x,y).Asset!.EndsCourse && At(x,y+1).Asset is not {EndsCourse:true})courses++;
                 y++;
             }while(At(x,y).Asset?.Front==true);
             // A tall bluff can contain four infill tiles in place of a
@@ -263,6 +263,12 @@ internal sealed partial class SpriteLandscape
                 Region(s.X,s.End)!=central && ShoreFit.OpenBed("outdoorsTileSheet",25,
                     map.Tile(s.X,s.End,"Back"),map.Wall(s.X,s.End)>=0));
         var datums=SolveLevels(areas,edges,seaBelowField);
+        // A connected open track is an absolute support, even when a long
+        // chain of descending courses would place the lowest field elsewhere.
+        foreach(var run in map.Tracks.Runs)
+        for(int x=run.Left;x<run.End;x++)
+        for(int y=run.Row;y<run.Row+2;y++)
+            if(Region(x,y) is int track && track>=0)datums[track]=0;
         int Level(int r)=>r<0?0:datums[r];
         for(int i=0;i<n;i++)
             if(region[i]>=0)grid[i]=new(null,Level(region[i]));
@@ -409,6 +415,7 @@ internal sealed partial class SpriteLandscape
             approaches.Remove(i);
             owners[i]=source;
         }
+        ConnectSpans(map,owners);
         AssembleLayers(map,owners);
         // Measure after layer selection so the inventory sees the exposed pieces.
         conflicts=MeasureContacts(map,owners);
@@ -437,8 +444,8 @@ internal sealed partial class SpriteLandscape
             if(start==0 || end==Height || end-start<3)continue;
             int field=region[(start-1)*Width+x];
             var head=At(x,start);
-            if(field<0 || field!=region[end*Width+x] && !grades.ContainsKey(end*Width+x) || head.Asset!.Row>0 ||
-                head.Asset.Side || !At(x,end-1).Asset!.Toe || Grade(x,start-1,out _) ||
+            if(field<0 || field!=region[end*Width+x] && !grades.ContainsKey(end*Width+x) || !head.Asset!.StartsCourse ||
+                head.Asset.Side || !At(x,end-1).Asset!.EndsCourse || Grade(x,start-1,out _) ||
                 head.Z!=At(x,start-1).Z)continue;
             if(!fields.TryGetValue(field,out var pins))fields.Add(field,pins=new());
             pins.Add((x,start));
@@ -575,7 +582,7 @@ internal sealed partial class SpriteLandscape
             foreach(int i in tiles)
             {
                 int x=i%Width,y=i/Width;
-                if(At(x,y-1).Asset is not {Toe:true})continue;
+                if(At(x,y-1).Asset is not {EndsCourse:true})continue;
                 toes.Add(y*stride+x);toes.Add(y*stride+x+1);
             }
             // Propagate the same maximum grade from fixed low contacts.
@@ -1093,7 +1100,7 @@ internal sealed partial class SpriteLandscape
             for(int y=end-1;y>=start;y--)
             {
                 int i=y*Width+x;
-                if(y<end-1 && grid[i].Asset!.Toe && grid[i+Width].Asset is {Toe:false})baseLevel++;
+                if(y<end-1 && grid[i].Asset!.EndsCourse && grid[i+Width].Asset is {EndsCourse:false})baseLevel++;
                 grid[i]=grid[i] with {Level=baseLevel};
             }
             return;

@@ -9,7 +9,7 @@ internal partial class Survey
 {
     sealed record ViewRequest(string Map,int Season,Dictionary<string,string> Changes,
         int Width,int Height,float X,float Y,float? Z,float AnchorX,float AnchorY,
-        float Zoom,float Yaw,float Pitch,bool Plain,bool Rebuild,int? TileX,int? TileY);
+        float Zoom,float Yaw,float Pitch,bool Plain,bool Rebuild,int? TileX,int? TileY,string? Layer=null);
     sealed record PickRequest(long Frame,int X,int Y);
     static readonly JsonSerializerOptions web=new(JsonSerializerDefaults.Web);
 
@@ -58,12 +58,15 @@ internal partial class Survey
         {
             if(build!=version || scene?.Scene.Frame.TerrainSprites?.Landscape is not { } land)
                 return "null"u8.ToArray();
-            var output=new List<(int,string)>();
-            for(int y=0;y<land.Height;y++)
-            for(int x=0;x<land.Width;x++)
-                if(land.At(x,y).Asset is {Barrier:true} && land.Source(x,y) is { } layer)
-                    output.Add((y*land.Width+x,layer.Source.Layer));
-            return JsonSerializer.SerializeToUtf8Bytes(output.Select(t=>new {p=t.Item1,layer=t.Item2}));
+            return JsonSerializer.SerializeToUtf8Bytes(scene.Rocks.Select(r=>
+            {
+                var draw=r.Draw;
+                var asset=draw?.Asset;
+                return new {p=r.Y*land.Width+r.X,layer=r.Layer.Source.Layer,source=r.Layer.Source.Id,
+                    body=asset?.Key.Id,family=asset?.Key.Family,kind=asset?.Kind.ToString(),
+                    panels=draw?.Part.Panels.Length??0,exclusion=r.Exclusion,
+                    top=draw?.Offset.Z+asset?.Top,bottom=draw?.Offset.Z+asset?.Bottom};
+            }));
         }
 
         internal byte[] Pick(PickRequest p)
@@ -127,13 +130,12 @@ internal partial class Survey
                     response.ContentType="application/json";
                     data=session.Pick(Read<PickRequest>());
                 }
-                else if(request.Url?.AbsolutePath=="/assignments")
+                else if(request.Url?.AbsolutePath=="/roles")
                 {
                     response.ContentType="application/json";
-                    var legacy=Read<Dictionary<string,string>>();
-                    data=legacy.Count==0?assignments.Read():assignments.Save(null,legacy);
+                    data=assignments.Read();
                 }
-                else if(request.Url?.AbsolutePath=="/assign")
+                else if(request.Url?.AbsolutePath=="/role")
                 {
                     response.ContentType="application/json";
                     data=assignments.Save(Read<Edit>());

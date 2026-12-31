@@ -44,8 +44,7 @@ static class Replay
                             family=="outdoorsTileSheet2" && sheet.SheetWidth!=16)family=image;
                         int id=t is AnimatedTile a?a.TileFrames[0].TileIndex:t.TileIndex;
                         if(id<0)continue;
-                        var role=TerrainSprite.Classify(name[5..],family,sheet.SheetWidth,l.Id,x,y,id);
-                        if(SpriteTile.Get(new(family,id)) is {Barrier:true} barrier)role=barrier.Role;
+                        var role=TerrainSprite.Classify(name[5..],family,sheet.SheetWidth,l.Id,x,y,id,layout);
                         if(!sheets.TryGetValue(image.Replace("/spring_","/"+season+"_"),out var art))
                             sheets.TryGetValue(image,out art);
                         int u=id%sheet.SheetWidth*16,v=id/sheet.SheetWidth*16;

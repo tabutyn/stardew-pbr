@@ -62,7 +62,7 @@ void Audit(string path,xTile.Map map)
             int n=tile.TileIndex,cols=atlas.SheetWidth;
             string image=Sheet.Key(atlas.ImageSource);
             string family=TerrainSprite.SheetFamily(image,cols);
-            var role=TerrainSprite.Classify(name,family,cols,id,x,y,n);
+            var role=TerrainSprite.Classify(name,family,cols,id,x,y,n,layout);
             if(!ids.ContainsKey(atlas))ids[atlas]=ids.Count;
             int u=n%cols*16,v=n/cols*16;
             sheets.TryGetValue(image,out var art);
@@ -192,7 +192,7 @@ void Audit(string path,xTile.Map map)
         {
             int column=x+area.X,row=y+area.Y;
             int a=row*w+column,b=y*area.Width+x;
-            if(terrain.Tile(column,row).RailBluffBand==RailBasin.Track &&
+            if(terrain.Tile(column,row).TrackSupport==TrackBeds.Track &&
                 (crop.FloorAt(b)!=terrain.FloorAt(a) || crop.UnderCliffLip(b,8)!=terrain.UnderCliffLip(a,8)))
                 throw new InvalidDataException($"Clipped tunnel support disagrees at {column},{row}");
             if(crop.Height(b)!=terrain.Height(a) || crop.IsFace(b)!=terrain.IsFace(a) ||
@@ -213,28 +213,44 @@ void Audit(string path,xTile.Map map)
     }
     if(name=="Railroad")
     {
-        if(!terrain.IsFace(581*w+233) || terrain.Height(495*w+233)!=60 || terrain.Height(607*w+233)!=0)
-            throw new InvalidDataException("Missing west wall or landing at the Railroad review point");
-        for(int x=202;x<=314;x++)
+        // Check the original pin against the actual asset, including the
+        // colored relief. An arbitrary constant slope cannot pass this test.
+        var bodies=terrain.PublishedRocks().Where(p=>p.Layer.Source is
+            {Family:"outdoorsTileSheet",Id:518}).ToArray();
+        if(bodies.Length==0 || bodies.Any(p=>p.Draw==null))
+            throw new InvalidDataException("An exposed #518 was omitted");
+        if(bodies.Any(p=>p.Draw!.Value.Asset is not {Front:true} wall || wall.Top<=wall.Bottom))
+            throw new InvalidDataException("A #518 placement has no physical wall rise");
+        var tile=bodies.Single(p=>p.X==1 && p.Y==42 && p.Layer.Source.Layer=="AlwaysFront");
+        var draw=tile.Draw!.Value;
+        if(draw.Asset.Key!=new SpriteKey("outdoorsTileSheet",518) || draw.Part.Panels.Length!=256 ||
+            draw.Asset.Top-draw.Asset.Bottom!=15.5f)
+            throw new InvalidDataException("The selected wall was replaced or flattened");
+        for(int j=0;j<16;j++)
         {
-            float pitch=terrain.Height(522*w+x)-terrain.Height(523*w+x);
-            for(int y=522;y<=581;y++)
+            Join(16+j,672);Join(16+j,688);
+            foreach(int x in new[]{16,32})
             {
-                int i=y*w+x;
-                float slope=terrain.Height(i)-terrain.Height(i+w);
-                if(slope is <=0 or >1.001f || Math.Abs(slope-pitch)>.0001f)
-                    throw new InvalidDataException($"Nonplanar Railroad face at {x},{y} (drop {slope})");
+                int y=672+j,i=y*w+x;
+                if(terrain.GroundEdge(i-1,x,y,.5f)!=terrain.GroundEdge(i,x,y,-.5f))
+                    throw new InvalidDataException($"Disconnected wall at {x},{y}");
             }
         }
+        CheckCrop(new(16,672,16,16));
+        int originals=bodies.Count(p=>p.Draw!.Value.Asset.Key==draw.Asset.Key);
+        if(contacts)Console.Error.WriteLine($"{path} #518 published {bodies.Length}, {originals} original, west wall verified");
+        int pin=581*w+233;
+        if(!terrain.IsFace(pin) || !terrain.Instanced(233,581))
+            throw new InvalidDataException("No published rock at the west cliff pin");
         if(!sprites.Tracks.Contains(69,43))throw new InvalidDataException("Missing paired rails");
         for(int y=688;y<720;y++)
         for(int x=96;x<w;x++)
-            if(terrain.Support(x,y+1)!=0 || (x<69*16 && terrain.Height(y*w+x)!=0))
+            if(terrain.Support(x,y+1)!=0 || (sprites.Landscape!.At(x/16,y/16).Asset?.Barrier!=true && terrain.Height(y*w+x)!=0))
                 throw new InvalidDataException($"Raised rail at {x},{y}");
         foreach(int left in new[]{0,69*16})
         {
             for(int x=left;x<left+16;x++)
-            for(int row=40;row<=48;row++)Join(x,row*16);
+            for(int row=left==0?32:40;row<=48;row++)Join(x,row*16);
             CheckCrop(new(left,42*16,16,7*16));
         }
         int middle=44*16*w+69*16+8;

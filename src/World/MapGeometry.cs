@@ -208,7 +208,7 @@ internal sealed partial class MapGeometry
 
     public void RegisterFence(int tile,int x,int y)
     {
-        if(RailBluff.FenceTile(tile))fenceTiles[(x,y)]=tile;
+        if(TrackArt.FenceTile(tile))fenceTiles[(x,y)]=tile;
         if(tile is 361 or 386 or 411 or 436)returnTiles[(x,y)]=tile;
     }
 

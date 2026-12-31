@@ -61,8 +61,11 @@ internal static class TerrainSpriteChecks
             "subterranean faces and registered room spans distinguish cap, upright and base");
         check(TerrainSprite.Classify("Town","other",25,"Buildings",0,0,542)==TerrainRole.Ground &&
             TerrainSprite.Classify("Town",sheet,16,"Buildings",0,0,542)==TerrainRole.Ground &&
-            Stamp(391).Role==TerrainRole.Wall && Stamp(542,"Back").Role==TerrainRole.Ground,
+            Stamp(391).Role==TerrainRole.Crest && Stamp(542,"Back").Role==TerrainRole.Ground,
             "the layer and sheet qualify frame numbers before they can identify the stone");
+        check(TerrainSprite.Classify("Forest",sheet,25,"Back",1,1,542,TerrainLayout.Forest)==TerrainRole.Base &&
+            TerrainSprite.Classify("Town",sheet,25,"Back",1,1,369,TerrainLayout.Town)==TerrainRole.Crest,
+            "assembled maps sample structural alpha before reading the layer stack, including Back");
         var scene=new Scene(new Frame(16,16,new byte[768],new int[256],new[]{new Sprite(Kind.Ground,0,0,16,16)},
             Array.Empty<Vector2>(),Area:new(16,64,16,16)){TerrainSprites=map,Reconstruction=Reconstruction.Game});
         scene.Height[0]=-2;

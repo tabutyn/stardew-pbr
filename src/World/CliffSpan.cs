@@ -1,0 +1,194 @@
+namespace StardewPBR;
+
+// An elongated course has one crest and one foot. The texture can repeat
+// intermediate rows, even the last row of a different course. Select a
+// through-stone with the original relief and two full-height edge ports.
+// No instance can change a vertex of one of these profiles.
+internal static class CliffSpan
+{
+    internal const string Through="throughStone",Through2="throughStone2";
+    internal const string LeftEnd="leftEnd",RightEnd="rightEnd";
+    internal const string UpWest="westRiser",UpEast="eastRiser";
+    internal const string West="westCorner",East="eastCorner";
+    internal const int Min=5,Max=12,Stride=16;
+    internal const float Pitch=15.5f,Foot=7.75f;
+    internal static float Rise(int length)=>Pitch*(length-1)+Foot;
+    internal static bool End(SpriteKey key)=>key.Family is LeftEnd or RightEnd;
+    internal static bool Rising(SpriteKey key)=>key.Family is UpWest or UpEast;
+    internal static bool Corner(SpriteKey key)=>key.Family is West or East || Rising(key);
+    internal static bool Middle(SpriteKey key)=>key.Family is Through or Through2;
+    internal static bool Variant(SpriteKey key)=>Corner(key)||Middle(key)||End(key);
+    internal static SpriteKey Side(int direction,int length,int row)=>
+        new(direction<0?West:East,length*Stride+row);
+
+    internal static SpriteKey? ThroughKey(SpriteKey key)
+    {
+        if(key.Family is not ("outdoorsTileSheet" or "outdoorsTileSheet2") ||
+           SpriteTile.Profile(key) is not (ReliefKind.Face,1 or 3) && key is not {Family:"outdoorsTileSheet",Id:520})return null;
+        return new(key.Family=="outdoorsTileSheet"?Through:Through2,key.Id);
+    }
+}
+
+internal sealed partial class SpriteLandscape
+{
+    // Rigid wall columns sharing both ends have one lower datum. The order
+    // of native middle frames is decorative, not a series of new landings.
+    readonly HashSet<int> spans=new();
+    internal bool Spans(int x,int y)=>(uint)x<Width && (uint)y<Height && spans.Contains(y*Width+x);
+
+    void ConnectSpans(TerrainSpriteMap map,TerrainSprite?[] owners)
+    {
+        var runs=new Dictionary<(int Start,int End),List<int>>();
+        for(int x=0;x<Width;x++)
+        for(int y=0;y<Height;y++)
+        {
+            if(At(x,y).Asset is not {Kind:ReliefKind.Face,StartsCourse:true,Row:0} head ||
+                !head.Side && !Straight(head))continue;
+            int end=y+1;
+            while(end<Height && At(x,end).Asset is {Kind:ReliefKind.Face,Row:>0,StartsCourse:false} body &&
+                  body.ShelfDirection==head.ShelfDirection && !DoubleCourse.Variant(body.Key))end++;
+            if(end-y is <CliffSpan.Min or >CliffSpan.Max || At(x,end-1).Asset is not {EndsCourse:true})continue;
+            bool valid=true;
+            for(int j=y;j<end;j++)
+            {
+                var tile=At(x,j).Asset!;
+                if(owners[j*Width+x] is not { } owner || map.Assigned(owner) ||
+                    !head.Side && j<end-1 && (!Straight(tile) && !Embedded(tile,j) || tile.Row==3 && j!=end-2))
+                {valid=false;break;}
+            }
+            // A tapered texture inside an uninterrupted row of stone
+            // is infill. Keep the taper at the exposed end of a course.
+            bool Embedded(SpriteTile tile,int j)=>tile.Row==2 && CliffSpan.ThroughKey(tile.Key)!=null &&
+                At(x-1,j).Asset is {Front:true} && At(x+1,j).Asset is {Front:true};
+            if(!valid)continue;
+            if(!runs.TryGetValue((y,end),out var list))runs[(y,end)]=list=new();
+            list.Add(x);
+        }
+        foreach(var ((start,end),columns) in runs)
+        for(int i=0;i<columns.Count;)
+        {
+            int first=columns[i++],last=first;
+            while(i<columns.Count && columns[i]==last+1)last=columns[i++];
+            if(last==first)continue;
+            int length=end-start;
+            var anchors=new List<int>();
+            bool bed=false;
+            for(int x=first;x<=last;x++)
+            {
+                bed|=map.Tracks.Return(x,start)!=null;
+                if(At(x,start).Asset!.Side)continue;
+                anchors.Add(At(x,end-1).Z);
+            }
+            if(anchors.Count==0)continue;
+            anchors.Sort();
+            int low=bed?0:anchors[anchors.Count/2];
+            for(int x=first;x<=last;x++)
+            {
+                int side=At(x,start).Asset!.ShelfDirection;
+                if(side!=0 && (side<0?x!=first:x!=last))continue;
+                // At the exposed end of an elevated run, the outer port
+                // returns to the lower bed. A continuing face never turns.
+                int outside=x==last?1:-1;
+                bool opening=side==0 && (x==first || x==last) &&
+                    map.Tracks.Runs.Any(r=>r.Row>=start && r.Row+1<end && r.Contains(x+outside,r.Row)) &&
+                    Enumerable.Range(start,length).All(y=>At(x+outside,y).Asset==null);
+                for(int y=start;y<end;y++)
+                {
+                    var tile=At(x,y).Asset!;
+                    if(opening)Set(x,y,SpriteTile.Get(new(outside<0?CliffSpan.LeftEnd:CliffSpan.RightEnd,
+                        length*CliffSpan.Stride+y-start)),low);
+                    else if(side!=0)Set(x,y,SpriteTile.Get(CliffSpan.Side(side,length,y-start)),low);
+                    else
+                    {
+                        if(y>start && y<end-1 && CliffSpan.ThroughKey(tile.Key) is {} through)
+                            tile=SpriteTile.Get(through);
+                        float top=CliffSpan.Rise(end-y);
+                        Set(x,y,tile,low+top-tile.Top);
+                    }
+                }
+                if(side!=0)
+                {
+                    var kind=side<0?ReliefKind.WestHigh:ReliefKind.EastHigh;
+                    for(int y=end;y<Height && At(x,y).Asset?.Kind==kind && map.Tracks.Return(x,y)!=null;y++)
+                        Set(x,y,SpriteTile.Get(CliffSpan.Side(side,length,length)),low);
+                }
+            }
+        }
+
+        // A gap in an upper course can leave a short run of repeated
+        // middles next to a complete column. Propagate only through
+        // matching feet. Never carry a seat across an opening or stair.
+        var queue=new Queue<int>(spans.Where(i=>grid[i].Asset is {EndsCourse:true,Side:false} && !CliffSpan.End(grid[i].Asset!.Key)).OrderBy(i=>i));
+        while(queue.TryDequeue(out int foot))
+        foreach(int dx in new[]{-1,1})
+        {
+            int x=foot%Width+dx,y=foot/Width,i=foot+dx;
+            if((uint)x>=Width || spans.Contains(i) || grid[i].Asset is not {EndsCourse:true,Side:false} toe ||
+                !Straight(toe) || toe.Top!=CliffSpan.Foot || toe.Bottom!=0)continue;
+            int first=y;
+            while(first>0 && spans.Contains((first-1)*Width+x-dx) &&
+                At(x,first-1).Asset is {Kind:ReliefKind.Face,Role:TerrainRole.Wall,Row:1 or 2,Side:false} b &&
+                !DoubleCourse.Variant(b.Key) && Straight(b) && !stairReturns.ContainsKey((first-1)*Width+x))first--;
+            if(y-first<2 || At(x,first-1).Asset!=null || At(x,y+1).Asset!=null)continue;
+            float mount=grid[foot].Mount;
+            Set(x,y,toe,mount);
+            for(int j=first;j<y;j++)
+            {
+                var body=At(x,j).Asset!;
+                if(CliffSpan.ThroughKey(body.Key) is { } through)body=SpriteTile.Get(through);
+                Set(x,j,body,mount+CliffSpan.Rise(y+1-j)-body.Top);
+            }
+            queue.Enqueue(i);
+        }
+
+        // Between two identical turns the outside edge stays high.
+        // Join the exposed foot of the first to the next crest. Require a
+        // continuous return (cap, upright pieces, toe) on one side only.
+        foreach(int top in spans.OrderBy(i=>i).ToArray())
+        {
+            var key=grid[top].Asset!.Key;
+            if(key.Family is not (CliffSpan.West or CliffSpan.East) || key.Id%CliffSpan.Stride!=0)continue;
+            int length=key.Id/CliffSpan.Stride,step=key.Family==CliffSpan.West?1:-1;
+            int j=top-Width;
+            while(j>=0 && !spans.Contains(j) && grid[j].Asset is {Front:true} &&
+                !stairReturns.ContainsKey(j) && owners[j] is { } native && !map.Assigned(native))j-=Width;
+            if(j<0 || (top-j)/Width<=length || !spans.Contains(j) ||
+                grid[j].Asset!.Key!=new SpriteKey(key.Family,key.Id+length-1) ||
+                grid[j].Mount!=grid[top].Mount || grid[j+Width].Asset?.Kind!=ReliefKind.Cap ||
+                grid[top-Width].Asset is not {EndsCourse:true} ||
+                (uint)(top%Width+step)>=Width ||
+                Enumerable.Range(j/Width+1,(top-j)/Width-1).Any(y=>At(top%Width+step,y).Asset!=null))continue;
+            for(int i=j+Width;i<top;i+=Width)
+            {
+                int row=(top-i)/Width-1;
+                var body=row>=length?new SpriteKey(key.Family,key.Id+length):
+                    new SpriteKey(step>0?CliffSpan.UpWest:CliffSpan.UpEast,key.Id+row);
+                Set(i%Width,i/Width,SpriteTile.Get(body),grid[top].Mount);
+            }
+        }
+        // A lone turn at a track end also has a rigid profile. Select it
+        // here so that alpha, rendering and diagnostics see one placement.
+        foreach(var ((x,y),key) in map.Tracks.Returns)
+        {
+            int i=y*Width+x;
+            if(!spans.Contains(i) && owners[i] is { } s && !map.Assigned(s) &&
+                grid[i].Asset?.Barrier==true)grid[i]=new(SpriteTile.Get(key),0);
+        }
+        GradeSpanLandings(map);
+
+        static bool Straight(SpriteTile body)
+        {
+            var a=body.Cell(0,0);var b=body.Cell(15,0);
+            var c=body.Cell(0,15);var d=body.Cell(15,15);
+            return a.A==b.B && c.D==d.C && a.A==body.Top && c.D==body.Bottom;
+        }
+        void Set(int x,int y,SpriteTile asset,float mount)
+        {
+            int i=y*Width+x;
+            int level=(int)MathF.Floor(mount/SpriteTile.Rise);
+            grid[i]=new(asset,level){Infill=mount-level*SpriteTile.Rise};
+            spans.Add(i);
+            grades.Remove(i);approaches.Remove(i);
+        }
+    }
+}

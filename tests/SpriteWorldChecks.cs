@@ -57,6 +57,7 @@ internal static class SpriteWorldChecks
             "opposed returns retain the handedness of their own sprite");
         OpenShelf(check);
         StackedSockets(check);
+        ConnectedColumns(check);
         foreach(int west in new[]{437,439})
         {
             var corner=new TerrainSpriteMap.Builder(6,6,true);
@@ -905,6 +906,59 @@ internal static class SpriteWorldChecks
             "Farm layered terrain uses the captured pond mask even under animated foreground art");
     }
 
+    static void ConnectedColumns(Action<bool,string> check)
+    {
+        // Move the same stack away from the map origin and give it neither
+        // a site identity nor track data. The shared wall still wins over
+        // inferred elevation while an explicit height retains precedence.
+        const int x=5,y=4;
+        var b=new TerrainSpriteMap.Builder(12,15,TerrainLayout.Outdoor);
+        int[][] faces={new[]{294,319,319,344,319,344,369},
+            new[]{295,320,518,447,518,518,543},new[]{450,448,500,448,518,575,544}};
+        for(int row=0;row<15;row++)
+        for(int col=0;col<12;col++)
+        {
+            b.Add(col,row,new(Rock,"Back",175,TerrainRole.Ground));
+            if(col<x-1 || col>x+1 || row<y || row>=y+7)continue;
+            int id=faces[col-x+1][row-y];
+            b.Add(col,row,new(Rock,"Buildings",id,TerrainRole.Wall));
+            if(col==x)b.Add(col,row,new(Rock,"AlwaysFront",id,TerrainRole.Wall));
+        }
+        var source=b.Finish();
+        var land=source.Landscape!;
+        var frame=Slice(source,x-1,y,3,7) with {FixedTerraces=true};
+        Array.Fill(frame.Tiles!,new TileInfo(false,SiteSurface:true,NativeWalk:0));
+        var result=new Terrain(frame,frame.Tiles!);
+        var rocks=result.PublishedRocks().ToArray();
+        check(rocks.Length==21 && rocks.All(r=>r.Draw!=null) && land.Spans(x,y+2),
+            "a translated stack uses its real meshes despite the inferred site floor");
+        var body=rocks.Single(r=>r.X==x && r.Y==y+2);
+        check(body.Layer.Source.Layer=="AlwaysFront" && body.Draw is {} draw &&
+            draw.Asset==SpriteTile.Get(new(Rock,518)) && draw.Part==draw.Asset.Body &&
+            draw.Asset.Top-draw.Asset.Bottom==15.5f && draw.Part.Panels.Length==256,
+            "the foremost duplicate owns the original relief and full wall rise");
+        bool joined=true;
+        for(int v=y*16;v<(y+7)*16;v++)
+        for(int u=x*16;u<=(x+1)*16;u+=16)
+        {
+            var a=land.Socket(u-1,v);var c=land.Socket(u,v);
+            joined&=a.B==c.A && a.C==c.D;
+        }
+        check(joined,"straight columns and turned shoulders meet on both sides of the wall");
+        for(int j=y;j<=y+7;j++)
+        for(int u=x*16;u<(x+1)*16;u++)
+        {
+            var a=land.Socket(u,j*16-1);var c=land.Socket(u,j*16);
+            joined&=a.D==c.A && a.C==c.B;
+        }
+        check(joined,"ground meets both the crest and foot without adjusting the placed stone");
+        var one=Slice(source,x,y+2,1,1) with {FixedTerraces=true};
+        one.Tiles![0]=new(false,SurfaceZ:12,SiteSurface:true);
+        var overridden=new Terrain(one,one.Tiles);
+        check(overridden.PublishedRocks().Single() is {Draw:null,Exclusion:"explicit height"},
+            "a named exclusion is distinguishable from a published rock");
+    }
+
     static void StackedSockets(Action<bool,string> check)
     {
         SpriteTile Tile(int id)=>SpriteTile.Get(new(Rock,id));
@@ -935,8 +989,8 @@ internal static class SpriteWorldChecks
         var land=grid.Finish().Landscape!;
         check(land.At(3,1).Asset==land.At(3,2).Asset &&
             land.At(3,1).Cell(8,15)==land.At(3,2).Cell(8,15) &&
-            land.Conflicts.ToArray().Any(p=>p.South && p.X==3 && p.Gap>0),
-            "a repeated middle row retains its local vertices and reports the incompatible joint");
+            Enumerable.Range(1,4).All(y=>land.Socket(56,y*16-1).D==land.Socket(56,y*16).A),
+            "a repeated middle row uses the same rigid mesh twice with connected vertical sockets");
     }
 
     static void TrailBend(Action<bool,string> check)
@@ -1282,7 +1336,7 @@ internal static class SpriteWorldChecks
                     for(int y=Math.Max(1,flight.Top/16-2);y<=Math.Min(height-1,flight.Bottom/16+2);y++)
                     {
                         var a=land.At(x,y-1);var btm=land.At(x,y);
-                        if(a.Asset is not {Front:true,Toe:false} || btm.Asset?.Front!=true)continue;
+                        if(a.Asset is not {Front:true,EndsCourse:false} || btm.Asset?.Front!=true)continue;
                         float gap=SpriteLandscape.VerticalGap(a,btm);
                         check(gap<.001f,$"{name} stair at {flight.X/16},{flight.Top/16} rocks {a.Asset.Key.Id}/{btm.Asset.Key.Id} join at {x},{y} (gap {gap})");
                         joins++;

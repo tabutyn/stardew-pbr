@@ -47,7 +47,7 @@ internal sealed partial class SpriteLandscape
         for(int i=0;i<grid.Length-Width;i++)
         {
             var toe=grid[i];
-            if(toe.Asset is not {Side:true,Toe:true} tile)continue;
+            if(toe.Asset is not {Side:true,EndsCourse:true} tile)continue;
             int dx=tile.ShelfDirection;
             int x=i%Width;
             if((uint)(x-dx)>=Width || (uint)(x+dx)>=Width)continue;
