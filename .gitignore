@@ -28,3 +28,13 @@ Content/
 Game/
 .terrain-model.lock
 .terrain-model-*.tmp
+
+# Source folders share names with local game installations. Only track C#.
+!/src/Content/
+!/src/Game/
+/src/Content/**
+/src/Game/**
+!/src/Content/**/
+!/src/Game/**/
+!/src/Content/**/*.cs
+!/src/Game/**/*.cs

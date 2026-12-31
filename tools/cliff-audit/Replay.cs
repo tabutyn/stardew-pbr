@@ -15,13 +15,10 @@ static class Replay
             var map=maps[name];
             if(map.GetLayer("Buildings") is not { } walls || map.GetLayer("Back")==null)continue;
             int w=walls.LayerWidth,h=walls.LayerHeight;
-            SpriteKey? Wall(int x,int y)=>walls.Tiles[x,y] is { } t?
-                new(ShoreCatalog.Family(t.TileSheet.ImageSource),t.TileIndex):null;
-            var layout=name switch {
-                "Maps/Farm"=>TerrainLayout.Farm,"Maps/Town"=>TerrainLayout.Town,
-                "Maps/Backwoods"=>TerrainLayout.Backwoods,"Maps/Forest"=>TerrainLayout.Forest,
-                _=>TerrainSpriteMap.HasCourses(w,h,Wall)?TerrainLayout.Outdoor:TerrainLayout.Legacy
-            };
+            bool forest=name=="Maps/Forest" && w*16==ForestLines.Size && h*16==ForestLines.Size &&
+                ForestLines.Matches((x,y)=>MapTerrain.Stone(walls.Tiles[x,y]));
+            var layout=MapTerrain.LayoutFor(map,name=="Maps/Town",forest,name=="Maps/Farm",name=="Maps/Backwoods",
+                map.TileSheets.Any(t=>ShoreCatalog.Family(t.ImageSource)=="outdoorsTileSheet"),out _);
             // A map without a stock cliff stack may still have measured
             // returns, paving or turf. Exercise the non-layered path too.
             if(layout==TerrainLayout.Legacy && (!final || !map.TileSheets.Any(sheet=>

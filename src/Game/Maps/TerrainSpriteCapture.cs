@@ -19,7 +19,7 @@ internal sealed partial class Capture
         bool forest=world.ForestBluffs;
         // Gate layouts by native sheet, dimensions and landmarks. A custom
         // map with the same location name can have entirely different art.
-        var layout=LayoutFor(map,town,forest,Standard,location.Name=="Backwoods",outdoorsMap,out farmCourses);
+        var layout=MapTerrain.LayoutFor(map,town,forest,Standard,location.Name=="Backwoods",outdoorsMap,out farmCourses);
         var builder=new TerrainSpriteMap.Builder(map.DisplayWidth/64,map.DisplayHeight/64,layout);
         bool layered=layout!=TerrainLayout.Legacy;
         string source=Terrain.MapAsset(location.mapPath.Value??location.Name);
@@ -120,37 +120,5 @@ internal sealed partial class Capture
             }
         }
         return builder.Finish();
-    }
-
-    internal static TerrainLayout LayoutFor(xTile.Map map,bool town,bool forest,bool standard,
-        bool backwoods,bool outdoorsMap,out bool farmCourses)
-    {
-        var walls=map.GetLayer("Buildings");
-        var back=map.GetLayer("Back");
-        int Outdoor(xTile.Layers.Layer? grid,int x,int y,bool trim=false)
-        {
-            if(grid==null || (uint)x>=grid.LayerWidth || (uint)y>=grid.LayerHeight ||
-                MapTerrain.FirstFrame(grid.Tiles[x,y]) is not { } tile)return -1;
-            string family=ShoreCatalog.Family(tile.TileSheet.ImageSource);
-            return tile.TileSheet.SheetWidth==25 && family.Equals("outdoorsTileSheet",StringComparison.OrdinalIgnoreCase) ||
-                trim && tile.TileSheet.SheetWidth==16 && family.Equals("outdoorsTileSheet2",StringComparison.OrdinalIgnoreCase)
-                ?tile.TileIndex:-1;
-        }
-        int Wall(int x,int y)=>Outdoor(walls,x,y);
-        SpriteKey? Stone(int x,int y)
-        {
-            int id=Outdoor(walls,x,y,true);
-            return id<0?null:new SpriteKey(walls!.Tiles[x,y].TileSheet.SheetWidth==25
-                ?"outdoorsTileSheet":"outdoorsTileSheet2",id);
-        }
-        farmCourses=standard && walls!=null && walls.LayerWidth*16==StandardFarmLines.Width &&
-            walls.LayerHeight*16==StandardFarmLines.Height && StandardFarmLines.Native(Wall);
-        bool trail=backwoods &&
-            back!=null && back.LayerWidth*16==BackwoodsLines.Width && back.LayerHeight*16==BackwoodsLines.Height &&
-            BackwoodsTrail.Native((x,y)=>Outdoor(back,x,y,true),Wall);
-        return town?TerrainLayout.Town:forest?TerrainLayout.Forest:farmCourses?TerrainLayout.Farm:
-            trail?TerrainLayout.Backwoods:outdoorsMap && walls!=null && back!=null &&
-                TerrainSpriteMap.HasCourses(walls.LayerWidth,walls.LayerHeight,Stone)
-                ?TerrainLayout.Outdoor:TerrainLayout.Legacy;
     }
 }

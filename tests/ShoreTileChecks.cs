@@ -118,7 +118,7 @@ static class ShoreTileChecks
     internal static void Run(Action<bool,string> check)
     {
         TidalChecks(check);
-        using var stream=typeof(SpriteInventoryChecks).Assembly.GetManifestResourceStream(SpriteInventory.ResourceName)!;
+        using var stream=typeof(SpriteInventory).Assembly.GetManifestResourceStream(SpriteInventory.ResourceName)!;
         var entries=SpriteInventory.Read(stream);
         var shores=entries.Where(p=>p.Value.Category==ShoreCatalog.Category).ToArray();
         check(shores.Length>=282 && shores.All(p=>{

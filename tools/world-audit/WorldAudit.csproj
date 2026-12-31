@@ -6,17 +6,5 @@
     <Nullable>enable</Nullable>
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
   </PropertyGroup>
-  <ItemGroup>
-    <Compile Include="../../src/*.cs" />
-    <Compile Include="../Sheet.cs" />
-    <Reference Include="Stardew Valley;StardewValley.GameData;MonoGame.Framework;xTile;StardewModdingAPI">
-      <HintPath>$(GamePath)/%(Identity).dll</HintPath>
-    </Reference>
-    <Reference Include="0Harmony;SMAPI.Toolkit.CoreInterfaces">
-      <HintPath>$(GamePath)/smapi-internal/%(Identity).dll</HintPath>
-    </Reference>
-    <EmbeddedResource Include="../../src/CliffVisits.json" LogicalName="StardewPBR.CliffVisits.json" />
-    <EmbeddedResource Include="../../src/CliffIndex.json" LogicalName="StardewPBR.CliffIndex.json" />
-  </ItemGroup>
-  <Import Project="../../src/TerrainSeeds.targets"/>
+  <Import Project="../MapAudit.targets" />
 </Project>

@@ -1,0 +1,13 @@
+<Project>
+  <ItemGroup>
+    <ProjectReference Include="$(MSBuildThisFileDirectory)../core/StardewPBR.Core.csproj" />
+    <Reference Include="MonoGame.Framework;xTile">
+      <HintPath>$(GamePath)/%(Identity).dll</HintPath>
+    </Reference>
+    <Compile Include="$(MSBuildThisFileDirectory)Sheet.cs" />
+    <Compile Include="$(MSBuildThisFileDirectory)../src/Game/Maps/MapTerrain.cs" />
+    <Compile Include="$(MSBuildThisFileDirectory)../src/Game/Maps/GroundSurvey.cs" />
+    <Compile Include="$(MSBuildThisFileDirectory)../src/Game/Maps/MapAnchors.cs" />
+    <Compile Include="$(MSBuildThisFileDirectory)../src/Game/Maps/CliffMouthMap.cs" />
+  </ItemGroup>
+</Project>

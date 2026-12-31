@@ -676,4 +676,36 @@ internal static partial class MapTerrain
         }
         return tiles;
     }
+
+    internal static TerrainLayout LayoutFor(xTile.Map map,bool town,bool forest,bool standard,
+        bool backwoods,bool outdoorsMap,out bool farmCourses)
+    {
+        var walls=map.GetLayer("Buildings");
+        var back=map.GetLayer("Back");
+        int Outdoor(xTile.Layers.Layer? grid,int x,int y,bool trim=false)
+        {
+            if(grid==null || (uint)x>=grid.LayerWidth || (uint)y>=grid.LayerHeight ||
+                MapTerrain.FirstFrame(grid.Tiles[x,y]) is not { } tile)return -1;
+            string family=ShoreCatalog.Family(tile.TileSheet.ImageSource);
+            return tile.TileSheet.SheetWidth==25 && family.Equals("outdoorsTileSheet",StringComparison.OrdinalIgnoreCase) ||
+                trim && tile.TileSheet.SheetWidth==16 && family.Equals("outdoorsTileSheet2",StringComparison.OrdinalIgnoreCase)
+                ?tile.TileIndex:-1;
+        }
+        int Wall(int x,int y)=>Outdoor(walls,x,y);
+        SpriteKey? Stone(int x,int y)
+        {
+            int id=Outdoor(walls,x,y,true);
+            return id<0?null:new SpriteKey(walls!.Tiles[x,y].TileSheet.SheetWidth==25
+                ?"outdoorsTileSheet":"outdoorsTileSheet2",id);
+        }
+        farmCourses=standard && walls!=null && walls.LayerWidth*16==StandardFarmLines.Width &&
+            walls.LayerHeight*16==StandardFarmLines.Height && StandardFarmLines.Native(Wall);
+        bool trail=backwoods &&
+            back!=null && back.LayerWidth*16==BackwoodsLines.Width && back.LayerHeight*16==BackwoodsLines.Height &&
+            BackwoodsTrail.Native((x,y)=>Outdoor(back,x,y,true),Wall);
+        return town?TerrainLayout.Town:forest?TerrainLayout.Forest:farmCourses?TerrainLayout.Farm:
+            trail?TerrainLayout.Backwoods:outdoorsMap && walls!=null && back!=null &&
+                TerrainSpriteMap.HasCourses(walls.LayerWidth,walls.LayerHeight,Stone)
+                ?TerrainLayout.Outdoor:TerrainLayout.Legacy;
+    }
 }

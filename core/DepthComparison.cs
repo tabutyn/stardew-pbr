@@ -1,6 +1,6 @@
 namespace StardewPBR;
 
-// Diagnostic only. The shipping assembly has no depth readback entry point.
+// Offline GPU comparison only. No shipping code can call this readback.
 internal static partial class ShadowBackend
 {
     static readonly object gate=new();

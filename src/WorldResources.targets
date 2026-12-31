@@ -1,0 +1,11 @@
+<Project>
+  <ItemGroup>
+    <EmbeddedResource Include="$(MSBuildThisFileDirectory)CliffVisits.json" LogicalName="StardewPBR.CliffVisits.json" />
+    <EmbeddedResource Include="$(MSBuildThisFileDirectory)WaterVisits.json" LogicalName="StardewPBR.WaterVisits.json" />
+    <EmbeddedResource Include="$(MSBuildThisFileDirectory)CliffIndex.json" LogicalName="StardewPBR.CliffIndex.json" />
+    <EmbeddedResource Include="$(MSBuildThisFileDirectory)../graphics-defaults.json" LogicalName="StardewPBR.GraphicsDefaults" />
+    <EmbeddedResource Include="$(MSBuildThisFileDirectory)../sprite-inventory.json" LogicalName="StardewPBR.SpriteInventory" />
+    <EmbeddedResource Include="$(MSBuildThisFileDirectory)../world-note-deletions.json" LogicalName="StardewPBR.WorldNoteDeletions" />
+  </ItemGroup>
+  <Import Project="$(MSBuildThisFileDirectory)TerrainSeeds.targets" />
+</Project>

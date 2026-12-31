@@ -22,7 +22,7 @@ internal static class SpriteInventoryChecks
               SpriteInventory.Status("untouched",entries,comments)==SpriteReview.NeedsWork,
             "unresolved feedback takes priority and a fixed comment requests a review");
 
-        using var embedded=typeof(SpriteInventoryChecks).Assembly.GetManifestResourceStream(SpriteInventory.ResourceName)!;
+        using var embedded=typeof(SpriteInventory).Assembly.GetManifestResourceStream(SpriteInventory.ResourceName)!;
         var stock=SpriteInventory.Read(embedded);
         check(stock.Count>=1751 && stock["(O)388"].GeometryRevision!=null &&
               stock["(BC)13"].GeometryRevision!=null && stock.ContainsKey("(F)FreeCactus") &&

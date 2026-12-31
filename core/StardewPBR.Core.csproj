@@ -1,0 +1,19 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- The game ships a single mod DLL. Offline consumers use the same
+       sources without a dependency on the game host or its event hooks. -->
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <LangVersion>10</LangVersion>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <Nullable>enable</Nullable>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="../src/Content/**/*.cs;../src/World/**/*.cs;../src/Rendering/**/*.cs;../src/Developer/**/*.cs" />
+    <InternalsVisibleTo Include="Tests" />
+    <InternalsVisibleTo Include="CliffAudit" />
+    <InternalsVisibleTo Include="WaterAudit" />
+    <InternalsVisibleTo Include="WorldAudit" />
+  </ItemGroup>
+  <Import Project="../src/WorldResources.targets" />
+</Project>

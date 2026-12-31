@@ -45,7 +45,7 @@ void Audit(string path,xTile.Map map)
     bool outdoor=map.TileSheets.Any(t=>ShoreCatalog.Family(t.ImageSource)=="outdoorsTileSheet");
     bool forest=name=="Forest" && objects!=null && objects.LayerWidth*16==ForestLines.Size &&
         objects.LayerHeight*16==ForestLines.Size && ForestLines.Matches((x,y)=>MapTerrain.Stone(objects.Tiles[x,y]));
-    var layout=Capture.LayoutFor(map,name=="Town",forest,name=="Farm",name=="Backwoods",outdoor,out bool standard);
+    var layout=MapTerrain.LayoutFor(map,name=="Town",forest,name=="Farm",name=="Backwoods",outdoor,out bool standard);
     var source=new TerrainSpriteMap.Builder(width,height,layout);
     var ids=new Dictionary<TileSheet,int>();
     foreach(var layer in map.Layers)
