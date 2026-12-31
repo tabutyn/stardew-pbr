@@ -36,25 +36,6 @@ internal static class RailApproach
         (stone(10,32),stone(13,31),stone(16,31),stone(17,32),stone(23,29),stone(23,30))==
         (368,467,468,492,469,494);
 
-    internal static ElevationEdits WestGuides(ElevationEdits survey)
-    {
-        var lines=new TerrainLineBuilder(survey);
-        // The trail at the west end blends into the shelf. The actual
-        // stone guide begins east of it, where both contacts are visible.
-        var stone=WestCourse.Where(p=>p.X>=96).ToArray();
-        lines.SurveyWall(stone.Select(p=>(p.X,p.Lip)).ToArray(),
-            stone.Select(p=>(p.X,p.Foot)).ToArray());
-        var guides=survey.AddSurvey(lines.Finish(survey:true));
-        return guides with {
-            Stairs=guides.Stairs.Concat(new StairGuide[]{
-                new(true,RailBluff.StairLeft,RailBluff.StairTop,RailBluff.StairRight,RailBluff.StairTop),
-                new(false,RailBluff.StairLeft,RailBluff.StairBottom,RailBluff.StairRight,RailBluff.StairBottom),
-                new(true,StairBoardLeft,StairTop,StairRight,StairTop),
-                new(false,StairBoardLeft,StairBottom,StairRight,StairBottom)
-            }).Distinct().ToArray()
-        };
-    }
-
     internal static byte WestBand(int x,int y)
     {
         if(x==26 && y is >=28 and <=35)return RailBluff.Stair;

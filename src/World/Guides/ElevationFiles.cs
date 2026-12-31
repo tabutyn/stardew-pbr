@@ -48,6 +48,7 @@ internal sealed class ElevationFiles
 
     // Seeds are editable starting points. A saved map, including an
     // intentionally empty file, wins over the version bundled in the mod.
+    internal static bool Archived(TerrainMapKey key)=>key.Value is "maps/railroad" or "maps/forest" or "maps/farm";
     internal static ElevationEdits Seed(TerrainMapKey map,string? season=null)=>ReadSeed(map,season,false);
 
     internal static ElevationEdits RestoredForest(string season)=>ReadSeed(new("maps/forest"),season,true);
@@ -80,7 +81,6 @@ internal sealed class ElevationFiles
                 "maps/island_w"=>Normalize(IslandTimber.Guides(survey)),
                 "maps/island_s"=>Normalize(IslandSouthSteps.Guides(survey)),
                 "maps/island_se"=>Normalize(IslandSoutheastCliffs.Guides(survey)),
-                "maps/railroad"=>Normalize(RailApproach.WestGuides(survey)),
                 "maps/island_secret"=>Normalize(SecretGrove.Guides(survey)),
                 "maps/mountain"=>Normalize(MountainTrailSteps.Guides(Terrain.GorgeSpurGuides(survey))),
                 "maps/town"=>Normalize(TownTerraces.Guides(survey)),

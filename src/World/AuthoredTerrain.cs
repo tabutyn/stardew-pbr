@@ -38,18 +38,16 @@ internal sealed partial class Terrain
     void ApplyElevationEdits(Frame frame)
     {
         var raw=frame.ElevationEdits;
-        // The live Forest and the compact review asset share the same
-        // restored contour. The latter needs its original map origin.
-        if(frame.World.ForestBluffs && frame.Profiles?.SewerCliff is {RestoredSurvey:{ } survey} cleanup &&
-            (cleanup.Compact || raw is {NativeGuides.Length:>0}) && raw?.Authored().HasEdits!=true &&
-            ApplyForestTerraces(frame with {Area=cleanup.ForestArea(frame.Area)},survey,restored:true))
+        // Only the detached sewer restoration still needs the archived
+        // survey to reconstruct context outside the small cutout map.
+        if(frame.Profiles?.SewerCliff is {Compact:true,RestoredSurvey:{ } survey} cleanup &&
+            raw?.Authored().HasEdits!=true &&
+            ApplyForestTerraces(frame with {Area=cleanup.ForestArea(frame.Area)},survey))
             return;
         if(raw?.HasEdits!=true)return;
         if(raw.Stencils.Length!=0 && tiles.Any(t=>t.BackwoodsBand!=0) &&
             ApplyBackwoodsTerraces(frame,raw))return;
         var area=frame.Area;
-        if(frame.World.ForestBluffs && frame.Profiles?.SewerCliff?.Compact!=true &&
-            raw.Stencils.Length!=0 && ApplyForestTerraces(frame,raw))return;
         if(!raw.Authored().HasEdits)return;
         var bands=new List<CliffBand>();
         var used=new HashSet<CliffEdge>();

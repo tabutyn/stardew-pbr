@@ -8,39 +8,30 @@ internal sealed class RailBasin
 {
     internal const byte Floor=11,Track=12,Rim=13,WestPortal=14,EastPortal=15;
     internal const int TrackRow=43,NorthEdge=TrackRow*16;
+    readonly TrackBeds beds;
     readonly int[] edges;
     readonly int height;
     internal const int WestMouth=3,WestToe=47*16;
     const int FirstWestCourse=4;
 
-    RailBasin(int width,int height)
+    RailBasin(int width,int height,TrackBeds beds)
     {
+        this.beds=beds;
         edges=new int[width];
         Array.Fill(edges,height);
         this.height=height;
     }
 
-    internal static bool Sleeper(int top,int bottom)=>top switch
-    {
-        528 or 529 or 430 or 432 or 462=>bottom==top+25,
-        579=>bottom==554,
-        _=>false
-    };
-
     internal static bool Crown(int tile)=>tile is 412 or 413 or 414 or 415 or 438 or 439;
     internal static bool Side(int tile)=>tile is 391 or 394 or 416 or 419;
 
-    internal static RailBasin? Measure(int width,int height,Func<int,int,int> back,
+    // Only the legacy station's approach and portal shapes use its
+    // authored coordinates. Other maps consume the paired track runs alone.
+    internal static RailBasin? Measure(int width,int height,TrackBeds beds,
         Func<int,int,int> wall,Func<int,int,int> front)
     {
-        if(height<=TrackRow+1 || width<16)return null;
-        // A single changed crossing or missing stamp should not move the
-        // platform. Require a connected run of paired rails on the native sheet.
-        int run=0;
-        for(int x=0;x<width && run<16;x++)
-            run=Sleeper(back(x,TrackRow),back(x,TrackRow+1))?run+1:0;
-        if(run<16)return null;
-        var basin=new RailBasin(width,height);
+        if(!beds.Runs.Any(run=>run.Row==TrackRow))return null;
+        var basin=new RailBasin(width,height,beds);
         for(int x=0;x<width;x++)
         for(int y=TrackRow+2;y<height;y++)
             if(Crown(front(x,y)) || Crown(wall(x,y)) || Side(wall(x,y)))
@@ -54,7 +45,7 @@ internal sealed class RailBasin
     internal byte Join(int x,int y,byte course,int wall,int front)
     {
         if((uint)x>=edges.Length || (uint)y>=height)return course;
-        if(y==TrackRow || y==TrackRow+1)return x<WestMouth?WestPortal:Track;
+        if(y==TrackRow || y==TrackRow+1)return x<WestMouth?WestPortal:beds.Contains(x,y)?Track:course;
         if(y>TrackRow+1)
         {
             if(y<edges[x])return x<WestMouth && y*16<WestToe?WestPortal:Floor;

@@ -170,9 +170,9 @@ internal static class RailBluff
         for(int x=0;x<w;x++)
         {
             byte band=output.Tile(x,y).RailBluffBand;
-            if(band==0)continue;
+            if(band is 0 or RailBasin.Track or TrackBeds.Shelter)continue;
             int i=y*w+x,worldRow=y+area.Y,worldColumn=x+area.X;
-            if(band is RailBasin.Floor or RailBasin.Track or RailBasin.Rim)
+            if(band is RailBasin.Floor or RailBasin.Rim)
             {
                 output.Level(x,y,band==RailBasin.Rim?
                     RailBasin.RimHeight(frame.TerrainSprites,worldColumn,worldRow):0);

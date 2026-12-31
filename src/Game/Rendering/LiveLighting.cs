@@ -77,7 +77,11 @@ internal sealed class LiveLighting
         string save=ElevationSave;
         try
         {
-            return elevationFiles.Read(TerrainMap(location,save),save,location.NameOrUniqueName,season??TerrainSeason);
+            var key=TerrainMap(location,save);
+            // Retain old drawings on disk for comparison. These layouts
+            // now use the captured layers and physical course sockets.
+            if(ElevationFiles.Archived(key))return ElevationEdits.Empty;
+            return elevationFiles.Read(key,save,location.NameOrUniqueName,season??TerrainSeason);
         }
         catch(Exception error) when(error is IOException or UnauthorizedAccessException or InvalidDataException or System.Text.Json.JsonException)
         {

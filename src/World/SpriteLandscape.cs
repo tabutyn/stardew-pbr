@@ -246,9 +246,13 @@ internal sealed partial class SpriteLandscape
             }while(At(x,y).Asset?.Front==true);
             // A tall bluff can contain four infill tiles in place of a
             // second turf cap. Its two outer contacts span two rises.
-            courses=seaBelowField?Math.Clamp((y-first+1)/4,1,2):Math.Max(1,courses);
+            bool continuous=SelectDoubleCourse(x,first,y);
+            courses=continuous?2:
+                seaBelowField?Math.Clamp((y-first+1)/4,1,2):Math.Max(1,courses);
             stacks.Add((x,first,y,courses));
-            Connect(Region(x,first-1),Region(x,y),courses,y-first>=4?4:1);
+            // A verified pair of landings with four continuous infills
+            // outranks isolated stamps, but a staircase is still a hard join.
+            Connect(Region(x,first-1),Region(x,y),courses,continuous?DoubleCourse.Rows*courses:y-first>=4?4:1);
             y--;
         }
 

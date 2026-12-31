@@ -181,7 +181,7 @@ internal sealed partial class Capture
                 profiles.BusStopNorthInk=north.Ink;
             }
         }
-        if(locationName=="Railroad" && tileData.Any(t=>t.RailBluffBand!=0))
+        if(tileData.Any(t=>t.RailBluffBand is not (0 or RailBasin.Track or TrackBeds.Shelter)))
             ReadRailroadCliffArt(location.Map,Sheet);
         var forest=ReadSewerCliff(layer,front,location.Map.GetLayer("Back"),Sheet);
         var forestWalls=forest?.GetLayer("Buildings");
@@ -429,7 +429,7 @@ internal sealed partial class Capture
                     {TileSheet:{SheetWidth:16} other} cover &&
                     ShoreCatalog.Family(other.ImageSource).Equals("outdoorsTileSheet2",StringComparison.OrdinalIgnoreCase))
                     return CliffArt.UnderCover(id,Above(2),Above(1),cover.TileIndex);
-                return world.ForestBluffs && y>=96?CliffArt.DoubleCourse(id,Above):null;
+                return CliffArt.DoubleCourse(id,Above);
             }
             var match=Course(false);
             if(!match.HasValue && guided && hasFront && front!.Tiles[x,y] is { } overlay)

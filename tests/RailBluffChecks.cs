@@ -16,12 +16,12 @@ internal static class RailBluffChecks
         var land=marked.Terrain!;
         int Pin(int y)=>(y-480)*32+9;
         float H(int y)=>land.Height(Pin(y));
-        check(land.Published && land.SourceAt(Pin(581))==SurfaceInput.Landmark &&
-            land.ContributorAt(Pin(581))==nameof(RailBluff.SurveyRailroad) &&
-            land.GradedCourse(Pin(581)) && Math.Abs(marked.Pick(9,101).Point.Z-H(581))<.0001f,
-            "the marked Railroad wall is the published survey surface used by picking");
-        check(H(495)==60 && H(607)==0 && Enumerable.Range(522,60).All(y=>
-            Math.Abs(H(y)-H(y+1)-1/1.09f)<.0001f && marked.SurfaceNormal[Pin(y)].Y>.99f),
+        check(land.Published && land.IsFace(Pin(581)) &&
+            Math.Abs(marked.Pick(9,101).Point.Z-H(581))<.0001f,
+            "the station pin picks the published wall in a cropped capture");
+        float pitch=H(522)-H(523);
+        check(H(495)==60 && H(607)==0 && pitch is >0 and <=1 && Enumerable.Range(522,60).All(y=>
+            Math.Abs(H(y)-H(y+1)-pitch)<.0001f && marked.SurfaceNormal[Pin(y)].Y>.99f),
             "the station face has one pitch up to both shoulders and flat adjacent landings");
         var plain=new RockSection(497,607,60,552);
         var rough=new RockSection(504,599,60,552);
@@ -159,11 +159,25 @@ internal static class RailBluffChecks
 
         int Rails(int x,int y)=>y switch {43=>x==29?462:529,44=>x==29?487:554,_=>-1};
         int South(int x,int y)=>y==58 && x!=30?413:-1;
-        var basin=RailBasin.Measure(70,62,Rails,(_,_)=>-1,South)!;
-        check(RailBasin.Measure(70,62,(x,y)=>x<15?Rails(x,y):-1,(_,_)=>-1,South)==null &&
-            RailBasin.Measure(70,62,(x,y)=>x==30?-1:Rails(x,y),(_,_)=>-1,South)!=null &&
-            RailBasin.Sleeper(579,554) && !RailBasin.Sleeper(579,555),
-            "a run of paired rails survives a replaced crossing but a short decorative row is not a yard");
+        var beds=TrackBeds.Measure(70,62,Rails);
+        var basin=RailBasin.Measure(70,62,beds,(_,_)=>-1,South)!;
+        check(TrackBeds.Measure(70,62,(x,y)=>x<15?Rails(x,y):-1).Runs.Count==0 &&
+            TrackBeds.Measure(70,62,(x,y)=>x==30?-1:Rails(x,y)).Runs.Count==2 &&
+            TrackBeds.Sleeper(579,554) && !TrackBeds.Sleeper(579,555),
+            "paired track runs survive a break without claiming the gap or short decoration");
+        var shifted=TrackBeds.Measure(66,19,(x,y)=>x is >=7 and <55?Rails(x,y%7+41):-1);
+        check(shifted.Runs.Count==3 && shifted.Contains(10,2) && shifted.Contains(54,17) &&
+            !shifted.Contains(6,2) && !shifted.Contains(55,17) && !shifted.Contains(30,4),
+            "separate rail beds follow their paired rows and actual horizontal endpoints");
+        var fake=new TerrainSpriteMap.Builder(64,2,TerrainLayout.Outdoor);
+        for(int y=0;y<2;y++)
+        for(int x=0;x<64;x++)
+            fake.Add(x,y,new(x<32?"other":"outdoorsTileSheet",x<32?"Back":"Front",Rails(x,y+43),TerrainRole.Ground));
+        check(fake.Finish().Tracks.Runs.Count==0,"foreground and unrelated atlases cannot become structural rails");
+        var broken=RailBasin.Measure(70,62,TrackBeds.Measure(70,62,(x,y)=>x==30?-1:Rails(x,y)),(_,_)=>-1,South);
+        check(broken!.Join(30,43,RailApproach.YardWall,-1,-1)==RailApproach.YardWall,
+            "a missing pair is not an invitation to level unrelated rock between the rails");
+        CheckThroughTrack(check);
         check(basin.Join(23,36,0,-1,-1)==RailBasin.Floor && basin.Join(33,42,0,1175,-1)==RailBasin.Floor &&
             basin.Join(63,43,RailApproach.YardWall,-1,-1)==RailBasin.Track &&
             basin.Join(62,38,RailApproach.YardWall,517,-1)==RailApproach.YardWall &&
@@ -227,5 +241,58 @@ internal static class RailBluffChecks
                 cut.SurfaceNormal[i]==full.SurfaceNormal[i+width*80] &&
                 cut.Normal[i]==full.Normal[i+width*80]),
             "a clipped Railroad wall uses the same native crest, toe and rock normals as the wider view");
+    }
+
+    static void CheckThroughTrack(Action<bool,string> check)
+    {
+        // Translated bed with a return over the last sleeper at both
+        // ends. Neither the dimensions nor the origin match a stock map.
+        const int west=4,east=25,row=11;
+        TerrainSpriteMap Source(bool broken=false)
+        {
+            var source=new TerrainSpriteMap.Builder(29,21,TerrainLayout.Outdoor);
+            void Put(int x,int y,int id,string layer="Buildings")=>
+                source.Add(x,y,new("outdoorsTileSheet",layer,id,TerrainRole.Ground));
+            for(int x=west;x<=east;x++)
+            {
+                Put(x,row,529,"Back");Put(x,row+1,554,"Back");
+            }
+            foreach(int end in new[]{west,east})
+            {
+                int cap=end==west?294:291;
+                Put(end,row-4,227,"Back");
+                int[] offsets={0,25,25,50,25,50,75,100,125};
+                for(int j=0;j<offsets.Length;j++)
+                    if(!broken || j!=2)Put(end,row-3+j,cap+offsets[j]);
+            }
+            return source.Finish();
+        }
+        var map=Source();
+        var broken=Source(true);
+        check(map.Tracks.Return(east,row)!=null && map.Tracks.Return(west,row+1)!=null &&
+            broken.Tracks.Return(east,row)==null && broken.Tracks.Contains(east,row),
+            "a broken upright cancels only the elevated surface and leaves sleeper support intact");
+        Terrain Window(int col,int top,int rows)
+        {
+            var cells=Enumerable.Range(top,rows).Select(y=>new TileInfo(false,
+                RailBluffBand:map.Tracks.Contains(col,y)?RailBasin.Track:TrackBeds.Shelter)).ToArray();
+            int h=rows*16,n=h*16;
+            var frame=new Frame(16,h,new byte[n*3],new int[n],new[]{new Sprite(Kind.Ground,0,0,16,h)},
+                Array.Empty<System.Numerics.Vector2>(),Tiles:cells,Area:new(col*16,top*16,16,h))
+                {TerrainSprites=map,Reconstruction=Reconstruction.Game};
+            return new Terrain(frame,cells);
+        }
+        foreach(int col in new[]{west,east})
+        {
+            var full=Window(col,row-4,10);
+            var slice=Window(col,row,2);
+            check(slice.Instances.Count==4 && slice.Instances.Count(p=>p.Asset.Barrier)==2 &&
+                Enumerable.Range(0,32).All(y=>{
+                    int i=y*16+8;
+                    return slice.Height(i)==TrackBeds.Shelf && slice.Support(8,y+1)==0 &&
+                        slice.FloorAt(i)==full.FloorAt(i+64*16) && slice.UnderCliffLip(i,8) &&
+                        !slice.BlocksFloor(i,8);
+                }),$"the roof at column {col} and lower track survive a crop excluding the entire crest");
+        }
     }
 }

@@ -14,7 +14,7 @@ Append exact asset names relative to Maps, such as `Railroad Desert Tunnel`, aft
 
 ## Reading the results
 
-The first scan loads each nonlocalized map, classifies its layers and tile properties, and checks the published terrain at every source pixel. The columns report the map, input layout, projected pixels, rock face pixels, ramp pixels, water receivers and contributing stages. `Legacy` is the name of the metadata input for maps without a recognized landscape assembly. These include the Desert and Tunnel. They use the same final surface builder. The scan checks finite heights and rock normals, ownership of fractional contacts, and the station survey under review pin 243c9a25. It also checks the slope through the marked face and the track bed between portals.
+The first scan loads each nonlocalized map, classifies its layers and tile properties, and checks the published terrain at every source pixel. The columns report the map, input layout, projected pixels, rock face pixels, ramp pixels, water receivers and contributing stages. `Legacy` is the name of the metadata input for maps without a recognized landscape assembly. These include the Desert and Tunnel. They use the same final surface builder. The scan checks finite heights and rock normals, ownership of fractional contacts, and the final surface under Railroad review pin 243c9a25. It also checks the slope through the marked face and the track bed between portals.
 
 The second scan uses seasonal profiles and seeded guides to check final dry edges. See [the dry terrain scan](../cliff-audit/WORLD-ASSEMBLY.md#final-dry-terrain-scan). Compare a candidate rock conflict with the final placed profiles. An abrupt final change of elevation can be intentional. Inspect the actual join before editing an asset.
 
@@ -29,6 +29,16 @@ dotnet tools/world-audit/bin/Release/net8.0/WorldAudit.dll "$game/Content" --con
 ```
 
 Omit `Farm` for all layouts. The scan compares both endpoints of each shared edge segment after masking and reports the largest gap per pair to stderr. The TSV stays on stdout. An open contact is a lead for inspection. Check the layer, intentional drops and foreground trim before changing a shared model. A clean dry-ground count alone cannot certify rock joins.
+
+### Railroad and Forest regression checks
+
+Run the following subset with native maps to reproduce the joined-edge checks.
+
+```sh
+dotnet tools/world-audit/bin/Release/net8.0/WorldAudit.dll "$game/Content" --fingerprint --overlap --contacts Railroad Forest Forest-IceFestival Forest-IceFestival2
+```
+
+At both outer Railroad columns the audit compares both endpoints of every edge segment across nine joins, including rows 46 and 47. It checks that the roof is raised, the track stays walkable, and a ray below the roof is clear. In Forest and both Ice Festival layouts, nine columns of continuous rock must meet both landings exactly two rises apart. This checks 2,592 endpoint comparisons per layout. Each layout is also rebuilt through a cropped window with the location names removed, retaining native tile data. Surface heights, faces and supports must still match the full view. These checks exercise terrain geometry before the game draws sprites or lights.
 
 ## Adding a survey
 

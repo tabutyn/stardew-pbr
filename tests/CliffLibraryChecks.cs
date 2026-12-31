@@ -161,18 +161,42 @@ internal static class CliffLibraryChecks
         var face=new Frame(width,height,new byte[width*height*3],new int[width*height],
             new[]{new Sprite(Kind.Ground,0,0,width,height)},Array.Empty<Vector2>(),
             Tiles:stacks,Area:new(448,1552,width,height))
-            {ElevationEdits=ElevationFiles.Seed(new("maps/forest"),"fall"),
-                World=new(){ForestBluffs=true},Reconstruction=Reconstruction.Game};
+            {Reconstruction=Reconstruction.Game};
         var terrain=new Terrain(face,stacks);
-        var plane=new CliffPlane(100,-108,0);
-        check(terrain.FittedRockColumns==32 && plane.Lip(20).Y==plane.Foot(20).Y &&
-            Enumerable.Range(80,48).All(row=>Math.Abs(terrain.Height(row*width+25)-
-                terrain.Height((row+1)*width+25)-1)<.001) &&
+        check(terrain.Instances.Count==16 && terrain.Instances.All(p=>p.Asset.Body==p.Part) &&
+            Enumerable.Range(16,32).All(x=>terrain.IsFace(100*width+x)) &&
             terrain.Height(40*width+25)==0 && terrain.Height(185*width+25)==-108,
-            "double Forest rock uses one solid upright body between the two landings");
-        var mesh=Survey.Prepare(new Scene(face));
-        check(mesh.Ground.Any(p=>p.A.Z-p.D.Z>=40 && p.A.Y==p.D.Y && p.B.Y==p.C.Y),
-            "the orbit mesh shares each uninterrupted plumb panel across its height");
+            "a cropped double wall uses eight catalog bodies per column and lands exactly two rises below");
+        var shifted=new Terrain(face with { Area=new(64,80,width,height) },stacks);
+        var guided=new Terrain(face with { World=new(){ForestBluffs=true},
+            ElevationEdits=ElevationFiles.Seed(new("maps/forest"),"fall") },stacks);
+        check(Enumerable.Range(0,height).All(y=>Enumerable.Range(16,32).All(x=>{
+            int i=y*width+x;
+            return terrain.Height(i)==shifted.Height(i) && terrain.Height(i)==guided.Height(i);
+        })),"stack support agrees with or without a survey and survives a translation");
+        var blocked=(TileInfo[])stacks.Clone();
+        blocked[6*4+1]=new(false,CliffOpening:true);
+        blocked[6*4+2]=new(true,Deck:true);
+        var crossing=new Terrain(face with {Tiles=blocked},blocked);
+        check(!crossing.IsFace(100*width+20) && !crossing.IsFace(100*width+36),
+            "incomplete wall evidence cannot close a portal or cover a wet crossing");
+        var isolated=(TileInfo[])stacks.Clone();
+        isolated[2*4+1]=new(false,SurfaceZ:12);
+        isolated[11*4+1]=new(false,SurfaceZ:-96);
+        isolated[2*4+2]=new(false,SurfaceZ:12);
+        isolated[11*4+2]=new(false,SurfaceZ:0);
+        var pinned=new Terrain(face with {Tiles=isolated},isolated);
+        check(pinned.Instances.Count==8 && pinned.Instances.All(p=>p.Offset.X==16) &&
+            pinned.Height(48*width+24)==12 && pinned.Height(175*width+24)==-96,
+            "a partial stack translates onto compatible landings and refuses a conflicting pair");
+
+        var actual=new Scene(face);
+        var mesh=Survey.Prepare(actual);
+        check(terrain.Instances.All(instance=>instance.Part.Panels.ToArray().All(panel=>{
+            int x=(int)(instance.Offset.X+panel.A.X);
+            int y=(int)MathF.Round(instance.Offset.Y-instance.Offset.Z+panel.A.Y-panel.A.Z);
+            return Math.Abs(actual.Terrain!.Height(y*width+x)-instance.Offset.Z-(panel.A.Z+panel.C.Z)*.5f)<.001f;
+        })) && mesh.Ground.Count>0,"the published contacts for a reduced wall match every indexed triangle pair");
         var profile=new CliffProfile(art,Ink);
         check(profile.Columns.Select((s,x)=>s is { } c && c.Lip==1+x%3 && c.Toe==59+x%3).All(b=>b),
             "cliff contours keep attached grass and ignore wall weeds and isolated chips under the base");

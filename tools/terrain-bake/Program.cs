@@ -81,11 +81,26 @@ sealed class TileAuthor
         // Inverse projection: a diagonal changes the plan position of
         // both rails. It does not change the height of the plateau.
         int id=Key.Family=="outdoorsTileSheet"?Key.Id:-1;
+        if(DoubleCourse.Variant(Key))
+        {
+            // Equal straight sockets on all four edges. Keep the same
+            // sculpted relief as the source inside the fixed infill pitch.
+            int frame=Key.Family=="rockInfill"?Key.Id:-1;
+            float relief=ReliefDepth(frame,u,v,Row,Key.Id);
+            return (16-v)*Rise/64f+relief;
+        }
         // The two outer texels of a grass return are the exposed
         // edge. The rest of these frames is walkable shelf.
         if(Kind is ReliefKind.EastHigh or ReliefKind.WestHigh)
         {
             float inset=Kind==ReliefKind.EastHigh?u:16-u;
+            if(Key.Family is TrackBeds.East or TrackBeds.West)
+            {
+                // A fixed, four-stamp turn from the upper field onto the
+                // straight side. The outer socket meets the track floor.
+                float along=Math.Clamp((16*Key.Id+v)/(16f*TrackBeds.Stages),0,1);
+                return TrackBeds.Shelf*(1-along*(1-Rail(inset)));
+            }
             float upper=Rail(inset)*Rise;
             // Shave back the exposed rock between the turf and the two
             // edge sockets. The end rows and the grass under the tree
