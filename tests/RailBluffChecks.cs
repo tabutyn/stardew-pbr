@@ -46,6 +46,16 @@ internal static class RailBluffChecks
             revision.Forms[0]==15 && revision.Levels[0]==7 && revision.Source(0)==SurfaceInput.Editor &&
             revision.Cell(0).Center==7.5f && revision.Contributor(0)=="grade",
             "a revised surface replaces geometry and attribution without modifying the visible frame");
+        var crossing=new WorldBuilder(build){Stage=SurfaceInput.Shore};
+        crossing.Place(0,new(0,0,-.25f,-.25f),14,"bank");
+        var ramp=new WorldBuilder(crossing){Stage=SurfaceInput.Landing};
+        ramp.Place(0,new(2,2,1.5f,1.5f),6,"stair");
+        check(crossing.Contributor(0)=="bank" && crossing.Cell(0).Center==-.125f &&
+            crossing.Levels[0]==-1 && ramp.Contributor(0)=="stair" && ramp.Cell(0).Center==1.75f,
+            "bank, wall and stair ownership move with the fractional contact in separate revisions");
+        ramp.Forms[0]=0;
+        check(ramp.Contributor(0)==nameof(SurfaceInput.Landing),
+            "removing a stair does not expose an older fractional patch");
         foreach(var layout in Enum.GetValues<TerrainLayout>())
         {
             var ground=excerpt with {Tiles=Enumerable.Repeat(new TileInfo(false),16).ToArray(),

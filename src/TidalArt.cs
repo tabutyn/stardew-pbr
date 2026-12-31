@@ -239,7 +239,6 @@ internal sealed partial class Terrain
             {
                 int i=y*w+x;
                 if(Edited(i))continue;
-                banks.Remove(i);
                 SurveyLevel(x,y,piece.Level);
                 distance[i]=255;
                 if(!piece.Solid(x,y))continue;

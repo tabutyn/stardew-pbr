@@ -117,6 +117,9 @@ void Audit(string path,xTile.Map map)
     for(int i=0;i<owners.Length;i++)
     {
         if(!float.IsFinite(terrain.Height(i)))throw new InvalidDataException($"Height at {i%w},{i/w}");
+        if((terrain.HasCorners(i) || terrain.Traced(i) || terrain.IsRamp(i)) &&
+            string.IsNullOrEmpty(terrain.ContributorAt(i)))
+            throw new InvalidDataException($"Unattributed surface at {i%w},{i/w}");
         sources.Add(terrain.SourceAt(i));
         if(terrain.IsRamp(i))stairs++;
         if(!terrain.IsFace(i))continue;

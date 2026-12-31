@@ -41,8 +41,8 @@ internal sealed class WorldBuilder
     internal WorldBuilder(WorldBuilder previous)
     {
         origins=(SurfaceInput[])previous.origins.Clone();
-        Levels=new(this,(short[])previous.Levels.Values.Clone());
-        Forms=new(this,(byte[])previous.Forms.Values.Clone());
+        Levels=new(this,previous.Levels.Copy());
+        Forms=new(this,previous.Forms.Copy());
         patches=new(previous.patches);
         Stage=SurfaceInput.Editor;
     }
@@ -50,16 +50,21 @@ internal sealed class WorldBuilder
     internal sealed class Grid<T>
     {
         readonly WorldBuilder world;
-        internal readonly T[] Values;
-        internal Grid(WorldBuilder world,T[] values)=>(this.world,Values)=(world,values);
-        internal int Length=>Values.Length;
+        readonly T[] values;
+        internal Grid(WorldBuilder world,T[] values)=>(this.world,this.values)=(world,values);
+        internal T[] Copy()=>(T[])values.Clone();
+        internal int Length=>values.Length;
         internal T this[int i]
         {
-            get=>Values[i];
+            get=>values[i];
             set
             {
                 world.Touch(i);
-                Values[i]=value;
+                // Direct assignments are simple (non-fractional) forms.
+                // A row or panel is always installed atomically by Place.
+                if(ReferenceEquals(this,world.Forms) && HasGeometry(world.Forms[i]))
+                    world.patches.Remove(i);
+                values[i]=value;
             }
         }
     }
@@ -78,15 +83,15 @@ internal sealed class WorldBuilder
 
     internal void Place(int i,Terrain.BankCell cell,byte form,string input)
     {
-        Touch(i);
-        Forms.Values[i]=form;
-        Levels.Values[i]=(short)MathF.Floor(cell.Center);
+        Forms[i]=form;
+        Levels[i]=(short)MathF.Floor(cell.Center);
         patches[i]=new(cell,input);
     }
 
+    static bool HasGeometry(byte form)=>form is 6 or 8 or 10 or 12 or 14 or 15 or 16 or 17;
     internal Terrain.BankCell Cell(int i)=>patches[i].Cell;
     internal SurfaceInput Source(int i)=>origins[i];
-    internal string Contributor(int i)=>Forms[i] is 15 or 16 or 17?patches[i].Input:origins[i].ToString();
+    internal string Contributor(int i)=>HasGeometry(Forms[i])?patches[i].Input:origins[i].ToString();
     internal bool Published=>stage==SurfaceInput.Closed;
     internal void Publish()=>Stage=SurfaceInput.Closed;
 }
@@ -102,18 +107,32 @@ internal sealed partial class Terrain
     // The A-C diagonal is the one used by the orbit triangles.
     void Constrain(int i,BankCell cell,bool wall,bool outlet=false,[CallerMemberName]string input="")
     {
-        ClearSurfaceDetail(i);
-        world.Place(i,cell,outlet?(byte)17:wall?(byte)16:(byte)15,input);
+        SetPatch(i,cell,outlet?(byte)17:wall?(byte)16:(byte)15,input);
+    }
+
+    void SetBank(int i,BankCell cell,[CallerMemberName]string input="")=>SetPatch(i,cell,14,input);
+
+    void SetStrip(int i,float a,float b,byte form,[CallerMemberName]string input="")=>
+        SetPatch(i,new BankCell(a,a,b,b),form,input);
+
+    void SetPatch(int i,BankCell cell,byte form,string input)
+    {
+        ForgetEdges(i);
+        world.Place(i,cell,form,input);
     }
 
     void ClearSurfaceDetail(int i)
+    {
+        ForgetEdges(i);
+        world.Clear(i);
+    }
+
+    void ForgetEdges(int i)
     {
         // Do not let a superseded ledge reappear in the grass pass.
         rockCaps.Remove(i);
         returnDetail.Remove(i);
         crossSlope.Remove(i);
-        world.Clear(i);
-        traced.Remove(i);
     }
 
     // A map survey can specify contacts and boundaries. It has no access
@@ -127,11 +146,7 @@ internal sealed partial class Terrain
         internal bool Any(Func<TileInfo,bool> match)=>land.tiles.Any(match);
         internal void Level(int x,int y,int z)=>land.SurveyLevel(x,y,z);
         internal void Grade(int x,int y,BankCell cell)=>land.SurveyCell(x,y,cell,false,name);
-        internal void Incline(int i,float a,float b)
-        {
-            land.ClearSurfaceDetail(i);
-            land.SetIncline(i,a,b);
-        }
+        internal void Incline(int i,float a,float b)=>land.SetStrip(i,a,b,6,name);
         internal void Wall(int i,BankCell corners)=>land.SetRockCourseCell(i,corners,name);
         internal void Wall(int i,RockSection left,RockSection right,int row,float datum=0)
         {

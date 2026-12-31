@@ -353,7 +353,6 @@ internal sealed partial class Terrain
                 if(lip)
                 {
                     distance[i]=0;
-                    banks.Remove(i);
                 }
                 else if(spill!=null)
                 {

@@ -113,8 +113,6 @@ internal sealed partial class Terrain
                 }
                 // Solid atlas ink over the sea belongs to the same
                 // front as the dry cliff. The cutout keeps its water.
-                banks.Remove(i);
-                ClearSurfaceDetail(i);
                 Constrain(i,cell,true);
                 distance[i]=0;
                 wetCliffRock.Add(i);

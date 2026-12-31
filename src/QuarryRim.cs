@@ -78,7 +78,6 @@ internal sealed partial class Terrain
                 if(tile.Water || tile.Deck || tile.SurfaceZ.HasValue || tile.Material!=null || tile.Stair!=0 || IsRamp(i))continue;
                 var cell=new BankCell(Height(west,y,x+area.X),Height(east,y,x+1+area.X),
                     Height(east,y+1,x+1+area.X),Height(west,y+1,x+area.X));
-                traced.Remove(i);
                 world.Clear(i);
                 face[i]=0;
                 elevation[i]=(short)System.MathF.Floor(cell.Center);

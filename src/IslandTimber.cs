@@ -194,8 +194,6 @@ internal sealed partial class Terrain
                         z=WizardRoomArt.StairHeight(area.Y+y);
                         next=WizardRoomArt.StairHeight(area.Y+y+1);
                     }
-                    world.Clear(index);
-                    crossSlope.Remove(index);
                     SetIncline(index,z,next);
                 }
                 else if(tile.NativeWalk is short level)

@@ -83,7 +83,6 @@ internal sealed partial class Terrain
             {
                 // The authored bank still supplies the bed beneath the
                 // opaque stone. Only the face covers its projection.
-                banks.Remove(i);
                 distance[i]=0;
             }
             SurveyCell(x,y,cell,wall);

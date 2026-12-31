@@ -93,7 +93,6 @@ internal sealed partial class Terrain
             int i=y*w+x;
             face[i]=0;
             world.Clear(i);
-            traced.Remove(i);
             crossSlope.Remove(i);
             if(band==BackwoodsTrail.Apron)
             {

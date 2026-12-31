@@ -102,7 +102,6 @@ internal sealed partial class Terrain
                 HeightAtEdge(x+1,y+1),HeightAtEdge(x,y+1));
             bool stone=IsFace(i) && art!=null && art.Sample(x,y)>0 && !art.Turf(x,y) &&
                 y+area.Y>=QuarryShoulder.Toe(x+area.X)-WalkLevels.Rise;
-            traced.Remove(i);
             crossSlope.Remove(i);
             world.Clear(i);
             elevation[i]=(short)MathF.Floor(cell.Center);

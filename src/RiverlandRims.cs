@@ -120,7 +120,6 @@ internal sealed partial class Terrain
             var tile=Tile(x,y);
             if(tile.RiverlandRim!=RiverlandRims.North || tile.Deck || tile.SurfaceZ!=null ||
                 tile.Material!=null || IsRamp(i) || IsFace(i) && !Bank(i))continue;
-            banks.Remove(i);
             SurveyLevel(x,y,terraceRise);
             distance[i]=0;
             if(CoastAt(x,y)!=null)riverlandCapOverWater.Add(i);
@@ -131,7 +130,6 @@ internal sealed partial class Terrain
             if(Tile(x,y) is not {RiverlandRim:RiverlandRims.NorthLip,Deck:false,SurfaceZ:null,Material:null})continue;
             int row=area.Y+y;
             float a=RiverlandRims.LipZ(row,terraceRise),b=RiverlandRims.LipZ(row+1,terraceRise);
-            banks.Remove(i);
             SurveyCell(x,y,new(a,a,b,b),true);
             distance[i]=0;
             wetCliffRock.Add(i);

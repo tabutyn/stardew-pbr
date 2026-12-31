@@ -218,7 +218,6 @@ internal sealed partial class Terrain
                     if(!copied){coast=(ShoreTile?[])coast.Clone();copied=true;}
                     coast[j]=null;
                 }
-                banks.Remove(i);
                 distance[i]=0;
             }
             if(flow)

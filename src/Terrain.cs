@@ -1044,23 +1044,21 @@ internal sealed partial class Terrain
         next.elevation=next.world.Levels;
         next.face=next.world.Forms;
         next.floor=(short[])floor.Clone();
-        next.traced=new(traced);
         next.crossSlope=new(crossSlope);
         next.cliffGaps=new(cliffGaps);
         next.stairShoulderBacks=new(stairShoulderBacks);
         next.AuthoredWalls=new();
         next.rockCaps=new(rockCaps);
+        // A brush can replace a detailed return before the seam pass.
+        // Never remove detail from the scene currently being displayed.
+        next.returnDetail=returnDetail.ToDictionary(p=>p.Key,p=>(BankCell[])p.Value.Clone());
         next.ApplyElevationEdits(frame);
         next.FitPaintedEnds(frame);
         next.FitPortal(frame);
         next.RespectCoastEdits();
         if(next.HasElevationEdits || frame.TurfHeights!=null)
         {
-            if(returnDetail.Count!=0)
-            {
-                next.returnDetail=returnDetail.ToDictionary(p=>p.Key,p=>(BankCell[])p.Value.Clone());
-                next.MatchReturnEdges();
-            }
+            if(next.returnDetail.Count!=0)next.MatchReturnEdges();
             next.FitShoreSeams();
             next.FitFarmEdges(frame);
             next.FitGroundTiers(frame);
@@ -1276,10 +1274,13 @@ internal sealed partial class Terrain
     }
     // Fit after the landings have been solved. The two rock contours
     // may move, while the two surrounding ground levels must not.
-    Dictionary<int,(float Top,float Bottom)> traced=new();
     public bool Traced(int i)=>face[i] is 8 or 10 or 12;
     public bool Knot(int i)=>face[i] is 10 or 12;
-    public (float Top,float Bottom) Edges(int i)=>traced[i];
+    public (float Top,float Bottom) Edges(int i)
+    {
+        var c=world.Cell(i);
+        return (c.A,c.C);
+    }
 
     // Build from horizontal cuts in world space. The first two units
     // drop vertically from the exact pixel rim. Return to the common
@@ -1319,9 +1320,7 @@ internal sealed partial class Terrain
     void StoneRow(int i,Rock rock,int y)
     {
         float a=rock.Z(y),b=rock.Z(y+1);
-        face[i]=rock.Knot(y)?(byte)12:(byte)8;
-        traced[i]=(a,b);
-        elevation[i]=(short)MathF.Floor((a+b)*.5f);
+        SetStrip(i,a,b,rock.Knot(y)?(byte)12:(byte)8);
     }
 
     // Width of a diagonal strip in Y, measured at row boundaries. At
@@ -1372,9 +1371,7 @@ internal sealed partial class Terrain
                     // Interpolate to the plumb cap and the exposed toe.
                     float u=rock.Weight(j),v=rock.Weight(j+1);
                     float a=rock.Z(j)+(edge-end)*u,b=rock.Z(j+1)+(edge-end)*v;
-                    face[i]=rock.Knot(j)?(byte)12:(byte)8;
-                    traced[i]=(a,b);
-                    elevation[i]=(short)MathF.Floor((a+b)*.5f);
+                    SetStrip(i,a,b,rock.Knot(j)?(byte)12:(byte)8);
                     if(u!=0)crossSlope[i]=slope*u;
                 }
             }
@@ -1491,7 +1488,6 @@ internal sealed partial class Terrain
         for(int y=top+first;y<bottom && y<h;y++)
         {
             int i=y*w+x;
-            if(y>=0)traced.Remove(i);
             if(y>=toe || margin[y-top]>sideOffset)
             {
                 if(y>=0)
@@ -1516,7 +1512,6 @@ internal sealed partial class Terrain
                 {
                     face[j]=0;
                     elevation[j]=(short)(low+terraceRise);
-                    traced.Remove(j);
                 }
                 else SetSpur(j,low+stop-row);
             }
@@ -1591,7 +1586,6 @@ internal sealed partial class Terrain
             for(int y=top;y<bottom;y++)
             {
                 int i=y*w+x;
-                traced.Remove(i);
                 if(opening[y-top]>d || y>=toe)
                 {
                     if(y>=ramp.Bottom){face[i]=0;elevation[i]=(short)ramp.Low;}
@@ -1616,7 +1610,7 @@ internal sealed partial class Terrain
                     {
                         float a=Math.Min(ramp.Shelf,plane-y),b=Math.Min(ramp.Shelf,plane-y-1);
                         if(a==b){face[i]=0;elevation[i]=(short)a;}
-                        else {face[i]=10;traced[i]=(a,b);elevation[i]=(short)MathF.Floor((a+b)*.5f);}
+                        else SetStrip(i,a,b,10);
                     }
                     else if(y<lip){face[i]=0;elevation[i]=(short)ramp.Shelf;}
                     else if(rock.Shoulder<rock.Base)StoneRow(i,rock,y);
@@ -1634,28 +1628,21 @@ internal sealed partial class Terrain
 
     void SetSpur(int i,float a)
     {
-        face[i]=10;
-        traced[i]=(a,a-1);
-        elevation[i]=(short)MathF.Floor(a-.5f);
+        SetStrip(i,a,a-1,10);
     }
 
     public bool IsFace(int i)=>face[i] is >=1 and <=5 or 8 or 9 or 10 or 12 or 16;
     // Share exact row boundaries between the light field, actor anchors
     // and the rotated mesh. Only actual stair pixels need fractional storage.
-    void SetIncline(int i,float a,float b)
-    {
-        rockCaps.Remove(i);
-        traced[i]=(a,b);
-        elevation[i]=(short)MathF.Floor((a+b)*.5f);
-        face[i]=6;
-    }
+    void SetIncline(int i,float a,float b,[System.Runtime.CompilerServices.CallerMemberName]string input="")=>
+        SetStrip(i,a,b,6,input);
     public bool IsRamp(int i)=>face[i]==6;
     public Vector3 RampNormal(int i)
     {
         var (a,b)=Edges(i);
         return Vector3.Normalize(new Vector3(0,a-b,1-(a-b)));
     }
-    public float Height(int i)=>GradedCourse(i)?CourseHeight(i):HasCorners(i)?Corners(i).Center:Traced(i)||IsRamp(i)?(traced[i].Top+traced[i].Bottom)*.5f:elevation[i]+(face[i] switch {0 or 11 or 13=>0,1=>.5f,2 or 4=>.25f,9=>1,_=>.75f});
+    public float Height(int i)=>GradedCourse(i)?CourseHeight(i):HasCorners(i)?Corners(i).Center:Traced(i)||IsRamp(i)?world.Cell(i).Center:elevation[i]+(face[i] switch {0 or 11 or 13=>0,1=>.5f,2 or 4=>.25f,9=>1,_=>.75f});
     // Actor feet and sprite fronts are boundaries, not texel centers.
     public float Support(int x,int foot)
     {

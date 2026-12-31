@@ -188,7 +188,6 @@ internal sealed partial class Terrain
                     ?(OnSpur(x+area.X,y+area.Y)?new BankCell(rise,rise,rise,rise):default)
                     :new BankCell(Z(west,x,y),Z(east,x+1,y),
                     Z(east,x+1,y+1),Z(west,x,y+1));
-                traced.Remove(i);
                 world.Clear(i);
                 elevation[i]=(short)MathF.Floor(cell.Center);
                 bool rockFace=y>=Math.Min(west.Lip,east.Lip);
