@@ -360,12 +360,10 @@ static class ShoreTileChecks
         const int w=48,h=64;
         var coast=new ShoreTile?[12];
         foreach(var (x,y) in fit.Cells)coast[y*3+x]=fit.Mesh(x,y);
-        var edits=ElevationEdits.Empty with {Surfaces=new(Array.Empty<CliffCourse>(),Array.Empty<RaisedShelf>(),
-            Array.Empty<MapRegion>(),new[]{new MapRegion(0,0,w,h)},Array.Empty<RecessedBackdrop>())};
         var frame=new Frame(w,h,new byte[3*w*h],Enumerable.Range(0,w*h).Select(i=>i/w>=24?1:0).ToArray(),
             new[]{new Sprite(Kind.Ground,0,0,w,h),new Sprite(Kind.Water,0,0,w,h)},Array.Empty<Vector2>(),
-            Tiles:Enumerable.Range(0,12).Select(i=>new TileInfo(i>=3)).ToArray(),FarmCliffs:true)
-            {World=new(){Coast=coast},ElevationEdits=edits};
+            Tiles:Enumerable.Range(0,12).Select(i=>new TileInfo(i>=3)).ToArray(),PlumbBanks:true)
+            {World=new(){Coast=coast}};
         var scene=new Scene(frame);
         check(Enumerable.Range(0,h).All(y=>Math.Abs(scene.Height[y*w+23]-Math.Clamp((23f-y)*8/17,-8,0))<.15f),
             "the pond drops once across a tile seam then stays level even with a legacy pond grade");

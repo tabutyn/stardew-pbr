@@ -17,8 +17,8 @@ static class Replay
             int w=walls.LayerWidth,h=walls.LayerHeight;
             bool forest=name=="Maps/Forest" && w*16==ForestLines.Size && h*16==ForestLines.Size &&
                 ForestLines.Matches((x,y)=>MapTerrain.Stone(walls.Tiles[x,y]));
-            var layout=MapTerrain.LayoutFor(map,name=="Maps/Town",forest,name=="Maps/Farm",name=="Maps/Backwoods",
-                map.TileSheets.Any(t=>ShoreCatalog.Family(t.ImageSource)=="outdoorsTileSheet"),out _);
+            var layout=MapTerrain.LayoutFor(map,name=="Maps/Town",forest,
+                map.TileSheets.Any(t=>ShoreCatalog.Family(t.ImageSource)=="outdoorsTileSheet"));
             // A map without a stock cliff stack may still have measured
             // returns, paving or turf. Exercise the non-layered path too.
             if(layout==TerrainLayout.Legacy && (!final || !map.TileSheets.Any(sheet=>

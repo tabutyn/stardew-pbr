@@ -21,7 +21,6 @@ internal sealed partial class Capture
     readonly Dictionary<(int X,int Y),int> vinePaint=new();
     (MapTree Tree,Atlas Sheet,Cutout Paint,HashSet<(int X,int Y)> Cells)? mountainCanopy;
     (Atlas Sheet,short[] Frames)? flowerCove;
-    bool farmCourses;
     (Atlas Spring,GroundSurvey Survey)? groundTiles;
     Atlas? townPavers,islandTurf,islandSand,secondaryTurf;
 
@@ -186,7 +185,7 @@ internal sealed partial class Capture
         var forest=ReadSewerCliff(layer,front,location.Map.GetLayer("Back"),Sheet);
         var forestWalls=forest?.GetLayer("Buildings");
         var forestFront=forest?.GetLayer("Front");
-        bool guided=farmCourses || world.ForestBluffs || tileData.Any(t=>t.BackwoodsBand!=0);
+        bool includeNeighbors=world.ForestBluffs || tileData.Any(t=>t.BackwoodsBand!=0);
         if(region.Y<WoodlandCliffEnd.Bottom && region.Y+h>48 &&
             string.Equals(location.mapPath.Value?.Replace('\\','/'),"Maps/Farm_Foraging",StringComparison.OrdinalIgnoreCase) &&
             WoodlandCliffEnd.Native((x,y)=>Outdoor(layer,x,y),(x,y)=>Outdoor(location.Map.GetLayer("Back"),x,y)))
@@ -320,10 +319,8 @@ internal sealed partial class Capture
         {
             int left=region.X/16,top=region.Y/16,rows=tileData.Length/cols;
             for(int i=0;i<tileData.Length;i++)yield return (i,left+i%cols,top+i/cols);
-            if(!guided)yield break;
-            // Read only the neighboring stamps a guided face can reach.
-            // They supply the real lower toe and the samples used to
-            // smooth across a cliff tile that straddles the viewport.
+            if(!includeNeighbors)yield break;
+            // Include the complete course when the toe is below the crop.
             int last=Math.Min(layer.LayerHeight,top+rows+(world.ForestBluffs?8:4));
             for(int y=top+rows;y<last;y++)
             for(int x=left;x<left+cols;x++)yield return (-1,x,y);
@@ -340,21 +337,7 @@ internal sealed partial class Capture
             int foot=outside?0:tileData[i].CliffFoot;
             if((uint)x>=layer.LayerWidth || (uint)y>=layer.LayerHeight)continue;
             var tile=layer.Tiles[x,y];
-            if(!outside && (farmCourses || locationName=="Backwoods"))
-            {
-                int u=x*16-region.X,v=y*16-region.Y;
-                if(Outdoor(front,x,y) is >=412 and <=415)profiles.FarmForeground.Add((u,v));
-                int side=Outdoor(layer,x,y);
-                if(side is 391 or 394 or 416 or 419)
-                {
-                    bool east=side is 391 or 416;
-                    profiles.FarmSides.Add((u,v,east));
-                    if(groundTiles is { } data)
-                        profiles.FarmSideInk[(u,v)]=FarmSideMesh.Trace(east,(a,b)=>
-                            data.Spring.Art![(side/25*16+b)*400+side%25*16+a].PackedValue);
-                }
-            }
-            if(!outside && !farmCourses && y>=2 && tile is xTile.Tiles.StaticTile {TileIndex:341 or 344 or 366 or 369,
+            if(!outside && y>=2 && tile is xTile.Tiles.StaticTile {TileIndex:341 or 344 or 366 or 369,
                 TileSheet:{SheetWidth:25} stripSheet} &&
                 ShoreCatalog.Family(stripSheet.ImageSource).Equals("outdoorsTileSheet",StringComparison.OrdinalIgnoreCase))
             {
@@ -383,7 +366,7 @@ internal sealed partial class Capture
                     }
                 }
             }
-            if(!outside && !farmCourses && tile is {TileIndex:1708} &&
+            if(!outside && tile is {TileIndex:1708} &&
                 CliffMouthMap.Match(layer,front,always,x+1,y) is { } mouthSheet)
             {
                 var mouth=Sheet(mouthSheet);
@@ -400,14 +383,14 @@ internal sealed partial class Capture
                 vinePaint[(i%cols,i/cols-2)]=697;
                 vinePaint[(i%cols,i/cols-1)]=729;
             }
-            if(foot==0 && !guided)continue;
+            if(foot==0 && !includeNeighbors)continue;
             // Look past an overlay only if the whole same-atlas course
             // matches. Resolve these against the map, even across crops.
             bool hasFront=front!=null && x<front.LayerWidth && y<front.LayerHeight;
             CliffArt? Course(bool overlay)
             {
                 if(tile==null || tile.TileSheet.SheetWidth!=25 ||
-                    !guided && tile.TileIndex!=foot && (tile.TileIndex,foot)!=(523,543))return null;
+                    !includeNeighbors && tile.TileIndex!=foot && (tile.TileIndex,foot)!=(523,543))return null;
                 if(terrainSprites.Outdoor(x,y,overlay) is not { } stack)return null;
                 int id=stack.Above(0);
                 if(id is not (365 or 370 or 371 or 396 or 399 or 442 or 443 or 523 or >=539 and <=548 or
@@ -432,7 +415,7 @@ internal sealed partial class Capture
                 return CliffArt.DoubleCourse(id,Above);
             }
             var match=Course(false);
-            if(!match.HasValue && guided && hasFront && front!.Tiles[x,y] is { } overlay)
+            if(!match.HasValue && includeNeighbors && hasFront && front!.Tiles[x,y] is { } overlay)
             {
                 tile=overlay;
                 match=Course(true);
@@ -533,14 +516,13 @@ internal sealed partial class Capture
             stone[y*cols+x]=(wall>=0 && wall/25<atlas.Height/16?wall:-1,
                 SpriteProfiles.RockTile(overlay) && overlay/25<atlas.Height/16?overlay:-1);
         }
-        string? season=restored?Game1.season.ToString().ToLowerInvariant():null;
         if(restored)ReadSewerApronArt(back,walls,front,dx,dy,read);
-        sewerCliff=(grate,stone,cols,atlas,season,compact);
+        sewerCliff=(grate,stone,cols,atlas,compact);
         if(compact)world.ForestBluffs=true;
         return forest;
     }
 
-    (SewerGrate Grate,(int Wall,int Front)[] Stone,int Columns,Atlas Atlas,string? RestoredSeason,bool Compact)? sewerCliff;
+    (SewerGrate Grate,(int Wall,int Front)[] Stone,int Columns,Atlas Atlas,bool Compact)? sewerCliff;
 
     void FitSewerCliffArt()
     {
@@ -557,8 +539,7 @@ internal sealed partial class Capture
             return (ink,false);
         },turf);
         profiles.SewerGrates.Add(capture.Grate);
-        profiles.SewerCliff=new(capture.Grate,field,capture.RestoredSeason is { } season
-            ?ElevationFiles.RestoredForest(season):null,capture.Compact);
+        profiles.SewerCliff=new(capture.Grate,field,capture.Compact);
     }
 
     readonly List<(int X,int Y,CliffDraw Draw)> sewerApronPaint=new();

@@ -30,17 +30,6 @@ internal static class FourCornersWestTerrace
         return t*t*(3-2*t);
     }
 
-    internal static ElevationEdits Guides(ElevationEdits survey)
-    {
-        var touched=survey.Stencils.Where(p=>Math.Min(p.AX,p.BX)>=Left && Math.Max(p.AX,p.BX)<=Right &&
-            Math.Min(p.AY,p.BY)>=Crest-5 && Math.Max(p.AY,p.BY)<=Foot+7).Select(p=>p.Edge).ToHashSet();
-        var native=survey.NativeGuides.ToHashSet();
-        var kept=survey.Keep(survey.Pins,Enumerable.Range(0,survey.Edges.Length)
-            .Where(i=>!native.Contains(survey.Edges[i]) || !touched.Contains(survey.Edges[i])).ToArray());
-        var lines=new TerrainLineBuilder(kept);
-        lines.SurveyWall(new[]{(Left,Crest),(Right,Crest)},new[]{(Left,Foot),(Right,Foot)});
-        return kept.AddSurvey(lines.Finish(survey:true));
-    }
 }
 
 internal sealed partial class Terrain

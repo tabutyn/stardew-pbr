@@ -367,7 +367,7 @@ internal sealed partial class Capture
 
     // Build on the capture worker, from detached pixels only. A stationary
     // atlas frame is read once even for a shoreline hundreds of tiles long.
-    void FitCoast(ElevationEdits? edits)
+    void FitCoast()
     {
         if(coast.Count==0)return;
         var fitted=world.Coast=new ShoreTile?[tileData.Length];
@@ -412,11 +412,6 @@ internal sealed partial class Capture
             // Stationary shore profiles sit at water height. Keep the
             // exact high cap mask where a mapped wall rises out of water.
             if(cliffCaps.Any(cap=>cap.X==x && cap.Y==y))continue;
-            // Older Farm drafts request a broad distance field around the
-            // pond. Use that fallback only where no native painted shore
-            // is available. A real brush override still wins in Terrain.
-            if(!native && edits?.Surfaces?.PondBanks.Any(
-                r=>r.Intersects(x+region.X,y+region.Y,16,16))==true)continue;
             if(!native)
             {
                 var key=(cell.Edges,cell.Level);

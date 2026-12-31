@@ -15,6 +15,4 @@ internal static class MountainTrailSteps
         (floor(9,3),floor(10,3),floor(9,4),floor(10,4),stone(8,4),stone(11,4))==
             (405,405,276,278,544,541);
 
-    internal static ElevationEdits Guides(ElevationEdits survey)=>
-        WalkLevels.MarkStairs(survey,(Left,Right,0,End));
 }

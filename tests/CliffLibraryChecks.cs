@@ -168,12 +168,10 @@ internal static class CliffLibraryChecks
             terrain.Height(40*width+25)==0 && terrain.Height(185*width+25)==-108,
             "a cropped double wall uses eight catalog bodies per column and lands exactly two rises below");
         var shifted=new Terrain(face with { Area=new(64,80,width,height) },stacks);
-        var guided=new Terrain(face with { World=new(){ForestBluffs=true},
-            ElevationEdits=ElevationFiles.Seed(new("maps/forest"),"fall") },stacks);
         check(Enumerable.Range(0,height).All(y=>Enumerable.Range(16,32).All(x=>{
             int i=y*width+x;
-            return terrain.Height(i)==shifted.Height(i) && terrain.Height(i)==guided.Height(i);
-        })),"stack support agrees with or without a survey and survives a translation");
+            return terrain.Height(i)==shifted.Height(i);
+        })),"stack support survives a translation without any map metadata");
         var blocked=(TileInfo[])stacks.Clone();
         blocked[6*4+1]=new(false,CliffOpening:true);
         blocked[6*4+2]=new(true,Deck:true);
@@ -428,30 +426,31 @@ internal static class CliffLibraryChecks
 
     static void CheckNativeCliffTurns(Action<bool,string> check)
     {
-        ElevationEdits survey=ElevationFiles.Seed(new("maps/backwoods"),"fall");
-        var rock=new CliffProfile(new(469,494,519,544,444),Ink);
+        const int width=112,left=208,top=96;
+        var map=new TerrainSpriteMap.Builder(20,16,TerrainLayout.Outdoor);
+        var rock=new CliffArt(469,494,519,544,444);
+        for(int x=0;x<20;x++)
+        for(int y=0;y<16;y++)
+        {
+            map.Add(x,y,new("outdoorsTileSheet","Back",175,TerrainRole.Ground));
+            if(rock.At(14-y) is int id && id>=0)
+                map.Add(x,y,new("outdoorsTileSheet",y==10?"Front":"Buildings",id,TerrainRole.Wall));
+        }
+        var sprites=map.Finish();
         Terrain Backwoods(int height)
         {
-            const int width=112,left=208,top=96;
-            const int footX=240-left,footY=15*16-top,columns=width/16;
-            var tiles=Enumerable.Repeat(new TileInfo(false,BackwoodsBand:BackwoodsTrail.Surround),
-                columns*(height/16)).ToArray();
-            var profiles=new SpriteProfiles(width,height);
-            if(footY<=height)
-                tiles[(footY/16-1)*columns+footX/16]=new(false,CliffFoot:544,
-                    BackwoodsBand:BackwoodsTrail.Surround,Cliff:rock);
-            else profiles.CliffsOutsideCrop.Add((footX,footY,rock));
+            var tiles=new TileInfo[width*height/256];
             var frame=new Frame(width,height,new byte[3*width*height],new int[width*height],
                 new[]{new Sprite(Kind.Ground,0,0,width,height)},Array.Empty<Vector2>(),
                 Tiles:tiles,Area:new(left,top,width,height))
-                {Profiles=profiles,ElevationEdits=survey,Reconstruction=Reconstruction.Game};
-            return new Scene(frame).Terrain!;
+                {TerrainSprites=sprites,Reconstruction=Reconstruction.Game};
+            return new Terrain(frame,tiles);
         }
         var full=Backwoods(160);
         var clipped=Backwoods(112);
         const int sample=(184-96)*112+(244-208);
-        check(full.FittedRockColumns>0 && clipped.FittedRockColumns==full.FittedRockColumns &&
-            full.Corners(sample)==clipped.Corners(sample),
+        check(full.IsFace(sample) && full.Corners(sample)==clipped.Corners(sample) &&
+            Enumerable.Range(0,width*112).All(i=>full.Height(i)==clipped.Height(i)),
             "the native Backwoods upper return keeps its rock relief when the foot is below the viewport");
 
         var patch=new CliffReliefField(16,80,(x,_)=>x<6?(0xff504037,false):(0xffd7a648,false),new(){0xffd7a648});
@@ -466,7 +465,7 @@ internal static class CliffLibraryChecks
         const int width=32,top=512,left=1072,height=96;
         var site=new TownCliffCourses.Band(left,left+width,top,top+height,0,36);
         // Change the actual turf and transparent foot pixels while keeping
-        // the landing levels, IDs and guides identical.
+        // the landing levels and IDs identical.
         const uint grass=0xff008800,stone=0xff406080;
         Terrain.CliffCourseMesh Build(int lip,int toe,int baseId=542)
         {
@@ -498,31 +497,22 @@ internal static class CliffLibraryChecks
         }
         check(continuous,"adjacent Town sprite sections share their vertices without folding at the foot");
 
-        Scene SceneAt(int start,int h,ElevationEdits? guides=null)
+        Scene SceneAt(int start,int h)
         {
             var profiles=new SpriteProfiles(width,h);
             profiles.TownMeshes.Add(mesh);
             var frame=new Frame(width,h,new byte[width*h*3],new int[width*h],
                 new[]{new Sprite(Kind.Ground,0,0,width,h)},Array.Empty<Vector2>(),
                 Tiles:new TileInfo[width*h/256],Area:new(left,start,width,h))
-                {Profiles=profiles,Reconstruction=Reconstruction.Game,ElevationEdits=guides};
+                {Profiles=profiles,Reconstruction=Reconstruction.Game};
             return new Scene(frame);
         }
-        var pen=new TerrainLineBuilder();
-        pen.Wall(new[]{(left,top+6),(left+width,top+6)},new[]{(left,top+52),(left+width,top+52)});
-        pen.Edge((left,top+6),(left,top+52));
-        pen.Edge((left+width,top+6),(left+width,top+52));
-        var draft=pen.Finish();
         var whole=SceneAt(top,height);
-        var outlined=SceneAt(top,height,draft);
-        var crop=SceneAt(top+32,32,draft);
+        var crop=SceneAt(top+32,32);
+        check(whole.Blockers.Any(z=>z>0),"the registered Town cliff casts a shadow");
         static bool Same(Terrain a,int i,Terrain b,int j)=>a.Height(i)==b.Height(j) &&
             a.IsFace(i)==b.IsFace(j) && a.HasCorners(i)==b.HasCorners(j) &&
             (!a.HasCorners(i) || a.Corners(i)==b.Corners(j));
-        check(new CliffNetwork(draft).Faces().Any() && !outlined.Terrain!.HasElevationEdits &&
-            whole.Blockers.Any(z=>z>0) && whole.Blockers.SequenceEqual(outlined.Blockers) &&
-            Enumerable.Range(0,width*height).All(i=>Same(whole.Terrain!,i,outlined.Terrain,i)),
-            "moving a guide across the registered face leaves its mesh and shadow blockers unchanged");
         check(Enumerable.Range(0,width*32).All(i=>Same(whole.Terrain!,i+32*width,crop.Terrain!,i))
             && crop.Terrain!.IsFace(16*width+12),
             "the stair wall keeps full depth when both end sprites are off camera");
@@ -637,13 +627,13 @@ internal static class CliffLibraryChecks
         int spanWidth=ridge.Right-ridge.Left;
         var model=new CliffProfile(new CliffArt(467,492,517,542),Quarry);
         var relief=new CliffReliefField(spanWidth,ridge.Bottom,(_,_)=>default,new());
-        Terrain Ridge(int start,int h,ElevationEdits? guides=null)
+        Terrain Ridge(int start,int h)
         {
             var art=new SpriteProfiles(width,h){TownRidge=Enumerable.Repeat(model,spanWidth/16).ToArray()};
             art.TownCliffs.Add((ridge,relief,Enumerable.Repeat(8,spanWidth/16).ToArray()));
             var cells=new TileInfo[width*h/256];
             var frame=new Frame(width,h,Array.Empty<byte>(),new int[width*h],new[]{new Sprite(Kind.Ground,0,0,width,h)},
-                Array.Empty<Vector2>(),Tiles:cells,Area:new(left,start,width,h)){Profiles=art,Reconstruction=Reconstruction.Game,ElevationEdits=guides};
+                Array.Empty<Vector2>(),Tiles:cells,Area:new(left,start,width,h)){Profiles=art,Reconstruction=Reconstruction.Game};
             return new Terrain(frame,cells);
         }
         var ridgeWide=Ridge(0,208);
@@ -652,23 +642,6 @@ internal static class CliffLibraryChecks
             ridgeWide.Height(142*width+25)>54 && ridgeWide.Height(142*width+22)==54 &&
             Enumerable.Range(0,64*width).All(i=>ridgeWide.Height(64*width+i)==ridgeCut.Height(i)),
             "Town's northern stones sit on the plaza even when the crop contains neither landing");
-        var cap=new TerrainLineBuilder();
-        cap.Wall(new[]{(left,2),(left+32,2)},new[]{(left,31),(left+32,31)});
-        cap.Edge((left,2),(left,31));
-        cap.Edge((left+32,2),(left+32,31));
-        var outline=cap.Finish();
-        var covered=Ridge(0,208,outline);
-        check(new CliffNetwork(outline).Faces().Any() && !covered.HasElevationEdits &&
-            Enumerable.Range(0,208*width).All(i=>ridgeWide.Height(i)==covered.Height(i) && ridgeWide.IsFace(i)==covered.IsFace(i)),
-            "a guide on the masked northern turn leaves the solid cap intact to the map border");
-        var bend=CliffBand.Measure(new CliffNetwork.Face(
-            new Vector2[]{new(75,112),new(1024,112)},new Vector2[]{new(75,183),new(1024,183)},
-            new Vector2[]{new(75,112),new(75,183)},new Vector2[]{new(1024,112),new(1024,183)},
-            new Vector2[]{new(75,112),new(75,2)},new Vector2[]{new(1024,112),new(1024,32),new(1042,14),new(1042,2)},
-            new(),Array.Empty<Vector2[]>()));
-        check(bend!=null && bend.Top(1030)==112 && bend.ReturnTouches(1030,0,80) &&
-            !bend.ReturnTouches(1030,50,80) && !bend.ReturnTouches(950,0,80),
-            "Town's bent return uses the enclosed shelf instead of projecting the last wall past its end");
         int Turn(int x,int y)=>x==5 && y==0?370:x!=4?-1:y switch {
             0=>369,1=>419,2=>394,3=>444,4=>469,5=>494,6=>519,7=>544,_=>-1
         };
@@ -724,33 +697,24 @@ internal static class CliffLibraryChecks
             "the Town rail shelf needs the native upper cheek and stone foot");
         var rail=TownRailShelf.Band;
         var railInk=new CliffReliefField(rail.Right-rail.Left,rail.Bottom-rail.Top,(_,_)=>default,new());
-        Terrain Rail(int x,int y,int w,int h,ElevationEdits? guides=null)
+        Terrain Rail(int x,int y,int w,int h)
         {
             var art=new SpriteProfiles(w,h){NativeTownTerrain=true};
             art.TownCliffs.Add((rail,railInk,Array.Empty<int>()));
             var tiles=new TileInfo[w*h/256];
             return new Terrain(new Frame(w,h,Array.Empty<byte>(),new int[w*h], new[]{new Sprite(Kind.Ground,0,0,w,h)},
                 Array.Empty<Vector2>(),Tiles:tiles,Area:new(x,y,w,h)){
-                Profiles=art,Reconstruction=Reconstruction.Game,ElevationEdits=guides},tiles);
+                Profiles=art,Reconstruction=Reconstruction.Game},tiles);
         }
-        var pen=new TerrainLineBuilder();
-        pen.Rim((2054,1131),(2079,1130));
-        pen.Wall(new[]{(2032,1284),(2079,1313)},new[]{(2032,1331),(2079,1338)});
-        pen.Edge((2032,1284),(2032,1331));
-        pen.Edge((2079,1313),(2079,1338));
-        var drawing=pen.Finish();
-        check(new CliffNetwork(drawing).Faces().Any(),"the rail test includes a closed outline");
-        var wideRail=Rail(1984,960,96,416,drawing);
-        var detailRail=Rail(2016,928,64,448,drawing);
-        var referenceRail=Rail(1984,960,96,416);
+        var wideRail=Rail(1984,960,96,416);
+        var detailRail=Rail(2016,928,64,448);
         float RailHeight(int x,int y)=>wideRail.Height((y-960)*96+x-1984);
         check(RailHeight(2023,1008)==0 && RailHeight(2073,1128)==54 && RailHeight(2073,1160)==54 &&
             RailHeight(2008,1216)==0 && RailHeight(2064,1325)>0 && RailHeight(2064,1350)==0 &&
             detailRail.Height((934-928)*64+6)==0 &&
             Enumerable.Range(2016,64).All(col=>Enumerable.Range(960,416).All(y=>
-                RailHeight(col,y)==detailRail.Height((y-928)*64+col-2016) &&
-                RailHeight(col,y)==referenceRail.Height((y-960)*96+col-1984))),
-            "the rail model keeps the same ledge and flat path under a shifted guide and a clipped view");
+                RailHeight(col,y)==detailRail.Height((y-928)*64+col-2016))),
+            "the rail model keeps the same ledge and flat path in a clipped view");
 
         Terrain Turf(bool complete)
         {
@@ -916,49 +880,10 @@ internal static class CliffLibraryChecks
 
     static void FarmCourses(CliffProfile rock,Action<bool,string> check)
     {
-        const int w=64,h=160;
         int rise=Reconstruction.Game.CliffRise;
-        var tiles=new TileInfo[w*h/256];
-        var profiles=new SpriteProfiles(w,h);
-        for(int x=1;x<=2;x++)
-        {
-            tiles[7*4+x]=new(false,CliffFoot:542,Cliff:rock);
-            profiles.RegisterCliff(x,7,rock);
-        }
-        var frame=new Frame(w,h,new byte[w*h*3],new int[w*h],new[]{new Sprite(Kind.Ground,0,0,w,h)},
-            Array.Empty<Vector2>(),Tiles:tiles,Area:new(144,0,w,h),FarmCliffs:true)
-            {Reconstruction=Reconstruction.Game,Profiles=profiles,NativeFarmCourses=true};
-        var review=frame with {ElevationEdits=Shift(0,0)};
-        var live=new Scene(frame);
-        var rebuilt=new Scene(review);
-        var bare=new Terrain(review with {ElevationEdits=ElevationEdits.Empty},tiles);
-        var preview=new Terrain(review,tiles);
-        var yard=new Terrain(frame with {FarmCliffs=false,NativeFarmCourses=false},tiles);
-        ElevationEdits Shift(int up,int down)
-        {
-            var pen=new TerrainLineBuilder();
-            pen.Wall(new[]{(160,70+up),(192,70+up)},new[]{(160,124+down),(192,124+down)});
-            pen.Edge((160,70+up),(160,124+down));
-            pen.Edge((192,70+up),(192,124+down));
-            return pen.Finish();
-        }
-        var tight=Shift(6,-6);
-        var loose=Shift(-4,5);
-        check(new CliffNetwork(tight).Faces().Any() && new CliffNetwork(loose).Faces().Any(),
-            "both shifted test guides enclose a wall");
-        var stock=frame with {FarmCliffs=false,NativeFarmCourses=false};
-        var original=new Scene(stock);
-        var shifted=new Scene(stock with {ElevationEdits=tight});
-        var expanded=new Scene(stock with {ElevationEdits=loose});
-        bool SameModel(Scene a,Scene b)=>a.Height.SequenceEqual(b.Height) && a.Normal.SequenceEqual(b.Normal) &&
-            a.SurfaceNormal.SequenceEqual(b.SurfaceNormal) && a.Blockers.SequenceEqual(b.Blockers);
-        check(SameModel(original,shifted) && SameModel(original,expanded),
-            "rough Crests and Bases leave sprite geometry, material normals and shadow blockers unchanged");
-        var farmIn=new Scene(review with {ElevationEdits=tight});
-        var farmOut=new Scene(review with {ElevationEdits=loose});
-        check(farmIn.Frame.ElevationEdits==null && farmOut.Frame.ElevationEdits==null &&
-            SameModel(live,farmIn) && SameModel(live,farmOut),
-            "moving Farm guides leaves the complete published surface and lighting unchanged");
+        check(!typeof(Terrain).Assembly.GetManifestResourceNames().Any(n=>
+            n.StartsWith("StardewPBR.TerrainSeeds.",StringComparison.Ordinal)),
+            "the terrain build ships no map drawing resources");
         var stack=Enumerable.Repeat(new TileInfo(false,Walkable:true),3*12).ToArray();
         for(int y=1;y<11;y++)
         for(int x=0;x<3;x++)
@@ -970,15 +895,6 @@ internal static class CliffLibraryChecks
         terraces=WalkLevels.Solve(stack,3,rise);
         check(terraces!=null && terraces[1]==rise && terraces[15]==0 && terraces[33]<0,
             "a wet break prevents an unrelated rock face lifting the upper terrace");
-        check(!preview.HasElevationEdits && !bare.HasElevationEdits && SameModel(live,rebuilt) &&
-            Enumerable.Range(0,w*h).All(i=>bare.Height(i)==preview.Height(i)),
-            "the Standard Farm never reconstructs a guide when a capture has no edits");
-        check(!typeof(ElevationFiles).Assembly.GetManifestResourceNames().Any(n=>
-                n.EndsWith("map-maps%2Ffarm.json.gz",StringComparison.OrdinalIgnoreCase)) &&
-            !ElevationFiles.Seed(new("maps/farm"),"spring").HasEdits,
-            "the mod leaves the Standard Farm and its seasonal drawings out of the embedded surveys");
-        check(!StandardFarmLayout.Native((x,y)=>543),
-            "a custom Farm does not inherit stock terrace outlines from individual rock tiles");
         check(CliffArt.Match(541,new CliffArt(16,491,516,541).At,466)==new CliffArt(466,491,516,541) &&
             CliffArt.Match(544,new CliffArt(413,494,519,544).At,469)==new CliffArt(469,494,519,544) &&
             CliffArt.Match(1957,new CliffArt(259,1907,1932,1957).At,468)==new CliffArt(468,1907,1932,1957) &&

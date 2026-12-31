@@ -100,7 +100,6 @@ public sealed class WorldNotesConfig
 {
     // Set an absolute path to share notes with a source checkout.
     public string NotesFile { get; set; } = "world-notes.json";
-    public string? TerrainEditsDirectory { get; set; }
     public bool UnderwaterFish { get; set; } = true;
     public string? SpriteInventoryFile { get; set; }
 }

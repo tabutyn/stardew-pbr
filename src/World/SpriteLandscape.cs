@@ -136,7 +136,6 @@ internal sealed partial class SpriteLandscape
     internal SpriteLandscape(TerrainSpriteMap map)
     {
         Width=map.Width;Height=map.Height;
-        seaBelowField=map.Layout==TerrainLayout.Forest;
         int n=Width*Height;
         grid=new Placement[n];
         layers=new LayerTile?[n];
@@ -218,6 +217,10 @@ internal sealed partial class SpriteLandscape
         }
         foreach(var flight in stairs)
             Connect(Region(flight.X,flight.Y-1),Region(flight.X,flight.Y+flight.Rows),1,n);
+        // A field with stairs arriving from above and leaving below is a
+        // middle landing. Keep its datum at zero, including on festival maps.
+        int central=areas.Count==0?-1:areas.IndexOf(areas.Max());
+        seaBelowField=central>=0 && edges.Keys.Any(e=>e.High==central) && edges.Keys.Any(e=>e.Low==central);
         var stacks=new List<(int X,int Start,int End,int Courses)>();
         for(int x=0;x<Width;x++)
         for(int y=0;y<Height;y++)
@@ -252,6 +255,12 @@ internal sealed partial class SpriteLandscape
             y--;
         }
 
+        // Without stairs, a native open bed at the foot of the main field
+        // also establishes a lower datum. A dry toe alone cannot do so.
+        if(!seaBelowField && central>=0 && stairs.Count==0)
+            seaBelowField=stacks.Any(s=>Region(s.X,s.Start-1)==central && Region(s.X,s.End)>=0 &&
+                Region(s.X,s.End)!=central && ShoreFit.OpenBed("outdoorsTileSheet",25,
+                    map.Tile(s.X,s.End,"Back"),map.Wall(s.X,s.End)>=0));
         var datums=SolveLevels(areas,edges,seaBelowField);
         int Level(int r)=>r<0?0:datums[r];
         for(int i=0;i<n;i++)
@@ -369,7 +378,7 @@ internal sealed partial class SpriteLandscape
         StackInfill(stacks);
         TieTaperHeads(stacks,region);
         FitTrailEntrance();
-        if(seaBelowField)SeatForestReturns();
+        if(seaBelowField)SeatStackedReturns();
         if(flexible.Count!=0)GradeFields(flexible,region,stacks,stairs);
         BuildApproaches(region);
         JoinOpenShelves(region,stacks,lifted,returns);

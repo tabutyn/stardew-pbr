@@ -28,57 +28,6 @@ internal static class SecretGrove
         (front(47,36),rock(47,37),rock(47,38),rock(47,39),rock(47,40),rock(47,43))==
         (469,494,519,544,295,370);
 
-    internal static ElevationEdits Guides(ElevationEdits survey)
-    {
-        var drawing=new TerrainLineBuilder(survey);
-        Wall(UpperFace,UpperFace[0].X,HighLeft);
-        Wall(UpperFace,HighRight,UpperFace[^1].X);
-        Wall(MiddleFace,MiddleFace[0].X,MiddleFace[^1].X);
-        Wall(LowerFace,LowerFace[0].X,LowLeft);
-        Wall(LowerFace,LowRight,LowerFace[^1].X);
-        Wall(EastUpper,EastUpper[0].X,EastLeft);
-        Wall(EastUpper,EastRight,EastUpper[^1].X);
-        Wall(EastLower,EastLower[0].X,EastLower[^1].X);
-
-        var native=survey.NativeGuides.ToHashSet();
-        var fronts=survey.Fronts.Where(front=>native.Contains(front.Edge)).ToDictionary(front=>front.Edge);
-        var keep=Enumerable.Range(0,survey.Edges.Length).Where(i=>{
-            var edge=survey.Edges[i];
-            if(!fronts.TryGetValue(edge,out var front))return true;
-            int x=edge.X*ElevationEdits.Cell+ElevationEdits.Cell/2;
-            return !WithinCourse(UpperFace,x,front) && !WithinCourse(MiddleFace,x,front) &&
-                !WithinCourse(LowerFace,x,front) && !WithinCourse(EastUpper,x,front) &&
-                !WithinCourse(EastLower,x,front);
-        }).ToArray();
-
-        var guides=survey.Keep(survey.Pins,keep).AddSurvey(drawing.Finish(survey:true));
-        return guides with {
-            Stairs=guides.Stairs.Concat(new StairGuide[]{
-                new(true,HighLeft,HighTop,HighRight,HighTop),new(false,HighLeft,HighEnd,HighRight,HighEnd),
-                new(true,LowLeft,LowTop,LowRight,LowTop),new(false,LowLeft,LowEnd,LowRight,LowEnd),
-                new(true,EastLeft,EastTop,EastRight,EastTop),new(false,EastLeft,EastEnd,EastRight,EastEnd)
-            }).Distinct().ToArray()
-        };
-
-        void Wall(Knot[] course,int start,int end)
-        {
-            var columns=course.Select(p=>p.X).Where(x=>start<x && x<end).Prepend(start).Append(end);
-            var anchors=columns.Select(x=>{
-                var (lip,foot)=Contact(course,x);
-                return new Knot(x,(int)MathF.Round(lip),(int)MathF.Round(foot));
-            }).ToArray();
-            drawing.SurveyWall(anchors.Select(p=>(p.X,p.Lip)).ToArray(),anchors.Select(p=>(p.X,p.Foot)).ToArray());
-        }
-
-        static bool WithinCourse(Knot[] course,int x,CliffFront front)
-        {
-            if(x<course[0].X || x>course[^1].X)return false;
-            var (lip,foot)=Contact(course,x);
-            return (front.CrestGuide??front.ToeGuide) is float top && top>=lip-12 &&
-                (front.ToeGuide??front.CrestGuide) is float bottom && bottom<=foot+12;
-        }
-    }
-
     // Source-pixel anchors at the lips and feet of the three visible
     // courses. Interpolate only along the same rock shelf.
     readonly record struct Knot(int X,int Lip,int Foot);

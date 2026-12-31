@@ -32,11 +32,6 @@ internal static class WalkLevels
 
     internal sealed record Plan(short[] Levels,Dictionary<int,Grade> Grades,NativeStair[]? Stairs=null);
 
-    internal static ElevationEdits MarkStairs(ElevationEdits survey,params (int Left,int Right,int Top,int Bottom)[] flights)=>
-        survey with {Stairs=survey.Stairs.Concat(flights.SelectMany(stair=>new StairGuide[]{
-            new StairGuide(true,stair.Left,stair.Top,stair.Right,stair.Top){Free=true},
-            new StairGuide(false,stair.Left,stair.Bottom,stair.Right,stair.Bottom){Free=true}
-        })).Distinct().ToArray()};
     internal readonly record struct ForwardFlight(int Last,int LeftFoot,int RightFoot,int CapRow,int TopInset);
 
     // Match the treads and both cliff cheeks before tracing the two

@@ -7,9 +7,6 @@ internal static class IslandTimber
     const int Length=4;
     static bool Tread(int tile)=>tile is 312 or 338 or 339;
 
-    internal static ElevationEdits Guides(ElevationEdits survey)=>
-        WalkLevels.MarkStairs(survey,(592,640,528,592),(1360,1408,480,544));
-
     internal static WalkLevels.Plan? Measure(int width,int height,Func<int,int,int> back,Func<int,int,int> rock,
         Func<int,int,bool> dry,Func<int,int,int>? cliffFoot=null)
     {

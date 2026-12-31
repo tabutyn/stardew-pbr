@@ -291,12 +291,6 @@ internal static class RampChecks
             Enumerable.Range(0,MeadowlandCliffs.South-1).All(y=>y+1+column.Height(y+1)>=
                 y+column.Height(y)-.001f)),
             "the layered Meadowlands faces do not fold back through the camera rays");
-        var pen=new TerrainLineBuilder();
-        pen.SurveyWall(new[]{(10,7),(14,16),(16,31)},new[]{(10,32),(14,41),(16,56)});
-        var crest=pen.Finish().Stencils.Where(s=>s.Line==CliffLine.Crest).ToArray();
-        check(crest.Length>6 && crest[0].AX==10 && crest[0].AY==7 && crest[^1].BX==16 && crest[^1].BY==31 &&
-            crest.Zip(crest.Skip(1)).All(join=>join.First.BX==join.Second.AX && join.First.BY==join.Second.AY),
-            "steep painted guide courses remain continuous between their measured endpoints");
     }
 
     static void SurveyEdges(Action<bool,string> check)
@@ -695,13 +689,10 @@ internal static class RampChecks
             IslandSouthSteps.Covers(324,56) && !IslandSouthSteps.Covers(325,56),
             "the native south entry stair joins the plateau and sand without changing the side walls or landing");
         var island=IslandSouthSteps.Flight(Reconstruction.Game);
-        var guides=ElevationFiles.Seed(new("maps/island_s"),"fall").Stairs;
         check(island.Shelf==60 && island.Z(0)==48 && island.Z(64)==0 &&
             Enumerable.Range(0,64).All(y=>island.Z(y)>island.Z(y+1) &&
-                island.Z(y)-island.Z(y+1)<1) &&
-            guides.Contains(new StairGuide(true,270,0,322,0){Free=true}) &&
-            guides.Contains(new StairGuide(false,270,64,325,64){Free=true}),
-            "the calibrated Island South stair sits below the stone shelf and exposes both native landing guides");
+                island.Z(y)-island.Z(y+1)<1),
+            "the calibrated Island South stair sits below the stone shelf and reaches the lower landing");
     }
 
     static void FarmPassages(Action<bool,string> check)

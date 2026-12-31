@@ -46,7 +46,7 @@ void Audit(string path,xTile.Map map)
     bool outdoor=map.TileSheets.Any(t=>ShoreCatalog.Family(t.ImageSource)=="outdoorsTileSheet");
     bool forest=name=="Forest" && objects!=null && objects.LayerWidth*16==ForestLines.Size &&
         objects.LayerHeight*16==ForestLines.Size && ForestLines.Matches((x,y)=>MapTerrain.Stone(objects.Tiles[x,y]));
-    var layout=MapTerrain.LayoutFor(map,name=="Town",forest,name=="Farm",name=="Backwoods",outdoor,out bool standard);
+    var layout=MapTerrain.LayoutFor(map,name=="Town",forest,outdoor);
     var source=new TerrainSpriteMap.Builder(width,height,layout);
     var ids=new Dictionary<TileSheet,int>();
     foreach(var layer in map.Layers)
@@ -96,7 +96,7 @@ void Audit(string path,xTile.Map map)
             new Sprite(Kind.Water,0,0,w,h)},Array.Empty<Vector2>(),Tiles:tiles,Area:area)
         {
             TerrainSprites=sprites,FixedTerraces=fixedTerraces,Reconstruction=Reconstruction.Game,
-            NativeFarmCourses=standard,Profiles=new SpriteProfiles(w,h),
+            Profiles=new SpriteProfiles(w,h),
             TerraceRise=name=="Farm_Mining"?WalkLevels.HilltopRise:WalkLevels.Rise
         };
         frame.World.ForestBluffs=!anonymous && forest;
@@ -140,8 +140,21 @@ void Audit(string path,xTile.Map map)
     }
     if(!terrain.Published)throw new InvalidDataException("Skipped world construction");
     InstanceAudit.Check(path,terrain,sprites,w,contacts);
-    if(standard)
+    if(name is "Farm_Island" or "Farm_Fishing")
     {
+        // The same opaque cap sits over a water tile on two different maps.
+        // Check the exposed water directly against the native atlas alpha.
+        int left=(name=="Farm_Island"?26:31)*16;
+        for(int y=48;y<64;y++)
+        for(int x=left;x<left+16;x++)
+            if(sprites.Pixel("Front",x,y) is not uint ink || terrain.OpenWater(y*w+x)!=(ink>>24<128))
+                throw new InvalidDataException($"Water disagrees with the painted cap at {x},{y}");
+    }
+    if(name=="Farm")
+    {
+        if(sprites.Tile(73,63,"Back")!=587 || sprites.Landscape!.At(73,63).Asset!=null)
+            throw new InvalidDataException("A covered ground tile acquired an invented cliff at 73,63");
+        CheckCrop(new(72*16,62*16,3*16,3*16));
         // The north exit has two opposing walls with a two-tile lane
         // between them. Test the assembled contacts and final published
         // heights, including the marked grass at source pixel (678,7).

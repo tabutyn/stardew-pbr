@@ -17,9 +17,7 @@ internal sealed partial class Capture
             location.Name=="Temp" && map.DisplayWidth==130*64 && map.DisplayHeight==110*64 &&
                 map.Layers.Any(l=>l.Id=="Back" && l.Tiles[74,30]?.TileIndex==736 && l.Tiles[75,30]?.TileIndex==737);
         bool forest=world.ForestBluffs;
-        // Gate layouts by native sheet, dimensions and landmarks. A custom
-        // map with the same location name can have entirely different art.
-        var layout=MapTerrain.LayoutFor(map,town,forest,Standard,location.Name=="Backwoods",outdoorsMap,out farmCourses);
+        var layout=MapTerrain.LayoutFor(map,town,forest,outdoorsMap);
         var builder=new TerrainSpriteMap.Builder(map.DisplayWidth/64,map.DisplayHeight/64,layout);
         var back=map.GetLayer("Back");
         bool layered=layout!=TerrainLayout.Legacy;

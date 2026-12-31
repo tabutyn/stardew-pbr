@@ -29,7 +29,7 @@ using(var file=new BinaryWriter(archive))
     }
 }
 var data=stream.ToArray();
-data[9]=255; // Normalize gzip's OS field as in TerrainSeeds.targets.
+data[9]=255; // Normalize gzip's OS field for cross-platform builds.
 File.WriteAllBytes(args[0],data);
 Console.WriteLine($"Baked {keys.Length-1} indexed sprites and one ground stencil grid.");
 

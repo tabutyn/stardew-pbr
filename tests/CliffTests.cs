@@ -21,18 +21,11 @@ internal static class CliffTests
             RiverlandRims.LipZ(64,54)==54 && RiverlandRims.LipZ(80,54)==44 &&
             Enumerable.Range(64,16).All(y=>RiverlandRims.LipZ(y,54)-RiverlandRims.LipZ(y+1,54)<1),
             "the Riverland cave return joins its upper turf and lower face without folding or owning adjacent water");
-        var southeast=ElevationFiles.Seed(new("maps/island_se"),"fall");
         check(IslandSoutheastCliffs.At(192)==(176,234) && IslandSoutheastCliffs.At(336).Crest==128 &&
             IslandSoutheastCliffs.At(640).Crest==384 &&
             IslandSoutheastCliffs.CoastalStone(39,26,1793) &&
-            !IslandSoutheastCliffs.CoastalStone(39,27,1697) &&
-            new[]{CliffLine.Crest,CliffLine.Toe}.All(role=>
-            {
-                var ink=southeast.Stencils.Where(p=>p.Line==role).OrderBy(p=>p.AX).ToArray();
-                return ink.Length>0 && ink[0].AX==0 && ink[^1].BX==IslandSoutheastCliffs.Width &&
-                    ink.Skip(1).Zip(ink).All(pair=>pair.First.A==pair.Second.B);
-            }),
-            "the Island Southeast cove uses one continuous measured front with its sea opening kept separate");
+            !IslandSoutheastCliffs.CoastalStone(39,27,1697),
+            "the Island Southeast cove uses a native rock front with its sea opening kept separate");
         var coveArea=new MapWindow(512,288,176,192);
         int covePixels=coveArea.Width*coveArea.Height;
         var coveTiles=Enumerable.Repeat(new TileInfo(false,IslandSoutheastCliff:true),covePixels/256).ToArray();
@@ -59,29 +52,6 @@ internal static class CliffTests
             coveInk.IslandSoutheastArch.RoofRow(626)==0 &&
             fittedCove.UnderCliffLip(ray,6) && fittedCove.BlocksFloor(ray,ceiling+1),
             "the authored cove shelf stays level and the painted arch opening sets the height of its shared rock soffit");
-        foreach(string season in new[]{"spring","summer","fall","winter"})
-        {
-            var river=ElevationFiles.Seed(new("maps/farm_fishing"),season);
-            var front=river.Stencils.Where(p=>p.AX>=0 && p.BX<=104 &&
-                Math.Min(p.AY,p.BY)>=673 && Math.Max(p.AY,p.BY)<=784).ToArray();
-            check(new[]{CliffLine.Crest,CliffLine.Toe}.All(role=>front.Where(p=>p.Line==role && p.AX<p.BX)
-                    .OrderBy(p=>p.AX).Select(p=>p.AX).SequenceEqual(Enumerable.Range(0,104))) &&
-                river.Stencils.Any(p=>p.Line==CliffLine.Single && p.AX==104 && p.AY==673) &&
-                river.Stencils.Any(p=>p.Line==CliffLine.Single && p.BX==104 && p.BY==749),
-                $"the Riverland west cliff has one connected crest and base with a joined end in {season}");
-        }
-        foreach(string season in new[]{"spring","summer","fall","winter"})
-        {
-            var woodland=ElevationFiles.Seed(new("maps/farm_foraging"),season);
-            var ink=new TerrainGuideInk(CliffLayout.Fit(woodland,Reconstruction.Game.ZScale),
-                (edge,z)=>(new(edge.X*4,edge.Y*4-(z??0)),new(edge.Next.X*4,edge.Next.Y*4-(z??0))),_=>default);
-            var dots=ink.Connections.Dots;
-            check(new[]{(628,642),(670,688)}.All(side=>
-                    dots.Any(p=>p.X>=side.Item1 && p.X<side.Item2 && p.Y is >=55 and <=70) &&
-                    dots.Any(p=>p.X>=side.Item1 && p.X<side.Item2 && p.Y is >=116 and <=132)),
-                $"both Woodland path edges connect to their crests and bases in {season}");
-        }
-
         check(WildernessPerimeter.TryRead(1240,560,out var lowerField) &&
             lowerField.A==WildernessPerimeter.Lower && lowerField.Center==WildernessPerimeter.Lower &&
             !WildernessPerimeter.TryRead(1072,736,out _),
@@ -318,7 +288,7 @@ internal static class CliffTests
         ridge.Join(owner,items,solids,profiles:art);
         var sprites=items.Select((k,i)=>solids.GetValueOrDefault(i,new Sprite(k,0,0,0,0))).ToArray();
         var scene=new Scene(new Frame(w*2,h,new byte[6*w*h],owner,sprites,Array.Empty<Vector2>(),
-            FarmCliffs:true){Profiles=art});
+            PlumbBanks:true){DetachedCliffs=true,Profiles=art});
         int id=Array.FindIndex(sprites,s=>s.Kind==Kind.DiagonalRidge);
         var p=scene.Proxies[id];
         check(p.Mesh!=null && owner[72*w*2+70]==2 && owner[68*w*2+111]==0,
@@ -1161,7 +1131,7 @@ internal static class CliffTests
         var world=new WorldGeometry{Rim=rim};
         var frame=new Frame(w,h,new byte[3*w*h],owners,kinds.Select((k,i)=>
             sprites.GetValueOrDefault(i,new Sprite(k,0,0,0,0))).ToArray(),Array.Empty<Vector2>(),Tiles:tiles,
-            FarmCliffs:true){World=world};
+            PlumbBanks:true){DetachedCliffs=true,World=world};
         var scene=new Scene(frame);
         var land=scene.Terrain!;
         float Z(int y)=>scene.Pick(center,y).Point.Z;

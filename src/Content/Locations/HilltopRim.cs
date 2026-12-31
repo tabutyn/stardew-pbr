@@ -140,16 +140,6 @@ internal sealed partial class Terrain
         }
     }
 
-    internal static ElevationEdits HilltopStairGuides(ElevationEdits survey)=>survey with {
-        Stairs=survey.Stairs.Concat(new StairGuide[]{
-            new(true,128,201,160,201),new(false,128,272,160,272),
-            new(true,496,345,528,345),new(false,496,416,528,416),
-            new(true,1008,345,1040,345),new(false,1008,416,1040,416),
-            new(true,992,713,1040,713),new(false,992,784,1040,784),
-            new(true,240,729,288,729),new(false,240,800,288,800)
-        }).Distinct().ToArray()
-    };
-
     internal static bool HilltopCreekSite(Func<int,int,int> back,Func<int,int,int> wall)=>
         back(21,33)==1299 && back(20,34)==175 && wall(20,34)==175 &&
         wall(20,36)==384 && back(26,36)==657 && wall(26,36)==384;
@@ -223,32 +213,12 @@ internal sealed partial class Terrain
             map.Wall(33,20)!=439 || map.Wall(76,51)!=365)return;
         var area=frame.Area;
         int rise=terraceRise;
-        var guides=new Dictionary<int,List<int>>();
-        if(frame.ElevationEdits is { } drawing)
-        {
-            var crests=drawing.CrestEdges.ToHashSet();
-            foreach(var s in drawing.Stencils)
-            {
-                if(s.Line!=CliffLine.Crest && !crests.Contains(s.Edge))continue;
-                for(int col=Math.Min(s.AX,s.BX);col<Math.Max(s.AX,s.BX);col++)
-                {
-                    if(!guides.TryGetValue(col,out var rows))guides[col]=rows=new();
-                    rows.Add((s.AY+s.BY+1)/2);
-                }
-            }
-        }
         int Rim(int col,int row,string layer)
         {
             int first=row*16;
-            int guess=first+6;
-            if(guides.TryGetValue(col,out var rows))
-                foreach(int guide in rows)
-                    if(Math.Abs(guide-guess)<9){guess=guide;break;}
-            // A stroke chooses the course. The first covered texel makes
-            // the actual cut, including a one-pixel tooth in the grass.
             for(int j=first;j<first+16;j++)
             {
-                if(map.Pixel(layer,col,j) is not uint ink)return guess;
+                if(map.Pixel(layer,col,j) is not uint ink)return first+6;
                 if(ink>>24>=128)return j;
             }
             return first+16;
@@ -260,7 +230,7 @@ internal sealed partial class Terrain
             {
                 int i=y*w+x;
                 var tile=Tile(x,y);
-                if(Edited(i) || IsRamp(i) && tile.Stair!=0 || tile.SurfaceZ!=null || tile.Material!=null ||
+                if(IsRamp(i) && tile.Stair!=0 || tile.SurfaceZ!=null || tile.Material!=null ||
                     tile.Deck || tile.Molten || tile.Water && !front)continue;
                 SurveyLevel(x,y,z);
                 distance[i]=0;
@@ -281,7 +251,7 @@ internal sealed partial class Terrain
                 Flat(x,ty*16,lip,0);
                 Flat(x,lip,(ty+1)*16,rise,true);
                 Flat(x,(ty+1)*16,last*16,rise);
-                if(y<=0 || y>=h || Edited(y*w+x) || Level(x,y)!=rise)continue;
+                if(y<=0 || y>=h || Level(x,y)!=rise)continue;
                 int i=y*w+x;
                 short low=(short)Math.Min(rise,Level(x,y-1));
                 if(low==rise)continue;
@@ -314,7 +284,7 @@ internal sealed partial class Terrain
                 for(int y=Math.Max(0,end);y<Math.Min(h,end+12);y++)
                 {
                     int i=y*w+x;
-                    if(!HilltopDry(Tile(x,y)) || Edited(i) || IsRamp(i))continue;
+                    if(!HilltopDry(Tile(x,y)) || IsRamp(i))continue;
                     int plane=10*16-4+rise-area.Y;
                     float Z(int row)=>Math.Min(2*rise,plane-row);
                     SurveyCell(x,y,new(Z(y),Z(y),Z(y+1),Z(y+1)),true);
@@ -332,7 +302,6 @@ internal sealed partial class Terrain
                 for(int row=Math.Max(0,lip-area.Y);row<Math.Min(h,23*16-area.Y);row++)
                 {
                     int i=row*w+x;
-                    if(Edited(i) || !HilltopDry(Tile(x,row)))continue;
                     bool open=map.Pixel("Buildings",u,row+area.Y) is uint ink && ink>>24<128;
                     if(open && IsRamp(row*w+board))
                     {

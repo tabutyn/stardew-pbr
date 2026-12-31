@@ -16,10 +16,6 @@ internal sealed partial class Terrain
             bool Clear(int row)
             {
                 var t=tiles[row*columns+col];
-                if(HasElevationEdits)
-                    for(int y=row*16;y<Math.Min(row*16+16,h);y++)
-                    for(int px=x;px<Math.Min(x+16,w);px++)
-                        if(Edited(y*w+px))return false;
                 return HilltopDry(t) && !t.Molten && !t.CliffOpening && t.NativeGrade==null &&
                     t.Stair==0 && !t.StairCrown && !SiteOwned(t) && (row==foot-1 || t.Cliff==null);
             }

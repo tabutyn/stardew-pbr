@@ -103,21 +103,6 @@ internal static class BusStopBluffs
         return default;
     }
 
-    internal static ElevationEdits Guides(ElevationEdits survey)
-    {
-        var stale=survey.Stencils.Where(p=>Math.Min(p.AY,p.BY)>=127 && Math.Max(p.AY,p.BY)<=340 &&
-            (Math.Max(p.AX,p.BX)<=WestRight+6 || Math.Min(p.AX,p.BX)>=EastLeft-6))
-            .Select(p=>p.Edge).ToHashSet();
-        var native=survey.NativeGuides.ToHashSet();
-        var kept=survey.Keep(survey.Pins,Enumerable.Range(0,survey.Edges.Length)
-            .Where(i=>!native.Contains(survey.Edges[i]) || !stale.Contains(survey.Edges[i])).ToArray());
-        var pen=new TerrainLineBuilder(kept);
-        foreach(var course in new[]{WestFront,WestBench,EastFront,EastBench})
-            pen.SurveyWall(course.Select(p=>(p.X,p.Crest)).ToArray(),course.Select(p=>(p.X,p.Toe)).ToArray());
-        pen.Rim((WestRight,218),(WestRight,270));
-        pen.Rim((EastLeft,218),(EastLeft,255));
-        return kept.AddSurvey(pen.Finish(survey:true));
-    }
 }
 
 internal sealed partial class Terrain

@@ -108,32 +108,6 @@ internal sealed partial class MapGeometry
     public static bool ScreenFill(float du,float dv,float width,float height)=>
         MathF.Abs(du)<=1.01f && MathF.Abs(dv)<=1.01f && width>=16 && height>=16;
     readonly int w,h;
-    MapSurfaceEdits? corrections;
-    MapWindow window;
-    internal void SetCorrections(MapSurfaceEdits? edits,MapWindow area)
-    {
-        corrections=edits;
-        window=area;
-    }
-
-    bool LowGround(int x,int y)=>corrections?.LowGround.Any(r=>r.Contains(x+window.X,y+window.Y))==true;
-
-    int ShelfHeight(int x,int y,int native)
-    {
-        if(corrections==null)return native;
-        foreach(var shelf in corrections.Shelves)
-            if(shelf.Source.Contains(x+window.X,y+window.Y))return shelf.Height;
-        return native;
-    }
-
-    Sprite FitCourse(Sprite sprite)
-    {
-        if(corrections==null || sprite.CliffLintel)return sprite;
-        foreach(var course in corrections.Cliffs)
-            if(course.Source.Contains(sprite.X+window.X,sprite.Y+window.Y))
-                return sprite with {Level=course.Foundation,CliffRise=course.Crest-course.Foundation,PlumbCourse=true};
-        return sprite;
-    }
     readonly int[] rim,west,east,upperWest,upperEast;
     readonly Dictionary<(bool Right,int Row,int Tile),int> edges=new();
     readonly HashSet<(int Column,int Row)> lips=new();
@@ -432,9 +406,6 @@ internal sealed partial class MapGeometry
         ResolveEdges();
         x=Math.Clamp(x,0,w-1);
         int row=Math.Clamp(y-1,0,h-1);
-        if(LowGround(x,row))return 0;
-        int authoredShelf=ShelfHeight(x,row,0);
-        if(authoredShelf>0)return authoredShelf;
         foreach(var drop in drops)
             if(x>=drop.Left && x<drop.Right && row>=drop.Top && row<drop.Foot)return 0;
         if(x<upperWest[row] || w-x<=upperEast[row])return 2*Lift;
@@ -514,7 +485,7 @@ internal sealed partial class MapGeometry
         foreach(var shelf in shelves)
         {
             int id=Add(Kind.Ledge,shelf.Left,shelf.Start,shelf.Right-shelf.Left,shelf.End-shelf.Start);
-            int elevation=ShelfHeight(shelf.Left,shelf.Start,NorthShelf(shelf.Left,shelf.End)?northRise:Lift);
+            int elevation=NorthShelf(shelf.Left,shelf.End)?northRise:Lift;
             terrain[id]=terrain[id] with {OpenShelfEnds=true,Level=elevation-Lift};
             for(int y=shelf.Start;y<Math.Min(h,shelf.End);y++)
             for(int x=Math.Max(0,shelf.Left);x<Math.Min(w,shelf.Right);x++)
@@ -525,7 +496,7 @@ internal sealed partial class MapGeometry
         }
         foreach(var p in diagonals)
         {
-            var s=FitCourse(p.Art);
+            var s=p.Art;
             int id=kinds.Count;
             kinds.Add(s.Kind);
             terrain[id]=s;
@@ -596,7 +567,7 @@ internal sealed partial class MapGeometry
         }
         foreach(int id in segments.Select(segment=>segment.Id).Distinct())
         {
-            var s=terrain[id]=FitCourse(terrain[id]);
+            var s=terrain[id];
             if(profiles?.CliffMesh(Proxy.Fit(s)) is not Structure mesh)continue;
             for(int y=Math.Max(0,s.Y);y<Math.Min(h,s.Y+s.Height);y++)
             for(int x=Math.Max(0,s.X);x<Math.Min(w,s.X+s.Width);x++)
@@ -681,65 +652,6 @@ internal sealed partial class MapGeometry
             {
                 int k=y*w+i;
                 if(kinds[owner[k]] is Kind.Ground or Kind.Grass or Kind.Leaf)owner[k]=id;
-            }
-        }
-        if(corrections==null || corrections.LowGround.Length==0)return;
-        // Remove the old solid as well as its pixels. Otherwise the
-        // inspector and light rays can still hit the discarded terrace.
-        var ledges=terrain.Where(pair=>pair.Value.Kind==Kind.Ledge &&
-            corrections.LowGround.Any(r=>r.Intersects(pair.Value.X+window.X,pair.Value.Y+window.Y,
-                pair.Value.Width,pair.Value.Height))).ToArray();
-        foreach(var (id,sprite) in ledges)
-        {
-            terrain.Remove(id);
-            var pieces=new List<MapRegion>{new(sprite.X,sprite.Y,sprite.Width,sprite.Height)};
-            foreach(var low in corrections.LowGround)
-            {
-                var cut=new MapRegion(low.X-window.X,low.Y-window.Y,low.Width,low.Height);
-                for(int j=pieces.Count-1;j>=0;j--)
-                {
-                    var piece=pieces[j];
-                    if(!cut.Intersects(piece.X,piece.Y,piece.Width,piece.Height))continue;
-                    pieces.RemoveAt(j);
-                    int x0=Math.Max(piece.X,cut.X),y0=Math.Max(piece.Y,cut.Y);
-                    int x1=Math.Min(piece.X+piece.Width,cut.X+cut.Width);
-                    int y1=Math.Min(piece.Y+piece.Height,cut.Y+cut.Height);
-                    Keep(piece.X,piece.Y,piece.Width,y0-piece.Y);
-                    Keep(piece.X,y1,piece.Width,piece.Y+piece.Height-y1);
-                    Keep(piece.X,y0,x0-piece.X,y1-y0);
-                    Keep(x1,y0,piece.X+piece.Width-x1,y1-y0);
-                    void Keep(int x,int y,int width,int height)
-                    {
-                        if(width>0 && height>0)pieces.Add(new(x,y,width,height));
-                    }
-                }
-            }
-            foreach(var piece in pieces)
-            {
-                int next=Add(Kind.Ledge,piece.X,piece.Y,piece.Width,piece.Height);
-                terrain[next]=terrain[next] with {Level=sprite.Level,OpenShelfEnds=sprite.OpenShelfEnds};
-                Reassign(piece,next);
-                if(approaches==null)continue;
-                // The low ground continues under the rear of the raised
-                // terrain. Its ground surface is hidden in the game view.
-                foreach(var cut in corrections.LowGround)
-                {
-                    if(piece.Y+window.Y!=cut.Y+cut.Height)continue;
-                    int from=Math.Max(piece.X,cut.X-window.X);
-                    int to=Math.Min(piece.X+piece.Width,cut.X+cut.Width-window.X);
-                    if(to>from)approaches.Add((from,to,piece.Y,sprite.Level+Lift));
-                }
-            }
-            Reassign(new(sprite.X,sprite.Y,sprite.Width,sprite.Height),0);
-
-            void Reassign(MapRegion piece,int replacement)
-            {
-                for(int y=Math.Max(0,piece.Y);y<Math.Min(h,piece.Y+piece.Height);y++)
-                for(int x=Math.Max(0,piece.X);x<Math.Min(w,piece.X+piece.Width);x++)
-                {
-                    int i=y*w+x;
-                    if(owner[i]==id)owner[i]=replacement;
-                }
             }
         }
     }
