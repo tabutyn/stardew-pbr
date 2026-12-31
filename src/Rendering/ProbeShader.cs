@@ -6,10 +6,9 @@ internal static partial class GpuShader
     // coordinate. The stored height disambiguates vertically stacked floors.
     // These coordinates are independent of the current display camera.
     internal const string Sender=@"
-uniform sampler2D studyField,fireField;
+uniform sampler2D cursorVisibility,fireField;
 uniform vec3 firePatch;
-uniform vec4 studyMap,cursorPatch;
-uniform vec3 studyOrigin;
+uniform vec4 cursorPatch;
 uniform sampler2D fixtures, sunDepth, cursorDepth;
 uniform int screensOn; // live screens and signage
 uniform vec3 skyFill, solarBeam, solarDir, lampOrigin, lampGrid;
@@ -17,7 +16,6 @@ uniform vec3 sourceFlags; // sun bias, cursor tap count, cursor weight
 uniform mat4 sunMatrix,movingMatrix;
 uniform sampler2D movingSun;
 uniform vec3 movingInfo;
-uniform vec3 lampPoints[4];
 uniform vec4 localGrid;
 uniform vec3 atlas;
 
@@ -59,37 +57,24 @@ vec3 environment(vec3 point,vec3 normal,inout vec3 incidentAxis,out float sunCos
     vec3 units=vec3(1.,1.,atlas.z);
     vec3 delta=(lampOrigin-point)*units;
     if(sourceFlags.y>0. && dot(delta,delta)<18000.) {
-        vec3 pool=vec3(0.);
-        for(int i=0;i<4;i++) {
-            if(float(i)>=sourceFlags.y)break;
-            vec3 ray=(lampPoints[i]-point)*units;
-            float d2=dot(ray,ray);
-            float fall=1.-d2/17689.;
-            if(fall<=0. || d2<.0001 || dot(normal,ray)<=0.)continue;
+        float d2=dot(delta,delta);
+        float fall=1.-d2/17689.;
+        if(fall>0. && d2>=.0001 && dot(normal,delta)>0.) {
             vec3 transmission=vec3(1.);
-            if(cursorPatch.z>0.){
-                vec2 chartCell=floor(vec2(point.x,point.y-point.z)*.25)-cursorPatch.xy;
-                if(all(greaterThanEqual(chartCell,vec2(0.))) && all(lessThan(chartCell,cursorPatch.zw)))
-                    transmission=SAMPLE(studyField,(chartCell+.5)/cursorPatch.zw).rgb;
+            if(cursorPatch.z>0.) {
+                vec2 cell=floor(vec2(point.x,point.y-point.z)*.25)-cursorPatch.xy;
+                if(all(greaterThanEqual(cell,vec2(0.))) && all(lessThan(cell,cursorPatch.zw)))
+                    transmission=SAMPLE(cursorVisibility,(cell+.5)/cursorPatch.zw).rgb;
             }else if(lampGrid.z>0.) {
-                vec3 uv=cube(-ray+normal*(.12+sqrt(d2)/lampGrid.z),float(i)*4.,lampGrid,normal);
-                if(uv.z>SAMPLE(cursorDepth,uv.xy).r)continue;
+                vec3 uv=cube(-delta+normal*(.12+sqrt(d2)/lampGrid.z),0.,lampGrid,normal);
+                if(uv.z>SAMPLE(cursorDepth,uv.xy).r)transmission=vec3(0.);
             }
-            float sampleWeight=dot(normal,ray)*inversesqrt(d2)*1.82*fall*sqrt(fall)/(1.+d2/3800.);
-            if(underground!=0)transmission*=sourceFlags.y>1.?handFlux(float(i)*4.):
-                emissionProfile(point-lampPoints[i],5.).rgb;
-            pool+=transmission*sampleWeight;
-            incidentAxis+=ray*inversesqrt(d2)*energy(transmission*vec3(1.,.74,.43))*(sampleWeight*sourceFlags.z/sourceFlags.y);
+            if(underground!=0)transmission*=emissionProfile(point-lampOrigin,5.).rgb;
+            float weight=dot(normal,delta)*inversesqrt(d2)*1.82*fall*sqrt(fall)/(1.+d2/3800.);
+            vec3 lit=vec3(1.,.74,.43)*transmission*(weight*sourceFlags.z);
+            incidentAxis+=delta*inversesqrt(d2)*energy(lit);
+            light+=lit;
         }
-        light+=vec3(1.,.74,.43)*(pool*sourceFlags.z/sourceFlags.y);
-    }
-    if(studyMap.w>0.){
-        vec2 at=vec2(point.x,point.y-point.z);
-        vec3 area=SAMPLE(studyField,(floor(at*.25)+vec2(.5,studyMap.z+.5))/studyMap.xy).rgb;
-        light+=area;
-        // Use the center direction for the existing sender's glossy lobe.
-        vec3 toArea=(studyOrigin-point)*units;
-        incidentAxis+=toArea/max(.001,length(toArea))*energy(area);
     }
     return light;
 }
@@ -154,6 +139,8 @@ vec3 shadeSender(vec3 point,vec3 n,vec3 geometric,vec4 pigment,float metal,float
     internal const string Probe=Sender+@"
 uniform sampler2D terrain, paint, outgoing, finishMap, mergedDirection;
 uniform int stage;
+uniform sampler2D frontSamples;
+uniform vec3 frontSize;
 void direct(vec2 cell) {
     vec2 uv=(cell+.5)/atlas.xy;
     vec4 info=SAMPLE(terrain,uv);
@@ -187,6 +174,17 @@ void direct(vec2 cell) {
 void main() {
     vec2 cell=floor(gl_FragCoord.xy);
     if(stage==0){direct(cell);return;}
+    if(stage==2) {
+        vec4 p=SAMPLE(frontSamples,(cell+.5)/frontSize.xy);
+        if(p.w==0.){MULT=vec4(0.);return;}
+        // The cutaway has the same unpainted inner surface as orbit.
+        // Step a fraction inside, away from the receiver's own shadow.
+        vec3 n=vec3(0.,-1.,0.);
+        vec3 distant;vec4 lobe;float sun;
+        vec3 lit=shadeSender(p.xyz+n*.55,n,n,vec4(vec3(128./255.),-1.),0.,1.,distant,lobe,sun);
+        MULT=vec4(lit*p.w,p.y);
+        return;
+    }
     vec2 uv=(cell+.5)/atlas.xy;
     MULT=SAMPLE(outgoing,uv);
     ADD=SAMPLE(mergedDirection,uv);

@@ -155,6 +155,16 @@ internal sealed class GpuFrame
     // surface in the outermost interval.
     readonly List<Emitter> fringe=new();
     int appended;
+    internal void CaptureCeiling()
+    {
+        if(World==null || Sky.Underground)return;
+        foreach(var center in World.Frame.World.CeilingCenters)
+        foreach(var lamp in CeilingPanel.Samples(center,Settings.Ceiling))
+        {
+            CapturedCount++;
+            CaptureFixture(lamp with {Color=lamp.Color*lamp.Gain(Sky)});
+        }
+    }
     internal void CaptureFixture(Emitter e)
     {
         if(Window is not View v || e.Reaches(v,Scale))Fixtures.Add(e);
@@ -187,8 +197,8 @@ internal sealed class GpuFrame
     internal bool Preview,InspectOcclusion,Shadows=true;
     internal float CursorGain=1;
     internal float OrbStretch=1;
-    internal bool StudyLight=>Settings.Lab.Enabled && Settings.Geometry3D && Sky.WindowStudy && World!=null;
-    internal bool CursorLight=>CursorGain>0 && !StudyLight;
+    internal bool Isolated=>Settings.IsolateCeiling && World?.Frame.Indoors==true && !Sky.Underground;
+    internal bool CursorLight=>CursorGain>0 && !Isolated;
     internal PixelPatch? Patch;
     internal RenderSettings Settings=new();
     internal Vector4[]? Menu;
@@ -217,15 +227,21 @@ internal sealed class GpuFrame
     internal void Begin(Scene scene,Cutout[] actors,int width,int height,Vector3 source,Sky sky,
         Vector3 ambient,Vector3 eye,bool preview,PixelPatch? patch=null,bool shadows=true,float cursorGain=1)
     {
+        Settings=RenderSettings.Current;
+        if(Settings.IsolateCeiling && scene.Frame.Indoors && !sky.Underground)
+        {
+            sky=sky with {Beam=default,WindowSky=default,WindowGround=default,WindowBeam=default,
+                FrontBeam=default,DiffuseSky=default,OutdoorExposure=0,Shutters=true};
+            ambient=default;
+            cursorGain=0;
+        }
         Yard=sky.Shutters?null:scene.Frame.World.OutsideGround?.Illuminate(sky,scene.Frame.Reconstruction,shadows);
         bool front=sky.Direction.Y>.04f;
         var daylight=front?sky.FrontBeam:sky.WindowBeam;
         Windows=daylight==default || MathF.Abs(sky.Direction.Y)<=.04f ? WindowLight.Empty :
             front?scene.Frame.World.FrontGlass:scene.Windows;
         if(Windows.Count>0)sky=sky with {Beam=daylight};
-        Settings=RenderSettings.Current;
-        // Keep the camera focus independent of whether the cursor emits light.
-        CursorGain=sky.WindowStudy && !Settings.StudyLamp?0:cursorGain;
+        CursorGain=cursorGain;
         Width=width;Height=height;Source=source;Sky=sky;Ambient=ambient;Eye=eye;
         OrbStretch=scene.Frame.Reconstruction.ScreenStretch;
         Scale=scene.Frame.Reconstruction;Preview=preview;Shadows=shadows;InspectOcclusion=false;
@@ -244,13 +260,14 @@ internal sealed class GpuFrame
             Landscape=landscape;
         }
         Fixtures.Clear();fringe.Clear();appended=0;World=scene;Window=null;LiveSources=false;Presented=null;CapturedCount=ReplaceableCount=0;
+        if(Isolated)CaptureCeiling();
     }
 }
 
 internal sealed partial class Lighting
 {
     readonly GpuFrame deferred=new();
-    (int X,int Y,int W,int H,bool Fishing,Vector3 Haze,int Rows,bool Normals,bool Underground,bool Torches,float Metal,float Roughness,bool Rgb) previousGrid;
+    (int X,int Y,int W,int H,bool Fishing,Vector3 Haze,int Rows,bool Normals,bool Underground,bool Torches,bool Isolated,float Metal,float Roughness,bool Rgb) previousGrid;
     LightWindow? snapshot;
     internal GpuFrame Snapshot(int x,int y,Sky sky,float time,Options options,DisplayMode mode=DisplayMode.Lit)
     {
@@ -279,11 +296,12 @@ internal sealed partial class Lighting
         var previousSun=deferred.Sky;
         deferred.Begin(map,poses,region.Width,region.Height,window.Source,sky,window.Ambient,calibration.Eye,rgb,patch,options.Shadows,window.View.CursorGain);
         deferred.InspectOcclusion=region.Mode==DisplayMode.Occlusion;
-        if(fruit is { } f)deferred.Fixtures.Add(new(f.Position,f.Color,-FruitLight.Radius));
-        if(options.Torches)window.Sources?.Emitters(deferred,window.PortalPower,region);
+        if(!deferred.Isolated && fruit is { } f)deferred.Fixtures.Add(new(f.Position,f.Color,-FruitLight.Radius));
+        if(deferred.Isolated)options=options with {Torches=false};
+        else if(options.Torches)window.Sources?.Emitters(deferred,window.PortalPower,region);
         var water=System.Runtime.InteropServices.CollectionsMarshal.AsSpan(window.Water);
         var grid=(region.X,region.Y,region.Width,region.Height,window.Fishing,haze,deferred.Rows,options.Normals,sky.Underground,
-            options.Torches,options.Metal,options.Roughness,rgb);
+            options.Torches,deferred.Isolated,options.Metal,options.Roughness,rgb);
         bool fresh=rgb || grid!=previousGrid || previousYard!=deferred.Yard ||
             deferred.Yard!=null && (previousSun.WindowGround!=sky.WindowGround || previousSun.WindowSky!=sky.WindowSky);
         deferred.Edit(fresh);
@@ -324,7 +342,7 @@ internal sealed partial class Lighting
                     shading=water[sample].Surface.Normal;
                 int slot=owner==0?j:j+(region.Height-patch.Y)*region.Width;
                 int id=map.Frame.Owner[i];
-                bool sign=ModelLights.Finish(map,id,new(x+.5f,y+.5f+z,z),!wet,options.Torches,
+                bool sign=!deferred.Isolated && ModelLights.Finish(map,id,new(x+.5f,y+.5f+z,z),!wet,options.Torches,
                     null,ref tint,ref glow);
                 var receiverFace=calibration.Normal(map.SurfaceNormal[i]);
                 bool cliff=map.CliffFace(i);

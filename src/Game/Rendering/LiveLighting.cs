@@ -11,8 +11,6 @@ namespace StardewPBR;
 // uploaded. The actual game renders movement, water, tools and effects.
 internal sealed class LiveLighting
 {
-    internal bool InspectMotion;
-    GpuFrame? inspected;
     readonly IModHelper helper;
     readonly IMonitor log;
     readonly NativeFish fish=new();
@@ -74,7 +72,7 @@ internal sealed class LiveLighting
     SceneExposure exposure;
     GraphicsFade comparison;
     DisplayMode drawMode=DisplayMode.Lit;
-    internal float SkyWeight=>GeometryEnabled && drawMode==DisplayMode.Lit && farm==Game1.currentLocation &&
+    internal float SkyWeight=>drawMode==DisplayMode.Lit && farm==Game1.currentLocation &&
         Renderer!=null && Available() && !Game1.game1.takingMapScreenshot?comparison.Strength:0;
     // The next preview can be several ticks ahead of a busy GPU. Report
     // the sky of the frame on screen. Null keeps Stardew's own clock.
@@ -82,7 +80,7 @@ internal sealed class LiveLighting
     {
         get
         {
-            if(!GeometryEnabled || farm!=Game1.currentLocation || farm==null ||
+            if(farm!=Game1.currentLocation || farm==null ||
                 shown==null || !Available())return null;
             return orbit?.ShowingPreview==true?orbit.HudMinutes:
                 shown.Value.Mode==DisplayMode.Lit?ready?.Sky?.PreviewMinutes:null;
@@ -92,9 +90,7 @@ internal sealed class LiveLighting
     internal (int X,int Y) Aim {get;private set;}
     internal float Strength {get;private set;}
     GameLocation? failed;
-    internal bool Enabled=>RenderSettings.Current.Enabled;
-    internal bool GeometryEnabled=>Enabled && RenderSettings.Current.Geometry3D;
-    public bool Inspecting=>GeometryEnabled && (drawMode!=DisplayMode.Lit || Orbiting);
+    public bool Inspecting=>(drawMode!=DisplayMode.Lit || Orbiting);
     bool repaired,mailIndicator;
     int fieldOfficeRestoration;
     (int Count,int Signature) museumDisplay;
@@ -147,7 +143,7 @@ internal sealed class LiveLighting
     internal void ResetCamera()=>orbit?.receiveKeyPress(Microsoft.Xna.Framework.Input.Keys.Home);
     internal bool SelectView(Inspection view)
     {
-        if(!GeometryEnabled || EditingNote)return false;
+        if(EditingNote)return false;
         if(GpuComposite.Device is { } gpu && gpu.Inspect!=view.Light())
         {
             gpu.Inspect=view.Light();
@@ -182,7 +178,7 @@ internal sealed class LiveLighting
     View? shown;
     Capture.ActorPass actors=new();
     Cutout[]? displayedActors;
-    internal bool CanStartOrbit=>GeometryEnabled && !Directed && Available() && farm==Game1.currentLocation &&
+    internal bool CanStartOrbit=>!Directed && Available() && farm==Game1.currentLocation &&
         shown.HasValue && Renderer!=null && !Game1.fadeToBlack && !Game1.player.UsingTool;
 
     internal bool OpenSceneOrbit(Point? focus,Orbit? opening=null,float zoom=1.5f)
@@ -203,7 +199,7 @@ internal sealed class LiveLighting
     internal Scene? FocusScene(out Cutout[] shapes)
     {
         shapes = cursorActors;
-        return GeometryEnabled && farm == Game1.currentLocation && drawMode == DisplayMode.Lit &&
+        return farm == Game1.currentLocation && drawMode == DisplayMode.Lit &&
             shown is { Mode: DisplayMode.Lit }
             ? Renderer?.Scene : null;
     }
@@ -255,7 +251,7 @@ internal sealed class LiveLighting
             SurfaceCursor.Active=false;
             Strength=0;
             actors.End();
-            if(!GeometryEnabled || Game1.game1.takingMapScreenshot ||
+            if(Game1.game1.takingMapScreenshot ||
                 Game1.activeClickableMenu is OrbitMenu)return;
             if(!Available())
             {
@@ -316,7 +312,6 @@ internal sealed class LiveLighting
             }
             catch(Exception error){RefreshFailed(error);}
             drawMode=comparison.Advance(mode,Game1.currentGameTime.TotalGameTime.TotalSeconds);
-            if(objects!=null)objects.InspectMotion=InspectMotion;
             if(Renderer!=null)actors.Begin(objects,drawMode,orbit?.OriginalPreview==true);
         };
         events.Display.RenderedWorld+=Draw;
@@ -481,7 +476,6 @@ internal sealed class LiveLighting
         Strength=0;
         changes?.Dispose();
         changes=null;
-        inspected=null;
         objects=stagedObjects=null;
         invalidated.Clear();
         ShadowTextures.Reload();
@@ -582,7 +576,7 @@ internal sealed class LiveLighting
 
     void PrepareEntry(bool waitForOld=false)
     {
-        if(!GeometryEnabled || !Game1.IsOnMainThread() || !Available() || Game1.game1.takingMapScreenshot)return;
+        if(!Game1.IsOnMainThread() || !Available() || Game1.game1.takingMapScreenshot)return;
         try
         {
             var location=Game1.currentLocation;
@@ -624,15 +618,6 @@ internal sealed class LiveLighting
 
     void Tick(object? sender,UpdateTickedEventArgs e)
     {
-        if(!GeometryEnabled)
-        {
-            // Retire the observers, outstanding jobs and 3D cursor together.
-            // Re-enabling builds a fresh scene including edits made in 2D.
-            if(farm!=null || failed!=null)Reset();
-            drawMode=mode=DisplayMode.Lit;
-            comparison=default;
-            return;
-        }
         if(Game1.game1.takingMapScreenshot ||
             Game1.activeClickableMenu is OrbitMenu)return;
         if(!Available())
@@ -707,7 +692,7 @@ internal sealed class LiveLighting
     }
     void Draw(object? sender,RenderedWorldEventArgs e)
     {
-        if(!GeometryEnabled || !Available() || farm!=Game1.currentLocation ||
+        if(!Available() || farm!=Game1.currentLocation ||
             Game1.game1.takingMapScreenshot || Game1.activeClickableMenu is OrbitMenu ||
             Renderer is not { } renderer || work==null){actors.End();return;}
         try
@@ -856,13 +841,11 @@ internal sealed class LiveLighting
             {
                 var lens=ready.View.Mode==DisplayMode.Lit && shapes.Length>=128?
                     LensWork?.Invoke(renderer.Scene,shapes,renderer.Coverage):null;
-                inspected=null;
                 displayedSettings=RenderSettings.Current;
                 if(ready.Deferred && ready.View.Mode is DisplayMode.Lit or DisplayMode.Occlusion)
                 {
                     var frame=renderer.Receivers(ready,shapes,lens,fruit);
-                    if(Upload(ready,frame))inspected=frame;
-                    else
+                    if(!Upload(ready,frame))
                     {
                         renderer.PrepareSoftware(ready);
                         renderer.ComposeLive(ready,shapes,null,fruit);
@@ -879,23 +862,11 @@ internal sealed class LiveLighting
             {
                 Strength=exposure.Advance(clock)*comparison.Strength;
                 Composite(e.SpriteBatch,last);
-                if(InspectMotion && objects!=null && inspected is { } packet && packet.World==renderer.Scene &&
-                    last==ready.View && ReferenceEquals(ready.Actors,shapes))
-                {
-                    var aim=new Point((Game1.viewport.X+Aim.X)/4-area.X,(Game1.viewport.Y+Aim.Y)/4-area.Y);
-                    string info=objects.Inspect(batch,last,aim,shapes,renderer.Coverage,packet);
-                    string text="Cyan  live    Orange  unmatched draw    Pink  stale receiver\n"+info;
-                    float scale=Math.Min(1,(Game1.viewport.Width-32)/Game1.smallFont.MeasureString(text).X);
-                    var size=Game1.smallFont.MeasureString(text)*scale;
-                    int x=(int)(Game1.viewport.Width-size.X)/2;
-                    batch.Draw(Game1.staminaRect,new Rectangle(x-6,12,(int)size.X+12,(int)size.Y+8),Color.Black*.8f);
-                    batch.DrawString(Game1.smallFont,text,new Vector2(x,16),Color.White,0,Vector2.Zero,scale,SpriteEffects.None,0);
-                }
             }
         }
         catch(Exception ex){Fail(ex);}
     }
-    bool CursorReady()=>!Directed && GeometryEnabled && mode!=DisplayMode.Original && Available() && farm==Game1.currentLocation &&
+    bool CursorReady()=>!Directed && mode!=DisplayMode.Original && Available() && farm==Game1.currentLocation &&
         !Game1.game1.takingMapScreenshot && Game1.activeClickableMenu==null && Context.IsPlayerFree &&
         !Game1.fadeToBlack && shown.HasValue && Renderer!=null && !Orbiting;
 

@@ -79,6 +79,10 @@ internal static class IndoorChecks
         var room=new Scene(new Frame(w,h,new byte[w*h*3],owners,sprites,Array.Empty<Vector2>())
             {Indoors=true,World=world});
         check(room.FrontOpen && room.RearOpen,"the transmission mask opens the structural wall, trim and furniture together");
+        var chart=FrontWallChart.Read(room);
+        check(chart.Rows==12 && chart.Width==40 && chart.Samples.Sum(s=>s.W)*16==16*48-12*21 &&
+            chart.Samples.Where(s=>s.W>0).All(s=>s.Y==128) && chart.Samples.Any(s=>s.W is >0 and <1),
+            "the cutaway bounce chart preserves every solid texel, including the narrow window bar");
         foreach(bool south in new[]{false,true})
         {
             var casters=room.World.Landscape.Value.Where(m=>south?m.Owner==4:m.Owner is 1 or 2 or 3).ToArray();
@@ -92,6 +96,14 @@ internal static class IndoorChecks
             check(match,$"bare triangles transmit both panes and block the crossbar without a discard shader, south={south}");
         }
 
+        var center=new Vector2(120,48);
+        var light=new CeilingLamp {Power=125,Tint=CeilingTint.Custom,Red=93,Green=213,Blue=27};
+        var layouts=Enum.GetValues<CeilingShape>().Select(shape=>CeilingPanel.Samples(center,light with {Shape=shape}).ToArray()).ToArray();
+        check(layouts.All(set=>set.Length==4 && set.All(e=>e.Ceiling && e.Point.Z==42) &&
+                  Vector3.Distance(set.Aggregate(Vector3.Zero,(sum,e)=>sum+e.Color),light.Color*1.25f)<1e-5f) &&
+              layouts.Select(set=>set[0].Point).Distinct().Count()==layouts.Length &&
+              !CeilingPanel.Samples(center,light with {Power=0}).Any(),
+              "four distinct ceiling footprints conserve RGB power and power zero removes every source");
         var block=new MeshBuilder();
         block.Quad(new(0,16,0),new(32,16,0),new(32,16,16),new(0,16,16));
         var land=new OutsideGround(8,8,new(0,0,1f/32,1f/32),Enumerable.Repeat(Vector4.One,64).ToArray())
@@ -102,6 +114,12 @@ internal static class IndoorChecks
         check(east.Texels[19].W==0 && east.Texels[43].W==1 && west.Texels[19].W==1 && west.Texels[43].W==0 &&
             land.Illuminate(morning,default,false).Texels[19].W==1,
             "the roof shades the yard on the side opposite the sun and releases it when shadows are disabled");
+        var sky=morning with {WindowSky=new(.2f,.3f,.4f)};
+        check(LightImages.YardPixel(east,19,sky,LightImage.Texture)==new Vector4(1,1,1,0) &&
+            LightImages.YardPixel(east,19,sky,LightImage.Shadow)==default &&
+            LightImages.YardPixel(east,19,sky,LightImage.Yard)==new Vector4(sky.WindowSky,0) &&
+            LightImages.YardPixel(east,43,sky,LightImage.Yard)==new Vector4(sky.WindowSky+sky.WindowGround,1),
+            "the ground inspector distinguishes map pigment, roof visibility, and sky in shade");
     }
 
     static void FurnitureSupport(Action<bool,string> check)

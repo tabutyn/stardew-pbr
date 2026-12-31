@@ -65,7 +65,6 @@ internal sealed partial class LiveObjects
         var key=new LeafArt(t,r,flip,bush);
         if(foliage.TryGetValue(id,out var leaf) && leaf.Key==key && leaf.Pose==draw)
         {
-            if(InspectMotion)drawLabels[leaf.Body]=Label(owner,r);
             leaf.Seen=drawNumber;
             return background;
         }
@@ -81,7 +80,6 @@ internal sealed partial class LiveObjects
         leaf??=new();
         leaf.Key=key;
         leaf.Pose=draw;
-        if(InspectMotion)drawLabels[body]=Label(owner,r);
         leaf.Body=body;
         leaf.Seen=drawNumber;
         foliage[id]=leaf;

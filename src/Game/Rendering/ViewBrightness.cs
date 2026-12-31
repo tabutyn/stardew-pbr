@@ -27,9 +27,9 @@ internal sealed class ViewBrightness : IDisposable
         [EventPriority(EventPriority.Low)]
         void World(object? sender,RenderedWorldEventArgs e)
         {
-            if(!Ready || !live.Enabled || live.Inspecting || !LiveLighting.Available() ||
+            if(!Ready || live.Inspecting || !LiveLighting.Available() ||
                Game1.activeClickableMenu is OrbitMenu || Game1.game1.takingMapScreenshot ||
-               RenderSettings.Current.Geometry3D && live.Strength<=0)return;
+               live.Strength<=0)return;
             var batch=e.SpriteBatch;
             var device=batch.GraphicsDevice;
             if(device.RenderTargetCount!=1)return;

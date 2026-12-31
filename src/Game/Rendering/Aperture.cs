@@ -13,7 +13,6 @@ internal sealed class Aperture
     ApertureRenderer? renderer;
     FocusDistance distance;
     GameLocation? focusLocation;
-    bool plane;
     internal bool Enabled=>RenderSettings.Current.ApertureCamera;
 
     internal Aperture(IModHelper helper, IMonitor log, LiveLighting lighting)
@@ -37,15 +36,14 @@ internal sealed class Aperture
             mouse.X,mouse.Y);
         var calibration=scene.Frame.Reconstruction;
         float origin=CameraFocus.SourceDepth(area.Y,0,calibration);
-        return view with {Distance=Approach(view.Depth(calibration),origin,false)};
+        return view with {Distance=Approach(view.Depth(calibration),origin)};
     }
 
-    float Approach(float target,float origin,bool flat)
+    float Approach(float target,float origin)
     {
-        if(!ReferenceEquals(Game1.currentLocation,focusLocation) || plane!=flat)
+        if(!ReferenceEquals(Game1.currentLocation,focusLocation))
         {
             focusLocation=Game1.currentLocation;
-            plane=flat;
             distance=default;
         }
         // Keep the easing in map coordinates through recaptures and scrolling.
@@ -88,7 +86,7 @@ internal sealed class Aperture
     [EventPriority(EventPriority.Low)]
     void Draw(object? sender, RenderedWorldEventArgs e)
     {
-        if (!lighting.Enabled || !Enabled)
+        if (!Enabled)
         {
             if (renderer != null) Reset();
             return;
@@ -98,10 +96,8 @@ internal sealed class Aperture
         try
         {
             if(failed!=null)throw new InvalidOperationException("Aperture preparation failed.",failed);
-            bool flat=!RenderSettings.Current.Geometry3D;
-            var actors=Array.Empty<Cutout>();
-            var scene=flat?null:lighting.FocusScene(out actors);
-            if (!flat && (scene==null || lighting.Strength<=0)) return;
+            var scene=lighting.FocusScene(out var actors);
+            if (scene==null || lighting.Strength<=0) return;
             var batch = e.SpriteBatch;
             var device = batch.GraphicsDevice;
             if (device.RenderTargetCount != 1) return;
@@ -118,15 +114,7 @@ internal sealed class Aperture
             batch.End();
             try
             {
-                if(flat)
-                {
-                    var aim=lighting.ReadAim();
-                    float origin=CameraFocus.SourceDepth(Game1.viewport.Y*.25f,0,Reconstruction.Game);
-                    float target=CameraFocus.SourceDepth((Math.Clamp(aim.Y,0,world.Height-1)+.5f)*.25f,0,Reconstruction.Game);
-                    renderer.ApplyPlane(world,Approach(target,origin,true));
-                }
-                else if(scene!=null)
-                    renderer.Apply(world,scene,actors,Focus(scene,actors),strength:lighting.Strength,coverage:lighting.Coverage);
+                renderer.Apply(world,scene,actors,Focus(scene,actors),strength:lighting.Strength,coverage:lighting.Coverage);
             }
             finally { batch.Begin(SpriteSortMode.Deferred, BlendState.AlphaBlend, SamplerState.PointClamp); }
         }

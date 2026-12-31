@@ -107,7 +107,7 @@ internal sealed class MenuLighting : IDisposable
             if(e.NewMenu==null)DisposeTargets();
         };
         helper.Events.Input.ButtonPressed+=(_,e)=>{
-            if(!world.GeometryEnabled || disabled || !Active || e.Button is not (SButton.Q or SButton.C) ||
+            if(disabled || !Active || e.Button is not (SButton.Q or SButton.C) ||
                 Game1.keyboardDispatcher?.Subscriber?.Selected==true)return;
             helper.Input.Suppress(e.Button);
             requested=e.Button==SButton.Q?ReviewLayers.ToggleGraphics(requested):
@@ -123,9 +123,9 @@ internal sealed class MenuLighting : IDisposable
         // At native zoom the game can bypass its sampleable screen target.
         // Use the same native buffer path it uses for zoomed views so the
         // title menu and first world frame can both feed the lens.
-        if(!__result && instance is { } pass && pass.world.Enabled &&
+        if(!__result && instance is { } pass &&
             !__instance.takingMapScreenshot && __instance.screen is {IsDisposed:false} &&
-            (Active && pass.world.GeometryEnabled && !pass.disabled || pass.aperture.Enabled && LiveLighting.Available()))
+            (Active && !pass.disabled || pass.aperture.Enabled && LiveLighting.Available()))
             __result=true;
     }
 
@@ -138,7 +138,7 @@ internal sealed class MenuLighting : IDisposable
     {
         recording=null;
         capturedMenu=null;
-        if(disabled || !world.GeometryEnabled || !Active)return;
+        if(disabled || !Active)return;
         mode=comparison.Advance(requested,Game1.currentGameTime.TotalGameTime.TotalSeconds);
         if(mode==DisplayMode.Original)return;
         capturedMenu=Game1.activeClickableMenu;

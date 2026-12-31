@@ -285,7 +285,7 @@ internal sealed unsafe partial class ShadowDevice
     internal long CascadeBytes=>16L*(intervalsA.W*intervalsA.H+intervalsB.W*intervalsB.H+resolved.W*resolved.H)
         +4L*frontChart.Depth.W*frontChart.Depth.H+4L*overhead.Depth.W*overhead.Depth.H
         +16L*ceilingMap.W*ceilingMap.H+8L*roomRoutes.W*roomRoutes.H+8L*roomReflect.W*roomReflect.H+16L*openings.W*openings.H
-        +16L*outsideMap.W*outsideMap.H+16L*daylightSamples.W*daylightSamples.H;
+        +32L*wallLight.W*wallLight.H+16L*outsideMap.W*outsideMap.H+16L*daylightSamples.W*daylightSamples.H;
     const float HalfDepth=2048f;
     bool frontValid;
     void InitializeIntervals(string output)
@@ -299,6 +299,8 @@ internal sealed unsafe partial class ShadowDevice
         number(Location(intervalProgram,"reflection"),14);
         number(Location(intervalProgram,"parentDirection"),15);
         number(Location(intervalProgram,"roomDepth"),6);
+        number(Location(intervalProgram,"frontReturn"),13);
+        wallGrid=Location(intervalProgram,"frontGrid");
         number(Location(intervalProgram,"ceilingMap"),2);
         number(Location(intervalProgram,"roomRoutes"),4);
         number(Location(intervalProgram,"exteriorTex"),0);
@@ -388,6 +390,8 @@ internal sealed unsafe partial class ShadowDevice
 
     void PrepareCeiling(GpuFrame data,int x,int y)
     {
+        Unit(13);bindTexture(Texture,wallRows>0?wallLight.Id:field.Id);
+        triple(wallGrid,wallLight.W,wallRows,FrontWallChart.Height);
         four(ceilingGrid,RoomTransport.Pitch,RoomTransport.Height,ceilingMap.W,ceilingMap.H);
         // The moving lamp depth texture is only needed for the final
         // composite. Reuse its sampler for indoor static paths.
@@ -515,7 +519,7 @@ internal sealed unsafe partial class ShadowDevice
             triple(chamberTable,listMap.W,listMap.H,FixtureTiles.Side);
             triple(chamberGrid,columns,rows,side);
         }
-        if(roomReturn)PrepareCeiling(data,x,y);
+        if(roomReturn){PrepareCeiling(data,x,y);InspectCeiling(x,y);}
         Image input=intervalsA,output=intervalsB;
         Image inDir=directionsA,outDir=directionsB;
         for(int l=RadianceCascades.Levels-1;l>=0;l--)
@@ -526,6 +530,7 @@ internal sealed unsafe partial class ShadowDevice
             Unit(10);bindTexture(Texture,input.Id);
             Unit(15);bindTexture(Texture,inDir.Id);
             DrawProbe(0,0,side*rays,side,-1,output,outDir);
+            InspectInterval(output,l,x,y);
             (input,output)=(output,input);
             (inDir,outDir)=(outDir,inDir);
             RadiancePasses++;
@@ -542,11 +547,12 @@ internal sealed unsafe partial class ShadowDevice
             Unit(2);bindTexture(Texture,sunPose.Samples.Id);
             Unit(4);bindTexture(Texture,lampPose.Samples.Id);
             Unit(3);bindTexture(Texture,lampLand.Depth.Id);
-            Unit(8);bindTexture(Texture,HasCursorField(data) && chartVersion>=0?cursorChart.Id:studySource.HasValue?areaField.Id:field.Id);
+            Unit(8);bindTexture(Texture,HasCursorField(data) && chartVersion>=0?cursorChart.Id:field.Id);
         }
         Unit(10);bindTexture(Texture,albedo.Id);
         Unit(14);bindTexture(Texture,resolvedDirection.Id);
         Unit(15);bindTexture(Texture,finishes.Id);
         use(probeProgram);
+        if(roomReturn)BindWindows(data,probePanes);
     }
 }

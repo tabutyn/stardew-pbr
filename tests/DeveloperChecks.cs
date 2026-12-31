@@ -65,14 +65,14 @@ internal static class DeveloperChecks
         {
             var initial=new DeveloperSettings();
             var before=RenderSettings.Current;
-            var trial=before.AdjustOcclusion(425).AdjustIndirect(650).WithTime(1260) with {Fixtures=false,LevelingPercent=65,LevelLimit=11};
+            var trial=before.AdjustOcclusion(425).WithTime(1260) with {Ceiling=new(){Shape=CeilingShape.Ring,Power=150},IsolateCeiling=true,Fixtures=false,LevelingPercent=65,LevelLimit=11};
             var favorite=initial.Save(path,toggle:Inspection.Shadows);
             var fromDisk=DeveloperSettings.Read(path,initial);
             check(fromDisk.Defaults.Rendering==before && fromDisk.Next(Inspection.Occlusion,true)==Inspection.Shadows &&
                 fromDisk.Next(Inspection.Roughness,false)==Inspection.RGB,
                 "starring a GPU channel preserves defaults and skips unsupported favorites on software");
             var updated=initial.Save(path,GraphicsDefaults.Capture(trial,null,initial.Defaults));
-            check(updated.Defaults.Effective is {Occlusion:425,IndirectPercent:650,Fixtures:false,LevelingPercent:65,LevelLimit:11,PreviewMinutes:null} &&
+            check(updated.Defaults.Effective is {Occlusion:425,Ceiling:{Shape:CeilingShape.Ring,Power:150},IsolateCeiling:false,Fixtures:false,LevelingPercent:65,LevelLimit:11,PreviewMinutes:null} &&
                 updated.Favorites.Contains(Inspection.Shadows),"saving defaults excludes the clock and retains other favorite edits");
             var reset=favorite.Save(path,toggle:Inspection.Shadows);
             reset.Defaults.Apply(null);
@@ -87,8 +87,12 @@ internal static class DeveloperChecks
             File.WriteAllText(path,"{\"Defaults\":{\"Probes\":\"Volume\",\"Air\":\"Shafts\",\"IndirectPercent\":250}}");
             var migrated=DeveloperSettings.Read(path,initial);
             migrated.Save(path,toggle:Inspection.Bounce);
-            check(migrated.Defaults is {Air:AirMode.Shafts,IndirectPercent:250} && !File.ReadAllText(path).Contains("\"Probes\""),
-                "old probe preferences retire without resetting scattering or bounce gain");
+            check(migrated.Defaults is {Air:AirMode.Shafts} && !File.ReadAllText(path).Contains("\"Probes\""),
+                "old probe preferences retire without resetting scattering ");
+            File.WriteAllText(path,"{\"Defaults\":{\"Rendering\":{\"Geometry3D\":false,\"SoftShadows\":false,\"OrbBrightnessPercent\":55}},\"Favorites\":[\"RGB\",\"AreaError\",\"Roughness\"]}");
+            var older=DeveloperSettings.Read(path,initial);
+            check(older.Favorites.SequenceEqual(new[]{Inspection.RGB,Inspection.Roughness}) &&
+                older.Defaults.Rendering.OrbBrightnessPercent==55,"retired study views do not reset other graphics preferences");
             File.WriteAllText(path,"{\"Version\":2}");
             bool rejected=false;
             try{initial.Save(path,toggle:Inspection.Mesh);}catch(InvalidDataException){rejected=true;}

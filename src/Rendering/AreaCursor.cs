@@ -37,7 +37,7 @@ internal sealed unsafe partial class ShadowDevice
         int previous=fires.Count;
         int count=0;
         fireLayout=false;
-        if(data.Shadows && data.Settings.On(RenderFeature.SoftShadows))
+        if(data.Shadows)
         {
             for(int i=0;i<data.Fixtures.Count && count<MaxFires && (count+2)*data.Rows<=4096;i++)
             {
@@ -77,8 +77,8 @@ internal sealed unsafe partial class ShadowDevice
     internal int CursorFaces {get;private set;}
     internal int CursorSolves {get;private set;}
     internal int CursorSends {get;private set;}
-    static int CursorSize(GpuFrame data)=>data.Settings.CursorCascades?256:FaceSize;
-    bool HasCursorField(GpuFrame data)=>data.CursorLight && data.Shadows && data.Settings.CursorCascades &&
+    const int CursorSize=256;
+    bool HasCursorField(GpuFrame data)=>data.CursorLight && data.Shadows &&
         (lampLand.Positions.Length!=0 || lampPose.Positions.Length!=0);
 
     // One bounded patch of the world chart, independent of film visibility.
@@ -155,8 +155,8 @@ internal sealed unsafe partial class ShadowDevice
         var key=flame?fireKeys[fire]:(Point:data.Source,Static:0,Moving:0,Weight:1f);
         var source=key.Point;
         number(K("fixedDepth"),flame?5:3);number(K("posedDepth"),flame?8:4);
-        four(K("land"),flame?columns:1,flame?rows:1,flame?side:CursorSize(data),key.Static);
-        four(K("pose"),flame?movingColumns:1,flame?movingRows:1,flame?movingSide:CursorSize(data),key.Moving);
+        four(K("land"),flame?columns:1,flame?rows:1,flame?side:CursorSize,key.Static);
+        four(K("pose"),flame?movingColumns:1,flame?movingRows:1,flame?movingSide:CursorSize,key.Moving);
         triple(K("region"),slice*h,flame?1:0,key.Weight);
         // Premerge pairs before storing them. Pitch doubles at each level,
         // so even the most angular level occupies just two film widths.
@@ -172,7 +172,7 @@ internal sealed unsafe partial class ShadowDevice
         four(K("size"),w,h,chart?1:0,cover?1:0);
         var at=ArtCamera.Project(source)/4;
         four(K("world"),flame?MathF.Floor(at.X)-w/2:chartX,flame?MathF.Floor(at.Y)-h/2:chartY,geometry.W,geometry.H);
-        triple(K("shadow"),flame?side:CursorSize(data),(flame?fixturePose:lampPose).Tinted?1:0,flame?1:data.Settings.OrbScale);
+        triple(K("shadow"),flame?side:CursorSize,(flame?fixturePose:lampPose).Tinted?1:0,flame?1:data.Settings.OrbScale);
         Image input=field;
         for(int i=3;i>=0;i--)
         {

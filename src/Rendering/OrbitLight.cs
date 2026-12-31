@@ -309,11 +309,16 @@ internal sealed class OrbitLight
     readonly List<(Emitter Light,bool Pulse)> emitters=new();
     internal void Emitters(GpuFrame target,float pulse,View? view=null)
     {
+        if(target.Isolated)return;
         target.LiveSources=options.Torches;
         target.Window=view;
-        target.CapturedCount=emitters.Count;
+        target.CapturedCount=0;
+        if(options.Torches)target.CaptureCeiling();
         foreach(var (light,animated) in emitters)
         {
+            // A cached fixture index can outlive a ceiling edit.
+            if(light.Ceiling)continue;
+            target.CapturedCount++;
             if(light.ReplacedLive)target.ReplaceableCount++;
             float gain=animated?pulse:light.Gain(target.Sky);
             target.CaptureFixture(gain==1?light:light with {Color=light.Color*gain});

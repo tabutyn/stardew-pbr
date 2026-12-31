@@ -20,13 +20,11 @@ internal static class MineEmission
 
     // The end of the light table is a small volume atlas. The first row
     // holds extents, outgoing RGB and radiant centroid by elevation, and
-    // cursor quadrature weights. The next two store eight 8x8 RGBA slices.
+    // the next two store eight 8x8 RGBA slices.
     // This keeps the 16 texture-unit DesktopGL path and the list stride.
     const int Row=FixtureTiles.Stride,Size=3*Row,Last=(int)MineSource.Spark;
     internal const int Rows=Last*3;
     internal static readonly Vector4[] Atlas=new Vector4[Rows*Row];
-    static readonly Vector3[] hand=new Vector3[RenderSettings.PointCount];
-    internal static Vector3 HandPoint(int i)=>hand[i];
     internal static int Start(MineSource type)=>((int)type-1)*Size;
 
     // Four radiance-weighted regions share a single authored emitter.
@@ -176,37 +174,6 @@ internal static class MineEmission
             }
             Atlas[first+1+i]=new(energy/total,moment/Max(.001f,energy.X));
         }
-        if(kind==MineSource.Hand)HandSamples(first,extent,values);
-    }
-
-    // Samples at indices 0/4/8/12
-    // form one balanced set for the cascade senders. Direct light
-    // gets all 16. Both integrate the same textured sphere with unit power.
-    static void HandSamples(int first,Vector3 extent,List<(Vector3 Position,Vector3 Flux)> values)
-    {
-        for(int j=0;j<4;j++)
-        {
-            var sum=Vector3.Zero;
-            for(int i=0;i<4;i++)
-            {
-                int k=4*i+j;
-                float a=i*PI*.5f+j*PI*.125f;
-                float h=(i%2==0?1:-1)*(j%2==0?.60f:.28f);
-                var direction=new Vector3(Cos(a),Sin(a),h);
-                var q=Vector3.Normalize(direction);
-                Vector3 flux=default,center=default;
-                foreach(var (p,c) in values)
-                {
-                    float w=Pow(Max(0,Vector3.Dot(q,Vector3.Normalize(p/extent))),8);
-                    flux+=c*w;
-                    center+=p*(w*c.X);
-                }
-                hand[k]=center/flux.X;
-                Atlas[first+68+k]=new(flux,0);
-                sum+=flux;
-            }
-            for(int i=0;i<4;i++)Atlas[first+68+4*i+j]/=new Vector4(sum*.25f,1);
-        }
     }
 
     // Project the baked angular spectrum into both direct and cascade
@@ -246,9 +213,6 @@ float mineCosine(vec3 normal,vec3 dir,float d2,float scale,float kind) {
     float r=min(.8,sqrt(3.*variance/max(.01,d2)));
     if(r<=abs(c))return max(0.,c);
     return mix((r+c)*(r+c)*.25/r,max(0.,c),smoothstep(676.,1600.,d2));
-}
-vec3 handFlux(float i) {
-    return entry(profileStart(5.)+68.+i).rgb;
 }
 // Fetch an emitting voxel rather than painting its brightness on the
 // background at the same screen coordinate. Z is in stored mesh units.

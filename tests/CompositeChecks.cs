@@ -10,55 +10,18 @@ internal static unsafe class CompositeChecks
     {
         ProbeChecks.Controls(check);
         var set=new RenderSettings();
-        check(Enum.GetValues<RenderFeature>().All(f=>set.Available(f) && set.On(f)),
-            "all four rendering switches start on");
+        check(Enum.GetValues<RenderFeature>().All(set.On),"aperture and visible fish start on");
         var graded=set.AdjustOcclusion(313);
-        var disabled=graded.Set(RenderFeature.Geometry,false);
         check(graded.Occlusion==325 && graded.AdjustOcclusion(-1).Occlusion==0 &&
-            graded.AdjustOcclusion(1000).Occlusion==600 && disabled.Occlusion==0 &&
-            disabled.AdjustOcclusion(0).Set(RenderFeature.Geometry,true)==graded,
-            "ambient occlusion weights snap, clamp and survive a temporary return to 2D");
-        var restored=System.Text.Json.JsonSerializer.Deserialize<RenderSettings>(
-            System.Text.Json.JsonSerializer.Serialize(graded));
-        check(restored is {Occlusion:325} &&
-            System.Text.Json.JsonSerializer.Deserialize<RenderSettings>("{}") is {Occlusion:200,Samples:1,CursorCascades:true} &&
-            System.Text.Json.JsonSerializer.Deserialize<RenderSettings>("""{"SoftShadows":false}""") is {Samples:1},
-            "3D settings retain the weight and migrate older saves");
-        var gain=set.AdjustIndirect(603);
-        check(set.IndirectPercent==100 && gain.IndirectPercent==600 &&
-            gain.AdjustIndirect(-1).IndirectPercent==0 && gain.AdjustIndirect(2000).IndirectPercent==1200 &&
-            gain.Set(RenderFeature.Geometry,false).AdjustIndirect(0).IndirectPercent==600,
-            "indirect review gain snaps to quarters between 0x and 12x and locks in 2D");
-        check(System.Text.Json.JsonSerializer.Deserialize<RenderSettings>(
-            System.Text.Json.JsonSerializer.Serialize(gain))==set,
-            "diagnostic gain never leaks into persisted settings");
-        var center=new Vector3(3,5,7);
-        var comparison=set with {CompareRing=true};
-        check(set.CursorCascades && set.Samples==1 && set.Point(center,0)==center &&
-            System.Text.Json.JsonSerializer.Deserialize<RenderSettings>(System.Text.Json.JsonSerializer.Serialize(comparison))==set,
-            "one finite cursor source by default and the comparison ring stays session-local");
-        var points=Enumerable.Range(0,comparison.Samples).Select(i=>comparison.Point(center,i)).ToArray();
-        check(points.Distinct().Count()==16 && points.All(p=>MathF.Abs((p-center).Length()-1)<.00001f && p.Z==center.Z) &&
-            Vector3.Distance(center,points.Aggregate(Vector3.Zero,(a,b)=>a+b)/16)<.00001f,
-            "16 comparison sources sit one source pixel from the cursor");
-        var hard=set.Set(RenderFeature.SoftShadows,false);
-        check(hard.Point(center,0)==center && hard.Samples==1 && hard.Geometry3D,
-            "hard shadows use one full-strength source at the center");
-        foreach(var choice in new[]{set,hard,set with {VisibleFish=false},hard with {VisibleFish=false}})
-        {
-            var flat=choice.Set(RenderFeature.Geometry,false);
-            check(!flat.Available(RenderFeature.SoftShadows) && !flat.On(RenderFeature.SoftShadows) &&
-                flat.Samples==1 && flat.Set(RenderFeature.SoftShadows,!choice.SoftShadows)==flat &&
-                !flat.Available(RenderFeature.Fish) && !flat.On(RenderFeature.Fish) &&
-                flat.Set(RenderFeature.Fish,!choice.VisibleFish)==flat &&
-                flat.ApertureCamera && flat.Set(RenderFeature.Geometry,true)==choice,
-                $"flat mode locks both switches and restores shadows {choice.SoftShadows} and fish {choice.VisibleFish}");
-        }
-        var saved=hard.Set(RenderFeature.Fish,false).Set(RenderFeature.Geometry,false).Set(RenderFeature.Aperture,false);
+            graded.AdjustOcclusion(1000).Occlusion==600,"ambient occlusion snaps and clamps");
+        var migrated=System.Text.Json.JsonSerializer.Deserialize<RenderSettings>(
+            """{"Enabled":false,"Geometry3D":false,"SoftShadows":false}""");
+        check(migrated==set,"old flags cannot disable the renderer, geometry or cascades");
+        var saved=set.Set(RenderFeature.Fish,false).Set(RenderFeature.Aperture,false);
         var json=System.Text.Json.JsonSerializer.Serialize(saved);
         check(System.Text.Json.JsonSerializer.Deserialize<RenderSettings>(json)==saved &&
             !saved.ApertureCamera && !saved.VisibleFish && !json.Contains("Radius") && !json.Contains("Count"),
-            "the four flags persist without saving lens or light tuning");
+            "the scene flags persist without saving lens or light tuning");
         check(System.Text.Json.JsonSerializer.Deserialize<RenderSettings>(
             """{"CameraCount":1,"ApertureRadius":0,"LightRadius":0,"PointCount":1}""")==set,
             "legacy sliders cannot alter the fixed renderer defaults");
@@ -154,36 +117,13 @@ internal static unsafe class CompositeChecks
                 frame.Data[y*w+x]=new(new(x+.5f,y+.5f,0,1),new(Vector3.UnitZ,0),new(Vector3.UnitZ,1),new(Vector3.One,-1),default,default);
             frame.Data[0]=frame.Data[0] with {Glow=new Vector4(0,0,0,Receiver.BedInk(new(40,100,180)))};
             frame.Data[1]=frame.Data[1] with {Position=new(1.5f,70.5f,70,3),Glow=new(0,0,0,60)};
-            frame.Settings=new(){SoftShadows=false};
-            gpu.Composite(frame,dest);
-            var hard=Read(dest.Color);
-            check(hard[90*w+160]!=hard[90*w+135] && (hard[90*w+160]>>24)>200,"a blocker darkens the center receiver");
             frame.Settings=new();
             gpu.Composite(frame,dest);
             var soft=Read(dest.Color);
             var glow=Read(dest.Emit);
             check(gpu.CursorFaces==6 && gpu.CursorSolves>0,"one static six-face cursor capture feeds all four live levels");
-            frame.Settings=new(){CompareRing=true};
-            gpu.Composite(frame,dest);
-            var ring=Read(dest.Color);
-            check(gpu.CursorFaces==96,"comparison mode actually rasterizes the sixteen origins");
-            frame.Settings=new();
-            gpu.Composite(frame,dest);
+            check(soft[90*w+160]!=soft[90*w+135] && (soft[90*w+160]>>24)>200,"a blocker darkens the center receiver");
             int solved=gpu.CursorSolves;
-            int lit=0,leaks=0,worst=0;
-            double mean=0;
-            for(int y=71;y<=133;y++)
-            for(int x=105;x<=214;x++)
-            {
-                int k=y*w+x;
-                int error=Math.Abs((int)(ring[k]&255)-(int)(soft[k]&255));
-                mean+=error;lit++;worst=Math.Max(worst,error);
-                if((ring[k]&255)==(ring[90*w+160]&255) && error>10)leaks++;
-            }
-            check(mean/lit<1.2 && worst<=56 && leaks<26 &&
-                Enumerable.Range(71,63).All(y=>Enumerable.Range(157,6).All(x=>soft[y*w+x]==ring[y*w+x])),
-                $"Cursor panel MAE {mean/lit:F3}, max {worst}, edge differences {leaks}, no bands across the umbra");
-            check(Read(dest.Color).SequenceEqual(soft),"the live solver restores deterministically after ring comparison");
             frame.CursorGain=LanternMotion.PointerGain;
             int fullDepth=gpu.DepthPasses;
             gpu.Composite(frame,dest);
@@ -216,7 +156,7 @@ internal static unsafe class CompositeChecks
                 "packed underwater red, green and blue channels receive the same diffuse light in the GPU compositor");
             check((glow[1]&0xffffff)==0,"a raised actor's support elevation cannot emit red lakebed light");
             check((soft[90*w+160]>>24)>200 && Enumerable.Range(140,17).Any(x=>
-                (soft[90*w+x]>>24)>(hard[90*w+x]>>24)+5 && (soft[90*w+x]>>24)<205),
+                (soft[90*w+x]>>24)>5 && (soft[90*w+x]>>24)<205),
                 "partly occluded cursor cascade produces a penumbra beside the dark core");
             check((glow[50*w+160]&255)>0 && (glow[0]>>24)==255,"second GPU output carries highlights and coverage");
             gpu.Inspect=LightInspection.CursorShadow;
@@ -234,13 +174,8 @@ internal static unsafe class CompositeChecks
             check((Read(dest.Emit)[90*w+160]&255)==255,"moving a caster clears the old cursor umbra immediately");
             frame.Landscape=oldPanel;frame.Moving=Array.Empty<ModelInstance>();
             gpu.Inspect=LightInspection.Combined;
-            frame.Settings=frame.Settings.Set(RenderFeature.SoftShadows,false);
             gpu.Composite(frame,dest);
-            bool restored=Read(dest.Color).SequenceEqual(hard);
-            frame.Settings=frame.Settings.Set(RenderFeature.SoftShadows,true);
-            gpu.Composite(frame,dest);
-            check(restored && Read(dest.Color).SequenceEqual(soft),
-                "changing shadow mode on a stationary frame refreshes the light atlas both ways");
+            check(Read(dest.Color).SequenceEqual(soft),"restoring static geometry restores cursor shadows");
             // The Forest's southern bank is two courses below datum.
             // Translate the complete light, blocker and receiver together.
             var shift=new Vector3(0,-108,-108);
@@ -830,9 +765,8 @@ internal static unsafe class CompositeChecks
             {
                 frame.Landscape=Enumerable.Range(0,150).Select(i=>new ModelInstance(sample,new(i%15*16,i/15*16,0))).ToArray();
                 var finish=(delegate* unmanaged<void>)host.Get("Finish");
-                foreach(var cursorMode in new[]{"Hard","Ring","Cascades"})
                 {
-                    frame.Settings=new(){SoftShadows=cursorMode!="Hard",CompareRing=cursorMode=="Ring"};
+                    frame.Settings=new();
                     foreach(bool motion in new[]{false,true})
                     {
                         var ms=new double[30];
@@ -849,7 +783,7 @@ internal static unsafe class CompositeChecks
                             bytes+=GC.GetAllocatedBytesForCurrentThread()-alloc;
                         }
                         Array.Sort(ms);
-                        Console.WriteLine($"{sample.Indices.Length/3*150} triangles, {cursorMode} ({gpu.CursorFaces} faces), moving {motion}, synchronized median {ms[14]:F2} ms p95 {ms[28]:F2} ms, caller {bytes/30} B, upload {(gpu.TransferBytes-start)/35} B");
+                        Console.WriteLine($"{sample.Indices.Length/3*150} triangles, Cascades ({gpu.CursorFaces} faces), moving {motion}, synchronized median {ms[14]:F2} ms p95 {ms[28]:F2} ms, caller {bytes/30} B, upload {(gpu.TransferBytes-start)/35} B");
                     }
                 }
             }

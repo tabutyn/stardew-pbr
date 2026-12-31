@@ -22,7 +22,8 @@ internal static class RoomTransport
     internal const string Shader=GpuShader.Lookup+GpuShader.Cube+@"
 uniform sampler2D chamberDepth;
 uniform vec3 chamberGrid;
-uniform sampler2D roomDepth, ceilingMap, roomRoutes, exteriorTex;
+uniform sampler2D roomDepth, ceilingMap, roomRoutes, exteriorTex, frontReturn;
+uniform vec3 frontGrid;
 uniform vec4 mapTransform;
 uniform vec3 exteriorWalls;
 uniform sampler2D actorSun,landSun,daylight;
@@ -211,6 +212,41 @@ vec3 bodyReturn(vec2 q) {
     }
     return 32.*roomSun*total;
 }
+// Missing in a camera-facing chart: the inside of the wall between us
+// and the player. Gather its lit texels, weighted by both cosines and area.
+// Use the same oblique depth field as the other room visibility links.
+vec3 fromWall(vec3 dest,vec3 n) {
+    vec3 total=vec3(0.);
+    if(frontGrid.y<1.)return total;
+    float first=floor(dest.x*.25);
+    for(int row=0;row<int(frontGrid.y);row++) {
+        float z=(frontGrid.z-mod(float(row),frontGrid.z)-.5)*4.;
+        for(int k=-6;k<=6;k++) {
+            float col=first+float(k);
+            if(col<0. || col>=frontGrid.x)continue;
+            vec4 wall=SAMPLE(frontReturn,(vec2(col,float(row))+.5)/frontGrid.xy);
+            float dy=wall.w-dest.y;
+            if(dy<=0. || dy>64. || dot(wall.rgb,wall.rgb)<1e-12)continue;
+            vec3 ray=vec3(4.*col+2.-dest.x,dy,z-dest.z);
+            vec3 v=ray*vec3(1.,1.,layoutInfo.z);
+            float dd=dot(v,v)+4.;
+            float weight=dy*dot(n,v)/dd;
+            if(weight<=0.)continue;
+            bool clear=true;
+            float lengthXY=max(abs(ray.x),dy);
+            for(float d=1.;d<lengthXY-1.;d+=1.) {
+                vec3 q=dest+ray*(d/lengthXY);
+                if(roomTop(q.xy,q.z)>q.z+1.){clear=false;break;}
+            }
+            if(clear) {
+                float area=16.*layoutInfo.z;
+                float edge=(1.-smoothstep(16.,24.,abs(ray.x)))*(1.-smoothstep(48.,64.,dy));
+                total+=wall.rgb*(edge*area*weight/(3.14159*dd+area));
+            }
+        }
+    }
+    return total;
+}
 // A small tent filter gives each emitting texel a continuous footprint.
 // The parent sampler is unlit albedo here. Avoid recycling either the
 // ambient fill or a previous solution through the next lighting pass.
@@ -255,6 +291,7 @@ vec4 toCeiling(vec2 pixel) {
     // floor. Distribute it with the floor return over connected paths.
     total+=SAMPLE(exteriorTex,(floor(q/roomGrid.x)+.5)/ceil(layoutInfo.xy/4.)).rgb;
     if(daylightInfo.x>0.)total+=bodyReturn(q);
+    total+=fromWall(vec3(q,roomGrid.y),vec3(0.,0.,-1.));
     if(enclosed==3)total+=lightCeiling(q);
     return vec4(.8*total,links);
 }
@@ -280,7 +317,8 @@ vec3 fromCeiling(vec2 cell,inout vec4 moment) {
     vec3 p=contactAt(cell,hit.w);
     vec2 origin=ceilingOrigin(),base=floor(p.xy/roomGrid.x)-origin/roomGrid.x;
     float routes=SAMPLE(roomRoutes,(cell+.5)/layoutInfo.xy).y;
-    vec3 total=vec3(0.);
+    vec3 total=fromWall(p,hit.xyz);
+    moment+=vec4(0.,1.,0.,1.)*powerOf(total);
     for(int j=-1;j<=1;j++)
     for(int i=-1;i<=1;i++) {
         float visible=mod(routes,2.);

@@ -263,7 +263,7 @@ vec3 pointAir(vec3 fromLight,float radius,float reach,vec4 slots,bool cursor,flo
         vec3 trans=vec3(1.);
         if(occlude!=0) {
             if(cursor) {
-                vec3 uv=cube(p,tap,vec3(count>1?4.:1.,bias.z,params.w),vec3(0.));
+                vec3 uv=cube(p,tap,vec3(1.,bias.z,params.w),vec3(0.));
                 if(uv.z>SAMPLE(areaA,uv.xy).r)continue;
                 trans=movingLight(SAMPLE(areaB,uv.xy),uv.z,filters.y);
             } else {
@@ -277,7 +277,7 @@ vec3 pointAir(vec3 fromLight,float radius,float reach,vec4 slots,bool cursor,flo
                 }
             }
         }
-        if(underground!=0 && (!cursor || count==1))
+        if(underground!=0)
             trans*=emissionProfile(vec3(p.xy,p.z/params.x),cursor?5.:slots.w).rgb;
         float distance2=dot(p,p);
         float fall=max(0.,1.-distance2/r2);
@@ -306,15 +306,8 @@ vec4 lightInAir(vec3 point,vec3 units,float above,vec3 incident,vec4 moment) {
     if(airScope<=1)sky=sunAir(point,axis,reach,extinction,room,depth);
     vec3 local=vec3(0.);
     if(count>0 && (airScope==0 || airScope==2)) {
-        // One center for the live cursor. Only the mine comparison uses four taps.
-        int taps=underground!=0 && count>1?4:1;
-        vec3 cursor=vec3(0.);
-        for(int i=0;i<taps;i++) {
-            int k=4*i;
-            vec3 flux=taps>1?handFlux(float(k)):vec3(1.);
-            cursor+=flux*pointAir((point-lights[k])*units,48.,reach,vec4(0.),true,depth,float(k));
-        }
-        local+=vec3(1.,.74,.43)*(center.w*cursor/float(taps));
+        vec3 cursor=pointAir((point-center.xyz)*units,48.,reach,vec4(0.),true,depth,0.);
+        local+=vec3(1.,.74,.43)*center.w*cursor;
     }
     if(fixedCount>0 && (airScope==0 || airScope==3)) {
         // Each fixture list is conservative at the ray midpoint. Limit

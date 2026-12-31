@@ -23,7 +23,7 @@ internal static class LocalSky
         if(Cave(here))return Sky.Cave(preview);
         if(!here.IsOutdoors)
         {
-            return Outside(Game1.getFarm(),preview).Inside(RenderSettings.Current.Lab.Enabled,false);
+            return Outside(Game1.getFarm(),preview).Inside();
         }
         return Outside(here,preview);
     }

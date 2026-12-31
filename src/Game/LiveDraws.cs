@@ -109,7 +109,6 @@ internal sealed partial class LiveObjects
     readonly HashSet<Cutout> observed=new(),hidden=new();
     internal void BeginDraws()
     {
-        BeginInspection();
         changes.Clear();
         nextDraws.Clear();
         observed.Clear();
@@ -175,12 +174,10 @@ internal sealed partial class LiveObjects
                 body.PlaceIcon(x,y,y+body.AnchorY-body.Y);
             changes[body]=icon;
             nextDraws[body]=(pose,icon);
-            if(InspectMotion)drawLabels[icon]=Label(owner,source);
             return;
         }
         if(body?.Prop is not { } shape)
         {
-            Missing(owner,pose,source);
             return;
         }
         if(!shape.Fits(source.Width,source.Height) || observed.Contains(body))return;
@@ -188,11 +185,9 @@ internal sealed partial class LiveObjects
         // Reject unrelated overlays (held output, stars, machine bubbles).
         if(V2.DistanceSquared(rest,pose.Origin)>Math.Max(24,source.Height)*Math.Max(24,source.Height))return;
         observed.Add(body);
-        if(InspectMotion)drawLabels[body]=Label(owner,source);
         if(pose.Translation && DrawPose.Pixel(pose.Origin.X)==rest.X && DrawPose.Pixel(pose.Origin.Y)==rest.Y)return;
         var next=lastDraws.TryGetValue(body,out var prior) && prior.Pose==pose?prior.Body:shape.Pose(body,pose);
         if(next==body)return;
-        if(InspectMotion)drawLabels[next]=drawLabels[body];
         changes[body]=next;
         nextDraws[body]=(pose,next);
     }

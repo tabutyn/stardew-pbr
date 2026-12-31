@@ -2,21 +2,49 @@ using System.Numerics;
 
 namespace StardewPBR;
 
-// One fixed square panel per room. Four equal-area quadrature points
-// use the normal shadow atlases and bounce paths in both cameras.
+internal enum CeilingShape { Square, Strip, Twin, Ring }
+internal enum CeilingTint { Warm, Neutral, Cool, Custom }
+
+internal sealed record CeilingLamp
+{
+    public CeilingShape Shape {get;init;}
+    public CeilingTint Tint {get;init;}
+    public byte Red {get;init;}=255;
+    public byte Green {get;init;}=214;
+    public byte Blue {get;init;}=164;
+    readonly int size=24,power=100;
+    // The room centroid calculation guarantees a 14 px support square.
+    public int Size {get=>size;init=>size=Math.Clamp(value,4,24);}
+    public int Power {get=>power;init=>power=Math.Clamp(value,0,250);}
+    internal Vector3 Color=>Tint switch {
+        CeilingTint.Neutral=>new(.16f),
+        CeilingTint.Cool=>new(.108f,.133f,.16f),
+        CeilingTint.Custom=>new Vector3(Red,Green,Blue)*(.16f/255),
+        _=>new(.16f,.134f,.103f)};
+}
+
+// The same fixture sockets serve both cameras, triangle shadow maps and
+// cascade senders. Keep integrated power fixed as the footprint changes.
 internal static class CeilingPanel
 {
     internal const float Height=42, Width=24;
-    // Use the sky's continuous dusk transition. All four taps change
-    // together, so darkening a room never moves its shadows.
     internal static float Gain(Sky sky)=>1+1.5f*sky.PaneDarkness;
-    internal static IEnumerable<Emitter> Samples(Vector2 center)
+    internal static IEnumerable<Emitter> Samples(Vector2 center)=>Samples(center,RenderSettings.Current.Ceiling);
+    internal static IEnumerable<Emitter> Samples(Vector2 center,CeilingLamp lamp)
     {
-        float offset=Width/MathF.Sqrt(12);
-        var color=new Vector3(.16f,.134f,.103f)/4;
+        if(lamp.Power==0)yield break;
+        var color=lamp.Color*(lamp.Power/400f);
+        float r=lamp.Size/MathF.Sqrt(12);
         for(int y=-1;y<=1;y+=2)
         for(int x=-1;x<=1;x+=2)
-            yield return new(new(center.X+x*offset,center.Y+y*offset,Height),color,144) {Ceiling=true};
+        {
+            var offset=lamp.Shape switch {
+                CeilingShape.Strip=>new Vector2(x,.22f*y),
+                CeilingShape.Twin=>new Vector2(x,.52f*y),
+                CeilingShape.Ring=>new Vector2((x-y)*.5f,(x+y)*.5f),
+                _=>new Vector2(x,y)};
+            yield return new(new(center+offset*r,Height),color,144){Ceiling=true};
+        }
     }
 
     // Work on the full native map, never the camera crop. Named floor

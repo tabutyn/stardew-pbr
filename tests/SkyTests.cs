@@ -19,7 +19,7 @@ internal static class SkyTests
         var orb=new RenderSettings();
         float dayOrb=orb.OrbPower(noon),nightOrb=orb.OrbPower(midnight);
         check(dayOrb>orb.OrbPower(morning) && orb.OrbPower(morning)>nightOrb && nightOrb>0 &&
-            dayOrb==orb.OrbPower(noon.Inside(false,false)) && nightOrb==orb.OrbPower(midnight.Inside(false,false)) &&
+            dayOrb==orb.OrbPower(noon.Inside(false)) && nightOrb==orb.OrbPower(midnight.Inside(false)) &&
             dayOrb>orb.OrbPower(Day(720,1)) && orb.OrbPower(Sky.Cave(720))==orb.OrbPower(Sky.Cave(1320)),
             "orb intensity follows sunlight, cover and preview time while caves remain steady");
         check((orb with {OrbBrightnessPercent=50}).OrbPower(noon)==dayOrb*.5f &&
@@ -104,46 +104,46 @@ internal static class SkyTests
               samples.Sum(e=>e.Color.X) is >.15f and <.19f,
             "the daytime ceiling source has four separate shadow samples");
         var panel=samples[0];
-        check(samples.All(s=>s.Ceiling) && panel.Gain(noon.Inside(false,false))==1 &&
-              panel.Gain(Day(1170).Inside(false,false))==1.75f &&
-              panel.Gain(midnight.Inside(false,false))==2.5f &&
-              (panel with {Ceiling=false}).Gain(midnight.Inside(false,false))==1,
+        check(samples.All(s=>s.Ceiling) && panel.Gain(noon.Inside(false))==1 &&
+              panel.Gain(Day(1170).Inside(false))==1.75f &&
+              panel.Gain(midnight.Inside(false))==2.5f &&
+              (panel with {Ceiling=false}).Gain(midnight.Inside(false))==1,
             "only the square panel ramps up through dusk, keeping room ambient at zero");
         var lateSun=Day(960);
-        var dimStudy=Day(1320).Inside(true,false);
+        var dimStudy=Day(1320).Inside(false);
         check(dimStudy.Ambient==default &&
-              Day(1320).Inside(false,false).Ambient==Sky.Interior.Ambient &&
-              noon.Inside(true,false).Ambient==Sky.Interior.Ambient &&
-              Sky.Interior.Ambient==default && noon.Inside(false,false).DiffuseSky==default,
+              Day(1320).Inside(false).Ambient==Sky.Interior.Ambient &&
+              noon.Inside(false).Ambient==Sky.Interior.Ambient &&
+              Sky.Interior.Ambient==default && noon.Inside(false).DiffuseSky==default,
             "native and study rooms have zero constant illumination and no sky through the roof");
-        var interior=noon.Inside(false,false);
+        var interior=noon.Inside(false);
         check(interior.WindowGround.X>.2f && interior.WindowGround==noon.Beam*noon.Direction.Z &&
-              morning.Inside(false,false).WindowGround==morning.Beam*morning.Direction.Z && interior.WindowSky==noon.DiffuseSky &&
-              noon.Inside(false,true) is { WindowSky:var a,WindowGround:var b } && a==default && b==default &&
+              morning.Inside(false).WindowGround==morning.Beam*morning.Direction.Z && interior.WindowSky==noon.DiffuseSky &&
+              noon.Inside(true) is { WindowSky:var a,WindowGround:var b } && a==default && b==default &&
               dimStudy.WindowGround==default && dimStudy.WindowSky==default,
             "sunlit ground returns daylight from below through open windows until dusk");
         check(new[]{dawn,morning,noon,late}.All(s=>s.Ambient.Z<.04f &&
               s.Beam.X*s.Direction.Z>.57f && s.DiffuseSky.Z>.24f) &&
               Day(720,1).DiffuseSky.X>noon.DiffuseSky.X && midnight.DiffuseSky==default,
             "clear daylight mostly arrives in the directional beam and overcast light uses sky visibility");
-        check(lateSun.Inside(false,false).WindowBeam.X<=lateSun.Beam.X &&
-            dawn.Inside(false,false).FrontBeam.X<=dawn.Beam.X &&
-            noon.Inside(false,false).PaneDarkness==0 && noon.Inside(false,true).PaneDarkness==1 &&
-            Day(1320).Inside(false,false).PaneDarkness>.99f,
+        check(lateSun.Inside(false).WindowBeam.X<=lateSun.Beam.X &&
+            dawn.Inside(false).FrontBeam.X<=dawn.Beam.X &&
+            noon.Inside(false).PaneDarkness==0 && noon.Inside(true).PaneDarkness==1 &&
+            Day(1320).Inside(false).PaneDarkness>.99f,
             "both walls transmit at most outdoor sunlight and only exposed glass follows the outdoor clock");
-        check(lateSun.Inside(false,false).WindowBeam.X>0 && lateSun.Inside(false,false).Beam==default &&
-            lateSun.Inside(true,true).WindowBeam==default && noon.Inside(true,false).WindowBeam==default &&
-            Day(1320).Inside(false,false).WindowBeam==default,
+        check(lateSun.Inside(false).WindowBeam.X>0 && lateSun.Inside(false).Beam==default &&
+            lateSun.Inside(true).WindowBeam==default && noon.Inside(false).WindowBeam==default &&
+            Day(1320).Inside(false).WindowBeam==default,
             "only rear-facing daylight enters the pane channel and the closed aperture blocks it");
-        check(dawn.Inside(false,false).FrontBeam.X>0 && dawn.Inside(false,false).WindowBeam==default &&
-            dawn.Inside(false,true).FrontBeam==default && lateSun.Inside(false,false).FrontBeam==default &&
-            Day(1320).Inside(false,false).FrontBeam==default &&
-            Day(360,1).Inside(false,false).FrontBeam.X<dawn.Inside(false,false).FrontBeam.X,
+        check(dawn.Inside(false).FrontBeam.X>0 && dawn.Inside(false).WindowBeam==default &&
+            dawn.Inside(true).FrontBeam==default && lateSun.Inside(false).FrontBeam==default &&
+            Day(1320).Inside(false).FrontBeam==default &&
+            Day(360,1).Inside(false).FrontBeam.X<dawn.Inside(false).FrontBeam.X,
             "farmhouse dawn faces the cutaway, honors cloud and shutters, and closes at night");
         var time=new RenderSettings().WithTime(725);
         check(time.TimeAt(0)==730 && time.WithTime(1).TimeAt(0)==360 &&
             time.WithTime(3000).TimeAt(0)==1560 && time.WithTime(null).TimeAt(0)==null &&
-            (time with {Geometry3D=false}).TimeAt(0)==null && RenderSettings.Clock(720)=="12:00 PM" &&
+            RenderSettings.Clock(720)=="12:00 PM" &&
             RenderSettings.Clock(1440)=="12:00 AM" && RenderSettings.Clock(1560)=="2:00 AM",
             "preview snaps to ten minutes, supports after midnight, and returns to the live clock");
         check(RenderSettings.HudTime(360)==600 && RenderSettings.HudTime(725)==1205 &&
@@ -158,12 +158,12 @@ internal static class SkyTests
             "Auto sweeps 6 AM to 2 AM and back at the same speed without a midnight jump");
         var stopped=auto.ToggleSweep(103.05);
         check(!stopped.Sweeping && stopped.TimeAt(400)==665 && auto.WithTime(720).TimeAt(103)==720 &&
-            auto.WithTime(null).TimeAt(103)==null && (auto with {Geometry3D=false}).TimeAt(103)==null,
-            "Stop holds the displayed time, a drag pins the sun, Live clears it and flat mode masks it");
+            auto.WithTime(null).TimeAt(103)==null,
+            "Stop holds the displayed time, a drag pins the sun, Live clears it");
         check(Sky.Outdoor(540,1140,1200,0,0,null)==Sky.Review &&
             Sky.Outdoor(540,1140,1200,0,0,720)==(noon with {PreviewMinutes=720}),
             "review lighting supports an explicit preview over a clear morning");
-        var resumed=(auto with {Geometry3D=false}).WithTime(null) with {Geometry3D=true};
+        var resumed=auto.WithTime(null);
         check(resumed.TimeAt(130)==null && step.WithTime(null).TimeAt(1.5)==null &&
             time.WithTime(null).TimeAt(1)==null && Enumerable.Range(0,120).All(t=>{
                 float m=360+t*10;

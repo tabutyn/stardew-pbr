@@ -74,11 +74,9 @@ uniform mat4 sunlightA, sunlightB;
 uniform vec3 stepXA, stepYA, stepXB, stepYB;
 uniform vec3 bias, eye, ambient, beam, sunDir, dims, patchOffset, skyRadiance;
 uniform vec3 filters;
-uniform vec3 areaFilm;
 uniform vec4 center; // cursor position and linear light gain
 uniform vec3 orb; // physical radius, luminous core radius, image stretch or zero
 uniform vec4 rect, params, localGrid, sunSize;
-uniform vec3 lights[16];
 "+Lookup+Gather+WindowLight.Shader+@"
 uniform int count, fixedCount, reflectorCount, preview, crop, occlude, aoPercent, inspectAO, windowRoom;
 vec4 field(vec2 p, float channel) {
@@ -199,18 +197,16 @@ void main() {
         vec3 material=SAMPLE(receivers,(uv+vec2(1.0,0.0))/dims.xy).xyz;
         float gain=1.0, shine=0.0;
         if(dot(norm.xyz,norm.xyz)>0.0) {
-            gain=0.0;
-            for(int i=0;i<count;i++) {
-                vec2 offset=(lights[i].xy-gl_FragCoord.xy*material.z)/center.z;
-                float fall=max(0.0,1.0-dot(offset,offset));
-                vec3 l=normalize(vec3(offset,.96));
-                float nl=max(0.0,dot(norm.xyz,l));
-                float spec=specular(norm.xyz,l,norm.w,material.x,nl);
-                float reflection=material.y>.5?min(.82,spec*.24):
-                    norm.w>.9?min(.47,spec*.14):min(.20,spec*.068);
-                gain+=min(1.0,.86+fall*nl*.16)/float(count);
-                if(material.x!=1.0)shine+=fall*(nl*.027+reflection)/float(count);
-            }
+
+            vec2 offset=(center.xyz.xy-gl_FragCoord.xy*material.z)/center.z;
+            float fall=max(0.0,1.0-dot(offset,offset));
+            vec3 l=normalize(vec3(offset,.96));
+            float nl=max(0.0,dot(norm.xyz,l));
+            float spec=specular(norm.xyz,l,norm.w,material.x,nl);
+            float reflection=material.y>.5?min(.82,spec*.24):
+                norm.w>.9?min(.47,spec*.14):min(.20,spec*.068);
+            gain=min(1.0,.86+fall*nl*.16);
+            if(material.x!=1.0)shine+=fall*(nl*.027+reflection);
         }
         MULT=vec4(vec3(mix(1.0,gain,dims.z)),1.0);
         ADD=vec4(vec3(1.0,.78,.52)*shine*dims.z,1.0);
@@ -246,18 +242,6 @@ void main() {
         return;
     }
     vec3 factor=ambient*visibility,shine=glow.xyz;
-    if(areaFilm.z>0.) {
-        vec4 result=SAMPLE(areaA,(p+.5)/areaFilm.xy);
-        if(inspectLight>=7 && inspectLight<=15) {
-            MULT=preview!=0?vec4(result.rgb,1.):vec4(0.,0.,0.,1.);
-            ADD=vec4(result.rgb,1.);
-            return;
-        }
-        factor+=result.rgb;
-        // Glow has a separate exposure from incident irradiance. Suppress
-        // the normal window glow when comparing the isolated source.
-        shine=mod(floor(result.a/vec3(1.,256.,65536.)),256.)*(660./255.);
-    }
     if(day>0.) {
         float tilt=clamp(.5+.5*n.z,0.,1.);
         vec3 fill=mix(vec3(1.13,.82,.67),vec3(.805,.928,1.12),tilt);
@@ -283,7 +267,7 @@ void main() {
         shine+=light*field(p,5.0).xyz;
     }
     // Reuse the receiver and both real shadow atlases in the same draw.
-    if(inspectLight>=4 && inspectLight<=15) {
+    if(inspectLight>=4 && inspectLight<=6) {
         vec3 result=vec3(sunlightMask);
         if(inspectLight==5)result=vec3(clamp(.16+point.z*params.x/128.,0.,1.));
         if(inspectLight==6) {
@@ -298,11 +282,10 @@ void main() {
     vec3 delta=(center.xyz-point)*units;
     vec3 diffuse=vec3(0.0),extra=vec3(0.0);
     if(count>0 && dot(delta,delta)<params.z*params.z && (actor || face.z<.999 || point.z<center.z)) {
-        for(int i=0;i<count;i++) {
-            vec3 ray=(lights[i]-point)*units;
-            float d2=dot(ray,ray);
-            float fall=1.0-d2/17689.0;
-            if(fall<=0.0 || d2<.0001)continue;
+        vec3 ray=delta;
+        float d2=dot(ray,ray);
+        float fall=1.0-d2/17689.0;
+        if(fall>0.0 && d2>=.0001) {
             float d=sqrt(d2);
             vec3 l=ray/d;
             float nl=max(0.0,dot(n,l));
@@ -310,11 +293,10 @@ void main() {
             vec3 passLight=vec3(1.);
             if(cursorField!=0)passLight=coverAt(p).rgb;
             else if(occlude!=0) {
-                vec3 uv=cube(-ray+face.xyz*(.12+d/params.w),float(i),vec3(count>1?4.:1.,bias.z,params.w),face.xyz);
-                if(uv.z>SAMPLE(areaA,uv.xy).r)continue;
-                passLight=movingLight(SAMPLE(areaB,uv.xy),uv.z,filters.y);
+                vec3 uv=cube(-ray+face.xyz*(.12+d/params.w),0.,vec3(1.,bias.z,params.w),face.xyz);
+                passLight=uv.z>SAMPLE(areaA,uv.xy).r?vec3(0.):movingLight(SAMPLE(areaB,uv.xy),uv.z,filters.y);
             }
-            if(inspectLight==16)cursorPass+=passLight/float(count);
+            if(inspectLight==7)cursorPass+=passLight;
             float energy=1.82*fall*sqrt(fall)/(1.0+d2/3800.0);
             float dull=actor?.14+.92*nl:(cliff?0.0:.10)+nl*(.94-.45*normal.w);
             float shineAmount=actor && normal.w==0.0?0.0:128.0*specular(n,l,normal.w,face.w,nl)*energy;
@@ -323,13 +305,13 @@ void main() {
                 float halo=max(0.0,1.0-dot(screen,screen)/92.0)*max(0.0,1.0-abs(d-18.0)/12.0);
                 shineAmount+=18.0*halo*halo;
             }
-            vec3 tint=passLight*vec3(1.0,.74,.43)*(center.w/float(count));
-            if(underground!=0)tint*=count>1?handFlux(float(i)):emissionProfile(point-lights[i],5.).rgb;
+            vec3 tint=passLight*vec3(1.0,.74,.43)*(center.w);
+            if(underground!=0)tint*=emissionProfile(point-center.xyz,5.).rgb;
             diffuse+=tint*dull*energy;
             extra+=tint*shineAmount;
         }
     }
-    if(inspectLight==16){
+    if(inspectLight==7){
         MULT=preview!=0?vec4(cursorPass,1.):vec4(0.,0.,0.,1.);
         ADD=vec4(cursorPass,1.);
         return;
@@ -469,8 +451,7 @@ void main() {
             if(!actor)extra+=color.rgb*128.0*specular(n,l,normal.w,face.w,nl)*energy;
         }
     }
-    // Display-only gain. Do not change the sending cells, source maps,
-    // direct term, or cascade history, including when the slider is zero.
+    // The test gain affects the receiver only. The playing view uses 100%.
     // Enclosed stone returns more of the fixtures' light. Only raise
     // measured indirect illumination, preserving dark unlit passages.
     bounce*=float(indirectPercent)*(underground!=0?.013:.01);
@@ -485,7 +466,7 @@ void main() {
         ADD=vec4(outgoing,1.);
         return;
     }
-    if(inspectLight==17){
+    if(inspectLight==8){
         vec3 dir=moment.w>.00001?.5+.5*moment.xyz/moment.w:vec3(0.);
         MULT=preview!=0?vec4(dir,1.):vec4(0.,0.,0.,1.);
         ADD=vec4(dir,1.);

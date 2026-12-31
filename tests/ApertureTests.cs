@@ -112,15 +112,6 @@ internal static class ApertureTests
         check(Front(map,16,40)<0 && Front(map,16,80)>0,"near and far surfaces shift in opposite directions");
         check(map.Count<4*w*h/2,"the flat stretches share geometry across pixels");
         check(!map.Update(scene,empty,view),"stationary projection geometry stays on the GPU");
-        float flatFocus=CameraFocus.SourceDepth(64.5f/4,0,Reconstruction.Game);
-        check(map.UpdatePlane(flatFocus) && map.Count<=16 && !map.UpdatePlane(flatFocus) &&
-            new[]{16,44,114}.All(x=>MathF.Abs(Front(map,x,64))<.0001f) &&
-            MathF.Abs(Front(map,16,80)-CameraFocus.SourceDepth(4,0,Reconstruction.Game))<.0001f &&
-            Front(map,114,16)<0,"native 2D art projects onto one ground plane through the cursor without cliff or lake depth");
-        check(map.UpdatePlane(0) && cameras.All(i=>new[]{0,127}.All(x=>new[]{0,127}.All(y=>
-            float.IsFinite(Hit(map,i,new(x+.5f,y+.5f),Reconstruction.Game).depth)))) &&
-            map.UpdatePlane(flatFocus) && map.Update(scene,empty,view) && Front(map,44,64)==384,
-            "flat camera edges stay filled and returning to geometry restores the real scene depth");
         var pulling=view with {Distance=view.Depth(default)+8};
         check(map.Update(scene,empty,pulling) && Front(map,16,64)==-8 &&
             !map.Update(scene,empty,pulling) && map.Update(scene,empty,view),

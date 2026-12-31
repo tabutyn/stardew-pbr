@@ -34,15 +34,14 @@ internal readonly record struct Sky(Vector3 Direction, Vector3 Ambient, Vector3 
     internal static Sky Cave(int? preview)=>Interior with
         {Underground=true,PreviewMinutes=preview};
     internal bool Shutters {get;init;}=false;
-    internal bool WindowStudy {get;init;}=false;
+    internal bool Room {get;init;}=false;
     // Keep outdoor dusk for the panes without tinting the whole room a second time.
     internal float PaneDarkness {get;init;}=0;
-    internal Sky Inside(bool study,bool closed)
+    internal Sky Inside(bool closed=false)
     {
         // Both floors see the same sun. The opening and the shadow maps
         // determine which contacts receive it.
-        return Interior with {Direction=Direction,OrbDaylight=OrbDaylight,PreviewMinutes=PreviewMinutes,WindowStudy=study,Shutters=closed,
-            // The study and the native room have the same unlit floor.
+        return Interior with {Direction=Direction,OrbDaylight=OrbDaylight,PreviewMinutes=PreviewMinutes,Room=true,Shutters=closed,
             PaneDarkness=closed?1:Night,
             WindowSky=closed?default:DiffuseSky,
             // Incident light only. Each ray picks up the ground's color
