@@ -65,7 +65,19 @@ internal static class ObjectAssetChecks
         foreach(var key in BuildingKey.All())
         {
             var faces=Builder.BuildingAsset(key);
-            check(faces.Length>0 && faces.SequenceEqual(Builder.AuthorBuilding(key)),
+            var authored=Builder.AuthorBuilding(key);
+            // The silo's 64-segment turn uses platform math. Windows and Linux
+            // differ by up to 2^-20 source pixels in the same ordered facets.
+            static bool Near(Vector3 a,Vector3 b)=>MathF.Abs(a.X-b.X)<=1e-6f &&
+                MathF.Abs(a.Y-b.Y)<=1e-6f && MathF.Abs(a.Z-b.Z)<=1e-6f;
+            bool matches=faces.Length>0 && faces.Length==authored.Length;
+            for(int i=0;matches && i<faces.Length;i++)
+            {
+                var a=faces[i];var b=authored[i];
+                matches=a==b || key.Design==Design.Silo && a.CastsShadow==b.CastsShadow &&
+                    Near(a.A,b.A) && Near(a.B,b.B) && Near(a.C,b.C) && Near(a.Normal,b.Normal);
+            }
+            check(matches,
                 $"indexed building asset agrees with authored positions and transmissive surfaces for {key}");
         }
         var mask=new Cutout(80,144,160,144){CompleteArt=true};
