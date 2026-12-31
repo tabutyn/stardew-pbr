@@ -5,7 +5,7 @@ internal sealed partial class Terrain
     readonly HashSet<int> caveCourses=new();
     readonly List<(int X,int Back,int Front,float Floor,float Ceiling,short Shelf)> caveTunnels=new();
 
-    internal bool CaveCourse(int i)=>caveCourses.Contains(i) && !Edited(i);
+    internal bool CaveCourse(int i)=>caveCourses.Contains(i);
     internal bool HasCaveCourses=>caveCourses.Count!=0;
 
     void FitCliffMouths(SpriteProfiles art)
@@ -171,19 +171,9 @@ internal sealed partial class Terrain
             if(x<first || x>=end)continue;
             for(int y=Math.Max(0,back+1);y<=front && y<h;y++)
             {
-                if(CaveEdited(x,y,low,ceiling))continue;
                 floor[y*w+x]=Math.Max(floor[y*w+x],shelf);
                 cliffGaps[y*w+x]=new(low,ceiling);
             }
         }
-    }
-
-    bool CaveEdited(int x,int y,float low,float ceiling)
-    {
-        if(!HasElevationEdits)return false;
-        int top=Math.Max(0,y-(int)MathF.Ceiling(ceiling)),bottom=Math.Min(h-1,y-(int)low);
-        for(int row=top;row<=bottom;row++)
-            if(Edited(row*w+x))return true;
-        return false;
     }
 }

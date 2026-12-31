@@ -23,10 +23,6 @@ internal static class FourCornersCenter
     internal static bool Covers(int x,int y)=>
         x>=Left/16 && x<Right/16 && y>=Foot/16 && y<Outlet/16;
 
-    internal static ElevationEdits Guides(ElevationEdits drawing)=>
-        WalkLevels.MarkStairs(drawing,(176,208,608,688),(1120,1152,608,688),
-            (BoardLeft,BoardRight,Head,Foot));
-
     internal static float Height(float x,float row,bool calibrated)
     {
         float board=calibrated?Board:Shelf;

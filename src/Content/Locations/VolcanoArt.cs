@@ -21,9 +21,5 @@ internal static class VolcanoArt
     // refill pool. Only the latter belongs to the water renderer here.
     internal static bool LavaFloor(string asset,int tile)=>tile==4 && Sheet(asset);
 
-    internal static string TerrainInstance(string save,string name,int level,int seed)=>
-        level is 0 or 5?save+"/"+name:
-            FormattableString.Invariant($"{save}/{name}/{seed}");
-
     internal static bool Matte(int tile,int red,int green,int blue)=>tile==76 || (red|green|blue)==0;
 }

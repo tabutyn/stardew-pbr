@@ -55,40 +55,7 @@ internal sealed class LiveLighting
         return hit.Point+new System.Numerics.Vector3(bounds.X,bounds.Y,0);
     }
 
-    readonly ElevationFiles elevationFiles;
     static bool saveRestored;
-    static string ElevationSave=>Game1.uniqueIDForThisGame.ToString(System.Globalization.CultureInfo.InvariantCulture);
-
-    static TerrainMapKey TerrainMap(GameLocation location,string save)
-    {
-        string name=location.NameOrUniqueName;
-        string? instance=name==location.Name?null:name;
-        if(location is StardewValley.Locations.MineShaft)instance=save+"/"+name;
-        if(location is StardewValley.Locations.VolcanoDungeon volcano)
-            instance=VolcanoArt.TerrainInstance(save,name,volcano.level.Value,volcano.generationSeed.Value);
-        return TerrainMapKey.From(location.mapPath.Value,location.Name,instance);
-    }
-
-    static string TerrainSeason=>Game1.season.ToString().ToLowerInvariant();
-
-    internal ElevationEdits ElevationFor(GameLocation location,string? season=null)
-    {
-        if(location is StardewValley.Farm && Game1.whichFarm==0)return ElevationEdits.Empty;
-        string save=ElevationSave;
-        try
-        {
-            var key=TerrainMap(location,save);
-            // Retain old drawings on disk for comparison. These layouts
-            // now use the captured layers and physical course sockets.
-            if(ElevationFiles.Archived(key))return ElevationEdits.Empty;
-            return elevationFiles.Read(key,save,location.NameOrUniqueName,season??TerrainSeason);
-        }
-        catch(Exception error) when(error is IOException or UnauthorizedAccessException or InvalidDataException or System.Text.Json.JsonException)
-        {
-            log.LogOnce($"Terrain edits could not be read for {location.NameOrUniqueName}. {error.Message}",LogLevel.Warn);
-            return ElevationEdits.Empty;
-        }
-    }
     readonly BlendState multiply=new()
     {
         ColorSourceBlend=Blend.DestinationColor, ColorDestinationBlend=Blend.InverseSourceAlpha,
@@ -267,9 +234,6 @@ internal sealed class LiveLighting
             ?Path.GetDirectoryName(path):null;
         notes=new WorldNotes(Path.Combine(helper.DirectoryPath,noteConfig.NotesFile),sharedNotes);
         notes.Changed+=()=>orbit?.ReloadNotes();
-        elevationFiles=new ElevationFiles(
-            ElevationFiles.StorageDirectory(noteConfig.TerrainEditsDirectory,noteConfig.NotesFile,Constants.DataPath),
-            ElevationFiles.LegacyInstallations(helper.DirectoryPath));
         var events=helper.Events;
         events.GameLoop.UpdateTicked+=Tick;
         events.GameLoop.OneSecondUpdateTicked+=(_,_)=>{if(Context.IsWorldReady)notes.Refresh();};
@@ -624,10 +588,9 @@ internal sealed class LiveLighting
         var sky=LocalSky.Read(location);
         float seconds=(float)Game1.currentGameTime.TotalGameTime.TotalSeconds;
         bool fishing=Fishing();
-        var edits=ElevationFor(location);
         // All game reads are complete. Build geometry and its first light
         // field together while the game finishes the transition.
-        scenes.Stage(Task.Run(()=>LiveScene.Prepare(capture.Finish(edits),
+        scenes.Stage(Task.Run(()=>LiveScene.Prepare(capture.Finish(),
             initial,sky,seconds,fishing,shapes)));
         log.Log($"Prepared capture for {location.Name} at {capture.Area.Width} x {capture.Area.Height}.",LogLevel.Trace);
     }

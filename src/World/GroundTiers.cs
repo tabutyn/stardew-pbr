@@ -197,7 +197,6 @@ internal sealed partial class Terrain
             int j=i+y;
             if((levels[j]|levels[j+1]|levels[j+stride]|levels[j+stride+1])==0)continue;
             var tile=Tile(x,y);
-            if(SideCell(i))continue;
             if(rockCaps.TryGetValue(i,out float cap))
             {
                 // Other paths can also replace a cell with a flat floor.
@@ -208,8 +207,8 @@ internal sealed partial class Terrain
             if(tile.RailBluffBand!=RailBasin.Track && face[i]==0 && !tile.Water && !tile.Deck && !tile.Molten && !tile.OrbitBackdrop && !ExistingShelf(i) &&
                 tile.Material is null or Kind.Paving && tile.SurfaceZ==null && !tile.MineCeiling &&
                 tile.NativeGrade==null && CoastAt(x,y)==null &&
-                (x==0 || SideCell(i-1) || elevation[i-1]==elevation[i]) &&
-                (x==w-1 || SideCell(i+1) || elevation[i+1]==elevation[i]) &&
+                (x==0 || elevation[i-1]==elevation[i]) &&
+                (x==w-1 || elevation[i+1]==elevation[i]) &&
                 (y==0 || elevation[i-w]==elevation[i]) && (y==h-1 || elevation[i+w]==elevation[i]))continue;
             levels[j]=levels[j+1]=levels[j+stride]=levels[j+stride+1]=0;
         }
@@ -219,7 +218,6 @@ internal sealed partial class Terrain
         {
             int i=y*w+x,j=i+y;
             if((levels[j]|levels[j+1]|levels[j+stride]|levels[j+stride+1])==0)continue;
-            if(SideCell(i))continue;
             if(rockCaps.TryGetValue(i,out float cap))
             {
                 if(IsFace(i))continue;

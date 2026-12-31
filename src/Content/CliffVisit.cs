@@ -32,7 +32,7 @@ internal sealed record CliffVisit(string Label,string Source,int X,int Y,int Pha
     internal static readonly CliffVisit[] Stops=Read<CliffVisit[]>("CliffVisits");
     internal static readonly Dictionary<string,CliffVisit> Pages=Stops.DistinctBy(s=>s.MapKey).ToDictionary(s=>s.MapKey);
     // Keep the route independent of model approvals and the cliff index.
-    // Reuse native map keys so terrain guides and positional notes coincide.
+    // Use the native map key when matching positional notes.
     internal static readonly CliffVisit[] WaterStops=Read<CliffVisit[]>("WaterVisits");
     internal static readonly Dictionary<string,CliffVisit[]> WaterMaps=WaterStops.GroupBy(v=>v.MapKey)
         .ToDictionary(g=>g.Key,g=>g.ToArray());

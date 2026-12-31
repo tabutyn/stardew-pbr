@@ -103,7 +103,7 @@ internal sealed partial class WorldAssembly : WorldPrimitives
                     Quad(at+MineShaftMouth.Square(k),at+MineShaftMouth.Square(k+1),
                         at+MineShaftMouth.Lip(k+1),at+MineShaftMouth.Lip(k),Vector3.UnitZ);
             }
-            bool BackdropAt(int x,int y)=>removed?.Contains(y*w+x)==true || land.Instanced(x,y) || land.SideCell(y*w+x) || backdrop && land.OrbitBackdropAt(x,y) || Fitted(x,y);
+            bool BackdropAt(int x,int y)=>removed?.Contains(y*w+x)==true || land.Instanced(x,y) || backdrop && land.OrbitBackdropAt(x,y) || Fitted(x,y);
             bool Fitted(int x,int y)=>land.CoastAt(x,y)!=null;
             var runs=new Dictionary<(int,int,float,bool),int>();
             var inclinedRuns=new Dictionary<(int,int,float,float),int>();
@@ -374,7 +374,7 @@ internal sealed partial class WorldAssembly : WorldPrimitives
                     for(int y=Math.Max(0,cliff.Top);y<bottom;y+=16)
                     for(int x=left;x<right;x+=16)
                     {
-                        if(land.Tile(x,y).Water || land.Edited(y*w+x))continue;
+                        if(land.Tile(x,y).Water)continue;
                         int end=Math.Min(right,x+16),front=Math.Min(bottom,y+16);
                         Quad(new(x,y+z,z),new(end,y+z,z),new(end,front+z,z),new(x,front+z,z),
                             Vector3.UnitZ,underDeck:true);
@@ -388,16 +388,6 @@ internal sealed partial class WorldAssembly : WorldPrimitives
                 Quad(new(x,y+cell.A,cell.A),new(x+1,y+cell.B,cell.B),
                     new(x+1,y+1+cell.C,cell.C),new(x,y+1+cell.D,cell.D),cell.Normal);
             }
-            foreach(var side in land.SideRuns)
-            {
-                var offset=new Vector3(side.Left,side.Top+side.High,side.High);
-                for(int j=0;j<side.Panels.Count;j++)
-                {
-                    var panel=side.Panels[j];
-                    Quad(panel.A+offset,panel.B+offset,panel.C+offset,panel.D+offset,panel.Normal,
-                        rockSide:panel.Normal.Z<.8f);
-                }
-            }
             foreach(var (i,tuft) in land.CliffGrass)
             {
                 int x=i%w,y=i/w;
@@ -406,8 +396,6 @@ internal sealed partial class WorldAssembly : WorldPrimitives
                 var c=At(1,1,tuft.C);var d=At(0,1,tuft.D);
                 Quad(a,b,c,d,tuft.Normal);
             }
-            foreach(var wall in land.AuthoredWalls)
-                if(wall.Normal.Y<=0)Quad(wall.A,wall.B,wall.C,wall.D,wall.Normal);
             DrawDeck(land);
             mesh.AssetStart=mesh.Ground.Count;
             foreach(var lamp in land.CaveBulbs.Values)

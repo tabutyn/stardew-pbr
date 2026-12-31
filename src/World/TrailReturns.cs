@@ -41,7 +41,7 @@ internal sealed partial class SpriteLandscape
         }
     }
 
-    void SeatForestReturns()
+    void SeatStackedReturns()
     {
         int rise=SpriteTile.Rise;
         for(int i=0;i<grid.Length;i++)

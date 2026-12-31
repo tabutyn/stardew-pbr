@@ -94,7 +94,6 @@ fi
 profile=${latest_profile:-${profile:?Set profile in $settings}}
 save=${latest_save:-}
 startup=game
-edits=${terrain_edits:-"$repo/terrain-edits"}
 game=$(cd -- "$game" && pwd -P)
 profile=$(cd -- "$profile" && pwd -P)
 saves="$profile/StardewValley/Saves"
@@ -149,5 +148,5 @@ retire_shortcuts
 cd -- "$game"
 XDG_CONFIG_HOME="$profile" SMAPI_MODS_PATH="$mods" SMAPI_NO_TERMINAL=true \
     PBR_LAUNCH_MODE="$startup" PBR_LAUNCH_SAVE="$save" PBR_LAUNCH_SAVES="$saves" \
-    PBR_LAUNCH_NOTES="$repo/world-notes.json" PBR_LAUNCH_TERRAIN_EDITS="$edits" \
+    PBR_LAUNCH_NOTES="$repo/world-notes.json" \
     ./StardewModdingAPI

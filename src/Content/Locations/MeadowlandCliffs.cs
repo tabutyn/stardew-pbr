@@ -94,36 +94,6 @@ internal static class MeadowlandCliffs
         new(904,3,29),new(948,0,25)
     };
 
-    internal static ElevationEdits Guides(ElevationEdits survey)
-    {
-        var pen=new TerrainLineBuilder(survey);
-        Wall(Low,1042,1137);
-        Wall(Low,1152,1386);
-        Wall(Middle,1093,ShrineSteps.Left);
-        Wall(Middle,ShrineSteps.Right,1466);
-        Wall(High,1105,1521);
-        Whole(WestBankHigh);
-        Whole(WestOverlook);
-        Whole(CaveReturn);
-        Whole(CenterFront);
-        Whole(CenterRear);
-        Whole(CenterKnoll);
-        Whole(EastBankFront);
-        Whole(EastBankRear);
-        var guides=survey.AddSurvey(pen.Finish(survey:true));
-        return guides with {Stairs=guides.Stairs.Concat(new StairGuide[]{
-            new(true,ShrineSteps.Left,ShrineSteps.Top,ShrineSteps.Right,ShrineSteps.Top),
-            new(false,ShrineSteps.Left,ShrineSteps.Bottom,ShrineSteps.Right,ShrineSteps.Bottom)
-        }).Distinct().ToArray()};
-
-        void Whole(Contact[] course)=>Wall(course,course[0].X,course[^1].X);
-        void Wall(Contact[] course,int left,int right)
-        {
-            var line=course.Where(p=>p.X>=left && p.X<=right).ToArray();
-            pen.SurveyWall(line.Select(p=>(p.X,p.Crest)).ToArray(),line.Select(p=>(p.X,p.Base)).ToArray());
-        }
-    }
-
     internal readonly record struct Column(RockSection Low,RockSection Middle,RockSection High)
     {
         internal bool Rock(float row)=>Low.Face(row) || Middle.Face(row) || High.Face(row);

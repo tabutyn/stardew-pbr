@@ -4,32 +4,21 @@ using static StardewPBR.Surface;
 
 namespace StardewPBR;
 
-
 internal sealed record Frame(int Width, int Height, byte[] Rgb, int[] Owner,
     Sprite[] Sprites, Vector2[] Torches,Cutout[]? Trees=null,TileInfo[]? Tiles=null,MapWindow Area=default,
-    bool FarmCliffs=false,uint[]? Underlay=null)
+    bool PlumbBanks=false,uint[]? Underlay=null)
 {
     // Inferred vertical distance between adjacent walkable terraces.
     public int TerraceRise { get; init; }=WalkLevels.Rise;
     internal IReadOnlyDictionary<int,SpriteOrigin>? ReviewSources {get;init;}
     internal byte[]? TurfHeights {get;init;}
-    internal bool NativeFarmCourses {get;init;}
     internal bool FixedTerraces {get;init;}
     internal WaterSurface.Bed[]? ShoreReference {get;init;}
     internal TerrainSpriteMap? TerrainSprites {get;init;}
-    // Hide actors and props while editing the live map. This is a capture filter.
     internal bool Indoors {get;init;}
-    internal bool SeparateFarmCliffs=>FarmCliffs && TerrainSprites?.UsesAssets!=true;
-    internal bool PlumbBanks=>FarmCliffs;
+    // Partial captures may carry detached ridge sprites instead of a landscape.
+    internal bool DetachedCliffs {get;init;}
     public Reconstruction Reconstruction { get; init; }
-    // Also enforce this for offline captures and record copies. The Standard
-    // Farm gets all terrain inputs, including its banks, from the map.
-    readonly ElevationEdits? elevationEdits;
-    internal ElevationEdits? ElevationEdits
-    {
-        get=>NativeFarmCourses || TerrainSprites?.Layout==TerrainLayout.Farm?null:elevationEdits;
-        init=>elevationEdits=value;
-    }
     public WorldGeometry World { get; init; }=new();
     public Cutout[] Railings { get; init; }=Array.Empty<Cutout>();
     public SpriteProfiles? Profiles { get; init; }
@@ -473,15 +462,11 @@ internal sealed class Scene
 
     public float Support(Proxy p)=>p.Art.Level+TerrainSupport(p);
 
-    // MapGeometry infers a lift from the painted shelf before the
-    // surveyed terrain exists. A surveyed root replaces that estimate.
-    bool Surveyed(Cutout panel)=>panel.TerrainRoot && Terrain!=null &&
-        (Terrain.Landscape!=null ||
-            Terrain.Edited(Math.Clamp(panel.AnchorY-1,0,H-1)*W+Math.Clamp(panel.AnchorX,0,W-1)));
+    bool UsesLandscape(Cutout panel)=>panel.TerrainRoot && Terrain?.Landscape!=null;
 
     internal float SheetSupport(Cutout panel)=>
         panel.CliffRoot && Terrain?.CavernRoot(panel.AnchorX,panel.AnchorY) is float root
-            ?root+.5f:(Surveyed(panel)?0:panel.Lift)+ActorSupport(panel);
+            ?root+.5f:(UsesLandscape(panel)?0:panel.Lift)+ActorSupport(panel);
 
     internal float TerrainSupport(Proxy p)
     {
@@ -505,7 +490,7 @@ internal sealed class Scene
         // MapGeometry supplies the foundation for each shelf and rock
         // course. A riverbed or sloped bank at its toe cannot carry it
         // below the surrounding landscape.
-        if(Frame.SeparateFarmCliffs && p.Form is Form.Cliff or Form.Plateau)
+        if(Frame.DetachedCliffs && p.Form is Form.Cliff or Form.Plateau)
             return Terrain.Tile(Math.Clamp(x,0,W-1),Math.Clamp(y-1,0,H-1)).SurfaceZ??0;
         return Terrain.Support(x,y);
     }
@@ -760,7 +745,7 @@ internal sealed class Scene
         {
             var kind=Frame.Sprites[Frame.Owner[i]].Kind;
             bool rock=Terrain is { } terrain && !Ground[i] && (terrain.IsFace(i) || terrain.NativeRiser(i)) ||
-                Frame.SeparateFarmCliffs && Proxies[Frame.Owner[i]].Form==Form.Cliff && n.Y>.2f;
+                Frame.DetachedCliffs && Proxies[Frame.Owner[i]].Form==Form.Cliff && n.Y>.2f;
             bool detail=HasRelief(Frame.Owner[i]) || TreeRelief.IsTree(kind) || rock ||
                 groundDetail && GroundRelief.Floor(this,i);
             return EncodeNormal(Frame.Reconstruction.Normal(detail?Normal[i]:n));
@@ -795,10 +780,7 @@ internal sealed class Scene
         if(owner<0)
         {
             bool floor=groundDetail?GroundRelief.Floor(this,i):finishes[visible]==ArchitecturalRelief.Finish.Floor;
-            bool rock=Terrain is { } land && land.Edited(i) && land.IsFace(i) &&
-                (Ground[i] || Proxies[visible].Form is Form.Cliff or Form.Plateau ||
-                    Frame.Sprites[visible].Kind is Kind.Ground or Kind.Wood or Kind.Paving);
-            if(!floor && !rock && Terrain?.LayerAt(x,y,out _)!=true)return face;
+            if(!floor && Terrain?.LayerAt(x,y,out _)!=true)return face;
         }
         else if(visible!=owner)return face;
         if(Vector3.Dot(SurfaceNormal[i],face)<.995f)return face;
@@ -847,7 +829,7 @@ internal sealed class Scene
                     roomCaps[key]=cap=IndoorWall.Cap(key.Width,key.Height,trim);
                 Proxies[id]=proxy with {Form=Form.Box,Depth=cap.Depth,Mesh=cap};
             }
-            frame.Profiles?.Fit(Proxies,frame.SeparateFarmCliffs);
+            frame.Profiles?.Fit(Proxies,frame.DetachedCliffs);
             SpriteSkin.Fit(frame,Proxies);
             foreach(var (id,wall) in frame.World.WallMounts)
             {
@@ -874,15 +856,15 @@ internal sealed class Scene
                 int id=panel.ProxyOwner;
                 if(!panel.TerrainRoot || (uint)id>=Proxies.Length)continue;
                 var p=Proxies[id];
-                bool surveyed=Surveyed(panel);
+                bool onLandscape=UsesLandscape(panel);
                 Proxies[id]=p with {
-                    Front=p.Mesh!=null?p.Front:panel.AnchorY+(surveyed?0:panel.Lift),
-                    Art=p.Art with {Level=surveyed?0:frame.Sprites[id].Level,
+                    Front=p.Mesh!=null?p.Front:panel.AnchorY+(onLandscape?0:panel.Lift),
+                    Art=p.Art with {Level=onLandscape?0:frame.Sprites[id].Level,
                         // A partial crown can have a very different center
                         // from the tree tile, even on the low side of a cliff.
-                        FurnitureFoot=surveyed && p.Art.Kind is Kind.Tree or Kind.Canopy or Kind.FruitTree or Kind.Seedling
+                        FurnitureFoot=onLandscape && p.Art.Kind is Kind.Tree or Kind.Canopy or Kind.FruitTree or Kind.Seedling
                             ?Terrain.PlantedFoot(panel.AnchorX,panel.AnchorY):(panel.AnchorX,panel.AnchorY)}};
-                if(panel.RootFrame && p.Mesh is {Height:112,Width:64 or 96} mesh && surveyed)
+                if(panel.RootFrame && p.Mesh is {Height:112,Width:64 or 96} mesh && onLandscape)
                 {
                     var original=previous?.rootTemplates.GetValueOrDefault(id)??mesh;
                     rootTemplates[id]=original;
@@ -954,11 +936,11 @@ internal sealed class Scene
             var s=frame.Sprites[id];
             if(s.Width<=0||s.Height<=0)continue;
             if(frame.World.FenceOwners.Contains(id) || frame.World.Signs.ContainsKey(id))continue;
-            if(Terrain==null || frame.SeparateFarmCliffs || s.Kind!=Kind.Ridge)
+            if(Terrain==null || frame.DetachedCliffs || s.Kind!=Kind.Ridge)
             {
                 var p=Proxies[id];
                 float support=foundations[id]=Support(p);
-                p.Rasterize(id,W,H,Blockers,BlockerOwner,support,overhangs,openings,Terrain);
+                p.Rasterize(id,W,H,Blockers,BlockerOwner,support,overhangs,openings);
             }
             if(s.Width>128||s.Height>192)continue;
             if(Proxies[id].Form==Form.Cutout && s.Kind is not (Kind.Tree or Kind.Canopy or Kind.Railing))
@@ -1001,7 +983,7 @@ internal sealed class Scene
             Parallel.For(0,lanes,lane=>BuildSurfaces(luma,lane*H/lanes,(lane+1)*H/lanes));
         }
         else BuildSurfaces(luma,0,H);
-        if(frame.SeparateFarmCliffs && frame.Profiles!=null)
+        if(frame.DetachedCliffs && frame.Profiles!=null)
             for(int i=0;i<count;i++)
                 if(Proxies[frame.Owner[i]].Form==Form.Cliff && SurfaceNormal[i].Y>.2f)
                     Normal[i]=frame.Profiles.RockNormal(i%W,i/W,SurfaceNormal[i]);

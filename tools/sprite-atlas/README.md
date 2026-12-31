@@ -7,3 +7,20 @@ Local development only. Run in this directory. Use an installed desktop game and
 3. For a local object review, the packer can also read a private capture folder under native with scene0.json, data, examples, buildings and sprite-inventory. Without one, map browsing and terrain assets work independently.
 
 The app and generator are plain source. Stay within the same scene model for orbit, asset review and lighting. Candidate groups are suggestions only.
+
+## Orbit and terrain review
+
+After the scan and bundle steps, run this from `tools/sprite-atlas` with the same game path. The local server uses the installed map content and the mod's terrain builder and survey camera.
+
+```sh
+dotnet run --project maps/Survey.csproj -c Release -p:GamePath="<game>" -- "<game>/Content" --serve
+```
+
+Open [the local atlas](http://127.0.0.1:47831/). The standalone file still supports offline browsing. With the server running, pressing **Z** in the file transfers the current map and selection to the local viewer. Browser storage for local files and HTTP is separate.
+
+- In Terrain, select a tile and press **Z** to orbit in the center pane. Drag to rotate, right-drag to pan, scroll to zoom, or click a visible surface to move the pivot. Repeat a click to cycle layers. **M** toggles untextured geometry. **Z** returns to the flat map.
+- Use the role next to the tile ID and choose the thumbnail of the exact body to try. Ground selects the shared plane. The viewer keeps the original paint and applies the new model to that sheet family and sprite ID wherever the shared terrain builder uses it. Custom site geometry and separate cave layouts can have their own rules.
+- The first orbit request builds the selected map. Switching maps, season or assignments builds a new scene. Rotating reuses the assembled mesh. **R** or the circular arrow forces a rebuild at the current pose. The undo arrow beside the role restores that sprite's original assignment.
+- Assignments stay in the browser. The download icon exports the choices as JSON for review. No changes are made to the game installation, saves, or production catalog.
+
+The scene uses static map layers, first animation frames and the selected season. Save-specific actors and placed objects are outside this terrain view. Run `node check-orbit.cjs` against a running server to check depth picking, mesh reuse, a geometry-only change, rebuild and restoration. For a different port, pass its number after `--serve` and to the check script, then open that port directly.

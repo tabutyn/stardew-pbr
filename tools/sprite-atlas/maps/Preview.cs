@@ -49,7 +49,7 @@ internal partial class Survey
             }
         }
 
-        internal void Assemble(TerrainSpriteMap sprites,TileInfo[] tiles,bool standard,bool terraces,bool forest,string name)
+        internal void Assemble(TerrainSpriteMap sprites,TileInfo[] tiles,bool terraces,bool forest,string name)
         {
             var owners=new int[w*h];
             for(int i=0;i<owners.Length;i++)if(tiles[i/w/16*(w/16)+i%w/16].Water)owners[i]=1;
@@ -57,7 +57,7 @@ internal partial class Survey
                 new Sprite(Kind.Water,0,0,w,h)},Array.Empty<Vector2>(),Tiles:tiles,Area:new(0,0,w,h))
             {
                 TerrainSprites=sprites,FixedTerraces=terraces,Reconstruction=Reconstruction.Game,
-                NativeFarmCourses=standard,Profiles=new SpriteProfiles(w,h),
+                Profiles=new SpriteProfiles(w,h),
                 TerraceRise=name=="Farm_Mining"?WalkLevels.HilltopRise:WalkLevels.Rise
             };
             frame.World.ForestBluffs=forest;

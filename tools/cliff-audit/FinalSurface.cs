@@ -85,14 +85,12 @@ internal static class FinalSurface
                 cache[art]=profile=new(art,Current,palette,Spring);
             tiles[i]=tiles[i] with {Cliff=profile};
         }
-        var key=TerrainMapKey.From(name,asset);
         var frame=new Frame(width,height,new byte[width*height*3],new int[width*height],
             new[]{new Sprite(Kind.Ground,0,0,width,height)},Array.Empty<Vector2>(),
-            Tiles:tiles,Area:new(0,0,width,height),FarmCliffs:asset=="Farm"){
+            Tiles:tiles,Area:new(0,0,width,height)){
             TerrainSprites=built,Profiles=profiles,TurfHeights=survey?.Fit(width,height,Paint,(x,y)=>Ink(sand,134,x,y)),
-            ElevationEdits=ElevationFiles.Archived(key)?ElevationEdits.Empty:ElevationFiles.Seed(key,season),
             TerraceRise=asset=="Farm_Mining"?WalkLevels.HilltopRise:WalkLevels.Rise,
-            FixedTerraces=fixedLevels,NativeFarmCourses=asset=="Farm",Reconstruction=Reconstruction.Game};
+            FixedTerraces=fixedLevels,Reconstruction=Reconstruction.Game};
         frame.World.ForestBluffs=built.Layout==TerrainLayout.Forest;
         var terrain=new Terrain(frame,tiles);
         var bare=frame.TurfHeights==null?terrain:new Terrain(frame with {TurfHeights=null},tiles);

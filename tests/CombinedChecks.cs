@@ -53,7 +53,7 @@ internal static class CombinedChecks
             "pond foam does not create a duplicate wall or close a gap in a bridge");
         for(int x=112;x<208;x+=16)tiles[5*w/16+x/16]=default;
         var scene=new Scene(new Frame(w,h,new byte[n*3],owner,sprites,Array.Empty<Vector2>(),
-            new[]{sheet},tiles,FarmCliffs:true));
+            new[]{sheet},tiles,PlumbBanks:true){DetachedCliffs=true});
         check(sheet.Lift==32 && scene.Pick(24,79).Point.Z==32.5f && scene.Pick(24,80).Point.Z==32 &&
             scene.Pick(24,32).Point.Y==112,"late cliff edge seats the entire trunk on top of the shelf");
         check(scene.Pick(24,84).Point.Z==32 && scene.Pick(64,84).Point.Z==0 &&
@@ -89,7 +89,7 @@ internal static class CombinedChecks
         silhouette.Join(cliffOwner,cliffKinds,cliffSprites);
         var cliffScene=new Scene(new Frame(w,h,new byte[n*3],cliffOwner,
             Enumerable.Range(0,cliffKinds.Count).Select(i=>cliffSprites[i]).ToArray(),
-            Array.Empty<Vector2>(),FarmCliffs:true));
+            Array.Empty<Vector2>(),PlumbBanks:true){DetachedCliffs=true});
         var center=OrbitLens.FromGame(w,h,Vector2.Zero,new Vector3(40,70,0));
         var gameView=new Survey(w,h,new Orbit(0,45),false,new uint[n],null,center);
         gameView.Draw(cliffScene);
@@ -113,7 +113,7 @@ internal static class CombinedChecks
         pigments[painted*3+1]=143;
         var painting=new Scene(new Frame(w,h,pigments,paintOwners,
             new[]{sprites[0],new Sprite(Kind.Ledge,10,30,35,20),new Sprite(Kind.Ledge,15,35,30,20)},
-            Array.Empty<Vector2>(),FarmCliffs:true));
+            Array.Empty<Vector2>(),PlumbBanks:true){DetachedCliffs=true});
         check(OrbitArt.Sample(painting,1,null,30,44)==OrbitArt.Rgb(painting.Frame,painted),
             "overlapping pieces of one level shelf share the original grass colour");
         var pool=new TileInfo[n/256];
@@ -133,7 +133,7 @@ internal static class CombinedChecks
             rockArt.Stone(x,y,96);
         }
         var bank=new Scene(new Frame(w,h,new byte[n*3],bankOwner,bankArt,Array.Empty<Vector2>(),
-            Tiles:pool,FarmCliffs:true){Profiles=rockArt});
+            Tiles:pool,PlumbBanks:true){DetachedCliffs=true,Profiles=rockArt});
         var courses=bank.Proxies[1];
         var bankCamera=new Survey(w,h,new Orbit(0,45),false,new uint[n],null,
             OrbitLens.FromGame(w,h,Vector2.Zero,new Vector3(88,85,9)));

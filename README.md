@@ -93,9 +93,9 @@ Each view resolves the closest surface before averaging. A small filter within e
 
 For comparison tests, the renderer also accepts a 4×4 square grid with the same mean squared lens radius. Gameplay uses the ring.
 
-### Saved terrain guides
+### Inspecting terrain
 
-The Standard Farm uses the native layout and reusable models. Its [saved guides](terrain-edits) are archived. Other locations can still use guides alongside native tiles. Inspect the published elevations in **X → Graphics → Inspection views → Height**. Orbit the same location to compare a stair landing or a cliff join with its neighbors. Press **Z** at the exact surface to report a mismatch. The map scanners and game consume the same placement code. See [Architecture](ARCHITECTURE.md) for repro steps.
+The builder reads native map layers and places reusable models. The [saved drawings](terrain-edits) and [seasonal surveys](src/TerrainSeeds) are archived for all maps. Inspect the published elevations in **X → Graphics → Inspection views → Height**. Orbit the same location to compare a stair landing or a cliff join with its neighbors. Press **Z** at the exact surface to report a mismatch. The map scanners and game consume the same placement code. See [Architecture](ARCHITECTURE.md) for repro steps.
 
 ### World notes
 
@@ -131,7 +131,7 @@ The large stones on the outdoor wall and foot sprites have rounded relief. The r
 
 The builder seats matching courses at a common landing. It can grade the ground between fixed contacts. It leaves the original rock vertices in place when the endpoints disagree. A change of camera never adds a side or rear wall.
 
-Height Map, picks, support, orbit and GPU shadows use the resulting placements. The terrain JSON retains the original lines for comparison. On the Forest map the main paths and river island set the middle level, with two higher terraces and two lower drops. The open western flight and the sewer steps use the same stair model as Town.
+Height Map, picks, support, orbit and GPU shadows use the resulting placements. Where stairs connect the largest field to both higher and lower ground, the builder treats it as the middle landing. This applies on the Forest and its Ice Festival layouts. The open western flight and the sewer steps use the same stair model as Town.
 
 The outdoor 324 at the Forest farm trail bend and its counterpart in Town share the same stone body. Check a mismatch by comparing each placed part with its source model, then compare both sides of the join. Fix shared profiles in the library and rebuild them together.
 

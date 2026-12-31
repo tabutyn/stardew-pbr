@@ -37,13 +37,13 @@ internal static class RailBluffChecks
         var build=new WorldBuilder(1){Stage=SurfaceInput.Stone};
         build.Place(0,new(4,4,3,3),16,"face");
         build.Publish();
-        var revision=new WorldBuilder(1){Stage=SurfaceInput.Guide};
+        var revision=new WorldBuilder(1){Stage=SurfaceInput.Landing};
         revision.Place(0,new(7,7,8,8),15,"grade");
         revision.Publish();
         bool locked=false;
         try {build.Forms[0]=0;} catch(InvalidOperationException){locked=true;}
         check(locked && build.Cell(0).Center==3.5f && build.Contributor(0)=="face" &&
-            revision.Forms[0]==15 && revision.Levels[0]==7 && revision.Source(0)==SurfaceInput.Guide &&
+            revision.Forms[0]==15 && revision.Levels[0]==7 && revision.Source(0)==SurfaceInput.Landing &&
             revision.Cell(0).Center==7.5f && revision.Contributor(0)=="grade",
             "a revised surface replaces geometry and attribution without modifying the visible frame");
         var crossing=new WorldBuilder(1){Stage=SurfaceInput.Shore};

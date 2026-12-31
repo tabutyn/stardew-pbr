@@ -5,7 +5,7 @@ internal sealed partial class Terrain
     readonly HashSet<int> paintedReturns=new();
     readonly HashSet<int> paintedReturnColumns=new();
     internal bool HasPaintedReturns=>paintedReturns.Count!=0;
-    internal bool PaintedReturnCell(int i)=>paintedReturns.Contains(i) && !Edited(i);
+    internal bool PaintedReturnCell(int i)=>paintedReturns.Contains(i);
     internal bool CoversPaintedReturn(int x,int y,float delta)
     {
         if(!paintedReturnColumns.Contains(x))return false;

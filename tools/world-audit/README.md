@@ -16,7 +16,7 @@ Append exact asset names relative to Maps, such as `Railroad Desert Tunnel`, aft
 
 The first scan loads each nonlocalized map, classifies its layers and tile properties, and checks the published terrain at every source pixel. The columns report the map, input layout, projected pixels, rock face pixels, ramp pixels, water receivers and contributing stages. `Legacy` is the name of the metadata input for maps without a recognized landscape assembly. These include the Desert and Tunnel. They use the same final surface builder. The scan checks finite heights and rock normals, ownership of fractional contacts, and the final surface under Railroad review pin 243c9a25. It also checks the slope through the marked face and the track bed between portals.
 
-The second scan uses seasonal profiles and seeded guides to check final dry edges. See [the dry terrain scan](../cliff-audit/WORLD-ASSEMBLY.md#final-dry-terrain-scan). Compare a candidate rock conflict with the final placed profiles. An abrupt final change of elevation can be intentional. Inspect the actual join before editing an asset.
+The second scan uses native tiles and seasonal profiles to check final dry edges. See [the dry terrain scan](../cliff-audit/WORLD-ASSEMBLY.md#final-dry-terrain-scan). Compare a candidate rock conflict with the final placed profiles. An abrupt final change of elevation can be intentional. Inspect the actual join before editing an asset.
 
 Both scans approximate passability from xTile metadata. The whole-map scan uses the first animated frame and synthetic ground and water ownership. It omits per-save edits, live events, dynamic props and viewport-dependent draw ordering. Its totals describe the base layouts on disk.
 
@@ -40,12 +40,11 @@ dotnet tools/world-audit/bin/Release/net8.0/WorldAudit.dll "$game/Content" --fin
 
 At both outer Railroad columns the audit compares both endpoints of every edge segment across nine joins, including rows 46 and 47. It checks that the roof is raised, the track stays walkable, and a ray below the roof is clear. In Forest and both Ice Festival layouts, nine columns of continuous rock must meet both landings exactly two rises apart. This checks 2,592 endpoint comparisons per layout. Each layout is also rebuilt through a cropped window with the location names removed, retaining native tile data. Surface heights, faces and supports must still match the full view. These checks exercise terrain geometry before the game draws sprites or lights.
 
-## Adding a survey
+## Investigating a contact
 
-- Identify the location from native layers, then supply landings, changes of direction, openings and measured crest and toe positions. The Railroad uses `Terrain.SurveyWriter` for these inputs.
-- Fit a long rock span with `RockSection`. A known wall plane can use `FromFront`. An unpinned face uses a common pitch and spends excess painted rows on short shoulders. Keep the guide axis at subpixel precision. Vary the painted endpoints independently so a noisy silhouette does not bend the interior.
-- Send bank, ramp and wall contacts through the shared builder. Replacing a patch must also retire the previous detail. A level change between stacked decks, a passage and the ground below still needs separate physical support.
-- Add regression checks for the winning source and physical shape as well as the game projection. Compare the marked angle in at least two overlapping crops.
+Compare both source layers and the resulting world heights in a full map and an anonymous crop. Check whether terrain is visible through the mask and whether the underlying floor supports the object. Fix a recurring shape conflict in the [offline model library](../terrain-bake/README.md). A map name, painted guide or camera boundary cannot establish a missing rock.
+
+The Standard Farm check compares both north entrance returns, the central path and the exposed grass at pixel (678,7). It also verifies that the covered Back 587 at (73,63) retains its own ground and compares all nine surrounding tiles against an anonymous crop.
 
 In a 3D scene open **X → Graphics → Inspection views → Surface source**. Point at a surface in play or orbit to inspect the tile, hit height, owner, terrain shape, input stage, projected terrain height and foot support. Fractional patches also show their contributing method. The terrain under a sprite can have a different height from the hit on the sprite.
 
@@ -54,3 +53,13 @@ In a 3D scene open **X → Graphics → Inspection views → Surface source**. P
 Pass `--fingerprint --overlap` after the Content folder. The scanner compares every disputed flight pixel in the full map with a fresh build in one of four overlapping windows. Add `Farm_Mining` to limit it to Hill-top Farm. Add `--claims` to write each decision to stderr with map, pixel, winner, precedence and rejected source. Stdout remains a comparable TSV.
 
 Native sprite landings and treads outrank a fitted incline, which outranks the initial ramp estimate. These ranks apply only to competing stair placements. Water, portals, turf and other finishing passes have their own semantics. The ordinal of a build stage and the names of methods never decide a winner.
+
+## Terrain migration results
+
+The Mac integration branch used `8f233ae` as the starting point and incorporated the Linux connected-support changes at `673f2c1`. The removal of saved drawing inputs alone left all 259 layout fingerprints and 272 seasonal reports identical to the integrated checkpoint `fe8084d`. The old drawings remain available for comparison.
+
+- Standard Farm now uses outdoor course detection. Its nine connected fields come from native tiles. Removing the synthetic rock reduced the published layer count from 415 to 414 and the open rock pairs from 48 to 47. The full Farm replay matched 1,331,200 projected samples, 92,416 overlapping samples and 896 landing edges. Each season had zero dry steps. The raw jump count including rock edges rose from 3,495 to 3,519. Inspect the remaining contacts in orbit before resolving pins.
+- Beach and Riverland Farm expose the same Front cap over water at different positions. The scan compares all 256 pixels to the atlas on both maps. It excludes 219 solid pixels on each. Removing the Four Corners height override changed the stage attribution. Repeating the comparison without the stage ID matched every sampled height, bed, flag, corner and normal.
+- Railroad matched 576 endpoints across the two outer returns. Forest rock pairs with disagreements fell from 946 to 757. Ice Festival dry steps fell from 46 to 6 and 44 to 7. Compared with `fe8084d`, including rock drops raised the two festival edge counts from 15,441 to 15,510 and 15,296 to 15,459. The Flower Festival variants and SewerClean also need a visual pass. Seasonal checks found no new grass breaks.
+- The scanner recorded the Landmark stage on 13 layouts. That count covers published contributions in this scan. It excludes other code paths such as capture, water and object placement. Railway station geometry, sewer approaches, Town water and island structures still have region-specific inputs. Convert these with paired native and translated fixtures, preserving deck clearance, support and shore coverage.
+- Four optional local captures failed on both `8f233ae` and this branch. The Backwoods south steps, Forest west steps and Town central steps reported 5,066, 1,547 and 5,444 gaps respectively across six angles. Mountain failed its repeated middle-stone socket test at column 8. Keep the checks active. Repair the underlying assets or their classification without adding camera-dependent walls.

@@ -130,14 +130,6 @@ internal static class DungeonChecks
               !VolcanoArt.LavaFloor("Maps/Mines/mine_lava",4) &&
               VolcanoArt.Matte(76,0,0,0) && !VolcanoArt.Matte(164,50,49,79),
             "native molten tiles and open space differ from the refill pool and basalt");
-        check(VolcanoArt.TerrainInstance("99","VolcanoDungeon1",1,220)!=
-              VolcanoArt.TerrainInstance("99","VolcanoDungeon1",1,221) &&
-              VolcanoArt.TerrainInstance("99","VolcanoDungeon0",0,220)==
-              VolcanoArt.TerrainInstance("99","VolcanoDungeon0",0,221) &&
-              VolcanoArt.TerrainInstance("99","VolcanoDungeon5",5,220)==
-              VolcanoArt.TerrainInstance("99","VolcanoDungeon5",5,221),
-            "moving volcano layouts keep different drafts and fixed chambers share their draft across visits");
-
         const int width=32,height=32;
         var paint=new byte[width*height];
         var owners=new int[paint.Length];

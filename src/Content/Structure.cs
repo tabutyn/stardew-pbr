@@ -239,7 +239,7 @@ internal sealed class Structure
 
     public void Stamp(int id,int left,int front,float lift,int w,int h,byte[] heights,int[] owners,
         Dictionary<int,(int Owner,float Bottom)>? overhangs=null,
-        Dictionary<int,(int Owner,ShadowGap Gap)>? openings=null,Terrain? edited=null)
+        Dictionary<int,(int Owner,ShadowGap Gap)>? openings=null)
     {
         // Round only the footprint cell. Keep the ramp's fractional elevation
         // for the top of the shadow column, as for the visible surface.
@@ -249,7 +249,7 @@ internal sealed class Structure
         {
             int column=y*Width+x;
             float local=above[column];
-            if(local<=0 || edited?.ReplacesBlocker(left+x,y+y0)==true)continue;
+            if(local<=0)continue;
             int i=(y+y0)*w+left+x;
             float z=local+lift;
             if(z<=0)continue;

@@ -87,10 +87,6 @@ internal sealed partial class Terrain
             if((composite && SiteOwned(tile)) || (tile.SiteSurface && tile.SurfaceZ.HasValue && !tile.Water && !tile.Deck))
                 (reserved??=new bool[tiles.Length])[i]=true;
         }
-        if(composite && HasElevationEdits)
-            for(int y=0;y<h;y++)
-            for(int x=0;x<w;x++)
-                if(Edited(y*w+x))(reserved??=new bool[tiles.Length])[y/16*columns+x/16]=true;
     }
 
     // A surveyed cliff can replace the crest that sourced a field ramp.

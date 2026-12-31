@@ -6,9 +6,6 @@ internal static class BeachFarmWalk
     static readonly GroundRamp Flight=new(Left*16,Right*16,Top*16+GroundRamp.CapInset,Bottom*16,WalkLevels.Rise,0,0,0)
         {High=WalkLevels.Rise*.8f};
 
-    internal static ElevationEdits Guides(ElevationEdits survey)=>
-        WalkLevels.MarkStairs(survey,(Flight.Left,Flight.Right,Flight.Top,Flight.Bottom));
-
     internal static bool NativeEastReturn(Func<int,int,int> wall,Func<int,int,int> sand)=>
         (wall(49,8),wall(49,9),wall(49,10),wall(49,11),wall(49,12),sand(50,10))==(369,394,419,444,469,39);
 

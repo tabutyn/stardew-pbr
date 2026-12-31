@@ -2,8 +2,8 @@ namespace StardewPBR;
 
 // Coordinates are absolute map tiles. The packed colours are detached copies
 // of 16 x 16 source frames. A preview can share this object with play, even
-// after a map reload, a guide edit or a change of animation phase.
-internal enum TerrainLayout : byte { Legacy,Town,Forest,Farm,Backwoods,Outdoor }
+// after a map reload or a change of animation phase.
+internal enum TerrainLayout : byte { Legacy,Town,Forest,Outdoor }
 internal enum TerrainRole : byte { Ground,Base,Wall,Crest }
 
 internal readonly record struct TerrainSprite(string Family,string Layer,int Id,TerrainRole Role)
@@ -68,7 +68,6 @@ internal sealed partial class TerrainSpriteMap
     // A mixed layout can contain a separate native assembly (e.g. a
     // waterfall arch or a bridge bed). Keep its captured inputs available.
     internal bool Mixed=>Layout==TerrainLayout.Outdoor;
-    internal bool AnnotationsOnly=>UsesAssets && !Mixed;
     // Require an installed outdoor atlas with an actual stone course.
     // A stray boulder, an indoor reuse of an ID or a decorative toe
     // cannot switch the map to a structural interpretation.

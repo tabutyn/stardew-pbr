@@ -401,7 +401,6 @@ internal sealed partial class Terrain
     readonly record struct CliffSection(int Lip,int Toe,float High,float Low,float Axis,int FootRow,
         CliffProfile Profile,int Column,int Origin)
     {
-        internal int? DrawnTop {get;init;}=null;
 
         internal float Z(int y)
         {
@@ -480,37 +479,8 @@ internal sealed partial class Terrain
     Dictionary<int,short> farmBacks=new(),farmFeet=new();
     internal bool FarmBack(int i)=>farmBacks.Count!=0 && farmBacks.ContainsKey(i);
 
-    void FitFarmEdges(Frame frame)
-    {
-        if(frame.Profiles is not { } art)return;
-        if(!frame.NativeFarmCourses)
-        {
-            if(art.FarmSides.Count>0 && tiles.Any(t=>t.BackwoodsBand!=0))FitSideRuns(frame,art);
-            return;
-        }
-        farmBacks=new();
-        farmFeet=new();
-        // Front-layer grass occludes the last walkable strip. The rear
-        // cut sits at the world lip, a full rise beyond its projected row.
-        foreach(var (left,top) in art.FarmForeground)
-        for(int x=Math.Max(left,0);x<Math.Min(left+16,w);x++)
-        for(int y=Math.Max(top,1);y<Math.Min(top+16,h);y++)
-        {
-            int i=y*w+x;
-            if(IsFace(i) || IsFace(i-w) || IsRamp(i) || IsRamp(i-w) ||
-                elevation[i]-elevation[i-w]<24)continue;
-            short low=elevation[i-w];
-            farmBacks[i]=low;
-            for(int j=y;j<Math.Min(top+16,h);j++)farmFeet[j*w+x]=low;
-            break;
-        }
-
-        FitSideRuns(frame,art);
-    }
-
     Dictionary<int,int> stairShoulderBacks=new();
-    internal bool StairShoulderBack(int i)=>stairShoulderBacks.ContainsKey(i) &&
-        (!Edited(i) && !Edited(i-w) || bandMask!=null && (bandMask[i-w]&Shelf)!=0 && !IsFace(i));
+    internal bool StairShoulderBack(int i)=>stairShoulderBacks.ContainsKey(i);
 
     bool FitStairApproach(GroundRamp ramp)
     {
@@ -798,167 +768,12 @@ internal sealed partial class Terrain
                 sections[(bottom,x)]=new(lip,toe,high,low,axis,end,profile,u,bottom-64);
             }
         }
-        BuildRockFaces(sections,capArt:art);
-    }
-
-    // The outlines identify the low and high regions. A complete native
-    // course between them supplies the full surface, including the turf
-    // above the drawn line and fragments below the drawn base.
-    internal int FittedRockColumns {get;private set;}
-    void FitDrawnRocks(List<CliffBand> bands,SpriteProfiles? art,bool bounded=false)
-    {
-        if(editedGround==null || bandMask==null)return;
-        var sections=new Dictionary<(int Bottom,int X),CliffSection>();
-        IEnumerable<(int Left,int Bottom,CliffProfile Profile)> Stamps()
-        {
-            for(int j=0;j<tiles.Length;j++)
-                if(tiles[j].Cliff is { } profile)yield return (j%columns*16,(j/columns+1)*16,profile);
-            if(art!=null)
-                foreach(var stamp in art.CliffsOutsideCrop)yield return stamp;
-        }
-        foreach(var (first,bottom,profile) in Stamps())
-        {
-            for(int u=0;u<16;u++)
-            {
-                if(profile.Columns[u] is not { } slice)continue;
-                int x=first+u,col=x+editedArea.X;
-                if(x< -2 || x>=w+2)continue;
-                int lip=bottom-64+slice.Lip-(profile.Art.Tall?64:0),toe=bottom-64+slice.Toe;
-                int mid=(lip+toe)/2;
-                // Both columns of the sewer cheek can enter through the
-                // top of a crop. Check the visible contact, then fit the
-                // full authored band at its original midpoint.
-                int j=(bottom/16-1)*columns+first/16;
-                bool outside=(uint)x>=w;
-                bool sewerCheek=profile.Art.Foot==523 || profile.Art.Foot==544 &&
-                    !outside && first>0 && j<tiles.Length && tiles[j-1].Cliff?.Art.Foot==523;
-                int sample=bottom>h && lip<h?Math.Min(mid,h-1):mid;
-                if(sewerCheek && toe>0)sample=Math.Max(0,sample);
-                if((uint)sample>=h || !outside && (!Edited(sample*w+x) || (bandMask[sample*w+x]&Projected)==0))continue;
-                foreach(var band in bands)
-                {
-                    if(band.GradeFoot || col<band.Left || col>=band.Right || band.Open(col,mid+editedArea.Y))continue;
-                    int start=(int)MathF.Floor(band.Top(col))-editedArea.Y;
-                    int end=band.BaseRow(col)-editedArea.Y;
-                    if(start>=mid || end<=mid || Math.Abs(start-lip)>24 || Math.Abs(end-toe)>24 ||
-                        profile.Art.Tall!=(band.Rise(col)>80))continue;
-                    float axis=CliffArt.Edge(profile.Art.Foot,bottom,u+.5f);
-                    // A stroke selects a stamp. Its endpoints can enlarge
-                    // the strip to clear, but never trim the stone itself.
-                    int last=Math.Max(end,bottom);
-                    sections[(bottom,x)]=new(lip,toe,band.Floor+band.Rise(col),band.Floor,
-                        axis,last,profile,u,bottom-64){DrawnTop=Math.Min(start,lip)};
-                    break;
-                }
-            }
-        }
-        FittedRockColumns=sections.Keys.Count(key=>(uint)key.X<w);
-        if(FittedRockColumns>0)
-        {
-            BuildRockFaces(sections,bounded);
-            // A transparent nick higher in 516/519 can break the vertical
-            // scan. Extend the neighbouring round stone only into painted
-            // face cells already enclosed by the artist's edge.
-            foreach(var ((_,x),rock) in sections)
-            {
-                if(rock.Profile.Art.Lower is not (516 or 519))continue;
-                int dir=rock.Profile.Art.Lower==516?-1:1;
-                if((uint)x>=w || (uint)(rock.Column+dir)>=16 ||
-                    rock.Profile.Columns[rock.Column+dir]!=null)continue;
-                for(int y=Math.Max(0,rock.Origin+22);y<Math.Min(h,rock.Origin+49);y++)
-                {
-                    int source=y*w+x;
-                    if((bandMask[source]&Sculpted)==0 || !IsFace(source))continue;
-                    var edge=Corners(source);
-                    for(int k=1;k<=5 && (uint)(rock.Column+dir*k)<16;k++)
-                    {
-                        int u=x+dir*k,i=y*w+u;
-                        if((uint)u>=w || (bandMask[i]&(Projected|Sculpted|Passage|Walkway))!=Projected ||
-                            !IsFace(i) || ProtectedSurface(u,y))break;
-                        var prior=HasCorners(i)?Corners(i):new BankCell(Height(i),Height(i),Height(i),Height(i));
-                        float Round(float z,int row,float original)
-                        {
-                            float t=Smooth(Math.Min(row-rock.Origin-22,49+rock.Origin-row)/7f);
-                            return original+t*(MathF.Max(rock.Low,z-.23f*(2*k-1))-original);
-                        }
-                        float a=dir<0?edge.A:edge.B,b=dir<0?edge.D:edge.C;
-                        var cell=dir<0?new BankCell(Round(a,y,prior.A),a,b,Round(b,y+1,prior.D)):
-                            new BankCell(a,Round(a,y,prior.B),Round(b,y+1,prior.C),b);
-                        SurveyCell(u,y,cell,true);
-                        bandMask[i]|=Sculpted;
-                        edge=cell;
-                    }
-                }
-            }
-        }
-        // The authored Forest courses also meet when a narrow crop
-        // contains only their guide surfaces, with no relief stamps.
-        if(bounded || FittedRockColumns>0)WeldDrawnRocks();
-    }
-
-    // At a missing or cropped stack (a cave jamb, for example), the
-    // planar infill must meet the rock at the very same vertex. Keep
-    // separate vertices on opposite sides of a deliberate hard edge.
-    void WeldDrawnRocks()
-    {
-        bool Face(int i)=>(bandMask![i]&(Projected|Passage|Walkway))==Projected && !IsRamp(i);
-        BankCell Read(int i)
-        {
-            if(HasCorners(i))return Corners(i);
-            float z=Height(i);
-            return new(z,z,z,z);
-        }
-        void Weld(int x,int y)
-        {
-            int i=y*w+x;
-            bool nw=y>0 && x>0 && Face(i-w-1),ne=y>0 && x<w && Face(i-w);
-            bool sw=y<h && x>0 && Face(i-1),se=y<h && x<w && Face(i);
-            var a=nw?Read(i-w-1):default;
-            var b=ne?Read(i-w):default;
-            var c=sw?Read(i-1):default;
-            var d=se?Read(i):default;
-            float sum=0,stone=0;
-            int count=0,fitted=0;
-            void Add(int index,float z)
-            {
-                if((bandMask![index]&Sculpted)!=0){stone+=z;fitted++;}
-                sum+=z;
-                count++;
-            }
-            if(nw)Add(i-w-1,a.C);
-            if(ne)Add(i-w,b.D);
-            if(sw)Add(i-1,c.B);
-            if(se)Add(i,d.A);
-            float z=fitted>0?stone/fitted:sum/count;
-            if(nw && a.C!=z)SurveyCell(x-1,y-1,a with {C=z},IsFace(i-w-1));
-            if(ne && b.D!=z)SurveyCell(x,y-1,b with {D=z},IsFace(i-w));
-            if(sw && c.B!=z)SurveyCell(x-1,y,c with {B=z},IsFace(i-1));
-            if(se && d.A!=z)SurveyCell(x,y,d with {A=z},IsFace(i));
-        }
-        for(int y=0;y<h;y++)
-        for(int x=editedLeft;x<editedRight;x++)
-        {
-            int i=y*w+x;
-            if(!Face(i))continue;
-            var a=Read(i);
-            if(x>0 && Face(i-1))
-            {
-                var b=Read(i-1);
-                if(a.A!=b.B)Weld(x,y);
-                if(a.D!=b.C)Weld(x,y+1);
-            }
-            if(y>0 && Face(i-w))
-            {
-                var b=Read(i-w);
-                if(a.A!=b.D)Weld(x,y);
-                if(a.B!=b.C)Weld(x+1,y);
-            }
-        }
+        BuildRockFaces(sections,art);
     }
 
     Dictionary<int,float> rockCaps=new();
 
-    void BuildRockFaces(Dictionary<(int Bottom,int X),CliffSection> sections,bool bounded=false,SpriteProfiles? capArt=null)
+    void BuildRockFaces(Dictionary<(int Bottom,int X),CliffSection> sections,SpriteProfiles? capArt)
     {
         foreach(var (key,current) in sections)
         {
@@ -976,7 +791,7 @@ internal sealed partial class Terrain
             var left=west.Column==current.Column?west:Neighbor(west,x-1,-1);
             var right=east.Column==current.Column?east:Neighbor(east,x+1,1);
             int firstLip=Math.Min(current.Lip,Math.Min(west.Lip,east.Lip));
-            int a=Math.Max(0,Math.Min(current.DrawnTop??(current.FootRow-terraceRise),firstLip-5));
+            int a=Math.Max(0,Math.Min(current.FootRow-terraceRise,firstLip-5));
             int b=Math.Max(current.FootRow,Math.Max(current.Toe,Math.Max(west.Toe,east.Toe)));
             if(current.Profile.HasChips || west.Profile.HasChips || east.Profile.HasChips)
                 b=Math.Min(h,Math.Max(b,current.Origin+64));
@@ -1006,27 +821,6 @@ internal sealed partial class Terrain
                 if(!HilltopDry(tile) && capArt?.CliffCapToe(i)!=current.FootRow ||
                     tile.Molten || tile.NativeGrade!=null || tile.CliffOpening || IsRamp(i))continue;
                 var cell=new BankCell(top.L,top.R,next.R,next.L);
-                if(current.DrawnTop.HasValue)
-                {
-                    // Do not fill a path through a wall or turn an edge
-                    // between adjoining regions into additional rock.
-                    if((bandMask![i]&(Passage|Walkway|RiverCrossing))!=0 || ProtectedSurface(x,y) ||
-                        CoastAt(x,y)!=null || tile.Material is not (null or Kind.Ridge))continue;
-                    if(bounded && (bandMask[i]&Projected)==0 &&
-                        ((bandMask[i]&Shelf)==0 || Height(i)!=(y<current.Lip?current.High:current.Low)))continue;
-                    if(!IsFace(i) && Height(i)!=current.Low && Height(i)!=current.High)continue;
-                    if(!Edited(i))
-                    {
-                        if(y<firstLip || y>=current.Toe && !current.Profile.HasChips)continue;
-                        editedGround![i]=true;
-                    }
-                    SurveyCell(x,y,cell,y>=firstLip && cell.Center<current.High);
-                    if(y<firstLip+GroundTiers.EdgePadding)rockCaps[i]=current.High;
-                    bandMask[i]=(byte)((bandMask[i]&~Shelf)|Projected|Sculpted);
-                    int v=(int)MathF.Floor(y+.5f+cell.Center);
-                    if((uint)v<h)bandMask[v*w+x]|=Plan;
-                    continue;
-                }
                 if(HasCorners(i) || Traced(i) || IsFace(i) &&
                     (y<current.FootRow-terraceRise || y>=current.FootRow))continue;
                 if(y<firstLip || cell.Center>=current.High)

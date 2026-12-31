@@ -39,39 +39,6 @@ internal static class WildernessPerimeter
 
     internal static bool CoversTile(int x,int y)=>x*16 is >=Left and <Right && y*16 is >=Top and <Bottom;
 
-    internal static ElevationEdits Guides(ElevationEdits survey)
-    {
-        var lines=new TerrainLineBuilder(survey);
-        Wall(Crest[..6],Toe[..6]);
-        Wall(Crest[10..16],Toe[10..15]);
-        Wall(Crest[19..38],Toe[19..37]);
-        lines.Rim(WithContact(Crest[5..11],Toe[5]));
-        lines.Rim(WithContact(Crest[15..20],Toe[14]));
-        lines.Rim(WithContact(Crest[37..],Toe[36]));
-        lines.Edge(Point(Crest[10]),(1199,672),(1201,696),Point(Toe[10]));
-        lines.Edge(Point(Crest[19]),(1129,895),(1134,919),Point(Toe[19]));
-
-        var replace=survey.Stencils.Where(piece=>
-            TryRead((piece.AX+piece.BX)/2,(piece.AY+piece.BY)/2,out _))
-            .Select(piece=>piece.Edge).ToHashSet();
-        var native=survey.NativeGuides.ToHashSet();
-        return survey.Keep(survey.Pins,Enumerable.Range(0,survey.Edges.Length)
-            .Where(i=>!native.Contains(survey.Edges[i]) || !replace.Contains(survey.Edges[i])).ToArray())
-            .AddSurvey(lines.Finish(survey:true),matchPaint:false);
-
-        void Wall(Vector2[] crest,Vector2[] toe)=>
-            lines.SurveyWall(crest.Reverse().Select(Point).ToArray(),toe.Reverse().Select(Point).ToArray());
-
-        static (int X,int Y)[] WithContact(Vector2[] line,Vector2 contact)
-        {
-            int next=Array.FindIndex(line,p=>p.Y>contact.Y);
-            if(next<0)next=line.Length;
-            return line.Take(next).Append(contact).Concat(line.Skip(next)).Select(Point).ToArray();
-        }
-
-        static (int X,int Y) Point(Vector2 p)=>((int)p.X,(int)p.Y);
-    }
-
     sealed class Field
     {
         readonly float[] height;

@@ -12,7 +12,7 @@ internal static class ConnectedCourseChecks
         var choices=new Dictionary<SpriteKey,SpriteTile>();
         TerrainSpriteMap Build()
         {
-            var builder=new TerrainSpriteMap.Builder(2,4,TerrainLayout.Farm,choices);
+            var builder=new TerrainSpriteMap.Builder(2,4,TerrainLayout.Outdoor,choices);
             for(int x=0;x<2;x++)
             for(int y=0;y<4;y++)
             {
@@ -187,7 +187,7 @@ internal static class ConnectedCourseChecks
         }
         check(complete,"all registered terrain models resolve to indexed source geometry with complete pixel coverage");
 
-        var source=new TerrainSpriteMap.Builder(1,1,TerrainLayout.Farm);
+        var source=new TerrainSpriteMap.Builder(1,1,TerrainLayout.Outdoor);
         const string family="outdoorsTileSheet";
         source.Add(0,0,new(family,"Back",537,TerrainRole.Ground),sample:(_,_)=>0xff123456u);
         source.Add(0,0,new(family,"Buildings",416,TerrainRole.Wall),

@@ -99,22 +99,11 @@ internal static class FarmGroundChecks
             GroundTiers.GrassOverlay(326) && !GroundTiers.GrassOverlay(129),
             "an upper ground layer can lighten turf while painted roots remain separate");
 
-        var cut=new TerrainLineBuilder();
-        cut.Wall(new (int,int)[]{(8,8),(60,8)},new (int,int)[]{(8,56),(60,56)});
-        cut.Edge((8,8),(8,56));
-        cut.Edge((60,8),(60,56));
-        var clean=cut.Finish();
-        var arm=clean.Stencils.First(s=>s.Line==CliffLine.Single && s.AX==8 && s.AY==30);
-        var doubled=clean with {Stencils=clean.Stencils.Append(arm with {BY=33}).ToArray()};
-        var network=new CliffNetwork(doubled);
-        check(network.Faces().Count()==1 && network.Drawing.Stencils.Length==doubled.Stencils.Length,
-            "a short duplicated side chord cannot split an entire wall or rewrite the draft");
-
         // Provide the native layers even for a small capture. A region's
         // coordinates by themselves must never create a wall.
         TerrainSpriteMap Native(int rows,Func<int,int,int> stone)
         {
-            var map=new TerrainSpriteMap.Builder(w/16,rows,TerrainLayout.Farm);
+            var map=new TerrainSpriteMap.Builder(w/16,rows,TerrainLayout.Outdoor);
             for(int y=0;y<rows;y++)
             for(int x=0;x<w/16;x++)
             {
@@ -126,8 +115,8 @@ internal static class FarmGroundChecks
             return map.Finish();
         }
         var farm=new Frame(w,h,frame.Rgb,frame.Owner,frame.Sprites,Array.Empty<Vector2>(),
-            Tiles:tiles,Area:new(0,0,w,h),FarmCliffs:true)
-            {Reconstruction=Reconstruction.Game,NativeFarmCourses=true,Profiles=new SpriteProfiles(w,h),
+            Tiles:tiles,Area:new(0,0,w,h),PlumbBanks:true)
+            {Reconstruction=Reconstruction.Game,Profiles=new SpriteProfiles(w,h),
              TerrainSprites=Native(h/16,(_,y)=>y==2?414:0)};
         var rear=new Scene(farm);
         check(rear.Terrain!.StairShoulderBack(38*w+8) && rear.Height[46*w+8]>=50 &&
@@ -152,8 +141,8 @@ internal static class FarmGroundChecks
         for(int j=1;j<=3;j++)wallTiles[7*6+j]=new(false,CliffFoot:542,Cliff:sprigs);
         var planted=new Scene(new Frame(w,160,new byte[w*160*3],new int[w*160],
             new[]{new Sprite(Kind.Ground,0,0,w,160)},Array.Empty<Vector2>(),Tiles:wallTiles,
-            Area:new(0,0,w,160),FarmCliffs:true){Profiles=new SpriteProfiles(w,160),
-            Reconstruction=Reconstruction.Game,NativeFarmCourses=true,
+            Area:new(0,0,w,160),PlumbBanks:true){Profiles=new SpriteProfiles(w,160),
+            Reconstruction=Reconstruction.Game,
             TerrainSprites=Native(10,(_,y)=>y is >=4 and <=7?new[]{446,447,448,542}[y-4]:0),
             TurfHeights=Enumerable.Repeat((byte)32,(w+1)*161).ToArray()});
         var land=planted.Terrain!;
@@ -169,14 +158,6 @@ internal static class FarmGroundChecks
         }),"the three planted cliff tiles share their baked relief with game picks and orbit");
         check(land.Height(62*w+40) is >54 and <=56 && land.Height(71*w+40)<54,
             "the upper lawn bevels to the cut without lifting the stone beneath");
-        var variant=FarmSideMesh.Trace(false,(u,v)=>u<(v<8?10:12)?0xff229911u:0xff2244bbu);
-        var sideRun=new FarmSideMesh(0,0,false,56,0,variant.Concat(variant).ToList());
-        check(variant.Distinct().Count()==2 && sideRun.Panels.All(p=>float.IsFinite(p.Normal.Z)) &&
-            sideRun.Panels.Where(p=>p.Normal.Z<.99f).All(p=>p.A.Y==p.B.Y && p.C.Y==p.D.Y) &&
-            sideRun.Height(3,3)<0 && sideRun.Height(3,12)==0 && sideRun.Height(7,12)==-56,
-            "a variable edge falls at fixed world Y and meets the second tile on the same contour");
-        check(sideRun.Panels.All(p=>new[]{p.A,p.B,p.C,p.D}.All(v=>v.Y-v.Z<=sideRun.Length)),
-            "the end of the side sprite does not project a wall into the next tile");
         var flowers=Builder.Make(Design.MapFarmFlowers,16,16,9);
         check(flowers.WorldFaces.Length>120 && new[]{(10,2),(4,8),(13,10)}.All(p=>
             flowers.Hit(p.Item1,p.Item2,out _,out _)),
@@ -189,8 +170,8 @@ internal static class FarmGroundChecks
         }
         var altar=new Terrain(new Frame(w,160,new byte[w*160*3],new int[w*160],
             new[]{new Sprite(Kind.Ground,0,0,w,160)},Array.Empty<Vector2>(),Tiles:shrine,
-            Area:new(0,0,w,160),FarmCliffs:true){Profiles=new SpriteProfiles(w,160),
-            Reconstruction=Reconstruction.Game,NativeFarmCourses=true,
+            Area:new(0,0,w,160),PlumbBanks:true){Profiles=new SpriteProfiles(w,160),
+            Reconstruction=Reconstruction.Game,
             TerrainSprites=Native(10,(x,y)=>x is >=1 and <=3 && y is >=4 and <=7?
                 y==4?467:1906+(y-5)*25+x-1:0)},shrine);
         check(altar.Height(112*w+36)==11 && altar.Height(115*w+40)==11 &&

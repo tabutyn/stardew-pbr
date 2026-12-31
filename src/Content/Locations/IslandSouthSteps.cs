@@ -31,15 +31,6 @@ internal static class IslandSouthSteps
         Ease=GroundRamp.ApproachEase(Rows*16,StairHead,camera)
     };
 
-    internal static ElevationEdits Guides(ElevationEdits survey)=>survey with
-    {
-        Stairs=survey.Stairs.Concat(new StairGuide[]
-        {
-            new(true,West[0],0,East[0],0){Free=true},
-            new(false,West[^1],Rows*16,East[^1],Rows*16){Free=true}
-        }).Distinct().ToArray()
-    };
-
     internal static bool Native(Func<int,int,int> sand,Func<int,int,int> stone)
     {
         if((stone(Left-1,0),stone(Right,0),stone(Right,6))!=(394,391,541) ||

@@ -10,5 +10,4 @@
     <EmbeddedResource Include="$(MSBuildThisFileDirectory)../sprite-inventory.json" LogicalName="StardewPBR.SpriteInventory" />
     <EmbeddedResource Include="$(MSBuildThisFileDirectory)../world-note-deletions.json" LogicalName="StardewPBR.WorldNoteDeletions" />
   </ItemGroup>
-  <Import Project="$(MSBuildThisFileDirectory)TerrainSeeds.targets" />
 </Project>

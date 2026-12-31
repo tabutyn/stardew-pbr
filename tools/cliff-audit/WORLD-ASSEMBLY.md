@@ -121,7 +121,7 @@ Run the following from the repository root with the game binaries directory in `
 dotnet run --project tools/cliff-audit -c Release -p:GamePath="$game" -- "$content" --final
 ```
 
-Append one or more exact map asset names such as `Maps/BusStop` for a focused run. Each output line measures a map and season. The scan includes installed base maps with Back and Buildings layers and known outdoor cliff courses or outdoor and island sheets. It uses the shared terrain assembly, seeded guides, seasonal rock profiles and ground survey. Dynamic props, private terrain drafts, runtime map patches and water surfaces are outside this check.
+Append one or more exact map asset names such as `Maps/BusStop` for a focused run. Each output line measures a map and season. The scan includes installed base maps with Back and Buildings layers and known outdoor cliff courses or outdoor and island sheets. It uses the shared terrain assembly, native tile layers and seasonal rock profiles. Dynamic props, runtime map patches and water surfaces are outside this check.
 
 For each pair of adjacent dry pixels the scan compares both ends of the common edge after projection. It repeats the comparison without grass relief to isolate gaps introduced by the grass pass. A gap over 0.01 on a previously joined edge fails the scan unless the renderer closes a real rock lip within two grass tiers. The scanner counts these closures in `capJoints`. The Bus Stop also requires the expected west bench heights, continuous edges through the marked return and explicit support for every remaining dry step. Nonfinite heights fail everywhere.
 

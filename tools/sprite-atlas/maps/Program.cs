@@ -16,7 +16,7 @@ static (TerrainLayout layout,TerrainSpriteMap? sprites,TileInfo[]? flags) Landsc
     bool outdoor=map.TileSheets.Any(t=>ShoreCatalog.Family(t.ImageSource)=="outdoorsTileSheet");
     bool forest=name=="Forest" && objects!=null && objects.LayerWidth*16==ForestLines.Size &&
         objects.LayerHeight*16==ForestLines.Size && ForestLines.Matches((x,y)=>MapTerrain.Stone(objects.Tiles[x,y]));
-    var layout=MapTerrain.LayoutFor(map,name=="Town",forest,name=="Farm",name=="Backwoods",outdoor,out bool standard);
+    var layout=MapTerrain.LayoutFor(map,name=="Town",forest,outdoor);
     var source=new TerrainSpriteMap.Builder(width,height,layout,preview?.Assignments);
     var ids=new Dictionary<TileSheet,int>();
     foreach(var layer in map.Layers)
@@ -61,7 +61,7 @@ static (TerrainLayout layout,TerrainSpriteMap? sprites,TileInfo[]? flags) Landsc
         name=="Island_N",name=="Island_S",name=="Island_W",name.StartsWith("Mines/Volcano"));
     if(layout!=TerrainLayout.Outdoor && preview==null)return (layout,sprites,null);
     var flags=MapTerrain.ReadSprites(input,width*16,height*16,0,0,null,out bool fixedTerraces,name=="Mountain",sprites);
-    if(preview!=null)preview.Assemble(sprites,flags,standard,fixedTerraces,forest,name);
+    if(preview!=null)preview.Assemble(sprites,flags,fixedTerraces,forest,name);
     return (layout,sprites,flags);
 }
 static CaveCourses Caves(string asset,xTile.Map map,bool basalt){
@@ -234,7 +234,7 @@ foreach(var pair in maps)Site(pair.Key,pair.Value);
 Console.WriteLine($"Maps: {maps.Count}, frames: {frames.Count}, grids: {meshes.Count}, unknown: {absent.Count}");
 Console.WriteLine(string.Join(",",absent.Take(50)));
 using var fileOut=File.Create("study.json");
-JsonSerializer.Serialize(fileOut,new {records,frames,cols,seasons,meshes,assets=maps.Count,absent,version="fe8084d",rise=SpriteTile.Rise});
+JsonSerializer.Serialize(fileOut,new {records,frames,cols,seasons,meshes,assets=maps.Count,absent,version="a7787e1",rise=SpriteTile.Rise});
 }
 sealed class Services:IServiceProvider{public object? GetService(Type t)=>null;}
 }

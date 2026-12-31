@@ -185,7 +185,7 @@ internal static class WorldChecks
         var merged=new Dictionary<int,Sprite>();
         land.Join(owner,kinds,merged);
         var deck=kinds.Select((kind,i)=>merged.GetValueOrDefault(i,new Sprite(kind,0,0,w,h))).ToArray();
-        var bank=new Scene(new Frame(w,h,new byte[w*h*3],owner,deck,Array.Empty<Vector2>(),FarmCliffs:true));
+        var bank=new Scene(new Frame(w,h,new byte[w*h*3],owner,deck,Array.Empty<Vector2>(),PlumbBanks:true){DetachedCliffs=true});
         foreach(bool east in new[]{true,false})
         {
             int X(int x)=>east?w-x-1:x;
