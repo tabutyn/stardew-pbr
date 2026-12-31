@@ -24,7 +24,7 @@ internal sealed partial class Builder
         Design.MapCenterHearth or Design.MapCenterTank or Design.MapCenterBoiler or Design.MapCenterPipe or Design.MapCenterFloorPipe or Design.MapCenterVault or
         Design.MapGuildHearth or Design.MapGuildShelf or Design.MapGuildTable or Design.MapGuildStool or
         Design.MapStationCanopy or Design.MapStationBench or Design.MapStationChair or
-        Design.MapSummitSeat or Design.MapDungeonLadder or Design.MapSewerGrate or Design.MapSewerArch or
+        Design.MapSummitSeat or Design.MapDungeonTimber or Design.MapDungeonLadder or Design.MapSewerGrate or Design.MapSewerArch or
         Design.MapSwampHut or Design.MapSwampTree or Design.MapSwampSapling or
         Design.MapFestivalStall or Design.MapFestivalEggTent or Design.MapFestivalKitchen or Design.MapFestivalArena or
         Design.MapFestivalWagon or Design.MapFestivalPig or Design.MapFestivalCotSide or Design.MapFestivalCotFront or

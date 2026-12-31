@@ -173,7 +173,7 @@ void gatherLight(vec3 point,vec3 face,out vec3 wide,out vec3 bounce,out float we
 // both the local source and merged incident field under the current pose.
 // Never write moving color to a cached probe or the direct-light table.
 uniform sampler2D scatterDepth;
-uniform vec3 scatterView;
+uniform vec4 scatterView;
 vec3 slimeReturn(vec3 point,vec3 plane,vec4 group,inout vec4 moment) {
     vec3 sum=vec3(0.);
     for(int j=0;j<int(group.w);j++) {
@@ -183,7 +183,10 @@ vec3 slimeReturn(vec3 point,vec3 plane,vec4 group,inout vec4 moment) {
         ray.z*=params.x;
         float d2=dot(ray,ray);
         float radius=body.w;
-        if(d2>=16.*radius*radius || dot(plane,ray)<=0.)continue;
+        // Contact colour belongs to the supporting ground. A wall top
+        // can face a raised gel body but is a separate surface.
+        if(d2>=16.*radius*radius || dot(plane,ray)<=0. || plane.z<.65 ||
+            point.z>filtering.w+1.5 || point.z<filtering.w-4.)continue;
         vec2 anchor=(body.xy-vec2(0.,filtering.w)-2.5)*.25;
         vec2 base=floor(anchor),f=fract(anchor);
         vec3 light=vec3(0.);
@@ -197,17 +200,21 @@ vec3 slimeReturn(vec3 point,vec3 plane,vec4 group,inout vec4 moment) {
             vec2 w=mix(1.-f,f,corner);
             light+=(SAMPLE(sentLight,uv).rgb+SAMPLE(closeBounce,uv).rgb)*w.x*w.y;
         }
-        // Test the shared terrain chart along the receiver-to-body path.
-        // Even two slimes in adjacent corridors cannot tint each other's
-        // floor through the intervening stone.
-        float steps=ceil(length(ray.xy)*(scatterView.z>0.?1.:.25));
+        // A four-pixel probe can miss a thin wall. Trace in world space
+        // against the same tilted depth views as ceiling and pose shadows.
+        bool detailed=scatterView.z>0. || scatterView.w>0.;
+        float steps=ceil(length(ray.xy)*(detailed?1.:.25));
         for(float i=1.;i<steps;i+=1.) {
             vec3 p=mix(point,body.xyz,i/steps);
             vec2 uv=(p.xy-vec2(0.,filtering.w))/(4.*chart.xy);
             if(SAMPLE(terrain,uv).w>p.z+1.5){light=vec3(0.);break;}
-            if(scatterView.z>0.) {
-                vec2 map=(p.xy+vec2(.125,-.125)*p.z)/scatterView.xy;
-                if((.5-SAMPLE(scatterDepth,map).r)*scatterView.z>p.z+1.){light=vec3(0.);break;}
+            if(detailed) {
+                vec2 projected=p.xy+vec2(.125,-.125)*p.z;
+                // Only the ceiling image is padded to whole probe cells.
+                if((scatterView.w>0. && (.5-SAMPLE(sunA,projected/(chart.xy*4.)).r)*scatterView.w>p.z+1.) ||
+                   (scatterView.z>0. && (.5-SAMPLE(scatterDepth,projected/scatterView.xy).r)*scatterView.z>p.z+1.)) {
+                    light=vec3(0.);break;
+                }
             }
         }
         vec3 tint=max(filtering.rgb-vec3(.065),vec3(0.))/.68;

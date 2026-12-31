@@ -176,7 +176,12 @@ internal static class DungeonArt
         }
     }
 
-    internal static bool Model(Design design)=>design is Design.MapDungeonLadder or Design.MapDungeonElevator;
+    internal static bool Model(Design design)=>design is Design.MapDungeonLadder or Design.MapDungeonElevator or Design.MapDungeonTimber;
+
+    // Each end and each repeated centre is one post, irrespective of the
+    // number of bays. The winch replaces a centre beam, not its backing.
+    internal static bool Timber(int cap,int row,int tile)=>cap is >=4 and <=6 && (uint)row<4 &&
+        (tile==cap+Columns*row || (cap,row,tile) is (5,2,50) or (6,1,51));
 
     internal static bool Tile(Design design,int row,int tile)=>design switch
     {
@@ -190,6 +195,18 @@ internal static class DungeonArt
     internal static bool Ink(Design design,int u,int v)
     {
         int tile=u/16+Columns*(v/16),x=u&15,y=v&15;
+        if(design==Design.MapDungeonTimber)
+        {
+            // The slivers between the posts and both headers show the
+            // actual chamber rock, even though the atlas is opaque.
+            if(tile==51)return true;
+            int row=tile==50?2:tile/Columns;
+            int column=tile==50?5:tile%Columns;
+            int line=16*row+y;
+            bool beam=line is >=14 and <=19 or >=36 and <=41;
+            return beam && !(column==4 && x==0 || column==6 && x==15) ||
+                line>=9 && x is >=5 and <=10 || tile==50 && y<=9;
+        }
         if(design==Design.MapDungeonLadder)
         {
             int row=(tile-67)/Columns*16+y;
@@ -265,6 +282,15 @@ internal static class MasteryCaveArt
 
 internal sealed partial class Builder
 {
+    void MapDungeonTimber()
+    {
+        // At game pitch a point on a post occupies row 64-depth-Z.
+        // Keep both headers proud of the uprights and the rock behind.
+        Box(5,11,3,7,0,48);
+        Box(0,16,1,4,42,46);
+        Box(0,16,1,4,20,24);
+    }
+
     void MapDungeonLadder()
     {
         Box(1.7f,4.4f,2,5,0,59);

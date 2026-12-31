@@ -475,6 +475,7 @@ internal sealed partial class Builder
         // The measured stone bowl rim reaches the top edge. Its own
         // curve already fits the canvas, so retain the exact water Z.
         if(shape==Design.MapMineHatch)zScale=1;
+        if(shape==Design.MapDungeonTimber)zScale=Min(1,zScale);
         if(BeachPierArt.Model(shape))zScale=Min(1,zScale);
         if(PetBowlModel(shape) && width==PetBowlSize && height==PetBowlSize)zScale=1;
         // The chimney does not change the height of the existing stump.
@@ -519,7 +520,7 @@ internal sealed partial class Builder
             Design.Pond=>1, Design.DeluxeCoop or Design.MapMuseum=>3, Design.MiniFridge when turn>0=>5, _=>0
         };
         return new(triangles.ToArray(),width,height,depth,RaisedParts(shape) || TownStreet.Fixture(shape) || TownStreet.Building(shape),
-            forwardDepth:forwardDepth,separateShadowParts:shape==Design.MapFishShop || FarmKitchen.Model(shape) || shape is Design.Smoker or Design.CookoutFire || TownStreet.Fixture(shape) || TownStreet.Building(shape) || shape==Design.MapMarketVan || HutchHardware.Model(shape) || GlassRoomArt.Model(shape) || MeasuredCraftable(shape) || PetBowlModel(shape) || shape is Design.Shed or Design.Coop or Design.BigCoop or Design.DeluxeCoop or Design.Mailbox or Design.Well or Design.Mill or Design.Stable or Design.Hutch or Design.ShippingBin or Design.GoldClock or Design.Hut or Design.MapDungeonLadder or Design.MapSewerGrate or Design.MapGuildHearth or Design.MapGuildShelf or Design.MapGuildStool or Design.MapFieldTable or Design.MapFieldDesk or Design.MapStationCanopy or Design.MapStationChair or Design.MapMuseumFireplace or Design.MapMuseumBookcase or Design.MapMuseumReadingTable or Design.MapMuseumStudyDesk or Design.MapSaloonPool or Design.MapSaloonStool or Design.MapSaloonHearth or Design.MapSaloonShelves
+            forwardDepth:forwardDepth,separateShadowParts:shape==Design.MapFishShop || FarmKitchen.Model(shape) || shape is Design.Smoker or Design.CookoutFire || TownStreet.Fixture(shape) || TownStreet.Building(shape) || shape==Design.MapMarketVan || HutchHardware.Model(shape) || GlassRoomArt.Model(shape) || MeasuredCraftable(shape) || PetBowlModel(shape) || shape is Design.Shed or Design.Coop or Design.BigCoop or Design.DeluxeCoop or Design.Mailbox or Design.Well or Design.Mill or Design.Stable or Design.Hutch or Design.ShippingBin or Design.GoldClock or Design.Hut or Design.MapDungeonTimber or Design.MapDungeonLadder or Design.MapSewerGrate or Design.MapGuildHearth or Design.MapGuildShelf or Design.MapGuildStool or Design.MapFieldTable or Design.MapFieldDesk or Design.MapStationCanopy or Design.MapStationChair or Design.MapMuseumFireplace or Design.MapMuseumBookcase or Design.MapMuseumReadingTable or Design.MapMuseumStudyDesk or Design.MapSaloonPool or Design.MapSaloonStool or Design.MapSaloonHearth or Design.MapSaloonShelves
             or Design.MapClinicCurtain or Design.MapClinicCurtainSide
             or Design.MapScienceBed or Design.MapScienceShelf or Design.MapScienceTable or Design.MapScienceSeat
             or Design.MapGlassRear or Design.MapGlassLeft or Design.MapGlassRight or Design.MapGlassShelf

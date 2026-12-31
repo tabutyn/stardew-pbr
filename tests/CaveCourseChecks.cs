@@ -72,6 +72,9 @@ internal static class CaveCourseChecks
             DungeonArt.Surface(64)==Kind.Ridge && DungeonArt.Surface(48)==Kind.Ridge &&
             !DungeonArt.Ink(Design.MapDungeonElevator,2,48),
             "both elevator states, the call plate backing and ladder share the enclosing course");
+        check(Layout(new[]{4,20,36,52}).Count==1 && Layout(new[]{5,21,50,53}).Count==1 &&
+            Layout(new[]{6,22,38,54}).Count==1 && Layout(new[]{4,22,38,54}).Count==0,
+            "a complete timber stack carries one uninterrupted rock course behind the posts");
         var twoFeet=new CaveCourses(3,8,(x,y)=>{
             int id=x switch {1 when y>=4=>71+16*(y-4),2 when y<4=>73+16*y,_=>-1};
             return id<0?null:new CaveCourses.Stamp("mine",id,Enumerable.Repeat((byte)12,16).ToArray());

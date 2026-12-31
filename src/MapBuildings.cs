@@ -1658,6 +1658,15 @@ internal sealed partial class MapBuildings
         for(int x=0;x<walls.LayerWidth;x++)
         {
             if(walls.Tiles[x,y] is not { } tile || tile.TileSheet!=sheet)continue;
+            if(tile.TileIndex is >=4 and <=6 && y+4<=walls.LayerHeight)
+            {
+                int cap=tile.TileIndex;
+                if(Enumerable.Range(1,3).All(row=>walls.Tiles[x,y+row] is { } piece &&
+                    piece.TileSheet==sheet && DungeonArt.Timber(cap,row,piece.TileIndex)))
+                    RegisterPart(new(Design.MapDungeonTimber,x*16,y*16,(x+1)*16,(y+4)*16),layers,sheet,
+                        (u,v,index)=>u==0 && DungeonArt.Timber(cap,v,index));
+                continue;
+            }
             int rows=tile.TileIndex switch {67=>4,48 or 80=>3,173=>1,_=>0};
             if(rows==0 || y+rows>walls.LayerHeight)continue;
             var design=tile.TileIndex switch {67=>Design.MapDungeonLadder,48 or 80=>Design.MapDungeonElevator,_=>Design.MapMineHatch};

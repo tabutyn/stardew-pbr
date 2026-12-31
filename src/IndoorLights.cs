@@ -91,11 +91,12 @@ internal readonly record struct InteriorLight(InteriorLightKind Role,Vector2 Pix
         // Stand clear of the wall along the camera ray. Preserve the
         // luminous pixel while keeping the light outside its own mesh.
         var p=source?.Point??ArtCamera.Surface(Pixel.X,Pixel.Y,Math.Max(14,scene.Terrain?.Height(i)??0)+4);
-        // Sample already clears a fitted casing by four. Too much
-        // additional lift shortens every rock's shadow to a contact spot.
-        float lift=source.HasValue?2:3;
+        // Leave room for the boulders beside the lamp without lifting
+        // the filament so far that foreground rock shadows disappear.
+        float lift=source.HasValue?4:3;
         p+=new Vector3(0,lift,lift);
-        return new(p,new Vector3(4.75f,3.23f,1.84f)*gain,192,ReplacedLive:true,FittedBulb:source.HasValue);
+        var power=source.HasValue?new Vector3(7.8f,5.61f,3.32f):new Vector3(4.75f,3.23f,1.84f);
+        return new(p,power*gain,source.HasValue?208:192,ReplacedLive:true,FittedBulb:source.HasValue);
     }
 
     internal Emitter? Fit(Scene scene,LampFace? face=null)

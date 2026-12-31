@@ -97,6 +97,11 @@ internal static class ProbeChecks
         var pin=new InteriorLight(InteriorLightKind.Map,new(24,40));
         var face=LampFace.Locate("Maps/townInterior",32,1344,16,16);
         var socket=pin.Fit(room,face);
+        var sconce=pin.CaveLamp(room,face);
+        check(sconce is { FittedBulb:true, Reach:208 } lamp && lamp.Color.X>=7 && lamp.Color.Y>=5 &&
+            ArtCamera.Project(lamp.Point)==new Vector2(24.5f,23.5f) &&
+            pin.CaveLamp(new Scene(background with {Rgb=new byte[rgb.Length]}),face)==null,
+            "only painted lit sconces gain the stronger chamber pool and retain bulb registration");
         check(socket is {ReplacedLive:true} bulb && bulb.Color.X>bulb.Color.Y && bulb.Color.Y>bulb.Color.Z &&
               bulb.Point.Z>room.Height[w*24+24] && ArtCamera.Project(bulb.Point)==new Vector2(24.5f,23.5f),
               "a map marker on the floor below a painted sconce emits from the visible bulb at game pitch");
@@ -255,6 +260,29 @@ internal static class ProbeChecks
         check(Added(litGel,1)>6 && Added(litGel,1)>4*Added(litGel,0) &&
             litGel[farGel]==bare[farGel] && gpu.ProbePasses==oldPasses,
             $"green slime scatters the local probe color to nearby floor without rebaking the room (+{Added(litGel,1)} green)");
+        // A wall top below the gel centre can face it without being part
+        // of the supporting floor. Orbit uses the same untagged position.
+        var floorReceiver=light.Data[nearGel];
+        light.Data[nearGel]=floorReceiver with {Position=new(160.5f,101.5f,4,1)};
+        var high=FieldImage(true);
+        light.Moving=Array.Empty<ModelInstance>();
+        check(high[nearGel]==FieldImage(true)[nearGel],"slime scatter cannot climb onto a raised wall cap");
+        light.Data[nearGel]=floorReceiver;
+        // This thin partition is absent from the coarse terrain field.
+        // The ceiling depth must block it with or without a moving map.
+        var gelDivider=new MeshBuilder();
+        gelDivider.Quad(new(150,97,0),new(170,97,0),new(170,97,18),new(150,97,18));
+        var gelBarrier=new ModelInstance(gelDivider.Finish(),default);
+        var openFloor=light.Landscape;
+        light.Landscape=new[]{openFloor[0],gelBarrier};
+        var gelScreened=FieldImage(true);
+        light.Moving=new[]{green};
+        check(FieldImage(true)[nearGel]==gelScreened[nearGel],
+            "a narrow static divider stops the green floor return across a corridor");
+        light.Landscape=openFloor;
+        light.Moving=new[]{green,gelBarrier};
+        check(FieldImage(true)[nearGel]==bare[nearGel],
+            "a movable rock blocks gel bounce independently of the static wall depth");
         light.Moving=new[]{jelly with {Transmission=SlimeLight.Transmission(5,14,250)}};
         var blueGel=FieldImage(true);
         check(Added(blueGel,2)>6 && Added(blueGel,2)>4*Added(blueGel,1),
