@@ -1,10 +1,12 @@
 const fs=require('fs'),zlib=require('zlib'),crypto=require("crypto");
-const base="native/"+(process.argv[2]||"farm3")+"/", read=s=>JSON.parse(fs.readFileSync(base+s+'.json','utf8'));
+const base=(process.argv[2]||"native/farm3")+"/", read=s=>JSON.parse(fs.readFileSync(base+s+'.json','utf8'));
 const {records,frames,cols,seasons,meshes,version,absent}=require('./maps/study.json');
+const farm=process.argv[3]?process.argv[3]+'/':base;
+const assets=new Map(fs.existsSync(farm+'sourceAssets.json')?JSON.parse(fs.readFileSync(farm+'sourceAssets.json')).map(o=>[o.id,o]):[]);
 let art=[''],shapes=[''],artIndex=new Map,shapeIndex=new Map;
 function put(a,d,s){if(!s)return 0;let hash=crypto.createHash("sha256").update(s).digest("hex");if(!d.has(hash)){d.set(hash,a.length);a.push(s)}return d.get(hash)}
 const ink=a=>put(art,artIndex,a);
-function shape(i){if(!i)return 0;let b=fs.readFileSync(base+'data/'+i+'.bin');return put(shapes,shapeIndex,b.toString("base64"))}
+function shape(i,folder=base){if(!i)return 0;let b=fs.readFileSync(folder+'data/'+i+'.bin');return put(shapes,shapeIndex,b.toString("base64"))}
 for(let [i,f] of frames.entries())if(f){
  f.c=cols[i];f.t=ink(f.t);if(seasons[i])f.s=seasons[i].map(ink);
 }
@@ -13,12 +15,19 @@ for(let f of frames)if(f)f.empty=transparent[f.t]&&(!f.s||f.s.every(id=>transpar
 const name=s=>s.replaceAll('\\','/').replace(/^Maps\//i,''), family=s=>name(s).replace(/^(spring|summer|fall|winter)_/i,'').toLowerCase();
 const native=fs.existsSync(base+'scene0.json'),sites=native?read('buildings'):{},actors=[],library=[];
 for(let i=0;i<7&&fs.existsSync(base+'scene'+i+'.json');i++){
- const s=read('scene'+i),m=records.find(r=>r.n==name(s.loc));
+ const dir=i===0&&assets.size?farm:base;
+ const s=JSON.parse(fs.readFileSync(dir+'scene'+i+'.json')),m=records.find(r=>r.n==name(s.loc));
  if(!m)throw Error(s.loc);
  m.live=s.season;m.static=[];
  for(let row of s.set){
   let {meta:e,source,art,root,proxy}=row;
-  let a={name:e.Design||e.Kind,id:e.Id,x:e.X,y:e.Y,w:e.Width,h:e.Height,asset:e.Asset,kind:e.Kind,role:e.Form,map:m.n,source,root,proxy:source=='Sheet'?proxy:e.Owner,vol:row.volume,shape:shape(row.shape),art:ink(art)};
+  let a={name:e.Design||e.Kind,id:e.Id,x:e.X,y:e.Y,w:e.Width,h:e.Height,asset:e.Asset,kind:e.Kind,role:e.Form,map:m.n,source,root,proxy:source=='Sheet'?proxy:e.Owner,vol:row.volume,shape:shape(row.shape,dir),art:ink(art)};
+  if(m.n==='Farm'&&source==='Structure'&&assets.has(row.owner)){
+   let obj=assets.get(row.owner);
+   a.whole={key:obj.Key,x:obj.x,y:obj.y,w:obj.w,h:obj.h,tx:obj.TileX,ty:obj.TileY,art:ink(obj.art),parts:obj.Parts,offset:row.offset,visible:obj.visible};
+   if(obj.Key.startsWith('log:'))a.name='Log fence #'+obj.Key.split(':')[1];
+   if(obj.Key.startsWith('plant:'))a.name=({'0,0':'Oak','3,0':'Maple','10,0':'Pine','6,0':'Tall tree','16,0':'Broad tree','13,0':'Large bush','13,3':'Small bush'})[obj.Key.split(':')[2]]||'Tree';
+  }
   if(source=='Live')actors.push(a);else m.static.push(a);
  }
 }
@@ -44,8 +53,9 @@ for(let m of records){
   keys=[...new Set(keys)].sort((a,b)=>a-b);
   if(!keys.length&&!a)return;
   let cat=/tree|bush|canopy|flower|sprout|shrub|stump|grass|plant|orchard|vine|fern|palm/i.test(label)?'Vegetation':/house|barn|mill|cabin|coop|residence|shed|shop|silo|cottage|stable|inn|saloon|tower|store|guild|mart|lodge|ranch|hut|cafe|museum|theater|hall|clinic|home|manor|smith|school|hotel|workshop|library|resort|trailer/i.test(label)?'Buildings':src=='Candidate'?'Unassigned':'Other';
+  if(a?.whole)cat=a.whole.key.startsWith('log:')?'Fences':a.whole.key.startsWith('plant:')?'Vegetation':'Buildings';
   groups.push({label,src,keys,a,cat});groupCounts[src]=(groupCounts[src]||0)+1;
-  if(src!='Snapshot')keys.forEach(k=>used.add(k));
+  if(src!='Snapshot'||a?.whole)keys.forEach(k=>used.add(k));
  }
  for(let b of sites["Maps/"+m.n]||[]){
    let keys=[];
@@ -61,18 +71,32 @@ for(let m of records){
  let raw=m.static||[];
  for(let a of raw){
   if(a.source=='Sheet'&&a.proxy>=0&&raw.some(b=>b.source=='Structure'&&b.proxy==a.proxy))continue;
-  let pixels=Buffer.from(art[a.art],"base64"),keys=[],alpha=false;
+  let frame=a.whole||a,pixels=Buffer.from(art[frame.art],"base64"),keys=[],alpha=false;
   let xy=new Set();
-  for(let y=0;y<a.h;y++)for(let x=0;x<a.w;x++){
-    if(!pixels[4*(y*a.w+x)+3])continue;
+  for(let y=0;y<frame.h;y++)for(let x=0;x<frame.w;x++){
+    if(!pixels[4*(y*frame.w+x)+3])continue;
     alpha=true;
-    let u=(a.x+x)>>4,v=(a.y+y)>>4;
+    let u=(frame.x+x)>>4,v=(frame.y+y)>>4;
     if(u>=0&&v>=0&&u<w&&v<h)xy.add(v*w+u);
   }
   if(!alpha)continue;
-  for(let p of xy)for(let l=0;l<layers.length;l++)if(matchable(l,p))keys.push(l*n+p);
+  if(a.whole){
+   for(let t of frame.parts){
+    let l=names.indexOf(t.Layer),p=t.Y*w+t.X;
+    if(l<0||p<0||p>=n)continue;
+    let f=frames[layers[l][p]];
+    if(f?.i!==t.Tile||!/^outdoorsTileSheet$/i.test(f.f))continue;
+    keys.push(l*n+p);xy.add(p)
+   }
+   frame.count=0;
+   for(let i=3;i<pixels.length;i+=4)if(pixels[i])frame.count++;
+   frame.visible=0;
+   let shown=Buffer.from(art[a.art],'base64');
+   for(let i=3;i<shown.length;i+=4)if(shown[i])frame.visible++;
+   if(!a.shape)throw Error('Missing model for '+frame.key);
+  }else for(let p of xy)for(let l=0;l<layers.length;l++)if(matchable(l,p))keys.push(l*n+p);
   a.tiles=[...xy];
-  add(a.source=='Sheet'?'Foreground cutout':a.name,'Snapshot',keys,a);
+  add(a.source=='Sheet'?'Foreground cutout':a.name,a.whole?'Native':'Snapshot',keys,a);
  }
  delete m.static;
  let todo=new Set;
