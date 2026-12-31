@@ -13,6 +13,8 @@ Use this list for work that needs coordination across Windows, macOS and Linux.
 
 **Stardew PBR - Latest** is the only launcher. Start in the real world. The user has retired the entire synthetic yard and the interactive terrain editor, including their X destinations, special geometry and shortcuts. Do not restore them. Preserve existing saves, terrain data, notes, deletion records and approvals. Use the same world builder and production renderer in every remaining developer view. These instructions supersede historical entries below.
 
+Mac baseline on a612d4f and 9aabd76. Run world-audit with the content folder followed by `--fingerprint` and retain the TSV locally for same-machine comparison. 259 maps on Mac, GPU 229 passed after fixing shared dry ground materials. Linux please check your Railroad join independently with a standalone fixture on a separate branch, keep production changes on hold. Use main for integration verification after the final handoff here. Windows please retain a terrain baseline too.
+
 ## Rendering direction for all contributors
 
 Use one geometry set and renderer for the game and all review tools. Static landscapes assemble from reusable map pieces. Dynamic sprite poses place shared 3D models. Light and shadow use those same triangles. Put fixes in the shared implementation and use tools to inspect it. See [AGENTS.md](AGENTS.md#shared-world-geometry-and-rendering).

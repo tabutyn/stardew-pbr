@@ -10,6 +10,8 @@ if(args.Length==0 || !Directory.Exists(Path.Combine(args[0],"Maps")))
     Console.Error.WriteLine("Supply the Stardew Content folder, optionally followed by map names.");
     return 2;
 }
+bool fingerprint=args.Contains("--fingerprint");
+args=args.Where(a=>a!="--fingerprint").ToArray();
 var root=Path.GetFullPath(args[0]);
 using var content=new ContentManager(new Services(),root);
 var sheets=new Dictionary<string,Sheet>(StringComparer.OrdinalIgnoreCase);
@@ -22,7 +24,7 @@ foreach(var file in Directory.EnumerateFiles(Path.Combine(root,"Maps"),"*.xnb",S
     else if(args.Length==1 || args.Contains(key[5..]))maps.Add(key);
 }
 int failed=0;
-Console.WriteLine("Map\tInputs\tPixels\tFaces\tFlights\tWater\tSources");
+Console.WriteLine("Map\tInputs\tPixels\tFaces\tFlights\tWater\tSources"+(fingerprint?"\tGeometry":""));
 foreach(string path in maps)
 {
     try { Audit(path,content.Load<xTile.Map>(path)); }
@@ -112,6 +114,10 @@ void Audit(string path,xTile.Map map)
             if(terrain.Height(y*w+x)!=0)
                 throw new InvalidDataException($"Raised rail at {x},{y}");
     }
+    // Stable, ordered bitwise fingerprint of the published terrain. Exclude
+    // contributor names so moving a rule cannot hide an actual shape change.
+    ulong digest=14695981039346656037UL;
+    void Mix(float value)=>digest=unchecked((digest^BitConverter.SingleToUInt32Bits(value))*1099511628211UL);
     var sources=new HashSet<SurfaceInput>();
     int faces=0,stairs=0;
     for(int i=0;i<owners.Length;i++)
@@ -121,11 +127,27 @@ void Audit(string path,xTile.Map map)
             string.IsNullOrEmpty(terrain.ContributorAt(i)))
             throw new InvalidDataException($"Unattributed surface at {i%w},{i/w}");
         sources.Add(terrain.SourceAt(i));
+        if(fingerprint)
+        {
+            Mix(terrain.Height(i));Mix(terrain.Bed(i));Mix((int)terrain.SourceAt(i));
+            Mix((terrain.IsFace(i)?1:0)|(terrain.IsRamp(i)?2:0)|(terrain.OpenWater(i)?4:0)|
+                (terrain.Traced(i)?8:0)|(terrain.HasCorners(i)?16:0));
+            if(terrain.HasCorners(i))
+            {
+                var cell=terrain.Corners(i);
+                Mix(cell.A);Mix(cell.B);Mix(cell.C);Mix(cell.D);
+            }
+            if(terrain.IsFace(i))
+            {
+                var normal=terrain.FaceNormal(i);
+                Mix(normal.X);Mix(normal.Y);Mix(normal.Z);
+            }
+        }
         if(terrain.IsRamp(i))stairs++;
         if(!terrain.IsFace(i))continue;
         faces++;
         if(!float.IsFinite(terrain.FaceNormal(i).LengthSquared()))throw new InvalidDataException($"Normal at {i%w},{i/w}");
     }
-    Console.WriteLine($"{path}\t{layout}\t{owners.Length}\t{faces}\t{stairs}\t{terrain.WaterPixels.Count}\t{string.Join(',',sources.OrderBy(x=>x))}");
+    Console.WriteLine($"{path}\t{layout}\t{owners.Length}\t{faces}\t{stairs}\t{terrain.WaterPixels.Count}\t{string.Join(',',sources.OrderBy(x=>x))}"+(fingerprint?$"\t{digest:x16}":""));
 }
 sealed class Services:IServiceProvider {public object? GetService(Type t)=>null;}

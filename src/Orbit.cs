@@ -378,7 +378,7 @@ internal sealed partial class Survey
                         support=target.Supports[actor];
                         finish=actors[actor].SurfaceFinish(pixels[i],metal);
                     }
-                    else if(id==-1 && scene.Frame.Swatch!=null && (uint)sx<scene.W && (uint)sy<scene.H &&
+                    else if(id==-1 && (uint)sx<scene.W && (uint)sy<scene.H &&
                         scene.Ground[sy*scene.W+sx] && Abs(point.Z-scene.Height[sy*scene.W+sx])<=1)
                         finish=scene.Materials[sy*scene.W+sx];
                     else if(id==-1 && face.Y+face.Z>.001f && scene.Terrain is {Landscape:not null} land &&

@@ -269,7 +269,7 @@ internal static unsafe class CompositeChecks
                     new[]{new Sprite(Kind.Ground,0,0,w,h)},new[]{new Vector2(80,70)}) {Reconstruction=Reconstruction.Game});
                 var engine=new Lighting(scene);
                 var poses=new[]{new Cutout(150,90,12,18,dx:1,dy:2)};
-                for(int y=74;y<90;y++)for(int x=146;x<154;x++)poses[0].Paint(x,y);
+                for(int y=74;y<90;y++)for(int x=146;x<154;x++)poses[0].Paint(x,y,0xff787878);
                 var live=new LightWindow(w,h){View=new(0,0,w,h,128,72),Sky=Sky.Interior,Actors=poses,
                     RequestedLantern=new Vector3(138,80,25)};
                 engine.PrepareLive(live);
@@ -288,6 +288,35 @@ internal static unsafe class CompositeChecks
                 check(uploaded==actual.TransferBytes,"moving the cursor reuses the entire static receiver texture");
                 actual.Composite(engine.Receivers(live,Array.Empty<Cutout>(),null,null),dest);
                 check(Read(dest.Color)[80*w+150]!=0,"removing the farmer restores the underlying light field");
+                // Compare the same pose and revision before the two cameras
+                // apply color. A tilted camera alone cannot check registration.
+                var registered=new Survey(w,h,new(0,Reconstruction.Game.Pitch),false,new uint[w*h],
+                    lens:new(w,h,Vector3.Zero,Vector2.Zero),calibration:Reconstruction.Game);
+                packet=engine.Receivers(live,poses,null,null);
+                registered.Draw(scene,poses,new OrbitLight(scene,Sky.Interior,packet.Source,poses));
+                var camera=registered.Deferred!;
+                check(camera.World==packet.World && camera.Landscape==packet.Landscape &&
+                    camera.Moving.SequenceEqual(packet.Moving) && camera.Moving.Length==1 &&
+                    camera.Supports[0]==packet.Supports[0],"both cameras submit identical casters, offsets and support");
+                int contacts=0,materialErrors=0,actorContacts=0;
+                for(int y=2;y<h-2;y++)
+                for(int x=2;x<w-2;x++)
+                {
+                    int index=y*w+x;
+                    var a=packet.Data[index];var b=camera.Data[index];
+                    if(a.Position.W>=3 && b.Position.W>=3){actorContacts++;continue;}
+                    if(a.Position.W!=1 || b.Position.W!=1)continue;
+                    if(Vector4.Distance(a.Position,b.Position)<.001f)contacts++;
+                    if(a.Face.W!=b.Face.W || a.Normal.W!=b.Normal.W)materialErrors++;
+                }
+                check(contacts>w*h*.90 && actorContacts>65,
+                    $"reference-camera ground depth and moving ownership ({contacts} ground, {actorContacts} actor)");
+                check(materialErrors==0,$"registered ground finish differences: {materialErrors}");
+                registered.Draw(scene,Array.Empty<Cutout>(),new OrbitLight(scene,Sky.Interior,packet.Source));
+                packet=engine.Receivers(live,Array.Empty<Cutout>(),null,null);
+                check(registered.Deferred!.Moving.Length==0 && packet.Moving.Length==0 &&
+                    registered.Deferred.Data[80*w+150].Position.W==1 && packet.Data[80*w+150].Position.W==1 &&
+                    registered.Deferred.Landscape==camera.Landscape,"both cameras uncover the same ground after removal");
                 var survey=new Survey(w,h,new Orbit(23,40),false,new uint[w*h],mesh:Survey.Prepare(scene),
                     calibration:Reconstruction.Game);
                 survey.Draw(scene,poses,new OrbitLight(scene,Sky.Interior,packet.Source,poses));
