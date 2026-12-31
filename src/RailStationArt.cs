@@ -4,6 +4,7 @@ namespace StardewPBR;
 
 internal static class RailStationArt
 {
+    internal const int PlatformHeight=3;
     internal static bool Sheet(string name,int columns)=>columns is 25 or 16 &&
         name.Replace((char)92,'/').EndsWith(columns==25?"_outdoorstilesheet":"_outdoorstilesheet2",
             StringComparison.OrdinalIgnoreCase);
@@ -13,7 +14,13 @@ internal static class RailStationArt
         wall(33,42)==1175 && wall(50,42)==1178;
 
     internal static bool Model(Design design)=>design is Design.MapStationCanopy or Design.MapStationBench or Design.MapStationChair or Design.MapStationSignal or
-        Design.MapStationDropBox;
+        Design.MapStationDropBox or Design.MapRailWestArch or Design.MapRailEastArch or Design.MapRailSeal;
+
+    // The same cells include cliff rock. Separate the brick courses by
+    // the reference atlas palette, keeping the mouth and rock out of the piers.
+    internal static bool Masonry(int r,int g,int b)=>(r,g,b) is
+        (146,108,68) or (117,88,56) or (78,58,38) or (98,72,49) or (188,137,89) or
+        (61,43,21) or (67,50,33) or (101,75,49) or (202,148,97);
 
     internal static int Footing(Design shape)=>shape switch
     {
@@ -40,6 +47,7 @@ internal static class RailStationArt
         int tile=u/16+25*(v/16);
         return shape switch
         {
+            Design.MapRailWestArch or Design.MapRailEastArch=>Masonry(r,g,b),
             Design.MapStationBench or Design.MapStationChair or Design.MapStationSignal=>(r,g,b) is
                 (89,54,28) or (105,64,33) or (143,87,45) or (176,108,56) or (74,44,23),
             Design.MapStationCanopy when tile==1204=>(r,g,b) is not ((171,120,76) or (177,138,84) or (121,85,48)),
@@ -50,6 +58,11 @@ internal static class RailStationArt
 
     internal static bool Tile(Design shape,int x,int y,int tile)=>shape switch
     {
+        Design.MapRailWestArch=>x is >=0 and <4 && y is >=0 and <7 && tile==426+x+25*y &&
+            (x<2 || y<4),
+        Design.MapRailEastArch=>x is >=0 and <4 && y is >=0 and <7 && tile==646+x+25*y &&
+            (x>=2 || y<4),
+        Design.MapRailSeal=>x==0 && y is 0 or 1 && tile==262+25*y,
         Design.MapStationCanopy=>y is >=0 and <3 && tile switch
         {
             1105 or 1130 or 1155=>x==0,
@@ -77,9 +90,63 @@ internal static class RailStationArt
 
 internal sealed partial class Builder
 {
+    void RailSeal()
+    {
+        // The two gold feet are separate below the tapered green stone.
+        foreach(int x in new[]{4,12})
+        {
+            Turn(x,4,3.5f,3.5f,8,(0,.95f),(2,1),(3,.6f));
+            Box(x-1,x+1,3,5,2,6);
+        }
+        Box(5,11,1,7,0,4);
+        Roof(1,9,5,(1,19),(8,26),(15,19));
+    }
+
+    void RailArch(bool east)
+    {
+        // At the native view the near pier occupies columns 17–31 and
+        // the rear bricks reach column 56 on the west. Both share the same track
+        // centre (32 from the front), with a 32-wide open rail corridor.
+        float X(float u)=>east?64-u:u;
+        void Pier(float left,float right,float d0,float d1)=>
+            Box(X(east?right:left),X(east?left:right),d0,d1,0,40);
+        Pier(17,32,4,16);
+        Pier(8,57,48,60);
+        // Step the flared footing back into the rock in depth so each
+        // segment touches the same ground plane.
+        Pier(6,9,15,16);
+        Pier(9,12,13,16);
+        Pier(12,16,9,16);
+        Pier(16,17,6,16);
+
+        // The arch spans depth, so a train and low rays pass along X.
+        // Join both curves with a continuous soffit and two side walls.
+        const int steps=16;
+        Vector3 Ring(int i,bool outer,bool right)
+        {
+            float angle=i*MathF.PI/steps;
+            float t=.5f-.5f*MathF.Cos(angle);
+            float x=right?32+25*MathF.Min(1,t*1.7f):6+2*t-3.8f*MathF.Sin(angle);
+            return P(X(x),32-(outer?28:16)*MathF.Cos(angle),
+                40+(outer?20:16)*MathF.Sin(angle));
+        }
+        for(int i=0;i<steps;i++)
+        {
+            float angle=(i+.5f)*MathF.PI/steps;
+            var n=new Vector3(0,MathF.Cos(angle),MathF.Sin(angle));
+            var a=Ring(i,true,false);var b=Ring(i,true,true);
+            var c=Ring(i+1,true,true);var d=Ring(i+1,true,false);
+            var e=Ring(i,false,false);var f=Ring(i,false,true);
+            var g=Ring(i+1,false,true);var h=Ring(i+1,false,false);
+            var side=east?-Vector3.UnitX:Vector3.UnitX;
+            Quad(a,b,c,d,n);Quad(e,h,g,f,-n);
+            Quad(a,d,h,e,-side);Quad(b,f,g,c,side);
+        }
+    }
+
     void MapStationRoof()
     {
-        Box(0,288,0,61,0,3);
+        Box(0,288,0,61,0,RailStationArt.PlatformHeight);
         // The lengthwise ridge leaves the platform edges and both ends open.
         // Posts meet the roof and the low deck at the authored three bays.
         const float left=0,right=288,near=14,ridge=32,far=51;

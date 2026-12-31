@@ -295,7 +295,7 @@ internal sealed class LiveLighting
             string season=TerrainSeason;
             var edits=ElevationFor(location,season);
             var displayed=scene.Frame.ElevationEdits??ElevationEdits.Empty;
-            bool annotations=scene.Terrain?.Landscape!=null;
+            bool annotations=scene.Frame.TerrainSprites?.AnnotationsOnly==true;
             if(!annotations && (!edits.Pins.SequenceEqual(displayed.Pins) || !edits.Edges.SequenceEqual(displayed.Edges) ||
                 !edits.Fronts.SequenceEqual(displayed.Fronts) || !edits.SingleEdges.SequenceEqual(displayed.SingleEdges)))delay=1;
             orbit=new OrbitMenu(scene,shapes,view with {Mode=mode},picked.Point,drag,x,y,

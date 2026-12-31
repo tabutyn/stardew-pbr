@@ -244,6 +244,8 @@ internal sealed partial class Builder
         Design.MapFieldSkeleton=>(46,20), Design.MapFieldSnake=>(14,32),
         Design.MapFieldSpecimen=>(16,4), Design.MapFieldRestoredPlant=>(32,8),
         Design.MapFieldCanvas=>(160,19),
+        Design.MapRailWestArch or Design.MapRailEastArch=>(64,60),
+        Design.MapRailSeal=>(16,10),
         Design.MapStationCanopy=>(288,61),
         Design.MapStationBench=>(48,8), Design.MapStationChair=>(16,12),
         Design.MapStationSignal=>(16,7), Design.MapStationDropBox=>(32,13),
@@ -809,6 +811,9 @@ internal sealed partial class Builder
             case Design.MapFieldSpecimen: MapFieldSpecimen();break;
             case Design.MapFieldRestoredPlant: MapFieldRestoredPlant();break;
             case Design.MapFieldCanvas: MapFieldCanvas();break;
+            case Design.MapRailWestArch: RailArch(false);break;
+            case Design.MapRailEastArch: RailArch(true);break;
+            case Design.MapRailSeal: RailSeal();break;
             case Design.MapStationCanopy: MapStationRoof();break;
             case Design.MapStationBench: MapStationBench();break;
             case Design.MapStationChair: MapStationChair();break;

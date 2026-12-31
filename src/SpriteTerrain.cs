@@ -24,7 +24,6 @@ internal sealed partial class Terrain
         t.IslandCavern || t.IslandCavernShrub || t.IslandEastReturn || t.IslandEastShelf ||
         t.TreehouseWall || t.TreehouseTread || t.EastApron || t.ArchFoot!=0 ||
         t.IslandWestLanding || t.IslandSoutheastCliff || t.SurfaceZ.HasValue || t.Material.HasValue;
-    bool compositeSites;
     // A large rigid shell must have a single support. Prefer the
     // continuous landing under its front half. The rear roof projection
     // can overlap a higher field, and a single central cell can be a step.
@@ -74,10 +73,33 @@ internal sealed partial class Terrain
         return (x,foot);
     }
 
+    // Keep projection, picking and layer paint on the same source of
+    // support. An explicit map height is independent of editor annotations.
+    bool[]? reserved;
+    bool Reserved(int x,int y)=>reserved?[y/16*columns+x/16]==true;
+
+    void ReserveSurfaces(bool composite)
+    {
+        for(int i=0;i<tiles.Length;i++)
+        {
+            var tile=tiles[i];
+            if((composite && SiteOwned(tile)) || (tile.SiteSurface && tile.SurfaceZ.HasValue && !tile.Water && !tile.Deck))
+                (reserved??=new bool[tiles.Length])[i]=true;
+        }
+        if(composite && HasElevationEdits)
+            for(int y=0;y<h;y++)
+            for(int x=0;x<w;x++)
+                if(Edited(y*w+x))(reserved??=new bool[tiles.Length])[y/16*columns+x/16]=true;
+    }
+
     internal bool StructuralContact(int x,int y)
     {
         if(Landscape==null)return false;
-        if(compositeSites && SiteOwned(Tile(x,y)))return IsFace(y*w+x) || Tile(x,y).Cliff!=null;
+        if(Reserved(x,y))
+        {
+            var tile=Tile(x,y);
+            return IsFace(y*w+x) || tile.Cliff!=null || tile.RailBluffBand==RailBasin.Rim;
+        }
         return Landscape.At((x+layerX)/16,(y+layerY)/16).Asset?.Barrier==true;
     }
     // On-demand diagnostic. Compare shared vertices, not pixel centres
@@ -90,7 +112,7 @@ internal sealed partial class Terrain
             int i=y*w+x;
             return !StructuralContact(x,y) && !Bank(i) && !OpenWater(i) && !Plank(i) &&
                 !IsRamp(i) && !IsFace(i) && !PortalSurface(x,y) && CoastAt(x,y)==null &&
-                !Tile(x,y).Water && !(compositeSites && SiteOwned(Tile(x,y)));
+                !Tile(x,y).Water;
         }
         for(int y=0;y<h;y+=16)
         for(int x=0;x<w;x+=16)
@@ -120,14 +142,14 @@ internal sealed partial class Terrain
         }
     }
     internal bool SplitAt(int x,int y)=>Landscape?.Layers((x+layerX)/16,(y+layerY)/16)!=null &&
-        !(compositeSites && SiteOwned(Tile(x,y)));
+        !Reserved(x,y);
     internal bool LayerPaint(int x,int y)=>SplitAt(x,y) ||
-        Landscape?.ContinuedFloor((x+layerX)/16,(y+layerY)/16)==true;
+        Landscape!=null && !Reserved(x,y) && Landscape.ContinuedFloor((x+layerX)/16,(y+layerY)/16);
     internal bool LayerAt(int x,int y,out SpriteLayer layer)
     {
         layer=default;
         if(Landscape==null || (uint)x>=w || (uint)y>=h)return false;
-        if(compositeSites && SiteOwned(Tile(x,y)))return false;
+        if(Reserved(x,y))return false;
         int tx=(x+layerX)/16,ty=(y+layerY)/16,i=y*w+x;
         if(distance[i]!=0 || Plank(i) || Bank(i) || CoastAt(x,y)!=null || PortalSurface(x,y))return false;
         if(Landscape.Layers(tx,ty) is { } split)layer=split.At(LayerPixel(x,y)).Layer;
@@ -218,7 +240,7 @@ internal sealed partial class Terrain
     // use the ordinary patch emitter with the asset's original corners.
     void ProjectLandscape(Frame frame,SpriteLandscape world,bool composite=false)
     {
-        compositeSites=composite;
+        ReserveSurfaces(composite);
         var area=frame.Area;
         layerX=area.X;layerY=area.Y;
         if(frame.World.PortalStone!=null)portalRear=BackwoodsPortal.Rear(frame.Reconstruction.CliffRise);
@@ -238,7 +260,7 @@ internal sealed partial class Terrain
             bool grade=world.Grade(tx,ty,out var landing);
             var surface=world.Surface(tx,ty);
             int left=tx*16-area.X,top=ty*16-area.Y;
-            if(composite && SiteOwned(Tile(Math.Max(0,left),Math.Max(0,top))))continue;
+            if(Reserved(Math.Max(0,left),Math.Max(0,top)))continue;
             bool whole=left>=0 && top>=0 && left+16<=w && top+16<=h && (left&15)==0 && (top&15)==0;
             var apron=world.Approach(tx,ty);
             var run=world.ReturnAt(tx,ty);
@@ -442,7 +464,7 @@ internal sealed partial class Terrain
         {
             int left=stairs.X-area.X,top=stairs.Top-area.Y,bottom=stairs.Bottom-area.Y;
             if(left>=w || left+stairs.Width<=0 || top>=h || bottom<=0)continue;
-            if(composite && SiteOwned(Tile(Math.Max(left,0),Math.Max(top,0))))continue;
+            if(Reserved(Math.Max(left,0),Math.Max(top,0)))continue;
             Ramps.RemoveAll(r=>r.Left<left+stairs.Width && r.Right>left && r.Bottom>top && r.Top<bottom);
             Ramps.Add(new(left,left+stairs.Width,top,bottom,stairs.Low+SpriteTile.Rise,stairs.Low,bottom,bottom)
                 {High=stairs.Low+stairs.Rise});
@@ -452,7 +474,7 @@ internal sealed partial class Terrain
                 for(int x=Math.Max(0,left);x<Math.Min(w,left+stairs.Width);x++)
                 {
                     int i=y*w+x;
-                    if(world.At((area.X+x)/16,(area.Y+y)/16).Asset!=null || distance[i]!=0 || Bank(i) || Plank(i))continue;
+                    if(Reserved(x,y) || world.At((area.X+x)/16,(area.Y+y)/16).Asset!=null || distance[i]!=0 || Bank(i) || Plank(i))continue;
                     SetIncline(i,a,b);
                 }
             }

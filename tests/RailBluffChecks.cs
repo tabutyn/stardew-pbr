@@ -95,6 +95,52 @@ internal static class RailBluffChecks
             RailApproach.ReturnRise(1104,590)==0,
             "the timber flight joins level landings, and the north and yard bends meet their own floors");
 
+        int Rails(int x,int y)=>y switch {43=>x==29?462:529,44=>x==29?487:554,_=>-1};
+        int South(int x,int y)=>y==58 && x!=30?413:-1;
+        var basin=RailBasin.Measure(70,62,Rails,(_,_)=>-1,South)!;
+        check(RailBasin.Measure(70,62,(x,y)=>x<15?Rails(x,y):-1,(_,_)=>-1,South)==null &&
+            RailBasin.Measure(70,62,(x,y)=>x==30?-1:Rails(x,y),(_,_)=>-1,South)!=null &&
+            RailBasin.Sleeper(579,554) && !RailBasin.Sleeper(579,555),
+            "a run of paired rails survives a replaced crossing but a short decorative row is not a yard");
+        check(basin.Join(23,36,0,-1,-1)==RailBasin.Floor && basin.Join(33,42,0,1175,-1)==RailBasin.Floor &&
+            basin.Join(63,43,RailApproach.YardWall,-1,-1)==RailBasin.Track &&
+            basin.Join(62,38,RailApproach.YardWall,517,-1)==RailApproach.YardWall &&
+            basin.Join(63,38,RailApproach.YardWall,517,-1)==RailBasin.EastPortal &&
+            basin.Join(54,34,RailApproach.YardWall,-1,262)==RailApproach.YardWall,
+            "the shared low floor meets the station platform, stops at the cliff and preserves the niche wall");
+        check(basin.Join(31,58,0,-1,439)==RailBasin.Rim && basin.Join(31,59,0,175,-1)==RailBluff.Ledge &&
+            basin.Join(30,61,0,-1,-1)==RailBasin.Floor,
+            "a rear-facing grass crown keeps the southern exit between two high shoulders");
+        Terrain Yard(int left,int across)
+        {
+            var art=new TerrainSpriteMap.Builder(70,62,TerrainLayout.Outdoor);
+            var cells=new List<TileInfo>();
+            for(int y=39;y<=45;y++)
+            for(int x=left;x<left+across;x++)
+            {
+                art.Add(x,y,new("outdoorsTileSheet","Back",y is 43 or 44?Rails(x,y):227,TerrainRole.Ground));
+                var band=basin.Join(x,y,RailApproach.Band(x,y),-1,-1);
+                cells.Add(new(false,RailBluffBand:band));
+            }
+            int pitch=across*16,count=pitch*112;
+            var frame=new Frame(pitch,112,new byte[3*count],new int[count],
+                new[]{new Sprite(Kind.Ground,0,0,pitch,112)},Array.Empty<System.Numerics.Vector2>(),
+                Tiles:cells.ToArray(),Area:new(left*16,624,pitch,112))
+                {TerrainSprites=art.Finish(),Reconstruction=Reconstruction.Game,FixedTerraces=true};
+            return new Terrain(frame,frame.Tiles!);
+        }
+        var broad=Yard(60,10);var narrow=Yard(63,5);
+        check(Enumerable.Range(0,160).All(x=>Enumerable.Range(64,32).All(y=>
+            broad.Height(y*160+x)==0 && broad.Support(x,y+1)==0)),
+            "both rails remain level through the eastern diagonal and its portal");
+        check(Enumerable.Range(0,80*112).All(i=>narrow.Height(i)==broad.Height(i/80*160+48+i%80)),
+            "a crop containing only the portal uses the same grade and rail elevation");
+        check(Enumerable.Range(62*16,128).All(x=>{
+            var (start,end)=RailApproach.Yard(x);
+            var p=RailBasin.Portal(start,end);
+            return p.Toe<=688 && p.Toe-p.Lip>60 && RailBluff.Height(688,p.Lip,p.Toe)==0;
+        }),"no track-facing return folds over the tunnel's rear jamb");
+
         const int width=32;
         var paint=new SpriteProfiles(width+3,176);
         for(int y=39;y<140;y++)

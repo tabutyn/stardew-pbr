@@ -27,6 +27,32 @@ internal static class RailStationChecks
         check(RailStationArt.Paint(platform,new(647,680,2),new(0,-1,0),0,seed).Y>=677 &&
             RailStationArt.Paint(platform,new(647,660,46),new(0,0,-1),0,seed).Y<632,
             "exposed deck edges and the awning underside sample their own native materials");
+        check(RailStationArt.Tile(Design.MapRailWestArch,1,4,527) &&
+            RailStationArt.Tile(Design.MapRailEastArch,2,4,748) &&
+            !RailStationArt.Tile(Design.MapRailWestArch,2,4,528) &&
+            RailStationArt.Ink(Design.MapRailWestArch,0,0,146,108,68) &&
+            !RailStationArt.Ink(Design.MapRailWestArch,0,0,89,73,9),
+            "tunnel brickwork excludes the rock surround and the underlying sleepers");
+        var west=Builder.Make(Design.MapRailWestArch,64,112,60);
+        var east=Builder.Make(Design.MapRailEastArch,64,112,60);
+        check(west.Hit(24,65,out _,out _) && east.Hit(39,65,out _,out _) &&
+            !west.Hit(44,90,out _,out _) && !east.Hit(19,90,out _,out _),
+            "paired rail arches put their near jambs on opposite sides of the track");
+        foreach(var arch in new[]{west,east})
+        {
+            check(arch.Underside(32,27)>50 && arch.Column(32,27)>58 &&
+                Enumerable.Range(0,64).All(x=>Enumerable.Range(12,32).All(y=>!arch.BlocksColumn(x,y,0,30))),
+                "sunlight meets the vaulted roof and the rail corridor stays clear along X");
+            check(arch.BlocksColumn(arch==west?20:43,51,0,5) &&
+                arch.BlocksColumn(arch==west?43:20,6,0,5),
+                "the near and far brick piers reach the valley floor");
+        }
+        var seal=Builder.Make(Design.MapRailSeal,16,32,10);
+        check(RailStationArt.Tile(Design.MapRailSeal,0,0,262) &&
+            RailStationArt.Tile(Design.MapRailSeal,0,1,287) &&
+            !RailStationArt.Tile(Design.MapRailSeal,0,1,460) &&
+            seal.Column(8,5)>seal.Column(2,5) && seal.Hit(7,1,out _,out _),
+            "the green passage seal has a raised peak and cannot claim the open passage floor");
         var roof=Builder.Make(Design.MapStationCanopy,288,96,61);
         const int w=320,h=112,left=8,front=100;
         var blocking=new byte[w*h];
