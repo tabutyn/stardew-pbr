@@ -39,7 +39,7 @@ Try settings live. **Reset to Default** restores the saved settings. **Save as D
 
 ### Graphics controls
 
-In **X → Graphics → Lighting**, **Auto brightness** sets how strongly the GPU adjusts the whole scene in play and lit orbit. **Gain limit** caps the adjustment in either direction. Start at 45% and 0.7 EV (about 0.62× to 1.62×). Set either slider to zero to turn it off. **Save as Default** remembers your choice. The meter reads every pixel of the scene before the HUD, eases into changes, and leaves lighting inspection views alone.
+In **X → Graphics → Lighting**, **Auto brightness** sets how strongly the GPU adjusts the whole scene in play and lit orbit. **Gain limit** caps the adjustment in either direction. The defaults are 85% and 2 EV (0.25× to 4×). The view brightens gradually when entering a dim room and recovers faster in sunlight. Set either slider to zero to turn it off. **Save as Default** remembers your choice. The meter reads every pixel of the scene before the HUD, eases into changes, and leaves lighting inspection views alone.
 
 Choose **X → Graphics → Scene → Dynamic lighting audit** in Remastered RGB and close X. Cyan marks pixels owned by live meshes. An orange outline identifies a native draw the observer could not match to a body. It can also be an attachment or a separate effect. Pink marks a mismatch between live coverage and the GPU inputs. Point at a highlighted area for the instance, source rectangle and frame revision. The audit reads the prepared inputs on the CPU and leaves the GPU outputs on the device. A clean count cannot detect art already captured on the ground. Check orange outlines when a silhouette remains.
 
@@ -79,7 +79,9 @@ Lens and light sampling are fixed. With both 3D geometry and aperture off, the w
 
 The GPU uses four grids on visible surfaces. At spacings of 4, 8, 16 and 32 art pixels, each probe samples 8, 16, 32 and 64 directions respectively. Close detail comes from the dense grid. The wider grids carry light from farther away. Hidden surfaces behind the artwork can miss indirect light.
 
-In the mines, the base light stays at 20% of ordinary indoor lighting. Lanterns light the rock and floor, and the cascades use those lit surfaces and an occlusion-tested ceiling to carry their color deeper into the chamber. In **Indirect light**, look beyond a lantern’s reach for the reflected glow. In **RGB**, a rock in overlapping pools casts a separate shadow away from each visible lantern. A wall can block one of those paths.
+**Daylight and rooms.** Try the same view at dawn, noon and night. Outdoors, tree shadows lose most of their detail at zero indirect gain. Indoors, the constant ambient term is zero. Each detected room has a warm square ceiling light under **Fixture lights**. Turn fixtures off and move the cursor light away to isolate daylight. Direct sun projects the window pattern onto the floor. The cascades and ceiling spread the reflected color. Even when the beam misses, open glass admits diffuse sky and light reflected upward from the ground outside.
+
+**Mines.** Caves have no general ceiling lights or constant fill. Lanterns light the rock and floor, and the cascades use those lit surfaces and an occlusion-tested ceiling to carry their color deeper into the chamber. In **Indirect light**, look beyond a lantern’s reach for the reflected glow. In **RGB**, a rock in overlapping pools casts a separate shadow away from each visible lantern. A wall can block one of those paths.
 
 Use **X → Graphics → Inspection views**. In **Direct light**, check the window shadow on the rug. In **Outgoing light**, check the color the rug sends. In **Indirect light**, look at the wall beside it after the probes settle. Return to **RGB** for the combined view. To isolate beams, select **Probes & air → Air light source → Sun** and compare **Strong** and **Shafts**.
 

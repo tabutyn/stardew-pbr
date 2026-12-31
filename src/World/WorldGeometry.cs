@@ -13,6 +13,7 @@ internal sealed class WorldGeometry
     internal readonly HashSet<Vector2> Campfires=new();
     public uint[]? Rock, RockPaint, RailPaint, PortalStone;
     internal WindowLight FrontGlass=WindowLight.Empty;
+    internal Vector2[] CeilingCenters=Array.Empty<Vector2>();
     internal LakeSediment? BottomArt;
     internal RiverStone? BedStone;
     internal readonly List<LakeDecor> BedArt=new();

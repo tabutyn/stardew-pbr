@@ -11,6 +11,30 @@ internal sealed record WindowLight(Vector4[] Atlas)
     internal const int Stride=1+16*32;
     internal int Count=>Atlas.Length/Stride;
     internal static readonly WindowLight Empty=new(Array.Empty<Vector4>());
+    // Direct light still samples every pane texel. For diffuse light keep
+    // the open area and centroid of each pane. The sign points into the
+    // room so a window on the cutaway side cannot light the outdoors.
+    internal void AddOpenings(List<Vector4> openings,bool front)
+    {
+        float side=front?-1:1;
+        for(int i=0;i<Atlas.Length;i+=Stride)
+        {
+            var origin=Atlas[i];
+            Vector2 sum=default;
+            int area=0;
+            for(int j=0;j<Stride-1;j++)
+            {
+                if(Atlas[i+1+j].X<=.5f)continue;
+                sum+=new Vector2(j%16+.5f,j/16+.5f);
+                area++;
+            }
+            if(area==0)continue;
+            var center=sum/area;
+            openings.Add(new(origin.X+center.X,origin.Y+side*(origin.W+1),
+                origin.Z-center.Y,side*area));
+        }
+    }
+
     internal static WindowLight Read(Frame frame)
     {
         var world=frame.World;

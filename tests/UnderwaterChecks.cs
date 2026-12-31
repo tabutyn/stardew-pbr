@@ -74,7 +74,9 @@ static class UnderwaterChecks
             for(int step=0;step<96;step++)
             {
                 float phase=step*MathF.Tau/96;
-                layer.Render(scene,null,view,phase/.48f,dark,left,false);
+                // Identify the fin by its pigment under neutral light. Under a
+                // nearly dark sky the moving lamp can tint the entire fish.
+                layer.Render(scene,null,view,phase/.48f,dark with { Ambient=new(.84f) },left,false);
                 var mask=Samples(true);
                 whole&=mask.Length==117;
                 var fin=mask.Where(i=>layer.Read(i,out var t) && t.Paint.X>t.Paint.Y).ToArray();

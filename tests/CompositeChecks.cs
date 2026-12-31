@@ -125,6 +125,14 @@ internal static unsafe class CompositeChecks
                     (dimmed[1]&255)>(lifted[1]&255),"bright surroundings ease exposure down while bright rooms stay brighter than dark rooms");
                 settings=settings with {LevelLimit=0};
                 check(Meter(1).SequenceEqual(image),"zero gain limit is an exact bypass");
+                settings=new RenderSettings();
+                Paint(0xff101010);
+                var low=Meter(45);
+                Paint(0xff404040);
+                var dayMeter=Meter(45);
+                check((low[1]&255)>32 && (low[1]&255)<(dayMeter[1]&255) &&
+                      (dayMeter[1]&255)<2*(low[1]&255),
+                    $"default eye adaptation narrows the gap between dim and daylit rooms ({low[1]&255}, {dayMeter[1]&255})");
             }
             var menu=new MenuRelief(w*4,h*4);
             menu.Cells[0]=new(Vector3.UnitZ,new Material(.75f,.36f),1,false);
@@ -572,10 +580,10 @@ internal static unsafe class CompositeChecks
                 var bark=new uint[16*32];
                 for(int row=12;row<32;row++)for(int col=3;col<13;col++)bark[row*16+col]=0xff734322;
                 var maple=new TreeMotion(new(WildTreeForm.Maple),leaves,bark);
-                uint[] Morning(Cutout[] plants)
+                uint[] Morning(Cutout[] plants,int indirect=100)
                 {
                     var light=yardLight.Receivers(clear,plants,null,null);
-                    light.Settings=new(){AmbientOcclusionPercent=0};
+                    light.Settings=new(){AmbientOcclusionPercent=0,IndirectPercent=indirect};
                     light.Sky=Sky.At(380,1140,1200,0,0);
                     light.Ambient=light.Sky.Ambient;
                     light.Source=new(-300,0,24);
@@ -588,6 +596,12 @@ internal static unsafe class CompositeChecks
                 check(strip.Min()>180 && strip.Max()-strip.Min()<20 &&
                     Enumerable.Range(0,40*w).Count(i=>Red(daylight[i])-Red(grown[i])>10)>20,
                     "low morning sun lights continuous bark across the maple joint while its shadow falls on the field");
+
+                var directMaple=Morning(new[]{maple.Pose(140,136,0)},0);
+                var underCrown=Enumerable.Range(0,40*w).Where(i=>Red(directMaple[i])<9 && Red(daylight[i])>80).ToArray();
+                int returned=underCrown.Count(i=>Red(grown[i])>Red(directMaple[i])+10 && Red(grown[i])<Red(daylight[i])*.8);
+                check(underCrown.Length>20 && returned>underCrown.Length*.8,
+                    $"tree shade is near black without transport, skylight restores detail under the crown ({returned}/{underCrown.Length})");
 
                 // Sweep across the grazing angles where one shadow texel
                 // used to black out individual pixels for a single frame.
@@ -734,6 +748,7 @@ internal static unsafe class CompositeChecks
                 ground.Store(mid+1,side);
                 ground.Store(mid+4,offset with {Position=offset.Position+new Vector4(0,4,4,0)});
                 ground.Ambient=Vector3.Zero;
+                ground.Sky=ground.Sky with {DiffuseSky=default};
                 ground.Source=new(160.5f,90.5f,31);
                 var directOnly=Contact(0);
                 ground.Edit(false);

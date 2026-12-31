@@ -223,7 +223,11 @@ vec4 sunAir(vec3 point,vec3 axis,float reach,float extinction,bool room,float fa
         phase+=morning*cut*max(0.,1.58-phase);
     }
     float scatter=phase*extinction*litFraction;
-    vec3 sunlit=beam*scatter;
+    // Surface lighting compensates for the projected area at grazing
+    // angles. A column of air has no ground cosine. Bound its radiance so
+    // the long, low beams do not turn into a veil at dawn and dusk.
+    float scale=room?1.:max(1.,max(beam.x,max(beam.y,beam.z)));
+    vec3 sunlit=beam*(scatter/scale);
     // Sashes already isolate the indoor beams. Keep the scene's own
     // contrast between them, with no global attenuation in either case.
     if(airMode==4)return vec4(sunlit,1.);

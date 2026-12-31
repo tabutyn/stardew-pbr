@@ -647,6 +647,15 @@ internal static class ProbeChecks
         // A second, diffuse reflection should bring the lit pigment back
         // beyond the beam. Test across a patch seam as well as a partition.
         packet.Sky=packet.Sky with {WindowStudy=true};
+        packet.Settings=packet.Settings.AdjustIndirect(100);
+        var sunRoom=Ceiling(255,8);
+        var openSky=packet.Sky;
+        packet.Sky=packet.Sky with {Beam=default};
+        var nightRoom=Ceiling(255,8);
+        int flood=Tint(sunRoom,159,140);
+        check(flood>12 && Math.Abs(Tint(nightRoom,159,140))<=1,
+            $"at normal gain, window sunlight returns the rug color onto distant shaded floor only by day ({flood})");
+        packet.Sky=openSky;
         packet.Settings=packet.Settings.AdjustIndirect(600);
         uint[] Ceiling(byte r,byte g)=>Study(r,g,LightInspection.Bounce,indoor:true);
         var redRoom=Ceiling(255,8);
@@ -714,6 +723,53 @@ internal static class ProbeChecks
             packet.Settings=packet.Settings with {StudyCeiling=true};
         }
         packet.Settings=packet.Settings.AdjustIndirect(100);
+        // A pane on the opposite side from the solar beam can still
+        // receive diffuse sky. With no sky energy the same paths go dark.
+        var kitchen=Room(128,true);
+        var frontGlass=(Vector4[])paneData.Clone();
+        frontGlass[0]=new(152,155,32,0);
+        kitchen.Frame.World.FrontGlass=new(frontGlass);
+        packet.World=kitchen;
+        packet.Windows=WindowLight.Empty;
+        packet.Sky=Sky.Interior with {WindowSky=new(.2f,.23f,.28f)};
+        gpu.Inspect=LightInspection.Bounce;
+        Settle();
+        var overcast=read(target);
+        int cached=gpu.RoutePasses;
+        packet.Sky=Sky.Interior;
+        Settle();
+        var shuttered=read(target);
+        int belowPane=140*w+160;
+        check(Channel(overcast[belowPane],0)>3 && Channel(shuttered[belowPane],0)==0 && gpu.RoutePasses==cached,
+            $"diffuse light follows measured glass and fades to black without retracing the room ({Channel(overcast[belowPane],0)})");
+        packet.Sky=Sky.Interior with {WindowGround=new(.24f,.23f,.21f)};
+        Settle();
+        var midday=read(target);
+        check(Channel(midday[belowPane],0)>5 && gpu.RoutePasses==cached,
+            $"outdoor ground sends light up to the ceiling without a beam ({Channel(midday[belowPane],0)})");
+        packet.Sky=packet.Sky with {WindowSky=new(.2f,.23f,.28f)};
+        packet.Landscape=new[]{outside[0],new ModelInstance(divider.Finish(),default)};
+        Settle();
+        var partition=read(target);
+        check(Channel(partition[belowPane],0)>3 && Channel(partition[98*w+160],0)==0,
+            "a partition stops diffuse window light before it reaches the next room");
+        // A real panel remains the only source at night. Test the same
+        // room emitters used by both the orbit and walking camera.
+        kitchen.Frame.World.CeilingCenters=new[]{new Vector2(160,140)};
+        packet.Sky=Sky.Interior;
+        packet.Fixtures.AddRange(kitchen.FixedLights);
+        gpu.Inspect=LightInspection.Combined;
+        Settle();
+        var panelNight=read(target);
+        int centerLight=Channel(panelNight[belowPane],0);
+        check(centerLight>10 && Channel(panelNight[98*w+160],0)==0 &&
+            Channel(panelNight[140*w+80],0)<centerLight,
+            $"a centered ceiling square lights its room, falls off and stops at the partition ({centerLight})");
+        packet.Fixtures.Clear();
+        Settle();
+        check(Channel(read(target)[belowPane],0)==0,
+            "an unlit interior returns to zero after the ceiling light goes out");
+        packet.Landscape=outside;
         packet.Sky=sky;packet.World=red;packet.Windows=WindowLight.Empty;
         gpu.Inspect=LightInspection.Combined;
         var bulb=new Emitter(new(160,96,13),Vector3.One,96,ReplacedLive:true);
@@ -895,7 +951,9 @@ internal static class ProbeChecks
         check(Band(moved,86,30)>Band(cursor,86,30) && Band(moved,86)<Band(cursor,86),
             "moving the cursor refreshes the old and new bounce footprints");
         packet.Source=new(-500,0,0);
-        packet.Sky=Sky.Interior;
+        // Hold this test illuminant constant to exercise the bright glass
+        // shoulder and pigment exchange independently of the dark room.
+        packet.Sky=Sky.Interior with { Ambient=new(.84f) };
         packet.Ambient=packet.Sky.Ambient;
         Settle();var interior=read(target);
         check(Band(interior,86)>0 && Band(interior,38)==0,

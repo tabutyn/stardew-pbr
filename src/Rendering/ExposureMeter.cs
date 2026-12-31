@@ -1,6 +1,6 @@
 namespace StardewPBR;
 
-// Read final, unadjusted display RGB before the HUD. Sum log luminance and
+// Read final, unadjusted display RGB before the HUD. Sum luminance, its log and
 // pixel count together so partial groups at the screen edges have exactly
 // the same influence as every other pixel. No readback or feedback from
 // the adjusted image into the lights, probes or the next frame's meter.
@@ -14,27 +14,37 @@ internal sealed unsafe partial class ShadowDevice
     const string MeterShader=@"
 uniform sampler2D imageRGB, previousGain;
 uniform vec4 shape; // active width, height and allocated width, height
-uniform vec4 control; // strength, stop limit, approach fraction, valid history
+uniform vec4 control; // strength, stop limit, elapsed seconds, valid history
 uniform int mode;
 void main() {
     if(mode<=1) {
-        vec2 result=vec2(0.);
+        vec3 result=vec3(0.);
         vec2 first=floor(gl_FragCoord.xy)*4.;
         for(int j=0;j<4;j++)for(int i=0;i<4;i++) {
             vec2 p=first+vec2(float(i),float(j));
             if(any(greaterThanEqual(p,shape.xy)))continue;
             vec3 tap=SAMPLE(imageRGB,(p+.5)/shape.zw).rgb;
-            if(mode==0)result+=vec2(log2(.045+dot(tap,vec3(.2126,.7152,.0722))),1.);
-            else result+=tap.rg;
+            if(mode==0) {
+                float y=.025+dot(tap,vec3(.2126,.7152,.0722));
+                result+=vec3(log2(y),1.,y);
+            } else result+=tap;
         }
-        OUT=vec4(result,0.,1.);return;
+        OUT=vec4(result,1.);return;
     }
     float stops=SAMPLE(previousGain,vec2(.5)).r;
     if(mode==2) {
-        vec2 meter=SAMPLE(imageRGB,vec2(.5)/shape.zw).rg;
-        float delta=log2(.335)-meter.x/max(1.,meter.y);
-        float target=clamp(delta*(.8*control.x),-control.y,control.y);
-        float next=mix(control.w>0.?stops:0.,target,control.z);
+        vec3 meter=SAMPLE(imageRGB,vec2(.5)/shape.zw).rgb;
+        // Keep an isolated window from setting exposure for the whole
+        // room. The linear mean also keeps a wide bright floor in range.
+        float pixels=max(1.,meter.y);
+        float average=mix(meter.x/pixels,log2(meter.z/pixels),.35);
+        float delta=log2(.29)-average;
+        float target=clamp(delta*(.92*control.x),-control.y,control.y);
+        // Adapt gradually to darkness and recover faster on returning
+        // to sunshine. The time constants are independent of frame rate.
+        float current=control.w>0.?stops:0.;
+        float seconds=target>current?.72:.38;
+        float next=mix(current,target,1.-exp(-control.z/seconds));
         OUT=vec4(clamp(next,-control.y,control.y),0.,0.,1.);return;
     }
     vec4 c=SAMPLE(imageRGB,gl_FragCoord.xy/shape.xy);
@@ -81,8 +91,8 @@ void main() {
             Unit(1);bindTexture(Texture,meterStops[meterIndex].Id);
             double dt=now-(lastMeterTime??(now-1.0/60));
             bool continuing=lastMeterTime.HasValue && dt>=0 && dt<1;
-            float weight=1-MathF.Exp(-(float)Math.Clamp(dt,0,.1)/.55f);
-            four(meterControl,settings.LevelingPercent*.01f,settings.LevelLimit*.1f,weight,continuing?1:0);
+            four(meterControl,settings.LevelingPercent*.01f,settings.LevelLimit*.1f,
+                (float)Math.Clamp(dt,0,.1),continuing?1:0);
             Unit(0);
             void Draw(int mode,uint input,uint destination,int w,int h,int allocatedW,int allocatedH,int outW,int outH)
             {

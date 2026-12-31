@@ -72,7 +72,7 @@ uniform int cursorField,lightLayers,areaLayers;
 uniform sampler2D sentLight, receivers, sunA, sunB, areaA, areaB, fixtures, visibilityMap;
 uniform mat4 sunlightA, sunlightB;
 uniform vec3 stepXA, stepYA, stepXB, stepYB;
-uniform vec3 bias, eye, ambient, beam, sunDir, dims, patchOffset;
+uniform vec3 bias, eye, ambient, beam, sunDir, dims, patchOffset, skyRadiance;
 uniform vec3 filters;
 uniform vec3 areaFilm;
 uniform vec4 center; // cursor position and linear light gain
@@ -278,7 +278,10 @@ void main() {
         float facing=cliff?smoothstep(0.0,.125,dot(face.xyz,sunDir)):1.0;
         light*=throughPane(point,false);
         sunlightMask=light;
-        factor+=light*beam*mix(vec3(1.),vec3(.935,.91,.86),day)*(max(0.0,incidence)*facing);
+        // A daylight patch in a dark room gets one stop of headroom.
+        // Apply it only to transmitted sunlight, before the window rolloff.
+        float exposure=windowRoom!=0 && panes>0?2.:1.;
+        factor+=light*beam*mix(vec3(1.),vec3(.935,.91,.86),day)*(max(0.0,incidence)*facing*exposure);
         shine+=light*field(p,5.0).xyz;
     }
     // Reuse the receiver and both real shadow atlases in the same draw.
@@ -350,10 +353,22 @@ void main() {
         // own world XY and use their physical support for the chart lookup.
         vec3 samplePoint=actor?vec3(point.xy,glow.w):point;
         vec3 plane=actor?vec3(0.,0.,1.):face.xyz;
-        gatherLight(samplePoint,plane,spill,bounce,baked,moment);
+        float cover;
+        gatherLight(samplePoint,plane,spill,bounce,baked,moment,cover);
         if(group.w>0. && !actor && indirectPercent!=0 && (inspectLight==0 || inspectLight==2))
             bounce+=slimeReturn(point,plane,group,moment);
         if(actor)bounce*=1./(1.+max(0.,point.z-glow.w)*params.x*.035);
+        // Diffuse light from the open sky travels through the same angular
+        // intervals as surface bounce. Occluded directions contribute only
+        // the reflected colors already gathered above. The upper hemisphere
+        // exposes half as much of a vertical face as an upward one.
+        // The rays march along the horizon. A distant fence can hide
+        // that band without hiding the zenith. Use local mesh visibility
+        // for the upper cap, also attenuating it at close contacts.
+        float skyView=mix(1.-cover,visibility,.35)*visibility;
+        vec3 skyLight=skyRadiance*skyView*clamp(.5+.5*face.z,0.,1.);
+        bounce+=skyLight;
+        moment+=vec4(0.,0.,.5,1.)*dot(skyLight,vec3(.2126,.7152,.0722));
         // Scatter incident energy in the boundary layer before the
         // receiving surface applies its own material response.
         indirectAir=bounce;
