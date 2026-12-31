@@ -352,7 +352,38 @@ internal sealed partial class Terrain
     // Detect the complete run, including both end caps and every tread.
     // Match the adjacent rock ends, independently of foliage or the
     // player. A dirt path or opening between unrelated cliffs stays flat.
-    void ConnectRamps(int row)
+    // Fit both kinds of flight in the map's connected coordinate system.
+    // A lower course beyond the bottom of a window can carry the entire
+    // stair. Count storeys in the full layout and use the local riser.
+    GroundRamp SeatFlight(MapWindow area,GroundRamp ramp)
+    {
+        int bottom=ramp.Bottom;
+        if(Landscape is { } layout && area.Y+h<layout.Height*16 && bottom<h)
+        {
+            int row=(area.Y+bottom)/16;
+            int tier=layout.At((area.X+ramp.Left)/16,row).Level;
+            bool connected=tier*terraceRise>ramp.Low;
+            for(int x=ramp.Left;x<ramp.Right && connected;x+=16)
+                connected=Tile(x,bottom).NativeWalk==null && layout.At((area.X+x)/16,row).Level==tier;
+            if(connected)
+            {
+                int low=tier*terraceRise,shift=low-ramp.Low;
+                for(int x=ramp.Left;x<ramp.Right;x++)
+                for(int y=bottom;y<h && face[y*w+x]==0 && Level(x,y)==ramp.Low &&
+                    Tile(x,y) is {Walkable:true,Water:false,Deck:false,SurfaceZ:null,NativeWalk:null,
+                        Material:null or Kind.Ground or Kind.Paving,CliffFoot:0};y++)
+                    elevation[y*w+x]=(short)low;
+                ramp=ramp with {Low=low,Shelf=ramp.Shelf+shift,High=ramp.High+shift};
+            }
+        }
+        Ramps.Add(ramp);
+        for(int y=ramp.Top;y<bottom;y++)
+        for(int x=ramp.Left;x<ramp.Right;x++)
+            SetIncline(y*w+x,ramp.Z(y),ramp.Z(y+1),FlightSource.Estimated);
+        return ramp;
+    }
+
+    void ConnectRamps(int row,MapWindow area)
     {
         int rows=h/16;
         bool Clear(int x,int y)
@@ -393,24 +424,21 @@ internal sealed partial class Terrain
                     if(!Clear(x,y))valid=false;
             }
             if(!valid)continue;
-            var ramp=new GroundRamp(left,right,top,bottom,high,low,lf,rf);
-            Ramps.Add(ramp);
-            for(int y=top;y<bottom;y++)
-            for(int x=left;x<right;x++)SetIncline(y*w+x,ramp.Z(y),ramp.Z(y+1));
+            var ramp=SeatFlight(area,new(left,right,top,bottom,high,low,lf,rf));
             // Carry the plateau over the strip behind the ramp. Each
             // column stops at water, a new ledge or an authored height.
             for(int x=left;x<right;x++)
             for(int y=top-1;y>=0;y--)
             {
                 if(!Clear(x,y) || (Level(left-1,y)!=high && Level(right,y)!=high))break;
-                elevation[y*w+x]=(short)high;
+                elevation[y*w+x]=(short)ramp.Shelf;
             }
         }
     }
 
     // Short timber flights lead directly from the painted grass lip to
     // the landing. Their repeated two-column treads have no cap sprites.
-    void ConnectShortTimberRamps(int row)
+    void ConnectShortTimberRamps(int row,MapWindow area)
     {
         int rows=tiles.Length/columns;
         if(row<5 || row+2>=rows)return;
@@ -433,18 +461,14 @@ internal sealed partial class Terrain
                Level(right,rightToe)!=low || Level(right-1,bottom)!=low)continue;
             // This cheek is hidden by native atlas art. Keep that paint on
             // its original owner and do not synthesize a rock face there.
-            var ramp=new GroundRamp(left,right,top,bottom,high,low,leftToe,0);
-            Ramps.Add(ramp);
-            for(int y=top;y<bottom;y++)
-            for(int x=left;x<right;x++)
-                SetIncline(y*w+x,ramp.Z(y),ramp.Z(y+1));
+            var ramp=SeatFlight(area,new(left,right,top,bottom,high,low,leftToe,0));
             for(int y=top-1;y>=0;y--)
             {
                 if(Level(left-1,y)!=high || !Dry(Tile(left,y)) || !Dry(Tile(right-1,y)))break;
                 for(int x=left;x<right;x++)
                 {
                     int j=y*w+x;
-                    if(face[j]==0)elevation[j]=(short)high;
+                    if(face[j]==0)elevation[j]=(short)ramp.Shelf;
                 }
             }
         }
@@ -473,7 +497,7 @@ internal sealed partial class Terrain
             for(int y=ramp.Top;y<ramp.Bottom;y++)
             {
                 float a=ramp.Z(y),b=ramp.Z(y+1);
-                for(int x=ramp.Left;x<ramp.Right;x++)SetIncline(y*w+x,a,b);
+                for(int x=ramp.Left;x<ramp.Right;x++)SetIncline(y*w+x,a,b,FlightSource.Fitted);
             }
 
             if(fitted)continue;
@@ -517,7 +541,7 @@ internal sealed partial class Terrain
         }
     }
 
-    public Terrain(Frame f, TileInfo[] tiles)
+    public Terrain(Frame f, TileInfo[] tiles,Action<FlightDecision>? report=null)
     {
         w=f.Width; h=f.Height; columns=(w+15)/16;
         inlandWater=f.World.InlandWater;
@@ -538,7 +562,7 @@ internal sealed partial class Terrain
         rim=f.World.Rim;
         if(tiles.Length!=columns*((h+15)/16))throw new ArgumentException("Terrain size mismatch");
         int n=w*h;
-        world=new WorldBuilder(n);
+        world=new WorldBuilder(n,report);
         elevation=world.Levels;
         face=world.Forms;
         floor=new short[n];
@@ -813,8 +837,8 @@ internal sealed partial class Terrain
             }
             if(y%16==15)
             {
-                ConnectRamps(y/16);
-                ConnectShortTimberRamps(y/16);
+                ConnectRamps(y/16,f.Area);
+                ConnectShortTimberRamps(y/16,f.Area);
             }
         }
         world.Stage=SurfaceInput.Landing;
@@ -1586,8 +1610,8 @@ internal sealed partial class Terrain
     public bool IsFace(int i)=>face[i] is >=1 and <=5 or 8 or 9 or 10 or 12 or 16;
     // Share exact row boundaries between the light field, actor anchors
     // and the rotated mesh. Only actual stair pixels need fractional storage.
-    void SetIncline(int i,float a,float b,[System.Runtime.CompilerServices.CallerMemberName]string input="")=>
-        SetStrip(i,a,b,6,input);
+    void SetIncline(int i,float a,float b,FlightSource flight=FlightSource.None,[System.Runtime.CompilerServices.CallerMemberName]string input="")=>
+        SetStrip(i,a,b,6,input,flight);
     public bool IsRamp(int i)=>face[i]==6;
     public Vector3 RampNormal(int i)
     {

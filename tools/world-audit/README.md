@@ -26,3 +26,9 @@ Both scans approximate passability from xTile metadata. The whole-map scan uses 
 - Add regression checks for the winning source and physical shape as well as the game projection. Compare the marked angle in at least two overlapping crops.
 
 In a 3D scene open **X → Graphics → Inspection views → Surface source**. Point at a surface in play or orbit to inspect the tile, hit height, owner, terrain shape, input stage, projected terrain height and foot support. Fractional patches also show their contributing method. The terrain under a sprite can have a different height from the hit on the sprite.
+
+## Stair placement
+
+Pass `--fingerprint --overlap` after the Content folder. The scanner compares every disputed flight pixel in the full map with a fresh build in one of four overlapping windows. Add `Farm_Mining` to limit it to Hill-top Farm. Add `--claims` to write each decision to stderr with map, pixel, winner, precedence and rejected source. Stdout remains a comparable TSV.
+
+Native sprite landings and treads outrank a fitted incline, which outranks the initial ramp estimate. These ranks apply only to competing stair placements. Water, portals, turf and other finishing passes have their own semantics. The ordinal of a build stage and the names of methods never decide a winner.

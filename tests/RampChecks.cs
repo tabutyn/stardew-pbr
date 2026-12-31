@@ -57,6 +57,28 @@ internal static class RampChecks
             "the calibrated stair lights as a 45 degree surface");
     }
 
+    static void CompetingFlights(Action<bool,string> check)
+    {
+        foreach(bool landing in new[]{false,true})
+        foreach(int order in new[]{123,132,213,231,312,321})
+        {
+            var report=new List<FlightDecision>();
+            var world=new WorldBuilder(1,report.Add);
+            foreach(char role in order.ToString())
+            {
+                world.Stage=role=='3'?SurfaceInput.Sprite:SurfaceInput.Landing;
+                if(role=='3')world.Place(0,landing?new(7,7,7,7):new(7,7,6,6),landing?(byte)0:(byte)6,"native");
+                else if(role=='2')world.Place(0,new(9,9,8,8),6,"fit",FlightSource.Fitted);
+                else world.Place(0,new(12,12,11,11),6,"estimate",FlightSource.Estimated);
+            }
+            world.Publish();
+            check(world.Source(0)==SurfaceInput.Sprite && world.Levels[0]==(landing?7:6) &&
+                (landing?world.Forms[0]==0:world.Cell(0).Center==6.5f) &&
+                report.Count==2 && report.All(d=>d.Winner>d.Loser) && report.Last().Winner==FlightSource.Sprite,
+                $"flight {order} retains the native {(landing?"landing":"step")} in either submission order");
+        }
+    }
+
     static void PhysicalStairAndElevation(Action<bool,string> check)
     {
         var calibration=Reconstruction.Game;
@@ -319,6 +341,7 @@ internal static class RampChecks
         FlushStair(check);
         ShortTimberStair(check);
         CalibratedStair(check);
+        CompetingFlights(check);
         PhysicalStairAndElevation(check);
         HilltopCliff(check);
         var scene=Make();

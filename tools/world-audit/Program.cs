@@ -11,7 +11,9 @@ if(args.Length==0 || !Directory.Exists(Path.Combine(args[0],"Maps")))
     return 2;
 }
 bool fingerprint=args.Contains("--fingerprint");
-args=args.Where(a=>a!="--fingerprint").ToArray();
+bool claims=args.Contains("--claims");
+bool overlap=args.Contains("--overlap");
+args=args.Where(a=>a is not ("--fingerprint" or "--claims" or "--overlap")).ToArray();
 var root=Path.GetFullPath(args[0]);
 using var content=new ContentManager(new Services(),root);
 var sheets=new Dictionary<string,Sheet>(StringComparer.OrdinalIgnoreCase);
@@ -80,18 +82,58 @@ void Audit(string path,xTile.Map map)
     var input=new MapTerrain.Source(map,site,site,path,Water,Clear,farm,name=="Farm_Mining",
         name=="Island_N",name=="Island_S",name=="Island_W",name.StartsWith("Mines/Volcano"));
     int w=width*16,h=height*16;
-    var tiles=MapTerrain.ReadSprites(input,w,h,0,0,null,out bool fixedTerraces,name=="Mountain",sprites);
-    var owners=new int[w*h];
-    for(int i=0;i<owners.Length;i++)if(tiles[i/w/16*width+i%w/16].Water)owners[i]=1;
-    var frame=new Frame(w,h,new byte[w*h*3],owners,new[]{new Sprite(Kind.Ground,0,0,w,h),
-        new Sprite(Kind.Water,0,0,w,h)},Array.Empty<Vector2>(),Tiles:tiles,Area:new(0,0,w,h))
+    Terrain Build(MapWindow area,Action<FlightDecision>? trace)
     {
-        TerrainSprites=sprites,FixedTerraces=fixedTerraces,Reconstruction=Reconstruction.Game,
-        NativeFarmCourses=standard,Profiles=new SpriteProfiles(w,h),
-        TerraceRise=name=="Farm_Mining"?WalkLevels.HilltopRise:WalkLevels.Rise
-    };
-    frame.World.ForestBluffs=forest;
-    var terrain=new Terrain(frame,tiles);
+        int w=area.Width,h=area.Height;
+        var tiles=MapTerrain.ReadSprites(input,w,h,area.X/16,area.Y/16,null,out bool fixedTerraces,name=="Mountain",sprites);
+        var owners=new int[w*h];
+        for(int i=0;i<owners.Length;i++)if(tiles[i/w/16*(w/16)+i%w/16].Water)owners[i]=1;
+        var frame=new Frame(w,h,new byte[w*h*3],owners,new[]{new Sprite(Kind.Ground,0,0,w,h),
+            new Sprite(Kind.Water,0,0,w,h)},Array.Empty<Vector2>(),Tiles:tiles,Area:area)
+        {
+            TerrainSprites=sprites,FixedTerraces=fixedTerraces,Reconstruction=Reconstruction.Game,
+            NativeFarmCourses=standard,Profiles=new SpriteProfiles(w,h),
+            TerraceRise=name=="Farm_Mining"?WalkLevels.HilltopRise:WalkLevels.Rise
+        };
+        frame.World.ForestBluffs=forest;
+        return new Terrain(frame,tiles,trace);
+    }
+    // Keep the comparable geometry TSV on stdout. Decisions go to stderr.
+    var disputed=overlap?new HashSet<int>():null;
+    void Report(FlightDecision d)
+    {
+        disputed?.Add(d.Index);
+        if(claims)Console.Error.WriteLine(
+        $"{path}\t{d.Index%w}\t{d.Index/w}\t{d.Kept}\t{d.Winner} outranks {d.Loser}\t{d.Rejected}");
+    }
+    var terrain=Build(new(0,0,w,h),claims || overlap?Report:null);
+    if(disputed is {Count:>0})
+    {
+        int checkedPixels=0;
+        int halfX=w/32*16,halfY=h/32*16;
+        foreach(int top in new[]{0,halfY})
+        foreach(int left in new[]{0,halfX})
+        {
+            int right=left==0?halfX:w,bottom=top==0?halfY:h;
+            int x0=Math.Max(0,left-128),y0=Math.Max(0,top-128);
+            int cw=Math.Min(w,right+128)-x0,ch=Math.Min(h,bottom+128)-y0;
+            var crop=Build(new(x0,y0,cw,ch),null);
+            foreach(int index in disputed)
+            {
+                int x=index%w,y=index/w;
+                if(x<left || x>=right || y<top || y>=bottom)continue;
+                int j=(y-y0)*cw+x-x0;
+                if(terrain.Height(index)!=crop.Height(j) || terrain.IsRamp(index)!=crop.IsRamp(j) ||
+                    terrain.IsFace(index)!=crop.IsFace(j) || terrain.SourceAt(index)!=crop.SourceAt(j) ||
+                    terrain.HasCorners(index)!=crop.HasCorners(j) ||
+                    terrain.HasCorners(index) && !terrain.Corners(index).Equals(crop.Corners(j)))
+                    throw new InvalidDataException($"Crop disagreement at {x},{y} ({terrain.Height(index)} vs {crop.Height(j)})");
+                checkedPixels++;
+            }
+        }
+        if(checkedPixels!=disputed.Count)throw new InvalidDataException("Missed claims in crop comparison");
+        Console.Error.WriteLine($"{path} matched {checkedPixels} contested pixels in overlapping windows");
+    }
     if(!terrain.Published)throw new InvalidDataException("Skipped world construction");
     if(name=="Railroad")
     {
@@ -120,7 +162,7 @@ void Audit(string path,xTile.Map map)
     void Mix(float value)=>digest=unchecked((digest^BitConverter.SingleToUInt32Bits(value))*1099511628211UL);
     var sources=new HashSet<SurfaceInput>();
     int faces=0,stairs=0;
-    for(int i=0;i<owners.Length;i++)
+    for(int i=0;i<w*h;i++)
     {
         if(!float.IsFinite(terrain.Height(i)))throw new InvalidDataException($"Height at {i%w},{i/w}");
         if((terrain.HasCorners(i) || terrain.Traced(i) || terrain.IsRamp(i)) &&
@@ -148,6 +190,6 @@ void Audit(string path,xTile.Map map)
         faces++;
         if(!float.IsFinite(terrain.FaceNormal(i).LengthSquared()))throw new InvalidDataException($"Normal at {i%w},{i/w}");
     }
-    Console.WriteLine($"{path}\t{layout}\t{owners.Length}\t{faces}\t{stairs}\t{terrain.WaterPixels.Count}\t{string.Join(',',sources.OrderBy(x=>x))}"+(fingerprint?$"\t{digest:x16}":""));
+    Console.WriteLine($"{path}\t{layout}\t{w*h}\t{faces}\t{stairs}\t{terrain.WaterPixels.Count}\t{string.Join(',',sources.OrderBy(x=>x))}"+(fingerprint?$"\t{digest:x16}":""));
 }
 sealed class Services:IServiceProvider {public object? GetService(Type t)=>null;}

@@ -12,6 +12,9 @@ internal enum SurfaceInput : byte
 // The projected field is shared by play, picking, orbit and shadows.
 // Keep one corner record per pixel, even when a later contributor changes
 // a rock into a floor. Raster and datum writes record the actual source.
+internal enum FlightSource : byte { None, Estimated, Fitted, Sprite }
+internal readonly record struct FlightDecision(int Index,FlightSource Winner,string Kept,FlightSource Loser,string Rejected);
+
 internal sealed class WorldBuilder
 {
     SurfaceInput stage;
@@ -28,10 +31,12 @@ internal sealed class WorldBuilder
     internal readonly Grid<short> Levels;
     internal readonly Grid<byte> Forms;
     readonly Dictionary<int,Patch> patches;
-    readonly record struct Patch(Terrain.BankCell Cell,string Input);
+    readonly record struct Patch(Terrain.BankCell Cell,string Input,FlightSource Flight);
+    readonly Action<FlightDecision>? report;
 
-    internal WorldBuilder(int count)
+    internal WorldBuilder(int count,Action<FlightDecision>? report=null)
     {
+        this.report=report;
         origins=new SurfaceInput[count];
         Levels=new(this,new short[count]);
         Forms=new(this,new byte[count]);
@@ -71,11 +76,32 @@ internal sealed class WorldBuilder
         patches.Remove(i);
     }
 
-    internal void Place(int i,Terrain.BankCell cell,byte form,string input)
+    // Only overlapping stair proposals compete. Other passes (portal
+    // openings, coastline, turf) intentionally compose with the result.
+    // A sprite may supply a flat landing with no fractional patch.
+    internal bool Place(int i,Terrain.BankCell cell,byte form,string input,FlightSource flight=FlightSource.None)
     {
+        if(Published)throw new InvalidOperationException("Published terrain is read only.");
+        if(Stage==SurfaceInput.Sprite)flight=FlightSource.Sprite;
+        if(flight!=FlightSource.None)
+        {
+            Patch prior=HasGeometry(Forms[i])?patches[i]:default;
+            var previous=origins[i]==SurfaceInput.Sprite?FlightSource.Sprite:prior.Flight;
+            if(previous!=FlightSource.None && previous!=flight)
+            {
+                bool keep=previous>flight;
+                if(report!=null)
+                {
+                    string name=prior.Input??origins[i].ToString();
+                    report(keep?new(i,previous,name,flight,input):new(i,flight,input,previous,name));
+                }
+                if(keep)return false;
+            }
+        }
         Forms[i]=form;
         Levels[i]=(short)MathF.Floor(cell.Center);
-        patches[i]=new(cell,input);
+        if(HasGeometry(form))patches[i]=new(cell,input,flight);
+        return true;
     }
 
     static bool HasGeometry(byte form)=>form is 6 or 8 or 10 or 12 or 14 or 15 or 16 or 17;
@@ -102,13 +128,12 @@ internal sealed partial class Terrain
 
     void SetBank(int i,BankCell cell,[CallerMemberName]string input="")=>SetPatch(i,cell,14,input);
 
-    void SetStrip(int i,float a,float b,byte form,[CallerMemberName]string input="")=>
-        SetPatch(i,new BankCell(a,a,b,b),form,input);
+    void SetStrip(int i,float a,float b,byte form,[CallerMemberName]string input="",FlightSource flight=FlightSource.None)=>
+        SetPatch(i,new BankCell(a,a,b,b),form,input,flight);
 
-    void SetPatch(int i,BankCell cell,byte form,string input)
+    void SetPatch(int i,BankCell cell,byte form,string input,FlightSource flight=FlightSource.None)
     {
-        ForgetEdges(i);
-        world.Place(i,cell,form,input);
+        if(world.Place(i,cell,form,input,flight))ForgetEdges(i);
     }
 
     void ClearSurfaceDetail(int i)
@@ -145,13 +170,8 @@ internal sealed partial class Terrain
         }
     }
 
-    void SurveyLevel(int x,int y,int height)
-    {
-        int i=y*w+x;
-        ClearSurfaceDetail(i);
-        elevation[i]=(short)height;
-        face[i]=0;
-    }
+    void SurveyLevel(int x,int y,int height,[CallerMemberName]string input="")=>
+        SetPatch(y*w+x,new(height,height,height,height),0,input);
 
     void SurveyCell(int x,int y,BankCell cell,bool wall,[CallerMemberName]string input="")=>
         PlaceSurface(y*w+x,cell,wall,input);
@@ -163,9 +183,7 @@ internal sealed partial class Terrain
     {
         if(cell.A==cell.B && cell.A==cell.C && cell.A==cell.D && cell.A==MathF.Floor(cell.A))
         {
-            ClearSurfaceDetail(i);
-            face[i]=0;
-            elevation[i]=(short)cell.A;
+            SetPatch(i,cell,0,input);
         }
         else Constrain(i,cell,wall,input:input);
     }
