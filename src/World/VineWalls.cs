@@ -3,7 +3,7 @@ namespace StardewPBR;
 internal sealed partial class Terrain
 {
     readonly HashSet<int> vineFaces=new();
-    internal bool VineFace(int i)=>vineFaces.Contains(i) && !Edited(i);
+    internal bool VineFace(int i)=>vineFaces.Contains(i);
 
     // Trail the two vine tiles down the native rock beside them. The
     // upper shelf and lower landing already have heights from the map.

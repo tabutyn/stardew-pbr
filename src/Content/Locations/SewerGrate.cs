@@ -58,15 +58,13 @@ internal sealed class SewerCliff
     internal const int CleanMapColumns=24,CleanMapRows=12,CleanMapX=83,CleanMapY=97;
     internal readonly SewerGrate Grate;
     internal const int ApronBottom=1744,ApronInkLeft=1472,ApronInkRight=1632,ApronInkTop=1584,ApronInkBottom=1712;
-    internal readonly ElevationEdits? RestoredSurvey;
     internal readonly bool Compact;
     readonly CliffReliefField relief;
 
-    internal SewerCliff(SewerGrate grate,CliffReliefField relief,ElevationEdits? restoredSurvey=null,bool compact=false)
+    internal SewerCliff(SewerGrate grate,CliffReliefField relief,bool compact=false)
     {
         Grate=grate;
         this.relief=relief;
-        RestoredSurvey=restoredSurvey;
         Compact=compact;
     }
 
@@ -136,33 +134,18 @@ internal sealed partial class Terrain
     void FitSewerGrates(Frame frame,SpriteProfiles art)
     {
         SewerGrate? fitted=null;
-        SewerGrate? surveyed=null;
-        int surveyY=frame.Area.Y;
         if(frame.Reconstruction.Calibrated && art.SewerCliff is { } cliff)
         {
-            bool useExisting=frame.World.ForestBluffs && HasElevationEdits;
-            var area=cliff.ForestArea(frame.Area);
-            surveyY=area.Y;
-            FitSewerStone(frame with {Area=area},cliff,useExisting);
-            if(!useExisting)fitted=cliff.Grate;
-            else if(cliff.Compact && editedArea==area ||
-                frame.ElevationEdits?.Authored().HasEdits==false)surveyed=cliff.Grate;
+            FitSewerStone(frame with {Area=cliff.ForestArea(frame.Area)},cliff);
+            fitted=cliff.Grate;
         }
         foreach(var grate in art.SewerGrates)
         {
-            // The native stamp already puts the grate at the measured
-            // toe when the Forest height survey is absent in the event.
             if(grate==fitted)continue;
             int first=Math.Max(0,grate.Left-1),last=Math.Min(w,grate.Left+SewerGrate.Size+1);
             int top=Math.Max(0,grate.Top-1),bottom=Math.Min(h,grate.Top+SewerGrate.Size+1);
             if(first>=last || top>=bottom)continue;
-            float landing=-frame.Reconstruction.CliffRise;
-            // The surveyed outlet ends one terrace below the main trail.
-            // Seat the iron in the existing sill when that survey is in
-            // use. A small crop may only contain the right-hand bars.
-            var seat=grate==surveyed
-                ?(landing,SewerCliff.PlateToe+landing-5-surveyY)
-                :MeasureGrateSeat(grate,first,last,top,bottom);
+            var seat=MeasureGrateSeat(grate,first,last,top,bottom);
             if(seat is not { } mount)continue;
             var (low,plane)=mount;
             int stride=last-first+1;
@@ -198,7 +181,7 @@ internal sealed partial class Terrain
             for(int y=top;y<bottom;y++)
             for(int x=first;x<last;x++)
             {
-                if(ProtectedSurface(x,y) || PassageAt(y*w+x) ||
+                if(ProtectedSurface(x,y) ||
                     Tile(x,y) is not {Material:null,NativeGrade:null,CliffOpening:false})continue;
                 int i=y*w+x;
                 int j=(y-top)*stride+x-first;
@@ -236,7 +219,7 @@ internal sealed partial class Terrain
         return (low,Math.Clamp(outlet+low-3,stone+1,stone+5));
     }
 
-    void FitSewerStone(Frame frame,SewerCliff cliff,bool useExisting)
+    void FitSewerStone(Frame frame,SewerCliff cliff)
     {
         var area=frame.Area;
         int first=Math.Max(area.X,SewerCliff.First),last=Math.Min(area.X+w,SewerCliff.Last);
@@ -258,41 +241,22 @@ internal sealed partial class Terrain
         for(int col=first;col<last;col++)
         {
             int x=col-area.X,y=row-area.Y,i=y*w+x;
-            bool preserve=useExisting || Edited(i);
-            if(ProtectedSurface(x,y,preserve) || PassageAt(i) ||
+            if(ProtectedSurface(x,y,false) ||
                 Tile(x,y) is not {Material:null,NativeGrade:null,CliffOpening:false})continue;
             if(cliff.StairThroughStone(col,row))
             {
-                if(!preserve)
-                {
-                    ClearSurfaceDetail(i);
-                    returnDetail.Remove(i);
-                    SetIncline(i,Stair(row),Stair(row+1));
-                    paintedReturns.Add(i);
-                }
+                ClearSurfaceDetail(i);
+                returnDetail.Remove(i);
+                SetIncline(i,Stair(row),Stair(row+1));
+                paintedReturns.Add(i);
                 continue;
             }
-            BankCell cell;
-            if(preserve)
-            {
-                // A surveyed terrace has its own world heights. Taper the
-                // rock relief into that existing surface and leave its
-                // landing, stairs, and ironwork to their original owners.
-                if(!IsFace(i))continue;
-                var old=Original(i);
-                cell=new(old.A+cliff.StoneOffset(col,row),old.B+cliff.StoneOffset(col+1,row),
-                    old.C+cliff.StoneOffset(col+1,row+1),old.D+cliff.StoneOffset(col,row+1));
-                if(cell==old)continue;
-            }
-            else
-            {
-                cell=new(Height(col,row),Height(col+1,row),Height(col+1,row+1),Height(col,row+1));
-            }
+            var cell=new BankCell(Height(col,row),Height(col+1,row),Height(col+1,row+1),Height(col,row+1));
             // The reconstructed cheek owns this whole pixel. Retire
             // the narrower facets from the provisional stair fit.
             returnDetail.Remove(i);
             SurveyCell(x,y,cell,true);
-            if(!preserve)paintedReturns.Add(i);
+            paintedReturns.Add(i);
             HasSewerGrates=true;
         }
     }

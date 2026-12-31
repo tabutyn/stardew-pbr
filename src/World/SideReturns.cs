@@ -6,7 +6,7 @@ internal sealed partial class Terrain
     // turned, use the map's adjoining rock for the exposed stone wall.
     readonly HashSet<int> returnTiles=new();
     Dictionary<int,BankCell[]> returnDetail=new();
-    internal BankCell[]? ReturnDetail(int i)=>returnDetail.Count==0 || Edited(i)?null:returnDetail.GetValueOrDefault(i);
+    internal BankCell[]? ReturnDetail(int i)=>returnDetail.Count==0?null:returnDetail.GetValueOrDefault(i);
 
     // The orbit mesh subdivides a sharp cheek within a single painted
     // pixel. Its middle edge is the same ray the live height view uses.
@@ -37,7 +37,7 @@ internal sealed partial class Terrain
     {
         if(returnDetail.Count==0)return;
         foreach(var i in returnDetail.Keys)
-            if(!GradedCourse(i) || Edited(i))returnDetail.Remove(i);
+            if(!GradedCourse(i))returnDetail.Remove(i);
         foreach(var (i,parts) in returnDetail)
         {
             int n=parts.Length;
@@ -283,14 +283,14 @@ internal sealed partial class Terrain
                 int low=left+16<w && (uint)(64-oy)<h?Level(left+16,64-oy):terraceRise;
                 for(int y=top;y<top+16;y++)
                 for(int x=left;x<left+16;x++)
-                    if(HilltopDry(Tile(x,y)) && !Edited(y*w+x))SurveyLevel(x,y,low);
+                    if(HilltopDry(Tile(x,y)))SurveyLevel(x,y,low);
             }
             if(beach && tx==26 && ty==3 && map.Tile(tx,ty,"Front")==441 && map.Wall(tx,7)==541)
             {
                 for(int y=top;y<top+16;y++)
                 for(int x=left;x<left+16;x++)
                 {
-                    if(Edited(y*w+x) || Tile(x,y).SurfaceZ!=null ||
+                    if(Tile(x,y).SurfaceZ!=null ||
                         map.Pixel("Front",ox+x,oy+y) is not uint ink || ink>>24<128)continue;
                     SurveyLevel(x,y,terraceRise);
                     distance[y*w+x]=0;
@@ -317,7 +317,7 @@ internal sealed partial class Terrain
                 int z=2*terraceRise;
                 for(int y=top;y<top+16;y++)
                 for(int x=left;x<left+16;x++)
-                    if(HilltopDry(Tile(x,y)) && !Edited(y*w+x))SurveyLevel(x,y,z);
+                    if(HilltopDry(Tile(x,y)))SurveyLevel(x,y,z);
             }
 
             int side=tile switch {466 or 491 or 516=>-1,469 or 494 or 519=>1,_=>0};

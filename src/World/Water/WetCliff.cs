@@ -45,8 +45,8 @@ internal sealed partial class Terrain
 {
     readonly HashSet<int> wetCliffRock=new();
     internal bool HasWetCliff=>wetCliffRock.Count!=0;
-    internal IEnumerable<int> WetCliffFaces=>wetCliffRock.Where(i=>!Edited(i));
-    internal bool WetCliffRock(int i)=>wetCliffRock.Contains(i) && !Edited(i);
+    internal IEnumerable<int> WetCliffFaces=>wetCliffRock;
+    internal bool WetCliffRock(int i)=>wetCliffRock.Contains(i);
 
     void FitWetCliffs(SpriteProfiles art)
     {
@@ -83,7 +83,7 @@ internal sealed partial class Terrain
             for(int x=first;x<right;x++)
             {
                 int i=y*w+x;
-                if(!cliff.RockAt(x,y) || Edited(i) ||
+                if(!cliff.RockAt(x,y) ||
                     Tile(x,y) is not {Deck:false,SurfaceZ:null,Material:null,NativeGrade:null})continue;
                 float a=Z(x,y),b=Z(x+1,y),c=Z(x+1,y+1),d=Z(x,y+1);
                 ClearSurfaceDetail(i);

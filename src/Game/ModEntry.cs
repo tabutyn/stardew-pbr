@@ -59,8 +59,6 @@ public sealed class ModEntry : Mod
         var inputHarmony=new Harmony(ModManifest.UniqueID);
         if(Environment.GetEnvironmentVariable("PBR_LAUNCH_NOTES") is string notes &&
             Path.IsPathFullyQualified(notes))config.NotesFile=notes;
-        if(Environment.GetEnvironmentVariable("PBR_LAUNCH_TERRAIN_EDITS") is string terrainEdits &&
-            Path.IsPathFullyQualified(terrainEdits))config.TerrainEditsDirectory=terrainEdits;
         var startup=LatestStartup.Read(Monitor);
         var panel=new DeveloperPanel(helper,Monitor,config);
         live=new LiveLighting(helper,Monitor,config);

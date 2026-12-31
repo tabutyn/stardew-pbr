@@ -66,17 +66,6 @@ internal static class IslandSoutheastCliffs
         return rise*(1-Math.Clamp((row-course.Crest)/depth,0,1));
     }
 
-    internal static ElevationEdits Guides(ElevationEdits survey)
-    {
-        var replaced=survey.Stencils.Where(p=>Math.Min(p.AY,p.BY)>=109 &&
-            Math.Max(p.AY,p.BY)<=End).Select(p=>p.Edge).ToHashSet();
-        var native=survey.NativeGuides.ToHashSet();
-        var keep=survey.Keep(survey.Pins,Enumerable.Range(0,survey.Edges.Length)
-            .Where(i=>!native.Contains(survey.Edges[i]) || !replaced.Contains(survey.Edges[i])).ToArray());
-        var lines=new TerrainLineBuilder(survey);
-        lines.SurveyWall(Wall.Select(p=>(p.X,p.Crest)).ToArray(),Wall.Select(p=>(p.X,p.Toe)).ToArray());
-        return keep.AddSurvey(lines.Finish(survey:true));
-    }
 }
 
 internal sealed partial class Terrain

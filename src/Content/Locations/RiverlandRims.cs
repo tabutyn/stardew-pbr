@@ -30,25 +30,6 @@ internal static class RiverlandRims
         (80,695,753),(92,688,747),(96,684,744),(100,684,749),(104,673,749)
     };
 
-    internal static ElevationEdits Guides(ElevationEdits survey)
-    {
-        var lines=new TerrainLineBuilder(survey);
-        lines.SurveyWall(WestFront.Select(p=>(p.X,p.Crest)).ToArray(),
-            WestFront.Select(p=>(p.X,p.Base)).ToArray());
-        lines.Rim((48,576),(48,588),(63,603),(88,612),(99,629),(108,641),(108,663),(104,673));
-        lines.Edge((104,673),(108,688),(108,716),(110,728),(104,749));
-
-        // Replace the native fragments on this return. Saved edits
-        // take precedence over these starter guides.
-        var replaced=survey.Stencils.Where(p=>
-            Math.Max(p.AX,p.BX)<=112 && Math.Min(p.AY,p.BY)>=576 && Math.Max(p.AY,p.BY)<=786)
-            .Select(p=>p.Edge).ToHashSet();
-        var native=survey.NativeGuides.ToHashSet();
-        return survey.Keep(survey.Pins,Enumerable.Range(0,survey.Edges.Length)
-            .Where(i=>!native.Contains(survey.Edges[i]) || !replaced.Contains(survey.Edges[i])).ToArray())
-            .AddSurvey(lines.Finish(survey:true));
-    }
-
     internal static byte Tile(int x,int y,bool west,bool north)=>
         west && x is >=0 and <7 && y is >=34 and <44?West:
         north && x is >=31 and <38 && y is >=0 and <4?North:
@@ -87,7 +68,7 @@ internal static class RiverlandRims
 internal sealed partial class Terrain
 {
     readonly HashSet<int> riverlandCapOverWater=new();
-    internal IEnumerable<int> RiverlandCapOverWater=>riverlandCapOverWater.Where(i=>!Edited(i));
+    internal IEnumerable<int> RiverlandCapOverWater=>riverlandCapOverWater;
 
     void FitRiverlandRims(Frame frame)
     {

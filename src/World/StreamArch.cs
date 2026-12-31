@@ -46,7 +46,7 @@ internal sealed partial class WorldAssembly
         {
             var (opening,height)=read(col);
             int x=col-area.X,y=opening-area.Y-1,i=y*w+x;
-            if(height<=0 || (uint)y>=h || land.Edited(i)){previous=null;continue;}
+            if(height<=0 || (uint)y>=h){previous=null;continue;}
             // Follow both bottom vertices of the last stone in this
             // column. Joining the centres of adjacent columns leaves
             // daylight at every step in the silhouette.

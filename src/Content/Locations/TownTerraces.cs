@@ -8,48 +8,6 @@ internal static class TownTerraces
         new(320,352,684,756,Terrace,0,0,0),new(768,800,700,772,Terrace,0,0,0)
     };
 
-    internal static ElevationEdits Guides(ElevationEdits survey)
-    {
-        var pen=new TerrainLineBuilder(survey);
-        Wall(Southwest,0,320);
-        Wall(Southwest,352,768);
-        Wall(Southwest,800,1067);
-        Wall(River,1068,1184);
-        Wall(River,1216,1339);
-
-        var native=survey.NativeGuides.ToHashSet();
-        var fronts=survey.Fronts.Where(p=>native.Contains(p.Edge)).ToDictionary(p=>p.Edge);
-        var keep=Enumerable.Range(0,survey.Edges.Length).Where(i=>{
-            var edge=survey.Edges[i];
-            int x=edge.X*ElevationEdits.Cell+ElevationEdits.Cell/2;
-            if(x>1339 || !fronts.TryGetValue(edge,out var front))return true;
-            var (lip,toe)=Course(x);
-            return (front.CrestGuide??front.ToeGuide)<lip-12 || (front.ToeGuide??front.CrestGuide)>toe+12;
-        }).ToArray();
-
-        var guides=survey.Keep(survey.Pins,keep).AddSurvey(pen.Finish(survey:true));
-        return guides with {
-            Stairs=guides.Stairs.Concat(new StairGuide[]{
-                new(true,1184,489,1216,489),new(false,1184,560,1216,560),
-                new(true,EastStairLeft,EastStairTop,EastStairRight,EastStairTop),
-                new(false,EastStairLeft,EastStairBottom,EastStairRight,EastStairBottom)
-            }).Concat(StoneFlights.SelectMany(ramp=>new StairGuide[]{
-                new(true,ramp.Left,ramp.Top,ramp.Right,ramp.Top),
-                new(false,ramp.Left,ramp.Bottom,ramp.Right,ramp.Bottom)
-            })).Distinct().ToArray()
-        };
-
-        void Wall(Front[] curve,int left,int right)
-        {
-            var anchors=curve.Select(p=>p.X).Where(x=>x>left && x<right).Prepend(left).Append(right);
-            var sections=anchors.Select(x=>{
-                var (lip,toe)=Course(x);
-                return new Front(x,(int)MathF.Round(lip),(int)MathF.Round(toe));
-            }).ToArray();
-            pen.SurveyWall(sections.Select(p=>(p.X,p.Crest)).ToArray(),sections.Select(p=>(p.X,p.Base)).ToArray());
-        }
-    }
-
     internal static bool Native(Func<int,int,int> floor,Func<int,int,int> rock)=>
         (floor(74,31),floor(75,31),floor(74,32),floor(75,32))==(339,338,338,339) &&
         (rock(73,31),rock(76,31),rock(73,35),rock(76,35),rock(47,47))==(444,441,544,541,544);

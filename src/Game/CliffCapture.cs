@@ -533,14 +533,13 @@ internal sealed partial class Capture
             stone[y*cols+x]=(wall>=0 && wall/25<atlas.Height/16?wall:-1,
                 SpriteProfiles.RockTile(overlay) && overlay/25<atlas.Height/16?overlay:-1);
         }
-        string? season=restored?Game1.season.ToString().ToLowerInvariant():null;
         if(restored)ReadSewerApronArt(back,walls,front,dx,dy,read);
-        sewerCliff=(grate,stone,cols,atlas,season,compact);
+        sewerCliff=(grate,stone,cols,atlas,compact);
         if(compact)world.ForestBluffs=true;
         return forest;
     }
 
-    (SewerGrate Grate,(int Wall,int Front)[] Stone,int Columns,Atlas Atlas,string? RestoredSeason,bool Compact)? sewerCliff;
+    (SewerGrate Grate,(int Wall,int Front)[] Stone,int Columns,Atlas Atlas,bool Compact)? sewerCliff;
 
     void FitSewerCliffArt()
     {
@@ -557,8 +556,7 @@ internal sealed partial class Capture
             return (ink,false);
         },turf);
         profiles.SewerGrates.Add(capture.Grate);
-        profiles.SewerCliff=new(capture.Grate,field,capture.RestoredSeason is { } season
-            ?ElevationFiles.RestoredForest(season):null,capture.Compact);
+        profiles.SewerCliff=new(capture.Grate,field,capture.Compact);
     }
 
     readonly List<(int X,int Y,CliffDraw Draw)> sewerApronPaint=new();

@@ -42,10 +42,18 @@ internal readonly record struct GroundRamp(int Left,int Right,int Top,int Bottom
 
 internal sealed partial class Terrain
 {
+    bool ProtectedSurface(int x,int y,bool preserveRamp=true)
+    {
+        var tile=Tile(x,y);
+        int i=y*w+x;
+        return tile.Water || tile.Molten && !IsFace(i) || tile.Deck || tile.SurfaceZ.HasValue || tile.OrbitBackdrop ||
+            preserveRamp && IsRamp(i) || Bank(i) || OrbitBackdropAt(x,y);
+    }
+
     internal const int ShadowOwner=-100000;
     readonly HashSet<int> waterfallArchRock=new();
-    internal IEnumerable<int> WaterfallArchRock=>waterfallArchRock.Where(i=>!Edited(i));
-    internal bool WaterfallRock(int i)=>waterfallArchRock.Contains(i) && !Edited(i);
+    internal IEnumerable<int> WaterfallArchRock=>waterfallArchRock;
+    internal bool WaterfallRock(int i)=>waterfallArchRock.Contains(i);
     readonly int w,h,columns,terraceRise;
     readonly TileInfo[] tiles;
     readonly bool nativeLandings;
@@ -568,8 +576,7 @@ internal sealed partial class Terrain
         floor=new short[n];
         distance=new byte[n];
         Landscape=f.TerrainSprites?.Landscape;
-        bool composite=f.TerrainSprites?.Mixed==true &&
-            (tiles.Any(SiteOwned) || f.ElevationEdits?.Authored().HasEdits==true);
+        bool composite=f.TerrainSprites?.Mixed==true && tiles.Any(SiteOwned);
         bool assembled=Landscape!=null && !composite;
         var walk=assembled || f.FarmCliffs?null:WalkLevels.Solve(tiles,columns,terraceRise);
         bool quarry=tiles.Any(t=>t.QuarryLanding);
@@ -643,7 +650,6 @@ internal sealed partial class Terrain
         world.Stage=SurfaceInput.Opening;
         FitPortal(f);
         world.Stage=SurfaceInput.Shore;
-        if(!assembled)RespectCoastEdits();
         if(!assembled)
         {
             world.Stage=SurfaceInput.Turf;
@@ -1024,8 +1030,6 @@ internal sealed partial class Terrain
                     SurveyLevel(x,y,grade);
         }
         bool TileAtMap(int x,int y)=>(uint)(x*16-f.Area.X)<w && (uint)(y*16-f.Area.Y)<h;
-        world.Stage=SurfaceInput.Guide;
-        ApplyElevationEdits(f);
         world.Stage=SurfaceInput.Stone;
         if(Landscape==null)PlacePartialCourses(f);
         if(hilltop)FitHilltopShelves(f);
@@ -1085,8 +1089,7 @@ internal sealed partial class Terrain
                     for(int v=Math.Max(mesh.Level,-y-offset);v<stop;v++)
                     {
                         short bed=mesh.Floor(x%16,v);
-                        int sourceRow=y+v;
-                        if(bed==sbyte.MaxValue || (uint)sourceRow<h && Edited(sourceRow*w+x))continue;
+                        if(bed==sbyte.MaxValue)continue;
                         // Where a vertical join spans two tile rows the
                         // higher lip also owns the shared shadow column.
                         if(v<0 && y>0 && CoastAt(x,y-1) is { } north && ShoreLevel(x,y-1)==offset)
@@ -1146,7 +1149,6 @@ internal sealed partial class Terrain
                 if((uint)row<h)
                 {
                     floor[row*w+x]=elevation[i];
-                    TrailClearance(row*w+x,elevation[i]);
                 }
             }
         }
@@ -1191,8 +1193,6 @@ internal sealed partial class Terrain
                 floor[row*w+x]=low;
         }
 
-        if(f.World.ForestBluffs && HasElevationEdits)
-            FitDrainLip(f.Reconstruction.Calibrated?f.Reconstruction.CliffRise:WalkLevels.Rise,shadow:true);
         WriteSideFloor();
         WriteWetCliffFloor(first,end);
         WriteRiverlandCapFloor(first,end);
@@ -1219,7 +1219,7 @@ internal sealed partial class Terrain
         low>=gap.Bottom && high<=gap.Top;
     // This slab already has a solid and painted geometry in MapGeometry.
     // Keep its height for joining the approach and anchoring objects.
-    internal bool ExistingShelf(int i)=>!Edited(i) && rim?.Landings.Contains(i)==true;
+    internal bool ExistingShelf(int i)=>rim?.Landings.Contains(i)==true;
     internal bool CapCoversNativeFloor(int x,int y,float previous,float next)
     {
         if(!nativeLandings || previous<=next)return false;
@@ -1672,7 +1672,7 @@ internal sealed partial class Terrain
     }
     public int ShoreDistance(int i)=>distance[i];
     public bool Visible(int i)=>OpenWater(i) && !Bank(i);
-    internal bool OpenWater(int i)=>distance[i]>0 && !Plank(i) && Tile(i%w,i/w).Water && !(Edited(i) && IsFace(i));
+    internal bool OpenWater(int i)=>distance[i]>0 && !Plank(i) && Tile(i%w,i/w).Water;
     public void Apply(Scene s)
     {
         for(int i=0;i<w*h;i++)
@@ -1743,8 +1743,8 @@ internal sealed partial class Terrain
                 s.Normal[i]=layer.Relief(pixel,n);
                 s.Materials[i]=Scene.ReviewMaterial(layer.MaterialKind(IsRamp(i)),layer.Color(pixel));
             }
-            else if((Edited(i) || Landscape!=null && !Bank(i) && distance[i]==0 && !Plank(i) &&
-                (kind==Kind.Ridge || IsFace(i) || s.Proxies[s.Frame.Owner[i]].Form is Form.Cliff or Form.Plateau)) && (s.Ground[i] || s.Proxies[s.Frame.Owner[i]].Form is Form.Cliff or Form.Plateau))
+            else if(Landscape!=null && !Bank(i) && distance[i]==0 && !Plank(i) &&
+                (kind==Kind.Ridge || IsFace(i) || s.Proxies[s.Frame.Owner[i]].Form is Form.Cliff or Form.Plateau) && (s.Ground[i] || s.Proxies[s.Frame.Owner[i]].Form is Form.Cliff or Form.Plateau))
             {
                 s.Height[i]=Height(i);
                 s.Ground[i]=!IsFace(i);
@@ -1827,7 +1827,6 @@ internal sealed partial class Terrain
         if(height<=scene.Blockers[index])return;
         scene.Blockers[index]=(byte)Math.Clamp((int)MathF.Ceiling(height),0,255);
         scene.BlockerOwner[index]=ShadowOwner;
-        TrailClearance(index,Math.Max(height,floor[index]));
     }
 
     Vector3 RockMaterialNormal(Frame frame,int x,int y,Vector3 normal,bool side=false)

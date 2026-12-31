@@ -1062,8 +1062,6 @@ internal sealed partial class Survey : WorldPrimitives
             if(slope>0)l=Max(l,-bias/slope);
             if(slope<0)r=Min(r,-bias/slope);
         }
-        bool inferredCliff=owner>=0 && scene.Proxies[owner].Form is Form.Cliff or Form.Plateau;
-        var editedTerrain=inferredCliff?scene.Terrain:null;
         var fish=normalFish!=null && owner==-1 && normal.Z>.999f &&
             scene.Water!.Levels.Contains((int)height)?normalFish:null;
         for(int y=Math.Max(firstRow,(int)min.Y);y<=Math.Min(endRow-1,(int)max.Y);y++)
@@ -1095,11 +1093,6 @@ internal sealed partial class Survey : WorldPrimitives
                 {
                     BottomFragment(x,y,i,z,normal,spriteInk);
                     continue;
-                }
-                if(editedTerrain?.HasElevationEdits==true)
-                {
-                    var point=Unproject(x,y,z);
-                    if(editedTerrain.ReplacesInferredCliff(point))continue;
                 }
                 if(bridgeMask || jungleMask || warehouseMask || shrubMask || mazeMask || glassRim && artAngle && paint)
                 {

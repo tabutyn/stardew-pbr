@@ -831,8 +831,8 @@ internal sealed partial class Capture
         finally { detached=null; }
     }
 
-    public static Frame Take(GameLocation farm,bool live=false,Action<string>? warn=null,ElevationEdits? edits=null)=>
-        RecordMap(farm,live,warn).Finish(edits);
+    public static Frame Take(GameLocation farm,bool live=false,Action<string>? warn=null)=>
+        RecordMap(farm,live,warn).Finish();
 
     static Capture RecordMap(GameLocation farm,bool live,Action<string>? warn)=>
         RecordWindow(farm,Window(farm),live,warn);
@@ -2865,12 +2865,11 @@ internal sealed partial class Capture
                 RoomPanel(wall);
     }
 
-    internal Frame Finish(ElevationEdits? edits=null)
+    internal Frame Finish()
     {
-        if(Standard)edits=null;
         if(world.Fall is {Wide:true} drops)drops.Seat(region,terrainSprites.Landscape,world.InlandWater);
         FitCliffs();
-        FitCoast(edits);
+        FitCoast();
         if(tileData.Any(t=>t.IslandShore))
         {
             world.OrbitMatte=new bool[w*h];
@@ -2933,7 +2932,6 @@ internal sealed partial class Capture
                 icons.TryGetValue((id,0),out int backdrop))world.FitBackdrop(backdrop);
         var merged=new Dictionary<int,Sprite>();
         var tiles=tileData;
-        terrain.SetCorrections(terrainSprites.UsesAssets?null:edits?.Surfaces,region);
         if(!terrainSprites.UsesAssets)
         {
             foreach(var tree in forest.Values)terrain.Seat(tree);
@@ -3042,28 +3040,6 @@ internal sealed partial class Capture
             DungeonArt.Outside(dungeon,w,h);
         if(caveBackfill && world.MineWallPaint is { } cave)
             DungeonArt.CutDetachedBorderFloor(cave,w,h,i=>kinds[owner[i]]==Kind.Water);
-        if(!terrainSprites.UsesAssets && edits?.Surfaces is { } corrections)
-            foreach(var recess in corrections.Backdrops)
-            {
-                int id=kinds.Count;
-                bool painted=false;
-                var box=recess.Source;
-                for(int y=Math.Max(0,box.Y-region.Y);y<Math.Min(h,box.Y+box.Height-region.Y);y++)
-                for(int x=Math.Max(0,box.X-region.X);x<Math.Min(w,box.X+box.Width-region.X);x++)
-                {
-                    int i=y*w+x;
-                    var ink=pixels[i];
-                    if(kinds[owner[i]]!=Kind.Ground || ink.R>=51 || ink.G>=24 || ink.B>=50)continue;
-                    owner[i]=id;
-                    painted=true;
-                }
-                if(painted)
-                {
-                    kinds.Add(Kind.Decor);
-                    anchors[id]=(recess.Foot-region.Y,0);
-                    silhouettes[id]=new Rectangle(box.X-region.X,box.Y-region.Y,box.Width,box.Height);
-                }
-            }
         var sprites=WorldGeometry.Bounds(w,h,owner,kinds);
         // Retain the back of a roof or trunk even when another sprite
         // overlaps it in the rendered map.
@@ -3090,6 +3066,6 @@ internal sealed partial class Capture
         }
         return new(w,h,rgb,owner,sprites,lights,trees.Values.Where(t=>t.Top!=0).Concat(forest.Values).Concat(orchardTrees.Values.Where(t=>t.Top!=0)).ToArray(),
             tiles,region,Standard,underlay){ReviewSources=reviewSources,Reconstruction=Reconstruction.Game,Indoors=!outdoorsMap,ShoreReference=bed,FixedTerraces=fixedTerraces,NativeFarmCourses=farmCourses,TurfHeights=FitGroundTiers(),
-            TerraceRise=Hilltop?WalkLevels.HilltopRise:WalkLevels.Rise,Profiles=profiles,TerrainSprites=terrainSprites,World=world,ElevationEdits=edits,Railings=railings.Values.ToArray(),Suspensions=spans};
+            TerraceRise=Hilltop?WalkLevels.HilltopRise:WalkLevels.Rise,Profiles=profiles,TerrainSprites=terrainSprites,World=world,Railings=railings.Values.ToArray(),Suspensions=spans};
     }
 }

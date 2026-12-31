@@ -374,7 +374,7 @@ internal sealed partial class WorldAssembly : WorldPrimitives
                     for(int y=Math.Max(0,cliff.Top);y<bottom;y+=16)
                     for(int x=left;x<right;x+=16)
                     {
-                        if(land.Tile(x,y).Water || land.Edited(y*w+x))continue;
+                        if(land.Tile(x,y).Water)continue;
                         int end=Math.Min(right,x+16),front=Math.Min(bottom,y+16);
                         Quad(new(x,y+z,z),new(end,y+z,z),new(end,front+z,z),new(x,front+z,z),
                             Vector3.UnitZ,underDeck:true);
@@ -406,8 +406,6 @@ internal sealed partial class WorldAssembly : WorldPrimitives
                 var c=At(1,1,tuft.C);var d=At(0,1,tuft.D);
                 Quad(a,b,c,d,tuft.Normal);
             }
-            foreach(var wall in land.AuthoredWalls)
-                if(wall.Normal.Y<=0)Quad(wall.A,wall.B,wall.C,wall.D,wall.Normal);
             DrawDeck(land);
             mesh.AssetStart=mesh.Ground.Count;
             foreach(var lamp in land.CaveBulbs.Values)

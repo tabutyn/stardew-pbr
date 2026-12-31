@@ -51,7 +51,7 @@ internal sealed partial class Terrain
             if(!IslandOutletShell.Covers(col,row))continue;
             float z=IslandOutletShell.Floor(col+.5f,row+.5f);
             int projected=(int)MathF.Floor(y+.5f-z);
-            if((uint)projected>=(uint)h || Edited(projected*w+x))continue;
+            if((uint)projected>=(uint)h)continue;
             int i=y*w+x;
             floor[i]=floor[i]==0?(short)MathF.Floor(z):Math.Max(floor[i],(short)MathF.Floor(z));
         }
@@ -74,7 +74,7 @@ internal sealed partial class WorldAssembly
             var a=Point(x,y);var b=Point(end,y);var c=Point(end,front);var d=Point(x,front);
             float mid=(a.Z+b.Z+c.Z+d.Z)*.25f;
             int projected=(int)MathF.Floor(y-area.Y+size*.5f-mid);
-            if((uint)projected>=(uint)h || land.Edited(projected*w+x-area.X))continue;
+            if((uint)projected>=(uint)h)continue;
             var n=Vector3.Normalize(Vector3.Cross(b-a,d-a));
             bool water=a.Z==Terrain.DefaultWater && b.Z==a.Z && c.Z==a.Z && d.Z==a.Z;
             bool cap=a.Z==WalkLevels.Rise && b.Z==a.Z && c.Z==a.Z && d.Z==a.Z;
@@ -96,7 +96,6 @@ internal sealed partial class WorldAssembly
             for(int y=y0;y<y1;y+=size)
             for(int x=x0;x<x1;x+=size)
             {
-                if(land.Edited((y-area.Y)*w+x-area.X))continue;
                 int r=Math.Min(x+size,x1),b=Math.Min(y+size,y1);
                 Quad(new(x-area.X,y-area.Y,0),new(r-area.X,y-area.Y,0),
                     new(r-area.X,b-area.Y,0),new(x-area.X,b-area.Y,0),
@@ -117,7 +116,7 @@ internal sealed partial class WorldAssembly
                 int next=Math.Min(end,y+size);
                 var a=new Vector3(x,y-area.Y,WalkLevels.Rise);
                 var b=new Vector3(x,next-area.Y,WalkLevels.Rise);
-                if((uint)(y-area.Y-WalkLevels.Rise)>=h || land.Edited((y-area.Y-WalkLevels.Rise)*w+x))continue;
+                if((uint)(y-area.Y-WalkLevels.Rise)>=h)continue;
                 Quad(a with {Z=Terrain.DefaultWater},b with {Z=Terrain.DefaultWater},
                     b,a,normal,unpainted:true,rockSide:true);
             }

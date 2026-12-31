@@ -69,36 +69,6 @@ internal sealed partial class Terrain
         wall(87,38)==467 && wall(90,37)==342 && wall(92,36)==342 &&
         wall(94,34)==419 && floor(88,35)==375;
 
-    internal static ElevationEdits GorgeSpurGuides(ElevationEdits survey)
-    {
-        const int mapBottom=655,rise=WalkLevels.Rise;
-        var bounds=SpurContacts.Select(p=>(p.X,p.Lip)).ToArray();
-        var baseLine=new List<(int X,int Y)>();
-        for(int i=1;i<bounds.Length;i++)
-        {
-            var a=bounds[i-1];var b=bounds[i];
-            if(b.Lip+rise>mapBottom)continue;
-            if(baseLine.Count==0 && a.Lip+rise>mapBottom)
-            {
-                int x=(int)MathF.Ceiling(a.X+(b.X-a.X)*(mapBottom-rise-a.Lip)/(float)(b.Lip-a.Lip));
-                if(x<b.X)baseLine.Add((x,mapBottom));
-            }
-            baseLine.Add((b.X,b.Lip+rise));
-        }
-        var pen=new TerrainLineBuilder(survey);
-        pen.SurveyWall(bounds,baseLine.ToArray());
-
-        var fronts=survey.Fronts.ToDictionary(p=>p.Edge);
-        var native=survey.NativeGuides.ToHashSet();
-        var keep=Enumerable.Range(0,survey.Edges.Length).Where(i=>{
-            var edge=survey.Edges[i];
-            return !native.Contains(edge) || !fronts.TryGetValue(edge,out var front) ||
-                edge.X*ElevationEdits.Cell<bounds[0].X || edge.X*ElevationEdits.Cell>=bounds[^1].X ||
-                (front.CrestGuide??front.ToeGuide) is not (>=550 and <=623);
-        }).ToArray();
-        return survey.Keep(survey.Pins,keep).AddSurvey(pen.Finish(survey:true));
-    }
-
     internal static float GorgeSpurHeight(int col,int row)
     {
         const float rise=WalkLevels.Rise;

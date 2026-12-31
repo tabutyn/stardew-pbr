@@ -21,7 +21,7 @@ public sealed class Probe : Mod
     int stage;
     int captured,failed;
     Season? season;
-    bool verifyCamera,allCameraWindows,applyGuides,restoredTerrain,compareMaps;
+    bool verifyCamera,allCameraWindows,restoredTerrain,compareMaps;
     int limit=16;
     Assembly mod=null!;
     record Job(GameLocation Location,string Key,int X,int Y,int W,int H,int FullWidth,int FullHeight,int FarmLayout);
@@ -48,7 +48,6 @@ public sealed class Probe : Mod
         var cameraWindows=Environment.GetEnvironmentVariable("PBR_SURVEY_VERIFY_CAMERA");
         verifyCamera=cameraWindows is "1" or "all";
         allCameraWindows=cameraWindows=="all";
-        applyGuides=Environment.GetEnvironmentVariable("PBR_SURVEY_APPLY_GUIDES")=="1";
         restoredTerrain=Environment.GetEnvironmentVariable("PBR_SURVEY_RESTORED_MAPS")=="1";
         compareMaps=restoredTerrain && Environment.GetEnvironmentVariable("PBR_SURVEY_COMPARE_MAPS")=="1";
         assetsFile=Environment.GetEnvironmentVariable("PBR_SURVEY_EXTRA_MAPS")??"";
@@ -387,9 +386,6 @@ public sealed class Probe : Mod
                         SourceOwner=sourceOwner[i],Jungle=jungle?.GetValue(i)?.ToString(),
                         Face=terrainFaces[i],Level=level(x,y),NativeWalk=Value(tile,"NativeWalk")};
                 })));
-            if(Value(frame,"ElevationEdits") is { } edits)
-                File.WriteAllText(WindowPath(job)+".camera-guides.json",JsonSerializer.Serialize(
-                    new {Stencils=Value(edits,"Stencils"),Stairs=Value(edits,"Stairs")}));
             if(Environment.GetEnvironmentVariable("PBR_SURVEY_GROUND_MESH")=="1" &&
                 mesh!=null && Value(mesh,"Ground") is System.Collections.IEnumerable patches)
             {
@@ -508,14 +504,7 @@ public sealed class Probe : Mod
                 record=HarmonyLib.AccessTools.Method(T("Capture"),"RecordWindow")
                     .Invoke(null,new object?[]{loc,areaOverride,false,warn})!;
             }
-            object? guides=null;
-            if(applyGuides)
-            {
-                var key=Activator.CreateInstance(T("TerrainMapKey"),job.Key)!;
-                string? requestedSeason=(season??Game1.season).ToString().ToLowerInvariant();
-                guides=HarmonyLib.AccessTools.Method(T("ElevationFiles"),"Seed").Invoke(null,new[]{key,requestedSeason});
-            }
-            frame=Method(record,"Finish").Invoke(record,new[]{guides})!;
+            frame=Method(record,"Finish").Invoke(record,null)!;
         }
         finally
         {

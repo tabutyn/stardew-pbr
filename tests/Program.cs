@@ -46,18 +46,6 @@ if(args.Contains("--render-bench"))
     return;
 }
 
-if(args.Contains("--survey-audit"))
-{
-    TerrainSurveyAudit.Run();
-    return;
-}
-
-if(args.Length is 3 or 4 && args[0]=="--survey-draft")
-{
-    TerrainSurveyAudit.Draft(args[1],args[2],args.Length==4?args[3]:null);
-    return;
-}
-
 static void Check(bool ok,string label)
 {
     if(!ok)throw new Exception(label);

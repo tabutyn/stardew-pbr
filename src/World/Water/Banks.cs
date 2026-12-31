@@ -93,8 +93,6 @@ internal sealed partial class Terrain
     // dx²+(dy+rise)²=(1.25*rise)². Precompute the bounded footprint once.
     static readonly (int X,int Y,float Z)[] kernel=BuildKernel(1.25f,DefaultWater);
     static readonly (int X,int Y,float Z)[] farmKernel=BuildKernel(1.25f,FarmWater);
-    static readonly (int X,int Y,float Z)[] farmGentleKernel=BuildKernel(2.5f,FarmWater);
-    static readonly (int X,int Y,float Z)[] gentleKernel=BuildKernel(2.5f,DefaultWater);
     static (int,int,float)[] BuildKernel(float run,int inlandWater)
     {
         float c=run*run-1;
@@ -113,11 +111,9 @@ internal sealed partial class Terrain
     // joins the crest and the last rock pixel, so the projected height
     // determines its actual horizontal run. Short courses can ease
     // down from the landing so the rock never leans out over the water.
-    void BuildShoreCourses(Frame frame,MapRegion[]? graded)
+    void BuildShoreCourses(Frame frame)
     {
         bool allBanks=frame.PlumbBanks;
-        var window=frame.Area;
-        bool Graded(int x,int y)=>graded?.Any(r=>r.Contains(window.X+x,window.Y+y))==true;
         bool Wet(int i)=>distance[i]!=0 && Tile(i%w,i/w).Water;
         int level=inlandWater;
         bool Default(int i)=>Tile(i%w,i/w) is {SurfaceZ:null} tile &&
@@ -130,7 +126,7 @@ internal sealed partial class Terrain
             bool native=NativeCrest(x,y);
             if(!allBanks && !native)continue;
             elevation[i]=(short)level;
-            if(y==0 || Wet(i-w) || Graded(x,y))continue;
+            if(y==0 || Wet(i-w))continue;
             int above=i-w;
             if(face[above]!=0 || elevation[above]!=0)continue;
             int toe=WaterToe(x,y,y-level,native);
@@ -140,7 +136,7 @@ internal sealed partial class Terrain
             while(end<Math.Min(toe,h))
             {
                 int j=end*w+x;
-                if(!Wet(j) || !Default(j) || face[j]!=0 || CoastAt(x,end)!=null || Graded(x,end))break;
+                if(!Wet(j) || !Default(j) || face[j]!=0 || CoastAt(x,end)!=null)break;
                 end++;
             }
             if(end==y)continue;
@@ -157,7 +153,7 @@ internal sealed partial class Terrain
                     int j=(first-1)*w+x;
                     var tile=Tile(x,first-1);
                     if(face[j]!=0 || elevation[j]!=0 || Wet(j) || tile.Deck ||
-                        tile.SurfaceZ.HasValue || Graded(x,first-1))break;
+                        tile.SurfaceZ.HasValue)break;
                     first--;
                 }
                 float Approach(int edge)
@@ -218,19 +214,6 @@ internal sealed partial class Terrain
     ShoreTile?[]? coast;
     internal ShoreTile? CoastAt(int x,int y)=>coast?[y/16*columns+x/16];
 
-    void RespectCoastEdits()
-    {
-        if(coast==null || editedGround==null)return;
-        coast=(ShoreTile?[])coast.Clone();
-        for(int j=0;j<coast.Length;j++)
-        {
-            if(coast[j]==null)continue;
-            int first=j/columns*16*w+j%columns*16;
-            for(int v=0;v<16;v++)
-                if(editedGround.AsSpan(first+v*w,16).Contains(true)){coast[j]=null;break;}
-        }
-    }
-
     void BuildCoast(ShoreTile?[] pieces)
     {
         coast=pieces;
@@ -283,28 +266,11 @@ internal sealed partial class Terrain
         // corners. A second distance ramp at a foam or bed gap cuts into
         // the neighbouring lawn and leaves unmatched vertices at turns.
         if(Landscape!=null && f.World.ForestBluffs)return;
-        var authored=Landscape==null?f.ElevationEdits?.Surfaces?.PondBanks:null;
-        if(coast!=null && authored is {Length:>0})
-        {
-            // Legacy broad pond grades are a fallback for the whole
-            // basin. Seeding them again in the inner deep-water tiles
-            // pushes a second slope through an already fitted shoreline.
-            bool Fitted(MapRegion area)
-            {
-                for(int i=0;i<coast.Length;i++)
-                    if(coast[i]!=null && area.Intersects(f.Area.X+i%columns*16,f.Area.Y+i/columns*16,16,16))
-                        return true;
-                return false;
-            }
-            authored=authored.Where(r=>!Fitted(r)).ToArray();
-        }
-        bool EditedShore(int x,int y)=>authored?.Any(r=>r.Contains(f.Area.X+x,f.Area.Y+y))==true;
         if(f.PlumbBanks || tiles.Any(tile=>tile.NorthBank!=0))
-            BuildShoreCourses(f,authored);
-        if(f.PlumbBanks && authored is not {Length:>0})return;
+            BuildShoreCourses(f);
+        if(f.PlumbBanks)return;
         int stride=w+1;
-        var grade=inlandWater==FarmWater?(f.PlumbBanks?farmGentleKernel:farmKernel):
-            (f.PlumbBanks?gentleKernel:kernel);
+        var grade=inlandWater==FarmWater?farmKernel:kernel;
         var vertices=new Dictionary<int,float>();
         bool Wet(int i)=>distance[i]!=0 && Tile(i%w,i/w).Water;
         bool Default(int i)=>Tile(i%w,i/w) is {WaterZ:null,SurfaceZ:null,Material:null};
@@ -312,7 +278,7 @@ internal sealed partial class Terrain
         for(int x=0;x<w;x++)
         {
             int i=y*w+x;
-            if(!Wet(i) || !Default(i) || Bank(i) || CoastAt(x,y)!=null || f.PlumbBanks && !EditedShore(x,y))continue;
+            if(!Wet(i) || !Default(i) || Bank(i) || CoastAt(x,y)!=null)continue;
             // A suspended deck has a wet bed but is not an exposed lake
             // edge. Its submerged pixels must not pull the path down.
             if(Tile(x,y).TimberDeck)continue;
@@ -336,7 +302,7 @@ internal sealed partial class Terrain
             // The measured bank is the whole slope. The broad fallback
             // kernel can reach through it into the next dry tile.
             !(coast!=null && i+16*w<h*w && CoastAt(i%w,i/w+16)!=null && !Tile(i%w,i/w).Water) &&
-            (EditedShore(i%w,i/w) || !f.PlumbBanks && !NativeCap(i%w,i/w)) &&
+            !NativeCap(i%w,i/w) &&
             (Landscape!=null || f.Sprites[f.Owner[i]].Kind is not (Kind.Ridge or Kind.Ledge or Kind.DiagonalRidge));
         // Keep the distance field continuous at a cliff or landing. A
         // zero-height corner override can pull a shared water edge out

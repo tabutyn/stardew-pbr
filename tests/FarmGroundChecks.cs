@@ -99,17 +99,6 @@ internal static class FarmGroundChecks
             GroundTiers.GrassOverlay(326) && !GroundTiers.GrassOverlay(129),
             "an upper ground layer can lighten turf while painted roots remain separate");
 
-        var cut=new TerrainLineBuilder();
-        cut.Wall(new (int,int)[]{(8,8),(60,8)},new (int,int)[]{(8,56),(60,56)});
-        cut.Edge((8,8),(8,56));
-        cut.Edge((60,8),(60,56));
-        var clean=cut.Finish();
-        var arm=clean.Stencils.First(s=>s.Line==CliffLine.Single && s.AX==8 && s.AY==30);
-        var doubled=clean with {Stencils=clean.Stencils.Append(arm with {BY=33}).ToArray()};
-        var network=new CliffNetwork(doubled);
-        check(network.Faces().Count()==1 && network.Drawing.Stencils.Length==doubled.Stencils.Length,
-            "a short duplicated side chord cannot split an entire wall or rewrite the draft");
-
         // Provide the native layers even for a small capture. A region's
         // coordinates by themselves must never create a wall.
         TerrainSpriteMap Native(int rows,Func<int,int,int> stone)

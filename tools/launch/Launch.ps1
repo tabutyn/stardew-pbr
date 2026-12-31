@@ -153,7 +153,6 @@ try {
     Write-Host "$name ready ($revision)."
     if (!$PrepareOnly) {
         Move-RetiredStardewShortcuts
-        $edits = if ($settings.TerrainEdits) { $settings.TerrainEdits } else { Join-Path $repo 'terrain-edits' }
         $variables = @{
             APPDATA = $profileDirectory
             SMAPI_MODS_PATH = $mods
@@ -161,7 +160,6 @@ try {
             PBR_LAUNCH_SAVE = $runtime.Save
             PBR_LAUNCH_SAVES = $saves
             PBR_LAUNCH_NOTES = (Join-Path $repo 'world-notes.json')
-            PBR_LAUNCH_TERRAIN_EDITS = $edits
         }
         $prior = @{}
         try {

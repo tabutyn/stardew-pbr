@@ -32,16 +32,6 @@ internal static class SpriteWorldChecks
             if(layout==TerrainLayout.Outdoor)
                 check(land.DrySteps().Count(step=>step.Step==12)==4,
                     "the final join audit includes all four boundaries of an authored height override");
-            if(layout!=TerrainLayout.Outdoor)continue;
-            foreach(int site in new[]{-1,0,12})
-            {
-                var target=f with {Tiles=new TileInfo[25]};
-                if(site>=0)target.Tiles![site]=new(false,SiteSurface:true);
-                var edit=target with {ElevationEdits=new(new[]{new HeightPin(10,10,12)},Array.Empty<CliffEdge>())};
-                var fresh=new Terrain(edit,target.Tiles!);
-                check(fresh.Height(3240)>0,
-                    $"mixed terrain pin survives world construction with reserved cell {site}");
-            }
         }
         var farm=new TerrainSpriteMap.Builder(6,5,TerrainLayout.Farm);
         for(int x=0;x<6;x++)farm.Add(x,2,new(Rock,"Front",413,TerrainRole.Crest));
@@ -114,12 +104,7 @@ internal static class SpriteWorldChecks
             asset.Model==Make(0xff998877).Landscape!.At(6,10).Asset!.Model,
             "town cliff buffers survive season, layer, level and position changes with distinct atlas identities");
         var frame=Slice(map,0,0,12,16);
-        var edited=frame with {ElevationEdits=new(new[]{new HeightPin(1,2,231)},new[]{new CliffEdge(3,3,true)})};
         var terrain=new Terrain(frame,frame.Tiles!);
-        var alternate=new Terrain(edited,edited.Tiles!);
-        check(!alternate.HasElevationEdits &&
-            Enumerable.Range(0,frame.Owner.Length).All(i=>terrain.Height(i)==alternate.Height(i)),
-            "saved strokes and height pins are annotations on sprite terrain");
         bool continuous=true,flat=true;
         for(int x=0;x<frame.Width;x++)
         for(int y=0;y<frame.Height;y++)

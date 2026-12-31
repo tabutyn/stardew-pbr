@@ -6,7 +6,9 @@ namespace StardewPBR;
 // colour is never sufficient to identify the surface which won a pixel.
 internal enum SurfaceInput : byte
 {
-    Datum, Course, Landing, Stone, Landmark, Crossing, Shore, Guide, Turf, Sprite, Opening, Closed
+    Datum, Course, Landing, Stone, Landmark, Crossing, Shore,
+    // Keep attribution IDs stable in geometry fingerprints. 7 was the retired guide layer.
+    Turf=8, Sprite, Opening, Closed
 }
 
 // The projected field is shared by play, picking, orbit and shadows.

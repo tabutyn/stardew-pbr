@@ -709,7 +709,7 @@ internal static partial class MapTerrain
         farmCourses=standard && walls!=null && walls.LayerWidth*16==StandardFarmLayout.Width &&
             walls.LayerHeight*16==StandardFarmLayout.Height && StandardFarmLayout.Native(Wall);
         bool trail=backwoods &&
-            back!=null && back.LayerWidth*16==BackwoodsLines.Width && back.LayerHeight*16==BackwoodsLines.Height &&
+            back!=null && back.LayerWidth==50 && back.LayerHeight==40 &&
             BackwoodsTrail.Native((x,y)=>Outdoor(back,x,y,true),Wall);
         return town?TerrainLayout.Town:forest?TerrainLayout.Forest:farmCourses?TerrainLayout.Farm:
             trail?TerrainLayout.Backwoods:outdoorsMap && walls!=null && back!=null &&

@@ -22,14 +22,6 @@ internal sealed record Frame(int Width, int Height, byte[] Rgb, int[] Owner,
     internal bool SeparateFarmCliffs=>FarmCliffs && TerrainSprites?.UsesAssets!=true;
     internal bool PlumbBanks=>FarmCliffs;
     public Reconstruction Reconstruction { get; init; }
-    // Also enforce this for offline captures and record copies. The Standard
-    // Farm gets all terrain inputs, including its banks, from the map.
-    readonly ElevationEdits? elevationEdits;
-    internal ElevationEdits? ElevationEdits
-    {
-        get=>NativeFarmCourses || TerrainSprites?.Layout==TerrainLayout.Farm?null:elevationEdits;
-        init=>elevationEdits=value;
-    }
     public WorldGeometry World { get; init; }=new();
     public Cutout[] Railings { get; init; }=Array.Empty<Cutout>();
     public SpriteProfiles? Profiles { get; init; }
@@ -473,11 +465,7 @@ internal sealed class Scene
 
     public float Support(Proxy p)=>p.Art.Level+TerrainSupport(p);
 
-    // MapGeometry infers a lift from the painted shelf before the
-    // surveyed terrain exists. A surveyed root replaces that estimate.
-    bool Surveyed(Cutout panel)=>panel.TerrainRoot && Terrain!=null &&
-        (Terrain.Landscape!=null ||
-            Terrain.Edited(Math.Clamp(panel.AnchorY-1,0,H-1)*W+Math.Clamp(panel.AnchorX,0,W-1)));
+    bool Surveyed(Cutout panel)=>panel.TerrainRoot && Terrain?.Landscape!=null;
 
     internal float SheetSupport(Cutout panel)=>
         panel.CliffRoot && Terrain?.CavernRoot(panel.AnchorX,panel.AnchorY) is float root
@@ -795,10 +783,7 @@ internal sealed class Scene
         if(owner<0)
         {
             bool floor=groundDetail?GroundRelief.Floor(this,i):finishes[visible]==ArchitecturalRelief.Finish.Floor;
-            bool rock=Terrain is { } land && land.Edited(i) && land.IsFace(i) &&
-                (Ground[i] || Proxies[visible].Form is Form.Cliff or Form.Plateau ||
-                    Frame.Sprites[visible].Kind is Kind.Ground or Kind.Wood or Kind.Paving);
-            if(!floor && !rock && Terrain?.LayerAt(x,y,out _)!=true)return face;
+            if(!floor && Terrain?.LayerAt(x,y,out _)!=true)return face;
         }
         else if(visible!=owner)return face;
         if(Vector3.Dot(SurfaceNormal[i],face)<.995f)return face;
