@@ -43,7 +43,7 @@ internal sealed partial class SpriteLandscape
     // inside. If a whole side course matches the exposed rock rail
     // and the next side already agrees, carry that height to the corner.
     // Compare the complete span before changing a single placement.
-    HashSet<int> AlignReturns(Dictionary<int,SpriteTile> returns)
+    HashSet<int> AlignReturns()
     {
         var lifted=new HashSet<int>();
         for(int i=0;i<grid.Length-Width;i++)
@@ -54,8 +54,18 @@ internal sealed partial class SpriteLandscape
             int x=i%Width;
             if((uint)(x-dx)>=Width || (uint)(x+dx)>=Width)continue;
             var next=grid[i+Width];
-            if(returns.GetValueOrDefault(i+Width)?.Kind!=(dx==1?ReliefKind.EastHigh:ReliefKind.WestHigh) ||
-                next.Level!=toe.Level+1)continue;
+            if(next.Asset?.Kind!=(dx==1?ReliefKind.EastHigh:ReliefKind.WestHigh))continue;
+            // A narrow end column can touch the upper field on both
+            // sides. Its cap sits between two matching side courses.
+            // Seat the entire end column with those courses only when
+            // all four horizontal sockets fit and its far side is free.
+            int cap=i-4*Width-dx;
+            bool freeEnd=next.Level==toe.Level && cap>=Width &&
+                grid[cap].Asset is {Kind:ReliefKind.Cap,Boundary:{ } port} &&
+                port.North==(dx==1?CliffBoundary.Left:CliffBoundary.Right) &&
+                grid[cap-Width].Asset?.ShelfDirection==dx && grid[cap-Width].Mount==toe.Mount &&
+                grid[cap].Mount==next.Z+SpriteTile.Rise && grid[i-dx+Width].Asset==null;
+            if(!freeEnd && next.Level!=toe.Level+1)continue;
             int row=3;
             for(;row>=0;row--)
             {
@@ -64,16 +74,24 @@ internal sealed partial class SpriteLandscape
                 var s=grid[j];var adjacent=grid[j-dx];
                 if(s.Asset?.ShelfDirection!=dx || s.Asset.Row!=row || s.Level!=toe.Level ||
                     s.Mount!=s.Z || adjacent.Asset is not {Front:true,Side:false} front ||
-                    front.Row!=row || front.Key.Family!=tile.Key.Family || adjacent.Mount!=next.Z ||
+                    front.Row!=row || front.Key.Family!=tile.Key.Family || adjacent.Mount!=(freeEnd?grid[cap].Mount:next.Z) ||
                     stairSides.Contains(j) || stairReturns.ContainsKey(j) || grades.ContainsKey(j) ||
                     approaches.ContainsKey(j))break;
+                if(freeEnd && ((uint)(x-2*dx)<Width && grid[j-2*dx].Asset!=null ||
+                    stairSides.Contains(j-dx) || grades.ContainsKey(j-dx)))break;
                 var aligned=s with {Level=next.Level};
+                if(freeEnd)adjacent=adjacent with {Level=next.Level};
                 // A diagonal cap can slope across half a tile. Lower
                 // courses must match at all sixteen edge samples.
                 float gap=dx==1?HorizontalGap(adjacent,aligned):HorizontalGap(aligned,adjacent);
-                if(gap>(row==0?8:.01f))break;
+                if(gap>(row==0 && !freeEnd?8:.01f))break;
             }
             if(row>=0 && !(row==0 && i/Width==2))continue;
+            if(freeEnd)
+            {
+                for(int j=cap;j<=i-dx;j+=Width)grid[j]=grid[j] with {Level=next.Level};
+                continue;
+            }
             for(int j=i;j>=0 && j>=i-3*Width;j-=Width)
             {
                 grid[j]=grid[j] with {Level=next.Level};

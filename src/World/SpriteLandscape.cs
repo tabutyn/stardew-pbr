@@ -4,11 +4,10 @@ namespace StardewPBR;
 // affects only the exposed joins. Captures select a window of this assembly.
 internal sealed partial class SpriteLandscape
 {
-    readonly Dictionary<int,string> replaced=new();
-    internal string? Replacement(int x,int y)=>replaced.GetValueOrDefault(y*Width+x);
     internal readonly record struct Placement(SpriteTile? Asset,int Level)
     {
         internal int Seat {get;init;}=0;
+        internal bool Connected {get;init;}=false;
         internal int Z=>Level*SpriteTile.Rise+Seat;
         // A clipped course can stack in either direction from the known
         // landing. Preserve the fractional socket shift in both Y and Z.
@@ -161,53 +160,9 @@ internal sealed partial class SpriteLandscape
             region[i]=-2;
         }
 
-        // Inlays also occur as isolated paint on unrelated structures.
-        // Follow a contiguous strip to both sockets before it can cut a
-        // hole in the floor. Explicit user pieces remain authoritative.
-        for(int i=0;i<n;i++)
-        {
-            if(grid[i].Asset?.Inlay!=true || owners[i] is not { } inset ||
-                map.Assigned(inset))continue;
-            int a=i,b=i;
-            while(a>=Width && grid[a-Width].Asset?.Front==true)a-=Width;
-            while(b<n-Width && grid[b+Width].Asset?.Front==true)b+=Width;
-            if(grid[a].Asset!.StartsCourse && grid[b].Asset!.EndsCourse)continue;
-            replaced[i]="inlay without cliff sockets";
-            owners[i]=null;
-            grid[i]=default;
-            region[i]=-1;
-        }
-
-        // A stray toe in otherwise open ground is decoration. Retain
-        // one-row ends where a side or another course joins the toe.
-        for(int i=0;i<n;i++)
-        {
-            if(grid[i].Asset?.EndsCourse!=true || owners[i] is { } toe && map.Assigned(toe))continue;
-            int x=i%Width,y=i/Width;
-            if(At(x,y-1).Asset!=null || At(x,y+1).Asset!=null ||
-                At(x-1,y).Asset!=null || At(x+1,y).Asset!=null)continue;
-            replaced[i]="isolated toe on ground";
-            owners[i]=null;
-            grid[i]=default;
-            region[i]=-1;
-        }
-        // The small inside fillets finish an existing turn. Their
-        // opaque turf does not start a second parallel cliff.
-        for(int i=0;i<n;i++)
-        {
-            if(grid[i].Asset?.Key is not {Family:"outdoorsTileSheet",Id:412 or 415} key)continue;
-            if(owners[i] is { } fillet && map.Assigned(fillet))continue;
-            int dx=key.Id==412?1:-1;
-            // A side continuing from the north needs its actual corner
-            // mesh below. Only clear fillets with no incoming side.
-            if(At(i%Width,i/Width-1).Asset?.Kind==grid[i].Asset?.Kind)continue;
-            if(At(i%Width+dx,i/Width).Asset?.Boundary is not {Turn:true} bend ||
-                bend.Exit(-dx)<0)continue;
-            replaced[i]="inside corner trim";
-            grid[i]=default;
-            region[i]=-1;
-            owners[i]=null;
-        }
+        // Every classified stamp is structural. Connect the crest before
+        // discovering ground fields, including turns at layer changes.
+        var crests=CrestRuns();
         // A gap between aligned side sockets separates the two fields.
         // Keep the native floor here. There is no additional rock stamp.
         var saddles=new List<int>();
@@ -252,15 +207,6 @@ internal sealed partial class SpriteLandscape
         {
             var tile=At(x,y).Asset;
             if(tile==null)continue;
-            if(tile.Role==TerrainRole.Crest && tile.Kind==ReliefKind.SouthHigh)
-            {
-                Connect(Region(x,y+1),Region(x,y-1),1,new(x,y,"rear crest",2));
-            }
-            if(tile.Role==TerrainRole.Crest && tile.Kind is ReliefKind.EastHigh or ReliefKind.WestHigh)
-            {
-                int dx=tile.Kind==ReliefKind.EastHigh?1:-1;
-                Connect(Region(x+dx,y),Region(x-dx,y),1,new(x,y,"side crest",2,Dx:dx));
-            }
             if(!tile.Front)continue;
             int first=y;
             float fall=0;
@@ -284,6 +230,9 @@ internal sealed partial class SpriteLandscape
                     continuous?"continuous wall":"course",continuous?DoubleCourse.Rows*courses:y-first>=4?4:1,y));
             y--;
         }
+
+        foreach(var run in crests)
+            run.Constrain(region,Width,Connect);
 
         // Without stairs, a native open bed at the foot of the main field
         // also establishes a lower datum. A dry toe alone cannot do so.
@@ -335,76 +284,33 @@ internal sealed partial class SpriteLandscape
                 high=facing.Level+1;
             grid[i]=new(stone,high-1);
         }
-        var buried=new List<(int Index,SpriteTile Tile,TerrainSprite? Source)>();
-        for(int i=0;i<n;i++)
+        foreach(var run in crests)
         {
-            if(grid[i].Asset is not {Front:false} tile)continue;
-            int x=i%Width,y=i/Width;
-            int dx=tile.Kind switch { ReliefKind.EastHigh=>1,ReliefKind.WestHigh=>-1,_=>0 };
-            int dy=dx==0?1:0;
-            int low=Region(x-dx,y-dy),high=Region(x+dx,y+dy);
-            int z=low>=0?At(x-dx,y-dy).Level:high>=0?At(x+dx,y+dy).Level-1:0;
-            // Turn and trim tiles behind a stair may border the same
-            // landing on both sides. Their paint is still present but
-            // there is no exposed riser to instantiate there.
-            bool flush=low>=0 && high>=0 && At(x-dx,y-dy).Level==At(x+dx,y+dy).Level;
-            // Transparent collision stamps can be repeated across
-            // Buildings, Front and AlwaysFront. Their ports constrain the
-            // flood fill, but the grass below them is one connected floor.
-            if(tile.Key is {Family:"outdoorsTileSheet",Id:317} &&
-                !stairReturns.ContainsKey(i) && map.BackFloor(x,y)!=null &&
-                map.ClearMarker(x,y,tile.Key))
+            // Select a baked double-height return for the whole run or
+            // none of it. Never stretch a model or split a connected seat.
+            bool tall=run.DoubleRise(region,datums) && run.Cells.All(i=>
+                SpriteTile.Rim(grid[i].Asset!.Key) && !stairReturns.ContainsKey(i) &&
+                owners[i] is { } source && !map.Assigned(source));
+            int level=run.Base(region,datums,tall?2:1),seat=0;
+            if(run.Terminal(this,map,owners) is int terminal)
             {
-                var west=At(x-1,y);
-                var south=At(x,y+1);
-                if(west.Asset==null && south.Asset==null && west.Z==south.Z &&
-                    x>0 && y+1<Height)z=west.Level;
-                else if(At(x,y-1).Asset?.Kind==ReliefKind.WestHigh && high>=0)z=Level(high);
-                replaced[i]="transparent collision marker";
-                grid[i]=new(null,z);
-                owners[i]=null;
-                continue;
+                level=terminal/SpriteTile.Rise;
+                seat=terminal%SpriteTile.Rise;
             }
-            if(tile.Kind==ReliefKind.SouthHigh && low>=0)
+            foreach(int i in run.Cells)
+                if(stairReturns.TryGetValue(i,out int index))
+                {
+                    var flight=stairs[index];
+                    level=At(flight.X,flight.Y+flight.Rows).Level;
+                    seat=0;
+                    break;
+                }
+            if(!seaBelowField)level=Math.Max(0,level);
+            foreach(int i in run.Cells)
             {
-                // At a return only the front socket can expose this
-                // lip. A turn against a stair cheek can be backed by
-                // an already raised floor on both sides.
-                var below=At(x,y+1);
-                int front=below.Z;
-                if(Grade(x,y+1,out var grade))front=(int)grade.Z(8,(y+1)*16);
-                else if(below.Asset!=null)front+=SpriteTile.Rise;
-                flush=front<=z*SpriteTile.Rise;
-            }
-            if(dx!=0 && low>=0 && high>=0 && Grade(x+dx,y,out var approach) &&
-                approach.Z(8,y*16+8)<=z*SpriteTile.Rise)flush=true;
-            if(seaBelowField && low<0 && high<0 && dx==0)
-            {
-                // A rear lip between two stacks opens onto the
-                // adjoining landing, not a separate upper terrace.
-                int adjacent=Region(x+1,y);
-                if(adjacent<0)adjacent=Region(x-1,y);
-                if(adjacent>=0){z=Level(adjacent);flush=true;}
-            }
-            if(stairReturns.TryGetValue(i,out int flightIndex))
-            {
-                var run=stairs[flightIndex];
-                z=At(run.X,run.Y+run.Rows).Level;
-                flush=false;
-            }
-            if(flush)
-            {
-                if(dx!=0 && low>=0 && high>=0 || tile.Boundary is {Turn:true})buried.Add((i,tile,owners[i]));
-                replaced[i]="flush landing";
-                grid[i]=new(null,seaBelowField?z:Math.Max(0,z));
-                owners[i]=null;
-            }
-            else
-            {
-                if(low>=0 && high>=0 && Level(high)-Level(low)==2 && SpriteTile.Rim(tile.Key) &&
-                    !stairReturns.ContainsKey(i) && owners[i] is { } source && !map.Assigned(source))
-                    tile=SpriteTile.Get(new(SpriteTile.TallRim,tile.Key.Id));
-                grid[i]=new(tile,seaBelowField?z:Math.Max(0,z));
+                var tile=grid[i].Asset!;
+                if(tall)tile=SpriteTile.Get(new(SpriteTile.TallRim,tile.Key.Id));
+                grid[i]=new(tile,level){Seat=seat,Connected=run.Cells.Count>1};
             }
         }
         flights=stairs.Select(s=>new Stair(s.X*16,s.Y*16+s.Head,
@@ -415,13 +321,9 @@ internal sealed partial class SpriteLandscape
         foreach(var flight in flights)
             for(int y=flight.Top/16;y*16<flight.Bottom;y++)
             for(int x=flight.X/16;x<(flight.X+flight.Width)/16;x++)
-            {
-                if(grid[y*Width+x].Asset!=null)replaced[y*Width+x]="stair tread";
-                grid[y*Width+x]=new(null,flight.Low/SpriteTile.Rise);
-            }
+                if(grid[y*Width+x].Asset==null)grid[y*Width+x]=new(null,flight.Low/SpriteTile.Rise);
 
-        var returns=buried.ToDictionary(p=>p.Index,p=>p.Tile);
-        var lifted=AlignReturns(returns);
+        var lifted=AlignReturns();
         LockStairSides(stairs);
         StackInfill(stacks);
         TieTaperHeads(stacks,region);
@@ -429,33 +331,8 @@ internal sealed partial class SpriteLandscape
         if(seaBelowField)SeatStackedReturns();
         if(flexible.Count!=0)GradeFields(flexible,region,stacks,stairs);
         BuildApproaches(region);
-        JoinOpenShelves(region,stacks,lifted,returns,floors);
+        JoinOpenShelves(region,stacks,lifted,floors);
         ConnectLandings();
-        // A side flush with the initial field can be exposed by a
-        // connecting shelf. Expose the original side at the lower seat.
-        foreach(var (i,tile,source) in buried)
-        {
-            if(tile.Boundary is {Turn:true})continue;
-            int dx=tile.Kind==ReliefKind.EastHigh?1:-1;
-            if(!approaches.TryGetValue(i+dx,out var upper) || upper.Length!=256 ||
-                grades.ContainsKey(i-dx))continue;
-            // Approach vertices are absolute, while the instance is
-            // relative to its seat. Both adjoining fields can be graded.
-            int z=grid[i-dx].Z;
-            float a=(dx>0?upper[0].A:upper[15].B)-z;
-            float b=(dx>0?upper[240].D:upper[255].C)-z;
-            float c=0,d=0;
-            if(approaches.TryGetValue(i-dx,out var lower))
-            {
-                if(lower.Length!=256)continue;
-                c=(dx>0?lower[15].B:lower[0].A)-z;
-                d=(dx>0?lower[255].C:lower[240].D)-z;
-            }
-            if(a<c || b<d || a==c && b==d || a-b>=16 || c-d>=16)continue;
-            grid[i]=new(tile,grid[i-dx].Level){Seat=grid[i-dx].Seat};
-            approaches.Remove(i);
-            owners[i]=source;
-        }
         ConnectSpans(map,owners);
         SelectCourseTurns(map);
         AssembleLayers(map,owners);
@@ -481,7 +358,7 @@ internal sealed partial class SpriteLandscape
     // a single surface over shared field vertices, stopping at other
     // courses, stair landings and the actual low-side contact.
     void JoinOpenShelves(int[] region,List<(int X,int Start,int End,int Courses)> stacks,
-        HashSet<int> lifted,Dictionary<int,SpriteTile> returns,Dictionary<int,int>? floors)
+        HashSet<int> lifted,Dictionary<int,int>? floors)
     {
         var fields=new Dictionary<int,List<(int X,int Y)>>();
         foreach(var (x,start,end,_) in stacks)
@@ -574,7 +451,7 @@ internal sealed partial class SpriteLandscape
                 if(y<2 || (uint)side>=Width || At(side,y-1).Asset?.Kind!=ReliefKind.Cap)return false;
                 var kind=dx==1?ReliefKind.EastHigh:ReliefKind.WestHigh;
                 for(int row=0;row<y-1;row++)
-                    if(!returns.TryGetValue(row*Width+side,out var wall) ||
+                    if(grid[row*Width+side].Asset is not { } wall ||
                         wall.Kind!=kind || wall.Boundary is {Turn:true})return false;
                 return true;
             }
@@ -1152,7 +1029,8 @@ internal sealed partial class SpriteLandscape
         foreach(var (x,y,s) in map.Stamps())
         {
             int i=y*Width+x;
-            string function=owners[i]==s?"instance":
+            bool visible=layers[i] is { } stack?stack.Parts.Any(p=>p.Layer.Source==s && p.Layer.Tile.Barrier):owners[i]==s;
+            string function=visible?"instance":
                 region[i]==-3 && s.Layer=="Back"?"flight":
                 map.Asset(s).Barrier?"covered":
                 s.Layer=="Back" && region[i]==-2?"underlay":

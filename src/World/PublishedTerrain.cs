@@ -36,7 +36,7 @@ internal sealed partial class Terrain
         }
     }
 
-    string? Exclusion(int x,int y)
+    internal string? Exclusion(int x,int y)
     {
         var t=Tile(x,y);
         if(x+16>w || y+16>h || ((layerX|layerY)&15)!=0)return "partial capture";

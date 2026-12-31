@@ -650,6 +650,7 @@ internal sealed partial class Terrain
         // All layouts use the same finish. A complete landscape already
         // supplied its connected levels. Mixed maps also supply measured
         // constraints for the cells that have no reusable tile placement.
+        if(composite)ReserveSurfaces(f,true);
         if(!assembled)
         {
             world.Stage=SurfaceInput.Course;
@@ -664,7 +665,6 @@ internal sealed partial class Terrain
         if(!assembled)
         {
             world.Stage=SurfaceInput.Turf;
-            if(composite)ReserveSurfaces(f,true);
             FitGroundTiers(f);
             FitCliffGrass(f);
         }
@@ -1189,7 +1189,7 @@ internal sealed partial class Terrain
         {
             int x=i%w,y=i/w;
             if(x<first || x>=end || !StairShoulderBack(i))continue;
-            float bottom=HasCorners(i-w)?Corners(i-w).Bottom:
+            float bottom=landingFeet.TryGetValue(i-w,out float foot)?foot:HasCorners(i-w)?Corners(i-w).Bottom:
                 IsRamp(i-w)?Edges(i-w).Bottom:Height(i-w);
             int start=Math.Max(0,y+(int)MathF.Ceiling(bottom-.5f));
             for(int row=start;row<Math.Min(h,y+shelf);row++)
@@ -1623,6 +1623,7 @@ internal sealed partial class Terrain
             (deck.TimberDeck || deck.BeachPier))
             return deck.SurfaceZ??0;
         if((uint)x<w && (uint)(foot-1)<h && Tile(x,foot-1).TrackSupport==TrackBeds.Track)return 0;
+        if(landingFeet.Count!=0 && (uint)x<w && landingFeet.TryGetValue((foot-1)*w+x,out float level))return level;
         if(farmFeet.Count!=0 && (uint)x<w && farmFeet.TryGetValue((foot-1)*w+x,out short low))return low;
         return BareSupport(x,foot);
     }

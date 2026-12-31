@@ -127,8 +127,7 @@ static class ArchitectureAudit
             if(full.Landscape?.At(x,y).Asset is {Barrier:true})visible++;
             else
             {
-                string? why=full.Landscape?.Replacement(x,y);
-                if(full.Landscape==null)why="no structural layout";
+                string why=full.Landscape==null?"no structural layout":"missing owner";
                 removed.Add(new{x,y,stamp.Family,stamp.Id,stamp.Layer,why});
             }
         }

@@ -65,7 +65,7 @@ static class InstanceAudit
                     (CliffSpan.Corner(asset.Key) || CliffSpan.End(asset.Key)) &&
                     terrain.Landscape?.Spans(left/16,top/16)==true &&
                     terrain.Landscape.At(left/16,top/16).Asset==asset &&
-                    terrain.Landscape.Source(left/16,top/16)?.Source==layer.Source;
+                    map.TerrainStack(left/16,top/16,terrain.Landscape.Source(left/16,top/16)?.Source).Any(s=>s.Source==layer.Source);
             }
             else valid=map.Tracks.Return(left/16,top/16)==asset.Key ||
                 terrain.Tile(left,top).Section is { } address && TerrainCatalog.SectionAsset(address)==asset;

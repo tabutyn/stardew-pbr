@@ -158,6 +158,7 @@ void Audit(string path,xTile.Map map)
     }
     if(!terrain.Published)throw new InvalidDataException("Skipped world construction");
     InstanceAudit.Check(path,terrain,sprites,w,contacts);
+    SourceAudit.Check(path,terrain,sprites,contacts);
     if(joins)ArchitectureAudit.Joins(path,terrain,w);
     if(architecture)ArchitectureAudit.Check(path,w,h,sprites,terrain,area=>Build(area,null));
     if(name is "Farm_Island" or "Farm_Fishing")
@@ -175,6 +176,33 @@ void Audit(string path,xTile.Map map)
         if(sprites.Tile(73,63,"Back")!=587 || terrain.Landscape!.At(73,63).Asset!=null)
             throw new InvalidDataException("A covered ground tile acquired an invented cliff at 73,63");
         CheckCrop(new(72*16,62*16,3*16,3*16));
+        // The top-left return wraps across Front and Buildings. Back
+        // is visible through its mask, even on an otherwise level field.
+        var farmLand=terrain.Landscape!;
+        var turn=farmLand.At(1,6);
+        var corner=terrain.Instances.Where(d=>d.Offset.X==16 && d.Offset.Y-d.Offset.Z==96).ToArray();
+        // Flat ground may be coalesced into larger quads.
+        static int Coverage(Terrain.TileInstance d)
+        {
+            int covered=0;
+            foreach(var panel in d.Part.Panels)
+                covered+=(int)MathF.Round((panel.B.X-panel.A.X)*
+                    ((panel.D.Y-panel.D.Z)-(panel.A.Y-panel.A.Z)));
+            return covered;
+        }
+        if(corner.Length!=2 || !corner.Any(d=>d.Source?.Source is {Layer:"Front",Id:438} && d.Part.Panels.Length==141) ||
+            !corner.Any(d=>d.Source?.Source is {Layer:"Back",Id:175} && Coverage(d)==115) ||
+            SpriteLandscape.HorizontalGap(farmLand.At(0,6),turn)!=0 ||
+            Enumerable.Range(6,3).Any(y=>SpriteLandscape.VerticalGap(farmLand.At(1,y),farmLand.At(1,y+1))!=0))
+            throw new InvalidDataException("Lost Farm crest, backing or connected edge at 1,6");
+        for(int u=0;u<16;u++)
+        {
+            for(int row=7;row<=9;row++)Join(16+u,row*16);
+            int i=(96+u)*w+16;
+            if(terrain.GroundEdge(i-1,16,96+u,.5f)!=terrain.GroundEdge(i,16,96+u,-.5f))
+                throw new InvalidDataException($"Open west edge of Farm crest at row {u}");
+        }
+        CheckCrop(new(16,96,16,16));
         // The north exit has two opposing walls with a two-tile lane
         // between them. Test the assembled contacts and final published
         // heights, including the marked grass at source pixel (678,7).
@@ -230,6 +258,18 @@ void Audit(string path,xTile.Map map)
             var lower=terrain.GroundEdge(i,x+u,y,u-.5f).Top;
             if(Vector3.DistanceSquared(upper,lower)>1e-6f)
                 throw new InvalidDataException($"Mismatched sockets at {x+u},{y} ({upper.Z} vs {lower.Z})");
+        }
+    }
+    if(name=="Island_N")
+    {
+        // Between two turns, the end column and the side meet along
+        // the full four-tile course. Check the final surface after cuts.
+        const int x=65*16;
+        for(int y=53*16;y<57*16;y++)
+        {
+            int i=y*w+x;
+            if(terrain.GroundEdge(i-1,x,y,.5f)!=terrain.GroundEdge(i,x,y,-.5f))
+                throw new InvalidDataException($"Separated course at {x},{y}");
         }
     }
     if(name=="Railroad")

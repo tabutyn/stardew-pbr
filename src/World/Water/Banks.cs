@@ -303,16 +303,13 @@ internal sealed partial class Terrain
         bool ShoreFloor(int i)
         {
             int x=i%w,y=i/w;
-            if(Landscape==null || SiteOwned(Tile(x,y)))return face[i]==0 && elevation[i]==0;
+            if(Landscape==null || Reserved(x,y))return face[i]==0 && elevation[i]==0;
             int u=(x+f.Area.X)/16,v=(y+f.Area.Y)/16;
             var place=Landscape.At(u,v);
-            if(place.Asset is {Barrier:true})
-            {
-                var split=Landscape.Layers(u,v);
-                int pixel=((y+f.Area.Y)&15)*16+((x+f.Area.X)&15);
-                if(split==null || !split.Covered(pixel) || split.At(pixel).Layer.Tile.Barrier)
-                    return false;
-            }
+            // The backing of an alpha-cut rock belongs to its placed
+            // layer stack. A nearby water sample cannot lower that backing
+            // independently of its support. Wet pixels are handled above.
+            if(place.Asset is {Barrier:true})return false;
             return place.Z==0 && !Landscape.Grade(u,v,out _) && Landscape.Approach(u,v)==null &&
                 Landscape.Surface(u,v)?.Kind!=ReliefKind.Flight;
         }

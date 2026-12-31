@@ -77,7 +77,11 @@ internal sealed partial class TerrainSpriteMap
         choices!=null && choices.TryGetValue(key,out var role)?SpriteTile.Get(key,role):SpriteTile.Get(key);
     readonly Dictionary<SpriteKey,SpriteTile> authored=new();
     internal SpriteTile AssetFor(SpriteKey key)=>authored.TryGetValue(key,out var body)?body:Resolve(key,assignments);
-    internal SpriteTile Asset(TerrainSprite s)=>AssetFor(new(s.Family,s.Id));
+    internal SpriteTile Asset(TerrainSprite s)
+    {
+        var tile=AssetFor(new(s.Family,s.Id));
+        return s.Role==TerrainRole.Ground && tile.Inlay?SpriteTile.Get(tile.Key,TerrainRole.Ground):tile;
+    }
     internal bool Assigned(TerrainSprite s)=>authored.ContainsKey(new(s.Family,s.Id)) ||
         assignments?.ContainsKey(new(s.Family,s.Id))==true;
     internal bool HasAssignment(int x,int y)
@@ -147,8 +151,39 @@ internal sealed partial class TerrainSpriteMap
         this.heads=heads;
         this.entries=entries;
         Layout=layout;
-        if(layout!=TerrainLayout.Legacy)assembly=new(()=>new SpriteLandscape(this));
+        if(layout!=TerrainLayout.Legacy)
+        {
+            ClassifyInlays();
+            assembly=new(()=>new SpriteLandscape(this));
+        }
         else ResolveCourses();
+    }
+
+    // Some inserts are also used as paint on unrelated structures.
+    // Classify them once, before publishing the native stack to any
+    // consumer. Only a strip bracketed by cliff sockets acts as stone.
+    void ClassifyInlays()
+    {
+        SpriteTile? Stone(int i)
+        {
+            if((uint)i>=heads.Length)return null;
+            for(int k=heads[i];k!=0;k=entries[k-1].Below)
+                if(Asset(entries[k-1].Sprite) is {Barrier:true} tile)return tile;
+            return null;
+        }
+        for(int i=0;i<heads.Length;i++)
+        for(int k=heads[i];k!=0;k=entries[k-1].Below)
+        {
+            ref var node=ref entries[k-1];
+            var stamp=node.Sprite;
+            if(stamp.Role==TerrainRole.Ground || !Asset(stamp).Inlay || Assigned(stamp))continue;
+            int a=i,b=i;
+            while(Stone(a-Width)?.Front==true)a-=Width;
+            while(Stone(b+Width)?.Front==true)b+=Width;
+            if(Stone(a)?.StartsCourse==true && Stone(b)?.EndsCourse==true)continue;
+            node=node with {Sprite=stamp with {Role=TerrainRole.Ground},
+                Visible=stamp.Layer.StartsWith("Back",StringComparison.Ordinal)};
+        }
     }
 
     internal sealed class Builder

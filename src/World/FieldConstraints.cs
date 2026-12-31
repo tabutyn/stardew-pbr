@@ -13,7 +13,8 @@ internal sealed partial class SpriteLandscape
             for(int k=0;k<link.Count;k++)
             {
                 var e=localContacts[start++];
-                if(e.Kind=="stairs")continue;
+                // A cross-arm vote has no single pair of opposing tile edges.
+                if(e.Kind is "stairs" or "cross-arm")continue;
                 var (high,low)=Ports(e);
                 yield return (j,high,low);
             }
