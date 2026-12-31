@@ -61,6 +61,15 @@ The HUD clock and dial follow the lighting preview. Remastered lighting previews
 
 **Window study.** Choose **Scenes → By topic → Interiors → Window study** with GPU lighting and 3D geometry on. Use Scenes to change the layout, shutters, floor, finish, lamp, ceiling, TV or fireplace. Some controls appear only in layouts containing that item. You can also interact with objects in the room. Leave through the door or return through Scenes.
 
+**Area lights and soft shadows.** Enter Window study and open **X → Scenes → Room layout**. Choose **Shadow bench** for a pillar, armchair and table, or **Narrow opening** for a strip of light between bookcases. Open **X → Graphics → Lighting lab** and turn on **Isolate emitter**. Turn it off to restore the usual room lighting. The lab uses the same world models, moving poses and compositor in gameplay and orbit.
+
+1. Start with **Rectangle**, **42 × 24 px**, **Slide along wall +8 px**, **Neutral**, **100%** total power and **1×** indirect. Keep **Cast shadows** enabled. Compare **Center point**, **16 samples**, **Cascades** and **256 samples** with the same pose. Wait for **256 / 256**. Look for a sharp shadow at each foot and softer edges farther away. Walk across the light, then stop.
+2. Try **Ring**, **Disk**, **Two panels** and **Window mesh**. Close and open the windows in Scenes. For **Live fireplace**, select **Use Fireside** if the room has no fireplace. Toggle the fire in Scenes. The lab follows its live color.
+3. Open **Graphics → Inspection views** and star the views to include in **C**. Compare **Light visibility**, **Direct light**, **Outgoing light**, **Indirect light** and **Reference error ×4**. Brighter error means larger disagreement. The 256-sample setting compares the 16-sample estimate to the reference. Try the red rug, green rug and bare floor with the same light. Return to **RGB** to judge the combined result.
+4. Use **Q** to compare with the original game. Leave the room to end the experiment. Source settings are local to the visit. The indirect slider controls the existing shared rendering setting.
+
+See the [lighting audit, measurements and limitations](RENDERING.md#window-study-area-light-audit).
+
 **Light in air.** Use **Graphics → Probes & air** to compare Off, Soft, Strong, Only and Shafts. Switch **Air light source** between all lights, sun, cursor and fixtures. Try closing the shutters at 5 PM, then moving the cursor beside the fireplace at night. For outdoor tests, look between two roofs or through trees at 6 AM, then compare 6 PM. Shafts isolates lit openings at 25% of the previous intensity. Strong keeps some light in the surrounding air.
 
 **Indirect light.** Select a colored rug. Inspect Direct light, Outgoing light and Indirect light in turn. Wait for the probes to update between changes. Compare the color on the baseboard at 100% and 600% indirect gain. Return to RGB to see the combined result. See [the renderer notes](RENDERING.md) for console equivalents.
