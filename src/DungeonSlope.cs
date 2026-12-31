@@ -92,52 +92,26 @@ internal sealed partial class Terrain
     // Displace shared vertices along the original camera rays. A broad lobe
     // follows each painted boulder and the finer band lifts its smaller facets.
     // Neither floor material nor a lantern's white core shapes the rock.
+    float[]? caveMass;
     void StoneSurface(Frame frame,float[] bed,byte[] paint)
     {
         var ink=frame.Underlay;
         var relief=new CliffReliefField(w,h,(x,y)=>{
             int i=y*w+x;
             if(paint[i]!=MineLobbyArt.Rock)return (0u,false);
+            // The Back layer can be plain floor underneath a Buildings
+            // wall. Use the detached wall stamp before composited light,
+            // foreground props or the backing layer can hide its stones.
+            byte tone=frame.Profiles?.CaveEntryInk?.Sample(x+frame.Area.X,y+frame.Area.Y)
+                ??frame.Profiles?.Sample(x,y)??0;
+            if(tone is >0 and <185)return (0xff000000u|tone*0x10101u,false);
             uint c=ink?[i]??0;
             if(c==0)c=0xff000000u | (uint)frame.Rgb[3*i] | (uint)frame.Rgb[3*i+1]<<8 | (uint)frame.Rgb[3*i+2]<<16;
             return ((c&255)>215 && (c>>8&255)>150?0u:c,false);
         },new());
-        // Average foundation noise across adjacent stones before adding
-        // relief. Only the substrate is filtered. Keep actual cutouts open.
         int stride=w+1;
-        var z=new float[bed.Length];
-        for(int y=0;y<=h;y++)
-        for(int x=0;x<=w;x++)
-        {
-            int j=y*stride+x;
-            float baseZ=bed[j];
-            if(baseZ<=0)continue;
-            float sum=0,weights=0;
-            for(int u=Math.Max(x-5,0);u<=Math.Min(w,x+5);u++)
-            {
-                float sample=bed[y*stride+u];
-                if(sample<=0 || Math.Abs(sample-baseZ)>5)continue;
-                float weight=6-Math.Abs(x-u);
-                sum+=sample*weight;
-                weights+=weight;
-            }
-            float foundation=baseZ+(sum/weights-baseZ)*Math.Min(1,Math.Min(baseZ,MineLobbyArt.WallTop-baseZ)/5);
-            float rock=.80f*relief.RoundedDepth(x,y)+.35f*relief.Depth(x,y);
-            int samples=0,tone=0;
-            for(int v=Math.Max(0,y-1);v<=Math.Min(y,h-1);v++)
-            for(int u=Math.Max(0,x-1);u<=Math.Min(x,w-1);u++)
-            {
-                int i=v*w+u;
-                if(paint[i]!=MineLobbyArt.Rock)continue;
-                tone+=frame.Rgb[3*i]+2*frame.Rgb[3*i+1]+frame.Rgb[3*i+2];
-                samples++;
-            }
-            // Keep the fine lit facets inside the broader rounded form.
-            float luma=tone/(1020f*Math.Max(1,samples));
-            float lift=luma>.87f?0:Math.Min(1,luma*1.8f);
-            z[j]=Math.Clamp(foundation+Math.Clamp(rock+lift,-1.7f,3.2f)*
-                Math.Clamp(Math.Min(baseZ,MineLobbyArt.WallTop-baseZ)/4,0,1),0,MineLobbyArt.WallTop);
-        }
+        var seams=frame.World.CaveCourses?.Seams(paint,w,h,frame.Area.X,frame.Area.Y);
+        var z=CaveBoulders.Shape(bed,paint,relief,w,h,seams,out caveMass);
         // A wall fixture needs a recess behind its full physical depth.
         // Lowering along a projection ray also moves the wall north.
         foreach(var art in frame.Sprites)
@@ -165,7 +139,6 @@ internal sealed partial class Terrain
         for(int j=z.Length-stride-1;j>=0;j--)
             if(Joined(j))z[j]=Math.Min(z[j],z[j+stride]+.98f);
         var outside=CavePerimeter.OpenSpace(paint,w,h);
-        var seams=frame.World.CaveCourses?.Seams(paint,w,h,frame.Area.X,frame.Area.Y);
         float Vertex(int j,int interior)=>seams?[j]==true?z[j+interior]:z[j];
         for(int y=0;y<h;y++)
         for(int x=0;x<w;x++)

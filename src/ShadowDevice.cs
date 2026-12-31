@@ -148,14 +148,14 @@ internal sealed unsafe partial class ShadowDevice : IDisposable
         }
         else{bind(ArrayBuffer,b.Vertex);bind(Elements,b.Index);}
     }
-    void Render(LightView view,int left,int top,int w,int h,ModelInstance[] objects,int omit=int.MinValue,bool clip=false)
+    void Render(LightView view,int left,int top,int w,int h,ModelInstance[] objects,int omit=int.MinValue,bool clip=false,bool opaqueOnly=false)
     {
         viewport(left,top,w,h);
         var matrix=view.Matrix;
         transform(clip?apertureMatrix:projection,1,0,(float*)&matrix);
         foreach(var item in objects)
         {
-            if(item.Owner==omit || item.Model.Indices.Length==0 || filterPass && item.Transmission!=default ||
+            if(item.Owner==omit || item.Model.Indices.Length==0 || (filterPass || opaqueOnly) && item.Transmission!=default ||
                 !view.Intersects(item))continue;
             if(!groups.TryGetValue(item.Model,out var offsets))
                 groups.Add(item.Model,offsets=lists.Count!=0?lists.Pop():new());

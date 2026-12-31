@@ -89,6 +89,32 @@ internal static class CaveCourseChecks
             Survey.Prepare(step).Walls.Any(wall=>wall.Count>1 && wall.Contact is { RockSide:true } p &&
                 p.A.X==32 && p.C.X==32 && Math.Abs(p.A.Z-p.C.Z)>30),
             "a cap alongside another course's toe keeps both heights and closes their physical side");
+        // A two-pixel notch in the toe of a diagonal wall used to strike
+        // a vertical gutter through every stone up to the cap.
+        static float[] Face(bool notch,bool rockInk,out float[] mass)
+        {
+            const int w=48,h=80;
+            var paint=new byte[w*h];
+            for(int i=0;i<w*h;i++)paint[i]=i/w<66-(notch && i%w is 23 or 24?3:0)?stone:floor;
+            var relief=new CliffReliefField(w,h,(x,y)=>paint[y*w+x]!=stone?(0u,false):
+                (rockInk && (x-23)*(x-23)+(y-35)*(y-35)<10?0xff858585u:0xff242424u,false),new());
+            var bed=CavePerimeter.Build(paint,w,h,null,0,0);
+            return CaveBoulders.Shape(bed,paint,relief,w,h,null,out mass);
+        }
+        var notched=Face(true,false,out _);
+        var plain=Face(false,false,out _);
+        var rounded=Face(false,true,out var bulge);
+        int mid=36*49+24;
+        check(Math.Abs(notched[mid]-plain[mid])<.4f && notched[63*49+24]==0 &&
+            notched[66*49+30]==0 && notched[24]==44,
+            "a notched foot does not project a matching gutter up the chamber");
+        check(rounded[mid]>plain[mid]+.25f && bulge[mid]>.9f && bulge[mid+17]==0 &&
+            CaveBoulders.Detail(bulge,49,mid-3,Vector3.UnitY).X<-.15f &&
+            CaveBoulders.Detail(bulge,49,mid+2,Vector3.UnitY).X>.15f,
+            $"each painted boulder has a raised centre and two differently lit rounded shoulders ({rounded[mid]-plain[mid]:F2} rise, {bulge[mid]:F2} relief)");
+        check(Enumerable.Range(0,66).All(y=>rounded[y*49+24]-rounded[(y+1)*49+24]<1) &&
+            Math.Abs(rounded[mid+49*16]-plain[mid+49*16])<.001f,
+            $"rounding stays local to a boulder and keeps every front-to-back contact ordered ({rounded[mid+49*16]-plain[mid+49*16]:F4} residual)");
         var cavities=Enumerable.Repeat(stone,12*12).ToArray();
         cavities[13]=empty;
         cavities[0]=empty;

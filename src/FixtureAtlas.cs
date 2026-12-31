@@ -10,10 +10,21 @@ internal sealed class FixtureTiles
     internal const int Side=32,Stride=256;
     internal int Left,Top,Width,Height,Rows;
     internal Vector4[] Pixels=Array.Empty<Vector4>();
-    int[] counts=Array.Empty<int>();
+    int[] counts=Array.Empty<int>(),scatters=Array.Empty<int>();
+    internal readonly record struct Scatter(Vector3 Center,float Radius,Vector3 Color,float Support)
+    {
+        internal float Reach=>Radius*4;
+        internal static Scatter Pose(ModelInstance body)
+        {
+            var shape=body.Model;
+            var span=shape.Max-shape.Min;
+            float radius=Math.Clamp(Math.Max(span.X,span.Y)*.5f,4,14);
+            return new(body.Offset+(shape.Min+shape.Max)*.5f,radius,body.Transmission,body.Offset.Z+shape.Min.Z);
+        }
+    }
     internal static int Cell(float value)=>(int)Floor(value/Side);
 
-    internal void Pack(List<Emitter> lamps,int[] land,int[] actors,float[] weights)
+    internal void Pack(List<Emitter> lamps,int[] land,int[] actors,float[] weights,List<Scatter>? moving=null)
     {
         Left=Top=int.MaxValue;
         int right=int.MinValue,bottom=int.MinValue;
@@ -23,10 +34,18 @@ internal sealed class FixtureTiles
             Left=Math.Min(Left,Cell(e.Point.X-r));Top=Math.Min(Top,Cell(e.Point.Y-r));
             right=Math.Max(right,Cell(e.Point.X+r));bottom=Math.Max(bottom,Cell(e.Point.Y+r));
         }
-        if(lamps.Count==0)Left=Top=right=bottom=0;
+        if(moving!=null)
+        foreach(var e in moving)
+        {
+            Left=Math.Min(Left,Cell(e.Center.X-e.Reach));Top=Math.Min(Top,Cell(e.Center.Y-e.Reach));
+            right=Math.Max(right,Cell(e.Center.X+e.Reach));bottom=Math.Max(bottom,Cell(e.Center.Y+e.Reach));
+        }
+        if(Left==int.MaxValue)Left=Top=right=bottom=0;
         Width=right-Left+1;Height=bottom-Top+1;
         int cells=Width*Height;
         if(counts.Length<cells)counts=new int[cells];
+        if(scatters.Length<cells)scatters=new int[cells];
+        Array.Clear(scatters,0,cells);
         Array.Clear(counts,0,cells);
         int length=cells;
         void Fill(bool count)
@@ -48,18 +67,30 @@ internal sealed class FixtureTiles
                     counts[p]+=2;
                 }
             }
+            // Keep moving reflectors after the fixtures in each cell.
+            // The static cascade never consumes its own bounced light.
+            if(moving==null)return;
+            foreach(var s in moving)
+            for(int y=Cell(s.Center.Y-s.Reach);y<=Cell(s.Center.Y+s.Reach);y++)
+            for(int x=Cell(s.Center.X-s.Reach);x<=Cell(s.Center.X+s.Reach);x++)
+            {
+                int p=(y-Top)*Width+x-Left;
+                if(count){scatters[p]++;continue;}
+                Pixels[counts[p]++]=new(s.Center,s.Radius);
+                Pixels[counts[p]++]=new(s.Color,s.Support);
+            }
         }
         Fill(true);
-        for(int i=0;i<cells;i++)length+=counts[i]*3;
+        for(int i=0;i<cells;i++)length+=counts[i]*3+scatters[i]*2;
         Rows=(length+Stride-1)/Stride;
         if(Pixels.Length<Rows*Stride)Pixels=new Vector4[Rows*Stride];
         int next=cells;
         for(int p=0;p<cells;p++)
         {
             int count=counts[p];
-            Pixels[p]=new(next,count,0,0);
+            Pixels[p]=new(next,count,0,scatters[p]);
             counts[p]=next;
-            next+=count*3;
+            next+=count*3+scatters[p]*2;
         }
         Fill(false);
     }
@@ -93,7 +124,7 @@ internal sealed unsafe partial class ShadowDevice
     internal bool PendingLights {get;private set;}
     internal long FixtureBytes=>(long)fixedLamps.Depth.W*fixedLamps.Depth.H*4+
         (long)fixturePose.Depth.W*fixturePose.Depth.H*4+(long)fixturePose.Filtered.W*fixturePose.Filtered.H*16+
-        (long)listMap.W*listMap.H*16;
+        (long)listMap.W*listMap.H*16+(long)scatterDepth.Depth.W*scatterDepth.Depth.H*4;
     static LampKey Key(Emitter e)=>new(e.Point,e.Exclude);
 
     // A light keeps its six faces when another one is inserted ahead of it,
@@ -300,12 +331,47 @@ internal sealed unsafe partial class ShadowDevice
         return true;
     }
 
+    // A single oblique depth map for all opaque movers, including loose
+    // rocks. The tilt gives thin upright triangles a finite footprint.
+    // Keep it separate from the static cascade and its ceiling cache.
+    readonly LayerCache scatterDepth=new();
+    bool ScatterDepth(GpuFrame data)
+    {
+        if(data.World is not { } scene || !data.Shadows || data.Settings.IndirectPercent==0 ||
+            !Array.Exists(data.Moving,m=>m.Transmission!=default) ||
+            !Array.Exists(data.Moving,m=>m.Transmission==default))
+        {
+            scatterDepth.Models=Array.Empty<ModelInstance>();
+            return false;
+        }
+        int w=scene.W,h=scene.H;
+        if(scatterDepth.Depth.W==w && scatterDepth.Depth.H==h && scatterDepth.Uses(data.Scale,data.Moving))return true;
+        DepthTarget(scatterDepth,data.Scale,data.Moving,w,h);
+        var view=new LightView(new(2f/w,0,.25f/w,-1),new(0,2f/h,-.25f/h,-1),
+            new(0,0,-1f/HalfDepth,0),Vector4.UnitW);
+        Render(view,0,0,w,h,data.Moving,opaqueOnly:true);
+        return true;
+    }
+
+    readonly List<FixtureTiles.Scatter> reflectors=new();
     void UploadTiles(GpuFrame data)
     {
         Unit(8);bindTexture(Texture,fixturePose.Samples.Id);
         Unit(7);
-        if(!ChangedTable(data.Fixtures)){bindTexture(Texture,listMap.Id);return;}
-        tiles.Pack(data.Fixtures,landSlots,actorSlots,fades);
+        int previous=reflectors.Count;
+        bool update=ChangedTable(data.Fixtures);
+        int count=0;
+        foreach(var pose in data.Moving)
+        {
+            if(pose.Transmission==default || pose.Model.Vertices.Length==0)continue;
+            var scatter=FixtureTiles.Scatter.Pose(pose);
+            if(count>=previous)reflectors.Add(scatter);
+            else if(scatter!=reflectors[count]){reflectors[count]=scatter;update=true;}
+            count++;
+        }
+        if(count<previous)reflectors.RemoveRange(count,previous-count);
+        if(count==previous && !update){bindTexture(Texture,listMap.Id);return;}
+        tiles.Pack(data.Fixtures,landSlots,actorSlots,fades,reflectors);
         Allocate(listMap,FixtureTiles.Stride,tiles.Rows,false);
         fixed(Vector4* start=tiles.Pixels)
             ((delegate* unmanaged<uint,int,int,int,int,int,uint,uint,void*,void>)gl.Get("TexSubImage2D"))

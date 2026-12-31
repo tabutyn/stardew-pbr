@@ -2395,8 +2395,10 @@ internal sealed partial class Survey
                     bool behindGrass=rock!=null && terrainSample && !artAngle &&
                         scene.Terrain is {CliffGrass.Count:>0} turf && turf.CliffGrass.TryGetValue(sample,out var grass) &&
                         p.Z<grass.Center-.5f && p.Z<=turf.Height(sample)+.35f;
-                    bool caveSide=rock!=null && !artAngle && terrainSample && Abs(normal.X)>.82f &&
-                        scene.Terrain?.CaveFace(sample)==true;
+                    bool caveFace=terrainSample && scene.Terrain?.CaveFace(sample)==true;
+                    if(caveFace && !sideRock && Vector3.Dot(scene.SurfaceNormal[sample],normal)>.85f)
+                        lightNormal=scene.Normal[sample];
+                    bool caveSide=rock!=null && !artAngle && caveFace && Abs(normal.X)>.96f;
                     bool exposedStone=behindGrass || sideRock || caveSide || returnSide || creekSide || groveSide || quarrySide || westGorgeSide || trailSide || mesaBack && (uint)sx<w && (uint)sy<h &&
                         scene.Terrain!.Tile(sx,sy).DesertMesa;
                     var coolingRock=scene.Frame.World.CalderaRock;
@@ -2500,6 +2502,11 @@ internal sealed partial class Survey
                             uint srcInk=layer.Color(layerLand.LayerPixel(sx,sy));
                             if(srcInk>>24==255)layerInk=srcInk;
                         }
+                        // A captured lamp halo already includes the native
+                        // lighting. Shade the underlying stone once in orbit.
+                        if(caveFace && !artAngle && !exposedStone && scene.Frame.Underlay?[sample] is uint stone &&
+                            stone>>24==255 && scene.Frame.Sprites[scene.Frame.Owner[sample]].Kind==Kind.Ridge)
+                            layerInk=stone;
                         uint ink=portalPart!=PortalPart.None?PortalInk(p,normal):
                             buildingPaint && !OrbitArt.HasBuildingPaint(scene,owner,p,normal,foundation)
                             ?OrbitArt.UnpaintedBuilding:
