@@ -63,8 +63,8 @@ internal static class ModelLights
         if(!frame.World.Fixtures.TryGetValue(owner,out var fixture) ||
             fixture.Layout.Kind!=FixtureKind.Window || !fixture.Pane(u,v))return 0;
         float day=1-Math.Clamp(night,0,1);
-        addition=new Vector3(15,18,20)*day;
-        return .52f*day;
+        addition=new Vector3(4,6,8)*day;
+        return .24f*day;
     }
 
     // A glowing glass housing emits over its whole area. Its center

@@ -970,6 +970,7 @@ internal sealed partial class Terrain
         RespectCoastEdits();
         FitShoreSeams();
         FitFarmEdges(f);
+        if(composite)ReserveSurfaces(true);
         FitGroundTiers(f);
         FitCliffGrass(f);
         if(composite)ProjectLandscape(f,Landscape!,true);
@@ -1606,6 +1607,7 @@ internal sealed partial class Terrain
     // and the rotated mesh. Only actual stair pixels need fractional storage.
     void SetRockCourseCell(int i,BankCell cell)
     {
+        rockCaps.Remove(i);
         traced.Remove(i);
         crossGrades.Remove(i);
         gradedCourses.Remove(i);
@@ -1618,6 +1620,7 @@ internal sealed partial class Terrain
 
     void SetIncline(int i,float a,float b)
     {
+        rockCaps.Remove(i);
         traced[i]=(a,b);
         elevation[i]=(short)MathF.Floor((a+b)*.5f);
         face[i]=6;

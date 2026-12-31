@@ -22,81 +22,20 @@ internal sealed partial class Capture
     (MapTree Tree,Atlas Sheet,Cutout Paint,HashSet<(int X,int Y)> Cells)? mountainCanopy;
     (Atlas Sheet,short[] Frames)? flowerCove;
     bool farmCourses;
-    (Atlas Spring,int[] Frames,List<(int Cell,int Tile)> Overlays)? groundTiles;
-
-    // Tile atlas and frame IDs are captured on the game thread. Never
-    // sample the final scene (shadows and passing actors are transient).
+    (Atlas Spring,GroundSurvey Survey)? groundTiles;
     Atlas? townPavers,islandTurf,islandSand,secondaryTurf;
-    readonly List<int> sandStones=new();
-    readonly HashSet<int> cappedPaving=new();
-    readonly List<(int Cell,int Tile,bool Town)> paving=new();
 
     void ReadGroundTiers(GameLocation location,Func<Texture2D,Atlas> read)
     {
-        if(!outdoorsMap || location.Map.GetLayer("Back") is not { } back)return;
-        int columns=(w+15)/16+2,rows=(h+15)/16+2;
-        var ids=new int[columns*rows];
-        Array.Fill(ids,-1);
-        var outdoor=location.Map.TileSheets.Where(t=>t.SheetWidth==25 &&
-            ShoreCatalog.Family(t.ImageSource).Equals("outdoorsTileSheet",StringComparison.OrdinalIgnoreCase)).ToHashSet();
-        var secondary=location.Map.TileSheets.Where(t=>t.SheetWidth==16 &&
-            ShoreCatalog.Family(t.ImageSource).Equals("outdoorsTileSheet2",StringComparison.OrdinalIgnoreCase)).ToHashSet();
-        var town=location.Map.TileSheets.Where(t=>t.SheetWidth==32 && TownUpgradeArt.Sheet(t.ImageSource)).ToHashSet();
-        var islands=location.Map.TileSheets.Where(t=>t.SheetWidth==32 &&
-            t.ImageSource.EndsWith("_island_tilesheet_1",StringComparison.OrdinalIgnoreCase)).ToHashSet();
-        if(outdoor.Count==0 && secondary.Count==0 && town.Count==0 && islands.Count==0 && locationName!="IslandSouthEast")return;
-        var overlays=new List<(int Cell,int Tile)>();
-        var layers=new[]{location.Map.GetLayer("Back2"),location.Map.GetLayer("Buildings"),
-            location.Map.GetLayer("Front")};
-        for(int j=0;j<ids.Length;j++)
-        {
-            int x=Math.Clamp(region.X/16+j%columns-1,0,back.LayerWidth-1);
-            int y=Math.Clamp(region.Y/16+j/columns-1,0,back.LayerHeight-1);
-            // Animated flower patches have a stable floor even when their
-            // blossom ink changes. Use the authored first frame on every layer.
-            var frame=MapTerrain.FirstFrame(back.Tiles[x,y]);
-            if(frame is { } tile && outdoor.Contains(tile.TileSheet))
-            {
-                ids[j]=tile.TileIndex;
-                if(GroundTiers.StoneTile(tile.TileIndex,false))paving.Add((j,tile.TileIndex,false));
-                // The three paving tiles under the dressed stone return
-                // share the second grass tier. Other street 838s stay low.
-                if(tile.TileIndex==838 && y>0 && layers.Any(l=>l!=null && x<l.LayerWidth && y<=l.LayerHeight &&
-                    l.Tiles[x,y-1] is { } cap && town.Contains(cap.TileSheet) && cap.TileIndex is 972 or 980 or 981))
-                    cappedPaving.Add(j);
-            }
-            else if(frame is { } extra && secondary.Contains(extra.TileSheet))
-            {
-                secondaryTurf??=read(Game1.content.Load<Texture2D>("Maps/spring_outdoorsTileSheet2"));
-                ids[j]=GroundTiers.SecondaryTurf+extra.TileIndex;
-            }
-            else if(frame is { } grass && islands.Contains(grass.TileSheet) &&
-                grass.TileIndex is >=608 and <=671)
-            {
-                islandTurf??=read(Game1.content.Load<Texture2D>("Maps/spring_island_tilesheet_1"));
-                ids[j]=GroundTiers.IslandTurf+grass.TileIndex;
-            }
-            else if(back.Tiles[x,y] is { TileIndex:134 } sand && IslandArt.IsSheet(sand.TileSheet.ImageSource))
-            {
-                islandSand??=read(Game1.content.Load<Texture2D>("Maps/island_tilesheet_1"));
-                sandStones.Add(j);
-            }
-            else if(frame is { } road && town.Contains(road.TileSheet) &&
-                GroundTiers.StoneTile(road.TileIndex,true))
-            {
-                ids[j]=GroundTiers.StreetTurf+road.TileIndex;
-                paving.Add((j,road.TileIndex,true));
-            }
-            foreach(var layer in layers)
-                if(layer!=null && x<layer.LayerWidth && y<layer.LayerHeight &&
-                    MapTerrain.FirstFrame(layer.Tiles[x,y]) is { } t && outdoor.Contains(t.TileSheet) &&
-                    GroundTiers.GrassOverlay(t.TileIndex))
-                    overlays.Add((j,t.TileIndex));
-        }
-        if(paving.Any(t=>t.Town))townPavers=read(Game1.content.Load<Texture2D>("Maps/spring_town"));
-        if(sandStones.Count==0 && paving.Count==0 && overlays.Count==0 && !ids.Any(id=>id>=0))return;
+        if(!outdoorsMap || GroundSurvey.Read(location.Map,locationName,region,w,h) is not { } survey)return;
+        if(survey.Frames.Any(id=>id>=GroundTiers.IslandTurf && id<GroundTiers.SecondaryTurf))
+            islandTurf=read(Game1.content.Load<Texture2D>("Maps/spring_island_tilesheet_1"));
+        if(survey.Frames.Any(id=>id>=GroundTiers.SecondaryTurf && id<GroundTiers.StreetTurf))
+            secondaryTurf=read(Game1.content.Load<Texture2D>("Maps/spring_outdoorsTileSheet2"));
+        if(survey.SandStones.Count>0)islandSand=read(Game1.content.Load<Texture2D>("Maps/island_tilesheet_1"));
+        if(survey.Paving.Any(t=>t.Town))townPavers=read(Game1.content.Load<Texture2D>("Maps/spring_town"));
         var spring=read(Game1.content.Load<Texture2D>("Maps/spring_outdoorsTileSheet"));
-        if(spring is {Width:400,Height:>=384,Art:not null})groundTiles=(spring,ids,overlays);
+        if(spring is {Width:400,Height:>=384,Art:not null})groundTiles=(spring,survey);
     }
 
     byte[]? FitGroundTiers()
@@ -116,19 +55,10 @@ internal sealed partial class Capture
             return (uint)id<25*(data.Spring.Height/16)
                 ?data.Spring.Art![(id/25*16+y)*400+id%25*16+x].PackedValue:0;
         }
-        var field=GroundTiers.Fit(w,h,data.Frames,Ink,data.Overlays);
-        if(sandStones.Count>0 && islandSand is {Art:{ } sand,Width:512,Height:>=80})
-            field=GroundTiers.Pave(w,h,field,sandStones.Select(j=>(j,134,false)).ToList(),
-                (_,_,u,v)=>sand[(64+v)*512+96+u].PackedValue);
-        if(paving.Count==0)return field;
-        uint Paint(bool town,int id,int x,int y)
-        {
-            if(!town)return Ink(id,x,y);
-            if(townPavers is not {Width:512,Art:{ } art} atlas || id>=32*(atlas.Height/16))return 0;
-            return art[(id/32*16+y)*512+id%32*16+x].PackedValue;
-        }
-        return GroundTiers.Pave(w,h,field,paving,Paint,cappedPaving);
+        return data.Survey.Fit(w,h,Ink,islandSand is {Art:{ } sand,Width:512,Height:>=80}
+            ?(x,y)=>sand[(64+y)*512+96+x].PackedValue:null);
     }
+
     readonly Dictionary<(int X,int Y),int> calderaCrown=new();
 
     void ReadCalderaCrown(xTile.Layers.Layer walls,Func<xTile.Tiles.TileSheet,Atlas> read)

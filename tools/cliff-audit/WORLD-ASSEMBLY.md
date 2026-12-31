@@ -112,3 +112,17 @@ The [recorded comments](../../world-notes.json) keep the original text, location
 | 4e914b | Town (22, 4) | cliff missed | Matched the tapered lip to the adjoining stone and extended the illustrated cliff edge into the turn. |
 | d858bf | Town (28, 5) | cliff missed | Matched the tapered lip to the adjoining stone and extended the illustrated cliff edge into the turn. |
 | 7f0d51 | Town (41, 5) | cliff missed | Matched the tapered lip to the adjoining stone and extended the illustrated cliff edge into the turn. |
+
+## Final dry terrain scan
+
+Run the following from the repository root with the game binaries directory in `game` and the Content directory in `content`. Use the architecture that matches the installed xTile libraries.
+
+```sh
+dotnet run --project tools/cliff-audit -c Release -p:GamePath="$game" -- "$content" --final
+```
+
+Append one or more exact map asset names such as `Maps/BusStop` for a focused run. Each output line measures a map and season. The scan includes installed base maps with Back and Buildings layers and known outdoor cliff courses or outdoor and island sheets. It uses the shared terrain assembly, seeded guides, seasonal rock profiles and ground survey. Dynamic props, private terrain drafts, runtime map patches and water surfaces are outside this check.
+
+For each pair of adjacent dry pixels the scan compares both ends of the common edge after projection. It repeats the comparison without grass relief to isolate gaps introduced by the grass pass. A gap over 0.01 on a previously joined edge fails the scan unless the renderer closes a real rock lip within two grass tiers. The scanner counts these closures in `capJoints`. The Bus Stop also requires the expected west bench heights, continuous edges through the marked return and explicit support for every remaining dry step. Nonfinite heights fail everywhere.
+
+At `ed886bf` the Mac run measured 301,329,408 dry samples and 601,839,168 edge pairs in 272 assemblies (68 maps × four seasons). It found zero new turf breaks, 2,308 closed lip joints and zero west return breaks. The eight remaining Bus Stop steps per season follow the back and side of the raised pasture. Across the full run, `drySteps` recorded 8,478 tile transitions including real changes of level. Use `dryEdges` and `largest` to locate candidates for inspection. The scan does not certify every existing drop or every rendered triangle.

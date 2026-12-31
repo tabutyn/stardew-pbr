@@ -76,7 +76,7 @@ uniform vec4 center; // cursor position and linear light gain
 uniform vec4 rect, params, localGrid, sunSize;
 uniform vec3 lights[16];
 "+Lookup+Gather+WindowLight.Shader+@"
-uniform int count, fixedCount, reflectorCount, preview, crop, occlude, aoPercent, inspectAO;
+uniform int count, fixedCount, reflectorCount, preview, crop, occlude, aoPercent, inspectAO, windowRoom;
 vec4 field(vec2 p, float channel) {
     return SAMPLE(receivers,(p*vec2(6.0,1.0)+vec2(channel+.5,.5))/dims.xy);
 }
@@ -482,6 +482,17 @@ void main() {
     }
     factor*=ink.rgb;
     shine+=extra+diffuse*(actor?0.0:params.y*24.0);
+    // Meter bright window receivers including the glass itself before the
+    // live blend clips them. Orbit has already multiplied in the art.
+    if(windowRoom!=0 && !actor && pos.w!=1.5 && inspectLight==0) {
+        vec3 art=preview!=0?vec3(1.):mod(floor(max(0.,-glow.w)/vec3(1.,256.,65536.)),256.);
+        vec3 lit=(factor*art+shine)/255.;
+        float peak=max(lit.r,max(lit.g,lit.b));
+        float d=max(peak-.69,0.);
+        float response=1.-d*d/((.24+d)*max(peak,.01));
+        factor*=response;
+        shine*=response;
+    }
     if(airMode!=0 && inspectLight==0) {
         float above=actor?max(point.z-glow.w,0.):field(p,5.).w;
         vec4 air=lightInAir(point,units,above);
@@ -499,7 +510,7 @@ void main() {
     }
     float gain=clamp(min(factor.x,min(factor.y,factor.z)),0.0,1.0);
     vec3 residue=factor-gain;
-    if(!actor)shine+=80.0*max(vec3(0.0),residue-1.0);
+    if(!actor && windowRoom==0)shine+=80.0*max(vec3(0.0),residue-1.0);
     MULT=vec4(residue,1.0-gain);
     ADD=vec4(shine/255.0,1.0);
 }";

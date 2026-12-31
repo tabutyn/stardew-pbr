@@ -1027,7 +1027,6 @@ internal sealed partial class Terrain
                 }
                 if(HasCorners(i) || Traced(i) || IsFace(i) &&
                     (y<current.FootRow-terraceRise || y>=current.FootRow))continue;
-                if(y<firstLip+GroundTiers.EdgePadding)rockCaps[i]=current.High;
                 if(y<firstLip || cell.Center>=current.High)
                 {
                     if(cell.A!=current.High || cell.B!=current.High || cell.C!=current.High || cell.D!=current.High)
@@ -1035,6 +1034,7 @@ internal sealed partial class Terrain
                     else if(IsFace(i))SetRockCourseCell(i,cell);
                 }
                 else SetRockCourseCell(i,cell);
+                if(y<firstLip+GroundTiers.EdgePadding)rockCaps[i]=current.High;
             }
         }
     }
