@@ -6,12 +6,17 @@ namespace StardewPBR;
 // No instance can change a vertex of one of these profiles.
 internal static class CliffSpan
 {
+    // The native sheet reuses a lower diagonal in straight courses and
+    // a straight foot at the inside of two meeting diagonals.
+    internal const string Turn="courseTurn";
+    internal static bool Alternate(SpriteKey key)=>key is {Family:Turn,Id:346 or 396};
     internal const string Through="throughStone",Through2="throughStone2";
     internal const string LeftEnd="leftEnd",RightEnd="rightEnd";
     internal const string UpWest="westRiser",UpEast="eastRiser";
     internal const string West="westCorner",East="eastCorner";
     internal const int Min=5,Max=12,Stride=16;
-    internal const float Pitch=16,Foot=8;
+    internal const float Pitch=16;
+    internal static float Foot=>SpriteTile.Rise-3*Pitch;
     internal static float Rise(int length)=>Pitch*(length-1)+Foot;
     // A return has the original face's sculpt. Its low socket depends
     // on the remaining run, independent of the total column length.
@@ -39,6 +44,33 @@ internal static class CliffSpan
 
 internal sealed partial class SpriteLandscape
 {
+    // Select a complete, prebuilt model only when both incoming edges
+    // agree, in the same coordinates as the published wall. No fitting.
+    void SelectCourseTurns(TerrainSpriteMap map)
+    {
+        for(int i=Width;i<grid.Length;i++)
+        {
+            var here=grid[i];
+            if(i%Width==0 || here.Asset is not {Key:{Family:"outdoorsTileSheet",Id:346 or 396}} source ||
+                source!=SpriteTile.Get(source.Key) || map.HasAssignment(i%Width,i/Width))continue;
+            var north=grid[i-Width];var west=grid[i-1];
+            if(north.Asset==null || west.Asset==null)continue;
+            var candidate=SpriteTile.Get(new(CliffSpan.Turn,source.Key.Id));
+            bool Fits(SpriteTile tile)
+            {
+                for(int j=0;j<16;j++)
+                {
+                    var n=north.Cell(j,15);var w=west.Cell(15,j);
+                    var top=tile.Cell(j,0);var left=tile.Cell(0,j);
+                    if(n.D+north.Mount!=top.A+here.Mount || n.C+north.Mount!=top.B+here.Mount ||
+                       w.B+west.Mount!=left.A+here.Mount || w.C+west.Mount!=left.D+here.Mount)return false;
+                }
+                return true;
+            }
+            if(!Fits(source) && Fits(candidate))grid[i]=here with {Asset=candidate};
+        }
+    }
+
     // Rigid wall columns sharing both ends have one lower datum. The order
     // of native middle frames is decorative, not a series of new landings.
     readonly HashSet<int> spans=new();
@@ -182,7 +214,7 @@ internal sealed partial class SpriteLandscape
             if(!spans.Contains(i) && owners[i] is { } s && !map.Assigned(s) &&
                 grid[i].Asset?.Barrier==true)grid[i]=new(SpriteTile.Get(key),0);
         }
-        GradeSpanLandings(map);
+        MountPrecedingCourses();
 
         static bool Straight(SpriteTile body)
         {

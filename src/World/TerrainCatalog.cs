@@ -14,6 +14,8 @@ internal static class TerrainCatalog
     internal static readonly SpriteKey FloorGrid=new("terrain",0);
     internal static IEnumerable<SpriteKey> Registered()
     {
+        yield return new(CliffSpan.Turn,346);
+        yield return new(CliffSpan.Turn,396);
         for(int length=CliffSpan.Min;length<=CliffSpan.Max;length++)
         for(int row=0;row<=length;row++)
         {

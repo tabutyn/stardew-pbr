@@ -29,6 +29,42 @@ async function view(yaw,changes={},rebuild=false){
   assert(pivot.every(Number.isFinite));
   assert(Math.abs(pivot[0]-56)<.001 && Math.abs(pivot[1]-88)<.001);
   await front.arrayBuffer();
+  // Use the real renderer for editing. An unsaved preview must never
+  // overwrite the frame the map is still using for clicks.
+  const draft={version:1,tiles:{},edges:[],corners:[]};
+  async function brush(options){
+    const r=await post('/render',{...req,draft,tileX:3,tileY:5,layer:'Buildings',...options});
+    assert.equal(r.headers.get('X-Model'),'outdoorsTileSheet#296');
+    const bytes=await r.arrayBuffer(),n=req.width*req.height;
+    assert.equal(bytes.byteLength,6*n);
+    const picks=new Uint16Array(bytes,4*n),rgba=new Uint32Array(bytes,0,n);
+    const cells=new Set(),paint=new Set();
+    for(let i=0;i<n;i++)if(picks[i]){
+      const cell=(picks[i]&511)-1;
+      assert(cell>=0&&cell<256);
+      cells.add(cell);
+      paint.add(rgba[i]);
+    }
+    assert(paint.size>3);
+    return {cells,rgba,picks};
+  }
+  const solo=await brush({solo:true}),placed=await brush({});
+  assert.equal(solo.cells.size,256);
+  assert.equal(placed.cells.size,256);
+  assert.deepEqual(placed.picks,solo.picks);
+  assert.notDeepEqual(placed.rgba,solo.rgba);
+  const tilt={yaw:-28,pitch:35,zoom:8};
+  const base=await brush(tilt);
+  const heights=Array(225).fill(0);heights[112]=1.5;
+  draft.tiles['outdoorsTileSheet#296']={labels:'0'.repeat(256),levels:[0,.5,1,.35,.8],relief:Array(225).fill(0),heights};
+  const paint=await brush(tilt);
+  assert.notDeepEqual(paint.picks,base.picks);
+  delete draft.tiles['outdoorsTileSheet#296'];
+  assert.deepEqual((await brush(tilt)).picks,base.picks);
+  const oldPick=await (await post('/pick',{frame:+front.headers.get('X-Frame'),x:240,y:160})).json();
+  assert.equal(Math.floor(oldPick.x/16),3);
+  assert.equal(Math.floor(oldPick.y/16),5);
+  console.log('PASS #296 textured picks, placement, draft, undo and separate map camera');
   const mine=await (await post('/terrain',{...req,map:'Mine'})).json();
   const mineIds=Buffer.from(mine.layers.tiles,'base64');
   assert(mineIds.includes(mine.layers.names.indexOf('Buildings')+1));

@@ -50,6 +50,94 @@ internal static class ConnectedCourseChecks
             "restoring the original sprite assignment reproduces the original placement");
     }
 
+    static void CheckFieldEvidence(Action<bool,string> check)
+    {
+        const string rock="outdoorsTileSheet",inlay="island_tilesheet_1";
+        SpriteLandscape Build(int w,int h,Action<TerrainSpriteMap.Builder> paint)
+        {
+            var b=new TerrainSpriteMap.Builder(w,h,TerrainLayout.Outdoor);
+            for(int y=0;y<h;y++)
+            for(int x=0;x<w;x++)b.Add(x,y,new(rock,"Back",175,TerrainRole.Ground));
+            paint(b);
+            return b.Finish().Landscape!;
+        }
+        static void Stack(TerrainSpriteMap.Builder b,int x,int y,params int[] frames)
+        {
+            foreach(int id in frames)b.Add(x,y++,new(rock,"Buildings",id,TerrainRole.Wall));
+        }
+
+        int[] fills={372,373,398,525,550,602,797,823};
+        var wall=Build(fills.Length,11,b=>
+        {
+            for(int x=0;x<fills.Length;x++)Stack(b,x,4,468,fills[x],518,543);
+        });
+        check(wall.RegionCount==2 && wall.LinkCount==1 && wall.Rejected.Count==0 &&
+            Enumerable.Range(0,fills.Length).All(x=>wall.At(x,5).Asset?.Key.Id==fills[x] &&
+                wall.At(x,3).Level-wall.At(x,8).Level==1),
+            "painted infills preserve a continuous wall without phantom landing fields");
+
+        var inserts=Build(4,12,b=>
+        {
+            for(int x=0;x<4;x++)
+            {
+                int u=x%2==0?697:1176,v=x%2==0?729:1049;
+                Stack(b,x,2,468);
+                b.Add(x,3,new(inlay,"Buildings",u,TerrainRole.Wall));
+                b.Add(x,4,new(inlay,"Buildings",v,TerrainRole.Wall));
+                Stack(b,x,5,543);
+                b.Add(x,9,new(inlay,"Buildings",u,TerrainRole.Wall));
+            }
+        });
+        check(inserts.RegionCount==2 && inserts.LinkCount==1 && Enumerable.Range(0,4).All(x=>
+            inserts.At(x,3).Asset!=null && inserts.At(x,4).Asset!=null && inserts.At(x,9).Asset==null),
+            "only inlays bracketed by actual cliff sockets separate fields");
+
+        var shoulder=Build(5,15,b=>
+        {
+            for(int x=0;x<5;x++)Stack(b,x,3,291,316,341,366,441,445,491,516,541);
+        });
+        check(shoulder.At(2,2).Level-shoulder.At(2,12).Level==1 && shoulder.LinkCount==1,
+            "a side shelf stepping into a front wall drops one course despite spanning nine rows");
+
+        var bend=Build(9,48,b=>
+        {
+            for(int x=0;x<4;x++)Stack(b,x,2,468,493,518,493,518,493,518,543);
+            for(int y=9;y<48;y++)Stack(b,4,y,391);
+        });
+        check(bend.At(4,11).Asset?.Key==new SpriteKey(SpriteTile.TallRim,391) &&
+            bend.At(5,11).Level-bend.At(3,11).Level==2 &&
+            bend.LandingPorts().Any() && bend.LandingPorts().All(pair=>
+                pair.High.Gap(bend)==0 && pair.Low.Gap(bend)==0),
+            "a tall side return meets both floors even when the nominal side link expects one rise");
+    }
+
+    static void CheckDiagonal(Action<bool,string> check)
+    {
+        SpriteTile Stone(int id)=>SpriteTile.Get(new("outdoorsTileSheet",id));
+        var top=Stone(296);var next=Stone(321);var bottom=Stone(346);
+        bool level=true,vertical=true,joined=true;
+        for(int i=0;i<16;i++)
+        {
+            var n=top.Cell(i,0);var w=top.Cell(0,i);
+            level&=n.A==SpriteTile.Rise && n.B==n.A && w.A==n.A && w.D==n.A;
+            var s=top.Cell(i,15);var e=top.Cell(15,i);
+            // Along a 45 degree diagonal the projected wall has X + Y
+            // constant, with world Y equal to source row plus elevation.
+            vertical&=s.D+i==SpriteTile.Rise && s.C+i+1==SpriteTile.Rise &&
+                e.B+i==SpriteTile.Rise && e.C+i+1==SpriteTile.Rise;
+            bool Fit(SpriteTile a,SpriteTile b)
+            {
+                var v=a.Cell(i,15);var h=a.Cell(15,i);
+                var y=b.Cell(i,0);var x=b.Cell(0,i);
+                return v.D==y.A && v.C==y.B && h.B==x.A && h.C==x.D;
+            }
+            joined&=Fit(top,next)&&Fit(next,bottom);
+        }
+        check(level,"the diagonal crest shares all north and west samples with level ground");
+        check(vertical,"the diagonal falls vertically from a 45 degree rim");
+        check(joined,"the two wall rows share both diagonal edges including the four-way corner");
+    }
+
     static void CheckSculpt(Action<bool,string> check)
     {
         const string family="outdoorsTileSheet",top=family+"#296",bottom=family+"#321";
@@ -176,6 +264,8 @@ internal static class ConnectedCourseChecks
         CheckBoundaryShelf(check);
         CheckCatalog(check);
         CheckAssignments(check);
+        CheckFieldEvidence(check);
+        CheckDiagonal(check);
         CheckSculpt(check);
         CheckSharedCorrections(check);
         CheckLongField(check);

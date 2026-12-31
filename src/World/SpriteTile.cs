@@ -38,6 +38,8 @@ internal sealed partial class SpriteTile
     // A crest can wrap down the side of several front-facing stamps.
     // Its last socket closes the course without classifying it as a base.
     internal bool StartsCourse=>Role==TerrainRole.Crest && (!Side || Row==0);
+    // On its own an inlay can be painted over a non-terrain structure.
+    internal bool Inlay=>Key is {Family:"island_tilesheet_1",Id:697 or 729 or 1176 or 1049};
     internal bool EndsCourse=>Role==TerrainRole.Base || Side && Row==3;
     // The last stone riser shares its frame with the first cobbles.
     // This exclusive row belongs to the atlas, independent of placement.
@@ -80,6 +82,7 @@ internal sealed partial class SpriteTile
         key=RimSource(key);
         int id=key.Id;
         if(key.Family==Section.Body)return (ReliefKind.Face,1);
+        if(CliffSpan.Alternate(key))return (ReliefKind.Face,id==346?2:3);
         if(CliffSpan.End(key))
             return (ReliefKind.Face,CliffSpan.EndRow(key));
         if(CliffSpan.Middle(key))return (ReliefKind.Face,2);

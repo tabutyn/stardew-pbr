@@ -25,7 +25,9 @@ static class ArchitectureAudit
     {
         if(land==null)yield break;
         foreach(var (link,high,low) in land.LandingPorts())
-            yield return new {link,high.X,high.Y,upper=Gap(high),lower=Gap(low)};
+            yield return new {link,high.X,high.Y,top=land.At(high.X,high.Y).Asset?.Key.Id,
+                bottom=land.At(low.X,low.Y).Asset?.Key.Id,assembledUpper=high.Gap(land),
+                assembledLower=low.Gap(land),upper=Gap(high),lower=Gap(low)};
 
         float Gap(SpriteLandscape.Port port)
         {

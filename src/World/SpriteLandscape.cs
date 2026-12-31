@@ -166,7 +166,7 @@ internal sealed partial class SpriteLandscape
         // hole in the floor. Explicit user pieces remain authoritative.
         for(int i=0;i<n;i++)
         {
-            if(grid[i].Asset?.Key.Family!="island_tilesheet_1" || owners[i] is not { } inset ||
+            if(grid[i].Asset?.Inlay!=true || owners[i] is not { } inset ||
                 map.Assigned(inset))continue;
             int a=i,b=i;
             while(a>=Width && grid[a-Width].Asset?.Front==true)a-=Width;
@@ -457,7 +457,11 @@ internal sealed partial class SpriteLandscape
             owners[i]=source;
         }
         ConnectSpans(map,owners);
+        SelectCourseTurns(map);
         AssembleLayers(map,owners);
+        // Painted openings and selected turn variants can expose different
+        // sockets from the full stone. Grade only against the resolved layer.
+        GradeSpanLandings(map);
         // Measure after layer selection so the inventory sees the exposed pieces.
         conflicts=MeasureContacts(map,owners);
         uses=InventoryCounts(map,region,owners);

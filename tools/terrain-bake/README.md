@@ -6,7 +6,11 @@ Run from the repository root after changing the registered profiles, relief or b
 dotnet run --project tools/terrain-bake -c Release -- src/Content/TerrainModels.bin.gz
 ```
 
-[TerrainCatalog](../../src/World/TerrainCatalog.cs) enumerates the outdoor sheet families and Town. [TileAuthor](Program.cs) bakes 3,629 sprite variants and one ground stencil grid. [Compound sections](Sections.cs) supply 259 additional shared shapes for tunnel masonry and desert faces. Version 5 pools 1,745 vertex buffers and 19 index buffers without changing sprite identity. The archive contains geometry, indices and placement keys only. The game supplies the paint.
+[TerrainCatalog](../../src/World/TerrainCatalog.cs) enumerates the outdoor sheet families and Town. [TileAuthor](Program.cs) bakes 3,839 sprite variants and one ground stencil grid. [Compound sections](Sections.cs) supply 259 additional shared shapes for tunnel masonry and desert faces. Version 5 pools 1,757 vertex buffers and 19 index buffers without changing sprite identity. The archive contains geometry, indices and placement keys only. The game supplies the paint.
+
+Side and rear rims have separate one- and two-level models. Mid-wall stone, vine and fossil frames can continue a course without adding another landing. Dual-use inlays need a crest and a foot in the same run unless an explicit assignment supplies the geometry.
+
+The diagonal starting at #296 has a level north and west boundary. The fold follows the 45° line through its other two upper corners. The same edge samples continue into #321. The two turn variants for #346 and #396 are selected only when both incoming profiles agree at every mounted vertex. There is no location lookup or runtime deformation.
 
 An ordinary four-stamp wall has a vertical structural rise of 56 source units followed by eight flat foot rows. At a straight middle stamp the projected row increases by one as Z decreases by one. World Y therefore stays constant across the two sockets. Sculpted stone within the tile can protrude. For a free end the sheet, original frame, orientation and distance to the foot select the baked asset.
 

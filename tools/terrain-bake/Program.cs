@@ -119,6 +119,12 @@ sealed class TileAuthor
         // Inverse projection: a diagonal changes the plan position of
         // both rails. It does not change the height of the plateau.
         int id=SpriteTile.RimSource(Key).Family=="outdoorsTileSheet"?Key.Id:-1;
+        if(CliffSpan.Alternate(Key))
+        {
+            int travel=Key.Id==396?16*2+u+v:16*2+v;
+            float plane=Math.Max(0,Rise-travel);
+            return plane==0?0:plane+ReliefDepth(Key.Id,u,v,Row,Key.Id);
+        }
         if(CliffSpan.Middle(Key))
         {
             int frame=Key.Family==CliffSpan.Through?Key.Id:-1;
@@ -185,7 +191,10 @@ sealed class TileAuthor
             368 or 393 or 418 or 443=>8-u*.5f,
             299 or 324 or 349 or 922 or 440 or 464 or 489 or 514 or 539=>u*.5f,
             465 or 490 or 515 or 540=>u*.5f-8,
-            296 or 321 or 346 or 371=>8-u,
+            // A descending diagonal crosses the full cell. Its north
+            // and west are the upper shelf. East and south share the
+            // same sixteen samples as a straight descending course.
+            296 or 321 or 346 or 371=>16-u,
             _=>0
         };
         // The last four sprites of a taper are progressively shorter.
@@ -207,6 +216,11 @@ sealed class TileAuthor
         // Leave the turf and base planar. Shape the pictured stones
         // inside their frame, with zero displacement on all four joins.
         float z=SpriteTile.ProfileHeight(remaining);
+        if(id is 296 or 321 or 346 or 371)
+        {
+            if(z>=Rise || z<=0)return z;
+            return Math.Clamp(z+ReliefDepth(id,u,v,Row,Key.Id)*Math.Min(1,(Rise-z)/3),0,Rise);
+        }
         float bevel=ReliefDepth(id,u,v,Row,Key.Id);
         float rock=Math.Clamp(z+bevel+Crown(id,u,v),0,height);
         if(id is >=1906 and <=1908 or >=1931 and <=1933 or >=1956 and <=1958)
@@ -285,7 +299,6 @@ sealed class TileAuthor
         if(v==0 || v==16 || u==0 || u==16)return 0;
         ReadOnlySpan<char> lip=id switch {
             290=>"011111220",
-            296=>"001222210",
             467=>"023333220",
             468=>"012211110",
             446=>"022323210",

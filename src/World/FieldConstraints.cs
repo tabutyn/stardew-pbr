@@ -75,9 +75,15 @@ internal sealed partial class SpriteLandscape
                 first.Value.Any(p=>p.End!=0) &&
                 edges.TryGetValue((first.Key.Low,edge.Low,edge.Courses-first.Key.Courses),out var second) &&
                 second.Any(p=>p.End!=0));
+        // A side sprite has both one- and two-storey profiles. Repeating
+        // that same flexible rim cannot outvote a measured double wall.
+        bool FlexibleRim((int High,int Low,int Courses) key,List<Evidence> samples)=>
+            key.Courses==1 && samples.All(s=>s.End==0 && s.Kind!="stairs") &&
+            edges.TryGetValue((key.High,key.Low,2),out var doubleWall) && doubleWall.Any(s=>s.End!=0);
         var ranked=edges.Select(e=>(e.Key,Sources:e.Value,Weight:e.Value.Sum(s=>s.Weight)))
             .OrderByDescending(e=>e.Sources.Any(s=>s.Kind=="stairs"))
-            .ThenByDescending(e=>ViaLanding(e.Key)).ThenByDescending(e=>e.Weight);
+            .ThenByDescending(e=>ViaLanding(e.Key))
+            .ThenBy(e=>FlexibleRim(e.Key,e.Sources)).ThenByDescending(e=>e.Weight);
         foreach(var (key,sources,weight) in ranked)
         {
             var (hi,lo,count)=key;

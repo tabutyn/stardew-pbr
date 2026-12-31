@@ -3,22 +3,12 @@ using static Terrain;
 
 internal sealed partial class SpriteLandscape
 {
-    // Hard constraints live at shared *vertices* of the painted contact.
-    // Soil can grade into the stone. Neither the tile footprint nor any
-    // camera window is allowed to choose a new height for a rock vertex.
-    void GradeSpanLandings(TerrainSpriteMap map)
+    // Finish mounting whole courses before resolving their alpha cutouts.
+    void MountPrecedingCourses()
     {
-        if(spans.Count==0 && map.Tracks.Runs.Count==0 && localContacts.Count==0)return;
-        var ports=new Dictionary<(int X,int Y),float>();
-        var soil=new HashSet<int>();
-        bool Dry(int x,int y)=>(uint)x<Width && (uint)y<Height &&
-            At(x,y).Asset==null && Surface(x,y)?.Kind!=ReliefKind.Flight &&
-            !map.Tracks.Contains(x,y) && map.Tracks.Return(x,y)==null &&
-            !stairReturns.ContainsKey(y*Width+x);
-
         foreach(int i in spans.OrderBy(i=>i))
         {
-            int x=i%Width,y=i/Width;
+            int y=i/Width;
             var placement=grid[i];var tile=placement.Asset!;
             if(y>0 && !spans.Contains(i-Width) && (tile.Front ||
                 CliffSpan.Corner(tile.Key) && tile.Key.Id%CliffSpan.Stride==0))
@@ -38,6 +28,26 @@ internal sealed partial class SpriteLandscape
                     if(a.Row==0 || a.Cell(0,0).A!=a.Top || a.Cell(15,0).B!=a.Top)break;
                 }
             }
+        }
+    }
+
+    // Hard constraints live at shared *vertices* of the painted contact.
+    // Soil can grade into the stone. Neither the tile footprint nor any
+    // camera window is allowed to choose a new height for a rock vertex.
+    void GradeSpanLandings(TerrainSpriteMap map)
+    {
+        if(spans.Count==0 && map.Tracks.Runs.Count==0 && localContacts.Count==0)return;
+        var ports=new Dictionary<(int X,int Y),float>();
+        var soil=new HashSet<int>();
+        bool Dry(int x,int y)=>(uint)x<Width && (uint)y<Height &&
+            At(x,y).Asset==null && Surface(x,y)?.Kind!=ReliefKind.Flight &&
+            !map.Tracks.Contains(x,y) && map.Tracks.Return(x,y)==null &&
+            !stairReturns.ContainsKey(y*Width+x);
+
+        foreach(int i in spans.OrderBy(i=>i))
+        {
+            int x=i%Width,y=i/Width;
+            var placement=grid[i];var tile=placement.Asset!;
             foreach(int sign in new[]{-1,1})
             {
                 if(!Dry(x,y+sign))continue;

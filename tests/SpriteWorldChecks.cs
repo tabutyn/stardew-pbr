@@ -1131,7 +1131,7 @@ internal static class SpriteWorldChecks
         var bare=shoulder.Finish().Landscape!;
         shoulder.Add(0,0,new("town","Front",10,TerrainRole.Ground),1,sample:(_,y)=>y<8?0xffffffff:0u);
         var partlyHidden=shoulder.Finish().Landscape!;
-        check(bare.Conflicts.Length==1 && bare.Conflicts[0].Gap>16 &&
+        check(bare.Conflicts.Length==1 && bare.Conflicts[0].Gap==16 &&
             partlyHidden.At(0,0).Asset==bare.At(0,0).Asset &&
             partlyHidden.Conflicts.ToArray().All(c=>c.Covered==255),
             "foreground coverage only affects which gaps are exposed");

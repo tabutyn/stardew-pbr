@@ -222,7 +222,8 @@ internal sealed partial class SpriteLandscape
             var stack=map.TerrainStack(x,y,structures[i]).ToArray();
             // The stamp supplies the paint. Its structural role selects
             // the same baked body for full and alpha-stencilled placements.
-            if(placement.Asset.Key.Family==SpriteTile.TallRim || DoubleCourse.Variant(placement.Asset.Key) || CliffSpan.Variant(placement.Asset.Key) ||
+            if(placement.Asset.Key.Family==SpriteTile.TallRim || CliffSpan.Alternate(placement.Asset.Key) ||
+                DoubleCourse.Variant(placement.Asset.Key) || CliffSpan.Variant(placement.Asset.Key) ||
                 TrackBeds.Profile(placement.Asset.Key))stack[0]=stack[0] with {Tile=placement.Asset};
             if(CliffSpan.Corner(placement.Asset.Key) || TrackBeds.Profile(placement.Asset.Key))
                 stack=new[]{map.ReturnPaint(x,y,stack[0])};
