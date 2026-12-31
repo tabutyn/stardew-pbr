@@ -180,7 +180,7 @@ static class ArchitectureAudit
             }
         }
         Console.Error.WriteLine(JsonSerializer.Serialize(new{path,layout=sprites.Layout.ToString(),pixels=w*h,
-            views,compared=comparedPixels,stamps=cells.Count,visible,height,support,form,changes,owner,instance,water,large,
+            links=sprites.Landscape?.LinkCount,rejected=sprites.Landscape?.Rejected,views,compared=comparedPixels,stamps=cells.Count,visible,height,support,form,changes,owner,instance,water,large,
             peak,foot,example,reasons,impact,rocks,stairs,layered,log,fallback,profiles,removed}));
     }
 }

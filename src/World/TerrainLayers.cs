@@ -435,15 +435,24 @@ internal sealed partial class SpriteTile
             var body=asset.Barrier?asset.Body:TerrainCatalog.Body(TerrainCatalog.FloorGrid);
             if(cells!=body.Cells)return SpriteTile.Bake(cells,0,16,0,16,true,mask);
             if(mask.All(word=>word==ulong.MaxValue))return body;
+            return body.Select(j=>(mask[j/64]&(1UL<<(j%64)))!=0);
+        }
+    }
+
+    internal sealed partial class Piece
+    {
+        internal Piece Select(Func<int,bool> visible)
+        {
             var indices=new List<int>();
-            var panels=new List<Panel>();
-            for(int j=0;j<256;j++)
+            var kept=new List<Panel>();
+            for(int j=0;j<panels.Length;j++)
             {
-                if((mask[j/64]&(1UL<<(j%64)))==0)continue;
-                panels.Add(body.Panels[j]);
-                for(int k=0;k<6;k++)indices.Add(body.Model.Indices[6*j+k]);
+                var a=panels[j].A;
+                if(!visible(16*(int)MathF.Round(a.Y-a.Z)+(int)a.X))continue;
+                kept.Add(panels[j]);
+                for(int k=0;k<6;k++)indices.Add(Model.Indices[6*j+k]);
             }
-            return new(new(body.Model.Vertices,indices.ToArray()),panels.ToArray(),body.Cells);
+            return kept.Count==panels.Length?this:new(new(Model.Vertices,indices.ToArray()),kept.ToArray(),strip);
         }
     }
 }

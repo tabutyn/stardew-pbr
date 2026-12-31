@@ -4,7 +4,7 @@ namespace StardewPBR;
 
 internal sealed partial class SpriteTile
 {
-    internal sealed class Piece
+    internal sealed partial class Piece
     {
         internal readonly IndexedModel Model;
         readonly Panel[] panels;

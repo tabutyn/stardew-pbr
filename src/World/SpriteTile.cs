@@ -65,11 +65,9 @@ internal sealed partial class SpriteTile
     internal static (ReliefKind Kind,int Row) Profile(SpriteKey key)
     {
         int id=key.Id;
+        if(key.Family==Section.Body)return (ReliefKind.Face,1);
         if(CliffSpan.End(key))
-        {
-            int row=key.Id%CliffSpan.Stride;
-            return (ReliefKind.Face,row==0?0:row==key.Id/CliffSpan.Stride-1?3:2);
-        }
+            return (ReliefKind.Face,CliffSpan.EndRow(key));
         if(CliffSpan.Middle(key))return (ReliefKind.Face,2);
         if(CliffSpan.Corner(key))return (key.Family is CliffSpan.West or CliffSpan.UpWest?ReliefKind.WestHigh:ReliefKind.EastHigh,0);
         if(key.Family==TrackBeds.East)return (ReliefKind.EastHigh,0);
@@ -251,11 +249,7 @@ internal sealed partial class SpriteTile
         static Vector3 P(int u,int v,float z)=>new(u,v+z,z);
     }
 
-    internal static float ProfileHeight(float remaining)
-    {
-        float t=Math.Clamp(remaining,0,56);
-        return t<=32?t*31/32:t<=48?31+(t-32)*15/16:46+(t-48);
-    }
+    internal static float ProfileHeight(float remaining)=>Math.Clamp(remaining,0,Rise);
 
     internal bool Sculpted=>Front;
 }

@@ -22,10 +22,9 @@ internal readonly record struct Reconstruction(bool Calibrated)
     // the horizontal run equals the physical (scaled) rise.
     internal float StairRise(float span)=>span/(1+ZScale);
 
-    // The native rock course spans about 60 rows from turf to soil.
-    // Use one datum for a whole storey, not one per painted boulder.
-    internal int CliffRise=>(int)MathF.Round(WalkLevels.Rise/
-        (1+ZScale/MathF.Tan(80*MathF.PI/180)));
+    // Four 16-row stamps end in eight rows of flat soil. Every
+    // structural row drops one stored unit at constant world Y.
+    internal int CliffRise=>56;
 
     // The sprite camera doubles screen Y to preserve the native artwork.
     // Ease that correction away when inspecting physical side profiles.

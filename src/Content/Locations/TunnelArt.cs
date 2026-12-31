@@ -25,8 +25,10 @@ internal static class TunnelArt
         row is >=0 and <=6 && building is 1681 or 1705 or 1706?North:
         row is >=12 and <=14 && (building==1681 || front==1681)?South:(byte)0;
 
+    // Brick meets the back of the two-unit electrical housing. Keep
+    // the foreground fixture and the exposed wall on separate planes.
     internal static float Height(byte side,float row)=>side==North?
-        Math.Clamp((NorthFoot-row)*.92f,0,65):Math.Clamp((SouthFoot-row)*.92f,0,45);
+        Math.Clamp(NorthFoot-2-row,0,65):Math.Clamp(SouthFoot-row,0,45);
 
     internal static bool Model(Design design)=>design is Design.MapTunnelLamp or Design.MapTunnelPanel or Design.MapTunnelOutlet;
 

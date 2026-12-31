@@ -6,9 +6,12 @@ namespace StardewPBR;
 // can receive reflected pixels. Heights are in source texels (16 per tile).
 internal readonly record struct TileInfo(bool Water, bool Deck=false, int? SurfaceZ=null,
     int? WaterZ=null, Kind? Material=null, int CliffFoot=0, int Stair=0, bool Walkable=false, int Side=0, byte TaperFoot=0, byte GrassRim=0, byte ArchFoot=0,
-    bool CliffOpening=false, int DesertToe=0, bool DesertGrade=false, bool DesertRim=false, bool DesertNorth=false, bool HiddenStairCheek=false, bool EastApron=false,
-    bool DesertSouth=false, bool DesertMesa=false, bool TreehouseTread=false, bool OrbitBackdrop=false, bool TreehouseLong=false, bool TreehouseWall=false,bool GorgeBed=false,bool QuarryLanding=false,bool WestGorgeLanding=false,bool IslandWestLanding=false,bool MineCeiling=false,bool BeachPier=false,bool SewerChannel=false,bool QuarryShoulder=false,bool ForestFarmRim=false,bool QuarryUpperToe=false,bool QuarryEastSide=false,byte TunnelSide=0,bool IslandOutlet=false,byte BackwoodsBand=0,byte TrackSupport=0,bool IslandTrailReturn=false,bool IslandSandCrossing=false,bool IslandCavern=false,bool IslandCavernShrub=false,bool IslandShore=false,bool IslandEastShelf=false,bool IslandEastReturn=false,bool HilltopShoulder=false,int NorthBank=0,bool Molten=false,
-    short? NativeWalk=null, WalkLevels.Grade? NativeGrade=null, GroundRelief.Finish GroundFinish=default,CliffProfile? Cliff=null,bool StairCrown=false,bool GroveTerrace=false,bool GroveSand=false,bool HilltopCreek=false,bool GorgeSpur=false,bool TownTerrace=false,bool TownStoneStairs=false,bool NativeFlat=false,bool WildernessRim=false,bool MeadowCliff=false,WalkLevels.NativeStair? NativeStair=null,bool BeachEastReturn=false,byte RiverlandRim=0,bool WildernessPerimeter=false,bool IslandOutletShell=false,bool FourCornersCenter=false,bool FourCornersPond=false,bool BusStopBluff=false,bool MeadowCreek=false,bool FourCornersWest=false,bool IslandSoutheastCliff=false,bool CalderaLava=false,bool GroveEastShelf=false,bool MeadowBridge=false,bool MeadowBridgeLanding=false,bool TownStoneDeck=false,bool SiteSurface=false,bool PairedApproach=false,bool TimberDeck=false,bool LakeGorge=false,bool BusStopRim=false);
+    bool CliffOpening=false, SpriteKey? Section=null, bool DesertRim=false, bool HiddenStairCheek=false, bool EastApron=false,
+    bool TreehouseTread=false, bool OrbitBackdrop=false, bool TreehouseLong=false, bool TreehouseWall=false,bool GorgeBed=false,bool QuarryLanding=false,bool WestGorgeLanding=false,bool IslandWestLanding=false,bool MineCeiling=false,bool BeachPier=false,bool SewerChannel=false,bool QuarryShoulder=false,bool ForestFarmRim=false,bool QuarryUpperToe=false,bool QuarryEastSide=false,bool IslandOutlet=false,byte BackwoodsBand=0,byte TrackSupport=0,bool IslandTrailReturn=false,bool IslandSandCrossing=false,bool IslandCavern=false,bool IslandCavernShrub=false,bool IslandShore=false,bool IslandEastShelf=false,bool IslandEastReturn=false,bool HilltopShoulder=false,int NorthBank=0,bool Molten=false,
+    short? NativeWalk=null, WalkLevels.Grade? NativeGrade=null, GroundRelief.Finish GroundFinish=default,CliffProfile? Cliff=null,bool StairCrown=false,bool GroveTerrace=false,bool GroveSand=false,bool HilltopCreek=false,bool GorgeSpur=false,bool TownTerrace=false,bool TownStoneStairs=false,bool NativeFlat=false,bool WildernessRim=false,bool MeadowCliff=false,WalkLevels.NativeStair? NativeStair=null,bool BeachEastReturn=false,byte RiverlandRim=0,bool WildernessPerimeter=false,bool IslandOutletShell=false,bool FourCornersCenter=false,bool FourCornersPond=false,bool BusStopBluff=false,bool MeadowCreek=false,bool FourCornersWest=false,bool IslandSoutheastCliff=false,bool CalderaLava=false,bool GroveEastShelf=false,bool MeadowBridge=false,bool MeadowBridgeLanding=false,bool TownStoneDeck=false,bool SiteSurface=false,bool PairedApproach=false,bool TimberDeck=false,bool LakeGorge=false,bool BusStopRim=false)
+{
+    internal TerrainPlan? Plan {get;init;}=null;
+}
 
 // All coordinates are local source pixels. Top and Bottom are screen
 // boundaries. The two cheek walls may terminate at different world Y.
@@ -433,14 +436,18 @@ internal sealed partial class Terrain
             }
             if(!valid)continue;
             var ramp=SeatFlight(area,new(left,right,top,bottom,high,low,lf,rf));
-            // Carry the plateau over the strip behind the ramp. Each
-            // column stops at water, a new ledge or an authored height.
-            for(int x=left;x<right;x++)
-            for(int y=top-1;y>=0;y--)
-            {
-                if(!Clear(x,y) || (Level(left-1,y)!=high && Level(right,y)!=high))break;
-                elevation[y*w+x]=(short)ramp.Shelf;
-            }
+            CarryLanding(left,right,top,high,ramp.Shelf);
+        }
+    }
+
+    void CarryLanding(int left,int right,int top,int high,int shelf)
+    {
+        for(int x=left;x<right;x++)
+        for(int y=top-1;y>=0;y--)
+        {
+            if(Tile(x,y) is not {Water:false,Deck:false,SurfaceZ:null,Material:null or Kind.Ground or Kind.Paving} ||
+                face[y*w+x]!=0 || Level(left-1,y)!=high && Level(right,y)!=high)break;
+            elevation[y*w+x]=(short)shelf;
         }
     }
 
@@ -558,7 +565,7 @@ internal sealed partial class Terrain
         // Keep map-specific measured grades and explicit landing systems.
         // Regular outdoor courses share the same physical calibration.
         if(f.Reconstruction.Calibrated && !f.DetachedCliffs && !f.FixedTerraces &&
-            (hilltop || terraceRise==WalkLevels.Rise) && tiles.Any(t=>t.Cliff!=null || t.IslandSoutheastCliff))
+            (hilltop || terraceRise==WalkLevels.Rise) && (tiles[0].Plan?.HasCliff ?? tiles.Any(t=>t.Cliff!=null || t.IslandSoutheastCliff)))
             terraceRise=f.Reconstruction.CliffRise;
         this.tiles=tiles;
         HasMeadowCreek=tiles.Any(tile=>tile.MeadowCreek);
@@ -576,9 +583,10 @@ internal sealed partial class Terrain
         floor=new short[n];
         distance=new byte[n];
         Landscape=f.TerrainSprites?.Landscape;
-        bool composite=f.TerrainSprites?.Mixed==true && tiles.Any(SiteOwned);
+        bool composite=f.TerrainSprites?.Mixed==true && (tiles[0].Plan?.Mixed ?? tiles.Any(SiteOwned));
         bool assembled=Landscape!=null && !composite;
-        var walk=assembled || f.DetachedCliffs?null:WalkLevels.Solve(tiles,columns,terraceRise);
+        var walk=assembled || f.DetachedCliffs?null:tiles[0].Plan is { } plan?
+            plan.Walk(f.Area,columns,tiles.Length,terraceRise):WalkLevels.Solve(tiles,columns,terraceRise);
         bool quarry=tiles.Any(t=>t.QuarryLanding);
         bool westGorge=tiles.Any(t=>t.WestGorgeLanding);
         bool upperQuarry=tiles.Any(t=>t.QuarryUpperToe);
@@ -643,6 +651,7 @@ internal sealed partial class Terrain
         if(!assembled)
         {
             world.Stage=SurfaceInput.Course;
+            if(!f.DetachedCliffs)tiles[0].Plan?.Seed(f.Area,w,h,terraceRise,elevation);
             CollectConstraints(f,hilltop,quarry,westGorge,upperQuarry,walk,Datum,At);
         }
         if(assembled)PlaceLandscape(f,false);
@@ -665,6 +674,7 @@ internal sealed partial class Terrain
         }
         world.Stage=SurfaceInput.Crossing;
         FinishFloor(f);
+        PublishSections();
         world.Publish();
     }
 
@@ -684,7 +694,7 @@ internal sealed partial class Terrain
             (minePaint==null && !f.DetachedCliffs && At(y*w+x)==Kind.Ridge);
         void Wall(int x,int bottom,int rise,float offset,int slope)
         {
-            int low=bottom<h?elevation[bottom*w+x]:0;
+            int low=bottom<h?elevation[bottom*w+x]:tiles[0].Plan!=null?elevation[(h-1)*w+x]:0;
             // The last few pixels of a wall tile can be soil. Where
             // available use the connected landing immediately below it.
             int landing=(bottom+15)/16*16;
@@ -846,6 +856,12 @@ internal sealed partial class Terrain
                 ConnectShortTimberRamps(y/16,f.Area);
             }
         }
+        if(!f.DetachedCliffs && tiles[0].Plan is { } plan)
+            foreach(var (l,r,top) in plan.CutFlights(f.Area,w,h))
+            {
+                int z=Level(l-1,top-1);
+                if(z>0 && Level(r,top-1)==z)CarryLanding(l,r,top,z,z);
+            }
         world.Stage=SurfaceInput.Landing;
         if(walk!=null)
         {
@@ -892,9 +908,8 @@ internal sealed partial class Terrain
         world.Stage=SurfaceInput.Landmark;
         FitMineWalls(f);
         FitSummitEdges(f.World.SummitCollar);
-        FitTunnelWalls(f.Area);
         FitBusStopBluffs(f);
-        BuildDesertCliffs(f);
+        PlaceSections(f.Area);
         if(tiles.Any(t=>t.TreehouseTread || t.TreehouseWall))
             for(int y=0;y<h;y++)
             for(int x=0;x<w;x++)

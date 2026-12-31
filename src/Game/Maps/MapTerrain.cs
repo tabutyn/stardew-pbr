@@ -64,6 +64,18 @@ internal static partial class MapTerrain
     internal static TileInfo[] ReadSprites(Source location,int width,int height,int originX,int originY,
         Action<string>? warn,out bool fixedTerraces,bool gorge,TerrainSpriteMap? sprites)
     {
+        // Resolve the connected field on the entire native tile lattice.
+        // Only tile metadata crosses the boundary, never a full pixel buffer.
+        int cols=(width+15)/16,rows=(height+15)/16;
+        if(sprites==null || originX<0 || originY<0 || originX+cols>sprites.Width || originY+rows>sprites.Height)
+            return ReadTiles(location,width,height,originX,originY,warn,out fixedTerraces,gorge,sprites);
+        var all=ReadTiles(location,sprites.Width*16,sprites.Height*16,0,0,warn,out fixedTerraces,gorge,sprites);
+        return TerrainPlan.Crop(all,sprites.Width,originX,originY,cols,rows);
+    }
+
+    static TileInfo[] ReadTiles(Source location,int width,int height,int originX,int originY,
+        Action<string>? warn,out bool fixedTerraces,bool gorge,TerrainSpriteMap? sprites)
+    {
         int columns=(width+15)/16,rows=(height+15)/16;
         var tiles=new TileInfo[columns*rows];
         var map=location.Map;
@@ -93,7 +105,7 @@ internal static partial class MapTerrain
         int TownWall(int x,int y)=>TownTile(buildings,x,y);
         int TownFront(int x,int y)=>TownTile(front,x,y);
         bool townStoneStairs=townTerrace && TownTerraces.NativeStoneFlights(TownFloor,WallTile);
-        bool tunnel=siteName=="Tunnel" && TunnelArt.NativeTunnel(BackTile,WallTile,FrontTile);
+        bool tunnel=TunnelArt.NativeTunnel(BackTile,WallTile,FrontTile);
         string? farmMap=location.IsFarm?location.Asset?.Replace((char)92,'/'):null;
         bool fourCornersPassages=string.Equals(farmMap,"Maps/Farm_FourCorners",StringComparison.OrdinalIgnoreCase) &&
             FourCornersPassages.Native(BackTile,WallTile);
@@ -152,7 +164,7 @@ internal static partial class MapTerrain
             return IslandFoot(x,y)==0 && location.Passable(new Microsoft.Xna.Framework.Vector2(x,y));
         }
         int invalid=0;
-        bool desert=siteName=="Desert";
+        bool desert=buildings!=null && map.TileSheets.Any(sheet=>DesertCliff.Sheet(sheet.ImageSource));
         bool caldera=siteName=="Caldera" && back is {LayerWidth:48,LayerHeight:48} &&
             TerrainMapKey.From(location.Asset,location.Name).Value=="maps/caldera" &&
             CalderaArt.Native((x,y)=>CalderaFloor(Cell(back,x,y)),
@@ -583,12 +595,13 @@ internal static partial class MapTerrain
                 nativeStair=MountainTrailSteps.Stair;
             tiles[localY*columns+localX]=new(water||deck,deck,surfaceZ,
                 waterZ,material,foot,stair,walkable,outdoor?Side(top!.TileIndex):0,taper,rim,arch,
-                tentOpening && walkable || mineOpening || islandCavern && dry && walkable && IslandCavern.Mouth(x,y),desertToe,desertGrade,desertRim,desertNorth,hiddenCheek,
+                tentOpening && walkable || mineOpening || islandCavern && dry && walkable && IslandCavern.Mouth(x,y),
+                Section.Resolve(x,y,tunnelSide,desertToe,desertGrade,desertNorth,desertSouth,desertMesa),desertRim,hiddenCheek,
                 BusStopBluff:busBluffs && dry && BusStopBluffs.Covers(x,y) &&
                     !(busCourse && BusStopBluffs.SharedFront(x,y)),
                 BusStopRim:foregroundShelf && dry,
                 EastApron:eastApron && dry && IslandApron.Covers(x,y),
-                DesertSouth:desertSouth,DesertMesa:desertMesa,TreehouseTread:treehouseTread,OrbitBackdrop:orbitBackdrop && !treehouseWall,
+                TreehouseTread:treehouseTread,OrbitBackdrop:orbitBackdrop && !treehouseWall,
                 TreehouseLong:longStair && treehouseTread,TreehouseWall:treehouseWall,GorgeBed:gorgeBed,QuarryLanding:quarryLanding,WestGorgeLanding:westLanding,
                 IslandWestLanding:westIsland && dry && IslandWestLanding.Covers(x,y),MineCeiling:mineOpening,
                 BeachPier:beachPier && deck,SewerChannel:sewerChannel,
@@ -606,7 +619,6 @@ internal static partial class MapTerrain
                 QuarryUpperToe:quarryUpper && dry && !walkable &&
                     x==QuarryShoulder.UpperToeColumn && y==QuarryShoulder.UpperToeRow,
                 QuarryEastSide:quarryEast && dry && x is >=100 and <=108 && y<20,
-                TunnelSide:tunnelSide,
                 FourCornersCenter:fourCornersCenter && FourCornersCenter.Covers(x,y),
                 FourCornersWest:fourCornersWest && dry && FourCornersWestTerrace.Covers(x,y),
                 FourCornersPond:surfaceZ==null && material==null && waterZ==null &&

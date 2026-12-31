@@ -89,7 +89,7 @@ internal sealed class RiverFall
         X=left-area.X;Y=top-area.Y;
         Span=course.Width;Rows=course.Height;Lip=course.Lip;bend=course.Bend;
         Contact=course.Contact;interval=course.Interval;
-        if(Wide)Upper=Lower+SpriteTile.Rise;
+        if(Wide || Compact)Upper=Lower+SpriteTile.Rise;
         covered=new bool[Span*Rows];
         this.frames=frames;
         foreach(var frame in frames)
@@ -145,8 +145,11 @@ internal sealed class RiverFall
         // Monotone Hermite profile in Y, slope 1 at the inlet, 0
         // at the curtain. Cap the rate to keep every Z non-increasing.
         float span=bend-Lip,run=DropY-Upper-Lip;
-        float slope=Math.Clamp(3*(span-run)/span,0,1);
-        float Vertex(float t)=>Upper+(run-span)*t*t*(3-2*t)+span*slope*t*t*(1-t);
+        // With a short run the inlet tangent must also be monotone
+        // in world Y. Limit both derivatives of the cubic.
+        float inlet=Math.Clamp(3*run/span,0,1)-1;
+        float outlet=Math.Clamp(3*(span-run)/span,0,1);
+        float Vertex(float t)=>Upper+(run-span)*t*t*(3-2*t)+span*t*(1-t)*(inlet*(1-t)+outlet*t);
         // Inside a strip, use exactly the plane seen in orbit for picks and light.
         float start=Floor(row)-Lip;
         float z=Vertex(start/span);

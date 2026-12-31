@@ -638,7 +638,7 @@ internal static class SpriteWorldChecks
             "both return masks keep their upper corners and expose the adjacent tread without a low-ground slot");
 
         VerifyLanding(land,run,check);
-        check(run.Board>run.Shelf && run.Reach==9 && land.Approach(2,2)==null && land.Approach(6,2)==null &&
+        check(run.Board<run.Shelf && run.Reach==9 && land.Approach(2,2)==null && land.Approach(6,2)==null &&
             land.Approach(2,4)==null && land.Approach(6,4)==null && new[]{2,6}.All(x=>
                 Enumerable.Range(0,256).All(p=>{
                     var part=land.Layers(x,3)!.At(p);
@@ -646,7 +646,7 @@ internal static class SpriteWorldChecks
                     return c.A+part.Z==run.Shelf && c.B==c.A && c.C==c.A && c.D==c.A &&
                         part.Layer.MaterialKind(false)==Kind.Ground;
                 })),
-            "a slightly proud timber head eases within its apron and both painted turns remain flat turf");
+            "a slightly recessed timber head eases within its apron and both painted turns remain flat turf");
 
         var shortFlight=new TerrainSpriteMap.Builder(width,height,TerrainLayout.Outdoor);
         for(int x=0;x<width;x++)
@@ -935,7 +935,7 @@ internal static class SpriteWorldChecks
         var body=rocks.Single(r=>r.X==x && r.Y==y+2);
         check(body.Layer.Source.Layer=="AlwaysFront" && body.Draw is {} draw &&
             draw.Asset==SpriteTile.Get(new(Rock,518)) && draw.Part==draw.Asset.Body &&
-            draw.Asset.Top-draw.Asset.Bottom==15.5f && draw.Part.Panels.Length==256,
+            draw.Asset.Top-draw.Asset.Bottom==16f && draw.Part.Panels.Length==256,
             "the foremost duplicate owns the original relief and full wall rise");
         bool joined=true;
         for(int v=y*16;v<(y+7)*16;v++)

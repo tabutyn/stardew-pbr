@@ -1244,7 +1244,7 @@ internal sealed partial class Survey : WorldPrimitives
                         lightNormal=scene.Normal[sample];
                     bool caveSide=rock!=null && !artAngle && caveFace && Abs(normal.X)>.96f;
                     bool exposedStone=behindGrass || sideRock || caveSide || returnSide || creekSide || groveSide || quarrySide || westGorgeSide || trailSide || mesaBack && (uint)sx<w && (uint)sy<h &&
-                        scene.Terrain!.Tile(sx,sy).DesertMesa;
+                        scene.Terrain!.Tile(sx,sy).Section?.Family==Section.Butte;
                     var coolingRock=scene.Frame.World.CalderaRock;
                     bool hiddenCooling=terrainSample && !artAngle && coolingRock!=null &&
                         p.Z is >=Terrain.DefaultWater and <=0 && Abs(normal.Z)<.94f &&

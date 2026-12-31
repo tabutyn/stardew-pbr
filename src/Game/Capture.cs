@@ -1839,12 +1839,12 @@ internal sealed partial class Capture
             tileData[ty*tileColumns+tx].SewerChannel && floors[ty*tileColumns+tx] is {Columns:SewerArt.Columns} floorSewer &&
             Math.Abs(r.X)==16 && Math.Abs(s.Y)==16 && r.Y==0 && s.X==0 &&
             Terrain.MatchesBack(tex.Name,floorSewer.Sheet,floorSewer.Columns,floorSewer.Tile,lo.X,lo.Y,xy.X,xy.Y,q.Span.X,q.Span.Y);
-        bool desertFace=desertAtlas && (desertTile.DesertToe!=0 && DesertCliff.Course(tile16) ||
-            desertTile.DesertNorth && (DesertCliff.NorthRock(tile16) ||
+        bool desertFace=desertAtlas && (desertTile.Section?.Family==Section.Straight && DesertCliff.Course(tile16) ||
+            desertTile.Section?.Family==Section.Ridge && (DesertCliff.NorthRock(tile16) ||
                 tx+region.X/16<10 && DesertCliff.WestRock(tile16)) ||
-            desertTile.DesertSouth && DesertCliff.SouthRock(tile16) ||
-            desertTile.DesertMesa && DesertCliff.MesaRock(tile16));
-        if(desertTile.DesertMesa && tex.Name=="maps/deserttiles_extended" &&
+            desertTile.Section?.Family==Section.Lagoon && DesertCliff.SouthRock(tile16) ||
+            desertTile.Section?.Family==Section.Butte && DesertCliff.MesaRock(tile16));
+        if(desertTile.Section?.Family==Section.Butte && tex.Name=="maps/deserttiles_extended" &&
             DesertCliff.MesaCarving(tx+region.X/16,ty+region.Y/16,
                 (int)MathF.Round(xy.X/16)+3*(int)MathF.Round(xy.Y/16)))k=Kind.Ground;
         if(desertTile.DesertRim &&

@@ -262,13 +262,14 @@ internal sealed partial class SpriteLandscape
             seaBelowField=stacks.Any(s=>Region(s.X,s.Start-1)==central && Region(s.X,s.End)>=0 &&
                 Region(s.X,s.End)!=central && ShoreFit.OpenBed("outdoorsTileSheet",25,
                     map.Tile(s.X,s.End,"Back"),map.Wall(s.X,s.End)>=0));
-        var datums=SolveLevels(areas,edges,seaBelowField);
-        // A connected open track is an absolute support, even when a long
-        // chain of descending courses would place the lowest field elsewhere.
+        // Place absolute supports in the graph before accepting any
+        // relative height. Never overwrite a solved component afterwards.
+        var anchors=new HashSet<int>();
         foreach(var run in map.Tracks.Runs)
         for(int x=run.Left;x<run.End;x++)
         for(int y=run.Row;y<run.Row+2;y++)
-            if(Region(x,y) is int track && track>=0)datums[track]=0;
+            if(Region(x,y) is int track && track>=0)anchors.Add(track);
+        var datums=SolveLevels(areas,edges,seaBelowField,anchors);
         int Level(int r)=>r<0?0:datums[r];
         for(int i=0;i<n;i++)
             if(region[i]>=0)grid[i]=new(null,Level(region[i]));
@@ -766,10 +767,10 @@ internal sealed partial class SpriteLandscape
             // Bound the steepest derivative of the Gaussian on the
             // short continuation south of the board so it cannot fold.
             radius=Math.Max(radius,1.75f*Math.Abs(run.Shelf-run.Board));
-            // A small surplus above the turf belongs in the apron of the
+            // A small height difference from the turf belongs in the apron of the
             // head sprite. Letting it fan out behind the rim extrudes a
             // spike at each corner. Measure the apron in world coordinates.
-            if(run.Board-run.Shelf is >0 and <=2)
+            if(Math.Abs(run.Board-run.Shelf) is >0 and <=2)
                 radius=Math.Min(radius,1+((run.Top-1)&15)+(run.Board-run.Shelf));
             for(int y=head-1;y>=0 && run.Top-(y+1)*16<radius+run.Shelf-run.Board;y--)
             {
@@ -992,32 +993,6 @@ internal sealed partial class SpriteLandscape
         return areas;
     }
 
-    static int[] SolveLevels(List<int> areas,Dictionary<(int High,int Low,int Courses),int> edges,bool seaBelowField)
-    {
-        // Anchor the largest open region. Prefer joined flights and long
-        // runs of agreeing profiles to a single partly hidden corner.
-        var levels=new int?[areas.Count];
-        if(areas.Count!=0)levels[areas.IndexOf(areas.Max())]=0;
-        var links=edges.OrderByDescending(e=>e.Value).Select(e=>e.Key).ToArray();
-        while(true)
-        {
-            int unresolved=Array.IndexOf(levels,null);
-            if(unresolved<0)break;
-            bool assigned=false;
-            foreach(var (high,low,count) in links)
-            {
-                if(levels[high].HasValue==levels[low].HasValue)continue;
-                if(levels[high].HasValue)levels[low]=levels[high]-count;
-                else levels[high]=levels[low]+count;
-                assigned=true;
-                break;
-            }
-            if(!assigned)levels[unresolved]=0;
-        }
-        int lowest=seaBelowField || levels.Length==0?0:levels.Min()!.Value;
-        return Array.ConvertAll(levels,level=>level!.Value-lowest);
-    }
-
     HashSet<int> PlaceCourses(List<(int X,int Start,int End,int Courses)> stacks,int[] region,int[] datums)
     {
         var flexible=new HashSet<int>();
@@ -1048,6 +1023,8 @@ internal sealed partial class SpriteLandscape
             // The native taper sometimes repeats its starter cap halfway
             // down the turn. Mount the same asset at the next socket.
             int index=start*Width+x;
+            if(end-start==DoubleCourse.Rows && DoubleCourse.Variant(grid[index+2*Width].Asset!.Key))
+                for(int j=start;j<end;j++)spans.Add(j*Width+x);
             var head=grid[index].Asset!;
             if(head.Key==new SpriteKey("outdoorsTileSheet",470) && At(x,end-1).Asset?.Key.Id==547)
                 grid[index]=grid[index] with {Seat=-SpriteTile.Rise/2};

@@ -29,7 +29,7 @@ internal sealed partial class Terrain
             {
                 foreach(var draw in draws[(x,y)])
                     if(draw.Source?.Source==source.Source && draw.Asset==source.Tile &&
-                        draw.Part==mesh && Math.Abs(draw.Offset.Z-z)<.001f)
+                        draw.Part.Model.Vertices==mesh.Model.Vertices && Math.Abs(draw.Offset.Z-z)<.001f)
                         return new(tx,ty,source,draw,null);
                 return new(tx,ty,source,null,Exclusion(x,y));
             }

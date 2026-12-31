@@ -8,7 +8,7 @@ namespace StardewPBR;
 // never supply new vertex positions for a structural sprite.
 internal static class TerrainCatalog
 {
-    internal const int Version=2;
+    internal const int Version=4;
     // A cutout needs a grid of selectable index pairs. An uninterrupted
     // tile still uses the two triangles of the ordinary square.
     internal static readonly SpriteKey FloorGrid=new("terrain",0);
@@ -21,8 +21,6 @@ internal static class TerrainCatalog
             {
                 yield return new(CliffSpan.UpWest,length*CliffSpan.Stride+row);
                 yield return new(CliffSpan.UpEast,length*CliffSpan.Stride+row);
-                yield return new(CliffSpan.LeftEnd,length*CliffSpan.Stride+row);
-                yield return new(CliffSpan.RightEnd,length*CliffSpan.Stride+row);
             }
             yield return CliffSpan.Side(-1,length,row);
             yield return CliffSpan.Side(1,length,row);
@@ -34,16 +32,33 @@ internal static class TerrainCatalog
         {
             var key=new SpriteKey(family,id);
             if(SpriteTile.Profile(key).Kind!=ReliefKind.Floor)yield return key;
+            if(SpriteTile.Profile(key) is (ReliefKind.Face or ReliefKind.Cap,var row) && family!="town")
+            {
+                int first=row==0?CliffSpan.Min:row==3?1:2;
+                int last=row==0?CliffSpan.Max:row==3?2:CliffSpan.Max-1;
+                for(int n=first;n<=last;n++)
+                {
+                    yield return CliffSpan.EndKey(-1,key,n);
+                    yield return CliffSpan.EndKey(1,key,n);
+                }
+            }
             if(CliffSpan.ThroughKey(key) is { } through)yield return through;
             if(DoubleCourse.Infill(key) is { } middle)yield return middle;
         }
     }
 
-    static readonly Lazy<Dictionary<SpriteKey,SpriteTile.Piece>> models=new(Read);
+    static readonly Dictionary<SpriteKey,SpriteKey> sections=new();
+    static readonly Lazy<Dictionary<SpriteKey,Lazy<SpriteTile.Piece>>> models=new(Read);
     internal static SpriteTile.Piece Body(SpriteKey key)=>models.Value.TryGetValue(key,out var body)
-        ?body:throw new InvalidDataException($"Missing terrain asset {key}. Run TerrainBake.");
+        ?body.Value:throw new InvalidDataException($"Missing terrain asset {key}. Run TerrainBake.");
 
-    static Dictionary<SpriteKey,SpriteTile.Piece> Read()
+    internal static SpriteTile? SectionAsset(SpriteKey address)
+    {
+        _=models.Value;
+        return sections.TryGetValue(address,out var model)?SpriteTile.Get(model):null;
+    }
+
+    static Dictionary<SpriteKey,Lazy<SpriteTile.Piece>> Read()
     {
         using var stream=typeof(TerrainCatalog).Assembly.GetManifestResourceStream("StardewPBR.TerrainModels")
             ??throw new InvalidDataException("Missing terrain catalog");
@@ -52,29 +67,41 @@ internal static class TerrainCatalog
         if(file.ReadInt32()!=Version || file.ReadInt32()!=SpriteTile.Rise)
             throw new InvalidDataException("Terrain asset version mismatch. Run TerrainBake.");
         int count=file.ReadInt32();
-        var parts=new Dictionary<SpriteKey,SpriteTile.Piece>();
+        var parts=new Dictionary<SpriteKey,Lazy<SpriteTile.Piece>>();
         for(int k=0;k<count;k++)
         {
             var key=new SpriteKey(file.ReadString(),file.ReadInt32());
             int length=file.ReadInt32();
             if(length is <4 or >1024)throw new InvalidDataException(key.ToString());
-            var vertices=new Vector3[length];
-            for(int j=0;j<length;j++)vertices[j]=new(file.ReadSingle(),file.ReadSingle(),file.ReadSingle());
-            var indices=new int[256*6];
-            for(int j=0;j<indices.Length;j++)indices[j]=file.ReadUInt16();
-            var panels=new SpriteTile.Panel[256];
-            var cells=new BankCell[256];
-            for(int i=0;i<256;i++)
-            {
-                Vector3 V(int j)=>vertices[indices[6*i+j]];
-                if(indices[6*i]!=indices[6*i+3] || indices[6*i+2]!=indices[6*i+4])
-                    throw new InvalidDataException($"Invalid terrain diagonal for {key} at {i}");
-                var cell=cells[i]=new(V(0).Z,V(1).Z,V(2).Z,V(5).Z);
-                bool side=Math.Min(Math.Abs(cell.B-cell.A),Math.Abs(cell.C-cell.D))>4;
-                panels[i]=new(V(0),V(1),V(2),V(5),cell.Normal,side);
-            }
-            parts.Add(key,new(new(vertices,indices),panels,cells));
+            int size=length*12+256*6*2;
+            var data=file.ReadBytes(size);
+            if(data.Length!=size)throw new EndOfStreamException();
+            parts.Add(key,new(()=>Decode(data,length,key)));
         }
+        int aliases=file.ReadInt32();
+        for(int i=0;i<aliases;i++)
+            sections.Add(new(file.ReadString(),file.ReadInt32()),new(Section.Body,file.ReadInt32()));
         return parts;
+    }
+
+    static SpriteTile.Piece Decode(byte[] data,int length,SpriteKey key)
+    {
+        using var file=new BinaryReader(new MemoryStream(data,false));
+        var vertices=new Vector3[length];
+        for(int j=0;j<length;j++)vertices[j]=new(file.ReadSingle(),file.ReadSingle(),file.ReadSingle());
+        var indices=new int[256*6];
+        for(int j=0;j<indices.Length;j++)indices[j]=file.ReadUInt16();
+        var panels=new SpriteTile.Panel[256];
+        var cells=new BankCell[256];
+        for(int i=0;i<256;i++)
+        {
+            Vector3 V(int j)=>vertices[indices[6*i+j]];
+            if(indices[6*i]!=indices[6*i+3] || indices[6*i+2]!=indices[6*i+4])
+                throw new InvalidDataException($"Invalid terrain diagonal for {key} at {i}");
+            var cell=cells[i]=new(V(0).Z,V(1).Z,V(2).Z,V(5).Z);
+            bool side=Math.Min(Math.Abs(cell.B-cell.A),Math.Abs(cell.C-cell.D))>4;
+            panels[i]=new(V(0),V(1),V(2),V(5),cell.Normal,side);
+        }
+        return new(new(vertices,indices),panels,cells);
     }
 }

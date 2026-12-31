@@ -63,7 +63,8 @@ static class InstanceAudit
                     map.Landscape.At(left/16,top/16).Asset==asset &&
                     map.Landscape.Source(left/16,top/16)?.Source==layer.Source;
             }
-            else valid=map.Tracks.Return(left/16,top/16)==asset.Key;
+            else valid=map.Tracks.Return(left/16,top/16)==asset.Key ||
+                terrain.Tile(left,top).Section is { } address && TerrainCatalog.SectionAsset(address)==asset;
             if(!valid)throw new InvalidDataException($"Rock has no matching native source at {name}");
             var model=part.Model;
             if(model.Vertices!=asset.Model.Vertices || model.Indices.Length!=part.Panels.Length*6 ||

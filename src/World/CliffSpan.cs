@@ -11,8 +11,16 @@ internal static class CliffSpan
     internal const string UpWest="westRiser",UpEast="eastRiser";
     internal const string West="westCorner",East="eastCorner";
     internal const int Min=5,Max=12,Stride=16;
-    internal const float Pitch=15.5f,Foot=7.75f;
+    internal const float Pitch=16,Foot=8;
     internal static float Rise(int length)=>Pitch*(length-1)+Foot;
+    // A return has the original face's sculpt. Its low socket depends
+    // on the remaining run, independent of the total column length.
+    internal static SpriteKey EndKey(int direction,SpriteKey source,int remaining)=>
+        new(direction<0?LeftEnd:RightEnd,remaining*8192+(source.Family=="outdoorsTileSheet2"?4096:0)+source.Id);
+    internal static SpriteKey EndSource(SpriteKey key)=>
+        new((key.Id&4096)==0?"outdoorsTileSheet":"outdoorsTileSheet2",key.Id%4096);
+    internal static int Remaining(SpriteKey key)=>key.Id/8192;
+    internal static int EndRow(SpriteKey key)=>Remaining(key)==1?3:SpriteTile.Profile(EndSource(key)).Row==0?0:2;
     internal static bool End(SpriteKey key)=>key.Family is LeftEnd or RightEnd;
     internal static bool Rising(SpriteKey key)=>key.Family is UpWest or UpEast;
     internal static bool Corner(SpriteKey key)=>key.Family is West or East || Rising(key);
@@ -95,8 +103,7 @@ internal sealed partial class SpriteLandscape
                 for(int y=start;y<end;y++)
                 {
                     var tile=At(x,y).Asset!;
-                    if(opening)Set(x,y,SpriteTile.Get(new(outside<0?CliffSpan.LeftEnd:CliffSpan.RightEnd,
-                        length*CliffSpan.Stride+y-start)),low);
+                    if(opening)Set(x,y,SpriteTile.Get(CliffSpan.EndKey(outside,tile.Key,end-y)),low);
                     else if(side!=0)Set(x,y,SpriteTile.Get(CliffSpan.Side(side,length,y-start)),low);
                     else
                     {

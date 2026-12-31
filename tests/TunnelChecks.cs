@@ -31,7 +31,7 @@ internal static class TunnelChecks
         {
             int row=i/2;
             tiles[i]=new(false,false,SurfaceZ:row is >=7 and <=11?0:null,
-                TunnelSide:row<7?TunnelArt.North:row>=12?TunnelArt.South:(byte)0);
+                Section:Section.Resolve(0,row,row<7?TunnelArt.North:row>=12?TunnelArt.South:(byte)0));
         }
         var frame=new Frame(width,height,new byte[width*height*3],new int[width*height],
             new[]{new Sprite(Kind.Ground,0,0,width,height)},Array.Empty<System.Numerics.Vector2>(),Tiles:tiles);

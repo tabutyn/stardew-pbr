@@ -15,7 +15,7 @@ internal sealed partial class Terrain
         y+layerY>=portalRear && y+layerY<BackwoodsPortal.Foot;
     internal static bool SiteOwned(TileInfo t)=>t.SiteSurface || t.MineCeiling || t.CliffOpening || t.GorgeBed ||
         t.QuarryLanding || t.WestGorgeLanding || t.QuarryShoulder || t.GorgeSpur || t.QuarryEastSide ||
-        t.NativeGrade!=null || t.NativeWalk!=null || t.BusStopBluff || t.BeachPier || t.TunnelSide!=0 ||
+        t.NativeGrade!=null || t.NativeWalk!=null || t.BusStopBluff || t.BeachPier || t.Section.HasValue ||
         t.MeadowCliff || t.MeadowCreek || t.BeachEastReturn || t.WildernessRim || t.RiverlandRim!=0 ||
         t.TrackSupport!=0 || t.WildernessPerimeter || t.HilltopCreek || t.HilltopShoulder ||
         t.GroveTerrace || t.GroveEastShelf || t.GroveSand || t.MeadowBridge || t.MeadowBridgeLanding ||
@@ -79,42 +79,40 @@ internal sealed partial class Terrain
     void ReserveSurface(int x,int y)=>(reserved??=new bool[tiles.Length])[y/16*columns+x/16]=true;
     bool Reserved(int x,int y)=>reserved?[y/16*columns+x/16]==true;
 
+    bool Reserve(TerrainSpriteMap? map,int x,int y,TileInfo tile,bool composite)
+    {
+        if(!tile.Water && !tile.Deck && !tile.CliffOpening && !tile.MineCeiling && !tile.SurfaceZ.HasValue &&
+            (map?.HasAssignment(x,y)==true || Landscape?.At(x,y).Asset is {Barrier:true}))return false;
+        return composite && SiteOwned(tile) || tile.SiteSurface && tile.SurfaceZ.HasValue && !tile.Water && !tile.Deck;
+    }
+
     void ReserveSurfaces(Frame frame,bool composite)
     {
         for(int i=0;i<tiles.Length;i++)
-        {
-            var tile=tiles[i];
-            // Track beds have their own lower support. Explicit surfaces,
-            // doors and water still keep their layer. An inferred site height
-            // cannot displace a structural sprite, reviewed or otherwise.
-            int tx=frame.Area.X/16+i%columns,ty=frame.Area.Y/16+i/columns;
-            if(!tile.Water && !tile.Deck && !tile.CliffOpening &&
-                !tile.MineCeiling && !tile.SurfaceZ.HasValue && frame.TerrainSprites is { } map &&
-                (map.HasAssignment(tx,ty) || Landscape?.At(tx,ty).Asset is {Barrier:true}))continue;
-            if((composite && SiteOwned(tile)) || (tile.SiteSurface && tile.SurfaceZ.HasValue && !tile.Water && !tile.Deck))
+            if(Reserve(frame.TerrainSprites,frame.Area.X/16+i%columns,frame.Area.Y/16+i/columns,tiles[i],composite))
                 (reserved??=new bool[tiles.Length])[i]=true;
-        }
     }
 
     // A surveyed cliff can replace the crest that sourced a field ramp.
     // Its downhill tail must not survive alone across the path below.
     // Walk only infill, never stairs, artist-specified grades or rock.
-    HashSet<int>? DetachedFill(SpriteLandscape world,MapWindow area)
+    HashSet<int>? DetachedFill(SpriteLandscape world,MapWindow area,TerrainSpriteMap map,bool composite)
     {
-        if(reserved==null)return null;
+        if(reserved==null && tiles[0].Plan==null)return null;
         int left=area.X/16,top=area.Y/16;
         var seen=new HashSet<int>();
         var detached=new HashSet<int>();
         var group=new List<int>();
         for(int i=0;i<tiles.Length;i++)
         {
-            if(reserved[i] || !world.ShelfFill(left+i%columns,top+i/columns) || !seen.Add(i))continue;
+            int u=left+i%columns,v=top+i/columns,first=v*world.Width+u;
+            if(reserved?[i]==true || !world.ShelfFill(u,v) || !seen.Add(first))continue;
             group.Clear();
-            group.Add(i);
+            group.Add(first);
             bool anchored=false,cut=false;
             for(int j=0;j<group.Count;j++)
             {
-                int k=group[j],x=left+k%columns,y=top+k/columns;
+                int k=group[j],x=k%world.Width,y=k/world.Width;
                 var p=world.At(x,y);
                 if(p.Asset!=null || world.Layers(x,y)!=null ||
                    world.Approach(x,y) is not {Length:256} grid ||
@@ -126,10 +124,18 @@ internal sealed partial class Terrain
             void Visit(int x,int y)
             {
                 if((uint)x>=world.Width || (uint)y>=world.Height || !world.ShelfFill(x,y))return;
-                int k=(y-top)*columns+x-left;
-                if((uint)(x-left)>=columns || y<top || k>=tiles.Length){anchored=true;return;}
-                if(reserved[k])cut=true;
-                else if(seen.Add(k))group.Add(k);
+                int k=y*world.Width+x;
+                if(tiles[0].Plan is { } plan)
+                {
+                    if(Reserve(map,x,y,plan.At(k),composite)){cut=true;return;}
+                }
+                else
+                {
+                    int local=(y-top)*columns+x-left;
+                    if((uint)(x-left)>=columns || (uint)local>=tiles.Length){anchored=true;return;}
+                    if(reserved?[local]==true){cut=true;return;}
+                }
+                if(seen.Add(k))group.Add(k);
             }
         }
         return detached;
@@ -215,7 +221,20 @@ internal sealed partial class Terrain
     internal IReadOnlyDictionary<int,BankCell> LandingSoil=>landingSoil;
     internal readonly List<TileInstance> Instances=new();
     bool[]? instanced;
-    internal bool Instanced(int x,int y)=>instanced?[y/16*columns+x/16]==true;
+    readonly HashSet<int> clippedPanels=new();
+    internal bool Instanced(int x,int y)=>instanced?[y/16*columns+x/16]==true ||
+        clippedPanels.Count!=0 && clippedPanels.Contains(y*w+x);
+
+    // A doorway or shoreline may replace only part of a tile. Select
+    // surviving index pairs from the original placement, including any
+    // layer cut. Never hand the entire tile back to the patch generator.
+    void PublishCut(SpriteTile tile,SpriteTile.Piece part,SpriteLayer? layer,int x,int y,float z,Func<int,bool> keep)
+    {
+        var cut=part.Select(keep);
+        if(cut.Panels.Length==0)return;
+        Instances.Add(new(tile,cut,new(x,y+z,z)){Source=layer});
+        foreach(var p in cut.Panels)clippedPanels.Add((y+(int)MathF.Round(p.A.Y-p.A.Z))*w+x+(int)p.A.X);
+    }
 
     // Height view, foot support and the two renderers all read this
     // translated slice of the same map. Partial cells at a capture edge
@@ -228,9 +247,9 @@ internal sealed partial class Terrain
         if(frame.World.PortalStone!=null)portalRear=BackwoodsPortal.Rear(frame.Reconstruction.CliffRise);
         if(!composite && (frame.Profiles!=null || frame.World.Coast!=null))BuildBanks(frame);
         if(frame.Profiles?.TownRiverInk!=null)PrepareTownPool(area);
-        var detached=DetachedFill(world,area);
+        var detached=DetachedFill(world,area,frame.TerrainSprites!,composite);
         var skins=LandscapeTiers(frame,world) is { } levels?new SpriteTile.GroundSkins(levels,w,h):null;
-        instanced=new bool[tiles.Length];
+        instanced??=new bool[tiles.Length];
         for(int ty=Math.Max(0,area.Y/16);ty<world.Height && ty*16<area.Y+h;ty++)
         for(int tx=Math.Max(0,area.X/16);tx<world.Width && tx*16<area.X+w;tx++)
         {
@@ -244,7 +263,16 @@ internal sealed partial class Terrain
             int left=tx*16-area.X,top=ty*16-area.Y;
             if(Reserved(Math.Max(0,left),Math.Max(0,top)))continue;
             bool whole=left>=0 && top>=0 && left+16<=w && top+16<=h && (left&15)==0 && (top&15)==0;
-            var apron=detached?.Contains(top/16*columns+left/16)==true?null:world.Approach(tx,ty);
+            bool[]? keep=null;
+            bool indexed=asset?.Barrier==true && !grade;
+            void Exclude(int x,int y)
+            {
+                whole=false;
+                if(!indexed)return;
+                keep??=Enumerable.Repeat(true,256).ToArray();
+                keep[(y-top)*16+x-left]=false;
+            }
+            var apron=detached?.Contains(ty*world.Width+tx)==true?null:world.Approach(tx,ty);
             var run=world.ReturnAt(tx,ty);
             var spill=frame.World.Fall?.Curtain(left,top);
             if(spill!=null && (Tile(Math.Max(0,left),Math.Max(0,top)).SiteSurface ||
@@ -284,7 +312,7 @@ internal sealed partial class Terrain
                 int i=y*w+x;
                 // The tunnel spans three layers. Its arch owns this strip,
                 // so leave room for the tunnel model and omit the tile body.
-                if(PortalSurface(x,y)){whole=false;continue;}
+                if(PortalSurface(x,y)){Exclude(x,y);continue;}
                 // Before lifting the upstream pool or replacing its bed,
                 // preserve the opaque lip outside the animated coverage.
                 bool lip=asset?.Front==true && frame.World.Fall is { } drop &&
@@ -303,7 +331,7 @@ internal sealed partial class Terrain
                     float low=spill.Point(0,y+1-spill.Y).Z-.25f;
                     distance[i]=0;
                     SurveyCell(x,y,new(high,high,low,low),true);
-                    whole=false;
+                    Exclude(x,y);
                     continue;
                 }
                 bool falls=asset!=null && frame.Profiles?.TownRiverInk!=null && TownRiverCliff.Falling(x+area.X,y+area.Y,frame.World.Fall!=null);
@@ -318,7 +346,7 @@ internal sealed partial class Terrain
                         shoreLevels[y/16*columns+x/16]=level;
                         elevation[i]+=level;
                     }
-                    whole=false;
+                    Exclude(x,y);
                     continue;
                 }
                 if(asset==null)
@@ -394,7 +422,18 @@ internal sealed partial class Terrain
                             farmFeet[j*w+x]=(short)MathF.Round(lower);
                 }
             }
-            if(!whole)continue;
+            if(!whole)
+            {
+                if(!indexed)continue;
+                keep??=Enumerable.Repeat(true,256).ToArray();
+                for(int p=0;p<256;p++)
+                    keep[p]&=(uint)(left+p%16)<w && (uint)(top+p/16)<h;
+                if(split==null)PublishCut(asset!,asset!.Body,source,left,top,placement.Mount,p=>keep[p]);
+                else foreach(var part in split.Parts)
+                    PublishCut(part.Layer.Tile,part.Mesh,part.Layer,left,top,
+                        part.Z+(part.Layer.Tile.Barrier?placement.Infill:0),p=>keep[p]);
+                continue;
+            }
             if(asset==null && split==null && surface?.Kind==ReliefKind.Floor)
             {
                 if(apron is {Length:256} && apron[0].A is float height &&

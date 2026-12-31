@@ -165,7 +165,7 @@ internal static class CliffLibraryChecks
         var terrain=new Terrain(face,stacks);
         check(terrain.Instances.Count==16 && terrain.Instances.All(p=>p.Asset.Body==p.Part) &&
             Enumerable.Range(16,32).All(x=>terrain.IsFace(100*width+x)) &&
-            terrain.Height(40*width+25)==0 && terrain.Height(185*width+25)==-108,
+            terrain.Height(40*width+25)==0 && terrain.Height(185*width+25)==-DoubleCourse.Drop,
             "a cropped double wall uses eight catalog bodies per column and lands exactly two rises below");
         var shifted=new Terrain(face with { Area=new(64,80,width,height) },stacks);
         check(Enumerable.Range(0,height).All(y=>Enumerable.Range(16,32).All(x=>{
@@ -180,12 +180,12 @@ internal static class CliffLibraryChecks
             "incomplete wall evidence cannot close a portal or cover a wet crossing");
         var isolated=(TileInfo[])stacks.Clone();
         isolated[2*4+1]=new(false,SurfaceZ:12);
-        isolated[11*4+1]=new(false,SurfaceZ:-96);
+        isolated[11*4+1]=new(false,SurfaceZ:12-DoubleCourse.Drop);
         isolated[2*4+2]=new(false,SurfaceZ:12);
         isolated[11*4+2]=new(false,SurfaceZ:0);
         var pinned=new Terrain(face with {Tiles=isolated},isolated);
         check(pinned.Instances.Count==8 && pinned.Instances.All(p=>p.Offset.X==16) &&
-            pinned.Height(48*width+24)==12 && pinned.Height(175*width+24)==-96,
+            pinned.Height(48*width+24)==12 && pinned.Height(175*width+24)==12-DoubleCourse.Drop,
             "a partial stack translates onto compatible landings and refuses a conflicting pair");
 
         var actual=new Scene(face);
@@ -1216,8 +1216,8 @@ internal static class CliffLibraryChecks
             float drop=wall.Average(i=>land.Height(i+row*w)-land.Height(i+(row+19)*w));
             return MathF.Atan2(drop*f.Reconstruction.ZScale,19-drop)*180/MathF.PI;
         }
-        check(new[]{-28,-9,10}.All(offset=>MathF.Abs(Grade(offset)-80)<5),
-            label+"the upper, middle and lower thirds follow one near-80 degree grade");
+        check(new[]{-19,-9,0,10}.All(offset=>MathF.Abs(Grade(offset)-90)<3),
+            label+"the structural wall stays vertical between its sculpted shoulders");
         check(wall.All(i=>land.GradedCourse(i) && land.Height(i-36*w)==rise) &&
             wall.Any(i=>Math.Abs(land.FaceNormal(i).X)>.2f) &&
             wall.Any(i=>land.CrossGrade(i-30*w) && land.Height(i-30*w)>rise) &&

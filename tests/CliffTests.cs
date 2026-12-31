@@ -92,7 +92,7 @@ internal static class CliffTests
             busWest.Height(225)==48 && busWest.Height(279)==24 &&
             busReturn.Height(225)==48 && busReturn.Height(343)==0 &&
             busEast.Height(225)==24 && busEast.Height(343)==0 &&
-            Enumerable.Range(150,193).All(y=>y+busReturn.Height(y)<y+1+busReturn.Height(y+1)),
+            Enumerable.Range(150,193).All(y=>y+busReturn.Height(y)<=y+1+busReturn.Height(y+1)),
             "the Bus Stop stone courses keep the road and lower path level and join a solid upper shelf");
         var foreground=new Scene(new Frame(32,96,new byte[32*96*3],new int[32*96],
             new[]{new Sprite(Kind.Ground,0,0,32,96)},Array.Empty<Vector2>(),

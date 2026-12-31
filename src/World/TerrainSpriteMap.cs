@@ -142,7 +142,14 @@ internal sealed partial class TerrainSpriteMap
         internal Builder(int width,int height,TerrainLayout layout,
             IReadOnlyDictionary<SpriteKey,TerrainRole>? assignments=null)
         {
-            if(assignments?.Count>0)this.assignments=new(assignments);
+            if(assignments?.Count>0)
+            {
+                // Saved choices can outlive a catalog revision. Only an
+                // effective change may affect matching or activate a layer.
+                foreach(var pair in assignments)
+                    if(SpriteTile.NativeRole(pair.Key)!=pair.Value)
+                        (this.assignments??=new()).Add(pair.Key,pair.Value);
+            }
             this.width=width;this.height=height;this.layout=layout;
             heads=new int[checked(width*height)];
         }

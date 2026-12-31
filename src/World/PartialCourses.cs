@@ -28,7 +28,7 @@ internal sealed partial class Terrain
                 var t=tiles[r*columns+col];
                 return t.NativeWalk??t.SurfaceZ;
             }
-            int drop=2*SpriteTile.Rise;
+            int drop=DoubleCourse.Drop;
             int? upper=Anchor(head-1),lower=Anchor(foot);
             if(upper.HasValue && lower.HasValue && upper-lower!=drop)continue;
             int high=upper??(lower+drop)??Level(x,Math.Max(0,head*16-1));

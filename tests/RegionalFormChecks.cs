@@ -21,7 +21,7 @@ internal static class RegionalFormChecks
             bend.Panels.All(panel=>panel.D.Y>=panel.A.Y && panel.C.Y>=panel.B.Y),
             "the timber socket seats its stone and leaves an open level channel at the other end");
         var crest=SpriteTile.Get(new("outdoorsTileSheet",468));
-        check(crest.Cell(10,1).D<54 && crest.Cell(10,0).A==54,
+        check(crest.Cell(10,1).D<SpriteTile.Rise && crest.Cell(10,0).A==SpriteTile.Rise,
             "a one-row grass lip exposes the first boulder on the right of the 468 crest");
         var tuft=SpriteTile.Get(new("outdoorsTileSheet",447));
         var plain=SpriteTile.Get(new("outdoorsTileSheet",493));

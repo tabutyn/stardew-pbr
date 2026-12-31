@@ -43,7 +43,7 @@ internal sealed class SpriteAssignments
                 throw new InvalidDataException("Expected a registered cliff sprite.");
             if(!Enum.TryParse<TerrainRole>(name,out var role) || !Enum.IsDefined(typeof(TerrainRole),role) ||
                 role.ToString()!=name)throw new InvalidDataException("Expected Ground, Base, Wall or Crest.");
-            roles.Add(key,role);
+            if(SpriteTile.NativeRole(key)!=role)roles.Add(key,role);
         }
         return roles;
     }

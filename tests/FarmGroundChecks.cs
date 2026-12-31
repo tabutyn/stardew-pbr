@@ -156,7 +156,7 @@ internal static class FarmGroundChecks
             return land.Instances.Any(i=>i.Part==expected.Body) && land.Height(k)==z &&
                 planted.Height[k]==z && preview.SurfaceAt(40,y) is { } p && Math.Abs(p.Z-z)<.01f;
         }),"the three planted cliff tiles share their baked relief with game picks and orbit");
-        check(land.Height(62*w+40) is >54 and <=56 && land.Height(71*w+40)<54,
+        check(land.Height(62*w+40)>SpriteTile.Rise && land.Height(62*w+40)<=SpriteTile.Rise+2 && land.Height(71*w+40)<SpriteTile.Rise,
             "the upper lawn bevels to the cut without lifting the stone beneath");
         var flowers=Builder.Make(Design.MapFarmFlowers,16,16,9);
         check(flowers.WorldFaces.Length>120 && new[]{(10,2),(4,8),(13,10)}.All(p=>

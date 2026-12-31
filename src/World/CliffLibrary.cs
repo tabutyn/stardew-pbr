@@ -436,7 +436,7 @@ internal sealed partial class Terrain
             float nominal=1-(Axis+Profile.ToeOffset-y)/Profile.Span;
             float blend=Math.Min(1,Math.Min(y-Lip,Toe-y)/7f);
             float depth=t+Math.Clamp(nominal-t,-.06f,.06f)*blend*(2-blend);
-            float z=Toe-Lip>1.09f*(High-Low) && High>Low && Profile.Art.Foot is 542 or 543
+            float z=Toe-Lip>=High-Low && High>Low && Profile.Art.Foot is 542 or 543
                 ? Low+new RockSection(Lip,Toe,High-Low,Axis+Profile.ToeOffset-(High-Low)*.5f).Height(y)+relief
                 : High-(High-Low)*depth+relief;
             int v=y-Origin;

@@ -10,6 +10,16 @@ if(args is ["--buildings",var target])
 }
 if(args.Length!=1)throw new ArgumentException("Specify the output .bin.gz file.");
 var keys=TerrainCatalog.Registered().Append(TerrainCatalog.FloorGrid).ToArray();
+var sections=new List<IndexedModel>();
+var addresses=new Dictionary<SpriteKey,int>();
+foreach(var (address,cells) in Sections.Bake())
+{
+    var model=TileAuthor.Mesh(cells);
+    int id=sections.FindIndex(m=>m.Vertices.AsSpan().SequenceEqual(model.Vertices) &&
+        m.Indices.AsSpan().SequenceEqual(model.Indices));
+    if(id<0){id=sections.Count;sections.Add(model);}
+    addresses.Add(address,id);
+}
 // Finish the archive in memory so a bad model cannot truncate the last good bake.
 using var stream=new MemoryStream();
 using(var archive=new GZipStream(stream,CompressionLevel.SmallestSize,leaveOpen:true))
@@ -17,10 +27,13 @@ using(var file=new BinaryWriter(archive))
 {
     file.Write(TerrainCatalog.Version);
     file.Write(SpriteTile.Rise);
-    file.Write(keys.Length);
-    foreach(var key in keys)
+    file.Write(keys.Length+sections.Count);
+    foreach(var key in keys)Write(key,new TileAuthor(key).Build());
+    for(int i=0;i<sections.Count;i++)Write(new(Section.Body,i),sections[i]);
+    file.Write(addresses.Count);
+    foreach(var (a,id) in addresses){file.Write(a.Family);file.Write(a.Id);file.Write(id);}
+    void Write(SpriteKey key,IndexedModel model)
     {
-        var model=new TileAuthor(key).Build();
         file.Write(key.Family);
         file.Write(key.Id);
         file.Write(model.Vertices.Length);
@@ -31,7 +44,7 @@ using(var file=new BinaryWriter(archive))
 var data=stream.ToArray();
 data[9]=255; // Normalize gzip's OS field for cross-platform builds.
 File.WriteAllBytes(args[0],data);
-Console.WriteLine($"Baked {keys.Length-1} indexed sprites and one ground stencil grid.");
+Console.WriteLine($"Baked {keys.Length-1} indexed sprites, {sections.Count} shared sections and one ground stencil grid.");
 
 sealed class TileAuthor
 {
@@ -66,6 +79,11 @@ sealed class TileAuthor
             }
             cells[v*16+u]=Front || Kind is ReliefKind.EastHigh or ReliefKind.WestHigh?new(Z(u,v),Z(u+1,v),Z(u+1,v+1),Z(u,v+1)):new(z,z,z,z);
         }
+        return Mesh(cells);
+    }
+
+    internal static IndexedModel Mesh(BankCell[] cells)
+    {
         // Fixed pairs per texel let a stencil select original index ranges
         // even when a single exposed pixel sits inside a flat region.
         var builder=new MeshBuilder();
@@ -77,7 +95,7 @@ sealed class TileAuthor
                 new(x+1,y+1+c.C,c.C),new(x,y+1+c.D,c.D));
         }
         var model=builder.Finish();
-        if(model.Indices.Length!=256*6)throw new InvalidDataException(key.ToString());
+        if(model.Indices.Length!=256*6)throw new InvalidDataException("Expected a complete tile");
         return model;
     }
 
@@ -91,19 +109,23 @@ sealed class TileAuthor
             int frame=Key.Family==CliffSpan.Through?Key.Id:-1;
             return (16-v)*CliffSpan.Pitch/16+ReliefDepth(frame,u,v,Row,Key.Id);
         }
-        if(CliffSpan.Corner(Key) || CliffSpan.End(Key))
+        if(CliffSpan.End(Key))
+        {
+            var original=CliffSpan.EndSource(Key);
+            int frame=original.Family=="outdoorsTileSheet"?original.Id:-1;
+            float edge=Key.Family==CliffSpan.LeftEnd?u:16-u;
+            float z0=CliffSpan.Rise(CliffSpan.Remaining(Key))-v;
+            float sculpt=ReliefDepth(frame,u,v,SpriteTile.Profile(original).Row,original.Id);
+            if(Row==0)sculpt+=Crown(frame,u,v);
+            return Math.Max(0,z0+Math.Min(sculpt,Row==0?v:float.MaxValue))*Rail(edge);
+        }
+        if(CliffSpan.Corner(Key))
         {
             int length=Key.Id/CliffSpan.Stride,row=Key.Id%CliffSpan.Stride;
             if(CliffSpan.Rising(Key))v=16-v;
             float high=CliffSpan.Rise(length);
             float along=row==0 ? high-(Rise-SpriteTile.ProfileHeight(56-v)):
                 Math.Max(0,high-(16*row+v)*CliffSpan.Pitch/16);
-            if(CliffSpan.End(Key))
-            {
-                float edge=Key.Family==CliffSpan.LeftEnd?u:16-u;
-                float face=along+ReliefDepth(-1,u,v,Row,row);
-                return Math.Max(0,face)*Rail(edge);
-            }
             float inset=Key.Family is CliffSpan.West or CliffSpan.UpWest?16-u:u;
             // The turf turns to follow the rock. Its inner port is shared
             // with the straight wall, the outer port with the upper field.
@@ -115,7 +137,7 @@ sealed class TileAuthor
             // sculpted relief as the source inside the fixed infill pitch.
             int frame=Key.Family=="rockInfill"?Key.Id:-1;
             float relief=ReliefDepth(frame,u,v,Row,Key.Id);
-            return (16-v)*Rise/64f+relief;
+            return 16-v+relief;
         }
         // The two outer texels of a grass return are the exposed
         // edge. The rest of these frames is walkable shelf.
@@ -171,7 +193,7 @@ sealed class TileAuthor
         // inside their frame, with zero displacement on all four joins.
         float z=SpriteTile.ProfileHeight(remaining);
         float bevel=ReliefDepth(id,u,v,Row,Key.Id);
-        float rock=Math.Clamp((z+bevel+Crown(id,u,v))*Rise/54f,0,height);
+        float rock=Math.Clamp(z+bevel+Crown(id,u,v),0,height);
         if(id is >=1906 and <=1908 or >=1931 and <=1933 or >=1956 and <=1958)
             return FarmShrine.Surface((id-1906)%25*16+u,(Row-1)*16+v,rock);
         float ReturnFace(int column)
@@ -222,7 +244,7 @@ sealed class TileAuthor
         float start=(lip[u/2]+lip[(u+1)/2])*.5f;
         float strength=Math.Min(1,Math.Min(u,16-u)/3f);
         float top=id==470?Rise*(1-u/64f):Rise;
-        float bottom=id==470?Rise*.75f:SpriteTile.ProfileHeight(40+u*.5f)*Rise/54f;
+        float bottom=id==470?Rise*.75f:SpriteTile.ProfileHeight(40+u*.5f);
         // Do not fold the face to reach a late lip. A projected
         // texel may span at most two units of vertical drop.
         if(id==440)
@@ -261,7 +283,7 @@ sealed class TileAuthor
         return v<=cap?v:cap*(16-v)/(16-cap);
     }
 
-    // The painted middle courses are nearly vertical. A stone can have
+    // The structural plane of each middle course is vertical. A stone can have
     // an underside in plan while its face is still single-valued in the
     // game projection. Moving Y and Z together keeps the stencil exact.
     // Keep all four ports and the two-pixel return clear for joining.

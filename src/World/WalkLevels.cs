@@ -170,42 +170,29 @@ internal static class WalkLevels
                 Visit(j-width);Visit(j+width);
             }
         }
-        var graph=new List<(int To,int Delta)>[count+1];
+        var graph=new FieldConstraints(count+1);
+        var linked=new HashSet<int>();
+        var rejected=new HashSet<int>();
         for(int i=0;i<links.Count;i++)
         {
             var (upper,lower)=links[i];
             int a=regions[upper],b=regions[lower];
-            // A cropped flight can leave a dry path through both levels.
-            // Keep a contradictory model link in the graph so the entire
-            // affected group falls back to the physical column heights.
             if(a<1 || b<1 || a==b && i<firstModel)continue;
-            (graph[b]??=new()).Add((a,rise));
-            (graph[a]??=new()).Add((b,-rise));
+            if(!graph.Link(a,b,rise))rejected.Add(a);
+            linked.Add(a);
+            linked.Add(b);
         }
-        var levels=new Dictionary<int,int>();
-        var visited=new bool[count+1];
-        for(int i=1;i<=count;i++)
+        // A conflicting walking route has no safe inferred datum. Keep
+        // native support for its component, without disturbing others.
+        var levels=Enumerable.Repeat((short)-1,count+1).ToArray();
+        foreach(var group in linked.GroupBy(graph.Find))
         {
-            if(visited[i] || graph[i]==null)continue;
-            var group=new Dictionary<int,int>{{i,0}};
-            bool valid=true;
-            queue.Enqueue(i);
-            while(queue.TryDequeue(out int j))
-            {
-                visited[j]=true;
-                foreach(var (to,delta) in graph[j])
-                {
-                    int z=group[j]+delta;
-                    if(group.TryAdd(to,z))queue.Enqueue(to);
-                    else if(group[to]!=z)valid=false;
-                }
-            }
-            int bottom=group.Values.Min();
-            if(!valid || group.Values.Max()-bottom>240)continue;
-            foreach(var (id,z) in group)levels[id]=z-bottom;
+            int low=group.Min(i=>graph.Rise[i]);
+            if(group.Any(i=>rejected.Contains(i) || graph.Rise[i]-low>240))continue;
+            foreach(int i in group)levels[i]=(short)(graph.Rise[i]-low);
         }
         var result=new short[n];
-        for(int i=0;i<n;i++)result[i]=(short)levels.GetValueOrDefault(regions[i],-1);
+        for(int i=0;i<n;i++)result[i]=regions[i]<0?(short)-1:levels[regions[i]];
         return result;
     }
 }

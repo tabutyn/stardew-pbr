@@ -11,7 +11,7 @@ internal static class RailBluffChecks
             {Reconstruction=Reconstruction.Game,FixedTerraces=true};
         var plain=new RockSection(497,607,60,552);
         var rough=new RockSection(504,599,60,552);
-        check(Enumerable.Range(521,63).All(row=>plain.Height(row)==rough.Height(row)) &&
+        check(Enumerable.Range(523,59).All(row=>plain.Height(row)==rough.Height(row)) &&
             plain.Height(501)!=rough.Height(501) && plain.Height(604)!=rough.Height(604),
             "uneven lip and toe paint cut the shoulders without corrugating the body");
         var build=new WorldBuilder(1){Stage=SurfaceInput.Stone};

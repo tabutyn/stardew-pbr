@@ -67,7 +67,7 @@ internal static class DesertCliffChecks
 
         const int w=592,h=144,left=160;
         var tiles=new TileInfo[w*h/256];
-        Array.Fill(tiles,new(false,DesertNorth:true));
+        for(int i=0;i<tiles.Length;i++)tiles[i]=new(false,Section:Section.Resolve((left+i*16%w)/16,i*16/w,north:true));
         var frame=new Frame(w,h,new byte[w*h*3],new int[w*h],
             new[]{new Sprite(Kind.Ground,0,0,w,h)},Array.Empty<Vector2>(),Tiles:tiles,Area:new(left,0,w,h));
         var scene=new Scene(frame);
@@ -88,7 +88,9 @@ internal static class DesertCliffChecks
             "diagonal rim joins share both shelf levels and never create tile-step walls");
         check(Enumerable.Range(0,w-16).All(x=>
         {
-            int toe=(int)MathF.Floor(DesertCliff.NorthToe(left+x+.5f));
+            // At the mid-height of a vertical face Y is its physical toe.
+            int toe=(int)MathF.Floor(scene.Pick(x,63).Point.Y);
+            if(scene.Pick(x,63).Point.Z>=60)toe=(int)MathF.Floor(scene.Pick(x,80).Point.Y);
             return scene.Blockers[(toe-1)*w+x]>30 || scene.Blockers[toe*w+x]>30;
         }),
             "the restored bends cast continuous terrain shadows");
@@ -111,8 +113,8 @@ internal static class DesertCliffChecks
         const int w=192,h=400,columns=w/16;
         var tiles=new TileInfo[w*h/256];
         for(int i=0;i<tiles.Length;i++)
-            tiles[i]=new(false,DesertNorth:DesertCliff.NorthRim(i%columns,i/columns) ||
-                DesertCliff.WestRim(i%columns,i/columns));
+            tiles[i]=new(false,Section:Section.Resolve(i%columns,i/columns,north:DesertCliff.NorthRim(i%columns,i/columns) ||
+                DesertCliff.WestRim(i%columns,i/columns)));
         var scene=new Scene(new Frame(w,h,new byte[w*h*3],new int[w*h],
             new[]{new Sprite(Kind.Ground,0,0,w,h)},Array.Empty<Vector2>(),Tiles:tiles,Area:new(0,0,w,h)));
         float Z(int x,int y)=>scene.Pick(x,y).Point.Z;
@@ -153,7 +155,7 @@ internal static class DesertCliffChecks
             int col=(x+left)/16,row=(y+top)/16;
             bool wet=col is >=30 and <=34 && row>=57;
             if(wet)owners[y*w+x]=1;
-            tiles[y/16*(w/16)+x/16]=new(wet,DesertSouth:!wet && DesertCliff.SouthRim(col,row));
+            tiles[y/16*(w/16)+x/16]=new(wet,Section:Section.Resolve(col,row,south:!wet && DesertCliff.SouthRim(col,row)));
         }
         var scene=new Scene(new Frame(w,h,new byte[w*h*3],owners,
             new[]{new Sprite(Kind.Ground,0,0,w,h),new Sprite(Kind.Water,0,0,w,h)},
@@ -189,7 +191,7 @@ internal static class DesertCliffChecks
         const int w=224,h=224,left=448,top=480;
         var tiles=new TileInfo[w*h/256];
         for(int i=0;i<tiles.Length;i++)
-            tiles[i]=new(false,DesertMesa:DesertCliff.MesaTile(left/16+i%(w/16),top/16+i/(w/16)));
+            tiles[i]=new(false,Section:Section.Resolve(left/16+i%(w/16),top/16+i/(w/16),mesa:true));
         var scene=new Scene(new Frame(w,h,new byte[w*h*3],new int[w*h],
             new[]{new Sprite(Kind.Ground,0,0,w,h)},Array.Empty<Vector2>(),Tiles:tiles,Area:new(left,top,w,h)));
         float Z(int x,int y)=>scene.Pick(x-left,y-top).Point.Z;
@@ -217,8 +219,8 @@ internal static class DesertCliffChecks
             int x=area.X/16+i%columns,y=area.Y/16+i/columns;
             tiles[i]=new(false,
                 SurfaceZ:DesertCliff.FossilShelf(x,y)?DesertCliff.FossilRise:null,
-                DesertToe:DesertCliff.FossilWall(x,y)?DesertCliff.FossilFoot:0,
-                DesertGrade:DesertCliff.FossilGrade(x,y));
+                Section:Section.Resolve(x,y,toe:DesertCliff.FossilWall(x,y)?DesertCliff.FossilFoot:0,
+                grade:DesertCliff.FossilGrade(x,y)));
         }
         return new(new Frame(w,h,new byte[w*h*3],new int[w*h],
             new[]{new Sprite(Kind.Ground,0,0,w,h)},Array.Empty<Vector2>(),Tiles:tiles,Area:area));

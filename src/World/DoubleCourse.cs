@@ -1,11 +1,12 @@
 namespace StardewPBR;
 
 // A single long wall has one crest and one toe. The four intervening
-// frames contribute one extra rise. Two complete courses, in contrast,
+// frames contribute 64 vertical rows. Two complete courses, in contrast,
 // retain both sets of shoulders and the ledge between them.
 internal static class DoubleCourse
 {
     internal const int Rows=8;
+    internal static int Drop=>SpriteTile.Rise+4*16;
 
     // Keep the atlas ID, including the alternate vine and cracked versions.
     // 489 is also used on a diagonal, but in mid-wall it has straight ports.

@@ -298,7 +298,24 @@ internal sealed partial class Terrain
                 }
             }
         }
-        bool Eligible(int i)=>CoastAt(i%w,i/w)==null && face[i]==0 && elevation[i]==0 && Default(i) && !Wet(i) &&
+        // A local provisional level can depend on a wall beyond this
+        // window. Use the immutable field and its exposed owner instead.
+        bool ShoreFloor(int i)
+        {
+            int x=i%w,y=i/w;
+            if(Landscape==null || SiteOwned(Tile(x,y)))return face[i]==0 && elevation[i]==0;
+            int u=(x+f.Area.X)/16,v=(y+f.Area.Y)/16;
+            var place=Landscape.At(u,v);
+            if(place.Asset is {Barrier:true})
+            {
+                var split=Landscape.Layers(u,v);
+                if(split==null || split.At(((y+f.Area.Y)&15)*16+((x+f.Area.X)&15)).Layer.Tile.Barrier)
+                    return false;
+            }
+            return place.Z==0 && !Landscape.Grade(u,v,out _) && Landscape.Approach(u,v)==null &&
+                Landscape.Surface(u,v)?.Kind!=ReliefKind.Flight;
+        }
+        bool Eligible(int i)=>CoastAt(i%w,i/w)==null && ShoreFloor(i) && Default(i) && !Wet(i) &&
             // The measured bank is the whole slope. The broad fallback
             // kernel can reach through it into the next dry tile.
             !(coast!=null && i+16*w<h*w && CoastAt(i%w,i/w+16)!=null && !Tile(i%w,i/w).Water) &&

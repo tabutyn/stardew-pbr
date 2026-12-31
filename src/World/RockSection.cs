@@ -1,9 +1,7 @@
 namespace StardewPBR;
 
-// A vertical slice in projected map coordinates. Surveyed landings and
-// the course axis place the wall. Pixel ink clips the two shoulders only.
-// Rows and Z share units (screen Y = Y - Z). In the calibrated 30 degree
-// camera a run of .09 per unit drop gives a face about 81 degrees steep.
+// Projected rows and Z share units. One unit down per row holds world
+// Y constant. Any extra length belongs to the two edge bevels.
 internal readonly struct RockSection
 {
     internal readonly float Lip,Toe;
@@ -35,20 +33,12 @@ internal readonly struct RockSection
         Lip=lip;
         Toe=toe;
         rise=Math.Max(0,height);
-        // Allow a little horizontal travel even on a nearly vertical
-        // section. A short stencil has no spare room for either bevel.
-        float spare=toe-lip-1.09f*rise;
-        edgeDrop=spare<=.001f?0:Math.Min(spare*.125f,Math.Min(1,rise*.125f));
-        if(edgeDrop==0)
-        {
-            top=lip;
-            bottom=toe;
-            return;
-        }
-        float half=1.09f*(rise*.5f-edgeDrop);
-        float center=Math.Clamp(axis,lip+half+2*edgeDrop,toe-half-2*edgeDrop);
-        top=center-half;
-        bottom=center+half;
+        float spare=toe-lip-rise;
+        edgeDrop=Math.Clamp(spare*.125f,0,Math.Min(1,rise*.125f));
+        float half=rise*.5f-edgeDrop;
+        float center=spare>0?Math.Clamp(axis,lip+rise*.5f,toe-rise*.5f):(lip+toe)*.5f;
+        top=spare>0?center-half:lip;
+        bottom=spare>0?center+half:toe;
     }
 
     internal static RockSection Between(float lip,float toe,float rise)=>new(lip,toe,rise);
