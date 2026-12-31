@@ -25,6 +25,8 @@ internal readonly record struct Receiver(Vector4 Position,Vector4 Normal,Vector4
 internal readonly record struct Emitter(Vector3 Point,Vector3 Color,float Reach,int Exclude=int.MinValue,int Sign=-1,bool ReplacedLive=false,
     bool NightOnly=false,bool FittedBulb=false)
 {
+    internal MineSource Profile {get;init;}=MineSource.Automatic;
+    internal byte Part {get;init;}=0;
     internal bool Hearth {get;init;}=false;
     internal bool Reaches(View v,Reconstruction scale,int margin=0)
     {
@@ -38,7 +40,7 @@ internal readonly record struct Emitter(Vector3 Point,Vector3 Color,float Reach,
     {
         float z=scene.Terrain?.Support((int)t.X,(int)t.Y+1)??0;
         return new(new(t.X+.5f,t.Y+.5f+z,Lighting.TorchAltitude+z),
-            new Vector3(1,.57f,.24f)*(campfire?Lighting.CampfireGain:1),Lighting.TorchReach,ReplacedLive:true);
+            new Vector3(1,.57f,.24f)*(campfire?Lighting.CampfireGain:1),Lighting.TorchReach,ReplacedLive:true) {Profile=campfire?MineSource.Fire:MineSource.Torch};
     }
     internal static Vector3 Smooth(Vector3 from,Vector3 to,double elapsed)=>
         // Sub-texel draw jitter changes the summation order of sign tiles.

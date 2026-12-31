@@ -169,6 +169,7 @@
     <Compile Include="../src/CaveCourses.cs" />
     <Compile Include="../src/CaveSpriteMesh.cs" />
     <Compile Include="../src/CaveLantern.cs" />
+    <Compile Include="../src/MineEmission.cs" />
     <Compile Include="../src/CaveBoulders.cs" />
     <Compile Include="../src/DungeonSlope.cs" />
     <Compile Include="../src/SewerArt.cs" />

@@ -284,11 +284,39 @@ internal sealed unsafe partial class ShadowDevice
         else lastField.SetTarget(data);
         revision=data.Revision;
     }
+    readonly List<Emitter> mineFixtures=new();
     void Shading(GpuFrame data,Targets targets)
     {
         data.ResolveLights();
         studySource=data.StudyLight?AreaEmitter.Read(data):null;
-        if(studySource==null){ShadeFrame(data,targets);return;}
+        if(studySource==null)
+        {
+            if(!data.Sky.Underground || !data.Settings.On(RenderFeature.SoftShadows) || data.Fixtures.Count==0)
+            {
+                ShadeFrame(data,targets);
+                return;
+            }
+            // Split after live source resolution, before the shared depth,
+            // cascade and receiver passes. Do not change the saved packet.
+            mineFixtures.Clear();
+            mineFixtures.AddRange(data.Fixtures);
+            try
+            {
+                data.Fixtures.Clear();
+                foreach(var lamp in mineFixtures)
+                {
+                    if(lamp.Hearth)data.Fixtures.Add(lamp);
+                    else MineEmission.Expand(lamp,data.Fixtures);
+                }
+                ShadeFrame(data,targets);
+            }
+            finally
+            {
+                data.Fixtures.Clear();
+                data.Fixtures.AddRange(mineFixtures);
+            }
+            return;
+        }
         var lights=data.Fixtures.ToArray();
         var sky=data.Sky;var ambient=data.Ambient;
         try
@@ -308,7 +336,8 @@ internal sealed unsafe partial class ShadowDevice
     void ShadeFrame(GpuFrame data,Targets targets)
     {
         int n=data.CursorLight?data.Settings.Samples:0;
-        for(int i=0;i<n;i++)ring[i]=data.Settings.Point(data.Source,i);
+        for(int i=0;i<n;i++)ring[i]=data.Sky.Underground && n>1
+            ?data.Source+MineEmission.HandPoint(i):data.Settings.Point(data.Source,i);
         int cols=n>1?4:1,rows=(n+cols-1)/cols;
         Unit(0);
         use(depthProgram);
