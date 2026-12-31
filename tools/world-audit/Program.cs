@@ -22,7 +22,7 @@ var maps=new SortedSet<string>(StringComparer.Ordinal);
 foreach(var file in Directory.EnumerateFiles(Path.Combine(root,"Maps"),"*.xnb",SearchOption.AllDirectories))
 {
     if(Path.GetFileNameWithoutExtension(file).Contains('.'))continue;
-    string key=Path.GetRelativePath(root,file)[..^4].Replace('\\','/');
+    string key=Sheet.Key(Path.GetRelativePath(root,file)[..^4]);
     if(Sheet.Inspect(file) is { } sheet)sheets[key]=sheet;
     else if(args.Length==1 || args.Contains(key[5..]))maps.Add(key);
 }
@@ -60,12 +60,13 @@ void Audit(string path,xTile.Map map)
             if(MapTerrain.FirstFrame(draw) is not { } tile || tile.TileIndex<0)continue;
             var atlas=tile.TileSheet;
             int n=tile.TileIndex,cols=atlas.SheetWidth;
-            string family=ShoreCatalog.Family(atlas.ImageSource);
-            if(family=="outdoorsTileSheet" && cols!=25 || family=="outdoorsTileSheet2" && cols!=16)family=atlas.ImageSource;
+            string image=Sheet.Key(atlas.ImageSource);
+            string family=ShoreCatalog.Family(image);
+            if(family=="outdoorsTileSheet" && cols!=25 || family=="outdoorsTileSheet2" && cols!=16)family=image;
             var role=TerrainSprite.Classify(name,family,cols,id,x,y,n);
             if(!ids.ContainsKey(atlas))ids[atlas]=ids.Count;
             int u=n%cols*16,v=n/cols*16;
-            sheets.TryGetValue(atlas.ImageSource,out var art);
+            sheets.TryGetValue(image,out var art);
             uint Pixel(int a,int b)=>BitConverter.ToUInt32(art!.Bytes,4*((v+b)*art.Width+u+a));
             bool hasBack=back!=null && x<back.LayerWidth && y<back.LayerHeight && back.Tiles[x,y]!=null;
             bool stamp=layout!=TerrainLayout.Legacy && TerrainSpriteMap.NeedsInk(id,draw is AnimatedTile,hasBack) ||

@@ -8,6 +8,8 @@ dotnet tools/world-audit/bin/Release/net8.0/WorldAudit.dll "$game/Content" > lay
 dotnet run --project tools/cliff-audit -c Release -p:GamePath="$game" -- "$game/Content" --final
 ```
 
+On macOS, use `"$game/../Resources/Content"` when the assemblies are in `MacOS`. Run the scanner DLL with an x64 .NET runtime when the installed MonoGame assembly targets x64, including on Apple silicon.
+
 Append exact asset names relative to Maps, such as `Railroad Desert Tunnel`, after the Content argument on the second line for a focused run.
 
 ## Reading the results

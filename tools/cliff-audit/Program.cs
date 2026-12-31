@@ -17,7 +17,7 @@ var sheets=new SortedDictionary<string,Sheet>(StringComparer.Ordinal);
 int localized=0;
 foreach(var file in Directory.EnumerateFiles(Path.Combine(root,"Maps"),"*.xnb",SearchOption.AllDirectories))
 {
-    string name=Path.GetRelativePath(root,file)[..^4].Replace('\\','/');
+    string name=Sheet.Key(Path.GetRelativePath(root,file)[..^4]);
     if(Path.GetFileName(name).Contains('.')){ localized++;continue; }
     if(Sheet.Inspect(file) is { } sheet)sheets.Add(name,sheet);
     else maps.Add(name,content.Load<xTile.Map>(name));

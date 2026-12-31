@@ -5,6 +5,9 @@ using Microsoft.Xna.Framework.Content;
 // would require a graphics device. Use the installed MonoGame decompressors.
 sealed record Sheet(int Width, int Height, byte[] Bytes)
 {
+    // xTile can return Windows separators even for asset names inside XNBs.
+    public static string Key(string name)=>name.Replace('\\','/');
+
     public static Sheet Read(string path) => Inspect(path) ??
         throw new InvalidDataException($"Expected a Color texture in {path}");
 

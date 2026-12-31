@@ -38,18 +38,19 @@ static class Replay
                         if(l.Tiles[x,y] is not { } t)continue;
                         var sheet=t.TileSheet;
                         if(!ids.ContainsKey(sheet))ids.Add(sheet,ids.Count);
-                        string family=ShoreCatalog.Family(sheet.ImageSource);
+                        string image=Sheet.Key(sheet.ImageSource);
+                        string family=ShoreCatalog.Family(image);
                         if(family=="outdoorsTileSheet" && sheet.SheetWidth!=25 ||
-                            family=="outdoorsTileSheet2" && sheet.SheetWidth!=16)family=sheet.ImageSource;
+                            family=="outdoorsTileSheet2" && sheet.SheetWidth!=16)family=image;
                         int id=t is AnimatedTile a?a.TileFrames[0].TileIndex:t.TileIndex;
                         if(id<0)continue;
                         var role=TerrainSprite.Classify(name[5..],family,sheet.SheetWidth,l.Id,x,y,id);
                         if(SpriteTile.Get(new(family,id)) is {Barrier:true} barrier)role=barrier.Role;
-                        if(!sheets.TryGetValue(sheet.ImageSource.Replace("/spring_","/"+season+"_"),out var art))
-                            sheets.TryGetValue(sheet.ImageSource,out art);
+                        if(!sheets.TryGetValue(image.Replace("/spring_","/"+season+"_"),out var art))
+                            sheets.TryGetValue(image,out art);
                         int u=id%sheet.SheetWidth*16,v=id/sheet.SheetWidth*16;
                         uint Pixel(int i,int j)=>BitConverter.ToUInt32(art!.Bytes,4*((v+j)*art.Width+u+i));
-                        if(!sheets.TryGetValue(sheet.ImageSource,out var spring))spring=art;
+                        if(!sheets.TryGetValue(image,out var spring))spring=art;
                         uint Profile(int i,int j)=>BitConverter.ToUInt32(spring!.Bytes,4*((v+j)*spring.Width+u+i));
                         b.Add(x,y,new(family,l.Id,id,role),ids[sheet],t is AnimatedTile,
                             art!=null && u+16<=art.Width && v+16<=art.Height?Pixel:null,

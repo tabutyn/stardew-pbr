@@ -16,8 +16,10 @@ internal static class ArchitectureChecks
         check(shared.GetReferencedAssemblies().All(a=>a.Name is not
             ("Stardew Valley" or "StardewModdingAPI" or "MonoGame.Framework" or "xTile" or "Tests")),
             "the shared core has no game or test dependencies");
-        // Architecture rules apply to a source checkout. Packaged test
-        // binaries can run the two assembly checks without source files.
+        using(var catalog=shared.GetManifestResourceStream("StardewPBR.TerrainModels"))
+            check(catalog!=null && catalog.ReadByte()==0x1f && catalog.ReadByte()==0x8b,
+                "the main assembly contains the compressed terrain catalog without a satellite DLL");
+        // Packaged tests can run the assembly checks without a source checkout.
         string root=Source();
         if(!File.Exists(Path.Combine(root,"StardewPBR.csproj")))return;
         string Code(string file)=>Regex.Replace(File.ReadAllText(Path.Combine(root,file+".cs")),@"//[^\r\n]*","");
