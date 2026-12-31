@@ -3,11 +3,11 @@ using System.Text.Json;
 using xTile.Tiles;
 using Microsoft.Xna.Framework.Content;
 using System.IO.Compression;
-internal class Survey {
+internal partial class Survey {
 static SortedDictionary<string,Sheet> sheets=new(StringComparer.OrdinalIgnoreCase);
 static SortedDictionary<string,xTile.Map> maps=new(StringComparer.Ordinal);
 static Dictionary<string,Dictionary<string,int[]>> index=null!;
-static (TerrainLayout layout,TerrainSpriteMap? sprites,TileInfo[]? flags) Landscape(xTile.Map map,string path){
+static (TerrainLayout layout,TerrainSpriteMap? sprites,TileInfo[]? flags) Landscape(xTile.Map map,string path,Preview? preview=null){
     string name=path[5..];
     int width=map.DisplayWidth/64,height=map.DisplayHeight/64;
     var back=map.GetLayer("Back");
@@ -17,7 +17,7 @@ static (TerrainLayout layout,TerrainSpriteMap? sprites,TileInfo[]? flags) Landsc
     bool forest=name=="Forest" && objects!=null && objects.LayerWidth*16==ForestLines.Size &&
         objects.LayerHeight*16==ForestLines.Size && ForestLines.Matches((x,y)=>MapTerrain.Stone(objects.Tiles[x,y]));
     var layout=MapTerrain.LayoutFor(map,name=="Town",forest,outdoor);
-    var source=new TerrainSpriteMap.Builder(width,height,layout);
+    var source=new TerrainSpriteMap.Builder(width,height,layout,preview?.Assignments);
     var ids=new Dictionary<TileSheet,int>();
     foreach(var layer in map.Layers)
     {
@@ -30,17 +30,24 @@ static (TerrainLayout layout,TerrainSpriteMap? sprites,TileInfo[]? flags) Landsc
             if(MapTerrain.FirstFrame(draw) is not { } tile || tile.TileIndex<0)continue;
             var atlas=tile.TileSheet;
             int n=tile.TileIndex,cols=atlas.SheetWidth;
-            string family=ShoreCatalog.Family(atlas.ImageSource);
-            if(family=="outdoorsTileSheet" && cols!=25 || family=="outdoorsTileSheet2" && cols!=16)family=atlas.ImageSource;
+            string image=Sheet.Key(atlas.ImageSource);
+            string family=ShoreCatalog.Family(image);
+            if(family=="outdoorsTileSheet" && cols!=25 || family=="outdoorsTileSheet2" && cols!=16)family=image;
             var role=TerrainSprite.Classify(name,family,cols,id,x,y,n);
             if(!ids.ContainsKey(atlas))ids[atlas]=ids.Count;
             int u=n%cols*16,v=n/cols*16;
-            sheets.TryGetValue(atlas.ImageSource,out var art);
+            sheets.TryGetValue(image,out var reference);
+            var art=preview?.Seasonal(image)??reference;
+            uint Profile(int a,int b)=>BitConverter.ToUInt32(reference!.Bytes,4*((v+b)*reference.Width+u+a));
             uint Pixel(int a,int b)=>BitConverter.ToUInt32(art!.Bytes,4*((v+b)*art.Width+u+a));
-            bool stamp=layout!=TerrainLayout.Legacy && (id=="Back" || draw is not AnimatedTile && TerrainSpriteMap.Foreground(id)) ||
-                role!=TerrainRole.Ground || TidalArt.NeedsInk(name,false,family,n);
+            bool stamp=layout!=TerrainLayout.Legacy && TerrainSpriteMap.NeedsInk(id,draw is AnimatedTile,
+                    back!=null && x<back.LayerWidth && y<back.LayerHeight && back.Tiles[x,y]!=null) ||
+                preview?.Assignments.ContainsKey(new(family,n))==true || role!=TerrainRole.Ground || TidalArt.NeedsInk(name,false,family,n);
+            bool visible=art!=null && u+16<=art.Width && v+16<=art.Height;
+            if(visible && preview!=null)preview.Paint(x,y,Pixel);
             source.Add(x,y,new(family,id,n,role),ids[atlas],draw is AnimatedTile,
-                stamp && art!=null && u+16<=art.Width && v+16<=art.Height?Pixel:null);
+                stamp && visible?Pixel:null,stamp && art!=reference && reference!=null &&
+                u+16<=reference.Width && v+16<=reference.Height?Profile:null);
         }
     }
     var sprites=source.Finish();
@@ -52,7 +59,10 @@ static (TerrainLayout layout,TerrainSpriteMap? sprites,TileInfo[]? flags) Landsc
     string site=name switch {"Island_N"=>"IslandNorth","Island_S"=>"IslandSouth","Island_W"=>"IslandWest",_=>farm?"Farm":name};
     var input=new MapTerrain.Source(map,site,site,path,Water,Clear,farm,name=="Farm_Mining",
         name=="Island_N",name=="Island_S",name=="Island_W",name.StartsWith("Mines/Volcano"));
-    return (layout,sprites,layout==TerrainLayout.Outdoor?MapTerrain.ReadSprites(input,width*16,height*16,0,0,null,out _,name=="Mountain",sprites):null);
+    if(layout!=TerrainLayout.Outdoor && preview==null)return (layout,sprites,null);
+    var flags=MapTerrain.ReadSprites(input,width*16,height*16,0,0,null,out bool fixedTerraces,name=="Mountain",sprites);
+    if(preview!=null)preview.Assemble(sprites,flags,fixedTerraces,forest,name);
+    return (layout,sprites,flags);
 }
 static CaveCourses Caves(string asset,xTile.Map map,bool basalt){
         var stamps=new Dictionary<(string,int),CaveCourses.Stamp>();
@@ -210,7 +220,8 @@ records.Add(new{n,w,h,names,anim,layers,roles,route,reserved,outTiles,surveyed})
 Console.WriteLine($"{n}\t{route}\t{w}x{h}\t{reserved}\t{outTiles.Count}");
 }
 static void Main(string[] args){
-index=JsonSerializer.Deserialize<Dictionary<string,Dictionary<string,int[]>>>(args.Length>1?File.ReadAllText(args[1]):"{}")!;
+bool serve=args.Length>1 && args[1]=="--serve";
+index=JsonSerializer.Deserialize<Dictionary<string,Dictionary<string,int[]>>>(!serve && args.Length>1?File.ReadAllText(args[1]):"{}")!;
 var root=Path.GetFullPath(args[0]);using var content=new ContentManager(new Services(),root);
 foreach(var file in Directory.EnumerateFiles(Path.Combine(root,"Maps"),"*.xnb",SearchOption.AllDirectories)){
 string name=Path.GetRelativePath(root,file)[..^4].Replace('\\','/');
@@ -218,6 +229,7 @@ if(Path.GetFileName(name).Contains('.'))continue;
 if(Sheet.Inspect(file) is {} sheet)sheets.Add(name,sheet);
 else maps.Add(name,content.Load<xTile.Map>(name));
 }
+if(serve){Serve(args.Length>2?int.Parse(args[2]):47831);return;}
 foreach(var pair in maps)Site(pair.Key,pair.Value);
 Console.WriteLine($"Maps: {maps.Count}, frames: {frames.Count}, grids: {meshes.Count}, unknown: {absent.Count}");
 Console.WriteLine(string.Join(",",absent.Take(50)));

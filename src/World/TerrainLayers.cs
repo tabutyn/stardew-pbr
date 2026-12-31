@@ -15,7 +15,7 @@ internal sealed partial class TerrainSpriteMap
         {
             ref readonly var n=ref entries[k-1];
             if(n.Sprite.Layer!="Back" || n.Ink==null)continue;
-            var layer=new SpriteLayer(n.Sprite,SpriteTile.Get(new(n.Sprite.Family,n.Sprite.Id)),n.Ink);
+            var layer=new SpriteLayer(n.Sprite,Asset(n.Sprite),n.Ink);
             return layer.MaterialKind(stair:true)==Kind.Ground?layer:null;
         }
         return null;
@@ -32,7 +32,7 @@ internal sealed partial class TerrainSpriteMap
             if(n.Sprite.Layer=="Back")return null;
             if(result!=null || n.Sprite is not {Layer:"Buildings",Role:TerrainRole.Ground} || n.Animated ||
                 n.Ink==null || !n.Ink.All(c=>c>>24==255))continue;
-            var tile=SpriteTile.Get(new(n.Sprite.Family,n.Sprite.Id));
+            var tile=Asset(n.Sprite);
             if(tile.Kind==ReliefKind.Floor)result=new(n.Sprite,tile,n.Ink,n.Profile);
         }
         return result;
@@ -57,7 +57,7 @@ internal sealed partial class TerrainSpriteMap
             var n=entries[k-1];
             if(n.Sprite==structure)reached=true;
             if(!reached)continue;
-            var tile=SpriteTile.Get(new(n.Sprite.Family,n.Sprite.Id));
+            var tile=Asset(n.Sprite);
             // Back2 shadow paint, decorations, water and placed objects
             // keep their own existing paths. They are not solid terrain.
             if(n.Sprite.Layer!="Back" && (!tile.Barrier || structure==null))continue;

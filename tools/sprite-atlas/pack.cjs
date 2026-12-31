@@ -2,7 +2,8 @@ const fs=require('fs'),zlib=require('zlib'),crypto=require("crypto");
 const base=(process.argv[2]||"native/farm3")+"/", read=s=>JSON.parse(fs.readFileSync(base+s+'.json','utf8'));
 const {records,frames,cols,seasons,meshes,version,absent}=require('./maps/study.json');
 const farm=process.argv[3]?process.argv[3]+'/':base;
-const assets=new Map(fs.existsSync(farm+'sourceAssets.json')?JSON.parse(fs.readFileSync(farm+'sourceAssets.json')).map(o=>[o.id,o]):[]);
+const atlas=fs.existsSync(farm+'atlas/sourceAssets.json')?farm+'atlas/':farm;
+const assets=new Map(fs.existsSync(atlas+'sourceAssets.json')?JSON.parse(fs.readFileSync(atlas+'sourceAssets.json')).map(o=>[o.id,o]):[]);
 let art=[''],shapes=[''],artIndex=new Map,shapeIndex=new Map;
 function put(a,d,s){if(!s)return 0;let hash=crypto.createHash("sha256").update(s).digest("hex");if(!d.has(hash)){d.set(hash,a.length);a.push(s)}return d.get(hash)}
 const ink=a=>put(art,artIndex,a);
@@ -13,18 +14,20 @@ for(let [i,f] of frames.entries())if(f){
 let transparent=art.map(x=>!x||!Buffer.from(x,"base64").some((v,i)=>i%4==3&&v));
 for(let f of frames)if(f)f.empty=transparent[f.t]&&(!f.s||f.s.every(id=>transparent[id]));
 const name=s=>s.replaceAll('\\','/').replace(/^Maps\//i,''), family=s=>name(s).replace(/^(spring|summer|fall|winter)_/i,'').toLowerCase();
-const native=fs.existsSync(base+'scene0.json'),sites=native?read('buildings'):{},actors=[],library=[];
+const native=fs.existsSync(base+'examples.json'),sites=fs.existsSync(base+'buildings.json')?read('buildings'):{},actors=[],library=[];
 for(let i=0;i<7&&fs.existsSync(base+'scene'+i+'.json');i++){
  const dir=i===0&&assets.size?farm:base;
  const s=JSON.parse(fs.readFileSync(dir+'scene'+i+'.json')),m=records.find(r=>r.n==name(s.loc));
  if(!m)throw Error(s.loc);
  m.live=s.season;m.static=[];
- for(let row of s.set){
+ const bodies=new Map(dir!==atlas&&m.n==='Farm'?JSON.parse(fs.readFileSync(atlas+'scene0.json')).set.map(a=>[a.owner,a]):[]);
+ for(let capture of s.set){
+  const row=bodies.get(capture.owner)||capture;
   let {meta:e,source,art,root,proxy}=row;
-  let a={name:e.Design||e.Kind,id:e.Id,x:e.X,y:e.Y,w:e.Width,h:e.Height,asset:e.Asset,kind:e.Kind,role:e.Form,map:m.n,source,root,proxy:source=='Sheet'?proxy:e.Owner,vol:row.volume,shape:shape(row.shape,dir),art:ink(art)};
+  let a={name:e.Design||e.Kind,id:e.Id,x:e.X,y:e.Y,w:e.Width,h:e.Height,asset:e.Asset,kind:e.Kind,role:e.Form,map:m.n,source,root,proxy:source=='Sheet'?proxy:e.Owner,vol:row.volume,shape:shape(row.shape,row===capture?dir:atlas),art:ink(art)};
   if(m.n==='Farm'&&source==='Structure'&&assets.has(row.owner)){
    let obj=assets.get(row.owner);
-   a.whole={key:obj.Key,x:obj.x,y:obj.y,w:obj.w,h:obj.h,tx:obj.TileX,ty:obj.TileY,art:ink(obj.art),parts:obj.Parts,offset:row.offset,visible:obj.visible};
+   a.whole={key:obj.Key,x:obj.x,y:obj.y,w:obj.w,h:obj.h,tx:obj.TileX,ty:obj.TileY,art:ink(obj.art),parts:obj.Parts,offset:row.offset,caster:row.caster&&row.caster!==row.shape?shape(row.caster,atlas):0};
    if(obj.Key.startsWith('log:'))a.name='Log fence #'+obj.Key.split(':')[1];
    if(obj.Key.startsWith('plant:'))a.name=({'0,0':'Oak','3,0':'Maple','10,0':'Pine','6,0':'Tall tree','16,0':'Broad tree','13,0':'Large bush','13,3':'Small bush'})[obj.Key.split(':')[2]]||'Tree';
   }

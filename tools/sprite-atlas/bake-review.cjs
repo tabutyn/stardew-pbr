@@ -40,4 +40,3 @@ for(let [l,a] of m.layers.entries()){
 console.log({rise,count,farm:struct.size,missing,models: Object.keys(models).length,wall:!!models['outdoorsTileSheet#492']})
 assert.equal(missing.size,0)
 fs.writeFileSync('terrain-shapes.txt',JSON.stringify(models))
-

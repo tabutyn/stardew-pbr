@@ -61,6 +61,21 @@ dialog{border:1px solid #d8e3dc;padding:24px;width:510px;max-width:90vw;color:va
 @media(max-height:755px){header{height:49px}#aside>section{padding:9px 12px}#aside #context{width:min(100%,33vh)}.top{min-height:41px;padding:7px 10px}#aside .tileTitle{padding:10px 14px}}
 @media(max-height:800px){#aside .tileTitle{padding:9px 12px}#aside .stack.preview{padding:9px 12px;gap:7px}#aside #context{width:min(100%,31vh)}#aside #model{height:clamp(156px,26vh,204px)}#aside .wirepanel.enlarged #model{height:100%}#aside .wirehead{margin-bottom:6px}#aside .wirefoot{font-size:11px}}
 .partTags{display:flex;gap:4px;flex-wrap:wrap;margin-top:8px}.partTags button{display:inline-flex;align-items:center;gap:5px;font-size:11px;padding:3px 6px}.partTags i{width:9px;height:9px;border-radius:3px;box-shadow:inset 0 0 0 1px #0002}.partTags b{font-weight:600;font-variant-numeric:tabular-nums}#wholeLink{white-space:nowrap}#joinMesh[aria-pressed=true]{color:white;background:#205f4f}#cut{max-height:220px;object-fit:contain}#aside .wirefoot{gap:5px}#aside .wirefoot #metrics{flex:1}
+#orbit{position:absolute;inset:0;width:100%;height:100%;touch-action:none;cursor:grab;image-rendering:pixelated}
+#orbit:active{cursor:grabbing}
+#orbit[aria-busy=true]{cursor:progress}
+#orbitMode,#rebuild,#exportEdits{display:grid;place-items:center}
+#zoom svg,.tileTitle svg{width:17px;height:17px;display:block}
+#rebuild[aria-busy=true] svg{animation:spin 1.1s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+#rebuild.failed,.tileTitle .failed{color:#b92536}
+.tileTitle h2:has(#assignment){display:flex;align-items:center;gap:5px;white-space:nowrap}.tileTitle #assignment{width:5.05em;font-size:19px;font-weight:600;background:transparent;border:0;border-bottom:1px dotted currentColor;border-radius:0;padding:0 2px}
+.tileTitle #assignment.changed{color:#157054;background:#daf6ec}
+.tileTitle #undoBody{margin-left:auto;padding:7px}
+#variants{display:grid;grid-template-columns:repeat(auto-fill,minmax(40px,1fr));gap:5px;padding:8px 14px 12px}
+#variants button{padding:3px;display:grid;place-items:center}
+#variants canvas{image-rendering:pixelated;width:32px;height:32px}
+#variants button:focus-visible{outline:2px solid #176552}
 </style></head>
 <body>
 <div id="loading"><h1>Sprite Atlas</h1><p id="status">Opening the local map and mesh library…</p></div>

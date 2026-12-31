@@ -53,6 +53,15 @@ internal sealed partial class TerrainSpriteMap
     readonly Node[] entries;
 
     internal readonly TerrainLayout Layout;
+    // An assignment replaces the structural asset only. Keep the source
+    // identity, ink, cover and layer order intact, including seasonal skins.
+    readonly IReadOnlyDictionary<SpriteKey,SpriteTile>? assignments;
+    static SpriteTile Resolve(TerrainSprite s,IReadOnlyDictionary<SpriteKey,SpriteTile>? choices)
+    {
+        var key=new SpriteKey(s.Family,s.Id);
+        return choices!=null && choices.TryGetValue(key,out var tile)?tile:SpriteTile.Get(key);
+    }
+    internal SpriteTile Asset(TerrainSprite s)=>Resolve(s,assignments);
     readonly Lazy<SpriteLandscape>? assembly;
     internal SpriteLandscape? Landscape=>assembly?.Value;
     internal bool UsesAssets=>assembly!=null;
@@ -84,8 +93,10 @@ internal sealed partial class TerrainSpriteMap
             yield return (i%Width,i/Width,entries[k-1].Sprite);
     }
 
-    TerrainSpriteMap(int width,int height,int[] heads,Node[] entries,TerrainLayout layout)
+    TerrainSpriteMap(int width,int height,int[] heads,Node[] entries,TerrainLayout layout,
+        IReadOnlyDictionary<SpriteKey,SpriteTile>? assignments)
     {
+        this.assignments=assignments;
         Width=width;Height=height;
         this.heads=heads;
         this.entries=entries;
@@ -106,8 +117,11 @@ internal sealed partial class TerrainSpriteMap
         internal Builder(int width,int height,bool assemble=false,bool forest=false)
             :this(width,height,!assemble?TerrainLayout.Legacy:forest?TerrainLayout.Forest:TerrainLayout.Town) {}
 
-        internal Builder(int width,int height,TerrainLayout layout)
+        readonly Dictionary<SpriteKey,SpriteTile>? assignments;
+        internal Builder(int width,int height,TerrainLayout layout,
+            IReadOnlyDictionary<SpriteKey,SpriteTile>? assignments=null)
         {
+            if(assignments?.Count>0)this.assignments=new(assignments);
             this.width=width;this.height=height;this.layout=layout;
             heads=new int[checked(width*height)];
         }
@@ -116,8 +130,12 @@ internal sealed partial class TerrainSpriteMap
             Func<int,int,uint>? sample=null,Func<int,int,uint>? profile=null)
         {
             if((uint)x>=width || (uint)y>=height || sprite.Id<0)return;
-            if(layout!=TerrainLayout.Legacy && SpriteTile.Get(new(sprite.Family,sprite.Id)) is {Barrier:true} tile)
-                sprite=sprite with {Role=tile.Role};
+            if(layout!=TerrainLayout.Legacy)
+            {
+                var tile=Resolve(sprite,assignments);
+                if(tile.Barrier || assignments?.ContainsKey(new(sprite.Family,sprite.Id))==true)
+                    sprite=sprite with {Role=tile.Role};
+            }
             uint[]? pixels=null;
             if(sample!=null && !frames.TryGetValue((sheet,sprite.Id),out pixels))
             {
@@ -138,7 +156,7 @@ internal sealed partial class TerrainSpriteMap
             heads[index]=entries.Count;
         }
 
-        internal TerrainSpriteMap Finish()=>new(width,height,(int[])heads.Clone(),entries.ToArray(),layout);
+        internal TerrainSpriteMap Finish()=>new(width,height,(int[])heads.Clone(),entries.ToArray(),layout,assignments);
     }
 
     int Head(int x,int y)=>(uint)x<Width && (uint)y<Height?heads[y*Width+x]:0;

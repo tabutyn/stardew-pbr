@@ -31,8 +31,11 @@ function prep(M){
  M.N=M.w*M.h;M.r=M.roles.map(bytes);M.parts=new Map(M.outTiles.map(a=>[a[1]*M.N+a[0],a]));M.anims=new Map(M.anim.map(([l,p,...fs])=>[l*M.N+p,fs]));
  M.all=M.names.map((v,l)=>l);M.background=M.all.filter(l=>/^Back\d*$/.test(M.names[l]));M.visible=M.all.filter(l=>/^(Back|Front|AlwaysFront|Buildings)/.test(M.names[l]));
 }
+/*ORBIT*/
 function role(k,M=m){
  let l=Math.floor(k/M.N);let r=M.r[l][k%M.N],f=tile(k,M);
+ const assigned=orbit.role(f,M,l);
+ if(assigned!=null)return assigned;
  if(f.kind==='Flight'||f.r==='Stairs')return 4;
  if(f.kind==='WestHigh'||f.kind==='EastHigh')return 7;
  if(r)return r;
@@ -204,8 +207,12 @@ function list(){
  fitImg(b.firstChild,(tab===1&&sourceFrame(e.g.a))||artFor(e));b.onclick=()=>chooseEntry(e,true);box.appendChild(b)
  }}
 $('items').onscroll=list;
+function structural(k,M=m){
+ const l=Math.floor(k/M.N),f=tile(k,M),r=f?orbit.role(f,M,l):null;
+ return r==null?M.r[l][k%M.N]:r===1||r===2||r===3||r===7
+}
 function overlaps(k,M=m){
- let p=k%M.N;return M.all.filter(l=>M.r[l][p]).map(l=>l*M.N+p)
+ let p=k%M.N;return M.all.filter(l=>structural(l*M.N+p,M)).map(l=>l*M.N+p)
 }
 function changed(k,M=m){let a=M.parts.get(k);return !!(a?.[2]&&a[3]&&a[2]!==a[3])}
 function audit(e){
@@ -213,7 +220,7 @@ function audit(e){
  if(tab||!e?.sites||!['Stacked cliff layers','Different cliff IDs','No cliff placement','Placed heights differ'].includes(f))return;
  return e.sites.filter(k=>{
  if(f==='Placed heights differ')return changed(k);
- if(!m.r[Math.floor(k/m.N)][k%m.N])return false;
+ if(!structural(k))return false;
  let group=overlaps(k);if(f==='No cliff placement')return !group.some(t=>m.parts.has(t));if(f==='Stacked cliff layers')return group.length>1;
  return new Set(group.map(x=>tile(x).a+'#'+tile(x).i)).size>1
  })
@@ -267,6 +274,7 @@ function updateItems(){
  $('query').value='';filtered()
 }
 function resetMap(keep=false){
+ orbit.reset(keep);
  edit=null;drag=null;sel=null;currentMesh=null;loadNo++;$('editBar').hidden=true;
  $('hud').textContent='';m=byName.get($('map').value);prep(m);
  $('layerControls').hidden=!!tab;$('query').hidden=!tab;
@@ -308,7 +316,7 @@ function select(e,go){
  if(e&&go&&tab!==2)centerOn(e,Math.max(mview.z,tab?1.65:numeric?2.75:1.8));else draw();
  if(!e){if(!tab){$('aside').innerHTML='';return}$('aside').innerHTML='<section><h2>No records here</h2><p class="sub">Try a different layer, source or map.'+(tab===2?' Live captures are available on '+maps.filter(m=>m.live).map(m=>esc(m.n)).join(', ')+'.':'')+'</p></section>';return}
  reveal();$('aside').scrollTop=0;
- if(tab===0)inspect();if(tab===1)groupInfo();if(tab===2)actorInfo()
+ if(tab===0){inspect();orbit.selected(go)}if(tab===1)groupInfo();if(tab===2)actorInfo()
 }
 function pick(k){
  let e=items.find(t=>t.sites?.includes(k));if(!e)return;
@@ -320,7 +328,7 @@ function jump(M,k){
  if(m!==M||!keys(k%M.N,M,layer).includes(k)){
  $('map').value=M.n;if(layer!=='composite')layer=layerValue(k,M);resetMap()
  }
- pick(k);centerOn(sel,Math.max(mview.z,numeric?2.6:1.7))
+ pick(k);centerOn(sel,Math.max(mview.z,numeric?2.6:1.7));orbit.center()
 }
 $('map').onchange=()=>{if(!tab&&layer!=='composite'){let next=byName.get($('map').value);let target=layer==='back'?-1:next.names.indexOf(m.names[+layer]);layer=target<0?'back':String(target)}resetMap()};$('layer').onchange=()=>{layer=$('layer').value;resetMap(true)};
 $('season').onchange=()=>{let old=sel?.k;$('season').dataset.last=$('season').value;resetMap(true);if(!tab&&old!=null)pick(old)};
@@ -426,7 +434,7 @@ function groupInfo(){
  let layerTags=layers.map((l,i)=>'<button data-paint="'+i+'"><i style="background:'+(layerColor[l]||'#91dcef')+'"></i>'+esc(l)+' <b>'+f.parts.filter(t=>t.Layer===l).length+'</b></button>').join('');
  $('aside').innerHTML=heading(sel.t,objectTitle,native?'<small>'+esc(m.live)+' · '+f.w+' × '+f.h+' px</small>':'<small>'+pts.size+(a?' visible tiles · ':' tiles · ')+b[0]+', '+b[1]+'</small>')+
  section(native?'Object artwork':g.src==='Snapshot'?'Visible pixels':'Group artwork',(native?'<div class="artflip"><button id="sourceBtn" class="on">Complete</button><button id="visibleBtn">Visible</button>'+(layers.length?'<button id="partBtn">Layers</button>':'')+'</div>':'')+'<canvas id="cut" width="640" height="360" class="checker" style="width:100%;border-radius:7px"></canvas><small id="artdesc" style="margin-top:6px">'+esc(desc)+'</small>'+(layers.length?'<div class="partTags">'+layerTags+'</div>':''))+
- (a?.shape?'<section id="wirepanel" class="wirepanel"><div class="row wirehead"><span class="eyebrow grow">3D wireframe</span>'+(neighbors.length?'<button id="joinMesh" aria-pressed="false">Show joins</button>':'')+'<button id="expandMesh">Expand</button></div><div id="meshbox"><canvas id="model" tabindex="0" aria-label="Rotatable mesh" title="Drag to rotate · Scroll to zoom · Double click to reset"></canvas></div><div class="row spread wirefoot"><span id="metrics"></span><button id="obj" class="mini">Save OBJ ↓</button></div></section>':'')+
+ (a?.shape?'<section id="wirepanel" class="wirepanel"><div class="row wirehead"><span class="eyebrow grow">3D wireframe</span>'+(f?.caster?'<button id="casterMesh">Shadow mesh</button>':'')+(neighbors.length?'<button id="joinMesh" aria-pressed="false">Show joins</button>':'')+'<button id="expandMesh">Expand</button></div><div id="meshbox"><canvas id="model" tabindex="0" aria-label="Rotatable mesh" title="Drag to rotate · Scroll to zoom · Double click to reset"></canvas></div><div class="row spread wirefoot"><span id="metrics"></span><button id="obj" class="mini">Save OBJ ↓</button></div></section>':'')+
  (native&&!layers.length?section('Game placement','<small>'+esc(a.asset||f.key)+'<br>Building tile '+f.tx+', '+f.ty+'</small>'):
  section((native?'Layer members':a?'Overlapping tiles':'Group members')+' · '+g.keys.length,'<div class="layers" id="members"></div>'+(!native?'<div class="row" style="margin-top:8px"><button id="amend">Edit tile group</button></div>':'')));
  fitImg($('hero'),artFor(sel));fitImg($('cut'),artFor(sel));
@@ -453,6 +461,10 @@ function groupInfo(){
  if(a?.shape){
   btn('obj',saveObj);loadShape(a);
   btn('expandMesh',()=>{let big=$('wirepanel').classList.toggle('enlarged');$('expandMesh').textContent=big?'Close':'Expand';renderModel()});
+  if(f?.caster)btn('casterMesh',()=>{
+   let el=$('casterMesh'),caster=el.textContent==='Shadow mesh';
+   el.textContent=caster?'Full mesh':'Shadow mesh';loadNo++;loadShape(caster?{...a,shape:f.caster}:a)
+  });
   if(neighbors.length)btn('joinMesh',()=>{
    let on=$('joinMesh').getAttribute('aria-pressed')!=='true';
    $('joinMesh').setAttribute('aria-pressed',String(on));$('joinMesh').textContent=on?'One post':'Show joins';
@@ -494,7 +506,7 @@ async function loadShape(a,neighbors=[]){
 const tileModels=new Map();
 function showTerrain(f,M,k){
  const pane=$('wirepanel');
- let key=f.f+'#'+f.i;
+ let key=orbit.body(f,M,k)??(f.f+'#'+f.i);
  let owner=M.groups.find(g=>g.a?.whole&&g.keys.includes(k));
  // The dry surface is shared. Never use a floor for unrelated scenery or missing rock.
  if(!TILE_MODELS[key])key=role(k,M)===0&&f.kind==='Floor'&&!f.empty?'plane':'';
@@ -617,10 +629,11 @@ btn('saveGroup',()=>{
 choose('map',maps.map(x=>x.n),'Farm');
 function resize(){S.width=graphics.width=Math.max(1,S.clientWidth);S.height=graphics.height=Math.max(1,S.clientHeight);clamp();draw();list();if(tab!==2)renderModel()}
 S.width=graphics.width=S.clientWidth;S.height=graphics.height=S.clientHeight;resetMap();$('loading').hidden=true;
-new ResizeObserver(resize).observe($('stage'));window.addEventListener('resize',()=>{if(tab!==2)renderModel()});if(['#house','#tree','#fence'].includes(location.hash)){
- let target=m.groups.find(g=>g.a?.whole&&(location.hash==='#house'?g.label==='Cottage':location.hash==='#tree'?g.cat==='Vegetation'&&g.keys.length>10&&g.a.whole.parts.some(p=>p.Layer==='Front')&&g.a.whole.parts.some(p=>p.Layer==='Buildings'):g.cat==='Fences'&&g.a.whole.tx===7&&g.a.whole.ty===62));
+new ResizeObserver(resize).observe($('stage'));window.addEventListener('resize',()=>{if(tab!==2)renderModel()});
+const deepLink=location.hash||((location.protocol==='file:'&&m.groups.some(g=>g.a?.whole))?'#house':'');
+if(['#house','#tree','#fence'].includes(deepLink)){
+ let target=m.groups.find(g=>g.a?.whole&&(deepLink==='#house'?g.label==='Cottage':deepLink==='#tree'?g.cat==='Vegetation'&&g.keys.length>10&&g.a.whole.parts.some(p=>p.Layer==='Front')&&g.a.whole.parts.some(p=>p.Layer==='Buildings'):g.cat==='Fences'&&g.a.whole.tx===7&&g.a.whole.ty===62));
  if(target)openObject(m,target)
-}
+}else if(location.hash!=='#terrain')orbit.ready();
 window.atlasReady=true;
 })().catch(e=>{$('status').textContent='Could not open the index. '+e.message;console.error(e);throw e});
-
