@@ -20220,5 +20220,48 @@
     "Resolution": "Joined the west shelf to the full painted cliff and removed detached slopes. The marked return matches throughout four seasonal final-surface scans.",
     "ResolutionCommit": "ed886bfed3302d4d04b911cf548cbdf39102b765",
     "ResolvedUtc": "2026-12-31T01:35:28Z"
+  },
+  {
+    "Id": "243c9a257c8a42148d5af458e690e826",
+    "Save": "394507221",
+    "Map": "Railroad",
+    "X": 233.0692,
+    "Y": 588.1904,
+    "Z": 6.4745502,
+    "Text": "cliff is really messed up",
+    "Evidence": {
+      "Camera": "Orbit",
+      "Channel": "RGB",
+      "Build": "4b44de8201e75aac2d7a1b9ce777a5b640a7a204",
+      "Surface": {
+        "Id": "sprite:Ground:Plane:1120x992",
+        "Kind": "Ground",
+        "Form": "Plane",
+        "Owner": 1,
+        "X": 0,
+        "Y": 0,
+        "Width": 1120,
+        "Height": 992
+      },
+      "Positional": false,
+      "Yaw": 75.52002,
+      "Elevation": 15,
+      "Zoom": 3.5644372
+    },
+    "Screenshot": {
+      "File": "world-note-images/243c9a257c8a42148d5af458e690e826.png",
+      "Width": 481,
+      "Height": 271,
+      "X": 220,
+      "Y": 176
+    },
+    "ModelId": "cliff:outdoorsTileSheet:518",
+    "ModelName": "Rock face · 518",
+    "ModelRevision": "4e093160dab6",
+    "UpdatedUtc": "2026-12-31T01:13:50.1726798Z",
+    "Resolved": true,
+    "Resolution": "Replaced the rolled top and bottom west of the station stairs with a straight rock face and short shoulders. Checked the marked orbit angle on the full map and a second crop.",
+    "ResolutionCommit": "968350a7de796a530016971e0748aeb6ae4be145",
+    "ResolvedUtc": "2026-12-31T01:52:12.078481Z"
   }
 ]
