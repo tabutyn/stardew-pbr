@@ -5,12 +5,14 @@ namespace StardewPBR;
 // bed and the upper Buildings layer remain separate surfaces.
 internal sealed partial class TrackBeds
 {
-    internal const byte Shelter=16;
+    internal const byte Track=1,Shelter=2;
     internal const int Stages=4;
     internal const int Shelf=WalkLevels.Rise;
     internal const string East="shelfEast",West="shelfWest";
     readonly Dictionary<(int X,int Y),SpriteKey> returns=new();
 
+    internal static bool Profile(SpriteKey key)=>key.Family is East or West;
+    internal IEnumerable<KeyValuePair<(int X,int Y),SpriteKey>> Returns=>returns;
     internal SpriteKey? Return(int x,int y)=>returns.TryGetValue((x,y),out var key)?key:null;
 
     internal static TrackBeds Read(TerrainSpriteMap map)
@@ -71,10 +73,19 @@ internal sealed partial class Terrain
         for(int j=0;j<tiles.Length;j++)
         {
             var t=tiles[j];
-            if(t.RailBluffBand is not (RailBasin.Track or TrackBeds.Shelter))continue;
+            if(t.TrackSupport is not (TrackBeds.Track or TrackBeds.Shelter))continue;
             int left=j%columns*16,top=j/columns*16;
             int tx=(left+frame.Area.X)/16,ty=(top+frame.Area.Y)/16;
-            bool bed=t.RailBluffBand==RailBasin.Track;
+            bool bed=t.TrackSupport==TrackBeds.Track;
+            if(Instanced(left,top) && Landscape?.At(tx,ty).Asset is {Barrier:true})
+            {
+                if(bed)
+                {
+                    var bedAsset=map!.AssetFor(new("outdoorsTileSheet",map.Tile(tx,ty,"Back")));
+                    Instances.Add(new(bedAsset,bedAsset.Body,new(left,top,0)));
+                }
+                continue;
+            }
             var cover=map?.Tracks.Return(tx,ty);
             var roof=cover.HasValue?SpriteTile.Get(cover.Value):null;
             if(!bed && roof==null)continue;
@@ -103,20 +114,23 @@ internal sealed partial class Terrain
         if(frame.TerrainSprites?.Tracks is not {Runs.Count:>0} tracks)return;
         for(int j=0;j<tiles.Length;j++)
         {
-            if(tiles[j].RailBluffBand!=RailBasin.Track)continue;
+            if(tiles[j].TrackSupport!=TrackBeds.Track)continue;
             int left=j%columns*16,top=j/columns*16;
             if(tracks.Return((left+frame.Area.X)/16,(top+frame.Area.Y)/16)==null)continue;
             // A crop can start inside the tunnel. Sample the indexed roof
             // leading into it, including the portion north of the crop.
             int tx=(left+frame.Area.X)/16;
-            for(int row=top-TrackBeds.Shelf;row<top+16;row++)
+            bool connected=Landscape?.At(tx,(top+frame.Area.Y)/16).Asset is {Barrier:true};
+            int rise=connected?(int)MathF.Ceiling(CliffSpan.Rise(CliffSpan.Max)):TrackBeds.Shelf;
+            for(int row=top-rise;row<top+16;row++)
             {
                 int globalY=frame.Area.Y+row;
                 if(globalY<0 || tracks.Return(tx,globalY/16) is not { } key)continue;
                 var asset=SpriteTile.Get(key);
                 for(int x=Math.Max(first,left);x<Math.Min(end,left+16);x++)
                 {
-                    var cell=asset.Cell(x-left,globalY%16);
+                    var cell=connected && Landscape!.Spans(tx,globalY/16)
+                        ?Landscape.Socket(tx*16+x-left,globalY):asset.Cell(x-left,globalY%16);
                     float north=row+cell.Top,south=row+1+cell.Bottom;
                     int y=(int)MathF.Ceiling(north-.5f);
                     if((uint)(y-top)>=16 || y>=h || y+.5f>=south)continue;

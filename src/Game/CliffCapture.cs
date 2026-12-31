@@ -180,8 +180,6 @@ internal sealed partial class Capture
                 profiles.BusStopNorthInk=north.Ink;
             }
         }
-        if(tileData.Any(t=>t.RailBluffBand is not (0 or RailBasin.Track or TrackBeds.Shelter)))
-            ReadRailroadCliffArt(location.Map,Sheet);
         var forest=ReadSewerCliff(layer,front,location.Map.GetLayer("Back"),Sheet);
         var forestWalls=forest?.GetLayer("Buildings");
         var forestFront=forest?.GetLayer("Front");
@@ -543,7 +541,6 @@ internal sealed partial class Capture
     }
 
     readonly List<(int X,int Y,CliffDraw Draw)> sewerApronPaint=new();
-    readonly List<(int X,int Y,CliffDraw Draw)> railroadCliffPaint=new();
 
     void ReadSewerApronArt(xTile.Layers.Layer? back,xTile.Layers.Layer walls,xTile.Layers.Layer? front,
         int dx,int dy,Func<xTile.Tiles.TileSheet,Atlas> read)
@@ -557,24 +554,6 @@ internal sealed partial class Capture
                     layer.Tiles[x-dx,y-dy] is xTile.Tiles.StaticTile tile &&
                     MapCliffDraw("Forest-SewerClean",layer.Id,x,y,tile,read) is { } draw)
                     sewerApronPaint.Add((x*16-SewerCliff.ApronInkLeft,y*16-SewerCliff.ApronInkTop,draw));
-        }
-    }
-
-    void ReadRailroadCliffArt(xTile.Map map,Func<xTile.Tiles.TileSheet,Atlas> read)
-    {
-        // The vertical interval must include the whole native course,
-        // even when the camera only sees a few rows of its stone face.
-        int first=Math.Max(0,(region.X-1)/16),last=(region.X+w+1)/16;
-        foreach(string name in new[]{"Back","Buildings","Front","AlwaysFront"})
-        {
-            if(map.GetLayer(name) is not { } layer)continue;
-            for(int y=0;y<layer.LayerHeight;y++)
-            for(int x=first;x<=Math.Min(last,layer.LayerWidth-1);x++)
-            {
-                if(layer.Tiles[x,y] is xTile.Tiles.StaticTile tile &&
-                    MapCliffDraw("Railroad",name,x,y,tile,read) is { } draw)
-                    railroadCliffPaint.Add((x*16-region.X+1,y*16,draw));
-            }
         }
     }
 
@@ -624,10 +603,6 @@ internal sealed partial class Capture
         FitMountainTrailCliffArt();
         FitNativeCliffArt();
         FitSewerCliffArt();
-        // The neighbor columns keep the filtered crest and normal
-        // continuous as the Railroad viewport moves sideways.
-        if(railroadCliffPaint.Count!=0)
-            profiles.RailroadCliffs=FitCliffInk(railroadCliffPaint,w+3,railroadCliffPaint.Max(p=>p.Y)+16);
         profiles.SewerApron=FitCliffInk(sewerApronPaint,SewerCliff.ApronInkRight-SewerCliff.ApronInkLeft,
             SewerCliff.ApronInkBottom-SewerCliff.ApronInkTop);
         if(flowerCove is { } cove)

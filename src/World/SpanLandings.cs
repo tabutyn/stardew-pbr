@@ -1,0 +1,189 @@
+namespace StardewPBR;
+using static Terrain;
+
+internal sealed partial class SpriteLandscape
+{
+    // Hard constraints live at shared *vertices* of the painted contact.
+    // Soil can grade into the stone. Neither the tile footprint nor any
+    // camera window is allowed to choose a new height for a rock vertex.
+    void GradeSpanLandings(TerrainSpriteMap map)
+    {
+        if(spans.Count==0 && map.Tracks.Runs.Count==0)return;
+        var ports=new Dictionary<(int X,int Y),float>();
+        var soil=new HashSet<int>();
+        bool Dry(int x,int y)=>(uint)x<Width && (uint)y<Height &&
+            At(x,y).Asset==null && Surface(x,y)?.Kind!=ReliefKind.Flight &&
+            !map.Tracks.Contains(x,y) && map.Tracks.Return(x,y)==null &&
+            !stairReturns.ContainsKey(y*Width+x);
+
+        foreach(int i in spans.OrderBy(i=>i))
+        {
+            int x=i%Width,y=i/Width;
+            var placement=grid[i];var tile=placement.Asset!;
+            if(y>0 && !spans.Contains(i-Width) && (tile.Front ||
+                CliffSpan.Corner(tile.Key) && tile.Key.Id%CliffSpan.Stride==0))
+            {
+                // A preceding column may finish directly on top of a new
+                // course. Propagate the common datum through whole pieces
+                // while their horizontal ports are level and compatible.
+                float target=placement.Mount+tile.Top;
+                if(Enumerable.Range(0,16).All(u=>tile.Cell(u,0).A==tile.Top && tile.Cell(u,0).B==tile.Top))
+                for(int j=i-Width;j>=0 && !spans.Contains(j) && grid[j].Asset is {Front:true} a;j-=Width)
+                {
+                    if(!Enumerable.Range(0,16).All(u=>a.Cell(u,15).D==a.Bottom && a.Cell(u,15).C==a.Bottom))break;
+                    float delta=target-a.Bottom-grid[j].Mount;
+                    if(MathF.Abs(delta)<.001f)break;
+                    grid[j]=grid[j] with {Infill=grid[j].Infill+delta};
+                    target=grid[j].Mount+a.Top;
+                    if(a.Row==0 || a.Cell(0,0).A!=a.Top || a.Cell(15,0).B!=a.Top)break;
+                }
+            }
+            foreach(int sign in new[]{-1,1})
+            {
+                if(!Dry(x,y+sign))continue;
+                int row=(y+(sign>0?1:0))*16;
+                for(int u=0;u<=16;u++)
+                {
+                    var c=tile.Cell(Math.Min(u,15),sign>0?15:0);
+                    ports[(x*16+u,row)]=placement.Mount+(sign>0?u==16?c.C:c.D:u==16?c.B:c.A);
+                }
+                soil.Add(i+sign*Width);
+            }
+            if(CliffSpan.Rising(tile.Key))
+            {
+                int dir=tile.Key.Family==CliffSpan.UpWest?1:-1;
+                if(Dry(x+dir,y))
+                {
+                    for(int v=0;v<=16;v++)
+                    {
+                        var c=tile.Cell(dir>0?15:0,Math.Min(15,v));
+                        ports[((dir>0?x+1:x)*16,y*16+v)]=placement.Mount+
+                            (dir>0?v==16?c.C:c.B:v==16?c.D:c.A);
+                    }
+                    soil.Add(i+dir);
+                }
+            }
+            if(!CliffSpan.End(tile.Key))continue;
+            int dx=tile.Key.Family==CliffSpan.LeftEnd?-1:1;
+            if(!Dry(x+dx,y))continue;
+            for(int v=0;v<=16;v++)ports[((dx<0?x:x+1)*16,y*16+v)]=placement.Mount;
+            soil.Add(i+dx);
+        }
+        // A rail bed is constrained even where an earlier floor solve
+        // graded over it. Anchor both banks and keep any roof separate.
+        foreach(var track in map.Tracks.Runs)
+        for(int x=track.Left;x<track.End;x++)
+        for(int row=0;row<2;row++)
+        {
+            int y=track.Row+row,i=y*Width+x;
+            if(grid[i].Asset==null)
+            {
+                grid[i]=default;
+                grades.Remove(i);approaches.Remove(i);shelfFill.Remove(i);
+            }
+            int step=row==0?-1:1;
+            if(!Dry(x,y+step))continue;
+            for(int u=0;u<=16;u++)ports[(x*16+u,(y+row)*16)]=0;
+            int adjacent=i+step*Width;
+            if(grid[adjacent].Z!=0 || approaches.ContainsKey(adjacent) || grades.ContainsKey(adjacent) ||
+                shelfFill.Contains(adjacent))soil.Add(adjacent);
+        }
+        if(soil.Count==0)return;
+
+        // Extend into adjacent dry ground, with a fixed outer boundary.
+        // Share one correction at each node even across a material change.
+        int[] around={-1,1,-Width,Width};
+        var region=new HashSet<int>(soil);
+        for(int depth=0;depth<4;depth++)
+        {
+            var next=new HashSet<int>();
+            foreach(int i in soil)
+            foreach(int step in around)
+            {
+                int j=i+step;
+                if(j<0 || j>=grid.Length || Math.Abs(i%Width-j%Width)>1 ||
+                    !Dry(j%Width,j/Width) || !region.Add(j))continue;
+                next.Add(j);
+            }
+            soil=next;
+        }
+        // Existing slopes outside the adjustable soil have authored edges
+        // too. Copy their exact vertices, including fractional approaches.
+        foreach(int i in region.OrderBy(i=>i))
+        foreach(int step in around)
+        {
+            int j=i+step;
+            if(j<0 || j>=grid.Length || region.Contains(j) || Math.Abs(i%Width-j%Width)>1)continue;
+            int x=j%Width,y=j/Width;
+            bool track=map.Tracks.Contains(x,y);
+            if(!track && !Dry(x,y))continue;
+            for(int k=0;k<=16;k++)
+            {
+                int u=step==1?0:step==-1?16:k,v=step==Width?0:step==-Width?16:k;
+                var c=Socket(x*16+Math.Min(u,15),y*16+Math.Min(v,15));
+                ports.TryAdd((x*16+u,y*16+v),track?0:v==16?u==16?c.C:c.D:u==16?c.B:c.A);
+            }
+        }
+        var nodes=new Dictionary<(int X,int Y),float>();
+        var fixedNodes=new HashSet<(int,int)>();
+        foreach(int i in region.OrderBy(i=>i))
+        for(int v=0;v<=1;v++)
+        for(int u=0;u<=1;u++)
+        {
+            int x=i%Width+u,y=i/Width+v;
+            if(nodes.ContainsKey((x,y)))continue;
+            int px=x*16,py=y*16;
+            var c=Socket(px-u,py-v);
+            float z=v==0?u==0?c.A:c.B:u==0?c.D:c.C;
+            if(ports.TryGetValue((px,py),out float bound))
+            {
+                nodes[(x,y)]=bound;
+                fixedNodes.Add((x,y));
+                continue;
+            }
+            for(int dy=-1;dy<=0;dy++)
+            for(int dx=-1;dx<=0;dx++)
+            {
+                int tx=x+dx,ty=y+dy;
+                if((uint)tx>=Width || (uint)ty>=Height || region.Contains(ty*Width+tx))continue;
+                fixedNodes.Add((x,y));
+                if(map.Tracks.Contains(tx,ty))z=0;
+            }
+            nodes[(x,y)]=z;
+        }
+        var free=nodes.Keys.Where(p=>!fixedNodes.Contains(p)).ToArray();
+        for(int pass=0;pass<16;pass++)
+        foreach(var (x,y) in free)
+        {
+            float a=nodes[(x,y)];
+            nodes[(x,y)]=(nodes.GetValueOrDefault((x-1,y),a)+nodes.GetValueOrDefault((x+1,y),a)+
+                nodes.GetValueOrDefault((x,y-1),a)+nodes.GetValueOrDefault((x,y+1),a))*.25f;
+        }
+        foreach(int i in region)
+        {
+            int x=i%Width,y=i/Width;
+            float a=nodes[(x,y)],b=nodes[(x+1,y)],c=nodes[(x+1,y+1)],d=nodes[(x,y+1)];
+            // Extend non-linear border profiles through the tile instead
+            // of taking the entire change in its last texel.
+            var heights=new float[17*17];
+            float Edge(int u,int v,float linear)=>ports.GetValueOrDefault((x*16+u,y*16+v),linear);
+            for(int v=0;v<=16;v++)
+            for(int u=0;u<=16;u++)
+            {
+                float north=(a*(16-u)+b*u)/16,south=(d*(16-u)+c*u)/16;
+                float west=(a*(16-v)+d*v)/16,east=(b*(16-v)+c*v)/16;
+                float z=(Edge(u,0,north)*(16-v)+Edge(u,16,south)*v+
+                    (Edge(0,v,west)-west)*(16-u)+(Edge(16,v,east)-east)*u)/16;
+                heights[17*v+u]=z;
+            }
+            float HeightAt(int u,int v)=>heights[17*v+u];
+            var cells=new BankCell[256];
+            for(int v=0;v<16;v++)
+            for(int u=0;u<16;u++)
+                cells[v*16+u]=new(HeightAt(u,v),HeightAt(u+1,v),HeightAt(u+1,v+1),HeightAt(u,v+1));
+            approaches[i]=cells;
+            grades.Remove(i);
+            shelfFill.Remove(i);
+        }
+    }
+}

@@ -263,6 +263,12 @@ internal sealed partial class SpriteLandscape
                 Region(s.X,s.End)!=central && ShoreFit.OpenBed("outdoorsTileSheet",25,
                     map.Tile(s.X,s.End,"Back"),map.Wall(s.X,s.End)>=0));
         var datums=SolveLevels(areas,edges,seaBelowField);
+        // A connected open track is an absolute support, even when a long
+        // chain of descending courses would place the lowest field elsewhere.
+        foreach(var run in map.Tracks.Runs)
+        for(int x=run.Left;x<run.End;x++)
+        for(int y=run.Row;y<run.Row+2;y++)
+            if(Region(x,y) is int track && track>=0)datums[track]=0;
         int Level(int r)=>r<0?0:datums[r];
         for(int i=0;i<n;i++)
             if(region[i]>=0)grid[i]=new(null,Level(region[i]));
@@ -409,6 +415,7 @@ internal sealed partial class SpriteLandscape
             approaches.Remove(i);
             owners[i]=source;
         }
+        ConnectSpans(map,owners);
         AssembleLayers(map,owners);
         // Measure after layer selection so the inventory sees the exposed pieces.
         conflicts=MeasureContacts(map,owners);

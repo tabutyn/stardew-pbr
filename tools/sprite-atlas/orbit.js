@@ -17,6 +17,7 @@ const orbit=await (async()=>{
  }
  function redraw(rebuildWorld){
    if(tab!==0||!m)return;
+   m.placementBuild=null;m.published=null;
    const k=sel?.k;
    updateItems();makeMap();if(k!=null)pick(k);
    if(rebuildWorld||pose)open(true)
@@ -56,6 +57,27 @@ const orbit=await (async()=>{
    b.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="'+path+'"/></svg>';
    return b
  }
+ const receipt=document.createElement('output');
+ receipt.id='placement';receipt.hidden=true;
+ $('zoom').before(receipt);
+ function showPlacement(){
+   receipt.hidden=true;
+   if(!pose||!sel||tab||canvas.hidden||m.placementBuild!==canvas.dataset.build)return;
+   const s=m.published?.get(sel.k),f=F[sel.f];
+   if(!s&&!['Wall','Base','Crest','Side'].includes(f.r))return;
+   const label='#'+f.i+' · '+layerName(lname(sel.k));
+   if(s?.panels){
+     const drop=Number((s.top-s.bottom).toFixed(2));
+     const model=s.family===f.f?'#'+s.body:s.family+' '+s.body;
+     receipt.textContent=label+'  →  '+model+' · '+s.panels+' cells · '+drop+' px drop';
+     receipt.title='Published '+s.kind+' · centerline Z '+s.top+' → '+s.bottom;
+   }else{
+     const winner=keys(sel.p,m,'composite').map(k=>m.published?.get(k)).find(r=>r?.panels);
+     receipt.textContent=label+' · '+(s?.exclusion??(winner?'Covered by '+layerName(winner.layer)+' #'+winner.source:'No published rock'));
+     receipt.title='No indexed rock from this layer at this position';
+   }
+   receipt.hidden=false
+ }
  const canvas=canv(1);canvas.id='orbit';canvas.hidden=true;
  $('zoom').before(canvas);
  const modeButton=icon('orbitMode','Orbit (Z)','M12 2 3 7v10l9 5 9-5V7L12 2Zm0 20V12L3 7m9 5 9-5',toggle);
@@ -65,12 +87,13 @@ const orbit=await (async()=>{
  window.addEventListener('focus',()=>loadAssignments());
  let pose=null,dragging=null,busy=false,pending=false,force=false,revision=0,highRes;
  function reset(keep){
+   receipt.hidden=true;
    if((tab!==0 || !keep)&&pose)close();
    else if(pose)queueMicrotask(()=>request());
    modeButton.hidden=rebuild.hidden=!!tab;
  }
  function close(){
-   revision++;pose=null;dragging=null;pending=force=false;canvas.hidden=true;
+   revision++;pose=null;dragging=null;pending=force=false;canvas.hidden=true;receipt.hidden=true;
    modeButton.classList.remove('on');$('hud').hidden=false;
    clearTimeout(highRes);rebuild.removeAttribute('aria-busy');
    if(m&&!tab&&terrainMap.isConnected)draw()
@@ -123,17 +146,17 @@ const orbit=await (async()=>{
  async function syncPlacements(map,build){
    if(map.placementBuild===build||map.route==='Mine')return;
    const baseline=map.originalParts??=map.parts;
-   if(!changes.size)map.parts=baseline;
-   else{
-     const sites=await (await post('/placements',Number(build))).json();
-     if(!sites||map!==m||force)return;
-     map.parts=new Map;
-     for(const {p,layer} of sites){
-       const l=map.names.indexOf(layer),k=l*map.N+p;
-       map.parts.set(k,baseline.get(k)??[p,l,0,0])
-     }
+   const sites=await (await post('/placements',Number(build))).json();
+   if(!sites||map!==m||force)return;
+   map.parts=new Map;
+   map.published=new Map;
+   for(const site of sites){
+     const {p,layer,panels}=site,l=map.names.indexOf(layer),k=l*map.N+p;
+     map.published.set(k,site);
+     if(panels)map.parts.set(k,baseline.get(k)??[p,l,0,0])
    }
    map.placementBuild=build;
+   if(map===m&&!tab&&rows[hidx]?.M===m)hit(hidx);
    if(map===m&&!tab&&$('filter').value==='No cliff placement')filtered(false)
  }
  // Only one frame in flight. Coalesce mouse motion but never skip a
@@ -146,7 +169,7 @@ const orbit=await (async()=>{
      const scale=Math.min(1,(view.moving?560:1400)/Math.max(S.width,S.height));
      const width=Math.max(1,Math.round(S.width*scale)),height=Math.max(1,Math.round(S.height*scale));
      const [tileX,tileY]=sel?pos(sel.k):[];
-     const req={tileX,tileY,map:m.n,season,width,height,x:view.x,y:view.y,z:view.z,
+     const req={tileX,tileY,layer:sel?lname(sel.k):null,map:m.n,season,width,height,x:view.x,y:view.y,z:view.z,
        yaw:view.yaw,pitch:view.pitch,zoom:view.zoom*scale,anchorX:view.ax*scale,anchorY:view.ay*scale,
        plain:view.plain,changes:Object.fromEntries(changes),rebuild:force};
      if(force||canvas.hidden){rebuild.setAttribute('aria-busy','true');canvas.setAttribute('aria-busy','true')}
@@ -162,6 +185,7 @@ const orbit=await (async()=>{
        canvas.dataset.build=r.headers.get('X-Build');
        canvas.hidden=false;rebuild.classList.remove('failed');
        await syncPlacements(map,canvas.dataset.build);
+       showPlacement();
      }catch(error){
        if(view===pose){console.error(error);rebuild.classList.add('failed');close()}
      }
@@ -232,6 +256,7 @@ const orbit=await (async()=>{
  // Keep the painted frame fixed. Show exact candidate frames for the
  // selected role instead of guessing which wall, toe or corner to use.
  function selected(go){
+   showPlacement();
    if(go)center();
    else if(pose)queueMicrotask(()=>{if(pose&&!busy)request()});
    const f=F[sel.f],source=key(f);

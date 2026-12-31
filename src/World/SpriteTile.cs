@@ -49,6 +49,13 @@ internal sealed partial class SpriteTile
     internal static (ReliefKind Kind,int Row) Profile(SpriteKey key)
     {
         int id=key.Id;
+        if(CliffSpan.End(key))
+        {
+            int row=key.Id%CliffSpan.Stride;
+            return (ReliefKind.Face,row==0?0:row==key.Id/CliffSpan.Stride-1?3:2);
+        }
+        if(CliffSpan.Middle(key))return (ReliefKind.Face,2);
+        if(CliffSpan.Corner(key))return (key.Family is CliffSpan.West or CliffSpan.UpWest?ReliefKind.WestHigh:ReliefKind.EastHigh,0);
         if(key.Family==TrackBeds.East)return (ReliefKind.EastHigh,0);
         if(key.Family==TrackBeds.West)return (ReliefKind.WestHigh,0);
         if(DoubleCourse.Variant(key))return (ReliefKind.Face,1);

@@ -66,6 +66,20 @@ internal sealed partial class TerrainSpriteMap
     }
 }
 
+// The unseen sides sample the same seasonal 492/517 pair in the atlas
+// and in play. The authored camera still samples the original front art.
+internal static class RockSurface
+{
+    internal static uint[] Atlas(Func<int,int,uint> pixel)
+    {
+        var ink=new uint[16*32];
+        for(int y=0;y<32;y++)
+        for(int x=0;x<16;x++)
+            ink[y*16+x]=pixel(17*16+x,19*16+y) | 0xff000000u;
+        return ink;
+    }
+}
+
 // Source colour and fine relief always come from the same frame. A missing
 // texture is different from a transparent pixel in a captured texture.
 internal readonly record struct SpriteLayer(TerrainSprite Source,SpriteTile Tile,uint[]? Ink,uint[]? Profile=null)
@@ -175,8 +189,24 @@ internal sealed partial class SpriteLandscape
             var stack=map.TerrainStack(x,y,structures[i]).ToArray();
             // The stamp supplies the paint. Its structural role selects
             // the same baked body for full and alpha-stencilled placements.
-            if(DoubleCourse.Variant(placement.Asset.Key))stack[0]=stack[0] with {Tile=placement.Asset};
+            if(DoubleCourse.Variant(placement.Asset.Key) || CliffSpan.Variant(placement.Asset.Key) ||
+                TrackBeds.Profile(placement.Asset.Key))stack[0]=stack[0] with {Tile=placement.Asset};
             sources[i]=stack[0];
+            // Paint behind a structural corner can show through the
+            // rim. A second cliff stamp in the same course is not a
+            // second foot. Retain its paint on the connected body.
+            if(CliffSpan.Corner(placement.Asset.Key) || TrackBeds.Profile(placement.Asset.Key))
+            {
+                if(stack.Length>1 && stack[0].Ink is { } ink && ink.Any(c=>c>>24<128))
+                {
+                    var paint=(uint[])ink.Clone();
+                    for(int p=0;p<256;p++)
+                    for(int j=1;j<stack.Length && paint[p]>>24<128;j++)
+                        paint[p]=stack[j].Color(p);
+                    sources[i]=stack[0] with {Ink=paint};
+                }
+                continue;
+            }
             bool rim=stairReturns.TryGetValue(i,out int flightIndex);
             if(!rim && (stack.Length<2 || (stack[0].Profile??stack[0].Ink) is not { } mask || mask.All(c=>c>>24>=128)))continue;
 

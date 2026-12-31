@@ -14,6 +14,20 @@ static class InstanceAudit
         var ends=new Dictionary<Edge,Sample>();
         var starts=new Dictionary<Edge,Sample>();
         int parts=0,count=0;
+        int expected=0,drawn=0;
+        var reasons=new Dictionary<string,int>();
+        foreach(var p in terrain.PublishedRocks())
+        {
+            expected++;
+            if(p.Draw!=null){drawn++;continue;}
+            var why=p.Exclusion??"unexplained";
+            reasons[why]=reasons.GetValueOrDefault(why)+1;
+            if(p.Exclusion==null)
+                Console.Error.WriteLine($"{path} missing {p.X},{p.Y} {p.Layer.Source.Layer} #{p.Layer.Source.Id} {terrain.ContributorAt(p.Y*16*width+p.X*16)}");
+        }
+        if(contacts && expected>0)Console.Error.WriteLine($"{path} structural {drawn}/{expected} "+
+            string.Join(", ",reasons.Select(r=>$"{r.Key}={r.Value}")));
+        if(reasons.ContainsKey("unexplained"))throw new InvalidDataException("Unexplained missing structural mesh");
         foreach(var instance in terrain.Instances)
         {
             var (asset,part,offset)=instance;
@@ -23,11 +37,20 @@ static class InstanceAudit
             string name=$"{left/16},{top/16} {instance.Source?.Source.Layer} {asset.Key.Family}#{asset.Key.Id}";
             // A tunnel roof spans several stamps. Validate the exact piece
             // selected by the whole native run, including the side and stage.
-            if(instance.Source is { } layer
-                ? layer.Source.Id!=asset.Key.Id || layer.Source.Family!=asset.Key.Family &&
-                    DoubleCourse.Infill(new(layer.Source.Family,layer.Source.Id))!=asset.Key
-                : map.Tracks.Return(left/16,top/16)!=asset.Key)
-                throw new InvalidDataException($"Rock has no matching native source at {name}");
+            bool valid;
+            if(instance.Source is { } layer)
+            {
+                var key=map.Asset(layer.Source).Key;
+                valid=key==asset.Key || DoubleCourse.Infill(key)==asset.Key ||
+                    map.Tracks.Return(left/16,top/16)==asset.Key ||
+                    CliffSpan.ThroughKey(key)==asset.Key ||
+                    (CliffSpan.Corner(asset.Key) || CliffSpan.End(asset.Key)) &&
+                    map.Landscape?.Spans(left/16,top/16)==true &&
+                    map.Landscape.At(left/16,top/16).Asset==asset &&
+                    map.Landscape.Source(left/16,top/16)?.Source==layer.Source;
+            }
+            else valid=map.Tracks.Return(left/16,top/16)==asset.Key;
+            if(!valid)throw new InvalidDataException($"Rock has no matching native source at {name}");
             var model=part.Model;
             if(model.Vertices!=asset.Model.Vertices || model.Indices.Length!=part.Panels.Length*6 ||
                 !float.IsFinite(offset.Z) || left!=offset.X || top!=offset.Y-offset.Z)
@@ -45,7 +68,7 @@ static class InstanceAudit
                 int x=left+u,y=top+v;
                 float a=panel.A.Z+offset.Z,b=panel.B.Z+offset.Z,c=panel.C.Z+offset.Z,d=panel.D.Z+offset.Z;
                 if(Math.Abs(terrain.Height(y*width+x)-(a+c)*.5f)>.001f)
-                    throw new InvalidDataException($"Published height differs from {name} at {x},{y}");
+                    throw new InvalidDataException($"Published height differs from {name} at {x},{y}, got {terrain.Height(y*width+x)} from {terrain.ContributorAt(y*width+x)} expected {(a+c)*.5f}");
                 if(!contacts)continue;
                 if(u==0)starts.Add(new(x,y,false),new(name,a,d));
                 if(u==15)ends.Add(new(x+1,y,false),new(name,b,c));

@@ -205,13 +205,13 @@ nom=FromCells(baseStone.Cell);variant=stone.Shape+" "+stone.Course;
 }
 if(src is {} body && cell.Asset is {Barrier:true} tile){
 int l=names.IndexOf(body.Source.Layer);
-if(l>=0 && frames[layers[l][p]] is {} f && f.i==tile.Key.Id && f.f==tile.Key.Family){
+if(l>=0 && frames[layers[l][p]] is {} f && f.i==body.Source.Id && f.f==body.Source.Family){
 active=l;offset=cell.Mount;
 var cover=built!.BorderCover(p,body.Source);
 if((cover.North|cover.East|cover.South|cover.West)!=0)mask=new int[]{cover.North,cover.East,cover.South,cover.West};
-variant=special?"Site":area!.Layers(x,y)!=null?"Layers":!tile.Front?"Side":"Face";
+variant=area!.Layers(x,y)!=null?"Layers":!tile.Front?"Side":"Face";
 if(variant is "Face" or "Return" or "Side"){
-nom=FromCells(tile.Cell);fit=FromCells(cell.Cell);
+nom=FromCells(SpriteTile.Get(new(f.f,f.i)).Cell);fit=FromCells(cell.Cell);
 }
 }
 }
@@ -235,7 +235,7 @@ foreach(var pair in maps)Site(pair.Key,pair.Value);
 Console.WriteLine($"Maps: {maps.Count}, frames: {frames.Count}, grids: {meshes.Count}, unknown: {absent.Count}");
 Console.WriteLine(string.Join(",",absent.Take(50)));
 using var fileOut=File.Create("study.json");
-JsonSerializer.Serialize(fileOut,new {records,frames,cols,seasons,meshes,assets=maps.Count,absent,version="a7787e1",rise=SpriteTile.Rise});
+JsonSerializer.Serialize(fileOut,new {records,frames,cols,seasons,meshes,assets=maps.Count,absent,version="connected-rocks",rise=SpriteTile.Rise});
 }
 sealed class Services:IServiceProvider{public object? GetService(Type t)=>null;}
 }

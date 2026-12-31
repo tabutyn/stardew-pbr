@@ -506,7 +506,8 @@ async function loadShape(a,neighbors=[]){
 const tileModels=new Map();
 function showTerrain(f,M,k){
  const pane=$('wirepanel');
- let key=orbit.body(f,M,k)??(f.f+'#'+f.i);
+ const placed=M.published?.get(k);
+ let key=placed?.panels?placed.family+'#'+placed.body:orbit.body(f,M,k)??(f.f+'#'+f.i);
  let owner=M.groups.find(g=>g.a?.whole&&g.keys.includes(k));
  // The dry surface is shared. Never use a floor for unrelated scenery or missing rock.
  if(!TILE_MODELS[key])key=role(k,M)===0&&f.kind==='Floor'&&!f.empty?'plane':'';

@@ -62,6 +62,7 @@ dialog{border:1px solid #d8e3dc;padding:24px;width:510px;max-width:90vw;color:va
 @media(max-height:800px){#aside .tileTitle{padding:9px 12px}#aside .stack.preview{padding:9px 12px;gap:7px}#aside #context{width:min(100%,31vh)}#aside #model{height:clamp(156px,26vh,204px)}#aside .wirepanel.enlarged #model{height:100%}#aside .wirehead{margin-bottom:6px}#aside .wirefoot{font-size:11px}}
 .partTags{display:flex;gap:4px;flex-wrap:wrap;margin-top:8px}.partTags button{display:inline-flex;align-items:center;gap:5px;font-size:11px;padding:3px 6px}.partTags i{width:9px;height:9px;border-radius:3px;box-shadow:inset 0 0 0 1px #0002}.partTags b{font-weight:600;font-variant-numeric:tabular-nums}#wholeLink{white-space:nowrap}#joinMesh[aria-pressed=true]{color:white;background:#205f4f}#cut{max-height:220px;object-fit:contain}#aside .wirefoot{gap:5px}#aside .wirefoot #metrics{flex:1}
 #orbit{position:absolute;inset:0;width:100%;height:100%;touch-action:none;cursor:grab;image-rendering:pixelated}
+#placement{position:absolute;top:12px;left:12px;z-index:2;pointer-events:none;background:#102e28e8;color:white;font:600 12px/1.5 system-ui;padding:6px 10px;border-radius:6px;box-shadow:0 1px 5px #0002}
 #orbit:active{cursor:grabbing}
 #orbit[aria-busy=true]{cursor:progress}
 #orbitMode,#rebuild{display:grid;place-items:center}

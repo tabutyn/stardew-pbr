@@ -148,7 +148,7 @@ internal sealed class SpriteProfiles
     internal readonly List<CliffMouth> CliffMouths=new();
     internal readonly List<SewerGrate> SewerGrates=new();
     internal SewerCliff? SewerCliff;
-    internal SpriteProfiles? RailroadCliffs,CaveEntryInk,CalderaCrownInk;
+    internal SpriteProfiles? CaveEntryInk,CalderaCrownInk;
     internal SpriteProfiles? SewerApron;
     internal SpriteProfiles? TownRiverInk;
     // Compatibility for detached frames made before the map snapshot.

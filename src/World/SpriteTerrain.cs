@@ -17,7 +17,7 @@ internal sealed partial class Terrain
         t.QuarryLanding || t.WestGorgeLanding || t.QuarryShoulder || t.GorgeSpur || t.QuarryEastSide ||
         t.NativeGrade!=null || t.NativeWalk!=null || t.BusStopBluff || t.BeachPier || t.TunnelSide!=0 ||
         t.MeadowCliff || t.MeadowCreek || t.BeachEastReturn || t.WildernessRim || t.RiverlandRim!=0 ||
-        t.RailBluffBand!=0 || t.WildernessPerimeter || t.HilltopCreek || t.HilltopShoulder ||
+        t.TrackSupport!=0 || t.WildernessPerimeter || t.HilltopCreek || t.HilltopShoulder ||
         t.GroveTerrace || t.GroveEastShelf || t.GroveSand || t.MeadowBridge || t.MeadowBridgeLanding ||
         t.FourCornersPond || t.FourCornersWest || t.FourCornersCenter ||
         t.IslandOutlet || t.IslandOutletShell || t.IslandShore || t.IslandTrailReturn || t.IslandSandCrossing ||
@@ -84,10 +84,13 @@ internal sealed partial class Terrain
         for(int i=0;i<tiles.Length;i++)
         {
             var tile=tiles[i];
-            // A reviewed rock takes priority over inferred site relief.
-            // Retain independent water, deck, opening and explicit map layers.
-            if(!tile.Water && !tile.Deck && !tile.CliffOpening && !tile.MineCeiling && !tile.SurfaceZ.HasValue &&
-                frame.TerrainSprites?.HasAssignment(frame.Area.X/16+i%columns,frame.Area.Y/16+i/columns)==true)continue;
+            // Track beds have their own lower support. Explicit surfaces,
+            // doors and water still keep their layer. An inferred site height
+            // cannot displace a structural sprite, reviewed or otherwise.
+            int tx=frame.Area.X/16+i%columns,ty=frame.Area.Y/16+i/columns;
+            if(!tile.Water && !tile.Deck && !tile.CliffOpening &&
+                !tile.MineCeiling && !tile.SurfaceZ.HasValue && frame.TerrainSprites is { } map &&
+                (map.HasAssignment(tx,ty) || Landscape?.At(tx,ty).Asset is {Barrier:true}))continue;
             if((composite && SiteOwned(tile)) || (tile.SiteSurface && tile.SurfaceZ.HasValue && !tile.Water && !tile.Deck))
                 (reserved??=new bool[tiles.Length])[i]=true;
         }
@@ -138,7 +141,7 @@ internal sealed partial class Terrain
         if(Reserved(x,y))
         {
             var tile=Tile(x,y);
-            return IsFace(y*w+x) || tile.Cliff!=null || tile.RailBluffBand is RailBasin.Rim or TrackBeds.Shelter;
+            return IsFace(y*w+x) || tile.Cliff!=null || tile.TrackSupport ==TrackBeds.Shelter;
         }
         return Landscape.At((x+layerX)/16,(y+layerY)/16).Asset?.Barrier==true;
     }
