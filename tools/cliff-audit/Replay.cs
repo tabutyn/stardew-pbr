@@ -6,7 +6,7 @@ using xTile.Tiles;
 static class Replay
 {
     internal static IEnumerable<object> Check(SortedDictionary<string,xTile.Map> maps,
-        SortedDictionary<string,Sheet> sheets,IEnumerable<string> selected,bool final=false)
+        SortedDictionary<string,Sheet> sheets,IEnumerable<string> selected,bool final=false,bool returns=false)
     {
         var sites=selected.GroupBy(s=>final?s:s.Split(' ')[0]);
         foreach(var group in sites)
@@ -62,7 +62,7 @@ static class Replay
                 var built=b.Finish();
                 if(final)
                 {
-                    yield return FinalSurface.Measure(name,season,map,built,sheets);
+                    yield return FinalSurface.Measure(name,season,map,built,sheets,returns);
                     continue;
                 }
                 var g=built.Landscape??throw new InvalidDataException(name+" missing landscape");

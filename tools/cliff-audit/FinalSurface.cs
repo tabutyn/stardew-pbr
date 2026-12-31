@@ -9,7 +9,7 @@ internal static class FinalSurface
     internal static int Failures {get; private set;}
 
     internal static object Measure(string name,string season,xTile.Map map,TerrainSpriteMap built,
-        SortedDictionary<string,Sheet> sheets)
+        SortedDictionary<string,Sheet> sheets,bool returns=false)
     {
         var landscape=built.Landscape;
         int w=built.Width,h=built.Height,width=w*16,height=h*16;
@@ -94,6 +94,12 @@ internal static class FinalSurface
             FixedTerraces=fixedLevels,NativeFarmCourses=asset=="Farm",Reconstruction=Reconstruction.Game};
         frame.World.ForestBluffs=built.Layout==TerrainLayout.Forest;
         var terrain=new Terrain(frame,tiles);
+        if(returns)
+        {
+            var report=ReturnJoins.Measure(name,season,built,terrain,out bool passed);
+            if(!passed)Failures++;
+            return report;
+        }
         var bare=frame.TurfHeights==null?terrain:new Terrain(frame with {TurfHeights=null},tiles);
         bool bus=name=="Maps/BusStop";
         float Height(int x,int y)=>terrain.GroundEdge(y*width+x,x,y,-.5f).Top.Z;

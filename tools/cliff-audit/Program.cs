@@ -3,7 +3,8 @@ using Microsoft.Xna.Framework.Content;
 using StardewPBR;
 using xTile.Tiles;
 
-bool final=args.Length>=2 && args[1]=="--final";
+bool returns=args.Length>=2 && args[1]=="--returns";
+bool final=returns || args.Length>=2 && args[1]=="--final";
 bool survey=args.Length>=3 && args[1]=="--pins";
 if((!survey && !final && args.Length is (<1 or >2)) || !Directory.Exists(Path.Combine(args[0],"Maps")))
 {
@@ -28,7 +29,7 @@ if(final)
 {
     var names=maps.Keys.Where(k=>args.Length==2 || args.Skip(2).Contains(k)).ToArray();
     int count=0;
-    foreach(var surface in Replay.Check(maps,sheets,names,true))
+    foreach(var surface in Replay.Check(maps,sheets,names,true,returns))
     {
         Console.WriteLine(JsonSerializer.Serialize(surface));
         count++;
