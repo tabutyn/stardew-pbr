@@ -369,7 +369,7 @@ internal sealed class OrbitLight
             Add(Emitter.Fire(scene,t,scene.Frame.World.Campfires.Contains(t)));
         }
         foreach(var point in scene.Frame.World.FlamePositions(scene.Terrain))
-            Add(new(point,new(1,.57f,.24f),Lighting.TorchReach));
+            Add(new(point,new(1,.57f,.24f),Lighting.TorchReach) {Profile=MineSource.Torch});
         void Add(Emitter source)
         {
             int reach=Lighting.TorchReach;

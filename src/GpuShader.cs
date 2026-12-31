@@ -15,23 +15,12 @@ float fixtureEnergy(float fall,float d2) {
     if(underground!=0)return .53*fall*sqrt(fall)/(1.+d2/6650.);
     return 1.45*fall*fall/(1.+d2/2050.);
 }
-// A single point behind a metal retaining ring projects a black hoop.
-// Integrate the visible fraction of the luminous glass over the actual
-// shade and ring cross section. All other occluders use triangle depth.
-// Direction is source to receiver in stored (unscaled) mesh units.
-float aperture(vec3 d,float kind) {
-    if(kind<1.5)return 1.;
-    float slope=d.z/max(length(d.xy),.001);
-    float clearTop=smoothstep(-2.,2.,2.85-2.25*slope);
-    float inner=smoothstep(-2.,2.,-3.23-1.72*slope);
-    float outer=smoothstep(-2.,2.,-2.85-2.*slope);
-    return min(clearTop,1.-max(0.,outer-inner));
-}
 float floorFill(){return underground!=0?.18:.10;}
 uniform vec4 tileGrid;
 vec4 entry(float address) {
     return SAMPLE(lightTable,(vec2(mod(address,tableSize.x),floor(address/tableSize.x))+.5)/tableSize.xy);
 }
+"+MineEmission.Shader+@"
 vec4 neighborhood(vec3 point) {
     vec2 tile=floor(point.xy/tableSize.z)-tileGrid.xy;
     if(any(lessThan(tile,vec2(0.))) || any(greaterThanEqual(tile,tileGrid.zw)))return vec4(0.);
@@ -330,6 +319,7 @@ void main() {
                 shineAmount+=18.0*halo*halo;
             }
             vec3 tint=passLight*vec3(1.0,.74,.43)*(center.w/float(count));
+            if(underground!=0 && count>1)tint*=handFlux(float(i));
             diffuse+=tint*dull*energy;
             extra+=tint*shineAmount;
         }
@@ -364,7 +354,10 @@ void main() {
     }
     float exposure=mix(1.,.53,day);
     diffuse+=spill*exposure;
-    float blockedPower=0.,bulb=0.;
+    float blockedPower=0.;
+    vec3 emission=vec3(0.);
+    if(underground!=0 && count>0 && inspectLight==0)
+        emission+=vec3(98.,72.,37.)*center.w*emitterView(point-center.xyz,eye/units,5.);
     vec2 span=group.xy;
     for(int j=0;j<int(span.y);j++) {
         float address=span.x+float(j)*3.;
@@ -373,20 +366,34 @@ void main() {
         float d2=dot(ray,ray),fall=1.0-d2/(source.w*source.w);
         if(fall<=0.0 || d2<.0001 || (ink.w>=0.0 && ink.w==color.w))continue;
         vec4 slots=entry(address+2.);
-        if(slots.w>0. && !actor && d2<225.) {
-            // Only surfaces within the fixture receive its glass emission.
-            vec3 local=source.xyz-point;
-            float glass=(1.-smoothstep(1.85,2.15,length(local.xy)))*(1.-smoothstep(2.8,3.35,abs(local.z)));
-            vec2 delta=vec2(ray.x,local.y-local.z);
-            float glow=slots.w>1.5?glass*(1.55-.95*smoothstep(.8,2.9,abs(local.z)))
-                :1.-smoothstep(1.,19.,dot(delta,delta));
-            bulb=max(bulb,glow*min(1.,color.r));
+        vec4 profile=vec4(1.,1.,1.,0.);
+        if(underground!=0) {
+            vec3 local=point-source.xyz;
+            profile=emissionProfile(local,slots.w);
+            if(inspectLight==0 && fract(slots.w)<=.125) {
+                float kind=floor(slots.w);
+                // Only the first sample draws the volume. Recover the total
+                // source flux before applying the actual texture to the core.
+                vec3 rgb=color.rgb;
+                if(fract(slots.w)>0.)rgb/=entry(profileStart(kind)+85.).rgb;
+                vec3 fuel=rgb/max(.001,max(rgb.r,max(rgb.g,rgb.b)));
+                vec3 origin=sourceLocal(local,slots.w);
+                if(kind==2. && !actor && d2<64.)
+                    emission+=glassLight(origin)*fuel*min(1.,rgb.r)*172.;
+                if((kind==3. || kind==4.) && d2<6400.)
+                    emission+=emitterView(origin,eye/units,kind)*fuel*min(1.,rgb.r)*166.;
+                if((kind==1. || kind==7.) && !actor && d2<36.) {
+                    float base=profileStart(kind);
+                    vec3 q=origin/entry(base).xyz;
+                    emission+=emissionVoxel(base,q).rgb*fuel*min(1.,rgb.r)*116.;
+                }
+            }
+            color.rgb*=profile.rgb;
         }
-        color.rgb*=aperture(point-source.xyz,slots.w);
         float fraction=source.w>0.?baked*smoothstep(28.,48.,sqrt(d2)):0.;
         if(fraction>=.9999)continue;
-        vec3 l=ray*inversesqrt(d2);
-        float nl=max(0.0,dot(n,l));
+        vec3 l=emittingDirection(ray,profile.w,units.z);
+        float nl=mineCosine(n,l,d2,units.z,slots.w);
         if(cliff)nl*=smoothstep(0.0,.125,dot(face.xyz,l));
         if(occlude!=0) {
             float offset=mix(.2,.12+sqrt(d2)/localGrid.z,day);
@@ -394,7 +401,7 @@ void main() {
             if(slots.x>=0.) {
                 vec3 uv=cube(-ray+face.xyz*offset,slots.x,localGrid.xyz,face.xyz);
                 float visible=step(uv.z,SAMPLE(fixtures,uv.xy).r);
-                if(underground!=0 && slots.w>0. && cliff && d2<1024.) {
+                if(underground!=0 && slots.w<3. && cliff && d2<1024.) {
                     // Filter the near-field rock shadow on the receiving
                     // plane. Reproject each tap so it cannot cross atlas
                     // slots at the seams between cube faces.
@@ -495,7 +502,6 @@ void main() {
     // lamps cannot erase their texture before the meter sees the room.
     if(underground!=0 && !actor && pos.w!=1.5 && inspectLight==0) {
         vec3 art=preview!=0?ink.rgb:mod(floor(max(0.,-glow.w)/vec3(1.,256.,65536.)),256.);
-        shine+=vec3(114.,94.,55.)*bulb*smoothstep(140.,212.,min(art.r,art.g));
         vec3 lit=(factor*art+extra)/255.;
         float peak=max(lit.r,max(lit.g,lit.b));
         float d=max(peak-.65,0.);
@@ -509,6 +515,7 @@ void main() {
         vec3 bed=mod(floor(glow.w/vec3(1.,256.,65536.)),256.);
         shine+=factor*bed;
     }
+    if(inspectLight==0)shine+=emission;
     factor*=ink.rgb;
     shine+=extra+diffuse*(actor?0.0:params.y*24.0);
     // Meter bright window receivers including the glass itself before the

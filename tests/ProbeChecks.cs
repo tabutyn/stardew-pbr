@@ -4,12 +4,53 @@ using StardewPBR;
 
 internal static class ProbeChecks
 {
+    static void MineProfiles(Action<bool,string> check)
+    {
+        Vector4 Read(MineSource kind,int offset)=>MineEmission.Atlas[MineEmission.Start(kind)+offset];
+        var lamp=MineSource.Wall;
+        var spread=Read(MineSource.Torch,67);
+        var slit=Read(MineSource.Shaft,67);
+        check(spread.Z>spread.X && slit.X>slit.Z*10 && Read(MineSource.Fire,67).X>spread.X &&
+            Read(lamp,65).X<.01f && Read(lamp,1).X>.99f && Read(lamp,33).X>.99f,
+            "mine volume textures resolve the hood, open ring, narrow torch, broad fire and shallow shaft");
+        var samples=Enumerable.Range(0,16).Select(MineEmission.HandPoint).ToArray();
+        check(samples.Distinct().Count()==16 && samples.Min(p=>p.Z)<-.3f && samples.Max(p=>p.Z)>.3f &&
+            Vector3.Distance(samples.Aggregate(Vector3.Zero,(a,b)=>a+b),Vector3.Zero)<.001f &&
+            Enumerable.Range(0,4).All(g=>Vector4.Distance(
+                Enumerable.Range(0,4).Select(i=>Read(MineSource.Hand,68+i*4+g)).Aggregate(Vector4.Zero,(a,b)=>a+b),
+                new(4,4,4,0))<.001f),
+            "all hand light groups preserve power and sample a three-dimensional volume");
+        var parts=new List<Emitter>();
+        foreach(var kind in Enum.GetValues<MineSource>().Where(k=>k!=MineSource.Automatic))
+        {
+            var single=new Emitter(new(12,20,14),new(3,1,.2f),96){Profile=kind};
+            parts.Clear();MineEmission.Expand(single,parts);
+            var ext=Read(kind,0);
+            check(parts.Count==4 && parts.Select(e=>e.Point).Distinct().Count()==4 &&
+                parts.All(e=>{
+                    var d=Vector3.Abs(e.Point-single.Point);
+                    return d.X<ext.X && d.Y<ext.Y && d.Z<ext.Z;
+                }) &&
+                Vector3.Distance(single.Color,parts.Aggregate(Vector3.Zero,(value,e)=>value+e.Color))<.0001f,
+                $"mine {kind} shadow origins stay inside the volume and conserve RGB power");
+        }
+        var tiles=new FixtureTiles();
+        void Pack(bool mine)=>tiles.Pack(new(),Array.Empty<int>(),Array.Empty<int>(),Array.Empty<float>(),underground:mine);
+        Pack(true);
+        int first=(tiles.Rows-MineEmission.Rows)*FixtureTiles.Stride;
+        check(first>0 && tiles.Pixels.AsSpan(first,MineEmission.Atlas.Length).SequenceEqual(MineEmission.Atlas),
+            "a cursor-only mine has all texture slices even without a single wall light");
+        Pack(false);
+        check(tiles.Rows==1,"leaving the mines returns to the ordinary light table");
+    }
+
     internal static void Controls(Action<bool,string> check)
     {
         check(ShadowDevice.PatchBudget(16.7)==3 && ShadowDevice.PatchBudget(21)==2 &&
             ShadowDevice.PatchBudget(33)==1,"late presentations defer distant patches but keep one update");
         NativeRooms(check);
         AreaChecks.Controls(check);
+        MineProfiles(check);
         int last=0;
         for(int l=0;l<RadianceCascades.Levels;l++)
         {
@@ -339,7 +380,7 @@ internal static class ProbeChecks
         for(int j=0;j<12;j++)light.Fixtures.Add(new(new(98+9*j,32,24),new(.05f),192));
         light.Fixtures.Add(light.Fixtures[0]);
         FieldImage(true);
-        check(gpu.MovingLights==16,"sixteen mine sockets keep their own moving shadows while coincident sources share depth");
+        check(gpu.MovingLights==16 && gpu.MovingSamples==64,"sixteen mine sockets keep their own moving shadows while coincident sources share depth");
         light.Moving=Array.Empty<ModelInstance>();
         light.Fixtures.Clear();
         // Isolate the faint tail of a mine lamp beyond the old depth cut.
@@ -374,7 +415,70 @@ internal static class ProbeChecks
               (darkRoom[far]&0xffffff)==0,
               $"underground reflected light colors the floor beyond lamp range and clears when extinguished ({litRoom[far]:x8})");
         gpu.Inspect=LightInspection.Combined;
+        // Keep point and color identical while changing only the source
+        // volume. Probe cache identity must follow the profile, not the cube.
+        light.Settings=roomSettings with {SoftShadows=false};
+        var flame=source with {Color=new(2.5f,.8f,.24f),Reach=100};
+        light.Fixtures.Add(flame);
+        gpu.Inspect=LightInspection.Send;
+        var fireSend=FieldImage(true);
+        int beforeProfileChange=gpu.ProbePasses;
+        light.Fixtures[0]=flame with {Profile=MineSource.Shaft};
+        var apertureSend=FieldImage(true);
+        check(!fireSend.SequenceEqual(apertureSend) && gpu.ProbePasses>beforeProfileChange && gpu.FixtureUpdates==0,
+            "changing a flame to a shaft changes the cascade senders and reuses stationary shadow depth");
+        light.Settings=roomSettings with {SoftShadows=true};
+        light.Fixtures[0]=flame;
+        light.Moving=field.World.Instances(new[]{stone});
+        FieldImage(true);
+        check(gpu.MovingLights==1 && gpu.MovingSamples==4 && light.Fixtures.Count==1 && light.Fixtures[0]==flame,
+            "the flame casts from four texture clusters while the game keeps one lamp");
+        light.Moving=Array.Empty<ModelInstance>();
+        gpu.Inspect=LightInspection.Bounce;
+        var indirectFire=FieldImage(true);
+        light.Fixtures[0]=flame with {Profile=MineSource.Wall};
+        var indirectWall=FieldImage(true);
+        check(Channel(indirectFire[far],0)>Channel(indirectFire[far],2) && Channel(indirectWall[far],0)>0 &&
+              !indirectFire.SequenceEqual(indirectWall),"textured fire and shaded glass cast different colored indirect fields");
+        light.Fixtures.Clear();
+        light.Source=new(160,90,16);
+        var cursorOnly=FieldImage(true);
+        light.Source=previousSource;
+        var noCursor=FieldImage(true);
+        check(Channel(cursorOnly[far],0)>Channel(noCursor[far],0) && (noCursor[far]&0xffffff)==0,
+            "the hand light alone drives the cave cascades and clears its old footprint");
+        if(benchmark)
+        {
+            var sync=(delegate* unmanaged<void>)host.Get("Finish");
+            gpu.Inspect=LightInspection.Combined;
+            for(int i=0;i<10;i++)
+                light.Fixtures.Add(new(new(32+64*(i%5),44+92*(i/5),23),new(.65f,.51f,.28f),208,
+                    FittedBulb:true){Profile=MineSource.Wall});
+            light.Moving=field.World.Instances(new[]{ridge});
+            foreach(bool soft in new[]{false,true})
+            {
+                light.Settings=roomSettings with {SoftShadows=soft};
+                FieldImage(true);
+                double[] elapsed=new double[90];
+                for(int i=-20;i<elapsed.Length;i++)
+                {
+                    light.Source=new(156+98*MathF.Sin(i*.05f),90,18);
+                    sync();
+                    long start=Stopwatch.GetTimestamp();
+                    gpu.Composite(light,new(target));
+                    sync();
+                    if(i>=0)elapsed[i]=Stopwatch.GetElapsedTime(start).TotalMilliseconds;
+                }
+                Array.Sort(elapsed);
+                Console.WriteLine($"Mine {w}x{h} ten lamps, moving hand and stone, soft {soft}, median {elapsed[45]:F2} p95 {elapsed[85]:F2} ms, {gpu.FixtureBytes>>20} MiB fixture atlas");
+            }
+            light.Source=previousSource;
+            light.Moving=Array.Empty<ModelInstance>();
+            light.Fixtures.Clear();
+        }
+        light.Settings=roomSettings;
         light.Sky=Sky.Interior;
+        gpu.Inspect=LightInspection.Combined;
         light.Fixtures.Add(source);
         FieldImage(true);
         land.Quad(new(177,80,0),new(177,100,0),new(177,100,12),new(177,80,12));

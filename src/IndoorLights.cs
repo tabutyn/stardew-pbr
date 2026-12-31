@@ -78,7 +78,7 @@ internal readonly record struct InteriorLight(InteriorLightKind Role,Vector2 Pix
             // A few pools have no visible lamp, e.g. the open shaft.
             // Use a faint cool fill there, leaving the sconces dominant.
             if(Fit(scene) is not { } pool)return null;
-            return pool with { Color=new(.24f,.34f,.50f),Reach=88 };
+            return pool with { Color=new(.24f,.34f,.50f),Reach=88,Profile=MineSource.Shaft };
         }
         if(Role is not (InteriorLightKind.CaveGlow or InteriorLightKind.Ladder or InteriorLightKind.Elevator or InteriorLightKind.Map))
             return Fit(scene,face);
@@ -89,9 +89,9 @@ internal readonly record struct InteriorLight(InteriorLightKind Role,Vector2 Pix
         int i=(int)Pixel.Y*scene.W+(int)Pixel.X;
         float gain=FloorExposure(scene,(int)Pixel.X,(int)Pixel.Y);
         if(Role==InteriorLightKind.Elevator)
-            return new(new(Pixel.X+8,Pixel.Y+56,40),new Vector3(2.65f,1.71f,.77f)*gain,112,ReplacedLive:true);
+            return new(new(Pixel.X+8,Pixel.Y+56,40),new Vector3(2.65f,1.71f,.77f)*gain,112,ReplacedLive:true) {Profile=MineSource.Indicator};
         if(Role==InteriorLightKind.Ladder)
-            return new(new(Pixel.X,Pixel.Y+21,29),new Vector3(1.8f,2.45f,3.75f)*gain,136,ReplacedLive:true);
+            return new(new(Pixel.X,Pixel.Y+21,29),new Vector3(1.8f,2.45f,3.75f)*gain,136,ReplacedLive:true) {Profile=MineSource.Shaft};
         var source=face?.Sample(scene);
         if(Role==InteriorLightKind.Map && source==null)return null;
         // Stand clear of the wall along the camera ray. Preserve the
@@ -102,7 +102,7 @@ internal readonly record struct InteriorLight(InteriorLightKind Role,Vector2 Pix
         float lift=source.HasValue?4:3;
         p+=new Vector3(0,lift,lift);
         var power=source.HasValue?new Vector3(7.8f,5.61f,3.32f):new Vector3(4.75f,3.23f,1.84f);
-        return new(p,power*gain,source.HasValue?208:192,ReplacedLive:true,FittedBulb:source.HasValue);
+        return new(p,power*gain,source.HasValue?208:192,ReplacedLive:true,FittedBulb:source.HasValue) {Profile=MineSource.Bulb};
     }
 
     internal Emitter? Fit(Scene scene,LampFace? face=null)

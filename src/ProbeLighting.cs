@@ -31,7 +31,7 @@ internal sealed unsafe partial class ShadowDevice
     // the blend, retaining the waiting age of an already queued patch.
     readonly record struct Job(long Since,long Due,int Pass);
     readonly Dictionary<(int X,int Y),Job> dirtyProbes=new();
-    readonly Dictionary<LampKey,Emitter> lastSources=new(),currentSources=new();
+    readonly Dictionary<(LampKey Key,MineSource Profile),Emitter> lastSources=new(),currentSources=new();
     bool lastShadows,lastUnderground;
     void InitializeProbes(string output)
     {
@@ -204,8 +204,8 @@ internal sealed unsafe partial class ShadowDevice
         Set("solarBeam",data.Sky.Beam);Set("solarDir",data.Sky.Direction);
         Set("skyFill",data.Ambient*.30f);
         Set("lampOrigin",data.Source);
-        // Four evenly spaced taps of the same soft shadow ring. A hard
-        // lamp uses slot zero only. The direct pass keeps all 16 samples.
+        // Use a balanced subset of the same soft light as the direct
+        // pass, including the hand lantern's vertical extent in mines.
         int count=!data.CursorLight?0:data.Settings.Samples>1?4:1;
         for(int i=0;i<count;i++)
         {
@@ -256,8 +256,8 @@ internal sealed unsafe partial class ShadowDevice
         foreach(var e in data.Fixtures)
         {
             if(e.Reach<=0)continue;
-            var key=Key(e);
-            // Multiple co-located emitters share depth but all add radiance.
+            var key=(Key(e),data.Sky.Underground?MineEmission.Profile(e):MineSource.Automatic);
+            // Keep separate spectra for co-located lights sharing a shadow cube.
             currentSources[key]=currentSources.TryGetValue(key,out var old)?e with {Color=e.Color+old.Color}:e;
         }
         foreach(var (key,e) in lastSources)

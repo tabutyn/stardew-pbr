@@ -107,7 +107,7 @@ vec3 lightCeiling(vec2 xy) {
             if(sampleAt.z>SAMPLE(chamberDepth,sampleAt.xy).r)continue;
         }
         float upward=(ray.z+4.)*inversesqrt(16.+d2+8.*ray.z);
-        total+=entry(address+1.).rgb*aperture(roof-socket.xyz,slots.w)*(.15*upward*fall/(1.+d2/5600.));
+        total+=entry(address+1.).rgb*emissionProfile(roof-socket.xyz,slots.w).rgb*(.15*upward*fall/(1.+d2/5600.));
     }
     return total;
 }

@@ -109,7 +109,7 @@ public sealed class ModEntry : Mod
             }
             gpu.RepaintLighting();
             Monitor.Log($"{gpu.Renderer} · Cascades / {gpu.Inspect} · {gpu.SubmittedLights} lights submitted, "+
-                $"{gpu.CapturedLights} in capture · {gpu.FixtureUpdates} static updates · {gpu.MovingLights} moving shadow lights {gpu.CasterPositions} · "+
+                $"{gpu.CapturedLights} in capture · {gpu.FixtureUpdates} static updates · {gpu.MovingLights} moving shadow lights, {gpu.MovingSamples} samples {gpu.CasterPositions} · "+
                 $"{gpu.QueuedProbes} waiting patches, oldest {gpu.OldestProbe} draws · {gpu.ProbeSubmitMs:F2} ms CPU submission · "+
                 $"{(gpu.FixtureBytes+gpu.ProbeBytes)/1048576f:F1} MiB light textures",LogLevel.Info);
         });

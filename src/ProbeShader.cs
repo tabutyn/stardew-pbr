@@ -46,7 +46,7 @@ vec3 environment(vec3 point,vec3 normal,inout vec3 incidentAxis) {
     vec3 units=vec3(1.,1.,atlas.z);
     vec3 delta=(lampOrigin-point)*units;
     if(sourceFlags.y>0. && dot(delta,delta)<18000.) {
-        float pool=0.;
+        vec3 pool=vec3(0.);
         for(int i=0;i<4;i++) {
             if(float(i)>=sourceFlags.y)break;
             vec3 ray=(lampPoints[i]-point)*units;
@@ -58,8 +58,9 @@ vec3 environment(vec3 point,vec3 normal,inout vec3 incidentAxis) {
                 if(uv.z>SAMPLE(cursorDepth,uv.xy).r)continue;
             }
             float sampleWeight=dot(normal,ray)*inversesqrt(d2)*1.82*fall*sqrt(fall)/(1.+d2/3800.);
-            pool+=sampleWeight;
-            incidentAxis+=ray*inversesqrt(d2)*energy(vec3(1.,.74,.43))*(sampleWeight*sourceFlags.z/sourceFlags.y);
+            vec3 spectrum=underground!=0 && sourceFlags.y>1.?handFlux(float(i)*4.):vec3(1.);
+            pool+=spectrum*sampleWeight;
+            incidentAxis+=ray*inversesqrt(d2)*energy(vec3(1.,.74,.43)*spectrum)*(sampleWeight*sourceFlags.z/sourceFlags.y);
         }
         light+=vec3(1.,.74,.43)*(pool*sourceFlags.z/sourceFlags.y);
     }
@@ -81,7 +82,7 @@ vec3 shadeSender(vec3 point,vec3 n,vec3 geometric,vec4 pigment,float metal,float
 
     vec2 span=nearby(point);
     distant=vec3(0.);
-    vec3 incident=vec3(0.);
+    vec3 incident=vec3(0.),selfLight=vec3(0.);
     for(int i=0;i<int(span.y);i++) {
         float address=span.x+3.*float(i);
         vec4 source=entry(address);
@@ -98,12 +99,18 @@ vec3 shadeSender(vec3 point,vec3 n,vec3 geometric,vec4 pigment,float metal,float
             vec3 test=cube(-ray+geometric*.2,slot,localGrid.xyz,geometric);
             if(test.z>SAMPLE(fixtures,test.xy).r)continue;
         }
-        float nl=max(0.,dot(geometric,ray)*inversesqrt(d2));
-        vec3 intensity=color.rgb*fixtureEnergy(fall,d2)*aperture(point-source.xyz,slots.w);
+        vec4 profile=underground!=0?emissionProfile(point-source.xyz,slots.w):vec4(1.,1.,1.,0.);
+        vec3 direction=emittingDirection(ray,profile.w,atlas.z);
+        float nl=mineCosine(geometric,direction,d2,atlas.z,slots.w);
+        vec3 intensity=color.rgb*fixtureEnergy(fall,d2)*profile.rgb;
+        // Actual contacts on the lit glass can send light even if their
+        // albedo is dark. Never copy a projected glow onto the wall behind.
+        if(underground!=0 && floor(slots.w)==2. && d2<64.)
+            selfLight+=glassLight(sourceLocal(point-source.xyz,slots.w))*color.rgb*.23;
         distant+=intensity*(floorFill()+.94*nl)*smoothstep(28.,48.,sqrt(d2));
-        float facing=max(0.,dot(n,ray)*inversesqrt(d2));
+        float facing=mineCosine(n,direction,d2,atlas.z,slots.w);
         incident+=intensity*facing;
-        incidentAxis+=ray*inversesqrt(d2)*(energy(intensity)*facing);
+        incidentAxis+=direction*(energy(intensity)*facing);
     }
     // Separate direct-only exitance. No previous bounce can enter this pass.
     // Apply daylight adaptation to artificial lights exactly once.
@@ -116,7 +123,7 @@ vec3 shadeSender(vec3 point,vec3 n,vec3 geometric,vec4 pigment,float metal,float
     vec3 axis=reflect(-incidentAxis,n)/max(.00001,energy(incident));
     lobe=vec4(axis*(1.-rough*rough),metal);
     pigment.rgb=mix(pigment.rgb,vec3(1.),.04*(1.-metal));
-    return pigment.rgb*min(incident,vec3(3.));
+    return selfLight+pigment.rgb*min(incident,vec3(3.));
 }
 ";
     internal const string Probe=Sender+@"

@@ -24,7 +24,7 @@ internal sealed class FixtureTiles
     }
     internal static int Cell(float value)=>(int)Floor(value/Side);
 
-    internal void Pack(List<Emitter> lamps,int[] land,int[] actors,float[] weights,List<Scatter>? moving=null)
+    internal void Pack(List<Emitter> lamps,int[] land,int[] actors,float[] weights,List<Scatter>? moving=null,bool underground=false)
     {
         Left=Top=int.MaxValue;
         int right=int.MinValue,bottom=int.MinValue;
@@ -63,7 +63,7 @@ internal sealed class FixtureTiles
                     if(actors[i]>=0 && e.Reach>0)Pixels[p].Z=1;
                     Pixels[index]=new(e.Point,e.Reach);
                     Pixels[index+1]=new(e.Color,e.Sign);
-                    Pixels[index+2]=new(land[i],actors[i],weights[i],CaveLantern.Owns(e.Exclude)?2:e.FittedBulb?1:0);
+                    Pixels[index+2]=new(land[i],actors[i],weights[i],underground?(int)MineEmission.Profile(e)+e.Part*.125f:e.FittedBulb?1:0);
                     counts[p]+=2;
                 }
             }
@@ -82,7 +82,7 @@ internal sealed class FixtureTiles
         }
         Fill(true);
         for(int i=0;i<cells;i++)length+=counts[i]*3+scatters[i]*2;
-        Rows=(length+Stride-1)/Stride;
+        Rows=(length+Stride-1)/Stride+(underground?MineEmission.Rows:0);
         if(Pixels.Length<Rows*Stride)Pixels=new Vector4[Rows*Stride];
         int next=cells;
         for(int p=0;p<cells;p++)
@@ -93,6 +93,7 @@ internal sealed class FixtureTiles
             next+=count*3+scatters[p]*2;
         }
         Fill(false);
+        if(underground)MineEmission.Atlas.CopyTo(Pixels,(Rows-MineEmission.Rows)*Stride);
     }
 }
 
@@ -117,7 +118,8 @@ internal sealed unsafe partial class ShadowDevice
     int columns,rows,side,capacity;
     bool shadowsEnabled;
     internal int FixtureUpdates {get;private set;}
-    internal int MovingLights=>posedLights.Count;
+    internal int MovingSamples=>posedLights.Count;
+    internal int MovingLights=>posedLights.Count(e=>e.Part<=1);
     internal int SubmittedLights {get;private set;}
     internal int CapturedLights {get;private set;}
     internal string CasterPositions=>string.Join(", ",posedLights.Select(e=>$"({e.Point.X:0},{e.Point.Y:0},{e.Point.Z:0})"));
@@ -132,7 +134,9 @@ internal sealed unsafe partial class ShadowDevice
     void FixtureDepth(GpuFrame data)
     {
         var lights=data.Fixtures;
-        int n=SubmittedLights=lights.Count;
+        int n=lights.Count;
+        SubmittedLights=0;
+        foreach(var e in lights)if(e.Part<=1)SubmittedLights++;
         CapturedLights=data.CapturedCount;
         FixtureUpdates=0;PendingLights=false;
         if(landSlots.Length<n)
@@ -180,7 +184,8 @@ internal sealed unsafe partial class ShadowDevice
                 // this frame. Present them together even on a cold atlas.
                 int sockets=0;
                 foreach(int i in pendingLamps)if(lights[i].FittedBulb)sockets++;
-                int budget=Math.Max(8,sockets);
+                // Avoid a partial flame on the first presentation.
+                int budget=data.Sky.Underground?Math.Max(8,pendingLamps.Count):Math.Max(8,sockets);
                 int reclaim=Math.Min(pendingLamps.Count,budget)-free.Count;
                 if(reclaim>0)
                 {
@@ -360,12 +365,14 @@ internal sealed unsafe partial class ShadowDevice
     }
 
     readonly List<FixtureTiles.Scatter> reflectors=new();
+    bool mineTable;
     void UploadTiles(GpuFrame data)
     {
         Unit(8);bindTexture(Texture,fixturePose.Samples.Id);
         Unit(7);
         int previous=reflectors.Count;
-        bool update=ChangedTable(data.Fixtures);
+        bool update=ChangedTable(data.Fixtures) || mineTable!=data.Sky.Underground;
+        mineTable=data.Sky.Underground;
         int count=0;
         foreach(var pose in data.Moving)
         {
@@ -377,7 +384,7 @@ internal sealed unsafe partial class ShadowDevice
         }
         if(count<previous)reflectors.RemoveRange(count,previous-count);
         if(count==previous && !update){bindTexture(Texture,listMap.Id);return;}
-        tiles.Pack(data.Fixtures,landSlots,actorSlots,fades,reflectors);
+        tiles.Pack(data.Fixtures,landSlots,actorSlots,fades,reflectors,mineTable);
         Allocate(listMap,FixtureTiles.Stride,tiles.Rows,false);
         fixed(Vector4* start=tiles.Pixels)
             ((delegate* unmanaged<uint,int,int,int,int,int,uint,uint,void*,void>)gl.Get("TexSubImage2D"))
