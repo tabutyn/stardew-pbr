@@ -1022,6 +1022,7 @@ internal sealed partial class Capture
         if(!farm.IsOutdoors)
         {
             wallpaper=new(farm,mapBuildings.GlassRoom);
+            if(!LocalSky.Cave(farm))world.WallRise=wallpaper.WallRise;
             if(!LocalSky.Cave(farm))
                 world.CeilingCenters=wallpaper.Centers(farm)
                     .Select(p=>p-new V2(region.X,region.Y)).ToArray();

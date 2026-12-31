@@ -194,6 +194,26 @@ uniform sampler2D terrain, spread, closeBounce, incidentDirection;
 uniform int indirectPercent;
 uniform vec3 chart;
 uniform int inspectLight;
+uniform vec3 volumeCount,volumeLow,volumeSpan;
+// The six packed directional fields already contain all seven ranges.
+// Clamp to texel centers within a face and a Z slice before filtering.
+vec3 cubeContribution(vec3 point,vec3 normal) {
+    vec3 q=clamp((point-volumeLow)/volumeSpan*volumeCount-.5,vec3(0.),volumeCount-1.);
+    vec2 uv=(q.xy+.5)/volumeCount.xy;
+    float z=floor(q.z),total=0.;
+    vec3 energy=vec3(0.);
+    for(int i=0;i<6;i++) {
+        float axis=i<2?normal.x:i<4?normal.y:normal.z;
+        float w=max(0.,axis*(mod(float(i),2.)==0.?1.:-1.));
+        if(w==0.)continue;
+        float x=(float(i)+uv.x)/6.;
+        vec2 a=vec2(x,(z+uv.y)/volumeCount.z);
+        vec2 b=vec2(x,(min(z+1.,volumeCount.z-1.)+uv.y)/volumeCount.z);
+        energy+=w*mix(SAMPLE(sentLight,a).rgb,SAMPLE(sentLight,b).rgb,fract(q.z));
+        total+=w;
+    }
+    return energy/max(.001,total);
+}
 void gatherLight(vec3 point,vec3 face,out vec3 wide,out vec3 bounce,out float weight,out vec4 moment,out float cover) {
     moment=vec4(0.);
     wide=vec3(0.);bounce=vec3(0.);weight=0.;cover=0.;

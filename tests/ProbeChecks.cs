@@ -41,6 +41,20 @@ internal static class ProbeChecks
     {
         check(ShadowDevice.PatchBudget(16.7)==3 && ShadowDevice.PatchBudget(21)==2 &&
             ShadowDevice.PatchBudget(33)==1,"late presentations defer distant patches but keep one update");
+        var lattice=new ProbeLattice(160,160,0,48,.57735f,false);
+        check(lattice.Layers.Select(l=>l.Size).SequenceEqual(new[]{4,8,16,32,64,128,256}) &&
+            lattice.Layers.All(l=>l.Z>=2 && l.X>=2 && l.Y>=2 && l.Faces.Length==l.Slots.Count(s=>s>=0)) &&
+            lattice.Layers[0].Count>lattice.Layers[^1].Count,
+            "spatial cascades trade node density for directional resolution");
+        var far=lattice.Layers[^1];
+        check(far.Slots[4]>=0 && far.Slots[5]<0 && far.Slots[^2]<0 && far.Slots[^1]>=0 &&
+            far.Slots[0]>=0 && far.Slots[1]<0 && far.Slots[2]>=0 && far.Slots[3]<0,
+            "the far grid skips the full face when its interval lies outside the volume");
+        check(new ProbeLattice(2,2,0,1,.57735f,false).Layers.All(l=>l.Z>=2),
+            "even the shallowest capture has a lower and an upper slice at every resolution");
+        var huge=new ProbeLattice(4200,3600,-110,300,.57735f,true);
+        check(huge.Layers[0].Count<=6500 && huge.Layers.All(l=>l.Cols*l.Size<=4096 && l.Rows*l.Size<=4096),
+            "off-camera world nodes and face pages stay bounded even for large captures");
         NativeRooms(check);
         MineProfiles(check);
         int last=0;
@@ -805,6 +819,8 @@ internal static class ProbeChecks
             check(gpu.Picture is {Height:12} inner && inner.Pixels.Any(p=>p.X>0 && p.W==128) &&
                   inner.Pixels.Any(p=>p.W==0),"hidden south wall receives light on its solid inner face");
             var lit=read(target);
+            check(Channel(lit[w*93+160],0)>200 && Channel(lit[w*93+146],0)<190,
+                "the isolated ceiling shows the actual square above its center with a finite footprint");
             foreach(var mode in new[]{LightImage.Sending,LightImage.Received,LightImage.Ceiling})
             {
                 gpu.Watch(mode,40,24);
@@ -834,6 +850,68 @@ internal static class ProbeChecks
             IsolatedCeiling(0);
             check(packet.Fixtures.Count==0 && Channel(read(target)[w*93+160],0)==0,
                 "zero ceiling power returns the isolated room to black");
+            testRoom=new Scene(testRoom.Frame with {Reconstruction=Reconstruction.Game});
+            gpu.Watch(LightImage.Grid);
+            IsolatedCeiling(100);
+            check(gpu.CubeView is {Level:6,Size:256} cube && cube.Faces[4]==null &&
+                cube.Faces[5] is {Length:65536} down && down.Any(p=>p.X>0) &&
+                gpu.VolumeIterations>2 && gpu.VolumeBytes is >0 and <100_000_000,
+                $"the down face sees the lit floor after {gpu.VolumeIterations} returns in {gpu.VolumeBytes/1048576f:F1} MiB");
+            gpu.SelectCube(6,new(.5f,.5f,.1f));
+            for(int i=0;i<7 && gpu.CubeView==null;i++)Draw();
+            check(gpu.CubeView is {} low && low.Faces[4] is {} up &&
+                up.Where((_,i)=>(low.Targets[4]![i]&15)==3).Any(p=>p.X>0),
+                "the lower grid sees the hidden ceiling return light from the illuminated room");
+            bool good=true;
+            for(int layer=0;layer<7;layer++)
+            {
+                gpu.SelectCube(layer,new(.5f,.5f,.1f));
+                for(int i=0;i<7 && gpu.CubeView==null;i++)Draw();
+                good&=gpu.CubeView is { } view && view.Level==layer && view.Z==0 && view.Size==(4<<layer) &&
+                    view.Slice.Length==view.Width*view.Height && view.Slice.All(p=>float.IsFinite(p.X) && p.X>=0) &&
+                    view.Faces.Where(f=>f!=null).All(f=>f!.Length==view.Size*view.Size);
+            }
+            check(good,"all seven slice and face readbacks track the selected grid and Z");
+            // Read back the exact 4x4 face tiles from the last merge.
+            // Independently integrate all 96 samples to verify the address
+            // and weighting of the inspector's selected cell.
+            gpu.ShowMergedRays(true);
+            gpu.SelectCube(0,new(.5f,.5f,.1f));
+            for(int i=0;i<7 && gpu.CubeView==null;i++)Draw();
+            var localView=gpu.CubeView!;
+            float integral=0;
+            foreach(var face in localView.Faces)
+            for(int k=0;k<16;k++)
+            {
+                float u=(k%4-1.5f)*.5f,v=(k/4-1.5f)*.5f;
+                integral+=face![k].X*MathF.Pow(1+u*u+v*v,-1.5f)/(16*MathF.PI);
+            }
+            var cellMean=localView.Slice[localView.X+localView.Width*localView.Y].X;
+            check(localView.Merged && integral>0 && MathF.Abs(integral-cellMean)<.003f*integral,
+                $"the merged probe matches the selected Z slice integral ({integral:G5} vs {cellMean:G5})");
+            gpu.ShowMergedRays(false);
+            // Repeat with a one-voxel wall between coarse centers, off the
+            // boundaries of both the L0 grid and the four-pixel chart.
+            gpu.SelectCube(0,new(.25f,.5f,.1f));
+            Settle();
+            float LitSide(int x)
+            {
+                var view=gpu.CubeView!;
+                return view.Slice[x*view.Width/w+view.Width*(view.Height/2)].X;
+            }
+            float openSide=LitSide(96);
+            var thinPartition=new MeshBuilder();
+            thinPartition.Quad(new(125,0,0),new(125,h,0),new(125,h,80),new(125,0,80));
+            packet.Landscape=packet.Landscape.Append(new ModelInstance(thinPartition.Finish(),default)).ToArray();
+            Settle();
+            gpu.SelectCube(0,new(.25f,.5f,.1f));
+            for(int i=0;i<7 && gpu.CubeView==null;i++)Draw();
+            float closed=LitSide(96),litSide=LitSide(160);
+            check(openSide>0 && litSide>0 && closed<.01f*openSide,
+                $"merged L0 respects a one-voxel divider between parent centers ({openSide:G4} to {closed:G4}, lamp side {litSide:G4})");
+            gpu.Watch(LightImage.Off);
+            IsolatedCeiling(0);
+            check(Channel(read(target)[w*93+160],0)==0,"no stored energy survives an isolated blackout");
         }
         finally{RenderSettings.Current=prior;gpu.Watch(LightImage.Off);}
         packet=new GpuFrame();

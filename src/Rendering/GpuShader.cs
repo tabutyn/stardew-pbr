@@ -79,6 +79,9 @@ uniform vec3 orb; // physical radius, luminous core radius, image stretch or zer
 uniform vec4 rect, params, localGrid, sunSize;
 "+Lookup+Gather+WindowLight.Shader+@"
 uniform int count, fixedCount, reflectorCount, preview, crop, occlude, aoPercent, inspectAO, windowRoom;
+uniform vec4 ceilingSource; // count, elevation, width, footprint
+uniform vec3 panelColor;
+uniform vec3 panelCenters[32];
 vec4 field(vec2 p, float channel) {
     return SAMPLE(receivers,(p*vec2(6.0,1.0)+vec2(channel+.5,.5))/dims.xy);
 }
@@ -348,6 +351,7 @@ void main() {
         float skyView=mix(1.-cover,visibility,.35)*visibility;
         vec3 skyLight=skyRadiance*skyView*clamp(.5+.5*face.z,0.,1.);
         bounce+=skyLight;
+        if(volumeCount.x>0.)bounce=mix(bounce,cubeContribution(point,face.xyz),.4);
         moment+=vec4(0.,0.,.5,1.)*dot(skyLight,vec3(.2126,.7152,.0722));
         // Scatter incident energy in the boundary layer before the
         // receiving surface applies its own material response.
@@ -583,6 +587,23 @@ void main() {
             vec3 body=mix(vec3(242.,100.,19.),vec3(255.,242.,172.),core);
             factor*=1.-opacity;
             shine=mix(shine,body*min(1.6,2.*center.w),opacity);
+        }
+    }
+    // The ceiling is normally a cutaway. Show its physical footprint
+    // only during isolation, using the same orthographic ray as the orb.
+    if(ceilingSource.x>0. && eye.z>.001 && point.z<ceilingSource.y && inspectLight==0) {
+        vec2 contact=point.xy+eye.xy*((ceilingSource.y-point.z)*params.x/eye.z);
+        for(int i=0;i<int(ceilingSource.x);i++) {
+            vec2 q=abs(contact-panelCenters[i].xy)*2./ceilingSource.z;
+            float d=max(q.x,q.y);
+            if(ceilingSource.w==1.)d=max(q.x,q.y/.22);
+            if(ceilingSource.w==2.)d=max(q.x,abs(q.y-.30)/.18);
+            if(ceilingSource.w==3.)d=abs(length(q)-.59)/.18;
+            if(d<=1.) {
+                factor=vec3(0.);
+                shine=panelColor*(1.-.35*smoothstep(.78,1.,d));
+                break;
+            }
         }
     }
     if(preview!=0) {

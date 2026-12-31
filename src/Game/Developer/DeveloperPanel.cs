@@ -420,6 +420,9 @@ internal sealed partial class DeveloperPanel
             rows.Add(new("Cascade passes",Value:$"{gpu.RadiancePasses:N0}"));
             rows.Add(new("Ceiling solves",Value:$"{gpu.CeilingSolves:N0}"));
             rows.Add(new("Probe memory",Value:$"{gpu.ProbeBytes/1048576.0:0.0} MiB"));
+            rows.Add(new("3D grid memory",Value:$"{gpu.VolumeBytes/1048576.0:0.0} MiB"));
+            rows.Add(new("Active cube faces",Value:$"{gpu.RetainedFaces:N0}"));
+            rows.Add(new("Bounce cycles",Value:$"{gpu.VolumeIterations:N0}"));
             rows.Add(new("Fixture memory",Value:$"{gpu.FixtureBytes/1048576.0:0.0} MiB"));
             rows.Add(new("Cursor depth",Value:$"{gpu.CursorFaces} faces"));
         }

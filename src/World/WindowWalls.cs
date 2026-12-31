@@ -69,6 +69,11 @@ internal static class WindowWalls
             }
 
             var faces=new List<Facet>();
+            // Cut only the vertical course. Even where a wallpaper panel
+            // owns the face below, the trim still owns the horizontal cap.
+            if(trim)
+                foreach(var face in mesh.WorldFaces)
+                    if(face.Normal.Z>.99f)faces.Add(face);
             float depth=y-p.Front-level+(sash?.02f:0);
             var normal=front?-Vector3.UnitY:Vector3.UnitY;
             void Strip(int x0,int x1,int z0,int z1,bool opaque)

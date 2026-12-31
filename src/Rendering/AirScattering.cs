@@ -28,6 +28,7 @@ internal static partial class GpuShader
     // with depth above one may be in shadow.
     internal const string Scattering=@"
 uniform int airMode, airScope, airInside;
+uniform int airRoof;
 float airVisibility(sampler2D depthMap,vec3 projected,float biasValue) {
     if(biasValue<0. || any(lessThan(projected.xy,vec2(0.))) ||
        any(greaterThanEqual(projected.xy,vec2(1.))))return 1.;
@@ -289,9 +290,9 @@ vec4 lightInAir(vec3 point,vec3 units,float above,vec3 incident,vec4 moment) {
     vec3 axis=eye/units;
     bool room=airInside!=0;
     float height=max(0.,room?point.z:above);
-    // Physical distance. The room has a ceiling at Z=48 stored units.
+    // Physical distance. Use the room's actual raised ceiling.
     // Outdoors the mist thins above the local ground, even on a hill.
-    float reach=room?(48.-height)/max(.001,axis.z):(48.-height*units.z)/max(.001,eye.z);
+    float reach=room?(float(airRoof)-height)/max(.001,axis.z):(48.-height*units.z)/max(.001,eye.z);
     reach=min(room?64.:72.,reach);
     if(reach<=.001)return vec4(0.,0.,0.,1.);
     // Physical height above the local terrain sets the density at

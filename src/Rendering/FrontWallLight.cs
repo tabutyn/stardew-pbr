@@ -7,10 +7,11 @@ namespace StardewPBR;
 // Rows run from top to bottom. Doorways and the glass have zero covered area.
 internal sealed record FrontWallChart(int Width,int Rows,Vector4[] Samples)
 {
-    internal const int Pitch=4,Height=RoomTransport.Height/Pitch;
+    internal const int Pitch=4;
+    internal static int Bands(Scene scene)=>(scene.WallHeight+Pitch-1)/Pitch;
     internal static FrontWallChart Read(Scene scene)
     {
-        int width=(scene.W+Pitch-1)/Pitch;
+        int width=(scene.W+Pitch-1)/Pitch,band=Bands(scene);
         var planes=new SortedDictionary<int,HashSet<(int X,int Z)>>();
         foreach(var (id,cap) in scene.Frame.World.RoomTrim)
         {
@@ -25,7 +26,7 @@ internal sealed record FrontWallChart(int Width,int Rows,Vector4[] Samples)
                 var lo=Vector3.Min(a,Vector3.Min(b,c));var hi=Vector3.Max(a,Vector3.Max(b,c));
                 int y=(int)MathF.Round(a.Y);
                 if(!planes.TryGetValue(y,out var texels))planes.Add(y,texels=new());
-                for(int z=Math.Max(0,(int)lo.Z);z+.5f<hi.Z && z<RoomTransport.Height;z++)
+                for(int z=Math.Max(0,(int)lo.Z);z+.5f<hi.Z && z<scene.WallHeight;z++)
                 for(int x=Math.Max(0,(int)lo.X);x+.5f<hi.X && x<scene.W;x++)
                 {
                     float Side(Vector3 u,Vector3 v)=>(x+.5f-u.X)*(v.Z-u.Z)-(z+.5f-u.Z)*(v.X-u.X);
@@ -34,13 +35,13 @@ internal sealed record FrontWallChart(int Width,int Rows,Vector4[] Samples)
                 }
             }
         }
-        int rows=planes.Count*Height,offset=0;
+        int rows=planes.Count*band,offset=0;
         var samples=new Vector4[width*rows];
         foreach(var (y,pixels) in planes)
         {
             foreach(var (x,z) in pixels)
-                samples[offset+(Height-1-z/Pitch)*width+x/Pitch]+=new Vector4(x+.5f,y,z+.5f,1);
-            offset+=Height*width;
+                samples[offset+(band-1-z/Pitch)*width+x/Pitch]+=new Vector4(x+.5f,y,z+.5f,1);
+            offset+=band*width;
         }
         for(int i=0;i<samples.Length;i++)
         {
@@ -55,9 +56,10 @@ internal sealed unsafe partial class ShadowDevice
 {
     readonly Image wallSamples=new(),wallLight=new();
     int wallRows,wallGrid;
+    internal int WallBand {get;private set;}=1;
     void StartFrontWall(Scene scene)
     {
-        wallRows=0;
+        wallRows=0;WallBand=FrontWallChart.Bands(scene);
         if(!scene.Frame.Indoors || scene.Frame.World.RoomTrim.Count==0)return;
         var map=FrontWallChart.Read(scene);
         if(map.Rows==0)return;

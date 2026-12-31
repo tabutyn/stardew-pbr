@@ -391,8 +391,8 @@ internal sealed unsafe partial class ShadowDevice
     void PrepareCeiling(GpuFrame data,int x,int y)
     {
         Unit(13);bindTexture(Texture,wallRows>0?wallLight.Id:field.Id);
-        triple(wallGrid,wallLight.W,wallRows,FrontWallChart.Height);
-        four(ceilingGrid,RoomTransport.Pitch,RoomTransport.Height,ceilingMap.W,ceilingMap.H);
+        triple(wallGrid,wallLight.W,wallRows,WallBand);
+        four(ceilingGrid,RoomTransport.Pitch,data.Sky.Underground?RoomTransport.Height:data.World!.CeilingHeight,ceilingMap.W,ceilingMap.H);
         // The moving lamp depth texture is only needed for the final
         // composite. Reuse its sampler for indoor static paths.
         Unit(4);

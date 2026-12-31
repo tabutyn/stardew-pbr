@@ -4,11 +4,11 @@ namespace StardewPBR;
 
 // Inspection reads only completed production passes. Never bind the inspection
 // texture as lighting input. A readback is requested explicitly by the X panel.
-internal enum LightImage { Off, Sending, Received, Ceiling, Window, Wall, Texture, Shadow, Yard }
+internal enum LightImage { Off, Grid, Sending, Received, Ceiling, Window, Wall, Texture, Shadow, Yard }
 internal static class LightImages
 {
     internal static string Name(this LightImage source)=>source switch {
-        LightImage.Sending=>"Outgoing light", LightImage.Received=>"Returned light",
+        LightImage.Grid=>"3D probe grid",LightImage.Sending=>"Outgoing light", LightImage.Received=>"Returned light",
         LightImage.Ceiling=>"Ceiling probes", LightImage.Window=>"Through windows",
         LightImage.Wall=>"Front wall", LightImage.Texture=>"Farm texture",
         LightImage.Shadow=>"Sun visibility", LightImage.Yard=>"Lit ground", _=>"Off"};
@@ -38,14 +38,14 @@ internal sealed unsafe partial class ShadowDevice
     internal void Watch(LightImage mode,int x=-1,int y=-1)
     {
         if(mode==Watching && x==pickX && y==pickY)return;
-        Watching=mode;pickX=x;pickY=y;
+        Watching=mode;pickX=x;pickY=y;CubeView=null;
         Picture=null;directions=null;imageDue=0;
         newSelection=mode!=LightImage.Off;
         if(newSelection)RepaintLighting();
     }
     // glReadPixels cannot be issued on the game's GL context. Keep all reads
     // in the private context and restore the depth-only framebuffer state.
-    Vector4[] ReadLight(Image image,int w,int h,int y=0)
+    Vector4[] ReadLight(Image image,int w,int h,int y=0,int x=0)
     {
         var values=new Vector4[w*h];
         var readBuffer=(delegate* unmanaged<uint,void>)gl.Get("ReadBuffer");
@@ -54,7 +54,7 @@ internal sealed unsafe partial class ShadowDevice
         try
         {
             fixed(Vector4* dest=values)
-                ((delegate* unmanaged<int,int,int,int,uint,uint,void*,void>)gl.Get("ReadPixels"))(0,y,w,h,RGBA,Float,dest);
+                ((delegate* unmanaged<int,int,int,int,uint,uint,void*,void>)gl.Get("ReadPixels"))(x,y,w,h,RGBA,Float,dest);
         }
         finally
         {
@@ -98,6 +98,7 @@ internal sealed unsafe partial class ShadowDevice
     }
     void PublishPicture(GpuFrame data,bool active)
     {
+        if(Watching==LightImage.Grid)return;
         if(Watching==LightImage.Off)return;
         if(!active){Picture=null;return;}
         if(Watching==LightImage.Ceiling)return;

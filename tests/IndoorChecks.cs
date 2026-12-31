@@ -79,6 +79,14 @@ internal static class IndoorChecks
         var room=new Scene(new Frame(w,h,new byte[w*h*3],owners,sprites,Array.Empty<Vector2>())
             {Indoors=true,World=world});
         check(room.FrontOpen && room.RearOpen,"the transmission mask opens the structural wall, trim and furniture together");
+        check(new[]{3,4}.All(id=>room.Proxies[id].Mesh!.WorldFaces.Count(f=>f.CastsShadow && f.Normal.Z>.99f)==2),
+            "window cuts retain the rear and front trim tops above the pane and crossbar");
+        check(room.WallHeight==48 && room.CeilingHeight==72 && room.PanelHeight==66,
+            "the wall caps, isolated lamp and ceiling have separate elevations");
+        var tall=new Scene(room.Frame with {World=new WorldGeometry {WallRise=64,CeilingCenters=new[]{new Vector2(80,80)}}});
+        check(tall.CeilingHeight==88 && tall.FixedLights.Where(l=>l.Ceiling).All(l=>l.Point.Z==82) &&
+            ProbeLattice.Create(tall,tall.World.Landscape.Value).Span.Z==88,
+            "a higher course outside the crop raises the panel and probe ceiling together");
         var chart=FrontWallChart.Read(room);
         check(chart.Rows==12 && chart.Width==40 && chart.Samples.Sum(s=>s.W)*16==16*48-12*21 &&
             chart.Samples.Where(s=>s.W>0).All(s=>s.Y==128) && chart.Samples.Any(s=>s.W is >0 and <1),
@@ -99,7 +107,7 @@ internal static class IndoorChecks
         var center=new Vector2(120,48);
         var light=new CeilingLamp {Power=125,Tint=CeilingTint.Custom,Red=93,Green=213,Blue=27};
         var layouts=Enum.GetValues<CeilingShape>().Select(shape=>CeilingPanel.Samples(center,light with {Shape=shape}).ToArray()).ToArray();
-        check(layouts.All(set=>set.Length==4 && set.All(e=>e.Ceiling && e.Point.Z==42) &&
+        check(layouts.All(set=>set.Length==4 && set.All(e=>e.Ceiling && e.Point.Z==room.PanelHeight) &&
                   Vector3.Distance(set.Aggregate(Vector3.Zero,(sum,e)=>sum+e.Color),light.Color*1.25f)<1e-5f) &&
               layouts.Select(set=>set[0].Point).Distinct().Count()==layouts.Length &&
               !CeilingPanel.Samples(center,light with {Power=0}).Any(),

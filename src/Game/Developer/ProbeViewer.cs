@@ -18,10 +18,10 @@ internal sealed partial class DeveloperPanel
             && (source.Surface() || source==LightImage.Ceiling))
             GpuComposite.Device?.Watch(source,previous.X,previous.Y);
         else GpuComposite.Device?.Watch(source);
-        uploaded=null;
+        ClearCube();uploaded=null;
         imageBounds=mapRect=default;
         imageGain=source switch {
-            LightImage.Wall=>16, LightImage.Sending=>4, _=>1};
+            LightImage.Wall=>16, LightImage.Grid=>4, LightImage.Sending=>4, _=>1};
         if(source==LightImage.Off)
         {
             previewTexture?.Dispose();
@@ -33,6 +33,7 @@ internal sealed partial class DeveloperPanel
         sourceRect.Y+(p.Y-mapRect.Y)*sourceRect.Height/mapRect.Height);
     void PickProbe(Point p)
     {
+        if(GpuComposite.Device is { Watching:LightImage.Grid } gpu){PickCube(p,gpu);return;}
         if(!mapRect.Contains(p) || uploaded==null || !uploaded.Mode.Surface())return;
         var at=SampleAt(p);
         GpuComposite.Device?.Watch(uploaded.Mode,at.X,at.Y);
@@ -69,6 +70,7 @@ internal sealed partial class DeveloperPanel
         Box(new(x,y,w,4),Mint);
         Text(gpu.Watching.Name(),14,12,Paper,w-96,1);
         Text(imageGain+"x",w-67,13,Mint,54);
+        if(gpu.Watching==LightImage.Grid){DrawCube(batch,gpu,mouse);return;}
         if(gpu.Picture is not { } frame || frame.Mode!=gpu.Watching)
         {
             Text(gpu.PendingLights?"Reading probes...":gpu.Watching>=LightImage.Texture?
@@ -112,7 +114,7 @@ internal sealed partial class DeveloperPanel
         Box(new(mapRect.X-1,mapRect.Y-1,mw+2,mh+2),Slate);
         batch.Draw(previewTexture!,mapRect,sourceRect,Color.White);
         if(frame.Mode==LightImage.Wall)
-            for(int row=FrontWallChart.Height;row<frame.Height;row+=FrontWallChart.Height)
+            for(int row=gpu.WallBand;row<frame.Height;row+=gpu.WallBand)
                 Box(new(mapRect.X,mapRect.Y+mh*row/frame.Height,mw,1),Slate);
         if(surface)
         {

@@ -312,6 +312,7 @@ internal sealed unsafe partial class ShadowDevice
             chartModels==null || !chartModels.TryGetTarget(out var models) || !ReferenceEquals(models,data.Landscape);
         if(reset)
         {
+            resetVolume=true;volumeSourcesReady=false;
             roomReturn=ceiling;
             if(!ceiling){overhead.Models=Array.Empty<ModelInstance>();overheadValid=false;}
             StartChart(scene);
@@ -408,7 +409,7 @@ internal sealed unsafe partial class ShadowDevice
             else dirtyProbes[next]=new(frame,frame+7,phase+1);
             int x=next.X*PatchSize,y=next.Y*PatchSize;
             int w=Math.Min(PatchSize,geometry.W-x),h=Math.Min(PatchSize,geometry.H-y);
-            if(phase==0)TraceIntervals(data,x,y,w,h);
+            if(phase==0){TraceIntervals(data,x,y,w,h);volumeSourcesReady=true;}
             Unit(11);bindTexture(Texture,resolved.Id);
             // Blend only reflected energy. Immediate light is never delayed,
             // and the final pass overwrites any remaining energy exactly.
@@ -430,6 +431,7 @@ internal sealed unsafe partial class ShadowDevice
         }
         use(composite);
     }
+    bool resetVolume;
     void BindChart(GpuFrame data)
     {
         bool environment=data.World is { } world &&
@@ -464,6 +466,8 @@ internal sealed unsafe partial class ShadowDevice
             probeStarted=null;
         }
         PendingLights|=dirtyProbes.Count!=0;
+        UpdateVolume(data,active,resetVolume);
+        resetVolume=false;
         PublishPicture(data,active);
         ProbeSubmitMs=(System.Diagnostics.Stopwatch.GetTimestamp()-start)*1000.0/System.Diagnostics.Stopwatch.Frequency;
         // Alpha carries the per-sample cache weight. Missing cells always
@@ -474,6 +478,13 @@ internal sealed unsafe partial class ShadowDevice
         number(U("inspectLight"),(int)Inspect);
         void Sample(int unit,Image map){Unit(unit);bindTexture(Texture,active?map.Id:field.Id);}
         Sample(9,geometry);Sample(10,spread);Sample(11,nearBounce);
-        Sample(14,outgoing);Sample(15,nearDirection);
+        if(volumeReady && !flatOutdoor && Lattice is { } grid && Inspect!=LightInspection.Send)
+        {
+            var l=grid.Layers[0];
+            Vec("volumeCount",new(l.X,l.Y,l.Z));Vec("volumeLow",grid.Low);Vec("volumeSpan",grid.Span);
+            Sample(14,published);
+        }
+        else {Vec("volumeCount",default);Sample(14,outgoing);}
+        Sample(15,nearDirection);
     }
 }

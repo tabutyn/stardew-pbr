@@ -41,6 +41,7 @@ internal sealed unsafe partial class ShadowDevice
     const uint Texture=0x0DE1,Color=0x8CE0,RGBA=0x1908;
     sealed class Image
     {
+        internal bool Half,Bytes;
         internal uint Id;
         internal int W,H;
     }
@@ -110,6 +111,7 @@ internal sealed unsafe partial class ShadowDevice
                 output.Replace("results[2];","results[3];")+"#define SCATTER results[2]\n";
             InitializeProbes(three);
             InitWindows();
+            VolumeInit(output);
             InitializeIntervals(output);
             uint id;
             ((delegate* unmanaged<int,uint*,void>)gl.Get("GenFramebuffers"))(1,&id);fbo=id;
@@ -143,9 +145,9 @@ internal sealed unsafe partial class ShadowDevice
         if(image.W==w && image.H==h)return;
         image.W=w;image.H=h;
         ((delegate* unmanaged<uint,int,int,int,int,int,uint,uint,void*,void>)gl.Get("TexImage2D"))
-            (Texture,0,depth?0x8CAC:(image==cursorFilm || image==cursorChart || image==cursorOdd || image==cursorEven || image==occlusionMap || image==spread || image==outgoing || image==nearBounce ||
+            (Texture,0,depth?0x8CAC:image.Bytes?0x8229:(image.Half || image==cursorFilm || image==cursorChart || image==cursorOdd || image==cursorEven || image==occlusionMap || image==spread || image==outgoing || image==nearBounce ||
                 image==intervalsA || image==intervalsB || image==resolved ||
-                image==scattered || image==directionsA || image==directionsB || image==resolvedDirection || image==nearDirection || image==ceilingMap || image==ceilingScratch || image==roomRoutes || image==roomReflect)?0x881A:0x8814,w,h,0,depth?Depth:RGBA,Float,null);
+                image==scattered || image==directionsA || image==directionsB || image==resolvedDirection || image==nearDirection || image==ceilingMap || image==ceilingScratch || image==roomRoutes || image==roomReflect)?0x881A:0x8814,w,h,0,depth?Depth:image.Bytes?0x1903u:RGBA,image.Bytes?0x1401u:Float,null);
         CheckError();
     }
     void Complete()
@@ -364,6 +366,22 @@ internal sealed unsafe partial class ShadowDevice
         Vec("skyRadiance",data.World?.Frame.Indoors==true || data.Sky.Underground?Vector3.Zero:data.Sky.DiffuseSky);
         Vec("ambient",data.Ambient);Vec("eye",data.Eye);four(U("center"),data.Source.X,data.Source.Y,data.Source.Z,data.CursorGain);
         Vec("beam",data.Sky.Beam);Vec("sunDir",data.Sky.Direction);
+        var lamp=data.Settings.Ceiling;
+        int panels=0;
+        float panelHeight=data.World?.PanelHeight??CeilingPanel.Height;
+        if(data.Isolated && lamp.Power>0)
+        {
+            foreach(var center in data.World!.Frame.World.CeilingCenters)
+            {
+                if(data.Window is View crop && (center.X<crop.X-16 || center.X>crop.X+crop.Width+16 ||
+                   center.Y-panelHeight<crop.Y-16 || center.Y-panelHeight>crop.Y+crop.Height+16))continue;
+                Vec($"panelCenters[{panels++}]",new(center,0));
+                if(panels==32)break;
+            }
+            Vec("panelColor",lamp.Color*(1500*MathF.Sqrt(lamp.Power*.01f*CeilingPanel.Gain(data.Sky))));
+        }
+        four(U("ceilingSource"),panels,panelHeight,lamp.Size,(int)lamp.Shape);
+        number(U("airRoof"),data.World?.CeilingHeight??RoomTransport.Height);
         number(U("count"),n);number(U("preview"),data.Preview?1:0);number(U("occlude"),data.Shadows?1:0);
         number(U("fixedCount"),data.Fixtures.Count);
         number(U("reflectorCount"),reflectors.Count);
@@ -504,6 +522,7 @@ internal sealed unsafe partial class ShadowDevice
     }
     void ReleaseComposite()
     {
+        ReleaseVolume();
         if(composite==0)return;
         if(probeTimer!=0)
         {

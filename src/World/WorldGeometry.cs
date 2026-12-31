@@ -14,6 +14,7 @@ internal sealed class WorldGeometry
     public uint[]? Rock, RockPaint, RailPaint, PortalStone;
     internal OutsideGround? OutsideGround;
     internal WindowLight FrontGlass=WindowLight.Empty;
+    internal int WallRise;
     internal Vector2[] CeilingCenters=Array.Empty<Vector2>();
     internal LakeSediment? BottomArt;
     internal RiverStone? BedStone;

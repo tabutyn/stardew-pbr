@@ -44,7 +44,7 @@ internal sealed unsafe partial class ShadowDevice
                     if(ink==0)continue;
                     float z=body.LocalHeight(x,y)+data.Supports[i];
                     var p=new Vector3(x+.5f,y+.5f+z,z)+body.BodyOffset;
-                    if(z<0 || z>=RoomTransport.Height || !data.Windows.Admits(p,dir))continue;
+                    if(z<0 || z>=(data.World?.CeilingHeight??RoomTransport.Height) || !data.Windows.Admits(p,dir))continue;
                     var normal=data.Scale.Normal(body.LocalNormal(x,y));
                     float cosine=Vector3.Dot(normal,data.Sky.Direction);
                     if(cosine<=0)continue;

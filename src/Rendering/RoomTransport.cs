@@ -1,17 +1,19 @@
 namespace StardewPBR;
 
 // The cutaway art omits the ceiling. Estimate an unpainted diffuse return
-// three tiles above indoor floors. This is a lighting boundary condition,
+// above the wall caps. This is a lighting boundary condition,
 // never a visible surface or an extra shadow caster.
 internal static class RoomTransport
 {
+    // The standard wall rise and cave enclosure. A room with trim has a separate roof.
     internal const int Height=48, Pitch=16, Steps=5;
     // Radius-two separable filters plus a ring of receiving taps.
-    // Projections of raised receivers may be up to Height further south.
+    // Include the extra extent between the wall cap and the lighting ceiling.
     internal const int Halo=(2*Steps+1)*Pitch;
     internal const int Width=(4*RadianceCascades.Block+2*Halo)/Pitch;
-    internal const int Rows=Width+Height/Pitch;
-    internal const int Margin=Halo+Pitch+Height;
+    const int VerticalTiles=(Height+CeilingPanel.Clearance+Pitch-1)/Pitch;
+    internal const int Rows=Width+VerticalTiles;
+    internal const int Margin=Halo+Pitch*(1+VerticalTiles);
 
     // Clip padded room edges while keeping two uncovered texels for
     // the separable filter. All origins stay on the same patch lattice.

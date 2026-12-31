@@ -27,10 +27,11 @@ internal sealed record CeilingLamp
 // cascade senders. Keep integrated power fixed as the footprint changes.
 internal static class CeilingPanel
 {
-    internal const float Height=42, Width=24;
+    internal const int Clearance=24,Drop=6;
+    internal const float Height=RoomTransport.Height+Clearance-Drop, Width=24;
     internal static float Gain(Sky sky)=>1+1.5f*sky.PaneDarkness;
     internal static IEnumerable<Emitter> Samples(Vector2 center)=>Samples(center,RenderSettings.Current.Ceiling);
-    internal static IEnumerable<Emitter> Samples(Vector2 center,CeilingLamp lamp)
+    internal static IEnumerable<Emitter> Samples(Vector2 center,CeilingLamp lamp,float elevation=Height)
     {
         if(lamp.Power==0)yield break;
         var color=lamp.Color*(lamp.Power/400f);
@@ -43,7 +44,7 @@ internal static class CeilingPanel
                 CeilingShape.Twin=>new Vector2(x,.52f*y),
                 CeilingShape.Ring=>new Vector2((x-y)*.5f,(x+y)*.5f),
                 _=>new Vector2(x,y)};
-            yield return new(new(center+offset*r,Height),color,144){Ceiling=true};
+            yield return new(new(center+offset*r,elevation),color,144){Ceiling=true};
         }
     }
 

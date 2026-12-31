@@ -15,6 +15,10 @@ internal sealed class IndoorWallpaper
     readonly Dictionary<(int X,int Y),IndoorWall.Trim> borders=new();
     readonly HashSet<(int X,int Y)> floor=new();
     internal RoomPerimeter? Perimeter {get;}
+    // Measure across the whole map before the capture rectangle can crop
+    // an upper course or hide an adjacent room.
+    internal int WallRise=>Math.Max(borders.Values.Select(t=>t.Height).DefaultIfEmpty().Max(),
+        wallSpans.Select(w=>w.Bottom-w.Top).DefaultIfEmpty().Max());
     readonly IndoorWall.Span[] wallSpans=Array.Empty<IndoorWall.Span>();
     readonly Dictionary<(int X,int Y),IndoorWall.Span> mounts=new();
 
