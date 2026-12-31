@@ -25,15 +25,37 @@ static class ArchitectureAudit
     {
         if(land==null)yield break;
         foreach(var (link,high,low) in land.LandingPorts())
+        {
+            var upper=Gap(high,out int u);
+            var lower=Gap(low,out int v);
             yield return new {link,high.X,high.Y,top=land.At(high.X,high.Y).Asset?.Key.Id,
                 bottom=land.At(low.X,low.Y).Asset?.Key.Id,assembledUpper=high.Gap(land),
-                assembledLower=low.Gap(land),upper=Gap(high),lower=Gap(low)};
+                assembledLower=low.Gap(land),upper,lower,
+                highContact=upper>.01f?Contact(high,u):null,lowContact=lower>.01f?Contact(low,v):null};
+        }
 
-        float Gap(SpriteLandscape.Port port)
+        // Preserve the two writers at the largest discontinuity. Reading a
+        // tile centre misses partial cutouts and thin caps at the border.
+        object Contact(SpriteLandscape.Port port,int worstSample)
         {
+            var (x,y)=port.Vertex(worstSample);
+            int dx=port.Dx,dy=port.Dy;
+            object Owner(int x,int y)
+            {
+                int i=y*width+x;
+                return new {x,y,source=terrain.SourceAt(i).ToString(),writer=terrain.ContributorAt(i)};
+            }
+            return new {rock=Owner(x-Math.Max(dx,0),y-Math.Max(dy,0)),
+                ground=Owner(x+Math.Min(dx,0),y+Math.Min(dy,0))};
+        }
+
+        float Gap(SpriteLandscape.Port port,out int worstSample)
+        {
+            worstSample=0;
             float gap=0;
             for(int k=0;k<16;k++)
             {
+                float previous=gap;
                 var (x,y)=port.Vertex(k);
                 int i=y*width+x;
                 if(port.Dx!=0)
@@ -45,6 +67,7 @@ static class ArchitectureAudit
                 else for(int u=0;u<=1;u++)
                     gap=Math.Max(gap,Math.Abs(terrain.GroundEdge(i-width,x+u,y-1,u-.5f).Bottom.Z-
                         terrain.GroundEdge(i,x+u,y,u-.5f).Top.Z));
+                if(gap>previous)worstSample=k;
             }
             return gap;
         }
