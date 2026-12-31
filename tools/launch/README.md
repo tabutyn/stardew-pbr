@@ -1,16 +1,16 @@
 # Stardew PBR - Latest
 
-One shortcut fetches shared `main`, advances a clean checkout when safe, builds the committed revision once and opens your configured offline Standard Farm. Press **X** in play or orbit for **Scenes** and **Graphics**. With no explicit Standard Farm profile, Latest opens the title screen. The launcher rejects the retired `terrain` and `objects` arguments. Old start-view files have no effect.
+**Stardew PBR - Latest** opens a configured offline Standard Farm or the title screen. Press **X** for graphics controls. Left-drag a surface to orbit around it and press **Esc** to return to play. The launcher accepts no alternate worlds or start views.
 
-Keep the existing offline game, saves and drafts. Choose a **copy** of a Standard Farm save for development. Close an existing game before launching another. Use the preparation command to test the paths and build without starting SMAPI.
+Use a **copy** of a Standard Farm save for development. Close any running game before starting another. The preparation commands below check paths, fetch shared `main` and build the mod without starting SMAPI or moving shortcuts.
 
 ## Upgrade from the two review shortcuts
 
 1. Update the checkout containing your launcher to the latest shared `main`. Preserve any local changes. The running launcher only picks up new script code on its next invocation.
 2. Run the preparation and install commands for your platform below. Keep **Stardew PBR - Latest** as the only shortcut. Unpin the retired entries from your Dock, taskbar or favorites. Check custom shortcuts and copies from other checkouts manually.
-3. Open **Latest**. Use **X → Scenes → By place → Developer yard** for exhibits, **X → Scenes → Edit terrain here** for the current map, or **By topic** to find a review route.
+3. Open **Latest**. If your save starts with a story event, finish the dialogue before inspecting the world. Loading the same save again can replay the event.
 
-The updated installer, successful preparation and normal startup archive recognized Object Review and Terrain Review shortcuts from the applications menu and desktop. The migration checks the launcher path and generated contents, skips customized or linked entries and keeps recovered shortcuts under the following user folders with a `.disabled` suffix.
+Installation and normal startup archive recognized Object Review and Terrain Review shortcuts from the applications menu and desktop. The migration checks the launcher path and generated contents, skips customized or linked entries and keeps recovered shortcuts under the following user folders with a `.disabled` suffix.
 
 | System | Archive |
 | --- | --- |
@@ -18,7 +18,7 @@ The updated installer, successful preparation and normal startup archive recogni
 | Linux | `$XDG_STATE_HOME/stardew-pbr-launcher/retired` (defaults to `~/.local/state/stardew-pbr-launcher/retired`) |
 | Windows | `%LOCALAPPDATA%\StardewPBRLauncher\RetiredShortcuts` |
 
-Existing Standard Farm profile settings still work. The migration leaves saves, notes, approvals, terrain edits and graphics preferences in place.
+Migration preserves saves, notes, approvals, saved terrain and graphics preferences. The retired `terrain` and `objects` commands fail before reading settings.
 
 ## macOS and Linux
 
@@ -40,7 +40,7 @@ bash tools/launch/launch.sh --prepare
 bash tools/launch/launch.sh install
 ```
 
-The installer creates **Stardew PBR - Latest** under **Applications → Stardew PBR** on Mac or in the Linux applications menu. Use `bash tools/launch/launch.sh` to run directly. Existing `terrain_profile`, `terrain_game` and `terrain_save` are the fallback when `latest_save` is unset.
+The installer creates **Stardew PBR - Latest** under **Applications → Stardew PBR** on Mac or in the Linux applications menu. Use `bash tools/launch/launch.sh` to run directly. Set `latest_save=''` to open the title screen. Only configurations without `latest_save` or `latest_profile` fall back to an existing `terrain_save` and its game and profile.
 
 ## Windows
 
@@ -63,8 +63,8 @@ powershell -NoProfile -ExecutionPolicy Bypass -File tools/launch/Launch.ps1 -Pre
 powershell -NoProfile -ExecutionPolicy Bypass -File tools/launch/Launch.ps1 -Install
 ```
 
-The Start menu entry prefers `LatestRuntime`, then an existing `TerrainRuntime` with a save. A legacy `Runtime` alone opens the title screen.
+To open the title screen, omit `Save` from `LatestRuntime`. If the entire `LatestRuntime` entry is absent, the launcher can use an existing `TerrainRuntime` with a save. A legacy `Runtime` alone opens the title screen.
 
 ## Shared work
 
-The launcher reads review records, graphics defaults and terrain from your checkout even when it builds in the cache. It never pushes. Commit and sync intentional changes to `graphics-defaults.json`, `sprite-inventory.json`, `world-notes.json`, `world-note-deletions.json` and `terrain-edits/` through Git. If an incoming change overlaps a draft, reconcile the draft before relying on updated review records.
+Latest caches one build per commit. It advances local `main` only when safe and keeps a committed local `main` that includes newer work. It never pushes. Notes, approvals, graphics defaults and saved terrain stay outside the build cache. Commit and sync intentional changes to `graphics-defaults.json`, `sprite-inventory.json`, `world-notes.json`, `world-note-deletions.json` and `terrain-edits/` through Git. If an incoming change overlaps a draft, reconcile the draft before relying on updated review records.

@@ -2,20 +2,20 @@
 set -euo pipefail
 
 script="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd -P)/launch.sh"
-mode=${1:-game}
 settings="${XDG_CONFIG_HOME:-$HOME/.config}/stardew-pbr-launcher/settings.sh"
 cache="${XDG_CACHE_HOME:-$HOME/.cache}/stardew-pbr-launcher"
 
 die() { printf '%s\n' "$*" >&2; exit 1; }
 
-prepare=false
-case "$mode" in
-    game) [[ ${2:-} != --prepare ]] || prepare=true ;;
-    install) ;;
-    --prepare) prepare=true ;;
-    *) die "Use Stardew PBR - Latest. Choose the yard or terrain editor in X > Scenes." ;;
+# Existing Latest shortcuts pass game. No command may select a scene.
+usage='Usage: bash launch.sh [--prepare|install]'
+if [[ $# == 2 && $1 == game && $2 == --prepare ]]; then shift; fi
+[[ $# -le 1 ]] || die "$usage"
+readonly launch_action=${1-game}
+case "$launch_action" in
+    game|install|--prepare) ;;
+    *) die "$usage" ;;
 esac
-[[ $# -le 1 || ( $# == 2 && $mode == game && $prepare == true ) ]] || die "Usage: bash launch.sh [--prepare|install]"
 
 platform=$(uname -s)
 case "$platform" in
@@ -67,7 +67,7 @@ retire_shortcuts() {
     done
 }
 
-if [[ $mode == install ]]; then
+if [[ $launch_action == install ]]; then
     mkdir -p "$menu"
     label='Stardew PBR - Latest'
     latest="$menu/$(shortcut_name game "$label")"
@@ -85,28 +85,25 @@ fi
 source "$settings"
 repo=$(cd -- "${repo:?Set repo in $settings}" && pwd -P)
 game=${game:?Set game in $settings}
-profile=${profile:?Set profile in $settings}
-save=
+# Old settings can still supply a farm. An explicit empty latest_save opens the title.
+if [[ -z ${latest_save+x} && -z ${latest_profile:-} && -n ${terrain_save:-} ]]; then
+    game=${terrain_game:-$game}
+    latest_profile=${terrain_profile:-}
+    latest_save=$terrain_save
+fi
+profile=${latest_profile:-${profile:?Set profile in $settings}}
+save=${latest_save:-}
 startup=game
 edits=${terrain_edits:-"$repo/terrain-edits"}
-if [[ -n ${latest_save:-} ]]; then
-    profile=${latest_profile:-$profile}
-    save=$latest_save
-    startup=play
-elif [[ -n ${terrain_save:-} ]]; then
-    startup=play
-    game=${terrain_game:-$game}
-    profile=${terrain_profile:-$profile}
-    save=$terrain_save
-fi
 game=$(cd -- "$game" && pwd -P)
 profile=$(cd -- "$profile" && pwd -P)
 saves="$profile/StardewValley/Saves"
 dotnet=${dotnet:-dotnet}
 [[ -x $game/StardewModdingAPI && -f $game/StardewModdingAPI.dll ]] || die "The offline SMAPI game is missing in $game."
-if [[ $startup != game ]]; then
+if [[ -n $save ]]; then
+    startup=play
     case "$save" in
-        ''|.|..|*/*|*\\*) die "Set a local offline save folder name in $settings." ;;
+        .|..|*/*|*\\*) die "Set a local offline save folder name in $settings." ;;
     esac
     [[ -f $saves/$save/$save ]] || die "The configured offline save is missing in $saves."
 fi
@@ -116,15 +113,14 @@ mkdir -p "$cache"
 mkdir "$lock" 2>/dev/null || die "Another Stardew PBR launcher is starting or running."
 trap 'rmdir "$lock"' EXIT
 trap 'exit 1' HUP INT TERM
-if [[ $prepare == false ]] && command -v pgrep >/dev/null &&
+if [[ $launch_action == game ]] && command -v pgrep >/dev/null &&
     pgrep -f '(^|/)(StardewModdingAPI|Stardew Valley)( |$)' >/dev/null; then
     die "Close the running Stardew session before starting another."
 fi
 printf 'Checking the latest shared version...\n'
 git -C "$repo" fetch --no-tags origin main
 revision=$(git -C "$repo" rev-parse origin/main)
-# Use a committed local review build when it contains all of shared
-# main. Never mix newer review decisions with older geometry on launch.
+# A local main ahead of shared main may include newer approved geometry.
 if [[ $(git -C "$repo" symbolic-ref --quiet --short HEAD || true) == main ]]; then
     if git -C "$repo" merge-base --is-ancestor "$revision" HEAD; then
         revision=$(git -C "$repo" rev-parse HEAD)
@@ -146,9 +142,9 @@ if [[ ! -f $build/ready || ! -s $mod/StardewPBR.dll || ! -f $mod/manifest.json ]
         -p:DebugType=none -p:IncludeSourceRevisionInInformationalVersion=false -p:NuGetAudit=false -o "$mod"
     printf '%s\n' "$revision" > "$build/ready"
 fi
-retire_shortcuts
 printf 'Stardew PBR - Latest ready (%s).\n' "$revision"
-[[ $prepare == true ]] && exit 0
+[[ $launch_action == --prepare ]] && exit 0
+retire_shortcuts
 
 cd -- "$game"
 XDG_CONFIG_HOME="$profile" SMAPI_MODS_PATH="$mods" SMAPI_NO_TERMINAL=true \

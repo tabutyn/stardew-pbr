@@ -1,8 +1,10 @@
+[CmdletBinding(DefaultParameterSetName='Launch', PositionalBinding=$false)]
 param(
-    [ValidateSet('game')][string]$Mode = 'game',
+    # Older Latest shortcuts pass -Mode game. Reject extra or retired modes before any side effects.
+    [Parameter(Position=0)][ValidateSet('game')][string]$Mode = 'game',
     [string]$SettingsFile,
-    [switch]$Install,
-    [switch]$PrepareOnly
+    [Parameter(ParameterSetName='Install')][switch]$Install,
+    [Parameter(ParameterSetName='Launch')][switch]$PrepareOnly
 )
 $ErrorActionPreference = 'Stop'
 $launcher = Join-Path $env:LOCALAPPDATA 'StardewPBRLauncher'
@@ -63,15 +65,11 @@ try {
     }
 
     $repo = (Resolve-Path -LiteralPath $settings.Repo).Path
-    $runtime = $settings.Runtime
-    $startup = 'game'
-    if ($settings.LatestRuntime.Save) {
-        $runtime = $settings.LatestRuntime
-        $startup = 'play'
-    } elseif ($settings.TerrainRuntime.Save) {
-        $runtime = $settings.TerrainRuntime
-        $startup = 'play'
-    }
+    # Only fall back to a legacy profile when the user has no Latest profile.
+    $runtime = $settings.LatestRuntime
+    if (!$runtime -and $settings.TerrainRuntime.Save) { $runtime = $settings.TerrainRuntime }
+    $startup = if ($runtime.Save) { 'play' } else { 'game' }
+    if (!$runtime) { $runtime = $settings.Runtime }
     $game = (Resolve-Path -LiteralPath $runtime.Game).Path
     $exe = Join-Path $game 'StardewModdingAPI.exe'
     $profileDirectory = (Resolve-Path -LiteralPath $runtime.Profile).Path
@@ -114,7 +112,7 @@ try {
     }
     $revision = & git -C $repo rev-parse origin/main
     if ($LASTEXITCODE -or $revision -notmatch '^[0-9a-f]{40}$') { throw 'Could not identify shared main.' }
-    # Advance shared preferences and review records only when local drafts are safe.
+    # Only advance main when the local notes, approvals and drafts are safe.
     $branch = & git -C $repo branch --show-current
     if ($branch -eq 'main') {
         & git -C $repo merge-base --is-ancestor $revision HEAD
@@ -152,9 +150,9 @@ try {
         Set-Content -LiteralPath $ready -Value $revision
     }
 
-    Move-RetiredStardewShortcuts
     Write-Host "$name ready ($revision)."
     if (!$PrepareOnly) {
+        Move-RetiredStardewShortcuts
         $edits = if ($settings.TerrainEdits) { $settings.TerrainEdits } else { Join-Path $repo 'terrain-edits' }
         $variables = @{
             APPDATA = $profileDirectory
