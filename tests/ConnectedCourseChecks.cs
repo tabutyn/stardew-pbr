@@ -4,10 +4,42 @@ namespace StardewPBR;
 
 internal static class ConnectedCourseChecks
 {
+    static void CheckAssignments(Action<bool,string> check)
+    {
+        const string sheet="outdoorsTileSheet";
+        var key=new SpriteKey(sheet,542);
+        var wall=SpriteTile.Get(new(sheet,517));
+        var choices=new Dictionary<SpriteKey,SpriteTile>();
+        TerrainSpriteMap Build()
+        {
+            var builder=new TerrainSpriteMap.Builder(2,4,TerrainLayout.Farm,choices);
+            for(int x=0;x<2;x++)
+            for(int y=0;y<4;y++)
+            {
+                builder.Add(x,y,new(sheet,"Back",175,TerrainRole.Ground));
+                int id=new[]{467,492,542,543}[y];
+                builder.Add(x,y,new(sheet,"Buildings",id,TerrainRole.Base),sample:(u,v)=>0xff112233);
+            }
+            return builder.Finish();
+        }
+        var original=Build();
+        choices[key]=wall;
+        var edited=Build();
+        choices.Clear();
+        check(Enumerable.Range(0,2).All(x=>edited.Landscape!.At(x,2).Asset==wall &&
+            edited.Landscape.Source(x,2) is { } layer && layer.Source.Id==542 &&
+            layer.Source.Role==TerrainRole.Wall && layer.Tile==wall && layer.Color(0)==0xff112233),
+            "sprite reassignment uses the chosen rigid body at each placement without swapping the paint");
+        check(original.Landscape!.At(0,2).Asset==SpriteTile.Get(key) &&
+            Build().Landscape!.At(0,2)==original.Landscape.At(0,2),
+            "restoring the original sprite assignment reproduces the original placement");
+    }
+
     internal static void Run(Action<bool,string> check)
     {
         CheckBoundaryShelf(check);
         CheckCatalog(check);
+        CheckAssignments(check);
         CheckLongField(check);
         const int width=18,height=24;
         const string rock="outdoorsTileSheet";

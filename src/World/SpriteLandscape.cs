@@ -151,7 +151,7 @@ internal sealed partial class SpriteLandscape
         foreach(var (x,y,s) in map.Stamps())
         {
             int i=y*Width+x;
-            var asset=SpriteTile.Get(new(s.Family,s.Id));
+            var asset=map.Asset(s);
             if(s.Layer=="Back")surfaces[i]??=asset;
             if(owners[i]!=null || !asset.Barrier)continue;
             grid[i]=new(asset,0);
@@ -1108,7 +1108,7 @@ internal sealed partial class SpriteLandscape
             int i=y*Width+x;
             string function=owners[i]==s?"instance":
                 region[i]==-3 && s.Layer=="Back"?"flight":
-                SpriteTile.Get(new(s.Family,s.Id)).Barrier?"covered":
+                map.Asset(s).Barrier?"covered":
                 s.Layer=="Back" && region[i]==-2?"underlay":
                 s.Family=="outdoorsTileSheet" && s.Id is 265 or 266 or 269 or 270 or 343?"paint":
                 // The second outdoor atlas has bridge and quarry overlays.
