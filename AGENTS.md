@@ -6,7 +6,7 @@ See the [development instructions](README.md#development) for the build and test
 
 ## Shared world geometry and rendering
 
-Gameplay, orbit, the developer yard and terrain editing must use the same world geometry and renderer. Add review destinations to the shared X scene catalog and graphics experiments to X → Graphics. Use only Stardew PBR - Latest on every platform. The separate Object Review and Terrain Review launchers are retired. Never create, invoke or pin them. Use X → Scenes for the developer yard and terrain editor. See [launcher migration](tools/launch/README.md) when upgrading an existing machine. Preserve the user’s starting location and avoid forcing a review stop at startup. Make improvements in the common mod path. Tools may select a scene, camera, lighting or diagnostic channel. Do not develop separate tool meshes, shadow proxies or preview-only renderers.
+Gameplay, orbit and diagnostics must consume the same published world and rendering pipeline. Use only Stardew PBR - Latest on every platform. The user retired the synthetic review yard and interactive terrain editor. Do not restore their scenes, controls, launchers or special geometry. Keep existing terrain data and native save files intact. Keep graphics controls in X and use native locations and poses when inspecting content. Do not develop separate tool meshes, shadow proxies or preview-only renderers.
 
 - Assemble the static world from reusable ground, wall, cliff, stair and other sprite models, using native tile layers and saved terrain guides for placement and joins. Reuse unchanged geometry across frames.
 - Couple each dynamic sprite to its corresponding 3D model, pose and transform. Share repeated mesh data and update the affected instances when the game changes.
