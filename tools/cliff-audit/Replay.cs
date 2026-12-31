@@ -35,15 +35,14 @@ static class Replay
                     for(int y=0;y<l.LayerHeight;y++)
                     for(int x=0;x<l.LayerWidth;x++)
                     {
-                        if(l.Tiles[x,y] is not { } t)continue;
+                        var drawn=l.Tiles[x,y];
+                        if(MapTerrain.FirstFrame(drawn) is not { } t || t.TileIndex<0)continue;
                         var sheet=t.TileSheet;
+                        if(sheet.SheetWidth<=0)continue;
                         if(!ids.ContainsKey(sheet))ids.Add(sheet,ids.Count);
                         string image=Sheet.Key(sheet.ImageSource);
-                        string family=ShoreCatalog.Family(image);
-                        if(family=="outdoorsTileSheet" && sheet.SheetWidth!=25 ||
-                            family=="outdoorsTileSheet2" && sheet.SheetWidth!=16)family=image;
-                        int id=t is AnimatedTile a?a.TileFrames[0].TileIndex:t.TileIndex;
-                        if(id<0)continue;
+                        string family=TerrainSprite.SheetFamily(image,sheet.SheetWidth);
+                        int id=t.TileIndex;
                         var role=TerrainSprite.Classify(name[5..],family,sheet.SheetWidth,l.Id,x,y,id,layout);
                         if(!sheets.TryGetValue(image.Replace("/spring_","/"+season+"_"),out var art))
                             sheets.TryGetValue(image,out art);
@@ -51,7 +50,7 @@ static class Replay
                         uint Pixel(int i,int j)=>BitConverter.ToUInt32(art!.Bytes,4*((v+j)*art.Width+u+i));
                         if(!sheets.TryGetValue(image,out var spring))spring=art;
                         uint Profile(int i,int j)=>BitConverter.ToUInt32(spring!.Bytes,4*((v+j)*spring.Width+u+i));
-                        b.Add(x,y,new(family,l.Id,id,role),ids[sheet],t is AnimatedTile,
+                        b.Add(x,y,new(family,l.Id,id,role),ids[sheet],drawn is AnimatedTile,
                             art!=null && u+16<=art.Width && v+16<=art.Height?Pixel:null,
                             l.Id!="Back" && spring!=null && u+16<=spring.Width && v+16<=spring.Height?Profile:null);
                     }

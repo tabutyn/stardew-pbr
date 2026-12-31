@@ -1,6 +1,47 @@
 # Terrain ownership and vertical cliffs
 
-## Implementation and verification on top of `c536ac9`
+## Elevation relationships from `a0fb52b` to `eab03c2`
+
+The original 129 rejected relationships consisted of 117 front courses, two continuous walls, five rear crests and five side crests. After merging main through `143963c` and rebuilding the catalog, 26 remain across 17 layouts. The number of candidate relationships changed from 382 to 214. A field is a connected region of ground. Restoring a missing middle stone can eliminate a false field entirely, so field IDs and individual relationships cannot be compared one to one between builds.
+
+| Layouts with an original conflict | Rejected before | Rejected now | Contributing locations now | Locations with an unequal final edge |
+| --- | ---: | ---: | ---: | ---: |
+| Railroad | 49 | 3 | 55 | 2 |
+| Forest | 6 | 1 | 4 | 0 |
+| Forest, two ice festivals | 12 | 2 | 8 | 0 |
+| Forest, two flower festivals | 14 | 4 | 146 | 8 |
+| Forest sewer cleanup | 2 | 0 | 0 | 0 |
+| Backwoods | 2 | 1 | 2 | 1 |
+| Four Corners | 1 | 1 | 1 | 0 |
+| Hill-top | 6 | 4 | 7 | 2 |
+| Island Farm | 1 | 0 | 0 | 0 |
+| Island North, South, Secret and West | 16 | 0 | 0 | 0 |
+| Mountain | 4 | 3 | 58 | 37 |
+| Town plus six Christmas, egg and fair variants | 14 | 7 | 132 | 21 |
+| Two Town Halloween variants | 2 | 0 | 0 | 0 |
+| **Total** | **129** | **26** | **413** | **71** |
+
+### What changed
+
+* Railroad had 106 proposed links. Missing mid-wall frames divided continuous rock into separate patches of ground. Registering the solid stone frames and requiring a crest and a foot for a full height equation leaves seven proposals. Partial pieces remain visible. Each of the 202 original #518 placements retains its sprite. The Atlas test verified orbit, changing the role, rebuilding and restoring it.
+* Forest had a side shelf leading into a front course. Counting the painted rows as two storeys overestimated the drop. The solver sums the drop between the mounted profiles' middle sockets and uses complete intermediate landings as supporting evidence. Stairs and track anchors retain priority. A repeated side rim can select a baked double-height variant when the fields on either side require it. All four locations of the remaining Forest link meet the ground at both ends.
+* The same rules apply to each layout. Dual-use inlays require bounding cliff sockets. Explicit edited pieces retain precedence. Mounting precedes layer selection, and grading follows the resulting cutouts and turn variants. Rock vertices remain fixed.
+* In the architecture JSON, each `landings` record refers to a zero-based `link` in `rejected`. The position is the first tile of that run. The four gap values compare both vertices on each of 16 contact pixels. `assembledUpper` and `assembledLower` measure the resolved sprite assembly. `upper` and `lower` measure the published ground edges. The report uses a tolerance of 0.01 source pixels. Ten of the 26 links meet at every measured location. On the others, 33 locations differ at both stages and 38 first differ at publication. Four intermediate differences clear at publication.
+
+### Remaining evidence
+
+* Railroad has a 72-unit difference at the upper corner of #291 at (20,1) and a 112-unit difference at the lower edge of #390 at (34,11). Each occurs at a single vertex where two neighboring contacts demand different heights. Keep the split visible to the audit. Averaging those heights would distort the connected edges.
+* Mountain accounts for 36 of the 38 differences introduced after assembly. The adjacent ground can be reserved for another surface while the rock retains its original profile. The next ownership check should require that surface to honor the same contact or explain which layer occludes it. The other two late differences are on the flower festival variants.
+* The Town family repeats three toe or turn contacts ending in #371 and #396. Hill-top repeats two. Other residuals include a cut side in Backwoods and the high corners of the flower festival. A measured edge difference can be an exposed drop or a masked surface. Verify individual cases in SMAPI before closing any notes.
+* More stone is now measured on Railroad. The full rock scan changed from 1,220 to 1,321 parts, 20,369 to 25,251 matching samples and 7,726 to 8,381 unequal samples. These include deliberate drops and all other rock edges outside the disputed links. Forest changed from 8,291 to 8,229 unequal samples.
+
+### Verification
+
+The whole-map scan covered 259 stock layouts. The camera checks repeated the counts below with zero disagreements. The separate seasonal `--final` replay covered all 25 previously affected layouts plus Farm and Tunnel across four seasons. Dry steps fell from 6,232 to 3,992 with no increase in any of the 108 comparisons. Island North changed from 316 to 168 and Island Secret from 435 to 29 per season. Both flower festival layouts changed from 21 to 18. Railroad stayed at zero, and Forest retained seven in spring through fall and zero in winter.
+
+A dry step measures an unequal ground-to-ground edge away from cliffs, ramps, water and other designated boundaries. Compare like inputs. The architecture scan uses a synthetic frame with water ownership and empty profiles. The seasonal replay supplies seasonal rock profiles and measured ground tiers. Their absolute dry-step counts can differ.
+
+## Earlier implementation and verification on top of `c536ac9`
 
 The measurements below supersede the earlier baseline. Reproduce them with the commands at the end of this document. The original audit is retained for comparison.
 
@@ -22,7 +63,7 @@ The measurements below supersede the earlier baseline. Reproduce them with the c
 * The offline catalog now includes source-specific ends and compound sections for tunnel masonry and desert faces. Masking selects the original indices, retaining authored material labels and bevels. The tunnel regression compares the final patch corners, model identity and placement in the shadow list. The browser check exercises real edit, rebuild and restore requests.
 * Removed the old Town course mesh, approach, east bank and rail shelf writers that were populated only by synthetic fixtures. The connected river test now goes through the live builder at two origins. Active terrace, stair and weir handling remains. All 259 layout fingerprints and camera results matched before and after removing the unused writers and pooling the baked buffers.
 
-### What remains
+### Earlier findings before the elevation pass
 
 The scan recorded 129 rejected field links on 25 layouts, including 49 on Railroad and six in Forest. There were 7,726 unequal edge samples on Railroad and 8,291 in Forest. Edge differences include real drops, hidden surfaces and unresolved contacts. They need visual classification before anyone calls them holes or closes player notes.
 
