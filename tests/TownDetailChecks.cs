@@ -59,10 +59,10 @@ internal static class TownDetailChecks
             y is >=6 and <=9 or >=23 and <=27);
         var nativePickets=Builder.TownFence(Design.MapTownFence,picketArt);
         check(nativePickets.Hit(4,2,out float picketCap,out _) && Math.Abs(picketCap-28.25f)<.01f &&
-            nativePickets.RearDepth<=2,"Town pickets keep a shallow body and fold their bright tip onto a flat cap");
+            nativePickets.RearDepth<=3,"Town pickets keep a shallow body and fold their bright tip onto a flat cap");
         check(Enumerable.Range(0,picketArt.Length).All(i=>
                 nativePickets.Hit(i%16,i/16,out _,out _)==(picketArt[i]!=0)) &&
-            nativePickets.Hit(8,7,out float crossRail,out _) && crossRail>24 &&
+            nativePickets.Hit(8,7,out float crossRail,out _) && crossRail is >22 and <23 && nativePickets.Hit(4,7,out float postFront,out _) && postFront>crossRail+.9f &&
             !nativePickets.Hit(8,17,out _,out _) && nativePickets.WorldFaces.Any(f=>f.CastsShadow),
             "the two native pickets share painted rails and retain their open center gap");
         check(TownFenceArt.Ground(Design.TownRail,0,9,50,133,48) &&
@@ -80,7 +80,7 @@ internal static class TownDetailChecks
         var longRail=Builder.TownFenceReturn(Design.TownPost,64,endRun,new[]{361,386,411,436});
         int RailColumn(int depth)=>longRail.RearDepth-depth-1;
         check(new[]{34,15,3}.All(d=>longRail.Column(8,RailColumn(d))==22) &&
-            longRail.Column(4,RailColumn(24))==0 && longRail.Column(8,RailColumn(24))==18 && longRail.ColumnGap(8,RailColumn(24)).Contains(12) &&
+            longRail.Column(3,RailColumn(24))==0 && longRail.Column(4,RailColumn(24))==21 && longRail.Column(8,RailColumn(24))==21 && longRail.ColumnGap(8,RailColumn(24)).Contains(12) &&
             longRail.Underside(8,RailColumn(3))==0 &&
             longRail.WorldFaces.All(f=>f.CastsShadow),
             "the north–south rail seats posts at the three authored crown rows and leaves air between beams");
@@ -515,9 +515,9 @@ internal static class TownDetailChecks
             TownNative.HardwareInset(Design.TownBoiler,96,79,26,0xff1a202c)<-1 &&
             TownNative.HardwareInset(Design.TownBoiler,96,35,26,0xff1a202c)==0 &&
             TownNative.HardwareInset(Design.MapMarketVan,64,32,81,0xfffbdd48)<-1 &&
-            TownNative.HardwareInset(Design.TownPickup,64,32,28,0xff223872)<0 &&
+            TownNative.HardwareInset(Design.TownPickup,64,32,28,0xff223872)==0 &&
             TownNative.HardwareInset(Design.TownPickup,64,40,15,0xff223872)==0,
-            "the kennel doorway, boiler vents and native glass and cargo grain recess without altering unrelated parts");
+            "the kennel doorway, boiler vents and native glass recess without lowering the cargo planks");
         var stump=Build(Design.TownStump,16,32);
         check(stump.Hit(8,9,out float cut,out var cutNormal) && cut>15 && cutNormal.Z>.99f &&
             new[]{1,8,14}.All(x=>stump.Hit(x,31,out float toe,out _) && toe<.8f),
@@ -950,7 +950,8 @@ internal static class TownDetailChecks
         check(saloon.Hit(88,97,out float doorHead,out var headNormal) &&
             saloon.Hit(88,127,out float doorFoot,out var footNormal) &&
             MathF.Abs(doorHead-doorFoot-30)<.01f && doorFoot>=9 && headNormal.Y>.99f && footNormal.Y>.99f &&
-            saloon.Hit(86,73,out float brick,out var wallNormal) && wallNormal.Y>.99f && brick>69,
+            saloon.Hit(86,73,out _,out var shingle) && shingle.Z>.65f &&
+            saloon.Hit(86,77,out float brick,out var wallNormal) && wallNormal.Y>.99f && brick>65,
             "native saloon door remains vertical from lintel to top tread with brick above");
         var saloonPaint=Enumerable.Range(0,112*144).Select(i=>
             saloon.Hit(i%112,i/112,out _,out _)?(byte)1:(byte)0).ToArray();

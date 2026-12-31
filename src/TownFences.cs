@@ -14,6 +14,19 @@ internal static class TownFenceArt
         return has(x,y,id) && has(x,y+1,id+32) && has(x,id<864?y+2:y-1,run);
     }
 
+    // A Front turn can occupy the last Buildings repeat. Consume the
+    // underlying repeat too, but let the visible stamp define the turn.
+    internal static int ReturnEnd(int x,int start,int limit,int run,Func<int,int,int,bool> has)
+    {
+        int end=start+1;
+        while(end<limit && has(x,end,run))
+        {
+            if(end+1<limit && JoinedEnd(run+32,x,end,has))break;
+            end++;
+        }
+        return end;
+    }
+
     internal static bool Rail(Design d)=>d is Design.TownRail or Design.TownRailStart or
         Design.TownRailEnd or Design.TownRailFoot;
 
@@ -97,17 +110,19 @@ internal sealed partial class Builder
         float far=posts.Count==0?height:posts[0].Depth;
         if(tiles[0]!=361)far=Math.Max(far,height-7);
         if(tiles[^1]!=436)near=Math.Min(near,0);
-        AddBoard(7,10);AddBoard(15,18);
+        AddBoard(7,10,6,10);
+        // The upper rail covers the full eight painted columns of 386.
+        // Its top starts one pixel below the cap. A narrow low beam lets
+        // the previous shaft steal the striped pixels between crowns.
+        AddBoard(18,21,4,12);
         return Math.Max(depth,(int)MathF.Ceiling(far));
 
-        void AddBoard(float low,float high)
+        void AddBoard(float low,float high,int left,int right)
         {
             int start=Math.Max(0,(int)Math.Floor(height-far-high));
             int end=Math.Min(height,(int)Math.Ceiling(height-near-low));
             if(end<=start)return;
-            // The board joins the axis of each round post. Never
-            // extrude the post's full painted width along the beam.
-            AppendPaintedVolume(FenceWidth,end-start,(x,y)=>x is >=6 and <10 && ink(x,y+start),(x,y,_)=>
+            AppendPaintedVolume(FenceWidth,end-start,(x,y)=>x>=left && x<right && ink(x,y+start),(x,y,_)=>
                 (Math.Clamp(height-y-start-near,low,high),
                  Math.Clamp(height-y-start-far,low,high)),compact:true,origin:end-height);
         }
@@ -205,7 +220,7 @@ internal sealed partial class Builder
         var left=BodyExtent(0,division);
         var right=BodyExtent(division,FenceWidth);
         // One bright top row is a horizontal cap. The body starts
-        // immediately below it, with the rails just in front.
+        // immediately below it, with the rails behind it.
         int Crown((int Left,int Right) post)
         {
             for(int y=0;y<12;y++)
@@ -213,29 +228,24 @@ internal sealed partial class Builder
             return -1;
         }
         int leftCap=Crown(left),rightCap=Crown(right);
-        bool AtPost(int x)=>(x>=left.Left && x<left.Right) || (x>=right.Left && x<right.Right);
-        // A continuous painted crosspiece sits in front of its two
-        // pickets. Blanks between those rows remain open from both sides.
-        var bands=new bool[FenceHeight];
-        for(int y=0;y<FenceHeight;y++)
+        // Boards run along the back. Construct them separately so that
+        // no crosspiece or bevel ever projects onto a picket front.
+        bool Upright(int x)=>x>=left.Left && x<left.Right || x>=right.Left && x<right.Right;
+        int posts=AppendPaintedVolume(FenceWidth,FenceHeight,(x,y)=>ink(x,y) && Upright(x),(x,y,_)=>
         {
-            if(y is not (>=4 and <=11 or >=22 and <=28))continue;
-            bands[y]=ink(division,y) && !AtPost(division) ||
-                ink(division-1,y) && !AtPost(division-1) ||
-                ink(0,y) && !AtPost(0);
-        }
-        // At a joint the front beam and the picket share one volume.
-        // Keep the beam's shallow front and the picket's full rear depth.
-        return AppendPaintedVolume(FenceWidth,FenceHeight,ink,(x,y,_)=>
-        {
-            var (l,r)=x<=division?left:right;
-            bool post=x>=l && x<=r && r>l;
-            int cap=x<=division?leftCap:rightCap;
-            float top=post && cap>=0?FenceHeight-cap-1.75f:FenceHeight;
-            float near=y<FenceHeight && bands[y]?.16f:post?.75f:.9f;
-            float far=post?1.75f:1.35f;
-            return (Math.Clamp(FenceHeight-y-near,0,top),Math.Clamp(FenceHeight-y-far,0,top));
+            int cap=x<division?leftCap:rightCap;
+            float top=cap>=0?FenceHeight-cap-1.75f:FenceHeight;
+            return (Math.Clamp(FenceHeight-y-.75f,0,top),Math.Clamp(FenceHeight-y-1.75f,0,top));
         },compact:true);
+        // Follow each exposed crossbar through the hidden backs of both
+        // uprights. Use the paint mask to keep gaps between boards open.
+        var band=new bool[FenceHeight];
+        for(int y=0;y<FenceHeight;y++)
+        for(int x=0;x<FenceWidth;x++)
+            if(!Upright(x) && ink(x,y)){band[y]=true;break;}
+        int boards=AppendPaintedVolume(FenceWidth,FenceHeight,(x,y)=>band[y] && ink(x,y),(x,y,_)=>
+            (Math.Max(0,FenceHeight-y-1.75f),Math.Max(0,FenceHeight-y-2.75f)),compact:true);
+        return Math.Max(posts,boards);
 
         (int Left,int Right) BodyExtent(int start,int end)
         {

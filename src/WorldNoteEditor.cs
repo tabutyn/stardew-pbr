@@ -292,5 +292,8 @@ internal sealed partial class WorldNoteEditor
             Button(2,"Delete",new Color(130,55,45));
             Button(3,editing.Resolved?"Reopen":"Mark fixed",new Color(47,94,119));
         }
+        // The editor owns the pointer in every location, including orbit.
+        // Its buttons and pointer share the UI coordinates used for clicks.
+        SurfaceCursor.DrawPointer(b,new(Game1.getMouseX(true),Game1.getMouseY(true)),3);
     }
 }

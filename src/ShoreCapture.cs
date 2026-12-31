@@ -486,7 +486,9 @@ internal sealed partial class Capture
             }
             bool sand=world.BeachTide && cell.Level==TidalArt.BeachWater &&
                 cell.Art?.Family is "island_tilesheet_1" or "beach";
-            fit.Add(x,y,new(cell.OpenSea?0:cell.Edges,cell.Level,ink,sand,cell.Timber));
+            bool approach=cell.Cap is {Family:"town",Id:940 or 949};
+            fit.Add(x,y,new(cell.OpenSea?0:cell.Edges,cell.Level,ink,sand,
+                approach?cell.Timber|Dry.S:cell.Timber,approach));
         }
         fit.Solve(shoreReview,pond);
         var sea=new Dictionary<int,ShoreTile>();

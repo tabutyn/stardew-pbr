@@ -91,7 +91,7 @@ internal sealed class ShoreFit
         return result;
     }
 
-    internal readonly record struct Stamp(Dry Edges,int Level,Contact[]? Ink,bool Sand=false,Dry Timber=0)
+    internal readonly record struct Stamp(Dry Edges,int Level,Contact[]? Ink,bool Sand=false,Dry Timber=0,bool Abutment=false)
     {
         // An end board only supports the width of the adjacent bank.
         // Its transparent half must meet the water right up to the seam.
@@ -125,6 +125,19 @@ internal sealed class ShoreFit
     // pixel into the lake or lift a ripple onto an adjoining rock.
     internal void Solve(bool review=false,bool pond=false)
     {
+        // Carry only the painted soil columns under the first board.
+        // Otherwise the water constraint pulls dry land down a whole
+        // drop *before* the crossing starts. Never edit a cached mask.
+        foreach(var ((x,y),tile) in tiles)
+        {
+            if(!tile.Abutment || tile.Ink==null || !tiles.TryGetValue((x,y+1),out var deck) ||
+                deck.Ink==null)continue;
+            var under=(Contact[])deck.Ink.Clone();
+            for(int u=0;u<16;u++)
+                if(tile.Ink[240+u]==Contact.Land)
+                    for(int v=0;v<Math.Min(16,-deck.Level);v++)under[16*v+u]=Contact.Land;
+            tiles[(x,y+1)]=deck with {Ink=under};
+        }
         // A face can start at the last dry texel center. Include the
         // half-pixel between that center and the tile seam when needed.
         if(review)

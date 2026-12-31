@@ -83,7 +83,17 @@ internal sealed partial class ReviewYard
         };
         helper.Events.Input.ButtonPressed+=Input;
         helper.Events.Input.MouseWheelScrolled+=(_,e)=>editor.Wheel(e.Delta);
-        helper.Events.Display.Rendered+=(_,e)=>Draw(e.SpriteBatch);
+        // The game can blit its UI buffer over the world after Rendered.
+        // Paint note buttons and pins on the HUD before the surface cursor.
+        bool onHud=false;
+        helper.Events.Display.Rendering+=(_,_)=>onHud=false;
+        helper.Events.Display.RenderedHud+=(_,e)=>{
+            Draw(e.SpriteBatch);
+            onHud=true;
+        };
+        helper.Events.Display.Rendered+=(_,e)=>{
+            if(!onHud)Draw(e.SpriteBatch);
+        };
         helper.Events.GameLoop.Saving+=(_,_)=>{
             // An external save request can arrive during a visit. Restore the
             // actual inventory before serialization, then end the visit.
@@ -858,10 +868,5 @@ internal sealed partial class ReviewYard
         foreach(var note in markers)
             if(TryScreen(note,out var point))WorldNoteEditor.Marker(b,point,note.Resolved);
         editor.Draw(b);
-        if(editor.Editing)
-        {
-            var pointer=new Vector2(Game1.getMouseX(true),Game1.getMouseY(true));
-            SurfaceCursor.DrawPointer(b,pointer,4f*Game1.uiViewport.Width/Game1.viewport.Width);
-        }
     }
 }

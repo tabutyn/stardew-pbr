@@ -155,7 +155,8 @@ public sealed class ModEntry : Mod
         startup?.Open(helper,Monitor);
         helper.Events.Display.RenderedWorld += review.ObserveWorld;
         helper.Events.Display.RenderedWorld += live.DrawCursor;
-        helper.Events.Display.Rendered += live.DrawIndoorCursor;
+        helper.Events.Display.RenderedHud += live.DrawHudCursor;
+        helper.Events.Display.Rendered += live.DrawOverlayCursor;
         panel.Bind(live,review);
         (OrbitDrag Press,Point Hit,GameLocation Location,bool Dragged,Point? Release)? grab=null;
         helper.Events.Input.ButtonPressed+=(_,e)=>{

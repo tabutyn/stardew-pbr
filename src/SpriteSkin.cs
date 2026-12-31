@@ -532,12 +532,14 @@ internal static class SpriteSkin
             if(art!=null && TownNative.FitFacade(sprite))
             {
                 uint Pixel(int x,int y)=>art.Pixel(sprite.X+x,sprite.Y+y);
-                var hull=sprite.Design switch
+                if(sprite.Design is Design.MapMuseum or Design.MapBlacksmith)
                 {
-                    Design.MapCommunityHall=>TownDetails.HallLeaves(template,Pixel),
-                    Design.MapBlacksmith=>Builder.TownBlacksmithShell(Pixel),
-                    _=>template
-                };
+                    var front=sprite.Design==Design.MapMuseum
+                        ?Builder.FitMuseum(mask,Pixel):Builder.TownBlacksmithShell(Pixel,mask);
+                    proxies[id]=proxy with {Mesh=front,Depth=front.RearDepth};
+                    continue;
+                }
+                var hull=sprite.Design==Design.MapCommunityHall?TownDetails.HallLeaves(template,Pixel):template;
                 int forward=sprite.Design is Design.MapAlexHouse or Design.MapSaloon?2:hull.ForwardDepth;
                 var shell=Shape(hull,mask,true,.6f,stenciledShadowGaps:true,compactRuns:true,
                     surfaceOffset:sprite.Design==Design.MapCommunityHall?null:
