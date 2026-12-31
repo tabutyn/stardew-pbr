@@ -108,6 +108,8 @@ internal sealed partial class Terrain
 
     void ClearSurfaceDetail(int i)
     {
+        // Do not let a superseded ledge reappear in the grass pass.
+        rockCaps.Remove(i);
         returnDetail.Remove(i);
         crossSlope.Remove(i);
         world.Clear(i);

@@ -390,7 +390,7 @@ internal sealed partial class Survey
                     }
                     if(face.Y>.45f && (uint)id<scene.Proxies.Length && scene.Proxies[id].Art.Kind==Kind.Furniture)
                     {
-                        float glass=ModelLights.Glass(scene.Frame,id,sx,sy,target.Sky.Night,out var emitted);
+                        float glass=ModelLights.Glass(scene.Frame,id,sx,sy,target.Sky.PaneDarkness,out var emitted);
                         glow+=emitted+rgb*(glass*.71f);
                         rgb*=1-glass;
                     }

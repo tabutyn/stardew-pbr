@@ -6,9 +6,9 @@ using xTile.Tiles;
 static class Replay
 {
     internal static IEnumerable<object> Check(SortedDictionary<string,xTile.Map> maps,
-        SortedDictionary<string,Sheet> sheets,HashSet<string> selected)
+        SortedDictionary<string,Sheet> sheets,IEnumerable<string> selected,bool final=false)
     {
-        var sites=selected.GroupBy(s=>s.Split(' ')[0]);
+        var sites=selected.GroupBy(s=>final?s:s.Split(' ')[0]);
         foreach(var group in sites)
         {
             string name=group.Key;
@@ -22,8 +22,12 @@ static class Replay
                 "Maps/Backwoods"=>TerrainLayout.Backwoods,"Maps/Forest"=>TerrainLayout.Forest,
                 _=>TerrainSpriteMap.HasCourses(w,h,Wall)?TerrainLayout.Outdoor:TerrainLayout.Legacy
             };
-            if(layout==TerrainLayout.Legacy)continue;
-            var cells=group.Select(s=>s.Split(' ')[^1].Split(',')).Select(p=>(int.Parse(p[0]),int.Parse(p[1]))).Distinct().ToArray();
+            // A map without a stock cliff stack may still have measured
+            // returns, paving or turf. Exercise the non-layered path too.
+            if(layout==TerrainLayout.Legacy && (!final || !map.TileSheets.Any(sheet=>
+                ShoreCatalog.Family(sheet.ImageSource) is "outdoorsTileSheet" or "outdoorsTileSheet2" ||
+                sheet.ImageSource.Contains("island_tilesheet",StringComparison.OrdinalIgnoreCase))))continue;
+            var cells=final?Array.Empty<(int,int)>():group.Select(s=>s.Split(' ')[^1].Split(',')).Select(p=>(int.Parse(p[0]),int.Parse(p[1]))).Distinct().ToArray();
             foreach(string season in new[]{"spring","summer","fall","winter"})
             {
                 var b=new TerrainSpriteMap.Builder(w,h,layout);
@@ -43,15 +47,24 @@ static class Replay
                         int id=t is AnimatedTile a?a.TileFrames[0].TileIndex:t.TileIndex;
                         if(id<0)continue;
                         var role=TerrainSprite.Classify(name[5..],family,sheet.SheetWidth,l.Id,x,y,id);
+                        if(SpriteTile.Get(new(family,id)) is {Barrier:true} barrier)role=barrier.Role;
                         if(!sheets.TryGetValue(sheet.ImageSource.Replace("/spring_","/"+season+"_"),out var art))
                             sheets.TryGetValue(sheet.ImageSource,out art);
                         int u=id%sheet.SheetWidth*16,v=id/sheet.SheetWidth*16;
                         uint Pixel(int i,int j)=>BitConverter.ToUInt32(art!.Bytes,4*((v+j)*art.Width+u+i));
+                        if(!sheets.TryGetValue(sheet.ImageSource,out var spring))spring=art;
+                        uint Profile(int i,int j)=>BitConverter.ToUInt32(spring!.Bytes,4*((v+j)*spring.Width+u+i));
                         b.Add(x,y,new(family,l.Id,id,role),ids[sheet],t is AnimatedTile,
-                            art!=null && u+16<=art.Width && v+16<=art.Height?Pixel:null);
+                            art!=null && u+16<=art.Width && v+16<=art.Height?Pixel:null,
+                            l.Id!="Back" && spring!=null && u+16<=spring.Width && v+16<=spring.Height?Profile:null);
                     }
                 }
                 var built=b.Finish();
+                if(final)
+                {
+                    yield return FinalSurface.Measure(name,season,map,built,sheets);
+                    continue;
+                }
                 var g=built.Landscape??throw new InvalidDataException(name+" missing landscape");
                 int samples=0,structures=0;
                 int piers=0;

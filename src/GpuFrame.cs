@@ -12,7 +12,7 @@ internal readonly record struct Receiver(Vector4 Position,Vector4 Normal,Vector4
     // geometry. Dynamic poses use their support in Glow.w instead.
     internal const int Texels=6;
     // Static receivers use positive Glow.w for underwater ink and negative
-    // for dry mine albedo (to reserve highlight headroom). Moving receivers
+    // for dry mine and window-room albedo (to reserve highlight headroom). Moving receivers
     // use it for the elevation of their support instead. All 24-bit
     // integers round-trip exactly and cost no additional texture reads.
     internal static float BedInk(Vector3 rgb)=>
@@ -169,6 +169,7 @@ internal sealed class GpuFrame
         }
         Revision++;
     }
+    internal bool WindowRoom=>World is { } scene && (scene.Windows.Count>0 || scene.Frame.World.FrontGlass.Count>0);
     internal void Begin(Scene scene,Cutout[] actors,int width,int height,Vector3 source,Sky sky,
         Vector3 ambient,Vector3 eye,bool preview,PixelPatch? patch=null,bool shadows=true,float cursorGain=1)
     {
@@ -202,7 +203,7 @@ internal sealed class GpuFrame
 internal sealed partial class Lighting
 {
     readonly GpuFrame deferred=new();
-    (int X,int Y,int W,int H,bool Fishing,Vector3 Haze,int Rows,bool Normals,bool Underground) previousGrid;
+    (int X,int Y,int W,int H,bool Fishing,Vector3 Haze,int Rows,bool Normals,bool Underground,float PaneDarkness) previousGrid;
     Cutout[]? lastActors;
     LightWindow? snapshot;
     internal GpuFrame Snapshot(int x,int y,Sky sky,float time,Options options,DisplayMode mode=DisplayMode.Lit)
@@ -233,7 +234,8 @@ internal sealed partial class Lighting
         if(fruit is { } f)deferred.Fixtures.Add(new(f.Position,f.Color,-FruitLight.Radius));
         if(options.Torches)window.Sources?.Emitters(deferred,window.PortalPower,region);
         var water=System.Runtime.InteropServices.CollectionsMarshal.AsSpan(window.Water);
-        var grid=(region.X,region.Y,region.Width,region.Height,window.Fishing,haze,deferred.Rows,options.Normals,sky.Underground);
+        var grid=(region.X,region.Y,region.Width,region.Height,window.Fishing,haze,deferred.Rows,options.Normals,sky.Underground,
+            map.Windows.Count>0?sky.PaneDarkness:0f);
         bool fresh=rgb || grid!=previousGrid;
         deferred.Edit(fresh);
         var fall=map.Frame.World.Fall;
@@ -283,7 +285,7 @@ internal sealed partial class Lighting
                 }
                 if(!wet && (uint)id<map.Proxies.Length && map.Proxies[id].Art.Kind==Kind.Furniture)
                 {
-                    float glass=ModelLights.Glass(map.Frame,id,x,y,sky.Night,out var emitted);
+                    float glass=ModelLights.Glass(map.Frame,id,x,y,sky.PaneDarkness,out var emitted);
                     if(glass>0)
                     {
                         uint c=OrbitArt.Rgb(map.Frame,i);
@@ -322,7 +324,7 @@ internal sealed partial class Lighting
                     }
                 }
                 float materialInk=Receiver.BedInk(bed);
-                if(sky.Underground && !rgb && !wet && materialInk==0)
+                if((sky.Underground || deferred.WindowRoom) && !rgb && !wet && materialInk==0)
                 {
                     var pixels=map.Frame.Rgb;
                     materialInk=-(pixels[3*i]+256*pixels[3*i+1]+65536*pixels[3*i+2]);

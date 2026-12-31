@@ -629,6 +629,7 @@ internal sealed partial class Terrain
         {
             world.Stage=SurfaceInput.Turf;
             FitFarmEdges(f);
+            if(composite)ReserveSurfaces(true);
             FitGroundTiers(f);
             FitCliffGrass(f);
         }
@@ -1643,6 +1644,7 @@ internal sealed partial class Terrain
     // and the rotated mesh. Only actual stair pixels need fractional storage.
     void SetIncline(int i,float a,float b)
     {
+        rockCaps.Remove(i);
         traced[i]=(a,b);
         elevation[i]=(short)MathF.Floor((a+b)*.5f);
         face[i]=6;

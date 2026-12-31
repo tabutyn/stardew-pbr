@@ -75,10 +75,10 @@ void Audit(string path,xTile.Map map)
     bool Clear(Microsoft.Xna.Framework.Vector2 p)=>objects==null || (uint)p.X>=objects.LayerWidth ||
         (uint)p.Y>=objects.LayerHeight || objects.Tiles[(int)p.X,(int)p.Y] is not { } tile || Has(tile,"Passable");
     string site=name switch {"Island_N"=>"IslandNorth","Island_S"=>"IslandSouth","Island_W"=>"IslandWest",_=>farm?"Farm":name};
-    var input=new MapTerrain.Input(map,site,site,path,Water,Clear,farm,name=="Farm_Mining",
+    var input=new MapTerrain.Source(map,site,site,path,Water,Clear,null,false,farm,name=="Farm_Mining",
         name=="Island_N",name=="Island_S",name=="Island_W",name.StartsWith("Mines/Volcano"));
     int w=width*16,h=height*16;
-    var tiles=MapTerrain.ReadConstraints(input,w,h,0,0,null,out bool fixedTerraces,name=="Mountain",sprites);
+    var tiles=MapTerrain.ReadSprites(input,w,h,0,0,null,out bool fixedTerraces,name=="Mountain",sprites);
     var owners=new int[w*h];
     for(int i=0;i<owners.Length;i++)if(tiles[i/w/16*width+i%w/16].Water)owners[i]=1;
     var frame=new Frame(w,h,new byte[w*h*3],owners,new[]{new Sprite(Kind.Ground,0,0,w,h),

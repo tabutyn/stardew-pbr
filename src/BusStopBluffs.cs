@@ -44,6 +44,22 @@ internal static class BusStopBluffs
     internal static bool Covers(int col,int row)=>
         row is >=8 and <=21 && (col is >=0 and <13 or >=47 and <65);
 
+    // The half-height western bench ends where the full outdoor course
+    // starts. Keep its cap, front, toe and the narrow outside return together.
+    internal const int Join=160,Top=256,Bottom=336;
+    internal static bool SharedFront(int x,int y)=>x>=Join/16 && x<=WestRight/16 && y>=Top/16 && y<Bottom/16;
+    internal static bool Connected(SpriteLandscape? world)
+    {
+        if(world==null || world.At(WestRight/16,Top/16).Asset?.Kind!=ReliefKind.Cap)return false;
+        for(int x=Join/16;x<=WestRight/16;x++)
+        {
+            for(int y=Top/16+1;y<Bottom/16;y++)
+                if(world.At(x,y).Asset is not {Front:true})return false;
+            if(world.At(x,Bottom/16-1).Asset?.Toe!=true)return false;
+        }
+        return true;
+    }
+
     internal readonly record struct Column(RockSection Front,RockSection Upper)
     {
         internal float Height(float row)
@@ -57,12 +73,12 @@ internal static class BusStopBluffs
         internal bool Rock(float row)=>Front.Face(row)||Upper.Face(row);
     }
 
-    internal static Column At(bool west,float x)
+    internal static Column At(bool west,float x,float pasture=Pasture)
     {
-        float bench=Rise*Taper(west?WestBench[^1].X-x:x-EastBench[0].X);
+        float bench=(west?pasture-Rise:Rise)*Taper(west?WestBench[^1].X-x:x-EastBench[0].X);
         // The two western steps merge into one taller cliff at their
         // eastern return. Both routes reach the same high pasture.
-        return west?new(Measure(WestFront,x,2*Rise-bench),Measure(WestBench,x,bench)):
+        return west?new(Measure(WestFront,x,pasture-bench),Measure(WestBench,x,bench)):
             new(Measure(EastFront,x,Rise),Measure(EastBench,x,bench));
     }
 
@@ -110,26 +126,54 @@ internal sealed partial class Terrain
     {
         if(!tiles.Any(t=>t.BusStopBluff))return;
         var area=frame.Area;
-        int first=Math.Max(0,128-area.Y),end=Math.Min(h,344-area.Y);
+        bool joined=BusStopBluffs.Connected(Landscape);
+        const int join=BusStopBluffs.Join,top=BusStopBluffs.Top,bottom=BusStopBluffs.Bottom;
+        float high=joined?Landscape!.Socket(join,top).A:BusStopBluffs.Pasture;
+        // Carry the exposed mesh edge through the last partial course.
+        // Use the actual shared vertices (including the foot), not the
+        // centers of each pixel or an independent straight wall.
+        float Contact(int col,int row,BusStopBluffs.Column column)
+        {
+            float z=column.Height(row);
+            if(!joined || col<join-16 || col>join || row<top || row>bottom)return z;
+            var socket=Landscape!.Socket(join,Math.Min(row,bottom-1));
+            float t=(col-join+16)/16f;
+            return z+((row==bottom?socket.D:socket.A)-z)*t*t*(3-2*t);
+        }
+        int first=Math.Max(0,128-area.Y),end=Math.Min(h,352-area.Y);
         for(int x=0;x<w;x++)
         {
             int col=area.X+x;
-            bool west=col<BusStopBluffs.WestRight;
+            bool west=col<13*16;
             if(!west && col<BusStopBluffs.EastLeft)continue;
-            var left=BusStopBluffs.At(west,col);
-            var right=BusStopBluffs.At(west,col+1);
+            var left=BusStopBluffs.At(west,col,high);
+            var right=BusStopBluffs.At(west,col+1,high);
             for(int y=first;y<end;y++)
             {
                 int i=y*w+x,row=area.Y+y;
                 var tile=Tile(x,y);
                 if(!tile.BusStopBluff || !HilltopDry(tile) || Bank(i) || IsRamp(i))continue;
-                if(tile.BusStopRim && BusStopBluffs.Shelf(col,row))
+                if(west && col>=BusStopBluffs.WestRight)
                 {
-                    SurveyLevel(x,y,BusStopBluffs.Pasture);
-                    if(!BusStopBluffs.Shelf(col,row-1))stairShoulderBacks[i]=BusStopBluffs.Pasture;
+                    // The measured edge ends inside the tile. Do not leave
+                    // two pixels of the old generic wall above the path.
+                    SurveyLevel(x,y,0);
                     continue;
                 }
-                var cell=new BankCell(left.Height(row),right.Height(row),right.Height(row+1),left.Height(row+1));
+                if(joined && col>=join && col<BusStopBluffs.WestRight && row>=top-16 && row<top)
+                {
+                    var cap=Landscape!.Socket(col,top);
+                    SurveyCell(x,y,new(cap.A,cap.B,cap.B,cap.A),cap.A!=cap.B);
+                    continue;
+                }
+                if(tile.BusStopRim && BusStopBluffs.Shelf(col,row))
+                {
+                    SurveyLevel(x,y,(int)high);
+                    if(!BusStopBluffs.Shelf(col,row-1))stairShoulderBacks[i]=(int)high;
+                    continue;
+                }
+                var cell=new BankCell(Contact(col,row,left),Contact(col+1,row,right),
+                    Contact(col+1,row+1,right),Contact(col,row+1,left));
                 bool rock=left.Rock(row+.5f) || right.Rock(row+.5f);
                 SurveyCell(x,y,cell,rock);
             }

@@ -3,8 +3,9 @@ using Microsoft.Xna.Framework.Content;
 using StardewPBR;
 using xTile.Tiles;
 
+bool final=args.Length>=2 && args[1]=="--final";
 bool survey=args.Length>=3 && args[1]=="--pins";
-if((!survey && args.Length is (<1 or >2)) || !Directory.Exists(Path.Combine(args[0],"Maps")))
+if((!survey && !final && args.Length is (<1 or >2)) || !Directory.Exists(Path.Combine(args[0],"Maps")))
 {
     Console.Error.WriteLine("Pass the game's Content directory to the cliff audit.");
     return 2;
@@ -20,6 +21,19 @@ foreach(var file in Directory.EnumerateFiles(Path.Combine(root,"Maps"),"*.xnb",S
     if(Path.GetFileName(name).Contains('.')){ localized++;continue; }
     if(Sheet.Inspect(file) is { } sheet)sheets.Add(name,sheet);
     else maps.Add(name,content.Load<xTile.Map>(name));
+}
+
+if(final)
+{
+    var names=maps.Keys.Where(k=>args.Length==2 || args.Skip(2).Contains(k)).ToArray();
+    int count=0;
+    foreach(var surface in Replay.Check(maps,sheets,names,true))
+    {
+        Console.WriteLine(JsonSerializer.Serialize(surface));
+        count++;
+    }
+    if(count==0)throw new InvalidDataException("No outdoor cliff assemblies matched.");
+    return FinalSurface.Failures==0?0:1;
 }
 
 if(survey)
