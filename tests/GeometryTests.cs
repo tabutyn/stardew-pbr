@@ -424,9 +424,13 @@ internal static class GeometryTests
         bool valid=true, bounded=true, registered=true, solid=true;
         var eye=Vector3.Normalize(new Vector3(0,1,1));
         var down=Vector3.Normalize(new Vector3(0,1,-1));
-        check(FarmKitchen.Recognized((x,y,high)=>high==(x>0 && y<2)?FarmKitchen.Tile(x,y):-1) &&
-            !FarmKitchen.Recognized((x,y,high)=>x==3?-1:FarmKitchen.Tile(x,y)),
-            "farmhouse kitchen pairs native Front cupboards with Buildings units at the upgraded kitchen origin");
+        check(FarmKitchen.Cabinets((x,y,high)=>high==(y<2)?FarmKitchen.Tile(x+1,y):-1) &&
+            !FarmKitchen.Cabinets((x,y,high)=>x==3?-1:FarmKitchen.Tile(x+1,y)),
+            "cabinet rows pair Front cupboards with Buildings across an independent run");
+        int[] expanded={191,203,215,215,228,215,215,227,239};
+        check(FarmKitchen.SideLength(y=>FarmKitchen.Tile(0,y),7)==7 &&
+            FarmKitchen.SideLength(y=>expanded[y],9)==9 && FarmKitchen.SideLength(y=>expanded[y],8)==0 &&
+            Designs.Depth(Design.KitchenSide,16,144,0)==108,"side counters require both ends and extend only along the repeated worktop");
         var sideRun=Builder.Make(Design.KitchenSide,16,112,76);
         var backRun=Builder.Make(Design.KitchenBack,80,48,16);
         check(sideRun.Hit(10,38,out var topZ,out var topFace) && topZ>=12 && topFace.Z>.9f &&

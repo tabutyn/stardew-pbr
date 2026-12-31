@@ -15,6 +15,65 @@ internal static class IndoorWall
         internal int PaintShift=>Rear?0:Height-(Strip?.South??GlassRoomArt.Setback(GlassTile));
     }
 
+    internal enum Stamp { Empty, Floor, Block, Opening, Trim, Water }
+
+    // A non-decoratable room may have no wallpaper metadata. Look for
+    // the *back* of a walkable area: a continuous blocked band with open
+    // floor in front and a second course behind it. Do this on the whole
+    // layout before windowing. A single obstacle is never a room boundary.
+    internal static IEnumerable<Column> RearCourses(Stamp[,] layout,int muralRows=0)
+    {
+        int width=layout.GetLength(0),height=layout.GetLength(1);
+        var claimed=new bool[width];
+        for(int y=1;y+2<height;y++)
+        {
+            bool Foot(int x)=>!claimed[x] && layout[x,y]==Stamp.Block;
+            for(int x=0;x<width;)
+            {
+                if(!Foot(x)){x++;continue;}
+                int left=x;
+                while(x<width && Foot(x))x++;
+                if(x-left<3)continue;
+                int contacts=0,stacked=0;
+                for(int u=left;u<x;u++)
+                {
+                    if(layout[u,y+1] is Stamp.Floor or Stamp.Water &&
+                        layout[u,y+2] is Stamp.Floor or Stamp.Water)contacts++;
+                    if(layout[u,y-1]==Stamp.Block)stacked++;
+                }
+                // A continuous Back image also supplies the paint above
+                // its collision row, even where Buildings is empty.
+                if(y<muralRows && contacts>0)
+                {
+                    for(int u=left;u<x;u++)
+                    {
+                        int top=y;
+                        while(top>0 && layout[u,top-1] is Stamp.Floor or Stamp.Block)top--;
+                        yield return new("mural",u,top,y+1);
+                    }
+                    yield break;
+                }
+                if(contacts<2 || stacked<2)continue;
+                // A furnishing surrounded by floor has no connection
+                // to a room boundary. Keep the passage behind it open.
+                bool island=y>=3;
+                for(int u=left;island && u<x;u++)
+                    island=layout[u,y-3]==Stamp.Floor;
+                if(island)continue;
+                // Three courses are the usual extent. Stop at a cap,
+                // doorway, missing stamp, or an already occupied floor.
+                for(int u=left;u<x;u++)
+                {
+                    int top=y;
+                    while(top>0 && top>y-2 && layout[u,top-1]==Stamp.Block)top--;
+                    if(top==y)continue;
+                    claimed[u]=true;
+                    yield return new("rear",u,top,y+1);
+                }
+            }
+        }
+    }
+
     internal static Dictionary<(string Room,int X,int Top),Span> Join(IEnumerable<Column> columns)
     {
         var result=new Dictionary<(string,int,int),Span>();

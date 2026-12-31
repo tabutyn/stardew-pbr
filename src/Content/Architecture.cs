@@ -720,7 +720,7 @@ internal sealed partial class Builder
                 or Design.MapHutchLamp or Design.FurnitureTubeTV: RoomHardware(shape);break;
             case Design.MapGlassRear or Design.MapGlassLeft or Design.MapGlassRight: MapGlassFrame(shape);break;
             case Design.MapGlassPlanter or Design.MapGlassShelf or Design.MapGlassHose: MapGlassFixture(shape);break;
-            case Design.KitchenBack or Design.KitchenSide: KitchenCase(shape);break;
+            case Design.KitchenBack or Design.KitchenSide: KitchenCase(shape,frameHeight);break;
             case Design.MapTradeWall: MapShopBackWall();break;
             case Design.MapTradeForge: MapTradeFurnace();break;
             case Design.MapTradeAnvil: MapTradeAnvil();break;

@@ -47,7 +47,17 @@ const orbit=await (async()=>{
  $('zoom').before(receipt);
  function showPlacement(){
    receipt.hidden=true;
-   if(!pose||!sel||tab||canvas.hidden||m.placementBuild!==canvas.dataset.build)return;
+   if(!pose||tab||canvas.hidden)return;
+   if(canvas.dataset.room){
+     const room=JSON.parse(canvas.dataset.room);
+     const parts=[[room.Walls,'wall span'],[room.Trim,'trim piece'],[room.Fixtures,'fixture']]
+       .filter(([n])=>n).map(([n,name])=>n+' '+name+(n===1?'':'s'));
+     receipt.textContent=m.n+' · '+(parts.join(' · ')||'Chamber terrain');
+     receipt.title='Static map · '+room.Triangles+' model triangles · '+room.Patches+' ground patches · '+room.Geometry;
+     receipt.hidden=false;
+     return
+   }
+   if(!sel||m.placementBuild!==canvas.dataset.build)return;
    const s=m.published?.get(sel.k),f=F[sel.f];
    if(!s&&!['Wall','Base','Crest','Side'].includes(f.r))return;
    const label='#'+f.i+' · '+layerName(lname(sel.k));
@@ -169,6 +179,7 @@ const orbit=await (async()=>{
        ctx(canvas).putImageData(new ImageData(rgba,width,height),0,0);
        canvas.dataset.frame=r.headers.get('X-Frame');
        canvas.dataset.build=r.headers.get('X-Build');
+       canvas.dataset.room=r.headers.get('X-Room')||'';
        canvas.hidden=false;rebuild.classList.remove('failed');
        await syncPlacements(map,canvas.dataset.build);
        showPlacement();

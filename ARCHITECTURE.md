@@ -24,6 +24,14 @@ For a new instance of an existing sprite, start with its native match and transf
 
 Coverage is still incomplete for physical surfaces hidden by opaque foregrounds. The current masks can represent visible portions from several layers without preserving a complete independent floor under every solid. Turf detail, some landings, water and regional terrain still have runtime construction paths. Some mixed locations still use coded contact and support rules. The launcher, runtime and scanners no longer read a drawing to set terrain heights. Use [the contact scan](tools/world-audit/README.md#rigid-rocks) to separate a changed asset from a disagreement between rigid placements.
 
+## How interiors use the shared scene
+
+[InteriorBuilder](src/Game/Maps/InteriorBuilder.cs) reads the full xTile layout before selecting a capture window. It groups wallpaper, timber headers, stone and animal-room courses into connected spans, then registers their end pieces and trim. A native layer identifies paint. Several layers can belong to one solid. For example, the starter FarmHouse combines wallpaper on Back, the base on Buildings and moulding on Front into one 160 × 48 wall.
+
+The running game supplies the current room map, including renovations, and its wallpaper groups. Installed maps can recover wallpaper from the three source rows. In rooms without a recognized shell or fixtures, [IndoorWall](src/World/IndoorWall.cs) looks for a blocked band facing open floor or water. An unbroken image on Back can supply the wall paint above its collision row. These fallback rules infer rear surfaces. They cannot identify every piece of furniture, opening or side return.
+
+[MapBuildings](src/Game/Maps/MapBuildings.cs) registers fixtures by their complete tile runs. Cabinet and counter runs can be separated or lengthened. Existing specialized room models still supply their geometry. [InteriorFrame](tools/InteriorFrame.cs) replays installed stamps for the Atlas and scanner. Both use the shared model and cutaway registrations, then publish a Scene through the usual world assembly. Avoid constructing a second room mesh in JavaScript.
+
 ## Terrain roles
 
 [SpriteTile](src/World/SpriteTile.cs) assigns Ground, Base, Wall or Crest to each registered terrain sprite. Ground fills fields, Base closes a cliff course, Wall spans the face, and Crest carries the upper rim. A crest can face any direction. Its boundary samples and contact heights describe how it turns and where it meets the next course. The last piece of a descending crest can close a course while remaining Crest.

@@ -25,6 +25,10 @@ Select a tile and switch layers. The inspector keeps the source sprite, original
 
 Try the base **FarmHouse** at (5, 3) using zero-based coordinates. Background shows floor #352. Buildings shows the wall base #32 in that same cell. At (5, 1) Background holds wallpaper #0 and Front holds moulding #1426. Merged combines the drawing layers. Terrain shows the static builder’s ownership. A layer is a drawing pass and can contain parts of many physical objects. A saved room can include renovations, wallpaper, furniture and fixtures beyond this map preview.
 
+In the hosted Atlas, choose **FarmHouse**, click **Fit map**, and press **Z**. Rotate to look along the rear wall. The label should show one wall span and 44 trim pieces. Hover over it for the physical triangle count, ground patch count and geometry fingerprint. Try **FarmHouse1** and **FarmHouse2** to compare the same kitchen parts in two arrangements. Unpainted outer sides appear gray. The preview reads the installed map, so live decorations and renovations only appear in the game.
+
+Use the [interior audit](../world-audit/README.md#checking-installed-interiors) to compare every installed room with the hosted 3D view.
+
 ## Orbit and terrain review
 
 After the scan and bundle steps, run this from `tools/sprite-atlas` with the same game path. The local server uses the installed map content and the mod's terrain builder and survey camera.
