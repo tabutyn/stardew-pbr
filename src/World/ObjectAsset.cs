@@ -20,6 +20,34 @@ internal sealed record ObjectAsset(string Key, int TileX, int TileY, SpriteOrigi
         part.Tile is >=358 and <=361 or >=383 and <=386 or 409 or 411 or 434 or 436 &&
         family.Equals("outdoorsTileSheet",StringComparison.OrdinalIgnoreCase) && DrawLayer(part.Layer);
 
+    // A crown can replace an entire upper rail tile in the map. Fill
+    // only runs bracketed by real caps on the same row of paired feet.
+    // Missing posts and standalone scraps must never bridge a gap.
+    internal static IEnumerable<ObjectPart> HiddenRails(IEnumerable<ObjectPart> parts)
+    {
+        var cells=parts.ToArray();
+        var caps=cells.Where(p=>p.Tile is >=358 and <=360 or 409)
+            .Select(p=>(p.X,p.Y)).ToHashSet();
+        foreach(var row in cells.Where(p=>p.Tile is >=383 and <=385 or 434).GroupBy(p=>p.Y))
+        {
+            var pending=new List<ObjectPart>();
+            int? last=null;
+            foreach(var foot in row.DistinctBy(p=>p.X).OrderBy(p=>p.X))
+            {
+                if(last+1!=foot.X){pending.Clear();last=null;}
+                if(caps.Contains((foot.X,foot.Y-1)))
+                {
+                    foreach(var missing in pending)yield return missing;
+                    pending.Clear();
+                }
+                else if(last.HasValue)
+                    pending.Add(new("",foot.X,foot.Y-1,foot.Tile-25));
+                else continue;
+                last=foot.X;
+            }
+        }
+    }
+
     internal static MapTree? Plant(string family,int columns,ObjectPart part)
     {
         if(columns!=25 || !family.Equals("outdoorsTileSheet",StringComparison.OrdinalIgnoreCase) ||

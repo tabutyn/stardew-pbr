@@ -159,6 +159,7 @@ Action<Action<bool,string>>[] suites=
     ArchitecturalReliefChecks.Run,
     GroundReliefChecks.Run,
     FarmGroundChecks.Run,
+    ObjectAssetChecks.Run,
     OrbitWalkTests.Run,
     ApertureTests.Run,
     TerrainTests.Run,

@@ -13,6 +13,8 @@ internal sealed partial class Capture
 
     readonly List<(ObjectPart Part, Atlas Sheet)> logParts=new();
 
+    readonly Dictionary<(int X,int Y,string Path),(int X,int Y)> fixtures=new();
+
     void ReadObjectAssets(GameLocation location,Func<Texture2D,Atlas> read)
     {
         if(location is not Farm)return;
@@ -25,15 +27,20 @@ internal sealed partial class Capture
             string family=path.StartsWith("buildings/")?path[10..]:type;
             var design=Designs.Building(family,rect.Y,Design.None);
             if(design==Design.None)design=Designs.Building(type,rect.Y,Design.None);
-            // Multi-pass fixtures (ponds, bowls, bins and mill sails)
-            // retain their specialized components.
-            if(!BuildingModels.Supports(design) || rect.Width is <1 or >256 || rect.Height is <1 or >256)continue;
+            if(rect.Width is <1 or >256 || rect.Height is <1 or >256)continue;
             int tx=b.tileX.Value,ty=b.tileY.Value;
             int foot=(ty+b.tilesHigh.Value)*16-region.Y;
             var offset=b.GetData()?.DrawOffset??default;
             int x=tx*16-region.X+(int)MathF.Round(offset.X),y=foot-rect.Height+(int)MathF.Round(offset.Y);
             var bounds=new Rectangle(x,y,rect.Width,rect.Height);
             if(!bounds.Intersects(new Rectangle(0,0,w,h)))continue;
+            // Existing multipart assets supply their own bowl, lid and
+            // mill body paint. Link those to the native placement once.
+            if(!BuildingModels.Supports(design))
+            {
+                if(type is "mill" or "pet bowl" or "shipping bin")fixtures[(x,y,path)]=(tx,ty);
+                continue;
+            }
             var texture=b.paintedTexture??b.texture.Value;
             if(texture==null || texture.IsDisposed)continue;
             var atlas=read(texture);
@@ -108,9 +115,32 @@ internal sealed partial class Capture
             var origin=new SpriteOrigin(tex.Name,group.Column*16,group.Row*16,bounds.Width,bounds.Height);
             world.Objects.Add(id,new($"plant:outdoorsTileSheet:{group.Column},{group.Row}",
                 plant.X,plant.Y,origin,cells.AsReadOnly(),body));
+            reviewSources.Add(id,origin);
             silhouettes.Add(id,bounds);
             anchors.Add(id,(body.Y,0));
         }
+    }
+
+    void CompleteLogs()
+    {
+        foreach(var group in logParts.GroupBy(x=>x.Sheet).ToArray())
+            foreach(var extra in ObjectAsset.HiddenRails(group.Select(t=>t.Part)))
+            {
+                terrain.RegisterFence(extra.Tile,extra.X-region.X/16,extra.Y-region.Y/16);
+                logParts.Add((extra,group.Key));
+            }
+    }
+
+    void BindCompletedAssets()
+    {
+        foreach(var (id,body) in world.Paint)
+        {
+            if(world.Objects.ContainsKey(id) || !reviewSources.TryGetValue(id,out var origin) ||
+               !fixtures.TryGetValue((body.Left,body.Y-body.Height,origin.Asset),out var site))continue;
+            world.Objects.Add(id,new("building:"+designs.GetValueOrDefault(id),site.X,site.Y,
+                origin,Array.Empty<ObjectPart>(),body));
+        }
+        BindLogs();
     }
 
     // Pair the placed map cells using exactly the same post and direction
@@ -140,7 +170,7 @@ internal sealed partial class Capture
                 reviewSources[post.Owner]=source;
                 silhouettes[post.Owner]=new(x*16,top,16,32);
             }
-            cells.Add(part);
+            if(part.Layer.Length!=0)cells.Add(part);
             var paint=world.Objects[post.Owner].Paint;
             ObjectAsset.PaintFrame(paint,x*16,y*16,16,16,(i,j)=>pixels[(v+j)*sheet.Width+u+i].PackedValue);
         }

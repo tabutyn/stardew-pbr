@@ -2891,10 +2891,11 @@ internal sealed partial class Capture
                 world.OrbitMatte[y*w+x]=tileData[y/16*columns+x/16].IslandShore;
         }
         foreach(var q in draws){FindFeatures(q);LocateBubble(q);}
+        CompleteLogs();
         if(!terrainSprites.UsesAssets)terrain.TraceCorners();
         if(wallpaper?.Perimeter is { } room)RegisterPerimeter(room);
         foreach(var q in draws)Paint(q);
-        BindLogs();
+        BindCompletedAssets();
         draws.Clear();
         // The recruitment board occupies the bottom half of two
         // facade tiles and the row below. Leave the upper wall intact.
