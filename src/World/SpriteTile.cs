@@ -96,11 +96,14 @@ internal sealed partial class SpriteTile
     // Four equal pitches descend one complete course. Every placement of
     // this soil profile shares the same plane, including its edge vertices.
     internal static readonly float GradeDrop=Rise/4f;
-    internal static readonly Piece EastDescent=Slope();
-    static Piece Slope()
+    static readonly Piece EastDescent=Slope(GradeDrop,0),EastBank=Slope(Rise,0),WestBank=Slope(0,Rise);
+    internal static Piece? GroundSlope(float drop)=>drop==GradeDrop?EastDescent:
+        drop==Rise?EastBank:drop==-Rise?WestBank:null;
+
+    static Piece Slope(float left,float right)
     {
-        var a=new Vector3(0,GradeDrop,GradeDrop);
-        var b=new Vector3(16,0,0);
+        var a=new Vector3(0,left,left);
+        var b=new Vector3(16,right,right);
         var c=b+Vector3.UnitY*16;
         var d=a+Vector3.UnitY*16;
         return new(new(new[]{a,b,c,d},flat.Indices),

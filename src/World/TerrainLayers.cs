@@ -125,11 +125,6 @@ internal sealed partial class SpriteLandscape
     readonly SpriteLayer?[] sources;
     internal LayerTile? Layers(int x,int y)=>(uint)x<Width && (uint)y<Height?layers[y*Width+x]:null;
     internal SpriteLayer? Source(int x,int y)=>(uint)x<Width && (uint)y<Height?sources[y*Width+x]:null;
-    // The map edge uses a corner of the dirt path between two straight
-    // rocks. Continue the level strip immediately south of it, using its
-    // own seasonal Back texture and surface. Leave collision untouched.
-    int stripRow=-1;
-    internal bool ContinuedFloor(int x,int y)=>x==0 && y>=0 && y==stripRow;
     internal int SplitTiles {get;private set;}
 
     internal string DescribePixel(int x,int y)
@@ -174,15 +169,6 @@ internal sealed partial class SpriteLandscape
                 {
                     sources[i]=ground;
                     surfaces[i]=ground.Tile;
-                }
-                if(x==0 && seaBelowField && map.Tile(x,y,"Back")==203 && map.Wall(x,y)==102 &&
-                    map.Wall(x,y-1)==399 && map.Tile(x+1,y,"Back")==518 && map.Tile(x,y+1,"Back")==253 &&
-                    grid[i+Width].Asset==null && map.TerrainStack(x,y+1,null).FirstOrDefault() is {Source.Id:253} floor)
-                {
-                    sources[i]=floor;
-                    surfaces[i]=floor.Tile;
-                    grid[i]=grid[i+Width];
-                    stripRow=y;
                 }
                 continue;
             }

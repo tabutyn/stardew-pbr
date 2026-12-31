@@ -21,6 +21,8 @@ static class InstanceAudit
             parts++;
             int left=(int)offset.X,top=(int)(offset.Y-offset.Z);
             string name=$"{left/16},{top/16} {instance.Source?.Source.Layer} {asset.Key.Family}#{asset.Key.Id}";
+            if(instance.Source is not { } layer || layer.Source.Id!=asset.Key.Id || layer.Source.Family!=asset.Key.Family)
+                throw new InvalidDataException($"Rock has no matching native source at {name}");
             var model=part.Model;
             if(model.Vertices!=asset.Model.Vertices || model.Indices.Length!=part.Panels.Length*6 ||
                 !float.IsFinite(offset.Z) || left!=offset.X || top!=offset.Y-offset.Z)

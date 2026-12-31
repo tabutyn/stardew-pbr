@@ -1526,6 +1526,10 @@ internal static class SpriteWorldChecks
         }
         if(layout==TerrainLayout.Farm)
         {
+            check(land.At(73,63).Asset==null && land.Source(73,63)?.Source.Id==587 &&
+                land.Surface(73,63)?.Key.Id==587 && land.Grade(73,63,out var ground) &&
+                ground.Left==land.At(72,63).Z && ground.Right==land.At(74,63).Z,
+                "the covered return keeps its own ground and connects both levels without duplicating rock 419");
             bool clear=land.At(34,6).Asset==null && land.At(34,6).Z==0;
             for(int y=0;y<128;y++)
             for(int x=40*16;x<42*16;x++)clear&=heights[y*width*16+x]==0;
@@ -1561,9 +1565,9 @@ internal static class SpriteWorldChecks
         }
         if(forest)
         {
-            check(land.Source(0,75)?.Source.Id==253 && land.Surface(0,75)?.Key.Id==253 &&
+            check(land.Source(0,75)?.Source.Id==203 && land.Surface(0,75)?.Key.Id==203 &&
                 land.At(0,75).Z==land.At(0,76).Z && land.At(0,75).Z==0,
-                "Forest west corner carries a single level strip of seasonal turf under the rock");
+                "Forest keeps its own ground tile at the west edge without copying its neighbor");
             check(land.At(101,95).Z==0 && land.At(92,99).Z==land.At(92,100).Z &&
                 land.At(7,88).Asset!=null,"Forest stacked returns retain their original assets");
             if(land.Layers(47,103)!=null && land.Layers(100,100)!=null)

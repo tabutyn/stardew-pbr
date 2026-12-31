@@ -186,18 +186,19 @@ internal sealed partial class SpriteLandscape
             region[i]=-1;
             owners[i]=null;
         }
-        // A single filler square sometimes separates the toe of a
-        // return from its matching upright. Carry the same side through
-        // that gap so a pond at the foot cannot flood into the meadow.
-        if(map.Layout==TerrainLayout.Farm)
+        // A gap between aligned side sockets separates the two fields.
+        // Keep the native floor here. There is no additional rock stamp.
+        var saddles=new List<int>();
         for(int i=Width;i<n-Width;i++)
-        {
-            if(region[i]!=-1 || grid[i-Width].Asset is not {Toe:true,Side:true} toe ||
-                grid[i+Width].Asset is not { } side)continue;
-            if((toe.Key.Id,side.Key.Id) is not ((369,419) or (366,416)))continue;
-            grid[i]=new(side,0);
-            region[i]=-2;
-        }
+            if(region[i]==-1 && grid[i-Width].Asset is {Toe:true,Side:true} toe &&
+                grid[i+Width].Asset?.Kind==(toe.ShelfDirection<0?ReliefKind.WestHigh:ReliefKind.EastHigh) &&
+                i%Width>0 && i%Width<Width-1 && region[i-1]==-1 && region[i+1]==-1 &&
+                map.Wall(i%Width,i/Width)>=0)
+            {
+                region[i]=-2;
+                saddles.Add(i);
+            }
+
         var stairs=RegisterStairs(map,region);
         // A run-out is a ramp between two regions, just like a staircase.
         // Do not flood through the ramp and then raise individual columns
@@ -225,12 +226,7 @@ internal sealed partial class SpriteLandscape
             if(tile==null)continue;
             if(tile.Kind==ReliefKind.SouthHigh)
             {
-                // A complete painted rear bank is a measured one-rise
-                // contact. Do not stack a second rise on its high field
-                // to satisfy an overlapping front course on the Farm.
-                bool rear=map.Layout==TerrainLayout.Farm && tile.Key.Id is 413 or 414 &&
-                    owners[y*Width+x]?.Layer=="Front";
-                Connect(Region(x,y+1),Region(x,y-1),1,rear?8:2);
+                Connect(Region(x,y+1),Region(x,y-1),1,2);
             }
             if(tile.Kind is ReliefKind.EastHigh or ReliefKind.WestHigh)
             {
@@ -256,6 +252,13 @@ internal sealed partial class SpriteLandscape
         int Level(int r)=>r<0?0:datums[r];
         for(int i=0;i<n;i++)
             if(region[i]>=0)grid[i]=new(null,Level(region[i]));
+
+        foreach(int i in saddles)
+        {
+            int a=grid[i-1].Z,b=grid[i+1].Z;
+            grid[i]=new(null,Math.Min(a,b)/SpriteTile.Rise);
+            if(a!=b)grades[i]=new(a,b,0,0,0);
+        }
 
         var flexible=PlaceCourses(stacks,region,datums);
         // A grass return carries its field on its own upper surface.
@@ -361,7 +364,7 @@ internal sealed partial class SpriteLandscape
         LockStairSides(stairs);
         StackInfill(stacks);
         TieTaperHeads(stacks,region);
-        if(map.Layout==TerrainLayout.Backwoods)FitTrailEntrance();
+        FitTrailEntrance();
         if(seaBelowField)SeatForestReturns();
         if(flexible.Count!=0)GradeFields(flexible,region,stacks,stairs);
         BuildApproaches(region);

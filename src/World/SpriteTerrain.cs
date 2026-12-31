@@ -183,8 +183,6 @@ internal sealed partial class Terrain
     }
     internal bool SplitAt(int x,int y)=>Landscape?.Layers((x+layerX)/16,(y+layerY)/16)!=null &&
         !Reserved(x,y);
-    internal bool LayerPaint(int x,int y)=>SplitAt(x,y) ||
-        Landscape!=null && !Reserved(x,y) && Landscape.ContinuedFloor((x+layerX)/16,(y+layerY)/16);
     internal bool LayerAt(int x,int y,out SpriteLayer layer)
     {
         layer=default;
@@ -195,7 +193,7 @@ internal sealed partial class Terrain
         if(Landscape.Layers(tx,ty) is { } split)layer=split.At(LayerPixel(x,y)).Layer;
         else
         {
-            if(Landscape.Source(tx,ty) is not { } source || !source.Tile.Barrier && !source.Tile.StoneFoot && !IsRamp(i) && !Landscape.ContinuedFloor(tx,ty))return false;
+            if(Landscape.Source(tx,ty) is not { } source || !source.Tile.Barrier && !source.Tile.StoneFoot && !IsRamp(i))return false;
             layer=source;
         }
         return layer.Ink!=null;
@@ -404,10 +402,11 @@ internal sealed partial class Terrain
                     continue;
                 }
                 if(apron==null && grade && landing.Crest==landing.Start &&
-                    landing.Left-landing.Right==SpriteTile.GradeDrop)
+                    SpriteTile.GroundSlope(landing.Left-landing.Right) is { } slope)
                 {
                     instanced[top/16*columns+left/16]=true;
-                    Instances.Add(new(surface,SpriteTile.EastDescent,new(left,top+landing.Right,landing.Right)){Source=source});
+                    float low=Math.Min(landing.Left,landing.Right);
+                    Instances.Add(new(surface,slope,new(left,top+low,low)){Source=source});
                     continue;
                 }
             }
