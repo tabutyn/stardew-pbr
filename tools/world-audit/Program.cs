@@ -10,11 +10,28 @@ if(args.Length==0 || !Directory.Exists(Path.Combine(args[0],"Maps")))
     Console.Error.WriteLine("Supply the Stardew Content folder, optionally followed by map names.");
     return 2;
 }
+// Test role transitions without reading or modifying the player's choices.
+const string rolePrefix="--role=";
+var choices=new Dictionary<string,string>();
+foreach(string arg in args.Skip(1).Where(a=>a.StartsWith(rolePrefix,StringComparison.Ordinal)))
+{
+    int split=arg.LastIndexOf('=');
+    if(split<=rolePrefix.Length || !choices.TryAdd(arg[rolePrefix.Length..split],arg[(split+1)..]))
+    {
+        Console.Error.WriteLine("Use --role=family#id=Wall once per ID.");
+        return 2;
+    }
+}
+Dictionary<SpriteKey,TerrainRole> assignments;
+try { assignments=SpriteAssignments.Bind(choices); }
+catch(InvalidDataException error){ Console.Error.WriteLine(error.Message);return 2; }
+args=args.Where(a=>!a.StartsWith(rolePrefix,StringComparison.Ordinal)).ToArray();
+bool architecture=args.Contains("--architecture");
 bool fingerprint=args.Contains("--fingerprint");
 bool contacts=args.Contains("--contacts");
 bool claims=args.Contains("--claims");
 bool overlap=args.Contains("--overlap");
-args=args.Where(a=>a is not ("--fingerprint" or "--claims" or "--overlap" or "--contacts")).ToArray();
+args=args.Where(a=>a is not ("--fingerprint" or "--claims" or "--overlap" or "--contacts" or "--architecture")).ToArray();
 var root=Path.GetFullPath(args[0]);
 using var content=new ContentManager(new Services(),root);
 var sheets=new Dictionary<string,Sheet>(StringComparer.OrdinalIgnoreCase);
@@ -47,7 +64,8 @@ void Audit(string path,xTile.Map map)
     bool forest=name=="Forest" && objects!=null && objects.LayerWidth*16==ForestLines.Size &&
         objects.LayerHeight*16==ForestLines.Size && ForestLines.Matches((x,y)=>MapTerrain.Stone(objects.Tiles[x,y]));
     var layout=MapTerrain.LayoutFor(map,name=="Town",forest,outdoor);
-    var source=new TerrainSpriteMap.Builder(width,height,layout);
+    var source=new TerrainSpriteMap.Builder(width,height,layout,assignments);
+    bool layered=layout!=TerrainLayout.Legacy || MapTerrain.HasReviewedSheet(map,assignments);
     var ids=new Dictionary<TileSheet,int>();
     foreach(var layer in map.Layers)
     {
@@ -68,7 +86,7 @@ void Audit(string path,xTile.Map map)
             sheets.TryGetValue(image,out var art);
             uint Pixel(int a,int b)=>BitConverter.ToUInt32(art!.Bytes,4*((v+b)*art.Width+u+a));
             bool hasBack=back!=null && x<back.LayerWidth && y<back.LayerHeight && back.Tiles[x,y]!=null;
-            bool stamp=layout!=TerrainLayout.Legacy && TerrainSpriteMap.NeedsInk(id,draw is AnimatedTile,hasBack) ||
+            bool stamp=layered && TerrainSpriteMap.NeedsInk(id,draw is AnimatedTile,hasBack) ||
                 role!=TerrainRole.Ground || TidalArt.NeedsInk(name,false,family,n);
             source.Add(x,y,new(family,id,n,role),ids[atlas],draw is AnimatedTile,
                 stamp && art!=null && u+16<=art.Width && v+16<=art.Height?Pixel:null);
@@ -139,6 +157,7 @@ void Audit(string path,xTile.Map map)
     }
     if(!terrain.Published)throw new InvalidDataException("Skipped world construction");
     InstanceAudit.Check(path,terrain,sprites,w,contacts);
+    if(architecture)ArchitectureAudit.Check(path,w,h,sprites,terrain,area=>Build(area,null));
     if(name is "Farm_Island" or "Farm_Fishing")
     {
         // The same opaque cap sits over a water tile on two different maps.
