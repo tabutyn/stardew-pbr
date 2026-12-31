@@ -1,5 +1,23 @@
 # Terrain ownership and vertical cliffs
 
+## Stair shoulders and shore corners at `eee8403`
+
+| Contact in the native layout | Final gap at `e0c0613` in source pixels | Final gap after |
+| --- | ---: | ---: |
+| Mountain #394 at (2, 15) | 34.5345 | 0 |
+| Forest flower festival #540 at (34, 36) | 4.4444 | 0 |
+| Forest flower festival 2 #540 at (34, 36) | 4.4444 | 0 |
+
+On Mountain the stair rose behind a painted return. Six opaque rows at its inner edge claimed the low face while the transparent pixels exposed the raised landing. The terrain stack now exposes the stair where it crosses the inside shoulder, preserving the native paint and every retained rock vertex. A repeated copy of the same wall can share its backing floor. Another structural tile stops the search. Assembly reads the same tread profile as the placed flight. The audit distinguishes parts by layer and body because two surfaces can carry the same paint.
+
+At both festivals the dry edge met a level cliff foot and a measured bank. The distance field lowered the last ten dry pixels toward the water before reaching the foot. A dry wedge between those surfaces now takes its falloff from the adjacent bank, scaled to its existing depth at the waterline. The rock and lake stay fixed. `LandingEdges` mirrors both cases, translates the coast and checks shared vertices, paint, duplicated layers, rock geometry and bank direction.
+
+Among 413 placements on disputed links, 42 final differences fell to 38. Backwoods also gained one matching contact. All 58 Mountain placements agree. Both differences introduced at publication are gone. The 38 remaining ones already differ in assembly. The count of rejected elevation relationships remains 26.
+
+The wider `--joins` audit measured 598 differing final edges among 20,263 initially aligned borders. Its input set changes when assembly reads the stair profile. Thirteen newly reported Island West edges already had the same final differences at `e0c0613` (1.86 to 7.43 pixels). The separate native stair profile still needs reconciliation there. Comparing final vertices independently of initial agreement on nine layouts (Mountain, Forest, the first flower festival, Railroad, Backwoods, Town, Hill-top, Meadowlands and Island West) found 39 smaller maximum gaps and zero larger ones among 7,898 edges.
+
+Release passed 3,393 checks plus 239 on Intel Iris Xe. All 259 layouts ran. Across 790 overlapping views, 156,077,056 comparisons had zero differences. Water counts stayed unchanged. Dry steps remained at 272 in the full layout run and 644 in 272 seasonal replays. Both the mod and Atlas scanner built. These measurements use local game data offline. Live SMAPI visual review remains open.
+
 ## Publishing solved contacts at `ee7c11d`
 
 The contact solver had placed the rigid cliff and its landing at the same height. During publication the mixed terrain pass reserved the landing for a second height estimate. On Mountain at tile (91, 0), for example, both ports of #394 matched at assembly. The course pass then moved the adjoining ground by 52 units on one side and 4 on the other. The same audit found provisional ground, quarry rim and landmark writers at other locations.
