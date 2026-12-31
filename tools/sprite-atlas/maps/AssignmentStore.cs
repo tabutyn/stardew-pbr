@@ -16,28 +16,18 @@ internal partial class Survey
             return JsonSerializer.SerializeToUtf8Bytes(state.Choices);
         }
 
-        internal byte[] Save(Edit? edit,Dictionary<string,string>? legacy=null)
+        internal byte[] Save(Edit edit)
         {
             string file=state.FilePath;
             Directory.CreateDirectory(Path.GetDirectoryName(file)!);
             using var writer=new FileStream(file+".lock",FileMode.OpenOrCreate,FileAccess.Write,FileShare.None);
             state.Refresh();
             var choices=new Dictionary<string,string>(state.Choices);
-            if(edit!=null)
-            {
-                if(string.IsNullOrEmpty(edit.Sprite))throw new InvalidDataException();
-                string? current=choices.GetValueOrDefault(edit.Sprite);
-                if(current!=edit.Before || current==edit.After)return Read();
-                if(edit.After==null)choices.Remove(edit.Sprite);
-                else choices[edit.Sprite]=edit.After;
-            }
-            else
-            {
-                // Only migrate the previous browser-only format once. A
-                // deliberately emptied file must never resurrect old edits.
-                if(File.Exists(file) || legacy==null || legacy.Count==0)return Read();
-                choices=legacy;
-            }
+            if(string.IsNullOrEmpty(edit.Sprite))throw new InvalidDataException();
+            string? current=choices.GetValueOrDefault(edit.Sprite);
+            if(current!=edit.Before || current==edit.After)return Read();
+            if(edit.After==null)choices.Remove(edit.Sprite);
+            else choices[edit.Sprite]=edit.After;
             SpriteAssignments.Bind(choices);
             string temp=file+"."+Guid.NewGuid().ToString("N")+".tmp";
             try

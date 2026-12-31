@@ -43,13 +43,6 @@ let groupCounts={};
 for(let m of records){
  let {w,h,names,layers}=m,roles=m.roles.map(r=>Buffer.from(r,'base64')),n=w*h,used=new Set(),groups=m.groups=[];
  const terrain=new Set(m.outTiles.map(([p,l])=>l*n+p)),at=k=>frames[layers[Math.floor(k/n)][k%n]];
- for(let l=0;l<layers.length;l++){
-   for(let p=0;p<n;p++){
-     let f=frames[layers[l][p]];
-     if(roles[l][p]===2 && (f?.kind==='WestHigh'||f?.kind==='EastHigh'))roles[l][p]=7;
-   }
-   m.roles[l]=roles[l].toString('base64');
- }
  let mapClass=(l,p)=>names[l].startsWith("Back")||roles[l][p]||terrain.has(l*n+p);
  const matchable=(l,p)=>/^(Buildings|Front|AlwaysFront)/.test(names[l])&&layers[l][p]&&!frames[layers[l][p]].empty&&!mapClass(l,p);
  function add(label,src,keys,a){

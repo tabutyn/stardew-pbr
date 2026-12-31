@@ -22,7 +22,7 @@ async function view(yaw,changes={},rebuild=false){
   const original=await view(42);
   assert.equal(original.build,flat.build);
   assert(!original.rgba.equals(flat.rgba));
-  const trial={'outdoorsTileSheet#542':'outdoorsTileSheet#517'};
+  const trial={'outdoorsTileSheet#542':'Ground'};
   const edited=await view(42,trial);
   assert(edited.build>original.build);
   assert(!edited.rgba.equals(original.rgba));
@@ -30,5 +30,5 @@ async function view(yaw,changes={},rebuild=false){
   assert(repeated.build>edited.build && repeated.rgba.equals(edited.rgba));
   const restored=await view(42);
   assert(restored.build>repeated.build && restored.rgba.equals(original.rgba));
-  console.log('PASS visible pick, camera reuse, untextured model change, explicit rebuild and exact restoration');
+  console.log('PASS visible pick, camera reuse, ground role change, explicit rebuild and exact restoration');
 })().catch(e=>{console.error(e);process.exitCode=1});

@@ -25,7 +25,7 @@ for(let k=0;k<count;k++){
 }
 assert.equal(cursor,buf.length)
 assert(models['terrain#0'])
-// Uncut shared dry floor plane in SpriteTile.cs (the stencil asset is terrain#0).
+// Flat ground template in SpriteTile.cs (the stencil asset is terrain#0).
 pack('plane',Buffer.from(new Float32Array([0,0,0,16,0,0,16,16,0,0,16,0]).buffer),[0,1,2,0,2,3])
 let d=JSON.parse(zlib.gunzipSync(Buffer.from(fs.readFileSync('packed.txt','utf8'),'base64')))
 let m=d.records.find(a=>a.n==='Farm'),struct=new Set,missing=new Set

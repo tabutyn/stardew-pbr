@@ -685,7 +685,7 @@ internal static partial class MapTerrain
 
     // Capture the neighboring alpha masks for an incomplete layout only
     // if its sheet could actually contain one of the corrected sprites.
-    internal static bool HasReviewedSheet(xTile.Map map,IReadOnlyDictionary<SpriteKey,SpriteTile>? choices)=>
+    internal static bool HasReviewedSheet(xTile.Map map,IReadOnlyDictionary<SpriteKey,TerrainRole>? choices)=>
         choices is {Count:>0} && map.TileSheets.Any(sheet=>
         {
             string family=TerrainSprite.SheetFamily(sheet.ImageSource,sheet.SheetWidth);

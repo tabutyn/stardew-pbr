@@ -8,8 +8,8 @@ internal static class ConnectedCourseChecks
     {
         const string sheet="outdoorsTileSheet";
         var key=new SpriteKey(sheet,542);
-        var wall=SpriteTile.Get(new(sheet,517));
-        var choices=new Dictionary<SpriteKey,SpriteTile>();
+        var native=SpriteTile.Get(key);
+        var choices=new Dictionary<SpriteKey,TerrainRole>();
         TerrainSpriteMap Build()
         {
             var builder=new TerrainSpriteMap.Builder(2,4,TerrainLayout.Outdoor,choices);
@@ -23,13 +23,28 @@ internal static class ConnectedCourseChecks
             return builder.Finish();
         }
         var original=Build();
-        choices[key]=wall;
+        choices[key]=TerrainRole.Wall;
         var edited=Build();
         choices.Clear();
-        check(Enumerable.Range(0,2).All(x=>edited.Landscape!.At(x,2).Asset==wall &&
+        check(Enumerable.Range(0,2).All(x=>edited.Landscape!.At(x,2).Asset is {Role:TerrainRole.Wall} a &&
+            a.Key==key && a.Model==native.Model && !a.EndsCourse &&
             edited.Landscape.Source(x,2) is { } layer && layer.Source.Id==542 &&
-            layer.Source.Role==TerrainRole.Wall && layer.Tile==wall && layer.Color(0)==0xff112233),
-            "sprite reassignment uses the chosen rigid body at each placement without swapping the paint");
+            layer.Source.Role==TerrainRole.Wall && layer.Tile==a && layer.Color(0)==0xff112233),
+            "a role edit keeps the native vertices, indices, identity and paint at every placement");
+        choices[key]=TerrainRole.Ground;
+        var floor=Build();
+        choices.Clear();
+        check(floor.AssetFor(key).Key==key && floor.AssetFor(key).Model.Indices.Length==6 &&
+            floor.Landscape!.At(0,2).Asset==null && floor.ModelId(0,2,"Buildings")==-1,
+            "ground removes the cliff constraint while retaining the source identity");
+        // Two consecutive bases are a single landing. Reclassifying the
+        // first one as Wall must join the run without replacing that body.
+        choices[key]=TerrainRole.Crest;
+        var crest=Build().AssetFor(key);
+        choices.Clear();
+        check(crest.StartsCourse && !crest.EndsCourse && crest.Model==native.Model &&
+            edited.AssetFor(key).Role==TerrainRole.Wall && !edited.AssetFor(key).StartsCourse,
+            "role changes affect the course contacts independently of mesh identity");
         check(original.Landscape!.At(0,2).Asset==SpriteTile.Get(key) &&
             Build().Landscape!.At(0,2)==original.Landscape.At(0,2),
             "restoring the original sprite assignment reproduces the original placement");
@@ -40,10 +55,10 @@ internal static class ConnectedCourseChecks
         var file=Path.Combine(Path.GetTempPath(),"pbr-assign-"+Guid.NewGuid().ToString("N")+".json");
         var reader=new SpriteAssignments(file);
         var key=new SpriteKey("outdoorsTileSheet",542);
-        var wall=SpriteTile.Get(new("outdoorsTileSheet",517));
+        var wall=SpriteTile.Get(key,TerrainRole.Wall);
         TerrainSpriteMap Map(TerrainLayout layout,string season,int column,uint ink)
         {
-            var builder=new TerrainSpriteMap.Builder(5,1,layout,reader.Models);
+            var builder=new TerrainSpriteMap.Builder(5,1,layout,reader.Roles);
             string sheet=TerrainSprite.SheetFamily($"Maps/{season}_outdoorsTileSheet",25);
             builder.Add(column,0,new(sheet,"Buildings",542,TerrainRole.Base),sample:(_,_)=>ink);
             return builder.Finish();
@@ -54,30 +69,34 @@ internal static class ConnectedCourseChecks
                 TerrainSprite.SheetFamily("Maps/fall_town",32)=="town" &&
                 TerrainSprite.SheetFamily("outdoorsTileSheet",16)!=key.Family,
                 "sprites use matching sheet layout across path conventions and skins");
-            check(!reader.Refresh() && reader.Models.Count==0,"no reviewer file keeps stock terrain");
+            check(!reader.Refresh() && reader.Roles.Count==0,"no reviewer file keeps stock terrain");
             var old=Map(TerrainLayout.Outdoor,"spring",0,0xff334455);
-            File.WriteAllText(file,"{\"outdoorsTileSheet#542\":\"outdoorsTileSheet#517\",\"outdoorsTileSheet#517\":\"plane\"}");
-            check(reader.Refresh() && !reader.Refresh() && reader.Models[key]==wall &&
-                reader.Models[wall.Key].Kind==ReliefKind.Floor,"shared assignments are direct, stable and never chained");
+            File.WriteAllText(file,"{\"outdoorsTileSheet#542\":\"Wall\",\"outdoorsTileSheet#517\":\"Ground\"}");
+            check(reader.Refresh() && !reader.Refresh() && reader.Roles[key]==TerrainRole.Wall &&
+                reader.Roles[new("outdoorsTileSheet",517)]==TerrainRole.Ground,"only roles persist in a stable snapshot");
             var forest=Map(TerrainLayout.Forest,"fall",3,0xff226611);
             var partial=Map(TerrainLayout.Legacy,"winter",4,0xffeeffff);
             check(forest.Landscape?.At(3,0).Asset==wall && partial.Landscape?.At(4,0).Asset==wall &&
                 partial.Landscape.Source(4,0)?.Color(0)==0xffeeffff && forest.Landscape.Source(3,0)?.Color(0)==0xff226611,
                 "sprite corrections follow seasonal art across layouts including isolated stamps");
-            check(forest.Tile(3,0,"Buildings")==542 && forest.ModelId(3,0,"Buildings")==517,
+            check(forest.Tile(3,0,"Buildings")==542 && forest.ModelId(3,0,"Buildings")==542,
                 "pattern matching sees the corrected role while paint still uses the source ID");
             check(old.AssetFor(key)==SpriteTile.Get(key) &&
                 forest.AssetFor(new("outdoorsTileSheet2",542))==SpriteTile.Get(new("outdoorsTileSheet2",542)),
                 "unrelated atlases and in-flight captures stay independent");
-            var other=new TerrainSpriteMap.Builder(1,1,TerrainLayout.Legacy,reader.Models);
+            var other=new TerrainSpriteMap.Builder(1,1,TerrainLayout.Legacy,reader.Roles);
             other.Add(0,0,new("town","Back",542,TerrainRole.Ground));
             check(!other.Finish().UsesAssets,"unrelated legacy maps keep their layout");
-            bool refused=false;
-            File.WriteAllText(file,"{\"outdoorsTileSheet#542\":\"town#998\"}");
-            try{reader.Refresh();}catch(InvalidDataException){refused=true;}
-            check(refused && reader.Models[key]==wall,"a cross-sheet assignment cannot replace the last valid snapshot");
+            foreach(var invalid in new[]{"outdoorsTileSheet#517","town#998","Edge","plane","3","1","Wall, Crest","Stairs",""})
+            {
+                bool refused=false;
+                File.WriteAllText(file,"{\"outdoorsTileSheet#542\":\""+invalid+"\"}");
+                try{reader.Refresh();}catch(InvalidDataException){refused=true;}
+                check(refused && reader.Roles[key]==TerrainRole.Wall,
+                    "a body replacement or invalid role cannot replace the last valid snapshot ("+invalid+")");
+            }
             File.WriteAllText(file,"{}");
-            check(reader.Refresh() && reader.Models.Count==0 && forest.AssetFor(key)==wall &&
+            check(reader.Refresh() && reader.Roles.Count==0 && forest.AssetFor(key)==wall &&
                 Map(TerrainLayout.Forest,"summer",1,0xff116611).AssetFor(key)==SpriteTile.Get(key),
                 "undo restores stock terrain on the next capture without mutating the current scene");
         }
@@ -222,10 +241,13 @@ internal static class ConnectedCourseChecks
     static void CheckCatalog(Action<bool,string> check)
     {
         bool complete=true;
+        var vertices=new HashSet<Vector3[]>();
+        var indices=new HashSet<int[]>();
         foreach(var key in TerrainCatalog.Registered())
         {
             var tile=SpriteTile.Get(key);
             var body=TerrainCatalog.Body(key);
+            complete&=tile.Key==key && vertices.Add(body.Model.Vertices) && indices.Add(body.Model.Indices);
             complete&=body==tile.Body && body.Panels.Length==256 && body.Model.Indices.Length==1536;
             for(int j=0;j<256;j++)
             {
@@ -235,7 +257,27 @@ internal static class ConnectedCourseChecks
                     Math.Abs(p.A.Y-p.A.Z-j/16)<.001f && Math.Abs(p.C.Y-p.C.Z-j/16-1)<.001f;
             }
         }
-        check(complete,"all registered terrain models resolve to indexed source geometry with complete pixel coverage");
+        check(complete,"each registered ID owns a separate indexed model with complete pixel coverage");
+        var soil=SpriteTile.Get(new("outdoorsTileSheet",175));
+        check(soil.Model!=SpriteTile.Get(new("outdoorsTileSheet",537)).Model &&
+            soil.Model==SpriteTile.Get(soil.Key).Model,"level soil has per-ID models and reuses repeated instances");
+        const string outdoors="outdoorsTileSheet";
+        var crests=new[]{291,316,341,366,294,319,344,369,391,394,416,419,412,415,317,413,414,438,439,441,444,467};
+        check(crests.All(id=>SpriteTile.Get(new(outdoors,id)).Role==TerrainRole.Crest &&
+            TerrainSprite.Classify("Farm",outdoors,25,"Buildings",2,9,id)==TerrainRole.Crest),
+            "straight, wrapping, back and corner crests have a single role in capture and placement");
+        check(SpriteTile.Get(new(outdoors,369)).EndsCourse && !SpriteTile.Get(new(outdoors,369)).StartsCourse &&
+            SpriteTile.Get(new(outdoors,294)).StartsCourse && SpriteTile.Get(new(outdoors,369)).Model!=SpriteTile.Get(new(outdoors,294)).Model,
+            "a vertical crest retains both end contacts and each stamp's own geometry");
+
+        var returns=new TerrainSpriteMap.Builder(2,4,TerrainLayout.Outdoor);
+        for(int y=0;y<4;y++)
+        for(int x=0;x<2;x++)
+            returns.Add(x,y,new(outdoors,"Buildings",(x==0?291:294)+25*y,TerrainRole.Ground));
+        var bend=returns.Finish();
+        check(bend.Stamps().All(stamp=>stamp.Sprite.Role==TerrainRole.Crest) &&
+            bend.OutdoorFoot(0,3)==366 && bend.OutdoorFoot(1,3)==369 &&
+            bend.OutdoorFoot(1,2)==0,"both descending crests reach the floor without requiring a Base label");
 
         var source=new TerrainSpriteMap.Builder(1,1,TerrainLayout.Outdoor);
         const string family="outdoorsTileSheet";

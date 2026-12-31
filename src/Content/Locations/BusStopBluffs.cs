@@ -55,7 +55,7 @@ internal static class BusStopBluffs
         {
             for(int y=Top/16+1;y<Bottom/16;y++)
                 if(world.At(x,y).Asset is not {Front:true})return false;
-            if(world.At(x,Bottom/16-1).Asset?.Toe!=true)return false;
+            if(world.At(x,Bottom/16-1).Asset?.EndsCourse!=true)return false;
         }
         return true;
     }

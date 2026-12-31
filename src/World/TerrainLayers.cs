@@ -195,7 +195,7 @@ internal sealed partial class SpriteLandscape
                 int count=0,seat=flight?stair!.Value.Low:placement.Z;
                 // On stacked walls, the exposed toe belongs to the upper
                 // course and the lip showing through it to the next one.
-                if(seaBelowField && !primary && placement.Asset.Toe &&
+                if(seaBelowField && !primary && placement.Asset.EndsCourse &&
                     layer.Tile.Kind is ReliefKind.Cap or ReliefKind.EastHigh or ReliefKind.WestHigh)
                     seat-=SpriteTile.Rise;
                 for(int pixel=0;pixel<256;pixel++)
