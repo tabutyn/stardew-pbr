@@ -126,7 +126,7 @@ internal sealed partial class Builder
         {
             float angle=i*MathF.PI/steps;
             float t=.5f-.5f*MathF.Cos(angle);
-            float x=right?32+25*MathF.Min(1,t*1.7f):6+2*t-3.5f*MathF.Sin(angle);
+            float x=right?32+25*MathF.Min(1,t*1.7f):6+2*t-3.8f*MathF.Sin(angle);
             return P(X(x),32-(outer?28:16)*MathF.Cos(angle),
                 40+(outer?20:16)*MathF.Sin(angle));
         }

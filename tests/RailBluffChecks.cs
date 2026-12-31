@@ -104,7 +104,8 @@ internal static class RailBluffChecks
             "a run of paired rails survives a replaced crossing but a short decorative row is not a yard");
         check(basin.Join(23,36,0,-1,-1)==RailBasin.Floor && basin.Join(33,42,0,1175,-1)==RailBasin.Floor &&
             basin.Join(63,43,RailApproach.YardWall,-1,-1)==RailBasin.Track &&
-            basin.Join(62,38,RailApproach.YardWall,517,-1)==RailBasin.EastPortal &&
+            basin.Join(62,38,RailApproach.YardWall,517,-1)==RailApproach.YardWall &&
+            basin.Join(63,38,RailApproach.YardWall,517,-1)==RailBasin.EastPortal &&
             basin.Join(54,34,RailApproach.YardWall,-1,262)==RailApproach.YardWall,
             "the shared low floor meets the station platform, stops at the cliff and preserves the niche wall");
         check(basin.Join(31,58,0,-1,439)==RailBasin.Rim && basin.Join(31,59,0,175,-1)==RailBluff.Ledge &&
