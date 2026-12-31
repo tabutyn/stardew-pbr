@@ -12896,23 +12896,6 @@
     "ResolvedUtc": "2026-12-30T21:08:56Z"
   },
   {
-    "Id": "eb4f962ea25f41b8b057e9c249119677",
-    "Save": "457810770",
-    "Map": "Farm",
-    "X": 758.5,
-    "Y": 87.5,
-    "Z": 48,
-    "Text": "this cliff 3d tile is not capturing cliff well",
-    "ModelId": "cliff:outdoorsTileSheet:296",
-    "ModelName": "Diagonal · 296",
-    "ModelRevision": "9452a9f",
-    "UpdatedUtc": "2026-12-30T20:24:08.493994Z",
-    "Resolved": true,
-    "Resolution": "Fitted two projecting rock lobes beneath the diagonal grass edge on outdoor tile 296.",
-    "ResolutionCommit": "b89e48cc564a7663876dc3cc53cd6ea6b735fff8",
-    "ResolvedUtc": "2026-12-30T21:08:56Z"
-  },
-  {
     "Id": "6dd2469fd2ff42da95c0ab28b7500fc8",
     "Save": "457810770",
     "Map": "FarmCave",
@@ -12928,40 +12911,6 @@
     "Resolution": "Built rounded masses into the shared rock surface from each sprite and kept the shoulder detail in its lighting. Verified the Farm Cave wall and floor.",
     "ResolutionCommit": "28dabd40d2b84db4dcb8f9d98edb0abf1f46477d",
     "ResolvedUtc": "2026-12-31T00:16:34.129Z"
-  },
-  {
-    "Id": "10d6f13a6aa34288a01520aed01488a2",
-    "Save": "457810770",
-    "Map": "Farm",
-    "X": 676.5,
-    "Y": 53.5,
-    "Z": 0,
-    "Text": "cliff pixels missed",
-    "ModelId": "cliff:outdoorsTileSheet:441",
-    "ModelName": "Stair edge · 441",
-    "ModelRevision": "9452a9f",
-    "UpdatedUtc": "2026-12-30T21:15:16.019912Z",
-    "Resolved": true,
-    "Resolution": "Fitted the outer cliff caps to the narrow painted stone edge and kept the turf level at the join.",
-    "ResolutionCommit": "70d913de6e0c6ad4c7b928d5154ea95634542189",
-    "ResolvedUtc": "2026-12-30T22:41:13Z"
-  },
-  {
-    "Id": "039ba6196041448799dc53f2395f3301",
-    "Save": "457810770",
-    "Map": "Farm",
-    "X": 635.5,
-    "Y": 53.5,
-    "Z": 0,
-    "Text": "cliff pixels missed",
-    "ModelId": "cliff:outdoorsTileSheet:444",
-    "ModelName": "Stair edge · 444",
-    "ModelRevision": "9452a9f",
-    "UpdatedUtc": "2026-12-30T21:15:22.103528Z",
-    "Resolved": true,
-    "Resolution": "Fitted the outer cliff caps to the narrow painted stone edge and kept the turf level at the join.",
-    "ResolutionCommit": "70d913de6e0c6ad4c7b928d5154ea95634542189",
-    "ResolvedUtc": "2026-12-30T22:41:13Z"
   },
   {
     "Id": "608273a97e074d74a96495b312fd200e",
@@ -13444,23 +13393,6 @@
     "UpdatedUtc": "2026-12-30T20:39:05.3256628Z",
     "Resolved": true,
     "Resolution": "Extended the right-hand stone end down the full course to include the painted lip beside the Farm path.",
-    "ResolutionCommit": "b1bdc7588bc7285fc8dc79733b68d8071aaeeea4",
-    "ResolvedUtc": "2026-12-30T21:31:18.376Z"
-  },
-  {
-    "Id": "6d895d23fa5f41d5960761a250745847",
-    "Save": "330393898",
-    "Map": "Farm",
-    "X": 744.5,
-    "Y": 101.53125,
-    "Z": 46.03125,
-    "Text": "supposed to be cliff pixels",
-    "ModelId": "cliff:outdoorsTileSheet:296",
-    "ModelName": "Diagonal · 296",
-    "ModelRevision": "9452a9f",
-    "UpdatedUtc": "2026-12-30T20:39:23.291726Z",
-    "Resolved": true,
-    "Resolution": "Gave sprite 296 a shaped turf-to-rock boundary so the upper stone pixels meet the face.",
     "ResolutionCommit": "b1bdc7588bc7285fc8dc79733b68d8071aaeeea4",
     "ResolvedUtc": "2026-12-30T21:31:18.376Z"
   },
@@ -20471,5 +20403,53 @@
     "Resolution": "The hatch now preserves the cutout and signed depth of the ladder rungs. Verified the marked rung below the floor and all 230 painted contacts on floor 5.",
     "ResolutionCommit": "d7e422e115f64d5a16e48e87dee43a7b966b0803",
     "ResolvedUtc": "2026-12-31T02:27:18.070Z"
+  },
+  {
+    "Id": "b0a11b60484f4138951dd4303e74b131",
+    "Save": "457810770",
+    "Map": "Farm",
+    "X": 678.9077,
+    "Y": 47.061546,
+    "Z": 39.999996,
+    "Text": "this ground is lower",
+    "Evidence": {
+      "Camera": "Orbit",
+      "Channel": "RGB",
+      "Build": "c52f96daa3f10ef7f4d9393678225fad197ccede",
+      "Surface": {
+        "Id": "sprite:Ground:Plane:1280x1040",
+        "Kind": "Ground",
+        "Form": "Plane",
+        "Owner": 1,
+        "X": 0,
+        "Y": 0,
+        "Width": 1280,
+        "Height": 1040
+      },
+      "Positional": true,
+      "Yaw": 359.36005,
+      "Elevation": 16.75,
+      "Zoom": 1
+    },
+    "Screenshot": {
+      "File": "world-note-images/b0a11b60484f4138951dd4303e74b131.png",
+      "Width": 321,
+      "Height": 181,
+      "X": 168,
+      "Y": 81
+    },
+    "GroundSprite": {
+      "Number": 416,
+      "Sheet": "Maps/spring_outdoorsTileSheet",
+      "Layer": "Buildings"
+    },
+    "ModelId": "tile:outdoorsTileSheet:Buildings:416",
+    "ModelName": "Ground",
+    "ModelRevision": "c52f96daa3f10ef7f4d9393678225fad197ccede",
+    "UpdatedUtc": "2026-12-31T15:23:18.66086Z",
+    "Resolved": true,
+    "Resolution": "The shelf now follows the continuous wall to the map edge. Both sides of the north exit measure 54 and the trail stays at 0 in all four seasons.",
+    "ResolutionCommit": "4ad82ef1793cbd830785dfab5a8a149e1a357fe4",
+    "ResolvedUtc": "2026-12-31T15:38:58.264Z"
   }
 ]
