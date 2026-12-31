@@ -1,0 +1,8 @@
+*.txt
+*.json
+*.html
+!ui.html
+native/
+*.bin
+testprofile/
+*.png

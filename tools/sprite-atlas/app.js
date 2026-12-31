@@ -1,0 +1,559 @@
+'use strict';
+const $=s=>document.getElementById(s),esc=s=>String(s??'').replace(/[<>&"']/g,x=>({'<':'&lt;','>':'&gt;','&':'&amp;','"':'&quot;',"'":'&#39;'}[x])),fmt=s=>s.toLocaleString('en-US');
+const option=(v,t)=>'<option value="'+esc(v)+'">'+esc(t)+'</option>',choose=(id,opts,def)=>{$(id).innerHTML=opts.map(o=>Array.isArray(o)?option(...o):option(o,o)).join('');if(def!=null)$(id).value=def};
+const bytes=s=>{let t=atob(s),b=new Uint8Array(t.length);for(let i=0;i<t.length;i++)b[i]=t.charCodeAt(i);return b},unzip=async s=>new Response(new Blob([bytes(s)]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();
+const canv=(w,h=w)=>Object.assign(document.createElement('canvas'),{width:w,height:h}),ctx=c=>{let g=c.getContext('2d');g.imageSmoothingEnabled=false;return g};
+const tag=(t,c)=>'<span class="tag"><i class="dot" style="background:'+c+'"></i>'+esc(t)+'</span>';
+const btn=(id,fn)=>$(id).onclick=fn,clicks=(selector,fn)=>document.querySelectorAll(selector).forEach(el=>el.onclick=()=>fn(el));
+let timer;function toast(t){$('toast').textContent=t;$('toast').hidden=false;clearTimeout(timer);timer=setTimeout(()=>$('toast').hidden=true,3400)}
+function file(n,data){let a=document.createElement('a');a.href=URL.createObjectURL(new Blob([data]));a.download=n;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),10000)}
+function modal(title,body){$('dialogTitle').textContent=title;$('dialogBody').innerHTML=body;if(!$('dialog').open)$('dialog').showModal()}
+btn('close',()=>$('dialog').close());
+(async()=>{
+let {records:maps,frames:F,art,actors,library,stats,meshes,hash}=JSON.parse(new TextDecoder().decode(await unzip(DATA)));
+const byName=new Map(maps.map(m=>[m.n,m])),colors=['#aebcb9','#2be0f4','#bd75fa','#ffd354','#ffac69','#8ba6cc','#96de86','#ff5797'],roles=['Ground','Base','Wall','Crest','Stairs','Other layer','Logic','Edge'];
+const sources={'Registered':'#fbd478','Snapshot':'#6be4ce','Candidate':'#dfadfc','My group':'#ff8870'};
+const L='sprite-atlas-v1',caches=new Map,pixels=new Map;
+let notes=[];try{notes=JSON.parse(localStorage.getItem(L)||'[]')}catch{}
+let tab=0,m,sel,items=[],shown=[],season=2,layer='composite',mode='scene',numeric=false,tinted=false,edit=null,rows=[],back,S=$('scene'),terrainMap=$('terrainMap'),graphics=canv(1),mview={x:0,y:0,z:1},currentMesh,rotation={az:-.49,el:.52,z:1},loadNo=0;
+const getArt=(f,se=season)=>f.s?.[se]||f.t,sourceName=(f,se=season)=>f.s?.[se]?f.a.replace(/^(spring|summer|fall|winter)_/i,['spring','summer','fall','winter'][se]+'_'):f.a;
+function image(id,w=16,h=16){
+ if(!id)return null;let key=id+':'+w;if(pixels.has(key))return pixels.get(key);
+ let c=canv(w,h),a=bytes(art[id]);if(a.length!==4*w*h)return null;
+ c.rgba=a;ctx(c).putImageData(new ImageData(new Uint8ClampedArray(a.buffer),w,h),0,0);
+ if(pixels.size>4600)pixels.clear();pixels.set(key,c);return c;
+}
+function fitImg(c,img){let g=ctx(c);g.clearRect(0,0,c.width,c.height);if(!img)return;let z=Math.min(c.width/img.width,c.height/img.height);g.drawImage(img,(c.width-z*img.width)/2,(c.height-z*img.height)/2,img.width*z,img.height*z)}
+function tile(k,M=m){return F[M.layers[Math.floor(k/M.N)]?.[k%M.N]]}
+const pos=(p,M=m)=>[(p%M.N)%M.w,Math.floor((p%M.N)/M.w)], xy=(p,M=m)=>pos(p,M).join(', '),lname=(k,M=m)=>M.names[Math.floor(k/M.N)];
+function prep(M){
+ if(M.N)return;
+ M.N=M.w*M.h;M.r=M.roles.map(bytes);M.parts=new Map(M.outTiles.map(a=>[a[1]*M.N+a[0],a]));M.anims=new Map(M.anim.map(([l,p,...fs])=>[l*M.N+p,fs]));
+ M.all=M.names.map((v,l)=>l);M.background=M.all.filter(l=>/^Back\d*$/.test(M.names[l]));M.visible=M.all.filter(l=>/^(Back|Front|AlwaysFront|Buildings)/.test(M.names[l]));
+}
+function role(k,M=m){
+ let l=Math.floor(k/M.N);let r=M.r[l][k%M.N],f=tile(k,M);
+ if(f.kind==='Flight'||f.r==='Stairs')return 4;
+ if(f.kind==='WestHigh'||f.kind==='EastHigh')return 7;
+ if(r)return r;
+ if(M.parts.has(k))return 2;
+ if(M.names[l].startsWith('Back'))return 0;
+ return M.visible.includes(l)?5:6;
+}
+function layerName(n){return n.replace(/^Back(?=\d*$)/,'Background').replace(/^AlwaysFront/,'Always Front').replace(/(\D)(\d+)$/,'$1 $2')}
+function layerValue(k,M=m){return lname(k,M).startsWith('Back')?'back':String(Math.floor(k/M.N))}
+function layerOptions(M=m){return [['composite','Merged'],['back','Background'],...M.visible.filter(l=>!M.background.includes(l)).map(l=>[l,layerName(M.names[l])])]}
+function keys(p,M=m,s=layer){
+ let ls=s==='composite'?M.visible:s==='all'?M.all:s==='back'?M.background:[Number(s)];
+ let a=[];for(let l of ls){if(M.layers[l]?.[p]){let k=l*M.N+p;a.push(k)}}return a
+}
+const label=(k,M=m)=>lname(k,M)+' #'+tile(k,M).i+' · '+xy(k,M);
+const thumb=(id,size=40)=>'<canvas id="'+id+'" width="'+size+'" height="'+size+'" class="tile"></canvas>';
+function paintTile(g,k,x,y,M=m,z=16,se=season){
+ let f=tile(k,M);if(f)g.drawImage(image(getArt(f,se)),x,y,z,z)
+}
+function topTile(ks,M=m,u,v){
+ for(let j=ks.length-1;j>=0;j--){
+  const f=tile(ks[j],M);
+  if(!f.empty&&(u==null||image(getArt(f))?.rgba[4*(v*16+u)+3]))return ks[j]
+ }
+ return u==null?ks.at(-1):topTile(ks,M)
+}
+function makeMap(){
+ back=canv(m.w*16,m.h*16);let g=ctx(back);
+ for(let p=0;p<m.N;p++){
+ let ks=keys(p,m,tab===1?(edit?$('editLayer').value:'composite'):layer),x=p%m.w*16,y=Math.floor(p/m.w)*16;
+ for(let k of ks)paintTile(g,k,x,y);
+ if(ks.length&&tinted&&tab===0){g.fillStyle=colors[role(topTile(ks))]+'78';g.fillRect(x,y,16,16)}
+ }
+ if(!tab)mountMap(back);
+ if(tab===1&&!edit){
+   if(mode==='Snapshot'||mode==='all'){
+    for(let e of items.filter(e=>e.g.a).sort((a,b)=>a.g.a.root[1]-b.g.a.root[1])){
+    let a=e.g.a,im=image(a.art,a.w,a.h);if(im)g.drawImage(im,a.x,a.y);
+    }
+   }
+   g.fillStyle='#06191380';g.fillRect(0,0,back.width,back.height);
+   for(let e of shown)outline(g,e,1,0,0,sources[e.g.src],false);
+ }
+ draw();
+}
+function outline(g,e,z,sx,sy,c,active){
+ if(!e?.pts)return;
+ let d=16*z;
+ g.fillStyle=c+(active?'55':'25');g.strokeStyle=c;g.lineWidth=active?2:1;g.beginPath();
+ for(let p of e.pts){
+   let x=p%m.w,y=Math.floor(p/m.w),u=x*d+sx,v=y*d+sy;
+   g.fillRect(u,v,d,d);
+   if(!e.pts.has(p-m.w)){g.moveTo(u,v);g.lineTo(u+d,v)}
+   if(!e.pts.has(p+m.w)){g.moveTo(u,v+d);g.lineTo(u+d,v+d)}
+   if(!x||!e.pts.has(p-1)){g.moveTo(u,v);g.lineTo(u,v+d)}
+   if(x===m.w-1||!e.pts.has(p+1)){g.moveTo(u+d,v);g.lineTo(u+d,v+d)}
+ }
+ g.stroke();
+}
+function fit(center=false){
+ let z=Math.min(S.width/(16*m.w),S.height/(16*m.h));mview={x:(S.width-m.w*16*z)/2,y:(S.height-m.h*16*z)/2,z};
+ if(center&&sel)centerOn(sel,tab===0?2:1.35);else draw()
+}
+function centerOn(e,z=mview.z){
+ let [x,y]=pos(e.p);let u=x*16+8,v=y*16+8;
+ if(e.pts){let [a,b,c,d]=e.box;u=(a+c)*8;v=(b+d)*8;z=Math.min(z,S.width/(16*(c-a+3)),S.height/(16*(d-b+3)))}
+ mview={z,x:S.width/2-u*z,y:S.height/2-v*z};clamp();draw()
+}
+function clamp(){
+ let {z}=mview;for(let [a,k,size] of [['x',S.width,m.w],['y',S.height,m.h]]){
+ let span=size*16*z;
+ mview[a]=Math.round(span<k?(k-span)/2:Math.min(0,Math.max(k-span,mview[a])))
+ }}
+function zoom(f,x=S.width/2,y=S.height/2){
+ let v=mview,z=Math.min(12,Math.max(.12,v.z*f));v.x=x-(x-v.x)*z/v.z;v.y=y-(y-v.y)*z/v.z;v.z=z;clamp();draw()
+}
+function border(g,x,y,w,h,c){g.lineWidth=4;g.strokeStyle='#102521';g.strokeRect(x,y,w,h);g.lineWidth=2;g.strokeStyle=c;g.strokeRect(x,y,w,h)}
+let mapBuild=0,mapURL='';
+function mountMap(c){
+ let stamp=++mapBuild,el=$('land');el.setAttribute('width',c.width);el.setAttribute('height',c.height);
+ requestAnimationFrame(()=>{
+   if(stamp!==mapBuild||tab)return;
+   c.toBlob(blob=>{
+    if(stamp!==mapBuild||tab||!blob)return;
+    let url=URL.createObjectURL(blob);el.setAttribute('href',url);
+    if(mapURL)URL.revokeObjectURL(mapURL);mapURL=url;
+   },'image/png')
+ })
+}
+function paintMap(){
+ const {x:sx,y:sy,z}=mview,d=16*z;
+ $('scale').textContent=Math.round(z*100)+'%';
+ $('world').setAttribute('transform','translate('+sx+' '+sy+') scale('+z+')');
+ let hi='';
+ if(sel){let [x,y]=pos(sel.p);let q=' x="'+(sx+x*d)+'" y="'+(sy+y*d)+'" width="'+d+'" height="'+d+'" fill="none" ';
+ hi='<rect '+q+'stroke="#16342b" stroke-width="4"/><rect '+q+'stroke="#fffadd" stroke-width="2"/>'}
+ $('selection').innerHTML=hi;
+ let nums='';
+ if(numeric&&d>=26){
+   for(let y=Math.max(0,Math.floor(-sy/d));y<Math.min(m.h,(S.height-sy)/d);y++)
+   for(let x=Math.max(0,Math.floor(-sx/d));x<Math.min(m.w,(S.width-sx)/d);x++){
+    let k=topTile(keys(x+y*m.w));if(k==null)continue;
+    let s=String(tile(k).i),w=Math.min(d-2,8*s.length+6);
+    nums+='<g transform="translate('+(sx+(x+.5)*d)+' '+(sy+(y+.5)*d)+')"><rect x="'+(-w/2)+'" y="-9" width="'+w+'" height="18" rx="3" fill="#0e2821e6"/><text style="font-size:'+Math.min(13,Math.floor((w-3)/(s.length*.62)))+'px">'+s+'</text></g>'
+   }
+ }
+ $('labels').innerHTML=nums;
+}
+function draw(){
+ if(!m||!S.width)return;
+ if(tab===2){renderModel();return}
+ if(!back)return;
+ if(!tab){paintMap();return}
+ let g=ctx(graphics),{x:sx,y:sy,z}=mview,d=16*z;
+ g.clearRect(0,0,S.width,S.height);g.drawImage(back,sx,sy,back.width*z,back.height*z);
+ $('scale').textContent=Math.round(z*100)+'%';
+ if(edit){
+  let r=Math.max(0,Math.floor(-sy/d)),l=Math.max(0,Math.floor(-sx/d));
+  for(let y=r;y<Math.min(m.h,(S.height-sy)/d);y++)for(let x=l;x<Math.min(m.w,(S.width-sx)/d);x++){
+   let u=sx+x*d,v=sy+y*d;
+   g.strokeStyle='#f0ffff55';g.lineWidth=1;g.strokeRect(u,v,d,d);
+  }
+ }
+ if(edit){for(let k of edit){let [x,y]=pos(k);border(g,sx+x*d,sy+y*d,d,d,'#ffcd76')}}
+ else if(tab===1&&sel){outline(g,sel,z,sx,sy,'#ffeb88',true)}
+}
+const stageP=e=>{let x=Math.floor((e.offsetX-mview.x)/mview.z/16),y=Math.floor((e.offsetY-mview.y)/mview.z/16);return x>=0&&y>=0&&x<m.w&&y<m.h?y*m.w+x:-1};
+let drag;
+S.onpointerdown=e=>{S.setPointerCapture(e.pointerId);drag={x:e.offsetX,y:e.offsetY,v:{...mview},rot:{...rotation}}};
+S.onpointermove=e=>{
+ if(drag){let dx=e.offsetX-drag.x,dy=e.offsetY-drag.y;
+  if(Math.abs(dx)+Math.abs(dy)>3)drag.moved=true;
+  if(drag.moved){if(tab===2){rotation.az=drag.rot.az+dx*.012;rotation.el=drag.rot.el+dy*.012;renderModel()}else{mview.x=drag.v.x+dx;mview.y=drag.v.y+dy;clamp();draw()}}return
+ }
+ if(tab==2)return;
+ let p=stageP(e);$('hud').textContent=p<0?'':xy(p)+'  '+keys(p,m,tab===0?layer:'composite').map(k=>'#'+tile(k).i).join('  /  ')
+};
+S.onpointerleave=()=>{if(tab!==2)$('hud').textContent=''};
+S.onpointercancel=()=>drag=null;
+S.onpointerup=e=>{let moved=drag?.moved;drag=null;if(moved||tab===2)return;let p=stageP(e);if(p<0)return;
+ if(edit){let k=topTile(keys(p,m,$('editLayer').value));if(k==null)return;edit.has(k)?edit.delete(k):edit.add(k);editState();draw();return}
+ if(tab===0){let ks=keys(p),k=topTile(ks,m,Math.floor((e.offsetX-mview.x)/mview.z)%16,Math.floor((e.offsetY-mview.y)/mview.z)%16);
+ let visible=ks.filter(t=>!tile(t).empty);
+ if(sel?.p===p&&visible.includes(sel.k)&&visible.length>1)k=visible[(visible.indexOf(sel.k)+visible.length-1)%visible.length];if(k!=null)pick(k);else toast('No tile here on this layer.')}
+ else{let hit=shown.filter(a=>a.pts.has(p));if(hit.length)select(hit[(hit.indexOf(sel)+1)%hit.length],false);else toast('No group here in this source. Try another source or group tiles.')}
+};
+S.onwheel=e=>{e.preventDefault();let f=e.deltaY<0?1.2:1/1.2;if(tab===2){rotation.z=Math.min(8,Math.max(.2,rotation.z*f));renderModel()}else zoom(f,e.offsetX,e.offsetY)};
+btn('minus',()=>zoom(1/1.3));btn('plus',()=>zoom(1.3));btn('fit',()=>fit());btn('scale',()=>zoom(1/mview.z));
+btn('numbers',()=>{numeric=!numeric;$('numbers').classList.toggle('on',numeric);if(numeric&&mview.z<2.6&&sel)centerOn(sel,2.6);draw()});
+btn('colors',()=>{tinted=!tinted;$('colors').classList.toggle('on',tinted);makeMap()});
+function artFor(e){
+ if(tab===0)return image(getArt(F[e.f]));
+ if(tab===1){
+ if(e.g.a){let a=e.g.a;return image(a.art,a.w,a.h)}
+ if(e.thumb)return e.thumb;
+ let [x,y,r,b]=e.box,a=canv((r-x)*16,(b-y)*16),g=ctx(a);
+ for(let k of e.g.keys){let [u,v]=pos(k);paintTile(g,k,(u-x)*16,(v-y)*16)}return e.thumb=a
+ }
+ return image(e.a.art,e.a.w,e.a.h)
+}
+function list(){
+ let box=$('items'),start=Math.max(0,Math.floor(box.scrollTop/58)-2),end=Math.min(shown.length,start+Math.ceil(box.clientHeight/58)+5);
+ box.querySelectorAll('button,.none').forEach(a=>a.remove());if(!shown.length){box.insertAdjacentHTML('beforeend','<div class="none">No matches</div>');return}
+ for(let i=start;i<end;i++){
+ let e=shown[i],b=document.createElement('button');b.style.top=58*i+'px';if(sel===e)b.className='active';
+ b.title=tab?e.t+' · '+e.sub:e.t;
+ if(!tab)b.innerHTML='<canvas width="40" height="40" class="tile"></canvas><span class="idtxt grow">#'+F[e.f].i+'</span><span class="rolename"><i class="dot" style="background:'+colors[roles.indexOf(e.cat)]+'"></i>'+esc(e.cat)+'</span>';
+ else b.innerHTML='<canvas width="40" height="40" class="tile"></canvas><span class="grow cut">'+esc(e.t)+'<small class="cut">'+esc(e.sub)+'</small></span><span class="sub">'+esc(audit(e)?.length??e.count)+'</span>';
+ fitImg(b.firstChild,(tab===1&&sourceFrame(e.g.a))||artFor(e));b.onclick=()=>chooseEntry(e,true);box.appendChild(b)
+ }}
+$('items').onscroll=list;
+function overlaps(k,M=m){
+ let p=k%M.N;return M.all.filter(l=>M.r[l][p]).map(l=>l*M.N+p)
+}
+function changed(k,M=m){let a=M.parts.get(k);return !!(a?.[2]&&a[3]&&a[2]!==a[3])}
+function audit(e){
+ let f=$('filter').value;
+ if(tab||!e?.sites||!['Stacked cliff layers','Different cliff IDs','No cliff placement','Placed heights differ'].includes(f))return;
+ return e.sites.filter(k=>{
+ if(f==='Placed heights differ')return changed(k);
+ if(!m.r[Math.floor(k/m.N)][k%m.N])return false;
+ let group=overlaps(k);if(f==='No cliff placement')return !group.some(t=>m.parts.has(t));if(f==='Stacked cliff layers')return group.length>1;
+ return new Set(group.map(x=>tile(x).a+'#'+tile(x).i)).size>1
+ })
+}
+function filtered(reset=true){
+ let q=tab?$('query').value.trim().toLowerCase():'',f=$('filter').value;
+ shown=items.filter(e=>(!q|| ((e.t+' '+e.sub+' '+e.search).toLowerCase().includes(q)))&&(f==='All'||e.cat===f||audit(e)?.length||f==='Multiple tiles'&&e.pts?.size>1||f==='Mesh present'&&e.a?.shape||f==='No mesh'&&!e.a?.shape));
+ $('spacer').style.height=(58*shown.length)+'px';if(reset)$('items').scrollTop=0;
+
+ list()
+}
+function refilter(){filtered();
+ if(tab===1&&!edit)makeMap();
+ if(!shown.length){select(null,false);return}
+ if(!shown.includes(sel)||audit(shown[0]))chooseEntry(shown[0],tab===0);else draw()
+}
+function chooseEntry(e,go){let list=audit(e);if(list?.length){e.k=list[0];e.p=e.k%m.N}select(e,go)}
+$('query').oninput=refilter;$('filter').onchange=refilter;
+function reveal(){
+ let i=shown.indexOf(sel),b=$('items');if(i>=0&&(i*58<b.scrollTop||(i+1)*58>b.scrollTop+b.clientHeight))b.scrollTop=Math.max(0,i*58-b.clientHeight*.33);list()
+}
+function groupEntry(g,i){
+ let pts=new Set(g.a?.tiles||g.keys.map(k=>k%m.N));if(!pts.size)return null;
+ let left=m.w,right=0,top=m.h,bot=0;
+ for(let k of pts){let [x,y]=pos(k);left=Math.min(x,left);top=Math.min(y,top);right=Math.max(right,x+1);bot=Math.max(bot,y+1)}
+ return {g,p:[...pts][0],pts,box:[left,top,right,bot],t:g.label,sub:g.src+' · '+left+', '+top,count:pts.size+' t',cat:g.cat,search:g.cat+' '+g.keys.map(k=>tile(k)?.i).join(' '),i}
+}
+function updateItems(){
+ items=[];
+ if(tab===0){
+ let lookup=new Map;
+ for(let p=0;p<m.N;p++)for(let k of keys(p)){
+ let f=tile(k),r=role(k),id=m.layers[Math.floor(k/m.N)][p],key=id+'|'+r;
+ if(!lookup.has(key))lookup.set(key,{f:id,k,p,sites:[],t:'#'+f.i+'  ·  '+roles[r],cat:roles[r],sub:'',search:''});
+ lookup.get(key).sites.push(k);
+ }
+ items=[...lookup.values()].sort((a,b)=>F[a.f].i-F[b.f].i);items.forEach(x=>x.count=x.sites.length);
+ let cats=new Set(items.map(e=>e.cat));
+ let opts=[['All','All roles'],...['Ground','Base','Wall','Edge','Crest','Stairs','Other layer','Logic'].filter(x=>cats.has(x))];
+ if(opts.some(x=>['Base','Wall','Edge','Crest'].includes(x)))opts.push('Stacked cliff layers','Different cliff IDs','No cliff placement','Placed heights differ');
+ choose('filter',opts);
+ }else if(tab===1){
+ let user=notes.filter(n=>n.type==='group'&&n.map===m.n&&n.tiles?.length).map(n=>({label:n.note||'My group',src:'My group',cat:'My group',keys:n.tiles.map(t=>m.names.indexOf(t.layer)*m.N+t.y*m.w+t.x).filter(k=>k>=0&&tile(k))}));
+ items=user.concat(m.groups).map(groupEntry).filter(x=>x&&(mode==='all'||x.g.src===mode)).sort((a,b)=>b.pts.size-a.pts.size);
+ choose('filter',[['All','All object types'],'Multiple tiles','Buildings','Vegetation','Other','Unassigned','My group'])
+ }else{
+ let src=mode=='catalog'?library:actors.filter(a=>mode==='any'||a.map===m.n);
+ items=src.map((a,i)=>({a,i,t:a.name||a.id,sub:a.map?a.map+' · '+a.kind+' · '+a.x+', '+a.y:a.kind+' · '+a.id,cat:a.kind,count:a.shape?'3D':'—',search:a.id+' '+a.asset+' '+a.role}));
+ choose('filter',[['All','All categories'],'Mesh present','No mesh',...Array.from(new Set(src.map(a=>a.kind))).sort()])
+ }
+ $('query').value='';filtered()
+}
+function resetMap(keep=false){
+ edit=null;drag=null;sel=null;currentMesh=null;loadNo++;$('editBar').hidden=true;
+ $('hud').textContent='';m=byName.get($('map').value);prep(m);
+ $('layerControls').hidden=!!tab;$('query').hidden=!tab;
+ S.replaceChildren(tab===0?terrainMap:graphics);
+ $('originbar').hidden=!tab;$('seasonbar').hidden=tab===2;$('zoom').hidden=tab===2;$('newGroup').hidden=tab!==1;
+ $('map').disabled=tab===2&&mode!='scene';$('season').disabled=tab===1&&(mode==='Snapshot'||mode==='all')&&!!m.live;
+ if($('season').disabled)season=['Spring','Summer','Fall','Winter'].indexOf(m.live);
+ else season=+($('season').dataset.last||'2');$('season').value=season;
+ if(tab===0){
+ choose('layer',layerOptions(),layer);
+ if(!$('layer').value)layer=$('layer').value='back';
+ }else if(tab===1)choose('origin',[['all','All sources'],['Snapshot','Snapshot'],['Registered','Registered'],['Candidate','Atlas candidates'],['My group','My groups']],mode);
+ else choose('origin',[['scene','On this map'],['any','All captured'],['catalog','Asset catalog']],mode);
+ $('query').placeholder=tab===1?'Search type or tile':'Search name or ID';
+ $('tools').innerHTML=tab===2?'<button class="mini" id="resetModel">Reset view</button><button class="mini" id="obj">Save OBJ ↓</button>':'';
+ if(tab===2){btn('resetModel',()=>{rotation={az:-.49,el:.52,z:1};renderModel()});btn('obj',saveObj);$('obj').disabled=true}
+ updateItems();
+ let e=items[0];
+ if(!tab){
+  let center=(keep&&mview.z)?[Math.floor((S.width/2-mview.x)/(mview.z*16)),Math.floor((S.height/2-mview.y)/(mview.z*16))]:[Math.floor(m.w/2),Math.floor(m.h/2)];
+  let k=sel?.k,dist=Infinity;
+  if(!keep&&m.n==='Farm')center=layer==='composite'?[48,3]:[40,9];
+  for(let a of items)for(let site of a.sites){
+   let [x,y]=pos(site),d=(x-center[0])**2+(y-center[1])**2+(F[a.f].empty?1e7:0)+(layer==='composite'&&site!==topTile(keys(site%m.N))?0.1:0);
+   if(d<dist){dist=d;e=a;k=site}
+  }
+  if(e){e.k=k;e.p=k%m.N}
+ }
+ if(tab===1)e=items.find(x=>x.cat==='Buildings'&&x.g.a?.name==='Cottage')||items.find(x=>x.g.src==='Registered'&&x.pts.size>1)||e;
+ if(tab===2)e=items.find(x=>x.a.kind==='Tree'&&x.a.shape)||items.find(x=>x.a.shape)||e;
+ sel=e;
+ if(tab!==2){makeMap();if(!keep){fit();if(tab===0&&m.n==='Farm'&&e)centerOn(e,Math.max(1.25,S.width/(16*37)));if(tab===0&&numeric&&e)centerOn(e,2.8);if(tab===1&&e)centerOn(e,1.4)}}
+ select(e,false);
+}
+function select(e,go){
+ sel=e;currentMesh=null;loadNo++;
+ if(e&&go&&tab!==2)centerOn(e,Math.max(mview.z,tab?1.65:numeric?2.75:1.8));else draw();
+ if(!e){if(!tab){$('aside').innerHTML='';return}$('aside').innerHTML='<section><h2>No records here</h2><p class="sub">Try a different layer, source or map.'+(tab===2?' Live captures are available on '+maps.filter(m=>m.live).map(m=>esc(m.n)).join(', ')+'.':'')+'</p></section>';return}
+ reveal();$('aside').scrollTop=0;
+ if(tab===0)inspect();if(tab===1)groupInfo();if(tab===2)actorInfo()
+}
+function pick(k){
+ let e=items.find(t=>t.sites?.includes(k));if(!e)return;
+ e.k=k;e.p=k%m.N;
+ if(!shown.includes(e)||(audit(e)&&!audit(e).includes(k))){$('filter').value='All';$('query').value='';filtered()}
+ select(e,false)
+}
+function jump(M,k){
+ if(m!==M||!keys(k%M.N,M,layer).includes(k)){
+ $('map').value=M.n;if(layer!=='composite')layer=layerValue(k,M);resetMap()
+ }
+ pick(k);centerOn(sel,Math.max(mview.z,numeric?2.6:1.7))
+}
+$('map').onchange=()=>{if(!tab&&layer!=='composite'){let next=byName.get($('map').value);let target=layer==='back'?-1:next.names.indexOf(m.names[+layer]);layer=target<0?'back':String(target)}resetMap()};$('layer').onchange=()=>{layer=$('layer').value;resetMap(true)};
+$('season').onchange=()=>{let old=sel?.k;$('season').dataset.last=$('season').value;resetMap(true);if(!tab&&old!=null)pick(old)};
+$('origin').onchange=()=>{mode=$('origin').value;resetMap()};
+clicks('[data-tab]',el=>{tab=+el.dataset.tab;mode=tab===1?'all':'scene';if(!tab&&layer!=='back'&&layer!=='composite'&&!m.visible.includes(+layer))layer='back';document.querySelectorAll('[data-tab]').forEach(x=>x.classList.toggle('active',x===el));resetMap()});
+function section(title,body){return '<section><div class="eyebrow sectiontitle">'+esc(title)+'</div>'+body+'</section>'}
+function heading(t,sub,more){return '<section><div class="row">'+thumb('hero',64)+'<div class="grow"><h2>'+esc(t)+'</h2><small>'+esc(sub)+'</small>'+more+'</div></div></section>'}
+function family(f){return f.a.replace(/^(spring|summer|fall|winter)_/i,'')}
+let hits=[],hidx=0,hitId='';
+function locations(){
+ const f=F[sel.f],id=f.i,key=family(f)+'#'+id,match=i=>i&&F[i].i===id&&family(F[i])===family(f);
+ if(key!==hitId){
+ hits=[];hitId=key;
+ for(let M of maps){
+  let n=M.w*M.h;
+  for(let [l,a] of M.layers.entries()){
+   if(!/^(Back|Front|AlwaysFront|Buildings)/.test(M.names[l]))continue;
+   for(let p=0;p<n;p++)if(match(a[p]))hits.push({M,k:l*n+p,i:a[p]})
+  }
+  for(let [l,p,start,...rest] of M.anim)if(/^(Back|Front|AlwaysFront|Buildings)/.test(M.names[l]))for(let i of new Set(rest))if(i!==start&&match(i))hits.push({M,k:l*n+p,i,animated:true})
+ }
+ }
+ let local=[],other=[];
+ for(let h of hits)(h.M===m?local:other).push(h);
+ rows=local.concat(other);
+ hidx=Math.max(0,rows.findIndex(x=>x.M===m&&x.k===sel.k&&x.i===sel.f));
+}
+function inspect(){
+ locations();
+ let f=F[sel.f],k=sel.k,r=role(k);
+ $('aside').innerHTML='<section class="row tileTitle">'+thumb('hero',64)+'<h2>#'+f.i+' · '+esc(roles[r])+'</h2></section>'+
+ '<section class="stack preview"><canvas id="context" width="352" height="352" aria-label="Selected tile and its neighbors"></canvas><div class="row tight"><button id="prev" aria-label="Previous location">‹</button><select id="place" aria-label="Location" class="grow"></select><button id="next" aria-label="Next location">›</button></div><div id="other" class="row" hidden><button id="jump" class="mini grow">Open here ↗</button></div></section>'+
+ '<section id="wirepanel" class="wirepanel"></section>';
+ fitImg($('hero'),artFor(sel));
+ btn('prev',()=>hit(hidx-1));btn('next',()=>hit(hidx+1));$('place').onchange=()=>hit(+$('place').value);
+ $('prev').disabled=$('next').disabled=rows.length===1;
+ btn('jump',()=>{let x=rows[hidx];jump(x.M,x.k);if(x.animated)toast('Animated location. The map shows its first frame.')});
+ $('context').onclick=e=>{let a=rows[hidx],M=a.M,[x,y]=pos(a.k,M),u=x-5+Math.floor(e.offsetX*11/e.target.clientWidth),v=y-5+Math.floor(e.offsetY*11/e.target.clientHeight);if(u<0||v<0||u>=M.w||v>=M.h)return;
+ let p=v*M.w+u,other=Math.floor(a.k/M.N)*M.N+p,k=p===a.k%M.N?a.k:layer==='composite'?topTile(keys(p,M,'composite'),M):tile(other,M)?other:topTile(keys(p,M,'composite'),M);if(k!=null)jump(M,k)};
+ hit(hidx);
+}
+function hit(i){
+ hidx=(i+rows.length)%rows.length;let a=rows[hidx];if(!a)return;
+ let {M,k}=a;prep(M);let f=F[a.i];$('other').hidden=(M===m&&k===sel.k&&!a.animated);
+ let start=Math.floor(hidx/250)*250;
+ if($('place').dataset.page!=start||!$('place').options.length){
+  $('place').dataset.page=start;$('place').innerHTML=(start?option(start-1,'← Earlier locations'):'')+rows.slice(start,start+250).map((h,j)=>{prep(h.M);return option(j+start,h.M.n+' ('+xy(h.k,h.M)+')'+(overlaps(h.k,h.M).length>1?' · '+layerName(lname(h.k,h.M)):'')+(h.animated?' · animated':''))}).join('')+(start+250<rows.length?option(start+250,'More locations →'):'')
+ }
+ $('place').value=hidx;
+ let [x,y]=pos(k,M),g=ctx($('context'));g.fillStyle='#1b302b';g.fillRect(0,0,352,352);
+ for(let u=-5;u<=5;u++)for(let v=-5;v<=5;v++){
+   let xx=x+u,yy=y+v;if(xx<0||yy<0||xx>=M.w||yy>=M.h)continue;
+   let p=yy*M.w+xx,X=(u+5)*32,Y=(v+5)*32;
+   for(let t of keys(p,M,'composite'))paintTile(g,t,X,Y,M,32);
+   if(!u&&!v){if(!f.empty){g.fillStyle='#0b1f1a';g.fillRect(X,Y,32,32);g.drawImage(image(getArt(f)),X,Y,32,32)}}
+   else{g.fillStyle='#12271d38';g.fillRect(X,Y,32,32)}
+ }
+ border(g,160,160,32,32,'#ffe471');
+ showTerrain(f,M,k);
+}
+function sourceFrame(a){
+ const f=a?.map==='Farm'&&SOURCES[a.asset];
+ if(!f)return;
+ if(!f.canvas){
+  const c=canv(f.w,f.h);ctx(c).putImageData(new ImageData(new Uint8ClampedArray(bytes(f.rgba).buffer),f.w,f.h),0,0);f.canvas=c
+ }
+ return f.canvas
+}
+function alignedCapture(a){
+ const f=SOURCES[a.asset],c=canv(f.w,f.h);
+ ctx(c).drawImage(image(a.art,a.w,a.h),f.dx,f.dy);return c
+}
+function groupInfo(){
+ let {g,pts}=sel,a=g.a,b=sel.box;
+ let original=sourceFrame(a);
+ let desc=g.src==='Snapshot'?'The outline follows the captured object’s occupied tiles. Listed map sprites overlap its footprint. Their ownership still needs review.':g.src==='Registered'?'These sheet IDs and map coordinates match the object registration.':'These tiles '+(g.src==='My group'?'are a saved grouping proposal.':'are a proposed group based on adjacency on both the map and the source sheet.');
+ $('aside').innerHTML=heading(g.label,g.src+' · '+g.cat,'<small>'+pts.size+(a?' visible tiles · ':' tiles · ')+b[0]+', '+b[1]+'</small>')+
+ section(original?'Building artwork':g.src==='Snapshot'?'Visible pixels':'Group artwork',(original?'<div class="artflip"><button id="sourceBtn" class="on">Source</button><button id="visibleBtn">Visible</button></div>':'')+'<canvas id="cut" width="640" height="400" class="checker" style="width:100%;border-radius:7px"></canvas><small id="artdesc" style="margin-top:6px">'+esc(desc)+'</small>')+
+ (a&&a.shape?section(a.source==='Structure'?'3D shadow mesh':'Captured triangles','<div id="meshbox"><canvas id="model"></canvas></div><div class="row spread"><small id="metrics"></small><button id="obj" class="mini">Save OBJ ↓</button></div>'):'')+
+ section((a?'Overlapping map tiles':'Group members')+' · '+g.keys.length,'<div class="layers" id="members"></div><div class="row" style="margin-top:8px"><button id="amend">Edit tile group</button></div>')+
+ section('Bounds','<small>'+esc(m.n)+' · '+(b[2]-b[0])+' × '+(b[3]-b[1])+' tiles'+(a?'<br>'+esc(a.asset||a.id)+' · '+a.w+' × '+a.h+' px':'')+'</small>');
+ fitImg($('hero'),artFor(sel));fitImg($('cut'),artFor(sel));
+ if(original){
+  function showSource(on){
+   $('sourceBtn').classList.toggle('on',on);$('visibleBtn').classList.toggle('on',!on);
+   let im=on?original:alignedCapture(a);
+   fitImg($('cut'),im);fitImg($('hero'),im);
+   $('artdesc').textContent=on?'Original building frame before paint, attachments and objects in front.':'Pixels assigned to the building in one view. The foreground can hide parts of it.'
+  }
+  btn('sourceBtn',()=>showSource(true));btn('visibleBtn',()=>showSource(false));showSource(true)
+ }
+ $('members').innerHTML=g.keys.map(k=>'<button class="layerrow" data-member="'+k+'"><canvas width="16" height="16"></canvas><span class="grow cut">'+esc(lname(k))+' #'+tile(k).i+'</span><small>'+xy(k)+'</small></button>').join('')||'<small>No matching foreground tiles. The object can be supplied by the save.</small>';
+ document.querySelectorAll('[data-member]').forEach(b=>{let k=+b.dataset.member;paintTile(ctx(b.firstChild),k,0,0);b.onclick=()=>{document.querySelector('[data-tab="0"]').click();jump(m,k)}});
+ btn('amend',()=>startGroup(g.keys));if(a?.shape){btn('obj',saveObj);loadShape(a)}
+}
+function actorInfo(){
+ let a=sel.a;
+ $('aside').innerHTML=heading(a.name,a.kind+' · '+a.source,'<small>'+esc(a.map||a.id)+'</small>')+
+ section('Source pixels',a.art?'<canvas width="328" height="210" style="width:100%;border-radius:8px" id="cut" class="checker"></canvas><small>'+a.w+' × '+a.h+' px'+(a.uv?' · source '+a.uv.join(', '):'')+'</small>':'<div class="hint">This record has no extracted source image.</div>')+
+ section('Geometry','<h3>'+esc(a.role)+'</h3><div id="metrics" class="sub"></div><small>'+esc(a.asset||a.id)+'</small>')+
+ section(a.map?'Capture':'Asset library','<div class="hint">'+(a.map?esc(a.map)+' · '+esc(byName.get(a.map).live)+' · source pixels '+a.x+', '+a.y+'<br>One captured pose. The wireframe uses this object’s published triangle data.':(a.shape?'Built from the default item frame with the mod’s model recipe.':'No verified mesh is available for this entry.')+'<br>Revision '+esc(a.revision))+'</div>');
+ if(a.art){fitImg($('hero'),artFor(sel));fitImg($('cut'),artFor(sel))}
+ $('obj').disabled=true;
+ if(a.shape)loadShape(a);else renderModel()
+}
+function unpackModel(buf){
+ const n=new DataView(buf).getInt32(0,true);
+ return [new Float32Array(buf,4,3*n),new Int32Array(buf,4+n*12)]
+}
+async function loadShape(a){
+ let token=loadNo;$('obj').disabled=true;
+ let buf=await unzip(SHAPES[a.shape]);if(token!==loadNo)return;
+ let [v,i]=unpackModel(buf);
+ bindMesh(v,i);$('metrics').textContent=fmt(v.length/3)+' vertices · '+fmt(i.length/3)+' triangles';$('obj').disabled=false;
+}
+const tileModels=new Map();
+function showTerrain(f,M,k){
+ const pane=$('wirepanel');
+ let key=f.f+'#'+f.i;
+ // The dry surface is shared. Never use a floor for unrelated scenery or missing rock.
+ if(!TILE_MODELS[key])key=role(k,M)===0&&f.kind==='Floor'&&!f.empty?'plane':'';
+ if(pane.dataset.key===key)return;
+ const token=++loadNo;
+ pane.dataset.key=key;currentMesh=null;
+ if(!key){
+  pane.classList.remove('enlarged');
+  pane.innerHTML='<div class="eyebrow sectiontitle">3D wireframe</div><div class="zero">No separate terrain mesh for this sprite.</div>';return
+ }
+ pane.innerHTML='<div class="row wirehead"><span class="eyebrow grow">3D wireframe</span><button id="homeMesh">Reset</button><button id="expandMesh">Expand</button></div>'+
+ '<div id="meshbox"><canvas id="model" aria-label="Rotatable 3D wireframe" tabindex="0" title="Drag to rotate · Scroll to zoom · Double-click to reset"></canvas></div>'+
+ '<div class="row spread wirefoot"><span id="metrics"></span><span>Drag to rotate · Scroll to zoom</span></div>';
+ btn('homeMesh',homeView);
+ btn('expandMesh',()=>{let big=pane.classList.toggle('enlarged');$('expandMesh').textContent=big?'Close':'Expand';renderModel()});
+ if(!tileModels.has(key))tileModels.set(key,unzip(TILE_MODELS[key]).then(unpackModel));
+ tileModels.get(key).then(([v,i])=>{
+ if(token!==loadNo||!pane.isConnected)return;
+ bindMesh(v,i);
+ $('metrics').textContent=key==='plane'?'Shared plane':fmt(i.length/3)+' triangles'
+ }).catch(e=>{if(token===loadNo)$('metrics').textContent='Mesh unavailable';console.error(e)})
+}
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&$('wirepanel')?.classList.contains('enlarged'))$('expandMesh').click()});
+function homeView(){
+ rotation={az:-.48,el:!tab&&currentMesh?.i.length===6 ? .72 : .47,z:1,home:true};renderModel()
+}
+function bindMesh(v,i){
+ let lo=[Infinity,Infinity,Infinity],hi=lo.map(x=>-x);for(let j=0;j<v.length;j++){let a=j%3;lo[a]=Math.min(lo[a],v[j]);hi[a]=Math.max(hi[a],v[j])}
+ currentMesh={v,i,mid:lo.map((x,j)=>(x+hi[j])/2),span:Math.max(1,...hi.map((x,j)=>x-lo[j]))};
+ let c=$('model');if(c){
+ let d;c.onpointerdown=e=>{d=[e.clientX,e.clientY,rotation.az,rotation.el];c.setPointerCapture(e.pointerId)};
+ c.onpointerup=c.onpointercancel=c.onlostpointercapture=()=>d=null;
+ c.onpointermove=e=>{if(d){rotation.az=d[2]+(e.clientX-d[0])*.012;rotation.el=d[3]+(e.clientY-d[1])*.012;renderModel()}};
+ c.onwheel=e=>{e.preventDefault();rotation.z=Math.max(.25,Math.min(12,rotation.z*(e.deltaY<0?1.16:1/1.16)));renderModel()};
+ c.ondblclick=homeView;
+ c.onkeydown=e=>{if(!['ArrowLeft','ArrowRight','ArrowUp','ArrowDown','+','=','-','0'].includes(e.key))return;e.preventDefault();
+ if(e.key==='0'){homeView();return}
+ rotation.az+=(e.key==='ArrowRight'?1:e.key==='ArrowLeft'?-1:0)*.13;
+ rotation.el+=(e.key==='ArrowDown'?1:e.key==='ArrowUp'?-1:0)*.13;
+ rotation.z=Math.max(.25,Math.min(12,rotation.z*(['+','='].includes(e.key)?1.16:e.key==='-'?1/1.16:1)));renderModel()}
+ }
+ homeView()
+}
+function renderModel(){
+ let c=tab===2?graphics:$('model');if(!c)return;
+ if(c!==graphics){let w=Math.round(c.clientWidth*2),h=Math.round(c.clientHeight*2);if(!w||!h)return;if(c.width!==w)c.width=w;if(c.height!==h)c.height=h}
+ let g=ctx(c),w=c.width,h=c.height;g.clearRect(0,0,w,h);
+ if(!currentMesh){
+ if(tab===2){g.fillStyle='#e0efe6';g.font='15px Segoe UI';g.textAlign='center';g.fillText(!sel?'Choose a source with records':sel.a?.shape?'Reading triangles…':'No captured mesh',w/2,h/2)}return
+ }
+ let {v,i,mid,span}=currentMesh,{az,el,z}=rotation,ca=Math.cos(az),sa=Math.sin(az),ce=Math.cos(el),se=Math.sin(el);
+ const points=new Float32Array(v.length/3*2);
+ const depth=tab?null:new Float32Array(v.length/3);
+ let minU=Infinity,maxU=-Infinity,minV=Infinity,maxV=-Infinity;
+ for(let j=0,k=0;j<v.length;j+=3){
+ let x=v[j]-mid[0],y=v[j+1]-mid[1],a=v[j+2]-mid[2],along=x*sa+y*ca;
+ let u=x*ca-y*sa,t=along*se-a*ce;
+ if(!tab){depth[j/3]=along*ce+a*se;minU=Math.min(minU,u);maxU=Math.max(maxU,u);minV=Math.min(minV,t);maxV=Math.max(maxV,t)}
+ points[k++]=u;points[k++]=t
+ }
+ // Keep a constant world scale through a rotation, refitting on resize and reset.
+ if(!tab&&(!currentMesh.fit||rotation.home||currentMesh.fit.w!==w||currentMesh.fit.h!==h)){
+  currentMesh.fit={w,h,scale:.84*Math.min(w/Math.max(1,maxU-minU),h/Math.max(1,maxV-minV))};rotation.home=false
+ }
+ let scale=tab?Math.min(w,h)*.74*z/span:currentMesh.fit.scale*z;
+ let dx=tab?0:(minU+maxU)*.5,dy=tab?0:(minV+maxV)*.5;
+ for(let p=0;p<points.length;p+=2){points[p]=w/2+(points[p]-dx)*scale;points[p+1]=h/2+(points[p+1]-dy)*scale}
+ g.lineJoin='round';
+ if(!tab){
+  // Sort only the 512 original terrain triangles. No remeshing or inferred heights.
+  const tris=[];
+  for(let j=0;j<i.length;j+=3){
+    let a=i[j],b=i[j+1],d=i[j+2];tris.push([2*a,2*b,2*d,depth[a]+depth[b]+depth[d]])
+  }
+  tris.sort((a,b)=>a[3]-b[3]);
+  g.lineWidth=i.length===6?3:Math.min(2.6,Math.max(1.4,w/540));
+  for(let [a,b,d] of tris){
+   let area=Math.abs((points[b]-points[a])*(points[d+1]-points[a+1])-(points[d]-points[a])*(points[b+1]-points[a+1]))/scale/scale;
+   let light=Math.min(1,area/1.25);
+   g.fillStyle='hsl(165 34% '+(16+12*light)+'%)';
+   g.strokeStyle='hsl(158 59% '+(55+24*light)+'%)';
+   g.beginPath();g.moveTo(points[a],points[a+1]);g.lineTo(points[b],points[b+1]);g.lineTo(points[d],points[d+1]);g.closePath();g.fill();g.stroke()
+  }
+  return
+ }
+ g.lineWidth=tab==2?.83:1.25;g.strokeStyle='#93e3cbbe';
+ for(let j=0;j<i.length;j+=3){if(j%3000==0)g.beginPath();
+ let a=2*i[j],b=2*i[j+1],d=2*i[j+2];
+ g.moveTo(points[a],points[a+1]);g.lineTo(points[b],points[b+1]);g.lineTo(points[d],points[d+1]);g.closePath();
+ if(j%3000==2997||j===i.length-3)g.stroke()
+ }
+}
+function saveObj(){if(!currentMesh)return;let {v,i}=currentMesh,t=['# Sprite Atlas · local inspection'];for(let j=0;j<v.length;j+=3)t.push('v '+v[j]+' '+v[j+1]+' '+v[j+2]);for(let j=0;j<i.length;j+=3)t.push('f '+(i[j]+1)+' '+(i[j+1]+1)+' '+(i[j+2]+1));file('mesh-'+(sel.a||sel.g.a).shape+'.obj',t.join('\n'))}
+function editState(){
+ $('editCount').textContent=edit.size+' tiles · click to toggle';
+ $('saveGroup').disabled=!edit.size
+}
+function startGroup(ks){
+ if(tab!==1)return;
+ edit=new Set(ks);$('editBar').hidden=false;
+ choose('editLayer',[['composite','Top visible'],...m.visible.map(i=>[i,layerName(m.names[i])])]);editState();$('editLayer').onchange=makeMap;makeMap()
+}
+btn('newGroup',()=>startGroup([]));btn('cancelGroup',()=>{edit=null;$('editBar').hidden=true;makeMap()});
+function tileRecord(k,M=m){
+ let [x,y]=pos(k,M),f=tile(k,M);return {x,y,layer:lname(k,M),sheet:f.a,art:sourceName(f),imageKey:hash[getArt(f)],id:f.i,identified:roles[role(k,M)]}
+}
+function saveNote(n){
+ notes.push({...n,build:stats.version,created:new Date().toISOString()});
+ try{localStorage.setItem(L,JSON.stringify(notes));toast('Group saved in this browser.')}catch{toast('Storage unavailable. This group will last until the page closes.')}
+}
+btn('saveGroup',()=>{
+ modal('Propose a connected object','<p>'+edit.size+' tile placements on '+esc(m.n)+'</p><label>Object name<input id="groupName" placeholder="e.g. North oak" maxlength="100"></label><p><button class="primary" id="groupOk">Save group</button></p>');
+ btn('groupOk',()=>{saveNote({type:'group',map:m.n,note:$('groupName').value.trim()||'Group '+(notes.length+1),tiles:[...edit].map(k=>tileRecord(k))});$('dialog').close();mode='My group';resetMap(true);select(items.find(e=>e.i===items.filter(e=>e.cat==='My group').length-1)||items[0],false)})
+});
+choose('map',maps.map(x=>x.n),'Farm');
+function resize(){S.width=graphics.width=Math.max(1,S.clientWidth);S.height=graphics.height=Math.max(1,S.clientHeight);clamp();draw();list();if(tab!==2)renderModel()}
+S.width=graphics.width=S.clientWidth;S.height=graphics.height=S.clientHeight;resetMap();$('loading').hidden=true;
+new ResizeObserver(resize).observe($('stage'));window.addEventListener('resize',()=>{if(tab!==2)renderModel()});window.atlasReady=true;
+})().catch(e=>{$('status').textContent='Could not open the index. '+e.message;console.error(e);throw e});
+
