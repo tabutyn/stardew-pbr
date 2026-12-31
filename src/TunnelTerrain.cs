@@ -15,9 +15,7 @@ internal sealed partial class Terrain
             float a=TunnelArt.Height(side,y+area.Y),b=TunnelArt.Height(side,y+1+area.Y);
             int i=y*w+x;
             var course=new BankCell(a,a,b,b);
-            gradedCourses[i]=course;
-            elevation[i]=(short)MathF.Floor(course.Center);
-            face[i]=16;
+            Constrain(i,course,true);
         }
     }
 }

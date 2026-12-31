@@ -265,7 +265,7 @@ internal sealed partial class Terrain
             {
                 if(!preserve)
                 {
-                    ClearHilltopJoin(i);
+                    ClearSurfaceDetail(i);
                     returnDetail.Remove(i);
                     SetIncline(i,Stair(row),Stair(row+1));
                     paintedReturns.Add(i);
@@ -291,7 +291,7 @@ internal sealed partial class Terrain
             // The reconstructed cheek owns this whole pixel. Retire
             // the narrower facets from the provisional stair fit.
             returnDetail.Remove(i);
-            SetHilltopCell(x,y,cell,true);
+            SurveyCell(x,y,cell,true);
             if(!preserve)paintedReturns.Add(i);
             HasSewerGrates=true;
         }

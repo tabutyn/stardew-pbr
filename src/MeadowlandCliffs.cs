@@ -124,13 +124,7 @@ internal static class MeadowlandCliffs
         }
     }
 
-    internal readonly record struct Course(float Crest,float Base,float Amount)
-    {
-        internal bool Face(float row)=>Amount>0 && row>=Crest && row<Base;
-        internal float Height(float row)=>Amount==0?0:Amount*Math.Clamp((Base-row)/(Base-Crest),0,1);
-    }
-
-    internal readonly record struct Column(Course Low,Course Middle,Course High)
+    internal readonly record struct Column(RockSection Low,RockSection Middle,RockSection High)
     {
         internal bool Rock(float row)=>Low.Face(row) || Middle.Face(row) || High.Face(row);
         internal float Height(float row)=>Low.Height(row)+Middle.Height(row)+High.Height(row);
@@ -148,7 +142,7 @@ internal static class MeadowlandCliffs
         _=>default
     };
 
-    static Course Profile(Contact[] course,float x,bool openWest=false,float height=Rise,bool followPaint=false)
+    static RockSection Profile(Contact[] course,float x,bool openWest=false,float height=Rise,bool followPaint=false)
     {
         // At the ends the stone thins into grass on the return to the
         // lower field. Keep the interior of each bench a single level.
@@ -204,16 +198,15 @@ internal sealed partial class Terrain
                 if(path && y>=ramp.Top-29 && y<ramp.Bottom+16)
                 {
                     if(y>=ramp.Bottom)
-                        SetHilltopFlat(x,y,ramp.Low);
+                        SurveyLevel(x,y,ramp.Low);
                     else if(y>=ramp.Top)
                     {
-                        ClearHilltopJoin(i);
-                        traced.Remove(i);
+                        ClearSurfaceDetail(i);
                         SetIncline(i,ramp.Z(y),ramp.Z(y+1));
                     }
                     else
                     {
-                        SetHilltopCell(x,y,landing.Strip(y-ramp.Top),false);
+                        SurveyCell(x,y,landing.Strip(y-ramp.Top),false);
                     }
                     continue;
                 }
@@ -221,7 +214,7 @@ internal sealed partial class Terrain
                 if(cell.Center<=0)continue;
                 if(foundation!=0)
                     cell=new(cell.A+foundation,cell.B+foundation,cell.C+foundation,cell.D+foundation);
-                SetHilltopCell(x,y,cell,center.Rock(row+.5f));
+                SurveyCell(x,y,cell,center.Rock(row+.5f));
             }
         }
         if(ramp.Left>=0 && ramp.Right<=w && ramp.Top>=0 && ramp.Bottom<h)Ramps.Add(ramp);

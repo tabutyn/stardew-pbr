@@ -38,7 +38,7 @@ internal sealed partial class Terrain
             var tile=Tile(x,y);
             if(tile.CalderaLava || tile.Water || tile.SurfaceZ.HasValue || IsRamp(i))continue;
             float Z(int u,int v)=>CalderaCrown.Rise(col+u,row+v);
-            SetHilltopCell(x,y,new BankCell(Z(0,0),Z(1,0),Z(1,1),Z(0,1)),true);
+            SurveyCell(x,y,new BankCell(Z(0,0),Z(1,0),Z(1,1),Z(0,1)),true);
         }
     }
 }

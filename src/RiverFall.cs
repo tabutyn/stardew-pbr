@@ -224,7 +224,7 @@ internal sealed partial class Terrain
             if(flow)
             {
                 float a=stream.Point(0,y-top).Z,b=stream.Point(0,y+1-top).Z;
-                SetHilltopCell(x,y,new(a,a,b,b),true);
+                SurveyCell(x,y,new(a,a,b,b),true);
                 continue;
             }
             // At the outer shoulders join the existing mesh at each
@@ -246,7 +246,7 @@ internal sealed partial class Terrain
                 float bank=Math.Clamp(foot-row+toe,toe,SpriteTile.Rise);
                 return bank+(p.Z-bank)*(q*q*(3-2*q));
             }
-            SetHilltopCell(x,y,new(Z(west.Top,y),Z(east.Top,y),
+            SurveyCell(x,y,new(Z(west.Top,y),Z(east.Top,y),
                 Z(east.Bottom,y+1),Z(west.Bottom,y+1)),true);
         }
         WaterPixels.RemoveAll(i=>i%w>=left+16 && i%w<right-16 && i/w>=top+16 && i/w<foot && distance[i]==0);

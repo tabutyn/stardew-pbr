@@ -387,8 +387,8 @@ internal sealed partial class Terrain
             if((bandMask![i]&(Projected|Shelf))!=0 || ProtectedSurface(x,y))return;
             if(raw.Pins.Length!=0 && editedField?.Changed(Grid(col),Grid(row))==true)return;
             if(measured)bandMask[i]|=Shelf;
-            if(height==0)SetHilltopFlat(x,y,0);
-            else SetHilltopCell(x,y,new(height,height,height,height),false);
+            if(height==0)SurveyLevel(x,y,0);
+            else SurveyCell(x,y,new(height,height,height,height),false);
             if(editedGround==null){editedGround=new bool[w*h];editedLeft=x;editedRight=x+1;}
             editedGround[i]=true;
             int worldY=(int)Floor(y+.5f+height);
@@ -508,7 +508,7 @@ internal sealed partial class Terrain
                     }
                 }
                 hasFace|=wall;
-                SetHilltopCell(x,y,cell,wall);
+                SurveyCell(x,y,cell,wall);
                 editedGround[y*w+x]=true;
                 int worldY=(int)Floor(y+.5f+cell.Center);
                 bandMask![y*w+x]=(byte)((bandMask[y*w+x]&~(Shelf|RiverCrossing))|Projected|
@@ -525,7 +525,7 @@ internal sealed partial class Terrain
                     int i=y*w+x;
                     if(Height(i)!=band.Floor || ProtectedSurface(x,y) || CoastAt(x,y)!=null)continue;
                     int row=y+editedArea.Y;
-                    SetHilltopCell(x,y,new(VertexZ(0,row),VertexZ(1,row),VertexZ(1,row+1),VertexZ(0,row+1)),false);
+                    SurveyCell(x,y,new(VertexZ(0,row),VertexZ(1,row),VertexZ(1,row+1),VertexZ(0,row+1)),false);
                     editedGround[y*w+x]=true;
                     bandMask![i]|=Shelf;
                 }
@@ -863,7 +863,7 @@ internal sealed partial class Terrain
                 float old=Height(i);
                 if(!field.Changed(col,Grid(y+.5f+old+area.Y)) && old>sample.Depth+.25f)continue;
                 editedGround[i]=true;
-                SetHilltopCell(x,y,sample.Heights,sample.Wall);
+                SurveyCell(x,y,sample.Heights,sample.Wall);
             }
 
             void Raster(float startLeft,float startRight,float endLeft,float endRight,BankCell z,bool wall)

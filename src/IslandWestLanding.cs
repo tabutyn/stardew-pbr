@@ -35,7 +35,7 @@ internal sealed partial class Terrain
         var area=f.Area;
         int first=IslandWestLanding.Left*tile;
         int last=IslandWestLanding.Right*tile;
-        RockCourse CheekEdge(int x)
+        RockSection CheekEdge(int x)
         {
             // The two cheeks turn independently and the eastern one has
             // its toe behind native shrub and boulder paint.
@@ -51,7 +51,7 @@ internal sealed partial class Terrain
             int worldX=x+area.X;
             bool cheek=worldX<18*tile || worldX>=20*tile && worldX<24*tile;
             int turn=worldX<18*tile?18*tile:24*tile;
-            RockCourse a=CheekEdge(worldX),b=CheekEdge(Math.Min(worldX+1,turn-1));
+            RockSection a=CheekEdge(worldX),b=CheekEdge(Math.Min(worldX+1,turn-1));
             int top=Math.Max(0,IslandWestLanding.Top*tile-area.Y);
             int bottom=Math.Min(h,IslandWestLanding.Bottom*tile-area.Y);
             for(int y=top;y<bottom;y++)
@@ -69,7 +69,7 @@ internal sealed partial class Terrain
         // of the second course are still present in the map.
         int wing=IslandWestLanding.Inside*tile-area.X;
         if(wing<0 || wing+tile>w)return;
-        RockCourse InnerEdge(int x,int lip,int toe,int upper,int lower)
+        RockSection InnerEdge(int x,int lip,int toe,int upper,int lower)
         {
             int rim=f.Profiles?.Lip(x,lip-8,lip+5,lip)??lip;
             toe=Math.Max(toe,rim+upper-lower);
@@ -82,7 +82,7 @@ internal sealed partial class Terrain
             var b=InnerEdge(right,41*tile-area.Y,45*tile-4-area.Y,high+low,high);
             var c=InnerEdge(x,50*tile-area.Y,54*tile-4-area.Y,high,low);
             var d=InnerEdge(right,50*tile-area.Y,54*tile-4-area.Y,high,low);
-            float Z(RockCourse upper,RockCourse lower,int y)=>upper.Z(y)+lower.Z(y)-high;
+            float Z(RockSection upper,RockSection lower,int y)=>upper.Z(y)+lower.Z(y)-high;
             for(int y=Math.Max(0,IslandWestLanding.Top*tile-area.Y);y<Math.Min(h,IslandWestLanding.InnerBottom*tile-area.Y);y++)
             {
                 int i=y*w+x;

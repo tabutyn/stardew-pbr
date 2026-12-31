@@ -87,6 +87,20 @@ internal static class MapTerrain
         ReadSprites(location,width,height,originX,originY,warn,out fixedTerraces,gorge,null);
 
     internal static TileInfo[] ReadSprites(GameLocation location,int width,int height,int originX,int originY,
+        Action<string>? warn,out bool fixedTerraces,bool gorge,TerrainSpriteMap? sprites)=>
+        ReadConstraints(new(location.Map,location.Name,location.NameOrUniqueName,location.mapPath.Value,
+            location.isWaterTile,p=>location.isTilePassable(p),location is Farm,location is Farm && Game1.whichFarm==3,
+            location is StardewValley.Locations.IslandNorth,location is StardewValley.Locations.IslandSouth,
+            location is StardewValley.Locations.IslandWest,location is StardewValley.Locations.VolcanoDungeon),
+            width,height,originX,originY,warn,out fixedTerraces,gorge,sprites);
+
+    // Map reading is synchronous. Only the resulting value data is sent
+    // to the worker. Offline checks supply the original xTile layers here.
+    internal readonly record struct Input(xTile.Map Map,string Name,string NameOrUniqueName,string? Path,
+        Func<int,int,bool> Water,Func<Microsoft.Xna.Framework.Vector2,bool> Passable,
+        bool FarmMap,bool Hilltop,bool IslandNorth,bool IslandSouth,bool IslandWest,bool VolcanoDungeon);
+
+    internal static TileInfo[] ReadConstraints(Input location,int width,int height,int originX,int originY,
         Action<string>? warn,out bool fixedTerraces,bool gorge,TerrainSpriteMap? sprites)
     {
         int columns=(width+15)/16,rows=(height+15)/16;
@@ -119,18 +133,18 @@ internal static class MapTerrain
         int TownFront(int x,int y)=>TownTile(front,x,y);
         bool townStoneStairs=townTerrace && TownTerraces.NativeStoneFlights(TownFloor,WallTile);
         bool tunnel=siteName=="Tunnel" && TunnelArt.NativeTunnel(BackTile,WallTile,FrontTile);
-        string? farmMap=location is Farm?location.mapPath.Value?.Replace((char)92,'/'):visit?.Asset;
+        string? farmMap=location.FarmMap?location.Path?.Replace((char)92,'/'):visit?.Asset;
         bool fourCornersPassages=string.Equals(farmMap,"Maps/Farm_FourCorners",StringComparison.OrdinalIgnoreCase) &&
             FourCornersPassages.Native(BackTile,WallTile);
         bool fourCornersCenter=fourCornersPassages && FourCornersCenter.Native(BackTile,WallTile);
         bool fourCornersWest=fourCornersPassages && FourCornersWestTerrace.Native(BackTile,WallTile);
         bool eastPasturePond=fourCornersPassages && FourCornersPassages.EastPond.Native(BackTile,WallTile);
         bool westPasturePond=fourCornersWest && FourCornersPassages.WestPond.Native(BackTile,WallTile);
-        bool hilltop=(location is Farm && Game1.whichFarm==3 || visit?.Source=="Farm_Mining");
+        bool hilltop=(location.Hilltop || visit?.Source=="Farm_Mining");
         bool hilltopShoulder=hilltop && WallTile(65,20)==439 && WallTile(66,20)==438 && WallTile(65,21)==391;
         bool hilltopCreek=hilltop && Terrain.HilltopCreekSite(BackTile,WallTile);
-        bool islandNorth=location is StardewValley.Locations.IslandNorth || visit?.Source=="Island_N";
-        bool islandSouth=location is StardewValley.Locations.IslandSouth;
+        bool islandNorth=location.IslandNorth || visit?.Source=="Island_N";
+        bool islandSouth=location.IslandSouth;
         WalkLevels.Plan? walkPlan=null;
         short[]? farmBasin=null;
         bool wilderness=string.Equals(farmMap,"Maps/Farm_Combat",StringComparison.OrdinalIgnoreCase);
@@ -146,7 +160,7 @@ internal static class MapTerrain
         bool meadowWest=meadow && MeadowlandCliffs.NativeWest(ShortRock);
         if(back!=null)
         {
-            if(location is StardewValley.Locations.IslandWest || visit?.Source=="Island_W")
+            if(location.IslandWest || visit?.Source=="Island_W")
                 walkPlan=IslandTimber.Measure(back.LayerWidth,back.LayerHeight,BackTile,WallTile,DryWalk,IslandFoot);
             else if(beachFarm)
                 walkPlan=BeachFarmWalk.Measure(back.LayerWidth,back.LayerHeight,BeachBoard,BackTile,BeachSand,WallTile,DryWalk);
@@ -169,21 +183,21 @@ internal static class MapTerrain
         {
             var floor=Cell(back,x,y);
             var upper=Cell(buildings,x,y);
-            if(floor==null || location.isWaterTile(x,y) ||
+            if(floor==null || location.Water(x,y) ||
                 floor.Properties.ContainsKey("StardewPBR.Height") || upper?.Properties.ContainsKey("StardewPBR.Height")==true ||
                 floor.Properties.ContainsKey("StardewPBR.Material") || upper?.Properties.ContainsKey("StardewPBR.Material")==true ||
                 floor.Properties.ContainsKey("StardewPBR.Deck") || upper?.Properties.ContainsKey("StardewPBR.Deck")==true)
                 return false;
-            return IslandFoot(x,y)==0 && location.isTilePassable(new Microsoft.Xna.Framework.Vector2(x,y));
+            return IslandFoot(x,y)==0 && location.Passable(new Microsoft.Xna.Framework.Vector2(x,y));
         }
         int invalid=0;
         bool desert=siteName=="Desert";
         bool caldera=siteName=="Caldera" && back is {LayerWidth:48,LayerHeight:48} &&
-            TerrainMapKey.From(location.mapPath.Value,location.Name).Value=="maps/caldera" &&
+            TerrainMapKey.From(location.Path,location.Name).Value=="maps/caldera" &&
             CalderaArt.Native((x,y)=>CalderaFloor(Cell(back,x,y)),
                 (x,y)=>FirstFrame(Cell(buildings,x,y)) is {TileSheet:{SheetWidth:9} sheet} frame &&
                     CalderaArt.Sheet(sheet.ImageSource)?frame.TileIndex:-1);
-        bool volcano=location is StardewValley.Locations.VolcanoDungeon || visit?.Source=="Mines/VolcanoTemplate";
+        bool volcano=location.VolcanoDungeon || visit?.Source=="Mines/VolcanoTemplate";
         int BeachBack(int x,int y)=>Cell(back,x,y) is {TileSheet:{SheetWidth:BeachPierArt.Columns} sheet} cell &&
             BeachPierArt.Sheet(sheet.ImageSource)?cell.TileIndex:-1;
         bool beach=siteName=="Beach" && BeachPierArt.Native(BeachBack);
@@ -218,10 +232,10 @@ internal static class MapTerrain
         {
             var soil=Cell(back,x,y);
             var upper=Cell(buildings,x,y);
-            return soil!=null && !location.isWaterTile(x,y) && !AuthoredSurface(soil) &&
+            return soil!=null && !location.Water(x,y) && !AuthoredSurface(soil) &&
                 !AuthoredSurface(upper) && SecretGrove.ConnectedFloor(x,y) &&
                 Stone(soil) is not (312 or 313 or 322 or 338 or 339 or 347 or 397 or 736 or 737 or 752 or 753) &&
-                location.isTilePassable(new Microsoft.Xna.Framework.Vector2(x,y));
+                location.Passable(new Microsoft.Xna.Framework.Vector2(x,y));
         }
         int IslandSand(int x,int y)=>Cell(back,x,y) is {TileSheet:{SheetWidth:32} sheet} cell &&
             IslandArt.IsSheet(sheet.ImageSource)?cell.TileIndex:-1;
@@ -262,9 +276,9 @@ internal static class MapTerrain
         // The exposed stream banks also require their own board and water tiles.
         bool islandOutletShell=islandNorth && Terrain.WaterfallArch(30,51,FirstStone)==1;
         bool islandTrailReturn=islandNorth && IslandTrailReturn.Native(IslandStone,FrontTile,IslandSand,
-            (x,y)=>location.isTilePassable(new Microsoft.Xna.Framework.Vector2(x,y)));
+            (x,y)=>location.Passable(new Microsoft.Xna.Framework.Vector2(x,y)));
         bool sandCrossing=islandTrailReturn && IslandSandCrossing.Native(IslandSand,
-            (x,y)=>location.isTilePassable(new Microsoft.Xna.Framework.Vector2(x,y)));
+            (x,y)=>location.Passable(new Microsoft.Xna.Framework.Vector2(x,y)));
         bool eastApron=islandNorth && IslandApron.Matches(IslandStone,IslandSand);
         bool westIsland=islandNorth && IslandWestLanding.Matches(
             (x,y)=>Stone(Cell(back,x,y)),
@@ -275,7 +289,7 @@ internal static class MapTerrain
         bool mineWall=mine && MinePortal.NativeWall(
             (x,y)=>Stone(Cell(buildings,x,y)??Cell(front,x,y)??Cell(back,x,y)),(x,y)=>Stone(Cell(back,x,y)));
         bool mineReturn=mine && MinePortal.NativeReturn(IslandStone);
-        bool quarryShoulder=siteName=="Mountain" && QuarryShoulder.Matches(IslandStone,location.isWaterTile);
+        bool quarryShoulder=siteName=="Mountain" && QuarryShoulder.Matches(IslandStone,location.Water);
         bool quarryUpper=quarryShoulder && QuarryShoulder.UpperJoin(IslandStone,(x,y)=>Stone(Cell(back,x,y)));
         int BackwoodsTread(int x,int y)=>Cell(back,x,y) is {TileSheet:{SheetWidth:16} sheet} cap &&
             Path.GetFileNameWithoutExtension(sheet.ImageSource.Replace((char)92,'/'))
@@ -284,9 +298,9 @@ internal static class MapTerrain
         var backwoods=siteName=="Backwoods" && back!=null && BackwoodsTrail.Native(
             BackwoodsTread,IslandStone)?BackwoodsTrail.Measure(back.LayerWidth,(x,y)=>
                 !(backwoodsShortcut && BackwoodsTrail.ShortcutTread(x,y)) &&
-                BackwoodsTread(x,y)>=0 && !location.isWaterTile(x,y) &&
+                BackwoodsTread(x,y)>=0 && !location.Water(x,y) &&
                 (BackwoodsTrail.TerraceInk(IslandStone(x,y)) ||
-                location.isTilePassable(new Microsoft.Xna.Framework.Vector2(x,y)))):null;
+                location.Passable(new Microsoft.Xna.Framework.Vector2(x,y)))):null;
         int RailroadArt(xTile.Layers.Layer? layer,int x,int y)=>
             Cell(layer,x,y) is {TileSheet:{SheetWidth:16} sheet} tile &&
             Path.GetFileNameWithoutExtension(sheet.ImageSource.Replace((char)92,'/'))
@@ -298,13 +312,13 @@ internal static class MapTerrain
         var basin=siteName=="Railroad" && back!=null?
             RailBasin.Measure(back.LayerWidth,back.LayerHeight,BackTile,WallTile,FrontTile):null;
         var railTerrace=railBluff?RailBluff.Terrace((x,y)=>RailroadArt(back,x,y)>=0 &&
-            !location.isWaterTile(x,y) && (railWest || railUpper && x>=22 || RailBluff.OnShelf(IslandStone(x,y)) ||
-                location.isTilePassable(new Microsoft.Xna.Framework.Vector2(x,y))),railUpper):null;
+            !location.Water(x,y) && (railWest || railUpper && x>=22 || RailBluff.OnShelf(IslandStone(x,y)) ||
+                location.Passable(new Microsoft.Xna.Framework.Vector2(x,y))),railUpper):null;
         bool mountainTrail=siteName=="Mountain" && MountainTrailSteps.Native(BackTile,WallTile);
         bool forest=siteName=="Forest";
         bool flowerCliffs=FlowerDanceCliffs.Native(WallTile,FrontTile);
         bool forestRim=forest && ForestFarmRim.Matches(IslandStone,
-            (x,y)=>location.isTilePassable(new Microsoft.Xna.Framework.Vector2(x,y)));
+            (x,y)=>location.Passable(new Microsoft.Xna.Framework.Vector2(x,y)));
         bool ranchRoof=forest && RanchArt.CoveredCliffFoot(
             (x,y)=>Stone(Cell(back,x,y)),IslandStone,
             (x,y)=>Stone(Cell(always,x,y)??Cell(front,x,y)));
@@ -324,7 +338,7 @@ internal static class MapTerrain
             islandSouth || islandEast || railBluff || backwoods!=null || forestRim ||
             quarryShoulder || quarryRim || westGorge!=null;
         bool QuarrySand(int x,int y)=>
-            QuarryLanding.SupportsScenery(x,y,Stone(Cell(back,x,y)),IslandStone(x,y)) && !location.isWaterTile(x,y);
+            QuarryLanding.SupportsScenery(x,y,Stone(Cell(back,x,y)),IslandStone(x,y)) && !location.Water(x,y);
         bool GorgeWalkable(int x,int y)
         {
             var tile=Cell(back,x,y);
@@ -335,8 +349,8 @@ internal static class MapTerrain
             var wall=Cell(buildings,x,y);
             if(wall!=null && (wall.Properties.ContainsKey("StardewPBR.Height") ||
                 wall.Properties.ContainsKey("StardewPBR.Material")))return false;
-            return !location.isWaterTile(x,y) &&
-                location.isTilePassable(new Microsoft.Xna.Framework.Vector2(x,y));
+            return !location.Water(x,y) &&
+                location.Passable(new Microsoft.Xna.Framework.Vector2(x,y));
         }
         for(int localY=0;localY<rows;localY++)
         for(int localX=0;localX<columns;localX++)
@@ -394,7 +408,7 @@ internal static class MapTerrain
             bool fallFace=sprites?.UsesAssets==true && WetStack(x,y) &&
                 !AuthoredSurface(floor) && !AuthoredSurface(top);
             bool water=beachPier || townDeck || sewerChannel ||
-                !coveredRanchFoot && !abutment && !fallFace && !molten && !calderaLava && location.isWaterTile(x,y) ||
+                !coveredRanchFoot && !abutment && !fallFace && !molten && !calderaLava && location.Water(x,y) ||
                 material==Kind.Water || desert && material==null &&
                 (floor!=null && DesertPond.Tile(floor.TileSheet.ImageSource,floor.TileIndex) ||
                  top!=null && DesertPond.Tile(top.TileSheet.ImageSource,top.TileIndex));
@@ -499,7 +513,7 @@ internal static class MapTerrain
             // Query the map collision rule on the game thread. Temporary
             // obstacles (crops, actors, buildings) don't divide a terrace.
             bool walkable=!water && !molten && floor!=null &&
-                location.isTilePassable(new Microsoft.Xna.Framework.Vector2(x,y));
+                location.Passable(new Microsoft.Xna.Framework.Vector2(x,y));
             byte railBand=railEast && nativeCliff?RailApproach.Band(x,y):(byte)0;
             if(railBand==0 && railWest && nativeCliff)
                 railBand=RailApproach.WestBand(x,y);
@@ -582,7 +596,7 @@ internal static class MapTerrain
             if(beach && water && waterZ==null && BeachBack(x,y)>=0)waterZ=TidalArt.BeachWater;
             if(beachFarm && water && waterZ==null && floor!=null &&
                 ShoreCatalog.Family(floor.TileSheet.ImageSource)=="island_tilesheet_1")waterZ=TidalArt.BeachWater;
-            int northBank=water && !deck && surfaceZ==null && y>0 && !location.isWaterTile(x,y-1) &&
+            int northBank=water && !deck && surfaceZ==null && y>0 && !location.Water(x,y-1) &&
                 (material==null && waterZ==null ||
                     ReviewYard.IsReviewMap(location.Name) &&
                     material==Kind.Water && waterZ==ReviewRiver.WaterLevel)?FirstStone(x,y):0;

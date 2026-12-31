@@ -27,7 +27,8 @@ internal sealed partial class Terrain
         {
             var lamp=source with {X=source.X-frame.Area.X,Y=source.Y-frame.Area.Y};
             if((uint)lamp.X>=w || (uint)lamp.Y>=h ||
-                !gradedCourses.TryGetValue(lamp.Y*w+lamp.X,out var rock))continue;
+                !GradedCourse(lamp.Y*w+lamp.X))continue;
+            var rock=Corners(lamp.Y*w+lamp.X);
             CaveBulbs[lamp]=ArtCamera.Surface(lamp.X+.5f,lamp.Y+.5f,rock.Center+8);
         }
     }
@@ -197,9 +198,7 @@ internal sealed partial class Terrain
                     tile.Detail(x+left,y+top,caveMass,j,stride);
                 }
                 else grade=new BankCell(Vertex(j,1),Vertex(j+1,-1),Vertex(j+stride+1,-1),Vertex(j+stride,1));
-                gradedCourses[i]=grade;
-                face[i]=16;
-                elevation[i]=(short)MathF.Floor(grade.Center);
+                Constrain(i,grade,true);
             }
             // South-facing lips can be completely hidden by perspective.
             // A direct floor-to-matte boundary still needs the entire wall.

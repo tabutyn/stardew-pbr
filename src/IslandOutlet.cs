@@ -88,9 +88,7 @@ internal sealed partial class Terrain
                 face[i]!=0 || elevation[i]!=high)continue;
             var cell=new BankCell(Z(x,y),Z(x+1,y),Z(x+1,y+1),Z(x,y+1));
             if(cell.A==high && cell.B==high && cell.C==high && cell.D==high)continue;
-            crossGrades[i]=cell;
-            face[i]=17;
-            elevation[i]=(short)MathF.Floor(cell.Center);
+            Constrain(i,cell,false,outlet:true);
         }
     }
 }

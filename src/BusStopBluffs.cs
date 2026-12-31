@@ -44,13 +44,7 @@ internal static class BusStopBluffs
     internal static bool Covers(int col,int row)=>
         row is >=8 and <=21 && (col is >=0 and <13 or >=47 and <65);
 
-    internal readonly record struct Course(float Lip,float Toe,float Rise)
-    {
-        internal float Height(float row)=>Rise>0?Rise*Math.Clamp((Toe-row)/(Toe-Lip),0,1):0;
-        internal bool Rock(float row)=>Rise>0 && row>=Lip && row<Toe;
-    }
-
-    internal readonly record struct Column(Course Front,Course Upper)
+    internal readonly record struct Column(RockSection Front,RockSection Upper)
     {
         internal float Height(float row)
         {
@@ -60,7 +54,7 @@ internal static class BusStopBluffs
             float bank=Math.Clamp((row-176)/42,0,1);
             return (Front.Height(row)+Upper.Height(row))*bank*bank*(3-2*bank);
         }
-        internal bool Rock(float row)=>Front.Rock(row)||Upper.Rock(row);
+        internal bool Rock(float row)=>Front.Face(row)||Upper.Face(row);
     }
 
     internal static Column At(bool west,float x)
@@ -78,7 +72,7 @@ internal static class BusStopBluffs
         return t*t*(3-2*t);
     }
 
-    static Course Measure(Contact[] rock,float x,float rise)
+    static RockSection Measure(Contact[] rock,float x,float rise)
     {
         if(rise<=0)return default;
         for(int i=1;i<rock.Length;i++)
@@ -131,13 +125,13 @@ internal sealed partial class Terrain
                 if(!tile.BusStopBluff || !HilltopDry(tile) || Bank(i) || IsRamp(i))continue;
                 if(tile.BusStopRim && BusStopBluffs.Shelf(col,row))
                 {
-                    SetHilltopFlat(x,y,BusStopBluffs.Pasture);
+                    SurveyLevel(x,y,BusStopBluffs.Pasture);
                     if(!BusStopBluffs.Shelf(col,row-1))stairShoulderBacks[i]=BusStopBluffs.Pasture;
                     continue;
                 }
                 var cell=new BankCell(left.Height(row),right.Height(row),right.Height(row+1),left.Height(row+1));
                 bool rock=left.Rock(row+.5f) || right.Rock(row+.5f);
-                SetHilltopCell(x,y,cell,rock);
+                SurveyCell(x,y,cell,rock);
             }
         }
     }

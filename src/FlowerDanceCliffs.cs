@@ -140,9 +140,9 @@ internal sealed partial class Terrain
                 if(!HilltopDry(tile) || tile.NativeGrade!=null || tile.NativeWalk.HasValue ||
                     tile.CliffOpening || tile.Molten || IsRamp(i) || Bank(i))continue;
                 var cell=new BankCell(Z(col,row),Z(col+1,row),Z(col+1,row+1),Z(col,row+1));
-                SetHilltopFlat(x,y,0);
+                SurveyLevel(x,y,0);
                 if(cove.Rock(col,row))SetRockCourseCell(i,cell);
-                else if(cell.Center>0)SetHilltopCell(x,y,cell,false);
+                else if(cell.Center>0)SurveyCell(x,y,cell,false);
             }
         }
     }

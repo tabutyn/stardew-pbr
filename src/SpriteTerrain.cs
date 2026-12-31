@@ -321,7 +321,7 @@ internal sealed partial class Terrain
                     float high=spill.Point(0,y-spill.Y).Z-.25f;
                     float low=spill.Point(0,y+1-spill.Y).Z-.25f;
                     distance[i]=0;
-                    SetHilltopCell(x,y,new(high,high,low,low),true);
+                    SurveyCell(x,y,new(high,high,low,low),true);
                     whole=false;
                     continue;
                 }
@@ -344,19 +344,19 @@ internal sealed partial class Terrain
                 {
                     int index=(y-top)*16+x-left;
                     if(apron!=null && index<apron.Length)
-                        SetHilltopCell(x,y,apron[index],false);
+                        SurveyCell(x,y,apron[index],false);
                     else if(grade)
                     {
                         int u=x-left,row=y+area.Y;
-                        SetHilltopCell(x,y,new(landing.Z(u,row),landing.Z(u+1,row),
+                        SurveyCell(x,y,new(landing.Z(u,row),landing.Z(u+1,row),
                             landing.Z(u+1,row+1),landing.Z(u,row+1)),false);
                     }
                     else if(skin!=null)
                     {
                         var c0=skin.Cell(x-left,y-top);
-                        SetHilltopCell(x,y,new(z+c0.A,z+c0.B,z+c0.C,z+c0.D),false);
+                        SurveyCell(x,y,new(z+c0.A,z+c0.B,z+c0.C,z+c0.D),false);
                     }
-                    else if(composite)SetHilltopFlat(x,y,z);
+                    else if(composite)SurveyLevel(x,y,z);
                     else elevation[i]=(short)z;
                     continue;
                 }
@@ -373,13 +373,13 @@ internal sealed partial class Terrain
                     if(part.Stair && (!ground || y+area.Y>=run!.Value.Top) &&
                         a.A==a.B && a.C==a.D && (a.A>a.D || a.A==a.D && a.A>0 &&
                             world.OnStep(tx,ty,y+area.Y)))SetIncline(i,level+a.A,level+a.D);
-                    else SetHilltopCell(x,y,new(a.A+level,a.B+level,a.C+level,a.D+level),
+                    else SurveyCell(x,y,new(a.A+level,a.B+level,a.C+level,a.D+level),
                         !ground && part.Layer.Tile.Barrier);
                     continue;
                 }
                 var c=placement.Cell(x-left,y-top);
                 float mount=placement.Mount;
-                SetHilltopCell(x,y,new(c.A+mount,c.B+mount,c.C+mount,c.D+mount),asset!=null);
+                SurveyCell(x,y,new(c.A+mount,c.B+mount,c.C+mount,c.D+mount),asset!=null);
             }
             if((placement.Return??asset?.Boundary) is { Rear:true } edge)
             {

@@ -211,7 +211,7 @@ internal sealed partial class Terrain
                 // Replace the old small lip bump. Adding both profiles
                 // would double the bevel and fold the grade backwards.
                 float Top(int k)=>cap+levels[k]/(float)GroundTiers.Units;
-                SetHilltopCell(x,y,new(Top(j),Top(j+1),Top(j+stride+1),Top(j+stride)),false);
+                SurveyCell(x,y,new(Top(j),Top(j+1),Top(j+stride+1),Top(j+stride)),false);
                 continue;
             }
             if(levels[j]==levels[j+1] && levels[j]==levels[j+stride] &&
@@ -221,7 +221,7 @@ internal sealed partial class Terrain
                 continue;
             }
             float Z(int v)=>elevation[i]+levels[v]/(float)GroundTiers.Units;
-            SetHilltopCell(x,y,new(Z(j),Z(j+1),Z(j+stride+1),Z(j+stride)),false);
+            SurveyCell(x,y,new(Z(j),Z(j+1),Z(j+stride+1),Z(j+stride)),false);
         }
     }
 

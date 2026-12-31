@@ -43,7 +43,7 @@ internal sealed partial class Terrain
                 float a=current.At(y),b=current.At(y+1);
                 var cell=new BankCell((west.At(y)+a)*.5f,(east.At(y)+a)*.5f,
                     (east.At(y+1)+b)*.5f,(west.At(y+1)+b)*.5f);
-                SetHilltopCell(x,y,cell,y>=current.Rim && y<current.Toe);
+                SurveyCell(x,y,cell,y>=current.Rim && y<current.Toe);
             }
         }
     }
@@ -135,7 +135,7 @@ internal sealed partial class Terrain
                 if(!HilltopDry(Tile(x,y)) || IsFace(y*w+x))continue;
                 int row=y-top;
                 var cell=new BankCell(west[row],east[row],east[row+1],west[row+1]);
-                SetHilltopCell(x,y,cell,rims[col]>0 && y>=rims[col] && y<toes[col]);
+                SurveyCell(x,y,cell,rims[col]>0 && y>=rims[col] && y<toes[col]);
             }
         }
     }
@@ -191,7 +191,7 @@ internal sealed partial class Terrain
             int p=Point(x,y);
             float lo=corners[p],hi=corners[p+1],above=corners[p+stride],below=corners[p+stride+1];
             if(lo>above+1 || hi>below+1)continue;
-            SetHilltopCell(x,y,new(lo,hi,below,above),false);
+            SurveyCell(x,y,new(lo,hi,below,above),false);
         }
     }
 
@@ -209,27 +209,7 @@ internal sealed partial class Terrain
         return 0;
     }
 
-    void SetHilltopCell(int x,int y,BankCell cell,bool wall)
-    {
-        int i=y*w+x;
-        ClearHilltopJoin(i);
-        traced.Remove(i);
-        if(cell.A==cell.B && cell.A==cell.C && cell.A==cell.D && cell.A==MathF.Floor(cell.A))
-        {
-            face[i]=0;
-        }
-        else if(wall)
-        {
-            gradedCourses[i]=cell;
-            face[i]=16;
-        }
-        else
-        {
-            crossGrades[i]=cell;
-            face[i]=15;
-        }
-        elevation[i]=(short)MathF.Floor(cell.Center);
-    }
+
 }
 
 internal sealed partial class Terrain
@@ -282,7 +262,7 @@ internal sealed partial class Terrain
                 var tile=Tile(x,y);
                 if(Edited(i) || IsRamp(i) && tile.Stair!=0 || tile.SurfaceZ!=null || tile.Material!=null ||
                     tile.Deck || tile.Molten || tile.Water && !front)continue;
-                SetHilltopFlat(x,y,z);
+                SurveyLevel(x,y,z);
                 distance[i]=0;
             }
         }
@@ -337,7 +317,7 @@ internal sealed partial class Terrain
                     if(!HilltopDry(Tile(x,y)) || Edited(i) || IsRamp(i))continue;
                     int plane=10*16-4+rise-area.Y;
                     float Z(int row)=>Math.Min(2*rise,plane-row);
-                    SetHilltopCell(x,y,new(Z(y),Z(y),Z(y+1),Z(y+1)),true);
+                    SurveyCell(x,y,new(Z(y),Z(y),Z(y+1),Z(y+1)),true);
                 }
             }
             if(tx is 30 or 33 && map.Wall(tx,20) is 438 or 439)
@@ -357,10 +337,10 @@ internal sealed partial class Terrain
                     if(open && IsRamp(row*w+board))
                     {
                         var (a,b)=Edges(row*w+board);
-                        ClearHilltopJoin(i);
+                        ClearSurfaceDetail(i);
                         SetIncline(i,a,b);
                     }
-                    else if(!open && row+area.Y<21*16)SetHilltopFlat(x,row,rise);
+                    else if(!open && row+area.Y<21*16)SurveyLevel(x,row,rise);
                 }
             }
         }

@@ -108,6 +108,7 @@ internal sealed partial class Survey
     internal int[]? PickOwners {get;set;}
     Cutout[]? pickActors;
     int sheetPick=-1;
+    internal Scene DisplayedScene=>scene;
     internal NoteSurface? SurfaceOwner(int x,int y)
     {
         if(PickOwners==null || SurfaceAt(x,y) is not Vector3 hit)return null;

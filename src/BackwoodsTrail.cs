@@ -92,16 +92,14 @@ internal sealed partial class Terrain
                 (worldColumn<BackwoodsTrail.WestCheek || worldColumn>=BackwoodsTrail.EastCheek))continue;
             int i=y*w+x;
             face[i]=0;
-            crossGrades.Remove(i);
+            world.Clear(i);
             traced.Remove(i);
             crossSlope.Remove(i);
             if(band==BackwoodsTrail.Apron)
             {
                 float Z(int u,int v)=>BackwoodsTrail.GrassHeight(worldColumn+u,worldRow+v);
                 var cell=new BankCell(Z(0,0),Z(1,0),Z(1,1),Z(0,1));
-                crossGrades[i]=cell;
-                face[i]=15;
-                elevation[i]=(short)MathF.Floor(cell.Center);
+                Constrain(i,cell,false);
             }
             else if(band==BackwoodsTrail.Step && worldRow>=BackwoodsTrail.Top && worldRow<BackwoodsTrail.Bottom)
                 SetIncline(i,BackwoodsTrail.Height(worldRow),BackwoodsTrail.Height(worldRow+1));

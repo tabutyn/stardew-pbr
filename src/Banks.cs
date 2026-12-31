@@ -171,7 +171,7 @@ internal sealed partial class Terrain
                 for(int row=first;row<y;row++)
                 {
                     float a=Approach(row),b=Approach(row+1);
-                    SetHilltopCell(x,row,new(a,a,b,b),false);
+                    SurveyCell(x,row,new(a,a,b,b),false);
                 }
             }
             float Height(int edge)

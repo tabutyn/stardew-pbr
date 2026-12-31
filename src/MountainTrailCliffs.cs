@@ -110,7 +110,7 @@ internal sealed partial class Terrain
             var cell=Section(row);
             bool tread=row<ramp.Bottom && cell.A==ramp.Z(row) && cell.B==cell.A &&
                 cell.C==ramp.Z(row+1) && cell.D==cell.C;
-            SetHilltopCell(x,y,cell,!tread);
+            SurveyCell(x,y,cell,!tread);
             if(!GradedCourse(i) || !Detailed(cell))continue;
             // Match the undivided front beyond a turn in the cheek,
             // including when the adjoining row is outside the viewport.

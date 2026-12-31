@@ -316,6 +316,7 @@ internal sealed class DeveloperPanel
         if(!s.Enabled)return;
         if(Section(PanelSection.Views,"Inspection views",live.ViewMode.Label()))
         {
+            if(s.Geometry3D)ActionRow("Surface source",()=>SurfaceCursor.Inspect=!SurfaceCursor.Inspect,On(SurfaceCursor.Inspect));
             foreach(var v in Enum.GetValues<Inspection>())
                 rows.Add(new(v.Label(),()=>Select(v),!v.Available(gpu!=null)?"GPU required":"",Star:v,Selected:live.ViewMode==v));
         }

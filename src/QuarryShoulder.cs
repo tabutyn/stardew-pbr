@@ -104,13 +104,11 @@ internal sealed partial class Terrain
                 y+area.Y>=QuarryShoulder.Toe(x+area.X)-WalkLevels.Rise;
             traced.Remove(i);
             crossSlope.Remove(i);
-            crossGrades.Remove(i);
-            gradedCourses.Remove(i);
+            world.Clear(i);
             elevation[i]=(short)MathF.Floor(cell.Center);
             face[i]=0;
             if(cell.A==cell.B && cell.B==cell.C && cell.C==cell.D)continue;
-            if(stone){gradedCourses[i]=cell;face[i]=16;}
-            else {crossGrades[i]=cell;face[i]=15;}
+            Constrain(i,cell,stone);
         }
     }
 }

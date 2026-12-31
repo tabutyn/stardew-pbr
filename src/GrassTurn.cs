@@ -92,9 +92,7 @@ internal sealed partial class Terrain
             foreach(int i in infill)elevation[i]=(short)high;
             foreach(var (i,cell) in grades)
             {
-                crossGrades.Add(i,cell);
-                face[i]=15;
-                elevation[i]=(short)MathF.Floor(cell.Center);
+                Constrain(i,cell,false);
             }
         }
     }

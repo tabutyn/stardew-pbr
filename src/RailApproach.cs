@@ -93,12 +93,22 @@ internal static class RailApproach
     {
         float cross=Math.Clamp((x-ReturnLeft)/9f,0,1);
         int top=x<ReturnLeft+8?472:478;
-        return cross*RailBluff.Height(y,top,590);
+        return cross*RockSection.Between(top,590,WalkLevels.Rise).Height(y);
     }
 
     internal static (int Lip,int Toe) North(int x)=>At(NorthCourse,x);
     internal static (int Lip,int Toe) Yard(int x)=>At(YardCourse,x);
+    internal static (float Lip,float Toe) WestGuide(int x)=>Guide(WestCourse,x);
+    internal static (float Lip,float Toe) NorthGuide(int x)=>Guide(NorthCourse,x);
+    internal static (float Lip,float Toe) YardGuide(int x)=>Guide(YardCourse,x);
+
     static (int Lip,int Toe) At((int X,int Lip,int Foot)[] course,int x)
+    {
+        var (lip,toe)=Guide(course,x);
+        return ((int)MathF.Round(lip),(int)MathF.Round(toe));
+    }
+
+    static (float Lip,float Toe) Guide((int X,int Lip,int Foot)[] course,int x)
     {
         if(x<=course[0].X)return (course[0].Lip,course[0].Foot);
         for(int i=1;i<course.Length;i++)
@@ -106,8 +116,8 @@ internal static class RailApproach
             var (end,lip,foot)=course[i];
             if(x>end)continue;
             var (start,fromLip,fromFoot)=course[i-1];
-            int t=x-start,width=end-start;
-            return (fromLip+(lip-fromLip)*t/width,fromFoot+(foot-fromFoot)*t/width);
+            float t=(x-start)/(float)(end-start);
+            return (fromLip+(lip-fromLip)*t,fromFoot+(foot-fromFoot)*t);
         }
         return (course[^1].Lip,course[^1].Foot);
     }

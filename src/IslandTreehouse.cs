@@ -131,7 +131,7 @@ internal sealed partial class Terrain
             var bowl=row<upperLip?upper:lower;
             int lip=row<upperLip?upperLip:lowerLip;
             if(row+1<=lip-bowl.Radius-(bowl.Shelf-bowl.Board))continue;
-            SetHilltopCell(x,y,bowl.Strip(row-lip),false);
+            SurveyCell(x,y,bowl.Strip(row-lip),false);
         }
     }
 }

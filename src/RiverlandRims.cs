@@ -110,7 +110,7 @@ internal sealed partial class Terrain
                 int i=y*w+x;
                 if(IsFace(i) || IsRamp(i) || Bank(i) || CoastAt(x,y)!=null)continue;
                 bool high=RiverlandRims.High(tile.RiverlandRim,area.X+x+.5f,area.Y+y+.5f);
-                SetHilltopFlat(x,y,high?terraceRise:0);
+                SurveyLevel(x,y,high?terraceRise:0);
             }
         }
         if(frame.Profiles==null)return;
@@ -121,7 +121,7 @@ internal sealed partial class Terrain
             if(tile.RiverlandRim!=RiverlandRims.North || tile.Deck || tile.SurfaceZ!=null ||
                 tile.Material!=null || IsRamp(i) || IsFace(i) && !Bank(i))continue;
             banks.Remove(i);
-            SetHilltopFlat(x,y,terraceRise);
+            SurveyLevel(x,y,terraceRise);
             distance[i]=0;
             if(CoastAt(x,y)!=null)riverlandCapOverWater.Add(i);
         }
@@ -132,7 +132,7 @@ internal sealed partial class Terrain
             int row=area.Y+y;
             float a=RiverlandRims.LipZ(row,terraceRise),b=RiverlandRims.LipZ(row+1,terraceRise);
             banks.Remove(i);
-            SetHilltopCell(x,y,new(a,a,b,b),true);
+            SurveyCell(x,y,new(a,a,b,b),true);
             distance[i]=0;
             wetCliffRock.Add(i);
         }

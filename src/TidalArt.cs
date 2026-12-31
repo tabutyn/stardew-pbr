@@ -221,9 +221,7 @@ internal sealed partial class Terrain
             var cell=new BankCell(Z(x,y),Z(x+1,y),Z(x+1,y+1),Z(x,y+1));
             if(cell.Center<=0)continue;
             int i=y*w+x;
-            crossGrades[i]=cell;
-            face[i]=15;
-            elevation[i]=(short)MathF.Floor(cell.Center);
+            Constrain(i,cell,false);
         }
     }
 
@@ -242,7 +240,7 @@ internal sealed partial class Terrain
                 int i=y*w+x;
                 if(Edited(i))continue;
                 banks.Remove(i);
-                SetHilltopFlat(x,y,piece.Level);
+                SurveyLevel(x,y,piece.Level);
                 distance[i]=255;
                 if(!piece.Solid(x,y))continue;
                 if(piece.Elevated)
@@ -254,9 +252,7 @@ internal sealed partial class Terrain
                 }
                 distance[i]=0;
                 var cell=piece.Cell(x-left,y-top);
-                gradedCourses[i]=cell;
-                elevation[i]=(short)MathF.Floor(cell.Center);
-                face[i]=16;
+                Constrain(i,cell,true);
                 wetCliffRock.Add(i);
                 Vector3 Point(int u,int v,float z)=>new(x+u,y+v+z,z);
                 var a=Point(0,0,cell.A);var b=Point(1,0,cell.B);
