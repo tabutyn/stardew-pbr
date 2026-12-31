@@ -125,7 +125,15 @@ internal sealed partial class Survey : WorldPrimitives
         return new(anchor.X+scale*(v.X*cos-v.Y*sin),anchor.Y+vertical*(d*up-v.Z*forward),d*forward+v.Z*up);
     }
 
-    Vector3 Unproject(int x,int y,float z)
+    // A pan changes the point under the middle of the pane. Preserve the
+    // precise centre ray even on even-sized targets and over empty sky.
+    internal Vector3 CenterPoint()
+    {
+        float z=depth[(rh/2)*rw+rw/2];
+        return Unproject((rw-1)*.5f,(rh-1)*.5f,float.IsFinite(z)?z:0);
+    }
+
+    Vector3 Unproject(float x,float y,float z)
     {
         float a=(x+.5f-anchor.X)/scale,b=(y+.5f-anchor.Y)/vertical;
         float d=b*up+z*forward;

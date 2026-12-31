@@ -10,19 +10,34 @@ internal partial class Survey
     {
         readonly int w,h,season;
         readonly byte[] rgb;
+        readonly xTile.Map native;
+        readonly CaveCourses? caves;
+        readonly byte[]? minePaint;
+        readonly ushort[]? mineIds;
+        readonly byte[] ownership;
+        readonly string[] names;
         internal readonly Dictionary<SpriteKey,TerrainRole> Assignments;
         internal Scene Scene {get;private set;}=null!;
         internal WorldMesh Mesh {get;private set;}=null!;
 
         internal Terrain.RockPlacement[] Rocks {get;private set;}=Array.Empty<Terrain.RockPlacement>();
-        readonly Dictionary<int,string?[]> published=new();
+
 
         internal Preview(string path,int season,Dictionary<SpriteKey,TerrainRole> assignments)
         {
-            var map=maps[path];
+            var map=native=maps[path];
             w=map.DisplayWidth/4;
             h=map.DisplayHeight/4;
             rgb=new byte[checked(w*h*3)];
+            names=map.Layers.Select(l=>l.Id).ToArray();
+            ownership=new byte[w*h];
+            if(Underground(path))
+            {
+                caves=Caves(path,map,path=="Maps/Mines/VolcanoTemplate");
+                minePaint=new byte[w*h];
+                Array.Fill(minePaint,MineLobbyArt.Void);
+                mineIds=new ushort[w*h];
+            }
             Assignments=assignments;
             this.season=season;
             Landscape(map,path,this);
@@ -36,9 +51,12 @@ internal partial class Survey
             return sheets.GetValueOrDefault(path[..start]+prefix+path[end..]);
         }
 
-        internal void Paint(int x,int y,Func<int,int,uint> pixel)
+        internal void Paint(int x,int y,string layer,string sheet,int id,Func<int,int,uint> pixel)
         {
             if((uint)x>=w/16 || (uint)y>=h/16)return;
+            byte owner=(byte)(Array.IndexOf(names,layer)+1);
+            bool stone=caves!=null && (DungeonArt.TerrainSheet(sheet) || VolcanoArt.Sheet(sheet)) &&
+                caves.Mesh(16*x,16*y,id)?.Index==id;
             for(int j=0;j<16;j++)
             for(int i=0;i<16;i++)
             {
@@ -46,6 +64,18 @@ internal partial class Survey
                 int alpha=(int)(color>>24);
                 if(alpha==0)continue;
                 int p=((y*16+j)*w+x*16+i)*3;
+                if(alpha>=128)
+                {
+                    int n=p/3;
+                    if(layer=="Back")ownership[n]=owner;
+                    if(minePaint!=null && (stone || layer=="Back"))
+                    {
+                        bool matte=DungeonArt.Matte(DungeonArt.Backdrop(sheet),(byte)color,(byte)(color>>8),(byte)(color>>16));
+                        minePaint[n]=matte?MineLobbyArt.Void:stone?MineLobbyArt.Rock:MineLobbyArt.Floor;
+                        mineIds![n]=(ushort)(stone?id+1:0);
+                        ownership[n]=matte?(byte)0:owner;
+                    }
+                }
                 // Color textures in the game content are premultiplied.
                 for(int c=0;c<3;c++,color>>=8)
                     rgb[p+c]=(byte)Math.Min(255,(int)(color&255)+(rgb[p+c]*(255-alpha)+127)/255);
@@ -64,6 +94,9 @@ internal partial class Survey
                 TerraceRise=name=="Farm_Mining"?WalkLevels.HilltopRise:WalkLevels.Rise
             };
             frame.World.ForestBluffs=forest;
+            frame.World.CaveCourses=caves;
+            frame.World.MineWallPaint=minePaint;
+            frame.World.CaveSprite=mineIds;
             if(sprites.Stamps().Any(s=>s.Item3.Family=="outdoorsTileSheet") &&
                 Seasonal("Maps/spring_outdoorsTileSheet") is {Width:400,Height:>=352} art)
                 frame.World.Rock=RockSurface.Atlas((x,y)=>BitConverter.ToUInt32(art.Bytes,(y*art.Width+x)*4));
@@ -73,22 +106,81 @@ internal partial class Survey
             Rocks=terrain.PublishedRocks().ToArray();
             foreach(var rock in Rocks)
             {
-                int index=rock.Y*(w/16)+rock.X;
-                if(!published.TryGetValue(index,out var mask))published[index]=mask=new string?[256];
                 if(rock.Draw is not { } draw)continue;
+                byte owner=(byte)(Array.IndexOf(names,rock.Layer.Source.Layer)+1);
                 foreach(var panel in draw.Part.Panels)
-                    mask[(int)MathF.Round(panel.A.Y-panel.A.Z)*16+(int)panel.A.X]=rock.Layer.Source.Layer;
+                {
+                    int u=(int)Math.Min(panel.A.X,Math.Min(panel.B.X,panel.C.X));
+                    int v=(int)MathF.Round(Math.Min(panel.A.Y-panel.A.Z,Math.Min(panel.B.Y-panel.B.Z,panel.C.Y-panel.C.Z)));
+                    ownership[(rock.Y*16+v)*w+rock.X*16+u]=owner;
+                }
             }
+        }
+
+        byte[]? original,ground;
+        bool isolated;
+        void TerrainPaint(bool isolate)
+        {
+            if(isolated==isolate)return;
+            original??=rgb.ToArray();
+            if(ground==null)
+            {
+                ground=new byte[rgb.Length];
+                for(int y=0;y<h/16;y++)
+                for(int x=0;x<w/16;x++)
+                {
+                    int start=(y*w+x)*16;
+                    var layers=new Dictionary<byte,(Sheet Art,int Offset)>();
+                    for(int v=0;v<16;v++)
+                    for(int u=0;u<16;u++)
+                    {
+                        int i=start+v*w+u;
+                        byte index=ownership[i];
+                        if(index==0)continue;
+                        if(!layers.TryGetValue(index,out var entry))
+                        {
+                            var layer=native.GetLayer(names[index-1]);
+                            if(x>=layer.LayerWidth || y>=layer.LayerHeight ||
+                                MapTerrain.FirstFrame(layer.Tiles[x,y]) is not { } tile)continue;
+                            string image=Sheet.Key(tile.TileSheet.ImageSource);
+                            if((Seasonal(image)??sheets.GetValueOrDefault(image)) is not { } art)continue;
+                            int id=tile.TileIndex,cols=tile.TileSheet.SheetWidth;
+                            layers[index]=entry=(art,(id/cols*art.Width+id%cols)*16);
+                        }
+                        int offset=4*(entry.Offset+v*entry.Art.Width+u);
+                        if(offset>=0 && offset+3<entry.Art.Bytes.Length)
+                            Array.Copy(entry.Art.Bytes,offset,ground,i*3,3);
+                    }
+                }
+            }
+            Array.Copy(isolate?ground:original,rgb,rgb.Length);
+            isolated=isolate;
         }
 
         // Invert the actual visible surface, including the slope along
         // a tile. A screen-space rectangle would mark the wrong cliff.
         internal string? Layer(int x,int y)
         {
-            if((uint)x>=w || (uint)y>=h || Scene.Terrain is not { } terrain)return null;
-            if(published.TryGetValue(y/16*(w/16)+x/16,out var mask))
-                return mask[(y%16)*16+x%16]??(terrain.LayerAt(x,y,out var lower) && !lower.Tile.Barrier?lower.Source.Layer:null);
-            return terrain.LayerAt(x,y,out var source)?source.Source.Layer:null;
+            if((uint)x>=w || (uint)y>=h)return null;
+            int l=ownership[y*w+x];
+            return l==0?null:names[l-1];
+        }
+
+        // One source layer per exposed pixel, the same lookup as depth picks.
+        // Constant tiles take one byte. Stencils retain the entire 16x16 mask.
+        internal object Owners()
+        {
+            var tiles=new byte[w*h/256];
+            var cuts=new Dictionary<int,byte[]>();
+            byte[] mask=new byte[256];
+            for(int p=0;p<tiles.Length;p++)
+            {
+                int index=(p/(w/16)*w+p%(w/16))*16;
+                for(int y=0;y<16;y++)Array.Copy(ownership,index+y*w,mask,y*16,16);
+                tiles[p]=mask[0];
+                if(mask.Any(i=>i!=mask[0]))cuts.Add(p,mask.ToArray());
+            }
+            return new {names,tiles,cuts};
         }
 
         void Outline(Camera camera,ViewRequest v,uint[] pixels)
@@ -100,8 +192,7 @@ internal partial class Survey
                 if(camera.SurfaceAt(x,y) is not { } hit)return false;
                 float u=hit.X-left,t=hit.Y-hit.Z-top;
                 if(u<0 || u>=16 || t<0 || t>=16)return false;
-                return v.Layer==null || !published.ContainsKey(ty*(w/16)+tx) ||
-                    Layer(left+(int)u,top+(int)t)==v.Layer;
+                return v.Layer==null || Layer(left+(int)u,top+(int)t)==v.Layer;
             }
             for(int y=0;y<v.Height;y++)
             for(int x=0;x<v.Width;x++)
@@ -111,6 +202,7 @@ internal partial class Survey
 
         internal Camera Render(ViewRequest v,uint[] pixels)
         {
+            TerrainPaint(v.TerrainOnly);
             int x=Math.Clamp((int)v.X,0,w-1),y=Math.Clamp((int)v.Y,0,h-1);
             float z=v.Z??Scene.Height[y*w+x];
             var lens=new OrbitLens(v.Width,v.Height,new(v.X,v.Y+z,z),new(v.AnchorX,v.AnchorY),v.Zoom);

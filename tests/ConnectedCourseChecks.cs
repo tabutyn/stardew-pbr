@@ -50,6 +50,57 @@ internal static class ConnectedCourseChecks
             "restoring the original sprite assignment reproduces the original placement");
     }
 
+    static void CheckSculpt(Action<bool,string> check)
+    {
+        const string family="outdoorsTileSheet",top=family+"#296",bottom=family+"#321";
+        var key=new SpriteKey(family,296);
+        var below=new SpriteKey(family,321);
+        var delta=new float[225];
+        delta[112]=1.5f;
+        var labels=new string('0',256).ToCharArray();
+        labels[136]='2';
+        var edge=new float[15];
+        edge[7]=.375f;
+        var tile=new TerrainSculpt.Interior(new string(labels),new float[5],new float[225],delta,
+            "01"+new string('0',254));
+        var book=new TerrainSculpt(1,new(){{top,tile}},
+            new[]{new TerrainSculpt.Border(new[]{top+"/2",bottom+"/0"},edge)},
+            new[]{new TerrainSculpt.Junction(new[]{top+"/2",bottom+"/1"},.625f)});
+        var path=Path.Combine(Path.GetTempPath(),Guid.NewGuid().ToString("N")+".meshes.json");
+        var store=new SculptStore(path);
+        try
+        {
+            File.WriteAllText(path,System.Text.Json.JsonSerializer.Serialize(book,TerrainSculpt.Json));
+            check(store.Refresh() && !store.Refresh() && store.Models.Count==2,
+                "a single authored sprite reloads its shared neighbor exactly once");
+            var v=store.Models[key].Model.Vertices;
+            float Shift(SpriteKey id,int n)=>store.Models[id].Model.Vertices[n].Z-TerrainCatalog.Body(id).Model.Vertices[n].Z;
+            check(v.Length==289 && Enumerable.Range(0,289).All(i=>v[i].X==i%17 && Math.Abs(v[i].Y-v[i].Z-i/17)<.0001f)
+                && Shift(key,144)==1.5f && Shift(below,144)==0,"sculpt preserves every projected vertex and isolates the interior");
+            check(Shift(key,280)==.375f && Shift(below,8)==.375f && Shift(key,288)==.625f && Shift(below,16)==.625f,
+                "opposite edges and incident corners read one displacement each");
+            var builder=new TerrainSpriteMap.Builder(1,2,TerrainLayout.Outdoor,models:store.Models);
+            builder.Add(0,0,new(family,"Buildings",296,TerrainRole.Crest),sample:(x,y)=>x+y==0?0u:0xff112233u);
+            builder.Add(0,1,new(family,"Buildings",321,TerrainRole.Wall),sample:(x,y)=>0xff112233);
+            var landscape=builder.Finish().Landscape!;
+            var masked=landscape.Layers(0,0)!;
+            check(!masked.Covered(0) && masked.Covered(1) && masked.Parts.Length==1 &&
+                masked.At(1).Mesh.Model.Vertices==v && masked.At(1).Mesh.Model.Indices.Length==255*6-3 &&
+                masked.At(136).Layer.Finish(136,false)==Kind.Grass &&
+                landscape.At(0,1).Asset?.Body==store.Models[below],
+                "rigid placement keeps authored materials and bevels with no wall behind an alpha hole");
+            var previous=store.Models;
+            var bad=book with {Corners=book.Corners.Concat(book.Corners).ToArray()};
+            File.WriteAllText(path,System.Text.Json.JsonSerializer.Serialize(bad,TerrainSculpt.Json));
+            bool refused=false;
+            try{store.Refresh(true);}catch(InvalidDataException){refused=true;}
+            check(refused && previous==store.Models,"reject duplicate corner writers without replacing valid shapes");
+            File.Delete(path);
+            check(store.Refresh() && store.Models.Count==0,"removing a sculpt library restores native bodies");
+        }
+        finally{File.Delete(path);}
+    }
+
     static void CheckSharedCorrections(Action<bool,string> check)
     {
         var file=Path.Combine(Path.GetTempPath(),"pbr-assign-"+Guid.NewGuid().ToString("N")+".json");
@@ -108,6 +159,7 @@ internal static class ConnectedCourseChecks
         CheckBoundaryShelf(check);
         CheckCatalog(check);
         CheckAssignments(check);
+        CheckSculpt(check);
         CheckSharedCorrections(check);
         CheckLongField(check);
         const int width=18,height=24;

@@ -15,9 +15,9 @@ const orbit=await (async()=>{
  function redraw(){
    if(tab!==0||!m)return;
    m.placementBuild=null;m.published=null;
-   const k=sel?.k;
-   updateItems();makeMap();if(k!=null)pick(k);
-   if(pose)open(true)
+   const k=sel?.k,query=$('query').value;
+   updateItems();makeMap();if(query){$('query').value=query;filtered()}if(k!=null)pick(k);
+   terrain();if(pose)open(true)
  }
  // Only a role crosses the editing boundary. Geometry stays keyed to the
  // painted sprite. A previously saved body picker must never be replayed.
@@ -69,6 +69,7 @@ const orbit=await (async()=>{
  const rebuild=icon('rebuild','Rebuild (R)','M21 10a9 9 0 1 0-2 8M21 4v6h-6',()=>open(true));
  $('zoom').append(modeButton,rebuild);
  await loadRoles(true);
+ if(hosted)await sculpt.load();
  window.addEventListener('focus',()=>loadRoles());
  let pose=null,dragging=null,busy=false,pending=false,force=false,revision=0,highRes;
  function reset(keep){
@@ -90,13 +91,8 @@ const orbit=await (async()=>{
      location.href='http://127.0.0.1:47831/#'+encodeURIComponent(state);return;
    }
    if(!pose){
-     const [tx,ty]=sel?pos(sel.k):[0,0];
-     let x=tx*16+8,y=ty*16+8;
-     let ax=x*mview.z+mview.x,ay=y*mview.z+mview.y;
-     if(!sel||ax<0||ay<0||ax>S.width||ay>S.height){
-       ax=S.width/2;ay=S.height/2;x=(ax-mview.x)/mview.z;y=(ay-mview.y)/mview.z;
-     }
-     pose={x,y,z:null,ax,ay,zoom:mview.z,yaw:0,pitch:30,plain:false};
+     const ax=S.width/2,ay=S.height/2;
+     pose={x:(ax-mview.x)/mview.z,y:(ay-mview.y)/mview.z,z:null,ax,ay,zoom:mview.z,yaw:0,pitch:30,plain:false};
      modeButton.classList.add('on');$('hud').hidden=true;
    }
    request(rebuildWorld)
@@ -141,7 +137,7 @@ const orbit=await (async()=>{
      if(panels)map.parts.set(k,baseline.get(k)??[p,l,0,0])
    }
    map.placementBuild=build;
-   if(map===m&&!tab&&rows[hidx]?.M===m)hit(hidx);
+   if(map===m&&!tab&&sel&&rows[hidx]?.M===m)hit(hidx);
    if(map===m&&!tab&&$('filter').value==='No cliff placement')filtered(false)
  }
  // Only one frame in flight. Coalesce mouse motion but never skip a
@@ -156,7 +152,7 @@ const orbit=await (async()=>{
      const [tileX,tileY]=sel?pos(sel.k):[];
      const req={tileX,tileY,layer:sel?lname(sel.k):null,map:m.n,season,width,height,x:view.x,y:view.y,z:view.z,
        yaw:view.yaw,pitch:view.pitch,zoom:view.zoom*scale,anchorX:view.ax*scale,anchorY:view.ay*scale,
-       plain:view.plain,changes:Object.fromEntries(changes),rebuild:force};
+       plain:view.plain,terrainOnly:layer==='terrain',changes:Object.fromEntries(changes),rebuild:force};
      if(force||canvas.hidden){rebuild.setAttribute('aria-busy','true');canvas.setAttribute('aria-busy','true')}
      force=false;
      try{
@@ -164,6 +160,12 @@ const orbit=await (async()=>{
        if(view!==pose||map!==m||season!==se||force||view.x!==req.x||view.y!==req.y)continue;
        if(stamp!==revision&&!view.moving)continue;
        view.z=Number(r.headers.get('X-Z'));
+       // Re-anchor the same picture on the centre depth sample after
+       // panning or cursor zoom. Never use the last selection as pivot.
+       if(stamp===revision&&!dragging){
+         const [x,y,z]=JSON.parse(r.headers.get('X-Center'));
+         Object.assign(view,{x,y,z,ax:S.width/2,ay:S.height/2})
+       }
        canvas.width=width;canvas.height=height;
        ctx(canvas).putImageData(new ImageData(rgba,width,height),0,0);
        canvas.dataset.frame=r.headers.get('X-Frame');
@@ -184,14 +186,12 @@ const orbit=await (async()=>{
    if(!hit||stamp!==revision||hit.x<0||hit.y<0||hit.x>=m.w*16||hit.y>=m.h*16)return;
    const p=Math.floor(hit.x/16)+m.w*Math.floor(hit.y/16),ks=keys(p);
    const visible=ks.filter(k=>!tile(k).empty);
-   const surface=ks.find(k=>lname(k)===hit.layer && TILE_MODELS[key(tile(k))]);
+   const surface=ks.find(k=>lname(k)===hit.layer);
    let k=surface??topTile(ks,m,Math.floor(hit.x)%16,Math.floor(hit.y)%16);
    if(sel?.p===p&&visible.length>1&&visible.includes(sel.k))k=visible[(visible.indexOf(sel.k)+visible.length-1)%visible.length];
    if(k==null)return;
    pick(k);
-   // A depth pick becomes the new pivot without moving the picture.
-   Object.assign(pose,{...hit,ax:x,ay:y});
-   mview={x:x-hit.x*pose.zoom,y:y-hit.y*pose.zoom,z:pose.zoom};draw();request()
+   request()
  }
  canvas.oncontextmenu=e=>e.preventDefault();
  canvas.onpointerdown=e=>{
@@ -227,7 +227,7 @@ const orbit=await (async()=>{
  },true);
  document.addEventListener('keydown',e=>{
    if(tab||e.repeat||e.isComposing||e.ctrlKey||e.altKey||e.metaKey||$('dialog').open||
-      e.target.closest?.('input,textarea,[contenteditable=true]')||$('wirepanel')?.classList.contains('enlarged'))return;
+      $('sculpt')?.open||e.target.closest?.('input,textarea,[contenteditable=true]')||$('wirepanel')?.classList.contains('enlarged'))return;
    switch(e.key.toLowerCase()){
      case 'z':toggle();break;
      case 'r':open(true);break;
@@ -283,5 +283,44 @@ const orbit=await (async()=>{
      open(false)
    }catch(error){console.error(error)}
  }
- return {selected,role:assigned,reset,center,ready}
+ let ownershipRequest=0;
+ async function terrain(){
+   const ticket=++ownershipRequest;
+   delete $('stage').dataset.solving;
+   if(tab||layer!=='terrain'||!hosted)return;
+   const map=m;
+   $('stage').dataset.solving='1';
+   try{
+     const data=await (await post('/terrain',{map:map.n,season,changes:Object.fromEntries(changes),
+       width:1,height:1,zoom:1,pitch:30})).json();
+     if(ticket!==ownershipRequest||map!==m)return;
+     const {tiles,cuts,names}=data.layers;
+     if(names.join('|')!==m.names.join('|'))throw Error('Map layers changed. Rescan the Atlas.');
+     const native=bytes(tiles);
+     map.cuts=new Map(Object.entries(cuts).map(([p,mask])=>[+p,bytes(mask)]));
+     map.owners=Array.from(native,(id,p)=>{
+       const layers=map.cuts.has(p)?[...new Set(map.cuts.get(p))].sort((a,b)=>a-b):[id];
+       return layers.filter(l=>l&&map.layers[l-1]?.[p]).map(l=>(l-1)*map.N+p)
+     });
+     await syncPlacements(map,String(data.build));
+     if(ticket!==ownershipRequest||map!==m)return;
+     const k=sel?.k,query=$('query').value;
+     updateItems();makeMap();
+     if(query){$('query').value=query;filtered()}
+     if(/^#\d+$/.test(location.hash)){
+       const id=+location.hash.slice(1);
+       history.replaceState(null,'',location.pathname);
+       $('query').value='#'+id;filtered();
+       const entry=shown.find(e=>F[e.f].i===id);
+       if(entry){
+         // Open an actual occurrence near the middle of the distribution.
+         const key=entry.sites[Math.floor(entry.sites.length/2)];
+         pick(key);centerOn(sel,3)
+       }else refilter()
+     }else if(k!=null&&items.some(e=>e.sites.includes(k)))pick(k);
+     else if(items.length)select(items.find(e=>e.sites.some(k=>k%m.N===sel?.p))??items[0],false)
+   }catch(error){console.error(error);toast('Terrain build failed. Check the Atlas log.')}
+   finally{if(ticket===ownershipRequest)delete $('stage').dataset.solving}
+ }
+ return {selected,role:assigned,reset,center,ready,hosted,terrain,redraw}
 })();

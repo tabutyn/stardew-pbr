@@ -32,6 +32,7 @@ function prep(M){
  M.N=M.w*M.h;M.r=M.roles.map(bytes);M.parts=new Map(M.outTiles.map(a=>[a[1]*M.N+a[0],a]));M.anims=new Map(M.anim.map(([l,p,...fs])=>[l*M.N+p,fs]));
  M.all=M.names.map((v,l)=>l);M.background=M.all.filter(l=>/^Back\d*$/.test(M.names[l]));M.visible=M.all.filter(l=>/^(Back|Front|AlwaysFront|Buildings)/.test(M.names[l]));
 }
+/*SCULPT*/
 /*ORBIT*/
 function role(k,M=m){
  let l=Math.floor(k/M.N);let r=M.r[l][k%M.N],f=tile(k,M);
@@ -45,8 +46,9 @@ function role(k,M=m){
 }
 function layerName(n){return n.replace(/^Back(?=\d*$)/,'Background').replace(/^AlwaysFront/,'Always Front').replace(/(\D)(\d+)$/,'$1 $2')}
 function layerValue(k,M=m){return lname(k,M).startsWith('Back')?'back':String(Math.floor(k/M.N))}
-function layerOptions(M=m){return [['composite','Merged'],['back','Background'],...M.visible.filter(l=>!M.background.includes(l)).map(l=>[l,layerName(M.names[l])])]}
+function layerOptions(M=m){return [['composite','Merged'],...(orbit.hosted?[['terrain','Terrain']]:[]),['back','Background'],...M.visible.filter(l=>!M.background.includes(l)).map(l=>[l,layerName(M.names[l])])]}
 function keys(p,M=m,s=layer){
+ if(s==='terrain')return M.owners?.[p]??[];
  let ls=s==='composite'?M.visible:s==='all'?M.all:s==='back'?M.background:[Number(s)];
  let a=[];for(let l of ls){if(M.layers[l]?.[p]){let k=l*M.N+p;a.push(k)}}return a
 }
@@ -66,6 +68,18 @@ function makeMap(){
  back=canv(m.w*16,m.h*16);let g=ctx(back);
  for(let p=0;p<m.N;p++){
  let ks=keys(p,m,tab===1?(edit?$('editLayer').value:'composite'):layer),x=p%m.w*16,y=Math.floor(p/m.w)*16;
+ if(!tab&&layer==='terrain'&&m.cuts?.has(p)){
+   const mask=m.cuts.get(p);
+   for(let i=0;i<256;i++){
+     if(!mask[i])continue;
+     const k=(mask[i]-1)*m.N+p,f=tile(k);
+     if(!f)continue;
+     const a=i%16,b=i>>4;
+     g.drawImage(image(getArt(f)),a,b,1,1,x+a,y+b,1,1);
+     if(tinted){g.fillStyle=colors[role(k)]+'78';g.fillRect(x+a,y+b,1,1)}
+   }
+   continue
+ }
  for(let k of ks)paintTile(g,k,x,y);
  if(ks.length&&tinted&&tab===0){g.fillStyle=colors[role(topTile(ks))]+'78';g.fillRect(x,y,16,16)}
  }
@@ -177,7 +191,10 @@ S.onpointerleave=()=>{if(tab!==2)$('hud').textContent=''};
 S.onpointercancel=()=>drag=null;
 S.onpointerup=e=>{let moved=drag?.moved;drag=null;if(moved||tab===2)return;let p=stageP(e);if(p<0)return;
  if(edit){let k=topTile(keys(p,m,$('editLayer').value));if(k==null)return;edit.has(k)?edit.delete(k):edit.add(k);editState();draw();return}
- if(tab===0){let ks=keys(p),k=topTile(ks,m,Math.floor((e.offsetX-mview.x)/mview.z)%16,Math.floor((e.offsetY-mview.y)/mview.z)%16);
+ if(tab===0){let ks=keys(p),u=Math.floor((e.offsetX-mview.x)/mview.z)%16,v=Math.floor((e.offsetY-mview.y)/mview.z)%16,k=topTile(ks,m,u,v);
+ if(layer==='terrain'&&m.cuts?.has(p)){
+   const l=m.cuts.get(p)[16*v+u];if(!l)return;k=(l-1)*m.N+p
+ }
  let visible=ks.filter(t=>!tile(t).empty);
  if(sel?.p===p&&visible.includes(sel.k)&&visible.length>1)k=visible[(visible.indexOf(sel.k)+visible.length-1)%visible.length];if(k!=null)pick(k);else toast('No tile here on this layer.')}
  else{let hit=shown.filter(a=>a.pts.has(p));if(hit.length)select(hit[(hit.indexOf(sel)+1)%hit.length],false);else toast('No group here in this source. Try another source or group tiles.')}
@@ -226,7 +243,7 @@ function audit(e){
  })
 }
 function filtered(reset=true){
- let q=tab?$('query').value.trim().toLowerCase():'',f=$('filter').value;
+ let q=$('query').value.trim().toLowerCase(),f=$('filter').value;
  shown=items.filter(e=>(!q|| ((e.t+' '+e.sub+' '+e.search).toLowerCase().includes(q)))&&(f==='All'||e.cat===f||audit(e)?.length||f==='Multiple tiles'&&e.pts?.size>1||f==='Mesh present'&&e.a?.shape||f==='No mesh'&&!e.a?.shape));
  $('spacer').style.height=(58*shown.length)+'px';if(reset)$('items').scrollTop=0;
 
@@ -283,7 +300,7 @@ function resetMap(keep=false){
  orbit.reset(keep);
  edit=null;drag=null;sel=null;currentMesh=null;loadNo++;$('editBar').hidden=true;
  $('hud').textContent='';m=byName.get($('map').value);prep(m);
- $('layerControls').hidden=!!tab;$('query').hidden=!tab;
+ $('layerControls').hidden=!!tab;$('query').hidden=false;
  S.replaceChildren(tab===0?terrainMap:graphics);
  $('originbar').hidden=!tab;$('seasonbar').hidden=tab===2;$('zoom').hidden=tab===2;$('newGroup').hidden=tab!==1;
  let natives=m.groups.some(g=>g.a?.whole);
@@ -296,7 +313,7 @@ function resetMap(keep=false){
  if(!$('layer').value)layer=$('layer').value='back';
  }else if(tab===1)choose('origin',[...(natives?[['Native','Complete']]:[]),['all','All sources'],['Snapshot','Captures'],['Registered','Registered'],['Candidate','Atlas candidates'],['My group','My groups']],mode);
  else choose('origin',[['scene','On this map'],['any','All captured'],['catalog','Asset catalog']],mode);
- $('query').placeholder=tab===1?'Search type or tile':'Search name or ID';
+ $('query').placeholder=!tab?'Find tile ID or role':tab===1?'Search type or tile':'Search name or ID';
  $('tools').innerHTML=tab===2?'<button class="mini" id="resetModel">Reset view</button><button class="mini" id="obj">Save OBJ ↓</button>':'';
  if(tab===2){btn('resetModel',()=>{rotation={az:-.49,el:.52,z:1};renderModel()});btn('obj',saveObj);$('obj').disabled=true}
  updateItems();
@@ -316,6 +333,7 @@ function resetMap(keep=false){
  sel=e;
  if(tab!==2){makeMap();if(!keep){fit();if(tab===0&&m.n==='Farm'&&e)centerOn(e,Math.max(1.25,S.width/(16*37)));if(tab===0&&numeric&&e)centerOn(e,2.8);if(tab===1&&e)centerOn(e,1.4)}}
  select(e,false);
+ orbit.terrain();
 }
 function select(e,go){
  sel=e;currentMesh=null;loadNo++;
@@ -336,10 +354,10 @@ function jump(M,k){
  }
  pick(k);centerOn(sel,Math.max(mview.z,numeric?2.6:1.7));orbit.center()
 }
-$('map').onchange=()=>{if(!tab&&layer!=='composite'){let next=byName.get($('map').value);let target=layer==='back'?-1:next.names.indexOf(m.names[+layer]);layer=target<0?'back':String(target)}resetMap()};$('layer').onchange=()=>{layer=$('layer').value;resetMap(true)};
+$('map').onchange=()=>{if(!tab&&!['composite','terrain'].includes(layer)){let next=byName.get($('map').value);let target=layer==='back'?-1:next.names.indexOf(m.names[+layer]);layer=target<0?'back':String(target)}resetMap()};$('layer').onchange=()=>{layer=$('layer').value;resetMap(true)};
 $('season').onchange=()=>{let old=sel?.k;$('season').dataset.last=$('season').value;resetMap(true);if(!tab&&old!=null)pick(old)};
 $('origin').onchange=()=>{mode=$('origin').value;resetMap()};
-clicks('[data-tab]',el=>{tab=+el.dataset.tab;mode=tab===1?(m.groups.some(g=>g.a?.whole)?'Native':'all'):'scene';if(!tab&&layer!=='back'&&layer!=='composite'&&!m.visible.includes(+layer))layer='back';document.querySelectorAll('[data-tab]').forEach(x=>x.classList.toggle('active',x===el));resetMap()});
+clicks('[data-tab]',el=>{tab=+el.dataset.tab;mode=tab===1?(m.groups.some(g=>g.a?.whole)?'Native':'all'):'scene';if(!tab&&!['composite','terrain','back'].includes(layer)&&!m.visible.includes(+layer))layer='back';document.querySelectorAll('[data-tab]').forEach(x=>x.classList.toggle('active',x===el));resetMap()});
 function section(title,body){return '<section><div class="eyebrow sectiontitle">'+esc(title)+'</div>'+body+'</section>'}
 function heading(t,sub,more){return '<section><div class="row">'+thumb('hero',64)+'<div class="grow"><h2>'+esc(t)+'</h2><small>'+esc(sub)+'</small>'+more+'</div></div></section>'}
 function family(f){return f.a.replace(/^(spring|summer|fall|winter)_/i,'')}
@@ -509,7 +527,7 @@ async function loadShape(a,neighbors=[]){
  }
  bindMesh(v,i);$('metrics').textContent=fmt(v.length/3)+' vertices · '+fmt(i.length/3)+' triangles';$('obj').disabled=false;
 }
-const tileModels=new Map();
+
 function showTerrain(f,M,k){
  const pane=$('wirepanel');
  const placed=M.published?.get(k);
@@ -519,15 +537,24 @@ function showTerrain(f,M,k){
  // separately from the same ID's unmodified cliff body.
  const flat=orbit.role(f,M,Math.floor(k/M.N))===0||
     (!TILE_MODELS[id]&&role(k,M)===0&&f.kind==='Floor'&&!f.empty);
+ const cave=M.route==='Mine'&&M.parts.get(k)?.[3];
  const shape=TILE_MODELS[flat?'plane':id];
  let key=flat?'ground:'+id:shape?id:'';
+ if(cave)key='cave:'+cave;
  if(owner)key='object:'+M.n+':'+k;
+ const editButton=$('editMesh');
+ if(editButton)editButton.remove();
+ if(orbit.hosted&&!owner&&!flat&&TILE_MODELS[f.f+'#'+f.i]&&terrainRoles.includes(f.r)&&f.r!=='Ground'&&!f.empty&&M.route!=='Mine'){
+   const b=document.createElement('button');b.id='editMesh';b.className='primary';b.textContent='Edit mesh';
+   b.onclick=()=>sculpt.open(f,M,k);document.querySelector('#aside .tileTitle').append(b)
+ }
+ if(!owner&&key)key+=':'+sculpt.version()+':'+getArt(f)+':'+(M.placementBuild??'')+':'+k+':'+M.n;
  if(pane.dataset.key===key)return;
  const token=++loadNo;
  pane.dataset.key=key;currentMesh=null;
  if(!key){
   pane.classList.remove('enlarged');
-  pane.innerHTML='<div class="eyebrow sectiontitle">3D wireframe</div><div class="zero">No separate terrain mesh for this sprite.</div>';return
+  pane.innerHTML='<div class="eyebrow sectiontitle">3D wireframe</div><div class="zero">'+(M.route==='Mine'?'This layer is paint or a prop. Select Terrain to inspect the underlying surface.':'This layer has no independent terrain surface.')+'</div>';return
  }
  pane.innerHTML='<div class="row wirehead"><span class="eyebrow grow">3D wireframe</span><button id="homeMesh">Reset</button><button id="expandMesh">Expand</button></div>'+
  '<div id="meshbox"><canvas id="model" aria-label="Rotatable 3D wireframe" tabindex="0" title="Drag to rotate · Scroll to zoom · Double-click to reset"></canvas></div>'+
@@ -538,11 +565,11 @@ function showTerrain(f,M,k){
   pane.querySelector('.wirefoot').lastElementChild.outerHTML='<button id="wholeLink">Open '+esc(owner.label)+' ↗</button>';
   btn('wholeLink',()=>openObject(M,owner))
  }
- if(!tileModels.has(key))tileModels.set(key,unzip(owner?SHAPES[owner.a.shape]:shape).then(unpackModel));
- tileModels.get(key).then(([v,i])=>{
+ const data=owner?unzip(SHAPES[owner.a.shape]).then(unpackModel):sculpt.wire(f,id,cave,flat,M,k);
+ data.then(([v,i])=>{
  if(token!==loadNo||!pane.isConnected)return;
  bindMesh(v,i);
- $('metrics').textContent=!owner&&flat?'Ground · 2 triangles':fmt(i.length/3)+' triangles'
+ $('metrics').textContent=(cave?'Cave · ':flat?'Ground · ':'')+fmt(i.length/3)+' triangles'
  }).catch(e=>{if(token===loadNo)$('metrics').textContent='Mesh unavailable';console.error(e)})
 }
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&$('wirepanel')?.classList.contains('enlarged'))$('expandMesh').click()});
@@ -645,6 +672,8 @@ const deepLink=location.hash||((location.protocol==='file:'&&m.groups.some(g=>g.
 if(['#house','#tree','#fence'].includes(deepLink)){
  let target=m.groups.find(g=>g.a?.whole&&(deepLink==='#house'?g.label==='Cottage':deepLink==='#tree'?g.cat==='Vegetation'&&g.keys.length>10&&g.a.whole.parts.some(p=>p.Layer==='Front')&&g.a.whole.parts.some(p=>p.Layer==='Buildings'):g.cat==='Fences'&&g.a.whole.tx===7&&g.a.whole.ty===62));
  if(target)openObject(m,target)
+}else if(orbit.hosted&&/^#[0-9]+$/.test(location.hash)){
+  $('season').dataset.last='0';$('layer').value='terrain';$('layer').onchange()
 }else if(location.hash!=='#terrain')orbit.ready();
 window.atlasReady=true;
 })().catch(e=>{$('status').textContent='Could not open the index. '+e.message;console.error(e);throw e});

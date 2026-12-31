@@ -17,7 +17,7 @@ static (TerrainLayout layout,TerrainSpriteMap? sprites,TileInfo[]? flags) Landsc
     bool forest=name=="Forest" && objects!=null && objects.LayerWidth*16==ForestLines.Size &&
         objects.LayerHeight*16==ForestLines.Size && ForestLines.Matches((x,y)=>MapTerrain.Stone(objects.Tiles[x,y]));
     var layout=MapTerrain.LayoutFor(map,name=="Town",forest,outdoor);
-    var source=new TerrainSpriteMap.Builder(width,height,layout,preview?.Assignments);
+    var source=new TerrainSpriteMap.Builder(width,height,layout,preview?.Assignments,preview==null?null:sculpts.Models);
     bool layered=layout!=TerrainLayout.Legacy || MapTerrain.HasReviewedSheet(map,preview?.Assignments);
     var ids=new Dictionary<TileSheet,int>();
     foreach(var layer in map.Layers)
@@ -44,7 +44,7 @@ static (TerrainLayout layout,TerrainSpriteMap? sprites,TileInfo[]? flags) Landsc
                     back!=null && x<back.LayerWidth && y<back.LayerHeight && back.Tiles[x,y]!=null) ||
                 preview?.Assignments.ContainsKey(new(family,n))==true || role!=TerrainRole.Ground || TidalArt.NeedsInk(name,false,family,n);
             bool visible=art!=null && u+16<=art.Width && v+16<=art.Height;
-            if(visible && preview!=null)preview.Paint(x,y,Pixel);
+            if(visible && preview!=null)preview.Paint(x,y,id,image,n,Pixel);
             source.Add(x,y,new(family,id,n,role),ids[atlas],draw is AnimatedTile,
                 stamp && visible?Pixel:null,stamp && art!=reference && reference!=null &&
                 u+16<=reference.Width && v+16<=reference.Height?Profile:null);
@@ -65,6 +65,8 @@ static (TerrainLayout layout,TerrainSpriteMap? sprites,TileInfo[]? flags) Landsc
     if(preview!=null)preview.Assemble(sprites,flags,fixedTerraces,forest,name);
     return (layout,sprites,flags);
 }
+static bool Underground(string asset)=>asset is "Maps/Mines/VolcanoTemplate" or "Maps/Mine" ||
+    DungeonArt.FixedCave(asset) || asset.StartsWith("Maps/Mines/")&&int.TryParse(Path.GetFileName(asset),out _);
 static CaveCourses Caves(string asset,xTile.Map map,bool basalt){
         var stamps=new Dictionary<(string,int),CaveCourses.Stamp>();
         CaveCourses.Stamp? Read(Tile? t)
@@ -167,7 +169,7 @@ if(l.Tiles[x,y] is AnimatedTile ani)anim.Add(new[]{layers.Count-1,y*w+x}.Concat(
 }
 }
 bool basalt=asset=="Maps/Mines/VolcanoTemplate";
-bool underground=basalt||asset=="Maps/Mine"||DungeonArt.FixedCave(asset)||asset.StartsWith("Maps/Mines/")&&int.TryParse(Path.GetFileName(asset),out _);
+bool underground=Underground(asset);
 var (layout,built,flags)=Landscape(map,asset);
 var roles=names.Select(_=>new byte[w*h]).ToArray();
 if(built!=null)foreach(var (xx,yy,s) in built.Stamps()){int li=names.IndexOf(s.Layer);if(li>=0&&xx<w&&yy<h)roles[li][yy*w+xx]=(byte)s.Role;}
@@ -175,6 +177,7 @@ string route=underground?"Mine":layout==TerrainLayout.Legacy?"Separate":layout==
 var c=underground?Caves(asset,map,basalt):null;
 
 var area=built?.Landscape;
+var datum=new int[w*h];
 
 var surveyed=new List<int>();
 var outTiles=new List<object>();
@@ -183,6 +186,7 @@ for(int p=0;p<w*h;p++){
 int x=p%w,y=p/w;
 var cell=area?.At(x,y)??default;
 var src=area?.Source(x,y);
+datum[p]=cell.Z;
 int active=-1,nom=0,fit=0;
 float offset=0;
 string variant="";
@@ -203,6 +207,18 @@ if(Enumerable.Range(0,16).Any(i=>baseStone.Cell(i,15)!=stone.Cell(i,15) && (base
 nom=FromCells(baseStone.Cell);variant=stone.Shape+" "+stone.Course;
 }
 }
+if(c!=null)
+{
+    // CaveCourses can carry several overpainted fragments in a single
+    // course. Export the matching layer's mounted grid, too.
+    for(int l=0;l<names.Count;l++)
+    {
+        if(l==active || frames[layers[l][p]] is not {r:"Mine"} f ||
+            c.Mesh(x*16,y*16,f.i) is not { } fragment || fragment.Index!=f.i)continue;
+        int grid=FromCells(fragment.Cell);
+        outTiles.Add(new object?[]{p,l,grid,grid,0,"Cave fragment",null,null});
+    }
+}
 if(src is {} body && cell.Asset is {Barrier:true} tile){
 int l=names.IndexOf(body.Source.Layer);
 if(l>=0 && frames[layers[l][p]] is {} f && f.i==body.Source.Id && f.f==body.Source.Family){
@@ -215,9 +231,9 @@ nom=FromCells(SpriteTile.Get(new(f.f,f.i)).Cell);fit=FromCells(cell.Cell);
 }
 }
 }
-if(active>=0)outTiles.Add(new object?[]{p,active,nom,fit,MathF.Round(offset*128)/128,variant,mask});
+if(active>=0)outTiles.Add(new object?[]{p,active,nom,fit,MathF.Round(offset*128)/128,variant,mask,cell.Asset==null?null:cell.Asset.Key.Family+"#"+cell.Asset.Key.Id});
 }
-records.Add(new{n,w,h,names,anim,layers,roles,route,reserved,outTiles,surveyed});
+records.Add(new{n,w,h,names,anim,layers,roles,route,reserved,outTiles,surveyed,datum});
 Console.WriteLine($"{n}\t{route}\t{w}x{h}\t{reserved}\t{outTiles.Count}");
 }
 static void Main(string[] args){
