@@ -17,18 +17,21 @@ internal readonly record struct Sky(Vector3 Direction, Vector3 Ambient, Vector3 
     internal static Sky Outdoor(float now,float dusk,float dark,float cloud,float rain,int? preview)=>
         preview is int time?At(time,dusk,dark,0,0) with {PreviewMinutes=time}:At(now,dusk,dark,cloud,rain);
 
-    // Indoor art already carries the room tint. Keep the lantern and
-    // local lights without projecting weather or a sun through the roof.
-    internal static Sky Interior=>new(Vector3.UnitZ,new Vector3(.84f),Vector3.Zero,Vector3.Zero,0);
+    // This is the residual black level, independent of room illumination.
+    // Open sky contributes through the cascade visibility field only.
+    internal Vector3 DiffuseSky {get;init;}=default;
+    internal static Sky Interior=>new(Vector3.UnitZ,Vector3.Zero,Vector3.Zero,Vector3.Zero,0);
     // The software path has no aperture stencil. Leave its roof opaque.
     // Only the GPU can admit this beam and only when glass was measured.
+    internal Vector3 WindowSky {get;init;}=default;
+    internal Vector3 WindowGround {get;init;}=default;
     internal Vector3 WindowBeam {get;init;}=default;
     internal Vector3 FrontBeam {get;init;}=default;
     // Sealed rock chambers have no sun aperture. Their indirect light
     // comes from lit surfaces and the occlusion-tested ceiling return.
     internal bool Underground {get;init;}=false;
     internal static Sky Cave(int? preview)=>Interior with
-        {Ambient=Interior.Ambient*.20f,Underground=true,PreviewMinutes=preview};
+        {Underground=true,PreviewMinutes=preview};
     internal bool Shutters {get;init;}=false;
     internal bool WindowStudy {get;init;}=false;
     // Keep outdoor dusk for the panes without tinting the whole room a second time.
@@ -37,10 +40,13 @@ internal readonly record struct Sky(Vector3 Direction, Vector3 Ambient, Vector3 
     {
         float gain=Math.Clamp((-Direction.Y-.04f)*4,0,1);
         return Interior with {Direction=Direction,PreviewMinutes=PreviewMinutes,WindowStudy=study,Shutters=closed,
-            // In the cutaway study let the skylight fall with dusk. Ordinary
-            // rooms already have their native authored indoor exposure.
-            Ambient=study?Vector3.Lerp(new(.42f),new(.14f,.17f,.23f),Night):Interior.Ambient,
+            // The study and the native room have the same unlit floor.
             PaneDarkness=closed?1:Night,
+            WindowSky=closed?default:DiffuseSky,
+            // The exterior map is not resident while indoors. Approximate
+            // sunlit ground as a neutral diffuse reflector of the incident
+            // horizontal irradiance. Unlike the beam it reaches either wall.
+            WindowGround=closed?default:.25f*(Beam*Math.Max(0,Direction.Z)+DiffuseSky),
             WindowBeam=closed?default:Beam*gain,
             FrontBeam=closed?default:Beam*Math.Clamp((Direction.Y-.04f)*4,0,1)};
     }
@@ -85,30 +91,19 @@ internal readonly record struct Sky(Vector3 Direction, Vector3 Ambient, Vector3 
         var warm=new Vector3(1,.62f,.31f);
         var white=new Vector3(1,.96f,.86f);
         float gold=Pow(1-Sat(arc),2);
-        var sky=Vector3.Lerp(new(.15f,.19f,.265f),new(.74f,.77f,.81f),daylight);
-        sky*=1-.22f*cloud;
+        var sky=Vector3.Lerp(new(.004f,.008f,.015f),new(.019f,.026f,.035f),daylight);
+        var diffuse=Vector3.Lerp(new(.18f,.205f,.28f),new(.55f,.58f,.62f),Sat(cloud))*daylight;
+        // Move the daylight budget into the shadow-tested beam. A bounded
+        // grazing correction keeps sunrise pools bright on horizontal floors
+        // without a singularity or a second exposure for indoor glass.
         var sun=Vector3.Lerp(white,warm,gold);
-        // Hold the long evening projection as it fades to diffuse skylight.
-        // Fixed lamps and the cursor are independent of this beam.
-        float visibility=(1-.9f*cloud)*daylight;
-        var beam=sun*(.34f*visibility);
-        if(visibility>0)
-        {
-            // Move some diffuse daylight into the directional light. A
-            // clear horizontal surface keeps its total irradiance and a
-            // blocked one loses this share through the same triangle map.
-            float grazing=1-dir.Z;
-            // Keep the cast shadow readable as the lower dawn sun grazes the ground.
-            float lowSun=Sat((.36f-dir.Z)/.12f);
-            var direct=sun*((.23f+(.76f+.08f*lowSun)*grazing*grazing)*visibility);
-            sky-=direct*dir.Z;
-            beam+=direct;
-        }
+        float visibility=(1-.96f*Sat(cloud))*daylight;
+        var beam=sun*(.79f*visibility/(dir.Z+.08f));
         var horizon=Vector3.Lerp(new Vector3(17,32,72),
             Vector3.Lerp(new(92,163,230),new(226,122,65),gold),daylight);
         horizon=Vector3.Lerp(horizon,new Vector3(89,108,131)*(.38f+.62f*daylight),cloud);
         return new(dir,sky,beam,horizon,rain,1-daylight)
-            {OutdoorExposure=daylight*(1-.22f*Sat(cloud))};
+            {OutdoorExposure=daylight*(1-.22f*Sat(cloud)),DiffuseSky=diffuse};
     }
 }
 

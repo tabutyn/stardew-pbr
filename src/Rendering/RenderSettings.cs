@@ -10,7 +10,7 @@ internal sealed record RenderSettings
 {
     internal static volatile RenderSettings Current=new();
     public bool Enabled {get;init;}=true;
-    readonly int leveling=45,limit=7;
+    readonly int leveling=85,limit=20;
     public int LevelingPercent {get=>leveling;init=>leveling=Math.Clamp(value,0,100);}
     // Tenths of a photographic stop, equally bounded in both directions.
     public int LevelLimit {get=>limit;init=>limit=Math.Clamp(value,0,20);}

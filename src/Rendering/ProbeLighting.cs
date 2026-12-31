@@ -160,7 +160,7 @@ internal sealed unsafe partial class ShadowDevice
         finally{System.Buffers.ArrayPool<Vector4>.Shared.Return(buffer);}
     }
     Vector3? lastLamp;
-    Vector3 lastBeam,lastDir,lastFill;
+    Vector3 lastBeam,lastDir,lastFill,lastWindowSky,lastWindowGround;
     bool softLamp;
     float lastCursorGain;
     bool lastCursorField;
@@ -179,12 +179,17 @@ internal sealed unsafe partial class ShadowDevice
         if(reset || lastScreens!=ScreenPower(data) || MathF.Abs(lastGlass-GlassPower(data))>.015f ||
            (lastGlass==0)!=(GlassPower(data)==0) || Vector3.DistanceSquared(fill,lastFill)>.0004f ||
            (fill==default)!=(lastFill==default) || MathF.Abs(lastExposure-sky.OutdoorExposure)>.025f ||
+           Vector3.DistanceSquared(lastWindowGround,sky.WindowGround)>.0004f ||
+           (lastWindowGround==default)!=(sky.WindowGround==default) ||
+           Vector3.DistanceSquared(lastWindowSky,sky.WindowSky)>.0004f ||
+           (lastWindowSky==default)!=(sky.WindowSky==default) ||
            Vector3.DistanceSquared(lastBeam,sky.Beam)>.0004f ||
            (lastBeam==default)!=(sky.Beam==default) ||
            sky.Beam!=default && Vector3.DistanceSquared(lastDir,sky.Direction)>
                (data.Windows.Count>0 && sky.PreviewMinutes.HasValue?0f:.0016f))
         {
             lastExposure=sky.OutdoorExposure;lastGlass=GlassPower(data);lastScreens=ScreenPower(data);
+            lastWindowSky=sky.WindowSky;lastWindowGround=sky.WindowGround;
             lastBeam=sky.Beam;lastDir=sky.Direction;lastFill=fill;
             for(int y=0;y*PatchSize<geometry.H;y++)
             for(int x=0;x*PatchSize<geometry.W;x++)
@@ -397,8 +402,10 @@ internal sealed unsafe partial class ShadowDevice
     void BindChart(GpuFrame data)
     {
         bool environment=data.World is { } world &&
-            (data.Sky.Beam!=default || data.Ambient!=default ||
-             GlassPower(data)>0 && data.Windows.Count>0 ||
+            (data.Sky.Beam!=default || data.Ambient!=default || data.Sky.DiffuseSky!=default ||
+             data.Sky.WindowSky!=default || data.Sky.WindowGround!=default ||
+             // Keep room visibility cached when the last daylight fades.
+             data.WindowRoom || GlassPower(data)>0 && data.Windows.Count>0 ||
              ScreenPower(data) && world.Frame.World.ActiveScreens.Count>0 ||
              data.CursorLight && new Emitter(data.Source,default,134).Reaches(new(0,0,world.W,world.H,0,0),data.Scale));
         bool active=data.World!=null && (environment || studySource!=null || data.Fixtures.Any(e=>e.Reach>0));

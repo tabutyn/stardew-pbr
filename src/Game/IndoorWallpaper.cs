@@ -172,6 +172,28 @@ internal sealed class IndoorWallpaper
         }
     }
 
+    internal IEnumerable<System.Numerics.Vector2> Centers(GameLocation location)
+    {
+        if(location is DecoratableLocation home && home.floorTiles.Count>0)
+            return home.floorTiles.OrderBy(entry=>entry.Key,StringComparer.Ordinal)
+                .SelectMany(entry=>CeilingPanel.Centers(entry.Value.Select(t=>((int)t.X,(int)t.Y)),true));
+        var back=location.Map.GetLayer("Back");
+        if(back==null)return Array.Empty<System.Numerics.Vector2>();
+        var buildings=location.Map.GetLayer("Buildings");
+        IEnumerable<(int,int)> Floor()
+        {
+            for(int y=0;y<back.LayerHeight;y++)
+            for(int x=0;x<back.LayerWidth;x++)
+            {
+                if(back.Tiles[x,y]==null || IsVoid(x,y) || Perimeter?.Caps.ContainsKey((x,y))==true)continue;
+                if(buildings!=null && x<buildings.LayerWidth && y<buildings.LayerHeight &&
+                   buildings.Tiles[x,y]!=null)continue;
+                yield return (x,y);
+            }
+        }
+        return CeilingPanel.Centers(Floor(),false);
+    }
+
     internal bool HasWalls=>wallSpans.Length!=0 || Perimeter?.Faces.Count>0;
     internal bool IsVoid(int x,int y)=>HasWalls && (!floor.Contains((x,y)) || cells.ContainsKey((x,y)) || Perimeter?.Behind.Contains((x,y))==true);
 

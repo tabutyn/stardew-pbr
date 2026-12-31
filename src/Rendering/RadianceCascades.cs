@@ -218,8 +218,13 @@ void main() {
         vec2 local=pixel-patchInfo.xy;
         vec3 total=vec3(0.);
         vec4 moment=vec4(0.);
+        float cover=0.;
         for(int j=0;j<8;j++) {
-            total+=intervalAt(local,float(j),layerInfo.z).rgb;
+            vec4 interval=intervalAt(local,float(j),layerInfo.z);
+            total+=interval.rgb;
+            // The merged transmittance already includes all farther bins.
+            // Retain the blocked fraction independently of sky brightness.
+            cover+=1.-interval.a;
             moment+=directionAt(local,float(j),layerInfo.z);
         }
         // Each bin covers an eighth of the horizon. Preserve low energy
@@ -230,7 +235,7 @@ void main() {
         // Lift the weak, broad return while bounding even the hottest
         // torch cluster below half the intensity of a white receiver.
         float response=bounceResponse(irradiance);
-        MULT=vec4(irradiance*response,1.);
+        MULT=vec4(irradiance*response,clamp(cover/8.,0.,1.));
         // Relief is diffuse. Filter premultiplied moments with the same
         // response and history weights as RGB before normalizing.
         ADD=vec4(moment.xyz,powerOf(irradiance))*response;
@@ -259,10 +264,10 @@ internal sealed unsafe partial class ShadowDevice
     readonly Image intervalsA=new(),intervalsB=new(),resolved=new();
     readonly Image directionsA=new(),directionsB=new(),resolvedDirection=new();
     readonly LayerCache frontChart=new(),overhead=new();
-    readonly Image ceilingMap=new(),ceilingScratch=new(),roomRoutes=new();
+    readonly Image ceilingMap=new(),ceilingScratch=new(),roomRoutes=new(),openings=new();
     bool roomReturn,overheadValid,routesReady;
     internal int RoutePasses {get;private set;}
-    int roomParam,fillParam,ceilingGrid,ceilingOrigin;
+    int roomParam,fillParam,sunParam,skyParam,groundParam,openingCount,ceilingGrid,ceilingOrigin;
     int chamberTile,chamberTable,chamberGrid;
     (int X,int Y,Vector3 Fill)? ceilingKey;
     internal int CeilingSolves {get;private set;}
@@ -272,7 +277,7 @@ internal sealed unsafe partial class ShadowDevice
     internal int RadiancePasses {get;private set;}
     internal long CascadeBytes=>16L*(intervalsA.W*intervalsA.H+intervalsB.W*intervalsB.H+resolved.W*resolved.H)
         +4L*frontChart.Depth.W*frontChart.Depth.H+4L*overhead.Depth.W*overhead.Depth.H
-        +16L*ceilingMap.W*ceilingMap.H+8L*roomRoutes.W*roomRoutes.H;
+        +16L*ceilingMap.W*ceilingMap.H+8L*roomRoutes.W*roomRoutes.H+16L*openings.W*openings.H;
     const float HalfDepth=2048f;
     bool frontValid;
     void InitializeIntervals(string output)
@@ -295,6 +300,10 @@ internal sealed unsafe partial class ShadowDevice
         chamberGrid=Location(intervalProgram,"chamberGrid");
         roomParam=Location(intervalProgram,"enclosed");
         fillParam=Location(intervalProgram,"roomFill");
+        sunParam=Location(intervalProgram,"roomSun");
+        skyParam=Location(intervalProgram,"roomSky");
+        groundParam=Location(intervalProgram,"roomGround");
+        openingCount=Location(intervalProgram,"openings");
         ceilingGrid=Location(intervalProgram,"roomGrid");
         ceilingOrigin=Location(intervalProgram,"roomOrigin");
         layerParams=Location(intervalProgram,"layerInfo");
@@ -366,6 +375,24 @@ internal sealed unsafe partial class ShadowDevice
         if(!routesReady)
         {
             bindTexture(Texture,field.Id);
+            // Both sides admit diffuse daylight, even at solar noon when
+            // no direct beam goes through the walls. Cache visibility once.
+            var glass=new List<Vector4>();
+            if(data.World is { } scene && !data.Sky.Underground)
+            {
+                scene.Windows.AddOpenings(glass,false);
+                scene.Frame.World.FrontGlass.AddOpenings(glass,true);
+            }
+            number(openingCount,glass.Count);
+            if(glass.Count>0)
+            {
+                Unit(2);
+                Allocate(openings,glass.Count,1,false);
+                fixed(Vector4* samples=glass.ToArray())
+                    ((delegate* unmanaged<uint,int,int,int,int,int,uint,uint,void*,void>)gl.Get("TexSubImage2D"))
+                        (Texture,0,0,0,openings.W,1,RGBA,Float,samples);
+                Unit(4);
+            }
             triple(rangeParams,0,0,5);
             DrawProbe(0,0,geometry.W,geometry.H,-1,roomRoutes);
             routesReady=true;
@@ -381,6 +408,15 @@ internal sealed unsafe partial class ShadowDevice
         {
             triple(ceilingOrigin,u,v,0);
             triple(fillParam,fill.X,fill.Y,fill.Z);
+            var sun=data.Windows.Count>0?data.Sky.Beam:Vector3.Zero;
+            triple(sunParam,sun.X,sun.Y,sun.Z);
+            var sky=data.Sky.WindowSky;
+            triple(skyParam,sky.X,sky.Y,sky.Z);
+            var ground=data.Sky.WindowGround;
+            triple(groundParam,ground.X,ground.Y,ground.Z);
+            // No interval parent exists during the ceiling solve. Reuse
+            // its direction sampler for the already shadow-tested floor.
+            Unit(15);bindTexture(Texture,spread.Id);
             Unit(10);bindTexture(Texture,albedo.Id);
             Unit(2);bindTexture(Texture,field.Id);
             triple(rangeParams,0,0,2);

@@ -256,6 +256,7 @@ internal sealed class Scene
     public readonly Frame Frame;
     internal volatile Emitter[]? LiveEmitters;
     internal readonly Emitter[] WallLights=Array.Empty<Emitter>();
+    internal IEnumerable<Emitter> FixedLights=>WallLights.Concat(Frame.World.CeilingCenters.SelectMany(CeilingPanel.Samples));
     internal readonly WorldRenderer World;
     public readonly Terrain? Terrain;
     public readonly Reflections? Water;

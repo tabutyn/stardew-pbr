@@ -1003,6 +1003,9 @@ internal sealed partial class Capture
         if(!farm.IsOutdoors)
         {
             wallpaper=new(farm,mapBuildings.GlassRoom);
+            if(!LocalSky.Cave(farm))
+                world.CeilingCenters=wallpaper.Centers(farm)
+                    .Select(p=>p-new V2(region.X,region.Y)).ToArray();
             if(farm is StardewValley.Locations.FarmHouse house && locationName=="FarmHouse" &&
                IndoorWall.AtlasKey(farm.mapPath.Value) is "farmhouse" or "farmhouse1" or "farmhouse2" &&
                wallpaper.Perimeter is { } boundary &&
