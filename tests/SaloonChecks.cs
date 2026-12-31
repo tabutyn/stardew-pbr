@@ -4,6 +4,16 @@ internal static class SaloonChecks
 {
     internal static void Run(Action<bool,string> check)
     {
+        var ids=Enum.GetValues<Design>().Where(d=>d.ToString().StartsWith("MapManor",StringComparison.Ordinal) ||
+            d!=Design.MapSaloon && d.ToString().StartsWith("MapSaloon",StringComparison.Ordinal)).ToHashSet();
+        check(ids.SetEquals(Builder.Rooms.Keys) && Builder.Rooms.Values.All(p=>
+            p.Width>0 && p.Height>0 && p.Depth>0 && Builder.Shell(p.Id)==(p.Width,p.Depth) &&
+            p.Template!=null && Builder.RaisedParts(p.Id)==p.Raised),
+            "each Saloon and Manor fixture has one stable design, profile and template");
+        check(SaloonArt.Furniture.All(s=>Builder.Room(s.Model) is { } profile &&
+            (profile.Width,profile.Height)==(s.W*16,s.H*16)) &&
+            SaloonArt.Tile(Design.MapSaloonHearth,795,false) && !SaloonArt.Tile(Design.MapSaloonHearth,795,true),
+            "native fixture footprints and hearth atlas ownership agree with the catalog");
         int Wall(int x,int y)=>(x,y) switch
         {
             (10,14)=>877,(17,16)=>948,(8,19)=>949,(41,20)=>1451,_=>-1

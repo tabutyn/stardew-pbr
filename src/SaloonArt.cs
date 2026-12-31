@@ -37,10 +37,7 @@ internal static class SaloonArt
     internal static bool Primary(string texture)=>GuildArt.Sheet(texture);
     internal static bool Secondary(string texture)=>
         texture.Replace((char)92,'/').Equals("maps/towninterior_2",StringComparison.OrdinalIgnoreCase);
-    internal static bool Model(Design model)=>model is Design.MapSaloonWall or Design.MapSaloonCounter or
-        Design.MapSaloonShelves or Design.MapSaloonHearth or Design.MapSaloonCooler or Design.MapSaloonJukebox or
-        Design.MapSaloonArcade or Design.MapSaloonVendor or Design.MapSaloonPool or Design.MapSaloonStool or
-        Design.MapSaloonBear;
+    internal static bool Model(Design model)=>Builder.Room(model)?.Saloon==true;
 
     internal static bool WallTile(int tile,bool secondary)
     {
@@ -53,32 +50,9 @@ internal static class SaloonArt
             >=820 and <=823 or 826 or 829 or 1253 or 1285 or 1344 or >=1378 and <=1380;
     }
 
-    internal static bool Tile(Design model,int tile,bool secondary)
-    {
-        if(model==Design.MapSaloonWall)return WallTile(tile,secondary);
-        if(secondary)return model switch
-        {
-            Design.MapSaloonCounter=>tile==1047,
-            Design.MapSaloonCooler=>tile is 14 or 15 or 46,
-            _=>false
-        };
-        return model switch
-        {
-            Design.MapSaloonCounter=>tile is 829 or 861 or 885 or 893 or 917 or 918 or 919 or 949 or 950,
-            Design.MapSaloonShelves=>tile is >=845 and <=852 or >=877 and <=884 or >=909 and <=916 or >=941 and <=948,
-            Design.MapSaloonHearth=>tile is 666 or 667 or 698 or 699 or 730 or 731 or 762 or 763 or 794 or 795,
-            Design.MapSaloonJukebox=>tile is 664 or 665 or 696 or 697 or 728 or 729,
-            Design.MapSaloonArcade=>tile is 1410 or 1411 or 1442 or 1443 or 1474 or 1475,
-            Design.MapSaloonVendor=>tile is 1412 or 1413 or 1444 or 1445 or 1476 or 1477,
-            Design.MapSaloonPool=>tile is >=1415 and <=1419 or >=1447 and <=1451 or >=1479 and <=1483,
-            Design.MapSaloonStool=>tile is 854 or 886,
-            Design.MapSaloonBear=>tile is 1376 or 1377 or 1408 or 1409 or 1440 or 1441 or 1472 or 1473,
-            _=>false
-        };
-    }
-
-    internal static bool Fixture(Design model)=>model is Design.MapSaloonArcade or Design.MapSaloonVendor or
-        Design.MapSaloonJukebox or Design.MapSaloonPool;
+    internal static bool Tile(Design model,int tile,bool secondary)=>
+        Builder.Room(model)?.Tile?.Invoke(tile,secondary)==true;
+    internal static bool Fixture(Design model)=>Builder.Room(model)?.Appliance==true;
 
     internal static bool JukeboxInk(int u,int v)
     {

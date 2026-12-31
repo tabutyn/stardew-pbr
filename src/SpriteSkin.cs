@@ -45,7 +45,8 @@ internal static class SpriteSkin
             bool greenhouse=(GlassRoomArt.Model(sprite.Design) || HutchHardware.Model(sprite.Design));
             bool trades=TradesRoomArt.Model(sprite.Design);
             bool maze=MazeArt.Model(sprite.Design);
-            bool saloon=SaloonArt.Model(sprite.Design) || ManorRoomArt.Model(sprite.Design);
+            var roomModel=Builder.Room(sprite.Design);
+            bool saloon=roomModel!=null;
             bool summit=SummitArt.Model(sprite.Design) || sprite.Design==Design.MapSummitGateRock;
             bool center=CenterRoomArt.Model(sprite.Design);
             bool wizard=WizardRoomArt.Model(sprite.Design);
@@ -116,10 +117,9 @@ internal static class SpriteSkin
                 proxies[id]=proxy with {Mesh=MineShaftMouth.Fit(template,mask)};
                 continue;
             }
-            if(art!=null && sprite is {Design:Design.MapSaloonStool,Width:16,Height:32})
+            if(art!=null && roomModel?.FitPaint(sprite,art,mask) is { } fixtureMesh)
             {
-                var stool=Builder.FitSaloonStool(mask);
-                proxies[id]=proxy with {Mesh=stool,Depth=stool.RearDepth};
+                proxies[id]=proxy with {Mesh=fixtureMesh,Depth=fixtureMesh.RearDepth};
                 continue;
             }
             if(art!=null && sprite.Design==Design.MapTownFountain && sprite.Width==76 && sprite.Height==87)
@@ -224,39 +224,6 @@ internal static class SpriteSkin
             {
                 var solid=Builder.FitHearth(hearth,mask);
                 proxies[id]=proxy with {Mesh=solid,Depth=solid.RearDepth};
-                continue;
-            }
-            if(art!=null && sprite is ({Design:Design.MapSaloonCounter,Width:192,Height:64} or
-                {Design:Design.MapSaloonCooler,Width:32,Height:48}))
-            {
-                uint Pixel(int x,int y)=>art.Pixel(sprite.X+x,sprite.Y+y);
-                var cabinetFitting=sprite.Design==Design.MapSaloonCounter?Builder.FitSaloonCounter(mask,Pixel):
-                    Builder.FitSaloonCooler(mask,Pixel);
-                proxies[id]=proxy with {Mesh=cabinetFitting,Depth=cabinetFitting.RearDepth};
-                continue;
-            }
-            if(art!=null && sprite is {Design:Design.MapSaloonHearth,Width:32,Height:80})
-            {
-                var fittedHearth=Builder.FitSaloonHearth(mask,(x,y)=>art.Pixel(sprite.X+x,sprite.Y+y));
-                proxies[id]=proxy with {Mesh=fittedHearth,Depth=fittedHearth.RearDepth};
-                continue;
-            }
-            if(art!=null && sprite is {Design:Design.MapSaloonBear,Width:32,Height:64})
-            {
-                var statue=Builder.FitSaloonBear(mask,(x,y)=>art.Pixel(sprite.X+x,sprite.Y+y));
-                proxies[id]=proxy with {Mesh=statue,Depth=statue.RearDepth};
-                continue;
-            }
-            if(art!=null && ManorRoomArt.Model(sprite.Design) &&
-                Builder.FitManorFixture(sprite,mask,(x,y)=>art.Pixel(sprite.X+x,sprite.Y+y)) is { } manorFitting)
-            {
-                proxies[id]=proxy with {Mesh=manorFitting,Depth=manorFitting.RearDepth};
-                continue;
-            }
-            if(SaloonArt.Fixture(sprite.Design) && art!=null &&
-                Builder.FitSaloonFixture(sprite,art,mask) is { } cabinet)
-            {
-                proxies[id]=proxy with {Mesh=cabinet,Depth=cabinet.RearDepth};
                 continue;
             }
             if(ShopRoomArt.Fixture(sprite.Design) && art!=null &&

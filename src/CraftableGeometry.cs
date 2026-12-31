@@ -4,7 +4,7 @@ namespace StardewPBR;
 
 internal sealed partial class Builder
 {
-    internal static bool RaisedParts(Design shape) => shape is Design.MapHutchBars or Design.MapHutchLamp || FixedTableRise(shape)>0 || FieldOfficeArt.Specimen(shape) || MeasuredCraftable(shape) || StandingSign.Model(shape) || shape is
+    internal static bool RaisedParts(Design shape) => Room(shape)?.Raised==true || shape is Design.MapHutchBars or Design.MapHutchLamp || FixedTableRise(shape)>0 || FieldOfficeArt.Specimen(shape) || MeasuredCraftable(shape) || StandingSign.Model(shape) || shape is
         Design.Shed or Design.Coop or Design.BigCoop or Design.DeluxeCoop or Design.Mill or Design.Stable or Design.GoldClock or Design.Mailbox or Design.Hut or Design.Pond or Design.MapFieldTable or Design.MapFieldDesk or
         Design.TripodBrazier or
         Design.FarmComputer or Design.Solar or Design.Well or Design.MapFishShop or
@@ -15,7 +15,6 @@ internal sealed partial class Builder
         Design.MapMineHoist or Design.MapMineBoarded or Design.MapMineCart or Design.MapMineCrate or
         Design.MapPierBench or Design.MapPierFascia or
         Design.MapMuseumFireplace or Design.MapMuseumBookcase or Design.MapMuseumReadingTable or Design.MapMuseumStudyDesk or
-        Design.MapSaloonPool or Design.MapSaloonStool or Design.MapSaloonHearth or Design.MapSaloonShelves or
         Design.MapScienceBed or Design.MapScienceShelf or Design.MapScienceTable or Design.MapScienceSeat or
         Design.MapGlassShelf or Design.MapTradeBed or Design.MapTradeTable or
         Design.MapIceDome or Design.MapIceMerchant or Design.MapIceStand or
