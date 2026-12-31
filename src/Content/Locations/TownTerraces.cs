@@ -25,20 +25,6 @@ internal static class TownTerraces
             rock(x,row+3)==519 && rock(x,row+4)==544;
     }
 
-    internal static bool WestSite(Func<int,int,int> rock)=>
-        (rock(4,14),rock(4,15),rock(4,26),rock(4,27),rock(6,28),rock(10,34),rock(10,38))==
-        (369,394,419,412,394,419,419);
-
-    // The same upper turf continues around the 369 corner and along
-    // the paired 394/419 strips. The last strip ends on the plaza.
-    internal static float WestHeight(float col,float row)
-    {
-        float edge=Interpolate(West,row);
-        float shelf=Math.Clamp((624-row)/(624-432),0,1);
-        float bevel=Math.Clamp((edge+1-col)/6,0,1);
-        return Terrace*(1+shelf*shelf*(3-2*shelf)*bevel);
-    }
-
     internal static bool NativeStoneFlights(Func<int,int,int> floor,Func<int,int,int> rock)=>
         (floor(20,43),floor(21,44),floor(48,44),floor(49,45))==(932,963,932,964) &&
         (rock(19,48),rock(22,47),rock(47,47),rock(50,48))==(544,541,544,441);
@@ -102,6 +88,15 @@ internal static class TownTerraces
 
 internal sealed partial class Terrain
 {
+    // A complete course replaces the individual stamp at this pixel.
+    // Its old turf height would otherwise resurface on top of the new
+    // bevel and cast a second shadow from the old shelf.
+    void SetTownCell(int x,int y,BankCell cell,bool wall)
+    {
+        rockCaps.Remove(y*w+x);
+        SurveyCell(x,y,cell,wall);
+    }
+
     void FitTownTerraces(Frame frame)
     {
         if(!tiles.Any(tile=>tile.TownTerrace))return;
@@ -113,14 +108,6 @@ internal sealed partial class Terrain
             var tile=Tile(x,y);
             if(!tile.TownTerrace || !HilltopDry(tile) || Bank(i) || IsRamp(i) ||
                 CoastAt(x,y)!=null)continue;
-            if(frame.Profiles?.TownWestReturn==true && col<176 && row<736)
-            {
-                float Side(int u,int v)=>TownTerraces.WestHeight(col+u,row+v);
-                var side=new BankCell(Side(0,0),Side(1,0),Side(1,1),Side(0,1));
-                returnDetail.Remove(i);
-                SetTownCell(x,y,side,Math.Abs(side.A-side.B)>1 || Math.Abs(side.D-side.C)>1);
-                continue;
-            }
             if(!TownTerraces.Interior(col+.5f,row+.5f))continue;
             var (lip,toe)=TownTerraces.Course(col+.5f);
             // A diagonal bend can put the first stone below the fitted

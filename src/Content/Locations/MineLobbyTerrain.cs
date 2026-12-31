@@ -7,8 +7,6 @@ internal sealed partial class Terrain
     byte[]? mineRgb;
     byte[]? chamber;
     internal bool CaveFace(int i)=>chamber?[i]==MineLobbyArt.Rock;
-    internal bool CaveContact(int a,int b)=>chamber!=null &&
-        (CaveFace(a) && chamber[b]==MineLobbyArt.Floor || CaveFace(b) && chamber[a]==MineLobbyArt.Floor);
     internal bool DungeonWallField {get;private set;}
 
     internal bool OrbitBackdropAt(int x,int y)

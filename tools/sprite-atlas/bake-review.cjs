@@ -14,14 +14,26 @@ function pack(key,v,i){
  i.forEach((id,j)=>{assert(id>=0&&id<n);b.writeInt32LE(id,4+v.length+j*4)})
  models[key]=zlib.gzipSync(b).toString('base64')
 }
-assert(int()===2)
+assert(int()===5)
 const rise=int(),count=int();assert(count>=225)
+const vertices=[],triangles=[]
+function buffer(pool,size){
+ const id=int()
+ if(id===pool.length){pool.push(buf.subarray(cursor,cursor+size));cursor+=size}
+ assert(pool[id]?.length===size)
+ return pool[id]
+}
 for(let k=0;k<count;k++){
- let key=str()+'#'+int(),n=int(),v=buf.subarray(cursor,cursor+n*12)
- cursor+=n*12
- let i=Array.from({length:256*6},()=>{let j=buf.readUInt16LE(cursor);cursor+=2;return j})
+ const key=str()+'#'+int(),n=int(),v=buffer(vertices,n*12),faces=buffer(triangles,256*6*2)
+ const i=Array.from({length:256*6},(_,j)=>faces.readUInt16LE(j*2))
  for(let j=0;j<i.length;j+=6)assert(i[j]===i[j+3]&&i[j+2]===i[j+4])
  pack(key,v,i)
+}
+const aliases=int()
+for(let k=0;k<aliases;k++){
+ const key=str()+'#'+int(),section=models['courseSection#'+int()]
+ assert(section&&!models[key])
+ models[key]=section
 }
 assert.equal(cursor,buf.length)
 assert(models['terrain#0'])

@@ -198,11 +198,13 @@ foreach(var layer in map.Layers)
         var always=layer.Id=="Buildings"?map.GetLayer("AlwaysFront"):null;
         int UpperPaint(int u,int v)=>always!=null && (uint)u<always.LayerWidth &&
             (uint)v<always.LayerHeight && always.Tiles[u,v] is StaticTile t && t.TileSheet==tile.TileSheet?t.TileIndex:-1;
-        bool mazeCrest=match==null && Above(3)<0 && TownCliffCourses.MazeColumn(x,y) &&
-            TownCliffCourses.MazeSite(At,UpperPaint);
+        bool mazeCrest=match==null && Above(3)<0 && y==9 && x>=28 && x<33 &&
+            (At(28,9),At(30,9),At(31,8),At(31,9),At(32,9),UpperPaint(30,6),UpperPaint(31,6))==
+            (540,543,448,542,442,468,467);
         if(mazeCrest)match=CliffArt.Match(foot,n=>n==3?UpperPaint(x,y-3):Above(n));
-        var townShort=layer.Id=="Buildings" && Above(3)<0 && TownCliffCourses.SouthShort(x,y) &&
-            TownCliffCourses.SouthSite(At)?CliffArt.ShortCourse(foot,Above(2),Above(1)):null;
+        var townShort=layer.Id=="Buildings" && Above(3)<0 && y==50 && x is 57 or 58 &&
+            (At(55,48),At(57,48),At(57,49),At(57,50),At(58,50),At(59,48))==
+            (296,492,448,542,543,299)?CliffArt.ShortCourse(foot,Above(2),Above(1)):null;
         if(townShort.HasValue)Record(shortCourses,townShort.Value,location,x,y,3);
         if(layer.Id=="Buildings" && y==FlowerDanceCliffs.NorthFoot &&
             FlowerDanceCliffs.NorthCourse(x,y,foot,Above) is {Short:true} shortCourse &&

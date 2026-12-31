@@ -2,9 +2,6 @@ namespace StardewPBR;
 
 internal sealed partial class Terrain
 {
-    readonly HashSet<int> vineFaces=new();
-    internal bool VineFace(int i)=>vineFaces.Contains(i);
-
     // Trail the two vine tiles down the native rock beside them. The
     // upper shelf and lower landing already have heights from the map.
     void FitVineWalls(SpriteProfiles art)
@@ -100,7 +97,6 @@ internal sealed partial class Terrain
                     int j=y*w+x;
                     if(!Clear(x,y) || IsFace(j) || IsRamp(j) || HasCorners(j) || Traced(j))continue;
                     SetRockCourseCell(j,new(Z(upper,x,y),Z(upper,x+1,y),Z(lower,x+1,y+1),Z(lower,x,y+1)));
-                    vineFaces.Add(j);
                 }
                 upper=lower;
             }

@@ -39,6 +39,21 @@ internal static class TunnelChecks
         var native=new Survey(width,height,new Orbit(0,45),false,new uint[width*height],null,
             OrbitLens.FromGame(width,height,default,default));
         native.Draw(scene);
+        var mesh=Survey.Prepare(scene);
+        int patch=mesh.AssetStart,id=0;
+        var shadows=scene.World.Landscape.Value;
+        bool match=true;
+        foreach(var (asset,part,offset) in scene.Terrain!.Instances)
+        {
+            match&=asset.Key.Family==Section.Body && shadows[id].Model==part.Model && shadows[id++].Offset==offset;
+            foreach(var p in part.Panels)
+            {
+                var q=mesh.Ground[patch++];
+                match&=q.A==p.A+offset && q.B==p.B+offset && q.C==p.C+offset && q.D==p.D+offset;
+            }
+        }
+        check(id>0 && match && patch==mesh.AssetEnd,
+            "the orbit and shadow passes use the same indexed tunnel sections at identical offsets");
         var front=scene.Pick(12,78);
         check(front.Point.Z>25 && front.Normal.Y>.94f && scene.Pick(12,142).Point.Z==0 &&
               scene.Pick(12,209).Point.Z>20 &&

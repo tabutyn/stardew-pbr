@@ -81,7 +81,6 @@ internal static class TerrainSpriteChecks
 
     static void River(Action<bool,string> check)
     {
-        var site=TownApproaches.RiverRun;
         var frames=Enumerable.Repeat(-1,5*27).ToArray();
         void Set(int x,int y,params int[] ids)
         {
@@ -93,31 +92,55 @@ internal static class TerrainSpriteChecks
         Set(85,7,294,319,344,369,419,394,419,444,469,494,519,544);
         Set(84,15,295,447,518,543);
         Set(83,15,294,319,344,369,369,419,394,419,394,419,394,419);
-        bool native=TownApproaches.RiverSite(Wall);
-        Set(85,12,0);
-        check(native && !TownApproaches.RiverSite(Wall),"Town joins the three river turns only on their intact map signature");
-        Set(85,12,394);
         const uint grass=0xff20cf20,stone=0xff474447;
         uint Ink(int id,int x,int y)=>id switch {
             394 or 419=>x<9?grass:x>=15?0u:stone,
             469 or 494 or 519 or 544 when x>=13=>0u,
             _=>stone
         };
-        var mesh=new Terrain.CliffCourseMesh(site,frames,Ink,new(){grass});
-        check(Enumerable.Range(0,64).All(y=>Math.Abs(mesh.Cell(1398,16+y).Center-
-            mesh.Cell(1382,112+y).Center)<.01f) && mesh.Cell(1398,16).Center>40 &&
-            mesh.Cell(1354,240).Center>40 && mesh.Cell(1354,304).Center==0,
-            "each river bend has a full rising rock face from the lane to the high shelf");
-        check(mesh.Cell(1389,94).Center>6 && mesh.Cell(1407,16).Center==0,
-            "the inner 544 joins stay high at the transparent lip while the outer lane stays open");
-        bool continuous=true;
-        for(int x=site.Left;x<site.Right-1;x++)
-        for(int y=site.Top;y<site.Bottom-1;y++)
+        // Route the original stepped river return through the same builder as live captures.
+        TerrainSpriteMap Build(int offset,TerrainLayout layout)
         {
-            var cell=mesh.Cell(x,y);
-            continuous&=cell.A-cell.D<=1.001f && cell.B-cell.C<=1.001f &&
-                cell.B==mesh.Cell(x+1,y).A && cell.D==mesh.Cell(x,y+1).A;
+            var input=new TerrainSpriteMap.Builder(5,27+offset,layout);
+            for(int y=0;y<27;y++)
+            for(int x=0;x<5;x++)
+            {
+                var id=Wall(83+x,y);
+                if(id<0)continue;
+                input.Add(x,y+offset,new("outdoorsTileSheet","Buildings",id,
+                    SpriteTile.NativeRole(new("outdoorsTileSheet",id))),sample:(u,v)=>Ink(id,u,v));
+            }
+            return input.Finish();
         }
-        check(continuous,"the shared river wall vertices have no folded rows or open seams");
+        var river=Build(0,TerrainLayout.Town).Landscape!;
+        var shifted=Build(3,TerrainLayout.Outdoor).Landscape!;
+        int count=0;
+        bool same=true,projected=true;
+        for(int y=0;y<27;y++)
+        for(int x=0;x<5;x++)
+        {
+            if(Wall(83+x,y)<0)continue;
+            var a=river.At(x,y);
+            var b=shifted.At(x,y+3);
+            count++;
+            same&=a.Asset!=null && a.Asset==b.Asset;
+            foreach(var p in a.Asset!.Body.Panels)
+                projected&=Math.Abs(p.A.Y-p.A.Z-(p.B.Y-p.B.Z))<.001f && Math.Abs(p.C.Y-p.C.Z-(p.D.Y-p.D.Z))<.001f &&
+                    Math.Abs(p.D.Y-p.D.Z-(p.A.Y-p.A.Z)-1)<.001f;
+        }
+        check(count==43 && same,"the three river turns retain the same native pieces on a translated outdoor map");
+        check(projected,"relief preserves the projected rows through every river turn");
+        // The wall is vertical between its two ports. The sculpted
+        // interior has real relief, so local normals can point up or down.
+        foreach(var (x,y) in new[]{(4,1),(3,7),(2,15),(1,15)})
+        {
+            var wall=river.At(x,y);
+            var end=river.At(x,y+3);
+            var top=wall.Cell(6,0).A+wall.Mount;
+            var bottom=end.Cell(6,7).D+end.Mount;
+            check(top-bottom==56,$"river bend {x} has equal world Y at crest and foot ({top} to {bottom})");
+        }
+        check(river.Layers(4,1) is { } layers && layers.Covered(6) && !layers.Covered(15),
+            "transparent stone at the outer bend leaves the lower lane open");
     }
 }

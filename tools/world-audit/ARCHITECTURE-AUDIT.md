@@ -1,6 +1,40 @@
-# Where terrain still changes after placement
+# Terrain ownership and vertical cliffs
 
-Audit of `55a4222` using the installed map and sheet data. Only the offline diagnostic changed. The game, catalog, saved edits and review state remain untouched.
+## Implementation and verification on top of `c536ac9`
+
+The measurements below supersede the earlier baseline. Reproduce them with the commands at the end of this document. The original audit is retained for comparison.
+
+| Check | Result |
+| --- | --- |
+| Native map layouts scanned | 259 |
+| Full layout versus 141 normal camera windows | 0 differences across 194,945,024 comparisons |
+| Overlapping camera windows | 0 differences across 108,248,576 comparisons |
+| 790 smaller windows with padding | 0 differences across 156,077,056 comparisons |
+| Railroad outdoor #518 | 202 rising placements, including one source-specific end |
+| Normalized #518 Wall assignment | Same layout report, placements and rendered pixels as an empty assignment |
+
+### How the pipeline changed
+
+* `TerrainPlan` retains detached full-map metadata. Cropped walks, cut flights and offscreen support use the same input as the full view. The normal and stress tests compare height, support, face, ramp and open-water state. The stress pass also checks indexed coverage.
+* Assignment parsing drops redundant native roles. Explicit edited pieces still take precedence. Atlas orbit samples the nearest exposed strip of published triangles and uses the actual placement offset.
+* Both floor and walk graphs use `FieldConstraints`. Track anchors are fixed before relative courses are joined. A contradictory join leaves the existing component in place. The JSON report gives the competing rises, weight, one contributing tile and reason per rejected field link.
+* A vertical wall keeps world Y constant between its structural contacts. Projected Y equals world Y minus Z. A 16-row middle therefore drops 16 units. A standard four-stamp course has a 56-unit rise and eight flat foot rows. The 30° camera calibration is unchanged. A sculpted rock can have local undercuts. A tapered return, terrain ramp or short painted profile need not have the same angle as a straight wall.
+* The offline catalog now includes source-specific ends and compound sections for tunnel masonry and desert faces. Masking selects the original indices, retaining authored material labels and bevels. The tunnel regression compares the final patch corners, model identity and placement in the shadow list. The browser check exercises real edit, rebuild and restore requests.
+* Removed the old Town course mesh, approach, east bank and rail shelf writers that were populated only by synthetic fixtures. The connected river test now goes through the live builder at two origins. Active terrace, stair and weir handling remains. All 259 layout fingerprints and camera results matched before and after removing the unused writers and pooling the baked buffers.
+
+### What remains
+
+The scan recorded 129 rejected field links on 25 layouts, including 49 on Railroad and six in Forest. There were 7,726 unequal edge samples on Railroad and 8,291 in Forest. Edge differences include real drops, hidden surfaces and unresolved contacts. They need visual classification before anyone calls them holes or closes player notes.
+
+Of 27,901 candidate positions, 677 met a flush landing, 55 were transparent collision markers, 54 were inside-corner trim and four had no structural layout. The other 27,111 retained a barrier. The separate visibility audit reported 449 displaced rock parts at shores and 30 at explicit heights.
+
+The seasonal replay covered 28 map and season combinations. Farm, Railroad and Tunnel had zero dry steps throughout. Forest had seven and Town had eleven in spring, summer and fall, both zero in winter. The two ice festival variants retained six and seven in each season. The replay did not select Desert. The full map scan and indexed section tests cover it.
+
+The 259-map run exercises all stock inputs in the scanner. It does not imply all 259 use the outdoor solver. There are still 223 Legacy layouts, mostly interiors, and some outdoor families retain individual placement or surface rules. The scan does not certify game rendering or visual continuity. Confirm individual player reports in SMAPI before resolving them.
+
+## Historical baseline at `55a4222`
+
+The remainder describes the defects as measured before the implementation above.
 
 ## What to fix first
 
@@ -68,7 +102,7 @@ dotnet build tools/world-audit -c Release -p:GamePath="$game"
 audit=tools/world-audit/bin/Release/net8.0/WorldAudit.dll
 dotnet "$audit" "$game/Content" --architecture --overlap --fingerprint > layouts.tsv 2> architecture.log
 dotnet "$audit" "$game/Content" Railroad --contacts
-# Expected to fail on the audited revision. The input lives only in this process.
+# Fails on the baseline. On this branch the output must match the stock report.
 dotnet "$audit" "$game/Content" Railroad --contacts '--role=outdoorsTileSheet#518=Wall'
 ```
 

@@ -69,11 +69,20 @@ internal partial class Survey
                 float? top=null,bottom=null;
                 if(draw is { } d)
                 {
+                    // A stencil can hide the whole centre column. Measure the
+                    // closest surviving strip, even when its ends are beveled.
+                    int u=-1;
                     foreach(var panel in d.Part.Panels)
                     {
-                        if(panel.Pixel%16!=8)continue;
-                        top??=d.Offset.Z+panel.A.Z;
-                        bottom=d.Offset.Z+panel.D.Z;
+                        int x=panel.Pixel%16;
+                        if(Math.Abs(x-8)<Math.Abs(u-8))u=x;
+                        if(u==8)break;
+                    }
+                    foreach(var panel in d.Part.Panels)
+                    {
+                        if(panel.Pixel%16!=u)continue;
+                        top??=d.Offset.Z+Math.Max(panel.A.Z,Math.Max(panel.B.Z,panel.C.Z));
+                        bottom=d.Offset.Z+Math.Min(panel.D.Z,Math.Min(panel.B.Z,panel.C.Z));
                     }
                 }
                 return new {p=r.Y*land.Width+r.X,layer=r.Layer.Source.Layer,source=r.Layer.Source.Id,

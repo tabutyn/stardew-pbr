@@ -2,13 +2,15 @@ namespace StardewPBR;
 
 internal sealed partial class SpriteLandscape
 {
-    internal readonly record struct RejectedLink(int Upper,int Lower,int Requested,int Actual,int Weight);
+    readonly record struct Evidence(int X,int Y,string Kind,int Weight);
+    internal readonly record struct RejectedLink(int Upper,int Lower,int Requested,int Actual,int Weight,
+        int X,int Y,string Source,string Reason);
     readonly List<RejectedLink> rejected=new();
     internal IReadOnlyList<RejectedLink> Rejected=>rejected;
     internal int LinkCount {get;private set;}
 
     // Anchor sockets first. Stable tie order follows the authored scan.
-    int[] SolveLevels(List<int> areas,Dictionary<(int High,int Low,int Courses),int> edges,
+    int[] SolveLevels(List<int> areas,Dictionary<(int High,int Low,int Courses),Evidence> edges,
         bool seaBelow,HashSet<int> anchors)
     {
         LinkCount=edges.Count;
@@ -17,10 +19,12 @@ internal sealed partial class SpriteLandscape
         var rise=graph.Rise;
         int Find(int i)=>graph.Find(i);
         foreach(int a in anchors)graph.Link(a,root,0);
-        foreach(var (key,weight) in edges.OrderByDescending(e=>e.Value))
+        foreach(var (key,source) in edges.OrderByDescending(e=>e.Value.Weight))
         {
             var (hi,lo,count)=key;
-            if(!graph.Link(hi,lo,count))rejected.Add(new(hi,lo,count,rise[hi]-rise[lo],weight));
+            if(graph.Link(hi,lo,count))continue;
+            rejected.Add(new(hi,lo,count,rise[hi]-rise[lo],source.Weight,source.X,source.Y,source.Kind,
+                Find(hi)==Find(root)?"anchored levels":"conflicting cycle"));
         }
 
         var offsets=new Dictionary<int,int>();

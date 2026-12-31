@@ -8,7 +8,7 @@ namespace StardewPBR;
 // never supply new vertex positions for a structural sprite.
 internal static class TerrainCatalog
 {
-    internal const int Version=4;
+    internal const int Version=5;
     // A cutout needs a grid of selectable index pairs. An uninterrupted
     // tile still uses the two triangles of the ordinary square.
     internal static readonly SpriteKey FloorGrid=new("terrain",0);
@@ -67,16 +67,24 @@ internal static class TerrainCatalog
         if(file.ReadInt32()!=Version || file.ReadInt32()!=SpriteTile.Rise)
             throw new InvalidDataException("Terrain asset version mismatch. Run TerrainBake.");
         int count=file.ReadInt32();
+        var vertices=new List<byte[]>();
+        var triangles=new List<byte[]>();
+        byte[] Buffer(List<byte[]> pool,int size)
+        {
+            int id=file.ReadInt32();
+            if(id==pool.Count)pool.Add(file.ReadBytes(size));
+            if((uint)id>=pool.Count || pool[id].Length!=size)throw new InvalidDataException("Invalid terrain buffer");
+            return pool[id];
+        }
         var parts=new Dictionary<SpriteKey,Lazy<SpriteTile.Piece>>();
         for(int k=0;k<count;k++)
         {
             var key=new SpriteKey(file.ReadString(),file.ReadInt32());
             int length=file.ReadInt32();
             if(length is <4 or >1024)throw new InvalidDataException(key.ToString());
-            int size=length*12+256*6*2;
-            var data=file.ReadBytes(size);
-            if(data.Length!=size)throw new EndOfStreamException();
-            parts.Add(key,new(()=>Decode(data,length,key)));
+            var points=Buffer(vertices,length*12);
+            var faces=Buffer(triangles,256*6*2);
+            parts.Add(key,new(()=>Decode(points,faces,key)));
         }
         int aliases=file.ReadInt32();
         for(int i=0;i<aliases;i++)
@@ -84,13 +92,14 @@ internal static class TerrainCatalog
         return parts;
     }
 
-    static SpriteTile.Piece Decode(byte[] data,int length,SpriteKey key)
+    static SpriteTile.Piece Decode(byte[] points,byte[] faces,SpriteKey key)
     {
-        using var file=new BinaryReader(new MemoryStream(data,false));
-        var vertices=new Vector3[length];
-        for(int j=0;j<length;j++)vertices[j]=new(file.ReadSingle(),file.ReadSingle(),file.ReadSingle());
+        using var v=new BinaryReader(new MemoryStream(points,false));
+        using var f=new BinaryReader(new MemoryStream(faces,false));
+        var vertices=new Vector3[points.Length/12];
+        for(int j=0;j<vertices.Length;j++)vertices[j]=new(v.ReadSingle(),v.ReadSingle(),v.ReadSingle());
         var indices=new int[256*6];
-        for(int j=0;j<indices.Length;j++)indices[j]=file.ReadUInt16();
+        for(int j=0;j<indices.Length;j++)indices[j]=f.ReadUInt16();
         var panels=new SpriteTile.Panel[256];
         var cells=new BankCell[256];
         for(int i=0;i<256;i++)

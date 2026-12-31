@@ -58,7 +58,7 @@ async function view(yaw,changes={},rebuild=false){
   const selected=sites.find(a=>a.p===42*70+1&&a.layer==='AlwaysFront');
   assert.equal(selected.source,518);
   assert.equal(selected.body,518);
-  assert.equal(selected.top-selected.bottom,15.5);
+  assert.equal(selected.top-selected.bottom,16);
   assert.equal(selected.panels,256);
   const occurrences=sites.filter(a=>a.source===518);
   assert.equal(occurrences.length,202);
@@ -68,6 +68,9 @@ async function view(yaw,changes={},rebuild=false){
   assert.equal(Math.floor(pick.x/16),1);
   assert.equal(Math.floor(pick.y/16),42);
   assert(pick.z>selected.bottom&&pick.z<selected.top);
+  const unchanged=await post('/render',{...rail,changes:{'outdoorsTileSheet#518':'Wall'}});
+  assert(Buffer.from(await unchanged.arrayBuffer()).equals(pixels));
+  assert.deepEqual(await (await post('/placements',+unchanged.headers.get('X-Build'))).json(),sites);
   const hidden=await post('/render',{...rail,layer:'Buildings',rebuild:false});
   assert(!Buffer.from(await hidden.arrayBuffer()).equals(pixels));
   const ground=await post('/render',{...rail,changes:{'outdoorsTileSheet#518':'Ground'}});

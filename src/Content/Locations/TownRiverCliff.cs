@@ -5,6 +5,50 @@ namespace StardewPBR;
 // that starts halfway down the falling water.
 internal static class TownRiverCliff
 {
+    static readonly (int Y,int X)[] RiverEdge={
+        (0,1648),(232,1648),(246,1649),(265,1634),(290,1630),
+        (294,1618),(331,1617),(348,1621),(381,1625),(395,1632),
+        (416,1626),(448,1616),(464,1602),(565,1602),(597,1605),(656,1620)
+    };
+
+    static float EastBase(float x,float row)
+    {
+        const int shelf=TownTerraces.Terrace;
+        // The river path stays below the whole hillside. Three bends
+        // of its outside wall share the same upper landing.
+        float Side(float edge)=>Math.Clamp((x-edge)/7,0,1);
+        float northEdge=1576+8*Math.Clamp((row-20)/54,0,1);
+        float north=new CliffPlane(140,0,shelf).Height(row)*Side(northEdge);
+        float hookToe=219+18*Math.Clamp((x-1600)/48,0,1);
+        float hook=new CliffPlane(hookToe,0,shelf).Height(row)*Side(1600);
+        float center=shelf*Side(RiverEdge[^1].X);
+        for(int i=1;i<RiverEdge.Length;i++)
+        {
+            if(row>RiverEdge[i].Y)continue;
+            var a=RiverEdge[i-1];
+            var b=RiverEdge[i];
+            float t=Math.Clamp((row-a.Y)/(b.Y-a.Y),0,1);
+            center=shelf*Side(a.X+(b.X-a.X)*t);
+            break;
+        }
+        // The south course turns north again beside the narrow side
+        // wall. Leave the actual stair and its bowl to the stair fit.
+        float westToe=651-14*Math.Clamp((1632-x)/32,0,1);
+        float turn=Math.Clamp((x-1995)/9,0,1);
+        float south=new CliffPlane(westToe+(572-westToe)*turn,0,shelf).Height(row);
+        // The masonry opens out at the last board. Feather the two
+        // rock cheeks into the lower grade without filling the opening.
+        int landing=TownTerraces.EastStairBottom;
+        float outside=Math.Max(TownTerraces.EastStairLeft-x,x-TownTerraces.EastStairRight);
+        if(row>landing-12 && outside<7)
+        {
+            float end=Math.Clamp((row-landing+12)/12,0,1);
+            south*=1-end*(1-Math.Clamp((outside-3)/4,0,1));
+        }
+        return Math.Min(south,Math.Max(center,Math.Max(north,hook)));
+    }
+
+
     internal const int Left=1344,Right=1584,Bottom=256;
     internal const int PathLeft=1408,PathRight=1456,WeirBottom=96;
     internal const int FallLeft=1488,FallRight=1552,FallLip=28,FallFoot=82;
@@ -70,7 +114,7 @@ internal static class TownRiverCliff
         if(x<PathRight+3)return stone*Smooth((x-PathRight)/3);
         // The right end joins the upstream face of the east shelf.
         float east=Smooth((x-1568)/(Right-1568));
-        return weir+(TownCliffCourses.EastBase(x,row)-weir)*east;
+        return weir+(EastBase(x,row)-weir)*east;
     }
 }
 

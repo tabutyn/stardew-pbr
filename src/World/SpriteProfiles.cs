@@ -151,12 +151,6 @@ internal sealed class SpriteProfiles
     internal SpriteProfiles? CaveEntryInk,CalderaCrownInk;
     internal SpriteProfiles? SewerApron;
     internal SpriteProfiles? TownRiverInk;
-    // Compatibility for detached frames made before the map snapshot.
-    internal SpriteProfiles? TownEastInk { get; set; }
-    internal readonly List<Terrain.CliffCourseMesh> TownMeshes=new();
-    internal bool NativeTownTerrain { get; set; }
-    internal bool TownWestReturn { get; set; }
-    internal CliffProfile?[]? TownRidge { get; set; }
     internal MountainEastCliff? MountainEastCourse;
     internal MountainMineCliff? MountainMineCourse;
     internal SpriteProfiles? MountainEastInk,MountainMineInk;
@@ -167,7 +161,6 @@ internal sealed class SpriteProfiles
     internal FlowerDanceCliffs.Cove? FlowerDanceCove;
     internal CliffReliefField? GroveCliffRelief;
     internal bool GroveEastReturn;
-    internal readonly List<(TownCliffCourses.Band Band,CliffReliefField Relief,int[] Feet)> TownCliffs=new();
     internal readonly List<StairCliffBank> MountainTrailCliffs=new();
     internal readonly List<NativeCliffTurn> NativeCliffTurns=new();
     internal readonly List<(int Left,int Bottom,CliffProfile Profile)> CliffsOutsideCrop=new();

@@ -11,15 +11,13 @@ internal class ShoreMesh
         internal Vector3 Normal=>Vector3.Normalize(Vector3.Cross(C-A,D-B));
     }
     internal readonly List<Panel> Panels=new();
-    readonly Dictionary<Vector3,Vector3>? normals;
     readonly Vector3[] samples;
     readonly sbyte[] bed;
     readonly int stride;
     readonly int left,top,level;
-    protected ShoreMesh(int x,int y,int width,int height,int water,bool blend=false)
+    protected ShoreMesh(int x,int y,int width,int height,int water)
     {
         left=x; top=y; stride=width; level=water;
-        if(blend)normals=new();
         samples=new Vector3[stride*height];
         // A tile can extend north by the water depth in world space.
         bed=new sbyte[stride*(height-water)];
@@ -29,14 +27,6 @@ internal class ShoreMesh
     protected void Add(Panel p)
     {
         Panels.Add(p);
-
-        if(normals!=null && p.Normal is {Z:<.9999f} n)
-        {
-            // Blend adjacent faces along the bank only. Keep the two
-            // hard breaks where the slope meets either level plane.
-            Sum(p.A);Sum(p.B);Sum(p.C);Sum(p.D);
-            void Sum(Vector3 v)=>normals[v]=normals.GetValueOrDefault(v)+n;
-        }
         Raster(p.A,p.B,p.C);
         Raster(p.A,p.C,p.D);
     }
@@ -80,9 +70,6 @@ internal class ShoreMesh
             }
         }
     }
-
-    internal Vector3 VertexNormal(Vector3 p,Vector3 fallback)=>
-        normals!=null && normals.TryGetValue(p,out var n)?Vector3.Normalize(n):fallback;
 
     int Index(int x,int y)=>(y-top)*stride+x-left;
     internal int Level=>level;

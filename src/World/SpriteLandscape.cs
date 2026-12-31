@@ -214,15 +214,18 @@ internal sealed partial class SpriteLandscape
         TraceStairReturns(stairs,region);
         RegionCount=areas.Count;
         int Region(int x,int y)=>(uint)x<Width && (uint)y<Height?region[y*Width+x]:-1;
-        var edges=new Dictionary<(int High,int Low,int Courses),int>();
-        void Connect(int high,int low,int courses,int weight)
+        var edges=new Dictionary<(int High,int Low,int Courses),Evidence>();
+        void Connect(int high,int low,int courses,Evidence source)
         {
             if(high<0 || low<0 || high==low)return;
             var edge=(high,low,courses);
-            edges[edge]=edges.GetValueOrDefault(edge)+weight;
+            // Keep an actual contributing tile when aggregating repeated sockets.
+            edges[edge]=edges.TryGetValue(edge,out var old)
+                ?old with {Weight=old.Weight+source.Weight}:source;
         }
         foreach(var flight in stairs)
-            Connect(Region(flight.X,flight.Y-1),Region(flight.X,flight.Y+flight.Rows),1,n);
+            Connect(Region(flight.X,flight.Y-1),Region(flight.X,flight.Y+flight.Rows),1,
+                new(flight.X,flight.Y,"stairs",n));
         // A field with stairs arriving from above and leaving below is a
         // middle landing. Keep its datum at zero, including on festival maps.
         int central=areas.Count==0?-1:areas.IndexOf(areas.Max());
@@ -235,12 +238,12 @@ internal sealed partial class SpriteLandscape
             if(tile==null)continue;
             if(tile.Role==TerrainRole.Crest && tile.Kind==ReliefKind.SouthHigh)
             {
-                Connect(Region(x,y+1),Region(x,y-1),1,2);
+                Connect(Region(x,y+1),Region(x,y-1),1,new(x,y,"rear crest",2));
             }
             if(tile.Role==TerrainRole.Crest && tile.Kind is ReliefKind.EastHigh or ReliefKind.WestHigh)
             {
                 int dx=tile.Kind==ReliefKind.EastHigh?1:-1;
-                Connect(Region(x+dx,y),Region(x-dx,y),1,2);
+                Connect(Region(x+dx,y),Region(x-dx,y),1,new(x,y,"side crest",2));
             }
             if(!tile.Front)continue;
             int first=y,courses=0;
@@ -257,7 +260,8 @@ internal sealed partial class SpriteLandscape
             stacks.Add((x,first,y,courses));
             // A verified pair of landings with four continuous infills
             // outranks isolated stamps, but a staircase is still a hard join.
-            Connect(Region(x,first-1),Region(x,y),courses,continuous?DoubleCourse.Rows*courses:y-first>=4?4:1);
+            Connect(Region(x,first-1),Region(x,y),courses,
+                new(x,first,continuous?"continuous wall":"course",continuous?DoubleCourse.Rows*courses:y-first>=4?4:1));
             y--;
         }
 

@@ -97,6 +97,10 @@ internal static class ConnectedCourseChecks
                 masked.At(136).Layer.Finish(136,false)==Kind.Grass &&
                 landscape.At(0,1).Asset?.Body==store.Models[below],
                 "rigid placement keeps authored materials and bevels with no wall behind an alpha hole");
+            var cut=masked.At(1).Mesh.Select(pixel=>pixel!=137);
+            check(cut.Model.Vertices==v && cut.Panels.Length==254 && cut.Model.Indices.Length==254*6-3 &&
+                cut.Panels[0].Pixel==1 && cut.Labels?[136]=='2' && cut.Bevel?[1]=='1',
+                "a second cut keeps the sculpted vertex buffer, single bevel triangle and material labels");
             var previous=store.Models;
             var bad=book with {Corners=book.Corners.Concat(book.Corners).ToArray()};
             File.WriteAllText(path,System.Text.Json.JsonSerializer.Serialize(bad,TerrainSculpt.Json));
@@ -164,6 +168,11 @@ internal static class ConnectedCourseChecks
 
     internal static void Run(Action<bool,string> check)
     {
+        check(SpriteAssignments.Bind(new Dictionary<string,string>{{"outdoorsTileSheet#518","Wall"}}).Count==0,
+            "saving the existing wall role leaves the native course constraints active");
+        var graph=new FieldConstraints(3);
+        check(graph.Link(0,1,1) && graph.Link(1,2,1) && !graph.Link(0,2,1) && graph.Link(0,2,2),
+            "a weaker contradictory link cannot move an anchored pair of landings");
         CheckBoundaryShelf(check);
         CheckCatalog(check);
         CheckAssignments(check);
@@ -322,6 +331,15 @@ internal static class ConnectedCourseChecks
         check(soil.Model!=SpriteTile.Get(new("outdoorsTileSheet",537)).Model &&
             soil.Model==SpriteTile.Get(soil.Key).Model,"level soil has per-ID models and reuses repeated instances");
         const string outdoors="outdoorsTileSheet";
+        var rock518=SpriteTile.Get(new(outdoors,518));
+        foreach(int side in new[]{-1,1})
+        {
+            var end=SpriteTile.Get(CliffSpan.EndKey(side,rock518.Key,2));
+            check(CliffSpan.EndSource(end.Key)==rock518.Key && Enumerable.Range(2,12).All(u=>
+                end.Cell(u,0).A-end.Cell(u,15).D==16 &&
+                Enumerable.Range(0,16).All(v=>end.Cell(u,v)==rock518.Cell(u,v))),
+                $"the {side} end keeps the original #518 sculpt between vertical sockets");
+        }
         var crests=new[]{291,316,341,366,294,319,344,369,391,394,416,419,412,415,317,413,414,438,439,441,444,467};
         check(crests.All(id=>SpriteTile.Get(new(outdoors,id)).Role==TerrainRole.Crest &&
             TerrainSprite.Classify("Farm",outdoors,25,"Buildings",2,9,id)==TerrainRole.Crest),

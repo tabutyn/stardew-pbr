@@ -27,19 +27,34 @@ using(var file=new BinaryWriter(archive))
 {
     file.Write(TerrainCatalog.Version);
     file.Write(SpriteTile.Rise);
-    file.Write(keys.Length+sections.Count);
-    foreach(var key in keys)Write(key,new TileAuthor(key).Build());
-    for(int i=0;i<sections.Count;i++)Write(new(Section.Body,i),sections[i]);
-    file.Write(addresses.Count);
-    foreach(var (a,id) in addresses){file.Write(a.Family);file.Write(a.Id);file.Write(id);}
-    void Write(SpriteKey key,IndexedModel model)
+    // Several sprite IDs have identical bodies. Store each buffer once
+    // without collapsing sprite identities or rebuilding any positions.
+    var entries=keys.Select(key=>(key,model:new TileAuthor(key).Build()))
+        .Concat(sections.Select((model,i)=>(key:new SpriteKey(Section.Body,i),model))).ToArray();
+    var vertices=new Dictionary<string,int>(StringComparer.Ordinal);
+    var triangles=new Dictionary<string,int>(StringComparer.Ordinal);
+    file.Write(entries.Length);
+    foreach(var (key,model) in entries)
     {
         file.Write(key.Family);
         file.Write(key.Id);
         file.Write(model.Vertices.Length);
-        foreach(var v in model.Vertices){file.Write(v.X);file.Write(v.Y);file.Write(v.Z);}
-        foreach(var index in model.Indices)file.Write(checked((ushort)index));
+        Buffer(vertices,w=>{foreach(var v in model.Vertices){w.Write(v.X);w.Write(v.Y);w.Write(v.Z);}});
+        Buffer(triangles,w=>{foreach(int i in model.Indices)w.Write(checked((ushort)i));});
     }
+    void Buffer(Dictionary<string,int> pool,Action<BinaryWriter> encode)
+    {
+        using var bytes=new MemoryStream();
+        using(var w=new BinaryWriter(bytes))encode(w);
+        var data=bytes.ToArray();
+        var signature=Convert.ToBase64String(data);
+        if(pool.TryGetValue(signature,out int id)){file.Write(id);return;}
+        file.Write(pool.Count);
+        pool.Add(signature,pool.Count);
+        file.Write(data);
+    }
+    file.Write(addresses.Count);
+    foreach(var (a,id) in addresses){file.Write(a.Family);file.Write(a.Id);file.Write(id);}
 }
 var data=stream.ToArray();
 data[9]=255; // Normalize gzip's OS field for cross-platform builds.
