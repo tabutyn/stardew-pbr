@@ -113,14 +113,19 @@ function fit(center=false){
  let z=Math.min(S.width/(16*m.w),S.height/(16*m.h));mview={x:(S.width-m.w*16*z)/2,y:(S.height-m.h*16*z)/2,z};
  if(center&&sel)centerOn(sel,tab===0?2:1.35);else draw()
 }
-function centerOn(e,z=mview.z){
+function selectionZoom(){
+ // Show a single tile in context. A connected object fits its full bounds.
+ return sel?.pts?12:Math.min(12,Math.min(S.width,S.height)/64)
+}
+function centerOn(e,z=mview.z,exact=false){
  let [x,y]=pos(e.p);let u=x*16+8,v=y*16+8;
  if(e.pts){let [a,b,c,d]=e.box;u=(a+c)*8;v=(b+d)*8;z=Math.min(z,S.width/(16*(c-a+3)),S.height/(16*(d-b+3)))}
- mview={z,x:S.width/2-u*z,y:S.height/2-v*z};clamp();draw()
+ mview={z,x:S.width/2-u*z,y:S.height/2-v*z,margin:exact};clamp();draw()
 }
 function clamp(){
  let {z}=mview;for(let [a,k,size] of [['x',S.width,m.w],['y',S.height,m.h]]){
  let span=size*16*z;
+ if(mview.margin){mview[a]=Math.round(Math.max(k/2-span,Math.min(k/2,mview[a])));continue}
  mview[a]=Math.round(span<k?(k-span)/2:Math.min(0,Math.max(k-span,mview[a])))
  }}
 function zoom(f,x=S.width/2,y=S.height/2){
@@ -201,6 +206,7 @@ S.onpointerup=e=>{let moved=drag?.moved;drag=null;if(moved||tab===2)return;let p
 };
 S.onwheel=e=>{e.preventDefault();let f=e.deltaY<0?1.2:1/1.2;if(tab===2){rotation.z=Math.min(8,Math.max(.2,rotation.z*f));renderModel()}else zoom(f,e.offsetX,e.offsetY)};
 btn('minus',()=>zoom(1/1.3));btn('plus',()=>zoom(1.3));btn('fit',()=>fit());btn('scale',()=>zoom(1/mview.z));
+btn('fitSelection',()=>{if(sel)centerOn(sel,selectionZoom(),true)});
 btn('numbers',()=>{numeric=!numeric;$('numbers').classList.toggle('on',numeric);if(numeric&&mview.z<2.6&&sel)centerOn(sel,2.6);draw()});
 btn('colors',()=>{tinted=!tinted;$('colors').classList.toggle('on',tinted);makeMap()});
 function artFor(e){
@@ -296,6 +302,30 @@ function updateItems(){
  }
  $('query').value='';filtered()
 }
+// Layer controls change visibility only. A tile key includes the original
+// layer as well as the cell. Rebind to that exact occurrence in a new list,
+// or keep the inspector and map marker when this layer cannot show it.
+function refreshLayer(){
+ const k=sel?.k,query=$('query').value,filter=$('filter').value;
+ updateItems();
+ if([...$('filter').options].some(o=>o.value===filter))$('filter').value=filter;
+ $('query').value=query;filtered(false);
+ if(k!=null){
+   const entry=items.find(e=>e.sites.includes(k));
+   if(entry){entry.k=k;entry.p=k%m.N;sel=entry}
+   reveal()
+ }
+ makeMap();draw();layerHint()
+}
+function layerHint(){
+ $('layerHint')?.remove();
+ if(tab||sel?.k==null||keys(sel.p).includes(sel.k))return;
+ const hint=document.createElement('div'),shownHere=keys(sel.p).filter(k=>!tile(k).empty);
+ hint.id='layerHint';
+ hint.textContent='Selected '+layerName(lname(sel.k))+' #'+tile(sel.k).i+' at ('+xy(sel.p)+'). '+
+   $('layer').selectedOptions[0].textContent+' here · '+(shownHere.map(k=>'#'+tile(k).i).join(', ')||'empty');
+ $('aside').querySelector('.tileTitle')?.after(hint)
+}
 function resetMap(keep=false){
  orbit.reset(keep);
  edit=null;drag=null;sel=null;currentMesh=null;loadNo++;$('editBar').hidden=true;
@@ -336,11 +366,11 @@ function resetMap(keep=false){
  orbit.terrain();
 }
 function select(e,go){
- sel=e;currentMesh=null;loadNo++;
+ sel=e;$('fitSelection').disabled=!e;currentMesh=null;loadNo++;
  if(e&&go&&tab!==2)centerOn(e,Math.max(mview.z,tab?1.65:numeric?2.75:1.8));else draw();
  if(!e){if(!tab){$('aside').innerHTML='';return}$('aside').innerHTML='<section><h2>No records here</h2><p class="sub">Try a different layer, source or map.'+(tab===2?' Live captures are available on '+maps.filter(m=>m.live).map(m=>esc(m.n)).join(', ')+'.':'')+'</p></section>';return}
  reveal();$('aside').scrollTop=0;
- if(tab===0){inspect();orbit.selected(go)}if(tab===1)groupInfo();if(tab===2)actorInfo()
+ if(tab===0){inspect();layerHint();orbit.selected(go)}if(tab===1)groupInfo();if(tab===2)actorInfo()
 }
 function pick(k){
  let e=items.find(t=>t.sites?.includes(k));if(!e)return;
@@ -354,7 +384,11 @@ function jump(M,k){
  }
  pick(k);centerOn(sel,Math.max(mview.z,numeric?2.6:1.7));orbit.center()
 }
-$('map').onchange=()=>{if(!tab&&!['composite','terrain'].includes(layer)){let next=byName.get($('map').value);let target=layer==='back'?-1:next.names.indexOf(m.names[+layer]);layer=target<0?'back':String(target)}resetMap()};$('layer').onchange=()=>{layer=$('layer').value;resetMap(true)};
+$('map').onchange=()=>{if(!tab&&!['composite','terrain'].includes(layer)){let next=byName.get($('map').value);let target=layer==='back'?-1:next.names.indexOf(m.names[+layer]);layer=target<0?'back':String(target)}resetMap()};
+$('layer').onchange=()=>{
+ layer=$('layer').value;
+ orbit.reset(true);refreshLayer();orbit.terrain()
+};
 $('season').onchange=()=>{let old=sel?.k;$('season').dataset.last=$('season').value;resetMap(true);if(!tab&&old!=null)pick(old)};
 $('origin').onchange=()=>{mode=$('origin').value;resetMap()};
 clicks('[data-tab]',el=>{tab=+el.dataset.tab;mode=tab===1?(m.groups.some(g=>g.a?.whole)?'Native':'all'):'scene';if(!tab&&!['composite','terrain','back'].includes(layer)&&!m.visible.includes(+layer))layer='back';document.querySelectorAll('[data-tab]').forEach(x=>x.classList.toggle('active',x===el));resetMap()});
@@ -674,7 +708,7 @@ if(['#house','#tree','#fence'].includes(deepLink)){
  let target=m.groups.find(g=>g.a?.whole&&(deepLink==='#house'?g.label==='Cottage':deepLink==='#tree'?g.cat==='Vegetation'&&g.keys.length>10&&g.a.whole.parts.some(p=>p.Layer==='Front')&&g.a.whole.parts.some(p=>p.Layer==='Buildings'):g.cat==='Fences'&&g.a.whole.tx===7&&g.a.whole.ty===62));
  if(target)openObject(m,target)
 }else if(orbit.hosted&&/^#[0-9]+$/.test(location.hash)){
-  $('season').dataset.last='0';$('layer').value='terrain';$('layer').onchange()
+  $('season').dataset.last='0';layer='terrain';resetMap(true)
 }else if(location.hash!=='#terrain')orbit.ready();
 window.atlasReady=true;
 })().catch(e=>{$('status').textContent='Could not open the index. '+e.message;console.error(e);throw e});

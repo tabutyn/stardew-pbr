@@ -19,6 +19,12 @@ Run `node pack.cjs <folder>` for a single export, then run the bake and bundle s
 - Drag the wireframe to rotate, scroll to zoom and double-click to reset. **Show joins** adds adjacent log sections at their published offsets. Where a shape has noncasting faces, **Shadow mesh** shows the caster alone.
 - Static trees use their original template and root across native map layers. Unsupported or unrooted pieces remain available through the other source filters. A proposed group never changes the geometry used by the game.
 
+## Comparing map layers
+
+Select a tile and switch layers. The inspector keeps the source sprite, original layer and exact map coordinate. If the selected sprite is hidden, the inspector lists the tile on the visible layer at that coordinate or says the cell is empty. Click a tile to change the selection. **Fit selection** beside **Fit map** centers the current occurrence, including at a map edge. It also frames connected objects and recenters the terrain camera in orbit.
+
+Try the base **FarmHouse** at (5, 3) using zero-based coordinates. Background shows floor #352. Buildings shows the wall base #32 in that same cell. At (5, 1) Background holds wallpaper #0 and Front holds moulding #1426. Merged combines the drawing layers. Terrain shows the static builder’s ownership. A layer is a drawing pass and can contain parts of many physical objects. A saved room can include renovations, wallpaper, furniture and fixtures beyond this map preview.
+
 ## Orbit and terrain review
 
 After the scan and bundle steps, run this from `tools/sprite-atlas` with the same game path. The local server uses the installed map content and the mod's terrain builder and survey camera.

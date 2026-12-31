@@ -10,7 +10,7 @@ const sculpt=(()=>{
  const blank=()=>({labels:'0'.repeat(256),levels:[0,.5,1,.35,.8],relief:Array(225).fill(0),heights:Array(225).fill(0)});
  const empty=()=>({version:1,tiles:{},edges:[],corners:[]});
  let snapshot={version:'',book:empty()},graph=null;
- const native=new Map,zero=Array(289).fill(0);
+ const native=new Map,models=new Map,zero=Array(289).fill(0);
  async function post(path,body){
    const r=await fetch(path,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
    if(!r.ok)throw Error('Save rejected. Reload to check for newer edits.');
@@ -23,7 +23,8 @@ const sculpt=(()=>{
      return Array.from(a,v=>v/128)
    }
    if(!TILE_MODELS[id])return zero;
-   if(!native.has(id))native.set(id,unzip(TILE_MODELS[id]).then(unpackModel).then(([v,t])=>
+   if(!models.has(id))models.set(id,unzip(TILE_MODELS[id]).then(unpackModel));
+   if(!native.has(id))native.set(id,models.get(id).then(([v,t])=>
      Array.from({length:289},(_,i)=>{
        const x=i%17,y=Math.floor(i/17);
        const p=Math.min(y,15)*16+Math.min(x,15);
@@ -53,17 +54,21 @@ const sculpt=(()=>{
      return w?3:4
    }).join('')
  }
- function triangles(j,cut){
-   const p=[j,j+1,j+18,j+17];
-   if(!cut)return [[j,j+1,j+18],[j,j+18,j+17]];
-   return [[p[cut%4],p[(cut+1)%4],p[(cut+2)%4]]]
- }
- function geometry(z,solid,trim){
-   const v=new Float32Array(289*3),t=[];
-   z.forEach((h,i)=>v.set([i%17,Math.floor(i/17)+h,h],3*i));
+ // Preserve distinct vertices for the shelf and the floor even when
+ // their source coordinates coincide. Only the displacement is shared.
+ function geometry(z,solid,trim,model){
+   const v=model?model[0].slice():new Float32Array(289*3),t=[];
+   if(model){
+     for(let i=0;i<v.length;i+=3){
+       const j=Math.round(v[i])+17*Math.round(v[i+1]-v[i+2]);
+       v[i+1]+=z[j];v[i+2]+=z[j]
+     }
+   }else z.forEach((h,i)=>v.set([i%17,Math.floor(i/17)+h,h],3*i));
    for(let i=0;i<256;i++)if(solid(i)){
-     const j=i+(i>>4);
-     for(const tri of triangles(j,+trim?.[i]))t.push(...tri)
+     const j=i+(i>>4),k=i*6,ix=model?.[1],cut=+trim?.[i];
+     const p=ix?[ix[k],ix[k+1],ix[k+2],ix[k+5]]:[j,j+1,j+18,j+17];
+     if(cut)t.push(p[cut%4],p[(cut+1)%4],p[(cut+2)%4]);
+     else t.push(p[0],p[1],p[2],p[0],p[2],p[3])
    }
    return [v,Int32Array.from(t)]
  }
@@ -72,7 +77,8 @@ const sculpt=(()=>{
    const solid=i=>mask&&layer==='terrain'?mask[i]===l:visible(f,i);
    if(flat&&!cave&&!mask&&Array.from({length:256},(_,i)=>solid(i)).every(Boolean))return unpackModel(await unzip(TILE_MODELS.plane));
    const grid=flat&&!cave?zero:await base(id,cave);
-   return geometry(cave||flat?grid:profile(snapshot.book,id,grid),solid,snapshot.book.tiles[id]?.bevel)
+   return geometry(cave||flat?grid:profile(snapshot.book,id,zero),solid,snapshot.book.tiles[id]?.bevel,
+     !cave&&!flat?await models.get(id):null)
  }
  // Build equivalence classes from observed contacts, never from an atlas
  // row or a coincidental shared height. Corners have a separate graph.

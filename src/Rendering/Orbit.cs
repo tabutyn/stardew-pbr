@@ -1236,7 +1236,7 @@ internal sealed partial class Survey : WorldPrimitives
                         (islandTrail && normal.X>.42f || eastReturn && normal.X<-.42f);
                     bool returnSide=rock!=null && !artAngle && terrainSample && Abs(normal.X)>.48f &&
                         Abs(normal.Z)<.75f && scene.Terrain is { } cliff &&
-                        (cliff.CliffReturn(sx,sy) || cliff.ReturnDetail(sample)!=null ||
+                        (cliff.CliffReturn(sx,sy) ||
                          cliff.Tile(sx,sy).IslandSoutheastCliff && cliff.IsFace(sample));
                     bool creekSide=meadowBankFace && terrainSample &&
                         scene.Terrain?.Tile(sx,sy) is {MeadowCreek:true,Water:true} &&

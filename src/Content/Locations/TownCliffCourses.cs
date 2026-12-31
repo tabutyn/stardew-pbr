@@ -239,7 +239,6 @@ internal sealed partial class Terrain
                 var cell=new BankCell(a,b,Corner(col+1,row+1),Corner(col,row+1));
                 a=cell.D;b=cell.C;
                 if(!HilltopDry(Tile(x,y)) || Bank(i) || IsRamp(i) || CoastAt(x,y)!=null)continue;
-                returnDetail.Remove(i);
                 SetTownCell(x,y,cell,cell.Top-cell.Bottom>.15f ||
                     Math.Max(Math.Abs(cell.A-cell.B),Math.Abs(cell.D-cell.C))>1.5f);
             }

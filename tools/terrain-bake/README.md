@@ -20,7 +20,9 @@ Each of the 16 × 16 source cells has six indices. A cutout keeps the same verte
 
 On the spring Standard Farm at tile (42, 0), Buildings 416 paints both grass and rock over Back 537. Of its 256 pixels, 237 are opaque and 19 have alpha 89. The 128 threshold exposes the dirt underneath those 19. This is a paint stencil. A physical floor behind a solid, an underside or an overhang needs its own support and geometry. Do not extrude the stencil border.
 
-Rear corners share the two-column side profile at the junction. The outer turns #438 and #439 carry it out to the south. Inside turns #412 and #415 accept it from the north. The diagonal crests #317, #389 and #437 reach a side at the end of their diagonal. #390 meets a level lip. Only matching endpoints connect. Every sprite retains its own indexed body, and an alpha cut selects triangle pairs without reshaping them.
+The game projects a vertex to (X, Y − Z). A ramp between two surfaces 54 units apart can look like a two-pixel strip from the game camera and a long diagonal sheet in orbit. Stop the shelf at a whole source column. Give the outside texel its own two endpoints on the neighboring surface. At the cut there are two vertices with the same projected coordinates and different heights. Never connect those vertices with extra triangles. Sculpting applies the same displacement to both and retains the original indices. An open side in orbit is expected until the sprite has an authored side surface.
+
+Rear corners share that cut at the junction. The outer turns #438 and #439 carry it out to the south. Inside turns #412 and #415 accept it from the north. The diagonal crests #317, #389 and #437 reach a side at the end of their diagonal. #390 meets a level lip. Only matching endpoints connect. Every sprite retains its own indexed body, and an alpha cut selects triangle pairs without reshaping them.
 
 ## Farm building models
 

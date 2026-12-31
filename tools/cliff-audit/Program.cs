@@ -397,9 +397,12 @@ var trailBanks=new[]{MountainTrailSteps.Left-StairCliffBank.Width,MountainTrailS
         var relief=new CliffReliefField(StairCliffBank.Width,StairCliffBank.Height,(x,y)=>(Ink(x,y),false),
             CliffProfile.TurfPalette((id,x,y)=>OutdoorInk(outdoor[i],id,x,y)));
         var bank=new StairCliffBank(left,west,relief);
-        float edge=west?StairCliffBank.Width:0;
-        int solid=Enumerable.Range(0,StairCliffBank.Width).Count(x=>bank.At(x+.5f,32,ramp)>ramp.Z(32)+2);
-        bool clear=Enumerable.Range(0,StairCliffBank.Height+1).All(y=>bank.At(edge,y,ramp)==ramp.Z(y));
+        int edge=west?StairCliffBank.Width-1:0;
+        int solid=Enumerable.Range(0,StairCliffBank.Width).Count(x=>bank.Cell(x,32,ramp).Top>ramp.Z(32)+2);
+        bool clear=Enumerable.Range(0,StairCliffBank.Height).All(y=>{
+            var cell=bank.Cell(edge,y,ramp);
+            return cell.A==ramp.Z(y) && cell.B==cell.A && cell.C==ramp.Z(y+1) && cell.D==cell.C;
+        });
         return new {season,solid,clear};
     }).ToArray();
     if(frames.Any(id=>!review.Contains(id)) || fits.Any(f=>f.solid<32 || !f.clear))

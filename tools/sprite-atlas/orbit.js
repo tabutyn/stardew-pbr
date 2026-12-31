@@ -96,10 +96,10 @@ const orbit=await (async()=>{
    }
    request(rebuildWorld)
  }
- function center(){
+ function center(zoom){
    if(!pose||!sel)return;
    const [x,y]=pos(sel.k);
-   Object.assign(pose,{x:x*16+8,y:y*16+8,z:null,ax:S.width/2,ay:S.height/2,zoom:Math.max(pose.zoom,2)});
+   Object.assign(pose,{x:x*16+8,y:y*16+8,z:null,ax:S.width/2,ay:S.height/2,zoom:zoom??Math.max(pose.zoom,2)});
    request()
  }
  function zoomAt(value,x,y){
@@ -217,8 +217,9 @@ const orbit=await (async()=>{
  $('zoom').addEventListener('click',e=>{
    if(!pose)return;
    const id=e.target.closest('button')?.id;
-   if(!['minus','plus','fit','scale'].includes(id))return;
+   if(!['minus','plus','fit','fitSelection','scale'].includes(id))return;
    e.stopImmediatePropagation();
+   if(id==='fitSelection'){center(selectionZoom());return}
    if(id==='fit'){
      Object.assign(pose,{x:m.w*8,y:m.h*8,z:null,ax:S.width/2,ay:S.height/2});
      zoomAt(Math.min(S.width/m.w,S.height/m.h)/16,pose.ax,pose.ay);
@@ -303,9 +304,7 @@ const orbit=await (async()=>{
      });
      await syncPlacements(map,String(data.build));
      if(ticket!==ownershipRequest||map!==m)return;
-     const k=sel?.k,query=$('query').value;
-     updateItems();makeMap();
-     if(query){$('query').value=query;filtered()}
+     refreshLayer();
      if(/^#\d+$/.test(location.hash)){
        const id=+location.hash.slice(1);
        history.replaceState(null,'',location.pathname);
@@ -316,8 +315,8 @@ const orbit=await (async()=>{
          const key=entry.sites[Math.floor(entry.sites.length/2)];
          pick(key);centerOn(sel,3)
        }else refilter()
-     }else if(k!=null&&items.some(e=>e.sites.includes(k)))pick(k);
-     else if(items.length)select(items.find(e=>e.sites.some(k=>k%m.N===sel?.p))??items[0],false)
+     }else if(!sel&&shown.length)select(shown[0],false);
+     else if(sel)showPlacement()
    }catch(error){console.error(error);toast('Terrain build failed. Check the Atlas log.')}
    finally{if(ticket===ownershipRequest)delete $('stage').dataset.solving}
  }

@@ -126,8 +126,8 @@ internal static class FarmGroundChecks
             "a Front lip is not a new rear wall");
         var side=farm with {TerrainSprites=Native(h/16,(x,_)=>x==2?419:0)};
         var ledge=new Terrain(side,tiles);
-        check(ledge.Height(39*w+42)>50 && ledge.Height(39*w+46) is >10 and <50 &&
-            ledge.Height(39*w+48)==0,"the dark band of the Farm side rock descends beside the level grass");
+        check(ledge.Height(39*w+42)>50 && ledge.Height(39*w+46)==SpriteTile.Rise && ledge.Height(39*w+47)==0 &&
+            ledge.Height(39*w+48)==0,"the Farm side rock ends at a clean cut beside the level grass");
 
         uint Stone(int id,int u,int v)=>0xff445577;
         uint Tuft(int id,int u,int v)=>id is 446 or 447 or 448 && v is >=5 and <10 && u is >4 and <12?

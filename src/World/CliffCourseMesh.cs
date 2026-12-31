@@ -10,6 +10,7 @@ internal sealed partial class Terrain
         internal readonly TownCliffCourses.Band Site;
         readonly int stride;
         readonly float[] vertices;
+        readonly float[] ends;
         readonly bool[] covered;
         readonly int[] back;
         internal int Back(int col)=>back[col-Site.Left];
@@ -24,7 +25,7 @@ internal sealed partial class Terrain
             int cut=Back(col);
             if(cut!=0 && row<cut)return new(Site.Base,Site.Base,Site.Base,Site.Base);
             int i=(row-Site.Top)*stride+col-Site.Left;
-            return new(vertices[i],vertices[i+1],vertices[i+stride+1],vertices[i+stride]);
+            return new(vertices[i],ends[i],ends[i+stride],vertices[i+stride]);
         }
 
         internal CliffCourseMesh(TownCliffCourses.Band site,int[] frames,Func<int,int,int,uint> ink,HashSet<uint> turf)
@@ -32,12 +33,13 @@ internal sealed partial class Terrain
             Site=site;
             int width=site.Right-site.Left,height=site.Bottom-site.Top,cols=width/16;
             int low=site.Base,high=low+TownTerraces.Terrace;
-            stride=width+1;
+            stride=width;
             vertices=new float[stride*(height+1)];
+            ends=new float[vertices.Length];
             covered=new bool[cols];
             back=new int[width];
             var cache=new Dictionary<CliffArt,CliffProfile>();
-            var bevels=new Dictionary<int,float[]>();
+
             var left=new float[height+1];
             var right=new float[height+1];
             for(int tx=0;tx<cols;tx++)
@@ -79,16 +81,9 @@ internal sealed partial class Terrain
                         bool turn=site==TownApproaches.NorthSpur && id is 316 or 341 or 366;
                         if(turn || id is 391 or 394 or 416 or 419 or 369)
                         {
-                            if(!bevels.TryGetValue(id,out var shape))
-                                bevels[id]=shape=Side(id);
-                            float edge=shape[u];
-                            if(turn)
-                            {
-                                // Join the neighbouring partial wall to the high
-                                // shelf across the 366 return, not through it.
-                                for(int j=y;j<=y+16;j++)right[j]=Math.Max(left[j],low+(high-low)*edge);
-                            }
-                            else Array.Fill(right,low+(high-low)*edge,y,17);
+                            bool outer=(id is 391 or 416 || turn)?u==0:u==15;
+                            if(turn && outer)Array.Copy(left,y,right,y,17);
+                            else Array.Fill(right,(float)(outer?low:high),y,17);
                         }
                     }
 
@@ -120,13 +115,19 @@ internal sealed partial class Terrain
                     // source row, so a drop > 1 would fold the mesh back on
                     // itself. Keep the real toe fixed by clipping from below.
                     for(int y=height-1;y>=0;y--)right[y]=Math.Min(right[y],right[y+1]+1);
+                    // A side sprite has two independent surfaces. Share
+                    // ordinary wall vertices only within each surface.
                     bool join=x>0 && Owns(col+u-1);
+                    bool split=u is 1 or 15 && Enumerable.Range(0,height/16).Any(r=>
+                        u==1?frames[r*cols+tx] is 391 or 416 or 316 or 341 or 366:
+                            frames[r*cols+tx] is 394 or 419 or 369);
                     for(int y=0;y<=height;y++)
                     {
                         int i=y*stride+x;
-                        bool across=join && (back[x-1]==0 || site.Top+y>=back[x-1]);
+                        bool across=join && !split && (back[x-1]==0 || site.Top+y>=back[x-1]);
                         vertices[i]=across?(left[y]+right[y])*.5f:right[y];
-                        vertices[i+1]=right[y];
+                        if(across)ends[i-1]=vertices[i];
+                        ends[i]=right[y];
                     }
                     (left,right)=(right,left);
                 }
@@ -147,41 +148,14 @@ internal sealed partial class Terrain
                 int line=corner+1;
                 while(line<height/16 && At(line)==369)line++;
                 if(line>=height/16 || At(line) is not (394 or 419))continue;
-                var bevel=Side(At(line));
                 int start=tx*16;
                 for(int y=0;y<=height;y++)
                 {
                     int i=y*stride+start;
-                    float outside=vertices[i+17];
-                    // The first vertex of the next stack is shared with
-                    // this strip. Keep both endpoints of the bevel exact.
-                    for(int u=1;u<16;u++)
-                    {
-                        float t=(bevel[u-1]+bevel[u])*.5f;
-                        vertices[i+u]=outside+(vertices[i+u]-outside)*t;
-                    }
-                    vertices[i+16]=outside;
+                    // The outer texel rests on the next course. Its
+                    // neighbor keeps the shelf without a connecting strip.
+                    vertices[i+15]=ends[i+15]=vertices[i+16]=vertices[i+17];
                 }
-            }
-
-            // Extrude the exposed return between the continuous turf
-            // and the alpha silhouette. One plane along each strip keeps
-            // a chip of outline from producing a deep crease along it.
-            float[] Side(int id)
-            {
-                bool reverse=id is 391 or 416 or 316 or 341 or 366;
-                int limit=0,inside=16;
-                for(int v=0;v<16;v++)
-                {
-                    int x=0;
-                    while(x<16 && turf.Contains(ink(id,reverse?15-x:x,v)))x++;
-                    inside=Math.Min(inside,x);
-                    x=16;
-                    while(x>0 && ink(id,reverse?16-x:x-1,v)>>24<128)x--;
-                    limit=Math.Max(limit,x);
-                }
-                return Enumerable.Range(0,16).Select(u=>
-                    Math.Clamp((limit-(reverse?15-u:u)-.5f)/Math.Max(1,limit-inside),0,1)).ToArray();
             }
         }
     }
@@ -205,7 +179,6 @@ internal sealed partial class Terrain
                     var cell=mesh.Cell(col,row);
                     bool wall=Math.Abs(cell.Top-cell.Bottom)>.15f ||
                         Math.Max(Math.Abs(cell.A-cell.B),Math.Abs(cell.C-cell.D))>.75f;
-                    returnDetail.Remove(i);
                     SetTownCell(x,y,cell,wall);
                     if(mesh.Back(col)==row)
                     {

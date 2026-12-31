@@ -114,7 +114,6 @@ internal static partial class MapTerrain
         bool riverland=string.Equals(farmMap,"Maps/Farm_Fishing",StringComparison.OrdinalIgnoreCase);
         bool riverlandWest=riverland && RiverlandRims.WestSite(WallTile);
         bool riverlandNorth=riverland && RiverlandRims.NorthSite(WallTile);
-        bool beachEastReturn=beachFarm && BeachFarmWalk.NativeEastReturn(WallTile,BeachSand);
         bool meadow=string.Equals(farmMap,"Maps/Farm_Ranching",StringComparison.OrdinalIgnoreCase);
         int ShortRock(int x,int y)=>SecondOutdoor(buildings,x,y);
         bool meadowEast=meadow && MeadowlandCliffs.Native(BackTile,ShortRock);
@@ -629,7 +628,6 @@ internal static partial class MapTerrain
                 TrackSupport:railBand,HilltopShoulder:hilltopShoulder && x==65 && y==20,
                 NorthBank:ShoreCap.NorthBank(northBank)?northBank:0,Molten:molten && !water,
                 NativeWalk:nativeWalk,NativeGrade:nativeGrade,NativeStair:nativeStair,
-                BeachEastReturn:beachEastReturn && nativeCliff && x==49 && y is >=9 and <12,
                 RiverlandRim:RiverlandRims.Tile(x,y,riverlandWest,riverlandNorth),
                 NativeFlat:(farmBasin!=null || groveFloor!=null) && nativeWalk==0,
                 WildernessRim:wilderness && farmBasin!=null && FarmWalkBasins.RimTile(x,y),

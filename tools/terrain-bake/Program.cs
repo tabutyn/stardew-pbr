@@ -57,15 +57,16 @@ sealed class TileAuthor
         for(int u=0;u<16;u++)
         {
             float z=Boundary is { Rear:true } edge && v>=edge.FirstUpper(u)?Rise:0;
-            // A rear corner continues onto a side. Use the side's exact
-            // cross-section at the joint, including both end vertices.
+            // Keep both endpoints of a texel on its own side of the cut.
+            // Different heights at the same source X are separate vertices.
+            // Nothing joins them along the game's projection ray.
             if(Boundary is {Rear:true} turn && (turn.LowerPort>=0 || turn.North>=0))
             {
                 bool incoming=turn.North>=0;
                 bool alongSide=incoming?v<CliffBoundary.Lip:turn.Turn?v>=CliffBoundary.Lip:v==15;
                 int side=incoming?turn.North:turn.LowerPort;
-                float H(int x)=>alongSide?Rise*Rail(side==CliffBoundary.Right?16-x:x):z;
-                cells[v*16+u]=new(H(u),H(u+1),H(u+1),H(u));
+                if(alongSide)z=Outside(side==CliffBoundary.Right?15-u:u)?0:Rise;
+                cells[v*16+u]=new(z,z,z,z);
                 continue;
             }
             if(Kind==ReliefKind.Flight)
@@ -75,7 +76,7 @@ sealed class TileAuthor
                 cells[v*16+u]=new(a,a,b,b);
                 continue;
             }
-            cells[v*16+u]=Front || Kind is ReliefKind.EastHigh or ReliefKind.WestHigh?new(Z(u,v),Z(u+1,v),Z(u+1,v+1),Z(u,v+1)):new(z,z,z,z);
+            cells[v*16+u]=Front || Kind is ReliefKind.EastHigh or ReliefKind.WestHigh?new(Z(u,v,u),Z(u+1,v,u),Z(u+1,v+1,u),Z(u,v+1,u)):new(z,z,z,z);
         }
         // Fixed pairs per texel let a stencil select original index ranges
         // even when a single exposed pixel sits inside a flat region.
@@ -92,7 +93,7 @@ sealed class TileAuthor
         return model;
     }
 
-    float Z(int u,int v)
+    float Z(int u,int v,int column)
     {
         // Inverse projection: a diagonal changes the plan position of
         // both rails. It does not change the height of the plateau.
@@ -117,14 +118,12 @@ sealed class TileAuthor
                 Math.Max(0,high-(16*row+v)*CliffSpan.Pitch/16);
             if(CliffSpan.End(Key))
             {
-                float edge=Key.Family==CliffSpan.LeftEnd?u:16-u;
+                int edge=Key.Family==CliffSpan.LeftEnd?column:15-column;
                 float face=along+ReliefDepth(-1,u,v,Row,row);
-                return Math.Max(0,face)*Rail(edge);
+                return Outside(edge)?0:Math.Max(0,face);
             }
-            float inset=Key.Family is CliffSpan.West or CliffSpan.UpWest?16-u:u;
-            // The turf turns to follow the rock. Its inner port is shared
-            // with the straight wall, the outer port with the upper field.
-            return along+(high-along)*Rail(inset);
+            int edgeColumn=Key.Family is CliffSpan.West or CliffSpan.UpWest?15-column:column;
+            return Outside(edgeColumn)?along:high;
         }
         if(DoubleCourse.Variant(Key))
         {
@@ -134,31 +133,21 @@ sealed class TileAuthor
             float relief=ReliefDepth(frame,u,v,Row,Key.Id);
             return (16-v)*Rise/64f+relief;
         }
-        // The two outer texels of a grass return are the exposed
-        // edge. The rest of these frames is walkable shelf.
         if(Kind is ReliefKind.EastHigh or ReliefKind.WestHigh)
         {
-            float inset=Kind==ReliefKind.EastHigh?u:16-u;
-            if(Key.Family is TrackBeds.East or TrackBeds.West)
+            bool left=Kind==ReliefKind.EastHigh;
+            if(Outside(left?column:15-column))
             {
-                // A fixed, four-stamp turn from the upper field onto the
-                // straight side. The outer socket meets the track floor.
+                if(Key.Family is not (TrackBeds.East or TrackBeds.West))return 0;
                 float along=Math.Clamp((16*Key.Id+v)/(16f*TrackBeds.Stages),0,1);
-                return TrackBeds.Shelf*(1-along*(1-Rail(inset)));
+                return TrackBeds.Shelf*(1-along);
             }
-            float upper=Rail(inset)*Rise;
-            // Shave back the exposed rock between the turf and the two
-            // edge sockets. The end rows and the grass under the tree
-            // stay on the same plane across alternating side courses.
-            if(id is 391 or 394 or 416 or 419)
-            {
-                // Keep the exposed bevel inside the four painted rock
-                // columns. A recessed strip behind the edge produced a
-                // second projecting wall through foreground foliage.
-                float shoulder=Math.Clamp((inset-2)/2,0,1)*Math.Clamp((6-inset)/2,0,1);
-                return upper-shoulder*Math.Min(v,16-v)*.25f;
-            }
-            return upper;
+            if(Key.Family is TrackBeds.East or TrackBeds.West)return TrackBeds.Shelf;
+            if(id is not (391 or 394 or 416 or 419))return Rise;
+            // Restrict the shallow rock detail to the shelf.
+            int inset=left?u:16-u;
+            float shoulder=Math.Clamp((inset-2)/2f,0,1)*Math.Clamp((6-inset)/2f,0,1);
+            return Rise-shoulder*Math.Min(v,16-v)*.25f;
         }
         float shift=id switch {
             342 or 367 or 392 or 417 or 442=>-u*.5f,
@@ -199,39 +188,14 @@ sealed class TileAuthor
         float rock=Math.Clamp((z+bevel+Crown(id,u,v))*Rise/54f,0,height);
         if(id is >=1906 and <=1908 or >=1931 and <=1933 or >=1956 and <=1958)
             return FarmShrine.Surface((id-1906)%25*16+u,(Row-1)*16+v,rock);
-        float ReturnFace(int column)
-        {
-            // Continue the exposed rock through the four native frames.
-            // Share the same outline at every socket so the wall never
-            // doubles back as the grass bends towards the foot.
-            // The return is a vertical continuation of the side
-            // above the next course. Keep the shelf wide right up to
-            // its two-pixel rim. Only the rock outside the rim turns
-            // down to the adjacent wall. Match all four end vertices.
-            // 319/344 have five columns of stone along their exposed edge.
-            // A two-column turn leaves the middle of the boulder on the turf.
-            float t=Math.Clamp(column/5.5f,0,1);
-            t=1-(1-t)*(1-t);
-            return rock+(Rise-rock)*t;
-        }
-        // A cap and its first face share the transition. Spreading the
-        // change across 32 rows keeps the drop below two units per row
-        // while the middle and base keep their clear outer margin.
-        float End(float inset)
-        {
-            float foot=Math.Clamp((inset-2)/1.75f,0,1);
-            float remaining=Math.Max(0,16-Row*16-v)/32f;
-            return rock*foot+Rise*(Rail(inset)-foot)*remaining;
-        }
-        // Half of a turn is drawn on a turf sprite. Match its outer
-        // stone rim to the full face next door, and carry the flat
-        // shelf all the way through the opposite edge of the tile.
+        // A turn exposes the edge of the ordinary front course.
+        // The adjoining shelf and lower ground are independent planes.
         return id switch {
             440=>LipHeight(id,u,v,rock),
-            291 or 316 or 341 or 366=>ReturnFace(u),
-            294 or 319 or 344 or 369=>ReturnFace(16-u),
-            441 or 445 or 466 or 491 or 516 or 541=>End(u),
-            444 or 469 or 494 or 519 or 544=>End(16-u),
+            291 or 316 or 341 or 366=>Outside(column)?rock:Rise,
+            294 or 319 or 344 or 369=>Outside(15-column)?rock:Rise,
+            441 or 445 or 466 or 491 or 516 or 541=>Outside(column)?0:rock,
+            444 or 469 or 494 or 519 or 544=>Outside(15-column)?0:rock,
             _=>rock
         };
     }
@@ -262,7 +226,9 @@ sealed class TileAuthor
     }
 
 
-    static float Rail(float inset)=>Math.Min(1,inset*.5f);
+    // The outer column ends on the lower surface. The adjoining
+    // column keeps its entire upper edge, even at the same source X.
+    static bool Outside(int inset)=>inset==0;
 
     // Native turf-to-stone boundaries, sampled every two columns.
     // Hold the grass horizontal up to the lip and bring the rock back

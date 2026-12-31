@@ -102,7 +102,6 @@ internal sealed partial class Terrain
                 var cell=new BankCell(west[v],east[v],east[v+1],west[v+1]);
                 bool wall=(cell.A+cell.B-cell.C-cell.D)*.5f>.36f ||
                     relief.Stone(col-span.Left,v) && Math.Max(Math.Abs(cell.A-cell.B),Math.Abs(cell.C-cell.D))>.75f;
-                returnDetail.Remove(i);
                 SetTownCell(x,y,cell,wall);
             }
         }
