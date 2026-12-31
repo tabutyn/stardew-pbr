@@ -19,6 +19,8 @@ internal readonly record struct TerrainSprite(string Family,string Layer,int Id,
             return columns==25?"outdoorsTileSheet":"custom/"+path;
         if(family.Equals("outdoorsTileSheet2",StringComparison.OrdinalIgnoreCase))
             return columns==16?"outdoorsTileSheet2":"custom/"+path;
+        if(family.Equals("island_tilesheet_1",StringComparison.OrdinalIgnoreCase))
+            return columns==32?"island_tilesheet_1":"custom/"+path;
         if(family.Equals("town",StringComparison.OrdinalIgnoreCase))
             return columns==32?"town":"custom/"+path;
         return family;
@@ -50,6 +52,7 @@ internal readonly record struct TerrainSprite(string Family,string Layer,int Id,
             var role=SpriteTile.NativeRole(new(family,id));
             if(role!=ground)return role;
         }
+        if(family=="island_tilesheet_1" && columns==32 && SpriteTile.NativeRole(new(family,id))==wall)return wall;
         if(!CliffAtlas.Target(source,family,layer,x,y,id))return ground;
         return family switch {
             "DesertTiles" when id is >=119 and <=122=>crest,

@@ -27,12 +27,12 @@ internal static class TerrainCatalog
         }
         foreach(string side in new[]{TrackBeds.West,TrackBeds.East})
         for(int i=-1;i<=TrackBeds.Stages;i++)yield return new(side,i);
-        foreach(string family in new[]{"outdoorsTileSheet","outdoorsTileSheet2","town"})
+        foreach(string family in new[]{"outdoorsTileSheet","outdoorsTileSheet2","town","island_tilesheet_1"})
         for(int id=0;id<4096;id++)
         {
             var key=new SpriteKey(family,id);
             if(SpriteTile.Profile(key).Kind!=ReliefKind.Floor)yield return key;
-            if(SpriteTile.Profile(key) is (ReliefKind.Face or ReliefKind.Cap,var row) && family!="town")
+            if(SpriteTile.Profile(key) is (ReliefKind.Face or ReliefKind.Cap,var row) && family is "outdoorsTileSheet" or "outdoorsTileSheet2")
             {
                 int first=row==0?CliffSpan.Min:row==3?1:2;
                 int last=row==0?CliffSpan.Max:row==3?2:CliffSpan.Max-1;
@@ -42,6 +42,7 @@ internal static class TerrainCatalog
                     yield return CliffSpan.EndKey(1,key,n);
                 }
             }
+            if(SpriteTile.Rim(key))yield return new(SpriteTile.TallRim,key.Id);
             if(CliffSpan.ThroughKey(key) is { } through)yield return through;
             if(DoubleCourse.Infill(key) is { } middle)yield return middle;
         }

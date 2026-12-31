@@ -8,7 +8,7 @@ internal sealed partial class SpriteLandscape
     // camera window is allowed to choose a new height for a rock vertex.
     void GradeSpanLandings(TerrainSpriteMap map)
     {
-        if(spans.Count==0 && map.Tracks.Runs.Count==0)return;
+        if(spans.Count==0 && map.Tracks.Runs.Count==0 && localContacts.Count==0)return;
         var ports=new Dictionary<(int X,int Y),float>();
         var soil=new HashSet<int>();
         bool Dry(int x,int y)=>(uint)x<Width && (uint)y<Height &&
@@ -68,6 +68,27 @@ internal sealed partial class SpriteLandscape
             if(!Dry(x+dx,y))continue;
             for(int v=0;v<=16;v++)ports[((dx<0?x:x+1)*16,y*16+v)]=placement.Mount;
             soil.Add(i+dx);
+        }
+        // A connected field can have several different landings. Pin
+        // the actual edges where the nominal field link did not fit.
+        // The same ground solver handles ordinary and extended walls.
+        foreach(var (_,high,low) in LandingPorts())
+        {
+            Meet(high);
+            Meet(low);
+        }
+        void Meet(Port edge)
+        {
+            int x=edge.X+edge.Dx,y=edge.Y+edge.Dy;
+            if(!Dry(x,y) || At(edge.X,edge.Y).Asset==null ||
+                stairSides.Contains(edge.Y*Width+edge.X))return;
+            if(edge.Gap(this)>.001f)soil.Add(y*Width+x);
+            for(int u=0;u<16;u++)
+            {
+                var (a,b)=edge.Edge(this,u,false);
+                ports.TryAdd(edge.Vertex(u),a);
+                ports.TryAdd(edge.Vertex(u+1),b);
+            }
         }
         // A rail bed is constrained even where an earlier floor solve
         // graded over it. Anchor both banks and keep any roof separate.

@@ -161,6 +161,23 @@ internal sealed partial class SpriteLandscape
             region[i]=-2;
         }
 
+        // Inlays also occur as isolated paint on unrelated structures.
+        // Follow a contiguous strip to both sockets before it can cut a
+        // hole in the floor. Explicit user pieces remain authoritative.
+        for(int i=0;i<n;i++)
+        {
+            if(grid[i].Asset?.Key.Family!="island_tilesheet_1" || owners[i] is not { } inset ||
+                map.Assigned(inset))continue;
+            int a=i,b=i;
+            while(a>=Width && grid[a-Width].Asset?.Front==true)a-=Width;
+            while(b<n-Width && grid[b+Width].Asset?.Front==true)b+=Width;
+            if(grid[a].Asset!.StartsCourse && grid[b].Asset!.EndsCourse)continue;
+            replaced[i]="inlay without cliff sockets";
+            owners[i]=null;
+            grid[i]=default;
+            region[i]=-1;
+        }
+
         // A stray toe in otherwise open ground is decoration. Retain
         // one-row ends where a side or another course joins the toe.
         for(int i=0;i<n;i++)
@@ -214,14 +231,13 @@ internal sealed partial class SpriteLandscape
         TraceStairReturns(stairs,region);
         RegionCount=areas.Count;
         int Region(int x,int y)=>(uint)x<Width && (uint)y<Height?region[y*Width+x]:-1;
-        var edges=new Dictionary<(int High,int Low,int Courses),Evidence>();
+        var edges=new Dictionary<(int High,int Low,int Courses),List<Evidence>>();
         void Connect(int high,int low,int courses,Evidence source)
         {
             if(high<0 || low<0 || high==low)return;
             var edge=(high,low,courses);
-            // Keep an actual contributing tile when aggregating repeated sockets.
-            edges[edge]=edges.TryGetValue(edge,out var old)
-                ?old with {Weight=old.Weight+source.Weight}:source;
+            if(!edges.TryGetValue(edge,out var group))edges.Add(edge,group=new());
+            group.Add(source);
         }
         foreach(var flight in stairs)
             Connect(Region(flight.X,flight.Y-1),Region(flight.X,flight.Y+flight.Rows),1,
@@ -243,25 +259,29 @@ internal sealed partial class SpriteLandscape
             if(tile.Role==TerrainRole.Crest && tile.Kind is ReliefKind.EastHigh or ReliefKind.WestHigh)
             {
                 int dx=tile.Kind==ReliefKind.EastHigh?1:-1;
-                Connect(Region(x+dx,y),Region(x-dx,y),1,new(x,y,"side crest",2));
+                Connect(Region(x+dx,y),Region(x-dx,y),1,new(x,y,"side crest",2,Dx:dx));
             }
             if(!tile.Front)continue;
-            int first=y,courses=0;
+            int first=y;
+            float fall=0;
             do
             {
-                if(At(x,y).Asset!.EndsCourse && At(x,y+1).Asset is not {EndsCourse:true})courses++;
+                var stone=At(x,y).Asset!;
+                fall+=stone.Top-stone.Bottom;
                 y++;
             }while(At(x,y).Asset?.Front==true);
-            // A tall bluff can contain four infill tiles in place of a
-            // second turf cap. Its two outer contacts span two rises.
+            // A shelf can run four frames down the side without dropping
+            // through the middle. Use the baked contacts, including the
+            // flat foot, rather than counting every row as vertical stone.
             bool continuous=SelectDoubleCourse(x,first,y);
-            courses=continuous?2:
-                seaBelowField?Math.Clamp((y-first+1)/4,1,2):Math.Max(1,courses);
+            int courses=continuous?2:Math.Max(1,(int)MathF.Ceiling(
+                (fall+CliffSpan.Foot)/(SpriteTile.Rise+CliffSpan.Foot)-.5f));
             stacks.Add((x,first,y,courses));
-            // A verified pair of landings with four continuous infills
-            // outranks isolated stamps, but a staircase is still a hard join.
-            Connect(Region(x,first-1),Region(x,y),courses,
-                new(x,first,continuous?"continuous wall":"course",continuous?DoubleCourse.Rows*courses:y-first>=4?4:1));
+            // Keep incomplete art in the assembly. Without both sockets
+            // it cannot establish the difference between two landings.
+            if(tile.StartsCourse && At(x,y-1).Asset!.EndsCourse)
+                Connect(Region(x,first-1),Region(x,y),courses,new(x,first,
+                    continuous?"continuous wall":"course",continuous?DoubleCourse.Rows*courses:y-first>=4?4:1,y));
             y--;
         }
 
@@ -379,7 +399,13 @@ internal sealed partial class SpriteLandscape
                 grid[i]=new(null,seaBelowField?z:Math.Max(0,z));
                 owners[i]=null;
             }
-            else grid[i]=grid[i] with {Level=seaBelowField?z:Math.Max(0,z)};
+            else
+            {
+                if(low>=0 && high>=0 && Level(high)-Level(low)==2 && SpriteTile.Rim(tile.Key) &&
+                    !stairReturns.ContainsKey(i) && owners[i] is { } source && !map.Assigned(source))
+                    tile=SpriteTile.Get(new(SpriteTile.TallRim,tile.Key.Id));
+                grid[i]=new(tile,seaBelowField?z:Math.Max(0,z));
+            }
         }
         flights=stairs.Select(s=>new Stair(s.X*16,s.Y*16+s.Head,
             s.Bottom,

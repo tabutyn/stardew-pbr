@@ -61,6 +61,7 @@ internal sealed partial class SpriteLandscape
             {
                 var tile=At(x,j).Asset!;
                 if(owners[j*Width+x] is not { } owner || map.Assigned(owner) ||
+                    tile.Key.Family is not ("outdoorsTileSheet" or "outdoorsTileSheet2") ||
                     !head.Side && j<end-1 && (!Straight(tile) && !Embedded(tile,j) || tile.Row==3 && j!=end-2))
                 {valid=false;break;}
             }

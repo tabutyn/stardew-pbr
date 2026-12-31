@@ -38,7 +38,7 @@ internal sealed class SpriteAssignments
                 (uint)id>=4096 || id.ToString(System.Globalization.CultureInfo.InvariantCulture)!=identity[(split+1)..])
                 throw new InvalidDataException("Invalid terrain sprite ID.");
             var key=new SpriteKey(identity[..split],id);
-            if(key.Family is not ("outdoorsTileSheet" or "outdoorsTileSheet2") ||
+            if(key.Family is not ("outdoorsTileSheet" or "outdoorsTileSheet2" or "island_tilesheet_1") ||
                 SpriteTile.NativeRole(key)==TerrainRole.Ground)
                 throw new InvalidDataException("Expected a registered cliff sprite.");
             if(!Enum.TryParse<TerrainRole>(name,out var role) || !Enum.IsDefined(typeof(TerrainRole),role) ||

@@ -18,6 +18,36 @@ static class ArchitectureAudit
         internal float Difference(Sample other)=>Math.Max(Math.Abs(Height-other.Height),Math.Abs(Support-other.Support));
     }
 
+    // The field solver operates on nominal levels. Verify every actual
+    // landing on a rejected link against the final surface, after grading,
+    // layer selection and the independent terrain ownership pass.
+    internal static IEnumerable<object> Landings(SpriteLandscape? land,Terrain terrain,int width)
+    {
+        if(land==null)yield break;
+        foreach(var (link,high,low) in land.LandingPorts())
+            yield return new {link,high.X,high.Y,upper=Gap(high),lower=Gap(low)};
+
+        float Gap(SpriteLandscape.Port port)
+        {
+            float gap=0;
+            for(int k=0;k<16;k++)
+            {
+                var (x,y)=port.Vertex(k);
+                int i=y*width+x;
+                if(port.Dx!=0)
+                {
+                    var a=terrain.GroundEdge(i-1,x,y,.5f);
+                    var b=terrain.GroundEdge(i,x,y,-.5f);
+                    gap=Math.Max(gap,Math.Max(Math.Abs(a.Top.Z-b.Top.Z),Math.Abs(a.Bottom.Z-b.Bottom.Z)));
+                }
+                else for(int u=0;u<=1;u++)
+                    gap=Math.Max(gap,Math.Abs(terrain.GroundEdge(i-width,x+u,y-1,u-.5f).Bottom.Z-
+                        terrain.GroundEdge(i,x+u,y,u-.5f).Top.Z));
+            }
+            return gap;
+        }
+    }
+
     internal static void Check(string path,int w,int h,TerrainSpriteMap sprites,Terrain full,
         Func<MapWindow,Terrain> build)
     {
@@ -185,7 +215,8 @@ static class ArchitectureAudit
             }
         }
         Console.Error.WriteLine(JsonSerializer.Serialize(new{path,layout=sprites.Layout.ToString(),pixels=w*h,
-            links=sprites.Landscape?.LinkCount,rejected=sprites.Landscape?.Rejected,views,compared=comparedPixels,stamps=cells.Count,visible,height,support,form,changes,owner,instance,water,large,
+            links=sprites.Landscape?.LinkCount,rejected=sprites.Landscape?.Rejected,
+            landings=Landings(sprites.Landscape,full,w),drySteps=full.DrySteps().Count(),views,compared=comparedPixels,stamps=cells.Count,visible,height,support,form,changes,owner,instance,water,large,
             peak,foot,example,reasons,impact,rocks,stairs,layered,log,fallback,profiles,removed}));
     }
 }

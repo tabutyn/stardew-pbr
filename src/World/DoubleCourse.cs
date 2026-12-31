@@ -12,7 +12,7 @@ internal static class DoubleCourse
     // 489 is also used on a diagonal, but in mid-wall it has straight ports.
     internal static SpriteKey? Infill(SpriteKey source)=>source switch
     {
-        {Family:"outdoorsTileSheet",Id:447 or 448 or 489 or 492 or 493 or 517 or 518} =>
+        {Family:"outdoorsTileSheet",Id:372 or 373 or 398 or 447 or 448 or 489 or 492 or 493 or 517 or 518 or 525 or 550 or 602 or 797 or 823} =>
             new("rockInfill",source.Id),
         {Family:"outdoorsTileSheet2",Id:0 or 1 or 2 or 6 or 7 or 8 or 16 or 17 or 22 or 23 or
             32 or 33 or 34 or 38 or 39 or >=48 and <=55 or 64 or >=66 and <=71 or 80 or 82 or 96 or 98} =>

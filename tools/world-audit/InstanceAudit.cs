@@ -58,6 +58,8 @@ static class InstanceAudit
                 valid=key==asset.Key || DoubleCourse.Infill(key)==asset.Key ||
                     map.Tracks.Return(left/16,top/16)==asset.Key ||
                     CliffSpan.ThroughKey(key)==asset.Key ||
+                    SpriteTile.Rim(key) && SpriteTile.RimSource(asset.Key)==key && !map.Assigned(layer.Source) &&
+                    map.Landscape?.At(left/16,top/16).Asset==asset && asset.Maximum==2*SpriteTile.Rise ||
                     (CliffSpan.Corner(asset.Key) || CliffSpan.End(asset.Key)) &&
                     map.Landscape?.Spans(left/16,top/16)==true &&
                     map.Landscape.At(left/16,top/16).Asset==asset &&

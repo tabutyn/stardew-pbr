@@ -67,8 +67,17 @@ internal sealed partial class SpriteTile
     readonly BankCell[]? cells;
     internal BankCell Cell(int u,int v)=>cells?[v*16+u]??default;
 
+    // A side or rear rim exposes the separation between its two landings.
+    // Keep its source frame and shoulder, with a second baked height.
+    internal const string TallRim="tallRim";
+    internal static SpriteKey RimSource(SpriteKey key)=>
+        key.Family==TallRim?new("outdoorsTileSheet",key.Id):key;
+    internal static bool Rim(SpriteKey key)=>key.Family=="outdoorsTileSheet" &&
+        Profile(key).Kind is ReliefKind.SouthHigh or ReliefKind.EastHigh or ReliefKind.WestHigh;
+
     internal static (ReliefKind Kind,int Row) Profile(SpriteKey key)
     {
+        key=RimSource(key);
         int id=key.Id;
         if(key.Family==Section.Body)return (ReliefKind.Face,1);
         if(CliffSpan.End(key))
@@ -93,6 +102,11 @@ internal sealed partial class SpriteTile
             736 or 737 or 752 or 753 or 754 or 755 or 768 or 769 or 790=>(ReliefKind.Flight,0),
             _=>default
         };
+        if(key.Family=="island_tilesheet_1")return id switch {
+            697 or 1176=>(ReliefKind.Face,1),
+            729 or 1049=>(ReliefKind.Face,2),
+            _=>default
+        };
         if(key.Family=="town" && id is 932 or 963 or 964 or 998 or 999)
             return (ReliefKind.Flight,0);
         if(key.Family!="outdoorsTileSheet")return default;
@@ -109,6 +123,9 @@ internal sealed partial class SpriteTile
             1708 or 1710 or >=1956 and <=1958 or 575 or 600 or 897 or 1370 or 1391 or 1393 or 1394=>(ReliefKind.Face,3),
             342 or 441 or 444=>(ReliefKind.Cap,-1),
             290 or 291 or 294 or 295 or 296 or 299 or 367 or 368 or 440 or 445 or 446 or >=464 and <=470=>(ReliefKind.Face,0),
+            // Solid stone fill, including the vine and masonry variants.
+            // None has a top or a landing at the edge of its frame.
+            372 or 373 or 398 or 525 or 550 or 602 or 797 or 823=>(ReliefKind.Face,1),
             315 or 316 or 319 or 320 or 321 or 324 or 392 or 393 or 447 or >=489 and <=496=>(ReliefKind.Face,1),
             349 or 340 or 341 or 344 or 345 or 346 or 498 or 417 or 418 or 448 or >=514 and <=522=>(ReliefKind.Face,2),
             365 or 366 or 369 or 370 or 371 or 396 or 399 or 442 or 443 or 523 or >=539 and <=548=>(ReliefKind.Face,3),
@@ -155,7 +172,7 @@ internal sealed partial class SpriteTile
         Key=key;
         Role=role??NativeRole(key);
         (Kind,Row)=role==TerrainRole.Ground?(ReliefKind.Floor,0):Profile(key);
-        Boundary=Role==TerrainRole.Crest?CliffBoundary.For(key,Kind):null;
+        Boundary=Role==TerrainRole.Crest?CliffBoundary.For(RimSource(key),Kind):null;
         if(Kind==ReliefKind.Floor)
         {
             Body=new(new(square.ToArray(),flat.Indices.ToArray()),floor);

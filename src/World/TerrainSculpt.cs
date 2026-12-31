@@ -36,7 +36,7 @@ internal sealed record TerrainSculpt(int Version,Dictionary<string,TerrainSculpt
         {
             int i=name.IndexOf('#');
             if(i<1 || !int.TryParse(name[(i+1)..],out int id) || (uint)id>=4096 ||
-                name[..i] is not ("outdoorsTileSheet" or "outdoorsTileSheet2") || name!=$"{name[..i]}#{id}")
+                name[..i] is not ("outdoorsTileSheet" or "outdoorsTileSheet2" or "island_tilesheet_1") || name!=$"{name[..i]}#{id}")
                 throw new InvalidDataException("Invalid sprite name");
             var key=new SpriteKey(name[..i],id);
             if(!SpriteTile.Get(key).Barrier)throw new InvalidDataException("Expected a registered rock");

@@ -66,7 +66,7 @@ sealed class TileAuthor
     readonly SpriteKey Key;
     readonly ReliefKind Kind;
     readonly int Row;
-    static int Rise=>SpriteTile.Rise;
+    int Rise=>Key.Family==SpriteTile.TallRim?2*SpriteTile.Rise:SpriteTile.Rise;
 
     internal TileAuthor(SpriteKey key)
     {
@@ -77,7 +77,7 @@ sealed class TileAuthor
     internal IndexedModel Build()
     {
         var key=Key;
-        var Boundary=CliffBoundary.For(key,Kind);
+        var Boundary=CliffBoundary.For(SpriteTile.RimSource(key),Kind);
         bool Front=Kind is ReliefKind.Face or ReliefKind.Cap;
         int TreadEnd=key is {Family:"town",Id:998 or 999}?5:16;
         var cells=new BankCell[256];
@@ -118,7 +118,7 @@ sealed class TileAuthor
     {
         // Inverse projection: a diagonal changes the plan position of
         // both rails. It does not change the height of the plateau.
-        int id=Key.Family=="outdoorsTileSheet"?Key.Id:-1;
+        int id=SpriteTile.RimSource(Key).Family=="outdoorsTileSheet"?Key.Id:-1;
         if(CliffSpan.Middle(Key))
         {
             int frame=Key.Family==CliffSpan.Through?Key.Id:-1;
