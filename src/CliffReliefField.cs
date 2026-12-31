@@ -52,6 +52,8 @@ internal sealed class CliffReliefField
     float Mean(int x,int y,int radius)=>
         Area(tone,x,y,radius)/(float)Math.Max(1,Area(count,x,y,radius));
 
+    internal float Crown(int x,int y)=>Area(count,x,y,2)<8?0:(Mean(x,y,2)-Mean(x,y,6))*.09f;
+
     internal float RoundedDepth(int x,int y)
     {
         int samples=Area(count,x,y,5);

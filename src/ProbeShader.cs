@@ -169,6 +169,57 @@ void gatherLight(vec3 point,vec3 face,out vec3 wide,out vec3 bounce,out float we
     bounce/=max(.25,coverage);
     moment/=max(.25,coverage);
 }
+// A moving, short-range return after the static radiance cascade. Read
+// both the local source and merged incident field under the current pose.
+// Never write moving color to a cached probe or the direct-light table.
+uniform sampler2D scatterDepth;
+uniform vec3 scatterView;
+vec3 slimeReturn(vec3 point,vec3 plane,vec4 group,inout vec4 moment) {
+    vec3 sum=vec3(0.);
+    for(int j=0;j<int(group.w);j++) {
+        float address=group.x+3.*group.y+2.*float(j);
+        vec4 body=entry(address),filtering=entry(address+1.);
+        vec3 ray=body.xyz-point;
+        ray.z*=params.x;
+        float d2=dot(ray,ray);
+        float radius=body.w;
+        if(d2>=16.*radius*radius || dot(plane,ray)<=0.)continue;
+        vec2 anchor=(body.xy-vec2(0.,filtering.w)-2.5)*.25;
+        vec2 base=floor(anchor),f=fract(anchor);
+        vec3 light=vec3(0.);
+        for(int k=0;k<4;k++) {
+            vec2 corner=vec2(mod(float(k),2.),floor(float(k)*.5));
+            vec2 c=base+corner;
+            if(any(lessThan(c,vec2(0.))) || any(greaterThanEqual(c,chart.xy)))continue;
+            vec2 uv=(c+.5)/chart.xy;
+            vec4 face=SAMPLE(terrain,uv);
+            if(abs(face.w-filtering.w)>4. || face.z<.5)continue;
+            vec2 w=mix(1.-f,f,corner);
+            light+=(SAMPLE(sentLight,uv).rgb+SAMPLE(closeBounce,uv).rgb)*w.x*w.y;
+        }
+        // Test the shared terrain chart along the receiver-to-body path.
+        // Even two slimes in adjacent corridors cannot tint each other's
+        // floor through the intervening stone.
+        float steps=ceil(length(ray.xy)*(scatterView.z>0.?1.:.25));
+        for(float i=1.;i<steps;i+=1.) {
+            vec3 p=mix(point,body.xyz,i/steps);
+            vec2 uv=(p.xy-vec2(0.,filtering.w))/(4.*chart.xy);
+            if(SAMPLE(terrain,uv).w>p.z+1.5){light=vec3(0.);break;}
+            if(scatterView.z>0.) {
+                vec2 map=(p.xy+vec2(.125,-.125)*p.z)/scatterView.xy;
+                if((.5-SAMPLE(scatterDepth,map).r)*scatterView.z>p.z+1.){light=vec3(0.);break;}
+            }
+        }
+        vec3 tint=max(filtering.rgb-vec3(.065),vec3(0.))/.68;
+        vec3 dir=ray*inversesqrt(max(.01,d2));
+        float range=d2/(radius*radius);
+        float transfer=(1.-smoothstep(1.,16.,range))/(1.+.45*range);
+        vec3 color=light*tint*tint*(1.85*transfer*max(.0,dot(dir,plane)));
+        sum+=color;
+        moment+=vec4(dir,1.)*dot(color,vec3(.2126,.7152,.0722));
+    }
+    return sum;
+}
 // RGB is already integrated against the receiving plane. Correct for the
 // actual pixel normal, then evaluate a rough reflection of the incoming
 // direction toward this camera. Incoherent light stays broad.

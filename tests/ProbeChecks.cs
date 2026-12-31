@@ -242,7 +242,33 @@ internal static class ProbeChecks
         check(Near(cave)>40 && Near(cave)*3<Near(ordinary)*2 &&
             Outer(cave)*Near(ordinary)>Outer(ordinary)*Near(cave)*2,
             $"cave sockets spread a dimmer peak over a wider pool ({Near(cave)}/{Outer(cave)} vs {Near(ordinary)}/{Outer(ordinary)})");
+        // Isolate the moving contribution from static room bounce and
+        // from the colored shadow behind the slime. Use a side receiver.
+        gpu.Inspect=LightInspection.Bounce;
+        const int nearGel=101*w+160,farGel=146*w+160;
+        var bare=FieldImage(true);
+        var green=jelly with {Transmission=SlimeLight.Transmission(12,235,30)};
+        light.Moving=new[]{green};
+        int oldPasses=gpu.ProbePasses;
+        var litGel=FieldImage(true);
+        int Added(uint[] image,int c)=>Channel(image[nearGel],c)-Channel(bare[nearGel],c);
+        check(Added(litGel,1)>6 && Added(litGel,1)>4*Added(litGel,0) &&
+            litGel[farGel]==bare[farGel] && gpu.ProbePasses==oldPasses,
+            $"green slime scatters the local probe color to nearby floor without rebaking the room (+{Added(litGel,1)} green)");
+        light.Moving=new[]{jelly with {Transmission=SlimeLight.Transmission(5,14,250)}};
+        var blueGel=FieldImage(true);
+        check(Added(blueGel,2)>6 && Added(blueGel,2)>4*Added(blueGel,1),
+            "a different color on the same pose changes the returned spectrum");
+        light.Moving=new[]{green with {Offset=new(64,0,0)}};
+        var movedGel=FieldImage(true);
+        light.Moving=Array.Empty<ModelInstance>();
+        check(movedGel[nearGel]==bare[nearGel] && FieldImage(true).SequenceEqual(bare),
+            "moving and removing the slime leave no stain in the cascade history");
         light.Fixtures.Clear();
+        light.Moving=new[]{green};
+        var darkGel=FieldImage(true);
+        check((darkGel[nearGel]&0xffffff)==0,"a slime cannot return energy when the chamber and the cursor are dark");
+        gpu.Inspect=LightInspection.Direct;
         // Ceiling transport borrows the pose texture units. A translucent
         // creature must leave exactly the same cursor on compute and idle draws.
         var previousSource=light.Source;

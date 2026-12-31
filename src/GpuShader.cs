@@ -20,10 +20,10 @@ uniform vec4 tileGrid;
 vec4 entry(float address) {
     return SAMPLE(lightTable,(vec2(mod(address,tableSize.x),floor(address/tableSize.x))+.5)/tableSize.xy);
 }
-vec3 neighborhood(vec3 point) {
+vec4 neighborhood(vec3 point) {
     vec2 tile=floor(point.xy/tableSize.z)-tileGrid.xy;
-    if(any(lessThan(tile,vec2(0.))) || any(greaterThanEqual(tile,tileGrid.zw)))return vec3(0.);
-    return entry(tile.x+tile.y*tileGrid.z).xyz;
+    if(any(lessThan(tile,vec2(0.))) || any(greaterThanEqual(tile,tileGrid.zw)))return vec4(0.);
+    return entry(tile.x+tile.y*tileGrid.z);
 }
 vec2 nearby(vec3 point){return neighborhood(point).xy;}
 ";
@@ -76,7 +76,7 @@ uniform vec4 center; // cursor position and linear light gain
 uniform vec4 rect, params, localGrid, sunSize;
 uniform vec3 lights[16];
 "+Lookup+Gather+WindowLight.Shader+@"
-uniform int count, fixedCount, preview, crop, occlude, aoPercent, inspectAO;
+uniform int count, fixedCount, reflectorCount, preview, crop, occlude, aoPercent, inspectAO;
 vec4 field(vec2 p, float channel) {
     return SAMPLE(receivers,(p*vec2(6.0,1.0)+vec2(channel+.5,.5))/dims.xy);
 }
@@ -317,7 +317,7 @@ void main() {
     // The coarse distant direct term contains only stationary depth.
     // A light with posed casters (including breakable rocks) must be
     // resolved here, even on a flat floor far from the light.
-    vec3 group=fixedCount>0?neighborhood(point):vec3(0.);
+    vec4 group=fixedCount+reflectorCount>0?neighborhood(point):vec4(0.);
     float baked=0.;
     vec4 moment=vec4(0.);
     if(chart.z>0.) {
@@ -326,6 +326,8 @@ void main() {
         vec3 samplePoint=actor?vec3(point.xy,glow.w):point;
         vec3 plane=actor?vec3(0.,0.,1.):face.xyz;
         gatherLight(samplePoint,plane,spill,bounce,baked,moment);
+        if(group.w>0. && !actor && indirectPercent!=0 && (inspectLight==0 || inspectLight==2))
+            bounce+=slimeReturn(point,plane,group,moment);
         if(actor)bounce*=1./(1.+max(0.,point.z-glow.w)*params.x*.035);
         bounce=receiveLight(bounce,moment,plane,n,clamp(normal.w,0.,1.),clamp(face.w,0.,1.));
         // Exact direct shading on steep, metallic or disoccluded faces.

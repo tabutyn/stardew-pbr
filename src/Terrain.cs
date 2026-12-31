@@ -1848,6 +1848,8 @@ internal sealed partial class Terrain
 
     Vector3 RockMaterialNormal(Frame frame,int x,int y,Vector3 normal,bool side=false)
     {
+        if(caveMass!=null && CaveFace(y*w+x))
+            return CaveBoulders.Detail(caveMass,w+1,y*(w+1)+x,normal);
         if(frame.Profiles?.CaveEntryInk is { } cave)
             return cave.RockNormal(x+frame.Area.X,y+frame.Area.Y,normal,side);
         if(frame.Profiles?.CalderaCrownInk is { } crown)

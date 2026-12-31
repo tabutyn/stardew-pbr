@@ -117,6 +117,7 @@ internal sealed unsafe partial class ShadowDevice
             ((delegate* unmanaged<uint,uint,void>)gl.Get("BindFramebuffer"))(Framebuffer,fbo);
             ((delegate* unmanaged<uint,void>)gl.Get("ReadBuffer"))(0);
             use(composite);
+            number(U("scatterDepth"),12);
             number(U("sentLight"),14);
             number(U("incidentDirection"),15);
             int slot=0;
@@ -300,6 +301,7 @@ internal sealed unsafe partial class ShadowDevice
         Cubes(data,lampLand,Local(data,lampLand,data.Landscape),n,4,rows,false);
         Cubes(data,lampPose,Local(data,lampPose,data.Moving),n,4,rows,false);
         FixtureDepth(data);
+        bool useScatter=ScatterDepth(data);
         attach(Framebuffer,0x8D00,Texture,0,0);
         ((delegate* unmanaged<uint,void>)gl.Get("Disable"))(0x0B71);
         use(composite);
@@ -318,6 +320,8 @@ internal sealed unsafe partial class ShadowDevice
         four(U("params"),data.Scale.ZScale,data.Preview?0:data.Sky.Night,133+RenderSettings.LightRadius,FaceSize);
         UploadTiles(data);
         BindChart(data);
+        Set(12,useScatter?scatterDepth.Depth:field);
+        triple(U("scatterView"),scatterDepth.Depth.W,scatterDepth.Depth.H,useScatter?HalfDepth*2:0);
         BindWindows(data,viewPanes);
         four(U("localGrid"),columns,this.rows,side,data.Sky.OutdoorExposure);
         four(U("tileGrid"),tiles.Left,tiles.Top,tiles.Width,tiles.Height);
@@ -327,6 +331,7 @@ internal sealed unsafe partial class ShadowDevice
         Vec("beam",data.Sky.Beam);Vec("sunDir",data.Sky.Direction);
         number(U("count"),n);number(U("preview"),data.Preview?1:0);number(U("occlude"),data.Shadows?1:0);
         number(U("fixedCount"),data.Fixtures.Count);
+        number(U("reflectorCount"),reflectors.Count);
         number(U("aoPercent"),data.Settings.Occlusion);
         number(U("indirectPercent"),data.Settings.IndirectPercent);
         number(U("underground"),data.Sky.Underground?1:0);
@@ -462,7 +467,7 @@ internal sealed unsafe partial class ShadowDevice
     void ReleaseComposite()
     {
         if(composite==0)return;
-        foreach(var image in new[]{meterTiles[0],meterTiles[1],meterStops[0],meterStops[1],paneMap,field,menuField,occlusionMap,sunLand.Depth,sunPose.Depth,lampLand.Depth,lampPose.Depth,fixedLamps.Depth,fixturePose.Depth,sunPose.Filtered,lampPose.Filtered,fixturePose.Filtered,listMap,geometry,albedo,spread,outgoing,nearBounce,intervalsA,intervalsB,resolved,frontChart.Depth,
+        foreach(var image in new[]{meterTiles[0],meterTiles[1],meterStops[0],meterStops[1],paneMap,field,menuField,occlusionMap,scatterDepth.Depth,sunLand.Depth,sunPose.Depth,lampLand.Depth,lampPose.Depth,fixedLamps.Depth,fixturePose.Depth,sunPose.Filtered,lampPose.Filtered,fixturePose.Filtered,listMap,geometry,albedo,spread,outgoing,nearBounce,intervalsA,intervalsB,resolved,frontChart.Depth,
             finishes,scattered,nearDirection,directionsA,directionsB,resolvedDirection,ceilingMap,ceilingScratch,roomRoutes,overhead.Depth})
         {
             uint id=image.Id;
