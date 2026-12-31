@@ -173,6 +173,9 @@ internal sealed partial class SpriteLandscape
                 continue;
             }
             var stack=map.TerrainStack(x,y,structures[i]).ToArray();
+            // The stamp supplies the paint. Its structural role selects
+            // the same baked body for full and alpha-stencilled placements.
+            if(DoubleCourse.Variant(placement.Asset.Key))stack[0]=stack[0] with {Tile=placement.Asset};
             sources[i]=stack[0];
             bool rim=stairReturns.TryGetValue(i,out int flightIndex);
             if(!rim && (stack.Length<2 || (stack[0].Profile??stack[0].Ink) is not { } mask || mask.All(c=>c>>24>=128)))continue;

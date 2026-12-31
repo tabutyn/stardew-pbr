@@ -14,11 +14,14 @@ internal static class TerrainCatalog
     internal static readonly SpriteKey FloorGrid=new("terrain",0);
     internal static IEnumerable<SpriteKey> Registered()
     {
+        foreach(string side in new[]{TrackBeds.West,TrackBeds.East})
+        for(int i=-1;i<=TrackBeds.Stages;i++)yield return new(side,i);
         foreach(string family in new[]{"outdoorsTileSheet","outdoorsTileSheet2","town"})
         for(int id=0;id<4096;id++)
         {
             var key=new SpriteKey(family,id);
             if(SpriteTile.Profile(key).Kind!=ReliefKind.Floor)yield return key;
+            if(DoubleCourse.Infill(key) is { } middle)yield return middle;
         }
     }
 

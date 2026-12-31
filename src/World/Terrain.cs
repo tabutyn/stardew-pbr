@@ -567,15 +567,11 @@ internal sealed partial class Terrain
         face=world.Forms;
         floor=new short[n];
         distance=new byte[n];
-        // The native Forest survey solves the complete connected fields
-        // and stairs. A cropped walk solve can lift a bank before the
-        // survey later returns its field to the correct datum.
-        bool forestSurvey=f.World.ForestBluffs && f.ElevationEdits is {NativeGuides.Length:>0};
         Landscape=f.TerrainSprites?.Landscape;
         bool composite=f.TerrainSprites?.Mixed==true &&
             (tiles.Any(SiteOwned) || f.ElevationEdits?.Authored().HasEdits==true);
         bool assembled=Landscape!=null && !composite;
-        var walk=assembled || f.FarmCliffs || forestSurvey?null:WalkLevels.Solve(tiles,columns,terraceRise);
+        var walk=assembled || f.FarmCliffs?null:WalkLevels.Solve(tiles,columns,terraceRise);
         bool quarry=tiles.Any(t=>t.QuarryLanding);
         bool westGorge=tiles.Any(t=>t.WestGorgeLanding);
         bool upperQuarry=tiles.Any(t=>t.QuarryUpperToe);
@@ -657,6 +653,11 @@ internal sealed partial class Terrain
             FitCliffGrass(f);
         }
         if(composite)PlaceLandscape(f,true);
+        if(tiles.Any(t=>t.RailBluffBand is RailBasin.Track or TrackBeds.Shelter))
+        {
+            world.Stage=SurfaceInput.Sprite;
+            PlaceTracks(f);
+        }
         world.Stage=SurfaceInput.Crossing;
         FinishFloor(f);
         world.Publish();
@@ -926,7 +927,7 @@ internal sealed partial class Terrain
         if(tiles.Any(t=>t.IslandWestLanding))FitIslandWestLanding(f);
         if(tiles.Any(t=>t.ForestFarmRim))FitForestFarmRim(f);
         if(tiles.Any(t=>t.BackwoodsBand!=0))FitBackwoodsTrail(f.Area);
-        if(tiles.Any(t=>t.RailBluffBand!=0))RailBluff.SurveyRailroad(f,new(this,nameof(RailBluff.SurveyRailroad)));
+        if(tiles.Any(t=>t.RailBluffBand is not (0 or RailBasin.Track or TrackBeds.Shelter)))RailBluff.SurveyRailroad(f,new(this,nameof(RailBluff.SurveyRailroad)));
         world.Stage=SurfaceInput.Landing;
         FitNativeWalk(f);
         world.Stage=SurfaceInput.Shore;
@@ -1026,6 +1027,7 @@ internal sealed partial class Terrain
         world.Stage=SurfaceInput.Guide;
         ApplyElevationEdits(f);
         world.Stage=SurfaceInput.Stone;
+        if(Landscape==null)PlacePartialCourses(f);
         if(hilltop)FitHilltopShelves(f);
         if(!f.FarmCliffs && f.Profiles is {WetCliffs.Count:>0} coastal)FitWetCliffs(coastal);
         if(f.Profiles is {SewerGrates.Count:>0} sewer)FitSewerGrates(f,sewer);
@@ -1067,7 +1069,7 @@ internal sealed partial class Terrain
             var data=Tile(x,y);
             // Byte shadow columns cannot describe faces below zero.
             // Store their signed floor, even on rock spanning a wet tile.
-            if((f.World.ForestBluffs || data.WildernessPerimeter) && GradedCourse(i) && Corners(i).Bottom<0)
+            if(GradedCourse(i) && Corners(i).Bottom<0)
             {
                 (lowerFaces??=new()).Add(i);
                 continue;
@@ -1197,6 +1199,7 @@ internal sealed partial class Terrain
         WriteIslandOutletShell(f.Area,first,end);
         OpenPortal(f,first,end);
         OpenCliffMouths(first,end);
+        OpenTracks(f,first,end);
         void WriteGrade(int x,int y,float a,float b)=>WriteSpan(x,y+a,a,y+1+b,b);
         void WriteSpan(int x,float start,float a,float finish,float b)
         {
@@ -1618,6 +1621,7 @@ internal sealed partial class Terrain
         if((uint)x<w && (uint)(foot-1)<h && Tile(x,foot-1) is {Deck:true} deck &&
             (deck.TimberDeck || deck.BeachPier))
             return deck.SurfaceZ??0;
+        if((uint)x<w && (uint)(foot-1)<h && Tile(x,foot-1).RailBluffBand==RailBasin.Track)return 0;
         if(farmFeet.Count!=0 && (uint)x<w && farmFeet.TryGetValue((foot-1)*w+x,out short low))return low;
         return BareSupport(x,foot);
     }

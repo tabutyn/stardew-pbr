@@ -213,14 +213,14 @@ internal sealed partial class CliffRegions
 
 internal sealed partial class Terrain
 {
-    bool ApplyForestTerraces(Frame frame,ElevationEdits raw,bool restored=false)
+    bool ApplyForestTerraces(Frame frame,ElevationEdits raw)
     {
         var net=new CliffNetwork(raw);
         var regions=new CliffRegions(net,ForestLines.Size,ForestLines.Size,CliffRegions.ForestSeams(net));
         // A tall southern bluff spans two levels. The intermediate
         // river shelf and the short west face each span just one.
         int step=frame.Reconstruction.Calibrated?frame.Reconstruction.CliffRise:WalkLevels.Rise;
-        var courses=regions.ForestCourses(net,step,restored && frame.Reconstruction.Calibrated);
+        var courses=regions.ForestCourses(net,step,frame.Reconstruction.Calibrated);
         // A small independent drawing without a Forest survey still
         // uses the ordinary local stroke solver.
         if(courses.Count==0 || raw.NativeGuides.Length==0 && courses.Count==1)return false;

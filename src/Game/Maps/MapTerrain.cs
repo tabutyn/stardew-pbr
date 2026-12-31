@@ -266,12 +266,13 @@ internal static partial class MapTerrain
             Cell(layer,x,y) is {TileSheet:{SheetWidth:16} sheet} tile &&
             Path.GetFileNameWithoutExtension(sheet.ImageSource.Replace((char)92,'/'))
                 .EndsWith("_outdoorsTileSheet2",StringComparison.OrdinalIgnoreCase)?tile.TileIndex:Stone(Cell(layer,x,y));
-        bool railBluff=siteName=="Railroad" && RailBluff.Native(IslandStone,(x,y)=>RailroadArt(back,x,y));
+        var tracks=sprites?.Tracks??TrackBeds.Measure(back?.LayerWidth??0,back?.LayerHeight??0,BackTile);
+        bool railBluff=tracks.Runs.Count>0 && RailBluff.Native(IslandStone,(x,y)=>RailroadArt(back,x,y));
         bool railUpper=railBluff && RailBluff.NativeUpper(IslandStone);
-        bool railEast=siteName=="Railroad" && RailApproach.Native(IslandStone,(x,y)=>RailroadArt(back,x,y));
-        bool railWest=siteName=="Railroad" && RailApproach.NativeWest(IslandStone);
-        var basin=siteName=="Railroad" && back!=null?
-            RailBasin.Measure(back.LayerWidth,back.LayerHeight,BackTile,WallTile,FrontTile):null;
+        bool railEast=railBluff && RailApproach.Native(IslandStone,(x,y)=>RailroadArt(back,x,y));
+        bool railWest=railBluff && RailApproach.NativeWest(IslandStone);
+        var basin=railBluff && railWest && railEast && back!=null?
+            RailBasin.Measure(back.LayerWidth,back.LayerHeight,tracks,WallTile,FrontTile):null;
         var railTerrace=railBluff?RailBluff.Terrace((x,y)=>RailroadArt(back,x,y)>=0 &&
             !location.Water(x,y) && (railWest || railUpper && x>=22 || RailBluff.OnShelf(IslandStone(x,y)) ||
                 location.Passable(new Microsoft.Xna.Framework.Vector2(x,y))),railUpper):null;
@@ -484,6 +485,13 @@ internal static partial class MapTerrain
             {
                 railBand=basin.Join(x,y,railBand,WallTile(x,y),FrontTile(x,y));
                 if(railBand>=RailBasin.Floor)foot=0;
+            }
+            bool sleeper=tracks.Contains(x,y);
+            if(nativeCliff && !molten && (sleeper || tracks.Return(x,y)!=null))
+            {
+                railBand=sleeper?RailBasin.Track:TrackBeds.Shelter;
+                foot=0;
+                stair=0;
             }
             if(railBand is RailBluff.Face or RailBluff.Upper or RailApproach.NorthWall or
                 RailApproach.YardWall or RailApproach.MixedStairCheek or RailApproach.EastWalk or RailApproach.EastReturn or

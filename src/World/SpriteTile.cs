@@ -49,6 +49,9 @@ internal sealed partial class SpriteTile
     internal static (ReliefKind Kind,int Row) Profile(SpriteKey key)
     {
         int id=key.Id;
+        if(key.Family==TrackBeds.East)return (ReliefKind.EastHigh,0);
+        if(key.Family==TrackBeds.West)return (ReliefKind.WestHigh,0);
+        if(DoubleCourse.Variant(key))return (ReliefKind.Face,1);
         if(key.Family=="outdoorsTileSheet2")return id switch {
             // Alternate stone, vine-covered mid-wall and landing returns.
             83=>(ReliefKind.SouthHigh,0),

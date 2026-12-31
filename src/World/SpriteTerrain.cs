@@ -138,7 +138,7 @@ internal sealed partial class Terrain
         if(Reserved(x,y))
         {
             var tile=Tile(x,y);
-            return IsFace(y*w+x) || tile.Cliff!=null || tile.RailBluffBand==RailBasin.Rim;
+            return IsFace(y*w+x) || tile.Cliff!=null || tile.RailBluffBand is RailBasin.Rim or TrackBeds.Shelter;
         }
         return Landscape.At((x+layerX)/16,(y+layerY)/16).Asset?.Barrier==true;
     }

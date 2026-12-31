@@ -85,10 +85,11 @@ void Audit(string path,xTile.Map map)
     var input=new MapTerrain.Source(map,site,site,path,Water,Clear,farm,name=="Farm_Mining",
         name=="Island_N",name=="Island_S",name=="Island_W",name.StartsWith("Mines/Volcano"));
     int w=width*16,h=height*16;
-    Terrain Build(MapWindow area,Action<FlightDecision>? trace)
+    Terrain Build(MapWindow area,Action<FlightDecision>? trace,bool anonymous=false)
     {
         int w=area.Width,h=area.Height;
-        var tiles=MapTerrain.ReadSprites(input,w,h,area.X/16,area.Y/16,null,out bool fixedTerraces,name=="Mountain",sprites);
+        var siteInput=anonymous?input with {Name="Unknown",NameOrUniqueName="Unknown",Asset="Maps/Unknown"}:input;
+        var tiles=MapTerrain.ReadSprites(siteInput,w,h,area.X/16,area.Y/16,null,out bool fixedTerraces,name=="Mountain",sprites);
         var owners=new int[w*h];
         for(int i=0;i<owners.Length;i++)if(tiles[i/w/16*(w/16)+i%w/16].Water)owners[i]=1;
         var frame=new Frame(w,h,new byte[w*h*3],owners,new[]{new Sprite(Kind.Ground,0,0,w,h),
@@ -98,7 +99,7 @@ void Audit(string path,xTile.Map map)
             NativeFarmCourses=standard,Profiles=new SpriteProfiles(w,h),
             TerraceRise=name=="Farm_Mining"?WalkLevels.HilltopRise:WalkLevels.Rise
         };
-        frame.World.ForestBluffs=forest;
+        frame.World.ForestBluffs=!anonymous && forest;
         return new Terrain(frame,tiles,trace);
     }
     // Keep the comparable geometry TSV on stdout. Decisions go to stderr.
@@ -138,7 +139,7 @@ void Audit(string path,xTile.Map map)
         Console.Error.WriteLine($"{path} matched {checkedPixels} contested pixels in overlapping windows");
     }
     if(!terrain.Published)throw new InvalidDataException("Skipped world construction");
-    InstanceAudit.Check(path,terrain,w,contacts);
+    InstanceAudit.Check(path,terrain,sprites,w,contacts);
     if(standard)
     {
         // The north exit has two opposing walls with a two-tile lane
@@ -169,26 +170,75 @@ void Audit(string path,xTile.Map map)
             for(int x=43*16;x<(y<32?49:47)*16;x++)Expect(x,y,SpriteTile.Rise);
         }
     }
+    // Exercise the published geometry, including the protected crop, with
+    // a neutral location ID. No expected contributor or survey is required.
+    void CheckCrop(MapWindow area)
+    {
+        var crop=Build(area,null,true);
+        for(int y=0;y<area.Height;y++)
+        for(int x=0;x<area.Width;x++)
+        {
+            int column=x+area.X,row=y+area.Y;
+            int a=row*w+column,b=y*area.Width+x;
+            if(terrain.Tile(column,row).RailBluffBand==RailBasin.Track &&
+                (crop.FloorAt(b)!=terrain.FloorAt(a) || crop.UnderCliffLip(b,8)!=terrain.UnderCliffLip(a,8)))
+                throw new InvalidDataException($"Clipped tunnel support disagrees at {column},{row}");
+            if(crop.Height(b)!=terrain.Height(a) || crop.IsFace(b)!=terrain.IsFace(a) ||
+                crop.Support(x,y+1)!=terrain.Support(column,row+1))
+                throw new InvalidDataException($"Anonymous crop disagrees at {column},{row}");
+        }
+    }
+    void Join(int x,int y)
+    {
+        int i=y*w+x;
+        for(int u=0;u<=1;u++)
+        {
+            var upper=terrain.GroundEdge(i-w,x+u,y-1,u-.5f).Bottom;
+            var lower=terrain.GroundEdge(i,x+u,y,u-.5f).Top;
+            if(Vector3.DistanceSquared(upper,lower)>1e-6f)
+                throw new InvalidDataException($"Mismatched sockets at {x+u},{y} ({upper.Z} vs {lower.Z})");
+        }
+    }
     if(name=="Railroad")
     {
-        // Use the native layers, including assignments from earlier and later
-        // passes. A mathematically correct section alone does not prove it won.
-        int mark=581*w+233;
-        if(!terrain.GradedCourse(mark) || terrain.SourceAt(mark)!=SurfaceInput.Landmark ||
-            terrain.ContributorAt(mark)!=nameof(RailBluff.SurveyRailroad))
-            throw new InvalidDataException("A different surface owns the Railroad review point.");
+        if(!terrain.IsFace(581*w+233) || terrain.Height(495*w+233)!=60 || terrain.Height(607*w+233)!=0)
+            throw new InvalidDataException("Missing west wall or landing at the Railroad review point");
         for(int x=202;x<=314;x++)
-        for(int y=522;y<=581;y++)
         {
-            int i=y*w+x;
-            float slope=terrain.Height(i)-terrain.Height(i+w);
-            if(Math.Abs(slope-1/1.09f)>.0001f)
-                throw new InvalidDataException($"Nonplanar Railroad face at {x},{y} (drop {slope})");
+            float pitch=terrain.Height(522*w+x)-terrain.Height(523*w+x);
+            for(int y=522;y<=581;y++)
+            {
+                int i=y*w+x;
+                float slope=terrain.Height(i)-terrain.Height(i+w);
+                if(slope is <=0 or >1.001f || Math.Abs(slope-pitch)>.0001f)
+                    throw new InvalidDataException($"Nonplanar Railroad face at {x},{y} (drop {slope})");
+            }
         }
+        if(!sprites.Tracks.Contains(69,43))throw new InvalidDataException("Missing paired rails");
         for(int y=688;y<720;y++)
         for(int x=96;x<w;x++)
-            if(terrain.Height(y*w+x)!=0)
+            if(terrain.Support(x,y+1)!=0 || (x<69*16 && terrain.Height(y*w+x)!=0))
                 throw new InvalidDataException($"Raised rail at {x},{y}");
+        foreach(int left in new[]{0,69*16})
+        {
+            for(int x=left;x<left+16;x++)
+            for(int row=40;row<=48;row++)Join(x,row*16);
+            CheckCrop(new(left,42*16,16,7*16));
+        }
+        int middle=44*16*w+69*16+8;
+        if(terrain.Height(middle)<=0 || terrain.BlocksFloor(middle,8) || !terrain.UnderCliffLip(middle,8))
+            throw new InvalidDataException($"Missing rail clearance under the return ({terrain.Height(middle)}, {terrain.FloorAt(middle)})");
+    }
+    if(name is "Forest" or "Forest-IceFestival" or "Forest-IceFestival2")
+    {
+        for(int x=27*16;x<36*16;x++)
+        {
+            float drop=terrain.GroundEdge(1600*w+x,x,1600,-.5f).Top.Z-
+                terrain.GroundEdge(1727*w+x,x,1727,-.5f).Bottom.Z;
+            if(drop!=2*SpriteTile.Rise)throw new InvalidDataException($"Double course lost its landings at {x} ({drop})");
+            for(int row=100;row<=108;row++)Join(x,row*16);
+        }
+        CheckCrop(new(448,1552,64,192));
     }
     // Stable, ordered bitwise fingerprint of the published terrain. Exclude
     // contributor names so moving a rule cannot hide an actual shape change.

@@ -9,7 +9,7 @@ static class InstanceAudit
     readonly record struct Edge(int X,int Y,bool South);
     readonly record struct Sample(string Source,float A,float B);
 
-    internal static void Check(string path,Terrain terrain,int width,bool contacts)
+    internal static void Check(string path,Terrain terrain,TerrainSpriteMap map,int width,bool contacts)
     {
         var ends=new Dictionary<Edge,Sample>();
         var starts=new Dictionary<Edge,Sample>();
@@ -21,7 +21,12 @@ static class InstanceAudit
             parts++;
             int left=(int)offset.X,top=(int)(offset.Y-offset.Z);
             string name=$"{left/16},{top/16} {instance.Source?.Source.Layer} {asset.Key.Family}#{asset.Key.Id}";
-            if(instance.Source is not { } layer || layer.Source.Id!=asset.Key.Id || layer.Source.Family!=asset.Key.Family)
+            // A tunnel roof spans several stamps. Validate the exact piece
+            // selected by the whole native run, including the side and stage.
+            if(instance.Source is { } layer
+                ? layer.Source.Id!=asset.Key.Id || layer.Source.Family!=asset.Key.Family &&
+                    DoubleCourse.Infill(new(layer.Source.Family,layer.Source.Id))!=asset.Key
+                : map.Tracks.Return(left/16,top/16)!=asset.Key)
                 throw new InvalidDataException($"Rock has no matching native source at {name}");
             var model=part.Model;
             if(model.Vertices!=asset.Model.Vertices || model.Indices.Length!=part.Panels.Length*6 ||
