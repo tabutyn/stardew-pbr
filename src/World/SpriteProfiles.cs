@@ -285,7 +285,7 @@ internal sealed class SpriteProfiles
         // Bounds measured after compositing can exclude a whole root or
         // split a plant where an adjacent rail or leaf was drawn last.
         var fitted=sprite;
-        if(tree.RootFrame && sprite.Kind==Kind.Canopy)
+        if((tree.RootFrame || tree.CompleteArt) && sprite.Kind==Kind.Canopy)
             fitted=sprite with {X=tree.X-tree.Width/2,Y=tree.Y-tree.Height,Width=tree.Width,Height=tree.Height};
         else if(tree.Top>0 && sprite.Kind==Kind.Canopy)
         {

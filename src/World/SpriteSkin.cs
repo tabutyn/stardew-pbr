@@ -24,8 +24,8 @@ internal static class SpriteSkin
             bool stencil=frame.World.StencilOwners.Contains(id) || FarmKitchen.Model(sprite.Design) ||
                 sprite.Design is Design.MapCarpenterGarage or Design.MapCarpenter;
             bool machine=Builder.AuthoredCraftablePaint(sprite.Design);
-            bool completePaint=machine || Builder.FarmObeliskModel(sprite.Design) || Builder.PetBowlModel(sprite.Design) || sprite.Design is Design.Mill or Design.ShippingBin or Design.Hut;
-            bool measured=sprite.Design==Design.FurnitureTubeTV || Builder.MeasuredBuilding(sprite.Design) || Builder.MeasuredCraftable(sprite.Design);
+            bool completePaint=frame.World.Objects.ContainsKey(id) || machine || Builder.FarmObeliskModel(sprite.Design) || Builder.PetBowlModel(sprite.Design) || sprite.Design is Design.Mill or Design.ShippingBin or Design.Hut;
+            bool measured=frame.World.Objects.ContainsKey(id) && BuildingModels.Supports(sprite.Design) || sprite.Design==Design.FurnitureTubeTV || Builder.MeasuredBuilding(sprite.Design) || Builder.MeasuredCraftable(sprite.Design);
             bool wreck=sprite.Design==Design.MapWreck;
             bool cabin=IslandArt.IsCabin(sprite.Design);
             bool tent=sprite.Design==Design.MapIslandTent;

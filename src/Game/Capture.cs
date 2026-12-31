@@ -1127,6 +1127,7 @@ internal sealed partial class Capture
             atlas.Coverage?.Include(q.Uv.X,q.Uv.Y,q.Span.X,q.Span.Y);
             draws.Add(new(atlas,q.Clip,q.Origin,q.Right,q.Down,q.Uv,q.Span,q.Tint));
         }
+        ReadObjectAssets(farm,Pixels);
         // Blue snow and blue water can share a palette. Read the matching
         // snow-free tile solely for material, keeping the winter color,
         // transparency, draw order and explicit map properties intact.
@@ -2027,7 +2028,16 @@ internal sealed partial class Capture
         bool basket=tex.Name=="maps/springobjects" && tex.Art!=null && r.X==16 && s.Y==16 && r.Y==0 && s.X==0 &&
             CrabBasket.Frame(tex.Width/16,new(xy.X,xy.Y),new(q.Span.X,q.Span.Y)) &&
             crabPots.Any(p=>CrabBasket.Position(new(p.X,p.Y),new(lo.X,lo.Y)));
-        if(basket)
+        var native=NativeBuilding(tex,lo,hi);
+        if(native!=null)
+        {
+            k=native.Kind;
+            model=native.Design;
+            anchor=native.Foot;
+            depth=native.Depth;
+            shape=world.Paint[native.Owner];
+        }
+        else if(basket)
         {
             model=Design.CrabPot;
             k=Kind.Prop;
@@ -2166,7 +2176,8 @@ internal sealed partial class Capture
             tx=wall.Left-region.X;ty=wall.Top-region.Y;anchor=wall.Bottom-region.Y;
             depth=1;
         }
-        int id=sign>=0?sign:placed;
+        int id=native?.Owner??(sign>=0?sign:placed);
+        if(k==Kind.Canopy && shape is {CompleteArt:true,ProxyOwner:>=0})id=shape.ProxyOwner;
         if(border.Trim is { } cap)
         {
             id=RoomCap(tx,ty,cap);
@@ -2708,7 +2719,7 @@ internal sealed partial class Capture
                 }
             }
         }
-        if(preserve && !obeliskBody && rx>lx && by>uy)
+        if(preserve && !world.Objects.ContainsKey(id) && !obeliskBody && rx>lx && by>uy)
         {
             var bounds=new Rectangle(lx,uy,rx-lx,by-uy);
             silhouettes[id]=silhouettes.TryGetValue(id,out var prior)?Rectangle.Union(prior,bounds):bounds;
@@ -2952,8 +2963,8 @@ internal sealed partial class Capture
         foreach(var tree in forest.Values)
         {
             SeatRoot(tree);
-            if(parts.TryGetValue((Kind.Canopy,tree.X,tree.Y),out var id))
-                anchors[id]=(tree.Y+tree.Lift,0);
+            if(tree.ProxyOwner>=0)
+                anchors[tree.ProxyOwner]=(tree.Y+tree.Lift,0);
         }
         foreach(var (root,tree) in trees)
         {
