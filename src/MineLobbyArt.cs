@@ -60,8 +60,9 @@ internal static class MineLobbyArt
             return index is 130 or 131?y>=7 && (rail || y<13):
                 rail || y is >=3 and <7 || y is >=9 and <12 && index is 146 or 147;
         }
-        if(design==Design.MapMineHatch)
-            return x is >=1 and <15 && (y<=2 || y is >=8 and <=10 || x is 1 or 2 or 13 or 14 && y<13);
+        // The entire cutout is painted on transparent pixels. The open
+        // bore and lower rungs are part of this sprite too.
+        if(design==Design.MapMineHatch)return index==173;
         if(design!=Design.MapMineHoist)return true;
         if(index==51)return true;
         if(index<=6)return y>=10 || y>=6 && x is >=4 and <11 && green-blue<9;
@@ -157,7 +158,7 @@ internal sealed partial class Builder
         Box(3,4.75f,10.75f,12,-24,2);
         Box(11.25f,13,10.75f,12,-24,2);
         foreach(int z in new[]{0,-5,-10,-15,-20,-23})
-            Box(2.75f,13.25f,11.75f,12.25f,z-.9f,z+.25f);
+            Box(2.75f,13.25f,11.2f,12.65f,z-.85f,z+.4f);
     }
 
     void MapMineSupply()=>Turn(8,7,7,6,16,(0,.72f),(3,.94f),(7,1),(11,.94f),(13,.80f));

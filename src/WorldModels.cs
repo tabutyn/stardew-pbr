@@ -188,7 +188,11 @@ internal sealed partial class Survey
         // This keeps a local lantern from submitting the whole map.
         var tiles=new Dictionary<(int,int),MeshBuilder>();
         if(s.Terrain is { } land)
+        {
             foreach(var (_,part,offset) in land.Instances)instances.Add(new(part.Model,offset));
+            foreach(var lantern in land.CaveBulbs.Values)
+                instances.Add(new(CaveLantern.Metal,lantern.Center,lantern.Owner));
+        }
         void Add(Vector3 a,Vector3 b,Vector3 c,Vector3 d)
         {
             var key=((int)MathF.Floor(a.X/64)*64,(int)MathF.Floor(a.Y/64)*64);

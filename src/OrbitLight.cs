@@ -388,6 +388,8 @@ internal sealed class OrbitLight
 
     void IndexFixtures()
     {
+        foreach(var lamp in scene.WallLights)
+            AddFixture(lamp,false);
         foreach(var (id,fixture) in scene.Frame.World.Fixtures)Index(id,fixture.Sources());
         foreach(var (id,hearth) in scene.Frame.World.Hearths)if(hearth.Lit)Index(id,hearth.Sources());
 
@@ -410,16 +412,22 @@ internal sealed class OrbitLight
             foreach(var source in sources)
             {
                 var light=source with {Position=source.Position+origin};
-                var point=light.Position;
-                float reach=light.Reach;
-                emitters.Add((new(point,light.Tint,reach,ModelLights.GlowingPost(proxy.Art.Design)?id:int.MinValue,
-                    proxy.Art.Design==Design.MapMarket?id:-1,switched || proxy.Art.Design is Design.FurnitureTubeTV or Design.MapMarket,light.NightOnly),proxy.Art.Design==Design.PortalFigure));
-                for(int y=(int)Floor((point.Y-reach)/64);y<=(int)Floor((point.Y+reach)/64);y++)
-                for(int x=(int)Floor((point.X-reach)/64);x<=(int)Floor((point.X+reach)/64);x++)
-                {
-                    if(!nearbyFixtures.TryGetValue((x,y),out var cell))nearbyFixtures[(x,y)]=cell=new();
-                    cell.Add((light,ModelLights.GlowingPost(proxy.Art.Design)?id:int.MinValue,proxy.Art.Design==Design.PortalFigure,proxy.Art.Design==Design.MapMarket?id:-1));
-                }
+                AddFixture(new(light.Position,light.Tint,light.Reach,ModelLights.GlowingPost(proxy.Art.Design)?id:int.MinValue,
+                    proxy.Art.Design==Design.MapMarket?id:-1,switched || proxy.Art.Design is Design.FurnitureTubeTV or Design.MapMarket,light.NightOnly),proxy.Art.Design==Design.PortalFigure);
+            }
+        }
+
+        void AddFixture(Emitter source,bool pulse)
+        {
+            var point=source.Point;
+            float reach=source.Reach;
+            emitters.Add((source,pulse));
+            var light=new FixtureEmitter(point,source.Color,reach,source.NightOnly);
+            for(int y=(int)Floor((point.Y-reach)/64);y<=(int)Floor((point.Y+reach)/64);y++)
+            for(int x=(int)Floor((point.X-reach)/64);x<=(int)Floor((point.X+reach)/64);x++)
+            {
+                if(!nearbyFixtures.TryGetValue((x,y),out var cell))nearbyFixtures[(x,y)]=cell=new();
+                cell.Add((light,source.Exclude,pulse,source.Sign));
             }
         }
     }
@@ -471,6 +479,7 @@ internal sealed class OrbitLight
         }
         // Orbit applies direct exposure to the whole color, while the
         // live pass splits it across diffuse and additive channels.
+        if(CaveLantern.Owns(emittingPost))return cosine*CaveLantern.Energy(dd,-ray);
         return cosine*(torch?.46f*Lighting.TorchEnergy(dd):.85f*fall*Sqrt(fall)/(1+dd/(range*15)));
     }
 

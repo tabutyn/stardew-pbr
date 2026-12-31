@@ -111,6 +111,11 @@ internal static class SpriteSkin
                     proxies[id]=proxy with {Mesh=null,Depth=0};
                 continue;
             }
+            if(sprite is {Design:Design.MapMineHatch,Width:16,Height:16})
+            {
+                proxies[id]=proxy with {Mesh=MineShaftMouth.Fit(template,mask)};
+                continue;
+            }
             if(art!=null && sprite is {Design:Design.MapSaloonStool,Width:16,Height:32})
             {
                 var stool=Builder.FitSaloonStool(mask);

@@ -15,6 +15,18 @@ float fixtureEnergy(float fall,float d2) {
     if(underground!=0)return .53*fall*sqrt(fall)/(1.+d2/6650.);
     return 1.45*fall*fall/(1.+d2/2050.);
 }
+// A single point behind a metal retaining ring projects a black hoop.
+// Integrate the visible fraction of the luminous glass over the actual
+// shade and ring cross section. All other occluders use triangle depth.
+// Direction is source to receiver in stored (unscaled) mesh units.
+float aperture(vec3 d,float kind) {
+    if(kind<1.5)return 1.;
+    float slope=d.z/max(length(d.xy),.001);
+    float clearTop=smoothstep(-2.,2.,2.85-2.25*slope);
+    float inner=smoothstep(-2.,2.,-3.23-1.72*slope);
+    float outer=smoothstep(-2.,2.,-2.85-2.*slope);
+    return min(clearTop,1.-max(0.,outer-inner));
+}
 float floorFill(){return underground!=0?.18:.10;}
 uniform vec4 tileGrid;
 vec4 entry(float address) {
@@ -349,11 +361,15 @@ void main() {
         if(fall<=0.0 || d2<.0001 || (ink.w>=0.0 && ink.w==color.w))continue;
         vec4 slots=entry(address+2.);
         if(slots.w>0. && !actor && d2<225.) {
-            // The fitted light stands off the glass along the art camera ray.
-            // Its own bright filament glows even behind the lamp housing.
-            vec2 delta=vec2(ray.x,source.y-source.z-point.y+point.z);
-            bulb=max(bulb,(1.-smoothstep(1.,19.,dot(delta,delta)))*min(1.,color.r));
+            // Only surfaces within the fixture receive its glass emission.
+            vec3 local=source.xyz-point;
+            float glass=(1.-smoothstep(1.85,2.15,length(local.xy)))*(1.-smoothstep(2.8,3.35,abs(local.z)));
+            vec2 delta=vec2(ray.x,local.y-local.z);
+            float glow=slots.w>1.5?glass*(1.55-.95*smoothstep(.8,2.9,abs(local.z)))
+                :1.-smoothstep(1.,19.,dot(delta,delta));
+            bulb=max(bulb,glow*min(1.,color.r));
         }
+        color.rgb*=aperture(point-source.xyz,slots.w);
         float fraction=source.w>0.?baked*smoothstep(28.,48.,sqrt(d2)):0.;
         if(fraction>=.9999)continue;
         vec3 l=ray*inversesqrt(d2);
@@ -366,7 +382,7 @@ void main() {
                 vec3 uv=cube(-ray+face.xyz*offset,slots.x,localGrid.xyz,face.xyz);
                 float visible=step(uv.z,SAMPLE(fixtures,uv.xy).r);
                 if(underground!=0 && slots.w>0. && cliff && d2<1024.) {
-                    // Filter the near-field rim shadow on the receiving
+                    // Filter the near-field rock shadow on the receiving
                     // plane. Reproject each tap so it cannot cross atlas
                     // slots at the seams between cube faces.
                     vec3 tx=normalize(cross(face.xyz,abs(face.z)<.9?vec3(0,0,1):vec3(1,0,0)));

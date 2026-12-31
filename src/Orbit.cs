@@ -28,7 +28,7 @@ internal readonly record struct OrbitDrag(Orbit Start,int X,int Y)
 // Immutable map patches shared by the art camera, free camera and lights.
 internal sealed class WorldMesh
 {
-    internal readonly record struct Patch(Vector3 A,Vector3 B,Vector3 C,Vector3 D,Vector3 N,bool UnderDeck,bool Unpainted=false,bool RockSide=false,bool PaintHiddenGround=false,bool Liquid=false,bool Transmits=false);
+    internal readonly record struct Patch(Vector3 A,Vector3 B,Vector3 C,Vector3 D,Vector3 N,bool UnderDeck,bool Unpainted=false,bool RockSide=false,bool PaintHiddenGround=false,bool Liquid=false,bool Transmits=false,uint FixtureInk=0);
     internal readonly List<Patch> Ground=new();
     internal int AssetStart,AssetEnd;
     internal readonly List<CliffWall> Walls=new();
@@ -581,7 +581,7 @@ internal sealed partial class Survey
                 for(int j=batch.Start;j<batch.End;j++)
                 {
                     var p=mesh.Ground[j];
-                    Quad(p.A,p.B,p.C,p.D,p.N,p.UnderDeck,p.Unpainted,p.RockSide,p.PaintHiddenGround,p.Liquid,p.Transmits);
+                    Quad(p.A,p.B,p.C,p.D,p.N,p.UnderDeck,p.Unpainted,p.RockSide,p.PaintHiddenGround,p.Liquid,p.Transmits,p.FixtureInk);
                 }
             }
         }
@@ -1319,8 +1319,6 @@ internal sealed partial class Survey
                     scene.Frame.World.PortalStone==null?-1:BackwoodsPortal.East-area.X);
                 if(collecting)CliffWall.Assemble(mesh!,start,area);
             }
-            foreach(var panel in land.CaveLampPanels())
-                Quad(panel.A,panel.B,panel.C,panel.D,panel.N,transmits:panel.Glass);
             foreach(var edge in land.CaveWalls())
             {
                 // Turn from the painted silhouette into the continuous
@@ -1334,6 +1332,13 @@ internal sealed partial class Survey
                 Quad(edge.A,edge.B,b,a,edge.N,unpainted:true,rockSide:true);
             }
             if(collecting)mesh!.AssetStart=mesh.Ground.Count;
+            foreach(var lamp in land.CaveBulbs.Values)
+            foreach(var panel in CaveLantern.Panels)
+            {
+                var p=lamp.Center;
+                Quad(p+panel.A,p+panel.B,p+panel.C,p+panel.D,panel.N,transmits:panel.Glass,
+                    fixtureInk:panel.Glass?lamp.Wick:panel.N.Z>0?0xff637889u:0xff353138u);
+            }
             foreach(var (_,part,offset) in land.Instances)
                 foreach(var p in part.Panels)
                     Quad(p.A+offset,p.B+offset,p.C+offset,p.D+offset,p.Normal,rockSide:p.RockSide);
@@ -1966,12 +1971,12 @@ internal sealed partial class Survey
         }
     }
 
-    void Quad(Vector3 a,Vector3 b,Vector3 c,Vector3 d,Vector3 normal,bool underDeck=false,bool unpainted=false,bool rockSide=false,bool paintHiddenGround=false,bool liquid=false,bool transmits=false)
+    void Quad(Vector3 a,Vector3 b,Vector3 c,Vector3 d,Vector3 normal,bool underDeck=false,bool unpainted=false,bool rockSide=false,bool paintHiddenGround=false,bool liquid=false,bool transmits=false,uint fixtureInk=0)
     {
         if(bake!=null){if(!transmits)bake.Quad(a,b,c,d);return;}
         if(collecting)
         {
-            mesh!.Ground.Add(new(a,b,c,d,normal,underDeck,unpainted,rockSide,paintHiddenGround,liquid || underDeck,transmits));
+            mesh!.Ground.Add(new(a,b,c,d,normal,underDeck,unpainted,rockSide,paintHiddenGround,liquid || underDeck,transmits,fixtureInk));
             return;
         }
         if(unpainted && artAngle)return;
@@ -2024,10 +2029,11 @@ internal sealed partial class Survey
             return;
         }
         a=Project(a);b=Project(b);c=Project(c);d=Project(d);
-        uint ink=unpainted && !rockSide && !underDeck && !paintHiddenGround?OrbitArt.UnpaintedBuilding:0;
+        uint ink=!artAngle && fixtureInk!=0?fixtureInk:
+            unpainted && !rockSide && !underDeck && !paintHiddenGround?OrbitArt.UnpaintedBuilding:0;
         bool backFloor=paintHiddenGround && unpainted && !rockSide && !underDeck && scene.Terrain?.Landscape!=null;
-        Triangle(a,b,c,normal,height,underDeck,spriteInk:ink,rockSide:rockSide,backFloor:backFloor);
-        Triangle(a,c,d,normal,height,underDeck,spriteInk:ink,rockSide:rockSide,backFloor:backFloor);
+        Triangle(a,b,c,normal,height,underDeck,spriteInk:ink,rockSide:rockSide,backFloor:backFloor,fixtureMetal:fixtureInk!=0 && !transmits);
+        Triangle(a,c,d,normal,height,underDeck,spriteInk:ink,rockSide:rockSide,backFloor:backFloor,fixtureMetal:fixtureInk!=0 && !transmits);
     }
 
     // Keep each child inside its parent on BOTH axes. A weighted float
@@ -2119,7 +2125,7 @@ internal sealed partial class Survey
     }
 
     void Triangle(Vector3 a,Vector3 b,Vector3 c,Vector3 normal,float height,bool underDeck=false,float corner=-1,
-        uint spriteInk=0,MachinePaint? machine=null,Vector3 machineOrigin=default,Vector3 tones=default,bool wave=false,bool rockSide=false,bool backFloor=false)
+        uint spriteInk=0,MachinePaint? machine=null,Vector3 machineOrigin=default,Vector3 tones=default,bool wave=false,bool rockSide=false,bool backFloor=false,bool fixtureMetal=false)
     {
         IndoorWall.Trim trim=default;
         bool roomTrim=owner>=0 && scene.Frame.World.RoomTrim.TryGetValue(owner,out trim);
@@ -2338,7 +2344,7 @@ internal sealed partial class Survey
                     if(glassFrame && !artAngle && normal.Z>.5f && height>=GlassRoomArt.RailHeight-1)
                         sy=GlassRoomArt.CapRow(scene.Proxies[owner].Art,sx,sy);
                     var lightNormal=normal;
-                    bool metal=false;
+                    bool metal=fixtureMetal;
                     // The concealed part of the approach projects onto
                     // the grass above it. Only the Back sprite owns the
                     // dirt and surface detail on this side of the wall.
@@ -2398,7 +2404,7 @@ internal sealed partial class Survey
                     bool behindGrass=rock!=null && terrainSample && !artAngle &&
                         scene.Terrain is {CliffGrass.Count:>0} turf && turf.CliffGrass.TryGetValue(sample,out var grass) &&
                         p.Z<grass.Center-.5f && p.Z<=turf.Height(sample)+.35f;
-                    bool caveFace=terrainSample && scene.Terrain?.CaveFace(sample)==true;
+                    bool caveFace=terrainSample && spriteInk==0 && scene.Terrain?.CaveFace(sample)==true;
                     if(caveFace && !sideRock && Vector3.Dot(scene.SurfaceNormal[sample],normal)>.85f)
                         lightNormal=scene.Normal[sample];
                     bool caveSide=rock!=null && !artAngle && caveFace && Abs(normal.X)>.96f;
@@ -2510,6 +2516,8 @@ internal sealed partial class Survey
                         if(caveFace && !artAngle && !exposedStone && scene.Frame.Underlay?[sample] is uint stone &&
                             stone>>24==255 && scene.Frame.Sprites[scene.Frame.Owner[sample]].Kind==Kind.Ridge)
                             layerInk=stone;
+                        if(caveFace && !artAngle && !exposedStone && scene.Terrain!.LampBacking(sample) is uint backing && backing!=0)
+                            layerInk=backing;
                         uint ink=portalPart!=PortalPart.None?PortalInk(p,normal):
                             buildingPaint && !OrbitArt.HasBuildingPaint(scene,owner,p,normal,foundation)
                             ?OrbitArt.UnpaintedBuilding:

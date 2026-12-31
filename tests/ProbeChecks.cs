@@ -117,7 +117,7 @@ internal static class ProbeChecks
               LampFace.Locate(@"Maps\Mines\mine.xnb",16,82,32,0)==west &&
               LampFace.Locate("Maps/Mines/mine_frost",16,81,16,0)==west &&
               LampFace.Locate("Maps/Mines/mine_lava",16,81,16,0)==west &&
-              LampFace.Locate("Maps/Mines/mine_slime",16,81,16,0)==null &&
+              LampFace.Locate("Maps/Mines/mine_slime",16,81,16,0)==west &&
               LampFace.Locate("Maps/townInterior",32,1866,0,16) is {Surface:LampSurface.Forge} forge &&
               Enumerable.Range(1864,6).All(tile=>
                   LampFace.Locate("Maps/townInterior",32,tile,(tile&1)*16,16)==forge),
@@ -791,6 +791,18 @@ internal static class ProbeChecks
         check(under==0 && (read(target)[foot]&255)>30,
             "receivers above and beneath a bridge at one art coordinate keep separate visibility");
         packet.Data[foot]=ground;
+        // Aim the original lamp through its thin lower ring and a
+        // second source through the solid shade at the same receiver.
+        var mount=new CaveLantern(new(160,98,4),new(160.5f,98.5f,20),0);
+        packet.Landscape=new[]{flat[0],new ModelInstance(CaveLantern.Metal,mount.Center,mount.Owner)};
+        packet.Fixtures[0]=bulb with {Point=mount.Center,Exclude=mount.Owner,FittedBulb=true};
+        Settle();var fromGlass=read(target)[foot]&255;
+        packet.Fixtures[0]=bulb with {Point=mount.Center};
+        Settle();var fromPoint=read(target)[foot]&255;
+        packet.Fixtures[0]=bulb with {Point=mount.Center+Vector3.UnitZ*4.5f};
+        Settle();var fromAbove=read(target)[foot]&255;
+        check(fromGlass>30 && fromPoint<5 && fromAbove<5,
+            $"the emitting glass lights through the rim while other lights see the ring and shade ({fromGlass}, {fromPoint}, {fromAbove})");
         packet.Landscape=flat;
         packet.Fixtures[0]=bulb with { Color=new Vector3(.45f) };
         Settle();var one=read(target);

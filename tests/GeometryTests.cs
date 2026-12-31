@@ -456,7 +456,7 @@ internal static class GeometryTests
                 var physical=new Vector2(p.X,MathF.Sqrt(2)*Vector3.Dot(p,down));
                 registered&=Vector2.Distance(physical,new Vector2(x+.5f,y+.5f-h))<.0001f &&
                     Vector2.Distance(physical,ArtCamera.Project(p+eye*12))<.0001f &&
-                    float.IsFinite(normal.Z) && z>=0;
+                    float.IsFinite(normal.Z) && z>=(design==Design.MapMineHatch?MineShaftMouth.Bottom:0);
             }
             var blockers=new byte[w*h];
             model.Stamp(1,0,h,0,w,h,blockers,new int[w*h]);

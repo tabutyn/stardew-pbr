@@ -99,14 +99,15 @@ vec3 lightCeiling(vec2 xy) {
         vec3 ray=(roof-socket.xyz)*vec3(1.,1.,layoutInfo.z);
         float d2=dot(ray,ray),fall=1.-d2/(socket.w*socket.w);
         if(fall<=0. || ray.z<0.)continue;
-        float slot=entry(address+2.).x;
+        vec4 slots=entry(address+2.);
+        float slot=slots.x;
         if(slot< -1.)continue;
         if(slot>=0.) {
             vec3 sampleAt=cube(ray,slot,chamberGrid,vec3(0.,0.,-1.));
             if(sampleAt.z>SAMPLE(chamberDepth,sampleAt.xy).r)continue;
         }
         float upward=(ray.z+4.)*inversesqrt(16.+d2+8.*ray.z);
-        total+=entry(address+1.).rgb*(.15*upward*fall/(1.+d2/5600.));
+        total+=entry(address+1.).rgb*aperture(roof-socket.xyz,slots.w)*(.15*upward*fall/(1.+d2/5600.));
     }
     return total;
 }

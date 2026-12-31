@@ -197,33 +197,6 @@ internal sealed partial class LiveObjects
         return null;
     }
 
-    // A lit sconce is part of the static wall. Keep one emitter per
-    // physical aperture even when the game drops a transient glow pin.
-    readonly List<Emitter> wallLamps=new();
-    void BindWallLamps(Scene scene,GameLocation location)
-    {
-        wallLamps.Clear();
-        if(scene.Frame.TerrainOnly || !LocalSky.Cave(location) ||
-            location.Map.GetLayer("Buildings") is not { } layer)return;
-        var bulbs=new HashSet<LampFace>();
-        if(scene.Terrain!=null)bulbs.UnionWith(scene.Terrain.CaveBulbs.Keys);
-        for(int y=Math.Max(0,area.Y/16);y<layer.LayerHeight && y*16<area.Y+scene.H;y++)
-        for(int x=Math.Max(0,area.X/16);x<layer.LayerWidth && x*16<area.X+scene.W;x++)
-        {
-            if(layer.Tiles[x,y] is not { } tile || tile.TileIndex is not (81 or 82 or 97 or 113))continue;
-            var sheet=tile.TileSheet;
-            if(sheet.SheetWidth!=DungeonArt.Columns || !DungeonArt.Sheet(sheet.ImageSource) ||
-                LampFace.Locate(sheet.ImageSource,sheet.SheetWidth,tile.TileIndex,x*16-area.X,y*16-area.Y)
-                is not { } face)continue;
-            bulbs.Add(face);
-        }
-        foreach(var face in bulbs)
-        {
-            var socket=new InteriorLight(InteriorLightKind.Map,new(face.X,face.Y));
-            if(socket.CaveLamp(scene,face) is { FittedBulb:true } source)wallLamps.Add(source);
-        }
-    }
-
     void MapLights(Scene scene,GameLocation location)
     {
         bool cave=LocalSky.Cave(location);
@@ -231,8 +204,7 @@ internal sealed partial class LiveObjects
         litSockets.Clear();
         // Permanent, lit mine sockets own the point source. The game's
         // screen glow can vanish, change radius or fade during a pan.
-        foreach(var lamp in wallLamps)
-            if(litSockets.Add(lamp.Point))publishedLights.Add(lamp);
+        foreach(var lamp in scene.WallLights)litSockets.Add(lamp.Point);
         if(indoorLights.Count>1024)indoorLights.Clear();
         string room=location.NameOrUniqueName;
         // Read the native list only on the game thread. In particular a
@@ -281,7 +253,6 @@ internal sealed partial class LiveObjects
         {
             boundRoom=scene;
             RoomSocket.Bind(scene,sockets);
-            BindWallLamps(scene,location);
             indoorLights.Clear();
             hearthPresent=scene.Frame.World.Hearths.Count>0;
             flameColors.Clear();flameFrames.Clear();

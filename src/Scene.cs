@@ -263,6 +263,7 @@ internal sealed class Scene
 {
     public readonly Frame Frame;
     internal volatile Emitter[]? LiveEmitters;
+    internal readonly Emitter[] WallLights=Array.Empty<Emitter>();
     internal readonly WorldRenderer World;
     public readonly Terrain? Terrain;
     public readonly Reflections? Water;
@@ -1004,6 +1005,11 @@ internal sealed class Scene
         TreeRelief.Apply(this,luma);
         Shore=new Shoreline(this);
         Terrain?.Apply(this);
+        if(Terrain is {CaveBulbs.Count:>0} room)
+        {
+            foreach(var lamp in room.CaveBulbs.Values)lamp.Apply(this);
+            WallLights=room.CaveBulbs.Values.Select(lamp=>InteriorLight.Mounted(this,lamp)).ToArray();
+        }
         Fences.Apply(this);
         groundDetail=!frame.Indoors && (frame.Underlay!=null || frame.Tiles!=null);
         if(groundDetail)GroundRelief.Apply(this,luma);

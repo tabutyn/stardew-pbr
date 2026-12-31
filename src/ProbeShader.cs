@@ -81,13 +81,14 @@ vec3 shadeSender(vec3 point,vec3 n,vec3 geometric,vec4 pigment,float metal,float
         if(fall<=0. || d2<.0001)continue;
         vec4 color=entry(address+1.);
         if(color.w>=0. && color.w==floor(pigment.w))continue;
-        float slot=entry(address+2.).x;
+        vec4 slots=entry(address+2.);
+        float slot=slots.x;
         if(slot>=0.) {
             vec3 test=cube(-ray+geometric*.2,slot,localGrid.xyz,geometric);
             if(test.z>SAMPLE(fixtures,test.xy).r)continue;
         }
         float nl=max(0.,dot(geometric,ray)*inversesqrt(d2));
-        vec3 intensity=color.rgb*fixtureEnergy(fall,d2);
+        vec3 intensity=color.rgb*fixtureEnergy(fall,d2)*aperture(point-source.xyz,slots.w);
         distant+=intensity*(floorFill()+.94*nl)*smoothstep(28.,48.,sqrt(d2));
         float facing=max(0.,dot(n,ray)*inversesqrt(d2));
         incident+=intensity*facing;

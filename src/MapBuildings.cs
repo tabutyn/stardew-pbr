@@ -304,8 +304,9 @@ internal sealed partial class MapBuildings
         }
         if(dungeon)
         {
-            if(map.TileSheets.FirstOrDefault(s=>s.SheetWidth==DungeonArt.Columns && DungeonArt.Sheet(s.ImageSource)) is { } sheet)
-                RegisterDungeon(walls,layers,sheet);
+            foreach(var sheet in map.TileSheets)
+                if(sheet.SheetWidth==DungeonArt.Columns && DungeonArt.TerrainSheet(sheet.ImageSource))
+                    RegisterDungeon(walls,layers,sheet);
             return;
         }
         if(siteName=="Tunnel")
@@ -1663,10 +1664,12 @@ internal sealed partial class MapBuildings
 
     void RegisterDungeon(MapLayer walls,MapLayer[] layers,TileSheet sheet)
     {
+        bool standard=DungeonArt.Sheet(sheet.ImageSource);
         for(int y=0;y<walls.LayerHeight;y++)
         for(int x=0;x<walls.LayerWidth;x++)
         {
             if(walls.Tiles[x,y] is not { } tile || tile.TileSheet!=sheet)continue;
+            if(!standard && tile.TileIndex!=173)continue;
             if(tile.TileIndex is >=4 and <=6 && y+4<=walls.LayerHeight)
             {
                 int cap=tile.TileIndex;

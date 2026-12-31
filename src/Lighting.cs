@@ -211,7 +211,7 @@ internal sealed partial class Lighting
             target[b]+=energy*(fall*fall*inv);
         }
     }
-    void Illuminate(int px,int py,bool torch,Options o,Vector3[] light,Vector3[] bounce,float[] shadow,bool live=false,Vector3? source=null,Vector3? emitterTint=null,int emittingPost=int.MinValue,int sign=-1,LightMaps? maps=null)
+    void Illuminate(int px,int py,bool torch,Options o,Vector3[] light,Vector3[] bounce,float[] shadow,bool live=false,Vector3? source=null,Vector3? emitterTint=null,int emittingPost=int.MinValue,int sign=-1,LightMaps? maps=null,int reach=TorchReach)
     {
         var lightPosition=source??(torch?new Vector3(px+.5f,py+TorchAltitude+.5f,TorchAltitude):map.Pick(px,py).Light);
         if(torch && !source.HasValue && map.Terrain!=null){
@@ -220,7 +220,8 @@ internal sealed partial class Lighting
         }
         float altitude=lightPosition.Z;
         float lampX=lightPosition.X-.5f,groundY=lightPosition.Y-.5f;
-        int radius=torch?TorchReach:133;
+        bool mounted=CaveLantern.Owns(emittingPost);
+        int radius=torch?reach:133;
         var tint=emitterTint??(torch?new Vector3(1,.57f,.24f):new Vector3(1,.74f,.43f)*o.CursorGain);
         // Bound the work by the projected light sphere. Even an elevated
         // source can light the ground or a neighbouring roof.
@@ -263,7 +264,7 @@ internal sealed partial class Lighting
             if(!live)shadow[i]=Max(shadow[i],(1-visible)*fall);
             var m=map.Materials[i];
             float metal=m.Metal*o.Metal, rough=Math.Clamp(m.Rough+(m.Metal>.1f?o.Roughness:0),.06f,1);
-            float energy=visible*(torch?TorchEnergy(d2):LanternEnergy(d2,fall));
+            float energy=visible*(mounted?CaveLantern.Energy(d2,-ray):torch?TorchEnergy(d2):LanternEnergy(d2,fall));
             float spec=MetalSpecular(normal,l,calibration.Eye,metal,rough,nl);
             float halo=cliff?0:Max(0,1-((x-px)*(x-px)+(y-py)*(y-py))/(torch?145f:92f));
             halo*=visible;
@@ -301,6 +302,13 @@ internal sealed partial class Lighting
         {
             if(moving)fixtureShade??=new Vector3[w*h];
             Illuminate((int)fire.X,(int)(fire.Y-fire.Z),true,options,fixedLight,fixedBounce,fixedShade,moving,fire);
+        }
+        foreach(var lamp in map.WallLights)
+        {
+            if(moving)fixtureShade??=new Vector3[w*h];
+            var p=ArtCamera.Project(lamp.Point);
+            Illuminate((int)p.X,(int)p.Y,true,options,fixedLight,fixedBounce,fixedShade,moving,
+                lamp.Point,lamp.Color,lamp.Exclude,reach:(int)lamp.Reach);
         }
         bool portals=false;
         for(int id=0;id<map.Proxies.Length;id++)
@@ -855,9 +863,10 @@ internal sealed partial class Lighting
                     var tr=t.Source-point;
                     var physicalTorch=calibration.Physical(tr);
                     float d=physicalTorch.LengthSquared();
-                    if(d>=TorchReach*TorchReach)continue;
+                    bool socket=CaveLantern.Owns(t.EmittingPost);
+                    if(!socket && d>=TorchReach*TorchReach)continue;
                     float facing=Max(0,Vector3.Dot(normal,physicalTorch)/Sqrt(Max(.001f,d)));
-                    float power=(.14f+.92f*facing)*TorchEnergy(d);
+                    float power=(.14f+.92f*facing)*(socket?CaveLantern.Energy(d,-tr):TorchEnergy(d));
                     if(power>0 && !t.Shadows.Lamp(point))
                         factor+=t.Tint*((t.Pulsing?window.PortalPower:1)*power);
                 }

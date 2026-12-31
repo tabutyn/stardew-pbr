@@ -63,7 +63,7 @@ internal sealed class FixtureTiles
                     if(actors[i]>=0 && e.Reach>0)Pixels[p].Z=1;
                     Pixels[index]=new(e.Point,e.Reach);
                     Pixels[index+1]=new(e.Color,e.Sign);
-                    Pixels[index+2]=new(land[i],actors[i],weights[i],e.FittedBulb?1:0);
+                    Pixels[index+2]=new(land[i],actors[i],weights[i],CaveLantern.Owns(e.Exclude)?2:e.FittedBulb?1:0);
                     counts[p]+=2;
                 }
             }

@@ -67,6 +67,10 @@ internal readonly record struct InteriorLight(InteriorLightKind Role,Vector2 Pix
         return samples>=6?CaveExposure(sum/(1020f*samples)):1;
     }
 
+    internal static Emitter Mounted(Scene scene,CaveLantern lamp)=>
+        new(lamp.Center,new Vector3(7.8f,5.61f,3.32f)*FloorExposure(scene,lamp.Face.X,lamp.Face.Y),
+            CaveLantern.Reach,Exclude:lamp.Owner,FittedBulb:true);
+
     internal Emitter? CaveLamp(Scene scene,LampFace? face)
     {
         if(Role==InteriorLightKind.Map && face==null)
@@ -78,6 +82,8 @@ internal readonly record struct InteriorLight(InteriorLightKind Role,Vector2 Pix
         }
         if(Role is not (InteriorLightKind.CaveGlow or InteriorLightKind.Ladder or InteriorLightKind.Elevator or InteriorLightKind.Map))
             return Fit(scene,face);
+        if(!scene.Frame.TerrainOnly && face is { } socket && scene.Terrain?.CaveBulbs.TryGetValue(socket,out var lamp)==true)
+            return Mounted(scene,lamp);
         if(!float.IsFinite(Pixel.X) || !float.IsFinite(Pixel.Y) ||
            Pixel.X<0 || Pixel.Y<0 || Pixel.X>=scene.W || Pixel.Y>=scene.H || scene.Frame.TerrainOnly)return null;
         int i=(int)Pixel.Y*scene.W+(int)Pixel.X;
@@ -86,8 +92,6 @@ internal readonly record struct InteriorLight(InteriorLightKind Role,Vector2 Pix
             return new(new(Pixel.X+8,Pixel.Y+56,40),new Vector3(2.65f,1.71f,.77f)*gain,112,ReplacedLive:true);
         if(Role==InteriorLightKind.Ladder)
             return new(new(Pixel.X,Pixel.Y+21,29),new Vector3(1.8f,2.45f,3.75f)*gain,136,ReplacedLive:true);
-        if(face is { } socket && scene.Terrain?.CaveBulbs.TryGetValue(socket,out var center)==true)
-            return new(center,new Vector3(7.8f,5.61f,3.32f)*gain,208,ReplacedLive:true,FittedBulb:true);
         var source=face?.Sample(scene);
         if(Role==InteriorLightKind.Map && source==null)return null;
         // Stand clear of the wall along the camera ray. Preserve the
@@ -162,13 +166,11 @@ internal readonly record struct LampFace(int X,int Y,int Radius,LampSurface Surf
             };
         if(columns==32 && tile==1218 && asset.Equals("townInterior_2",StringComparison.OrdinalIgnoreCase))
             return new(left+8,top+13,5);
-        if(columns==DungeonArt.Columns && DungeonArt.Sheet("Maps/"+asset))
-            return tile switch
-            {
-                81 or 82=>new(left+(tile==81?16:0),top+1,4),
-                113 or 97 or 48=>new(left+8,top+8,4),
-                _=>null
-            };
+        if(columns==DungeonArt.Columns && DungeonArt.TerrainSheet("Maps/"+asset))
+        {
+            if(CaveLantern.Socket(tile) is { } mount)return mount.At(left,top);
+            if(tile==48 && DungeonArt.Sheet("Maps/"+asset))return new(left+8,top+8,4);
+        }
         if(columns==8 && tile is 3 or 72 or 74 && asset.Equals("SewerTiles",StringComparison.OrdinalIgnoreCase))
             return new(left+8,top+9,5);
         return null;

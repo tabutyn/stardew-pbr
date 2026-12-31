@@ -237,7 +237,7 @@ vec4 sunAir(vec3 point,vec3 axis,float reach,float extinction,bool room,float fa
 // Clip the viewing ray to a compact scattering region around the lamp.
 // Visibility comes from the very same static and moving triangle cubes
 // as the surface pass. The point in the air has no receiver normal.
-vec3 pointAir(vec3 fromLight,float radius,float reach,vec3 slots,bool cursor,float falloff) {
+vec3 pointAir(vec3 fromLight,float radius,float reach,vec4 slots,bool cursor,float falloff) {
     float middle=-dot(fromLight,eye);
     float r2=radius*radius;
     float chord=r2-dot(fromLight,fromLight)+middle*middle;
@@ -273,6 +273,7 @@ vec3 pointAir(vec3 fromLight,float radius,float reach,vec3 slots,bool cursor,flo
                 }
             }
         }
+        weight*=aperture(vec3(p.xy,p.z/params.x),slots.w);
         float distance2=dot(p,p);
         float fall=max(0.,1.-distance2/r2);
         total+=weight*trans*fall*fall/(1.+distance2/210.);
@@ -301,7 +302,7 @@ vec4 lightInAir(vec3 point,vec3 units,float above) {
     vec3 local=vec3(0.);
     if(count>0 && (airScope==0 || airScope==2)) {
         // The first point on the actual soft source ring owns cube 0.
-        vec3 cursor=pointAir((point-lights[0])*units,48.,reach,vec3(0.),true,depth);
+        vec3 cursor=pointAir((point-lights[0])*units,48.,reach,vec4(0.),true,depth);
         local+=vec3(1.,.74,.43)*(center.w*cursor);
     }
     if(fixedCount>0 && (airScope==0 || airScope==3)) {
@@ -318,7 +319,7 @@ vec4 lightInAir(vec3 point,vec3 units,float above) {
             vec3 offset=(point-source.xyz)*units;
             vec3 nearest=offset+eye*clamp(-dot(offset,eye),0.,localReach);
             if(dot(nearest,nearest)>=radius*radius)continue;
-            vec3 slots=entry(address+2.).xyz;
+            vec4 slots=entry(address+2.);
             if(slots.x< -1.)continue;
             local+=entry(address+1.).rgb*pointAir(offset,radius,localReach,slots,false,depth);
         }

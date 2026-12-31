@@ -23,79 +23,34 @@ internal sealed partial class Terrain
         chamber=paint;
         StoneSurface(frame,bed,paint);
         if(frame.World.CaveCourses is not { } courses)return;
-        foreach(var source in courses.Lamps)
+        foreach(var fixture in courses.Fixtures(new(frame.Area.X,frame.Area.Y,w,h)))
         {
-            var lamp=source with {X=source.X-frame.Area.X,Y=source.Y-frame.Area.Y};
-            if((uint)lamp.X>=w || (uint)lamp.Y>=h ||
-                !GradedCourse(lamp.Y*w+lamp.X))continue;
-            var rock=Corners(lamp.Y*w+lamp.X);
-            // 97/113 are mirrored and the flame is half a pixel off the
-            // tile centre. 81/82 share a single wick on their common seam.
-            int? id=courses.Mesh(source.X,source.Y)?.Index;
-            float u=lamp.X+(id==113?-.5f:.5f);
-            float v=lamp.Y+(id is 97 or 113?1:-.5f);
-            float z=rock.Center;
-            int wick=(int)v*w+(int)u;
-            if((uint)wick<w*h && GradedCourse(wick))z=Corners(wick).Center;
-            // The bulb stands clear of a diagonal wall as well as a flat
-            // one. Both rims are centred on this exact world-space axis.
-            CaveBulbs[lamp]=ArtCamera.Surface(u,v,z+5);
+            CaveBulbs.Add(fixture.Face,fixture);
+            // In orbit the metal and glass move off the wall. Restore
+            // bare stone behind their original paint from the same row.
+            var c=ArtCamera.Project(fixture.Center);
+            for(int v=Math.Max(0,(int)c.Y-5);v<Math.Min(h,(int)c.Y+5);v++)
+            for(int u=Math.Max(0,(int)c.X-3);u<Math.Min(w,(int)c.X+4);u++)
+            {
+                int index=v*w+u;
+                int id=(frame.World.CaveSprite?[index]??0)-1;
+                var mesh=courses.Mesh(u+frame.Area.X,v+frame.Area.Y,id);
+                if(paint[index]!=MineLobbyArt.Rock || mesh?.Lantern is not { } mount ||
+                    !mount.Painted((u+frame.Area.X)&15,(v+frame.Area.Y)&15))continue;
+                int side=u<c.X?-1:1;
+                int from=u+4*side;
+                if((uint)from>=w || paint[v*w+from]!=MineLobbyArt.Rock)from=u-4*side;
+                if((uint)from>=w || paint[v*w+from]!=MineLobbyArt.Rock)continue;
+                int sample=v*w+from;
+                uint stone=frame.Underlay?[sample]??0;
+                lampBacking[index]=stone>>24==255?stone:OrbitArt.Rgb(frame,sample);
+            }
         }
     }
 
-    internal readonly Dictionary<LampFace,Vector3> CaveBulbs=new();
-    internal IEnumerable<(Vector3 A,Vector3 B,Vector3 C,Vector3 D,Vector3 N,bool Glass)> CaveLampPanels()
-    {
-        // A vertical cylinder of glass between two shallow metal rims.
-        // An extrusion along the projection ray puts a wedge in the
-        // light path and casts a different shadow on each side.
-        const int segments=10;
-        foreach(var p in CaveBulbs.Values)
-        for(int i=0;i<segments;i++)
-        {
-            Vector3 Radial(int k)
-            {
-                float angle=(k%segments)*MathF.Tau/segments;
-                return new(MathF.Cos(angle),MathF.Sin(angle),0);
-            }
-            var a=Radial(i);
-            var b=Radial(i+1);
-            var n=Vector3.Normalize(a+b);
-            var dz=Vector3.UnitZ*2.85f;
-            var l=p+a*1.8f;
-            var r=p+b*1.8f;
-            yield return (l-dz,r-dz,r+dz,l+dz,n,true);
-            for(int sign=-1;sign<=1;sign+=2)
-            {
-                var axis=Vector3.UnitZ*sign;
-                var near=p+sign*dz;
-                var far=near+axis*.95f;
-                // The bottom is a thin retaining ring, not an opaque
-                // plate between the flame and the ground.
-                if(sign<0)
-                {
-                    var foot=near+axis*.38f;
-                    var aa=near+2*a;var bb=near+2*b;
-                    var cc=foot+2*b;var dd=foot+2*a;
-                    var aa0=near+1.72f*a;var bb0=near+1.72f*b;
-                    var cc0=foot+1.72f*b;var dd0=foot+1.72f*a;
-                    yield return (aa,bb,cc,dd,n,false);
-                    yield return (aa0,dd0,cc0,bb0,-n,false);
-                    yield return (aa,aa0,bb0,bb,-axis,false);
-                    yield return (dd,cc,cc0,dd0,axis,false);
-                    yield return (foot,dd0,cc0,foot,axis,true);
-                    continue;
-                }
-                var c=near+a*2.25f;
-                var d=near+b*2.25f;
-                var e=far+b*1.65f;
-                var f=far+a*1.65f;
-                yield return (c,d,e,f,Vector3.Normalize(n+axis*.63f),false);
-                yield return (near,d,c,near,-axis,false);
-                yield return (far,f,e,far,axis,false);
-            }
-        }
-    }
+    internal readonly Dictionary<LampFace,CaveLantern> CaveBulbs=new();
+    readonly Dictionary<int,uint> lampBacking=new();
+    internal uint LampBacking(int i)=>lampBacking.GetValueOrDefault(i);
 
     // Painted height is foreshortened on side and foreground walls. The
     // visible shell ends at the last stone pixel. Continue that exact edge

@@ -6,6 +6,7 @@ internal static class MineWallAudit
     internal static int Run(SortedDictionary<string,xTile.Map> maps,SortedDictionary<string,Sheet> sheets)
     {
         int rooms=0,stacks=0,placements=0,missing=0,meshes=0;
+        int lampParts=0,lamps=0,skins=0,shaftPixels=0;
         var ids=new SortedSet<int>();
         var joints=new Dictionary<(int,int),int>();
         var stamps=new Dictionary<(string,int),CaveCourses.Stamp>();
@@ -40,6 +41,7 @@ internal static class MineWallAudit
             },basalt);
             stacks+=c.Count;
             rooms++;
+            var sockets=new HashSet<(int,int)>();
             var placed=new CaveCourses.Stamp?[walls.LayerWidth,walls.LayerHeight];
             foreach(string layerId in new[]{"Buildings","Front","AlwaysFront","Back"})
             {
@@ -54,6 +56,16 @@ internal static class MineWallAudit
                         id is not (4 or 5 or 6 or 20 or 21 or 22 or 36 or 37 or 38 or 50 or 51 or 52 or 53 or 54
                             or 130 or 131 or 146 or 147 or 162 or 163))continue;
                     if(!Array.Exists(tile.Tone!,t=>t>0))continue;
+                    if(!basalt && id is 65 or 66 or 81 or 82 or 97 or 113)
+                    {
+                        lampParts++;
+                        sockets.Add(id switch
+                        {
+                            65 or 66=>(x*16+(id==65?16:0),y*16+17),
+                            81 or 82=>(x*16+(id==81?16:0),y*16+1),
+                            _=>(x*16+8,y*16+8)
+                        });
+                    }
                     placements++;
                     placed[x,y]??=tile;
                     if(!basalt)ids.Add(id);
@@ -65,6 +77,12 @@ internal static class MineWallAudit
                 }
             }
             c.JoinFragments();
+            var fixtures=c.Fixtures(new(0,0,walls.LayerWidth*16,walls.LayerHeight*16)).ToArray();
+            if(!sockets.SetEquals(fixtures.Select(f=>(f.Face.X,f.Face.Y))) ||
+                fixtures.Select(f=>f.Owner).Distinct().Count()!=sockets.Count ||
+                fixtures.Any(f=>!float.IsFinite(f.Center.Z)))
+                throw new InvalidDataException($"Misregistered lanterns in {asset}");
+            lamps+=sockets.Count;
             for(int y=1;y<walls.LayerHeight;y++)
             for(int x=0;x<walls.LayerWidth;x++)
             {
@@ -93,6 +111,31 @@ internal static class MineWallAudit
         {
             bool basalt=VolcanoArt.Sheet(name);
             if(!basalt && !DungeonArt.TerrainSheet(name))continue;
+            if(!basalt)
+            {
+                var lampsOnly=new CaveCourses(6,2,(_,_)=>null);
+                foreach(int id in new[]{65,66,81,82,97,113})
+                {
+                    var tile=Sample(name,id);
+                    if(tile.Wick==0 || !lampsOnly.Place(id switch {65 or 81=>0,66 or 82=>1,97=>3,_=>5},
+                        id is 65 or 66?0:1,tile))throw new InvalidDataException($"Missing lantern piece {name} {id}");
+                }
+                lampsOnly.JoinFragments();
+                var mounts=lampsOnly.Fixtures(new(0,0,96,32)).ToArray();
+                if(mounts.Length!=3 || mounts.Any(l=>l.Center.Z<5 || l.Center.Z>49))
+                    throw new InvalidDataException($"Bad lantern assembly in {name}");
+                var mask=new byte[256];
+                for(int i=0;i<256;i++)
+                    mask[i]=(byte)(sheet.Bytes[((160+i/16)*256+208+i%16)*4+3]>=128?1:0);
+                var hatch=MineShaftMouth.Fit(Builder.Make(Design.MapMineHatch,16,16,16),mask);
+                for(int i=0;i<256;i++)
+                {
+                    if(hatch.Hit(i%16,i/16,out _,out _)!=(mask[i]!=0))
+                        throw new InvalidDataException($"Bad down ladder stencil in {name}");
+                    shaftPixels+=mask[i];
+                }
+                skins++;
+            }
             int count=0;
             int capacity=sheet.Width/16*(sheet.Height/16);
             for(int id=0;id<capacity;id++)
@@ -119,6 +162,7 @@ internal static class MineWallAudit
             Console.WriteLine($"{name}: {count} nonblank sprite meshes");
             meshes+=count;
         }
+        Console.WriteLine($"{lampParts} lantern pieces, {lamps} mounted, {skins} mine palettes, {shaftPixels} opaque shaft samples");
         Console.WriteLine("Placed mine IDs: "+string.Join(", ",ids));
         Console.WriteLine($"{rooms} maps, {stacks} full stacks, {placements} nonblank placements, {meshes} palette meshes, {missing} unbound");
         if(rooms==0 || meshes==0 || missing>0 || joints.Count!=0)return 1;

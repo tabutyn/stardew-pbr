@@ -34,6 +34,13 @@ internal static class MineLobbyChecks
               facets.Count(f=>f.Normal.Z==0 && f.Normal.X!=0 && f.Normal.Y!=0 && f.CastsShadow)==64 &&
               facets.Where(f=>f.Normal.Z>.999f && f.A.Z>-24 && f.A.Z<1).Select(f=>f.A.Z).Distinct().Count()==6,
             "a cylindrical down shaft has an inward lining and six individual ladder rungs below the rim");
+        byte[] stencil=Enumerable.Range(0,256).Select(i=>(byte)(i<16 && i%16 is not (2 or 3 or 12 or 13)?0:1)).ToArray();
+        var fitted=MineShaftMouth.Fit(hatch,stencil);
+        check(Enumerable.Range(0,256).All(i=>fitted.Hit(i%16,i/16,out _,out _)==(stencil[i]!=0)) &&
+            fitted.Hit(11,5,out float lower,out _) && lower<0 &&
+            fitted.Hit(9,9,out float rung,out _) && rung< -3 &&
+            ReferenceEquals(fitted.WorldFaces,hatch.WorldFaces),
+            "mine 173 follows the native transparency including the marked rail and rung below ground without sealing the cylinder");
         var dropFrame=new Frame(48,48,new byte[48*48*3],new int[48*48],
             new[]{new Sprite(Kind.Ground,0,0,48,48),new Sprite(Kind.Prop,16,16,16,16,Design:Design.MapMineHatch)},
             Array.Empty<System.Numerics.Vector2>(),Tiles:new TileInfo[9]);

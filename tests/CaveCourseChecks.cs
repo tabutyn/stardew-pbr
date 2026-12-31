@@ -145,21 +145,44 @@ internal static class CaveCourseChecks
         var lit=Room(lamps,0,80,(x,y)=>x<16 || y<16?empty:y<76?stone:floor);
         var bulb=new LampFace(32,49,4);
         check(lamps.Count==2 && lamps.Lamps.Single()==bulb &&
-            Enumerable.Range(16,48).All(y=>Math.Abs(lit.Pick(31,y).Point.Z-lit.Pick(32,y).Point.Z)<.001f) &&
-            lit.Terrain!.CaveBulbs.Count==1 && lit.Terrain.CaveLampPanels().Count(p=>!p.Glass)==70 &&
-            Survey.Prepare(lit).Ground.Count(p=>p.Transmits)==20 &&
-            new InteriorLight(InteriorLightKind.Map,new(32,49)).CaveLamp(lit,bulb) is { FittedBulb:true },
+            Enumerable.Range(16,48).All(y=>Math.Abs(lit.Terrain!.Height(y*48+31)-lit.Terrain.Height(y*48+32))<.001f) &&
+            lit.Terrain!.CaveBulbs.Count==1 &&
+            Survey.Prepare(lit).Ground.Count(p=>p.Transmits)==CaveLantern.Panels.Count(p=>p.Glass) &&
+            new InteriorLight(InteriorLightKind.Map,new(32,49)).CaveLamp(lit,bulb) is { FittedBulb:true } emitter &&
+            lit.World.Landscape.Value.Single(m=>m.Owner==emitter.Exclude) is var model &&
+            model.Model==CaveLantern.Metal && model.Offset==emitter.Point &&
+            lit.Pick(32,48).Point.Z>emitter.Point.Z,
             "a paired lantern spanning a five-row turn and a straight run joins at one always-lit socket with two solid rims");
+        var packet=new GpuFrame {World=lit};
+        new OrbitLight(lit,Sky.Interior,default).Emitters(packet,1);
+        lit.LiveEmitters=Array.Empty<Emitter>();
+        packet.ResolveLights();
+        check(packet.Fixtures.Single()==lit.WallLights.Single() && !lit.WallLights[0].ReplacedLive,
+            "the review and game scene retain one physical lamp when the entire live light set disappears");
+        var partials=new CaveCourses(3,3,(_,_)=>null);
+        partials.Place(0,0,Rock(65) with {Sheet="Maps/Mines/mine_frost_dark"});
+        partials.Place(2,0,Rock(98));
+        partials.Place(2,1,Rock(114));
+        partials.JoinFragments();
+        var fragment=partials.Fixtures(new(0,0,48,48)).Single();
+        var cropped=partials.Fixtures(new(17,18,31,30)).Single();
+        check(fragment.Face==new LampFace(16,17,4) && cropped.Center+new Vector3(17,18,0)==fragment.Center &&
+            partials.Mesh(0,0)!.Lantern!=null && partials.Mesh(32,16)!.Lantern==null,
+            "a lone upper lamp quarter owns its fitting across a crop, with roots excluded");
+        var range=Enumerable.Range(0,81).Select(i=>CaveLantern.Energy(400,new(0,10+i*.1f,-20))).ToArray();
+        check(range.Min()>range.Max()*.65f && range.Zip(range.Skip(1),(a,b)=>Math.Abs(a-b)).Max()<.01f &&
+            CaveLantern.Energy(400,new(0,1,20))==0,
+            "the retaining ring casts a soft partial shadow below and the cap blocks the upward cone");
         foreach(int id in new[]{97,113})
         {
             var one=new CaveCourses(1,1,(_,_)=>null);
             one.Place(0,0,Rock(id) with {Tone=Enumerable.Repeat((byte)220,256).ToArray()});
             var light=Room(one,0,32,(x,y)=>x<16 && y<16?stone:floor).Terrain!;
-            var center=light.CaveBulbs.Values.Single();
-            var glass=light.CaveLampPanels().Where(p=>p.Glass).ToArray();
+            var center=light.CaveBulbs.Values.Single().Center;
+            var glass=CaveLantern.Panels.Where(p=>p.Glass).ToArray();
             check(center.X==(id==97?8.5f:7.5f) && Math.Abs(center.Y-center.Z-9)<.001f &&
-                glass.Count(p=>p.N==-Vector3.UnitZ)==10 &&
-                glass.Where(p=>p.N.Z==0).All(p=>Math.Abs(Vector2.Distance(new(p.A.X,p.A.Y),new(center.X,center.Y))-1.8f)<.001f),
+                glass.Count(p=>p.N==-Vector3.UnitZ)==12 &&
+                glass.Where(p=>p.N.Z==0).All(p=>Math.Abs(new Vector2(p.A.X,p.A.Y).Length()-1.8f)<.001f),
                 $"the {id} wick projects onto its painted core, with centred glass and an open lower aperture");
         }
         var twoFeet=new CaveCourses(3,8,(x,y)=>{

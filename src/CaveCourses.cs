@@ -4,7 +4,7 @@ namespace StardewPBR;
 // sprite mesh and a nominal course datum. Only its last tile sees the toe.
 internal sealed class CaveCourses
 {
-    internal readonly record struct Stamp(string Sheet,int Index,byte[] Foot,byte[]? Tone=null);
+    internal readonly record struct Stamp(string Sheet,int Index,byte[] Foot,byte[]? Tone=null,uint Wick=0);
     internal static Stamp Sample(string sheet,int id,Func<int,(byte R,byte G,byte B,byte A)> pixel,bool basalt=false)
     {
         var foot=new byte[16];
@@ -18,7 +18,14 @@ internal sealed class CaveCourses
             if(foot[u]==0)foot[u]=(byte)(v+1);
             tone[v*16+u]=(byte)Math.Max(1,(art.R+2*art.G+art.B)/4);
         }
-        return new(sheet,id,foot,tone);
+        uint wick=0;
+        if(!basalt && CaveLantern.Socket(id) is { } light)
+        {
+            int x=Math.Clamp((int)light.U,0,15),y=Math.Clamp((int)light.V,0,15);
+            var p=pixel((id/16*16+y)*256+id%16*16+x);
+            if(p.A>=128)wick=0xff000000u|(uint)p.R|(uint)p.G<<8|(uint)p.B<<16;
+        }
+        return new(sheet,id,foot,tone,wick);
     }
 
     readonly int columns,rows;
@@ -29,8 +36,21 @@ internal sealed class CaveCourses
     readonly Dictionary<(int,int),CaveSpriteMesh> overlays=new();
     readonly Dictionary<(CaveSpriteMesh,CaveSpriteMesh),CaveSpriteMesh> laminates=new();
     internal int Count {get;private set;}
-    readonly HashSet<LampFace> lamps=new();
-    internal IEnumerable<LampFace> Lamps=>lamps;
+    // A seam can have four incident sprites. Keep the best supporting
+    // tile and resolve its final rail only after the layer joins.
+    readonly Dictionary<LampFace,(int X,int Y,int Id)> sockets=new();
+    internal IEnumerable<LampFace> Lamps=>sockets.Keys;
+    internal IEnumerable<CaveLantern> Fixtures(MapWindow area)
+    {
+        foreach(var (key,cell) in sockets)
+        {
+            var tile=Mesh(cell.X,cell.Y,cell.Id)!;
+            if(tile.Lantern is not { } mount)continue;
+            var face=key with {X=key.X-area.X,Y=key.Y-area.Y};
+            if(face.X< -8 || face.Y< -8 || face.X>=area.Width+8 || face.Y>=area.Height+8)continue;
+            yield return mount.Place(tile,face);
+        }
+    }
 
     internal CaveCourses(int columns,int rows,Func<int,int,Stamp?> read,bool basalt=false)
     {
@@ -88,19 +108,20 @@ internal sealed class CaveCourses
                 int i=(y+r)*columns+x;
                 int row=r-(depth==5 && rail==CaveSpriteMesh.Rail.Straight?1:0);
                 var tile=tiles[r];
-                Socket(tile,x,y+r);
                 meshes[i]=Get(tile,rail,row,r==depth-1);
+                Register(meshes[i]!,x,y+r);
                 levels[i]=continuous?levels[below]:(y+depth)*16;
             }
             Count++;
         }
     }
 
-    void Socket(Stamp tile,int x,int y)
+    void Register(CaveSpriteMesh mesh,int x,int y)
     {
-        if(tile.Index is 81 or 82 or 97 or 113 && tile.Tone is { } tones &&
-            LampFace.Locate(tile.Sheet,16,tile.Index,x*16,y*16) is { } lamp &&
-            Array.Exists(tones,t=>t>=185))lamps.Add(lamp);
+        if(mesh.Lantern is not { } mount)return;
+        var key=mount.At(x*16,y*16);
+        if(!sockets.TryGetValue(key,out var old) || mesh.Index>old.Id)
+            sockets[key]=(x*16,y*16,mesh.Index);
     }
 
     CaveSpriteMesh Get(Stamp tile,CaveSpriteMesh.Rail rail,int row,bool last)
@@ -160,7 +181,7 @@ internal sealed class CaveCourses
         var part=Get(tile,spec.Rail,spec.Row,spec.Last);
         if(meshes[i]==null)meshes[i]=part;
         else overlays[(i,tile.Index)]=part;
-        if(!basalt)Socket(tile,x,y);
+        if(!basalt)Register(part,x,y);
         return true;
     }
 

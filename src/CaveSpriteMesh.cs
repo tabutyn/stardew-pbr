@@ -13,6 +13,7 @@ internal sealed class CaveSpriteMesh
     internal int Course {get;}
 
     internal int Index {get;}
+    internal CaveLantern.Mount? Lantern {get;}
     internal enum Rail { Straight, Rising, Falling, Ceiling, Elevator }
 
     internal CaveSpriteMesh(CaveCourses.Stamp tile,Rail rail,int row,bool last)
@@ -23,6 +24,7 @@ internal sealed class CaveSpriteMesh
         vertices=new float[Pitch*Pitch];
         mass=new float[Pitch*Pitch];
         Index=tile.Index;
+        Lantern=CaveLantern.Socket(tile);
         bool ceiling=rail==Rail.Ceiling;
         if(ceiling)Array.Fill(vertices,Top);
         // The two handed wedge sprites advance exactly one tile across
@@ -49,6 +51,7 @@ internal sealed class CaveSpriteMesh
             bool beam=tile.Index is 4 or 5 or 6 or 20 or 21 or 22 or 36 or 37 or 38 or 50 or 51 or 52 or 53 or 54;
             if(beam && DungeonArt.Ink(Design.MapDungeonTimber,(tile.Index%16)*16+x,(tile.Index/16)*16+y))
                 return (0u,false);
+            if(Lantern is { } mount && mount.Painted(x,y))return (0u,false);
             byte tone=tile.Tone[16*y+x];
             return (tone==0 || tone>=185?0u:0xff000000u|tone*0x10101u,false);
         },new());
@@ -91,6 +94,7 @@ internal sealed class CaveSpriteMesh
         Shape=support.Shape;
         Course=support.Course;
         Index=overlay.Index;
+        Lantern=overlay.Lantern;
         vertices=support.vertices;
         mass=overlay.mass;
     }
