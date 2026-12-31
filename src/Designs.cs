@@ -162,6 +162,7 @@ internal enum Design
     MapCampTent, MapTrailPost, MapPorchTable, MapRailCart, MapFareMeter,
     CoastCrate, CoastRope, CoastPail, CoastFireRing, CoastStack, CoastTimber, CoastTrunk,
     CoastTotem, CoastLeaves, CoastDrift, CoastBollard, CoastStone, ValleyPlanter, ValleyHay, ValleyCases, StarterParcel, DecorativeBowl,
+    MapRailWestArch, MapRailEastArch, MapRailSeal,
 }
 
 internal static class Designs

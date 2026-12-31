@@ -1569,14 +1569,23 @@ internal sealed partial class MapBuildings
     {
         int Tile(MapLayer layer,int x,int y)=>(uint)x<layer.LayerWidth && (uint)y<layer.LayerHeight &&
             layer.Tiles[x,y] is { } tile && tile.TileSheet==sheet?tile.TileIndex:-1;
-        if(!RailStationArt.Native((x,y)=>Tile(roof,x,y),(x,y)=>Tile(walls,x,y)))return;
-        RailStation=true;
+        bool platform=RailStationArt.Native((x,y)=>Tile(roof,x,y),(x,y)=>Tile(walls,x,y));
+        bool west=Tile(roof,4,39)==427 && Tile(roof,4,43)==527 && Tile(walls,5,42)==503;
+        bool east=Tile(roof,65,39)==648 && Tile(roof,65,43)==748 && Tile(walls,64,42)==722;
+        // The seal is removed when the passage opens. Do not infer it
+        // from the neighbouring stone or from the platform roof.
+        bool seal=Tile(walls,54,35)==287 && layers.Any(l=>l.Id=="Front" && Tile(l,54,34)==262);
+        RailStation=platform || west || east || seal;
         var all=new[]{back}.Concat(layers).ToArray();
         void Fit(Design design,int x,int y,int width,int height,TileSheet atlas)
         {
             var site=new Site(design,x*16,y*16,(x+width)*16,(y+height)*16);
             RegisterPart(site,all,atlas,(u,v,index)=>RailStationArt.Tile(design,u,v,index));
         }
+        if(west)Fit(Design.MapRailWestArch,3,39,4,7,sheet);
+        if(east)Fit(Design.MapRailEastArch,63,39,4,7,sheet);
+        if(seal)Fit(Design.MapRailSeal,54,34,1,2,sheet);
+        if(!platform)return;
         Fit(Design.MapStationCanopy,33,37,18,6,sheet);
         Fit(Design.MapStationBench,38,40,3,1,sheet);
         Fit(Design.MapStationChair,45,39,1,2,sheet);
@@ -1731,7 +1740,8 @@ internal sealed partial class MapBuildings
     {
         int Board(int x,int y)=>(uint)x<back.LayerWidth && (uint)y<back.LayerHeight &&
             back.Tiles[x,y] is { } b && b.TileSheet==sheet?b.TileIndex:-1;
-        if(!BeachPierArt.Native(Board))return;
+        // The atlas and local stamp pairs authenticate the props independently.
+        // A changed water tile at a pier cannot invalidate a distant crown.
         void Fit(Design design,int x,int y,int width,int height)=>
             RegisterPart(new(design,x*16,y*16,(x+width)*16,(y+height)*16),layers,sheet,
                 (u,v,index)=>BeachPierArt.Accessory(design,u,v,index));
@@ -2088,9 +2098,14 @@ internal sealed partial class MapBuildings
                     Design.TownTrough or Design.MapFishShop || BeachPierArt.Model(part.Site.Design)) && Match(part))return part.Site;
         if(cells.TryGetValue(point,out var cell) && Match(cell))return cell.Site;
         if(details.TryGetValue(point,out cell) && Match(cell))return cell.Site;
+        Site? selected=null;
         if(parts.TryGetValue(point,out var list))
             foreach(var component in list)
-                if(Match(component))return component.Site;
-        return null;
+            {
+                if(!Match(component))continue;
+                if(selected==null || PlacementRules.Prefer(component.Site.Design,selected.Value.Design))
+                    selected=component.Site;
+            }
+        return selected;
     }
 }

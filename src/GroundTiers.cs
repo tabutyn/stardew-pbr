@@ -188,7 +188,7 @@ internal sealed partial class Terrain
             if((levels[j]|levels[j+1]|levels[j+stride]|levels[j+stride+1])==0)continue;
             var tile=Tile(x,y);
             if(SideCell(i) || rockCaps.ContainsKey(i))continue;
-            if(face[i]==0 && !tile.Water && !tile.Deck && !tile.Molten && !tile.OrbitBackdrop && !ExistingShelf(i) &&
+            if(tile.RailBluffBand!=RailBasin.Track && face[i]==0 && !tile.Water && !tile.Deck && !tile.Molten && !tile.OrbitBackdrop && !ExistingShelf(i) &&
                 tile.Material is null or Kind.Paving && tile.SurfaceZ==null && !tile.MineCeiling &&
                 tile.NativeGrade==null && CoastAt(x,y)==null &&
                 (x==0 || SideCell(i-1) || elevation[i-1]==elevation[i]) &&

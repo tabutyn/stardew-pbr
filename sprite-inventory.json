@@ -2748,7 +2748,7 @@
     "town:TownBoiler": {"name":"Forge boiler and duct","category":"Pelican Town","asset":"Maps/spring_town","frame":62,"geometryRevision":"8229128"},
     "town:TownBridge": {"name":"Stone bridge front","category":"Pelican Town","asset":"Maps/spring_town","frame":972,"geometryRevision":"70d913de6e0c"},
     "town:TownCap": {"name":"Brown mushroom","category":"Pelican Town","asset":"Maps/spring_town","frame":887,"geometryRevision":"town-native-plants-and-bins-1"},
-    "town:TownCart": {"name":"Ore cart","category":"Pelican Town","asset":"Maps/spring_outdoorsTileSheet","frame":933,"geometryRevision":"town-native-workshop-2"},
+    "town:TownCart": {"name":"Ore cart","category":"Pelican Town","asset":"Maps/spring_outdoorsTileSheet","frame":933,"geometryRevision":"town-cart-native-dispatch-3"},
     "town:TownChair": {"name":"Patio chair","category":"Pelican Town","asset":"Maps/spring_town","frame":1141,"geometryRevision":"6fdf4a6"},
     "town:TownChest": {"name":"Supply chest","category":"Pelican Town","asset":"Maps/spring_outdoorsTileSheet","frame":1205,"geometryRevision":"town-native-workshop-2"},
     "town:TownCoping": {"name":"Garden curb","category":"Pelican Town","asset":"Maps/spring_town","frame":972,"geometryRevision":"town-street-shapes-1"},

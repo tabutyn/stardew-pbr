@@ -9,6 +9,7 @@
   <ItemGroup>
     <InternalsVisibleTo Include="CliffAudit" />
     <InternalsVisibleTo Include="WaterAudit" />
+    <Compile Include="../src/PlacementRules.cs" />
     <Compile Include="../src/LakeBed.cs" />
     <Compile Include="../src/LakeDecor.cs" />
     <Compile Include="../src/BedView.cs" />
@@ -365,6 +366,7 @@
     <Compile Include="../src/BackwoodsTrail.cs" />
     <Compile Include="../src/BackwoodsPortal.cs" />
     <Compile Include="../src/RailBluff.cs" />
+    <Compile Include="../src/RailBasin.cs" />
     <Compile Include="../src/RailApproach.cs" />
     <Compile Include="../src/RearApproaches.cs" />
     <Compile Include="../src/HilltopStairCliff.cs" />

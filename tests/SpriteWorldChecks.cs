@@ -15,6 +15,35 @@ internal static class SpriteWorldChecks
 
     internal static void Run(Action<bool,string> check)
     {
+        check(PlacementRules.Prefer(Design.TownCart,Design.MapRailCart) &&
+            !PlacementRules.Prefer(Design.MapRailCart,Design.TownCart) &&
+            PlacementRules.Prefer(Design.ValleyCases,Design.MapTrailBox),
+            "map-specific models beat generic atlas pairs in either discovery order");
+        foreach(var layout in Enum.GetValues<TerrainLayout>())
+        {
+            var builder=new TerrainSpriteMap.Builder(5,5,layout);
+            for(int y=0;y<5;y++)for(int x=0;x<5;x++)
+                builder.Add(x,y,new(Rock,"Back",175,TerrainRole.Ground));
+            var f=Slice(builder.Finish(),0,0,5,5);
+            f.Tiles![12]=new(false,SurfaceZ:12,SiteSurface:true);
+            var land=new Terrain(f,f.Tiles);
+            check(land.Height(40*80+40)==12 && land.Support(40,41)==12 && land.Height(40*80+24)==0,
+                $"{layout} explicit map elevation survives the final projection without lifting its neighbor");
+            if(layout==TerrainLayout.Outdoor)
+                check(land.DrySteps().Count(step=>step.Step==12)==4,
+                    "the final join audit includes all four boundaries of an authored height override");
+            if(layout!=TerrainLayout.Outdoor)continue;
+            foreach(int site in new[]{-1,0,12})
+            {
+                var target=f with {Tiles=new TileInfo[25]};
+                if(site>=0)target.Tiles![site]=new(false,SiteSurface:true);
+                var edit=target with {ElevationEdits=new(new[]{new HeightPin(10,10,12)},Array.Empty<CliffEdge>())};
+                var preview=new Terrain(target,target.Tiles!).WithEdits(edit);
+                var fresh=new Terrain(edit,target.Tiles!);
+                check(preview.Height(3240)>0 && preview.Height(3240)==fresh.Height(3240),
+                    $"mixed terrain pin survives preview and rebuild with reserved cell {site}");
+            }
+        }
         var farm=new TerrainSpriteMap.Builder(6,5,TerrainLayout.Farm);
         for(int x=0;x<6;x++)farm.Add(x,2,new(Rock,"Front",413,TerrainRole.Crest));
         var occluded=new Scene(Slice(farm.Finish(),0,0,6,5));
