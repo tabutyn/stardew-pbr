@@ -78,7 +78,7 @@ internal sealed class DeveloperPanel
         live=world;
         // Stardew can composite the UI target after SMAPI's Rendered event.
         // Paint above the clock and stamina bar on the HUD's own target.
-        // The terrain canvas and HUD-free frames still need the final pass.
+        // HUD-free frames still need the final pass.
         bool onHud=false;
         helper.Events.Display.Rendering+=(_,_)=>onHud=false;
         helper.Events.Display.RenderedHud+=(_,e)=>{

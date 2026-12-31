@@ -1,50 +1,38 @@
 using System.Text.Json;
-using System.Text.Json.Serialization;
 
 namespace StardewPBR;
 
 internal enum SpriteReview { NewRevision, ReadyToReview, NeedsWork, Approved }
 
-internal sealed record SpriteEntry(string Name,string Category,string? Asset=null,int? Frame=null,
-    string? GeometryRevision=null,string? ReviewedRevision=null,DateTime? ReviewedUtc=null,string? ShoreJoin=null,
-    int[]? ShoreWidths=null,DateTime? RevokedUtc=null)
+internal static class SpriteDecisions
 {
     // Take only the decision. A launcher can be reading an older checkout
     // while displaying a newer DLL, or the reverse. An absent decision is
     // different from an explicit undo. At equal times the undo wins.
-    internal SpriteEntry MergeReview(SpriteEntry other)
+    internal static SpriteEntry MergeReview(this SpriteEntry entry,SpriteEntry other)
     {
-        if(other.ReviewedRevision==null && other.RevokedUtc==null)return this;
-        var current=RevokedUtc??ReviewedUtc??DateTime.MinValue;
+        if(other.ReviewedRevision==null && other.RevokedUtc==null)return entry;
+        var current=entry.RevokedUtc??entry.ReviewedUtc??DateTime.MinValue;
         var incoming=other.RevokedUtc??other.ReviewedUtc??DateTime.MinValue;
-        if(incoming<current || incoming==current && (RevokedUtc!=null ||
-            ReviewedRevision!=null && other.RevokedUtc==null))return this;
-        return this with {ReviewedRevision=other.ReviewedRevision,ReviewedUtc=other.ReviewedUtc,RevokedUtc=other.RevokedUtc};
+        if(incoming<current || incoming==current && (entry.RevokedUtc!=null ||
+            entry.ReviewedRevision!=null && other.RevokedUtc==null))return entry;
+        return entry with {ReviewedRevision=other.ReviewedRevision,ReviewedUtc=other.ReviewedUtc,RevokedUtc=other.RevokedUtc};
     }
 
-    internal SpriteReview Status(bool openComment,bool resolvedComment)
+    internal static SpriteReview Status(this SpriteEntry entry,bool openComment,bool resolvedComment)
     {
-        if(openComment || string.IsNullOrWhiteSpace(GeometryRevision))return SpriteReview.NeedsWork;
-        if(GeometryRevision==ReviewedRevision)return SpriteReview.Approved;
-        return ReviewedRevision!=null || resolvedComment?SpriteReview.NewRevision:SpriteReview.ReadyToReview;
+        if(openComment || string.IsNullOrWhiteSpace(entry.GeometryRevision))return SpriteReview.NeedsWork;
+        if(entry.GeometryRevision==entry.ReviewedRevision)return SpriteReview.Approved;
+        return entry.ReviewedRevision!=null || resolvedComment?SpriteReview.NewRevision:SpriteReview.ReadyToReview;
     }
 }
 
 internal sealed class SpriteInventory
 {
     internal const string FileName="sprite-inventory.json";
-    internal const string ResourceName="StardewPBR.SpriteInventory";
     readonly string path;
     internal string FilePath=>path;
     readonly Dictionary<string,SpriteEntry> stock;
-    static readonly JsonSerializerOptions Json=new()
-    {
-        PropertyNamingPolicy=JsonNamingPolicy.CamelCase,
-        Encoder=System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping,
-        DefaultIgnoreCondition=JsonIgnoreCondition.WhenWritingNull
-    };
-
-    sealed record Document(int SchemaVersion,Dictionary<string,SpriteEntry> Sprites);
 
     internal SpriteInventory(string path,Dictionary<string,SpriteEntry> stock)
     {
@@ -57,24 +45,14 @@ internal sealed class SpriteInventory
         bool shared=!string.IsNullOrWhiteSpace(inventoryFile) || Path.IsPathFullyQualified(notesFile);
         string path=!string.IsNullOrWhiteSpace(inventoryFile)?Path.Combine(directory,inventoryFile):
             Path.Combine(shared?Path.GetDirectoryName(notesFile)!:directory,FileName);
-        using var data=typeof(SpriteInventory).Assembly.GetManifestResourceStream(ResourceName)
-            ?? throw new InvalidDataException("The packaged sprite inventory is missing.");
-        return new(path,Read(data));
-    }
-
-    internal static Dictionary<string,SpriteEntry> Read(Stream data)
-    {
-        var document=JsonSerializer.Deserialize<Document>(data,Json);
-        if(document is not {SchemaVersion:1,Sprites:not null})
-            throw new InvalidDataException("Unsupported sprite inventory format.");
-        return document.Sprites;
+        return new(path,SpriteCatalog.Packaged());
     }
 
     Dictionary<string,SpriteEntry> ReadSaved()
     {
         if(!File.Exists(path))return new(StringComparer.Ordinal);
         using var data=new FileStream(path,FileMode.Open,FileAccess.Read,FileShare.ReadWrite|FileShare.Delete);
-        return Read(data);
+        return SpriteCatalog.Read(data);
     }
 
     internal Dictionary<string,SpriteEntry> Load()
@@ -107,7 +85,7 @@ internal sealed class SpriteInventory
     internal static int MergeApprovals(string source,string destination)=>WithLock(()=>
     {
         using var data=File.OpenRead(source);
-        var incoming=Read(data);
+        var incoming=SpriteCatalog.Read(data);
         var target=new SpriteInventory(destination,new());
         if(!File.Exists(target.path))throw new FileNotFoundException("Missing destination inventory.",target.path);
         var entries=target.ReadSaved();
@@ -158,7 +136,7 @@ internal sealed class SpriteInventory
                 foreach(var (id,sprite) in sprites.OrderBy(pair=>pair.Key,StringComparer.Ordinal))
                 {
                     if(!first)writer.WriteLine(",");
-                    writer.Write($"    {JsonSerializer.Serialize(id,Json)}: {JsonSerializer.Serialize(sprite,Json)}");
+                    writer.Write($"    {JsonSerializer.Serialize(id,SpriteCatalog.Json)}: {JsonSerializer.Serialize(sprite,SpriteCatalog.Json)}");
                     first=false;
                 }
                 writer.WriteLine("\n  }\n}");

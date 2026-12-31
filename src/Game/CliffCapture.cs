@@ -603,7 +603,7 @@ internal sealed partial class Capture
         var sheet=tile.TileSheet;
         string family=ShoreCatalog.Family(sheet.ImageSource);
         int columns=family=="outdoorsTileSheet"?25:family=="outdoorsTileSheet2"?16:0;
-        if(columns==0 || columns!=sheet.SheetWidth || !CliffVisit.Target(map,family,layer,x,y,tile.TileIndex))return null;
+        if(columns==0 || columns!=sheet.SheetWidth || !CliffAtlas.Target(map,family,layer,x,y,tile.TileIndex))return null;
         var atlas=read(sheet);
         return atlas.Width==columns*16 && atlas.Art!=null &&
             (uint)tile.TileIndex<(uint)(columns*(atlas.Height/16))?new(atlas,tile.TileIndex,false):null;

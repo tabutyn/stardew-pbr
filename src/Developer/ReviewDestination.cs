@@ -3,7 +3,7 @@ namespace StardewPBR;
 // Both menu indexes point at the same destination. The topic is part of
 // the route, the asset and exact camera stop determine the world address.
 internal sealed record ReviewDestination(string Id,string Place,string Topic,string Title,
-    CliffVisit? Map=null,string? Page=null,string? Model=null,StairVisit? Stair=null,string? Camera=null)
+    CliffVisit Map,StairVisit? Stair=null,string? Camera=null)
 {
     internal static IEnumerable<ReviewDestination> Landmarks()
     {
@@ -14,7 +14,7 @@ internal sealed record ReviewDestination(string Id,string Place,string Topic,str
             yield return new($"stairs/{stop.Map}/{stop.X}/{stop.Y}",stop.Map,"Stairs",stop.Name,
                 new(stop.Name,stop.Map,stop.X,stop.Y),Stair:stop);
         foreach(var (id,label,x,y) in TownStreet.Stops)
-            yield return new(id,"Town","Buildings and props",label,new(label,"Town",x,y),Model:id);
+            yield return new(id,"Town","Buildings and props",label,new(label,"Town",x,y));
         foreach(var (view,place,name,x,y) in cameras)
             yield return new("terrain/"+view,place,"Terrain",name,new(name,place,x,y),Camera:view);
 

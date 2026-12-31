@@ -14,12 +14,12 @@ internal static class NativeLayers
             for(int x=0;x<layer.LayerWidth;x++)
             {
                 if(layer.Tiles[x,y] is not { } t)continue;
-                bool Target(Tile tile)=>CliffVisit.Target(visit.Source,ShoreCatalog.Family(tile.TileSheet.ImageSource),layer.Id,x,y,tile.TileIndex);
+                bool Target(Tile tile)=>CliffAtlas.Target(visit.Source,ShoreCatalog.Family(tile.TileSheet.ImageSource),layer.Id,x,y,tile.TileIndex);
                 if(t is AnimatedTile wave && wave.TileFrames.Length==2 && wave.TileFrames.All(Target))t=wave.TileFrames[visit.Phase];
                 string? model=null;
                 if(t is StaticTile && Target(t))
                 {
-                    model=CliffVisit.Id(ShoreCatalog.Family(t.TileSheet.ImageSource),t.TileIndex);
+                    model=CliffAtlas.Id(ShoreCatalog.Family(t.TileSheet.ImageSource),t.TileIndex);
                     candidates.Add(model);
                 }
                 if(!columns.TryGetValue((x,y),out var pixels))

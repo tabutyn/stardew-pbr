@@ -17,8 +17,7 @@ internal static class TownStreetChecks
         check(TownStreet.Stops.Select(s=>s.Id).Distinct().Count()==TownStreet.Stops.Length &&
             TownStreet.Doors.All(d=>TownStreet.Stops.Any(s=>s.Id=="town:"+d.Model)),
             "each native Town shell has a distinct stop and approval key");
-        using var catalogStream=typeof(SpriteInventory).Assembly.GetManifestResourceStream(SpriteInventory.ResourceName)!;
-        var catalog=SpriteInventory.Read(catalogStream);
+        var catalog=SpriteCatalog.Packaged();
         check(TownStreet.Stops.All(stop=>catalog.TryGetValue(stop.Id,out var sprite) &&
             sprite.Category=="Pelican Town" && !string.IsNullOrEmpty(sprite.GeometryRevision)),
             "every native Town route stop has a matching packaged model and current geometry revision");

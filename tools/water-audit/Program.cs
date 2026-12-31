@@ -117,8 +117,7 @@ foreach(var (asset,map) in layouts)
     wet+=cells;
     maps.Add(new{asset,cells,counts});
 }
-using var inventory=typeof(SpriteInventory).Assembly.GetManifestResourceStream(SpriteInventory.ResourceName)!;
-var catalog=SpriteInventory.Read(inventory).Where(e=>e.Value.Category==ShoreCatalog.Category).Select(e=>e.Key)
+var catalog=SpriteCatalog.Packaged().Where(e=>e.Value.Category==ShoreCatalog.Category).Select(e=>e.Key)
     .OrderBy(key=>key,StringComparer.Ordinal).ToArray();
 var placed=borders.SelectMany(p=>p.Value.Select(id=>$"shore:{p.Key}:{id}")).ToHashSet(StringComparer.OrdinalIgnoreCase);
 var report=new{

@@ -132,9 +132,10 @@ static class LakeBedChecks
         var shadows=scene.World.Landscape.Value.SelectMany(m=>m.Model.Vertices.Select(v=>v+m.Offset)).ToHashSet();
         check(bed.Patches.All(p=>shadows.Contains(p.A) && shadows.Contains(p.C)) &&
             !shadows.Contains(new(64,56,-8)),"light geometry includes the bed triangles without a solid lid at water level");
-        var overlay=TerrainOverlay.Build(scene);
-        check(Math.Abs(overlay.Range.Min+24*Reconstruction.Game.ZScale)<.01f &&
-            overlay.Gray[64*w+64]<overlay.Gray[64*w+17] && overlay.Gray[64*w+17]<overlay.Gray[64*w+2],
+        var gray=new uint[n];
+        var range=TerrainOverlay.DrawHeight(scene,gray,visibleSurfaces:false);
+        check(Math.Abs(range.Min+24*Reconstruction.Game.ZScale)<.01f &&
+            gray[64*w+64]<gray[64*w+17] && gray[64*w+17]<gray[64*w+2],
             "the normalized height map shows depth from shore to bottom");
         var lens=new OrbitLens(w,h,new(w/2,h/2,0),new(w/2,h/2));
         (Survey camera,uint[] rgb) Shot(WaterView mode,DisplayMode channel=DisplayMode.Lit,int yaw=0)

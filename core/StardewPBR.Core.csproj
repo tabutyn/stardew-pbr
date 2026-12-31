@@ -9,7 +9,7 @@
     <Nullable>enable</Nullable>
   </PropertyGroup>
   <ItemGroup>
-    <Compile Include="../src/Content/**/*.cs;../src/World/**/*.cs;../src/Rendering/**/*.cs;../src/Developer/**/*.cs" />
+    <Compile Include="../src/Content/**/*.cs;../src/World/**/*.cs;../src/Rendering/**/*.cs" />
     <InternalsVisibleTo Include="Tests" />
     <InternalsVisibleTo Include="CliffAudit" />
     <InternalsVisibleTo Include="WaterAudit" />

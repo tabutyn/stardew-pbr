@@ -89,8 +89,8 @@ foreach(var tour in CliffVisit.Stops.GroupBy(v=>v.Page))
             {
                 if(!MapAnchors.VineWall(stone,x,y))continue;
                 if(season=="spring")vinePlacements++;
-                bool upper=visible.TryGetValue((x,y-2),out var a) && a.Contains(CliffVisit.Id("island_tilesheet_1",697));
-                bool lower=visible.TryGetValue((x,y-1),out var b) && b.Contains(CliffVisit.Id("island_tilesheet_1",729));
+                bool upper=visible.TryGetValue((x,y-2),out var a) && a.Contains(CliffAtlas.Id("island_tilesheet_1",697));
+                bool lower=visible.TryGetValue((x,y-1),out var b) && b.Contains(CliffAtlas.Id("island_tilesheet_1",729));
                 bool nearbyStop=tour.Any(s=>Math.Abs(s.X-x)<=10 && Math.Abs(s.Y-y+2)<=7 && Math.Abs(s.Y-y+1)<=7);
                 if(!upper || !lower || !nearbyStop)failures.Add($"{visit.Asset} vine wall ({x},{y}) {season}");
                 else vineVisits[season]=vineVisits.GetValueOrDefault(season)+1;
@@ -141,11 +141,10 @@ var review=CliffVisit.Stops.DistinctBy(v=>v.Page).SelectMany(p=>p.Models()).ToHa
 foreach(var page in CliffVisit.Stops.DistinctBy(v=>v.Page))
 {
     var index=visitIndex[page.Page];
-    if(!page.Models().ToHashSet().SetEquals(index.SelectMany(p=>p.Value.Select(id=>CliffVisit.Id(p.Key,id)))))
+    if(!page.Models().ToHashSet().SetEquals(index.SelectMany(p=>p.Value.Select(id=>CliffAtlas.Id(p.Key,id)))))
         failures.Add(page.Page+" stale frame index");
 }
-using var fileStream=typeof(SpriteInventory).Assembly.GetManifestResourceStream(SpriteInventory.ResourceName)!;
-var inventory=SpriteInventory.Read(fileStream);
+var inventory=SpriteCatalog.Packaged();
 if(!review.SetEquals(inventory.Where(p=>p.Value.Category=="Cliffs").Select(p=>p.Key)))failures.Add("Cliffs inventory mismatch");
 var use=new Dictionary<(string family,int id),string>();
 var courses=new Dictionary<CliffArt,Uses>();
@@ -333,14 +332,14 @@ string? Rule(string family,int id)
     if(family==Second && SummitArt.Edge(id))return "summit";
     if(family=="DesertTiles" && (DesertCliff.WestRock(id)||DesertCliff.SouthRock(id)||DesertCliff.MesaRock(id)))return "desert";
     if(family=="island_tilesheet_1" && IslandCavern.Stone(id))return "island cavern";
-    if(family=="mine" && DungeonArt.EntryWall(id) && review.Contains(CliffVisit.Id(family,id)))
+    if(family=="mine" && DungeonArt.EntryWall(id) && review.Contains(CliffAtlas.Id(family,id)))
         return "Skull Cavern door and shrine";
     if(family=="mine" && DungeonArt.Surface(id)==Kind.Ridge)return "mine";
-    if(family=="Mines/volcano_caldera" && review.Contains(CliffVisit.Id(family,id)))return "Caldera carved rim";
+    if(family=="Mines/volcano_caldera" && review.Contains(CliffAtlas.Id(family,id)))return "Caldera carved rim";
     if(family=="Mines/volcano_dungeon" && VolcanoArt.Wall(id))return "volcano";
     if(family=="bugLandTiles" && DungeonArt.LairSurface(id)==Kind.Ridge)return "bug lair";
     if(family=="cave" && DungeonArt.CompactSurface(id)==Kind.Ridge)return "island cave";
-    if(review.Contains(CliffVisit.Id(family,id)))return "native return or landing";
+    if(review.Contains(CliffAtlas.Id(family,id)))return "native return or landing";
     return null;
 }
 // Keep matched stacks distinct from unconfirmed rock-mask hits. A
@@ -385,7 +384,7 @@ var trailBanks=new[]{MountainTrailSteps.Left-StairCliffBank.Width,MountainTrailS
         var cell=(StaticTile)trailRock.Tiles[left/16+i%cols,i/cols];
         return (Family(cell.TileSheet.ImageSource),cell.TileIndex);
     }).ToArray();
-    var frames=atlasCells.Select(tile=>CliffVisit.Id(tile.Item1,tile.TileIndex)).Distinct().Order(StringComparer.Ordinal).ToArray();
+    var frames=atlasCells.Select(tile=>CliffAtlas.Id(tile.Item1,tile.TileIndex)).Distinct().Order(StringComparer.Ordinal).ToArray();
     var ramp=MountainTrailSteps.Stair.Ramp;
     var fits=seasons.Select((season,i)=>{
         uint Ink(int x,int y)
@@ -423,7 +422,7 @@ var turns=new[]{
                 from x in Enumerable.Range(left,turn.Site.Width/16)
                 let id=Wall(x,y)
                 where SpriteProfiles.RockTile(id)
-                select CliffVisit.Id(Main,id)).Distinct().Order(StringComparer.Ordinal).ToArray();
+                select CliffAtlas.Id(Main,id)).Distinct().Order(StringComparer.Ordinal).ToArray();
     if(!native || !routes[turn.Map].Any(stop=>stop.Label==turn.Review) || frames.Any(id=>!review.Contains(id)))
         failures.Add(turn.Review+" cliff geometry");
     return new {map=turn.Map,left=turn.Site.Left,top=turn.Site.Top,frames,review=turn.Review};
@@ -442,7 +441,7 @@ var entries=painted.Keys.Select(k=>new {k.family,k.id,rule=Rule(k.family,k.id)??
     .OrderBy(r=>r.family,StringComparer.Ordinal).ThenBy(r=>r.id).ToArray();
 var groups=entries.GroupBy(e=>(e.family,e.rule)).Select(g=>new {
     g.Key.family, g.Key.rule,
-    inReview=g.Where(k=>review.Contains(CliffVisit.Id(k.family,k.id))).Select(k=>k.id),
+    inReview=g.Where(k=>review.Contains(CliffAtlas.Id(k.family,k.id))).Select(k=>k.id),
     referenced=g.Where(k=>use.ContainsKey((k.family,k.id))).ToDictionary(k=>k.id,k=>use[(k.family,k.id)]),
     noPlacement=g.Where(k=>!use.ContainsKey((k.family,k.id))).Select(k=>k.id),
     variantGaps=g.Where(k=>families[k.family].Length!=painted[(k.family,k.id)].Count)
@@ -472,11 +471,11 @@ var outside=nearby.ToDictionary(p=>p.Key,p=>sampled.Except(p.Value).Order(String
 // A stock surface rule is a candidate until a placed tile is exposed.
 // The dark mine matte and the flat desert road have neither rock nor a lip.
 var exclusions=new Dictionary<string,string>{
-    [CliffVisit.Id("DesertTiles",65)]="flat sand"
+    [CliffAtlas.Id("DesertTiles",65)]="flat sand"
 };
-foreach(int id in new[]{77,78,79,95})exclusions[CliffVisit.Id("mine",id)]="opaque cave backdrop";
+foreach(int id in new[]{77,78,79,95})exclusions[CliffAtlas.Id("mine",id)]="opaque cave backdrop";
 var gaps=entries.Where(e=>e.rule!="palette only" && use.ContainsKey((e.family,e.id)))
-    .Select(e=>CliffVisit.Id(e.family,e.id)).Except(review).Except(exclusions.Keys).Order(StringComparer.Ordinal).ToArray();
+    .Select(e=>CliffAtlas.Id(e.family,e.id)).Except(review).Except(exclusions.Keys).Order(StringComparer.Ordinal).ToArray();
 var report=new {
     scope="Stock Maps XNBs. Frames are sheet-relative candidates. A placement is a static Buildings column before live map edits or visibility checks.",
     layouts=maps.Count,textures=sheets.Count,localizedSkipped=localized,layers,frameReferences=frames,

@@ -112,7 +112,7 @@ internal sealed class WorldNotes
     readonly string path,deletionsPath;
     static readonly JsonSerializerOptions Json = new() { WriteIndented = true, DefaultIgnoreCondition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull };
     static readonly Lazy<string[]> shippedDeletions=new(()=>{
-        using var file=typeof(WorldNotes).Assembly.GetManifestResourceStream(DeletionsResource);
+        using var file=typeof(Scene).Assembly.GetManifestResourceStream(DeletionsResource);
         return file==null?Array.Empty<string>():JsonSerializer.Deserialize<string[]>(file,Json)
             ?? throw new InvalidDataException("The packaged note deletions must be a JSON array.");
     });

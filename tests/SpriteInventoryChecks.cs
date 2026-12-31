@@ -22,8 +22,7 @@ internal static class SpriteInventoryChecks
               SpriteInventory.Status("untouched",entries,comments)==SpriteReview.NeedsWork,
             "unresolved feedback takes priority and a fixed comment requests a review");
 
-        using var embedded=typeof(SpriteInventory).Assembly.GetManifestResourceStream(SpriteInventory.ResourceName)!;
-        var stock=SpriteInventory.Read(embedded);
+        var stock=SpriteCatalog.Packaged();
         check(stock.Count>=1751 && stock["(O)388"].GeometryRevision!=null &&
               stock["(BC)13"].GeometryRevision!=null && stock.ContainsKey("(F)FreeCactus") &&
               stock.ContainsKey("tree:1:3") && stock.ContainsKey("tree:1:5") &&
@@ -79,7 +78,7 @@ internal static class SpriteInventoryChecks
                 "an older running reviewer cannot remove another revision's approval");
             using(var data=File.OpenRead(path))
             {
-                var tracked=SpriteInventory.Read(data);
+                var tracked=SpriteCatalog.Read(data);
                 check(tracked["changed"].GeometryRevision=="r2" && tracked["changed"].ReviewedRevision=="r3" &&
                       !tracked.ContainsKey("shipped") && Directory.GetFiles(directory).Length==1,
                     "a review saved to a checkout preserves that checkout's geometry metadata");
@@ -130,7 +129,7 @@ internal static class SpriteInventoryChecks
                 "merging two inventories changes only the fresher review and is repeatable");
             using(var data=File.OpenRead(destination))
             {
-                var item=SpriteInventory.Read(data)["item"];
+                var item=SpriteCatalog.Read(data)["item"];
                 check(item is {Name:"Newest",GeometryRevision:"r3",ReviewedRevision:"r1"} &&
                       item.Status(false,false)==SpriteReview.NewRevision,
                     "an imported approval keeps the reviewed revision and the receiving checkout's newer geometry");

@@ -410,7 +410,7 @@ internal sealed partial class Terrain
         (int Top,int Foot)[]? coverage=null,bool forest=false,bool solid=false)
     {
         // The four shared vertices below feed picking, floor support,
-        // shadow rays, the orbit mesh and the height editor alike.
+        // shadow rays, the orbit mesh and the height view alike.
         int first=Math.Max(0,band.Left-editedArea.X),last=Math.Min(w,band.Right-editedArea.X);
         if(first>=last || band.North>=editedArea.Y+h || (band.South<=editedArea.Y && !band.GradeFoot))return;
         bool bounded=regions?.Solved(band)==true;

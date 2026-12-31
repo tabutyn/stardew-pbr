@@ -89,7 +89,7 @@ internal sealed record DeveloperSettings
     internal static DeveloperSettings Read(string path,DeveloperSettings fallback)
     {
         using var stream=File.Exists(path)?File.OpenRead(path):
-            typeof(DeveloperSettings).Assembly.GetManifestResourceStream("StardewPBR.GraphicsDefaults");
+            typeof(Scene).Assembly.GetManifestResourceStream("StardewPBR.GraphicsDefaults");
         if(stream==null)return fallback;
         var data=JsonSerializer.Deserialize<DeveloperSettings>(stream,format);
         if(data is not {Version:1,Defaults.Rendering:not null,Favorites:not null})

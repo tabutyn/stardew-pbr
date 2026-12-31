@@ -104,7 +104,7 @@ internal static class WorldNotesChecks
             check(refreshes==1 && store.Load().All(note=>note.Id!=first.Id),
                 "external file changes refresh markers once and cannot resurrect deleted notes");
 
-            using var packaged=typeof(WorldNotes).Assembly.GetManifestResourceStream(WorldNotes.DeletionsResource)!;
+            using var packaged=typeof(Scene).Assembly.GetManifestResourceStream(WorldNotes.DeletionsResource)!;
             var deleted=System.Text.Json.JsonSerializer.Deserialize<string[]>(packaged)!;
             string standalone=Path.Combine(directory,"old-build-notes","notes.json");
             Directory.CreateDirectory(Path.GetDirectoryName(standalone)!);

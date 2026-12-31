@@ -6,8 +6,7 @@ internal static class CliffLibraryChecks
 {
     internal static void Run(Action<bool,string> check)
     {
-        using var stream=typeof(SpriteInventory).Assembly.GetManifestResourceStream(SpriteInventory.ResourceName)!;
-        var entries=SpriteInventory.Read(stream);
+        var entries=SpriteCatalog.Packaged();
         var tour=CliffVisit.WaterMaps;
         check(tour.Count==47 && tour.Values.SelectMany(v=>v).SequenceEqual(CliffVisit.WaterStops) &&
             tour.Values.All(stops=>stops.Select(s=>(s.X,s.Y)).Distinct().Count()==stops.Length &&
@@ -29,8 +28,8 @@ internal static class CliffLibraryChecks
         check(pages.Length==4 && native.Length==43 && native.Sum(p=>p.Visits.Length)==135 &&
             CliffVisit.Stops.Any(v=>v is {Source:"Farm",X:39,Y:48,Label:"South pond"}) &&
             CliffVisit.Stops.Any(v=>v is {Source:"Forest",X:74,Y:5}) &&
-            CliffVisit.Target("Forest","outdoorsTileSheet","Buildings",74,2,324) &&
-            idSet.Contains(CliffVisit.Id("outdoorsTileSheet",324)) &&
+            CliffAtlas.Target("Forest","outdoorsTileSheet","Buildings",74,2,324) &&
+            idSet.Contains(CliffAtlas.Id("outdoorsTileSheet",324)) &&
             native.Select(p=>p.Visit!.Source).Distinct().Count()==39 &&
             CliffVisit.Stops.Any(v=>v is {Label:"Town waterfall and banks",Source:"Town",X:90,Y:5}) &&
             CliffVisit.Stops.Any(v=>v is {Label:"Southeast sea arch",Source:"Island_SE",X:37,Y:23}) &&
@@ -45,22 +44,22 @@ internal static class CliffLibraryChecks
         check(idSet.Count>=640 && pages.SelectMany(p=>p.Models).All(idSet.Contains) &&
             idSet.SetEquals(entries.Where(kv=>kv.Value.Category==CliffAssembly.Category).Select(kv=>kv.Key)) &&
             idSet.All(id=>entries[id] is {GeometryRevision:not null,Frame:int frame,Asset:string path} &&
-                id==CliffVisit.Id(ShoreCatalog.Family(path),frame)),
+                id==CliffAtlas.Id(ShoreCatalog.Family(path),frame)),
             "the native cliff tours, seasonal sheets and approval inventory agree on every frame");
         int[] missing={296,321,346,371,396,470,495,496,520,521,522,545,546,547,548,1633,1635,1658,
             1660,1683,1685,1708,1710,1906,1907,1908,1931,1932,1933,1956,1957,1958};
-        check(missing.All(id=>idSet.Contains(CliffVisit.Id("outdoorsTileSheet",id))) &&
+        check(missing.All(id=>idSet.Contains(CliffAtlas.Id("outdoorsTileSheet",id))) &&
             idSet.Contains("cliff:outdoorsTileSheet2:44") && !idSet.Contains("cliff:DesertTiles:65") &&
-            new[]{77,78,79,95}.All(id=>!idSet.Contains(CliffVisit.Id("mine",id))) &&
+            new[]{77,78,79,95}.All(id=>!idSet.Contains(CliffAtlas.Id("mine",id))) &&
             native.Where(p=>p.Visit!.Phase==1).All(page=>page.Models.Except(
                 native.Single(q=>q.Visit!.Source==page.Visit!.Source && q.Visit.Phase==0 && q.Visit.Through==null).Models).Any()),
             "native diagonal, cave, shrine, summit and alternate wave frames are selectable without mine void or sand");
 
         var exposed=native.Where(p=>p.Visit!.Through==null).SelectMany(p=>p.Models).ToHashSet();
         check(idSet.Except(exposed).ToHashSet().SetEquals(
-                new[]{66,449,450,465,466,612,613,628}.Select(i=>CliffVisit.Id("outdoorsTileSheet2",i))
-                    .Append(CliffVisit.Id("outdoorsTileSheet",897))) &&
-            new[]{567,644,645}.All(i=>!idSet.Contains(CliffVisit.Id("outdoorsTileSheet2",i))),
+                new[]{66,449,450,465,466,612,613,628}.Select(i=>CliffAtlas.Id("outdoorsTileSheet2",i))
+                    .Append(CliffAtlas.Id("outdoorsTileSheet",897))) &&
+            new[]{567,644,645}.All(i=>!idSet.Contains(CliffAtlas.Id("outdoorsTileSheet2",i))),
             "only nine fully covered stones need the extra layer views and empty cells never receive approvals");
 
         var art=new CliffArt(467,492,517,542);

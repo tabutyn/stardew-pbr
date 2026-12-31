@@ -51,25 +51,16 @@ internal static class TerrainSpriteChecks
             TerrainSprite.Classify("Town",sheet,16,"Buildings",0,0,542)==TerrainRole.Ground &&
             Stamp(391).Role==TerrainRole.Wall && Stamp(542,"Back").Role==TerrainRole.Ground,
             "the layer and sheet qualify frame numbers before they can identify the stone");
-        (int R,int G,int B) Color(TerrainRole role)
-        {
-            uint c=TerrainOverlay.Tint(role,0,stone);
-            return ((byte)c,(byte)(c>>8),(byte)(c>>16));
-        }
-        var g=Color(TerrainRole.Ground);var b=Color(TerrainRole.Base);
-        var w=Color(TerrainRole.Wall);var c=Color(TerrainRole.Crest);
-        check(g.R==g.G && g.G==g.B && b.B>=b.G && b.G>b.R && w.B>w.R && w.R>w.G &&
-            c.R>c.G && c.G>c.B && Enum.GetValues<TerrainRole>().All(r=>
-                TerrainOverlay.Tint(r,224,stone)>TerrainOverlay.Tint(r,0,stone)),
-            "gray, cyan, purple and yellow keep the relative elevation visible on each sprite");
         var scene=new Scene(new Frame(16,16,new byte[768],new int[256],new[]{new Sprite(Kind.Ground,0,0,16,16)},
             Array.Empty<Vector2>(),Area:new(16,64,16,16)){TerrainSprites=map,Reconstruction=Reconstruction.Game});
-        var plain=TerrainOverlay.Build(scene,tintSprites:false);
-        var shown=TerrainOverlay.Build(scene,previousArt:plain.Art);
-        check(shown.Range==plain.Range && ReferenceEquals(shown.Art,plain.Art) &&
-            shown.Gray[1]==TerrainOverlay.Tint(TerrainRole.Base,(byte)plain.Gray[1],stone) &&
-            shown.Gray[0]==TerrainOverlay.Tint(TerrainRole.Ground,(byte)plain.Gray[0],plain.Art[0]),
-            "a cropped editor resolves absolute atlas pixels without changing the height range or the underlying art");
+        scene.Height[0]=-2;
+        scene.Height[1]=2;
+        var gray=new uint[256];
+        var range=TerrainOverlay.DrawHeight(scene,gray,visibleSurfaces:true);
+        check(range.Min==-2*Reconstruction.Game.ZScale && range.Max==2*Reconstruction.Game.ZScale,
+            "the height view measures the published surface range at the active reconstruction scale");
+        check(gray[0]==0xff000000 && gray[1]==0xffffffff && gray[2]==0xff808080,
+            "the height view stays grayscale across terrain sprite roles and covers the entire range");
         River(check);
     }
 

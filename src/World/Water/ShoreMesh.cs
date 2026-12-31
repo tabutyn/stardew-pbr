@@ -347,8 +347,7 @@ internal static class ShoreCatalog
 
     static readonly Lazy<HashSet<string>> known=new(()=>
     {
-        using var stream=typeof(SpriteInventory).Assembly.GetManifestResourceStream(SpriteInventory.ResourceName)!;
-        return SpriteInventory.Read(stream).Where(p=>p.Value.Category==Category)
+        return SpriteCatalog.Packaged().Where(p=>p.Value.Category==Category)
             .Select(p=>p.Key).ToHashSet(StringComparer.OrdinalIgnoreCase);
     });
     internal static bool Known(string family,int id)=>known.Value.Contains($"shore:{family}:{id}");

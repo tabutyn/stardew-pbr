@@ -20,7 +20,7 @@ internal readonly record struct TerrainSprite(string Family,string Layer,int Id,
         if(family=="outdoorsTileSheet")
         {
             if(columns!=25)return ground;
-            if(back)return CliffVisit.Target(source,family,layer,x,y,id)?wall:ground;
+            if(back)return CliffAtlas.Target(source,family,layer,x,y,id)?wall:ground;
             return id switch {
                 290 or 291 or 294 or 295 or 296 or 342 or 367 or 368 or 389 or 390 or >=412 and <=415 or
                     440 or 445 or 446 or >=464 and <=470 or >=1633 and <=1635=>crest,
@@ -30,12 +30,12 @@ internal readonly record struct TerrainSprite(string Family,string Layer,int Id,
                     391 or 392 or 393 or 394 or >=416 and <=419 or 438 or 439 or 441 or 444 or
                     447 or 448 or >=489 and <=496 or >=514 and <=522 or >=1658 and <=1660 or
                     >=1683 and <=1685 or >=1906 and <=1908 or >=1931 and <=1933=>wall,
-                _=>CliffVisit.Target(source,family,layer,x,y,id)?wall:ground
+                _=>CliffAtlas.Target(source,family,layer,x,y,id)?wall:ground
             };
         }
         if(family=="outdoorsTileSheet2" && (columns!=16 || id is 612 or 613 or 628 or 736 or 737 or 752 or 753 or 768 or 769))
             return ground;
-        if(!CliffVisit.Target(source,family,layer,x,y,id))return ground;
+        if(!CliffAtlas.Target(source,family,layer,x,y,id))return ground;
         return family switch {
             "DesertTiles" when id is >=119 and <=122=>crest,
             "DesertTiles" when id is 41 or >=167 and <=170=>foot,

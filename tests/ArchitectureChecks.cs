@@ -11,8 +11,8 @@ internal static class ArchitectureChecks
     {
         var shared=typeof(Scene).Assembly;
         check(shared!=typeof(ArchitectureChecks).Assembly && shared==typeof(WorldAssembly).Assembly &&
-            shared==typeof(GpuFrame).Assembly && shared==typeof(DeveloperSettings).Assembly,
-            "offline tools and tests reference the same production core");
+            shared==typeof(GpuFrame).Assembly && shared!=typeof(DeveloperSettings).Assembly,
+            "the engine builds without developer tools or game bindings");
         check(shared.GetReferencedAssemblies().All(a=>a.Name is not
             ("Stardew Valley" or "StardewModdingAPI" or "MonoGame.Framework" or "xTile" or "Tests")),
             "the shared core has no game or test dependencies");

@@ -70,7 +70,7 @@ internal static class FinalSurface
                 int id=built.Wall(x,y);
                 bool main=id>=0;
                 if(!main)id=ShortWall(x,y);
-                if(id<0 || !CliffVisit.Target(asset,main?"outdoorsTileSheet":"outdoorsTileSheet2",
+                if(id<0 || !CliffAtlas.Target(asset,main?"outdoorsTileSheet":"outdoorsTileSheet2",
                     "Buildings",x,y,id))return default;
                 return (Ink(main?atlas:shortAtlas,id,u&15,v&15),false);
             }

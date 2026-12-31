@@ -26,13 +26,13 @@ internal readonly record struct PanelLayout(int Count,int Capacity,int First)
         Math.Max(0,Math.Min(header,last-Capacity+1)),header);
 }
 
-internal enum PanelSection { Review,Camera,Study,Views,Scene,Time,Lighting,Probes,Lab }
+internal enum PanelSection { Camera,Views,Scene,Time,Lighting,Probes,Lab }
 
 internal sealed class PanelNavigation
 {
     internal sealed record Page(string Title,bool ByTopic=false,string? Group=null,string? Subgroup=null);
     readonly Stack<(Page? Page,int Offset)> parents=new();
-    readonly HashSet<PanelSection> expanded=new(){PanelSection.Review,PanelSection.Camera,PanelSection.Study};
+    readonly HashSet<PanelSection> expanded=new(){PanelSection.Camera};
     int scenesOffset,graphicsOffset;
     internal bool Graphics;
     internal bool Compact;

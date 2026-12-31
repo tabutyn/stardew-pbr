@@ -467,8 +467,6 @@ internal sealed partial class Capture
                 VisitDeck(board,(u,v,solid)=>{if(solid)below[v*16+u]=ShoreFit.Contact.Water;});
                 ink=below;
             }
-            // A missing diagonal in a review assembly is explicitly
-            // open water. Unknown game tiles retain a geometric fallback.
 
             if(cell.Pad is { } pad && pad.Source.Art is { } leaf)
             {
