@@ -58,19 +58,10 @@ internal static class SpriteWorldChecks
         var bank=new Scene(lawn);
         check(bank.Terrain!.Height(31*64+24)==0 && bank.Terrain.Height(38*64+24)==-8,
             "Forest water never seeds a second slope across dry grass");
-        var outer=SpriteTile.Get(new(Rock,412)).InsideCorner(6);
-        var inner=SpriteTile.Get(new(Rock,415)).InsideCorner(6);
-        check(outer.Cell(15,0).Center<27 && inner.Cell(0,0).Center<27 &&
-            outer.Cell(15,6).Center==54 && inner.Cell(0,6).Center==54 &&
+        check(SpriteTile.Get(new(Rock,412)).Kind==ReliefKind.WestHigh &&
+            SpriteTile.Get(new(Rock,415)).Kind==ReliefKind.EastHigh &&
             new CliffBoundary(East:6,North:14).FirstUpper(14)==6,
-            "the opposed Town fillets turn onto the same rear lawn without sharing a reversed mask");
-        var westRail=Enumerable.Range(0,65).Select(i=>Math.Clamp(70f-i,0,54)).ToArray();
-        var eastRail=Enumerable.Range(0,65).Select(i=>Math.Clamp(46f-i,0,54)).ToArray();
-        var bend=Enumerable.Range(0,4).Select(i=>SpriteTile.Bend(westRail,eastRail,i*16)).ToArray();
-        check(bend[0].Cell(5,9).Center==54 &&
-            Enumerable.Range(0,48).All(y=>Enumerable.Range(0,16).All(x=>
-                bend[y/16].Cell(x,y%16).D==bend[(y+1)/16].Cell(x,(y+1)%16).A)),
-            "the mixed diagonal Town crest and straight wall share every horizontal socket");
+            "opposed returns retain the handedness of their own sprite");
         OpenShelf(check);
         StackedSockets(check);
         foreach(int west in new[]{437,439})
@@ -87,11 +78,10 @@ internal static class SpriteWorldChecks
             var placement=cornerMap.Landscape!.At(3,2);
             var cornerScene=new Scene(Slice(cornerMap,1,1,4,4));
             var cornerCrop=new Scene(Slice(cornerMap,3,2,2,2));
-            int lip=west==437?0:CliffBoundary.Lip;
-            check(placement.Return?.West==lip && Enumerable.Range(lip,16-lip).All(y=>
-                cornerScene.Height[(16+y)*64+33]==SpriteTile.Rise && cornerCrop.Height[y*32+1]==SpriteTile.Rise) &&
-                cornerScene.Height[15*64+33]<SpriteTile.Rise,
-                $"415 closes the {west} grass turn at shelf height in full and clipped views");
+            check(placement.Asset==SpriteTile.Get(new(Rock,415)) &&
+                Enumerable.Range(0,16).All(y=>cornerScene.Height[(16+y)*64+33]==cornerCrop.Height[y*32+1]) &&
+                cornerScene.Terrain!.Instances.Any(p=>p.Part==placement.Asset.Body),
+                $"415 retains its complete body beside {west} across capture windows");
         }
         TerrainSpriteMap Make(uint ink)
         {
@@ -278,23 +268,8 @@ internal static class SpriteWorldChecks
         CheckStairWall(scene,inner,row,(int)z,check);
         CheckStairWall(scene,(inner+outer)/2,row,(int)z,check);
         CheckStairWall(scene,outer,row,(int)z,check);
-        int turn=west?left:right;
-        var normal=west?-Vector3.UnitX:Vector3.UnitX;
-        var rock=Survey.Prepare(scene).Walls.Select(w=>w.Contact).Where(p=>p.A.X==turn && p.N==normal &&
-            p.RockSide && p.Unpainted && p.A.Y>=row+z && p.A.Y<row+z+south).ToArray();
-        var sides=rock.Where(p=>p.A.Z==z).ToArray();
-        bool closed=sides.Length==south;
-        for(int k=0;k<sides.Length;k++)
-        {
-            var p=sides[k];
-            closed&=p.A.Y==row+z+k && p.D.Y==p.A.Y+1 && p.D.Z==z &&
-                p.B.Y>=row+z && (k==0?p.B==p.A:p.B.Z<z) && p.C.Z<=z && p.C.Y>=p.B.Y;
-            // A cut between two rows adds a triangle at the wall plane.
-            if(k>0 && p.B!=sides[k-1].C)
-                closed&=rock.Any(q=>q.A==sides[k-1].C && q.B==p.B && q.C==p.A && q.D==p.A);
-        }
-        check(closed && sides[^1].C==sides[^1].D,
-            $"rock side at {turn} stays connected along the entire south run and ends flush");
+        check(!Survey.Prepare(scene).Ground.Any(p=>p.Unpainted && p.RockSide),
+            "the shoulder does not extrude a hidden wall from screen edges");
     }
 
     static Survey Overhead(Scene scene,uint[] image)
@@ -440,40 +415,10 @@ internal static class SpriteWorldChecks
 
     static void CheckStairWall(Scene scene,int x,int y,int z,Action<bool,string> check)
     {
-        var t=scene.Terrain!;
-        int width=scene.Frame.Width,i=y*width+x;
-        var built=Survey.Prepare(scene);
-        var mesh=built.Ground;
-        var span=built.Walls.SingleOrDefault(w=>w.Contact.N==-Vector3.UnitY && w.Contact.RockSide &&
-            w.Contact.A.X==x && w.Contact.A.Y==y+z && w.Contact.D.Z==z);
-        var wall=span.Contact;
-        var parts=mesh.GetRange(span.Start,span.Count);
-        check(parts.Count>0 && parts[0].A==wall.A && parts[0].B==wall.B &&
-            parts[^1].C==wall.C && parts[^1].D==wall.D &&
-            parts.Zip(parts.Skip(1)).All(t=>t.First.D==t.Second.A && t.First.C==t.Second.B),
-            "rear stone courses share both contacts without a gap");
-        check(t.Height(i)==z && t.Height(i-width)<z-1 && t.StairShoulderBack(i) &&
-            wall.Unpainted && wall.B.Y==wall.A.Y && wall.C.Y==wall.A.Y && wall.D.Y==wall.A.Y &&
-            wall.A.Z<z-1 && wall.B.Z<z-1 && wall.C.Z==z &&
-            mesh.Any(p=>p.PaintHiddenGround && p.C==wall.B && p.D==wall.A),
-            "a level upper ledge drops onto a real north-facing rock wall and hidden foot");
-        int column=(y+z-1)*width+x;
-        check(t.FloorAt(column)<z && t.FloorAt(column+width)==z,
-            "the hidden floor ends at the physical back of the cliff");
-        var face=parts.Where(p=>p.A!=p.B && p.B!=p.C && p.A!=p.C)
-            .OrderByDescending(p=>MathF.Abs(p.C.Y-wall.A.Y)).FirstOrDefault();
-        bool found=false;
-        foreach(var instance in scene.World.Landscape.Value)
-        {
-            var m=instance.Model;
-            for(int j=0;j<m.Indices.Length;j+=3)
-            {
-                Vector3 V(int k)=>m.Vertices[m.Indices[j+k]]+instance.Offset;
-                if(V(0)==face.A && V(1)==face.B && V(2)==face.C && face.A!=face.B){found=true;break;}
-            }
-            if(found)break;
-        }
-        check(found,"the rear wall uses the same triangles for orbit and GPU lighting");
+        var mesh=Survey.Prepare(scene);
+        check(scene.Terrain!.StairShoulderBack(y*scene.W+x) &&
+            !mesh.Ground.Any(p=>p.A.X==x && p.A.Y==y+z && p.N==-Vector3.UnitY && p.RockSide),
+            "a rear stair contact retains its support without inventing a backing");
     }
 
     static void StoneLanding(Action<bool,string> check)
@@ -604,6 +549,14 @@ internal static class SpriteWorldChecks
             {
                 int inside=row*scene.W+(left?x:x-1),outside=row*scene.W+(left?x-1:x);
                 float v=terrain.Height(outside);
+                var seat=world.At(x/16,row/16);
+                if(seat.Asset?.Boundary is {Rear:false})
+                {
+                    float Surface(int index)=>seat.Mount+seat.Cell(index%scene.W%16,row%16).Center;
+                    continuous&=Math.Abs(terrain.Height(inside)-Surface(inside))<.001f &&
+                        Math.Abs(v-Surface(outside))<.001f;
+                    continue;
+                }
                 continuous&=terrain.Height(inside)==run.Shelf && v<run.Shelf &&
                     Math.Abs(v-(run.Approach(x,row)+run.Approach(x,row+1))*.5f)<.25f;
             }
@@ -678,10 +631,18 @@ internal static class SpriteWorldChecks
                 float z=(run.Profile(y)+run.Profile(y+1))*.5f;
                 fits&=Math.Abs(scene.Terrain!.Height(i+inner)-z)<.001f;
                 for(int u=0;u<16;u++)
-                    fits&=scene.Terrain.Height(i+u)>=Math.Min(run.Low+SpriteTile.Rise,z)-.001f;
+                {
+                    var part=land.Layers(x,y/16)?.At(y%16*16+u);
+                    if(part is { } p && p.Layer.Tile.Barrier)
+                    {
+                        float original=p.Layer.Tile.Cell(u,y%16).Center+p.Z+land.At(x,y/16).Infill;
+                        fits&=Math.Abs(scene.Terrain.Height(i+u)-original)<.001f;
+                    }
+                    else fits&=scene.Terrain.Height(i+u)>=Math.Min(run.Low+SpriteTile.Rise,z)-.001f;
+                }
             }
             var turn=land.Layers(x,3);
-            fits&=turn?.TurnSurface!=null && turn.At(8*16+8).Layer.Source.Id==(x==2?438:439) &&
+            fits&=turn!=null && turn.At(8*16+8).Layer.Source.Id==(x==2?438:439) &&
                 turn.At(8*16+inner).Stair && !turn.At(8*16+8).Stair;
         }
         check(fits && ProjectionErrors(scene)==0,
@@ -882,11 +843,11 @@ internal static class SpriteWorldChecks
                     var b=land.At(X(8),24+r);
                     var c=land.At(X(8),3+r);
                     return a.Z==0 && b.Z==0 && c.Z==rise && a.Asset==b.Asset && b.Asset==c.Asset &&
-                        a.Transition==null && b.Transition==null && c.Transition==null;
+                        a.Mount==b.Mount && c.Mount-a.Mount==rise;
                 }),$"{side} return leaves three matching courses rigid on two levels");
             check(Enumerable.Range(23,5).All(y=>new[]{4,7}.All(x=>{
                 var p=land.At(X(x),y);
-                return land.StairSide(X(x),y) && p.Z==0 && p.Asset!=null && p.Transition==null;
+                return land.StairSide(X(x),y) && p.Z==0 && p.Asset!=null;
             })),$"{side} return fixes the entire left and right stair borders to the same datum");
             var frame=Slice(map,0,0,w,h);
             var scene=new Scene(frame);
@@ -896,16 +857,15 @@ internal static class SpriteWorldChecks
             for(int v=3*16;v<23*16;v++)
             {
                 float z=H(3,v);
-                smooth&=z<=H(3,v-1) && H(3,v-1)-z<1 && H(0,v)==z && H(4,v)==z;
+                smooth&=z<=H(3,v-1) && H(3,v-1)-z<1 && H(0,v)==z;
                 if(v>=7*16)smooth&=H(12,v)==rise;
             }
             check(smooth && H(3,2*16)==2*rise && H(3,22*16)==rise && H(3,12*16)>rise && H(3,12*16)<2*rise,
-                $"{side} side edge changes height with its adjoining ground while the middle field stays flat");
-            var part=land.At(X(4),12).Transition;
-            check(part!=null && terrain.Instances.Any(i=>i.Part==part) &&
-                scene.World.Landscape.Value.Any(i=>i.Model==part.Model) &&
-                land.At(X(0),12).Transition==land.At(X(3),12).Transition,
-                $"{side} flexed edge shares its model with the GPU and equal ground strips reuse their mesh");
+                $"{side} flexible soil changes height while the middle field stays flat");
+            var edge=land.At(X(4),12).Asset!;
+            check(terrain.Instances.Any(i=>i.Part==edge.Body) &&
+                scene.World.Landscape.Value.Any(i=>i.Model==edge.Model),
+                $"{side} fixed return is shared by the scene and GPU");
             Projection(scene,check);
         }
     }
@@ -925,10 +885,8 @@ internal static class SpriteWorldChecks
         var land=scene.Terrain!;
         int edge=54*frame.Width+12;
         check(land.Height(edge-frame.Width)==0 && land.Height(edge)==SpriteTile.Rise &&
-            Survey.Prepare(scene).Walls.Any(w=>w.Contact.Unpainted && w.Contact.N==-Vector3.UnitY &&
-                w.Contact.A.Y==w.Contact.C.Y && w.Contact.C.Z-w.Contact.A.Z==SpriteTile.Rise &&
-                w.Count>1 && Survey.Prepare(scene).Ground.GetRange(w.Start,w.Count).Any(p=>p.C.Y>p.A.Y)),
-            "town rear crest drops sharply with a plumb backing and a closed foot");
+            !Survey.Prepare(scene).Ground.Any(p=>p.Unpainted && p.N==-Vector3.UnitY),
+            "a sharp rear crest never supplies a projected wall");
         Projection(scene,check);
         var repeat=new TerrainSpriteMap.Builder(10,10,true);
         for(int x=0;x<10;x++)
@@ -962,21 +920,19 @@ internal static class SpriteWorldChecks
     static void StackedSockets(Action<bool,string> check)
     {
         SpriteTile Tile(int id)=>SpriteTile.Get(new(Rock,id));
-        var head=Tile(440).LongDiagonal();
-        var shoulder=Tile(465).LongDiagonal();
-        check(ReferenceEquals(head,Tile(440).LongDiagonal()) &&
-            Enumerable.Range(0,16).All(u=>head.Cell(u,15).D==shoulder.Cell(u,0).A &&
-                head.Cell(15,u).B==SpriteTile.Rise && head.Cell(0,u).A==Tile(464).Cell(15,u).B &&
-                shoulder.Cell(15,u).B==Tile(464).Cell(0,u).A &&
-                shoulder.Cell(u,15).D==Tile(490).Cell(u,0).A),
-            "the extended diagonal shares all four joins without remeshing the short 440 and 324");
+        check(Tile(440).Model==Tile(440).Body.Model && Tile(465).Model!=Tile(440).Model,
+            "the crest and shoulder have distinct reusable meshes");
         foreach(int side in new[]{-1,1})
         {
             var upper=Tile(side<0?444:441);
             var lower=Tile(side<0?469:466);
+            var rail=Tile(side<0?419:416);
+            check(Enumerable.Range(0,16).All(u=>rail.Cell(u,15).D==upper.Cell(u,0).A &&
+                rail.Cell(u,15).C==upper.Cell(u,0).B),
+                $"rail {rail.Key.Id} and cap {upper.Key.Id} share every source vertex at the turn");
             check(upper.Cell(side<0?11:4,5).Center>SpriteTile.Rise*.94f &&
-                upper.Cell(side<0?15:0,5).Center==0,
-                $"cap {upper.Key.Id} carries the painted upper corner and keeps its outside margin open");
+                (side<0?upper.Cell(15,5).B:upper.Cell(0,5).A)==0,
+                $"cap {upper.Key.Id} carries the painted upper corner down to the outside edge");
             check(Enumerable.Range(0,16).All(u=>upper.Cell(u,15).D==lower.Cell(u,0).A &&
                 upper.Cell(u,15).C==lower.Cell(u,0).B),
                 $"the open cap {upper.Key.Id} follows the cut of the full stone below");
@@ -989,10 +945,10 @@ internal static class SpriteWorldChecks
             if(y<5)grid.Add(x,y,new(Rock,"Buildings",new[]{468,492,492,517,543}[y],TerrainRole.Wall));
         }
         var land=grid.Finish().Landscape!;
-        check(Enumerable.Range(0,4).All(y=>SpriteLandscape.VerticalGap(land.At(3,y),land.At(3,y+1))<.001f) &&
-            land.At(3,1).Cell(8,15).D>land.At(3,2).Cell(8,15).D &&
-            land.At(3,0).Cell(8,15).D==Tile(468).Cell(8,15).D,
-            "repeating a middle row preserves the outer sockets and never restarts the wall");
+        check(land.At(3,1).Asset==land.At(3,2).Asset &&
+            land.At(3,1).Cell(8,15)==land.At(3,2).Cell(8,15) &&
+            land.Conflicts.ToArray().Any(p=>p.South && p.X==3 && p.Gap>0),
+            "a repeated middle row retains its local vertices and reports the incompatible joint");
     }
 
     static void TrailBend(Action<bool,string> check)
@@ -1023,10 +979,9 @@ internal static class SpriteWorldChecks
             var placed=map.Landscape!.At(x/16,3);
             var sample=scene.Terrain!.Height(y*frame.Width+x);
             same&=sample==p.Offset.Z+placed.Cell(u,v).Center;
-            if(u>=SpriteTile.Inset && u<16-SpriteTile.Inset)
-                core&=sample==p.Offset.Z+asset.Cell(u,v).Center;
+            core&=sample==p.Offset.Z+asset.Cell(u,v).Center;
         }
-        check(same && core,"rock 324 keeps the same middle under either cap and samples each end from its installed connector");
+        check(same && core,"rock 324 keeps the same complete mesh including both ends under either cap");
         Projection(scene,check);
 
         bool shelf=true;
@@ -1098,53 +1053,25 @@ internal static class SpriteWorldChecks
         var forest=Build(true);
         var t=town.Landscape!.At(1,3);
         var f=forest.Landscape!.At(1,3);
-        check(t.Asset==f.Asset && t.Asset!.Key==new SpriteKey(Rock,324) && t.West!=null && f.West==null &&
-            t.East!=null && t.East==f.East && t.West==Build(false).Landscape!.At(1,3).West,
-            "different neighbours share the same 324 body and equal sockets reuse a single connector");
-        foreach(var map in new[]{town,forest})
+        check(t.Asset==f.Asset && t.Asset!.Key==new SpriteKey(Rock,324) && t.Mount==f.Mount,
+            "the diagonal uses the same reusable stone and height across both layouts");
+        foreach(var map in new[]{town,forest,Build(false,(_,_)=>0xffffffff),
+            Build(false,(x,y)=>x==15 && y==7?0u:0xffffffff),Build(false,(_,_)=>0xfeffffff),
+            Build(false,(_,_)=>0xffffffff,true),Build(false,(_,_)=>0xffffffff,layer:"Buildings2")})
         {
-            var land=map.Landscape!;
-            var center=land.At(1,3);
-            bool fit=true;
-            foreach(int level in new[]{-2,0,2})
-            {
-                var rock=center with {Level=level};
-                fit&=SpriteLandscape.HorizontalGap(land.At(0,3) with {Level=level},rock)==0 &&
-                    SpriteLandscape.HorizontalGap(rock,land.At(2,3) with {Level=level})==0;
-            }
-            fit&=Enumerable.Range(0,16).All(u=>
-                land.At(1,2).Cell(u,15).Bottom==center.Cell(u,0).Top &&
-                land.At(1,4).Cell(u,0).Top==center.Cell(u,15).Bottom);
-            check(fit,$"{(map==town?"Town":"Forest")} 324 plugs into both neighbours at three levels without opening the head or foot");
-            var frame=Slice(map,0,0,3,9);
-            var scene=new Scene(frame);
-            var models=scene.World.Landscape.Value;
-            check(models.Any(p=>p.Model==center.Asset!.Model) && models.Any(p=>p.Model==center.East!.Model) &&
-                models.Any(p=>p.Model==(center.West??center.Asset!.West)!.Model),
-                $"{(map==town?"Town":"Forest")} shadow casters include the body and both plugs");
+            var scene=new Scene(Slice(map,0,0,3,9));
+            var center=map.Landscape!.At(1,3);
+            check(center.Asset==t.Asset && scene.Terrain!.Instances.Any(p=>p.Part==t.Asset!.Body) &&
+                scene.World.Landscape.Value.Any(p=>p.Model==t.Asset!.Model),
+                "foreground coverage never substitutes a different end on the diagonal");
             Projection(scene,check);
         }
-        var tree=Build(false,(_,_)=>0xffffffff);
-        var covered=tree.Landscape!;
-        var underneath=covered.At(1,3);
-        check(underneath.Asset==t.Asset && underneath.West==null && underneath.East==t.East &&
-            covered.HiddenSteps>0 && !covered.Conflicts.ToArray().Any(c=>c.X==0 && c.Y==3 && !c.South) &&
-            SpriteLandscape.HorizontalGap(covered.At(0,3),underneath)==15.5f,
-            "Town Front 880 can cover a mismatched 518 without distorting the west side of 324 or excusing its east side");
-        check(Enumerable.Range(0,27).All(i=>covered.At(i%3,i/3).Z==town.Landscape!.At(i%3,i/3).Z) &&
-            new Scene(Slice(tree,0,0,3,9)).World.Landscape.Value.Any(p=>p.Model==t.Asset!.West!.Model),
-            "covered joints retain original caster triangles and cannot change a field level");
-        check(Build(false,(x,y)=>x==15 && y==7?0u:0xffffffff).Landscape!.At(1,3).West==t.West &&
-            Build(false,(_,_)=>0xfeffffff).Landscape!.At(1,3).West==t.West &&
-            Build(false,(_,_)=>0xffffffff,true).Landscape!.At(1,3).West==t.West &&
-            Build(false,(_,_)=>0xffffffff,layer:"Buildings2").Landscape!.At(1,3).West==t.West,
-            "a one-pixel opening, translucent paint, animated trees and non-foreground art keep the exposed constraint");
         var bad=new TerrainSpriteMap.Builder(2,3,true);
         bad.Add(0,1,new(Rock,"Buildings",324,TerrainRole.Wall));
         bad.Add(1,1,new(Rock,"Buildings",542,TerrainRole.Base));
         var broken=bad.Finish().Landscape!;
         check(broken.Conflicts.ToArray().Any(c=>c.X==0 && c.Y==1 && !c.South && c.Gap>16) &&
-            broken.At(0,1).East==null,"a mismatched rock and foot are flagged before the camera fills the cut");
+            broken.At(0,1).Asset==t.Asset,"a mismatched rock and foot are flagged with both meshes intact");
         bad.Add(1,1,new("town","AlwaysFront",1,TerrainRole.Ground),1,sample:(x,y)=>y==14?0u:0xffffffff);
         var exposed=bad.Finish().Landscape!;
         var one=exposed.Conflicts.ToArray().Single(c=>c.X==0 && c.Y==1 && !c.South);
@@ -1162,8 +1089,9 @@ internal static class SpriteWorldChecks
         shoulder.Add(0,0,new("town","Front",10,TerrainRole.Ground),1,sample:(_,y)=>y<8?0xffffffff:0u);
         var partlyHidden=shoulder.Finish().Landscape!;
         check(bare.Conflicts.Length==1 && bare.Conflicts[0].Gap>16 &&
-            partlyHidden.At(0,0).East!=null && partlyHidden.Conflicts.Length==0,
-            "a hidden offset larger than one course cannot veto the fit along the exposed half");
+            partlyHidden.At(0,0).Asset==bare.At(0,0).Asset &&
+            partlyHidden.Conflicts.ToArray().All(c=>c.Covered==255),
+            "foreground coverage only affects which gaps are exposed");
         var stack=new TerrainSpriteMap.Builder(1,2,true);
         stack.Add(0,0,new(Rock,"Front",542,TerrainRole.Wall),sample:(_,_)=>0xffffffff);
         stack.Add(0,1,new(Rock,"Buildings",324,TerrainRole.Wall));
@@ -1186,9 +1114,8 @@ internal static class SpriteWorldChecks
             if(!model.Barrier)continue;
             assets++;
             var coverage=new int[256];
-            foreach(var part in new[]{model.West,model.Body,model.East})
             {
-                if(part==null)continue;
+                var part=model.Body;
                 var mesh=part.Model;
                 int index=0;
                 foreach(var p in part.Panels)
@@ -1224,9 +1151,9 @@ internal static class SpriteWorldChecks
         check(new[]{391,394,416,419}.All(id=>{
             var tile=SpriteTile.Get(new(Rock,id));
             var side=tile.Panels.ToArray().Where(p=>p.RockSide).ToArray();
-            return side.Length>16 && side.Any(p=>MathF.Abs(p.Normal.Y)>.02f) &&
+            return side.Length==32 && side.All(p=>Math.Abs(p.B.Z-p.A.Z)==SpriteTile.Rise/2) &&
                 side.All(p=>p.B.X>p.A.X && p.C.X>p.D.X);
-        }),"narrow returns carry rock relief between native texel centers");
+        }),"narrow returns use both native rock columns without subdividing a camera ray");
         var end=SpriteTile.Get(new(Rock,494));
         var lower=SpriteTile.Get(new(Rock,519));
         check(end.Cell(5,6).A-end.Cell(0,6).A>2.5f && lower.Cell(9,6).A-lower.Cell(0,6).A>3 &&
@@ -1311,11 +1238,8 @@ internal static class SpriteWorldChecks
             }
             check(joined,$"{site.Name} whole top and foot meet their landings");
             var mesh=Survey.Prepare(scene);
-            var faces=mesh.Walls.Where(w=>w.Count>=6).ToArray();
-            if(faces.Length!=0)
-                check(faces.Any(w=>mesh.Ground.GetRange(w.Start,w.Count).Any(p=>
-                    MathF.Abs(Vector3.Dot(p.N,w.Contact.N))<.99f)),
-                    $"{site.Name} exposes modeled stones between the wall contacts");
+            check(!mesh.Ground.Any(p=>p.Unpainted && p.RockSide),
+                $"{site.Name} adds no projected shoulder geometry");
             var lens=new OrbitLens(112,80,new(mid-left*16,head+run.Board,run.Board),new(56,40),1.65f);
             int gaps=0;
             foreach(int yaw in new[]{35,75,135,205,275,325})
@@ -1382,58 +1306,25 @@ internal static class SpriteWorldChecks
 
     static void CheckSockets(SpriteLandscape land,string name,Action<bool,string> check)
     {
-        int previous=0,closed=0;
-        bool fits=true;
+        int sprites=0;
+        bool rigid=true;
         for(int y=0;y<land.Height;y++)
         for(int x=0;x<land.Width;x++)
         {
             var a=land.At(x,y);
-            if(a.Asset?.Contacts==null)continue;
-            var right=land.At(x+1,y);
-            var below=land.At(x,y+1);
-            if(right.Asset?.Contacts!=null)
+            if(a.Asset==null)continue;
+            sprites++;
+            var split=land.Layers(x,y);
+            for(int j=0;j<256;j++)
             {
-                // Test just the socket operation on the actual installed
-                // rails. A stacked cliff can have fractional infill.
-                float before=SpriteLandscape.HorizontalGap(a with {East=null},right with {West=null});
-                float after=SpriteLandscape.HorizontalGap(a,right);
-                if(before>0)previous++;
-                if(before>0 && after==0)closed++;
-                fits&=after<=before;
-            }
-            if(below.Asset?.Contacts!=null)
-            {
-                float before=SpriteLandscape.VerticalGap(a with {West=null,East=null},below with {West=null,East=null});
-                if(before>0)previous++;
-                float after=SpriteLandscape.VerticalGap(a,below);
-                if(before>0 && after==0)closed++;
-                fits&=after<=before;
-            }
-            if(a.West==null && a.East==null)continue;
-            fits&=a.FittedFace==null;
-            for(int u=0;u<16;u++)
-            for(int v=0;v<16;v++)
-            {
-                var cell=a.Cell(u,v);
-                // The underside of a sculpted stone may overhang in plan.
-                // Require both rays to descend, face the original camera
-                // and keep every vertex between the two joined profiles.
-                fits&=cell.A-cell.D is >=0 and <2 && cell.B-cell.C is >=0 and <2;
-                int start=u<SpriteTile.Inset?0:16-SpriteTile.Inset;
-                if(start==0?a.West!=null:u>=start && a.East!=null)
-                {
-                    var first=a.Cell(start,v);var last=a.Cell(start+SpriteTile.Inset-1,v);
-                    float t=(u-start)/(float)SpriteTile.Inset;
-                    fits&=cell.A==first.A+(last.B-first.A)*t && cell.D==first.D+(last.C-first.D)*t;
-                }
-                else fits&=cell==a.Asset!.Cell(u,v);
-                if(u==0)continue;
-                var left=a.Cell(u-1,v);
-                fits&=left.B==cell.A && left.C==cell.D;
+                int u=j%16,v=j/16;
+                var part=split?.At(j);
+                if(part is { } p && p.Layer.Tile.Barrier)
+                    rigid&=p.Mesh.Cell(u,v)==p.Layer.Tile.Cell(u,v);
+                else if(split==null)rigid&=a.Cell(u,v)==a.Asset.Cell(u,v);
             }
         }
-        check(fits && closed>0 && previous-closed==land.Conflicts.Length+land.HiddenSteps,
-            $"{name} valid={fits}, conflicts={land.Conflicts.Length} closed {closed} of {previous} stepped rock borders with {land.Connections} end pieces, {land.HiddenSteps} behind foreground, no wider joint or fold");
+        check(rigid && sprites>0,$"{name} keeps {sprites} rigid sprites, {land.Conflicts.Length} exposed contacts for asset review");
     }
 
     internal static void SurveyMap(string path,Action<bool,string> check,TerrainLayout layout)
@@ -1539,7 +1430,7 @@ internal static class SpriteWorldChecks
                 int nx=x+dx,ny=y+dy;
                 if((uint)nx>=width || (uint)ny>=height)continue;
                 var other=land.At(nx,ny);
-                if(other.Asset!=null || other.Transition!=null || other.Z!=land.At(x,y).Z ||
+                if(other.Asset!=null || other.Z!=land.At(x,y).Z ||
                     land.Grade(nx,ny,out _) || flights.Any(f=>nx*16>=f.X && nx*16<f.X+f.Width &&
                         ny*16<f.Bottom && ny*16+16>f.Top && dy==1))continue;
                 var neighbour=land.Approach(nx,ny);
@@ -1610,7 +1501,7 @@ internal static class SpriteWorldChecks
                 "open ends descend from the upper field, even when the map cuts off a second wall");
             check(Enumerable.Range(0,16).All(u=>land.Grade(38,17,out var slope) && slope.Z(u,280)==rise) &&
                 H(42,17)==0,"the upper field continues across the lower taper and returns to level before the bank");
-            check(land.At(24,11).Asset?.Key.Id==439 && land.At(24,11).Transition!=null,
+            check(land.At(24,11).Asset?.Key.Id==439,
                 "the graded path exposes the original grass corner at the turn");
             check(Enumerable.Range(33,4).All(x=>land.At(x,19).Z==rise) &&
                 land.At(35,16).Z==rise && land.At(36,16).Z==rise,
@@ -1620,7 +1511,7 @@ internal static class SpriteWorldChecks
             check(land.Approach(31,14)!.All(c=>c.A==2*rise && c.C==2*rise) &&
                 land.At(36,14).Cell(8,14).A+land.At(36,14).Mount==2*rise,
                 "the staggered bluff holds the high field level across the rear shoulder");
-            check(land.At(36,14).Transition!=null && land.Grade(37,10,out var behind) &&
+            check(land.At(36,14).Asset!=null && land.Grade(37,10,out var behind) &&
                 behind.Z(0,160)==0 && land.Grade(37,14,out var capGrade) && capGrade.Z(0,240)==rise,
                 "the lower rail of the vertical return rises from the preceding toe to the next cap");
             check(Enumerable.Range(5,16).All(x=>H(x,10)==rise && H(x,25)==0) &&
@@ -1674,7 +1565,7 @@ internal static class SpriteWorldChecks
                 land.At(0,75).Z==land.At(0,76).Z && land.At(0,75).Z==0,
                 "Forest west corner carries a single level strip of seasonal turf under the rock");
             check(land.At(101,95).Z==0 && land.At(92,99).Z==land.At(92,100).Z &&
-                land.At(7,88).Transition!=null,"Forest stacked returns meet both neighbouring heights");
+                land.At(7,88).Asset!=null,"Forest stacked returns retain their original assets");
             if(land.Layers(47,103)!=null && land.Layers(100,100)!=null)
                 check(land.Layers(47,103)!.At(14*16+10).Z==-2*rise &&
                     land.Layers(100,100)!.At(7*16+7).Z==-rise &&
@@ -1816,7 +1707,7 @@ internal static class SpriteWorldChecks
                 {
                     var p=land.At(x,y);
                     if(!land.StairSide(x,y))continue;
-                    anchored&=p.Asset!=null && p.Z==stair.Low && p.Transition==null;
+                    anchored&=p.Asset!=null && p.Z==stair.Low;
                     countSide++;
                 }
                 anchored&=countSide>=5;
@@ -1824,9 +1715,9 @@ internal static class SpriteWorldChecks
             }
         for(int y=0;y<land.Height;y++)
         for(int x=0;x<land.Width;x++)
-            if(land.At(x,y) is {Transition:not null,Asset:not null})flexed++;
+            if(land.Approach(x,y)!=null || land.Grade(x,y,out _))flexed++;
         check(anchored && land.UnmetGrades==0,
-            $"{name} locks {locked} tiles on both sides of every staircase, {flexed} flexible edges, {land.UnmetGrades} unresolved grade constraints");
+            $"{name} locks {locked} tiles on both sides of every staircase, {flexed} graded ground tiles, {land.UnmetGrades} unresolved grade constraints");
         if(!forest)
         {
             check(Enumerable.Range(0,4).All(r=>{

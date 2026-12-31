@@ -73,6 +73,7 @@ internal sealed class LiveLighting
 
     internal ElevationEdits ElevationFor(GameLocation location,string? season=null)
     {
+        if(location is StardewValley.Farm && Game1.whichFarm==0)return ElevationEdits.Empty;
         string save=ElevationSave;
         try
         {

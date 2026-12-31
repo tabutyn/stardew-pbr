@@ -21,7 +21,7 @@ The 60 combinations occur 3,307 times across the scanned maps. Each has at least
 
 Ten northern-edge profiles cover 190 placements where the map ends above the upper wall paint. Their contours use only the three visible rows, anchored to the existing wall and lower landing. See `outdoor.northEdges`. The clean sewer forest variant has its own review stop at the northern rim. Spirit’s Eve has a stop where those same diagonal frames appear away from the map edge.
 
-The grass-edged returns appear in nine atlas contexts at 231 stock placements. The turf width is measured independently from the stone, and geometry is fitted only where the neighboring wall and landing confirm the turn. The western Island rim includes a native return with its foot hidden below the next shelf. The audit lists that case with the other `outdoor.paintedReturns`.
+The grass-edged returns appear in nine atlas contexts at 231 stock placements. Turf width is measured independently from the stone. The return and cap profiles are fixed in the terrain library. The western Island rim includes a native return with its foot hidden below the next shelf. The audit lists that case with the other `outdoor.paintedReturns`.
 
 The audit lists eleven paired three-tile cave mouths under `outdoor.caveMouths`. Each has a stop in its original layout. The shared fit follows the painted arch and neighboring landings, with a rounded recess and a light gap below its lintel. The Standard Farm entrance uses its existing authored cave geometry.
 

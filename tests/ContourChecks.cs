@@ -49,8 +49,9 @@ internal static class ContourChecks
         {
             var side=new Survey(w,h,new(12,pitch),false,new uint[w*h],null,lens,mesh);
             side.Draw(scene);
-            check(Enumerable.Range(18,44).All(x=>Enumerable.Range(60,22).All(y=>side.SurfaceAt(x,y)!=null)),
-                $"open end remains closed when inspecting the front or crest at {pitch} degrees");
+            check(!mesh.Ground.Any(p=>p.Unpainted && p.RockSide) &&
+                Enumerable.Range(18,44).Any(x=>side.SurfaceAt(x,70)!=null),
+                $"the exposed course is visible without a synthetic end cap at {pitch} degrees");
         }
         // A chipped toe on a long side return must not shift the centre
         // of the face or leave a vertical groove all the way to the rim.

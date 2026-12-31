@@ -8,7 +8,7 @@ namespace StardewPBR;
 internal sealed class FarmSideMesh : ShoreMesh
 {
     internal const int Width=8;
-    internal readonly int Left,Top,High,Length,VisiblePanels;
+    internal readonly int Left,Top,High,Length;
 
     internal static byte[] Trace(bool east,Func<int,int,uint> ink)
     {
@@ -67,15 +67,6 @@ internal sealed class FarmSideMesh : ShoreMesh
         }
         for(int y=0;y<Length;y++)
             Strip(P(0,y,0),Lip(y),Lip(y+1),P(0,y+1,0));
-        VisiblePanels=Panels.Count;
-        // The southern end disappears behind the next course at the
-        // game angle. Finish the drop down to its real toe in orbit.
-        for(int y=Length-rise;y<Length;y++)
-        {
-            AddHidden(Oriented(Wall(y,y-Length),Wall(y,-rise),
-                Wall(y+1,-rise),Wall(y+1,y+1-Length)));
-            AddHidden(Oriented(Wall(y,-rise),P(Width,y,-rise),P(Width,y+1,-rise),Wall(y+1,-rise)));
-        }
     }
 }
 

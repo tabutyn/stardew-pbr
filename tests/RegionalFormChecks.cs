@@ -23,9 +23,9 @@ internal static class RegionalFormChecks
         var crest=SpriteTile.Get(new("outdoorsTileSheet",468));
         check(crest.Cell(10,1).D<54 && crest.Cell(10,0).A==54,
             "a one-row grass lip exposes the first boulder on the right of the 468 crest");
-        check(SpriteTile.ReliefDepth(447,11,7)>SpriteTile.ReliefDepth(493,11,7)+1 &&
-            SpriteTile.ReliefDepth(447,4,12)>2 && SpriteTile.ReliefDepth(447,12,12)>2 &&
-            SpriteTile.ReliefDepth(447,16,8)==0,
+        var tuft=SpriteTile.Get(new("outdoorsTileSheet",447));
+        var plain=SpriteTile.Get(new("outdoorsTileSheet",493));
+        check(tuft.Cell(11,7).A>plain.Cell(11,7).A+1 && tuft.Cell(15,8).B==plain.Cell(15,8).B,
             "hanging grass and two exposed stones cast inside the 447 rock sockets");
         check(RiverFall.RockStack(446,492,517,180) && RiverFall.RockStack(468,393,418,185) &&
             RiverFall.RockStack(446,492,517,185) && RiverFall.RockStack(446,493,518,180) &&
@@ -56,11 +56,9 @@ internal static class RegionalFormChecks
             MapTree.FromTile(7,50,106) is {Width:4,Rows:7} &&
             MapTree.FromTile(168,10,2)!=MapTree.FromTile(158,10,1),
             "map-edge tree crowns keep their own roots above water and independent adjacent plantings");
-        var diagonal=SpriteTile.CroppedDiagonal();
-        check(Enumerable.Range(0,16).All(u=>Math.Abs(diagonal.Cell(u,15).D-
-            SpriteTile.Get(new("outdoorsTileSheet",514)).Cell(u,0).A)<.01f) &&
-            diagonal.Cell(0,0).A+12<diagonal.Cell(15,0).B,
-            "a clipped diagonal begins on the oblique socket and meets the full lower course");
+        var diagonal=SpriteTile.Get(new("outdoorsTileSheet",465));
+        check(diagonal.Front && diagonal.Panels.Length>0 && diagonal.Model.Indices.Length==diagonal.Panels.Length*6,
+            "the diagonal has a complete indexed body before any crop");
         var tower=Build(Design.MapWizardTower,64,190);
         check(tower.Hit(32,27,out _,out _) && !tower.Hit(10,40,out _,out _) &&
               tower.Faces.Any(f=>f.Normal.X>.60f && f.Normal.Y>.3f) &&

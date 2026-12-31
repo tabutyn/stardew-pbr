@@ -7,6 +7,8 @@ internal static class ConnectedCourseChecks
     internal static void Run(Action<bool,string> check)
     {
         CheckBoundaryShelf(check);
+        CheckCatalog(check);
+        CheckLongField(check);
         const int width=18,height=24;
         const string rock="outdoorsTileSheet";
         // Repeat a two-storey course outside Forest at an offset. The
@@ -28,23 +30,19 @@ internal static class ConnectedCourseChecks
         for(int y=Head(x);y<Head(x)+8;y++)
         {
             var a=land.At(x,y);
-            if(!a.Joined)continue;
-            if(y>Head(x))shared&=SpriteLandscape.VerticalGap(land.At(x,y-1),a)==0;
-            if(x>0 && land.At(x-1,y).Joined)
-                shared&=SpriteLandscape.HorizontalGap(land.At(x-1,y),a)==0;
+            shared&=a.Asset==SpriteTile.Get(new(rock,ids[y-Head(x)])) &&
+                a.Mount==land.At(0,Head(0)+y-Head(x)).Mount;
             for(int u=0;u<16;u++)
             for(int v=0;v<16;v++)
             {
                 var c=a.Cell(u,v);
-                physical&=c.A-c.D is >=0 and <=1 && c.B-c.C is >=0 and <=1;
+                physical&=c==a.Asset!.Cell(u,v) && float.IsFinite(c.Center);
                 samples++;
             }
         }
-        check(land.JoinedColumns==width && shared && physical && samples==width*8*256,
-            $"offset double course shares horizontal and vertical rails without folds across {samples} cells");
-        var p=land.At(8,Head(8)+1);
-        check(p.Cell(15,4).B-p.Cell(0,4).A==16,
-            "a one-tile diagonal moves one unit in plan per lateral pixel");
+        check(shared && physical && samples==width*8*256,
+            $"offset double course retains its authored local geometry across {samples} cells");
+        check(land.Conflicts.Length>0,"incompatible contacts remain measurable after assembly");
         Scene Crop(int x,int y,int cols,int rows)
         {
             int w=cols*16,h=rows*16;
@@ -62,6 +60,7 @@ internal static class ConnectedCourseChecks
         var mesh=Survey.Prepare(scene);
         var target=scene.Pick(136,160).Point;
         var lens=new OrbitLens(72,60,target,new(36,30),1.5f);
+        var snapshot=mesh.Ground.ToArray();
         foreach(int yaw in new[]{0,48,-48,85,-85})
         {
             var camera=new Survey(scene.W,scene.H,new(yaw,yaw==0?30:42),false,new uint[72*60],null,
@@ -71,7 +70,11 @@ internal static class ConnectedCourseChecks
             for(int y=0;y<60;y++)
             for(int x=0;x<72;x++)
                 if(camera.SurfaceAt(x,y) is not { } q || !float.IsFinite(q.Z))lost++;
-            check(lost==0,$"connected rock at {yaw} degrees has {lost} missing contacts");
+            // A deliberately incompatible fixture must stay complete from
+            // the native camera without generating hidden closure panels.
+            check((yaw==0?lost==0:lost<72*60/2) && mesh.Ground.SequenceEqual(snapshot) &&
+                !mesh.Ground.Any(q=>q.Unpainted && q.RockSide),
+                $"the camera at {yaw} degrees sees only supplied meshes ({lost} open samples)");
         }
 
         var sprite=new TerrainSprite(rock,"Buildings",441,TerrainRole.Crest);
@@ -110,6 +113,61 @@ internal static class ConnectedCourseChecks
         check(ShoreFit.OpenBed(rock,25,1246,false) && ShoreFit.OpenBed(rock,25,1322,false) &&
             !ShoreFit.OpenBed(rock,25,1322,true) && !ShoreFit.OpenBed("other",25,1246,false),
             "submerged art does not raise islands or erase a real bank overlay");
+    }
+
+    static void CheckLongField(Action<bool,string> check)
+    {
+        // Two connected fields, separated by a double-height wall. A
+        // single short column should never cut a trench behind its crest.
+        const int width=7,top=16;
+        const string family="outdoorsTileSheet";
+        var builder=new TerrainSpriteMap.Builder(width,32,TerrainLayout.Forest);
+        int[] tall={467,492,517,542,467,492,517,542};
+        for(int x=0;x<width;x++)
+        {
+            for(int y=0;y<32;y++)builder.Add(x,y,new(family,"Back",175,TerrainRole.Ground));
+            for(int j=0;j<(x==3?6:8);j++)
+                builder.Add(x,top+j,new(family,"Buildings",tall[j],TerrainRole.Wall));
+        }
+        var world=builder.Finish().Landscape!;
+        float plateau=world.Socket(0,0).A;
+        check(plateau-world.Socket(0,31*16).A==2*SpriteTile.Rise &&
+            Enumerable.Range(0,top*16).All(y=>Enumerable.Range(0,width).All(x=>
+                world.Socket(x*16+8,y).Center==plateau)),
+            "a rigid column cannot grade a stripe through a continuous high field");
+    }
+
+    static void CheckCatalog(Action<bool,string> check)
+    {
+        bool complete=true;
+        foreach(var key in TerrainCatalog.Registered())
+        {
+            var tile=SpriteTile.Get(key);
+            var body=TerrainCatalog.Body(key);
+            complete&=body==tile.Body && body.Panels.Length==256 && body.Model.Indices.Length==1536;
+            for(int j=0;j<256;j++)
+            {
+                var p=body.Panels[j];
+                complete&=float.IsFinite(p.Normal.LengthSquared()) &&
+                    p.A.X==j%16 && p.C.X==j%16+1 &&
+                    Math.Abs(p.A.Y-p.A.Z-j/16)<.001f && Math.Abs(p.C.Y-p.C.Z-j/16-1)<.001f;
+            }
+        }
+        check(complete,"all registered terrain models resolve to indexed source geometry with complete pixel coverage");
+
+        var source=new TerrainSpriteMap.Builder(1,1,TerrainLayout.Farm);
+        const string family="outdoorsTileSheet";
+        source.Add(0,0,new(family,"Back",537,TerrainRole.Ground),sample:(_,_)=>0xff123456u);
+        source.Add(0,0,new(family,"Buildings",416,TerrainRole.Wall),
+            sample:(u,v)=>u==0 || u==1 && v>=13?0x59000000u:0xff789abcu);
+        var split=source.Finish().Landscape!.Layers(0,0)!;
+        var ground=split.At(0);
+        var wall=split.At(2);
+        check(split.Parts.Length==2 && ground.Layer.Source.Id==537 && wall.Layer.Source.Id==416 &&
+            ground.Mesh.Model.Vertices==TerrainCatalog.Body(TerrainCatalog.FloorGrid).Model.Vertices &&
+            wall.Mesh.Model.Vertices==wall.Layer.Tile.Model.Vertices &&
+            ground.Mesh.Model.Indices.Length==19*6 && wall.Mesh.Model.Indices.Length==237*6,
+            "a translucent margin exposes soil triangles and leaves the source cliff vertices intact");
     }
 
     static void CheckBoundaryShelf(Action<bool,string> check)

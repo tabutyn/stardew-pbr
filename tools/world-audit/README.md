@@ -14,9 +14,19 @@ Append exact asset names relative to Maps, such as `Railroad Desert Tunnel`, aft
 
 The first scan loads each nonlocalized map, classifies its layers and tile properties, and checks the published terrain at every source pixel. The columns report the map, input layout, projected pixels, rock face pixels, ramp pixels, water receivers and contributing stages. `Legacy` is the name of the metadata input for maps without a recognized landscape assembly. These include the Desert and Tunnel. They use the same final surface builder. The scan checks finite heights and rock normals, ownership of fractional contacts, and the station survey under review pin 243c9a25. It also checks the slope through the marked face and the track bed between portals.
 
-The second scan uses seasonal profiles and seeded guides to check final dry edges. See [the dry terrain scan](../cliff-audit/WORLD-ASSEMBLY.md#final-dry-terrain-scan). A candidate rock conflict is measured before the surveyed surface can close it. An abrupt final change of elevation can be intentional. Inspect the actual join before editing an asset.
+The second scan uses seasonal profiles and seeded guides to check final dry edges. See [the dry terrain scan](../cliff-audit/WORLD-ASSEMBLY.md#final-dry-terrain-scan). Compare a candidate rock conflict with the final placed profiles. An abrupt final change of elevation can be intentional. Inspect the actual join before editing an asset.
 
 Both scans approximate passability from xTile metadata. The whole-map scan uses the first animated frame and synthetic ground and water ownership. It omits per-save edits, live events, dynamic props and viewport-dependent draw ordering. Its totals describe the base layouts on disk.
+
+## Rigid rocks
+
+The default world scan checks each published rock instance against its source vertex array, ordered triangle pairs, panel data and published center heights. A mismatch fails the run. To inspect disagreements between neighboring rock placements, run this after the build above.
+
+```sh
+dotnet tools/world-audit/bin/Release/net8.0/WorldAudit.dll "$game/Content" --contacts Farm
+```
+
+Omit `Farm` for all layouts. The scan compares both endpoints of each shared edge segment after masking and reports the largest gap per pair to stderr. The TSV stays on stdout. An open contact is a lead for inspection. Check the layer, intentional drops and foreground trim before changing a shared model. A clean dry-ground count alone cannot certify rock joins.
 
 ## Adding a survey
 

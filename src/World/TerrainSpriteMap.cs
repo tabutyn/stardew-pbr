@@ -144,6 +144,9 @@ internal sealed partial class TerrainSpriteMap
 
     int Head(int x,int y)=>(uint)x<Width && (uint)y<Height?heads[y*Width+x]:0;
 
+    internal static bool NeedsInk(string layer,bool animated,bool hasBack)=>
+        layer=="Back" || !animated && (Foreground(layer) || layer=="Buildings" && !hasBack);
+
     internal static bool Foreground(string layer)=>layer.StartsWith("Front",StringComparison.Ordinal) ||
         layer.StartsWith("AlwaysFront",StringComparison.Ordinal);
 

@@ -14,6 +14,7 @@
     <InternalsVisibleTo Include="CliffAudit" />
     <InternalsVisibleTo Include="WaterAudit" />
     <InternalsVisibleTo Include="WorldAudit" />
+    <InternalsVisibleTo Include="TerrainBake" />
   </ItemGroup>
   <Import Project="../src/WorldResources.targets" />
 </Project>

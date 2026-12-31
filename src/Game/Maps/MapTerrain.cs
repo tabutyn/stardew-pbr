@@ -698,8 +698,8 @@ internal static partial class MapTerrain
             return id<0?null:new SpriteKey(walls!.Tiles[x,y].TileSheet.SheetWidth==25
                 ?"outdoorsTileSheet":"outdoorsTileSheet2",id);
         }
-        farmCourses=standard && walls!=null && walls.LayerWidth*16==StandardFarmLines.Width &&
-            walls.LayerHeight*16==StandardFarmLines.Height && StandardFarmLines.Native(Wall);
+        farmCourses=standard && walls!=null && walls.LayerWidth*16==StandardFarmLayout.Width &&
+            walls.LayerHeight*16==StandardFarmLayout.Height && StandardFarmLayout.Native(Wall);
         bool trail=backwoods &&
             back!=null && back.LayerWidth*16==BackwoodsLines.Width && back.LayerHeight*16==BackwoodsLines.Height &&
             BackwoodsTrail.Native((x,y)=>Outdoor(back,x,y,true),Wall);

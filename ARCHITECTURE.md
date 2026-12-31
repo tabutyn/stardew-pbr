@@ -15,6 +15,15 @@ Start [Stardew PBR - Latest](tools/launch/README.md). Press **X** to select a na
 
 For a new instance of an existing sprite, start with its native match and transform. If a patch or shadow is missing, trace the owner and its support through publication. Compare depth, normals, material and caster membership before changing lighting. A new camera or diagnostic must not create another placement rule. See [rendering details](RENDERING.md) for GPU requirements and the CPU fallback. A fallback result cannot validate a hardware run.
 
+## How the Standard Farm gets its heights
+
+1. The native sheet family and tile ID identify a [baked body](tools/terrain-bake/README.md). The map, tile position and layer identify a placement. Two terrain layers can contribute different parts of one cell.
+2. [SpriteLandscape](src/World/SpriteLandscape.cs) finds connected ground across the full layout before selecting the camera window. On the stock Standard Farm this produces nine regions. The number and boundaries come from the tiles. The saved Farm drawings remain in the repository for comparison and are excluded from the build.
+3. Compatible rock stacks connect the regions. A complete course rises 54 world units, so matching courses on a common lower level reach the same height. A side return, crest and toe have distinct contact profiles. Count complete courses, not individual atlas rows. Seat the stack from its base and report incompatible endpoints. Only the intervening ground may grade between supports.
+4. [TerrainLayers](src/World/TerrainLayers.cs) selects exposed paint. A partial rock placement references the same vertices and selects original pairs of triangles. [WorldAssembly](src/World/WorldAssembly.cs) publishes terrain for play, orbit, picking and shadows. A camera cut supplies no evidence for a physical wall. Add real sides and undersides to the asset when needed.
+
+Coverage is still incomplete for physical surfaces hidden by opaque foregrounds. The current masks can represent visible portions from several layers without preserving a complete independent floor under every solid. Turf detail, some landings, water and regional terrain still have runtime construction paths. Other maps may still consume legacy surveys. Use [the contact scan](tools/world-audit/README.md#rigid-rocks) to separate a changed asset from a disagreement between rigid placements.
+
 ## What builds where
 
 The [mod](src/StardewPBR.csproj) ships as one .NET 6 DLL. The [offline core](core/StardewPBR.Core.csproj) compiles the same Content, World and Rendering sources on .NET 8 without game hooks, developer controls or the test executable. Reintroducing a dependency on them breaks the core build. [DepthComparison](core/DepthComparison.cs) is an offline measurement helper. The [tests](tests/Tests.csproj) reference the core and compile the developer controls. [Map scanners](tools/MapAudit.targets) reference the core and share the xTile adapter sources. All use the same [embedded data](src/WorldResources.targets).

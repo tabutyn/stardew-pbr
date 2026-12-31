@@ -1,5 +1,3 @@
-using System.Numerics;
-
 namespace StardewPBR;
 
 // A Back tile can paint the sea floor while Buildings paints a solid
@@ -181,9 +179,9 @@ internal sealed class TidalArt
 
 internal sealed partial class Terrain
 {
-    // The water mesh continues through the silhouette. Only the exposed
-    // perimeter descends to the seabed. Never extrude a pixel by itself.
-    internal readonly List<(Vector3 A,Vector3 B,Vector3 C,Vector3 D,Vector3 Normal,bool Rock)> TidalSides=new();
+    // Fixed supports identify bed contacts. A boundary of the source
+    // silhouette supplies no side or back triangles.
+    internal readonly HashSet<(int X,int Y)> TidalFootprints=new();
     // Meet the top of a sea cliff from the dry side. A missing native
     // grade must not create a second cliff along the back of the cap.
     // Preserve marked terrain, other courses, stairs and water.
@@ -230,7 +228,6 @@ internal sealed partial class Terrain
         if(f.World.CoastalCrests is { } rims)MeetCoastalCrests(f,rims);
 
         if(f.World.Tidal is not { } pieces)return;
-        const float BedFoot=TidalArt.BedDrop;
         foreach(var (index,piece) in pieces)
         {
             int left=index%columns*16,top=index/columns*16;
@@ -253,24 +250,16 @@ internal sealed partial class Terrain
                 var cell=piece.Cell(x-left,y-top);
                 Constrain(i,cell,true);
                 wetCliffRock.Add(i);
-                Vector3 Point(int u,int v,float z)=>new(x+u,y+v+z,z);
-                var a=Point(0,0,cell.A);var b=Point(1,0,cell.B);
-                var c=Point(1,1,cell.C);var d=Point(0,1,cell.D);
-                void Rim(int dx,int dy,Vector3 p,Vector3 q)
+                void Contact(int dx,int dy)
                 {
                     int nx=x+dx,ny=y+dy;
                     if((uint)nx<w && (uint)ny<h && pieces.TryGetValue(ny/16*columns+nx/16,out var neighbor) &&
                         neighbor.Form==piece.Form && neighbor.Solid(nx,ny))return;
-                    // Turn the lip behind the silhouette before extending
-                    // the submerged wall vertically to the horizontal bed.
-                    Vector3 Water(Vector3 v)=>new(v.X,v.Y-v.Z+piece.Level,piece.Level);
-                    var r=Water(q);var s=Water(p);
-                    Vector3 normal=dy==0?new(dx,0,0):Vector3.Normalize(new Vector3(0,dy,-dy));
-                    bool rock=piece.Material==Kind.Ridge;
-                    TidalSides.Add((p,q,r,s,normal,rock));
-                    TidalSides.Add((s,r,r with {Z=piece.Level-BedFoot},s with {Z=piece.Level-BedFoot},new(dx,dy,0),rock));
+                    int u=Math.Max(x,nx),v=Math.Max(y,ny);
+                    TidalFootprints.Add((u,v));
+                    TidalFootprints.Add((u+Math.Abs(dy),v+Math.Abs(dx)));
                 }
-                Rim(-1,0,a,d);Rim(1,0,b,c);Rim(0,-1,a,b);Rim(0,1,d,c);
+                Contact(-1,0);Contact(1,0);Contact(0,-1);Contact(0,1);
             }
         }
     }

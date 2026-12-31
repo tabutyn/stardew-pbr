@@ -63,32 +63,13 @@ internal sealed partial class SpriteLandscape
         internal float Z;
     }
 
-    // Two graded fields can meet at a single edge. Collect both rails
-    // before baking so the second field cannot erase the first one.
     void GradeFields(HashSet<int> fields,int[] region,List<(int X,int Start,int End,int Courses)> stacks,List<Flight> stairs)
     {
-        var changes=new Dictionary<int,SpriteTile.Rails>();
-        foreach(int field in fields)GradeField(field,region,stacks,stairs,changes);
-
-        var pieces=new Dictionary<(SpriteTile?,SpriteTile.Rails),SpriteTile.Piece>();
-        foreach(var (i,rails) in changes)
-        {
-            // A fall of a whole source row per pixel would invert the surface.
-            if(rails.LowNorth-rails.LowSouth>=16 || rails.HighNorth-rails.HighSouth>=16)
-            {
-                UnmetGrades++;
-                continue;
-            }
-            var p=grid[i];
-            var key=(p.Asset,rails);
-            if(!pieces.TryGetValue(key,out var piece))
-                pieces.Add(key,piece=SpriteTile.Transition(p.Asset,rails));
-            grid[i]=p with {Transition=piece};
-        }
+        foreach(int field in fields)GradeField(field,region,stacks,stairs);
     }
 
     void GradeField(int field,int[] region,List<(int X,int Start,int End,int Courses)> stacks,
-        List<Flight> stairs,Dictionary<int,SpriteTile.Rails> changes)
+        List<Flight> stairs)
     {
         int rise=SpriteTile.Rise;
         bool Floor(int x,int y)=>(uint)x<Width && (uint)y<Height && region[y*Width+x]==field;
@@ -200,102 +181,20 @@ internal sealed partial class SpriteLandscape
             int x=i%Width,y=i/Width;
             if(stairSides.Contains(i) || grades.ContainsKey(i))continue;
             var p=grid[i];
-            var rock=p.Asset;
-            float low0=p.Z,low1=low0,high0=low0+rise,high1=high0;
-            if(rock==null)
+            if(p.Asset!=null || !Floor(x,y))continue;
+            float north=rows[i]!.Z,south=rows[i+Width]!.Z;
+            if(north==south && north%rise==0)
             {
-                if(!Floor(x,y))continue;
-                low0=rows[i]!.Z;
-                low1=rows[i+Width]!.Z;
-                if(low0==low1 && low0%rise==0)
-                {
-                    grid[i]=new(null,(int)low0/rise);
-                    continue;
-                }
+                grid[i]=new(null,(int)north/rise);
+                continue;
             }
-            else
+            var cells=new Terrain.BankCell[256];
+            for(int v=0;v<16;v++)
             {
-                if(rock.Front)continue;
-                int dx=rock.Kind switch {ReliefKind.WestHigh=>-1,ReliefKind.EastHigh=>1,_=>0};
-                int dy=dx==0?1:0;
-                bool upper=Floor(x+dx,y+dy),lower=Floor(x-dx,y-dy);
-                if(!upper && !lower)continue;
-                if(changes.TryGetValue(i,out var previous))
-                {
-                    low0=p.Z+previous.LowNorth;
-                    low1=p.Z+previous.LowSouth;
-                    high0=p.Z+previous.HighNorth;
-                    high1=p.Z+previous.HighSouth;
-                }
-                if(upper)(high0,high1)=Rail(x+dx,y,dy);
-                if(lower)(low0,low1)=Rail(x-dx,y,-dy);
-                if(low0==p.Z && low1==p.Z && high0==p.Z+rise && high1==p.Z+rise)continue;
+                float a=north+(south-north)*v/16,b=north+(south-north)*(v+1)/16;
+                Array.Fill(cells,new Terrain.BankCell(a,a,b,b),16*v,16);
             }
-            changes[i]=new(low0-p.Z,low1-p.Z,high0-p.Z,high1-p.Z);
-        }
-
-        (float,float) Rail(int x,int y,int dy)
-        {
-            // Continue the end of a horizontal strip under the corner
-            // of a rear lip. Never borrow a height across another wall.
-            var north=rows[y*Width+x];
-            var south=rows[(y+1)*Width+x];
-            if(dy>0)north=Across(north,south!,y,y+1);
-            if(dy<0)south=Across(south,north!,y+1,y);
-            return (north!.Z,south!.Z);
-
-            Band Across(Band? current,Band contact,int edge,int other)
-            {
-                if(current!=null && contact.Adjacent.Contains(current))return current;
-                foreach(int direction in new[]{-1,1})
-                    for(int col=x+direction;(uint)col<Width && rows[other*Width+col]==contact;col+=direction)
-                        if(Floor(col,y))return rows[edge*Width+col]!;
-                return contact;
-            }
-        }
-    }
-}
-
-internal sealed partial class SpriteTile
-{
-    internal readonly record struct Rails(float LowNorth,float LowSouth,float HighNorth,float HighSouth);
-
-    // A flexible return keeps the sprite's cross section and stencil.
-    // Only its two boundary elevations vary. Faces never enter this path.
-    internal static Piece RaisedTurn(SpriteTile edge,Terrain.BankCell[] apron,float seat,float high)
-    {
-        var cells=new Terrain.BankCell[256];
-        for(int i=0;i<cells.Length;i++)
-        {
-            var a=apron[i];
-            cells[i]=edge.Cell(i%16,i/16).A==0
-                ?new(a.A-seat,a.B-seat,a.C-seat,a.D-seat)
-                :new(high,high,high,high);
-        }
-        return Bake(cells,0,16,0,16,true);
-    }
-
-    internal static Piece Transition(SpriteTile? edge,Rails rails)=>FitRails(edge,
-        v=>rails.LowNorth+(rails.LowSouth-rails.LowNorth)*(v/16f),
-        v=>rails.HighNorth+(rails.HighSouth-rails.HighNorth)*(v/16f));
-
-    internal static Piece FitRails(SpriteTile? edge,Func<int,float> lower,Func<int,float> upper)
-    {
-        var cells=new Terrain.BankCell[256];
-        for(int v=0;v<16;v++)
-        for(int u=0;u<16;u++)
-        {
-            var c=edge?.Cell(u,v)??default;
-            cells[v*16+u]=new(Z(v,c.A),Z(v,c.B),Z(v+1,c.C),Z(v+1,c.D));
-        }
-        return Bake(cells,0,16,0,16,true);
-
-        float Z(int row,float sample)
-        {
-            float low=lower(row);
-            if(sample==0)return low;
-            float high=upper(row);
-            return sample==Rise?high:low+(high-low)*(sample/Rise);
+            approaches[i]=cells;
         }
     }
 }

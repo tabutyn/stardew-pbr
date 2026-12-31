@@ -11,9 +11,10 @@ if(args.Length==0 || !Directory.Exists(Path.Combine(args[0],"Maps")))
     return 2;
 }
 bool fingerprint=args.Contains("--fingerprint");
+bool contacts=args.Contains("--contacts");
 bool claims=args.Contains("--claims");
 bool overlap=args.Contains("--overlap");
-args=args.Where(a=>a is not ("--fingerprint" or "--claims" or "--overlap")).ToArray();
+args=args.Where(a=>a is not ("--fingerprint" or "--claims" or "--overlap" or "--contacts")).ToArray();
 var root=Path.GetFullPath(args[0]);
 using var content=new ContentManager(new Services(),root);
 var sheets=new Dictionary<string,Sheet>(StringComparer.OrdinalIgnoreCase);
@@ -66,7 +67,8 @@ void Audit(string path,xTile.Map map)
             int u=n%cols*16,v=n/cols*16;
             sheets.TryGetValue(atlas.ImageSource,out var art);
             uint Pixel(int a,int b)=>BitConverter.ToUInt32(art!.Bytes,4*((v+b)*art.Width+u+a));
-            bool stamp=layout!=TerrainLayout.Legacy && (id=="Back" || draw is not AnimatedTile && TerrainSpriteMap.Foreground(id)) ||
+            bool hasBack=back!=null && x<back.LayerWidth && y<back.LayerHeight && back.Tiles[x,y]!=null;
+            bool stamp=layout!=TerrainLayout.Legacy && TerrainSpriteMap.NeedsInk(id,draw is AnimatedTile,hasBack) ||
                 role!=TerrainRole.Ground || TidalArt.NeedsInk(name,false,family,n);
             source.Add(x,y,new(family,id,n,role),ids[atlas],draw is AnimatedTile,
                 stamp && art!=null && u+16<=art.Width && v+16<=art.Height?Pixel:null);
@@ -135,6 +137,7 @@ void Audit(string path,xTile.Map map)
         Console.Error.WriteLine($"{path} matched {checkedPixels} contested pixels in overlapping windows");
     }
     if(!terrain.Published)throw new InvalidDataException("Skipped world construction");
+    InstanceAudit.Check(path,terrain,w,contacts);
     if(standard)
     {
         // The north exit has two opposing walls with a two-tile lane
@@ -148,6 +151,14 @@ void Audit(string path,xTile.Map map)
             float full=terrain.Height(y*w+x),local=crop.Height(y*cropWidth+x-left);
             if(socket!=height || full!=height || local!=height)
                 throw new InvalidDataException($"North exit at {x},{y} expected {height}, got {socket}/{full}/{local}");
+        }
+        foreach(int tx in new[]{39,42})
+        {
+            // The two full-width, mirrored cap sockets must meet before
+            // either layer is cut to expose a dirt pixel.
+            var land=sprites.Landscape!;
+            float gap=SpriteLandscape.VerticalGap(land.At(tx,2),land.At(tx,3));
+            if(gap!=0)throw new InvalidDataException($"North return at {tx},2 misses cap by {gap}");
         }
         for(int y=0;y<3*16;y++)
         {

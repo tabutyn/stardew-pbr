@@ -21,6 +21,7 @@ internal sealed partial class Capture
         // map with the same location name can have entirely different art.
         var layout=MapTerrain.LayoutFor(map,town,forest,Standard,location.Name=="Backwoods",outdoorsMap,out farmCourses);
         var builder=new TerrainSpriteMap.Builder(map.DisplayWidth/64,map.DisplayHeight/64,layout);
+        var back=map.GetLayer("Back");
         bool layered=layout!=TerrainLayout.Legacy;
         string source=Terrain.MapAsset(location.mapPath.Value??location.Name);
         var sheets=new Dictionary<TileSheet,(int Key,string Family)>();
@@ -97,9 +98,10 @@ internal sealed partial class Capture
                 // stair or floor is only a few pixels wide in this tile.
                 // The static foreground also supplies its true alpha on
                 // assembled maps, even when it has no terrain role.
-                bool cover=layered && drawn is not AnimatedTile && TerrainSpriteMap.Foreground(name);
+                bool hasBack=back!=null && x<back.LayerWidth && y<back.LayerHeight && back.Tiles[x,y]!=null;
+                bool cover=layered && TerrainSpriteMap.NeedsInk(name,drawn is AnimatedTile,hasBack);
                 Func<int,int,uint>? ink=null;
-                if((cover || layered && name=="Back" || role!=TerrainRole.Ground || TidalArt.NeedsInk(source,false,info.Family,id)) &&
+                if((cover || role!=TerrainRole.Ground || TidalArt.NeedsInk(source,false,info.Family,id)) &&
                     !stamps.TryGetValue((sheet,id),out ink))
                 {
                     if(!atlases.TryGetValue(sheet,out var atlas))

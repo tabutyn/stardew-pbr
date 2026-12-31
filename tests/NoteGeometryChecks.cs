@@ -43,9 +43,9 @@ internal static class NoteGeometryChecks
             !land.Visible(32*w+40),
             "water remains a single level and vertical banks do not receive reflections");
         var mesh=Survey.Prepare(scene);
-        check(mesh.Ground.Any(p=>p.A.Y==64 && p.B.Y==64 && p.N==-Vector3.UnitY &&
+        check(!mesh.Ground.Any(p=>p.A.Y==64 && p.B.Y==64 && p.N==-Vector3.UnitY &&
             Math.Min(p.A.Z,p.C.Z)==-8 && Math.Max(p.A.Z,p.C.Z)==0),
-            "the opposite shore has a vertical wall too");
+            "the opposite shore ends at the supplied surface");
 
         var cliff=Proxy.Fit(new Sprite(Kind.Ridge,0,0,32,64));
         var profiles=new SpriteProfiles(64,96);

@@ -64,7 +64,7 @@ static class Replay
                 }
                 var g=built.Landscape??throw new InvalidDataException(name+" missing landscape");
                 int samples=0,structures=0;
-                int piers=0;
+                int piers=0,openContacts=0;
                 for(int y=0;y+3<h;y++)
                 for(int x=0;x<w;x++)
                 {
@@ -72,7 +72,6 @@ static class Replay
                     if(face.Asset?.Key.Id is not (295 or 446 or 468) ||
                         built.Tile(x,y,"Front","Waterfalls") is not (180 or 185) ||
                         g.At(x,y+3).Asset?.Key is not {Family:"outdoorsTileSheet2",Id:497 or 498})continue;
-                    if(!face.Joined)throw new InvalidDataException($"{name} {season} missing pier {x},{y}");
                     piers++;
                     for(int u=0;u<16;u++)
                     for(int j=0;j<3;j++)
@@ -81,8 +80,10 @@ static class Replay
                         var below=g.At(x,y+j+1);
                         var a=above.Cell(u,15);
                         var btm=below.Cell(u,0);
+                        if(a!=above.Asset!.Cell(u,15) || btm!=below.Asset!.Cell(u,0))
+                            throw new InvalidDataException($"{name} {season} refitted pier {x},{y} row {j} column {u}");
                         if(a.D+above.Mount!=btm.A+below.Mount || a.C+above.Mount!=btm.B+below.Mount)
-                            throw new InvalidDataException($"{name} {season} cascade {x},{y} row {j} column {u}");
+                            openContacts++;
                     }
                 }
                 if(layout==TerrainLayout.Forest && piers<5)
@@ -110,7 +111,7 @@ static class Replay
                     }
                     if(season=="spring")details.Add($"{x},{y} {p.Asset.Key.Id} {p.Mount:F1} [{lo:F1},{hi:F1}] "+string.Join(" ",new[]{(-1,0),(1,0),(0,-1),(0,1)}.Select(d=>g.At(x+d.Item1,y+d.Item2)).Select(a=>$"{a.Asset?.Key.Id}@{a.Mount:F1}")));
                 }
-                yield return new{name,season,tiles=cells.Length,structures,samples,piers,details};
+                yield return new{name,season,tiles=cells.Length,structures,samples,piers,openContacts,details};
             }
         }
     }

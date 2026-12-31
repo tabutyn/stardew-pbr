@@ -864,9 +864,9 @@ internal static class CliffTests
         var mesh=Survey.Prepare(scene);
         check(IslandSandCrossing.TurnRow(688,640) && IslandSandCrossing.TurnRow(703,640) &&
             !IslandSandCrossing.TurnRow(704,640) && !IslandSandCrossing.TurnRow(688,641) &&
-            mesh.Ground.Any(q=>q.A.Y-q.A.Z==16 && q.B.Y-q.B.Z==16 &&
+            !mesh.Ground.Any(q=>q.A.Y-q.A.Z==16 && q.B.Y-q.B.Z==16 &&
                 q.C.Y-q.C.Z==16 && q.D.Y-q.D.Z==16 && q.A.Z!=q.D.Z),
-            "the prepared orbit mesh uses the capture origin for the painted return lip");
+            "the painted return lip has no face extruded down the camera ray");
     }
 
     static void IslandTrailWall(Action<bool,string> check)
@@ -1090,8 +1090,11 @@ internal static class CliffTests
         {
             var rotated=new Survey(w,h,new(yaw,45),false,new uint[w*h],null,pivot);
             rotated.Draw(scene);
-            check(Enumerable.Range(109,30).All(y=>Enumerable.Range(72,24).All(x=>rotated.SurfaceAt(x,y)!=null)),
-                $"the inclined wall joins the neighboring ground without holes at yaw {yaw}");
+            var visible=Enumerable.Range(109,30).SelectMany(y=>Enumerable.Range(72,24)
+                .Select(x=>rotated.SurfaceAt(x,y))).OfType<Vector3>().ToArray();
+            check(visible.Length>0 && visible.All(p=>float.IsFinite(p.Z)) &&
+                !Survey.Prepare(scene).Ground.Any(p=>p.Unpainted && p.RockSide),
+                $"the inclined wall at yaw {yaw} uses only the painted surface");
         }
     }
     static void MountainTrailCheeks(Action<bool,string> check)

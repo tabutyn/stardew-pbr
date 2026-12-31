@@ -22,9 +22,6 @@ internal sealed partial class Terrain
     bool BandAt(int x,int y)=>bandMask!=null && (uint)x<w && (uint)y<h && (bandMask[y*w+x]&Plan)!=0;
     internal bool PassageAt(int i)=>bandMask!=null && (bandMask[i]&Passage)!=0;
     internal bool WaterfallCourse(int i)=>bandMask!=null && (bandMask[i]&RiverCrossing)!=0;
-    internal bool SharedEdit(int a,int b)=>Edited(a) && Edited(b) &&
-        (bandMask==null || ((bandMask[a]^bandMask[b])&(Math.Abs(a-b)==1?Projected|Passage:Projected))==0 &&
-            (((bandMask[a]|bandMask[b])&Shelf)==0 || Height(a)==Height(b)));
     internal bool EditedWorld(float x,float y)=>BandAt((int)Floor(x),(int)Floor(y)) || editedField?.Changed(
         Grid(x+editedArea.X),Grid(y+editedArea.Y))==true;
     static int Grid(float value)=>(int)Floor(value/ElevationField.Cell);
@@ -47,12 +44,6 @@ internal sealed partial class Terrain
             (cleanup.Compact || raw is {NativeGuides.Length:>0}) && raw?.Authored().HasEdits!=true &&
             ApplyForestTerraces(frame with {Area=cleanup.ForestArea(frame.Area)},survey,restored:true))
             return;
-        // A seasonal survey contains many edges but no authored work.
-        // Use the closed regions for its fill, as for the old file with
-        // only surface corrections. Do not write into the saved drawing.
-        if(frame.NativeFarmCourses && (raw==null || raw.NativeGuides.Length>0 && !raw.Authored().HasEdits ||
-            !raw.HasEdits && raw.Surfaces!=null))
-            raw=StandardFarmLines.Initial.Value;
         if(raw?.HasEdits!=true)return;
         if(raw.Stencils.Length!=0 && tiles.Any(t=>t.BackwoodsBand!=0) &&
             ApplyBackwoodsTerraces(frame,raw))return;
@@ -81,16 +72,12 @@ internal sealed partial class Terrain
                 // the only height measurement for a visible plateau.
                 if(!frame.FarmCliffs && (band.Right<=area.X || band.Left>=area.X+w ||
                     band.North>=area.Y+h || band.South<=area.Y))continue;
-                // A pin can steer the fill beside a known course. It
-                // should never replace the whole run of native stone.
-                bool rock=frame.NativeFarmCourses && frame.Reconstruction.Calibrated && MatchesCourse(band,area);
-                if(!rock && raw.Pins.Any(pin=>pin.X*ElevationEdits.Cell>=band.Left && pin.X*ElevationEdits.Cell<band.Right &&
+                if(raw.Pins.Any(pin=>pin.X*ElevationEdits.Cell>=band.Left && pin.X*ElevationEdits.Cell<band.Right &&
                     pin.Y*ElevationEdits.Cell>=band.North && pin.Y*ElevationEdits.Cell<band.South+192))continue;
                 // Start on the field datum. A closed return on another
                 // shelf can raise the entire band in the second pass.
                 if(frame.FarmCliffs)
                 {
-                    if(rock)band.FitCourse(frame.Reconstruction.CliffRise);
                     band.Floor=0;
                     bands.Add(band);
                     continue;
@@ -138,7 +125,7 @@ internal sealed partial class Terrain
                 bands.Add(band);
             }
             if(frame.FarmCliffs && bands.Count>0)
-                regions=new(network,StandardFarmLines.Width,StandardFarmLines.Height);
+                regions=new(network,StandardFarmLayout.Width,StandardFarmLayout.Height);
         }
         if(bands.Count==0 && used.Count==0)
         {
@@ -289,22 +276,6 @@ internal sealed partial class Terrain
         }
     }
 
-    bool MatchesCourse(CliffBand band,MapWindow area)
-    {
-        // Only adjust drawings that span a real stack. Use the same
-        // allowance as the profile fit for rubble beyond the guide.
-        for(int x=Math.Max(0,band.Left-area.X);x<Math.Min(w,band.Right-area.X);x++)
-        {
-            int col=x+area.X,end=band.BaseRow(col)-area.Y;
-            int row=(end-1)/16;
-            for(int j=Math.Max(0,row-1);j<=row+1 && j*16<h;j++)
-                if(tiles[j*columns+x/16].Cliff?.Columns[x%16] is { } c &&
-                    Abs((j-3)*16+c.Lip+area.Y-band.Top(col))<=16 && Abs((j-3)*16+c.Toe-end)<=16)
-                    return true;
-        }
-        return false;
-    }
-
     // A separate back crest can run behind a recessed face, as at
     // the southeast exit. Stop the shelf there instead of blending it
     // through the rim and onto the field behind it.
@@ -421,7 +392,6 @@ internal sealed partial class Terrain
         if(editedGround==null){editedGround=new bool[w*h];editedLeft=first;editedRight=last;}
         editedLeft=Math.Min(first,editedLeft);
         editedRight=Math.Max(last,editedRight);
-        AuthoredWall? previous=null;
         for(int x=first;x<last;x++)
         {
             int col=x+editedArea.X;
@@ -497,11 +467,6 @@ internal sealed partial class Terrain
                             var roof=new AuthoredWall(new(x,y+a,a),new(x+1,y+b,b),
                                 new(x+1,y+band.Floor,b),new(x,y+band.Floor,a),-Vector3.UnitZ);
                             AuthoredWalls.Add(roof);
-                            if(band.MeasuredCourse)
-                            {
-                                JoinCaveRecess(previous,roof,band.Floor);
-                                previous=roof;
-                            }
                             for(int v=Math.Max(0,(int)Floor(y+band.Floor));v<=Math.Min(h-1,(int)Floor(y+MathF.Max(a,b)));v++)
                                 cliffGaps[v*w+x]=new(band.Floor,bottom);
                         }
@@ -549,33 +514,6 @@ internal sealed partial class Terrain
             }
             AuthoredWalls.Add(new(Vertex(0,true),Vertex(1,true),Vertex(1,false),Vertex(0,false),Vector3.UnitY));
         }
-        if(previous is { } endRoof)CloseJamb(endRoof.B,endRoof.C,band.Floor,-Vector3.UnitX);
-    }
-
-    void CloseJamb(Vector3 front,Vector3 back,float floor,Vector3 normal)
-    {
-        var basePoint=new Vector3(back.X,back.Y,floor);
-        AuthoredWalls.Add(new(front,back,basePoint,basePoint,normal));
-    }
-
-    // The cave opening steps around the painted arch. Adjacent ceiling
-    // strips end at different heights and depths. Join those exposed
-    // steps and the rear of the recess, leaving the mouth clear.
-    void JoinCaveRecess(AuthoredWall? previous,AuthoredWall roof,float floor)
-    {
-        Vector3 Foot(Vector3 p)=>new(p.X,p.Y,floor);
-        if(previous is not { } prior || prior.C.X!=roof.D.X)
-        {
-            if(previous is { } last)CloseJamb(last.B,last.C,floor,-Vector3.UnitX);
-            CloseJamb(roof.A,roof.D,floor,Vector3.UnitX);
-        }
-        else if(prior.C!=roof.D)
-        {
-            var normal=prior.C.Z<roof.D.Z?Vector3.UnitX:-Vector3.UnitX;
-            AuthoredWalls.Add(new(prior.B,roof.A,roof.D,prior.C,normal));
-            AuthoredWalls.Add(new(prior.C,roof.D,Foot(roof.D),Foot(prior.C),normal));
-        }
-        AuthoredWalls.Add(new(roof.D,roof.C,Foot(roof.C),Foot(roof.D),-Vector3.UnitY));
     }
 
     void ApplyPlanEdits(Frame frame,ElevationEdits raw)

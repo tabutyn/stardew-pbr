@@ -44,18 +44,9 @@ internal class ShoreMesh
     // Sample the same triangles as Survey. Picking uses projected
     // coordinates, shadow rays use horizontal coordinates. Neither
     // lookup grid becomes geometry when the camera turns.
-    protected void AddHidden(Panel p)
+    void Raster(Vector3 a,Vector3 b,Vector3 c)
     {
-        // The wall continues below the last visible row of its sprite.
-        // Include that material in the physical footprint only.
-        Panels.Add(p);
-        Raster(p.A,p.B,p.C,false);
-        Raster(p.A,p.C,p.D,false);
-    }
-
-    void Raster(Vector3 a,Vector3 b,Vector3 c,bool visible=true)
-    {
-        if(visible)Fill(true);
+        Fill(true);
         Fill(false);
         void Fill(bool projected)
         {

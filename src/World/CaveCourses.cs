@@ -267,7 +267,7 @@ internal sealed class CaveCourses
 
 // A directed run has one support edge. South-facing stone rises from its
 // foot towards the back. Returns face whichever side contains the room.
-// A short visible lip continues vertically in CaveWalls. All positions
+// The visible rock lip ends at its own boundary. All positions
 // here are still in the game's projection, where world Y = row + Z.
 internal static class CavePerimeter
 {

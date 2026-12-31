@@ -41,26 +41,13 @@ internal sealed partial class SpriteLandscape
         }
     }
 
-    // Read both adjoining fields, even on a two-storey side. A side
-    // with a fixed one-storey rise otherwise leaves a long false ledge.
     void SeatForestReturns()
     {
         int rise=SpriteTile.Rise;
-        var spans=new Dictionary<(SpriteTile,int),SpriteTile.Piece>();
         for(int i=0;i<grid.Length;i++)
         {
             int x=i%Width,y=i/Width;
             if(grid[i].Asset is not { } tile || stairSides.Contains(i))continue;
-            if(tile.Kind is ReliefKind.EastHigh or ReliefKind.WestHigh)
-            {
-                int dx=tile.Kind==ReliefKind.EastHigh?1:-1;
-                if(x==0 || x==Width-1 || grid[i+dx].Asset!=null || grid[i-dx].Asset!=null)continue;
-                int span=grid[i+dx].Z-grid[i-dx].Z;
-                if(span<=rise)continue;
-                if(!spans.TryGetValue((tile,span),out var part))
-                    spans.Add((tile,span),part=SpriteTile.Transition(tile,new(0,0,span,span)));
-                grid[i]=new(tile,grid[i-dx].Level){Transition=part};
-            }
             // A covered rear turn is attached to the next visible cap
             // when the upper course continues underneath the turn.
             if(tile.Boundary is {Turn:true} turn && At(x,y+1).Asset is

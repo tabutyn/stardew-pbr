@@ -113,7 +113,7 @@ internal sealed partial class Terrain
             {
                 int k=group[j],x=left+k%columns,y=top+k/columns;
                 var p=world.At(x,y);
-                if(p.Asset!=null || p.Transition!=null || world.Layers(x,y)!=null ||
+                if(p.Asset!=null || world.Layers(x,y)!=null ||
                    world.Approach(x,y) is not {Length:256} grid ||
                    grid.Any(c=>Math.Max(c.Top,c.Bottom)>=p.Z+SpriteTile.Rise-.01f))anchored=true;
                 Visit(x-1,y);Visit(x+1,y);Visit(x,y-1);Visit(x,y+1);
@@ -208,69 +208,10 @@ internal sealed partial class Terrain
         return true;
     }
     internal int LayerPixel(int x,int y)=>((y+layerY)&15)*16+((x+layerX)&15);
-
-    // The first covered row is the start of the hidden ground. Its end
-    // is the vertical plane of the rear wall, in world coordinates. Keep
-    // the sampled paths for floor queries, side closures and both renderers.
-    internal readonly record struct RearStrip(Vector3[] West,Vector3[] East)
-    {
-        // Interpolate Z only. Interpolating all three components can
-        // move an integer column off the common edge by a float ulp.
-        internal static Vector3 AtY(Vector3 a,Vector3 b,float y)=>
-            new(a.X,y,a.Z+(b.Z-a.Z)*((y-a.Y)/(b.Y-a.Y)));
-
-        internal static float Height(Vector3[] path,float y)
-        {
-            for(int j=1;j<path.Length;j++)
-            {
-                var a=path[j-1];
-                var b=path[j];
-                if(y>b.Y)continue;
-                if(y<=a.Y)return a.Z;
-                if(y==b.Y)return b.Z;
-                return AtY(a,b,y).Z;
-            }
-            return path[^1].Z;
-        }
-
-        internal int Count=>Math.Max(West.Length,East.Length)-1;
-        internal (Vector3 A,Vector3 B,Vector3 C,Vector3 D) Quad(int index)
-        {
-            int w=West.Length-1,e=East.Length-1;
-            return (West[Math.Min(index,w)],East[Math.Min(index,e)],
-                East[Math.Min(index+1,e)],West[Math.Min(index+1,w)]);
-        }
-    }
-
-    readonly Dictionary<int,RearStrip> stairFloors=new();
-    internal bool StairFloor(int i,out RearStrip floor)=>stairFloors.TryGetValue(i,out floor);
-    readonly Dictionary<int,Vector3[]> rearCorners=new();
-    internal bool RearCorner(int i,out Vector3[] path)=>rearCorners.TryGetValue(i,out path!);
-
-    Vector3[] HiddenPath(Vector3 start,int lip,float wall,SpriteLandscape.Stair? flight)
-    {
-        var end=new Vector3(start.X,wall,start.Z);
-        if(!flight.HasValue || lip+layerY>=flight.Value.Top || start.Y>=wall)
-            return new[]{start,end};
-        var run=flight.Value;
-        var path=new List<Vector3>{start};
-        // Sample on the very same rows as the exposed approach. Adjacent
-        // triangles then share vertices right up to the fractional cut.
-        for(int row=lip+1;;row++)
-        {
-            float z=run.Approach((int)start.X+layerX,row+layerY);
-            var next=new Vector3(start.X,row+z,z);
-            var last=path[^1];
-            if(next.Y<=last.Y)continue;
-            if(next.Y>=wall)
-            {
-                path.Add(next.Y==wall?next:RearStrip.AtY(last,next,wall));
-                return path.ToArray();
-            }
-            path.Add(next);
-        }
-    }
-
+    // Soil behind a return is part of the stair landing. Its plan-space
+    // heights come from the same physical support used by the exposed path.
+    readonly Dictionary<int,BankCell> landingSoil=new();
+    internal IReadOnlyDictionary<int,BankCell> LandingSoil=>landingSoil;
     internal readonly List<TileInstance> Instances=new();
     bool[]? instanced;
     internal bool Instanced(int x,int y)=>instanced?[y/16*columns+x/16]==true;
@@ -289,7 +230,6 @@ internal sealed partial class Terrain
         var detached=DetachedFill(world,area);
         var skins=LandscapeTiers(frame,world) is { } levels?new SpriteTile.GroundSkins(levels,w,h):null;
         instanced=new bool[tiles.Length];
-        var turns=new List<(int X,int Y,bool West,Vector3[] Path,int SideEnd)>();
         for(int ty=Math.Max(0,area.Y/16);ty<world.Height && ty*16<area.Y+h;ty++)
         for(int tx=Math.Max(0,area.X/16);tx<world.Width && tx*16<area.X+w;tx++)
         {
@@ -326,7 +266,7 @@ internal sealed partial class Terrain
             // A snow skin is a shared Back-sprite mesh. Never emboss
             // a bridge seat, inclined approach or superimposed object.
             SpriteTile.Piece? snow=null;
-            if(whole && !grade && !approach && asset==null && split==null && placement.Transition==null &&
+            if(whole && !grade && !approach && asset==null && split==null &&
                 source is {Ink:{ } paint,Tile.Kind:ReliefKind.Floor} && surface!=null &&
                 Tile(left,top) is {GroundFinish:GroundRelief.Finish.Snow,Water:false,Deck:false,SurfaceZ:null} &&
                 CoastAt(left,top)==null &&
@@ -336,7 +276,7 @@ internal sealed partial class Terrain
                 (left==0 || Tile(left-16,top).SurfaceZ==null))
                 snow=SpriteTile.Powder(paint);
             var skin=skins!=null && left>=0 && top>=0 && !approach && asset==null && !grade &&
-                placement.Transition==null && split==null?skins.Fit(left,top,snow):snow;
+                split==null?skins.Fit(left,top,snow):snow;
             for(int y=Math.Max(0,top);y<Math.Min(h,top+16);y++)
             for(int x=Math.Max(0,left);x<Math.Min(w,left+16);x++)
             {
@@ -380,7 +320,7 @@ internal sealed partial class Terrain
                     whole=false;
                     continue;
                 }
-                if(asset==null && placement.Transition==null)
+                if(asset==null)
                 {
                     int index=(y-top)*16+x-left;
                     if(apron!=null && index<apron.Length)
@@ -421,10 +361,10 @@ internal sealed partial class Terrain
                 float mount=placement.Mount;
                 SurveyCell(x,y,new(c.A+mount,c.B+mount,c.C+mount,c.D+mount),asset!=null);
             }
-            if((placement.Return??asset?.Boundary) is { Rear:true } edge)
+            if(asset?.Boundary is { Rear:true } edge)
             {
-                // Keep the concealed lower floor and the vertical back
-                // keyed to the same native break as the visible shelf.
+                // The native shelf break anchors the lower floor, even
+                // where a layer above conceals the walking surface.
                 for(int u=0;u<16;u++)
                 {
                     int v=run is { } steps && split!=null && source is { } rock
@@ -433,46 +373,48 @@ internal sealed partial class Terrain
                     if(v>=16 || (uint)x>=w || y<=0 || y>=h)continue;
                     int i=y*w+x;
                     if(Bank(i) || Bank(i-w) || Plank(i) || Plank(i-w) || distance[i]!=0 || distance[i-w]!=0)continue;
-                    float shelf=run.HasValue || placement.Transition!=null?GroundEdge(i,x,y,-.5f).Top.Z:z+SpriteTile.Rise;
+                    float shelf=run.HasValue?GroundEdge(i,x,y,-.5f).Top.Z:z+SpriteTile.Rise;
                     if(!run.HasValue && Height(i)!=shelf)continue;
                     float lower=HasCorners(i-w)?Corners(i-w).Bottom:Height(i-w);
                     if(lower>=shelf)continue;
                     stairShoulderBacks[i]=(int)MathF.Round(shelf);
+                    if(run is { } landingRun && frame.TerrainSprites!.BackFloor(tx,ty)!=null)
+                    {
+                        float HeightAt(int u,int v)=>landingRun.Ground(area.X+u,area.Y+v);
+                        int start=Math.Max(0,y+(int)MathF.Ceiling(lower-.5f));
+                        for(int v0=start;v0<Math.Min(h,y+shelf);v0++)
+                            landingSoil[v0*w+x]=new(HeightAt(x,v0),HeightAt(x+1,v0),
+                                HeightAt(x+1,v0+1),HeightAt(x,v0+1));
+                    }
                     // Front-layer turf is painted OVER feet still on the
                     // path behind it. Only the actor support changes here.
                     if(!run.HasValue && source?.Source.Layer=="Front")
                         for(int j=y;j<Math.Min(h,top+16);j++)
                             farmFeet[j*w+x]=(short)MathF.Round(lower);
-                    if(!run.HasValue && !edge.Turn)continue;
-                    var west=GroundEdge(i-w,x,y-1,-.5f).Bottom;
-                    var east=GroundEdge(i-w,x+1,y-1,.5f).Bottom;
-                    var strip=new RearStrip(HiddenPath(west,y,y+shelf,run),HiddenPath(east,y,y+shelf,run));
-                    if(run.HasValue)stairFloors[i]=strip;
-                    if(!edge.Turn)continue;
-                    int corner=left+edge.South;
-                    if((uint)corner>=w || corner==0 || x!=(edge.South==CliffBoundary.Right?corner-1:corner))continue;
-                    var path=x<corner?strip.East:strip.West;
-                    // The outside of a closed return is still a rock
-                    // wall after the lower surface emerges behind it.
-                    int sideEnd=y;
-                    if(run is { } flight)
-                    {
-                        var side=x<corner?flight.East:flight.West;
-                        int port=x<corner?flight.X+flight.Width+side.Span:flight.X-side.Span;
-                        if(side.Closed && corner+area.X==port)sideEnd+=side.SouthRun;
-                    }
-                    turns.Add((corner,y,x<corner,path,sideEnd));
                 }
             }
-            if(!whole || grade)continue;
+            if(!whole)continue;
+            if(asset==null && split==null && surface?.Kind==ReliefKind.Floor)
+            {
+                if(apron is {Length:256} && apron[0].A is float height &&
+                    apron.All(c=>c.A==height && c.B==height && c.C==height && c.D==height))
+                {
+                    instanced[top/16*columns+left/16]=true;
+                    Instances.Add(new(surface,surface.Body,new(left,top+height,height)){Source=source});
+                    continue;
+                }
+                if(apron==null && grade && landing.Crest==landing.Start &&
+                    landing.Left-landing.Right==SpriteTile.GradeDrop)
+                {
+                    instanced[top/16*columns+left/16]=true;
+                    Instances.Add(new(surface,SpriteTile.EastDescent,new(left,top+landing.Right,landing.Right)){Source=source});
+                    continue;
+                }
+            }
+            if(grade)continue;
             if(split!=null)
             {
                 instanced[top/16*columns+left/16]=true;
-                if(split.TurnSurface is { } turn)
-                {
-                    Instances.Add(new(asset!,turn,new(left,top+z,z)){Source=source});
-                    continue;
-                }
                 foreach(var part in split.Parts)
                 {
                     float mount=part.Z+(part.Layer.Tile.Barrier?placement.Infill:0);
@@ -491,12 +433,7 @@ internal sealed partial class Terrain
             {
                 instanced[top/16*columns+left/16]=true;
                 var origin=new Vector3(left,top+offset,offset);
-                Instances.Add(new(asset,skin??placement.FittedFace??placement.Transition??asset.Body,origin){Source=source});
-                if(asset.Turn && placement.FittedFace==null)
-                {
-                    Instances.Add(new(asset,placement.West??asset.West!,origin){Source=source});
-                    Instances.Add(new(asset,placement.East??asset.East!,origin){Source=source});
-                }
+                Instances.Add(new(asset,skin??asset.Body,origin){Source=source});
             }
         }
         WaterPixels.RemoveAll(i=>distance[i]==0);
@@ -520,16 +457,5 @@ internal sealed partial class Terrain
             }
         }
 
-        // The neighbouring ground can be a falling tread or a rising
-        // field. Follow it until it actually crosses the wall in world Y.
-        foreach(var (x,y,west,path,sideEnd) in turns)
-        for(int row=y;row<h;row++)
-        {
-            int i=row*w+x;
-            var side=GroundEdge(west?i:i-1,x,row,west?-.5f:.5f);
-            if(row>=sideEnd && side.Top.Y>=path[^1].Y)break;
-            rearCorners[i]=path;
-            if(row+1>=sideEnd && side.Bottom.Y>=path[^1].Y)break;
-        }
     }
 }

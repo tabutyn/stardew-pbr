@@ -120,9 +120,9 @@ internal static class DesertCliffChecks
             Z(123,25)==60 && Z(134,95)==0 && Z(80,75)>30,
             "the left shelf turns into a diagonal above the cave with the tunnel and forecourt still low");
         var geometry=Survey.Prepare(scene);
-        check(geometry.Ground.Any(face=>face.N.X>.98f && MathF.Abs(face.A.Z-face.B.Z)>40) &&
+        check(!geometry.Ground.Any(face=>face.N.X>.98f && MathF.Abs(face.A.Z-face.B.Z)>40) &&
             scene.Blockers.Count(value=>value>40)>100,
-            "the long plateau edge has a vertical wall and casts continuous shadows");
+            "the exposed plateau casts shadows without a generated side wall");
         var camera=new Survey(w,h,new(0,45),false,new uint[w*h],null,
             OrbitLens.FromGame(w,h,Vector2.Zero,new(80,180,25)),geometry);
         camera.Draw(scene);
@@ -204,8 +204,8 @@ internal static class DesertCliffChecks
             camera.SurfaceAt(i%w,i/w) is Vector3 hit && Vector3.Distance(hit,scene.Pick(i%w,i/w).Point)<.004f) &&
             scene.Blockers.Count(z=>z>40)>100,
             "the 45 degree render, picking and terrain shadows use the same closed mesa face");
-        check(geometry.Ground.Any(q=>q.N.Y<-.99f && q.A.Y==q.D.Y && Math.Abs(q.A.Z-q.D.Z)>40),
-            "the hidden mesa rear is closed by a vertical rock face");
+        check(!geometry.Ground.Any(q=>q.N.Y<-.99f && q.A.Y==q.D.Y && Math.Abs(q.A.Z-q.D.Z)>40),
+            "the hidden mesa rear does not invent a rock face");
     }
 
     static Scene View(MapWindow area)

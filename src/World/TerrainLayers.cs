@@ -21,6 +21,23 @@ internal sealed partial class TerrainSpriteMap
         return null;
     }
 
+    // Some maps paint the entire floor in the collision layer. Only use
+    // a static, fully opaque ground frame when the Back layer is absent.
+    internal SpriteLayer? OpaqueFloor(int x,int y)
+    {
+        SpriteLayer? result=null;
+        for(int k=Head(x,y);k!=0;k=entries[k-1].Below)
+        {
+            var n=entries[k-1];
+            if(n.Sprite.Layer=="Back")return null;
+            if(result!=null || n.Sprite is not {Layer:"Buildings",Role:TerrainRole.Ground} || n.Animated ||
+                n.Ink==null || !n.Ink.All(c=>c>>24==255))continue;
+            var tile=SpriteTile.Get(new(n.Sprite.Family,n.Sprite.Id));
+            if(tile.Kind==ReliefKind.Floor)result=new(n.Sprite,tile,n.Ink,n.Profile);
+        }
+        return result;
+    }
+
     internal bool ClearMarker(int x,int y,SpriteKey key)
     {
         for(int k=Head(x,y);k!=0;k=entries[k-1].Below)
@@ -99,7 +116,6 @@ internal sealed partial class SpriteLandscape
     internal sealed class LayerTile
     {
         internal readonly LayerPart[] Parts;
-        internal SpriteTile.Piece? TurnSurface {get;init;}
         readonly int[] owners;
         internal LayerTile(LayerPart[] parts,int[] owners){Parts=parts;this.owners=owners;}
         internal ref readonly LayerPart At(int pixel)=>ref Parts[owners[pixel]];
@@ -154,6 +170,11 @@ internal sealed partial class SpriteLandscape
             if(placement.Asset==null || structures[i]==null)
             {
                 if(surfaces[i]!=null)sources[i]=map.TerrainStack(x,y,null).First();
+                else if(placement.Asset==null && map.OpaqueFloor(x,y) is { } ground)
+                {
+                    sources[i]=ground;
+                    surfaces[i]=ground.Tile;
+                }
                 if(x==0 && seaBelowField && map.Tile(x,y,"Back")==203 && map.Wall(x,y)==102 &&
                     map.Wall(x,y-1)==399 && map.Tile(x+1,y,"Back")==518 && map.Tile(x,y+1,"Back")==253 &&
                     grid[i+Width].Asset==null && map.TerrainStack(x,y+1,null).FirstOrDefault() is {Source.Id:253} floor)
@@ -174,8 +195,6 @@ internal sealed partial class SpriteLandscape
             Array.Fill(owners,-1);
             var parts=new List<LayerPart>();
             var stair=rim?flights[flightIndex]:AdjacentFlight(x,y);
-            bool againstStep=stair.HasValue && (placement.Asset.NarrowEnd || placement.Infill>0) &&
-                stack.Any(p=>p.Tile.Kind==ReliefKind.Flight);
             for(int k=0;k<stack.Length;k++)
             {
                 var layer=stack[k];
@@ -183,7 +202,7 @@ internal sealed partial class SpriteLandscape
                 bool primary=k==0;
                 bool flight=!layer.Tile.Barrier && stair.HasValue &&
                     (rim || layer.Tile.Kind==ReliefKind.Flight);
-                var samples=new BankCell[256];
+                var samples=layer.Tile.Barrier?layer.Tile.Body.Cells:new BankCell[256];
                 int count=0,seat=flight?stair!.Value.Low:placement.Z;
                 // On stacked walls, the exposed toe belongs to the upper
                 // course and the lip showing through it to the next one.
@@ -192,107 +211,41 @@ internal sealed partial class SpriteLandscape
                     seat-=SpriteTile.Rise;
                 for(int pixel=0;pixel<256;pixel++)
                 {
-                    if(owners[pixel]>=0 || !last && !layer.Solid(pixel))continue;
-                    owners[pixel]=parts.Count;
+                    if(owners[pixel]>=0)continue;
                     int u=pixel%16,v=pixel/16;
-                    if(placement.Asset.Key is {Family:"outdoorsTileSheet",Id:441 or 444} end &&
-                        stair is { } steps && (rim || againstStep))
-                    {
-                        // Seat the entire end on the tread. If the mask
-                        // narrows by a texel halfway down, do not extrude
-                        // a second wall along the edge of that texel.
-                        float Height(int col,int row)
-                        {
-                            int inset=end.Id==441?col:16-col;
-                            float floor=steps.Profile(y*16+row);
-                            // Up to five tread columns show through the cheek.
-                            float weight=SpriteTile.TreadWeight(inset);
-                            return floor+(steps.Shelf-floor)*weight-seat;
-                        }
-                        samples[pixel]=new(Height(u,v),Height(u+1,v),Height(u+1,v+1),Height(u,v+1));
-                    }
-                    else if(placement.Return is {Rear:true,North:>=0} && !rim)
-                        samples[pixel]=placement.Cell(u,v);
-                    else if(!primary && (placement.Asset.NarrowEnd ||
-                        placement.Asset.Kind is ReliefKind.WestHigh or ReliefKind.EastHigh) &&
-                        !layer.Tile.Barrier && !flight && !rim && !againstStep)
-                    {
-                        // An end may be fitted, joined or instanced. Only
-                        // its opaque rock can carry a wall in any of those
-                        // cases. Clear margins expose the lower landing.
-                        samples[pixel]=new(0,0,0,0);
-                    }
-                    else if(placement.FittedFace!=null)
-                    {
-                        var c=placement.Cell(u,v);
-                        float dz=placement.Mount-seat-(layer.Tile.Barrier?placement.Infill:0);
-                        samples[pixel]=new(c.A+dz,c.B+dz,c.C+dz,c.D+dz);
-                    }
-                    else if(rim && placement.Asset.Boundary is { } edge && (edge.Rear || edge.South>=0))
-                    {
-                        // The structural sprite partitions the two fields.
-                        // The layer mask selects paint independently.
-                        var run=stair!.Value;
-                        // The outside of a painted rear turn belongs to
-                        // the path. Never raise transparent Back pixels
-                        // above the approach inside the square corner.
-                        if(v<stack[0].Lip(edge,run,u))
-                            samples[pixel]=run.Surface(x*16+u,y*16+v,seat);
-                        else if(placement.Z!=run.Low)
-                        {
-                            // A linked diagonal can bound a second, graded
-                            // terrace. Preserve its original upper rail.
-                            var c=placement.Cell(u,v);
-                            int dz=placement.Z-seat;
-                            samples[pixel]=new(c.A+dz,c.B+dz,c.C+dz,c.D+dz);
-                        }
-                        else
-                        {
-                            float z=run.Shelf-seat;
-                            samples[pixel]=new(z,z,z,z);
-                        }
-                    }
-                    else if(layer.Tile.Barrier)
-                    {
-                        var cell=primary?placement.Cell(u,v):layer.Tile.Cell(u,v);
-                        // The apron under a cheek can be a tread even
-                        // when a fringe of stone still paints this texel.
-                        if(stair is { } side && (rim || primary && againstStep))
-                            cell=TrimReturn(cell,side,y*16+v,seat+placement.Infill);
-                        samples[pixel]=cell;
-                    }
-                    else if(flight)
-                    {
-                        var run=stair!.Value;
-                        samples[pixel]=run.Surface(x*16+u,y*16+v,seat);
-                    }
-                    else samples[pixel]=ExposedFloor(placement,u,v);
+                    // The square ground under a rear lip belongs to the
+                    // landing. Paint in front of it does not make it stone.
+                    bool shelf=rim && placement.Asset.Boundary is {Rear:true} rear &&
+                        v>=rear.FirstUpper(u);
+                    if(!last && (!layer.Solid(pixel) ||
+                        rim && primary && layer.Tile.Boundary is {Rear:true} && !shelf))continue;
+                    owners[pixel]=parts.Count;
+                    // An alpha cut selects cells. It never retargets a rock vertex
+                    // to the adjacent flight, soil or another layer's profile.
                     count++;
+                    if(layer.Tile.Barrier)continue;
+                    if(flight && shelf)
+                    {
+                        float z=stair!.Value.Shelf-seat;
+                        samples[pixel]=new(z,z,z,z);
+                    }
+                    else if(flight)samples[pixel]=stair!.Value.Surface(x*16+u,y*16+v,seat);
+                    else samples[pixel]=ExposedFloor(placement,u,v);
                 }
                 if(count==0)continue;
+                // A level cutout is a translated subset of the floor grid.
+                // Keep its material ID, even when a second tile uses the same mask.
+                if(!flight && layer.Tile.Kind==ReliefKind.Floor &&
+                    LevelCut(samples,owners,parts.Count) is int offset)
+                {
+                    samples=TerrainCatalog.Body(TerrainCatalog.FloorGrid).Cells;
+                    seat+=offset;
+                }
                 var cut=new SpriteTile.Cut(layer.Tile,samples,owners,parts.Count);
                 if(!pieces.TryGetValue(cut,out var mesh))pieces.Add(cut,mesh=cut.Bake());
                 parts.Add(new(layer,mesh,seat,flight));
             }
-            // At a rear turn the Back soil and the fringe of the upper
-            // sprite paint one ground surface. Use the same two square
-            // rails for the whole tile, even where a single transparent
-            // pixel interrupts the grass. Keep pixel ownership for paint.
-            SpriteTile.Piece? turn=null;
-            if(rim && placement.Asset.Boundary is {Turn:true})
-            {
-                var cells=new BankCell[256];
-                for(int p=0;p<256;p++)
-                {
-                    var part=parts[owners[p]];
-                    var c=part.Mesh.Cell(p%16,p/16);
-                    int dz=part.Z-placement.Z;
-                    cells[p]=new(c.A+dz,c.B+dz,c.C+dz,c.D+dz);
-                }
-                var cut=new SpriteTile.Cut(placement.Asset,cells,new int[256],0);
-                if(!pieces.TryGetValue(cut,out turn))pieces.Add(cut,turn=cut.Bake());
-            }
-            layers[i]=new(parts.ToArray(),owners){TurnSurface=turn};
+            layers[i]=new(parts.ToArray(),owners);
             SplitTiles++;
         }
     }
@@ -386,13 +339,6 @@ internal sealed partial class SpriteLandscape
         }
     }
 
-    static BankCell TrimReturn(BankCell cell,Stair run,int row,float seat)
-    {
-        // Keep the fixed upper rail and reveal only the rock above the treads.
-        float a=run.Profile(row)-seat,b=run.Profile(row+1)-seat;
-        return new(Math.Max(cell.A,a),Math.Max(cell.B,a),Math.Max(cell.C,b),Math.Max(cell.D,b));
-    }
-
     internal bool OnStep(int x,int y,int row)=>(ReturnAt(x,y)??AdjacentFlight(x,y)) is { } run &&
         row>=run.Top && row<run.Bottom;
 
@@ -401,6 +347,19 @@ internal sealed partial class SpriteLandscape
         foreach(var s in flights)
             if((x*16==s.X-16 || x*16==s.X+s.Width) && y*16<s.Bottom && (y+1)*16>s.Top)return s;
         return null;
+    }
+
+    static int? LevelCut(BankCell[] samples,int[] owners,int part)
+    {
+        int? level=null;
+        for(int j=0;j<samples.Length;j++)
+        {
+            if(owners[j]!=part)continue;
+            var cell=samples[j];
+            level??=(int)cell.A;
+            if(cell.A!=level || cell.B!=level || cell.C!=level || cell.D!=level)return null;
+        }
+        return level;
     }
 
     static BankCell ExposedFloor(Placement p,int u,int v)
@@ -452,6 +411,20 @@ internal sealed partial class SpriteTile
         public override bool Equals(object? other)=>other is Cut cut && Equals(cut);
         public bool Equals(Cut? other)=>other!=null && other.asset==asset &&
             mask.AsSpan().SequenceEqual(other.mask) && cells.AsSpan().SequenceEqual(other.cells);
-        internal Piece Bake()=>SpriteTile.Bake(cells,0,16,0,16,true,mask);
+        internal Piece Bake()
+        {
+            var body=asset.Barrier?asset.Body:TerrainCatalog.Body(TerrainCatalog.FloorGrid);
+            if(cells!=body.Cells)return SpriteTile.Bake(cells,0,16,0,16,true,mask);
+            if(mask.All(word=>word==ulong.MaxValue))return body;
+            var indices=new List<int>();
+            var panels=new List<Panel>();
+            for(int j=0;j<256;j++)
+            {
+                if((mask[j/64]&(1UL<<(j%64)))==0)continue;
+                panels.Add(body.Panels[j]);
+                for(int k=0;k<6;k++)indices.Add(body.Model.Indices[6*j+k]);
+            }
+            return new(new(body.Model.Vertices,indices.ToArray()),panels.ToArray(),body.Cells);
+        }
     }
 }

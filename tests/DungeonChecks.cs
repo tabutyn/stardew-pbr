@@ -164,10 +164,7 @@ internal static class DungeonChecks
                 stone.Pick(11,y).Point.Y<stone.Pick(11,y+1).Point.Y),
             "mine rock follows lit facets with a continuous slope to the original cave floor");
         var backing=Survey.Prepare(scene).Ground.Where(q=>q.Unpainted && q.RockSide && q.C.Z==MineLobbyArt.WallTop).ToArray();
-        check(backing.Length==width && backing.All(q=>q.C.Z==44 && q.D.Z==44 &&
-            Math.Abs(q.A.X-q.D.X)<.0001f && Math.Abs(q.A.Y-q.D.Y)<.0001f &&
-            Math.Abs(q.B.X-q.C.X)<.0001f && Math.Abs(q.B.Y-q.C.Y)<.0001f && q.Unpainted && !q.Liquid),
-            "short painted cave faces rise vertically to the common shadow-casting ceiling");
+        check(backing.Length==0,"the matte edge does not extend short stone sprites up to the ceiling");
         var wall=scene.Pick(12,8);
         check(wall.Point.Z>8 && wall.Normal.Y>.9f && scene.Pick(12,19).Point.Z==0 &&
               view.SurfaceAt(12,8) is Vector3 surface && Vector3.Distance(surface,wall.Point)<.003f,
@@ -186,11 +183,9 @@ internal static class DungeonChecks
         var roomFrame=new Frame(width,height,new byte[paint.Length*3],new int[paint.Length],
             new[]{new Sprite(Kind.Ground,0,0,width,height)},Array.Empty<Vector2>(),Tiles:new TileInfo[4]);
         roomFrame.World.MineWallPaint=pocket;
-        var caveRim=new Scene(roomFrame).Terrain!.CaveWalls().ToArray();
-        check(caveRim.Length==2*(width+height-12) && caveRim.All(q=>q.C.Z==44 && q.D.Z==44 &&
-              q.A.Z>=0 && q.B.Z>=0 && Math.Abs(q.N.Length()-1)<.001f) &&
-              caveRim.SelectMany(q=>new[]{q.C,q.D}).GroupBy(v=>v).All(g=>g.Count()==2),
-            "one-, three- and five-pixel rock strips and a hidden south lip share a continuous level ceiling");
+        var caveRim=Survey.Prepare(new Scene(roomFrame));
+        check(caveRim.Ground.Count!=0 && !caveRim.Ground.Any(p=>p.Unpainted && p.RockSide),
+            "matte borders do not extrude a hidden cave perimeter");
         var crop=new byte[16*16];
         for(int y=0;y<16;y++)
             Array.Copy(paint,y*width+16,crop,y*16,16);

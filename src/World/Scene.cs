@@ -22,7 +22,14 @@ internal sealed record Frame(int Width, int Height, byte[] Rgb, int[] Owner,
     internal bool SeparateFarmCliffs=>FarmCliffs && TerrainSprites?.UsesAssets!=true;
     internal bool PlumbBanks=>FarmCliffs;
     public Reconstruction Reconstruction { get; init; }
-    internal ElevationEdits? ElevationEdits {get;init;}
+    // Also enforce this for offline captures and record copies. The Standard
+    // Farm gets all terrain inputs, including its banks, from the map.
+    readonly ElevationEdits? elevationEdits;
+    internal ElevationEdits? ElevationEdits
+    {
+        get=>NativeFarmCourses || TerrainSprites?.Layout==TerrainLayout.Farm?null:elevationEdits;
+        init=>elevationEdits=value;
+    }
     public WorldGeometry World { get; init; }=new();
     public Cutout[] Railings { get; init; }=Array.Empty<Cutout>();
     public SpriteProfiles? Profiles { get; init; }

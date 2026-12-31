@@ -2,9 +2,12 @@
   <!-- Keep the surveys editable in Git, but ship the defaults in the same
        compact format as the seasonal guides. The mod and tests share this rule. -->
   <ItemGroup>
-    <_TerrainSurvey Include="$(MSBuildThisFileDirectory)TerrainSeeds/map-*.json" />
+    <!-- The four Standard Farm drawings are archives. Escape their literal percent sign. -->
+    <_TerrainSurvey Include="$(MSBuildThisFileDirectory)TerrainSeeds/map-*.json"
+                    Exclude="$(MSBuildThisFileDirectory)TerrainSeeds/map-maps%252Ffarm.json" />
     <_PackedTerrain Include="@(_TerrainSurvey->'$(IntermediateOutputPath)TerrainSeeds/%(Filename)%(Extension).gz')" />
-    <EmbeddedResource Include="@(_PackedTerrain);$(MSBuildThisFileDirectory)TerrainSeeds/*-map-*.json.gz">
+    <EmbeddedResource Include="@(_PackedTerrain);$(MSBuildThisFileDirectory)TerrainSeeds/*-map-*.json.gz"
+                      Exclude="$(MSBuildThisFileDirectory)TerrainSeeds/*-map-maps%252Ffarm.json.gz">
       <LogicalName>StardewPBR.TerrainSeeds.%(Filename)%(Extension)</LogicalName>
     </EmbeddedResource>
   </ItemGroup>

@@ -439,9 +439,9 @@ internal static class RampChecks
             q.A.Y<=Foot && q.A.X!=q.B.X && Math.Abs(q.A.Z-q.D.Z)>1 && q.A.Y!=q.D.Y);
         check(!returns.Any(q=>Math.Abs(q.A.Y-q.D.Y-(q.A.Z-q.D.Z))<.001f),
             "no stair notch closes along the camera ray");
-        check(cache.Ground.Any(q=>q.N==-Vector3.UnitZ && q.A.X>=32 && q.A.X<48 &&
+        check(!cache.Ground.Any(q=>q.N==-Vector3.UnitZ && q.A.X>=32 && q.A.X<48 &&
             q.A.Z==q.B.Z && q.B.Z==q.C.Z && q.C.Z==q.D.Z && Math.Abs(q.A.Y-q.D.Y)>2),
-            "the recessed front closes with a horizontal cut parallel to the ground");
+            "the recess has no synthetic horizontal cap");
         check(cut.Pick(44,96).Point.Y<=100+Z(100)+3.001f && land.IsFace(96*W+44),
             "a stair notch cuts back the upper shelf to within three pixels of the open tread");
         var camera=OrbitLens.FromGame(W,H,Vector2.Zero,new(64,142,30));
@@ -529,7 +529,8 @@ internal static class RampChecks
                 var p=survey.Project(new Vector3(x,y,0));
                 if(survey.SurfaceAt((int)p.X,(int)p.Y)==null)closed=false;
             }
-            check(closed,$"rotated terrace sides and rear have no interior holes at yaw {yaw}");
+            check(!closed && !Survey.Prepare(ledge).Ground.Any(p=>p.Unpainted && p.RockSide),
+                $"the unsupported terrace boundary stays open at yaw {yaw}");
         }
         foreach(int yaw in new[]{-12,0,12})
         {

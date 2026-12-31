@@ -104,9 +104,9 @@ internal static class CliffLibraryChecks
         float capHeight=poolFrame.Reconstruction.CliffRise;
         check(pool.Terrain!.Height(capY*poolWidth+24)==capHeight && !pool.Terrain.OpenWater(capY*poolWidth+24) &&
             pool.Terrain.WaterLevel(15,capY)==Terrain.DefaultWater && pool.Terrain.OpenWater(capY*poolWidth+15) &&
-            poolMesh.Ground.Any(p=>p.Unpainted && p.N==-Vector3.UnitY && p.A.Y==36+capHeight &&
+            !poolMesh.Ground.Any(p=>p.Unpainted && p.N==-Vector3.UnitY && p.A.Y==36+capHeight &&
                 p.D.Y==p.A.Y && p.A.Z==Terrain.DefaultWater && p.D.Z==capHeight),
-            "an opaque wet cliff cap has a high dry top and a plumb rear joined to the undisturbed water");
+            "wet cliff and water keep their own levels without a rear extrusion");
 
         CheckBusStopNorthCliff(check);
         CheckMountainEastCliff(check);
@@ -569,9 +569,8 @@ internal static class CliffLibraryChecks
         var rock=Survey.Prepare(foreground);
         check(foreground.Terrain!.FarmBack(22*width+21) && foreground.Height[23*width+21]==TownTerraces.Terrace &&
             foreground.Terrain.FloorAt(31*width+21)==0 && foreground.FootSupport(21,30)==0 &&
-            rock.Walls.Any(w=>w.Contact.A.Y==w.Contact.D.Y && w.Contact.D.Z-w.Contact.A.Z==TownTerraces.Terrace &&
-                w.Count>1 && rock.Ground[w.Start].A==w.Contact.A && rock.Ground[w.Start+w.Count-1].D==w.Contact.D),
-            "the Town back lip has a vertical stone panel with a separate walkable floor under the turf");
+            !rock.Ground.Any(p=>p.Unpainted && p.RockSide),
+            "the Town rear lip retains walkable support without a projected backing");
         check(Enumerable.Range(TownRiverCliff.PathLeft,TownRiverCliff.PathRight-TownRiverCliff.PathLeft)
             .All(x=>Enumerable.Range(0,TownRiverCliff.WeirBottom).All(y=>TownRiverCliff.Height(x,y)==0)),
             "the north passage remains at the lower landing all the way to the map border");
@@ -905,7 +904,7 @@ internal static class CliffLibraryChecks
         var frame=new Frame(w,h,new byte[w*h*3],new int[w*h],new[]{new Sprite(Kind.Ground,0,0,w,h)},
             Array.Empty<Vector2>(),Tiles:tiles,Area:new(144,0,w,h),FarmCliffs:true)
             {Reconstruction=Reconstruction.Game,Profiles=profiles,NativeFarmCourses=true};
-        var review=frame with {ElevationEdits=StandardFarmLines.Initial.Value};
+        var review=frame with {ElevationEdits=Shift(0,0)};
         var live=new Scene(frame);
         var rebuilt=new Scene(review);
         var bare=new Terrain(review with {ElevationEdits=ElevationEdits.Empty},tiles);
@@ -933,12 +932,9 @@ internal static class CliffLibraryChecks
             "rough Crests and Bases leave sprite geometry, material normals and shadow blockers unchanged");
         var farmIn=new Scene(review with {ElevationEdits=tight});
         var farmOut=new Scene(review with {ElevationEdits=loose});
-        check(farmIn.Terrain!.FittedRockColumns==32 && farmOut.Terrain!.FittedRockColumns==32 &&
-            Enumerable.Range(62,69).All(y=>Enumerable.Range(17,30).All(x=>{
-                int i=y*w+x;
-                return farmIn.Height[i]==farmOut.Height[i] && farmIn.SurfaceNormal[i]==farmOut.SurfaceNormal[i] &&
-                    farmIn.Normal[i]==farmOut.Normal[i] && farmIn.Blockers[i]==farmOut.Blockers[i];
-            })), "moving Farm guides across the turf and loose stones never clips the fitted rock or its lighting");
+        check(farmIn.Frame.ElevationEdits==null && farmOut.Frame.ElevationEdits==null &&
+            SameModel(live,farmIn) && SameModel(live,farmOut),
+            "moving Farm guides leaves the complete published surface and lighting unchanged");
         var stack=Enumerable.Repeat(new TileInfo(false,Walkable:true),3*12).ToArray();
         for(int y=1;y<11;y++)
         for(int x=0;x<3;x++)
@@ -950,43 +946,14 @@ internal static class CliffLibraryChecks
         terraces=WalkLevels.Solve(stack,3,rise);
         check(terraces!=null && terraces[1]==rise && terraces[15]==0 && terraces[33]<0,
             "a wet break prevents an unrelated rock face lifting the upper terrace");
-        check(Enumerable.Range(0,w*h).All(i=>live.Height[i]==rebuilt.Height[i] && live.Height[i]==preview.Height(i)) &&
-            !bare.HasElevationEdits && preview.Height(20)==rise && preview.Height(130*w+20)==0 &&
-            preview.AuthoredRise(24,93)==rise,
-            "scene publication and terrain assembly agree on mesh rise without changing the stored Farm drawing");
-        check(Enumerable.Range(64,64).All(y=>Enumerable.Range(18,28).All(x=>
-            preview.Height(y*w+x)==yard.Height(y*w+x))) &&
-            preview.Height(126*w+25)>0 && preview.Height(126*w+22)==0,
-            "the full rock profile wins over the drawn wall from the turf to loose stones below the Base");
-        check(new[]{16,32,48}.All(x=>Enumerable.Range(70,46).All(y=>{
-            var a=preview.Corners(y*w+x-1);
-            var b=preview.Corners(y*w+x);
-            return a.B==b.A && a.C==b.D;
-        })), "Farm stone shares both edge vertices with the next stack and with missing-art infill");
-        var seasonal=frame with {ElevationEdits=ElevationFiles.Seed(new("maps/farm"),"spring")};
-        var loaded=new Terrain(seasonal,tiles);
-        check(seasonal.ElevationEdits!.NativeGuides.Length>0 && loaded.FittedRockColumns==32 &&
-            Enumerable.Range(0,w*h).All(i=>loaded.Height(i)==preview.Height(i)),
-            "the seasonal and saved guides resolve to the same Farm rock mesh");
-        // Include an adjoining measured stack so this crop uses the fitted course.
-        const int caveWidth=128;
-        var caveTiles=new TileInfo[caveWidth*h/256];
-        caveTiles[7*8+2]=new(false,CliffFoot:542,Cliff:rock);
-        var cave=new Scene(new Frame(caveWidth,h,new byte[3*caveWidth*h],new int[caveWidth*h],
-            new[]{new Sprite(Kind.Ground,0,0,caveWidth,h)},Array.Empty<Vector2>(),
-            Tiles:caveTiles,Area:new(480,0,caveWidth,h),FarmCliffs:true)
-            {Reconstruction=Reconstruction.Game,NativeFarmCourses=true,
-             ElevationEdits=StandardFarmLines.Initial.Value,Profiles=new SpriteProfiles(caveWidth,h)});
-        var survey=new Survey(caveWidth,h,new Orbit(32,26),false,new uint[280*200],
-            lens:new OrbitLens(280,200,new Vector3(72,117,22),new Vector2(140,100),8),
-            mesh:new WorldMesh(),calibration:Reconstruction.Game,paint:false);
-        survey.Draw(cave);
-        int mouth=102*caveWidth+72;
-        check(survey.Depth.All(float.IsFinite) && cave.Terrain!.PassageAt(mouth) &&
-            cave.Height[mouth]==0 && !cave.Blocks(mouth,12,-1),
-            "the stepped Farm cave ceiling closes in profile and lets light through the entrance below");
-        var custom=frame with {NativeFarmCourses=false};
-        check(!new Terrain(custom,tiles).HasElevationEdits && !StandardFarmLines.Native((x,y)=>543),
+        check(!preview.HasElevationEdits && !bare.HasElevationEdits && SameModel(live,rebuilt) &&
+            Enumerable.Range(0,w*h).All(i=>bare.Height(i)==preview.Height(i)),
+            "the Standard Farm never reconstructs a guide when a capture has no edits");
+        check(!typeof(ElevationFiles).Assembly.GetManifestResourceNames().Any(n=>
+                n.EndsWith("map-maps%2Ffarm.json.gz",StringComparison.OrdinalIgnoreCase)) &&
+            !ElevationFiles.Seed(new("maps/farm"),"spring").HasEdits,
+            "the mod leaves the Standard Farm and its seasonal drawings out of the embedded surveys");
+        check(!StandardFarmLayout.Native((x,y)=>543),
             "a custom Farm does not inherit stock terrace outlines from individual rock tiles");
         check(CliffArt.Match(541,new CliffArt(16,491,516,541).At,466)==new CliffArt(466,491,516,541) &&
             CliffArt.Match(544,new CliffArt(413,494,519,544).At,469)==new CliffArt(469,494,519,544) &&
@@ -1339,19 +1306,9 @@ internal static class CliffLibraryChecks
                 "both grass shoulders stay at full height from the yellow tips down to the top tread");
             var stairs=land.Ramps.Single();
             var stairMesh=Survey.Prepare(scene);
-            var spans=stairMesh.Walls.Select(w=>w.Contact).Concat(stairMesh.Ground.Where(p=>!p.RockSide)).ToArray();
-            check(new[]{stairs.Left,stairs.Right}.All(edge=>spans.Any(q=>
-                    q.A.X==edge && q.B.X==edge && q.C.X==edge && q.D.X==edge &&
-                    Math.Abs(q.N.X)>.99f && Math.Max(q.A.Z,q.B.Z)==rise && Math.Min(q.A.Z,q.B.Z)<rise)),
-                "the stair opening has a sharp drop along both retaining edges");
             int cap=stairs.Top-32;
-            check(new[]{stairs.Left-2,stairs.Right+1}.All(x=>spans.Any(q=>
-                    q.A.X==x && q.B.X==x+1 && q.A.Y==cap+rise && q.B.Y==q.A.Y &&
-                    q.C.Y==q.A.Y && q.D.Y==q.A.Y && q.N.Y== -1 &&
-                    q.D.Z==rise && q.A.Z<rise)) &&
-                !spans.Any(q=>q.A.X==256 && q.N.Y== -1 &&
-                    q.A.Y==cap+rise && q.D.Z==rise),
-                "both back cuts are vertical and leave the center of the trail open");
+            check(!stairMesh.Ground.Any(p=>p.Unpainted && p.RockSide),
+                "the stair opening has no screen-derived side or back walls");
             check(new[]{stairs.Left-2,stairs.Right+1}.All(x=>{
                 int row=cap+rise;
                 float lower=land.Corners((cap-1)*w+x).Bottom;

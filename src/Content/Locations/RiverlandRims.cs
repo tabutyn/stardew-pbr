@@ -23,10 +23,6 @@ internal static class RiverlandRims
         (0,530,581),(16,528,589),(25,526,601),(39,510,602),
         (48,498,602),(56,498,601),(64,500,598)
     };
-    internal static readonly (int Row,int Left,int Right)[] CrownWalls={
-        (0,530,590),(16,529,591),(23,518,604),(34,513,607),
-        (41,499,606),(54,498,607),(64,499,605)
-    };
     static readonly (int X,int Crest,int Base)[] WestFront={
         (0,720,777),(8,720,780),(12,721,784),(16,720,778),
         (28,721,778),(32,718,776),(36,716,782),(44,712,783),
@@ -92,9 +88,6 @@ internal sealed partial class Terrain
 {
     readonly HashSet<int> riverlandCapOverWater=new();
     internal IEnumerable<int> RiverlandCapOverWater=>riverlandCapOverWater.Where(i=>!Edited(i));
-    internal bool HasRiverlandCrownWall=>riverlandCapOverWater.Count!=0?!riverlandCapOverWater.Any(Edited):
-        wetCliffRock.Any(i=>Tile(i%w,i/w).RiverlandRim==RiverlandRims.NorthLip && !Edited(i));
-    internal int RiverlandCrownLevel=>terraceRise;
 
     void FitRiverlandRims(Frame frame)
     {

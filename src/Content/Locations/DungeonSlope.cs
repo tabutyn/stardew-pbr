@@ -1,4 +1,3 @@
-using System.Numerics;
 
 namespace StardewPBR;
 
@@ -52,71 +51,6 @@ internal sealed partial class Terrain
     readonly Dictionary<int,uint> lampBacking=new();
     internal uint LampBacking(int i)=>lampBacking.GetValueOrDefault(i);
 
-    // Painted height is foreshortened on side and foreground walls. The
-    // visible shell ends at the last stone pixel. Continue that exact edge
-    // vertically to the common ceiling, leaving every floor contact intact.
-    internal readonly record struct CaveReturn(Vector3 A,Vector3 B,Vector3 Normal);
-    internal readonly List<CaveReturn> CaveReturns=new();
-
-    // Smooth the hidden end of each connected contour. Neighbours are
-    // linked by shared endpoints, so narrow passages cannot get bridged
-    // across the floor. The lower mesh seam stays pixel-registered.
-    internal IEnumerable<(Vector3 A,Vector3 B,Vector3 C,Vector3 D,Vector3 N)> CaveWalls()
-    {
-        if(CaveReturns.Count==0)yield break;
-        var index=new Dictionary<Vector3,int>();
-        foreach(var e in CaveReturns)
-        {
-            index.TryAdd(e.A,index.Count);
-            index.TryAdd(e.B,index.Count);
-        }
-        var neighbors=new int[index.Count];
-        var positions=new Vector3[index.Count];
-        var next=new Vector3[index.Count];
-        var edges=new (int A,int B)[CaveReturns.Count];
-        foreach(var (v,i) in index)positions[i]=v with {Z=MineLobbyArt.WallTop};
-        for(int j=0;j<edges.Length;j++)
-        {
-            var e=CaveReturns[j];
-            int a=index[e.A],b=index[e.B];
-            edges[j]=(a,b);
-            neighbors[a]++;neighbors[b]++;
-        }
-        void Smooth(Vector3[] field,int passes)
-        {
-            // Even passes finish back in the caller's array.
-            for(int k=0;k<passes;k++)
-            {
-                Array.Clear(next);
-                foreach(var (a,b) in edges){next[a]+=field[b];next[b]+=field[a];}
-                for(int i=0;i<field.Length;i++)
-                    next[i]=neighbors[i]==2?field[i]*.5f+next[i]*.25f:field[i];
-                (field,next)=(next,field);
-            }
-        }
-        Smooth(positions,32);
-        Vector3 Top(Vector3 v,int i)=>Vector3.Lerp(v with {Z=MineLobbyArt.WallTop},positions[i],
-            Math.Clamp((MineLobbyArt.WallTop-v.Z)/6,0,1)) with {Z=MineLobbyArt.WallTop};
-        // Shade the return along the connected run. Individual teeth
-        // in the silhouette should not flip an entire wall's normals.
-        var normals=new Vector3[index.Count];
-        for(int j=0;j<edges.Length;j++)
-        {
-            var (a,b)=edges[j];
-            normals[a]+=CaveReturns[j].Normal;
-            normals[b]+=CaveReturns[j].Normal;
-        }
-        Smooth(normals,16);
-        for(int j=0;j<edges.Length;j++)
-        {
-            var e=CaveReturns[j];
-            var (a,b)=edges[j];
-            var n=normals[a]+normals[b];
-            if(n.LengthSquared()<1e-6f)n=e.Normal;
-            yield return (e.A,e.B,Top(e.B,b),Top(e.A,a),Vector3.Normalize(n));
-        }
-    }
-
     // Displace shared vertices along the original camera rays. A broad lobe
     // follows each painted boulder and the finer band lifts its smaller facets.
     // Neither floor material nor a lantern's white core shapes the rock.
@@ -167,7 +101,6 @@ internal sealed partial class Terrain
             if(Joined(j))z[j+stride]=Math.Min(z[j+stride],z[j]+.98f);
         for(int j=z.Length-stride-1;j>=0;j--)
             if(Joined(j))z[j]=Math.Min(z[j],z[j+stride]+.98f);
-        var outside=CavePerimeter.OpenSpace(paint,w,h);
         float Vertex(int j,int interior)=>seams?[j]==true?z[j+interior]:z[j];
         for(int y=0;y<h;y++)
         for(int x=0;x<w;x++)
@@ -184,22 +117,6 @@ internal sealed partial class Terrain
                 }
                 else grade=new BankCell(Vertex(j,1),Vertex(j+1,-1),Vertex(j+stride+1,-1),Vertex(j+stride,1));
                 Constrain(i,grade,true);
-            }
-            // South-facing lips can be completely hidden by perspective.
-            // A direct floor-to-matte boundary still needs the entire wall.
-            else if(paint[i]!=MineLobbyArt.Floor)continue;
-            bool Outside(int u,int v)=>outside[v*w+u];
-            if(y>0 && Outside(x,y-1))Rim(x,y,x+1,y,Vector3.UnitY);
-            if(y+1<h && Outside(x,y+1))Rim(x+1,y+1,x,y+1,-Vector3.UnitY);
-            if(x>0 && Outside(x-1,y))Rim(x,y+1,x,y,Vector3.UnitX);
-            if(x+1<w && Outside(x+1,y))Rim(x+1,y,x+1,y+1,-Vector3.UnitX);
-
-            void Rim(int ax,int ay,int bx,int by,Vector3 inward)
-            {
-                float At(int u,int v)=>v==y?(u==x?grade.A:grade.B):(u==x?grade.D:grade.C);
-                float a=At(ax,ay),b=At(bx,by);
-                if(Math.Min(a,b)>=MineLobbyArt.WallTop)return;
-                CaveReturns.Add(new(new(ax,ay+a,a),new(bx,by+b,b),inward));
             }
         }
     }

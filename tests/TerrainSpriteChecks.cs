@@ -10,6 +10,18 @@ internal static class TerrainSpriteChecks
         const uint stone=0xff554433;
         TerrainSprite Stamp(int id,string layer="Buildings")=>
             new(sheet,layer,id,TerrainSprite.Classify("Town",sheet,25,layer,0,0,id));
+        var floors=new TerrainSpriteMap.Builder(4,1,TerrainLayout.Outdoor);
+        floors.Add(0,0,Stamp(39),sample:(_,_)=>stone);
+        floors.Add(1,0,Stamp(39),animated:true,sample:(_,_)=>stone);
+        floors.Add(2,0,Stamp(175,"Back"),sample:(_,_)=>stone);
+        floors.Add(2,0,Stamp(39),sample:(_,_)=>stone);
+        floors.Add(3,0,Stamp(254),sample:(u,v)=>u+v==0?0u:stone);
+        var soil=floors.Finish();
+        check(soil.OpaqueFloor(0,0)?.Source.Id==39 &&
+            Enumerable.Range(1,3).All(x=>soil.OpaqueFloor(x,0)==null) &&
+            TerrainSpriteMap.NeedsInk("Buildings",false,false) &&
+            !TerrainSpriteMap.NeedsInk("Buildings",false,true),
+            "only a complete static ground stamp can stand in for missing Back art");
         var builder=new TerrainSpriteMap.Builder(6,6);
         var art=new uint[256];
         Array.Fill(art,stone);

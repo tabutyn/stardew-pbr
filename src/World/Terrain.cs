@@ -648,7 +648,6 @@ internal sealed partial class Terrain
         FitPortal(f);
         world.Stage=SurfaceInput.Shore;
         if(!assembled)RespectCoastEdits();
-        FitShoreSeams();
         if(!assembled)
         {
             world.Stage=SurfaceInput.Turf;
@@ -1175,22 +1174,11 @@ internal sealed partial class Terrain
             float bottom=HasCorners(i-w)?Corners(i-w).Bottom:
                 IsRamp(i-w)?Edges(i-w).Bottom:Height(i-w);
             int start=Math.Max(0,y+(int)MathF.Ceiling(bottom-.5f));
-            if(StairFloor(i,out var strip))
+            for(int row=start;row<Math.Min(h,y+shelf);row++)
             {
-                // The vertical line through a pixel center crosses the
-                // actual A-C diagonal, including the final clipped quad.
-                for(int k=0;k<strip.Count;k++)
-                {
-                    var (a,b,c,d)=strip.Quad(k);
-                    var firstEdge=(a+b)*.5f;
-                    var middle=(a+c)*.5f;
-                    var lastEdge=(c+d)*.5f;
-                    WriteSpan(x,firstEdge.Y,firstEdge.Z,middle.Y,middle.Z);
-                    WriteSpan(x,middle.Y,middle.Z,lastEdge.Y,lastEdge.Z);
-                }
+                int p=row*w+x;
+                floor[p]=(short)MathF.Floor(landingSoil.TryGetValue(p,out var cell)?cell.Center:bottom);
             }
-            else for(int row=start;row<Math.Min(h,y+shelf);row++)
-                floor[row*w+x]=(short)MathF.Floor(bottom);
         }
 
         foreach(var (i,low) in farmBacks)
@@ -1207,7 +1195,6 @@ internal sealed partial class Terrain
         WriteWetCliffFloor(first,end);
         WriteRiverlandCapFloor(first,end);
         WriteIslandOutletShell(f.Area,first,end);
-        WriteShoreSeamFloor(first,end);
         OpenPortal(f,first,end);
         OpenCliffMouths(first,end);
         void WriteGrade(int x,int y,float a,float b)=>WriteSpan(x,y+a,a,y+1+b,b);

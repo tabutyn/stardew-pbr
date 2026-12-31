@@ -199,9 +199,9 @@ internal static class CaveCourseChecks
             y<64?empty:x==31 && y is >=70 and <80 || y>=124?floor:stone:y<76?stone:floor);
         check(step.Pick(31,65).Point.Z==44 && step.Pick(32,65).Point.Z is >7 and <11 &&
             step.Pick(31,72).Point.Z==0 && step.Pick(32,76).Point.Z==0 &&
-            Survey.Prepare(step).Walls.Any(wall=>wall.Count>1 && wall.Contact is { RockSide:true } p &&
+            !Survey.Prepare(step).Ground.Any(p=>p.Unpainted && p.RockSide &&
                 p.A.X==32 && p.C.X==32 && Math.Abs(p.A.Z-p.C.Z)>30),
-            "a cap alongside another course's toe keeps both heights and closes their physical side");
+            "opposing course heights do not create a projected side wall");
         // A two-pixel notch in the toe of a diagonal wall used to strike
         // a vertical gutter through every stone up to the cap.
         static float[] Face(bool notch,bool rockInk,out float[] mass)
@@ -244,8 +244,8 @@ internal static class CaveCourseChecks
             (x,y)=>x is <16 or >=32 || y>=60 || x==17 && y is >=20 and <26?floor:stone);
         var joints=Survey.Prepare(corner).Ground.Where(p=>p.Unpainted && p.RockSide &&
             p.A.X==17 && p.B.X==18 && Math.Abs(p.A.Y-p.A.Z-20)<.001f).ToArray();
-        check(joints.Any(p=>p.A.Z>30 && p.D.Z==0 && p.C.Z==0) && corner.Pick(17,22).Point.Z==0,
-            "a visible floor notch closes on its camera ray while remaining flat and open");
+        check(joints.Length==0 && corner.Pick(17,22).Point.Z==0,
+            "a one-pixel floor notch does not generate a wall on its camera ray");
         var channel=Room(null,0,80,(x,y)=>x is <12 or >36?empty:x==24?floor:stone);
         check(channel.Pick(24,42).Point.Z==0 && channel.Pick(12,42).Point.Z>40 &&
             channel.Pick(36,42).Point.Z>40 && channel.Pick(22,42).Point.Z==channel.Pick(26,42).Point.Z,

@@ -233,15 +233,8 @@ internal sealed partial class LakeBed
                 distance[Index(x,y)]=32*32;
         }
         Distances(distance,stride,y1-y0+1);
-        // Tidal roots and fixed pier supports already descend five
-        // pixels. Join their submerged feet to the same graded floor.
-        var feet=new HashSet<(int X,int Y)>();
-        foreach(var side in land.TidalSides)
-        {
-            if(side.A.Z-side.D.Z!=TidalArt.BedDrop || side.Normal.Z!=0)continue;
-            feet.Add(((int)side.A.X,(int)(side.A.Y-side.A.Z)));
-            feet.Add(((int)side.B.X,(int)(side.B.Y-side.B.Z)));
-        }
+        // Anchor the seabed independently of visible rock geometry.
+        var feet=land.TidalFootprints;
         bool sea=art?.Sand==true || frame.World.BeachTide;
         float Depth(int x,int y,int level)
         {
