@@ -19925,5 +19925,214 @@
     "Resolution": "The green passage seal is a separate two-tile model on the cliff. Removing its artwork leaves the rock course intact.",
     "ResolutionCommit": "b9c398657fbc205d68311fc87de9ba8e0d6c8e05",
     "ResolvedUtc": "2026-12-31T01:06:50Z"
+  },
+  {
+    "Id": "70139c1071a747efbc36fd63abc44783",
+    "Save": "330393898",
+    "Map": "UndergroundMine5",
+    "X": 433.5,
+    "Y": 155.21683,
+    "Z": 21.716825,
+    "Text": "the laterns need some geometry below and above the light to cast shadows",
+    "Evidence": {
+      "Camera": "Game",
+      "Channel": "RGB",
+      "Surface": {
+        "Id": "sprite:Ridge:Cliff:16x16",
+        "Kind": "Ridge",
+        "Form": "Cliff",
+        "Owner": 99,
+        "X": 432,
+        "Y": 128,
+        "Width": 16,
+        "Height": 16
+      },
+      "Positional": false,
+      "Zoom": 1
+    },
+    "Screenshot": {
+      "File": "world-note-images/70139c1071a747efbc36fd63abc44783.png",
+      "Width": 1920,
+      "Height": 1080,
+      "X": 1046,
+      "Y": 380
+    },
+    "ModelId": "cliff:mine:82",
+    "ModelName": "Mine wall \u00B7 82",
+    "ModelRevision": "28dabd40d2b8",
+    "UpdatedUtc": "2026-12-31T00:57:29.6622113Z",
+    "Resolved": true,
+    "Resolution": "Added a metal shade and tray around the mine bulb. Both cast shadows, with the glass left clear for light transmission.",
+    "ResolutionCommit": "0bd2a514cb2f75ad5d75184c42396412d1237738",
+    "ResolvedUtc": "2026-12-31T01:22:48.184Z"
+  },
+  {
+    "Id": "c67c6f9dd706443eab73bd4e744997e3",
+    "Save": "330393898",
+    "Map": "UndergroundMine7",
+    "X": 522.91327,
+    "Y": 84.78275,
+    "Z": 13.256111,
+    "Text": "something really messed up happened on the wall here",
+    "Evidence": {
+      "Camera": "Orbit",
+      "Channel": "RGB",
+      "Surface": {
+        "Id": "sprite:Ridge:Cliff:16x16",
+        "Kind": "Ridge",
+        "Form": "Cliff",
+        "Owner": 509,
+        "X": 512,
+        "Y": 64,
+        "Width": 16,
+        "Height": 16
+      },
+      "Positional": false,
+      "Yaw": 358.38147,
+      "Elevation": 37.045418,
+      "Zoom": 2.0736003
+    },
+    "Screenshot": {
+      "File": "world-note-images/c67c6f9dd706443eab73bd4e744997e3.png",
+      "Width": 481,
+      "Height": 271,
+      "X": 225,
+      "Y": 111
+    },
+    "ModelId": "cliff:mine:65",
+    "ModelName": "Mine wall \u00B7 65",
+    "ModelRevision": "28dabd40d2b8",
+    "UpdatedUtc": "2026-12-31T01:02:02.2960069Z",
+    "Resolved": true,
+    "Resolution": "Matched the two lamp rows across a diagonal and straight wall. The individual stone meshes meet at the bulb without the tall spikes. Checked the original floor 7 marker in lit orbit.",
+    "ResolutionCommit": "0bd2a514cb2f75ad5d75184c42396412d1237738",
+    "ResolvedUtc": "2026-12-31T01:22:48.184Z"
+  },
+  {
+    "Id": "1a3f519f07f24e248d36cbeb6a5f844f",
+    "Save": "330393898",
+    "Map": "UndergroundMine7",
+    "X": 408.52673,
+    "Y": 379.8811,
+    "Z": 28.053677,
+    "Text": "this should be ceiling rocks",
+    "Evidence": {
+      "Camera": "Orbit",
+      "Channel": "RGB",
+      "Surface": {
+        "Id": "sprite:Ridge:Cliff:16x16",
+        "Kind": "Ridge",
+        "Form": "Cliff",
+        "Owner": 233,
+        "X": 400,
+        "Y": 336,
+        "Width": 16,
+        "Height": 16
+      },
+      "Positional": false,
+      "Yaw": 8.640015,
+      "Elevation": 35.25,
+      "Zoom": 1
+    },
+    "Screenshot": {
+      "File": "world-note-images/1a3f519f07f24e248d36cbeb6a5f844f.png",
+      "Width": 481,
+      "Height": 271,
+      "X": 234,
+      "Y": 80
+    },
+    "ModelId": "cliff:mine:84",
+    "ModelName": "Mine wall \u00B7 84",
+    "ModelRevision": "28dabd40d2b8",
+    "UpdatedUtc": "2026-12-31T01:00:18.5124222Z",
+    "Resolved": true,
+    "Resolution": "Recognized the extended rear turn above the next wall. Tile 84 now stays at ceiling height until the face turns toward the room.",
+    "ResolutionCommit": "0bd2a514cb2f75ad5d75184c42396412d1237738",
+    "ResolvedUtc": "2026-12-31T01:22:48.184Z"
+  },
+  {
+    "Id": "1cdb008485f344a88c1193bce93344dd",
+    "Save": "330393898",
+    "Map": "UndergroundMine7",
+    "X": 409.9336,
+    "Y": 382.15686,
+    "Z": 15.622492,
+    "Text": "should be ceiling",
+    "Evidence": {
+      "Camera": "Orbit",
+      "Channel": "RGB",
+      "Surface": {
+        "Id": "sprite:Ridge:Cliff:16x16",
+        "Kind": "Ridge",
+        "Form": "Cliff",
+        "Owner": 241,
+        "X": 400,
+        "Y": 352,
+        "Width": 16,
+        "Height": 16
+      },
+      "Positional": false,
+      "Yaw": 14.400024,
+      "Elevation": 20,
+      "Zoom": 2.0733082
+    },
+    "Screenshot": {
+      "File": "world-note-images/1cdb008485f344a88c1193bce93344dd.png",
+      "Width": 481,
+      "Height": 271,
+      "X": 246,
+      "Y": 96
+    },
+    "ModelId": "cliff:mine:100",
+    "ModelName": "Mine wall \u00B7 100",
+    "ModelRevision": "28dabd40d2b8",
+    "UpdatedUtc": "2026-12-31T01:00:29.1291623Z",
+    "Resolved": true,
+    "Resolution": "Tile 100 belongs to the connected ceiling return. It stays level with the other upper stones, with the descent starting on the lower stack.",
+    "ResolutionCommit": "0bd2a514cb2f75ad5d75184c42396412d1237738",
+    "ResolvedUtc": "2026-12-31T01:22:48.184Z"
+  },
+  {
+    "Id": "c9949589809b42b5bc93a7713670f6c0",
+    "Save": "330393898",
+    "Map": "UndergroundMine5",
+    "X": 397.99933,
+    "Y": 159,
+    "Z": 22.446566,
+    "Text": "these should be more like wood in front of a cliff wall without depression into the wall",
+    "Evidence": {
+      "Camera": "Orbit",
+      "Channel": "RGB",
+      "Surface": {
+        "Id": "design:MapDungeonTimber",
+        "Kind": "Prop",
+        "Form": "Box",
+        "Owner": 63,
+        "X": 384,
+        "Y": 96,
+        "Width": 16,
+        "Height": 64,
+        "Asset": "maps/mines/mine@64,0,16,16",
+        "Design": "MapDungeonTimber"
+      },
+      "Positional": true,
+      "Yaw": 359.68,
+      "Elevation": 32.5,
+      "Zoom": 1
+    },
+    "Screenshot": {
+      "File": "world-note-images/c9949589809b42b5bc93a7713670f6c0.png",
+      "Width": 481,
+      "Height": 271,
+      "X": 240,
+      "Y": 95
+    },
+    "ModelId": "design:MapDungeonTimber",
+    "ModelName": "MapDungeonTimber",
+    "UpdatedUtc": "2026-12-31T00:55:36.2294388Z",
+    "Resolved": true,
+    "Resolution": "Moved the timber posts and crosspieces in front of the rock. The backing stone stays continuous across the full bay without a rectangular recess.",
+    "ResolutionCommit": "0bd2a514cb2f75ad5d75184c42396412d1237738",
+    "ResolvedUtc": "2026-12-31T01:22:48.184Z"
   }
 ]
