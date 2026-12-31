@@ -5,15 +5,16 @@ namespace StardewPBR;
 
 // A view selects either a surface channel or a diagnostic in the live light pass.
 internal enum Inspection { RGB, Original, Normal, Metal, Roughness, Occlusion, Mesh, Height, Shadows, Reflections, Direct, Bounce, Send,
-    Emission, Interval0, Interval1, Interval2, Interval3, Coverage, Direction, Visibility, Error }
+    Emission, Interval0, Interval1, Interval2, Interval3, Coverage, Direction, Visibility, Error, CursorShadow, BounceDirection }
 
 internal static class InspectionViews
 {
-    internal static bool StudyOnly(this Inspection view)=>view>=Inspection.Emission;
+    internal static bool StudyOnly(this Inspection view)=>view is >=Inspection.Emission and <=Inspection.Error;
     internal static string Label(this Inspection view)=>view switch {
         Inspection.Emission=>"Emissive surfaces",Inspection.Coverage=>"Probe coverage",
         Inspection.Direction=>"Incoming direction",Inspection.Visibility=>"Light visibility",
-        Inspection.Error=>"Reference error ×4",
+        Inspection.Error=>"Reference error ×4",Inspection.CursorShadow=>"Cursor visibility",
+        Inspection.BounceDirection=>"Bounce direction",
         >=Inspection.Interval0 and <=Inspection.Interval3=>"Cascade "+(view-Inspection.Interval0),
         Inspection.Occlusion=>"Ambient occlusion",Inspection.Mesh=>"Untextured mesh",
         Inspection.Bounce=>"Indirect light",Inspection.Send=>"Outgoing light",
@@ -53,7 +54,7 @@ internal sealed record GraphicsDefaults
     public AirMode Air {get;init;}=AirMode.Shafts;
     public AirSource Source {get;init;}
     internal static GraphicsDefaults Capture(RenderSettings settings,ShadowDevice? gpu,GraphicsDefaults before)=>
-        new(){IndirectPercent=settings.IndirectPercent,Rendering=settings with {Lab=new(),PreviewMinutes=null,SweepStart=null,Transition=null},
+        new(){IndirectPercent=settings.IndirectPercent,Rendering=settings with {Lab=new(),CompareRing=false,PreviewMinutes=null,SweepStart=null,Transition=null},
             Air=gpu?.Air??before.Air,Source=gpu?.AirScope??before.Source};
 
     internal void Apply(ShadowDevice? gpu)

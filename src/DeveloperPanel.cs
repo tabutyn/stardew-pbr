@@ -424,6 +424,11 @@ internal sealed class DeveloperPanel
                 Slide:f=>Set(RenderSettings.Current.AdjustIndirect((int)(f*RenderSettings.MaxIndirect)))));
             ActionRow("Normal maps",()=>Set(s with {NormalMaps=!s.NormalMaps}),On(s.NormalMaps));
             ActionRow("Cast shadows",()=>Set(s with {CastShadows=!s.CastShadows}),On(s.CastShadows));
+            if(gpu!=null && s.On(RenderFeature.SoftShadows) && s.CastShadows && !(yard.InStudy && s.Lab.Enabled))
+            {
+                ActionRow("Cursor shadows",()=>Set(s with {CompareRing=!s.CompareRing}),s.CompareRing?"16-point ring":"Cascades");
+                if(!s.CompareRing)rows.Add(new("Cursor depth",Value:$"{gpu.CursorFaces} faces"));
+            }
             ActionRow("Fixture lights",()=>Set(s with {Fixtures=!s.Fixtures}),On(s.Fixtures));
         }
         if(gpu==null)rows.Add(new("Probes & air",Value:"GPU required"));

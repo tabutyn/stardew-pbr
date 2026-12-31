@@ -24,7 +24,7 @@ internal sealed class FixtureTiles
     }
     internal static int Cell(float value)=>(int)Floor(value/Side);
 
-    internal void Pack(List<Emitter> lamps,int[] land,int[] actors,float[] weights,List<Scatter>? moving=null)
+    internal void Pack(List<Emitter> lamps,int[] land,int[] actors,float[] weights,List<Scatter>? moving=null,List<int>? fires=null)
     {
         Left=Top=int.MaxValue;
         int right=int.MinValue,bottom=int.MinValue;
@@ -53,6 +53,7 @@ internal sealed class FixtureTiles
             for(int i=0;i<lamps.Count;i++)
             {
                 var e=lamps[i];
+                int flame=fires?.IndexOf(i)??-1;
                 float r=Abs(e.Reach);
                 for(int y=Cell(e.Point.Y-r);y<=Cell(e.Point.Y+r);y++)
                 for(int x=Cell(e.Point.X-r);x<=Cell(e.Point.X+r);x++)
@@ -60,10 +61,10 @@ internal sealed class FixtureTiles
                     int p=(y-Top)*Width+x-Left;
                     if(count){counts[p]++;continue;}
                     int index=counts[p]++;
-                    if(actors[i]>=0 && e.Reach>0)Pixels[p].Z=1;
+                    if(flame>=0 || actors[i]>=0 && e.Reach>0)Pixels[p].Z=1;
                     Pixels[index]=new(e.Point,e.Reach);
                     Pixels[index+1]=new(e.Color,e.Sign);
-                    Pixels[index+2]=new(land[i],actors[i],weights[i],CaveLantern.Owns(e.Exclude)?2:e.FittedBulb?1:0);
+                    Pixels[index+2]=new(land[i],actors[i],weights[i],flame>=0?-1-flame:CaveLantern.Owns(e.Exclude)?2:e.FittedBulb?1:0);
                     counts[p]+=2;
                 }
             }
@@ -365,7 +366,7 @@ internal sealed unsafe partial class ShadowDevice
         Unit(8);bindTexture(Texture,fixturePose.Samples.Id);
         Unit(7);
         int previous=reflectors.Count;
-        bool update=ChangedTable(data.Fixtures);
+        bool update=ChangedTable(data.Fixtures) || fireLayout;
         int count=0;
         foreach(var pose in data.Moving)
         {
@@ -377,7 +378,7 @@ internal sealed unsafe partial class ShadowDevice
         }
         if(count<previous)reflectors.RemoveRange(count,previous-count);
         if(count==previous && !update){bindTexture(Texture,listMap.Id);return;}
-        tiles.Pack(data.Fixtures,landSlots,actorSlots,fades,reflectors);
+        tiles.Pack(data.Fixtures,landSlots,actorSlots,fades,reflectors,fires);
         Allocate(listMap,FixtureTiles.Stride,tiles.Rows,false);
         fixed(Vector4* start=tiles.Pixels)
             ((delegate* unmanaged<uint,int,int,int,int,int,uint,uint,void*,void>)gl.Get("TexSubImage2D"))

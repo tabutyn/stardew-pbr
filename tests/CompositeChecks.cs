@@ -21,7 +21,7 @@ internal static unsafe class CompositeChecks
         var restored=System.Text.Json.JsonSerializer.Deserialize<RenderSettings>(
             System.Text.Json.JsonSerializer.Serialize(graded));
         check(restored is {Occlusion:325} &&
-            System.Text.Json.JsonSerializer.Deserialize<RenderSettings>("{}") is {Occlusion:200,Samples:16} &&
+            System.Text.Json.JsonSerializer.Deserialize<RenderSettings>("{}") is {Occlusion:200,Samples:1,CursorCascades:true} &&
             System.Text.Json.JsonSerializer.Deserialize<RenderSettings>("""{"SoftShadows":false}""") is {Samples:1},
             "3D settings retain the weight and migrate older saves");
         var gain=set.AdjustIndirect(603);
@@ -33,10 +33,14 @@ internal static unsafe class CompositeChecks
             System.Text.Json.JsonSerializer.Serialize(gain))==set,
             "diagnostic gain never leaks into persisted settings");
         var center=new Vector3(3,5,7);
-        var points=Enumerable.Range(0,set.Samples).Select(i=>set.Point(center,i)).ToArray();
+        var comparison=set with {CompareRing=true};
+        check(set.CursorCascades && set.Samples==1 && set.Point(center,0)==center &&
+            System.Text.Json.JsonSerializer.Deserialize<RenderSettings>(System.Text.Json.JsonSerializer.Serialize(comparison))==set,
+            "one finite cursor source by default and the comparison ring stays session-local");
+        var points=Enumerable.Range(0,comparison.Samples).Select(i=>comparison.Point(center,i)).ToArray();
         check(points.Distinct().Count()==16 && points.All(p=>MathF.Abs((p-center).Length()-1)<.00001f && p.Z==center.Z) &&
             Vector3.Distance(center,points.Aggregate(Vector3.Zero,(a,b)=>a+b)/16)<.00001f,
-            "16 equal-weight sources sit one source pixel from the cursor");
+            "16 comparison sources sit one source pixel from the cursor");
         var hard=set.Set(RenderFeature.SoftShadows,false);
         check(hard.Point(center,0)==center && hard.Samples==1 && hard.Geometry3D,
             "hard shadows use one full-strength source at the center");
@@ -145,12 +149,34 @@ internal static unsafe class CompositeChecks
             gpu.Composite(frame,dest);
             var soft=Read(dest.Color);
             var glow=Read(dest.Emit);
+            check(gpu.CursorFaces==6 && gpu.CursorSolves>0,"one static six-face cursor capture feeds all four live levels");
+            frame.Settings=new(){CompareRing=true};
+            gpu.Composite(frame,dest);
+            var ring=Read(dest.Color);
+            check(gpu.CursorFaces==96,"comparison mode actually rasterizes the sixteen origins");
+            frame.Settings=new();
+            gpu.Composite(frame,dest);
+            int solved=gpu.CursorSolves;
+            int lit=0,leaks=0,worst=0;
+            double mean=0;
+            for(int y=71;y<=133;y++)
+            for(int x=105;x<=214;x++)
+            {
+                int k=y*w+x;
+                int error=Math.Abs((int)(ring[k]&255)-(int)(soft[k]&255));
+                mean+=error;lit++;worst=Math.Max(worst,error);
+                if((ring[k]&255)==(ring[90*w+160]&255) && error>10)leaks++;
+            }
+            check(mean/lit<1.2 && worst<=56 && leaks<26 &&
+                Enumerable.Range(71,63).All(y=>Enumerable.Range(157,6).All(x=>soft[y*w+x]==ring[y*w+x])),
+                $"Cursor panel MAE {mean/lit:F3}, max {worst}, edge differences {leaks}, no bands across the umbra");
+            check(Read(dest.Color).SequenceEqual(soft),"the live solver restores deterministically after ring comparison");
             frame.CursorGain=LanternMotion.PointerGain;
             int fullDepth=gpu.DepthPasses;
             gpu.Composite(frame,dest);
             var dimPointer=Read(dest.Color);
             var dimEmit=Read(dest.Emit);
-            check(gpu.DepthPasses==fullDepth,"switching cursor power reuses the same triangle shadow maps");
+            check(gpu.DepthPasses==fullDepth && solved==gpu.CursorSolves,"switching cursor power reuses the same triangle shadow maps");
             frame.CursorGain=0;
             gpu.Composite(frame,dest);
             var stowed=Read(dest.Color);
@@ -178,8 +204,23 @@ internal static unsafe class CompositeChecks
             check((glow[1]&0xffffff)==0,"a raised actor's support elevation cannot emit red lakebed light");
             check((soft[90*w+160]>>24)>200 && Enumerable.Range(140,17).Any(x=>
                 (soft[90*w+x]>>24)>(hard[90*w+x]>>24)+5 && (soft[90*w+x]>>24)<205),
-                "partly occluded hexadecagon produces a penumbra beside the dark core");
+                "partly occluded cursor cascade produces a penumbra beside the dark core");
             check((glow[50*w+160]&255)>0 && (glow[0]>>24)==255,"second GPU output carries highlights and coverage");
+            gpu.Inspect=LightInspection.CursorShadow;
+            gpu.Composite(frame,dest);
+            var visibility=Read(dest.Emit);
+            check((visibility[90*w+160]&255)==0 && (visibility[90*w+132]&255)==255 &&
+                Enumerable.Range(140,17).Any(x=>(visibility[90*w+x]&255) is >0 and <255),
+                "cursor visibility isolates clear, opaque and partial sectors in the same pool");
+            var oldPanel=frame.Landscape;
+            frame.Landscape=Array.Empty<ModelInstance>();frame.Moving=oldPanel;
+            gpu.Composite(frame,dest);
+            check(Read(dest.Emit).SequenceEqual(visibility),"identical static and posed meshes cast the same cursor shadow");
+            frame.Moving=new[]{oldPanel[0] with {Offset=new(186,70,0)}};
+            gpu.Composite(frame,dest);
+            check((Read(dest.Emit)[90*w+160]&255)==255,"moving a caster clears the old cursor umbra immediately");
+            frame.Landscape=oldPanel;frame.Moving=Array.Empty<ModelInstance>();
+            gpu.Inspect=LightInspection.Combined;
             frame.Settings=frame.Settings.Set(RenderFeature.SoftShadows,false);
             gpu.Composite(frame,dest);
             bool restored=Read(dest.Color).SequenceEqual(hard);
@@ -682,36 +723,41 @@ internal static unsafe class CompositeChecks
                         bytes+=actual.TransferBytes-beforeBytes;allocation+=GC.GetAllocatedBytesForCurrentThread()-old;
                     }
                     Array.Sort(times);
-                    Console.WriteLine($"96 moving cutouts, 16 points, sun and torch, synchronized median {times[14]:F2} ms p95 {times[28]:F2} ms, caller {allocation/30} B, upload {bytes/30} B");
+                    Console.WriteLine($"96 moving cutouts, cursor cascades, sun and torch, synchronized median {times[14]:F2} ms p95 {times[28]:F2} ms, caller {allocation/30} B, upload {bytes/30} B");
                 }
             }
             finally{GpuComposite.Stop();}
             ProbeChecks.Hardware(gpu,dest.Color,Read,check,bench,host);
             if(!bench)return;
             frame.Preview=false;
-            var placements=Enumerable.Range(0,150).Select(i=>new ModelInstance(mesh,new(i%15*16,i/15*16,0))).ToArray();
-            frame.Landscape=placements;
-            var finish=(delegate* unmanaged<void>)host.Get("Finish");
-            foreach(bool softShadows in new[]{false,true})
+            var relief=new MeshBuilder();
+            for(int y=0;y<22;y++)for(int x=0;x<12;x++)
+                relief.Quad(new(x,0,y),new(x+1,0,y),new(x+1,0,y+1),new(x,0,y+1));
+            foreach(var sample in new[]{mesh,relief.Finish()})
             {
-                frame.Settings=new(){SoftShadows=softShadows};
-                foreach(bool motion in new[]{false,true})
+                frame.Landscape=Enumerable.Range(0,150).Select(i=>new ModelInstance(sample,new(i%15*16,i/15*16,0))).ToArray();
+                var finish=(delegate* unmanaged<void>)host.Get("Finish");
+                foreach(var cursorMode in new[]{"Hard","Ring","Cascades"})
                 {
-                    var ms=new double[30];
-                    long bytes=0,start=gpu.TransferBytes;
-                    for(int i=-5;i<ms.Length;i++)
+                    frame.Settings=new(){SoftShadows=cursorMode!="Hard",CompareRing=cursorMode=="Ring"};
+                    foreach(bool motion in new[]{false,true})
                     {
-                        frame.Edit(false);
-                        if(motion)frame.Source=new(100+i,50,24);
-                        long t=Stopwatch.GetTimestamp(),alloc=GC.GetAllocatedBytesForCurrentThread();
-                        gpu.Composite(frame,dest);
-                        finish();
-                        if(i<0)continue;
-                        ms[i]=Stopwatch.GetElapsedTime(t).TotalMilliseconds;
-                        bytes+=GC.GetAllocatedBytesForCurrentThread()-alloc;
+                        var ms=new double[30];
+                        long bytes=0,start=gpu.TransferBytes;
+                        for(int i=-5;i<ms.Length;i++)
+                        {
+                            frame.Edit(false);
+                            if(motion)frame.Source=new(100+i,50,24);
+                            long t=Stopwatch.GetTimestamp(),alloc=GC.GetAllocatedBytesForCurrentThread();
+                            gpu.Composite(frame,dest);
+                            finish();
+                            if(i<0)continue;
+                            ms[i]=Stopwatch.GetElapsedTime(t).TotalMilliseconds;
+                            bytes+=GC.GetAllocatedBytesForCurrentThread()-alloc;
+                        }
+                        Array.Sort(ms);
+                        Console.WriteLine($"{sample.Indices.Length/3*150} triangles, {cursorMode} ({gpu.CursorFaces} faces), moving {motion}, synchronized median {ms[14]:F2} ms p95 {ms[28]:F2} ms, caller {bytes/30} B, upload {(gpu.TransferBytes-start)/35} B");
                     }
-                    Array.Sort(ms);
-                    Console.WriteLine($"Points {frame.Settings.Samples}, moving {motion}, synchronized median {ms[14]:F2} ms p95 {ms[28]:F2} ms, caller {bytes/30} B, upload {(gpu.TransferBytes-start)/35} B");
                 }
             }
         }

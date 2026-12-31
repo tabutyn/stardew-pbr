@@ -270,7 +270,7 @@ internal sealed partial class ReviewYard
         var before=trip.Settings;
         RenderSettings.Current=RenderSettings.Current with {Lab=before.Lab,PreviewMinutes=before.PreviewMinutes,
             Transition=before.Transition,SweepStart=before.SweepStart};
-        if(GpuComposite.Device is { } gpu && gpu.Inspect>=LightInspection.Emission)gpu.Inspect=LightInspection.Combined;
+        if(GpuComposite.Device is { } gpu && gpu.Inspect is >=LightInspection.Emission and <=LightInspection.Error)gpu.Inspect=LightInspection.Combined;
         study=null;
     }
 

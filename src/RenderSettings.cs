@@ -141,7 +141,10 @@ internal sealed record RenderSettings
 
     internal const float LightRadius=1; // horizontal source pixels
     internal const int PointCount=16;
-    internal int Samples=>On(RenderFeature.SoftShadows)?PointCount:1;
+    // The old ring is available only as a session A/B comparison.
+    internal bool CompareRing {get;init;}
+    internal bool CursorCascades=>On(RenderFeature.SoftShadows) && !CompareRing;
+    internal int Samples=>CompareRing && On(RenderFeature.SoftShadows)?PointCount:1;
     static readonly Vector3[] ring=Enumerable.Range(0,PointCount).Select(i=>{
         float angle=MathF.Tau*i/PointCount;
         return LightRadius*new Vector3(MathF.Cos(angle),MathF.Sin(angle),0);

@@ -144,7 +144,7 @@ internal sealed unsafe partial class ShadowDevice
         if(image.W==w && image.H==h)return;
         image.W=w;image.H=h;
         ((delegate* unmanaged<uint,int,int,int,int,int,uint,uint,void*,void>)gl.Get("TexImage2D"))
-            (Texture,0,depth?0x8CAC:(image==occlusionMap || image==spread || image==outgoing || image==nearBounce ||
+            (Texture,0,depth?0x8CAC:(image==cursorFilm || image==cursorChart || image==cursorOdd || image==cursorEven || image==occlusionMap || image==spread || image==outgoing || image==nearBounce ||
                 image==intervalsA || image==intervalsB || image==resolved ||
                 image==scattered || image==directionsA || image==directionsB || image==resolvedDirection || image==nearDirection || image==ceilingMap || image==ceilingScratch || image==roomRoutes)?0x881A:0x8814,w,h,0,depth?Depth:RGBA,Float,null);
         CheckError();
@@ -211,7 +211,7 @@ internal sealed unsafe partial class ShadowDevice
     const int FaceSize=128,FixtureSize=96;
     void Cubes(GpuFrame data,LayerCache layer,ModelInstance[] models,int points,int columns,int rows,bool local)
     {
-        int size=local?movingSide:FaceSize;
+        int size=local?movingSide:CursorSize(data);
         if(!data.Shadows || models.Length==0)points=0;
         if(layer.Uses(data.Scale,models) && layer.Positions.Length==points &&
             (points==0 || layer.Depth.W==3*columns*size && layer.Depth.H==2*rows*size))
@@ -309,7 +309,7 @@ internal sealed unsafe partial class ShadowDevice
     {
         int n=data.CursorLight?data.Settings.Samples:0;
         for(int i=0;i<n;i++)ring[i]=data.Settings.Point(data.Source,i);
-        int rows=(n+3)/4;
+        int cols=n>1?4:1,rows=(n+cols-1)/cols;
         Unit(0);
         use(depthProgram);
         ((delegate* unmanaged<uint,void>)gl.Get("EnableVertexAttribArray"))(0);
@@ -318,9 +318,14 @@ internal sealed unsafe partial class ShadowDevice
         UploadWindows(data.Windows);
         SunLayer(data,sunLand,data.Landscape);
         SunLayer(data,sunPose,data.Moving);
-        Cubes(data,lampLand,Local(data,lampLand,data.Landscape),n,4,rows,false);
-        Cubes(data,lampPose,Local(data,lampPose,data.Moving),n,4,rows,false);
+        int before=DepthPasses;
+        Cubes(data,lampLand,Local(data,lampLand,data.Landscape),n,cols,rows,false);
+        Cubes(data,lampPose,Local(data,lampPose,data.Moving),n,cols,rows,false);
+        CursorFaces=6*(lampLand.Positions.Length+lampPose.Positions.Length);
+        if(DepthPasses!=before)cursorVersion++;
+        before=DepthPasses;
         FixtureDepth(data);
+        SelectFires(data,before!=DepthPasses);
         bool useScatter=ScatterDepth(data);
         attach(Framebuffer,0x8D00,Texture,0,0);
         ((delegate* unmanaged<uint,void>)gl.Get("Disable"))(0x0B71);
@@ -337,15 +342,15 @@ internal sealed unsafe partial class ShadowDevice
         four(U("sunSize"),sunLand.Depth.W,sunLand.Depth.H,sunPose.Depth.W,sunPose.Depth.H);
         triple(U("bias"),sunLand.Sun?.Bias??-1,sunPose.Sun?.Bias??-1,rows);
         triple(U("dims"),width,data.Rows,data.Height);
-        four(U("params"),data.Scale.ZScale,data.Preview?0:data.Sky.Night,133+RenderSettings.LightRadius,FaceSize);
+        four(U("params"),data.Scale.ZScale,data.Preview?0:data.Sky.Night,133+RenderSettings.LightRadius,CursorSize(data));
         UploadTiles(data);
         BindChart(data);
         Image view=Inspect is >=LightInspection.Interval0 and <=LightInspection.Interval3 or LightInspection.Direction
-            ?levelView:(int)Inspect>=7?areaView:areaField;
+            ?levelView:Inspect is >=LightInspection.Emission and <=LightInspection.Error?areaView:areaField;
         // The cursor is isolated in the study. Its idle slot can hold
         // the area result without stealing the moving scatter depth.
         if(data.StudyLight)Set(3,view);
-        Set(12,useScatter?scatterDepth.Depth:field);
+
         triple(U("areaFilm"),view.W,view.H,data.StudyLight?1:0);
         // The sun slot is idle in closed caves. Reuse the ceiling pass's
         // full-resolution static triangle depth alongside the moving one.
@@ -382,6 +387,8 @@ internal sealed unsafe partial class ShadowDevice
         }
         else four(U("rect"),0,0,0,0);
         AmbientMap(data);
+        ResolveFiniteLights(data);
+        Set(12,useScatter?scatterDepth.Depth:field);
         Output(data,targets);
         CheckError();
         Compositions++;
@@ -501,7 +508,8 @@ internal sealed unsafe partial class ShadowDevice
     {
         if(composite==0)return;
         EndArea();
-        foreach(var image in new[]{meterTiles[0],meterTiles[1],meterStops[0],meterStops[1],paneMap,field,menuField,occlusionMap,scatterDepth.Depth,sunLand.Depth,sunPose.Depth,lampLand.Depth,lampPose.Depth,fixedLamps.Depth,fixturePose.Depth,sunPose.Filtered,lampPose.Filtered,fixturePose.Filtered,listMap,geometry,albedo,spread,outgoing,nearBounce,intervalsA,intervalsB,resolved,frontChart.Depth,
+        if(cursorProgram!=0)((delegate* unmanaged<uint,void>)gl.Get("DeleteProgram"))(cursorProgram);
+        foreach(var image in new[]{meterTiles[0],meterTiles[1],meterStops[0],meterStops[1],paneMap,field,menuField,cursorFilm,cursorChart,fireChart,cursorOdd,cursorEven,occlusionMap,scatterDepth.Depth,sunLand.Depth,sunPose.Depth,lampLand.Depth,lampPose.Depth,fixedLamps.Depth,fixturePose.Depth,sunPose.Filtered,lampPose.Filtered,fixturePose.Filtered,listMap,geometry,albedo,spread,outgoing,nearBounce,intervalsA,intervalsB,resolved,frontChart.Depth,
             finishes,scattered,nearDirection,directionsA,directionsB,resolvedDirection,ceilingMap,ceilingScratch,roomRoutes,overhead.Depth})
         {
             uint id=image.Id;

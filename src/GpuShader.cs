@@ -79,6 +79,7 @@ vec3 cube(vec3 v,float slot,vec3 grid,vec3 plane) {
         gl_Position=vec4(gl_VertexID==1?3.0:-1.0,gl_VertexID==2?3.0:-1.0,0.0,1.0);
     }";
     internal const string Fragment=@"
+uniform int cursorField,lightLayers,areaLayers;
 uniform sampler2D sentLight, receivers, sunA, sunB, areaA, areaB, fixtures, visibilityMap;
 uniform mat4 sunlightA, sunlightB;
 uniform vec3 stepXA, stepYA, stepXB, stepYB;
@@ -172,7 +173,7 @@ float ambientCover(vec2 p,vec3 point,vec3 face,vec3 units) {
 // lab's 3x3 tent filter and normal threshold. Here a receiver's plane and
 // surface type separate neighboring objects in place of baked UV charts.
 vec4 coverAt(vec2 p) {
-    return SAMPLE(visibilityMap,(p+.5)/vec2(dims.x/6.,dims.y));
+    return SAMPLE(visibilityMap,(p+.5)/vec2(dims.x/6.,dims.y*float(lightLayers)));
 }
 float ambientVisibility(vec2 p,vec4 position,vec3 face,vec3 units) {
     if(occlude==0 || aoPercent==0)return 1.;
@@ -183,7 +184,7 @@ float ambientVisibility(vec2 p,vec4 position,vec3 face,vec3 units) {
         vec2 q=p+vec2(float(x),float(y));
         if(q.x<0. || q.x*6.>=dims.x || q.y<0. || q.y>=dims.z)continue;
         vec4 tap=coverAt(q);
-        if(dot(tap.xyz,face)<.9)continue;
+        if(dot(areaLayers!=0?field(q,2.).xyz:tap.xyz,face)<.9)continue;
         vec4 other=field(q,0.);
         vec3 d=(other.xyz-position.xyz)*units;
         if(other.w!=position.w || dot(d,d)>12. || abs(dot(d,face))>.65)continue;
@@ -257,7 +258,7 @@ void main() {
     vec3 factor=ambient*visibility,shine=glow.xyz;
     if(areaFilm.z>0.) {
         vec4 result=SAMPLE(areaA,(p+.5)/areaFilm.xy);
-        if(inspectLight>=7) {
+        if(inspectLight>=7 && inspectLight<=15) {
             MULT=preview!=0?vec4(result.rgb,1.):vec4(0.,0.,0.,1.);
             ADD=vec4(result.rgb,1.);
             return;
@@ -292,7 +293,7 @@ void main() {
         shine+=light*field(p,5.0).xyz;
     }
     // Reuse the receiver and both real shadow atlases in the same draw.
-    if(inspectLight>=4) {
+    if(inspectLight>=4 && inspectLight<=15) {
         vec3 result=vec3(sunlightMask);
         if(inspectLight==5)result=vec3(clamp(.16+point.z*params.x/128.,0.,1.));
         if(inspectLight==6) {
@@ -303,6 +304,7 @@ void main() {
         ADD=vec4(result,1.);
         return;
     }
+    vec3 cursorPass=vec3(0.);
     vec3 delta=(center.xyz-point)*units;
     vec3 diffuse=vec3(0.0),extra=vec3(0.0);
     if(count>0 && dot(delta,delta)<params.z*params.z && (actor || face.z<.999 || point.z<center.z)) {
@@ -316,11 +318,13 @@ void main() {
             float nl=max(0.0,dot(n,l));
             if(cliff)nl*=smoothstep(0.0,.125,dot(face.xyz,l));
             vec3 passLight=vec3(1.);
-            if(occlude!=0) {
-                vec3 uv=cube(-ray+face.xyz*(.12+d/params.w),float(i),vec3(4.0,bias.z,params.w),face.xyz);
+            if(cursorField!=0)passLight=coverAt(p).rgb;
+            else if(occlude!=0) {
+                vec3 uv=cube(-ray+face.xyz*(.12+d/params.w),float(i),vec3(count>1?4.:1.,bias.z,params.w),face.xyz);
                 if(uv.z>SAMPLE(areaA,uv.xy).r)continue;
                 passLight=movingLight(SAMPLE(areaB,uv.xy),uv.z,filters.y);
             }
+            if(inspectLight==16)cursorPass+=passLight/float(count);
             float energy=1.82*fall*sqrt(fall)/(1.0+d2/3800.0);
             float dull=actor?.14+.92*nl:(cliff?0.0:.10)+nl*(.94-.45*normal.w);
             float shineAmount=actor && normal.w==0.0?0.0:128.0*specular(n,l,normal.w,face.w,nl)*energy;
@@ -334,6 +338,11 @@ void main() {
             extra+=tint*shineAmount;
         }
     }
+    if(inspectLight==16){
+        MULT=preview!=0?vec4(cursorPass,1.):vec4(0.,0.,0.,1.);
+        ADD=vec4(cursorPass,1.);
+        return;
+    }
     // Daylight reduces the cursor pool more than reflective glints.
     diffuse*=mix(1.,.49,day);
     extra*=mix(1.,.58,day*smoothstep(.12,.57,face.w));
@@ -345,6 +354,7 @@ void main() {
     vec4 group=fixedCount+reflectorCount>0?neighborhood(point):vec4(0.);
     float baked=0.;
     vec4 moment=vec4(0.);
+    vec3 indirectAir=vec3(0.);
     if(chart.z>0.) {
         // Moving silhouettes can project over distant surfaces. Keep their
         // own world XY and use their physical support for the chart lookup.
@@ -354,6 +364,9 @@ void main() {
         if(group.w>0. && !actor && indirectPercent!=0 && (inspectLight==0 || inspectLight==2))
             bounce+=slimeReturn(point,plane,group,moment);
         if(actor)bounce*=1./(1.+max(0.,point.z-glow.w)*params.x*.035);
+        // Scatter incident energy in the boundary layer before the
+        // receiving surface applies its own material response.
+        indirectAir=bounce;
         bounce=receiveLight(bounce,moment,plane,n,clamp(normal.w,0.,1.),clamp(face.w,0.,1.));
         // Exact direct shading on steep, metallic or disoccluded faces.
         // A removed light may still be in the previous probe image until
@@ -388,7 +401,10 @@ void main() {
         vec3 l=ray*inversesqrt(d2);
         float nl=max(0.0,dot(n,l));
         if(cliff)nl*=smoothstep(0.0,.125,dot(face.xyz,l));
-        if(occlude!=0) {
+        if(slots.w<0.){
+            float slice=float(cursorField)-1.-slots.w;
+            color.rgb*=coverAt(p+vec2(0.,slice*dims.y)).rgb;
+        }else if(occlude!=0) {
             float offset=mix(.2,.12+sqrt(d2)/localGrid.z,day);
             if(slots.x< -1.)continue;
             if(slots.x>=0.) {
@@ -447,6 +463,12 @@ void main() {
             outgoing=SAMPLE(sentLight,(cell+.5)/chart.xy).rgb;
         MULT=preview!=0?vec4(outgoing,1.):vec4(0.,0.,0.,1.);
         ADD=vec4(outgoing,1.);
+        return;
+    }
+    if(inspectLight==17){
+        vec3 dir=moment.w>.00001?.5+.5*moment.xyz/moment.w:vec3(0.);
+        MULT=preview!=0?vec4(dir,1.):vec4(0.,0.,0.,1.);
+        ADD=vec4(dir,1.);
         return;
     }
     if(inspectLight==2) {
@@ -524,7 +546,7 @@ void main() {
     }
     if(airMode!=0 && inspectLight==0) {
         float above=actor?max(point.z-glow.w,0.):field(p,5.).w;
-        vec4 air=lightInAir(point,units,above);
+        vec4 air=lightInAir(point,units,above,indirectAir*float(indirectPercent)*.01,moment);
         if(airMode==3) {
             vec3 only=air.rgb*2.5;
             MULT=preview!=0?vec4(only,1.):vec4(0.,0.,0.,1.);

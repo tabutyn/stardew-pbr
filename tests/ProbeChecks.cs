@@ -696,6 +696,26 @@ internal static class ProbeChecks
         Draw();
         check((read(target)[foot]&0xffffff)==0 && !gpu.PendingLights && gpu.SubmittedLights==0,
             "removing a light cancels its pending cache update on the same draw");
+        // A rectangular fire uses the registered socket, keeps its
+        // original power and does not rebake visibility for flame tint.
+        var hearth=bulb with {Hearth=true};
+        gpu.Inspect=LightInspection.Direct;
+        gray.LiveEmitters=new[]{hearth};
+        Settle();var warmFire=read(target);
+        int fireDraws=gpu.FireSolves;
+        check(gpu.FireFields==1 && fireDraws>0 && (warmFire[foot]&255)>35 && (warmFire[back]&255)==0,
+            "the real hearth socket supplies an extended light behind the same opaque wall");
+        gray.LiveEmitters=new[]{hearth with {Color=Vector3.UnitZ}};
+        Settle();var coolFire=read(target);
+        check(gpu.FireSolves==fireDraws && (coolFire[foot]&255)==0 && (coolFire[foot]>>16&255)>30,
+            "live flame color changes reuse the four fire levels");
+        packet.Source=new(145,107,18);
+        gray.LiveEmitters=new[]{hearth,hearth with {Point=new(110,96,13)}};
+        Settle();var twoFires=read(target);
+        check(gpu.FireFields==2 && gpu.CursorFaces==6 && (twoFires[foot]&255)>(warmFire[foot]&255) &&
+              (twoFires[back]&255)==0,"two fireplaces and the cursor can share a film without sampling another light");
+        gray.LiveEmitters=Array.Empty<Emitter>();packet.Source=new(-500,0,0);
+        Settle();check(gpu.FireFields==0 && (read(target)[foot]&255)==0,"extinguishing the fires clears direct and stored emission");
         // A room without a registered fixture can still have a lamp,
         // ambient illumination and a sunlit exterior.
         gpu.Inspect=LightInspection.Bounce;
@@ -703,6 +723,32 @@ internal static class ProbeChecks
         Settle();var cursor=read(target);
         check(gpu.SubmittedLights==0 && Band(cursor,86)>0 && Band(cursor,38)==0,
             "cursor alone returns light from the painted side of the wall");
+        int sends=gpu.CursorSends,cursorFrames=gpu.CursorSolves;
+        var occluder=new MeshBuilder();
+        occluder.Quad(new(110,90,0),new(210,90,0),new(210,90,50),new(110,90,50));
+        packet.Moving=new[]{new ModelInstance(occluder.Finish(),default)};
+        Settle();
+        var screenedCursor=read(target);
+        check(gpu.CursorSends>sends && gpu.CursorSolves>cursorFrames && Band(screenedCursor,86)<Band(cursor,86)/3,
+            $"a moving mesh interrupts cursor exitance before the bounce ({Band(cursor,86)} to {Band(screenedCursor,86)})");
+        packet.Moving=Array.Empty<ModelInstance>();
+        Settle();
+        check(read(target).SequenceEqual(cursor),"removing a moving blocker restores the settled cascade without a light trail");
+        gpu.Inspect=LightInspection.BounceDirection;
+        Draw();
+        var direction=read(target);
+        check((direction[foot]&0xffffff)!=0 && (direction[back]&0xffffff)==0,
+            "the incoming bounce direction view respects the sealed wall");
+        var savedAir=gpu.Air;var savedScope=gpu.AirScope;
+        gpu.SetAir(AirMode.Only);gpu.AirScope=AirSource.Indirect;
+        Draw();
+        var mist=read(target);
+        packet.Settings=packet.Settings.AdjustIndirect(0);
+        Draw();
+        check(Band(mist,86)>0 && Band(mist,38)==0 && Band(read(target),86)==0,
+            "scattered indirect light follows the illuminated side and clears with indirect gain at zero");
+        packet.Settings=packet.Settings.AdjustIndirect(100);
+        gpu.SetAir(savedAir);gpu.AirScope=savedScope;gpu.Inspect=LightInspection.Bounce;
         packet.CursorGain=LanternMotion.PointerGain;
         Settle();
         int dimBounce=Band(read(target),86);

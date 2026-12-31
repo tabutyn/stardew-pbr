@@ -2,7 +2,7 @@ namespace StardewPBR;
 
 // Volumetric lighting shared by the live compositor and the orbit camera.
 internal enum AirMode { Off, Soft, Strong, Only, Shafts }
-internal enum AirSource { All, Sun, Cursor, Fixtures }
+internal enum AirSource { All, Sun, Cursor, Fixtures, Indirect }
 
 internal sealed unsafe partial class ShadowDevice
 {
@@ -259,7 +259,7 @@ vec3 pointAir(vec3 fromLight,float radius,float reach,vec4 slots,bool cursor,flo
         vec3 trans=vec3(1.);
         if(occlude!=0) {
             if(cursor) {
-                vec3 uv=cube(p,0.,vec3(4.,bias.z,params.w),vec3(0.));
+                vec3 uv=cube(p,0.,vec3(count>1?4.:1.,bias.z,params.w),vec3(0.));
                 if(uv.z>SAMPLE(areaA,uv.xy).r)continue;
                 trans=movingLight(SAMPLE(areaB,uv.xy),uv.z,filters.y);
             } else {
@@ -280,7 +280,7 @@ vec3 pointAir(vec3 fromLight,float radius,float reach,vec4 slots,bool cursor,flo
     }
     return total*stepSize;
 }
-vec4 lightInAir(vec3 point,vec3 units,float above) {
+vec4 lightInAir(vec3 point,vec3 units,float above,vec3 incident,vec4 moment) {
     vec3 axis=eye/units;
     bool room=airInside!=0;
     float height=max(0.,room?point.z:above);
@@ -301,7 +301,7 @@ vec4 lightInAir(vec3 point,vec3 units,float above) {
     if(airScope<=1)sky=sunAir(point,axis,reach,extinction,room,depth);
     vec3 local=vec3(0.);
     if(count>0 && (airScope==0 || airScope==2)) {
-        // The first point on the actual soft source ring owns cube 0.
+        // Center depth for the live light, first tap for the comparison ring.
         vec3 cursor=pointAir((point-lights[0])*units,48.,reach,vec4(0.),true,depth);
         local+=vec3(1.,.74,.43)*(center.w*cursor);
     }
@@ -323,6 +323,14 @@ vec4 lightInAir(vec3 point,vec3 units,float above) {
             if(slots.x< -1.)continue;
             local+=entry(address+1.).rgb*pointAir(offset,radius,localReach,slots,false,depth);
         }
+    }
+    // A surface probe estimates the local incoming field, not a full
+    // volume. Confine it to the first few physical units of the eye ray.
+    // The first angular moment supplies a weak forward phase response.
+    if(airScope==0 || airScope==4){
+        float thickness=(1.-exp(-reach*(depth+.10)))/(depth+.10);
+        float phase=1.-.35*clamp(dot(moment.xyz,eye)/max(.0001,moment.w),-1.,1.);
+        local+=incident*(phase*thickness);
     }
     local*=extinction/max(.01,lengthInAir);
     if(airMode==4)local*=.25; // Keep point sources subordinate to the sun.

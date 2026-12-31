@@ -6,10 +6,12 @@ internal static partial class GpuShader
     // coordinate. The stored height disambiguates vertically stacked floors.
     // These coordinates are independent of the current display camera.
     internal const string Sender=@"
-uniform sampler2D studyField;
-uniform vec4 studyMap;
+uniform sampler2D studyField,fireField;
+uniform vec3 firePatch;
+uniform vec4 studyMap,cursorPatch;
 uniform vec3 studyOrigin;
 uniform sampler2D fixtures, sunDepth, cursorDepth;
+uniform vec3 emissionGain; // daylight, live screens/signage, reserved
 uniform vec3 skyFill, solarBeam, solarDir, lampOrigin, lampGrid;
 uniform vec3 sourceFlags; // sun bias, cursor tap count, cursor weight
 uniform mat4 sunMatrix;
@@ -46,20 +48,25 @@ vec3 environment(vec3 point,vec3 normal,inout vec3 incidentAxis) {
     vec3 units=vec3(1.,1.,atlas.z);
     vec3 delta=(lampOrigin-point)*units;
     if(sourceFlags.y>0. && dot(delta,delta)<18000.) {
-        float pool=0.;
+        vec3 pool=vec3(0.);
         for(int i=0;i<4;i++) {
             if(float(i)>=sourceFlags.y)break;
             vec3 ray=(lampPoints[i]-point)*units;
             float d2=dot(ray,ray);
             float fall=1.-d2/17689.;
             if(fall<=0. || d2<.0001 || dot(normal,ray)<=0.)continue;
-            if(lampGrid.z>0.) {
+            vec3 transmission=vec3(1.);
+            if(cursorPatch.z>0.){
+                vec2 chartCell=floor(vec2(point.x,point.y-point.z)*.25)-cursorPatch.xy;
+                if(all(greaterThanEqual(chartCell,vec2(0.))) && all(lessThan(chartCell,cursorPatch.zw)))
+                    transmission=SAMPLE(studyField,(chartCell+.5)/cursorPatch.zw).rgb;
+            }else if(lampGrid.z>0.) {
                 vec3 uv=cube(-ray+normal*(.12+sqrt(d2)/lampGrid.z),float(i)*4.,lampGrid,normal);
                 if(uv.z>SAMPLE(cursorDepth,uv.xy).r)continue;
             }
             float sampleWeight=dot(normal,ray)*inversesqrt(d2)*1.82*fall*sqrt(fall)/(1.+d2/3800.);
-            pool+=sampleWeight;
-            incidentAxis+=ray*inversesqrt(d2)*energy(vec3(1.,.74,.43))*(sampleWeight*sourceFlags.z/sourceFlags.y);
+            pool+=transmission*sampleWeight;
+            incidentAxis+=ray*inversesqrt(d2)*energy(transmission*vec3(1.,.74,.43))*(sampleWeight*sourceFlags.z/sourceFlags.y);
         }
         light+=vec3(1.,.74,.43)*(pool*sourceFlags.z/sourceFlags.y);
     }
@@ -94,7 +101,13 @@ vec3 shadeSender(vec3 point,vec3 n,vec3 geometric,vec4 pigment,float metal,float
         if(color.w>=0. && color.w==floor(pigment.w))continue;
         vec4 slots=entry(address+2.);
         float slot=slots.x;
-        if(slot>=0.) {
+        if(slots.w<0.){
+            vec2 halfGrid=floor(.5*vec2(firePatch.x,firePatch.y/firePatch.z));
+            vec2 cell=floor(vec2(point.x,point.y-point.z)*.25)-
+                floor(vec2(source.x,source.y-source.z)*.25)+halfGrid;
+            cell.y+=(-1.-slots.w)*(firePatch.y/firePatch.z);
+            color.rgb*=SAMPLE(fireField,(cell+.5)/firePatch.xy).rgb;
+        }else if(slot>=0.) {
             vec3 test=cube(-ray+geometric*.2,slot,localGrid.xyz,geometric);
             if(test.z>SAMPLE(fixtures,test.xy).r)continue;
         }
@@ -128,11 +141,20 @@ void direct(vec2 cell) {
     vec4 pigment=SAMPLE(paint,uv);
     vec4 finish=SAMPLE(finishMap,uv);
     float metal=mod(finish.w,256.)/255.;
-    float rough=floor(finish.w/256.)/255.;
+    float rough=mod(floor(finish.w/256.),256.)/255.;
+    float mask=floor(finish.w/65536.);
     vec3 n=dot(finish.xyz,info.xyz)>.5?finish.xyz:info.xyz;
     vec3 distant;
     vec4 lobe;
     vec3 emitted=shadeSender(pointAt(cell,info.w),n,info.xyz,pigment,metal,rough,distant,lobe);
+    // Measured emitting fractions of the 4x4 chart footprint. They
+    // contribute once, before the directional march and room return.
+    // Do not multiply emission by a reflected or glossy lobe.
+    vec3 self=mask<=16.?vec3(.50,.68,1.)*(mask/16.)*emissionGain.x:
+        mask<=32.?vec3(.18,.36,.63)*((mask-16.)/16.)*emissionGain.y:
+        vec3(.047,.604,.710)*((mask-32.)/192.)*emissionGain.y;
+    lobe.xyz*=energy(emitted)/max(.0001,energy(emitted+self));
+    emitted+=self;
     MULT=vec4(distant,1.);
     ADD=vec4(emitted,fract(pigment.w));
     SCATTER=lobe;

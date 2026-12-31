@@ -386,7 +386,13 @@ internal static class FurnitureGeometryChecks
         var broadcast=new Frame(64,64,new byte[64*64*3],new int[64*64],
             new[]{new Sprite(Kind.Furniture,16,8,30,44,Design:Design.FurnitureTubeTV)},Array.Empty<Vector2>());
         bool off=ModelLights.Glass(broadcast,0,31,28,0,out _)==0;
+        int blank=ShadowDevice.EmissionMask(broadcast,0,28,28);
         broadcast.World.ActiveScreens.Add(0);
+        check(blank==0 && ShadowDevice.EmissionMask(broadcast,0,28,28)==32 &&
+              ShadowDevice.EmissionMask(broadcast,0,16,28)==0 &&
+              ShadowDevice.EmissionMask(plate,0,28,24)==16 && ShadowDevice.EmissionMask(plate,0,24,24)==4 &&
+              ShadowDevice.EmissionMask(plate,0,28,16)==0,
+              "cascade senders integrate only lit screen glass and the actual fraction of window panes");
         check(off && ModelLights.Glass(broadcast,0,31,28,1,out var litScreen)>0 &&
             litScreen.Z>litScreen.X && ModelLights.Glass(broadcast,0,17,28,1,out _)==0,
             "active TV glass retains cool light inside the bezel while the off state stays unlit");
