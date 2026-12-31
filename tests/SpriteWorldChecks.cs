@@ -56,6 +56,7 @@ internal static class SpriteWorldChecks
             new CliffBoundary(East:6,North:14).FirstUpper(14)==6,
             "opposed returns retain the handedness of their own sprite");
         OpenShelf(check);
+        PublishedFields(check);
         StackedSockets(check);
         ConnectedColumns(check);
         foreach(int west in new[]{437,439})
@@ -957,6 +958,87 @@ internal static class SpriteWorldChecks
         var overridden=new Terrain(one,one.Tiles);
         check(overridden.PublishedRocks().Single() is {Draw:null,Exclusion:"explicit height"},
             "a named exclusion is distinguishable from a published rock");
+    }
+
+    static void PublishedFields(Action<bool,string> check)
+    {
+        // The return is shared by a double course and a single-course
+        // side. Test both landings after the mixed terrain pass runs.
+        const int w=9,h=16;
+        var b=new TerrainSpriteMap.Builder(w,h,TerrainLayout.Outdoor);
+        int[] front={468,493,518,493,518,493,518,543};
+        for(int y=0;y<h;y++)
+        for(int x=0;x<w;x++)
+        {
+            b.Add(x,y,new(Rock,"Back",175,TerrainRole.Ground));
+            if(x<4 && y>=2 && y<10)b.Add(x,y,new(Rock,"Buildings",front[y-2],TerrainRole.Wall));
+            if(x==4 && y>=9)b.Add(x,y,new(Rock,"Buildings",391,TerrainRole.Wall));
+        }
+        var map=b.Finish();
+        var land=map.Landscape!;
+        var site=new TileInfo(false,SiteSurface:true);
+        var data=Enumerable.Repeat(site,w*h).ToArray();
+        for(int y=10;y<h;y++)
+        {
+            data[y*w+3]=site with {NativeWalk=60};
+            data[y*w+5]=site with {SurfaceZ=0,EstimatedHeight=true};
+        }
+        Terrain Window(int x,int y,int dx,int dy)
+        {
+            var f=Slice(map,x,y,dx,dy) with {Tiles=TerrainPlan.Crop(data,w,x,y,dx,dy),FixedTerraces=true};
+            return new Terrain(f,f.Tiles!);
+        }
+        var whole=Window(0,0,w,h);
+        int top=land.At(5,11).Z,bottom=land.At(3,11).Z;
+        check(top-bottom==2*SpriteTile.Rise && whole.Instanced(64,176) &&
+            whole.Support(80,180)==top && whole.Support(63,180)==bottom &&
+            whole.Height(179*w*16+80)==top && whole.SourceAt(179*w*16+80)==SurfaceInput.Sprite,
+            "published return, floor and actor support keep both solved fields over inferred levels");
+        var cropped=Window(5,11,4,1);
+        check(Enumerable.Range(0,64).All(x=>cropped.Height(x+8*64)==top &&
+            cropped.Support(x,9)==top && cropped.Support(x,9)==whole.Support(x+80,185)),
+            "the entire landing keeps its owner with the rock outside the capture");
+        data[11*w+5]=site with {SurfaceZ=12};
+        check(Window(5,11,1,1).Support(8,9)==12,
+            "a supplied height still overrides a connected ground field");
+
+        var wet=Slice(map,4,11,1,1) with
+        {
+            Tiles=new[]{site with {Water=true}},
+            ShoreReference=Enumerable.Range(0,256).Select(i=>i%16<8?
+                WaterSurface.Bed.Lake:WaterSurface.Bed.Land).ToArray()
+        };
+        var shore=new Terrain(wet,wet.Tiles!);
+        check(shore.WaterPixels.Count==128 && shore.OpenWater(128) && !shore.Instanced(0,8) &&
+            shore.Instanced(15,8) && shore.Height(143)==land.Socket(79,184).Center,
+            "one wet tile retains water and exposes the original dry rock panels");
+
+        // A short isolated crest spills a slope into the field behind it.
+        // Pin one floor tile on that slope at the low field datum.
+        var island=new TerrainSpriteMap.Builder(12,20,TerrainLayout.Outdoor);
+        int[] row={468,493,518,543};
+        for(int y=0;y<20;y++)
+        for(int x=0;x<12;x++)
+        {
+            island.Add(x,y,new(Rock,"Back",175,TerrainRole.Ground));
+            if(y>=15 && y<19 || y>=8 && y<12 && x>=3 && x<8)
+                island.Add(x,y,new(Rock,"Buildings",row[y>=15?y-15:y-8],TerrainRole.Wall));
+        }
+        var shelf=island.Finish();
+        var before=shelf.Landscape!;
+        int bed=before.At(5,4).Z;
+        var tiles=Enumerable.Repeat(site,240).ToArray();
+        tiles[4*12+5]=site with {SurfaceZ=bed};
+        var f=Slice(shelf,0,0,12,20) with {Tiles=tiles};
+        var full=new Terrain(f,tiles);
+        var crop=Slice(shelf,6,4,1,1) with {Tiles=TerrainPlan.Crop(tiles,12,6,4,1,1)};
+        var near=new Terrain(crop,crop.Tiles!);
+        check(before.Socket(96,79).A>bed && full.Landscape!.Socket(96,79).A==bed &&
+            full.Height(79*192+96)==near.Height(240) && near.Landscape!.Socket(96,79).A==bed,
+            "fixed ground anchors adjoining grade corners even when cropped out");
+        check(ReferenceEquals(before,shelf.Landscape) && before.Socket(96,79).A>bed &&
+            full.Landscape!.At(5,8)==before.At(5,8),
+            "adding a grade constraint changes neither cached geometry nor the rigid placement");
     }
 
     static void StackedSockets(Action<bool,string> check)

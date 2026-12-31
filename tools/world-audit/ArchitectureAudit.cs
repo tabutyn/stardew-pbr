@@ -26,8 +26,8 @@ static class ArchitectureAudit
         if(land==null)yield break;
         foreach(var (link,high,low) in land.LandingPorts())
         {
-            var upper=Gap(high,out int u);
-            var lower=Gap(low,out int v);
+            var upper=Gap(terrain,width,high,out int u);
+            var lower=Gap(terrain,width,low,out int v);
             yield return new {link,high.X,high.Y,top=land.At(high.X,high.Y).Asset?.Key.Id,
                 bottom=land.At(low.X,low.Y).Asset?.Key.Id,assembledUpper=high.Gap(land),
                 assembledLower=low.Gap(land),upper,lower,
@@ -49,28 +49,60 @@ static class ArchitectureAudit
                 ground=Owner(x+Math.Min(dx,0),y+Math.Min(dy,0))};
         }
 
-        float Gap(SpriteLandscape.Port port,out int worstSample)
+    }
+
+    static float Gap(Terrain terrain,int width,SpriteLandscape.Port port,out int worstSample)
+    {
+        worstSample=0;
+        float gap=0;
+        for(int k=0;k<16;k++)
         {
-            worstSample=0;
-            float gap=0;
-            for(int k=0;k<16;k++)
+            float previous=gap;
+            var (x,y)=port.Vertex(k);
+            int i=y*width+x;
+            if(port.Dx!=0)
             {
-                float previous=gap;
-                var (x,y)=port.Vertex(k);
-                int i=y*width+x;
-                if(port.Dx!=0)
-                {
-                    var a=terrain.GroundEdge(i-1,x,y,.5f);
-                    var b=terrain.GroundEdge(i,x,y,-.5f);
-                    gap=Math.Max(gap,Math.Max(Math.Abs(a.Top.Z-b.Top.Z),Math.Abs(a.Bottom.Z-b.Bottom.Z)));
-                }
-                else for(int u=0;u<=1;u++)
-                    gap=Math.Max(gap,Math.Abs(terrain.GroundEdge(i-width,x+u,y-1,u-.5f).Bottom.Z-
-                        terrain.GroundEdge(i,x+u,y,u-.5f).Top.Z));
-                if(gap>previous)worstSample=k;
+                var a=terrain.GroundEdge(i-1,x,y,.5f);
+                var b=terrain.GroundEdge(i,x,y,-.5f);
+                gap=Math.Max(gap,Math.Max(Math.Abs(a.Top.Z-b.Top.Z),Math.Abs(a.Bottom.Z-b.Bottom.Z)));
             }
-            return gap;
+            else for(int u=0;u<=1;u++)
+                gap=Math.Max(gap,Math.Abs(terrain.GroundEdge(i-width,x+u,y-1,u-.5f).Bottom.Z-
+                    terrain.GroundEdge(i,x+u,y,u-.5f).Top.Z));
+            if(gap>previous)worstSample=k;
         }
+        return gap;
+    }
+
+    // Scan all four sides independently of the level graph. A constant
+    // height field and an accepted rise can lose contacts at publication too.
+    internal static void Joins(string path,Terrain terrain,int width)
+    {
+        if(terrain.Landscape is not { } land)return;
+        var lost=new List<object>();
+        int joined=0;
+        for(int y=0;y<land.Height;y++)
+        for(int x=0;x<land.Width;x++)
+        {
+            if(land.At(x,y).Asset?.Barrier!=true)continue;
+            Check(1,0);Check(-1,0);Check(0,1);Check(0,-1);
+
+            void Check(int dx,int dy)
+            {
+                int u=x+dx,v=y+dy;
+                if((uint)u>=land.Width || (uint)v>=land.Height || land.At(u,v).Asset!=null)return;
+                var port=new SpriteLandscape.Port(x,y,dx,dy);
+                if(port.Gap(land)>.01f)return;
+                joined++;
+                float gap=Gap(terrain,width,port,out int sample);
+                if(gap<=.01f)return;
+                var (a,b)=port.Vertex(sample);
+                int i=b*width+a-Math.Max(0,dx)-Math.Max(0,dy)*width;
+                int j=i+dx+width*dy;
+                lost.Add(new{x,y,u,v,gap,rock=terrain.ContributorAt(i),floor=terrain.ContributorAt(j)});
+            }
+        }
+        Console.Error.WriteLine(JsonSerializer.Serialize(new{path,joined,lost,dry=terrain.DrySteps().Count()}));
     }
 
     internal static void Check(string path,int w,int h,TerrainSpriteMap sprites,Terrain full,
@@ -92,11 +124,11 @@ static class ArchitectureAudit
             if(stamp.Role==TerrainRole.Ground || !sprites.Asset(stamp).Barrier)continue;
             int key=y*(w/16)+x;
             if(!cells.Add(key))continue;
-            if(sprites.Landscape?.At(x,y).Asset is {Barrier:true})visible++;
+            if(full.Landscape?.At(x,y).Asset is {Barrier:true})visible++;
             else
             {
-                string? why=sprites.Landscape?.Replacement(x,y);
-                if(sprites.Landscape==null)why="no structural layout";
+                string? why=full.Landscape?.Replacement(x,y);
+                if(full.Landscape==null)why="no structural layout";
                 removed.Add(new{x,y,stamp.Family,stamp.Id,stamp.Layer,why});
             }
         }
@@ -104,7 +136,7 @@ static class ArchitectureAudit
         {
             if(p.Draw!=null)continue;
             int same=0,matched=0;
-            var land=sprites.Landscape!;
+            var land=full.Landscape!;
             var piece=land.Layers(p.X,p.Y)?.Parts.Single(a=>a.Layer.Source==p.Layer.Source);
             var panels=(piece?.Mesh??p.Layer.Tile.Body).Panels;
             var place=land.At(p.X,p.Y);
@@ -240,8 +272,8 @@ static class ArchitectureAudit
             }
         }
         Console.Error.WriteLine(JsonSerializer.Serialize(new{path,layout=sprites.Layout.ToString(),pixels=w*h,
-            links=sprites.Landscape?.LinkCount,rejected=sprites.Landscape?.Rejected,
-            landings=Landings(sprites.Landscape,full,w),drySteps=full.DrySteps().Count(),views,compared=comparedPixels,stamps=cells.Count,visible,height,support,form,changes,owner,instance,water,large,
+            links=full.Landscape?.LinkCount,rejected=full.Landscape?.Rejected,
+            landings=Landings(full.Landscape,full,w),drySteps=full.DrySteps().Count(),views,compared=comparedPixels,stamps=cells.Count,visible,height,support,form,changes,owner,instance,water,large,
             peak,foot,example,reasons,impact,rocks,stairs,layered,log,fallback,profiles,removed}));
     }
 }

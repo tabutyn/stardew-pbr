@@ -136,7 +136,7 @@ internal sealed partial class SpriteLandscape
     readonly bool seaBelowField;
     internal Placement At(int x,int y)=>(uint)x<Width && (uint)y<Height?grid[y*Width+x]:default;
 
-    internal SpriteLandscape(TerrainSpriteMap map)
+    internal SpriteLandscape(TerrainSpriteMap map,Dictionary<int,int>? floors=null)
     {
         Width=map.Width;Height=map.Height;
         int n=Width*Height;
@@ -429,7 +429,7 @@ internal sealed partial class SpriteLandscape
         if(seaBelowField)SeatStackedReturns();
         if(flexible.Count!=0)GradeFields(flexible,region,stacks,stairs);
         BuildApproaches(region);
-        JoinOpenShelves(region,stacks,lifted,returns);
+        JoinOpenShelves(region,stacks,lifted,returns,floors);
         ConnectLandings();
         // A side flush with the initial field can be exposed by a
         // connecting shelf. Expose the original side at the lower seat.
@@ -481,7 +481,7 @@ internal sealed partial class SpriteLandscape
     // a single surface over shared field vertices, stopping at other
     // courses, stair landings and the actual low-side contact.
     void JoinOpenShelves(int[] region,List<(int X,int Start,int End,int Courses)> stacks,
-        HashSet<int> lifted,Dictionary<int,SpriteTile> returns)
+        HashSet<int> lifted,Dictionary<int,SpriteTile> returns,Dictionary<int,int>? floors)
     {
         var fields=new Dictionary<int,List<(int X,int Y)>>();
         foreach(var (x,start,end,_) in stacks)
@@ -627,6 +627,14 @@ internal sealed partial class SpriteLandscape
             foreach(int i in tiles)
             {
                 int x=i%Width,y=i/Width;
+                // A fixed floor at the field datum is another low socket.
+                // Share its four corners before propagating the grade limit.
+                if(floors!=null && floors.TryGetValue(i,out int z) && grid[i].Z==z)
+                {
+                    int p=y*stride+x;
+                    toes.Add(p);toes.Add(p+1);
+                    toes.Add(p+stride);toes.Add(p+stride+1);
+                }
                 if(At(x,y-1).Asset is not {EndsCourse:true})continue;
                 toes.Add(y*stride+x);toes.Add(y*stride+x+1);
             }

@@ -11,7 +11,6 @@ internal static class FinalSurface
     internal static object Measure(string name,string season,xTile.Map map,TerrainSpriteMap built,
         SortedDictionary<string,Sheet> sheets)
     {
-        var landscape=built.Landscape;
         int w=built.Width,h=built.Height,width=w*16,height=h*16;
         var back=map.GetLayer("Back");
         var walls=map.GetLayer("Buildings");
@@ -93,6 +92,7 @@ internal static class FinalSurface
             FixedTerraces=fixedLevels,Reconstruction=Reconstruction.Game};
         frame.World.ForestBluffs=built.Layout==TerrainLayout.Forest;
         var terrain=new Terrain(frame,tiles);
+        var landscape=terrain.Landscape;
         var bare=frame.TurfHeights==null?terrain:new Terrain(frame with {TurfHeights=null},tiles);
         bool bus=name=="Maps/BusStop";
         float Height(int x,int y)=>terrain.GroundEdge(y*width+x,x,y,-.5f).Top.Z;

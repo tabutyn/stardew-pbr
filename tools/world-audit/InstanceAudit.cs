@@ -59,13 +59,13 @@ static class InstanceAudit
                     map.Tracks.Return(left/16,top/16)==asset.Key ||
                     CliffSpan.ThroughKey(key)==asset.Key ||
                     SpriteTile.Rim(key) && SpriteTile.RimSource(asset.Key)==key && !map.Assigned(layer.Source) &&
-                    map.Landscape?.At(left/16,top/16).Asset==asset && asset.Maximum==2*SpriteTile.Rise ||
+                    terrain.Landscape?.At(left/16,top/16).Asset==asset && asset.Maximum==2*SpriteTile.Rise ||
                     (CliffSpan.Alternate(asset.Key) && key.Family=="outdoorsTileSheet" &&
-                        key.Id==asset.Key.Id && map.Landscape?.At(left/16,top/16).Asset==asset) ||
+                        key.Id==asset.Key.Id && terrain.Landscape?.At(left/16,top/16).Asset==asset) ||
                     (CliffSpan.Corner(asset.Key) || CliffSpan.End(asset.Key)) &&
-                    map.Landscape?.Spans(left/16,top/16)==true &&
-                    map.Landscape.At(left/16,top/16).Asset==asset &&
-                    map.Landscape.Source(left/16,top/16)?.Source==layer.Source;
+                    terrain.Landscape?.Spans(left/16,top/16)==true &&
+                    terrain.Landscape.At(left/16,top/16).Asset==asset &&
+                    terrain.Landscape.Source(left/16,top/16)?.Source==layer.Source;
             }
             else valid=map.Tracks.Return(left/16,top/16)==asset.Key ||
                 terrain.Tile(left,top).Section is { } address && TerrainCatalog.SectionAsset(address)==asset;

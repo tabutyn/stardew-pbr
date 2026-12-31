@@ -89,6 +89,22 @@ internal sealed partial class TerrainSpriteMap
     }
     readonly Lazy<SpriteLandscape>? assembly;
     internal SpriteLandscape? Landscape=>assembly?.Value;
+    // Bind hard floor contacts from the complete detached plan, never
+    // from just the visible rectangle. Leave the shared art cache immutable.
+    internal SpriteLandscape? Assemble(TileInfo[] tiles)
+    {
+        if(!Mixed)return Landscape;
+        var plan=tiles[0].Plan;
+        if(plan==null && tiles.Length!=Width*Height)return Landscape;
+        Dictionary<int,int>? floors=null;
+        for(int i=0;i<Width*Height;i++)
+        {
+            var t=plan?.At(i)??tiles[i];
+            if(t.FixedHeight && !t.Water && !t.Deck)
+                (floors??=new())[i]=t.SurfaceZ.GetValueOrDefault();
+        }
+        return floors==null?Landscape:new SpriteLandscape(this,floors);
+    }
     internal bool UsesAssets=>assembly!=null;
     // A mixed layout can contain a separate native assembly (e.g. a
     // waterfall arch or a bridge bed). Keep its captured inputs available.

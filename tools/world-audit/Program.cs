@@ -29,9 +29,10 @@ args=args.Where(a=>!a.StartsWith(rolePrefix,StringComparison.Ordinal)).ToArray()
 bool architecture=args.Contains("--architecture");
 bool fingerprint=args.Contains("--fingerprint");
 bool contacts=args.Contains("--contacts");
+bool joins=args.Contains("--joins");
 bool claims=args.Contains("--claims");
 bool overlap=args.Contains("--overlap");
-args=args.Where(a=>a is not ("--fingerprint" or "--claims" or "--overlap" or "--contacts" or "--architecture")).ToArray();
+args=args.Where(a=>a is not ("--joins" or "--fingerprint" or "--claims" or "--overlap" or "--contacts" or "--architecture")).ToArray();
 var root=Path.GetFullPath(args[0]);
 using var content=new ContentManager(new Services(),root);
 var sheets=new Dictionary<string,Sheet>(StringComparer.OrdinalIgnoreCase);
@@ -157,6 +158,7 @@ void Audit(string path,xTile.Map map)
     }
     if(!terrain.Published)throw new InvalidDataException("Skipped world construction");
     InstanceAudit.Check(path,terrain,sprites,w,contacts);
+    if(joins)ArchitectureAudit.Joins(path,terrain,w);
     if(architecture)ArchitectureAudit.Check(path,w,h,sprites,terrain,area=>Build(area,null));
     if(name is "Farm_Island" or "Farm_Fishing")
     {
@@ -170,7 +172,7 @@ void Audit(string path,xTile.Map map)
     }
     if(name=="Farm")
     {
-        if(sprites.Tile(73,63,"Back")!=587 || sprites.Landscape!.At(73,63).Asset!=null)
+        if(sprites.Tile(73,63,"Back")!=587 || terrain.Landscape!.At(73,63).Asset!=null)
             throw new InvalidDataException("A covered ground tile acquired an invented cliff at 73,63");
         CheckCrop(new(72*16,62*16,3*16,3*16));
         // The north exit has two opposing walls with a two-tile lane
@@ -180,7 +182,7 @@ void Audit(string path,xTile.Map map)
         var crop=Build(new(left,0,cropWidth,8*16),null);
         void Expect(int x,int y,int height)
         {
-            float socket=sprites.Landscape!.Socket(x,y).Center;
+            float socket=terrain.Landscape!.Socket(x,y).Center;
             float full=terrain.Height(y*w+x),local=crop.Height(y*cropWidth+x-left);
             if(socket!=height || full!=height || local!=height)
                 throw new InvalidDataException($"North exit at {x},{y} expected {height}, got {socket}/{full}/{local}");
@@ -189,7 +191,7 @@ void Audit(string path,xTile.Map map)
         {
             // The two full-width, mirrored cap sockets must meet before
             // either layer is cut to expose a dirt pixel.
-            var land=sprites.Landscape!;
+            var land=terrain.Landscape!;
             float gap=SpriteLandscape.VerticalGap(land.At(tx,2),land.At(tx,3));
             if(gap!=0)throw new InvalidDataException($"North return at {tx},2 misses cap by {gap}");
         }
@@ -264,7 +266,7 @@ void Audit(string path,xTile.Map map)
         if(!sprites.Tracks.Contains(69,43))throw new InvalidDataException("Missing paired rails");
         for(int y=688;y<720;y++)
         for(int x=96;x<w;x++)
-            if(terrain.Support(x,y+1)!=0 || (sprites.Landscape!.At(x/16,y/16).Asset?.Barrier!=true && terrain.Height(y*w+x)!=0))
+            if(terrain.Support(x,y+1)!=0 || (terrain.Landscape!.At(x/16,y/16).Asset?.Barrier!=true && terrain.Height(y*w+x)!=0))
                 throw new InvalidDataException($"Raised rail at {x},{y}");
         foreach(int left in new[]{0,69*16})
         {

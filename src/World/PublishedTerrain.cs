@@ -41,7 +41,7 @@ internal sealed partial class Terrain
         var t=Tile(x,y);
         if(x+16>w || y+16>h || ((layerX|layerY)&15)!=0)return "partial capture";
         if(t.CliffOpening || t.MineCeiling)return "opening";
-        if(t.SurfaceZ.HasValue)return "explicit height";
+        if(t.FixedHeight)return "explicit height";
         for(int b=y;b<y+16;b++)
         for(int a=x;a<x+16;a++)
         {

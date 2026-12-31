@@ -79,17 +79,31 @@ internal sealed partial class Terrain
     void ReserveSurface(int x,int y)=>(reserved??=new bool[tiles.Length])[y/16*columns+x/16]=true;
     bool Reserved(int x,int y)=>reserved?[y/16*columns+x/16]==true;
 
-    bool Reserve(TerrainSpriteMap? map,int x,int y,TileInfo tile,bool composite)
+    // SiteOwned requests native input, it does not grant exclusive ownership.
+    // A solved layout includes the low fields at zero. Keep the complete
+    // landing with the rock even when the camera cuts the rock out of view.
+    internal static bool Reserve(TerrainSpriteMap? map,SpriteLandscape? land,int x,int y,TileInfo tile,bool composite)
     {
-        if(!tile.Water && !tile.Deck && !tile.CliffOpening && !tile.MineCeiling && !tile.SurfaceZ.HasValue &&
-            (map?.HasAssignment(x,y)==true || Landscape?.At(x,y).Asset is {Barrier:true}))return false;
+        if(land!=null && (uint)x<land.Width && (uint)y<land.Height && !tile.Deck &&
+            !tile.CliffOpening && !tile.MineCeiling && !tile.FixedHeight)
+        {
+            // Water can be painted behind a dry face. ProjectLandscape clips
+            // individual panels against actual banks, water and deck pixels.
+            if(land.At(x,y).Asset is {Barrier:true} &&
+                (!tile.Water || tile.WaterZ==null && tile.Material==null))return false;
+            if(!tile.Water && map?.HasAssignment(x,y)==true)return false;
+            if(composite && land.LinkCount!=0 && !tile.Water && tile.Material==null &&
+                tile.Section==null && tile.NativeGrade==null && tile.NativeStair==null &&
+                tile.TrackSupport==0 && !tile.Molten && !tile.OrbitBackdrop &&
+                land.Surface(x,y)?.Kind==ReliefKind.Floor)return false;
+        }
         return composite && SiteOwned(tile) || tile.SiteSurface && tile.SurfaceZ.HasValue && !tile.Water && !tile.Deck;
     }
 
     void ReserveSurfaces(Frame frame,bool composite)
     {
         for(int i=0;i<tiles.Length;i++)
-            if(Reserve(frame.TerrainSprites,frame.Area.X/16+i%columns,frame.Area.Y/16+i/columns,tiles[i],composite))
+            if(Reserve(frame.TerrainSprites,Landscape,frame.Area.X/16+i%columns,frame.Area.Y/16+i/columns,tiles[i],composite))
                 (reserved??=new bool[tiles.Length])[i]=true;
     }
 
@@ -127,7 +141,7 @@ internal sealed partial class Terrain
                 int k=y*world.Width+x;
                 if(tiles[0].Plan is { } plan)
                 {
-                    if(Reserve(map,x,y,plan.At(k),composite)){cut=true;return;}
+                    if(Reserve(map,world,x,y,plan.At(k),composite)){cut=true;return;}
                 }
                 else
                 {
@@ -355,6 +369,9 @@ internal sealed partial class Terrain
                 }
                 if(asset==null)
                 {
+                    // An actual tread occupies part of the floor stamp. Keep
+                    // its support and omit the overlapping flat instance.
+                    if(composite && !approach && !grade && IsRamp(i)){Exclude(x,y);continue;}
                     int index=(y-top)*16+x-left;
                     if(apron!=null && index<apron.Length)
                         SurveyCell(x,y,apron[index],false);

@@ -11,6 +11,10 @@ internal readonly record struct TileInfo(bool Water, bool Deck=false, int? Surfa
     short? NativeWalk=null, WalkLevels.Grade? NativeGrade=null, GroundRelief.Finish GroundFinish=default,CliffProfile? Cliff=null,bool StairCrown=false,bool GroveTerrace=false,bool GroveSand=false,bool HilltopCreek=false,bool GorgeSpur=false,bool TownTerrace=false,bool TownStoneStairs=false,bool NativeFlat=false,bool WildernessRim=false,bool MeadowCliff=false,WalkLevels.NativeStair? NativeStair=null,bool BeachEastReturn=false,byte RiverlandRim=0,bool WildernessPerimeter=false,bool IslandOutletShell=false,bool FourCornersCenter=false,bool FourCornersPond=false,bool BusStopBluff=false,bool MeadowCreek=false,bool FourCornersWest=false,bool IslandSoutheastCliff=false,bool CalderaLava=false,bool GroveEastShelf=false,bool MeadowBridge=false,bool MeadowBridgeLanding=false,bool TownStoneDeck=false,bool SiteSurface=false,bool PairedApproach=false,bool TimberDeck=false,bool LakeGorge=false,bool BusStopRim=false)
 {
     internal TerrainPlan? Plan {get;init;}=null;
+    // Estimated support is a fallback for uncovered fields. A supplied
+    // elevation, opening or structural deck is a hard constraint.
+    internal bool EstimatedHeight {get;init;}=false;
+    internal bool FixedHeight=>SurfaceZ.HasValue && !EstimatedHeight;
 }
 
 // All coordinates are local source pixels. Top and Bottom are screen
@@ -580,7 +584,7 @@ internal sealed partial class Terrain
         face=world.Forms;
         floor=new short[n];
         distance=new byte[n];
-        Landscape=f.TerrainSprites?.Landscape;
+        Landscape=f.TerrainSprites?.Assemble(tiles);
         bool composite=f.TerrainSprites?.Mixed==true && (tiles[0].Plan?.Mixed ?? tiles.Any(SiteOwned));
         bool assembled=Landscape!=null && !composite;
         var walk=assembled || f.DetachedCliffs?null:tiles[0].Plan is { } plan?

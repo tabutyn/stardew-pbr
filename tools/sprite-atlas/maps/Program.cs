@@ -176,7 +176,7 @@ if(built!=null)foreach(var (xx,yy,s) in built.Stamps()){int li=names.IndexOf(s.L
 string route=underground?"Mine":layout==TerrainLayout.Legacy?"Separate":layout==TerrainLayout.Outdoor?"Mixed":"Core";
 var c=underground?Caves(asset,map,basalt):null;
 
-var area=built?.Landscape;
+var area=flags==null?built?.Landscape:built?.Assemble(flags);
 var datum=new int[w*h];
 var floorLayer=new Dictionary<int,int>();
 
@@ -194,7 +194,7 @@ int active=-1,nom=0,fit=0;
 float offset=0;
 string variant="";
 int[]? mask=null;
-bool special=flags!=null && Terrain.SiteOwned(flags[p]);
+bool special=flags!=null && Terrain.Reserve(built,area,x,y,flags[p],built!.Mixed);
 if(special){reserved++;surveyed.Add(p);}
 if(c?.Mesh(x*16,y*16) is {} stone){
 int which=-1;

@@ -665,7 +665,8 @@ internal static partial class MapTerrain
                          y*16>=MountainMineCliff.ArchTop && y*16<MountainMineCliff.ArchBottom) ||
                     (quarryRim || westGorge!=null) && x>=QuarryLanding.WestRim,
                 GroundFinish:floor==null?default:GroundRelief.Classify(floor.TileSheet.ImageSource,floor.TileIndex,
-                    floor.TileIndexProperties.TryGetValue("Type",out var type)?type.ToString():null));
+                    floor.TileIndexProperties.TryGetValue("Type",out var type)?type.ToString():null))
+                {EstimatedHeight=dry && surfaceZ.HasValue && !gorgeBed};
         }
         return tiles;
     }
