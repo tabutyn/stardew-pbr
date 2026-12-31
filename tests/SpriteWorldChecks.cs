@@ -57,6 +57,7 @@ internal static class SpriteWorldChecks
             "opposed returns retain the handedness of their own sprite");
         OpenShelf(check);
         PublishedFields(check);
+        LandingEdges(check);
         StackedSockets(check);
         ConnectedColumns(check);
         foreach(int west in new[]{437,439})
@@ -1018,6 +1019,102 @@ internal static class SpriteWorldChecks
         var overridden=new Terrain(one,one.Tiles);
         check(overridden.PublishedRocks().Single() is {Draw:null,Exclusion:"explicit height"},
             "a named exclusion is distinguishable from a published rock");
+    }
+
+    static void LandingEdges(Action<bool,string> check)
+    {
+        // A solid fleck in the low rail sits over a rising walkway.
+        // Both stair directions must retain that colour on the shared step.
+        const int w=11,h=12;
+        var b=new TerrainSpriteMap.Builder(w,h,TerrainLayout.Outdoor);
+        for(int y=0;y<h;y++)
+        for(int x=0;x<w;x++)
+        {
+            bool walk=x is >=4 and <=6 && y is >=4 and <=8;
+            int id=walk?y switch {4=>new[]{736,769,737}[x-4],8=>new[]{752,768,753}[x-4],_=>338}:175;
+            b.Add(x,y,new(walk && y is 4 or 8?Wood:Rock,"Back",id,TerrainRole.Ground),sample:(_,_)=>0xff224477);
+            if(y<3 || x is not (3 or 7))continue;
+            bool left=x==3;
+            int wall=y==3?(left?438:439):(left?394:391);
+            uint Ink(int u,int v)=>(left?u:15-u)<15 || v is 3 or 4 or 15?0xff314159:0u;
+            b.Add(x,y,new(Rock,"Buildings",wall,TerrainRole.Wall),sample:Ink);
+            if(!left && y==4)b.Add(x,y,new(Rock,"Front",wall,TerrainRole.Wall),sample:Ink);
+        }
+        var map=b.Finish();
+        var f=Slice(map,0,0,w,h);
+        var t=new Terrain(f,f.Tiles!);
+        var land=t.Landscape!;
+        foreach(int sign in new[]{1,-1})
+        {
+            int x=sign==1?3:7,edge=sign==1?15:0;
+            bool matches=true,ink=true;
+            for(int row=4;row<=8;row++)
+            {
+                var port=new SpriteLandscape.Port(x,row,sign,0);
+                matches&=port.Gap(land)<.001f;
+                for(int k=0;k<16;k++)
+                {
+                    var (u,v)=port.Vertex(k);
+                    int i=v*f.Width+u;
+                    var a=t.GroundEdge(i-1,u,v,.5f);
+                    var c=t.GroundEdge(i,u,v,-.5f);
+                    matches&=a==c;
+                    ink&=t.LayerAt(x*16+edge,v,out var paint) &&
+                        paint.Color(16*k+edge)==(k is 3 or 4 or 15?0xff314159:0xff224477);
+                }
+            }
+            check(matches && ink,$"stair side {sign} keeps its painted fringe and joins the raised tread in assembly and publication");
+        }
+        CheckSockets(land,"painted stair",check);
+
+        // Mirror the native bank corner and translate its contact. A
+        // smooth distance field alone would undercut the level foot.
+        int[] wallRows={468,493,518,543};
+        foreach(int sign in new[]{1,-1})
+        {
+            var builder=new TerrainSpriteMap.Builder(w,h,TerrainLayout.Outdoor);
+            int col=sign==1?3:6,toe=sign==1?6:7,wet=col+sign;
+            for(int y=0;y<h;y++)
+            for(int x=0;x<w;x++)
+            {
+                builder.Add(x,y,new(Rock,"Back",175,TerrainRole.Ground));
+                if(y>=toe-4 && y<toe)
+                    builder.Add(x,y,new(Rock,"Buildings",wallRows[y-toe+4],TerrainRole.Wall));
+            }
+            var frame=Slice(builder.Finish(),0,0,w,h);
+            frame=frame with {Profiles=new SpriteProfiles(frame.Width,frame.Height),
+                Sprites=new[]{frame.Sprites[0],new Sprite(Kind.Water,wet*16,(toe-1)*16,16,48)}};
+            for(int y=toe-1;y<=toe+1;y++)
+            {
+                frame.Tiles![y*w+wet]=new(true,NorthBank:y!=toe-1?0:sign==1?183:185);
+                for(int v=0;v<16;v++)Array.Fill(frame.Owner,1,(y*16+v)*frame.Width+wet*16,16);
+            }
+            var terrain=new Terrain(frame,frame.Tiles!);
+            int top=toe*16,edge=col*16+(sign==1?16:0);
+            bool seated=true,joined=true;
+            for(int x=col*16;x<(col+1)*16;x++)
+            {
+                int i=top*frame.Width+x;
+                foreach(float side in new[]{-.5f,.5f})
+                    seated&=terrain.GroundEdge(i-frame.Width,x,top-1,side).Bottom.Z==0 &&
+                        terrain.GroundEdge(i,x,top,side).Top.Z==0;
+                for(int v=0;v<8;v++)
+                {
+                    int j=i+v*frame.Width;
+                    var c=terrain.GroundEdge(j,x,top+v,.5f);
+                    joined&=!terrain.OpenWater(j) && c.Bottom.Y>=c.Top.Y-.001f &&
+                        c.Bottom==terrain.GroundEdge(j+frame.Width,x,top+v+1,.5f).Top;
+                }
+            }
+            for(int v=0;v<8;v++)
+            {
+                int j=(top+v)*frame.Width+edge;
+                var a=terrain.GroundEdge(j-1,edge,top+v,.5f);
+                joined&=a==terrain.GroundEdge(j,edge,top+v,-.5f) && a.Top.Z==-v && a.Bottom.Z==-v-1;
+            }
+            check(seated && joined && terrain.Height((top+8)*frame.Width+wet*16+8)==Terrain.DefaultWater,
+                $"native shore {sign} carries the dry toe through the full bank without folds or moving the lake");
+        }
     }
 
     static void PublishedFields(Action<bool,string> check)

@@ -319,9 +319,41 @@ internal sealed partial class Terrain
             !(coast!=null && i+16*w<h*w && CoastAt(i%w,i/w+16)!=null && !Tile(i%w,i/w).Water) &&
             !NativeCap(i%w,i/w) &&
             (Landscape!=null || f.Sprites[f.Owner[i]].Kind is not (Kind.Ridge or Kind.Ledge or Kind.DiagonalRidge));
-        // Keep the distance field continuous at a cliff or landing. A
-        // zero-height corner override can pull a shared water edge out
-        // of the lake or reverse the next row in world space.
+        // A native shore can turn beside a rigid, level toe. The distance
+        // field only sees the open water beyond the riser, so it would
+        // start lowering dry ground before the shared crest. Carry the
+        // measured descent across the dry wedge, tapering by its depth at
+        // the waterline. Both the riser and the water stay untouched.
+        if(Landscape!=null)
+        foreach(int i in nativeRisers)
+        {
+            int x=i%w,y=i/w;
+            if(y==0 || NativeRiser(i-w) || world.Cell(i).Top!=0)continue;
+            int end=y;
+            while(end<h && NativeRiser(end*w+x))end++;
+            if(world.Cell((end-1)*w+x).Bottom!=inlandWater)continue;
+            Join(-1);
+            Join(1);
+            void Join(int direction)
+            {
+                int edge=x+(direction>0?1:0);
+                for(int a=x+direction;(uint)a<w;a+=direction,edge+=direction)
+                {
+                    int u=a+f.Area.X,v=y+f.Area.Y-1;
+                    if(Landscape.At(u/16,v/16).Asset is not {EndsCourse:true} ||
+                        Landscape.Socket(u,v) is not {C:0,D:0} ||
+                        !vertices.TryGetValue(end*stride+edge,out float depth))break;
+                    for(int b=y;b<end;b++)
+                        if(!Eligible(b*w+a))return;
+                    for(int b=y;b<end;b++)
+                    {
+                        int k=b*stride+edge;
+                        if(vertices.TryGetValue(k,out float z))
+                            vertices[k]=Math.Max(z,depth*(world.Cell(b*w+x).Top/inlandWater));
+                    }
+                }
+            }
+        }
         foreach(int j in vertices.Keys)
         {
             int x=j%stride,y=j/stride;

@@ -35,6 +35,11 @@ internal sealed partial class SpriteLandscape
         {
             if(p.Asset==null)
             {
+                // Cover the full tread and the part of the first tile
+                // below its approach with the same profile publication uses.
+                foreach(var run in flights)
+                    if(y>=run.Top && y<run.Bottom && x>=run.X && x<run.X+run.Width)
+                        return run.Surface(x,y);
                 if(Approach(x/16,y/16) is { } approach && v*16+u<approach.Length)return approach[v*16+u];
                 if(Grade(x/16,y/16,out var g))
                     return new(g.Z(u,y),g.Z(u+1,y),g.Z(u+1,y+1),g.Z(u,y+1));

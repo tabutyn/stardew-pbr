@@ -136,7 +136,7 @@ static class ArchitectureAudit
             if(p.Draw!=null)continue;
             int same=0,matched=0;
             var land=full.Landscape!;
-            var piece=land.Layers(p.X,p.Y)?.Parts.Single(a=>a.Layer.Source==p.Layer.Source);
+            var piece=land.Layers(p.X,p.Y)?.Parts.Single(a=>a.Layer==p.Layer);
             var panels=(piece?.Mesh??p.Layer.Tile.Body).Panels;
             var place=land.At(p.X,p.Y);
             float dz=piece?.Z+place.Infill??place.Mount;

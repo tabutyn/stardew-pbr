@@ -209,10 +209,25 @@ internal sealed partial class SpriteLandscape
             Array.Fill(owners,-1);
             var parts=new List<LayerPart>();
             var stair=rim?flights[flightIndex]:AdjacentFlight(x,y);
-            for(int k=0;k<stack.Length;k++)
+            // Clip the inner shoulder against the landing before choosing
+            // the remaining rock panels. Preserve the original paint on
+            // both surfaces, even when two layers repeat the same wall.
+            if(rim && !span && stair is { } steps && !map.Assigned(stack[0].Source) &&
+                placement.Asset.Boundary is {South:>=0} rail &&
+                (rail.South==CliffBoundary.Right && (x+1)*16==steps.X ||
+                 rail.South==CliffBoundary.Left && x*16==steps.X+steps.Width))
             {
-                var layer=stack[k];
-                bool primary=k==0;
+                int backing=1;
+                while(backing<stack.Length && stack[backing].Tile==stack[0].Tile)backing++;
+                if(backing<stack.Length && !stack[backing].Tile.Barrier)
+                    Add(stack[0] with {Tile=stack[backing].Tile},false,true);
+            }
+            for(int k=0;k<stack.Length;k++)Add(stack[k],k==0);
+            layers[i]=new(parts.ToArray(),owners);
+            SplitTiles++;
+
+            void Add(SpriteLayer layer,bool primary,bool shoulder=false)
+            {
                 bool flight=!layer.Tile.Barrier && stair.HasValue &&
                     (rim || layer.Tile.Kind==ReliefKind.Flight);
                 // A covered return has one physical section. Keep backing
@@ -234,11 +249,12 @@ internal sealed partial class SpriteLandscape
                     bool shelf=rim && placement.Asset.Boundary is {Rear:true} rear &&
                         v>=rear.FirstUpper(u);
                     if(!layer.Solid(pixel))continue;
+                    if(shoulder && !StairEdge(placement,stair!.Value,x,y,u,v,out samples[pixel]))continue;
                     owners[pixel]=parts.Count;
                     // An alpha cut selects cells. It never retargets a rock vertex
                     // to the adjacent flight, soil or another layer's profile.
                     count++;
-                    if(body.Barrier)continue;
+                    if(body.Barrier || shoulder)continue;
                     if(flight && shelf)
                     {
                         float z=stair!.Value.Shelf-seat;
@@ -247,7 +263,7 @@ internal sealed partial class SpriteLandscape
                     else if(flight)samples[pixel]=stair!.Value.Surface(x*16+u,y*16+v,seat);
                     else samples[pixel]=ExposedFloor(placement,stack[0],u,v);
                 }
-                if(count==0)continue;
+                if(count==0)return;
                 // A level cutout is a translated subset of the floor grid.
                 // Keep its material ID, even when a second tile uses the same mask.
                 if(!flight && body.Kind==ReliefKind.Floor &&
@@ -260,9 +276,25 @@ internal sealed partial class SpriteLandscape
                 if(!pieces.TryGetValue(cut,out var mesh))pieces.Add(cut,mesh=cut.Bake());
                 parts.Add(new(layer,mesh,seat,flight));
             }
-            layers[i]=new(parts.ToArray(),owners);
-            SplitTiles++;
         }
+    }
+
+    // Compare the projected surfaces at their shared vertices. A ground
+    // cell crossing the shoulder ends on the rigid rail. A cell entirely
+    // behind the rail leaves the original wall panel in place.
+    static bool StairEdge(Placement placement,Stair flight,int x,int y,int u,int v,out BankCell join)
+    {
+        join=default;
+        var edge=placement.Asset!.Boundary!.Value;
+        if((edge.South==CliffBoundary.Right?u<edge.South:u>=edge.South) ||
+            edge.Rear && v<CliffBoundary.Lip)return false;
+        var step=flight.Surface(x*16+u,y*16+v,flight.Low);
+        var rock=placement.Cell(u,v);
+        float z=placement.Mount-flight.Low;
+        if(step.A<=rock.A+z && step.B<=rock.B+z && step.C<=rock.C+z && step.D<=rock.D+z)return false;
+        join=new(Math.Max(rock.A+z,step.A),Math.Max(rock.B+z,step.B),
+            Math.Max(rock.C+z,step.C),Math.Max(rock.D+z,step.D));
+        return true;
     }
 
     // Side walls have first claim on their turns. Then follow each
