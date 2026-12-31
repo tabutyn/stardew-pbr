@@ -729,6 +729,9 @@ internal static class ProbeChecks
         var frontGlass=(Vector4[])paneData.Clone();
         frontGlass[0]=new(152,155,32,0);
         kitchen.Frame.World.FrontGlass=new(frontGlass);
+        OutsideGround Terrain(Vector4 pigment)=>new(1,1,new(0,0,.0001f,.0001f),new[]{pigment});
+        kitchen.Frame.World.OutsideGround=Terrain(new(.36f,.50f,.31f,1));
+        packet.Yard=kitchen.Frame.World.OutsideGround.Illuminate(packet.Sky,packet.Scale,true);
         packet.World=kitchen;
         packet.Windows=WindowLight.Empty;
         packet.Sky=Sky.Interior with {WindowSky=new(.2f,.23f,.28f)};
@@ -775,6 +778,13 @@ internal static class ProbeChecks
         check(greenCeiling>Channel(panelNight[belowPane],1) && greenCeiling>Channel(grass[belowPane],0) &&
             Channel(grass[98*w+160],1)==0,
             $"noon grass alone beats the daytime panel through the ceiling and respects a partition ({greenCeiling} vs {Channel(panelNight[belowPane],1)})");
+        kitchen.Frame.World.OutsideGround=Terrain(new(.88f,.42f,.15f,1));
+        packet.Yard=kitchen.Frame.World.OutsideGround.Illuminate(packet.Sky,packet.Scale,true);
+        Settle();
+        var autumn=read(target);
+        check(Channel(autumn[belowPane],0)>Channel(autumn[belowPane],1) &&
+              Channel(autumn[belowPane],0)>Channel(grass[belowPane],0) && Channel(autumn[98*w+160],0)==0,
+            "a seasonal change replaces the reflected map pigment without crossing a partition");
         packet.Sky=Sky.At(1320,1140,1200,0,0).Inside(false,false);
         ceilingRig.Emitters(packet,1);
         Settle();
@@ -785,9 +795,40 @@ internal static class ProbeChecks
         Settle();
         check(Channel(read(target)[belowPane],0)==0,
             "an unlit interior returns to zero after the ceiling light goes out");
+        // Keep the same opening, floor, light and silhouette. Only the
+        // texel colors change. Inspect an unlit patch away from the actor.
+        var savedPacket=packet;
+        packet=new GpuFrame();
+        var dawnRoom=Room(128,true);
+        dawnRoom.Frame.World.FrontGlass=new(cutaway);
+        var day=Sky.Interior with { Direction=Vector3.Normalize(new(0,1,1)),FrontBeam=Vector3.One };
+        uint[] Shirt(uint dye,LightInspection mode)
+        {
+            var body=new Cutout(160,105,12,19){IsFarmer=true};
+            for(int j=86;j<105;j++)for(int i=154;i<166;i++)body.Paint(i,j,dye);
+            packet.Begin(dawnRoom,dye==0?Array.Empty<Cutout>():new[]{body},w,h,new(-500,0,0),day,
+                default,Vector3.UnitZ,true);
+            packet.Settings=new(){AmbientOcclusionPercent=0};
+            Array.Copy(original,packet.Data,w*h);
+            gpu.Inspect=mode;
+            Settle();
+            return read(target);
+        }
+        var bareBeam=Shirt(0,LightInspection.Send);
+        int fixedPaths=gpu.RoutePasses;
+        var shaded=Shirt(0xff0000ff,LightInspection.Send);
+        var pink=Shirt(0xff0000ff,LightInspection.Bounce);
+        var blueCoat=Shirt(0xffff0000,LightInspection.Bounce);
+        int diffR=Channel(pink[120*w+160],0)-Channel(blueCoat[120*w+160],0);
+        int diffB=Channel(blueCoat[120*w+160],2)-Channel(pink[120*w+160],2);
+        check(Channel(bareBeam[w*90+162],0)>Channel(shaded[w*90+162],0) && Shirt(0,LightInspection.Send).SequenceEqual(bareBeam),
+            "a moving body blocks the floor sender in a window beam and leaving restores it");
+        check(diffR>1 && diffB>1 && fixedPaths==gpu.RoutePasses,
+            $"red and blue clothing tint the indirect field away from the body with the same static routes ({diffR}, {diffB})");
+        packet=savedPacket;
         packet.CapturedCount=packet.ReplaceableCount=0;
         packet.Landscape=outside;
-        packet.Sky=sky;packet.World=red;packet.Windows=WindowLight.Empty;
+        packet.Sky=sky;packet.World=red;packet.Windows=WindowLight.Empty;packet.Yard=null;
         gpu.Inspect=LightInspection.Combined;
         var bulb=new Emitter(new(160,96,13),Vector3.One,96,ReplacedLive:true);
         packet.LiveSources=true;

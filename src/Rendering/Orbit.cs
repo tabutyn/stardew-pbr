@@ -356,7 +356,7 @@ internal sealed partial class Survey : WorldPrimitives
                         bool cliff=(uint)sx<scene.W && (uint)sy<scene.H && scene.CliffFace(sy*scene.W+sx) &&
                             Abs(point.Z-scene.Height[sy*scene.W+sx])<=1;
                         target.Data[i]=Receiver.Static(scene,id,point,normal,physical,finish,
-                            light.Settings,rgb,glow,sign?id:-1,cliff);
+                            light.Settings,rgb,glow,sign?id:-1,cliff,frame:target);
                     }
                 }
             });

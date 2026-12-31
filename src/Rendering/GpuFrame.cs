@@ -29,8 +29,26 @@ internal readonly record struct Receiver(Vector4 Position,Vector4 Normal,Vector4
 
     internal static Receiver Static(Scene scene,int owner,Vector3 point,Vector3 shading,Vector3 face,
         Material finish,in Options settings,Vector3 tint,Vector3 glow,float signOrMirror,
-        bool cliff=false,bool wet=false,float ink=0,Vector3 sky=default)=>
-        Encode(point,cliff?2:wet?1.5f:1,shading,face,finish,settings,tint,signOrMirror,glow,ink,sky,scene.AirHeight(owner,point.Z));
+        bool cliff=false,bool wet=false,float ink=0,Vector3 sky=default,GpuFrame? frame=null)
+    {
+        if(frame?.Yard is { } yard)
+        {
+            var world=scene.Frame.World;
+            float center=0;
+            bool glass=false;
+            if(frame.Eye.Y>0 && world.Fixtures.TryGetValue(owner,out var fixture) && fixture.Layout.Kind==FixtureKind.Window)
+            {
+                var art=scene.Frame.Sprites[owner];
+                center=art.X+art.Width*.5f;
+                glass=fixture.Pane((int)MathF.Floor(point.X)-art.X,(int)MathF.Floor(point.Y-point.Z)-art.Y);
+            }
+            else if(frame.Eye.Y<0 && world.RoomTrim.ContainsKey(owner))
+                glass=world.FrontGlass.At(point,out center);
+            if(glass && yard.View(point,frame.Eye,frame.Sky,center) is { } landscape)
+                return Encode(point,1.25f,shading,face,finish,settings,tint,-1,landscape,0,default,0);
+        }
+        return Encode(point,cliff?2:wet?1.5f:1,shading,face,finish,settings,tint,signOrMirror,glow,ink,sky,scene.AirHeight(owner,point.Z));
+    }
 
     internal static Receiver Moving(Vector3 point,Vector3 shading,Vector3 face,Material finish,
         in Options settings,Vector3 tint,Vector3 glow,float support,bool patch=false)=>
@@ -116,6 +134,7 @@ internal sealed class GpuFrame
         Data[i]=value;
     }
     Cutout[]? lastPose;
+    internal ReadOnlySpan<Cutout> WindowActors=>lastPose;
     internal bool PoseChanged {get;private set;}
     internal ModelInstance[] Landscape=Array.Empty<ModelInstance>(),Moving=Array.Empty<ModelInstance>();
     internal readonly List<Emitter> Fixtures=new();
@@ -193,10 +212,12 @@ internal sealed class GpuFrame
         }
         Revision++;
     }
+    internal OutsideGround.SunPatch? Yard;
     internal bool WindowRoom=>World is { } scene && (scene.Windows.Count>0 || scene.Frame.World.FrontGlass.Count>0);
     internal void Begin(Scene scene,Cutout[] actors,int width,int height,Vector3 source,Sky sky,
         Vector3 ambient,Vector3 eye,bool preview,PixelPatch? patch=null,bool shadows=true,float cursorGain=1)
     {
+        Yard=sky.Shutters?null:scene.Frame.World.OutsideGround?.Illuminate(sky,scene.Frame.Reconstruction,shadows);
         bool front=sky.Direction.Y>.04f;
         var daylight=front?sky.FrontBeam:sky.WindowBeam;
         Windows=daylight==default || MathF.Abs(sky.Direction.Y)<=.04f ? WindowLight.Empty :
@@ -254,6 +275,8 @@ internal sealed partial class Lighting
         var sky=window.Sky.GetValueOrDefault();
         var haze=window.Sky==null?new Vector3(4,8,26)*(1-Options.Default.Daylight):
             sky.Horizon*.022f+new Vector3(10,13,17)*sky.Night;
+        var previousYard=deferred.Yard;
+        var previousSun=deferred.Sky;
         deferred.Begin(map,poses,region.Width,region.Height,window.Source,sky,window.Ambient,calibration.Eye,rgb,patch,options.Shadows,window.View.CursorGain);
         deferred.InspectOcclusion=region.Mode==DisplayMode.Occlusion;
         if(fruit is { } f)deferred.Fixtures.Add(new(f.Position,f.Color,-FruitLight.Radius));
@@ -261,7 +284,8 @@ internal sealed partial class Lighting
         var water=System.Runtime.InteropServices.CollectionsMarshal.AsSpan(window.Water);
         var grid=(region.X,region.Y,region.Width,region.Height,window.Fishing,haze,deferred.Rows,options.Normals,sky.Underground,
             options.Torches,options.Metal,options.Roughness,rgb);
-        bool fresh=rgb || grid!=previousGrid;
+        bool fresh=rgb || grid!=previousGrid || previousYard!=deferred.Yard ||
+            deferred.Yard!=null && (previousSun.WindowGround!=sky.WindowGround || previousSun.WindowSky!=sky.WindowSky);
         deferred.Edit(fresh);
         var fall=map.Frame.World.Fall;
         int phase=fall?.Phase(window.WaveSeconds)??0;
@@ -339,7 +363,7 @@ internal sealed partial class Lighting
                     materialInk=-(pixels[3*i]+256*pixels[3*i+1]+65536*pixels[3*i+2]);
                 }
                 deferred.Store(slot,Receiver.Static(map,id,new(x+.5f,y+.5f+z,z),shading,receiverFace,
-                    m,options,tint,glow,sign?id:reflection,cliff,wet,materialInk,reflectedSun));
+                    m,options,tint,glow,sign?id:reflection,cliff,wet,materialInk,reflectedSun,deferred));
             }
             if(wet)sample++;
             if(owner>=0)continue;

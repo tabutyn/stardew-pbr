@@ -39,7 +39,7 @@ internal sealed unsafe partial class ShadowDevice
         use(probeProgram);
         number(P("fireField"),0);number(P("studyField"),8);
         number(P("finishMap"),15);number(P("mergedDirection"),14);
-        number(P("sunDepth"),1);number(P("cursorDepth"),3);
+        number(P("movingSun"),2);number(P("sunDepth"),1);number(P("cursorDepth"),3);
         number(P("fixtures"),5);number(P("lightTable"),7);
         number(P("terrain"),9);number(P("paint"),10);number(P("outgoing"),11);
     }
@@ -144,6 +144,10 @@ internal sealed unsafe partial class ShadowDevice
                 float packed=MathF.Round(Math.Clamp(m.Metal,0,1)*255)+256*MathF.Round(Math.Clamp(m.Rough,0,1)*255);
                 var normal=scene.Normal[i]!=default?scene.Normal[i]:scene.SurfaceNormal[i];
                 int emission=EmissionMask(scene.Frame,owner,4*x,4*y);
+                // Glass is a sightline. It must not return the vanilla
+                // white artwork as an illuminated wall in the chart.
+                if(scene.Windows.Count>0 && scene.Frame.World.Fixtures.TryGetValue(owner,out var fixture) &&
+                    fixture.Pane(u-scene.Frame.Sprites[owner].X,v-scene.Frame.Sprites[owner].Y))emission=-1;
                 buffer[2*w*h+y*w+x]=new(scene.Frame.Reconstruction.Normal(normal),packed+65536*emission);
             }
             fixed(Vector4* samples=buffer)
@@ -240,6 +244,9 @@ internal sealed unsafe partial class ShadowDevice
         var sun=sunLand.Sun;
         var m=sun?.Views[0].Matrix??default;
         transform(P("sunMatrix"),1,0,(float*)&m);
+        var moving=lastSolarPose?.Views[0].Matrix??default;
+        transform(P("movingMatrix"),1,0,(float*)&moving);
+        triple(P("movingInfo"),lastSolarPose?.Bias??-1,0,0);
         number(P("screensOn"),ScreenPower(data)?1:0);
         Set("solarBeam",data.Sky.Beam);Set("solarDir",data.Sky.Direction);
         Set("skyFill",data.Ambient*.30f);
@@ -281,6 +288,7 @@ internal sealed unsafe partial class ShadowDevice
         var scene=data.World!;
         bool ceiling=(scene.Frame.Indoors || data.Sky.Underground) &&
             (!data.Sky.WindowStudy || data.Settings.StudyCeiling);
+        bool mapChanged=ceiling && !ReferenceEquals(routedGround,data.Yard);
         bool reset=roomReturn!=ceiling || chartScene==null || !chartScene.TryGetTarget(out var previous) || previous!=scene ||
             data.Shadows!=lastShadows || data.Sky.Underground!=lastUnderground ||
             chartModels==null || !chartModels.TryGetTarget(out var models) || !ReferenceEquals(models,data.Landscape);
@@ -293,7 +301,8 @@ internal sealed unsafe partial class ShadowDevice
         }
         FireSenders(data,reset);
         bool updated=UpdateArea(data,reset);
-        EnvironmentChanges(data,reset || updated || fireLayout);
+        bool daylightChanged=WindowSenders(data);
+        EnvironmentChanges(data,reset || updated || fireLayout || daylightChanged || mapChanged);
         lastShadows=data.Shadows;
         lastUnderground=data.Sky.Underground;
         currentSources.Clear();

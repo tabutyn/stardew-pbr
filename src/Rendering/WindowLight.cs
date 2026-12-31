@@ -11,6 +11,39 @@ internal sealed record WindowLight(Vector4[] Atlas)
     internal const int Stride=1+16*32;
     internal int Count=>Atlas.Length/Stride;
     internal static readonly WindowLight Empty=new(Array.Empty<Vector4>());
+    internal bool At(Vector3 point,out float center)
+    {
+        for(int i=0;i<Atlas.Length;i+=Stride)
+        {
+            var origin=Atlas[i];
+            if(MathF.Abs(origin.Y-point.Y)>.25f)continue;
+            int u=(int)MathF.Floor(point.X-origin.X),v=(int)MathF.Floor(origin.Z-point.Z);
+            if((uint)u>=16 || (uint)v>=32 || Atlas[i+1+u+v*16].X<=.5f)continue;
+            center=origin.X+8;
+            return true;
+        }
+        center=0;
+        return false;
+    }
+
+    // Match throughPane() for moving surfaces. A cutout is stored in
+    // screen coordinates, so reconstruct its world contact before testing
+    // the muntins. Tangent and nighttime rays never enter the room.
+    internal bool Admits(Vector3 p,Vector3 sun)
+    {
+        if(MathF.Abs(sun.Y)<=.04f)return false;
+        for(int i=0;i<Atlas.Length;i+=Stride)
+        {
+            var origin=Atlas[i];
+            float dy=origin.Y-p.Y;
+            if(dy*MathF.Sign(sun.Y)<=origin.W+.01f)continue;
+            var hit=p+sun*(dy/sun.Y);
+            int u=(int)MathF.Floor(hit.X-origin.X),v=(int)MathF.Floor(origin.Z-hit.Z);
+            if((uint)u<16 && (uint)v<32 && Atlas[i+1+u+v*16].X>.5f)return true;
+        }
+        return false;
+    }
+
     // Direct sunlight uses every texel. Integrate the diffuse opening in
     // 4x4 patches, so a blocked corner cannot eclipse the entire window.
     // Keep the actual wall plane separate from the room-side frame depth.

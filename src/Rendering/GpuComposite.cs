@@ -146,7 +146,7 @@ internal sealed unsafe partial class ShadowDevice
         ((delegate* unmanaged<uint,int,int,int,int,int,uint,uint,void*,void>)gl.Get("TexImage2D"))
             (Texture,0,depth?0x8CAC:(image==cursorFilm || image==cursorChart || image==cursorOdd || image==cursorEven || image==occlusionMap || image==spread || image==outgoing || image==nearBounce ||
                 image==intervalsA || image==intervalsB || image==resolved ||
-                image==scattered || image==directionsA || image==directionsB || image==resolvedDirection || image==nearDirection || image==ceilingMap || image==ceilingScratch || image==roomRoutes)?0x881A:0x8814,w,h,0,depth?Depth:RGBA,Float,null);
+                image==scattered || image==directionsA || image==directionsB || image==resolvedDirection || image==nearDirection || image==ceilingMap || image==ceilingScratch || image==roomRoutes || image==roomReflect)?0x881A:0x8814,w,h,0,depth?Depth:RGBA,Float,null);
         CheckError();
     }
     void Complete()
@@ -189,7 +189,9 @@ internal sealed unsafe partial class ShadowDevice
     {
         var dir=data.Sky.Direction;
         if(!data.Shadows || data.Sky.Beam==Vector3.Zero || models.Length==0)dir=default;
-        var panes=layer==sunLand && dir!=default?data.Windows:WindowLight.Empty;
+        bool cut=data.World is { } scene && (dir.Y>0?scene.FrontOpen:scene.RearOpen);
+        // Only legacy uncut walls need a fragment-discard override.
+        var panes=layer==sunLand && dir!=default && !cut?data.Windows:WindowLight.Empty;
         if(layer.Direction==dir && ReferenceEquals(layer.Panes,panes) &&
             (dir==default?layer.Depth.Id!=0:layer.Uses(data.Scale,models)))return;
         layer.Panes=panes;
@@ -197,7 +199,7 @@ internal sealed unsafe partial class ShadowDevice
         var sun=layer.Sun=dir==default?null:DepthField.Sun(data.Scale,models,dir,cpu:false);
         DepthTarget(layer,data.Scale,models,sun?.Width??1,sun?.Height??1);
         if(sun==null)return;
-        bool clip=layer==sunLand && data.Windows.Count>0;
+        bool clip=panes.Count>0;
         if(clip)
         {
             use(apertureDepth);
@@ -545,7 +547,7 @@ internal sealed unsafe partial class ShadowDevice
         EndArea();
         if(cursorProgram!=0)((delegate* unmanaged<uint,void>)gl.Get("DeleteProgram"))(cursorProgram);
         foreach(var image in new[]{meterTiles[0],meterTiles[1],meterStops[0],meterStops[1],paneMap,field,menuField,cursorFilm,cursorChart,fireChart,cursorOdd,cursorEven,occlusionMap,scatterDepth.Depth,sunLand.Depth,sunPose.Depth,lampLand.Depth,lampPose.Depth,fixedLamps.Depth,fixturePose.Depth,sunPose.Filtered,lampPose.Filtered,fixturePose.Filtered,listMap,geometry,albedo,spread,outgoing,nearBounce,intervalsA,intervalsB,resolved,frontChart.Depth,
-            finishes,scattered,nearDirection,directionsA,directionsB,resolvedDirection,ceilingMap,ceilingScratch,roomRoutes,openings,overhead.Depth})
+            finishes,scattered,nearDirection,directionsA,directionsB,resolvedDirection,ceilingMap,ceilingScratch,roomRoutes,openings,roomReflect,outsideMap,daylightSamples,overhead.Depth})
         {
             uint id=image.Id;
             ((delegate* unmanaged<int,uint*,void>)gl.Get("DeleteTextures"))(1,&id);

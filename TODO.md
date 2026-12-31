@@ -50,6 +50,7 @@ Use `dotnet run --project tests/Tests.csproj -c Release -- --gpu-check` in a har
 
 | Task | Status | Owner | Branch or PR | Notes |
 | --- | --- | --- | --- | --- |
+| Season-aware window light and moving sunlit surfaces | Ready for review | Windows | windows/sunlit-bounce with 143963cd | 3,398 Release and 247 GPU checks. Both starter walls cut at the glass, seasonal Farm view, yard roof shadow and moving diffuse return verified in a private winter bedroom. Exterior scenery uses the static Farm layers. |
 | Orb controls and daylight through both walls | Ready for review | Windows | windows/sunlit-bounce on f4f2617e | R and X lighting controls, cutaway alignment and green outdoor return through sampled openings. 3,385 Release and 244 GTX 1080 checks. Tested starter bedroom at morning, noon, evening and night. |
 | Visible cursor lamp and evening room lighting | Ready for review | Windows | windows/sunlit-bounce on 4bc057c2 | Visible lamp at its physical position in both GPU views, gradual ceiling gain after dusk. Local starter farmhouse review with a bed and window. |
 | Sunlit rooms and outdoor shadows | Ready for review | Windows | windows/sunlit-bounce with 55a42229 | Zero indoor base, fixed square room lights, ground and sky through glass, outdoor cascade visibility and adaptive gain. Windows 3375 Release and 239 GTX 1080 checks. Standard Farm and farmhouse daylight replay. Exterior ground reflection uses a neutral estimate. |

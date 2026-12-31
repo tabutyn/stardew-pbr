@@ -47,6 +47,63 @@ internal static class IndoorChecks
             "aiming at the rear wall cap keeps the lantern above the hit on the continuous wall top");
     }
 
+    static void OpenWalls(Action<bool,string> check)
+    {
+        const int w=160,h=160;
+        var sprites=new[]{
+            new Sprite(Kind.Ground,0,0,w,h),
+            new Sprite(Kind.Prop,16,16,128,48,Design:Design.RoomWall),
+            new Sprite(Kind.Furniture,48,16,16,32,Design:Design.FurniturePanel),
+            new Sprite(Kind.Prop,48,0,16,16),
+            new Sprite(Kind.Prop,48,112,16,16)
+        };
+        var world=new WorldGeometry();
+        world.RoomTrim[3]=new(48,true);
+        world.RoomTrim[4]=new(48,false,Strip:new(0,8,16,South:8));
+        world.WallMounts[2]=new(16,16,144,64);
+        var paint=new Cutout(56,48,16,32);
+        world.Paint[2]=paint;
+        bool Glass(int x,int y)=>x>=2 && x<14 && y>=4 && y<26 && y!=16;
+        world.Fixtures[2]=new(FixtureLayout.Stock("(F)1614")!.Value,(_,_)=>0xffffffff,false,Glass);
+        var front=new Vector4[WindowLight.Stride];
+        front[0]=new(48,128,48,0);
+        var owners=new int[w*h];
+        for(int y=0;y<32;y++)
+        for(int x=0;x<16;x++)
+        {
+            paint.Paint(x+48,y+16,0xffffffff);
+            owners[(y+16)*w+x+48]=2;
+            if(Glass(x,y))front[1+y*16+x]=Vector4.One;
+        }
+        world.FrontGlass=new(front);
+        var room=new Scene(new Frame(w,h,new byte[w*h*3],owners,sprites,Array.Empty<Vector2>())
+            {Indoors=true,World=world});
+        check(room.FrontOpen && room.RearOpen,"the transmission mask opens the structural wall, trim and furniture together");
+        foreach(bool south in new[]{false,true})
+        {
+            var casters=room.World.Landscape.Value.Where(m=>south?m.Owner==4:m.Owner is 1 or 2 or 3).ToArray();
+            var dir=south?Vector3.UnitY:-Vector3.UnitY;
+            var shadow=DepthField.Sun(default,casters,dir);
+            shadow.Software(casters);
+            bool match=true;
+            for(int v=0;v<32;v++)
+            for(int u=0;u<16;u++)
+                match&=shadow.Blocks(new(48.5f+u,96,47.5f-v))!=Glass(u,v);
+            check(match,$"bare triangles transmit both panes and block the crossbar without a discard shader, south={south}");
+        }
+
+        var block=new MeshBuilder();
+        block.Quad(new(0,16,0),new(32,16,0),new(32,16,16),new(0,16,16));
+        var land=new OutsideGround(8,8,new(0,0,1f/32,1f/32),Enumerable.Repeat(Vector4.One,64).ToArray())
+            {Casters=new[]{new ModelInstance(block.Finish(),default)}};
+        var morning=Sky.Interior with {WindowGround=Vector3.One,Direction=Vector3.Normalize(new(0,1,1))};
+        var east=land.Illuminate(morning,default,true);
+        var west=land.Illuminate(morning with {Direction=Vector3.Normalize(new(0,-1,1))},default,true);
+        check(east.Texels[19].W==0 && east.Texels[43].W==1 && west.Texels[19].W==1 && west.Texels[43].W==0 &&
+            land.Illuminate(morning,default,false).Texels[19].W==1,
+            "the roof shades the yard on the side opposite the sun and releases it when shadows are disabled");
+    }
+
     static void FurnitureSupport(Action<bool,string> check)
     {
         const int size=96;
@@ -214,6 +271,7 @@ internal static class IndoorChecks
             "a cropped room seats flat art and deep sconces on the same authored wall plane");
         FurnitureSupport(check);
         FarmhouseWindow(check);
+        OpenWalls(check);
         Cutaway(check);
         StoneMantel(check);
 

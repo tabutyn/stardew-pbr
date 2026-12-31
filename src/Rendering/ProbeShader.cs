@@ -14,7 +14,9 @@ uniform sampler2D fixtures, sunDepth, cursorDepth;
 uniform int screensOn; // live screens and signage
 uniform vec3 skyFill, solarBeam, solarDir, lampOrigin, lampGrid;
 uniform vec3 sourceFlags; // sun bias, cursor tap count, cursor weight
-uniform mat4 sunMatrix;
+uniform mat4 sunMatrix,movingMatrix;
+uniform sampler2D movingSun;
+uniform vec3 movingInfo;
 uniform vec3 lampPoints[4];
 uniform vec4 localGrid;
 uniform vec3 atlas;
@@ -42,6 +44,13 @@ vec3 environment(vec3 point,vec3 normal,inout vec3 incidentAxis,out float sunCos
         if(sourceFlags.x<0. || outside || depth>=1. || uv.z<=depth+sourceFlags.x)
         {
             sunCosine=cosine*throughPane(point,false);
+            if(sunCosine>0. && movingInfo.x>=0.) {
+                vec3 at=(movingMatrix*vec4(point,1.)).xyz*.5+.5;
+                if(all(greaterThanEqual(at.xy,vec2(0.))) && all(lessThan(at.xy,vec2(1.)))) {
+                    float caster=SAMPLE(movingSun,at.xy).r;
+                    if(caster<1. && at.z>caster+movingInfo.x)sunCosine=0.;
+                }
+            }
             vec3 sun=sunCosine*solarBeam;
             light+=sun;
             incidentAxis+=solarDir*energy(sun);
@@ -153,6 +162,9 @@ void direct(vec2 cell) {
     float metal=mod(finish.w,256.)/255.;
     float rough=mod(floor(finish.w/256.),256.)/255.;
     float mask=floor(finish.w/65536.);
+    if(mask<0.) {
+        MULT=vec4(0.);ADD=vec4(0.);SCATTER=vec4(0.);return;
+    }
     vec3 n=dot(finish.xyz,info.xyz)>.5?finish.xyz:info.xyz;
     vec3 distant;
     vec4 lobe;

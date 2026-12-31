@@ -279,10 +279,7 @@ void main() {
         float facing=cliff?smoothstep(0.0,.125,dot(face.xyz,sunDir)):1.0;
         light*=throughPane(point,false);
         sunlightMask=light;
-        // A daylight patch in a dark room gets one stop of headroom.
-        // Apply it only to transmitted sunlight, before the window rolloff.
-        float exposure=windowRoom!=0 && panes>0?2.:1.;
-        factor+=light*beam*mix(vec3(1.),vec3(.935,.91,.86),day)*(max(0.0,incidence)*facing*exposure);
+        factor+=light*beam*mix(vec3(1.),vec3(.935,.91,.86),day)*(max(0.0,incidence)*facing);
         shine+=light*field(p,5.0).xyz;
     }
     // Reuse the receiver and both real shadow atlases in the same draw.
@@ -566,6 +563,12 @@ void main() {
         float response=1.-d*d/((.24+d)*max(peak,.01));
         factor*=response;
         shine*=response;
+    }
+    // The exterior has already been shaded in Farm coordinates. It is a
+    // view through the glass, never a light on the room's sender chart.
+    if(pos.w==1.25 && inspectLight==0) {
+        factor=vec3(0.);
+        shine=glow.rgb;
     }
     if(airMode!=0 && inspectLight==0) {
         float above=actor?max(point.z-glow.w,0.):field(p,5.).w;

@@ -117,7 +117,8 @@ internal static class SkyTests
               Sky.Interior.Ambient==default && noon.Inside(false,false).DiffuseSky==default,
             "native and study rooms have zero constant illumination and no sky through the roof");
         var interior=noon.Inside(false,false);
-        check(interior.WindowGround.X>.2f && interior.WindowGround.Y>1.2f*interior.WindowGround.X && interior.WindowGround.Y>2*morning.Inside(false,false).WindowGround.Y && interior.WindowSky==noon.DiffuseSky &&
+        check(interior.WindowGround.X>.2f && interior.WindowGround==noon.Beam*noon.Direction.Z &&
+              morning.Inside(false,false).WindowGround==morning.Beam*morning.Direction.Z && interior.WindowSky==noon.DiffuseSky &&
               noon.Inside(false,true) is { WindowSky:var a,WindowGround:var b } && a==default && b==default &&
               dimStudy.WindowGround==default && dimStudy.WindowSky==default,
             "sunlit ground returns daylight from below through open windows until dusk");

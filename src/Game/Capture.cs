@@ -109,6 +109,8 @@ internal sealed partial class Capture
         harmony.Patch(AccessTools.Method(typeof(StardewValley.TerrainFeatures.Tree),"draw",new[]{typeof(SpriteBatch)}),
             prefix:new HarmonyMethod(typeof(Capture),nameof(KeepTree)),
             transpiler:new HarmonyMethod(typeof(Capture),nameof(RouteTreeShadows)));
+        harmony.Patch(AccessTools.Method(typeof(GameLocation),"drawLightGlows",new[]{typeof(SpriteBatch)}),
+            transpiler:new HarmonyMethod(typeof(Capture),nameof(RouteGlows)));
         harmony.Patch(AccessTools.Method(typeof(Game1),"drawWeather",new[]{typeof(GameTime),typeof(RenderTarget2D)}),
             transpiler:new HarmonyMethod(typeof(Capture),nameof(RouteWeather)));
         harmony.Patch(AccessTools.Method(typeof(WeatherDebris),"draw",new[]{typeof(SpriteBatch)}),
@@ -133,6 +135,23 @@ internal sealed partial class Capture
         // foliage atlas itself belongs to the raised volume.
         if(depth==.000001f && FilterShadows &&
             texture!=StardewValley.TerrainFeatures.Bush.texture.Value)return;
+        batch.Draw(texture,position,source,tint,angle,origin,scale,effects,depth);
+    }
+
+    static IEnumerable<CodeInstruction> RouteGlows(IEnumerable<CodeInstruction> instructions)=>
+        RouteLayers(instructions,nameof(GlowLayer));
+
+    static void GlowLayer(SpriteBatch batch,Texture2D texture,Vector2 position,Rectangle? source,
+        Color tint,float angle,Vector2 origin,float scale,SpriteEffects effects,float depth)
+    {
+        // Keep the painted halo out of both the albedo capture and the lit
+        // game image. Preserve native windows in Original and other glows.
+        if(texture==Game1.mouseCursors && source==new Rectangle(21,1695,41,67) &&
+            Game1.currentLocation is {IsOutdoors:false})
+        {
+            if(recording!=null)return;
+            tint*=1-ReviewWeather.LightingWeight;
+        }
         batch.Draw(texture,position,source,tint,angle,origin,scale,effects,depth);
     }
 
@@ -1012,6 +1031,7 @@ internal sealed partial class Capture
                Pixels(Game1.content.Load<Texture2D>("Buildings/houses")) is {Width:272,Height:432,Art:{ } facade})
             {
                 var door=house.getEntryLocation();
+                world.OutsideGround=FarmGround(Pixels,door.X*16-region.X,door.Y*16-region.Y);
                 world.FrontGlass=WindowLight.Farmhouse(house.upgradeLevel,door.X,door.Y,
                     new(region.X,region.Y,w,h),boundary,(x,y)=>{
                         var ink=facade[y*272+x];

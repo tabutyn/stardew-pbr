@@ -799,6 +799,7 @@ internal sealed class Scene
 
     public Scene(Frame frame):this(frame,null,null) {}
 
+    internal readonly bool RearOpen,FrontOpen;
     internal Scene(Frame frame,Terrain? solvedTerrain,Scene? previous)
     {
         Frame = frame;
@@ -840,6 +841,13 @@ internal sealed class Scene
                 var foot=((wall.Left+wall.Right)/2-frame.Area.X,wall.Bottom-frame.Area.Y);
                 Proxies[id]=p with {Art=p.Art with {Level=lift,FurnitureFoot=foot}};
             }
+            RearOpen=WindowWalls.Fit(frame,Proxies,Windows,false);
+            FrontOpen=WindowWalls.Fit(frame,Proxies,frame.World.FrontGlass,true);
+        }
+        else
+        {
+            RearOpen=previous.RearOpen;
+            FrontOpen=previous.FrontOpen;
         }
         if(Terrain!=null)
         {

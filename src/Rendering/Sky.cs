@@ -39,21 +39,17 @@ internal readonly record struct Sky(Vector3 Direction, Vector3 Ambient, Vector3 
     internal float PaneDarkness {get;init;}=0;
     internal Sky Inside(bool study,bool closed)
     {
-        float gain=Math.Clamp((-Direction.Y-.04f)*4,0,1);
-        // At grazing angles the house shades most of the nearby ground.
-        // The projected floor beam then carries more of the window light.
-        float elevation=Math.Max(0,Direction.Z);
-        float sunlit=.12f+.88f*elevation*elevation;
+        // Both floors see the same sun. The opening and the shadow maps
+        // determine which contacts receive it.
         return Interior with {Direction=Direction,OrbDaylight=OrbDaylight,PreviewMinutes=PreviewMinutes,WindowStudy=study,Shutters=closed,
             // The study and the native room have the same unlit floor.
             PaneDarkness=closed?1:Night,
             WindowSky=closed?default:DiffuseSky,
-            // A uniform grassy plane outside both walls. All downward
-            // exterior rays hit it, even with the farm map unloaded. Its
-            // irradiance is independent of which wall admits direct sun.
-            WindowGround=closed?default:new Vector3(.36f,.50f,.31f)*(Beam*(elevation*sunlit)+DiffuseSky),
-            WindowBeam=closed?default:Beam*gain,
-            FrontBeam=closed?default:Beam*Math.Clamp((Direction.Y-.04f)*4,0,1)};
+            // Incident light only. Each ray picks up the ground's color
+            // at its own map coordinate after leaving the room.
+            WindowGround=closed?default:Beam*Math.Max(0,Direction.Z),
+            WindowBeam=!closed && Direction.Y<-.04f?Beam:default,
+            FrontBeam=!closed && Direction.Y>.04f?Beam:default};
     }
     internal static float Minutes(int time)=>time/100*60+time%100;
 
