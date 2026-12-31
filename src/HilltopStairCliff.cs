@@ -152,6 +152,9 @@ internal sealed partial class Terrain
 
     void ClearHilltopJoin(int i)
     {
+        // A cap belongs to the course that published it. A later fit cannot
+        // leave that height behind for the grass pass to resurrect.
+        rockCaps.Remove(i);
         returnDetail.Remove(i);
         crossSlope.Remove(i);
         crossGrades.Remove(i);

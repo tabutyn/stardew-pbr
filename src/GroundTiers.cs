@@ -181,13 +181,30 @@ internal sealed partial class Terrain
         // cut edge can end abruptly. Stairs, shores and authored ramps
         // still get a gradual approach on their dry side.
         byte[] levels=(byte[])field.Clone();
+        // Sprite skins already pin the shared edge to the mesh socket.
+        // Pin the opposite margin on measured ground before the same slope
+        // limit. Skip relief work on tiles that will be replaced.
+        if(Landscape!=null && f.TerrainSprites?.Mixed==true)
+        {
+            for(int y=0;y<h;y+=16)
+            for(int x=0;x<w;x+=16)
+                if(!SiteOwned(Tile(x,y)))
+                    ClearTierTile(levels,x,y,stride);
+        }
         for(int i=0;i<w*h;i++)
         {
             int x=i%w,y=i/w;
             int j=i+y;
             if((levels[j]|levels[j+1]|levels[j+stride]|levels[j+stride+1])==0)continue;
             var tile=Tile(x,y);
-            if(SideCell(i) || rockCaps.ContainsKey(i))continue;
+            if(SideCell(i))continue;
+            if(rockCaps.TryGetValue(i,out float cap))
+            {
+                // Other paths can also replace a cell with a flat floor.
+                // Only a bevel on its original support can carry this cap.
+                if(IsFace(i) || MathF.Abs(Height(i)-cap)<1)continue;
+                rockCaps.Remove(i);
+            }
             if(face[i]==0 && !tile.Water && !tile.Deck && !tile.Molten && !tile.OrbitBackdrop && !ExistingShelf(i) &&
                 tile.Material is null or Kind.Paving && tile.SurfaceZ==null && !tile.MineCeiling &&
                 tile.NativeGrade==null && CoastAt(x,y)==null &&
@@ -205,13 +222,14 @@ internal sealed partial class Terrain
             if(SideCell(i))continue;
             if(rockCaps.TryGetValue(i,out float cap))
             {
-                // Raise the grass vertices only. A joint at the rim
-                // connects them to the unmodified first stone row.
                 if(IsFace(i))continue;
-                // Replace the old small lip bump. Adding both profiles
-                // would double the bevel and fold the grade backwards.
-                float Top(int k)=>cap+levels[k]/(float)GroundTiers.Units;
-                SetHilltopCell(x,y,new(Top(j),Top(j+1),Top(j+stride+1),Top(j+stride)),false);
+                // Retain fitted bevels at pinned vertices. Where grass
+                // rises, take its height above the cap only once.
+                var baseCell=HasCorners(i)?Corners(i):new BankCell(cap,cap,cap,cap);
+                float Top(int k,float z)=>levels[k]==0?z:Math.Max(z,cap+levels[k]/(float)GroundTiers.Units);
+                SetHilltopCell(x,y,new(Top(j,baseCell.A),Top(j+1,baseCell.B),
+                    Top(j+stride+1,baseCell.C),Top(j+stride,baseCell.D)),false);
+                rockCaps[i]=cap;
                 continue;
             }
             if(levels[j]==levels[j+1] && levels[j]==levels[j+stride] &&
@@ -260,7 +278,8 @@ internal sealed partial class Terrain
             }
         }
         for(int j=0;j<tiles.Length;j++)
-            if(tiles[j].Cliff is {HasBlades:true} profile)
+            if(tiles[j].Cliff is {HasBlades:true} profile &&
+                (frame.TerrainSprites?.Mixed!=true || SiteOwned(tiles[j])))
                 Plant(j%columns*16,(j/columns+1)*16,profile);
         if(frame.Profiles!=null)
             foreach(var (x,y,profile) in frame.Profiles.CliffsOutsideCrop)Plant(x,y,profile);
@@ -287,6 +306,12 @@ internal sealed partial class Terrain
                 levels[i]=(byte)z;
             }
         }
+    }
+
+    void ClearTierTile(byte[] levels,int x,int y,int stride)
+    {
+        for(int v=y;v<=Math.Min(y+16,h);v++)
+            Array.Clear(levels,v*stride+x,Math.Min(w-x,16)+1);
     }
 
     // Only drape flat Back art. Pin shared vertices at excluded tiles before
@@ -322,8 +347,7 @@ internal sealed partial class Terrain
                 !SiteOwned(t with {Material=null}) && !t.Water && !t.Deck && !t.Molten && !t.OrbitBackdrop &&
                 t.SurfaceZ==null && t.Material is null or Kind.Ground or Kind.Paving &&
                 CoastAt(x,y)==null && !Flight(tx*16,ty*16))continue;
-            for(int v=y;v<=Math.Min(y+16,h);v++)
-                Array.Clear(levels,v*stride+x,Math.Min(w-x,16)+1);
+            ClearTierTile(levels,x,y,stride);
         }
         LimitTiers(levels,stride);
         return levels;

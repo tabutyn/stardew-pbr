@@ -27,6 +27,36 @@ internal sealed partial class SpriteLandscape
             return Asset!.Cell(u,v);
         }
     }
+    // The exact same socket is used for the height field and for joining
+    // adjacent measured terrain. A split tile can expose a different layer
+    // on each side of the edge, so the placement alone is insufficient.
+    internal Terrain.BankCell Socket(int x,int y)
+    {
+        var p=At(x/16,y/16);
+        int u=x&15,v=y&15;
+        Terrain.BankCell c;
+        float z;
+        if(Layers(x/16,y/16) is { } split)
+        {
+            ref readonly var part=ref split.At(v*16+u);
+            c=part.Mesh.Cell(u,v);
+            z=part.Z+(part.Layer.Tile.Barrier?p.Infill:0);
+        }
+        else
+        {
+            if(p.Asset==null && p.Transition==null)
+            {
+                if(Approach(x/16,y/16) is { } approach && v*16+u<approach.Length)return approach[v*16+u];
+                if(Grade(x/16,y/16,out var g))
+                    return new(g.Z(u,y),g.Z(u+1,y),g.Z(u+1,y+1),g.Z(u,y+1));
+                return new(p.Z,p.Z,p.Z,p.Z);
+            }
+            c=p.Cell(u,v);
+            z=p.Mount;
+        }
+        return new(c.A+z,c.B+z,c.C+z,c.D+z);
+    }
+
     // The connection to the next cliff fixes the width of this side.
     // The stair head includes the two open pixels on each cheek.
     internal readonly record struct Shoulder(int Tiles,int Lip=0)
@@ -369,11 +399,11 @@ internal sealed partial class SpriteLandscape
         if(flexible.Count!=0)GradeFields(flexible,region,stacks,stairs);
         BuildApproaches(region);
         JoinOpenShelves(region,stacks,lifted);
+        ConnectLandings();
         JoinGradedSides();
         FitContacts(map,owners);
         JoinCourses(stacks);
         FitCascadeFlanks(map);
-        conflicts=MeasureContacts(map,owners);
         // A side flush with the initial field can be exposed by a
         // connecting shelf. Re-seat its two rails on the final vertices.
         foreach(var (i,tile,source) in buried)
@@ -422,6 +452,9 @@ internal sealed partial class SpriteLandscape
             if(tile.Boundary is {Turn:true} edge && CloseRaisedTurn(i,tile,edge))owners[i]=source;
         FitBrokenReturns();
         AssembleLayers(map,owners);
+        // Late return fits can close a previously stepped edge. Inventory
+        // exactly the pieces that the renderer and the contact scan see.
+        conflicts=MeasureContacts(map,owners);
         uses=InventoryCounts(map,region,owners);
     }
 
@@ -618,6 +651,52 @@ internal sealed partial class SpriteLandscape
                     cells[v*16+u]=new(Z(u,v),Z(u+1,v),Z(u+1,v+1),Z(u,v+1));
                 approaches.Add(i,cells);
             }
+        }
+    }
+
+    // A graded path or the short piece immediately above the first tread
+    // can border a separately solved shelf. Match the shared edge before
+    // fitting the adjoining stone. Leave the treads and side walls rigid.
+    void ConnectLandings()
+    {
+        foreach(var (i,field) in approaches)
+        {
+            if(field.Length!=256 || grid[i].Asset!=null || grid[i].Transition!=null)continue;
+            int x=i%Width,y=i/Width;
+            bool west=x>0 && grades.ContainsKey(i-1);
+            bool east=x+1<Width && grades.ContainsKey(i+1);
+            var head=approaches.GetValueOrDefault(i+Width);
+            bool stair=head is {Length:>0 and <256} && Surface(x,y+1)?.Kind==ReliefKind.Flight;
+            if(!west && !east && !stair)continue;
+            float Old(int u,int v)
+            {
+                var c=field[Math.Min(v,15)*16+Math.Min(u,15)];
+                return v<16?u<16?c.A:c.B:u<16?c.D:c.C;
+            }
+            float Row(int u,int v)
+            {
+                float z=Old(u,v),t=u/16f;
+                if(west)z+=(grades[i-1].Z(16,y*16+v)-Old(0,v))*(1-t);
+                if(east)z+=(grades[i+1].Z(0,y*16+v)-Old(16,v))*t;
+                return z;
+            }
+            float Vertex(int u,int v)
+            {
+                float z=Row(u,v);
+                if(!stair)return z;
+                float end=u==16?head![15].B:head![u].A;
+                return z+(end-Row(u,16))*(v/16f);
+            }
+            var cells=new Terrain.BankCell[256];
+            bool folded=false;
+            for(int v=0;v<16;v++)
+            for(int u=0;u<16;u++)
+            {
+                var c=new Terrain.BankCell(Vertex(u,v),Vertex(u+1,v),Vertex(u+1,v+1),Vertex(u,v+1));
+                folded|=c.A-c.D>=1 || c.B-c.C>=1;
+                cells[v*16+u]=c;
+            }
+            if(!folded)cells.CopyTo(field,0);
         }
     }
 

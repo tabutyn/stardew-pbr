@@ -88,6 +88,11 @@ internal static class SkyTests
               Day(1320).Inside(false,false).Ambient==Sky.Interior.Ambient &&
               noon.Inside(true,false).Ambient==new Vector3(.42f),
             "only the lighting study cuts back its skylight after dusk");
+        check(lateSun.Inside(false,false).WindowBeam.X<=lateSun.Beam.X &&
+            dawn.Inside(false,false).FrontBeam.X<=dawn.Beam.X &&
+            noon.Inside(false,false).PaneDarkness==0 && noon.Inside(false,true).PaneDarkness==1 &&
+            Day(1320).Inside(false,false).PaneDarkness>.99f,
+            "both walls transmit at most outdoor sunlight and only exposed glass follows the outdoor clock");
         check(lateSun.Inside(false,false).WindowBeam.X>0 && lateSun.Inside(false,false).Beam==default &&
             lateSun.Inside(true,true).WindowBeam==default && noon.Inside(true,false).WindowBeam==default &&
             Day(1320).Inside(false,false).WindowBeam==default,

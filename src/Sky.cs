@@ -30,6 +30,8 @@ internal readonly record struct Sky(Vector3 Direction, Vector3 Ambient, Vector3 
     internal static Sky Cave(int? preview)=>Interior with
         {Ambient=Interior.Ambient*.20f,Underground=true,PreviewMinutes=preview};
     internal bool WindowStudy {get;init;}=false;
+    // Keep outdoor dusk for the panes without tinting the whole room a second time.
+    internal float PaneDarkness {get;init;}=0;
     internal Sky Inside(bool study,bool closed)
     {
         float gain=Math.Clamp((-Direction.Y-.04f)*4,0,1);
@@ -37,8 +39,9 @@ internal readonly record struct Sky(Vector3 Direction, Vector3 Ambient, Vector3 
             // In the cutaway study let the skylight fall with dusk. Ordinary
             // rooms already have their native authored indoor exposure.
             Ambient=study?Vector3.Lerp(new(.42f),new(.14f,.17f,.23f),Night):Interior.Ambient,
-            WindowBeam=closed?default:Beam*(3.8f*gain),
-            FrontBeam=closed?default:Beam*(3.8f*Math.Clamp((Direction.Y-.04f)*4,0,1))};
+            PaneDarkness=closed?1:Night,
+            WindowBeam=closed?default:Beam*gain,
+            FrontBeam=closed?default:Beam*Math.Clamp((Direction.Y-.04f)*4,0,1)};
     }
     internal static float Minutes(int time)=>time/100*60+time%100;
 

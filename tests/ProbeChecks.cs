@@ -734,6 +734,23 @@ internal static class ProbeChecks
         Settle();var interior=read(target);
         check(Band(interior,86)>0 && Band(interior,38)==0,
             "room fill returns from nearby painted walls even with every fixture off");
+        // The same receiver appears once in an ordinary room and once in
+        // the light of a cutaway window. Check the final GPU output.
+        gpu.Inspect=LightInspection.Combined;
+        var panePixel=packet.Data[foot];
+        packet.Data[foot]=panePixel with {Tint=new(230,200,140,-1),Glow=new(95,80,60,0)};
+        packet.Edit(true);
+        Draw();
+        var panePeak=read(target)[foot]&255;
+        gray.Frame.World.FrontGlass=new(paneData);
+        Draw();
+        var metered=read(target)[foot]&255;
+        gray.Frame.World.FrontGlass=WindowLight.Empty;
+        packet.Data[foot]=panePixel;
+        packet.Edit(true);
+        check(panePeak>=250 && metered is >202 and <239,
+            $"bright window receivers retain highlight headroom on the GPU ({panePeak} to {metered})");
+        gpu.Inspect=LightInspection.Bounce;
         var grain=Room(235);
         for(int i=w*80;i<w*h;i++)grain.Normal[i]=Vector3.Normalize(new(i%2==0?.28f:-.28f,0,1));
         packet.World=grain;

@@ -379,7 +379,7 @@ internal static class FurnitureGeometryChecks
         var plate=new Frame(64,96,new byte[64*96*3],new int[64*96],
             new[]{new Sprite(Kind.Furniture,24,16,16,32)},Array.Empty<Vector2>(),Area:new MapWindow(160,80,64,96)){Indoors=true};
         plate.World.Fixtures.Add(0,opened);
-        check(ModelLights.Glass(plate,0,32,25,0,out var sky) is >0 and <1 && sky.X>0 &&
+        check(ModelLights.Glass(plate,0,32,25,0,out var sky) is >0 and <=.25f && sky.X>0 && sky.Z<=8 &&
             ModelLights.Glass(plate,0,32,35,0,out var trim)==0 && trim==Vector3.Zero &&
             ModelLights.Glass(plate,0,32,25,1,out var dark)==0 && dark==Vector3.Zero,
             "only daylight on pane pixels adds sky light at a nonzero window origin");

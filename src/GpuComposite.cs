@@ -341,6 +341,7 @@ internal sealed unsafe partial class ShadowDevice
         number(U("aoPercent"),data.Settings.Occlusion);
         number(U("indirectPercent"),data.Settings.IndirectPercent);
         number(U("underground"),data.Sky.Underground?1:0);
+        number(U("windowRoom"),data.WindowRoom?1:0);
         triple(U("filters"),sunPose.Tinted?1:0,lampPose.Tinted?1:0,fixturePose.Tinted?1:0);
         number(U("inspectAO"),data.InspectOcclusion?1:0);
         number(U("airMode"),(int)Air);
