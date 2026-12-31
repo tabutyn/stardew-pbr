@@ -327,8 +327,6 @@ internal sealed class OrbitLight
         Emitters(target,power);
     }
     internal Options Settings=>options;
-    internal float Metal=>options.Metal;
-    internal float Roughness=>options.Roughness;
     internal Vector3 Painted(Vector3 p,Vector3 n,int owner)=>scene.Frame.Reconstruction.Normal(Detail(p,n,owner));
     readonly Options options;
     readonly Lazy<WorldLight> shadows;
@@ -349,8 +347,9 @@ internal sealed class OrbitLight
         float level=Pulsing?ModelLights.PortalPower(seconds):1;
         var sun=daylight??sky;
         var point=position??lamp;
-        return ReferenceEquals(actors,moving) && level==power && sun==sky && point==lamp?
-            this:new(this,actors,level,sun,point);
+        bool same=PoseSnapshot.Same(moving,actors);
+        return same && level==power && sun==sky && point==lamp?
+            this:new(this,same?moving:PoseSnapshot.Freeze(actors),level,sun,point);
     }
 
     public OrbitLight(Scene scene,Sky sky,Vector3 lamp,Cutout[]? actors=null)
@@ -359,7 +358,7 @@ internal sealed class OrbitLight
     public OrbitLight(Scene scene,Sky sky,Vector3 lamp,Cutout[]? actors,Options options)
     {
         this.options=options;
-        this.scene=scene;this.sky=sky;this.lamp=lamp;moving=actors??Array.Empty<Cutout>();
+        this.scene=scene;this.sky=sky;this.lamp=lamp;moving=actors==null?Array.Empty<Cutout>():PoseSnapshot.Freeze(actors);
         shadows=new(Prepare);
         near=new();
         nearbyFixtures=new();

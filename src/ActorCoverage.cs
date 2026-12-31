@@ -1,12 +1,34 @@
 namespace StardewPBR;
 
+// Cutouts are immutable after capture, but a caller can refill the same
+// array with different cutouts. Compare the ordered instances and keep
+// the array owned by the cache. Never mutate an in-flight camera snapshot.
+internal static class PoseSnapshot
+{
+    internal static bool Same(Cutout[]? snapshot,Cutout[] current)
+    {
+        if(snapshot==null || snapshot.Length!=current.Length)return false;
+        for(int i=0;i<current.Length;i++)
+            if(!ReferenceEquals(snapshot[i],current[i]))return false;
+        return true;
+    }
+    internal static Cutout[] Freeze(Cutout[] source)=>source.Length==0?Array.Empty<Cutout>():source.ToArray();
+
+    // For private caches that never pass their copy to a worker.
+    internal static void Store(ref Cutout[]? snapshot,Cutout[] source)
+    {
+        if(snapshot==null || snapshot.Length!=source.Length)snapshot=Freeze(source);
+        else source.CopyTo(snapshot,0);
+    }
+}
+
 // An immutable pose can be drawn at several scroll positions. Rasterize
 // the visible part once per window. Zero means the static scene wins.
 // Negative owners (including ties broken in draw order) match Scene.Pick.
 internal sealed class ActorCoverage
 {
     readonly Scene scene;
-    Cutout[]? pose;
+    Cutout[]? pose,batch;
     View bounds;
     bool share;
     bool[] shifted=Array.Empty<bool>();
@@ -17,7 +39,7 @@ internal sealed class ActorCoverage
     internal ReadOnlySpan<float> AlignedRow(Scene world,Cutout[] actors,int x,int y,int end)
     {
         int row=y-bounds.Y;
-        if(!share || world!=scene || actors!=pose || (uint)row>=bounds.Height || shifted[row] ||
+        if(!share || world!=scene || !PoseSnapshot.Same(pose,actors) || (uint)row>=bounds.Height || shifted[row] ||
             x<bounds.X || end>bounds.X+bounds.Width || end<=x)return default;
         return Heights.AsSpan(row*bounds.Width+x-bounds.X,end-x);
     }
@@ -28,7 +50,8 @@ internal sealed class ActorCoverage
 
     public void Build(View view,Cutout[] actors)
     {
-        if(ReferenceEquals(actors,pose) && bounds.X==view.X && bounds.Y==view.Y &&
+        // A fresh batch can signal updated static depth even with identical actors.
+        if(actors==batch && PoseSnapshot.Same(pose,actors) && bounds.X==view.X && bounds.Y==view.Y &&
             bounds.Width==view.Width && bounds.Height==view.Height)return;
 
         int size=view.Width*view.Height;
@@ -93,7 +116,7 @@ internal sealed class ActorCoverage
                 }
             }
         }
-        bounds=view;
-        pose=actors;
+        bounds=view;batch=actors;
+        PoseSnapshot.Store(ref pose,actors);
     }
 }

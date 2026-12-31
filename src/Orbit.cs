@@ -318,9 +318,6 @@ internal sealed partial class Survey : WorldPrimitives
                         float rise=point.Z-WaterHit(point).Z;
                         rgb*=Reflections.WakeGain(rise);glow+=Reflections.Glint(3*Max(0,rise)/CursorRipples.Amplitude);
                     }
-                    bool sign=(uint)id<scene.Proxies.Length && scene.Proxies[id].Art.Design==Design.MapMarket &&
-                        ModelLights.JojaPanel(point.X-scene.Proxies[id].Art.X,point.Y-point.Z-scene.Proxies[id].Art.Y);
-                    if(sign && light.Settings.Torches)glow+=ModelLights.SignLight(rgb);
                     int actor=ActorRays.Owner(0)-id;
                     float support=0;
                     var finish=metal?new Material(.86f,.24f):new Material(0,.9f);
@@ -340,14 +337,18 @@ internal sealed partial class Survey : WorldPrimitives
                         int src=sy*scene.W+sx;
                         if(scene.Frame.Owner[src]==id && Abs(point.Z-scene.Height[src])<=1)finish=scene.Materials[src];
                     }
-                    if(face.Y>.45f && (uint)id<scene.Proxies.Length && scene.Proxies[id].Art.Kind==Kind.Furniture)
+                    var physical=calibration.Normal(face);
+                    if(id<=-3)
+                        target.Data[i]=Receiver.Moving(point,normal,physical,finish,light.Settings,rgb,glow,support);
+                    else
                     {
-                        float glass=ModelLights.Glass(scene.Frame,id,sx,sy,target.Sky.PaneDarkness,out var emitted);
-                        glow+=emitted+rgb*(glass*.71f);
-                        rgb*=1-glass;
+                        bool sign=ModelLights.Finish(scene,id,point,face.Y>.45f,light.Settings.Torches,
+                            target.Sky.PaneDarkness,rgb,ref rgb,ref glow);
+                        bool cliff=(uint)sx<scene.W && (uint)sy<scene.H && scene.CliffFace(sy*scene.W+sx) &&
+                            Abs(point.Z-scene.Height[sy*scene.W+sx])<=1;
+                        target.Data[i]=Receiver.Static(scene,id,point,normal,physical,finish,
+                            light.Settings,rgb,glow,sign?id:-1,cliff);
                     }
-                    target.Data[i]=new(new(point,id<=-3?3:1),new(normal,finish.Metal*light.Metal),
-                        new(calibration.Normal(face),finish.Rough+light.Roughness),new(rgb,sign?id:-1),new(glow,support),new(Vector3.Zero,scene.AirHeight(id,point.Z)));
                 }
             });
             if(WaterMode!=WaterView.Hidden && scene.Water is {Levels.Length:1,Bed.Patches.Count:>0})ReflectChannel(actors,light);

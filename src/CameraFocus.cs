@@ -249,7 +249,7 @@ internal sealed class ApertureMap
     public bool Update(Scene scene, Cutout[] actors, FocusView view, ActorCoverage? coverage=null)
     {
         var calibration=scene.Frame.Reconstruction;
-        if (ReferenceEquals(scene,lastScene) && ReferenceEquals(actors,lastActors) && lastView.X==view.X && lastView.Y==view.Y &&
+        if (ReferenceEquals(scene,lastScene) && PoseSnapshot.Same(lastActors,actors) && lastView.X==view.X && lastView.Y==view.Y &&
             lastView.Depth(calibration)==view.Depth(calibration))
             return false;
         BeginMesh();
@@ -299,7 +299,7 @@ internal sealed class ApertureMap
         }
         EndMesh();
         lastScene = scene;
-        lastActors = actors;
+        PoseSnapshot.Store(ref lastActors,actors);
         lastView = view;
         lastMenu=null;
         return true;

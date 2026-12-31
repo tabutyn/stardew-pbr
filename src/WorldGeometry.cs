@@ -190,8 +190,8 @@ internal sealed class ObjectSheets
             previous=null;
         }
         if(visible.Length==0)return actors;
-        if(ReferenceEquals(actors,previous))return combined;
-        previous=actors;
+        if(PoseSnapshot.Same(previous,actors))return combined;
+        PoseSnapshot.Store(ref previous,actors);
         combined=new Cutout[visible.Length+actors.Length];
         visible.CopyTo(combined,0);
         actors.CopyTo(combined,visible.Length);

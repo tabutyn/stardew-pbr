@@ -20,6 +20,22 @@ internal readonly record struct Receiver(Vector4 Position,Vector4 Normal,Vector4
     // A water receiver has no sign owner. Use the negative (non-owner)
     // range to keep reflection ink separate from fish, foam and bed light.
     internal static float MirrorInk(Vector3 rgb)=>-1-BedInk(Vector3.Clamp(rgb,Vector3.Zero,new Vector3(255)));
+    // Both cameras resolve visibility before handing a surface to this
+    // encoder. Only the gameplay patch needs a second underlying sample.
+    static Receiver Encode(Vector3 p,float kind,Vector3 shading,Vector3 face,Material finish,
+        in Options settings,Vector3 tint,float signOrMirror,Vector3 glow,float payload,Vector3 sky,float air)=>
+        new(new(p,kind),new(shading,finish.Metal*settings.Metal),
+            new(face,finish.Rough+settings.Roughness),new(tint,signOrMirror),new(glow,payload),new(sky,air));
+
+    internal static Receiver Static(Scene scene,int owner,Vector3 point,Vector3 shading,Vector3 face,
+        Material finish,in Options settings,Vector3 tint,Vector3 glow,float signOrMirror,
+        bool cliff=false,bool wet=false,float ink=0,Vector3 sky=default)=>
+        Encode(point,cliff?2:wet?1.5f:1,shading,face,finish,settings,tint,signOrMirror,glow,ink,sky,scene.AirHeight(owner,point.Z));
+
+    internal static Receiver Moving(Vector3 point,Vector3 shading,Vector3 face,Material finish,
+        in Options settings,Vector3 tint,Vector3 glow,float support,bool patch=false)=>
+        Encode(point,patch?4:3,shading,face,finish,settings,tint,-1,glow,support,default,0);
+
     internal static Receiver Background(Vector3 rgb)=>new(default,default,default,default,new(rgb,0),default);
 }
 internal readonly record struct Emitter(Vector3 Point,Vector3 Color,float Reach,int Exclude=int.MinValue,int Sign=-1,bool ReplacedLive=false,
@@ -98,6 +114,7 @@ internal sealed class GpuFrame
         Data[i]=value;
     }
     Cutout[]? lastPose;
+    internal bool PoseChanged {get;private set;}
     internal ModelInstance[] Landscape=Array.Empty<ModelInstance>(),Moving=Array.Empty<ModelInstance>();
     internal readonly List<Emitter> Fixtures=new();
     internal Scene? World;
@@ -194,10 +211,11 @@ internal sealed class GpuFrame
         var landscape=scene.World.Landscape.Value;
         if(Supports.Length<actors.Length)Supports=new float[actors.Length];
         for(int i=0;i<actors.Length;i++)Supports[i]=scene.ActorSupport(actors[i]);
-        if(actors!=lastPose || Landscape!=landscape)
+        PoseChanged=World!=scene || Landscape!=landscape || !PoseSnapshot.Same(lastPose,actors);
+        if(PoseChanged)
         {
             Moving=scene.World.Instances(actors);
-            lastPose=actors;
+            PoseSnapshot.Store(ref lastPose,actors);
             Landscape=landscape;
         }
         Fixtures.Clear();fringe.Clear();appended=0;World=scene;Window=null;LiveSources=false;Presented=null;CapturedCount=ReplaceableCount=0;
@@ -207,8 +225,7 @@ internal sealed class GpuFrame
 internal sealed partial class Lighting
 {
     readonly GpuFrame deferred=new();
-    (int X,int Y,int W,int H,bool Fishing,Vector3 Haze,int Rows,bool Normals,bool Underground,float PaneDarkness) previousGrid;
-    Cutout[]? lastActors;
+    (int X,int Y,int W,int H,bool Fishing,Vector3 Haze,int Rows,bool Normals,bool Underground,float PaneDarkness,bool Torches,float Metal,float Roughness,bool Rgb) previousGrid;
     LightWindow? snapshot;
     internal GpuFrame Snapshot(int x,int y,Sky sky,float time,Options options,DisplayMode mode=DisplayMode.Lit)
     {
@@ -239,13 +256,12 @@ internal sealed partial class Lighting
         if(options.Torches)window.Sources?.Emitters(deferred,window.PortalPower,region);
         var water=System.Runtime.InteropServices.CollectionsMarshal.AsSpan(window.Water);
         var grid=(region.X,region.Y,region.Width,region.Height,window.Fishing,haze,deferred.Rows,options.Normals,sky.Underground,
-            map.Windows.Count>0?sky.PaneDarkness:0f);
+            map.Windows.Count>0?sky.PaneDarkness:0f,options.Torches,options.Metal,options.Roughness,rgb);
         bool fresh=rgb || grid!=previousGrid;
         deferred.Edit(fresh);
         var fall=map.Frame.World.Fall;
         int phase=fall?.Phase(window.WaveSeconds)??0;
-        if(!fresh && poses==lastActors && water.IsEmpty && fall==null)return deferred;
-        lastActors=poses;
+        if(!fresh && !deferred.PoseChanged && water.IsEmpty && fall==null)return deferred;
         previousGrid=grid;
         int sample=0,j=0;
         for(int y=region.Y;y<region.Y+region.Height;y++)
@@ -280,23 +296,8 @@ internal sealed partial class Lighting
                     shading=water[sample].Surface.Normal;
                 int slot=owner==0?j:j+(region.Height-patch.Y)*region.Width;
                 int id=map.Frame.Owner[i];
-                bool sign=id>=0 && map.Proxies[id].Art.Design==Design.MapMarket &&
-                    ModelLights.JojaPanel(x-map.Proxies[id].Art.X,y-map.Proxies[id].Art.Y);
-                if(sign && options.Torches)
-                {
-                    uint c=OrbitArt.Rgb(map.Frame,i);
-                    glow+=ModelLights.SignLight(new(c&255,c>>8&255,c>>16&255));
-                }
-                if(!wet && (uint)id<map.Proxies.Length && map.Proxies[id].Art.Kind==Kind.Furniture)
-                {
-                    float glass=ModelLights.Glass(map.Frame,id,x,y,sky.PaneDarkness,out var emitted);
-                    if(glass>0)
-                    {
-                        uint c=OrbitArt.Rgb(map.Frame,i);
-                        glow+=emitted+new Vector3(c&255,c>>8&255,c>>16&255)*glass*.71f;
-                        tint*=1-glass;
-                    }
-                }
+                bool sign=ModelLights.Finish(map,id,new(x+.5f,y+.5f+z,z),!wet,options.Torches,
+                    sky.PaneDarkness,null,ref tint,ref glow);
                 var receiverFace=calibration.Normal(map.SurfaceNormal[i]);
                 bool cliff=map.CliffFace(i);
                 if(fall!=null && fall.Covers(x,y))
@@ -333,10 +334,8 @@ internal sealed partial class Lighting
                     var pixels=map.Frame.Rgb;
                     materialInk=-(pixels[3*i]+256*pixels[3*i+1]+65536*pixels[3*i+2]);
                 }
-                deferred.Store(slot,new(new(x+.5f,y+.5f+z,z,cliff?2:wet?1.5f:1),
-                    new(shading,m.Metal*options.Metal),
-                    new(receiverFace,m.Rough+options.Roughness),
-                    new(tint,sign?id:reflection),new(glow,materialInk),new(reflectedSun,map.AirHeight(id,z))));
+                deferred.Store(slot,Receiver.Static(map,id,new(x+.5f,y+.5f+z,z),shading,receiverFace,
+                    m,options,tint,glow,sign?id:reflection,cliff,wet,materialInk,reflectedSun));
             }
             if(wet)sample++;
             if(owner>=0)continue;
@@ -347,9 +346,8 @@ internal sealed partial class Lighting
             var finish=pose.SurfaceFinish(pose.Pixel(x,y),handle);
             float height=coverage.Heights[j];
             var point=new Vector3(x+.5f,y+.5f+height,height)+pose.BodyOffset;
-            deferred.Store(j,new(new(point,owner==patch.Owner?4:3),
-                new(calibration.Normal(normal),finish.Metal*options.Metal),new(calibration.Normal(face),finish.Rough+options.Roughness),
-                new(Vector3.One,-1),new(Vector3.Zero,deferred.Supports[-1-owner]),default));
+            deferred.Store(j,Receiver.Moving(point,calibration.Normal(normal),calibration.Normal(face),
+                finish,options,Vector3.One,default,deferred.Supports[-1-owner],owner==patch.Owner));
         }
         return deferred;
     }

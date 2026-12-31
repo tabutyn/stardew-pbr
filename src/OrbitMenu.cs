@@ -73,7 +73,7 @@ internal sealed partial class OrbitMenu : IClickableMenu,IDisposable
     {
         lighting=new OrbitLight(scene,LocalSky.Read(Game1.currentLocation),
             lantern??scene.Pick(view.LampX,view.LampY,actors).Light,actors,RenderSettings.Current.Lighting with {CursorGain=LiveLighting.CursorGain});
-        lightScene=this.scene=scene;this.actors=actors;this.mesh=mesh;this.log=log;this.notes=notes;
+        lightScene=this.scene=scene;this.actors=PoseSnapshot.Freeze(actors);this.mesh=mesh;this.log=log;this.notes=notes;
         spinningVane=Array.Exists(scene.Proxies,p=>p.Art.Design==Design.MapCarpenter);
         this.reviewNote=reviewNote;
         this.reviewNotePosition=reviewNotePosition;
@@ -134,11 +134,12 @@ internal sealed partial class OrbitMenu : IClickableMenu,IDisposable
     SoilPaint? soil,contacts;
     internal void Follow(Cutout[] shapes,bool changed,SoilPaint? ground,SoilPaint? originalInk)
     {
-        dirty|=(changed || !ReferenceEquals(actors,shapes) ||
+        bool moved=!PoseSnapshot.Same(actors,shapes);
+        dirty|=(changed || moved ||
             !ReferenceEquals(soil,ground) || !ReferenceEquals(contacts,originalInk));
         contacts=originalInk;
         soil=ground;
-        actors=shapes;
+        if(moved)actors=PoseSnapshot.Freeze(shapes);
         var player=Foot();
         if(player==feet || returning)return;
         target=target with {Lens=target.Lens.Follow(feet,player)};

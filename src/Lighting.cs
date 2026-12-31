@@ -679,10 +679,10 @@ internal sealed partial class Lighting
         if(window.Water.Count==0)return;
         submerged.Render(map,window.View,new(0,1,1),window.WaveSeconds,window.Sky??Sky.Interior,window.Lantern,shadowsEnabled,detail,window.View.CursorGain);
         if(window.Fishing)return;
-        if(!ReferenceEquals(current,mirroredPose))
+        if(!PoseSnapshot.Same(mirroredPose,current))
         {
             map.Water!.UpdateActors(current,mirrors);
-            mirroredPose=current;
+            PoseSnapshot.Store(ref mirroredPose,current);
         }
         int width=window.View.Width;
         var surfaces=System.Runtime.InteropServices.CollectionsMarshal.AsSpan(window.Water);

@@ -312,6 +312,18 @@ internal static unsafe class CompositeChecks
                 check(contacts>w*h*.90 && actorContacts>65,
                     $"reference-camera ground depth and moving ownership ({contacts} ground, {actorContacts} actor)");
                 check(materialErrors==0,$"registered ground finish differences: {materialErrors}");
+                // A live tracker may reuse its array while replacing one tree.
+                var original=poses[0];
+                var stationary=packet.Landscape;
+                poses[0]=new Cutout(182,90,12,18,dx:1,dy:2);
+                for(int y=74;y<90;y++)for(int x=178;x<186;x++)poses[0].Paint(x,y,0xff787878);
+                packet=engine.Receivers(live,poses,null,null);
+                check(packet.PoseChanged && packet.Landscape==stationary && packet.Moving.Length==1 &&
+                    packet.Moving[0]==scene.World.Panel(poses[0]) && packet.Data[80*w+150].Position.W==1 &&
+                    packet.Data[80*w+182].Position.W>=3,"replacing a pose in place restores the old receiver and updates its caster");
+                packet=engine.Receivers(live,poses.ToArray(),null,null);
+                check(!packet.PoseChanged && packet.Landscape==stationary,"an equivalent ordered pose snapshot keeps the landscape and casters");
+                poses[0]=original;
                 registered.Draw(scene,Array.Empty<Cutout>(),new OrbitLight(scene,Sky.Interior,packet.Source));
                 packet=engine.Receivers(live,Array.Empty<Cutout>(),null,null);
                 check(registered.Deferred!.Moving.Length==0 && packet.Moving.Length==0 &&

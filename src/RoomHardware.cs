@@ -45,6 +45,34 @@ internal static class HutchHardware
 
 internal static class ModelLights
 {
+    // The camera supplies the visible point and, when available, its
+    // painted RGB. At the art angle the shader samples the native frame.
+    internal static bool Finish(Scene scene,int owner,Vector3 p,bool glazing,bool torches,
+        float night,Vector3? painted,ref Vector3 tint,ref Vector3 glow)
+    {
+        if((uint)owner>=scene.Proxies.Length)return false;
+        var art=scene.Proxies[owner].Art;
+        float row=p.Y-p.Z;
+        bool sign=art.Design==Design.MapMarket && JojaPanel(p.X-art.X,row-art.Y);
+        if(!(sign && torches) && !(glazing && art.Kind==Kind.Furniture))return sign;
+        int x=(int)MathF.Floor(p.X),y=(int)MathF.Floor(row);
+        Vector3 rgb;
+        if(painted is { } ink)rgb=ink;
+        else
+        {
+            uint c=OrbitArt.Rgb(scene.Frame,y*scene.W+x);
+            rgb=new(c&255,c>>8&255,c>>16&255);
+        }
+        if(sign && torches)glow+=SignLight(rgb);
+        if(glazing && art.Kind==Kind.Furniture)
+        {
+            float glass=Glass(scene.Frame,owner,x,y,night,out var emitted);
+            glow+=emitted+rgb*(glass*.71f);
+            tint*=1-glass;
+        }
+        return sign;
+    }
+
     // Restrict the sky response to measured panes and the active screen
     // to the area inside the bezel. The housing stays normally lit.
     internal static float Glass(Frame frame,int owner,int x,int y,float night,out Vector3 addition)
