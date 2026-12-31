@@ -59,6 +59,23 @@ internal static class FinalSurface
         uint Spring(int id,int x,int y)=>Ink(spring,id,x,y);
         uint Current(int id,int x,int y)=>Ink(atlas,id,x,y);
         var palette=CliffProfile.TurfPalette(Current);
+        int ShortWall(int x,int y)=>built.Tile(x,y,"Buildings","outdoorsTileSheet2");
+        if(asset=="BusStop" && w==65 && h==30 && BusStopNorthCliff.Native(built.Wall,ShortWall))
+        {
+            const int left=BusStopNorthCliff.Left,span=BusStopNorthCliff.Right-left;
+            var shortAtlas=sheets.GetValueOrDefault($"Maps/{season}_outdoorsTileSheet2")??secondary;
+            (uint,bool) Stone(int u,int v)
+            {
+                int x=(u+left)/16,y=v/16;
+                int id=built.Wall(x,y);
+                bool main=id>=0;
+                if(!main)id=ShortWall(x,y);
+                if(id<0 || !CliffVisit.Target(asset,main?"outdoorsTileSheet":"outdoorsTileSheet2",
+                    "Buildings",x,y,id))return default;
+                return (Ink(main?atlas:shortAtlas,id,u&15,v&15),false);
+            }
+            profiles.BusStopNorthCourse=new(new CliffReliefField(span,BusStopNorthCliff.Bottom,Stone,palette));
+        }
         var cache=new Dictionary<CliffArt,CliffProfile>();
         for(int i=0;i<tiles.Length;i++)
         {
@@ -83,6 +100,19 @@ internal static class FinalSurface
         bool seats=!bus || (BusStopBluffs.Connected(landscape) &&
             Height(40,279) is >=24 and <=28 && Height(198,259) is >=54 and <=58 && Height(206,155)==0);
         var dry=terrain.DrySteps().ToArray();
+        // Retain the complete list, including authored side walls and
+        // the backs of overlapping ledges. Check each other field join.
+        bool RetainingEdge(int x,int y,bool south)
+        {
+            for(int u=0;u<16;u++)
+            {
+                int a=x*16+(south?u:16),b=y*16+(south?16:u);
+                if(south?terrain.StairShoulderBack(b*width+a):
+                    terrain.Tile(a,b) is {BusStopBluff:true,Side:1})return true;
+            }
+            return false;
+        }
+        int retaining=dry.Count(e=>RetainingEdge(e.X,e.Y,e.South));
         int turfBreaks=0,capJoints=0;
         string? firstBreak=null;
         int samples=0,pairs=0,steps=0,westSteps=0;
@@ -140,10 +170,10 @@ internal static class FinalSurface
                 Edge(1,0);Edge(0,1);
             }
         }
-        if(westSteps>0 || !seats || turfBreaks>0 || bus && dry.Length!=0)Failures++;
+        if(westSteps>0 || !seats || turfBreaks>0 || bus && dry.Length!=retaining)Failures++;
         return new{name,season,samples,pairs,steps,westSteps,seats,turfBreaks,capJoints,firstBreak,
             layered=landscape!=null,rockSteps=landscape?.Conflicts.Length??0,
-            drySteps=dry.Length,dryEdges=dry.Select(e=>$"{e.X},{e.Y} {(e.South?"S":"E")} {e.Step}"),
+            drySteps=dry.Length,retaining,dryEdges=dry.Select(e=>$"{e.X},{e.Y} {(e.South?"S":"E")} {e.Step}"),
             largest=candidates.OrderByDescending(k=>k.Value).Take(5).Select(t=>$"{t.Key.Item1},{t.Key.Item2}={t.Value}")};
     }
 }

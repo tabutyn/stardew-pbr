@@ -970,6 +970,7 @@ internal sealed partial class Terrain
         RespectCoastEdits();
         FitShoreSeams();
         FitFarmEdges(f);
+        if(composite)ReserveSurfaces(true);
         FitGroundTiers(f);
         FitCliffGrass(f);
         if(composite)ProjectLandscape(f,Landscape!,true);

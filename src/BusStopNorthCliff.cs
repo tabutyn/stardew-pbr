@@ -94,6 +94,9 @@ internal sealed partial class Terrain
             bool wall=cell.Top-cell.Bottom>.62f ||
                 Math.Max(Math.Abs(cell.A-cell.B),Math.Abs(cell.D-cell.C))>1.2f;
             SetHilltopCell(x,y,cell,wall);
+            // The short and tall sheets form one continuous measured
+            // face. Do not project a distant shelf back over its toe.
+            if(Landscape!=null)ReserveSurface(x,y);
         }
     }
 }

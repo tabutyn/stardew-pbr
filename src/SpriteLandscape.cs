@@ -463,6 +463,8 @@ internal sealed partial class SpriteLandscape
     // one sprite and enter through the bottom of the next. Do not stop
     // the lowering at that tile seam or move the adjacent upper field.
     readonly Dictionary<int,Terrain.BankCell[]> approaches=new();
+    readonly HashSet<int> shelfFill=new();
+    internal bool ShelfFill(int x,int y)=>shelfFill.Contains(y*Width+x);
     internal Terrain.BankCell[]? Approach(int x,int y)=>approaches.GetValueOrDefault(y*Width+x);
 
     // A path around the end of a bluff can put both contacts in the
@@ -650,6 +652,7 @@ internal sealed partial class SpriteLandscape
                 for(int u=0;u<16;u++)
                     cells[v*16+u]=new(Z(u,v),Z(u+1,v),Z(u+1,v+1),Z(u,v+1));
                 approaches.Add(i,cells);
+                shelfFill.Add(i);
             }
         }
     }

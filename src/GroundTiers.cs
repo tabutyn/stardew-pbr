@@ -188,7 +188,7 @@ internal sealed partial class Terrain
         {
             for(int y=0;y<h;y+=16)
             for(int x=0;x<w;x+=16)
-                if(!SiteOwned(Tile(x,y)))
+                if(!Reserved(x,y))
                     ClearTierTile(levels,x,y,stride);
         }
         for(int i=0;i<w*h;i++)
@@ -279,7 +279,7 @@ internal sealed partial class Terrain
         }
         for(int j=0;j<tiles.Length;j++)
             if(tiles[j].Cliff is {HasBlades:true} profile &&
-                (frame.TerrainSprites?.Mixed!=true || SiteOwned(tiles[j])))
+                (frame.TerrainSprites?.Mixed!=true || reserved?[j]==true))
                 Plant(j%columns*16,(j/columns+1)*16,profile);
         if(frame.Profiles!=null)
             foreach(var (x,y,profile) in frame.Profiles.CliffsOutsideCrop)Plant(x,y,profile);
@@ -341,7 +341,7 @@ internal sealed partial class Terrain
             bool pocket=p.Asset==null && (world.At(tx,ty+1).Asset?.ShelfDirection is -1 or 1) &&
                 (world.At(tx+1,ty).Asset?.Key is {Family:"outdoorsTileSheet",Id:444} ||
                  world.At(tx-1,ty).Asset?.Key is {Family:"outdoorsTileSheet",Id:441});
-            if(!pocket && p.Asset==null && p.Transition==null && world.Layers(tx,ty)==null &&
+            if(!Reserved(x,y) && !pocket && p.Asset==null && p.Transition==null && world.Layers(tx,ty)==null &&
                 world.ReturnAt(tx,ty)==null && world.Surface(tx,ty)?.Kind is null or ReliefKind.Floor &&
                 !world.Grade(tx,ty,out _) && world.Approach(tx,ty)==null &&
                 !SiteOwned(t with {Material=null}) && !t.Water && !t.Deck && !t.Molten && !t.OrbitBackdrop &&

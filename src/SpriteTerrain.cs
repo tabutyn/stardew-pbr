@@ -76,6 +76,7 @@ internal sealed partial class Terrain
     // Keep projection, picking and layer paint on the same source of
     // support. An explicit map height is independent of editor annotations.
     bool[]? reserved;
+    void ReserveSurface(int x,int y)=>(reserved??=new bool[tiles.Length])[y/16*columns+x/16]=true;
     bool Reserved(int x,int y)=>reserved?[y/16*columns+x/16]==true;
 
     void ReserveSurfaces(bool composite)
@@ -90,6 +91,45 @@ internal sealed partial class Terrain
             for(int y=0;y<h;y++)
             for(int x=0;x<w;x++)
                 if(Edited(y*w+x))(reserved??=new bool[tiles.Length])[y/16*columns+x/16]=true;
+    }
+
+    // A surveyed cliff can replace the crest that sourced a field ramp.
+    // Its downhill tail must not survive alone across the path below.
+    // Walk only infill, never stairs, artist-specified grades or rock.
+    HashSet<int>? DetachedFill(SpriteLandscape world,MapWindow area)
+    {
+        if(reserved==null)return null;
+        int left=area.X/16,top=area.Y/16;
+        var seen=new HashSet<int>();
+        var detached=new HashSet<int>();
+        var group=new List<int>();
+        for(int i=0;i<tiles.Length;i++)
+        {
+            if(reserved[i] || !world.ShelfFill(left+i%columns,top+i/columns) || !seen.Add(i))continue;
+            group.Clear();
+            group.Add(i);
+            bool anchored=false,cut=false;
+            for(int j=0;j<group.Count;j++)
+            {
+                int k=group[j],x=left+k%columns,y=top+k/columns;
+                var p=world.At(x,y);
+                if(p.Asset!=null || p.Transition!=null || world.Layers(x,y)!=null ||
+                   world.Approach(x,y) is not {Length:256} grid ||
+                   grid.Any(c=>Math.Max(c.Top,c.Bottom)>=p.Z+SpriteTile.Rise-.01f))anchored=true;
+                Visit(x-1,y);Visit(x+1,y);Visit(x,y-1);Visit(x,y+1);
+            }
+            if(cut && !anchored)detached.UnionWith(group);
+
+            void Visit(int x,int y)
+            {
+                if((uint)x>=world.Width || (uint)y>=world.Height || !world.ShelfFill(x,y))return;
+                int k=(y-top)*columns+x-left;
+                if((uint)(x-left)>=columns || y<top || k>=tiles.Length){anchored=true;return;}
+                if(reserved[k])cut=true;
+                else if(seen.Add(k))group.Add(k);
+            }
+        }
+        return detached;
     }
 
     internal bool StructuralContact(int x,int y)
@@ -240,12 +280,13 @@ internal sealed partial class Terrain
     // use the ordinary patch emitter with the asset's original corners.
     void ProjectLandscape(Frame frame,SpriteLandscape world,bool composite=false)
     {
-        ReserveSurfaces(composite);
+        if(!composite)ReserveSurfaces(false);
         var area=frame.Area;
         layerX=area.X;layerY=area.Y;
         if(frame.World.PortalStone!=null)portalRear=BackwoodsPortal.Rear(frame.Reconstruction.CliffRise);
         if(!composite && (frame.Profiles!=null || frame.World.Coast!=null))BuildBanks(frame);
         if(frame.Profiles?.TownRiverInk!=null)PrepareTownPool(area);
+        var detached=DetachedFill(world,area);
         var skins=LandscapeTiers(frame,world) is { } levels?new SpriteTile.GroundSkins(levels,w,h):null;
         instanced=new bool[tiles.Length];
         var turns=new List<(int X,int Y,bool West,Vector3[] Path,int SideEnd)>();
@@ -262,7 +303,7 @@ internal sealed partial class Terrain
             int left=tx*16-area.X,top=ty*16-area.Y;
             if(Reserved(Math.Max(0,left),Math.Max(0,top)))continue;
             bool whole=left>=0 && top>=0 && left+16<=w && top+16<=h && (left&15)==0 && (top&15)==0;
-            var apron=world.Approach(tx,ty);
+            var apron=detached?.Contains(top/16*columns+left/16)==true?null:world.Approach(tx,ty);
             var run=world.ReturnAt(tx,ty);
             var spill=frame.World.Fall?.Curtain(left,top);
             if(spill!=null && (Tile(Math.Max(0,left),Math.Max(0,top)).SiteSurface ||

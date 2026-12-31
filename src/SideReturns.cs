@@ -336,7 +336,16 @@ internal sealed partial class Terrain
                     if(!HilltopDry(Tile(x,y)) || !IsFace(i) && !tread)continue;
                     if(IsRamp(near) || HasCorners(near))
                     {
-                        var (a,b)=HasCorners(near)?(Corners(near).Top,Corners(near).Bottom):Edges(near);
+                        // Extend the actual shared edge into the transparent
+                        // margin. Averaging across the neighbour tears every
+                        // sloped return by half a pixel of lateral relief.
+                        float a,b;
+                        if(HasCorners(near))
+                        {
+                            var floor=Corners(near);
+                            (a,b)=side>0?(floor.A,floor.D):(floor.B,floor.C);
+                        }
+                        else (a,b)=Edges(near);
                         SetHilltopCell(x,y,new(a,a,b,b),false);
                     }
                     else SetHilltopFlat(x,y,Level(outside,y));
