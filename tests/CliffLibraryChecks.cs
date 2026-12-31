@@ -23,7 +23,7 @@ internal static class CliffLibraryChecks
             CliffVisit.ForAsset(@"Maps\Town-Christmas") is {Source:"Town-Christmas"} &&
             CliffVisit.ForAsset("Maps/Forest") is {Source:"Forest",Through:null} &&
             CliffVisit.ForAsset("Maps/FarmHouse")==null,
-            "walkthrough direct entry selects the exact live layout and skips cutaway and foam variants");
+            "the asset lookup selects the exact live layout and skips cutaway and foam variants");
         var idSet=native.SelectMany(p=>p.Models).ToHashSet();
         check(pages.Length==4 && native.Length==43 && native.Sum(p=>p.Visits.Length)==135 &&
             CliffVisit.Stops.Any(v=>v is {Source:"Farm",X:39,Y:48,Label:"South pond"}) &&
@@ -953,7 +953,7 @@ internal static class CliffLibraryChecks
         check(Enumerable.Range(0,w*h).All(i=>live.Height[i]==rebuilt.Height[i] && live.Height[i]==preview.Height(i)) &&
             !bare.HasElevationEdits && preview.Height(20)==rise && preview.Height(130*w+20)==0 &&
             preview.AuthoredRise(24,93)==rise,
-            "game, the terrain editor and live edits use the same mesh rise without changing the stored Farm drawing");
+            "scene publication and terrain assembly agree on mesh rise without changing the stored Farm drawing");
         check(Enumerable.Range(64,64).All(y=>Enumerable.Range(18,28).All(x=>
             preview.Height(y*w+x)==yard.Height(y*w+x))) &&
             preview.Height(126*w+25)>0 && preview.Height(126*w+22)==0,
@@ -967,7 +967,7 @@ internal static class CliffLibraryChecks
         var loaded=new Terrain(seasonal,tiles);
         check(seasonal.ElevationEdits!.NativeGuides.Length>0 && loaded.FittedRockColumns==32 &&
             Enumerable.Range(0,w*h).All(i=>loaded.Height(i)==preview.Height(i)),
-            "a bundled seasonal survey loads the same Farm rock mesh as the terrain editor");
+            "the seasonal and saved guides resolve to the same Farm rock mesh");
         // Include an adjoining measured stack so this crop uses the fitted course.
         const int caveWidth=128;
         var caveTiles=new TileInfo[caveWidth*h/256];

@@ -1,12 +1,12 @@
 # Cliff and base coverage
 
-Choose **X → Scenes → By topic → Cliffs** for a formation, or find the same view **By place**. Use **[** and **]** for adjacent stops. Choose **Return to starting spot** to go back. Live places keep their characters and interactions. Alternate maps and cutaways use the yard with their native terrain guides and tile coordinates.
+Use **X → Scenes → By topic → Cliffs** or **By place** to reach an available formation. Live locations keep their characters, map geometry and interactions. Return to the panel to choose another location.
 
 ## Finding a frame
 
 Search [coverage.json](coverage.json) under `nativeReview.springGuide` for a review ID, such as `cliff:outdoorsTileSheet:371`. Each group lists a map and the name of a nearby stop. [CliffVisits.json](../../src/CliffVisits.json) gives the stop order and coordinates. Next review sorts destinations by review priority while the topic list stays in map order. Notes stay attached to the clicked location and approvals use the frame revision in [sprite-inventory.json](../../sprite-inventory.json).
 
-The 135 stops span 39 original layouts. Two additional pages freeze the alternate wave frame in Beach Farm and Island West. Two cutaways expose nine completely covered frames. Forest stops at Buildings to expose the stones behind the falls and foreground. Beach Farm stops at Back2 to show the concealed ends of its rock courses. These alternate views have separate note locations. The review queue uses these native arrangements for all cliff pages. The compact stair and cliff layouts are used by the automated geometry tests.
+The recorded stops span 39 original layouts. The scanner can also compare two alternate wave frames and two layer cutaways exposing nine covered frames. Those variants are offline measurements. Only the corresponding native layouts are travel destinations. The compact formations in the tests exercise joins with controlled inputs.
 
 ## What the scan found
 

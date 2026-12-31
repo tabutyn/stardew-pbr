@@ -1,0 +1,48 @@
+# One world for play and inspection
+
+Start [Stardew PBR - Latest](tools/launch/README.md). Press **X** to select a native location or inspect the scene already on screen. Orbit changes the camera. **Q** compares with the game's original art. **C** cycles the selected diagnostic views. All remastered views use the current scene and live poses.
+
+## Follow a surface through the engine
+
+| Step | Owner | What to change here |
+| --- | --- | --- |
+| 1. Read native data | [Game](src/Game/Capture.cs) and [map adapter](src/Game/Maps/MapTerrain.cs) | Collect layers, map dimensions, sprite frames and changes to live objects. Convert game types at the boundary. |
+| 2. Identify an asset | [Content](src/Content) | Add a reusable shape, paint fit and material. Keep the stable ID when revising geometry. [CliffAtlas](src/Content/CliffAtlas.cs) classifies native cliff art. [RoomCatalog](src/Content/RoomCatalog.cs) registers the Saloon and Manor families and rejects duplicate designs. |
+| 3. Resolve placement | [WorldBuilder](src/World/WorldBuilder.cs) and [guides](src/World/Guides) | Resolve support, joins and replacement of previous patches before publication. Describe regional anchors in [location data](src/Content/Locations). Only competing stair patches currently use the explicit priority policy. |
+| 4. Assemble the scene | [WorldAssembly](src/World/WorldAssembly.cs) and [WorldModels](src/World/WorldModels.cs) | Emit joined terrain, indexed model instances and transforms. The scene owns cached ground and caster geometry. Reuse it across camera changes. |
+| 5. Shade a view | [Rendering](src/Rendering) | Gameplay resolves native sprite coverage. Orbit rasterizes the scene from the selected angle. Both encode visible surfaces through [Receiver](src/Rendering/GpuFrame.cs) and use the [GPU compositor](src/Rendering/GpuComposite.cs). [PoseSnapshot](src/Rendering/ActorCoverage.cs) detects changed cutouts even if the caller reuses an array. |
+| 6. Inspect the result | [Developer](src/Developer) and [X panel](src/Game/Developer/DeveloperPanel.cs) | Request a location, view or setting. Pick the displayed surface for feedback. Keep the saved decisions separate from the [packaged catalog](src/Content/SpriteCatalog.cs). |
+
+For a new instance of an existing sprite, start with its native match and transform. If a patch or shadow is missing, trace the owner and its support through publication. Compare depth, normals, material and caster membership before changing lighting. A new camera or diagnostic must not create another placement rule. See [rendering details](RENDERING.md) for GPU requirements and the CPU fallback. A fallback result cannot validate a hardware run.
+
+## What builds where
+
+The [mod](src/StardewPBR.csproj) ships as one .NET 6 DLL. The [offline core](core/StardewPBR.Core.csproj) compiles the same Content, World and Rendering sources on .NET 8 without game hooks, developer controls or the test executable. Reintroducing a dependency on them breaks the core build. [DepthComparison](core/DepthComparison.cs) is an offline measurement helper. The [tests](tests/Tests.csproj) reference the core and compile the developer controls. [Map scanners](tools/MapAudit.targets) reference the core and share the xTile adapter sources. All use the same [embedded data](src/WorldResources.targets).
+
+The engine still contains location-specific measurements. Keep those at the asset or placement boundary. The catalog migration began with the Saloon and Manor. Migrate other families when their art changes and keep the existing model and note IDs.
+
+## Check a change
+
+Start with a focused group. Each group reports its assertion count and elapsed time. The full run remains available. GPU measurements and installed-map scans are separate.
+
+```sh
+dotnet run --project tests -c Release -- --list
+dotnet run --project tests -c Release -- --suite ArchitectureChecks
+dotnet run --project tests -c Release -- --suite RampChecks
+dotnet run --project tests -c Release
+dotnet run --project tests -c Release -- --gpu-check
+```
+
+Use `--verbose` to show individual assertions. For [terrain comparisons](tools/world-audit/README.md), set `game` to the SMAPI assembly folder and `content` to your installed Content folder. Run the same commands before and after a change with the same assets. Keep reports outside the repository.
+
+```sh
+dotnet build src -c Release -p:GamePath="$game"
+dotnet build tools/world-audit -c Release -p:GamePath="$game"
+dotnet tools/world-audit/bin/Release/net8.0/WorldAudit.dll "$content" --fingerprint --overlap > layouts.tsv
+dotnet tools/world-audit/bin/Release/net8.0/WorldAudit.dll "$content" Farm_Mining --claims > farm.tsv 2> decisions.txt
+dotnet run --project tests -c Release -- --survey-audit
+```
+
+Use the runtime architecture compatible with the game libraries. On Apple silicon the installed x64 game libraries may require an x64 .NET runtime for the map tools. See the [cliff](tools/cliff-audit/README.md) and [water](tools/water-audit/README.md) scans for broader coverage.
+
+A matching fingerprint shows that the sampled geometry stayed stable. It cannot tell you whether a gap already existed. Record defects separately in [TODO.md](TODO.md) with the layout, coordinates and first failing stage. For changes to moving objects, also check a pose change and removal, then compare the uncovered surface with a clean scene. Verify X, orbit and a saved pin in a private copy of a save.

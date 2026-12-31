@@ -45,7 +45,7 @@ internal static class ResourceReviewChecks
                 var placed=PropShape.Make(Kind.Prop,pixels,flip,forage:form)!;
                 var loose=new DropGeometry.Art(pixels,form).Fit(1,0,0,flip)!;
                 check(form!=ForageForm.None && Covers(placed,flip) && Covers(loose,flip),
-                    $"pickup {id} has matching solid coverage in the yard and as loose debris (flip {flip})");
+                    $"pickup {id} has matching solid coverage when placed and as loose debris (flip {flip})");
             }
             var gravel=PropShape.Make(Kind.Rock,pixels,flip,boulder:Boulder.OreDebris)!;
             check(gravel.Top<=4.31f && Covers(gravel,flip),$"three low stone lobes share the debris stencil (flip {flip})");

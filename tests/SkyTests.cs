@@ -62,7 +62,7 @@ internal static class SkyTests
         var hours=new[]{720,960,1170,1320,360,540};
         check(hours.All(h=>(dial=dial.ReviewStep(0,false,false)).PreviewMinutes==h) &&
             dial.ReviewStep(0,true,false).ReviewStep(0,true,false).PreviewMinutes==1320,
-            "review clock cycles dawn through night in both directions from the yard morning");
+            "the preview clock cycles dawn through night in both directions");
         check(dial.ReviewStep(0,false,true).PreviewMinutes==550 && dial.ReviewStep(0,true,true).PreviewMinutes==530 &&
             dial.ToggleSweep(2).ReviewStep(2,false,true) is {Sweeping:false,PreviewMinutes:370},
             "fine review time changes by ten minutes and stops an active sweep");

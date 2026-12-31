@@ -954,7 +954,7 @@ internal static class GeometryTests
         check(Enumerable.Range(0,Builder.HutCount).Select(i=>Builder.HutReviewU(i,false)).SequenceEqual(new[]{0,48,96}) &&
               Enumerable.Range(0,Builder.HutCount).Select(i=>Builder.HutReviewU(i,true)).SequenceEqual(new[]{0,48,144}) &&
               !Builder.HutFrame("buildings/junimo hut",0,0,256,64),
-            "the yard selects three individual hut frames and never the full seasonal sheet");
+            "hut selection uses three individual frames from the seasonal sheet");
         const int yardWidth=224;
         var huts=Enumerable.Range(0,Builder.HutCount).Select(i=>hutSprite with {X=hutLeft+i*Builder.HutStride}).ToArray();
         var pixels=new int[yardWidth*hutMap];

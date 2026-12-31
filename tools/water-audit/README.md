@@ -2,7 +2,7 @@
 
 [The inventory](inventory.json) records the base game’s stationary water sources, overlays and shoreline candidates. It contains frame numbers and placements. It ships no game textures or maps.
 
-Start with the [water review checklist](REVIEW.md). Use **X → Scenes → By topic → Water** for the map tour.
+Start with the [water review checklist](REVIEW.md). Use **X → Scenes → By topic → Water** to find live locations.
 
 ## Rebuild
 
@@ -26,7 +26,7 @@ The Mac scan of 1.6.15 found 259 base layouts and 116 textures. It checked 614,1
 
 ## Reconstructing a bed
 
-[LakeBed](../../src/LakeBed.cs) uses the resolved wet footprint. A distance transform on its corners gives the grade at each shared mesh vertex. A one-tile channel only gets half a tile from either bank. The deepest parts of wide ponds stay level. Depth is below the local water level, in stored source-height units.
+[LakeBed](../../src/World/Water/LakeBed.cs) uses the resolved wet footprint. A distance transform on its corners gives the grade at each shared mesh vertex. A one-tile channel only gets half a tile from either bank. The deepest parts of wide ponds stay level. Depth is below the local water level, in stored source-height units.
 
 | Distance from shore in tiles | 0 | 0.5 | 1 | 1.5 | 2 or more |
 | --- | ---: | ---: | ---: | ---: | ---: |
@@ -35,7 +35,7 @@ The Mac scan of 1.6.15 found 259 base layouts and 116 textures. It checked 614,1
 
 The fitted bank, exposed water and floor have separate roles. The floor continues beneath a plank. The surface remains available for reflections, wake displacement and picking. Molten pools and the Sewer retain their dedicated treatment. The bed uses stationary map swatches where available and a neutral sediment material on unmapped sheets. A scene caches the projected floor for the native view. Orbit and the light meshes use the same triangles. The elevation overlay measures the submerged terrain using the same triangle split.
 
-Run the Release test suite for corner, margin, deck, flat-center, material, lighting and camera checks. Inspect the river in front of the developer yard, then choose **X → Scenes → By place → Farm → South pond**. Left-drag to orbit. In **Graphics**, select **Orbit water** to cycle between normal, transparent and hidden water. Choose **Untextured mesh** for the geometry. **Q** compares the original artwork. Choose **Edit terrain here** in Scenes and use **V** for the height map.
+Run the Release test suite for corner, margin, deck, flat-center, material, lighting and camera checks. Choose **X → Scenes → By place → Farm → South pond**. Left-drag to orbit. In **Graphics**, select **Orbit water** to cycle between normal, transparent and hidden water. Choose **Untextured mesh** for the geometry. **Q** compares the original artwork. Use **Graphics → Inspection views → Height** for the height map.
 
 ## Swimming and light
 
@@ -43,4 +43,4 @@ Each lane takes its depth from the floor at its centre. When a turn or dive appr
 
 In RGB, the visible floor contribution falls from 89% at the lip to about 34% under 16 units of water before surface reflections. Fish fade with their own submersion. The GPU lights the transmitted sediment independently of the native blue water color. Move the cursor across a reflected figure to check that the image bends with the moving wake and settles afterward. In orbit, the planar reflection pass supports a single water level per scene.
 
-The seasonal fixtures exercise the developer yard river and Standard Farm south pond. The inventory lists other layouts for region-specific validation.
+The seasonal fixtures exercise the river test fixture and Standard Farm south pond. The inventory lists other layouts for region-specific validation.

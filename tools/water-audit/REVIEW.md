@@ -1,19 +1,17 @@
 # Water review checklist
 
-Start **Stardew PBR - Latest**. In **X → Scenes → By topic → Water**, choose **Town SW bend** or any other stop. **[** and **]** move between stops. To visit the same place by region, use **By place → Town**. Choose **Return to starting spot** in Scenes to go back.
+Start **Stardew PBR - Latest**. Press **X → Scenes → By topic → Water** and choose **Town SW bend**, or use **By place** to find a specific location. Travel moves the farmer in the current save. Use a disposable save when testing changes you do not want to keep.
 
-The [100 stops](../../src/WaterVisits.json) cover 47 layouts. The tour visits the live map where available. Unloaded farm types, festivals, mine floors and cutaways use their original map assets as yard exhibits. **Shoreline** contains the assembled sprite comparisons.
-
-To resume, open **X → Scenes → By topic → Water** and choose the stop by name. The numbers below group stops by map. The checklist is manual. **P** approves an individual model and does not check off a map.
+The [100 recorded stops](../../src/WaterVisits.json) cover 47 layouts. The menu filters them to the actual maps registered in the current world. Alternate farms need the corresponding save. Check event layouts during the event or use the offline scanner. The numbers below group the manual checklist by map. **P** applies to an individual model revision.
 
 ## At each stop
 
 1. **Find the join.** Walk along the edge. Press **Q** to compare Original and PBR from the same position. Watch for a notch, an isolated square of dry ground or a reflection ending on a straight tile boundary.
 2. **Look below the surface.** Return to PBR. Left-drag to orbit. Use **X → Graphics → Orbit water** once for transparent water and again to hide the surface. The bed should descend from the lip and level out about two tiles offshore where there is room. Narrow channels can stay shallow. Look along the bank from both directions. If the far end disappears, walk closer and check it again near the center of the view.
 3. **Check motion.** Use **Orbit water** to restore water and **Esc** to leave orbit. Move the cursor across a bend and stop. Ripples should reach the bank, distort the reflection and settle. Watch a fish turn over the shallows. Check its shadow, fins and depth fade. A floating leaf should cast a shadow while the bed continues underneath.
-4. **Report a fault.** Point at the exact spot, press **Z**, describe the failure and press **Enter**. Include the map number, stop and view, for example “01 SW bend, hidden water, gap under the second diagonal.” Report positions even when the spot has no model name. Check off a row after visiting all its stops.
+4. **Report a fault.** Point at the exact spot, press **Z**, describe the failure and save with **Enter** while walking or **Ctrl+Enter** in orbit. Include the map number, stop and view, for example “01 SW bend, hidden water, gap under the second diagonal.” Report positions even when the spot has no model name. Check off a row after visiting all its stops.
 
-The tour uses sample fish from the Mountain pool where the water fits a safe path. Fish in a review copy do not predict catches. In a live save, check location, season, weather and time. For example, the [Standard Farm ponds](https://stardewvalleywiki.com/Farm_Pond) normally yield trash.
+Fish indicate available swimming paths. Check the native fishing rules separately for catch eligibility.
 
 ## First pass
 
