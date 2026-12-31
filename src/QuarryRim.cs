@@ -6,26 +6,6 @@ internal sealed partial class Terrain
     internal bool QuarryWall(int i)=>quarryWalls.ContainsKey(i);
     internal bool QuarryReturn(int i)=>quarryWalls.GetValueOrDefault(i);
 
-    readonly record struct RockCourse(int Lip,int Toe,float Main,int Upper,int Lower)
-    {
-        internal float Z(int row)
-        {
-            if(row<=Lip)return Upper;
-            if(row>=Toe)return Lower;
-            // The projected row includes the rise. Add only positive
-            // advance along world Y as each edge runs into one wall plane.
-            static float Ease(float x)
-            {
-                float t=System.Math.Clamp(x,0,1);
-                return t*t*(3-2*t);
-            }
-            float reach=12;
-            float top=Main-Lip-Upper,baseRun=Toe+Lower-Main;
-            float shift=top*Ease((row-Lip)/reach)+baseRun*Ease(1-(Toe-row)/reach);
-            return Upper-(row-Lip)+shift;
-        }
-    }
-
     // The lip moves from the rear 391/416 tiles through the two corners
     // and onto the long lower return. The edge steps are the measured
     // opaque outline of those atlas tiles, smoothed between their bends.
@@ -50,7 +30,7 @@ internal sealed partial class Terrain
         int low=tiles.Any(t=>t.LakeGorge)?0:WalkLevels.Rise,upper=low+2*WalkLevels.Rise;
         var area=f.Area;
         var art=f.Profiles;
-        RockCourse Edge(int x)
+        RockSection Edge(int x)
         {
             int col=x/16;
             int shift=col<=104?0:col==105?2*(x%16):32;
@@ -61,7 +41,7 @@ internal sealed partial class Terrain
             int rim=art?.Lip(local,lip-area.Y-5,lip-area.Y+10,lip-area.Y)??lip-area.Y;
             float main=System.MathF.Max(rim,lip-area.Y+8)+upper;
             int toe=System.Math.Max(284+shift-area.Y,(int)System.MathF.Ceiling(main)-low);
-            return new(rim,toe,main,upper,low);
+            return RockSection.FromFront(rim,toe,low,upper,main);
         }
         float ShelfWeight(float row,float x)
         {
@@ -76,9 +56,9 @@ internal sealed partial class Terrain
             float left=first+EastGorgeEdge(row+area.Y);
             return Math.Clamp((x-left)/6,0,1);
         }
-        float Height(RockCourse rock,int row,int x)
+        float Height(RockSection rock,int row,int x)
         {
-            float exposed=Math.Clamp(rock.Z(row),low,upper)-low;
+            float exposed=rock.Height(row);
             // The left ledge is one course above the gorge. The cave
             // bluff rises separately from that ledge.
             return FloorWeight(row,x)*(low+ShelfWeight(row,x)*exposed);
@@ -98,14 +78,11 @@ internal sealed partial class Terrain
                 if(tile.Water || tile.Deck || tile.SurfaceZ.HasValue || tile.Material!=null || tile.Stair!=0 || IsRamp(i))continue;
                 var cell=new BankCell(Height(west,y,x+area.X),Height(east,y,x+1+area.X),
                     Height(east,y+1,x+1+area.X),Height(west,y+1,x+area.X));
-                traced.Remove(i);
-                crossGrades.Remove(i);
-                gradedCourses.Remove(i);
+                world.Clear(i);
                 face[i]=0;
                 elevation[i]=(short)System.MathF.Floor(cell.Center);
                 if(cell.A==cell.B && cell.A==cell.C && cell.A==cell.D)continue;
-                face[i]=16;
-                gradedCourses[i]=cell;
+                Constrain(i,cell,true);
                 float shelf=ShelfWeight(y+.5f,x+area.X+.5f);
                 float lower=FloorWeight(y+.5f,x+area.X+.5f);
                 quarryWalls.Add(i,shelf>0 && shelf<1 || lower>0 && lower<1);

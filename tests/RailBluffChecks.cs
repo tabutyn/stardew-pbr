@@ -4,6 +4,67 @@ internal static class RailBluffChecks
 {
     internal static void Run(Action<bool,string> check)
     {
+        // Review 243c9a25. Crop through the west course so the test cannot
+        // pass by building a different branch for a whole-map capture.
+        var excerpt=new Frame(32,128,new byte[32*128*3],new int[32*128],
+            new[]{new Sprite(Kind.Ground,0,0,32,128)},Array.Empty<System.Numerics.Vector2>(),
+            Tiles:Enumerable.Repeat(new TileInfo(false,RailBluffBand:RailApproach.WestWall),16).ToArray(),
+            Area:new(224,480,32,128))
+            {TerrainSprites=new TerrainSpriteMap.Builder(70,62,TerrainLayout.Outdoor).Finish(),
+             Reconstruction=Reconstruction.Game,FixedTerraces=true};
+        var marked=new Scene(excerpt);
+        var land=marked.Terrain!;
+        int Pin(int y)=>(y-480)*32+9;
+        float H(int y)=>land.Height(Pin(y));
+        check(land.Published && land.SourceAt(Pin(581))==SurfaceInput.Landmark &&
+            land.ContributorAt(Pin(581))==nameof(RailBluff.SurveyRailroad) &&
+            land.GradedCourse(Pin(581)) && Math.Abs(marked.Pick(9,101).Point.Z-H(581))<.0001f,
+            "the marked Railroad wall is the published survey surface used by picking");
+        check(H(495)==60 && H(607)==0 && Enumerable.Range(522,60).All(y=>
+            Math.Abs(H(y)-H(y+1)-1/1.09f)<.0001f && marked.SurfaceNormal[Pin(y)].Y>.99f),
+            "the station face has one pitch up to both shoulders and flat adjacent landings");
+        var plain=new RockSection(497,607,60,552);
+        var rough=new RockSection(504,599,60,552);
+        check(Enumerable.Range(521,63).All(row=>plain.Height(row)==rough.Height(row)) &&
+            plain.Height(501)!=rough.Height(501) && plain.Height(604)!=rough.Height(604),
+            "uneven lip and toe paint cut the shoulders without corrugating the body");
+        check(Enumerable.Range(64,317).All(x=>{
+            var guide=RailApproach.WestGuide(x);
+            var wall=new RockSection(guide.Lip,guide.Toe,60);
+            return Enumerable.Range(440,241).All(y=>wall.Height(y)-wall.Height(y+1) is >=0 and <=1.0001f);
+        }),"the western station bends never reverse Y or fold a wall under the platform");
+
+        var build=new WorldBuilder(1){Stage=SurfaceInput.Stone};
+        build.Place(0,new(4,4,3,3),16,"face");
+        build.Publish();
+        var revision=new WorldBuilder(build);
+        revision.Place(0,new(7,7,8,8),15,"grade");
+        revision.Publish();
+        bool locked=false;
+        try {build.Forms[0]=0;} catch(InvalidOperationException){locked=true;}
+        check(locked && build.Cell(0).Center==3.5f && build.Contributor(0)=="face" &&
+            revision.Forms[0]==15 && revision.Levels[0]==7 && revision.Source(0)==SurfaceInput.Editor &&
+            revision.Cell(0).Center==7.5f && revision.Contributor(0)=="grade",
+            "a revised surface replaces geometry and attribution without modifying the visible frame");
+        var crossing=new WorldBuilder(build){Stage=SurfaceInput.Shore};
+        crossing.Place(0,new(0,0,-.25f,-.25f),14,"bank");
+        var ramp=new WorldBuilder(crossing){Stage=SurfaceInput.Landing};
+        ramp.Place(0,new(2,2,1.5f,1.5f),6,"stair");
+        check(crossing.Contributor(0)=="bank" && crossing.Cell(0).Center==-.125f &&
+            crossing.Levels[0]==-1 && ramp.Contributor(0)=="stair" && ramp.Cell(0).Center==1.75f,
+            "bank, wall and stair ownership move with the fractional contact in separate revisions");
+        ramp.Forms[0]=0;
+        check(ramp.Contributor(0)==nameof(SurfaceInput.Landing),
+            "removing a stair does not expose an older fractional patch");
+        foreach(var layout in Enum.GetValues<TerrainLayout>())
+        {
+            var ground=excerpt with {Tiles=Enumerable.Repeat(new TileInfo(false),16).ToArray(),
+                TerrainSprites=new TerrainSpriteMap.Builder(70,62,layout).Finish()};
+            var resolved=new Terrain(ground,ground.Tiles!);
+            check(resolved.Published && float.IsFinite(resolved.Height(0)),
+                $"shared terrain publication includes {layout} input");
+        }
+
         int Walls(int x,int y)=>(x,y) switch
         {
             (27,35)=>542,(38,35)=>543,(52,35)=>543,(38,30)=>493,_=>-1
@@ -20,11 +81,12 @@ internal static class RailBluffChecks
             RailBluff.Band(24,34,40,false)==RailBluff.Stair &&
             RailBluff.Band(38,37,-1,false)==0 && RailBluff.Band(54,31,493,false)==0,
             "mixed rock remains part of the same course while the path, track and tunnel stay separate");
-        check(RailBluff.Height(468,468,574)==60 && RailBluff.Height(574,468,574)==0 &&
+        static float RockHeight(int y,int lip,int toe)=>RockSection.Between(lip,toe,WalkLevels.Rise).Height(y);
+        check(RockHeight(468,468,574)==60 && RockHeight(574,468,574)==0 &&
             new[]{(468,574),(475,566),(461,575)}.All(bounds=>
                 Enumerable.Range(bounds.Item1,bounds.Item2-bounds.Item1).All(y=>
-                    RailBluff.Height(y,bounds.Item1,bounds.Item2)>=RailBluff.Height(y+1,bounds.Item1,bounds.Item2) &&
-                    RailBluff.Height(y,bounds.Item1,bounds.Item2)-RailBluff.Height(y+1,bounds.Item1,bounds.Item2)<1)),
+                    RockHeight(y,bounds.Item1,bounds.Item2)>=RockHeight(y+1,bounds.Item1,bounds.Item2) &&
+                    RockHeight(y,bounds.Item1,bounds.Item2)-RockHeight(y+1,bounds.Item1,bounds.Item2)<1)),
             "the painted railroad face joins both landings without folding through the camera");
         var terrace=RailBluff.Terrace((x,y)=>y==28 || x==24 || x==53 && y==23);
         check(terrace.Contains((24,23)) && terrace.Contains((51,28)) &&
@@ -138,7 +200,7 @@ internal static class RailBluffChecks
         check(Enumerable.Range(62*16,128).All(x=>{
             var (start,end)=RailApproach.Yard(x);
             var p=RailBasin.Portal(start,end);
-            return p.Toe<=688 && p.Toe-p.Lip>60 && RailBluff.Height(688,p.Lip,p.Toe)==0;
+            return p.Toe<=688 && p.Toe-p.Lip>60 && RockHeight(688,p.Lip,p.Toe)==0;
         }),"no track-facing return folds over the tunnel's rear jamb");
 
         const int width=32;
@@ -159,7 +221,7 @@ internal static class RailBluffChecks
         var full=NorthWall(16,144,true);
         var cut=NorthWall(96,64,true);
         var nominal=NorthWall(96,64,false);
-        check(cut.Terrain!.Height(8)!=nominal.Terrain!.Height(8) &&
+        check(cut.Terrain!.Height(8)==nominal.Terrain!.Height(8) && cut.Terrain.Height(width*40+8)!=nominal.Terrain.Height(width*40+8) &&
             Enumerable.Range(0,width*64).All(i=>
                 cut.Terrain.Height(i)==full.Terrain!.Height(i+width*80) &&
                 cut.SurfaceNormal[i]==full.SurfaceNormal[i+width*80] &&

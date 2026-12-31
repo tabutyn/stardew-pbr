@@ -59,7 +59,7 @@ internal sealed partial class Terrain
             if(!tile.FourCornersWest || !HilltopDry(tile) || IsRamp(i) || Bank(i) ||
                 CoastAt(x,y)!=null || row>=144 && IsFace(i))continue;
             float Z(int u,int v)=>FourCornersWestTerrace.Height(col+u,row+v);
-            SetHilltopCell(x,y,new BankCell(Z(0,0),Z(1,0),Z(1,1),Z(0,1)),IsFace(i));
+            SurveyCell(x,y,new BankCell(Z(0,0),Z(1,0),Z(1,1),Z(0,1)),IsFace(i));
         }
     }
 }

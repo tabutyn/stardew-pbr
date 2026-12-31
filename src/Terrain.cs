@@ -52,13 +52,13 @@ internal sealed partial class Terrain
     internal readonly bool HasOrbitBackdrop,HasMeadowCreek;
     readonly bool[]? orbitMatte;
     readonly RimApproaches? rim;
-    short[] elevation;
+    WorldBuilder.Grid<short> elevation;
     // 0 horizontal, 1..5 vertical face, 6 stair, 8 traced stone,
     // 9 diagonal, 10 return, 11 plank, 12 profile knot, 13 exposed path,
     // 14 sloped bank, 15 an incline with both longitudinal and lateral grades,
     // 16 a wall whose foundation spans an inclined ground surface.
     // Keep the per-pixel storage bounded.
-    byte[] face;
+    WorldBuilder.Grid<byte> face;
     public readonly List<GroundRamp> Ramps=new();
     readonly byte[] distance;
     short[] floor;
@@ -513,7 +513,7 @@ internal sealed partial class Terrain
                 x<ramp.Left?ramp.Left-left:right-ramp.Right);
             for(int y=first;y<ramp.Top;y++)
             for(int x=left;x<right;x++)
-                SetHilltopCell(x,y,new(Z(x,y),Z(x+1,y),Z(x+1,y+1),Z(x,y+1)),false);
+                SurveyCell(x,y,new(Z(x,y),Z(x+1,y),Z(x+1,y+1),Z(x,y+1)),false);
         }
     }
 
@@ -538,8 +538,10 @@ internal sealed partial class Terrain
         rim=f.World.Rim;
         if(tiles.Length!=columns*((h+15)/16))throw new ArgumentException("Terrain size mismatch");
         int n=w*h;
-        elevation=new short[n];floor=new short[n];
-        face=new byte[n];
+        world=new WorldBuilder(n);
+        elevation=world.Levels;
+        face=world.Forms;
+        floor=new short[n];
         distance=new byte[n];
         // The native Forest survey solves the complete connected fields
         // and stairs. A cropped walk solve can lift a bank before the
@@ -608,15 +610,44 @@ internal sealed partial class Terrain
             bool basket=tile.Water && !cap && f.Sprites[f.Owner[i]].Design==Design.CrabPot;
             elevation[i]=datum>=0?(short)datum:(short)Math.Clamp(water || basket?tile.WaterZ??inlandWater:tile.SurfaceZ??0,-64,96);
         }
-        if(assembled)
+        // All layouts use the same finish. A complete landscape already
+        // supplied its connected levels. Mixed maps also supply measured
+        // constraints for the cells that have no reusable tile placement.
+        if(!assembled)
         {
-            ProjectLandscape(f,Landscape!);
-            FitPortal(f);
-            deckLevels=planks.Values.Distinct().ToArray();
-            FitShoreSeams();
-            FinishFloor(f);
-            return;
+            world.Stage=SurfaceInput.Course;
+            CollectConstraints(f,hilltop,quarry,westGorge,upperQuarry,walk,Datum,At);
         }
+        if(assembled)PlaceLandscape(f,false);
+        deckLevels=planks.Values.Distinct().ToArray();
+        world.Stage=SurfaceInput.Opening;
+        FitPortal(f);
+        world.Stage=SurfaceInput.Shore;
+        if(!assembled)RespectCoastEdits();
+        FitShoreSeams();
+        if(!assembled)
+        {
+            world.Stage=SurfaceInput.Turf;
+            FitFarmEdges(f);
+            if(composite)ReserveSurfaces(true);
+            FitGroundTiers(f);
+            FitCliffGrass(f);
+        }
+        if(composite)PlaceLandscape(f,true);
+        world.Stage=SurfaceInput.Crossing;
+        FinishFloor(f);
+        world.Publish();
+    }
+
+    void PlaceLandscape(Frame frame,bool mixed)
+    {
+        world.Stage=SurfaceInput.Sprite;
+        ProjectLandscape(frame,Landscape!,mixed);
+    }
+
+    void CollectConstraints(Frame f,bool hilltop,bool quarry,bool westGorge,bool upperQuarry,
+        short[]? walk,Func<int,int,int> Datum,Func<int,Kind> At)
+    {
         if(!f.FarmCliffs && tiles.Any(tile=>tile.EastApron))FitIslandApron(f.Area);
         // Read the terrain underneath foliage and use the fractional
         // position of the drawn cliff edge when picking.
@@ -786,6 +817,7 @@ internal sealed partial class Terrain
                 ConnectShortTimberRamps(y/16);
             }
         }
+        world.Stage=SurfaceInput.Landing;
         if(walk!=null)
         {
             // Landings are authoritative even when a decorative rock stack
@@ -810,6 +842,7 @@ internal sealed partial class Terrain
                     SetIncline((y+v)*w+u,low+v*grade,low+(v+1)*grade);
             }
         }
+        world.Stage=SurfaceInput.Stone;
         if(!f.FarmCliffs && f.Profiles!=null)
         {
             foreach(var (i,toe) in f.Profiles.CliffCaps)
@@ -827,6 +860,7 @@ internal sealed partial class Terrain
                     FitHilltopStairCliff(f.Profiles,f.Area,ramp);
             }
         }
+        world.Stage=SurfaceInput.Landmark;
         FitMineWalls(f);
         FitSummitEdges(f.World.SummitCollar);
         FitTunnelWalls(f.Area);
@@ -843,6 +877,7 @@ internal sealed partial class Terrain
                     SetIncline(y*w+x,IslandTreehouseArt.ConnectedHeight(row),IslandTreehouseArt.ConnectedHeight(row+1));
                 else SetIncline(y*w+x,IslandTreehouseArt.Height(row),IslandTreehouseArt.Height(row+1));
             }
+        world.Stage=SurfaceInput.Stone;
         if(!f.FarmCliffs)FitSideReturns(f.Profiles);
         if(hilltop && f.Profiles!=null)
         {
@@ -861,14 +896,17 @@ internal sealed partial class Terrain
             foreach(int i in rim.Landings)
                 if(face[i]==0)elevation[i]=MapGeometry.Lift;
         }
+        world.Stage=SurfaceInput.Landmark;
         bool quarryEastSide=tiles.Any(t=>t.QuarryEastSide);
         if(quarry || quarryEastSide)FitQuarryRim(f,quarryEastSide);
         if(westGorge)FitWestGorgeSlope(f);
         if(tiles.Any(t=>t.IslandWestLanding))FitIslandWestLanding(f);
         if(tiles.Any(t=>t.ForestFarmRim))FitForestFarmRim(f);
         if(tiles.Any(t=>t.BackwoodsBand!=0))FitBackwoodsTrail(f.Area);
-        if(tiles.Any(t=>t.RailBluffBand!=0))FitRailBluff(f);
+        if(tiles.Any(t=>t.RailBluffBand!=0))RailBluff.SurveyRailroad(f,new(this,nameof(RailBluff.SurveyRailroad)));
+        world.Stage=SurfaceInput.Landing;
         FitNativeWalk(f);
+        world.Stage=SurfaceInput.Shore;
         if(f.Profiles!=null || f.World.ReviewBasin!=null || f.World.Coast!=null)BuildBanks(f);
         else
         // The last span of dry artwork above exposed water is the bank.
@@ -887,6 +925,7 @@ internal sealed partial class Terrain
                 face[j]=1;
             }
         }
+        world.Stage=SurfaceInput.Landmark;
         if(hilltop)FitHilltopCreek(f.Area);
         FitSecretGrove(f);
         FitTownTerraces(f);
@@ -899,6 +938,7 @@ internal sealed partial class Terrain
         if(tiles.Any(t=>t.IslandEastReturn))FitIslandEastReturn(f);
         if(tiles.Any(t=>t.QuarryShoulder))FitQuarryShoulder(f);
         if(upperQuarry)FitQuarryUpperJoin(f.Area);
+        world.Stage=SurfaceInput.Crossing;
         suspensions=Array.ConvertAll(f.Suspensions,span=>new SuspensionGrade(span,
             BareSupport(span.Left-1,span.Top+span.Depth/2),BareSupport(span.Right,span.Top+span.Depth/2)));
         gorgeDecks=Array.ConvertAll(f.World.GorgeSpans,span=>(span,
@@ -906,6 +946,7 @@ internal sealed partial class Terrain
                 ?BareSupport(span.Bank,span.LaneCenter):tiles.Any(t=>t.LakeGorge)?0:span.NativeLanding));
         FitGorgeFloor(f.Area);
         FitGorgeSpur(f.Area);
+        world.Stage=SurfaceInput.Landing;
         if(f.Reconstruction.Calibrated)
         {
             RefitFrontStairs(f.Reconstruction,f.Profiles);
@@ -925,6 +966,7 @@ internal sealed partial class Terrain
                 FitPaintedCliffReturns(f.Profiles,f.Area);
             }
         }
+        world.Stage=SurfaceInput.Landmark;
         FitTownStoneSteps(f);
         FitWildernessRim(f.Area);
         FitWildernessPerimeter(f.Area);
@@ -955,26 +997,19 @@ internal sealed partial class Terrain
             for(int x=Math.Max(0,41*16-f.Area.X);x<Math.Min(w,46*16-f.Area.X);x++)
             for(int y=8*16-f.Area.Y;y<10*16-f.Area.Y;y++)
                 if((uint)y<h && HilltopDry(Tile(x,y)) && !IsRamp(y*w+x) && !Bank(y*w+x) && Level(x,y)<grade)
-                    SetHilltopFlat(x,y,grade);
+                    SurveyLevel(x,y,grade);
         }
         bool TileAtMap(int x,int y)=>(uint)(x*16-f.Area.X)<w && (uint)(y*16-f.Area.Y)<h;
+        world.Stage=SurfaceInput.Editor;
         ApplyElevationEdits(f);
+        world.Stage=SurfaceInput.Stone;
         if(hilltop)FitHilltopShelves(f);
         if(!f.FarmCliffs && f.Profiles is {WetCliffs.Count:>0} coastal)FitWetCliffs(coastal);
         if(f.Profiles is {SewerGrates.Count:>0} sewer)FitSewerGrates(f,sewer);
         MatchReturnEdges();
         FitPaintedEnds(f);
+        world.Stage=SurfaceInput.Shore;
         FitTidal(f);
-        deckLevels=planks.Values.Distinct().ToArray();
-        FitPortal(f);
-        RespectCoastEdits();
-        FitShoreSeams();
-        FitFarmEdges(f);
-        if(composite)ReserveSurfaces(true);
-        FitGroundTiers(f);
-        FitCliffGrass(f);
-        if(composite)ProjectLandscape(f,Landscape!,true);
-        FinishFloor(f);
     }
 
     void FinishFloor(Frame f)
@@ -1005,28 +1040,25 @@ internal sealed partial class Terrain
         // Do not overlay a new drawing on already fitted terrain.
         if(frame.World.Tidal!=null || frame.World.CoastalCrests!=null || frame.TerraceRise==WalkLevels.HilltopRise || hasTurf || HasElevationEdits || HasSewerGrates || frame.Profiles is {WetCliffs.Count:>0})return new Terrain(frame,tiles);
         var next=(Terrain)MemberwiseClone();
-        next.elevation=(short[])elevation.Clone();
-        next.face=(byte[])face.Clone();
+        next.world=new WorldBuilder(world);
+        next.elevation=next.world.Levels;
+        next.face=next.world.Forms;
         next.floor=(short[])floor.Clone();
-        next.traced=new(traced);
         next.crossSlope=new(crossSlope);
-        next.crossGrades=new(crossGrades);
-        next.gradedCourses=new(gradedCourses);
         next.cliffGaps=new(cliffGaps);
         next.stairShoulderBacks=new(stairShoulderBacks);
         next.AuthoredWalls=new();
         next.rockCaps=new(rockCaps);
+        // A brush can replace a detailed return before the seam pass.
+        // Never remove detail from the scene currently being displayed.
+        next.returnDetail=returnDetail.ToDictionary(p=>p.Key,p=>(BankCell[])p.Value.Clone());
         next.ApplyElevationEdits(frame);
         next.FitPaintedEnds(frame);
         next.FitPortal(frame);
         next.RespectCoastEdits();
         if(next.HasElevationEdits || frame.TurfHeights!=null)
         {
-            if(returnDetail.Count!=0)
-            {
-                next.returnDetail=returnDetail.ToDictionary(p=>p.Key,p=>(BankCell[])p.Value.Clone());
-                next.MatchReturnEdges();
-            }
+            if(next.returnDetail.Count!=0)next.MatchReturnEdges();
             next.FitShoreSeams();
             next.FitFarmEdges(frame);
             next.FitGroundTiers(frame);
@@ -1035,6 +1067,7 @@ internal sealed partial class Terrain
             for(int y=0;y<h;y++)Array.Clear(next.floor,y*w+first,end-first);
             next.BuildFloor(frame,first,end);
         }
+        next.world.Publish();
         return next;
     }
 
@@ -1241,10 +1274,13 @@ internal sealed partial class Terrain
     }
     // Fit after the landings have been solved. The two rock contours
     // may move, while the two surrounding ground levels must not.
-    Dictionary<int,(float Top,float Bottom)> traced=new();
     public bool Traced(int i)=>face[i] is 8 or 10 or 12;
     public bool Knot(int i)=>face[i] is 10 or 12;
-    public (float Top,float Bottom) Edges(int i)=>traced[i];
+    public (float Top,float Bottom) Edges(int i)
+    {
+        var c=world.Cell(i);
+        return (c.A,c.C);
+    }
 
     // Build from horizontal cuts in world space. The first two units
     // drop vertically from the exact pixel rim. Return to the common
@@ -1274,6 +1310,8 @@ internal sealed partial class Terrain
         public float Z(int row)
         {
             if(row>=Toe)return Low;
+            if(High>Low && Toe-Lip>1.09f*(High-Low))
+                return Low+RockSection.FromFront(Lip,Toe,Low,High,Plane).Height(row);
             if(row<=Lip+2)return High-Math.Max(0,row-Lip);
             return Plane-row+(row<Shoulder?Upper:Lower)*(1-Weight(row));
         }
@@ -1282,9 +1320,7 @@ internal sealed partial class Terrain
     void StoneRow(int i,Rock rock,int y)
     {
         float a=rock.Z(y),b=rock.Z(y+1);
-        face[i]=rock.Knot(y)?(byte)12:(byte)8;
-        traced[i]=(a,b);
-        elevation[i]=(short)MathF.Floor((a+b)*.5f);
+        SetStrip(i,a,b,rock.Knot(y)?(byte)12:(byte)8);
     }
 
     // Width of a diagonal strip in Y, measured at row boundaries. At
@@ -1335,9 +1371,7 @@ internal sealed partial class Terrain
                     // Interpolate to the plumb cap and the exposed toe.
                     float u=rock.Weight(j),v=rock.Weight(j+1);
                     float a=rock.Z(j)+(edge-end)*u,b=rock.Z(j+1)+(edge-end)*v;
-                    face[i]=rock.Knot(j)?(byte)12:(byte)8;
-                    traced[i]=(a,b);
-                    elevation[i]=(short)MathF.Floor((a+b)*.5f);
+                    SetStrip(i,a,b,rock.Knot(j)?(byte)12:(byte)8);
                     if(u!=0)crossSlope[i]=slope*u;
                 }
             }
@@ -1454,7 +1488,6 @@ internal sealed partial class Terrain
         for(int y=top+first;y<bottom && y<h;y++)
         {
             int i=y*w+x;
-            if(y>=0)traced.Remove(i);
             if(y>=toe || margin[y-top]>sideOffset)
             {
                 if(y>=0)
@@ -1479,7 +1512,6 @@ internal sealed partial class Terrain
                 {
                     face[j]=0;
                     elevation[j]=(short)(low+terraceRise);
-                    traced.Remove(j);
                 }
                 else SetSpur(j,low+stop-row);
             }
@@ -1554,7 +1586,6 @@ internal sealed partial class Terrain
             for(int y=top;y<bottom;y++)
             {
                 int i=y*w+x;
-                traced.Remove(i);
                 if(opening[y-top]>d || y>=toe)
                 {
                     if(y>=ramp.Bottom){face[i]=0;elevation[i]=(short)ramp.Low;}
@@ -1579,7 +1610,7 @@ internal sealed partial class Terrain
                     {
                         float a=Math.Min(ramp.Shelf,plane-y),b=Math.Min(ramp.Shelf,plane-y-1);
                         if(a==b){face[i]=0;elevation[i]=(short)a;}
-                        else {face[i]=10;traced[i]=(a,b);elevation[i]=(short)MathF.Floor((a+b)*.5f);}
+                        else SetStrip(i,a,b,10);
                     }
                     else if(y<lip){face[i]=0;elevation[i]=(short)ramp.Shelf;}
                     else if(rock.Shoulder<rock.Base)StoneRow(i,rock,y);
@@ -1597,41 +1628,21 @@ internal sealed partial class Terrain
 
     void SetSpur(int i,float a)
     {
-        face[i]=10;
-        traced[i]=(a,a-1);
-        elevation[i]=(short)MathF.Floor(a-.5f);
+        SetStrip(i,a,a-1,10);
     }
 
     public bool IsFace(int i)=>face[i] is >=1 and <=5 or 8 or 9 or 10 or 12 or 16;
     // Share exact row boundaries between the light field, actor anchors
     // and the rotated mesh. Only actual stair pixels need fractional storage.
-    void SetRockCourseCell(int i,BankCell cell)
-    {
-        rockCaps.Remove(i);
-        traced.Remove(i);
-        crossGrades.Remove(i);
-        gradedCourses.Remove(i);
-        face[i]=0;
-        elevation[i]=(short)MathF.Floor(cell.Center);
-        if(cell.A==cell.B && cell.B==cell.C && cell.C==cell.D && cell.A==elevation[i])return;
-        face[i]=16;
-        gradedCourses[i]=cell;
-    }
-
-    void SetIncline(int i,float a,float b)
-    {
-        rockCaps.Remove(i);
-        traced[i]=(a,b);
-        elevation[i]=(short)MathF.Floor((a+b)*.5f);
-        face[i]=6;
-    }
+    void SetIncline(int i,float a,float b,[System.Runtime.CompilerServices.CallerMemberName]string input="")=>
+        SetStrip(i,a,b,6,input);
     public bool IsRamp(int i)=>face[i]==6;
     public Vector3 RampNormal(int i)
     {
         var (a,b)=Edges(i);
         return Vector3.Normalize(new Vector3(0,a-b,1-(a-b)));
     }
-    public float Height(int i)=>GradedCourse(i)?CourseHeight(i):HasCorners(i)?Corners(i).Center:Traced(i)||IsRamp(i)?(traced[i].Top+traced[i].Bottom)*.5f:elevation[i]+(face[i] switch {0 or 11 or 13=>0,1=>.5f,2 or 4=>.25f,9=>1,_=>.75f});
+    public float Height(int i)=>GradedCourse(i)?CourseHeight(i):HasCorners(i)?Corners(i).Center:Traced(i)||IsRamp(i)?world.Cell(i).Center:elevation[i]+(face[i] switch {0 or 11 or 13=>0,1=>.5f,2 or 4=>.25f,9=>1,_=>.75f});
     // Actor feet and sprite fronts are boundaries, not texel centers.
     public float Support(int x,int foot)
     {
@@ -1648,7 +1659,7 @@ internal sealed partial class Terrain
         return BareSupport(x,foot);
     }
 
-    readonly (GorgeSpan Span,float Height)[] gorgeDecks=Array.Empty<(GorgeSpan,float)>();
+    (GorgeSpan Span,float Height)[] gorgeDecks=Array.Empty<(GorgeSpan,float)>();
     internal float? GorgeFoundation(int left,int front)
     {
         foreach(var (span,height) in gorgeDecks)
@@ -1657,7 +1668,7 @@ internal sealed partial class Terrain
         return null;
     }
 
-    readonly SuspensionGrade[] suspensions=Array.Empty<SuspensionGrade>();
+    SuspensionGrade[] suspensions=Array.Empty<SuspensionGrade>();
     internal SuspensionGrade? SuspensionAt(int left,int front)
     {
         foreach(var bridge in suspensions)

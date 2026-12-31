@@ -61,9 +61,7 @@ internal sealed partial class Terrain
             float c=IslandSandCrossing.Height(u+1,v+1,level),d=IslandSandCrossing.Height(u,v+1,level);
             if(a==level && b==level && c==level && d==level)continue;
             var grade=new BankCell(a,b,c,d);
-            crossGrades[i]=grade;
-            face[i]=15;
-            elevation[i]=(short)MathF.Floor(grade.Center);
+            Constrain(i,grade,false);
         }
     }
 }

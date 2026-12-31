@@ -123,7 +123,7 @@ internal sealed partial class Terrain
                     float z=terraceRise*Smooth((area.Y+y+v-start)/30f);
                     return elevation[i]+(z-elevation[i])*blend;
                 }
-                SetHilltopCell(x,y,new(Z(0,0),Z(1,0),Z(1,1),Z(0,1)),false);
+                SurveyCell(x,y,new(Z(0,0),Z(1,0),Z(1,1),Z(0,1)),false);
             }
         }
     }
@@ -141,10 +141,10 @@ internal sealed partial class Terrain
             {
                 float Z(int u,int v)=>FarmWalkBasins.EastHeight(area.X+x+u,area.Y+y+v,terraceRise);
                 var cell=new BankCell(Z(0,0),Z(1,0),Z(1,1),Z(0,1));
-                SetHilltopCell(x,y,cell,true);
+                SurveyCell(x,y,cell,true);
             }
             else if(Level(x,y)>terraceRise)
-                SetHilltopFlat(x,y,terraceRise);
+                SurveyLevel(x,y,terraceRise);
         }
     }
 }

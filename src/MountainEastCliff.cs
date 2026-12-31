@@ -126,7 +126,7 @@ internal sealed partial class Terrain
             var cell=new BankCell(Z(0,0),Z(1,0),Z(1,1),Z(0,1));
             bool wall=cell.Top-cell.Bottom>.62f ||
                 Math.Max(Math.Abs(cell.A-cell.B),Math.Abs(cell.D-cell.C))>1.2f;
-            SetHilltopCell(x,y,cell,wall);
+            SurveyCell(x,y,cell,wall);
         }
     }
 }

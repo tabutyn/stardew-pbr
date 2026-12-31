@@ -81,7 +81,7 @@ internal sealed partial class Terrain
             int i=y*w+x;
             if(!tile.FourCornersCenter || !HilltopDry(tile) || IsFace(i) || CoastAt(x,y)!=null)continue;
             float Z(int u,int v)=>FourCornersCenter.Height(area.X+x+u,area.Y+y+v,frame.Reconstruction.Calibrated);
-            SetHilltopCell(x,y,new BankCell(Z(0,0),Z(1,0),Z(1,1),Z(0,1)),false);
+            SurveyCell(x,y,new BankCell(Z(0,0),Z(1,0),Z(1,1),Z(0,1)),false);
         }
     }
 }

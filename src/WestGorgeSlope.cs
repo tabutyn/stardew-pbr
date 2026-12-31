@@ -33,7 +33,7 @@ internal sealed partial class Terrain
                 if(level)
                 {
                     if(top+area.Y<WestGorgeSlope.Start && tiles[j].Material==null)
-                        SetHilltopCell(x,y,new(0,0,0,0),false);
+                        SurveyCell(x,y,new(0,0,0,0),false);
                     continue;
                 }
                 if(edge is {Side:true} or {Kind:ReliefKind.Cap})
@@ -42,12 +42,12 @@ internal sealed partial class Terrain
                     // the deck, including the turn at the end of a face.
                     var c=edge.Cell(x-left,y-top);
                     int offset=WalkLevels.Rise-SpriteTile.Rise;
-                    SetHilltopCell(x,y,new(c.A+offset,c.B+offset,c.C+offset,c.D+offset),true);
+                    SurveyCell(x,y,new(c.A+offset,c.B+offset,c.C+offset,c.D+offset),true);
                     continue;
                 }
                 int col=x+area.X,row=y+area.Y;
                 float Z(int u,int v)=>QuarryLanding.Approach(col+u,row+v);
-                SetHilltopCell(x,y,new(Z(0,0),Z(1,0),Z(1,1),Z(0,1)),false);
+                SurveyCell(x,y,new(Z(0,0),Z(1,0),Z(1,1),Z(0,1)),false);
             }
         }
     }
@@ -148,7 +148,7 @@ internal sealed partial class Terrain
             float Z(int u,int v)=>level && row<553?(high?WalkLevels.Rise:0):GorgeSpurHeight(col+u,row+v);
             var cell=new BankCell(Z(0,0),Z(1,0),Z(1,1),Z(0,1));
             bool wall=cell.Top-cell.Bottom>.25f;
-            SetHilltopCell(x,y,cell,wall);
+            SurveyCell(x,y,cell,wall);
             if(wall)westGorgeSurfaces[i]=true;
         }
     }
@@ -160,7 +160,7 @@ internal sealed partial class Terrain
         int first=Math.Max(0,WestGorgeSlope.Left-area.X),last=Math.Min(w,WestGorgeSlope.Right-area.X);
         int top=Math.Max(0,WestGorgeSlope.Start-area.Y),bottom=Math.Min(h,WestGorgeSlope.Toe-area.Y);
         const int rise=WalkLevels.Rise;
-        RockCourse Edge(int x)
+        RockSection Edge(int x)
         {
             int crest=WestGorgeSlope.Crest-area.Y;
             int toe=WestGorgeSlope.Toe-area.Y;
@@ -168,11 +168,11 @@ internal sealed partial class Terrain
             lip=Math.Clamp(lip,crest-4,toe-rise);
             // Let the painted lip taper into one plumb front. The
             // pixel-scale cuts belong at the top, not down the wall.
-            return new(lip,toe,toe,rise,0);
+            return RockSection.FromFront(lip,toe,0,rise,toe);
         }
 
-        float Z(RockCourse rock,int x,int y)=>y>=rock.Lip?rock.Z(y):
-            WestGorgeSlope.Height(x+area.X,y+area.Y,rock.Lip+area.Y);
+        float Z(RockSection rock,int x,int y)=>y>=rock.Lip?rock.Height(y):
+            WestGorgeSlope.Height(x+area.X,y+area.Y,(int)rock.Lip+area.Y);
         for(int x=first;x<last;x++)
         {
             var west=Edge(x);
@@ -188,21 +188,17 @@ internal sealed partial class Terrain
                     ?(OnSpur(x+area.X,y+area.Y)?new BankCell(rise,rise,rise,rise):default)
                     :new BankCell(Z(west,x,y),Z(east,x+1,y),
                     Z(east,x+1,y+1),Z(west,x,y+1));
-                traced.Remove(i);
-                gradedCourses.Remove(i);
-                crossGrades.Remove(i);
+                world.Clear(i);
                 elevation[i]=(short)MathF.Floor(cell.Center);
                 bool rockFace=y>=Math.Min(west.Lip,east.Lip);
                 westGorgeSurfaces.Add(i,rockFace);
                 if(rockFace)
                 {
-                    gradedCourses[i]=cell;
-                    face[i]=16;
+                    Constrain(i,cell,true);
                 }
                 else
                 {
-                    crossGrades[i]=cell;
-                    face[i]=15;
+                    Constrain(i,cell,false);
                 }
             }
         }

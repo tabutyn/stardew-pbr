@@ -293,19 +293,19 @@ internal sealed partial class Terrain
             if(band==SecretGrove.Band.None)
             {
                 if(tile.GroveSand || tile.GroveEastShelf || SecretGrove.SouthLanding(worldX+.5f,worldY+.5f))
-                    SetHilltopFlat(x,row,0);
+                    SurveyLevel(x,row,0);
                 else if(relief!=null && SecretGrove.NearbyBand(worldX,worldY,eastReturn,tile.GroveEastShelf)
                     is not SecretGrove.Band.None and var neighbor)
                 {
                     // A transparent pixel beside the rock belongs to
                     // the landing exposed behind its painted outline.
-                    SetHilltopFlat(x,row,SecretGrove.Fringe(neighbor,worldX,worldY));
+                    SurveyLevel(x,row,SecretGrove.Fringe(neighbor,worldX,worldY));
                 }
                 continue;
             }
             if(band is SecretGrove.Band.UpperSteps or SecretGrove.Band.LowerSteps or SecretGrove.Band.EastSteps)
             {
-                ClearHilltopJoin(i);
+                ClearSurfaceDetail(i);
                 SetIncline(i,Height(band,worldX,worldY),Height(band,worldX,worldY+1));
                 continue;
             }
@@ -320,7 +320,7 @@ internal sealed partial class Terrain
             float Plane(int dy)=>(SecretGrove.RockHeight(band,worldX,worldY+dy)+
                 SecretGrove.RockHeight(band,worldX+1,worldY+dy))*.5f;
             bool wall=!approach && Plane(0)-Plane(1)>.35f;
-            SetHilltopCell(x,row,cell,wall);
+            SurveyCell(x,row,cell,wall);
         }
     }
 }

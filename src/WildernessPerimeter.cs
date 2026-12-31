@@ -200,7 +200,7 @@ internal sealed partial class Terrain
             if(!tile.WildernessPerimeter || !HilltopDry(tile) || IsRamp(i) || Bank(i) || CoastAt(x,y)!=null ||
                 !WildernessPerimeter.TryRead(x+area.X,y+area.Y,out var cell))continue;
             returnDetail.Remove(i);
-            SetHilltopCell(x,y,cell,true);
+            SurveyCell(x,y,cell,true);
             if(Math.Abs(cell.B-cell.A)>1 || Math.Abs(cell.C-cell.D)>1)
                 returnTiles.Add(y/16*columns+x/16);
         }

@@ -141,13 +141,12 @@ internal sealed partial class Terrain
                 if(tile.NativeStair!=site || !HilltopDry(tile) || Bank(i) || CoastAt(x,y)!=null)continue;
                 if(y>=ramp.Top)
                 {
-                    ClearHilltopJoin(i);
-                    traced.Remove(i);
+                    ClearSurfaceDetail(i);
                     SetIncline(i,ramp.Z(y),ramp.Z(y+1));
                 }
                 else if(!IsFace(i) && (tile.NativeWalk==ramp.Shelf || tile.NativeGrade.HasValue))
                 {
-                    SetHilltopCell(x,y,landing.Strip(y-ramp.Top),false);
+                    SurveyCell(x,y,landing.Strip(y-ramp.Top),false);
                 }
             }
             if(ramp.Left<0 || ramp.Right>w || ramp.Top<0 || ramp.Bottom>=h)continue;
@@ -195,14 +194,11 @@ internal sealed partial class Terrain
                         z=WizardRoomArt.StairHeight(area.Y+y);
                         next=WizardRoomArt.StairHeight(area.Y+y+1);
                     }
-                    crossGrades.Remove(index);
-                    gradedCourses.Remove(index);
-                    crossSlope.Remove(index);
                     SetIncline(index,z,next);
                 }
                 else if(tile.NativeWalk is short level)
                 {
-                    if(tile.NativeFlat && CrossGrade(index))SetHilltopFlat(x,y,level);
+                    if(tile.NativeFlat && CrossGrade(index))SurveyLevel(x,y,level);
                     else if(face[index]==0)elevation[index]=level;
                 }
             }

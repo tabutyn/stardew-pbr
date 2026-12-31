@@ -20,7 +20,6 @@ internal sealed partial class Terrain
             }
         }
     }
-    readonly Dictionary<int,BankCell> banks=new();
     internal bool Bank(int i)=>face[i]==14;
     // A terrace translates both world Y and Z by the same amount.
     // Keep the shared shore mesh and its local water depth unchanged.
@@ -50,7 +49,7 @@ internal sealed partial class Terrain
 
     internal BankCell Shore(int i)
     {
-        var c=banks[i];
+        var c=world.Cell(i);
         if(shoreLevels==null)return c;
         int z=ShoreLevel(i%w,i/w);
         return z==0?c:new(c.A+z,c.B+z,c.C+z,c.D+z);
@@ -171,7 +170,7 @@ internal sealed partial class Terrain
                 for(int row=first;row<y;row++)
                 {
                     float a=Approach(row),b=Approach(row+1);
-                    SetHilltopCell(x,row,new(a,a,b,b),false);
+                    SurveyCell(x,row,new(a,a,b,b),false);
                 }
             }
             float Height(int edge)
@@ -185,10 +184,8 @@ internal sealed partial class Terrain
                 int j=row*w+x;
                 float top=Height(row),bottom=Height(row+1);
                 var cell=new BankCell(top,top,bottom,bottom);
-                face[j]=14;
-                banks.Add(j,cell);
+                SetBank(j,cell);
                 if(native || fitted)nativeRisers.Add(j);
-                elevation[j]=(short)MathF.Floor(cell.Center);
             }
         }
 
@@ -237,8 +234,7 @@ internal sealed partial class Terrain
             distance[i]=submerged?byte.MaxValue:(byte)0;
             elevation[i]=(short)MathF.Floor(cell.Center);
             if(cell.A==cell.B && cell.B==cell.C && cell.C==cell.D)continue;
-            face[i]=14;
-            banks.Add(i,cell);
+            SetBank(i,cell);
         }
     }
 
@@ -297,8 +293,7 @@ internal sealed partial class Terrain
                     if(waterfallArchRock.Count!=0 && Tile(x+u,y+v).IslandOutlet)face[i]=0;
                     continue;
                 }
-                face[i]=14;
-                banks[i]=cell;
+                SetBank(i,cell);
             }
         }
     }
@@ -395,9 +390,7 @@ internal sealed partial class Terrain
                     cell=new(Seat(a,b,cell.A),Seat(a+1,b,cell.B),Seat(a+1,b+1,cell.C),Seat(a,b+1,cell.D));
                     if(cell==default)continue;
                 }
-                face[i]=14;
-                banks.Add(i,cell);
-                elevation[i]=(short)MathF.Floor(cell.Center);
+                SetBank(i,cell);
             }
         }
     }

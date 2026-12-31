@@ -76,8 +76,7 @@ internal sealed partial class Terrain
             int i = y * w + x;
             elevation[i] = (short)MathF.Floor(cell.Center);
             if (cell.A == cell.B && cell.B == cell.C && cell.C == cell.D) continue;
-            crossGrades[i] = cell;
-            face[i] = 15;
+            Constrain(i,cell,false);
         }
     }
 }

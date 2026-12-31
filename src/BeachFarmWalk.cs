@@ -69,7 +69,7 @@ internal sealed partial class Terrain
                 int i=y*w+x;
                 if(!Tile(x,y).BeachEastReturn || Bank(i) || CoastAt(x,y)!=null || IsRamp(i))continue;
                 returnDetail.Remove(i);
-                SetHilltopCell(x,y,cell,west!=east);
+                SurveyCell(x,y,cell,west!=east);
             }
         }
     }

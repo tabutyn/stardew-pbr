@@ -250,7 +250,7 @@ internal sealed partial class Terrain
                 continue;
             }
             if(z==0 && elevation[i]==0 && face[i]==0)continue;
-            SetHilltopFlat(x,y,z);
+            SurveyLevel(x,y,z);
             editedGround[i]=true;
             bandMask[i]|=Shelf;
         }
@@ -281,7 +281,7 @@ internal sealed partial class Terrain
                     if(y>=step)floor[i-step*w]=(short)-step;
                     continue;
                 }
-                SetHilltopFlat(x,y,-step);
+                SurveyLevel(x,y,-step);
                 editedGround![i]=true;
                 bandMask![i]=(byte)((bandMask[i]&Plan)|Shelf);
                 if(y>=step)bandMask[i-step*w]|=Plan;
@@ -348,7 +348,7 @@ internal sealed partial class Terrain
             if(IsFace(i) || Height(i)!=bowl.Shelf || ProtectedSurface(x,y))continue;
             var cell=new BankCell(Z(col,row),Z(col+1,row),Z(col+1,row+1),Z(col,row+1));
             if(cell.A==bowl.Shelf && cell.B==bowl.Shelf && cell.C==bowl.Shelf && cell.D==bowl.Shelf)continue;
-            SetHilltopCell(x,y,cell,false);
+            SurveyCell(x,y,cell,false);
             editedGround![i]=true;
             bandMask![i]|=Shelf;
             if(shoulder && row+1==rear && y+1<h && Height(i+w)==bowl.Shelf && !IsFace(i+w))

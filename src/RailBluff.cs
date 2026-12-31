@@ -119,14 +119,6 @@ internal static class RailBluff
 
     internal static bool BoulderTile(int x,int y,int tile)=>x is >=0 and <2 &&
         y is >=0 and <2 && tile==40+x+16*y;
-    internal static float Height(int y,int lip,int toe)
-    {
-        const float rise=WalkLevels.Rise;
-        float t=Math.Clamp((y-lip)/(float)(toe-lip),0,1);
-        float rounding=Math.Clamp(2*(.94f*(toe-lip)/rise-1),0,1);
-        return rise*(1-t+rounding*(t-t*t*(3-2*t)));
-    }
-
     internal static float StairHeight(int y,Reconstruction camera=default)=>
         SeatStair(y,StairTop,StairBottom,0,camera);
 
@@ -136,38 +128,39 @@ internal static class RailBluff
         return floor+GroundRamp.Grade(y-top,span,StairRise,
             camera.Calibrated?GroundRamp.ApproachEase(span,StairRise,camera):0);
     }
-}
 
-internal sealed partial class Terrain
-{
-    void FitRailBluff(Frame frame)
+    internal static void SurveyRailroad(Frame frame,Terrain.SurveyWriter output)
     {
+        int w=frame.Width,h=frame.Height;
         var area=frame.Area;
-        var edge=new (int Lip,int Toe)[w+1];
-        var upper=new (int Lip,int Toe)[w+1];
-        var north=tiles.Any(tile=>tile.RailBluffBand is RailApproach.NorthWall or RailApproach.EastReturn)?new (int Lip,int Toe)[w+1]:null;
-        var yard=tiles.Any(tile=>tile.RailBluffBand is RailApproach.YardWall or RailBasin.EastPortal)?new (int Lip,int Toe)[w+1]:null;
-        var west=tiles.Any(tile=>tile.RailBluffBand is RailApproach.WestWall or RailBasin.WestPortal)?new (int Lip,int Toe)[w+1]:null;
+        var edge=new RockSection[w+1];
+        var upper=new RockSection[w+1];
+        var north=output.Any(tile=>tile.RailBluffBand is RailApproach.NorthWall or RailApproach.EastReturn)?new RockSection[w+1]:null;
+        var yard=output.Any(tile=>tile.RailBluffBand is RailApproach.YardWall or RailBasin.EastPortal)?new RockSection[w+1]:null;
+        var west=output.Any(tile=>tile.RailBluffBand is RailApproach.WestWall or RailBasin.WestPortal)?new RockSection[w+1]:null;
         for(int x=0;x<=w;x++)
         {
             int col=x+area.X;
             edge[x]=NativeCourse(x,(RailBluff.Lip,RailBluff.Toe),col is >=RailBluff.Left and <=RailBluff.Right);
             int toe=RailBluff.UpperToe(col);
             upper[x]=NativeCourse(x,(toe-104,toe),!RailBluff.HasNorthBend(col));
-            if(north!=null)north[x]=NativeCourse(x,RailApproach.North(col));
-            if(yard!=null)yard[x]=NativeCourse(x,RailApproach.Yard(col));
-            if(west!=null)west[x]=NativeCourse(x,RailApproach.West(col));
+            if(north!=null)north[x]=NativeCourse(x,RailApproach.NorthGuide(col));
+            if(yard!=null)yard[x]=NativeCourse(x,RailApproach.YardGuide(col));
+            if(west!=null)west[x]=NativeCourse(x,RailApproach.WestGuide(col));
         }
 
-        (int Lip,int Toe) NativeCourse(int x,(int Lip,int Toe) measured,bool trace=true)
+        RockSection NativeCourse(int x,(float Lip,float Toe) measured,bool trace=true)
         {
-            var (lip,toe)=measured;
+            int lip=(int)MathF.Round(measured.Lip),toe=(int)MathF.Round(measured.Toe);
             if(trace && frame.Profiles?.RailroadCliffs?.Trace(x+1,lip,toe,out int crest,out int foot)==true)
             {
                 lip=Math.Clamp(crest,lip-7,lip+7);
                 toe=Math.Clamp(foot,toe-8,toe+1);
             }
-            return (lip-area.Y,toe-area.Y);
+            // A traced lip cannot force the base behind the crest.
+            lip=Math.Min(lip,toe-WalkLevels.Rise);
+            return new(lip-area.Y,toe-area.Y,WalkLevels.Rise,
+                .5f*(measured.Lip+measured.Toe)-area.Y);
         }
 
         var westBowl=new StairLanding(WalkLevels.Rise,RailBluff.StairRise,34);
@@ -176,26 +169,26 @@ internal sealed partial class Terrain
         for(int y=0;y<h;y++)
         for(int x=0;x<w;x++)
         {
-            byte band=Tile(x,y).RailBluffBand;
+            byte band=output.Tile(x,y).RailBluffBand;
             if(band==0)continue;
             int i=y*w+x,worldRow=y+area.Y,worldColumn=x+area.X;
             if(band is RailBasin.Floor or RailBasin.Track or RailBasin.Rim)
             {
-                SetHilltopFlat(x,y,band==RailBasin.Rim?
+                output.Level(x,y,band==RailBasin.Rim?
                     RailBasin.RimHeight(frame.TerrainSprites,worldColumn,worldRow):0);
                 continue;
             }
             if(band is RailBasin.WestPortal or RailBasin.EastPortal)
             {
-                float PortalZ(int px,int row)
+                RockSection Portal(int px)
                 {
                     var limits=band==RailBasin.WestPortal?west![px]:yard![px];
-                    int lip=limits.Lip+area.Y,toe=limits.Toe+area.Y;
+                    int lip=(int)limits.Lip+area.Y,toe=(int)limits.Toe+area.Y;
                     var bounds=band==RailBasin.WestPortal
                         ?RailBasin.West(px+area.X,lip,toe):RailBasin.Portal(lip,toe);
-                    return RailBluff.Height(row+area.Y,bounds.Lip,bounds.Toe);
+                    return RockSection.Between(bounds.Lip,bounds.Toe,WalkLevels.Rise);
                 }
-                SetRockCourseCell(i,new BankCell(PortalZ(x,y),PortalZ(x+1,y),PortalZ(x+1,y+1),PortalZ(x,y+1)));
+                output.Wall(i,Portal(x),Portal(x+1),worldRow);
                 continue;
             }
             bool tread=worldColumn is >=RailBluff.StairLeft and <RailBluff.StairRight;
@@ -211,14 +204,12 @@ internal sealed partial class Terrain
                 {
                     float Z(int row)=>RailBluff.SeatStair(row,top,RailApproach.StairBottom,
                         WalkLevels.Rise,frame.Reconstruction);
-                    ClearHilltopJoin(i);
-                    traced.Remove(i);
-                    SetIncline(i,Z(worldRow),Z(worldRow+1));
+                    output.Incline(i,Z(worldRow),Z(worldRow+1));
                 }
                 else
                 {
                     var landing=eastTread?eastBowl:westBowl;
-                    SetHilltopCell(x,y,landing.Strip(worldRow-top),false);
+                    output.Grade(x,y,landing.Strip(worldRow-top));
                 }
             }
             else if(band==RailApproach.EastWalk ||
@@ -226,8 +217,11 @@ internal sealed partial class Terrain
             {
                 float a=RailApproach.WalkHeight(worldColumn,worldRow);
                 float b=RailApproach.WalkHeight(worldColumn,worldRow+1);
-                SetRockCourseCell(i,new BankCell(a,a,b,b));
-                if(a!=b)SetIncline(i,a,b);
+                if(a==b)output.Level(x,y,(int)a);
+                else
+                {
+                    output.Incline(i,a,b);
+                }
             }
             else if(band is RailBluff.Face or RailBluff.Upper or RailApproach.MixedStairCheek or
                 RailApproach.NorthWall or RailApproach.YardWall or RailApproach.EastReturn ||
@@ -241,35 +235,33 @@ internal sealed partial class Terrain
                     RailApproach.WestWall=>west!,
                     _=>edge
                 };
+                if(band is not (RailApproach.NorthWall or RailApproach.EastReturn))
+                {
+                    float floor=band is RailBluff.Upper or RailApproach.MixedStairCheek?WalkLevels.Rise:0;
+                    output.Wall(i,course[x],course[x+1],y,floor);
+                    continue;
+                }
                 float Z(int px,int row)
                 {
-                    float foundation=band switch {
-                        RailBluff.Upper or RailApproach.MixedStairCheek=>WalkLevels.Rise,
-                        RailApproach.NorthWall or RailApproach.EastReturn=>RailApproach.WalkHeight(px+area.X,row+area.Y),
-                        _=>0
-                    };
-                    float rise=RailBluff.Height(row,course[px].Lip,course[px].Toe);
+                    float foundation=RailApproach.WalkHeight(px+area.X,row+area.Y);
+                    float rise=course[px].Height(row);
                     if(band==RailApproach.EastReturn)
                         rise=Math.Max(rise,RailApproach.ReturnRise(px+area.X,row+area.Y));
                     return foundation+rise;
                 }
-                SetRockCourseCell(i,new BankCell(Z(x,y),Z(x+1,y),Z(x+1,y+1),Z(x,y+1)));
+                output.Wall(i,new Terrain.BankCell(Z(x,y),Z(x+1,y),Z(x+1,y+1),Z(x,y+1)));
             }
             else if(tread && band is (RailBluff.Stair or RailApproach.WestWall))
             {
-                face[i]=0;
-                crossGrades.Remove(i);
-                traced.Remove(i);
-                crossSlope.Remove(i);
                 if(worldRow is >=RailBluff.StairTop and <RailBluff.StairBottom)
-                    SetIncline(i,RailBluff.StairHeight(worldRow,frame.Reconstruction),
+                    output.Incline(i,RailBluff.StairHeight(worldRow,frame.Reconstruction),
                         RailBluff.StairHeight(worldRow+1,frame.Reconstruction));
                 else
-                    elevation[i]=(short)(worldRow<RailBluff.StairTop?WalkLevels.Rise:0);
+                    output.Level(x,y,worldRow<RailBluff.StairTop?WalkLevels.Rise:0);
             }
             else if(band==RailBluff.Ledge)
             {
-                SetRockCourseCell(i,new BankCell(WalkLevels.Rise,WalkLevels.Rise,WalkLevels.Rise,WalkLevels.Rise));
+                output.Level(x,y,WalkLevels.Rise);
             }
         }
     }
