@@ -192,7 +192,7 @@ const orbit=(()=>{
  },true);
  document.addEventListener('keydown',e=>{
    if(tab||e.repeat||e.isComposing||e.ctrlKey||e.altKey||e.metaKey||$('dialog').open||
-      e.target.closest('input,textarea,[contenteditable=true]')||$('wirepanel')?.classList.contains('enlarged'))return;
+      e.target.closest?.('input,textarea,[contenteditable=true]')||$('wirepanel')?.classList.contains('enlarged'))return;
    switch(e.key.toLowerCase()){
      case 'z':toggle();break;
      case 'r':open(true);break;

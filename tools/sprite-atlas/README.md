@@ -8,6 +8,17 @@ Local development only. Run in this directory. Use an installed desktop game and
 
 The app and generator are plain source. Stay within the same scene model for orbit, asset review and lighting. Candidate groups are suggestions only.
 
+## Reviewing complete Farm objects
+
+In a private inspection build, include [AtlasObjects.cs](AtlasObjects.cs) and call `AtlasObjects.Export(folder, scene, "Maps/Farm", season)` on the published Farm scene. Use a new local directory. The exporter saves the object artwork, visible pixels, part membership and indexed meshes together. No capture is needed in the shipped mod.
+
+Run `node pack.cjs <folder>` for a single export, then run the bake and bundle steps above. To retain a private multi-map gallery and live actors, use `node pack.cjs <gallery> <visit>`. The visit contains the full Farm scene with owner IDs and its matching export under `atlas/`. Pair only data from the same scene. Owner IDs are local to that capture.
+
+- Open the standalone file to start at the farmhouse. The fragments `#tree`, `#fence` and `#terrain` jump to other examples in the Standard Farm review.
+- **Complete** shows the object's paint before another draw covers it. **Visible** isolates its surviving pixels in the captured view. Building frames use the recorded season. **Layers** lists individual placements for map objects. Selecting a member opens its map tile.
+- Drag the wireframe to rotate, scroll to zoom and double-click to reset. **Show joins** adds adjacent log sections at their published offsets. Where a shape has noncasting faces, **Shadow mesh** shows the caster alone.
+- Static trees use their original template and root across native map layers. Unsupported or unrooted pieces remain available through the other source filters. A proposed group never changes the geometry used by the game.
+
 ## Orbit and terrain review
 
 After the scan and bundle steps, run this from `tools/sprite-atlas` with the same game path. The local server uses the installed map content and the mod's terrain builder and survey camera.
