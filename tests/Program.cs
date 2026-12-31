@@ -109,6 +109,7 @@ TunnelChecks.Run(Check);
 TownFormChecks.Run(Check);
 TownStreetChecks.Run(Check);
 TownDetailChecks.Run(Check);
+TownReviewChecks.Run(Check);
 TheaterChecks.Run(Check);
 TownUpgradeChecks.Run(Check);
 RegionalFormChecks.Run(Check);

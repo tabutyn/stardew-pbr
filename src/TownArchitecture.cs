@@ -183,17 +183,24 @@ internal sealed partial class Builder
     {
         var house=new Builder();
         house.MapMuseum(porch:false);
-        var faces=new List<Facet>();
-        house.AppendTown(faces,true);
-        var walls=new Structure(faces.ToArray(),144,128,52,true,forwardDepth:3,separateShadowParts:true);
-        var shell=SpriteSkin.Shape(walls,mask,true,.6f,stenciledShadowGaps:true,compactRuns:true,
-            surfaceOffset:(x,y)=>TownNative.MuseumFacadeOffset(x,y,ink(x,y)),forwardPaint:3);
         var porch=new Builder();
         porch.MuseumPorch();
+        return house.FitTownFront(porch,144,128,3,mask,(x,y)=>TownNative.MuseumFacadeOffset(x,y,ink(x,y)));
+    }
+
+    // Preserve space behind foreground objects. A combined depth envelope
+    // would fill the museum portico and the open bucket at the forge.
+    Structure FitTownFront(Builder foreground,int w,int h,int forward,byte[] mask,Func<int,int,float> offset)
+    {
+        var faces=new List<Facet>();
+        AppendTown(faces,true);
+        var walls=new Structure(faces.ToArray(),w,h,52,true,forwardDepth:forward,separateShadowParts:true);
+        var shell=SpriteSkin.Shape(walls,mask,true,.6f,stenciledShadowGaps:true,compactRuns:true,
+            surfaceOffset:offset,forwardPaint:forward);
         faces.Clear();
         faces.AddRange(shell.Faces);
-        porch.AppendTown(faces,true);
-        return new(faces.ToArray(),144,128,shell.RearDepth,true,forwardDepth:3,separateShadowParts:true){NativeContacts=true};
+        foreground.AppendTown(faces,true);
+        return new(faces.ToArray(),w,h,shell.RearDepth,true,forwardDepth:forward,separateShadowParts:true){NativeContacts=true};
     }
 
     void MapBlacksmith(bool previewShelf=true)
@@ -204,7 +211,7 @@ internal sealed partial class Builder
         Roof(.35f,42,32,(3,50.45f),(39,83.7f),(41,83.7f),(77,50.45f));
         Extrude(.35f,39,0,0,new (float X,float Z)[]{
             (3,33),(8,33),(14,33),(32,33),(39,33),(42,33),(46,33),(60,33),(67,33),(74.85f,33)},
-            x=>x is 14 or 32?7:.35f);
+            x=>x is 14 or 32?10:.35f);
         // The coal bay retains its outer sill and the doorway keeps a
         // separate threshold. The front of the opposite wing is stone.
         Box(8,39,.85f,10,0,2.25f);
@@ -227,11 +234,12 @@ internal sealed partial class Builder
         Box(5,10,3,7,0,23);
     }
 
-    internal static Structure TownBlacksmithShell(Func<int,int,uint> ink)
+    internal static Structure TownBlacksmithShell(Func<int,int,uint> ink,byte[]? mask=null)
     {
         const int w=80,h=127;
         var builder=new Builder();
         builder.MapBlacksmith(previewShelf:false);
+        var vessels=mask==null?builder:new Builder();
         bool Colored(int x,int y)=>ink(x,y)>>24>=128;
         bool Warm(int x,int y)
         {
@@ -250,7 +258,7 @@ internal sealed partial class Builder
         // vessel and a low charcoal bucket. Their widths and upper
         // borders come from their source colors inside the two bays.
         Vessel(18,30,104,119,17.2f,4.9f,9.6f,Warm);
-        Vessel(13,25,116,127,6.85f,1.1f,5.1f,Warm);
+        Vessel(13,24,116,127,6.85f,1.1f,5.1f,Warm);
         Vessel(24,37,114,127,8.7f,.9f,6.2f,Coal,open:true);
         builder.AppendPaintedVolume(w,h,(x,y)=>x is >=58 and <70 && y is >=75 and <89 &&
             Colored(x,y) && (Warm(x,y) || (ink(x,y)&0xffffff)==0x08090c),(x,y,_)=>
@@ -259,6 +267,7 @@ internal sealed partial class Builder
             float offset=x is >=61 and <=67 && y is >=80 and <=86?.30f:-.75f;
             return (h-y-offset,h-y-1.2f);
         },compact:true);
+        if(mask!=null)return builder.FitTownFront(vessels,w,h,1,mask,(x,y)=>TownNative.BlacksmithInset(x,y,ink(x,y)));
         var faces=new List<Facet>();
         builder.AppendTown(faces,true);
         return new(faces.ToArray(),w,h,52,true,forwardDepth:1,separateShadowParts:true);
@@ -275,10 +284,15 @@ internal sealed partial class Builder
             // staves out of the body. Keep the bucket's real inner wall.
             float axis=(near+far)*.5f,rd=(far-near)*.5f;
             if(open)
-                builder.Turn(center,axis,radius,rd,24,(0,.69f),(height-1,.99f),(height,1),
+                vessels.Turn(center,axis,radius,rd,24,(0,.69f),(height-1,.99f),(height,1),
                     (height,.79f),(4.4f,.65f));
+            else if(bottom==h)
+                // The red pot narrows to a four-pixel foot at row 126.
+                // Its lower right quarter leaves daylight beside the bucket.
+                vessels.Turn(center,axis,radius,rd,24,(0,.36f),(1,.45f),(2.65f,.50f),
+                    (3.5f,1),(height-1,.96f),(height,.8f),(height,.65f),(height-.6f,.65f));
             else
-                builder.Turn(center,axis,radius,rd,24,(0,.82f),(1,.9f),(height*.48f,1),
+                vessels.Turn(center,axis,radius,rd,24,(0,.82f),(1,.9f),(height*.48f,1),
                     (height-1.2f,.9f),(height,.94f),(height,.79f),(height-.6f,.79f));
         }
     }

@@ -412,7 +412,7 @@ internal sealed class LiveLighting
             actors.End();
             if(orbit==null || Game1.game1.takingMapScreenshot)return;
             if(Game1.activeClickableMenu!=null || !Available()){CloseOrbit();return;}
-            orbit.draw(e.SpriteBatch);
+            if(orbit.ElevationReview)orbit.draw(e.SpriteBatch);
         };
         events.GameLoop.UpdateTicked+=(_,_)=>{
             if(orbit==null || DeveloperPanel.HoldsPointer)return;
@@ -988,23 +988,31 @@ internal sealed class LiveLighting
     internal void DrawCursor(object? sender,RenderedWorldEventArgs e)
     {
         cursorOnHud=false;
-        SurfaceCursor.Active=!Game1.game1.takingMapScreenshot &&
-            (EditingNote || DeveloperPanel.HoldsPointer || CursorReady());
+        if(Game1.game1.takingMapScreenshot)return;
+        // Keep the orbit picture in the world pass. The toolbar and clock
+        // can be composited over it even after SMAPI raises Rendered.
+        bool preview=orbit is {ElevationReview:false,ShowingPreview:true} &&
+            Game1.activeClickableMenu==null && Available();
+        if(preview)orbit!.DrawScene(e.SpriteBatch);
+        SurfaceCursor.Active=preview || EditingNote || DeveloperPanel.HoldsPointer || CursorReady();
     }
 
-    // The outdoor ring used to be painted under the native toolbar. Draw
-    // it on the same target after the HUD, ahead of the review panels.
     internal void DrawHudCursor(object? sender,RenderedHudEventArgs e)
     {
-        if(!CursorReady() || EditingNote || DeveloperPanel.HoldsPointer)return;
-        DrawOverlay(e.SpriteBatch);
+        DrawReviewControls(e.SpriteBatch);
         cursorOnHud=true;
     }
 
     internal void DrawOverlayCursor(object? sender,RenderedEventArgs e)
     {
-        if(cursorOnHud || EditingNote || DeveloperPanel.HoldsPointer || !CursorReady())return;
-        DrawOverlay(e.SpriteBatch);
+        if(!cursorOnHud)DrawReviewControls(e.SpriteBatch);
+    }
+
+    void DrawReviewControls(SpriteBatch batch)
+    {
+        if(Game1.game1.takingMapScreenshot || Game1.activeClickableMenu!=null)return;
+        if(orbit is {ElevationReview:false} && Available())orbit.DrawHud(batch);
+        else if(CursorReady() && !EditingNote && !DeveloperPanel.HoldsPointer)DrawOverlay(batch);
     }
 
     void DrawOverlay(SpriteBatch batch)

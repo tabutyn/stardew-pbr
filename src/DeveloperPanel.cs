@@ -79,7 +79,7 @@ internal sealed class DeveloperPanel
         live=world;yard=review;
         // Stardew can composite the UI target after SMAPI's Rendered event.
         // Paint above the clock and stamina bar on the HUD's own target.
-        // The orbit inspector and HUD-free frames still need the final pass.
+        // The terrain canvas and HUD-free frames still need the final pass.
         bool onHud=false;
         helper.Events.Display.Rendering+=(_,_)=>onHud=false;
         helper.Events.Display.RenderedHud+=(_,e)=>{
@@ -88,7 +88,7 @@ internal sealed class DeveloperPanel
             onHud=true;
         };
         helper.Events.Display.Rendered+=(_,e)=>{
-            if((!onHud || live.Orbiting) && Visible())Draw(e.SpriteBatch);
+            if((!onHud || live.TerrainEditorOpen) && Visible())Draw(e.SpriteBatch);
         };
         bool Visible()=>open && CanUse && !Game1.game1.takingMapScreenshot;
     }

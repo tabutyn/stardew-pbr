@@ -523,11 +523,23 @@ internal sealed partial class OrbitMenu : IClickableMenu,IDisposable
             }
             return;
         }
-        if(visible==null || screen.IsDisposed)return;
+        DrawScene(b);
+        DrawHud(b);
+    }
+
+    internal void DrawScene(SpriteBatch b)
+    {
+        if(disposed || visible==null || screen.IsDisposed)return;
+        using var overlay=new ReviewOverlay(b);
+        var presented=current.Channel==DisplayMode.Lit?brightness.Apply(screen):screen;
+        comparison.Draw(b,presented,new Vector2(inset.X,inset.Y)*Scale,Scale);
+    }
+
+    internal void DrawHud(SpriteBatch b)
+    {
+        if(disposed || visible==null || screen.IsDisposed)return;
         using(new ReviewOverlay(b))
         {
-            var presented=current.Channel==DisplayMode.Lit?brightness.Apply(screen):screen;
-            comparison.Draw(b,presented,new Vector2(inset.X,inset.Y)*Scale,Scale);
             DrawNotes(b);
             if(Editing || DeveloperPanel.HoldsPointer)return;
             if(!OriginalPreview && HandLantern.CursorGain<1)
