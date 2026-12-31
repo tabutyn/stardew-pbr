@@ -65,6 +65,7 @@ internal sealed partial class SpriteTile
     internal static (ReliefKind Kind,int Row) Profile(SpriteKey key)
     {
         int id=key.Id;
+        if(CliffSpan.Alternate(key))return (ReliefKind.Face,id==346?2:3);
         if(CliffSpan.End(key))
         {
             int row=key.Id%CliffSpan.Stride;
@@ -253,8 +254,9 @@ internal sealed partial class SpriteTile
 
     internal static float ProfileHeight(float remaining)
     {
-        float t=Math.Clamp(remaining,0,56);
-        return t<=32?t*31/32:t<=48?31+(t-32)*15/16:46+(t-48);
+        // A unit of fall cancels a unit of source Y. The structural
+        // wall stays vertical. The short last row lands on level soil.
+        return Math.Clamp(remaining-(56-Rise),0,Rise);
     }
 
     internal bool Sculpted=>Front;
