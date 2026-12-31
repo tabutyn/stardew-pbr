@@ -59,6 +59,37 @@ internal sealed record RootFoot(int[] Ends,float X,float Y)
         return new(ends,(l+r+1)*.5f,(rear+bottom)*.5f-height){RearRow=rearRow,Left=l,Right=r+1};
     }
 
+    // The large map-tree sprites paint rear toes above the lowest
+    // central toe. Follow the local lawn separately for each vertex.
+    // Moving both world Y and Z keeps the bark in its exact art pixel.
+    internal static Structure Drape(Structure source,Func<int,int,float> floor)
+    {
+        int w=source.Width,h=source.Height;
+        var points=new Dictionary<Vector3,Vector3>();
+        Vector3 SeatPoint(Vector3 p)
+        {
+            float row=p.Y-p.Z;
+            if(row<=-32)return p;
+            if(points.TryGetValue(p,out var result))return result;
+            float bend=Math.Clamp((row+32)/9,0,1);
+            float outer=Math.Clamp((Math.Abs(p.X-w*.5f)-5)/3,0,1);
+            float splay=w==96?Math.Clamp((row+28)/5,0,1):Math.Clamp((row+21)/7,0,1);
+            float lift=Math.Clamp(floor((int)p.X,h+(int)Round(row)),-4,4);
+            float height=p.Z*(1-outer*splay)+lift+.18f;
+            return points[p]=ArtCamera.Surface(p.X,row,p.Z+(height-p.Z)*bend);
+        }
+        var faces=new Facet[source.Faces.Length];
+        for(int i=0;i<faces.Length;i++)
+        {
+            var f=source.Faces[i];
+            var a=SeatPoint(f.A);var b=SeatPoint(f.B);var c=SeatPoint(f.C);
+            if(a==f.A && b==f.B && c==f.C){faces[i]=f;continue;}
+            var n=Vector3.Cross(b-a,c-a);
+            faces[i]=new(a,b,c,n.LengthSquared()>1e-9f?Vector3.Normalize(n):f.Normal,f.CastsShadow);
+        }
+        return new(faces,w,h,source.RearDepth,true,source.ForwardDepth,separateShadowParts:true){NativeContacts=true};
+    }
+
     internal int Edge(int x)
     {
         int a=x>0?Ends[x-1]:0,b=x<Ends.Length?Ends[x]:0;
@@ -162,9 +193,30 @@ internal static class PlantGeometry
                 // projection towards the tips before RootFoot seats it.
                 top=Min(top,height-y+1-lower);
             }
+            if(bark!=null && y<height-24)
+            {
+                // Thin the crown at each alpha boundary, including windows
+                // between branches. Keep its centre on the same camera ray.
+                int covered=0;
+                for(int v=Math.Max(0,y-1);v<=Math.Min(height-1,y);v++)
+                for(int u=Math.Max(0,x-1);u<=Math.Min(width-1,x);u++)
+                    if(mask[v*width+u]!=0)covered++;
+                float taper=(4-covered)*.14f*Math.Clamp((height-24-y)/8f,0,1);
+                float trim=Max(0,top-rear-.5f)*taper;
+                top-=trim;rear+=trim;
+            }
             if(bark!=null && y>=height-38 && y<height && Abs(x-width*.5f)<=9)
             {
-                int left=Math.Min(x,width-1),right=left,row=y*width;
+                // Vertices sit between four texels. Include the outside
+                // boundary of the last bark pixel and both edges of a bend.
+                int left=Math.Min(x,width-1),row=y*width;
+                if(!bark[row+left] && x>0 && bark[row+x-1])left=x-1;
+                if(!bark[row+left] && y>0)
+                {
+                    row-=width;
+                    if(!bark[row+left] && x>0 && bark[row+x-1])left=x-1;
+                }
+                int right=left;
                 if(bark[row+left])
                 {
                     while(left>0 && bark[row+left-1])left--;
@@ -175,7 +227,7 @@ internal static class PlantGeometry
                         float radius=(right-left+1)*.5f;
                         float u=(x-left-radius)/radius;
                         float arc=Sqrt(Max(0,1-u*u));
-                        float weight=Math.Clamp((y-height+38)/10f,0,1);
+                        float weight=Math.Clamp((y-height+38)/7f,0,1);
                         top+=weight*(height-y-1+arc*Min(4,radius)-top);
                         rear+=weight*(height-y-1-arc*Min(4,radius)-rear);
                     }

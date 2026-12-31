@@ -32,6 +32,15 @@ internal static class BusStopBluffs
         (shortWall(6,15),wall(11,20),wall(12,20),shortWall(48,17),wall(54,19),shortWall(57,20))==
         (401,543,544,402,445,401);
 
+    // The western pasture overlaps the asphalt on AlwaysFront. Its back
+    // edge follows the notch in the painted turf around the roadside tree.
+    internal static bool Foreground(Func<int,int,int> always)=>
+        (always(7,9),always(10,9),always(12,9),always(12,10))==(439,413,438,394);
+
+    internal const int Pasture=2*Rise;
+    internal static bool Shelf(int x,int row)=>x>=0 && x<WestRight &&
+        row>=(x<34?144:x<78?150:x<114?166:150) && row<218;
+
     internal static bool Covers(int col,int row)=>
         row is >=8 and <=21 && (col is >=0 and <13 or >=47 and <65);
 
@@ -120,6 +129,12 @@ internal sealed partial class Terrain
                 int i=y*w+x,row=area.Y+y;
                 var tile=Tile(x,y);
                 if(!tile.BusStopBluff || !HilltopDry(tile) || Bank(i) || IsRamp(i))continue;
+                if(tile.BusStopRim && BusStopBluffs.Shelf(col,row))
+                {
+                    SetHilltopFlat(x,y,BusStopBluffs.Pasture);
+                    if(!BusStopBluffs.Shelf(col,row-1))stairShoulderBacks[i]=BusStopBluffs.Pasture;
+                    continue;
+                }
                 var cell=new BankCell(left.Height(row),right.Height(row),right.Height(row+1),left.Height(row+1));
                 bool rock=left.Rock(row+.5f) || right.Rock(row+.5f);
                 SetHilltopCell(x,y,cell,rock);

@@ -392,7 +392,7 @@ internal sealed class Reflections
             // Use the premultiplied water's share of each original
             // channel. The stone beneath the wash keeps its own lighting.
             float open=1,lit=1;
-            if(fish!=null && Mirror>=0 && receiver>=0 && fish.Count!=0)
+            if(fish!=null && Mirror>=0 && Coverage>=1 && receiver>=0 && fish.Count!=0)
             {
                 var below=fish.Through(receiver,Width,SubmergedShift(Bend));
                 lit=below.Transmission.X;
@@ -434,7 +434,7 @@ internal sealed class Reflections
         // transmitted school at different offsets along the same tilt.
         var bend=Refraction(tilt)*amplitude;
         n=Vector3.Normalize(n+new Vector3(bend*.75f,0));
-        int s=paintedEdge?-1:Source(plane);
+        int s=Source(plane);
         var waterTint=Tint(plane)*WakeGain(rise);
         uint grain=!paintedEdge && bottom.Length!=0?bottom[plane]:0;
         Vector3 color,sun=Vector3.Zero;
@@ -450,7 +450,7 @@ internal sealed class Reflections
             color=albedo*ambient+(snapshot?local:albedo*local)+shine[s]+glints[s];
             if(sky is Sky light)
                 sun=albedo*light.Beam*Max(0,Vector3.Dot(map.Normal[s],light.Direction));
-            mix=.66f/(1+Math.Abs(i/w-s/w)*.009f);
+            mix=.66f/(1+Math.Abs(plane/w-s/w)*.009f);
         }
         else
         {
@@ -472,7 +472,7 @@ internal sealed class Reflections
             float Channel(int shift)=>(byte)(layer.Water>>shift)/(float)Math.Max(1,(int)(byte)(composed>>shift));
             share=new(Channel(0),Channel(8),Channel(16));
         }
-        return new(paintedEdge?-1:plane,waterTint,color,sun,ambient+direct[plane]+torches[plane],
+        return new(plane,waterTint,color,sun,ambient+direct[plane]+torches[plane],
             mix,actorMix,glint*amplitude+Max(0,ring)*3+wash*4,coverage,share,bend,w,
             paintedEdge?default:n,grain);
     }

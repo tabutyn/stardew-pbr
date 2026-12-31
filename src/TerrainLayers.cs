@@ -211,6 +211,8 @@ internal sealed partial class SpriteLandscape
                         }
                         samples[pixel]=new(Height(u,v),Height(u+1,v),Height(u+1,v+1),Height(u,v+1));
                     }
+                    else if(placement.Return is {Rear:true,North:>=0} && !rim)
+                        samples[pixel]=placement.Cell(u,v);
                     else if(!primary && (placement.Asset.NarrowEnd ||
                         placement.Asset.Kind is ReliefKind.WestHigh or ReliefKind.EastHigh) &&
                         !layer.Tile.Barrier && !flight && !rim && !againstStep)

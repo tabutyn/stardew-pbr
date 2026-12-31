@@ -632,6 +632,13 @@ internal static class ProfileChecks
                 m.WorldFaces.Any(f=>f.A.Z>=15) && m.WorldFaces.Any(f=>f.A.Z==0),
                 $"young tree {species} has a separate rooted stem and raised crown");
         }
+        var toe=new Vector3(57,-15,7);
+        var roots=new Structure(new[]{new Facet(toe,toe+Vector3.UnitX,toe+Vector3.UnitY,Vector3.UnitZ)},
+            96,112,32);
+        var draped=RootFoot.Drape(roots,(x,y)=>x==57?2:3);
+        check(Math.Abs(draped.Faces[0].A.Z-2.18f)<.001f && Math.Abs(draped.Faces[0].B.Z-3.18f)<.001f &&
+            ArtCamera.Project(toe)==ArtCamera.Project(draped.Faces[0].A) && roots.Faces[0].A==toe,
+            "neighbouring rear toes follow the visible lawn along their own rays without moving the atlas template");
         var solidRoot=new byte[48*96];
         for(int y=10;y<96;y++)for(int x=0;x<48;x++)
             if(y<67 || x>=16 && x<32 && (y>=82 || x>=20 && x<28))solidRoot[y*48+x]=1;

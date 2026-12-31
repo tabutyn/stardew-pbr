@@ -109,6 +109,7 @@ internal static class MapTerrain
         bool busRoad=siteName=="BusStop" && TunnelArt.NativeBusStop(BackTile,WallTile);
         bool busBluffs=busRoad && back is {LayerWidth:65,LayerHeight:30} &&
             BusStopBluffs.Native(WallTile,(x,y)=>SecondOutdoor(buildings,x,y));
+        bool busRim=busBluffs && BusStopBluffs.Foreground((x,y)=>Stone(Cell(always,x,y)));
         bool townTerrace=(siteName is "Town" or "Temp") && TownTerraces.Native(BackTile,WallTile);
         int TownTile(xTile.Layers.Layer? layer,int x,int y)=>
             Cell(layer,x,y) is {TileSheet:{SheetWidth:32} sheet} tile && TownUpgradeArt.Sheet(sheet.ImageSource)
@@ -398,7 +399,7 @@ internal static class MapTerrain
             if(beach && material==null && !AuthoredSurface(floor) && !AuthoredSurface(top))
             {
                 if(BeachPierArt.DryBridge(BeachBack(x,y),top?.TileIndex??-1))water=false;
-                if(BeachBack(x,y)==131)water=true;
+                if(BeachPierArt.BedRock(BeachBack(x,y)))water=true;
             }
             // 884 and 885 are planks on the first outdoor sheet and
             // diagonal bank sprites on the second. Match the sheet too.
@@ -439,9 +440,11 @@ internal static class MapTerrain
                     Terrain.OverlaidStairCheek(Above(1),Above(3),Above(4),Above(5),Above(6)))
                     foot=541;
             }
+            bool foregroundShelf=busRim && x<13 && y is >=9 and <=13;
             bool road=material==null && !water && !deck && floor!=null &&
-                (busRoad && TunnelArt.BusRoad(y,Stone(floor)) || tunnel && TunnelArt.Road(y,Stone(floor)));
-            int? surfaceZ=Height("StardewPBR.Height")??((beachPier || townDeck) && deck || road || abutment?0:null);
+                (busRoad && !foregroundShelf && TunnelArt.BusRoad(y,Stone(floor)) || tunnel && TunnelArt.Road(y,Stone(floor)));
+            int? surfaceZ=Height("StardewPBR.Height")??(beachPier && deck?BeachPierArt.DeckRise:
+                townDeck && deck || road || abutment?0:null);
             if(road)foot=0;
             if(townTerrace && foot==369 && TownTerraces.JoinedReturn(WallTile,x,y))foot=0;
             byte tunnelSide=tunnel && material==null && surfaceZ==null?
@@ -618,7 +621,8 @@ internal static class MapTerrain
                 waterZ,material,foot,stair,walkable,outdoor?Side(top!.TileIndex):0,taper,rim,arch,
                 tentOpening && walkable || mineOpening || islandCavern && dry && walkable && IslandCavern.Mouth(x,y),desertToe,desertGrade,desertRim,desertNorth,hiddenCheek,
                 BusStopBluff:busBluffs && dry && BusStopBluffs.Covers(x,y) &&
-                    !(sprites?.Landscape?.At(x,y).Asset is {Kind:ReliefKind.SouthHigh or ReliefKind.WestHigh or ReliefKind.EastHigh}),
+                    (foregroundShelf || !(sprites?.Landscape?.At(x,y).Asset is {Kind:ReliefKind.SouthHigh or ReliefKind.WestHigh or ReliefKind.EastHigh})),
+                BusStopRim:foregroundShelf && dry,
                 EastApron:eastApron && dry && IslandApron.Covers(x,y),
                 DesertSouth:desertSouth,DesertMesa:desertMesa,TreehouseTread:treehouseTread,OrbitBackdrop:orbitBackdrop && !treehouseWall,
                 TreehouseLong:longStair && treehouseTread,TreehouseWall:treehouseWall,GorgeBed:gorgeBed,QuarryLanding:quarryLanding,WestGorgeLanding:westLanding,

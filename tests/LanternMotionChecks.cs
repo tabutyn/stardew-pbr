@@ -6,36 +6,10 @@ internal static class LanternMotionChecks
 {
     internal static void Run(Action<bool,string> check)
     {
-        check(Enumerable.Range(26,12).All(d=>LanternMotion.GuideDots(d)>=7) &&
-            LanternMotion.GuideDots(31)==9,"guide survives the usual floor separation and crosses the former cutoff");
-        check(LanternMotion.GuideDots(8.9f)==0 && LanternMotion.GuideDots(9)==1 &&
-            LanternMotion.GuideDots(float.NaN)==0,"overlapping cursor stamps stay clear");
-        check(new[]{1f,2.5f,4f,6f}.All(scale=>
-        {
-            var offset=new Vector2(96,-72)*scale;
-            float d=offset.Length()/scale;
-            int dots=LanternMotion.GuideDots(d);
-            float gap=d-(6+(dots-1)*LanternMotion.DotPitch);
-            return dots==45 && gap>=3 && gap<3+LanternMotion.DotPitch;
-        }),"long displaced HUD guide reaches the lamp at every zoom");
-        var far=new Vector2(96,-72);
-        var cap=LanternMotion.DisplayOffset(far,Reconstruction.Game,true);
-        check(MathF.Abs(cap.Length()-Contact.StandOff/Reconstruction.Game.ZScale)<.001f &&
-            Vector2.Dot(Vector2.Normalize(cap),Vector2.Normalize(far))>.999f &&
-            LanternMotion.GuideDots(cap.Length())==9 &&
-            LanternMotion.DisplayOffset(far,Reconstruction.Game,false)==far &&
-            LanternMotion.DisplayOffset(new(0,-12),Reconstruction.Game,true)==new Vector2(0,-12),
-            "the indoor perimeter guide ends at its diamond within one lift, preserving short and outdoor guides");
-        check(!LanternMotion.Equipped(null) && !LanternMotion.Equipped("(O)93") &&
-            !LanternMotion.Equipped("(BC)BallRoller.StardewPBR_HandLantern") &&
-            LanternMotion.Equipped("(O)BallRoller.StardewPBR_HandLantern"),
-            "only the selected Hand Lantern enables the full cursor emitter");
-        check(LanternMotion.Gain(false,false)==.5f && LanternMotion.Gain(true,false)==1 &&
-            LanternMotion.Gain(false,true)==0 && LanternMotion.Gain(true,true)==0,
-            "the surface ring keeps half power, the item restores full power and the study can mute both");
-        check(LanternMotion.Gain(false,false,true)==.8f && LanternMotion.Gain(true,false,true)==1 &&
-            LanternMotion.Gain(false,true,true)==0 && LanternMotion.Gain(true,true,true)==0,
-            "mine cursor raises the empty-hand light to 80 percent, respecting the held lantern and mute");
+        check(LanternMotion.Gain(false,false)==.5f && LanternMotion.Gain(false,true)==.8f,
+            "cursor intensity follows the environment regardless of the selected item");
+        check(LanternMotion.Gain(true,false)==0 && LanternMotion.Gain(true,true)==0,
+            "a muted study has no cursor light above or below ground");
         const int width=128,height=96;
         var frame=new Frame(width,height,new byte[3*width*height],new int[width*height],
             new[]{new Sprite(Kind.Ground,0,0,width,height),new Sprite(Kind.Box,48,26,24,38)},

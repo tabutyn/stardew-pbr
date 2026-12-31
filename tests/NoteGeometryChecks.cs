@@ -519,10 +519,10 @@ internal static class NoteGeometryChecks
         int high=(toe-2)*w+x,dry=(toe-1)*w+x+2,isolated=(toe-2)*w+x+2;
         check(waterSurface.ReceivesLight(wall) && !waterSurface.Receiver(wall) &&
             waterSurface.ReceivesLight(high) && !waterSurface.ReceivesLight(dry) &&
-            !waterSurface.ReceivesLight(isolated) && rim.Mirror==-1 && rim.Still==new Vector3(102,169,226) &&
+            !waterSurface.ReceivesLight(isolated) && rim.Mirror==water && rim.Still==dryRock && rim.Mix==reflectedBank.Mix &&
             rim.Coverage is >0 and <1 &&
             rim.WaterShare.X!=rim.WaterShare.Z,
-            "painted foam keeps its pose and per-channel coverage without repeating the reflected bank");
+            "animated foam samples the adjacent reflection ray while retaining the dry stone's channel coverage");
         var profile=new uint[16*16];
         for(int v=0;v<16;v++)
         for(int u=0;u<16;u++)

@@ -46,7 +46,15 @@ public sealed class ModEntry : Mod
             Monitor.Log($"Outdoor preview unavailable with this version of MonoGame. {e}",LogLevel.Error);
             return;
         }
-        HandLantern.Register(helper);
+        // Retire only the obsolete mod item, including stored copies.
+        // No object registration or changes to vanilla lamps are needed.
+        helper.Events.GameLoop.SaveLoaded+=(_,_)=>{
+            if(Context.IsMultiplayer)return;
+            Utility.ForEachItemContext((in StardewValley.Internal.ForEachItemContext context)=>{
+                if(context.Item.QualifiedItemId=="(O)BallRoller.StardewPBR_HandLantern")context.RemoveItem();
+                return true;
+            });
+        };
         var config=helper.ReadConfig<WorldNotesConfig>();
         var inputHarmony=new Harmony(ModManifest.UniqueID);
         if(Environment.GetEnvironmentVariable("PBR_LAUNCH_NOTES") is string notes &&

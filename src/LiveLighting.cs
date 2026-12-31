@@ -493,6 +493,10 @@ internal sealed class LiveLighting
     internal static bool WorldCamera()=>SceneExposure.WorldCamera(Game1.currentMinigame!=null,
         Game1.farmEvent!=null,Game1.eventUp || Game1.CurrentEvent!=null);
 
+    internal static float CursorGain=>LanternMotion.Gain(
+        !RenderSettings.Current.StudyLamp && ReviewYard.Study(Game1.currentLocation,out _),
+        Game1.currentLocation is { } location && LocalSky.Cave(location));
+
     static bool Directed=>SceneExposure.Directed(Game1.eventUp || Game1.CurrentEvent!=null,
         Game1.CurrentEvent?.playerControlSequence==true);
 
@@ -784,7 +788,7 @@ internal sealed class LiveLighting
         var p=new Point(view.X+Aim.X,view.Y+Aim.Y);
         int width=Math.Min(w,view.Width/4+66),height=Math.Min(h,view.Height/4+66);
         int x=Math.Clamp(view.X/4-area.X-32,0,w-width),y=Math.Clamp(view.Y/4-area.Y-32,0,h-height);
-        return new(x,y,width,height,Math.Clamp(p.X/4-area.X,0,w-1),Math.Clamp(p.Y/4-area.Y,0,h-1),drawMode,Directed?0:HandLantern.CursorGain);
+        return new(x,y,width,height,Math.Clamp(p.X/4-area.X,0,w-1),Math.Clamp(p.Y/4-area.Y,0,h-1),drawMode,Directed?0:CursorGain);
     }
     void Draw(object? sender,RenderedWorldEventArgs e)
     {
@@ -1018,13 +1022,16 @@ internal sealed class LiveLighting
     void DrawOverlay(SpriteBatch batch)
     {
         using var overlay=new ReviewOverlay(batch);
+        var pointer=OrbitPointer(helper.Input.GetCursorPosition());
+        var scale=4*ReviewOverlay.WorldToUI(Game1.viewport.Width,Game1.viewport.Height).X;
+        if(Game1.displayHUD && Game1.onScreenMenus.Any(menu=>menu is (StardewValley.Menus.Toolbar
+            or StardewValley.Menus.DayTimeMoneyBox) && menu.isWithinBounds(pointer.X,pointer.Y)))
+        {
+            SurfaceCursor.DrawPointer(batch,pointer.ToVector2(),scale);
+            return;
+        }
         var cursor=Current();
-        var ui=ReviewOverlay.WorldToUI(Game1.viewport.Width,Game1.viewport.Height);
-        var origin=new Vector2(area.X*4-Game1.viewport.X,area.Y*4-Game1.viewport.Y)*ui;
-        float scale=4*ui.X;
-        var pointer=OrbitPointer(helper.Input.GetCursorPosition()).ToVector2();
-        SurfaceCursor.Draw(batch,Renderer!.Scene,cursor.LampX,cursor.LampY,origin,scale,cursorActors,
-            cursor.CursorGain==1 && shown!.Value.Mode==DisplayMode.Lit?ready?.Lantern:null,pointer);
+        SurfaceCursor.Draw(batch,Renderer!.Scene,cursor.LampX,cursor.LampY,pointer.ToVector2(),scale,cursorActors);
     }
 
     bool Upload(LightWindow result,GpuFrame? frame=null)

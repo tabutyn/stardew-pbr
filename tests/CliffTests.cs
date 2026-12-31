@@ -124,6 +124,15 @@ internal static class CliffTests
             busEast.Height(225)==24 && busEast.Height(343)==0 &&
             Enumerable.Range(150,193).All(y=>y+busReturn.Height(y)<y+1+busReturn.Height(y+1)),
             "the Bus Stop stone courses keep the road and lower path level and join a solid upper shelf");
+        var foreground=new Scene(new Frame(32,96,new byte[32*96*3],new int[32*96],
+            new[]{new Sprite(Kind.Ground,0,0,32,96)},Array.Empty<Vector2>(),
+            Tiles:Enumerable.Repeat(new TileInfo(false,BusStopBluff:true,BusStopRim:true),12).ToArray(),
+            Area:new(192,128,32,96)){Reconstruction=Reconstruction.Game}).Terrain!;
+        check(BusStopBluffs.Foreground((x,y)=>(x,y) switch {(7,9)=>439,(10,9)=>413,(12,9)=>438,(12,10)=>394,_=>-1}) &&
+            !BusStopBluffs.Foreground((_,_)=>-1) && !BusStopBluffs.Shelf(90,155) &&
+            foreground.Height(27*32+13)==48 && foreground.Height(32*32+13)==48 &&
+            foreground.Height(27*32+14)==0 && foreground.Height(21*32+13)==0,
+            "Bus Stop foreground #438 joins the high pasture while the road beyond both painted edges stays low");
 
         check(IslandOutletShell.Covers(528,904) && IslandOutletShell.Floor(528.5f,904.5f)==Terrain.DefaultWater &&
             IslandOutletShell.Covers(500,962) && IslandOutletShell.Floor(500.5f,962.5f)==60 &&

@@ -145,12 +145,14 @@ internal sealed class ShorePaint
         uint Ink(int i)=>OrbitArt.Rgb(frame,i);
         bool NearLake(int x,int y)
         {
-            for(int dy=0;dy<=8;dy++)
+            // All orientations can carry native wash, including the
+            // south bank with the closest water above the painted lip.
+            for(int d=1;d<=8;d++)
             {
-                int row=y+dy;
-                if(row>=h)break;
-                if(Lake(row*w+x) || x>=2 && Lake(row*w+x-2) || x+2<w && Lake(row*w+x+2))
-                    return true;
+                if(y+d<h && Lake((y+d)*w+x) || y>=d && Lake((y-d)*w+x) ||
+                    x+d<w && Lake(y*w+x+d) || x>=d && Lake(y*w+x-d))return true;
+                if(d<=4 && (x>=d && (y>=d && Lake((y-d)*w+x-d) || y+d<h && Lake((y+d)*w+x-d)) ||
+                    x+d<w && (y>=d && Lake((y-d)*w+x+d) || y+d<h && Lake((y+d)*w+x+d))))return true;
             }
             return false;
         }
@@ -172,7 +174,9 @@ internal sealed class ShorePaint
                 uint native=Ink(i),back=under[i];
                 int red=(byte)native,green=(byte)(native>>8),blue=(byte)(native>>16);
                 bool blueWater=WaterSurface.PaintedWater(native) &&
-                    reference[i] is not (WaterSurface.Bed.Land or WaterSurface.Bed.Unknown);
+                    (reference[i] is WaterSurface.Bed.Shallows or WaterSurface.Bed.Lake ||
+                     reference[i]==WaterSurface.Bed.Land && back>>24!=0 &&
+                     !WaterSurface.PaintedWater(back) && blue>(byte)(back>>16)+20);
                 // A neutral crest over warm backing is the wave pass on
                 // the stone. An isolated gray rock in a gray bank stays rock.
                 bool foam=(byte)back-(byte)(back>>16)>=30 &&

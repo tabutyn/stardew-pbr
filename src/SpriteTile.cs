@@ -177,9 +177,10 @@ internal sealed partial class SpriteTile
     }
     static readonly Piece bare=new(flat,floor);
 
-    static readonly ConcurrentDictionary<int,Piece> insideCorners=new();
-    internal Piece InsideCorner(int lip)=>insideCorners.GetOrAdd(lip,row=>
+    static readonly ConcurrentDictionary<(SpriteKey,int),Piece> insideCorners=new();
+    internal Piece InsideCorner(int lip)=>insideCorners.GetOrAdd((Key,lip),key=>
     {
+        int row=key.Item2;
         var samples=(BankCell[])cells!.Clone();
         Array.Fill(samples,new BankCell(Rise,Rise,Rise,Rise),row*16,256-row*16);
         return Bake(samples,0,16,0,16,retain:true);

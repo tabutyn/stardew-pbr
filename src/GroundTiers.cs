@@ -310,7 +310,13 @@ internal sealed partial class Terrain
             if((uint)tx>=world.Width || (uint)ty>=world.Height)continue;
             var t=Tile(x,y);
             var p=world.At(tx,ty);
-            if(p.Asset==null && p.Transition==null && world.Layers(tx,ty)==null &&
+            // A quarter turn between a side and a front leaves a small
+            // triangle of turf. The two cliff sockets fix its elevation.
+            // A second grass mound here would float above both neighbours.
+            bool pocket=p.Asset==null && (world.At(tx,ty+1).Asset?.ShelfDirection is -1 or 1) &&
+                (world.At(tx+1,ty).Asset?.Key is {Family:"outdoorsTileSheet",Id:444} ||
+                 world.At(tx-1,ty).Asset?.Key is {Family:"outdoorsTileSheet",Id:441});
+            if(!pocket && p.Asset==null && p.Transition==null && world.Layers(tx,ty)==null &&
                 world.ReturnAt(tx,ty)==null && world.Surface(tx,ty)?.Kind is null or ReliefKind.Floor &&
                 !world.Grade(tx,ty,out _) && world.Approach(tx,ty)==null &&
                 !SiteOwned(t with {Material=null}) && !t.Water && !t.Deck && !t.Molten && !t.OrbitBackdrop &&

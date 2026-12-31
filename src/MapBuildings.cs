@@ -1744,6 +1744,12 @@ internal sealed partial class MapBuildings
             if(BeachPierArt.Board(Board(x,y-1)) || BeachPierArt.Board(Board(x-1,y)) ||
                 BeachPierArt.Board(Board(x+1,y)))Fit(trim,x,y,1,1);
         }
+        var sand=new[]{back};
+        for(int y=0;y<back.LayerHeight;y++)
+        for(int x=0;x<back.LayerWidth;x++)
+            if(Board(x,y) is 169 or 186)
+                RegisterPart(new(Design.CoastStone,x*16,y*16,(x+1)*16,(y+1)*16),sand,sheet,
+                    (_,_,index)=>index is 169 or 186);
         bool Has(int x,int y,int index)=>layers.Any(layer=>Matches(layer,sheet,index,x,y));
         void Patch(Design design,int x,int y,int width,int height,int first)=>
             RegisterPart(new(design,x*16,y*16,(x+width)*16,(y+height)*16),layers,sheet,
@@ -1763,11 +1769,12 @@ internal sealed partial class MapBuildings
                 case 358 when Has(x+1,y,359) && Has(x+3,y+8,497):
                     RegisterPart(new(Design.MapFishShop,(x-1)*16,y*16,(x+9)*16,(y+10)*16),
                         layers,sheet,BeachPierArt.Shop);break;
-                case 474: Fit(Design.MapPierBarrel,x,y,1,1);break;
+                case 457 when Has(x,y+1,474): Fit(Design.MapPierBarrel,x,y,1,2);break;
                 case 318 when Has(x+2,y,320): Fit(Design.MapPierBench,x,y-1,3,2);break;
                 case 369 when Has(x,y+3,401): Fit(Design.MapPierLamp,x,y,1,4);break;
                 case 330: Patch(Design.CoastCrate,x,y,1,1,id);break;
-                case 283 or 317: Patch(Design.CoastRope,x,y,1,1,id);break;
+                case 283: Patch(Design.CoastRope,x,y,1,1,id);break;
+                case 317: Patch(Design.CoastBollard,x,y,1,1,id);break;
                 case 519: Patch(Design.CoastPail,x,y,1,1,id);break;
                 case 173 when Has(x+1,y+1,191): Patch(Design.CoastFireRing,x,y,2,2,id);break;
                 case 182 when Has(x+2,y+2,218): Patch(Design.CoastStack,x,y,3,3,id);break;
@@ -1777,10 +1784,16 @@ internal sealed partial class MapBuildings
                 case var leaf when BeachPierArt.Leaves(leaf):
                     // Front and AlwaysFront overlap on the same crown.
                     // Give all courses the same upright plane and base.
-                    if(Foliage(x,y-1))break;
-                    int end=y+1;
-                    while(Foliage(x,end))end++;
-                    RegisterPart(new(Design.CoastLeaves,x*16,y*16,(x+1)*16,end*16),layers,sheet,
+                    if(Foliage(x,y-1) || x>0 && Foliage(x-1,y) && !Foliage(x-1,y-1))break;
+                    int end=y+1,right=x;
+                    while(right<layer.LayerWidth && Foliage(right,y) && !Foliage(right,y-1))
+                    {
+                        int foot=y+1;
+                        while(Foliage(right,foot))foot++;
+                        end=Math.Max(end,foot);
+                        right++;
+                    }
+                    RegisterPart(new(Design.CoastLeaves,x*16,y*16,right*16,end*16),layers,sheet,
                         (_,_,index)=>BeachPierArt.Leaves(index));
                     break;
                 case 137 or 138 or 139 or 140 or 153 or 154 or 155 or 156 or 157:
@@ -1967,6 +1980,7 @@ internal sealed partial class MapBuildings
 
     internal static bool Owns(Site site,int u,int v,Color ink)=>site.Design switch
     {
+        Design.CoastStone=>BeachPierArt.Pebble(ink.R,ink.G,ink.B),
         Design.MapAnimalTrough or Design.MapAnimalAutoTrough=>AnimalRoomArt.TroughInk(u,v),
         Design.MapBlacksmith=>v/16!=4 || u/16!=30,
         // Brown wear patches on the sand are flat marks beneath the

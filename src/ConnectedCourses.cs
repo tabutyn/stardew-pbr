@@ -40,6 +40,65 @@ internal sealed partial class SpriteLandscape
         }
     }
 
+    // Fit interrupted returns from the installed neighbours, before the
+    // layer masks split the common surface into painted pieces.
+    void FitBrokenReturns()
+    {
+        for(int y=0;y+1<Height;y++)
+        for(int x=1;x<Width-1;x++)
+        {
+            int i=y*Width+x;
+            var a=grid[i];
+            if(a.Asset?.Key.Family!="outdoorsTileSheet" || a.Transition!=null ||
+                stairReturns.ContainsKey(i) || stairSides.Contains(i))continue;
+            var low=grid[i+Width];
+            // A clipped return can have its toe on Back underneath a
+            // second cap. Follow the connected face, not the open field
+            // beyond the end of the map.
+            int dx=a.Asset.ShelfDirection;
+            if(dx!=0 && a.Asset.Row==0 && low.Asset?.Key.Id==(dx>0?441:444) &&
+                grid[i-dx] is {Asset:{Front:true,Row:0}} wall && wall.Mount==low.Mount &&
+                a.Mount!=wall.Mount)
+            {
+                grid[i]=a with {Seat=wall.Seat,Level=wall.Level,Infill=wall.Infill,Joined=true};
+                continue;
+            }
+            // A straight middle stone interrupts a diagonal between
+            // staggered crests. Both neighbouring rails are known. Sample
+            // them as one continuous run instead of restarting at row 3.
+            if(a.Asset.Key.Id!=296 || y+3>=Height || low.Asset?.Key.Id!=321 ||
+               grid[i+2*Width].Asset?.Key.Id!=517 || grid[i+3*Width].Asset?.Key.Id!=371 ||
+               grid[i-1].Asset!=null || grid[i-1].Z!=a.Mount+SpriteTile.Rise ||
+               grid[i+1].Asset?.Key.Id!=321)continue;
+            var west=new float[65];var east=new float[65];
+            bool valid=true;
+            for(int row=0;row<=64;row++)
+            {
+                int k=i+Math.Min(3,row/16)*Width,v=Math.Min(row,63)%16;
+                var l=grid[k-1];var r=grid[k+1];
+                if(grid[k].Mount!=a.Mount || grid[k].Transition!=null ||
+                    stairReturns.ContainsKey(k) || stairSides.Contains(k)){valid=false;break;}
+                var left=l.Asset==null?default:l.Cell(15,v);
+                var right=r.Asset==null?default:r.Cell(0,v);
+                west[row]=l.Mount-a.Mount+(row==64?left.C:left.B);
+                east[row]=r.Mount-a.Mount+(row==64?right.D:right.A);
+            }
+            if(!valid)continue;
+            // A neighbour may end in a truncated toe. Preserve the
+            // order of the camera rays across that last horizontal seam.
+            for(int v=63;v>=0;v--)
+            {
+                west[v]=Math.Min(west[v],west[v+1]+1);
+                east[v]=Math.Min(east[v],east[v+1]+1);
+            }
+            for(int row=0;row<4;row++)
+            {
+                int k=i+row*Width;
+                grid[k]=grid[k] with {Joined=true,FittedFace=SpriteTile.Bend(west,east,row*16)};
+            }
+        }
+    }
+
     internal int JoinedColumns {get;private set;}
 
     void JoinCourses(List<(int X,int Start,int End,int Courses)> stacks)
@@ -303,6 +362,22 @@ internal sealed partial class SpriteTile
         return SurfacePiece(H);
     }
 
+    internal static Piece Bend(float[] west,float[] east,int offset)
+    {
+        float H(int u,int v)
+        {
+            int row=v+offset;
+            float t=u/16f;
+            // Carry the upper grass down to the diagonal in the atlas.
+            // The turns terminate in the exact edge samples on both sides.
+            float lip=Math.Clamp(16-u,0,10);
+            float core=Math.Clamp(Rise+lip-row,0,Rise);
+            float rail=west[row]+(east[row]-west[row])*t;
+            return rail+(core-rail)*Math.Clamp(Math.Min(u,16-u)/5f,0,1);
+        }
+        return SurfacePiece(H);
+    }
+
     internal static Piece CascadePier(int row,float foot)=>
         SurfacePiece((_,v)=>Math.Min(Rise,foot+48-row*16-v));
 
@@ -316,7 +391,18 @@ internal sealed partial class SpriteTile
 
     internal Piece EndSection(float[] weights)
     {
-        float H(int u,int v)=>Z(u,v,true)*weights[u];
+        float H(int u,int v)
+        {
+            // Turn from the grass rail onto the exposed side of the rock.
+            // Preserve the first row where the straight side enters the cap.
+            float inset=Key.Id is 444 or 469 or 494 or 519 or 544?16-u:u;
+            // The 16-row cap has room for at most 16 units of drop
+            // along a ray. Keep the remaining fall transverse to the wall.
+            float cut=Math.Max(weights[u]-.24f,Math.Clamp((inset-3)/8f,0,1));
+            float edge=weights[u];
+            float amount=Row<0?v/16f:1;
+            return Z(u,v,true)*(edge+(Math.Min(edge,cut)-edge)*amount);
+        }
         return SurfacePiece(H);
     }
 

@@ -19,6 +19,21 @@ internal static class BeachPierChecks
         check(BeachPierArt.Trim(521)==Design.MapPierPiling && BeachPierArt.Trim(522)==Design.MapPierFascia &&
             BeachPierArt.Trim(373)==Design.None && BeachPierArt.Accessory(Design.MapPierLamp,0,1,367),
             "lamps and raised pilings claim their own atlas ink without taking the deep water tile");
+        var barrel=Builder.Make(Design.MapPierBarrel,16,32,14);
+        var bollard=Builder.Make(Design.CoastBollard,16,16,9);
+        var box=Builder.Make(Design.CoastCrate,16,16,6);
+        var stone=Builder.Make(Design.CoastStone,16,16,10);
+        check(BeachPierArt.Accessory(Design.MapPierBarrel,0,0,457) &&
+            BeachPierArt.Accessory(Design.MapPierBarrel,0,1,474) &&
+            !BeachPierArt.Accessory(Design.MapPierBarrel,0,0,474) &&
+            barrel.Column(8,7)>=17 && barrel.Column(0,0)==0,
+            "the two native barrel rows form one upright cask with rounded sides");
+        check(bollard.Column(8,4)>9 && bollard.Column(2,4)==0 && box.Column(0,3)==10 &&
+            stone.Column(8,5)>2 && BeachPierArt.Pebble(178,139,86) && !BeachPierArt.Pebble(248,234,156),
+            "pier orbs rise above the coils, crates have tall walls and sand stays off beach stones");
+        check(new[]{129,131,233,234,235,250,251,252}.All(BeachPierArt.BedRock) &&
+            !BeachPierArt.BedRock(216) && !BeachPierArt.BedRock(169),
+            "all six submerged sea stack stamps and the shallow stones remain below the wave plane");
         var bench=Builder.Make(Design.MapPierBench,48,32,15);
         var pile=Builder.Make(Design.MapPierPiling,16,16,14);
         check(bench.Underside(24,7)>5 && bench.Underside(4,9)==0 &&
@@ -65,6 +80,17 @@ internal static class BeachPierChecks
             scene.Terrain!.Bed(8*width+21)==-8 && scene.Water!.Receiver(8*width+24) &&
             !scene.Water.Receiver(8*width+21),
             "deck and sea share a footprint while a real opening still reflects the sky");
+
+        var raised=new Scene(frame with {Tiles=frame.Tiles!.Select(t=>t.BeachPier?
+            t with {SurfaceZ=BeachPierArt.DeckRise}:t).ToArray()});
+        check(raised.Terrain!.Support(24,9)==BeachPierArt.DeckRise &&
+            raised.Pick(21,8).Point.Z==BeachPierArt.DeckRise && raised.Pick(24,8).Point.Z==-8,
+            "the raised dock supports feet over cracks while only solid planks receive deck lighting");
+        var store=Builder.Make(Design.MapFishShop,160,160,62);
+        check(store.Column(24,50)>40 && store.Column(136,50)>40 &&
+            store.Column(80,28)>90 && store.Underside(108,52)==10 &&
+            store.BlocksColumn(108,52,11,11.5f) && !store.BlocksColumn(108,52,15,16),
+            "the native fish shop has twin post centers, high ridge and an open underside below its counter");
 
         const int shopWidth=88,shopHeight=96;
         var shopArt=new Sprite(Kind.House,0,0,shopWidth,shopHeight,Design:Design.MapFishShop);

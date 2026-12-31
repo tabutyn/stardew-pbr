@@ -273,6 +273,18 @@ internal sealed class FishLayer
             if(!shadows || lighting is not Sky sky)return;
             float sunShadow=sun.Z>.04f?Min(.45f,sky.Beam.Length()*.34f):0;
             if(sunShadow>.01f)Project(scene,mesh,level,fish,eyeSlope,sun,false,sunShadow,null);
+            // At grazing angles a directional ray can leave the pool before
+            // reaching the bed. Diffuse skylight still occludes under a low fish.
+            // Project the same silhouette and combine by maximum, even at shore.
+            if(fish!=null)
+            {
+                var mid=points[mesh.Points.Length/2];
+                if(water.Bed.Trace(mid,Vector3.UnitZ,level,out var floor))
+                {
+                    float contact=.24f*Math.Clamp(1-(mid.Z-floor.Z)/9,0,1);
+                    if(contact>.02f)Project(scene,mesh,level,fish,eyeSlope,Vector3.UnitZ,false,contact,null);
+                }
+            }
             if(cursorGain<=0 || lamp is not Vector3 source || source.Z<=level)return;
             float distance=calibration.Physical(source-points[mesh.Points.Length/2]).LengthSquared();
             float power=Max(0,1-distance/6400)/(1+distance/2000);

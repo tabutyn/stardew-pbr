@@ -30,6 +30,19 @@ internal static class SpriteWorldChecks
         var bank=new Scene(lawn);
         check(bank.Terrain!.Height(31*64+24)==0 && bank.Terrain.Height(38*64+24)==-8,
             "Forest water never seeds a second slope across dry grass");
+        var outer=SpriteTile.Get(new(Rock,412)).InsideCorner(6);
+        var inner=SpriteTile.Get(new(Rock,415)).InsideCorner(6);
+        check(outer.Cell(15,0).Center<27 && inner.Cell(0,0).Center<27 &&
+            outer.Cell(15,6).Center==54 && inner.Cell(0,6).Center==54 &&
+            new CliffBoundary(East:6,North:14).FirstUpper(14)==6,
+            "the opposed Town fillets turn onto the same rear lawn without sharing a reversed mask");
+        var westRail=Enumerable.Range(0,65).Select(i=>Math.Clamp(70f-i,0,54)).ToArray();
+        var eastRail=Enumerable.Range(0,65).Select(i=>Math.Clamp(46f-i,0,54)).ToArray();
+        var bend=Enumerable.Range(0,4).Select(i=>SpriteTile.Bend(westRail,eastRail,i*16)).ToArray();
+        check(bend[0].Cell(5,9).Center==54 &&
+            Enumerable.Range(0,48).All(y=>Enumerable.Range(0,16).All(x=>
+                bend[y/16].Cell(x,y%16).D==bend[(y+1)/16].Cell(x,(y+1)%16).A)),
+            "the mixed diagonal Town crest and straight wall share every horizontal socket");
         OpenShelf(check);
         StackedSockets(check);
         foreach(int west in new[]{437,439})

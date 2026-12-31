@@ -12,10 +12,9 @@ internal sealed partial class Builder
         // The apex is at x56; the silver flue cap occupies x35–45.
         // Its narrower shaft disappears into the rear slope at row 29.
         Gable(0,62,0,3,0,65,4,(0,46),(54,99),(58,99),(128,32));
-        // Seat the flue on a pitched flashing that straddles both
-        // sides of the shaft and penetrates the roof at its high end.
-        Turn(40.5f,56,6,5,16,(74,1),(83,1),(87,.76f),(88,.64f));
-        Turn(40.5f,56,3.45f,3.2f,16,(83,1),(101,1));
+        // One vertical shaft enters the roof. A flared collar here
+        // would project out of the silver pipe onto the shingles.
+        Turn(40.5f,56,3.45f,3.2f,16,(73,1),(101,1));
         Turn(40.5f,56,5.45f,4,20,(99,.64f),(101,1),(103,1));
     }
 
@@ -367,8 +366,9 @@ internal sealed partial class Builder
 
     void MapBeachCabin()
     {
-        Box(3,77,1,57,0,5);
-        Gable(2,57,4,2,0,61,4,(0,25),(39,56),(41,56),(80,25));
+        // The two apexes on the 80 x 112 cabin are only 32 rows apart.
+        Box(3,77,2,32,0,5);
+        Gable(3,32,4,3,1,34,4,(0,46),(38,78),(42,78),(80,46));
     }
 
     // A roof can run deeper at the ridge than at the corners. The side

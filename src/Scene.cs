@@ -494,7 +494,7 @@ internal sealed class Scene
             int u=Math.Clamp(x,0,W-1),v=Math.Clamp(row,0,H-1);
             // Planks follow the walk, independently of tide height.
             if(BeachPierArt.MarineSupport(p.Art.Design))
-                return (Terrain.Tile(u,v).SurfaceZ??0)-(p.Art.Design is Design.MapPierLeft or Design.MapPierRight
+                return (Terrain.Tile(u,v).SurfaceZ??BeachPierArt.DeckRise)-(p.Art.Design is Design.MapPierLeft or Design.MapPierRight
                     ?BeachPierArt.SideRise:BeachPierArt.FrontRise);
             if(Terrain.Tile(u,v).Water)return Terrain.WaterLevel(u,v);
         }
@@ -520,6 +520,7 @@ internal sealed class Scene
     public readonly Vector3[] SurfaceNormal;
     internal readonly bool HasCliffFaces;
     readonly Proxy[] porches;
+    readonly Dictionary<int,Structure> rootTemplates=new();
     internal float ActorSupport(Cutout actor)
     {
         var (x,y)=actor.SupportAnchor??(actor.AnchorX,actor.AnchorY);
@@ -877,6 +878,20 @@ internal sealed class Scene
                         // from the tree tile, even on the low side of a cliff.
                         FurnitureFoot=surveyed && p.Art.Kind is Kind.Tree or Kind.Canopy or Kind.FruitTree or Kind.Seedling
                             ?Terrain.PlantedFoot(panel.AnchorX,panel.AnchorY):(panel.AnchorX,panel.AnchorY)}};
+                if(panel.RootFrame && p.Mesh is {Height:112,Width:64 or 96} mesh && surveyed)
+                {
+                    var original=previous?.rootTemplates.GetValueOrDefault(id)??mesh;
+                    rootTemplates[id]=original;
+                    float seat=Support(Proxies[id]);
+                    float Ground(int u,int row)
+                    {
+                        int x=p.Art.X+u,foot=p.Art.Y+row;
+                        if((uint)x>=W || (uint)(foot-1)>=H || Terrain.IsFace((foot-1)*W+x) ||
+                           Terrain.Tile(x,foot-1).Water)return 0;
+                        return Terrain.Support(x,foot)-seat;
+                    }
+                    Proxies[id]=Proxies[id] with {Mesh=RootFoot.Drape(original,Ground)};
+                }
             }
         }
         porches=Proxies.Where(p=>p.Mesh!=null &&

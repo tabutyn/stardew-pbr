@@ -1744,6 +1744,12 @@ internal sealed partial class Capture
                 mineFloor=proceduralMine;
             }
         }
+        // The broken and repaired sand abutments are walkable paint.
+        if(k==Kind.Decor && locationName=="Beach" && (uint)tx<(w+15)/16 && (uint)ty<(h+15)/16 &&
+            floors[ty*((w+15)/16)+tx] is {Columns:17} beach && BeachPierArt.Sheet(tex.Name) &&
+            BeachPierArt.DryBridge(beach.Tile,(int)xy.X/16+17*((int)xy.Y/16)) &&
+            Math.Abs(r.X)==16 && Math.Abs(s.Y)==16 && r.Y==0 && s.X==0)
+            k=Kind.Ground;
         if(k==Kind.Decor && mapBuildings.FestivalGround(tex.Name,(int)cellTile.X,(int)cellTile.Y,
             lo.X,lo.Y,xy.X,xy.Y,q.Span.X,q.Span.Y))
             k=Kind.Ground;

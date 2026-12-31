@@ -3,6 +3,9 @@ namespace StardewPBR;
 internal static class BeachPierArt
 {
     internal const int Columns=17;
+    internal const int DeckRise=4;
+    internal static bool BedRock(int index)=>index is 129 or 131 or >=233 and <=235 or >=250 and <=252;
+    internal static bool Pebble(int r,int g,int b)=>r>g && g>b && r<225 && b<125;
     internal static bool Sheet(string name)=>name.Replace((char)92,'/').EndsWith("_beach",StringComparison.OrdinalIgnoreCase);
 
     internal static bool Native(Func<int,int,int> back)=>back(11,17)==453 && back(12,23)==488 &&
@@ -53,7 +56,7 @@ internal static class BeachPierArt
     {
         Design.MapPierBench=>(uint)x<3 && (y==0 && index==370+x || y==1 && index==318+x),
         Design.MapPierLamp=>x==0 && (y,index) is (0,369) or (1,367) or (2,384) or (3,401),
-        Design.MapPierBarrel=>x==0 && y==0 && index==474,
+        Design.MapPierBarrel=>x==0 && (y,index) is (0,457) or (1,474),
         _=>x==0 && y==0 && Trim(index)==design
     };
 }
@@ -64,10 +67,16 @@ internal sealed partial class Builder
     {
         switch(design)
         {
+            case Design.CoastStone:
+                Turn(8,5,6.5f,5,10,(0,.92f),(1,1),(3,.70f),(4,.34f));break;
+            case Design.CoastBollard:
+                Turn(8,4,2.7f,2.6f,16,(0,.9f),(6,.85f),(7,1));
+                Turn(8,4,4,3.7f,20,(5,.6f),(6.5f,.95f),(8,1),(9.5f,.8f),(10.5f,.4f));break;
             case Design.CoastCrate:
-                Box(0,16,0,12,0,1);
-                Box(0,2,0,12,1,8);Box(14,16,0,12,1,8);
-                Box(2,14,0,1.5f,1,8);Box(2,14,10.5f,12,1,8);
+                // Six rows of top boards, ten rows of vertical walls.
+                Box(0,16,0,6,0,1);
+                Box(0,1.5f,0,6,1,10);Box(14.5f,16,0,6,1,10);
+                Box(1.5f,14.5f,0,1,1,10);Box(1.5f,14.5f,5,6,1,10);
                 break;
             case Design.CoastPail:
                 TurnRings(8,6,6,5,20,false,(0,.68f),(9,1),(10,1),(10,.81f),(2,.54f),(2,0));
@@ -128,12 +137,15 @@ internal sealed partial class Builder
 
     void MapPierBench()
     {
-        for(int i=0;i<3;i++)Box(2,46,2+i*3.5f,5+i*3.5f,12,14);
-        for(int i=0;i<3;i++)Box(1,47,11,14,16+i*4,19+i*4);
-        foreach(float x in new[]{3f,41f})
+        // Seat boards occupy rows 16..27, backrest 4..13, with
+        // visible daylight between the seat and the back.
+        Box(0,48,0,4.7f,5.5f,7);
+        Box(0,48,5,9,5.5f,7);
+        Box(1,47,10,13,8,15);
+        foreach(float x in new[]{4f,41f})
         {
-            Box(x,x+4,3,7,0,13);
-            Box(x,x+4,10,14,0,23);
+            Box(x,x+3,1,5.6f,0,6);
+            Box(x+1,x+4,10,12,0,13);
         }
     }
 
@@ -145,5 +157,10 @@ internal sealed partial class Builder
         foreach(float x in new[]{3f,12f})Box(x,x+1,3,9,44,55);
     }
 
-    void MapPierBarrel()=>Turn(8,7,7,6.4f,18,(0,.88f),(1,.96f),(2,.9f),(13,.9f),(14,1),(16,1),(17,.84f));
+    void MapPierBarrel()
+    {
+        TurnRings(8,7,7.6f,6,24,true,(0,.8f),(2,.94f),(6,1),(16,1),(17,.95f),
+            (19,1),(20,1),(20,.8f),(18,.78f));
+        foreach(float z in new[]{3f,11f})Turn(8,7,8,6.4f,24,(z,.99f),(z+1,1));
+    }
 }

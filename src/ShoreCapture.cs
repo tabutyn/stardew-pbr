@@ -275,14 +275,18 @@ internal sealed partial class Capture
                 floor.Tiles[x,y-1] is { } start && start.TileSheet==shoal &&
                 ShoreCatalog.Family(shoal.ImageSource).Equals("outdoorsTileSheet2",StringComparison.OrdinalIgnoreCase) &&
                 ShoreFit.SubmergedTip(start.TileIndex,back.TileIndex,above==null?-1:MapTerrain.Stone(above));
-            bool seaFloor=back is {TileSheet:{SheetWidth:17} coastSheet,TileIndex:131} &&
-                BeachPierArt.Sheet(coastSheet.ImageSource);
+            bool seaFloor=back is {TileSheet:{SheetWidth:17} coastSheet} &&
+                BeachPierArt.Sheet(coastSheet.ImageSource) && BeachPierArt.BedRock(back.TileIndex);
             if(seaFloor && inside)
             {
                 var texture=read(Game1.content.Load<Texture2D>(back!.TileSheet.ImageSource));
-                if((texture.Shore??texture.Art) is { } stone && texture.Height>=128)
-                    (world.BedStone??=new(w,h)).Stamp(tx*16,ty*16,j=>
-                        stone[(112+j/16)*texture.Width+192+j%16].PackedValue);
+                int col=back.TileIndex%17*16,row=back.TileIndex/17*16;
+                if((texture.Shore??texture.Art) is { } stone && texture.Height>=row+16 && texture.Width>=col+16)
+                {
+                    uint Sample(int j)=>stone[(row+j/16)*texture.Width+col+j%16].PackedValue;
+                    (world.BedStone??=new(w,h)).Stamp(tx*16,ty*16,Sample);
+                    world.BedArt.Add(LakeDecor.Cut(tx*16,ty*16,back.TileIndex,Sample));
+                }
             }
             bool openRiver=seaFloor || submergedTip || submerged || spillway ||
                 back!=null && ShoreFit.OpenBed(ShoreCatalog.Family(back.TileSheet.ImageSource),
@@ -323,7 +327,7 @@ internal sealed partial class Capture
             Dry shoulder=0;
             if(!openSea && sprite is {Family:"outdoorstilesheet"} && edges!=0 && deck==null)
                 shoulder=Terrain.TimberShoulder(x,y,(a,b)=>MapTerrain.Stone(MapTerrain.FirstFrame(Upper(a,b))));
-            var stamp=new Coast(edges,level,sprite,cap,submergedTip?null:rock,openSea,deck,pad,shoulder);
+            var stamp=new Coast(edges,level,sprite,cap,submergedTip || seaFloor?null:rock,openSea,deck,pad,shoulder);
             if(inside)coast[ty*columns+tx]=stamp;
             else coastBorder[(tx,ty)]=stamp;
         }

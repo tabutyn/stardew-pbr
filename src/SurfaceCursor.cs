@@ -31,52 +31,16 @@ internal static class SurfaceCursor
         Active=false;
     }
 
-    public static void Draw(SpriteBatch batch,Scene scene,int x,int y,Vector2 origin,float scale,
-        Cutout[]? actors=null,System.Numerics.Vector3? lantern=null,Vector2? overlay=null)
+    public static void Draw(SpriteBatch batch,Scene scene,int x,int y,Vector2 pointer,float scale,
+        Cutout[]? actors=null)
     {
         var hit=scene.Pick(x,y,actors);
+        var origin=pointer-new Vector2(x+.5f,y+.5f)*scale;
         void Pixel(int u,int v,Color color)=>ScreenPixel(batch,origin.X+u*scale,origin.Y+v*scale,scale,color);
-        // Project the same source that illuminates the scene. Give it a
-        // dark rim to keep the gold marker legible over the lit hotspot.
-        if(lantern is { } source)
-        {
-            var p=ArtCamera.Project(source);
-            int u=(int)MathF.Floor(p.X),v=(int)MathF.Floor(p.Y);
-            // Keep the projected diamond and the dotted line together
-            // even when the pointer moves outside a cutaway room.
-            var ring=overlay??origin+new Vector2(x+.5f,y+.5f)*scale;
-            var delta=origin+new Vector2(u+.5f,v+.5f)*scale-ring;
-            var offset=LanternMotion.DisplayOffset(new(delta.X/scale,delta.Y/scale),
-                scene.Frame.Reconstruction,scene.Frame.Indoors);
-            delta=new Vector2(offset.X,offset.Y)*scale;
-            float distance=offset.Length();
-            int dots=LanternMotion.GuideDots(distance);
-            for(int i=0;i<dots;i++)
-            {
-                var c=ring+delta*((6+i*LanternMotion.DotPitch)/distance);
-                ScreenPixel(batch,c.X-.65f*scale,c.Y-.65f*scale,1.3f*scale,new Color(42,31,24));
-                if(scale>=2)ScreenPixel(batch,c.X-.25f*scale,c.Y-.25f*scale,.5f*scale,new Color(255,214,126));
-            }
-            for(int j=-2;j<=2;j++)
-            for(int i=-2;i<=2;i++)
-                if(Math.Abs(i)+Math.Abs(j)<=2)
-                    ScreenPixel(batch,ring.X+delta.X+(i-.5f)*scale,ring.Y+delta.Y+(j-.5f)*scale,
-                        scale,Math.Abs(i)+Math.Abs(j)==2?new Color(61,37,22):new Color(255,172,57));
-        }
-        if(overlay is Vector2 pointer)
-        {
-            // Anchor the depth contour at the UI pointer even if the cursor
-            // moves past the last visible pixel of an indoor cutaway.
-            origin=pointer-new Vector2(x+.5f,y+.5f)*scale;
-        }
         const int stampWidth=Scene.CursorStampSize,half=stampWidth/2;
         Span<byte> stamp=stackalloc byte[stampWidth*stampWidth];
         scene.CursorStamp(hit,actors,stamp);
-        if(overlay is Vector2 center && !stamp.Contains((byte)2))
-        {
-            DrawPointer(batch,center,scale);
-            return;
-        }
+        if(!stamp.Contains((byte)2)){DrawPointer(batch,pointer,scale);return;}
         for(int i=0;i<stamp.Length;i++)
             if(stamp[i]>0)Pixel(x+i%stampWidth-half,y+i/stampWidth-half,stamp[i]==2?new Color(255,244,174):new Color(54,31,22));
     }

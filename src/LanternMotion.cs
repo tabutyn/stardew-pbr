@@ -8,25 +8,7 @@ internal sealed class LanternMotion
 {
     internal const float PointerGain=.5f;
     internal const float CavePointerGain=.8f;
-    internal static float Gain(bool held,bool muted,bool underground=false)=>
-        muted?0:held?1:underground?CavePointerGain:PointerGain;
-    internal const string ItemId="BallRoller.StardewPBR_HandLantern";
-    internal const string QualifiedId="(O)"+ItemId;
-    internal static bool Equipped(string? heldItem)=>heldItem==QualifiedId;
-
-    // Spacing in art pixels. Keep the ring and diamond clear at every zoom.
-    internal const float DotPitch=2.5f;
-    internal static int GuideDots(float distance)
-        =>float.IsFinite(distance) && distance>=9 ? 1+(int)MathF.Floor(MathF.Min(distance-9,4096)/DotPitch) : 0;
-
-    // On a cutaway the physical wall is drawn down at floor height.
-    // Limit the displayed guide, including its diamond, to the natural
-    // vertical lift of the lamp. Do not move the emitter into the wall.
-    internal static Vector2 DisplayOffset(Vector2 offset,Reconstruction camera,bool cutaway)
-    {
-        float limit=Contact.StandOff/camera.ZScale;
-        return cutaway && offset.LengthSquared()>limit*limit ? Vector2.Normalize(offset)*limit : offset;
-    }
+    internal static float Gain(bool muted,bool underground)=>muted?0:underground?CavePointerGain:PointerGain;
 
     internal const float Radius=2.75f;
     const float Frequency=23,Speed=400;

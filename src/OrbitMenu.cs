@@ -75,7 +75,7 @@ internal sealed partial class OrbitMenu : IClickableMenu,IDisposable
         Action<V3>? reviewApprove=null)
     {
         lighting=new OrbitLight(scene,LocalSky.Read(Game1.currentLocation),
-            lantern??scene.Pick(view.LampX,view.LampY,actors).Light,actors,RenderSettings.Current.Lighting with {CursorGain=HandLantern.CursorGain});
+            lantern??scene.Pick(view.LampX,view.LampY,actors).Light,actors,RenderSettings.Current.Lighting with {CursorGain=LiveLighting.CursorGain});
         lightScene=this.scene=scene;this.actors=actors;this.mesh=mesh;this.log=log;this.notes=notes;
         spinningVane=Array.Exists(scene.Proxies,p=>p.Art.Design==Design.MapCarpenter);
         this.reviewNote=reviewNote;
@@ -184,7 +184,7 @@ internal sealed partial class OrbitMenu : IClickableMenu,IDisposable
         var cursor=Pixel(x,y);
         orbitLamp.Pointer((int)MathF.Floor(cursor.X),(int)MathF.Floor(cursor.Y),
             !disposed && !returning && !Editing && Context.IsPlayerFree && Game1.game1.IsActive &&
-            !ElevationReview && current==target && target.Channel==DisplayMode.Lit && HandLantern.CursorGain>0 &&
+            !ElevationReview && current==target && target.Channel==DisplayMode.Lit && LiveLighting.CursorGain>0 &&
             drag==null && pan==null && press==null && !shiftPan &&
             Mouse.GetState().MiddleButton!=ButtonState.Pressed);
         if(ElevationReview && !disposed && !returning)
@@ -465,7 +465,7 @@ internal sealed partial class OrbitMenu : IClickableMenu,IDisposable
             dirty=true;
         }
         ringsVisible=rings.Active;
-        var options=RenderSettings.Current.Lighting with {CursorGain=HandLantern.CursorGain};
+        var options=RenderSettings.Current.Lighting with {CursorGain=LiveLighting.CursorGain};
         dirty|=lighting.Settings!=options;
         V3? nextLamp=null;
         if(!DeveloperPanel.HoldsPointer && visible!=null && current==target && !returning && !Editing &&
@@ -542,7 +542,7 @@ internal sealed partial class OrbitMenu : IClickableMenu,IDisposable
         {
             DrawNotes(b);
             if(Editing || DeveloperPanel.HoldsPointer)return;
-            if(!OriginalPreview && HandLantern.CursorGain<1)
+            if(!OriginalPreview)
             {
                 var mouse=new Vector2(Game1.getMouseX(true),Game1.getMouseY(true));
                 var p=Pixel((int)mouse.X,(int)mouse.Y);

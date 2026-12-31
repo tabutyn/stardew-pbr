@@ -567,11 +567,12 @@ internal static class SpriteSkin
             }
             var key=(template,Convert.ToBase64String(mask));
             if((fishShop && sprite.Width==160 || BeachPierArt.Fixture(sprite.Design) &&
-                sprite.Design!=Design.CoastStack || sprite.Design is Design.MapPierBench or Design.MapPierLamp or
+                sprite.Design!=Design.CoastStack || BeachPierArt.MarineSupport(sprite.Design) || sprite.Design is Design.MapPierBench or Design.MapPierLamp or
                     Design.MapPierBarrel or Design.MapBeachCabin) && ink>0)
             {
                 if(!cache.TryGetValue(key,out var native))
                     cache[key]=native=Shape(template,mask,fishShop,.35f,measuredContacts:true,
+                        preserveSolid:fishShop || sprite.Design is Design.MapPierPiling or Design.MapPierBarrel,
                         stenciledShadowGaps:true,compactRuns:true);
                 proxies[id]=proxy with {Mesh=native,Depth=native.RearDepth};
                 continue;

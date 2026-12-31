@@ -400,24 +400,27 @@ internal sealed partial class SpriteLandscape
             approaches.Remove(i);
             owners[i]=source;
         }
-        // A 415 at the end of a side course turns onto the rear lip
-        // to its west. Continuing the two-pixel side all the way south
-        // cuts a slot through the raised field. Read both neighbours on
-        // the full map, including corners outside the camera window.
+        // The inside corners 412 and 415 turn onto the rear lip.
+        // Continuing either side south would cut a slot through the turf.
         for(int y=1;y<Height-1;y++)
-        for(int x=1;x<Width;x++)
+        for(int x=0;x<Width;x++)
         {
             int i=y*Width+x;
             var part=grid[i];
-            if(part.Asset?.Key is not {Family:"outdoorsTileSheet",Id:415} || part.Transition!=null ||
-                grid[i-Width].Asset?.Kind!=ReliefKind.EastHigh ||
-                grid[i-1].Asset?.Boundary is not {East:>=0} edge ||
+            if(part.Asset?.Key is not {Family:"outdoorsTileSheet",Id:412 or 415} corner ||
+                part.Transition!=null || grid[i-Width].Asset?.Kind!=part.Asset.Kind ||
                 grid[i+Width].Asset!=null || grid[i+Width].Z!=part.Z+SpriteTile.Rise)continue;
-            grid[i]=part with {Transition=part.Asset.InsideCorner(edge.East),
-                Return=new CliffBoundary(West:edge.East,North:CliffBoundary.Left)};
+            int dx=corner.Id==412?1:-1;
+            if(At(x+dx,y).Asset?.Boundary is not {Rear:true} edge)continue;
+            int lip=edge.Exit(-dx);
+            if(lip<0)continue;
+            grid[i]=part with {Transition=part.Asset.InsideCorner(lip),
+                Return=dx>0?new CliffBoundary(East:lip,North:CliffBoundary.Right):
+                    new CliffBoundary(West:lip,North:CliffBoundary.Left)};
         }
         foreach(var (i,tile,source) in buried)
             if(tile.Boundary is {Turn:true} edge && CloseRaisedTurn(i,tile,edge))owners[i]=source;
+        FitBrokenReturns();
         AssembleLayers(map,owners);
         uses=InventoryCounts(map,region,owners);
     }

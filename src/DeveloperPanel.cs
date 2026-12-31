@@ -345,7 +345,6 @@ internal sealed class DeveloperPanel
         }
         if(Section(PanelSection.Lighting,"Lighting","Indirect "+s.IndirectLabel))
         {
-            rows.Add(new("Hand Lantern",HandLantern.Give,HandLantern.Status));
             if(gpu!=null)
             {
                 rows.Add(new("Auto brightness",Value:s.LevelingPercent==0?"Off":s.LevelingPercent+"%",Fraction:s.LevelingPercent/100f,

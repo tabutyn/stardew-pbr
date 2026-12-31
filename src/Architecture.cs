@@ -46,14 +46,14 @@ internal sealed partial class Builder
         Design.DrumBlock or Design.FluteBlock=>(16,9),
         Design.MapSaloon=>(112,64),
         Design.MapMarket=>(192,79),
-        Design.MapFishShop=>(149,62),
+        Design.MapFishShop=>(160,62),
         Design.MapClinicShops=>(240,68),
         Design.MapCommunityHall=>(192,68),
         Design.MapOasis=>(128,66),
         Design.MapSamHouse=>(128,72), Design.MapHaleyHouse=>(128,80),
         Design.MapAlexHouse=>(142,71), Design.MapMayorHouse=>(144,103),
         Design.MapMuseum=>(144,52), Design.MapBlacksmith=>(80,52),
-        Design.MapTrailer=>(128,25), Design.MapBeachCabin=>(80,61),
+        Design.MapTrailer=>(128,25), Design.MapBeachCabin=>(80,34),
         Design.MapWizardTower=>(64,44), Design.MapLeahCabin=>(80,41), Design.MapCarpenter=>(160,106),
         Design.MapAdventureGuild=>(112,66), Design.MapSpa=>(256,90),
         Design.MapRanchSilo=>(48,48), Design.MapRanchWing=>(128,60), Design.MapRanchStable=>(160,76),
@@ -174,9 +174,10 @@ internal sealed partial class Builder
         Design.MapMineCart=>(32,18), Design.MapMineHatch=>(16,16),
         Design.MapMineSupply or Design.MapMineCrate or Design.MapMineCoal=>(16,15),
         Design.MapPierLeft or Design.MapPierRight or Design.MapPierPiling or Design.MapPierFascia=>(16,14),
-        Design.CoastCrate or Design.CoastPail or Design.CoastRope=>(16,12),
+        Design.CoastCrate=>(16,6), Design.CoastPail or Design.CoastRope=>(16,12),
         Design.StarterParcel=>(16,11), Design.DecorativeBowl=>(16,12),
         Design.CoastStack=>(48,28), Design.CoastFireRing=>(32,28),
+        Design.CoastBollard=>(16,9), Design.CoastStone=>(16,10),
         Design.CoastTimber=>(80,43), Design.CoastDrift=>(16,14),
         Design.CoastTrunk=>(32,11), Design.CoastLeaves=>(16,7),
         Design.CoastTotem or Design.ValleyPlanter or Design.ValleyCases=>(16,10),
@@ -462,17 +463,26 @@ internal sealed partial class Builder
 
     void MapFishShop()
     {
-        Box(12,133,12,57,0,8);
-        Box(12,23,0,18,0,38);
-        Box(128,140,0,18,0,38);
-        Gable(13,56,6,3,8,62,6,(2,26),(64,77),(89,77),(147,26));
-        Gable(5,24,8,2,3,25,4,(79,30),(107,54),(135,30));
-        Box(107,117,38,47,46,62);
-        Box(37,72,11,18,0,6);
-        // Keep the gap under the wooden bench at the east window.
-        Box(91,135,0,17,5,9);
-        Box(93,97,2,16,0,8);
-        Box(130,134,2,16,0,8);
+        // Native 10 x 10 stamp. At the game camera each painted row
+        // equals 160 minus setback minus height. The ridge spans rows
+        // 2..58, the wall ends at 144 and the footings end at 153.
+        Gable(16,60,0,11,6,62,5,(7,35),(64,96),(95,96),(154,35));
+        // Window and its projecting hood. Keep the small gable in
+        // front of the siding, with the lower ends on the same lintel.
+        Gable(12,18,29,3,8,19,4,(77,45),(99,71),(107,71),(127,45));
+        foreach(float x in new[]{24f,136f})
+        {
+            Turn(x,12,5.5f,5,18,(0,1),(12,.9f),(17,.86f),(20,1),(52,1));
+            Turn(x,12,7.5f,7,18,(16,.86f),(18,1),(21,1),(23,.85f));
+        }
+        Turn(126,41,3,3,14,(60,1),(85,1));
+        Turn(126,41,5,4,14,(84,1),(88,1));
+        Box(44,68,6,17,0,3);
+        // Counter, narrow legs and the two vessels on its top.
+        Box(95,126,6,16,10,12);
+        foreach(float x in new[]{98f,120f})Box(x,x+3,7,11,0,10);
+        Turn(111,12,2,2,12,(12,1),(15,1));
+        Turn(118,12,1.5f,1.5f,12,(12,1),(14,1));
     }
 
     void MapClinicShops()
@@ -937,7 +947,7 @@ internal sealed partial class Builder
                 // The starter house has a log stack under a low lean-to.
                 // Upgrades extend the main gable over that space.
                 bool wide=shape==Design.Manor;
-                int left=wide?10:shape==Design.Cottage?26:46;
+                int left=wide?10:shape==Design.Cottage?26:49;
                 int a=wide?51:shape==Design.Cottage?64:86;
                 int b=wide?104:shape==Design.Cottage?93:90;
                 int right=wide?145:130;
