@@ -14,6 +14,8 @@ Append exact asset names relative to Maps, such as `Railroad Desert Tunnel`, aft
 
 Use [the architecture audit](ARCHITECTURE-AUDIT.md) to compare full maps, overlapping game capture windows, supported surfaces and indexed terrain coverage. Pass `--architecture` for diagnostic JSON records on stderr. An optional `--role=outdoorsTileSheet#518=Wall` exercises a role input in memory without loading or changing saved choices.
 
+Add `--joins` to inspect all four sides of each structural tile adjacent to ground, including accepted level relationships. For every initially flush border the scanner compares both ends of all 16 texel edges with the final `GroundEdge` vertices. The JSON on stderr lists the two tiles, maximum vertical gap and writers at the worst sample in `lost`. Use `--architecture` alongside it for a separate comparison of the upper and lower landings of disputed links. Inspect wet edges and stair transitions before interpreting a difference as a gap in the mesh.
+
 ## Reading the results
 
 The first scan loads each nonlocalized map, classifies its layers and tile properties, and checks the published terrain at every source pixel. The columns report the map, input layout, projected pixels, rock face pixels, ramp pixels, water receivers and contributing stages. `Legacy` is the name of the metadata input for maps without a recognized landscape assembly. These include the Desert and Tunnel. They use the same final surface builder. The scan checks finite heights and rock normals, ownership of fractional contacts, and the final surface under Railroad review pin 243c9a25. It also checks the slope through the marked face and the track bed between portals.

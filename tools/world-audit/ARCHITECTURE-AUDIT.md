@@ -1,5 +1,25 @@
 # Terrain ownership and vertical cliffs
 
+## Publishing solved contacts at `ee7c11d`
+
+The contact solver had placed the rigid cliff and its landing at the same height. During publication the mixed terrain pass reserved the landing for a second height estimate. On Mountain at tile (91, 0), for example, both ports of #394 matched at assembly. The course pass then moved the adjoining ground by 52 units on one side and 4 on the other. The same audit found provisional ground, quarry rim and landmark writers at other locations.
+
+The solved field now owns its floor, including zero-height landings. Supplied heights constrain the full field before cropping. A stair, opening, deck or exposed water pixel can still own its surface. The renderer and Sprite Atlas use the same reservation rules. A connected crest selects its baked rise as one run. Neither the decision nor the geometry depends on a map name.
+
+| Published contacts | Before at `205d831` | After merging `d12cb15` |
+| --- | ---: | ---: |
+| Mountain placements on disputed links | 58 | 58 |
+| Mountain placements which matched in assembly and separated later | 36 | 0 |
+| All placements on disputed links | 413 | 413 |
+| Mismatches already present during assembly and still present after publication | 33 | 40 |
+| Mismatches introduced at publication | 38 | 2 |
+| Dry steps in 259 full layouts | 1,276 | 272 |
+| Dry steps in 272 seasonal replays | 4,738 | 644 |
+
+All 36 original Mountain locations were rechecked by coordinate. The remaining Mountain difference is #394 at (2, 15), where the lower port already differs by 34.53 units during assembly. The two late differences are the same #540 toe in both Forest flower festival layouts. At projected row 592 the distance-based bank falls away across the last ten pixels of the dry contact, reaching a 4.44-unit gap at the water edge. Letting the bank rewrite ground through rock cutouts lost the backing at (2, 55) on Riverland Farm in a separate test. That experiment was discarded.
+
+The independent `--joins` check found 619 different final edges among 19,788 initially aligned rock-to-ground borders across 36 layouts with a sprite landscape. Before the change it measured 1,357 of 18,954. The population changed with the connected crest merge. This broader count includes transitions to water, stairs and other surfaces. It is separate from the disputed links and is not a count of holes. The source check found zero missing structural owners and zero broken mounted crest links. In 790 overlapping views, 156,077,056 comparisons agreed on height, support, form and ownership. These are offline geometry checks. They do not establish visual approval in SMAPI.
+
 ## Elevation relationships from `a0fb52b` to `eab03c2`
 
 The original 129 rejected relationships consisted of 117 front courses, two continuous walls, five rear crests and five side crests. After merging main through `143963c` and rebuilding the catalog, 26 remain across 17 layouts. The number of candidate relationships changed from 382 to 214. A field is a connected region of ground. Restoring a missing middle stone can eliminate a false field entirely, so field IDs and individual relationships cannot be compared one to one between builds.
@@ -31,7 +51,7 @@ The original 129 rejected relationships consisted of 117 front courses, two cont
 ### Remaining evidence
 
 * Railroad has a 72-unit difference at the upper corner of #291 at (20,1) and a 112-unit difference at the lower edge of #390 at (34,11). Each occurs at a single vertex where two neighboring contacts demand different heights. Keep the split visible to the audit. Averaging those heights would distort the connected edges.
-* Mountain accounts for 36 of the 38 differences introduced after assembly. The adjacent ground can be reserved for another surface while the rock retains its original profile. The next ownership check should require that surface to honor the same contact or explain which layer occludes it. The other two late differences are on the flower festival variants.
+* Mountain accounts for 36 of the 38 differences introduced after assembly. The adjacent ground can be reserved for another surface while the rock retains its original profile. The publication pass described above subsequently resolved all 36. The other two late differences are on the flower festival variants.
 * The Town family repeats three toe or turn contacts ending in #371 and #396. Hill-top repeats two. Other residuals include a cut side in Backwoods and the high corners of the flower festival. A measured edge difference can be an exposed drop or a masked surface. Verify individual cases in SMAPI before closing any notes.
 * More stone is now measured on Railroad. The full rock scan changed from 1,220 to 1,321 parts, 20,369 to 25,251 matching samples and 7,726 to 8,381 unequal samples. These include deliberate drops and all other rock edges outside the disputed links. Forest changed from 8,291 to 8,229 unequal samples.
 
