@@ -17,13 +17,14 @@ internal partial class Survey
         readonly byte[] ownership;
         readonly string[] names;
         internal readonly Dictionary<SpriteKey,TerrainRole> Assignments;
+        internal readonly IReadOnlyDictionary<SpriteKey,SpriteTile.Piece> Models;
         internal Scene Scene {get;private set;}=null!;
         internal WorldMesh Mesh {get;private set;}=null!;
 
         internal Terrain.RockPlacement[] Rocks {get;private set;}=Array.Empty<Terrain.RockPlacement>();
 
 
-        internal Preview(string path,int season,Dictionary<SpriteKey,TerrainRole> assignments)
+        internal Preview(string path,int season,Dictionary<SpriteKey,TerrainRole> assignments,IReadOnlyDictionary<SpriteKey,SpriteTile.Piece> models)
         {
             var map=native=maps[path];
             w=map.DisplayWidth/4;
@@ -38,7 +39,7 @@ internal partial class Survey
                 Array.Fill(minePaint,MineLobbyArt.Void);
                 mineIds=new ushort[w*h];
             }
-            Assignments=assignments;
+            Assignments=assignments;Models=models;
             this.season=season;
             Landscape(map,path,this);
         }
@@ -210,6 +211,61 @@ internal partial class Survey
                     pixels[y*v.Width+x]=0xff71e4ff;
         }
 
+        // Use the exact hit from the same frame for paint, including any
+        // intervening ground or adjacent cliff. The first plane is RGBA.
+        // The second carries texel + 1 and a wire flag. Zero cannot paint.
+        internal byte[] BrushFrame(Camera camera,ViewRequest v,uint[] pixels,System.Net.HttpListenerResponse response)
+        {
+            if(v.TileX is not int tx || v.TileY is not int ty || (uint)tx>=w/16 || (uint)ty>=h/16)
+                throw new InvalidDataException("Missing occurrence");
+            int left=16*tx,top=16*ty;
+            var data=new byte[pixels.Length*6];
+            var picks=System.Runtime.InteropServices.MemoryMarshal.Cast<byte,ushort>(data.AsSpan(pixels.Length*4));
+            var layer=Array.IndexOf(names,v.Layer)+1;
+            var draw=Rocks.FirstOrDefault(r=>r.X==tx && r.Y==ty && r.Layer.Source.Layer==v.Layer).Draw;
+            response.Headers["X-Model"]=draw is {} part?part.Asset.Key.Family+"#"+part.Asset.Key.Id:"";
+            var line=Math.Min(.07f,.6f/v.Zoom);
+            for(int y=0;y<v.Height;y++)
+            for(int x=0;x<v.Width;x++)
+            {
+                int i=y*v.Width+x;
+                if(camera.SurfaceAt(x,y) is not { } hit){pixels[i]=0xff292019u;continue;}
+                float u=hit.X-left,t=hit.Y-hit.Z-top;
+                if(u<0 || u>=16 || t<0 || t>=16 || layer==0 || ownership[(top+(int)t)*w+left+(int)u]!=layer)
+                {
+                    if(v.Solo)pixels[i]=0xff292019u;
+                    continue;
+                }
+                int cell=16*(int)t+(int)u;
+                // Sample the native terrain paint with the same source UV.
+                int j=3*((top+(int)t)*w+left+(int)u);
+                pixels[i]=0xff000000u|rgb[j]|((uint)rgb[j+1]<<8)|((uint)rgb[j+2]<<16);
+                u-=MathF.Floor(u);t-=MathF.Floor(t);
+                bool wire=Math.Min(Math.Min(u,t),Math.Min(1-u,1-t))<line || Math.Abs(u-t)<line;
+                picks[i]=(ushort)(cell+1+(wire?512:0));
+            }
+            Buffer.BlockCopy(pixels,0,data,0,pixels.Length*4);
+            return data;
+        }
+
+        // Isolation is a visibility filter on published patches. Preserve
+        // every vertex, offset and clipping decision from the full solve.
+        WorldMesh Isolate(int x,int y)
+        {
+            var subset=new WorldMesh();
+            foreach(var patch in Mesh.Ground)
+            {
+                var a=patch.A;var b=patch.B;var c=patch.C;var d=patch.D;
+                if(Math.Max(Math.Max(a.X,b.X),Math.Max(c.X,d.X))<=x ||
+                   Math.Min(Math.Min(a.X,b.X),Math.Min(c.X,d.X))>=x+16)continue;
+                if(Math.Max(Math.Max(a.Y-a.Z,b.Y-b.Z),Math.Max(c.Y-c.Z,d.Y-d.Z))<=y ||
+                   Math.Min(Math.Min(a.Y-a.Z,b.Y-b.Z),Math.Min(c.Y-c.Z,d.Y-d.Z))>=y+16)continue;
+                subset.Ground.Add(patch);
+            }
+            subset.Finish(Scene);
+            return subset;
+        }
+
         internal Camera Render(ViewRequest v,uint[] pixels)
         {
             TerrainPaint(v.TerrainOnly);
@@ -217,9 +273,9 @@ internal partial class Survey
             float z=v.Z??Scene.Height[y*w+x];
             var lens=new OrbitLens(v.Width,v.Height,new(v.X,v.Y+z,z),new(v.AnchorX,v.AnchorY),v.Zoom);
             var camera=new Camera(w,h,new(v.Yaw,v.Pitch),false,pixels,lens:lens,
-                mesh:Mesh,paint:!v.Plain,calibration:Reconstruction.Game);
+                mesh:v.Solo && v.TileX is int tx && v.TileY is int ty?Isolate(tx*16,ty*16):Mesh,paint:!v.Plain,calibration:Reconstruction.Game);
             camera.Draw(Scene);
-            Outline(camera,v,pixels);
+            if(v.Draft==null)Outline(camera,v,pixels);
             return camera;
         }
     }

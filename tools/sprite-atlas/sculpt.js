@@ -94,29 +94,34 @@ const sculpt=(()=>{
  }
  const editable=f=>f&&terrainRoles.includes(f.r)&&f.r!=='Ground'&&TILE_MODELS[identity(f)];
  async function contacts(){
-   const grids=new Map,adj=new Map,edges=groups(),nodes=groups();
+   const grids=new Map,edges=groups(),nodes=groups(),fixed=new Set(),pins=new Set();
    await Promise.all([...new Set(F.filter(editable).map(identity))].map(async id=>grids.set(id,await base(id))));
    for(const M of maps){
      if(M.route==='Mine'||!M.outTiles.length)continue;
-     const byCell=new Map(M.outTiles.map(a=>[a[0],a])),back=M.names.indexOf('Back');
+     const byCell=new Map(M.outTiles.map(a=>[a[0],a]));
      for(const [p,l,,,,,,asset] of M.outTiles){
        const f=F[M.layers[l][p]];
        if(!editable(f))continue;
        const id=identity(f),a=byCell.get(p);
        if(asset&&asset!==id)continue;
-       if(!adj.has(id))adj.set(id,sides.map(()=>new Map));
+
        for(let d=0;d<4;d++){
          const [dx,dy]=steps[d],q=p+dx+dy*M.w;
          if(p%M.w+dx<0||p%M.w+dx>=M.w||q<0||q>=M.w*M.h)continue;
-         const b=byCell.get(q),other=b?b[1]:M.floorLayer[q]??back,n=F[M.layers[other]?.[q]];
-         if(!n||n.empty)continue;
-         const key=identity(n),dz=(b?b[4]:M.datum[q])-a[4],body=b?.[7]||key;
-         const variants=adj.get(id)[d],label=key+' '+body+' '+dz;
-         if(variants.has(label))continue;
-         const z=b?grids.get(body)??await base(body):zero;
-         const next={f:n,id:body,z,dz,site:M.n+' ('+q%M.w+', '+Math.floor(q/M.w)+')'};
-         variants.set(label,next);
-         if(!b||body!==key||!editable(n)||!(edgeGap({z:grids.get(id)},next,d)<=.001))continue;
+         const b=byCell.get(q);
+         // Ground uses a fixed plane. Keep its shared edge and incident
+         // corners at the published elevation for every copy of this body.
+         if(!b){
+           const plane=M.datum[q]-a[4],z=grids.get(id);
+           for(const i of [0,1])if(z[point(d,16*i)]===plane)pins.add(slot(id,ends[d][i]));
+           if(Array.from({length:17},(_,i)=>z[point(d,i)]).every(h=>h===plane))fixed.add(slot(id,d));
+           continue
+         }
+         const n=F[M.layers[b[1]][q]];
+         if(!editable(n))continue;
+         const key=identity(n);
+         if(b[7]&&b[7]!==key)continue;
+         if(edgeGap({z:grids.get(id)},{z:grids.get(key),dz:b[4]-a[4]},d)>.001)continue;
          // Don't weld unrelated surfaces whose touching pixels are holes.
          const pixel=(side,i)=>[i,15+16*i,240+i,16*i][side];
          if(!Array.from({length:16},(_,i)=>visible(f,pixel(d,i))&&visible(n,pixel(opposite(d),i))).some(Boolean))continue;
@@ -128,7 +133,7 @@ const sculpt=(()=>{
        }
      }
    }
-   return {adj,edges,nodes}
+   return {edges,nodes,fixed,pins}
  }
 
  // A vertex moving by h travels along (0,h,h). A level surface uses
@@ -151,24 +156,136 @@ const sculpt=(()=>{
    }
    return z
  }
+ // Both the editor and the small preview consume the hosted Survey frame.
+ // The second image plane carries the exact source texel under each hit.
+ // No client-side estimate of the neighbors' shape or elevation is used.
+ function viewport(view,book,settings,changed){
+   let site,frame,controller,inFlight=false,queued=false,ticket=0,requestId=0;
+   const start={yaw:24,pitch:35,zoom:1};
+   const pose={...start,solo:!settings,wire:false};
+   const home=()=>{Object.assign(pose,start);request()};
+   function show(M,k){
+     site={M,k};frame=null;pose.z=null;
+     view.dataset.ready='';ctx(view).clearRect(0,0,view.width,view.height);
+     request()
+   }
+   function request(){
+     ticket++;queued=true;
+     if(!requestId)requestId=requestAnimationFrame(draw)
+   }
+   async function draw(){
+     requestId=0;
+     if(inFlight||!queued||!site||!view.isConnected||!view.clientWidth||!view.clientHeight)return;
+     queued=false;inFlight=true;
+     const {M,k}=site,epoch=ticket,location=site;
+     const [tx,ty]=pos(k,M);
+     const scale=Math.min(devicePixelRatio,(settings?1200:600)/Math.max(view.clientWidth,view.clientHeight));
+     const w=Math.max(1,Math.round(view.clientWidth*scale)),h=Math.max(1,Math.round(view.clientHeight*scale));
+     const zoom=Math.min(128,pose.zoom*Math.min(w,h)/(pose.solo?25:41));
+     const requestBody={map:M.n,season,changes:orbit.choices(),width:w,height:h,x:tx*16+8,y:ty*16+8,z:pose.z,
+       anchorX:w/2,anchorY:h/2,pitch:pose.pitch,yaw:pose.yaw,zoom,terrainOnly:true,solo:pose.solo,
+       tileX:tx,tileY:ty,layer:lname(k,M),draft:book()};
+     controller=new AbortController();
+     try{
+       const response=await fetch('/render',{method:'POST',headers:{'Content-Type':'application/json'},
+         body:JSON.stringify(requestBody),signal:controller.signal});
+       if(!response.ok)throw Error('Failed to render occurrence');
+       const data=await response.arrayBuffer();
+       if(data.byteLength!==w*h*6)throw Error('Reload the updated Sprite Atlas');
+       if(!view.isConnected||site!==location)return;
+       // Keep the camera stationary when a brush changes the center of
+       // the selected sprite. A new occurrence establishes its own pivot.
+       pose.z??=Number(response.headers.get('X-Z'));
+       const points=new Uint16Array(data,w*h*4);
+       frame={w,h,points,rgba:new Uint8ClampedArray(data,0,w*h*4),
+         actual:response.headers.get('X-Model'),bounds:[w,h,0,0]};
+       for(let i=0;i<points.length;i++)if(points[i]){
+         const x=i%w,y=(i/w)|0,b=frame.bounds;
+         if(x<b[0])b[0]=x;if(y<b[1])b[1]=y;
+         if(x>b[2])b[2]=x;if(y>b[3])b[3]=y;
+       }
+       view.width=w;view.height=h;
+       view.dataset.ready=String(epoch);view.dataset.model=frame.actual;
+       if(changed)changed(frame.actual,frame.bounds[0]<=frame.bounds[2]);
+       color()
+     }catch(e){
+       if(e.name!=='AbortError'&&view.isConnected){toast(e.message);console.error(e)}
+     }finally{inFlight=false;if(queued)request()}
+   }
+   let hover=-1;
+   const colors=hues.map(h=>[1,3,5].map(i=>parseInt(h.slice(i,i+2),16)));
+   function color(){
+     if(!frame)return;
+     const {w,h,rgba,points,bounds:[x0,y0,x1,y1]}=frame;
+     const image=new ImageData(rgba.slice(),w,h),data=image.data;
+     if(settings){
+       const {labels,radius,enabled}=settings();
+       const near=hover<0?null:Array.from({length:256},(_,i)=>Math.hypot((i%16)-(hover%16),(i>>4)-(hover>>4))<=radius+.15);
+       for(let y=y0;y<=y1;y++)for(let x=x0;x<=x1;x++){
+         const i=y*w+x,code=points[i];if(!code)continue;
+         const pixel=(code&511)-1,n=i*4;
+         const edge=!pose.solo&&(!points[i-w]||!points[i+w]||!points[i-1]||!points[i+1]);
+         const line=pose.wire&&(code&512);
+         let ink=line?[23,46,50]:near?.[pixel]?[255,244,176]:edge?[255,218,116]:enabled&&colors[+labels[pixel]];
+         if(!ink||(!line&&!near?.[pixel]&&!edge&&labels[pixel]==='0'))continue;
+         const a=line ? .75 : near?.[pixel] ? .62 : edge ? .9 : .53;
+         for(let j=0;j<3;j++)data[n+j]=data[n+j]*(1-a)+ink[j]*a
+       }
+     }
+     ctx(view).putImageData(image,0,0)
+   }
+   function pick(e){
+     if(!frame)return -1;
+     const b=view.getBoundingClientRect();
+     const x=Math.floor((e.clientX-b.left)*frame.w/b.width),y=Math.floor((e.clientY-b.top)*frame.h/b.height);
+     if(x<0||y<0||x>=frame.w||y>=frame.h)return -1;
+     return (frame.points[y*frame.w+x]&511)-1
+   }
+   let hold;
+   function rotate(e){
+     hold={x:e.clientX,y:e.clientY,...pose};
+     view.setPointerCapture(e.pointerId);view.style.cursor='grabbing'
+   }
+   view.oncontextmenu=e=>e.preventDefault();
+   view.onpointerdown=rotate;
+   function move(e){
+     if(!hold)return false;
+     pose.yaw=hold.yaw+(e.clientX-hold.x)*.4;
+     pose.pitch=Math.max(5,Math.min(90,hold.pitch-(e.clientY-hold.y)*.32));
+     request();return true
+   }
+   view.onpointermove=move;
+   view.onlostpointercapture=()=>{hold=null;view.style.cursor=''};
+   view.onwheel=e=>{e.preventDefault();pose.zoom=Math.max(.3,Math.min(5,pose.zoom*(e.deltaY<0?1.14:1/1.14)));request()};
+   if(!settings)view.ondblclick=home;
+   const observer=new ResizeObserver(request);observer.observe(view);
+   return {request,home,pose,show,pick,rotate,move,color,hover(i){if(i!==hover){hover=i;color()}},
+     close(){observer.disconnect();controller?.abort();cancelAnimationFrame(requestId);frame=null}}
+ }
+ let thumbnail;
+ function preview(view,M,k){
+   thumbnail=viewport(view,()=>snapshot.book);
+   thumbnail.show(M,k);return thumbnail
+ }
+ function clear(){thumbnail?.close();thumbnail=null}
  function editorTemplate(f){
    return '<div class="sc-head row"><div class="grow"><div class="eyebrow">Terrain model</div><h2>#'+f.i+' · '+esc(f.f)+'</h2></div>'+
    '<span id="saveState" role="status"></span><button id="undoBrush">Undo</button><button id="redoBrush">Redo</button><button id="resetBrush">Native</button><button id="saveBrush" class="primary">Save mesh</button><button id="exitBrush">Close</button></div>'+
-   '<div class="sc-body"><div class="sc-left"><div class="row spread"><h3>Paint sprite</h3><label><input type="checkbox" id="paintOverlay" checked> Labels</label></div>'+
-   '<canvas id="paint" width="512" height="512" aria-label="Paint sprite material or height"></canvas>'+
-   '<div class="row spread"><output id="pixelReadout">16 × 16 pixels</output><span>17 × 17 vertices</span></div>'+
+   '<div class="sc-body"><aside class="sc-left"><h3>Brush</h3>'+
    '<div class="sc-tools">'+['Material','Smooth','Bulge'].map((t,i)=>'<button data-brush="'+i+'">'+t+'</button>').join('')+'</div>'+
    '<div id="palette">'+materials.map((t,i)=>'<button data-ink="'+i+'"><i style="background:'+hues[i]+'"></i>'+t+'</button>').join('')+'</div>'+
    '<label class="sc-row">Size <input type="range" id="brushSize" min="1" max="7" step="2" value="1"><output id="sizeLabel"></output></label>'+
    '<label class="sc-row" id="amountRow">Strength <input type="range" id="strength" min="1" max="10" value="4"><output id="strengthLabel"></output></label>'+
-   '<small id="brushHint"></small><details><summary>Material elevations</summary>'+materials.slice(1,6).map((s,i)=>'<label class="sc-row">'+s+'<input type="number" step=".1" min="-8" max="8" data-height="'+i+'"> px</label>').join('')+'</details></div>'+
-   '<div class="sc-view"><div class="row"><button id="frontPose">Game angle</button><button id="turnPose">Orbit</button><button id="wirePose">Wire</button><button id="nearPose" class="on">Neighbors</button></div>'+
-   '<canvas id="terrainModel" aria-label="Textured mesh and four adjacent tiles"></canvas>'+
-   '<div class="sc-caption">Drag to rotate · Scroll to zoom · Double-click to reset</div></div>'+
-   '<div class="sc-right"><h3>Shared boundaries</h3><p>Choose a neighbor seen on a native map. Unlock a side to edit its shared vertices.</p>'+
-   sides.map((s,i)=>'<div class="sc-contact"><div class="row spread"><strong>'+s+'</strong><label><input type="checkbox" checked data-lock="'+i+'"> Locked</label></div>'+
-    '<select aria-label="'+s+' neighbor" data-side="'+i+'"></select><output id="gap'+i+'"></output></div>').join('')+
-    '<label><input id="cornerLock" type="checkbox" checked> Lock corners</label><p id="junctions"></p><output id="links"></output></div></div>'
+   '<small id="brushHint"></small><label class="sc-overlay"><input type="checkbox" id="paintOverlay" checked> Show labels</label>'+
+   '<details open><summary>Material elevations</summary>'+materials.slice(1,6).map((s,i)=>'<label class="sc-row">'+s+'<input type="number" step=".1" min="-8" max="8" data-height="'+i+'"> px</label>').join('')+'</details>'+
+   '<details><summary>Edge locks</summary>'+sides.map((s,i)=>'<label><input type="checkbox" checked data-lock="'+i+'">'+s+'</label>').join('')+
+   '<label><input id="cornerLock" type="checkbox" checked> Lock corners</label><p id="junctions"></p><output id="links"></output></details></aside>'+
+   '<div class="sc-view"><div class="row"><button id="frontPose">Game angle</button><button id="homePose">Reset</button><button id="wirePose">Wire</button><button id="nearPose" class="on">Landscape</button></div>'+
+   '<canvas id="terrainModel" aria-label="Paint the textured 3D terrain" tabindex="0"></canvas>'+
+   '<div class="sc-caption"><output id="pixelReadout"></output><span>Drag to paint · Right-drag to rotate · Scroll to zoom</span></div></div>'+
+   '<aside class="sc-right"><h3>Occurrence</h3><canvas width="320" height="320" id="siteMap"></canvas>'+
+   '<div class="row tight"><button id="sitePrev" aria-label="Previous occurrence">‹</button><select id="site" aria-label="Occurrence"></select><button id="siteNext" aria-label="Next occurrence">›</button></div>'+
+   '<p id="siteLayer"></p><output role="status" id="fitState"></output><p>Switch locations to check the same draft in each landscape. Only the outlined sprite receives brush strokes.</p></aside></div>'
  }
  async function open(f,M,k){
    const id=identity(f),button=$('editMesh');
@@ -187,8 +304,7 @@ const sculpt=(()=>{
    dialog.showModal();
    let book=structuredClone(snapshot.book),tile=book.tiles[id]??blank();
    let brush=0,ink=1,undo=[],redo=[],stroke=null,saving=false;
-   const locks=[true,true,true,true],neighbors=[null,null,null,null],options=g.adj.get(id)??sides.map(()=>new Map);
-   const paint=$('paint'),view=$('terrainModel'),picture=image(getArt(f)),overlay=$('paintOverlay');
+   const locks=[true,true,true,true],view=$('terrainModel'),overlay=$('paintOverlay');
    const state=()=>JSON.stringify({book,tile});
    const saveState=()=>{undo.push(state());if(undo.length>60)undo.shift();redo=[]};
    let saved=state();
@@ -206,8 +322,14 @@ const sculpt=(()=>{
      if(index>=0)list.splice(index,1);
      if(corner?values!==0:values.some(h=>h!==0))list.push(corner?{members,height:values}:{members,heights:values})
    }
+   // A rigid neighbor without an editable contact cannot follow a brush.
+   // Never turn one of these edges into an independent writable boundary.
+   const shareable=(side,corner=false)=>{
+     const members=linked(side,corner);
+     return members.length>1&&!members.some(n=>(corner?g.pins:g.fixed).has(n))
+   };
    function allowed(i){
-     if(corners.includes(i)&&$('cornerLock').checked)return false;
+     if(corners.includes(i)&&($('cornerLock').checked||!shareable(corners.indexOf(i),true)))return false;
      const x=i%17,y=Math.floor(i/17);
      return !(y===0&&locks[0]||x===16&&locks[1]||y===16&&locks[2]||x===0&&locks[3])
    }
@@ -280,102 +402,103 @@ const sculpt=(()=>{
      }
      bake(z)
    }
-   const choices=options.map(a=>[...a.values()]);
-   const updateNeighbors=()=>{
-     const z=profile(book,id,grid);
-     for(let d=0;d<4;d++){
-       const option=choices[d][+dialog.querySelector('[data-side="'+d+'"]').value];
-       neighbors[d]=option?{...option,z:profile(book,option.id,option.z),trim:book.tiles[option.id]?.bevel}:null;
-       const gap=option?edgeGap({z},neighbors[d],d):null;
-       const out=$('gap'+d),members=linked(d);
-       out.className=gap>.01?'miss':'';
-       out.textContent=(gap==null?'Open':gap<.01?'Matched':gap.toFixed(2)+' px gap')+' · '+(members.length>1?members.length+' linked sides':'Independent');
-       out.title=members.join(' · ');out.dataset.gap=gap??''
+   // The occurrence, including all diagonal neighbors and underlying
+   // layers, is drawn by Survey using the same selected model as the game.
+   const sites=rows.filter(r=>!r.animated&&identity(F[r.i])===id);
+   let idx=Math.max(0,sites.findIndex(a=>a.M===M&&a.k===k));
+   const menu=$('site'),status=$('fitState');
+   menu.innerHTML=sites.map((a,i)=>{prep(a.M);return option(i,a.M.n+' ('+xy(a.k,a.M)+')')}).join('');
+   let editableSite=false;
+   const stage=viewport(view,()=>book,()=>({enabled:overlay.checked,labels:tile.labels,radius:(+$('brushSize').value-1)/2}),
+     (actual,visible)=>{
+       editableSite=actual===id&&visible;
+       status.textContent=editableSite?'Editing #'+f.i:actual&&actual!==id?'Course variant · read only':!visible?'No visible pixels at this angle':'No published rock at this location';
+       view.classList.toggle('can-paint',editableSite);
+     });
+   function visit(index){
+     idx=(index+sites.length)%sites.length;menu.value=idx;
+     const a=sites[idx],map=a.M,[x,y]=pos(a.k,map);
+     $('siteLayer').textContent=(idx+1)+' of '+sites.length+' · '+lname(a.k,map);
+     const c=ctx($('siteMap'));c.fillStyle='#19352f';c.fillRect(0,0,320,320);
+     for(let v=-2;v<=2;v++)for(let u=-2;u<=2;u++){
+       if(x+u<0||x+u>=map.w||y+v<0||y+v>=map.h)continue;
+       const p=(y+v)*map.w+x+u;
+       for(const key of keys(p,map,'composite'))paintTile(c,key,(u+2)*64,(v+2)*64,map,64);
      }
+     border(c,128,128,64,64,'#ffe471');
+     status.textContent='Building landscape…';editableSite=false;
+     view.classList.remove('can-paint');stage.hover(-1);$('pixelReadout').value='';stage.show(map,a.k)
+   }
+   menu.onchange=()=>visit(+menu.value);
+   btn('sitePrev',()=>visit(idx-1));btn('siteNext',()=>visit(idx+1));
+   visit(idx);
+   let last='';
+   function refresh(){
      const shared=new Set(),affected=new Set([id]);
      for(let d=0;d<4;d++){
-       if(!locks[d]&&!locks[(d+3)%4])linked(d,true).forEach(n=>shared.add(n.split('/')[0]))
-     }
-     $('cornerLock').disabled=!shared.size;
-     if(!shared.size)$('cornerLock').checked=true;
-     $('junctions').textContent=shared.size?'Corner edits can reach '+shared.size+' sprite IDs through shared endpoints.':'Unlock two adjacent sides to inspect their common corner.';
-     $('junctions').title=[...shared].join(' · ');
-     for(let d=0;d<4;d++){
+       if(!locks[d]&&!locks[(d+3)%4]&&shareable(d,true))linked(d,true).forEach(n=>shared.add(n.split('/')[0]));
        if(!locks[d])linked(d).forEach(n=>affected.add(n.split('/')[0]));
        if(unlocked(corners[d]))linked(d,true).forEach(n=>affected.add(n.split('/')[0]))
      }
+     $('cornerLock').disabled=!shared.size;
+     if(!shared.size)$('cornerLock').checked=true;
+     $('junctions').textContent=shared.size?'Corner edits can reach '+shared.size+' sprite IDs.':'Ground contacts stay fixed. Unlock two linked sides to edit a shared corner.';
      $('links').textContent=affected.size===1?'Editing this sprite only':affected.size+' sprites share unlocked contacts';
      $('links').title=[...affected].join(' · ');
-     return z
-   };
-   const [tx,ty]=pos(k,M);
-   for(let d=0;d<4;d++){
-     const [dx,dy]=steps[d],q=(ty+dy)*M.w+tx+dx;
-     const a=M.outTiles.find(t=>t[0]===q),frame=F[M.layers[a?.[1]??M.floorLayer[q]??M.names.indexOf('Back')]?.[q]];
-     const menu=dialog.querySelector('[data-side="'+d+'"]');
-     const list=choices[d];
-     const here=M.outTiles.find(t=>t[0]===k%M.N);
-     const offset=(a?a[4]:M.datum[q])-(here?.[4]??0);
-     const match=tx+dx<0||tx+dx>=M.w?-1:list.findIndex(n=>frame&&identity(n.f)===identity(frame)&&
-       n.dz===offset&&n.id===(a?.[7]||identity(frame)));
-     const place=M.n+' ('+(tx+dx)+', '+(ty+dy)+')';
-     menu.innerHTML=list.map((n,i)=>option(i,'#'+n.f.i+'  ·  '+(i===match?place:n.site))).join('')+option(-1,'None');
-     menu.value=match;
-     menu.onchange=refresh;
-     dialog.querySelector('[data-lock="'+d+'"]').onchange=e=>{locks[d]=e.target.checked;refresh()}
-   }
-   const pose={yaw:-.55,pitch:.65,zoom:1,wire:false,near:true};
-   let drawing=0,held=null;
-   function render(){
-     if(drawing)return;
-     drawing=requestAnimationFrame(()=>{
-       drawing=0;if(!dialog.open)return;
-       const z=updateNeighbors();
-       textured(view,pose,{f,z,trim:book.tiles[id]?.bevel},neighbors)
-     })
-   }
-   function refresh(){
-     const c=ctx(paint);c.clearRect(0,0,512,512);c.drawImage(picture,0,0,512,512);
-     for(let i=0;i<256;i++){
-       const x=(i%16)*32,y=(i>>4)*32;
-       if(overlay.checked&&+tile.labels[i]){c.fillStyle=hues[+tile.labels[i]]+'a8';c.fillRect(x,y,32,32)}
-       if(!visible(f,i))c.clearRect(x,y,32,32);
-       c.strokeStyle='#0b241e40';c.lineWidth=1;c.strokeRect(x+.5,y+.5,32,32)
-     }
-     for(let d=0;d<4;d++){
-       const p=point(d,0),q=point(d,16);
-       c.strokeStyle=locks[d]?'#ffd47d':'#99fbe5';c.lineWidth=6;c.beginPath();c.moveTo(p%17*32,Math.floor(p/17)*32);c.lineTo(q%17*32,Math.floor(q/17)*32);c.stroke()
-     }
      for(const el of dialog.querySelectorAll('[data-height]'))el.value=tile.levels[el.dataset.height];
      for(const el of dialog.querySelectorAll('[data-brush]'))el.classList.toggle('on',+el.dataset.brush===brush);
      for(const el of dialog.querySelectorAll('[data-ink]'))el.classList.toggle('on',!brush&&ink===+el.dataset.ink);
      $('sizeLabel').value=$('brushSize').value+' px';
      $('strengthLabel').value=$('strength').value/10;
      $('amountRow').hidden=!brush;
-     $('brushHint').textContent=brush===1?'Drag to soften height differences.':brush===2?'Drag to raise. Hold Shift to carve.':'Paint the left grid. Hold Shift to erase labels.';
+     $('brushHint').textContent=brush===1?'Drag to soften height differences.':brush===2?'Drag to raise. Hold Shift to carve.':'Paint the outlined surface. Hold Shift to erase labels.';
      $('undoBrush').disabled=!undo.length;$('redoBrush').disabled=!redo.length;
      $('saveBrush').disabled=saving||!dirty();
      $('saveState').textContent=saving?'Saving…':dirty()?'Unsaved changes':book.tiles[id]?'Saved locally':'Original mesh';
-     render()
+     stage.color();
+     const now=state();
+     if(!stroke&&last!==now){last=now;stage.request()}
    }
-   paint.onpointerdown=e=>{
-     if(e.button!==0||saving)return;
-     paint.setPointerCapture(e.pointerId);saveState();stroke={};paint.onpointermove(e)
+   function paintHit(i,shift){
+     if(i<0||i===stroke.last||!visible(f,i))return;
+     stroke.last=i;
+     mark(i%16,i>>4,shift)
+   }
+   view.onpointerdown=e=>{
+     if(saving||stroke)return;
+     const i=stage.pick(e);
+     if(e.button!==0||e.altKey||i<0||!editableSite){stage.hover(-1);stage.rotate(e);return}
+     view.setPointerCapture(e.pointerId);
+     saveState();stroke={x:e.clientX,y:e.clientY};
+     paintHit(i,e.shiftKey);refresh()
    };
-   paint.onpointermove=e=>{
-     const x=Math.floor(16*e.offsetX/paint.clientWidth),y=Math.floor(16*e.offsetY/paint.clientHeight),i=16*y+x;
-     if(x<0||y<0||x>=16||y>=16)return;
-     const j=i+y,z=profile(book,id,grid);
-     $('pixelReadout').value=x+', '+y+' · '+(visible(f,i)?materials[tile.labels[i]]+' · Z '+((z[j]+z[j+18])/2).toFixed(2):'Transparent');
-     if(!stroke||stroke.i===i||!visible(f,i))return;
-     const n=stroke.i==null?1:Math.max(Math.abs(x-stroke.x),Math.abs(y-stroke.y));
-     for(let k=1;k<=n;k++){
-       const u=Math.round(x+(1-k/n)*((stroke.x??x)-x)),v=Math.round(y+(1-k/n)*((stroke.y??y)-y));
-       if(visible(f,v*16+u))mark(u,v,e.shiftKey)
+   view.onpointermove=e=>{
+     if(stage.move(e))return;
+     const i=stage.pick(e);
+     stage.hover(editableSite?i:-1);
+     if(i<0||!editableSite)$('pixelReadout').value='';
+     else{
+       const j=i+(i>>4),z=profile(book,id,grid);
+       $('pixelReadout').value=i%16+', '+(i>>4)+' · '+materials[tile.labels[i]]+' · Z '+((z[j]+z[j+18])/2).toFixed(2)
      }
-     stroke={i,x,y};refresh()
+     if(!stroke)return;
+     // Sample along the drag in screen space. Never connect unrelated
+     // source pixels through a fold or an intervening foreground layer.
+     const n=Math.max(1,Math.ceil(Math.hypot(e.clientX-stroke.x,e.clientY-stroke.y)));
+     for(let k=1;k<=n;k++)paintHit(stage.pick({clientX:stroke.x+(e.clientX-stroke.x)*k/n,
+       clientY:stroke.y+(e.clientY-stroke.y)*k/n}),e.shiftKey);
+     stroke.x=e.clientX;stroke.y=e.clientY;refresh()
    };
-   paint.onlostpointercapture=paint.onpointercancel=paint.onpointerup=()=>{stroke=null};
+   view.onpointerleave=()=>stage.hover(-1);
+   const finish=()=>{if(stroke){stroke=null;refresh()}};
+   view.addEventListener('lostpointercapture',finish);
+   view.onpointercancel=view.onpointerup=finish;
+   for(const input of dialog.querySelectorAll('[data-lock]')){
+     const d=+input.dataset.lock;
+     input.disabled=!shareable(d);
+     input.parentElement.title=input.disabled?'Fixed terrain contact':linked(d).join(' · ');
+     input.onchange=e=>{locks[d]=e.target.checked;refresh()}
+   }
    overlay.onchange=$('cornerLock').onchange=refresh;
    $('strength').oninput=$('brushSize').oninput=refresh;
    for(const el of dialog.querySelectorAll('[data-ink]'))el.onclick=()=>{ink=+el.dataset.ink;brush=0;refresh()};
@@ -413,63 +536,17 @@ const sculpt=(()=>{
    });
    const leave=()=>{if(!saving&&(!dirty()||confirm('Discard unsaved brush changes?')))dialog.close()};
    btn('exitBrush',leave);dialog.oncancel=e=>{e.preventDefault();leave()};
-   dialog.onclose=()=>{observer.disconnect();dialog.remove()};
+   dialog.onclose=()=>{stage.close();dialog.remove()};
    dialog.onkeydown=e=>{
      if((e.metaKey||e.ctrlKey)&&e.key.toLowerCase()==='z'){
        e.preventDefault();$(e.shiftKey?'redoBrush':'undoBrush').click()
      }
    };
-   function turn(){Object.assign(pose,{yaw:-.55,pitch:.65,zoom:1});render()}
-   btn('frontPose',()=>{Object.assign(pose,{yaw:0,pitch:Math.PI/6,zoom:1});render()});
-   btn('turnPose',turn);
-   for(const key of ['near','wire'])btn(key+'Pose',()=>{$(key+'Pose').classList.toggle('on',pose[key]=!pose[key]);render()});
-   view.ondblclick=turn;
-   view.onpointerdown=e=>{view.setPointerCapture(e.pointerId);held={x:e.clientX,y:e.clientY,...pose}};
-   view.onpointermove=e=>{
-     if(!held)return;
-     pose.yaw=held.yaw+(e.clientX-held.x)*.01;
-     pose.pitch=Math.min(1.57,Math.max(-1.4,held.pitch+(e.clientY-held.y)*.009));render()
-   };
-   view.onlostpointercapture=()=>{held=null};
-   view.onwheel=e=>{e.preventDefault();pose.zoom=Math.max(.25,Math.min(6,pose.zoom*(e.deltaY<0?1.14:.877)));render()};
-   const observer=new ResizeObserver(render);observer.observe(view);
+   btn('homePose',stage.home);
+   btn('frontPose',()=>{Object.assign(stage.pose,{yaw:0,pitch:30,zoom:1});stage.request()});
+   btn('nearPose',()=>{$('nearPose').classList.toggle('on',!(stage.pose.solo=!stage.pose.solo));stage.request()});
+   btn('wirePose',()=>{$('wirePose').classList.toggle('on',stage.pose.wire=!stage.pose.wire);stage.color()});
    refresh()
  }
-
- // Inspect the exact indexed cells, using the same projection and height
- // scale as Reconstruction.Game. One texel is flat-coloured on both faces.
- function textured(canvas,pose,center,neighbors){
-   const w=canvas.width=Math.round(canvas.clientWidth*devicePixelRatio),h=canvas.height=Math.round(canvas.clientHeight*devicePixelRatio);
-   const c=ctx(canvas),ca=Math.cos(pose.yaw),sa=Math.sin(pose.yaw),up=Math.sin(pose.pitch),forward=Math.cos(pose.pitch);
-   const stretch=1+(Math.max(0,ca)*Math.min(1,forward/.8660254))**2;
-   const scale=pose.zoom*Math.min(w,h)/(pose.near?59:26),origin=center.z[144];
-   const faces=[];
-   function add({f,z,dz=0,trim},dx,dy){
-     const tex=image(getArt(f)).rgba;
-     const pts=z.map((v,i)=>{
-       const x=i%17-8+16*dx,e=v+dz-origin,y=Math.floor(i/17)-8+16*dy+e;
-       const a=x*ca-y*sa,b=y*ca+x*sa,t=e/Math.sqrt(3);
-       return [w/2+a*scale,h/2+stretch*(b*up-t*forward)*scale,b*forward+t*up]
-     });
-     for(let i=0;i<256;i++){
-       if(!visible(f,i))continue;
-       const j=i+(i>>4);
-       for(const [a,b,d] of triangles(j,+trim?.[i])){
-         const slope=Math.abs(z[b]-z[a])+Math.abs(z[d]-z[b]);
-         const tone=((dx||dy) ? .73 : 1)*(1-.16*Math.min(1,slope));
-         const color='rgb('+[0,1,2].map(n=>Math.round(tex[4*i+n]*tone)).join(',')+')';
-         faces.push({a:pts[a],b:pts[b],d:pts[d],depth:pts[a][2]+pts[b][2]+pts[d][2],color})
-       }
-     }
-   }
-   add(center,0,0);
-   if(pose.near)neighbors.forEach((tile,i)=>{if(tile)add(tile,...steps[i])});
-   faces.sort((a,b)=>a.depth-b.depth);
-   c.lineJoin='round';c.lineWidth=pose.wire?Math.max(.8,devicePixelRatio*.7):1;
-   for(const {a,b,d,color} of faces){
-     c.fillStyle=color;c.strokeStyle=pose.wire?'#143b3b99':color;
-     c.beginPath();c.moveTo(a[0],a[1]);c.lineTo(b[0],b[1]);c.lineTo(d[0],d[1]);c.closePath();c.fill();c.stroke()
-   }
- }
- return {load,open,wire,version:()=>snapshot.version}
+ return {load,open,wire,preview,clear,version:()=>snapshot.version}
 })();
