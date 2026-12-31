@@ -220,6 +220,8 @@ vec3 sourceLocal(vec3 offset,float shape) {
     return offset+entry(profileStart(floor(shape))+82.+16.*fract(shape)).xyz;
 }
 vec4 emissionProfile(vec3 offset,float shape) {
+    // Negative slots address the shared hearth field. Zero is unprofiled.
+    if(shape<1.)return vec4(1.,1.,1.,0.);
     float kind=floor(shape);
     offset=sourceLocal(offset,shape);
     float up=offset.z*inversesqrt(max(.00001,dot(offset,offset)));
@@ -238,7 +240,7 @@ vec3 emittingDirection(vec3 ray,float dz,float scale) {
 // Outside the grazing interval every texel is on the same side.
 float mineCosine(vec3 normal,vec3 dir,float d2,float scale,float kind) {
     float c=dot(normal,dir);
-    if(underground==0 || fract(kind)>0. || d2>1600. || abs(c)>.8)return max(0.,c);
+    if(underground==0 || kind<1. || fract(kind)>0. || d2>1600. || abs(c)>.8)return max(0.,c);
     vec3 tangent=(normal-c*dir)*vec3(1.,1.,scale);
     float variance=dot(tangent*tangent,entry(profileStart(kind)+67.).xyz);
     float r=min(.8,sqrt(3.*variance/max(.01,d2)));

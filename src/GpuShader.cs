@@ -367,7 +367,7 @@ void main() {
         if(fall<=0.0 || d2<.0001 || (ink.w>=0.0 && ink.w==color.w))continue;
         vec4 slots=entry(address+2.);
         vec4 profile=vec4(1.,1.,1.,0.);
-        if(underground!=0) {
+        if(underground!=0 && slots.w>=1.) {
             vec3 local=point-source.xyz;
             profile=emissionProfile(local,slots.w);
             if(inspectLight==0 && fract(slots.w)<=.125) {
@@ -401,7 +401,7 @@ void main() {
             if(slots.x>=0.) {
                 vec3 uv=cube(-ray+face.xyz*offset,slots.x,localGrid.xyz,face.xyz);
                 float visible=step(uv.z,SAMPLE(fixtures,uv.xy).r);
-                if(underground!=0 && slots.w<3. && cliff && d2<1024.) {
+                if(underground!=0 && slots.w>=1. && slots.w<3. && cliff && d2<1024.) {
                     // Filter the near-field rock shadow on the receiving
                     // plane. Reproject each tap so it cannot cross atlas
                     // slots at the seams between cube faces.
