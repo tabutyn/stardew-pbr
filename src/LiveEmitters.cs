@@ -206,6 +206,7 @@ internal sealed partial class LiveObjects
         if(scene.Frame.TerrainOnly || !LocalSky.Cave(location) ||
             location.Map.GetLayer("Buildings") is not { } layer)return;
         var bulbs=new HashSet<LampFace>();
+        if(scene.Terrain!=null)bulbs.UnionWith(scene.Terrain.CaveBulbs.Keys);
         for(int y=Math.Max(0,area.Y/16);y<layer.LayerHeight && y*16<area.Y+scene.H;y++)
         for(int x=Math.Max(0,area.X/16);x<layer.LayerWidth && x*16<area.X+scene.W;x++)
         {
@@ -213,7 +214,11 @@ internal sealed partial class LiveObjects
             var sheet=tile.TileSheet;
             if(sheet.SheetWidth!=DungeonArt.Columns || !DungeonArt.Sheet(sheet.ImageSource) ||
                 LampFace.Locate(sheet.ImageSource,sheet.SheetWidth,tile.TileIndex,x*16-area.X,y*16-area.Y)
-                is not { } face || !bulbs.Add(face))continue;
+                is not { } face)continue;
+            bulbs.Add(face);
+        }
+        foreach(var face in bulbs)
+        {
             var socket=new InteriorLight(InteriorLightKind.Map,new(face.X,face.Y));
             if(socket.CaveLamp(scene,face) is { FittedBulb:true } source)wallLamps.Add(source);
         }
@@ -224,6 +229,10 @@ internal sealed partial class LiveObjects
         bool cave=LocalSky.Cave(location);
         if(!scene.Frame.Indoors && !cave)return;
         litSockets.Clear();
+        // Permanent, lit mine sockets own the point source. The game's
+        // screen glow can vanish, change radius or fade during a pan.
+        foreach(var lamp in wallLamps)
+            if(litSockets.Add(lamp.Point))publishedLights.Add(lamp);
         if(indoorLights.Count>1024)indoorLights.Clear();
         string room=location.NameOrUniqueName;
         // Read the native list only on the game thread. In particular a
@@ -249,11 +258,7 @@ internal sealed partial class LiveObjects
             {
                 if(litSockets.Add(source.Point))publishedLights.Add(source);
             }
-            // A present but extinguished source still owns this aperture.
-            else if(basis is { FittedBulb:true } bulb)litSockets.Add(bulb.Point);
         }
-        foreach(var lamp in wallLamps)
-            if(litSockets.Add(lamp.Point))publishedLights.Add(lamp);
     }
 
     Scene? boundRoom;

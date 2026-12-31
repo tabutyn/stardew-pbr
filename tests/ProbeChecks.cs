@@ -802,6 +802,14 @@ internal static class ProbeChecks
             "128 co-located shares add up to one lamp without a uniform cutoff or duplicate energy");
         gpu.Inspect=LightInspection.Combined;
         var finish=(delegate* unmanaged<void>)host.Get("Finish");
+        packet.Fixtures.Clear();
+        for(int i=0;i<12;i++)packet.Fixtures.Add(bulb with {
+            Point=new(40+i*19,82,19),Color=new Vector3(.07f),FittedBulb=true});
+        Draw();
+        int firstDraw=gpu.FixtureUpdates;
+        Draw();
+        check(firstDraw==12 && gpu.FixtureUpdates==0 && gpu.SubmittedLights==12,
+            "all twelve mine sockets have shadows on their first draw and reuse them on the next");
         foreach(int count in new[]{63,64,65,128})
         {
             packet.Fixtures.Clear();

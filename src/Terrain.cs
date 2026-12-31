@@ -546,7 +546,8 @@ internal sealed partial class Terrain
         // survey later returns its field to the correct datum.
         bool forestSurvey=f.World.ForestBluffs && f.ElevationEdits is {NativeGuides.Length:>0};
         Landscape=f.TerrainSprites?.Landscape;
-        bool composite=f.TerrainSprites?.Mixed==true && tiles.Any(SiteOwned);
+        bool composite=f.TerrainSprites?.Mixed==true &&
+            (tiles.Any(SiteOwned) || f.ElevationEdits?.Authored().HasEdits==true);
         bool assembled=Landscape!=null && !composite;
         var walk=assembled || f.FarmCliffs || forestSurvey?null:WalkLevels.Solve(tiles,columns,terraceRise);
         bool quarry=tiles.Any(t=>t.QuarryLanding);
@@ -998,7 +999,8 @@ internal sealed partial class Terrain
     // editor. Only the authored area needs a new floor and cliff field.
     internal Terrain WithEdits(Frame frame)
     {
-        if(Landscape!=null && ReferenceEquals(Landscape,frame.TerrainSprites?.Landscape))return this;
+        if(Landscape!=null && ReferenceEquals(Landscape,frame.TerrainSprites?.Landscape))
+            return frame.TerrainSprites!.AnnotationsOnly?this:new Terrain(frame,tiles);
         // Do not overlay a new drawing on already fitted terrain.
         if(frame.World.Tidal!=null || frame.World.CoastalCrests!=null || frame.TerraceRise==WalkLevels.HilltopRise || hasTurf || HasElevationEdits || HasSewerGrates || frame.Profiles is {WetCliffs.Count:>0})return new Terrain(frame,tiles);
         var next=(Terrain)MemberwiseClone();

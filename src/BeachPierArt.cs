@@ -8,8 +8,10 @@ internal static class BeachPierArt
     internal static bool Pebble(int r,int g,int b)=>r>g && g>b && r<225 && b<125;
     internal static bool Sheet(string name)=>name.Replace((char)92,'/').EndsWith("_beach",StringComparison.OrdinalIgnoreCase);
 
-    internal static bool Native(Func<int,int,int> back)=>back(11,17)==453 && back(12,23)==488 &&
-        back(24,21)==453 && back(24,36)==504 && back(25,37)==89;
+    // Two independent timber runs authenticate the deck atlas. Open water
+    // outside the timber may be repainted without changing either structure.
+    internal static bool Native(Func<int,int,int> back)=>
+        back(11,17)==453 && back(12,23)==488 || back(24,21)==453 && back(24,36)==504;
 
     internal static bool Board(int index)=>index is 334 or >=419 and <=421 or >=453 and <=455 or
         >=470 and <=472 or >=487 and <=489 or 491 or >=504 and <=506 or 508 or >=512 and <=515;

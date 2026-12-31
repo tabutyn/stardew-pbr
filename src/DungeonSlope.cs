@@ -22,6 +22,48 @@ internal sealed partial class Terrain
         }
         chamber=paint;
         StoneSurface(frame,bed,paint);
+        if(frame.World.CaveCourses is not { } courses)return;
+        foreach(var source in courses.Lamps)
+        {
+            var lamp=source with {X=source.X-frame.Area.X,Y=source.Y-frame.Area.Y};
+            if((uint)lamp.X>=w || (uint)lamp.Y>=h ||
+                !gradedCourses.TryGetValue(lamp.Y*w+lamp.X,out var rock))continue;
+            CaveBulbs[lamp]=ArtCamera.Surface(lamp.X+.5f,lamp.Y+.5f,rock.Center+8);
+        }
+    }
+
+    // The metal shade and tray project over the two painted rims. Close
+    // them back into the wall along the camera ray, leaving the glass
+    // aperture and the forward cone clear. Survey and shadows share them.
+    internal readonly Dictionary<LampFace,Vector3> CaveBulbs=new();
+    internal IEnumerable<(Vector3 A,Vector3 B,Vector3 C,Vector3 D,Vector3 N,bool Glass)> CaveLampPanels()
+    {
+        foreach(var p in CaveBulbs.Values)
+        foreach(int sign in new[]{-1,1})
+        {
+            Vector3 At(float x,float row,float depth)=>p+new Vector3(x,depth,depth-sign*row);
+            var a=At(-4.5f,1.9f,-1.7f);
+            var b=At(4.5f,1.9f,-1.7f);
+            var c=At(2.5f,5.9f,-3.7f);
+            var d=At(-2.5f,5.9f,-3.7f);
+            var back=new Vector3(0,-7,-7);
+            // Keep the lit glass at the front of the housing so the
+            // upper shade cannot eclipse it from a high camera angle.
+            if(sign==1)
+            {
+                var e=At(-2.5f,-1.9f,-1.75f);
+                var f=At(2.5f,-1.9f,-1.75f);
+                yield return (e,f,At(2.5f,1.9f,-1.75f),At(-2.5f,1.9f,-1.75f),Vector3.UnitY,true);
+            }
+            var outward=Vector3.Normalize(new Vector3(0,1,-1));
+            var front=Vector3.Normalize(new Vector3(0,4+2*sign,-2*sign));
+            yield return (a,b,c,d,front,false);
+            yield return (a,a+back,b+back,b,-sign*outward,false);
+            yield return (d,d+back,c+back,c,sign*outward,false);
+            yield return (a,d,d+back,a+back,Vector3.Normalize(-Vector3.UnitX+.5f*sign*outward),false);
+            yield return (b,c,c+back,b+back,Vector3.Normalize(Vector3.UnitX+.5f*sign*outward),false);
+            yield return (a+back,d+back,c+back,b+back,-front,false);
+        }
     }
 
     // Painted height is foreshortened on side and foreground walls. The
@@ -95,10 +137,12 @@ internal sealed partial class Terrain
     float[]? caveMass;
     void StoneSurface(Frame frame,float[] bed,byte[] paint)
     {
+        var courses=frame.World.CaveCourses;
+        int left=frame.Area.X,top=frame.Area.Y;
         var ink=frame.Underlay;
         var relief=new CliffReliefField(w,h,(x,y)=>{
             int i=y*w+x;
-            if(paint[i]!=MineLobbyArt.Rock)return (0u,false);
+            if(paint[i]!=MineLobbyArt.Rock || courses?.Mesh(x+left,y+top)!=null)return (0u,false);
             // The Back layer can be plain floor underneath a Buildings
             // wall. Use the detached wall stamp before composited light,
             // foreground props or the backing layer can hide its stones.
@@ -112,11 +156,10 @@ internal sealed partial class Terrain
         int stride=w+1;
         var seams=frame.World.CaveCourses?.Seams(paint,w,h,frame.Area.X,frame.Area.Y);
         var z=CaveBoulders.Shape(bed,paint,relief,w,h,seams,out caveMass);
-        // A wall fixture needs a recess behind its full physical depth.
-        // Lowering along a projection ray also moves the wall north.
+        // Only unrecognized fixture layouts need the old fallback clearance.
         foreach(var art in frame.Sprites)
         {
-            if(!DungeonArt.Model(art.Design))continue;
+            if(art.Design is not (Design.MapDungeonElevator or Design.MapDungeonLadder))continue;
             int toe=art.Y+art.Height;
             int rear=toe-Designs.Depth(art.Design,art.Width,art.Height,art.Depth);
             for(int v=Math.Max(art.Y,0);v<=Math.Min(h,toe);v++)
@@ -144,10 +187,16 @@ internal sealed partial class Terrain
         for(int x=0;x<w;x++)
         {
             int i=y*w+x;
+            BankCell grade=default;
             if(paint[i]==MineLobbyArt.Rock)
             {
                 int j=y*stride+x;
-                var grade=new BankCell(Vertex(j,1),Vertex(j+1,-1),Vertex(j+stride+1,-1),Vertex(j+stride,1));
+                if(courses?.Mesh(x+left,y+top) is { } tile)
+                {
+                    grade=tile.Cell(x+left,y+top);
+                    tile.Detail(x+left,y+top,caveMass,j,stride);
+                }
+                else grade=new BankCell(Vertex(j,1),Vertex(j+1,-1),Vertex(j+stride+1,-1),Vertex(j+stride,1));
                 gradedCourses[i]=grade;
                 face[i]=16;
                 elevation[i]=(short)MathF.Floor(grade.Center);
@@ -163,7 +212,8 @@ internal sealed partial class Terrain
 
             void Rim(int ax,int ay,int bx,int by,Vector3 inward)
             {
-                float a=Vertex(ay*stride+ax,ax==x?1:-1),b=Vertex(by*stride+bx,bx==x?1:-1);
+                float At(int u,int v)=>v==y?(u==x?grade.A:grade.B):(u==x?grade.D:grade.C);
+                float a=At(ax,ay),b=At(bx,by);
                 if(Math.Min(a,b)>=MineLobbyArt.WallTop)return;
                 CaveReturns.Add(new(new(ax,ay+a,a),new(bx,by+b,b),inward));
             }

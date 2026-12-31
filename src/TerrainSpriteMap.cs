@@ -59,6 +59,7 @@ internal sealed partial class TerrainSpriteMap
     // A mixed layout can contain a separate native assembly (e.g. a
     // waterfall arch or a bridge bed). Keep its captured inputs available.
     internal bool Mixed=>Layout==TerrainLayout.Outdoor;
+    internal bool AnnotationsOnly=>UsesAssets && !Mixed;
     // Require an installed outdoor atlas with an actual stone course.
     // A stray boulder, an indoor reuse of an ID or a decorative toe
     // cannot switch the map to a structural interpretation.

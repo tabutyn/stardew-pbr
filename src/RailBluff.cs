@@ -146,8 +146,8 @@ internal sealed partial class Terrain
         var edge=new (int Lip,int Toe)[w+1];
         var upper=new (int Lip,int Toe)[w+1];
         var north=tiles.Any(tile=>tile.RailBluffBand is RailApproach.NorthWall or RailApproach.EastReturn)?new (int Lip,int Toe)[w+1]:null;
-        var yard=tiles.Any(tile=>tile.RailBluffBand==RailApproach.YardWall)?new (int Lip,int Toe)[w+1]:null;
-        var west=tiles.Any(tile=>tile.RailBluffBand==RailApproach.WestWall)?new (int Lip,int Toe)[w+1]:null;
+        var yard=tiles.Any(tile=>tile.RailBluffBand is RailApproach.YardWall or RailBasin.EastPortal)?new (int Lip,int Toe)[w+1]:null;
+        var west=tiles.Any(tile=>tile.RailBluffBand is RailApproach.WestWall or RailBasin.WestPortal)?new (int Lip,int Toe)[w+1]:null;
         for(int x=0;x<=w;x++)
         {
             int col=x+area.X;
@@ -179,6 +179,25 @@ internal sealed partial class Terrain
             byte band=Tile(x,y).RailBluffBand;
             if(band==0)continue;
             int i=y*w+x,worldRow=y+area.Y,worldColumn=x+area.X;
+            if(band is RailBasin.Floor or RailBasin.Track or RailBasin.Rim)
+            {
+                SetHilltopFlat(x,y,band==RailBasin.Rim?
+                    RailBasin.RimHeight(frame.TerrainSprites,worldColumn,worldRow):0);
+                continue;
+            }
+            if(band is RailBasin.WestPortal or RailBasin.EastPortal)
+            {
+                float PortalZ(int px,int row)
+                {
+                    var limits=band==RailBasin.WestPortal?west![px]:yard![px];
+                    int lip=limits.Lip+area.Y,toe=limits.Toe+area.Y;
+                    var bounds=band==RailBasin.WestPortal
+                        ?RailBasin.West(px+area.X,lip,toe):RailBasin.Portal(lip,toe);
+                    return RailBluff.Height(row+area.Y,bounds.Lip,bounds.Toe);
+                }
+                SetRockCourseCell(i,new BankCell(PortalZ(x,y),PortalZ(x+1,y),PortalZ(x+1,y+1),PortalZ(x,y+1)));
+                continue;
+            }
             bool tread=worldColumn is >=RailBluff.StairLeft and <RailBluff.StairRight;
             bool eastTread=worldColumn is >=RailApproach.StairBoardLeft and <RailApproach.StairRight &&
                 worldRow<RailApproach.StairBottom && worldRow>=RailApproach.StairTop-50 &&

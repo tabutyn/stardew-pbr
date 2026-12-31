@@ -176,7 +176,12 @@ internal sealed unsafe partial class ShadowDevice
                 // but its immutable depth can be reused on the return trip.
                 // Evict only as many inactive slots as this draw will fill.
                 var center=data.Focus;
-                int reclaim=Math.Min(pendingLamps.Count,8)-free.Count;
+                // Mine sockets cast through the same landscape used for
+                // this frame. Present them together even on a cold atlas.
+                int sockets=0;
+                foreach(int i in pendingLamps)if(lights[i].FittedBulb)sockets++;
+                int budget=Math.Max(8,sockets);
+                int reclaim=Math.Min(pendingLamps.Count,budget)-free.Count;
                 if(reclaim>0)
                 {
                     retiring.Clear();
@@ -193,14 +198,15 @@ internal sealed unsafe partial class ShadowDevice
                 }
                 // Populate only a few missing static cubes on a cold view.
                 // Never use an old shadow for a new emitter waiting its turn.
-                if(pendingLamps.Count>8)pendingLamps.Sort((a,b)=>
+                if(pendingLamps.Count>budget)pendingLamps.Sort((a,b)=>
+                    lights[a].FittedBulb!=lights[b].FittedBulb ? (lights[a].FittedBulb?-1:1) :
                     Vector3.DistanceSquared(lights[a].Point,center).CompareTo(Vector3.DistanceSquared(lights[b].Point,center)));
                 attach(Framebuffer,0x8D00,Texture,fixedLamps.Depth.Id,0);
                 var scissor=(delegate* unmanaged<int,int,int,int,void>)gl.Get("Scissor");
                 ((delegate* unmanaged<uint,void>)gl.Get("Enable"))(0x0C11);
                 foreach(int i in pendingLamps)
                 {
-                    if(FixtureUpdates>=8){PendingLights=true;break;}
+                    if(FixtureUpdates>=budget){PendingLights=true;break;}
                     var light=lights[i];
                     int slot=free.Pop(),x=slot%columns*3*side,y=slot/columns*2*side;
                     scissor(x,y,3*side,2*side);

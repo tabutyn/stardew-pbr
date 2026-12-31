@@ -121,11 +121,11 @@ public sealed class ModEntry : Mod
                 return;
             }
             Monitor.Log($"{world.RegionCount} terrain regions · {world.Flights.Length} stairways · {world.UnmetGrades} unresolved terrain grades",LogLevel.Info);
-            Monitor.Log($"{world.SplitTiles} layered tiles, {world.Connections} fitted ends, {world.HiddenSteps} steps behind foreground, {world.Conflicts.Length} exposed steps including intentional cuts.",LogLevel.Info);
+            Monitor.Log($"{world.SplitTiles} layered tiles, {world.Connections} fitted ends, {world.HiddenSteps} steps behind foreground, {world.Conflicts.Length} initial sprite joins including intentional cuts. Use gaps for final terrain.",LogLevel.Info);
             if(args.Length>0 && args[0]=="gaps")
             {
                 var gaps=live.ReviewScene.Terrain.DrySteps().ToArray();
-                Monitor.Log($"{gaps.Length} unmatched dry ground edges in this window.",LogLevel.Info);
+                Monitor.Log($"{gaps.Length} dry ground steps after terrain fitting, including authored changes in this window.",LogLevel.Info);
                 foreach(var gap in gaps)
                     Monitor.Log($"({gap.X},{gap.Y}) {(gap.South?"south":"east")} · {gap.Step:0.###}",LogLevel.Warn);
                 return;

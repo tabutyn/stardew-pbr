@@ -86,6 +86,8 @@ internal readonly record struct InteriorLight(InteriorLightKind Role,Vector2 Pix
             return new(new(Pixel.X+8,Pixel.Y+56,40),new Vector3(2.65f,1.71f,.77f)*gain,112,ReplacedLive:true);
         if(Role==InteriorLightKind.Ladder)
             return new(new(Pixel.X,Pixel.Y+21,29),new Vector3(1.8f,2.45f,3.75f)*gain,136,ReplacedLive:true);
+        if(face is { } socket && scene.Terrain?.CaveBulbs.TryGetValue(socket,out var center)==true)
+            return new(center,new Vector3(7.8f,5.61f,3.32f)*gain,208,ReplacedLive:true,FittedBulb:true);
         var source=face?.Sample(scene);
         if(Role==InteriorLightKind.Map && source==null)return null;
         // Stand clear of the wall along the camera ray. Preserve the

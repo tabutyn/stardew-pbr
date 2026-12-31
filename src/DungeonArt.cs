@@ -286,9 +286,9 @@ internal sealed partial class Builder
     {
         // At game pitch a point on a post occupies row 64-depth-Z.
         // Keep both headers proud of the uprights and the rock behind.
-        Box(5,11,3,7,0,48);
-        Box(0,16,1,4,42,46);
-        Box(0,16,1,4,20,24);
+        Box(5,11,-3,1,0,54);
+        Box(0,16,-5,-2,47,51);
+        Box(0,16,-5,-2,25,29);
     }
 
     void MapDungeonLadder()

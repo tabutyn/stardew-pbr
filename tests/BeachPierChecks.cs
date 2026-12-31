@@ -8,9 +8,11 @@ internal static class BeachPierChecks
         {
             (11,17) or (24,21)=>453,(12,23)=>488,(24,36)=>504,(25,37)=>89,_=>-1
         };
-        check(BeachPierArt.Native(Native) && !BeachPierArt.Native((x,y)=>y==37?88:Native(x,y)) &&
+        check(BeachPierArt.Native(Native) && BeachPierArt.Native((x,y)=>y==37?88:Native(x,y)) &&
+            BeachPierArt.Native((x,y)=>x==24?-1:Native(x,y)) &&
+            !BeachPierArt.Native((x,y)=>y<22?-1:Native(x,y)) &&
             BeachPierArt.Sheet(@"Maps\winter_beach") && !BeachPierArt.Sheet("Maps/beach_repaint"),
-            "the two pier approaches and open water identify the beach layout");
+            "a connected pier pair authenticates beach timber independently of distant water");
         check(BeachPierArt.BoardInk(454,105,62,10,255) &&
             !BeachPierArt.BoardInk(454,229,203,123,255) && BeachPierArt.SandInk(454,229,203,123,255) &&
             !BeachPierArt.SandInk(471,0,65,115,255) && !BeachPierArt.BoardInk(471,0,65,115,255) &&

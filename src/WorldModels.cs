@@ -201,7 +201,7 @@ internal sealed partial class Survey
             var q=terrain.Ground[i];
             // Clear water receives reflections but cannot be an opaque
             // roof over the floor in the light's view.
-            if(!q.Liquid)Add(q.A,q.B,q.C,q.D);
+            if(!q.Liquid && !q.Transmits)Add(q.A,q.B,q.C,q.D);
         }
         if(s.Water is { } water)
             foreach(var q in water.Bed.Patches)Add(q.A,q.B,q.C,q.D);

@@ -205,7 +205,7 @@ internal sealed partial class Terrain
                 if(IsFace(i) || MathF.Abs(Height(i)-cap)<1)continue;
                 rockCaps.Remove(i);
             }
-            if(face[i]==0 && !tile.Water && !tile.Deck && !tile.Molten && !tile.OrbitBackdrop && !ExistingShelf(i) &&
+            if(tile.RailBluffBand!=RailBasin.Track && face[i]==0 && !tile.Water && !tile.Deck && !tile.Molten && !tile.OrbitBackdrop && !ExistingShelf(i) &&
                 tile.Material is null or Kind.Paving && tile.SurfaceZ==null && !tile.MineCeiling &&
                 tile.NativeGrade==null && CoastAt(x,y)==null &&
                 (x==0 || SideCell(i-1) || elevation[i-1]==elevation[i]) &&
