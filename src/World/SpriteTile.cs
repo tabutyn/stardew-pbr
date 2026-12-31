@@ -14,6 +14,18 @@ internal sealed partial class SpriteTile
     internal static readonly int Rise=Reconstruction.Game.CliffRise;
     static readonly ConcurrentDictionary<SpriteKey,SpriteTile> library=new();
     internal static SpriteTile Get(SpriteKey key)=>library.GetOrAdd(key,static k=>new(k));
+    // A corrected role may change a contact, never the source of a body.
+    // Share a single immutable instance across all placements of the same ID.
+    static readonly ConcurrentDictionary<(SpriteKey Key,TerrainRole Role),SpriteTile> corrected=new();
+    internal static SpriteTile Get(SpriteKey key,TerrainRole role)
+    {
+        var original=Get(key);
+        if(original.Role==role)return original;
+        if(!original.Barrier || !Enum.IsDefined(typeof(TerrainRole),role))
+            throw new InvalidDataException("Expected a registered cliff sprite and terrain role.");
+        return corrected.GetOrAdd((key,role),static k=>new(k.Key,k.Role));
+    }
+
     internal readonly SpriteKey Key;
     internal readonly ReliefKind Kind;
     internal readonly CliffBoundary? Boundary;
@@ -21,14 +33,18 @@ internal sealed partial class SpriteTile
     internal readonly TerrainRole Role;
     internal readonly Piece Body;
     internal IndexedModel Model=>Body.Model;
-    internal bool Front=>Kind is ReliefKind.Face or ReliefKind.Cap;
-    internal bool Barrier=>Kind is not (ReliefKind.Floor or ReliefKind.Flight);
-    internal bool Toe=>Row==3 && Front;
+    internal bool Barrier=>Role!=TerrainRole.Ground;
+    internal bool Front=>Barrier && (Role!=TerrainRole.Crest || Kind is ReliefKind.Face or ReliefKind.Cap);
+    // A crest can wrap down the side of several front-facing stamps.
+    // Its last socket closes the course without classifying it as a base.
+    internal bool StartsCourse=>Role==TerrainRole.Crest && (!Side || Row==0);
+    internal bool EndsCourse=>Role==TerrainRole.Base || Side && Row==3;
     // The last stone riser shares its frame with the first cobbles.
     // This exclusive row belongs to the atlas, independent of placement.
     internal bool StoneFoot=>Key is { Family:"town",Id:998 or 999 };
     internal int TreadEnd=>StoneFoot?5:16;
-    internal int ShelfDirection=>Key.Family!="outdoorsTileSheet"?0:Key.Id switch {
+    internal int ShelfDirection=>Role==TerrainRole.Crest?Shelf(Key):0;
+    static int Shelf(SpriteKey key)=>key.Family!="outdoorsTileSheet"?0:key.Id switch {
         291 or 316 or 341 or 366=>1,
         294 or 319 or 344 or 369=>-1,
         _=>0
@@ -97,8 +113,7 @@ internal sealed partial class SpriteTile
         };
     }
 
-    // Coplanar dry floor IDs share one indexed unit plane. The instance
-    // retains the actual source key for paint, picking and diagnostics.
+    // Identical flat positions are a template. Each ID owns its buffers.
     static readonly Vector3[] square={Vector3.Zero,new(16,0,0),new(16,16,0),new(0,16,0)};
     static readonly IndexedModel flat=new(square,new[]{0,1,2,0,2,3});
     static readonly Panel[] floor={new(square[0],square[1],square[2],square[3],Vector3.UnitZ)};
@@ -120,21 +135,27 @@ internal sealed partial class SpriteTile
             new[]{new Panel(a,b,c,d,Vector3.Normalize(Vector3.Cross(b-a,d-a)))});
     }
 
-    SpriteTile(SpriteKey key)
+    // Physical orientation belongs to the authored sockets. A turf rim
+    // stays a crest through horizontal, vertical, rear and turning runs.
+    internal static TerrainRole NativeRole(SpriteKey key)
+    {
+        var (kind,row)=Profile(key);
+        return kind switch {
+            ReliefKind.Floor or ReliefKind.Flight=>TerrainRole.Ground,
+            ReliefKind.Face when row>0 && Shelf(key)==0=>row==3?TerrainRole.Base:TerrainRole.Wall,
+            _=>TerrainRole.Crest
+        };
+    }
+
+    SpriteTile(SpriteKey key,TerrainRole? role=null)
     {
         Key=key;
-        (Kind,Row)=Profile(key);
-        Boundary=CliffBoundary.For(key,Kind);
-        Role=Kind switch {
-            ReliefKind.Floor or ReliefKind.Flight=>TerrainRole.Ground,
-            ReliefKind.SouthHigh or ReliefKind.Cap=>TerrainRole.Crest,
-            ReliefKind.Face when Row==0=>TerrainRole.Crest,
-            ReliefKind.Face when Row==3=>TerrainRole.Base,
-            _=>TerrainRole.Wall
-        };
+        Role=role??NativeRole(key);
+        (Kind,Row)=role==TerrainRole.Ground?(ReliefKind.Floor,0):Profile(key);
+        Boundary=Role==TerrainRole.Crest?CliffBoundary.For(key,Kind):null;
         if(Kind==ReliefKind.Floor)
         {
-            Body=new(flat,floor);
+            Body=new(new(square.ToArray(),flat.Indices.ToArray()),floor);
             return;
         }
         Body=TerrainCatalog.Body(key);

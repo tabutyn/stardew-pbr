@@ -68,7 +68,7 @@ internal sealed partial class SpriteLandscape
                 int k=v*Width+x;
                 if(stairSides.Contains(k) || grid[k].Level>=level)break;
                 grid[k]=new(face,level);
-                if(face.Toe)break;
+                if(face.EndsCourse)break;
             }
         }
     }

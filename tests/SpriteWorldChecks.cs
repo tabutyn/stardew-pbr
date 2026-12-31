@@ -1336,7 +1336,7 @@ internal static class SpriteWorldChecks
                     for(int y=Math.Max(1,flight.Top/16-2);y<=Math.Min(height-1,flight.Bottom/16+2);y++)
                     {
                         var a=land.At(x,y-1);var btm=land.At(x,y);
-                        if(a.Asset is not {Front:true,Toe:false} || btm.Asset?.Front!=true)continue;
+                        if(a.Asset is not {Front:true,EndsCourse:false} || btm.Asset?.Front!=true)continue;
                         float gap=SpriteLandscape.VerticalGap(a,btm);
                         check(gap<.001f,$"{name} stair at {flight.X/16},{flight.Top/16} rocks {a.Asset.Key.Id}/{btm.Asset.Key.Id} join at {x},{y} (gap {gap})");
                         joins++;

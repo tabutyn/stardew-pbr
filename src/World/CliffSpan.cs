@@ -42,24 +42,23 @@ internal sealed partial class SpriteLandscape
         for(int x=0;x<Width;x++)
         for(int y=0;y<Height;y++)
         {
-            if(At(x,y).Asset is not {Kind:ReliefKind.Face,Row:0} head ||
+            if(At(x,y).Asset is not {Kind:ReliefKind.Face,StartsCourse:true,Row:0} head ||
                 !head.Side && !Straight(head))continue;
             int end=y+1;
-            while(end<Height && At(x,end).Asset is {Kind:ReliefKind.Face,Row:>0} body &&
+            while(end<Height && At(x,end).Asset is {Kind:ReliefKind.Face,Row:>0,StartsCourse:false} body &&
                   body.ShelfDirection==head.ShelfDirection && !DoubleCourse.Variant(body.Key))end++;
-            if(end-y is <CliffSpan.Min or >CliffSpan.Max || At(x,end-1).Asset is not {Toe:true})continue;
+            if(end-y is <CliffSpan.Min or >CliffSpan.Max || At(x,end-1).Asset is not {EndsCourse:true})continue;
             bool valid=true;
             for(int j=y;j<end;j++)
             {
                 var tile=At(x,j).Asset!;
-                if(owners[j*Width+x]==null ||
+                if(owners[j*Width+x] is not { } owner || map.Assigned(owner) ||
                     !head.Side && j<end-1 && (!Straight(tile) && !Embedded(tile,j) || tile.Row==3 && j!=end-2))
                 {valid=false;break;}
             }
             // A tapered texture inside an uninterrupted row of stone
             // is infill. Keep the taper at the exposed end of a course.
-            bool Embedded(SpriteTile tile,int j)=>!map.Assigned(owners[j*Width+x]!.Value) &&
-                tile.Row==2 && CliffSpan.ThroughKey(tile.Key)!=null &&
+            bool Embedded(SpriteTile tile,int j)=>tile.Row==2 && CliffSpan.ThroughKey(tile.Key)!=null &&
                 At(x-1,j).Asset is {Front:true} && At(x+1,j).Asset is {Front:true};
             if(!valid)continue;
             if(!runs.TryGetValue((y,end),out var list))runs[(y,end)]=list=new();
@@ -119,16 +118,16 @@ internal sealed partial class SpriteLandscape
         // A gap in an upper course can leave a short run of repeated
         // middles next to a complete column. Propagate only through
         // matching feet. Never carry a seat across an opening or stair.
-        var queue=new Queue<int>(spans.Where(i=>grid[i].Asset is {Toe:true,Side:false} && !CliffSpan.End(grid[i].Asset!.Key)).OrderBy(i=>i));
+        var queue=new Queue<int>(spans.Where(i=>grid[i].Asset is {EndsCourse:true,Side:false} && !CliffSpan.End(grid[i].Asset!.Key)).OrderBy(i=>i));
         while(queue.TryDequeue(out int foot))
         foreach(int dx in new[]{-1,1})
         {
             int x=foot%Width+dx,y=foot/Width,i=foot+dx;
-            if((uint)x>=Width || spans.Contains(i) || grid[i].Asset is not {Toe:true,Side:false} toe ||
+            if((uint)x>=Width || spans.Contains(i) || grid[i].Asset is not {EndsCourse:true,Side:false} toe ||
                 !Straight(toe) || toe.Top!=CliffSpan.Foot || toe.Bottom!=0)continue;
             int first=y;
             while(first>0 && spans.Contains((first-1)*Width+x-dx) &&
-                At(x,first-1).Asset is {Kind:ReliefKind.Face,Row:1 or 2,Side:false} b &&
+                At(x,first-1).Asset is {Kind:ReliefKind.Face,Role:TerrainRole.Wall,Row:1 or 2,Side:false} b &&
                 !DoubleCourse.Variant(b.Key) && Straight(b) && !stairReturns.ContainsKey((first-1)*Width+x))first--;
             if(y-first<2 || At(x,first-1).Asset!=null || At(x,y+1).Asset!=null)continue;
             float mount=grid[foot].Mount;
@@ -156,7 +155,7 @@ internal sealed partial class SpriteLandscape
             if(j<0 || (top-j)/Width<=length || !spans.Contains(j) ||
                 grid[j].Asset!.Key!=new SpriteKey(key.Family,key.Id+length-1) ||
                 grid[j].Mount!=grid[top].Mount || grid[j+Width].Asset?.Kind!=ReliefKind.Cap ||
-                grid[top-Width].Asset is not {Toe:true} ||
+                grid[top-Width].Asset is not {EndsCourse:true} ||
                 (uint)(top%Width+step)>=Width ||
                 Enumerable.Range(j/Width+1,(top-j)/Width-1).Any(y=>At(top%Width+step,y).Asset!=null))continue;
             for(int i=j+Width;i<top;i+=Width)

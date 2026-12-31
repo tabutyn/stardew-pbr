@@ -130,13 +130,12 @@ internal partial class Survey
                     response.ContentType="application/json";
                     data=session.Pick(Read<PickRequest>());
                 }
-                else if(request.Url?.AbsolutePath=="/assignments")
+                else if(request.Url?.AbsolutePath=="/roles")
                 {
                     response.ContentType="application/json";
-                    var legacy=Read<Dictionary<string,string>>();
-                    data=legacy.Count==0?assignments.Read():assignments.Save(null,legacy);
+                    data=assignments.Read();
                 }
-                else if(request.Url?.AbsolutePath=="/assign")
+                else if(request.Url?.AbsolutePath=="/role")
                 {
                     response.ContentType="application/json";
                     data=assignments.Save(Read<Edit>());

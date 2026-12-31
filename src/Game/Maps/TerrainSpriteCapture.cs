@@ -19,7 +19,7 @@ internal sealed partial class Capture
                 map.Layers.Any(l=>l.Id=="Back" && l.Tiles[74,30]?.TileIndex==736 && l.Tiles[75,30]?.TileIndex==737);
         bool forest=world.ForestBluffs;
         var layout=MapTerrain.LayoutFor(map,town,forest,outdoorsMap);
-        var assignments=Assignments.Models;
+        var assignments=Assignments.Roles;
         var builder=new TerrainSpriteMap.Builder(map.DisplayWidth/64,map.DisplayHeight/64,layout,assignments);
         var back=map.GetLayer("Back");
         bool layered=layout!=TerrainLayout.Legacy || MapTerrain.HasReviewedSheet(map,assignments);
@@ -75,11 +75,10 @@ internal sealed partial class Capture
                     string family=TerrainSprite.SheetFamily(sheet.ImageSource,columns);
                     sheets[sheet]=info=(sheets.Count,family);
                 }
-                var role=TerrainSprite.Classify(source,info.Family,columns,name,x,y,id);
+                var role=TerrainSprite.Classify(source,info.Family,columns,name,x,y,id,layout);
                 var key=new SpriteKey(info.Family,id);
-                bool assigned=assignments.TryGetValue(key,out var body);
-                if(assigned)role=body!.Role;
-                else if(layout!=TerrainLayout.Legacy && SpriteTile.Get(key) is {Barrier:true} tileAsset)role=tileAsset.Role;
+                bool assigned=assignments.TryGetValue(key,out var correction);
+                if(assigned)role=correction;
                 if(wallpaper!=null)
                 {
                     int u=id%columns*16,v=id/columns*16;

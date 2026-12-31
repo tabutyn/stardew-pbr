@@ -62,7 +62,7 @@ void Audit(string path,xTile.Map map)
             int n=tile.TileIndex,cols=atlas.SheetWidth;
             string image=Sheet.Key(atlas.ImageSource);
             string family=TerrainSprite.SheetFamily(image,cols);
-            var role=TerrainSprite.Classify(name,family,cols,id,x,y,n);
+            var role=TerrainSprite.Classify(name,family,cols,id,x,y,n,layout);
             if(!ids.ContainsKey(atlas))ids[atlas]=ids.Count;
             int u=n%cols*16,v=n/cols*16;
             sheets.TryGetValue(image,out var art);

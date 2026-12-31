@@ -24,6 +24,12 @@ For a new instance of an existing sprite, start with its native match and transf
 
 Coverage is still incomplete for physical surfaces hidden by opaque foregrounds. The current masks can represent visible portions from several layers without preserving a complete independent floor under every solid. Turf detail, some landings, water and regional terrain still have runtime construction paths. Some mixed locations still use coded contact and support rules. The launcher, runtime and scanners no longer read a drawing to set terrain heights. Use [the contact scan](tools/world-audit/README.md#rigid-rocks) to separate a changed asset from a disagreement between rigid placements.
 
+## Terrain roles
+
+[SpriteTile](src/World/SpriteTile.cs) assigns Ground, Base, Wall or Crest to each registered terrain sprite. Ground fills fields, Base closes a cliff course, Wall spans the face, and Crest carries the upper rim. A crest can face any direction. Its boundary samples and contact heights describe how it turns and where it meets the next course. The last piece of a descending crest can close a course while remaining Crest.
+
+[Sprite Atlas](tools/sprite-atlas/README.md) edits a role by sheet family and ID. Neither a map coordinate nor a replacement sprite ID is a valid role. Distinct sprite IDs own independent indexed models even when their vertex coordinates coincide. Repeated placements of the same sprite reuse its buffers. The camera and season never select the role.
+
 ## What builds where
 
 The [mod](src/StardewPBR.csproj) ships as one .NET 6 DLL. The [offline core](core/StardewPBR.Core.csproj) compiles the same Content, World and Rendering sources on .NET 8 without game hooks, developer controls or the test executable. Reintroducing a dependency on them breaks the core build. [DepthComparison](core/DepthComparison.cs) is an offline measurement helper. The [tests](tests/Tests.csproj) reference the core and compile the developer controls. [Map scanners](tools/MapAudit.targets) reference the core and share the xTile adapter sources. All use the same [embedded data](src/WorldResources.targets).

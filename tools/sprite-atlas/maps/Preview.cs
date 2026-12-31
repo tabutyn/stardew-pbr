@@ -10,14 +10,14 @@ internal partial class Survey
     {
         readonly int w,h,season;
         readonly byte[] rgb;
-        internal readonly Dictionary<SpriteKey,SpriteTile> Assignments;
+        internal readonly Dictionary<SpriteKey,TerrainRole> Assignments;
         internal Scene Scene {get;private set;}=null!;
         internal WorldMesh Mesh {get;private set;}=null!;
 
         internal Terrain.RockPlacement[] Rocks {get;private set;}=Array.Empty<Terrain.RockPlacement>();
         readonly Dictionary<int,string?[]> published=new();
 
-        internal Preview(string path,int season,Dictionary<SpriteKey,SpriteTile> assignments)
+        internal Preview(string path,int season,Dictionary<SpriteKey,TerrainRole> assignments)
         {
             var map=maps[path];
             w=map.DisplayWidth/4;

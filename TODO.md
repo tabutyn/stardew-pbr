@@ -194,6 +194,8 @@ Use `dotnet run --project tests/Tests.csproj -c Release -- --gpu-check` in a har
 
 ## Recently merged
 
+- Mac local integration 9fd02b7 on ec38d65. Terrain roles are Ground, Base, Wall and Crest. All upper rims use Crest, including both descending ends #366 and #369. The shared viewer edits roles, rejects body IDs and leaves old assignment files untouched. Rebuild the Atlas and reload the tab. On Apple M4 the build passed 3,389 checks, 231 GPU checks and 272 seasonal seating checks. All 259 layout fingerprints and contact reports matched ec38d65 with game-equivalent alpha capture. Standard Farm has 74 cliff sprite IDs across 435 stamps and 47 pre-existing open contact pairs. Local hosted #369 edits, reset and orbit passed.
+
 - [Shared Sprite Atlas and Farm objects](tools/sprite-atlas/README.md) merged through 3850dd4 with a7787e1 terrain, 0cd66ab complete object frames and matching fence rails, and Linux automatic assignments. Windows passed 3,374 Release checks, 231 GPU checks, 259 map scans and a temporary local save, read, undo and orbit rebuild of outdoor 542 to 517. The hosted atlas and Latest share one local settings file. Generated pages and game artwork stay local.
 
 - [Single world and renderer](ARCHITECTURE.md) through d023dd5. Baseline and material parity 4ed6813, extraction and retired tools 33ac8c8, Latest launcher 7fdd901, ranked stair claims aa521d6, receiver and pose invalidation 06c22b1, room profiles 4e8b8bd, shared engine and grouped checks 686ad9d and 3cc1300. X uses native locations only. Existing saves, guide files, pins, deletion records and approvals stay in place.

@@ -14,17 +14,31 @@ static class InstanceAudit
         var ends=new Dictionary<Edge,Sample>();
         var starts=new Dictionary<Edge,Sample>();
         int parts=0,count=0;
-        int expected=0,drawn=0;
+        int expected=0,drawn=0,wallCount=0,wallDraws=0,original=0;
         var reasons=new Dictionary<string,int>();
         foreach(var p in terrain.PublishedRocks())
         {
             expected++;
+            var native=map.Asset(p.Layer.Source);
+            if(native is {Role:TerrainRole.Wall,Kind:ReliefKind.Face})
+            {
+                wallCount++;
+                if(p.Draw is { } draw)
+                {
+                    wallDraws++;
+                    if(draw.Asset==native)original++;
+                    if(draw.Asset.Maximum<=draw.Asset.Minimum)
+                        throw new InvalidDataException($"Flat wall at {p.X},{p.Y} #{native.Key.Id}");
+                }
+            }
             if(p.Draw!=null){drawn++;continue;}
             var why=p.Exclusion??"unexplained";
             reasons[why]=reasons.GetValueOrDefault(why)+1;
             if(p.Exclusion==null)
                 Console.Error.WriteLine($"{path} missing {p.X},{p.Y} {p.Layer.Source.Layer} #{p.Layer.Source.Id} {terrain.ContributorAt(p.Y*16*width+p.X*16)}");
         }
+        if(contacts && wallCount>0)
+            Console.Error.WriteLine($"{path} walls {wallDraws}/{wallCount} original {original} variants {wallDraws-original}");
         if(contacts && expected>0)Console.Error.WriteLine($"{path} structural {drawn}/{expected} "+
             string.Join(", ",reasons.Select(r=>$"{r.Key}={r.Value}")));
         if(reasons.ContainsKey("unexplained"))throw new InvalidDataException("Unexplained missing structural mesh");

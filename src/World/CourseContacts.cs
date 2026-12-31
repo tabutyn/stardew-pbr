@@ -8,7 +8,7 @@ internal sealed partial class SpriteLandscape
     bool SeatFromCrest(int x,int start,int end,int high)
     {
         var first=At(x,start).Asset!;
-        if(first.Row>0 ||
+        if(!first.StartsCourse ||
             first.Key.Family is not ("outdoorsTileSheet" or "outdoorsTileSheet2"))return false;
         float port=high*SpriteTile.Rise;
         for(int y=start;y<end;y++)
@@ -31,7 +31,7 @@ internal sealed partial class SpriteLandscape
         foreach(var (x,start,end,_) in stacks)
         {
             var first=At(x,start).Asset!;
-            if(first.Row is not (1 or 2) || first.Side || !At(x,end-1).Asset!.Toe)continue;
+            if(first.Role!=TerrainRole.Wall || !At(x,end-1).Asset!.EndsCourse)continue;
             int bottom=end-1;
             while(bottom>start)
             {
@@ -39,7 +39,7 @@ internal sealed partial class SpriteLandscape
                 int i=bottom*Width+x;
                 var upper=grid[i];var lower=grid[i+Width];
                 var a=upper.Asset!;var b=lower.Asset!;
-                if(a.Side || b.Side || a.Row is not (1 or 2) || a.Row>b.Row ||
+                if(a.Role!=TerrainRole.Wall || b.Side || a.Row>b.Row ||
                     !Stackable(a) || !Stackable(b))break;
                 if(a.Row!=b.Row && lower.Infill==0)continue;
                 // At narrow ends the outer columns already belong to the
@@ -70,7 +70,7 @@ internal sealed partial class SpriteLandscape
                 !grades.TryGetValue(end*Width+x,out var grade) || grade.Start!=grade.Crest)continue;
             int west=x-1;
             if(west<0 || grades.ContainsKey(end*Width+west) || region[end*Width+west]<0 ||
-                At(west,end-1).Asset is not {Toe:true,Side:false})continue;
+                At(west,end-1).Asset is not {EndsCourse:true,Side:false})continue;
             int level=At(west,end).Level;
             if(level!=At(x,end-1).Level+1 || level!=At(west,end-1).Level)continue;
             int top=end*16,baseZ=level*SpriteTile.Rise;
@@ -78,7 +78,7 @@ internal sealed partial class SpriteLandscape
             while(right+1<Width && grades.TryGetValue(end*Width+right+1,out var g) &&
                 g.Crest==grade.Crest && g.Start==g.Crest)right++;
             int last=x;
-            while(last<right && At(last+1,end-1).Asset is {Toe:true,Side:false})last++;
+            while(last<right && At(last+1,end-1).Asset is {EndsCourse:true,Side:false})last++;
             if(right==last || grade.Crest-top<1.5f*(baseZ-grades[end*Width+last].Right))continue;
             foreach(var wall in stacks)
             {
@@ -98,7 +98,7 @@ internal sealed partial class SpriteLandscape
             int rear=cap;
             while(rear>0 && grades.ContainsKey((rear-1)*Width+last+1))rear--;
             bool climb=rear<cap && At(last,cap).Asset?.Kind==ReliefKind.Cap &&
-                At(last+1,rear-1).Asset is {Toe:true} && At(last+1,rear-1).Z==lower;
+                At(last+1,rear-1).Asset is {EndsCourse:true} && At(last+1,rear-1).Z==lower;
             // The last column of the taper is the end of the *lower*
             // wall. Keep the entire upper landing level across its width.
             // Use free dry soil beyond it to ease back to the lower field.

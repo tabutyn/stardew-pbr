@@ -10,7 +10,7 @@ internal sealed partial class SpriteLandscape
         if(end-start is <4 or >5)return false;
         var head=At(x,start).Asset!;
         var foot=At(x,end-1).Asset!;
-        return head.Row<=0 && foot.Toe &&
+        return head.StartsCourse && foot.EndsCourse &&
             foot.Key is not {Family:"outdoorsTileSheet",Id:>=545 and <=548};
     }
 
@@ -47,7 +47,7 @@ internal sealed partial class SpriteLandscape
                         asset.Kind!=(direction<0?ReliefKind.WestHigh:ReliefKind.EastHigh))continue;
                     stairSides.Add(i);
                     grid[i]=new(asset,low);
-                    if(asset.Toe)break;
+                    if(asset.EndsCourse)break;
                 }
             }
         }

@@ -1,11 +1,8 @@
 // Bundled inside app.js so the orbit pane uses the existing selection and
 // tilesheet index. Only the local .NET process assembles and renders scenes.
 const orbit=await (async()=>{
- const hosted=location.hostname==='127.0.0.1', storeKey=L+'-bodies';
+ const hosted=location.hostname==='127.0.0.1';
  const key=f=>f.f+'#'+f.i;
- const models=new Map;
- for(const f of F)if(f && TILE_MODELS[key(f)] && !f.empty)models.set(key(f),f);
- const category=f=>f.kind==='WestHigh'||f.kind==='EastHigh'?7:roles.indexOf(f.r);
  const changes=new Map;
  let writing=false,loadVersion=0;
  function install(snapshot){
@@ -15,41 +12,29 @@ const orbit=await (async()=>{
    for(const [id,to] of entries)changes.set(id,to);
    return true
  }
- function redraw(rebuildWorld){
+ function redraw(){
    if(tab!==0||!m)return;
    m.placementBuild=null;m.published=null;
    const k=sel?.k;
    updateItems();makeMap();if(k!=null)pick(k);
-   if(rebuildWorld||pose)open(true)
+   if(pose)open(true)
  }
- // Import choices made in the earlier browser-only reviewer on first use.
- // After that, every tab and the game share the same validated snapshot.
- async function loadAssignments(importOld=false){
+ // Only a role crosses the editing boundary. Geometry stays keyed to the
+ // painted sprite. A previously saved body picker must never be replayed.
+ async function loadRoles(initial=false){
    if(!hosted||writing)return;
-   const legacy={},version=++loadVersion;
-   if(importOld)try{
-     for(const [from,to] of JSON.parse(localStorage.getItem(storeKey)||'[]')){
-       const f=models.get(from);
-       if(f && from!==to && (to==='plane'||f.f===models.get(to)?.f))legacy[from]=to;
-     }
-   }catch{}
+   const version=++loadVersion;
    try{
-     const data=await (await post('/assignments',legacy)).json();
+     const data=await (await post('/roles',{})).json();
      if(version!==loadVersion)return;
-     if(install(data)&&!importOld)redraw(false);
-     if(Object.keys(legacy).length&&Object.entries(legacy).every(([k,v])=>data[k]===v))
-       try{localStorage.removeItem(storeKey)}catch{}
+     if(install(data)&&!initial)redraw();
      modeButton.classList.remove('failed')
    }catch(error){console.error(error);modeButton.classList.add('failed')}
  }
- function body(f,M,k){
-   if(!changes.size || M.route==='Mine' ||
-      !M.visible.includes(Math.floor(k/M.N)))return;
-   return changes.get(key(f))
- }
  function assigned(f,M,l){
-   const id=body(f,M,l*M.N);
-   return id==='plane'?0:id?category(models.get(id)):null;
+   if(!changes.size||M.route==='Mine'||!M.visible.includes(l))return null;
+   const role=changes.get(key(f));
+   return role==null?null:terrainRoles.indexOf(role)
  }
  function icon(id,title,path,click){
    const b=document.createElement('button');
@@ -83,8 +68,8 @@ const orbit=await (async()=>{
  const modeButton=icon('orbitMode','Orbit (Z)','M12 2 3 7v10l9 5 9-5V7L12 2Zm0 20V12L3 7m9 5 9-5',toggle);
  const rebuild=icon('rebuild','Rebuild (R)','M21 10a9 9 0 1 0-2 8M21 4v6h-6',()=>open(true));
  $('zoom').append(modeButton,rebuild);
- await loadAssignments(true);
- window.addEventListener('focus',()=>loadAssignments());
+ await loadRoles(true);
+ window.addEventListener('focus',()=>loadRoles());
  let pose=null,dragging=null,busy=false,pending=false,force=false,revision=0,highRes;
  function reset(keep){
    receipt.hidden=true;
@@ -199,7 +184,7 @@ const orbit=await (async()=>{
    if(!hit||stamp!==revision||hit.x<0||hit.y<0||hit.x>=m.w*16||hit.y>=m.h*16)return;
    const p=Math.floor(hit.x/16)+m.w*Math.floor(hit.y/16),ks=keys(p);
    const visible=ks.filter(k=>!tile(k).empty);
-   const surface=ks.find(k=>lname(k)===hit.layer && models.has(key(tile(k))));
+   const surface=ks.find(k=>lname(k)===hit.layer && TILE_MODELS[key(tile(k))]);
    let k=surface??topTile(ks,m,Math.floor(hit.x)%16,Math.floor(hit.y)%16);
    if(sel?.p===p&&visible.length>1&&visible.includes(sel.k))k=visible[(visible.indexOf(sel.k)+visible.length-1)%visible.length];
    if(k==null)return;
@@ -253,62 +238,39 @@ const orbit=await (async()=>{
    e.preventDefault()
  });
  new ResizeObserver(()=>{if(pose)request()}).observe($('stage'));
- // Keep the painted frame fixed. Show exact candidate frames for the
- // selected role instead of guessing which wall, toe or corner to use.
  function selected(go){
    showPlacement();
    if(go)center();
    else if(pose)queueMicrotask(()=>{if(pose&&!busy)request()});
    const f=F[sel.f],source=key(f);
-   if(!hosted||!models.has(source)||m.route==='Mine'||
-      !m.visible.includes(Math.floor(sel.k/m.N)))return;
+   if(!hosted||!TILE_MODELS[source]||!terrainRoles.includes(f.r)||f.empty||
+      m.route==='Mine'||!m.visible.includes(Math.floor(sel.k/m.N)))return;
    const heading=document.querySelector('.tileTitle h2');
-   const assigned=changes.get(source)??source, group=assigned==='plane'?0:category(models.get(assigned));
-   const choices=[...models].filter(([,a])=>a.f===f.f).sort((a,b)=>a[1].i-b[1].i);
-   const roleList=[...new Set([0,...choices.map(([,a])=>category(a))])].filter(i=>i>=0).sort();
+   const current=changes.get(source)??f.r;
    heading.textContent='#'+f.i+' · ';
    const select=document.createElement('select');
    select.id='assignment';select.setAttribute('aria-label','Terrain role');
-   select.innerHTML=roleList.map(i=>option(i,roles[i])).join('');
-   select.value=group;select.classList.toggle('changed',changes.has(source));
+   select.title='Change this sprite’s role across maps and seasons. Its own mesh stays attached.';
+   select.innerHTML=terrainRoles.map(r=>option(r,r)).join('');
+   select.value=current;select.classList.toggle('changed',changes.has(source));
    heading.append(select);
-   async function apply(id){
-     if(writing)return;
-     const map=m,k=sel.k,after=id===source?null:id;
+   async function apply(after){
+     if(writing){select.value=current;return}
      writing=true;loadVersion++;
      select.disabled=true;
      try{
-       const snapshot=await (await post('/assign',{sprite:source,before:changes.get(source)??null,after})).json();
+       const snapshot=await (await post('/role',{sprite:source,before:changes.get(source)??null,after})).json();
        install(snapshot);
-       redraw(map===m&&k===sel?.k);
+       redraw();
        modeButton.classList.toggle('failed',(snapshot[source]??null)!==after)
      }catch(error){
        console.error(error);
-       select.value=group;
-       select.classList.add('failed');
-       modeButton.classList.add('failed')
+       select.value=current;
+       select.classList.add('failed')
      }finally{select.disabled=false;writing=false}
    }
-   if(changes.has(source))heading.after(icon('undoBody','Restore original','M4 10h10a6 6 0 0 1 0 12h-3M10 4l-6 6 6 6',()=>apply(source)));
-   function variants(){
-     $('variants')?.remove();
-     const group=+select.value;
-     if(group===0)return;
-     const grid=document.createElement('div');grid.id='variants';
-     for(const [id,a] of choices){
-       if(category(a)!==group)continue;
-       const button=document.createElement('button'),tile=canv(32);
-       button.dataset.model=id;button.title='#'+a.i+' · '+roles[group];button.setAttribute('aria-label',button.title);
-       button.classList.toggle('on',id===assigned);
-       fitImg(tile,image(getArt(a)));button.append(tile);button.onclick=()=>apply(id);
-       grid.append(button)
-     }
-     heading.parentElement.after(grid);
-   }
-   select.onchange=()=>{if(select.value==='0')apply('plane');else variants()};
-   select.onfocus=variants;
-   select.onpointerdown=variants;
-   select.onkeydown=e=>{if(e.key==='Escape'){$('variants')?.remove();select.value=group;select.blur()}};
+   if(changes.has(source))heading.after(icon('undoRole','Restore original role','M4 10h10a6 6 0 0 1 0 12h-3M10 4l-6 6 6 6',()=>apply(null)));
+   select.onchange=()=>apply(select.value===f.r?null:select.value);
  }
  function ready(){
    if(!hosted||!location.hash)return;
@@ -321,5 +283,5 @@ const orbit=await (async()=>{
      open(false)
    }catch(error){console.error(error)}
  }
- return {selected,role:assigned,body,reset,center,ready}
+ return {selected,role:assigned,reset,center,ready}
 })();

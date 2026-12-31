@@ -15,43 +15,37 @@ internal sealed class SpriteAssignments
             string home=Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
             string root=OperatingSystem.IsWindows()?Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData):
                 OperatingSystem.IsMacOS()?Path.Combine(home,"Library","Application Support"):Path.Combine(home,".local","share");
-            return Path.Combine(root,"StardewPBR","sprite-assignments.json");
+            return Path.Combine(root,"StardewPBR","terrain-roles.json");
         }
     }
 
     internal readonly string FilePath;
     string? last;
     internal IReadOnlyDictionary<string,string> Choices {get;private set;}=new Dictionary<string,string>();
-    internal IReadOnlyDictionary<SpriteKey,SpriteTile> Models {get;private set;}=new Dictionary<SpriteKey,SpriteTile>();
+    internal IReadOnlyDictionary<SpriteKey,TerrainRole> Roles {get;private set;}=new Dictionary<SpriteKey,TerrainRole>();
 
     internal SpriteAssignments(string path)=>FilePath=Path.GetFullPath(path);
 
-    // Bind only direct, registered, same-sheet bodies. Preserve the original
-    // key for picking and alpha. Choosing B for A never follows B's edits.
-    internal static Dictionary<SpriteKey,SpriteTile> Bind(IReadOnlyDictionary<string,string> changes)
+    // Keep the retired mesh assignments file separate. Neither old body
+    // IDs nor numeric enum values are legal inputs to the role solver.
+    internal static Dictionary<SpriteKey,TerrainRole> Bind(IReadOnlyDictionary<string,string> changes)
     {
-        static SpriteKey Key(string? value)
+        var roles=new Dictionary<SpriteKey,TerrainRole>();
+        foreach(var (identity,name) in changes)
         {
-            int split=value?.LastIndexOf('#')??-1;
-            if(value==null || split<=0 || !int.TryParse(value[(split+1)..],out int id) ||
-                (uint)id>=4096 || id.ToString(System.Globalization.CultureInfo.InvariantCulture)!=value[(split+1)..])
+            int split=identity.LastIndexOf('#');
+            if(split<=0 || !int.TryParse(identity[(split+1)..],out int id) ||
+                (uint)id>=4096 || id.ToString(System.Globalization.CultureInfo.InvariantCulture)!=identity[(split+1)..])
                 throw new InvalidDataException("Invalid terrain sprite ID.");
-            var key=new SpriteKey(value[..split],id);
-            if(key.Family is not ("outdoorsTileSheet" or "outdoorsTileSheet2" or "town") ||
-                SpriteTile.Profile(key).Kind==ReliefKind.Floor)
-                throw new InvalidDataException("Unknown terrain sprite.");
-            return key;
+            var key=new SpriteKey(identity[..split],id);
+            if(key.Family is not ("outdoorsTileSheet" or "outdoorsTileSheet2") ||
+                SpriteTile.NativeRole(key)==TerrainRole.Ground)
+                throw new InvalidDataException("Expected a registered cliff sprite.");
+            if(!Enum.TryParse<TerrainRole>(name,out var role) || !Enum.IsDefined(typeof(TerrainRole),role) ||
+                role.ToString()!=name)throw new InvalidDataException("Expected Ground, Base, Wall or Crest.");
+            roles.Add(key,role);
         }
-        var models=new Dictionary<SpriteKey,SpriteTile>();
-        foreach(var (identity,replacement) in changes)
-        {
-            var from=Key(identity);
-            var to=replacement=="plane"?TerrainCatalog.FloorGrid:Key(replacement);
-            if(from==to || (replacement!="plane" && from.Family!=to.Family))
-                throw new InvalidDataException("Invalid terrain model assignment.");
-            models.Add(from,SpriteTile.Get(to));
-        }
-        return models;
+        return roles;
     }
 
     // Swap only after every entry validates. Existing captures retain their
@@ -63,7 +57,7 @@ internal sealed class SpriteAssignments
         try
         {
             using var file=new FileStream(FilePath,FileMode.Open,FileAccess.Read,FileShare.ReadWrite|FileShare.Delete);
-            if(file.Length>65536)throw new InvalidDataException("Oversized terrain assignments.");
+            if(file.Length>65536)throw new InvalidDataException("Oversized terrain roles.");
             using var input=new StreamReader(file);
             text=input.ReadToEnd();
         }
@@ -71,11 +65,11 @@ internal sealed class SpriteAssignments
         catch(DirectoryNotFoundException){text="{}";}
         if(text==last)return false;
         var choices=JsonSerializer.Deserialize<Dictionary<string,string>>(text)
-            ??throw new InvalidDataException("Invalid terrain assignments.");
+            ??throw new InvalidDataException("Invalid terrain roles.");
         if(choices.Count==Choices.Count && choices.All(e=>Choices.GetValueOrDefault(e.Key)==e.Value &&
             Choices.ContainsKey(e.Key)))
         {last=text;return false;}
-        Models=Bind(choices);
+        Roles=Bind(choices);
         Choices=choices;
         last=text;
         return true;
