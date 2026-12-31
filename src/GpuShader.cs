@@ -415,7 +415,11 @@ void main() {
     vec3 sum=localLight+localSpec/255.;
     float peakLight=max(sum.x,max(sum.y,sum.z));
     float surplus=max(peakLight-.8,0.);
-    float gainLight=1.-surplus*surplus/((.68+surplus)*max(peakLight,.001));
+    // Two cave lanterns frequently overlap. Leave that pool enough
+    // headroom to light dark stone. The albedo-aware rolloff below
+    // still protects ice, glass and other very bright materials.
+    float shoulder=underground!=0?1.28:.68;
+    float gainLight=1.-surplus*surplus/((shoulder+surplus)*max(peakLight,.001));
     // Restore contrast on the local direct term only. Keep the ceiling
     // return, indirect color, cursor and ambient intact in the penumbra.
     gainLight*=1.-.68*blockedPower/(.19+blockedPower);
@@ -445,7 +449,7 @@ void main() {
     // lamps cannot erase their texture before the meter sees the room.
     if(underground!=0 && !actor && pos.w!=1.5 && inspectLight==0) {
         vec3 art=preview!=0?ink.rgb:mod(floor(max(0.,-glow.w)/vec3(1.,256.,65536.)),256.);
-        shine+=vec3(72.,60.,39.)*bulb*smoothstep(155.,218.,min(art.r,art.g));
+        shine+=vec3(114.,94.,55.)*bulb*smoothstep(140.,212.,min(art.r,art.g));
         vec3 lit=(factor*art+extra)/255.;
         float peak=max(lit.r,max(lit.g,lit.b));
         float d=max(peak-.65,0.);

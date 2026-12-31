@@ -321,7 +321,13 @@ internal sealed unsafe partial class ShadowDevice
         UploadTiles(data);
         BindChart(data);
         Set(12,useScatter?scatterDepth.Depth:field);
-        triple(U("scatterView"),scatterDepth.Depth.W,scatterDepth.Depth.H,useScatter?HalfDepth*2:0);
+        // The sun slot is idle in closed caves. Reuse the ceiling pass's
+        // full-resolution static triangle depth alongside the moving one.
+        // No second landscape draw or seventeenth sampler on GL 3.2.
+        bool solid=reflectors.Count!=0 && data.Sky.Underground && data.Sky.Beam==Vector3.Zero &&
+            roomReturn && overheadValid && overhead.Uses(data.Scale,data.Landscape);
+        if(solid)Set(1,overhead.Depth);
+        four(U("scatterView"),scatterDepth.Depth.W,scatterDepth.Depth.H,useScatter?HalfDepth*2:0,solid?HalfDepth*2:0);
         BindWindows(data,viewPanes);
         four(U("localGrid"),columns,this.rows,side,data.Sky.OutdoorExposure);
         four(U("tileGrid"),tiles.Left,tiles.Top,tiles.Width,tiles.Height);

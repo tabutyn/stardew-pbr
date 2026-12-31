@@ -20,16 +20,18 @@ internal sealed class CaveCourses
         for(int x=0;x<columns;x++)
         for(int y=0;y+3<rows;y++)
         {
-            if(read(x,y) is not { } cap || cap.Index is not (>=67 and <=76 or 93 or 94 or 111))continue;
+            if(read(x,y) is not { } cap || cap.Index is not (>=4 and <=6 or >=67 and <=76 or 93 or 94 or 111))continue;
             if(read(x,y+1) is not { } neck || read(x,y+2) is not { } body || read(x,y+3) is not { } foot ||
                 neck.Sheet!=cap.Sheet || body.Sheet!=cap.Sheet || foot.Sheet!=cap.Sheet)continue;
             int id=cap.Index;
             // Light sockets, the elevator and the ladder replace painted
             // rows. They do not introduce an intermediate ground level.
             bool straight=id is >=73 and <=76;
-            if(neck.Index!=id+16 && !(straight && neck.Index is 65 or 66 or 48 or 80))continue;
+            if(neck.Index!=id+16 && !(straight && neck.Index is 65 or 66 or 48 or 80) &&
+                !DungeonArt.Timber(id,1,neck.Index))continue;
             if(body.Index!=id+32 && !(straight && body.Index is 81 or 82 or 64 or 96) &&
-                !(id is 69 or 70 && body.Index==97 || id is 93 or 94 && body.Index==113))continue;
+                !(id is 69 or 70 && body.Index==97 || id is 93 or 94 && body.Index==113) &&
+                !DungeonArt.Timber(id,2,body.Index))continue;
             if(foot.Index!=id+48 && !(straight && foot.Index==112 && body.Index==96))continue;
             int depth=4;
             if(id is 69 or 70 or 93 or 94 && y+4<rows &&

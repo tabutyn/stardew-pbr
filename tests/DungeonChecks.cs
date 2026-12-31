@@ -100,6 +100,18 @@ internal static class DungeonChecks
               DungeonArt.Ink(Design.MapDungeonLadder,3*16+8,4*16+7) &&
               !DungeonArt.Ink(Design.MapDungeonLadder,3*16+8,4*16+10),
             "the four native ladder courses retain both rails and leave exposed stone between rungs");
+        check(new[]{4,5,6}.All(cap=>Enumerable.Range(0,4).All(row=>DungeonArt.Timber(cap,row,cap+16*row))) &&
+              DungeonArt.Timber(5,2,50) && DungeonArt.Timber(6,1,51) &&
+              !DungeonArt.Timber(4,2,50) && !DungeonArt.Timber(6,1,20) && !DungeonArt.Timber(3,0,3),
+            "variable-width mine shoring accepts the native hardware but rejects mismatched posts");
+        check(DungeonArt.Ink(Design.MapDungeonTimber,6*16+8,16+14) &&
+              !DungeonArt.Ink(Design.MapDungeonTimber,6*16+1,16+14) &&
+              DungeonArt.Ink(Design.MapDungeonTimber,4*16+12,2*16+5),
+            "the timber in tile 22 and its crosspiece leave stone visible beside the post");
+        var shoring=Builder.Make(Design.MapDungeonTimber,16,64,8);
+        check(shoring.Column(7,2)>=44 && shoring.Column(2,2)==0 && shoring.Underside(2,5)>0 &&
+              !shoring.BlocksColumn(2,5,28,36) && shoring.BlocksColumn(2,5,42,45),
+            "timber posts stand clear of the backing rock and light passes between the raised headers");
         var ladder=Builder.Make(Design.MapDungeonLadder,16,64,6);
         check(ladder.Column(2,2)>42 && ladder.Column(8,0)==0 && ladder.Underside(8,3)>0,
             "the ladder has load-bearing rails and raised rungs with space below");
