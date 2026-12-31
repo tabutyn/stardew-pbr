@@ -79,11 +79,15 @@ internal sealed partial class Terrain
     void ReserveSurface(int x,int y)=>(reserved??=new bool[tiles.Length])[y/16*columns+x/16]=true;
     bool Reserved(int x,int y)=>reserved?[y/16*columns+x/16]==true;
 
-    void ReserveSurfaces(bool composite)
+    void ReserveSurfaces(Frame frame,bool composite)
     {
         for(int i=0;i<tiles.Length;i++)
         {
             var tile=tiles[i];
+            // A reviewed rock takes priority over inferred site relief.
+            // Retain independent water, deck, opening and explicit map layers.
+            if(!tile.Water && !tile.Deck && !tile.CliffOpening && !tile.MineCeiling && !tile.SurfaceZ.HasValue &&
+                frame.TerrainSprites?.HasAssignment(frame.Area.X/16+i%columns,frame.Area.Y/16+i/columns)==true)continue;
             if((composite && SiteOwned(tile)) || (tile.SiteSurface && tile.SurfaceZ.HasValue && !tile.Water && !tile.Deck))
                 (reserved??=new bool[tiles.Length])[i]=true;
         }
@@ -215,7 +219,7 @@ internal sealed partial class Terrain
     // use the ordinary patch emitter with the asset's original corners.
     void ProjectLandscape(Frame frame,SpriteLandscape world,bool composite=false)
     {
-        if(!composite)ReserveSurfaces(false);
+        if(!composite)ReserveSurfaces(frame,false);
         var area=frame.Area;
         layerX=area.X;layerY=area.Y;
         if(frame.World.PortalStone!=null)portalRear=BackwoodsPortal.Rear(frame.Reconstruction.CliffRise);

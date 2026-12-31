@@ -64,11 +64,11 @@ dialog{border:1px solid #d8e3dc;padding:24px;width:510px;max-width:90vw;color:va
 #orbit{position:absolute;inset:0;width:100%;height:100%;touch-action:none;cursor:grab;image-rendering:pixelated}
 #orbit:active{cursor:grabbing}
 #orbit[aria-busy=true]{cursor:progress}
-#orbitMode,#rebuild,#exportEdits{display:grid;place-items:center}
+#orbitMode,#rebuild{display:grid;place-items:center}
 #zoom svg,.tileTitle svg{width:17px;height:17px;display:block}
 #rebuild[aria-busy=true] svg{animation:spin 1.1s linear infinite}
 @keyframes spin{to{transform:rotate(360deg)}}
-#rebuild.failed,.tileTitle .failed{color:#b92536}
+#orbitMode.failed,#rebuild.failed,.tileTitle .failed{color:#b92536}
 .tileTitle h2:has(#assignment){display:flex;align-items:center;gap:5px;white-space:nowrap}.tileTitle #assignment{width:5.05em;font-size:19px;font-weight:600;background:transparent;border:0;border-bottom:1px dotted currentColor;border-radius:0;padding:0 2px}
 .tileTitle #assignment.changed{color:#157054;background:#daf6ec}
 .tileTitle #undoBody{margin-left:auto;padding:7px}

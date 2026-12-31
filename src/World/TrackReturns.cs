@@ -26,7 +26,7 @@ internal sealed partial class TrackBeds
                 // the arch. Do not cross a blank or unrelated upright.
                 for(int x=end;(uint)x<map.Width;x+=direction)
                 {
-                    int Wall(int row)=>map.Wall(x,row);
+                    int Wall(int row)=>map.ModelId(x,row,"Buildings",staticOnly:true);
                     ReliefKind Kind(int row)=>SpriteTile.Profile(new("outdoorsTileSheet",Wall(row))).Kind;
                     int cap=direction<0?294:291;
                     int upper=cap+25,lower=cap+50,foot=cap+75;
@@ -92,7 +92,7 @@ internal sealed partial class Terrain
             {
                 // Retain real track geometry under the elevated side,
                 // with its own triangles for orbit and shadows.
-                var ground=SpriteTile.Get(new("outdoorsTileSheet",map!.Tile(tx,ty,"Back")));
+                var ground=map!.AssetFor(new("outdoorsTileSheet",map.Tile(tx,ty,"Back")));
                 Instances.Add(new(ground,ground.Body,new(left,top,0)));
             }
         }

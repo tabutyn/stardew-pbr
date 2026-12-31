@@ -162,7 +162,7 @@ internal sealed partial class SpriteLandscape
         // one-row ends where a side or another course joins the toe.
         for(int i=0;i<n;i++)
         {
-            if(grid[i].Asset?.Toe!=true)continue;
+            if(grid[i].Asset?.Toe!=true || owners[i] is { } toe && map.Assigned(toe))continue;
             int x=i%Width,y=i/Width;
             if(At(x,y-1).Asset!=null || At(x,y+1).Asset!=null ||
                 At(x-1,y).Asset!=null || At(x+1,y).Asset!=null)continue;
@@ -175,6 +175,7 @@ internal sealed partial class SpriteLandscape
         for(int i=0;i<n;i++)
         {
             if(grid[i].Asset?.Key is not {Family:"outdoorsTileSheet",Id:412 or 415} key)continue;
+            if(owners[i] is { } fillet && map.Assigned(fillet))continue;
             int dx=key.Id==412?1:-1;
             // A side continuing from the north needs its actual corner
             // mesh below. Only clear fillets with no incoming side.
@@ -826,7 +827,7 @@ internal sealed partial class SpriteLandscape
         for(int y=0;y+2<Height;y++)
         for(int x=0;x+1<Width;x++)
         {
-            int Back(int dx,int dy,string atlas)=>map.Tile(x+dx,y+dy,"Back",atlas);
+            int Back(int dx,int dy,string atlas)=>map.ModelId(x+dx,y+dy,"Back",atlas);
             const string wood="outdoorsTileSheet2",stone="town";
             int start=Back(0,0,wood);
             const string stoneSheet="outdoorsTileSheet";
@@ -889,8 +890,8 @@ internal sealed partial class SpriteLandscape
             // A restored shortcut has a different top, body and foot.
             if(Back(0,0,stoneSheet)==288 && Back(1,0,stoneSheet)==289 && y+5<Height &&
                 Back(0,4,stoneSheet)==338 && Back(1,4,stoneSheet)==339 &&
-                map.Tile(x-1,y,"Buildings")==444 && map.Tile(x+2,y,"Buildings")==441 &&
-                map.Tile(x-1,y+4,"Buildings")==544 && map.Tile(x+2,y+4,"Buildings")==541)
+                map.ModelId(x-1,y,"Buildings")==444 && map.ModelId(x+2,y,"Buildings")==441 &&
+                map.ModelId(x-1,y+4,"Buildings")==544 && map.ModelId(x+2,y+4,"Buildings")==541)
             {
                 bool complete=true;
                 for(int k=0;k<5;k++)
@@ -904,7 +905,7 @@ internal sealed partial class SpriteLandscape
                 // Open head with paired stone cheeks. Check the whole
                 // tread run and both toe caps before reserving the cut.
                 if(Back(0,3,wood)!=752 || Back(1,3,wood)!=753 ||
-                    map.Tile(x-1,y+3,"Buildings")!=544 || map.Tile(x+2,y+3,"Buildings")!=541)continue;
+                    map.ModelId(x-1,y+3,"Buildings")!=544 || map.ModelId(x+2,y+3,"Buildings")!=541)continue;
                 bool open=true;
                 for(int j=0;j<2;j++)
                 for(int k=0;k<4;k++)

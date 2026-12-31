@@ -8,6 +8,7 @@ internal sealed partial class Capture
 {
     // Only this step touches xTile. Read past the camera so both ends of a
     // flight or a crest above the viewport still constrain the same level.
+    internal static readonly SpriteAssignments Assignments=new(SpriteAssignments.DefaultPath);
     readonly TerrainSpriteMap terrainSprites;
 
     TerrainSpriteMap ReadTerrainSprites(GameLocation location,Func<Texture2D,Atlas> read)
@@ -18,9 +19,10 @@ internal sealed partial class Capture
                 map.Layers.Any(l=>l.Id=="Back" && l.Tiles[74,30]?.TileIndex==736 && l.Tiles[75,30]?.TileIndex==737);
         bool forest=world.ForestBluffs;
         var layout=MapTerrain.LayoutFor(map,town,forest,outdoorsMap);
-        var builder=new TerrainSpriteMap.Builder(map.DisplayWidth/64,map.DisplayHeight/64,layout);
+        var assignments=Assignments.Models;
+        var builder=new TerrainSpriteMap.Builder(map.DisplayWidth/64,map.DisplayHeight/64,layout,assignments);
         var back=map.GetLayer("Back");
-        bool layered=layout!=TerrainLayout.Legacy;
+        bool layered=layout!=TerrainLayout.Legacy || MapTerrain.HasReviewedSheet(map,assignments);
         string source=Terrain.MapAsset(location.mapPath.Value??location.Name);
         var sheets=new Dictionary<TileSheet,(int Key,string Family)>();
         var stamps=new Dictionary<(TileSheet,int),Func<int,int,uint>?>();
@@ -70,15 +72,14 @@ internal sealed partial class Capture
                 if(columns<=0)continue;
                 if(!sheets.TryGetValue(sheet,out var info))
                 {
-                    string family=ShoreCatalog.Family(sheet.ImageSource);
-                    if(family.Equals("outdoorsTileSheet",StringComparison.OrdinalIgnoreCase))
-                        family=columns==25?"outdoorsTileSheet":sheet.ImageSource;
-                    if(family.Equals("outdoorsTileSheet2",StringComparison.OrdinalIgnoreCase))
-                        family=columns==16?"outdoorsTileSheet2":sheet.ImageSource;
+                    string family=TerrainSprite.SheetFamily(sheet.ImageSource,columns);
                     sheets[sheet]=info=(sheets.Count,family);
                 }
                 var role=TerrainSprite.Classify(source,info.Family,columns,name,x,y,id);
-                if(layered && SpriteTile.Get(new(info.Family,id)) is {Barrier:true} tileAsset)role=tileAsset.Role;
+                var key=new SpriteKey(info.Family,id);
+                bool assigned=assignments.TryGetValue(key,out var body);
+                if(assigned)role=body!.Role;
+                else if(layout!=TerrainLayout.Legacy && SpriteTile.Get(key) is {Barrier:true} tileAsset)role=tileAsset.Role;
                 if(wallpaper!=null)
                 {
                     int u=id%columns*16,v=id/columns*16;
@@ -99,7 +100,7 @@ internal sealed partial class Capture
                 bool hasBack=back!=null && x<back.LayerWidth && y<back.LayerHeight && back.Tiles[x,y]!=null;
                 bool cover=layered && TerrainSpriteMap.NeedsInk(name,drawn is AnimatedTile,hasBack);
                 Func<int,int,uint>? ink=null;
-                if((cover || role!=TerrainRole.Ground || TidalArt.NeedsInk(source,false,info.Family,id)) &&
+                if((cover || assigned || role!=TerrainRole.Ground || TidalArt.NeedsInk(source,false,info.Family,id)) &&
                     !stamps.TryGetValue((sheet,id),out ink))
                 {
                     if(!atlases.TryGetValue(sheet,out var atlas))

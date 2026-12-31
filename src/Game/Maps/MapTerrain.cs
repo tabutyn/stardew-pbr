@@ -555,7 +555,8 @@ internal static partial class MapTerrain
                 if(approach && y<28)surfaceZ??=0;
                 if(!approach && rock>=0 && SpriteProfiles.RockTile(rock))
                 {
-                    var stone=SpriteTile.Get(new("outdoorsTileSheet",rock));
+                    var stoneKey=new SpriteKey("outdoorsTileSheet",rock);
+                    var stone=sprites?.AssetFor(stoneKey)??SpriteTile.Get(stoneKey);
                     int inside=stone.Side?stone.ShelfDirection:rock switch {441=>1,444=>-1,_=>0};
                     approach=inside!=0 && westGorge.Contains((x+inside,y)) &&
                         QuarryLanding.Approach((x+inside)*16,y*16)==WalkLevels.Rise;
@@ -681,6 +682,15 @@ internal static partial class MapTerrain
         }
         return tiles;
     }
+
+    // Capture the neighboring alpha masks for an incomplete layout only
+    // if its sheet could actually contain one of the corrected sprites.
+    internal static bool HasReviewedSheet(xTile.Map map,IReadOnlyDictionary<SpriteKey,SpriteTile>? choices)=>
+        choices is {Count:>0} && map.TileSheets.Any(sheet=>
+        {
+            string family=TerrainSprite.SheetFamily(sheet.ImageSource,sheet.SheetWidth);
+            return choices.Keys.Any(k=>k.Family==family);
+        });
 
     internal static TerrainLayout LayoutFor(xTile.Map map,bool town,bool forest,bool outdoorsMap)
     {

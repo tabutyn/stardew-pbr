@@ -1,20 +1,48 @@
 // Bundled inside app.js so the orbit pane uses the existing selection and
 // tilesheet index. Only the local .NET process assembles and renders scenes.
-const orbit=(()=>{
+const orbit=await (async()=>{
  const hosted=location.hostname==='127.0.0.1', storeKey=L+'-bodies';
  const key=f=>f.f+'#'+f.i;
  const models=new Map;
  for(const f of F)if(f && TILE_MODELS[key(f)] && !f.empty)models.set(key(f),f);
  const category=f=>f.kind==='WestHigh'||f.kind==='EastHigh'?7:roles.indexOf(f.r);
  const changes=new Map;
- if(hosted)try{
-   for(const [from,to] of JSON.parse(localStorage.getItem(storeKey)||'[]')){
-     const f=models.get(from);
-     if(f && (to==='plane'||f.f===models.get(to)?.f))changes.set(from,to);
-   }
- }catch{}
+ let writing=false,loadVersion=0;
+ function install(snapshot){
+   const entries=Object.entries(snapshot);
+   if(entries.length===changes.size && entries.every(([id,to])=>changes.get(id)===to))return false;
+   changes.clear();
+   for(const [id,to] of entries)changes.set(id,to);
+   return true
+ }
+ function redraw(rebuildWorld){
+   if(tab!==0||!m)return;
+   const k=sel?.k;
+   updateItems();makeMap();if(k!=null)pick(k);
+   if(rebuildWorld||pose)open(true)
+ }
+ // Import choices made in the earlier browser-only reviewer on first use.
+ // After that, every tab and the game share the same validated snapshot.
+ async function loadAssignments(importOld=false){
+   if(!hosted||writing)return;
+   const legacy={},version=++loadVersion;
+   if(importOld)try{
+     for(const [from,to] of JSON.parse(localStorage.getItem(storeKey)||'[]')){
+       const f=models.get(from);
+       if(f && from!==to && (to==='plane'||f.f===models.get(to)?.f))legacy[from]=to;
+     }
+   }catch{}
+   try{
+     const data=await (await post('/assignments',legacy)).json();
+     if(version!==loadVersion)return;
+     if(install(data)&&!importOld)redraw(false);
+     if(Object.keys(legacy).length&&Object.entries(legacy).every(([k,v])=>data[k]===v))
+       try{localStorage.removeItem(storeKey)}catch{}
+     modeButton.classList.remove('failed')
+   }catch(error){console.error(error);modeButton.classList.add('failed')}
+ }
  function body(f,M,k){
-   if(!changes.size || M.route==='Separate' || M.route==='Mine' ||
+   if(!changes.size || M.route==='Mine' ||
       !M.visible.includes(Math.floor(k/M.N)))return;
    return changes.get(key(f))
  }
@@ -32,11 +60,9 @@ const orbit=(()=>{
  $('zoom').before(canvas);
  const modeButton=icon('orbitMode','Orbit (Z)','M12 2 3 7v10l9 5 9-5V7L12 2Zm0 20V12L3 7m9 5 9-5',toggle);
  const rebuild=icon('rebuild','Rebuild (R)','M21 10a9 9 0 1 0-2 8M21 4v6h-6',()=>open(true));
- const exportEdits=icon('exportEdits','Export sprite assignments','M12 3v12m-5-5 5 5 5-5M4 16v5h16v-5',()=>{
-   file('sprite-assignments.json',JSON.stringify(Object.fromEntries(changes),null,2))
- });
- exportEdits.hidden=!changes.size;
- $('zoom').append(modeButton,rebuild,exportEdits);
+ $('zoom').append(modeButton,rebuild);
+ await loadAssignments(true);
+ window.addEventListener('focus',()=>loadAssignments());
  let pose=null,dragging=null,busy=false,pending=false,force=false,revision=0,highRes;
  function reset(keep){
    if((tab!==0 || !keep)&&pose)close();
@@ -95,7 +121,7 @@ const orbit=(()=>{
    return r
  }
  async function syncPlacements(map,build){
-   if(map.placementBuild===build||['Separate','Mine'].includes(map.route))return;
+   if(map.placementBuild===build||map.route==='Mine')return;
    const baseline=map.originalParts??=map.parts;
    if(!changes.size)map.parts=baseline;
    else{
@@ -209,7 +235,7 @@ const orbit=(()=>{
    if(go)center();
    else if(pose)queueMicrotask(()=>{if(pose&&!busy)request()});
    const f=F[sel.f],source=key(f);
-   if(!hosted||!models.has(source)||['Separate','Mine'].includes(m.route)||
+   if(!hosted||!models.has(source)||m.route==='Mine'||
       !m.visible.includes(Math.floor(sel.k/m.N)))return;
    const heading=document.querySelector('.tileTitle h2');
    const assigned=changes.get(source)??source, group=assigned==='plane'?0:category(models.get(assigned));
@@ -221,12 +247,22 @@ const orbit=(()=>{
    select.innerHTML=roleList.map(i=>option(i,roles[i])).join('');
    select.value=group;select.classList.toggle('changed',changes.has(source));
    heading.append(select);
-   function apply(id){
-     if(id===source)changes.delete(source);else changes.set(source,id);
-     exportEdits.hidden=!changes.size;
-     try{localStorage.setItem(storeKey,JSON.stringify([...changes]))}catch(error){console.error(error)}
-     const k=sel.k;
-     updateItems();makeMap();pick(k);open(true)
+   async function apply(id){
+     if(writing)return;
+     const map=m,k=sel.k,after=id===source?null:id;
+     writing=true;loadVersion++;
+     select.disabled=true;
+     try{
+       const snapshot=await (await post('/assign',{sprite:source,before:changes.get(source)??null,after})).json();
+       install(snapshot);
+       redraw(map===m&&k===sel?.k);
+       modeButton.classList.toggle('failed',(snapshot[source]??null)!==after)
+     }catch(error){
+       console.error(error);
+       select.value=group;
+       select.classList.add('failed');
+       modeButton.classList.add('failed')
+     }finally{select.disabled=false;writing=false}
    }
    if(changes.has(source))heading.after(icon('undoBody','Restore original','M4 10h10a6 6 0 0 1 0 12h-3M10 4l-6 6 6 6',()=>apply(source)));
    function variants(){

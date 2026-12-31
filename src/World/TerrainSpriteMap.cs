@@ -10,6 +10,20 @@ internal readonly record struct TerrainSprite(string Family,string Layer,int Id,
 {
     internal string Label=>Role==TerrainRole.Wall?"Wall / edge":Role.ToString();
 
+    // xTile can use different separators, seasons and case for the same
+    // native art. A custom atlas with a different row stride is unrelated.
+    internal static string SheetFamily(string path,int columns)
+    {
+        string family=ShoreCatalog.Family(path);
+        if(family.Equals("outdoorsTileSheet",StringComparison.OrdinalIgnoreCase))
+            return columns==25?"outdoorsTileSheet":"custom/"+path;
+        if(family.Equals("outdoorsTileSheet2",StringComparison.OrdinalIgnoreCase))
+            return columns==16?"outdoorsTileSheet2":"custom/"+path;
+        if(family.Equals("town",StringComparison.OrdinalIgnoreCase))
+            return columns==32?"town":"custom/"+path;
+        return family;
+    }
+
     internal static TerrainRole Room(int row,int top,int bottom)=>
         row*16<=top?TerrainRole.Crest:(row+1)*16>=bottom?TerrainRole.Base:TerrainRole.Wall;
 
@@ -56,12 +70,18 @@ internal sealed partial class TerrainSpriteMap
     // An assignment replaces the structural asset only. Keep the source
     // identity, ink, cover and layer order intact, including seasonal skins.
     readonly IReadOnlyDictionary<SpriteKey,SpriteTile>? assignments;
-    static SpriteTile Resolve(TerrainSprite s,IReadOnlyDictionary<SpriteKey,SpriteTile>? choices)
+    static SpriteTile Resolve(SpriteKey key,IReadOnlyDictionary<SpriteKey,SpriteTile>? choices)=>
+        choices!=null && choices.TryGetValue(key,out var tile)?tile:SpriteTile.Get(key);
+    internal SpriteTile AssetFor(SpriteKey key)=>Resolve(key,assignments);
+    internal SpriteTile Asset(TerrainSprite s)=>AssetFor(new(s.Family,s.Id));
+    internal bool Assigned(TerrainSprite s)=>assignments?.ContainsKey(new(s.Family,s.Id))==true;
+    internal bool HasAssignment(int x,int y)
     {
-        var key=new SpriteKey(s.Family,s.Id);
-        return choices!=null && choices.TryGetValue(key,out var tile)?tile:SpriteTile.Get(key);
+        if(assignments!=null)
+            for(int k=Head(x,y);k!=0;k=entries[k-1].Below)
+                if(Assigned(entries[k-1].Sprite))return true;
+        return false;
     }
-    internal SpriteTile Asset(TerrainSprite s)=>Resolve(s,assignments);
     readonly Lazy<SpriteLandscape>? assembly;
     internal SpriteLandscape? Landscape=>assembly?.Value;
     internal bool UsesAssets=>assembly!=null;
@@ -114,6 +134,7 @@ internal sealed partial class TerrainSpriteMap
 
         readonly Dictionary<(int Sheet,int Frame),uint[]> profiles=new();
         readonly TerrainLayout layout;
+        bool hasCorrection;
         internal Builder(int width,int height,bool assemble=false,bool forest=false)
             :this(width,height,!assemble?TerrainLayout.Legacy:forest?TerrainLayout.Forest:TerrainLayout.Town) {}
 
@@ -130,10 +151,15 @@ internal sealed partial class TerrainSpriteMap
             Func<int,int,uint>? sample=null,Func<int,int,uint>? profile=null)
         {
             if((uint)x>=width || (uint)y>=height || sprite.Id<0)return;
-            if(layout!=TerrainLayout.Legacy)
+            var key=new SpriteKey(sprite.Family,sprite.Id);
+            bool assigned=assignments?.ContainsKey(key)==true;
+            // A partial map may lack a complete stock course. Opt it into
+            // mixed terrain only when a corrected sprite actually occurs.
+            hasCorrection|=assigned;
+            if(assigned || layout!=TerrainLayout.Legacy)
             {
-                var tile=Resolve(sprite,assignments);
-                if(tile.Barrier || assignments?.ContainsKey(new(sprite.Family,sprite.Id))==true)
+                var tile=Resolve(key,assignments);
+                if(tile.Barrier || assigned)
                     sprite=sprite with {Role=tile.Role};
             }
             uint[]? pixels=null;
@@ -156,7 +182,8 @@ internal sealed partial class TerrainSpriteMap
             heads[index]=entries.Count;
         }
 
-        internal TerrainSpriteMap Finish()=>new(width,height,(int[])heads.Clone(),entries.ToArray(),layout,assignments);
+        internal TerrainSpriteMap Finish()=>new(width,height,(int[])heads.Clone(),entries.ToArray(),
+            hasCorrection && layout==TerrainLayout.Legacy?TerrainLayout.Outdoor:layout,hasCorrection?assignments:null);
     }
 
     int Head(int x,int y)=>(uint)x<Width && (uint)y<Height?heads[y*Width+x]:0;
@@ -200,6 +227,15 @@ internal sealed partial class TerrainSpriteMap
             k=node.Below;
         }
         return -1;
+    }
+
+    // Structural pattern matching (e.g. stair endpoints) uses the chosen
+    // model. Tile and Pixel still return the painted identity and color.
+    internal int ModelId(int x,int y,string layer,string family="outdoorsTileSheet",bool staticOnly=false)
+    {
+        int id=Tile(x,y,layer,family,staticOnly);
+        if(id<0 || assignments==null || !assignments.TryGetValue(new(family,id),out var tile))return id;
+        return tile.Kind==ReliefKind.Floor?-1:tile.Key.Id;
     }
 
     // Read a specific source layer even when a foreground decoration

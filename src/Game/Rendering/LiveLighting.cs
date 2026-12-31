@@ -229,6 +229,7 @@ internal sealed class LiveLighting
     public LiveLighting(IModHelper helper,IMonitor log,WorldNotesConfig noteConfig)
     {
         this.helper=helper;this.log=log;
+        RefreshAssignments();
         string? sharedNotes=!Path.IsPathFullyQualified(noteConfig.NotesFile) &&
             noteConfig.SpriteInventoryFile is { } path && Path.IsPathFullyQualified(path)
             ?Path.GetDirectoryName(path):null;
@@ -236,7 +237,12 @@ internal sealed class LiveLighting
         notes.Changed+=()=>orbit?.ReloadNotes();
         var events=helper.Events;
         events.GameLoop.UpdateTicked+=Tick;
-        events.GameLoop.OneSecondUpdateTicked+=(_,_)=>{if(Context.IsWorldReady)notes.Refresh();};
+        events.GameLoop.OneSecondUpdateTicked+=(_,_)=>
+        {
+            if(!Context.IsWorldReady)return;
+            notes.Refresh();
+            RefreshAssignments();
+        };
         events.Content.AssetsInvalidated+=(_,e)=>{
             foreach(var name in e.NamesWithoutLocale)
             {
@@ -435,6 +441,27 @@ internal sealed class LiveLighting
         if(stagedObjects?.Reload(location,batch)??structural)Invalidate(location);
     }
     bool refreshSky;
+    string? assignmentWarning;
+    void RefreshAssignments()
+    {
+        try
+        {
+            var snapshot=Capture.Assignments;
+            if(snapshot.Refresh())
+            {
+                log.Log($"Loaded {snapshot.Choices.Count} terrain sprite corrections.",LogLevel.Info);
+                if(farm!=null)Invalidate(farm);
+            }
+            assignmentWarning=null;
+        }
+        catch(Exception ex)
+        {
+            if(assignmentWarning!=ex.Message)
+                log.Log($"Keeping the last valid terrain sprite corrections. {ex.Message}",LogLevel.Warn);
+            assignmentWarning=ex.Message;
+        }
+    }
+
     internal void RefreshStudy()=>refreshSky=true;
     internal void RefreshStudyMaterial()=>Invalidate(Game1.currentLocation);
     void Invalidate(GameLocation location)
@@ -569,6 +596,7 @@ internal sealed class LiveLighting
 
     void StageScene(GameLocation location)
     {
+        RefreshAssignments();
         farm=location;
         delay=0;
         repaired=location is StardewValley.Locations.Beach sand && sand.bridgeFixed.Value;

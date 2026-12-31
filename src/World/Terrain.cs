@@ -653,7 +653,7 @@ internal sealed partial class Terrain
         if(!assembled)
         {
             world.Stage=SurfaceInput.Turf;
-            if(composite)ReserveSurfaces(true);
+            if(composite)ReserveSurfaces(f,true);
             FitGroundTiers(f);
             FitCliffGrass(f);
         }

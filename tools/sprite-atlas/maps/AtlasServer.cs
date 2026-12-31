@@ -13,30 +13,6 @@ internal partial class Survey
     sealed record PickRequest(long Frame,int X,int Y);
     static readonly JsonSerializerOptions web=new(JsonSerializerDefaults.Web);
 
-    // Accept only existing catalog bodies. An edit supplies no filename,
-    // map coordinates, model bytes, executable code or mutable game data.
-    static Dictionary<SpriteKey,SpriteTile> Bind(Dictionary<string,string> changes)
-    {
-        static SpriteKey Key(string value)
-        {
-            int split=value.LastIndexOf('#');
-            if(split<=0 || !int.TryParse(value[(split+1)..],out int id) || (uint)id>65535)
-                throw new InvalidDataException();
-            return new(value[..split],id);
-        }
-        var result=new Dictionary<SpriteKey,SpriteTile>();
-        foreach(var (identity,replacement) in changes)
-        {
-            var from=Key(identity);
-            var to=replacement=="plane"?new SpriteKey("terrain",0):Key(replacement);
-            if(from.Family!=to.Family && replacement!="plane" || SpriteTile.Profile(from).Kind==ReliefKind.Floor ||
-                replacement!="plane" && SpriteTile.Profile(to).Kind==ReliefKind.Floor)
-                throw new InvalidDataException();
-            result.Add(from,SpriteTile.Get(to));
-        }
-        return result;
-    }
-
     sealed class Session
     {
         Preview? scene;
@@ -58,7 +34,7 @@ internal partial class Survey
             if(scene==null || v.Rebuild || signature!=next)
             {
                 var watch=Stopwatch.StartNew();
-                var assignments=Bind(v.Changes);
+                var assignments=SpriteAssignments.Bind(v.Changes);
                 scene=null;
                 camera=null;
                 scene=new Preview(path,v.Season,assignments);
@@ -110,6 +86,7 @@ internal partial class Survey
         listener.Start();
         Console.WriteLine(origin+"/");
         var session=new Session();
+        var assignments=new AssignmentStore();
         while(true)
         {
             var context=listener.GetContext();
@@ -149,6 +126,17 @@ internal partial class Survey
                 {
                     response.ContentType="application/json";
                     data=session.Pick(Read<PickRequest>());
+                }
+                else if(request.Url?.AbsolutePath=="/assignments")
+                {
+                    response.ContentType="application/json";
+                    var legacy=Read<Dictionary<string,string>>();
+                    data=legacy.Count==0?assignments.Read():assignments.Save(null,legacy);
+                }
+                else if(request.Url?.AbsolutePath=="/assign")
+                {
+                    response.ContentType="application/json";
+                    data=assignments.Save(Read<Edit>());
                 }
                 else {response.StatusCode=404;continue;}
                 response.ContentLength64=data.Length;

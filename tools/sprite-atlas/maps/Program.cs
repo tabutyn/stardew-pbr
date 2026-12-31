@@ -18,6 +18,7 @@ static (TerrainLayout layout,TerrainSpriteMap? sprites,TileInfo[]? flags) Landsc
         objects.LayerHeight*16==ForestLines.Size && ForestLines.Matches((x,y)=>MapTerrain.Stone(objects.Tiles[x,y]));
     var layout=MapTerrain.LayoutFor(map,name=="Town",forest,outdoor);
     var source=new TerrainSpriteMap.Builder(width,height,layout,preview?.Assignments);
+    bool layered=layout!=TerrainLayout.Legacy || MapTerrain.HasReviewedSheet(map,preview?.Assignments);
     var ids=new Dictionary<TileSheet,int>();
     foreach(var layer in map.Layers)
     {
@@ -31,8 +32,7 @@ static (TerrainLayout layout,TerrainSpriteMap? sprites,TileInfo[]? flags) Landsc
             var atlas=tile.TileSheet;
             int n=tile.TileIndex,cols=atlas.SheetWidth;
             string image=Sheet.Key(atlas.ImageSource);
-            string family=ShoreCatalog.Family(image);
-            if(family=="outdoorsTileSheet" && cols!=25 || family=="outdoorsTileSheet2" && cols!=16)family=image;
+            string family=TerrainSprite.SheetFamily(image,cols);
             var role=TerrainSprite.Classify(name,family,cols,id,x,y,n);
             if(!ids.ContainsKey(atlas))ids[atlas]=ids.Count;
             int u=n%cols*16,v=n/cols*16;
@@ -40,7 +40,7 @@ static (TerrainLayout layout,TerrainSpriteMap? sprites,TileInfo[]? flags) Landsc
             var art=preview?.Seasonal(image)??reference;
             uint Profile(int a,int b)=>BitConverter.ToUInt32(reference!.Bytes,4*((v+b)*reference.Width+u+a));
             uint Pixel(int a,int b)=>BitConverter.ToUInt32(art!.Bytes,4*((v+b)*art.Width+u+a));
-            bool stamp=layout!=TerrainLayout.Legacy && TerrainSpriteMap.NeedsInk(id,draw is AnimatedTile,
+            bool stamp=layered && TerrainSpriteMap.NeedsInk(id,draw is AnimatedTile,
                     back!=null && x<back.LayerWidth && y<back.LayerHeight && back.Tiles[x,y]!=null) ||
                 preview?.Assignments.ContainsKey(new(family,n))==true || role!=TerrainRole.Ground || TidalArt.NeedsInk(name,false,family,n);
             bool visible=art!=null && u+16<=art.Width && v+16<=art.Height;
@@ -51,6 +51,7 @@ static (TerrainLayout layout,TerrainSpriteMap? sprites,TileInfo[]? flags) Landsc
         }
     }
     var sprites=source.Finish();
+    layout=sprites.Layout;
     bool Has(Tile? tile,string property)=>tile!=null &&
         (tile.Properties.ContainsKey(property) || tile.TileIndexProperties.ContainsKey(property));
     bool Water(int x,int y)=>back!=null && (uint)x<back.LayerWidth && (uint)y<back.LayerHeight && Has(back.Tiles[x,y],"Water");
@@ -118,7 +119,7 @@ string path=t.TileSheet.ImageSource.Replace('\\','/');
 if(!path.StartsWith("Maps/") && !sheets.ContainsKey(path))path="Maps/"+path;
 int id=t.TileIndex;
 if(lookup.TryGetValue((path,id),out int old))return old;
-string fam=ShoreCatalog.Family(path);
+string fam=TerrainSprite.SheetFamily(path,t.TileSheet.SheetWidth);
 bool mine=DungeonArt.TerrainSheet(path),basalt=VolcanoArt.Sheet(path);
 if(fam=="mine" && !mine)fam=Terrain.MapAsset(path);
 var sprite=SpriteTile.Get(new(fam,id));

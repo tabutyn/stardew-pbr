@@ -35,11 +35,61 @@ internal static class ConnectedCourseChecks
             "restoring the original sprite assignment reproduces the original placement");
     }
 
+    static void CheckSharedCorrections(Action<bool,string> check)
+    {
+        var file=Path.Combine(Path.GetTempPath(),"pbr-assign-"+Guid.NewGuid().ToString("N")+".json");
+        var reader=new SpriteAssignments(file);
+        var key=new SpriteKey("outdoorsTileSheet",542);
+        var wall=SpriteTile.Get(new("outdoorsTileSheet",517));
+        TerrainSpriteMap Map(TerrainLayout layout,string season,int column,uint ink)
+        {
+            var builder=new TerrainSpriteMap.Builder(5,1,layout,reader.Models);
+            string sheet=TerrainSprite.SheetFamily($"Maps/{season}_outdoorsTileSheet",25);
+            builder.Add(column,0,new(sheet,"Buildings",542,TerrainRole.Base),sample:(_,_)=>ink);
+            return builder.Finish();
+        }
+        try
+        {
+            check(TerrainSprite.SheetFamily(@"Maps\summer_OUTDOORSTILESHEET.xnb",25)==key.Family &&
+                TerrainSprite.SheetFamily("Maps/fall_town",32)=="town" &&
+                TerrainSprite.SheetFamily("outdoorsTileSheet",16)!=key.Family,
+                "sprites use matching sheet layout across path conventions and skins");
+            check(!reader.Refresh() && reader.Models.Count==0,"no reviewer file keeps stock terrain");
+            var old=Map(TerrainLayout.Outdoor,"spring",0,0xff334455);
+            File.WriteAllText(file,"{\"outdoorsTileSheet#542\":\"outdoorsTileSheet#517\",\"outdoorsTileSheet#517\":\"plane\"}");
+            check(reader.Refresh() && !reader.Refresh() && reader.Models[key]==wall &&
+                reader.Models[wall.Key].Kind==ReliefKind.Floor,"shared assignments are direct, stable and never chained");
+            var forest=Map(TerrainLayout.Forest,"fall",3,0xff226611);
+            var partial=Map(TerrainLayout.Legacy,"winter",4,0xffeeffff);
+            check(forest.Landscape?.At(3,0).Asset==wall && partial.Landscape?.At(4,0).Asset==wall &&
+                partial.Landscape.Source(4,0)?.Color(0)==0xffeeffff && forest.Landscape.Source(3,0)?.Color(0)==0xff226611,
+                "sprite corrections follow seasonal art across layouts including isolated stamps");
+            check(forest.Tile(3,0,"Buildings")==542 && forest.ModelId(3,0,"Buildings")==517,
+                "pattern matching sees the corrected role while paint still uses the source ID");
+            check(old.AssetFor(key)==SpriteTile.Get(key) &&
+                forest.AssetFor(new("outdoorsTileSheet2",542))==SpriteTile.Get(new("outdoorsTileSheet2",542)),
+                "unrelated atlases and in-flight captures stay independent");
+            var other=new TerrainSpriteMap.Builder(1,1,TerrainLayout.Legacy,reader.Models);
+            other.Add(0,0,new("town","Back",542,TerrainRole.Ground));
+            check(!other.Finish().UsesAssets,"unrelated legacy maps keep their layout");
+            bool refused=false;
+            File.WriteAllText(file,"{\"outdoorsTileSheet#542\":\"town#998\"}");
+            try{reader.Refresh();}catch(InvalidDataException){refused=true;}
+            check(refused && reader.Models[key]==wall,"a cross-sheet assignment cannot replace the last valid snapshot");
+            File.WriteAllText(file,"{}");
+            check(reader.Refresh() && reader.Models.Count==0 && forest.AssetFor(key)==wall &&
+                Map(TerrainLayout.Forest,"summer",1,0xff116611).AssetFor(key)==SpriteTile.Get(key),
+                "undo restores stock terrain on the next capture without mutating the current scene");
+        }
+        finally{File.Delete(file);}
+    }
+
     internal static void Run(Action<bool,string> check)
     {
         CheckBoundaryShelf(check);
         CheckCatalog(check);
         CheckAssignments(check);
+        CheckSharedCorrections(check);
         CheckLongField(check);
         const int width=18,height=24;
         const string rock="outdoorsTileSheet";
