@@ -20386,5 +20386,90 @@
     "Resolution": "Replaced the rolled top and bottom west of the station stairs with a straight rock face and short shoulders. Checked the marked orbit angle on the full map and a second crop.",
     "ResolutionCommit": "968350a7de796a530016971e0748aeb6ae4be145",
     "ResolvedUtc": "2026-12-31T01:52:12.078481Z"
+  },
+  {
+    "Id": "95917c59ca904094b871bdff2e32048a",
+    "Save": "330393898",
+    "Map": "UndergroundMine7",
+    "X": 443.5,
+    "Y": 469.5,
+    "Z": 0,
+    "Text": "still you\u0027ve done a bad job stenciling the ladder",
+    "Evidence": {
+      "Camera": "Game",
+      "Channel": "RGB",
+      "Surface": {
+        "Id": "sprite:Ground:Plane:661x464",
+        "Kind": "Ground",
+        "Form": "Plane",
+        "Owner": 1,
+        "X": 29,
+        "Y": 70,
+        "Width": 661,
+        "Height": 464
+      },
+      "Positional": true,
+      "Zoom": 1
+    },
+    "Screenshot": {
+      "File": "world-note-images/95917c59ca904094b871bdff2e32048a.png",
+      "Width": 1920,
+      "Height": 1080,
+      "X": 910,
+      "Y": 598
+    },
+    "GroundSprite": {
+      "Number": 173,
+      "Sheet": "Maps\\Mines\\mine",
+      "Layer": "Buildings"
+    },
+    "ModelId": "tile:mine:Buildings:173",
+    "ModelName": "Ground",
+    "UpdatedUtc": "2026-12-31T02:02:39.40404Z",
+    "Resolved": true,
+    "Resolution": "Fitted the shaft to the complete alpha stencil of mine tile 173. The marked side rail now picks the ladder below floor level. Checked all 230 painted pixels on floor 7.",
+    "ResolutionCommit": "d7e422e115f64d5a16e48e87dee43a7b966b0803",
+    "ResolvedUtc": "2026-12-31T02:27:18.070Z"
+  },
+  {
+    "Id": "3adcc872b36b46daac463447d92b5f75",
+    "Save": "330393898",
+    "Map": "UndergroundMine5",
+    "X": 313.5,
+    "Y": 297.5,
+    "Z": 0,
+    "Text": "you need to stencil the ladder to match",
+    "Evidence": {
+      "Camera": "Game",
+      "Channel": "RGB",
+      "Surface": {
+        "Id": "design:MapMineHatch",
+        "Kind": "Prop",
+        "Form": "Box",
+        "Owner": 169,
+        "X": 304,
+        "Y": 288,
+        "Width": 16,
+        "Height": 16,
+        "Asset": "maps/mines/mine@208,160,16,16",
+        "Design": "MapMineHatch"
+      },
+      "Positional": true,
+      "Zoom": 1
+    },
+    "Screenshot": {
+      "File": "world-note-images/3adcc872b36b46daac463447d92b5f75.png",
+      "Width": 1920,
+      "Height": 1080,
+      "X": 965,
+      "Y": 637
+    },
+    "ModelId": "design:MapMineHatch",
+    "ModelName": "MapMineHatch",
+    "UpdatedUtc": "2026-12-31T00:58:20.2289195Z",
+    "Resolved": true,
+    "Resolution": "The hatch now preserves the cutout and signed depth of the ladder rungs. Verified the marked rung below the floor and all 230 painted contacts on floor 5.",
+    "ResolutionCommit": "d7e422e115f64d5a16e48e87dee43a7b966b0803",
+    "ResolvedUtc": "2026-12-31T02:27:18.070Z"
   }
 ]

@@ -24,6 +24,14 @@ Each sheet and sprite supplies its own silhouette, relief and normals on a 16 ×
 
 Long side runs stay at ceiling height with shallow relief until the front course descends. A cap over a second stack cannot start a second descent. The existing perimeter fit remains available for unsupported sheets and surfaces with no native sprite.
 
+## Wall lanterns and ladder openings
+
+Mine sprites 65, 66, 81 and 82 can each identify the same fixture across tile and layer seams. The diagonal mounts use 97 and 113. The wall builder groups these placements by the painted wick and anchors the lamp to the supporting rock after joining the rows. Root sprites 98 and 114 have no lamp. The housing, material and light persist when the game's glow markers disappear.
+
+The metal shade, bracket and lower rim cast triangle shadows from other sources. For the bulb inside the housing, the renderer estimates the visible fraction of the glowing glass through the shade and lower rim. This avoids projecting a sharp black circle onto the floor. The surrounding rock and other objects still cast ordinary shadows. The estimate covers the circular shade and ring, without a separate self-shadow for the narrow bracket.
+
+On 68 installed maps the audit grouped 1,072 lantern pieces into 496 mounts. It also checked the alpha mask of ladder sprite 173 across all 20 mine sheets. The native camera preserves signed depths below the lip. Orbit and lighting use the open cylinder and ladder mesh.
+
 ## Recheck after a game update
 
 Run from the repository root with the game's Content directory.
