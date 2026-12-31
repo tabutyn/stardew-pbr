@@ -1362,7 +1362,9 @@ internal sealed partial class Survey : WorldPrimitives
                             roomTrim?(trimInk!=0?trimInk:0xff808080u):gateInk!=0?gateInk:
                             timber.Ink!=0?scene.Fences.UsesNativeWood(owner) && (uint)sx<w && (uint)sy<h &&
                                 scene.Frame.Owner[sy*w+sx]==owner
-                                ?OrbitArt.Rgb(scene.Frame,sy*w+sx):timber.Sample(scene.Frame.World.RailPaint,p,normal):
+                                ?OrbitArt.Rgb(scene.Frame,sy*w+sx):
+                                scene.Frame.World.Objects.TryGetValue(owner,out var log) && log.Paint.Pixel(sx,sy) is uint wood && wood!=0
+                                    ?wood:timber.Sample(scene.Frame.World.RailPaint,p,normal):
                             belowWetCliff?OrbitArt.River(scene,sx,sy,scene.Terrain!.WaterLevel(sx,sy)):
                             underDeck?OrbitArt.River(scene,sx,sy,height):
                             exposedStone || hiddenCooling?rockInk:layerInk!=0?layerInk:

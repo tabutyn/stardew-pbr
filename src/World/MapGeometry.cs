@@ -48,11 +48,12 @@ internal readonly record struct MapTree(int X,int Y,int Width,int Rows,int Colum
         return IslandCavern.Shrub(tile,x,y);
     }
 
-    public Cutout Make(int height,int lift,byte[]? alpha,int textureWidth,Func<int,uint>? ink=null)
+    public Cutout Make(int height,int lift,byte[]? alpha,int textureWidth,Func<int,uint>? ink=null,bool complete=false)
     {
         int bottom=(Y+Rows)*16;
         var sheet=new Cutout(X*16+Width*8,bottom,Width*16,Rows*16,lift)
         {
+            CompleteArt=complete,
             RootFrame=textureWidth==400 && alpha!=null && (Width,Rows) is (6,7) or (4,7)
         };
         // A tree growing over the north map edge can have only its

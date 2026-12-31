@@ -18,6 +18,8 @@ internal sealed partial class Capture
     void ReadObjectAssets(GameLocation location,Func<Texture2D,Atlas> read)
     {
         if(location is not Farm)return;
+        var recorded=draws.Select(d=>(d.Texture,(int)MathF.Round(d.Origin.X),(int)MathF.Round(d.Origin.Y),
+            (int)MathF.Round(d.Right.X),(int)MathF.Round(d.Down.Y))).ToHashSet();
         foreach(var b in location.buildings)
         {
             if(b.isUnderConstruction() || b.texture==null)continue;
@@ -44,6 +46,9 @@ internal sealed partial class Capture
             var texture=b.paintedTexture??b.texture.Value;
             if(texture==null || texture.IsDisposed)continue;
             var atlas=read(texture);
+            // A custom renderer may replace the main quad or move it. Do not
+            // register a second body at the nominal location in that case.
+            if(!recorded.Contains((atlas,x,y,rect.Width,rect.Height)))continue;
             if(atlas.Art is not { } ink || rect.X<0 || rect.Y<0 ||
                 rect.Right>atlas.Width || rect.Bottom>atlas.Height)continue;
             var body=new Cutout(x+rect.Width/2,bounds.Bottom,rect.Width,rect.Height){CompleteArt=true};
@@ -102,12 +107,11 @@ internal sealed partial class Capture
             if(tex.Width!=400 || tex.Height<(group.Row+group.Rows)*16 || tex.Art is not { } ink)continue;
             if(!treeAlpha.TryGetValue(tex,out var alpha))
                 treeAlpha[tex]=alpha=Array.ConvertAll(ink,c=>c.A);
-            var body=group.Make(h,0,alpha,tex.Width,i=>ink[i].PackedValue);
+            var body=group.Make(h,0,alpha,tex.Width,i=>ink[i].PackedValue,complete:true);
             foreach(var cell in ObjectAsset.Slots(group))
                 ObjectAsset.PaintFrame(body,cell.X*16,cell.Y*16,16,16,
                     (u,v)=>ink[(cell.Tile/25*16+v)*tex.Width+cell.Tile%25*16+u].PackedValue);
             if(body.Top==0)continue;
-            body.CompleteArt=true;
             int id=kinds.Count;
             kinds.Add(Kind.Canopy);
             body.ProxyOwner=id;

@@ -51,7 +51,7 @@ internal sealed class Cutout
     internal int ProxyOwner {get;set;}=-1;
     internal bool TerrainRoot {get;set;}
     internal bool RootFrame {get;init;}
-    internal bool CompleteArt {get;set;}
+    internal bool CompleteArt {get;init;}
     internal bool OrchardFruit;
     internal GroundAccent Accent;
     internal WildTreeProfile WildTree;

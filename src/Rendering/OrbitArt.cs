@@ -507,6 +507,10 @@ internal static class OrbitArt
             if(rgba!=0)return rgba;
         }
         int w=scene.W,h=scene.H;
+        // A complete object may extend past this capture. Sample the
+        // uncut frame before clamping to an unrelated border texel.
+        if(owner>=0 && ((uint)x>=w || (uint)y>=h) && f.World.Objects.TryGetValue(owner,out var body) &&
+            body.Paint.Pixel(x,y) is uint source && source!=0)return source;
         x=Math.Clamp(x,0,w-1);y=Math.Clamp(y,0,h-1);
         int i=y*w+x;
         if(owner<0 && sheet==null &&

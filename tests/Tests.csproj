@@ -8,6 +8,7 @@
   </PropertyGroup>
   <ItemGroup>
     <Compile Include="../src/Developer/**/*.cs" />
+    <Compile Include="../tools/sprite-atlas/AtlasObjects.cs" Link="AtlasObjects.cs" />
     <ProjectReference Include="../core/StardewPBR.Core.csproj" />
   </ItemGroup>
 </Project>
