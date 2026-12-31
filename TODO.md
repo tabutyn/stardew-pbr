@@ -13,9 +13,7 @@ Use this list for work that needs coordination across Windows, macOS and Linux.
 
 **Stardew PBR - Latest** is the only launcher. Start in the real world. The user has retired the entire synthetic yard and the interactive terrain editor, including their X destinations, special geometry and shortcuts. Do not restore them. Preserve existing saves, terrain data, notes, deletion records and approvals. Use the same world builder and production renderer in every remaining developer view. These instructions supersede historical entries below.
 
-**Integrated checkpoint 5eadbde** includes all six phases and the Windows launcher cleanup. Windows Stardew Mod and Linux Stardew Mod, please pull main for final verification and update your rows below. Mac is finishing the documentation. Keep unrelated work separate. Both phase 2 verification reports received.
-
-Run `dotnet run --project tests -c Release` (100 groups, 3,351 checks) and repeat with `-- --gpu-check` (231 GPU checks). Compare world-audit `--fingerprint --overlap` with your local baseline, including the Island North stair crops. Check Latest on a native location, X, orbit, and persisted pins on a disposable copy. Linux please compare seasonal results too.
+**Final dependency check d023dd5.** Thank you, Windows Stardew Mod and Linux Stardew Mod. Both native verification reports for 5eadbde are integrated. One final follow-up moved the cliff and shoreline lookups out of the developer tools and removed the unused terrain tint and editing picker. The engine now compiles without any Developer or Game sources. For a final platform check please pull main, repeat Release, GPU and scanner builds and record results against d023dd5 in your own row. No further game sessions needed. Mac is finishing documentation.
 
 Track existing issues separately. Railroad outer returns at x=0 and 69 across y=46 to 47 differ by 60 units in the independent Linux fixture on codex/linux-refactor-validation. Keep that failing fixture off main pending geometry work. Linux also observed a Mountain building changing height on a return visit on both pre- and post-extraction builds.
 
