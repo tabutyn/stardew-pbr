@@ -1212,14 +1212,19 @@ internal sealed partial class Capture
         }
     }
 
-    // Read the complete Buildings stack on the game thread. The solver
-    // retains just its floor sockets, independent of viewport and lighting.
+    // Read each native stone once before light, props or a cropped view can change it.
     void ReadCaveCourses(GameLocation location,Func<Texture2D,Atlas> read)
     {
         if(location.Map.GetLayer("Buildings") is not { } walls)return;
         var stamps=new Dictionary<(string,int),CaveCourses.Stamp>();
+        var front=location.Map.GetLayer("Front");
         world.CaveCourses=new(walls.LayerWidth,walls.LayerHeight,(x,y)=>{
-            if(walls.Tiles[x,y] is not { } placed)return null;
+            // At an overhang the cap is drawn over the player on Front
+            // even though the lower three stones are on Buildings.
+            var placed=walls.Tiles[x,y];
+            if(placed==null && front!=null && x<front.LayerWidth && y<front.LayerHeight &&
+                front.Tiles[x,y] is { TileIndex:69 or 70 or 93 or 94 } lip)placed=lip;
+            if(placed==null)return null;
             var tile=placed is xTile.Tiles.AnimatedTile animated && animated.TileFrames.Length>0
                 ?animated.TileFrames[0]:placed;
             int id=tile.TileIndex;
@@ -1229,16 +1234,17 @@ internal sealed partial class Capture
             if(read(Game1.content.Load<Texture2D>(sheet)) is not {Art:{ } ink,Width:256} atlas ||
                 id/16*16+16>atlas.Height)return null;
             var foot=new byte[16];
+            var tone=new byte[256];
             var darkness=DungeonArt.Backdrop(sheet);
             for(int u=0;u<16;u++)
             for(int v=15;v>=0;v--)
             {
                 var art=ink[(id/16*16+v)*256+id%16*16+u];
                 if(art.A<128 || DungeonArt.Matte(darkness,art.R,art.G,art.B))continue;
-                foot[u]=(byte)(v+1);
-                break;
+                if(foot[u]==0)foot[u]=(byte)(v+1);
+                tone[v*16+u]=(byte)Math.Max(1,(art.R+2*art.G+art.B)/4);
             }
-            return stamps[(sheet,id)]=new(sheet,id,foot);
+            return stamps[(sheet,id)]=new(sheet,id,foot,tone);
         });
     }
 

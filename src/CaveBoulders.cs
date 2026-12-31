@@ -9,11 +9,10 @@ internal static class CaveBoulders
 {
     const float Top=MineLobbyArt.WallTop,Limit=.98f;
 
-    internal static float[] Shape(float[] bed,byte[] paint,CliffReliefField stone,int width,int height,bool[]? seams,out float[] mass)
+    internal static float[] Lobes(float[] bed,CliffReliefField stone,int width,int height)
     {
         int stride=width+1;
-        var z=new float[bed.Length];
-        mass=new float[bed.Length];
+        var mass=new float[bed.Length];
         var crowns=new float[bed.Length];
         for(int j=0;j<bed.Length;j++)
             if(bed[j]>0 && bed[j]<Top)crowns[j]=stone.Crown(j%stride,j/stride);
@@ -48,6 +47,22 @@ internal static class CaveBoulders
                 mass[i]=Math.Max(mass[i],t*t*Math.Min(2.6f,peak*2.1f));
             }
         }
+        for(int j=0;j<mass.Length;j++)
+        {
+            if(bed[j]<=0 || bed[j]>=Top){mass[j]=0;continue;}
+            mass[j]+=.32f*stone.RoundedDepth(j%stride,j/stride)+.12f*stone.Depth(j%stride,j/stride);
+        }
+        return mass;
+    }
+
+    internal static float Fade(float height)=>Math.Min(1,Math.Min(height,Top-height)/5);
+
+    // Fallback only for exposed rock outside the recognized tile grammar.
+    internal static float[] Shape(float[] bed,byte[] paint,CliffReliefField stone,int width,int height,bool[]? seams,out float[] mass)
+    {
+        int stride=width+1;
+        var z=new float[bed.Length];
+        mass=Lobes(bed,stone,width,height);
         // Smooth the substrate over connected runs, including shallow
         // diagonal sockets. Never sample across a real tier or floor gap.
         for(int y=0;y<=height;y++)
@@ -69,8 +84,8 @@ internal static class CaveBoulders
                 sum+=(bed[k]-b)*weight;
                 weights+=weight;
             }
-            float fade=Math.Min(1,Math.Min(b,Top-b)/5);
-            float relief=mass[j]+.32f*stone.RoundedDepth(x,y)+.12f*stone.Depth(x,y);
+            float fade=Fade(b);
+            float relief=mass[j];
             mass[j]=fade*relief;
             z[j]=Math.Clamp(b+fade*(sum/(weights+13)+Math.Min(1.4f,relief)),0,Top);
         }

@@ -514,6 +514,7 @@ internal sealed partial class Builder
         if(shape==Design.Well)WellPailWater(triangles,scale);
         if(shape==Design.Stable)StablePailWater(triangles,scale);
         int forwardDepth=shape switch {
+            Design.MapDungeonTimber=>5,
             Design.Sprinkler or Design.EnrichedSprinkler or Design.NozzleSprinkler=>1,
             Design.QualitySprinkler or Design.IridiumSprinkler=>2,
             Design.MapGlassEdging=>BorderRise, Design.Mill=>2, Design.MapHutchBars=>2, Design.MapHutchLamp=>6,

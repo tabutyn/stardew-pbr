@@ -75,6 +75,49 @@ internal static class CaveCourseChecks
         check(Layout(new[]{4,20,36,52}).Count==1 && Layout(new[]{5,21,50,53}).Count==1 &&
             Layout(new[]{6,22,38,54}).Count==1 && Layout(new[]{4,22,38,54}).Count==0,
             "a complete timber stack carries one uninterrupted rock course behind the posts");
+        // Change only the base silhouette under repeated wall tiles.
+        // Compare every quad, including the horizontal socket itself.
+        var tone=Enumerable.Range(0,256).Select(i=>(byte)(
+            (i%16-8)*(i%16-8)+(i/16-7)*(i/16-7)<12?120:38)).ToArray();
+        CaveCourses Pair(int toe)=>new(2,4,(x,y)=>new CaveCourses.Stamp("mine",
+            73+16*y,Enumerable.Repeat((byte)(y==3?toe:16),16).ToArray(),tone));
+        var deep=Pair(16);
+        var shortFoot=Pair(10);
+        var cells=Enumerable.Range(0,16*48);
+        check(ReferenceEquals(deep.Mesh(2,18),deep.Mesh(18,18)) &&
+            cells.All(i=>deep.Mesh(i%16,i/16)!.Cell(i%16,i/16)==shortFoot.Mesh(i%16,i/16)!.Cell(i%16,i/16)) &&
+            deep.Mesh(4,54)!.Cell(4,54).Center>shortFoot.Mesh(4,54)!.Cell(4,54).Center,
+            "one cached mesh per native row, with no toe displacement above the base");
+        var fitted=Room(shortFoot,0,80,(x,y)=>x<32 && y<58?stone:floor);
+        check(cells.All(i=>Math.Abs(fitted.Pick(i%16,i/16).Point.Z-
+            shortFoot.Mesh(i%16,i/16)!.Cell(i%16,i/16).Center)<.001f) &&
+            fitted.Pick(8,23).Point.Z>fitted.Pick(0,23).Point.Z+.2f,
+            "world picks use the actual sprite vertices and the painted boulder stands proud of its row");
+        check(Enumerable.Range(0,16).All(x=>Enumerable.Range(0,3).All(r=>
+            deep.Mesh(x,r*16)!.Cell(x,15).Bottom==deep.Mesh(x,r*16+16)!.Cell(x,0).Top)),
+            "all four independent rows meet on the same joint");
+        int[] clipped={-1,86,97,118,134};
+        var partial=new CaveCourses(1,5,(x,y)=>y==0?null:new CaveCourses.Stamp(
+            "mine",clipped[y],Enumerable.Repeat((byte)10,16).ToArray()));
+        check(partial.Mesh(0,0)==null && partial.Mesh(1,16)!=null &&
+            partial.Mesh(1,32)!.Cell(1,32)==Layout(new[]{70,86,97,118,134}).Mesh(17,32)!.Cell(1,32),
+            "a diagonal beginning at the neck keeps its normal lamp row without creating a cap in the void");
+        var bend=Layout(new[]{68,84,100,116,132,71,87,103,119});
+        check(Enumerable.Range(0,80).All(v=>bend.Mesh(25,v)!.Cell(25,v).Center==44) &&
+            bend.Mesh(25,107)!.Cell(25,107).Center is >26 and <30,
+            "an extended returning stack keeps the whole side at ceiling height until its front turns down");
+        int[][] lightRows={new[]{94,110,65,81,158},new[]{-1,74,66,82,122}};
+        var lamps=new CaveCourses(3,5,(x,y)=>x==0 || lightRows[x-1][y]<0?null:
+            new CaveCourses.Stamp("Maps/Mines/mine",lightRows[x-1][y],
+                Enumerable.Repeat((byte)12,16).ToArray(),Enumerable.Repeat((byte)220,256).ToArray()));
+        var lit=Room(lamps,0,80,(x,y)=>x<16 || y<16?empty:y<76?stone:floor);
+        var bulb=new LampFace(32,49,4);
+        check(lamps.Count==2 && lamps.Lamps.Single()==bulb &&
+            Enumerable.Range(16,48).All(y=>Math.Abs(lit.Pick(31,y).Point.Z-lit.Pick(32,y).Point.Z)<.001f) &&
+            lit.Terrain!.CaveBulbs.Count==1 && lit.Terrain.CaveLampPanels().Count()==13 &&
+            Survey.Prepare(lit).Ground.Count(p=>p.Transmits)==1 &&
+            new InteriorLight(InteriorLightKind.Map,new(32,49)).CaveLamp(lit,bulb) is { FittedBulb:true },
+            "a paired lantern spanning a five-row turn and a straight run joins at one always-lit socket with two solid rims");
         var twoFeet=new CaveCourses(3,8,(x,y)=>{
             int id=x switch {1 when y>=4=>71+16*(y-4),2 when y<4=>73+16*y,_=>-1};
             return id<0?null:new CaveCourses.Stamp("mine",id,Enumerable.Repeat((byte)12,16).ToArray());

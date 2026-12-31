@@ -109,8 +109,8 @@ internal static class DungeonChecks
               DungeonArt.Ink(Design.MapDungeonTimber,4*16+12,2*16+5),
             "the timber in tile 22 and its crosspiece leave stone visible beside the post");
         var shoring=Builder.Make(Design.MapDungeonTimber,16,64,8);
-        check(shoring.Column(7,2)>=44 && shoring.Column(2,2)==0 && shoring.Underside(2,5)>0 &&
-              !shoring.BlocksColumn(2,5,28,36) && shoring.BlocksColumn(2,5,42,45),
+        check(shoring.Column(7,8)>=44 && shoring.Column(2,8)==0 && shoring.Underside(2,11)>0 &&
+              !shoring.BlocksColumn(2,11,31,40) && shoring.BlocksColumn(2,11,47,50),
             "timber posts stand clear of the backing rock and light passes between the raised headers");
         var ladder=Builder.Make(Design.MapDungeonLadder,16,64,6);
         check(ladder.Column(2,2)>42 && ladder.Column(8,0)==0 && ladder.Underside(8,3)>0,

@@ -1,67 +1,83 @@
 namespace StardewPBR;
 
-// The native mine palettes share a four-row wall vocabulary. A tile at a
-// turn can show floor beside rock on every row. Its floor socket is on
-// the *last* stone, even if a nearer floor pixel shows through a joint.
-// Record the course before clipping or painting objects over the rock.
+// Decode complete Buildings stacks once. A placement references a reusable
+// sprite mesh and a nominal course datum. Only its last tile sees the toe.
 internal sealed class CaveCourses
 {
-    internal readonly record struct Stamp(string Sheet,int Index,byte[] Foot);
+    internal readonly record struct Stamp(string Sheet,int Index,byte[] Foot,byte[]? Tone=null);
     readonly int columns,rows;
-    readonly int[] feet;
+    readonly CaveSpriteMesh?[] meshes;
+    readonly int[] levels;
     internal int Count {get;private set;}
+    readonly HashSet<LampFace> lamps=new();
+    internal IEnumerable<LampFace> Lamps=>lamps;
 
     internal CaveCourses(int columns,int rows,Func<int,int,Stamp?> read)
     {
         this.columns=columns;
         this.rows=rows;
-        feet=new int[columns*rows*16];
-        var turns=new bool[columns*rows];
+        meshes=new CaveSpriteMesh?[columns*rows];
+        levels=new int[meshes.Length];
+        var cache=new Dictionary<(string,int,CaveSpriteMesh.Rail,int,bool),CaveSpriteMesh>();
+        var tiles=new Stamp[5];
+        // Start at the room floor. A corner continuing into an already
+        // registered wall is the high side of the same mass of rock.
         for(int x=0;x<columns;x++)
-        for(int y=0;y+3<rows;y++)
+        for(int y=rows-4;y>=0;y--)
         {
-            if(read(x,y) is not { } cap || cap.Index is not (>=4 and <=6 or >=67 and <=76 or 93 or 94 or 111))continue;
-            if(read(x,y+1) is not { } neck || read(x,y+2) is not { } body || read(x,y+3) is not { } foot ||
-                neck.Sheet!=cap.Sheet || body.Sheet!=cap.Sheet || foot.Sheet!=cap.Sheet)continue;
-            int id=cap.Index;
-            // Light sockets, the elevator and the ladder replace painted
-            // rows. They do not introduce an intermediate ground level.
+            if(meshes[(y+3)*columns+x]!=null || read(x,y+1) is not { } neck ||
+                read(x,y+2) is not { } body || read(x,y+3) is not { } foot ||
+                body.Sheet!=neck.Sheet || foot.Sheet!=neck.Sheet)continue;
+            // At the back of a room an ascending corner can start on
+            // the neck sprite. Validate the entire lower run and never
+            // place a synthetic top in the empty tile above it.
+            var cap=read(x,y);
+            bool cropped=!cap.HasValue;
+            int id=cap?.Index??(neck.Index-16);
+            if(cropped ? id is not (69 or 70 or 93 or 94) :
+                cap!.Value.Sheet!=neck.Sheet || id is not (>=4 and <=6 or >=67 and <=76 or 93 or 94 or 111))continue;
             bool straight=id is >=73 and <=76;
+            bool socket=body.Index is 65 or 66 && foot.Index==body.Index+16 && id is 69 or 94;
             if(neck.Index!=id+16 && !(straight && neck.Index is 65 or 66 or 48 or 80) &&
                 !DungeonArt.Timber(id,1,neck.Index))continue;
-            if(body.Index!=id+32 && !(straight && body.Index is 81 or 82 or 64 or 96) &&
+            if(!socket && body.Index!=id+32 && !(straight && body.Index is 81 or 82 or 64 or 96) &&
                 !(id is 69 or 70 && body.Index==97 || id is 93 or 94 && body.Index==113) &&
                 !DungeonArt.Timber(id,2,body.Index))continue;
-            if(foot.Index!=id+48 && !(straight && foot.Index==112 && body.Index==96))continue;
+            if(!socket && foot.Index!=id+48 && !(straight && foot.Index==112 && body.Index==96))continue;
+            tiles[0]=cap.GetValueOrDefault();tiles[1]=neck;tiles[2]=body;tiles[3]=foot;
             int depth=4;
-            if(id is 69 or 70 or 93 or 94 && y+4<rows &&
-                read(x,y+4) is { } end && end.Sheet==cap.Sheet && end.Index==id+64)
+            if(id is 68 or 69 or 70 or 93 or 94 or 111 && y+4<rows &&
+                read(x,y+4) is { } end && end.Sheet==neck.Sheet && end.Index==id+64)
+                tiles[depth++]=end;
+            if((cropped || socket) && depth!=5)continue;
+            int below=(y+depth)*columns+x;
+            bool continuous=id is 68 or 111 && below<meshes.Length && meshes[below]!=null;
+            var rail=continuous?CaveSpriteMesh.Rail.Ceiling:
+                straight && neck.Index is 48 or 80?CaveSpriteMesh.Rail.Elevator:id switch {
+                70 when depth==5=>CaveSpriteMesh.Rail.Rising,
+                93 when depth==5=>CaveSpriteMesh.Rail.Falling,
+                _=>CaveSpriteMesh.Rail.Straight
+            };
+            for(int r=cropped?1:0;r<depth;r++)
             {
-                foot=end;
-                depth++;
+                int i=(y+r)*columns+x;
+                int row=r-(depth==5 && rail==CaveSpriteMesh.Rail.Straight?1:0);
+                var tile=tiles[r];
+                if(tile.Index is 81 or 82 or 97 or 113 && tile.Tone is { } tones &&
+                    LampFace.Locate(tile.Sheet,16,tile.Index,x*16,(y+r)*16) is { } lamp &&
+                    Array.Exists(tones,t=>t>=185))lamps.Add(lamp);
+                var key=(tile.Sheet,tile.Index,rail,row,r==depth-1);
+                if(!cache.TryGetValue(key,out var mesh))
+                    cache[key]=mesh=new(tile,rail,row,r==depth-1);
+                meshes[i]=mesh;
+                levels[i]=continuous?levels[below]:(y+depth)*16;
             }
-            for(int u=0;u<16;u++)
-            {
-                int toe=(y+depth-1)*16+foot.Foot[u];
-                for(int row=y;row<y+depth;row++)feet[(row*columns+x)*16+u]=toe;
-            }
-            if(id is 68 or 111)
-                for(int row=y;row<y+depth;row++)turns[row*columns+x]=true;
             Count++;
-            y+=depth-1;
-        }
-        // A rear turn over a returning face (e.g. 111..159 followed
-        // by 72..120) has a lateral floor edge. No landing separates
-        // the two. Continue the lower socket through that solid column
-        // instead of inventing a second foot immediately above its cap.
-        int stride=columns*16;
-        for(int y=rows-2;y>=0;y--)
-        for(int x=0;x<stride;x++)
-        {
-            int j=y*stride+x;
-            if(turns[j/16] && feet[j+stride]>feet[j])feet[j]=feet[j+stride];
         }
     }
+
+    internal CaveSpriteMesh? Mesh(int x,int y)=>
+        (uint)x<columns*16 && (uint)y<rows*16?meshes[(y>>4)*columns+(x>>4)]:null;
 
     // At a step in the room outline a cap may sit directly beside
     // another wall's toe. These are two distinct contacts on the same
@@ -101,7 +117,7 @@ internal sealed class CaveCourses
     internal int Toe(int x,int y)
     {
         if((uint)x>=columns*16 || (uint)y>=rows*16)return 0;
-        return feet[(y>>4)*columns*16+x];
+        return levels[(y>>4)*columns+(x>>4)];
     }
 }
 
@@ -161,11 +177,15 @@ internal static class CavePerimeter
             bool north=start>0 && paint[(start-1)*width+x]==floor;
             for(int y=start;y<end;y++)
             {
-                int toe=courses?.Toe(x+mapX,y+mapY)??0;
-                bool known=toe>0;
-                if(!known && !south && !north){sides[y*width+x]=true;continue;}
-                int foot=known?toe-mapY:end;
-                bool rear=!known && !south;
+                if(courses?.Mesh(x+mapX,y+mapY) is { } tile)
+                {
+                    var cell=tile.Cell(x+mapX,y+mapY);
+                    Set(x,y,cell.A,cell.B,cell.C,cell.D);
+                    continue;
+                }
+                if(!south && !north){sides[y*width+x]=true;continue;}
+                int foot=end;
+                bool rear=!south;
                 float a=MineLobbyArt.Rise(rear?y-start:foot-y,.88f);
                 float b=MineLobbyArt.Rise(rear?y+1-start:foot-y-1,.88f);
                 Set(x,y,a,a,b,b);

@@ -28,7 +28,7 @@ internal readonly record struct OrbitDrag(Orbit Start,int X,int Y)
 // Immutable map patches shared by the art camera, free camera and lights.
 internal sealed class WorldMesh
 {
-    internal readonly record struct Patch(Vector3 A,Vector3 B,Vector3 C,Vector3 D,Vector3 N,bool UnderDeck,bool Unpainted=false,bool RockSide=false,bool PaintHiddenGround=false,bool Liquid=false);
+    internal readonly record struct Patch(Vector3 A,Vector3 B,Vector3 C,Vector3 D,Vector3 N,bool UnderDeck,bool Unpainted=false,bool RockSide=false,bool PaintHiddenGround=false,bool Liquid=false,bool Transmits=false);
     internal readonly List<Patch> Ground=new();
     internal int AssetStart,AssetEnd;
     internal readonly List<CliffWall> Walls=new();
@@ -580,7 +580,7 @@ internal sealed partial class Survey
                 for(int j=batch.Start;j<batch.End;j++)
                 {
                     var p=mesh.Ground[j];
-                    Quad(p.A,p.B,p.C,p.D,p.N,p.UnderDeck,p.Unpainted,p.RockSide,p.PaintHiddenGround);
+                    Quad(p.A,p.B,p.C,p.D,p.N,p.UnderDeck,p.Unpainted,p.RockSide,p.PaintHiddenGround,p.Liquid,p.Transmits);
                 }
             }
         }
@@ -1318,6 +1318,8 @@ internal sealed partial class Survey
                     scene.Frame.World.PortalStone==null?-1:BackwoodsPortal.East-area.X);
                 if(collecting)CliffWall.Assemble(mesh!,start,area);
             }
+            foreach(var panel in land.CaveLampPanels())
+                Quad(panel.A,panel.B,panel.C,panel.D,panel.N,transmits:panel.Glass);
             foreach(var edge in land.CaveWalls())
             {
                 // Turn from the painted silhouette into the continuous
@@ -1963,12 +1965,12 @@ internal sealed partial class Survey
         }
     }
 
-    void Quad(Vector3 a,Vector3 b,Vector3 c,Vector3 d,Vector3 normal,bool underDeck=false,bool unpainted=false,bool rockSide=false,bool paintHiddenGround=false,bool liquid=false)
+    void Quad(Vector3 a,Vector3 b,Vector3 c,Vector3 d,Vector3 normal,bool underDeck=false,bool unpainted=false,bool rockSide=false,bool paintHiddenGround=false,bool liquid=false,bool transmits=false)
     {
-        if(bake!=null){bake.Quad(a,b,c,d);return;}
+        if(bake!=null){if(!transmits)bake.Quad(a,b,c,d);return;}
         if(collecting)
         {
-            mesh!.Ground.Add(new(a,b,c,d,normal,underDeck,unpainted,rockSide,paintHiddenGround,liquid || underDeck));
+            mesh!.Ground.Add(new(a,b,c,d,normal,underDeck,unpainted,rockSide,paintHiddenGround,liquid || underDeck,transmits));
             return;
         }
         if(unpainted && artAngle)return;
