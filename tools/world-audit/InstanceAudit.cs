@@ -58,6 +58,8 @@ static class InstanceAudit
                 valid=key==asset.Key || DoubleCourse.Infill(key)==asset.Key ||
                     map.Tracks.Return(left/16,top/16)==asset.Key ||
                     CliffSpan.ThroughKey(key)==asset.Key ||
+                    (CliffSpan.Alternate(asset.Key) && key.Family=="outdoorsTileSheet" &&
+                        key.Id==asset.Key.Id && map.Landscape?.At(left/16,top/16).Asset==asset) ||
                     (CliffSpan.Corner(asset.Key) || CliffSpan.End(asset.Key)) &&
                     map.Landscape?.Spans(left/16,top/16)==true &&
                     map.Landscape.At(left/16,top/16).Asset==asset &&

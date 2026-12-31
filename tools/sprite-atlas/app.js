@@ -542,25 +542,26 @@ function showTerrain(f,M,k){
  let key=flat?'ground:'+id:shape?id:'';
  if(cave)key='cave:'+cave;
  if(owner)key='object:'+M.n+':'+k;
- const editButton=$('editMesh');
- if(editButton)editButton.remove();
- if(orbit.hosted&&!owner&&!flat&&id===f.f+'#'+f.i&&TILE_MODELS[id]&&terrainRoles.includes(f.r)&&f.r!=='Ground'&&!f.empty&&M.route!=='Mine'){
-   const b=document.createElement('button');b.id='editMesh';b.className='primary';b.textContent='Edit mesh';
-   b.onclick=()=>sculpt.open(f,M,k);document.querySelector('#aside .tileTitle').append(b)
- }
+ const canEdit=orbit.hosted&&!owner&&!flat&&id===f.f+'#'+f.i&&TILE_MODELS[id]&&terrainRoles.includes(f.r)&&f.r!=='Ground'&&!f.empty&&M.route!=='Mine';
  if(!owner&&key)key+=':'+sculpt.version()+':'+getArt(f)+':'+(M.placementBuild??'')+':'+k+':'+M.n;
  if(pane.dataset.key===key)return;
+ sculpt.clear();
  const token=++loadNo;
  pane.dataset.key=key;currentMesh=null;
  if(!key){
   pane.classList.remove('enlarged');
   pane.innerHTML='<div class="eyebrow sectiontitle">3D wireframe</div><div class="zero">'+(M.route==='Mine'?'This layer is paint or a prop. Select Terrain to inspect the underlying surface.':'This layer has no independent terrain surface.')+'</div>';return
  }
- pane.innerHTML='<div class="row wirehead"><span class="eyebrow grow">3D wireframe</span><button id="homeMesh">Reset</button><button id="expandMesh">Expand</button></div>'+
+ const textured=orbit.hosted&&!owner;
+ pane.innerHTML='<div class="row wirehead"><span class="eyebrow grow">'+(textured?'3D model':'3D wireframe')+'</span><button id="homeMesh">Reset</button>'+
+ (canEdit?'<button id="editMesh" class="primary">Edit</button>':'<button id="expandMesh">Expand</button>')+'</div>'+
  '<div id="meshbox"><canvas id="model" aria-label="Rotatable 3D wireframe" tabindex="0" title="Drag to rotate · Scroll to zoom · Double-click to reset"></canvas></div>'+
  '<div class="row spread wirefoot"><span id="metrics"></span><span>Drag to rotate · Scroll to zoom</span></div>';
- btn('homeMesh',homeView);
- btn('expandMesh',()=>{let big=pane.classList.toggle('enlarged');$('expandMesh').textContent=big?'Close':'Expand';renderModel()});
+ const studio=textured?sculpt.preview($('model'),M,k):null;
+ if(studio){$('model').setAttribute('aria-label','Textured terrain model');$('model').dataset.textured='true'}
+ btn('homeMesh',studio?studio.home:homeView);
+ if(canEdit)btn('editMesh',()=>sculpt.open(f,M,k));
+ else btn('expandMesh',()=>{let big=pane.classList.toggle('enlarged');$('expandMesh').textContent=big?'Close':'Expand';if(!studio)renderModel()});
  if(owner){
   pane.querySelector('.wirefoot').lastElementChild.outerHTML='<button id="wholeLink">Open '+esc(owner.label)+' ↗</button>';
   btn('wholeLink',()=>openObject(M,owner))
@@ -568,7 +569,7 @@ function showTerrain(f,M,k){
  const data=owner?unzip(SHAPES[owner.a.shape]).then(unpackModel):sculpt.wire(f,id,cave,flat,M,k);
  data.then(([v,i])=>{
  if(token!==loadNo||!pane.isConnected)return;
- bindMesh(v,i);
+ if(!studio)bindMesh(v,i);
  $('metrics').textContent=(cave?'Cave · ':flat?'Ground · ':'')+fmt(i.length/3)+' triangles'
  }).catch(e=>{if(token===loadNo)$('metrics').textContent='Mesh unavailable';console.error(e)})
 }
@@ -594,7 +595,7 @@ function bindMesh(v,i){
  homeView()
 }
 function renderModel(){
- let c=tab===2?graphics:$('model');if(!c)return;
+ let c=tab===2?graphics:$('model');if(!c||c.dataset.textured)return;
  if(c!==graphics){let w=Math.round(c.clientWidth*2),h=Math.round(c.clientHeight*2);if(!w||!h)return;if(c.width!==w)c.width=w;if(c.height!==h)c.height=h}
  let g=ctx(c),w=c.width,h=c.height;g.clearRect(0,0,w,h);
  if(!currentMesh){

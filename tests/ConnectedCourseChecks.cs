@@ -50,6 +50,33 @@ internal static class ConnectedCourseChecks
             "restoring the original sprite assignment reproduces the original placement");
     }
 
+    static void CheckDiagonal(Action<bool,string> check)
+    {
+        SpriteTile Stone(int id)=>SpriteTile.Get(new("outdoorsTileSheet",id));
+        var top=Stone(296);var next=Stone(321);var bottom=Stone(346);
+        bool level=true,vertical=true,joined=true;
+        for(int i=0;i<16;i++)
+        {
+            var n=top.Cell(i,0);var w=top.Cell(0,i);
+            level&=n.A==SpriteTile.Rise && n.B==n.A && w.A==n.A && w.D==n.A;
+            var s=top.Cell(i,15);var e=top.Cell(15,i);
+            // Along a 45 degree diagonal the projected wall has X + Y
+            // constant, with world Y equal to source row plus elevation.
+            vertical&=s.D+i==SpriteTile.Rise && s.C+i+1==SpriteTile.Rise &&
+                e.B+i==SpriteTile.Rise && e.C+i+1==SpriteTile.Rise;
+            bool Fit(SpriteTile a,SpriteTile b)
+            {
+                var v=a.Cell(i,15);var h=a.Cell(15,i);
+                var y=b.Cell(i,0);var x=b.Cell(0,i);
+                return v.D==y.A && v.C==y.B && h.B==x.A && h.C==x.D;
+            }
+            joined&=Fit(top,next)&&Fit(next,bottom);
+        }
+        check(level,"the diagonal crest shares all north and west samples with level ground");
+        check(vertical,"the diagonal falls vertically from a 45 degree rim");
+        check(joined,"the two wall rows share both diagonal edges including the four-way corner");
+    }
+
     static void CheckSculpt(Action<bool,string> check)
     {
         const string family="outdoorsTileSheet",top=family+"#296",bottom=family+"#321";
@@ -167,6 +194,7 @@ internal static class ConnectedCourseChecks
         CheckBoundaryShelf(check);
         CheckCatalog(check);
         CheckAssignments(check);
+        CheckDiagonal(check);
         CheckSculpt(check);
         CheckSharedCorrections(check);
         CheckLongField(check);

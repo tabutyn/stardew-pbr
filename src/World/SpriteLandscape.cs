@@ -417,6 +417,7 @@ internal sealed partial class SpriteLandscape
             owners[i]=source;
         }
         ConnectSpans(map,owners);
+        SelectCourseTurns(map);
         AssembleLayers(map,owners);
         // Measure after layer selection so the inventory sees the exposed pieces.
         conflicts=MeasureContacts(map,owners);

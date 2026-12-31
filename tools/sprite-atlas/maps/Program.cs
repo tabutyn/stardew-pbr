@@ -17,7 +17,7 @@ static (TerrainLayout layout,TerrainSpriteMap? sprites,TileInfo[]? flags) Landsc
     bool forest=name=="Forest" && objects!=null && objects.LayerWidth*16==ForestLines.Size &&
         objects.LayerHeight*16==ForestLines.Size && ForestLines.Matches((x,y)=>MapTerrain.Stone(objects.Tiles[x,y]));
     var layout=MapTerrain.LayoutFor(map,name=="Town",forest,outdoor);
-    var source=new TerrainSpriteMap.Builder(width,height,layout,preview?.Assignments,preview==null?null:sculpts.Models);
+    var source=new TerrainSpriteMap.Builder(width,height,layout,preview?.Assignments,preview?.Models);
     bool layered=layout!=TerrainLayout.Legacy || MapTerrain.HasReviewedSheet(map,preview?.Assignments);
     var ids=new Dictionary<TileSheet,int>();
     foreach(var layer in map.Layers)

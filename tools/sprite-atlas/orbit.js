@@ -28,8 +28,8 @@ const orbit=await (async()=>{
      const data=await (await post('/roles',{})).json();
      if(version!==loadVersion)return;
      if(install(data)&&!initial)redraw();
-     modeButton.classList.remove('failed')
-   }catch(error){console.error(error);modeButton.classList.add('failed')}
+     rebuild.classList.remove('failed')
+   }catch(error){console.error(error);rebuild.classList.add('failed')}
  }
  function assigned(f,M,l){
    if(!changes.size||M.route==='Mine'||!M.visible.includes(l))return null;
@@ -65,9 +65,8 @@ const orbit=await (async()=>{
  }
  const canvas=canv(1);canvas.id='orbit';canvas.hidden=true;
  $('zoom').before(canvas);
- const modeButton=icon('orbitMode','Orbit (Z)','M12 2 3 7v10l9 5 9-5V7L12 2Zm0 20V12L3 7m9 5 9-5',toggle);
  const rebuild=icon('rebuild','Rebuild (R)','M21 10a9 9 0 1 0-2 8M21 4v6h-6',()=>open(true));
- $('zoom').append(modeButton,rebuild);
+ $('zoom').append(rebuild);
  await loadRoles(true);
  if(hosted)await sculpt.load();
  window.addEventListener('focus',()=>loadRoles());
@@ -76,11 +75,11 @@ const orbit=await (async()=>{
    receipt.hidden=true;
    if((tab!==0 || !keep)&&pose)close();
    else if(pose)queueMicrotask(()=>request());
-   modeButton.hidden=rebuild.hidden=!!tab;
+   rebuild.hidden=!!tab;
  }
  function close(){
    revision++;pose=null;dragging=null;pending=force=false;canvas.hidden=true;receipt.hidden=true;
-   modeButton.classList.remove('on');$('hud').hidden=false;
+   $('hud').hidden=false;
    clearTimeout(highRes);rebuild.removeAttribute('aria-busy');
    if(m&&!tab&&terrainMap.isConnected)draw()
  }
@@ -93,7 +92,7 @@ const orbit=await (async()=>{
    if(!pose){
      const ax=S.width/2,ay=S.height/2;
      pose={x:(ax-mview.x)/mview.z,y:(ay-mview.y)/mview.z,z:null,ax,ay,zoom:mview.z,yaw:0,pitch:30,plain:false};
-     modeButton.classList.add('on');$('hud').hidden=true;
+     $('hud').hidden=true;
    }
    request(rebuildWorld)
  }
@@ -262,7 +261,7 @@ const orbit=await (async()=>{
        const snapshot=await (await post('/role',{sprite:source,before:changes.get(source)??null,after})).json();
        install(snapshot);
        redraw();
-       modeButton.classList.toggle('failed',(snapshot[source]??null)!==after)
+       if((snapshot[source]??null)!==after)toast('The selected role changed. Check the current assignment.')
      }catch(error){
        console.error(error);
        select.value=current;
@@ -322,5 +321,5 @@ const orbit=await (async()=>{
    }catch(error){console.error(error);toast('Terrain build failed. Check the Atlas log.')}
    finally{if(ticket===ownershipRequest)delete $('stage').dataset.solving}
  }
- return {selected,role:assigned,reset,center,ready,hosted,terrain,redraw}
+ return {choices:()=>Object.fromEntries(changes),selected,role:assigned,reset,center,ready,hosted,terrain,redraw}
 })();

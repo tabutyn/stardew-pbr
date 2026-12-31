@@ -224,7 +224,7 @@ void Audit(string path,xTile.Map map)
         var tile=bodies.Single(p=>p.X==1 && p.Y==42 && p.Layer.Source.Layer=="AlwaysFront");
         var draw=tile.Draw!.Value;
         if(draw.Asset.Key!=new SpriteKey("outdoorsTileSheet",518) || draw.Part.Panels.Length!=256 ||
-            draw.Asset.Top-draw.Asset.Bottom!=15.5f)
+            draw.Asset.Top-draw.Asset.Bottom!=16f)
             throw new InvalidDataException("The selected wall was replaced or flattened");
         for(int j=0;j<16;j++)
         {

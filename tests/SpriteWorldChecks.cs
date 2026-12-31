@@ -935,7 +935,7 @@ internal static class SpriteWorldChecks
         var body=rocks.Single(r=>r.X==x && r.Y==y+2);
         check(body.Layer.Source.Layer=="AlwaysFront" && body.Draw is {} draw &&
             draw.Asset==SpriteTile.Get(new(Rock,518)) && draw.Part==draw.Asset.Body &&
-            draw.Asset.Top-draw.Asset.Bottom==15.5f && draw.Part.Panels.Length==256,
+            draw.Asset.Top-draw.Asset.Bottom==16f && draw.Part.Panels.Length==256,
             "the foremost duplicate owns the original relief and full wall rise");
         bool joined=true;
         for(int v=y*16;v<(y+7)*16;v++)
@@ -1131,7 +1131,7 @@ internal static class SpriteWorldChecks
         var bare=shoulder.Finish().Landscape!;
         shoulder.Add(0,0,new("town","Front",10,TerrainRole.Ground),1,sample:(_,y)=>y<8?0xffffffff:0u);
         var partlyHidden=shoulder.Finish().Landscape!;
-        check(bare.Conflicts.Length==1 && bare.Conflicts[0].Gap>16 &&
+        check(bare.Conflicts.Length==1 && bare.Conflicts[0].Gap==16 &&
             partlyHidden.At(0,0).Asset==bare.At(0,0).Asset &&
             partlyHidden.Conflicts.ToArray().All(c=>c.Covered==255),
             "foreground coverage only affects which gaps are exposed");

@@ -9,7 +9,8 @@ internal partial class Survey
 {
     sealed record ViewRequest(string Map,int Season,Dictionary<string,string> Changes,
         int Width,int Height,float X,float Y,float? Z,float AnchorX,float AnchorY,
-        float Zoom,float Yaw,float Pitch,bool Plain,bool Rebuild,int? TileX,int? TileY,string? Layer=null,bool TerrainOnly=false);
+        float Zoom,float Yaw,float Pitch,bool Plain,bool Rebuild,int? TileX,int? TileY,string? Layer=null,bool TerrainOnly=false,
+        TerrainSculpt? Draft=null,bool Solo=false);
     sealed record PickRequest(long Frame,int X,int Y);
     static readonly JsonSerializerOptions web=new(JsonSerializerDefaults.Web);
 
@@ -31,14 +32,14 @@ internal partial class Survey
                 !float.IsFinite(v.X+v.Y+(v.Z??0)+v.AnchorX+v.AnchorY+v.Zoom+v.Yaw+v.Pitch))
                 throw new InvalidDataException();
             sculpts.Refresh();
-            string next=JsonSerializer.Serialize(new {path,v.Season,v.Changes,sculpts.Version});
+            string next=JsonSerializer.Serialize(new {path,v.Season,v.Changes,sculpts.Version,v.Draft});
             if(scene==null || v.Rebuild || signature!=next)
             {
                 var watch=Stopwatch.StartNew();
                 var assignments=SpriteAssignments.Bind(v.Changes);
                 scene=null;
                 camera=null;
-                scene=new Preview(path,v.Season,assignments);
+                scene=new Preview(path,v.Season,assignments,v.Draft?.Compile()??sculpts.Models);
                 signature=next;
                 build++;
                 Console.WriteLine($"Built {path} #{build} in {watch.ElapsedMilliseconds} ms, {scene.Mesh.Ground.Count} patches");
@@ -53,7 +54,8 @@ internal partial class Survey
             response.Headers["X-Patches"]=scene.Mesh.Ground.Count.ToString();
             int x=Math.Clamp((int)v.X,0,scene.Scene.W-1),y=Math.Clamp((int)v.Y,0,scene.Scene.H-1);
             response.Headers["X-Z"]=(v.Z??scene.Scene.Height[y*scene.Scene.W+x]).ToString(System.Globalization.CultureInfo.InvariantCulture);
-            return MemoryMarshal.AsBytes(pixels.AsSpan()).ToArray();
+            return v.Draft!=null?scene.BrushFrame(camera,v,pixels,response):
+                MemoryMarshal.AsBytes(pixels.AsSpan()).ToArray();
         }
 
         // The connected solve can change neighbors too. Return its actual
@@ -93,6 +95,7 @@ internal partial class Survey
         listener.Start();
         Console.WriteLine(origin+"/");
         var session=new Session();
+        var studio=new Session();
         var assignments=new AssignmentStore();
         while(true)
         {
@@ -115,7 +118,7 @@ internal partial class Survey
                 if(request.HttpMethod=="GET" && request.Url?.AbsolutePath=="/favicon.ico")
                 {response.StatusCode=204;continue;}
                 if(request.HttpMethod!="POST" || request.Headers["Origin"]!=origin ||
-                    request.ContentType!="application/json" || request.ContentLength64<1 || request.ContentLength64>(request.Url?.AbsolutePath=="/save-meshes"?8388608:65536))
+                    request.ContentType!="application/json" || request.ContentLength64<1 || request.ContentLength64>(request.Url?.AbsolutePath is "/save-meshes" or "/render"?8388608:65536))
                 {response.StatusCode=403;continue;}
                 T Read<T>()=>JsonSerializer.Deserialize<T>(request.InputStream,web)??throw new InvalidDataException();
                 byte[] data;
@@ -132,7 +135,8 @@ internal partial class Survey
                 else if(request.Url?.AbsolutePath=="/render")
                 {
                     response.ContentType="application/octet-stream";
-                    data=session.Render(Read<ViewRequest>(),response);
+                    var view=Read<ViewRequest>();
+                    data=(view.Draft==null?session:studio).Render(view,response);
                 }
                 else if(request.Url?.AbsolutePath=="/placements")
                 {
