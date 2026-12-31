@@ -29,7 +29,9 @@ Long side runs stay at ceiling height with shallow relief until the front course
 Run from the repository root with the game's Content directory.
 
 ```text
-dotnet run --project tools/cliff-audit/CliffAudit.csproj -c Release -- "<game>/Content" --mine-walls
+dotnet run --project tools/cliff-audit/CliffAudit.csproj -c Release "-p:GamePath=<game>" -- "<game>/Content" --mine-walls
 ```
+
+The installed content check covered 68 maps including the volcano template, 43,717 nonblank placements and 2,796 mesh variants across 20 mine sheets and the basalt sheet. All placements bound to a mesh and no tested joins reversed the projected rows.
 
 The audit checks placed sprite ownership, touching rows and every nonblank wall mesh in the installed mine and volcano palettes. It also includes fixture backings. Each palette and ID counts once in the mesh total, even where several layouts use it. This checks installed layouts and the sprite catalog. It cannot enumerate every arrangement generated during play.

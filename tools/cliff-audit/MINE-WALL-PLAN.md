@@ -2,6 +2,8 @@
 
 A wall that runs north–south in the map has the same vertical rise as the face it joins. The visible width of the stone in the game camera can change with orientation, occlusion and painting. The ceiling of the standard mine room is 44 source units above its floor.
 
+See the [sprite coverage report](MINE-WALL-COVERAGE.md) for the later layer and socket changes, the fallback inventory and the installed-content audit.
+
 ## Baseline
 
 Six pins in the entrance mark three bottom and top pairs. The recorded Z values below are the picked points on the visible art. A nearby unpainted return can already reach 44.
