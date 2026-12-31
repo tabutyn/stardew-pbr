@@ -6,6 +6,7 @@ internal static class ConnectedCourseChecks
 {
     internal static void Run(Action<bool,string> check)
     {
+        CheckBoundaryShelf(check);
         const int width=18,height=24;
         const string rock="outdoorsTileSheet";
         // Repeat a two-storey course outside Forest at an offset. The
@@ -109,5 +110,40 @@ internal static class ConnectedCourseChecks
         check(ShoreFit.OpenBed(rock,25,1246,false) && ShoreFit.OpenBed(rock,25,1322,false) &&
             !ShoreFit.OpenBed(rock,25,1322,true) && !ShoreFit.OpenBed("other",25,1246,false),
             "submerged art does not raise islands or erase a real bank overlay");
+    }
+
+    static void CheckBoundaryShelf(Action<bool,string> check)
+    {
+        const string rock="outdoorsTileSheet";
+        SpriteLandscape Shelf(bool east,bool broken)
+        {
+            var b=new TerrainSpriteMap.Builder(20,16,TerrainLayout.Outdoor);
+            for(int x=0;x<20;x++)
+            for(int y=0;y<16;y++)b.Add(x,y,new(rock,"Back",175,TerrainRole.Ground));
+            void Column(int x,int top,params int[] ids)
+            {
+                for(int j=0;j<ids.Length;j++)
+                    if(ids[j]>0)b.Add(east?x:19-x,top+j,new(rock,"Buildings",ids[j],TerrainRole.Wall));
+            }
+            if(east)Column(6,0,416,broken?0:391,416,441,466,491,516,541);
+            else Column(6,0,419,broken?0:394,419,444,469,494,519,544);
+            for(int x=7;x<11;x++)Column(x,4,468,493,518,543);
+            return b.Finish().Landscape!;
+        }
+
+        foreach(bool east in new[]{true,false})
+        {
+            var shelf=Shelf(east,false);
+            int X(int tile)=>(east?tile:19-tile)*16+8;
+            bool flat=true;
+            for(int y=0;y<3*16;y++)
+            {
+                flat&=shelf.Socket(X(5),y).Center==0;
+                for(int t=6;t<=10;t++)flat&=shelf.Socket(X(t),y).Center==SpriteTile.Rise;
+            }
+            float taper=shelf.Socket(X(13),7).Center;
+            check(flat && taper>0 && taper<SpriteTile.Rise && Shelf(east,true).Socket(X(7),7).Center<SpriteTile.Rise,
+                $"continuous {(east?"east":"west")} return holds the shelf above the path, preserving open slopes");
+        }
     }
 }

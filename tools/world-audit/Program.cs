@@ -135,6 +135,28 @@ void Audit(string path,xTile.Map map)
         Console.Error.WriteLine($"{path} matched {checkedPixels} contested pixels in overlapping windows");
     }
     if(!terrain.Published)throw new InvalidDataException("Skipped world construction");
+    if(standard)
+    {
+        // The north exit has two opposing walls with a two-tile lane
+        // between them. Test the assembled contacts and final published
+        // heights, including the marked grass at source pixel (678,7).
+        const int left=38*16,cropWidth=12*16;
+        var crop=Build(new(left,0,cropWidth,8*16),null);
+        void Expect(int x,int y,int height)
+        {
+            float socket=sprites.Landscape!.Socket(x,y).Center;
+            float full=terrain.Height(y*w+x),local=crop.Height(y*cropWidth+x-left);
+            if(socket!=height || full!=height || local!=height)
+                throw new InvalidDataException($"North exit at {x},{y} expected {height}, got {socket}/{full}/{local}");
+        }
+        for(int y=0;y<3*16;y++)
+        {
+            Expect(632,y,SpriteTile.Rise);
+            Expect(678,y,SpriteTile.Rise);
+            for(int x=40*16;x<42*16;x++)Expect(x,y,0);
+            for(int x=43*16;x<(y<32?49:47)*16;x++)Expect(x,y,SpriteTile.Rise);
+        }
+    }
     if(name=="Railroad")
     {
         // Use the native layers, including assignments from earlier and later

@@ -124,9 +124,8 @@ internal sealed partial class SpriteLandscape
     // inside. If a whole side course matches the exposed rock rail
     // and the next side already agrees, carry that height to the corner.
     // Compare the complete span before changing a single placement.
-    HashSet<int> AlignReturns(List<(int Index,SpriteTile Tile,TerrainSprite? Source)> buried)
+    HashSet<int> AlignReturns(Dictionary<int,SpriteTile> returns)
     {
-        var returns=buried.ToDictionary(p=>p.Index,p=>p.Tile);
         var lifted=new HashSet<int>();
         for(int i=0;i<grid.Length-Width;i++)
         {

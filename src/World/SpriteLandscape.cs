@@ -369,7 +369,8 @@ internal sealed partial class SpriteLandscape
             for(int x=flight.X/16;x<(flight.X+flight.Width)/16;x++)
                 grid[y*Width+x]=new(null,flight.Low/SpriteTile.Rise);
 
-        var lifted=AlignReturns(buried);
+        var returns=buried.ToDictionary(p=>p.Index,p=>p.Tile);
+        var lifted=AlignReturns(returns);
         LockStairSides(stairs);
         StackInfill(stacks);
         FitFlightEnds(stacks);
@@ -398,7 +399,7 @@ internal sealed partial class SpriteLandscape
         if(seaBelowField)SeatForestReturns();
         if(flexible.Count!=0)GradeFields(flexible,region,stacks,stairs);
         BuildApproaches(region);
-        JoinOpenShelves(region,stacks,lifted);
+        JoinOpenShelves(region,stacks,lifted,returns);
         ConnectLandings();
         JoinGradedSides();
         FitContacts(map,owners);
@@ -471,7 +472,8 @@ internal sealed partial class SpriteLandscape
     // same field. The height difference is local to the stone. Interpolate
     // a single surface over shared field vertices, stopping at other
     // courses, stair landings and the actual low-side contact.
-    void JoinOpenShelves(int[] region,List<(int X,int Start,int End,int Courses)> stacks,HashSet<int> lifted)
+    void JoinOpenShelves(int[] region,List<(int X,int Start,int End,int Courses)> stacks,
+        HashSet<int> lifted,Dictionary<int,SpriteTile> returns)
     {
         var fields=new Dictionary<int,List<(int X,int Y)>>();
         foreach(var (x,start,end,_) in stacks)
@@ -553,6 +555,40 @@ internal sealed partial class SpriteLandscape
                     Visit(2*i+1-x,y,d+1);
                     Visit(x,2*j+1-y,d+1);
                     Visit(2*i+1-x,2*j+1-y,d+1);
+                }
+            }
+            // A side looks flush when its fields connect around the open
+            // end. A continuous wall back to the map cut still fixes the
+            // high side at the crest. A missing piece or turn is an exit.
+            bool BoundaryReturn(int x,int y,int dx)
+            {
+                int side=x-dx;
+                if(y<2 || (uint)side>=Width || At(side,y-1).Asset?.Kind!=ReliefKind.Cap)return false;
+                var kind=dx==1?ReliefKind.EastHigh:ReliefKind.WestHigh;
+                for(int row=0;row<y-1;row++)
+                    if(!returns.TryGetValue(row*Width+side,out var wall) ||
+                        wall.Kind!=kind || wall.Boundary is {Turn:true})return false;
+                return true;
+            }
+            foreach(var (x,y) in pins)
+            for(int dx=-1;dx<=1;dx+=2)
+            {
+                if(!BoundaryReturn(x,y,dx))continue;
+                // Keep only uninterrupted turf behind this front level.
+                // Constrain existing vertices after the flood so the lift
+                // cannot spread around the end. Low contacts still win.
+                int front=y;
+                for(int u=x;(uint)u<Width && tiles.Contains(u);u+=dx)
+                {
+                    int row=0;
+                    while(Open(u,row))row++;
+                    if(Math.Abs(row-front)>1 || !pins.Contains((u,row)))break;
+                    front=row;
+                    for(int v=0;v<row;v++)
+                    {
+                        distance[v*stride+u]=0;
+                        distance[v*stride+u+1]=0;
+                    }
                 }
             }
             // A side rock already owns the strip of turf on its high
