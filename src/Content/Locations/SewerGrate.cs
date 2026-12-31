@@ -246,15 +246,11 @@ internal sealed partial class Terrain
             if(cliff.StairThroughStone(col,row))
             {
                 ClearSurfaceDetail(i);
-                returnDetail.Remove(i);
                 SetIncline(i,Stair(row),Stair(row+1));
                 paintedReturns.Add(i);
                 continue;
             }
             var cell=new BankCell(Height(col,row),Height(col+1,row),Height(col+1,row+1),Height(col,row+1));
-            // The reconstructed cheek owns this whole pixel. Retire
-            // the narrower facets from the provisional stair fit.
-            returnDetail.Remove(i);
             SurveyCell(x,y,cell,true);
             paintedReturns.Add(i);
             HasSewerGrates=true;

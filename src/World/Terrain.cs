@@ -8,7 +8,7 @@ internal readonly record struct TileInfo(bool Water, bool Deck=false, int? Surfa
     int? WaterZ=null, Kind? Material=null, int CliffFoot=0, int Stair=0, bool Walkable=false, int Side=0, byte TaperFoot=0, byte GrassRim=0, byte ArchFoot=0,
     bool CliffOpening=false, SpriteKey? Section=null, bool DesertRim=false, bool HiddenStairCheek=false, bool EastApron=false,
     bool TreehouseTread=false, bool OrbitBackdrop=false, bool TreehouseLong=false, bool TreehouseWall=false,bool GorgeBed=false,bool QuarryLanding=false,bool WestGorgeLanding=false,bool IslandWestLanding=false,bool MineCeiling=false,bool BeachPier=false,bool SewerChannel=false,bool QuarryShoulder=false,bool ForestFarmRim=false,bool QuarryUpperToe=false,bool QuarryEastSide=false,bool IslandOutlet=false,byte BackwoodsBand=0,byte TrackSupport=0,bool IslandTrailReturn=false,bool IslandSandCrossing=false,bool IslandCavern=false,bool IslandCavernShrub=false,bool IslandShore=false,bool IslandEastShelf=false,bool IslandEastReturn=false,bool HilltopShoulder=false,int NorthBank=0,bool Molten=false,
-    short? NativeWalk=null, WalkLevels.Grade? NativeGrade=null, GroundRelief.Finish GroundFinish=default,CliffProfile? Cliff=null,bool StairCrown=false,bool GroveTerrace=false,bool GroveSand=false,bool HilltopCreek=false,bool GorgeSpur=false,bool TownTerrace=false,bool TownStoneStairs=false,bool NativeFlat=false,bool WildernessRim=false,bool MeadowCliff=false,WalkLevels.NativeStair? NativeStair=null,bool BeachEastReturn=false,byte RiverlandRim=0,bool WildernessPerimeter=false,bool IslandOutletShell=false,bool FourCornersCenter=false,bool FourCornersPond=false,bool BusStopBluff=false,bool MeadowCreek=false,bool FourCornersWest=false,bool IslandSoutheastCliff=false,bool CalderaLava=false,bool GroveEastShelf=false,bool MeadowBridge=false,bool MeadowBridgeLanding=false,bool TownStoneDeck=false,bool SiteSurface=false,bool PairedApproach=false,bool TimberDeck=false,bool LakeGorge=false,bool BusStopRim=false)
+    short? NativeWalk=null, WalkLevels.Grade? NativeGrade=null, GroundRelief.Finish GroundFinish=default,CliffProfile? Cliff=null,bool StairCrown=false,bool GroveTerrace=false,bool GroveSand=false,bool HilltopCreek=false,bool GorgeSpur=false,bool TownTerrace=false,bool TownStoneStairs=false,bool NativeFlat=false,bool WildernessRim=false,bool MeadowCliff=false,WalkLevels.NativeStair? NativeStair=null,byte RiverlandRim=0,bool WildernessPerimeter=false,bool IslandOutletShell=false,bool FourCornersCenter=false,bool FourCornersPond=false,bool BusStopBluff=false,bool MeadowCreek=false,bool FourCornersWest=false,bool IslandSoutheastCliff=false,bool CalderaLava=false,bool GroveEastShelf=false,bool MeadowBridge=false,bool MeadowBridgeLanding=false,bool TownStoneDeck=false,bool SiteSurface=false,bool PairedApproach=false,bool TimberDeck=false,bool LakeGorge=false,bool BusStopRim=false)
 {
     internal TerrainPlan? Plan {get;init;}=null;
     // Estimated support is a fallback for uncovered fields. A supplied
@@ -924,7 +924,7 @@ internal sealed partial class Terrain
                 else SetIncline(y*w+x,IslandTreehouseArt.Height(row),IslandTreehouseArt.Height(row+1));
             }
         world.Stage=SurfaceInput.Stone;
-        if(!f.DetachedCliffs)FitSideReturns(f.Profiles);
+        if(!f.DetachedCliffs)FitSideReturns();
         if(hilltop && f.Profiles!=null)
         {
             FitHilltopNorthShelf(f.Profiles,f.Area);
@@ -1028,7 +1028,6 @@ internal sealed partial class Terrain
         FitCalderaCrown(f);
         FitNativeCliffTurns(f);
         if(f.Profiles is {WoodlandCliffEnds.Count:>0} woodlandEnds)TrimWoodlandEnds(woodlandEnds,f.Area.Y);
-        FitBeachFarmEastReturn(f.Area);
         FitRiverlandRims(f);
         FitFlowerDanceCove(f);
         FitIslandSoutheastCliffs(f);
@@ -1049,7 +1048,6 @@ internal sealed partial class Terrain
         if(hilltop)FitHilltopShelves(f);
         if(!f.DetachedCliffs && f.Profiles is {WetCliffs.Count:>0} coastal)FitWetCliffs(coastal);
         if(f.Profiles is {SewerGrates.Count:>0} sewer)FitSewerGrates(f,sewer);
-        MatchReturnEdges();
         FitPaintedEnds(f);
         world.Stage=SurfaceInput.Shore;
         FitTidal(f);
@@ -1609,7 +1607,7 @@ internal sealed partial class Terrain
         var (a,b)=Edges(i);
         return Vector3.Normalize(new Vector3(0,a-b,1-(a-b)));
     }
-    public float Height(int i)=>GradedCourse(i)?CourseHeight(i):HasCorners(i)?Corners(i).Center:Traced(i)||IsRamp(i)?world.Cell(i).Center:elevation[i]+(face[i] switch {0 or 11 or 13=>0,1=>.5f,2 or 4=>.25f,9=>1,_=>.75f});
+    public float Height(int i)=>HasCorners(i)?Corners(i).Center:Traced(i)||IsRamp(i)?world.Cell(i).Center:elevation[i]+(face[i] switch {0 or 11 or 13=>0,1=>.5f,2 or 4=>.25f,9=>1,_=>.75f});
     // Actor feet and sprite fronts are boundaries, not texel centers.
     public float Support(int x,int foot)
     {
@@ -1648,7 +1646,6 @@ internal sealed partial class Terrain
     float BareSupport(int x,int foot)
     {
         int i=Math.Clamp(foot-1,0,h-1)*w+Math.Clamp(x,0,w-1);
-        if(GradedCourse(i))return CourseEdges(i).Bottom;
         if(HasCorners(i))return Corners(i).Bottom;
         if(foot>0 && foot<h)
         {
@@ -1660,13 +1657,7 @@ internal sealed partial class Terrain
     public float Slope(int i)=>face[i] switch {2 or 3=>-.5f,4 or 5=>.5f,9=>-1,_=>0};
     public Vector3 FaceNormal(int i)
     {
-        if(GradedCourse(i))
-        {
-            if(ReturnDetail(i) is not { } parts)return Corners(i).Normal;
-            var n=parts[parts.Length/2].Normal;
-            if((parts.Length&1)==0)n+=parts[parts.Length/2-1].Normal;
-            return Vector3.Normalize(new Vector3(n.X*parts.Length,n.Y,n.Z));
-        }
+        if(GradedCourse(i))return Corners(i).Normal;
         if(!Traced(i))return Vector3.Normalize(new Vector3(-Slope(i),1,0));
         var (a,b)=Edges(i);
         float slope=(CrossSlope(i)+CrossSlope(i+w))*.5f;
@@ -1685,7 +1676,7 @@ internal sealed partial class Terrain
             {
                 if(Traced(i) || GradedCourse(i))
                 {
-                    var (a,b)=GradedCourse(i)?CourseEdges(i):Edges(i);
+                    var (a,b)=GradedCourse(i)?(Corners(i).Top,Corners(i).Bottom):Edges(i);
                     float start=y+a,end=y+1+b;
                     int first=(int)MathF.Ceiling(MathF.Min(start,end)-.5f);
                     int last=(int)MathF.Ceiling(MathF.Max(start,end)-.5f)-1;

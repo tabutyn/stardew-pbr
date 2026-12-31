@@ -9,24 +9,37 @@ internal static class FarmKitchen
     internal static int Tile(int x,int y)=>x==0
         ?y switch {0=>191,1=>203,2 or 4=>215,3=>228,5=>227,6=>239,_=>-1}
         :x>=1 && x<=5 && y>=0 && y<3?144+x+12*y:-1;
-    internal static bool Recognized(Func<int,int,bool,int> index)=>
-        index(0,0,false)==191 && index(0,1,false)==203 &&
-        Enumerable.Range(1,5).All(x=>index(x,2,false)==Tile(x,2) && index(x,0,true)==Tile(x,0));
+    // Cabinet and side runs can be separated by a doorway. Each has
+    // its own complete source signature and can move independently.
+    internal static bool Cabinets(Func<int,int,bool,int> index)=>
+        Enumerable.Range(0,5).All(x=>index(x,2,false)==Tile(x+1,2) && index(x,0,true)==Tile(x+1,0));
+    internal static int SideLength(Func<int,int> index,int rows)
+    {
+        if(rows<7 || index(0)!=191 || index(1)!=203)return 0;
+        int i=2;
+        while(i<rows && index(i)==215)i++;
+        if(i<3 || i>=rows || index(i++)!=228)return 0;
+        int start=i;
+        while(i<rows && index(i)==215)i++;
+        return i>start && i+1<rows && index(i)==227 && index(i+1)==239?i+2:0;
+    }
+    internal static int Depth(int height)=>Math.Max(76,height-36);
 }
 
 internal sealed partial class Builder
 {
-    void KitchenCase(Design model)
+    void KitchenCase(Design model,int height)
     {
         if(model==Design.KitchenSide)
         {
             // The upright corner is flush with the two rear cupboards.
             // South of it the inset counter occupies just the right ten
             // columns, with a continuous high rail against the west wall.
-            Box(0,16,64,76,0,36);
-            Box(0,6,4,64,0,31);
-            Box(6,15,6,64,0,11);
-            Box(6,16,5,64,11,13);
+            int end=FarmKitchen.Depth(height)-12;
+            Box(0,16,end,end+12,0,36);
+            Box(0,6,4,end,0,31);
+            Box(6,15,6,end,0,11);
+            Box(6,16,5,end,11,13);
             Box(0,16,0,5,0,10);
             Box(0,16,4,6,10,16);
             Box(8,13,42,46,13,17);

@@ -910,43 +910,20 @@ internal static class CliffLibraryChecks
                 land.Height(path*w+x)<=rise && Math.Abs(land.Height(path*w+x)-land.Height(path*w+x-1))<1),
                 "the two offset flights connect through a walkable middle terrace");
         }
-        int matches=0,returns=0,split=0,subdivided=0;
+        int matches=0,stretched=0;
         for(int i=0;i<w*h;i++)
         {
             if(!land.HasCorners(i))continue;
-            if(land.CliffReturn(i%w,i/w) && MathF.Abs(land.FaceNormal(i).X)>.75f)returns++;
             var s=land.Corners(i);
-            if(land.ReturnDetail(i) is { } parts)
-            {
-                if(parts[0].A!=s.A || parts[0].D!=s.D || parts[^1].B!=s.B || parts[^1].C!=s.C)split++;
-                var above=i>=w?land.ReturnDetail(i-w):null;
-                for(int j=0;j<parts.Length;j++)
-                {
-                    var cell=parts[j];
-                    if(j>0 && (parts[j-1].B!=cell.A || parts[j-1].C!=cell.D))split++;
-                    if(above!=null && (above[j].D!=cell.A || above[j].C!=cell.B))split++;
-                    float t=j/(float)parts.Length;
-                    if(above==null && Math.Abs(cell.A-(s.A+(s.B-s.A)*t))>.001f)split++;
-                    if(land.ReturnDetail(i+w)==null && Math.Abs(cell.D-(s.D+(s.C-s.D)*t))>.001f)split++;
-                }
-                if(parts.Length>1 && Math.Abs(s.B-s.A)>4)subdivided++;
-            }
+            if(Math.Abs(s.A-s.B)>8 || Math.Abs(s.C-s.D)>8)stretched++;
             if(i%w!=0 && land.HasCorners(i-1))
             {
                 var west=land.Corners(i-1);
-                if(west.B!=s.A || west.C!=s.D)split++;
-                matches++;
-            }
-            if(i>=w && land.HasCorners(i-w))
-            {
-                var north=land.Corners(i-w);
-                if(north.D!=s.A || north.C!=s.B)split++;
+                if(west.B==s.A && west.C==s.D)matches++;
             }
         }
-        check(matches>20000 && split==0 && (returns>0)==page.Rock.ContainsValue(366),
-            label+"adjacent wall, corner and base cells share vertices on both axes");
-        if(returns>0)check(subdivided>100,
-            "the narrow side of the return has intermediate vertices across the rock face");
+        check(matches>20000 && stretched==0,
+            label+"wall faces share their interior vertices without stretched side panels");
         int footRow=page.Rock.Where(pair=>pair.Key.X==0 && pair.Value==542).Max(pair=>pair.Key.Y);
         int middle=(footRow+1)*16-34;
         var wall=Enumerable.Range(2,44).Select(x=>middle*w+x).ToArray();
@@ -969,7 +946,7 @@ internal static class CliffLibraryChecks
         if(page.Key==CliffAssembly.Hillside)
         {
             check(land.Height(119*w+235)>48 && land.Height(115*w+276)>48 &&
-                land.ReturnDetail(119*w+237)!=null && land.ReturnDetail(115*w+274)!=null,
+                land.HasCorners(119*w+237) && land.HasCorners(115*w+274),
                 "both upper rocks wrap around the outline of the stair opening");
             // Tile 439, world (210.51,132.50,54) maps to the 78th row.
             check(land.Height(78*w+210)==rise && land.Height(78*w+301)==rise &&

@@ -11,6 +11,7 @@ internal partial class Survey
         readonly int w,h,season;
         readonly byte[] rgb;
         readonly xTile.Map native;
+        readonly bool interior;
         readonly CaveCourses? caves;
         readonly byte[]? minePaint;
         readonly ushort[]? mineIds;
@@ -19,6 +20,7 @@ internal partial class Survey
         internal readonly Dictionary<SpriteKey,TerrainRole> Assignments;
         internal readonly IReadOnlyDictionary<SpriteKey,SpriteTile.Piece> Models;
         internal Scene Scene {get;private set;}=null!;
+        internal InteriorFrame.Receipt? Room {get;private set;}
         internal WorldMesh Mesh {get;private set;}=null!;
 
         internal Terrain.RockPlacement[] Rocks {get;private set;}=Array.Empty<Terrain.RockPlacement>();
@@ -39,6 +41,7 @@ internal partial class Survey
                 Array.Fill(minePaint,MineLobbyArt.Void);
                 mineIds=new ushort[w*h];
             }
+            interior=caves==null && InteriorFrame.Applies(map,path[5..]);
             Assignments=assignments;Models=models;
             this.season=season;
             Landscape(map,path,this);
@@ -54,7 +57,7 @@ internal partial class Survey
 
         internal void Paint(int x,int y,string layer,string sheet,int id,Func<int,int,uint> pixel)
         {
-            if((uint)x>=w/16 || (uint)y>=h/16)return;
+            if(interior || (uint)x>=w/16 || (uint)y>=h/16)return;
             byte owner=(byte)(Array.IndexOf(names,layer)+1);
             bool stone=caves!=null && (DungeonArt.TerrainSheet(sheet) || VolcanoArt.Sheet(sheet)) &&
                 caves.Mesh(16*x,16*y,id)?.Index==id;
@@ -101,9 +104,12 @@ internal partial class Survey
             if(sprites.Stamps().Any(s=>s.Item3.Family=="outdoorsTileSheet") &&
                 Seasonal("Maps/spring_outdoorsTileSheet") is {Width:400,Height:>=352} art)
                 frame.World.Rock=RockSurface.Atlas((x,y)=>BitConverter.ToUInt32(art.Bytes,(y*art.Width+x)*4));
+            if(interior)frame=InteriorFrame.Build(native,name,frame,
+                sheet=>Seasonal(sheet)??sheets.GetValueOrDefault(sheet),ownership);
             Scene=new Scene(frame);
             Mesh=Camera.Prepare(Scene);
-            if(Scene.Terrain is not { } terrain)return;
+            if(interior)Room=InteriorFrame.Measure(Scene,Mesh);
+            if(interior || Scene.Terrain is not { } terrain)return;
             Rocks=terrain.PublishedRocks().ToArray();
             // A ground stamp can live on Buildings. A rock may be split
             // across layers. The world publishes the visible parts of both
@@ -132,7 +138,7 @@ internal partial class Survey
         bool isolated;
         void TerrainPaint(bool isolate)
         {
-            if(isolated==isolate)return;
+            if(interior || isolated==isolate)return;
             original??=rgb.ToArray();
             if(ground==null)
             {

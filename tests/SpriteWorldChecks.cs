@@ -180,9 +180,9 @@ internal static class SpriteWorldChecks
             check(End(0)==End(16) && middle>End(0)+1 && model.Max.Z==rise,
                 $"rock {id} casts a shaped crest with flat sockets from its indexed vertices");
         }
-        check(SpriteTile.Get(new(Rock,494)).Model.Vertices.Where(v=>v.X>=14).All(v=>v.Z==0) &&
-            SpriteTile.Get(new(Rock,491)).Model.Vertices.Where(v=>v.X<=2).All(v=>v.Z==0),
-            "exposed rock ends meet the floor at the two transparent rail columns on both sides");
+        check(Enumerable.Range(0,16).All(v=>SpriteTile.Get(new(Rock,494)).Cell(15,v)==default &&
+            SpriteTile.Get(new(Rock,491)).Cell(0,v)==default),
+            "exposed rock ends meet the floor with a whole outer texel on both sides");
         RigidTerraces(check);
         Returns(check);
         WholeLibrary(check);
@@ -600,10 +600,10 @@ internal static class SpriteWorldChecks
                         Math.Abs(v-Surface(outside))<.001f;
                     continue;
                 }
-                // At the corner the outer strip is the rigid bevel,
+                // At the corner the outer strip belongs to the rock,
                 // while the approach continues independently behind it.
                 int column=outside%scene.W;
-                continuous&=terrain.Height(inside)==run.Shelf && v<run.Shelf &&
+                continuous&=terrain.Height(inside)==run.Shelf && v<=run.Shelf &&
                     v==seat.Mount+seat.Cell(column%16,row%16).Center &&
                     Math.Abs(terrain.Support(column,row+1)-run.Surface(column,row).Bottom)<.001f;
             }
@@ -1274,14 +1274,14 @@ internal static class SpriteWorldChecks
             var west=SpriteTile.Get(new(Rock,(j==0?445:466+25*j)));
             for(int v=0;v<16;v++)
             {
-                for(int u=0;u<10;u++)
-                    shelf&=left.Cell(u,v).Center==SpriteTile.Rise && right.Cell(u+6,v).Center==SpriteTile.Rise;
-                if(j>=2)shelf&=left.Cell(12,v).Center<SpriteTile.Rise && right.Cell(3,v).Center<SpriteTile.Rise;
+                for(int u=0;u<15;u++)
+                    shelf&=left.Cell(u,v).Center==SpriteTile.Rise && right.Cell(u+1,v).Center==SpriteTile.Rise;
+                if(j>=2)shelf&=left.Cell(15,v).Center<SpriteTile.Rise && right.Cell(0,v).Center<SpriteTile.Rise;
                 shelf&=left.Cell(15,v).B==east.Cell(0,v).A && left.Cell(15,v).C==east.Cell(0,v).D &&
                     right.Cell(0,v).A==west.Cell(15,v).B && right.Cell(0,v).D==west.Cell(15,v).C;
             }
         }
-        check(shelf,"both turf returns keep ten flat texels and expose the flared stone ends and meet the exposed rock exactly");
+        check(shelf,"both turf returns keep fifteen flat texels and meet the exposed rock exactly");
 
         // The toe at the end of a return can touch the next cap
         // directly. This must not add a storey to the grass beside it.
@@ -1432,10 +1432,16 @@ internal static class SpriteWorldChecks
         }),"diagonal courses use sculpted sprite surfaces, including the returns");
         check(new[]{391,394,416,419}.All(id=>{
             var tile=SpriteTile.Get(new(Rock,id));
-            var side=tile.Panels.ToArray().Where(p=>p.RockSide).ToArray();
-            return side.Length==32 && side.All(p=>Math.Abs(p.B.Z-p.A.Z)==SpriteTile.Rise/2) &&
-                side.All(p=>p.B.X>p.A.X && p.C.X>p.D.X);
-        }),"narrow returns use both native rock columns without subdividing a camera ray");
+            int cut=id is 394 or 419?15:1;
+            return tile.Panels.ToArray().All(p=>!p.RockSide) && Enumerable.Range(0,16).All(v=>{
+                var l=tile.Cell(cut-1,v);
+                var r=tile.Cell(cut,v);
+                return l.A==l.B && r.A==r.B && Math.Abs(l.B-r.A)==SpriteTile.Rise;
+            });
+        }),"narrow returns split at the source column without a face joining floor and shelf");
+        check(TerrainCatalog.Registered().All(key=>TerrainCatalog.Body(key).Panels.ToArray().All(p=>
+            Math.Abs(p.B.Z-p.A.Z)<=8 && Math.Abs(p.C.Z-p.D.Z)<=8)),
+            "no baked texel stretches across more than half a tile of side relief");
         var end=SpriteTile.Get(new(Rock,494));
         var lower=SpriteTile.Get(new(Rock,519));
         check(end.Cell(5,6).A-end.Cell(0,6).A>2.5f && lower.Cell(9,6).A-lower.Cell(0,6).A>3 &&

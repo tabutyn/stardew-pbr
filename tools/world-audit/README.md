@@ -16,6 +16,21 @@ Use [the architecture audit](ARCHITECTURE-AUDIT.md) to compare full maps, overla
 
 Add `--joins` to inspect all four sides of each structural tile adjacent to ground, including accepted level relationships. For every initially flush border the scanner compares both ends of all 16 texel edges with the final `GroundEdge` vertices. The JSON on stderr lists the two tiles, maximum vertical gap and writers at the worst sample in `lost`. Use `--architecture` alongside it for a separate comparison of the upper and lower landings of disputed links. Inspect wet edges and stair transitions before interpreting a difference as a gap in the mesh.
 
+## Checking installed interiors
+
+Build WorldAudit and the [hosted Sprite Atlas](../sprite-atlas/README.md) from the same checkout. Set `content` to the installed Content directory. Start the Atlas on the same content before the second command.
+
+```sh
+dotnet tools/world-audit/bin/Release/net8.0/WorldAudit.dll "$content" --interiors > rooms.tsv
+node tools/sprite-atlas/check-interiors.cjs rooms.tsv 47831
+```
+
+The scanner checks the installed room inventory by sheet family, map properties and special shared-sheet inputs. It lists standalone renovation and spouse fragments separately. The chamber uses a terrain mesh. A fixtures entry uses registered models, which can include their own wall geometry. The ordinary terrain scan covers the separate mine layouts.
+
+The report counts joined wall spans, trim owners, fixture owners, physical model triangles and ground patches. Cutaway trim can have a painted cap without a physical wall. GameRaised and OrbitRaised count visible surface samples above two world units at the game angle and at an oblique angle. Both views must reuse the scene and see relief. The FarmHouse also checks the connected rear wall, side masks, open floor, entry and upgraded kitchen runs.
+
+The second command renders every reported asset through the hosted Atlas and compares the counts and geometry fingerprint. This includes ground corners, painted and physical model vertices, placement information and pixel owners. Both checks use installed maps and first animation frames. They do not load a player save or certify every inferred wall visually.
+
 ## Reading the results
 
 The first scan loads each nonlocalized map, classifies its layers and tile properties, and checks the published terrain at every source pixel. The columns report the map, input layout, projected pixels, rock face pixels, ramp pixels, water receivers and contributing stages. `Legacy` is the name of the metadata input for maps without a recognized landscape assembly. These include the Desert and Tunnel. They use the same final surface builder. The scan checks finite heights and rock normals, ownership of fractional contacts, and the final surface under Railroad review pin 243c9a25. It also checks the slope through the marked face and the track bed between portals.

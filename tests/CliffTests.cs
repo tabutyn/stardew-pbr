@@ -1100,9 +1100,10 @@ internal static class CliffTests
             map.Corners(20*width+far).A==map.Edges(20*width+far-1).Top &&
             map.Support(tread,48)==0 && map.Level(tread-8,84)==0,
             "the Mountain stone cheeks meet the original ramp without obstructing the lower trail");
-        check(map.ReturnDetail(16*width+tread-2) is { } sections &&
-            crop.ReturnDetail(tread-2) is { } clipped && sections.SequenceEqual(clipped),
-            "cropping the Mountain stair does not flatten the first row of its sculpted side");
+        check(Enumerable.Range(0,width*80).All(i=>map.Height(16*width+i)==crop.Height(i) &&
+            map.HasCorners(16*width+i)==crop.HasCorners(i) &&
+            (!crop.HasCorners(i) || map.Corners(16*width+i)==crop.Corners(i))),
+            "cropping the Mountain stair preserves the rock faces and the tread cut");
     }
 
     static void GrassApproach(Action<bool,string> check)

@@ -171,6 +171,26 @@ internal static class IndoorChecks
 
     internal static void Run(Action<bool,string> check)
     {
+        var layout=new IndoorWall.Stamp[12,10];
+        for(int x=1;x<=10;x++)
+        for(int y=1;y<=7;y++)
+            layout[x,y]=y<=3?IndoorWall.Stamp.Block:IndoorWall.Stamp.Floor;
+        layout[5,3]=IndoorWall.Stamp.Opening;
+        layout[10,3]=IndoorWall.Stamp.Trim;
+        layout[2,5]=IndoorWall.Stamp.Block;
+        var roomSpans=IndoorWall.Join(IndoorWall.RearCourses(layout));
+        check(roomSpans.Count==8 && roomSpans[("rear",1,1)]==new IndoorWall.Span(16,16,80,64) &&
+            roomSpans[("rear",6,1)]==new IndoorWall.Span(96,16,160,64),
+            "indoor rear courses follow the floor and stop at the doorway and return trim");
+        var isolated=new IndoorWall.Stamp[8,8];
+        for(int x=1;x<=6;x++)
+        for(int y=1;y<=6;y++)isolated[x,y]=y==3?IndoorWall.Stamp.Block:IndoorWall.Stamp.Floor;
+        check(!IndoorWall.RearCourses(isolated).Any() &&
+            IndoorWall.RearCourses(isolated,muralRows:4).Count(c=>c.Top==1 && c.Bottom==4)==6,
+            "a one-row obstacle needs a confirmed continuous wall painting behind it");
+        for(int x=1;x<=6;x++)isolated[x,2]=IndoorWall.Stamp.Block;
+        for(int x=1;x<=6;x++)isolated[x,0]=IndoorWall.Stamp.Floor;
+        check(!IndoorWall.RearCourses(isolated).Any(),"a free-standing obstacle with floor behind it stays separate from the shell");
         var spans=IndoorWall.Join(new[]{
             new IndoorWall.Column("back",2,1,5),new IndoorWall.Column("back",3,1,5),
             new IndoorWall.Column("back",5,1,5),new IndoorWall.Column("side",4,1,5),

@@ -6,9 +6,6 @@ internal static class BeachFarmWalk
     static readonly GroundRamp Flight=new(Left*16,Right*16,Top*16+GroundRamp.CapInset,Bottom*16,WalkLevels.Rise,0,0,0)
         {High=WalkLevels.Rise*.8f};
 
-    internal static bool NativeEastReturn(Func<int,int,int> wall,Func<int,int,int> sand)=>
-        (wall(49,8),wall(49,9),wall(49,10),wall(49,11),wall(49,12),sand(50,10))==(369,394,419,444,469,39);
-
     internal static WalkLevels.Plan? Measure(int width,int height,Func<int,int,int> board,
         Func<int,int,int> ground,Func<int,int,int> sand,Func<int,int,int> rock,Func<int,int,bool> dry)
     {
@@ -43,31 +40,5 @@ internal static class BeachFarmWalk
             grades[y*width+x]=new((short)z,(short)(z-step));
         }
         return new(levels,grades,new[]{new WalkLevels.NativeStair(Flight,31)});
-    }
-}
-
-internal sealed partial class Terrain
-{
-    void FitBeachFarmEastReturn(MapWindow area)
-    {
-        if(!tiles.Any(tile=>tile.BeachEastReturn))return;
-        int left=Math.Max(0,784-area.X),right=Math.Min(w,800-area.X);
-        int top=Math.Max(0,144-area.Y),bottom=Math.Min(h,192-area.Y);
-
-        // The straight return above the lower stone has a six-pixel
-        // bevel. Retain it when the preceding crest is outside the capture.
-        float Z(int x)=>WalkLevels.Rise*(1-Smooth((area.X+x-794)/6f));
-        for(int x=left;x<right;x++)
-        {
-            float west=Z(x),east=Z(x+1);
-            var cell=new BankCell(west,east,east,west);
-            for(int y=top;y<bottom;y++)
-            {
-                int i=y*w+x;
-                if(!Tile(x,y).BeachEastReturn || Bank(i) || CoastAt(x,y)!=null || IsRamp(i))continue;
-                returnDetail.Remove(i);
-                SurveyCell(x,y,cell,west!=east);
-            }
-        }
     }
 }

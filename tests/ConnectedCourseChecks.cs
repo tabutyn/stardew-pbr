@@ -154,6 +154,13 @@ internal static class ConnectedCourseChecks
         var book=new TerrainSculpt(1,new(){{top,tile}},
             new[]{new TerrainSculpt.Border(new[]{top+"/2",bottom+"/0"},edge)},
             new[]{new TerrainSculpt.Junction(new[]{top+"/2",bottom+"/1"},.625f)});
+        var side=new SpriteKey(family,419);
+        var shoulderEdit=new float[225];
+        shoulderEdit[7*15+14]=.25f; // X 15, Y 8. Two heights at one projected vertex.
+        var edited=(TerrainSculpt.Empty with { Tiles=new(){{family+"#419",tile with {Heights=shoulderEdit}}} }).Compile()[side];
+        check(edited.Model.Indices.SequenceEqual(TerrainCatalog.Body(side).Model.Indices) &&
+            edited.Cell(14,8).B==SpriteTile.Rise+.25f && edited.Cell(15,8).A==.25f,
+            "a sculpt on the cut moves both endpoints without joining the shelf to the floor");
         var path=Path.Combine(Path.GetTempPath(),Guid.NewGuid().ToString("N")+".meshes.json");
         var store=new SculptStore(path);
         try
@@ -169,9 +176,13 @@ internal static class ConnectedCourseChecks
                 var model=TerrainCatalog.Body(id).Model;
                 int panel=Math.Min(y,15)*16+Math.Min(x,15);
                 int corner=y==16?(x==16?2:5):(x==16?1:0);
-                return store.Models[id].Model.Vertices[n].Z-model.Vertices[model.Indices[6*panel+corner]].Z;
+                int vertex=model.Indices[6*panel+corner];
+                return store.Models[id].Model.Vertices[vertex].Z-model.Vertices[vertex].Z;
             }
-            check(v.Length==289 && Enumerable.Range(0,289).All(i=>v[i].X==i%17 && Math.Abs(v[i].Y-v[i].Z-i/17)<.0001f)
+            var original=TerrainCatalog.Body(key).Model;
+            check(v.Length==original.Vertices.Length && Enumerable.Range(0,v.Length).All(i=>
+                v[i].X==original.Vertices[i].X &&
+                Math.Abs(v[i].Y-v[i].Z-(original.Vertices[i].Y-original.Vertices[i].Z))<.0001f)
                 && Shift(key,144)==1.5f && Shift(below,144)==0,"sculpt preserves every projected vertex and isolates the interior");
             check(Shift(key,280)==.375f && Shift(below,8)==.375f && Shift(key,288)==.625f && Shift(below,16)==.625f,
                 "opposite edges and incident corners read one displacement each");

@@ -140,20 +140,6 @@ internal sealed partial class WorldAssembly : WorldPrimitives
                     var cell=land.Corners(i);
                     float topRight=cell.B,bottomRight=cell.C;
                     x++;
-                    if(land.GradedCourse(i) && land.ReturnDetail(i) is { } parts)
-                    {
-                        for(int j=0;j<parts.Length;j++)
-                        {
-                            var part=parts[j];
-                            float l=first+j/(float)parts.Length,r=first+(j+1)/(float)parts.Length;
-                            // Each part spans a fraction of a projected pixel.
-                            var n=part.Normal;
-                            n.X*=parts.Length;
-                            Quad(new(l,y+part.A,part.A),new(r,y+part.B,part.B),
-                                new(r,y+1+part.C,part.C),new(l,y+1+part.D,part.D),Vector3.Normalize(n));
-                        }
-                        continue;
-                    }
                     bool across=land.CrossGrade(i) && cell.A==cell.D && cell.B==cell.C;
                     if(across)
                     {
@@ -187,7 +173,7 @@ internal sealed partial class WorldAssembly : WorldPrimitives
                     {
                         while(x<w && !BackdropAt(x,y) &&
                             (land.CrossGrade(y*w+x) || land.GradedCourse(y*w+x)) &&
-                            land.ReturnDetail(y*w+x)==null && land.Corners(y*w+x)==cell)x++;
+                            land.Corners(y*w+x)==cell)x++;
                     }
                     var a=new Vector3(first,y+cell.A,cell.A);
                     var b=new Vector3(x,y+topRight,topRight);

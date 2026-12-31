@@ -434,6 +434,7 @@ internal sealed partial class Builder
         if(TransportArt.IsModel(shape))return Transport(shape,width,height);
         var b=new Builder{streetWidth=width};
         var shell=Shell(shape);
+        if(shape==Design.KitchenSide)shell.Depth=FarmKitchen.Depth(height);
         // The two end tiles and at least one feed tile form a complete
         // bay. Scale that minimum profile as a unit for smaller previews.
         int feedWidth=Math.Max(48,width);

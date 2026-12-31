@@ -263,16 +263,6 @@ internal sealed class CliffProfile
         }
     }
 
-    internal float SideRock(float along,float row)
-    {
-        // Wrap the adjacent sheet and interpolate both axes so
-        // fractional samples cannot step across a stone joint.
-        int u=(int)MathF.Floor(along),v=(int)row;
-        float Column(int x)=>Relief(x&15,v)*(1-(row-v))+Relief(x&15,v+1)*(row-v);
-        float a=Column(u),b=Column(u+1),t=along-u;
-        return .15f*((Column(u-1)+2*a+b)*(1-t)+(a+2*b+Column(u+2))*t);
-    }
-
     // The little clumps rooted in a seam belong to the wall. Trace their
     // spring silhouette separately from the continuous grass at the lip.
     byte[]? blades;
@@ -577,9 +567,8 @@ internal sealed partial class Terrain
         return true;
     }
 
-    // Match the painted stair opening before blending the surviving
-    // face into the boards. A single median width leaves a flat strip
-    // through the stone at each turn of the outline.
+    // Cut the painted opening on whole texels. The cheek and
+    // the boards each keep their own side of the boundary.
     void JoinStairCheek(SpriteProfiles art,GroundRamp ramp,int edge,int step,int foot)
     {
         // The same end stack may finish flush with the last board,
@@ -613,20 +602,16 @@ internal sealed partial class Terrain
             return IsFace(i)?Height(i)+.5f:Level(outer,y);
         }
 
-        // Keep a single connected skin. Resolve the narrow turn more
-        // finely than a source pixel so it can carry the side of a rock
-        // without a wall across the open stair or the path at its foot.
-        const int parts=8;
+        // Sample the wall and the approach independently. The first
+        // painted column can be much higher than the last exposed tread.
         int origin=end-64,high=Math.Max(ramp.Shelf,(int)MathF.Ceiling(ramp.High));
-        var near=new float[parts*width+1];
+        var near=new float[width+1];
         var far=new float[near.Length];
         void Row(int y,float[] vertices)
         {
             float floor=Math.Clamp(ramp.Z(y),ramp.Low,ramp.High);
             float boundary=Boundary(y);
             vertices[^1]=boundary;
-            int Gap(int offset)=>gaps[Math.Clamp(y-top+offset,0,gaps.Length-1)];
-            float gap=(Gap(-3)+2*Gap(-2)+3*Gap(-1)+3*Gap(0)+2*Gap(1)+Gap(2))/12f;
             int row=y-origin;
             float Front(int d)
             {
@@ -649,37 +634,10 @@ internal sealed partial class Terrain
                 if(HasCorners(i))return step<0?Corners(i).C:Corners(i).D;
                 return IsRamp(i)?Edges(i).Bottom:Height(i);
             }
-            float a=Front(0),b=Rim(0);
-            // The end rock starts flush with the cap and drops to the
-            // tread where its painted face reaches the lower landing.
-            float shoulder=Smooth((ramp.Bottom-8-y)/48f);
-            float nearHeight=Math.Clamp(floor+(b-ramp.High)*shoulder,floor,Math.Max(floor,b));
-            vertices[0]=nearHeight;
             for(int d=0;d<width;d++)
             {
-                float next=Front(d+1),lip=d+1==width?Boundary(top):Rim(d+1);
-                for(int j=1;j<=parts;j++)
-                {
-                    if(d==width-1 && j==parts)break;
-                    float t=j/(float)parts;
-                    float wall=a+(next-a)*t,cap=b+(lip-b)*t;
-                    // End boulders face out over the lower landing. Only the
-                    // narrow return next to the stair turns into the flight.
-                    float widthOfTurn=3.4f-2.3f*Smooth((row-12)/16f);
-                    float k=Smooth((d+t-gap)/widthOfTurn);
-                    float height=nearHeight+(wall-nearHeight)*k;
-                    // Exposed stone follows world Y and Z around the
-                    // turn. Fade to the actual end rock at the front.
-                    if(k>0 && k<1 && wall>nearHeight)
-                    {
-                        float z=high-height;
-                        float relief=profile.SideRock(y+height,z);
-                        height+=Math.Min(height-nearHeight,wall-height)*Math.Clamp(relief*.18f,-.32f,.32f);
-                    }
-                    if(y<top+6)height=cap+(height-cap)*Smooth((y-top)/6f);
-                    vertices[d*parts+j]=height;
-                }
-                a=next;b=lip;
+                float front=Front(d);
+                vertices[d]=y<top+6?Rim(d)+(front-Rim(d))*Smooth((y-top)/6f):front;
             }
         }
         Row(top,near);
@@ -689,23 +647,16 @@ internal sealed partial class Terrain
             for(int d=0;d<width;d++)
             {
                 int x=edge+step*d,i=y*w+x;
-                int l=d*parts,r=l+parts;
-                BankCell Patch(int a,int b)=>step<0?new(near[b],near[a],far[a],far[b]):
-                    new(near[a],near[b],far[b],far[a]);
-                var cell=Patch(l,r);
-                if(cell.A==cell.B && cell.C==cell.D && cell.A==near[0] && cell.D==far[0] && y<ramp.Bottom)
+                if(d<gaps[y-top] && y>=top+6)
                 {
                     ClearSurfaceDetail(i);
-                    SetIncline(i,cell.A,cell.D);
+                    SetIncline(i,Math.Clamp(ramp.Z(y),ramp.Low,ramp.High),
+                        Math.Clamp(ramp.Z(y+1),ramp.Low,ramp.High));
                     continue;
                 }
-                bool approach=y<top+16 && cell.Normal.Z>.9f;
-                SurveyCell(x,y,cell,!approach);
-                if(!GradedCourse(i) || Math.Abs(cell.Normal.X)<.35f)continue;
-                var detail=new BankCell[parts];
-                for(int k=0;k<parts;k++)
-                    detail[step<0?parts-1-k:k]=Patch(l+k,l+k+1);
-                returnDetail[i]=detail;
+                var cell=step<0?new BankCell(near[d+1],near[d],far[d],far[d+1]):
+                    new BankCell(near[d],near[d+1],far[d+1],far[d]);
+                SurveyCell(x,y,cell,y>=top+16 || cell.Normal.Z<=.9f);
             }
             (near,far)=(far,near);
         }

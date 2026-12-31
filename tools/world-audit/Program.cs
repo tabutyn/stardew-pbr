@@ -27,12 +27,14 @@ try { assignments=SpriteAssignments.Bind(choices); }
 catch(InvalidDataException error){ Console.Error.WriteLine(error.Message);return 2; }
 args=args.Where(a=>!a.StartsWith(rolePrefix,StringComparison.Ordinal)).ToArray();
 bool architecture=args.Contains("--architecture");
+bool interiors=args.Contains("--interiors");
+int rooms=0;
 bool fingerprint=args.Contains("--fingerprint");
 bool contacts=args.Contains("--contacts");
 bool joins=args.Contains("--joins");
 bool claims=args.Contains("--claims");
 bool overlap=args.Contains("--overlap");
-args=args.Where(a=>a is not ("--joins" or "--fingerprint" or "--claims" or "--overlap" or "--contacts" or "--architecture")).ToArray();
+args=args.Where(a=>a is not ("--joins" or "--interiors" or "--fingerprint" or "--claims" or "--overlap" or "--contacts" or "--architecture")).ToArray();
 var root=Path.GetFullPath(args[0]);
 using var content=new ContentManager(new Services(),root);
 var sheets=new Dictionary<string,Sheet>(StringComparer.OrdinalIgnoreCase);
@@ -45,18 +47,19 @@ foreach(var file in Directory.EnumerateFiles(Path.Combine(root,"Maps"),"*.xnb",S
     else if(args.Length==1 || args.Contains(key[5..]))maps.Add(key);
 }
 int failed=0;
-Console.WriteLine("Map\tInputs\tPixels\tFaces\tFlights\tWater\tSources"+(fingerprint?"\tGeometry":""));
+Console.WriteLine(interiors?Interiors.Header:"Map\tInputs\tPixels\tFaces\tFlights\tWater\tSources"+(fingerprint?"\tGeometry":""));
 foreach(string path in maps)
 {
     try { Audit(path,content.Load<xTile.Map>(path)); }
     catch(Exception ex){failed++;Console.Error.WriteLine($"{path} {ex}");}
 }
-Console.Error.WriteLine($"Checked {maps.Count} layouts, {failed} failures");
-return failed==0 && maps.Count>0?0:1;
+Console.Error.WriteLine($"Checked {maps.Count} layouts, "+(interiors?$"{rooms} interior inputs, ":"")+$"{failed} failures");
+return failed==0 && maps.Count>0 && (!interiors || rooms>0)?0:1;
 
 void Audit(string path,xTile.Map map)
 {
     string name=path[5..];
+    if(interiors && !InteriorFrame.Applies(map,name))return;
     int width=map.DisplayWidth/64,height=map.DisplayHeight/64;
     var back=map.GetLayer("Back");
     var objects=map.GetLayer("Buildings");
@@ -103,6 +106,20 @@ void Audit(string path,xTile.Map map)
     var input=new MapTerrain.Source(map,site,site,path,Water,Clear,farm,name=="Farm_Mining",
         name=="Island_N",name=="Island_S",name=="Island_W",name.StartsWith("Mines/Volcano"));
     int w=width*16,h=height*16;
+    if(interiors)
+    {
+        var tiles=MapTerrain.ReadSprites(input,w,h,0,0,null,out bool terraces,false,sprites);
+        var owners=new int[w*h];
+        for(int i=0;i<owners.Length;i++)if(tiles[i/w/16*width+i%w/16].Water)owners[i]=1;
+        var frame=new Frame(w,h,new byte[w*h*3],owners,new[]{new Sprite(Kind.Ground,0,0,w,h),
+            new Sprite(Kind.Water,0,0,w,h)},Array.Empty<Vector2>(),Tiles:tiles,Area:new(0,0,w,h))
+        {
+            TerrainSprites=sprites,FixedTerraces=terraces,Reconstruction=Reconstruction.Game,Profiles=new SpriteProfiles(w,h)
+        };
+        rooms++;
+        Interiors.Audit(name,map,frame,sheets);
+        return;
+    }
     Terrain Build(MapWindow area,Action<FlightDecision>? trace,bool anonymous=false)
     {
         int w=area.Width,h=area.Height;

@@ -74,23 +74,12 @@ internal sealed partial class Terrain
             for(int y=end-1;y>=start;y--)
                 front[y-start]=Math.Min(high,Math.Min(FaceEdge(rock,y,profile.GrassEast),front[y-start+1]+1));
 
-            float Edge(int x,int y)
-            {
-                float stone=front[y-start];
-                // Hold the grass flat. The steep narrow bevel belongs
-                // to the rock between the turf lip and the front face.
-                int u=profile.GrassEast?right-x:x-left;
-                if(u<=profile.GrassWidth)return high;
-                float t=Smooth((u-profile.GrassWidth)/(PaintedCliffReturn.Width-profile.GrassWidth));
-                return high+(stone-high)*t;
-            }
-
             // Preserve existing stairs, authored ground, and detailed
             // lower corners. An unfit row keeps its original terrain.
             for(int y=start;y<end;y++)
             {
                 if(!DryReturn(turf,y) || Math.Abs(Level(turf,y)-high)>1)continue;
-                if(Enumerable.Range(left,right-left).Any(x=>!DryReturn(x,y) || ReturnDetail(y*w+x)!=null))continue;
+                if(Enumerable.Range(left,right-left).Any(x=>!DryReturn(x,y)))continue;
                 returnTiles.Add(y/16*columns+left/16);
                 for(int x=left;x<right;x++)
                 {
@@ -102,7 +91,10 @@ internal sealed partial class Terrain
                         art.GroveCliffRelief!=null &&
                             SecretGrove.NearbyBand(col,row,art.GroveEastReturn,tile.GroveEastShelf)!=SecretGrove.Band.None))
                         continue;
-                    var cell=new BankCell(Edge(x,y),Edge(x+1,y),Edge(x+1,y+1),Edge(x,y+1));
+                    int u=profile.GrassEast?right-1-x:x-left;
+                    bool grass=u+.5f<=profile.GrassWidth;
+                    float a=grass?high:front[y-start],b=grass?high:front[y-start+1];
+                    var cell=new BankCell(a,a,b,b);
                     int i=y*w+x;
                     SetRockCourseCell(i,cell);
                     paintedReturns.Add(i);
