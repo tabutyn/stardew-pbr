@@ -147,7 +147,7 @@ internal sealed partial class SpriteTile
         };
     }
 
-    SpriteTile(SpriteKey key,TerrainRole? role=null)
+    internal SpriteTile(SpriteKey key,TerrainRole? role=null,Piece? sculpt=null)
     {
         Key=key;
         Role=role??NativeRole(key);
@@ -158,7 +158,7 @@ internal sealed partial class SpriteTile
             Body=new(new(square.ToArray(),flat.Indices.ToArray()),floor);
             return;
         }
-        Body=TerrainCatalog.Body(key);
+        Body=sculpt??TerrainCatalog.Body(key);
         cells=Body.Cells;
         Minimum=cells.Min(c=>Math.Min(Math.Min(c.A,c.B),Math.Min(c.C,c.D)));
         Maximum=cells.Max(c=>Math.Max(Math.Max(c.A,c.B),Math.Max(c.C,c.D)));

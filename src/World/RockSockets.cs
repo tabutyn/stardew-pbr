@@ -7,6 +7,8 @@ internal sealed partial class SpriteTile
     internal sealed class Piece
     {
         internal readonly IndexedModel Model;
+        internal string? Labels {get;init;}
+        internal string? Bevel {get;init;}
         readonly Panel[] panels;
         readonly BankCell[]? strip;
         internal ReadOnlySpan<Panel> Panels=>panels;

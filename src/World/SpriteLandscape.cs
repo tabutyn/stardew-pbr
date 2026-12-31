@@ -25,6 +25,7 @@ internal sealed partial class SpriteLandscape
         float z;
         if(Layers(x/16,y/16) is { } split)
         {
+            if(!split.Covered(v*16+u))return default;
             ref readonly var part=ref split.At(v*16+u);
             c=part.Mesh.Cell(u,v);
             z=part.Z+(part.Layer.Tile.Barrier?p.Infill:0);

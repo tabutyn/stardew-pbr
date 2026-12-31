@@ -446,9 +446,9 @@ internal sealed class LiveLighting
         try
         {
             var snapshot=Capture.Assignments;
-            if(snapshot.Refresh())
+            if(snapshot.Refresh() | Capture.Sculpts.Refresh())
             {
-                log.Log($"Loaded {snapshot.Choices.Count} terrain sprite corrections.",LogLevel.Info);
+                log.Log($"Loaded {snapshot.Choices.Count} role corrections and {Capture.Sculpts.Models.Count} sculpted terrain models.",LogLevel.Info);
                 if(farm!=null)Invalidate(farm);
             }
             assignmentWarning=null;

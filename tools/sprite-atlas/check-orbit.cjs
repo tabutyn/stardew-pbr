@@ -15,6 +15,25 @@ async function view(yaw,changes={},rebuild=false){
   return {rgba,build:+res.headers.get('X-Build'),frame:+res.headers.get('X-Frame')};
 }
 (async()=>{
+  const req={map:'Farm',season:0,changes:{},width:480,height:320,zoom:6,pitch:30,
+    x:56,y:88,anchorX:240,anchorY:160,yaw:0,terrainOnly:true};
+  const {layers}=await (await post('/terrain',req)).json();
+  const mask=Buffer.from(layers.cuts[22*80+2],'base64');
+  for(const [name,count] of [['Buildings',81],['Front',168],['Back',7]]){
+    const id=layers.names.indexOf(name)+1;
+    assert.equal(mask.filter(x=>x===id).length,count,name);
+  }
+  assert.equal(layers.names[Buffer.from(layers.tiles,'base64')[5*80+2]-1],'Buildings');
+  const front=await post('/render',req);
+  const pivot=JSON.parse(front.headers.get('X-Center'));
+  assert(pivot.every(Number.isFinite));
+  assert(Math.abs(pivot[0]-56)<.001 && Math.abs(pivot[1]-88)<.001);
+  await front.arrayBuffer();
+  const mine=await (await post('/terrain',{...req,map:'Mine'})).json();
+  const mineIds=Buffer.from(mine.layers.tiles,'base64');
+  assert(mineIds.includes(mine.layers.names.indexOf('Buildings')+1));
+  assert(Object.keys(mine.layers.cuts).length>0);
+  console.log('PASS three-layer Farm ownership, ground on Buildings, center pivot and mine masks');
   const flat=await view(0);
   const hit=await (await post('/pick',{frame:flat.frame,x:240,y:160})).json();
   assert.equal(Math.floor(hit.x/16),48);

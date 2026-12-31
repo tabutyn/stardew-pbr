@@ -1739,7 +1739,7 @@ internal sealed partial class Terrain
                 int pixel=LayerPixel(x,y);
                 s.SurfaceNormal[i]=n;
                 s.Normal[i]=layer.Relief(pixel,n);
-                s.Materials[i]=Scene.ReviewMaterial(layer.MaterialKind(IsRamp(i)),layer.Color(pixel));
+                s.Materials[i]=Scene.ReviewMaterial(layer.Finish(pixel,IsRamp(i)),layer.Color(pixel));
             }
             else if(Landscape!=null && !Bank(i) && distance[i]==0 && !Plank(i) &&
                 (kind==Kind.Ridge || IsFace(i) || s.Proxies[s.Frame.Owner[i]].Form is Form.Cliff or Form.Plateau) && (s.Ground[i] || s.Proxies[s.Frame.Owner[i]].Form is Form.Cliff or Form.Plateau))
