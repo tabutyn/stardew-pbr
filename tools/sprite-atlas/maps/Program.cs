@@ -178,6 +178,7 @@ var c=underground?Caves(asset,map,basalt):null;
 
 var area=built?.Landscape;
 var datum=new int[w*h];
+var floorLayer=new Dictionary<int,int>();
 
 var surveyed=new List<int>();
 var outTiles=new List<object>();
@@ -187,6 +188,8 @@ int x=p%w,y=p/w;
 var cell=area?.At(x,y)??default;
 var src=area?.Source(x,y);
 datum[p]=cell.Z;
+if(src is { } floor && cell.Asset==null && floor.Source.Layer!="Back" && area!.Surface(x,y)!=null)
+    floorLayer[p]=names.IndexOf(floor.Source.Layer);
 int active=-1,nom=0,fit=0;
 float offset=0;
 string variant="";
@@ -233,7 +236,7 @@ nom=FromCells(SpriteTile.Get(new(f.f,f.i)).Cell);fit=FromCells(cell.Cell);
 }
 if(active>=0)outTiles.Add(new object?[]{p,active,nom,fit,MathF.Round(offset*128)/128,variant,mask,cell.Asset==null?null:cell.Asset.Key.Family+"#"+cell.Asset.Key.Id});
 }
-records.Add(new{n,w,h,names,anim,layers,roles,route,reserved,outTiles,surveyed,datum});
+records.Add(new{n,w,h,names,anim,layers,roles,route,reserved,outTiles,surveyed,datum,floorLayer});
 Console.WriteLine($"{n}\t{route}\t{w}x{h}\t{reserved}\t{outTiles.Count}");
 }
 static void Main(string[] args){

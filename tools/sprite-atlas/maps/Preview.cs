@@ -104,15 +104,25 @@ internal partial class Survey
             Mesh=Camera.Prepare(Scene);
             if(Scene.Terrain is not { } terrain)return;
             Rocks=terrain.PublishedRocks().ToArray();
-            foreach(var rock in Rocks)
+            // A ground stamp can live on Buildings. A rock may be split
+            // across layers. The world publishes the visible parts of both
+            // in the instance list. Project each part in the source view.
+            foreach(var draw in terrain.Instances)
             {
-                if(rock.Draw is not { } draw)continue;
-                byte owner=(byte)(Array.IndexOf(names,rock.Layer.Source.Layer)+1);
+                if(draw.Source is not { } source)continue;
+                byte owner=(byte)(Array.IndexOf(names,source.Source.Layer)+1);
+                if(owner==0)continue;
+                int left=(int)draw.Offset.X,top=(int)MathF.Round(draw.Offset.Y-draw.Offset.Z);
                 foreach(var panel in draw.Part.Panels)
                 {
-                    int u=(int)Math.Min(panel.A.X,Math.Min(panel.B.X,panel.C.X));
-                    int v=(int)MathF.Round(Math.Min(panel.A.Y-panel.A.Z,Math.Min(panel.B.Y-panel.B.Z,panel.C.Y-panel.C.Z)));
-                    ownership[(rock.Y*16+v)*w+rock.X*16+u]=owner;
+                    var a=panel.A;var b=panel.B;var c=panel.C;
+                    int x0=(int)MathF.Min(a.X,MathF.Min(b.X,c.X));
+                    int x1=(int)MathF.Max(a.X,MathF.Max(b.X,c.X));
+                    int y0=(int)MathF.Round(MathF.Min(a.Y-a.Z,MathF.Min(b.Y-b.Z,c.Y-c.Z)));
+                    int y1=(int)MathF.Round(MathF.Max(a.Y-a.Z,MathF.Max(b.Y-b.Z,c.Y-c.Z)));
+                    for(int y=y0;y<y1;y++)
+                    for(int x=x0;x<x1;x++)
+                        if(source.Solid(y*16+x))ownership[(top+y)*w+left+x]=owner;
                 }
             }
         }

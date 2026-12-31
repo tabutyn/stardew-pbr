@@ -544,7 +544,7 @@ function showTerrain(f,M,k){
  if(owner)key='object:'+M.n+':'+k;
  const editButton=$('editMesh');
  if(editButton)editButton.remove();
- if(orbit.hosted&&!owner&&!flat&&TILE_MODELS[f.f+'#'+f.i]&&terrainRoles.includes(f.r)&&f.r!=='Ground'&&!f.empty&&M.route!=='Mine'){
+ if(orbit.hosted&&!owner&&!flat&&id===f.f+'#'+f.i&&TILE_MODELS[id]&&terrainRoles.includes(f.r)&&f.r!=='Ground'&&!f.empty&&M.route!=='Mine'){
    const b=document.createElement('button');b.id='editMesh';b.className='primary';b.textContent='Edit mesh';
    b.onclick=()=>sculpt.open(f,M,k);document.querySelector('#aside .tileTitle').append(b)
  }

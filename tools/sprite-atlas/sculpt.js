@@ -108,7 +108,7 @@ const sculpt=(()=>{
        for(let d=0;d<4;d++){
          const [dx,dy]=steps[d],q=p+dx+dy*M.w;
          if(p%M.w+dx<0||p%M.w+dx>=M.w||q<0||q>=M.w*M.h)continue;
-         const b=byCell.get(q),other=b?b[1]:back,n=F[M.layers[other]?.[q]];
+         const b=byCell.get(q),other=b?b[1]:M.floorLayer[q]??back,n=F[M.layers[other]?.[q]];
          if(!n||n.empty)continue;
          const key=identity(n),dz=(b?b[4]:M.datum[q])-a[4],body=b?.[7]||key;
          const variants=adj.get(id)[d],label=key+' '+body+' '+dz;
@@ -121,7 +121,10 @@ const sculpt=(()=>{
          const pixel=(side,i)=>[i,15+16*i,240+i,16*i][side];
          if(!Array.from({length:16},(_,i)=>visible(f,pixel(d,i))&&visible(n,pixel(opposite(d),i))).some(Boolean))continue;
          edges.join(slot(id,d),slot(key,opposite(d)));
-         for(let i=0;i<2;i++)nodes.join(slot(id,ends[d][i]),slot(key,ends[opposite(d)][i]))
+         for(let i=0;i<2;i++){
+           if(visible(f,pixel(d,15*i))&&visible(n,pixel(opposite(d),15*i)))
+             nodes.join(slot(id,ends[d][i]),slot(key,ends[opposite(d)][i]))
+         }
        }
      }
    }
@@ -165,7 +168,7 @@ const sculpt=(()=>{
    '<div class="sc-right"><h3>Shared boundaries</h3><p>Choose a neighbor seen on a native map. Unlock a side to edit its shared vertices.</p>'+
    sides.map((s,i)=>'<div class="sc-contact"><div class="row spread"><strong>'+s+'</strong><label><input type="checkbox" checked data-lock="'+i+'"> Locked</label></div>'+
     '<select aria-label="'+s+' neighbor" data-side="'+i+'"></select><output id="gap'+i+'"></output></div>').join('')+
-    '<p>Unlock both meeting sides to move a corner. Linked sprites use the same corner change.</p><output id="links"></output></div></div>'
+    '<label><input id="cornerLock" type="checkbox" checked> Lock corners</label><p id="junctions"></p><output id="links"></output></div></div>'
  }
  async function open(f,M,k){
    const id=identity(f),button=$('editMesh');
@@ -203,18 +206,41 @@ const sculpt=(()=>{
      if(index>=0)list.splice(index,1);
      if(corner?values!==0:values.some(h=>h!==0))list.push(corner?{members,height:values}:{members,heights:values})
    }
-   function unlocked(i){
+   function allowed(i){
+     if(corners.includes(i)&&$('cornerLock').checked)return false;
      const x=i%17,y=Math.floor(i/17);
      return !(y===0&&locks[0]||x===16&&locks[1]||y===16&&locks[2]||x===0&&locks[3])
+   }
+   // A repeated sprite may meet itself. A lock on any incident side
+   // protects its aliases. Write each contact exactly once per stroke.
+   function aliases(side,corner){
+     return linked(side,corner).filter(n=>n.startsWith(id+'/')).map(n=>+n.slice(-1))
+   }
+   function unlocked(i){
+     if(!allowed(i))return false;
+     const c=corners.indexOf(i);
+     if(c>=0)return aliases(c,true).every(d=>allowed(corners[d]));
+     const x=i%17,y=Math.floor(i/17);
+     if(x&&x<16&&y&&y<16)return true;
+     return aliases(!y?0:x===16?1:y===16?2:3,false).every(d=>!locks[d])
    }
    function bake(z){
      const diff=z.map((v,i)=>Math.round((v-grid[i])*4096)/4096);
      tile.heights=Array.from({length:225},(_,i)=>diff[18+i%15+17*Math.floor(i/15)]);
      tile.bevel??=bevel(f);
      book.tiles[id]=tile;
+     const old=profile(book,id,grid);
      for(let d=0;d<4;d++){
-       if(!locks[d])setBoundary(d,Array.from({length:15},(_,i)=>diff[point(d,i+1)]));
-       if(unlocked(corners[d]))setBoundary(d,diff[corners[d]],true)
+       for(const corner of [false,true]){
+         const group=aliases(d,corner);
+         if(group[0]!==d||!unlocked(corner?corners[d]:point(d,1)))continue;
+         const sample=j=>{
+           const indices=group.map(s=>corner?corners[s]:point(s,j));
+           const delta=i=>Math.abs(z[i]-old[i]);
+           return diff[indices.reduce((a,b)=>delta(b)>delta(a)?b:a)]
+         };
+         setBoundary(d,corner?sample(0):Array.from({length:15},(_,i)=>sample(i+1)),corner)
+       }
      }
    }
    function fromLabels(){
@@ -266,7 +292,14 @@ const sculpt=(()=>{
        out.textContent=(gap==null?'Open':gap<.01?'Matched':gap.toFixed(2)+' px gap')+' · '+(members.length>1?members.length+' linked sides':'Independent');
        out.title=members.join(' · ');out.dataset.gap=gap??''
      }
-     const affected=new Set([id]);
+     const shared=new Set(),affected=new Set([id]);
+     for(let d=0;d<4;d++){
+       if(!locks[d]&&!locks[(d+3)%4])linked(d,true).forEach(n=>shared.add(n.split('/')[0]))
+     }
+     $('cornerLock').disabled=!shared.size;
+     if(!shared.size)$('cornerLock').checked=true;
+     $('junctions').textContent=shared.size?'Corner edits can reach '+shared.size+' sprite IDs through shared endpoints.':'Unlock two adjacent sides to inspect their common corner.';
+     $('junctions').title=[...shared].join(' · ');
      for(let d=0;d<4;d++){
        if(!locks[d])linked(d).forEach(n=>affected.add(n.split('/')[0]));
        if(unlocked(corners[d]))linked(d,true).forEach(n=>affected.add(n.split('/')[0]))
@@ -278,14 +311,16 @@ const sculpt=(()=>{
    const [tx,ty]=pos(k,M);
    for(let d=0;d<4;d++){
      const [dx,dy]=steps[d],q=(ty+dy)*M.w+tx+dx;
-     const a=M.outTiles.find(t=>t[0]===q),frame=F[M.layers[a?.[1]??M.names.indexOf('Back')]?.[q]];
+     const a=M.outTiles.find(t=>t[0]===q),frame=F[M.layers[a?.[1]??M.floorLayer[q]??M.names.indexOf('Back')]?.[q]];
      const menu=dialog.querySelector('[data-side="'+d+'"]');
      const list=choices[d];
-     menu.innerHTML=list.map((n,i)=>option(i,'#'+n.f.i+'  ·  '+n.site)).join('')+option(-1,'None');
      const here=M.outTiles.find(t=>t[0]===k%M.N);
      const offset=(a?a[4]:M.datum[q])-(here?.[4]??0);
-     const match=list.findIndex(n=>n.f===frame&&n.dz===offset);
-     menu.value=match>=0?match:list.length?0:-1;
+     const match=tx+dx<0||tx+dx>=M.w?-1:list.findIndex(n=>frame&&identity(n.f)===identity(frame)&&
+       n.dz===offset&&n.id===(a?.[7]||identity(frame)));
+     const place=M.n+' ('+(tx+dx)+', '+(ty+dy)+')';
+     menu.innerHTML=list.map((n,i)=>option(i,'#'+n.f.i+'  ·  '+(i===match?place:n.site))).join('')+option(-1,'None');
+     menu.value=match;
      menu.onchange=refresh;
      dialog.querySelector('[data-lock="'+d+'"]').onchange=e=>{locks[d]=e.target.checked;refresh()}
    }
@@ -341,7 +376,7 @@ const sculpt=(()=>{
      stroke={i,x,y};refresh()
    };
    paint.onlostpointercapture=paint.onpointercancel=paint.onpointerup=()=>{stroke=null};
-   overlay.onchange=refresh;
+   overlay.onchange=$('cornerLock').onchange=refresh;
    $('strength').oninput=$('brushSize').oninput=refresh;
    for(const el of dialog.querySelectorAll('[data-ink]'))el.onclick=()=>{ink=+el.dataset.ink;brush=0;refresh()};
    for(const el of dialog.querySelectorAll('[data-brush]'))el.onclick=()=>{brush=+el.dataset.brush;refresh()};
@@ -362,12 +397,19 @@ const sculpt=(()=>{
    $('resetBrush').title='Restore the native interior and any unlocked shared contacts';
    btn('saveBrush',async()=>{
      if(saving)return;
-     saving=true;refresh();dialog.querySelector('.sc-body').inert=true;
+     const affected=new Set([id]);
+     for(const key of ['edges','corners']){
+       const changed=(a,b)=>a[key].filter(x=>!b[key].some(y=>JSON.stringify(y)===JSON.stringify(x)));
+       for(const entry of [...changed(book,snapshot.book),...changed(snapshot.book,book)])
+         entry.members.forEach(name=>affected.add(name.split('/')[0]))
+     }
+     if(affected.size>2&&!confirm('Save shared boundary changes across '+affected.size+' sprite IDs?'))return;
+     saving=true;refresh();dialog.querySelector('.sc-body').inert=true;dialog.querySelector('.sc-head').inert=true;
      try{
        snapshot=await post('/save-meshes',{version:snapshot.version,book});
        saved=state();orbit.redraw()
      }catch(e){alert(e.message)}
-     finally{saving=false;dialog.querySelector('.sc-body').inert=false;refresh()}
+     finally{saving=false;dialog.querySelector('.sc-body').inert=false;dialog.querySelector('.sc-head').inert=false;refresh()}
    });
    const leave=()=>{if(!saving&&(!dirty()||confirm('Discard unsaved brush changes?')))dialog.close()};
    btn('exitBrush',leave);dialog.oncancel=e=>{e.preventDefault();leave()};

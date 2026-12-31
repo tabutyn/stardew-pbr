@@ -74,7 +74,15 @@ internal static class ConnectedCourseChecks
             check(store.Refresh() && !store.Refresh() && store.Models.Count==2,
                 "a single authored sprite reloads its shared neighbor exactly once");
             var v=store.Models[key].Model.Vertices;
-            float Shift(SpriteKey id,int n)=>store.Models[id].Model.Vertices[n].Z-TerrainCatalog.Body(id).Model.Vertices[n].Z;
+            float Shift(SpriteKey id,int n)
+            {
+                // Catalog index buffers may reorder vertices. Compare by source corner.
+                int x=n%17,y=n/17;
+                var model=TerrainCatalog.Body(id).Model;
+                int panel=Math.Min(y,15)*16+Math.Min(x,15);
+                int corner=y==16?(x==16?2:5):(x==16?1:0);
+                return store.Models[id].Model.Vertices[n].Z-model.Vertices[model.Indices[6*panel+corner]].Z;
+            }
             check(v.Length==289 && Enumerable.Range(0,289).All(i=>v[i].X==i%17 && Math.Abs(v[i].Y-v[i].Z-i/17)<.0001f)
                 && Shift(key,144)==1.5f && Shift(below,144)==0,"sculpt preserves every projected vertex and isolates the interior");
             check(Shift(key,280)==.375f && Shift(below,8)==.375f && Shift(key,288)==.625f && Shift(below,16)==.625f,
