@@ -416,6 +416,14 @@ internal static class FurnitureGeometryChecks
             .Select(i=>opened.Painted(i%16,i/16)?(byte)1:(byte)0).ToArray();
         var mesh=Builder.FitFixture(opened,mask);
         var afterDark=Builder.FitFixture(closed,mask);
+        var glass=new AreaEmitter(new(){Shape=AreaShape.WindowMesh},new(32,68,36),Vector3.One,atlas,0)
+            {Glass=mesh,Placement=new(24,67,19)};
+        var fitted=glass.PaneSamples();
+        check(fitted[16*9+8]!=default && fitted[16*19+8]==default &&
+            fitted.Where(p=>p!=default).All(p=>p.Y>64 && p.Y<67) &&
+            glass.Atlas().Where((_,i)=>i>=5*64 && i<21*64 && i%64<32 && i%2==0)
+                .All(s=>fitted.Contains(new Vector3(s.X,s.Y,s.Z))),
+            "every fitted emitter sample comes from the recessed glass and avoids the crossbar");
         check(!layout.Paired && opened.Pane(8,9) && opened.Pane(8,16) && opened.Pane(8,23) &&
               !opened.Pane(8,19) && opened.Ink(8,9)!=closed.Ink(8,9) &&
               mesh.WorldFaces.SequenceEqual(afterDark.WorldFaces),

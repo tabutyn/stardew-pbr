@@ -286,9 +286,29 @@ internal sealed unsafe partial class ShadowDevice
     }
     void Shading(GpuFrame data,Targets targets)
     {
+        data.ResolveLights();
+        studySource=data.StudyLight?AreaEmitter.Read(data):null;
+        if(studySource==null){ShadeFrame(data,targets);return;}
+        var lights=data.Fixtures.ToArray();
+        var sky=data.Sky;var ambient=data.Ambient;
+        try
+        {
+            // A controlled comparison. The native window beam, cursor and
+            // point fixture behind the same panel would count emission twice.
+            data.Fixtures.Clear();
+            data.Sky=sky with {Beam=default,OutdoorExposure=0};
+            data.Ambient=new(.085f,.093f,.12f);
+            ShadeFrame(data,targets);
+        }
+        finally
+        {
+            data.Fixtures.AddRange(lights);data.Sky=sky;data.Ambient=ambient;
+        }
+    }
+    void ShadeFrame(GpuFrame data,Targets targets)
+    {
         int n=data.CursorLight?data.Settings.Samples:0;
         for(int i=0;i<n;i++)ring[i]=data.Settings.Point(data.Source,i);
-        data.ResolveLights();
         int rows=(n+3)/4;
         Unit(0);
         use(depthProgram);
@@ -320,7 +340,13 @@ internal sealed unsafe partial class ShadowDevice
         four(U("params"),data.Scale.ZScale,data.Preview?0:data.Sky.Night,133+RenderSettings.LightRadius,FaceSize);
         UploadTiles(data);
         BindChart(data);
+        Image view=Inspect is >=LightInspection.Interval0 and <=LightInspection.Interval3 or LightInspection.Direction
+            ?levelView:(int)Inspect>=7?areaView:areaField;
+        // The cursor is isolated in the study. Its idle slot can hold
+        // the area result without stealing the moving scatter depth.
+        if(data.StudyLight)Set(3,view);
         Set(12,useScatter?scatterDepth.Depth:field);
+        triple(U("areaFilm"),view.W,view.H,data.StudyLight?1:0);
         // The sun slot is idle in closed caves. Reuse the ceiling pass's
         // full-resolution static triangle depth alongside the moving one.
         // No second landscape draw or seventeenth sampler on GL 3.2.
@@ -474,6 +500,7 @@ internal sealed unsafe partial class ShadowDevice
     void ReleaseComposite()
     {
         if(composite==0)return;
+        EndArea();
         foreach(var image in new[]{meterTiles[0],meterTiles[1],meterStops[0],meterStops[1],paneMap,field,menuField,occlusionMap,scatterDepth.Depth,sunLand.Depth,sunPose.Depth,lampLand.Depth,lampPose.Depth,fixedLamps.Depth,fixturePose.Depth,sunPose.Filtered,lampPose.Filtered,fixturePose.Filtered,listMap,geometry,albedo,spread,outgoing,nearBounce,intervalsA,intervalsB,resolved,frontChart.Depth,
             finishes,scattered,nearDirection,directionsA,directionsB,resolvedDirection,ceilingMap,ceilingScratch,roomRoutes,overhead.Depth})
         {

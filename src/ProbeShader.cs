@@ -6,6 +6,9 @@ internal static partial class GpuShader
     // coordinate. The stored height disambiguates vertically stacked floors.
     // These coordinates are independent of the current display camera.
     internal const string Sender=@"
+uniform sampler2D studyField;
+uniform vec4 studyMap;
+uniform vec3 studyOrigin;
 uniform sampler2D fixtures, sunDepth, cursorDepth;
 uniform vec3 skyFill, solarBeam, solarDir, lampOrigin, lampGrid;
 uniform vec3 sourceFlags; // sun bias, cursor tap count, cursor weight
@@ -59,6 +62,14 @@ vec3 environment(vec3 point,vec3 normal,inout vec3 incidentAxis) {
             incidentAxis+=ray*inversesqrt(d2)*energy(vec3(1.,.74,.43))*(sampleWeight*sourceFlags.z/sourceFlags.y);
         }
         light+=vec3(1.,.74,.43)*(pool*sourceFlags.z/sourceFlags.y);
+    }
+    if(studyMap.w>0.){
+        vec2 at=vec2(point.x,point.y-point.z);
+        vec3 area=SAMPLE(studyField,(floor(at*.25)+vec2(.5,studyMap.z+.5))/studyMap.xy).rgb;
+        light+=area;
+        // Use the center direction for the existing sender's glossy lobe.
+        vec3 toArea=(studyOrigin-point)*units;
+        incidentAxis+=toArea/max(.001,length(toArea))*energy(area);
     }
     return light;
 }

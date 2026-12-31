@@ -25,6 +25,7 @@ internal readonly record struct Receiver(Vector4 Position,Vector4 Normal,Vector4
 internal readonly record struct Emitter(Vector3 Point,Vector3 Color,float Reach,int Exclude=int.MinValue,int Sign=-1,bool ReplacedLive=false,
     bool NightOnly=false,bool FittedBulb=false)
 {
+    internal bool Hearth {get;init;}=false;
     internal bool Reaches(View v,Reconstruction scale,int margin=0)
     {
         var xy=ArtCamera.Project(Point);
@@ -145,7 +146,8 @@ internal sealed class GpuFrame
     internal Reconstruction Scale;
     internal bool Preview,InspectOcclusion,Shadows=true;
     internal float CursorGain=1;
-    internal bool CursorLight=>CursorGain>0;
+    internal bool StudyLight=>Settings.Lab.Enabled && Settings.Geometry3D && Sky.WindowStudy && World!=null;
+    internal bool CursorLight=>CursorGain>0 && !StudyLight;
     internal PixelPatch? Patch;
     internal RenderSettings Settings=new();
     internal Vector4[]? Menu;

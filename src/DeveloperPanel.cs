@@ -151,7 +151,7 @@ internal sealed class DeveloperPanel
         {
             Consume();
             Select(e.Button==SButton.Q?(live.ViewMode==Inspection.Original?Inspection.RGB:Inspection.Original):
-                prefs.Next(live.ViewMode,GpuComposite.Active));
+                prefs.Next(live.ViewMode,GpuComposite.Active,lab:yard.InStudy && RenderSettings.Current.Lab.Enabled));
         }
         void Consume(){Consumed=e.Button;helper.Input.Suppress(e.Button);}
     }
@@ -308,17 +308,82 @@ internal sealed class DeveloperPanel
         foreach(var site in route)
             ActionRow(site.Title,()=>Travel(()=>yard.Navigate(route,site)),page.ByTopic?site.Place:site.Topic);
     }
+    void LightingLab(RenderSettings settings,ShadowDevice gpu)
+    {
+        var lamp=settings.Lab;
+        if(!Section(PanelSection.Lab,"Lighting lab",lamp.Enabled?lamp.Method.ToString():"Off"))return;
+        void Change(AreaLight next)
+        {
+            var s=RenderSettings.Current;
+            if(next==s.Lab)return;
+            RenderSettings.Current=s with {Lab=next};
+            if(!next.Enabled && live.ViewMode.StudyOnly())live.SelectView(Inspection.RGB);
+            live.RefreshControls();
+        }
+        ActionRow("Isolate emitter",()=>Change(lamp with {Enabled=!lamp.Enabled}),lamp.Enabled?"On":"Off");
+        if(!lamp.Enabled)return;
+        ActionRow("Integrator",()=>Change(lamp with {Method=(AreaMethod)(((int)lamp.Method+1)%4)}),
+            lamp.Method switch {AreaMethod.Center=>"Center point",AreaMethod.Sampled=>"16 samples",
+                AreaMethod.Reference=>"256 samples",_=>"Cascades"});
+        ActionRow("Emitter",()=>{
+            var shape=(AreaShape)(((int)lamp.Shape+1)%7);
+            Change(shape==AreaShape.Hearth?lamp with {Shape=shape,Width=12,Height=8}:lamp with {Shape=shape});
+        },
+            lamp.Shape switch {AreaShape.WindowMesh=>"Window mesh",AreaShape.Twin=>"Two panels",
+                AreaShape.Hearth=>"Live fireplace",_=>lamp.Shape.ToString()});
+        void Slider(string name,int current,int min,int max,string unit,Func<AreaLight,int,AreaLight> apply)=>
+            rows.Add(new(name,Value:current+unit,Fraction:(current-min)/(float)(max-min),
+                Slide:f=>Change(apply(RenderSettings.Current.Lab,min+(int)MathF.Round((max-min)*f)))));
+        if(lamp.Shape==AreaShape.WindowMesh)rows.Add(new("Glass pixels",Value:gpu.AreaPanes.ToString()));
+        else if(lamp.Shape!=AreaShape.Point)
+        {
+            Slider("Width",lamp.Width,1,64," px",(a,v)=>a with {Width=v});
+            Slider("Height",lamp.Height,1,64," px",(a,v)=>a with {Height=v});
+        }
+        if(lamp.Shape is not (AreaShape.Hearth or AreaShape.WindowMesh))
+            Slider("Slide along wall",lamp.Offset,-48,48," px",(a,v)=>a with {Offset=v});
+        if(lamp.Shape==AreaShape.Hearth)
+        {
+            if(!settings.Fixtures)ActionRow("Fixture lights",()=>Set(settings with {Fixtures=true}),"Enable");
+            else if(yard.StudyFire)rows.Add(new("Fireplace",Value:"Burning"));
+            else if(live.Orbiting)rows.Add(new("Fireplace",Value:"Exit orbit first"));
+            else ActionRow("Fireplace",yard.UseStudyFire,yard.HasStudyFire?"Light fire":"Use Fireside");
+        }
+        Slider("Total power",lamp.Power,0,250,"%",(a,v)=>a with {Power=v});
+        ActionRow("Color",()=>Change(lamp with {Tint=(AreaTint)(((int)lamp.Tint+1)%4)}),lamp.Tint.ToString());
+        if(lamp.Tint==AreaTint.Custom)
+        {
+            Slider("Red",(int)MathF.Round(255*lamp.Custom.X),0,255,"",(a,v)=>a with {Custom=new(v/255f,a.Custom.Y,a.Custom.Z)});
+            Slider("Green",(int)MathF.Round(255*lamp.Custom.Y),0,255,"",(a,v)=>a with {Custom=new(a.Custom.X,v/255f,a.Custom.Z)});
+            Slider("Blue",(int)MathF.Round(255*lamp.Custom.Z),0,255,"",(a,v)=>a with {Custom=new(a.Custom.X,a.Custom.Y,v/255f)});
+        }
+        rows.Add(new("Indirect",Value:settings.IndirectLabel,Fraction:Math.Min(1,settings.IndirectPercent/600f),
+            Slide:f=>{RenderSettings.Current=RenderSettings.Current.AdjustIndirect((int)(600*f));live.RefreshControls();}));
+        if(!settings.CastShadows)rows.Add(new("Cast shadows",Value:"Off in Lighting"));
+        if(lamp.Method==AreaMethod.Reference || live.ViewMode==Inspection.Error)
+            rows.Add(new("Reference",Value:$"{gpu.ReferenceCount} / 256"));
+        if(lamp.Method==AreaMethod.Reference && live.ViewMode==Inspection.Error)
+            rows.Add(new("Compared to",Value:"16 samples"));
+        rows.Add(new("GPU · last solve",Value:gpu.AreaGpuMs>0?$"{gpu.AreaGpuMs:0.00} ms":"Unavailable"));
+        rows.Add(new("Settle time",Value:gpu.PendingLights?"Updating":$"{gpu.LightSettledMs} ms"));
+        rows.Add(new("Area memory",Value:$"{gpu.AreaBytes/1048576.0:0.0} MiB"));
+        rows.Add(new("Probe memory",Value:$"{gpu.ProbeBytes/1048576.0:0.0} MiB"));
+        rows.Add(new("Source probes",Value:gpu.AreaProbes.ToString("N0")));
+        rows.Add(new("Triangles",Value:gpu.AreaTriangles.ToString("N0")));
+    }
     void Graphics()
     {
         var s=RenderSettings.Current;
         var gpu=GpuComposite.Device;
         ActionRow("Live rendering",()=>Set(s with {Enabled=!s.Enabled}),On(s.Enabled));
         if(!s.Enabled)return;
+        if(yard.InStudy && s.Geometry3D && gpu!=null)LightingLab(s,gpu);
         if(Section(PanelSection.Views,"Inspection views",live.ViewMode.Label()))
         {
             if(s.Geometry3D)ActionRow("Surface source",()=>SurfaceCursor.Inspect=!SurfaceCursor.Inspect,On(SurfaceCursor.Inspect));
             foreach(var v in Enum.GetValues<Inspection>())
-                rows.Add(new(v.Label(),()=>Select(v),!v.Available(gpu!=null)?"GPU required":"",Star:v,Selected:live.ViewMode==v));
+                if(!v.StudyOnly() || (yard.InStudy && s.Geometry3D && s.Lab.Enabled))
+                    rows.Add(new(v.Label(),()=>Select(v),!v.Available(gpu!=null)?"GPU required":"",Star:v,Selected:live.ViewMode==v));
         }
         if(Section(PanelSection.Scene,"Scene",s.Geometry3D?"3D":"2D"))
         {
@@ -373,7 +438,12 @@ internal sealed class DeveloperPanel
             return values[(Array.IndexOf(values,current)+1)%values.Length];
         }
         static string On(bool value)=>value?"On":"Off";
-        void Set(RenderSettings next){if(next!=RenderSettings.Current){RenderSettings.Current=next;live.RefreshControls();}}
+    }
+    void Set(RenderSettings next)
+    {
+        if(next==RenderSettings.Current)return;
+        RenderSettings.Current=next;
+        live.RefreshControls();
     }
     static Rectangle Track(Rectangle b,int i,int edge)=>new(b.X+22,b.Y+Top+i*Step+29,edge-44,4);
     static readonly Color Paper=new(247,240,217),Mint=new(124,230,196),Gold=new(255,207,110),

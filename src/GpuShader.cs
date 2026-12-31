@@ -84,6 +84,7 @@ uniform mat4 sunlightA, sunlightB;
 uniform vec3 stepXA, stepYA, stepXB, stepYB;
 uniform vec3 bias, eye, ambient, beam, sunDir, dims, patchOffset;
 uniform vec3 filters;
+uniform vec3 areaFilm;
 uniform vec4 center; // cursor position and linear light gain
 uniform vec4 rect, params, localGrid, sunSize;
 uniform vec3 lights[16];
@@ -254,6 +255,18 @@ void main() {
         return;
     }
     vec3 factor=ambient*visibility,shine=glow.xyz;
+    if(areaFilm.z>0.) {
+        vec4 result=SAMPLE(areaA,(p+.5)/areaFilm.xy);
+        if(inspectLight>=7) {
+            MULT=preview!=0?vec4(result.rgb,1.):vec4(0.,0.,0.,1.);
+            ADD=vec4(result.rgb,1.);
+            return;
+        }
+        factor+=result.rgb;
+        // Glow has a separate exposure from incident irradiance. Suppress
+        // the normal window glow when comparing the isolated source.
+        shine=mod(floor(result.a/vec3(1.,256.,65536.)),256.)*(660./255.);
+    }
     if(day>0.) {
         float tilt=clamp(.5+.5*n.z,0.,1.);
         vec3 fill=mix(vec3(1.13,.82,.67),vec3(.805,.928,1.12),tilt);

@@ -28,11 +28,11 @@ internal sealed partial class ReviewYard
         }
         readonly List<Furniture> furnishings=new();
         internal int Layout { get; private set; }
-        internal const int Layouts=6;
+        internal const int Layouts=8;
         internal string LayoutName=>Layout switch
         {
             0=>"Reading room",1=>"Fireside",2=>"Gallery",3=>"Empty",
-            4=>"Sunroom",_=>"Sunroom with bookcase"
+            4=>"Sunroom",5=>"Sunroom with bookcase",6=>"Shadow bench",_=>"Narrow opening"
         };
         internal Furniture? Fire { get;private set; }
         internal TV? Television { get;private set; }
@@ -93,6 +93,21 @@ internal sealed partial class ReviewYard
             }
             // Leave the pane projection at (5,4) clear and a central aisle
             // through to the south door. Pale wood shows the reflected hue.
+            if(Layout==6)
+            {
+                // Upright post, chair and four-legged table. Keep the middle aisle open.
+                Add("1291",4,5);
+                Add("288",6,6);
+                Add("1395",4,7);
+                return;
+            }
+            if(Layout==7)
+            {
+                // One-tile opening between two runs of the artist bookcase.
+                for(int x=1;x<=11;x+=2)if(x!=5)Add("1283",x,6);
+                Add("1291",5,6);
+                return;
+            }
             if(Layout==1)
             {
                 Fire=Add("1794",1,4);
@@ -201,7 +216,15 @@ internal sealed partial class ReviewYard
     sealed record Visit(StudyRoom Room,GameLocation Outside,Point Position,int Facing,int Interval,
         RenderSettings Settings);
     Visit? study;
-    bool InStudy=>study!=null && ReferenceEquals(Game1.currentLocation,study.Room);
+    internal bool StudyFire=>study?.Room.Fire?.IsOn==true;
+    internal bool HasStudyFire=>study?.Room.Fire!=null;
+    internal void UseStudyFire()
+    {
+        if(!InStudy || live.Orbiting)return;
+        if(!HasStudyFire)ArrangeStudy(study!.Room,1);
+        if(!StudyFire)StudyAction(SButton.H);
+    }
+    internal bool InStudy=>study!=null && ReferenceEquals(Game1.currentLocation,study.Room);
 
     void ToggleStudy()
     {
@@ -245,8 +268,9 @@ internal sealed partial class ReviewYard
     {
         if(study is not { } trip)return;
         var before=trip.Settings;
-        RenderSettings.Current=RenderSettings.Current with {PreviewMinutes=before.PreviewMinutes,
+        RenderSettings.Current=RenderSettings.Current with {Lab=before.Lab,PreviewMinutes=before.PreviewMinutes,
             Transition=before.Transition,SweepStart=before.SweepStart};
+        if(GpuComposite.Device is { } gpu && gpu.Inspect>=LightInspection.Emission)gpu.Inspect=LightInspection.Combined;
         study=null;
     }
 
@@ -285,6 +309,15 @@ internal sealed partial class ReviewYard
         add("Ceiling",()=>StudyAction(SButton.B),RenderSettings.Current.StudyCeiling?"On":"Off");
     }
 
+    void ArrangeStudy(StudyRoom room,int layout)
+    {
+        room.Arrange(layout);
+        // Never trap a walking reviewer inside newly placed furniture.
+        if(room.furniture.Any(f=>f!=room.Carpet && f.GetBoundingBox().Intersects(Game1.player.GetBoundingBox())))
+            Game1.player.setTileLocation(new Vector2(5,9));
+        live.RefreshStudyMaterial();
+    }
+
     void StudyAction(SButton key)
     {
         var room=study!.Room;
@@ -295,14 +328,7 @@ internal sealed partial class ReviewYard
                 settings with {StudyCeiling=!settings.StudyCeiling};
             live.RefreshControls();
         }
-        else if(key==SButton.N)
-        {
-            room.Arrange((room.Layout+1)%StudyRoom.Layouts);
-            // Never trap a walking reviewer inside newly placed furniture.
-            if(room.furniture.Any(f=>f!=room.Carpet && f.GetBoundingBox().Intersects(Game1.player.GetBoundingBox())))
-                Game1.player.setTileLocation(new Vector2(5,9));
-            live.RefreshStudyMaterial();
-        }
+        else if(key==SButton.N)ArrangeStudy(room,(room.Layout+1)%StudyRoom.Layouts);
         else if(key==SButton.H && room.Fire!=null)room.SwitchFire();
         else if(key==SButton.L && room.Lamp!=null)room.SwitchLamp();
         else if(key==SButton.Y && room.Television!=null)
@@ -322,6 +348,9 @@ internal sealed partial class ReviewYard
 
     void StudyLegend(SpriteBatch batch)
     {
-        if(Game1.activeClickableMenu==null)DrawLabel(batch,$"Window study   ·   {study!.Room.LayoutName}   ·   X Scenes",20);
+        if(Game1.activeClickableMenu!=null)return;
+        bool top=Game1.displayHUD && Game1.onScreenMenus.OfType<StardewValley.Menus.Toolbar>()
+            .Any(t=>t.isWithinBounds(Game1.uiViewport.Width/2,36));
+        DrawLabel(batch,$"Window study   ·   {study!.Room.LayoutName}   ·   X Graphics / Lighting lab",top?102:20);
     }
 }

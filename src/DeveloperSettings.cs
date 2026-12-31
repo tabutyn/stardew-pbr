@@ -4,11 +4,17 @@ using System.Text.Json.Serialization;
 namespace StardewPBR;
 
 // A view selects either a surface channel or a diagnostic in the live light pass.
-internal enum Inspection { RGB, Original, Normal, Metal, Roughness, Occlusion, Mesh, Height, Shadows, Reflections, Direct, Bounce, Send }
+internal enum Inspection { RGB, Original, Normal, Metal, Roughness, Occlusion, Mesh, Height, Shadows, Reflections, Direct, Bounce, Send,
+    Emission, Interval0, Interval1, Interval2, Interval3, Coverage, Direction, Visibility, Error }
 
 internal static class InspectionViews
 {
+    internal static bool StudyOnly(this Inspection view)=>view>=Inspection.Emission;
     internal static string Label(this Inspection view)=>view switch {
+        Inspection.Emission=>"Emissive surfaces",Inspection.Coverage=>"Probe coverage",
+        Inspection.Direction=>"Incoming direction",Inspection.Visibility=>"Light visibility",
+        Inspection.Error=>"Reference error ×4",
+        >=Inspection.Interval0 and <=Inspection.Interval3=>"Cascade "+(view-Inspection.Interval0),
         Inspection.Occlusion=>"Ambient occlusion",Inspection.Mesh=>"Untextured mesh",
         Inspection.Bounce=>"Indirect light",Inspection.Send=>"Outgoing light",
         Inspection.Direct=>"Direct light",Inspection.Shadows=>"Sun shadows",
@@ -22,6 +28,7 @@ internal static class InspectionViews
         Inspection.Metal=>DisplayMode.Metalness,Inspection.Roughness=>DisplayMode.Roughness,
         Inspection.Occlusion=>DisplayMode.Occlusion,Inspection.Mesh=>DisplayMode.Mesh,_=>DisplayMode.Lit};
     internal static LightInspection Light(this Inspection view)=>view switch {
+        >=Inspection.Emission=>(LightInspection)((int)LightInspection.Emission+(view-Inspection.Emission)),
         Inspection.Shadows=>LightInspection.Shadows,Inspection.Height=>LightInspection.Height,
         Inspection.Reflections=>LightInspection.Reflections,Inspection.Direct=>LightInspection.Direct,
         Inspection.Bounce=>LightInspection.Bounce,Inspection.Send=>LightInspection.Send,_=>LightInspection.Combined};
@@ -30,6 +37,7 @@ internal static class InspectionViews
         DisplayMode.Metalness=>Inspection.Metal,DisplayMode.Roughness=>Inspection.Roughness,
         DisplayMode.Occlusion=>Inspection.Occlusion,DisplayMode.Mesh=>Inspection.Mesh,
         _=>light switch {
+            >=LightInspection.Emission=>(Inspection)((int)Inspection.Emission+(light-LightInspection.Emission)),
             LightInspection.Direct=>Inspection.Direct,LightInspection.Bounce=>Inspection.Bounce,
             LightInspection.Send=>Inspection.Send,LightInspection.Height=>Inspection.Height,
             LightInspection.Shadows=>Inspection.Shadows,LightInspection.Reflections=>Inspection.Reflections,
@@ -45,7 +53,7 @@ internal sealed record GraphicsDefaults
     public AirMode Air {get;init;}=AirMode.Shafts;
     public AirSource Source {get;init;}
     internal static GraphicsDefaults Capture(RenderSettings settings,ShadowDevice? gpu,GraphicsDefaults before)=>
-        new(){IndirectPercent=settings.IndirectPercent,Rendering=settings with {PreviewMinutes=null,SweepStart=null,Transition=null},
+        new(){IndirectPercent=settings.IndirectPercent,Rendering=settings with {Lab=new(),PreviewMinutes=null,SweepStart=null,Transition=null},
             Air=gpu?.Air??before.Air,Source=gpu?.AirScope??before.Source};
 
     internal void Apply(ShadowDevice? gpu)
@@ -64,13 +72,13 @@ internal sealed record DeveloperSettings
     public int Version {get;init;}=1;
     public GraphicsDefaults Defaults {get;init;}=new();
     public Inspection[] Favorites {get;init;}={Inspection.RGB,Inspection.Normal,Inspection.Metal,Inspection.Roughness,Inspection.Occlusion};
-    internal Inspection Next(Inspection current,bool gpu,bool menu=false)
+    internal Inspection Next(Inspection current,bool gpu,bool menu=false,bool lab=false)
     {
         int index=Array.IndexOf(Favorites,current);
         for(int i=1;i<=Favorites.Length;i++)
         {
             var candidate=Favorites[(index+i)%Favorites.Length];
-            if(candidate.Available(gpu) && (!menu || candidate!=Inspection.Mesh))return candidate;
+            if((lab || !candidate.StudyOnly()) && candidate.Available(gpu) && (!menu || candidate!=Inspection.Mesh))return candidate;
         }
         return Inspection.RGB;
     }
