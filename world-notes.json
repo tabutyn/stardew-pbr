@@ -12919,15 +12919,15 @@
     "X": 93.5,
     "Y": 56.62,
     "Z": 21.119999,
-    "Text": "all the mine wall sprites need better 3d geometry",
+    "Text": "all the mine wall sprites need better 3d geometry\nAll these walls need more exagerate rock blob changes",
     "ModelId": "cliff:mine:108",
-    "ModelName": "Mine wall · 108",
+    "ModelName": "Mine wall \u00B7 108",
     "ModelRevision": "14680c7e962f",
-    "UpdatedUtc": "2026-12-30T20:24:44.744018Z",
+    "UpdatedUtc": "2026-12-30T22:59:19.3996617Z",
     "Resolved": true,
-    "Resolution": "Added stone relief across shared mine wall corners using the painted rock detail, with a bounded slope and level floor.",
-    "ResolutionCommit": "b89e48cc564a7663876dc3cc53cd6ea6b735fff8",
-    "ResolvedUtc": "2026-12-30T21:08:56Z"
+    "Resolution": "Built rounded masses into the shared rock surface from each sprite and kept the shoulder detail in its lighting. Verified the Farm Cave wall and floor.",
+    "ResolutionCommit": "28dabd40d2b84db4dcb8f9d98edb0abf1f46477d",
+    "ResolvedUtc": "2026-12-31T00:16:34.129Z"
   },
   {
     "Id": "10d6f13a6aa34288a01520aed01488a2",
@@ -17270,5 +17270,51 @@
     "Resolution": "Aligned the beam with the post centerline, just below the cap. The lower rail is separate and the space between rails remains open.",
     "ResolutionCommit": "d92bf2944fcb14748ea0a62ba17b6e5da711b7d2",
     "ResolvedUtc": "2026-12-31T00:03:26Z"
+  },
+  {
+    "Id": "fb0d73e6b557410ba08572e8d79bdc28",
+    "Save": "330393898",
+    "Map": "UndergroundMine5",
+    "X": 119.74414,
+    "Y": 100.56998,
+    "Z": 20.12876,
+    "Text": "look more like boulder face",
+    "Evidence": {
+      "Camera": "Orbit",
+      "Channel": "RGB",
+      "Surface": {
+        "Id": "sprite:Ridge:Cliff:16x16",
+        "Kind": "Ridge",
+        "Form": "Cliff",
+        "Owner": 43,
+        "X": 112,
+        "Y": 80,
+        "Width": 16,
+        "Height": 16
+      },
+      "Positional": true,
+      "Yaw": 59.200012,
+      "Elevation": 18.75,
+      "Zoom": 3.5831816
+    },
+    "Screenshot": {
+      "File": "world-note-images/fb0d73e6b557410ba08572e8d79bdc28.png",
+      "Width": 481,
+      "Height": 271,
+      "X": 278,
+      "Y": 125
+    },
+    "GroundSprite": {
+      "Number": 118,
+      "Sheet": "Maps\\Mines\\mine",
+      "Layer": "Buildings"
+    },
+    "ModelId": "tile:mine:Buildings:118",
+    "ModelName": "Ridge",
+    "UpdatedUtc": "2026-12-30T23:57:06.7330712Z",
+    "Resolved": true,
+    "Resolution": "Rounded the cave surface around the stones in the wall sprites. The floor contour no longer stamps full-height ridges through the rock. Checked in lit orbit beside the floor 5 elevator.",
+    "ResolutionCommit": "28dabd40d2b84db4dcb8f9d98edb0abf1f46477d",
+    "ResolvedUtc": "2026-12-31T00:16:34.129Z"
   }
 ]
