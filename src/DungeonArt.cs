@@ -176,7 +176,7 @@ internal static class DungeonArt
         }
     }
 
-    internal static bool Model(Design design)=>design is Design.MapDungeonLadder or Design.MapDungeonElevator or Design.MapDungeonTimber;
+    internal static bool Model(Design design)=>design is Design.MapDungeonLadder or Design.MapDungeonElevator or Design.MapDungeonTimber or Design.MapDungeonBell;
 
     // Each end and each repeated centre is one post, irrespective of the
     // number of bays. The winch replaces a centre beam, not its backing.
@@ -195,7 +195,7 @@ internal static class DungeonArt
     internal static bool Ink(Design design,int u,int v)
     {
         int tile=u/16+Columns*(v/16),x=u&15,y=v&15;
-        if(design==Design.MapDungeonTimber)
+        if(design is Design.MapDungeonTimber or Design.MapDungeonBell)
         {
             // The slivers between the posts and both headers show the
             // actual chamber rock, even though the atlas is opaque.
@@ -289,6 +289,15 @@ internal sealed partial class Builder
         Box(5,11,-3,1,0,54);
         Box(0,16,-5,-2,47,51);
         Box(0,16,-5,-2,25,29);
+    }
+
+    void MapDungeonBell()
+    {
+        // Sprite 51 hangs from the front of the upper beam. Keep its
+        // mouth and clapper clear of the wood, even in an oblique view.
+        Box(6.8f,9.2f,-7,-3,48,50);
+        Turn(8,-6.5f,4.8f,2.9f,12,(40,1),(41,1),(42,.74f),(46,.55f),(47,.34f),(48,.19f));
+        Turn(8,-6.5f,1,1,8,(38,.65f),(39,1),(40,.65f));
     }
 
     void MapDungeonLadder()

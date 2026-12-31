@@ -5,20 +5,43 @@ namespace StardewPBR;
 internal sealed class CaveCourses
 {
     internal readonly record struct Stamp(string Sheet,int Index,byte[] Foot,byte[]? Tone=null);
+    internal static Stamp Sample(string sheet,int id,Func<int,(byte R,byte G,byte B,byte A)> pixel,bool basalt=false)
+    {
+        var foot=new byte[16];
+        var tone=new byte[256];
+        var darkness=DungeonArt.Backdrop(sheet);
+        for(int u=0;u<16;u++)
+        for(int v=15;v>=0;v--)
+        {
+            var art=pixel((id/16*16+v)*256+id%16*16+u);
+            if(art.A<128 || !basalt && DungeonArt.Matte(darkness,art.R,art.G,art.B))continue;
+            if(foot[u]==0)foot[u]=(byte)(v+1);
+            tone[v*16+u]=(byte)Math.Max(1,(art.R+2*art.G+art.B)/4);
+        }
+        return new(sheet,id,foot,tone);
+    }
+
     readonly int columns,rows;
     readonly CaveSpriteMesh?[] meshes;
     readonly int[] levels;
+    readonly ushort[] topMask,bottomMask;
+    readonly Dictionary<(string,int,CaveSpriteMesh.Rail,int,bool),CaveSpriteMesh> cache=new();
+    readonly Dictionary<(int,int),CaveSpriteMesh> overlays=new();
+    readonly Dictionary<(CaveSpriteMesh,CaveSpriteMesh),CaveSpriteMesh> laminates=new();
     internal int Count {get;private set;}
     readonly HashSet<LampFace> lamps=new();
     internal IEnumerable<LampFace> Lamps=>lamps;
 
-    internal CaveCourses(int columns,int rows,Func<int,int,Stamp?> read)
+    internal CaveCourses(int columns,int rows,Func<int,int,Stamp?> read,bool basalt=false)
     {
         this.columns=columns;
         this.rows=rows;
         meshes=new CaveSpriteMesh?[columns*rows];
         levels=new int[meshes.Length];
-        var cache=new Dictionary<(string,int,CaveSpriteMesh.Rail,int,bool),CaveSpriteMesh>();
+        topMask=new ushort[meshes.Length];
+        bottomMask=new ushort[meshes.Length];
+
+        if(basalt)return;
         var tiles=new Stamp[5];
         // Start at the room floor. A corner continuing into an already
         // registered wall is the high side of the same mass of rock.
@@ -32,16 +55,17 @@ internal sealed class CaveCourses
             // the neck sprite. Validate the entire lower run and never
             // place a synthetic top in the empty tile above it.
             var cap=read(x,y);
-            bool cropped=!cap.HasValue;
-            int id=cap?.Index??(neck.Index-16);
+            bool cropped=!cap.HasValue || Foliage(cap.Value.Index);
+            int id=cropped?neck.Index-16:cap!.Value.Index;
             if(cropped ? id is not (69 or 70 or 93 or 94) :
-                cap!.Value.Sheet!=neck.Sheet || id is not (>=4 and <=6 or >=67 and <=76 or 93 or 94 or 111))continue;
+                cap!.Value.Sheet!=neck.Sheet || id is not (>=4 and <=8 or >=67 and <=76 or 93 or 94 or 111))continue;
             bool straight=id is >=73 and <=76;
-            bool socket=body.Index is 65 or 66 && foot.Index==body.Index+16 && id is 69 or 94;
-            if(neck.Index!=id+16 && !(straight && neck.Index is 65 or 66 or 48 or 80) &&
+            bool socket=(body.Index is 65 or 66 or 98) && foot.Index==body.Index+16 && id is 69 or 94;
+            bool roots=straight && neck.Index==98 && body.Index==114;
+            if(!roots && neck.Index!=id+16 && !(straight && neck.Index is 65 or 66 or 48 or 80) &&
                 !DungeonArt.Timber(id,1,neck.Index))continue;
-            if(!socket && body.Index!=id+32 && !(straight && body.Index is 81 or 82 or 64 or 96) &&
-                !(id is 69 or 70 && body.Index==97 || id is 93 or 94 && body.Index==113) &&
+            if(!socket && !roots && body.Index!=id+32 && !(straight && body.Index is 81 or 82 or 64 or 96) &&
+                !(id is 69 or 70 or 93 or 94 && body.Index is 97 or 113) &&
                 !DungeonArt.Timber(id,2,body.Index))continue;
             if(!socket && foot.Index!=id+48 && !(straight && foot.Index==112 && body.Index==96))continue;
             tiles[0]=cap.GetValueOrDefault();tiles[1]=neck;tiles[2]=body;tiles[3]=foot;
@@ -51,7 +75,8 @@ internal sealed class CaveCourses
                 tiles[depth++]=end;
             if((cropped || socket) && depth!=5)continue;
             int below=(y+depth)*columns+x;
-            bool continuous=id is 68 or 111 && below<meshes.Length && meshes[below]!=null;
+            bool continuous=id is 68 or 111 && below<meshes.Length &&
+                (meshes[below]!=null || read(x,y+depth) is { } side && side.Sheet==neck.Sheet && (Return(side.Index) || side.Index is 196 or 206));
             var rail=continuous?CaveSpriteMesh.Rail.Ceiling:
                 straight && neck.Index is 48 or 80?CaveSpriteMesh.Rail.Elevator:id switch {
                 70 when depth==5=>CaveSpriteMesh.Rail.Rising,
@@ -63,17 +88,115 @@ internal sealed class CaveCourses
                 int i=(y+r)*columns+x;
                 int row=r-(depth==5 && rail==CaveSpriteMesh.Rail.Straight?1:0);
                 var tile=tiles[r];
-                if(tile.Index is 81 or 82 or 97 or 113 && tile.Tone is { } tones &&
-                    LampFace.Locate(tile.Sheet,16,tile.Index,x*16,(y+r)*16) is { } lamp &&
-                    Array.Exists(tones,t=>t>=185))lamps.Add(lamp);
-                var key=(tile.Sheet,tile.Index,rail,row,r==depth-1);
-                if(!cache.TryGetValue(key,out var mesh))
-                    cache[key]=mesh=new(tile,rail,row,r==depth-1);
-                meshes[i]=mesh;
+                Socket(tile,x,y+r);
+                meshes[i]=Get(tile,rail,row,r==depth-1);
                 levels[i]=continuous?levels[below]:(y+depth)*16;
             }
             Count++;
         }
+    }
+
+    void Socket(Stamp tile,int x,int y)
+    {
+        if(tile.Index is 81 or 82 or 97 or 113 && tile.Tone is { } tones &&
+            LampFace.Locate(tile.Sheet,16,tile.Index,x*16,y*16) is { } lamp &&
+            Array.Exists(tones,t=>t>=185))lamps.Add(lamp);
+    }
+
+    CaveSpriteMesh Get(Stamp tile,CaveSpriteMesh.Rail rail,int row,bool last)
+    {
+        var key=(tile.Sheet,tile.Index,rail,row,last);
+        if(!cache.TryGetValue(key,out var mesh))cache[key]=mesh=new(tile,rail,row,last);
+        return mesh;
+    }
+
+    static bool Foliage(int id)=>id is >=9 and <64 && id%16>=9;
+    static bool Return(int id)=>id is 68 or 84 or 100 or 116 or 132 or 148 or 164 or 180 or
+        111 or 127 or 143 or 159 or 175 or 191 or 207 or 223 or 232 or 236;
+
+    // A complete course supplies the socket for interchangeable fixtures.
+    // Otherwise the native atlas row is authoritative, even if a cap is
+    // occluded, the foot has been mined away or the art spans two layers.
+    internal static (CaveSpriteMesh.Rail Rail,int Row,bool Last)? Profile(int id,bool basalt)
+    {
+        const CaveSpriteMesh.Rail flat=CaveSpriteMesh.Rail.Ceiling,front=CaveSpriteMesh.Rail.Straight;
+        if(basalt)
+        {
+            if(!VolcanoArt.Wall(id))return null;
+            if(id is >=144 and <=203)return (front,id/16-9,id>=192);
+            if(id is >=265 and <=319)return (front,id/16-16,id>=313);
+            return (flat,0,false);
+        }
+        if(Return(id) || Foliage(id) || id is 77 or 78 or 79 or 95 or 156 or 174 or 189 or 190 or
+            196 or 197 or 205 or 206 or >=213 and <=216 or 220 or 221 or 222 or 230 or 231)
+            return (flat,0,false);
+        if(id is 130 or 131 or 146 or 147 or 162 or 163)return (front,id/16-7,id>=162);
+        if(id is 270 or 271 or 286)return (front,id==270?2:3,id!=270);
+        if(DungeonArt.EntryWall(id))return (front,(id-299)/16,id>=347);
+        if(id is >=4 and <64 && id%16 is >=4 and <=8)return (front,id/16,id>=52);
+        if(id is 50 or 51)return (front,id==50?2:1,false);
+        if(id is 48 or 80 or 96 or 112)return (CaveSpriteMesh.Rail.Elevator,id==48?1:id/16-4,id==112);
+        if(id is 65 or 66 or 98)return (front,1,false);
+        if(id is 64 or 81 or 82 or 97 or 113 or 114)return (front,2,false);
+        if(id is 69 or 85 or 101 or 117 or 133)return (front,(id-69)/16-1,id==133);
+        if(id is 94 or 110 or 126 or 142 or 158)return (front,(id-94)/16-1,id==158);
+        if(id is 70 or 86 or 102 or 118 or 134)return (CaveSpriteMesh.Rail.Rising,(id-70)/16,id==134);
+        if(id is 93 or 109 or 125 or 141 or 157)return (CaveSpriteMesh.Rail.Falling,(id-93)/16,id==157);
+        if(id is >=67 and <=124 && id%16 is 3 or >=7 and <=12)return (front,id/16-4,id>=115);
+        return null;
+    }
+
+    internal bool Place(int x,int y,Stamp tile,bool basalt=false)
+    {
+        if((uint)x>=columns || (uint)y>=rows || Profile(tile.Index,basalt) is not { } spec)return false;
+        int i=y*columns+x;
+        // Either layer can complete the contact at a tile boundary.
+        for(int u=0;u<16;u++)
+        {
+            if(tile.Tone?[u]!=0)topMask[i]|=(ushort)(1<<u);
+            if(tile.Tone?[240+u]!=0)bottomMask[i]|=(ushort)(1<<u);
+        }
+        if(meshes[i]?.Index==tile.Index)return true;
+        var part=Get(tile,spec.Rail,spec.Row,spec.Last);
+        if(meshes[i]==null)meshes[i]=part;
+        else overlays[(i,tile.Index)]=part;
+        if(!basalt)Socket(tile,x,y);
+        return true;
+    }
+
+    // Some maps replace a stone in a column with a sprite from a
+    // different row. At an incompatible join select the preceding
+    // standard socket, never stretch the rock or project its toe upward.
+    // Complete stacks and non-touching silhouettes are immutable.
+    internal void JoinFragments()
+    {
+        for(int i=meshes.Length-columns-1;i>=0;i--)
+        {
+            if(levels[i]!=0 || meshes[i] is not { } a || meshes[i+columns] is not { } b ||
+                b.Shape==CaveSpriteMesh.Rail.Ceiling || b.Course<=0 || a.Stamp.Sheet!=b.Stamp.Sheet)continue;
+            for(int u=0;u<16;u++)
+            {
+                if((bottomMask[i]&topMask[i+columns]&(1<<u))==0 ||
+                    Math.Abs(a.Cell(u,15).Bottom-b.Cell(u,0).Top)<.001f)continue;
+                meshes[i]=Get(a.Stamp,b.Shape,b.Course-1,false);
+                break;
+            }
+        }
+        // Fit the second layer after the supporting socket is final.
+        foreach(var (key,part) in overlays)
+        {
+            var support=meshes[key.Item1]!;
+            if(!laminates.TryGetValue((support,part),out var fitted))
+                laminates[(support,part)]=fitted=new(support,part);
+            overlays[key]=fitted;
+        }
+    }
+
+    internal CaveSpriteMesh? Mesh(int x,int y,int index)
+    {
+        var part=Mesh(x,y);
+        if(index<0 || part?.Index==index)return part;
+        return overlays.GetValueOrDefault(((y>>4)*columns+(x>>4),index))??part;
     }
 
     internal CaveSpriteMesh? Mesh(int x,int y)=>

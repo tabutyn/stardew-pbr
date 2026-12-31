@@ -30,6 +30,7 @@ internal sealed class WorldGeometry
     internal readonly Dictionary<int,byte[]> ShoreToes=new();
     internal byte[]? MineWallPaint;
     internal CaveCourses? CaveCourses;
+    internal ushort[]? CaveSprite;
     internal (int Width,int Height,byte[] Paint,bool Skull)? EntryRoom;
     internal bool CenterWarehouse, Maze;
     internal readonly List<(int X,int Y,int Height)> MazeLights=new();

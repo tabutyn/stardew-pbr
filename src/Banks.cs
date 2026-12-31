@@ -274,6 +274,16 @@ internal sealed partial class Terrain
                 // The middle Meadowlands plank shares a tile with the
                 // bank beneath it. Build both without lowering the deck.
                 if(Plank(i))continue;
+                if(CaveFace(i))
+                {
+                    // Ground under a cave wall can carry water on Back.
+                    // Render the remaining shoreline cells individually,
+                    // since one full-tile panel would cut through the rock.
+                    if(ReferenceEquals(coast,pieces))coast=(ShoreTile?[])pieces.Clone();
+                    coast[j]=null;
+                    distance[i]=0;
+                    continue;
+                }
                 if(WaterfallRock(i))
                 {
                     distance[i]=0;

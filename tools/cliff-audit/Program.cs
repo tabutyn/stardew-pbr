@@ -22,6 +22,8 @@ foreach(var file in Directory.EnumerateFiles(Path.Combine(root,"Maps"),"*.xnb",S
     else maps.Add(name,content.Load<xTile.Map>(name));
 }
 
+if(args.Length==2 && args[1]=="--mine-walls")return MineWallAudit.Run(maps,sheets);
+
 if(survey)
 {
     PinSurvey.Run(args[2],maps,sheets,args[3..]);

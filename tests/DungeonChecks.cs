@@ -112,6 +112,10 @@ internal static class DungeonChecks
         check(shoring.Column(7,8)>=44 && shoring.Column(2,8)==0 && shoring.Underside(2,11)>0 &&
               !shoring.BlocksColumn(2,11,31,40) && shoring.BlocksColumn(2,11,47,50),
             "timber posts stand clear of the backing rock and light passes between the raised headers");
+        var bell=Builder.Make(Design.MapDungeonBell,16,64,8);
+        check(bell.Hit(7,25,out float lip,out _) && lip>45 && shoring.Hit(7,25,out float wood,out _) &&
+            lip>wood+4 && bell.ForwardDepth>=9 && DungeonArt.Ink(Design.MapDungeonBell,3*16+8,3*16+9),
+            "the bell sits ahead of its timber and has its own forward clearance");
         var ladder=Builder.Make(Design.MapDungeonLadder,16,64,6);
         check(ladder.Column(2,2)>42 && ladder.Column(8,0)==0 && ladder.Underside(8,3)>0,
             "the ladder has load-bearing rails and raised rungs with space below");

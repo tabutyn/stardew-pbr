@@ -75,6 +75,38 @@ internal static class CaveCourseChecks
         check(Layout(new[]{4,20,36,52}).Count==1 && Layout(new[]{5,21,50,53}).Count==1 &&
             Layout(new[]{6,22,38,54}).Count==1 && Layout(new[]{4,22,38,54}).Count==0,
             "a complete timber stack carries one uninterrupted rock course behind the posts");
+        check(Layout(new[]{7,23,39,55}).Count==1 && Layout(new[]{8,24,40,56}).Count==1 &&
+            Layout(new[]{69,85,98,114,133}).Count==1 && Layout(new[]{76,98,114,124}).Count==1 &&
+            Layout(new[]{93,109,97,141,157}).Count==1,
+            "moss, roots and either handed sconce occupy their own native wall rows");
+        check(DungeonArt.Surface(140)==Kind.Ground && DungeonArt.Surface(188)==Kind.Ground &&
+            Enumerable.Range(0,352).All(n=>DungeonArt.Surface(n)!=Kind.Ridge && !DungeonArt.EntryWall(n) ||
+                CaveCourses.Profile(n,false)!=null) &&
+            Enumerable.Range(0,320).All(n=>!VolcanoArt.Wall(n) || CaveCourses.Profile(n,true)!=null),
+            "every native mine and basalt wall has a sprite recipe and the dirt stamps stay on the floor");
+        CaveCourses.Stamp Rock(int n)=>new("Maps/Mines/mine",n,Enumerable.Repeat((byte)12,16).ToArray(),
+            Enumerable.Repeat((byte)52,256).ToArray());
+        foreach(int[] run in new[]{new[]{111,127,143,159,175,191,207,223,72,88,104,120},
+            new[]{68,84,100,116,132,148,164,180,71,87,103,119}})
+        {
+            var course=new CaveCourses(1,run.Length,(x,y)=>Rock(run[y]));
+            for(int y=0;y<run.Length;y++)course.Place(0,y,Rock(run[y]));
+            course.JoinFragments();
+            check(Enumerable.Range(0,128).All(y=>course.Mesh(7,y)!.Cell(7,y).Center>43) &&
+                course.Mesh(7,162)!.Cell(7,162).Center is >20 and <24 &&
+                course.Mesh(7,191)!.Cell(7,191).Center<1,
+                $"long {run[0]} return continues as ceiling until the single descending face");
+        }
+        var loose=new CaveCourses(2,4,(_,_)=>null);
+        int[] broken={72,159,104,120};
+        for(int y=0;y<4;y++)
+        for(int x=0;x<2;x++)loose.Place(x,y,Rock(broken[y]));
+        loose.Place(0,2,Rock(132));
+        loose.JoinFragments();
+        check(loose.Mesh(0,32,132) is {Index:132} patch && patch.Cell(7,8)==loose.Mesh(0,32,104)!.Cell(7,8) &&
+            ReferenceEquals(loose.Mesh(0,16),loose.Mesh(16,16)) && loose.Mesh(0,16)!.Index==159 &&
+            Enumerable.Range(0,63).All(y=>loose.Mesh(0,y)!.Cell(2,y).Bottom==loose.Mesh(0,y+1)!.Cell(2,y+1).Top),
+            "an interrupted column reuses the socket with its original art and a partial second layer cannot tear it");
         // Change only the base silhouette under repeated wall tiles.
         // Compare every quad, including the horizontal socket itself.
         var tone=Enumerable.Range(0,256).Select(i=>(byte)(
@@ -114,10 +146,22 @@ internal static class CaveCourseChecks
         var bulb=new LampFace(32,49,4);
         check(lamps.Count==2 && lamps.Lamps.Single()==bulb &&
             Enumerable.Range(16,48).All(y=>Math.Abs(lit.Pick(31,y).Point.Z-lit.Pick(32,y).Point.Z)<.001f) &&
-            lit.Terrain!.CaveBulbs.Count==1 && lit.Terrain.CaveLampPanels().Count()==13 &&
-            Survey.Prepare(lit).Ground.Count(p=>p.Transmits)==1 &&
+            lit.Terrain!.CaveBulbs.Count==1 && lit.Terrain.CaveLampPanels().Count(p=>!p.Glass)==70 &&
+            Survey.Prepare(lit).Ground.Count(p=>p.Transmits)==20 &&
             new InteriorLight(InteriorLightKind.Map,new(32,49)).CaveLamp(lit,bulb) is { FittedBulb:true },
             "a paired lantern spanning a five-row turn and a straight run joins at one always-lit socket with two solid rims");
+        foreach(int id in new[]{97,113})
+        {
+            var one=new CaveCourses(1,1,(_,_)=>null);
+            one.Place(0,0,Rock(id) with {Tone=Enumerable.Repeat((byte)220,256).ToArray()});
+            var light=Room(one,0,32,(x,y)=>x<16 && y<16?stone:floor).Terrain!;
+            var center=light.CaveBulbs.Values.Single();
+            var glass=light.CaveLampPanels().Where(p=>p.Glass).ToArray();
+            check(center.X==(id==97?8.5f:7.5f) && Math.Abs(center.Y-center.Z-9)<.001f &&
+                glass.Count(p=>p.N==-Vector3.UnitZ)==10 &&
+                glass.Where(p=>p.N.Z==0).All(p=>Math.Abs(Vector2.Distance(new(p.A.X,p.A.Y),new(center.X,center.Y))-1.8f)<.001f),
+                $"the {id} wick projects onto its painted core, with centred glass and an open lower aperture");
+        }
         var twoFeet=new CaveCourses(3,8,(x,y)=>{
             int id=x switch {1 when y>=4=>71+16*(y-4),2 when y<4=>73+16*y,_=>-1};
             return id<0?null:new CaveCourses.Stamp("mine",id,Enumerable.Repeat((byte)12,16).ToArray());

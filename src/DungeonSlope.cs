@@ -28,41 +28,70 @@ internal sealed partial class Terrain
             var lamp=source with {X=source.X-frame.Area.X,Y=source.Y-frame.Area.Y};
             if((uint)lamp.X>=w || (uint)lamp.Y>=h ||
                 !gradedCourses.TryGetValue(lamp.Y*w+lamp.X,out var rock))continue;
-            CaveBulbs[lamp]=ArtCamera.Surface(lamp.X+.5f,lamp.Y+.5f,rock.Center+8);
+            // 97/113 are mirrored and the flame is half a pixel off the
+            // tile centre. 81/82 share a single wick on their common seam.
+            int? id=courses.Mesh(source.X,source.Y)?.Index;
+            float u=lamp.X+(id==113?-.5f:.5f);
+            float v=lamp.Y+(id is 97 or 113?1:-.5f);
+            float z=rock.Center;
+            if(gradedCourses.TryGetValue((int)v*w+(int)u,out var atWick))z=atWick.Center;
+            // The bulb stands clear of a diagonal wall as well as a flat
+            // one. Both rims are centred on this exact world-space axis.
+            CaveBulbs[lamp]=ArtCamera.Surface(u,v,z+5);
         }
     }
 
-    // The metal shade and tray project over the two painted rims. Close
-    // them back into the wall along the camera ray, leaving the glass
-    // aperture and the forward cone clear. Survey and shadows share them.
     internal readonly Dictionary<LampFace,Vector3> CaveBulbs=new();
     internal IEnumerable<(Vector3 A,Vector3 B,Vector3 C,Vector3 D,Vector3 N,bool Glass)> CaveLampPanels()
     {
+        // A vertical cylinder of glass between two shallow metal rims.
+        // An extrusion along the projection ray puts a wedge in the
+        // light path and casts a different shadow on each side.
+        const int segments=10;
         foreach(var p in CaveBulbs.Values)
-        foreach(int sign in new[]{-1,1})
+        for(int i=0;i<segments;i++)
         {
-            Vector3 At(float x,float row,float depth)=>p+new Vector3(x,depth,depth-sign*row);
-            var a=At(-4.5f,1.9f,-1.7f);
-            var b=At(4.5f,1.9f,-1.7f);
-            var c=At(2.5f,5.9f,-3.7f);
-            var d=At(-2.5f,5.9f,-3.7f);
-            var back=new Vector3(0,-7,-7);
-            // Keep the lit glass at the front of the housing so the
-            // upper shade cannot eclipse it from a high camera angle.
-            if(sign==1)
+            Vector3 Radial(int k)
             {
-                var e=At(-2.5f,-1.9f,-1.75f);
-                var f=At(2.5f,-1.9f,-1.75f);
-                yield return (e,f,At(2.5f,1.9f,-1.75f),At(-2.5f,1.9f,-1.75f),Vector3.UnitY,true);
+                float angle=(k%segments)*MathF.Tau/segments;
+                return new(MathF.Cos(angle),MathF.Sin(angle),0);
             }
-            var outward=Vector3.Normalize(new Vector3(0,1,-1));
-            var front=Vector3.Normalize(new Vector3(0,4+2*sign,-2*sign));
-            yield return (a,b,c,d,front,false);
-            yield return (a,a+back,b+back,b,-sign*outward,false);
-            yield return (d,d+back,c+back,c,sign*outward,false);
-            yield return (a,d,d+back,a+back,Vector3.Normalize(-Vector3.UnitX+.5f*sign*outward),false);
-            yield return (b,c,c+back,b+back,Vector3.Normalize(Vector3.UnitX+.5f*sign*outward),false);
-            yield return (a+back,d+back,c+back,b+back,-front,false);
+            var a=Radial(i);
+            var b=Radial(i+1);
+            var n=Vector3.Normalize(a+b);
+            var dz=Vector3.UnitZ*2.85f;
+            var l=p+a*1.8f;
+            var r=p+b*1.8f;
+            yield return (l-dz,r-dz,r+dz,l+dz,n,true);
+            for(int sign=-1;sign<=1;sign+=2)
+            {
+                var axis=Vector3.UnitZ*sign;
+                var near=p+sign*dz;
+                var far=near+axis*.95f;
+                // The bottom is a thin retaining ring, not an opaque
+                // plate between the flame and the ground.
+                if(sign<0)
+                {
+                    var foot=near+axis*.38f;
+                    var aa=near+2*a;var bb=near+2*b;
+                    var cc=foot+2*b;var dd=foot+2*a;
+                    var aa0=near+1.72f*a;var bb0=near+1.72f*b;
+                    var cc0=foot+1.72f*b;var dd0=foot+1.72f*a;
+                    yield return (aa,bb,cc,dd,n,false);
+                    yield return (aa0,dd0,cc0,bb0,-n,false);
+                    yield return (aa,aa0,bb0,bb,-axis,false);
+                    yield return (dd,cc,cc0,dd0,axis,false);
+                    yield return (foot,dd0,cc0,foot,axis,true);
+                    continue;
+                }
+                var c=near+a*2.25f;
+                var d=near+b*2.25f;
+                var e=far+b*1.65f;
+                var f=far+a*1.65f;
+                yield return (c,d,e,f,Vector3.Normalize(n+axis*.63f),false);
+                yield return (near,d,c,near,-axis,false);
+                yield return (far,f,e,far,axis,false);
+            }
         }
     }
 
@@ -191,7 +220,7 @@ internal sealed partial class Terrain
             if(paint[i]==MineLobbyArt.Rock)
             {
                 int j=y*stride+x;
-                if(courses?.Mesh(x+left,y+top) is { } tile)
+                if(courses?.Mesh(x+left,y+top,(frame.World.CaveSprite?[i]??0)-1) is { } tile)
                 {
                     grade=tile.Cell(x+left,y+top);
                     tile.Detail(x+left,y+top,caveMass,j,stride);
