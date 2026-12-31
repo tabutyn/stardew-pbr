@@ -375,7 +375,7 @@ internal sealed class LiveLighting
                     helper.Input.Suppress(e.Button);
                     orbit.receiveKeyPress(noteKey);
                 }
-                else if((e.Button is SButton.Escape or SButton.Z ||
+                else if((e.Button is SButton.Escape or SButton.Z or SButton.Home ||
                     e.Button==SButton.P && orbit.CanApproveSprite) &&
                     e.Button.TryGetKeyboard(out var orbitKey))
                 {
@@ -398,9 +398,8 @@ internal sealed class LiveLighting
     internal static bool WorldCamera()=>SceneExposure.WorldCamera(Game1.currentMinigame!=null,
         Game1.farmEvent!=null,Game1.eventUp || Game1.CurrentEvent!=null);
 
-    internal static float CursorGain=>LanternMotion.Gain(
-        !RenderSettings.Current.StudyLamp && RenderSettings.Current.Lab.Enabled && !Game1.currentLocation.IsOutdoors,
-        Game1.currentLocation is { } location && LocalSky.Cave(location));
+    internal static float CursorGain=>Game1.currentLocation is { } location
+        ?RenderSettings.Current.OrbPower(LocalSky.Read(location)):0;
 
     static bool Directed=>SceneExposure.Directed(Game1.eventUp || Game1.CurrentEvent!=null,
         Game1.CurrentEvent?.playerControlSequence==true);

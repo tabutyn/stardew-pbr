@@ -337,7 +337,7 @@ void main() {
         ADD=vec4(cursorPass,1.);
         return;
     }
-    // Daylight reduces the cursor pool more than reflective glints.
+    // Retain headroom over bright outdoor albedo after the clock-adjusted gain.
     diffuse*=mix(1.,.49,day);
     extra*=mix(1.,.58,day*smoothstep(.12,.57,face.w));
     vec3 cursorDiffuse=diffuse,cursorSpec=extra;
@@ -582,7 +582,7 @@ void main() {
     // Trace toward the eye from the nearest visible receiver. Both
     // cameras use physical units here. The lamp can pass behind a chair
     // or skim a wall without painting its silhouette onto the foreground.
-    if(orb.z>0. && inspectLight==0 && count>0) {
+    if(center.w>0. && orb.z>0. && inspectLight==0 && count>0) {
         float along=dot(delta,eye);
         vec3 perpendicular=delta-eye*along;
         float r2=dot(perpendicular,perpendicular);
@@ -598,7 +598,7 @@ void main() {
             float core=1.-smoothstep(orb.y*.65,orb.x,radius);
             vec3 body=mix(vec3(242.,100.,19.),vec3(255.,242.,172.),core);
             factor*=1.-opacity;
-            shine=mix(shine,body,opacity);
+            shine=mix(shine,body*min(1.6,2.*center.w),opacity);
         }
     }
     if(preview!=0) {

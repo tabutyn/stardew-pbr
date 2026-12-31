@@ -16,6 +16,16 @@ internal static class SkyTests
             midnight.OutdoorExposure==0 && Day(1170).OutdoorExposure==.5f &&
             Day(1169).OutdoorExposure>Day(1171).OutdoorExposure,
             "daylight gain follows cover and local dusk and leaves interiors and night alone");
+        var orb=new RenderSettings();
+        float dayOrb=orb.OrbPower(noon),nightOrb=orb.OrbPower(midnight);
+        check(dayOrb>orb.OrbPower(morning) && orb.OrbPower(morning)>nightOrb && nightOrb>0 &&
+            dayOrb==orb.OrbPower(noon.Inside(false,false)) && nightOrb==orb.OrbPower(midnight.Inside(false,false)) &&
+            dayOrb>orb.OrbPower(Day(720,1)) && orb.OrbPower(Sky.Cave(720))==orb.OrbPower(Sky.Cave(1320)),
+            "orb intensity follows sunlight, cover and preview time while caves remain steady");
+        check((orb with {OrbBrightnessPercent=50}).OrbPower(noon)==dayOrb*.5f &&
+            (orb with {OrbEnabled=false}).OrbPower(noon)==0 && (orb with {OrbEnabled=false}).OrbPower(Sky.Cave(null))==0 &&
+            (orb with {OrbBrightnessPercent=-1}).OrbPower(morning)==0,
+            "orb toggle and user gain apply to daylight and underground lighting");
         check(Sky.Minutes(2510)==1510 && Sky.Minutes(1259)==779,"after-midnight times remain monotonic");
         check(morning.Direction.X>0 && late.Direction.X<0 && noon.Direction.Z>late.Direction.Z,
             "shadows reverse and lengthen after noon");
@@ -107,7 +117,7 @@ internal static class SkyTests
               Sky.Interior.Ambient==default && noon.Inside(false,false).DiffuseSky==default,
             "native and study rooms have zero constant illumination and no sky through the roof");
         var interior=noon.Inside(false,false);
-        check(interior.WindowGround.X>.2f && interior.WindowSky==noon.DiffuseSky &&
+        check(interior.WindowGround.X>.2f && interior.WindowGround.Y>1.2f*interior.WindowGround.X && interior.WindowGround.Y>2*morning.Inside(false,false).WindowGround.Y && interior.WindowSky==noon.DiffuseSky &&
               noon.Inside(false,true) is { WindowSky:var a,WindowGround:var b } && a==default && b==default &&
               dimStudy.WindowGround==default && dimStudy.WindowSky==default,
             "sunlit ground returns daylight from below through open windows until dusk");

@@ -241,7 +241,7 @@ internal sealed unsafe partial class ShadowDevice
     {
         if(!data.CursorLight)return Array.Empty<ModelInstance>();
         if(models.Length==0)return models;
-        float reach=144+RenderSettings.LightRadius;
+        float reach=144+data.Settings.OrbScale;
         bool Nearby(ModelInstance m)
         {
             var v=data.Source-m.Offset;
@@ -337,7 +337,7 @@ internal sealed unsafe partial class ShadowDevice
     {
         int n=data.CursorLight?data.Settings.Samples:0;
         for(int i=0;i<n;i++)ring[i]=data.Sky.Underground && n>1
-            ?data.Source+MineEmission.HandPoint(i):data.Settings.Point(data.Source,i);
+            ?data.Source+data.Settings.OrbScale*MineEmission.HandPoint(i):data.Settings.Point(data.Source,i);
         int cols=n>1?4:1,rows=(n+cols-1)/cols;
         Unit(0);
         use(depthProgram);
@@ -351,7 +351,8 @@ internal sealed unsafe partial class ShadowDevice
         Cubes(data,lampLand,Local(data,lampLand,data.Landscape),n,cols,rows,false);
         Cubes(data,lampPose,Local(data,lampPose,data.Moving),n,cols,rows,false);
         CursorFaces=6*(lampLand.Positions.Length+lampPose.Positions.Length);
-        if(DepthPasses!=before)cursorVersion++;
+        if(DepthPasses!=before || cursorRadius!=data.Settings.OrbScale)cursorVersion++;
+        cursorRadius=data.Settings.OrbScale;
         before=DepthPasses;
         FixtureDepth(data);
         SelectFires(data,before!=DepthPasses);
@@ -371,7 +372,7 @@ internal sealed unsafe partial class ShadowDevice
         four(U("sunSize"),sunLand.Depth.W,sunLand.Depth.H,sunPose.Depth.W,sunPose.Depth.H);
         triple(U("bias"),sunLand.Sun?.Bias??-1,sunPose.Sun?.Bias??-1,rows);
         triple(U("dims"),width,data.Rows,data.Height);
-        four(U("params"),data.Scale.ZScale,data.Preview?0:data.Sky.Night,133+RenderSettings.LightRadius,CursorSize(data));
+        four(U("params"),data.Scale.ZScale,data.Preview?0:data.Sky.Night,133+data.Settings.OrbScale,CursorSize(data));
         UploadTiles(data);
         BindChart(data);
         Image view=Inspect is >=LightInspection.Interval0 and <=LightInspection.Interval3 or LightInspection.Direction
@@ -405,7 +406,7 @@ internal sealed unsafe partial class ShadowDevice
         number(U("windowRoom"),data.WindowRoom?1:0);
         // The pointer ring marks a picked receiver. Draw the separate,
         // collision-tested emitter only in the lit world.
-        triple(U("orb"),LanternMotion.Radius,RenderSettings.LightRadius,
+        triple(U("orb"),LanternMotion.BaseRadius*data.Settings.OrbScale,data.Settings.OrbScale,
             data.World!=null && data.CursorLight && Inspect==LightInspection.Combined?data.OrbStretch:0);
         triple(U("filters"),sunPose.Tinted?1:0,lampPose.Tinted?1:0,fixturePose.Tinted?1:0);
         number(U("inspectAO"),data.InspectOcclusion?1:0);

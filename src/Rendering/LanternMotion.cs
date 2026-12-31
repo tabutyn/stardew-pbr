@@ -10,7 +10,8 @@ internal sealed class LanternMotion
     internal const float CavePointerGain=.8f;
     internal static float Gain(bool muted,bool underground)=>muted?0:underground?CavePointerGain:PointerGain;
 
-    internal const float Radius=2.75f;
+    internal const float BaseRadius=2.75f;
+    internal static float Radius=>BaseRadius*RenderSettings.Current.OrbScale;
     const float Frequency=23,Speed=400;
     Vector3 position,velocity;
     MapWindow area;
@@ -19,6 +20,7 @@ internal sealed class LanternMotion
     Scene? captured;
     Stack<Vector3>? route;
     Vector3 requested,goal,routeGoal;
+    float routeRadius;
     double nextSearch;
     static readonly Vector3[] Axes={
         Vector3.UnitX,-Vector3.UnitX,Vector3.UnitY,-Vector3.UnitY,Vector3.UnitZ,-Vector3.UnitZ
@@ -40,9 +42,10 @@ internal sealed class LanternMotion
         area=window;
         float dt=(float)Math.Clamp(time-previous,0,.05);
         previous=time;
-        if(captured!=scene || requested!=target)
+        if(captured!=scene || requested!=target || routeRadius!=Radius)
         {
-            if(captured!=scene){route=null;nextSearch=0;}
+            if(captured!=scene || routeRadius!=Radius){route=null;nextSearch=0;}
+            routeRadius=Radius;
             captured=scene;requested=target;
             goal=FindSpace(scene,target);
         }
@@ -160,8 +163,9 @@ internal sealed class LanternMotion
     static Vector3 WithoutNormal(Vector3 step,Vector3 normal)=>
         step-Math.Min(0,Vector3.Dot(step,normal))*normal;
 
-    static bool ClearSegment(Scene scene,Vector3 start,Vector3 end,float clearance=Radius)
+    static bool ClearSegment(Scene scene,Vector3 start,Vector3 end,float clearance=0)
     {
+        if(clearance==0)clearance=Radius;
         if(start.X==end.X && start.Y==end.Y)
             return scene.LanternColumn(start,end.Z,clearance);
         var delta=end-start;
@@ -177,7 +181,7 @@ internal sealed class LanternMotion
     // Look for a short way around a shelf only after the spring and wall slide stall.
     static Stack<Vector3>? Detour(Scene scene,Vector3 start,Vector3 goal)
     {
-        const float stride=Radius*2;
+        float stride=Radius*2;
         var scale=new Vector3(1,1,1/scene.Frame.Reconstruction.ZScale);
         // A wide obstruction can exhaust the local search before it
         // reaches either end. Test a few parallel lanes, sides first.
@@ -317,6 +321,7 @@ internal sealed class OrbitLantern
     readonly LanternMotion spring=new();
     (int X,int Y)? pixel;
     bool following;
+    float heldRadius=LanternMotion.Radius;
 
     internal void Pointer(int x,int y,bool canAim)
     {
@@ -331,8 +336,10 @@ internal sealed class OrbitLantern
 
     internal Vector3 Track(Scene scene,Survey shown,Vector3 current,double seconds)
     {
+        bool enlarged=heldRadius<LanternMotion.Radius;
+        heldRadius=LanternMotion.Radius;
         if(!following || pixel is not { } target || shown.LightContact(target.X,target.Y) is not Contact hit)
-            return current;
+            return enlarged?LanternMotion.FindSpace(scene,current):current;
         return spring.Advance(scene,scene.LanternTarget(hit),seconds);
     }
 }

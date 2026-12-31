@@ -146,6 +146,7 @@ internal sealed class DeveloperPanel
             return;
         }
         if(!live.GeometryEnabled)return;
+        if(e.Button==SButton.R){Consume();ToggleOrb();return;}
         if(e.Button is SButton.Q or SButton.C)
         {
             Consume();
@@ -410,6 +411,11 @@ internal sealed class DeveloperPanel
                 rows.Add(new("Gain limit",Value:s.LevelLimit==0?"Off":$"{s.LevelLimit*.1f:0.0} EV",Fraction:s.LevelLimit/20f,
                     Slide:f=>Set(RenderSettings.Current with {LevelLimit=(int)MathF.Round(20*f)})));
             }
+            ActionRow("Light orb (R)",ToggleOrb,On(s.OrbEnabled));
+            rows.Add(new("Orb size",Value:s.OrbSizePercent+"%",Fraction:(s.OrbSizePercent-50)/150f,
+                Slide:f=>Set(RenderSettings.Current with {OrbSizePercent=50+5*(int)MathF.Round(30*f)})));
+            rows.Add(new("Orb brightness",Value:s.OrbBrightnessPercent+"%",Fraction:s.OrbBrightnessPercent/200f,
+                Slide:f=>Set(RenderSettings.Current with {OrbBrightnessPercent=5*(int)MathF.Round(40*f)})));
             rows.Add(new("Occlusion",Value:s.Occlusion+"%",Fraction:s.Occlusion/(float)RenderSettings.MaxOcclusion,
                 Slide:f=>Set(RenderSettings.Current.AdjustOcclusion((int)(f*RenderSettings.MaxOcclusion)))));
             rows.Add(new("Indirect",Value:s.IndirectLabel,Fraction:s.IndirectPercent/(float)RenderSettings.MaxIndirect,
@@ -436,6 +442,7 @@ internal sealed class DeveloperPanel
         }
         static string On(bool value)=>value?"On":"Off";
     }
+    void ToggleOrb()=>Set(RenderSettings.Current with {OrbEnabled=!RenderSettings.Current.OrbEnabled});
     void Set(RenderSettings next)
     {
         if(next==RenderSettings.Current)return;

@@ -10,6 +10,7 @@ internal readonly record struct Sky(Vector3 Direction, Vector3 Ambient, Vector3 
     Vector3 Horizon, float Rain, float Night=0)
 {
     // Meter from the world clock, independent of camera framing and moving lights.
+    internal float OrbDaylight {get;init;}=0;
     internal float OutdoorExposure {get;init;}=0;
 
     internal int? PreviewMinutes {get;init;}=null;
@@ -39,14 +40,18 @@ internal readonly record struct Sky(Vector3 Direction, Vector3 Ambient, Vector3 
     internal Sky Inside(bool study,bool closed)
     {
         float gain=Math.Clamp((-Direction.Y-.04f)*4,0,1);
-        return Interior with {Direction=Direction,PreviewMinutes=PreviewMinutes,WindowStudy=study,Shutters=closed,
+        // At grazing angles the house shades most of the nearby ground.
+        // The projected floor beam then carries more of the window light.
+        float elevation=Math.Max(0,Direction.Z);
+        float sunlit=.12f+.88f*elevation*elevation;
+        return Interior with {Direction=Direction,OrbDaylight=OrbDaylight,PreviewMinutes=PreviewMinutes,WindowStudy=study,Shutters=closed,
             // The study and the native room have the same unlit floor.
             PaneDarkness=closed?1:Night,
             WindowSky=closed?default:DiffuseSky,
-            // The exterior map is not resident while indoors. Approximate
-            // sunlit ground as a neutral diffuse reflector of the incident
-            // horizontal irradiance. Unlike the beam it reaches either wall.
-            WindowGround=closed?default:.25f*(Beam*Math.Max(0,Direction.Z)+DiffuseSky),
+            // A uniform grassy plane outside both walls. All downward
+            // exterior rays hit it, even with the farm map unloaded. Its
+            // irradiance is independent of which wall admits direct sun.
+            WindowGround=closed?default:new Vector3(.36f,.50f,.31f)*(Beam*(elevation*sunlit)+DiffuseSky),
             WindowBeam=closed?default:Beam*gain,
             FrontBeam=closed?default:Beam*Math.Clamp((Direction.Y-.04f)*4,0,1)};
     }
@@ -103,7 +108,7 @@ internal readonly record struct Sky(Vector3 Direction, Vector3 Ambient, Vector3 
             Vector3.Lerp(new(92,163,230),new(226,122,65),gold),daylight);
         horizon=Vector3.Lerp(horizon,new Vector3(89,108,131)*(.38f+.62f*daylight),cloud);
         return new(dir,sky,beam,horizon,rain,1-daylight)
-            {OutdoorExposure=daylight*(1-.22f*Sat(cloud)),DiffuseSky=diffuse};
+            {OrbDaylight=daylight*(.25f+.75f*arc)*(1-.42f*Sat(cloud)),OutdoorExposure=daylight*(1-.22f*Sat(cloud)),DiffuseSky=diffuse};
     }
 }
 

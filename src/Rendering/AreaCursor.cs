@@ -15,6 +15,7 @@ internal sealed unsafe partial class ShadowDevice
         if(!cursorUniforms.TryGetValue(name,out int id))cursorUniforms[name]=id=Location(cursorProgram,name);
         return id;
     }
+    float cursorRadius;
     long cursorVersion,filmVersion=-1,chartVersion=-1,filmRevision;
     WeakReference<GpuFrame>? cursorFrame;
     Vector3 filmSource,chartSource;
@@ -171,7 +172,7 @@ internal sealed unsafe partial class ShadowDevice
         four(K("size"),w,h,chart?1:0,cover?1:0);
         var at=ArtCamera.Project(source)/4;
         four(K("world"),flame?MathF.Floor(at.X)-w/2:chartX,flame?MathF.Floor(at.Y)-h/2:chartY,geometry.W,geometry.H);
-        triple(K("shadow"),flame?side:CursorSize(data),(flame?fixturePose:lampPose).Tinted?1:0,RenderSettings.LightRadius);
+        triple(K("shadow"),flame?side:CursorSize(data),(flame?fixturePose:lampPose).Tinted?1:0,flame?1:data.Settings.OrbScale);
         Image input=field;
         for(int i=3;i>=0;i--)
         {

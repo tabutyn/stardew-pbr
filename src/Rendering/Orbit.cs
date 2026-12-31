@@ -344,7 +344,7 @@ internal sealed partial class Survey : WorldPrimitives
                     else
                     {
                         bool sign=ModelLights.Finish(scene,id,point,face.Y>.45f,light.Settings.Torches,
-                            target.Sky.PaneDarkness,rgb,ref rgb,ref glow);
+                            rgb,ref rgb,ref glow);
                         bool cliff=(uint)sx<scene.W && (uint)sy<scene.H && scene.CliffFace(sy*scene.W+sx) &&
                             Abs(point.Z-scene.Height[sy*scene.W+sx])<=1;
                         target.Data[i]=Receiver.Static(scene,id,point,normal,physical,finish,

@@ -767,6 +767,14 @@ internal static class ProbeChecks
             Channel(panelNight[140*w+80],0)<centerLight,
             $"a centered ceiling square lights its room, falls off and stops at the partition ({centerLight})");
         packet.Fixtures.Clear();
+        var noonOutside=Sky.At(720,1140,1200,0,0).Inside(false,false);
+        packet.Sky=Sky.Interior with {WindowGround=noonOutside.WindowGround};
+        Settle();
+        var grass=read(target);
+        int greenCeiling=Channel(grass[belowPane],1);
+        check(greenCeiling>Channel(panelNight[belowPane],1) && greenCeiling>Channel(grass[belowPane],0) &&
+            Channel(grass[98*w+160],1)==0,
+            $"noon grass alone beats the daytime panel through the ceiling and respects a partition ({greenCeiling} vs {Channel(panelNight[belowPane],1)})");
         packet.Sky=Sky.At(1320,1140,1200,0,0).Inside(false,false);
         ceilingRig.Emitters(packet,1);
         Settle();

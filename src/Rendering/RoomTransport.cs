@@ -62,12 +62,17 @@ float connected(vec2 q,vec2 stepDir) {
 float apertureView(vec3 p,vec3 n) {
     float visible=0.;
     for(int i=0;i<openings;i++) {
-        vec4 pane=SAMPLE(ceilingMap,vec2((float(i)+.5)/float(openings),.5));
+        float row=(float(i)+.5)/float(openings);
+        vec4 pane=SAMPLE(ceilingMap,vec2(.25,row));
+        float depth=SAMPLE(ceilingMap,vec2(.75,row)).x;
         vec3 delta=pane.xyz-p;
         vec3 ray=delta*vec3(1.,1.,layoutInfo.z);
         float facing=-ray.y*sign(pane.w);
         float d2=dot(ray,ray);
-        if(facing<=0. || ray.z*n.z<=0. || d2>=9216.)continue;
+        // The exterior half-ray ends on an infinite, uniform ground
+        // plane below the room or in the sky. Only the path inside the
+        // room needs marching. No distance cutoff at the opposite wall.
+        if(facing<=depth || ray.z*n.z<=0. || pane.z<=0. || pane.z>=roomGrid.y)continue;
         float area=abs(pane.w)*layoutInfo.z;
         float projected=facing*max(0.,dot(n,ray))/d2;
         if(projected<=0.)continue;
@@ -75,9 +80,14 @@ float apertureView(vec3 p,vec3 n) {
         int steps=int(ceil(max(abs(delta.x),abs(delta.y))));
         for(int k=0;k<steps;k++) {
             vec3 q=p+delta*((float(k)+.5)/float(steps));
-            if(roomTop(q.xy,q.z)>q.z+1.){clear=false;break;}
+            // A cutaway wall of height h projects inward by (h-z)/8
+            // in roomDepth. Stop at the actual opening, excluding only
+            // this wall footprint and the mounted frame at the far end.
+            float top=roomTop(q.xy,q.z);
+            float inset=max(depth,pane.w<0.?max(0.,top-q.z)*.125:0.);
+            if(top>q.z+1. && abs(q.y-pane.y)>inset+.75){clear=false;break;}
         }
-        if(clear)visible+=projected*area/(3.14159*d2+area)*(1.-smoothstep(4096.,9216.,d2));
+        if(clear)visible+=projected*area/(3.14159*d2+area);
     }
     return min(1.,visible);
 }
@@ -192,7 +202,7 @@ vec4 toCeiling(vec2 pixel) {
     float links=floor(ceilingRoute.x/512.);
     // Upward light reaches the ceiling even when a high sun misses the
     // floor. Distribute it with the floor return over connected paths.
-    total+=roomGround*(160.*ceilingRoute.z);
+    total+=roomGround*(270.*ceilingRoute.z);
     if(enclosed==3)total+=lightCeiling(q);
     return vec4(.8*total,links);
 }

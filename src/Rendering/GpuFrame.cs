@@ -229,7 +229,7 @@ internal sealed class GpuFrame
 internal sealed partial class Lighting
 {
     readonly GpuFrame deferred=new();
-    (int X,int Y,int W,int H,bool Fishing,Vector3 Haze,int Rows,bool Normals,bool Underground,float PaneDarkness,bool Torches,float Metal,float Roughness,bool Rgb) previousGrid;
+    (int X,int Y,int W,int H,bool Fishing,Vector3 Haze,int Rows,bool Normals,bool Underground,bool Torches,float Metal,float Roughness,bool Rgb) previousGrid;
     LightWindow? snapshot;
     internal GpuFrame Snapshot(int x,int y,Sky sky,float time,Options options,DisplayMode mode=DisplayMode.Lit)
     {
@@ -260,7 +260,7 @@ internal sealed partial class Lighting
         if(options.Torches)window.Sources?.Emitters(deferred,window.PortalPower,region);
         var water=System.Runtime.InteropServices.CollectionsMarshal.AsSpan(window.Water);
         var grid=(region.X,region.Y,region.Width,region.Height,window.Fishing,haze,deferred.Rows,options.Normals,sky.Underground,
-            map.Windows.Count>0?sky.PaneDarkness:0f,options.Torches,options.Metal,options.Roughness,rgb);
+            options.Torches,options.Metal,options.Roughness,rgb);
         bool fresh=rgb || grid!=previousGrid;
         deferred.Edit(fresh);
         var fall=map.Frame.World.Fall;
@@ -301,7 +301,7 @@ internal sealed partial class Lighting
                 int slot=owner==0?j:j+(region.Height-patch.Y)*region.Width;
                 int id=map.Frame.Owner[i];
                 bool sign=ModelLights.Finish(map,id,new(x+.5f,y+.5f+z,z),!wet,options.Torches,
-                    sky.PaneDarkness,null,ref tint,ref glow);
+                    null,ref tint,ref glow);
                 var receiverFace=calibration.Normal(map.SurfaceNormal[i]);
                 bool cliff=map.CliffFace(i);
                 if(fall!=null && fall.Covers(x,y))

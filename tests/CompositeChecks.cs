@@ -62,6 +62,11 @@ internal static unsafe class CompositeChecks
         check(System.Text.Json.JsonSerializer.Deserialize<RenderSettings>(
             """{"CameraCount":1,"ApertureRadius":0,"LightRadius":0,"PointCount":1}""")==set,
             "legacy sliders cannot alter the fixed renderer defaults");
+        var bulb=set with {OrbEnabled=false,OrbSizePercent=250,OrbBrightnessPercent=55};
+        check(bulb.OrbScale==2 && (set with {OrbSizePercent=0}).OrbScale==.5f &&
+            System.Text.Json.JsonSerializer.Deserialize<RenderSettings>(
+                System.Text.Json.JsonSerializer.Serialize(bulb))==bulb,
+            "orb preferences persist with bounded size and independent power");
     }
 
     internal static void Hardware(Action<bool,string> check,bool bench)
@@ -294,6 +299,20 @@ internal static unsafe class CompositeChecks
                 check(OrbRed(137,55)>220 && OrbRed(135,55)>95 && OrbRed(134,55)<100 &&
                       Math.Abs(OrbRed(138,52)-OrbRed(135,55))<=2 && OrbRed(138,51)<100,
                     $"the live orb follows the suspended lamp and projected radius ({OrbRed(137,55)}, {OrbRed(135,55)}, {OrbRed(134,55)}, {OrbRed(138,52)}, {OrbRed(138,51)})");
+                packet.Settings=packet.Settings with {OrbSizePercent=200};
+                actual.Composite(packet,dest);
+                var large=Read(dest.Emit);
+                packet.CursorGain=.15f;
+                actual.Composite(packet,dest);
+                var dim=Read(dest.Emit);
+                packet.CursorGain=0;
+                actual.Composite(packet,dest);
+                var off=Read(dest.Emit);
+                check((large[55*w+134]&255)>140 && (dim[55*w+137]&255)<100 && (off[55*w+137]&255)<(dim[55*w+137]&255),
+                    "the same stationary orb resizes, dims and switches off immediately");
+                packet.CursorGain=1;
+                packet.Settings=RenderSettings.Current;
+                actual.Composite(packet,dest);
                 long uploaded=actual.TransferBytes;
                 live.RequestedLantern+=Vector3.UnitX;
                 check(live.Next(scene,live.View with {LampX=129},.01f,false,poses,live.RequestedLantern)==LightUpdate.None,

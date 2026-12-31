@@ -377,7 +377,7 @@ internal sealed unsafe partial class ShadowDevice
             bindTexture(Texture,field.Id);
             // Both sides admit diffuse daylight, even at solar noon when
             // no direct beam goes through the walls. Cache visibility once.
-            var glass=new List<Vector4>();
+            var glass=new List<WindowLight.Opening>();
             if(data.World is { } scene && !data.Sky.Underground)
             {
                 scene.Windows.AddOpenings(glass,false);
@@ -387,10 +387,10 @@ internal sealed unsafe partial class ShadowDevice
             if(glass.Count>0)
             {
                 Unit(2);
-                Allocate(openings,glass.Count,1,false);
-                fixed(Vector4* samples=glass.ToArray())
+                Allocate(openings,2,glass.Count,false);
+                fixed(WindowLight.Opening* samples=glass.ToArray())
                     ((delegate* unmanaged<uint,int,int,int,int,int,uint,uint,void*,void>)gl.Get("TexSubImage2D"))
-                        (Texture,0,0,0,openings.W,1,RGBA,Float,samples);
+                        (Texture,0,0,0,openings.W,openings.H,RGBA,Float,samples);
                 Unit(4);
             }
             triple(rangeParams,0,0,5);

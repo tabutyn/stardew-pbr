@@ -10,6 +10,21 @@ internal sealed record RenderSettings
 {
     internal static volatile RenderSettings Current=new();
     public bool Enabled {get;init;}=true;
+    public bool OrbEnabled {get;init;}=true;
+    readonly int orbSize=100,orbBrightness=100;
+    public int OrbSizePercent {get=>orbSize;init=>orbSize=Math.Clamp(value,50,200);}
+    public int OrbBrightnessPercent {get=>orbBrightness;init=>orbBrightness=Math.Clamp(value,0,200);}
+    internal float OrbScale=>OrbSizePercent*.01f;
+    internal float OrbPower(Sky sky)
+    {
+        bool muted=!OrbEnabled || (Lab.Enabled && !StudyLamp && sky.WindowStudy);
+        // Keep a pilot light after dusk. Caves have no outdoor cycle.
+        float gain=LanternMotion.Gain(muted,sky.Underground);
+        // Orbit compares lighting options for equality. Ignore sub-byte
+        // clock drift so a stationary camera can reuse a settled frame.
+        float scale=sky.Underground?1:.32f+.88f*MathF.Round(sky.OrbDaylight*256)/256;
+        return gain*scale*(OrbBrightnessPercent*.01f);
+    }
     readonly int leveling=85,limit=20;
     public int LevelingPercent {get=>leveling;init=>leveling=Math.Clamp(value,0,100);}
     // Tenths of a photographic stop, equally bounded in both directions.
@@ -139,7 +154,6 @@ internal sealed record RenderSettings
             _=>throw new ArgumentOutOfRangeException(nameof(feature))};
     }
 
-    internal const float LightRadius=1; // horizontal source pixels
     internal const int PointCount=16;
     // The old ring is available only as a session A/B comparison.
     internal bool CompareRing {get;init;}
@@ -147,7 +161,7 @@ internal sealed record RenderSettings
     internal int Samples=>CompareRing && On(RenderFeature.SoftShadows)?PointCount:1;
     static readonly Vector3[] ring=Enumerable.Range(0,PointCount).Select(i=>{
         float angle=MathF.Tau*i/PointCount;
-        return LightRadius*new Vector3(MathF.Cos(angle),MathF.Sin(angle),0);
+        return new Vector3(MathF.Cos(angle),MathF.Sin(angle),0);
     }).ToArray();
-    internal Vector3 Point(Vector3 center,int i)=>Samples==1?center:center+ring[i];
+    internal Vector3 Point(Vector3 center,int i)=>Samples==1?center:center+OrbScale*ring[i];
 }

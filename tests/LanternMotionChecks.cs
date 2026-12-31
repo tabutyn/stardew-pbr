@@ -16,6 +16,22 @@ internal static class LanternMotionChecks
             Array.Empty<Vector2>());
         var scene=new Scene(frame);
         var motion=new LanternMotion();
+        var original=RenderSettings.Current;
+        try
+        {
+            var resize=new LanternMotion();
+            var nearWall=new Vector3(44,55,8);
+            var small=resize.Advance(scene,nearWall,0);
+            RenderSettings.Current=original with {OrbSizePercent=200};
+            var large=resize.Advance(scene,nearWall,.05);
+            bool fits=scene.LanternFits(large,LanternMotion.Radius);
+            RenderSettings.Current=original;
+            var back=large;
+            for(int i=2;i<60;i++)back=resize.Advance(scene,nearWall,i/60d);
+            check(small==nearWall && large!=small && fits && Vector3.Distance(back,small)<.05f,
+                "resizing at a wall recomputes the stationary target and returns to it when clear");
+        }
+        finally{RenderSettings.Current=original;}
         var start=new Vector3(20,55,8);
         var behind=new Vector3(100,55,8);
         motion.Advance(scene,start,0);

@@ -11,7 +11,7 @@ uniform vec3 firePatch;
 uniform vec4 studyMap,cursorPatch;
 uniform vec3 studyOrigin;
 uniform sampler2D fixtures, sunDepth, cursorDepth;
-uniform vec3 emissionGain; // daylight, live screens/signage, reserved
+uniform int screensOn; // live screens and signage
 uniform vec3 skyFill, solarBeam, solarDir, lampOrigin, lampGrid;
 uniform vec3 sourceFlags; // sun bias, cursor tap count, cursor weight
 uniform mat4 sunMatrix;
@@ -161,9 +161,9 @@ void direct(vec2 cell) {
     // Measured emitting fractions of the 4x4 chart footprint. They
     // contribute once, before the directional march and room return.
     // Do not multiply emission by a reflected or glossy lobe.
-    vec3 self=mask<=16.?vec3(.50,.68,1.)*(mask/16.)*emissionGain.x:
-        mask<=32.?vec3(.18,.36,.63)*((mask-16.)/16.)*emissionGain.y:
-        vec3(.047,.604,.710)*((mask-32.)/192.)*emissionGain.y;
+    vec3 self=screensOn==0 || mask<=16.?vec3(0.):
+        mask<=32.?vec3(.18,.36,.63)*((mask-16.)/16.):
+        vec3(.047,.604,.710)*((mask-32.)/192.);
     lobe.xyz*=energy(emitted)/max(.0001,energy(emitted+self));
     emitted+=self;
     // Alpha zero marks a missing cell. Above one, retain precisely the

@@ -88,7 +88,7 @@ internal sealed unsafe partial class ShadowDevice
         bool sign=art.Design==Design.MapMarket;
         if(!sign && art.Kind!=Kind.Furniture)return 0;
         bool screen=art.Design==Design.FurnitureTubeTV && f.World.ActiveScreens.Contains(owner);
-        if(!sign && !screen && (!f.World.Fixtures.TryGetValue(owner,out var shape) || shape.Layout.Kind!=FixtureKind.Window))return 0;
+        if(!sign && !screen)return 0;
         int area=0;float cyan=0;
         for(int y=y0;y<y0+4 && y<f.Height;y++)
         for(int x=x0;x<x0+4 && x<f.Width;x++)
@@ -100,9 +100,9 @@ internal sealed unsafe partial class ShadowDevice
                 if(ModelLights.JojaPanel(x-art.X,y-art.Y))
                     cyan+=ModelLights.SignLight(new(f.Rgb[3*i],f.Rgb[3*i+1],f.Rgb[3*i+2])).Z/181f;
             }
-            else if(ModelLights.Glass(f,owner,x,y,0,out _)>0)area++;
+            else if(ModelLights.Screen(f,owner,x,y,out _)>0)area++;
         }
-        return sign?cyan>0?32+(int)MathF.Ceiling(12*cyan):0:area==0?0:screen?16+area:area;
+        return sign?cyan>0?32+(int)MathF.Ceiling(12*cyan):0:area==0?0:16+area;
     }
     void StartChart(Scene scene)
     {
@@ -165,9 +165,8 @@ internal sealed unsafe partial class ShadowDevice
     float lastCursorGain;
     bool lastCursorField;
     long lampUpdate;
-    float lastExposure,lastGlass;
+    float lastExposure;
     bool lastScreens;
-    static float GlassPower(GpuFrame data)=>data.StudyLight || data.Sky.Shutters?0:1-data.Sky.PaneDarkness;
     static bool ScreenPower(GpuFrame data)=>!data.StudyLight && data.Settings.Fixtures;
 
     // Global changes must reach unlit rooms and distant surfaces as well.
@@ -176,8 +175,7 @@ internal sealed unsafe partial class ShadowDevice
     {
         var sky=data.Sky;
         var fill=data.Ambient;
-        if(reset || lastScreens!=ScreenPower(data) || MathF.Abs(lastGlass-GlassPower(data))>.015f ||
-           (lastGlass==0)!=(GlassPower(data)==0) || Vector3.DistanceSquared(fill,lastFill)>.0004f ||
+        if(reset || lastScreens!=ScreenPower(data) || Vector3.DistanceSquared(fill,lastFill)>.0004f ||
            (fill==default)!=(lastFill==default) || MathF.Abs(lastExposure-sky.OutdoorExposure)>.025f ||
            Vector3.DistanceSquared(lastWindowGround,sky.WindowGround)>.0004f ||
            (lastWindowGround==default)!=(sky.WindowGround==default) ||
@@ -188,7 +186,7 @@ internal sealed unsafe partial class ShadowDevice
            sky.Beam!=default && Vector3.DistanceSquared(lastDir,sky.Direction)>
                (data.Windows.Count>0 && sky.PreviewMinutes.HasValue?0f:.0016f))
         {
-            lastExposure=sky.OutdoorExposure;lastGlass=GlassPower(data);lastScreens=ScreenPower(data);
+            lastExposure=sky.OutdoorExposure;lastScreens=ScreenPower(data);
             lastWindowSky=sky.WindowSky;lastWindowGround=sky.WindowGround;
             lastBeam=sky.Beam;lastDir=sky.Direction;lastFill=fill;
             for(int y=0;y*PatchSize<geometry.H;y++)
@@ -242,7 +240,7 @@ internal sealed unsafe partial class ShadowDevice
         var sun=sunLand.Sun;
         var m=sun?.Views[0].Matrix??default;
         transform(P("sunMatrix"),1,0,(float*)&m);
-        triple(P("emissionGain"),GlassPower(data),ScreenPower(data)?1:0,0);
+        number(P("screensOn"),ScreenPower(data)?1:0);
         Set("solarBeam",data.Sky.Beam);Set("solarDir",data.Sky.Direction);
         Set("skyFill",data.Ambient*.30f);
         bool field=HasCursorField(data) && chartVersion>=0;
@@ -405,7 +403,7 @@ internal sealed unsafe partial class ShadowDevice
             (data.Sky.Beam!=default || data.Ambient!=default || data.Sky.DiffuseSky!=default ||
              data.Sky.WindowSky!=default || data.Sky.WindowGround!=default ||
              // Keep room visibility cached when the last daylight fades.
-             data.WindowRoom || GlassPower(data)>0 && data.Windows.Count>0 ||
+             data.WindowRoom ||
              ScreenPower(data) && world.Frame.World.ActiveScreens.Count>0 ||
              data.CursorLight && new Emitter(data.Source,default,134).Reaches(new(0,0,world.W,world.H,0,0),data.Scale));
         bool active=data.World!=null && (environment || studySource!=null || data.Fixtures.Any(e=>e.Reach>0));

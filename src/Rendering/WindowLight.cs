@@ -11,27 +11,48 @@ internal sealed record WindowLight(Vector4[] Atlas)
     internal const int Stride=1+16*32;
     internal int Count=>Atlas.Length/Stride;
     internal static readonly WindowLight Empty=new(Array.Empty<Vector4>());
-    // Direct light still samples every pane texel. For diffuse light keep
-    // the open area and centroid of each pane. The sign points into the
-    // room so a window on the cutaway side cannot light the outdoors.
-    internal void AddOpenings(List<Vector4> openings,bool front)
+    // Direct sunlight uses every texel. Integrate the diffuse opening in
+    // 4x4 patches, so a blocked corner cannot eclipse the entire window.
+    // Keep the actual wall plane separate from the room-side frame depth.
+    internal readonly record struct Opening(Vector4 Center,Vector4 Frame);
+    internal void AddOpenings(List<Opening> openings,bool front)
     {
         float side=front?-1:1;
         for(int i=0;i<Atlas.Length;i+=Stride)
         {
             var origin=Atlas[i];
-            Vector2 sum=default;
-            int area=0;
-            for(int j=0;j<Stride-1;j++)
+            for(int v=0;v<32;v+=4)
+            for(int u=0;u<16;u+=4)
             {
-                if(Atlas[i+1+j].X<=.5f)continue;
-                sum+=new Vector2(j%16+.5f,j/16+.5f);
-                area++;
+                Vector2 sum=default;
+                int area=0;
+                for(int y=v;y<v+4;y++)
+                for(int x=u;x<u+4;x++)
+                {
+                    if(Atlas[i+1+x+16*y].X<=.5f)continue;
+                    sum+=new Vector2(x+.5f,y+.5f);
+                    area++;
+                }
+                if(area==0)continue;
+                var center=sum/area;
+                // A patch can straddle an opaque mullion. In that case
+                // trace from the closest open pixel instead of the bar.
+                if(Atlas[i+1+(int)center.X+16*(int)center.Y].X<=.5f)
+                {
+                    var mean=center;
+                    float best=float.PositiveInfinity;
+                    for(int y=v;y<v+4;y++)
+                    for(int x=u;x<u+4;x++)
+                    {
+                        if(Atlas[i+1+x+y*16].X<=.5f)continue;
+                        var sample=new Vector2(x+.5f,y+.5f);
+                        float d=Vector2.DistanceSquared(sample,mean);
+                        if(d<best){center=sample;best=d;}
+                    }
+                }
+                openings.Add(new(new(origin.X+center.X,origin.Y,origin.Z-center.Y,side*area),
+                    new(origin.W,0,0,0)));
             }
-            if(area==0)continue;
-            var center=sum/area;
-            openings.Add(new(origin.X+center.X,origin.Y+side*(origin.W+1),
-                origin.Z-center.Y,side*area));
         }
     }
 
@@ -72,12 +93,28 @@ internal sealed record WindowLight(Vector4[] Atlas)
         int door=doorX*16+8;
         void Pane(int left,int right,int top,int bottom,int sillRow)
         {
-            int x0=door+left-104;
-            int y0=entryY*16;
-            for(int x=x0/16;x<=(x0+right-left-1)/16;x++)
+            // Put the single cottage window on the right-hand wall. Move
+            // the entire sash together, keeping both halves in art order.
+            const int facadeDoor=104;
+            int x0=door+(level switch {
+                0=>facadeDoor-84,
+                1=>facadeDoor-78+(left-60),
+                _=>left-facadeDoor
+            });
+            int end=x0+right-left;
+            if(x0<0)return;
+            int y0=0;
+            for(int x=x0/16;x<=(end-1)/16;x++)
+            {
                 if(!room.Caps.TryGetValue((x,entryY-1),out var wall) ||
-                   wall.Trim is not {Rear:false, Cutaway:false, Side:IndoorWall.Side.Front, Strip.South:>0})
-                    return;
+                    wall.Trim is not {Rear:false,Cutaway:false,Side:IndoorWall.Side.Front,Strip:{South:>0} band} ||
+                    Math.Max(x0,x*16)<x*16+band.Left || Math.Min(end,x*16+16)>x*16+band.Right ||
+                    wall.Trim.Height<sillRow-top)return;
+                // Match the inner face of IndoorWall.Cap, even on a setback.
+                int plane=(entryY-1)*16+band.Top+band.South;
+                if(y0!=0 && y0!=plane)return;
+                y0=plane;
+            }
             var line=new Vector4[Stride];
             line[0]=new(x0-area.X,y0-area.Y,sillRow-top,0);
             int count=0;
