@@ -18666,5 +18666,89 @@
     "Resolution": "Rounded the cave surface around the stones in the wall sprites. The floor contour no longer stamps full-height ridges through the rock. Checked in lit orbit beside the floor 5 elevator.",
     "ResolutionCommit": "28dabd40d2b84db4dcb8f9d98edb0abf1f46477d",
     "ResolvedUtc": "2026-12-31T00:16:34.129Z"
+  },
+  {
+    "Id": "3ebb3fa2f58c4fc59f6d8f2d6c590c04",
+    "Save": "330393898",
+    "Map": "UndergroundMine5",
+    "X": 408.5,
+    "Y": 126.5,
+    "Z": 0,
+    "Text": "these wood need to be a rock layer and then the wood in front of it",
+    "Evidence": {
+      "Camera": "Game",
+      "Channel": "RGB",
+      "Surface": {
+        "Id": "sprite:Ground:Plane:506x416",
+        "Kind": "Ground",
+        "Form": "Plane",
+        "Owner": 1,
+        "X": 27,
+        "Y": 86,
+        "Width": 506,
+        "Height": 416
+      },
+      "Positional": true,
+      "Zoom": 1
+    },
+    "Screenshot": {
+      "File": "world-note-images/3ebb3fa2f58c4fc59f6d8f2d6c590c04.png",
+      "Width": 1920,
+      "Height": 1080,
+      "X": 961,
+      "Y": 386
+    },
+    "GroundSprite": {
+      "Number": 22,
+      "Sheet": "Maps\\Mines\\mine",
+      "Layer": "Buildings"
+    },
+    "ModelId": "tile:mine:Buildings:22",
+    "ModelName": "Ground",
+    "UpdatedUtc": "2026-12-31T00:28:43.1776256Z",
+    "Resolved": true,
+    "Resolution": "Split the mine supports into raised posts and crossbeams in front of a continuous rock wall. The marked post on floor 5 now picks at Z30.5 with the backing stone at Z25.",
+    "ResolutionCommit": "01020a08bc0830041746612724bd7f807609d999",
+    "ResolvedUtc": "2026-12-31T00:47:14.128Z"
+  },
+  {
+    "Id": "c9f84c5da7a24445aac4ece69298e561",
+    "Save": "330393898",
+    "Map": "UndergroundMine5",
+    "X": 432.5,
+    "Y": 154.9547,
+    "Z": 26.454702,
+    "Text": "lanterns need to make much more contribution to light",
+    "Evidence": {
+      "Camera": "Game",
+      "Channel": "RGB",
+      "Surface": {
+        "Id": "sprite:Ridge:Cliff:16x16",
+        "Kind": "Ridge",
+        "Form": "Cliff",
+        "Owner": 95,
+        "X": 432,
+        "Y": 128,
+        "Width": 16,
+        "Height": 16
+      },
+      "Positional": false,
+      "Zoom": 1
+    },
+    "Screenshot": {
+      "File": "world-note-images/c9f84c5da7a24445aac4ece69298e561.png",
+      "Width": 1920,
+      "Height": 1080,
+      "X": 1059,
+      "Y": 396
+    },
+    "ModelId": "cliff:mine:82",
+    "ModelName": "Mine wall \u00B7 82",
+    "ModelRevision": "28dabd40d2b8",
+    "UpdatedUtc": "2026-12-31T00:28:56.3102357Z",
+    "Resolved": true,
+    "Resolution": "Increased the light reaching stone and floor from fitted lanterns. The painted sockets keep supplying light when native glow markers are missing. Verified both marked lamps in gameplay and orbit.",
+    "ResolutionCommit": "01020a08bc0830041746612724bd7f807609d999",
+    "ResolvedUtc": "2026-12-31T00:47:14.128Z"
   }
 ]
