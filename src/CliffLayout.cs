@@ -545,7 +545,7 @@ internal sealed class CliffLayout
                     int col=(int)MathF.Floor(candidate.X/Cell);
                     for(int i=col-2;i<=col+1;i++)
                     foreach(var ink in baseInk[i])
-                        if(TerrainGuideInk.DistanceSquared(candidate,ink.A,ink.B)<=Cell*Cell)return true;
+                        if(GuideGeometry.DistanceSquared(candidate,ink.A,ink.B)<=Cell*Cell)return true;
                     return false;
                 }
             }

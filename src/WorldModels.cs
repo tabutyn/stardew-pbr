@@ -80,8 +80,8 @@ internal sealed class WorldRenderer
     internal WorldRenderer(Scene scene)
     {
         this.scene=scene;
-        Ground=new(()=>Survey.Assemble(scene));
-        Landscape=new(()=>Survey.Landscape(scene,Ground.Value,this));
+        Ground=new(()=>WorldAssembly.Assemble(scene));
+        Landscape=new(()=>WorldAssembly.Landscape(scene,Ground.Value,this));
         fixedLights=new(scene.Frame.Reconstruction);
         movingLights=new(scene.Frame.Reconstruction);
     }
@@ -111,9 +111,9 @@ internal sealed class WorldRenderer
         if(art.Prop is { } prop)
         {
             var p=prop.At(art);
-            return new(Shape(p.Mesh!),Survey.Placement(p,Survey.PropSupport(scene,art)+p.Lift));
+            return new(Shape(p.Mesh!),WorldAssembly.Placement(p,WorldAssembly.PropSupport(scene,art)+p.Lift));
         }
-        return poses.GetValue(art,s=>new(Survey.Pose(scene,s,this))).Instance;
+        return poses.GetValue(art,s=>new(WorldAssembly.Pose(scene,s,this))).Instance;
     }
     readonly Dictionary<(Vector3,int), (TriangleLights Fixed,TriangleLights Moving)> fixtures=new();
     internal WorldLight Fixture(Vector3 position,int emittingPost,LightMaps? actors=null)
@@ -155,16 +155,8 @@ internal sealed class WorldRenderer
 
 // Share the primitive emitters with the color pass, including all openings,
 // bevels, gates and animated bodies. Collection precedes any camera culling.
-internal sealed partial class Survey
+internal sealed partial class WorldAssembly
 {
-    MeshBuilder? bake;
-    static Survey Collector(Scene s)=>new(s.W,s.H,new Orbit(90,30),false,Array.Empty<uint>(),
-        Array.Empty<float>(),calibration:s.Frame.Reconstruction){scene=s,bake=new()};
-    internal static Vector3 Placement(Proxy p,float level)=>new(p.Art.X,p.Front+level,level);
-    internal static float PropSupport(Scene s,Cutout a)=>s.SheetSupport(a)+(a.AnchorY-a.Y);
-    static bool Placed(Scene scene,Proxy p)=>p.Solid && p.Width>0 && p.Art.Height>0 &&
-        !(scene.Terrain?.Landscape!=null && p.Form is Form.Cliff or Form.Plateau) &&
-        !(scene.Terrain!=null && !scene.Frame.SeparateFarmCliffs && p.Art.Kind==Kind.Ridge);
     static readonly ConditionalWeakTable<object,IndexedModel> bodies=new();
     internal static ModelInstance Pose(Scene s,Cutout a,WorldRenderer library)
     {
@@ -173,7 +165,7 @@ internal sealed partial class Survey
         origin+=a.BodyOffset;
         IndexedModel Build()
         {
-            var emit=Collector(s);
+            var emit=new WorldAssembly(s);
             emit.bake=new(origin);
             emit.Panel(a);
             return library.Share(emit.bake.Finish());
@@ -211,7 +203,7 @@ internal sealed partial class Survey
             foreach(var q in water.Bed.Patches)Add(q.A,q.B,q.C,q.D);
         foreach(var (cell,b) in tiles)
             instances.Add(new(library.Share(b.Finish()),new(cell.Item1,cell.Item2,0)));
-        var emit=Collector(s);
+        var emit=new WorldAssembly(s);
         var world=s.Frame.World;
         for(int i=0;i<s.Proxies.Length;i++)
         {
@@ -223,7 +215,7 @@ internal sealed partial class Survey
             else
             {
                 emit.bake=new(offset);
-                emit.Solid(p,support);
+                emit.Loft(p,support);
                 instances.Add(new(library.Share(emit.bake.Finish()),offset,i));
             }
         }

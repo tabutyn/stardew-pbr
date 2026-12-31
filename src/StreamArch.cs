@@ -35,7 +35,7 @@ internal sealed class StreamArch
     internal int RoofRow(int x)=>(uint)(x-left)<Width?roof[x-left]:0;
 }
 
-internal sealed partial class Survey
+internal sealed partial class WorldAssembly
 {
     void DrawStreamArchRoof(Terrain land,MapWindow area,int left,int right,Func<int,(int Row,float Height)> read)
     {

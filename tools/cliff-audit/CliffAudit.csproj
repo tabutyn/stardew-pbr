@@ -13,7 +13,7 @@
     <Compile Include="../Sheet.cs" />
     <Compile Include="../../src/GroundSurvey.cs" />
     <Compile Include="../../src/MapTerrain.cs" />
-    <Compile Include="../../src/ReviewCliffMap.cs" />
+    <Compile Include="../../src/MapAnchors.cs" />
     <Compile Include="../../src/CliffMouthMap.cs" />
   </ItemGroup>
 </Project>

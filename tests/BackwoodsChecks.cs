@@ -175,9 +175,8 @@ internal static class BackwoodsChecks
                 Math.Abs(Z(224,y)-60*(590.5f-y)/88)<.001f),
             "only the southern stair opening descends from the actual marks and remains low to the exit");
         var crop=Window(176,464,112,176,ElevationEdits.Empty);
-        var stock=new Terrain(crop,crop.Tiles!);
-        var preview=stock.WithEdits(crop with {ElevationEdits=edited});
-        var moved=stock.WithEdits(crop with {ElevationEdits=seed});
+        var preview=new Terrain(crop with {ElevationEdits=edited},crop.Tiles!);
+        var moved=new Terrain(crop with {ElevationEdits=seed},crop.Tiles!);
         check(Enumerable.Range(0,112*176).All(i=>preview.Height(i)==Z(i%112+176,i/112+464)) &&
             moved.Height((503-464)*112+48)==60 && preview.Height((503-464)*112+48)<60,
             "live stair relabeling and a saved full-map rebuild agree across every southern crop pixel");
@@ -191,7 +190,7 @@ internal static class BackwoodsChecks
             int Right(int x,int y)=>x==260 && y is >=500 and <=603?x-(y<540?3:5):x;
             return s with {AX=Right(s.AX,s.AY),BX=Right(s.BX,s.BY)};
         }).ToArray()};
-        var fitted=stock.WithEdits(crop with {ElevationEdits=narrow});
+        var fitted=new Terrain(crop with {ElevationEdits=narrow},crop.Tiles!);
         float Step(int x,int y)=>fitted.Height((y-464)*112+x-176);
         check(upper.Latch(narrow.Stencils).BX==257 && lower.Latch(narrow.Stencils).BX==255 &&
             Step(256,530)<60 && Step(257,530)==60 && Step(255,565)==60 && Step(254,565)<60 &&

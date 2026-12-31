@@ -150,18 +150,6 @@ internal sealed class ElevationFiles
         return legacy;
     }
 
-    // Replay the user's stroke against the current file. Distinct changes
-    // can be saved in either order. Conflicting pins require a fresh read.
-    internal ElevationEdits Update(TerrainMapKey map,string save,string location,ElevationEdits before,
-        ElevationEdits after,string? season=null)
-    {
-        string path=Path.Combine(root,map.FileName);
-        using var lease=AcquireWriteLock();
-        var latest=ReadMap(path,map)??ReadLegacy(save,location)??Seed(map,season);
-        var merged=Merge(latest,Normalize(before),Normalize(after));
-        WriteMap(path,map,merged);
-        return merged;
-    }
 
     FileStream AcquireWriteLock()
     {
@@ -305,46 +293,5 @@ internal sealed class ElevationFiles
             CrestEdges=ordered.Where(pair=>pair.Value.Crest).Select(pair=>pair.Key).ToArray(),
             Stencils=ordered.SelectMany(pair=>pair.Value.Ink).ToArray()
         };
-    }
-
-    static ElevationEdits Merge(ElevationEdits latest,ElevationEdits before,ElevationEdits after)
-    {
-        var originalPins=before.Pins.ToDictionary(pin=>(pin.X,pin.Y),pin=>(float?)pin.Height);
-        var desiredPins=after.Pins.ToDictionary(pin=>(pin.X,pin.Y),pin=>(float?)pin.Height);
-        var currentPins=latest.Pins.ToDictionary(pin=>(pin.X,pin.Y),pin=>(float?)pin.Height);
-        foreach(var coordinate in originalPins.Keys.Union(desiredPins.Keys))
-        {
-            float? old=originalPins.GetValueOrDefault(coordinate),next=desiredPins.GetValueOrDefault(coordinate);
-            if(old==next)continue;
-            float? current=currentPins.GetValueOrDefault(coordinate);
-            if(current!=old && current!=next)
-                throw new InvalidOperationException("A height pin changed on disk. Reopen the terrain editor to reload it.");
-            if(next.HasValue)currentPins[coordinate]=next;
-            else currentPins.Remove(coordinate);
-        }
-
-        var originalEdges=ReadEdges(before);
-        var desiredEdges=ReadEdges(after);
-        var edges=ReadEdges(latest);
-        foreach(var edge in originalEdges.Keys.Union(desiredEdges.Keys))
-        {
-            EdgeEdit? old=originalEdges.TryGetValue(edge,out var was)?was:null,
-                next=desiredEdges.TryGetValue(edge,out var wanted)?wanted:null;
-            if(EdgeEdit.Same(old,next))continue;
-            EdgeEdit? current=edges.TryGetValue(edge,out var now)?now:null;
-            if(!EdgeEdit.Same(current,old) && !EdgeEdit.Same(current,next))
-                throw new InvalidOperationException("A cliff guide changed on disk. Reopen the terrain editor to reload it.");
-            if(next is EdgeEdit edit)edges[edge]=edit;
-            else edges.Remove(edge);
-        }
-        var pins=currentPins.Select(pair=>new HeightPin(pair.Key.X,pair.Key.Y,pair.Value!.Value))
-            .OrderBy(pin=>pin.Y).ThenBy(pin=>pin.X).ToArray();
-        var erased=latest.ErasedJoins.ToHashSet();
-        erased.UnionWith(after.ErasedJoins.Except(before.ErasedJoins));
-        erased.ExceptWith(before.ErasedJoins.Except(after.ErasedJoins));
-        erased.ExceptWith(edges.Keys);
-        var stairs=latest.Stairs.Except(before.Stairs.Except(after.Stairs)).Union(after.Stairs.Except(before.Stairs));
-        return WithEdges(pins,edges) with {
-            Surfaces=latest.Surfaces,Stairs=stairs.ToArray(),ErasedJoins=OrderedJoins(erased)};
     }
 }

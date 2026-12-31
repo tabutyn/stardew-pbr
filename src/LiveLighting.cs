@@ -57,23 +57,10 @@ internal sealed class LiveLighting
 
     readonly ElevationFiles elevationFiles;
     static bool saveRestored;
-    static bool SupportsBareMap(GameLocation location)=>
-        (location is Farm && Game1.whichFarm==0 || location.Name=="Backwoods" ||
-         MapWindow.ReviewExtent(location.Name,location.mapPath.Value,
-             location.Map.DisplayWidth/4,location.Map.DisplayHeight/4).HasValue);
-    // The editor needs a bare map. In play the game draws every tree
-    // and building again, so the lens and the lights need their owners too.
-    internal bool RequestBareMap { get; set; }
-    (OrbitDrag Press,Point Hit,int X,int Y)? awaitingEditor;
-    bool BareMap(GameLocation location)=>SupportsBareMap(location) &&
-        (RequestBareMap || awaitingEditor.HasValue || TerrainEditorOpen);
-    internal bool TerrainEditorOpen=>orbit?.ElevationReview==true;
     static string ElevationSave=>Game1.uniqueIDForThisGame.ToString(System.Globalization.CultureInfo.InvariantCulture);
 
     static TerrainMapKey TerrainMap(GameLocation location,string save)
     {
-        if(ReviewYard.CliffSource(location.Name) is { } visit)
-            return TerrainMapKey.From(visit.Asset,visit.Region);
         string name=location.NameOrUniqueName;
         string? instance=name==location.Name?null:name;
         if(location is StardewValley.Locations.MineShaft)instance=save+"/"+name;
@@ -89,7 +76,7 @@ internal sealed class LiveLighting
         string save=ElevationSave;
         try
         {
-            return elevationFiles.Read(TerrainMap(location,save),save,ReviewYard.SavedMapName(location.NameOrUniqueName),season??TerrainSeason);
+            return elevationFiles.Read(TerrainMap(location,save),save,location.NameOrUniqueName,season??TerrainSeason);
         }
         catch(Exception error) when(error is IOException or UnauthorizedAccessException or InvalidDataException or System.Text.Json.JsonException)
         {
@@ -178,25 +165,17 @@ internal sealed class LiveLighting
     internal void ChangeWater()
     {
         if(orbit==null)ToggleOrbit();
-        if(orbit?.ElevationReview==false)orbit.receiveKeyPress(Microsoft.Xna.Framework.Input.Keys.U);
+        if(orbit!=null)orbit.receiveKeyPress(Microsoft.Xna.Framework.Input.Keys.U);
     }
     internal void ToggleOrbit()
     {
         if(orbit!=null){CloseOrbitForReview();return;}
         if(!OpenSceneOrbit(null))DeveloperPanel.Message("Wait for 3D geometry to load.");
     }
-    internal void ToggleEditor()
-    {
-        if(orbit!=null){orbit.receiveKeyPress(Microsoft.Xna.Framework.Input.Keys.H);return;}
-        var feet=Game1.player.GetBoundingBox();
-        var p=TerrainPointer();
-        if(!BeginOrbit(new(default,p.X,p.Y),new(feet.Center.X/4,feet.Bottom/4),p.X,p.Y,elevation:true))
-            DeveloperPanel.Message("Wait for 3D geometry to load.");
-    }
     internal void ResetCamera()=>orbit?.receiveKeyPress(Microsoft.Xna.Framework.Input.Keys.Home);
     internal bool SelectView(Inspection view)
     {
-        if(!GeometryEnabled || TerrainEditorOpen || EditingNote)return false;
+        if(!GeometryEnabled || EditingNote)return false;
         if(GpuComposite.Device is { } gpu && gpu.Inspect!=view.Light())
         {
             gpu.Inspect=view.Light();
@@ -234,8 +213,6 @@ internal sealed class LiveLighting
     internal bool CanStartOrbit=>GeometryEnabled && !Directed && Available() && farm==Game1.currentLocation &&
         shown.HasValue && Renderer!=null && !Game1.fadeToBlack && !Game1.player.UsingTool;
 
-    internal bool LaunchTerrainReady=>orbit?.ElevationReady==true;
-
     internal bool OpenSceneOrbit(Point? focus,Orbit? opening=null,float zoom=1.5f)
     {
         var cursor=TerrainPointer();
@@ -244,20 +221,6 @@ internal sealed class LiveLighting
         if(!BeginOrbit(new(default,cursor.X+offset,cursor.Y+40),focus??new(feet.Center.X/4,feet.Bottom/4),
             cursor.X,cursor.Y,spotlight:focus.HasValue))return false;
         if(focus.HasValue)orbit!.FrameLaunchSubject(opening,zoom);
-        return true;
-    }
-
-    internal bool OpenSceneTerrain(string? location)
-    {
-        if(SupportsBareMap(Game1.currentLocation) && Renderer?.Scene.Frame.TerrainOnly!=true)return false;
-        var cursor=TerrainPointer();
-        var feet=Game1.player.GetBoundingBox();
-        if(!BeginOrbit(new(default,cursor.X,cursor.Y),new(feet.Center.X/4,feet.Bottom/4),
-            cursor.X,cursor.Y,elevation:true))return false;
-        orbit!.FocusTerrainEditor(location);
-        if(Renderer?.Scene is {Terrain: { } terrain} scene &&
-            (scene.Frame.FarmCliffs || Game1.currentLocation.Name=="Backwoods"))
-            log.Log($"Terrain editor fitted {terrain.FittedRockColumns} rock columns on {Game1.currentLocation.Name}.",LogLevel.Info);
         return true;
     }
 
@@ -273,40 +236,19 @@ internal sealed class LiveLighting
             ? Renderer?.Scene : null;
     }
 
-    internal bool BeginOrbit(OrbitDrag drag,Point hit,int x,int y,bool elevation=false,bool dragging=false,
+    internal bool BeginOrbit(OrbitDrag drag,Point hit,int x,int y,bool dragging=false,
         bool spotlight=false)
     {
         if(!CanStartOrbit || shown is not View view || Renderer is not { } renderer)return false;
         try
         {
             var scene=renderer.Scene;
-            if(elevation && SupportsBareMap(Game1.currentLocation) && !scene.Frame.TerrainOnly)
-            {
-                awaitingEditor=(drag,hit,x,y);
-                delay=1;
-                return true;
-            }
-            var shapes=scene.Frame.TerrainOnly?Array.Empty<Cutout>():cursorActors;
+            var shapes=cursorActors;
             var picked=scene.Pick(hit.X-area.X,hit.Y-area.Y,shapes);
-            var location=Game1.currentLocation;
-            string save=ElevationSave;
-            var map=TerrainMap(location,save);
-            string name=ReviewYard.SavedMapName(location.NameOrUniqueName);
-            string season=TerrainSeason;
-            var edits=ElevationFor(location,season);
-            var displayed=scene.Frame.ElevationEdits??ElevationEdits.Empty;
-            bool annotations=scene.Frame.TerrainSprites?.AnnotationsOnly==true;
-            if(!annotations && (!edits.Pins.SequenceEqual(displayed.Pins) || !edits.Edges.SequenceEqual(displayed.Edges) ||
-                !edits.Fronts.SequenceEqual(displayed.Fronts) || !edits.SingleEdges.SequenceEqual(displayed.SingleEdges)))delay=1;
             orbit=new OrbitMenu(scene,shapes,view with {Mode=mode},picked.Point,drag,x,y,
-                orbitMesh??=Task.Run(()=>Survey.Prepare(scene)),log,notes,edits,(before,after)=>
-                {
-                    var saved=elevationFiles.Update(map,save,name,before,after,season);
-                    if(!annotations && farm==location && !saved.SameGeometry(before))delay=1;
-                    return saved;
-                },spotlight?picked.Light:lanternPosition,elevation,ReviewNote,dragging,
-                ReviewNotePosition,ReviewApprove);
-            log.Log(elevation?"Opened the elevation inspector.":"Opened the orbit inspector.",LogLevel.Trace);
+                orbitMesh??=Task.Run(()=>Survey.Prepare(scene)),log,notes,
+                spotlight?picked.Light:lanternPosition,ReviewNote,dragging,ReviewNotePosition,ReviewApprove);
+            log.Log("Opened the orbit inspector.",LogLevel.Trace);
             return true;
         }
         catch(Exception error){log.Log($"Could not open the orbit view. {error}",LogLevel.Error);return false;}
@@ -324,9 +266,6 @@ internal sealed class LiveLighting
             ElevationFiles.StorageDirectory(noteConfig.TerrainEditsDirectory,noteConfig.NotesFile,Constants.DataPath),
             ElevationFiles.LegacyInstallations(helper.DirectoryPath));
         var events=helper.Events;
-        events.GameLoop.UpdateTicking+=(_,_)=>{
-            if(Context.IsWorldReady && TerrainEditorOpen)Game1.gameTimeInterval=0;
-        };
         events.GameLoop.UpdateTicked+=Tick;
         events.GameLoop.OneSecondUpdateTicked+=(_,_)=>{if(Context.IsWorldReady)notes.Refresh();};
         events.Content.AssetsInvalidated+=(_,e)=>{
@@ -412,11 +351,10 @@ internal sealed class LiveLighting
             actors.End();
             if(orbit==null || Game1.game1.takingMapScreenshot)return;
             if(Game1.activeClickableMenu!=null || !Available()){CloseOrbit();return;}
-            if(orbit.ElevationReview)orbit.draw(e.SpriteBatch);
         };
         events.GameLoop.UpdateTicked+=(_,_)=>{
             if(orbit==null || DeveloperPanel.HoldsPointer)return;
-            var p=orbit.ElevationReview?TerrainPointer():OrbitPointer(helper.Input.GetCursorPosition());
+            var p=OrbitPointer(helper.Input.GetCursorPosition());
             orbit.UpdatePointer(p.X,p.Y);
         };
         events.Input.MouseWheelScrolled+=(_,e)=>{if(!DeveloperPanel.HoldsPointer)orbit?.receiveScrollWheelAction(e.Delta);};
@@ -452,13 +390,8 @@ internal sealed class LiveLighting
                     helper.Input.Suppress(e.Button);
                     if(e.Button==SButton.MouseLeft)
                     {
-                        var p=orbit.ElevationReview?TerrainPointer():OrbitPointer(e.Cursor);
+                        var p=OrbitPointer(e.Cursor);
                         orbit.receiveLeftClick(p.X,p.Y);
-                    }
-                    else if(orbit.ElevationReview)
-                    {
-                        var p=TerrainPointer();
-                        orbit.SampleElevation(p.X,p.Y);
                     }
                     else if(orbit.Editing)orbit.EndNote();
                 }
@@ -468,9 +401,6 @@ internal sealed class LiveLighting
                     orbit.receiveKeyPress(noteKey);
                 }
                 else if((e.Button is SButton.Escape or SButton.Z ||
-                    orbit.ElevationReview && e.Button is SButton.M or SButton.R or SButton.Home or SButton.D2 or SButton.D3 or SButton.D4
-                        or SButton.OemOpenBrackets or SButton.OemCloseBrackets or SButton.V ||
-                    orbit.GuideEditing && e.Button is SButton.T or SButton.B or SButton.E ||
                     e.Button==SButton.P && orbit.CanApproveSprite) &&
                     e.Button.TryGetKeyboard(out var orbitKey))
                 {
@@ -494,7 +424,7 @@ internal sealed class LiveLighting
         Game1.farmEvent!=null,Game1.eventUp || Game1.CurrentEvent!=null);
 
     internal static float CursorGain=>LanternMotion.Gain(
-        !RenderSettings.Current.StudyLamp && ReviewYard.Study(Game1.currentLocation,out _),
+        !RenderSettings.Current.StudyLamp && RenderSettings.Current.Lab.Enabled && !Game1.currentLocation.IsOutdoors,
         Game1.currentLocation is { } location && LocalSky.Cave(location));
 
     static bool Directed=>SceneExposure.Directed(Game1.eventUp || Game1.CurrentEvent!=null,
@@ -549,7 +479,7 @@ internal sealed class LiveLighting
         var building=scenes.Clear();
         var jobs=new[]{retiring,building,pending}.OfType<Task>().Where(t=>!t.IsCompleted).ToArray();
         retiring=jobs.Length==0?null:Task.WhenAll(jobs);
-        failed=null;orbitMesh=null;awaitingEditor=null;
+        failed=null;orbitMesh=null;
         pointer=default;Aim=default;
         lantern.Reset();lanternPosition=null;
         exposure=default;
@@ -680,10 +610,9 @@ internal sealed class LiveLighting
         petBowlState=PetBowlState(location);
         checkoutState=location.Name=="SeedShop"?ShopRoomArt.CheckoutState(Game1.player.MaxItems):0;
         changes??=new ObjectChanges(location);
-        bool bare=BareMap(location);
-        var layer=new LiveObjects(location,Capture.Window(location,bare));
+        var layer=new LiveObjects(location,Capture.Window(location));
         plants=ReadPlants(location,layer.Trees);
-        var capture=Capture.TakeLive(location,layer,m=>log.Log(m,LogLevel.Warn),bare);
+        var capture=Capture.TakeLive(location,layer,m=>log.Log(m,LogLevel.Warn));
         stagedObjects=layer;
         var initial=Current(capture.Area);
         var shapes=capture.Area==area?cursorActors:Array.Empty<Cutout>();
@@ -729,15 +658,6 @@ internal sealed class LiveLighting
             // Scripted pans can leave the current map section while input
             // is locked. Keep streaming ahead of the camera in that case.
             if(!Directed && (Game1.player.UsingTool?delay<=0:!Context.IsPlayerFree))return;
-            {
-                bool bare=Renderer.Scene.Frame.TerrainOnly;
-                if(bare && awaitingEditor is { } request && CanStartOrbit)
-                {
-                    awaitingEditor=null;
-                    BeginOrbit(request.Press,request.Hit,request.X,request.Y,elevation:true);
-                }
-                if(bare!=BareMap(location) && delay<=0)delay=1;
-            }
             if(delay<=0 && e.IsMultipleOf(12) &&
                 (ReadPlants(location,objects?.Trees)!=plants || MuseumState(location)!=museumDisplay || MineOpenings(location)!=mineOpenings ||
                  PetBowlState(location)!=petBowlState))delay=1;
@@ -855,9 +775,7 @@ internal sealed class LiveLighting
                     bool fallback=false;
                     var soil=objects?.Crops.Snapshot(out fallback);
                     if(fallback)Invalidate(Game1.currentLocation);
-                    bool terrainOnly=renderer.Scene.Frame.TerrainOnly;
-                    orbit.Follow(terrainOnly?Array.Empty<Cutout>():shapes,!terrainOnly && changed,terrainOnly?null:soil,
-                        terrainOnly?null:actors.Contacts?.Snapshot(area));
+                    orbit.Follow(shapes,changed,soil,actors.Contacts?.Snapshot(area));
                     orbit.update(Game1.currentGameTime);
                     if(!orbit.Closed && orbit.ShowingPreview)return;
                 }
@@ -995,7 +913,7 @@ internal sealed class LiveLighting
         if(Game1.game1.takingMapScreenshot)return;
         // Keep the orbit picture in the world pass. The toolbar and clock
         // can be composited over it even after SMAPI raises Rendered.
-        bool preview=orbit is {ElevationReview:false,ShowingPreview:true} &&
+        bool preview=orbit is {ShowingPreview:true} &&
             Game1.activeClickableMenu==null && Available();
         if(preview)orbit!.DrawScene(e.SpriteBatch);
         SurfaceCursor.Active=preview || EditingNote || DeveloperPanel.HoldsPointer || CursorReady();
@@ -1015,7 +933,7 @@ internal sealed class LiveLighting
     void DrawReviewControls(SpriteBatch batch)
     {
         if(Game1.game1.takingMapScreenshot || Game1.activeClickableMenu!=null)return;
-        if(orbit is {ElevationReview:false} && Available())orbit.DrawHud(batch);
+        if(orbit!=null && Available())orbit.DrawHud(batch);
         else if(CursorReady() && !EditingNote && !DeveloperPanel.HoldsPointer)DrawOverlay(batch);
     }
 

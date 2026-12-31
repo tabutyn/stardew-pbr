@@ -79,7 +79,7 @@ internal readonly record struct AreaEmitter(AreaLight Lamp,Vector3 Origin,Vector
                 var body=scene.Proxies[id];
                 if(art.Layout.Kind!=FixtureKind.Window || body.Art.X!=mount.X ||
                     body.Art.Y!=mount.Y-mount.Z || body.Mesh==null)continue;
-                return source with {Glass=body.Mesh,Placement=Survey.Placement(body,scene.Support(body)+body.Lift)};
+                return source with {Glass=body.Mesh,Placement=WorldPrimitives.Placement(body,scene.Support(body)+body.Lift)};
             }
         }
         return source;

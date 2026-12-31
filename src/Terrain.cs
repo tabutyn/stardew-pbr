@@ -907,7 +907,7 @@ internal sealed partial class Terrain
         world.Stage=SurfaceInput.Landing;
         FitNativeWalk(f);
         world.Stage=SurfaceInput.Shore;
-        if(f.Profiles!=null || f.World.ReviewBasin!=null || f.World.Coast!=null)BuildBanks(f);
+        if(f.Profiles!=null || f.World.Coast!=null)BuildBanks(f);
         else
         // The last span of dry artwork above exposed water is the bank.
         // A bridge edge and foreground occlusion must not create a new bank.
@@ -1000,7 +1000,7 @@ internal sealed partial class Terrain
                     SurveyLevel(x,y,grade);
         }
         bool TileAtMap(int x,int y)=>(uint)(x*16-f.Area.X)<w && (uint)(y*16-f.Area.Y)<h;
-        world.Stage=SurfaceInput.Editor;
+        world.Stage=SurfaceInput.Guide;
         ApplyElevationEdits(f);
         world.Stage=SurfaceInput.Stone;
         if(hilltop)FitHilltopShelves(f);
@@ -1029,46 +1029,6 @@ internal sealed partial class Terrain
             if((uint)(i%w+d)<w)m=Math.Min(m,distance[i+d]+1);
             distance[i]=(byte)m;
         }
-    }
-
-    // Reuse the native terrain and water solve for successive edits in the
-    // editor. Only the authored area needs a new floor and cliff field.
-    internal Terrain WithEdits(Frame frame)
-    {
-        if(Landscape!=null && ReferenceEquals(Landscape,frame.TerrainSprites?.Landscape))
-            return frame.TerrainSprites!.AnnotationsOnly?this:new Terrain(frame,tiles);
-        // Do not overlay a new drawing on already fitted terrain.
-        if(frame.World.Tidal!=null || frame.World.CoastalCrests!=null || frame.TerraceRise==WalkLevels.HilltopRise || hasTurf || HasElevationEdits || HasSewerGrates || frame.Profiles is {WetCliffs.Count:>0})return new Terrain(frame,tiles);
-        var next=(Terrain)MemberwiseClone();
-        next.world=new WorldBuilder(world);
-        next.elevation=next.world.Levels;
-        next.face=next.world.Forms;
-        next.floor=(short[])floor.Clone();
-        next.crossSlope=new(crossSlope);
-        next.cliffGaps=new(cliffGaps);
-        next.stairShoulderBacks=new(stairShoulderBacks);
-        next.AuthoredWalls=new();
-        next.rockCaps=new(rockCaps);
-        // A brush can replace a detailed return before the seam pass.
-        // Never remove detail from the scene currently being displayed.
-        next.returnDetail=returnDetail.ToDictionary(p=>p.Key,p=>(BankCell[])p.Value.Clone());
-        next.ApplyElevationEdits(frame);
-        next.FitPaintedEnds(frame);
-        next.FitPortal(frame);
-        next.RespectCoastEdits();
-        if(next.HasElevationEdits || frame.TurfHeights!=null)
-        {
-            if(next.returnDetail.Count!=0)next.MatchReturnEdges();
-            next.FitShoreSeams();
-            next.FitFarmEdges(frame);
-            next.FitGroundTiers(frame);
-            next.FitCliffGrass(frame);
-            int first=frame.TurfHeights==null?next.editedLeft:0,end=frame.TurfHeights==null?next.editedRight:w;
-            for(int y=0;y<h;y++)Array.Clear(next.floor,y*w+first,end-first);
-            next.BuildFloor(frame,first,end);
-        }
-        next.world.Publish();
-        return next;
     }
 
     void BuildFloor(Frame f,int first,int end)
@@ -1114,14 +1074,9 @@ internal sealed partial class Terrain
                 }
                 continue;
             }
-            if(data.Water && f.World.ReviewBasin is { } pool && y+f.Area.Y>=pool.North && y+f.Area.Y<pool.South && !Edited(i))
-            {
-                floor[i]=pool.Floor(x+f.Area.X,y+f.Area.Y);
-                continue;
-            }
             if(data.Water && distance[i]!=0)
             {
-                if(Bank(i) && (f.ReviewChannel || NativeRiser(i) || ShoreLevel(x,y)!=0))
+                if(Bank(i) && (NativeRiser(i) || ShoreLevel(x,y)!=0))
                 {
                     // Only a slope with forward run can be the floor.
                     // An undercut leaves the level bed beneath it open.
@@ -1145,9 +1100,6 @@ internal sealed partial class Terrain
                     }
                     floor[row*w+x]=bed;
                 }
-                // Fill the part of the bed hidden by the near bank.
-                if(f.ReviewChannel && f.World.ReviewBasin==null && y+1<h && !OpenWater(i+w))
-                    for(int r=Math.Max(0,row+1);r<=y;r++)floor[r*w+x]=(short)level;
             }
             else if(IsRamp(i) || HasCorners(i) && !GradedCourse(i))
             {

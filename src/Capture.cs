@@ -817,31 +817,27 @@ internal sealed partial class Capture
         }
     }
 
-    internal static MapWindow Window(GameLocation location,bool terrainOnly=false)
+    internal static MapWindow Window(GameLocation location)
     {
-        // The editor pans independently of the farmer. Include the southern
-        // cliffs even when entering through the north warp. Play stays windowed.
-        if(terrainOnly && MapWindow.ReviewExtent(location.Name,location.mapPath.Value,
-            location.Map.DisplayWidth/4,location.Map.DisplayHeight/4) is { } whole)return whole;
         var view=Game1.viewport;
         return MapWindow.Around(location.Map.DisplayWidth/4,location.Map.DisplayHeight/4,
             (view.X+view.Width/2)/4,(view.Y+view.Height/2)/4);
     }
 
-    internal static Capture TakeLive(GameLocation location,LiveObjects objects,Action<string> warn,bool terrainOnly=false)
+    internal static Capture TakeLive(GameLocation location,LiveObjects objects,Action<string> warn)
     {
         detached=objects;
-        try { return RecordMap(location,true,warn,terrainOnly); }
+        try { return RecordMap(location,true,warn); }
         finally { detached=null; }
     }
 
     public static Frame Take(GameLocation farm,bool live=false,Action<string>? warn=null,ElevationEdits? edits=null)=>
         RecordMap(farm,live,warn).Finish(edits);
 
-    static Capture RecordMap(GameLocation farm,bool live,Action<string>? warn,bool terrainOnly=false)=>
-        RecordWindow(farm,Window(farm,terrainOnly),live,warn,terrainOnly);
+    static Capture RecordMap(GameLocation farm,bool live,Action<string>? warn)=>
+        RecordWindow(farm,Window(farm),live,warn);
 
-    internal static Capture RecordWindow(GameLocation farm,MapWindow area,bool live,Action<string>? warn,bool terrainOnly)
+    internal static Capture RecordWindow(GameLocation farm,MapWindow area,bool live,Action<string>? warn)
     {
         captureArea=area;
         var file="StardewPBR-"+Guid.NewGuid().ToString("N");
@@ -865,7 +861,7 @@ internal sealed partial class Capture
                 pixels=new Color[tex.Width*tex.Height];
                 tex.GetData(pixels);
             }
-            return new Capture(farm,captureArea,pixels,live,quads,warn,terrainOnly);
+            return new Capture(farm,captureArea,pixels,live,quads,warn);
         }
         finally { tiles=null;quads.Clear(); }
     }
@@ -904,12 +900,9 @@ internal sealed partial class Capture
     readonly TileInfo[] tileData;
     readonly bool railBluff,backwoods;
     readonly string locationName;
-    readonly bool reviewChannel,shoreReview;
-    readonly (int Width,Atlas Source)? reviewBank;
     readonly bool islandFarmLayout,outdoorsMap,Standard,dungeonWalls,fixedCave,compactCave,bugLair,caveBackfill,masteryCave,volcano,Hilltop,fixedTerraces;
     readonly int caveColumns;
     readonly MapWindow region;
-    readonly FinishSwatch? swatch;
     readonly List<Draw> draws;
     internal MapWindow Area=>region;
     readonly int w,h;
@@ -944,51 +937,40 @@ internal sealed partial class Capture
     readonly Dictionary<Cutout,int> tableOwners=new();
     readonly SpriteProfiles profiles;
     readonly SuspensionSpan[] spans;
-    readonly bool live,terrainOnly;
+    readonly bool live;
     int minePortal=-1;
     readonly bool[]? actors;
-    Capture(GameLocation farm,MapWindow area,Color[] pixels,bool live,List<Quad> quads,Action<string>? warn,bool terrainOnly)
+    Capture(GameLocation farm,MapWindow area,Color[] pixels,bool live,List<Quad> quads,Action<string>? warn)
     {
         region=area;
         w=area.Width;h=area.Height;
         locationName=farm.Name;
-        world.CliffYard=ReviewYard.IsCliffMap(locationName);
         world.ForestBluffs=MapTerrain.ForestBluffs(farm);
-        reviewChannel=ReviewYard.IsReviewMap(locationName) && !world.CliffYard;
-        shoreReview=ReviewYard.IsShoreMap(locationName);
-        var visit=ReviewYard.CliffSource(locationName);
-        if(visit!=null)
-        {
-            locationName=visit.Region;
-            world.CliffYard=false; // Only the short demonstration strips need floor extensions.
-        }
-        string cliffPath=visit?.Asset??farm.mapPath.Value;
-        islandFarmLayout=farm is Farm && Game1.whichFarm==6 || visit?.Source=="Farm_Island";
-        Standard=farm is Farm && Game1.whichFarm==0 || visit?.Source=="Farm";
-        if(Standard || farm is Farm && Game1.whichFarm==1 || visit?.Source=="Farm_Fishing")
+        string cliffPath=farm.mapPath.Value;
+        islandFarmLayout=farm is Farm && Game1.whichFarm==6;
+        Standard=farm is Farm && Game1.whichFarm==0;
+        if(Standard || farm is Farm && Game1.whichFarm==1)
             world.InlandWater=Terrain.FarmWater;
         // Preserve native Hill-top joins when fitting calibrated courses.
-        Hilltop=farm is Farm && Game1.whichFarm==3 || ReviewYard.IsHillside(locationName) || visit?.Source=="Farm_Mining";
+        Hilltop=farm is Farm && Game1.whichFarm==3;
         outdoorsMap=farm.IsOutdoors;
         masteryCave=MasteryCaveArt.Native(farm.mapPath.Value) && farm.Map.TileSheets.Any(
             s=>s.SheetWidth==MasteryCaveArt.Width/16 && MasteryCaveArt.Sheet(s.ImageSource));
         compactCave=DungeonArt.CompactCave(cliffPath);
         bugLair=DungeonArt.Lair(cliffPath);
-        volcano=(farm is StardewValley.Locations.VolcanoDungeon || visit?.Source=="Mines/VolcanoTemplate") && farm.Map.TileSheets.Any(
+        volcano=(farm is StardewValley.Locations.VolcanoDungeon) && farm.Map.TileSheets.Any(
             s=>s.SheetWidth==VolcanoArt.Columns && VolcanoArt.Sheet(s.ImageSource));
         fixedCave=compactCave || bugLair || DungeonArt.FixedCave(cliffPath);
         caveBackfill=fixedCave && farm.Name=="IslandFarmCave" && region.X==0 && region.Y==0 &&
             w*4==farm.Map.DisplayWidth && h*4==farm.Map.DisplayHeight;
         caveColumns=compactCave?DungeonArt.CompactColumns:bugLair?DungeonArt.LairColumns:DungeonArt.Columns;
-        dungeonWalls=(farm is StardewValley.Locations.MineShaft || visit?.Dungeon==true || fixedCave || volcano) && farm.Map.TileSheets.Any(
+        dungeonWalls=(farm is StardewValley.Locations.MineShaft || fixedCave || volcano) && farm.Map.TileSheets.Any(
             s=>s.SheetWidth==caveColumns && DungeonSheet(s.ImageSource));
         this.pixels=pixels;
         owner=new int[w*h];underlay=new uint[w*h];
         this.live=live;
-        this.terrainOnly=terrainOnly;
 
         var masks=new Dictionary<Texture2D,Atlas>();
-        swatch=ReviewYard.Swatch(farm,area,Pixels);
         Atlas Pixels(Texture2D tex)
         {
             // Direct atlas readers can sample outside a recorded quad.
@@ -1066,7 +1048,7 @@ internal sealed partial class Capture
         world.CenterWarehouse=mapBuildings.Center==CenterRoomArt.Layout.Warehouse;
         world.Maze=mapBuildings.Maze;
         foreach(var (x,y,height) in mapBuildings.MazeLights)
-            if(!terrainOnly && (uint)(x-region.X)<w && (uint)(y+height-region.Y)<h)
+            if((uint)(x-region.X)<w && (uint)(y+height-region.Y)<h)
                 world.MazeLights.Add((x-region.X,y-region.Y,height));
         if(mapBuildings.Guild || mapBuildings.FieldOffice || mapBuildings.Museum || mapBuildings.Saloon || mapBuildings.ShopRoom || mapBuildings.CenterRoom || mapBuildings.AnimalRoom || mapBuildings.TradeRoom || mapBuildings.GlassRoom || mapBuildings.ScienceRoom || mapBuildings.WizardRoom)
         {
@@ -1097,22 +1079,21 @@ internal sealed partial class Capture
                 .Select(b=>new SuspensionSpan(b.X/4-region.X,b.Y/4-region.Y,b.Width/4,b.Height/4)).ToArray()
             :Array.Empty<SuspensionSpan>();
         if(live)actors=new bool[w*h];
-        if(!terrainOnly)ReadObjects(farm,ReadAtlas);
+        ReadObjects(farm,ReadAtlas);
         if(Standard)terrain.ReadTiles(farm,region);
         terrainSprites=ReadTerrainSprites(farm,Pixels);
         tileData=MapTerrain.ReadSprites(farm,w,h,region.X/16,region.Y/16,warn,out fixedTerraces,mapBuildings.Gorge,terrainSprites);
         TidalArt.Read(world,terrainSprites,tileData,(w+15)/16,region.X/16,region.Y/16,
-            islandFarmLayout,locationName=="IslandSouthEast",shoreReview);
-        world.BeachTide=(islandFarmLayout || shoreReview || locationName=="Beach") && tileData.Any(t=>t.WaterZ==TidalArt.BeachWater);
+            islandFarmLayout,locationName=="IslandSouthEast",false);
+        world.BeachTide=(islandFarmLayout || locationName=="Beach") && tileData.Any(t=>t.WaterZ==TidalArt.BeachWater);
         if(tileData.Any(t=>t.Water))bed=new WaterSurface.Bed[w*h];
-        if(reviewChannel)reviewBank=ReadReviewBank(farm,Pixels);
         else if(tileData.Any(t=>t.NorthBank!=0))ReadShoreToes(farm,Pixels);
         ReadGroundTiers(farm,Pixels);
         ReadCliffs(farm,Pixels);
         if(bed!=null || tileData.Any(t=>t.CalderaLava))ReadCoast(farm,Pixels);
         backwoods=locationName=="Backwoods" && tileData.Any(t=>t.BackwoodsBand!=0);
         railBluff=locationName=="Railroad" && tileData.Any(t=>t.RailBluffBand!=0);
-        lights=terrainOnly?Array.Empty<V2>():farm.objects.Pairs.Where(p=>p.Value.QualifiedItemId=="(O)93" ||
+        lights=farm.objects.Pairs.Where(p=>p.Value.QualifiedItemId=="(O)93" ||
                 LiveObjects.Campfire(p.Value) && p.Value.isOn.Value)
             .Select(p=>{
                 bool fire=LiveObjects.Campfire(p.Value);
@@ -1122,7 +1103,7 @@ internal sealed partial class Capture
                 return light;
             })
             .Where(p=>p.X>=0&&p.Y>=0&&p.X<w&&p.Y<h).ToArray();
-        buildings=terrainOnly?Array.Empty<Building>():farm.buildings.Select(b=>new Building(b.tileX.Value,b.tileY.Value,
+        buildings=farm.buildings.Select(b=>new Building(b.tileX.Value,b.tileY.Value,
             b.tilesWide.Value,b.tilesHigh.Value,b.buildingType.Value??"")).ToArray();
         ponds=buildings.Where(b=>b.Type=="Fish Pond" && b.Width==5 && b.Height==5)
             .Select(b=>new Rectangle(b.X*16-region.X,b.Y*16-region.Y,80,80)).ToArray();
@@ -1138,13 +1119,10 @@ internal sealed partial class Capture
                     floors[i]=new(cell.TileSheet.ImageSource,cell.TileSheet.SheetWidth,cell.TileIndex);
             }
         }
-        var mapSheets=terrainOnly?farm.Map.TileSheets.Select(sheet=>Terrain.MapAsset(sheet.ImageSource))
-            .ToHashSet(StringComparer.OrdinalIgnoreCase):null;
         draws=new(quads.Count);
         foreach(var q in quads)
         {
             if(q.Texture.IsDisposed)continue;
-            if(mapSheets!=null && !mapSheets.Contains(Terrain.MapAsset(q.Texture.Name??"")))continue;
             var atlas=ReadAtlas(q.Texture);
             atlas.Coverage?.Include(q.Uv.X,q.Uv.Y,q.Span.X,q.Span.Y);
             draws.Add(new(atlas,q.Clip,q.Origin,q.Right,q.Down,q.Uv,q.Span,q.Tint));
@@ -1184,7 +1162,7 @@ internal sealed partial class Capture
     void ReadShoreToes(GameLocation location,Func<Texture2D,Atlas> read)
     {
         if(location.Map.GetLayer("Buildings") is not { } layer)return;
-        const int size=ReviewRiver.ArtSize;
+        const int size=ShoreCap.ArtSize;
         int width=(w+size-1)/size;
         var profiles=new Dictionary<(xTile.Tiles.TileSheet,int),byte[]>();
         Span<uint> ink=stackalloc uint[size*size];
@@ -1345,38 +1323,6 @@ internal sealed partial class Capture
         world.SummitCollar=paint;
     }
 
-    static (int Width,Atlas Source)? ReadReviewBank(GameLocation location,Func<Texture2D,Atlas> read)
-    {
-        const int size=ReviewRiver.ArtSize;
-        var layer=location.Map.GetLayer("Buildings");
-        if(layer==null || layer.LayerHeight<ReviewYard.WalkRow || layer.LayerWidth<2*ReviewRiver.Left+3 ||
-            layer.Tiles[ReviewRiver.Left,ReviewYard.WalkRow-1] is not { } shore)return null;
-        var sheet=shore.TileSheet;
-        var atlas=read(Game1.content.Load<Texture2D>(sheet.ImageSource));
-        if(atlas.Art==null || sheet.SheetWidth!=ReviewRiver.AtlasColumns ||
-            atlas.Width<size*sheet.SheetWidth || atlas.Height<(260/sheet.SheetWidth+1)*size)return null;
-        return(layer.LayerWidth*size,atlas);
-    }
-
-    // Fit the map-wide contours on the capture worker using only the
-    // immutable atlas. The render thread only needs to identify it.
-    static ReviewRiver.Basin FitReviewBank(int width,Atlas atlas)
-    {
-        const int size=ReviewRiver.ArtSize;
-        var pixels=atlas.Art!;
-        var masks=new Dictionary<int,uint[]>();
-        uint[] Mask(int tile)
-        {
-            if(masks.TryGetValue(tile,out var ink))return ink;
-            int left=tile%ReviewRiver.AtlasColumns*size,top=tile/ReviewRiver.AtlasColumns*size;
-            ink=new uint[size*size];
-            for(int y=0;y<size;y++)
-            for(int x=0;x<size;x++)
-                ink[y*size+x]=pixels[(top+y)*atlas.Width+left+x].PackedValue;
-            return masks[tile]=ink;
-        }
-        return new(width,ReviewYard.WaterStart*size,ReviewYard.WalkRow*size,Mask);
-    }
 
     void ReadRockPaint(uint[] rock,int tile,int x,int y)
     {
@@ -1683,7 +1629,7 @@ internal sealed partial class Capture
         }
         var kind=Classify(tex.Name,(int)MathF.Round(xy.X),(int)MathF.Round(xy.Y),hi.Y-lo.Y,tx,ty,item);
         if(r.X==16 && s.Y==16 && r.Y==0 && s.X==0 && (uint)tx<(w+15)/16 && (uint)ty<(h+15)/16 &&
-            ((shoreReview || world.Tidal?.ContainsKey(ty*((w+15)/16)+tx)==true) &&
+            ((world.Tidal?.ContainsKey(ty*((w+15)/16)+tx)==true) &&
                 tex.Name.StartsWith("maps/") && tex.Name!="maps/springobjects" ||
              coast.TryGetValue(ty*((w+15)/16)+tx,out var edge) &&
              (ShoreDraw(edge.Art) || ShoreDraw(edge.Cap))))
@@ -1780,15 +1726,6 @@ internal sealed partial class Capture
         if(checkoutPack)landmark=new(Design.MapShopCheckout,48,272,144,304);
         // The little grass clumps above Town's stairs can be the entire
         // Back tile. Hiding their model in review must retain the turf.
-        if(terrainOnly && landmark is { Design:Design.TownTuft or Design.TownBloom or Design.TownSeed } &&
-            (uint)tx<(w+15)/16 && (uint)ty<(h+15)/16 &&
-            floors[ty*((w+15)/16)+tx] is {Columns:>0} turf &&
-            Terrain.MatchesBack(tex.Name,turf.Sheet,turf.Columns,turf.Tile,
-                lo.X,lo.Y,xy.X,xy.Y,q.Span.X,q.Span.Y))
-        {
-            k=Kind.Ground;
-            landmark=null;
-        }
         if(landmark is {Design:Design.MapWizardRoomRune})
         {
             // The drawn ritual outline lies on the board floor.
@@ -1965,8 +1902,6 @@ internal sealed partial class Capture
         // A matched landmark (including a complete timber enclosure)
         // owns its stamps. Never emit a second set of posts for it.
         var farmFence=landmark==null && outdoorsMap && outdoorTile?terrain.FarmFence(tile,tx,ty):null;
-        if(terrainOnly && (farmFence.HasValue || k is not (Kind.Ground or Kind.Paving or Kind.Water or Kind.Ridge or Kind.Wood) ||
-            outdoors && (tile is 411 or 835 or 860 or 885 || tile==436 && terrain.FenceReturn(tile,tx,ty).HasValue)))return;
         if(farmFence is { } farmRail)
         {
             k=Kind.Fence;
@@ -1982,7 +1917,7 @@ internal sealed partial class Capture
             }
             else placed=cell.Owner;
         }
-        else if(!terrainOnly && backwoods && outdoorSheet && terrain.FenceReturn(tile,tx,ty) is { } turn)
+        else if(backwoods && outdoorSheet && terrain.FenceReturn(tile,tx,ty) is { } turn)
         {
             k=Kind.Fence;
             int cx=tx*16+8,cy=turn.Start*16+30;
@@ -2001,7 +1936,7 @@ internal sealed partial class Capture
             }
             else placed=cell.Owner;
         }
-        else if(!terrainOnly && outdoorSheet && (railBluff || backwoods))
+        else if(outdoorSheet && (railBluff || backwoods))
         {
             int? pair=terrain.FenceFoot(tile,tx,ty);
             if(pair.HasValue || (railBluff || backwoods) && RailBluff.FenceTile(tile))
@@ -2935,7 +2870,6 @@ internal sealed partial class Capture
         if(world.Fall is {Wide:true} drops)drops.Seat(region,terrainSprites.Landscape,world.InlandWater);
         FitCliffs();
         FitCoast(edits);
-        if(reviewBank is { } bank)world.ReviewBasin=FitReviewBank(bank.Width,bank.Source);
         if(tileData.Any(t=>t.IslandShore))
         {
             world.OrbitMatte=new bool[w*h];
@@ -2944,7 +2878,7 @@ internal sealed partial class Capture
             for(int x=0;x<w;x++)
                 world.OrbitMatte[y*w+x]=tileData[y/16*columns+x/16].IslandShore;
         }
-        foreach(var q in draws){FindFeatures(q);if(!terrainOnly)LocateBubble(q);}
+        foreach(var q in draws){FindFeatures(q);LocateBubble(q);}
         if(!terrainSprites.UsesAssets)terrain.TraceCorners();
         if(wallpaper?.Perimeter is { } room)RegisterPerimeter(room);
         foreach(var q in draws)Paint(q);
@@ -3040,7 +2974,7 @@ internal sealed partial class Capture
         for(int i=0;i<owner.Length;i++)
         {
             var c=pixels[i]; int x=i%w,y=i/w;
-            if(terrainOnly || underlay[i]!=0 && (world.Fall?.Covers(x,y)==true ||
+            if(underlay[i]!=0 && (world.Fall?.Covers(x,y)==true ||
                 kinds[owner[i]]==Kind.Ground && fenceShade?.Contains(i)==true))c=new Color{PackedValue=underlay[i]};
             else if(live && actors![i])
             {
@@ -3071,13 +3005,8 @@ internal sealed partial class Capture
                 else if(tile.TimberDeck && profiles.Plank(x,y)==true)owner[i]=materials[Kind.Wood];
                 else if(world.Coast?[cell] is { } piece)
                     owner[i]=piece.Height(x%16,y%16)==0?materials[Kind.Ground]:water;
-                else if(tile.Water && world.ReviewBasin is { } basin && y+region.Y>=basin.North && y+region.Y<basin.South)
-                {
-                    int u=x+region.X,v=y+region.Y;
-                    owner[i]=basin.Height(u,v)==0?materials[Kind.Ground]:water;
-                }
                 else if(tile.NorthBank!=0)
-                    owner[i]=ReviewRiver.NorthCap(tile.NorthBank,x,y)?materials[Kind.Ground]:water;
+                    owner[i]=ShoreCap.NorthCap(tile.NorthBank,x,y)?materials[Kind.Ground]:water;
                 else if(tile.Material is Kind material)owner[i]=materials[material];
                 else if(tile.Deck)
                 {
@@ -3159,7 +3088,7 @@ internal sealed partial class Capture
                 world.Paint[id]=tree;
         }
         return new(w,h,rgb,owner,sprites,lights,trees.Values.Where(t=>t.Top!=0).Concat(forest.Values).Concat(orchardTrees.Values.Where(t=>t.Top!=0)).ToArray(),
-            tiles,region,Standard,underlay){ReviewSources=reviewSources,Swatch=swatch,Reconstruction=Reconstruction.Game,Indoors=!outdoorsMap,ReviewChannel=reviewChannel,ShoreReference=bed,TerrainOnly=terrainOnly,FixedTerraces=fixedTerraces,NativeFarmCourses=farmCourses,TurfHeights=FitGroundTiers(),
+            tiles,region,Standard,underlay){ReviewSources=reviewSources,Reconstruction=Reconstruction.Game,Indoors=!outdoorsMap,ShoreReference=bed,FixedTerraces=fixedTerraces,NativeFarmCourses=farmCourses,TurfHeights=FitGroundTiers(),
             TerraceRise=Hilltop?WalkLevels.HilltopRise:WalkLevels.Rise,Profiles=profiles,TerrainSprites=terrainSprites,World=world,ElevationEdits=edits,Railings=railings.Values.ToArray(),Suspensions=spans};
     }
 }

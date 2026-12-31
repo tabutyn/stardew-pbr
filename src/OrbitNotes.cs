@@ -14,7 +14,7 @@ internal sealed partial class OrbitMenu
     readonly List<(WorldNote Note,V3 Point)> markers=new();
     string noteError="";
     internal bool Editing=>noteEditor.Editing;
-    string Map=>ReviewYard.SavedMapName(Game1.currentLocation.NameOrUniqueName);
+    string Map=>Game1.currentLocation.NameOrUniqueName;
     string SaveId=>Game1.uniqueIDForThisGame.ToString(System.Globalization.CultureInfo.InvariantCulture);
 
     internal void ReloadNotes()
@@ -25,7 +25,7 @@ internal sealed partial class OrbitMenu
             var saved=notes.Load();
             foreach(var note in saved)
             {
-                if(note.Save!=SaveId && !ReviewYard.IsCliffMap(note.Map) && (reviewNotePosition==null || note.Positional))continue;
+                if(note.Save!=SaveId && (reviewNotePosition==null || note.Positional))continue;
                 V3? point=reviewNotePosition!=null?reviewNotePosition(note):
                     note.Map==Map?new V3(note.X,note.Y,note.Z):null;
                 if(point is V3 p && float.IsFinite(p.X) && float.IsFinite(p.Y) && float.IsFinite(p.Z))
@@ -60,7 +60,7 @@ internal sealed partial class OrbitMenu
 
     void EditNoteAt(int x,int y)
     {
-        if(returning || ElevationReview || current.Elevation)return;
+        if(returning)return;
         if(drag!=null || press!=null)return;
         ReloadNotes();
         var existing=visible==null?null:Nearby(x,y);
@@ -77,7 +77,7 @@ internal sealed partial class OrbitMenu
         var note=existing??reviewNote?.Invoke(point,owner);
         if(note==null)
         {
-            if(ReviewYard.IsQueueMap(Map))return;
+
             note=new WorldNote {Map=Map,Save=SaveId,X=point.X,Y=point.Y,Z=point.Z};
         }
         noteEditor.Open(note,existing!=null,scene);

@@ -17,7 +17,7 @@ internal sealed record ReviewDestination(string Id,string Place,string Topic,str
             yield return new(id,"Town","Buildings and props",label,new(label,"Town",x,y),Model:id);
         foreach(var (view,place,name,x,y) in cameras)
             yield return new("terrain/"+view,place,"Terrain",name,new(name,place,x,y),Camera:view);
-        yield return new("study","Developer yard","Interiors","Window study");
+
     }
 
     static readonly (string Key,string Map,string Name,int X,int Y)[] cameras={

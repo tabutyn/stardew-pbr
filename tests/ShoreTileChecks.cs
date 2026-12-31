@@ -228,7 +228,7 @@ static class ShoreTileChecks
         foreach(int pitch in new[]{30,90})
         {
             var survey=new Survey(w,w,new Orbit(0,pitch),false,new uint[w*w],
-                lens:new(w,w,Vector3.Zero,Vector2.Zero),mesh:mesh,calibration:Reconstruction.Game,elevationMap:pitch==90);
+                lens:new(w,w,Vector3.Zero,Vector2.Zero),mesh:mesh,calibration:Reconstruction.Game);
             survey.Draw(scene);
             int missed=0;
             for(int i=0;i<w*w;i++)
@@ -300,13 +300,13 @@ static class ShoreTileChecks
             var scene=new Scene(new Frame(w,w,new byte[w*w*3],owner,
                 new[]{new Sprite(Kind.Ground,0,0,w,w),new Sprite(Kind.Water,0,0,w,w)},
                 Array.Empty<Vector2>(),Tiles:tiles,Area:new(0,0,w,w)){
-                    Reconstruction=Reconstruction.Game,ReviewChannel=true,World=new(){Coast=meshes}});
+                    Reconstruction=Reconstruction.Game,World=new(){Coast=meshes}});
             var shape=Survey.Prepare(scene);
             Ripples(scene,shape,check);
             var front=new Survey(w,w,new Orbit(0,30),false,new uint[w*w],mesh:shape,
                 lens:new(w,w,Vector3.Zero,Vector2.Zero),calibration:Reconstruction.Game);
             var top=new Survey(w,w,new Orbit(0,90),false,new uint[w*w],mesh:shape,
-                lens:new(w,w,Vector3.Zero,Vector2.Zero),calibration:Reconstruction.Game,elevationMap:true);
+                lens:new(w,w,Vector3.Zero,Vector2.Zero),calibration:Reconstruction.Game);
             front.Draw(scene);
             top.Draw(scene);
             bool water=true,land=true,casting=true,projection=true;

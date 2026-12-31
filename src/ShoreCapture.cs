@@ -73,8 +73,7 @@ internal sealed partial class Capture
                 if(family=="outdoorstilesheet" && sheet.SheetWidth==25)outdoor??=sheet;
                 if(family=="beach" || family=="island_tilesheet_1")sand??=sheet;
             }
-            bool coastSand=world.BeachTide || location.Name is "Beach" or "BeachNightMarket" ||
-                shoreReview && tileData.Any(t=>t.Water && t.WaterZ==-1) && sand!=null;
+            bool coastSand=world.BeachTide || location.Name is "Beach" or "BeachNightMarket";
             var source=coastSand?sand??outdoor:outdoor;
             if(source!=null)
             {
@@ -90,7 +89,7 @@ internal sealed partial class Capture
                     return ink;
                 }
                 var rocks=outdoor==null?new uint[256]:
-                    TileInk(read(Game1.content.Load<Texture2D>(outdoor.ImageSource)),ReviewRiver.NorthFace);
+                    TileInk(read(Game1.content.Load<Texture2D>(outdoor.ImageSource)),ShoreCap.NorthFace);
                 world.BottomArt=new(TileInk(atlas,source==outdoor?226:island?39:24),rocks,
                     TileInk(atlas,source==outdoor?1246:island?197:75),coastSand);
             }
@@ -204,8 +203,7 @@ internal sealed partial class Capture
             if(!t.Water && !t.CalderaLava || t.Deck && !t.MeadowBridge && timber==null || t.SewerChannel || t.Molten || t.SurfaceZ!=null ||
                 t.Material is not (null or Kind.Water))return;
             int x=tx+ox,y=ty+oy;
-            if((uint)x>=floor.LayerWidth || (uint)y>=floor.LayerHeight ||
-                reviewBank!=null && y>=ReviewYard.WaterStart)return;
+            if((uint)x>=floor.LayerWidth || (uint)y>=floor.LayerHeight)return;
             int level=t.WaterZ??world.InlandWater;
             if(level is >=0 or < -10)return;
             if(inside && world.Tidal?.ContainsKey(ty*columns+tx)==true)
@@ -296,7 +294,7 @@ internal sealed partial class Capture
                 (above==null || ShoreCatalog.Family(above.TileSheet.ImageSource).Equals("Shadows",StringComparison.OrdinalIgnoreCase));
             if(edges==0 && !openRiver && !(TownBanks && above?.TileIndex is 940 or 949) &&
                 rock==null && pad==null && !belowCliff && Sprite(above)==null &&
-                (!(shoreReview || islandFarmLayout) || above==null))return;
+                (!(islandFarmLayout) || above==null))return;
             // Uncatalogued water uses the same shared edges without
             // guessing which of its decorations represents the bank.
             var sprite=timber!=null?null:Sprite(above)??(rock==null?Sprite(back):null);
@@ -380,7 +378,7 @@ internal sealed partial class Capture
         // solve as pond corners, including crops with only a painted lip.
         bool pond=(Standard || TownBanks) && nativeRock ||
             terrainSprites.Layout==TerrainLayout.Forest && coast.Values.Any(c=>c.Art?.Family=="outdoorstilesheet" || c.Rock.HasValue);
-        bool native=shoreReview || nativeRock || coast.Values.Concat(coastBorder.Values)
+        bool native=nativeRock || coast.Values.Concat(coastBorder.Values)
             .Any(cell=>cell.Art.HasValue || cell.OpenSea || cell.Pad.HasValue);
         var fallback=new Dictionary<(Dry,int),ShoreTile>();
         HashSet<uint>? ground=null;
@@ -441,8 +439,7 @@ internal sealed partial class Capture
                 {
                     uint ReadRock(int j)=>pixels[(v+j/16)*rock.Source.Width+u+j%16].PackedValue;
                     // The paired rock frames straddle a tile seam. In Town
-                    // the visible lower stones belong to the bank as in
-                    // the model yard. Only blue openings expose the bed.
+                    // the visible lower stones belong to the bank. Only blue openings expose the bed.
                     if(cell.Deck!=null || TownBanks && rock.Family=="outdoorstilesheet" &&
                         rock.Id is >=1243 and <=1245 or >=1266 and <=1270)
                         ink=ShoreFit.Pond(ink,ReadRock);
@@ -472,7 +469,7 @@ internal sealed partial class Capture
             }
             // A missing diagonal in a review assembly is explicitly
             // open water. Unknown game tiles retain a geometric fallback.
-            if(shoreReview && cell.Art==null)ink=lake;
+
             if(cell.Pad is { } pad && pad.Source.Art is { } leaf)
             {
                 int u=pad.Id%pad.Columns*16,v=pad.Id/pad.Columns*16;
@@ -494,7 +491,7 @@ internal sealed partial class Capture
             fit.Add(x,y,new(cell.OpenSea?0:cell.Edges,cell.Level,ink,sand,
                 approach?cell.Timber|Dry.S:cell.Timber,approach));
         }
-        fit.Solve(shoreReview,pond);
+        fit.Solve(false,pond);
         var sea=new Dictionary<int,ShoreTile>();
         foreach(var (x,y) in fit.Cells)
         {

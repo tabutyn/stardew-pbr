@@ -48,30 +48,23 @@ internal static class OrbitToolInput
     static void MouseY(ref int __result){if(world is Point p)__result=p.Y-Game1.viewport.Y;}
 }
 
-internal static class TerrainEditorInput
+internal static class PanelInput
 {
-    static LiveLighting? view;
-
-    internal static void Hook(Harmony harmony,LiveLighting live)
+    internal static void Hook(Harmony harmony)
     {
-        view=live;
-        Patch("drawMouseCursor",nameof(DrawCursor),Type.EmptyTypes);
         Patch("pressUseToolButton",nameof(Interact),Type.EmptyTypes);
         Patch("pressActionButton",nameof(Interact),new[]{typeof(KeyboardState),typeof(MouseState),typeof(GamePadState)});
 
         void Patch(string native,string prefix,Type[] signature)
         {
             if(AccessTools.Method(typeof(Game1),native,signature) is { } method)
-                harmony.Patch(method,prefix:new HarmonyMethod(typeof(TerrainEditorInput),prefix));
+                harmony.Patch(method,prefix:new HarmonyMethod(typeof(PanelInput),prefix));
         }
     }
 
-    static bool DrawCursor()=>view?.TerrainEditorOpen!=true || Game1.activeClickableMenu!=null;
-
     static bool Interact(ref bool __result)
     {
-        if(!DeveloperPanel.OwnsClick && view?.TerrainEditorOpen!=true &&
-            (Game1.currentLocation is not { } location || ReviewYard.CliffSource(location.Name)==null))return true;
+        if(!DeveloperPanel.OwnsClick)return true;
         __result=false;
         return false;
     }

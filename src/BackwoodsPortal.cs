@@ -58,12 +58,12 @@ internal sealed partial class Terrain
     }
 }
 
-internal sealed partial class Survey
+internal abstract partial class WorldPrimitives
 {
-    enum PortalPart { None, Brick, Road, End, Rock }
-    PortalPart portalPart;
+    protected enum PortalPart { None, Brick, Road, End, Rock }
+    protected PortalPart portalPart;
 
-    void DrawPortal()
+    protected void DrawPortal()
     {
         var area=scene.Frame.Area;
         int x=BackwoodsPortal.East-area.X,y=BackwoodsPortal.Center-area.Y;
@@ -101,6 +101,10 @@ internal sealed partial class Survey
         portalPart=PortalPart.None;
     }
 
+}
+
+internal sealed partial class Survey
+{
     uint PortalInk(Vector3 p,Vector3 normal)
     {
         if(portalPart==PortalPart.End)return 0xff19131au;

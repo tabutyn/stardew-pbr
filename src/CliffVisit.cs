@@ -7,7 +7,7 @@ namespace StardewPBR;
 internal sealed record CliffVisit(string Label,string Source,int X,int Y,int Phase=0,string? Through=null)
 {
     internal string Page=>Source+(Through!=null?"-through-"+Through:Phase==0?"":"-foam");
-    internal string MapKey=>CliffAssembly.Prefix+"map-"+Page.Replace('/','-');
+    internal string MapKey=>"cliffs-map-"+Page.Replace('/','-');
     internal string Asset=>"Maps/"+Source;
     internal string Region=>Source switch {
         "Island_N"=>"IslandNorth","Island_W"=>"IslandWest","Island_SE"=>"IslandSouthEast",
@@ -49,7 +49,7 @@ internal sealed record CliffVisit(string Label,string Source,int X,int Y,int Pha
         Read<Dictionary<string,Dictionary<string,int[]>>>("CliffIndex"));
 
     // No map loads or texture reads while building the queue. The offline
-    // audit derives this index from the same pixel ownership as the yard.
+    // audit derives this index from the same pixel ownership as the game.
     internal string[] Models()=>index.Value[Page].SelectMany(p=>p.Value.Select(i=>Id(p.Key,i))).ToArray();
     internal static string Id(string family,int tile)=>$"cliff:{family}:{tile}";
 

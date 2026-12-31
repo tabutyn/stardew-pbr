@@ -262,7 +262,7 @@ internal sealed partial class Survey
     // through openings and a nearer actor always wins.
     void DrawFall()
     {
-        if(scene.Frame.World.Fall is not { } fall || WaterMode==WaterView.Hidden || elevationMap)return;
+        if(scene.Frame.World.Fall is not { } fall || WaterMode==WaterView.Hidden)return;
         for(var current=fall;current!=null;current=current.Next)DrawCourse(current);
     }
 

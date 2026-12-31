@@ -13,7 +13,7 @@ namespace StardewPBR;
 // inspector. No second capture or change of scale on the first mouse move.
 internal sealed partial class OrbitMenu : IClickableMenu,IDisposable
 {
-    readonly record struct Pose(Orbit View,OrbitLens Lens,DisplayMode Channel,bool Elevation=false,WaterView Water=WaterView.Normal);
+    readonly record struct Pose(Orbit View,OrbitLens Lens,DisplayMode Channel,WaterView Water=WaterView.Normal);
     Scene scene;
     OrbitLight lighting;
     readonly OrbitLantern orbitLamp=new();
@@ -41,7 +41,7 @@ internal sealed partial class OrbitMenu : IClickableMenu,IDisposable
         dirty=true;
     }
     internal void RefreshControls()=>dirty=true;
-    internal bool CanApproveSprite=>reviewApprove!=null && !ElevationReview && !returning;
+    internal bool CanApproveSprite=>reviewApprove!=null && !returning;
     Task<WorldMesh> mesh;
     readonly uint[] buffer;
     V2 origin;
@@ -49,9 +49,7 @@ internal sealed partial class OrbitMenu : IClickableMenu,IDisposable
     readonly int worldWidth,worldHeight;
     readonly Pose home;
     Pose target,current;
-    Pose? submitted, beforeElevation;
-    internal bool ElevationReview=>target.Elevation;
-    readonly Func<ElevationEdits,ElevationEdits,ElevationEdits> saveElevation;
+    Pose? submitted;
     Survey? visible;
     int[]? spareOwners;
     MapWindow visibleArea,submittedArea;
@@ -66,11 +64,10 @@ internal sealed partial class OrbitMenu : IClickableMenu,IDisposable
     double lastPulse;
     int lastGameMinute=-1;
     internal int? HudMinutes {get;private set;}
-    internal bool ShowingPreview=>ElevationReview || visible!=null;
+    internal bool ShowingPreview=>visible!=null;
 
     public OrbitMenu(Scene scene,Cutout[] actors,View view,V3 focus,
-        OrbitDrag start,int x,int y,Task<WorldMesh> mesh,IMonitor log,WorldNotes notes,ElevationEdits mapEdits,
-        Func<ElevationEdits,ElevationEdits,ElevationEdits> saveElevation,V3? lantern=null,bool elevation=false,
+        OrbitDrag start,int x,int y,Task<WorldMesh> mesh,IMonitor log,WorldNotes notes,V3? lantern=null,
         Func<V3,NoteSurface?,WorldNote?>? reviewNote=null,bool dragging=false,Func<WorldNote,V3?>? reviewNotePosition=null,
         Action<V3>? reviewApprove=null)
     {
@@ -84,8 +81,6 @@ internal sealed partial class OrbitMenu : IClickableMenu,IDisposable
         brightness=new(log);
         noteEditor=new(notes,log);
         ReloadNotes();
-        this.saveElevation=saveElevation;
-        this.mapEdits=mapEdits;
         feet=Foot();
         var v=Game1.viewport;
         worldWidth=v.Width;worldHeight=v.Height;
@@ -100,7 +95,6 @@ internal sealed partial class OrbitMenu : IClickableMenu,IDisposable
         buffer=new uint[lens.Width*lens.Height];
         scratch=new OrbitBuffers(buffer.Length);
         screen=new Texture2D(Game1.graphics.GraphicsDevice,lens.Width,lens.Height);
-        if(elevation)ToggleElevation();
     }
 
     internal void FrameLaunchSubject(Orbit? opening,float zoom)
@@ -116,7 +110,7 @@ internal sealed partial class OrbitMenu : IClickableMenu,IDisposable
     {
         var bounds=Game1.player.GetBoundingBox();
         float x=bounds.Center.X/4f-scene.Frame.Area.X,y=bounds.Bottom/4f-scene.Frame.Area.Y;
-        float z=TerrainView.FootSupport((int)x,(int)y);
+        float z=scene.FootSupport((int)x,(int)y);
         return new(x,y+z,z);
     }
 
@@ -130,32 +124,23 @@ internal sealed partial class OrbitMenu : IClickableMenu,IDisposable
         var delta=new V3(area.X-other.X,area.Y-other.Y,0);
         feet+=delta;
         target=target with {Lens=target.Lens.Follow(default,delta)};
-        if(beforeElevation is Pose original)
-            beforeElevation=original with {Lens=original.Lens.Follow(default,delta)};
         scene=next;mesh=nextMesh;
         lightScene=next;
         lighting=lighting.Refresh(next,delta);
         dirty=true;discard=render!=null;
     }
 
-    internal bool OriginalPreview=>target.Channel==DisplayMode.Original && !target.Elevation && !returning;
+    internal bool OriginalPreview=>target.Channel==DisplayMode.Original && !returning;
     SoilPaint? soil,contacts;
     internal void Follow(Cutout[] shapes,bool changed,SoilPaint? ground,SoilPaint? originalInk)
     {
-        dirty|=!target.Elevation && (changed || !ReferenceEquals(actors,shapes) ||
+        dirty|=(changed || !ReferenceEquals(actors,shapes) ||
             !ReferenceEquals(soil,ground) || !ReferenceEquals(contacts,originalInk));
         contacts=originalInk;
         soil=ground;
         actors=shapes;
         var player=Foot();
         if(player==feet || returning)return;
-        if(ElevationReview)
-        {
-            if(beforeElevation is Pose original)
-                beforeElevation=original with {Lens=original.Lens.Follow(feet,player)};
-            feet=player;
-            return;
-        }
         target=target with {Lens=target.Lens.Follow(feet,player)};
         feet=player;
         origin=new(Game1.viewport.X/4f-scene.Frame.Area.X,Game1.viewport.Y/4f-scene.Frame.Area.Y);
@@ -184,15 +169,9 @@ internal sealed partial class OrbitMenu : IClickableMenu,IDisposable
         var cursor=Pixel(x,y);
         orbitLamp.Pointer((int)MathF.Floor(cursor.X),(int)MathF.Floor(cursor.Y),
             !disposed && !returning && !Editing && Context.IsPlayerFree && Game1.game1.IsActive &&
-            !ElevationReview && current==target && target.Channel==DisplayMode.Lit && LiveLighting.CursorGain>0 &&
+            current==target && target.Channel==DisplayMode.Lit && LiveLighting.CursorGain>0 &&
             drag==null && pan==null && press==null && !shiftPan &&
             Mouse.GetState().MiddleButton!=ButtonState.Pressed);
-        if(ElevationReview && !disposed && !returning)
-        {
-            if(Mouse.GetState().LeftButton==ButtonState.Pressed)MoveTerrainPointer(x,y);
-            else ReleaseTerrainPointer(x,y);
-            return;
-        }
         if(disposed || returning || Editing || !Context.IsPlayerFree || !Game1.game1.IsActive)
         {
             press=null;drag=null;shiftPan=false;
@@ -258,7 +237,6 @@ internal sealed partial class OrbitMenu : IClickableMenu,IDisposable
     {
         if(Editing){NoteClick(x,y);return;}
         if(returning || drag!=null)return;
-        if(ElevationReview){BeginTerrainStroke(x,y);return;}
         var keys=Keyboard.GetState();
         if(keys.IsKeyDown(Keys.LeftShift) || keys.IsKeyDown(Keys.RightShift))
         {
@@ -286,19 +264,11 @@ internal sealed partial class OrbitMenu : IClickableMenu,IDisposable
     {
         if(Editing){NoteWheel(direction);return;}
         if(returning)return;
-        if(ElevationReview)
-        {
-            var pointer=LiveLighting.TerrainPointer();
-            var point=Canvas().World(pointer.X,pointer.Y);
-            mapZoom=Math.Clamp(mapZoom*MathF.Pow(1.2f,Math.Sign(direction)),.55f,16);
-            mapCenter+=point-Canvas().World(pointer.X,pointer.Y);
-            return;
-        }
         float zoom=Math.Clamp(target.Lens.Zoom*MathF.Pow(1.2f,Math.Sign(direction)),.25f,8);
         if(drag==null)Pivot(Game1.getMouseX(true),Game1.getMouseY(true));
         target=target with {Lens=target.Lens with {Zoom=zoom}};
     }
-    internal bool CanTravel=>!Editing && !editingStroke;
+    internal bool CanTravel=>!Editing;
 
     internal static WaterView NextWater(WaterView mode)
     {
@@ -323,12 +293,6 @@ internal sealed partial class OrbitMenu : IClickableMenu,IDisposable
             key=Keys.R;
         }
         else if(returning)return;
-        if(key==Keys.H)
-        {
-            ToggleElevation();
-            return;
-        }
-        if(target.Elevation){ElevationKey(key);return;}
         if(key==Keys.Z)
         {
             EditNoteAt(Game1.getMouseX(true),Game1.getMouseY(true));
@@ -369,12 +333,6 @@ internal sealed partial class OrbitMenu : IClickableMenu,IDisposable
             returnTime+=(float)time.ElapsedGameTime.TotalSeconds;
             if(returnTime>.32f || current==target){Closed=true;return;}
         }
-        else if(ElevationReview)
-        {
-            if(!Game1.game1.IsActive)CancelTerrainStroke();
-            UpdateTerrainPreview();
-            return;
-        }
         else if(!Game1.game1.IsActive){drag=null;pan=null;shiftPan=false;}
         else if(!shiftPan)
         {
@@ -384,15 +342,10 @@ internal sealed partial class OrbitMenu : IClickableMenu,IDisposable
 
         // Present colour and depth together. One worker consumes only the
         // latest request. No graphics-device calls leave the game thread.
-        if(elevationRequested.HasValue && !returning)
-        {
-            UpdateTerrainPreview();
-            UpdateOrbitTerrain();
-        }
-        var source=returning?scene:TerrainView;
-        var prepared=source==scene?mesh:null;
+        var source=scene;
+        var prepared=mesh;
         if(prepared is {IsCompleted:false} || render is {IsCompleted:false})return;
-        if(prepared?.Exception is { } error)
+        if(prepared.Exception is { } error)
         {
             log.Log($"Orbit terrain failed. {error}",LogLevel.Error);
             Closed=true;return;
@@ -415,7 +368,7 @@ internal sealed partial class OrbitMenu : IClickableMenu,IDisposable
                 var result=submitted!.Value;
                 comparison.Present(ref screen,current.Channel,result.Channel,
                     visible!=null && current.View==result.View && current.Lens==result.Lens &&
-                    visibleArea==submittedArea && !current.Elevation && !result.Elevation);
+                    visibleArea==submittedArea);
                 if(!GameComposite.Draw(log,render.Result.Deferred,screen))
                 {
                     screen.SetData(buffer);
@@ -424,7 +377,7 @@ internal sealed partial class OrbitMenu : IClickableMenu,IDisposable
                 spare=visible?.Depth;
                 spareOwners=visible?.PickOwners;
                 visible=render.Result;
-                HudMinutes=!result.Elevation && result.Channel==DisplayMode.Lit?lighting.PreviewMinutes:null;
+                HudMinutes=result.Channel==DisplayMode.Lit?lighting.PreviewMinutes:null;
                 visibleArea=submittedArea;
                 current=submitted!.Value;
             }
@@ -457,7 +410,7 @@ internal sealed partial class OrbitMenu : IClickableMenu,IDisposable
         // advancing clock too, without redrawing an idle, paused orbit.
         var preview=LocalSky.PreviewTime;
         int minute=(int)LocalSky.GameMinutes;
-        if(!target.Elevation && target.Channel==DisplayMode.Lit &&
+        if(target.Channel==DisplayMode.Lit &&
             (lighting.PreviewMinutes!=preview || preview==null && minute!=lastGameMinute))
         {
             lastGameMinute=minute;
@@ -482,7 +435,7 @@ internal sealed partial class OrbitMenu : IClickableMenu,IDisposable
         submitted=next;
         submittedArea=source.Frame.Area;
         var camera=new Survey(source.W,source.H,next.View,next.Channel==DisplayMode.SurfaceNormals,buffer,spare,next.Lens,
-            prepared?.Result??orbitTerrainGeometry,next.Channel!=DisplayMode.Mesh,source.Frame.Reconstruction,channel:next.Channel){Soil=soil,OriginalInk=contacts,AnimationTime=seconds,
+            prepared.Result,next.Channel!=DisplayMode.Mesh,source.Frame.Reconstruction,channel:next.Channel){Soil=soil,OriginalInk=contacts,AnimationTime=seconds,
                 Rings=next.Water==WaterView.Hidden?default:rings,WaterMode=next.Water};
         spare=null;
         camera.Reuse(scratch);
@@ -506,23 +459,6 @@ internal sealed partial class OrbitMenu : IClickableMenu,IDisposable
     public override void draw(SpriteBatch b)
     {
         if(disposed)return;
-        if(ElevationReview)
-        {
-            using var overlay=new ReviewOverlay(b);
-            DrawElevation(b);
-            if(!TerrainEraseVisible())
-            {
-                // A tool or placeable held in the world has no preview on the map canvas.
-                var cursor=LiveLighting.TerrainPointer().ToVector2();
-                var x=new Vector2(7,0);
-                var y=new Vector2(0,7);
-                Line(b,cursor-x,cursor+x,Color.Black,4);
-                Line(b,cursor-y,cursor+y,Color.Black,4);
-                Line(b,cursor-x,cursor+x,Color.White,2);
-                Line(b,cursor-y,cursor+y,Color.White,2);
-            }
-            return;
-        }
         DrawScene(b);
         DrawHud(b);
     }
@@ -557,9 +493,7 @@ internal sealed partial class OrbitMenu : IClickableMenu,IDisposable
         if(disposed)return;
         disposed=true;
         EndNote();
-        elevationTexture?.Dispose();
-        elevationGray?.Dispose();
-        farmerTexture?.Dispose();
+
         brightness.Dispose();
         comparison.Dispose();
         screen.Dispose(); // first is borrowed from LiveLighting

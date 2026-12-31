@@ -274,7 +274,7 @@ internal sealed class ShoreTile : ShoreMesh
         {
             if(outdoorFrame==184)return u==6?4:3;
             if(outdoorFrame==211)return 2;
-            if(ReviewRiver.NorthBank(outdoorFrame))return ReviewRiver.CapRows(outdoorFrame,u>8?u-1:u);
+            if(ShoreCap.NorthBank(outdoorFrame))return ShoreCap.CapRows(outdoorFrame,u>8?u-1:u);
             if(ink==null)return 3;
             // First strong change from the flat painted lip to rock.
             uint c=ink[u];

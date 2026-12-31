@@ -16,7 +16,6 @@ internal sealed class DeveloperPanel
     readonly IMonitor monitor;
     readonly string path;
     LiveLighting live=null!;
-    ReviewYard yard=null!;
     DeveloperSettings prefs;
     bool open;
     PanelNavigation nav=new();
@@ -74,9 +73,9 @@ internal sealed class DeveloperPanel
         };
         helper.Events.GameLoop.UpdateTicking+=(_,_)=>Update();
     }
-    internal void Bind(LiveLighting world,ReviewYard review)
+    internal void Bind(LiveLighting world)
     {
-        live=world;yard=review;
+        live=world;
         // Stardew can composite the UI target after SMAPI's Rendered event.
         // Paint above the clock and stamina bar on the HUD's own target.
         // The terrain canvas and HUD-free frames still need the final pass.
@@ -88,7 +87,7 @@ internal sealed class DeveloperPanel
             onHud=true;
         };
         helper.Events.Display.Rendered+=(_,e)=>{
-            if((!onHud || live.TerrainEditorOpen) && Visible())Draw(e.SpriteBatch);
+            if(!onHud && Visible())Draw(e.SpriteBatch);
         };
         bool Visible()=>open && CanUse && !Game1.game1.takingMapScreenshot;
     }
@@ -146,12 +145,12 @@ internal sealed class DeveloperPanel
             if(e.Button==SButton.MouseLeft)Click(point);
             return;
         }
-        if(live.TerrainEditorOpen || !live.GeometryEnabled)return;
+        if(!live.GeometryEnabled)return;
         if(e.Button is SButton.Q or SButton.C)
         {
             Consume();
             Select(e.Button==SButton.Q?(live.ViewMode==Inspection.Original?Inspection.RGB:Inspection.Original):
-                prefs.Next(live.ViewMode,GpuComposite.Active,lab:yard.InStudy && RenderSettings.Current.Lab.Enabled));
+                prefs.Next(live.ViewMode,GpuComposite.Active,lab:IndoorLab && RenderSettings.Current.Lab.Enabled));
         }
         void Consume(){Consumed=e.Button;helper.Input.Suppress(e.Button);}
     }
@@ -252,62 +251,57 @@ internal sealed class DeveloperPanel
         return nav.Expanded(id);
     }
     void Travel(Action action){Close();nav.Home();action();}
+    static bool IndoorLab=>Game1.currentLocation is {IsOutdoors:false} room && !LocalSky.Cave(room);
+    // Use only registered, currently loaded maps. A variant from another
+    // save or a temporary festival copy cannot be a navigation target.
+    static GameLocation? Location(ReviewDestination site)=>site.Map is {Phase:0,Through:null} stop?
+        Game1.locations.FirstOrDefault(place=>place.Name==stop.Region &&
+            string.Equals(place.mapPath.Value.Replace('\\','/'),stop.Asset,StringComparison.OrdinalIgnoreCase)):null;
+
+    void Visit(ReviewDestination site)
+    {
+        if(!Context.IsPlayerFree || Context.IsMultiplayer || Game1.eventUp ||
+            Location(site) is not { } place || site.Map is not { } stop || !live.CloseOrbitForReview())
+        {Message("Travel is unavailable here.");return;}
+        for(int r=0;r<=8;r++)
+        for(int y=stop.Y-r;y<=stop.Y+r;y++)
+        for(int x=stop.X-r;x<=stop.X+r;x++)
+        {
+            if(Math.Max(Math.Abs(x-stop.X),Math.Abs(y-stop.Y))!=r || x<1 || y<1 ||
+                x>=place.Map.DisplayWidth/64-1 || y>=place.Map.DisplayHeight/64-1)continue;
+            var tile=new Vector2(x,y);
+            if(!place.isTilePassable(tile) || place.isWaterTile(x,y) || place.IsTileOccupiedBy(tile) ||
+                place.warps.Any(w=>w.X==x && w.Y==y))continue;
+            Game1.warpFarmer(place.NameOrUniqueName,x,y,2);
+            return;
+        }
+        Message("No clear landing near this location.");
+    }
     void Scenes()
     {
         void Link(string label,PanelNavigation.Page destination,int count)=>
             rows.Add(new(label,()=>nav.Enter(destination),count.ToString(),Branch:true));
-        const string yardName="Developer yard";
-        var catalog=yard.Destinations;
         if(nav.Current is not { } page)
         {
-            if(yard.CanReturn)ActionRow("Return to starting spot",()=>Travel(yard.ReturnHome));
-            if(yard.ActiveRoom)ActionRow("Back to aisle",()=>Travel(yard.BackToAisle));
-            Link(yardName,new(yardName,Group:yardName),catalog.Count(s=>s.Place==yardName));
-            bool study=false;
-            yard.StudyControls((label,action,value)=>{
-                if(!study){Section(PanelSection.Study,"Window study");study=true;}
-                if(nav.Expanded(PanelSection.Study))ActionRow(label,action,value);
-            });
-            if(Section(PanelSection.Review,"Review"))
-            {
-                ActionRow("Next review",()=>Travel(yard.NextReview));
-                if(yard.HasRoute)
-                {
-                    ActionRow("Previous stop",()=>Travel(()=>yard.StepReview(-1)),"[");
-                    ActionRow("Next stop",()=>Travel(()=>yard.StepReview(1)),"]");
-                }
-                int nearby=yard.NearbyExhibits().Count();
-                if(nearby>0)Link("Exhibits in this aisle",new("This aisle",Group:"Here"),nearby);
-                if(yard.Active)ActionRow("Room with open notes",()=>Travel(yard.RoomFeedback));
-            }
-            if(Section(PanelSection.Camera,"Camera & terrain"))
+            if(Section(PanelSection.Camera,"Camera"))
             {
                 ActionRow(live.Orbiting?"Return to play":"Orbit camera",live.ToggleOrbit);
-                ActionRow(live.TerrainEditorOpen?"Close elevation editor":"Edit terrain here",()=>Travel(live.ToggleEditor));
-                if(live.Orbiting && !live.TerrainEditorOpen)ActionRow("Reset camera",live.ResetCamera);
+                if(live.Orbiting)ActionRow("Reset camera",live.ResetCamera);
             }
             return;
         }
+        var catalog=ReviewDestination.Landmarks().Where(s=>Location(s)!=null).ToArray();
         string Key(ReviewDestination site)=>page.ByTopic?site.Topic:site.Place;
         if(page.Group==null)
         {
-            foreach(var set in catalog.GroupBy(Key).OrderByDescending(g=>g.Key==yardName).ThenBy(g=>g.Key))
+            foreach(var set in catalog.GroupBy(Key).OrderBy(g=>g.Key))
                 Link(set.Key,new(set.Key,page.ByTopic,set.Key),set.Count());
             return;
         }
-        if(!page.ByTopic && page.Group==yardName && page.Subgroup==null)
-        {
-            foreach(var topic in catalog.Where(site=>site.Place==yardName).GroupBy(site=>site.Topic).OrderBy(g=>g.Key))
-                Link(topic.Key,new(topic.Key,Group:yardName,Subgroup:topic.Key),topic.Count());
-            foreach(var item in yard.UnplacedNotes())
-                ActionRow(item.Text,()=>Message($"{item.Map} ({item.X:0}, {item.Y:0})  {item.Text}"),"Old pin");
-            return;
-        }
-        var route=page.Group=="Here"?yard.NearbyExhibits().ToArray():
-            catalog.Where(d=>Key(d)==page.Group && (page.Subgroup==null || d.Topic==page.Subgroup)).ToArray();
-        foreach(var site in route)
-            ActionRow(site.Title,()=>Travel(()=>yard.Navigate(route,site)),page.ByTopic?site.Place:site.Topic);
+        foreach(var site in catalog.Where(d=>Key(d)==page.Group))
+            ActionRow(site.Title,()=>Travel(()=>Visit(site)),page.ByTopic?site.Place:site.Topic);
     }
+
     void LightingLab(RenderSettings settings,ShadowDevice gpu)
     {
         var lamp=settings.Lab;
@@ -345,9 +339,7 @@ internal sealed class DeveloperPanel
         if(lamp.Shape==AreaShape.Hearth)
         {
             if(!settings.Fixtures)ActionRow("Fixture lights",()=>Set(settings with {Fixtures=true}),"Enable");
-            else if(yard.StudyFire)rows.Add(new("Fireplace",Value:"Burning"));
-            else if(live.Orbiting)rows.Add(new("Fireplace",Value:"Exit orbit first"));
-            else ActionRow("Fireplace",yard.UseStudyFire,yard.HasStudyFire?"Light fire":"Use Fireside");
+            else rows.Add(new("Fireplace",Value:"Use a lit hearth"));
         }
         Slider("Total power",lamp.Power,0,250,"%",(a,v)=>a with {Power=v});
         ActionRow("Color",()=>Change(lamp with {Tint=(AreaTint)(((int)lamp.Tint+1)%4)}),lamp.Tint.ToString());
@@ -377,12 +369,12 @@ internal sealed class DeveloperPanel
         var gpu=GpuComposite.Device;
         ActionRow("Live rendering",()=>Set(s with {Enabled=!s.Enabled}),On(s.Enabled));
         if(!s.Enabled)return;
-        if(yard.InStudy && s.Geometry3D && gpu!=null)LightingLab(s,gpu);
+        if(IndoorLab && s.Geometry3D && gpu!=null)LightingLab(s,gpu);
         if(Section(PanelSection.Views,"Inspection views",live.ViewMode.Label()))
         {
             if(s.Geometry3D)ActionRow("Surface source",()=>SurfaceCursor.Inspect=!SurfaceCursor.Inspect,On(SurfaceCursor.Inspect));
             foreach(var v in Enum.GetValues<Inspection>())
-                if(!v.StudyOnly() || (yard.InStudy && s.Geometry3D && s.Lab.Enabled))
+                if(!v.StudyOnly() || (IndoorLab && s.Geometry3D && s.Lab.Enabled))
                     rows.Add(new(v.Label(),()=>Select(v),!v.Available(gpu!=null)?"GPU required":"",Star:v,Selected:live.ViewMode==v));
         }
         if(Section(PanelSection.Scene,"Scene",s.Geometry3D?"3D":"2D"))
@@ -401,7 +393,7 @@ internal sealed class DeveloperPanel
         int? preview=s.TimeAt(LocalSky.Seconds);
         int minutes=preview??(int)Sky.Minutes(Game1.timeOfDay);
         string clockMode=s.Sweeping?"Auto":preview.HasValue?"Preview":
-            ReviewWeather.Active(Game1.currentLocation) || live.TerrainEditorOpen?"Paused":"Live";
+            "Live";
         if(Section(PanelSection.Time,"Time of day",clockMode+" "+RenderSettings.Clock(minutes)))
         {
             rows.Add(new("Preview time",Value:RenderSettings.Clock(minutes),
@@ -424,7 +416,7 @@ internal sealed class DeveloperPanel
                 Slide:f=>Set(RenderSettings.Current.AdjustIndirect((int)(f*RenderSettings.MaxIndirect)))));
             ActionRow("Normal maps",()=>Set(s with {NormalMaps=!s.NormalMaps}),On(s.NormalMaps));
             ActionRow("Cast shadows",()=>Set(s with {CastShadows=!s.CastShadows}),On(s.CastShadows));
-            if(gpu!=null && s.On(RenderFeature.SoftShadows) && s.CastShadows && !(yard.InStudy && s.Lab.Enabled))
+            if(gpu!=null && s.On(RenderFeature.SoftShadows) && s.CastShadows && !(IndoorLab && s.Lab.Enabled))
             {
                 ActionRow("Cursor shadows",()=>Set(s with {CompareRing=!s.CompareRing}),s.CompareRing?"16-point ring":"Cascades");
                 if(!s.CompareRing)rows.Add(new("Cursor depth",Value:$"{gpu.CursorFaces} faces"));

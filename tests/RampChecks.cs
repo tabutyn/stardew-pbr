@@ -101,15 +101,12 @@ internal static class RampChecks
         check(MathF.Abs(MathF.Abs(runOnScreen.X)-MathF.Abs(runOnScreen.Y))<.2f,
             "turning the model sideways shows equal rise and run without sprite-camera stretch");
         var top=new Survey(W,H,new(0,90),false,elevation,null,topLens,Survey.Prepare(scene),
-            calibration:calibration,elevationMap:true);
+            calibration:calibration);
         top.Draw(scene);
         int upper=ramp.Top+(int)ramp.High-1,lower=ramp.Bottom+ramp.Low;
         check(top.SurfaceAt(Mid,upper) is Vector3 high && top.SurfaceAt(Mid,lower) is Vector3 low &&
-            Near(high.Y,upper+.5f) && high.Z>low.Z && Near(low.Z,ramp.Low) &&
-            elevation[upper*W+Mid]==ElevationScale.Color(high.Z*calibration.ZScale) &&
-            elevation[lower*W+Mid]==ElevationScale.Color(low.Z*calibration.ZScale) &&
-            elevation[upper*W+Mid]!=elevation[lower*W+Mid],
-            "the top-down review raster reports world XY and physical elevation bands");
+            Near(high.Y,upper+.5f) && high.Z>low.Z && Near(low.Z,ramp.Low),
+            "the overhead camera preserves the ramp endpoints and physical rise");
         var contact=scene.Pick(Mid,ramp.Top+10);
         check(Near(calibration.Physical(contact.Light-contact.Point).Length(),Contact.StandOff) &&
             Near(CameraFocus.Depth(contact.Point,calibration),CameraFocus.SourceDepth(contact.Screen.Y,contact.Point.Z,calibration)),

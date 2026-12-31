@@ -44,7 +44,7 @@ internal sealed partial class Capture
             var native=tile.TileSheet;
             int id=tile.TileIndex;
             bool vine=layer==rock && native.SheetWidth==32 && IslandArt.IsSheet(native.ImageSource) &&
-                (id is 697 or 729) && ReviewCliffMap.VineWall(rock,x,y+(id==697?2:1));
+                (id is 697 or 729) && MapAnchors.VineWall(rock,x,y+(id==697?2:1));
             bool coveredCap=layer==rock && id==413 && front!=null &&
                 (uint)x<front.LayerWidth && (uint)y<front.LayerHeight &&
                 front.Tiles[x,y] is StaticTile {TileIndex:466 or 469} paint && paint.TileSheet==native;

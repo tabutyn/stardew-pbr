@@ -138,39 +138,6 @@ internal static class DungeonChecks
               VolcanoArt.TerrainInstance("99","VolcanoDungeon5",5,221),
             "moving volcano layouts keep different drafts and fixed chambers share their draft across visits");
 
-        var viewArea=new MapRegion(0,0,54,50);
-        bool Wall(int x,int y)=>x is >=20 and <32 && y is >=10 and <38 ||
-            x is >=42 and <44 && y is >=12 and <14;
-        bool Floor(int x,int y)=>!Wall(x,y);
-        var sides=CliffTracing.CaveSides(ElevationEdits.Empty,viewArea,Wall,Floor,(_,_)=>0);
-        check(sides.Stencils.Count(stroke=>stroke.AX==20 && stroke.BX==20)==28 &&
-              sides.Stencils.Count(stroke=>stroke.AX==32 && stroke.BX==32)==28 &&
-              sides.Stencils.Count(stroke=>stroke.AY==10 && stroke.BY==10)==12 &&
-              sides.Stencils.All(stroke=>stroke.Line==CliffLine.Single && stroke.AX<42) &&
-              !sides.Authored().HasEdits && CliffTracing.CaveSides(sides,viewArea,Wall,Floor,(_,_)=>0).SameGeometry(sides),
-            "a level cave plan keeps exact side and rear stone contacts but ignores tiny isolated flecks");
-        check(DungeonArt.SkullEntry("Maps/SkullCave") && DungeonArt.WitchEntry("Maps/WitchWarpCave") &&
-              !DungeonArt.EntryRoom(true,16,10,(_,_)=>-1) &&
-              DungeonArt.EntryRoom(true,16,10,(x,y)=>(x,y) switch {(6,0)=>93,(4,1)=>65,(9,4)=>133,_=>-1}) &&
-              DungeonArt.EntryWall(299) && DungeonArt.EntryWall(351) &&
-              !DungeonArt.EntryWall(345) && !DungeonArt.EntryWall(287),
-            "the native Skull Cavern entry joins the carved shrine and inset door to the stone course");
-
-        var caveView=new MapRegion(0,0,48,50);
-        int Cap(int x)=>12+x/9-(x%6==2?1:0);
-        int Base(int x)=>36+x/13;
-        bool CaveStone(int x,int y)=>caveView.Contains(x,y) && y>=Cap(x) && y<Base(x);
-        var traced=CliffTracing.Survey(ElevationEdits.Empty,caveView,CaveStone,(_,_)=>0,(_,_)=>0,detail:true);
-        var caps=traced.Stencils.Where(line=>line.Line==CliffLine.Crest).OrderBy(line=>line.AX).ToArray();
-        var bases=traced.Stencils.Where(line=>line.Line==CliffLine.Toe).OrderBy(line=>line.AX).ToArray();
-        bool Joined(GuideStencil[] lines)=>lines.Zip(lines.Skip(1)).All(pair=>
-            (pair.First.BX,pair.First.BY)==(pair.Second.AX,pair.Second.AY));
-        check(caps.Any(line=>line.AX%4!=0 && line.AY==Cap(line.AX)) &&
-              bases.Any(line=>line.AX%4!=0 && line.AY==Base(line.AX)) &&
-              Joined(caps) && Joined(bases) && !traced.Authored().HasEdits &&
-              CliffTracing.Survey(traced,caveView,CaveStone,(_,_)=>0,(_,_)=>0,detail:true).SameGeometry(traced),
-            "native cave guides join across cell boundaries and follow details inside each cell");
-
         const int width=32,height=32;
         var paint=new byte[width*height];
         var owners=new int[paint.Length];

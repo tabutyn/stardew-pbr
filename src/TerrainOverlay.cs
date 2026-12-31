@@ -10,19 +10,6 @@ internal readonly record struct TerrainHeightRange(float Min,float Max)
     internal static uint Gray(int shade)=>0xff000000u|(uint)shade*0x00010101u;
 }
 
-internal readonly record struct CliffFaceColumn(float Crest,float Toe,float CrestZ,float ToeZ)
-{
-    internal float Rise=>CrestZ-ToeZ;
-
-    internal static CliffFaceColumn? Between(float planY,float? crest,float? toe,float zScale)
-    {
-        if(crest is not float top || toe is not float bottom || !(bottom-top>=2))return null;
-        return new(top,bottom,(planY-top)*zScale,(planY-bottom)*zScale);
-    }
-}
-
-// Both views use identical source texel coordinates. Hit testing recovers
-// the plan position from that same texel's reconstructed height.
 internal static class TerrainOverlay
 {
     internal static (uint[] Art,uint[] Gray,TerrainHeightRange Range) Build(Scene scene,Terrain? solved=null,uint[]? previousArt=null,bool tintSprites=true)
@@ -118,8 +105,7 @@ internal static class TerrainOverlay
         if(terrain==null)return scene.CliffFace(i) || scene.Ground[i]?scene.Height[i]:0;
         if(terrain.Landscape!=null || terrain.Edited(i))return terrain.Height(i);
         if(terrain==scene.Terrain || scene.Terrain?.Edited(i)!=true)
-            return scene.CliffFace(i) || scene.Frame.TerrainOnly &&
-                scene.Frame.Sprites[scene.Frame.Owner[i]].Kind==Kind.Ledge?scene.Height[i]:terrain.Height(i);
+            return scene.CliffFace(i)?scene.Height[i]:terrain.Height(i);
         if(terrain.IsFace(i))return terrain.Height(i);
         var proxy=scene.Proxies[scene.Frame.Owner[i]];
         if(!scene.Frame.SeparateFarmCliffs || proxy.Form is not (Form.Cliff or Form.Plateau))return terrain.Height(i);

@@ -106,7 +106,7 @@ internal sealed partial class Terrain
     }
 }
 
-internal sealed partial class Survey
+internal sealed partial class WorldAssembly
 {
     void DrawMountainMineArch(Scene scene,Terrain land,MapWindow area)
     {

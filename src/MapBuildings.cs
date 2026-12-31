@@ -45,19 +45,16 @@ internal sealed partial class MapBuildings
 
     internal MapBuildings(GameLocation location)
     {
-        var visit=ReviewYard.CliffSource(location.Name);
-        string siteName=visit?.Region??location.Name;
-        bool dungeon=location is StardewValley.Locations.MineShaft || visit?.Dungeon==true;
-        string? reviewRoom=ReviewYard.IsInteriorMap(location.NameOrUniqueName)
-            ?System.IO.Path.GetFileName(location.mapPath.Value.Replace((char)92,'/')):null;
-        bool animalHouse=location is AnimalHouse || reviewRoom is "Barn" or "Barn2" or "Barn3" or "Coop" or "Coop2" or "Coop3";
-        bool slime=location is SlimeHutch || reviewRoom=="SlimeHutch";
-        bool greenhouse=location.Name=="Greenhouse" || reviewRoom=="Greenhouse";
+        string siteName=location.Name;
+        bool dungeon=location is StardewValley.Locations.MineShaft;
+        bool animalHouse=location is AnimalHouse;
+        bool slime=location is SlimeHutch;
+        bool greenhouse=location.Name=="Greenhouse";
         bool inFestival=Game1.CurrentEvent?.isFestival==true;
         bool festivalMap=FestivalArt.Temporary(location.Name,inFestival);
         if(FestivalArt.TownLayout(location.Name,inFestival,location.mapPath.Value))siteName="Town";
-        bool standardFarm=location is Farm && Game1.whichFarm==0 || visit?.Source=="Farm";
-        if(location is StardewValley.Locations.FarmHouse || reviewRoom?.StartsWith("FarmHouse",StringComparison.Ordinal)==true)
+        bool standardFarm=location is Farm && Game1.whichFarm==0;
+        if(location is StardewValley.Locations.FarmHouse)
         {
             Kitchen(location);
             return;
@@ -472,7 +469,7 @@ internal sealed partial class MapBuildings
         for(int x=0;x<walls.LayerWidth;x++)
         {
             if(walls.Tiles[x,y] is not { } entry)continue;
-            string command=ReviewCliffMap.Anchor(entry);
+            string command=MapAnchors.Anchor(entry);
             if(siteName=="Forest" && entry.TileIndex==149 && entry.TileSheet.SheetWidth==25)
             {
                 var words=command.Split(' ',StringSplitOptions.RemoveEmptyEntries);
@@ -947,7 +944,7 @@ internal sealed partial class MapBuildings
         for(int x=1;x<walls.LayerWidth;x++)
         {
             if(walls.Tiles[x,y] is not {TileIndex:1006} counter || counter.TileSheet!=sheet ||
-                !IceFestivalArt.Native(ReviewCliffMap.Anchor(counter)==IceFestivalArt.Merchant,Matches(upper,sheet,877,x-1,y-4)?877:-1,counter.TileIndex))
+                !IceFestivalArt.Native(MapAnchors.Anchor(counter)==IceFestivalArt.Merchant,Matches(upper,sheet,877,x-1,y-4)?877:-1,counter.TileIndex))
                 continue;
             Fit(Design.MapIceMerchant,x-1,y-4,4,5);
             if(Matches(front,sheet,980,x+3,y-1) && Matches(walls,sheet,1013,x+4,y))
@@ -987,7 +984,7 @@ internal sealed partial class MapBuildings
         for(int x=1;x<walls.LayerWidth;x++)
         {
             if(walls.Tiles[x,y] is not {TileIndex:140} counter || counter.TileSheet!=sheet ||
-                !FlowerFestivalArt.Native(ReviewCliffMap.Anchor(counter)==FlowerFestivalArt.Merchant,Matches(upper,sheet,12,x,y-4)?12:-1,counter.TileIndex))
+                !FlowerFestivalArt.Native(MapAnchors.Anchor(counter)==FlowerFestivalArt.Merchant,Matches(upper,sheet,12,x,y-4)?12:-1,counter.TileIndex))
                 continue;
             Fit(Design.MapFlowerStall,x-1,y-4,4,5);
             FitProps();
@@ -1029,7 +1026,7 @@ internal sealed partial class MapBuildings
         for(int x=0;x<walls.LayerWidth;x++)
         {
             if(Solid(x,y)==849 && Upper(x-3,y-6)==654)tower=(x-3,y-7);
-            if(Solid(x,y)==140 && ReviewCliffMap.Anchor(walls.Tiles[x,y])=="Shop shop")shop=true;
+            if(Solid(x,y)==140 && MapAnchors.Anchor(walls.Tiles[x,y])=="Shop shop")shop=true;
         }
         if(tower.Item1<0 || !MazeArt.Native(shop,Upper(tower.Item1,tower.Item2+1),Solid(tower.Item1+3,tower.Item2+7)))
             return;

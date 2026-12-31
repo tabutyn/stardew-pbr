@@ -112,7 +112,7 @@ internal readonly record struct CliffArt(int Crest,int Upper,int Lower,int Foot,
     internal static bool VineCourse(int crest,int upper,int lower,int foot)=>
         (crest,upper,lower,foot) is (467,697,729,542) or (468,697,729,543);
 
-    // Use the same measured edge for terrain and yard in projected pixels.
+    // Use the same measured edge for all terrain in projected pixels.
     internal static float Edge(int foot,int bottom,float u)=>bottom-4+(foot switch {
         442=>-u*.5f,443=>8-u*.5f,539=>u*.5f,540=>u*.5f-8,
         371=>4-u,396=>4-MathF.Min(u,8),_=>0

@@ -4,19 +4,6 @@ namespace StardewPBR;
 // capture so a single step across a section boundary does not rebuild twice.
 internal readonly record struct MapWindow(int X,int Y,int Width,int Height)
 {
-    // Startup and the editor must agree on which maps can supply a bare
-    // scene. Only the editor pans independently of the player's viewport.
-    internal static MapWindow? ReviewExtent(string name,string? asset,int width,int height)
-    {
-        if(name is not ("Town" or "Forest"))return null;
-        return (name,TerrainMapKey.From(asset,name).Value,width,height) switch
-        {
-            ("Town","maps/town",2080,1760)=>new(0,0,width,height),
-            ("Forest","maps/forest",ForestLines.Size,ForestLines.Size)=>new(0,0,width,height),
-            _=>null
-        };
-    }
-
     public static MapWindow Around(int width,int height,int centerX,int centerY)
     {
         if(width<=0 || height<=0)throw new ArgumentOutOfRangeException();

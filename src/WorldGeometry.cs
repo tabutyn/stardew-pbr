@@ -20,8 +20,7 @@ internal sealed class WorldGeometry
     internal readonly HashSet<(int X,int Y)> IceFloes=new();
     internal int InlandWater=Terrain.DefaultWater;
     internal HashSet<(int X,int Y)>? DryMargin;
-    internal ReviewRiver.Basin? ReviewBasin;
-    internal bool CliffYard,ForestBluffs;
+    internal bool ForestBluffs;
     internal ShoreTile?[]? Coast;
     internal Dictionary<int,TidalArt>? Tidal;
     internal List<(int Left,int Right,int Row)>? CoastalCrests;

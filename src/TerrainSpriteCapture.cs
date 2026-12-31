@@ -13,18 +13,16 @@ internal sealed partial class Capture
     TerrainSpriteMap ReadTerrainSprites(GameLocation location,Func<Texture2D,Atlas> read)
     {
         var map=location.Map;
-        bool town=location.Name=="Town" || ReviewYard.CliffSource(location.Name)?.Region=="Town" ||
+        bool town=location.Name=="Town" ||
             location.Name=="Temp" && map.DisplayWidth==130*64 && map.DisplayHeight==110*64 &&
                 map.Layers.Any(l=>l.Id=="Back" && l.Tiles[74,30]?.TileIndex==736 && l.Tiles[75,30]?.TileIndex==737);
         bool forest=world.ForestBluffs;
         // Gate layouts by native sheet, dimensions and landmarks. A custom
         // map with the same location name can have entirely different art.
-        var layout=LayoutFor(map,town,forest,Standard,location.Name=="Backwoods" ||
-            ReviewYard.CliffSource(location.Name)?.Source=="Backwoods",outdoorsMap,out farmCourses);
+        var layout=LayoutFor(map,town,forest,Standard,location.Name=="Backwoods",outdoorsMap,out farmCourses);
         var builder=new TerrainSpriteMap.Builder(map.DisplayWidth/64,map.DisplayHeight/64,layout);
         bool layered=layout!=TerrainLayout.Legacy;
-        string source=ReviewYard.CliffSource(location.Name)?.Source ??
-            Terrain.MapAsset(location.mapPath.Value??location.Name);
+        string source=Terrain.MapAsset(location.mapPath.Value??location.Name);
         var sheets=new Dictionary<TileSheet,(int Key,string Family)>();
         var stamps=new Dictionary<(TileSheet,int),Func<int,int,uint>?>();
         var atlases=new Dictionary<TileSheet,Atlas?>();
@@ -101,7 +99,7 @@ internal sealed partial class Capture
                 // assembled maps, even when it has no terrain role.
                 bool cover=layered && drawn is not AnimatedTile && TerrainSpriteMap.Foreground(name);
                 Func<int,int,uint>? ink=null;
-                if((cover || layered && name=="Back" || role!=TerrainRole.Ground || TidalArt.NeedsInk(source,shoreReview,info.Family,id)) &&
+                if((cover || layered && name=="Back" || role!=TerrainRole.Ground || TidalArt.NeedsInk(source,false,info.Family,id)) &&
                     !stamps.TryGetValue((sheet,id),out ink))
                 {
                     if(!atlases.TryGetValue(sheet,out var atlas))

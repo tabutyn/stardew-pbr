@@ -58,7 +58,7 @@ internal sealed partial class Terrain
     }
 }
 
-internal sealed partial class Survey
+internal sealed partial class WorldAssembly
 {
     void DrawIslandOutletShell(Terrain land,MapWindow area)
     {

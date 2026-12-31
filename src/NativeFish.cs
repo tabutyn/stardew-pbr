@@ -21,7 +21,6 @@ internal sealed class NativeFish
         if(scene.Water is not { } water)return;
         water.SwimTime=seconds;
         if(disabled || !RenderSettings.Current.On(RenderFeature.Fish))return;
-        bool yard=ReviewYard.IsReviewMap(location.Name);
         int time=Game1.timeOfDay;
         if(water.FishTime==time && water.FishAssets==generation)return;
         try
@@ -34,7 +33,7 @@ internal sealed class NativeFish
             }
             water.FishTime=time;
             water.FishAssets=generation;
-            var here=yard?Game1.getLocationFromName(ReviewYard.IsShoreMap(location.Name)?"Beach":"Mountain"):location;
+            var here=location;
             if(here?.GetData()?.Fish is not {Count:>0} pool || !here.IsOutdoors)
             {
                 water.Fish=Array.Empty<Swimmer>();
@@ -50,7 +49,7 @@ internal sealed class NativeFish
             var tanks=Game1.content.Load<Dictionary<string,string>>("Data/AquariumFish");
             var fish=Game1.content.Load<Dictionary<string,string>>("Data/Fish");
             var season=Game1.GetSeasonForLocation(here);
-            bool rain=!yard && (here.IsRainingHere() || here.IsGreenRainingHere());
+            bool rain=(here.IsRainingHere() || here.IsGreenRainingHere());
             var random=new Random((int)Game1.stats.DaysPlayed);
             var candidates=new List<(string? Area,SwimMesh Mesh)>();
             foreach(var entry in pool)
@@ -73,9 +72,9 @@ internal sealed class NativeFish
             SwimMesh? Pick(int x,int y,int seed)
             {
                 var tile=new Vector2((x+scene.Frame.Area.X)/16,(y+scene.Frame.Area.Y)/16);
-                if(!yard && !here.isTileFishable((int)tile.X,(int)tile.Y))return null;
+                if(!here.isTileFishable((int)tile.X,(int)tile.Y))return null;
                 string area="";
-                if(!yard && here.TryGetFishAreaForTile(tile,out var key,out _))area=key??"";
+                if(here.TryGetFishAreaForTile(tile,out var key,out _))area=key??"";
                 if(!areas.TryGetValue(area,out var choices))
                     areas[area]=choices=candidates.Where(pair=>string.IsNullOrEmpty(pair.Area)||pair.Area==area)
                         .Select(pair=>pair.Mesh).Distinct().ToArray();

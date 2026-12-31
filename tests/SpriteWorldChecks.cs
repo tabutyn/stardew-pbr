@@ -38,10 +38,9 @@ internal static class SpriteWorldChecks
                 var target=f with {Tiles=new TileInfo[25]};
                 if(site>=0)target.Tiles![site]=new(false,SiteSurface:true);
                 var edit=target with {ElevationEdits=new(new[]{new HeightPin(10,10,12)},Array.Empty<CliffEdge>())};
-                var preview=new Terrain(target,target.Tiles!).WithEdits(edit);
                 var fresh=new Terrain(edit,target.Tiles!);
-                check(preview.Height(3240)>0 && preview.Height(3240)==fresh.Height(3240),
-                    $"mixed terrain pin survives preview and rebuild with reserved cell {site}");
+                check(fresh.Height(3240)>0,
+                    $"mixed terrain pin survives world construction with reserved cell {site}");
             }
         }
         var farm=new TerrainSpriteMap.Builder(6,5,TerrainLayout.Farm);
@@ -128,7 +127,7 @@ internal static class SpriteWorldChecks
         var edited=frame with {ElevationEdits=new(new[]{new HeightPin(1,2,231)},new[]{new CliffEdge(3,3,true)})};
         var terrain=new Terrain(frame,frame.Tiles!);
         var alternate=new Terrain(edited,edited.Tiles!);
-        check(ReferenceEquals(terrain,terrain.WithEdits(edited)) && !alternate.HasElevationEdits &&
+        check(!alternate.HasElevationEdits &&
             Enumerable.Range(0,frame.Owner.Length).All(i=>terrain.Height(i)==alternate.Height(i)),
             "saved strokes and height pins are annotations on sprite terrain");
         bool continuous=true,flat=true;
@@ -949,7 +948,7 @@ internal static class SpriteWorldChecks
         wet=wet with {Sprites=classes,Tiles=Enumerable.Repeat(new TileInfo(Water:true),4).ToArray(),
             ShoreReference=Enumerable.Range(0,1024).Select(i=>i%32<12?WaterSurface.Bed.Land:WaterSurface.Bed.Lake).ToArray()};
         var dry=new Terrain(wet,wet.Tiles!);
-        var rippled=new Terrain(wet with {Owner=Enumerable.Repeat(1,1024).ToArray(),TerrainOnly=true},wet.Tiles!);
+        var rippled=new Terrain(wet with {Owner=Enumerable.Repeat(1,1024).ToArray()},wet.Tiles!);
         check(dry.WaterPixels.Count==640 && dry.WaterPixels.SequenceEqual(rippled.WaterPixels) &&
             Enumerable.Range(0,1024).All(i=>dry.Height(i)==rippled.Height(i)),
             "town keeps the same exposed bed under temporary waves in play and review");

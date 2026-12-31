@@ -17,29 +17,6 @@ internal static class SpriteInventoryChecks
             new WorldNote{ModelId="commented",Resolved=true},new WorldNote{ModelId="commented"},
             new WorldNote{ModelId="fixed",Resolved=true},new WorldNote{Map="Farm"}
         });
-        string[] pool={"(F)1122","(O)100","(O)450","(BC)8","(O)294","grass:1",
-            "crop:472","tree:1:5","clump:600","fence:323:True","(F)0"};
-        var backlog=pool.ToDictionary(id=>id,id=>new SpriteEntry(id,"Objects",GeometryRevision:"r1"));
-        var prioritized=SpriteInventory.Queue(pool,id=>id,backlog,comments).ToArray();
-        check(prioritized.SequenceEqual(new[]{"grass:1","(O)294","(O)450","clump:600","tree:1:5",
-            "fence:323:True","(BC)8","crop:472","(F)0","(F)1122","(O)100"}),
-            "yard puts mixed farm essentials, early crops and common fixtures before catalog variants");
-        backlog["grass:1"]=backlog["grass:1"] with {ReviewedRevision="r1"};
-        backlog["(O)100"]=backlog["(O)100"] with {ReviewedRevision="old"};
-        var refresh=SpriteInventory.Queue(pool,id=>id,backlog,comments).ToArray();
-        check(refresh[0]=="(O)100" && refresh[1]=="(O)294" && refresh[^1]=="grass:1",
-            "revision and approval status outrank first-look priority when the queue refreshes");
-        string[] aisles={"a","b","c","d"},world={"shoreline-banks-forest","other","cliffs-map-Farm","cliffs-map-Farm_Mining"};
-        check(SpriteInventory.Pages(SpriteReview.ReadyToReview,aisles,world,k=>k)
-            .SequenceEqual(new[]{"a","b","c",world[0],world[2],world[3],"d","other"}) &&
-            SpriteInventory.Pages(SpriteReview.ReadyToReview,aisles.Take(1),world,k=>k)
-            .SequenceEqual(new[]{"a",world[0],world[2],world[3],"other"}),
-            "early river and cliff assemblies move once and stay whole even with a short backlog");
-        check(SpriteInventory.Pages(SpriteReview.Approved,aisles,world,k=>k).SequenceEqual(aisles.Concat(world)),
-            "the last approved page stays reachable by wrapping left");
-        var order=SpriteInventory.Queue(entries.Keys,id=>id,entries,comments).ToArray();
-        check(order.SequenceEqual(new[]{"changed","fixed","fresh","untouched","commented","approved"}),
-            "the sprite queue orders revised models, first reviews, work and approvals");
         check(SpriteInventory.Status("commented",entries,comments)==SpriteReview.NeedsWork &&
               SpriteInventory.Status("fixed",entries,comments)==SpriteReview.NewRevision &&
               SpriteInventory.Status("untouched",entries,comments)==SpriteReview.NeedsWork,
@@ -57,11 +34,6 @@ internal static class SpriteInventoryChecks
                   entry.RevokedUtc==null),
             "the packaged inventory permits explicit dated approvals alongside the stock registries");
 
-        string[] yard={"crop:472","(O)390","(O)294","(O)450","tree:1:5","(O)24",
-            "(O)388","(O)382","(O)922","(O)771","(O)92","(O)535","(O)93","(O)343"};
-        var picks=SpriteInventory.PickupQueue(yard,id=>id,id=>id=="(O)382"?SpriteReview.Approved:SpriteReview.NewRevision);
-        check(picks.SequenceEqual(new[]{"(O)390","(O)388","(O)92","(O)771","(O)535","(O)24"}),
-            "loose materials precede harvested crops and skip approved stacks, trees, mine nodes, boxes and placed equipment");
         check(stock.Keys.Count(DropGeometry.Collectible)>=643 &&
             new[]{"(O)Moss","(O)Carrot","(O)386","(O)709","(O)749"}.All(DropGeometry.Collectible),
             "both stock object sheets contribute to the loose pickup walk");

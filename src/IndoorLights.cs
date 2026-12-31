@@ -82,10 +82,10 @@ internal readonly record struct InteriorLight(InteriorLightKind Role,Vector2 Pix
         }
         if(Role is not (InteriorLightKind.CaveGlow or InteriorLightKind.Ladder or InteriorLightKind.Elevator or InteriorLightKind.Map))
             return Fit(scene,face);
-        if(!scene.Frame.TerrainOnly && face is { } socket && scene.Terrain?.CaveBulbs.TryGetValue(socket,out var lamp)==true)
+        if(face is { } socket && scene.Terrain?.CaveBulbs.TryGetValue(socket,out var lamp)==true)
             return Mounted(scene,lamp);
         if(!float.IsFinite(Pixel.X) || !float.IsFinite(Pixel.Y) ||
-           Pixel.X<0 || Pixel.Y<0 || Pixel.X>=scene.W || Pixel.Y>=scene.H || scene.Frame.TerrainOnly)return null;
+           Pixel.X<0 || Pixel.Y<0 || Pixel.X>=scene.W || Pixel.Y>=scene.H)return null;
         int i=(int)Pixel.Y*scene.W+(int)Pixel.X;
         float gain=FloorExposure(scene,(int)Pixel.X,(int)Pixel.Y);
         if(Role==InteriorLightKind.Elevator)
@@ -108,7 +108,7 @@ internal readonly record struct InteriorLight(InteriorLightKind Role,Vector2 Pix
     internal Emitter? Fit(Scene scene,LampFace? face=null)
     {
         int x=(int)Pixel.X,y=(int)Pixel.Y;
-        if(!scene.Frame.Indoors || scene.Frame.TerrainOnly || !float.IsFinite(Pixel.X) || !float.IsFinite(Pixel.Y) ||
+        if(!scene.Frame.Indoors || !float.IsFinite(Pixel.X) || !float.IsFinite(Pixel.Y) ||
            Pixel.X<0 || Pixel.Y<0 || x>=scene.W || y>=scene.H)return null;
         var frame=scene.Frame;
         int key=y*scene.W+x;

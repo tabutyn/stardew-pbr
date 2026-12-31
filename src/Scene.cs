@@ -4,7 +4,6 @@ using static StardewPBR.Surface;
 
 namespace StardewPBR;
 
-internal sealed record FinishSwatch(int[] Pixels,Material Finish);
 
 internal sealed record Frame(int Width, int Height, byte[] Rgb, int[] Owner,
     Sprite[] Sprites, Vector2[] Torches,Cutout[]? Trees=null,TileInfo[]? Tiles=null,MapWindow Area=default,
@@ -16,15 +15,12 @@ internal sealed record Frame(int Width, int Height, byte[] Rgb, int[] Owner,
     internal byte[]? TurfHeights {get;init;}
     internal bool NativeFarmCourses {get;init;}
     internal bool FixedTerraces {get;init;}
-    internal bool ReviewChannel {get;init;}
     internal WaterSurface.Bed[]? ShoreReference {get;init;}
     internal TerrainSpriteMap? TerrainSprites {get;init;}
     // Hide actors and props while editing the live map. This is a capture filter.
-    internal bool TerrainOnly {get;init;}
     internal bool Indoors {get;init;}
-    internal FinishSwatch? Swatch {get;init;}
     internal bool SeparateFarmCliffs=>FarmCliffs && TerrainSprites?.UsesAssets!=true;
-    internal bool PlumbBanks=>FarmCliffs || ReviewChannel;
+    internal bool PlumbBanks=>FarmCliffs;
     public Reconstruction Reconstruction { get; init; }
     internal ElevationEdits? ElevationEdits {get;init;}
     public WorldGeometry World { get; init; }=new();
@@ -1013,8 +1009,6 @@ internal sealed class Scene
         Fences.Apply(this);
         groundDetail=!frame.Indoors && (frame.Underlay!=null || frame.Tiles!=null);
         if(groundDetail)GroundRelief.Apply(this,luma);
-        if(frame.Swatch is { } swatch)
-            foreach(int index in swatch.Pixels)Materials[index]=swatch.Finish;
         for(int i=0;i<count;i++)
             if(CliffFace(i)){HasCliffFaces=true;break;}
         if(Terrain?.HasWater==true)Water=new Reflections(this);

@@ -397,7 +397,7 @@ static class UnderwaterChecks
         check(LilyPad.Sprite(1294) && LilyPad.Sprite(1321) && !LilyPad.Sprite(1297) &&
             pond.Pads.Single().Faces.Length==144 && !pond.Receiver(leaf) && !pond.ReceivesLight(leaf) &&
             pond.Receiver(gap) && pond.Bed.Height(leaf)==pond.Bed.Height(gap) && pond.Bed.Height(leaf)<-4 &&
-            pond.Levels.Length==1 && pond.Levels[0]==-4 && ReviewRiver.WaterLevel==-4,
+            pond.Levels.Length==1 && pond.Levels[0]==-4,
             "native lily pad and flower frames float on the raised Farm water with a continuous bed under the cutout");
         var ice=new LilyPad(48,48,-4,ink,true);
         check(ice.Faces.Length==144 && ice.Points.All(p=>p.Z==-3) &&

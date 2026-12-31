@@ -6,7 +6,7 @@ namespace StardewPBR;
 // colour is never sufficient to identify the surface which won a pixel.
 internal enum SurfaceInput : byte
 {
-    Datum, Course, Landing, Stone, Landmark, Crossing, Shore, Editor, Turf, Sprite, Opening, Closed
+    Datum, Course, Landing, Stone, Landmark, Crossing, Shore, Guide, Turf, Sprite, Opening, Closed
 }
 
 // The projected field is shared by play, picking, orbit and shadows.
@@ -38,21 +38,11 @@ internal sealed class WorldBuilder
         patches=new();
     }
 
-    internal WorldBuilder(WorldBuilder previous)
-    {
-        origins=(SurfaceInput[])previous.origins.Clone();
-        Levels=new(this,previous.Levels.Copy());
-        Forms=new(this,previous.Forms.Copy());
-        patches=new(previous.patches);
-        Stage=SurfaceInput.Editor;
-    }
-
     internal sealed class Grid<T>
     {
         readonly WorldBuilder world;
         readonly T[] values;
         internal Grid(WorldBuilder world,T[] values)=>(this.world,this.values)=(world,values);
-        internal T[] Copy()=>(T[])values.Clone();
         internal int Length=>values.Length;
         internal T this[int i]
         {

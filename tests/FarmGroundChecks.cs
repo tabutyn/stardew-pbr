@@ -71,7 +71,7 @@ internal static class FarmGroundChecks
         int i=20*w;
         check(scene.Height[i+12]==0 && scene.Height[i+38]==2 && scene.Height[i+80]==4 &&
             terrain.FloorAt(i+80)==4 && scene.FootSupport(80,20)==4 &&
-            terrain.WithEdits(frame).Height(i+80)==4,
+            new Terrain(frame,frame.Tiles!).Height(i+80)==4,
             "dirt, light grass and dark grass seat feet and shadow floors once at zero, two and four pixels");
         check(Enumerable.Range(28,8).All(x=>terrain.Height(i+x+1)>=terrain.Height(i+x) &&
             terrain.Height(i+x+1)-terrain.Height(i+x)<=.5f) && terrain.Height(i+31) is >0 and <1 &&

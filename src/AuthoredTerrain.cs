@@ -51,7 +51,7 @@ internal sealed partial class Terrain
         // Use the closed regions for its fill, as for the old file with
         // only surface corrections. Do not write into the saved drawing.
         if(frame.NativeFarmCourses && (raw==null || raw.NativeGuides.Length>0 && !raw.Authored().HasEdits ||
-            !frame.TerrainOnly && !raw.HasEdits && raw.Surfaces!=null))
+            !raw.HasEdits && raw.Surfaces!=null))
             raw=StandardFarmLines.Initial.Value;
         if(raw?.HasEdits!=true)return;
         if(raw.Stencils.Length!=0 && tiles.Any(t=>t.BackwoodsBand!=0) &&
@@ -624,7 +624,7 @@ internal sealed partial class Terrain
             layout.Returns.TryGetValue(edge,out var side) && !side.LevelGround &&
             native.Contains(layout.Source(side.Front))).ToArray()}).Authored();
         if(!edits.HasEdits)return;
-        var crestLevels=CrestSketch.PerimeterLevels(outline);
+        var crestLevels=Perimeter.PerimeterLevels(outline);
         int left=Grid(area.X),top=Grid(area.Y),right=Grid(area.X+w-1),bottom=Grid(area.Y+h-1)+256/cell;
         int x0=right+1,y0=bottom+1,x1=left-1,y1=top-1;
         foreach(var pin in edits.Pins)Include(pin.X,pin.Y);
@@ -655,8 +655,6 @@ internal sealed partial class Terrain
             {
                 int i=y*w+x;
                 float z=Height(i);
-                if(frame.TerrainOnly && frame.Sprites[frame.Owner[i]] is {Kind:Kind.Ledge} shelf)
-                    z=Max(z,MapGeometry.Lift+shelf.Level);
                 float worldY=y+.5f+z+area.Y;
                 int row=Grid(worldY)-y0;
                 if((uint)row>=rows)continue;

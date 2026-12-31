@@ -70,7 +70,7 @@ internal sealed partial class Survey
 
     void ThroughWater(FishLayer? fish)
     {
-        if(up<=0 || elevationMap || channel==DisplayMode.Original || scene.Water is not { } water ||
+        if(up<=0 || channel==DisplayMode.Original || scene.Water is not { } water ||
             water.Bed.Patches.Count==0 || WaterMode==WaterView.Normal && (!paint || materialChannel))return;
         // Render only the submerged triangles with the identical camera
         // and depth test. Their nearest hit is behind the visible water.

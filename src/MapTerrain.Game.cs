@@ -22,8 +22,7 @@ internal static partial class MapTerrain
 
     internal static bool ForestBluffs(GameLocation location)
     {
-        if(ReviewYard.CliffSource(location.Name)?.Source!="Forest" &&
-           (location.Name!="Forest" || TerrainMapKey.From(location.mapPath.Value,location.Name).Value!="maps/forest"))
+        if((location.Name!="Forest" || TerrainMapKey.From(location.mapPath.Value,location.Name).Value!="maps/forest"))
             return false;
         var layer=location.Map.GetLayer("Buildings");
         return layer!=null && layer.LayerWidth*16==ForestLines.Size && layer.LayerHeight*16==ForestLines.Size &&
@@ -37,8 +36,8 @@ internal static partial class MapTerrain
         Action<string>? warn,out bool fixedTerraces,bool gorge,TerrainSpriteMap? sprites)
     {
         var source=new Source(location.Map,location.Name,location.NameOrUniqueName,location.mapPath.Value,
-            location.isWaterTile,p=>location.isTilePassable(p),ReviewYard.CliffSource(location.Name),
-            ReviewYard.IsReviewMap(location.Name),location is Farm,location is Farm && Game1.whichFarm==3,
+            location.isWaterTile,p=>location.isTilePassable(p),
+            location is Farm,location is Farm && Game1.whichFarm==3,
             location is StardewValley.Locations.IslandNorth,location is StardewValley.Locations.IslandSouth,
             location is StardewValley.Locations.IslandWest,location is StardewValley.Locations.VolcanoDungeon);
         return ReadSprites(source,width,height,originX,originY,warn,out fixedTerraces,gorge,sprites);

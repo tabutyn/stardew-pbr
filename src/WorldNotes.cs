@@ -61,7 +61,7 @@ public sealed class WorldNote
         if(measure(title)<=width)return title;
         return measure($"{number} · {status}")<=width?$"{number} · {status}":number;
     }
-    // Review stations can move when more objects are added to the yard.
+    // Preserve model-relative coordinates on older notes.
     public string? ModelId { get; set; }
     public string? ModelName { get; set; }
     public string? ModelRevision { get; set; }

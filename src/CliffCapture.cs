@@ -108,7 +108,7 @@ internal sealed partial class Capture
             if(!Match(crown.Tiles[col,row],id) && !Match(branches.Tiles[col,row],id) &&
                 !Match(roots.Tiles[col,row],id))continue;
             cells.Add((col,row));
-            if(terrainOnly)continue;
+
             for(int v=0;v<16;v++)
             for(int u=0;u<16;u++)
             {
@@ -150,7 +150,7 @@ internal sealed partial class Capture
                 sheets[native]=sheet=read(Game1.content.Load<Texture2D>(native.ImageSource));
             return sheet;
         }
-        if(!terrainOnly && location.Map.TileSheets.Any(t=>t.SheetWidth==32 && TownUpgradeArt.Sheet(t.ImageSource)))
+        if(location.Map.TileSheets.Any(t=>t.SheetWidth==32 && TownUpgradeArt.Sheet(t.ImageSource)))
             ReadPlantings(location.Map.Layers,Sheet);
         ReadStreamFall(front,always,Sheet);
         if(terrainSprites.UsesAssets && !terrainSprites.Mixed)
@@ -394,7 +394,7 @@ internal sealed partial class Capture
             }
             // Recognize the complete mixed-sheet stamp without adding a
             // new cliff foot to the map's walkable level graph.
-            if(!outside && ReviewCliffMap.VineWall(layer,x,y))
+            if(!outside && MapAnchors.VineWall(layer,x,y))
             {
                 ReadVineRelief(layer,x,y,i,Sheet);
                 vinePaint[(i%cols,i/cols-2)]=697;

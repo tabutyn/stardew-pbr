@@ -37,18 +37,18 @@ internal static class RailBluffChecks
         var build=new WorldBuilder(1){Stage=SurfaceInput.Stone};
         build.Place(0,new(4,4,3,3),16,"face");
         build.Publish();
-        var revision=new WorldBuilder(build);
+        var revision=new WorldBuilder(1){Stage=SurfaceInput.Guide};
         revision.Place(0,new(7,7,8,8),15,"grade");
         revision.Publish();
         bool locked=false;
         try {build.Forms[0]=0;} catch(InvalidOperationException){locked=true;}
         check(locked && build.Cell(0).Center==3.5f && build.Contributor(0)=="face" &&
-            revision.Forms[0]==15 && revision.Levels[0]==7 && revision.Source(0)==SurfaceInput.Editor &&
+            revision.Forms[0]==15 && revision.Levels[0]==7 && revision.Source(0)==SurfaceInput.Guide &&
             revision.Cell(0).Center==7.5f && revision.Contributor(0)=="grade",
             "a revised surface replaces geometry and attribution without modifying the visible frame");
-        var crossing=new WorldBuilder(build){Stage=SurfaceInput.Shore};
+        var crossing=new WorldBuilder(1){Stage=SurfaceInput.Shore};
         crossing.Place(0,new(0,0,-.25f,-.25f),14,"bank");
-        var ramp=new WorldBuilder(crossing){Stage=SurfaceInput.Landing};
+        var ramp=new WorldBuilder(1){Stage=SurfaceInput.Landing};
         ramp.Place(0,new(2,2,1.5f,1.5f),6,"stair");
         check(crossing.Contributor(0)=="bank" && crossing.Cell(0).Center==-.125f &&
             crossing.Levels[0]==-1 && ramp.Contributor(0)=="stair" && ramp.Cell(0).Center==1.75f,

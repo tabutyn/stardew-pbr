@@ -10,7 +10,7 @@ namespace StardewPBR;
 
 // Observe the game's own world target. No desktop capture and no continuous
 // readbacks. A direct-to-backbuffer frame must be read before presentation.
-internal sealed partial class ReviewYard
+internal sealed partial class WorldFeedback
 {
     readonly RenderTargetBinding[] noteTarget=new RenderTargetBinding[1];
     RenderTarget2D? lastWorld;
@@ -65,11 +65,9 @@ internal sealed partial class ReviewYard
             editor.ReadFrame(lastWorld);
     }
 
-    // A review station still owns its model-relative coordinates. In the
-    // live world, an actor in front of a landmark must win over that landmark.
     void Identify(WorldNote note,NoteSurface surface)
     {
-        if(Active && note.ModelId!=null)return;
+
         if(surface.Owner<0 && surface.Kind!="Terrain")
         {
             note.ModelId=null;note.ModelRevision=null;note.ModelName=null;

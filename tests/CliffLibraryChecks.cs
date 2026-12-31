@@ -906,11 +906,11 @@ internal static class CliffLibraryChecks
         var frame=new Frame(w,h,new byte[w*h*3],new int[w*h],new[]{new Sprite(Kind.Ground,0,0,w,h)},
             Array.Empty<Vector2>(),Tiles:tiles,Area:new(144,0,w,h),FarmCliffs:true)
             {Reconstruction=Reconstruction.Game,Profiles=profiles,NativeFarmCourses=true};
-        var review=frame with {TerrainOnly=true,ElevationEdits=StandardFarmLines.Initial.Value};
+        var review=frame with {ElevationEdits=StandardFarmLines.Initial.Value};
         var live=new Scene(frame);
         var rebuilt=new Scene(review);
         var bare=new Terrain(review with {ElevationEdits=ElevationEdits.Empty},tiles);
-        var preview=bare.WithEdits(review);
+        var preview=new Terrain(review,tiles);
         var yard=new Terrain(frame with {FarmCliffs=false,NativeFarmCourses=false},tiles);
         ElevationEdits Shift(int up,int down)
         {
@@ -976,7 +976,7 @@ internal static class CliffLibraryChecks
         var cave=new Scene(new Frame(caveWidth,h,new byte[3*caveWidth*h],new int[caveWidth*h],
             new[]{new Sprite(Kind.Ground,0,0,caveWidth,h)},Array.Empty<Vector2>(),
             Tiles:caveTiles,Area:new(480,0,caveWidth,h),FarmCliffs:true)
-            {Reconstruction=Reconstruction.Game,NativeFarmCourses=true,TerrainOnly=true,
+            {Reconstruction=Reconstruction.Game,NativeFarmCourses=true,
              ElevationEdits=StandardFarmLines.Initial.Value,Profiles=new SpriteProfiles(caveWidth,h)});
         var survey=new Survey(caveWidth,h,new Orbit(32,26),false,new uint[280*200],
             lens:new OrbitLens(280,200,new Vector3(72,117,22),new Vector2(140,100),8),
@@ -1394,31 +1394,6 @@ internal static class CliffLibraryChecks
             check(!mesh.Ground.Any(q=>(q.A.X==0 || q.A.X==w) &&
                 q.A.X==q.B.X && q.A.X==q.C.X && q.A.X==q.D.X),
                 "the two outside cuts never generate vertical end caps");
-            foreach(int side in new[]{-1,1})
-            {
-                var lens=new OrbitLens(192,112,new Vector3(side<0?12:w-12,180,19),new Vector2(96,56),1);
-                Survey View(bool review)
-                {
-                    f.World.CliffYard=review;
-                    var view=new Survey(w,h,new Orbit(side*60,12),false,new uint[192*112],
-                        lens:lens,mesh:mesh,calibration:f.Reconstruction,paint:false);
-                    view.Draw(scene);
-                    return view;
-                }
-                var bare=View(false);
-                var open=View(true);
-                f.World.CliffYard=false;
-                int filled=0,changed=0;
-                for(int i=0;i<open.Depth.Length;i++)
-                {
-                    if(bare.Depth[i]==open.Depth[i])continue;
-                    if(!float.IsFinite(bare.Depth[i]) && open.SurfaceAt(i%192,i/192) is { } p &&
-                        Math.Abs(p.Z)<.001f)filled++;
-                    else changed++;
-                }
-                check(filled>100 && changed==0,(side<0?"west":"east")+
-                    " cliff cut reveals lower ground without an end wall or any change to visible surfaces");
-            }
             var chipped=(TileInfo[])tiles.Clone();
             int foot=footRow*cols;
             var stock=tiles[foot].Cliff!;

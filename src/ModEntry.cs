@@ -150,13 +150,13 @@ public sealed class ModEntry : Mod
                     row.Function=="unassigned"?LogLevel.Warn:LogLevel.Info);
             }
         });
-        var review=new ReviewYard(helper,Monitor,live,live.Notes,config);
+        var review=new WorldFeedback(helper,Monitor,live,live.Notes,config);
         live.ReviewNote=review.CreateOrbitNote;
         live.ReviewNotePosition=review.NotePosition;
         live.ReviewApprove=review.Approve;
         live.ReviewEditing=()=>review.Editing;
         OrbitToolInput.Hook(inputHarmony,Monitor);
-        TerrainEditorInput.Hook(inputHarmony,live);
+        PanelInput.Hook(inputHarmony);
         aperture = new Aperture(helper,Monitor,live);
         new ViewBrightness(Monitor).Bind(helper,live);
         menuLighting = new MenuLighting(helper,Monitor,new Harmony(ModManifest.UniqueID),live,aperture,panel);
@@ -165,7 +165,7 @@ public sealed class ModEntry : Mod
         helper.Events.Display.RenderedWorld += live.DrawCursor;
         helper.Events.Display.RenderedHud += live.DrawHudCursor;
         helper.Events.Display.Rendered += live.DrawOverlayCursor;
-        panel.Bind(live,review);
+        panel.Bind(live);
         (OrbitDrag Press,Point Hit,GameLocation Location,bool Dragged,Point? Release)? grab=null;
         helper.Events.Input.ButtonPressed+=(_,e)=>{
             if(DeveloperPanel.Consumed==e.Button || live.Orbiting || review.Editing || !Context.IsPlayerFree)return;

@@ -14,6 +14,8 @@
     <Compile Include="../src/LakeDecor.cs" />
     <Compile Include="../src/BedView.cs" />
     <Compile Include="../src/WorldModels.cs" />
+    <Compile Include="../src/WorldAssembly.cs" />
+    <Compile Include="../src/WorldPrimitives.cs" />
     <Compile Include="../src/TriangleLights.cs" />
     <Compile Include="../src/DeveloperSettings.cs" />
     <Compile Include="../src/PanelLayout.cs" />
@@ -37,7 +39,6 @@
     <Compile Include="../src/NoteEvidence.cs" />
     <Compile Include="../src/NativeShadowInk.cs" />
     <Compile Include="../src/MenuRelief.cs" />
-    <Compile Include="../src/TerrainStrokeBounds.cs" />
     <Compile Include="../src/SpriteInventory.cs" />
     <EmbeddedResource Include="../src/CliffVisits.json" LogicalName="StardewPBR.CliffVisits.json" />
     <EmbeddedResource Include="../src/WaterVisits.json" LogicalName="StardewPBR.WaterVisits.json" />
@@ -326,22 +327,20 @@
     <Compile Include="../src/RiverFall.cs" />
     <Compile Include="../src/BackwoodsTerraces.cs" />
     <Compile Include="../src/CliffContours.cs" />
-    <Compile Include="../src/CliffStroke.cs" />
     <Compile Include="../src/CliffNetwork.cs" />
     <Compile Include="../src/BaseContacts.cs" />
     <Compile Include="../src/CliffRegions.cs" />
     <Compile Include="../src/CliffBand.cs" />
     <Compile Include="../src/RockSection.cs" />
     <Compile Include="../src/CliffTracing.cs" />
-    <Compile Include="../src/TerrainGuideInk.cs" />
-    <Compile Include="../src/CrestSketch.cs" />
+    <Compile Include="../src/GuideGeometry.cs" />
+    <Compile Include="../src/Perimeter.cs" />
     <Compile Include="../src/GuideStencil.cs" />
     <Compile Include="../src/CliffLayout.cs" />
     <Compile Include="../src/ElevationFiles.cs" />
     <Compile Include="../src/MapSurfaceEdits.cs" />
     <Compile Include="../src/ElevationField.cs" />
     <Compile Include="../src/Reconstruction.cs" />
-    <Compile Include="../src/ElevationScale.cs" />
     <Compile Include="../src/TerrainOverlay.cs" />
     <Compile Include="../src/TerrainSpriteMap.cs" />
     <Compile Include="../src/CourseContacts.cs" />
@@ -363,11 +362,10 @@
     <Compile Include="../src/DesertPond.cs" />
     <Compile Include="../src/DesertCliff.cs" />
     <Compile Include="../src/Banks.cs" />
-    <Compile Include="../src/ReviewRiver.cs" />
+    <Compile Include="../src/ShoreCap.cs" />
     <Compile Include="../src/ShoreMesh.cs" />
     <Compile Include="../src/FarmSideMesh.cs" />
     <Compile Include="../src/ShoreFit.cs" />
-    <Compile Include="../src/ShoreLayout.cs" />
     <Compile Include="../src/WalkLevels.cs" />
     <Compile Include="../src/BackwoodsTrail.cs" />
     <Compile Include="../src/BackwoodsPortal.cs" />
@@ -383,7 +381,6 @@
     <Compile Include="../src/CliffMouth.cs" />
     <Compile Include="../src/CliffMouthFit.cs" />
     <Compile Include="../src/VineWalls.cs" />
-    <Compile Include="../src/CliffAssembly.cs" />
     <Compile Include="../src/SideReturns.cs" />
     <Compile Include="../src/PaintedCliffReturn.cs" />
     <Compile Include="../src/PaintedCliffReturnFit.cs" />

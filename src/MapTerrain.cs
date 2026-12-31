@@ -57,8 +57,8 @@ internal static partial class MapTerrain
     // Read map metadata once on the game thread. Hints only affect drawing.
     // Offline map scans and live captures run the same ownership rules.
     internal sealed record Source(xTile.Map Map,string Name,string NameOrUniqueName,string? Asset,
-        Func<int,int,bool> Water,Func<Microsoft.Xna.Framework.Vector2,bool> Passable,CliffVisit? Visit=null,
-        bool Review=false,bool IsFarm=false,bool Hilltop=false,bool IslandNorth=false,bool IslandSouth=false,
+        Func<int,int,bool> Water,Func<Microsoft.Xna.Framework.Vector2,bool> Passable,
+        bool IsFarm=false,bool Hilltop=false,bool IslandNorth=false,bool IslandSouth=false,
         bool IslandWest=false,bool Volcano=false);
 
     internal static TileInfo[] ReadSprites(Source location,int width,int height,int originX,int originY,
@@ -77,8 +77,7 @@ internal static partial class MapTerrain
         int WizardTile(xTile.Layers.Layer? layer,int x,int y)=>Cell(layer,x,y) is
             {TileSheet:{SheetWidth:GuildArt.Columns} sheet} cell && GuildArt.Sheet(sheet.ImageSource)
             ?cell.TileIndex:-1;
-        var visit=location.Visit;
-        string siteName=visit?.Region??location.Name;
+        string siteName=location.Name;
         bool wizardLoft=siteName=="WizardHouse" && WizardRoomArt.NativeStair(
             (x,y)=>WizardTile(back,x,y),(x,y)=>WizardTile(buildings,x,y),(x,y)=>WizardTile(front,x,y));
         bool busRoad=siteName=="BusStop" && TunnelArt.NativeBusStop(BackTile,WallTile);
@@ -95,17 +94,17 @@ internal static partial class MapTerrain
         int TownFront(int x,int y)=>TownTile(front,x,y);
         bool townStoneStairs=townTerrace && TownTerraces.NativeStoneFlights(TownFloor,WallTile);
         bool tunnel=siteName=="Tunnel" && TunnelArt.NativeTunnel(BackTile,WallTile,FrontTile);
-        string? farmMap=location.IsFarm?location.Asset?.Replace((char)92,'/'):visit?.Asset;
+        string? farmMap=location.IsFarm?location.Asset?.Replace((char)92,'/'):null;
         bool fourCornersPassages=string.Equals(farmMap,"Maps/Farm_FourCorners",StringComparison.OrdinalIgnoreCase) &&
             FourCornersPassages.Native(BackTile,WallTile);
         bool fourCornersCenter=fourCornersPassages && FourCornersCenter.Native(BackTile,WallTile);
         bool fourCornersWest=fourCornersPassages && FourCornersWestTerrace.Native(BackTile,WallTile);
         bool eastPasturePond=fourCornersPassages && FourCornersPassages.EastPond.Native(BackTile,WallTile);
         bool westPasturePond=fourCornersWest && FourCornersPassages.WestPond.Native(BackTile,WallTile);
-        bool hilltop=(location.Hilltop || visit?.Source=="Farm_Mining");
+        bool hilltop=(location.Hilltop);
         bool hilltopShoulder=hilltop && WallTile(65,20)==439 && WallTile(66,20)==438 && WallTile(65,21)==391;
         bool hilltopCreek=hilltop && Terrain.HilltopCreekSite(BackTile,WallTile);
-        bool islandNorth=location.IslandNorth || visit?.Source=="Island_N";
+        bool islandNorth=location.IslandNorth;
         bool islandSouth=location.IslandSouth;
         WalkLevels.Plan? walkPlan=null;
         short[]? farmBasin=null;
@@ -122,7 +121,7 @@ internal static partial class MapTerrain
         bool meadowWest=meadow && MeadowlandCliffs.NativeWest(ShortRock);
         if(back!=null)
         {
-            if(location.IslandWest || visit?.Source=="Island_W")
+            if(location.IslandWest)
                 walkPlan=IslandTimber.Measure(back.LayerWidth,back.LayerHeight,BackTile,WallTile,DryWalk,IslandFoot);
             else if(beachFarm)
                 walkPlan=BeachFarmWalk.Measure(back.LayerWidth,back.LayerHeight,BeachBoard,BackTile,BeachSand,WallTile,DryWalk);
@@ -159,7 +158,7 @@ internal static partial class MapTerrain
             CalderaArt.Native((x,y)=>CalderaFloor(Cell(back,x,y)),
                 (x,y)=>FirstFrame(Cell(buildings,x,y)) is {TileSheet:{SheetWidth:9} sheet} frame &&
                     CalderaArt.Sheet(sheet.ImageSource)?frame.TileIndex:-1);
-        bool volcano=location.Volcano || visit?.Source=="Mines/VolcanoTemplate";
+        bool volcano=location.Volcano;
         int BeachBack(int x,int y)=>Cell(back,x,y) is {TileSheet:{SheetWidth:BeachPierArt.Columns} sheet} cell &&
             BeachPierArt.Sheet(sheet.ImageSource)?cell.TileIndex:-1;
         bool beach=siteName=="Beach" && BeachPierArt.Native(BeachBack);
@@ -559,9 +558,7 @@ internal static partial class MapTerrain
             if(beachFarm && water && waterZ==null && floor!=null &&
                 ShoreCatalog.Family(floor.TileSheet.ImageSource)=="island_tilesheet_1")waterZ=TidalArt.BeachWater;
             int northBank=water && !deck && surfaceZ==null && y>0 && !location.Water(x,y-1) &&
-                (material==null && waterZ==null ||
-                    location.Review &&
-                    material==Kind.Water && waterZ==ReviewRiver.WaterLevel)?FirstStone(x,y):0;
+                material==null && waterZ==null?FirstStone(x,y):0;
             int mapIndex=y*back.LayerWidth+x;
             short? nativeWalk=(farmBasin??groveFloor)?[mapIndex] is >=0 and short datum?datum:null;
             WalkLevels.NativeStair? nativeStair=null;
@@ -649,7 +646,7 @@ internal static partial class MapTerrain
                     IslandSandCrossing.TurnTile(x,y) && Stone(top)==441),
                 BackwoodsBand:backwoods!=null && dry && foot==0?BackwoodsTrail.Band(x,y,backwoods,backwoodsShortcut):(byte)0,
                 RailBluffBand:railBand,HilltopShoulder:hilltopShoulder && x==65 && y==20,
-                NorthBank:ReviewRiver.NorthBank(northBank)?northBank:0,Molten:molten && !water,
+                NorthBank:ShoreCap.NorthBank(northBank)?northBank:0,Molten:molten && !water,
                 NativeWalk:nativeWalk,NativeGrade:nativeGrade,NativeStair:nativeStair,
                 BeachEastReturn:beachEastReturn && nativeCliff && x==49 && y is >=9 and <12,
                 RiverlandRim:RiverlandRims.Tile(x,y,riverlandWest,riverlandNorth),
