@@ -59,16 +59,13 @@ internal sealed partial class Terrain
                 int i=y*w+x;
                 if(face[i]!=0)continue;
                 var cell=new BankCell(Z(x,y),Z(x+1,y),Z(x+1,y+1),Z(x,y+1));
-                crossGrades[i]=cell;
-                face[i]=15;
-                elevation[i]=(short)MathF.Floor(cell.Center);
+                Constrain(i,cell,false);
             }
 
         }
     }
 
-    Dictionary<int,BankCell> crossGrades=new();
     internal bool CrossGrade(int i)=>face[i]==15 || OutletGrade(i);
     internal bool HasCorners(int i)=>Bank(i)||CrossGrade(i)||GradedCourse(i);
-    internal BankCell Corners(int i)=>CrossGrade(i)?crossGrades[i]:GradedCourse(i)?gradedCourses[i]:Shore(i);
+    internal BankCell Corners(int i)=>CrossGrade(i) || GradedCourse(i)?world.Cell(i):Shore(i);
 }

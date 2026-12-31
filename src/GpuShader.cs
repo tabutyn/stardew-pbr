@@ -377,7 +377,24 @@ void main() {
             if(slots.x< -1.)continue;
             if(slots.x>=0.) {
                 vec3 uv=cube(-ray+face.xyz*offset,slots.x,localGrid.xyz,face.xyz);
-                if(uv.z>SAMPLE(fixtures,uv.xy).r)continue;
+                float visible=step(uv.z,SAMPLE(fixtures,uv.xy).r);
+                if(underground!=0 && slots.w>0. && cliff && d2<1024.) {
+                    // Filter the near-field rim shadow on the receiving
+                    // plane. Reproject each tap so it cannot cross atlas
+                    // slots at the seams between cube faces.
+                    vec3 tx=normalize(cross(face.xyz,abs(face.z)<.9?vec3(0,0,1):vec3(1,0,0)));
+                    vec3 ty=cross(face.xyz,tx);
+                    float sum=visible*2.;
+                    for(int k=0;k<8;k++){
+                        float a=.78539816*float(k);
+                        vec3 dp=(tx*cos(a)+ty*sin(a))*min(1.25,.13*sqrt(d2));
+                        vec3 tap=cube(-ray+face.xyz*offset+dp,slots.x,localGrid.xyz,face.xyz);
+                        sum+=step(tap.z,SAMPLE(fixtures,tap.xy).r);
+                    }
+                    visible=mix(.1*sum,visible,smoothstep(625.,1024.,d2));
+                }
+                if(visible==0.)continue;
+                color.rgb*=visible;
             }
             if(slots.y>=0.) {
                 vec3 uv=cube(-ray+face.xyz*offset,slots.y,movingGrid,face.xyz);

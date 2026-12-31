@@ -283,7 +283,7 @@ internal sealed partial class Terrain
                 int low=left+16<w && (uint)(64-oy)<h?Level(left+16,64-oy):terraceRise;
                 for(int y=top;y<top+16;y++)
                 for(int x=left;x<left+16;x++)
-                    if(HilltopDry(Tile(x,y)) && !Edited(y*w+x))SetHilltopFlat(x,y,low);
+                    if(HilltopDry(Tile(x,y)) && !Edited(y*w+x))SurveyLevel(x,y,low);
             }
             if(beach && tx==26 && ty==3 && map.Tile(tx,ty,"Front")==441 && map.Wall(tx,7)==541)
             {
@@ -292,7 +292,7 @@ internal sealed partial class Terrain
                 {
                     if(Edited(y*w+x) || Tile(x,y).SurfaceZ!=null ||
                         map.Pixel("Front",ox+x,oy+y) is not uint ink || ink>>24<128)continue;
-                    SetHilltopFlat(x,y,terraceRise);
+                    SurveyLevel(x,y,terraceRise);
                     distance[y*w+x]=0;
                 }
             }
@@ -305,7 +305,7 @@ internal sealed partial class Terrain
                 {
                     if(!HilltopDry(Tile(x,y)) || map.Pixel("Buildings",x+ox,y+oy) is not uint ink)continue;
                     int z=ink>>24>=128?frame.Reconstruction.CliffRise:0;
-                    SetHilltopFlat(x,y,z);
+                    SurveyLevel(x,y,z);
                     if(z>0 && y>0 && Level(x,y-1)==0)farmBacks[y*w+x]=0;
                 }
             }
@@ -317,7 +317,7 @@ internal sealed partial class Terrain
                 int z=2*terraceRise;
                 for(int y=top;y<top+16;y++)
                 for(int x=left;x<left+16;x++)
-                    if(HilltopDry(Tile(x,y)) && !Edited(y*w+x))SetHilltopFlat(x,y,z);
+                    if(HilltopDry(Tile(x,y)) && !Edited(y*w+x))SurveyLevel(x,y,z);
             }
 
             int side=tile switch {466 or 491 or 516=>-1,469 or 494 or 519=>1,_=>0};
@@ -346,9 +346,9 @@ internal sealed partial class Terrain
                             (a,b)=side>0?(floor.A,floor.D):(floor.B,floor.C);
                         }
                         else (a,b)=Edges(near);
-                        SetHilltopCell(x,y,new(a,a,b,b),false);
+                        SurveyCell(x,y,new(a,a,b,b),false);
                     }
-                    else SetHilltopFlat(x,y,Level(outside,y));
+                    else SurveyLevel(x,y,Level(outside,y));
                     returnDetail.Remove(i);
                 }
             }

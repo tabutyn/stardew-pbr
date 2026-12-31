@@ -136,7 +136,7 @@ internal sealed partial class Terrain
     void SetTownCell(int x,int y,BankCell cell,bool wall)
     {
         rockCaps.Remove(y*w+x);
-        SetHilltopCell(x,y,cell,wall);
+        SurveyCell(x,y,cell,wall);
     }
 
     void FitTownCliffCourses(Frame frame)

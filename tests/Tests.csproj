@@ -308,6 +308,7 @@
     <Compile Include="../src/OrbitArt.cs" />
     <Compile Include="../src/CameraFocus.cs" />
     <Compile Include="../src/Terrain.cs" />
+    <Compile Include="../src/WorldBuilder.cs" />
     <Compile Include="../src/AuthoredTerrain.cs" />
     <Compile Include="../src/ElevationEdits.cs" />
     <Compile Include="../src/StandardFarmLines.cs" />
@@ -328,6 +329,7 @@
     <Compile Include="../src/BaseContacts.cs" />
     <Compile Include="../src/CliffRegions.cs" />
     <Compile Include="../src/CliffBand.cs" />
+    <Compile Include="../src/RockSection.cs" />
     <Compile Include="../src/CliffTracing.cs" />
     <Compile Include="../src/TerrainGuideInk.cs" />
     <Compile Include="../src/CrestSketch.cs" />

@@ -227,7 +227,7 @@ internal sealed partial class Terrain
                 // rises, take its height above the cap only once.
                 var baseCell=HasCorners(i)?Corners(i):new BankCell(cap,cap,cap,cap);
                 float Top(int k,float z)=>levels[k]==0?z:Math.Max(z,cap+levels[k]/(float)GroundTiers.Units);
-                SetHilltopCell(x,y,new(Top(j,baseCell.A),Top(j+1,baseCell.B),
+                SurveyCell(x,y,new(Top(j,baseCell.A),Top(j+1,baseCell.B),
                     Top(j+stride+1,baseCell.C),Top(j+stride,baseCell.D)),false);
                 rockCaps[i]=cap;
                 continue;
@@ -239,7 +239,7 @@ internal sealed partial class Terrain
                 continue;
             }
             float Z(int v)=>elevation[i]+levels[v]/(float)GroundTiers.Units;
-            SetHilltopCell(x,y,new(Z(j),Z(j+1),Z(j+stride+1),Z(j+stride)),false);
+            SurveyCell(x,y,new(Z(j),Z(j+1),Z(j+stride+1),Z(j+stride)),false);
         }
     }
 

@@ -102,7 +102,7 @@ internal sealed partial class Terrain
                         tile.CliffOpening || IsRamp(i))continue;
                     float Z(int u,int v)=>turn.Height(col+u,row+v,site.Mountain?next?.At(0,row+v,boards):null);
                     var cell=new BankCell(Z(0,0),Z(1,0),Z(1,1),Z(0,1));
-                    SetHilltopCell(x,y,cell,true);
+                    SurveyCell(x,y,cell,true);
                     if(!GradedCourse(i))continue;
                     returnTiles.Add(y/16*columns+x/16);
                     paintedReturns.Add(i);

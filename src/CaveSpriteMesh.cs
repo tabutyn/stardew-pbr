@@ -7,17 +7,27 @@ internal sealed class CaveSpriteMesh
 {
     const int Pitch=17;
     const float Top=MineLobbyArt.WallTop;
-    readonly float[] vertices=new float[Pitch*Pitch];
-    readonly float[] mass=new float[Pitch*Pitch];
+    readonly float[] vertices,mass;
+    internal CaveCourses.Stamp Stamp {get;}
+    internal Rail Shape {get;}
+    internal int Course {get;}
 
+    internal int Index {get;}
     internal enum Rail { Straight, Rising, Falling, Ceiling, Elevator }
 
     internal CaveSpriteMesh(CaveCourses.Stamp tile,Rail rail,int row,bool last)
     {
-        if(rail==Rail.Ceiling){Array.Fill(vertices,Top);return;}
+        Stamp=tile;
+        Shape=rail;
+        Course=row;
+        vertices=new float[Pitch*Pitch];
+        mass=new float[Pitch*Pitch];
+        Index=tile.Index;
+        bool ceiling=rail==Rail.Ceiling;
+        if(ceiling)Array.Fill(vertices,Top);
         // The two handed wedge sprites advance exactly one tile across
         // their width. The other half of each turn uses ordinary rails.
-        for(int x=0;x<=16;x++)
+        for(int x=0;!ceiling && x<=16;x++)
         {
             int phase=rail switch { Rail.Rising=>16-x,Rail.Falling=>x,_=>0 };
             // The elevator occupies the last fourteen units of the
@@ -42,16 +52,25 @@ internal sealed class CaveSpriteMesh
             byte tone=tile.Tone[16*y+x];
             return (tone==0 || tone>=185?0u:0xff000000u|tone*0x10101u,false);
         },new());
-        var lobes=CaveBoulders.Lobes(vertices,stone,16,16);
+        // Ceiling joins stay at full height. Carve shallow hollows between
+        // the lit crowns inside the tile without moving its outer rail.
+        var lobes=CaveBoulders.Lobes(ceiling?Enumerable.Repeat(Top*.5f,vertices.Length).ToArray():vertices,stone,16,16);
         for(int x=1;x<16;x++)
         {
             for(int y=1;y<16;y++)
             {
                 int i=Pitch*y+x;
                 float blend=Math.Min(1,Math.Min(Math.Min(x,16-x),Math.Min(y,16-y))*.5f);
+                if(ceiling)
+                {
+                    mass[i]=blend*Math.Clamp(lobes[i]*.65f,-.6f,1);
+                    vertices[i]=Top-blend*.55f*Math.Clamp(1-lobes[i],0,1);
+                    continue;
+                }
                 mass[i]=lobes[i]*blend*CaveBoulders.Fade(vertices[i]);
                 vertices[i]=Math.Clamp(vertices[i]+Math.Clamp(mass[i],-.8f,1.6f),0,Top);
             }
+            if(ceiling)continue;
             // Constrain only the interior. Changing the pressure at the
             // foot cannot pull the joint or any higher row down with it.
             for(int y=15;y>0;y--)
@@ -61,6 +80,19 @@ internal sealed class CaveSpriteMesh
                 vertices[i]=Math.Max(minimum,Math.Min(vertices[i],vertices[i+Pitch]+.985f));
             }
         }
+    }
+
+    // Two layers sharing one stone have a common physical socket. An
+    // overprinted fragment contributes its own rock normals, without
+    // tearing holes through the backing at every transparent texel.
+    internal CaveSpriteMesh(CaveSpriteMesh support,CaveSpriteMesh overlay)
+    {
+        Stamp=overlay.Stamp;
+        Shape=support.Shape;
+        Course=support.Course;
+        Index=overlay.Index;
+        vertices=support.vertices;
+        mass=overlay.mass;
     }
 
     internal Terrain.BankCell Cell(int x,int y)

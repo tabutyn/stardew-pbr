@@ -23,6 +23,7 @@ foreach(var file in Directory.EnumerateFiles(Path.Combine(root,"Maps"),"*.xnb",S
     else maps.Add(name,content.Load<xTile.Map>(name));
 }
 
+if(args.Length==2 && args[1]=="--mine-walls")return MineWallAudit.Run(maps,sheets);
 if(final)
 {
     var names=maps.Keys.Where(k=>args.Length==2 || args.Skip(2).Contains(k)).ToArray();

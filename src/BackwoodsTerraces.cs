@@ -105,7 +105,7 @@ internal sealed partial class Terrain
                 continue;
             }
             int z=tile.BackwoodsBand==BackwoodsTrail.Foot && row<BackwoodsTrail.Top?0:(int)level;
-            SetHilltopFlat(x,y,z);
+            SurveyLevel(x,y,z);
             editedGround[i]=true;
             bandMask[i]|=Shelf;
         }
@@ -169,7 +169,7 @@ internal sealed partial class Terrain
                 if(row>=Row(top,col+.5f)-24 && (col<top.AX || col>=top.BX))continue;
                 int x=col-area.X,y=row-area.Y,i=y*w+x;
                 if(!Edited(i) || IsFace(i) || Height(i)!=rise || ProtectedSurface(x,y))continue;
-                SetHilltopCell(x,y,new(Z(col,row),Z(col+1,row),Z(col+1,row+1),Z(col,row+1)),false);
+                SurveyCell(x,y,new(Z(col,row),Z(col+1,row),Z(col+1,row+1),Z(col,row+1)),false);
             }
         }
         int first=Math.Min(top.AY,top.BY);
@@ -222,7 +222,7 @@ internal sealed partial class Terrain
                 float Step(int v)=>GroundRamp.Grade(v-start,end-start,board,ease);
                 int row=j+first;
                 if(row+1<=start)continue;
-                if(row>=end)SetHilltopFlat(x,y,0);
+                if(row>=end)SurveyLevel(x,y,0);
                 else SetIncline(i,Step(row),Step(row+1));
             }
         }

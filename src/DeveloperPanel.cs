@@ -380,6 +380,7 @@ internal sealed class DeveloperPanel
         if(yard.InStudy && s.Geometry3D && gpu!=null)LightingLab(s,gpu);
         if(Section(PanelSection.Views,"Inspection views",live.ViewMode.Label()))
         {
+            if(s.Geometry3D)ActionRow("Surface source",()=>SurfaceCursor.Inspect=!SurfaceCursor.Inspect,On(SurfaceCursor.Inspect));
             foreach(var v in Enum.GetValues<Inspection>())
                 if(!v.StudyOnly() || (yard.InStudy && s.Geometry3D && s.Lab.Enabled))
                     rows.Add(new(v.Label(),()=>Select(v),!v.Available(gpu!=null)?"GPU required":"",Star:v,Selected:live.ViewMode==v));

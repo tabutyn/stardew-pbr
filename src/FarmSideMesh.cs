@@ -107,7 +107,7 @@ internal sealed partial class Terrain
                 sideCells[i]=true;
                 float z=side.Height(x,y)+high;
                 bool wall=z>low && z<high;
-                if(!wall)SetHilltopCell(left+x,top+y,new(z,z,z,z),false);
+                if(!wall)SurveyCell(left+x,top+y,new(z,z,z,z),false);
                 else
                 {
                     // Use the mesh intersection for the pick, and its

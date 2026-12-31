@@ -83,17 +83,15 @@ internal sealed partial class Terrain
             {
                 // The authored bank still supplies the bed beneath the
                 // opaque stone. Only the face covers its projection.
-                banks.Remove(i);
                 distance[i]=0;
             }
-            SetHilltopCell(x,y,cell,wall);
+            SurveyCell(x,y,cell,wall);
             if(stone && (tile.Water || CoastAt(x,y)!=null))
             {
                 // The separate rock pass also needs corners for a
                 // flat toe covering an otherwise fitted shore tile.
                 wetCliffRock.Add(i);
-                gradedCourses[i]=cell;
-                face[i]=16;
+                Constrain(i,cell,true);
             }
         }
         WaterPixels.RemoveAll(i=>wetCliffRock.Contains(i));

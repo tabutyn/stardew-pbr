@@ -60,13 +60,7 @@ internal static class BusStopBluffs
         return true;
     }
 
-    internal readonly record struct Course(float Lip,float Toe,float Rise)
-    {
-        internal float Height(float row)=>Rise>0?Rise*Math.Clamp((Toe-row)/(Toe-Lip),0,1):0;
-        internal bool Rock(float row)=>Rise>0 && row>=Lip && row<Toe;
-    }
-
-    internal readonly record struct Column(Course Front,Course Upper)
+    internal readonly record struct Column(RockSection Front,RockSection Upper)
     {
         internal float Height(float row)
         {
@@ -76,7 +70,7 @@ internal static class BusStopBluffs
             float bank=Math.Clamp((row-176)/42,0,1);
             return (Front.Height(row)+Upper.Height(row))*bank*bank*(3-2*bank);
         }
-        internal bool Rock(float row)=>Front.Rock(row)||Upper.Rock(row);
+        internal bool Rock(float row)=>Front.Face(row)||Upper.Face(row);
     }
 
     internal static Column At(bool west,float x,float pasture=Pasture)
@@ -94,7 +88,7 @@ internal static class BusStopBluffs
         return t*t*(3-2*t);
     }
 
-    static Course Measure(Contact[] rock,float x,float rise)
+    static RockSection Measure(Contact[] rock,float x,float rise)
     {
         if(rise<=0)return default;
         for(int i=1;i<rock.Length;i++)
@@ -163,25 +157,25 @@ internal sealed partial class Terrain
                 {
                     // The measured edge ends inside the tile. Do not leave
                     // two pixels of the old generic wall above the path.
-                    SetHilltopFlat(x,y,0);
+                    SurveyLevel(x,y,0);
                     continue;
                 }
                 if(joined && col>=join && col<BusStopBluffs.WestRight && row>=top-16 && row<top)
                 {
                     var cap=Landscape!.Socket(col,top);
-                    SetHilltopCell(x,y,new(cap.A,cap.B,cap.B,cap.A),cap.A!=cap.B);
+                    SurveyCell(x,y,new(cap.A,cap.B,cap.B,cap.A),cap.A!=cap.B);
                     continue;
                 }
                 if(tile.BusStopRim && BusStopBluffs.Shelf(col,row))
                 {
-                    SetHilltopFlat(x,y,(int)high);
+                    SurveyLevel(x,y,(int)high);
                     if(!BusStopBluffs.Shelf(col,row-1))stairShoulderBacks[i]=(int)high;
                     continue;
                 }
                 var cell=new BankCell(Contact(col,row,left),Contact(col+1,row,right),
                     Contact(col+1,row+1,right),Contact(col,row+1,left));
                 bool rock=left.Rock(row+.5f) || right.Rock(row+.5f);
-                SetHilltopCell(x,y,cell,rock);
+                SurveyCell(x,y,cell,rock);
             }
         }
     }

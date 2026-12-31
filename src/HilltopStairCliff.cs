@@ -86,7 +86,7 @@ internal sealed partial class Terrain
                 {
                     high=Level(x-16,contact);
                     for(int row=contact;row<start && HilltopDry(Tile(x,row));row++)
-                        SetHilltopFlat(x,row,(int)high);
+                        SurveyLevel(x,row,(int)high);
                 }
             }
             int end=Math.Min(h,Math.Max(foot+4,toe));
@@ -143,32 +143,12 @@ internal sealed partial class Terrain
             for(int y=top;y<start && clear;y++)
                 clear=HilltopDry(Tile(x,y));
             if(!clear)continue;
-            for(int y=top;y<start;y++)SetHilltopFlat(x,y,2*low);
+            for(int y=top;y<start;y++)SurveyLevel(x,y,2*low);
             FitHilltopCourse(x,start,rim,toe,foot+8,2*low,low);
         }
     }
 
     static bool HilltopDry(TileInfo tile)=>tile is {Water:false,Deck:false,SurfaceZ:null,Material:null};
-
-    void ClearHilltopJoin(int i)
-    {
-        // A cap belongs to the course that published it. A later fit cannot
-        // leave that height behind for the grass pass to resurrect.
-        rockCaps.Remove(i);
-        returnDetail.Remove(i);
-        crossSlope.Remove(i);
-        crossGrades.Remove(i);
-        gradedCourses.Remove(i);
-    }
-
-    void SetHilltopFlat(int x,int y,int height)
-    {
-        int i=y*w+x;
-        ClearHilltopJoin(i);
-        traced.Remove(i);
-        elevation[i]=(short)height;
-        face[i]=0;
-    }
 
     void FitHilltopCourse(int x,int start,int rim,int toe,int end,float high,int low)
     {
@@ -183,16 +163,16 @@ internal sealed partial class Terrain
             float a=high+(crest-high)*((y-start)/(float)(rim-start));
             float b=high+(crest-high)*((y+1-start)/(float)(rim-start));
             int i=y*w+x;
-            ClearHilltopJoin(i);
+            ClearSurfaceDetail(i);
             SetIncline(i,a,b);
         }
         for(int y=rim;y<toe;y++)
         {
             int i=y*w+x;
-            ClearHilltopJoin(i);
+            ClearSurfaceDetail(i);
             SetSpur(i,plane-y);
         }
-        for(int y=toe;y<end;y++)SetHilltopFlat(x,y,low);
+        for(int y=toe;y<end;y++)SurveyLevel(x,y,low);
     }
 
     // Start at the lower front course and follow the same solid paint up

@@ -43,9 +43,7 @@ internal sealed partial class Terrain
             int i=y*w+x;
             if(summitPaint[i]!=SummitArt.Rim)continue;
             var slope=new BankCell(Knot(x,y),Knot(x+1,y),Knot(x+1,y+1),Knot(x,y+1));
-            gradedCourses[i]=slope;
-            elevation[i]=(short)MathF.Floor(slope.Center);
-            face[i]=16;
+            Constrain(i,slope,true);
         }
     }
 }

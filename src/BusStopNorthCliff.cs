@@ -55,7 +55,7 @@ internal sealed class BusStopNorthCliff
         return t*t*(3-2*t);
     }
 
-    static float Face(float toe,float rise,int row)=>rise*Unit((toe-row)/(rise+6));
+    static float Face(float toe,float rise,int row)=>new RockSection(toe-rise-6,toe,rise).Height(row);
     static float Limit(float toe,float rise,int row)=>Math.Clamp(toe-row-6,0,rise);
     static float Interior(float z,float rise)=>Smooth(Math.Min(z,rise-z)/10);
 
@@ -93,7 +93,7 @@ internal sealed partial class Terrain
             var cell=new BankCell(Z(0,0),Z(1,0),Z(1,1),Z(0,1));
             bool wall=cell.Top-cell.Bottom>.62f ||
                 Math.Max(Math.Abs(cell.A-cell.B),Math.Abs(cell.D-cell.C))>1.2f;
-            SetHilltopCell(x,y,cell,wall);
+            SurveyCell(x,y,cell,wall);
             // The short and tall sheets form one continuous measured
             // face. Do not project a distant shelf back over its toe.
             if(Landscape!=null)ReserveSurface(x,y);

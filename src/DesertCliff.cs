@@ -234,13 +234,11 @@ internal sealed partial class Terrain
                 elevation[i]=(short)MathF.Floor(cell.Center);
                 if(south && row<DesertCliff.SouthCrest)
                 {
-                    crossGrades[i]=cell;
-                    face[i]=15;
+                    Constrain(i,cell,false);
                 }
                 else if(cell.Center<DesertCliff.FossilRise)
                 {
-                    gradedCourses[i]=cell;
-                    face[i]=16;
+                    Constrain(i,cell,true);
                 }
             }
         }
@@ -267,13 +265,11 @@ internal sealed partial class Terrain
             }
             if(cell.Top>cell.Bottom)
             {
-                gradedCourses[i]=cell;
-                face[i]=16;
+                Constrain(i,cell,true);
             }
             else
             {
-                crossGrades[i]=cell;
-                face[i]=15;
+                Constrain(i,cell,false);
             }
         }
     }

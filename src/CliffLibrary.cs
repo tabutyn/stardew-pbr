@@ -437,7 +437,9 @@ internal sealed partial class Terrain
             float nominal=1-(Axis+Profile.ToeOffset-y)/Profile.Span;
             float blend=Math.Min(1,Math.Min(y-Lip,Toe-y)/7f);
             float depth=t+Math.Clamp(nominal-t,-.06f,.06f)*blend*(2-blend);
-            float z=High-(High-Low)*depth+relief;
+            float z=Toe-Lip>1.09f*(High-Low) && High>Low && Profile.Art.Foot is 542 or 543
+                ? Low+new RockSection(Lip,Toe,High-Low,Axis+Profile.ToeOffset-(High-Low)*.5f).Height(y)+relief
+                : High-(High-Low)*depth+relief;
             int v=y-Origin;
             if(Profile.Art.Lower is 516 or 519)
             {
@@ -551,7 +553,7 @@ internal sealed partial class Terrain
                 var cell=new BankCell(north[k],north[k+1],south[k+1],south[k]);
                 if(cell.A!=ramp.Shelf || cell.B!=ramp.Shelf || cell.C!=ramp.Shelf || cell.D!=ramp.Shelf)
                 {
-                    SetHilltopCell(x,y,cell,false);
+                    SurveyCell(x,y,cell,false);
                     if(y+1==cap && besideStairs && cell.Bottom<ramp.Shelf)
                         stairShoulderBacks[(y+1)*w+x]=ramp.Shelf;
                 }
@@ -599,7 +601,7 @@ internal sealed partial class Terrain
         {
             bool west=x<ramp.Left,path=!west && x<ramp.Right;
             for(int y=first;y<top;y++)
-                SetHilltopCell(x,y,new(Z(x,y,path,west),Z(x+1,y,path,west),
+                SurveyCell(x,y,new(Z(x,y,path,west),Z(x+1,y,path,west),
                     Z(x+1,y+1,path,west),Z(x,y+1,path,west)),false);
         }
         return true;
@@ -723,12 +725,12 @@ internal sealed partial class Terrain
                 var cell=Patch(l,r);
                 if(cell.A==cell.B && cell.C==cell.D && cell.A==near[0] && cell.D==far[0] && y<ramp.Bottom)
                 {
-                    ClearHilltopJoin(i);
+                    ClearSurfaceDetail(i);
                     SetIncline(i,cell.A,cell.D);
                     continue;
                 }
                 bool approach=y<top+16 && cell.Normal.Z>.9f;
-                SetHilltopCell(x,y,cell,!approach);
+                SurveyCell(x,y,cell,!approach);
                 if(!GradedCourse(i) || Math.Abs(cell.Normal.X)<.35f)continue;
                 var detail=new BankCell[parts];
                 for(int k=0;k<parts;k++)
@@ -882,7 +884,7 @@ internal sealed partial class Terrain
                         float a=dir<0?edge.A:edge.B,b=dir<0?edge.D:edge.C;
                         var cell=dir<0?new BankCell(Round(a,y,prior.A),a,b,Round(b,y+1,prior.D)):
                             new BankCell(a,Round(a,y,prior.B),Round(b,y+1,prior.C),b);
-                        SetHilltopCell(u,y,cell,true);
+                        SurveyCell(u,y,cell,true);
                         bandMask[i]|=Sculpted;
                         edge=cell;
                     }
@@ -928,10 +930,10 @@ internal sealed partial class Terrain
             if(sw)Add(i-1,c.B);
             if(se)Add(i,d.A);
             float z=fitted>0?stone/fitted:sum/count;
-            if(nw && a.C!=z)SetHilltopCell(x-1,y-1,a with {C=z},IsFace(i-w-1));
-            if(ne && b.D!=z)SetHilltopCell(x,y-1,b with {D=z},IsFace(i-w));
-            if(sw && c.B!=z)SetHilltopCell(x-1,y,c with {B=z},IsFace(i-1));
-            if(se && d.A!=z)SetHilltopCell(x,y,d with {A=z},IsFace(i));
+            if(nw && a.C!=z)SurveyCell(x-1,y-1,a with {C=z},IsFace(i-w-1));
+            if(ne && b.D!=z)SurveyCell(x,y-1,b with {D=z},IsFace(i-w));
+            if(sw && c.B!=z)SurveyCell(x-1,y,c with {B=z},IsFace(i-1));
+            if(se && d.A!=z)SurveyCell(x,y,d with {A=z},IsFace(i));
         }
         for(int y=0;y<h;y++)
         for(int x=editedLeft;x<editedRight;x++)
@@ -1018,7 +1020,7 @@ internal sealed partial class Terrain
                         if(y<firstLip || y>=current.Toe && !current.Profile.HasChips)continue;
                         editedGround![i]=true;
                     }
-                    SetHilltopCell(x,y,cell,y>=firstLip && cell.Center<current.High);
+                    SurveyCell(x,y,cell,y>=firstLip && cell.Center<current.High);
                     if(y<firstLip+GroundTiers.EdgePadding)rockCaps[i]=current.High;
                     bandMask[i]=(byte)((bandMask[i]&~Shelf)|Projected|Sculpted);
                     int v=(int)MathF.Floor(y+.5f+cell.Center);
@@ -1030,7 +1032,7 @@ internal sealed partial class Terrain
                 if(y<firstLip || cell.Center>=current.High)
                 {
                     if(cell.A!=current.High || cell.B!=current.High || cell.C!=current.High || cell.D!=current.High)
-                        SetHilltopCell(x,y,cell,false);
+                        SurveyCell(x,y,cell,false);
                     else if(IsFace(i))SetRockCourseCell(i,cell);
                 }
                 else SetRockCourseCell(i,cell);

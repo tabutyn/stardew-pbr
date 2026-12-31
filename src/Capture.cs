@@ -1090,7 +1090,7 @@ internal sealed partial class Capture
         furniture=new(farm,region,Pixels,wallpaper,detached?.Furniture);
         profiles=new(w,h);
         if(dungeonWalls && fixedCave)ReadCaveEntry(farm,cliffPath,Pixels);
-        if(mapBuildings.MineLobby || dungeonWalls && !bugLair && !compactCave && !volcano)
+        if(mapBuildings.MineLobby || dungeonWalls && !bugLair && !compactCave)
             ReadCaveCourses(farm,Pixels);
         spans=farm is StardewValley.Locations.IslandNorth island
             ?island.suspensionBridges.Select(b=>b.bridgeBounds).Where(b=>b.Width==384 && b.Height==64)
@@ -1218,34 +1218,44 @@ internal sealed partial class Capture
         if(location.Map.GetLayer("Buildings") is not { } walls)return;
         var stamps=new Dictionary<(string,int),CaveCourses.Stamp>();
         var front=location.Map.GetLayer("Front");
-        world.CaveCourses=new(walls.LayerWidth,walls.LayerHeight,(x,y)=>{
+        var courses=new CaveCourses(walls.LayerWidth,walls.LayerHeight,(x,y)=>{
             // At an overhang the cap is drawn over the player on Front
             // even though the lower three stones are on Buildings.
             var placed=walls.Tiles[x,y];
             if(placed==null && front!=null && x<front.LayerWidth && y<front.LayerHeight &&
                 front.Tiles[x,y] is { TileIndex:69 or 70 or 93 or 94 } lip)placed=lip;
-            if(placed==null)return null;
+            return placed==null?null:Read(placed);
+        },volcano);
+        // Keep a second layer's exposed pixels addressable. The final
+        // paint mask chooses between meshes, independent of draw order.
+        foreach(string name in new[]{"Buildings","Front","AlwaysFront","Back"})
+        {
+            if(location.Map.GetLayer(name) is not { } layer)continue;
+            for(int y=0;y<layer.LayerHeight;y++)
+            for(int x=0;x<layer.LayerWidth;x++)
+                if(layer.Tiles[x,y] is { } tile && CaveCourses.Profile(tile.TileIndex,volcano)!=null &&
+                    Read(tile) is { } part && part.Tone is { } tone && Array.Exists(tone,t=>t!=0))
+                    courses.Place(x,y,part,volcano);
+        }
+        courses.JoinFragments();
+        world.CaveCourses=courses;
+        world.CaveSprite=new ushort[w*h];
+
+        CaveCourses.Stamp? Read(xTile.Tiles.Tile placed)
+        {
             var tile=placed is xTile.Tiles.AnimatedTile animated && animated.TileFrames.Length>0
                 ?animated.TileFrames[0]:placed;
             int id=tile.TileIndex;
             string sheet=tile.TileSheet.ImageSource;
-            if(tile.TileSheet.SheetWidth!=16 || id<0 || !DungeonArt.TerrainSheet(sheet))return null;
+            if(tile.TileSheet.SheetWidth!=16 || id<0 || !(volcano?VolcanoArt.Sheet(sheet):DungeonArt.TerrainSheet(sheet)))return null;
             if(stamps.TryGetValue((sheet,id),out var stamp))return stamp;
             if(read(Game1.content.Load<Texture2D>(sheet)) is not {Art:{ } ink,Width:256} atlas ||
                 id/16*16+16>atlas.Height)return null;
-            var foot=new byte[16];
-            var tone=new byte[256];
-            var darkness=DungeonArt.Backdrop(sheet);
-            for(int u=0;u<16;u++)
-            for(int v=15;v>=0;v--)
-            {
-                var art=ink[(id/16*16+v)*256+id%16*16+u];
-                if(art.A<128 || DungeonArt.Matte(darkness,art.R,art.G,art.B))continue;
-                if(foot[u]==0)foot[u]=(byte)(v+1);
-                tone[v*16+u]=(byte)Math.Max(1,(art.R+2*art.G+art.B)/4);
-            }
-            return stamps[(sheet,id)]=new(sheet,id,foot,tone);
-        });
+            return stamps[(sheet,id)]=CaveCourses.Sample(sheet,id,i=>{
+                var c=ink[i];
+                return (c.R,c.G,c.B,c.A);
+            },volcano);
+        }
     }
 
     // The two compact entry rooms fit within a small native map. Read
@@ -2673,7 +2683,11 @@ internal sealed partial class Capture
                 if(mounted && world.Rock is { } backing)
                     underlay[i]=backing[(x&15)+16*(y&31)];
                 if(!proceduralMine || mineFloor || material!=MineLobbyArt.Floor || mine[i]!=MineLobbyArt.Rock)
+                {
                     mine[i]=material;
+                    if(world.CaveSprite is { } ids && !mounted)
+                        ids[i]=material==MineLobbyArt.Rock?(ushort)(1+px/16+16*(py/16)):(ushort)0;
+                }
                 if(caveStone && sample is Color baseInk)
                 {
                     var light=q.Tint;
@@ -3044,7 +3058,8 @@ internal sealed partial class Capture
             {
                 bool falling=world.Fall?.Curtain(x,y)!=null || profiles.TownRiverInk!=null && TownRiverCliff.Falling(x+region.X,y+region.Y,world.Fall!=null);
                 bool arch=profiles.MountainMineCourse?.ArchRock(x+region.X,y+region.Y)==true;
-                if(world.Tidal!=null && world.Tidal.TryGetValue(cell,out var tidal))
+                if(world.MineWallPaint?[i]==MineLobbyArt.Rock)owner[i]=materials[Kind.Ridge];
+                else if(world.Tidal!=null && world.Tidal.TryGetValue(cell,out var tidal))
                     owner[i]=tidal.Solid(x,y)?materials[tidal.Material]:water;
                 else if(falling || arch || profiles.RiverlandLipAt(i) || profiles.IslandSoutheastStoneAt(i) ||
                     hasWetCliffs && profiles.WetCliffs.Any(face=>face.RockAt(x,y)))

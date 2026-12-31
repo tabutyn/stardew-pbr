@@ -173,7 +173,7 @@ internal sealed partial class Terrain
                 if(!IsFace(i) || bare)
                 {
                     rockCaps.Remove(i);
-                    SetHilltopFlat(x,y,TownTerraces.Terrace);
+                    SurveyLevel(x,y,TownTerraces.Terrace);
                 }
                 continue;
             }
@@ -215,11 +215,10 @@ internal sealed partial class Terrain
                 }
                 else if(y<ramp.Bottom)
                 {
-                    ClearHilltopJoin(i);
-                    traced.Remove(i);
+                    ClearSurfaceDetail(i);
                     SetIncline(i,ramp.Z(y),ramp.Z(y+1));
                 }
-                else SetHilltopFlat(x,y,ramp.Low);
+                else SurveyLevel(x,y,ramp.Low);
             }
             if(ramp.Left>=0 && ramp.Right<=w && ramp.Top>=0 && ramp.Bottom<h)Ramps.Add(ramp);
         }

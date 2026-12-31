@@ -48,7 +48,7 @@ internal sealed partial class Terrain
         int end=Math.Min(h,ForestFarmRim.Bottom-area.Y);
         const int upper=WalkLevels.Rise;
         var art=frame.Profiles;
-        RockCourse Edge(int x)
+        RockSection Edge(int x)
         {
             float plane=ForestFarmRim.Toe(x+area.X)-area.Y;
             int toe=(int)MathF.Ceiling(plane);

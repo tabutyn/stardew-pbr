@@ -130,8 +130,7 @@ internal sealed partial class Terrain
             var cell=new BankCell(corners[i],corners[i+1],corners[i+stride+1],corners[i+stride]);
             elevation[pixel]=(short)MathF.Floor(cell.Center);
             if(cell.A==cell.B && cell.A==cell.C && cell.A==cell.D)continue;
-            crossGrades.Add(pixel,cell);
-            face[pixel]=15;
+            Constrain(pixel,cell,false);
         }
     }
 }

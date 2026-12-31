@@ -1,0 +1,28 @@
+# Whole-map terrain audit
+
+Run from the repository root with the installed Stardew Valley and SMAPI assemblies in `$game`. Use local game content. The checks do not launch SMAPI or read a save.
+
+```sh
+dotnet build tools/world-audit -c Release -p:GamePath="$game"
+dotnet tools/world-audit/bin/Release/net8.0/WorldAudit.dll "$game/Content" > layouts.tsv
+dotnet run --project tools/cliff-audit -c Release -p:GamePath="$game" -- "$game/Content" --final
+```
+
+Append exact asset names relative to Maps, such as `Railroad Desert Tunnel`, after the Content argument on the second line for a focused run.
+
+## Reading the results
+
+The first scan loads each nonlocalized map, classifies its layers and tile properties, and checks the published terrain at every source pixel. The columns report the map, input layout, projected pixels, rock face pixels, ramp pixels, water receivers and contributing stages. `Legacy` is the name of the metadata input for maps without a recognized landscape assembly. These include the Desert and Tunnel. They use the same final surface builder. The scan checks finite heights and rock normals, ownership of fractional contacts, and the station survey under review pin 243c9a25. It also checks the slope through the marked face and the track bed between portals.
+
+The second scan uses seasonal profiles and seeded guides to check final dry edges. See [the dry terrain scan](../cliff-audit/WORLD-ASSEMBLY.md#final-dry-terrain-scan). A candidate rock conflict is measured before the surveyed surface can close it. An abrupt final change of elevation can be intentional. Inspect the actual join before editing an asset.
+
+Both scans approximate passability from xTile metadata. The whole-map scan uses the first animated frame and synthetic ground and water ownership. It omits per-save edits, live events, dynamic props and viewport-dependent draw ordering. Its totals describe the base layouts on disk.
+
+## Adding a survey
+
+- Identify the location from native layers, then supply landings, changes of direction, openings and measured crest and toe positions. The Railroad uses `Terrain.SurveyWriter` for these inputs.
+- Fit a long rock span with `RockSection`. A known wall plane can use `FromFront`. An unpinned face uses a common pitch and spends excess painted rows on short shoulders. Keep the guide axis at subpixel precision. Vary the painted endpoints independently so a noisy silhouette does not bend the interior.
+- Send bank, ramp and wall contacts through the shared builder. Replacing a patch must also retire the previous detail. A level change between stacked decks, a passage and the ground below still needs separate physical support.
+- Add regression checks for the winning source and physical shape as well as the game projection. Compare the marked angle in at least two overlapping crops.
+
+In a 3D scene open **X → Graphics → Inspection views → Surface source**. Point at a surface in play or orbit to inspect the tile, hit height, owner, terrain shape, input stage, projected terrain height and foot support. Fractional patches also show their contributing method. The terrain under a sprite can have a different height from the hit on the sprite.

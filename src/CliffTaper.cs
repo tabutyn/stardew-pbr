@@ -72,7 +72,6 @@ internal sealed partial class Terrain
         return new(rock,rock.Shoulder<rock.Base);
     }
 
-    Dictionary<int,BankCell> gradedCourses=new();
     internal bool GradedCourse(int i)=>face[i]==16;
 
     // Endpoints on adjacent columns use the same height. Carry the
@@ -87,9 +86,7 @@ internal sealed partial class Terrain
             if(!Writable(Tile(x,y)))continue;
             var cell=new BankCell(left.Height(y),right.Height(y),right.Height(y+1),left.Height(y+1));
             int i=y*w+x;
-            gradedCourses[i]=cell;
-            face[i]=16;
-            elevation[i]=(short)MathF.Floor(cell.Center);
+            Constrain(i,cell,true);
         }
         float highLeft=left.Rock.High,highRight=right.Rock.High;
         var grade=new BankCell(highLeft,highRight,highRight,highLeft);
@@ -100,9 +97,7 @@ internal sealed partial class Terrain
             // Explicit landings and reconstructed stairs have priority.
             int landing=datum(x,y);
             if(IsRamp(i) || landing>=0 && MathF.Abs(landing-grade.Center)>.51f)break;
-            crossGrades[i]=grade;
-            face[i]=15;
-            elevation[i]=(short)MathF.Floor(grade.Center);
+            Constrain(i,grade,false);
         }
     }
 

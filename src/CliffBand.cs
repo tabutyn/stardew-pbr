@@ -175,6 +175,13 @@ internal sealed class CliffBand
         if(y>=bottom)return Floor;
         if(y<=top)return Floor+level;
         float span=bottom-top;
+        // Long courses with spare rows must use the same physical
+        // face and narrow shoulders as native walls.
+        if(level>0 && span>1.09f*level && span>=12)
+        {
+            var guide=panels?[Math.Clamp(x-first,0,panels.Length-1)]??new Vector2(top,bottom);
+            return Floor+new RockSection(top,bottom,level,(guide.X+guide.Y)*.5f).Height(y);
+        }
         if(panels==null || span<12)return Floor+level*Math.Clamp((bottom-y)/Max(1,span),0,1);
         var panel=panels[Math.Clamp(x-first,0,panels.Length-1)];
         float depth=panel.Y-panel.X;

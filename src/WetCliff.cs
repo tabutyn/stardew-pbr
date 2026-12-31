@@ -86,11 +86,8 @@ internal sealed partial class Terrain
                 if(!cliff.RockAt(x,y) || Edited(i) ||
                     Tile(x,y) is not {Deck:false,SurfaceZ:null,Material:null,NativeGrade:null})continue;
                 float a=Z(x,y),b=Z(x+1,y),c=Z(x+1,y+1),d=Z(x,y+1);
-                ClearHilltopJoin(i);
-                traced.Remove(i);
-                gradedCourses[i]=new(a,b,c,d);
-                face[i]=16;
-                elevation[i]=(short)MathF.Floor(gradedCourses[i].Center);
+                ClearSurfaceDetail(i);
+                Constrain(i,new(a,b,c,d),true);
                 distance[i]=0;
                 wetCliffRock.Add(i);
             }

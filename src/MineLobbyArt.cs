@@ -10,8 +10,8 @@ internal static class MineLobbyArt
     internal static bool WallTile(int index)=>index is >=7 and <=15 or >=23 and <=31 or >=39 and <=47 or >=55 and <=63 or
         65 or 66 or >=68 and <=79 or 81 or 82 or >=84 and <=95 or
         97 or 98 or >=100 and <=111 or 113 or 114 or >=116 and <=127 or
-        >=132 and <=134 or >=140 and <=143 or 148 or >=156 and <=159 or 164 or 174 or 175 or
-        180 or >=188 and <=191 or 196 or 197 or >=205 and <=207 or >=213 and <=216 or
+        >=132 and <=134 or >=141 and <=143 or 148 or >=156 and <=159 or 164 or 174 or 175 or
+        180 or >=189 and <=191 or 196 or 197 or >=205 and <=207 or >=213 and <=216 or
         >=220 and <=223 or 230 or 231 or 232 or 236;
 
     internal static bool MixedWall(Design design)=>design is Design.MapMineElevator or Design.MapMineHoist or Design.MapMineBoarded;
