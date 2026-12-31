@@ -57,6 +57,17 @@ sealed class TileAuthor
         for(int u=0;u<16;u++)
         {
             float z=Boundary is { Rear:true } edge && v>=edge.FirstUpper(u)?Rise:0;
+            // A rear corner continues onto a side. Use the side's exact
+            // cross-section at the joint, including both end vertices.
+            if(Boundary is {Rear:true} turn && (turn.LowerPort>=0 || turn.North>=0))
+            {
+                bool incoming=turn.North>=0;
+                bool alongSide=incoming?v<CliffBoundary.Lip:turn.Turn?v>=CliffBoundary.Lip:v==15;
+                int side=incoming?turn.North:turn.LowerPort;
+                float H(int x)=>alongSide?Rise*Rail(side==CliffBoundary.Right?16-x:x):z;
+                cells[v*16+u]=new(H(u),H(u+1),H(u+1),H(u));
+                continue;
+            }
             if(Kind==ReliefKind.Flight)
             {
                 float a=Reconstruction.Game.StairRise(Math.Max(0,TreadEnd-StairTreads.Row(key,v)));

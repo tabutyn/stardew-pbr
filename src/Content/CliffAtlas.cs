@@ -16,7 +16,7 @@ internal static class CliffAtlas
                 // Staggered rock returns and half-buried bases on the
                 // forest, rail and quarry boundaries use separate frames.
                 return source=="Forest" && layer=="Buildings" && id==324 ||
-                    source=="Farm_Fishing" && layer=="Front" && id is 413 or 414 ||
+                    SpriteTile.Profile(new(family,id)).Kind is ReliefKind.SouthHigh or ReliefKind.EastHigh or ReliefKind.WestHigh ||
                     SpriteProfiles.RockTile(id) || id is 349 or 372 or 373 or 398 or 399 or
                     426 or 429 or 450 or 475 or 497 or 498 or 500 or 523 or 525 or 550 or 575 or 576 or
                     600 or 602 or 605 or 646 or 649 or 772 or 797 or 799 or 822 or 823 or 847 or 872 or

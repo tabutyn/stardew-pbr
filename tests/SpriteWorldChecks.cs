@@ -148,6 +148,7 @@ internal static class SpriteWorldChecks
             "dry Back tiles retain a reusable floor mesh");
         Projection(scene,check);
         IndependentLayers(check);
+        CrestOwnership(check);
         StairCorners(check);
         ExtendedStairs(check);
         int total=StairVisit.Stops.Length;
@@ -187,6 +188,55 @@ internal static class SpriteWorldChecks
         RockJoins(check);
     }
 
+    // A free-standing rim does not split this field. Its stamps must
+    // nevertheless survive intact, even behind another foreground layer.
+    static void CrestOwnership(Action<bool,string> check)
+    {
+        foreach(bool mirror in new[]{false,true})
+        {
+            int x=mirror?4:2,y=mirror?3:1,dx=mirror?1:-1;
+            int turn=mirror?439:438,side=mirror?391:394,inside=mirror?415:412;
+            var b=new TerrainSpriteMap.Builder(8,9,TerrainLayout.Outdoor);
+            for(int j=0;j<9;j++)
+            for(int i=0;i<8;i++)
+                b.Add(i,j,new(Rock,"Back",175,TerrainRole.Ground),sample:(_,_)=>0xff336699);
+            b.Add(x+dx,y,new(Rock,"Buildings",414,TerrainRole.Crest));
+            b.Add(x,y,new(Rock,"Front",turn,TerrainRole.Crest),
+                sample:(u,v)=>{
+                    int column=mirror?15-u:u;
+                    bool solid=v>=6 && column<14 && !(column==13 && v==6) ||
+                        column==14 && v==12 || u==8 && v==4;
+                    return solid?0xffaabbcc:0u;
+                });
+            b.Add(x,y,new(Rock,"AlwaysFront",20,TerrainRole.Ground),sample:(_,_)=>0xffffffff);
+            b.Add(x,y+1,new(Rock,"Buildings",side,TerrainRole.Crest));
+            b.Add(x,y+2,new(Rock,"Front",side+25,TerrainRole.Crest));
+            b.Add(x,y+3,new(Rock,"Buildings",inside,TerrainRole.Crest));
+            b.Add(x-dx,y+3,new(Rock,"Front",413,TerrainRole.Crest));
+            var map=b.Finish();
+            var land=map.Landscape!;
+            var corner=land.At(x,y);
+            check(land.RegionCount==1 && corner.Asset?.Key.Id==turn && land.Source(x,y)?.Source.Layer=="Front" &&
+                land.Layers(x,y) is {Parts.Length:2} cut && cut.Parts[0].Mesh.Panels.Length==141 &&
+                cut.At(0).Layer.Source.Id==175 && cut.At(72).Layer.Source.Id==turn,
+                $"the original Front #{turn} owns its mask above one continuous field");
+            float Edge(int a,int b,int row)=>SpriteLandscape.HorizontalGap(land.At(Math.Min(a,b),row),land.At(Math.Max(a,b),row));
+            check(Edge(x,x+dx,y)==0 && Edge(x,x-dx,y+3)==0 &&
+                Enumerable.Range(y,3).All(row=>SpriteLandscape.VerticalGap(land.At(x,row),land.At(x,row+1))==0),
+                $"both turns of #{turn} share every socket with the complete return");
+            var slice=Slice(map,x,y,1,1);
+            var terrain=new Terrain(slice,slice.Tiles!);
+            int road=11*16+(mirror?1:14);
+            check(terrain.Height(road)==corner.Mount && terrain.Height(road+16)>corner.Mount,
+                $"transparent approach stays below the first painted side of crest #{turn}");
+            check(terrain.PublishedRocks().Single().Draw is { } draw && draw.Asset==corner.Asset &&
+                draw.Part.Model.Vertices==corner.Asset.Model.Vertices && draw.Offset.Z==corner.Mount &&
+                draw.Part.Model.Indices.Length==141*6 &&
+                Enumerable.Range(0,256).All(k=>terrain.Height(k)==land.Socket(16*x+k%16,16*y+k/16).Center),
+                $"a one-cell crop retains the original indexed crest #{turn}, seat and exposed ground");
+        }
+    }
+
     static void VerifyLanding(SpriteLandscape land,SpriteLandscape.Stair run,Action<bool,string> check)
     {
         float board=run.Low+run.Rise;
@@ -222,6 +272,8 @@ internal static class SpriteWorldChecks
                 square&=(edge.FirstUpper(u)<=row)==shelf;
                 if(shelf)
                     square&=c.A+piece.Z==high && c.B==c.A && c.C==c.A && c.D==c.A;
+                else if(piece.Layer.Tile.Barrier)
+                    square&=piece.Layer.Solid(p) && c==piece.Layer.Tile.Cell(u,row);
                 else
                 {
                     var lower=run.Surface(x*16+u,y*16+row,piece.Z);
@@ -546,8 +598,12 @@ internal static class SpriteWorldChecks
                         Math.Abs(v-Surface(outside))<.001f;
                     continue;
                 }
+                // At the corner the outer strip is the rigid bevel,
+                // while the approach continues independently behind it.
+                int column=outside%scene.W;
                 continuous&=terrain.Height(inside)==run.Shelf && v<run.Shelf &&
-                    Math.Abs(v-(run.Approach(x,row)+run.Approach(x,row+1))*.5f)<.25f;
+                    v==seat.Mount+seat.Cell(column%16,row%16).Center &&
+                    Math.Abs(terrain.Support(column,row+1)-run.Surface(column,row).Bottom)<.001f;
             }
         }
         check(monotone,"unequal wall lengths cannot put a second low spot between a stair and either corner");
@@ -643,10 +699,14 @@ internal static class SpriteWorldChecks
                 Enumerable.Range(0,256).All(p=>{
                     var part=land.Layers(x,3)!.At(p);
                     var c=part.Mesh.Cell(p%16,p/16);
+                    if(p/16<CliffBoundary.Lip && part.Layer.Tile.Barrier)
+                        return c==part.Layer.Tile.Cell(p%16,p/16) &&
+                            Math.Abs(scene.Terrain!.Support(x*16+p%16,49+p/16)-
+                                run.Surface(x*16+p%16,48+p/16).Bottom)<.001f;
                     return c.A+part.Z==run.Shelf && c.B==c.A && c.C==c.A && c.D==c.A &&
                         part.Layer.MaterialKind(false)==Kind.Ground;
                 })),
-            "a slightly proud timber head eases within its apron and both painted turns remain flat turf");
+            "a proud timber head keeps the approach under both painted rims and flat turf on top");
 
         var shortFlight=new TerrainSpriteMap.Builder(width,height,TerrainLayout.Outdoor);
         for(int x=0;x<width;x++)
@@ -888,8 +948,8 @@ internal static class SpriteWorldChecks
         var single=new TerrainSpriteMap.Builder(5,5,true);
         single.Add(2,2,new(Rock,"Front",542,TerrainRole.Base));
         var isolated=single.Finish().Landscape!;
-        check(isolated.At(2,2)==default && isolated.At(2,0).Z==0 && isolated.RegionCount==1,
-            "a lone decorative foot does not lift an entire column");
+        check(isolated.At(2,2).Asset?.Key.Id==542 && isolated.At(2,0).Z==0 && isolated.RegionCount==1,
+            "an isolated base keeps its own mesh without lifting the whole field");
         var wet=Slice(map,0,0,2,2);
         var classes=new[]{new Sprite(Kind.Ground,0,0,32,32),new Sprite(Kind.Water,0,0,32,32)};
         wet=wet with {Sprites=classes,Tiles=Enumerable.Repeat(new TileInfo(Water:true),4).ToArray(),

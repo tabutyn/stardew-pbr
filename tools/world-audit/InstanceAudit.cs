@@ -63,7 +63,7 @@ static class InstanceAudit
                     (CliffSpan.Corner(asset.Key) || CliffSpan.End(asset.Key)) &&
                     map.Landscape?.Spans(left/16,top/16)==true &&
                     map.Landscape.At(left/16,top/16).Asset==asset &&
-                    map.Landscape.Source(left/16,top/16)?.Source==layer.Source;
+                    map.TerrainStack(left/16,top/16,map.Landscape.Source(left/16,top/16)?.Source).Any(s=>s.Source==layer.Source);
             }
             else valid=map.Tracks.Return(left/16,top/16)==asset.Key;
             if(!valid)throw new InvalidDataException($"Rock has no matching native source at {name}");

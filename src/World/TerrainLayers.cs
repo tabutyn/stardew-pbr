@@ -38,42 +38,7 @@ internal sealed partial class TerrainSpriteMap
         return result;
     }
 
-    internal bool ClearMarker(int x,int y,SpriteKey key)
-    {
-        for(int k=Head(x,y);k!=0;k=entries[k-1].Below)
-        {
-            var n=entries[k-1];
-            if(n.Sprite.Id!=key.Id || n.Sprite.Family!=key.Family)continue;
-            if(n.Ink==null || n.Ink.Any(color=>color>>24>=128))return false;
-        }
-        return true;
-    }
-
-    // A connected return has one physical support, sometimes painted by
-    // several superimposed fragments. Clip it to their union. A layer can
-    // supply a pixel only when it has actual ink at that position.
-    internal SpriteLayer ReturnPaint(int x,int y,SpriteLayer layer)
-    {
-        if((layer.Profile??layer.Ink) is not { } mask || layer.Ink==null || mask.All(c=>c>>24>=128))return layer;
-        uint[] paint=(uint[])layer.Ink.Clone(),profile=(uint[])mask.Clone();
-        bool below=false;
-        for(int k=Head(x,y);k!=0;k=entries[k-1].Below)
-        {
-            var entry=entries[k-1];
-            if(!below){below=entry.Sprite==layer.Source;continue;}
-            if(entry.Ink==null || entry.Animated)continue;
-            var shape=entry.Profile??entry.Ink;
-            for(int i=0;i<256;i++)
-            {
-                if(profile[i]>>24>=128 || shape[i]>>24<128)continue;
-                paint[i]=entry.Ink[i];
-                profile[i]=shape[i];
-            }
-        }
-        return layer with {Ink=paint,Profile=profile};
-    }
-
-    internal IEnumerable<SpriteLayer> TerrainStack(int x,int y,TerrainSprite? structure)
+    internal IEnumerable<SpriteLayer> TerrainStack(int x,int y,TerrainSprite? structure,bool backing=false)
     {
         bool reached=structure==null;
         for(int k=Head(x,y);k!=0;k=entries[k-1].Below)
@@ -84,7 +49,8 @@ internal sealed partial class TerrainSpriteMap
             var tile=Asset(n.Sprite);
             // Back2 shadow paint, decorations, water and placed objects
             // keep their own existing paths. They are not solid terrain.
-            if(n.Sprite.Layer!="Back" && (!tile.Barrier || structure==null))continue;
+            if(n.Sprite.Layer!="Back" && (!tile.Barrier || structure==null) &&
+                !(backing && !n.Animated && n.Ink!=null))continue;
             yield return new(n.Sprite,tile,n.Ink,n.Profile);
         }
     }
@@ -219,13 +185,18 @@ internal sealed partial class SpriteLandscape
                 }
                 continue;
             }
-            var stack=map.TerrainStack(x,y,structures[i]).ToArray();
+            bool span=CliffSpan.Corner(placement.Asset.Key) || TrackBeds.Profile(placement.Asset.Key);
+            var native=map.TerrainStack(x,y,structures[i],span);
+            var stack=(span?native.OrderByDescending(p=>p.Tile.Barrier):native).ToArray();
             // The stamp supplies the paint. Its structural role selects
             // the same baked body for full and alpha-stencilled placements.
             if(CliffSpan.Alternate(placement.Asset.Key) || DoubleCourse.Variant(placement.Asset.Key) || CliffSpan.Variant(placement.Asset.Key) ||
                 TrackBeds.Profile(placement.Asset.Key))stack[0]=stack[0] with {Tile=placement.Asset};
-            if(CliffSpan.Corner(placement.Asset.Key) || TrackBeds.Profile(placement.Asset.Key))
-                stack=new[]{map.ReturnPaint(x,y,stack[0])};
+            // A long connected span can have several native layers. Each
+            // keeps its own paint and mask on the same rigid support.
+            if(span)
+                for(int k=1;k<stack.Length;k++)
+                    if(stack[k].Tile.Barrier)stack[k]=stack[k] with {Tile=placement.Asset};
             sources[i]=stack[0];
             // Even a return or a single stamp must respect its silhouette.
             // The exposed Back pixels keep their own support. A missing
@@ -243,7 +214,10 @@ internal sealed partial class SpriteLandscape
                 bool primary=k==0;
                 bool flight=!layer.Tile.Barrier && stair.HasValue &&
                     (rim || layer.Tile.Kind==ReliefKind.Flight);
-                var samples=layer.Tile.Barrier?layer.Tile.Body.Cells:new BankCell[256];
+                // A covered return has one physical section. Keep backing
+                // pixels on that section with their own layer and material.
+                var body=span?placement.Asset:layer.Tile;
+                var samples=body.Barrier?body.Body.Cells:new BankCell[256];
                 int count=0,seat=flight?stair!.Value.Low:placement.Z;
                 // On stacked walls, the exposed toe belongs to the upper
                 // course and the lip showing through it to the next one.
@@ -258,31 +232,30 @@ internal sealed partial class SpriteLandscape
                     // landing. Paint in front of it does not make it stone.
                     bool shelf=rim && placement.Asset.Boundary is {Rear:true} rear &&
                         v>=rear.FirstUpper(u);
-                    if(!layer.Solid(pixel) ||
-                        rim && primary && layer.Tile.Boundary is {Rear:true} && !shelf)continue;
+                    if(!layer.Solid(pixel))continue;
                     owners[pixel]=parts.Count;
                     // An alpha cut selects cells. It never retargets a rock vertex
                     // to the adjacent flight, soil or another layer's profile.
                     count++;
-                    if(layer.Tile.Barrier)continue;
+                    if(body.Barrier)continue;
                     if(flight && shelf)
                     {
                         float z=stair!.Value.Shelf-seat;
                         samples[pixel]=new(z,z,z,z);
                     }
                     else if(flight)samples[pixel]=stair!.Value.Surface(x*16+u,y*16+v,seat);
-                    else samples[pixel]=ExposedFloor(placement,u,v);
+                    else samples[pixel]=ExposedFloor(placement,stack[0],u,v);
                 }
                 if(count==0)continue;
                 // A level cutout is a translated subset of the floor grid.
                 // Keep its material ID, even when a second tile uses the same mask.
-                if(!flight && layer.Tile.Kind==ReliefKind.Floor &&
+                if(!flight && body.Kind==ReliefKind.Floor &&
                     LevelCut(samples,owners,parts.Count) is int offset)
                 {
                     samples=TerrainCatalog.Body(TerrainCatalog.FloorGrid).Cells;
                     seat+=offset;
                 }
-                var cut=new SpriteTile.Cut(layer.Tile,samples,owners,parts.Count);
+                var cut=new SpriteTile.Cut(body,samples,owners,parts.Count);
                 if(!pieces.TryGetValue(cut,out var mesh))pieces.Add(cut,mesh=cut.Bake());
                 parts.Add(new(layer,mesh,seat,flight));
             }
@@ -403,21 +376,31 @@ internal sealed partial class SpriteLandscape
         return level;
     }
 
-    static BankCell ExposedFloor(Placement p,int u,int v)
+    static BankCell ExposedFloor(Placement p,SpriteLayer primary,int u,int v)
     {
-        // A transparent shoulder opens onto the adjoining shelf. The
-        // exposed foot of a wall rests on the lower landing. Preserve
-        // both rails on a graded return, including its fractional slope.
+        // The backing follows the same two-column shoulder as the
+        // stone, without the recessed rock relief between its ends.
         var tile=p.Asset!;
-        if(tile.Kind is ReliefKind.EastHigh or ReliefKind.WestHigh)
+        if(tile.Boundary is {Rear:false,North:>=0,South:>=0})
         {
-            var left=p.Cell(0,v);
-            var right=p.Cell(15,v);
-            if(u<8)return new(left.A,left.A,left.D,left.D);
-            return new(right.B,right.B,right.C,right.C);
+            if(p.Connected)return p.Cell(u,0);
+            // An isolated margin opens directly onto the adjoining soil.
+            var rail=p.Cell(u<8?0:15,v);
+            return u<8?new(rail.A,rail.A,rail.D,rail.D):new(rail.B,rail.B,rail.C,rail.C);
         }
-        // Invisible rear boundaries constrain the floor without providing paint.
-        if(tile.Kind==ReliefKind.SouthHigh)return p.Cell(u,v);
+        if(tile.Boundary is {Rear:true} edge)
+        {
+            // Under an overhanging turn the first painted texel starts
+            // the side. The road exposed above it stays on the lower
+            // landing. A wholly clear column still carries the socket.
+            if(edge.Turn && v<edge.FirstUpper(u))
+            {
+                int row=0;
+                while(row<16 && !primary.Solid(row*16+u))row++;
+                if(v<row && row<16)return default;
+            }
+            return p.Cell(u,v);
+        }
         if(tile.Side && (tile.ShelfDirection>0?u>7:u<8))return new(SpriteTile.Rise,SpriteTile.Rise,SpriteTile.Rise,SpriteTile.Rise);
         return default;
     }
