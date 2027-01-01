@@ -2,6 +2,14 @@
 
 The optional `--surfaces` pass emits JSON on stderr for each full layout. It checks the selected native pieces for missing returns, lost turns, mismatched rim and diagonal sockets, wall classifications on boulder art, and grass hidden under a lower layer. For rejected elevation relationships the pass compares both endpoints of each exposed landing texel after grading. A landing edge differs at both endpoints of at least one texel. A landing corner differs at isolated endpoints. A flagged dry step, landing or explicit height reservation needs inspection, since none alone establishes a hole. Compare with `--overlap` to check that partial captures retain the same contacts.
 
+### Terrain and material verification at `9314b48`
+
+The native run checked 259 layouts. Across 790 overlapping windows, all 156,077,056 compared samples agreed on terrain height, support, ownership, instance, form and water. The diagnostics returned 270 dry steps, 48 landing corners and 16 rims on explicit heights. No landing edges, open return predicates, lost turns, missing turf or boulder-as-wall findings remained. This verifies those specific conditions. Views toward a portal and between neighboring columns can still reveal gaps even with a complete set of return pieces.
+
+Comparing with `ac4a7b4`, the 272 seasonal replays had 636 dry steps (previously 644) and 15,608 rock steps (previously 17,976). Neither count rose on any replay. Unmatched neighboring rock pairs in the contact log went from 538 to 383 on Railroad and 615 to 553 on Forest. These counts include intentional drops. The separate final landing audit went from 38 to 44 mismatches. Railroad now exposes 108 local landing comparisons, up from 55, with eight disagreements at isolated endpoints, up from two. It retained all 674 already-aligned contacts from assembly through publication. Check the end vertices of connected rigid parts before changing any more floor grades.
+
+### Reproduction
+
 Run from the repository root with the installed Stardew Valley and SMAPI assemblies in `$game`. Use local game content. The checks do not launch SMAPI or read a save.
 
 ```sh
