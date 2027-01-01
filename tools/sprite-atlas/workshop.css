@@ -16,7 +16,8 @@
 #workshop .controls{z-index:3}
 #workshop .cameraControl{bottom:14px;left:14px;z-index:4}
 #workshop .creation>button,#workshop #peekCamera{width:44px;min-height:44px;padding:0}
-#workshop .scrub,#workshop #peekCamera,#workshop .sun{touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;cursor:grab}
+/* Draggable buttons must override the tablet tap behavior. */
+#workshop button.scrub,#workshop #peekCamera,#workshop button.sun{touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;cursor:grab}
 #workshop .scrub{cursor:ns-resize}
 #workshop .scrub svg,#workshop #peekCamera svg{width:23px;height:23px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round;pointer-events:none}
 #workshop .sun{position:absolute;z-index:2;transform:translate(-50%,-50%);border-radius:50%;background:#ffe5a4;color:#442c13;border:2px solid white;box-shadow:0 0 0 2px #132b30b5,0 3px 7px #12232342;width:40px;height:40px;padding:0;display:grid;place-items:center}

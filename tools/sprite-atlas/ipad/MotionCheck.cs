@@ -31,6 +31,8 @@ static class MotionCheck
               canvas.onpointerdown(tap);canvas.onpointerup(tap);
               if(el('orientation').hidden||el('heightTool').hidden||el('bevelTool').hidden)
                 throw Error('Missing face controls');
+              for(const id of ['heightTool','bevelTool','peekCamera','keyLight','fillLight'])
+                if(getComputedStyle(el(id)).touchAction!=='none')throw Error('Browser takes over drag on '+id);
               const waitFor=async(fn)=>{
                 for(let i=0;i<200;i++){if(fn())return;await sleep(25)}
                 throw Error('Missing frame '+el('loadState').textContent)
@@ -64,8 +66,8 @@ static class MotionCheck
               const t=performance.now();
               handle.onpointerdown(point(200,130));handle.onpointermove(point(200,65));
               await waitFor(()=>!peek.hidden&&peek.classList.contains('profile')&&+el('rise').value>0);
-              await sleep(100);
               const previewTime=Math.round(performance.now()-t);
+              await sleep(100);
               handle.onpointerup(point(200,65));await ready();
               if(!peek.hidden||!(+el('rise').value>0))throw Error('Height not applied');
               el('stepUndo').click();await ready();
