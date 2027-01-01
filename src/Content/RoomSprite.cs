@@ -207,6 +207,10 @@ internal readonly record struct RoomPiece(RoomSprite Asset,int X,int Y,string La
     internal Facet[] Floor=>Edge is { } edge?Asset.End(edge):Asset.Floor;
     internal int Level=>Course is { } wall?wall.Bottom-16*(Y+1)+Asset.Inset:0;
     internal bool Standing=>Fold!=null || Course!=null && Asset.Faces.Length!=0;
+    // A newly marked fixture uses its own upright stamp until a complete
+    // connected drawing supplies the geometry. It is never a wall support.
+    internal bool SingleFixture=>Correction=="Fixture" && Fixture==null && Asset.Faces.Length>0;
+    internal bool Mounted=>Standing || Trim!=null || SingleFixture;
     internal Structure Panel=>Fold?.Solid??Asset.Upright;
     internal string Role=>Correction??(Asset.Overlay?"Overlay":Asset.Faces.Length==0?"Empty":
         Trim!=null?"Trim":Standing && Fixture is { } f && Builder.Room(f.Model)?.Motif!=null?"Fixture":Standing?"Wall":Fixture!=null?"Fixture":Layer=="Back"?"Floor":"Surface");
@@ -220,7 +224,8 @@ internal readonly record struct RoomDraw(RoomPiece Piece,Facet[] Faces,Vector3 O
     {
         var area=scene.Frame.Area;
         var origin=new Vector3(piece.X*16-area.X,piece.Y*16+16-area.Y,0);
-        if(piece.Role!="Fixture" && (piece.Standing || piece.Trim!=null))
+        if(piece.Correction is "Overlay" or "Empty")return new(piece,Array.Empty<Facet>(),origin,-1);
+        if(piece.Mounted && (piece.Role!="Fixture" || piece.SingleFixture))
         {
             foreach(var (id,part) in scene.Frame.World.RoomParts)
             {

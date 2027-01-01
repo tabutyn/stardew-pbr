@@ -207,7 +207,14 @@ internal partial class Survey
                 tiles[p]=mask[0];
                 if(mask.Any(i=>i!=mask[0]))cuts.Add(p,mask.ToArray());
             }
-            return new {names,tiles,cuts};
+            // Send the resolved roles for affected instances, including paint
+            // on a different layer that lost its inferred wall support.
+            var corrections=new Dictionary<int,string>();
+            if(interior)
+                foreach(var part in Scene.Frame.World.RoomTiles.Values)
+                    if(part.Correction is { } role)
+                        corrections[(Array.IndexOf(names,part.Layer)*(h/16)+part.Y)*(w/16)+part.X]=role;
+            return new {names,tiles,cuts,corrections};
         }
 
         void Outline(Camera camera,ViewRequest v,uint[] pixels)
@@ -256,6 +263,9 @@ internal partial class Survey
                     headers["X-Fixture"]=$"{fixture.Model}@{fixture.Left},{fixture.Top}";
                 headers["X-Model"]=key.ToString();
                 headers["X-Role"]=part.Role;
+                headers["X-Surface-Z"]=selected.Faces.Length==0?"empty":string.Join(",",
+                    selected.Faces.SelectMany(f=>new[]{f.A.Z,f.B.Z,f.C.Z}).Select(z=>z+selected.Offset.Z)
+                        .Distinct().OrderBy(z=>z).Take(2).Select(z=>z.ToString(System.Globalization.CultureInfo.InvariantCulture)));
                 headers["X-Triangles"]=selected.Faces.Length.ToString();
                 for(int i=0;i<pixels.Length;i++)
                 {
@@ -266,7 +276,7 @@ internal partial class Survey
                     }
                     // A connected assembly uses the same material lookup as
                     // the room. The selected member supplies its source ID.
-                    if(part.Role=="Fixture")continue;
+                    if(part.Role=="Fixture" && !part.SingleFixture)continue;
                     // Preserve the material sampled on the actual vertical face.
                     if(part.Trim is {Cutaway:false} rim && hit.Z<rim.Height-.001f)continue;
                     int u=(int)MathF.Floor(hit.X)-left;

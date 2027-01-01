@@ -36,5 +36,3 @@
 #membersLive{display:grid;gap:5px}
 #membersLive button{display:flex;align-items:center;gap:8px}
 @media(max-width:1120px){#workshop .boards{grid-template-columns:minmax(0,1fr) minmax(0,1fr) 221px}#workshop .settings{padding:10px}#workshop .head{gap:6px}#workshop .head input{max-width:160px}}
-#stackRoles{display:flex;align-items:center;flex-wrap:wrap;gap:5px;padding:6px 12px;color:#506b61;font-size:12px;border-bottom:1px solid var(--border)}
-#stackRoles button{font-size:12px;padding:4px 6px}

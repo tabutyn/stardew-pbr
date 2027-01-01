@@ -339,8 +339,8 @@ const workshop=await (async()=>{
    }
    if(!remove&&!draft.name){$('drawingName').focus();message('Name your object first.',true);return}
    if(remove&&!confirm('Remove this drawing and restore native placement?'))return;
-   let drawings=library.drawings.filter(d=>d.id!==draft.id);
-   if(!remove)drawings.push(draft);
+   const before=library.drawings.filter(d=>d.id===draft.id);
+   const drawings=remove?[]:[draft];
    const {M}=site,first=draft.members[0],k=key(first,M);
    const data={map:M.n,changes:orbit.choices(),season,width:1,height:1,pitch:35,zoom:1,
      tileX:first.x,tileY:first.y,layer:first.layer,x:first.x*16+8,y:first.y*16+8};
@@ -350,7 +350,7 @@ const workshop=await (async()=>{
        const r=await atlasFetch('/render',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({...data,pattern:draft})});
        if(!r.ok||decodeURIComponent(r.headers.get('X-Pattern')||'')!==draft.id)throw Error('Cannot build this placement. Check the role or overlapping members.')
      }
-     library=await api('/save-patterns',{version:library.version,drawings});
+     library=await api('/save-patterns',{version:library.version,before,drawings});
      dirty=false;ticket++;dialog.close();
      const r=await atlasFetch('/render',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({...data,rebuild:true})});
      const ok=r.ok&&(remove||!draft.steps.length||decodeURIComponent(r.headers.get('X-Pattern')||'')===draft.id);

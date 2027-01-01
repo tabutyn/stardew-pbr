@@ -51,16 +51,37 @@ async function authoring(){
   for(const role of ['Floor','Surface']){
     const edited=await render({changes:{['room/16/Back/'+sheet+'#102']:role}});
     assert.notEqual(edited.room.Geometry,native.room.Geometry,'demote #102 to '+role);
-    // Buildings #17 still owns a wall at this address, so check both
-    // published layer roles. Counting walls alone cannot identify a stamp.
+    // A floor clears the inferred wall across this cell. A Surface
+    // changes only the selected stamp. Check actual placed triangle heights.
     for(const layer of ['Back','Buildings']){
       const r=await post('/render',{...base,layer,draft,solo:true,changes:{['room/16/Back/'+sheet+'#102']:role}});
-      assert.equal(r.headers.get('X-Role'),layer==='Back'?role:'Wall');
+      assert.equal(r.headers.get('X-Role'),layer==='Back'?role:role==='Floor'?'Surface':'Wall');
+      if(role==='Floor')assert.equal(r.headers.get('X-Surface-Z'),'0',layer);
       await r.arrayBuffer();
     }
     const both=await render({changes:{['room/16/Back/'+sheet+'#102']:role,['room/16/Buildings/'+sheet+'#17']:role}});
     assert.ok(both.room.Walls<native.room.Walls,'demoting both members must remove the wall');
   }
+  const flat=Object.fromEntries([102,103,104,118,119,120,12].map(id=>['room/16/Back/'+sheet+'#'+id,'Floor']));
+  const corrected=await render({changes:flat,rebuild:true});
+  assert.equal(corrected.room.Walls,0,'no residual wall or generated backing under the damaged display');
+  assert.equal(corrected.room.Fixtures,native.room.Fixtures);
+  assert.equal(corrected.room.Trim,native.room.Trim);
+  const pinned=await render({changes:{...flat,['room/16/Buildings/'+sheet+'#17']:'Wall'}});
+  assert.ok(pinned.room.Walls>0,'honor explicit walls over a corrected floor');
+  assert.deepEqual((await render({changes:{}})).room,native.room);
+  for(const [tile,x,y,layer,original] of [[4,5,1,'Buildings','Fixture'],[85,1,1,'Back','Trim']]){
+    for(const role of [original,'Floor','Wall','Trim','Fixture','Surface','Overlay','Empty']){
+      const changes=role===original?{}:{['room/16/'+layer+'/'+sheet+'#'+tile]:role};
+      const params={...base,changes,layer,tileX:x,tileY:y};
+      const r=await post('/render',{...params,draft,solo:true});
+      assert.equal(r.headers.get('X-Role'),role,'relabel '+original+' to '+role);
+      if(role==='Floor')assert.equal(r.headers.get('X-Surface-Z'),'0');
+      if(['Trim','Wall','Fixture'].includes(role))assert(+r.headers.get('X-Triangles')>0);
+      await r.arrayBuffer();
+    }
+  }
+  console.log('PASS trim and fixture sources can change to every room role');
   const member=(x,y,layer,tile)=>({x,y,layer,sheet,columns:16,tile});
   const front={shape:'Polygon',action:'Front',width:1,points:[1,1,15,1,15,14,1,14],amount:0,angle:90,bevel:0};
   const pattern={id:'check-group',name:'Test',map,floor:false,repeat:true,

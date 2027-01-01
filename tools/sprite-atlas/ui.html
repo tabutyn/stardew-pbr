@@ -29,7 +29,6 @@ dialog{border:1px solid #d8e3dc;padding:24px;width:510px;max-width:90vw;color:va
 #aside .tileTitle{padding:16px;gap:13px}
 #aside .tileTitle .tile{border-radius:6px}
 #aside .tileTitle h2{font-size:21px}
-#roomSource{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:12px;color:#536e64;margin-top:2px}
 #aside #context{width:min(100%,36vh);border-radius:7px}
 #aside .wirehead{margin-bottom:8px}
 #aside .wirehead button{padding:4px 8px;font-size:12px}
@@ -71,7 +70,6 @@ dialog{border:1px solid #d8e3dc;padding:24px;width:510px;max-width:90vw;color:va
 #zoom button{white-space:nowrap}
 @container (max-width:440px){#zoom{left:6px}#zoom button{font-size:12px;padding:8px 6px}}
 @container (max-width:340px){#zoom button{padding-inline:4px}}
-#layerHint{background:#fcf7e9;color:#604716;padding:9px 12px;font-size:13px;line-height:1.45}
 #zoom svg,.tileTitle svg{width:17px;height:17px;display:block}
 #rebuild[aria-busy=true] svg{animation:spin 1.1s linear infinite}
 @keyframes spin{to{transform:rotate(360deg)}}
@@ -91,12 +89,16 @@ dialog{border:1px solid #d8e3dc;padding:24px;width:510px;max-width:90vw;color:va
 #layerControls button{font-size:13px}
 #stage[data-solving]::after{content:"Reading world surfaces…";position:absolute;left:14px;top:14px;padding:8px 12px;color:white;background:#143c33;border-radius:6px}
 @media(max-width:1250px){#items .rolename .dot{display:none}#layerbar span{display:none}}
+#cloudState{margin-left:auto;max-width:31%;overflow:hidden;text-overflow:ellipsis;font-weight:500;font-size:13px}
+#cloudState:before{content:"";display:inline-block;border-radius:50%;background:var(--gold);width:8px;height:8px;margin-right:7px}
+#cloudState.ready:before{background:#79eac3}
+#cloudState.conflict{color:var(--gold)}
 /*SCULPT_STYLE*/
 </style></head>
 <body>
 <div id="loading"><h1>Sprite Atlas</h1><p id="status">Opening the local map and mesh library…</p></div>
 <header><div class="brand row"><svg width="33" height="34" viewBox="0 0 34 34" fill="none" stroke-width="1.8" stroke-linejoin="round"><path d="M2 20l15 8 15-8v5l-15 8-15-8Z" fill="#58b997"/><path d="M2 13l15 8 15-8v5l-15 8-15-8Z" fill="#f9f7dc"/><path d="M2 10l15-8 15 8-15 8Z" fill="#ffcf75"/></svg><h1>Sprite Atlas</h1></div>
-<nav><button data-tab="0" class="active">Terrain</button><button data-tab="1">Connected objects</button></nav></header>
+<nav><button data-tab="0" class="active">Terrain</button><button data-tab="1">Connected objects</button></nav><button id="cloudState" class="mini" hidden></button></header>
 <main>
 <aside class="panel">
 <div id="selectors" class="pad stack">

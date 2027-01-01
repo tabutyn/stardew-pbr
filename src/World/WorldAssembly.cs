@@ -115,7 +115,7 @@ internal sealed partial class WorldAssembly : WorldPrimitives
                 roomFloor??=new bool[w*h];
                 var extensions=scene.Frame.World.RoomFloorExtensions;
                 var floors=scene.Frame.World.RoomTiles.Values.Where(piece=>piece.Layer=="Back" &&
-                    !piece.Standing && piece.Trim==null && !extensions.ContainsKey((piece.X,piece.Y)));
+                    !piece.Mounted && piece.Correction is not ("Overlay" or "Empty") && !extensions.ContainsKey((piece.X,piece.Y)));
                 foreach(var piece in floors.Concat(extensions.Select(e=>new RoomPiece(e.Value,e.Key.X,e.Key.Y,"Back"))))
                 {
                     if(piece.Asset.Faces.Length==0)continue;
