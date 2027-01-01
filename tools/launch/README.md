@@ -1,6 +1,6 @@
 # Stardew PBR - Latest
 
-**Stardew PBR - Latest** opens a configured offline Standard Farm or the title screen. Press **X** for graphics controls. Left-drag a surface to orbit around it and press **Esc** to return to play. The shortcut starts outdoors on the configured save. For a single indoor performance check, set `PBR_LAUNCH_FARMHOUSE=1` only in the launching process. When that save wakes in its farmhouse, Latest leaves the player there. Other locations and normal launches retain the outdoor start.
+**Stardew PBR - Latest** opens a configured offline Standard Farm or the title screen. Press **X** for graphics controls. Left-drag a surface to orbit around it and press **Esc** to return to play. The shortcut starts outdoors on the configured save. For a single indoor performance check, set `PBR_LAUNCH_FARMHOUSE=1` only in the launching process. Latest leaves the player in the farmhouse if they wake there. From another location, it uses the house's native interior entrance. Normal launches retain the outdoor start.
 
 Use a **copy** of a Standard Farm save for development. Close any running game before starting another. The preparation commands below check paths, fetch shared `main` and build the mod without starting SMAPI or moving shortcuts.
 
