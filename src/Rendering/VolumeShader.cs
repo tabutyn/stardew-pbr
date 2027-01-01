@@ -15,7 +15,7 @@ uniform vec4 activeRect, lastRect, nodeRect, phase, retainReturn;
 uniform vec3 packing, brick, siteInfo, baseShift;
 uniform vec3 low, extent, positiveSkip, negativeSkip, fine, grid, parentGrid, skyRGB, groundRGB, ambientRGB;
 uniform vec4 cells, faceGrid, sourceSize, farm, walls, params, sheets, band, picked;
-uniform int stage,terms;
+uniform int stage,terms,lastGather;
 uniform sampler2D localHistory,localTable;
 uniform vec3 blockOrigin,blockCorner,pitch,detail,directory,updated,retired;
 uniform int newBlock;
@@ -394,8 +394,17 @@ vec4 receiveAt(vec2 p) {
     if(s.x+s.y*1024.>=liveSize.z)return vec4(0.);
     vec4 info=recordAt(s,0.);
     if(info.w==0. || info.w==3.)return vec4(0.);
+    vec2 revision=vec2(-1.);
+    if(linkGrid.x>0.){
+        vec2 tile=clamp(floor(info.xy/16.),vec2(0.),linkGrid.xy-1.);
+        revision=SAMPLE(part,(tile+.5)/linkGrid.xy).xy;
+    }
     if(stage>=12){
         bool changed=stage!=12;
+        // The neighbor in this row may be a different pose. A surviving
+        // pose still needs a return if a visibility path near it changed.
+        if(changed && info.w<4. && linkGrid.x>0.)
+            changed=revision.x+1024.*revision.y>float(lastGather);
         if(changed && info.w>=4. && retainReturn.z>0.){
             float xy=recordAt(s,3.).z;
             changed=!insideRect(vec2(mod(xy,cells.x),floor(xy/cells.x)),retainReturn);
@@ -411,10 +420,7 @@ vec4 receiveAt(vec2 p) {
     vec4 face=recordAt(s,2.);
     float side=mod(p.x,2.)>.5?-1.:1.;
     masks=vec2(-1.);
-    vec2 revision=vec2(-1.);
     if(linkGrid.x>0. && info.w>=4.){
-        vec2 tile=clamp(floor(info.xy/16.),vec2(0.),linkGrid.xy-1.);
-        revision=SAMPLE(part,(tile+.5)/linkGrid.xy).xy;
         if(linkGrid.z>.5){
             vec4 cache=SAMPLE(farther,(p+.5)/liveSize.xy);
             if(all(equal(cache.zw,revision)))masks=cache.xy;

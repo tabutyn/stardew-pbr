@@ -35,15 +35,16 @@ internal sealed unsafe partial class ShadowDevice
     internal static double NextBudget(double previous,double interval)
     {
         if(interval<=0 || interval>200)return previous;
-        if(interval>18)return Math.Max(2.5,previous-.5);
+        if(interval>18)return Math.Max(4,previous-.5);
         if(interval<16.8)return Math.Min(5,previous+.125);
         return previous;
     }
     internal static int ReturnRows(int initial,double cost,double budget)
     {
         if(cost<=0 || !double.IsFinite(cost))return initial;
-        // Retain a lower progress bound even following an allocation stall.
-        return (int)Math.Clamp(Math.Floor(budget/cost),Math.Max(1,initial/2),initial*3);
+        // Preserve the old minimum throughput of a complete gather.
+        // Headroom may accelerate returns but cannot starve them.
+        return (int)Math.Clamp(Math.Floor(budget/cost),initial,initial*2);
     }
     internal static int TraceRows(int page,int start,double msPerRow,double budget=5)
     {

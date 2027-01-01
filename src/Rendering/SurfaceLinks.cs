@@ -50,7 +50,7 @@ internal sealed unsafe partial class ShadowDevice
     readonly Image linkEpochs=new();
     ProbeSolids? linkMap;
     int linkRevision,linkLayout;
-    bool linkReady,linkActive,linkShutters;
+    bool linkReady,linkActive,linkShutters,linkWriting;
     internal int LinkPublications {get;private set;}
     // Hardware checks only. Re-evaluate the identical frozen field before
     // exposure, bypassing every link, and compare the two oriented returns.
@@ -72,7 +72,9 @@ internal sealed unsafe partial class ShadowDevice
     {
         bool valid=linkMap==map && linkLayout==map.Layout && linkShutters==shutters &&
             linkRead.W==width && linkRead.H==height;
-        if(!valid)linkReady=false;
+        // Resizing during a partial return leaves the prefix uninitialized.
+        // Only publish masks when the same buffer saw every row.
+        if(!valid)linkWriting=linkReady=false;
         long need=16L*width*height;
         // Full reference deliberately recomputes every ray and keeps its
         // existing memory ceiling. It is the independent comparison path.
@@ -106,7 +108,8 @@ internal sealed unsafe partial class ShadowDevice
     }
     void PublishLinks()
     {
-        if(!linkActive)return;
+        if(!linkActive || !linkWriting)return;
+        linkWriting=false;
         (linkRead,linkWrite)=(linkWrite,linkRead);
         linkReady=true;LinkPublications++;
     }

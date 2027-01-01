@@ -159,6 +159,15 @@ internal static class ProbeChecks
         check(firstPose.Length>0 && pages.ActiveCount==beforeMove+256 &&
             firstPose.Select(i=>pages.PaintData[i*4]).SequenceEqual(poseData),
             "an arriving wall keeps existing outdoor actors at their original addresses");
+        var reversed=new ProbeSolids(sparse,instances,outdoors,new(0,0,16,32));
+        reversed.Prefetch(instances,Vector2.UnitX)!.GetAwaiter().GetResult();
+        var different=new ProbeRegion(8,0,24,24);
+        reversed.Move(instances,different);
+        var synchronous=new ProbeSolids(sparse,instances,outdoors,new(0,0,16,32));
+        synchronous.Move(instances,different);
+        check(reversed.ImportedStrips==0 && reversed.Cells.SequenceEqual(synchronous.Cells) &&
+            reversed.PaintData.AsSpan(0,4*reversed.Count).SequenceEqual(synchronous.PaintData.AsSpan(0,4*synchronous.Count)),
+            "a changed zoom bypasses a completed strip of the wrong extent");
         var pSite=poseData.First();
         var pointAtPose=new Vector3(pSite.X,pSite.Y,pSite.Z);
         check(pages.LocalRows(pointAtPose,null,Vector3.Zero)[firstPose.First()/ProbeSolids.Row] &&
@@ -405,11 +414,11 @@ internal static class ProbeChecks
 
         double budget=4;
         for(int i=0;i<20;i++)budget=ShadowDevice.NextBudget(budget,28);
-        check(budget==2.5 && ShadowDevice.NextBudget(budget,450)==budget &&
-            ShadowDevice.TraceRows(256,0,1,budget)==2 && ShadowDevice.ReturnRows(16,.5,budget)==8,
+        check(budget==4 && ShadowDevice.NextBudget(budget,450)==budget &&
+            ShadowDevice.TraceRows(256,0,1,budget)==4 && ShadowDevice.ReturnRows(16,.5,budget)==16,
             "late frames bound distant work without starving the next bounce or timing idle gaps");
         for(int i=0;i<40;i++)budget=ShadowDevice.NextBudget(budget,15);
-        check(budget==5 && ShadowDevice.ReturnRows(16,.01,budget)==48 &&
+        check(budget==5 && ShadowDevice.ReturnRows(16,.01,budget)==32 &&
             ShadowDevice.ReturnRows(16,0,budget)==16 && ShadowDevice.TraceRows(256,255,1,budget)==1,
             "recovered cadence raises the row budget and still completes the exact last row");
         check(ShadowDevice.PatchBudget(16.7)==3 && ShadowDevice.PatchBudget(21)==2 &&

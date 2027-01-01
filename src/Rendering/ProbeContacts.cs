@@ -382,8 +382,9 @@ internal sealed unsafe partial class ShadowDevice
         SurfaceSheet? seed=null;
         if(full)sheet.Source=new(map);
         int prior=sheet.Epoch;
-        if(paged && pinned!=null && pinned!=sheet && pinned.Epoch>=map.Layout &&
-            (full || pinned.Epoch>prior) &&
+        // A returning sheet has its own row epochs. Replay its changed runs
+        // directly instead of copying a long span between GPU frames.
+        if(paged && full && pinned!=null && pinned!=sheet && pinned.Epoch>=map.Layout &&
             pinned.Source!=null && pinned.Source.TryGetTarget(out var source) && source==map)
         {
             seed=pinned;
@@ -581,6 +582,8 @@ internal sealed unsafe partial class ShadowDevice
         int paired=returnFramesLeft>0?map.Rows:partial?receiveRow:0;
         int Work(int row)=>full?9:ReturnStage(map.NewerPaint(row,gatheredEpoch),local?[row]==true);
         V4("retainReturn",full?default:gatheredRegion.Bounds);
+        number(V("lastGather"),gatheredEpoch);
+        if(full || partial && receiveRow==0)linkWriting=linkActive;
         for(int row=0;row<map.Rows;)
         {
             int mode=Work(row);
