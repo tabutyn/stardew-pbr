@@ -101,6 +101,7 @@ internal static class RoomChecks
             int p=((16*(k.Tile/k.Columns)+y)*art.Width+16*(k.Tile%k.Columns)+x)*4;
             return art.Bytes[p+3]>=128 && RoomBorder.TimberInk(k,x,y,art.Bytes[p],art.Bytes[p+1],art.Bytes[p+2]);
         }
+        var cutaways=world.RoomTiles.Values.Where(p=>p.Trim is {Cutaway:true}).Select(p=>(p.X,p.Y)).ToHashSet();
         foreach(var ((x,y),a) in caps)
         {
             void Check(int dx,int dy)
@@ -108,9 +109,7 @@ internal static class RoomChecks
                 int row=y+dy;
                 // A cutaway represents art behind the rear wall. The
                 // first real side piece must touch the rear elbow itself.
-                while(dy==1 && (world.RoomTiles.GetValueOrDefault((x,row,"Front")).Trim is {Cutaway:true} ||
-                    world.RoomTiles.GetValueOrDefault((x,row,"Buildings")).Trim is {Cutaway:true} ||
-                    world.RoomTiles.GetValueOrDefault((x,row,"Back")).Trim is {Cutaway:true}))row++;
+                while(dy==1 && cutaways.Contains((x,row)))row++;
                 if(!caps.TryGetValue((x+dx,row),out var b))return;
                 if(!Enumerable.Range(0,16).Any(i=>Ink(a.Key,dx==1?15:i,dy==1?15:i) &&
                     Ink(b.Key,dx==1?0:i,dy==1?0:i)))return;
@@ -122,7 +121,7 @@ internal static class RoomChecks
                     RoomBorder.Find(a.Key)?.Joint is RoomBorder.Joint.ExitLeft or RoomBorder.Joint.ExitRight;
                 if(step!=0 && !landing || !a.Top.Any(p=>p.Z>b.Base && p.Z+step>a.Base &&
                     b.Top.Contains((p.X+dx,p.Y+dy,p.Z+step))))
-                    throw new InvalidDataException($"Broken trim at ({x},{y}) {a.Key} to {b.Key}");
+                    throw new InvalidDataException($"Broken trim at ({x},{y}) {a.Key} level {a.Base} to {b.Key} level {b.Base}");
                 TrimJoints++;
             }
             Check(1,0);Check(0,1);
@@ -315,9 +314,11 @@ internal static class RoomChecks
                 if(isolated.Add((key,piece.Role)))
                 {
                     var (center,diameter)=draw.Bounds();
-                    const int size=48;
+                    // A one-pixel diagonal tip can belong to a board
+                    // several tiles tall. Sample at least twice per texel.
+                    int size=Math.Max(48,2*(int)Math.Ceiling(1.4f*diameter));
                     var camera=new Survey(scene.W,scene.H,new(24,35),false,new uint[size*size],
-                        lens:new OrbitLens(size,size,center,new(24,24),36/diameter),
+                        lens:new OrbitLens(size,size,center,new(size/2,size/2),size*.75f/diameter),
                         mesh:mesh,paint:false,calibration:Reconstruction.Game)
                         {OnlyRoomSprite=draw,PickOwners=new int[size*size]};
                     camera.Draw(scene);

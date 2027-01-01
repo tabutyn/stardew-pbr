@@ -55,6 +55,7 @@ internal readonly record struct Contact(Vector3 Point,Vector3 Normal,Form Form,i
 
 internal readonly record struct Proxy(Sprite Art,Form Form,float Front,float Depth,Structure? Mesh=null,int Lift=0)
 {
+    internal bool RoomShell {get;init;}=false;
     public bool Descending=>Art.Kind==Kind.DescendingRidge;
     public float Crest(float x)=>MapGeometry.Lift*Math.Clamp((Art.X+Width-x)/Width,0,1);
     public bool Diagonal=>Art.Kind==Kind.DiagonalRidge;

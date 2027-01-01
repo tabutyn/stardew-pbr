@@ -472,6 +472,9 @@ internal sealed class Scene
     internal float TerrainSupport(Proxy p)
     {
         if(Terrain==null)return 0;
+        // All pieces of a room meet on its floor or explicitly raised
+        // landing. A water cell below one board must not sink that board.
+        if(p.RoomShell)return Terrain.Tile(Math.Clamp(p.Art.X,0,W-1),Math.Clamp(p.Art.Y,0,H-1)).NativeWalk??0;
         if(p.Art.FurnitureFoot is { } foot)return Terrain.Support(foot.X,foot.Y);
         if(GorgeBridge.Model(p.Art.Design) && Terrain.GorgeFoundation(p.Art.X,(int)p.Front) is float foundation)
             return foundation;
@@ -828,13 +831,13 @@ internal sealed class Scene
                 if(!part.Standing)continue;
                 var body=part.Panel;
                 var proxy=Proxies[id];
-                Proxies[id]=proxy with {Form=Form.Box,Front=proxy.Art.Y+16,Depth=body.Depth,Mesh=body};
+                Proxies[id]=proxy with {Form=Form.Box,Front=proxy.Art.Y+16,Depth=body.Depth,Mesh=body,RoomShell=true};
             }
             foreach(var (id,trim) in frame.World.RoomTrim)
             {
                 var proxy=Proxies[id];
                 var cap=frame.World.RoomParts[id].Asset.Return(trim);
-                Proxies[id]=proxy with {Form=Form.Box,Depth=cap.Depth,Mesh=cap};
+                Proxies[id]=proxy with {Form=Form.Box,Depth=cap.Depth,Mesh=cap,RoomShell=true};
             }
             frame.Profiles?.Fit(Proxies,frame.DetachedCliffs);
             SpriteSkin.Fit(frame,Proxies);

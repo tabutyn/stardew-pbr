@@ -223,6 +223,30 @@ internal static class PerimeterChecks
             RoomSprite.Get(Border(p.Key.X,p.Key.Y)!.Value).Return(p.Value.Trim).WorldFaces.Length>0) &&
             RoomBorder.Read(9,13,(x,y)=>x==3?Border(x,y):null)==null,
             "source trim binds its own baked sockets and an isolated stamp cannot create a perimeter");
+        RoomKey Dock(int tile)=>new("boattunneltiles",10,tile);
+        var quay=RoomBorder.Read(7,9,(x,y)=>(x,y) switch {
+            (1,1)=>Dock(0),(2 or 3,1)=>Dock(3),(4,1)=>Dock(9),
+            (1,2)=>Dock(10),(1,3)=>Dock(20),(1,4)=>Dock(30),(1,5)=>Dock(40),
+            _=>null
+        })!;
+        check(quay.Faces[(3,4)].Bottom==73 && quay.Caps[(1,3)].Trim.Cutaway &&
+            quay.Caps[(1,4)].Trim.Timber is {Start:9,Offset:0} &&
+            quay.Caps[(1,5)].Trim.Timber is {Start:0,Offset:0},
+            "a wall ending nine pixels into the last course shares its exact seat with the first exposed rail");
+        var foot=RoomSprite.Get(Dock(30)).Return(quay.Caps[(1,4)].Trim).WorldFaces;
+        check(foot.Min(f=>Math.Min(f.A.Z,Math.Min(f.B.Z,f.C.Z)))==Terrain.DefaultWater &&
+            foot.Max(f=>Math.Max(f.A.Z,Math.Max(f.B.Z,f.C.Z)))==41,
+            "waterfront boards keep their ceiling level while reaching below the deck to the water");
+        RoomKey Jewel(int tile)=>new("deserttiles",16,tile);
+        var turn=RoomBorder.Read(10,12,(x,y)=>(x,y) switch {
+            (1 or 2,1)=>Jewel(329),(3,1)=>Jewel(330),(3,2 or 3)=>Jewel(346),
+            (3,4)=>Jewel(360),(4 or 5,4)=>Jewel(329),(6,4)=>Jewel(362),
+            (1,9)=>Jewel(360),(2,9)=>Jewel(361),
+            _=>null
+        })!;
+        check(turn.Caps[(3,2)].Trim.Timber is {Offset:48} && turn.Caps[(3,4)].Trim.Timber is {Panel:true} &&
+            turn.Faces[(3,7)].Bottom==128 && turn.Caps[(1,9)].Trim.Timber is {Offset:0,Panel:false},
+            "a repeated corner ornament follows its connected rail and header or sill");
         RoomKey Rail(int tile)=>new("towninterior_2",32,tile);
         var wing=RoomBorder.Read(8,12,(x,y)=>(x,y) switch {
             (1,1)=>Rail(829),(2 or 3,1)=>Rail(826),(4,1)=>Rail(831),

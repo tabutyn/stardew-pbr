@@ -14,6 +14,7 @@ internal sealed partial class InteriorBuilder
     readonly Dictionary<(int X,int Y),List<Cell>> borderTiles=new();
     readonly Dictionary<(int X,int Y),IndoorWall.Trim> borders=new();
     readonly HashSet<(int X,int Y)> floor=new();
+    readonly Dictionary<(int X,int Y),bool[]> exterior=new();
     internal IEnumerable<RoomPiece> Pieces=>pieces.Values.SelectMany(list=>list);
     internal RoomPerimeter? Perimeter {get;}
     readonly IndoorWall.Span[] wallSpans=Array.Empty<IndoorWall.Span>();
@@ -350,8 +351,10 @@ internal sealed partial class InteriorBuilder
                 IndoorWall.Span? wall=null;
                 if(trim==null && !key.Flooring && mounts.TryGetValue((x,y),out var mount) &&
                     (key.Paper || !Paper(x,y) || layer!=back) &&
-                    !(layer==back && ground.Contains(key) && Source(buildings,x,y) is { } over &&
-                        RoomSprite.Find(over) is {Full:true} && Owner(buildings!.Tiles[x,y],x,y)==null))wall=mount;
+                    !(layer==back && Source(buildings,x,y) is { } over &&
+                        (ground.Contains(key) && RoomSprite.Find(over) is {Full:true} ||
+                         shaped && Perimeter!=null && mount.Bottom<16*(y+1) && !key.Paper) &&
+                        Owner(buildings!.Tiles[x,y],x,y)==null))wall=mount;
                 if(site is { } frame && IndoorWall.Model(frame.Design))
                 {
                     // Existing building registrations identify the bearing,
@@ -471,6 +474,13 @@ internal sealed partial class InteriorBuilder
             if(!floor.Contains((x,y)))continue;
             foreach(var part in parts)
             {
+                if(part.Trim is {Cutaway:false,Timber:not null} && RoomBorder.Draft(part.Asset.Key)>0)
+                {
+                    var name=map.GetLayer(part.Layer).Tiles[x,y].TileSheet.ImageSource;
+                    if(Pixels(name,part.Asset.Key) is { } mask)
+                        exterior[(x,y)]=Array.ConvertAll(mask,p=>p>>24==255 &&
+                            RoomBorder.Matte(part.Asset.Key,(byte)p,(byte)(p>>8),(byte)(p>>16)));
+                }
                 if(part.Standing || part.Trim!=null || part.Fixture!=null || !part.Asset.Full)continue;
                 var key=part.Asset.Key;
                 if(!blank.TryGetValue(key,out bool outside))
@@ -576,6 +586,7 @@ internal sealed partial class InteriorBuilder
         int x=u/16,y=v/16;
         if(!HasWalls)return false;
         if(!floor.Contains((x,y)))return true;
+        if(exterior.TryGetValue((x,y),out var mask) && mask[16*(v&15)+(u&15)])return true;
         if(feet.TryGetValue((x,y),out int foot))return v<foot;
         return Perimeter?.Behind.Contains((x,y))==true;
     }

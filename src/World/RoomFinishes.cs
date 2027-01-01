@@ -127,7 +127,9 @@ internal sealed class RoomFinishes
         int z=(int)MathF.Floor(point.Z-foundation);
         if(finishes.TryGetValue(owner,out var strip))
         {
-            int row=Math.Clamp(z,0,strip.Height-1)*16;
+            // Keep the narrow bright line at the surface. Below the
+            // water continue the wet board behind it.
+            int row=Math.Min(z<0?1:z,strip.Height-1)*16;
             for(int offset=0;offset<16;offset++)
             {
                 uint color=strip.Pixels[row+((u+offset)&15)];

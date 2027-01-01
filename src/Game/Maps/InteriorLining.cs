@@ -13,16 +13,16 @@ internal sealed partial class InteriorBuilder
         {
             var key=new RoomKey(IndoorWall.AtlasKey(sheet.ImageSource),sheet.SheetWidth,0);
             if(RoomBorder.Lining(key) is not { } patches || finishes.ContainsKey(key.Sheet))continue;
-            var strip=new uint[256*patches.Length];
+            var strip=new uint[16*patches.Sum(p=>p.Rows)];
             int row=0;
             foreach(var patch in patches)
             {
                 if(pixels(sheet.ImageSource,key with {Tile=patch.Tile}) is not { } ink)break;
-                for(int y=0;y<16;y++,row++)
+                for(int y=0;y<patch.Rows;y++,row++)
                 for(int x=0;x<16;x++)
                     strip[strip.Length-(row+1)*16+x]=ink[16*y+patch.Left+x%patch.Width];
             }
-            if(row==patches.Length*16)finishes.Add(key.Sheet,strip);
+            if(row*16==strip.Length)finishes.Add(key.Sheet,strip);
         }
     }
 

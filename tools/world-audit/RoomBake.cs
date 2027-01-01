@@ -118,12 +118,11 @@ internal static class RoomBake
                 for(int x=0;x<16;x++)
                     if(y+(bend<0?x:15-x)>=15)mask[x,y]=false;
             }
-            foreach(int h in new[]{16,29,32,45,48,61,64})
+            foreach(int h in shape is { } part?new[]{part.Rise}:new[]{16,29,32,45,48,61,64})
             {
                 var sockets=new HashSet<Board>();
                 if(shape is { } source)
                 {
-                    if(h!=source.Rise)continue;
                     sockets.UnionWith(RoomBorder.Sockets(source));
                 }
                 else if(id is 2 or 10 or 2121 or 2126)sockets.Add(new(h,0,true));
@@ -146,7 +145,7 @@ internal static class RoomBake
                 }
                 foreach(var board in sockets)
                 {
-                    var faces=BoardModel(mask,h,board);
+                    var faces=BoardModel(mask,h,board,RoomBorder.Draft(key));
                     writer.Write(key.Sheet);writer.Write(key.Columns);writer.Write(key.Tile);
                     writer.Write((byte)h);writer.Write((byte)board.Offset);writer.Write((sbyte)board.Start);writer.Write(board.Panel);
                     writer.Write((ushort)faces.Count);
@@ -160,7 +159,7 @@ internal static class RoomBake
         file.Write(data.ToArray());
     }
 
-    static List<Facet> BoardModel(bool[,] mask,int height,Board board)
+    static List<Facet> BoardModel(bool[,] mask,int height,Board board,int draft)
     {
         var faces=new List<Facet>();
         bool Solid(int x,int y)=>x>=0 && x<16 && y>=board.Start && y<16 && mask[x,Math.Max(0,y)];
@@ -171,7 +170,7 @@ internal static class RoomBake
         }
         void Edge(Vector3 a,Vector3 b,Vector3 n)
         {
-            var up=height*Vector3.UnitZ;
+            var up=(height+draft)*Vector3.UnitZ;
             Quad(a-up,b-up,b,a,n);
         }
         // Keep the native coverage at pixel centers, but connect
@@ -225,12 +224,22 @@ internal static class RoomBake
                     while(Solid(x,b) && !Turn(x,b) && !Solid(x+d,b))b++;
                     Edge(P(u,d>0?y:b),P(u,d>0?b:y),d*Vector3.UnitX);
                 }
-                if(!Solid(x,y+d) && (!Solid(x-1,y) || Solid(x-1,y+d) || Turn(x-1,y)) &&
-                    !(d>0 && y+board.Offset==15+height && board.Panel))
+                if(!Solid(x,y+d) && (!Solid(x-1,y) || Solid(x-1,y+d) || Turn(x-1,y)))
                 {
                     int r=x+1,v=d>0?y+1:y;
                     while(Solid(r,y) && !Turn(r,y) && !Solid(r,y+d))r++;
-                    Edge(P(d>0?r:x,v),P(d>0?x:r,v),d*Vector3.UnitY);
+                    if(d>0 && y+board.Offset==15+height && board.Panel)
+                    {
+                        // The panel owns this side down to its foot.
+                        // Recess the immersed backing behind any pilings
+                        // that protrude below the painted waterline.
+                        if(draft==0)continue;
+                        var a=new Vector3(r,v+board.Offset-17,0);
+                        var b=new Vector3(x,a.Y,0);
+                        var depth=draft*Vector3.UnitZ;
+                        Quad(a-depth,b-depth,b,a,Vector3.UnitY);
+                    }
+                    else Edge(P(d>0?r:x,v),P(d>0?x:r,v),d*Vector3.UnitY);
                 }
             }
         }
