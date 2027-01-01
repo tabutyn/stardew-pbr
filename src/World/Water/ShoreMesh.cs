@@ -99,6 +99,70 @@ internal sealed class ShoreTile : ShoreMesh
         (dry(x-1,y-1)?Dry.NW:0) | (dry(x+1,y-1)?Dry.NE:0) |
         (dry(x+1,y+1)?Dry.SE:0) | (dry(x-1,y+1)?Dry.SW:0);
 
+    // A fitted bank uses half-texel knots. At an integral corner
+    // the diagonal runs from A to C, including on a clipped panel.
+    readonly float[]? knots;
+    internal bool Fitted=>knots!=null;
+    internal float Corner(int u,int v)
+    {
+        int a=u==0?0:u==16?17:u,b=v==0?0:v==16?17:v;
+        int start=b*18+a,end=start+(u is >0 and <16?1:0)+(v is >0 and <16?18:0);
+        return .5f*(knots![start]+knots[end]);
+    }
+
+    // Only the boundary of the cut needs subdivision. Split both
+    // triangles at their midpoints, retaining the original diagonal
+    // and exact heights. A water texel is never extended under rock.
+    internal IEnumerable<Panel> Exposed(Func<int,int,bool> keep)
+    {
+        foreach(var panel in Panels)
+        {
+            var (a,b,c,d)=panel;
+            int left=(int)a.X,right=(int)MathF.Ceiling(c.X);
+            int top=(int)(a.Y-a.Z),bottom=(int)MathF.Ceiling(c.Y-c.Z);
+            bool first=keep(left,top),mixed=false;
+            for(int y=top;y<bottom && !mixed;y++)
+            for(int x=left;x<right;x++)
+                if(keep(x,y)!=first){mixed=true;break;}
+            if(!mixed)
+            {
+                if(first)yield return panel;
+                continue;
+            }
+            // The grid combines only coplanar horizontal panels.
+            if(a.Z==b.Z && b.Z==c.Z && c.Z==d.Z)
+            {
+                for(int y=top;y<bottom;y++)
+                for(int x=left;x<right;x++)
+                {
+                    if(!keep(x,y))continue;
+                    float u=Math.Max(x,a.X),v=Math.Min(x+1,c.X);
+                    float n=Math.Max(y+a.Z,a.Y),s=Math.Min(y+1+a.Z,c.Y);
+                    yield return new(new(u,n,a.Z),new(v,n,a.Z),new(v,s,a.Z),new(u,s,a.Z));
+                }
+                continue;
+            }
+            Vector3 n0=(a+b)*.5f,s0=(c+d)*.5f,w=(a+d)*.5f,e=(b+c)*.5f,m=(a+c)*.5f;
+            if(keep(left,top))yield return new(a,n0,m,w);
+            if(keep(right-1,top))yield return new(n0,b,e,m);
+            if(keep(left,bottom-1))yield return new(w,m,s0,d);
+            if(keep(right-1,bottom-1))yield return new(m,e,c,s0);
+        }
+    }
+
+    // At a hard outlet the bank ends vertically. Both sides of
+    // the joint have a vertex at the same X and different heights.
+    internal ShoreTile(int level,ushort bank):base(0,0,16,16,level)
+    {
+        for(int u=0;u<16;)
+        {
+            bool Land(int x)=>(bank&(1<<x))!=0;
+            int start=u,z=Land(u)?0:level;
+            while(++u<16 && Land(u)==Land(start)){}
+            Add(new(new(start,z,z),new(u,z,z),new(u,16+z,z),new(start,16+z,z)));
+        }
+    }
+
     // Split only where the slope changes. The end knots at 0 and 16
     // coincide across tiles, the inner knots are texel centers.
     internal ShoreTile(int level,float[] grid):base(0,0,16,16,level)
@@ -132,6 +196,7 @@ internal sealed class ShoreTile : ShoreMesh
             for(int b=y;b<v;b++)used.Slice(b*17+x,u-x).Fill(true);
             Add(new(Point(x,y),Point(u,y),Point(u,v),Point(x,v)));
         }
+        if(Panels.Count>1)knots=grid;
     }
 
     // Endpoints are a contract between adjacent cells. Only the interior

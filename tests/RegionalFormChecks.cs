@@ -14,7 +14,7 @@ internal static class RegionalFormChecks
         var shore=new ShoreFit();
         var ink=new ShoreFit.Contact[256];
         for(int j=0;j<256;j++)if(j%16<7)ink[j]=ShoreFit.Contact.Bank;
-        shore.Add(0,0,new(Dry.W,-8,ink,Timber:Dry.S));
+        shore.Add(0,0,new(Dry.W,-8,ink,Masked:Dry.S));
         shore.Solve(pond:true);
         var bend=shore.Mesh(0,0);
         check(bend.Height(3,15)>-4 && bend.Height(12,15)==-8 &&

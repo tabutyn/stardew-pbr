@@ -31,6 +31,7 @@ internal class ShoreAtlas
 
 internal sealed class ShorePlan
 {
+    internal const int Margin=3;
     readonly int w,h;
     readonly WorldGeometry world;
     readonly TerrainLayout layout;
@@ -201,8 +202,7 @@ internal sealed class ShorePlan
         {
             // The shore solve crosses tile boundaries. Keep both sides of
             // the joint and their immediate neighbours even in a small crop.
-            const int margin=3;
-            for(int ring=1;ring<=margin;ring++)
+            for(int ring=1;ring<=Margin;ring++)
             {
                 for(int x=-ring;x<columns+ring;x++)
                 {
@@ -316,9 +316,6 @@ internal sealed class ShorePlan
                 pad=new(read(padSheet.ImageSource),25,above.TileIndex,"outdoorstilesheet");
             bool belowCliff=terrainSprites.UsesAssets && terrainSprites.RockOverBed(x,y) ||
                 inside && profiles.WetCliffs.Any(cliff=>cliff.Contains(tx*16,ty*16));
-            // Town's shadow overlay is not bank paint. A plain river
-            // floor beside a bridge stays submerged even in winter.
-            bool spillway=world.Fall is {Compact:false,Wide:false} && x is >=93 and <=96 && y is 0 or 1 or 5;
             // The tip of a submerged pair has no dry neighbour of its
             // own. Its stone colours must not seed another island.
             bool submergedTip=y>0 && back is {TileSheet:{SheetWidth:16} shoal} &&
@@ -338,7 +335,7 @@ internal sealed class ShorePlan
                     world.BedArt.Add(LakeDecor.Cut(tx*16,ty*16,back.TileIndex,Sample));
                 }
             }
-            bool openRiver=seaFloor || submergedTip || submerged || spillway ||
+            bool openRiver=seaFloor || submergedTip || submerged || world.Fall?.PoolTile(tx*16,ty*16)==true ||
                 back!=null && ShoreFit.OpenBed(ShoreCatalog.Family(back.TileSheet.ImageSource),
                     back.TileSheet.SheetWidth,back.TileIndex,above!=null) || layout==TerrainLayout.Town && edges==0 &&
                 back is {TileSheet:{SheetWidth:25} riverSheet,TileIndex:>=1227 and <=1324} &&
@@ -350,10 +347,13 @@ internal sealed class ShorePlan
             // Uncatalogued water uses the same shared edges without
             // guessing which of its decorations represents the bank.
             var sprite=timber!=null?null:Sprite(above)??(rock==null?Sprite(back):null);
-            // An entirely wet Back frame remains open even next to a
-            // collision tile whose atlas cell contains no visible ink.
-            bool openSea=openRiver || belowCliff || sprite==null && back!=null && SeaInk(back,false) &&
+            // Only a registered bank profile supplies dry land below a
+            // transparent cliff. A rippling floor or a second layer of
+            // rock must leave the cutouts open to the bed underneath.
+            bool bank=sprite is {Family:"outdoorstilesheet",Columns:25} shore && ShoreCap.NorthBank(shore.Id);
+            bool openSea=openRiver || belowCliff && !bank || sprite==null && back!=null && SeaInk(back,false) &&
                 (above==null || SeaInk(above,true));
+            if(world.Fall?.Inlet(tx*16,ty*16) is >0)openSea=false;
             var cap=sprite?.Family=="beach" && front!=null && x<front.LayerWidth && y<front.LayerHeight
                 ?Sprite(front.Tiles[x,y]):null;
             // A mitred parapet stamp contains shore, air and stone.
@@ -406,7 +406,7 @@ internal sealed class ShorePlan
         // solve as pond corners, including crops with only a painted lip.
         bool pond=(standard || TownBanks) && nativeRock ||
             layout==TerrainLayout.Forest && coast.Values.Any(c=>c.Art?.Family=="outdoorstilesheet" || c.Rock.HasValue);
-        bool native=nativeRock || coast.Values.Concat(coastBorder.Values)
+        bool native=world.Fall!=null || nativeRock || coast.Values.Concat(coastBorder.Values)
             .Any(cell=>cell.Art.HasValue || cell.OpenSea || cell.Pad.HasValue);
         var fallback=new Dictionary<(Dry,int),ShoreTile>();
         HashSet<uint>? ground=null;
@@ -506,6 +506,17 @@ internal sealed class ShorePlan
                     }
                 }
             }
+            if(world.Fall?.Inlet(x*16,y*16) is ushort lip)
+            {
+                // The sides of the throat belong to the upper shelf.
+                // Feed their actual silhouette to the ordinary bank fit.
+                ink=new ShoreFit.Contact[256];
+                for(int u=0;u<16;u++)
+                    if((lip&(1<<u))!=0)
+                        for(int i=u;i<256;i+=16)ink[i]=ShoreFit.Contact.Land;
+                fit.Add(x,y,new(cell.Edges&~Dry.S,cell.Level,ink,Masked:Dry.S));
+                return;
+            }
             bool sand=world.BeachTide && cell.Level==TidalArt.BeachWater &&
                 cell.Art?.Family is "island_tilesheet_1" or "beach";
             bool approach=cell.Cap is {Family:"town",Id:940 or 949};
@@ -518,7 +529,9 @@ internal sealed class ShorePlan
         {
             if((uint)x>=columns || (uint)y>=(h+15)/16)continue;
             int i=y*columns+x;
-            if(coast.TryGetValue(i,out var cell) && cell.OpenSea)
+            if(coast.TryGetValue(i,out var cell) && world.Fall?.Inlet(x*16,y*16) is ushort lip)
+                fitted[i]=new ShoreTile(cell.Level,lip);
+            else if(cell.OpenSea)
             {
                 // Open ocean reaches the seam at its own height. Blending
                 // it to the land above a painted cliff makes a false tier.

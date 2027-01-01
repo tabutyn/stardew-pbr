@@ -9,6 +9,15 @@ internal sealed partial class Terrain
     internal (Vector3 Top,Vector3 Bottom) GroundEdge(int i,int x,int y,float side)
     {
         float TiltedRow(int j)=>j/w+.5f+Bed(j)+side*Slope(j);
+        // A lighting tangent is not an edge of the fitted triangle.
+        // Sample its actual knots, including a tile split by a cliff.
+        int col=i%w;
+        if(coast!=null && BankSurface(col,y) is {Fitted:true} bank && !Plank(i) && !Instanced(col,y))
+        {
+            int u=x-(col&~15),v=y&15,lift=ShoreLevel(col,y);
+            float a=bank.Corner(u,v)+lift,b=bank.Corner(u,v+1)+lift;
+            return (new(x,y+a,a),new(x,y+1+b,b));
+        }
         if(HasCorners(i))
         {
             var cell=Corners(i);

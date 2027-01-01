@@ -64,7 +64,7 @@ internal sealed partial class SpriteLandscape
 
     // Lay whole units in courses. Round outwards by less than one unit
     // at a fractional socket. The camera never affects their dimensions.
-    static IEnumerable<CliffBlock> Course(int x,float y,float z,int side,int depth,int height)
+    internal static IEnumerable<CliffBlock> Course(int x,float y,float z,int side,int depth,int height)
     {
         static int Unit(int remaining)=>1<<BitOperations.Log2((uint)Math.Min(CliffBlock.Limit,remaining));
         for(int h=0;h<height;h+=Unit(height-h))

@@ -19,14 +19,6 @@ internal sealed class WaterfallPlan
         this.region=region;
     }
 
-    internal void Add(int x,int y,Tile tile)
-    {
-        if(!flowPaint.TryGetValue((x,y),out var frames))flowPaint[(x,y)]=frames=new();
-        if(tile is AnimatedTile animated)
-            foreach(var frame in animated.TileFrames)frames.Add(frame.TileIndex);
-        else frames.Add(tile.TileIndex);
-    }
-
     internal static Tile? FlowTile(MapLayer? layer,int x,int y)=>layer!=null && (uint)x<layer.LayerWidth &&
         (uint)y<layer.LayerHeight?layer.Tiles[x,y]:null;
     static bool FlowAsset(Tile tile)=>tile.TileSheet.SheetWidth==36 && FlowSheet(tile.TileSheet.ImageSource);
@@ -35,20 +27,25 @@ internal sealed class WaterfallPlan
     // below them. No map name or absolute placement is part of the stamp.
     internal void ReadStreamFall(MapLayer? front,MapLayer? always,Func<TileSheet,ShoreAtlas> read)
     {
-        if(front==null)return;
-        // Wide sheets are positioned by the animation itself. Scan
-        // full rows even when the camera clips the first column.
-        int Frame(int x,int y)=>FlowTile(front,x,y) is AnimatedTile a && FlowAsset(a) &&
-            a.TileFrames.Length==RiverFall.FrameCount && a.FrameInterval==RiverFall.Interval
-            ?a.TileFrames[0].TileIndex:-1;
-        for(int y=Math.Max(0,region.Y/16-6);y<Math.Min(front.LayerHeight,(region.Y+h+15)/16);y++)
-        for(int x=1;x<front.LayerWidth;x++)
+        if((front??always) is not { } bounds)return;
+        // The splash can live on Front with the inlet on AlwaysFront.
+        // Follow the animated frames across layers, ignoring still spray.
+        int Frame(int x,int y)
+        {
+            int At(MapLayer? layer)=>FlowTile(layer,x,y) is AnimatedTile a && FlowAsset(a) &&
+                a.TileFrames.Length==RiverFall.FrameCount && a.FrameInterval==RiverFall.Interval
+                ?a.TileFrames[0].TileIndex:-1;
+            int top=At(always);
+            return top>=0?top:At(front);
+        }
+        for(int y=Math.Max(0,region.Y/16-6-ShorePlan.Margin);y<Math.Min(bounds.LayerHeight,(region.Y+h+15)/16+ShorePlan.Margin);y++)
+        for(int x=1;x<bounds.LayerWidth;x++)
         {
             if(Frame(x,y) is not (145 or 409))continue;
             int columns=RiverFall.WidthAt(Frame,x,y);
             if(columns!=0)ReadFall(x-1,y,RiverFall.Cascade(columns),columns*7-8,front,always,read);
         }
-        if(world.Fall!=null)return;
+        if(front==null || world.Fall!=null)return;
         var course=RiverFall.Stream;
         for(int y=Math.Max(1,region.Y/16-3);y<Math.Min(front.LayerHeight,(region.Y+h+15)/16+1);y++)
         for(int x=Math.Max(1,region.X/16-2);x<Math.Min(front.LayerWidth,(region.X+w+15)/16+1);x++)
@@ -63,11 +60,14 @@ internal sealed class WaterfallPlan
 
     // Copy both layers in native draw order. Keep the fallback paint
     // intact when a custom sheet or sequence does not match the course.
-    internal bool ReadFall(int tx,int ty,RiverFall.Course course,int expected,MapLayer? front,MapLayer? always,
+    bool ReadFall(int tx,int ty,RiverFall.Course course,int expected,MapLayer? front,MapLayer? always,
         Func<TileSheet,ShoreAtlas> read)
     {
-        if(region.X>=tx*16+course.Width || region.X+w<=tx*16 ||
-            region.Y>=ty*16+course.Height || region.Y+h<=ty*16)return false;
+        // A feeder outside the crop still sets boundary conditions for
+        // the neighbouring shore. Read the same margin as the shore fit.
+        int reach=course==RiverFall.Stream?0:ShorePlan.Margin*16;
+        if(region.X>=tx*16+course.Width+reach || region.X+w+reach<=tx*16 ||
+            region.Y>=ty*16+course.Height+reach || region.Y+h+reach<=ty*16)return false;
         var frames=Enumerable.Range(0,course.Frames)
             .Select(_=>new uint[course.Width*course.Height]).ToArray();
         var keys=new Dictionary<(int,int),HashSet<int>>();
@@ -109,7 +109,7 @@ internal sealed class WaterfallPlan
         return true;
     }
 
-    internal static bool FlowSheet(string name)=>ShoreCatalog.Family(name).Equals("Waterfalls",StringComparison.OrdinalIgnoreCase);
+    static bool FlowSheet(string name)=>ShoreCatalog.Family(name).Equals("Waterfalls",StringComparison.OrdinalIgnoreCase);
 
     internal bool FlowPaint(string asset,int x,int y,int u,int v)=>flowPaint.Count!=0 && FlowSheet(asset) &&
         flowPaint.TryGetValue((x,y),out var frames) && frames.Contains(v/16*36+u/16);

@@ -76,6 +76,16 @@ internal static class ConnectedCourseChecks
                 wall.At(x,3).Level-wall.At(x,8).Level==1),
             "painted infills preserve a continuous wall without phantom landing fields");
 
+        var terrace=Build(13,25,b=>
+        {
+            for(int x=0;x<8;x++)Stack(b,x,2,468,493,518,493,518,493,518,543);
+            for(int x=8;x<13;x++)Stack(b,x,6,468,493,518,543);
+        });
+        check(terrace.Socket(15,31).D==CliffSpan.Rise(8) && terrace.Socket(192,95).D==56 &&
+            terrace.Socket(15,160).A==0 && terrace.Socket(192,160).A==0 &&
+            Enumerable.Range(1,12).All(x=>terrace.Socket(x*16-1,16).B==terrace.Socket(x*16,16).A),
+            "one upper field grades between measured course heights without moving the common foot");
+
         var inserts=Build(4,12,b=>
         {
             for(int x=0;x<4;x++)
@@ -474,16 +484,38 @@ internal static class ConnectedCourseChecks
                 land.OpenWater(j) && land.Height(j)==-8 && !land.Instanced(x,y);
         }),"transparent cap pixels expose the water plane and share no triangle with the stone");
 
+        var sloping=(ShoreTile?[])sea.Clone();
+        var knots=Enumerable.Range(0,324).Select(i=>-(i%18)*(i%18)/40f).ToArray();
+        var slope=sloping[cell]=new ShoreTile(-8,knots);
+        var mixed=new Terrain(f with {World=new(){Coast=sloping}},tiles);
+        var (left,top,published)=mixed.CutBanks.Single();
+        var visible=published.Exposed((u,v)=>mixed.BankInk(left+u,top+v)).ToArray();
+        float area=visible.Sum(p=>(p.C.X-p.A.X)*(p.C.Y-p.C.Z-p.A.Y+p.A.Z));
+        int edge=(top+12)*w+left+7;
+        check(slope==published && Math.Abs(area-136)<.001f &&
+            mixed.GroundEdge(edge,left+7,top+12,-.5f).Bottom.Z==.5f*(knots[13*18+7]+knots[14*18+8]) &&
+            visible.All(p=>p.A.Z>=-8 && p.A.Z<=0 && p.C.Y>=p.B.Y && p.D.Y>=p.A.Y),
+            "rock coverage clips the real bank panels and preserves shared vertices at the cut");
+
         var course=RiverFall.Cascade(4);
         var frames=Enumerable.Range(0,course.Frames)
             .Select(_=>Enumerable.Repeat(0xff6699bbu,course.Width*course.Height).ToArray()).ToArray();
         var drop=new RiverFall(default,frames,0,0,course);
+        // A throat can be asymmetric. The union of poses determines
+        // which stone is exposed, even on a translated capture.
+        var cut=new uint[course.Width*course.Height];
+        Array.Fill(cut,0xffabcdefu,course.Width*16+23,20);
+        var spill=new RiverFall(new(16,32,128,128),new[]{cut},48,48,course);
+        check(spill.Inlet(48,16)==127 && spill.Inlet(64,16)==0xf800 &&
+            spill.InletSides(-8).SequenceEqual(new CliffBlock[]{
+                new(55,88,56,1,16,8),new(75,88,56,-1,16,8)}) &&
+            !drop.InletSides(-8).Any(),"a translated inlet seats two rigid stone ends on its real painted edges");
         var withFall=new Terrain(f with {World=new(){Fall=drop}},tiles);
         check(withFall.PublishedRocks().Single() is {Draw:null,Exclusion:"waterfall"} &&
             Enumerable.Range(0,256).All(i=>{
                 int x=col*16+i%16,y=row*16+i/16,j=y*w+x;
                 return withFall.SourceAt(j)==SurfaceInput.Waterfall && !withFall.Instanced(x,y) &&
-                    Math.Abs(withFall.Height(j)-.5f*(drop.Point(0,y).Z+drop.Point(0,y+1).Z)+.25f)<.001f;
+                    Math.Abs(withFall.Height(j)-.5f*(drop.Point(0,y).Z+drop.Point(0,y+1).Z))<.001f;
             }),"only the placed waterfall can replace a full column and its projected support");
     }
 

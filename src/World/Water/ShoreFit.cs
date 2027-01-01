@@ -91,12 +91,12 @@ internal sealed class ShoreFit
         return result;
     }
 
-    internal readonly record struct Stamp(Dry Edges,int Level,Contact[]? Ink,bool Sand=false,Dry Timber=0,bool Abutment=false)
+    internal readonly record struct Stamp(Dry Edges,int Level,Contact[]? Ink,bool Sand=false,Dry Masked=0,bool Abutment=false)
     {
-        // An end board only supports the width of the adjacent bank.
+        // Timber ends and waterfall inlets support only the painted width of the adjacent bank.
         // Its transparent half must meet the water right up to the seam.
         internal bool Supports(Dry edge,int u,int v)=>(Edges&edge)!=0 ||
-            (Timber&edge)!=0 && Ink!=null && Ink[Math.Clamp(v,0,15)*16+Math.Clamp(u,0,15)]!=Contact.Water;
+            (Masked&edge)!=0 && Ink!=null && Ink[Math.Clamp(v,0,15)*16+Math.Clamp(u,0,15)]!=Contact.Water;
     }
     // Measured from the painted foam, including diagonals and adjoining
     // tiles. The same smooth grade dies out on either side of the swash.

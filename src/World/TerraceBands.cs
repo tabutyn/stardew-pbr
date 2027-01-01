@@ -149,8 +149,33 @@ internal sealed partial class SpriteLandscape
         // Solve only between fixed contacts. A branch with a single
         // contact stays level. Quantized heights keep common vertices
         // bit-identical when baking the strips from opposite sides.
+        if(!Relax(bands))return;
+        for(int i=0;i<grid.Length;i++)
+        {
+            int x=i%Width,y=i/Width;
+            if(stairSides.Contains(i) || grades.ContainsKey(i))continue;
+            var p=grid[i];
+            if(p.Asset!=null || !Floor(x,y))continue;
+            float north=rows[i]!.Z,south=rows[i+Width]!.Z;
+            if(north==south && north%rise==0)
+            {
+                grid[i]=new(null,(int)north/rise);
+                continue;
+            }
+            var cells=new Terrain.BankCell[256];
+            for(int v=0;v<16;v++)
+            {
+                float a=north+(south-north)*v/16,b=north+(south-north)*(v+1)/16;
+                Array.Fill(cells,new Terrain.BankCell(a,a,b,b),16*v,16);
+            }
+            approaches[i]=cells;
+        }
+    }
+
+    bool Relax(IEnumerable<Band> bands)
+    {
         var fixedBands=bands.Where(b=>b.Fixed.HasValue).ToArray();
-        if(fixedBands.Length==0){UnmetGrades++;return;}
+        if(fixedBands.Length==0){UnmetGrades++;return false;}
         int min=fixedBands.Min(b=>b.Fixed!.Value),max=fixedBands.Max(b=>b.Fixed!.Value);
         foreach(var b in bands)b.Z=b.Fixed??min;
         if(min!=max)
@@ -175,26 +200,6 @@ internal sealed partial class SpriteLandscape
                 b.Z=MathF.Round((min+(max-min)*t*t*(3-2*t))*64)/64;
             }
         }
-
-        for(int i=0;i<grid.Length;i++)
-        {
-            int x=i%Width,y=i/Width;
-            if(stairSides.Contains(i) || grades.ContainsKey(i))continue;
-            var p=grid[i];
-            if(p.Asset!=null || !Floor(x,y))continue;
-            float north=rows[i]!.Z,south=rows[i+Width]!.Z;
-            if(north==south && north%rise==0)
-            {
-                grid[i]=new(null,(int)north/rise);
-                continue;
-            }
-            var cells=new Terrain.BankCell[256];
-            for(int v=0;v<16;v++)
-            {
-                float a=north+(south-north)*v/16,b=north+(south-north)*(v+1)/16;
-                Array.Fill(cells,new Terrain.BankCell(a,a,b,b),16*v,16);
-            }
-            approaches[i]=cells;
-        }
+        return true;
     }
 }

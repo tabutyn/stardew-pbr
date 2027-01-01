@@ -8,11 +8,10 @@ namespace StardewPBR;
 // native sprite row along the feeder, over the lip and into the spray.
 internal sealed class RiverFall
 {
-    internal const int Left=TownRiverCliff.FallLeft-16,Width=96,Height=112;
     internal const int FrameCount=17,Interval=100;
-    int Upper=TownRiverCliff.UpperWater,Lower=Terrain.DefaultWater;
+    int Upper=SpriteTile.Rise+Terrain.DefaultWater,Lower=Terrain.DefaultWater;
     internal RiverFall? Next {get;init;}
-    internal bool Wide=>Rows==112 && Lip==24;
+    internal bool Wide=>Rows==112;
     // Two native waterfall strips have interchangeable centres. Walk
     // to the terminal column and check the impact row below it. The
     // caller verifies the duration and every animation before taking ink.
@@ -35,7 +34,7 @@ internal sealed class RiverFall
             (446 or 468,493,518,180 or 185) or (468,393,418,185) or
             (295,493,518,180) or (295,320,481,180);
 
-    internal static Course Cascade(int columns)=>new(columns*16,112,24,80-SpriteTile.Rise,80,FrameCount,Interval);
+    internal static Course Cascade(int columns)=>new(columns*16,112,22,26,80,FrameCount,Interval);
 
     // The two pool surfaces are one course apart. Seat the whole group
     // on map datums on the worker before the first scene is published.
@@ -59,18 +58,49 @@ internal sealed class RiverFall
         }
     }
 
+    // The animated strip cuts through the upper cap. Its two jambs
+    // use the same indexed sides as a dry course, at the painted edges.
+    internal IEnumerable<CliffBlock> InletSides(int water)
+    {
+        if(!Wide || water>=0)yield break;
+        var (left,right)=edges[16];
+        if(left>right)yield break;
+        int z=Upper-water;
+        if(left>16 && left<32)
+            foreach(var stone in SpriteLandscape.Course(X+left,Y+16+z,z,1,16,-water))yield return stone;
+        if(right<Span-17 && right>=Span-32)
+            foreach(var stone in SpriteLandscape.Course(X+right+1,Y+16+z,z,-1,16,-water))yield return stone;
+    }
+
     internal RiverFall? Curtain(int x,int y)
     {
         for(var f=this;f!=null;f=f.Next)
             if(f.Wide && x>=f.X+16 && x<f.X+f.Span-16 && y>=f.Y+16 && y<f.Y+f.Contact)return f;
         return null;
     }
-    internal const int Pool=80;
+    // All animation frames share a stone throat at the first full
+    // curtain row. The feeder and that row must share the same cutout.
+    internal ushort? Inlet(int x,int y)
+    {
+        if(Curtain(x,y+16) is not { } fall || y!=fall.Y)return null;
+        ushort mask=0;
+        for(int u=0;u<16;u++)
+            if(fall.ExposedBank(x+u,y+16))mask|=(ushort)(1<<u);
+        return mask;
+    }
+
+    // The shaded pool surface is transparent water, even when a
+    // shadow or static mist layer covers the entire source tile.
+    internal bool PoolTile(int x,int y)
+    {
+        for(var f=this;f!=null;f=f.Next)
+            if(f.Wide && x>=f.X+16 && x<f.X+f.Span-16 && y==f.Y+f.Contact)return true;
+        return false;
+    }
     internal readonly int X,Y,Span,Rows,Lip,Contact;
     readonly int bend,interval;
     int DropY=>Contact+Lower;
     internal readonly record struct Course(int Width,int Height,int Lip,int Bend,int Contact,int Frames,int Interval);
-    internal static readonly Course Weir=new(Width,Height,TownRiverCliff.FallLip,38,Pool-Terrain.DefaultWater,FrameCount,Interval);
     internal static readonly Course Stream=new(64,80,12,20,70,8,100);
     internal bool Compact=>Span==Stream.Width && Rows==Stream.Height;
     readonly uint[][] frames;
@@ -82,14 +112,11 @@ internal sealed class RiverFall
     internal readonly record struct Panel(Vector3 A,Vector3 B,Vector3 C,Vector3 Normal,int Start,int End);
     internal readonly Panel[] Panels;
 
-    internal RiverFall(MapWindow area,uint[][] frames):this(area,frames,Left,0,Weir){}
-
     internal RiverFall(MapWindow area,uint[][] frames,int left,int top,Course course)
     {
         X=left-area.X;Y=top-area.Y;
         Span=course.Width;Rows=course.Height;Lip=course.Lip;bend=course.Bend;
         Contact=course.Contact;interval=course.Interval;
-        if(Wide || Compact)Upper=Lower+SpriteTile.Rise;
         covered=new bool[Span*Rows];
         this.frames=frames;
         foreach(var frame in frames)
@@ -299,7 +326,9 @@ internal sealed partial class Survey
                 int i=y*rw+x;
                 bool foam=panel.Start==0 || panel.Start==fall.Contact;
                 var normal=fall.FlowNormal(panel.Start+v*(panel.End-panel.Start));
-                if(z+(foam?.05f:0)<depth[i])continue;
+                // The wet face shares the stone vertices. Resolve the
+                // coplanar paint here without recessing the solid wall.
+                if(z+(foam?.05f:.001f)<depth[i])continue;
                 if(WaterMode==WaterView.Transparent && channel!=DisplayMode.Original)
                     ink=(ink>>1)&0x7f7f7f7fu;
                 if(normals)pixels[i]=Pack(Scene.EncodeNormal(calibration.Normal(normal)));

@@ -132,8 +132,28 @@ internal sealed partial class WorldAssembly : WorldPrimitives
                     for(int row=0;row<16;row++)Array.Fill(roomFloor,true,(top+row)*w+left,16);
                 }
             }
-            bool BackdropAt(int x,int y)=>roomFloor?[y*w+x]==true || removed?.Contains(y*w+x)==true || land.Instanced(x,y) || backdrop && land.OrbitBackdropAt(x,y) || Fitted(x,y);
+            bool BackdropAt(int x,int y)=>roomFloor?[y*w+x]==true || removed?.Contains(y*w+x)==true || land.Instanced(x,y) || backdrop && land.OrbitBackdropAt(x,y) ||
+                Fitted(x,y) || land.CutBankAt(x,y)!=null;
             bool Fitted(int x,int y)=>land.CoastAt(x,y)!=null;
+            void DrawBank(int x,int y,ShoreTile shore,IEnumerable<ShoreMesh.Panel> panels)
+            {
+                int level=land.ShoreLevel(x,y);
+                var offset=new Vector3(x,y+level,level);
+                foreach(var p in panels)
+                {
+                    Vector3 n=p.Normal;
+                    Quad(p.A+offset,p.B+offset,p.C+offset,p.D+offset,n,
+                        liquid:n.Z>.99999f && p.A.Z==shore.Level);
+                    if(n.Z>=.9999f)continue;
+                    // Accumulate in map coordinates so the clay
+                    // highlight crosses a boundary between frames.
+                    var normals=mesh.CoastNormals;
+                    void Sum(Vector3 v)=>normals[v+offset]=normals.GetValueOrDefault(v+offset)+n;
+                    Sum(p.A);Sum(p.B);Sum(p.C);Sum(p.D);
+                }
+            }
+            foreach(var (x,y,shore) in land.CutBanks)
+                DrawBank(x,y,shore,shore.Exposed((u,v)=>land.BankInk(x+u,y+v)));
             var runs=new Dictionary<(int,int,float,bool),int>();
             var inclinedRuns=new Dictionary<(int,int,float,float),int>();
             var wallRuns=new Dictionary<(int,int),int>();
@@ -144,20 +164,8 @@ internal sealed partial class WorldAssembly : WorldPrimitives
                 {
                     if(y%16==0)
                     {
-                        int level=land.ShoreLevel(x,y);
-                        var offset=new Vector3(x,y+level,level);
-                        foreach(var p in land.CoastAt(x,y)!.Panels)
-                        {
-                            Vector3 n=p.Normal;
-                            Quad(p.A+offset,p.B+offset,p.C+offset,p.D+offset,n,
-                                liquid:n.Z>.99999f && p.A.Z==land.CoastAt(x,y)!.Level);
-                            if(n.Z>=.9999f)continue;
-                            // Accumulate in map coordinates so the clay
-                            // highlight crosses a boundary between frames.
-                            var normals=mesh.CoastNormals;
-                            void Sum(Vector3 v)=>normals[v+offset]=normals.GetValueOrDefault(v+offset)+n;
-                            Sum(p.A);Sum(p.B);Sum(p.C);Sum(p.D);
-                        }
+                        var bank=land.CoastAt(x,y)!;
+                        DrawBank(x,y,bank,bank.Panels);
                     }
                     x+=16;
                     continue;

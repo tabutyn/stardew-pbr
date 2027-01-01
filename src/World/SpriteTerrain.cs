@@ -288,8 +288,11 @@ internal sealed partial class Terrain
         layerX=area.X;layerY=area.Y;
         if(frame.World.PortalStone!=null)portalRear=BackwoodsPortal.Rear(frame.Reconstruction.CliffRise);
         if(!composite && (frame.Profiles!=null || frame.World.Coast!=null))BuildBanks(frame);
-        if(frame.Profiles?.TownRiverInk!=null)PrepareTownPool(area);
         PlaceCliffEnds(world,area);
+        for(var fall=frame.World.Fall;fall!=null;fall=fall.Next)
+            foreach(var side in fall.InletSides(frame.World.InlandWater))
+                if(side.X>=0 && side.X<=w && side.Y-side.Z<h && side.Y>0)
+                    blocks.Add((TerrainCatalog.Returns(side.Model),new(side.X,side.Y,side.Z)));
         var detached=DetachedFill(world,area,frame.TerrainSprites!,composite);
         var skins=LandscapeTiers(frame,world) is { } levels?new SpriteTile.GroundSkins(levels,w,h):null;
         instanced??=new bool[tiles.Length];
@@ -307,14 +310,21 @@ internal sealed partial class Terrain
             if(Reserved(Math.Max(0,left),Math.Max(0,top)))continue;
             if(!grade && world.ReturnAt(tx,ty)==null && !frame.TerrainSprites!.HasAssignment(tx,ty))
                 PlaceReturn(world,placement,tx,ty,left,top);
+            int shift=placement.Level*SpriteTile.Rise;
             bool whole=left>=0 && top>=0 && left+16<=w && top+16<=h && (left&15)==0 && (top&15)==0;
             // A continuous Back layer may carry a rock on a higher layer.
             // Give its opaque triangles priority over the matching part of
             // the bank. The remaining cells keep their own fitted surfaces.
             bool wetRock=asset?.Barrier==true && whole && Tile(left,top).Water &&
                 mapPaint!.RockOverBed(tx,ty);
-            if(wetRock && CoastAt(left,top)!=null)
+            ShoreTile? clippedBank=null;
+            if(wetRock && CoastAt(left,top) is { } bank)
             {
+                if(bank.Fitted)
+                {
+                    clippedBank=bank;
+                    (cutBanks??=new ShoreTile?[tiles.Length])[top/16*columns+left/16]=bank;
+                }
                 if(ReferenceEquals(coast,frame.World.Coast))coast=(ShoreTile?[])coast!.Clone();
                 coast![top/16*columns+left/16]=null;
             }
@@ -382,8 +392,8 @@ internal sealed partial class Terrain
                 {
                     // Continue solid rock immediately behind the falling
                     // sheet. Keep both pools out of the vertical strip.
-                    float high=spill.Point(0,y-spill.Y).Z-.25f;
-                    float low=spill.Point(0,y+1-spill.Y).Z-.25f;
+                    float high=spill.Point(0,y-spill.Y).Z;
+                    float low=spill.Point(0,y+1-spill.Y).Z;
                     distance[i]=0;
                     this.world.Stage=SurfaceInput.Waterfall;
                     SurveyCell(x,y,new(high,high,low,low),true);
@@ -401,15 +411,22 @@ internal sealed partial class Terrain
                         distance[i]=0;
                     }
                 }
-                bool falls=asset!=null && frame.Profiles?.TownRiverInk!=null && TownRiverCliff.Falling(x+area.X,y+area.Y,frame.World.Fall!=null);
-                if(!lip && (LiftPool(x,y,x+area.X,y+area.Y) || Plank(i) || CoastAt(x,y)!=null || !falls && (Bank(i) || distance[i]!=0)))
+                // A dry centre can sit on a sloping panel. Retain the
+                // bank under the cutout right up to its painted edge.
+                if(!lip && clippedBank!=null && !Plank(i) && !Bank(i) && distance[i]==0)
                 {
-                    if(placement.Level<0 && !Plank(i) && Tile(x,y).WaterZ==null)
+                    this.world.Stage=SurfaceInput.Shore;
+                    SetBank(i,clippedBank.Sample(x-left,y-top));
+                    this.world.Stage=SurfaceInput.Sprite;
+                }
+                if(!lip && (Plank(i) || CoastAt(x,y)!=null || Bank(i) || distance[i]!=0))
+                {
+                    if(shift!=0 && !Plank(i) && Tile(x,y).WaterZ==null)
                     {
                         shoreLevels??=new short[tiles.Length];
                         // A shore follows its field. A stone's local
                         // seating adjustment cannot tilt the water.
-                        short level=(short)(placement.Level*SpriteTile.Rise);
+                        short level=(short)shift;
                         shoreLevels[y/16*columns+x/16]=level;
                         elevation[i]+=level;
                     }
@@ -439,7 +456,6 @@ internal sealed partial class Terrain
                     else elevation[i]=(short)z;
                     continue;
                 }
-                if(falls)distance[i]=0;
                 if(split!=null)
                 {
                     if(!split.Covered((y-top)*16+x-left))continue;

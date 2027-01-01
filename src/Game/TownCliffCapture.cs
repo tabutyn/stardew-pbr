@@ -7,45 +7,6 @@ internal sealed partial class Capture
 {
     readonly Dictionary<(int X,int Y,int Frame),(MapTree Tree,Cutout Paint)> townCanopies=new();
     readonly WaterfallPlan flows;
-    readonly List<(int X,int Y,CliffDraw Draw)> townRiverPaint=new();
-
-    // Only colour, animated water and tree placements live here. The
-    // immutable map owns every rock and landing, including hidden layers.
-    void ReadTownPaint(MapLayer walls,MapLayer? front,MapLayer? always,Func<TileSheet,Atlas> read)
-    {
-        Tile? At(MapLayer? layer,int x,int y)=>layer!=null && (uint)x<layer.LayerWidth &&
-            (uint)y<layer.LayerHeight?layer.Tiles[x,y]:null;
-        bool Sheet(TileSheet sheet,int columns,string family)=>sheet.SheetWidth==columns &&
-            ShoreCatalog.Family(sheet.ImageSource).Equals(family,StringComparison.OrdinalIgnoreCase);
-        int Wall(int x,int y)=>terrainSprites.Wall(x,y);
-        if(region.X<TownRiverCliff.Right && region.X+w>TownRiverCliff.Left &&
-            region.Y<TownRiverCliff.Bottom &&
-            TownRiverCliff.Native(Wall,
-                (x,y)=>At(walls,x,y) is StaticTile rock && Sheet(rock.TileSheet,16,"outdoorsTileSheet2")
-                    ?rock.TileIndex:-1,
-                (x,y)=>At(always,x,y) is { } tile && WaterfallPlan.FlowSheet(tile.TileSheet.ImageSource) && tile.TileSheet.SheetWidth==36))
-        {
-            flows.ReadFall(RiverFall.Left/16,0,RiverFall.Weir,4*4+6*3,front,always,read);
-            foreach(var layer in new[]{walls,front,always})
-            {
-                if(layer==null)continue;
-                for(int y=0;y<TownRiverCliff.Bottom/16;y++)
-                for(int x=TownRiverCliff.Left/16;x<TownRiverCliff.Right/16;x++)
-                {
-                    if(At(layer,x,y) is not { } tile)continue;
-                    if(WaterfallPlan.FlowSheet(tile.TileSheet.ImageSource) && tile.TileSheet.SheetWidth==36)
-                    {
-                        flows.Add(x,y,tile);
-                    }
-                    else if(layer==walls && tile is StaticTile rock &&
-                        MapCliffDraw("Town",layer.Id,x,y,rock,read) is { } draw)
-                        townRiverPaint.Add((x*16-TownRiverCliff.Left,y*16,draw));
-                }
-            }
-        }
-
-    }
-
     // Seasonal town trees recur outside Town. Assemble the whole
     // planting across numbered foreground layers before clipping.
     void ReadPlantings(IEnumerable<MapLayer> all,Func<TileSheet,Atlas> read)
@@ -95,7 +56,4 @@ internal sealed partial class Capture
         townCanopies.Count!=0 && atlas.Width==512 &&
         townCanopies.TryGetValue((x,y,(int)MathF.Round(v/16)*32+(int)MathF.Round(u/16)),out var tree) &&
         TownUpgradeArt.Sheet(atlas.Name)?tree:null;
-
-    void FitTownPaint()=>
-        profiles.TownRiverInk=FitCliffInk(townRiverPaint,TownRiverCliff.Right-TownRiverCliff.Left,TownRiverCliff.Bottom);
 }

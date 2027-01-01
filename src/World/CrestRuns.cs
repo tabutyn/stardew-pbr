@@ -66,25 +66,25 @@ internal sealed partial class SpriteLandscape
             return seat;
         }
 
-        internal bool DoubleRise(int[] region,int[] levels)
+        internal bool DoubleRise(int[] region,Placement[] floor)
         {
             bool paired=false;
             foreach(var (a,b) in Contacts)
             {
                 if(a<0 || b<0 || region[a]<0 || region[b]<0 || region[a]==region[b])continue;
-                if(levels[region[b]]-levels[region[a]]!=2)return false;
+                if(floor[b].Level-floor[a].Level!=2)return false;
                 paired=true;
             }
             return paired;
         }
 
-        internal int Base(int[] region,int[] levels,int rise)
+        internal int Base(int[] region,Placement[] floor,int rise)
         {
             var seats=new Dictionary<int,int>();
             void Vote(int cell,int offset)
             {
                 if(cell<0 || region[cell]<0)return;
-                int z=levels[region[cell]]-offset;
+                int z=floor[cell].Level-offset;
                 seats[z]=seats.GetValueOrDefault(z)+1;
             }
             foreach(var (a,b) in Contacts){Vote(a,0);Vote(b,rise);}

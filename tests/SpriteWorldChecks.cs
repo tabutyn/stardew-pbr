@@ -1311,6 +1311,27 @@ internal static class SpriteWorldChecks
         check(water.WaterPixels.Count==2048 && water.WaterPixels.All(i=>
             water.Height(i)==Terrain.DefaultWater-SpriteTile.Rise && water.WaterLevel(i%64,i/64)==water.Height(i)),
             "the lower Forest basin keeps the entire water plane at its local depth");
+
+        var upland=new TerrainSpriteMap.Builder(6,14,TerrainLayout.Outdoor);
+        for(int x=0;x<6;x++)
+        {
+            for(int y=0;y<14;y++)upland.Add(x,y,new(Rock,"Back",y is 2 or 3?1246:175,TerrainRole.Ground));
+            for(int j=0;j<4;j++)upland.Add(x,4+j,new(Rock,"Buildings",467+25*j,TerrainRole.Wall));
+        }
+        var plain=upland.Finish();
+        var crop=Slice(plain,1,2,4,2) with {Sprites=wet.Sprites,Tiles=wet.Tiles,ShoreReference=wet.ShoreReference};
+        var raised=new Terrain(crop,crop.Tiles!);
+        int pool=Terrain.DefaultWater+SpriteTile.Rise;
+        check(raised.WaterPixels.Count==2048 && raised.WaterPixels.All(i=>
+            raised.Height(i)==pool && raised.WaterLevel(i%64,i/64)==pool &&
+            raised.ShoreDatum(new(i%64+.5f,i/64+.5f+pool,pool))==SpriteTile.Rise),
+            "a clipped upland pond, its bank normals and reflected bed share the surrounding field elevation");
+        var fixedPool=crop with {Tiles=Enumerable.Repeat(new TileInfo(true,WaterZ:-3),8).ToArray()};
+        var fixedBed=new Terrain(fixedPool,fixedPool.Tiles!);
+        check(fixedBed.WaterPixels.Count==2048 && fixedBed.WaterPixels.All(i=>
+            fixedBed.WaterLevel(i%64,i/64)==-3 && fixedBed.Height(i)==-3),
+            "an explicit water height is absolute on a raised field");
+
     }
 
     static void RockJoins(Action<bool,string> check)

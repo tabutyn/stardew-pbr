@@ -474,57 +474,61 @@ internal static class CliffLibraryChecks
             !TownTerraces.JoinedReturn((x,y)=>y==5?-1:Turn(x,y),4,0),
             "a continuous side strip and the lower corner identify a single Town terrace");
 
-        int Weir(int x,int y)=>(x,y) switch
+        // A six-column animated sheet can start at any map origin.
+        // Both camera windows see the same upper pool and fixed rock.
+        const int across=10,down=9,w=across*16;
+        const string sheet="outdoorsTileSheet";
+        var source=new TerrainSpriteMap.Builder(across,down,TerrainLayout.Town);
+        for(int y=0;y<down;y++)
+        for(int x=0;x<across;x++)
         {
-            (87,1)=>469,(87,4)=>544,(91,3)=>516,(91,4)=>541,(92,1)=>467,(92,3)=>517,
-            (97,1)=>446,(97,3)=>517,(98,4)=>543,_=>-1
-        };
-        int Mixed(int x,int y)=>(x,y) switch
+            source.Add(x,y,new(sheet,"Back",175,TerrainRole.Ground));
+            if(y is >=2 and <=5)
+                source.Add(x,y,new(sheet,"Buildings",467+(y-2)*25,TerrainRole.Wall));
+        }
+        var map=source.Finish();
+        var cascade=RiverFall.Cascade(6);
+        Terrain River(int top)
         {
-            (93,1)=>448,(93,2)=>464,(94,2)=>465,(95,3)=>482,(96,3)=>483,(96,1)=>451,_=>-1
-        };
-        check(TownRiverCliff.Native(Weir,Mixed,(x,y)=>(x,y) is (93,1) or (95,3)) &&
-            !TownRiverCliff.Native(Weir,Mixed,(_,_)=>false),
-            "the Town river model needs the native rock shoulders, mixed stone and flowing atlas");
-        Terrain River(int top,int h)
-        {
-            const int w=160,x=1440;
+            int h=down*16-top;
             var data=new TileInfo[w*h/256];
             var owners=new int[w*h];
-            for(int y=0;y<h;y+=16)
-            for(int u=0;u<w;u+=16)
-                data[(y/16)*(w/16)+u/16]=new(u is >=48 and <112);
             for(int y=0;y<h;y++)
             for(int u=48;u<112;u++)
-                if(y+top<28 || y+top>=82)owners[y*w+u]=1;
-            var profile=new SpriteProfiles(w,h){TownRiverInk=new(208,96)};
+            {
+                data[y/16*across+u/16]=new(Water:true);
+                owners[y*w+u]=1;
+            }
+            var area=new MapWindow(0,top,w,h);
+            var flow=new RiverFall(area,new[]{Enumerable.Repeat(0xffffffffu,cascade.Width*cascade.Height).ToArray()},32,16,cascade);
+            flow.Seat(area,map.Landscape,Terrain.DefaultWater);
             var frame=new Frame(w,h,Array.Empty<byte>(),owners,new[]{new Sprite(Kind.Ground,0,0,w,h),
-                    new Sprite(Kind.Water,0,0,w,h)},Array.Empty<Vector2>(),Tiles:data,Area:new(x,top,w,h))
-                {Profiles=profile,Reconstruction=Reconstruction.Game};
+                    new Sprite(Kind.Water,0,0,w,h)},Array.Empty<Vector2>(),Tiles:data,Area:area)
+                {TerrainSprites=map,World=new(){Fall=flow},Reconstruction=Reconstruction.Game};
             return new Terrain(frame,data);
         }
+        var whole=River(0);
+        var clipped=River(48);
+        check(whole.Visible(20*w+80) && whole.Height(20*w+80)==SpriteTile.Rise+Terrain.DefaultWater &&
+            whole.Visible(100*w+80) && whole.Height(100*w+80)==Terrain.DefaultWater,
+            "a translated falling sheet shares its upper and lower terrace levels");
+        check(Enumerable.Range(48,48).All(row=>whole.IsFace(row*w+80) && !whole.Visible(row*w+80) &&
+                whole.Height(row*w+80)==clipped.Height((row-48)*w+80)),
+            "a crop beginning below the lip still publishes the same dry waterfall backing");
         CheckFallingWater(check);
-        var wholeRiver=River(0,112);
-        var clippedRiver=River(32,80);
-        const int riverCol=80,riverWidth=160;
-        check(wholeRiver.Visible(8*riverWidth+riverCol) && wholeRiver.Height(8*riverWidth+riverCol)==46 &&
-            wholeRiver.Visible(90*riverWidth+riverCol) && wholeRiver.Height(90*riverWidth+riverCol)==-8 &&
-            Enumerable.Range(32,50).All(row=>wholeRiver.IsFace(row*riverWidth+riverCol) &&
-                !wholeRiver.Visible(row*riverWidth+riverCol) &&
-                wholeRiver.Height(row*riverWidth+riverCol)==clippedRiver.Height((row-32)*riverWidth+riverCol)),
-            "separate upper and lower pools meet the same native waterfall face across camera windows");
     }
 
     static void CheckFallingWater(Action<bool,string> check)
     {
-        const int w=RiverFall.Width,h=128,row=48,x=48;
-        var area=new MapWindow(RiverFall.Left,0,w,h);
-        var frames=Enumerable.Range(0,RiverFall.FrameCount).Select(_=>new uint[w*RiverFall.Height]).ToArray();
+        const int w=96,h=128,row=48,x=48;
+        var wide=RiverFall.Cascade(w/16);
+        var area=new MapWindow(112,0,w,h);
+        var frames=Enumerable.Range(0,RiverFall.FrameCount).Select(_=>new uint[w*wide.Height]).ToArray();
         for(int k=0;k<frames.Length;k++)frames[k][row*w+x]=0xff704010u+(uint)k;
         // A cutout changes frame, the outer shoulder never does.
         frames[0][16*w+22]=0xff404040u;
         frames[1][16*w+73]=0xff404040u;
-        var fall=new RiverFall(area,frames);
+        var fall=new RiverFall(area,frames,area.X,area.Y,wide);
         check(fall.ExposedBank(76,16) && !fall.ExposedBank(52,16) && !fall.ExposedBank(73,16) &&
             !RiverFall.SurfaceInk(0x2c282723u) && RiverFall.SurfaceInk(0xe0ae8e54u),
             "animated coverage leaves dry stone outside the spill and weak foam carries colour only");
@@ -556,9 +560,9 @@ internal static class CliffLibraryChecks
             new[]{new Sprite(Kind.Ground,0,0,w,h),new Sprite(Kind.Water,0,0,w,h)},Array.Empty<System.Numerics.Vector2>(),
             Tiles:tiles,Area:area){Reconstruction=Reconstruction.Game,World=world});
         check(fall.Phase(0)==0 && fall.Phase(.1)==1 && fall.Phase(1.61)==16 && fall.Phase(1.71)==0 &&
-            fall.Point(x,48).Y==80 && fall.Point(x,88).Z==Terrain.DefaultWater &&
+            fall.Point(x,48).Y==72 && fall.Point(x,88).Z==Terrain.DefaultWater &&
             Enumerable.Range(0,112).All(y=>Math.Abs(fall.Point(x,y).Y-fall.Point(x,y).Z-y)<.0001f),
-            "the animated Town stencil preserves sprite rows and spills eight pixels past the toe");
+            "the animated stencil preserves sprite rows and enters the pool at its toe");
         check(fall.Panels.Length>4 && fall.Panels.Skip(1).SkipLast(2).All(strip=>
             strip.C.Z<=strip.A.Z && strip.C.Y>=strip.A.Y &&
             Math.Abs(fall.Point(0,strip.Start+.5f).Z-(strip.A.Z+strip.C.Z)/2)<.0001f &&
@@ -571,7 +575,7 @@ internal static class CliffLibraryChecks
         var light=new Lighting(scene);
         var receiver=light.Snapshot(45,50,Sky.Review,.21f,Options.Default).Data[row*w+x];
         var next=light.Snapshot(45,50,Sky.Review,.31f,Options.Default).Data[row*w+x];
-        check(Math.Abs(receiver.Position.Z-31.5f)<.01f && receiver.Glow.W==(frames[2][row*w+x]&0xffffff) &&
+        check(Math.Abs(receiver.Position.Z-23.5f)<.01f && receiver.Glow.W==(frames[2][row*w+x]&0xffffff) &&
             next.Glow.W==(frames[3][row*w+x]&0xffffff) && next.Position==receiver.Position,
             "the shared GPU inputs advance native animation independently of the solid ledge behind it");
         var lens=new OrbitLens(w,h,new(48,64,0),new(48,64),1);
@@ -579,8 +583,8 @@ internal static class CliffLibraryChecks
         var camera=new Survey(w,h,new(0,30),false,pixels,lens:lens,calibration:Reconstruction.Game,
             channel:DisplayMode.Original){AnimationTime=.21};
         camera.Draw(scene);
-        check(pixels[row*w+x]==frames[2][row*w+x] && Math.Abs(camera.SurfaceAt(x,row)!.Value.Z-31.5f)<.01f &&
-            Math.Abs(camera.SurfaceAt(x-1,row)!.Value.Z)<.01f && scene.Pick(x,row).Point.Z==31.5f,
+        check(pixels[row*w+x]==frames[2][row*w+x] && Math.Abs(camera.SurfaceAt(x,row)!.Value.Z-23.5f)<.01f &&
+            Math.Abs(camera.SurfaceAt(x-1,row)!.Value.Z)<.01f && scene.Pick(x,row).Point.Z==23.5f,
             "the animated fall and its transparent neighbour pick separate surfaces");
         var hidden=new Survey(w,h,new(0,30),false,pixels,lens:lens,calibration:Reconstruction.Game)
             {WaterMode=WaterView.Hidden};

@@ -25,19 +25,27 @@ internal sealed partial class Terrain
     // Keep the shared shore mesh and its local water depth unchanged.
     short[]? shoreLevels;
     internal int ShoreLevel(int x,int y)=>shoreLevels?[y/16*columns+x/16]??0;
+    // A bank's paint and normal follow the same translated shore as its
+    // vertices. Recover the source position before looking up the bed.
+    internal int ShoreDatum(Vector3 p)
+    {
+        if(shoreLevels==null)return 0;
+        int x=(int)p.X,y=(int)(p.Y-p.Z);
+        return (uint)x<w && (uint)y<h?ShoreLevel(x,y):0;
+    }
     internal int WaterLevel(int x,int y)=>Tile(x,y).WaterZ??(inlandWater+ShoreLevel(x,y));
 
     // A near bank hides up to one water depth of the bed in the
-    // original view. Start each lowered tile with its local bed so a
+    // original view. Start each shifted tile with its local bed so a
     // gap in the projected samples cannot cast a shadow up to level 3.
     // Actual slopes, landings and exposed water overwrite this first pass.
-    void FillLowerBeds(int first,int end)
+    void FillShiftedBeds(int first,int end)
     {
         if(shoreLevels==null)return;
         for(int j=0;j<shoreLevels.Length;j++)
         {
             int offset=shoreLevels[j];
-            if(offset>=0)continue;
+            if(offset==0)continue;
             int x=j%columns*16,y=j/columns*16+offset;
             int left=Math.Max(x,first),right=Math.Min(x+16,end);
             if(left>=right)continue;
@@ -212,6 +220,26 @@ internal sealed partial class Terrain
     }
 
     ShoreTile?[]? coast;
+    // A mixed tile still has its original bank in the openings between
+    // rock triangles. Keep the mask local to this terrain snapshot.
+    ShoreTile?[]? cutBanks;
+    internal IEnumerable<(int X,int Y,ShoreTile Mesh)> CutBanks
+    {
+        get
+        {
+            if(cutBanks==null)yield break;
+            for(int i=0;i<cutBanks.Length;i++)
+                if(cutBanks[i] is {} tile)yield return (i%columns*16,i/columns*16,tile);
+        }
+    }
+    internal bool BankInk(int x,int y)
+    {
+        int i=y*w+x;
+        return (Bank(i) || distance[i]!=0) && !Instanced(x,y) && !Plank(i);
+    }
+    internal ShoreTile? CutBankAt(int x,int y)=>cutBanks?[y/16*columns+x/16] is { } cut &&
+        BankInk(x,y)?cut:null;
+    ShoreTile? BankSurface(int x,int y)=>CoastAt(x,y)??CutBankAt(x,y);
     internal ShoreTile? CoastAt(int x,int y)=>coast?[y/16*columns+x/16];
 
     void BuildCoast(ShoreTile?[] pieces)

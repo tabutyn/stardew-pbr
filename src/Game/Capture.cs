@@ -2910,7 +2910,7 @@ internal sealed partial class Capture
             var tile=tiles[cell];
             if(kinds[owner[i]] is Kind.Ground or Kind.Water or Kind.Paving or Kind.Ridge)
             {
-                bool falling=world.Fall?.Curtain(x,y)!=null || profiles.TownRiverInk!=null && TownRiverCliff.Falling(x+region.X,y+region.Y,world.Fall!=null);
+                bool falling=world.Fall?.Curtain(x,y)!=null;
                 bool arch=profiles.MountainMineCourse?.ArchRock(x+region.X,y+region.Y)==true;
                 if(world.MineWallPaint?[i]==MineLobbyArt.Rock)owner[i]=materials[Kind.Ridge];
                 else if(world.Tidal!=null && world.Tidal.TryGetValue(cell,out var tidal))

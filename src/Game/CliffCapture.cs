@@ -152,11 +152,7 @@ internal sealed partial class Capture
         if(location.Map.TileSheets.Any(t=>t.SheetWidth==32 && TownUpgradeArt.Sheet(t.ImageSource)))
             ReadPlantings(location.Map.Layers,Sheet);
         flows.ReadStreamFall(front,always,Sheet);
-        if(terrainSprites.UsesAssets && !terrainSprites.Mixed)
-        {
-            if(terrainSprites.Layout==TerrainLayout.Town)ReadTownPaint(layer,front,always,Sheet);
-            return;
-        }
+        if(terrainSprites.UsesAssets && !terrainSprites.Mixed)return;
         ReadCalderaCrown(layer,Sheet);
         ReadGroveCliffs(layer,front,Sheet);
         ReadMountainTrailCliffs(layer,location.Map.GetLayer("Back"),front,Sheet);
@@ -594,11 +590,7 @@ internal sealed partial class Capture
 
     void FitCliffs()
     {
-        if(terrainSprites.UsesAssets && !terrainSprites.Mixed)
-        {
-            if(terrainSprites.Layout==TerrainLayout.Town)FitTownPaint();
-            return;
-        }
+        if(terrainSprites.UsesAssets && !terrainSprites.Mixed)return;
         FitGroveCliffs();
         FitMountainTrailCliffArt();
         FitNativeCliffArt();

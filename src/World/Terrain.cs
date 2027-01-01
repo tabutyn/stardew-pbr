@@ -625,8 +625,6 @@ internal sealed partial class Terrain
                     water=bank.Height(i%w%16,i/w%16)!=0;
                 else if(f.ShoreReference is { } bed)
                     water=bed[i]!=WaterSurface.Bed.Land;
-                if(f.Profiles?.TownRiverInk!=null && TownRiverCliff.Falling(f.Area.X+i%w,f.Area.Y+i/w,f.World.Fall!=null))
-                    water=false;
             }
             if(water && tile.Water)
             {
@@ -1031,7 +1029,6 @@ internal sealed partial class Terrain
         FitRiverlandRims(f);
         FitFlowerDanceCove(f);
         FitIslandSoutheastCliffs(f);
-        FitTownRiverCliff(f);
         // The festival conceals the path behind the cart with backdrop
         // tiles. Keep the strip attached to the same terrace as its apron.
         if(f.World.Maze && TileAtMap(42,8) && TileAtMap(44,9))
@@ -1074,7 +1071,7 @@ internal sealed partial class Terrain
 
     void BuildFloor(Frame f,int first,int end)
     {
-        FillLowerBeds(first,end);
+        FillShiftedBeds(first,end);
         List<int>? lowerFaces=null;
         // Store the level on the world XY grid. Negative water heights
         // let a ray to the bank hit land without hitting the water itself.
@@ -1864,12 +1861,6 @@ internal sealed partial class Terrain
             int col=x+frame.Area.X-MountainEastCliff.Left,row=y+frame.Area.Y;
             if((uint)col<MountainEastCliff.Right-MountainEastCliff.Left && (uint)row<MountainEastCliff.Bottom)
                 return mountain.Turf(col,row)?normal:mountain.RockNormal(col,row,normal,side||MathF.Abs(normal.X)>.52f);
-        }
-        if(frame.Profiles?.TownRiverInk is { } river)
-        {
-            int col=x+frame.Area.X-TownRiverCliff.Left,row=y+frame.Area.Y;
-            if((uint)col<TownRiverCliff.Right-TownRiverCliff.Left && (uint)row<TownRiverCliff.Bottom)
-                return river.Turf(col,row)?normal:river.RockNormal(col,row,normal,side||MathF.Abs(normal.X)>.52f);
         }
         return frame.Profiles?.RockNormal(x,y,normal,side)??normal;
     }

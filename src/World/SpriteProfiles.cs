@@ -150,7 +150,6 @@ internal sealed class SpriteProfiles
     internal SewerCliff? SewerCliff;
     internal SpriteProfiles? CaveEntryInk,CalderaCrownInk;
     internal SpriteProfiles? SewerApron;
-    internal SpriteProfiles? TownRiverInk;
     internal MountainEastCliff? MountainEastCourse;
     internal MountainMineCliff? MountainMineCourse;
     internal SpriteProfiles? MountainEastInk,MountainMineInk;

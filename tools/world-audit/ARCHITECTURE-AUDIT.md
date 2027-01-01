@@ -1,5 +1,18 @@
 # Terrain ownership and vertical cliffs
 
+## Native shore inputs and raised water
+
+The game, Atlas and replay now feed the same shore ink and animated layers to the terrain builder. Compare an oblique view with the original layers. A clean overlap report certifies that changing the capture window preserves the result. A gap in every window still passes that check.
+
+| View | Evidence | Still visible |
+| --- | --- | --- |
+| Wilderness Farm, centre (766, 490), yaw 34°, pitch 36°, 0.92× | Pond Z 48, dry support 56. The 530 × 350 view went from 7,162 exposed background pixels to 8. | Thin openings at some turns |
+| Forest flower festival, (606, 557), yaw ±33°, pitch 34° | Both banks meet the waterfall across their painted cutouts. The 373 measured joins hold. | The approach past the pool has an opening and the upper cove needs a separate contact audit. |
+| Town, (1514, 82), yaw ±31°, pitch 35° | The native animation supplies the outlet width, the solid backing and the two bank contacts. | Thin gaps along the water and sculpted stone |
+| Mountain, (1342, 83), yaw ±32°, pitch 37° | The short two-row course is now visible to the same audit. | The old independent shoulder fit leaves open ground next to the stream. |
+
+On the 259-layout sweep, six disputed landings closed across the two festival variants. Hill-top (3, 22) remains open. The wider border count changed from 590 to 190, with 107 newly reported pairs. Incorporating the fitted banks changed the inputs to this comparison. Mountain acquired three dry steps in this sweep. The 272 seasonal replays still report 636 dry steps. Keep the measurements separate.
+
 ## Stair shoulders and shore corners at `eee8403`
 
 | Contact in the native layout | Final gap at `e0c0613` in source pixels | Final gap after |

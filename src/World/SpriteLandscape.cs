@@ -257,6 +257,8 @@ internal sealed partial class SpriteLandscape
         for(int i=0;i<n;i++)
             if(region[i]>=0)grid[i]=new(null,Level(region[i]));
 
+        var graded=GradeCompoundFields(region,datums,edges);
+
         foreach(int i in saddles)
         {
             int a=grid[i-1].Z,b=grid[i+1].Z;
@@ -303,10 +305,10 @@ internal sealed partial class SpriteLandscape
         {
             // Select a baked double-height return for the whole run or
             // none of it. Never stretch a model or split a connected seat.
-            bool tall=run.DoubleRise(region,datums) && run.Cells.All(i=>
+            bool tall=run.DoubleRise(region,grid) && run.Cells.All(i=>
                 SpriteTile.Rim(grid[i].Asset!.Key) && !stairReturns.ContainsKey(i) &&
                 owners[i] is { } source && !map.Assigned(source));
-            int level=run.Base(region,datums,tall?2:1),seat=0;
+            int level=run.Base(region,grid,tall?2:1),seat=0;
             if(run.Terminal(this,map,owners) is int terminal)
             {
                 level=terminal/SpriteTile.Rise;
@@ -344,6 +346,7 @@ internal sealed partial class SpriteLandscape
         TieTaperHeads(stacks,region);
         FitTrailEntrance();
         if(seaBelowField)SeatStackedReturns();
+        if(graded!=null)flexible.ExceptWith(graded);
         if(flexible.Count!=0)GradeFields(flexible,region,stacks,stairs);
         BuildApproaches(region);
         JoinOpenShelves(region,stacks,lifted,floors);

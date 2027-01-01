@@ -885,7 +885,8 @@ internal sealed partial class Survey : WorldPrimitives
             if(c.Z==level)c.Z+=Rings.Tide;
             if(d.Z==level)d.Z+=Rings.Tide;
         }
-        if(!paint && !normals && owner==-1 && height<0 && normal.Z<.9999f &&
+        int shore=owner==-1 && scene.Terrain is { } land?land.ShoreDatum((a+b+c+d)*.25f):0;
+        if(!paint && !normals && owner==-1 && height<shore && normal.Z<.9999f &&
             (mesh?.CoastNormals.ContainsKey(a)==true))
         {
             // One continuous clay highlight across the turn. A top key
@@ -904,8 +905,8 @@ internal sealed partial class Survey : WorldPrimitives
         uint ink=!artAngle && fixtureInk!=0?fixtureInk:
             unpainted && !rockSide && !underDeck && !paintHiddenGround?OrbitArt.UnpaintedBuilding:0;
         bool backFloor=paintHiddenGround && unpainted && !rockSide && !underDeck && scene.Terrain?.Landscape!=null;
-        Triangle(a,b,c,normal,height,underDeck,spriteInk:ink,rockSide:rockSide,backFloor:backFloor,fixtureMetal:fixtureInk!=0 && !transmits);
-        Triangle(a,c,d,normal,height,underDeck,spriteInk:ink,rockSide:rockSide,backFloor:backFloor,fixtureMetal:fixtureInk!=0 && !transmits);
+        Triangle(a,b,c,normal,height,underDeck,spriteInk:ink,rockSide:rockSide,backFloor:backFloor,fixtureMetal:fixtureInk!=0 && !transmits,shore:shore);
+        Triangle(a,c,d,normal,height,underDeck,spriteInk:ink,rockSide:rockSide,backFloor:backFloor,fixtureMetal:fixtureInk!=0 && !transmits,shore:shore);
     }
 
     // Keep each child inside its parent on BOTH axes. A weighted float
@@ -997,7 +998,7 @@ internal sealed partial class Survey : WorldPrimitives
     }
 
     void Triangle(Vector3 a,Vector3 b,Vector3 c,Vector3 normal,float height,bool underDeck=false,float corner=-1,
-        uint spriteInk=0,MachinePaint? machine=null,Vector3 machineOrigin=default,Vector3 tones=default,bool wave=false,bool rockSide=false,bool backFloor=false,bool fixtureMetal=false)
+        uint spriteInk=0,MachinePaint? machine=null,Vector3 machineOrigin=default,Vector3 tones=default,bool wave=false,bool rockSide=false,bool backFloor=false,bool fixtureMetal=false,int shore=0)
     {
         IndoorWall.Trim trim=default;
         bool roomTrim=owner>=0 && scene.Frame.World.RoomTrim.TryGetValue(owner,out trim);
@@ -1032,16 +1033,16 @@ internal sealed partial class Survey : WorldPrimitives
             normal.Y+normal.Z<.15f && normal.Z>-.4f;
         // The near face projects to a line in the original view. It has
         // no source texels, so never smear the pool across its back.
-        bool coastGround=owner<0 && height<0 && scene.Frame.World.Coast!=null;
+        bool coastGround=owner<0 && height<shore && scene.Frame.World.Coast!=null;
         bool rockLight=!wave && (paint || normals) && (normal.Y>.15f || coastGround) && sheet==null &&
             (owner<0 || scene.Proxies[owner].Form==Form.Cliff);
         var rock=scene.Frame.World.Rock;
         var stonePaint=scene.Frame.World.RockPaint??rock;
-        bool meadowBankFace=!artAngle && owner<0 && sheet==null && rock!=null && height<0 &&
+        bool meadowBankFace=!artAngle && owner<0 && sheet==null && rock!=null && height<shore &&
             Abs(normal.Z)<.93f && scene.Terrain?.HasMeadowCreek==true;
         // Only invent rock paint where the original game camera
         // cannot see the slope. Preserve the visible bank's own texels.
-        bool shoreRock=!wave && rock!=null && owner<0 && sheet==null && height<0 &&
+        bool shoreRock=!wave && rock!=null && owner<0 && sheet==null && height<shore &&
             (normal.Z>0 && normal.Z<.99f && normal.Y+normal.Z<=0 ||
              scene.Frame.PlumbBanks && normal.Y>.99f && Abs(normal.Z)<.01f);
         bool sideRock=rock!=null && sheet==null && (rockSide && !artAngle || Abs(normal.X)>.99f && Abs(normal.Z)<.01f &&
@@ -1351,7 +1352,7 @@ internal sealed partial class Survey : WorldPrimitives
                             var proxy=scene.Proxies[owner];
                             shelfInk=hearth.Sample(p-new Vector3(proxy.Art.X,proxy.Front+foundation,foundation),normal);
                         }
-                        bool belowWetCliff=terrainSample && normal.Z>.7f && height<0 &&
+                        bool belowWetCliff=terrainSample && normal.Z>.7f &&
                             scene.Terrain is { } shoreLand && (shoreLand.WetCliffRock(sample) || shoreLand.Plank(sample)) &&
                             height<=shoreLand.WaterLevel(sx,sy)+Rings.Tide;
                         // Keep the original tint and shadows at the game angle.
