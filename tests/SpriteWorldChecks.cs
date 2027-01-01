@@ -156,6 +156,7 @@ internal static class SpriteWorldChecks
         IndependentLayers(check);
         CrestOwnership(check);
         StairCorners(check);
+        RecessedCourse(check);
         RepeatedStones(check);
         TimberVault(check);
         TieredBank(check);
@@ -583,6 +584,40 @@ internal static class SpriteWorldChecks
         check(new[]{10,12}.All(x=>land.Corners.Any(p=>p.X==x*16 && p.Y==7*16+3*rise &&
             p.Z==3*rise && p.Side==(x==10?1:-1))),
             "both cut stair cheeks seat at the upper edge even with a tapered foot");
+    }
+
+    static void RecessedCourse(Action<bool,string> check)
+    {
+        check(SpriteTile.NativeRole(new(Rock,1370))==TerrainRole.Ground &&
+            SpriteTile.NativeRole(new(Rock,1396))==TerrainRole.Wall &&
+            new[]{96,98}.All(id=>SpriteTile.NativeRole(new(Wood,id))==TerrainRole.Base),
+            "a spill overlay leaves the underlying rock intact and both open secondary feet end their courses");
+        foreach(int offset in new[]{0,3})
+        {
+            int x=offset+2,y=offset+3,size=11+offset;
+            var b=new TerrainSpriteMap.Builder(size,size,TerrainLayout.Outdoor);
+            for(int i=0;i<size;i++)
+            for(int j=0;j<size;j++)b.Add(i,j,new(Rock,"Back",175,TerrainRole.Ground));
+            int[][] columns={new[]{299,64,80,96},new[]{467,1396,1397},new[]{468,82,98},
+                new[]{296,321,518,542},new[]{467,70,1,523}};
+            for(int i=0;i<columns.Length;i++)
+            for(int j=0;j<columns[i].Length;j++)
+            {
+                int id=columns[i][j];
+                b.Add(x+i,y+4-columns[i].Length+j,new(id<100?Wood:Rock,"Buildings",id,TerrainRole.Ground));
+            }
+            var map=b.Finish();
+            var land=map.Landscape!;
+            check(Enumerable.Range(0,columns.Length).All(i=>
+                Enumerable.Range(y+4-columns[i].Length,columns[i].Length-1).All(row=>
+                    SpriteLandscape.VerticalGap(land.At(x+i,row),land.At(x+i,row+1))==0)),
+                $"a recessed course and repeated middle frames meet their actual sockets at offset {offset}");
+            check(land.At(x,y).Asset?.Key.Family==CliffSpan.Shoulder &&
+                land.At(x+3,y).Asset?.Key.Family==CliffSpan.Shoulder &&
+                Enumerable.Range(1,2).All(i=>land.At(x+i,y+1).Mount+land.At(x+i,y+1).Asset!.Top==
+                    land.At(x+i,y+3).Mount+40),
+                $"both shoulders descend to the same three-frame recess at offset {offset}");
+        }
     }
 
     static void RepeatedStones(Action<bool,string> check)

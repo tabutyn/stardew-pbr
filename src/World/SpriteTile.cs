@@ -110,6 +110,8 @@ internal sealed partial class SpriteTile
         if(key.Family=="outdoorsTileSheet2")return id switch {
             // Alternate stone, vine-covered mid-wall and landing returns.
             83=>(ReliefKind.SouthHigh,0),
+            // Both transparent bottoms expose the field beneath the rock.
+            96 or 98=>(ReliefKind.Face,3),
             _ when DoubleCourse.SecondaryStone(id)=>(ReliefKind.Face,1),
             _ when LowCourse.Row(id)>=0=>(ReliefKind.Face,LowCourse.Row(id)),
             173 or 174 or 175=>(ReliefKind.Face,1),
@@ -144,8 +146,8 @@ internal sealed partial class SpriteTile
             389 or 390 or 413 or 414 or 437 or 438 or 439=>(ReliefKind.SouthHigh,0),
             450 or 497 or >=1633 and <=1635=>(ReliefKind.Face,0),
             >=1658 and <=1660 or >=1906 and <=1908 or 475 or 847 or 1341 or 1343 or 1344=>(ReliefKind.Face,1),
-            1683 or 1685 or >=1931 and <=1933 or 500 or 1366 or 1368 or 1369=>(ReliefKind.Face,2),
-            1708 or 1710 or >=1956 and <=1958 or 575 or 600 or 897 or 1370 or 1391 or 1393 or 1394=>(ReliefKind.Face,3),
+            1683 or 1685 or >=1931 and <=1933 or 500 or 1366 or 1368 or 1369 or 1396=>(ReliefKind.Face,2),
+            1708 or 1710 or >=1956 and <=1958 or 575 or 600 or 897 or 1391 or 1393 or 1394 or 1397=>(ReliefKind.Face,3),
             342 or 441 or 444=>(ReliefKind.Cap,-1),
             290 or 291 or 294 or 295 or 296 or 299 or 425 or 747 or 367 or 368 or 440 or 445 or 446 or >=464 and <=470=>(ReliefKind.Face,0),
             // The masonry palette takes the brick pixels. The remaining

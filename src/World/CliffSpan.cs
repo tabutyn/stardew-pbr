@@ -110,11 +110,12 @@ internal sealed partial class SpriteLandscape
                 tile.Cell(0,15).D==tile.Minimum && tile.Cell(15,15).C==tile.Minimum;
         }
         var runs=new Dictionary<(int Start,int End),List<int>>();
+        var compact=new List<(int X,int Y,SpriteTile Tile,float Mount)>();
         for(int x=0;x<Width;x++)
         for(int y=0;y<Height;y++)
         {
             if(At(x,y).Asset is not {Kind:ReliefKind.Face,StartsCourse:true,Row:0} head ||
-                !head.Side && !Straight(head) && !Shoulder(head))continue;
+                !head.Side && !Straight(head) && !Shoulder(head) && DiagonalCourse.Direction(head.Key)==0)continue;
             int end=y+1;
             while(end<Height && At(x,end).Asset is {Kind:ReliefKind.Face,Row:>0,StartsCourse:false} body &&
                   body.ShelfDirection==head.ShelfDirection && !DoubleCourse.Variant(body.Key))
@@ -122,6 +123,12 @@ internal sealed partial class SpriteLandscape
                 end++;
                 if(head.Side && body.EndsCourse)break;
             }
+            if(end-y is 3 or 4 && !head.Side && At(x,end-1).Asset is {EndsCourse:true,Side:false} foot)
+            {
+                Compact(x,y,end,head,foot);
+                continue;
+            }
+            if(!head.Side && !Straight(head) && !Shoulder(head))continue;
             if(end-y is <CliffSpan.Min or >CliffSpan.Max || At(x,end-1).Asset is not {EndsCourse:true})continue;
             bool valid=true;
             for(int j=y;j<end;j++)
@@ -141,6 +148,8 @@ internal sealed partial class SpriteLandscape
             if(!runs.TryGetValue((y,end),out var list))runs[(y,end)]=list=new();
             list.Add(x);
         }
+        // Decide from the original sockets before changing any neighbours.
+        foreach(var (x,y,tile,mount) in compact)Set(x,y,tile,mount);
         foreach(var ((start,end),columns) in runs)
         for(int i=0;i<columns.Count;)
         {
@@ -320,6 +329,57 @@ internal sealed partial class SpriteLandscape
                 Set(i%Width,i/Width,next,below.Mount);
         }
         MountPrecedingCourses();
+
+        // A cutout can recess the crest by one tile while the foot stays
+        // continuous. Repeated middle artwork still consumes one full pitch
+        // per frame. A free-standing short face lacks that evidence.
+        void Compact(int x,int start,int end,SpriteTile head,SpriteTile foot)
+        {
+            bool shortFace=end-start==3;
+            int dir=DiagonalCourse.Direction(head.Key);
+            bool turn=!shortFace && dir!=0 && At(x+dir,start).Asset==null &&
+                At(x+dir,start+1).Asset is {StartsCourse:true,Side:false} next &&
+                (Straight(next) && At(x+dir,end-1).Asset is {EndsCourse:true} ||
+                 DiagonalCourse.Direction(next.Key)==dir && At(x+dir,end).Asset is {EndsCourse:true});
+            if(!turn && (!Straight(head) || head.Top-head.Bottom!=CliffSpan.Pitch))return;
+            bool plain=Straight(foot) && foot.Top==CliffSpan.Foot;
+            if(foot.Bottom!=0 || !plain && !turn && !shortFace)return;
+            bool broken=false;
+            for(int y=start;y<end;y++)
+            {
+                var tile=At(x,y).Asset!;
+                if(tile.Key.Family is not ("outdoorsTileSheet" or "outdoorsTileSheet2") ||
+                    map.HasAssignment(x,y) || stairReturns.ContainsKey(y*Width+x) ||
+                    y>start && y<end-1 && (tile.Role!=TerrainRole.Wall ||
+                        !Straight(tile) && CliffSpan.ThroughKey(tile.Key)==null))return;
+                if(y>start && VerticalGap(At(x,y-1),At(x,y))!=0)broken=true;
+            }
+            if(!broken || shortFace && !Recess(-1) && !Recess(1))return;
+            int z=At(x,end-1).Z;
+            for(int y=start;y<end;y++)
+            {
+                var tile=At(x,y).Asset!;
+                if(y==end-1 && !plain)tile=SpriteTile.Get(CliffSpan.BaseKey(tile.Key));
+                else if(y==start && turn)tile=SpriteTile.Get(new(CliffSpan.Shoulder,tile.Key.Id));
+                else if(y>start && y<end-1 && !Straight(tile) && CliffSpan.ThroughKey(tile.Key) is {} key)
+                    tile=SpriteTile.Get(key);
+                float high=turn && y==start?tile.Maximum:tile.Top;
+                compact.Add((x,y,tile,z+CliffSpan.Rise(end-y)-high));
+            }
+
+            bool Recess(int step)
+            {
+                for(int u=x+step;(uint)u<Width;u+=step)
+                {
+                    if(At(u,end-1).Asset is not {EndsCourse:true})return false;
+                    if(At(u,start-1).Asset is {StartsCourse:true} cap)
+                        return At(u,start).Asset is {Role:TerrainRole.Wall} &&
+                            DiagonalCourse.Direction(cap.Key)==-step && !map.HasAssignment(u,start-1);
+                    if(At(u,start).Asset is not {StartsCourse:true})return false;
+                }
+                return false;
+            }
+        }
 
         static bool Straight(SpriteTile body)
         {
