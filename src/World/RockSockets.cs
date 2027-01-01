@@ -49,32 +49,38 @@ internal sealed partial class SpriteLandscape
         for(int i=0;i<grid.Length-Width;i++)
         {
             var toe=grid[i];
-            if(toe.Asset is not {Side:true,EndsCourse:true} tile)continue;
+            if(toe.Asset is not {Side:true,Row:>0} tile)continue;
             int dx=tile.ShelfDirection;
             int x=i%Width;
             if((uint)(x-dx)>=Width || (uint)(x+dx)>=Width)continue;
             var next=grid[i+Width];
-            if(next.Asset?.Kind!=(dx==1?ReliefKind.EastHigh:ReliefKind.WestHigh))continue;
+            // A partial side can turn earlier than the fourth row.
+            // The next north socket and the opposite edge of each
+            // exposed row determine its seat, even across sheets.
+            int socket=dx==1?CliffBoundary.Left:CliffBoundary.Right;
+            int cap=i-(tile.Row+1)*Width-dx;
+            if(next.Mount!=next.Z || next.Asset?.Boundary?.North!=socket &&
+                !(cap>=0 && !tile.EndsCourse && grid[cap].Asset?.Boundary?.North==socket &&
+                  next.Asset is {StartsCourse:true,Side:false}))continue;
             // A narrow end column can touch the upper field on both
             // sides. Its cap sits between two matching side courses.
             // Seat the entire end column with those courses only when
             // all four horizontal sockets fit and its far side is free.
-            int cap=i-4*Width-dx;
-            bool freeEnd=next.Level==toe.Level && cap>=Width &&
+            bool freeEnd=tile.EndsCourse && next.Level==toe.Level && cap>=Width &&
                 grid[cap].Asset is {Kind:ReliefKind.Cap,Boundary:{ } port} &&
-                port.North==(dx==1?CliffBoundary.Left:CliffBoundary.Right) &&
+                port.North==socket &&
                 grid[cap-Width].Asset?.ShelfDirection==dx && grid[cap-Width].Mount==toe.Mount &&
                 grid[cap].Mount==next.Z+SpriteTile.Rise && grid[i-dx+Width].Asset==null;
             if(!freeEnd && next.Level!=toe.Level+1)continue;
-            int row=3;
+            int row=tile.Row;
             for(;row>=0;row--)
             {
-                int j=i-(3-row)*Width;
+                int j=i-(tile.Row-row)*Width;
                 if(j<0)break;
                 var s=grid[j];var adjacent=grid[j-dx];
                 if(s.Asset?.ShelfDirection!=dx || s.Asset.Row!=row || s.Level!=toe.Level ||
                     s.Mount!=s.Z || adjacent.Asset is not {Front:true,Side:false} front ||
-                    front.Row!=row || front.Key.Family!=tile.Key.Family || adjacent.Mount!=(freeEnd?grid[cap].Mount:next.Z) ||
+                    front.Row!=row || adjacent.Mount!=(freeEnd?grid[cap].Mount:next.Z) ||
                     stairSides.Contains(j) || stairReturns.ContainsKey(j) || grades.ContainsKey(j) ||
                     approaches.ContainsKey(j))break;
                 if(freeEnd && ((uint)(x-2*dx)<Width && grid[j-2*dx].Asset!=null ||
@@ -86,13 +92,13 @@ internal sealed partial class SpriteLandscape
                 float gap=dx==1?HorizontalGap(adjacent,aligned):HorizontalGap(aligned,adjacent);
                 if(gap>(row==0 && !freeEnd?8:.01f))break;
             }
-            if(row>=0 && !(row==0 && i/Width==2))continue;
+            if(row>=0 && !(row==0 && tile.Row>1 && i/Width==tile.Row-1))continue;
             if(freeEnd)
             {
                 for(int j=cap;j<=i-dx;j+=Width)grid[j]=grid[j] with {Level=next.Level};
                 continue;
             }
-            for(int j=i;j>=0 && j>=i-3*Width;j-=Width)
+            for(int j=i;j>=0 && j>=i-tile.Row*Width;j-=Width)
             {
                 grid[j]=grid[j] with {Level=next.Level};
                 lifted.Add(j);

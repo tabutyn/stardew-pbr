@@ -44,6 +44,30 @@ internal sealed partial class Terrain
         return true;
     }
 
+    // A course can meet the correct regional level and still detach
+    // from a sloped field at its crest. Inspect the actual exposed
+    // segments, including both ends of the last triangle on the ground.
+    float CrestSeparation(int tx,int ty,SpriteLandscape land,SpriteLandscape.Placement p)
+    {
+        if(ty==0 || p.Asset is not {StartsCourse:true,Front:true} tile ||
+            land.At(tx,ty-1).Asset!=null || land.Surface(tx,ty-1)?.Kind!=ReliefKind.Floor ||
+            land.StairSide(tx,ty) || Tile(tx*16,ty*16-1).Water)return 0;
+        int y=ty*16;
+        float worst=0,crest=p.Mount+tile.Maximum;
+        for(int x=tx*16;x<tx*16+16;x++)
+        {
+            int i=y*w+x;
+            if(!Instanced(x,y) || Reserved(x,y) || Reserved(x,y-1) || IsRamp(i-w))continue;
+            var a=GroundEdge(i,x,y,-.5f).Top;
+            var b=GroundEdge(i,x+1,y,.5f).Top;
+            if(a.Z!=crest || b.Z!=crest)continue;
+            var c=GroundEdge(i-w,x,y-1,-.5f).Bottom;
+            var d=GroundEdge(i-w,x+1,y-1,.5f).Bottom;
+            worst=Math.Max(worst,Math.Max(Math.Abs(c.Z-crest),Math.Abs(d.Z-crest)));
+        }
+        return worst;
+    }
+
     internal IEnumerable<Finding> Surfaces(TerrainSpriteMap map)
     {
         // This pass checks complete layouts. Overlap audits handle cropped inputs.
@@ -55,6 +79,8 @@ internal sealed partial class Terrain
         for(int x=0;x<land.Width;x++)
         {
             var p=land.At(x,y);
+            if(CrestSeparation(x,y,land,p) is >.01f and var opening)
+                yield return new(x,y,"Crest separation",opening);
             if(p.Asset==null && GroundFold(x,y) is >.001f and var fold)
                 yield return new(x,y,"Folded ground",fold);
             if(p.Asset!=null && DiagonalCourse.Model(p.Asset.Key))

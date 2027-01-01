@@ -344,12 +344,6 @@ internal sealed partial class SpriteLandscape
                 spans.Add(i);
                 continue;
             }
-            int turn=y+4-stone.Row;
-            if(start==0 && At(x,turn).Asset is {Kind:ReliefKind.Cap} &&
-                At(field,turn+1).Asset is {Row:0,Side:false} &&
-                facing.Asset is {Front:true,Side:false} next && next.Row==stone.Row &&
-                next.Key.Family==stone.Key.Family && facing.Level==high)
-                high=facing.Level+1;
             grid[i]=new(stone,high-1);
         }
         foreach(var run in crests)
@@ -559,6 +553,16 @@ internal sealed partial class SpriteLandscape
             // to extend uphill. Protect both ends of the adjoining tile.
             var fixedRails=new HashSet<int>();
             var crests=new HashSet<int>();
+            // An interior knot on an exposed crest sits against rock
+            // on both sides. A low contact around a turn is not a
+            // reason to pull this knot off its two bearing surfaces.
+            foreach(var (x,y) in pins)
+            for(int u=x;u<=x+1;u++)
+            {
+                var a=At(u-1,y);var b=At(u,y);
+                if(a.Asset is {StartsCourse:true,Front:true} && b.Asset is {StartsCourse:true,Front:true}
+                    && a.Mount==b.Mount && a.Mount==At(x,y-1).Z)crests.Add(y*stride+u);
+            }
             foreach(int i in tiles)
             {
                 int x=i%Width,y=i/Width;
@@ -597,16 +601,6 @@ internal sealed partial class SpriteLandscape
             // These are low constraints, just like toes. Propagating a
             // second full shoulder from the side would lower the front
             // even where four tiles already suffice to recover the rise.
-            // A clipped top row behind a full crest has no route
-            // uphill. Its lateral return must not pull the exposed
-            // grass down towards a low, out-of-map neighbour.
-            foreach(var (x,y) in pins)
-                if(y<=2)
-                    for(int row=0;row<=y;row++)
-                    {
-                        fixedRails.Remove(row*stride+x);
-                        fixedRails.Remove(row*stride+x+1);
-                    }
             toes.UnionWith(fixedRails);
             var limit=new Dictionary<int,int>();
             foreach(int p in toes){limit[p]=0;queue.Enqueue(p);}
@@ -626,12 +620,28 @@ internal sealed partial class SpriteLandscape
                     }
                 }
             }
+            // Limit fall toward the viewer. At a bend, the low edge
+            // may be nearer across the face than down the field.
+            // Only a drop along projected Y can fold a dry triangle.
+            var minimum=new Dictionary<int,int>();
+            foreach(int pin in crests)
+            {
+                int x=pin%stride,y=pin/stride;
+                for(int j=1;j<4;j++)
+                {
+                    if(!Open(x,y+j-1) && !Open(x-1,y+j-1))break;
+                    int p=pin+j*stride;
+                    if(toes.Contains(p))break;
+                    minimum[p]=Math.Max(4-j,minimum.GetValueOrDefault(p));
+                }
+            }
             float Lift(int x,int y)
             {
                 int p=y*stride+x;
                 if(crests.Contains(p))return SpriteTile.Rise;
                 float t=Math.Min(1,Math.Max(0,distance.GetValueOrDefault(p,length)-1)/(reach[x]-1f));
-                return SpriteTile.Rise*Math.Min(limit.GetValueOrDefault(p,4)*.25f,(1-t)*(1-t)*(1+2*t));
+                float slope=Math.Min(limit.GetValueOrDefault(p,4)*.25f,(1-t)*(1-t)*(1+2*t));
+                return SpriteTile.Rise*Math.Max(minimum.GetValueOrDefault(p)*.25f,slope);
             }
             // Buried corners still occupy a cell in the original barrier
             // mask. Skin them over the same shared vertices without using

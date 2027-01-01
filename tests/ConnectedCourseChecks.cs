@@ -435,6 +435,7 @@ internal static class ConnectedCourseChecks
         check(graph.Link(0,1,1) && graph.Link(1,2,1) && !graph.Link(0,2,1) && graph.Link(0,2,2),
             "a weaker contradictory link cannot move an anchored pair of landings");
         CheckBoundaryShelf(check);
+        CheckRecessedShelf(check);
         CheckCatalog(check);
         CheckSurfaceOwners(check);
         CheckWaterLayers(check);
@@ -943,6 +944,35 @@ internal static class ConnectedCourseChecks
             float taper=shelf.Socket(X(13),7).Center;
             check(flat && taper>0 && taper<SpriteTile.Rise && Shelf(east,true).Socket(X(7),7).Center<SpriteTile.Rise,
                 $"continuous {(east?"east":"west")} return holds the shelf above the path, preserving open slopes");
+        }
+    }
+
+    static void CheckRecessedShelf(Action<bool,string> check)
+    {
+        const string sheet="outdoorsTileSheet";
+        foreach(int rows in new[]{2,4})
+        foreach(bool west in new[]{false,true})
+        {
+            int dx=west?-1:1,x=west?11:6,y=rows+2;
+            var b=new TerrainSpriteMap.Builder(18,18,TerrainLayout.Outdoor);
+            for(int i=0;i<18;i++)
+            for(int j=0;j<18;j++)b.Add(i,j,new(sheet,"Back",175,TerrainRole.Ground));
+            void Put(int u,int v,int id)=>b.Add(u,v,new(sheet,"Buildings",id,TerrainRole.Wall));
+            for(int r=0;r<4;r++)
+            {
+                Put(x-dx,y+r,(west?295:290)+25*r);
+                if(r<rows)Put(x,y+r,(west?294:291)+25*r);
+            }
+            Put(x,y+rows,west?444:441);
+            var s=b.Finish().Landscape!;
+            string corner=$"{rows}-row {(west?"west":"east")} shelf";
+            check(Enumerable.Range(0,rows).All(k=>{
+                var side=s.At(x,y+k);var face=s.At(x-dx,y+k);
+                return (west?SpriteLandscape.HorizontalGap(side,face):SpriteLandscape.HorizontalGap(face,side))==0;
+            }),corner+" takes its seat from every matching side socket");
+            check(new SpriteLandscape.Port(x,y,0,-1).Gap(s)==0 &&
+                new SpriteLandscape.Port(x-dx,y,0,-1).Gap(s)==0,
+                corner+" keeps the grass seated along the entire crest");
         }
     }
 }

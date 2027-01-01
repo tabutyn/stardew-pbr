@@ -299,6 +299,32 @@ internal sealed partial class SpriteLandscape
             nodes[(x,y)]=(nodes.GetValueOrDefault((x-1,y),a)+nodes.GetValueOrDefault((x+1,y),a)+
                 nodes.GetValueOrDefault((x,y-1),a)+nodes.GetValueOrDefault((x,y+1),a))*.25f;
         }
+        bool Shared(int x,int y)=>(uint)y<Height && (x>0 && region.Contains(y*Width+x-1) ||
+            x<Width && region.Contains(y*Width+x));
+        // Physical run is 16 + dZ. Bound the drop in each continuous
+        // strip of soil from both ends, without projecting that limit
+        // across a rock face. A short run shares its available depth
+        // uniformly instead of pushing a fold onto the final row.
+        foreach(var (x,y) in free)
+        {
+            bool north=Shared(x,y-1);
+            if(north && !fixedNodes.Contains((x,y-1)))continue;
+            int end=y;
+            while(Shared(x,end) && !fixedNodes.Contains((x,end+1)))end++;
+            float a=north?nodes[(x,y-1)]:float.NegativeInfinity;
+            float b=Shared(x,end)?nodes[(x,end+1)]:float.PositiveInfinity;
+            float fall=SpriteTile.Rise*.25f;
+            for(int v=y;v<=end;v++)
+            {
+                if(a-b>fall*(end-y+2))
+                    nodes[(x,v)]=(a*(end+1-v)+b*(v-y+1))/(end-y+2);
+                else
+                {
+                    float min=v==y?a-fall:nodes[(x,v-1)]-fall;
+                    nodes[(x,v)]=Math.Min(b+fall*(end+1-v),Math.Max(min,nodes[(x,v)]));
+                }
+            }
+        }
         foreach(int i in region)
         {
             int x=i%Width,y=i/Width;

@@ -6,6 +6,12 @@ The optional `--surfaces` pass emits JSON on stderr for each full layout. It che
 
 `Folded ground` measures dry ground at the final indexed corners. For a one-pixel move down the original map, the physical distance along the ground plane is `1 + zSouth - zNorth`. A zero run is vertical. A negative run turns the surface back underneath the preceding row. The reported size is the greatest reversal in source pixels on that tile. Water, bridges, structural stone and stairs have their own contracts. A diagonal pair with offset sockets passes only if all sixteen edges meet the same way or both endpoints of each edge have physical side support.
 
+### Exposed crest and landing audit
+
+`Crest separation` measures the largest vertical mismatch in source pixels where the top of a rigid face meets dry ground. It compares both ends of each exposed segment in the published mesh. This includes contacts that were already open before publication. A flag can also mark two separate ledges at a shared screen coordinate. Check the native layers, overhead plan and oblique views before changing the asset or its seat.
+
+For a short return, trace its north socket and the matching side edges all the way to the turn. Keep each stone rigid. A nearby low field may constrain the slope approaching the turn without pulling down the joint between two crest pieces. Inspect Island Farm (49–50, 5) overhead for an opening in the grass, Hill-top (21–26, 17–22) at a low angle from the water, and the Four Corners stepped edge (44–45, 48–56) from both sides. Check the continued path beyond each turn separately. A correct top edge alone cannot establish that the bottom of the next course is seated.
+
 ### Cutaway shore and landing checks after `623fa5e`
 
 A field at a rock corner meets the upper edge of its baked return even if the last visible texel is on the lower side. At a wet landing compare the exposed bank with the actual pool. An overlaid front wall can reveal a different rim through its cutout. Check the visible layer, its real lower socket, and the continuation of its floor and backing in orbit. The lower rim must match the native source, the adjoining painted port and the front wall's seat.
