@@ -10,11 +10,27 @@ internal static class SurfaceRadiometry
     internal static float Linear(float x)=>x<=.04045f?x/12.92f:MathF.Pow((x+.055f)/1.055f,2.4f);
     internal static float Reflectance(float srgb,float metal)=>
         .96f*Linear(Math.Clamp(srgb,0,1))*(1-Math.Clamp(metal,0,1));
+    internal static float Srgb(float x)=>x<=.0031308f?12.92f*x:1.055f*MathF.Pow(x,1f/2.4f)-.055f;
+
+    // The map is prefiltered in premultiplied linear space. Return to the
+    // ordinary premultiplied sRGB artwork format only after filtering.
+    internal static Vector4 LinearArt(Vector4 p)
+    {
+        float a=p.W;
+        if(a<=0)return default;
+        return new(Linear(Math.Min(p.X/a,1))*a,Linear(Math.Min(p.Y/a,1))*a,Linear(Math.Min(p.Z/a,1))*a,a);
+    }
+    internal static Vector4 SrgbArt(Vector4 p)
+    {
+        float a=p.W;
+        if(a<=0)return default;
+        return new(Srgb(p.X/a)*a,Srgb(p.Y/a)*a,Srgb(p.Z/a)*a,a);
+    }
     internal static float Display(float value,float exposure=1)
     {
         float x=Math.Max(0,value*exposure);
         if(x>.75f)x=.75f+.25f*(x-.75f)/(x-.5f);
-        return x<=.0031308f?12.92f*x:1.055f*MathF.Pow(x,1f/2.4f)-.055f;
+        return Srgb(x);
     }
 
     // The optional eye adaptation runs on the completed game image. Mirror

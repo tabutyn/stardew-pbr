@@ -171,7 +171,7 @@ internal static class IndoorChecks
         var block=new MeshBuilder();
         block.Quad(new(0,16,0),new(32,16,0),new(32,16,16),new(0,16,16));
         var land=new OutsideGround(8,8,new(0,0,1f/32,1f/32),Enumerable.Repeat(Vector4.One,64).ToArray())
-            {Casters=new[]{new ModelInstance(block.Finish(),default)}};
+            {Casters=new[]{new ModelInstance(block.Finish(),default)},Scenery=Enumerable.Repeat(Vector4.One,64).ToArray()};
         var morning=Sky.Interior with {WindowGround=Vector3.One,Direction=Vector3.Normalize(new(0,1,1))};
         var east=land.Illuminate(morning,default,true);
         var west=land.Illuminate(morning with {Direction=Vector3.Normalize(new(0,-1,1))},default,true);
@@ -181,9 +181,18 @@ internal static class IndoorChecks
         var sky=morning with {WindowSky=new(.2f,.3f,.4f)};
         check(LightImages.YardPixel(east,19,sky,LightImage.Texture)==new Vector4(1,1,1,0) &&
             LightImages.YardPixel(east,19,sky,LightImage.Shadow)==default &&
-            LightImages.YardPixel(east,19,sky,LightImage.Yard)==new Vector4(sky.WindowSky,0) &&
-            LightImages.YardPixel(east,43,sky,LightImage.Yard)==new Vector4(sky.WindowSky+sky.WindowGround,1),
+            LightImages.YardPixel(east,19,sky,LightImage.Yard)==new Vector4(.96f*sky.WindowSky,0) &&
+            LightImages.YardPixel(east,43,sky,LightImage.Yard)==new Vector4(.96f*(sky.WindowSky+sky.WindowGround),1),
             "the ground inspector distinguishes map pigment, roof visibility, and sky in shade");
+        var sample=new Vector4(.3f,.18f,.11f,.6f);
+        check(Vector4.Distance(SurfaceRadiometry.SrgbArt(SurfaceRadiometry.LinearArt(sample)),sample)<1e-6f &&
+            SurfaceRadiometry.SrgbArt(new Vector4(.5f,.5f,.5f,1)).X is >.735f and <.736f,
+            "seasonal yard mip averages linear energy through translucent borders before sRGB encoding");
+        check(east.View(new(14,10,19),Vector3.UnitY,sky,14) is { } shaded &&
+            east.View(new(14,22,19),Vector3.UnitY,sky,14) is { } sunny &&
+            Vector3.Distance(shaded,255*SurfaceRadiometry.Camera(.96f*sky.WindowSky,0))<.001f &&
+            Vector3.Distance(sunny,255*SurfaceRadiometry.Camera(.96f*(sky.WindowSky+sky.WindowGround),0))<.001f,
+            "the view through the rear window applies the same yard illumination and camera response in sun and shade");
     }
 
     static void FurnitureSupport(Action<bool,string> check)

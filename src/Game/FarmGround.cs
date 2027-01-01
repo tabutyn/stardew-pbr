@@ -36,7 +36,7 @@ internal sealed partial class Capture
                 for(int i=0;i<16;i++)
                 {
                     var c=art[(v+j)*atlas.Width+u+i];
-                    swatch[j/4*samples+i/4]+=new Vector4(c.R,c.G,c.B,c.A)/(255*16);
+                    swatch[j/4*samples+i/4]+=SurfaceRadiometry.LinearArt(new Vector4(c.R,c.G,c.B,c.A)/255)/16;
                 }
             }
             for(int j=0;j<samples;j++)
@@ -47,6 +47,12 @@ internal sealed partial class Capture
                 if(layer==back)map[index]=c;
                 view[index]=c+(1-c.W)*view[index];
             }
+        }
+
+        for(int i=0;i<map.Length;i++)
+        {
+            map[i]=SurfaceRadiometry.SrgbArt(map[i]);
+            view[i]=SurfaceRadiometry.SrgbArt(view[i]);
         }
 
         Vector2 boundaries=default;

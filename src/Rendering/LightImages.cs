@@ -18,7 +18,7 @@ internal static class LightImages
         var p=yard.Texels[i];
         Vector3 rgb=new(p.X,p.Y,p.Z);
         if(source==LightImage.Shadow)rgb=new(p.W);
-        if(source==LightImage.Yard)rgb*=sky.WindowSky+sky.WindowGround*p.W;
+        if(source==LightImage.Yard)rgb=yard.Radiance(i,sky,p);
         return new(rgb,p.W);
     }
 }

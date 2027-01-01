@@ -18,6 +18,12 @@ internal sealed record OutsideGround(int Width,int Height,Vector4 Transform,Vect
 
     internal sealed record SunPatch(OutsideGround Ground,Vector3 Direction,Vector4[] Texels)
     {
+        // Alpha in the ground texture is solar visibility, never metalness.
+        // The view may contain trees over the soil. Use the same incident
+        // energy and diffuse response for each, before the display transform.
+        internal Vector3 Radiance(int i,Sky sky,Vector4 pigment)=>
+            SurfaceRadiometry.Bounce(pigment with {W=0},sky.WindowSky+sky.WindowGround*Texels[i].W);
+
         // The camera looks north through the rear wall. Keep the view
         // aligned across windows and move the sightline with orbit yaw.
         internal Vector3? View(Vector3 point,Vector3 eye,Sky sky,float center)
@@ -35,8 +41,7 @@ internal sealed record OutsideGround(int Width,int Height,Vector4 Transform,Vect
             if((uint)x>=Ground.Width || (uint)y>=Ground.Height)return null;
             int i=y*Ground.Width+x;
             if(art[i].W<.1f)return null;
-            var light=sky.WindowSky+sky.WindowGround*Texels[i].W;
-            return new Vector3(art[i].X,art[i].Y,art[i].Z)*Vector3.SquareRoot(light)*255;
+            return 255*SurfaceRadiometry.Camera(Radiance(i,sky,art[i]),0);
         }
     }
 
