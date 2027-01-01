@@ -7,17 +7,19 @@ using Camera=StardewPBR.Survey;
 
 internal partial class Survey
 {
+    sealed record Lamp(float X,float Y);
     sealed record ViewRequest(string Map,int Season,Dictionary<string,string> Changes,
         int Width,int Height,float X,float Y,float? Z,float AnchorX,float AnchorY,
         float Zoom,float Yaw,float Pitch,bool Plain,bool Rebuild,int? TileX,int? TileY,string? Layer=null,bool TerrainOnly=false,
-        TerrainSculpt? Draft=null,bool Solo=false,SpritePattern? Pattern=null,bool Thumbnail=false,bool OutlineUV=false,bool Lights=false);
+        TerrainSculpt? Draft=null,bool Solo=false,SpritePattern? Pattern=null,bool Thumbnail=false,bool OutlineUV=false,bool Lights=false,
+        Lamp? KeyLight=null,Lamp? FillLight=null,bool Profile=false);
     sealed record PickRequest(long Frame,int X,int Y);
     static readonly JsonSerializerOptions web=new(JsonSerializerDefaults.Web);
 
     sealed partial class Session
     {
         Preview? scene;
-        string? signature;
+        string? signature,drawingContext;
         Camera? camera;
         long frame,build;
 
@@ -57,7 +59,13 @@ internal partial class Survey
             if(scene==null || v.Rebuild || signature!=next)
             {
                 var watch=Stopwatch.StartNew();
-                var assignments=SpriteAssignments.Bind(v.Changes);
+                // While scrubbing a face, layer ownership and terrain support
+                // remain unchanged. Only reuse a scene for the exact same stamps.
+                string? context=v.Pattern is { } edit ? JsonSerializer.Serialize(new {
+                    path,v.Season,v.Changes,sculpts.Version,library=patterns.Version,
+                    edit.Id,edit.Map,edit.Floor,edit.Members
+                }):null;
+                var prior=scene;
 #if IOS
                 inspector=displayed=null;
 #endif
@@ -69,7 +77,10 @@ internal partial class Survey
                     draft.Validate();
                     book=book.Where(d=>d.Id!=draft.Id).Prepend(draft).ToArray();
                 }
-                scene=new Preview(path,v.Season,assignments,v.Draft?.Compile()??sculpts.Models,v.Changes,book);
+                if(!v.Rebuild && v.Draft==null && context!=null && context==drawingContext &&
+                    prior!=null && prior.Redraw(v.Pattern!))scene=prior;
+                else scene=new Preview(path,v.Season,SpriteAssignments.Bind(v.Changes),v.Draft?.Compile()??sculpts.Models,v.Changes,book);
+                drawingContext=v.Draft==null?context:null;
                 headers["X-Build-Ms"]=watch.ElapsedMilliseconds.ToString();
                 signature=next;
                 build++;

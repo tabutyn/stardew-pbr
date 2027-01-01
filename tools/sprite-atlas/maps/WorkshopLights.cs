@@ -5,21 +5,24 @@ using Camera=StardewPBR.Survey;
 
 internal partial class Survey
 {
-    // Inspection lights only. Build two perspective shadow maps from the
-    // published patches, including the relief around the selected drawing.
-    sealed class Spot
+    // Orthographic shadow maps give each lamp a single direction across
+    // the work surface. A handle near the center represents overhead light.
+    sealed class Directional
     {
         const int Size=384;
-        readonly float[] inverseDepth=new float[Size*Size];
-        readonly Vector3 origin,right,up,forward;
-        readonly float near;
-        internal Spot(WorldMesh mesh,Vector3 center,float span,int side)
+        readonly float[] depth=new float[Size*Size];
+        readonly Vector3 center,right,up,toward;
+        readonly float scale;
+        internal Directional(WorldMesh mesh,Vector3 center,float span,Lamp position)
         {
-            origin=center+new Vector3(1.12f*side,.54f,.87f)*span;
-            near=.04f*span;
-            forward=Vector3.Normalize(center-origin);
-            right=Vector3.Normalize(Vector3.Cross(forward,Vector3.UnitZ));
-            up=Vector3.Cross(right,forward);
+            float x=Math.Clamp(position.X,-1,1),y=Math.Clamp(position.Y,-1,1);
+            float z=Math.Max(.12f,1.4f-.90f*MathF.Sqrt(x*x+y*y));
+            toward=Vector3.Normalize(new(x,y,z));
+            right=x*x+y*y<1e-6f?Vector3.UnitX:Vector3.Normalize(Vector3.Cross(Vector3.UnitZ,toward));
+            up=Vector3.Cross(toward,right);
+            this.center=center;
+            scale=Size/(span*2.5f);
+            Array.Fill(depth,float.NegativeInfinity);
             foreach(var batch in mesh.Batches)
             {
                 var delta=Vector3.Abs(Reconstruction.Game.Physical(batch.Center)-center);
@@ -39,15 +42,11 @@ internal partial class Survey
         }
         Vector3 Project(Vector3 point)
         {
-            var d=point-origin;
-            float z=Vector3.Dot(d,forward);
-            if(z<=near)return default;
-            float scale=Size*.68f/z;
-            return new(Size*.5f+scale*Vector3.Dot(d,right),Size*.5f+scale*Vector3.Dot(d,up),1/z);
+            var d=point-center;
+            return new(Size*.5f+scale*Vector3.Dot(d,right),Size*.5f+scale*Vector3.Dot(d,up),Vector3.Dot(d,toward));
         }
         void Raster(Vector3 a,Vector3 b,Vector3 c)
         {
-            if(a.Z==0 || b.Z==0 || c.Z==0)return;
             var min=Vector3.Min(a,Vector3.Min(b,c));
             var max=Vector3.Max(a,Vector3.Max(b,c));
             int x1=Math.Max(0,(int)min.X),x2=Math.Min(Size-1,(int)max.X);
@@ -63,25 +62,23 @@ internal partial class Survey
                 float u=(dx*c.Y-dy*c.X)/det,v=(dy*b.X-dx*b.Y)/det;
                 if(u<0 || v<0 || u+v>1)continue;
                 int i=y*Size+x;
-                inverseDepth[i]=Math.Max(inverseDepth[i],a.Z+u*b.Z+v*c.Z);
+                depth[i]=Math.Max(depth[i],a.Z+u*b.Z+v*c.Z);
             }
         }
         internal float Light(Vector3 point,Vector3 normal)
         {
+            float facing=Vector3.Dot(normal,toward);
+            if(facing<=0)return 0;
             var s=Project(point);
-            if(s.X<1 || s.X>=Size-1 || s.Y<1 || s.Y>=Size-1)return 0;
-            float r=s.X/Size-.5f,t=s.Y/Size-.5f;
-            float cone=Math.Clamp((.24f-r*r-t*t)*7,0,1);
-            float facing=Math.Max(0,Vector3.Dot(normal,Vector3.Normalize(origin-point)));
-            if(cone==0 || facing==0)return 0;
-            // Slope bias keeps the receiver from shadowing itself.
-            float test=s.Z*(1+.004f/Math.Max(.12f,facing));
+            if(s.X<1 || s.X>=Size-1 || s.Y<1 || s.Y>=Size-1)return facing;
+            // Scale the depth bias by shadow texel size and receiver slope.
+            float test=s.Z+1.25f/(scale*Math.Max(.12f,facing));
             int x=(int)(s.X-.5f),y=(int)(s.Y-.5f),i=y*Size+x;
             float u=s.X-.5f-x,v=s.Y-.5f-y;
-            float Sample(int k)=>inverseDepth[k]<=test?1:0;
+            float Sample(int k)=>depth[k]<=test?1:0;
             float visible=(1-v)*((1-u)*Sample(i)+u*Sample(i+1))+
                           v*((1-u)*Sample(i+Size)+u*Sample(i+Size+1));
-            return cone*visible*facing;
+            return visible*facing;
         }
     }
 
@@ -94,7 +91,7 @@ internal partial class Survey
            !mesh.Patterns.TryGetValue(item,out var range))return;
         var grid=item.Stamp.Grid;
         int left=item.X*16,top=item.Y*16;
-        Spot? key=null,fill=null;
+        Directional? key=null,fill=null;
         if(v.Lights)
         {
             var lo=new Vector3(float.MaxValue);var hi=new Vector3(float.MinValue);
@@ -106,7 +103,8 @@ internal partial class Survey
             }
             var center=Reconstruction.Game.Physical((lo+hi)*.5f);
             float span=Math.Max(8,Reconstruction.Game.Physical(hi-lo).Length()*.74f);
-            key=new(mesh,center,span,-1);fill=new(mesh,center,span,1);
+            key=new(mesh,center,span,v.KeyLight??new(-.8f,.38f));
+            fill=new(mesh,center,span,v.FillLight??new(.8f,.38f));
         }
         // Independent screen bands read the same two immutable shadow maps.
         void Shade(int begin,int end)
@@ -127,7 +125,7 @@ internal partial class Survey
                 if(key==null)continue;
                 var at=Reconstruction.Game.Physical(hit);
                 if(id!=last){last=id;n=Reconstruction.Game.Normal(mesh.Ground[id].N);}
-                float light=.56f+.57f*key.Light(at,n)+.35f*fill!.Light(at,n);
+                float light=.42f+.68f*key.Light(at,n)+.48f*fill!.Light(at,n);
                 uint color=pixels[i];
                 uint Channel(int bit)=>(uint)Math.Min(255,((color>>bit)&255)*light)<<bit;
                 pixels[i]=0xff000000u|Channel(0)|Channel(8)|Channel(16);

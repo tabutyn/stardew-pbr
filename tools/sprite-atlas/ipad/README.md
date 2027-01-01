@@ -15,8 +15,10 @@ Use [Lights](../README.md#room-lights) on an interior to place and resize ceilin
 
 ## Touch controls
 
-- Tap **Select**, then tap a line or face. Choose **Horizontal** or **Vertical** to set a face's orientation. Use **Delete** to remove the selection. Pick overlapping steps from **Faces and lines**.
-- Drag in **Select** to rotate. Pinch to zoom. **Fit** beside the zoom buttons restores the game angle. Toggle **In place** to isolate the sprite. **Lights** casts shadows from both sides on the settled view.
+- Tap the arrow in the left toolbar, then tap a line or face. Choose **Horizontal** or **Vertical** to set a face's orientation. Use **Delete** to remove the selection. Pick overlapping steps from **Faces and lines**.
+- Drag the height or inward bevel icon up or down on a selected face. You can also tap an icon and drag anywhere on the drawing. The side inset shows the result as you drag. Height moves horizontal faces up or down and vertical faces toward or away from the camera.
+- Pinch or tap **−** and **+** to zoom. Drag with the arrow active to pan. **Fit** recenters the sprite. Hold the lower-left camera to see the side. Drag it to look around, then release to return to the same zoom and framing.
+- Drag either sun to change the direction of the light. The center gives overhead light. The edges give longer shadows. The two lights only affect inspection in this editor.
 - Tap with two fingers to undo a step. In the tile picker this undoes a membership change. On the map it undoes your latest role change on that map.
 - **Pixels** with a blank height preserves relief. Tap the height or bevel with Pencil or a finger for the number pad. **Clear** and **Done** on a flat height restore **Keep**. Enter 0 to explicitly level it at zero.
 
@@ -76,9 +78,9 @@ The installer launches the app and checks for a new startup receipt. The app imp
 
 ## Camera timing in Simulator
 
-During camera motion the native Metal layer draws the published triangles with simplified shading. The detailed lighting, outlines and depth selection return on release. The app falls back to the CPU for unsupported scenes, including sheets and signs, or when the upload would exceed three million vertices.
+During room and terrain camera motion the native Metal layer draws the published triangles with simplified shading. The detailed lighting, outlines and depth selection return on release. The app falls back to the CPU for unsupported scenes, including sheets and signs, or when the upload would exceed three million vertices.
 
-On the simulator, launch with `SIMCTL_CHILD_ATLAS_CHECK=orbit xcrun simctl launch --console <simulator-id> com.ballrollergames.pbr.spriteatlas`. For a paired device, launch the installed app with `xcrun devicectl device process launch --device <device-id> --environment-variables '{"ATLAS_CHECK":"orbit"}' com.ballrollergames.pbr.spriteatlas` from a stopped state. Read the receipt from `Library/Caches/AtlasMotionTest` inside the app container. The test rotates the initial room for 4.8 seconds and reports Metal submissions observed at display ticks, the 95th-percentile interval, and the wait for the full image on release. It also verifies that the app used binary frame delivery. Use the same simulator, build settings and starting room for comparisons. Use `ATLAS_CHECK=workshop` to select Floor #106 in place and measure the drawing view. Device performance may differ.
+On the simulator, launch with `SIMCTL_CHILD_ATLAS_CHECK=orbit xcrun simctl launch --console <simulator-id> com.ballrollergames.pbr.spriteatlas`. For a paired device, launch the installed app with `xcrun devicectl device process launch --device <device-id> --environment-variables '{"ATLAS_CHECK":"orbit"}' com.ballrollergames.pbr.spriteatlas` from a stopped state. Read the receipt from `Library/Caches/AtlasMotionTest` inside the app container. The test rotates the initial room for 4.8 seconds and reports Metal submissions observed at display ticks, the 95th-percentile interval, and the wait for the full image on release. It also verifies that the app used binary frame delivery. Use the same simulator, build settings and starting room for comparisons. Use `ATLAS_CHECK=workshop` to check zoom, the side camera, light movement, height and undo on Floor #106 without saving. The drawing view scales the last frame immediately under the controls, then refreshes its color and picking data together. Device performance may differ.
 
 ## Offline regression check
 

@@ -117,6 +117,20 @@ async function authoring(){
     const i=4*(48*base.width+x);
     assert(lit.pixels[i]<clear.pixels[i],'both lamps cast shadows on the floor outside the face');
   }
+  // Moving either handle changes shadow direction without changing picks.
+  for(const field of ['keyLight','fillLight']){
+    const moved=await render({...tile,pattern:upright,lights:true,[field]:{x:0,y:-.82}});
+    assert(!moved.pixels.equals(lit.pixels),field+' moves independently');
+    assert(moved.pixels.subarray(pixelCount*4).equals(lit.pixels.subarray(pixelCount*4)));
+    assert.deepEqual(moved.room,lit.room);
+  }
+  const angled={...tile,solo:true,profile:true,lights:true,pitch:10,yaw:82,pattern:upright};
+  const raised={...floor,steps:[{...upright.steps[0],action:'Top',amount:3,bevel:1}]};
+  const side=await render(angled);
+  const changed=await render({...angled,pattern:raised});
+  assert(!side.pixels.equals(changed.pixels),'temporary side view reflects a face edit');
+  assert.deepEqual(changed,await render({...angled,pattern:raised,rebuild:true}),'cached shape and full build agree');
+  assert.deepEqual(lit,await render({...tile,pattern:upright,lights:true}),'restoring the original face restores all occurrences and joins');
   assert.deepEqual(await render({rebuild:true}),native,'discarded drawings leave the original room intact');
   console.log('PASS AbandonedJojaMart wall correction, stacked members, repeat matching and floor relief');
 }

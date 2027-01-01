@@ -51,6 +51,30 @@ internal partial class Survey
             Landscape(map,path,this);
         }
 
+        // A shape change does not affect which native stamps the drawing
+        // claims. Reuse their source pixels, then resolve every occurrence,
+        // shared border and cut through the normal world assembler.
+        internal bool Redraw(SpritePattern draft)
+        {
+            var world=Scene.Frame.World;
+            var placements=world.Patterns;
+            var first=placements.Find(p=>p.Stamp.Drawing.Id==draft.Id);
+            if(first==null || draft.Steps.Length==0)return false;
+            var stamp=new PatternStamp(draft,draft.Compile(),first.Stamp.Ink);
+            int left=draft.Left(),top=draft.Top();
+            for(int i=0;i<placements.Count;i++)
+            {
+                var p=placements[i];
+                if(p.Stamp.Drawing.Id!=draft.Id)continue;
+                var updated=placements[i]=p with {Stamp=stamp};
+                foreach(var m in draft.Members)
+                    world.PatternAt[(m.X-left+p.X,m.Y-top+p.Y,m.Layer)]=updated;
+            }
+            Mesh=WorldAssembly.Assemble(Scene);
+            if(interior)Room=InteriorFrame.Measure(Scene,Mesh);
+            return true;
+        }
+
         internal Sheet? Seasonal(string path)
         {
             int start=path.LastIndexOf('/')+1,end=path.IndexOf('_',start);
@@ -400,8 +424,33 @@ internal partial class Survey
                     lo=Vector3.Min(lo,batch.Center-batch.Radius);
                     hi=Vector3.Max(hi,batch.Center+batch.Radius);
                 }
-                var fit=new OrbitLens(v.Width,v.Height,(lo+hi)*.5f,new(v.AnchorX,v.AnchorY),
+                var pivot=(lo+hi)*.5f;
+                var fit=new OrbitLens(v.Width,v.Height,pivot,new(v.AnchorX,v.AnchorY),
                     v.Zoom*22/Math.Max(12,(hi-lo).Length()));
+                if(v.Profile)
+                {
+                    // Fit the projected silhouette, including the original
+                    // datum so moving a whole face is legible in the inset.
+                    var grid=instance.Stamp.Grid;
+                    var datum=new Vector3(instance.X*16+grid.Width*.5f,instance.Y*16+grid.Height*.5f+z,z);
+                    var lensAtUnit=new OrbitLens(v.Width,v.Height,pivot,Vector2.Zero);
+                    var measure=new Camera(w,h,new(v.Yaw,v.Pitch),false,[],[],lens:lensAtUnit,calibration:Reconstruction.Game);
+                    Vector2 min=new(float.MaxValue),max=new(float.MinValue);
+                    void Include(Vector3 pt)
+                    {
+                        var projected=measure.Project(pt);
+                        Vector2 q=new(projected.X,projected.Y);
+                        min=Vector2.Min(min,q);max=Vector2.Max(max,q);
+                    }
+                    Include(datum);
+                    foreach(var patch in subset.Ground)
+                    {
+                        Include(patch.A);Include(patch.B);Include(patch.C);Include(patch.D);
+                    }
+                    var size=Vector2.Max(max-min,new Vector2(2));
+                    float zoom=.82f*Math.Min(v.Width/size.X,v.Height/size.Y);
+                    fit=fit with {Zoom=zoom,Anchor=fit.Anchor-(min+max)*(.5f*zoom)};
+                }
                 var solo=new Camera(w,h,new(v.Yaw,v.Pitch),false,pixels,depth,lens:fit,
                     mesh:subset,paint:!v.Plain,calibration:Reconstruction.Game){OnlyGround=true,PickGround=v.OutlineUV?new int[pixels.Length]:null};
                 solo.Draw(Scene);

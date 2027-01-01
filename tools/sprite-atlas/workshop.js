@@ -2,7 +2,7 @@
 const workshop=await (async()=>{
  const dialog=$('workshop'),view=$('depthView');
  const gamePose=()=>({yaw:0,pitch:30,zoom:1,x:0,y:0});
- let face=null,depthFrame=null,membershipDirty=false,initialName;
+ let face=null,depthFrame=null,expectedGeometry,membershipDirty=false,initialName;
  // A flat annotation with no explicit height is a zero-displacement
  // step. Old clients keep the same heights when reading these drawings.
  const neutral=s=>s.action==='Raise'&&s.amount===0;
@@ -10,7 +10,7 @@ const workshop=await (async()=>{
  const effectFor=s=>neutral(s)&&s.shape!=='Line'?'Top':s.action;
  const outline=(shape,points)=>({shape,points,action:'Raise',width:1,amount:0,bevel:0,angle:0,join:false});
  let library={drawings:[]},draft,original,site,artwork,editIndex=-1,active,points=[],drag;
- let undo=[],redo=[],tool='Select',pose,queued=0,ticket=0,busy=false,dirty=false,saving=false;
+ let undo=[],redo=[],tool='Select',pose,dirty=false,saving=false;
  const api=async(path,body)=>{
    const r=await atlasFetch(path,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
    if(!r.ok)throw Error(path==='/save-patterns'?'Save refused. Check the source or reload after another edit.':'Could not read the drawing library.');
@@ -82,8 +82,7 @@ const workshop=await (async()=>{
    undo=[];redo=[];points=[];drag=null;editIndex=-1;active=null;
    $('strokeSize').value=1;$('bevel').value=0;$('hinge').checked=false;
    $('effect').value='Top';$('effect').onchange();
-   for(const id of ['workContext','workLights','viewMesh'])toggle(id,id!=='viewMesh');
-   dialog.showModal();pose=gamePose();
+   dialog.showModal();resetView();
    selectTool('Select');sync()
  }
  const defaults={'Grass 1':.5,'Grass 2':1,'Snow 1':.35,'Snow 2':.8,Top:'',Front:0,Slope:0,Raise:1,Inset:.5,Bulge:1};
@@ -98,12 +97,12 @@ const workshop=await (async()=>{
    $('slopeRow').hidden=action!=='Slope';$('hingeRow').hidden=!planes.includes(action);
    $('actionHint').textContent=({
      Front:'90° face. Its base sits at the lowest point of your outline.',
-     Top:'Leave height blank to keep each pixel at its current height. Enter a height to level it.',
+     Top:'',
      Slope:'0° is level. 90° is vertical.',
      Raise:'Add to the existing surface. Pick a light color to lift individual blades.',
      Bulge:'Round the surface inside a closed outline.',
      Inset:'Carve a groove. The bevel stays inside your line.'
-   })[action]||'Set a level, then extrude details over it.';
+   })[action]??'Set a level, then extrude details over it.';
    if(planes.includes(action)&&$('hinge').checked){
      $('amountLabel').textContent='Join offset (px)';
      $('actionHint').textContent='Meet the previous surface at your first point. Use zero offset for an exact join.'
@@ -115,13 +114,12 @@ const workshop=await (async()=>{
  };
  $('hinge').onchange=$('effect').onchange;
  const tools={Line:'Line',Free:'Freehand',Polygon:'Polygon',Box:'Rectangle',Groove:'Groove',Pixels:'Pixels',Tone:'Same color',Light:'Lighter pixels'};
- const instructions={Select:'Select an outline or the area it encloses. Drag to orbit.',Pixels:'Paint pixels. Blank height keeps their elevation.',Line:'Draw between pixel corners. Join strokes to enclose a face.',Free:'Trace the boundary. Continue from any endpoint.',Groove:'Drag along a pixel edge to cut a seam.',Polygon:'Tap corners. Tap the first corner to close.',Box:'Drag between opposite corners.',Tone:'Pick a color to select matching pixels.',Light:'Pick a color to select it and brighter pixels.'};
+ const instructions={Select:'',Pixels:'Paint individual pixels.',Line:'Draw between pixel corners. Join strokes to enclose a face.',Free:'Trace the boundary. Continue from any endpoint.',Groove:'Drag along a pixel edge to cut a seam.',Polygon:'Tap corners. Tap the first corner to close.',Box:'Drag between opposite corners.',Tone:'Pick a color to select matching pixels.',Light:'Pick a color to select it and brighter pixels.'};
  function menu(open){
    $('shapes').hidden=!open;$('addShape').setAttribute('aria-expanded',open);
    $('addShape').classList.toggle('on',open)
  }
  btn('addShape',()=>menu($('shapes').hidden));
- btn('activeShape',()=>menu($('shapes').hidden));
  btn('selectTool',()=>selectTool('Select'));
  dialog.addEventListener('pointerdown',e=>{if(!e.target.closest('.creation'))menu(false)});
  for(const [id,title] of Object.entries(tools)){
@@ -132,8 +130,7 @@ const workshop=await (async()=>{
    menu(false);tool=id;points=[];active=null;face=null;editIndex=-1;
    const select=id==='Select';
    view.classList.toggle('selecting',select);
-   $('activeShape').hidden=select;$('activeShape').textContent=tools[id]||'';
-   $('activeShape').classList.add('on');
+   arm(null);
    if(!select){
      $('hinge').checked=false;$('bevel').value=0;$('degrees').value=45;
      $('effect').value=id==='Groove'?'Inset':'Top';$('effect').onchange()
@@ -149,7 +146,8 @@ const workshop=await (async()=>{
    const e=$(id);return Math.max(+e.min,Math.min(+e.max,Number(e.value)||0))
  }
  function settings(shape,vertices){
-   if(shape!=='Line'&&$('effect').value==='Top'&&!$('hinge').checked&&$('rise').value==='')return outline(shape,vertices);
+   if(shape!=='Line'&&$('effect').value==='Top'&&!$('hinge').checked&&$('rise').value==='')
+     return {...outline(shape,vertices),bevel:shape==='Pixels'?0:number('bevel')};
    return {shape,points:vertices,action:$('effect').value,width:number('strokeSize'),amount:number('rise'),
      bevel:shape==='Pixels'?0:number('bevel'),angle:number('degrees'),join:!$('hingeRow').hidden&&$('hinge').checked}
  }
@@ -174,7 +172,7 @@ const workshop=await (async()=>{
    face=index<0?path:draft.steps[index].points;
    if(index<0){
      $('hinge').checked=false;
-     $('effect').value='Top';$('effect').onchange()
+     $('bevel').value=0;$('effect').value='Top';$('effect').onchange()
    }
    stepList();draw()
  }
@@ -230,6 +228,8 @@ const workshop=await (async()=>{
    stepList();draw()
  }
  function stepList(){
+   $('heightTool').hidden=$('bevelTool').hidden=!face;
+   if(!face)arm(null);
    $('faceActions').hidden=!face;
    $('faceTitle').textContent=face?'Selected face':tool==='Select'?'Selection':tools[tool];
    $('applyFace').textContent=editIndex<0?'Apply to face':'Update face';
@@ -295,8 +295,8 @@ const workshop=await (async()=>{
    stepList();draw();
    // Boundary strokes do not displace geometry. Keep the current pick
    // buffer usable while the artist adds successive strokes.
-   const geometry=JSON.stringify(draft.steps.filter(s=>!neutral(s)));
-   if(!depthFrame||depthFrame.rev!==ticket||depthFrame.geometry!==geometry)request()
+   const geometry=expectedGeometry=JSON.stringify(draft.steps.filter(s=>!neutral(s)));
+   if(!depthFrame||depthFrame.preview||depthFrame.rev!==ticket||depthFrame.geometry!==geometry)request()
  }
  let painting=0;
  function draw(){
@@ -342,7 +342,7 @@ const workshop=await (async()=>{
  const mask=canv(1);
  function colorDepth(){
    const f=depthFrame;
-   if(!dialog.open||!f||f.rev!==ticket)return;
+   if(!dialog.open||!f)return;
    const {w,h,rgba,uv}=f;
    const z=Math.min(64,Math.max(1,Math.floor(1536/Math.max(site.w,site.h))));
    mask.width=site.w*z;mask.height=site.h*z;
@@ -358,12 +358,13 @@ const workshop=await (async()=>{
      const j=4*(x+y*mask.width),a=ink[j+3]/255;
      if(a)for(let c=0;c<3;c++)data[4*i+c]=data[4*i+c]*(1-a)+ink[j+c]*a
    }
-   present(view,new ImageData(data,w,h))
+   present(buffer,new ImageData(data,w,h));paintView()
  }
  function source(e){
    const f=depthFrame;
-   if(!f||f.rev!==ticket)return null;
-   const x=Math.floor(e.offsetX*f.w/view.clientWidth),y=Math.floor(e.offsetY*f.h/view.clientHeight);
+   if(!f||f.geometry!==expectedGeometry)return null;
+   const {left,top,scale}=transform(f);
+   const x=Math.floor((e.offsetX-left)/scale),y=Math.floor((e.offsetY-top)/scale);
    const hit=(u,v)=>{
      if(u<0||v<0||u>=f.w||v>=f.h)return null;
      const i=2*(u+f.w*v);
@@ -372,7 +373,7 @@ const workshop=await (async()=>{
    const p=hit(x,y);
    if(p||['Pixels','Tone','Light'].includes(tool))return p;
    // The far boundary is half-open. Accept a small endpoint miss.
-   const pad=Math.min(8,Math.ceil(f.scale*.45*f.w/view.clientWidth));
+   const pad=Math.min(8,Math.ceil(f.scale*.45/scale));
    for(let d=1;d<=pad;d++)for(const [i,j] of [[d,0],[-d,0],[0,d],[0,-d],[d,d],[d,-d],[-d,d],[-d,-d]]){
      const q=hit(x+i,y+j);
      if(q&&Math.min(q[0],q[1],site.w-q[0],site.h-q[1])<.5)return q
@@ -411,11 +412,13 @@ const workshop=await (async()=>{
  function cancel(){points=[];active=null;drag=null;draw()}
  btn('finishPath',finish);btn('dropPath',cancel);
  view.oncontextmenu=e=>e.preventDefault();
- let spin;
+ let pan;
  view.onpointerdown=e=>{
+   if(holding||adjust)return;
    if(!e.captured)view.setPointerCapture(e.pointerId);
+   if(armed&&face&&e.button===0){beginAdjust(armed,e,false);return}
    if(e.button!==0||e.altKey||tool==='Select'){
-     spin={x:e.clientX,y:e.clientY,select:tool==='Select'&&e.button===0&&!e.altKey,...pose};return
+     pan={fromX:e.clientX,fromY:e.clientY,select:tool==='Select'&&e.button===0&&!e.altKey,...pose};return
    }
    const sample=source(e);
    if(!sample)return;
@@ -432,9 +435,11 @@ const workshop=await (async()=>{
    points=p;drag={p};draw()
  };
  view.onpointermove=e=>{
-   if(spin){
-     if(!spin.moved&&Math.hypot(e.clientX-spin.x,e.clientY-spin.y)<5)return;
-     spin.moved=true;pose.yaw=spin.yaw+(e.clientX-spin.x)*.5;pose.pitch=Math.max(5,Math.min(90,spin.pitch+(e.clientY-spin.y)*.4));moveCamera();return
+   if(adjust){changeAdjust(e);return}
+   if(pan){
+     const dx=e.clientX-pan.fromX,dy=e.clientY-pan.fromY;
+     if(!pan.moved&&Math.hypot(dx,dy)<5)return;
+     pan.moved=true;pose.x=pan.x+dx;pose.y=pan.y+dy;transformView();return
    }
    if(!drag&&!points.length)return;
    const sample=source(e);
@@ -457,9 +462,11 @@ const workshop=await (async()=>{
    draw()
  };
  view.onpointerup=e=>{
-   if(spin){
-     const select=spin.select&&!spin.moved;
-     spin=null;endMotion();
+   if(adjust){endAdjust(e);return}
+   if(pan){
+     const select=pan.select&&!pan.moved;
+     if(pan.moved)finishZoom();
+     pan=null;
      if(select){
        const p=source(e);
        if(p)selectAt(...p);else selectTool('Select')
@@ -479,95 +486,21 @@ const workshop=await (async()=>{
  };
  function stopDrag(){
    if(drag)cancel();
-   spin=null;endMotion()
+   if(pan?.moved)finishZoom();
+   pan=null;
+   if(adjust&&!adjust.icon)endAdjust(null,true)
  }
  view.onpointercancel=view.onlostpointercapture=stopDrag;
  function undoTouch(){
    if(points.length){points.splice(-2);active=null;draw()}
    else $('stepUndo').click()
  }
- const motion=motionBudget();
- let moving=false,settle,content=0;
- function moveCamera(){
-   moving=true;clearTimeout(settle);schedule();
-   if(!spin)settle=setTimeout(endMotion,140)
- }
- function endMotion(){
-   clearTimeout(settle);
-   if(moving){moving=false;schedule()}
- }
- function request(){
-   content++;moving=false;clearTimeout(settle);schedule()
- }
- function schedule(){
-   ticket++;clearTimeout(queued);delete view.dataset.ready;
-   if(!dialog.open)return;
-
-   if(!moving)$('loadState').textContent='Building…';
-   queued=setTimeout(render,moving?0:55)
- }
- async function render(){
-   if(busy||!dialog.open)return;
-   busy=true;
-   const rev=ticket,solo=!$('workContext').classList.contains('on'),first=draft.members[0];
-   const generation=content,motionFrame=moving,started=performance.now();
-   const scale=Math.min(devicePixelRatio,(motionFrame?motion.limit:1200)/Math.max(view.clientWidth,view.clientHeight));
-   const w=Math.max(1,Math.round(view.clientWidth*scale)),h=Math.max(1,Math.round(view.clientHeight*scale));
-   try{
-     const steps=draft.steps.filter(s=>!neutral(s));
-     const pattern={...draft,name:draft.name||'Untitled',steps:steps.length?steps:[outline('Line',[0,0,site.w,0])]};
-     const body={map:site.M.n,season,changes:orbit.choices(),pattern,solo,outlineUV:!motionFrame,lights:$('workLights').classList.contains('on'),plain:$('viewMesh').classList.contains('on'),
-       tileX:first.x,tileY:first.y,layer:first.layer,width:w,height:h,anchorX:w/2+pose.x*scale,anchorY:h/2+pose.y*scale,
-       x:site.x*16+site.w/2,y:site.y*16+site.h/2,pitch:pose.pitch,yaw:pose.yaw,
-       zoom:Math.min(128,pose.zoom*(solo?Math.min(w,h)/24:Math.min(w/(site.w+8),h/(site.h+8))))};
-     if(motionFrame&&view.dataset.generation===String(generation)&&await metal(view,body))return;
-     const r=await atlasFetch('/render',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
-     if(!r.ok)throw Error('Invalid draft. Check the dimensions or simplify the last path.');
-     if(decodeURIComponent(r.headers.get('X-Pattern')||'')!==draft.id)throw Error('No matching placement. Check the layers, role and ground level.');
-     const buf=await r.arrayBuffer();
-     if(!dialog.open||generation!==content||rev!==ticket&&!(motionFrame&&moving))return;
-     const rgba=new Uint8ClampedArray(buf,0,w*h*4);
-     if(motionFrame){present(view,new ImageData(rgba,w,h))}
-     else{
-       if(buf.byteLength!==w*h*8)throw Error('Update the local Atlas builder to enable 3D drawing.');
-       const uv=new Uint16Array(buf,w*h*4);
-       depthFrame={rev,w,h,rgba,uv,geometry:JSON.stringify(steps),scale:Number(r.headers.get('X-Scale'))/scale};
-       colorDepth()
-     }
-     view.dataset.frame=r.headers.get('X-Frame');
-     settled(view,r);view.dataset.generation=String(generation);
-     if(motionFrame)motion.sample(performance.now()-started);
-     $('loadState').textContent='';
-     if(!motionFrame)view.dataset.ready=String(rev)
-   }catch(e){
-     if(ticket===rev){settled(view);$('loadState').textContent=e.message;ctx(view).clearRect(0,0,view.width,view.height)}
-   }finally{busy=false;if(rev!==ticket&&dialog.open){clearTimeout(queued);queued=setTimeout(render,0)}}
- }
- function toggle(id,on){
-   $(id).classList.toggle('on',on);$(id).setAttribute('aria-pressed',String(on))
- }
- for(const id of ['workContext','viewMesh','workLights'])btn(id,()=>{
-   toggle(id,!$(id).classList.contains('on'));
-   if(id==='workContext')Object.assign(pose,{zoom:1,x:0,y:0});
-   request()
- });
- btn('fitDepth',()=>{pose=gamePose();request()});
- function zoomView(scale,x=view.clientWidth/2,y=view.clientHeight/2,dx=0,dy=0){
-   const zoom=Math.max(.2,Math.min(12,pose.zoom*scale));
-   x-=view.clientWidth/2;y-=view.clientHeight/2;
-   pose.x=x+dx-(x-pose.x)*zoom/pose.zoom;
-   pose.y=y+dy-(y-pose.y)*zoom/pose.zoom;
-   pose.zoom=zoom;moveCamera()
- }
- gestures(view,{zoom:zoomView,cancel:stopDrag,end:endMotion,undo:undoTouch});
- view.onwheel=e=>{e.preventDefault();zoomView(e.deltaY<0?1.15:1/1.15,e.offsetX,e.offsetY)};
- btn('lessDepth',()=>zoomView(1/1.2));btn('moreDepth',()=>zoomView(1.2));
- new ResizeObserver(()=>{if(dialog.open){draw();request()}}).observe(view);
+ /*VIEWPORT*/
  function close(){
    if(saving||((dirty||points.length||pendingStep())&&!confirm('Discard the unsaved drawing?')))return;
-   ticket++;content++;clearTimeout(settle);dialog.close()
+   dialog.close()
  }
- dialog.onclose=()=>{depthFrame=null;settled(view)};
+ dialog.onclose=releaseView;
  dialog.oncancel=e=>{e.preventDefault();if(points.length)cancel();else close()};
  dialog.onkeydown=e=>{
    if(e.key==='Escape'&&!$('shapes').hidden){e.preventDefault();menu(false);return}
@@ -600,7 +533,7 @@ const workshop=await (async()=>{
        if(!r.ok||decodeURIComponent(r.headers.get('X-Pattern')||'')!==draft.id)throw Error('Cannot build this placement. Check the role or overlapping members.')
      }
      library=await api('/save-patterns',{version:library.version,before,drawings});
-     dirty=false;ticket++;content++;clearTimeout(settle);dialog.close();
+     dirty=false;dialog.close();
      const r=await atlasFetch('/render',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({...data,rebuild:true})});
      const ok=r.ok&&(remove||!draft.steps.length||decodeURIComponent(r.headers.get('X-Pattern')||'')===draft.id);
      if(draft.floor){orbit.redraw();if(M!==m)jump(M,k)}

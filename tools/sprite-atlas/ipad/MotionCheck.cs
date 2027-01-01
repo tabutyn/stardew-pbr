@@ -1,6 +1,6 @@
 using WebKit;
 
-// Read-only launch diagnostic. Measure completed Metal submissions and
+// Read-only launch diagnostic. Exercise the drawing tools or measure Metal submissions and
 // wait for the exact CPU pick frame on release. Never change an assignment.
 static class MotionCheck
 {
@@ -29,9 +29,52 @@ static class MotionCheck
               const tap={pointerId:1,button:0,captured:true,clientX:0,clientY:0,
                 offsetX:canvas.clientWidth/2,offsetY:canvas.clientHeight/2};
               canvas.onpointerdown(tap);canvas.onpointerup(tap);
-              if(el('orientation').hidden||el('workContext').getAttribute('aria-pressed')!=='true'||
-                el('workLights').getAttribute('aria-pressed')!=='true')throw Error('Missing in-place face');
-              el('nextStep').click();
+              if(el('orientation').hidden||el('heightTool').hidden||el('bevelTool').hidden)
+                throw Error('Missing face controls');
+              const waitFor=async(fn)=>{
+                for(let i=0;i<200;i++){if(fn())return;await sleep(25)}
+                throw Error('Missing frame '+el('loadState').textContent)
+              };
+              const ready=()=>waitFor(()=>!pending());
+              const point=(x,y)=>({...tap,clientX:x,clientY:y,preventDefault(){}});
+              // Selection is painted on the next animation frame.
+              await new Promise(resolve=>requestAnimationFrame(resolve));
+              const original=canvas.toDataURL();
+              const start=performance.now();
+              el('moreDepth').click();
+              const zoomTime=Math.round(performance.now()-start);
+              if(canvas.dataset.presenting||canvas.toDataURL()===original)throw Error('Zoom did not update inline');
+              await ready();
+              el('lessDepth').click();await ready();
+              const fitTime=Math.round(performance.now()-start);
+              if(canvas.toDataURL()!==original)throw Error('Zoom pair changed the drawing view');
+              const camera=el('peekCamera'),peek=el('peek');
+              camera.onpointerdown(point(10,400));
+              camera.onpointermove(point(110,160));
+              await waitFor(()=>!peek.hidden&&peek.width!==322);
+              camera.onpointerup(point(110,160));
+              if(!peek.hidden||canvas.toDataURL()!==original)throw Error('Failed to restore drawing view');
+              const sun=el('keyLight'),capture=sun.setPointerCapture;
+              sun.setPointerCapture=()=>{};
+              sun.onpointerdown(point(20,240));
+              sun.setPointerCapture=capture;
+              sun.onpointermove(point(170,60));sun.onpointerup(point(170,60));await ready();
+              if(canvas.toDataURL()===original)throw Error('Light did not move');
+              const handle=el('heightTool');
+              const t=performance.now();
+              handle.onpointerdown(point(200,130));handle.onpointermove(point(200,65));
+              await waitFor(()=>!peek.hidden&&peek.classList.contains('profile')&&+el('rise').value>0);
+              await sleep(100);
+              const previewTime=Math.round(performance.now()-t);
+              handle.onpointerup(point(200,65));await ready();
+              if(!peek.hidden||!(+el('rise').value>0))throw Error('Height not applied');
+              el('stepUndo').click();await ready();
+              if(!el('heightTool').hidden||el('notice').textContent==='Not saved')
+                throw Error('Undo left a modified drawing');
+              el('leaveWorkshop').click();
+              window.checkResult='PASS workshop '+JSON.stringify({zoomTime,fitTime,previewTime,
+                controls:!canvas.dataset.presenting,side:true,light:true,undo:true});
+              return
             }
             const rect=canvas.getBoundingClientRect();
             const pointer=(dx)=>({pointerId:1,button:0,clientX:dx,clientY:0,offsetX:rect.width/2+dx,offsetY:rect.height/2});
@@ -64,11 +107,7 @@ static class MotionCheck
             if(!binary)throw Error('Binary frame delivery failed');
             intervals.sort((a,b)=>a-b);
             const settled=Math.round(performance.now()-end);
-            if(studio){
-              if(el('notice').textContent==='Not saved')throw Error('Selecting a face changed the drawing');
-              el('leaveWorkshop').click();
-            }
-            window.checkResult=(studio?'PASS workshop ':'PASS orbit ')+JSON.stringify({map:document.querySelector('#map').value,
+            window.checkResult='PASS orbit '+JSON.stringify({map:document.querySelector('#map').value,
               fps:Math.round(10000*intervals.length/(end-start))/10,ms95:intervals[Math.floor(intervals.length*.95)],
               settled,width,moving,binary,metal:canvas.dataset.gpuFrames});
         })().catch(e=>window.checkResult='FAIL '+e.message);

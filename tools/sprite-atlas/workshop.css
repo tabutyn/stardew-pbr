@@ -9,26 +9,40 @@
 #workshop .boards{display:grid;grid-template-columns:minmax(0,1fr) clamp(245px,22vw,302px);flex:1;gap:1px;background:var(--border);min-height:0}
 #workshop .board{position:relative;overflow:hidden;min-height:0;min-width:0;background:#162c29;color:white}
 #workshop #depthView{position:absolute;inset:0;width:100%;height:100%;touch-action:none;cursor:crosshair}
-#workshop #depthView.selecting{cursor:grab}
-#workshop #depthView.selecting:active{cursor:grabbing}
+#workshop #depthView.selecting{cursor:default}
+#workshop #depthView.adjusting{cursor:ns-resize}
 #workshop .controls{position:absolute;display:flex;background:#102f29f2;border:1px solid #dcfff34a;box-shadow:0 2px 8px #00171130;padding:3px;border-radius:11px;gap:2px}
-#workshop .creation{top:14px;left:14px;z-index:2}
-#workshop .display{top:14px;right:14px}
+#workshop .creation{top:14px;left:14px;z-index:5;flex-direction:column}
+#workshop .controls{z-index:3}
+#workshop .cameraControl{bottom:14px;left:14px;z-index:4}
+#workshop .creation>button,#workshop #peekCamera{width:44px;min-height:44px;padding:0}
+#workshop .scrub,#workshop #peekCamera,#workshop .sun{touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;cursor:grab}
+#workshop .scrub{cursor:ns-resize}
+#workshop .scrub svg,#workshop #peekCamera svg{width:23px;height:23px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round;pointer-events:none}
+#workshop .sun{position:absolute;z-index:2;transform:translate(-50%,-50%);border-radius:50%;background:#ffe5a4;color:#442c13;border:2px solid white;box-shadow:0 0 0 2px #132b30b5,0 3px 7px #12232342;width:40px;height:40px;padding:0;display:grid;place-items:center}
+#workshop #fillLight{background:#deefff;color:#1d465d}
+#workshop .sun::before{content:"";width:13px;height:13px;border-radius:50%;box-shadow:0 0 0 1.75px currentColor}
+#workshop .sun::after{content:"";position:absolute;width:29px;height:29px;border-radius:50%;background:repeating-conic-gradient(currentColor -4deg 4deg,transparent 4deg 45deg);-webkit-mask:radial-gradient(transparent 10px,#000 10.7px);mask:radial-gradient(transparent 10px,#000 10.7px)}
+#workshop .sun:active,#workshop #peekCamera:active{cursor:grabbing}
+#workshop .sun:active{z-index:4;box-shadow:0 0 0 4px #174538,0 0 0 7px #ffffff96}
+#workshop #peek{object-fit:contain;position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:1;background:#171c22}
+#workshop #peek.profile{inset:auto auto 14px 14px;width:clamp(188px,32%,275px);height:auto;aspect-ratio:1.52;border:2px solid #fafbf1;border-radius:10px;box-shadow:0 4px 20px #00141255;z-index:4}
+#workshop #amountReadout{position:absolute;z-index:5;top:14px;left:50%;transform:translateX(-50%);pointer-events:none;background:#102f29ef;color:#ffe399;padding:8px 14px;border-radius:9px;font-size:15px;font-weight:700;font-variant-numeric:tabular-nums}
 #workshop .magnify{bottom:14px;right:14px}
-#workshop #polyActions{bottom:14px;left:14px}
+#workshop #polyActions{bottom:14px;left:78px}
 #workshop .controls button{border:0;display:flex;align-items:center;justify-content:center;gap:5px;background:transparent;color:#fff;min-height:41px;padding:6px 11px;font-weight:600}
 #workshop .controls button:hover{background:#ffffff24}
 #workshop .controls button.on,#workshop .controls [aria-pressed=true],#workshop #finishPath{background:#ffdc8b;color:#153e34}
 #workshop .controls #addShape,#workshop #lessDepth,#workshop #moreDepth{font-size:23px;width:42px}
 #workshop svg{width:18px;height:18px;fill:currentColor;vertical-align:middle}
-#workshop #shapes{position:absolute;left:0;top:calc(100% + 7px);min-width:288px;border-radius:10px;padding:7px;background:white;box-shadow:0 2px 20px #00161155}
+#workshop #shapes{position:absolute;left:calc(100% + 7px);top:0;width:min(280px,44vw);border-radius:10px;padding:7px;background:white;box-shadow:0 2px 20px #00161155}
 #workshop #shapes button{justify-content:flex-start;color:#234f46;padding:8px 10px;background:#f0f6f3}
 #workshop #shapes button:hover,#workshop #shapes button.on{background:#d6ece2}
 #workshop .orientation{display:flex;gap:6px}
 #workshop .orientation button{flex:1;display:grid;justify-items:center;gap:3px}
 #workshop .orientation svg{width:23px}
-#workshop #loadState{position:absolute;bottom:74px;left:14px;padding:7px 11px;border-radius:6px;background:#102f29ed;pointer-events:none;max-width:90%}
-#workshop #loadState:empty,#workshop #drawHint:empty{display:none}
+#workshop #loadState{position:absolute;bottom:74px;right:14px;z-index:3;padding:7px 11px;border-radius:6px;background:#102f29ed;pointer-events:none;max-width:90%}
+#workshop #loadState:empty,#workshop #actionHint:empty,#workshop #drawHint:empty{display:none}
 #workshop #drawHint,#workshop #actionHint{line-height:1.42;color:#536e64}
 #workshop #faceTitle{font-weight:700}
 #workshop .set:has(#faceTitle){margin-bottom:10px}
@@ -53,7 +67,7 @@
 #membersLive{display:grid;gap:5px}
 #membersLive button{display:flex;align-items:center;gap:8px}
 @media(max-width:1120px){#workshop .settings{padding:10px}#workshop .head{gap:6px}#workshop .head input{max-width:160px}}
-@media(max-width:880px){#workshop .display{top:auto;bottom:14px;right:auto;left:14px}#workshop #polyActions{bottom:73px}#workshop #loadState{bottom:132px}}
+@media(max-width:880px){#workshop #polyActions{bottom:73px}#workshop #loadState{bottom:132px}}
 #editBar{gap:6px}#workshop #notice{font-weight:600;color:var(--muted)}
 #workshop #notice.warn{color:#a33919}
 #workshop #removeStep{background:#fff2e9;color:#8a351c;border-color:#ffc9af;padding:6px 8px}
