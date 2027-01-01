@@ -92,7 +92,7 @@ internal sealed partial class SpriteTile
 
     internal static (ReliefKind Kind,int Row) Profile(SpriteKey key)
     {
-        if(key.Family==LowCourse.Cap)return (ReliefKind.Face,0);
+        if(key.Family is LowCourse.Cap or CliffSpan.Shoulder)return (ReliefKind.Face,0);
         key=RimSource(key);
         int id=key.Id;
         if(DiagonalCourse.Model(key))return (ReliefKind.Face,key.Family switch {

@@ -446,6 +446,7 @@ internal static class ConnectedCourseChecks
         CheckDiagonal(check);
         CheckSculpt(check);
         CheckSharedCorrections(check);
+        CheckInfill(check);
         CheckLongField(check);
         const int width=18,height=24;
         const string rock="outdoorsTileSheet";
@@ -551,6 +552,63 @@ internal static class ConnectedCourseChecks
         check(ShoreFit.OpenBed(rock,25,1246,false) && ShoreFit.OpenBed(rock,25,1322,false) &&
             !ShoreFit.OpenBed(rock,25,1322,true) && !ShoreFit.OpenBed("other",25,1246,false),
             "submerged art does not raise islands or erase a real bank overlay");
+    }
+
+    static void CheckInfill(Action<bool,string> check)
+    {
+        const string art="outdoorsTileSheet";
+        const int w=14,h=13;
+        foreach(int col in new[]{2,7})
+        {
+            int top=col-2;
+            TerrainSpriteMap.Builder Fill()
+            {
+                var b=new TerrainSpriteMap.Builder(w,h,TerrainLayout.Outdoor);
+                for(int y=0;y<h;y++)
+                for(int x=0;x<w;x++)b.Add(x,y,new(art,"Back",175,TerrainRole.Ground));
+                return b;
+            }
+            void Column(TerrainSpriteMap.Builder b,int dx,int[] ids,bool opening=false)
+            {
+                for(int j=0;j<ids.Length;j++)
+                {
+                    int id=ids[j];
+                    var layer=opening && j==ids.Length-1?"Front":"Buildings";
+                    b.Add(col+dx,top+j,new(art,layer,id,SpriteTile.NativeRole(new(art,id))));
+                }
+            }
+
+            var builder=Fill();
+            Column(builder,0,new[]{468,492,493,518,543});
+            var single=builder.Finish().Landscape!;
+            check(single.At(col,top).Mount+single.At(col,top).Asset!.Top==single.At(col,top+4).Mount+CliffSpan.Rise(5) &&
+                Enumerable.Range(top,4).All(y=>SpriteLandscape.VerticalGap(single.At(col,y),single.At(col,y+1))==0),
+                $"single complete wall at {col} seats both copies of the middle stone");
+            builder=Fill();
+            Column(builder,0,new[]{468,492,493,518,543});
+            Column(builder,1,new[]{470,492,493,517,542});
+            Column(builder,2,new[]{-1,468,492,518,543});
+            var step=builder.Finish().Landscape!;
+            check(step.At(col+1,top).Asset?.Key.Family==CliffSpan.Shoulder &&
+                Enumerable.Range(top,5).All(y=>SpriteLandscape.HorizontalGap(step.At(col,y),step.At(col+1,y))==0) &&
+                Enumerable.Range(top+1,4).All(y=>SpriteLandscape.HorizontalGap(step.At(col+1,y),step.At(col+2,y))==0) &&
+                SpriteLandscape.VerticalGap(step.At(col+1,top),step.At(col+1,top+1))==0,
+                $"a descending shoulder at {col} seats on one plane with the shorter wall");
+            builder=Fill();
+            Column(builder,0,new[]{467,492,517,542,371});
+            var overlap=builder.Finish().Landscape!;
+            check(!overlap.Spans(col,top),"a second foot alone cannot stretch an isolated course at "+col);
+
+            builder=Fill();
+            Column(builder,0,new[]{446,492,493,518,1658,1683,1708});
+            Column(builder,1,new[]{468,372,493,372,1659},true);
+            Column(builder,2,new[]{290,492,447,518,1660,1685,1710});
+            var door=builder.Finish().Landscape!;
+            check(Enumerable.Range(top,5).All(y=>SpriteLandscape.HorizontalGap(door.At(col,y),door.At(col+1,y))==0 &&
+                    SpriteLandscape.HorizontalGap(door.At(col+1,y),door.At(col+2,y))==0) &&
+                door.At(col+1,top+5).Asset==null && door.At(col+1,top+6).Asset==null,
+                $"the lintel at {col} bears on both piers without closing the opening");
+        }
     }
 
     static void CheckLongField(Action<bool,string> check)

@@ -49,7 +49,11 @@ internal static class TerrainCatalog
             {
                 if(row==3)yield return CliffSpan.BaseKey(key);
                 int direction=DiagonalCourse.Direction(key);
-                if(direction!=0)yield return DiagonalCourse.Part(DiagonalCourse.Cap,key,direction);
+                if(direction!=0)
+                {
+                    yield return DiagonalCourse.Part(DiagonalCourse.Cap,key,direction);
+                    if(row==0)yield return new(CliffSpan.Shoulder,id);
+                }
                 foreach(int d in new[]{-1,1})
                 {
                     yield return DiagonalCourse.Part(DiagonalCourse.Stone,key,d);

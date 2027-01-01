@@ -343,6 +343,11 @@ sealed class TileAuthor
             if(Key.Family==DiagonalCourse.Toe)return Math.Max(0,z0+relief);
             return z0+relief;
         }
+        if(Key.Family==CliffSpan.Shoulder)
+        {
+            int distance=DiagonalCourse.Direction(new("outdoorsTileSheet",Key.Id))>0?u:16-u;
+            return Math.Max(0,16-Math.Max(distance,v-ReliefDepth(Key.Id,u,v,0,Key.Id)));
+        }
         if(CliffSpan.Alternate(Key))
         {
             int travel=Key.Id==396?16*2+u+v:16*2+v;

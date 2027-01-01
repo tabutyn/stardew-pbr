@@ -10,6 +10,8 @@ The optional `--surfaces` pass emits JSON on stderr for each full layout. It che
 
 `Crest separation` measures the largest vertical mismatch in source pixels where the top of a rigid face meets dry ground. It compares both ends of each exposed segment in the published mesh. This includes contacts that were already open before publication. A flag can also mark two separate ledges at a shared screen coordinate. Check the native layers, overhead plan and oblique views before changing the asset or its seat.
 
+The `Wall separation` diagnostic examines the shared edge between consecutive rows of rock within a course. A repeated middle sprite can be seated one row too low even though the regional levels agree. Both ends of a visible segment must separate to trigger the diagnostic. It skips the transparent part of a doorway where the path is visible. A returned side can cover a gap, so inspect the flagged seam in both oblique views before changing its structural height.
+
 For a short return, trace its north socket and the matching side edges all the way to the turn. Keep each stone rigid. A nearby low field may constrain the slope approaching the turn without pulling down the joint between two crest pieces. Inspect Island Farm (49–50, 5) overhead for an opening in the grass, Hill-top (21–26, 17–22) at a low angle from the water, and the Four Corners stepped edge (44–45, 48–56) from both sides. Check the continued path beyond each turn separately. A correct top edge alone cannot establish that the bottom of the next course is seated.
 
 ### Cutaway shore and landing checks after `623fa5e`

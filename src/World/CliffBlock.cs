@@ -318,10 +318,17 @@ internal sealed partial class SpriteLandscape
                 bottom=p.Mount+(right?baseCell.C:baseCell.D);
             }
             if(top<=bottom)continue;
-            var adjacent=neighbour.Cell(right?0:15,0);
-            var toe=neighbour.Cell(right?0:15,15);
-            float near=other.Mount+(right?adjacent.A:adjacent.B);
-            float far=other.Mount+(right?toe.D:toe.C);
+            // An open end on one layer can expose continuous stone on
+            // another. Read the same shared edge the renderer publishes.
+            int u=right?0:15;
+            var split=Layers(x+side,y);
+            float NeighbourHeight(int row)
+            {
+                bool exposed=split?.Covered(row*16+u)==true;
+                var c=exposed?Socket((x+side)*16+u,y*16+row):neighbour.Cell(u,row);
+                return (exposed?0:other.Mount)+(row==0?right?c.A:c.B:right?c.D:c.C);
+            }
+            float near=NeighbourHeight(0),far=NeighbourHeight(15);
             int depth=(int)MathF.Ceiling(Math.Max(top-near,bottom-far));
             if(depth<=0)continue;
             // A staggered side runs down to the adjacent lower socket

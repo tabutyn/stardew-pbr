@@ -10,6 +10,7 @@ internal static class CliffSpan
     // a straight foot at the inside of two meeting diagonals.
     internal const string Turn="courseTurn";
     internal static bool Alternate(SpriteKey key)=>key is {Family:Turn,Id:346 or 396};
+    internal const string Shoulder="courseShoulder";
     internal const string Base="courseFoot";
     internal static SpriteKey BaseKey(SpriteKey source)=>
         new(Base,source.Id+(source.Family=="outdoorsTileSheet2"?4096:0));
@@ -45,7 +46,7 @@ internal static class CliffSpan
     internal static bool Rising(SpriteKey key)=>key.Family is UpWest or UpEast;
     internal static bool Corner(SpriteKey key)=>key.Family is West or East || Rising(key) || SaddleModel(key);
     internal static bool Middle(SpriteKey key)=>key.Family is Through or Through2;
-    internal static bool Variant(SpriteKey key)=>Corner(key)||Middle(key)||End(key)||key.Family==Base;
+    internal static bool Variant(SpriteKey key)=>Corner(key)||Middle(key)||End(key)||key.Family is Base or Shoulder;
     internal static SpriteKey Side(int direction,int length,int row)=>
         new(direction<0?West:East,length*Stride+row);
 
@@ -93,12 +94,19 @@ internal sealed partial class SpriteLandscape
 
     void ConnectSpans(TerrainSpriteMap map,TerrainSprite?[] owners,List<CrestRun> crests,int[] region)
     {
+        static bool Shoulder(SpriteTile tile)
+        {
+            if(tile.Row!=0 || DiagonalCourse.Direction(tile.Key)==0)return false;
+            var left=tile.Cell(0,0);var right=tile.Cell(15,0);
+            return left.A!=right.B && Math.Min(left.A,right.B)==tile.Minimum &&
+                tile.Cell(0,15).D==tile.Minimum && tile.Cell(15,15).C==tile.Minimum;
+        }
         var runs=new Dictionary<(int Start,int End),List<int>>();
         for(int x=0;x<Width;x++)
         for(int y=0;y<Height;y++)
         {
             if(At(x,y).Asset is not {Kind:ReliefKind.Face,StartsCourse:true,Row:0} head ||
-                !head.Side && !Straight(head))continue;
+                !head.Side && !Straight(head) && !Shoulder(head))continue;
             int end=y+1;
             while(end<Height && At(x,end).Asset is {Kind:ReliefKind.Face,Row:>0,StartsCourse:false} body &&
                   body.ShelfDirection==head.ShelfDirection && !DoubleCourse.Variant(body.Key))end++;
@@ -109,7 +117,8 @@ internal sealed partial class SpriteLandscape
                 var tile=At(x,j).Asset!;
                 if(owners[j*Width+x] is not { } owner || map.Assigned(owner) ||
                     tile.Key.Family is not ("outdoorsTileSheet" or "outdoorsTileSheet2") ||
-                    !head.Side && j<end-1 && (!Straight(tile) && !Embedded(tile,j) || tile.Row==3 && j!=end-2))
+                    !head.Side && j>y && j<end-1 &&
+                    (!Straight(tile) && !Embedded(tile,j) || tile.Row==3 && j!=end-2))
                 {valid=false;break;}
             }
             // A tapered texture inside an uninterrupted row of stone
@@ -125,7 +134,10 @@ internal sealed partial class SpriteLandscape
         {
             int first=columns[i++],last=first;
             while(i<columns.Count && columns[i]==last+1)last=columns[i++];
-            if(last==first)continue;
+            // One complete column can establish a run between larger
+            // formations. Two feet without a matching run can instead
+            // mark a second landing underneath the first.
+            if(first==last && At(first,end-2).Asset!.EndsCourse)continue;
             int length=end-start;
             var anchors=new List<int>();
             bool bed=false;
@@ -152,6 +164,8 @@ internal sealed partial class SpriteLandscape
                 {
                     var tile=At(x,y).Asset!;
                     if(opening)Set(x,y,SpriteTile.Get(CliffSpan.EndKey(outside,tile.Key,end-y)),low);
+                    else if(y==start && Shoulder(tile))
+                        Set(x,y,SpriteTile.Get(new(CliffSpan.Shoulder,tile.Key.Id)),low+CliffSpan.Rise(length-1));
                     else if(side!=0)Set(x,y,SpriteTile.Get(CliffSpan.Side(side,length,y-start)),low);
                     else
                     {
@@ -177,6 +191,33 @@ internal sealed partial class SpriteLandscape
                         Set(x,y,SpriteTile.Get(CliffSpan.Side(side,length,length)),low);
                 }
             }
+        }
+
+        // A passage stops above the path and has no foot of its own.
+        // If both piers share the same bearings, seat the crown and
+        // lintel on those rails. Leave the walkable opening independent.
+        foreach(int left in spans.Where(i=>grid[i].Asset!.StartsCourse && i%Width+2<Width).ToArray())
+        {
+            int start=left+1,end=start;
+            if(spans.Contains(start) || !spans.Contains(start+1) || grid[start].Asset is not {StartsCourse:true})continue;
+            while(end<grid.Length && grid[end].Asset is {Front:true,Side:false,EndsCourse:false} body &&
+                (end==start || !body.StartsCourse) && Straight(body) &&
+                owners[end] is { } owner && !map.Assigned(owner) && !stairReturns.ContainsKey(end) &&
+                Aligned(end))end+=Width;
+            if(end==start || end>=grid.Length || grid[end].Asset!=null || !Aligned(end) ||
+                owners[end-Width] is not {Layer:"Front" or "AlwaysFront"})continue;
+            for(int j=start;j<end;j+=Width)
+            {
+                var pier=grid[j-1];var piece=grid[j].Asset!;
+                Set(j%Width,j/Width,piece,pier.Mount+pier.Asset!.Top-piece.Top);
+            }
+        }
+        bool Aligned(int j)
+        {
+            var a=grid[j-1];var b=grid[j+1];
+            return spans.Contains(j-1) && spans.Contains(j+1) && a.Asset is {Front:true} west &&
+                b.Asset is {Front:true} east && a.Mount+west.Top==b.Mount+east.Top &&
+                a.Mount+west.Bottom==b.Mount+east.Bottom;
         }
 
         // A gap in an upper course can leave a short run of repeated

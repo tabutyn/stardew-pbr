@@ -68,6 +68,35 @@ internal sealed partial class Terrain
         return worst;
     }
 
+    // Repeated wall frames can share the right regional elevation and
+    // still start the same course twice. Measure the exposed horizontal
+    // seam in the final mesh, excluding the ends of independent ledges.
+    float WallSeparation(int tx,int ty,SpriteLandscape land,SpriteLandscape.Placement p)
+    {
+        if(ty+1>=land.Height || p.Asset is not {Kind:ReliefKind.Face,Side:false,EndsCourse:false} ||
+            land.At(tx,ty+1).Asset is not {Kind:ReliefKind.Face,Side:false,StartsCourse:false})return 0;
+        int y=ty*16+16;
+        // An arch cutout can expose the approach below the lintel.
+        // The backing is a different surface with its own elevation.
+        var upper=land.Layers(tx,ty);
+        var lower=land.Layers(tx,ty+1);
+        static bool Rock(SpriteLandscape.LayerTile? layer,int i)=>
+            layer==null || layer.Covered(i) && layer.At(i).Layer.Tile.Barrier;
+        float worst=0;
+        for(int x=tx*16;x<tx*16+16;x++)
+        {
+            int i=y*w+x;
+            if(!Rock(upper,240+(x&15)) || !Rock(lower,x&15) ||
+                !Instanced(x,y) || !Instanced(x,y-1) || Reserved(x,y) || Reserved(x,y-1))continue;
+            var a=GroundEdge(i-w,x,y-1,-.5f).Bottom;
+            var b=GroundEdge(i-w,x+1,y-1,.5f).Bottom;
+            var c=GroundEdge(i,x,y,-.5f).Top;
+            var d=GroundEdge(i,x+1,y,.5f).Top;
+            worst=Math.Max(worst,Math.Min(Math.Abs(a.Z-c.Z),Math.Abs(b.Z-d.Z)));
+        }
+        return worst;
+    }
+
     internal IEnumerable<Finding> Surfaces(TerrainSpriteMap map)
     {
         // This pass checks complete layouts. Overlap audits handle cropped inputs.
@@ -79,6 +108,8 @@ internal sealed partial class Terrain
         for(int x=0;x<land.Width;x++)
         {
             var p=land.At(x,y);
+            if(WallSeparation(x,y,land,p) is >.01f and var seam)
+                yield return new(x,y,"Wall separation",seam);
             if(CrestSeparation(x,y,land,p) is >.01f and var opening)
                 yield return new(x,y,"Crest separation",opening);
             if(p.Asset==null && GroundFold(x,y) is >.001f and var fold)

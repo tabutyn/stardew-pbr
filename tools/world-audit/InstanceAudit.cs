@@ -88,6 +88,9 @@ static class InstanceAudit
                     DiagonalCourse.Model(asset.Key) && DiagonalCourse.Original(asset.Key)==key ||
                     map.Tracks.Return(left/16,top/16)==asset.Key ||
                     CliffSpan.ThroughKey(key)==asset.Key ||
+                    asset.Key.Family==CliffSpan.Shoulder && seat?.Asset==asset &&
+                    key==new SpriteKey("outdoorsTileSheet",asset.Key.Id) &&
+                    map.Asset(layer.Source).StartsCourse && !map.Assigned(layer.Source) ||
                     asset.Key==CliffSpan.BaseKey(key) && seat?.Asset==asset &&
                     map.Asset(layer.Source).EndsCourse && !map.Assigned(layer.Source) ||
                     asset.Key.Family==SpriteTile.Sweep && CliffBoundary.CanSweep(key) &&

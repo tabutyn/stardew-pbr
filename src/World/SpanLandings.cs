@@ -58,7 +58,8 @@ internal sealed partial class SpriteLandscape
             var placement=grid[i];var tile=placement.Asset!;
             foreach(int sign in new[]{-1,1})
             {
-                if(!Dry(x,y+sign))continue;
+                // The underside of a lintel is above the path.
+                if(sign>0 && tile.Role==TerrainRole.Wall || !Dry(x,y+sign))continue;
                 // An opaque upper layer can cover only part of a foot.
                 // Bind the floor to the same exposed sockets the renderer
                 // publishes, including the layer below the cutout.
@@ -201,6 +202,23 @@ internal sealed partial class SpriteLandscape
             int adjacent=i+step*Width;
             if(grid[adjacent].Z!=0 || approaches.ContainsKey(adjacent) || grades.ContainsKey(adjacent) ||
                 shelfFill.Contains(adjacent))soil.Add(adjacent);
+        }
+        // Where the next rigid crest is within one tile of
+        // the field, bind its whole edge too. Otherwise a shared corner
+        // pulls the soil off the shorter stone. Never grade through a
+        // whole storey or across the wrap between two map rows.
+        for(int i=Width;i<grid.Length;i++)
+        {
+            var p=grid[i];
+            int x=i%Width,y=i/Width;
+            if(p.Asset is not {StartsCourse:true,Front:true} tile || !Dry(x,y-1) ||
+                stairSides.Contains(i) || spans.Contains(i) || !Spans(x-1,y) && !Spans(x+1,y))continue;
+            float high=p.Mount+tile.Maximum;
+            if(Math.Abs(high-grid[i-Width].Z)>=CliffSpan.Pitch)continue;
+            var edge=new Port(x,y,0,-1);
+            int k=0;
+            while(k<16 && edge.Landing(this,k,map)==(high,high))k++;
+            if(k==16)Meet(edge);
         }
         var splits=new HashSet<(int X,int Y,int Dy)>();
         foreach(var (p,right) in borders)
