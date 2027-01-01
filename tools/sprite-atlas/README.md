@@ -21,7 +21,7 @@ Run `node pack.cjs <folder>` for a single export, then run the bake and bundle s
 
 ## Comparing map layers
 
-Select a tile and switch layers. The inspector keeps the source sprite, original layer and exact map coordinate. If the selected sprite is hidden, the inspector lists the tile on the visible layer at that coordinate or says the cell is empty. Click a tile to change the selection. **Fit selection** beside **Fit map** centers the current occurrence, including at a map edge. It also frames connected objects and recenters the terrain camera in orbit.
+Select a tile and switch layers. The inspector keeps the source sprite, original layer and exact map coordinate. Click a tile on the visible layer to change the selection. In Merged, tap the same cell again to cycle through its visible sprites. **Fit selection** beside **Fit map** centers the current occurrence, including at a map edge. It also frames connected objects and recenters the terrain camera in orbit.
 
 Try the base **FarmHouse** at (5, 3) using zero-based coordinates. Background shows floor #352. Buildings shows the wall base #32 in that same cell. At (5, 1) Background holds wallpaper #0 and Front holds moulding #1426. Merged combines the drawing layers. Terrain shows the static builder’s ownership. A layer is a drawing pass and can contain parts of many physical objects. A saved room can include renovations, wallpaper, furniture and fixtures beyond this map preview.
 
@@ -29,9 +29,11 @@ In the hosted Atlas, choose **FarmHouse**, click **Fit map**, and press **Z**. R
 
 Select floor **#352** at **(1, 5)**. Its 3D model should be a single horizontal square with two triangles. At **(8, 3)** select **Buildings #32** to see the upright wall foot. Its last three rows shade the floor. Select **Background #353** there to inspect the separate floor tile. The preview isolates the selected sprite. The room view shows all the pieces in place, including connected fixtures. Overlay and empty stamps have no independent solid. The local server supplies the room meshes.
 
-In **FarmHouse1**, pick the wallpaper at (10, 1) in **Merged**. The inspector identifies **walls_and_floors #0** on Background. The shadow on Front remains selectable on its own layer. The sheet and layer under the ID distinguish the wallpaper from the black #0 stamps on other sheets. Look at (18, 8) and (19, 8) to see wall feet #204 and #206. Their three translucent rows leave the floor visible. Inspect the U-shaped trim at (18, 5) and (19, 5) from above and from the side.
+In **FarmHouse1**, pick the wallpaper at (10, 1) in **Merged**. The inspector identifies **walls_and_floors #0** on Background. The shadow on Front remains selectable on its own layer. The occurrence selector identifies the layer, and hovering over the tile list entry shows its sheet. Look at (18, 8) and (19, 8) to see wall feet #204 and #206. Their three translucent rows leave the floor visible. Inspect the U-shaped trim at (18, 5) and (19, 5) from above and from the side.
 
-To correct an interior sprite, open the dropdown beside its ID and choose **Wall**, **Floor** or **Surface**. Wall stands the sprite upright. Floor places it horizontally and allows floor modeling. Surface removes the structural wall assignment and keeps the artwork as a flat surface. When two layers overlap, use **Also here** to select another source at that cell. The hosted Atlas saves the change on this machine and rebuilds the room. The correction applies to that sheet, column count, ID and drawing layer across interiors. Use the undo arrow to restore automatic placement. The sprite retains its own mesh. **Z** switches between the drawing and the 3D view. **R** forces a fresh build. Hover over the rebuild arrow for the latest measured assembly time.
+To correct an interior sprite, open the dropdown beside its ID. It accepts **Wall**, **Floor**, **Surface**, **Trim**, **Fixture**, **Overlay** and **Empty**. Wall stands the sprite upright. Floor places it horizontally, removes wall support inferred at the same cell across drawing layers and allows floor modeling. Explicit wall choices, fixtures and separate trim keep their own geometry. Surface flattens only the selected stamp. Choose a drawing layer and tap the cell to select its source. The hosted Atlas saves the change on this machine and rebuilds the room. The correction applies to that sheet, column count, ID and drawing layer across interiors. Use the undo arrow to restore automatic placement. The sprite retains its own mesh. **Z** switches between the drawing and the 3D view. **R** forces a fresh build. Hover over the rebuild arrow for the latest measured assembly time.
+
+**Trim** keeps an existing fitted cap or uses the low 4-pixel trim for a new assignment. **Fixture** retains a registered model or uses the independent upright sprite. Reclassifying a member of a registered fixture releases that complete model at matching occurrences, since its shared mesh cannot omit just one member. The remaining sprites keep their own geometry. Undo the correction to restore a complete match. **Overlay** supplies paint without its own solid, and **Empty** suppresses the stamp in the rebuild. No role creates triangles for a transparent source. The source drawing layers remain available to let you select and undo an assignment.
 
 In **Connected objects**, select **Registered** and filter by **Fixtures**. For example, choose **Kitchen Back** in FarmHouse1. Its 15 members span Buildings and Front. Select Buildings #173 to see the source at its placement and rotate the assembled kitchen. **Open Kitchen Back** returns to the group. Each member keeps its sheet, tile ID and layer. The preview uses the placed model and its materials from the room renderer.
 
@@ -60,9 +62,32 @@ The role file is `~/.local/share/StardewPBR/terrain-roles.json` on Linux, `~/Lib
 
 The scene uses static map layers, first animation frames and the selected season. Save-specific actors and placed objects are outside this terrain view. Run `node check-orbit.cjs` against a running server to check depth picking, mesh reuse, a geometry-only change, rebuild and restoration. For a different port, pass its number after `--serve` and to the check script, then open that port directly.
 
+## Shared edits and Git
+
+The iPad and paired desktop reviewers synchronize saved labels, drawing instructions and sculpt edits through a shared private Cloudflare index. Each label, mesh interior, shared edge, corner, floor drawing and connected drawing has its own revision. They rebuild locally from the installed game inputs. Pairing and local setup are covered in the [iPad guide](ipad/README.md). A desktop reviewer checks for remote edits at startup, after saves and every 18 seconds. Open browser tabs follow changes automatically. The browser status button checks immediately or offers a choice if the same item changed on two devices. Finish an open draft before reviewing incoming edits.
+
+Keep the reviewer host running for live game updates. A matching game build reads the local working files at scene capture and checks them once a second during play. After a code or catalog update, restart with **Stardew PBR - Latest**. Saved labels can then change during play without another restart.
+
+Only approved label overrides go into [atlas-roles.json](../../atlas-roles.json). From a paired machine, wait for **Cloud synced** and run the following at the repository root.
+
+```sh
+dotnet run --project tools/sprite-atlas/maps/Survey.csproj -c Release -p:GamePath="<game>" -- --export-roles
+git diff -- atlas-roles.json
+```
+
+On Apple Silicon with the installed agent, use its matching runtime from the checkout root.
+
+```sh
+cloud="$HOME/Library/Application Support/StardewPBR/AtlasCloud"
+"$cloud/runtime/dotnet" "$cloud/desktop/CliffAudit.dll" --export-roles
+git diff -- atlas-roles.json
+```
+
+The export checks the current cloud revision against both the last acknowledgment and the local working copy. It writes a sorted dictionary of validated role strings. Review and commit that one file when publishing labels. Editing and rebuilding never touch Git. Textures, generated models, drawings, sculpt edits, revision archives and credentials stay outside this export. Unpaired builds use the embedded labels only when there is no local role file. Paired devices honor the synchronized library, including deliberate removals.
+
 ## Drawing floors and connected objects
 
-Open [AbandonedJojaMart](http://127.0.0.1:47831/#map=AbandonedJojaMart) on the hosted Atlas. At (2, 2), Background #102 and Buildings #17 have separate roles. Changing one leaves the other in place.
+Open [AbandonedJojaMart](http://127.0.0.1:47831/#map=AbandonedJojaMart) on the hosted Atlas. At (2, 2), set Background #102 to **Floor**. Buildings #17 should now read **Surface** and lie flat. Choose **Wall** explicitly on #17 to stand it up independently. Use the undo arrow to restore automatic placement.
 
 * For flooring, select **Floor #106** at (6, 10) and press **Model floor**. The drawing follows every matching level floor with that sheet, column count, ID and layer. Water, slopes, wall feet and split terrain keep their structural meshes.
 * For furniture or a map feature, open **Connected objects → My objects → New object**. Each map starts empty. Choose a layer and click static tiles. Change layers to add more, even at the same coordinate. Click a selected tile again or use its member button to remove it. Press **Start modeling** and name the object. Include the entire object when replacing an existing assembly. A drawing can contain up to 256 sprites in a 32 × 32 tile area.
@@ -88,4 +113,4 @@ The 16×16 paint grid has 17×17 vertices. Moving a vertex changes Y and Z toget
 
 The interior contains 15×15 adjustable vertices. The four sides each own 15 intermediate samples. A compatible contact must occur on a map, share visible paint along its seam, and match all 17 mounted heights. Ground contacts and unmatched edges remain fixed. **Edge locks** controls the editable contacts. Matching sides share displacements, with a separate junction for each linked set of endpoints. A single common height for every north and west edge would tie together unrelated elevations. Check the reach of a junction by unlocking both incident sides. **Lock corners** remains on until explicitly cleared. Even one corner can connect hundreds of endpoints through repeated neighbors.
 
-The local mesh book is `terrain-roles.meshes.json` alongside the role file. Save writes a validated snapshot and rejects a stale version. The cliff brush editor covers registered outdoor rock sprites with their native bodies. Special course variants and mine wall pieces can be inspected. Mine shapes come from the cave course data used in the shared scene. They have a separate source layout and are outside the brush editor.
+The local mesh book is `terrain-roles.meshes.json` alongside the role file. Save checks each edited item against the version you opened and retains unrelated incoming changes. The cliff brush editor covers registered outdoor rock sprites with their native bodies. Special course variants and mine wall pieces can be inspected. Mine shapes come from the cave course data used in the shared scene. They have a separate source layout and are outside the brush editor.

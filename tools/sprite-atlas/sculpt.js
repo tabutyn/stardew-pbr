@@ -550,15 +550,22 @@ const sculpt=(()=>{
    btn('saveBrush',async()=>{
      if(saving)return;
      const affected=new Set([id]);
+     const before=empty(),after=empty();
+     if(JSON.stringify(book.tiles[id])!==JSON.stringify(snapshot.book.tiles[id])){
+       if(snapshot.book.tiles[id])before.tiles[id]=snapshot.book.tiles[id];
+       if(book.tiles[id])after.tiles[id]=book.tiles[id]
+     }
      for(const key of ['edges','corners']){
-       const changed=(a,b)=>a[key].filter(x=>!b[key].some(y=>JSON.stringify(y)===JSON.stringify(x)));
-       for(const entry of [...changed(book,snapshot.book),...changed(snapshot.book,book)])
+       const changed=(a,b)=>a[key].filter(x=>x.members.some(m=>m.startsWith(id+'/'))&&!b[key].some(y=>JSON.stringify(y)===JSON.stringify(x)));
+       before[key]=changed(snapshot.book,book);after[key]=changed(book,snapshot.book);
+       for(const entry of [...before[key],...after[key]])
          entry.members.forEach(name=>affected.add(name.split('/')[0]))
      }
      if(affected.size>2&&!confirm('Save shared boundary changes across '+affected.size+' sprite IDs?'))return;
      saving=true;refresh();dialog.querySelector('.sc-body').inert=true;dialog.querySelector('.sc-head').inert=true;
      try{
-       snapshot=await post('/save-meshes',{version:snapshot.version,book});
+       snapshot=await post('/save-meshes',{version:snapshot.version,before,book:after});
+       book=structuredClone(snapshot.book);tile=book.tiles[id]??blank();
        saved=state();orbit.redraw()
      }catch(e){alert(e.message)}
      finally{saving=false;dialog.querySelector('.sc-body').inert=false;dialog.querySelector('.sc-head').inert=false;refresh()}

@@ -197,7 +197,7 @@ if(interior)
     roomRoles=new();
     var (_,room)=InteriorFrame.Layout(map,n);
     int Placement(RoomPiece part)=>(names.IndexOf(part.Layer)*h+part.Y)*w+part.X;
-    roomGroups=room.Pieces.Where(p=>p.Role=="Fixture").GroupBy(p=>p.Fixture!.Value)
+    roomGroups=room.Pieces.Where(p=>p.Role=="Fixture" && p.Fixture!=null).GroupBy(p=>p.Fixture!.Value)
         .Select(g=>new {model=g.Key.Model.ToString(),x=g.Key.Left,y=g.Key.Top,
             keys=g.Select(Placement).Distinct().Order().ToArray()}).ToArray();
     foreach(var part in room.Pieces)
@@ -210,6 +210,15 @@ records.Add(new{n,w,h,interior,roomRoles,roomGroups,names,anim,layers,roles,rout
 Console.WriteLine($"{n}\t{route}\t{w}x{h}\t{reserved}\t{outTiles.Count}");
 }
 static void Main(string[] args){
+#if !IOS
+if(args.Length==1 && args[0]=="--export-roles"){
+    if(!File.Exists("atlas-roles.json") || !File.Exists("src/WorldResources.targets"))
+        throw new InvalidOperationException("Run --export-roles from the Stardew PBR checkout root.");
+    var sync=DesktopSync(Console.WriteLine,()=>{})??throw new InvalidOperationException("Pair the desktop Atlas first.");
+    sync.ExportRoles("atlas-roles.json").GetAwaiter().GetResult();
+    return;
+}
+#endif
 bool serve=args.Length>1 && args[1]=="--serve";
 index=JsonSerializer.Deserialize<Dictionary<string,Dictionary<string,int[]>>>(!serve && args.Length>1?File.ReadAllText(args[1]):"{}")!;
 LoadMaps(Path.GetFullPath(args[0]));

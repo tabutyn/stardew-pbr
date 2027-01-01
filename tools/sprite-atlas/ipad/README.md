@@ -4,8 +4,8 @@ The iPad runs the same static map builder and survey renderer as the [desktop re
 
 ## First room
 
-1. Select (2, 2). **Also here** lets you choose Background #102 or Buildings #17. Each has its own role. **Merged** shows the drawing layers together. **Terrain** shows what the builder used.
-2. Tap the role beside the ID. **Wall** stands the sprite up, **Floor** places it flat and enables modeling, and **Surface** clears the structural assignment. A change saves locally and rebuilds. It applies to all matching interiors with that sheet, column count, sprite ID and layer. The undo arrow restores automatic placement.
+1. Choose Background in **Layer** and tap (2, 2) to select #102. Switch to Buildings and tap the cell to select #17. Pencil taps work on buttons, lists and menus. **Merged** shows the drawing layers together. **Terrain** shows what the builder used.
+2. Tap the role beside the ID. **Wall** stands the sprite up, **Floor** removes the inferred wall across that cell and enables modeling, and **Surface** flattens the selected sprite alone. Use the same menu to assign or change **Trim**, **Fixture**, **Overlay** and **Empty**. See the [room role guide](../README.md#comparing-map-layers) for the effect on a connected model. A change saves locally and rebuilds. It applies to all matching interiors with that sheet, column count, sprite ID and layer. The undo arrow restores automatic placement.
 3. Tap **3D** to inspect the room, drag to rotate and use **Fit selection** to center on the tile. **Rebuild** forces a fresh build. On the Mac, **Z** toggles the view and **R** rebuilds.
 4. Try **Model floor** on #106 at (6, 10). Choose **Line** and **Inset** for a seam, or draw a closed outline for relief. Use **Pan**, **45°** and the zoom buttons with touch or Pencil. **In place** previews the result. **Save & rebuild** commits the drawing locally.
 5. For a multi-layer model, use **Connected objects → My objects → New object**, pick the source tiles across layers, then **Start modeling**. For outdoor cliffs, try Farm #296 and tap **Edit** by the textured preview. Paint on the 3D surface. **Rotate** and **Erase / lower** replace the desktop modifier keys. Finish with **Save mesh**.
@@ -14,9 +14,15 @@ The iPad runs the same static map builder and survey renderer as the [desktop re
 
 The status strip at the top shows sync state. The app saves roles, meshes, shared boundaries and drawings in Application Support. Save open models before closing the app. Unpublished brush strokes and open stencil drafts are temporary. Removing the app also removes any local work that has yet to sync.
 
-The iPad checks on launch, on return to the foreground, after saves and every 18 seconds while active. Tap the strip to check immediately. While offline, keep working. The next successful check compares local and cloud changes with the last acknowledged version. Independent changes merge automatically. If both devices changed the same item differently, tap **Conflicting edits** to choose which side to keep for the conflicting items. **Later** leaves them pending. A local backup is made before resolution. Stale uploads are rejected and retried against the new version.
+The iPad checks on launch, on return to the foreground, after saves and every 18 seconds while active. Tap the strip to check immediately. While offline, keep working. The next successful check compares local and cloud changes with the last acknowledged version. Independent changes merge automatically. If two devices changed the same item differently, tap the conflict count and choose the local or cloud version for that item. The next conflict appears separately. **Later** leaves the item pending while unrelated changes keep syncing. The app backs up both choices locally. If the item changes again, the old prompt expires. An edit made to a deleted item also requires a decision.
 
-The Mac agent syncs the desktop Atlas files at login. Refresh an already open [desktop reviewer](http://127.0.0.1:47831/#map=AbandonedJojaMart) after receiving edits. Use a matching mod build to see the new models in the game. Update both builders when map inputs, the catalog or builder code changes.
+The Mac agent syncs the desktop Atlas files at login. The [desktop reviewer](http://127.0.0.1:47831/#map=AbandonedJojaMart) refreshes automatically when new edits arrive. Save or close any open draft to see them. Use a matching mod build to see the new models in the game. Update both builders when map inputs, the catalog or builder code changes.
+
+## Other development machines
+
+Use a separate Worker secret for each development computer, such as `WINDOWS_TOKEN` or `LINUX_TOKEN`. Store only that computer’s private value in a file named `HOST_TOKEN` in its own `AtlasCloud` directory. Keep this directory readable only by your account. On Windows it lives under `%LOCALAPPDATA%\StardewPBR`, and on Linux under `~/.local/share/StardewPBR`. Keep credentials out of the checkout and browser. Revoke a computer by removing its corresponding Worker secret.
+
+Start the hosted [desktop reviewer](../README.md#shared-edits-and-git) at login for automatic syncing. The host recognizes the paired directory, writes to the same local files the game reads, and serves only on the loopback interface. Use `--serve 47832` if the default port 47831 already has a reviewer. For an alternate deployment, set both `ATLAS_WORKER` to the private HTTPS origin and `ATLAS_SYNC_DIR` to the directory holding its credential. An absolute `PBR_SPRITE_ASSIGNMENTS` path isolates local tests from automatic pairing.
 
 ## Private installation
 
@@ -35,7 +41,7 @@ cloud="$HOME/Library/Application Support/StardewPBR/AtlasCloud"
 )
 ```
 
-Use the deployed HTTPS origin without a path as `ORIGIN`. Only the native clients authenticate to `/state`. R2 holds the current saved edit library at `v1/current.json` and prior revisions under `v1/history/`. Maps, artwork, game binaries and saves stay on the devices. The app uses its own bundle ID, Keychain item, Worker and bucket.
+Use the deployed HTTPS origin without a path as `ORIGIN`. Only the native clients authenticate. Each changed label, mesh interior, edge, corner or drawing gets its own immutable R2 revision under `v2/files/`. The Worker stages changed references under `v2/batches/` and conditionally updates `v2/index.json` so related edits appear together. Clients cache file revisions locally, fetch changed files and retry concurrent writes against the latest index. The previous `v1/current.json` stays read-only for import. Upgrade older clients before resuming edits. Maps, artwork, game binaries and saves stay on the devices. The app uses its own bundle ID, Keychain item, Worker and bucket.
 
 Install the Mac reviewer with `RUNTIME` pointing to the standalone .NET 8 runtime directory containing the matching `dotnet` executable. Stop any manually started reviewer on port 47831 first.
 
@@ -61,3 +67,14 @@ The installer launches the app and checks for a new startup receipt. The app imp
 ## Offline regression check
 
 Use a disposable Debug simulator install, a local Wrangler instance with isolated R2 storage, and test credentials. Pair it through `Library/Caches/AtlasSetup.json` with fields `Endpoint` (HTTP loopback), `Token` and `RequestId`. Stop the Worker. Launch with `SIMCTL_CHILD_ATLAS_CHECK=save` using `xcrun simctl launch --terminate-running-process --console "$SIM" com.ballrollergames.pbr.spriteatlas`. Repeat with `SIMCTL_CHILD_ATLAS_CHECK=verify` while still offline. Check that both passes print the same rebuilt geometry and triangle count. Restart the local Worker and check that a second test client receives both edits. The harness runs only on a Debug simulator paired to loopback.
+
+## Two-client regression check
+
+Use two terminals in `tools/sprite-atlas`, an empty disposable Wrangler storage directory and the local test token. Keep the installed agents on their normal ports. Build the desktop reviewer and bundle first. Then run the Worker in the first terminal.
+
+```sh
+cd ipad/Cloud
+wrangler dev --local --ip 127.0.0.1 --port 48119 --var HOST_TOKEN:disposable_atlas_local_testing_0001 --persist-to "$(mktemp -d)"
+```
+
+In the second terminal, run `node check-sync.cjs "$CONTENT"`. Set `ATLAS_DOTNET` to the matching runtime executable if needed. The test uses two temporary profiles and checks independent edits during conflicts, per-item decisions, prompt expiry, concurrent deletion and mesh saves.

@@ -2128,7 +2128,8 @@ internal sealed partial class Capture
             MathF.Abs(lo.X+region.X-cellTile.X*16)<.01f && MathF.Abs(lo.Y+region.Y-cellTile.Y*16)<.01f
             ?wallpaper.Match(tex.Name,(int)cellTile.X,(int)cellTile.Y,xy.X,xy.Y):null;
         int sharedPanel=MapBuildings.SharesPanel(model) && roomPart is {Standing:true} rear?RoomOwner(rear):-1;
-        bool structural=landmark==null && roomPart is {Standing:true} or {Trim:not null};
+        if(roomPart?.Correction=="Empty")return;
+        bool structural=landmark==null && roomPart is {Mounted:true};
         if(structural)
         {
             k=Kind.Prop;
@@ -2137,7 +2138,7 @@ internal sealed partial class Capture
             anchor=ty+16;depth=1;
         }
         else if(roomPart is { } under && landmark==null &&
-            (under.Correction is "Floor" or "Surface" || under.Asset.Key.Flooring || wallpaper!.Border(tex.Name,under.X,under.Y,xy.X,xy.Y).Underlay))
+            (under.Correction is "Floor" or "Surface" or "Overlay" || under.Asset.Key.Flooring || wallpaper!.Border(tex.Name,under.X,under.Y,xy.X,xy.Y).Underlay))
         {
             k=Kind.Ground;model=Design.None;
             tx=(int)MathF.Round(lo.X);ty=(int)MathF.Round(lo.Y);

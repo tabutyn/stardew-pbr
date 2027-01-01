@@ -46,6 +46,60 @@ async function atlasFetch(path,request){
 }
 const tablet=!!deviceBuilder||matchMedia('(pointer: coarse)').matches;
 document.body.classList.toggle('tablet',tablet);
+// Pencil taps do not always produce WebKit's compatibility mouse click.
+// Handle taps directly. Leave drags to scrolling and canvas brush handlers.
+if(tablet){
+ let pen=null,suppress=null;
+ function optionsFor(select){
+   const box=document.createElement('dialog');
+   box.className='penChoices';
+   box.setAttribute('aria-label',select.getAttribute('aria-label')||'Choose an option');
+   const close=document.createElement('button');close.textContent='Close';close.onclick=()=>box.close();
+   box.append(close);
+   let active;
+   for(const option of select.options){
+     if(option.hidden)continue;
+     const b=document.createElement('button');
+     b.textContent=option.label;b.disabled=option.disabled||option.parentElement.disabled;
+     if(option.selected){active=b;b.className='on'}
+     b.onclick=()=>{
+       box.close();
+       if(select.isConnected&&select.selectedIndex!==option.index){
+         select.selectedIndex=option.index;
+         select.dispatchEvent(new Event('change',{bubbles:true}))
+       }
+     };
+     box.append(b)
+   }
+   box.onclose=()=>box.remove();
+   box.onclick=e=>{if(e.target===box)box.close()};
+   document.body.append(box);box.showModal();
+   active?.scrollIntoView({block:'center'})
+ }
+ document.addEventListener('pointerdown',e=>{
+   suppress=null;
+   if(e.pointerType!=='pen'||e.button!==0)return;
+   const b=e.target.closest('button,select,input[type=checkbox],label,#context');
+   if(!b||b.disabled||b.tagName==='LABEL'&&!b.querySelector('input[type=checkbox]'))return;
+   pen={b,id:e.pointerId,x:e.clientX,y:e.clientY};
+   e.preventDefault()
+ },true);
+ document.addEventListener('pointercancel',e=>{if(e.pointerId===pen?.id)pen=null},true);
+ document.addEventListener('pointerup',e=>{
+   if(pen?.id!==e.pointerId)return;
+   const {b,x,y}=pen;pen=null;
+   e.preventDefault();suppress=performance.now();
+   if(!b.isConnected||Math.hypot(x-e.clientX,y-e.clientY)>10)return;
+   if(b.tagName==='SELECT')optionsFor(b);
+   else if(b.id==='context')b.dispatchEvent(new MouseEvent('click',{clientX:x,clientY:y,bubbles:true}));
+   else b.click()
+ },true);
+ document.addEventListener('click',e=>{
+   if(e.isTrusted&&suppress!=null&&performance.now()-suppress<550){
+     suppress=null;e.preventDefault();e.stopImmediatePropagation()
+   }
+ },true)
+}
 function padZoom(canvas){
  if(!tablet)return;
  const strip=document.createElement('div');strip.className='padZoom';
@@ -215,18 +269,18 @@ function draw(){
 }
 const stageP=e=>{let x=Math.floor((e.offsetX-mview.x)/mview.z/16),y=Math.floor((e.offsetY-mview.y)/mview.z/16);return x>=0&&y>=0&&x<m.w&&y<m.h?y*m.w+x:-1};
 let drag;
-S.onpointerdown=e=>{S.setPointerCapture(e.pointerId);drag={x:e.offsetX,y:e.offsetY,v:{...mview},rot:{...rotation}}};
+S.onpointerdown=e=>{if(drag)return;S.setPointerCapture(e.pointerId);drag={id:e.pointerId,x:e.offsetX,y:e.offsetY,v:{...mview},rot:{...rotation}}};
 S.onpointermove=e=>{
- if(drag){let dx=e.offsetX-drag.x,dy=e.offsetY-drag.y;
-  if(Math.abs(dx)+Math.abs(dy)>3)drag.moved=true;
+ if(drag){if(e.pointerId!==drag.id)return;let dx=e.offsetX-drag.x,dy=e.offsetY-drag.y;
+  if(Math.hypot(dx,dy)>(e.pointerType==='pen'?7:4))drag.moved=true;
   if(drag.moved){mview.x=drag.v.x+dx;mview.y=drag.v.y+dy;clamp();draw()}return
  }
 
  let p=stageP(e);$('hud').textContent=p<0?'':xy(p)+'  '+keys(p,m,tab===0?layer:'composite').map(k=>'#'+tile(k).i).join('  /  ')
 };
 S.onpointerleave=()=>{$('hud').textContent=''};
-S.onpointercancel=()=>drag=null;
-S.onpointerup=e=>{let moved=drag?.moved;drag=null;if(moved)return;let p=stageP(e);if(p<0)return;
+S.onpointercancel=S.onlostpointercapture=e=>{if(e.pointerId===drag?.id)drag=null};
+S.onpointerup=e=>{if(e.pointerId!==drag?.id)return;let moved=drag.moved;drag=null;if(moved)return;let p=stageP(e);if(p<0)return;
  if(edit){let k=topTile(keys(p,m,$('editLayer').value),m,Math.floor((e.offsetX-mview.x)/mview.z)%16,Math.floor((e.offsetY-mview.y)/mview.z)%16);if(k==null||tile(k).empty||m.anims.has(k)){toast('Pick a static sprite on this layer.');return}edit.has(k)?edit.delete(k):edit.add(k);editState();draw();return}
  if(tab===0){let ks=keys(p),u=Math.floor((e.offsetX-mview.x)/mview.z)%16,v=Math.floor((e.offsetY-mview.y)/mview.z)%16,k=topTile(ks,m,u,v);
  if(layer==='terrain'&&m.cuts?.has(p)){
@@ -282,7 +336,7 @@ function audit(e){
  })
 }
 function filtered(reset=true){
- let q=$('query').value.trim().toLowerCase(),f=$('filter').value;
+ let q=tab?$('query').value.trim().toLowerCase():'',f=$('filter').value;
  shown=items.filter(e=>(!q|| ((e.t+' '+e.sub+' '+e.search).toLowerCase().includes(q)))&&(f==='All'||e.cat===f||audit(e)?.length||f==='Multiple tiles'&&e.pts?.size>1));
  $('spacer').style.height=(58*shown.length)+'px';if(reset)$('items').scrollTop=0;
 
@@ -344,22 +398,13 @@ function refreshLayer(){
    if(entry){entry.k=k;entry.p=k%m.N;sel=entry}
    reveal()
  }
- makeMap();draw();layerHint()
-}
-function layerHint(){
- $('layerHint')?.remove();
- if(tab||sel?.k==null||keys(sel.p).includes(sel.k))return;
- const hint=document.createElement('div'),shownHere=keys(sel.p).filter(k=>!tile(k).empty);
- hint.id='layerHint';
- hint.textContent='Selected '+layerName(lname(sel.k))+' #'+tile(sel.k).i+' at ('+xy(sel.p)+'). '+
-   $('layer').selectedOptions[0].textContent+' here · '+(shownHere.map(k=>'#'+tile(k).i).join(', ')||'empty');
- $('aside').querySelector('.tileTitle')?.after(hint)
+ makeMap();draw()
 }
 function resetMap(keep=false){
  orbit.reset(keep);
  edit=null;$('newGroup').disabled=$('origin').disabled=false;drag=null;sel=null;currentMesh=null;loadNo++;$('editBar').hidden=true;
  $('hud').textContent='';m=byName.get($('map').value);prep(m);
- $('layerControls').hidden=!!tab;$('query').hidden=false;
+ $('layerControls').hidden=!!tab;$('query').hidden=!tab;
  S.replaceChildren(tab===0?terrainMap:graphics);
  $('originbar').hidden=!tab;$('newGroup').hidden=tab!==1;
  let natives=m.groups.some(g=>g.a?.whole);
@@ -371,7 +416,7 @@ function resetMap(keep=false){
  choose('layer',layerOptions(),layer);
  if(!$('layer').value)layer=$('layer').value='back';
  }else if(tab===1)choose('origin',[['Authored','My objects'],...(natives?[['Native','Complete']]:[]),['all','All sources'],['Snapshot','Captures'],['Registered','Registered'],['Candidate','Atlas candidates'],['My group','My groups']],mode);
- $('query').placeholder=!tab?'Find tile ID or role':'Search type or tile';
+ $('query').placeholder='Search type or tile';
  updateItems();
  let e=items[0];
  if(!tab){
@@ -401,7 +446,7 @@ function select(e,go){
    return
  }
  reveal();$('aside').scrollTop=0;
- if(tab===0){inspect();layerHint();orbit.selected(go)}if(tab===1)groupInfo();
+ if(tab===0){inspect();orbit.selected(go)}if(tab===1)groupInfo();
 }
 function pick(k){
  let e=items.find(t=>t.sites?.includes(k));if(!e)return;
@@ -449,7 +494,7 @@ function inspect(){
  locations();
  let f=F[sel.f],k=sel.k,r=role(k);
  $('aside').innerHTML='<section class="row tileTitle">'+thumb('hero',64)+'<div class="grow"><h2>#'+f.i+' · '+esc(labels[r])+'</h2>'+
- (m.interior?'<small id="roomSource">'+esc(f.a)+' · '+esc(layerName(lname(k)))+'</small>':'')+'</div></section>'+
+ '</div></section>'+
  '<section class="stack preview"><canvas id="context" width="352" height="352" aria-label="Selected tile and its neighbors"></canvas><div class="row tight"><button id="prev" aria-label="Previous location">‹</button><select id="place" aria-label="Location" class="grow"></select><button id="next" aria-label="Next location">›</button></div><div id="other" class="row" hidden><button id="jump" class="mini grow">Open here ↗</button></div></section>'+
  '<section id="wirepanel" class="wirepanel"></section>';
  fitImg($('hero'),artFor(sel));
@@ -477,24 +522,7 @@ function hit(i){
    else{g.fillStyle='#12271d38';g.fillRect(X,Y,32,32)}
  }
  border(g,160,160,32,32,'#ffe471');
- if($('roomSource')){
-   $('roomSource').textContent=f.a+' · '+layerName(lname(k,M));
-   orbit.roomSelection(M,k,f,a.animated);
-   $('stackRoles')?.remove();
-   if(M.interior&&!a.animated){
-     const others=keys(k%M.N,M,'composite').filter(t=>t!==k&&!tile(t,M).empty&&
-       ['Wall','Floor','Surface'].includes(labels[role(t,M)]));
-     if(others.length){
-       const row=document.createElement('div');row.id='stackRoles';row.append('Also here');
-       for(const t of others){
-         const b=document.createElement('button');
-         b.textContent=layerName(lname(t,M))+' #'+tile(t,M).i+' · '+labels[role(t,M)];
-         b.onclick=()=>jump(M,t);row.append(b)
-       }
-       $('aside').querySelector('.tileTitle').after(row)
-     }
-   }
- }
+ if(M.interior)orbit.roomSelection(M,k,f,a.animated);
  showTerrain(f,M,k);
 }
 const layerColor={Buildings:'#ffbd55',Front:'#56dccc',Front2:'#66cbfa',AlwaysFront:'#b999ff',AlwaysFront2:'#ff8bb9'};
@@ -623,7 +651,7 @@ function showTerrain(f,M,k){
  const shape=TILE_MODELS[flat?'plane':id];
  let key=flat?'ground:'+id:shape?id:'';
  if(cave)key='cave:'+cave;
- if(room)key='room:'+id;
+ if(room)key='room:'+id+':'+role(k,M);
  if(owner)key='object:'+M.n+':'+k;
  const relief=orbit.hosted&&tab===0&&!f.empty&&!M.anims.has(k)&&M.route!=='Mine'&&
    (room?labels[role(k,M)]==='Floor':lname(k,M)==='Back'&&role(k,M)===0);
@@ -789,5 +817,41 @@ window.refreshAtlas=async()=>{
  if(tab)resetMap(true);else orbit.redraw()
 };
 document.addEventListener('close',()=>{if(syncPending)setTimeout(window.refreshAtlas,0)},true);
+// The desktop agent owns the token. Only poll its local status, and leave
+// open drafts untouched until the editor is closed.
+if(orbit.hosted&&!deviceBuilder){
+ const button=$('cloudState');
+ let last,conflict=false,busy=false;
+ async function check(action='status'){
+   if(busy)return;
+   busy=true;
+   try{
+     const response=await fetch('/sync',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(action)});
+     if(!response.ok)throw Error('Atlas status unavailable');
+     const state=await response.json();
+     conflict=state.conflict;
+     button.hidden=false;
+     button.textContent=state.message;
+     button.classList.toggle('ready',state.message==='Cloud synced');
+     button.classList.toggle('conflict',conflict);
+     button.title=conflict?state.message+' · Click to resolve':state.paired?'Check for shared edits now':'This computer has local edits and Git defaults only';
+     if((last!==state.generation || syncPending) && !edit && !document.querySelector('dialog[open]')){
+       await window.refreshAtlas();last=state.generation
+     }
+   }catch{
+     button.hidden=false;button.textContent='Reviewer disconnected';
+     button.classList.remove('ready')
+   }finally{busy=false}
+ }
+ button.onclick=()=>{
+   if(!conflict){check('retry');return}
+   const conflictId=conflict;
+   modal('Resolve this edit','<p>'+esc(button.textContent)+'</p><p>Choose the version for this item only. Other edits sync independently.</p><div class="row"><button id="keepLocal">Keep this computer</button><button id="keepCloud">Keep Cloudflare</button></div>');
+   for(const [id,side] of [['keepLocal','local'],['keepCloud','cloud']])btn(id,()=>{$('dialog').close();check(side+'/'+conflictId)})
+ };
+ check();
+ setInterval(()=>{if(!document.hidden)check()},2500);
+ document.addEventListener('visibilitychange',()=>{if(!document.hidden)check()})
+}
 window.atlasReady=true;
 })().catch(e=>{$('status').textContent='Could not open the index. '+e.message;console.error(e);throw e});

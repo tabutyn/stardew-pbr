@@ -103,6 +103,13 @@ internal static class PatternLayout
 internal sealed partial class MapBuildings
 {
     readonly HashSet<Site> replaced=new();
+    // A registered multi-tile fixture is inseparable. Release it when a
+    // member is reassigned, so it cannot draw over the corrected sprite.
+    internal void Release(RoomFixture fixture)
+    {
+        foreach(var site in cells.Values.Concat(details.Values).Concat(parts.Values.SelectMany(p=>p)))
+            if(site.Site.Fixture==fixture)replaced.Add(site.Site);
+    }
     internal void ClaimPatterns(WorldGeometry world)
     {
         foreach(var instance in world.Patterns)

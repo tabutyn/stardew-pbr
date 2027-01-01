@@ -6,6 +6,10 @@ internal static class ConnectedCourseChecks
 {
     static void CheckPatterns(Action<bool,string> check)
     {
+        var labels=System.Text.Json.JsonSerializer.Deserialize<Dictionary<string,string>>(AtlasDefaults.Published.Value)!;
+        SpriteAssignments.Bind(labels);
+        check(System.Text.Json.JsonSerializer.SerializeToUtf8Bytes(labels).Length<=65536,
+            "published Atlas defaults contain only valid, size-limited role assignments");
         var sprite=new SpritePattern.Member(3,2,"Back","floor",16,106);
         SpritePattern Draw(params SpritePattern.Step[] steps)=>new("test","Draft","Room",true,true,new[]{sprite},steps);
         float[] outline={2,2,12,2,12,12,2,12};

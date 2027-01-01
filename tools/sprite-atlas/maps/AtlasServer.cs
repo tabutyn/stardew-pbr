@@ -134,6 +134,25 @@ internal partial class Survey
     }
     internal static readonly object EditLock=new();
 
+    // Share the login agent's connection when starting a reviewer from the
+    // source tree. A test profile must opt in with its own explicit settings.
+    static Sync? DesktopSync(Action<string> status,Action refreshed)
+    {
+        string? endpoint=Environment.GetEnvironmentVariable("ATLAS_WORKER");
+        string? directory=Environment.GetEnvironmentVariable("ATLAS_SYNC_DIR");
+        if(string.IsNullOrEmpty(endpoint) && string.IsNullOrEmpty(directory))
+        {
+            if(AtlasDefaults.Isolated)return null;
+            directory=AtlasDefaults.DirectoryPath;
+            if(!File.Exists(Path.Combine(directory,"HOST_TOKEN")))return null;
+            endpoint="https://pbr-sprite-atlas.thomas-butyn.workers.dev";
+        }
+        if(string.IsNullOrEmpty(directory) || string.IsNullOrEmpty(endpoint))
+            throw new InvalidDataException("Set ATLAS_WORKER and ATLAS_SYNC_DIR together.");
+        string token=File.ReadAllText(Path.Combine(directory,"HOST_TOKEN")).Trim();
+        return new(endpoint,token,directory,status,refreshed);
+    }
+
     static void Serve(int port)
     {
         const string page="farm-sprite-review.html";
@@ -144,14 +163,16 @@ internal partial class Survey
         listener.Start();
         Console.WriteLine(origin+"/");
         var builder=new Builder();
-        Sync? sync=null;
-        if(Environment.GetEnvironmentVariable("ATLAS_WORKER") is {Length:>0} endpoint &&
-           Environment.GetEnvironmentVariable("ATLAS_SYNC_DIR") is {Length:>0} directory)
+        string status="Local library";
+        // Include edits accepted by another tab or a separate desktop host.
+        static string Generation()=>string.Join("/",new[]{SpriteAssignments.DefaultPath,sculpts.FilePath,patterns.FilePath}
+            .Select(path=>File.GetLastWriteTimeUtc(path).Ticks));
+        void Status(string message)
         {
-            string token=File.ReadAllText(Path.Combine(directory,"HOST_TOKEN")).Trim();
-            sync=new(endpoint,token,directory,Console.WriteLine,()=>Console.WriteLine("Received cloud edits"));
-            _=Task.Run(sync.Run);
+            if(Interlocked.Exchange(ref status,message)!=message)Console.WriteLine(message);
         }
+        var sync=DesktopSync(Status,()=>Console.WriteLine("Received cloud edits"));
+        if(sync!=null){Status("Connecting…");_=Task.Run(sync.Run);}
         while(true)
         {
             var context=listener.GetContext();
@@ -173,11 +194,28 @@ internal partial class Survey
                 if(request.HttpMethod=="GET" && request.Url?.AbsolutePath=="/favicon.ico")
                 {response.StatusCode=204;continue;}
                 if(request.HttpMethod!="POST" || request.Headers["Origin"]!=origin ||
-                    request.ContentType!="application/json" || request.ContentLength64<1 || request.ContentLength64>(request.Url?.AbsolutePath is "/save-meshes" or "/save-patterns" or "/render"?8388608:65536))
+                    request.ContentType!="application/json" || request.ContentLength64<1 || request.ContentLength64>(request.Url?.AbsolutePath is "/save-meshes" or "/save-patterns"?18*1024*1024:
+                        request.Url?.AbsolutePath=="/render"?8388608:65536))
                 {response.StatusCode=403;continue;}
                 response.ContentType=request.Url!.AbsolutePath=="/render"?"application/octet-stream":"application/json";
+                if(request.Url.AbsolutePath=="/sync")
+                {
+                    string? action=JsonSerializer.Deserialize<string>(request.InputStream,web);
+                    if(action=="retry")sync?.Notify();
+                    else if(action?.Split('/') is ["local" or "cloud",var id])sync?.Resolve(id,action.StartsWith("local/"));
+                    var state=JsonSerializer.SerializeToUtf8Bytes(new {
+                        paired=sync!=null,message=Volatile.Read(ref status),conflict=sync?.Current?.Id,
+                        generation=Generation()
+                    });
+                    response.ContentLength64=state.Length;
+                    response.OutputStream.Write(state);
+                    continue;
+                }
                 byte[] data=builder.Run(request.Url.AbsolutePath,request.InputStream,response.Headers);
-                if(request.Url.AbsolutePath is "/role" or "/save-patterns" or "/save-meshes")sync?.Notify();
+                if(request.Url.AbsolutePath is "/role" or "/save-patterns" or "/save-meshes")
+                {
+                    if(sync!=null){Status("Saved locally · syncing…");sync.Notify();}
+                }
                 response.ContentLength64=data.Length;
                 response.OutputStream.Write(data);
             }
