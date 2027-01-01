@@ -522,6 +522,8 @@ internal sealed unsafe partial class ShadowDevice
             int paired=returnFramesLeft>0?row:partial?Math.Min(receiveRow,row):0;
             if(first<paired)DrawProbe(0,first,w,paired-first,-1,nextIncoming);
         }
+        if(!full)ReceiveLocal(map,w,partial);
+        pendingBlock=null;
         gatheredRegion=map.Region;
         gatheredEpoch=map.Epoch;gatheredLayout=map.Layout;gatheredHeight=h;
         if(partial)
@@ -533,7 +535,11 @@ internal sealed unsafe partial class ShadowDevice
                 Allocate(nextIncoming,w,h,false);
                 MeasureVolume();
             }
-            int end=PaceVolume?Math.Min(receiveRow+48,map.Rows):
+            // The wider spacing of a coarse outdoor grid makes each
+            // visibility link longer. Bound this work independently of
+            // the local return so motion stays responsive during a sweep.
+            int rows=patches!=null && map.Rows>512?16:48;
+            int end=PaceVolume?Math.Min(receiveRow+rows,map.Rows):
                 map.Rows<=512?map.Rows:Math.Min(receiveRow+ReceiveBatch,map.Rows);
             if(end>receiveRow)DrawProbe(0,receiveRow,w,end-receiveRow,-1,nextIncoming);
             receiveRow=end;
@@ -556,7 +562,7 @@ internal sealed unsafe partial class ShadowDevice
         bool moved=map.Update(data);
         PoseMs=Clock()-RegionMs;
         if(moved || fresh)geometryRevision++;
-        if((!StartingSweep || analyticPlane) && !fresh && !moved && current!=null && inputs==lastInputs && !surfaceDirty)return;
+        if((!StartingSweep || analyticPlane) && !fresh && !moved && current!=null && inputs==lastInputs && !surfaceDirty && patches==null)return;
         if(StartingSweep)pinned=null;
         var sheet=current==null || current==pinned ? (pinned==primary?secondary:primary) : current;
         bool directChanged=fresh || moved || current==null || inputs!=lastInputs;
@@ -622,11 +628,26 @@ internal sealed unsafe partial class ShadowDevice
         BindSheet(sheet);
         VolumeBind(2,volumePanes);VolumeBind(3,published);VolumeBind(10,outsideMap);
         number(V("reliefOn"),inputs.Relief?1:0);
+        BindLocal();
+        var refreshed=pendingBlock;
         Receive(map,sheet.Light.W,sheet.Light.H,inputs.Indirect!=lastInputs.Indirect ||
             inputs.Relief!=lastInputs.Relief || inputs.Occlusion!=lastInputs.Occlusion,stagger);
         lastInputs=inputs;
         bool panels=LightPanels(data,sheet,local,map);
         bool reuse=continued && !panels && !stagger && !ReturnPending && lo.X<=hi.X;
+        if(reuse && refreshed is {} change && patches!=null)
+        {
+            // The swept sun shadow and the changed diffuse neighborhoods
+            // share one publication. Keep all other surface values intact.
+            void Include(LocalProbes.Key key)
+            {
+                var p=patches.Corner(key);
+                lo=Vector3.Min(lo,p-Vector3.One);
+                hi=Vector3.Max(hi,p+8*patches.Pitch+Vector3.One);
+            }
+            Include(change.Key);
+            if(change.Removed is {} removed)Include(removed);
+        }
         V3("exchangeMin",reuse?lo:Vector3.One);
         V3("exchangeMax",reuse?hi:Vector3.Zero);
         number(V("panelActive"),panels?1:0);
@@ -641,6 +662,7 @@ internal sealed unsafe partial class ShadowDevice
         VolumeBind(15,null);VolumeBind(6,null);
         VolumeBind(4,sheet.Light);
         if(StartingSweep && !stagger){pinned=sheet;solving=region;}
+        if(volumeWarm<11 || Watching is LightImage.Grid or LightImage.Sites)Refine(data,map);
         surfaceDirty=false;
         SurfaceGeneration++;
         SurfaceBuildMs=Clock();

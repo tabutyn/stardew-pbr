@@ -527,6 +527,7 @@ internal sealed unsafe partial class ShadowDevice
             PendingLights|=blend<1;
             dual=previousField && blend<1;
             Vec("volumePack",new(Quality.Columns,Quality.Rows,blend));
+            number(U("volumeTerms"),Quality.Components);
             number(U("previousGrid"),dual?1:0);
             Vec("sliceReuse",new(volumePass,Quality.Levels-1,descending?1:0));
             Vec("volumeCount",new(l.X,l.Y,l.Z));Vec("volumeLow",grid.Low+new Vector3(grid.Phase(0),0));Vec("volumeSpan",grid.Span);

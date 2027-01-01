@@ -224,6 +224,10 @@ internal static unsafe class CompositeChecks
                 var engine=new Lighting(scene);
                 var poses=new[]{new Cutout(150,90,12,18,dx:1,dy:2)};
                 for(int y=74;y<90;y++)for(int x=146;x<154;x++)poses[0].Paint(x,y,0xff787878);
+                // The cold reference has no local bounce history. Use the steady
+                // grid for byte comparisons against that reference.
+                // ProbeChecks exercises the progressive local feedback separately.
+                actual.RequestGrid(ProbeQuality.Balanced);
                 var live=new LightWindow(w,h){View=new(0,0,w,h,128,72),Sky=Sky.Interior,Actors=poses,
                     RequestedLantern=new Vector3(138,80,25)};
                 engine.PrepareLive(live);
@@ -290,7 +294,15 @@ internal static unsafe class CompositeChecks
                 // The camera can pan or reverse in either axis, with a separate
                 // moving patch. Compare retained CPU and GPU data to a
                 // fresh packet, including live fields rather than previews.
+                // Also replay the series with adaptive GI enabled on both
+                // devices. Only receiver uploads differ, never the GI history.
+                foreach(bool refine in new[]{false,true})
                 {
+                    if(refine)
+                    {
+                        actual.RequestGrid(ProbeQuality.Adaptive);
+                        gpu.RequestGrid(ProbeQuality.Adaptive);
+                    }
                     int sw=w+24,sh=h+19;
                     var scrollScene=new Scene(new Frame(sw,sh,Enumerable.Repeat((byte)161,sw*sh*3).ToArray(),new int[sw*sh],
                         new[]{new Sprite(Kind.Ground,0,0,sw,sh)},Array.Empty<Vector2>()){Reconstruction=Reconstruction.Game});
@@ -319,7 +331,12 @@ internal static unsafe class CompositeChecks
                         gpu.Composite(rebuilt,dest);
                         same&=Read(dest.Color).SequenceEqual(blended) && Read(dest.Emit).SequenceEqual(addedLight);
                     }
-                    check(same && sent<fullBytes/3,$"two-axis camera scroll matches a cold rebuild with a moving actor ({sent} vs {fullBytes} bytes)");
+                    check(same && sent<fullBytes/3,$"two-axis camera scroll matches a cold rebuild with a moving actor ({sent} vs {fullBytes} bytes, adaptive {refine})");
+                    if(refine)
+                    {
+                        actual.RequestGrid(ProbeQuality.Balanced);
+                        gpu.RequestGrid(ProbeQuality.Standard);
+                    }
                 }
                 // A live tracker may reuse its array while replacing one tree.
                 var original=poses[0];
