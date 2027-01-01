@@ -1,8 +1,38 @@
 # Probe performance and redesign
 
-**Use Balanced for play.** Choose a preset in **X → Graphics → Probe grid**, then **Apply grid**. Use **Fast grid** to see a lighting change return sooner. Use **Full reference** to judge what a smaller grid missed. Graphics settings still let you vary the three dimensions separately. The presets are session choices. An unsafe allocation leaves the current grid running.
+**Choose Adaptive in X → Graphics → Probe grid** for independent block updates and directional diffuse light. The four presets appear above the custom settings. Select a preset and choose **Apply grid**. Adaptive is the startup default. **Fast grid**, **Balanced** and **Full reference** retain the six-axis method for comparison. An unsafe allocation leaves the current grid running.
 
-**The next design decision is when to publish a bounce.** Today the camera and shadows update while every part of the volume waits for the last part to finish. I would let a window, the farmer and the nearby floor exchange light as soon as their neighborhood is ready. A sparse grid saves rays. Nine spherical harmonic coefficients improve how a slanted surface uses those rays. These address different costs.
+**Inspecting local updates.** In **Probe images → Surface probes**, select **Room → Incoming** and pin a lit surface near a moving actor. The readout shows the block index and how many local updates have elapsed since publication. The global counter can be unchanged while this probe changes. **Base SH9** means the point has no finer block. The cube inspector shows the underlying cascades. A directory entry tells you where the point is resident. A blocked interpolation path may still use the coarse estimate.
+
+[The scheduler](../../src/Rendering/LocalProbes.cs) tracks up to 24 blocks, with an 11³ texture per block including a one-sample halo. World positions determine their keys. Age and scene features determine which one runs next. Complete live rays sample the current surface sheet, independently of the pinned global solution. The next exchange revisits affected surface rows and updates both sides of a pending blend. Admission and eviction include adjacent blend strips. The directory checks full keys before sampling and retires unused entries. In large locations (over 512 game pixels along either axis) each local face uses 2 × 2 directions. Smaller locations use 4 × 4. The local textures reserve about 3.42 MiB including scratch and directory. See [the diffuse basis and visibility checks](../../RENDERING.md).
+
+## Adaptive measurements
+
+The bedroom run on the GTX 1080 at 07:30 used 4 × 4 base faces, 32 × 32 × 17 base nodes and five distance levels. The inspector was closed for frame timing. Across 422 frames the mean was 17.08 ms (58.53 FPS), the 95th percentile was 19.85 ms and the largest frame was 39.81 ms. The same startup and capture exclusions described below apply. The complete recording reached 434 local publications, 11 resident blocks and six global sweeps. The median reported sweep took 1.12 s elapsed and 194 ms of GPU trace time. Local updates, surface shading and all other rendering are outside that GPU timer. The probe GPU allocation peaked at 53.8 MiB, CPU surface storage at 12.7 MiB and process working set at 2,041 MiB.
+
+The hardware test measures a change in floor red minus blue within seven submissions after changing the farmer's shirt, before the first full field finishes. It also evaluates a diagonal normal in two ways, directly from captured local rays with a second-order cosine kernel and from the nine packed responses. This tests the GPU encoding separately from the approximation error against a full cosine integral.
+
+We compared incoming linear luminance after two whole-field returns on the merged sunlight code. These comparisons include whatever local returns were ready by then. They measure differences against Full reference, which is itself an approximation. The relative error is mean absolute difference divided by mean reference luminance at 30,536 matched surfaces or 308 farmer contacts.
+
+| Local SH9 grid | All surfaces | Farmer | Probe GPU peak |
+| --- | ---: | ---: | ---: |
+| 2 × 32 × 5 | 10.69% | 19.25% | 48.7 MiB |
+| 4 × 32 × 5 | 7.31% | 18.90% | 53.8 MiB |
+| 2 × 64 × 6 | 9.61% | 19.42% | 71.3 MiB |
+| 4 × 64 × 4 | 5.29% | 19.19% | 84.1 MiB |
+
+The 4 × 32 × 5 default improves the first trial for about 5 MiB. The denser 4 × 64 × 4 grid gives better room agreement. All four miss the initial farmer error target. The local solves use independent first-hit rays and can update much faster than the reference. Compare the same surfaces and light settings when evaluating them.
+
+### Widest zoom
+
+Outdoor probes reserve the 75% footprint where the device budget allows. The Farm replay recorded 706 × 426 pixels of lighting demand at both zooms. The actual padded view changed from 546 × 336 to 706 × 426. The same exact world coordinates keep their spacing. Direct camera projection still follows the crop. Atlas growth preserves incoming texture rows when the surface layout is stable.
+
+| Farm walking phase | Frames | FPS | 95th percentile | Longest frame | Peak probe GPU | Peak process working set |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| 100% | 331 | 27.99 | 49.17 ms | 163.43 ms | 882.3 MiB | 2,749 MiB |
+| 75% | 327 | 21.20 | 61.48 ms | 89.06 ms | 884.2 MiB | 2,735 MiB |
+
+Before reserving the wide view, a trial hit 613 ms during buffer expansion at 75%. The final walk had one frame over 100 ms at 100% and none at 75% after excluding initial load and screenshot readbacks. This is one replay. The earlier Balanced control on the merged renderer ran at 31.99 and 24.39 FPS respectively, without the latest coverage change. Adaptive is still slower on this route. Surface storage and whole-field returns remain significant costs. These GPU numbers track textures allocated by the probe system and exclude other GPU allocations and driver overhead.
 
 ## What changed
 
@@ -12,7 +42,7 @@
 - [Panel visibility](../../src/Rendering/VolumeShader.cs) tests whether the volume from a surface to any ceiling panel can intersect those bounds. If every panel misses, the old integral and directional moment stay valid. A changed emitter, a different layout or an invalid cache causes a full solve.
 - When a large outdoor surface sheet switches, the other GPU sheet can supply unchanged world data and rows missed while the destination was pinned. Newly exposed or modified rows still come from the CPU. [The camera cache](../../src/Rendering/GpuFrame.cs) wraps horizontally and vertically, independently of the world grid. It moves a byte mask, retains full records, and sends exposed strips and edited bands. The actor patch has its own address range.
 
-## Native measurements
+## Earlier native measurements before adaptive updates
 
 Windows, GeForce GTX 1080, OpenGL 3.2. Release build, disposable offline copy. Same Farm path at 09:30, walking west at 100% zoom and back east at 75%. The bedroom is the starter farmhouse at 07:30 with the farmer, window and bed. The orb was off. Aperture and 20% leveling were on. Each phase excludes the first ten frames and the screenshot frame plus two following frames. FPS is the reciprocal of mean frame time. A higher 95th percentile means more visible long frames.
 
@@ -74,7 +104,7 @@ The hybrid preserves exact axial integrals and adds the xy, yz and zx terms of t
 
 Run `node tools/probe-study/diffuse.cjs` for synthetic cases. Supplying a folder of private merged cube dumps repeats the directional comparison. Each `cubeN.bin` contains six square faces of little-endian RGB float32 samples in east, west, south, north, up, down order. Captures and save data stay local.
 
-## Proposed redesign
+## Original targets and remaining work
 
 1. **Measure the delay at a material.** Add a generation number and age to the inspector for each active region, plus timing for the trace, surface gather, blend and first visible change. Move the farmer into a shaft of sunlight. Track the farmer, the floor beside the farmer and the other side of the wall. The key number is time until the floor changes color.
 2. **Keep a coarse field ready and refine locally.** Start from a 32 × 32 × 17 grid with 2 × 2 faces and five levels. Use a directory of world-aligned blocks of 8 × 8 × 8 intervals. Refine to the 64 or 128 lattice near openings, moving silhouettes, depth breaks and large changes in radiance. Use consistent world coordinates for shared samples. Leave large uniform areas coarse. Use zoom and likely walking direction to prefetch blocks. Keep a halo for off-screen light and retire cold blocks only after readers release them.
@@ -82,4 +112,4 @@ Run `node tools/probe-study/diffuse.cjs` for synthetic cases. Supplying a folder
 4. **Test angular compression at the diffuse handoff.** Keep first hits, parallax-correct interval joins, sun, lamp shadows, sky visibility and specular lighting directional. Compare the existing six, SH9 and the hybrid on the same recorded rays before changing the live format. Start with mixed terms only in refined blocks. Use distance and occlusion independently when gathering nearby probes. [Visibility-aware probe interpolation](https://jcgt.org/published/0008/02/01/) and [production probe volume techniques](https://jcgt.org/published/0010/02/01/) are relevant precedents.
 5. **Gate rollout on motion and correctness.** Proposed first targets on the GTX 1080 are a local bounce response under 250 ms, 95th-percentile Farm frames under 33 ms at both zooms, below 5% room and 10% farmer error against the full grid, and no regression in thin-wall or moving shadow tests. Treat 16.7 ms as the longer-term frame goal. Compare both cameras, a closed window, a moving farmer and bed, the mine lamps and a fast zoom reversal. Budget memory for both the replacement and the old live blocks during transitions. Keep the current reference selectable until the new path passes.
 
-Only the scheduler, caches, presets, tests and offline experiment are in this change. The local publication and harmonic representations above are proposed work.
+The current implementation uses importance and age to schedule blocks. Explicit motion prediction for local blocks, measured radiance gradients and a target for time to first response at every material remain open.
