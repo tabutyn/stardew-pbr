@@ -205,7 +205,9 @@ internal sealed partial class InteriorBuilder
                 // Only unclaimed collision stamps can establish a course.
                 // A registered shelf can sit against a real wall, but the
                 // shelf itself supplies no evidence of a wall at its toe.
-                layout[x,y]=Owner(block,x,y)!=null || Owner(floorTile,x,y)!=null ||
+                bool folded=Source(buildings,x,y) is { } upright && sites.PanelAt(x,y,upright)!=null ||
+                    Source(back,x,y) is { } panel && sites.PanelAt(x,y,panel)!=null;
+                layout[x,y]=folded || Owner(block,x,y)!=null || Owner(floorTile,x,y)!=null ||
                     Has(block,"Passable") || Has(block,"Action") || Has(floorTile,"TouchAction")?IndoorWall.Stamp.Opening:
                     Perimeter?.Caps.ContainsKey((x,y))==true || IndoorWall.TrimTile(Index(front,x,y))?IndoorWall.Stamp.Trim:
                     block!=null?IndoorWall.Stamp.Block:Has(floorTile,"Water")?IndoorWall.Stamp.Water:
@@ -386,10 +388,18 @@ internal sealed partial class InteriorBuilder
                     wall=mounts.GetValueOrDefault((x,y),new(x*16,y*16,x*16+16,end));
                     mounts.TryAdd((x,y),wall.Value);
                 }
+                var fold=sites.PanelAt(x,y,key);
+                if(fold!=null)
+                {
+                    // A single drawing may turn onto the floor. The
+                    // horizontal patch is already part of its mesh.
+                    wall=null;
+                    feet[(x,y)]=(y+1)*16;
+                }
                 if(wall!=null && asset.Faces.Length>0)
                     feet[(x,y)]=wall.Value.Bottom;
                 if(!pieces.TryGetValue((x,y),out var list))pieces[(x,y)]=list=new();
-                list.Add(new(asset,x,y,name,wall,trim,site?.Fixture));
+                list.Add(new(asset,x,y,name,wall,trim,site?.Fixture,Fold:fold));
             }
         }
     }

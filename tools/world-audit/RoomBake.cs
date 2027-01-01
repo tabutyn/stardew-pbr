@@ -123,7 +123,7 @@ internal static class RoomBake
                 var sockets=new HashSet<Board>();
                 if(shape is { } source)
                 {
-                    if(h!=RoomBorder.Height)continue;
+                    if(h!=source.Rise)continue;
                     sockets.UnionWith(RoomBorder.Sockets(source));
                 }
                 else if(id is 2 or 10 or 2121 or 2126)sockets.Add(new(h,0,true));

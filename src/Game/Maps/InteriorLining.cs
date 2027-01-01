@@ -28,7 +28,7 @@ internal sealed partial class InteriorBuilder
             {
                 if(!pieces.TryGetValue((x,y),out var stack))continue;
                 int rows=Math.Min(16,seat-y*16);
-                bool Seated(RoomPiece p)=>p.Standing && p.Course!.Value.Bottom==seat;
+                bool Seated(RoomPiece p)=>p.Standing && p.Course?.Bottom==seat;
                 if(stack.Any(p=>Seated(p) && Covers(p.Asset,rows)))continue;
                 if(!stack.Any(p=>p.Fixture!=null || Seated(p) && !p.Asset.Glazed))continue;
                 bool Joint()
@@ -61,7 +61,7 @@ internal sealed partial class InteriorBuilder
                     foreach(var p in mid)
                     {
                         var k=p.Asset.Key;
-                        if(!p.Standing || p.Course!.Value.Bottom!=seat ||
+                        if(!p.Standing || p.Course?.Bottom!=seat ||
                             !(k.Paper || k.Sheet=="towninterior") ||
                             !first.Any(q=>q.Standing && q.Asset.Key==(k with {Tile=k.Tile-k.Columns})))continue;
                         if(Extend(k with {Tile=k.Tile+k.Columns}))return true;
@@ -79,7 +79,7 @@ internal sealed partial class InteriorBuilder
                     {
                         if(!pieces.TryGetValue((col,y),out var course))break;
                         foreach(var p in course)
-                            if(p.Standing && p.Course!.Value.Bottom==seat &&
+                            if(p.Standing && p.Course?.Bottom==seat &&
                                 p.Layer is "Back" or "Buildings" && Extend(p.Asset.Key))return true;
                     }
                     return false;

@@ -22,7 +22,7 @@ internal sealed class RoomClearance
                 fixtures[key]=(Math.Max(bounds.Right,(piece.X+1)*16),Math.Max(bounds.Foot,(piece.Y+1)*16));
             }
             var shell=piece.Trim is { } trim?piece.Asset.Return(trim):
-                piece.Standing?piece.Asset.Upright:null;
+                piece.Standing?piece.Panel:null;
             if(shell==null || shell.WorldFaces.Length==0)continue;
             int level=piece.Level,origin=16*(piece.Y+1)+level-shell.RearDepth;
             bool rear=piece.Standing || piece.Trim?.Rear==true;

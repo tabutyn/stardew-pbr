@@ -26,7 +26,7 @@ internal sealed class RoomFinishes
     {
         var world=frame.World;
         var strips=new List<Strip>();
-        var walls=world.RoomParts.Where(e=>e.Value.Standing && !e.Value.Asset.Glazed && world.Paint.ContainsKey(e.Key));
+        var walls=world.RoomParts.Where(e=>e.Value.Course!=null && e.Value.Standing && !e.Value.Asset.Glazed && world.Paint.ContainsKey(e.Key));
         foreach(var stack in walls.GroupBy(e=>(e.Value.X,e.Value.Y,e.Value.Course!.Value.Bottom)))
         {
             if(stack.Count()<2)continue;
@@ -69,6 +69,34 @@ internal sealed class RoomFinishes
                 }
             }
             if(pixels.Any(c=>c!=0))strips.Add(new(group.Key.X,group.Key.Bottom,height,details,pixels));
+        }
+        // Continue the fabric or wood at the end of a folded drawing
+        // along its rails. Sample just the first four columns inward so
+        // a hanging lamp or painted door does not tile around the room.
+        foreach(var g in world.RoomParts.Where(e=>e.Value.Fold?.Edge!=null && world.Paint.ContainsKey(e.Key))
+            .GroupBy(e=>(e.Value.X,e.Value.Fold!.Edge)))
+        {
+            var samples=new Dictionary<(int Z,int U),uint>();
+            int foot=0;
+            foreach(var (id,part) in g)
+            {
+                var ink=world.Paint[id];
+                var fold=part.Fold!;
+                for(int v=0;v<16;v++)
+                for(int u=0;u<4;u++)
+                {
+                    int x=fold.Edge==0?u:15-u;
+                    if(!fold.Solid.Hit(x,v,out float z,out var n) || n.Y<=0)continue;
+                    samples[((int)z,u)]=ink.Pixel(ink.Left+x,ink.Y-16+v);
+                    foot=Math.Max(foot,part.Y*16+v+1+(int)z);
+                }
+            }
+            if(samples.Count==0)continue;
+            int height=samples.Keys.Max(s=>s.Z)+1;
+            var pixels=new uint[16*height];
+            for(int i=0;i<pixels.Length;i++)
+                pixels[i]=samples.GetValueOrDefault((i/16,i%4));
+            strips.Add(new(g.Key.X,foot,height,0,pixels));
         }
         foreach(var (id,trim) in world.RoomTrim)
         {

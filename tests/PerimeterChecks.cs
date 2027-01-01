@@ -9,6 +9,7 @@ internal static class PerimeterChecks
     {
         FixtureSeats(check);
         SourceBorders(check);
+        FoldedPanels(check);
         // A synthetic livestock room with a short stall return, a recessed
         // door and some wall paint obscured by a trough. The side trim is
         // only on Buildings. No room name or stock dimensions are required.
@@ -219,6 +220,36 @@ internal static class PerimeterChecks
             shadow.Faces[(1,3)].Bottom==64 && RoomBorder.Matte(cap,21,8,0) &&
             !RoomBorder.Matte(new("witchhuttiles",8,1),21,8,0),
             "the cap stops at the upright even with a one-pixel translucent shadow and colored matte");
+    }
+
+    static void FoldedPanels(Action<bool,string> check)
+    {
+        var stamp=RoomDrawing.For("towninterior",32)!.Single(t=>t.Tiles[0]==1025);
+        var fold=stamp.Fold!;
+        check(stamp.Complete((x,y,t)=>t==1025+x+y*32) &&
+            !stamp.Complete((x,y,t)=>t==1092) && fold.Find(1090)==null && fold.Find(1091)==null,
+            "a cross-layer mural needs the complete source pattern and leaves floor-only stamps horizontal");
+        Vector3[] Vertices(int tile)=>fold.Find(tile)!.Solid.WorldFaces
+            .SelectMany(f=>new[]{f.A,f.B,f.C}).Distinct().ToArray();
+        check(Vertices(1057).Contains(new(0,16,16)) && Vertices(1057).Contains(new(0,11,16)) &&
+            Vertices(1089).Contains(new(0,0,0)) && Vertices(1089).Contains(new(16,-16,0)) &&
+            Vertices(1026).Contains(new(11,16,27)),
+            "the end of the pitched drawing seats its lip, the vertical corner, the ridge and the floor");
+        for(int i=0;i<stamp.Tiles.Length;i++)
+        {
+            var left=stamp.Tiles[i];
+            if(i%stamp.Columns==stamp.Columns-1 || fold.Find(left)==null || fold.Find(left+1)==null)continue;
+            var a=Vertices(left).Where(p=>p.X==16).Select(p=>p-16*Vector3.UnitX).ToHashSet();
+            var b=Vertices(left+1).Where(p=>p.X==0);
+            check(a.SetEquals(b) && a.Count>1,"folded neighbors share their front and rear cross section");
+        }
+        var edge=RoomBorder.Read(10,9,(x,y)=>(x,y) switch {
+            (2,3)=>new("towninterior",32,1056),(7,3)=>new("towninterior",32,1061),
+            (2,4 or 5)=>new("towninterior",32,1120),_=>null
+        })!;
+        check(edge.Caps[(2,3)].Trim is {Height:16,Timber:{Offset:16}} &&
+            edge.Caps[(2,4)].Trim.Cutaway && edge.Caps[(2,5)].Trim is {Height:16,Timber:{Offset:0}},
+            "the first exposed rail starts at the eave of the drawing with no doubled return");
     }
 
     static void FixtureSeats(Action<bool,string> check)

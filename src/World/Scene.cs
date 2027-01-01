@@ -826,7 +826,7 @@ internal sealed class Scene
             foreach(var (id,part) in frame.World.RoomParts)
             {
                 if(!part.Standing)continue;
-                var body=part.Asset.Upright;
+                var body=part.Panel;
                 var proxy=Proxies[id];
                 Proxies[id]=proxy with {Form=Form.Box,Front=proxy.Art.Y+16,Depth=body.Depth,Mesh=body};
             }

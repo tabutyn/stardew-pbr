@@ -1010,6 +1010,8 @@ internal sealed partial class Survey : WorldPrimitives
         IndoorWall.Trim trim=default;
         bool roomTrim=owner>=0 && scene.Frame.World.RoomTrim.TryGetValue(owner,out trim);
         var fixtureUV=owner>=0 && !artAngle ? scene.Proxies[owner].Mesh?.FixtureUV??default : default;
+        var fold=owner>=0 && scene.Proxies[owner].Art.Design==Design.RoomWall &&
+            scene.Frame.World.RoomParts.TryGetValue(owner,out var panel)?panel.Fold:null;
         bool glassRim=roomTrim && trim.GlassTile>=0;
         bool returnFace=roomTrim && !glassRim && normal.Z<.8f;
         bool glassFrame=owner>=0 && scene.Proxies[owner].Art.Design==Design.RoomWall && scene.Frame.World.FixtureGlazing.Contains(owner);
@@ -1163,6 +1165,14 @@ internal sealed partial class Survey : WorldPrimitives
                     var p=Unproject(x,y,z);
                     var uv=wave?new Vector2(p.X,p.Y-height):transportWall?OrbitArt.TransportWall(scene.Proxies[owner],p,normal,foundation):
                         wall?OrbitArt.Wall(scene.Proxies[owner],p,normal,foundation,corner):ArtCamera.Project(p);
+                    if(fold!=null)
+                    {
+                        var sprite=scene.Proxies[owner].Art;
+                        uv=ArtCamera.Project(p);
+                        if(normal.Y<-.001f)uv.Y+=fold.Thickness;
+                        uv.X=Math.Clamp(uv.X,sprite.X,sprite.X+15.999f);
+                        uv.Y=Math.Clamp(uv.Y,sprite.Y,sprite.Y+15.999f);
+                    }
                     if(fixtureUV.X!=0)
                     {
                         var proxy=scene.Proxies[owner];

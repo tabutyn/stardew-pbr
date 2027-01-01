@@ -14,6 +14,9 @@ internal sealed partial class MapBuildings
             world.Bookcases[id]=new(Builder.LibraryLayout(art.Width,art.Height,shelf.Depth),(x,y)=>art.Pixel(art.X-art.Width/2+x,art.Y-art.Height+y));
     }
 
+    readonly Dictionary<(int X,int Y,RoomKey Source),RoomFold.Panel> mural=new();
+    internal RoomFold.Panel? PanelAt(int x,int y,RoomKey source)=>mural.GetValueOrDefault((x,y,source));
+
     // A drawing must match by source index and stride. Its position
     // comes entirely from the layers and survives a move to another map.
     void RegisterDrawings(xTile.Map map,xTile.Tiles.TileSheet sheet,RoomDrawing[] drawings)
@@ -32,6 +35,17 @@ internal sealed partial class MapBuildings
             if(id!=stamp.Tiles[stamp.Anchor])continue;
             int x=u-stamp.Anchor%stamp.Columns,y=v-stamp.Anchor/stamp.Columns;
             if(!stamp.Complete((i,j,t)=>stamps.Contains((x+i,y+j,t))))continue;
+            if(stamp.Fold is { } fold)
+            {
+                for(int i=0;i<stamp.Tiles.Length;i++)
+                {
+                    int t=stamp.Tiles[i];
+                    if(fold.Find(t) is not { } panel)continue;
+                    var key=new RoomKey(IndoorWall.AtlasKey(sheet.ImageSource),sheet.SheetWidth,t);
+                    mural[(x+i%stamp.Columns,y+i/stamp.Columns,key)]=panel;
+                }
+                continue;
+            }
             var site=new Site(stamp.Model,x*16,y*16,(x+stamp.Columns)*16,(y+stamp.Rows)*16);
             RegisterPart(site,layers,sheet,stamp.Contains);
             if(stamp.Model==Design.MapFieldCanvas)
@@ -57,9 +71,8 @@ internal sealed partial class MapBuildings
         foreach(var sheet in map.TileSheets)
         {
             int stride=sheet.SheetWidth;
-            if(stride==FieldOfficeArt.Columns && FieldOfficeArt.Sheet(sheet.ImageSource))
-                RegisterDrawings(map,sheet,FieldOfficeArt.Drawings);
             string atlas=IndoorWall.AtlasKey(sheet.ImageSource);
+            if(RoomDrawing.For(atlas,stride) is { } drawings)RegisterDrawings(map,sheet,drawings);
             if(!Builder.Stamps.Any(g=>g.Key.Columns==stride && g.Key.Sheet==atlas))continue;
             bool Has(int x,int y,int id)
             {

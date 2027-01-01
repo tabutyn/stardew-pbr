@@ -86,8 +86,8 @@ internal static class RoomChecks
             foreach(var layer in new[]{"Back","Buildings"})
             {
                 if(!world.RoomTiles.TryGetValue((part.X,part.Y+1,layer),out var panel) || !panel.Asset.Key.Paper)continue;
-                if(!panel.Standing || panel.Course!.Value.Bottom+level!=top.Max(t=>t.Y)+1 ||
-                    panel.Course.Value.Bottom-(part.Y+1)*16!=trim.Height)
+                if(!panel.Standing || panel.Course is not { } bearing || bearing.Bottom+level!=top.Max(t=>t.Y)+1 ||
+                    bearing.Bottom-(part.Y+1)*16!=trim.Height)
                     throw new InvalidDataException($"Wall misses trim {key} ({part.X},{part.Y})");
                 PanelSeats++;
             }
@@ -262,7 +262,20 @@ internal static class RoomChecks
                 if(draw.Faces.Length==0)Fail("missing triangles");
                 if(piece.Role=="Fixture" && (draw.Owner<2 || draw.Faces!=scene.Proxies[draw.Owner].Mesh?.WorldFaces))
                     Fail("detached fixture member");
-                if(piece.Standing && (draw.Faces!=asset.Upright.WorldFaces ||
+                if(piece.Fold is { } fold)
+                {
+                    if(draw.Faces!=fold.Solid.WorldFaces || draw.Faces.Any(f=>Math.Abs(f.Normal.Y)>.001f &&
+                       Math.Abs(f.Normal.Z)>.001f))Fail("sloping wall in a folded drawing");
+                    for(int j=0;j<16;j++)
+                    for(int i=0;i<16;i++)
+                    {
+                        int p=4*((v+j)*art.Width+u+i);
+                        bool drawn=art.Bytes[p+3]>=128 && !RoomBorder.Matte(key,art.Bytes[p],art.Bytes[p+1],art.Bytes[p+2]);
+                        if(fold.Solid.Hit(i,j,out _,out _)!=drawn)
+                            Fail($"fold contour mismatch ({i},{j}) expected {drawn}");
+                    }
+                }
+                else if(piece.Standing && (draw.Faces!=asset.Upright.WorldFaces ||
                     draw.Faces.Any(f=>f.Normal!=Vector3.UnitY)))Fail("nonvertical wall");
                 if(isolated.Add((key,piece.Role)))
                 {
