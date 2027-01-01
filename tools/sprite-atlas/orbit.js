@@ -16,8 +16,8 @@ const orbit=await (async()=>{
  function redraw(){
    if(tab!==0||!m)return;
    m.placementBuild=null;m.published=null;
-   const k=sel?.k,query=$('query').value;
-   updateItems();makeMap();if(query){$('query').value=query;filtered()}if(k!=null)pick(k);
+   const k=sel?.k;
+   updateItems();makeMap();if(k!=null)pick(k);
    terrain();if(pose)open(true)
  }
  // Only a role crosses the editing boundary. Geometry stays keyed to the

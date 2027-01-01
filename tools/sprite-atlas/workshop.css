@@ -6,18 +6,33 @@
 #workshop input[type=checkbox]{accent-color:var(--green)}
 #workshop .head{background:white;border-bottom:1px solid var(--border);padding:12px 16px;flex-wrap:wrap}
 #workshop .head input{max-width:280px;font-weight:700;font-size:16px}
-#workshop .boards{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) 252px;flex:1;gap:1px;background:var(--border);min-height:0}
-#workshop .board{display:flex;flex-direction:column;min-height:0;min-width:0;background:#162c29;color:white}
-#workshop .board .row{min-height:52px;padding:8px 12px;flex-wrap:wrap}
-#workshop .board .row span{font-size:12px;font-weight:600}
-#workshop .board label{font-weight:400}
-#workshop .board button,#workshop .board select{background:#204942;color:#fff;border-color:#56786e;padding:5px 8px}
-#workshop .board button.on{background:#ffdb8d;color:#173932}
-#workshop .board small{color:#cfe3d9;padding:10px 12px;min-height:45px}
-#workshop .board .frame{position:relative;min-height:0;flex:1;overflow:hidden;background:#132522}
-#workshop canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none;cursor:crosshair}
-#workshop #depthView{cursor:grab}
-#workshop #depthView:active{cursor:grabbing}
+#workshop .boards{display:grid;grid-template-columns:minmax(0,1fr) clamp(245px,22vw,302px);flex:1;gap:1px;background:var(--border);min-height:0}
+#workshop .board{position:relative;overflow:hidden;min-height:0;min-width:0;background:#162c29;color:white}
+#workshop #depthView{position:absolute;inset:0;width:100%;height:100%;touch-action:none;cursor:crosshair}
+#workshop #depthView.selecting{cursor:grab}
+#workshop #depthView.selecting:active{cursor:grabbing}
+#workshop .controls{position:absolute;display:flex;background:#102f29f2;border:1px solid #dcfff34a;box-shadow:0 2px 8px #00171130;padding:3px;border-radius:11px;gap:2px}
+#workshop .creation{top:14px;left:14px;z-index:2}
+#workshop .display{top:14px;right:14px}
+#workshop .magnify{bottom:14px;right:14px}
+#workshop #polyActions{bottom:14px;left:14px}
+#workshop .controls button{border:0;display:flex;align-items:center;justify-content:center;gap:5px;background:transparent;color:#fff;min-height:41px;padding:6px 11px;font-weight:600}
+#workshop .controls button:hover{background:#ffffff24}
+#workshop .controls button.on,#workshop .controls [aria-pressed=true],#workshop #finishPath{background:#ffdc8b;color:#153e34}
+#workshop .controls #addShape,#workshop #lessDepth,#workshop #moreDepth{font-size:23px;width:42px}
+#workshop svg{width:18px;height:18px;fill:currentColor;vertical-align:middle}
+#workshop #shapes{position:absolute;left:0;top:calc(100% + 7px);min-width:288px;border-radius:10px;padding:7px;background:white;box-shadow:0 2px 20px #00161155}
+#workshop #shapes button{justify-content:flex-start;color:#234f46;padding:8px 10px;background:#f0f6f3}
+#workshop #shapes button:hover,#workshop #shapes button.on{background:#d6ece2}
+#workshop .orientation{display:flex;gap:6px}
+#workshop .orientation button{flex:1;display:grid;justify-items:center;gap:3px}
+#workshop .orientation svg{width:23px}
+#workshop #loadState{position:absolute;bottom:74px;left:14px;padding:7px 11px;border-radius:6px;background:#102f29ed;pointer-events:none;max-width:90%}
+#workshop #loadState:empty,#workshop #drawHint:empty{display:none}
+#workshop #drawHint,#workshop #actionHint{line-height:1.42;color:#536e64}
+#workshop #faceTitle{font-weight:700}
+#workshop .set:has(#faceTitle){margin-bottom:10px}
+#workshop #deleteDrawing{color:#8a351c}
 #workshop .settings{background:white;min-height:0;overflow:auto;padding:15px}
 #workshop .settings label{display:flex;align-items:center;gap:8px;justify-content:space-between}
 #workshop .settings select{width:100%;font-weight:600}
@@ -37,15 +52,10 @@
 #editBar{gap:6px}#editBar select{max-width:145px}
 #membersLive{display:grid;gap:5px}
 #membersLive button{display:flex;align-items:center;gap:8px}
-@media(max-width:1120px){#workshop .boards{grid-template-columns:minmax(0,1fr) minmax(0,1fr) 221px}#workshop .settings{padding:10px}#workshop .head{gap:6px}#workshop .head input{max-width:160px}}
-
-#workshop #repeatRow{display:flex;align-items:center;gap:6px}
-#workshop #repeatDrawing{font-size:14px;max-width:200px}
-#workshop #notice{font-weight:600;color:var(--muted)}
+@media(max-width:1120px){#workshop .settings{padding:10px}#workshop .head{gap:6px}#workshop .head input{max-width:160px}}
+@media(max-width:880px){#workshop .display{top:auto;bottom:14px;right:auto;left:14px}#workshop #polyActions{bottom:73px}#workshop #loadState{bottom:132px}}
+#editBar{gap:6px}#workshop #notice{font-weight:600;color:var(--muted)}
 #workshop #notice.warn{color:#a33919}
-#workshop .selectionBar{min-height:54px;padding:5px 10px;background:#183831}
-#workshop .selectionBar small{min-height:0;padding:0;flex:1}
-#workshop #removeStep{background:#fff2e9;color:#8a351c;border-color:#ffc9af;min-width:96px}
+#workshop #removeStep{background:#fff2e9;color:#8a351c;border-color:#ffc9af;padding:6px 8px}
 #workshop #steps button.on{box-shadow:inset 4px 0 #ffdb8d}
 #workshop #rise::placeholder{color:#59746a;opacity:1}
-#workshop #tools2d [data-tool=Edge],#workshop #tools2d [data-tool=Select]{border-color:#79ac9d}

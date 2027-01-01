@@ -9,6 +9,9 @@ internal sealed class WorldMesh
     internal readonly record struct Patch(Vector3 A,Vector3 B,Vector3 C,Vector3 D,Vector3 N,bool UnderDeck,bool Unpainted=false,bool RockSide=false,bool PaintHiddenGround=false,bool Liquid=false,bool Transmits=false,uint FixtureInk=0,bool Authored=false);
     internal readonly HashSet<Terrain.TileInstance> ReplacedFloors=new();
     internal readonly Dictionary<PatternPlacement,(int Start,int End)> Patterns=new();
+    // Only merged patches need per-texel paint. Single cells and cut
+    // connectors retain their original constant ink.
+    internal readonly Dictionary<int,PatternPlacement> PatternPaint=new();
     internal readonly List<Patch> Ground=new();
     internal readonly List<ModelInstance> Flanks=new();
     internal int AssetStart,AssetEnd;

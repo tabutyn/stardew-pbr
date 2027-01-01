@@ -109,8 +109,9 @@ sealed class Workspace(string cache,string edits) : UIViewController
                 if(check is NSString name && name.Length>0)
                 {
                     Console.WriteLine("Local Atlas ready "+name);
-                    if(Environment.GetEnvironmentVariable("ATLAS_CHECK")=="orbit")
-                        await MotionCheck.Run(page,cache);
+                    var checkMode=Environment.GetEnvironmentVariable("ATLAS_CHECK");
+                    if(checkMode is "orbit" or "workshop")
+                        await MotionCheck.Run(page,cache,checkMode=="workshop");
 #if DEBUG
                     if(Environment.GetEnvironmentVariable("ATLAS_CHECK") is string mode &&
                         mode is "save" or "verify" && ObjCRuntime.Runtime.Arch==ObjCRuntime.Arch.SIMULATOR &&

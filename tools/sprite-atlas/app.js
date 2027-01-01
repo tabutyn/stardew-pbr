@@ -392,8 +392,8 @@ function audit(e){
  })
 }
 function filtered(reset=true){
- let q=tab?$('query').value.trim().toLowerCase():'',f=$('filter').value;
- shown=items.filter(e=>(!q|| ((e.t+' '+e.sub+' '+e.search).toLowerCase().includes(q)))&&(f==='All'||e.cat===f||audit(e)?.length));
+ let f=$('filter').value;
+ shown=items.filter(e=>(f==='All'||e.cat===f||audit(e)?.length));
  $('spacer').style.height=(58*shown.length)+'px';if(reset)$('items').scrollTop=0;
 
  list()
@@ -404,7 +404,7 @@ function refilter(){filtered();
  if(!shown.includes(sel)||audit(shown[0]))chooseEntry(shown[0],true);else draw()
 }
 function chooseEntry(e,go){let list=audit(e);if(list?.length){e.k=list[0];e.p=e.k%m.N}select(e,go)}
-$('query').oninput=refilter;$('filter').onchange=refilter;
+$('filter').onchange=refilter;
 function reveal(){
  let i=shown.indexOf(sel),b=$('items');if(i>=0&&(i*58<b.scrollTop||(i+1)*58>b.scrollTop+b.clientHeight))b.scrollTop=Math.max(0,i*58-b.clientHeight*.33);list()
 }
@@ -412,7 +412,7 @@ function groupEntry(g,i){
  let pts=new Set(g.keys.map(k=>k%m.N));if(!pts.size)return null;
  let left=m.w,right=0,top=m.h,bot=0;
  for(let k of pts){let [x,y]=pos(k);left=Math.min(x,left);top=Math.min(y,top);right=Math.max(right,x+1);bot=Math.max(bot,y+1)}
- return {g,p:[...pts][0],pts,box:[left,top,right,bot],t:g.label,sub:g.keys.length+' sprites · '+left+', '+top,count:'',search:g.keys.map(k=>tile(k)?.i).join(' '),i}
+ return {g,p:[...pts][0],pts,box:[left,top,right,bot],t:g.label,sub:g.keys.length+' sprites · '+left+', '+top,count:'',i}
 }
 function updateItems(){
  items=[];
@@ -420,7 +420,7 @@ function updateItems(){
  let lookup=new Map;
  for(let p=0;p<m.N;p++)for(let k of keys(p)){
  let f=tile(k),r=category(labels[role(k)]),id=m.layers[Math.floor(k/m.N)][p],key=id+'|'+r+(m.interior?'|'+lname(k):'');
- if(!lookup.has(key))lookup.set(key,{f:id,k,p,sites:[],t:'#'+f.i+'  ·  '+r,cat:r,sub:'',search:''});
+ if(!lookup.has(key))lookup.set(key,{f:id,k,p,sites:[],t:'#'+f.i+'  ·  '+r,cat:r,sub:''});
  lookup.get(key).sites.push(k);
  }
  items=[...lookup.values()].sort((a,b)=>F[a.f].i-F[b.f].i);items.forEach(x=>x.count=x.sites.length);
@@ -438,16 +438,16 @@ function updateItems(){
  items=workshop.groups(m).map(groupEntry).filter(Boolean).sort((a,b)=>a.t.localeCompare(b.t));
  choose('filter',[['All','All']])
  }
- $('query').value='';filtered()
+ filtered()
 }
 // Layer controls change visibility only. A tile key includes the original
 // layer as well as the cell. Rebind to that exact occurrence in a new list,
 // or keep the inspector and map marker when this layer cannot show it.
 function refreshLayer(){
- const k=sel?.k,query=$('query').value,filter=$('filter').value;
+ const k=sel?.k,filter=$('filter').value;
  updateItems();
  if([...$('filter').options].some(o=>o.value===filter))$('filter').value=filter;
- $('query').value=query;filtered(false);
+ filtered(false);
  if(k!=null){
    const entry=items.find(e=>e.sites.includes(k));
    if(entry){entry.k=k;entry.p=k%m.N;sel=entry}
@@ -459,7 +459,7 @@ function resetMap(keep=false){
  orbit.reset(keep);
  edit=null;$('newGroup').disabled=false;drag=null;sel=null;currentMesh=null;loadNo++;$('editBar').hidden=true;
  $('hud').textContent='';m=byName.get($('map').value);prep(m);
- $('layerControls').hidden=!!tab;$('query').hidden=!tab;
+ $('layerControls').hidden=!!tab;
  S.replaceChildren(tab===0?terrainMap:graphics);
  $('filter').hidden=!!tab;$('newGroup').hidden=tab!==1;
  $('seasonbar').hidden=!!m.interior;
@@ -468,7 +468,6 @@ function resetMap(keep=false){
  choose('layer',layerOptions(),layer);
  if(!$('layer').value)layer=$('layer').value='back';
  }
- $('query').placeholder='Search objects or tiles';
  updateItems();
  let e=items[0];
  if(!tab){
@@ -493,7 +492,7 @@ function select(e,go){
  if(!e){
    $('aside').innerHTML=!tab?'':!items.length?
     '<section class="stack"><h2>No objects yet</h2><p>Choose New object, then pick sprites from one or more layers.</p></section>':
-    '<section><h2>No matches</h2><p class="sub">Try another search.</p></section>';
+    '<section><h2>No matches</h2><p class="sub">Choose another tile filter.</p></section>';
    return
  }
  reveal();$('aside').scrollTop=0;
@@ -502,7 +501,7 @@ function select(e,go){
 function pick(k){
  let e=items.find(t=>t.sites?.includes(k));if(!e)return;
  e.k=k;e.p=k%m.N;
- if(!shown.includes(e)||(audit(e)&&!audit(e).includes(k))){$('filter').value='All';$('query').value='';filtered()}
+ if(!shown.includes(e)||(audit(e)&&!audit(e).includes(k))){$('filter').value='All';filtered()}
  select(e,false)
 }
 function jump(M,k){

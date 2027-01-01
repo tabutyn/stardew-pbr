@@ -3,7 +3,16 @@ using System.Numerics;
 namespace StardewPBR;
 
 internal sealed record PatternStamp(SpritePattern Drawing,SpritePattern.Grid Grid,uint[] Ink);
-internal sealed record PatternPlacement(PatternStamp Stamp,int X,int Y);
+internal sealed record PatternPlacement(PatternStamp Stamp,int X,int Y)
+{
+    internal uint Pixel(int x,int y,uint fallback)
+    {
+        int u=x-X*16,v=y-Y*16;
+        if((uint)u>=Stamp.Grid.Width || (uint)v>=Stamp.Grid.Height)return fallback;
+        uint ink=Stamp.Ink[v*Stamp.Grid.Width+u];
+        return ink==0?fallback:ink;
+    }
+}
 
 internal sealed partial class WorldAssembly
 {
@@ -71,21 +80,26 @@ internal sealed partial class WorldAssembly
             // layers. Keep an unselected supporting floor under a raised prop.
             var owned=drawing.Floor?null:drawing.Members.Where(m=>m.Layer=="Back")
                 .Select(m=>(m.X-drawing.Left(),m.Y-drawing.Top())).ToHashSet();
+            // Combine exactly coplanar runs even when the artwork changes
+            // color. Resolve shared heights before testing planarity. Cuts,
+            // missing paint, cropping and level changes interrupt a run.
+            var covered=new bool[ink.Length];
+            bool Visible(int x,int y)=>(uint)(left+x)<w && (uint)(top+y)<h &&
+                ink[y*grid.Width+x]!=0 && !(drawing.Floor && land.HasOrbitBackdrop && land.OrbitBackdropAt(left+x,top+y));
+            Vector3 At(int a,int b,int k)
+            {
+                var pt=grid.Point(a,b,k);
+                return offset+(drawing.Floor?borders.Resolve(item,level,pt):pt);
+            }
             for(int y=0;y<grid.Height;y++)
             for(int x=0;x<grid.Width;x++)
             {
                 int u=left+x,v=top+y;
-                if((uint)u>=w || (uint)v>=h)continue;
-                uint color=ink[y*grid.Width+x];
-                if(color==0)continue;
-                if(drawing.Floor && land.HasOrbitBackdrop && land.OrbitBackdropAt(u,v))continue;
+                if(!Visible(x,y))continue;
+                int index=y*grid.Width+x;
+                uint color=ink[index];
                 if(drawing.Floor || owned!.Contains((x/16,y/16)))
                     (replaced??=new bool[w*h])[v*w+u]=true;
-                Vector3 At(int a,int b,int k)
-                {
-                    var pt=grid.Point(a,b,k);
-                    return offset+(drawing.Floor?borders.Resolve(item,level,pt):pt);
-                }
                 var a=At(x,y,0);var b=At(x,y,1);var c=At(x,y,2);var d=At(x,y,3);
                 void Face(Vector3 p,Vector3 q,Vector3 r,Vector3 s)
                 {
@@ -93,7 +107,37 @@ internal sealed partial class WorldAssembly
                     if(n.LengthSquared()<1e-10f)return;
                     mesh.Ground.Add(new(p,q,r,s,Vector3.Normalize(n),false,FixtureInk:color,Authored:true));
                 }
-                Face(a,b,c,d);
+                if(!covered[index])
+                {
+                    float dx=b.Z-a.Z,dy=d.Z-a.Z;
+                    bool Fits(int i,int j)
+                    {
+                        if(covered[j*grid.Width+i] || !Visible(i,j))return false;
+                        float z=a.Z+dx*(i-x)+dy*(j-y);
+                        return At(i,j,0).Z==z && At(i,j,1).Z==z+dx &&
+                            At(i,j,2).Z==z+dx+dy && At(i,j,3).Z==z+dy;
+                    }
+                    int right=x+1,bottom=y+1;
+                    if(c.Z==a.Z+dx+dy)
+                    {
+                        while(right<grid.Width && Fits(right,y))right++;
+                        while(bottom<grid.Height)
+                        {
+                            int i=x;
+                            while(i<right && Fits(i,bottom))i++;
+                            if(i<right)break;
+                            bottom++;
+                        }
+                    }
+                    if(right==x+1 && bottom==y+1)Face(a,b,c,d);
+                    else
+                    {
+                        for(int j=y;j<bottom;j++)
+                            Array.Fill(covered,true,j*grid.Width+x,right-x);
+                        mesh.PatternPaint.Add(mesh.Ground.Count,item);
+                        Face(a,At(right-1,y,1),At(right-1,bottom-1,2),At(x,bottom-1,3));
+                    }
+                }
                 // Close discontinuities once. The edge connectors project
                 // exactly onto stencil outlines, including carved grooves.
                 void Join(int i,int j,int k,int l,Vector3 p,Vector3 q)
@@ -138,7 +182,7 @@ internal sealed class PatternBorders
                 int u=x+i%2,v=y+i/2;
                 if(u%16!=0 && v%16!=0)continue;
                 var key=(item.X*16+u,item.Y*16+v,level);
-                float z=grid.Z[grid.Index(u,v)],prior=points.GetValueOrDefault(key);
+                float z=grid.HeightAt(u,v),prior=points.GetValueOrDefault(key);
                 // A flat neighbor follows an edited edge. In a tie use the
                 // higher relief, independent of drawing order or selection.
                 if(Math.Abs(z)>Math.Abs(prior) || Math.Abs(z)==Math.Abs(prior) && z>prior)points[key]=z;

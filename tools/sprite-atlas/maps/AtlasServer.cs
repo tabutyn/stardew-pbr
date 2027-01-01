@@ -10,7 +10,7 @@ internal partial class Survey
     sealed record ViewRequest(string Map,int Season,Dictionary<string,string> Changes,
         int Width,int Height,float X,float Y,float? Z,float AnchorX,float AnchorY,
         float Zoom,float Yaw,float Pitch,bool Plain,bool Rebuild,int? TileX,int? TileY,string? Layer=null,bool TerrainOnly=false,
-        TerrainSculpt? Draft=null,bool Solo=false,SpritePattern? Pattern=null,bool Thumbnail=false,bool Grid=false,bool OutlineUV=false);
+        TerrainSculpt? Draft=null,bool Solo=false,SpritePattern? Pattern=null,bool Thumbnail=false,bool OutlineUV=false,bool Lights=false);
     sealed record PickRequest(long Frame,int X,int Y);
     static readonly JsonSerializerOptions web=new(JsonSerializerDefaults.Web);
 
@@ -84,7 +84,7 @@ internal partial class Survey
                 headers["X-Pattern"]=Uri.EscapeDataString(match.Stamp.Drawing.Id);
                 headers["X-Triangles"]=((range.End-range.Start)*2).ToString();
             }
-            bool outline=v.OutlineUV && v.Solo && v.Pattern!=null && v.Draft==null;
+            bool outline=v.OutlineUV && v.Pattern!=null && v.Draft==null;
             var targets=Acquire(v.Width*v.Height,outline?8:v.Draft==null?4:6,v.Thumbnail);
             var pixels=targets.Pixels;
             // The inspector uses the published map, never a second solve of
@@ -99,6 +99,9 @@ internal partial class Survey
             }
             // A failed render must never leave a pick pointing at reused depth.
             camera=null;
+#if IOS
+            var renderTimer=Stopwatch.StartNew();
+#endif
             camera=scene.Render(v,pixels,targets.Depth);
 #if IOS
             displayed=new(scene,camera,v,headers);
@@ -111,21 +114,21 @@ internal partial class Survey
             int x=Math.Clamp((int)v.X,0,scene.Scene.W-1),y=Math.Clamp((int)v.Y,0,scene.Scene.H-1);
             headers["X-Z"]=(v.Z??scene.Scene.Height[y*scene.Scene.W+x]).ToString(System.Globalization.CultureInfo.InvariantCulture);
             if(v.Draft!=null)return scene.BrushFrame(camera,v,pixels,headers,targets.Packet);
-            MemoryMarshal.AsBytes(pixels.AsSpan()).CopyTo(targets.Packet);
-            // A second plane maps visible samples to the source stencil.
-            // Selection changes can then reuse the image and its depth test.
+            // Retain only source coordinates of the visible selected
+            // placement. Occluding objects and repeated copies cannot pick.
             if(outline)
             {
-                var uv=MemoryMarshal.Cast<byte,ushort>(targets.Packet.AsSpan(pixels.Length*4));
-                uv.Fill(ushort.MaxValue);
-                int left=v.Pattern!.Left()*16,top=v.Pattern.Top()*16;
-                for(int i=0;i<pixels.Length;i++)
-                {
-                    if(camera.SurfaceAt(i%v.Width,i/v.Width) is not { } hit)continue;
-                    uv[i*2]=(ushort)Math.Clamp((int)((hit.X-left)*128),0,65534);
-                    uv[i*2+1]=(ushort)Math.Clamp((int)((hit.Y-hit.Z-top)*128),0,65534);
-                }
+                headers["X-Scale"]=camera.Scale.ToString(System.Globalization.CultureInfo.InvariantCulture);
+#if IOS
+                long raster=renderTimer.ElapsedMilliseconds;
+#endif
+                DrawWorkshop(v,camera,pixels,targets.Packet);
+#if IOS
+                if(Environment.GetEnvironmentVariable("ATLAS_CHECK")=="workshop")
+                    Console.WriteLine($"Workshop yaw {v.Yaw} raster {raster} ms, pick and lights {renderTimer.ElapsedMilliseconds-raster} ms");
+#endif
             }
+            MemoryMarshal.AsBytes(pixels.AsSpan()).CopyTo(targets.Packet);
             return targets.Packet;
         }
 

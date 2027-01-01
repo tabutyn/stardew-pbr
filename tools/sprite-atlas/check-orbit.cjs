@@ -91,7 +91,7 @@ async function view(yaw,changes={},rebuild=false){
     const result=await post('/render',{...req,pattern:grass,layer:'Back',tileX,tileY,solo:true});
     assert.equal(result.headers.get('X-Pattern'),level?grass.id:null);
     if(level){
-      assert.equal(+result.headers.get('X-Triangles'),512,'two triangles per cell on the shared grid');
+      assert(+result.headers.get('X-Triangles')<100,'grass and flat runs share textured faces');
       const frame=+result.headers.get('X-Frame');
       const pick=async x=>await (await post('/pick-face',{frame,x,y:160})).json();
       const center=await pick(240),edge=await pick(271);

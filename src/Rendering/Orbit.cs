@@ -72,6 +72,10 @@ internal sealed partial class Survey : WorldPrimitives
     // The lighting scratch buffer is reused for reflections and the next
     // draw, and diagnostic channels do not necessarily light fragments.
     internal int[]? PickOwners {get;set;}
+    // Optional, one-based ground patch IDs for visible samples in Atlas.
+    internal int[]? PickGround {get;init;}
+    int groundId;
+    PatternPlacement? patternPaint;
     Cutout[]? pickActors;
     int sheetPick=-1;
     internal Scene DisplayedScene=>scene;
@@ -535,7 +539,10 @@ internal sealed partial class Survey : WorldPrimitives
                 for(int j=batch.Start;j<batch.End;j++)
                 {
                     var p=mesh.Ground[j];
+                    groundId=j+1;
+                    if(p.Authored)mesh.PatternPaint.TryGetValue(j,out patternPaint);
                     Quad(p.A,p.B,p.C,p.D,p.N,p.UnderDeck,p.Unpainted,p.RockSide,p.PaintHiddenGround,p.Liquid,p.Transmits,p.FixtureInk,p.Authored);
+                    patternPaint=null;groundId=0;
                 }
             }
         }
@@ -660,6 +667,7 @@ internal sealed partial class Survey : WorldPrimitives
         int i=y*rw+x;
         if(!authoredOrder && d<=depth[i])return;
         depth[i]=d;
+        if(PickGround!=null)PickGround[i]=0;
         if(PickOwners!=null)PickOwners[i]=id==-1 && sheetPick>=0?sheetPick:id;
         if(normals)
         {
@@ -1229,6 +1237,7 @@ internal sealed partial class Survey : WorldPrimitives
                     }
                 }
                 depth[i]=z;
+                if(PickGround!=null)PickGround[i]=groundId;
                 if(PickOwners!=null)PickOwners[i]=owner==-1 && sheetPick>=0?sheetPick:owner;
                 if(tones.X>0)
                 {
@@ -1427,7 +1436,9 @@ internal sealed partial class Survey : WorldPrimitives
                             layerInk=stone;
                         if(caveFace && !artAngle && !exposedStone && scene.Terrain!.LampBacking(sample) is uint backing && backing!=0)
                             layerInk=backing;
-                        uint ink=portalPart!=PortalPart.None?PortalInk(p,normal):
+                        uint ink=patternPaint!=null && !artAngle?
+                            patternPaint.Pixel(sx+scene.Frame.Area.X,sy+scene.Frame.Area.Y,spriteInk):
+                            portalPart!=PortalPart.None?PortalInk(p,normal):
                             buildingPaint && !OrbitArt.HasBuildingPaint(scene,owner,p,normal,foundation)
                             ?OrbitArt.UnpaintedBuilding:
                             rockSide && exposedStone?rockInk:shoreInk!=0?shoreInk:

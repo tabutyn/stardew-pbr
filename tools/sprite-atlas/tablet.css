@@ -9,9 +9,6 @@ body.tablet{min-width:0;overscroll-behavior:none;-webkit-user-select:none;user-s
 .tablet #zoom #tablet3D{background:#186553;color:white}
 .tablet #layerbar .eyebrow,.tablet .wirefoot>span:last-child{display:none}
 .tablet #workshop{height:97vh;width:98vw;max-width:98vw;max-height:97vh}
-.tablet #workshop .boards{grid-template-columns:minmax(0,1fr) minmax(0,1fr) 244px}
-.tablet #workshop .board .row{min-height:52px;padding:6px;gap:5px}
-.tablet #workshop .board .row span{min-width:50px}
 .tablet #workshop .head{gap:7px;padding:7px 12px}
 .tablet #workshop .head input{width:100%;max-width:190px;font-size:16px}
 .tablet #workshop .settings{padding:10px}
@@ -38,8 +35,6 @@ body.tablet{min-width:0;overscroll-behavior:none;-webkit-user-select:none;user-s
  .tablet #aside #context{width:min(100%,17vh)}
  .tablet #aside #model{height:18vh}
  .tablet #aside .wirepanel.enlarged #model{height:100%}
- .tablet #workshop .boards{grid-template-columns:minmax(0,1fr) 242px;grid-template-rows:1fr 1fr}
- .tablet #workshop .settings{grid-column:2;grid-row:1 / span 2}
  .tablet #workshop .head .grow{flex-basis:160px}
  .tablet #workshop #notice{max-width:130px}
  .tablet .sc-head{flex-wrap:wrap}

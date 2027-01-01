@@ -389,6 +389,9 @@ internal partial class Survey
             {
                 var subset=new WorldMesh();
                 subset.Ground.AddRange(Mesh.Ground.GetRange(range.Start,range.End-range.Start));
+                for(int i=range.Start;i<range.End;i++)
+                    if(Mesh.PatternPaint.TryGetValue(i,out var paint))subset.PatternPaint.Add(i-range.Start,paint);
+                subset.Patterns.Add(instance,(0,subset.Ground.Count));
                 subset.Finish(Scene);
                 var lo=new Vector3(float.MaxValue);
                 var hi=new Vector3(float.MinValue);
@@ -400,23 +403,8 @@ internal partial class Survey
                 var fit=new OrbitLens(v.Width,v.Height,(lo+hi)*.5f,new(v.AnchorX,v.AnchorY),
                     v.Zoom*22/Math.Max(12,(hi-lo).Length()));
                 var solo=new Camera(w,h,new(v.Yaw,v.Pitch),false,pixels,depth,lens:fit,
-                    mesh:subset,paint:!v.Plain,calibration:Reconstruction.Game){OnlyGround=true};
+                    mesh:subset,paint:!v.Plain,calibration:Reconstruction.Game){OnlyGround=true,PickGround=v.OutlineUV?new int[pixels.Length]:null};
                 solo.Draw(Scene);
-                if(v.Grid)
-                {
-                    // Render source grid lines on visible surfaces only. A
-                    // coincident tile boundary has just one set of samples.
-                    float radius=Math.Min(.11f,.6f/fit.Zoom);
-                    for(int i=0;i<pixels.Length;i++)
-                    {
-                        if(solo.SurfaceAt(i%v.Width,i/v.Width) is not { } hit)continue;
-                        float u=hit.X,t=hit.Y-hit.Z;
-                        float xGap=MathF.Abs(u-MathF.Round(u)),yGap=MathF.Abs(t-MathF.Round(t));
-                        if(Math.Min(xGap,yGap)<radius)
-                            pixels[i]=(xGap<radius && MathF.Round(u)%16==0 ||
-                                yGap<radius && MathF.Round(t)%16==0)?0xff75dcff:0xff877234;
-                    }
-                }
                 return solo;
             }
             if(v.Solo && interior && v.TileX is int col && v.TileY is int row && v.Layer!=null)
@@ -433,7 +421,7 @@ internal partial class Survey
                 return single;
             }
             var camera=new Camera(w,h,new(v.Yaw,v.Pitch),false,pixels,depth,lens:lens,
-                mesh:v.Solo && v.TileX is int tx && v.TileY is int ty?Isolate(tx*16,ty*16):Mesh,paint:!v.Plain,calibration:Reconstruction.Game){OnlyGround=v.Solo};
+                mesh:v.Solo && v.TileX is int tx && v.TileY is int ty?Isolate(tx*16,ty*16):Mesh,paint:!v.Plain,calibration:Reconstruction.Game){OnlyGround=v.Solo,PickGround=v.OutlineUV && v.Pattern!=null?new int[pixels.Length]:null};
             camera.Draw(Scene);
             if(!v.Thumbnail && v.Draft==null && v.Pattern==null)Outline(camera,v,pixels);
             return camera;
