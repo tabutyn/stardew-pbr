@@ -12,6 +12,10 @@ On macOS, use `"$game/../Resources/Content"` when the assemblies are in `MacOS`.
 
 Append exact asset names relative to Maps, such as `Railroad Desert Tunnel`, after the Content argument on the second line for a focused run.
 
+Use `--ownership --fingerprint` to add stage diagnostics on stderr alongside the geometry table. **rewrites** counts distinct source pixels written by a second stage after initial setup. **native** counts those ending in sprite placement. **rejected** counts individual writes declined by the rigid surface plan. A provisional support surface may be needed by an adjoining shoulder even when its own top is covered. These numbers do not count holes or measure frame time. Use `--overlap` to compare full maps and cropped windows.
+
+In the Sprite Atlas, click the orbit surface and hover over the canvas to see the native source, candidate, published contributor and floor height. The superseded and blocked lists summarize the entire selected tile. Only an Atlas build collects those masks.
+
 ## Checking installed interiors
 
 See the [interior review](INTERIOR-REVIEW.md) for the assembly rules, measured coverage and remaining limitations.

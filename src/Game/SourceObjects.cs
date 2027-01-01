@@ -8,9 +8,6 @@ internal sealed partial class Capture
 {
     // Snapshot game references on the game thread. Finish only sees private
     // pixels, instance IDs and source rectangles, even if a draw was occluded.
-    sealed record BuildingFrame(int Owner,Kind Kind,Design Design,Rectangle Bounds,int Foot,int Depth);
-    readonly Dictionary<Atlas,List<BuildingFrame>> buildingFrames=new();
-
     readonly List<(ObjectPart Part, Atlas Sheet)> logParts=new();
 
     readonly Dictionary<(int X,int Y,string Path),(int X,int Y)> fixtures=new();
@@ -18,6 +15,7 @@ internal sealed partial class Capture
     void ReadObjectAssets(GameLocation location,Func<Texture2D,Atlas> read)
     {
         if(location is not Farm)return;
+        var buildingFrames=new Dictionary<Atlas,List<BuildingModels.Instance>>();
         var recorded=draws.Select(d=>(d.Texture,(int)MathF.Round(d.Origin.X),(int)MathF.Round(d.Origin.Y),
             (int)MathF.Round(d.Right.X),(int)MathF.Round(d.Down.Y))).ToHashSet();
         foreach(var b in location.buildings)
@@ -58,7 +56,7 @@ internal sealed partial class Capture
             Kind kind=BuildingModels.KindOf(design);
             int id=kinds.Count;
             var origin=new SpriteOrigin(path,rect.X,rect.Y,rect.Width,rect.Height);
-            var instance=new BuildingFrame(id,kind,design,bounds,foot,b.tilesHigh.Value*16);
+            var instance=new BuildingModels.Instance(id,kind,design,new(x,y,rect.Width,rect.Height),foot,b.tilesHigh.Value*16);
             if(!buildingFrames.TryGetValue(atlas,out var frames))buildingFrames.Add(atlas,frames=new());
             frames.Add(instance);
             kinds.Add(kind);
@@ -69,6 +67,17 @@ internal sealed partial class Capture
             silhouettes.Add(id,new(box.Left,box.Top,box.Width,box.Height));
             anchors.Add(id,(foot,instance.Depth));
             designs.Add(id,design);
+        }
+
+        if(buildingFrames.Count!=0)
+        for(int i=0;i<draws.Count;i++)
+        {
+            var q=draws[i];
+            if(!buildingFrames.TryGetValue(q.Texture,out var candidates))continue;
+            var (lo,hi)=q.Bounds;
+            var part=new MapWindow((int)MathF.Round(lo.X),(int)MathF.Round(lo.Y),
+                (int)MathF.Round(hi.X-lo.X),(int)MathF.Round(hi.Y-lo.Y));
+            if(BuildingModels.Resolve(candidates,part) is { } match)draws[i]=q with {Building=match};
         }
 
         if(!location.IsOutdoors)return;
@@ -182,19 +191,35 @@ internal sealed partial class Capture
         logParts.Clear();
     }
 
-    BuildingFrame? NativeBuilding(Atlas atlas,Vector2 lo,Vector2 hi)
+    // Only for unnamed/custom art or fixtures without a registered body.
+    // The fallback cannot change an owner or anchor resolved at capture time.
+    (Design,(int,int)?,int,int,int,int) FallbackBuilding(bool painted,Atlas tex,Vector2 lo,Vector2 hi,
+        Vector2 xy,Kind k,Design model,int tx,int ty,int anchor,int depth)
     {
-        if(!buildingFrames.TryGetValue(atlas,out var instances))return null;
-        var area=new Rectangle((int)MathF.Round(lo.X),(int)MathF.Round(lo.Y),
-            (int)MathF.Round(hi.X-lo.X),(int)MathF.Round(hi.Y-lo.Y));
-        BuildingFrame? match=null;
-        foreach(var frame in instances)
+        world.BuildingFallbackDraws++;
+        (int,int)? buildingRoot=null;
+        // Door panels use the same texture as the building. The mill
+        // rotor and the farmhouse mailbox have independent draw calls.
+        if(!painted && tex.Name!="buildings/fish pond" && (k!=Kind.Prop || tex.Name!="buildings/mill"))
+            model=Designs.Building(tex.Name[10..],(int)MathF.Round(xy.Y));
+        float center=(lo.X+hi.X)/32+region.X/16;
+        float nearest=3.01f;
+        foreach(var b in buildings)
         {
-            if(!frame.Bounds.Contains(area))continue;
-            if(frame.Bounds==area)return frame;
-            if(match!=null)return null;
-            match=frame;
+            int end=b.Y+b.Height-region.Y/16;
+            float diff=Math.Abs(end-hi.Y/16);
+            if(center<b.X || center>b.X+b.Width || diff>=nearest)continue;
+            if(painted)
+            {
+                if(!Designs.FootprintMatches(center,hi.X-lo.X,hi.Y-lo.Y,diff,
+                    b.X,b.Width,b.Height))continue;
+                model=Designs.Building(b.Type.ToLowerInvariant(),(int)MathF.Round(xy.Y));
+            }
+            buildingRoot=(b.X,b.Y);
+            tx=b.X;ty=end;nearest=diff;
+            anchor=end*16;depth=b.Height*16;
         }
-        return match;
+        if(painted && model==Design.None){tx=(int)lo.X;ty=(int)lo.Y;}
+        return (model,buildingRoot,tx,ty,anchor,depth);
     }
 }

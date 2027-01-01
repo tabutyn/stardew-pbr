@@ -549,6 +549,16 @@ internal static class GeometryTests
         check(Designs.Building("houses",144)!=Designs.Building("houses",288) &&
             Designs.Building("houses")!=Designs.Building("houses",144) &&
             Designs.Building("big barn")!=Designs.Building("barn"),"building upgrades select distinct architecture");
+        var bound_barn=new BuildingModels.Instance(5,Kind.Barn,Design.Barn,new(-16,5,112,112),117,64);
+        var bound_door=new MapWindow(0,85,16,32);
+        var bound_nearby=bound_barn with { Owner=6,Bounds=new(-48,0,160,128) };
+        var bound_group=new List<BuildingModels.Instance>{bound_nearby,bound_nearby with { Owner=7 },bound_barn};
+        check(BuildingModels.Resolve(bound_group,bound_barn.Bounds)==bound_barn && BuildingModels.Resolve(bound_group,bound_door)==null,
+            "a captured body wins even after two candidates and an ambiguous panel gets no invented native ID");
+        bound_group.Reverse();
+        check(BuildingModels.Resolve(bound_group,bound_barn.Bounds)==bound_barn &&
+            BuildingModels.Resolve(new(){bound_barn},bound_door)==bound_barn && BuildingModels.Resolve(bound_group,new(200,8,16,16))==null,
+            "a cropped building and its panel retain the native model and foot regardless of draw order");
         check(Designs.FootprintMatches(63.5f,112,112,.125f,60,7,4) &&
             !Designs.FootprintMatches(63.5f,64,96,.125f,60,7,4) &&
             !Designs.FootprintMatches(63.5f,112,112,1.3f,60,7,4),

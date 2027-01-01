@@ -193,6 +193,7 @@ const orbit=await (async()=>{
        ctx(canvas).putImageData(new ImageData(rgba,width,height),0,0);
        canvas.dataset.frame=r.headers.get('X-Frame');
        canvas.dataset.build=r.headers.get('X-Build');
+       if(r.headers.has('X-Build-Ms'))canvas.title='';
        if(r.headers.has('X-Build-Ms'))rebuild.title='Built in '+r.headers.get('X-Build-Ms')+' ms · Rebuild (R) · Toggle 3D (Z)';
        canvas.dataset.room=r.headers.get('X-Room')||'';
        canvas.hidden=false;rebuild.classList.remove('failed');
@@ -216,6 +217,7 @@ const orbit=await (async()=>{
    if(sel?.p===p&&visible.length>1&&visible.includes(sel.k))k=visible[(visible.indexOf(sel.k)+visible.length-1)%visible.length];
    if(k==null)return;
    pick(k);
+   canvas.title=hit.detail??'';
    request()
  }
  canvas.oncontextmenu=e=>e.preventDefault();
