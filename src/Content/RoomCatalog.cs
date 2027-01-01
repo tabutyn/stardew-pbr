@@ -137,6 +137,8 @@ internal sealed partial class Builder
             (n,alt)=>!alt && n is 1376 or 1377 or 1408 or 1409 or 1440 or 1441 or 1472 or 1473),
         Manor(Design.MapManorHearth,32,80,20),
         Dining(Design.RoomLongTable,2),
+        Chiller(Design.RoomColdCase,3),
+        Chiller(Design.RoomLongColdCase,6),
         Aisle(Design.RoomShortAisle,2,1),
         Aisle(Design.RoomLongAisle,6,2),
         Aisle(Design.RoomLowAisle,1,1),

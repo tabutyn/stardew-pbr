@@ -177,6 +177,7 @@ internal enum Design
     RoomPierCleat, RoomPierBollard, RoomPrintBaths, RoomEnlarger, RoomAuditoriumSeat,
     RoomProjector, RoomFilmReel, RoomCharcoalSettee, RoomChairBack, RoomParlorPalm,
     RoomBroadleaf, RoomSpearleaf, RoomRubberPlant, RoomBirdNest, RoomTuftedSofa, RoomLongTuftedSofa, RoomLongAisle, RoomLowAisle, RoomSingleAisle,
+    RoomColdCase, RoomLongColdCase,
 }
 
 internal static class Designs

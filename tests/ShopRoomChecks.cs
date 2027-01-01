@@ -40,6 +40,24 @@ internal static class ShopRoomChecks
         check(bank.Width==16 && bank.Stamp(0,7)==1926 && bank.Stamp(0,11)==2022 &&
             Builder.Room(Design.RoomLowAisle) is {Depth:46,Height:96},
             "the wall bank and the low end display have distinct footprints and matching source rows");
+        foreach(int doors in new[]{3,6})
+        {
+            var shape=doors==3?Design.RoomColdCase:Design.RoomLongColdCase;
+            var cooler=Builder.Room(shape)!;
+            int w=32*doors;
+            var sprite=new Sprite(Kind.Prop,0,0,w,48,Design:shape);
+            var art=new Cutout(w/2,48,w,48);
+            art.Paint(32,2,0xff703f3b);
+            art.Paint(32,13,0xff703f3b);
+            var rack=cooler.FitPaint(sprite,art,new byte[w*48])!;
+            check(cooler.Stamp(0,0)==1966 && cooler.Stamp(2*doors-1,2)==2035 &&
+                cooler.Stamp(2,1)==2000 && rack.Column(32,13)==44 && rack.Column(64,13)==32,
+                "each double stamp adds one cold storage bay and two rim strokes raise one label");
+            check(rack.WorldFaces.Count(f=>!f.CastsShadow)==doors*12 &&
+                !rack.BlocksColumn(15,13,12,13) && rack.BlocksColumn(32,13,12,13) &&
+                rack.BlocksColumn(26,15,12,13),
+                "light passes through the glass and stops at the door jamb and the projecting pull");
+        }
         var curtain=Builder.Make(Design.MapClinicCurtain,64,48,20);
         var edge=Builder.Make(Design.MapClinicCurtainSide,16,64,39);
         check(curtain.Column(31,9)>20 && curtain.Underside(31,9)>3 && curtain.Column(31,2)==0 &&

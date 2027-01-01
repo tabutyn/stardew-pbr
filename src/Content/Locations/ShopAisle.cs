@@ -17,9 +17,7 @@ internal sealed partial class Builder
             Fit=Measure((mask,ink)=>{
                 var b=new Builder();
                 b.DisplayRack(columns,depth,bays,ink);
-                var faces=new List<Facet>();
-                b.AppendTown(faces,true);
-                return new(faces.ToArray(),columns*16,rows*16,depth,true,separateShadowParts:true){NativeContacts=true};
+                return b.DisplayModel(columns*16,rows*16,depth);
             }),
             Overlay=(u,v,tile)=>v>=1 && v<=repeats+2
                 ?tile-u is 1896 or 1898 or 1928 or 1930 or 1960 or 1962

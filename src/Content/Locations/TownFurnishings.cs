@@ -403,6 +403,9 @@ internal static partial class RoomFinish
         uint Ink(int i,int j)=>art.Pixel(art.X-art.Width/2+i,art.Y-art.Height+j);
         switch(design)
         {
+            case Design.RoomColdCase:
+            case Design.RoomLongColdCase:
+                return ChillerPaint(art,x,d,z,top,front);
             case Design.RoomSingleAisle:
             case Design.RoomLowAisle:
             case Design.RoomShortAisle:
