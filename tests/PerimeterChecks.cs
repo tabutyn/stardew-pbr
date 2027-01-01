@@ -35,12 +35,13 @@ internal static class PerimeterChecks
         var sprites=new List<Sprite>{new(Kind.Ground,0,0,w,h)};
         var world=new WorldGeometry();
         var owner=new int[w*h];
-        foreach(var span in plan.Faces.Values.Distinct())
-            sprites.Add(new(Kind.Prop,span.Left,span.Top,span.Right-span.Left,span.Bottom-span.Top,Design:Design.RoomWall));
-        foreach(var ((x,y),(_,trim)) in plan.Caps)
+        // The rim supplies the occluding perimeter independently of
+        // wallpaper. Test the baked side pieces without a generated slab.
+        foreach(var ((x,y),(tile,trim)) in plan.Caps)
         {
             int id=sprites.Count;
             world.RoomTrim[id]=trim;
+            world.RoomParts[id]=new(RoomSprite.Get(new("cooptiles",4,tile)),x,y,"Front",Trim:trim);
             sprites.Add(new(Kind.Prop,x*16,y*16,16,16));
             for(int j=0;j<16;j++)Array.Fill(owner,id,(y*16+j)*w+x*16,16);
         }
@@ -86,6 +87,7 @@ internal static class PerimeterChecks
         var woodTrim=withPile.Caps[(1,10)].Trim;
         var woodWorld=new WorldGeometry();
         woodWorld.RoomTrim[2]=woodTrim;
+        woodWorld.RoomParts[2]=new(RoomSprite.Get(new("cooptiles",4,withPile.Caps[(1,10)].Tile)),1,10,"Front",Trim:woodTrim);
         var woodScene=new Scene(new Frame(w,h,new byte[w*h*3],new int[w*h],
             new Sprite[]{new(Kind.Ground,0,0,w,h),new(Kind.Prop,16,144,16,32,Design:Design.MapAnimalWood),
                 new(Kind.Prop,16,160,16,16)},Array.Empty<Vector2>())

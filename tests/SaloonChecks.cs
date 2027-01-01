@@ -5,7 +5,7 @@ internal static class SaloonChecks
     internal static void Run(Action<bool,string> check)
     {
         var ids=Enum.GetValues<Design>().Where(d=>d.ToString().StartsWith("MapManor",StringComparison.Ordinal) ||
-            d!=Design.MapSaloon && d.ToString().StartsWith("MapSaloon",StringComparison.Ordinal)).ToHashSet();
+            d is not (Design.MapSaloon or Design.MapSaloonWall) && d.ToString().StartsWith("MapSaloon",StringComparison.Ordinal)).ToHashSet();
         check(ids.SetEquals(Builder.Rooms.Keys) && Builder.Rooms.Values.All(p=>
             p.Width>0 && p.Height>0 && p.Depth>0 && Builder.Shell(p.Id)==(p.Width,p.Depth) &&
             p.Template!=null && Builder.RaisedParts(p.Id)==p.Raised),
@@ -38,9 +38,8 @@ internal static class SaloonChecks
         Array.Clear(matte);
         SaloonArt.KeepBackdrop(matte,16,48,19*16,7*16);
         check(matte.All(value=>!value),"native middle doorway remains open");
-        var wall=Builder.Make(Design.MapSaloonWall,240,64,7);
-        check(wall.Column(40,3)==48 && wall.Column(200,3)==48,
-            "the Saloon back wall uses continuous elevation across multiple painted columns");
+        check(Builder.Room(Design.MapSaloonWall)==null && SaloonArt.Walls.All(w=>IndoorWall.Model(w.Model)),
+            "wall registrations only position the individual source tiles");
         var bar=Builder.Make(Design.MapSaloonCounter,192,48,24);
         check(bar.Column(4,8)==23 && bar.Column(182,8)==23,
             "the bar remains one contiguous waist-height shadow caster");

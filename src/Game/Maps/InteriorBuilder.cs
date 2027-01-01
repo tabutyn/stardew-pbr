@@ -8,11 +8,13 @@ namespace StardewPBR;
 // The game also supplies its current DecoratableLocation wallpaper areas.
 internal sealed partial class InteriorBuilder
 {
-    readonly record struct Cell(string Sheet,int Tile,int Columns,IndoorWall.Span Span,bool Cap=false);
-    readonly Dictionary<(int X,int Y),List<Cell>> cells=new();
+    readonly record struct Cell(string Sheet,int Tile,int Columns,bool Cap=false);
+    readonly Dictionary<(int X,int Y),List<RoomPiece>> pieces=new();
+    readonly Dictionary<(int X,int Y),int> feet=new();
     readonly Dictionary<(int X,int Y),List<Cell>> borderTiles=new();
     readonly Dictionary<(int X,int Y),IndoorWall.Trim> borders=new();
     readonly HashSet<(int X,int Y)> floor=new();
+    internal IEnumerable<RoomPiece> Pieces=>pieces.Values.SelectMany(list=>list);
     internal RoomPerimeter? Perimeter {get;}
     readonly IndoorWall.Span[] wallSpans=Array.Empty<IndoorWall.Span>();
     readonly Dictionary<(int X,int Y),IndoorWall.Span> mounts=new();
@@ -57,13 +59,12 @@ internal sealed partial class InteriorBuilder
         bool Paper(int x,int y)
         {
             foreach(var layer in layers)
-                if(layer!=null && x<layer.LayerWidth && y<layer.LayerHeight && layer.Tiles[x,y] is { } tile &&
+                if(layer!=null && (uint)x<layer.LayerWidth && (uint)y<layer.LayerHeight && layer.Tiles[x,y] is { } tile &&
                     tile.TileIndex<336 && paperSheets.Contains(tile.TileSheet))return true;
             return false;
         }
         // Timber interiors use repeated headers above three rows of
-        // wallpaper. Confirm the run from the stacked artwork. A registered
-        // complete wall (e.g. a shop rear) already has an owner.
+        // wallpaper. The stacked art or registered course locates the tiles.
         bool timber=paperSheets.Count==0 && town.Count>0 && !sites.Cutaway &&
             !sites.Guild && !sites.Museum && !sites.FieldOffice;
         bool Header(int x,int y)=>Index(front,x,y) is 2 or 10 || Lower(x,y) is 2 or 10;
@@ -99,6 +100,21 @@ internal sealed partial class InteriorBuilder
             }
             groups.Add("paper",inferred.ToArray());
         }
+        // The full course and its rim share the same physical height.
+        // Keep the native tile rows intact for identifying the layer stack.
+        int inset=0;
+        foreach(var group in groups.Values)
+        foreach(var t in group)
+        foreach(var layer in layers)
+        {
+            if(layer==null || (uint)t.X>=layer.LayerWidth || (uint)t.Y>=layer.LayerHeight ||
+                layer.Tiles[t.X,t.Y] is not { } tile || !paperSheets.Contains(tile.TileSheet))continue;
+            var key=new RoomKey("walls_and_floors",tile.TileSheet.SheetWidth,tile.TileIndex);
+            if(key.Paper)inset=Math.Max(inset,RoomSprite.Find(key)?.Inset??0);
+        }
+        if(Perimeter!=null && inset>0)
+            foreach(var (xy,band) in Perimeter.Caps.ToArray())
+                Perimeter.Caps[xy]=(band.Tile,band.Trim with {Height=band.Trim.Height-inset});
         var columns=new List<IndoorWall.Column>();
         foreach(var (name,tiles) in groups)
         {
@@ -141,7 +157,7 @@ internal sealed partial class InteriorBuilder
             foreach(var ((x,y),span) in Perimeter.Faces)Register(x,y,span);
         foreach(var (name,tiles) in groups)
         foreach(var tile in tiles)
-            if(!cells.ContainsKey((tile.X,tile.Y)) && spans.TryGetValue((name,tile.X,tile.Y-tile.Z),out var wall))
+            if(!mounts.ContainsKey((tile.X,tile.Y)) && spans.TryGetValue((name,tile.X,tile.Y-tile.Z),out var wall))
                 Register(tile.X,tile.Y,wall);
         if(groups.Count==0)
             foreach(var column in columns)
@@ -149,19 +165,20 @@ internal sealed partial class InteriorBuilder
                     Register(column.X,y,spans[(column.Room,column.X,column.Top)]);
         void Register(int x,int y,IndoorWall.Span span)
         {
-            // A mounting tile belongs to its native wallpaper group even
-            // when the furnishing covers every pixel painted behind it.
-            mounts.TryAdd((x,y),span);
-            foreach(var layer in map.Layers)
+            int foot=span.Bottom;
+            int bottom=foot/16-1;
+            if((uint)bottom<height && (uint)x<width && Paper(x,bottom))
             {
-                if(!layer.Id.StartsWith("Back") &&
-                    !layer.Id.StartsWith("Buildings") && !TerrainSpriteMap.Foreground(layer.Id))continue;
-                if((uint)x>=layer.LayerWidth || (uint)y>=layer.LayerHeight || layer.Tiles[x,y] is not { } t)continue;
-                if(layer==front && (Perimeter?.Caps.ContainsKey((x,y))==true || IndoorWall.TrimTile(Index(front,x,y))))continue;
-                var sheet=t.TileSheet;
-                if(!cells.TryGetValue((x,y),out var list))cells[(x,y)]=list=new();
-                list.Add(new(IndoorWall.AtlasKey(sheet.ImageSource),t.TileIndex,sheet.SheetWidth,span));
+                foreach(var row in layers)
+                {
+                    if(row==null || x>=row.LayerWidth || bottom>=row.LayerHeight ||
+                        row.Tiles[x,bottom] is not { } toe || !paperSheets.Contains(toe.TileSheet))continue;
+                    var key=new RoomKey("walls_and_floors",toe.TileSheet.SheetWidth,toe.TileIndex);
+                    if(key.Paper)foot=Math.Min(foot,span.Bottom-(RoomSprite.Find(key)?.Inset??0));
+                }
             }
+            mounts.TryAdd((x,y),span with {Bottom=foot});
+            feet[(x,y)]=foot;
         }
         var rimLayers=new[]{front,buildings};
         for(int y=0;y<back.LayerHeight;y++)
@@ -189,7 +206,7 @@ internal sealed partial class InteriorBuilder
                         borders[(x,y)]=part;
                     }
                     layersAtRim.Add(new(IndoorWall.AtlasKey(rim.TileSheet.ImageSource),
-                        rim.TileIndex,32,default,true));
+                        rim.TileIndex,32,true));
                 }
                 continue;
             }
@@ -210,11 +227,11 @@ internal sealed partial class InteriorBuilder
                         (layer!=back || band.Tile==2 && atlas==town);
                     if(!capLayer && layer==front)continue;
                     paints.Add(new(IndoorWall.AtlasKey(tileSource.TileSheet.ImageSource),
-                        tileSource.TileIndex,tileSource.TileSheet.SheetWidth,default,capLayer));
+                        tileSource.TileIndex,tileSource.TileSheet.SheetWidth,capLayer));
                 }
                 continue;
             }
-            if(cells.ContainsKey((x,y)) && !IndoorWall.TrimTile(Index(front,x,y)))continue;
+            if(mounts.ContainsKey((x,y)) && !IndoorWall.TrimTile(Index(front,x,y)))continue;
             if(front.Tiles[x,y] is not { } cap || !IndoorWall.TrimTile(cap.TileIndex))continue;
             bool native=cap.TileSheet.SheetWidth==32 && IndoorWall.TrimSheet(cap.TileSheet.ImageSource);
             if(!native && (wallSpans.Length==0 || cap.TileSheet.Id!="indoor"))continue;
@@ -231,13 +248,75 @@ internal sealed partial class InteriorBuilder
                 if(layer==null || (uint)x>=layer.LayerWidth || (uint)y>=layer.LayerHeight ||
                     layer.Tiles[x,y] is not { } edge)continue;
                 sources.Add(new(IndoorWall.AtlasKey(edge.TileSheet.ImageSource),edge.TileIndex,edge.TileSheet.SheetWidth,
-                    default,ReferenceEquals(layer,front)));
+                    ReferenceEquals(layer,front)));
+            }
+        }
+
+        // Finish the whole map before clipping. The layer stack survives even
+        // when a higher drawing hides every texel of a lower instance.
+        foreach(var layer in map.Layers)
+        {
+            string name=layer.Id;
+            if(!name.StartsWith("Back") && !name.StartsWith("Buildings") && !TerrainSpriteMap.Foreground(name))continue;
+            for(int y=0;y<layer.LayerHeight;y++)
+            for(int x=0;x<layer.LayerWidth;x++)
+            {
+                if(MapTerrain.FirstFrame(layer.Tiles[x,y]) is not { } tile || tile.TileIndex<0)continue;
+                var a=tile.TileSheet;
+                var key=new RoomKey(IndoorWall.AtlasKey(a.ImageSource),a.SheetWidth,tile.TileIndex);
+                if(RoomSprite.Find(key) is not { } asset)continue;
+                int u=16*(key.Tile%key.Columns),v=16*(key.Tile/key.Columns);
+                var site=sites.Match(a.ImageSource,x,y,x*16,y*16,u,v,16,16);
+                var trim=Border(a.ImageSource,x,y,u,v).Trim;
+                IndoorWall.Span? wall=null;
+                if(trim==null && !key.Flooring && mounts.TryGetValue((x,y),out var mount) &&
+                    (key.Paper || !Paper(x,y) || layer!=back))wall=mount;
+                if(site is { } frame && IndoorWall.Model(frame.Design))
+                {
+                    // Existing building registrations identify the bearing,
+                    // never an owner for an entire wall.
+                    if(WizardRoomArt.Trim(frame.Design))
+                    {
+                        var (left,right)=WizardRoomArt.TrimEdges(frame.Design);
+                        trim=new(48,false,Side:left>0?IndoorWall.Side.Left:IndoorWall.Side.Right,
+                            Strip:new(left,0,right));
+                        wall=null;
+                    }
+                    else if(frame.Design==Design.MapWizardRoomBasementFront)
+                    {
+                        trim=new(4,false);
+                        wall=null;
+                    }
+                    else if(GuildArt.Side(frame.Design) || frame.Design==Design.MapMuseumDivider ||
+                        key.Sheet=="towninterior" && IndoorWall.TrimTile(key.Tile))
+                    {
+                        trim??=IndoorWall.ForTile(GuildArt.Side(frame.Design)?
+                            frame.Design==Design.MapGuildLeftWall?64:68:key.Tile,16*y,null);
+                        wall=null;
+                    }
+                    else if(!key.Flooring && trim==null)
+                        wall=new(frame.Left,frame.Top,frame.Right,frame.Bottom);
+                    site=null;
+                }
+                if(asset.Faces.Length==0)trim=null;
+                if(site!=null && !AnimalRoomArt.Trough(site.Value.Design))wall=null;
+                if(wall!=null && asset.Faces.Length>0)
+                    feet[(x,y)]=wall.Value.Bottom;
+                if(!pieces.TryGetValue((x,y),out var list))pieces[(x,y)]=list=new();
+                list.Add(new(asset,x,y,name,wall,trim,site?.Design??Design.None));
             }
         }
     }
 
     internal static void Prepare(WorldGeometry world,MapBuildings sites,MapWindow region,InteriorBuilder? room,bool decoratable)
     {
+        if(room!=null)
+            foreach(var ((x,y),list) in room.pieces)
+            {
+                if(x*16>=region.X+region.Width || y*16>=region.Y+region.Height ||
+                    x*16+16<=region.X || y*16+16<=region.Y)continue;
+                foreach(var part in list)world.RoomTiles[(x,y,part.Layer)]=part;
+            }
         world.CenterLayout=sites.Center;
         world.CenterWarehouse=sites.Center==CenterRoomArt.Layout.Warehouse;
         world.GreenhouseInterior=sites.GlassRoom;
@@ -250,20 +329,19 @@ internal sealed partial class InteriorBuilder
         }
     }
 
-    // A cap may be cropped off the top of the capture even when its
-    // physical wall is in frame. Give the map geometry owners first.
-    // A later tile draw supplies the material to that same owner.
-    internal void Register(MapWindow region,Func<int,int,IndoorWall.Trim,int> capOwner,Func<IndoorWall.Span,int> panelOwner)
+    // Only the native sprite owns geometry. Repeated paint on two
+    // layers at the same position can reference the same instance.
+    internal void Register(MapWindow region,Func<RoomPiece,int> place)
     {
-        foreach(var ((x,y),cap) in borders)
+        foreach(var ((x,y),list) in pieces)
+        foreach(var part in list)
         {
+            if(!part.Standing && part.Trim==null)continue;
             int left=x*16-region.X,top=y*16-region.Y;
-            if(left>=region.Width || left+16<=0 || top>=region.Height || top+16+(cap.Rear?cap.Height:0)<=0)continue;
-            capOwner(left,top,cap);
+            if(left>=region.Width || left+16<=0 || top>=region.Height ||
+                top+16+(part.Trim?.Height??0)<=0)continue;
+            place(part);
         }
-        foreach(var wall in mounts.Values.Distinct())
-            if(wall.Right>region.X && wall.Left<region.X+region.Width && wall.Bottom>region.Y && wall.Top<region.Y+region.Height)
-                panelOwner(wall);
     }
 
     bool[] Matte(MapWindow area)
@@ -271,26 +349,30 @@ internal sealed partial class InteriorBuilder
         var mask=new bool[area.Width*area.Height];
         for(int y=0;y<area.Height;y++)
         for(int x=0;x<area.Width;x++)
-            mask[y*area.Width+x]=IsVoid((x+area.X)/16,(y+area.Y)/16);
+            mask[y*area.Width+x]=Hidden(x+area.X,y+area.Y);
         return mask;
     }
 
-    internal static Rectangle Cap(WorldGeometry world,int id,int left,int top,IndoorWall.Trim trim)
+    internal static Sprite Place(WorldGeometry world,int id,MapWindow area,RoomPiece part)
     {
-        world.RoomTrim[id]=trim;
+        int left=part.X*16-area.X,top=part.Y*16-area.Y;
+        world.RoomParts.Add(id,part);
+        if(part.Standing && part.Asset.Glazed)world.FixtureGlazing.Add(id);
         world.Paint[id]=new Cutout(left+8,top+16,16,16);
-        return new(left,top,16,16);
+        if(part.Trim is { } trim)world.RoomTrim[id]=trim;
+        return new(Kind.Prop,left,top,16,16,top+16,1,part.Standing?Design.RoomWall:Design.None,Level:part.Level);
     }
 
-    internal static Rectangle Panel(WorldGeometry world,int id,MapWindow area,IndoorWall.Span wall)
+    internal bool HasWalls=>feet.Count!=0 || wallSpans.Length!=0 || Perimeter?.Faces.Count>0;
+    internal bool IsVoid(int x,int y)=>Hidden(16*x,16*y);
+    internal bool Hidden(int u,int v)
     {
-        var bounds=new Rectangle(wall.Left-area.X,wall.Top-area.Y,wall.Right-wall.Left,wall.Bottom-wall.Top);
-        world.Paint[id]=new Cutout(bounds.Center.X,bounds.Bottom,bounds.Width,bounds.Height);
-        return bounds;
+        int x=u/16,y=v/16;
+        if(!HasWalls)return false;
+        if(!floor.Contains((x,y)))return true;
+        if(feet.TryGetValue((x,y),out int foot))return v<foot;
+        return Perimeter?.Behind.Contains((x,y))==true;
     }
-
-    internal bool HasWalls=>wallSpans.Length!=0 || Perimeter?.Faces.Count>0;
-    internal bool IsVoid(int x,int y)=>HasWalls && (!floor.Contains((x,y)) || cells.ContainsKey((x,y)) || Perimeter?.Behind.Contains((x,y))==true);
 
     internal (IndoorWall.Trim? Trim,bool Underlay) Border(string sheet,int x,int y,float u,float v)
     {
@@ -299,9 +381,18 @@ internal sealed partial class InteriorBuilder
         return cell is { } match?(match.Cap?borders[(x,y)]:null,true):default;
     }
 
-    internal IndoorWall.Span? Match(string sheet,int x,int y,float u,float v)
+    internal RoomPiece? Match(string sheet,int x,int y,float u,float v)
     {
-        return cells.TryGetValue((x,y),out var list)?Find(list,sheet,u,v)?.Span:null;
+        if(!pieces.TryGetValue((x,y),out var list) || u<0 || v<0 ||
+            MathF.Abs(u/16-MathF.Round(u/16))>.001f || MathF.Abs(v/16-MathF.Round(v/16))>.001f)return null;
+        string name=IndoorWall.AtlasKey(sheet);
+        foreach(var piece in list)
+        {
+            var key=piece.Asset.Key;
+            if(key.Sheet==name && key.Tile==(int)MathF.Round(u/16)+key.Columns*(int)MathF.Round(v/16))
+                return piece;
+        }
+        return null;
     }
 
     static Cell? Find(List<Cell> list,string sheet,float u,float v)

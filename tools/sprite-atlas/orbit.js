@@ -50,7 +50,7 @@ const orbit=await (async()=>{
    if(!pose||tab||canvas.hidden)return;
    if(canvas.dataset.room){
      const room=JSON.parse(canvas.dataset.room);
-     const parts=[[room.Walls,'wall span'],[room.Trim,'trim piece'],[room.Fixtures,'fixture']]
+     const parts=[[room.Walls,'wall sprite'],[room.Trim,'trim piece'],[room.Fixtures,'fixture']]
        .filter(([n])=>n).map(([n,name])=>n+' '+name+(n===1?'':'s'));
      receipt.textContent=m.n+' · '+(parts.join(' · ')||'Chamber terrain');
      receipt.title='Static map · '+room.Triangles+' model triangles · '+room.Patches+' ground patches · '+room.Geometry;

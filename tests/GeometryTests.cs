@@ -440,7 +440,17 @@ internal static class GeometryTests
         {
             (int w,int h)=TransportArt.IsModel(design)?TransportArt.Size(design):
                 design<Design.Chest?(96,112):(16,30);
-            var model=Builder.Make(design,w,h,Designs.Depth(design,w,h,0));
+            if(IndoorWall.Model(design) && design!=Design.RoomWall)
+            {
+                bool rejected=false;
+                try{Builder.Make(design,w,h,4);}
+                catch(InvalidOperationException){rejected=true;}
+                valid&=rejected;
+                continue;
+            }
+            if(design==Design.RoomWall)(w,h)=(16,16);
+            var model=design==Design.RoomWall?RoomSprite.Get(new("walls_and_floors",16,16)).Upright:
+                Builder.Make(design,w,h,Designs.Depth(design,w,h,0));
             bool Inside(Vector3 p)=>p.X>=-.001f && p.X<=w+.001f && p.Y<=model.ForwardDepth+.001f &&
                 p.Y>=-model.RearDepth-.001f && p.Z>=(design==Design.MapMineHatch?MineShaftMouth.Bottom:
                     design is Design.MapPierLeft or Design.MapPierRight or Design.MapPierPiling or Design.CoastStack?-22:0)-.001f &&
@@ -465,12 +475,14 @@ internal static class GeometryTests
             var blockers=new byte[w*h];
             model.Stamp(1,0,h,0,w,h,blockers,new int[w*h]);
             bool playground=design is Design.MapTownSlide or Design.MapTownSwings;
-            solid&=pixels>0 && blockers.Any(b=>b>0)==!playground && model.Faces.Any(f=>f.Normal.Y<0);
+            solid&=design==Design.RoomWall?
+                pixels==256 && blockers.Count(b=>b==16)==16 && model.WorldFaces.All(f=>f.Normal==Vector3.UnitY && f.CastsShadow):
+                pixels>0 && blockers.Any(b=>b>0)==!playground && model.Faces.Any(f=>f.Normal.Y<0);
         }
         check(valid,"all designs have finite unit normals perpendicular to their facets");
         check(bounded,"all fitted vertices stay inside the footprint and art projection");
         check(registered,"45-degree orthographic rays coincide with art pixels after aspect conversion");
-        check(solid,"all designs have front and rear faces, and only the two playground fallback meshes omit shadow volumes");
+        check(solid,"upright source faces cast shadows and solid designs retain front, rear and blocking volumes");
 
         var barn=Builder.Make(Design.Barn,112,107,64);
         bool joined=true;

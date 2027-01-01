@@ -25,7 +25,9 @@ Select a tile and switch layers. The inspector keeps the source sprite, original
 
 Try the base **FarmHouse** at (5, 3) using zero-based coordinates. Background shows floor #352. Buildings shows the wall base #32 in that same cell. At (5, 1) Background holds wallpaper #0 and Front holds moulding #1426. Merged combines the drawing layers. Terrain shows the static builder’s ownership. A layer is a drawing pass and can contain parts of many physical objects. A saved room can include renovations, wallpaper, furniture and fixtures beyond this map preview.
 
-In the hosted Atlas, choose **FarmHouse**, click **Fit map**, and press **Z**. Rotate to look along the rear wall. The label should show one wall span and 44 trim pieces. Hover over it for the physical triangle count, ground patch count and geometry fingerprint. Try **FarmHouse1** and **FarmHouse2** to compare the same kitchen parts in two arrangements. Unpainted outer sides appear gray. The preview reads the installed map, so live decorations and renovations only appear in the game.
+In the hosted Atlas, choose **FarmHouse**, click **Fit map**, and press **Z**. Rotate to look along the rear wall. The label should show 30 wall sprites and 44 trim pieces. Hover over it for the physical triangle count, ground patch count and geometry fingerprint. Try **FarmHouse1** and **FarmHouse2** to compare the same kitchen parts in two arrangements. Unpainted outer sides appear gray. The preview reads the installed map, so live decorations and renovations only appear in the game.
+
+Select floor **#352** at **(1, 5)**. Its 3D model should be a single horizontal square with two triangles. At **(8, 3)** select **Buildings #32** to see the upright wall foot. Its last three rows shade the floor. Select **Background #353** there to inspect the separate floor tile. The preview isolates the selected sprite. The room view shows all the pieces in place, including connected fixtures. Overlay and empty stamps have no independent solid. The local server supplies the room meshes.
 
 Use the [interior audit](../world-audit/README.md#checking-installed-interiors) to compare every installed room with the hosted 3D view.
 

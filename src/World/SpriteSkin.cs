@@ -16,6 +16,7 @@ internal static class SpriteSkin
         {
             var proxy=proxies[id];
             var sprite=proxy.Art;
+            if(frame.World.RoomParts.ContainsKey(id))continue;
             if(sprite.FurnitureFoot.HasValue && frame.World.Paint.GetValueOrDefault(id) is {Prop:not null} body)
             {
                 proxies[id]=TabletopPlacement.Frozen(body);
@@ -290,12 +291,6 @@ internal static class SpriteSkin
             if(Builder.FitLeafRuns(sprite,mask,art) is { } plantBody)
             {
                 proxies[id]=proxy with {Mesh=plantBody,Depth=plantBody.RearDepth};
-                continue;
-            }
-            if(GlassRoomArt.Frame(sprite.Design) && art!=null &&
-                Builder.FitGlassRoomFrame(sprite,art,mask) is { } glassFrame)
-            {
-                proxies[id]=proxy with {Mesh=glassFrame,Depth=glassFrame.RearDepth};
                 continue;
             }
             if((frame.World.GreenhouseInterior || sprite.Design==Design.MapAnimalBasin) && art!=null &&

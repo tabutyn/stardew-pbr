@@ -60,6 +60,8 @@ internal sealed partial class Survey : WorldPrimitives
     readonly Vector3 pivot,horizontal,down;
     readonly Vector2 anchor;
     WorldMesh? mesh;
+    internal RoomDraw? OnlyRoomSprite {get;init;}
+    internal bool OnlyGround {get;init;}
     Cutout? sheet;
     float foundation;
     Vector3[]? fragmentNormal;
@@ -263,6 +265,7 @@ internal sealed partial class Survey : WorldPrimitives
             strip.endRow=rh*(i+1)/bands;
             strip.Raster(actors,signs);
         });
+        if(OnlyRoomSprite!=null || OnlyGround)return;
         var eye=new Vector3(sin*forward,cos*forward,up);
         var fish=WaterMode==WaterView.Hidden || fragmentNormal==null?null:light?.Underwater(eye);
         ThroughWater(fish);
@@ -504,6 +507,15 @@ internal sealed partial class Survey : WorldPrimitives
 
     void Raster(Cutout[]? actors,Cutout[] signs)
     {
+        if(OnlyRoomSprite is { } solo)
+        {
+            owner=solo.Owner;
+            var at=solo.Offset;
+            foreach(var f in solo.Faces)
+                Triangle(Project(f.A+at),Project(f.B+at),Project(f.C+at),f.Normal,
+                    at.Z+(f.A.Z+f.B.Z+f.C.Z)/3);
+            return;
+        }
         if(mesh!=null)
         {
             foreach(var batch in mesh.Batches)
@@ -516,6 +528,7 @@ internal sealed partial class Survey : WorldPrimitives
                 }
             }
         }
+        if(OnlyGround)return;
         if(!artAngle && scene.Frame.World.PortalStone!=null)DrawPortal();
         // The Town sheet and the outdoor sheet overlap in Front and
         // AlwaysFront. At the game angle use the captured owner and its
@@ -990,7 +1003,7 @@ internal sealed partial class Survey : WorldPrimitives
         bool roomTrim=owner>=0 && scene.Frame.World.RoomTrim.TryGetValue(owner,out trim);
         bool glassRim=roomTrim && trim.GlassTile>=0;
         if(roomTrim && !glassRim && normal.Z<.8f)spriteInk=0xff808080u;
-        bool glassFrame=owner>=0 && GlassRoomArt.Frame(scene.Proxies[owner].Art.Design);
+        bool glassFrame=owner>=0 && scene.Proxies[owner].Art.Design==Design.RoomWall && scene.Frame.World.FixtureGlazing.Contains(owner);
         if(owner>=0 && (!glassFrame && IndoorWall.Model(scene.Proxies[owner].Art.Design) && IndoorWall.Unpainted(normal) ||
             !artAngle && scene.Frame.Indoors && scene.Proxies[owner].Art.Kind==Kind.Furniture && normal.Y<-.6f))
             spriteInk=0xff808080u;
@@ -1184,8 +1197,6 @@ internal sealed partial class Survey : WorldPrimitives
                         uv=MuseumArt.HiddenPaint(scene.Proxies[owner],p,normal,foundation,uv);
                     if(sheet?.Volume!=null)uv-=new Vector2(sheet.OffsetX*.25f,sheet.OffsetY*.25f);
                     int sx=(int)Floor(uv.X),sy=(int)Floor(uv.Y);
-                    if(glassFrame && !artAngle && normal.Z>.5f && height>=GlassRoomArt.RailHeight-1)
-                        sy=GlassRoomArt.CapRow(scene.Proxies[owner].Art,sx,sy);
                     var lightNormal=normal;
                     bool metal=fixtureMetal;
                     // The concealed part of the approach projects onto

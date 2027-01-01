@@ -3,7 +3,7 @@ using StardewPBR;
 using xTile.Tiles;
 
 // The offline equivalent of the map draw stream. Only decode the native
-// stamps here. Registration, wall spans, cutouts, fixture models, projection
+// stamps here. Registration, sprite placements, cutouts, fixture models, projection
 // and lighting remain in the same game sources as a live capture.
 internal static class InteriorFrame
 {
@@ -23,6 +23,15 @@ internal static class InteriorFrame
             Add(v.X);Add(v.Y);Add(v.Z);
             height=Math.Max(height,v.Z);
         }
+        // A change of sheet, layer or ID is significant even when two
+        // different assets have coincident geometry.
+        foreach(var part in scene.Frame.World.RoomTiles.Values)
+        {
+            var key=part.Asset.Key;
+            foreach(char c in key.Sheet)Add(c);
+            Add(key.Columns);Add(key.Tile);Add(part.X);Add(part.Y);
+            foreach(char c in part.Layer)Add(c);
+        }
         foreach(var patch in world.Ground)
         {
             Vertex(patch.A);Vertex(patch.B);Vertex(patch.C);Vertex(patch.D);
@@ -38,14 +47,16 @@ internal static class InteriorFrame
             bool cutaway=scene.Frame.World.RoomTrim.TryGetValue(id,out var cap) && cap.Cutaway;
             if(p.Mesh==null || p.Mesh.Faces.Length==0 || (!cutaway && p.Mesh.WorldFaces.Length==0))
                 throw new InvalidDataException($"Missing mesh for {p.Art.Design} at {p.Art.X},{p.Art.Y}");
-            Add((int)p.Art.Design);Add(p.Art.X);Add(p.Front);Add(p.Lift);Add(p.Depth);
+            Add((int)p.Art.Design);Add(p.Art.X);Add(p.Front);Add(p.Art.Level);Add(p.Lift);Add(p.Depth);
+            var offset=WorldPrimitives.Placement(p,p.Lift+scene.Support(p));
             foreach(var f in p.Mesh.Faces)
             {
-                Vertex(f.A);Vertex(f.B);Vertex(f.C);
+                Vertex(f.A+offset);Vertex(f.B+offset);Vertex(f.C+offset);
             }
             foreach(var f in p.Mesh.WorldFaces)
             {
-                Vertex(f.A);Vertex(f.B);Vertex(f.C);
+                Vertex(f.A+offset);Vertex(f.B+offset);Vertex(f.C+offset);
+                Add(f.CastsShadow?1:0);
                 triangles++;
             }
         }
@@ -65,7 +76,7 @@ internal static class InteriorFrame
             "qinutroom_tilesheet" or "submarine_tilesheet" or "witchhuttiles" or "sewertiles" or "stadium_tiles") ||
         name is "Club" or "Island_CaptainRoom" or "SamShow" or "MasteryCave";
 
-    internal static Frame Build(xTile.Map map,string name,Frame input,Func<string,Sheet?> texture,byte[] layers)
+    internal static (MapBuildings,InteriorBuilder) Layout(xTile.Map map,string name)
     {
         string location=name.StartsWith("CommunityCenter_",StringComparison.Ordinal)?"CommunityCenter":
             name=="Island_FieldOffice"?"IslandFieldOffice":name;
@@ -74,6 +85,12 @@ internal static class InteriorFrame
             animalHouse:map.TileSheets.Any(s=>AnimalRoomArt.Sheet(s.ImageSource)),
             slime:name=="SlimeHutch",library:name=="ArchaeologyHouse");
         var room=new InteriorBuilder(map,sites,infer:!MasteryCaveArt.Native("Maps/"+name));
+        return (sites,room);
+    }
+
+    internal static Frame Build(xTile.Map map,string name,Frame input,Func<string,Sheet?> texture,byte[] layers)
+    {
+        var (sites,room)=Layout(map,name);
         int w=input.Width,h=input.Height;
         var area=input.Area;
         var world=input.World;
@@ -86,26 +103,17 @@ internal static class InteriorFrame
         var rgb=input.Rgb;
         var owners=input.Owner;
         var sprites=input.Sprites.ToList();
-        var caps=new Dictionary<(int,int),int>();
-        var walls=new Dictionary<IndoorWall.Span,int>();
+        var placed=new Dictionary<(int X,int Y,RoomKey Key),int>();
         var fixtures=new Dictionary<MapBuildings.Site,int>();
         var textures=new Dictionary<Sheet,Color[]>();
         var matte=world.OrbitMatte;
-        int Cap(int x,int y,IndoorWall.Trim trim)
+        int Place(RoomPiece part)
         {
-            if(caps.TryGetValue((x,y),out int index))return index;
-            caps[(x,y)]=index=sprites.Count;
-            var b=InteriorBuilder.Cap(world,index,x,y,trim);
-            sprites.Add(new(Kind.Prop,b.X,b.Y,b.Width,b.Height,b.Bottom));
-            return index;
-        }
-        int Panel(IndoorWall.Span wall)
-        {
-            if(walls.TryGetValue(wall,out int index))return index;
-            walls[wall]=index=sprites.Count;
-            var b=InteriorBuilder.Panel(world,index,area,wall);
-            sprites.Add(new(Kind.Prop,b.X,b.Y,b.Width,b.Height,b.Bottom,1,Design.RoomWall));
-            return index;
+            var key=(part.X,part.Y,part.Asset.Key);
+            if(placed.TryGetValue(key,out int id))return id;
+            placed.Add(key,id=sprites.Count);
+            sprites.Add(InteriorBuilder.Place(world,id,area,part));
+            return id;
         }
         int Fixture(MapBuildings.Site site,Sheet art)
         {
@@ -120,7 +128,7 @@ internal static class InteriorFrame
                 WizardRoomArt.BasementFixtureLift(site.Design,b.Bottom+area.Y):TransportArt.Lift(site.Design)));
             return index;
         }
-        room.Register(area,Cap,Panel);
+        room.Register(area,Place);
         var sheets=new Dictionary<TileSheet,Sheet?>();
         // xTile files can store Front first. The game paints by role.
         // Preserve original layer numbers for the Atlas picker.
@@ -145,11 +153,10 @@ internal static class InteriorFrame
                 if(art==null || u+16>art.Width || v+16>art.Height)
                     throw new InvalidDataException($"{name} {key} ({x},{y}) missing {sheet} #{tile.TileIndex}");
                 var site=sites.Match(sheet,x,y,left,top,u,v,16,16);
-                if(site?.Design==Design.MapWizardRoomRune)site=null;
-                var wall=room.Match(sheet,x,y,u,v);
+                if(site is { } shell && (shell.Design==Design.MapWizardRoomRune || IndoorWall.Model(shell.Design)))site=null;
+                var piece=world.RoomTiles[(x,y,key)];
                 var border=room.Border(sheet,x,y,u,v);
-                int index=site is { } fixture?Fixture(fixture,art):wall is { } span?Panel(span):
-                    border.Trim is { } trim?Cap(left,top,trim):0;
+                int index=site is { } fixture?Fixture(fixture,art):piece.Standing || piece.Trim!=null?Place(piece):0;
                 for(int j=0;j<16;j++)
                 for(int i=0;i<16;i++)
                 {
@@ -175,14 +182,13 @@ internal static class InteriorFrame
                         if(!MapBuildings.SolidInk(part,y*16+j,color))continue;
                         if(!MapBuildings.Owns(part,u+i,v+j,color))
                         {
-                            if(!AnimalRoomArt.Trough(part.Design) || wall is not { } rear)continue;
-                            id=Panel(rear);
+                            if(!AnimalRoomArt.Trough(part.Design) || !piece.Standing)continue;
+                            id=Place(piece);
                         }
                     }
                     if(id!=0)
                     {
                         world.Paint[id].Paint(px,py,color.PackedValue);
-
                     }
                     else if(key!="Back" && owners[n]>1 && !border.Underlay)
                     {
@@ -194,7 +200,7 @@ internal static class InteriorFrame
                     else if(owners[n]==1)id=1;
                     if(matte!=null)
                     {
-                        if(sprites[id].Design==Design.RoomWall || room.IsVoid(x,y))matte[n]=true;
+                        if(sprites[id].Design==Design.RoomWall || room.Hidden(px+area.X,py+area.Y))matte[n]=true;
                         else if(!room.HasWalls)matte[n]=sites.Behind(sprites[id].Design,py);
                     }
                     owners[n]=id;

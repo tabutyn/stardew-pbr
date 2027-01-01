@@ -40,34 +40,9 @@ internal static class WizardRoomChecks
             for(int x=0;x<w;x++)ink.Paint(x,y,0xff806348);
             return Builder.FitWizardFixture(sprite,ink,Enumerable.Repeat((byte)1,w*h).ToArray())!;
         }
-        foreach(var model in new[]{Design.MapWizardRoomLeftTrim,Design.MapWizardRoomRightTrim,
-            Design.MapWizardRoomBasementRightTrim})
-        {
-            var (left,right)=WizardRoomArt.TrimEdges(model);
-            var edgeArt=new Cutout(8,64,16,64);
-            byte[] paint=new byte[16*64];
-            for(int y=0;y<64;y++)
-            for(int x=left;x<right;x++)
-            {
-                paint[y*16+x]=1;
-                edgeArt.Paint(x,y,0xff806348);
-            }
-            var trim=Builder.FitWizardFixture(new Sprite(Kind.Prop,0,0,16,64,BaseY:64,Design:model),
-                edgeArt,paint)!;
-            check(trim.RearDepth==52 && trim.WorldFaces.All(face=>
-                Math.Abs(face.Normal.X)>.999f || Math.Abs(face.Normal.Y)>.999f || Math.Abs(face.Normal.Z)>.999f) &&
-                trim.BlocksColumn((left+right)/2,26,6,6) && !trim.BlocksColumn(left>0?4:12,26,6,6),
-                "the Wizard side trim shares an axial cap and upright shadow face across repeated tiles");
-        }
-        var wallPaint=new byte[32*64];
-        for(int y=6;y<64;y++)
-        for(int x=0;x<32;x++)
-            wallPaint[y*32+x]=(byte)(x is >=16 and <20 && y<12?0:1);
-        var rear=Builder.FitWizardFixture(new Sprite(Kind.Prop,0,0,32,64,BaseY:64,
-            Design:Design.MapWizardRoomBasementWall),new Cutout(16,64,32,64),wallPaint)!;
         check(WizardRoomArt.BasementWallTile(2,1435) && !WizardRoomArt.BasementWallTile(3,1335) &&
-            rear.BlocksColumn(5,1,52,52) && !rear.BlocksColumn(17,1,52,52) && rear.BlocksColumn(17,1,40,40),
-            "native Wizard basement planks share a continuous rear wall with the painted cap break");
+            IndoorWall.Model(Design.MapWizardRoomBasementWall) && IndoorWall.Model(Design.MapWizardRoomLeftTrim),
+            "basement and tower walls register individual sprite placements");
         check(WizardRoomArt.BehindBasementWall(32,63) && !WizardRoomArt.BehindBasementWall(32,64) &&
             !WizardRoomArt.BehindBasementWall(31,63) &&
             WizardRoomArt.BasementFixtureLift(Design.MapWizardRoomLamp,32)==36,
@@ -83,8 +58,8 @@ internal static class WizardRoomChecks
         check(ladderPoints.Min(p=>p.Y)==-ladderLift && ladderPoints.Min(p=>p.Z)==-ladderLift &&
             ladder.Comparison.Hit(3,47,out _,out _) && !ladder.Comparison.Hit(7,47,out _,out _),
             "the Wizard ladder seats against its wall and floor with clear rung openings");
-        var sill=Fixture(Design.MapWizardRoomBasementFront,32,16);
-        check(sill.BlocksColumn(8,2,3,3) && !sill.BlocksColumn(8,2,6,6),
+        var sill=RoomSprite.Get(new("towninterior",32,165)).Return(new(4,false));
+        check(sill.BlocksColumn(8,14,3,3) && !sill.BlocksColumn(8,14,6,6),
             "the Wizard basement foreground board casts as a low sill");
         bool Casts(Structure mesh,int x,int d,float z)=>
             mesh.BlocksColumn(x,mesh.RearDepth-1-d,z,z);
