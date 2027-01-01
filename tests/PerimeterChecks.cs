@@ -157,6 +157,18 @@ internal static class PerimeterChecks
         check(turn.WorldFaces.Any(f=>Math.Abs(f.Normal.X)>.7f && Math.Abs(f.Normal.Y)>.7f) &&
             turn.WorldFaces.All(f=>Math.Abs(f.Normal.LengthSquared()-1)<.001f),
             "baked timber bends use a real 45 degree plane with unit normals");
+        // An inset opening has two square returns over a collision row.
+        // The repeated side stamp on Buildings cannot own those corners.
+        var brackets=Read(Family.Timber,7,7,(x,y)=>y==0?x switch {
+            1=>2123,2 or 3 or 4=>2,5=>2124,_=>-1
+        }:-1,(_,y)=>y==0?68:-1,(_,_)=>false,true);
+        brackets.SeatTimber(0,(_,_)=>false);
+        check(new[]{1,5}.All(x=>
+        {
+            var (id,t)=brackets.Caps[(x,0)];
+            return t.Timber is {Offset:48,Panel:false} && !brackets.Faces.ContainsKey((x,1)) &&
+                RoomSprite.Get(new("towninterior",32,id)).Return(t).WorldFaces.Length>0;
+        }) && brackets.Faces[(2,1)].Bottom==64,"side brackets meet the header and carry their own returns");
         var stone=Read(Family.Stone,8,10,(x,y)=>y==0?2132:x==0?2163:-1,
             (x,y)=>y==3?2160:y<3?2159:-1,(_,_)=>false);
         check(stone.Caps[(0,5)].Trim.Height==48 && stone.Faces[(4,2)].Bottom==64,

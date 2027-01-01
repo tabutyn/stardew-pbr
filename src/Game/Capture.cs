@@ -1002,7 +1002,7 @@ internal sealed partial class Capture
         if(!farm.IsOutdoors)
         {
             wallpaper=new(farm,mapBuildings);
-            wallpaper.ReadFloors(farm.Map,name=>
+            wallpaper.ReadSurfaces(farm.Map,name=>
             {
                 var sheet=Pixels(Game1.content.Load<Texture2D>(name));
                 if(sheet.Art is not { } ink)return null;

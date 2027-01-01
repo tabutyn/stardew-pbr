@@ -25,7 +25,8 @@ internal static class InteriorFrame
         }
         // A change of sheet, layer or ID is significant even when two
         // different assets have coincident geometry.
-        foreach(var part in scene.Frame.World.RoomTiles.Values)
+        foreach(var part in scene.Frame.World.RoomTiles.Values.Concat(
+            scene.Frame.World.RoomParts.Values.Where(p=>p.Backing!=null)))
         {
             var key=part.Asset.Key;
             foreach(char c in key.Sheet)Add(c);
@@ -131,6 +132,11 @@ internal static class InteriorFrame
                 Level:sites.FixtureLift(site.Design,site.Left,site.Top,site.Bottom)));
             return index;
         }
+        room.ReadSurfaces(map,path=>
+        {
+            if(texture(Sheet.Key(path)) is not { } sheet)return null;
+            return (x,y)=>BitConverter.ToUInt32(sheet.Bytes,4*(y*sheet.Width+x));
+        });
         room.Register(area,Place);
         var sheets=new Dictionary<TileSheet,Sheet?>();
         // xTile files can store Front first. The game paints by role.
@@ -217,11 +223,6 @@ internal static class InteriorFrame
         }
         if(matte!=null)sites.FinishBackdrop(matte,area,floors,i=>bare[i],i=>(rgb[3*i]|rgb[3*i+1]|rgb[3*i+2])==0);
         if(chamber)DungeonArt.CutDetachedStone(world.MineWallPaint!,w,h);
-        room.ReadFloors(map,path=>
-        {
-            if(texture(Sheet.Key(path)) is not { } sheet)return null;
-            return (x,y)=>BitConverter.ToUInt32(sheet.Bytes,4*(y*sheet.Width+x));
-        });
         room.FinishFloor(world,area,underlay);
         return input with {Indoors=true,Sprites=sprites.ToArray(),Underlay=underlay};
     }

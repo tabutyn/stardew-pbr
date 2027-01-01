@@ -30,7 +30,8 @@ internal sealed class RoomFinishes
         foreach(var stack in walls.GroupBy(e=>(e.Value.X,e.Value.Y,e.Value.Course!.Value.Bottom)))
         {
             if(stack.Count()<2)continue;
-            var layers=stack.OrderByDescending(e=>e.Value.Layer.StartsWith("AlwaysFront"))
+            var layers=stack.OrderBy(e=>e.Value.Backing!=null)
+                .ThenByDescending(e=>e.Value.Layer.StartsWith("AlwaysFront"))
                 .ThenByDescending(e=>e.Value.Layer,StringComparer.Ordinal)
                 .Select(e=>world.Paint[e.Key]).ToArray();
             foreach(var e in stack)coats[e.Key]=layers;
@@ -38,7 +39,8 @@ internal sealed class RoomFinishes
         foreach(var group in walls.GroupBy(e=>(e.Value.X,e.Value.Course!.Value.Bottom)))
         {
             // Use the base wallpaper before frames or other wall decorations.
-            var parts=group.OrderByDescending(e=>e.Value.Asset.Key.Paper).ToArray();
+            var parts=group.OrderByDescending(e=>e.Value.Asset.Key.Paper)
+                .ThenBy(e=>e.Value.Layer,StringComparer.Ordinal).ToArray();
             int height=group.Key.Bottom-16*parts.Min(e=>e.Value.Y);
             if(height<=0 || height>255)continue;
             var pixels=new uint[height*16];

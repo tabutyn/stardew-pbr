@@ -1,0 +1,91 @@
+namespace StardewPBR;
+
+internal sealed partial class InteriorBuilder
+{
+    readonly List<RoomPiece> lining=new();
+
+    // A cabinet or fireplace sometimes replaces every copy of the
+    // baseboard in the map. Continue the wall that carries it. Keep the
+    // extra instance out of the native layer index and the object's mask.
+    void LinePanels(xTile.Map map,RoomPerimeter plan,Func<string,RoomKey,uint[]?> pixels)
+    {
+        var coverage=new Dictionary<(RoomSprite Asset,int Rows),bool>();
+        bool Covers(RoomSprite sprite,int rows)
+        {
+            var key=(sprite,rows);
+            if(coverage.TryGetValue(key,out bool full))return full;
+            for(int j=0;j<rows;j++)
+            for(int i=0;i<16;i++)
+                if(!sprite.Upright.Hit(i,j,out _,out _))return coverage[key]=false;
+            return coverage[key]=true;
+        }
+
+        foreach(var ((x,header),(_,trim)) in plan.Caps)
+        {
+            if(trim.Timber is not {Panel:true})continue;
+            int top=16*(header+1),seat=top+trim.Height;
+            for(int y=header+1;y*16<seat;y++)
+            {
+                if(!pieces.TryGetValue((x,y),out var stack))continue;
+                int rows=Math.Min(16,seat-y*16);
+                bool Seated(RoomPiece p)=>p.Standing && p.Course!.Value.Bottom==seat;
+                if(stack.Any(p=>Seated(p) && Covers(p.Asset,rows)))continue;
+                if(!stack.Any(p=>p.Fixture!=null || Seated(p) && !p.Asset.Glazed))continue;
+                bool Joint()
+                {
+                    for(int j=0;j<rows;j++)
+                    for(int i=0;i<16;i++)
+                        if(!stack.Any(p=>Seated(p) && p.Asset.Upright.Hit(i,j,out _,out _)))return false;
+                    return true;
+                }
+                if(stack.Count(Seated)>1 && Joint())continue;
+                bool Extend(RoomKey key)
+                {
+                    if(key.Flooring || stack.Any(p=>p.Asset.Key==key) ||
+                        RoomSprite.Find(key) is not {Glazed:false} asset ||
+                        asset.Inset!=16-rows || !Covers(asset,rows))return false;
+                    var sheet=map.TileSheets.FirstOrDefault(s=>s.SheetWidth==key.Columns &&
+                        IndoorWall.AtlasKey(s.ImageSource)==key.Sheet);
+                    if(sheet==null || pixels(sheet.ImageSource,key) is not { } ink ||
+                        !ink.Any(p=>(p&0xffffffu)!=0))return false;
+                    lining.Add(new(asset,x,y,"",new(x*16,top,x*16+16,seat),Backing:ink));
+                    return true;
+                }
+
+                // Reuse the next course when the two preceding wall
+                // stamps are consecutive drawings on the same sheet.
+                bool Continue()
+                {
+                    if(y<header+3 || !pieces.TryGetValue((x,y-1),out var mid) ||
+                        !pieces.TryGetValue((x,y-2),out var first))return false;
+                    foreach(var p in mid)
+                    {
+                        var k=p.Asset.Key;
+                        if(!p.Standing || p.Course!.Value.Bottom!=seat ||
+                            !(k.Paper || k.Sheet=="towninterior") ||
+                            !first.Any(q=>q.Standing && q.Asset.Key==(k with {Tile=k.Tile-k.Columns})))continue;
+                        if(Extend(k with {Tile=k.Tile+k.Columns}))return true;
+                    }
+                    return false;
+                }
+                if(Continue())continue;
+
+                // Other wallpapers are split across sheets. Search only
+                // along this uninterrupted run, stopping at its corners.
+                bool Along(int step)
+                {
+                    for(int col=x+step;plan.Caps.TryGetValue((col,header),out var neighbor) &&
+                        neighbor.Trim is {Timber:{Panel:true}} panel && panel.Height==trim.Height;col+=step)
+                    {
+                        if(!pieces.TryGetValue((col,y),out var course))break;
+                        foreach(var p in course)
+                            if(p.Standing && p.Course!.Value.Bottom==seat &&
+                                p.Layer is "Back" or "Buildings" && Extend(p.Asset.Key))return true;
+                    }
+                    return false;
+                }
+                if(!Along(-1))Along(1);
+            }
+        }
+    }
+}

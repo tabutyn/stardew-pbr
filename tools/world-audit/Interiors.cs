@@ -37,6 +37,7 @@ internal static class Interiors
         int game=View(new(0,Reconstruction.Game.Pitch)),orbit=View(new(31,26));
         bool fragment=name.StartsWith("FarmHouse_",StringComparison.Ordinal) || name is "spouseRooms" or "RefurbishedSaloonRoom";
         string status=fragment?"fragment":frame.World.MineWallPaint!=null?"chamber":walls+trim==0?"fixtures":"room";
+        RoomChecks.CheckPanels(scene,fragment);
         var (stamps,ids,empty,overlays,floorPixels,feet,seams)=RoomChecks.Check(map,scene,world,sheets,layers);
         Console.WriteLine($"{name}\t{status}\t{walls}\t{trim}\t{fixtures}\t{triangles}\t{height:F1}\t{game}\t{orbit}\t{layers.Where(i=>i!=0).Distinct().Count()}\t{patches}\t{geometry}\t{stamps}\t{ids}\t{empty}\t{overlays}\t{floorPixels}\t{feet}\t{seams}");
         if(game==0 || orbit==0 || height<=2 || patches==0 || (triangles==0 && status!="chamber"))

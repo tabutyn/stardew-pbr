@@ -17,7 +17,7 @@ internal sealed class RoomPerimeter
     // a lower layer can simply be a collision stamp under a square joint.
     internal static bool TimberTile(int id)=>id is 1 or 2 or 3 or 9 or 10 or 11 or 32 or 36 or
         33 or 35 or 41 or 43 or 1428 or 1429 or 64 or 68 or 96 or 130 or >=160 and <=167
-        or 192 or 193 or 194 or 196 or 197 or 2120 or 2121 or 2126 or 2152 or 2153;
+        or 192 or 193 or 194 or 196 or 197 or 2120 or 2121 or 2123 or 2124 or 2126 or 2152 or 2153;
     internal static int Bevel(int id)=>id switch {
         33 or 41 or 1429=>-1,35 or 43 or 1428=>1,_=>0
     };
@@ -166,7 +166,7 @@ internal sealed class RoomPerimeter
         bool Rear(int x,int y)=>family switch {
             Family.Animal=>Tile(x,y) is 0 or 1 or 2 or 5 or 11,
             Family.Stone=>Tile(x,y) is 2131 or 2132 && y+1<height && buildings(x,y+1)==2159,
-            _=>shared.Contains((x,y)) || Tile(x,y) is 1 or 2 or 3 or 9 or 10 or 11 or 32 or 36 or 2121 or 2126 || Bevel(Tile(x,y))!=0 || Jamb(x,y)
+            _=>shared.Contains((x,y)) || Tile(x,y) is 1 or 2 or 3 or 9 or 10 or 11 or 32 or 36 or 2121 or 2123 or 2124 or 2126 || Bevel(Tile(x,y))!=0 || Jamb(x,y)
         };
         bool Face(int x,int y)=>Rear(x,y) && (animal?Tile(x,y) is 1 or 11:
             stone?Tile(x,y)==2132:Tile(x,y) is 2 or 10 or 2121 or 2126 ||

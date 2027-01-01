@@ -120,6 +120,44 @@ internal static class RoomChecks
         }
     }
 
+    internal static int Panels,Backings;
+    // Inspect the published instances independently of the solver. A
+    // trim joint can be perfect while a single cabinet stamp cut a
+    // full tile out of the wall behind it.
+    internal static void CheckPanels(Scene scene,bool fragment)
+    {
+        var world=scene.Frame.World;
+        var walls=world.RoomParts.Where(e=>e.Value.Standing).ToLookup(e=>(e.Value.X,e.Value.Y));
+        foreach(var part in world.RoomParts.Values)
+        {
+            if(part.Trim is not {Timber:{Panel:true}} trim)continue;
+            int seat=(part.Y+1)*16+trim.Height;
+            for(int y=part.Y+1;y*16<seat;y++)
+            {
+                if(fragment && !world.RoomTiles.Keys.Any(k=>k.X==part.X && k.Y==y))continue;
+                int rows=Math.Min(16,seat-y*16);
+                var covered=new bool[rows*16];
+                foreach(var (id,panel) in walls[(part.X,y)])
+                {
+                    var p=scene.Proxies[id];
+                    var offset=WorldPrimitives.Placement(p,p.Lift+scene.Support(p));
+                    var mesh=p.Mesh!;
+                    if(mesh.WorldFaces!=panel.Asset.Upright.WorldFaces ||
+                        mesh.WorldFaces.Any(f=>f.A.Y+offset.Y!=seat || f.B.Y+offset.Y!=seat || f.C.Y+offset.Y!=seat))continue;
+                    if(panel.Backing!=null)Backings++;
+                    var ink=world.Paint[id];
+                    for(int j=0;j<rows;j++)
+                    for(int x=0;x<16;x++)
+                        if(mesh.Hit(x,j,out _,out _) && ink.Pixel(ink.Left+x,ink.Y-16+j)>>24>=128)
+                            covered[16*j+x]=true;
+                }
+                if(covered.Contains(false))
+                    throw new InvalidDataException($"Opening of {covered.Count(c=>!c)} px behind ({part.X},{y}) under {part.Asset.Key} at {seat}");
+                Panels++;
+            }
+        }
+    }
+
     internal static int Fitted,FixturePixels;
     static void CheckFixtures(Scene scene)
     {

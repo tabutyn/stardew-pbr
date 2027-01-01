@@ -87,8 +87,7 @@ internal sealed partial class InteriorBuilder
         }
         // Timber interiors use repeated headers above three rows of
         // wallpaper. The stacked art or registered course locates the tiles.
-        bool timber=paperSheets.Count==0 && town.Count>0 && !sites.Cutaway &&
-            !sites.Guild && !sites.Museum && !sites.FieldOffice;
+        bool timber=paperSheets.Count==0 && town.Count>0 && !greenhouse;
         bool Header(int x,int y)=>Rim(x,y) is 2 or 10 or 2121 || Lower(x,y) is 2 or 10 or 2121;
         bool Course(int x,int y)
         {
@@ -337,7 +336,8 @@ internal sealed partial class InteriorBuilder
                             frame.Design==Design.MapGuildLeftWall?64:68:key.Tile,16*y,null);
                         wall=null;
                     }
-                    else if(!key.Flooring && trim==null)
+                    else if(!key.Flooring && trim==null && wall==null &&
+                        !(timberRim && Perimeter!.Behind.Contains((x,y))))
                         wall=new(frame.Left,frame.Top,frame.Right,frame.Bottom);
                     site=null;
                 }
@@ -397,22 +397,27 @@ internal sealed partial class InteriorBuilder
     // panel. Native drawings there belong to the panel. Continue the last
     // full floor course only to its seat and keep the original wall paint.
     readonly Dictionary<(int X,int Y),(RoomSprite Tile,uint[] Ink)> partitionFloors=new();
-    internal void ReadFloors(xTile.Map map,Func<string,Func<int,int,uint>?> read)
+    internal void ReadSurfaces(xTile.Map map,Func<string,Func<int,int,uint>?> read)
     {
-        if(Perimeter is not {Partitions.Count:>0} plan || map.GetLayer("Back") is not { } back)return;
+        if(Perimeter is not { } plan || map.GetLayer("Back") is not { } back)return;
         var sheets=new Dictionary<string,Func<int,int,uint>?>();
+        uint[]? Pixels(string sheet,RoomKey key)
+        {
+            if(!sheets.TryGetValue(sheet,out var sample))sheets[sheet]=sample=read(sheet);
+            if(sample==null)return null;
+            int left=16*(key.Tile%key.Columns),top=16*(key.Tile/key.Columns);
+            var ink=new uint[256];
+            for(int i=0;i<256;i++)ink[i]=sample(left+i%16,top+i/16);
+            return ink;
+        }
+        LinePanels(map,plan,Pixels);
         foreach(var (x,y) in plan.Partitions)
         {
             if(plan.Caps[(x,y)].Tile==160 || back.Tiles[x,y] is not { } tile)continue;
             var sheet=tile.TileSheet;
             var key=new RoomKey(IndoorWall.AtlasKey(sheet.ImageSource),sheet.SheetWidth,tile.TileIndex);
             if(RoomSprite.Find(key) is not {Faces.Length:>0} source || key.Paper)continue;
-            if(!sheets.TryGetValue(sheet.ImageSource,out var sample))
-                sheets[sheet.ImageSource]=sample=read(sheet.ImageSource);
-            if(sample==null)continue;
-            int left=16*(key.Tile%key.Columns),top=16*(key.Tile/key.Columns);
-            var ink=new uint[256];
-            for(int i=0;i<256;i++)ink[i]=sample(left+i%16,top+i/16);
+            if(Pixels(sheet.ImageSource,key) is not { } ink)continue;
             if(ink.All(c=>c>>24==255) && ink.Any(c=>(c&0xffffffu)!=0))partitionFloors[(x,y)]=(source,ink);
         }
     }
@@ -444,14 +449,18 @@ internal sealed partial class InteriorBuilder
     // layers at the same position can reference the same instance.
     internal void Register(MapWindow region,Func<RoomPiece,int> place)
     {
+        foreach(var part in lining)
+            if(Visible(part.X,part.Y,0))place(part);
+        bool Visible(int x,int y,int rise)
+        {
+            int left=x*16-region.X,top=y*16-region.Y;
+            return left<region.Width && left+16>0 && top<region.Height && top+16+rise>0;
+        }
         foreach(var ((x,y),list) in pieces)
         foreach(var part in list)
         {
             if(!part.Standing && part.Trim==null)continue;
-            int left=x*16-region.X,top=y*16-region.Y;
-            if(left>=region.Width || left+16<=0 || top>=region.Height ||
-                top+16+(part.Trim?.Height??0)<=0)continue;
-            place(part);
+            if(Visible(x,y,part.Trim?.Height??0))place(part);
         }
     }
 
@@ -470,6 +479,9 @@ internal sealed partial class InteriorBuilder
         world.RoomParts.Add(id,part);
         if(part.Standing && part.Asset.Glazed)world.FixtureGlazing.Add(id);
         world.Paint[id]=new Cutout(left+8,top+16,16,16);
+        if(part.Backing is { } ink)
+            for(int i=0;i<ink.Length;i++)
+                if(ink[i]>>24>=128)world.Paint[id].Paint(left+i%16,top+i/16,ink[i]);
         if(part.Trim is { } trim)world.RoomTrim[id]=trim;
         return new(Kind.Prop,left,top,16,16,top+16,1,part.Standing?Design.RoomWall:Design.None,Level:part.Level);
     }

@@ -121,7 +121,7 @@ internal static class RoomBake
             {
                 var sockets=new HashSet<Board>();
                 if(id is 2 or 10 or 2121 or 2126)sockets.Add(new(h,0,true));
-                else if(id is 1 or 3 or 9 or 11 or 32 or 36 || bend!=0)sockets.Add(new(h,0,false));
+                else if(id is 1 or 3 or 9 or 11 or 32 or 36 or 2123 or 2124 || bend!=0)sockets.Add(new(h,0,false));
                 else
                 {
                     sockets.Add(new(0,0,false));

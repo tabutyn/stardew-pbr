@@ -130,7 +130,7 @@ internal sealed class RoomSprite
 // an existing object. Only placement changes. Cell coordinates are global.
 internal readonly record struct RoomFixture(Design Model,int Left,int Top);
 internal readonly record struct RoomPiece(RoomSprite Asset,int X,int Y,string Layer,
-    IndoorWall.Span? Course=null,IndoorWall.Trim? Trim=null,RoomFixture? Fixture=null)
+    IndoorWall.Span? Course=null,IndoorWall.Trim? Trim=null,RoomFixture? Fixture=null,uint[]? Backing=null)
 {
     internal int Level=>Course is { } wall?wall.Bottom-16*(Y+1)+Asset.Inset:0;
     internal bool Standing=>Course!=null && Asset.Faces.Length!=0;
