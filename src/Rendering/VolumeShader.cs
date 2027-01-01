@@ -159,6 +159,18 @@ vec4 trace(vec3 start,vec3 ray,float stop) {
 vec2 historyUV(vec2 p,float z) {
     return (vec2(mod(z,packing.x),floor(z/packing.x))+p)/packing.xy;
 }
+// Store a conservative half-pitch of geometric clearance alongside
+// each irradiance sample. Two close points under different lips may see
+// each other horizontally, but they do not share the same hemisphere.
+float rangeOfSupport() {
+    vec3 p=extent*vec3(1.,1.,params.x)/vec3(fine.xy,fine.z-1.);
+    return .5*max(p.x,max(p.y,p.z));
+}
+float clearance(vec3 pt,vec3 axis) {
+    float reach=rangeOfSupport();
+    vec4 contact=trace(pt,axis*vec3(1.,1.,1./params.x),reach);
+    return contact.w>0. && (contact.z>=0. || contact.z< -4500.)?min(1.,contact.w/reach):1.;
+}
 // Gather incident light at the oriented surface. The previous complete
 // generation stays fixed until all planes have finished.
 vec3 gatherSurface(vec3 pt,vec3 face,vec3 n) {
@@ -174,7 +186,7 @@ vec3 gatherSurface(vec3 pt,vec3 face,vec3 n) {
     vec3 pos=clamp((start-low-baseShift)/stepSize-vec3(.5,.5,0.),vec3(0.),fine-1.);
     vec3 base=floor(pos),frac=fract(pos);
     vec3 total=vec3(0.);
-    float weight=0.,eligible=0.;
+    float weight=0.,eligible=0.,passed=0.,room=-1.;
     for(int i=0;i<8;i++){
         vec3 o=offsetAt(i);
         vec3 w=mix(1.-frac,frac,o);
@@ -189,11 +201,18 @@ vec3 gatherSurface(vec3 pt,vec3 face,vec3 n) {
         if(length(ray)>.35 && trace(start,ray,.995).w>0.)continue;
         vec2 uv=(ind.xy+.5)/fine.xy;
         vec3 color=vec3(0.);
+        passed+=k;
         for(int j=0;j<3;j++){
             float a=j==0?n.x:j==1?n.y:n.z;
             if(abs(a)>.0001){
                 float side=2.*float(j)+(a<0.?1.:0.);
-                color+=a*a*SAMPLE(previous,historyUV(vec2((uv.x+side)/6.,uv.y),ind.z)).rgb;
+                vec4 sampleLight=SAMPLE(previous,historyUV(vec2((uv.x+side)/6.,uv.y),ind.z));
+                color+=a*a*sampleLight.rgb;
+                if(abs(a)>.8){
+                    if(room<0.)room=clearance(start,faceRay(side,vec2(0.)));
+                    float gap=room-sampleLight.w;
+                    k*=max(.025,exp(-6.*gap*gap));
+                }
             }
         }
         weight+=k;total+=k*color;
@@ -201,7 +220,7 @@ vec3 gatherSurface(vec3 pt,vec3 face,vec3 n) {
     // Rejected interpolation nodes are not extra occluders. The
     // default already includes visibility along every path. Only
     // deliberate exaggeration above the stock 200% adds contact contrast.
-    float visible=clamp(weight/max(.000001,eligible),0.,1.);
+    float visible=clamp(passed/max(.000001,eligible),0.,1.);
     return total/max(.000001,weight)*pow(max(1.e-6,visible),.5*max(0.,transport.z-2.));
 }
 // Area preserving parameterization. Integrate directly over the emitting
@@ -393,7 +412,9 @@ vec4 cosine(vec2 pix) {
             }
         }
     }
-    return vec4(sum/total,1.);
+    vec3 pt=node(vec3(cell,band.z),fine)+vec3(baseShift.xy,0.);
+    float support=insideRect(cell,nodeRect)?clearance(pt,normal):1.;
+    return vec4(sum/total,support);
 }
 // Diagnostic reduction of the merged layer on demand. The raw face
 // picture below remains the full first-hit view from the chosen node.

@@ -806,7 +806,7 @@ internal static unsafe class CompositeChecks
             if(!bench)
             {
                 SurfaceLightChecks.Run(gpu,dest.Color,Read,check);
-                foreach(var mode in new[]{"sky-ao","sky-across-shift-ao"})
+                foreach(var mode in new[]{"sky-ao","sky-across-shift-ao","sky-roof2-ao","sky-roof48-ao"})
                     SkyStudy.Run(gpu,dest.Color,host,new[]{"",mode,"4x64x5"},check);
                 return;
             }

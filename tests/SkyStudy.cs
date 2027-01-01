@@ -16,9 +16,25 @@ internal static unsafe class SkyStudy
         return 1-(F(length-y)-F(-y))/(2*Math.PI);
     }
 
+    // Cosine-weighted solid angle of a parallel rectangle at elevation z.
+    // Integrate z² / (x²+y²+z²)² over its footprint independently of
+    // the ray traversal, spatial filter and aperture quadrature.
+    static double Roof(double x,double y,double z)
+    {
+        double F(double a,double b)
+        {
+            double r=Math.Sqrt(z*z+a*a);
+            return a/r*Math.Atan(b/r);
+        }
+        double Corner(double a,double b)=>(F(a,b)+F(b,a))/(2*Math.PI);
+        return 1-(Corner(192-x,140-y)-Corner(128-x,140-y)-Corner(192-x,40-y)+Corner(128-x,40-y));
+    }
+
     internal static void Run(ShadowDevice gpu,uint target,ShadowContext host,string[] args,Action<bool,string>? check=null)
     {
-        const int w=320,h=180,rise=36;
+        const int w=320,h=180;
+        string? roof=args[1].Split('-').FirstOrDefault(s=>s.StartsWith("roof",StringComparison.Ordinal));
+        int rise=roof==null?36:int.Parse(roof[4..]);
         bool across=args[1].Contains("across"),shift=args[1].Contains("shift");
         int wall=(across?h:w)/2-(shift?3:0),length=across?w:h;
         var saved=RenderSettings.Current;
@@ -30,7 +46,8 @@ internal static unsafe class SkyStudy
             var packet=new Lighting(scene).Snapshot(1,1,Sky.Interior with {DiffuseSky=Vector3.One},0,
                 Options.Default with {CursorGain=0,Normals=false,Torches=false});
             var mesh=new MeshBuilder();
-            if(across)mesh.Quad(new(0,wall,0),new(w,wall,0),new(w,wall,rise),new(0,wall,rise));
+            if(roof!=null)mesh.Quad(new(128,40,rise),new(192,40,rise),new(192,140,rise),new(128,140,rise));
+            else if(across)mesh.Quad(new(0,wall,0),new(w,wall,0),new(w,wall,rise),new(0,wall,rise));
             else mesh.Quad(new(wall,0,0),new(wall,h,0),new(wall,h,rise),new(wall,0,rise));
             packet.Landscape=packet.Landscape.Append(new ModelInstance(mesh.Finish(),default,0)).ToArray();
             var sync=(delegate* unmanaged<void>)host.Get("Finish");
@@ -66,19 +83,19 @@ internal static unsafe class SkyStudy
                     double d=Math.Abs(a+.5-wall);
                     for(int b=0;b<length;b++)
                     {
-                        double expected=Expected(d,height,b+.5,length);
+                        double expected=roof!=null?Roof(a+.5,b+.5,height):Expected(d,height,b+.5,length);
                         double value=image.Pixels[across?a*w+b:b*w+a].X;
                         if(b==length/2)file?.WriteLine(FormattableString.Invariant($"{a},{d},{expected:G9},{value:G9}"));
                         if(Math.Abs(b-length/2+.5)>38)continue;
                         if(!double.IsFinite(value))throw new Exception("nonfinite sky");
                         double e=value-expected;
                         bias+=e;rmse+=e*e;max=Math.Max(max,Math.Abs(e));count++;
-                        if(d<20){near+=e*e;n++;}
+                        if((roof==null?d:Math.Abs(d-32))<20){near+=e*e;n++;}
                         if(d>(across?64:100)){far+=e*e;m++;}
                     }
                 }
                 check?.Invoke(Math.Sqrt(rmse/count)<.029 && max<.15,
-                    $"black wall sky visibility matches the finite rectangular cosine integral, {args[1]}");
+                    $"black occluder sky visibility matches the finite rectangular cosine integral, {args[1]}");
                 Console.WriteLine(FormattableString.Invariant($"SKY {name} rmse={Math.Sqrt(rmse/count):F5} near={Math.Sqrt(near/n):F5} far={Math.Sqrt(far/m):F5} max={max:F5} bias={bias/count:F5} sweep={watch.Elapsed.TotalMilliseconds:F0} mem={gpu.VolumeBytes/1048576.0:F2}"));
             }
         }
