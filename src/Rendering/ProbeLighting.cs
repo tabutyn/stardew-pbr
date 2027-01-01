@@ -459,7 +459,7 @@ internal sealed unsafe partial class ShadowDevice
              ScreenPower(data) && world.Frame.World.ActiveScreens.Count>0 ||
              data.CursorLight && new Emitter(data.Source,default,134).Reaches(new(0,0,world.W,world.H,0,0),data.Scale));
         bool active=data.World!=null && (environment || data.Fixtures.Any(e=>e.Reach>0) ||
-            data.Isolated && Watching==LightImage.Grid);
+            data.Isolated && Watching is LightImage.Grid or LightImage.Sites);
         long start=System.Diagnostics.Stopwatch.GetTimestamp();
         // Use observed presentation cadence, without a GPU synchronization.
         // Skip long idle gaps when the previous scene had no pending work.
@@ -499,7 +499,9 @@ internal sealed unsafe partial class ShadowDevice
         if(volumeReady && (!flatOutdoor || data.WindowActors.Length>0) && Lattice is { } grid && Inspect!=LightInspection.Send)
         {
             var l=grid.Layers[0];
-            Vec("volumeCount",new(l.X,l.Y,l.Z));Vec("volumeLow",grid.Low);Vec("volumeSpan",grid.Span);
+            four(U("volumeRegion"),publishedRegion.Left,publishedRegion.Top,publishedRegion.Right,publishedRegion.Bottom);
+            Vec("volumePack",new(Quality.Columns,Quality.Rows,0));
+            Vec("volumeCount",new(l.X,l.Y,l.Z));Vec("volumeLow",grid.Low+new Vector3(grid.Phase(0),0));Vec("volumeSpan",grid.Span);
             Sample(14,published);
         }
         else {Vec("volumeCount",default);Sample(14,outgoing);}

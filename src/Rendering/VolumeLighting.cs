@@ -4,8 +4,10 @@ namespace StardewPBR;
 
 internal sealed unsafe partial class ShadowDevice
 {
-    const int Page=ProbeLattice.Edge,AtlasWidth=Page*ProbeLattice.Directions;
-    readonly Image[] pages=Enumerable.Range(0,ProbeLattice.Levels).Select(_=>new Image { Half=true }).ToArray();
+    int Page=>Quality.Page;
+    int AtlasWidth=>6*Page;
+    static Image[] NewPages(int levels)=>Enumerable.Range(0,levels).Select(_=>new Image { Half=true }).ToArray();
+    Image[] pages=NewPages(ProbeQuality.Standard.Levels);
     readonly Image volumeSolids=new(),volumePanes=new();
     Image published=new(){Half=true},building=new(){Half=true};
     readonly Image statsA=new(){Half=true},statsB=new(){Half=true},inspectRay=new(){Half=true},inspectHit=new(){Half=true};
@@ -29,27 +31,23 @@ internal sealed unsafe partial class ShadowDevice
     void V4(string name,Vector4 value)=>four(V(name),value.X,value.Y,value.Z,value.W);
     void VolumeInit(string output)
     {
+        GridLimits();
         volumeProgram=Link(GpuShader.Vertex,output+VolumeShader.Pass);
         use(volumeProgram);
-        string[] names={"solids","livePaint","holes","previous","liveLight","sent","pigment","","finish","inward","yard","part","farther","","surface","upper"};
+        string[] names={"solids","livePaint","holes","previous","liveLight","","","","","","yard","part","farther"};
         for(int i=0;i<names.Length;i++)if(names[i]!="")number(V(names[i]),i);
     }
     IEnumerable<Image> VolumeMaps()
     {
         foreach(var page in pages)yield return page;
-        yield return poseData;yield return poseLight;
+        yield return poseData;yield return poseLight;yield return directSites;yield return incomingSites;
         yield return volumePanes;yield return volumeSolids;yield return building;
         yield return statsA;yield return statsB;yield return inspectRay;yield return inspectHit;yield return published;
     }
     void ReleaseVolume()
     {
         StopGridTimer();
-        foreach(var map in VolumeMaps())if(map.Id!=0)
-        {
-            var id=map.Id;
-            ((delegate* unmanaged<int,uint*,void>)gl.Get("DeleteTextures"))(1,&id);
-            map.Id=0;map.W=map.H=0;
-        }
+        foreach(var map in VolumeMaps())DiscardImage(map);
         if(volumeProgram!=0)((delegate* unmanaged<uint,void>)gl.Get("DeleteProgram"))(volumeProgram);
         volumeProgram=0;
     }
@@ -63,19 +61,14 @@ internal sealed unsafe partial class ShadowDevice
     void BuildLattice(GpuFrame data)
     {
         var scene=data.World!;
-        var grid=Lattice=ProbeLattice.Create(scene,data.Landscape);
+        Lattice=ProbeLattice.Create(scene,data.Landscape,Quality);
         // A single open plane cannot illuminate itself. The analytical sky
         // covers that case, including transient silhouettes on the plane.
         float planeZ=data.Landscape[0].Model.Min.Z+data.Landscape[0].Offset.Z;
         flatOutdoor=!roomReturn && data.Landscape.All(p=>
             Math.Abs(p.Model.Min.Z+p.Offset.Z-planeZ)<.01f && Math.Abs(p.Model.Max.Z+p.Offset.Z-planeZ)<.01f);
-        var map=contacts=new ProbeSolids(grid,data.Landscape,scene.Frame.World);
-        volumeDims=new(map.X,map.Y,map.Z,map.Pitch);
+        contacts=null;
         Unit(0);
-        Allocate(volumeSolids,ProbeSolids.Width,map.Cells.Length/ProbeSolids.Width,false);
-        fixed(float* src=map.Cells)
-            ((delegate* unmanaged<uint,int,int,int,int,int,uint,uint,void*,void>)gl.Get("TexSubImage2D"))
-                (Texture,0,0,0,volumeSolids.W,volumeSolids.H,0x1903,Float,src);
         var front=scene.Frame.World.FrontGlass;
         var back=scene.Windows;
         volumeWindows=front.Count+back.Count;
@@ -87,19 +80,8 @@ internal sealed unsafe partial class ShadowDevice
             plane.W=(plane.W+1)*(i<front.Count?1:-1);
         }
         Texels(volumePanes,WindowLight.Stride,Math.Max(1,volumeWindows),panes);
-        // Every slice is 6 x 512 x 512 RGBA16F samples. The rolling
-        // schedule retains two parent slices and a single finest slice.
-        for(int i=0;i<pages.Length;i++)Allocate(pages[i],AtlasWidth,i==0?Page:2*Page,false);
-        var fine=grid.Layers[0];
-        foreach(var image in new[]{published,building})
-        {
-            Allocate(image,6*fine.X*ProbeLattice.Columns,fine.Y*(fine.Z/ProbeLattice.Columns),false);
-            // Only the completed irradiance images interpolate within a
-            // face. All directional pages stay on exact texel centers.
-            var parameter=(delegate* unmanaged<uint,uint,int,void>)gl.Get("TexParameteri");
-            parameter(Texture,0x2800,0x2601);parameter(Texture,0x2801,0x2601);
-        }
-        MeasureVolume();
+        GridTextures(Quality,pages,published,building);
+        MeasureVolume();UpdateBudget();
         CubeView=null;VolumeIterations=0;
         ResetGrid();
     }
@@ -108,7 +90,8 @@ internal sealed unsafe partial class ShadowDevice
     void ResetGrid()
     {
         CubeView=null;imageDue=0;
-        poseShade=-1;
+        surfaceDirty=true;publishedRegion=default;
+        if(Watching==LightImage.Sites)Picture=null;
         volumePass=volumeWarm=0;volumeReady=false;
         gridEpoch++;VolumeGpuMs=null;VolumeCycleMs=null;
     }
@@ -127,6 +110,10 @@ internal sealed unsafe partial class ShadowDevice
     {
         var level=plane.Level;
         var layer=grid.Layers[level];
+        var shift=grid.Phase(level);
+        var parentShift=grid.Phase(Math.Min(level+1,pages.Length-1));
+        four(V("phase"),shift.X,shift.Y,parentShift.X,parentShift.Y);
+        V4("nodeRect",solving.Nodes(grid,level));
         int z=plane.Z,offset=plane.Row*Page;
         var output=pages[level];
         triple(V("grid"),layer.X,layer.Y,layer.Z);
@@ -147,7 +134,7 @@ internal sealed unsafe partial class ShadowDevice
         {
             VolumeBind(12,output);
             number(V("stage"),4);
-            int dx=z%ProbeLattice.Columns,dy=z/ProbeLattice.Columns;
+            int dx=z%Quality.Columns,dy=z/Quality.Columns;
             DrawProbe(dx*6*layer.X,dy*layer.Y,6*layer.X,layer.Y,-1,building);
         }
         if(Watching==LightImage.Grid && level==GridLevel && z==layer.Slice(GridPick.Z) &&
@@ -156,8 +143,8 @@ internal sealed unsafe partial class ShadowDevice
             int w=AtlasWidth,h=Page;
             var src=output;
             Unit(11);
-            Allocate(statsA,w/2,h/2,false);
-            if(layer.Size>4)Allocate(statsB,w/4,h/4,false);
+            if(layer.Size>2 && !InspectTexture(statsA,w/2,h/2))return;
+            if(layer.Size>4 && !InspectTexture(statsB,w/4,h/4))return;
             var dst=statsA;
             for(int stride=layer.Size;stride>2;stride/=2)
             {
@@ -167,7 +154,7 @@ internal sealed unsafe partial class ShadowDevice
                 VolumeDraw(2,w,h,dst);
                 src=dst;dst=src==statsA?statsB:statsA;
             }
-            FinishCubeRead(layer,view,src);
+            FinishCubeRead(layer,view,src,src==output?offset:0);
             MeasureVolume();
         }
     }
@@ -184,10 +171,11 @@ internal sealed unsafe partial class ShadowDevice
             return;
         }
         if(Lattice==null || changed)BuildLattice(data);
+        ApplyGrid(data);
         var g=Lattice!;
         // In the all-plane outdoor case composite uses the analytical sky.
         // Continue to solve when inspecting, including offscreen nodes.
-        if(flatOutdoor && data.WindowActors.Length==0 && Watching!=LightImage.Grid)return;
+        if(flatOutdoor && data.WindowActors.Length==0 && Watching is not (LightImage.Grid or LightImage.Sites))return;
         // A cut between lighting conditions invalidates a partly captured set.
         // Ordinary day progression keeps the preceding complete return.
         var sky=data.Sky.WindowSky+data.Sky.DiffuseSky;
@@ -208,16 +196,27 @@ internal sealed unsafe partial class ShadowDevice
         // once the maximum residual of a new input falls below one 8-bit step.
         if(pendingLamps.Count>FixtureUpdates || !volumeSourcesReady || data.Isolated && dirtyDirect.Count!=0)
         {PendingLights=true;return;}
-        ShadeContacts(data);
-        if(volumeWarm>=11 && volumePass==0 && Watching!=LightImage.Grid)return;
+        var demand=ProbeRegion.Demand(g,data);
+        if(contacts==null || demand!=solving || contacts.NewPose(data)){volumeWarm=1;surfaceDirty=true;}
+        if(volumeWarm>=11 && volumePass==0 && Watching is not (LightImage.Grid or LightImage.Sites))return;
         var fine=g.Layers[0];
+        if(volumePass==0)descending=Watching==LightImage.Grid && GridPick.Z>=.5f;
+        var plane=g.Planes[volumePass];
+        if(descending)plane=plane with {Z=g.Layers[plane.Level].Z-1-plane.Z};
+        BeginPlaneTime(plane.Level);
+        if(volumePass==0)BeginSurfaces(data,demand);
+        var sites=contacts!;
         use(volumeProgram);
         if(!gl.Legacy)((delegate* unmanaged<uint,void>)gl.Get("DisableVertexAttribArray"))(0);
+        triple(V("packing"),Quality.Columns,Quality.Rows,Page);
+        V4("activeRect",solving.Bounds);V4("lastRect",publishedRegion.Bounds);
+        V3("baseShift",new(g.Phase(0),0));
+        triple(V("brick"),sites.BX,sites.BY,sites.Sparse?1:0);
+        triple(V("siteInfo"),sites.Ceiling,0,0);
         V3("low",g.Low);V3("extent",g.Span);V3("limits",g.Range);
         triple(V("fine"),fine.X,fine.Y,fine.Z);
         V4("cells",volumeDims);
         four(V("sourceSize"),geometry.W,geometry.H,volumeSolids.W,volumeSolids.H);
-        four(V("wallSize"),wallSamples.W,wallRows,WallBand,0);
         four(V("params"),g.Scale,roomReturn?1:0,data.Sky.Shutters?0:volumeWindows,volumeReady?1:0);
         V3("skyRGB",data.Sky.WindowSky);V3("groundRGB",data.Sky.WindowGround);
         V3("ambientRGB",data.Sky.DiffuseSky);
@@ -227,27 +226,22 @@ internal sealed unsafe partial class ShadowDevice
         V4("farm",ground?.Transform??default);
         var walls=ground?.Walls??default;
         four(V("walls"),walls.X,walls.Y,0,0);
-        triple(V("liveSize"),poseLight.W,poseLight.H,0);
+        triple(V("liveSize"),poseLight.W,poseLight.H,sites.Count);
         VolumeBind(1,poseData);VolumeBind(4,poseLight);
         VolumeBind(0,volumeSolids);VolumeBind(2,volumePanes);VolumeBind(3,published);
-        VolumeBind(5,outgoing);VolumeBind(6,albedo);VolumeBind(8,finishes);
-        VolumeBind(9,wallLight);VolumeBind(10,outsideMap);VolumeBind(14,geometry);
-        VolumeBind(15,roomReturn?roomReflect:null);
-        if(volumePass==0)descending=Watching==LightImage.Grid && GridPick.Z>=.5f;
-        var plane=ProbeLattice.Schedule[volumePass];
-        if(descending)plane=plane with {Z=g.Layers[plane.Level].Z-1-plane.Z};
-        BeginPlaneTime(plane.Level);
+        VolumeBind(10,outsideMap);
+        if(volumePass==0)ExchangeSurfaces();
         SolvePlane(g,plane);
         EndPlaneTime();
-        if(++volumePass==ProbeLattice.Schedule.Length)
+        if(++volumePass==g.Planes.Length)
         {
             // Every slice saw the same previous field. Commit all 65
             // slices together, including both physical height endpoints.
             (published,building)=(building,published);
             volumePass=0;volumeReady=true;volumeWarm++;
-            VolumeIterations++;
+            VolumeIterations++;publishedRegion=solving;
         }
-        PendingLights|=volumeWarm<11 || WaitingForCube;
+        PendingLights|=volumeWarm<11 || surfaceDirty || WaitingForCube;
         use(composite);
         VolumeBind(1,sunLand.Depth);VolumeBind(2,sunPose.Samples);VolumeBind(3,lampLand.Depth);
         VolumeBind(4,lampPose.Samples);VolumeBind(5,fixedLamps.Depth);

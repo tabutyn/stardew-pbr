@@ -4,11 +4,11 @@ namespace StardewPBR;
 
 // Inspection reads only completed production passes. Never bind the inspection
 // texture as lighting input. A readback is requested explicitly by the X panel.
-internal enum LightImage { Off, Grid, Sending, Received, Ceiling, Window, Wall, Texture, Shadow, Yard }
+internal enum LightImage { Off, Grid, Sites, Sending, Received, Ceiling, Window, Wall, Texture, Shadow, Yard }
 internal static class LightImages
 {
     internal static string Name(this LightImage source)=>source switch {
-        LightImage.Grid=>"3D probe grid",LightImage.Sending=>"Outgoing light", LightImage.Received=>"Returned light",
+        LightImage.Sites=>"Surface probes",LightImage.Grid=>"3D probe grid",LightImage.Sending=>"Outgoing light", LightImage.Received=>"Returned light",
         LightImage.Ceiling=>"Ceiling probes", LightImage.Window=>"Through windows",
         LightImage.Wall=>"Front wall", LightImage.Texture=>"Farm texture",
         LightImage.Shadow=>"Sun visibility", LightImage.Yard=>"Lit ground", _=>"Off"};
@@ -24,7 +24,10 @@ internal static class LightImages
 }
 
 internal sealed record LightPicture(LightImage Mode,int Width,int Height,Vector4[] Pixels,int X,int Y,
-    Vector4[][]? Directions=null,int OriginX=0,int OriginY=0);
+    Vector4[][]? Directions=null,int OriginX=0,int OriginY=0)
+{
+    internal SiteInfo? Sites {get;init;}
+}
 
 internal sealed unsafe partial class ShadowDevice
 {
@@ -98,6 +101,7 @@ internal sealed unsafe partial class ShadowDevice
     }
     void PublishPicture(GpuFrame data,bool active)
     {
+        if(Watching==LightImage.Sites){if(active)InspectSites();else Picture=null;return;}
         if(Watching==LightImage.Grid)return;
         if(Watching==LightImage.Off)return;
         if(!active){Picture=null;return;}

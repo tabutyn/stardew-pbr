@@ -11,6 +11,8 @@ internal sealed partial class DeveloperPanel
     Rectangle imageBounds,mapRect,sourceRect;
     int imageGain=1;
     bool closeUp=true;
+    readonly Rectangle[] siteButtons=new Rectangle[6];
+    Point? sitePick;
     void ShowImage(LightImage source)
     {
         if(source!=LightImage.Off && !live.SelectView(Inspection.RGB))return;
@@ -18,10 +20,10 @@ internal sealed partial class DeveloperPanel
             && (source.Surface() || source==LightImage.Ceiling))
             GpuComposite.Device?.Watch(source,previous.X,previous.Y);
         else GpuComposite.Device?.Watch(source);
-        ClearCube();uploaded=null;
+        ClearCube();sitePick=null;uploaded=null;
         imageBounds=mapRect=default;
         imageGain=source switch {
-            LightImage.Wall=>16, LightImage.Grid=>4, LightImage.Sending=>4, _=>1};
+            LightImage.Wall=>16, LightImage.Grid=>4, LightImage.Sites=>8, LightImage.Sending=>4, _=>1};
         if(source==LightImage.Off)
         {
             previewTexture?.Dispose();
@@ -34,6 +36,21 @@ internal sealed partial class DeveloperPanel
     void PickProbe(Point p)
     {
         if(GpuComposite.Device is { Watching:LightImage.Grid } gpu){PickCube(p,gpu);return;}
+        if(GpuComposite.Device is { Watching:LightImage.Sites } sites)
+        {
+            for(int i=0;i<siteButtons.Length;i++)if(siteButtons[i].Contains(p))
+            {
+                var layer=sites.SiteLayer;var mode=sites.SiteValue;int depth=sites.SiteDepth;
+                if(i<4)mode=(SiteValue)i;
+                else if(i==4){layer=(SiteLayer)(((int)layer+1)%Enum.GetValues<SiteLayer>().Length);depth=0;}
+                else depth=(depth+1)%8;
+                sites.SelectSheet(layer,mode,depth);
+                if(i>=4)sitePick=null;
+                live.RefreshControls();return;
+            }
+            if(mapRect.Contains(p)){var hit=SampleAt(p);sitePick=sitePick==hit?null:hit;}
+            return;
+        }
         if(!mapRect.Contains(p) || uploaded==null || !uploaded.Mode.Surface())return;
         var at=SampleAt(p);
         GpuComposite.Device?.Watch(uploaded.Mode,at.X,at.Y);
@@ -69,7 +86,7 @@ internal sealed partial class DeveloperPanel
         Box(imageBounds,Ink);
         Box(new(x,y,w,4),Mint);
         Text(gpu.Watching.Name(),14,12,Paper,w-96,1);
-        Text(imageGain+"x",w-67,13,Mint,54);
+        Text(gpu.Picture?.Sites?.Value==SiteValue.Albedo?"Raw":imageGain+"x",w-67,13,Mint,54);
         if(gpu.Watching==LightImage.Grid){DrawCube(batch,gpu,mouse);return;}
         if(gpu.Picture is not { } frame || frame.Mode!=gpu.Watching)
         {
@@ -86,12 +103,13 @@ internal sealed partial class DeveloperPanel
                 previewTexture=new(batch.GraphicsDevice,frame.Width,frame.Height);
             }
             var rgb=new Color[frame.Pixels.Length];
-            for(int i=0;i<rgb.Length;i++)rgb[i]=Display(frame.Pixels[i],imageGain,frame.Mode is LightImage.Texture or LightImage.Shadow);
+            for(int i=0;i<rgb.Length;i++)rgb[i]=Display(frame.Pixels[i],imageGain,frame.Sites?.Value==SiteValue.Albedo || frame.Mode is LightImage.Texture or LightImage.Shadow);
             previewTexture.SetData(rgb);
             uploaded=frame;
         }
         bool surface=frame.Mode.Surface(),ground=frame.Mode>=LightImage.Texture;
         bool strip=surface && h>320;
+        bool sites=frame.Sites!=null;
         sourceRect=new(0,0,frame.Width,frame.Height);
         if(ground && closeUp)
         {
@@ -106,11 +124,26 @@ internal sealed partial class DeveloperPanel
             LightImage.Wall=>"Front wall sections, each shown from top to bottom",
             LightImage.Ceiling=>"After ceiling diffusion, one probe per tile",
             _=>"Click a surface cell to inspect its directions"};
-        Text(help,14,43,Quiet,w-28);
-        int available=h-122-(strip?143:0);
+        if(frame.Sites is {} sheet)
+        {
+            for(int i=0;i<6;i++)
+            {
+                int cols=i<4?4:2;
+                int width=(w-24)/cols,left=12+(i%cols)*width,top=i<4?44:81;
+                string label=i<4?((SiteValue)i).ToString():i==4?"Layer   "+sheet.Layer+"  >":"Depth   "+(sheet.Peel+1)+"  >";
+                Rectangle btn=new(x+left,y+top,width-4,32);
+                siteButtons[i]=btn;
+                bool selected=i==(int)sheet.Value;
+                Box(btn,selected?Mint:btn.Contains(mouse)?Quiet:Slate);
+                Text(label,left+6,top+6,selected?Ink:Paper,width-15,.87f);
+            }
+            Text($"{sheet.Count:N0} samples    Pass {sheet.Generation}    Click to pin",14,121,Quiet,w-28);
+        }
+        else Text(help,14,43,Quiet,w-28);
+        int available=Math.Max(1,h-122-(strip?143:sites?112:0));
         float fit=Math.Min((w-28f)/sourceRect.Width,(float)available/sourceRect.Height);
         int mw=Math.Max(1,(int)(fit*sourceRect.Width)),mh=Math.Max(1,(int)(fit*sourceRect.Height));
-        mapRect=new(x+(w-mw)/2,y+74+(available-mh)/2,mw,mh);
+        mapRect=new(x+(w-mw)/2,y+(sites?150:74)+(available-mh)/2,mw,mh);
         Box(new(mapRect.X-1,mapRect.Y-1,mw+2,mh+2),Slate);
         batch.Draw(previewTexture!,mapRect,sourceRect,Color.White);
         if(frame.Mode==LightImage.Wall)
@@ -126,8 +159,19 @@ internal sealed partial class DeveloperPanel
             }
         }
         var at=mapRect.Contains(mouse)?SampleAt(mouse):surface?new Point(frame.X,frame.Y):sourceRect.Center;
+        if(sites && sitePick is {} pinned && sourceRect.Contains(pinned))at=pinned;
         var pixel=frame.Pixels[at.Y*frame.Width+at.X];
-        int offset=80+available;
+        int offset=(sites?156:80)+available;
+        if(frame.Sites is {} detail)
+        {
+            Text(detail.Describe(at.Y*frame.Width+at.X),14,offset,Paper,w-28);
+            offset+=26;
+            if(sitePick!=null || mapRect.Contains(mouse))
+            {
+                int px=mapRect.X+(int)((at.X+.5f)*mw/frame.Width),py=mapRect.Y+(int)((at.Y+.5f)*mh/frame.Height);
+                Box(new(px-5,py,11,1),Gold);Box(new(px,py-5,1,11),Gold);
+            }
+        }
         string value=$"({at.X+frame.OriginX}, {at.Y+frame.OriginY})   RGB  {pixel.X:0.000}   {pixel.Y:0.000}   {pixel.Z:0.000}";
         if(ground)value+=pixel.W<.5f?"    Shade":"    Open";
         Text(value,14,offset,Paper,w-28);

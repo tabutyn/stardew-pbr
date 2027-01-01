@@ -37,8 +37,91 @@ internal static class ProbeChecks
         check(tiles.Rows==1,"leaving the mines returns to the ordinary light table");
     }
 
+    static void SurfaceSites(Action<bool,string> check)
+    {
+        const int w=32,h=32;
+        var f=new Frame(w,h,Enumerable.Repeat((byte)110,w*h*3).ToArray(),new int[w*h],
+            new[]{new Sprite(Kind.Ground,0,0,w,h)},Array.Empty<Vector2>()){Indoors=true,Reconstruction=Reconstruction.Game};
+        var scene=new Scene(f);
+        var mesh=new MeshBuilder();
+        void Face(int z)=>mesh.Quad(new(0,0,z),new(16,0,z),new(16,16,z),new(0,16,z));
+        Face(0);Face(8);
+        mesh.Quad(new(16,0,0),new(16,16,0),new(16,16,16),new(16,0,16));
+        var instances=new[]{new ModelInstance(mesh.Finish(),default)};
+        var grid=ProbeLattice.Create(scene,instances);
+        var sites=new ProbeSolids(grid,instances,scene,new(0,0,w,h));
+        check(sites.Ceiling==3*256 && sites.FixedCount==3*256+w*h,
+            "a 16 by 16 floor, its hidden underside and the wall each occupy 256 native sites before the ceiling");
+        check(Enumerable.Range(0,sites.Ceiling).Count(i=>sites.PaintData[4*i].W==4)==256,
+            "every floor sample under a separate overhang survives occlusion");
+        // Scroll across one half tile, close and reopen the page. This
+        // exercises the actual slot/brick allocator as well as the grid math.
+        var sparse=new ProbeLattice(32,32,0,1024,1,false);
+        var live=new ProbeSolids(sparse,instances,scene,new(0,0,16,16));
+        var original=Enumerable.Range(0,live.Ceiling).Where(i=>live.PaintData[i*4].X>=8)
+            .ToDictionary(i=>i,i=>live.PaintData[i*4]);
+        live.Move(instances,new(8,0,24,16));
+        check(live.Sparse && live.Retained==original.Count && original.All(q=>live.PaintData[q.Key*4]==q.Value)
+            && live.ActiveCount==2*128+256+256,"walking reuses overlapping native slots and admits the new wall once");
+        live.Move(instances,new(0,0,8,16));
+        check(live.ActiveCount==3*128 && live.Retained==0,"retired bricks cannot leave phantom surfaces after zoom");
+        live.Move(instances,new(0,0,16,16));
+        check(live.ActiveCount==3*256 && live.Retained==2*128,"zooming back out restores exactly one record per native pixel");
+        var a=new ProbeLattice(1536,1280,-256,512,.57735f,false).At(0,0);
+        var b=new ProbeLattice(1536,1280,-256,512,.57735f,false).At(112,176);
+        bool stable=true;
+        for(int l=0;l<7;l++)
+        {
+            var layer=a.Layers[l];
+            var addresses=Enumerable.Range(0,layer.X).SelectMany(x=>Enumerable.Range(0,layer.Y)
+                .Select(y=>a.Address(l,x,y,0))).ToHashSet();
+            int overlap=0;
+            for(int j=0;j<layer.Y;j++)for(int i=0;i<layer.X;i++)
+            {
+                var p=b.Address(l,i,j,0);
+                if(p.X>=1536 || p.Y>=1280)continue;
+                stable&=addresses.Contains(p);overlap++;
+            }
+            stable&=overlap>0;
+        }
+        check(stable,"a non-aligned capture shift retains map-space node addresses at all seven resolutions");
+        var before=ProbeRegion.For(a,new(256,240,320,200,0,0));
+        var after=ProbeRegion.For(a,new(448,240,320,200,0,0));
+        var wide=ProbeRegion.For(a,new(320,140,576,400,0,0));
+        check(before.Contains(128,320) && !after.Contains(128,320) && !before.Contains(880,320) &&
+            after.Contains(880,320) && after.Contains(456,320) && before.Contains(456,320) &&
+            wide.Left<after.Left && wide.Right>after.Right && wide.Top<after.Top && wide.Bottom>after.Bottom,
+            "walking retires western pages and activates eastern pages, zoom changes coverage only");
+    }
+
     internal static void Controls(Action<bool,string> check)
     {
+        SurfaceSites(check);
+        int combinations=0;
+        foreach(int face in new[]{1,2,4,8,16})foreach(int width in new[]{32,64,128,256})
+        for(int levels=3;levels<=8;levels++)
+        {
+            var q=new ProbeQuality(face,width,levels);
+            if(width<(1<<levels))
+            {
+                if(q.Valid || q.Warning(16384,long.MaxValue)==null)throw new Exception("invalid parent density");
+                continue;
+            }
+            var grid=new ProbeLattice(192,192,0,72,1,true,q);
+            if(grid.Planes.Length!=grid.Layers.Sum(l=>l.Z) || grid.Planes.Length!=q.Steps ||
+               grid.Planes.Distinct().Count()!=q.Steps || grid.Planes.Any(p=>p.Z>=grid.Layers[p.Level].Z) ||
+               grid.Layers.Any(l=>l.X*l.Size!=q.Page || l.Z<2) ||
+               grid.Layers.Zip(grid.Layers.Skip(1)).Any(pair=>pair.First.Far!=pair.Second.Near ||
+                   pair.First.X!=2*pair.Second.X || pair.First.Z-1!=2*(pair.Second.Z-1) || 2*pair.First.Size!=pair.Second.Size))
+                throw new Exception($"bad grid {q}");
+            combinations++;
+        }
+        check(combinations==90,"all 120 choices either halve spatial intervals while doubling face width or report incompatible depth");
+        var expensive=new ProbeQuality(16,256,8);
+        check(expensive.Warning(16384,long.MaxValue)!=null && expensive.Warning(32768,2L<<30)!=null &&
+            ProbeQuality.Standard.PageBytes+ProbeQuality.Standard.HistoryBytes==265814016,
+            "texture dimension and memory guards use 64-bit peak sizes including both histories");
+
         check(ShadowDevice.PatchBudget(16.7)==3 && ShadowDevice.PatchBudget(21)==2 &&
             ShadowDevice.PatchBudget(33)==1,"late presentations defer distant patches but keep one update");
         var lattice=new ProbeLattice(160,160,0,48,.57735f,false);
@@ -881,6 +964,21 @@ internal static class ProbeChecks
                 cube.Faces[5] is {Length:65536} down && down.Any(p=>p.X>0) &&
                 gpu.VolumeIterations>2 && gpu.VolumeBytes is >250_000_000 and <300_000_000,
                 $"the down face sees the lit floor after {gpu.VolumeIterations} returns in {gpu.VolumeBytes/1048576f:F1} MiB");
+            gpu.Watch(LightImage.Sites);
+            gpu.SelectSheet(SiteLayer.Ceiling,SiteValue.Incoming,0);
+            Draw();
+            check(gpu.Picture is {Sites:{ } lidSites} ceilingView && lidSites.Types.All(k=>k==6) &&
+                ceilingView.Pixels.Length==w*h && ceilingView.Pixels.Any(p=>p.X>0),
+                "every hidden ceiling pixel has an address and the real panel lights the ceiling by reflection");
+            gpu.SelectSheet(SiteLayer.Floor,SiteValue.Outgoing,0);
+            Draw();
+            var total=gpu.Picture!.Pixels;
+            gpu.SelectSheet(SiteLayer.Floor,SiteValue.Direct,0);
+            Draw();
+            var firstBounce=gpu.Picture!.Pixels;
+            check(total.Zip(firstBounce).Any(pair=>pair.First.X>pair.Second.X+.00001f),
+                "surface outgoing radiance includes the previous complete volume solution");
+            gpu.Watch(LightImage.Grid);
             gpu.SelectCube(6,new(.5f,.5f,.1f));
             for(int i=0;i<=ProbeLattice.Schedule.Length*2 && gpu.CubeView==null;i++)Draw();
             check(gpu.CubeView is {} low && low.Faces[4] is {} up &&
@@ -973,6 +1071,23 @@ internal static class ProbeChecks
             float closed=LitSide(96),litSide=LitSide(160);
             check(openSide>0 && litSide>0 && closed<.01f*openSide,
                 $"merged L0 respects a one-voxel divider between parent centers ({openSide:G4} to {closed:G4}, lamp side {litSide:G4})");
+            gpu.RequestGrid(new(16,256,8));
+            check(gpu.GridMessage!=null && !gpu.Resizing && gpu.Quality==ProbeQuality.Standard,
+                "an excessive live change keeps the existing grid intact");
+            foreach(int resolution in new[]{1,2,4,8,16})
+            {
+                var q=new ProbeQuality(resolution,32,resolution==2?5:3);
+                gpu.RequestGrid(q);
+                Draw();
+                gpu.SelectCube(0,new(.55f,.5f,.1f));
+                for(int i=0;i<=2*q.Steps && gpu.CubeView==null;i++)Draw();
+                check(gpu.Quality==q && gpu.CubeView is {} resized && resized.Size==resolution &&
+                    resized.Slice.Length==32*32 && resized.Slice.All(p=>float.IsFinite(p.X)) && resized.Slice.Any(p=>p.X>0),
+                    $"live {resolution}x{resolution} faces use the selected atlas and return lit receivers");
+            }
+            gpu.RequestGrid(ProbeQuality.Standard);
+            Draw();
+            check(gpu.GridSteps==134 && gpu.Quality==ProbeQuality.Standard,"the original grid can be restored during play");
             gpu.Watch(LightImage.Off);
             IsolatedCeiling(0);
             check(Channel(read(target)[w*93+160],0)==0,"no stored energy survives an isolated blackout");

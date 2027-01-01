@@ -9,13 +9,13 @@ internal sealed unsafe partial class ShadowDevice
     readonly record struct Sample(uint Query,int Epoch,int Step,int Level,long Started);
     readonly Queue<Sample> gridQueries=new();
     readonly Stack<uint> freeQueries=new();
-    readonly double[] levelTimes=new double[ProbeLattice.Levels];
+    readonly double[] levelTimes=new double[8];
     bool timingPlane;
     long gridStarted;
     int gridEpoch,gridSamples;
     internal double? VolumeGpuMs {get;private set;}
     internal double? VolumeCycleMs {get;private set;}
-    internal double[] VolumeLayerMs {get;}=new double[ProbeLattice.Levels];
+    internal double[] VolumeLayerMs {get;}=new double[8];
     internal int TimedCycles {get;private set;}
     void BeginPlaneTime(int level)
     {
@@ -57,7 +57,7 @@ internal sealed unsafe partial class ShadowDevice
             }
             if(stamp.Step!=gridSamples)continue;
             levelTimes[stamp.Level]+=ns/1e6;
-            if(++gridSamples!=ProbeLattice.Schedule.Length)continue;
+            if(++gridSamples!=GridSteps)continue;
             levelTimes.CopyTo(VolumeLayerMs,0);
             VolumeGpuMs=levelTimes.Sum();
             VolumeCycleMs=1000.0*(Stopwatch.GetTimestamp()-stamp.Started)/Stopwatch.Frequency;

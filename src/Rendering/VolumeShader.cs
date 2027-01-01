@@ -7,9 +7,11 @@ internal static class VolumeShader
     internal const string Pass=@"
 uniform sampler2D livePaint,liveLight;
 uniform vec3 liveSize;
-uniform sampler2D solids, holes, previous, sent, pigment, finish, inward, yard, part, farther, surface, upper;
+uniform sampler2D solids, holes, previous, yard, part, farther;
+uniform vec4 activeRect, lastRect, nodeRect, phase;
+uniform vec3 packing, brick, siteInfo, baseShift;
 uniform vec3 low, extent, limits, fine, grid, parentGrid, skyRGB, groundRGB, ambientRGB;
-uniform vec4 cells, faceGrid, lookupGrid, sourceSize, wallSize, farm, walls, params, sheets, band, picked;
+uniform vec4 cells, faceGrid, lookupGrid, sourceSize, farm, walls, params, sheets, band, picked;
 uniform int stage;
 vec3 faceRay(float side,vec2 p) {
     if(side<.5)return vec3(1.,p.x,-p.y);
@@ -18,11 +20,23 @@ vec3 faceRay(float side,vec2 p) {
     if(side<3.5)return vec3(p.x,-1.,-p.y);
     return side<4.5?vec3(p.x,-p.y,1.):vec3(p.x,p.y,-1.);
 }
-float occupied(vec3 cell) {
-    float index=cell.x+cells.x*(cell.y+cells.y*cell.z);
-    return SAMPLE(solids,(vec2(mod(index,2048.),floor(index/2048.))+.5)/sourceSize.zw).r;
+float table(float i) {
+    return SAMPLE(solids,(vec2(mod(i,2048.),floor(i/2048.))+.5)/sourceSize.zw).r;
 }
-
+float occupied(vec3 cell) {
+    if(brick.z<.5)return table(cell.x+cells.x*(cell.y+cells.y*cell.z));
+    vec3 b=floor(cell*.125);
+    float page=table(b.x+brick.x*(b.y+brick.y*b.z));
+    if(page==0.)return 0.;
+    vec3 j=mod(cell,8.);
+    vec2 pixel=vec2(mod(page,4.)*512.+j.x+8.*j.y+64.*j.z,floor(page*.25));
+    return SAMPLE(solids,(pixel+.5)/sourceSize.zw).r;
+}
+vec2 siteAt(float id){return vec2(mod(id,1024.),floor(id/1024.));}
+vec4 recordAt(vec2 s,float k){
+    return SAMPLE(livePaint,(s*vec2(4.,1.)+vec2(.5+k,.5))/vec2(4096.,liveSize.y));
+}
+bool insideRect(vec2 p,vec4 r){return all(greaterThanEqual(p,r.xy)) && all(lessThan(p,r.zw));}
 vec3 offsetAt(int i) {return mod(floor(float(i)/vec3(1.,2.,4.)),2.);}
 float rangeAxis(float side) {return side<2.?limits.x:side<4.?limits.y:limits.z;}
 // Return zero only for a clear interval. W is the distance in units of
@@ -55,18 +69,28 @@ vec4 trace(vec3 start,vec3 ray,float axis,float stop) {
     for(int i=0;i<1920;i++) {
         if(t>=stop || t>=last || t>=cut || any(lessThan(cell,vec3(0.))) || any(greaterThanEqual(cell,cells.xyz)))break;
         float material=occupied(cell);
-        // Z=0 is on the floor, which occupies a voxel of nonzero thickness.
-        // Up-going rays leave that surface, downward rays hit it immediately.
-        if(material<0.) {
-            float id=-material-1.;
-            return vec4(mod(id,liveSize.x),floor(id/liveSize.x),-5000.,max(.00001,t/axis));
-        }
-        if(material>0. && !(cell.z==0. && ray.z>0. && abs(material-3.)<.5)) {
+        if(material>0.) {
             vec3 hit=start+t*ray;
-            if(cut<=last && abs(hit.y-anchor)<=paneInset+cells.w*1.1)break;
-            // Store the cell center. Looking up a point exactly on the
-            // face could pick the neighbouring cell after half conversion.
-            return vec4(low+(cell+.5)*cells.w,max(.00001,t/axis));
+            if(cut<=last && abs(hit.y-anchor)<=paneInset+1.1)break;
+            // Select the facing side of the closest patch in this pixel.
+            // A floor and the feet above it may occupy the very same cell.
+            float best=1.e30;
+            vec2 found=vec2(-1.);
+            for(int j=0;j<16 && material>0.;j++){
+                vec2 s=siteAt(material-1.);
+                vec4 rec=recordAt(s,0.);
+                vec3 n=recordAt(s,2.).xyz*vec3(1.,1.,params.x);
+                float d=dot(ray,n);
+                float dt=dot(rec.xyz-start,n)/(abs(d)>.000001?d:1.);
+                float end=min(stop,min(edge.x,min(edge.y,edge.z)));
+                if(abs(d)>.000001 && dt>=t-.001 && dt<best && dt<=end+.001 &&
+                    !(rec.w==4. && d>0. && dt<.001)) {
+                    best=dt;
+                    found=vec2(2.*s.x+(d>0.?1.:0.),s.y);
+                }
+                material=recordAt(s,3.).x;
+            }
+            if(found.x>=0.)return vec4(found,-5000.,max(.00001,best/axis));
         }
         t=min(edge.x,min(edge.y,edge.z));
         vec3 stepAxis=step(edge,vec3(t));
@@ -81,38 +105,78 @@ vec4 trace(vec3 start,vec3 ray,float axis,float stop) {
         return vec4((p+farm.xy)*farm.zw,-2000.,depth/axis);
     }
     if(last>stop)return vec4(0.);
-    if(params.y>.5 && ends.z<=last+.001 && ray.z>0.)
-        return vec4(start.xy+last*ray.xy,2000.,last/axis);
+    if(siteInfo.x>=0. && ends.z<=last+.001 && ray.z>0.){
+        vec2 pt=floor(start.xy+last*ray.xy);
+        if(insideRect(pt,activeRect)){
+            vec2 q=pt-activeRect.xy;
+            vec2 s=siteAt(siteInfo.x+q.x+q.y*(activeRect.z-activeRect.x));
+            return vec4(2.*s.x,s.y,-5000.,max(.00001,last/axis));
+        }
+    }
     if(params.y<.5 && ray.z>0.)return vec4(0.,0.,-4000.,last/axis);
     return vec4(0.);
 }
 // The previous completed field stores irradiance facing each of the
 // six cardinal directions. The surface normal selects the reflecting side.
 vec2 historyUV(vec2 p,float z) {
-    return (vec2(mod(z,5.),floor(z/5.))+p)/vec2(5.,13.);
+    return (vec2(mod(z,packing.x),floor(z/packing.x))+p)/packing.xy;
 }
-vec3 history(vec3 pt,vec3 n) {
-    if(params.w<.5)return vec3(0.);
-    vec3 loc=clamp((pt-low)/extent*vec3(fine.xy,fine.z-1.)-vec3(.5,.5,0.),vec3(0.),fine-1.);
-    vec2 uv=(loc.xy+.5)/fine.xy;
-    vec3 m=abs(n);
-    float side=m.z>=max(m.x,m.y)?(n.z>=0.?4.:5.):m.x>m.y?(n.x>0.?0.:1.):(n.y>0.?2.:3.);
-    uv.x=(uv.x+side)/6.;
-    float a=floor(loc.z);
-    return mix(SAMPLE(previous,historyUV(uv,a)).rgb,
-        SAMPLE(previous,historyUV(uv,min(fine.z-1.,a+1.))).rgb,fract(loc.z));
+// Gather incident light at the oriented surface. The previous complete
+// generation stays fixed until all planes have finished.
+vec3 gatherSurface(vec3 pt,vec3 n) {
+    if(params.w<.5 || !insideRect(pt.xy,lastRect))return vec3(0.);
+    vec3 dims=vec3(fine.xy,fine.z-1.);
+    vec3 stepSize=extent/dims;
+    vec3 uvw=vec3(1.,1.,params.x);
+    vec3 normal=n/uvw;
+    vec3 start=pt+normal*.3;
+    vec3 pos=clamp((start-low-baseShift)/stepSize-vec3(.5,.5,0.),vec3(0.),fine-1.);
+    vec3 base=floor(pos),frac=fract(pos);
+    vec3 total=vec3(0.);
+    float weight=0.;
+    for(int i=0;i<8;i++){
+        vec3 o=offsetAt(i);
+        vec3 w=mix(1.-frac,frac,o);
+        float k=w.x*w.y*w.z;
+        if(k<=.000001)continue;
+        vec3 ind=base+o;
+        vec3 end=low+baseShift+(ind+vec3(.5,.5,0.))*stepSize;
+        vec3 ray=end-start;
+        if(dot((end-pt)*uvw,n)<-.001 || !insideRect(end.xy,lastRect))continue;
+        // The final point may lie on the emitting patch itself.
+        if(length(ray)>.35 && trace(start,ray,1.,.995).w>0.)continue;
+        vec2 uv=(ind.xy+.5)/fine.xy;
+        vec3 color=vec3(0.);
+        for(int j=0;j<3;j++){
+            float a=j==0?n.x:j==1?n.y:n.z;
+            if(abs(a)>.0001){
+                float side=2.*float(j)+(a<0.?1.:0.);
+                color+=a*a*SAMPLE(previous,historyUV(vec2((uv.x+side)/6.,uv.y),ind.z)).rgb;
+            }
+        }
+        weight+=k;total+=k*color;
+    }
+    return total/max(.000001,weight);
+}
+void exchange(vec2 p) {
+    vec2 s=vec2(floor(.5*p.x),p.y);
+    if(s.x+s.y*1024.>=liveSize.z){MULT=vec4(0.);ADD=vec4(0.);return;}
+    vec4 info=recordAt(s,0.);
+    if(info.w==0.){MULT=vec4(0.);ADD=vec4(0.);return;}
+    vec4 pigment=recordAt(s,1.);
+    vec3 n=recordAt(s,2.).xyz*(mod(p.x,2.)>.5?-1.:1.);
+    vec3 direct=SAMPLE(liveLight,(p+.5)/liveSize.xy).rgb;
+    vec3 incoming=info.w==3.?vec3(0.):gatherSurface(info.xyz,n);
+    vec3 rho=clamp(pigment.rgb,0.,1.)*.52*(1.-clamp(pigment.w,0.,1.));
+    MULT=vec4(direct+incoming*rho,1.);
+    ADD=vec4(incoming,1.);
 }
 vec3 exitance(vec3 p,vec3 start) {
     if(p.z< -4500.) {
-        vec2 uv=(p.xy+.5)/liveSize.xy;
-        vec3 sentNow=SAMPLE(liveLight,uv).rgb;
-        vec2 address=(p.xy*vec2(3.,1.)+.5)/vec2(3.*liveSize.x,liveSize.y);
-        vec4 contact=SAMPLE(livePaint,address);
-        if(contact.w>2.5)return sentNow;
-        vec4 ink=SAMPLE(livePaint,address+vec2(1./(3.*liveSize.x),0.));
-        vec3 n=SAMPLE(livePaint,address+vec2(2./(3.*liveSize.x),0.)).xyz;
-        vec3 intoRoom=contact.xyz+n*max(cells.w,length(extent.xy/fine.xy)*.7)/vec3(1.,1.,params.x);
-        return sentNow+.52*ink.rgb*(1.-ink.w)*history(intoRoom,n);
+        // The direct integration already includes visible ceiling emitters.
+        // Keep them in first-hit images without counting them a second time.
+        if(stage!=5 && recordAt(vec2(floor(p.x*.5),p.y),0.).w==3.)return vec3(0.);
+        return SAMPLE(liveLight,(p.xy+.5)/liveSize.xy).rgb;
     }
     if(p.z< -3500.)return ambientRGB;
     if(p.z< -2500.)return skyRGB;
@@ -122,36 +186,7 @@ vec3 exitance(vec3 p,vec3 start) {
         vec4 land=SAMPLE(yard,p.xy);
         return mix(land.rgb,vec3(1.),.04)*(groundRGB*land.w+skyRGB);
     }
-    // Re-use the directional window integration for the hidden ceiling.
-    if(p.z>1500.) {
-        vec3 along=vec3(p.xy,low.z+extent.z);
-        vec2 uv=(floor(p.xy/16.)+.5)/ceil(sourceSize.xy*.25);
-        return min(vec3(2.),.12*SAMPLE(upper,uv).rgb)+.46*history(along,vec3(0.,0.,-1.));
-    }
-    float tag=occupied(floor((p-low)/cells.w));
-    float shift=max(0.,tag-5.);
-    vec2 uv=(floor(vec2(p.x,p.y-p.z+shift)*.25)+.5)/sourceSize.xy;
-
-    if(tag<5. && wallSize.y>0. && p.z>=0. && p.z<wallSize.z*4.) {
-        for(float row=0.;row<wallSize.y;row+=wallSize.z) {
-            vec4 face=SAMPLE(inward,(vec2(floor(p.x*.25),row+wallSize.z-1.-floor(p.z*.25))+.5)/wallSize.xy);
-            if(face.w>0. && abs(face.w-p.y)<=cells.w+.25)return face.rgb+.25*history(p,vec3(0.,-1.,0.));
-        }
-    }
-    if(tag==4. || (tag>0. && tag<=2. && abs(SAMPLE(surface,uv).z)>.8)) {
-        // Side returns have no front-facing artwork. Match orbit's neutral
-        // unpainted material and sample the incident side of the surface.
-        // A vertical contact projected over the floor must neither borrow
-        // that floor's pigment nor reflect the opposite side of the wall.
-        vec3 normal=tag==1.?vec3(sign(start.x-p.x),0.,0.):vec3(0.,sign(start.y-p.y),0.);
-        return .26*history(p+normal*max(cells.w,length(extent.xy/fine.xy)*.7),normal);
-    }
-    if(any(lessThan(uv,vec2(0.))) || any(greaterThanEqual(uv,vec2(1.))))return vec3(0.);
-    vec4 f=SAMPLE(surface,uv);
-    if(abs(f.w-p.z)>max(5.,cells.w*1.75))return vec3(0.);
-    float metal=mod(SAMPLE(finish,uv).w,256.)/255.;
-    vec3 rho=clamp(SAMPLE(pigment,uv).rgb,0.,1.)*(1.-metal);
-    return SAMPLE(sent,uv).rgb+.52*rho*history(p,f.xyz);
+    return vec3(0.);
 }
 // One solid-angle weight for each square on the unit cube.
 float solid(vec2 uv) {
@@ -173,18 +208,19 @@ vec3 node(vec3 index,vec3 dim) {
     return low+extent*vec3((index.xy+.5)/dim.xy,index.z/(dim.z-1.));
 }
 vec4 join(vec2 pixel) {
-    float side=floor(pixel.x/512.),axis=rangeAxis(side);
-    vec3 child=vec3(floor(mod(pixel,512.)/faceGrid.z),band.z);
+    float side=floor(pixel.x/packing.z),axis=rangeAxis(side);
+    vec3 child=vec3(floor(mod(pixel,packing.z)/faceGrid.z),band.z);
+    if(!insideRect(child.xy,nodeRect))return vec4(0.);
     vec3 dist=mix(grid-1.-child,child,mod(side,2.));
     float skip=side<2.?lookupGrid.x:side<4.?lookupGrid.y:lookupGrid.z;
     if((side<2.?dist.x:side<4.?dist.y:dist.z)<skip)return vec4(0.);
-    vec3 a=node(child,grid)+axisRay(side,faceUV(pixel,faceGrid.z))*(band.x*axis);
+    vec3 a=node(child,grid)+vec3(phase.xy,0.)+axisRay(side,faceUV(pixel,faceGrid.z))*(band.x*axis);
     if(any(lessThan(a,low)) || any(greaterThan(a,low+extent)))return vec4(0.);
     if(band.w>.5) {
         vec3 dir=axisRay(side,faceUV(pixel,faceGrid.z));
         return colorAt(trace(a,dir,1.,1.e9),a);
     }
-    vec3 coord=clamp(child*.5-vec3(.25,.25,0.),vec3(0.),parentGrid-1.);
+    vec3 coord=clamp(child*.5-vec3(.25,.25,0.)+vec3((phase.xy-phase.zw)*parentGrid.xy/extent.xy,0.),vec3(0.),parentGrid-1.);
     vec3 base=floor(coord),f=fract(coord);
     vec4 sum=vec4(0.);
     float total=0.;
@@ -195,8 +231,8 @@ vec4 join(vec2 pixel) {
         float w=wp.x*wp.y*wp.z;
         if(w<=.000001)continue;
         vec3 p=base+o;
-        vec3 origin=node(p,parentGrid);
-        vec2 tile=vec2(side,mod(p.z,2.))*512.+p.xy*(2.*faceGrid.z);
+        vec3 origin=node(p,parentGrid)+vec3(phase.zw,0.);
+        vec2 tile=vec2(side,mod(p.z,2.))*packing.z+p.xy*(2.*faceGrid.z);
         for(int j=0;j<4;j++) {
             vec2 sub=2.*mod(pixel,faceGrid.z)+offsetAt(j).xy;
             vec2 uv=(sub+.5)/faceGrid.z-1.;
@@ -204,7 +240,7 @@ vec4 join(vec2 pixel) {
             // Each segment ends at the parent's exact subray origin.
             // Keep visibility per branch until after compositing.
             vec4 hit=trace(a,b-a,1.,1.);
-            vec4 path=hit.w>0.?colorAt(hit,a):SAMPLE(farther,(tile+sub+.5)/vec2(3072.,1024.));
+            vec4 path=hit.w>0.?colorAt(hit,a):SAMPLE(farther,(tile+sub+.5)/(packing.z*vec2(6.,2.)));
             float weight=w*solid(uv);
             sum+=path*weight;
             total+=weight;
@@ -213,19 +249,19 @@ vec4 join(vec2 pixel) {
     return sum/max(total,.000001);
 }
 vec4 cosine(vec2 pix) {
-    // The 65 slices form a 5 by 13 rectangle in each history texture.
+    // Integrate exactly the selected base face, including a single axial ray.
     vec2 cell=mod(pix,fine.xy);
     vec3 normal=faceRay(mod(floor(pix.x/fine.x),6.),vec2(0.));
     vec3 sum=vec3(0.);
     float total=0.;
     for(int i=0;i<6;i++) {
-        vec2 tile=vec2(float(i)*512.,0.)+cell*4.;
-        for(int j=0;j<16;j++) {
-            vec2 sub=vec2(mod(float(j),4.),floor(float(j)*.25));
-            vec2 uv=(sub+.5)*.5-1.;
+        vec2 tile=vec2(float(i)*packing.z,0.)+cell*faceGrid.z;
+        for(int j=0;j<int(faceGrid.z*faceGrid.z);j++) {
+            vec2 sub=vec2(mod(float(j),faceGrid.z),floor(float(j)/faceGrid.z));
+            vec2 uv=2.*(sub+.5)/faceGrid.z-1.;
             float w=solid(uv)*dot(normal,normalize(faceRay(float(i),uv)));
             if(w>0.) {
-                sum+=w*SAMPLE(farther,(tile+sub+.5)/vec2(3072.,512.)).rgb;
+                sum+=w*SAMPLE(farther,(tile+sub+.5)/(packing.z*vec2(6.,1.))).rgb;
                 total+=w;
             }
         }
@@ -241,6 +277,7 @@ vec4 tap(vec2 pixel) {
 }
 void main() {
     vec2 p=floor(gl_FragCoord.xy);
+    if(stage==6){exchange(p);return;}
     if(stage==2){
         p*=2.;
         MULT=.25*(tap(p)+tap(p+vec2(1.,0.))+tap(p+vec2(0.,1.))+tap(p+vec2(1.)));return;
@@ -252,8 +289,8 @@ void main() {
     vec4 hit=trace(picked.xyz,ray,rangeAxis(side),1.e9);
     MULT=vec4(hit.w>0.?exitance(hit.xyz,picked.xyz):vec3(0.),hit.w);
     if(hit.z< -4500.) {
-        vec2 at=(hit.xy*vec2(3.,1.)+.5)/vec2(3.*liveSize.x,liveSize.y);
-        hit.z=-4000.-1000.*SAMPLE(livePaint,at).w;
+        vec4 info=recordAt(vec2(floor(hit.x*.5),hit.y),0.);
+        hit.z=info.w<=3.?-4000.-1000.*info.w:info.w==6.?2000.:info.z;
     }
     ADD=hit;
 }

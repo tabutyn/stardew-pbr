@@ -147,7 +147,7 @@ internal sealed class GpuFrame
             return p.W==0?Source:new(p.X,p.Y,p.Z);
         }
     }
-    internal View? Window;
+    internal View? Window,ProbeView;
     internal bool LiveSources;
     internal int CapturedCount,ReplaceableCount;
     internal Emitter[]? Presented;
@@ -259,7 +259,7 @@ internal sealed class GpuFrame
             PoseSnapshot.Store(ref lastPose,actors);
             Landscape=landscape;
         }
-        Fixtures.Clear();fringe.Clear();appended=0;World=scene;Window=null;LiveSources=false;Presented=null;CapturedCount=ReplaceableCount=0;
+        Fixtures.Clear();fringe.Clear();appended=0;World=scene;Window=ProbeView=null;LiveSources=false;Presented=null;CapturedCount=ReplaceableCount=0;
         if(Isolated)CaptureCeiling();
     }
 }
@@ -295,6 +295,7 @@ internal sealed partial class Lighting
         var previousYard=deferred.Yard;
         var previousSun=deferred.Sky;
         deferred.Begin(map,poses,region.Width,region.Height,window.Source,sky,window.Ambient,calibration.Eye,rgb,patch,options.Shadows,window.View.CursorGain);
+        deferred.ProbeView=region;
         deferred.InspectOcclusion=region.Mode==DisplayMode.Occlusion;
         if(!deferred.Isolated && fruit is { } f)deferred.Fixtures.Add(new(f.Position,f.Color,-FruitLight.Radius));
         if(deferred.Isolated)options=options with {Torches=false};

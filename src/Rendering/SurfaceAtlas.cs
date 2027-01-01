@@ -1,0 +1,215 @@
+using System.Numerics;
+
+namespace StardewPBR;
+
+// One record per covered native texel. The two oriented values live in
+// adjacent GPU texels. A slot is an address for this solve only. The stable
+// identity is the mesh instance, face and map-space sample, never screen XY.
+internal sealed partial class ProbeSolids
+{
+    internal const int Width=2048,Row=1024;
+    readonly ProbeLattice lattice;
+    readonly Scene scene;
+    readonly bool enclosed;
+    internal ProbeRegion Region {get;private set;}
+    ProbeRegion retained;
+    readonly Stack<int> unused=new(),bricks=new();
+    internal int ActiveCount=>Count-unused.Count;
+    internal int Retained {get;private set;}
+    internal readonly int X,Y,Z;
+    internal readonly int BX,BY;
+    internal readonly bool Sparse;
+    internal float[] Cells;
+    int used;
+    internal Vector4[] PaintData=Array.Empty<Vector4>();
+    internal int Count {get;private set;}
+    internal int Ceiling {get;private set;}=-1;
+    internal int FixedCount {get;private set;}
+    internal int Farmers {get;private set;}
+    internal int Rows=>Math.Max(1,(Count+Row-1)/Row);
+    internal int GridRows=>(used+Width-1)/Width;
+    internal long Storage=>4L*Cells.Length+16L*PaintData.Length;
+    internal ProbeSolids(ProbeLattice grid,ModelInstance[] objects,Scene source,ProbeRegion region,bool underground=false)
+    {
+        lattice=grid;scene=source;enclosed=source.Frame.Indoors || underground;
+        X=(int)grid.Span.X;Y=(int)grid.Span.Y;Z=(int)grid.Span.Z;
+        BX=(X+7)/8;BY=(Y+7)/8;
+        Sparse=(long)X*Y*Z>1000000;
+        used=Sparse?((BX*BY*((Z+7)/8)+Width-1)/Width)*Width:X*Y*Z;
+        Cells=new float[((used+Width-1)/Width)*Width];
+        Move(objects,region);
+    }
+
+    internal void Move(ModelInstance[] objects,ProbeRegion region)
+    {
+        if(region==Region)return;
+        // Keep the intersection in its existing slots. Only retiring sites
+        // enter the free list. The moving suffix is rebuilt after migration.
+        foreach(var (index,original) in covered)Cells[index]=original;
+        covered.Clear();addingLive=false;moving=null;
+        Count=Ceiling<0?FixedCount:Ceiling;
+        retained=Region;
+        Region=region;
+        Retained=0;
+        for(int i=0;i<Count;i++)
+        {
+            var p=PaintData[i*4];
+            if(p.W==0)continue;
+            var id=PaintData[i*4+3];
+            int xy=(int)id.Z;
+            if(region.Contains(xy%X,xy/X)){Retained++;continue;}
+            var index=Cell(xy%X,xy/X,(int)id.W);
+            Cells[index]=0;
+            PaintData[i*4]=default;
+            unused.Push(i);
+        }
+        if(Sparse && retained!=default)
+        {
+            // Demand edges are aligned to whole bricks. Keep a partially
+            // captured brick until the last of its map cells has left.
+            int count=BX*BY*((Z+7)/8);
+            for(int i=0;i<count;i++)
+            {
+                if(Cells[i]==0)continue;
+                int x=i%BX*8,y=i/BX%BY*8;
+                if(x<region.Right && y<region.Bottom && x+8>region.Left && y+8>region.Top)continue;
+                bricks.Push((int)Cells[i]);Cells[i]=0;
+            }
+        }
+        var source=scene;var grid=lattice;
+        int area=region.Width*region.Height;
+        Ensure(area*(enclosed?2:1));
+        foreach(var part in objects)
+        {
+            var m=part.Model;
+            Vector3 shift=part.Offset-grid.Low;
+            if(m.Max.X+shift.X<region.Left || m.Max.Y+shift.Y<region.Top ||
+                m.Min.X+shift.X>region.Right || m.Min.Y+shift.Y>region.Bottom)continue;
+            if(m.Min.X+shift.X>=retained.Left && m.Min.Y+shift.Y>=retained.Top &&
+                m.Max.X+shift.X<retained.Right && m.Max.Y+shift.Y<retained.Bottom)continue;
+            var verts=m.Vertices;var ix=m.Indices;
+            for(int j=0;j<ix.Length;j+=3)
+                Raster(verts[ix[j]]+shift,verts[ix[j+1]]+shift,verts[ix[j+2]]+shift,part.Owner);
+        }
+        if(enclosed)
+        {
+            // The cutaway ceiling has no camera pixels. Its own downward
+            // facing sheet closes the same room as the volume boundary.
+            Ceiling=Count;
+            Ensure(Count+area);
+            for(int y=region.Top;y<region.Bottom;y++)for(int x=region.Left;x<region.Right;x++)
+                Write(new(x+.5f,y+.5f,source.CeilingHeight,6),new(.78f,.76f,.73f,0),
+                    new(-Vector3.UnitZ,1),-1,0);
+        }
+        retained=default;
+        FixedCount=Count;
+    }
+
+    // A table of 8^3 bricks avoids reserving empty air above a large map.
+    // Store brick numbers, so the floating point index stays exact.
+    int Cell(int x,int y,int z)
+    {
+        if(!Sparse)return x+X*(y+Y*z);
+        int i=(x>>3)+BX*((y>>3)+BY*(z>>3));
+        if(Cells[i]==0)
+        {
+            if(bricks.TryPop(out int brick))
+            {
+                Array.Clear(Cells,brick*512,512);
+                Cells[i]=brick;
+            }
+            else {Cells[i]=used/512;used+=512;}
+            if(used>Cells.Length)Array.Resize(ref Cells,Math.Max(used+Width,Cells.Length+Math.Max(Width,Cells.Length/2/Width*Width)));
+        }
+        return (int)Cells[i]*512+(x&7)+8*(y&7)+64*(z&7);
+    }
+    void Ensure(int required)
+    {
+        if(4*required<=PaintData.Length)return;
+        int rows=Math.Max((required+Row-1)/Row,PaintData.Length/(Row*4)*5/4);
+        Array.Resize(ref PaintData,4*Row*rows);
+    }
+    // Linked hits retain crossing sheets and the surface underneath a moving
+    // body. Matching triangle halves share one record along their diagonal.
+    int Write(Vector4 p,Vector4 pigment,Vector4 n,int owner,int previous,int xy=0,int z=0)
+    {
+        Ensure(Count+1);
+        int i=4*(!addingLive && p.W!=6 && unused.TryPop(out int free)?free:Count++);
+        PaintData[i]=p;PaintData[i+1]=pigment;PaintData[i+2]=n;
+        PaintData[i+3]=new(previous,owner,xy,z);
+        return i/4+1;
+    }
+    void Add(int index,Vector4 p,Vector4 dye,Vector4 normal,int owner=-1,int xy=0,int z=0)
+    {
+        int head=(int)Cells[index];
+        if(head>0)
+        {
+            int a=4*(head-1);
+            if(PaintData[a+3].Y==owner && Vector4.DistanceSquared(PaintData[a],p)<.00001f &&
+                MathF.Abs(Vector4.Dot(PaintData[a+2] with {W=0},normal))>.999f)return;
+        }
+        if(Count>=FixedCount && addingLive && (head==0 || head<=FixedCount))covered.Add((index,head));
+        Cells[index]=Write(p,dye,normal,owner,head,xy,z);
+        if(p.W==2)Farmers++;
+    }
+
+    static Vector3 Color(uint ink)=>new Vector3(ink&255,(ink>>8)&255,(ink>>16)&255)/255;
+    void Static(int index,int owner,Vector3 p,Vector3 n,int axis,int xy,int z)
+    {
+        var f=scene.Frame;
+        int x=(int)MathF.Floor(p.X),y=(int)MathF.Floor(p.Y-p.Z);
+        if(axis==2 && f.World.RoomTrim.TryGetValue(owner,out var cap) && !cap.Cutaway)y+=cap.PaintShift;
+        Vector3 tint=new(.5f);
+        float metal=0,rough=1;
+        if((uint)x<X && (uint)y<Y)
+        {
+            int i=y*X+x;
+            if(f.World.Objects.TryGetValue(owner,out var asset) && asset.Paint.Pixel(x,y) is uint paint && paint!=0)
+                tint=Color(paint);
+            else if(f.Owner[i]==owner || MathF.Abs(scene.Height[i]-p.Z)<1.25f &&
+                Vector3.Dot(Vector3.Abs(scene.SurfaceNormal[i]),Vector3.Abs(n))>.4f)
+            {
+                tint=new Vector3(f.Rgb[i*3],f.Rgb[i*3+1],f.Rgb[i*3+2])/255;
+                var mat=scene.Materials[i];
+                metal=mat.Metal;rough=mat.Rough;
+            }
+            else if(axis==2 && (f.Underlay?[i]??0) is uint under && under!=0)tint=Color(under);
+        }
+        bool front=f.World.RoomTrim.TryGetValue(owner,out var edge) && !edge.Rear;
+        Add(index,new(p,front?7:axis==2 && MathF.Abs(p.Z)<.5f?4:5),new(tint,metal),new(n,rough),owner,xy,z);
+    }
+    int Length(int axis)=>axis==0?X:axis==1?Y:Z;
+    void Raster(Vector3 a,Vector3 b,Vector3 c,int owner,Cutout? art=null)
+    {
+        var n=Vector3.Abs(Vector3.Cross(b-a,c-a));
+        int k=n.X>n.Y?0:1;
+        if(n.Z>ProbeLattice.Component(n,k))k=2;
+        if(ProbeLattice.Component(n,k)<1e-7f)return;
+        var normal=scene.Frame.Reconstruction.Normal(Vector3.Cross(b-a,c-a));
+        if(ProbeLattice.Component(normal,k)<0)normal=-normal;
+        int u=(k+1)%3,v=(k+2)%3;
+        var lo=Vector3.Min(a,Vector3.Min(b,c));var hi=Vector3.Max(a,Vector3.Max(b,c));
+        int endU=Math.Min(Length(u),(int)MathF.Ceiling(ProbeLattice.Component(hi,u)));
+        int endV=Math.Min(Length(v),(int)MathF.Ceiling(ProbeLattice.Component(hi,v)));
+        if(hi.X<Region.Left || hi.Y<Region.Top || lo.X>Region.Right || lo.Y>Region.Bottom ||
+            lo.X>=retained.Left && hi.X<retained.Right && lo.Y>=retained.Top && hi.Y<retained.Bottom)return;
+        var f=b-a;var g=c-a;
+        float inv=1/(ProbeLattice.Component(f,u)*ProbeLattice.Component(g,v)-ProbeLattice.Component(f,v)*ProbeLattice.Component(g,u));
+        for(int j=Math.Max(0,(int)ProbeLattice.Component(lo,v));j<endV;j++)
+        for(int i=Math.Max(0,(int)ProbeLattice.Component(lo,u));i<endU;i++)
+        {
+            float s=i+.5f-ProbeLattice.Component(a,u),t=j+.5f-ProbeLattice.Component(a,v);
+            float x=(s*ProbeLattice.Component(g,v)-t*ProbeLattice.Component(g,u))*inv,y=(t*ProbeLattice.Component(f,u)-s*ProbeLattice.Component(f,v))*inv;
+            if(x<-.0001f || y<-.0001f || x+y>1.0001f)continue;
+            int depth=(int)MathF.Floor(ProbeLattice.Component(a,k)+x*ProbeLattice.Component(f,k)+y*ProbeLattice.Component(g,k));
+            if(depth==Length(k))depth--;
+            if((uint)depth>=(uint)Length(k))continue;
+            var p=lattice.Low+a+x*f+y*g;
+            int px=k==0?depth:u==0?i:j,py=k==1?depth:u==1?i:j,pz=k==2?depth:u==2?i:j;
+            if(!Region.Contains(px,py) || retained.Contains(px,py))continue;
+            int index=Cell(px,py,pz);
+            if(art!=null)Paint(index,art,p,normal);
+            else Static(index,owner,p,normal,k,px+X*py,pz);
+        }
+    }
+}

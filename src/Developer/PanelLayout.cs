@@ -26,7 +26,7 @@ internal readonly record struct PanelLayout(int Count,int Capacity,int First)
         Math.Max(0,Math.Min(header,last-Capacity+1)),header);
 }
 
-internal enum PanelSection { Camera,Views,Scene,Time,Lighting,Probes,Lab,Images,Stats }
+internal enum PanelSection { Camera,Views,Scene,Time,Lighting,Probes,Lab,Images,Stats,Grid }
 
 internal sealed class PanelNavigation
 {

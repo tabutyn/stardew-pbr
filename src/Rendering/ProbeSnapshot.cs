@@ -3,11 +3,11 @@ using System.Numerics;
 namespace StardewPBR;
 
 internal sealed record CubePicture(int Level,int X,int Y,int Z,int Width,int Height,int Depth,int Size,
-    Vector3 Position,Vector4[] Slice,Vector4[]?[] Faces,byte[]?[] Targets,bool Merged)
+    Vector3 Position,Vector4[] Slice,Vector4[]?[] Faces,byte[]?[] Targets,bool Merged,int LastLevel)
 {
     internal string Label(int face,int i)
     {
-        if(Merged)return Level==6?"L6 interval":$"L{Level} through L6";
+        if(Merged)return Level==LastLevel?$"L{Level} interval":$"L{Level} through L{LastLevel}";
         int target=Targets[face]![i];
         string hit=(target & 15) switch {
             1=>"Ground",2=>"Surface",3=>"Ceiling",4=>"Yard",5=>"Sky",6=>"Beyond map",7=>"Actor",8=>"Farmer",9=>"Ceiling light",_=>"No hit"};
@@ -30,7 +30,7 @@ internal sealed unsafe partial class ShadowDevice
     }
     internal void SelectCube(int level,Vector3 position)
     {
-        GridLevel=Math.Clamp(level,0,ProbeLattice.Levels-1);
+        GridLevel=Math.Clamp(level,0,Quality.Levels-1);
         GridPick=Vector3.Clamp(position,Vector3.Zero,new(.99999f));
         CubeView=null;imageDue=0;
         RepaintLighting();
@@ -42,7 +42,7 @@ internal sealed unsafe partial class ShadowDevice
         int x=(int)(GridPick.X*l.X),y=(int)(GridPick.Y*l.Y),z=l.Slice(GridPick.Z);
         var faces=new Vector4[]?[6];
         var g=Lattice!;
-        Vector3 position=g.Low+g.Span*l.Center(x,y,z);
+        Vector3 position=g.Center(level,x,y,z);
 
         // The merged view reads the very atlas the next pass will use.
         // The first-hit view traces only the retained faces of this node.
@@ -51,8 +51,8 @@ internal sealed unsafe partial class ShadowDevice
             int count=0;
             for(int i=0;i<6;i++)if(l.Keeps(x,y,z,i))count++;
             Unit(11);
-            Allocate(inspectRay,l.Size*Math.Max(1,count),l.Size,false);
-            Allocate(inspectHit,l.Size*Math.Max(1,count),l.Size,false);
+            int width=l.Size*Math.Max(1,count);
+            if(!InspectTexture(inspectRay,width,l.Size) || !InspectTexture(inspectHit,width,l.Size))return null;
             VolumeBind(11,null);
             number(V("stage"),5);
             int col=0;
@@ -87,19 +87,19 @@ internal sealed unsafe partial class ShadowDevice
                 ids[j]=(byte)(hit+(p.W>=l.Near && p.W<l.Far?16:0));
             }
         }
-        return new(level,x,y,z,l.X,l.Y,l.Z,l.Size,position,new Vector4[l.X*l.Y],faces,targets,MergedRays);
+        return new(level,x,y,z,l.X,l.Y,l.Z,l.Size,g.Address(level,x,y,z),new Vector4[l.X*l.Y],faces,targets,MergedRays,Quality.Levels-1);
     }
-    void FinishCubeRead(ProbeLattice.Layer l,CubePicture view,Image src)
+    void FinishCubeRead(ProbeLattice.Layer l,CubePicture view,Image src,int offset)
     {
-        int width=l.X*2*6;
-        var reduced=ReadLight(src,width,l.Y*2);
+        int step=Math.Min(l.Size,2),width=l.X*step*6;
+        var reduced=ReadLight(src,width,l.Y*step,offset);
         for(int i=0;i<view.Slice.Length;i++)
         {
 
             for(int d=0;d<6;d++)
             {
-                int a=2*(d*l.X+i%l.X+width*(i/l.X)),b=a+width;
-                view.Slice[i]+=(reduced[a]+reduced[a+1]+reduced[b]+reduced[b+1])/24;
+                int a=step*(d*l.X+i%l.X+width*(i/l.X)),b=a+width;
+                view.Slice[i]+=step==1?reduced[a]/6:(reduced[a]+reduced[a+1]+reduced[b]+reduced[b+1])/24;
             }
         }
         CubeView=view;imageDue=Environment.TickCount64+350;

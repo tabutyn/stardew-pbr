@@ -340,8 +340,6 @@ void main() {
         vec3 plane=actor?vec3(0.,0.,1.):face.xyz;
         float cover;
         gatherLight(samplePoint,plane,spill,bounce,baked,moment,cover);
-        if(group.w>0. && !actor && indirectPercent!=0 && (inspectLight==0 || inspectLight==2))
-            bounce+=slimeReturn(point,plane,group,moment);
         if(actor)bounce*=1./(1.+max(0.,point.z-glow.w)*params.x*.035);
         // Diffuse light from the open sky travels through the same angular
         // intervals as surface bounce. Occluded directions contribute only
@@ -353,8 +351,19 @@ void main() {
         float skyView=mix(1.-cover,visibility,.35)*visibility;
         vec3 skyLight=skyRadiance*skyView*clamp(.5+.5*face.z,0.,1.);
         bounce+=skyLight;
-        if(volumeCount.x>0.)bounce=mix(bounce,cubeContribution(point,face.xyz),.4);
         moment+=vec4(0.,0.,.5,1.)*dot(skyLight,vec3(.2126,.7152,.0722));
+        // Match the surface gather on the exposed side. Never apply the
+        // directional correction of the floor behind a body to its shirt.
+        if(volumeCount.x>0. && all(greaterThanEqual(point.xy,volumeRegion.xy)) &&
+           all(lessThan(point.xy,volumeRegion.zw))){
+            vec3 outside=point+face.xyz*.3/units;
+            bounce=cubeContribution(outside,face.xyz);
+            moment=vec4(0.);
+        }
+        // Translucent contact scatter is local and follows the moving body
+        // even while the next set of neighboring probes is being solved.
+        if(group.w>0. && !actor && indirectPercent!=0 && (inspectLight==0 || inspectLight==2))
+            bounce+=slimeReturn(point,plane,group,moment);
         // Scatter incident energy in the boundary layer before the
         // receiving surface applies its own material response.
         indirectAir=bounce;

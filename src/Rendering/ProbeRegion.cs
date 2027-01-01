@@ -1,0 +1,57 @@
+using System.Numerics;
+
+namespace StardewPBR;
+
+// Residency is quantized in map space. The view determines demand only.
+// Positions and pitches come from the map lattice, including in orbit.
+internal readonly record struct ProbeRegion(int Left,int Top,int Right,int Bottom)
+{
+    internal int Width=>Right-Left;
+    internal int Height=>Bottom-Top;
+    internal bool Contains(int x,int y)=>x>=Left && x<Right && y>=Top && y<Bottom;
+    internal Vector4 Bounds=>new(Left,Top,Right,Bottom);
+    internal static ProbeRegion For(ProbeLattice grid,View v)
+    {
+        const int block=64,reach=144;
+        int Edge(int value,int origin,int extent,bool upper)
+        {
+            int x=value+origin+(upper?reach+block-1:-reach);
+            return Math.Clamp((int)Math.Floor(x/(double)block)*block-origin,0,extent);
+        }
+        int w=(int)grid.Span.X,h=(int)grid.Span.Y,x=(int)grid.MapOrigin.X,y=(int)grid.MapOrigin.Y;
+        var rect=new ProbeRegion(Edge(v.X,x,w,false),Edge(v.Y,y,h,false),
+            Edge(v.X+v.Width,x,w,true),Edge(v.Y+v.Height,y,h,true));
+        return rect.Width>0 && rect.Height>0?rect:new(0,0,w,h);
+    }
+    internal static ProbeRegion Demand(ProbeLattice grid,GpuFrame data)
+    {
+        if(data.ProbeView is {} v)return For(grid,v);
+        if(data.Window is {} view)return For(grid,view);
+        // Orbit and zoom already reconstructed the winning geometry. Bound
+        // the footprint of those actual receivers, including rotated views.
+        Vector2 lo=new(float.PositiveInfinity),hi=new(float.NegativeInfinity);
+        if(data.Preview)
+        for(int y=0;y<data.Height;y+=Math.Max(1,data.Height/40))
+        for(int x=0;x<data.Width;x+=Math.Max(1,data.Width/40))
+        {
+            var p=data.Data[x+y*data.Width].Position;
+            if(p.W==0)continue;
+            Vector2 q=new(p.X,p.Y);
+            lo=Vector2.Min(lo,q);hi=Vector2.Max(hi,q);
+        }
+        if(hi.X>lo.X && hi.Y>lo.Y)
+            return For(grid,new((int)lo.X,(int)lo.Y,(int)(hi.X-lo.X)+1,(int)(hi.Y-lo.Y)+1,0,0));
+        return new(0,0,(int)grid.Span.X,(int)grid.Span.Y);
+    }
+    internal Vector4 Nodes(ProbeLattice g,int level)
+    {
+        var layer=g.Layers[level];
+        var shift=g.Phase(level);
+        Vector2 scale=new(layer.X/g.Span.X,layer.Y/g.Span.Y);
+        var a=(new Vector2(Left,Top)-shift)*scale;
+        var b=(new Vector2(Right,Bottom)-shift)*scale;
+        // Include the parent taps needed to interpolate the last active row.
+        return new(Math.Max(0,MathF.Floor(a.X)-1),Math.Max(0,MathF.Floor(a.Y)-1),
+            Math.Min(layer.X,MathF.Ceiling(b.X)+1),Math.Min(layer.Y,MathF.Ceiling(b.Y)+1));
+    }
+}

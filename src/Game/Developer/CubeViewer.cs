@@ -7,7 +7,7 @@ namespace StardewPBR;
 internal sealed partial class DeveloperPanel
 {
     static readonly string[] Compass={"East","West","South","North","Up","Down"};
-    readonly Rectangle[] faces=new Rectangle[6],gridButtons=new Rectangle[11];
+    readonly Rectangle[] faces=new Rectangle[6],gridButtons=new Rectangle[12];
     Rectangle sliceTrack;
     Texture2D? cubeTexture;
     CubePicture? cubeImage;
@@ -32,18 +32,18 @@ internal sealed partial class DeveloperPanel
         for(int i=0;i<gridButtons.Length;i++)
             if(gridButtons[i].Contains(p))
             {
-                if(i>=9)
+                if(i>=10)
                 {
-                    gpu.ShowMergedRays(i==10);
+                    gpu.ShowMergedRays(i==11);
                     live.RefreshControls();
                     return;
                 }
-                if(i<7)level=i;
+                if(i<8)level=i;
                 else if(gpu.Lattice is { } grid)
                 {
                     var layer=grid.Layers[level];
                     int n=layer.Z;
-                    pos.Z=((layer.Slice(pos.Z)+(i==7?-1:1)+n)%n)/(float)(n-1);
+                    pos.Z=((layer.Slice(pos.Z)+(i==8?-1:1)+n)%n)/(float)(n-1);
                 }
                 gpu.SelectCube(level,pos);enlarged=-1;live.RefreshControls();return;
             }
@@ -104,13 +104,15 @@ internal sealed partial class DeveloperPanel
         int toggle=Math.Min(100,Math.Max(1,(width-210)/2));
         int row=b.Top+9;
         if(toggle<60){toggle=width/2;row=top;top+=30;}
-        Button(9,new(left+(width-2*toggle)/2,row,toggle-1,26),"First hit",!gpu.MergedRays);
-        Button(10,new(left+width/2,row,toggle-1,26),"Merged",gpu.MergedRays);
-        for(int i=0;i<7;i++)
-            Button(i,new(left+width*i/7,top,width/7-2,27),$"L{i}",gpu.GridLevel==i);
+        Button(10,new(left+(width-2*toggle)/2,row,toggle-1,26),"First hit",!gpu.MergedRays);
+        Button(11,new(left+width/2,row,toggle-1,26),"Merged",gpu.MergedRays);
+        int levels=gpu.Quality.Levels;
+        Array.Clear(gridButtons,0,8);
+        for(int i=0;i<levels;i++)
+            Button(i,new(left+width*i/levels,top,width/levels-2,27),$"L{i}",gpu.GridLevel==i);
         top+=34;
-        Button(7,new(left,top,32,26),"-");
-        Button(8,new(left+width-34,top,32,26),"+");
+        Button(8,new(left,top,32,26),"-");
+        Button(9,new(left+width-34,top,32,26),"+");
         sliceTrack=default;
         if(gpu.Lattice is not { } lattice)
         {
@@ -136,7 +138,7 @@ internal sealed partial class DeveloperPanel
         top+=52;
         if(gpu.CubeView is not { } c)
         {
-            Label($"Reading slice {slice+1}    •    Grid {gpu.GridProgress} / {ProbeLattice.Schedule.Length}",left,top+14,width,Quiet,true);
+            Label($"Reading slice {slice+1}    •    Grid {gpu.GridProgress} / {gpu.GridSteps}",left,top+14,width,Quiet,true);
             return;
         }
         UploadCube(batch.GraphicsDevice,c);
@@ -161,7 +163,7 @@ internal sealed partial class DeveloperPanel
         Label($"RGB  {avg.X:0.000}  {avg.Y:0.000}  {avg.Z:0.000}",side,a+97,span,Mint);
         if(height>=145)
         {
-            string range=c.Level==6?"Far only. First hit shows closer surfaces":$"L{c.Level} through L6, after blending";
+            string range=c.Level==c.LastLevel?"Far only. First hit shows closer surfaces":$"L{c.Level} through L{c.LastLevel}, after blending";
             Label(c.Merged?range:"*  In this distance range",side,a+121,span,Quiet);
         }
         top+=Math.Max(116,height)+9;

@@ -179,16 +179,20 @@ void main() {
     vec2 cell=floor(gl_FragCoord.xy);
     if(stage==0){direct(cell);return;}
     if(stage==3) {
-        if(cell.x+cell.y*(frontSize.x/3.)>=frontSize.z){MULT=vec4(0.);return;}
-        vec2 uv=(vec2(cell.x*3.,cell.y)+.5)/frontSize.xy;
+        float site=floor(.5*cell.x);
+        if(site+cell.y*(frontSize.x/4.)>=frontSize.z){MULT=vec4(0.);return;}
+        vec2 uv=(vec2(site*4.,cell.y)+.5)/frontSize.xy;
         vec4 p=SAMPLE(frontSamples,uv);
         vec4 dye=SAMPLE(frontSamples,uv+vec2(1./frontSize.x,0.));
         vec4 face=SAMPLE(frontSamples,uv+vec2(2./frontSize.x,0.));
-        if(p.w>2.5){MULT=vec4(dye.rgb,1.);return;}
+        float owner=SAMPLE(frontSamples,uv+vec2(3./frontSize.x,0.)).y;
+        if(p.w==0.){MULT=vec4(0.);return;}
+        if(p.w==3.){MULT=vec4(dye.rgb,1.);return;}
+        if(mod(cell.x,2.)>.5)face.xyz=-face.xyz;
         vec3 distant;vec4 lobe;float sun;
-        vec3 origin=p.xyz+.45*face.xyz/vec3(1.,1.,atlas.z);
-        vec3 lit=shadeSender(origin,face.xyz,face.xyz,vec4(dye.rgb,-1.),dye.w,face.w,distant,lobe,sun);
-        MULT=vec4(lit,1.);return;
+        vec3 origin=p.xyz+.38*face.xyz/vec3(1.,1.,atlas.z);
+        vec3 lit=shadeSender(origin,face.xyz,face.xyz,vec4(dye.rgb,owner),dye.w,face.w,distant,lobe,sun);
+        MULT=vec4(lit*clamp(1.-dye.w,0.,1.),1.);return;
     }
     if(stage==2) {
         vec4 p=SAMPLE(frontSamples,(cell+.5)/frontSize.xy);
@@ -210,11 +214,12 @@ uniform sampler2D terrain, spread, closeBounce, incidentDirection;
 uniform int indirectPercent;
 uniform vec3 chart;
 uniform int inspectLight;
-uniform vec3 volumeCount,volumeLow,volumeSpan;
+uniform vec3 volumePack,volumeCount,volumeLow,volumeSpan;
+uniform vec4 volumeRegion;
 // The six packed directional fields already contain all seven ranges.
 // Clamp to texel centers within a face and a Z slice before filtering.
 vec2 volumeUV(float x,float y,float z) {
-    return (vec2(mod(z,5.),floor(z/5.))+vec2(x,y))/vec2(5.,13.);
+    return (vec2(mod(z,volumePack.x),floor(z/volumePack.x))+vec2(x,y))/volumePack.xy;
 }
 vec3 cubeContribution(vec3 point,vec3 normal) {
     vec3 q=clamp((point-volumeLow)/volumeSpan*vec3(volumeCount.xy,volumeCount.z-1.)-vec3(.5,.5,0.),vec3(0.),volumeCount-1.);
@@ -224,6 +229,7 @@ vec3 cubeContribution(vec3 point,vec3 normal) {
     for(int i=0;i<6;i++) {
         float axis=i<2?normal.x:i<4?normal.y:normal.z;
         float w=max(0.,axis*(mod(float(i),2.)==0.?1.:-1.));
+        w*=w;
         if(w==0.)continue;
         float x=(float(i)+uv.x)/6.;
         vec2 a=volumeUV(x,uv.y,z);
@@ -297,7 +303,9 @@ vec3 slimeReturn(vec3 point,vec3 plane,vec4 group,inout vec4 moment) {
             vec4 face=SAMPLE(terrain,uv);
             if(abs(face.w-filtering.w)>4. || face.z<.5)continue;
             vec2 w=mix(1.-f,f,corner);
-            light+=(SAMPLE(sentLight,uv).rgb+SAMPLE(closeBounce,uv).rgb)*w.x*w.y;
+            // Unit 14 holds directional lobes once the volume is published.
+            vec3 indirect=volumeCount.x>0.?cubeContribution(vec3(body.xy,filtering.w+.3),vec3(0.,0.,1.)):SAMPLE(sentLight,uv).rgb;
+            light+=(indirect+SAMPLE(closeBounce,uv).rgb)*w.x*w.y;
         }
         // A four-pixel probe can miss a thin wall. Trace in world space
         // against the same tilted depth views as ceiling and pose shadows.
