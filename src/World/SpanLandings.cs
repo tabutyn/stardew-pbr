@@ -73,6 +73,12 @@ internal sealed partial class SpriteLandscape
                 }
                 soil.Add(i+sign*Width);
             }
+            if(tile.Key.Family is CliffSpan.West or CliffSpan.East || CliffSpan.Grade(tile.Key))
+            {
+                int shelf=tile.Kind==ReliefKind.WestHigh?-1:1;
+                if(Dry(x+shelf,y) && (CliffSpan.Grade(tile.Key) || Math.Abs(At(x+shelf,y).Z-placement.Mount-tile.Maximum)<CliffSpan.Pitch))
+                    Meet(new(x,y,shelf,0));
+            }
             if(CliffSpan.Rising(tile.Key) || CliffSpan.SaddleModel(tile.Key))
             {
                 int dir=tile.Key.Family is CliffSpan.UpWest or CliffSpan.SaddleWest?1:-1;
@@ -264,6 +270,19 @@ internal sealed partial class SpriteLandscape
             if(!shelfFill.Contains(j) || Math.Abs(i%Width-j%Width)>1 ||
                 !Dry(j%Width,j/Width) || !region.Add(j))continue;
             boundary.Enqueue(j);
+        }
+        // A dry abutment has a fixed surface in the native layer pass.
+        // Constrain its shared corners before smoothing, so publishing the
+        // plank path cannot detach its neighbouring field.
+        int Frame(int x,int y)=>map.Tile(x,y,"Buildings");
+        foreach(int i in region)
+        {
+            int x=i%Width,y=i/Width;
+            if(grid[i].Z!=0 || Frame(x,y)>=0 || map.HasAssignment(x,y) ||
+                !Terrain.PathLanding(map.Tile(x,y,"Back"),x,y,Frame))continue;
+            for(int v=0;v<=16;v+=16)
+            for(int u=0;u<=16;u+=16)
+                ports.TryAdd((x*16+u,y*16+v),0);
         }
         // Existing slopes outside the adjustable soil have authored edges
         // too. Copy their exact vertices, including fractional approaches.

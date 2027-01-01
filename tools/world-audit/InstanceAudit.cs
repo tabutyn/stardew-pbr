@@ -112,6 +112,11 @@ static class InstanceAudit
                     seat?.Asset==asset && !map.Assigned(layer.Source) && map.ShortFoot(left/16,top/16+1,key.Id) ||
                     (CliffSpan.Alternate(asset.Key) && key.Family=="outdoorsTileSheet" &&
                         key.Id==asset.Key.Id && terrain.Landscape?.At(left/16,top/16).Asset==asset) ||
+                    map.Asset(layer.Source) is {Side:true,EndsCourse:true} toe && !map.Assigned(layer.Source) &&
+                    asset.Kind==(toe.ShelfDirection<0?ReliefKind.WestHigh:ReliefKind.EastHigh) &&
+                    terrain.Landscape?.Spans(left/16,top/16)==true && seat?.Asset==asset &&
+                    asset==terrain.Landscape.At(left/16,top/16+1).Asset &&
+                    terrain.Landscape.At(left/16,top/16-1).Asset?.Kind==asset.Kind ||
                     (CliffSpan.Corner(asset.Key) || CliffSpan.End(asset.Key)) &&
                     terrain.Landscape?.Spans(left/16,top/16)==true &&
                     terrain.Landscape.At(left/16,top/16).Asset==asset &&

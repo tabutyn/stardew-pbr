@@ -103,7 +103,7 @@ internal sealed partial class SpriteTile
             return (ReliefKind.Face,CliffSpan.EndRow(key));
         if(key.Family==CliffSpan.Base)return (ReliefKind.Face,3);
         if(CliffSpan.Middle(key))return (ReliefKind.Face,2);
-        if(CliffSpan.Corner(key))return (key.Family is CliffSpan.West or CliffSpan.SaddleWest or CliffSpan.UpWest?ReliefKind.WestHigh:ReliefKind.EastHigh,0);
+        if(CliffSpan.Corner(key))return (key.Family is CliffSpan.West or CliffSpan.WestGrade or CliffSpan.SaddleWest or CliffSpan.UpWest?ReliefKind.WestHigh:ReliefKind.EastHigh,0);
         if(key.Family==TrackBeds.East)return (ReliefKind.EastHigh,0);
         if(key.Family==TrackBeds.West)return (ReliefKind.WestHigh,0);
         if(DoubleCourse.Variant(key))return (ReliefKind.Face,1);

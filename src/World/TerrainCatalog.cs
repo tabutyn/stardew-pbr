@@ -23,10 +23,12 @@ internal static class TerrainCatalog
         yield return new(CliffSpan.Turn,346);
         yield return new(CliffSpan.Turn,396);
         for(int length=CliffSpan.Min;length<=CliffSpan.Max;length++)
-        for(int row=0;row<=length;row++)
+        for(int row=0;row<=length+2;row++)
         {
             if(row<length)
             {
+                yield return CliffSpan.Approach(-1,length,row);
+                yield return CliffSpan.Approach(1,length,row);
                 yield return new(CliffSpan.UpWest,length*CliffSpan.Stride+row);
                 yield return new(CliffSpan.UpEast,length*CliffSpan.Stride+row);
             }

@@ -44,11 +44,19 @@ internal static class CliffSpan
     internal static int EndRow(SpriteKey key)=>Remaining(key)==1?3:SpriteTile.Profile(EndSource(key)).Row==0?0:2;
     internal static bool End(SpriteKey key)=>key.Family is LeftEnd or RightEnd;
     internal static bool Rising(SpriteKey key)=>key.Family is UpWest or UpEast;
-    internal static bool Corner(SpriteKey key)=>key.Family is West or East || Rising(key) || SaddleModel(key);
+    internal const string WestGrade="westGrade",EastGrade="eastGrade";
+    internal static bool Grade(SpriteKey key)=>key.Family is WestGrade or EastGrade;
+    internal static SpriteKey Approach(int dir,int length,int row)=>
+        new(dir<0?WestGrade:EastGrade,Stride*length+row);
+    internal static bool Corner(SpriteKey key)=>Grade(key)||key.Family is West or East || Rising(key) || SaddleModel(key);
     internal static bool Middle(SpriteKey key)=>key.Family is Through or Through2;
     internal static bool Variant(SpriteKey key)=>Corner(key)||Middle(key)||End(key)||key.Family is Base or Shoulder;
     internal static SpriteKey Side(int direction,int length,int row)=>
         new(direction<0?West:East,length*Stride+row);
+
+    // Last two rows of the kit connect the high shelf to a neighbouring
+    // straight return one half-tread higher or lower. The foot stays put.
+    internal static SpriteKey Link(int side,int length,int sign)=>Side(side,length,length+(sign>0?1:2));
 
     internal static SpriteKey? ThroughKey(SpriteKey key)
     {
@@ -109,7 +117,11 @@ internal sealed partial class SpriteLandscape
                 !head.Side && !Straight(head) && !Shoulder(head))continue;
             int end=y+1;
             while(end<Height && At(x,end).Asset is {Kind:ReliefKind.Face,Row:>0,StartsCourse:false} body &&
-                  body.ShelfDirection==head.ShelfDirection && !DoubleCourse.Variant(body.Key))end++;
+                  body.ShelfDirection==head.ShelfDirection && !DoubleCourse.Variant(body.Key))
+            {
+                end++;
+                if(head.Side && body.EndsCourse)break;
+            }
             if(end-y is <CliffSpan.Min or >CliffSpan.Max || At(x,end-1).Asset is not {EndsCourse:true})continue;
             bool valid=true;
             for(int j=y;j<end;j++)
@@ -283,6 +295,30 @@ internal sealed partial class SpriteLandscape
                 grid[i].Asset?.Barrier==true)Set(x,y,SpriteTile.Get(key),0);
         }
         LevelConnectedRims(crests,region,map);
+        // A repeated terminal between two aligned side profiles is a
+        // continuation, not another descent. Require both full-width
+        // sockets and the same lower field. The native frame supplies
+        // the colour even where the through shape supplies the body.
+        for(int i=Width;i<grid.Length-Width;i++)
+        {
+            if(grid[i].Asset is not {EndsCourse:true,Side:true} toe || spans.Contains(i) ||
+                stairReturns.ContainsKey(i) || map.HasAssignment(i%Width,i/Width))continue;
+            int side=toe.ShelfDirection;
+            var above=grid[i-Width];var below=grid[i+Width];
+            var kind=side<0?ReliefKind.WestHigh:ReliefKind.EastHigh;
+            if(above.Asset?.Kind!=kind || below.Asset?.Kind!=kind ||
+                above.Mount!=below.Mount || above.Asset.Minimum!=0 || below.Asset.Minimum!=0 ||
+                above.Asset.Boundary is not {Rear:false} || below.Asset.Boundary is not {Rear:false} ||
+                map.HasAssignment(i%Width,i/Width-1) || map.HasAssignment(i%Width,i/Width+1))continue;
+            var next=below.Asset;
+            float delta=next.Maximum-above.Asset.Maximum;
+            if(MathF.Abs(delta)==CliffSpan.Foot && above.Asset.Key.Family is CliffSpan.West or CliffSpan.East)
+                next=SpriteTile.Get(CliffSpan.Link(side,above.Asset.Key.Id/CliffSpan.Stride,Math.Sign(delta)));
+            else if(delta!=0)continue;
+            var placement=below with {Asset=next};
+            if(VerticalGap(above,placement)==0 && VerticalGap(placement,below)==0)
+                Set(i%Width,i/Width,next,below.Mount);
+        }
         MountPrecedingCourses();
 
         static bool Straight(SpriteTile body)

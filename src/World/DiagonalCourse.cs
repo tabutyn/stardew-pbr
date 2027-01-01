@@ -59,7 +59,8 @@ internal sealed partial class SpriteLandscape
                     SpriteTile.Profile(new(s.Family,s.Id)).Kind is not (ReliefKind.Face or ReliefKind.Cap) ||
                     rows>0 && s.Family=="outdoorsTileSheet" && s.Id is 425 or 747)break;
                 rows++;
-                if(!piece.EndsCourse || half!=0 && At(j%Width,j/Width+1).Asset is {EndsCourse:true,Side:false})continue;
+                if(!piece.EndsCourse || At(j%Width,j/Width+1).Asset is {EndsCourse:true,Side:false} &&
+                    (half!=0 || At(j%Width,j/Width+2).Asset==null))continue;
                 if(rows>=CliffSpan.Min && At(j%Width,j/Width+1).Asset==null)
                     landing=At(j%Width,j/Width+1).Z;
                 else rows=0;
@@ -143,6 +144,48 @@ internal sealed partial class SpriteLandscape
                     grid[i]=new(part,0){Seat=mount,Connected=true};
                     grades.Remove(i);approaches.Remove(i);spans.Add(i);
                 }
+            }
+        }
+
+        // The last diagonal column can turn onto a shorter, parallel
+        // shelf. Its inside socket descends one full pixel per row. Only
+        // use a graded return when every stone and both end sockets fit.
+        foreach(int first in spans.OrderBy(i=>i).ToArray())
+        {
+            if(grid[first].Asset?.Key.Family!=DiagonalCourse.Cap)continue;
+            int dx=DiagonalCourse.Mirrored(grid[first].Asset!.Key)?-1:1;
+            int x=first%Width+dx,start=first/Width+1;
+            if((uint)x>=Width || At(x,start).Asset is not {Side:true,StartsCourse:true} turn ||
+                turn.ShelfDirection!=dx || At(x,start-1).Asset!=null)continue;
+            var kind=dx<0?ReliefKind.WestHigh:ReliefKind.EastHigh;
+            int length=0;
+            for(int y=start;y<Height && length<=CliffSpan.Max;y++)
+            {
+                var stamp=At(x,y).Asset;
+                if(stamp==null || spans.Contains(y*Width+x) || map.HasAssignment(x,y) ||
+                    stairReturns.ContainsKey(y*Width+x) || map.Tracks.Contains(x,y) ||
+                    (length<4?stamp.ShelfDirection!=dx || stamp.Row!=length:
+                    stamp.Kind!=kind || stamp.Boundary is not {Rear:false}))break;
+                length++;
+            }
+            if(length is <CliffSpan.Min or >CliffSpan.Max)continue;
+            var baseStone=At(x,start+length);
+            if(baseStone.Asset is not {Kind:ReliefKind.Cap} || grid[first].Mount-baseStone.Mount!=16*length)continue;
+            Placement Part(int j)=>baseStone with {Asset=SpriteTile.Get(CliffSpan.Approach(dx,length,j)),Connected=true};
+            if(VerticalGap(Part(length-1),baseStone)!=0)continue;
+            bool fit=true;
+            for(int j=0;j<length && fit;j++)
+            {
+                var other=At(x-dx,start+j);
+                fit=other.Asset!=null && DiagonalCourse.Model(other.Asset.Key) &&
+                    (dx<0?HorizontalGap(Part(j),other):HorizontalGap(other,Part(j)))==0;
+            }
+            if(!fit)continue;
+            for(int j=0;j<length;j++)
+            {
+                int i=(start+j)*Width+x;
+                grid[i]=Part(j);
+                grades.Remove(i);approaches.Remove(i);spans.Add(i);
             }
         }
 

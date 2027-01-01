@@ -238,7 +238,7 @@ sealed class TileAuthor
             float low=Math.Min(Math.Min(t,s),Math.Min(west?b.A:a.B,west?b.D:a.C));
             // A corner block stands on its own foundation, also behind
             // the adjacent front face where its visible foot is higher.
-            if(Key.Family is CliffSpan.West or CliffSpan.East)low=0;
+            if(Key.Family is CliffSpan.West or CliffSpan.East || CliffSpan.Grade(Key))low=0;
             if(s+1<=t || t==low && s==low)continue;
             Vector3 h0=new(x,y+t,t),h1=new(x,y+1+s,s);
             Vector3 l0=new(x,h0.Y,low),l1=new(x,h1.Y,low);
@@ -385,11 +385,20 @@ sealed class TileAuthor
         if(CliffSpan.Corner(Key))
         {
             int length=Key.Id/CliffSpan.Stride,row=Key.Id%CliffSpan.Stride;
+            if(CliffSpan.Grade(Key))
+            {
+                // Along the wall, the inner edge is vertical. The outer
+                // grass follows a single incline to the next low crest.
+                int runout=16*(length-row)-v;
+                if(Outside(Key.Family==CliffSpan.WestGrade?15-column:column))return runout;
+                return Rise+runout*(16*length-Rise)/(16f*length);
+            }
             if(CliffSpan.Rising(Key))v=16-v;
             float high=CliffSpan.Rise(length);
             float along=row==0 ? high-(Rise-SpriteTile.ProfileHeight(56-v)):
                 Math.Max(0,high-(16*row+v)*CliffSpan.Pitch/16);
             int edgeColumn=Key.Family is CliffSpan.West or CliffSpan.UpWest?15-column:column;
+            if(row>length)high+=(row==length+1?1:-1)*CliffSpan.Foot*v/16;
             return Outside(edgeColumn)?along:high;
         }
         if(DoubleCourse.Variant(Key))

@@ -261,6 +261,50 @@ internal static class ConnectedCourseChecks
                 ridge.Socket(4*16,(back-1)*16).A==0,
                 $"a {count}-frame {(mirror?"east":"west")} arm carries a level return across the turn");
         }
+        foreach(int dx in new[]{-1,1})
+        {
+            int first=dx<0?2:6,t=dx<0?294:291;
+            var corner=Build(10,18,b=>
+            {
+                for(int k=0;k<4;k++)
+                    Stack(b,first-dx*k,5-k,dx<0?425:747,493,518,493,518,493,518,493,575,600);
+                int rim=dx<0?394:391;
+                Stack(b,first+dx,6,t,t+25,t+50,t+75,rim,rim,rim,rim,rim,dx<0?444:441);
+            });
+            bool ok=true;
+            for(int k=0;k<9;k++)
+            {
+                var section=corner.At(first+dx,6+k);
+                var face=corner.At(first,6+k);
+                ok&=section.Asset?.Key==CliffSpan.Approach(dx,9,k) &&
+                    SpriteLandscape.VerticalGap(section,corner.At(first+dx,7+k))==0 &&
+                    (dx<0?SpriteLandscape.HorizontalGap(section,face):SpriteLandscape.HorizontalGap(face,section))==0;
+            }
+            check(ok,$"a mirrored double foot carries one continuous diagonal onto the shorter side shelf ({dx})");
+
+            var extra=Build(10,16,b=>
+            {
+                // Repeat the terminal on the high side. A straight
+                // continuation on the other side of it owns both edges.
+                int side=dx<0?394:391;
+                Stack(b,first+dx,2,t,t+25,t+50,t+50,t+25,t+50,t+75,t+75,side,t+75,side,side,side,side);
+                for(int x=first;x>=0 && x<10;x-=dx)
+                    Stack(b,x,2,468,493,518,493,518,493,543);
+            });
+            var last=extra.At(first+dx,8);
+            check(last.Asset?.Key==CliffSpan.Side(dx,7,6) &&
+                Enumerable.Range(8,4).All(y=>SpriteLandscape.VerticalGap(
+                    extra.At(first+dx,y),extra.At(first+dx,y+1))==0),
+                $"surplus side toes beside a complete wall match both sockets ({dx})");
+            foreach(int count in new[]{7,8})
+            {
+                var turn=new SpriteLandscape.Placement(SpriteTile.Get(CliffSpan.Side(dx,count,count-1)),0);
+                var link=new SpriteLandscape.Placement(SpriteTile.Get(CliffSpan.Link(dx,count,count==7?1:-1)),0);
+                var rim=new SpriteLandscape.Placement(SpriteTile.Get(new(SpriteTile.TallRim,dx<0?394:391)),0);
+                check(SpriteLandscape.VerticalGap(turn,link)==0 && SpriteLandscape.VerticalGap(link,rim)==0 &&
+                    link.Asset!.Minimum==0,$"a {count}-frame turn meets the two-level return without lifting the toe ({dx})");
+            }
+        }
         var bend=Build(9,48,b=>
         {
             for(int x=0;x<4;x++)Stack(b,x,2,468,493,518,493,518,493,518,543);
