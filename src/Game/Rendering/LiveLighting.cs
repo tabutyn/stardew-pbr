@@ -396,7 +396,7 @@ internal sealed class LiveLighting
     internal static float CursorGain=>Game1.currentLocation is { } location
         ?RenderSettings.Current.OrbPower(LocalSky.Read(location)):0;
 
-    static bool Directed=>SceneExposure.Directed(Game1.eventUp || Game1.CurrentEvent!=null,
+    internal static bool Directed=>SceneExposure.Directed(Game1.eventUp || Game1.CurrentEvent!=null,
         Game1.CurrentEvent?.playerControlSequence==true);
 
     // During SMAPI's post-load countdown the native game can already draw.

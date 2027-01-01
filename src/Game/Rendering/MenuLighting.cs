@@ -24,7 +24,20 @@ internal sealed class MenuLighting : IDisposable
     readonly record struct Layer(Texture2D Texture,V2 At,V2 Right,V2 Down,V2 Uv,V2 Span,float Opacity,MenuClip Clip);
     readonly record struct BatchState(SpriteBatch Batch,SpriteSortMode Sort,BlendState Blend,SamplerState Sampler,
         DepthStencilState Depth,RasterizerState Raster,Effect Effect,Matrix? Transform);
-    sealed record Atlas(uint[] Pixels);
+    sealed record Atlas(uint[] Pixels)
+    {
+        // Keep only the most recent expression per live texture. Speech,
+        // blinking, shake and UI scale need no new mesh for the same crop.
+        PortraitMesh? frame;
+        internal PortraitMesh Expression(int stride,Rectangle source)
+        {
+            if(frame==null || frame.X!=source.X || frame.Y!=source.Y ||
+                frame.Width!=source.Width || frame.Height!=source.Height)
+                frame=new(Pixels,stride,source.X,source.Y,source.Width,source.Height);
+            return frame;
+        }
+    }
+    bool portraitField;
     readonly ConditionalWeakTable<Texture2D,Atlas> atlases=new();
     readonly HashSet<Type> logged=new();
     readonly RenderTargetBinding[] binding=new RenderTargetBinding[1];
@@ -180,6 +193,32 @@ internal sealed class MenuLighting : IDisposable
         }
     }
 
+    // Follow the exact texture Stardew selects in DialogueBox.drawPortrait,
+    // including a dialogue-specific override. Never guess a face from size.
+    int Portrait(out Rectangle source,out Rectangle bounds)
+    {
+        source=bounds=default;
+        if(capturedMenu is not DialogueBox {characterDialogue:{ } line})return -1;
+        var texture=line.overridePortrait??line.speaker?.Portrait;
+        if(texture==null)return -1;
+        for(int i=current.Count-1;i>=0;i--)
+        {
+            var s=current[i];
+            if(s.Texture!=texture)continue;
+            var a=V2.Min(s.Uv,s.Uv+s.Span);
+            source=new((int)MathF.Round(a.X),(int)MathF.Round(a.Y),
+                (int)MathF.Round(Math.Abs(s.Span.X)),(int)MathF.Round(Math.Abs(s.Span.Y)));
+            if(source.Width is <2 or >512 || source.Height is <2 or >512 ||
+                !texture.Bounds.Contains(source))continue;
+            var lo=s.At+V2.Min(s.Right,V2.Zero)+V2.Min(s.Down,V2.Zero);
+            var hi=s.At+V2.Max(s.Right,V2.Zero)+V2.Max(s.Down,V2.Zero);
+            int x=(int)MathF.Floor(lo.X),y=(int)MathF.Floor(lo.Y);
+            bounds=new(x,y,(int)MathF.Ceiling(hi.X)-x,(int)MathF.Ceiling(hi.Y)-y);
+            if(bounds.Width is >0 and <=1024 && bounds.Height is >0 and <=1024)return i;
+        }
+        return -1;
+    }
+
     [EventPriority(EventPriority.High)]
     void End(object? sender,RenderedActiveMenuEventArgs args)
     {
@@ -201,21 +240,41 @@ internal sealed class MenuLighting : IDisposable
             if(current.Count==0 || capturedMenu!=Game1.activeClickableMenu)return;
             int width=target?.Width??viewport.Width,height=target?.Height??viewport.Height;
             if(width<16 || height<16)return;
-            bool resized=field==null || scale==null || width!=(int)lastSize.X || height!=(int)lastSize.Y;
+            var pointer=new V2(Game1.getMouseX(true)*width/(float)Math.Max(1,Game1.uiViewport.Width),
+                Game1.getMouseY(true)*height/(float)Math.Max(1,Game1.uiViewport.Height));
+            current.RemoveAll(sprite=>Cursor(sprite,pointer));
+            int face=Portrait(out var source,out var dest);
+            // A portrait is small enough for one lighting sample per screen
+            // pixel. Leave the rest of the dialogue, including text, native.
+            if(face<0)dest=new Rectangle(0,0,width,height);
+            else
+            {
+                pointer-=new V2(dest.X,dest.Y);
+                // Text types in one glyph at a time. Only overlapping
+                // draws after the face can change its visible samples.
+                current.RemoveRange(0,face);
+                face=0;
+                current.RemoveAll(s=>{
+                    var lo=s.At+V2.Min(s.Right,V2.Zero)+V2.Min(s.Down,V2.Zero);
+                    var hi=s.At+V2.Max(s.Right,V2.Zero)+V2.Max(s.Down,V2.Zero);
+                    return hi.X<=dest.X || hi.Y<=dest.Y || lo.X>=dest.Right || lo.Y>=dest.Bottom;
+                });
+            }
+            bool resized=field==null || scale==null || portraitField!=(face>=0) ||
+                width!=(int)lastSize.X || height!=(int)lastSize.Y ||
+                face>=0 && (dest.Width!=field.Width || dest.Height!=field.Height);
             if(resized)
             {
                 DisposeTargets();
-                field=new(width,height);
+                portraitField=face>=0;
+                field=new(dest.Width,dest.Height,nativePixels:portraitField);
                 lastSize=new(width,height);
                 scale=new(device,field.Width,field.Height);
                 highlight=new(device,field.Width,field.Height);
                 scaleColors=new Color[field.Cells.Length];
                 highlightColors=new Color[scaleColors.Length];
             }
-            var pointer=new V2(Game1.getMouseX(true)*width/(float)Math.Max(1,Game1.uiViewport.Width),
-                Game1.getMouseY(true)*height/(float)Math.Max(1,Game1.uiViewport.Height));
             var relief=field!;
-            current.RemoveAll(sprite=>Cursor(sprite,pointer));
             var shot=capturedMenu is TitleMenu opening?Shot(opening,height):default;
             bool changed=titleShot!=shot;
             titleShot=shot;
@@ -224,11 +283,23 @@ internal sealed class MenuLighting : IDisposable
                 relief.Clear();
                 coins.Clear();
                 var title=capturedMenu as TitleMenu;
-                var gold=Context.IsWorldReady?ItemRegistry.GetData("(O)GoldCoin"):null;
+                var gold=face<0 && Context.IsWorldReady?ItemRegistry.GetData("(O)GoldCoin"):null;
                 var goldAtlas=gold?.GetTexture();
                 var goldFrame=gold?.GetSourceRect();
-                foreach(var sprite in current)
+                for(int i=0;i<current.Count;i++)
                 {
+                    var sprite=current[i];
+                    if(face>=0)
+                    {
+                        var clip=sprite.Clip;
+                        if(clip!=default)clip=new(clip.Left-dest.X,clip.Top-dest.Y,clip.Right-dest.X,clip.Bottom-dest.Y);
+                        var atlas=atlases.GetValue(sprite.Texture,Read);
+                        relief.Stamp(new(atlas.Pixels,sprite.Texture.Width,sprite.Texture.Height,
+                            sprite.At-new V2(dest.X,dest.Y),sprite.Right,sprite.Down,sprite.Uv,sprite.Span,
+                            sprite.Opacity,i==face?MenuLayer.Icon:MenuLayer.Ink,clip),
+                            i==face?atlas.Expression(sprite.Texture.Width,source):null);
+                        continue;
+                    }
                     var layer=Kind(sprite,title,width,height);
                     if(!shot.Allows(layer))continue;
                     var pixels=atlases.GetValue(sprite.Texture,Read).Pixels;
@@ -254,7 +325,6 @@ internal sealed class MenuLighting : IDisposable
                 Shade(relief,pointer);
             lastVersion=relief.Version;lastMode=mode;lastPointer=pointer;
 
-            var dest=new Rectangle(0,0,width,height);
             if(shot.UseLens && target!=null && !lensFailed && aperture.Enabled && mode==DisplayMode.Lit && target.Bounds==viewport.Bounds)
             {
                 var screen=target;
@@ -380,7 +450,7 @@ internal sealed class MenuLighting : IDisposable
 
     void Shade(MenuRelief relief,V2 pointer)
     {
-        float radius=Math.Clamp(lastSize.X*.44f,264,880);
+        float radius=portraitField?Math.Max(relief.Width,relief.Height)*1.35f:Math.Clamp(lastSize.X*.44f,264,880);
         if(mode==DisplayMode.Lit && GpuComposite.Active)
         {
             gpuMenu.Interface(relief,pointer,radius,titleShot.Stage==TitleStage.None?1:titleShot.Visibility);

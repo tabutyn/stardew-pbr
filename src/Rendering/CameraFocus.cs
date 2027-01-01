@@ -110,6 +110,44 @@ internal readonly record struct FocusView(int X, int Y, Vector3 Subject,float? D
         return new(x,y,new Vector3((px>>2)+.5f,row+z,z));
     }
 
+    // Scripted shots can pan away from the player. Work in the captured
+    // map's coordinates, independent of the cursor, viewport and occluders.
+    internal static FocusView AtFarmer(Scene scene,ReadOnlySpan<Cutout> actors,int x,int y,float footX,float footY)
+    {
+        Cutout? player=null;
+        float nearest=float.PositiveInfinity;
+        foreach(var pose in actors)
+        {
+            if(!pose.IsFarmer || pose.IsHeldTool || pose.IsCarried || pose.Top==0)continue;
+            float d=Vector2.DistanceSquared(new(footX,footY),new(pose.AnchorX,pose.AnchorY));
+            if(d>=nearest)continue;
+            nearest=d;
+            player=pose;
+        }
+        if(player!=null)
+        {
+            // Choose a painted torso texel, even when the center falls in
+            // a hole in the animation. Use the same depth as the lens map.
+            int cx=player.X,cy=player.Y-(player.Top+1)/2;
+            int best=int.MaxValue;
+            Vector3 subject=default;
+            for(int row=player.Y-player.Top;row<player.Y;row++)
+            for(int col=player.Left;col<player.Left+player.Width;col++)
+            {
+                int d=(col-cx)*(col-cx)+(row-cy)*(row-cy);
+                if(d>=best || !player.Covers(col,row))continue;
+                float z=scene.ActorHeight(player,col,row);
+                subject=new(col+.5f+player.OffsetX*.25f,row+.5f+player.OffsetY*.25f+z,z);
+                best=d;
+            }
+            if(best!=int.MaxValue)return new(x,y,subject);
+        }
+        // A hidden or off-camera actor has no draw packet. Keep their actual
+        // map position and estimate chest height above the supporting floor.
+        float floor=scene.FootSupport(Math.Clamp((int)footX,0,scene.W-1),Math.Clamp((int)footY,1,scene.H));
+        return new(x,y,new(footX,footY+floor,floor+14));
+    }
+
     // Also return the distance to the next actor texel boundary. A single
     // source pixel can straddle two frame pixels as an actor moves.
     internal static (float Height,float Row) Sample(Scene scene,ReadOnlySpan<Cutout> actors,int px,int py,ref int span)

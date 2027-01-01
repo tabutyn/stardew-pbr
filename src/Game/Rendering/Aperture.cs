@@ -31,9 +31,17 @@ internal sealed class Aperture
     FocusView Focus(Scene scene,Cutout[] actors)
     {
         var area=scene.Frame.Area;
+        int x=Game1.viewport.X-area.X*4,y=Game1.viewport.Y-area.Y*4;
+        if(LiveLighting.Directed)
+        {
+            // A cut must lock immediately. Discard pre-event easing so the
+            // first ordinary frame starts a fresh cursor focus as well.
+            distance=default;
+            var feet=Game1.player.GetBoundingBox();
+            return FocusView.AtFarmer(scene,actors,x,y,feet.Center.X*.25f-area.X,feet.Bottom*.25f-area.Y);
+        }
         var mouse=lighting.Aim;
-        var view=FocusView.AtCursor(scene,actors,Game1.viewport.X-area.X*4,Game1.viewport.Y-area.Y*4,
-            mouse.X,mouse.Y);
+        var view=FocusView.AtCursor(scene,actors,x,y,mouse.X,mouse.Y);
         var calibration=scene.Frame.Reconstruction;
         float origin=CameraFocus.SourceDepth(area.Y,0,calibration);
         return view with {Distance=Approach(view.Depth(calibration),origin)};

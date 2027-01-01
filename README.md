@@ -8,6 +8,8 @@ This experimental SMAPI mod adds live lighting and depth of field indoors and ou
 
 The title screen and open game menus use their native sprites for surface normals, metalness, roughness and depth. Move the pointer to aim the menu light. Interactive menus keep their text in focus. In menus, **Q** compares the artwork and **C** cycles through the material channels. The occlusion map appears in world views. Choose **X → Graphics → Scene → Aperture camera** in the world to change focus effects. The renderer prepares the destination scene during save loading and door transitions so the first revealed world frame already has lighting.
 
+In dialogue, the speaker’s current portrait gets a fine relief mesh and a normal map. Each visible source pixel contributes two triangles. Contours and painted shading estimate depth. Move the pointer across the portrait to change the light, or select the normal view with **C**. Text and the dialogue frame keep their native graphics.
+
 1. Install SMAPI 4.5.2 for Stardew Valley 1.6.15.
 2. Build the mod as described below or unpack the test ZIP. Put the StardewPBR folder in Mods. Check that StardewPBR.dll and manifest.json are directly inside that folder.
 3. Launch through SMAPI and go outdoors on your farm. Allow a moment for surface maps and torch lighting to build. Held tools cast a shadow from the current swing pose.
@@ -45,7 +47,7 @@ Use **Q** to switch rendering. **Scene** groups the aperture camera, fish and or
 
 | Control | Default | Effect |
 | --- | --- | --- |
-| Aperture camera | On | Focus follows the cursor. |
+| Aperture camera | On | Follows the farmer in cutscenes and the cursor during play. |
 | Visible fish | On | Show fish and their underwater shadows in RGB, and inspect moving fish in Normal. |
 | Time of day | Live | Auto sweeps from 6 AM to 2 AM and back in 24 seconds. Use game clock ends the preview. |
 | Occlusion | 100% | Try 0% for no contact shading, 250% for stronger shading or 600% to inspect edges. |
@@ -99,7 +101,7 @@ Use **X → Graphics → Inspection views**. In **Direct light**, check the wind
 
 ### How the aperture works
 
-Sixteen orthographic views form a ring with a 0.35° radius and converge at the focus plane. The cursor sets the target distance and the lens eases toward it in the world and in menus. The ring is rotated slightly so even a straight fence gets sixteen different offsets along each axis. The game draws and lights the world once. The GPU projects that frame through a shared depth mesh into sixteen smaller views and combines them. The full-resolution image stays sharp at the focus plane.
+Sixteen orthographic views form a ring with a 0.35° radius and converge at the focus plane. During scripted cutscenes the focus plane follows the farmer’s painted torso immediately, even when a pan or foreground object crosses the screen. If no farmer pixels are available, the lens estimates chest height from the farmer’s map position. During ordinary play and player-controlled festivals, the cursor sets the target and the lens eases toward it. The ring is rotated slightly so even a straight fence gets sixteen different offsets along each axis. The game draws and lights the world once. The GPU projects that frame through a shared depth mesh into sixteen smaller views and combines them. The full-resolution image stays sharp at the focus plane.
 
 In crowded views, lighting and aperture share the current frame’s depth. The CPU can prepare lens geometry while shading the scene. Adjacent samples on the same side of focus can share a strip when the projected difference is less than a quarter of a game pixel. The limit is tighter near focus.
 

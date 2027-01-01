@@ -114,6 +114,27 @@ internal static unsafe class CompositeChecks
             ui.Interface(menu,new(2,2),300,1);
             gpu.Composite(ui,dest);
             check((Read(dest.Emit)[0]&255)>0 && Read(dest.Color)[1]==0xffffffff,"GPU menu pass shades material and preserves empty pixels");
+            {
+                var face=new MenuRelief(w,h,true);
+                var pixels=new uint[64*64];
+                for(int y=4;y<60;y++)for(int x=10;x<54;x++)
+                    pixels[64*y+x]=x<32?0xff8290a0:0xffb8bada;
+                var meshFace=new PortraitMesh(pixels,64,0,0,64,64);
+                face.Stamp(new(pixels,64,64,new(96,26),new(128,0),new(0,128),default,new(64,64),1,MenuLayer.Icon),meshFace);
+                const int test=90*w+118;
+                uint[] RenderFace(int x)
+                {
+                    ui.Interface(face,new(x,90),175,1);
+                    gpu.Composite(ui,dest);
+                    return Read(dest.Color);
+                }
+                var l=RenderFace(56);
+                var r=RenderFace(180);
+                var expected=MenuRelief.Light(face.Cells[test],new(-62.5f,-.5f),175);
+                check(l[0]==0xffffffff && (l[test]&255)>(r[test]&255)+15 &&
+                    Math.Abs((l[test]&255)-expected.Scale*255)<=1,
+                    $"portrait GPU relief follows pointer and agrees with mesh lighting ({l[test]&255}/{r[test]&255}, expected {expected.Scale*255:F1})");
+            }
             var panel=new MeshBuilder();
             panel.Quad(new(0,0,0),new(12,0,0),new(12,0,22),new(0,0,22));
             var mesh=panel.Finish();

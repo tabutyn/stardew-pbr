@@ -203,19 +203,26 @@ void main() {
     if(preview==2) {
         vec2 uv=p*vec2(2.0,1.0)+vec2(.5);
         vec4 norm=SAMPLE(receivers,uv/dims.xy);
-        vec3 material=SAMPLE(receivers,(uv+vec2(1.0,0.0))/dims.xy).xyz;
+        vec4 material=SAMPLE(receivers,(uv+vec2(1.0,0.0))/dims.xy);
         float gain=1.0, shine=0.0;
         if(dot(norm.xyz,norm.xyz)>0.0) {
 
             vec2 offset=(center.xyz.xy-gl_FragCoord.xy*material.z)/center.z;
             float fall=max(0.0,1.0-dot(offset,offset));
-            vec3 l=normalize(vec3(offset,.96));
+            bool portrait=material.w>0.;
+            float height=portrait?max(.18,.34-(material.w-1.)/center.z):.96;
+            vec3 l=normalize(vec3(offset,height));
             float nl=max(0.0,dot(norm.xyz,l));
             float spec=specular(norm.xyz,l,norm.w,material.x,nl);
             float reflection=material.y>.5?min(.82,spec*.24):
                 norm.w>.9?min(.47,spec*.14):min(.20,spec*.068);
             gain=min(1.0,.86+fall*nl*.16);
             if(material.x!=1.0)shine+=fall*(nl*.027+reflection);
+            if(portrait) {
+                float key=max(0.,dot(norm.xyz,vec3(-.48,-.60,.64)));
+                gain=min(1.,.59+.34*key+.26*fall*nl);
+                shine=.026*key+fall*(.04*nl+min(.12,.42*spec));
+            }
         }
         MULT=vec4(vec3(mix(1.0,gain,dims.z)),1.0);
         ADD=vec4(vec3(1.0,.78,.52)*shine*dims.z,1.0);

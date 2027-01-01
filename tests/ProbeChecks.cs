@@ -945,13 +945,14 @@ internal static class ProbeChecks
             int expected=0,matched=0,spill=0,reach=0;
             for(int v=84;v<h;v++)for(int u=0;u<w;u++)
             {
-                // Trace from a floor pixel to the pane at Y=80.
-                var hit=new Vector3(u+.5f,v+.5f,0)+ray*((80-v-.5f)/ray.Y);
-                int col=(int)MathF.Floor(hit.X-152),row=(int)MathF.Floor(32-hit.Z);
-                bool paneOpen=(uint)col<16 && (uint)row<32 && paneData[1+row*16+col].X>0;
+                // Pane transmission is bilinear at the edges. Check the
+                // physical ray against the same fractional glass aperture
+                // as moving receivers, including the half-texel fringe.
+                float transmission=packet.Windows.Coverage(new(u+.5f,v+.5f,0),ray);
+                bool paneOpen=transmission>=.5f;
                 bool lit=(patch[v*w+u]&255)>15;
                 if(paneOpen)expected++;
-                if(lit && !paneOpen)spill++;
+                if(lit && transmission==0)spill++;
                 if(lit && paneOpen){matched++;reach=Math.Max(reach,v);}
             }
             check(expected>0 && matched>.98f*expected && spill==0 && reach>lastReach,

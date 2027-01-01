@@ -142,6 +142,18 @@ internal static class ApertureTests
         map.Update(scene,actors,view);
         check(Front(map,82,52)>0 && Front(map,16,64)==0,
             "the farmer can go out of focus while the cursor rests on the ground");
+        var blocker=new Cutout(21,29,6,24);
+        blocker.Paint(20,13);
+        var shot=FocusView.AtFarmer(scene,new[]{blocker,actor},-3,5,21,26);
+        check(shot.Subject.Y==onActor.Subject.Y && shot.Subject.Z==onActor.Subject.Z && shot.X==-3 && shot.Y==5 &&
+            shot.Depth(default)==onActor.Depth(default),"scripted camera targets the farmer through a foreground occluder and pan");
+        var hidden=FocusView.AtFarmer(scene,Array.Empty<Cutout>(),100,150,21.5f,26);
+        check(hidden.Subject==new Vector3(21.5f,26,14),"off-camera farmer focus stays at the player's map position");
+        var walk=new Cutout(18,21,6,24){IsFarmer=true};
+        walk.Paint(18,11);
+        var moving=FocusView.AtFarmer(scene,new[]{actor,walk},0,0,18,21);
+        check(moving.Subject.X==18.5f && moving.Subject.Z==scene.ActorHeight(walk,18,11) &&
+            moving.Depth(default)!=shot.Depth(default),"scripted walking follows the current player's moving body");
         map.Update(scene,actors,onActor);
         check(Front(map,81,52)!=0 && Front(map,82,51)==0 && Front(map,85,54)==0 &&
             Front(map,86,52)!=0 && Front(map,83,55)!=0,

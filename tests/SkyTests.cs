@@ -24,6 +24,9 @@ internal static class SkyTests
         var hole=new Vector4[WindowLight.Stride];
         hole[0]=new(0,0,16,0);hole[1+8*16]=Vector4.One;
         var pane=new WindowLight(hole);
+        check(pane.Coverage(new(.5f,.125f,3.5f),new(0,-.03125f,1))==1 &&
+              pane.Coverage(new(.5f,.125f,3.5f),Vector3.UnitZ)==0,
+            "moving window receivers retain nearly overhead light until the ray is parallel");
         float SkyFraction(float x)=>pane.Coverage(new(x,4,3.5f),new(0,-1,1));
         check(SkyFraction(-.5f)==0 && SkyFraction(0)==.5f && SkyFraction(.5f)==1 &&
               SkyFraction(.75f)==.75f && SkyFraction(1.5f)==0 && SkyFraction(16.5f)==0,
