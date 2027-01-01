@@ -17,6 +17,24 @@ internal static class TriangleChecks
     {
         var arch=Arch();
         var placements=new[]{new ModelInstance(arch,new(0,32,0)),new ModelInstance(arch,new(16,32,0))};
+        // Changing an unrelated caster must not sweep a shadow texel
+        // across the same world point, including very broad outdoor crops.
+        var angle=Vector3.Normalize(new Vector3(.7f,-.35f,.65f));
+        var receiver=new Vector4(12,35,9,1);
+        Vector2 Grid(ModelInstance[] set)
+        {
+            var sun=DepthField.Sun(Reconstruction.Game,set,angle,cpu:false,movingLimit:4096);
+            var v=sun.Views[0];
+            return new((Vector4.Dot(receiver,v.X)+1)*sun.W*.5f,(Vector4.Dot(receiver,v.Y)+1)*sun.H*.5f);
+        }
+        var origin=Grid(placements);
+        bool aligned=true;
+        for(int x=1;x<1320;x+=13)
+        {
+            var p=Grid(placements.Append(new ModelInstance(arch,new(x+.3f,2+x*.11f,3))).ToArray())-origin;
+            aligned&=Math.Abs(p.X-MathF.Round(p.X))<.0005f && Math.Abs(p.Y-MathF.Round(p.Y))<.0005f;
+        }
+        check(aligned,"moving caster bounds crop whole sun texels and preserve the world-space shadow phase");
         var renderer=new TriangleLights(Reconstruction.Game);
         var sky=new Sky(-Vector3.UnitY,Vector3.Zero,Vector3.One,Vector3.Zero,0);
         var lamp=new Vector3(6,-12,5);
