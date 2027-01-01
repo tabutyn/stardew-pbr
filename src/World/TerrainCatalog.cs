@@ -47,6 +47,7 @@ internal static class TerrainCatalog
             if(LowCourse.Is(key))continue;
             if(SpriteTile.Profile(key) is (ReliefKind.Face or ReliefKind.Cap,var row) && family is "outdoorsTileSheet" or "outdoorsTileSheet2")
             {
+                if(row==3)yield return CliffSpan.BaseKey(key);
                 int direction=DiagonalCourse.Direction(key);
                 if(direction!=0)yield return DiagonalCourse.Part(DiagonalCourse.Cap,key,direction);
                 foreach(int d in new[]{-1,1})
@@ -54,6 +55,15 @@ internal static class TerrainCatalog
                     yield return DiagonalCourse.Part(DiagonalCourse.Stone,key,d);
                     yield return DiagonalCourse.Part(DiagonalCourse.Toe,key,d);
                     if(row==3)yield return DiagonalCourse.Part(DiagonalCourse.Sill,key,d);
+                }
+                if(family=="outdoorsTileSheet" && id is 342 or 368)
+                    yield return DiagonalCourse.Pair(DiagonalCourse.Cap,key,3);
+                for(int half=1;half<=2;half++)
+                {
+                    if(family=="outdoorsTileSheet" && id==(half==1?368:342))
+                        yield return DiagonalCourse.Pair(DiagonalCourse.Cap,key,half);
+                    yield return DiagonalCourse.Pair(DiagonalCourse.Stone,key,half);
+                    yield return DiagonalCourse.Pair(DiagonalCourse.Toe,key,half);
                 }
                 int first=row==0?CliffSpan.Min:row==3?1:2;
                 int last=row==0?CliffSpan.Max:row==3?2:CliffSpan.Max-1;

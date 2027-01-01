@@ -1,5 +1,15 @@
 # Terrain ownership and vertical cliffs
 
+## Open arches and connected rock courses
+
+Two wrong surfaces can line up perfectly in the game view. At the west rail opening, the atlas contains brick and rock within individual frames. The foreground kept its original paint while the rock surface continued underneath the arch. At the other end, a second middle frame started another course. The ground tried to absorb the difference over one tile, folding back past vertical. A separate full-width lining floor also overlapped the native bed.
+
+The map now contributes a single mask for each mixed frame. The fixture owns the masonry, its neighboring stone keeps its indexed profile, and the Back layer supplies exposed rails below both. The flat lining floor stops at the two sleeper rows and only fills in where the native bed ends. Check clearance by intersecting triangles with the passage below the spring of the arch. A centroid alone can miss an intrusion. Check the reference art and views from both sides. An exterior view beyond the last map column will still see the open end of the tunnel.
+
+Reproduce the close-ups in Sprite Atlas using summer Railroad. Inspect (49, 691), Z 39, pitch 23°, yaw 52°, and (1088, 711), Z 31, pitch 22°, yaw −55°. Both views should show the two rails beneath the brick, a clean connection to the pier and solid exposed rock where the course turns. Compare the inner shoulder with the winter view at (1080, 739). Check the shallow diagonal north of the mouth separately. Offset sockets can be seated on perpendicular stone. The audit verifies that bearing along the entire joint.
+
+In this run the number of folded dry ground tiles in the Railroad fell from 22 to four, all on the northern boundary. The four remain visible in the diagnostics. The old neighbor comparison also flagged six staggered contacts where a side block carries the full difference.
+
 ## Ground paint and physical height
 
 In the original view of Hill-top a tree hides both Front and Buildings #254 over Back dirt at (2, 23) and (5, 23). Isolate Terrain in Sprite Atlas to see the two grass finishes. The old terrain view exposed two squares of soil, and the mesh preview omitted the entire grass and paving relief pass. Compare (74, 376) in source pixels at the game angle, yaw 36° at pitch 34°, and nearly overhead. A 56-pixel structural landing carries its own lighter and darker grass on top. The soil beneath a transparent patch stays where it was. Opaque soil within an upper grass transition returns the surface to grade.

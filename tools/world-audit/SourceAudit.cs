@@ -12,6 +12,7 @@ static class SourceAudit
         var natives=map.Stamps().Where(s=>map.Asset(s.Sprite).Barrier).GroupBy(s=>(s.X,s.Y));
         int total=0,visible=0,excluded=0,covered=0,missing=0,clipped=0;
         int links=0,broken=0,open=0,compared=0,exposedEdges=0;
+        var fixtures=map.FixtureMasks();
         var actual=new TerrainSprite?[256];
         var claimed=new bool[256];
         foreach(var cell in natives)
@@ -110,6 +111,16 @@ static class SourceAudit
                 int i=(y*16+k/16)*map.Width*16+x*16+k%16;
                 return actual[k]==null && (terrain.OpenWater(i) || terrain.Bank(i) || terrain.Plank(i) ||
                     terrain.SourceAt(i)==SurfaceInput.Waterfall);
+            }
+            // Check both sides of the split. Brick is built as an independent
+            // fixture and must have no rock panel, even on a buried layer.
+            if(fixtures.TryGetValue(y*map.Width+x,out var fixture))
+            for(int i=0;i<256;i++)
+            {
+                if(!fixture[i])continue;
+                if(split==null || split.Covered(i) || actual[i]!=null)
+                    throw new InvalidDataException($"Terrain inside a fixture at {x},{y} pixel {i}");
+                claimed[i]=true;
             }
             foreach(var (_,_,source) in cell)
             {

@@ -195,6 +195,7 @@ internal sealed partial class SpriteLandscape
     void AssembleLayers(TerrainSpriteMap map,TerrainSprite?[] structures)
     {
         var pieces=new Dictionary<SpriteTile.Cut,SpriteTile.Piece>();
+        var fixtures=map.FixtureMasks();
         for(int i=0;i<grid.Length;i++)
         {
             int x=i%Width,y=i/Width;
@@ -244,7 +245,8 @@ internal sealed partial class SpriteLandscape
             // The exposed Back pixels keep their own support. A missing
             // backing leaves a hole instead of stretching the rock over it.
             bool rim=stairReturns.TryGetValue(i,out int flightIndex);
-            if(!rim && ((stack[0].Profile??stack[0].Ink) is not { } mask || mask.All(c=>c>>24>=128)))continue;
+            bool inset=fixtures.TryGetValue(i,out var fixture);
+            if(!rim && !inset && ((stack[0].Profile??stack[0].Ink) is not { } mask || mask.All(c=>c>>24>=128)))continue;
 
             var owners=new int[256];
             Array.Fill(owners,-1);
@@ -283,7 +285,7 @@ internal sealed partial class SpriteLandscape
                     seat-=SpriteTile.Rise;
                 for(int pixel=0;pixel<256;pixel++)
                 {
-                    if(owners[pixel]>=0)continue;
+                    if(owners[pixel]>=0 || fixture?[pixel]==true)continue;
                     int u=pixel%16,v=pixel/16;
                     // The square ground under a rear lip belongs to the
                     // landing. Paint in front of it does not make it stone.

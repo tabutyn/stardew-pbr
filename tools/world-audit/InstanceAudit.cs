@@ -1,3 +1,4 @@
+using System.Numerics;
 using StardewPBR;
 using static StardewPBR.Terrain;
 
@@ -8,6 +9,26 @@ static class InstanceAudit
 {
     readonly record struct Edge(int X,int Y,bool South);
     readonly record struct Sample(string Source,float A,float B);
+
+    // The painted rail bed can be visible even when a corner of an
+    // overhead stone clips the train. Project each actual triangle onto
+    // the cross section of the paired rows and check the clear rectangle.
+    static bool InsideBore(Vector3 a,Vector3 b,Vector3 c)
+    {
+        const float pad=.001f,h=RailStationArt.PierHeight;
+        if(Math.Min(a.Y,Math.Min(b.Y,c.Y))>=32-pad || Math.Max(a.Y,Math.Max(b.Y,c.Y))<=pad ||
+            Math.Min(a.Z,Math.Min(b.Z,c.Z))>=h-pad || Math.Max(a.Z,Math.Max(b.Z,c.Z))<=pad)return false;
+        bool Outside(Vector3 edge)
+        {
+            float y=edge.Z,z=-edge.Y;
+            float Dot(Vector3 v)=>y*(v.Y-16)+z*(v.Z-h*.5f);
+            float limit=Math.Abs(y)*(16-pad)+Math.Abs(z)*(h*.5f-pad);
+            if(limit==0)return false;
+            return Math.Min(Dot(a),Math.Min(Dot(b),Dot(c)))>=limit ||
+                Math.Max(Dot(a),Math.Max(Dot(b),Dot(c)))<=-limit;
+        }
+        return !Outside(a-b) && !Outside(b-c) && !Outside(c-a);
+    }
 
     internal static void Check(string path,Terrain terrain,TerrainSpriteMap map,int width,bool contacts)
     {
@@ -67,6 +88,8 @@ static class InstanceAudit
                     DiagonalCourse.Model(asset.Key) && DiagonalCourse.Original(asset.Key)==key ||
                     map.Tracks.Return(left/16,top/16)==asset.Key ||
                     CliffSpan.ThroughKey(key)==asset.Key ||
+                    asset.Key==CliffSpan.BaseKey(key) && seat?.Asset==asset &&
+                    map.Asset(layer.Source).EndsCourse && !map.Assigned(layer.Source) ||
                     asset.Key.Family==SpriteTile.Sweep && CliffBoundary.CanSweep(key) &&
                     asset.Key==SpriteTile.Across(key,(int)asset.Maximum) && seat?.Asset==asset &&
                     !map.Assigned(layer.Source) ||
@@ -93,6 +116,15 @@ static class InstanceAudit
             if(model.Vertices!=asset.Model.Vertices || model.Indices.Length!=part.Panels.Length*6 ||
                 !float.IsFinite(offset.Z) || left!=offset.X || top!=offset.Y-offset.Z)
                 throw new InvalidDataException($"Altered rock instance {name}");
+            foreach(var track in map.Tracks.Runs)
+            {
+                if(left<track.Left*16 || left>=track.End*16)continue;
+                var origin=offset-new Vector3(0,track.Row*16,0);
+                foreach(var face in part.Panels)
+                    if(InsideBore(origin+face.A,origin+face.B,origin+face.C) ||
+                        InsideBore(origin+face.A,origin+face.C,origin+face.D))
+                        throw new InvalidDataException($"Rock crosses rail clearance at {name}, {origin+face.A}");
+            }
             int last=-1;
             for(int j=0;j<part.Panels.Length;j++)
             {

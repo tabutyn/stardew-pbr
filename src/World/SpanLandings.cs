@@ -143,6 +143,33 @@ internal sealed partial class SpriteLandscape
                 ports.TryAdd(edge.Vertex(u+1),b);
             }
         }
+        foreach(int i in spans.OrderBy(i=>i))
+        {
+            int x=i%Width,y=i/Width;
+            var placement=grid[i];var tile=placement.Asset!;
+            // A crest running across a tile can expose a full tile of
+            // high ground on its uphill side. Give it the same weight
+            // as the upper bearing, including at a turn.
+            bool elbow=tile.Side && At(x,y+1).Asset is {StartsCourse:true} next &&
+                DiagonalCourse.Model(next.Key);
+            if(tile.StartsCourse && (DiagonalCourse.Model(tile.Key) || elbow))
+            foreach(int dxSide in new[]{-1,1})
+            {
+                if(!Dry(x+dxSide,y))continue;
+                var port=new Port(x,y,dxSide,0);
+                bool level=true;
+                for(int k=0;k<16 && level;k++)
+                {
+                    var (a,b)=port.Edge(this,k,false);
+                    level=a==tile.Maximum+placement.Mount && b==a;
+                }
+                if(!level)continue;
+                float z=tile.Maximum+placement.Mount;
+                if(ports.TryGetValue(port.Vertex(0),out float a0) && a0!=z ||
+                    ports.TryGetValue(port.Vertex(16),out float a1) && a1!=z)continue;
+                Meet(port);
+            }
+        }
         // A rail bed is constrained even where an earlier floor solve
         // graded over it. Anchor both banks and keep any roof separate.
         foreach(var track in map.Tracks.Runs)

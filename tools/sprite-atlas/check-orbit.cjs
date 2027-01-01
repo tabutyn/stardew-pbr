@@ -197,6 +197,14 @@ async function view(yaw,changes={},rebuild=false){
   const diagonal=sites.filter(a=>a.source===747);
   assert(diagonal.length>0 && diagonal.every(a=>a.top>a.bottom && a.panels>0));
   assert(!checked.findings.some(a=>['Lost turn','Open return','Buried turf','Prop as wall','Landing edge'].includes(a.issue)));
+  assert(!checked.findings.some(a=>a.issue==='Folded ground' && a.y>=30));
+  // In an oblique view the rails beneath the arch have their own Back
+  // paint. A solid sample of the foreground hides both ties and rails.
+  const tunnel=await post('/render',{map:'Railroad',x:49,y:691,z:39,zoom:3.2,yaw:52,pitch:23,
+    season:1,changes:{},width:485,height:441,anchorX:242.5,anchorY:220.5,terrainOnly:true});
+  const bed=Buffer.from(await tunnel.arrayBuffer()),swatches=new Set();
+  for(let y=306;y<320;y++)for(let x=345;x<370;x++)swatches.add(bed.readUInt32LE((y*485+x)*4));
+  assert(swatches.size>12,'the bed beneath the arch lost the sleepers and rails');
   // Rotating away from the source camera exposes joints hidden at yaw 0.
   // Keep the background test inside the rock and track silhouettes. A
   // two-pixel square or a run of three is a visible break even if all

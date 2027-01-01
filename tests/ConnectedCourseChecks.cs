@@ -658,6 +658,10 @@ internal static class ConnectedCourseChecks
             bore.Where(p=>!p.Floor).All(p=>Math.Abs(p.Normal.Y)==1 && p.A.Y is 0 or 32 &&
                 p.A.Z==0 && p.C.Z==RailStationArt.Clearance),
             "the open tunnel has a floor and two longitudinal walls clear of the running space");
+        var lining=TerrainCatalog.Returns(CliffBlock.Lining);
+        check(lining.Length==2 && lining.SequenceEqual(bore.Where(p=>!p.Floor)) &&
+            bore.Single(p=>p.Floor).C.Y==32,
+            "a tunnel over a native bed retains both walls and never doubles the floor or spills past the track");
         bool aligned=true;
         foreach(int direction in new[]{-1,1})
         for(int length=CliffSpan.Min;length<=CliffSpan.Max;length++)

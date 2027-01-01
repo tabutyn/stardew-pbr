@@ -22,6 +22,34 @@ internal sealed partial class TerrainSpriteMap
     internal IEnumerable<RailStationArt.Arch> Arches()=>RailStationArt.Arches(Width,Height,
         (x,y)=>Tile(x,y,"AlwaysFront",staticOnly:true),(x,y)=>Tile(x,y,"Buildings",staticOnly:true));
 
+    // A built-in fixture can occupy just part of a cliff frame. Only
+    // release the pixels the fixture actually owns, including on a backing
+    // course covered by a different layer. Use the unmodified atlas for
+    // ownership across seasons, as in the static model capture.
+    internal Dictionary<int,bool[]> FixtureMasks()
+    {
+        var result=new Dictionary<int,bool[]>();
+        if(Tracks.Runs.Count==0)return result;
+        foreach(var arch in Arches())
+        for(int y=0;y<7;y++)
+        for(int x=0;x<4;x++)
+        {
+            int u=arch.Left+x,v=arch.Top+y;
+            if(HasAssignment(u,v))continue;
+            for(int k=Head(u,v);k!=0;k=entries[k-1].Below)
+            {
+                var n=entries[k-1];
+                if(n.Animated || n.Sprite.Layer is not ("Buildings" or "Front" or "AlwaysFront") ||
+                    n.Sprite.Family!="outdoorsTileSheet" ||
+                    !RailStationArt.Tile(arch.Design,x,y,n.Sprite.Id))continue;
+                if((n.Profile??n.Ink) is { } ink)
+                    result[v*Width+u]=Array.ConvertAll(ink,RailStationArt.Masonry);
+                break;
+            }
+        }
+        return result;
+    }
+
     // Paint over existing ground is independent of the course solver.
     // Keep the original layer order and preserve holes in the paint.
     readonly Dictionary<int,List<SpriteLayer>> finishes=new();

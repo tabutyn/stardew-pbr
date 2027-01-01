@@ -50,12 +50,12 @@ internal sealed partial class TrackBeds
                     // first sleeper, or finishes at the foot of an arch.
                     int start=x==end?run.Row-Stages:last+1-Stages;
                     if(start<0 || last<run.Row+1 || start<first-1 || start>last)break;
-                    if(start<first && (Kind(start)!=ReliefKind.Floor ||
-                        map.Tile(x,start,"Back",staticOnly:true)<0))break;
                     int bottom=last+1;
                     while(bottom<map.Height && Straight(Wall(bottom)))bottom++;
-                    // The first turning socket belongs to the rear rim, never to the track.
-                    for(int y=Math.Min(start,first);y<bottom;y++)
+                    // The phase of the first cap can be part way down
+                    // the shelf. Never grow the roof onto the bare soil
+                    // behind that cap or past its rear turning socket.
+                    for(int y=first;y<bottom;y++)
                         beds.returns[(x,y)]=new(direction<0?West:East,Math.Clamp(y-start,-1,Stages));
                     break;
                 }
@@ -120,25 +120,34 @@ internal sealed partial class Terrain
             // A crop can start inside the tunnel. Sample the indexed roof
             // leading into it, including the portion north of the crop.
             int tx=(left+frame.Area.X)/16;
-            bool connected=Landscape?.At(tx,(top+frame.Area.Y)/16).Asset is {Barrier:true};
+            // A measured return can carry its approach over the track.
+            // Project the same terrain the camera sees, even when the
+            // contributing soil lies outside the current capture.
+            bool connected=Landscape?.Spans(tx,(top+frame.Area.Y)/16)==true;
             int rise=connected?(int)MathF.Ceiling(CliffSpan.Rise(CliffSpan.Max)):TrackBeds.Shelf;
-            for(int row=top-rise;row<top+16;row++)
+            for(int row=Math.Max(top-rise,-frame.Area.Y);row<top+16;row++)
             {
                 int globalY=frame.Area.Y+row;
-                if(globalY<0 || tracks.Return(tx,globalY/16) is not { } key)continue;
-                var asset=SpriteTile.Get(key);
+                SpriteTile? asset=null;
+                if(!connected)
+                {
+                    if(tracks.Return(tx,globalY/16) is not { } key)continue;
+                    asset=SpriteTile.Get(key);
+                }
                 for(int x=Math.Max(first,left);x<Math.Min(end,left+16);x++)
                 {
-                    var cell=connected && Landscape!.Spans(tx,globalY/16)
-                        ?Landscape.Socket(tx*16+x-left,globalY):asset.Cell(x-left,globalY%16);
+                    var cell=asset?.Cell(x-left,globalY%16)??Landscape!.Socket(tx*16+x-left,globalY);
                     float north=row+cell.Top,south=row+1+cell.Bottom;
-                    int y=(int)MathF.Ceiling(north-.5f);
-                    if((uint)(y-top)>=16 || y>=h || y+.5f>=south)continue;
-                    int i=y*w+x;
-                    float z=cell.Top+(cell.Bottom-cell.Top)*(y+.5f-north)/(south-north);
-                    if(z<=0)continue;
-                    floor[i]=(short)MathF.Floor(z);
-                    cliffGaps[i]=new(0,z);
+                    int start=Math.Max(top,(int)MathF.Ceiling(north-.5f));
+                    int stop=Math.Min(top+16,h);
+                    for(int y=start;y<stop && y+.5f<south;y++)
+                    {
+                        int i=y*w+x;
+                        float z=cell.Top+(cell.Bottom-cell.Top)*(y+.5f-north)/(south-north);
+                        if(z<=0)continue;
+                        floor[i]=(short)MathF.Floor(z);
+                        cliffGaps[i]=new(0,z);
+                    }
                 }
             }
         }

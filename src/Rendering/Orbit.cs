@@ -1016,6 +1016,8 @@ internal sealed partial class Survey : WorldPrimitives
             scene.Proxies[owner].Mesh!=null && MathF.Abs(normal.Z)<.01f &&
             (MathF.Abs(normal.X)>.99f || normal.Y<-.99f ||
              scene.Proxies[owner].Art.Design==Design.MapOasis && normal.Y<0);
+        bool trackFloor=!artAngle && owner==-1 && sheet==null && height==0 && normal.Z>.9999f &&
+            scene.Frame.TerrainSprites?.Tracks.Runs.Count>0;
         bool detailed=normals && sheet==null && !underDeck && spriteInk==0 &&
             scene.HasRelief(owner);
         bool buildingPaint=spriteInk==0 && (paint || detailed) && !artAngle && owner>=0 && sheet==null &&
@@ -1205,11 +1207,14 @@ internal sealed partial class Survey : WorldPrimitives
                     // the grass above it. Only the Back sprite owns the
                     // dirt and surface detail on this side of the wall.
                     uint backInk=0;
-                    if(lowerRow>=0 && (uint)sx<w && (uint)sy<h && scene.Frame.TerrainSprites is { } map &&
-                        scene.Terrain?.Landscape is { } field)
+                    // Open ground under a bridge or arch may share a
+                    // screen pixel with masonry on a higher layer.
+                    if((lowerRow>=0 || trackFloor) && (uint)sx<w && (uint)sy<h && scene.Frame.TerrainSprites is { } map &&
+                        scene.Terrain?.Landscape is { } field &&
+                        (lowerRow>=0 || scene.Terrain.Tile(sx,sy).TrackSupport==TrackBeds.Track))
                     {
                         int mx=sx+scene.Frame.Area.X,my=sy+scene.Frame.Area.Y;
-                        if(map.LandingPaint(field,mx/16,my/16,lowerRow,p.Z) is { } floor)
+                        if(map.LandingPaint(field,mx/16,my/16,lowerRow<0?my/16:lowerRow,p.Z) is { } floor)
                         {
                             int pixel=(my&15)*16+(mx&15);
                             if(floor.Color(pixel)>>24==255)

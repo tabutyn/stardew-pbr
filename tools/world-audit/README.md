@@ -4,6 +4,8 @@ Pass `--crossings` to compare each native timber deck tile and each adjacent wet
 
 The optional `--surfaces` pass emits JSON on stderr for each full layout. It checks the selected native pieces for missing returns, lost turns, mismatched rim and diagonal sockets, wall classifications on boulder art, and grass hidden under a lower layer. For rejected elevation relationships the pass compares both endpoints of each exposed landing texel after grading. A landing edge differs at both endpoints of at least one texel. A landing corner differs at isolated endpoints. A flagged dry step, landing or explicit height reservation needs inspection, since none alone establishes a hole. Compare with `--overlap` to check that partial captures retain the same contacts.
 
+`Folded ground` measures dry ground at the final indexed corners. For a one-pixel move down the original map, the physical distance along the ground plane is `1 + zSouth - zNorth`. A zero run is vertical. A negative run turns the surface back underneath the preceding row. The reported size is the greatest reversal in source pixels on that tile. Water, bridges, structural stone and stairs have their own contracts. A diagonal pair with offset sockets passes only if all sixteen edges meet the same way or both endpoints of each edge have physical side support.
+
 ### Connected rims and landings after `5402cad`
 
 The western side and the south return meet the same unbroken field. Previously the last six frames dropped from 104 to 56 in eight-unit increments to meet an ordinary corner. The complete rim now keeps 104 in the native Railroad case. Its dirt floor stays at zero. Mirrored synthetic layouts test three different rises without tracks.

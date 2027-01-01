@@ -36,6 +36,7 @@ internal static class RailStationArt
 
     // The same cells include cliff rock. Separate the brick courses by
     // the reference atlas palette, keeping the mouth and rock out of the piers.
+    internal static bool Masonry(uint c)=>c>>24>=128 && Masonry((byte)c,(byte)(c>>8),(byte)(c>>16));
     internal static bool Masonry(int r,int g,int b)=>(r,g,b) is
         (146,108,68) or (117,88,56) or (78,58,38) or (98,72,49) or (188,137,89) or
         (61,43,21) or (67,50,33) or (101,75,49) or (202,148,97);

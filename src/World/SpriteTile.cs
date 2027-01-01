@@ -93,6 +93,7 @@ internal sealed partial class SpriteTile
         if(CliffSpan.Alternate(key))return (ReliefKind.Face,id==346?2:3);
         if(CliffSpan.End(key))
             return (ReliefKind.Face,CliffSpan.EndRow(key));
+        if(key.Family==CliffSpan.Base)return (ReliefKind.Face,3);
         if(CliffSpan.Middle(key))return (ReliefKind.Face,2);
         if(CliffSpan.Corner(key))return (key.Family is CliffSpan.West or CliffSpan.SaddleWest or CliffSpan.UpWest?ReliefKind.WestHigh:ReliefKind.EastHigh,0);
         if(key.Family==TrackBeds.East)return (ReliefKind.EastHigh,0);
@@ -128,15 +129,20 @@ internal sealed partial class SpriteTile
             // The tunnel return closes the upper trail around the road.
             394 or 419 or 412 or 364 or 1627 or 1652 or 1654 or 1677 or 1704=>(ReliefKind.WestHigh,0),
             389 or 390 or 413 or 414 or 437 or 438 or 439=>(ReliefKind.SouthHigh,0),
-            450 or 497 or 822 or >=1633 and <=1635=>(ReliefKind.Face,0),
+            450 or 497 or >=1633 and <=1635=>(ReliefKind.Face,0),
             >=1658 and <=1660 or >=1906 and <=1908 or 475 or 847 or 1341 or 1343 or 1344=>(ReliefKind.Face,1),
             1683 or 1685 or >=1931 and <=1933 or 500 or 1366 or 1368 or 1369=>(ReliefKind.Face,2),
             1708 or 1710 or >=1956 and <=1958 or 575 or 600 or 897 or 1370 or 1391 or 1393 or 1394=>(ReliefKind.Face,3),
             342 or 441 or 444=>(ReliefKind.Cap,-1),
             290 or 291 or 294 or 295 or 296 or 299 or 425 or 747 or 367 or 368 or 440 or 445 or 446 or >=464 and <=470=>(ReliefKind.Face,0),
+            // The masonry palette takes the brick pixels. The remaining
+            // stone continues the course behind the inset, in either hand.
+            >=426 and <=429 or >=646 and <=649 or 451 or 454 or 476 or 501 or 526 or 551 or
+                671 or 674 or 699 or 724 or 749 or 774 or 479 or 696 or 772 or 872=>(ReliefKind.Face,1),
+            504 or 576 or 721 or 799=>(ReliefKind.Face,3),
             // Solid stone fill, including the vine and masonry variants.
             // None has a top or a landing at the edge of its frame.
-            372 or 373 or 398 or 525 or 550 or 602 or 797 or 823=>(ReliefKind.Face,1),
+            372 or 373 or 398 or 525 or 550 or 602 or 797 or 822 or 823=>(ReliefKind.Face,1),
             315 or 316 or 319 or 320 or 321 or 324 or 392 or 393 or 447 or >=489 and <=496=>(ReliefKind.Face,1),
             349 or 340 or 341 or 344 or 345 or 346 or 498 or 417 or 418 or 448 or >=514 and <=522=>(ReliefKind.Face,2),
             365 or 366 or 369 or 370 or 371 or 396 or 399 or 442 or 443 or 523 or >=539 and <=548=>(ReliefKind.Face,3),

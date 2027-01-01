@@ -5,6 +5,45 @@ namespace StardewPBR;
 internal sealed partial class Terrain
 {
     internal readonly record struct Finding(int x,int y,string issue,float size);
+    // Matching endpoints alone can conceal a folded interior. For a
+    // projected row of dry ground the physical run is 1 + zSouth - zNorth.
+    // A vertical face has zero run. A negative run reverses the triangles.
+    internal float GroundFold(int tx,int ty)
+    {
+        if(Landscape==null || Landscape.At(tx,ty).Asset!=null ||
+            Landscape.Surface(tx,ty)?.Kind==ReliefKind.Flight)return 0;
+        int left=tx*16-layerX,top=ty*16-layerY;
+        if(left<0 || top<0 || left+16>w || top+16>h || Tile(left,top).Water)return 0;
+        float worst=0;
+        for(int y=top;y<top+16;y++)
+        for(int x=left;x<left+16;x++)
+        {
+            int i=y*w+x;
+            if(!HasCorners(i) || Bank(i) || OpenWater(i) || Plank(i) || StructuralContact(x,y))continue;
+            var c=Corners(i);
+            worst=Math.Max(worst,Math.Max(c.A-c.D,c.B-c.C)-1);
+        }
+        return worst;
+    }
+
+    // A bend can place two parallel vertical courses one stone apart.
+    // Both ends of every offset texel must bear on an actual side face.
+    bool JoinedSide(int x,int y,SpriteLandscape.Placement left,SpriteLandscape.Placement right)
+    {
+        bool Joined(int v,float a,float b)
+        {
+            float l=left.Mount+a,r=right.Mount+b;
+            return SupportedEnd(new(x,y+v+l,l),new(x,y+v+r,r));
+        }
+        for(int k=0;k<16;k++)
+        {
+            var a=left.Cell(15,k);
+            var b=right.Cell(0,k);
+            if(!Joined(k,a.B,b.A) || !Joined(k+1,a.C,b.D))return false;
+        }
+        return true;
+    }
+
     internal IEnumerable<Finding> Surfaces(TerrainSpriteMap map)
     {
         // This pass checks complete layouts. Overlap audits handle cropped inputs.
@@ -16,10 +55,12 @@ internal sealed partial class Terrain
         for(int x=0;x<land.Width;x++)
         {
             var p=land.At(x,y);
+            if(p.Asset==null && GroundFold(x,y) is >.001f and var fold)
+                yield return new(x,y,"Folded ground",fold);
             if(p.Asset!=null && DiagonalCourse.Model(p.Asset.Key))
             {
                 if(land.At(x+1,y) is {Asset:{} e} east && DiagonalCourse.Model(e.Key) &&
-                    SpriteLandscape.HorizontalGap(p,east) is >.01f and var dx)
+                    SpriteLandscape.HorizontalGap(p,east) is >.01f and var dx && !JoinedSide(16*x+16,16*y,p,east))
                     yield return new(x,y,"Diagonal east",dx);
                 if(land.At(x,y+1) is {Asset:{} d} south && DiagonalCourse.Model(d.Key) &&
                     SpriteLandscape.VerticalGap(p,south) is >.01f and var dy)

@@ -8,10 +8,11 @@ internal readonly record struct CliffBlock(int X,float Y,float Z,int Side,int De
 {
     internal const int Limit=128;
     // A two-tile bore section, one tile along the rail.
-    internal static readonly SpriteKey Bore=new("cliffEnd",0);
+    internal static readonly SpriteKey Bore=new("cliffEnd",0),Lining=new("cliffLining",0);
+    internal bool OverBed {get;init;}=false;
     internal static SpriteKey Key(int side,int depth,int height)=>new(side==Front?"cliffFoot":"cliffEnd",side*(256*depth+height));
     internal const int Front=2;
-    internal SpriteKey Model=>Side==0?Bore:Key(Side,Depth,Height);
+    internal SpriteKey Model=>Side==0?(OverBed?Lining:Bore):Key(Side,Depth,Height);
 }
 
 internal sealed partial class SpriteLandscape
@@ -103,10 +104,11 @@ internal sealed partial class SpriteLandscape
             if(rise==0)continue;
             foreach(var block in Course(cut,front,rise,side,front-end,rise))
                 yield return block;
-            foreach(var block in Course(cut,end,rise,side,32,rise-RailStationArt.Clearance))
-                yield return block;
-            foreach(var block in Course(cut,start,rise,side,64,rise))
-                yield return block;
+            // Above the crown both courses already carry the roof.
+            // The rear support belongs to the pier and stops at its
+            // footing. Extending to the crest cuts through sloping turf.
+            foreach(var block in Course(cut,start,RailStationArt.Clearance,side,
+                RailStationArt.RearFoot,RailStationArt.Clearance))yield return block;
             // Where the lintel replaces the inner wall, the far end of
             // the opening exposes the cheek of the adjoining course.
             // Stop at the rear of the pier, clear of the track bed.
@@ -130,7 +132,8 @@ internal sealed partial class SpriteLandscape
             for(int j=x;(uint)j<Width;j-=side)
             {
                 if(At(j,rail).Asset==null || map.HasAssignment(j,rail))break;
-                yield return new(j*16,start,0,0,64,RailStationArt.Clearance);
+                yield return new(j*16,start,0,0,end-start,RailStationArt.Clearance)
+                    {OverBed=map.Tracks.Contains(j,rail)};
             }
         }
     }
@@ -203,8 +206,7 @@ internal sealed partial class SpriteLandscape
         {
             if((uint)(x+side)>=Width)continue;
             var other=At(x+side,y);
-            bool alongTrack=map.Tracks.Contains(x+side,y) || map.Tracks.Contains(x,y);
-            if(alongTrack || map.HasAssignment(x+side,y))continue;
+            if(map.HasAssignment(x+side,y))continue;
             if(!Extended(x,y) && !Extended(x+side,y) || stairReturns.ContainsKey(y*Width+x+side))continue;
             if(other.Asset is not {Barrier:true} neighbour || neighbour.Key.Family==Section.Body)continue;
             bool right=side>0;
@@ -234,6 +236,11 @@ internal sealed partial class SpriteLandscape
             // can expose the core of the next stone in the column.
             float footZ=At(x,y+1).Asset is {Front:true} && !tile.EndsCourse ?
                 Math.Min(bottom,far):bottom;
+            // The overlapping screen rows of a track can be well behind
+            // the toe in world space. Reserve only real track clearance.
+            if(footZ<RailStationArt.Clearance &&
+                map.Tracks.Runs.Any(r=>(r.Contains(x,y) || r.Contains(x+side,y)) &&
+                    y*16+top-depth<(r.Row+2)*16 && y*16+top>r.Row*16))continue;
             int extent=(int)MathF.Ceiling(top-footZ);
             foreach(var block in Course((right?x+1:x)*16,y*16+top,top,side,depth,extent))
                 yield return block;
@@ -244,15 +251,27 @@ internal sealed partial class SpriteLandscape
 internal sealed partial class Terrain
 {
     readonly List<(TerrainCatalog.ReturnFace[] Faces,Vector3 Offset)> blocks=new();
-    // For diagnostics, retain the actual published end stones at each
-    // split. The floor on either side can have different endpoints only
-    // if the entire interval lies on a solid face in the scene.
-    readonly Dictionary<int,List<(Vector3 A,Vector3 B)>> abutments=new();
+    // Build the contact index only when an audit asks about a split.
+    // Include all published side faces, not just split landing corners.
+    Dictionary<int,List<(Vector3 A,Vector3 B)>>? abutments;
+    Dictionary<int,List<(Vector3 A,Vector3 B)>> SideFaces()
+    {
+        var index=new Dictionary<int,List<(Vector3 A,Vector3 B)>>();
+        foreach(var (mesh,offset) in blocks)
+        foreach(var face in mesh)
+        {
+            if(face.A.X!=face.C.X)continue;
+            int x=(int)(face.A.X+offset.X);
+            if(!index.TryGetValue(x,out var faces))index[x]=faces=new();
+            faces.Add((Vector3.Min(face.A,face.C)+offset,Vector3.Max(face.A,face.C)+offset));
+        }
+        return index;
+    }
     bool SupportedEnd(Vector3 a,Vector3 b)
     {
         if(a==b)return true;
         if(a.X!=b.X || Math.Abs((a.Y-a.Z)-(b.Y-b.Z))>.001f)return false;
-        if(!abutments.TryGetValue((int)a.X,out var faces))return false;
+        if(!(abutments??=SideFaces()).TryGetValue((int)a.X,out var faces))return false;
         if(a.Z>b.Z)(a,b)=(b,a);
         // Intersect the contact line Y-Z = constant with each face.
         // Adjacent stones can divide that line in depth as well as height.
@@ -285,10 +304,6 @@ internal sealed partial class Terrain
             int row=Math.Clamp(y,0,h-1);
             if(Reserved(x,row) || Reserved(x-1,row))continue;
             Place(corner);
-            var (mesh,offset)=blocks[^1];
-            if(!abutments.TryGetValue(x,out var faces))abutments[x]=faces=new();
-            foreach(var face in mesh)
-                faces.Add((Vector3.Min(face.A,face.C)+offset,Vector3.Max(face.A,face.C)+offset));
         }
         foreach(var (x,y,stone) in world.Ends)
         {

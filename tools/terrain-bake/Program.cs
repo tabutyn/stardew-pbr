@@ -133,11 +133,15 @@ sealed class TileAuthor
         // Side liners and floor form an open section. No panel crosses
         // the route taken by a train. +Y looks toward the track.
         int z=RailStationArt.Clearance;
-        yield return (CliffBlock.Bore,new(){
+        var walls=new List<TerrainCatalog.ReturnFace>{
             new(new(16,0,0),new(0,0,0),new(0,0,z),new(16,0,z),false),
             new(new(0,32,0),new(16,32,0),new(16,32,z),new(0,32,z),false),
-            // Continue the foundation under the two-tile masonry footing.
-            new(new(0,0,0),new(16,0,0),new(16,64,0),new(0,64,0),true)});
+        };
+        yield return (CliffBlock.Lining,walls);
+        // Only the hidden continuation of the track needs a floor.
+        // The sleeper instance and the foot of the wall own the rest.
+        yield return (CliffBlock.Bore,new(walls){
+            new(new(0,0,0),new(16,0,0),new(16,32,0),new(0,32,0),true)});
         for(int length=1;length<=CliffBlock.Limit;length*=2)
         for(int height=1;height<=CliffBlock.Limit;height*=2)
         {
@@ -308,8 +312,12 @@ sealed class TileAuthor
         {
             var original=DiagonalCourse.Original(Key);
             int stone=original.Family=="outdoorsTileSheet"?original.Id:-1;
-            float z0=(DiagonalCourse.Mirrored(Key)?16-u:u)-v;
+            float z0=(DiagonalCourse.Pitch(Key) switch {
+                1=>8-u*.5f,2=>16-u*.5f,_=>DiagonalCourse.Mirrored(Key)?16-u:u
+            })-v;
             float relief=ReliefDepth(stone,u,v,SpriteTile.Profile(original).Row,original.Id);
+            if(DiagonalCourse.Pitch(Key)==3)
+                return Math.Min((original.Id==368?8:0)-u*.5f,z0+relief);
             if(Key.Family==DiagonalCourse.Sill)return Math.Max(0,relief*.25f);
             if(Key.Family==DiagonalCourse.Cap)return Math.Min(0,z0+relief);
             if(Key.Family==DiagonalCourse.Toe)return Math.Max(0,z0+relief);
@@ -320,6 +328,11 @@ sealed class TileAuthor
             int travel=Key.Id==396?16*2+u+v:16*2+v;
             float plane=Math.Max(0,Rise-travel);
             return plane==0?0:plane+ReliefDepth(Key.Id,u,v,Row,Key.Id);
+        }
+        if(Key.Family==CliffSpan.Base)
+        {
+            int frame=Key.Id<4096?Key.Id:-1;
+            return Math.Max(0,CliffSpan.Foot-v+ReliefDepth(frame,u,v,Row,Key.Id));
         }
         if(CliffSpan.Middle(Key))
         {

@@ -66,6 +66,62 @@ internal static class RailBluffChecks
             fake.Add(x,y,new(x<32?"other":"outdoorsTileSheet",x<32?"Back":"Front",Rails(x,y+43),TerrainRole.Ground));
         check(fake.Finish().Tracks.Runs.Count==0,"foreground and unrelated atlases cannot become structural rails");
         CheckThroughTrack(check);
+        CheckArchCut(check);
+        CheckPairedCaps(check);
+    }
+
+    static void CheckArchCut(Action<bool,string> check)
+    {
+        const string wall="outdoorsTileSheet";
+        const uint brick=0xff446c92,rock=0xff094959;
+        TerrainSpriteMap Shift(int left,int y,bool mirrored,bool backing)
+        {
+            var b=new TerrainSpriteMap.Builder(28,15,TerrainLayout.Outdoor);
+            for(int x=2;x<25;x++)
+            {
+                b.Add(x,y+4,new(wall,"Back",529,TerrainRole.Ground));
+                b.Add(x,y+5,new(wall,"Back",554,TerrainRole.Ground));
+            }
+            int stem=left+(mirrored?2:1);
+            int id=mirrored?648:427;
+            b.Add(stem,y,new(wall,"AlwaysFront",id,TerrainRole.Wall),
+                sample:(_,_)=>rock,profile:(u,v)=>v==0?0:u<8?brick:rock);
+            b.Add(stem,y+4,new(wall,"AlwaysFront",id+100,TerrainRole.Ground));
+            b.Add(left+(mirrored?1:2),y+3,new(backing?wall:"town","Buildings",
+                mirrored?722:503,TerrainRole.Wall));
+            return b.Finish();
+        }
+        foreach(bool mirrored in new[]{false,true})
+        {
+            int x=mirrored?5:12,y=mirrored?2:5;
+            var tiles=Shift(x,y,mirrored,true);
+            var mask=tiles.FixtureMasks().Single();
+            check(mask.Key==28*y+x+(mirrored?2:1) &&
+                Enumerable.Range(0,256).All(i=>mask.Value[i]==(i>=16 && i%16<8)),
+                $"shifted arch {mirrored} delegates only opaque brick to the pier using its reference palette");
+            check(Shift(x,y,mirrored,false).FixtureMasks().Count==0,
+                $"unrelated backing sheet cannot cut an opening from the rock at arch {mirrored}");
+        }
+    }
+
+    static void CheckPairedCaps(Action<bool,string> check)
+    {
+        const string rock="outdoorsTileSheet";
+        foreach(bool grade in new[]{false,true})
+        {
+            SpriteLandscape.Placement Piece(int id,int half,int z)=>new(
+                SpriteTile.Get(DiagonalCourse.Pair(DiagonalCourse.Cap,new(rock,id),grade?3:half)),0){Seat=z};
+            var west=Piece(342,2,grade?112:96);
+            var east=Piece(368,1,96);
+            check(SpriteLandscape.HorizontalGap(west,east)<.001f &&
+                west.Cell(0,0).A+west.Mount==(grade?112:96) && east.Cell(15,0).B+east.Mount==96,
+                $"two shallow crests meet on the same vertical joint with slope {grade}");
+        }
+        const string second="outdoorsTileSheet2";
+        var key=new SpriteKey(second,173);
+        var paired=DiagonalCourse.Pair(DiagonalCourse.Stone,key,1);
+        check(SpriteTile.Get(paired).Front && DiagonalCourse.Original(paired)==key,
+            "a second-sheet infill keeps its own native identity on a shallow diagonal");
     }
 
     static void CheckThroughTrack(Action<bool,string> check)
@@ -73,7 +129,7 @@ internal static class RailBluffChecks
         // Translated bed with a return over the last sleeper at both
         // ends. Neither the dimensions nor the origin match a stock map.
         const int west=4,east=25,row=11;
-        TerrainSpriteMap Source(bool broken=false)
+        TerrainSpriteMap Source(bool broken=false,bool measured=false)
         {
             var source=new TerrainSpriteMap.Builder(29,21,TerrainLayout.Outdoor);
             void Put(int x,int y,int id,string layer="Buildings")=>
@@ -90,6 +146,12 @@ internal static class RailBluffChecks
                 for(int j=0;j<offsets.Length;j++)
                     if(!broken || j!=2)Put(end,row-3+j,cap+offsets[j]);
             }
+            if(measured)
+            {
+                int[] wall={290,447,797,822,872,517,539};
+                for(int x=east-2;x<east;x++)
+                for(int j=0;j<wall.Length;j++)Put(x,row-3+j,wall[j],"AlwaysFront");
+            }
             Put(west,row+6,412);
             Put(east,row+6,415);
             return source.Finish();
@@ -100,6 +162,16 @@ internal static class RailBluffChecks
             map.Landscape!.At(west,row+6).Asset?.Boundary?.East==CliffBoundary.Lip &&
             map.Landscape!.At(east,row+6).Asset?.Boundary?.West==CliffBoundary.Lip,
             "track shoulders stop before both turning sockets");
+        var fitted=Source(measured:true);
+        var assembly=fitted.Landscape!;
+        check(fitted.Tracks.Return(east,row-4)==null && assembly.At(east,row-4).Asset==null &&
+            assembly.At(east-1,row).Asset?.Key==CliffSpan.ThroughKey(new("outdoorsTileSheet",822)) &&
+            assembly.At(east,row).Asset?.Key==CliffSpan.Side(1,7,3),
+            "uninterrupted rock infill seats a single high return and leaves soil behind its crest");
+        check(Enumerable.Range(row-3,7).All(y=>SpriteLandscape.HorizontalGap(
+            assembly.At(east-1,y),assembly.At(east,y))<.001f) &&
+            assembly.At(east-1,row+3).Mount==0,
+            "the straight terminal on a measured wall meets both side ports without sinking exposed soil");
         var broken=Source(true);
         check(map.Tracks.Return(east,row)!=null && map.Tracks.Return(west,row+1)!=null &&
             broken.Tracks.Return(east,row)==null && broken.Tracks.Contains(east,row),

@@ -10,6 +10,9 @@ internal static class CliffSpan
     // a straight foot at the inside of two meeting diagonals.
     internal const string Turn="courseTurn";
     internal static bool Alternate(SpriteKey key)=>key is {Family:Turn,Id:346 or 396};
+    internal const string Base="courseFoot";
+    internal static SpriteKey BaseKey(SpriteKey source)=>
+        new(Base,source.Id+(source.Family=="outdoorsTileSheet2"?4096:0));
     internal const string Through="throughStone",Through2="throughStone2";
     internal const string LeftEnd="leftEnd",RightEnd="rightEnd";
     internal const string UpWest="westRiser",UpEast="eastRiser";
@@ -42,7 +45,7 @@ internal static class CliffSpan
     internal static bool Rising(SpriteKey key)=>key.Family is UpWest or UpEast;
     internal static bool Corner(SpriteKey key)=>key.Family is West or East || Rising(key) || SaddleModel(key);
     internal static bool Middle(SpriteKey key)=>key.Family is Through or Through2;
-    internal static bool Variant(SpriteKey key)=>Corner(key)||Middle(key)||End(key);
+    internal static bool Variant(SpriteKey key)=>Corner(key)||Middle(key)||End(key)||key.Family==Base;
     internal static SpriteKey Side(int direction,int length,int row)=>
         new(direction<0?West:East,length*Stride+row);
 
@@ -154,6 +157,12 @@ internal sealed partial class SpriteLandscape
                     {
                         if(y>start && y<end-1 && CliffSpan.ThroughKey(tile.Key) is {} through)
                             tile=SpriteTile.Get(through);
+                        // A tapered foot at the end of an otherwise
+                        // straight wall needs a straight socket. Moving
+                        // the taper by its average height buries Back
+                        // pixels and breaks both side contacts.
+                        if(y==end-1 && (!Straight(tile) || tile.Top!=CliffSpan.Foot || tile.Bottom!=0))
+                            tile=SpriteTile.Get(CliffSpan.BaseKey(tile.Key));
                         float top=CliffSpan.Rise(end-y);
                         Set(x,y,tile,low+top-tile.Top);
                     }
@@ -230,7 +239,7 @@ internal sealed partial class SpriteLandscape
         {
             int i=y*Width+x;
             if(!spans.Contains(i) && owners[i] is { } s && !map.Assigned(s) &&
-                grid[i].Asset?.Barrier==true)grid[i]=new(SpriteTile.Get(key),0);
+                grid[i].Asset?.Barrier==true)Set(x,y,SpriteTile.Get(key),0);
         }
         LevelConnectedRims(crests,region,map);
         MountPrecedingCourses();
