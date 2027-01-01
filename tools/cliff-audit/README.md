@@ -29,6 +29,8 @@ The Forest Sewer grate is fitted as a nine-tile inset with recessed gaps between
 
 On western Ginger Island, two partly submerged courses use the painted rock alpha to join an adjacent dry face. The sea remains level below the rock and between the fragments at its base. `outdoor.wetCliffs` records the native placement and review stop.
 
+Run `--final` to compare all four published corners of each visible timber tread with the stair profile from the shared world builder. The `timber` field counts sampled pixels, `detached` counts failures and `firstTread` locates the first mismatch. A difference greater than 0.01 source pixels fails the run. This checks open-ended flights at the map boundary as well as stairways between two landings.
+
 The Mountain trail has two courses whose upper rock row is covered by a second-sheet tile. `outdoor.coveredCourses` records both placements. The visible stone meets the covered row on the same face, and the foreground tree keeps its own geometry.
 
 The Flower Dance terraces add two short profiles in 16 placements, recorded under `outdoor.shortCourses`. The two game layouts share the same fitted return and cove. The cove fit reads the full painted rock face across the tile joins, retaining the height of the nearby terrace and the original water plane.
@@ -38,7 +40,7 @@ The audit records 28 additional vertical sequences at 260 placements. It keeps t
 | Sheet family | Selectable frames |
 | --- | ---: |
 | Seasonal outdoor | 183 |
-| Second outdoor, including the Summit | 161 |
+| Second outdoor, including the Summit | 157 |
 | Mines | 151 |
 | Island cavern | 88 |
 | Desert | 59 |
@@ -46,7 +48,7 @@ The audit records 28 additional vertical sequences at 260 placements. It keeps t
 | Volcano | 8 |
 | Caldera carved rim | 32 |
 | Bug lair | 6 |
-| **Total** | **710** |
+| **Total** | **706** |
 
 The Riverland shrine now includes both raised turf cap frames, 413 and 414, above the water. Secret Grove includes all nine placements of vine frames 697 and 729. The rock behind the vines meets the adjacent courses and uses the existing landings. Five added stops put both visible frames from each placement in reach during all four seasons.
 
@@ -54,7 +56,7 @@ The Skull Cavern entry and Witch’s Cave now have stops inside their original r
 
 Caldera’s carved north wall has a stop on the dry ground beside its original lava basin. The 32 crown, carved face and return frames form one rock surface. The existing cooling bank and lava plane keep their elevations.
 
-The audit rebuilds all 43 map pages in four seasons. It checks the alpha of each overlapping layer and requires every listed frame to have a selectable pixel within ten tiles horizontally and seven vertically of a stop in each season with visible paint. The scan lists completely clear slots under `transparent`. Outdoor #317 only has paint in winter. A missing sheet, an out-of-range frame, a frame with no paint in any season, or an unreachable painted frame fails the check. A small viewport may require panning. Each ID counts once across seasonal colors and mine palettes. The count describes review coverage. It does not imply approval or a new individual mesh for each tile.
+The audit rebuilds all 43 map pages in four seasons. It checks the alpha of each overlapping layer and requires every listed frame to have a selectable pixel within ten tiles horizontally and seven vertically of a stop in each season with visible paint. The scan lists completely clear slots under `transparent`. Outdoor #317 is a winter snow overlay. It stays outside the cliff inventory, along with the second sheet’s soil and boulder frames. Outdoor #747 is a turf crest. A missing sheet, an out-of-range frame, a frame with no paint in any season, or an unreachable painted frame fails the check. A small viewport may require panning. Each ID counts once across seasonal colors and mine palettes. The count describes review coverage. It does not imply approval or a new individual mesh for each tile.
 
 The desert road tile 65 and mine backdrop tiles 77, 78, 79 and 95 have no cliff relief. Slots 567, 644 and 645 on the second outdoor sheet are transparent. The `groups` entries distinguish referenced frames, unplaced art and palette differences. The 97 unplaced volcano candidates and the single unplaced candidates on each of the mine and compact cave sheets have no static layout example. The **palette only** lists are color matches that can include props, soil, water and vegetation. Live procedural combinations, map edits and mods need separate checks.
 

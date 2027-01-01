@@ -46,6 +46,10 @@ internal static class CliffLibraryChecks
             idSet.All(id=>entries[id] is {GeometryRevision:not null,Frame:int frame,Asset:string path} &&
                 id==CliffAtlas.Id(ShoreCatalog.Family(path),frame)),
             "the native cliff tours, seasonal sheets and approval inventory agree on every frame");
+        check(idSet.Contains(CliffAtlas.Id("outdoorsTileSheet",747)) &&
+            !idSet.Contains(CliffAtlas.Id("outdoorsTileSheet",317)) &&
+            new[]{8,40,41,56,57}.All(id=>!idSet.Contains(CliffAtlas.Id("outdoorsTileSheet2",id))),
+            "the cliff index includes the turf corner and excludes snow, soil and the four boulder quarters");
         int[] missing={296,321,346,371,396,470,495,496,520,521,522,545,546,547,548,1633,1635,1658,
             1660,1683,1685,1708,1710,1906,1907,1908,1931,1932,1933,1956,1957,1958};
         check(missing.All(id=>idSet.Contains(CliffAtlas.Id("outdoorsTileSheet",id))) &&
@@ -108,7 +112,6 @@ internal static class CliffLibraryChecks
                 p.D.Y==p.A.Y && p.A.Z==Terrain.DefaultWater && p.D.Z==capHeight),
             "wet cliff and water keep their own levels without a rear extrusion");
 
-        CheckMountainEastCliff(check);
         CheckMountainMineCliff(check);
         CheckCaveMouth(check);
         CheckPaintedReturn(check);
@@ -233,7 +236,7 @@ internal static class CliffLibraryChecks
         check(sideVines.IsFace(88*32+8) && Math.Abs(sideVines.Height(88*32+8)-vineLand.Height(88*poolWidth+40))<.01f,
             "a vine face still follows its surviving neighbor when a crop clips one side");
         CheckTownCliffs(check);
-        CheckNativeCliffTurns(check);
+        CheckClippedReturn(check);
         var quarry=new CliffProfile(art,Quarry);
         check(quarry.Columns[6]?.Toe==58 && quarry.Columns[9]?.Toe==58 &&
             quarry.Chip(9,59)==0 && quarry.Chip(9,62)>1 && quarry.Chip(9,64)==0 &&
@@ -251,53 +254,6 @@ internal static class CliffLibraryChecks
             "Standard Farm solid proxies use the same contacts without borrowing another course");
         FarmCourses(quarry,check);
         foreach(var page in pages)Assembly(page,check);
-    }
-
-    static void CheckMountainEastCliff(Action<bool,string> check)
-    {
-        var wall=new Dictionary<(int,int),int>
-        {
-            [(14,3)]=518,[(14,4)]=543,[(18,3)]=518,[(22,4)]=543,[(27,3)]=519,
-            [(28,1)]=518,[(28,2)]=543,[(33,3)]=516,[(33,4)]=541,[(37,6)]=295,
-            [(37,9)]=543,[(40,9)]=544,[(41,5)]=396
-        };
-        int Rock(int x,int y)=>wall.GetValueOrDefault((x,y),-1);
-        int Mixed(int x,int y)=>(x,y) switch {(17,6)=>196,(19,0) or (21,1)=>7,_=>-1};
-        check(MountainEastCliff.Native(Rock,Mixed) &&
-            !MountainEastCliff.Native(Rock,(x,y)=>x==21?8:Mixed(x,y)),
-            "the Mountain east course requires its native campsite rock and both atlas families");
-
-        const int left=MountainEastCliff.Left,width=MountainEastCliff.Right-left;
-        const int bottom=MountainEastCliff.Bottom;
-        var ink=new CliffReliefField(width,bottom,(x,y)=>
-            (y%7<3?0xFF776644u:0xFF332244u,false),new());
-        var course=new MountainEastCliff(ink);
-        check(course.Height(300,0)==60 && course.Height(620,0)==120 &&
-            course.Height(620,82)==60 && course.Height(620,159)==0 &&
-            course.Height(475,55)==0 && course.Height(424,55)>13 &&
-            course.Join(left,30,37)==37 && course.Join(left+10,30,37)==course.Height(left+10,30),
-            "both east Mountain shelves are level and both ends of the tent course join their native approaches");
-        check(Enumerable.Range(left,width+1).All(x=>Enumerable.Range(1,bottom).All(y=>
-            course.Height(x,y-1)-course.Height(x,y)<=1.00001f)),
-            "the east Mountain stone relief retains its forward projection above both toes");
-
-        Terrain Window(int x,int y)
-        {
-            const int w=96,h=96;
-            var profile=new SpriteProfiles(w,h){MountainEastCourse=course};
-            var tile=new TileInfo[w*h/256];
-            var frame=new Frame(w,h,new byte[w*h*3],new int[w*h],
-                new[]{new Sprite(Kind.Ground,0,0,w,h)},Array.Empty<Vector2>(),Tiles:tile)
-                {Area=new(x,y,w,h),Profiles=profile,Reconstruction=Reconstruction.Game};
-            return new Scene(frame).Terrain!;
-        }
-        var wide=Window(576,48);
-        var crop=Window(608,96);
-        check(Enumerable.Range(96,48).All(y=>Enumerable.Range(608,48).All(x=>
-        {
-            int a=(y-48)*96+x-576,b=(y-96)*96+x-608;
-            return wide.IsFace(a)==crop.IsFace(b) && MathF.Abs(wide.Height(a)-crop.Height(b))<.001f;
-        })), "the lower east Mountain shelf and its toe share depth across cropped views");
     }
 
     static void CheckMountainMineCliff(Action<bool,string> check)
@@ -356,7 +312,7 @@ internal static class CliffLibraryChecks
             "the orbit raster includes opaque toe rock above the native water mesh");
     }
 
-    static void CheckNativeCliffTurns(Action<bool,string> check)
+    static void CheckClippedReturn(Action<bool,string> check)
     {
         const int width=112,left=208,top=96;
         var map=new TerrainSpriteMap.Builder(20,16,TerrainLayout.Outdoor);
@@ -384,12 +340,6 @@ internal static class CliffLibraryChecks
         check(full.IsFace(sample) && full.Corners(sample)==clipped.Corners(sample) &&
             Enumerable.Range(0,width*112).All(i=>full.Height(i)==clipped.Height(i)),
             "the native Backwoods upper return keeps its rock relief when the foot is below the viewport");
-
-        var patch=new CliffReliefField(16,80,(x,_)=>x<6?(0xff504037,false):(0xffd7a648,false),new(){0xffd7a648});
-        var turn=new NativeCliffTurn(NativeCliffTurn.FourCornersSouth,patch);
-        check(turn.Height(576,780)>25 && turn.Height(584,780)==0 && turn.Height(591,780)==0 &&
-            turn.Height(576,816)==0,
-            "the Four Corners stone turns into the low turf at the painted boundary");
     }
 
     static void CheckTownCliffs(Action<bool,string> check)

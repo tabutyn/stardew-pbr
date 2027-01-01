@@ -372,67 +372,6 @@ var gratePaint=outdoor.Select((sheet,i)=>{
     return new {season=seasons[i],iron=cells.Count(z=>z==0),recess=cells.Count(z=>z<0)};
 }).ToArray();
 
-var mountain=maps["Maps/Mountain"];
-var trailRock=mountain.GetLayer("Buildings");
-var trailBoards=mountain.GetLayer("Back");
-int TrailTile(xTile.Layers.Layer layer,int x,int y)=>layer.Tiles[x,y] is StaticTile t &&
-    Family(t.TileSheet.ImageSource)==Main?t.TileIndex:-1;
-bool nativeStair=MountainTrailSteps.Native((x,y)=>TrailTile(trailBoards,x,y),(x,y)=>TrailTile(trailRock,x,y));
-var trailStop=CliffVisit.Stops.Single(s=>s.Source=="Mountain" && s.Label=="Mountain trail");
-var trailBanks=new[]{MountainTrailSteps.Left-StairCliffBank.Width,MountainTrailSteps.Right}.Select(left=>{
-    bool west=left<MountainTrailSteps.Left;
-    const int cols=StairCliffBank.Width/16,rows=StairCliffBank.Height/16;
-    var atlasCells=Enumerable.Range(0,cols*rows).Select(i=>{
-        var cell=(StaticTile)trailRock.Tiles[left/16+i%cols,i/cols];
-        return (Family(cell.TileSheet.ImageSource),cell.TileIndex);
-    }).ToArray();
-    var frames=atlasCells.Select(tile=>CliffAtlas.Id(tile.Item1,tile.TileIndex)).Distinct().Order(StringComparer.Ordinal).ToArray();
-    var ramp=MountainTrailSteps.Stair.Ramp;
-    var fits=seasons.Select((season,i)=>{
-        uint Ink(int x,int y)
-        {
-            var (family,id)=atlasCells[y/16*cols+x/16];
-            var sheet=sheets["Maps/"+season+"_"+family];
-            int stride=sheet.Width/16;
-            return BitConverter.ToUInt32(sheet.Bytes,4*((id/stride*16+y%16)*sheet.Width+id%stride*16+x%16));
-        }
-        var relief=new CliffReliefField(StairCliffBank.Width,StairCliffBank.Height,(x,y)=>(Ink(x,y),false),
-            CliffProfile.TurfPalette((id,x,y)=>OutdoorInk(outdoor[i],id,x,y)));
-        var bank=new StairCliffBank(left,west,relief);
-        int edge=west?StairCliffBank.Width-1:0;
-        int solid=Enumerable.Range(0,StairCliffBank.Width).Count(x=>bank.Cell(x,32,ramp).Top>ramp.Z(32)+2);
-        bool clear=Enumerable.Range(0,StairCliffBank.Height).All(y=>{
-            var cell=bank.Cell(edge,y,ramp);
-            return cell.A==ramp.Z(y) && cell.B==cell.A && cell.C==ramp.Z(y+1) && cell.D==cell.C;
-        });
-        return new {season,solid,clear};
-    }).ToArray();
-    if(frames.Any(id=>!review.Contains(id)) || fits.Any(f=>f.solid<32 || !f.clear))
-        failures.Add($"Mountain stair cliff {left}");
-    return new {left,west,frames,fits,review=trailStop.Label};
-}).ToArray();
-
-var turns=new[]{
-    (Map:"Maps/Mountain",Site:NativeCliffTurn.MountainWest,Review:"Mountain trail"),
-    (Map:"Maps/Farm_FourCorners",Site:NativeCliffTurn.FourCornersSouth,Review:"Four Corners grass return")
-}.Select(turn=>{
-    var map=maps[turn.Map];
-    var walls=map.GetLayer("Buildings");
-    var back=map.GetLayer("Back");
-    int Wall(int x,int y)=>TrailTile(walls,x,y);
-    int Back(int x,int y)=>TrailTile(back,x,y);
-    bool native=turn.Site.Mountain?NativeCliffTurn.Mountain(Wall):NativeCliffTurn.FourCorners(Wall,Back);
-    int left=turn.Site.Left/16,top=turn.Site.Top/16;
-    var frames=(from y in Enumerable.Range(top,turn.Site.Height/16)
-                from x in Enumerable.Range(left,turn.Site.Width/16)
-                let id=Wall(x,y)
-                where SpriteProfiles.RockTile(id)
-                select CliffAtlas.Id(Main,id)).Distinct().Order(StringComparer.Ordinal).ToArray();
-    if(!native || !routes[turn.Map].Any(stop=>stop.Label==turn.Review) || frames.Any(id=>!review.Contains(id)))
-        failures.Add(turn.Review+" cliff geometry");
-    return new {map=turn.Map,left=turn.Site.Left,top=turn.Site.Top,frames,review=turn.Review};
-}).ToArray();
-
 var profiles=courses.OrderBy(p=>p.Key.Foot).ThenBy(p=>p.Key.Crest).ThenBy(p=>p.Key.Upper)
     .ThenBy(p=>p.Key.Lower).ThenBy(p=>p.Key.Cap)
     .Select(p=>new { stack=Enumerable.Range(0,5).Reverse().Select(p.Key.At).Where(i=>i>=0).ToArray(),
@@ -515,8 +454,6 @@ var report=new {
             .Select(p=>new {cover=p.Key.Cover,stack=new[]{p.Key.Upper,p.Key.Lower,p.Key.Foot},
                 review=p.Value.Review,placements=p.Value.Count,first=p.Value.First,locations=p.Value.Maps,
                 fittedColumns=outdoor.Select(s=>Fit(p.Key,s)).ToArray()}),
-        mountainStairCliffs=trailBanks,
-        nativeCliffTurns=turns,
         shortCourses=shortCourses.OrderBy(p=>p.Key.Foot)
             .Select(p=>new {stack=new[]{p.Key.Upper,p.Key.Lower,p.Key.Foot},review=p.Value.Review,
                 placements=p.Value.Count,first=p.Value.First,locations=p.Value.Maps,
@@ -540,7 +477,7 @@ var report=new {
     groups
 };
 Console.WriteLine(JsonSerializer.Serialize(report,new JsonSerializerOptions{WriteIndented=true}));
-return nativeStair && gaps.Length==0 && candidates.SetEquals(sampled) && unresolved.Count==0 && missingPaint.Length==0 && failures.Count==0 && absent.Length==0 &&
+return gaps.Length==0 && candidates.SetEquals(sampled) && unresolved.Count==0 && missingPaint.Length==0 && failures.Count==0 && absent.Length==0 &&
     outside.Values.All(ids=>ids.Length==0) && unknown.Values.All(v=>v.Review!=null) &&
     elsewhere.Where(p=>!p.Key.StartsWith("Paths ")).All(p=>p.Value.Review!=null) &&
     vinePlacements>0 && seasons.All(season=>vineVisits.GetValueOrDefault(season)==vinePlacements) &&

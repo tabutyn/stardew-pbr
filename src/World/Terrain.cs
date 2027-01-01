@@ -972,11 +972,8 @@ internal sealed partial class Terrain
         FitFourCornersCenter(f);
         FitFourCornersPond();
         FitIslandTreehouseApproaches(f);
-        FitMountainTrailCliffs(f);
-        FitMountainEastCliff(f);
         FitMountainMineCliff(f);
         FitCalderaCrown(f);
-        FitNativeCliffTurns(f);
         if(f.Profiles is {WoodlandCliffEnds.Count:>0} woodlandEnds)TrimWoodlandEnds(woodlandEnds,f.Area.Y);
         FitRiverlandRims(f);
         FitFlowerDanceCove(f);
@@ -1800,12 +1797,6 @@ internal sealed partial class Terrain
             int col=x+frame.Area.X-MountainMineCliff.Left,row=y+frame.Area.Y;
             if((uint)col<MountainMineCliff.Right-MountainMineCliff.Left && (uint)row<MountainMineCliff.Bottom)
                 return mine.Turf(col,row)?normal:mine.RockNormal(col,row,normal,side||MathF.Abs(normal.X)>.52f);
-        }
-        if(frame.Profiles?.MountainEastInk is { } mountain)
-        {
-            int col=x+frame.Area.X-MountainEastCliff.Left,row=y+frame.Area.Y;
-            if((uint)col<MountainEastCliff.Right-MountainEastCliff.Left && (uint)row<MountainEastCliff.Bottom)
-                return mountain.Turf(col,row)?normal:mountain.RockNormal(col,row,normal,side||MathF.Abs(normal.X)>.52f);
         }
         return frame.Profiles?.RockNormal(x,y,normal,side)??normal;
     }

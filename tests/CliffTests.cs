@@ -61,18 +61,7 @@ internal static class CliffTests
             .All(y=>!WildernessPerimeter.TryRead(x,y,out var face) || face.A-face.D<=.976f && face.B-face.C<=.976f)),
             "the Wilderness cliff fit retains a forward projection all the way around the lower field");
 
-        var mountainBoards=new int[,]{{338,339},{339,338},{338,339},{405,405},{276,278}};
-        int TrailTile(int x,int y)=>mountainBoards[y,x-9];
-        int TrailFoot(int x,int y)=>y==4?(x==8?544:541):-1;
-        check(MountainTrailSteps.Native(TrailTile,TrailFoot) &&
-            !MountainTrailSteps.Native((x,y)=>x==10 && y==2?338:TrailTile(x,y),TrailFoot),
-            "the Mountain border stair requires both painted board runs and stone feet");
-        var trail=MountainTrailSteps.Stair;
-        check(trail.Ramp.Shelf==60 && trail.Ramp.Z(0)==42 && trail.Ramp.Z(48)==0 &&
-            trail.CoversTile(9,0) && trail.CoversTile(10,2) && !trail.CoversTile(11,0) &&
-            Enumerable.Range(0,48).All(y=>y+trail.Ramp.Z(y)<y+1+trail.Ramp.Z(y+1)),
-            "the Mountain border stair seats below the full cliff and retains forward run");
-        MountainTrailCheeks(check);
+        OpenTimberFlights(check);
 
         check(Math.Abs(IslandTreehouseArt.SeatedHeight(240)-59.4f)<.001f &&
             IslandTreehouseArt.SeatedHeight(288)==45 && IslandTreehouseArt.SeatedHeight(349)==36 &&
@@ -1045,43 +1034,63 @@ internal static class CliffTests
                 $"the inclined wall at yaw {yaw} uses only the painted surface");
         }
     }
-    static void MountainTrailCheeks(Action<bool,string> check)
+    // Exercise the full placement and publication path for a stair
+    // entering from beyond the north edge, including a cropped camera.
+    static void OpenTimberFlights(Action<bool,string> check)
     {
-        const int width=128,left=96;
-        var stone=new CliffReliefField(StairCliffBank.Width,StairCliffBank.Height,
-            (x,y)=>(y<76?(x%7<3?0xff5a5145u:0xff30283bu):0,false),new());
-        var west=new StairCliffBank(left,true,stone);
-        var east=new StairCliffBank(MountainTrailSteps.Right,false,stone);
-        Terrain Build(int top,int height)
+        const string rock="outdoorsTileSheet";
+        const int w=16*14,h=16*8;
+        int[] west={494,498,498,519,544},east={491,54,54,516,541};
+        foreach(int left in new[]{2,7})
         {
-            var tiles=new TileInfo[width*height/256];
-            int columns=width/16;
-            var site=MountainTrailSteps.Stair;
-            for(int y=0;y<height/16;y++)
-            for(int x=0;x<columns;x++)
-                if(site.CoversTile(left/16+x,top/16+y))
-                    tiles[y*columns+x]=new(false,NativeStair:site);
-            var profiles=new SpriteProfiles(width,height);
-            profiles.MountainTrailCliffs.Add(west);
-            profiles.MountainTrailCliffs.Add(east);
-            var frame=new Frame(width,height,new byte[width*height*3],new int[width*height],
-                new[]{new Sprite(Kind.Ground,0,0,width,height)},Array.Empty<Vector2>(),
-                Tiles:tiles,Area:new(left,top,width,height))
-                {Profiles=profiles,Reconstruction=Reconstruction.Game};
-            return new Scene(frame).Terrain!;
+            TerrainSpriteMap Map(bool intact)
+            {
+                var b=new TerrainSpriteMap.Builder(w/16,h/16,TerrainLayout.Outdoor);
+                for(int x=0;x<w/16;x++)
+                for(int y=0;y<h/16;y++)
+                {
+                    bool board=y<3 && x>=left && x<left+2 && (intact || y!=1 || x!=left);
+                    b.Add(x,y,new(rock,"Back",board?338+((x+y)&1):405,TerrainRole.Ground));
+                    if(y>=5 || x!=left-1 && x!=left+2)continue;
+                    int id=(x<left?west:east)[y];
+                    b.Add(x,y,new(id==54?"outdoorsTileSheet2":rock,"Buildings",id,TerrainRole.Wall));
+                }
+                return b.Finish();
+            }
+            var map=Map(true);
+            var s=map.Landscape!;
+            check(s.Flights.Length==1 && Map(false).Landscape!.Flights.Length==0,
+                $"open timber run at {left} needs both complete columns and continuous stone");
+            var stair=s.Flights[0];
+            check(stair.X==left*16 && stair.Top==0 && stair.Bottom==48 &&
+                stair.Board==stair.Low+Reconstruction.Game.StairRise(48) && stair.Board<stair.Shelf,
+                $"open timber run at {left} uses its physical depth between both landings");
+            Terrain Crop(int y)
+            {
+                int size=w*(h-y);
+                var tiles=new TileInfo[size/256];
+                return new Terrain(new Frame(w,h-y,new byte[3*size],new int[size],
+                    new[]{new Sprite(Kind.Ground,0,0,w,h-y)},Array.Empty<Vector2>(),Tiles:tiles,
+                    Area:new(0,y,w,h-y)){TerrainSprites=map,Reconstruction=Reconstruction.Game},tiles);
+            }
+            var full=Crop(0);var cropped=Crop(16);
+            bool edges=true,stable=true;
+            for(int y=0;y<stair.Bottom;y++)
+            {
+                for(int x=stair.X;x<stair.X+stair.Width;x++)
+                {
+                    int i=y*w+x;
+                    var p=full.GroundEdge(i,x,y,-.5f);
+                    edges&=p.Top.Z==stair.Profile(y) && p.Bottom.Z==stair.Profile(y+1);
+                }
+                if(y<16)continue;
+                for(int x=stair.X-16;x<stair.X+stair.Width+16;x++)
+                    stable&=full.Height(y*w+x)==cropped.Height((y-16)*w+x);
+            }
+            check(edges && full.Height(stair.Bottom*w+stair.X+12)==stair.Low,
+                $"open timber run at {left} publishes every tread directly onto its lower field");
+            check(stable,$"overlapping captures keep the treads and both mixed stone walls at {left} stationary");
         }
-        var map=Build(0,112);
-        var crop=Build(16,80);
-        const int tread=MountainTrailSteps.Left-left,far=MountainTrailSteps.Right-left;
-        check(map.Level(tread-8,8)==60 && map.Level(far+8,8)==60 &&
-            map.Corners(20*width+tread-1).B==map.Edges(20*width+tread).Top &&
-            map.Corners(20*width+far).A==map.Edges(20*width+far-1).Top &&
-            map.Support(tread,48)==0 && map.Level(tread-8,84)==0,
-            "the Mountain stone cheeks meet the original ramp without obstructing the lower trail");
-        check(Enumerable.Range(0,width*80).All(i=>map.Height(16*width+i)==crop.Height(i) &&
-            map.HasCorners(16*width+i)==crop.HasCorners(i) &&
-            (!crop.HasCorners(i) || map.Corners(16*width+i)==crop.Corners(i))),
-            "cropping the Mountain stair preserves the rock faces and the tread cut");
     }
 
     static void GrassApproach(Action<bool,string> check)

@@ -168,8 +168,7 @@ internal sealed partial class Capture
         flows.ReadStreamFall(front,always,Sheet);
         if(terrainSprites.UsesAssets && !terrainSprites.Mixed)return;
         ReadCalderaCrown(layer,Sheet);
-        ReadMountainTrailCliffs(layer,location.Map.GetLayer("Back"),front,Sheet);
-        ReadNativeCliffTurns(layer,location.Map.GetLayer("Back"),Sheet);
+        ReadMineCliff(layer,location.Map.GetLayer("Back"),front,Sheet);
         var forest=ReadSewerCliff(layer,front,location.Map.GetLayer("Back"),Sheet);
         var forestWalls=forest?.GetLayer("Buildings");
         var forestFront=forest?.GetLayer("Front");
@@ -590,8 +589,7 @@ internal sealed partial class Capture
             uint TurfInk(int id,int x,int y)=>new CliffDraw(layers[0].Sheet,id,false).Ink(x,y).Ink;
             profiles.VineWall(foot,new(16,64,(x,y)=>layers[y/16].Ink(x,y%16),CliffProfile.TurfPalette(TurfInk)));
         }
-        FitMountainTrailCliffArt();
-        FitNativeCliffArt();
+        FitMineCliffArt();
         FitSewerCliffArt();
         profiles.SewerApron=FitCliffInk(sewerApronPaint,SewerCliff.ApronInkRight-SewerCliff.ApronInkLeft,
             SewerCliff.ApronInkBottom-SewerCliff.ApronInkTop);

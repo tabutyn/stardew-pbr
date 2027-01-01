@@ -133,8 +133,27 @@ internal static class FinalSurface
                 Edge(1,0);Edge(0,1);
             }
         }
-        if(westSteps>0 || !seats || turfBreaks>0 || bus && dry.Length!=retaining)Failures++;
-        return new{name,season,samples,pairs,steps,westSteps,seats,turfBreaks,capJoints,firstBreak,
+        // Compare actual timber treads in the complete, layered map
+        // with the course the builder selected before composition.
+        int timber=0,detached=0;
+        string? firstTread=null;
+        if(landscape!=null)
+        foreach(var run in landscape.Flights)
+        for(int y=run.Top;y<run.Bottom;y++)
+        for(int x=run.X;x<run.X+run.Width;x++)
+        {
+            if(landscape.Surface(x/16,y/16)?.Key is not {Family:"outdoorsTileSheet",Id:312 or 337 or 338 or 339})continue;
+            var a=terrain.GroundEdge(y*width+x,x,y,-.5f);
+            var b=terrain.GroundEdge(y*width+x,x+1,y,.5f);
+            var c=run.Surface(x,y);
+            timber++;
+            if(Math.Abs(a.Top.Z-c.A)<=.01f && Math.Abs(b.Top.Z-c.B)<=.01f &&
+                Math.Abs(b.Bottom.Z-c.C)<=.01f && Math.Abs(a.Bottom.Z-c.D)<=.01f)continue;
+            detached++;
+            firstTread??=$"{x},{y} at {a.Top.Z} expected {c.A}";
+        }
+        if(detached>0 || westSteps>0 || !seats || turfBreaks>0 || bus && dry.Length!=retaining)Failures++;
+        return new{name,season,samples,pairs,steps,westSteps,seats,timber,detached,firstTread,turfBreaks,capJoints,firstBreak,
             layered=landscape!=null,rockSteps=landscape?.Conflicts.Length??0,
             drySteps=dry.Length,retaining,dryEdges=dry.Select(e=>$"{e.X},{e.Y} {(e.South?"S":"E")} {e.Step}"),
             largest=candidates.OrderByDescending(k=>k.Value).Take(5).Select(t=>$"{t.Key.Item1},{t.Key.Item2}={t.Value}")};

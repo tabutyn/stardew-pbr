@@ -6,18 +6,12 @@
   "layers": 1196,
   "frameReferences": 919629,
   "unresolved": [],
-  "reviewIds": 710,
+  "reviewIds": 706,
   "missingReviewPaint": [],
   "transparent": {
-    "spring": [
-      "cliff:outdoorsTileSheet:317"
-    ],
-    "summer": [
-      "cliff:outdoorsTileSheet:317"
-    ],
-    "fall": [
-      "cliff:outdoorsTileSheet:317"
-    ],
+    "spring": [],
+    "summer": [],
+    "fall": [],
     "winter": []
   },
   "nativeReview": {
@@ -40,12 +34,12 @@
         "phase": 0,
         "through": null,
         "stops": 2,
-        "frames": 67,
+        "frames": 66,
         "stations": [
           406,
           406,
           406,
-          411
+          409
         ]
       },
       {
@@ -53,12 +47,12 @@
         "phase": 0,
         "through": null,
         "stops": 7,
-        "frames": 106,
+        "frames": 105,
         "stations": [
           1197,
           1197,
           1198,
-          1200
+          1197
         ]
       },
       {
@@ -66,12 +60,12 @@
         "phase": 0,
         "through": null,
         "stops": 5,
-        "frames": 81,
+        "frames": 80,
         "stations": [
           929,
           929,
           930,
-          940
+          933
         ]
       },
       {
@@ -79,12 +73,12 @@
         "phase": 0,
         "through": null,
         "stops": 7,
-        "frames": 124,
+        "frames": 123,
         "stations": [
           797,
           797,
           797,
-          805
+          798
         ]
       },
       {
@@ -94,10 +88,10 @@
         "stops": 14,
         "frames": 161,
         "stations": [
-          1583,
-          1583,
-          1584,
-          1608
+          1599,
+          1599,
+          1600,
+          1605
         ]
       },
       {
@@ -105,12 +99,12 @@
         "phase": 0,
         "through": null,
         "stops": 6,
-        "frames": 105,
+        "frames": 104,
         "stations": [
           1109,
           1109,
           1109,
-          1122
+          1118
         ]
       },
       {
@@ -183,12 +177,12 @@
         "phase": 0,
         "through": null,
         "stops": 2,
-        "frames": 66,
+        "frames": 65,
         "stations": [
           162,
           162,
           162,
-          171
+          162
         ]
       },
       {
@@ -222,12 +216,12 @@
         "phase": 0,
         "through": null,
         "stops": 2,
-        "frames": 118,
+        "frames": 119,
         "stations": [
-          766,
-          766,
-          767,
-          767
+          778,
+          778,
+          779,
+          779
         ]
       },
       {
@@ -235,12 +229,12 @@
         "phase": 0,
         "through": null,
         "stops": 1,
-        "frames": 79,
+        "frames": 80,
         "stations": [
+          165,
+          165,
           164,
-          164,
-          163,
-          165
+          166
         ]
       },
       {
@@ -248,12 +242,12 @@
         "phase": 0,
         "through": null,
         "stops": 1,
-        "frames": 83,
+        "frames": 84,
         "stations": [
-          170,
-          170,
-          170,
-          170
+          171,
+          171,
+          171,
+          171
         ]
       },
       {
@@ -261,12 +255,12 @@
         "phase": 0,
         "through": null,
         "stops": 1,
-        "frames": 83,
+        "frames": 84,
         "stations": [
-          170,
-          170,
-          170,
-          170
+          171,
+          171,
+          171,
+          171
         ]
       },
       {
@@ -274,12 +268,12 @@
         "phase": 0,
         "through": null,
         "stops": 8,
-        "frames": 129,
+        "frames": 125,
         "stations": [
-          1303,
-          1303,
-          1303,
-          1311
+          1320,
+          1320,
+          1320,
+          1325
         ]
       },
       {
@@ -534,12 +528,12 @@
         "phase": 1,
         "through": null,
         "stops": 3,
-        "frames": 124,
+        "frames": 123,
         "stations": [
           797,
           797,
           797,
-          805
+          798
         ]
       },
       {
@@ -562,10 +556,10 @@
         "stops": 3,
         "frames": 160,
         "stations": [
-          1578,
-          1578,
-          1578,
-          1581
+          1594,
+          1594,
+          1594,
+          1594
         ]
       },
       {
@@ -1157,7 +1151,8 @@
           "cliff:outdoorsTileSheet2:71",
           "cliff:outdoorsTileSheet:465",
           "cliff:outdoorsTileSheet:468",
-          "cliff:outdoorsTileSheet:497"
+          "cliff:outdoorsTileSheet:497",
+          "cliff:outdoorsTileSheet:747"
         ]
       },
       {
@@ -1750,10 +1745,6 @@
         "frames": [
           "cliff:outdoorsTileSheet2:1",
           "cliff:outdoorsTileSheet2:2",
-          "cliff:outdoorsTileSheet2:40",
-          "cliff:outdoorsTileSheet2:41",
-          "cliff:outdoorsTileSheet2:57",
-          "cliff:outdoorsTileSheet2:8",
           "cliff:outdoorsTileSheet:339",
           "cliff:outdoorsTileSheet:520"
         ]
@@ -4226,120 +4217,6 @@
           16,
           16
         ]
-      }
-    ],
-    "mountainStairCliffs": [
-      {
-        "left": 96,
-        "west": true,
-        "frames": [
-          "cliff:outdoorsTileSheet:492",
-          "cliff:outdoorsTileSheet:493",
-          "cliff:outdoorsTileSheet:494",
-          "cliff:outdoorsTileSheet:498",
-          "cliff:outdoorsTileSheet:518",
-          "cliff:outdoorsTileSheet:519",
-          "cliff:outdoorsTileSheet:523",
-          "cliff:outdoorsTileSheet:543",
-          "cliff:outdoorsTileSheet:544"
-        ],
-        "fits": [
-          {
-            "season": "spring",
-            "solid": 46,
-            "clear": true
-          },
-          {
-            "season": "summer",
-            "solid": 46,
-            "clear": true
-          },
-          {
-            "season": "fall",
-            "solid": 46,
-            "clear": true
-          },
-          {
-            "season": "winter",
-            "solid": 46,
-            "clear": true
-          }
-        ],
-        "review": "Mountain trail"
-      },
-      {
-        "left": 176,
-        "west": false,
-        "frames": [
-          "cliff:outdoorsTileSheet2:23",
-          "cliff:outdoorsTileSheet2:54",
-          "cliff:outdoorsTileSheet2:6",
-          "cliff:outdoorsTileSheet:448",
-          "cliff:outdoorsTileSheet:491",
-          "cliff:outdoorsTileSheet:492",
-          "cliff:outdoorsTileSheet:493",
-          "cliff:outdoorsTileSheet:516",
-          "cliff:outdoorsTileSheet:518",
-          "cliff:outdoorsTileSheet:523",
-          "cliff:outdoorsTileSheet:541",
-          "cliff:outdoorsTileSheet:542"
-        ],
-        "fits": [
-          {
-            "season": "spring",
-            "solid": 47,
-            "clear": true
-          },
-          {
-            "season": "summer",
-            "solid": 47,
-            "clear": true
-          },
-          {
-            "season": "fall",
-            "solid": 47,
-            "clear": true
-          },
-          {
-            "season": "winter",
-            "solid": 47,
-            "clear": true
-          }
-        ],
-        "review": "Mountain trail"
-      }
-    ],
-    "nativeCliffTurns": [
-      {
-        "map": "Maps/Mountain",
-        "left": 48,
-        "top": 0,
-        "frames": [
-          "cliff:outdoorsTileSheet:319",
-          "cliff:outdoorsTileSheet:320",
-          "cliff:outdoorsTileSheet:344",
-          "cliff:outdoorsTileSheet:369",
-          "cliff:outdoorsTileSheet:447",
-          "cliff:outdoorsTileSheet:448",
-          "cliff:outdoorsTileSheet:492",
-          "cliff:outdoorsTileSheet:493",
-          "cliff:outdoorsTileSheet:517",
-          "cliff:outdoorsTileSheet:542",
-          "cliff:outdoorsTileSheet:543"
-        ],
-        "review": "Mountain trail"
-      },
-      {
-        "map": "Maps/Farm_FourCorners",
-        "left": 576,
-        "top": 736,
-        "frames": [
-          "cliff:outdoorsTileSheet:291",
-          "cliff:outdoorsTileSheet:316",
-          "cliff:outdoorsTileSheet:341",
-          "cliff:outdoorsTileSheet:366"
-        ],
-        "review": "Four Corners grass return"
       }
     ],
     "shortCourses": [
@@ -7429,7 +7306,6 @@
       "rule": "native return or landing",
       "inReview": [
         312,
-        317,
         322,
         324,
         338,
@@ -7472,6 +7348,7 @@
         605,
         646,
         649,
+        747,
         772,
         797,
         799,
@@ -7489,7 +7366,6 @@
       ],
       "referenced": {
         "312": "Maps/Backwoods_Staircase Back (37,19)",
-        "317": "Maps/Backwoods Front (38,34)",
         "322": "Maps/Farm_FourCorners Back (39,46)",
         "324": "Maps/Forest Back (93,103)",
         "338": "Maps/Backwoods Back (14,32)",
@@ -7532,6 +7408,7 @@
         "605": "Maps/Mountain Buildings (124,8)",
         "646": "Maps/Railroad Buildings (63,39)",
         "649": "Maps/Railroad AlwaysFront (66,39)",
+        "747": "Maps/Forest Buildings (4,76)",
         "772": "Maps/Railroad AlwaysFront (67,40)",
         "797": "Maps/Railroad Buildings (65,8)",
         "799": "Maps/Railroad Buildings (66,45)",
@@ -7548,13 +7425,7 @@
         "1704": "Maps/Backwoods Buildings (23,33)"
       },
       "noPlacement": [],
-      "variantGaps": {
-        "317": [
-          "Maps/fall_outdoorsTileSheet",
-          "Maps/spring_outdoorsTileSheet",
-          "Maps/summer_outdoorsTileSheet"
-        ]
-      }
+      "variantGaps": {}
     },
     {
       "family": "outdoorsTileSheet2",
@@ -7565,7 +7436,6 @@
         2,
         6,
         7,
-        8,
         16,
         17,
         22,
@@ -7575,8 +7445,6 @@
         34,
         38,
         39,
-        40,
-        41,
         48,
         49,
         50,
@@ -7585,7 +7453,6 @@
         53,
         54,
         55,
-        57,
         64,
         66,
         67,
@@ -7716,7 +7583,6 @@
         "2": "Maps/Forest Buildings (2,82)",
         "6": "Maps/Forest Back2 (71,104)",
         "7": "Maps/Forest Buildings (4,77)",
-        "8": "Maps/Railroad Back (27,35)",
         "16": "Maps/Forest Back (7,83)",
         "17": "Maps/Forest Buildings (101,104)",
         "22": "Maps/Forest Buildings (4,81)",
@@ -7726,8 +7592,6 @@
         "34": "Maps/Forest Buildings (3,74)",
         "38": "Maps/Forest Buildings (19,104)",
         "39": "Maps/Forest Buildings (6,83)",
-        "40": "Maps/Railroad Buildings (24,34)",
-        "41": "Maps/Railroad Buildings (25,34)",
         "48": "Maps/Forest Buildings (40,101)",
         "49": "Maps/Forest Buildings (90,103)",
         "50": "Maps/Forest Buildings (102,102)",
@@ -7736,7 +7600,6 @@
         "53": "Maps/Forest Buildings (86,104)",
         "54": "Maps/Forest Buildings (7,93)",
         "55": "Maps/Forest Buildings (5,83)",
-        "57": "Maps/Railroad Buildings (25,35)",
         "64": "Maps/Forest Buildings (93,102)",
         "66": "Maps/Forest Buildings (95,102)",
         "67": "Maps/Forest Buildings (92,102)",
@@ -7871,6 +7734,10 @@
       "referenced": {
         "3": "Maps/Backwoods Front (21,6)",
         "4": "Maps/Backwoods Front (36,5)",
+        "8": "Maps/Railroad Back (27,35)",
+        "40": "Maps/Railroad Buildings (24,34)",
+        "41": "Maps/Railroad Buildings (25,34)",
+        "57": "Maps/Railroad Buildings (25,35)",
         "173": "Maps/Forest Buildings (100,70)",
         "175": "Maps/Forest Buildings (102,70)",
         "189": "Maps/Forest Buildings (100,71)",
