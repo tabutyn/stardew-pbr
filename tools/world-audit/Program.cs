@@ -16,11 +16,12 @@ bool interiors=fit || args.Contains("--interiors");
 int rooms=0;
 bool physics=args.Contains("--physics");
 bool fingerprint=physics || args.Contains("--fingerprint");
-bool contacts=args.Contains("--contacts");
+bool seams=args.Contains("--seams");
+bool contacts=seams || args.Contains("--contacts");
 bool ownership=args.Contains("--ownership");
 bool claims=args.Contains("--claims");
 bool overlap=args.Contains("--overlap");
-args=args.Where(a=>a is not ("--room-fit" or "--interiors" or "--fingerprint" or "--physics" or "--claims" or "--ownership" or "--overlap" or "--contacts")).ToArray();
+args=args.Where(a=>a is not ("--room-fit" or "--interiors" or "--fingerprint" or "--physics" or "--claims" or "--ownership" or "--overlap" or "--contacts" or "--seams")).ToArray();
 var root=Path.GetFullPath(args[0]);
 using var content=new ContentManager(new Services(),root);
 var sheets=new Dictionary<string,Sheet>(StringComparer.OrdinalIgnoreCase);
@@ -154,7 +155,7 @@ void Audit(string path,xTile.Map map)
         Console.Error.WriteLine($"{path} matched {checkedPixels} contested pixels in overlapping windows");
     }
     if(!terrain.Published)throw new InvalidDataException("Skipped world construction");
-    InstanceAudit.Check(path,terrain,sprites,w,contacts);
+    InstanceAudit.Check(path,terrain,sprites,w,contacts,seams);
     SourceAudit.Check(path,terrain,sprites,contacts);
     if(name is "Farm_Island" or "Farm_Fishing")
     {

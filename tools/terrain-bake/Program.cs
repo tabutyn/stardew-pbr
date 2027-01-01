@@ -9,7 +9,8 @@ if(args is ["--buildings",var target])
     return;
 }
 if(args.Length!=1)throw new ArgumentException("Specify the output .bin.gz file.");
-var keys=TerrainCatalog.Registered().Append(TerrainCatalog.FloorGrid).ToArray();
+var keys=TerrainCatalog.Registered().Append(TerrainCatalog.FloorGrid)
+    .Concat(TerrainCatalog.Flanks()).ToArray();
 // Finish the archive in memory so a bad model cannot truncate the last good bake.
 using var stream=new MemoryStream();
 using(var archive=new GZipStream(stream,CompressionLevel.SmallestSize,leaveOpen:true))
@@ -49,6 +50,16 @@ sealed class TileAuthor
     internal IndexedModel Build()
     {
         var key=Key;
+        if(key.Family==TerrainCatalog.Flank)
+        {
+            // Constant X and a full tile in world Y, from the upper
+            // shelf to its own foot. No triangles along a camera ray.
+            int x=key.Id<0?1:15,h=Math.Abs(key.Id);
+            int a=h+(key.Id<0?0:16),b=h+(key.Id<0?16:0);
+            var side=new MeshBuilder();
+            side.Quad(new(x,a,h),new(x,b,h),new(x,b,0),new(x,a,0));
+            return side.Finish();
+        }
         var Boundary=CliffBoundary.For(key,Kind);
         bool Front=Kind is ReliefKind.Face or ReliefKind.Cap;
         int TreadEnd=key is {Family:"town",Id:998 or 999}?5:16;
@@ -98,8 +109,32 @@ sealed class TileAuthor
         // Inverse projection: a diagonal changes the plan position of
         // both rails. It does not change the height of the plateau.
         int id=Key.Family=="outdoorsTileSheet"?Key.Id:-1;
+        if(CliffSpan.Bend(Key))
+        {
+            // A right-angle structural face turning one tile in plan.
+            // The toe and the next stone both meet the horizontal soil.
+            int step=Key.Id/CliffSpan.Stride,row=Key.Id%CliffSpan.Stride;
+            float offset=step*(Key.Family==CliffSpan.GoEast?16-u:u);
+            if(row>=CliffSpan.CapRow)
+            {
+                float down=(row-CliffSpan.CapRow)*CliffSpan.Pitch+v+offset-step*CliffSpan.Pitch;
+                return Math.Min(0,ReliefDepth(-1,u,v,Row,Key.Id)-down);
+            }
+            float z0=CliffSpan.Foot+row*CliffSpan.Pitch-offset-v;
+            return z0<=0?0:Math.Max(0,z0+ReliefDepth(-1,u,v,Row,Key.Id));
+        }
         if(CliffSpan.Alternate(Key))
         {
+            // In a two-piece diagonal crest the first frame drops only
+            // eight rows at the west edge. Both halves share the same
+            // plane, which reaches the ordinary upright at its east end.
+            if(Key.Id is 440 or 465)
+            {
+                float down=(Key.Id==440?0:16)+v-8-u*.5f;
+                float z0=Math.Clamp(Rise-down,0,Rise);
+                float rock0=Math.Min(Rise,z0+ReliefDepth(Key.Id,u,v,0,Key.Id));
+                return Key.Id==440?LipHeight(Key.Id,u,v,rock0,8):rock0;
+            }
             int travel=Key.Id==396?16*2+u+v:16*2+v;
             float plane=Math.Max(0,Rise-travel);
             return plane==0?0:plane+ReliefDepth(Key.Id,u,v,Row,Key.Id);
@@ -203,7 +238,7 @@ sealed class TileAuthor
     // The sloped courses have a horizontal grass shelf in plan. Use
     // the measured grass-to-rock contour, tapering back to the exact
     // four existing edge profiles so mixed neighbours still fit.
-    float LipHeight(int id,int u,int v,float face)
+    float LipHeight(int id,int u,int v,float face,int extra=0)
     {
         if(u==0 || u==16 || v==0 || v==16)return face;
         ReadOnlySpan<byte> lip=id==440?
@@ -211,7 +246,7 @@ sealed class TileAuthor
         float start=(lip[u/2]+lip[(u+1)/2])*.5f;
         float strength=Math.Min(1,Math.Min(u,16-u)/3f);
         float top=id==470?Rise*(1-u/64f):Rise;
-        float bottom=id==470?Rise*.75f:SpriteTile.ProfileHeight(40+u*.5f)*Rise/54f;
+        float bottom=id==470?Rise*.75f:SpriteTile.ProfileHeight(40+extra+u*.5f)*Rise/54f;
         // Do not fold the face to reach a late lip. A projected
         // texel may span at most two units of vertical drop.
         if(id==440)
@@ -261,7 +296,7 @@ sealed class TileAuthor
         if(u==0 || u==16 || v==0 || v==16)return 0;
         // Elliptical masses follow the broad light patches between the
         // painted fissures. The two exposed end columns are mirror images.
-        float x=id is 491 or 516 or 291 or 316 or 341 or 366 or 441 or 445 or 466 or 541?16-u:u;
+        float x=id is 373 or 491 or 516 or 291 or 316 or 341 or 366 or 441 or 445 or 466 or 541?16-u:u;
         float Stone(float cx,float cy,float rx,float ry,float depth)
         {
             float dx=(x-cx)/rx,dy=(v-cy)/ry;
@@ -271,6 +306,13 @@ sealed class TileAuthor
         float z=id switch {
             // Rising and falling bends. Heights are in the same units as
             // the straight course. Each ellipse follows a painted boulder.
+            // The first pair is mirrored. All six fragments repeat as
+            // wall fill, with larger stones centred on their lit edges.
+            372 or 373=>Stone(10,3,5,3,1.8f)+Stone(5,11,5,4,2.35f)+Stone(12,13,4,3,1.7f),
+            398=>Stone(8,9,5,6,3.1f)+Stone(3,5,3,4,1.45f)+Stone(12,2,4,2,1.25f),
+            602=>Stone(9,4,4,4,2.45f)+Stone(4,11,4,3,1.8f)+Stone(12,13,3,3,1.6f),
+            797=>Stone(8,6,5,6,3.25f)+Stone(3,14,3,2,1.3f),
+            823=>Stone(8,8,4,4,2.5f)+Stone(12,3,3,2,1.25f),
             342=>Stone(12,13,4,3,1.15f),
             367=>Stone(10,9,6,7,2.9f)+Stone(3,13,3,3,1.4f),
             368=>Stone(11,12,5,4,1.85f),

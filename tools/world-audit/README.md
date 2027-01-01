@@ -72,6 +72,8 @@ The default world scan checks each published rock instance against its source ve
 dotnet tools/world-audit/bin/Release/net8.0/WorldAudit.dll "$game/Content" --contacts Farm
 ```
 
+Use `--seams` to include contacts and log each mismatched segment with its pixel coordinates, direction (E or S), signed height differences at both endpoints and the two contributing instances. The counts include deliberate elevation changes. Inspect the published surfaces in orbit before classifying a mismatch as a hole.
+
 Omit `Farm` for all layouts. The scan compares both endpoints of each shared edge segment after masking and reports the largest gap per pair to stderr. The TSV stays on stdout. An open contact is a lead for inspection. Check the layer, intentional drops and foreground trim before changing a shared model. A clean dry-ground count alone cannot certify rock joins.
 
 [SourceAudit](SourceAudit.cs) starts with the classified stamps on each original layer. It checks the top structural owner, resolves overlapping alpha masks and compares each exposed source pixel with the published panels, including merged floor quads. The `stamps` line counts fully covered sprites as `masked`. Explicit height and shore reservations appear separately as `excluded` with their reasons. Missing, duplicated or substituted exposed pixels fail the scan.

@@ -8,6 +8,25 @@ internal sealed partial class Terrain
     internal readonly record struct TileInstance(SpriteTile Asset,SpriteTile.Piece Part,Vector3 Offset)
     {
         internal SpriteLayer? Source {get;init;}=null;
+
+        // Only the original shelf owns this attachment. A sculpt,
+        // alternate terrain role or different support uses its own body.
+        internal SpriteTile.Piece? Flank
+        {
+            get
+            {
+                bool corner=CliffSpan.Corner(Asset.Key);
+                if(!corner && Asset.Key is not {Family:"outdoorsTileSheet",Id:391 or 394 or 416 or 419})return null;
+                if(Asset!=SpriteTile.Get(Asset.Key) || Part.Model.Vertices!=Asset.Model.Vertices)return null;
+                int dir=Asset.Kind==ReliefKind.EastHigh?-1:1;
+                int rise=corner?(int)CliffSpan.Rise(Asset.Key.Id/CliffSpan.Stride):SpriteTile.Rise;
+                // Alpha can hide the entire last grass column. The side
+                // belongs to the surviving shelf, not to that paint edge.
+                foreach(var p in Part.Panels)
+                    if(p.A.Z==rise && p.B.Z==rise)return TerrainCatalog.Body(new(TerrainCatalog.Flank,dir*rise));
+                return null;
+            }
+        }
     }
 
     int layerX,layerY,portalRear;

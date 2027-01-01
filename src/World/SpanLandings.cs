@@ -49,9 +49,10 @@ internal sealed partial class SpriteLandscape
                 }
                 soil.Add(i+sign*Width);
             }
-            if(CliffSpan.Rising(tile.Key))
+            if(CliffSpan.Rising(tile.Key) || tile.Front && !tile.Side && !CliffSpan.End(tile.Key))
+            foreach(int dir in new[]{-1,1})
             {
-                int dir=tile.Key.Family==CliffSpan.UpWest?1:-1;
+                if(CliffSpan.Rising(tile.Key) && dir!=(tile.Key.Family==CliffSpan.UpWest?1:-1))continue;
                 if(Dry(x+dir,y))
                 {
                     for(int v=0;v<=16;v++)

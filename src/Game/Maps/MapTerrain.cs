@@ -703,15 +703,11 @@ internal static partial class MapTerrain
                 MeadowCliff:nativeCliff && (meadowEast && MeadowlandCliffs.EastTile(x,y) ||
                     meadowWest && MeadowlandCliffs.WestTile(x,y)),
                 StairCrown:outdoor && top!.TileIndex is 438 or 439,
-                // These multi-layer assemblies have their own surveyed
-                // surfaces. Reserve their footprint before projecting the
-                // shared outdoor fields, including off-camera continuations.
-                TimberDeck:timber && deck,PairedApproach:approach,LakeGorge:lakeGorge,SiteSurface:AuthoredSurface(floor) || AuthoredSurface(top) ||
-                    mineWall && x*16>=MountainMineCliff.Left && x*16<MountainMineCliff.Right && y*16<MountainMineCliff.Bottom &&
-                        (!SpriteProfiles.RockTile(Stone(top)) ||
-                         x*16>=MountainMineCliff.ArchLeft-16 && x*16<=MountainMineCliff.ArchRight &&
-                         y*16>=MountainMineCliff.ArchTop && y*16<MountainMineCliff.ArchBottom) ||
-                    (quarryRim || westGorge!=null) && x>=QuarryLanding.WestRim,
+                // An inferred region alone is not a height. Its actual
+                // decks, openings, grades and raised landings carry their
+                // own support flags. Leave the remaining soil to the field.
+                TimberDeck:timber && deck,PairedApproach:approach,LakeGorge:lakeGorge,
+                SiteSurface:AuthoredSurface(floor) || AuthoredSurface(top),
                 GroundFinish:floor==null?default:GroundRelief.Classify(floor.TileSheet.ImageSource,floor.TileIndex,
                     floor.TileIndexProperties.TryGetValue("Type",out var type)?type.ToString():null));
         }

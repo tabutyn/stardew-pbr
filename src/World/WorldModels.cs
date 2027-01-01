@@ -185,6 +185,7 @@ internal sealed partial class WorldAssembly
         var tiles=new Dictionary<(int,int),MeshBuilder>();
         if(s.Terrain is { } land)
         {
+            instances.AddRange(terrain.Flanks);
             foreach(var body in land.Instances)
                 if(terrain.ReplacedFloors.Count==0 || !terrain.ReplacedFloors.Contains(body))
                     instances.Add(new(body.Part.Model,body.Offset));

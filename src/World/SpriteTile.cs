@@ -65,12 +65,15 @@ internal sealed partial class SpriteTile
     internal static (ReliefKind Kind,int Row) Profile(SpriteKey key)
     {
         int id=key.Id;
-        if(CliffSpan.Alternate(key))return (ReliefKind.Face,id==346?2:3);
+        if(CliffSpan.Alternate(key))return (ReliefKind.Face,id switch {346=>2,396=>3,_=>0});
         if(CliffSpan.End(key))
         {
             int row=key.Id%CliffSpan.Stride;
             return (ReliefKind.Face,row==0?0:row==key.Id/CliffSpan.Stride-1?3:2);
         }
+        if(CliffSpan.Bend(key))return (ReliefKind.Face,(id%CliffSpan.Stride) switch {
+            0=>3,CliffSpan.CapRow=>0,_=>2
+        });
         if(CliffSpan.Middle(key))return (ReliefKind.Face,2);
         if(CliffSpan.Corner(key))return (key.Family is CliffSpan.West or CliffSpan.UpWest?ReliefKind.WestHigh:ReliefKind.EastHigh,0);
         if(key.Family==TrackBeds.East)return (ReliefKind.EastHigh,0);
@@ -107,7 +110,7 @@ internal sealed partial class SpriteTile
             1708 or 1710 or >=1956 and <=1958 or 575 or 600 or 897 or 1370 or 1391 or 1393 or 1394=>(ReliefKind.Face,3),
             342 or 441 or 444=>(ReliefKind.Cap,-1),
             290 or 291 or 294 or 295 or 296 or 299 or 367 or 368 or 440 or 445 or 446 or >=464 and <=470=>(ReliefKind.Face,0),
-            315 or 316 or 319 or 320 or 321 or 324 or 392 or 393 or 447 or >=489 and <=496=>(ReliefKind.Face,1),
+            315 or 316 or 319 or 320 or 321 or 324 or 372 or 373 or 392 or 393 or 398 or 447 or 602 or 797 or 823 or >=489 and <=496=>(ReliefKind.Face,1),
             349 or 340 or 341 or 344 or 345 or 346 or 498 or 417 or 418 or 448 or >=514 and <=522=>(ReliefKind.Face,2),
             365 or 366 or 369 or 370 or 371 or 396 or 399 or 442 or 443 or 523 or >=539 and <=548=>(ReliefKind.Face,3),
             _=>default

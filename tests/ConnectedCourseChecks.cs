@@ -278,6 +278,7 @@ internal static class ConnectedCourseChecks
 
     internal static void Run(Action<bool,string> check)
     {
+        CheckRockRuns(check);
         CheckBoundaryShelf(check);
         CheckCatalog(check);
         CheckAssignments(check);
@@ -392,6 +393,76 @@ internal static class ConnectedCourseChecks
             "submerged art does not raise islands or erase a real bank overlay");
     }
 
+    static void CheckRockRuns(Action<bool,string> check)
+    {
+        const string sheet="outdoorsTileSheet";
+        SpriteLandscape Layout(int[][] columns,bool reverse=false,Dictionary<SpriteKey,TerrainRole>? edits=null)
+        {
+            var b=new TerrainSpriteMap.Builder(columns.Length,14,TerrainLayout.Outdoor,edits);
+            for(int x=0;x<columns.Length;x++)
+            {
+                for(int y=0;y<14;y++)b.Add(x,y,new(sheet,"Back",175,TerrainRole.Ground));
+                var run=columns[reverse?columns.Length-x-1:x];
+                for(int j=0;j<run.Length;j++)
+                {
+                    int id=run[j];
+                    if(id!=0)b.Add(x,j+2,new(id<0?"outdoorsTileSheet2":sheet,"Buildings",
+                        Math.Abs(id),TerrainRole.Ground));
+                }
+            }
+            return b.Finish().Landscape!;
+        }
+        bool Joined(SpriteLandscape s,int x,int y,int count)=>Enumerable.Range(y,count).All(j=>
+            SpriteLandscape.HorizontalGap(s.At(x,j),s.At(x+1,j))==0 &&
+            (j==y || SpriteLandscape.VerticalGap(s.At(x+1,j-1),s.At(x+1,j))==0));
+        int[] plain={468,493,518,447,518,543};
+        int[] painted={467,372,373,398,517,542};
+        int[] side={0,291,441,602,797,823,541};
+        foreach(bool reverse in new[]{false,true})
+        {
+            var run=Layout(new[]{plain,painted,side},reverse);
+            int x=reverse?0:2;
+            check(Joined(run,reverse?1:0,2,6) && Joined(run,reverse?0:1,3,5) &&
+                CliffSpan.Bend(run.At(x,4).Asset!.Key) &&
+                run.At(x,8).Mount+run.At(x,8).Asset!.Bottom==run.At(1,7).Mount,
+                $"offset toe keeps both straight walls joined, mirrored={reverse}");
+            var face=run.At(x,5).Asset!;
+            var a=face.Cell(0,0);var b=face.Cell(15,0);
+            check(Math.Abs(a.A-b.B)==16 && a.D==a.A-1 && b.C==b.B-1,
+                $"the bend runs sideways with vertical outside rails, mirrored={reverse}");
+        }
+        int[] jamb={468,493,492,447,1658,1683,1708};
+        int[] lintel={468,372,493,372,1659};
+        var arch=Layout(new[]{jamb,jamb,lintel,new[]{290,492,447,518,1660,1685,1710}});
+        check(Joined(arch,1,2,5) && Joined(arch,2,2,5) && arch.At(2,7).Asset==null &&
+            arch.At(2,8).Asset==null && arch.Socket(40,16*7).A<arch.Socket(40,16*7-1).D,
+            "two matching pillars carry the existing stones above a clear doorway");
+        var turn=Layout(new[]{plain,painted,new[]{0,367,392,500,517,602,519,544}});
+        check(CliffSpan.Bend(turn.At(2,4).Asset!.Key) && Joined(turn,1,3,5),
+            "a two-row stagger selects the wider rigid turn and keeps its shared edge");
+        int[] near={468,493,492,447,372,518,517,543};
+        int[] elbow={291,441,466,491,516,491,516,541};
+        int[] far={0,0,468,492,493,518,493,491,516,541};
+        int[] farSupport={0,0,468,493,492,447,372,518,517,543};
+        var offset=Layout(new[]{near,elbow,far,farSupport});
+        check(CliffSpan.Bend(offset.At(1,2).Asset!.Key) && Joined(offset,0,2,8) &&
+            Joined(offset,1,4,6) && Joined(offset,2,4,8),
+            "two offset fronts meet the same rigid turn at both rails, including the repeated corner");
+        int[] tall={467,492,518,448,492,493,517,542};
+        int[] covered={468,489,492,-70,-67,-51,-1,543};
+        var pair=Layout(new[]{tall,covered});
+        check(Joined(pair,0,2,8) && pair.Socket(20,32).A-pair.Socket(20,159).D==2*SpriteTile.Rise,
+            "alternate vine and crack frames use the same full double-height ports");
+        var start=Layout(new[]{new[]{464,489,514,539},new[]{440,465,490,515,540}});
+        check(CliffSpan.Alternate(start.At(1,2).Asset!.Key) && Joined(start,0,2,2),
+            "paired diagonal lips meet the adjacent crest and wall at both ends of every pixel");
+        var free=Layout(new[]{new[]{440,324,349,922}});
+        check(!CliffSpan.Alternate(free.At(0,2).Asset!.Key),"a short lip keeps its own baked profile");
+        var edited=Layout(new[]{plain,painted,side},edits:new(){[new(sheet,602)]=TerrainRole.Ground});
+        check(edited.At(2,5).Asset==null && !edited.Spans(2,4),
+            "an assigned ground tile interrupts a turn without receiving an inferred body");
+    }
+
     static void CheckLongField(Action<bool,string> check)
     {
         // Two connected fields, separated by a double-height wall. A
@@ -468,6 +539,43 @@ internal static class ConnectedCourseChecks
             wall.Mesh.Model.Vertices==wall.Layer.Tile.Model.Vertices &&
             ground.Mesh.Model.Indices.Length==19*6 && wall.Mesh.Model.Indices.Length==237*6,
             "a translucent margin exposes soil triangles and leaves the source cliff vertices intact");
+        var margin=new Terrain.TileInstance(wall.Layer.Tile,wall.Mesh,Vector3.Zero);
+        var left=margin.Flank!;
+        var edge=SpriteTile.Get(new(family,419));
+        var right=new Terrain.TileInstance(edge,edge.Body,Vector3.Zero).Flank!;
+        check(left==TerrainCatalog.Body(new(TerrainCatalog.Flank,-SpriteTile.Rise)) && right==TerrainCatalog.Body(new(TerrainCatalog.Flank,SpriteTile.Rise)) &&
+            left.Panels[0].Normal==-Vector3.UnitX && right.Panels[0].Normal==Vector3.UnitX &&
+            left.Model.Min==new Vector3(1,SpriteTile.Rise,0) && right.Model.Max==new Vector3(15,SpriteTile.Rise+16,SpriteTile.Rise) &&
+            left.Model.Max-left.Model.Min==right.Model.Max-right.Model.Min &&
+            left.Model.Max-left.Model.Min==new Vector3(0,16,SpriteTile.Rise),
+            "both stone shelves have a rigid vertical flank with zero projected width and a full tile of depth");
+        check(TerrainCatalog.Flanks().All(key=>{
+            var model=TerrainCatalog.Body(key);
+            var p=model.Panels[0];
+            int h=Math.Abs(key.Id);
+            return p.A.Z==h && p.B.Z==h && p.C.Z==0 && p.D.Z==0 &&
+                p.A.Y==p.D.Y && p.B.Y==p.C.Y && Math.Abs(p.A.Y-p.B.Y)==16 &&
+                Vector3.Normalize(Vector3.Cross(p.B-p.A,p.C-p.A))==p.Normal;
+        }),"every normal and extended shelf has a plumb side with outward winding");
+        check(new Terrain.TileInstance(ground.Layer.Tile,ground.Mesh,Vector3.Zero).Flank==null &&
+            new Terrain.TileInstance(edge,wall.Mesh,Vector3.Zero).Flank==null,
+            "backing soil and replacement geometry cannot acquire a shelf side");
+        var shelf=new TerrainSpriteMap.Builder(4,4,TerrainLayout.Outdoor);
+        for(int j=0;j<4;j++)
+        {
+            for(int x=0;x<4;x++)shelf.Add(x,j,new(family,"Back",175,TerrainRole.Ground));
+            shelf.Add(2,j,new(family,"Buildings",j%2==0?391:416,TerrainRole.Crest),
+                sample:(u,v)=>u<2?0u:0xff67890au);
+        }
+        var room=new Scene(new Frame(64,64,new byte[64*64*3],new int[64*64],
+            new[]{new Sprite(Kind.Ground,0,0,64,64)},Array.Empty<Vector2>(),Tiles:new TileInfo[16])
+            {TerrainSprites=shelf.Finish(),Reconstruction=Reconstruction.Game});
+        var assembled=room.World.Ground.Value;
+        check(assembled.Flanks.Count==4 && assembled.Flanks.All(instance=>
+            instance.Model==left.Model && room.World.Landscape.Value.Contains(instance) &&
+            assembled.Ground.Any(p=>p.RockSide && p.A==instance.Offset+left.Panels[0].A &&
+                p.C==instance.Offset+left.Panels[0].C)),
+            "all four shelf placements publish the same side geometry to orbit and the shadow renderer");
     }
 
     static void CheckBoundaryShelf(Action<bool,string> check)

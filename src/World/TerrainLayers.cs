@@ -186,7 +186,7 @@ internal sealed partial class SpriteLandscape
                 }
                 continue;
             }
-            bool span=CliffSpan.Corner(placement.Asset.Key) || TrackBeds.Profile(placement.Asset.Key);
+            bool span=CliffSpan.Corner(placement.Asset.Key) || CliffSpan.Bend(placement.Asset.Key) || TrackBeds.Profile(placement.Asset.Key);
             var native=map.TerrainStack(x,y,structures[i],span);
             var stack=(span?native.OrderByDescending(p=>p.Tile.Barrier):native).ToArray();
             // The stamp supplies the paint. Its structural role selects

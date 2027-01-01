@@ -9,7 +9,7 @@ static class InstanceAudit
     readonly record struct Edge(int X,int Y,bool South);
     readonly record struct Sample(string Source,float A,float B);
 
-    internal static void Check(string path,Terrain terrain,TerrainSpriteMap map,int width,bool contacts)
+    internal static void Check(string path,Terrain terrain,TerrainSpriteMap map,int width,bool contacts,bool seams)
     {
         var ends=new Dictionary<Edge,Sample>();
         var starts=new Dictionary<Edge,Sample>();
@@ -60,7 +60,7 @@ static class InstanceAudit
                     CliffSpan.ThroughKey(key)==asset.Key ||
                     (CliffSpan.Alternate(asset.Key) && key.Family=="outdoorsTileSheet" &&
                         key.Id==asset.Key.Id && map.Landscape?.At(left/16,top/16).Asset==asset) ||
-                    (CliffSpan.Corner(asset.Key) || CliffSpan.End(asset.Key)) &&
+                    (CliffSpan.Corner(asset.Key) || CliffSpan.End(asset.Key) || CliffSpan.Bend(asset.Key)) &&
                     map.Landscape?.Spans(left/16,top/16)==true &&
                     map.Landscape.At(left/16,top/16).Asset==asset &&
                     map.TerrainStack(left/16,top/16,map.Landscape.Source(left/16,top/16)?.Source).Any(s=>s.Source==layer.Source);
@@ -101,6 +101,7 @@ static class InstanceAudit
             float gap=Math.Max(Math.Abs(p.A-q.A),Math.Abs(p.B-q.B));
             if(gap<.001f){matched++;continue;}
             open++;
+            if(seams)Console.Error.WriteLine($"{path} seam {edge.X},{edge.Y} {(edge.South?"S":"E")} {p.A-q.A} {p.B-q.B} {p.Source} -> {q.Source}");
             var key=(p.Source,q.Source,edge.South);
             if(gap>gaps.GetValueOrDefault(key).Max)gaps[key]=(gap,edge);
         }

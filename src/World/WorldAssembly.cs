@@ -10,6 +10,7 @@ internal sealed class WorldMesh
     internal readonly HashSet<Terrain.TileInstance> ReplacedFloors=new();
     internal readonly Dictionary<PatternPlacement,(int Start,int End)> Patterns=new();
     internal readonly List<Patch> Ground=new();
+    internal readonly List<ModelInstance> Flanks=new();
     internal int AssetStart,AssetEnd;
     internal readonly Dictionary<Vector3,Vector3> CoastNormals=new();
     internal Scene? Source;
@@ -434,12 +435,19 @@ internal sealed partial class WorldAssembly : WorldPrimitives
                 Quad(p+panel.A,p+panel.B,p+panel.C,p+panel.D,panel.N,transmits:panel.Glass,
                     fixtureInk:panel.Glass?lamp.Wick:panel.N.Z>0?0xff637889u:0xff353138u);
             }
+            var mountedSides=new HashSet<ModelInstance>();
             foreach(var body in land.Instances)
             {
                 if(mesh.ReplacedFloors.Count!=0 && mesh.ReplacedFloors.Contains(body))continue;
                 var (_,part,offset)=body;
                 foreach(var p in part.Panels)
                     Quad(p.A+offset,p.B+offset,p.C+offset,p.D+offset,p.Normal,rockSide:p.RockSide);
+                if(body.Flank is not { } side)continue;
+                var instance=new ModelInstance(side.Model,offset);
+                if(!mountedSides.Add(instance))continue;
+                mesh.Flanks.Add(instance);
+                foreach(var p in side.Panels)
+                    Quad(p.A+offset,p.B+offset,p.C+offset,p.D+offset,p.Normal,rockSide:true);
             }
             mesh.AssetEnd=mesh.Ground.Count;
         }

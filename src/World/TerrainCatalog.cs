@@ -8,7 +8,19 @@ namespace StardewPBR;
 // never supply new vertex positions for a structural sprite.
 internal static class TerrainCatalog
 {
-    internal const int Version=2;
+    internal const int Version=3;
+    // These are physical parts of the straight stone shelf. Neither
+    // occupies a texel in the front view, so keep them out of the grid.
+    internal const string Flank="stoneFlank";
+    internal static IEnumerable<SpriteKey> Flanks()
+    {
+        foreach(int dir in new[]{-1,1})
+        {
+            yield return new(Flank,dir*SpriteTile.Rise);
+            for(int length=CliffSpan.Min;length<=CliffSpan.Max;length++)
+                yield return new(Flank,dir*(int)CliffSpan.Rise(length));
+        }
+    }
     // A cutout needs a grid of selectable index pairs. An uninterrupted
     // tile still uses the two triangles of the ordinary square.
     internal static readonly SpriteKey FloorGrid=new("terrain",0);
@@ -16,6 +28,14 @@ internal static class TerrainCatalog
     {
         yield return new(CliffSpan.Turn,346);
         yield return new(CliffSpan.Turn,396);
+        yield return new(CliffSpan.Turn,440);
+        yield return new(CliffSpan.Turn,465);
+        foreach(int dx in new[]{-1,1})
+        for(int step=0;step<=CliffSpan.MaxStep;step++)
+        for(int row=0;row<=step+1;row++)yield return CliffSpan.TurnBody(dx,step,row);
+        foreach(int dx in new[]{-1,1})
+        for(int step=1;step<=CliffSpan.MaxStep;step++)
+        for(int row=0;row<step;row++)yield return CliffSpan.TurnStart(dx,step,row);
         for(int length=CliffSpan.Min;length<=CliffSpan.Max;length++)
         for(int row=0;row<=length;row++)
         {
@@ -62,8 +82,17 @@ internal static class TerrainCatalog
             if(length is <4 or >1024)throw new InvalidDataException(key.ToString());
             var vertices=new Vector3[length];
             for(int j=0;j<length;j++)vertices[j]=new(file.ReadSingle(),file.ReadSingle(),file.ReadSingle());
-            var indices=new int[256*6];
+            bool flank=key.Family==Flank;
+            var indices=new int[flank?6:256*6];
             for(int j=0;j<indices.Length;j++)indices[j]=file.ReadUInt16();
+            if(flank)
+            {
+                var normal=Math.Sign(key.Id)*Vector3.UnitX;
+                Vector3 Corner(int j)=>vertices[indices[j]];
+                SpriteTile.Panel panel=new(Corner(0),Corner(1),Corner(2),Corner(5),normal,true);
+                parts.Add(key,new(new(vertices,indices),new[]{panel}));
+                continue;
+            }
             var panels=new SpriteTile.Panel[256];
             var cells=new BankCell[256];
             for(int i=0;i<256;i++)

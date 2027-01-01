@@ -214,7 +214,7 @@ internal sealed partial class SpriteLandscape
             }while(At(x,y).Asset?.Front==true);
             // A tall bluff can contain four infill tiles in place of a
             // second turf cap. Its two outer contacts span two rises.
-            bool continuous=SelectDoubleCourse(x,first,y);
+            bool continuous=SelectDoubleCourse(map,x,first,y);
             courses=continuous?2:
                 seaBelowField?Math.Clamp((y-first+1)/4,1,2):Math.Max(1,courses);
             stacks.Add((x,first,y,courses));
