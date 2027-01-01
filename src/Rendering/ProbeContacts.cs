@@ -14,6 +14,11 @@ internal sealed partial class ProbeSolids
     {
         internal readonly List<(int Cell,int Site)> Hits=new();
         internal int Id,Seen;
+        internal Vector3 Low=new(float.PositiveInfinity),High=new(float.NegativeInfinity);
+        internal void Track(Vector3 p)
+        {
+            Low=Vector3.Min(Low,p);High=Vector3.Max(High,p);
+        }
         internal ModelInstance Model;
     }
     readonly Dictionary<Cutout,PoseSites> resident=new();
@@ -41,6 +46,7 @@ internal sealed partial class ProbeSolids
 
     void Retire(PoseSites group)
     {
+        Links.Touch(group.Low,group.High,Epoch);
         for(int k=group.Hits.Count-1;k>=0;k--)
         {
             var (cell,site)=group.Hits[k];
@@ -64,6 +70,7 @@ internal sealed partial class ProbeSolids
             MarkPaint(site-1);liveFree.Push(site-1);
         }
         group.Hits.Clear();group.Model=default;
+        group.Low=new(float.PositiveInfinity);group.High=new(float.NegativeInfinity);
     }
 
     // A pose wholly inside both rectangles cannot have gained or lost
@@ -209,6 +216,7 @@ internal sealed partial class ProbeSolids
                 Raster((verts[ix[i]]+shift),(verts[ix[i+1]]+shift),
                     (verts[ix[i+2]]+shift),-1,body);
             CompleteArt(body,scene.ActorSupport(body));
+            Links.Touch(drawing.Low,drawing.High,Epoch);
         }
         if(relight && lamp!=null && gain>0)
         {
@@ -217,6 +225,7 @@ internal sealed partial class ProbeSolids
             foreach(var panel in scene.Frame.World.Panels(lamp))
                 if(data.Fixtures.Any(e=>e.Ceiling && Vector2.DistanceSquared(panel.Center,new(e.Point.X,e.Point.Y))<=panel.Size*panel.Size*.25f))
                     Panel(panel,scene.PanelHeight,lamp);
+            Links.Touch(drawing.Low,drawing.High,Epoch);
         }
         return true;
     }
@@ -248,10 +257,11 @@ internal sealed unsafe partial class ShadowDevice
     ProbeSolids? contacts;
     internal int SurfaceCount=>contacts?.ActiveCount??0;
     internal int FarmerSamples=>contacts?.Farmers??0;
-    internal long SurfaceCpuBytes=>contacts?.Storage??0;
+    internal long SurfaceCpuBytes=>contacts is {} sites?sites.Storage+sites.PreparedBytes:0;
     internal long SurfaceGpuBytes=>stagingPeak+SurfaceMaps().Sum(m=>(long)m.W*m.H*(m.Scalar?4:m.Half?8:16));
     IEnumerable<Image> SurfaceMaps()
     {
+        yield return linkRead;yield return linkWrite;yield return linkEpochs;
         yield return panelList;yield return areaSites;yield return areaDirections;yield return gelSites;yield return sunFilter;
         yield return primary.Solids;yield return primary.Paint;yield return primary.Light;
         yield return secondary.Solids;yield return secondary.Paint;yield return secondary.Light;
@@ -266,13 +276,44 @@ internal sealed unsafe partial class ShadowDevice
     bool surfaceDirty;
     int geometryRevision;
     bool cameraReady;
-    readonly record struct Inputs(Vector3 Source,float CursorGain,float CursorSize,Sky Sky,Vector3 Ambient,int Lamps,int ShadowPasses,ModelInstance[] Bodies,int Indirect,bool Shadows,bool Powered,bool Relief,int Occlusion);
+    readonly record struct Inputs(bool Cursor,Vector3 Source,float CursorGain,float CursorSize,Sky Sky,Vector3 Ambient,int Lamps,int ShadowPasses,ModelInstance[] Bodies,int Indirect,bool Shadows,bool Powered,bool Relief,int Occlusion);
     Inputs lastInputs;
+    readonly List<Emitter> previousFixtures=new();
+    readonly Vector3[] dirtyLamps=new Vector3[16];
+    internal static bool ReachesChange(Vector3 p,float reach,Vector3 lo,Vector3 hi)
+    {
+        if(lo.X>hi.X)return false;
+        float x=p.X-Math.Clamp(p.X,lo.X,hi.X),y=p.Y-Math.Clamp(p.Y,lo.Y,hi.Y);
+        float r=MathF.Abs(reach)+4;
+        return x*x+y*y<=r*r;
+    }
+
+    // Direct radiance lives at persistent world sites. Preserve the sum
+    // outside each changed source and the swept shadow of each moving caster.
+    int ChangedLights(GpuFrame data,Inputs inputs,bool moved,ProbeSolids map)
+    {
+        int count=0;
+        void Visit(Vector3 p,float r,bool changed)
+        {
+            if(!changed && !(moved && data.Shadows && ReachesChange(p,r,map.ChangedMin,map.ChangedMax)))return;
+            var area=new Vector3(p.X,p.Y,MathF.Abs(r)+1);
+            if(count>=dirtyLamps.Length){count=dirtyLamps.Length+1;return;}
+            if(!dirtyLamps.AsSpan(0,count).Contains(area))dirtyLamps[count++]=area;
+        }
+        bool cursor=lastInputs.Cursor!=inputs.Cursor || inputs.Source!=lastInputs.Source ||
+            inputs.CursorSize!=lastInputs.CursorSize || inputs.CursorGain!=lastInputs.CursorGain;
+        if(lastInputs.Cursor && cursor)Visit(lastInputs.Source,134,true);
+        if(inputs.Cursor)Visit(inputs.Source,134,cursor);
+        bool lamps=inputs.Lamps!=lastInputs.Lamps;
+        if(lamps)foreach(var e in previousFixtures)if(!e.Ceiling)Visit(e.Point,e.Reach,true);
+        foreach(var e in data.Fixtures)if(!e.Ceiling)Visit(e.Point,e.Reach,lamps);
+        return count;
+    }
     Inputs SurfaceInputs(GpuFrame data)
     {
         var hash=new HashCode();
         foreach(var e in data.Fixtures)hash.Add(e);
-        return new(data.CursorLight?data.Source:default,data.CursorGain,data.Settings.OrbScale,data.Sky,data.Ambient,hash.ToHashCode(),DepthPasses,data.Moving,
+        return new(data.CursorLight,data.CursorLight?data.Source:default,data.CursorGain,data.Settings.OrbScale,data.Sky,data.Ambient,hash.ToHashCode(),DepthPasses,data.Moving,
             data.Settings.IndirectPercent,data.Shadows,ScreenPower(data),data.Settings.NormalMaps,data.Settings.Occlusion);
     }
 
@@ -341,8 +382,9 @@ internal sealed unsafe partial class ShadowDevice
         SurfaceSheet? seed=null;
         if(full)sheet.Source=new(map);
         int prior=sheet.Epoch;
-        if(paged && pinned!=null && pinned!=sheet && pinned.Epoch>=map.Layout &&
-            (full || pinned.Epoch>prior) &&
+        // A returning sheet has its own row epochs. Replay its changed runs
+        // directly instead of copying a long span between GPU frames.
+        if(paged && full && pinned!=null && pinned!=sheet && pinned.Epoch>=map.Layout &&
             pinned.Source!=null && pinned.Source.TryGetTarget(out var source) && source==map)
         {
             seed=pinned;
@@ -429,6 +471,18 @@ internal sealed unsafe partial class ShadowDevice
         sheet.CellRows=h;sheet.PaintRows=map.Rows;
         sheet.Epoch=map.Epoch;
         sheet.Revision=geometryRevision;
+        // Seed both versions while building a large world. On the first
+        // moving frame the back sheet only needs changes since this epoch.
+        if(paged && full && sheet==primary && pinned==null && GridBudget>(1536L<<20) &&
+            VolumeBytes+2L*(4L*solids.W*solids.H+16L*sheet.Paint.W*rows+8L*sheet.Light.W*rows)<GridBudget)
+        {
+            SheetRows(secondary.Solids,solids.W,solids.H,h,solids,0,0,map.NewerRow);
+            SheetRows(secondary.Paint,sheet.Paint.W,rows,map.Rows,sheet.Paint,0,0,map.NewerPaint);
+            Allocate(secondary.Light,sheet.Light.W,rows,false);
+            Allocate(nextIncoming,sheet.Light.W,rows,false);
+            secondary.Source=new(map);secondary.Epoch=map.Epoch;secondary.Revision=-1;
+            secondary.CellRows=h;secondary.PaintRows=map.Rows;
+        }
         MeasureVolume();
     }
 
@@ -450,12 +504,29 @@ internal sealed unsafe partial class ShadowDevice
     bool panelRelief,panelShadows;
     int gatheredCycle=-1,gatheredLayout=-1,gatheredHeight=-1,gatheredEpoch;
     WeakReference<ProbeSolids>? gatheredSource;
+    // A flickering fireplace changes the direct-light sum, but none of the
+    // visibility rays to the ceiling. Compare the active emitters in draw
+    // order, including additions/removals at the edge of a room.
+    internal static bool SamePanels(List<Emitter> prior,List<Emitter> next)
+    {
+        int i=0;
+        foreach(var panel in next)
+        {
+            if(!panel.Ceiling)continue;
+            while(i<prior.Count && !prior[i].Ceiling)i++;
+            if(i==prior.Count || prior[i++]!=panel)return false;
+        }
+        while(i<prior.Count)if(prior[i++].Ceiling)return false;
+        return true;
+    }
+
     bool LightPanels(GpuFrame data,SurfaceSheet sheet,bool local,ProbeSolids map)
     {
         if(!data.Fixtures.Any(e=>e.Ceiling))return false;
-        if(panelRevision==sheet.Revision && panelRelief==data.Settings.NormalMaps && panelShadows==data.Shadows)return true;
-        bool partial=local && panelRevision==sheet.Revision-1 && panelRelief==data.Settings.NormalMaps &&
-            panelShadows==data.Shadows && areaSites.H==sheet.Light.H;
+        bool compatible=panelRelief==data.Settings.NormalMaps && panelShadows==data.Shadows &&
+            areaSites.H==sheet.Light.H && SamePanels(previousFixtures,data.Fixtures);
+        if(compatible && panelRevision==sheet.Revision)return true;
+        bool partial=compatible && local && panelRevision==sheet.Revision-1;
         // Include one voxel on each side for cell traversal and receiver bias.
         V3("panelMin",partial?map.ChangedMin-new Vector3(2):Vector3.One);
         V3("panelMax",partial?map.ChangedMax+new Vector3(2):Vector3.Zero);
@@ -506,6 +577,7 @@ internal sealed unsafe partial class ShadowDevice
         triple(V("priorWeight"),PreviousReturn,0,0);
     }
     internal int ReceptionRow=>receiveRow;
+    internal static int ReturnStage(bool changed,bool local)=>local?(changed?14:12):changed?13:0;
     const int ReceiveBatch=112;
     bool Receiving=>volumeReady && !analyticPlane && StartingSweep && gatheredCycle!=VolumeIterations &&
         contacts!=null && (nextIncoming.Id!=0 || GridBudget>(256L<<20));
@@ -521,27 +593,30 @@ internal sealed unsafe partial class ShadowDevice
             returnFramesLeft=0;
         }
         if(returnFramesLeft>0)returnFramesLeft--;
-        number(V("stage"),9);
-        // A dirty row may also contain stable ground. Preserve its old
-        // irradiance until the entire next field has been evaluated.
+        // Each row has one union of pending work. If both sides of a
+        // fade need the same fresh value, one fragment writes both targets.
+        bool[]? local=full?null:LocalSchedule(map);
+        int paired=returnFramesLeft>0?map.Rows:partial?receiveRow:0;
+        int Work(int row)=>full?9:ReturnStage(map.NewerPaint(row,gatheredEpoch),local?[row]==true);
         V4("retainReturn",full?default:gatheredRegion.Bounds);
+        number(V("lastGather"),gatheredEpoch);
+        if(full || partial && receiveRow==0)linkWriting=linkActive;
         for(int row=0;row<map.Rows;)
         {
-            if(!full && !map.NewerPaint(row,gatheredEpoch)){row++;continue;}
-            int first=row++;
-            while(row<map.Rows && (full || map.NewerPaint(row,gatheredEpoch)))row++;
-            DrawProbe(0,first,w,row-first,-1,incomingSites);
-            // A slot written earlier in this batch might now be occupied
-            // by a different pose. Synchronize that part of both buffers.
-            int paired=returnFramesLeft>0?row:partial?Math.Min(receiveRow,row):0;
-            if(first<paired)DrawProbe(0,first,w,paired-first,-1,nextIncoming);
+            int mode=Work(row);
+            if(mode==0){row++;continue;}
+            int first=row++,limit=first<paired?paired:map.Rows;
+            while(row<limit && Work(row)==mode)row++;
+            number(V("stage"),mode);
+            DrawProbe(0,first,w,row-first,-1,incomingSites,
+                full && linkActive?linkWrite:first<paired?nextIncoming:null);
         }
-        if(!full)ReceiveLocal(map,w,partial);
         pendingBlock=null;
         gatheredRegion=map.Region;
         gatheredEpoch=map.Epoch;gatheredLayout=map.Layout;gatheredHeight=h;
         if(partial)
         {
+            number(V("stage"),9);
             V4("retainReturn",default);
             if(receiveRow==0)
             {
@@ -553,14 +628,22 @@ internal sealed unsafe partial class ShadowDevice
             // visibility link longer. Bound this work independently of
             // the local return so motion stays responsive during a sweep.
             int rows=patches!=null && map.Rows>512?16:48;
+            if(PaceVolume)rows=ReturnRows(rows,gatherCost,sliceBudget);
             int end=PaceVolume?Math.Min(receiveRow+rows,map.Rows):
                 map.Rows<=512?map.Rows:Math.Min(receiveRow+ReceiveBatch,map.Rows);
-            if(end>receiveRow)DrawProbe(0,receiveRow,w,end-receiveRow,-1,nextIncoming);
+            if(end>receiveRow)
+            {
+                if(PaceVolume)BeginPlaneTime(-1,end-receiveRow);
+                DrawProbe(0,receiveRow,w,end-receiveRow,-1,nextIncoming,linkActive?linkWrite:null);
+                if(PaceVolume)EndPlaneTime();
+                if(AuditLinks!=null)VerifyLinks(w,receiveRow,end-receiveRow);
+            }
             receiveRow=end;
             if(receiveRow<map.Rows)return;
             (incomingSites,nextIncoming)=(nextIncoming,incomingSites);
             returnFramesLeft=ReturnFrames-1;
         }
+        if(full || partial)PublishLinks();
         gatheredCycle=VolumeIterations;
         receiveRow=0;
     }
@@ -571,6 +654,8 @@ internal sealed unsafe partial class ShadowDevice
         bool fresh=contacts==null || contacts.Region!=region;
         if(fresh)contacts!.Move(data.Landscape,region);
         var map=contacts!;
+        if(GridBudget>(1536L<<20) && data.ProbeView!=null && !data.Preview)
+            map.Prefetch(data.Landscape,lookAhead);
         double Clock()=>(System.Diagnostics.Stopwatch.GetTimestamp()-start)*1000.0/System.Diagnostics.Stopwatch.Frequency;
         RegionMs=Clock();
         bool moved=map.Update(data);
@@ -581,10 +666,13 @@ internal sealed unsafe partial class ShadowDevice
         var sheet=current==null || current==pinned ? (pinned==primary?secondary:primary) : current;
         bool directChanged=fresh || moved || current==null || inputs!=lastInputs;
         bool continued=sheet==current && !ReturnPending;
-        bool local=moved && !fresh && current!=null && map.PoseOnly && map.ChangedMin.X<=map.ChangedMax.X &&
-            inputs.Lamps==lastInputs.Lamps;
-        bool localSun=local && !data.CursorLight && !data.Fixtures.Any(e=>!e.Ceiling) &&
-            inputs==(lastInputs with {Bodies=inputs.Bodies,ShadowPasses=inputs.ShadowPasses}) &&
+        bool local=moved && !fresh && current!=null && map.PoseOnly && map.ChangedMin.X<=map.ChangedMax.X;
+        bool localSun=!fresh && current!=null && (!moved || local) &&
+            inputs==(lastInputs with {Bodies=inputs.Bodies,ShadowPasses=inputs.ShadowPasses,
+                Cursor=inputs.Cursor,Source=inputs.Source,CursorSize=inputs.CursorSize,CursorGain=inputs.CursorGain,
+                Lamps=inputs.Lamps}) &&
+            (moved || inputs.Bodies==lastInputs.Bodies && (inputs.ShadowPasses==lastInputs.ShadowPasses ||
+             inputs.Cursor!=lastInputs.Cursor || inputs.Source!=lastInputs.Source || inputs.Lamps!=lastInputs.Lamps)) &&
             data.Moving.Length==data.WindowActors.Length;
         current=sheet;
         int before=baseSites.H;
@@ -617,7 +705,9 @@ internal sealed unsafe partial class ShadowDevice
                 MeasureVolume();
             }
             else if(sunFilter.Id!=0){DiscardImage(sunFilter);MeasureVolume();}
-            if(localSun && !hasGel && !spectral)
+            int lights=localSun && !hasGel && !spectral?ChangedLights(data,inputs,moved,map):0;
+            bool partial=localSun && !hasGel && !spectral && lights<=dirtyLamps.Length;
+            if(partial && moved)
             {
                 // The solar depth projection uses a world-anchored lattice.
                 // Extrude the swept caster bounds down to the lowest receiver.
@@ -633,21 +723,37 @@ internal sealed unsafe partial class ShadowDevice
                     lo.Z=Lattice.Low.Z-4;
                 }
             }
+            partial&=!moved || lo.X<=hi.X;
+            number(P("dirtyCount"),partial?lights:-1);
+            if(partial && lights>0)fixed(Vector3* disks=dirtyLamps)
+                ((delegate* unmanaged<int,int,float*,void>)gl.Get("Uniform3fv"))(P("dirtyLamps[0]"),lights,(float*)disks);
             triple(P("dirtyMin"),lo.X,lo.Y,lo.Z);
             triple(P("dirtyMax"),hi.X,hi.Y,hi.Z);
             DrawProbe(0,0,baseSites.W,map.Rows,3,baseSites,hasGel?gelSites:spectral?sunFilter:null,
                 hasGel && spectral?sunFilter:null);
+            if(partial)for(int i=0;i<lights;i++)
+            {
+                // Include the whole vertical extent in the outgoing return.
+                var d=dirtyLamps[i];
+                lo=Vector3.Min(lo,new(d.X-d.Z,d.Y-d.Z,-1e8f));
+                hi=Vector3.Max(hi,new(d.X+d.Z,d.Y+d.Z,1e8f));
+            }
         }
         use(volumeProgram);
         BindSheet(sheet);
         VolumeBind(2,volumePanes);VolumeBind(3,published);VolumeBind(10,outsideMap);
         number(V("reliefOn"),inputs.Relief?1:0);
         BindLocal();
+        PrepareLinks(map,sheet.Light.W,sheet.Light.H,data.Sky.Shutters);
         var refreshed=pendingBlock;
         Receive(map,sheet.Light.W,sheet.Light.H,inputs.Indirect!=lastInputs.Indirect ||
             inputs.Relief!=lastInputs.Relief || inputs.Occlusion!=lastInputs.Occlusion,stagger);
-        lastInputs=inputs;
         bool panels=LightPanels(data,sheet,local,map);
+        if(directChanged)
+        {
+            previousFixtures.Clear();previousFixtures.AddRange(data.Fixtures);
+        }
+        lastInputs=inputs;
         bool reuse=continued && !panels && !stagger && !ReturnPending && lo.X<=hi.X;
         if(reuse && refreshed is {} change && patches!=null)
         {
