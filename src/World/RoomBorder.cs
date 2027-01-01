@@ -25,12 +25,14 @@ internal static class RoomBorder
     static readonly Swatch[] Cabin={new(1563,0,7),new(1595,0,7),new(1627,0,7)};
     static readonly Swatch[] Pier={new(16,0,16),new(26,0,16),new(33,0,16,9)};
     static readonly Swatch[] Mosaic={new(6,0,16,8,8),new(21,0,16),new(36,0,16)};
+    static readonly Swatch[] Plaster={new(0,0,6),new(16,0,5),new(38,4,7)};
     static readonly Swatch[] Panels={new(12,1,12),new(15,13,2),new(26,1,14)};
     internal static Swatch[]? Lining(RoomKey key)=>(key.Sheet,key.Columns) switch {
         ("island_hut_tilesheet",16)=>Planks,
         ("island_tilesheet_1",32)=>Cabin,
         ("darkroom_tiles",7)=>Panels,
         ("bathhouse_tiles",15)=>Mosaic,
+        ("movietheater_tilesheet",16)=>Plaster,
         _=>Draft(key)>0?Pier:null
     };
 
@@ -125,6 +127,18 @@ internal static class RoomBorder
             >=211 and <=220 or >=256 and <=263=>new(Joint.Sill,0),
             _=>null
         },
+        ("movietheater_tilesheet",16)=>key.Tile switch {
+            95=>new(Joint.Left),15=>new(Joint.Right),
+            90 or 100 or 101 or 102 or 103 or 206 or 207 or 224=>new(Joint.Header),
+            128=>new(Joint.Straight,0),
+            111 or 127 or 143 or 244=>new(Joint.RailLeft,0),
+            31 or 47 or 63 or 187=>new(Joint.RailRight,0),
+            160 or 176=>new(Joint.Return,0),
+            159=>new(Joint.EndLeft,0),79=>new(Joint.EndRight,0),
+            106 or 144=>new(Joint.Sill,0),
+            116=>new(Joint.ExitLeft,0),117=>new(Joint.ExitRight,0),
+            _=>null
+        },
         ("bathhouse_tiles",15)=>key.Tile switch {
             0=>new(Joint.Left,Rise:40),14=>new(Joint.Right,Rise:40),
             1 or 2 or >=6 and <=11 or 13 or 98 or 99 or >=121 and <=123=>new(Joint.Header,Rise:40,CapDepth:8),
@@ -151,6 +165,16 @@ internal static class RoomBorder
     internal static bool TimberInk(RoomKey key,int x,int y,int r,int g,int b)
     {
         if(Find(key) is { } part && y>=part.CapDepth)return false;
+        // Complete the five-pixel rails beneath overlapping leaves.
+        // The narrow black outline below a lintel touches its panel.
+        if(key is {Sheet:"movietheater_tilesheet",Columns:16})
+            return key.Tile switch {
+                187=>x is >=1 and <=5,244=>x is >=10 and <=14,
+                90 or 100 or 101 or 102 or 103 or 128 or 206 or 207 or 224=>y>=10,
+                160=>x>=1 && (x<=5 || y>=10),
+                176=>x<=14 && (x>=10 || y>=10),
+                _=>!Matte(key,r,g,b)
+            };
         if(!Embedded(key))return !Matte(key,r,g,b);
         if(key.Sheet=="island_tilesheet_1")
             return key.Tile switch {
@@ -238,7 +262,11 @@ internal static class RoomBorder
             for(int i=left;i<=right;i++)
             {
                 var stamp=stamps[(i,y)];
-                stamps[(i,y)]=(stamp.Key,stamp.Part with {Joint=rear?Joint.Header:Joint.Sill});
+                // Dark lining behind a sill shares the straight lintel
+                // sprite. Only an exposed row continues the perimeter.
+                if(!rear && At(i,y-1) is Joint.Sill or Joint.EndLeft or Joint.EndRight)
+                    stamps.Remove((i,y));
+                else stamps[(i,y)]=(stamp.Key,stamp.Part with {Joint=rear?Joint.Header:Joint.Sill});
             }
         }
         bool Header(int x,int y)=>At(x,y) is Joint.Header or Joint.Partition;

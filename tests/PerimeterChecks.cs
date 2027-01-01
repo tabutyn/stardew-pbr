@@ -265,6 +265,20 @@ internal static class PerimeterChecks
             wing.Faces[(7,10)].Bottom==176 && !wing.Partitions.Contains((3,1)),
             "a freestanding partition carries the far floor to its seat without filling the exterior");
         var cap=new RoomKey("elliotthousetiles",4,1);
+        RoomKey Foyer(int id)=>new("movietheater_tilesheet",16,id);
+        var lobby=RoomBorder.Read(8,14,(x,y)=>(x,y) switch {
+            (0,0)=>Foyer(95),(1 or 2,0)=>Foyer(90),(3,0)=>Foyer(15),
+            (3,1)=>Foyer(31),(3,2)=>Foyer(187),(3,3)=>Foyer(160),
+            (4,3)=>Foyer(206),(5,3)=>Foyer(207),(6,3)=>Foyer(15),
+            (1,11)=>Foyer(144),(1,12)=>Foyer(128),_=>null
+        })!;
+        check(lobby.Caps[(3,2)].Trim.Timber is {Offset:48} &&
+            lobby.Caps[(3,3)].Trim.Timber is {Offset:48,Panel:true} &&
+            lobby.Faces[(4,6)].Bottom==112 && !lobby.Caps.ContainsKey((1,12)),
+            "a stepped foyer uses its high connecting rail and leaves the second lining below the sill unraised");
+        check(RoomBorder.TimberInk(Foyer(187),5,6,0,60,20) && !RoomBorder.TimberInk(Foyer(187),8,6,0,60,20) &&
+            RoomBorder.TimberInk(Foyer(206),6,11,0,60,20) && !RoomBorder.TimberInk(Foyer(206),6,7,0,60,20),
+            "the connected band carries its leaves without a column under each leaf tip");
         RoomKey Bath(int id)=>new("bathhouse_tiles",15,id);
         var mosaic=RoomBorder.Read(8,16,(x,y)=>(x,y) switch {
             (0,4 or 12)=>Bath(67),(7,4 or 12)=>Bath(73),(_,4 or 12)=>Bath(70),
