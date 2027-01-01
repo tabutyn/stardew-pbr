@@ -70,19 +70,38 @@ internal static class FarmKitchen
             return Ink(9+(u&3),32+((14-z)&15));
         }
 
-        if(x>=64)
+        bool compact=design==Design.RoomCompactKitchen;
+        int fridge=compact?32:64;
+        if(x>=fridge)
         {
             // The bottle overlaps the shelf in the drawing, but stands
             // on the enamel top in front of it.
-            if(z>=29 && x is >=68 and <=71 && d<8)
+            if(z>=29 && x-fridge is >=4 and <=7 && d<8)
                 return Ink(x,Math.Clamp(42-z,8,14));
             if(z>=29)
-                return n.Y>.9f?0:Ink(65+(u&7),2+(d&1));
+                return n.Y>.9f?0:Ink(fridge+1+(u&7),2+(d&1));
             if(n.Y>.9f && d<=1)return 0;
-            if(n.Z>.9f && z>=28)return Ink(72+(x&3),13+Math.Clamp((d-1)/3,0,4));
+            if(n.Z>.9f && z>=28)return Ink(fridge+3,Math.Clamp(17-d/4,14,17));
             // Two enamel doors share a gasket but the notes never wrap.
-            if(z<=1 || z==16 && d<2)return Ink(70,31);
-            return Ink(d<2?65:d<4?66:d<16?69:77,20+((28-z)&1));
+            if(z<=1 || z==16 && d<2)return Ink(fridge+6,31);
+            // The short run has magnets on columns 5, 7 and 9.
+            return Ink(fridge+(d<2?1:d<4?2:d<16?(compact?3:5):13),20+((28-z)&1));
+        }
+        if(compact)
+        {
+            if(x<16)
+            {
+                if(p.Z>12.01f || n.Y>.9f || n.Z>.9f)return 0;
+                return Ink(x<8?1:14,z<=4?40:35);
+            }
+            if(p.Z>32.01f || n.Y>.9f)return 0;
+            if(z>=17)
+            {
+                if(n.Z>.9f)return Ink(26+(x%3),d>11?7:8);
+                return Ink(17,z>=27?8:16);
+            }
+            if(n.Z>.9f || z>=12 && d<12)return 0;
+            return Ink(17,40+z%3);
         }
         if(z>=17 && (x<16 || x>=48 && x<64) && d>=8)
         {
@@ -173,16 +192,7 @@ internal sealed partial class Builder
         // Leave the opening in the worktop for the bowl, with a recessed
         // bottom, rolled rim, taps and a spout extending over the basin.
         Box(0,50,0,depth,12,13);
-        Box(62,64,0,depth,12,13);
-        Box(50,62,0,2,12,13);
-        Box(50,62,9,depth,12,13);
-        Box(50,62,1,2,13,14);
-        Box(50,62,9,10,13,14);
-        foreach(int x in new[]{49,61})Box(x,x+1,2,9,13,14);
-        foreach(int x in new[]{53,58})Box(x,x+1,10,11,13,15);
-        Box(55,57,10,11,13,17);
-        Box(55,57,7,10,16,17);
-        Box(55,57,7,8,15,16);
+        KitchenSink(48,depth);
 
         // The back strip reaches the baseboard. Only the hidden mounts
         // grow with a recessed seat. The door sizes stay in source pixels.
@@ -220,28 +230,95 @@ internal sealed partial class Builder
         Box(45,47,10,11,23.25f,24);
         foreach(int x in new[]{34,41})Box(x,x+5,3,8,13,14);
 
+        Refrigerator(64,depth);
+    }
+
+    // The nine-stamp run has a red stove on feet, a single
+    // hanging cupboard and two plants. It shares the enamel
+    // appliance and inset bowl with the longer kitchen.
+    void CompactKitchen()
+    {
+        Refrigerator(32,19);
+        Box(31,32,10,13,31,33);
+        Box(16,32,1,19,0,12);
+        Box(17,31,1,2,3,10);
+        Box(16,18,0,19,12,13);
+        KitchenSink(16,19);
+        Box(16,32,11,19,17,25);
+        Box(16,32,11,12,25,32);
+        Box(16,32,9,11,17,19);
+        Box(16,32,8,11,31,32);
+        foreach(int x in new[]{16,24})
+        {
+            Box(x,x+8,9,11,19,31);
+            int knob=x==16?21:26;
+            Box(knob,knob+1,8,9,24,27);
+        }
+        Box(19,26,8,10,32,34);
+        Box(21,24,8,9,34,36);
+        Frond(48,(0,18,21,11),(1,17,22,10),(2,17,23,9),(3,20,23,9),(5,21,23,9));
+        Frond(48,(0,24,26,10),(1,23,27,10),(2,22,27,9),(3,22,25,9),(5,22,24,9));
+        Frond(48,(2,17,19,10),(3,17,18,10));
+        Frond(48,(2,25,27,10),(3,26,27,10));
+
+        foreach(int x in new[]{0,13})
+        {
+            Box(x,x+3,1,2,0,3);
+            Box(x,x+3,11,14,0,4);
+        }
+        Box(1,15,1,2,3,4);
+        Box(1,15,1,15,4,7);
+        Box(5,11,0,1,3,5);
+        Box(0,16,0,15,7,12);
+        foreach(int x in new[]{4,12})
+            Turn(x,4,3,2,12,(12,1),(12.5f,.93f));
+        Box(4,11,9,12,12,17);
+        Box(5,10,9,11,16,18);
+        Frond(48,(9,1,5,10),(12,4,8,11),(15,6,9,11),(19,6,9,10));
+        Frond(48,(9,10,14,12),(10,9,14,12),(12,7,12,11),(15,6,9,10));
+        Frond(48,(13,2,8,10),(14,1,7,9),(15,0,6,8),(16,0,5,7),(17,0,3,6),(18,0,3,6),(19,1,2,5));
+        Frond(48,(13,7,13,11),(14,8,14,10),(15,9,15,9),(16,10,15,8),(17,13,15,8),(18,14,15,8));
+        Frond(48,(14,5,10,9),(16,4,11,8),(17,4,11,8),(18,4,10,9),(19,5,10,10));
+    }
+
+    void KitchenSink(int x,int depth)
+    {
+        Box(x+14,x+16,0,depth,12,13);
+        Box(x+2,x+14,0,2,12,13);
+        Box(x+2,x+14,9,depth,12,13);
+        Box(x+2,x+14,1,2,13,14);
+        Box(x+2,x+14,9,10,13,14);
+        foreach(int u in new[]{1,13})Box(x+u,x+u+1,2,9,13,14);
+        foreach(int u in new[]{5,10})Box(x+u,x+u+1,10,11,13,15);
+        Box(x+7,x+9,10,11,13,17);
+        Box(x+7,x+9,7,10,16,17);
+        Box(x+7,x+9,7,8,15,16);
+    }
+
+    void Refrigerator(int x,int depth)
+    {
         // The fridge feet step in twice before meeting the plinth.
         // Its right enamel return starts below the narrower cubby.
-        Box(68,76,0,1,0,1);
-        Box(66,78,1,15,0,1);
-        Box(65,79,1,15,1,2);
-        Box(64,78,1,depth,2,28);
-        Box(78,79,1,Math.Min(depth,18),2,28);
-        Box(64,79,1,Math.Min(depth,17),28,29);
-        Box(79,80,1,15,2,19);
-        Box(79,80,1,5,19,29);
-        Box(64,80,0,1,3,16);
-        Box(64,80,0,1,17,29);
-        Box(74,76,0,1,16,17);
-        Box(64,79,9,16,29,30);
-        Box(64,78,9,16,30,31);
-        Box(78,79,9,15,30,31);
-        Box(64,79,11,13,31,33);
-        foreach(int x in new[]{64,77})Box(x,x+2,9,11,31,35);
-        Box(78,79,9,11,35,35.25f);
-        Box(64,78,9,11,35,36);
-        Box(67,76,9,11,31,33);
-        Box(68,71,4,7,29,34);
-        Box(68,70,5,7,34,35);
+        Box(x+4,x+12,0,1,0,1);
+        Box(x+2,x+14,1,15,0,1);
+        Box(x+1,x+15,1,15,1,2);
+        Box(x,x+14,1,depth,2,28);
+        Box(x+14,x+15,1,Math.Min(depth,18),2,28);
+        Box(x,x+15,1,Math.Min(depth,17),28,29);
+        Box(x+15,x+16,1,15,2,19);
+        Box(x+15,x+16,1,5,19,29);
+        Box(x,x+16,0,1,3,16);
+        Box(x,x+16,0,1,17,29);
+        Box(x+10,x+12,0,1,16,17);
+        Box(x,x+15,9,16,29,30);
+        Box(x,x+14,9,16,30,31);
+        Box(x+14,x+15,9,15,30,31);
+        Box(x,x+15,11,13,31,33);
+        foreach(int u in new[]{0,13})Box(x+u,x+u+2,9,11,31,35);
+        Box(x+14,x+15,9,11,35,35.25f);
+        Box(x,x+14,9,11,35,36);
+        Box(x+3,x+12,9,11,31,33);
+        Box(x+4,x+7,4,7,29,34);
+        Box(x+4,x+6,5,7,34,35);
     }
 }

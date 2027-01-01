@@ -417,6 +417,7 @@ internal static partial class RoomFinish
 {
     internal static uint Sample(Cutout art,Design design,Vector3 point,Vector3 normal)
     {
+        if(design==Design.RoomCompactKitchen)return FarmKitchen.Paint(art,design,point,normal);
         point-=normal*.01f;
         int x=(int)point.X,d=(int)-point.Y,z=(int)point.Z;
         bool front=normal.Y>.95f,top=normal.Z>.95f;

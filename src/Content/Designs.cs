@@ -190,7 +190,7 @@ internal enum Design
     RoomBathDoor, RoomBathStool, RoomBasin, RoomLitBasin, RoomMirrorLeft, RoomMirrorRight, RoomMirrorJoin, RoomVanity,
     RoomChangingBooth, RoomShowerBench, RoomPress, RoomWeights, RoomGymBank, RoomPoolBank,
     RoomReels, RoomCherryReels, RoomCardSeat, RoomCardTable, RoomTokenMachine,
-    RoomSnakePot, RoomAmberPot, RoomBluePot, RoomRoyalPot, RoomAmberJar, RoomSaguaro, RoomArcadeDesk, RoomPrizePalm, RoomReadingTable, RoomLibraryLamp, RoomLily,
+    RoomSnakePot, RoomAmberPot, RoomBluePot, RoomRoyalPot, RoomAmberJar, RoomSaguaro, RoomArcadeDesk, RoomPrizePalm, RoomReadingTable, RoomLibraryLamp, RoomLily, RoomCompactKitchen,
 }
 
 internal static class Designs

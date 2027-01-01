@@ -460,6 +460,14 @@ internal static class GeometryTests
         var cabinetArt=new Cutout(40,48,80,48);
         for(int row=0;row<48;row++)
         for(int col=0;col<80;col++)cabinetArt.Paint(col,row,0xff000000u+(uint)(row*80+col));
+        var shortArt=new Cutout(24,48,48,48);
+        for(int row=0;row<48;row++)
+        for(int col=0;col<48;col++)shortArt.Paint(col,row,0xff000000u+(uint)(row*48+col));
+        uint Enamel(Vector3 at,Vector3 normal)=>FarmKitchen.Paint(shortArt,Design.RoomCompactKitchen,at,normal);
+        check(Enamel(new(47,-7,10),Vector3.UnitX)==shortArt.Pixel(35,20) &&
+            Enamel(new(32,-7,10),-Vector3.UnitX)==shortArt.Pixel(35,20) &&
+            Enamel(new(37,0,22),Vector3.UnitY)==0,
+            "the narrower kitchen reserves the three coloured magnets for the refrigerator front");
         uint Side(Vector3 at,Vector3 normal)=>FarmKitchen.Paint(cabinetArt,Design.KitchenBack,at,normal);
         check(Side(new(79,-7,10),Vector3.UnitX)==Side(new(64,-7,10),-Vector3.UnitX) &&
             Side(new(79,-7,10),Vector3.UnitX)==cabinetArt.Pixel(69,20) &&

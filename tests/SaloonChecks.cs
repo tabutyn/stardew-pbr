@@ -103,6 +103,11 @@ internal static class SaloonChecks
         check(Outline(Design.RoomLibraryDesk)==430 && Outline(Design.RoomLibraryLamp)==462 &&
             Builder.Make(Design.RoomLibraryLamp,32,32,12).Column(26,4)==19,
             "the raised reading light belongs only to the writing surface whose artwork includes a shade");
+        var compact=Builder.Make(Design.RoomCompactKitchen,48,48,19);
+        check(Outline(Design.RoomCompactKitchen)==1958 && compact.Column(23,14)==12 &&
+            compact.Column(23,17)==14 && compact.Column(23,8)>=17 &&
+            Builder.Rooms[Design.RoomCompactKitchen].Stamp(2,2)==258,
+            "the compact kitchen has its own hob, foliage, recessed sink and the same tap as the long run");
         var basket=Builder.Make(Design.RoomLily,32,32,10);
         check(Outline(Design.RoomLily)==155 && basket.Hit(16,6,out _,out _) &&
             !basket.Hit(15,6,out _,out _) && Builder.Rooms[Design.RoomLily].Mounted,
