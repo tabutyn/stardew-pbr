@@ -197,8 +197,11 @@ uniform int inspectLight;
 uniform vec3 volumeCount,volumeLow,volumeSpan;
 // The six packed directional fields already contain all seven ranges.
 // Clamp to texel centers within a face and a Z slice before filtering.
+vec2 volumeUV(float x,float y,float z) {
+    return (vec2(mod(z,5.),floor(z/5.))+vec2(x,y))/vec2(5.,13.);
+}
 vec3 cubeContribution(vec3 point,vec3 normal) {
-    vec3 q=clamp((point-volumeLow)/volumeSpan*volumeCount-.5,vec3(0.),volumeCount-1.);
+    vec3 q=clamp((point-volumeLow)/volumeSpan*vec3(volumeCount.xy,volumeCount.z-1.)-vec3(.5,.5,0.),vec3(0.),volumeCount-1.);
     vec2 uv=(q.xy+.5)/volumeCount.xy;
     float z=floor(q.z),total=0.;
     vec3 energy=vec3(0.);
@@ -207,8 +210,8 @@ vec3 cubeContribution(vec3 point,vec3 normal) {
         float w=max(0.,axis*(mod(float(i),2.)==0.?1.:-1.));
         if(w==0.)continue;
         float x=(float(i)+uv.x)/6.;
-        vec2 a=vec2(x,(z+uv.y)/volumeCount.z);
-        vec2 b=vec2(x,(min(z+1.,volumeCount.z-1.)+uv.y)/volumeCount.z);
+        vec2 a=volumeUV(x,uv.y,z);
+        vec2 b=volumeUV(x,uv.y,min(z+1.,volumeCount.z-1.));
         energy+=w*mix(SAMPLE(sentLight,a).rgb,SAMPLE(sentLight,b).rgb,fract(q.z));
         total+=w;
     }

@@ -12,56 +12,63 @@ internal sealed class ProbeLattice
     internal readonly Vector3 Low,Span,Range;
     internal readonly Layer[] Layers=new Layer[Levels];
     internal readonly float Scale;
+    // One 512 x 512 page per direction in a Z plane, at every level.
+    internal const int Edge=512, Directions=6, Columns=5;
     internal sealed class Layer
     {
-        internal readonly int X,Y,Z,Size,Cols,Rows;
+        internal readonly int X,Y,Z,Size;
         internal readonly float Near,Far;
-        // An index of -1 means the entire cone ends before this interval.
-        internal readonly int[] Slots;
-        internal readonly Vector4[] Faces;
+        internal readonly int FaceCount;
+        internal readonly Vector3 Skip;
         internal int Count=>X*Y*Z;
-        internal int Id(int x,int y,int z)=>x+X*(y+Y*z);
-        internal Vector3 Center(int x,int y,int z)=>new((x+.5f)/X,(y+.5f)/Y,(z+.5f)/Z);
-        internal Layer(int level,int nx,int ny,int nz,Vector3 low,Vector3 span,Vector3 range,bool windows)
+        internal Vector3 Center(int x,int y,int z)=>new((x+.5f)/X,(y+.5f)/Y,z/(float)(Z-1));
+        internal int Slice(float fraction)=>Math.Clamp((int)MathF.Floor(fraction*(Z-1)+.5f),0,Z-1);
+        internal bool Keeps(int x,int y,int z,int side)=>side switch {
+            0=>x<X-Skip.X,1=>x>=Skip.X,2=>y<Y-Skip.Y,3=>y>=Skip.Y,4=>z<Z-Skip.Z,_=>z>=Skip.Z};
+
+        internal Layer(int level,Vector3 span,Vector3 range,bool windows)
         {
-            X=nx;Y=ny;Z=nz;Size=4<<level;
+            X=Y=128>>level;Z=(64>>level)+1;Size=4<<level;
             Near=Boundaries[level];Far=level==Levels-1?100000:Boundaries[level+1];
-            Slots=new int[Count*6];
-            var entries=new List<Vector4>();
-            for(int z=0;z<Z;z++)
-            for(int y=0;y<Y;y++)
-            for(int x=0;x<X;x++)
-            {
-                var pos=span*Center(x,y,z);
-                for(int side=0;side<6;side++)
-                {
-                    int axis=side/2;
-                    float distance=(side&1)==0?ProbeLattice.Component(span,axis)-ProbeLattice.Component(pos,axis):ProbeLattice.Component(pos,axis);
-                    // A ray through a wall pane can still intersect the yard.
-                    // Keep both horizontal window directions for those rooms.
-                    bool visible=distance>=Near*ProbeLattice.Component(range,axis) || (windows && axis==1);
-                    Slots[6*Id(x,y,z)+side]=visible?entries.Count:-1;
-                    if(visible)entries.Add(new(low+pos,side));
-                }
-            }
-            Faces=entries.ToArray();
-            Cols=Math.Max(1,(int)Math.Ceiling(Math.Sqrt(Faces.Length)));
-            Rows=Math.Max(1,(Faces.Length+Cols-1)/Cols);
+            // A cube direction can be skipped only when the entire interval
+            // starts outside the capture. Retain Y directions through glass.
+            Vector3 outside=Near*range/span;
+            int sx=Math.Max(0,(int)MathF.Ceiling(X*outside.X-.5f));
+            int sy=windows?0:Math.Max(0,(int)MathF.Ceiling(Y*outside.Y-.5f));
+            int sz=(int)MathF.Ceiling((Z-1)*outside.Z);
+            Skip=new(sx,sy,sz);
+            FaceCount=2*((X-sx)*Y*Z+X*(Y-sy)*Z+X*Y*(Z-sz));
         }
+    }
+
+    internal readonly record struct Plane(int Level,int Z)
+    {
+        internal int Row=>Level==0?0:Z&1;
+    }
+    internal static readonly Plane[] Schedule=Order();
+    static Plane[] Order()
+    {
+        // Sweep bottom up. Aligned Z planes have one parent and odd planes
+        // have two. Retire a parent only after both adjacent intervals use it.
+        var result=new List<Plane>();
+        int[] next=new int[Levels];
+        void Need(int level,int z)
+        {
+            while(next[level]<=z)
+            {
+                int k=next[level]++;
+                if(level+1<Levels)Need(level+1,(k+1)/2);
+                result.Add(new(level,k));
+            }
+        }
+        Need(0,64);
+        return result.ToArray();
     }
     internal ProbeLattice(int width,int height,float low,float high,float scale,bool windows)
     {
         Low=new(0,0,low);Span=new(width,height,Math.Max(8,high-low));Scale=scale;
         Range=Vector3.Min(Span*new Vector3(1,1,Scale),new Vector3(144));
-        // Bound the number of near cells, not the viewport. A large scene
-        // spans the same seven layers at a coarser world-space pitch.
-        int step=8;
-        // Always sample above and below, even in the coarsest grid.
-        const int minimumNodes=2;
-        int N(float size)=>Math.Max(minimumNodes,(int)MathF.Ceiling(size/step));
-        while((long)N(width)*N(height)*N(Span.Z*Scale)>6500 || N(width)>160 || N(height)>160)step+=2;
-        for(int i=0;i<Levels;i++,step*=2)
-            Layers[i]=new(i,N(width),N(height),N(Span.Z*Scale),Low,Span,Range,windows);
+        for(int i=0;i<Levels;i++)Layers[i]=new(i,Span,Range,windows);
     }
 
     internal static ProbeLattice Create(Scene scene,ModelInstance[] pieces)

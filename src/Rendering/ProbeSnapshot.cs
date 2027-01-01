@@ -35,21 +35,21 @@ internal sealed unsafe partial class ShadowDevice
         CubeView=null;imageDue=0;
         RepaintLighting();
     }
-    CubePicture? BeginCubeRead(ProbeLattice.Layer l,int level,Image result)
+    CubePicture? BeginCubeRead(ProbeLattice.Layer l,int level,Image result,int offset)
     {
         if(Watching!=LightImage.Grid || level!=GridLevel ||
            CubeView!=null && Environment.TickCount64<imageDue)return null;
-        int x=(int)(GridPick.X*l.X),y=(int)(GridPick.Y*l.Y),z=(int)(GridPick.Z*l.Z);
+        int x=(int)(GridPick.X*l.X),y=(int)(GridPick.Y*l.Y),z=l.Slice(GridPick.Z);
         var faces=new Vector4[]?[6];
         var g=Lattice!;
         Vector3 position=g.Low+g.Span*l.Center(x,y,z);
-        int first=6*l.Id(x,y,z);
+
         // The merged view reads the very atlas the next pass will use.
         // The first-hit view traces only the retained faces of this node.
         if(!MergedRays)
         {
             int count=0;
-            for(int i=0;i<6;i++)if(l.Slots[first+i]>=0)count++;
+            for(int i=0;i<6;i++)if(l.Keeps(x,y,z,i))count++;
             Unit(11);
             Allocate(inspectRay,l.Size*Math.Max(1,count),l.Size,false);
             Allocate(inspectHit,l.Size*Math.Max(1,count),l.Size,false);
@@ -58,7 +58,7 @@ internal sealed unsafe partial class ShadowDevice
             int col=0;
             for(int i=0;i<6;i++)
             {
-                if(l.Slots[first+i]<0)continue;
+                if(!l.Keeps(x,y,z,i))continue;
                 V4("picked",new(position,i));
                 DrawProbe(col++*l.Size,0,l.Size,l.Size,-1,inspectRay,inspectHit);
             }
@@ -67,11 +67,10 @@ internal sealed unsafe partial class ShadowDevice
         var targets=CubeView?.Targets??new byte[]?[6];
         for(int i=0;i<6;i++)
         {
-            int s=l.Slots[first+i];
-            if(s<0)continue;
+            if(!l.Keeps(x,y,z,i))continue;
             if(MergedRays)
             {
-                faces[i]=ReadLight(result,l.Size,l.Size,s/l.Cols*l.Size,s%l.Cols*l.Size);
+                faces[i]=ReadLight(result,l.Size,l.Size,offset+y*l.Size,i*Page+x*l.Size);
                 continue;
             }
             faces[i]=ReadLight(inspectRay,l.Size,l.Size,0,left);
@@ -93,15 +92,14 @@ internal sealed unsafe partial class ShadowDevice
     }
     void FinishCubeRead(ProbeLattice.Layer l,CubePicture view,Image src)
     {
-        var reduced=ReadLight(src,l.Cols*2,l.Rows*2);
+        int width=l.X*2*6;
+        var reduced=ReadLight(src,width,l.Y*2);
         for(int i=0;i<view.Slice.Length;i++)
         {
-            int k=6*(view.Z*view.Slice.Length+i);
+
             for(int d=0;d<6;d++)
             {
-                int slot=l.Slots[k+d];
-                if(slot<0)continue;
-                int a=(slot%l.Cols)*2+slot/l.Cols*4*l.Cols,b=a+2*l.Cols;
+                int a=2*(d*l.X+i%l.X+width*(i/l.X)),b=a+width;
                 view.Slice[i]+=(reduced[a]+reduced[a+1]+reduced[b]+reduced[b+1])/24;
             }
         }

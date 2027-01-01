@@ -8,6 +8,7 @@ internal sealed partial class DeveloperPanel
 {
     static readonly string[] Compass={"East","West","South","North","Up","Down"};
     readonly Rectangle[] faces=new Rectangle[6],gridButtons=new Rectangle[11];
+    Rectangle sliceTrack;
     Texture2D? cubeTexture;
     CubePicture? cubeImage;
     int enlarged=-1,cubeGain;
@@ -19,6 +20,15 @@ internal sealed partial class DeveloperPanel
     {
         int level=gpu.GridLevel;
         var pos=gpu.GridPick;
+        if(sliceTrack.Contains(p) && gpu.Lattice is { } volume)
+        {
+            var l=volume.Layers[level];
+            int target=l.Slice((p.X-sliceTrack.Left)/(float)Math.Max(1,sliceTrack.Width-1));
+            pos.Z=target/(float)(l.Z-1);
+            gpu.SelectCube(level,pos);
+            live.RefreshControls();
+            return;
+        }
         for(int i=0;i<gridButtons.Length;i++)
             if(gridButtons[i].Contains(p))
             {
@@ -31,9 +41,9 @@ internal sealed partial class DeveloperPanel
                 if(i<7)level=i;
                 else if(gpu.Lattice is { } grid)
                 {
-                    int n=grid.Layers[level].Z;
-                    pos.Z=((int)(pos.Z*n)+(i==7?-1:1)+n)%n;
-                    pos.Z=(pos.Z+.5f)/n;
+                    var layer=grid.Layers[level];
+                    int n=layer.Z;
+                    pos.Z=((layer.Slice(pos.Z)+(i==7?-1:1)+n)%n)/(float)(n-1);
                 }
                 gpu.SelectCube(level,pos);enlarged=-1;live.RefreshControls();return;
             }
@@ -101,14 +111,35 @@ internal sealed partial class DeveloperPanel
         top+=34;
         Button(7,new(left,top,32,26),"-");
         Button(8,new(left+width-34,top,32,26),"+");
+        sliceTrack=default;
+        if(gpu.Lattice is not { } lattice)
+        {
+            Label(gpu.PendingLights?"Reading the grid...":"No active light grid",left+38,top+3,width-76,Quiet,true);
+            return;
+        }
+        var selected=lattice.Layers[gpu.GridLevel];
+        int slice=selected.Slice(gpu.GridPick.Z);
+        string title=$"Z slice {slice+1} / {selected.Z}     {selected.X} x {selected.Y} probes     {selected.Size} x {selected.Size} per face";
+        Label(title,left+38,top+3,width-76,Mint,true);
+        sliceTrack=new(left+6,top+27,width-12,18);
+        int trackY=sliceTrack.Center.Y;
+        int Tick(int z)=>sliceTrack.X+z*(sliceTrack.Width-1)/(selected.Z-1);
+        Fill(new(sliceTrack.X,trackY-1,sliceTrack.Width,2),Slate);
+        Fill(new(sliceTrack.X,trackY-1,Tick(slice)-sliceTrack.X+1,2),Mint);
+        for(int z=0;z<selected.Z;z++)Fill(new(Tick(z),trackY-3,1,7),z<=slice?Mint:Quiet);
+        if(sliceTrack.Contains(mouse))
+        {
+            int hover=selected.Slice((mouse.X-sliceTrack.X)/(float)(sliceTrack.Width-1));
+            Fill(new(Tick(hover)-1,trackY-5,3,11),Paper);
+        }
+        Fill(new(Tick(slice)-3,trackY-6,7,13),Gold);
+        top+=52;
         if(gpu.CubeView is not { } c)
         {
-            Label(gpu.Lattice==null && !gpu.PendingLights?"No active light grid":"Reading the grid...",left+38,top+3,width-76,Quiet,true);return;
+            Label($"Reading slice {slice+1}    •    Grid {gpu.GridProgress} / {ProbeLattice.Schedule.Length}",left,top+14,width,Quiet,true);
+            return;
         }
         UploadCube(batch.GraphicsDevice,c);
-        string title=$"Z slice {c.Z+1} / {c.Depth}     {c.Width} x {c.Height} probes     {c.Size} x {c.Size} per face";
-        Label(title,left+38,top+3,width-76,Mint,true);
-        top+=35;
         int height=Math.Max(32,(b.Height-204)/3);
         float fit=Math.Min(width*.49f/c.Width,(float)height/c.Height);
         int w=Math.Max(1,(int)(c.Width*fit)),h=Math.Max(1,(int)(c.Height*fit));

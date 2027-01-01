@@ -423,6 +423,9 @@ internal sealed partial class DeveloperPanel
             rows.Add(new("3D grid memory",Value:$"{gpu.VolumeBytes/1048576.0:0.0} MiB"));
             rows.Add(new("Active cube faces",Value:$"{gpu.RetainedFaces:N0}"));
             rows.Add(new("Bounce cycles",Value:$"{gpu.VolumeIterations:N0}"));
+            rows.Add(new("3D grid progress",Value:$"{gpu.GridProgress} / {ProbeLattice.Schedule.Length}"));
+            if(gpu.VolumeGpuMs is double compute)rows.Add(new("GPU per grid",Value:$"{compute:N0} ms"));
+            if(gpu.VolumeCycleMs is double cycle)rows.Add(new("Grid update time",Value:$"{cycle/1000:0.00} s"));
             rows.Add(new("Fixture memory",Value:$"{gpu.FixtureBytes/1048576.0:0.0} MiB"));
             rows.Add(new("Cursor depth",Value:$"{gpu.CursorFaces} faces"));
         }

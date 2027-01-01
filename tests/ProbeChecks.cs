@@ -43,18 +43,38 @@ internal static class ProbeChecks
             ShadowDevice.PatchBudget(33)==1,"late presentations defer distant patches but keep one update");
         var lattice=new ProbeLattice(160,160,0,48,.57735f,false);
         check(lattice.Layers.Select(l=>l.Size).SequenceEqual(new[]{4,8,16,32,64,128,256}) &&
-            lattice.Layers.All(l=>l.Z>=2 && l.X>=2 && l.Y>=2 && l.Faces.Length==l.Slots.Count(s=>s>=0)) &&
+            lattice.Layers.All(l=>l.Z==l.X/2+1 && l.X==l.Y && l.X*l.Size==512 && l.FaceCount<=6*l.Count) &&
             lattice.Layers[0].Count>lattice.Layers[^1].Count,
             "spatial cascades trade node density for directional resolution");
         var far=lattice.Layers[^1];
-        check(far.Slots[4]>=0 && far.Slots[5]<0 && far.Slots[^2]<0 && far.Slots[^1]>=0 &&
-            far.Slots[0]>=0 && far.Slots[1]<0 && far.Slots[2]>=0 && far.Slots[3]<0,
+        check(far.Keeps(0,0,0,4) && !far.Keeps(0,0,0,5) && !far.Keeps(1,1,1,4) && far.Keeps(1,1,1,5) &&
+            far.Keeps(0,0,0,0) && !far.Keeps(0,0,0,1) && far.Keeps(0,0,0,2) && !far.Keeps(0,0,0,3),
             "the far grid skips the full face when its interval lies outside the volume");
         check(new ProbeLattice(2,2,0,1,.57735f,false).Layers.All(l=>l.Z>=2),
             "even the shallowest capture has a lower and an upper slice at every resolution");
         var huge=new ProbeLattice(4200,3600,-110,300,.57735f,true);
-        check(huge.Layers[0].Count<=6500 && huge.Layers.All(l=>l.Cols*l.Size<=4096 && l.Rows*l.Size<=4096),
-            "off-camera world nodes and face pages stay bounded even for large captures");
+        check(huge.Layers[0].Count==1_064_960 && huge.Layers.Sum(l=>l.Count)==1_220_216 &&
+            huge.Layers.Select(l=>l.Z).SequenceEqual(new[]{65,33,17,9,5,3,2}),
+            "every capture spans the full resolution grid from floor to ceiling");
+        check(huge.Layers.All(l=>l.Center(0,0,0).Z==0 && l.Center(0,0,l.Z-1).Z==1 &&
+            Enumerable.Range(0,l.Z).All(z=>l.Slice(l.Center(0,0,z).Z)==z)),
+            "all 134 slices include both physical boundaries and are individually selectable");
+        foreach(bool reverse in new[]{false,true})
+        {
+            var rows=new int[7,2];
+            var seen=new HashSet<ProbeLattice.Plane>();
+            bool valid=true;
+            foreach(var p in ProbeLattice.Schedule)
+            {
+                int k=p.Level,z=reverse?huge.Layers[k].Z-1-p.Z:p.Z;
+                var plane=new ProbeLattice.Plane(k,z);
+                valid&=seen.Add(plane);
+                if(k<6)for(int q=z/2;q<=(z+1)/2;q++)
+                    valid&=rows[k+1,q&1]==q+1 && huge.Layers[k+1].Center(0,0,q).Z==huge.Layers[k].Center(0,0,2*q).Z;
+                rows[k,plane.Row]=z+1;
+            }
+            check(valid && seen.Count==134,$"both bracketing parents survive each rolling slice, reversed={reverse}");
+        }
         NativeRooms(check);
         MineProfiles(check);
         int last=0;
@@ -240,7 +260,10 @@ internal static class ProbeChecks
         {
             light.Shadows=shadows;
             int draws=0;
-            do{gpu.Composite(light,new(target));}while(gpu.PendingLights && ++draws<80);
+            // Comparisons must use the same settled return on both sides.
+            // The old 80-frame cap ended halfway through the first field.
+            do{gpu.Composite(light,new(target));}
+            while(gpu.PendingLights && ++draws<12*ProbeLattice.Schedule.Length);
             return read(target);
         }
         var clean=FieldImage(false);
@@ -853,20 +876,21 @@ internal static class ProbeChecks
             testRoom=new Scene(testRoom.Frame with {Reconstruction=Reconstruction.Game});
             gpu.Watch(LightImage.Grid);
             IsolatedCeiling(100);
+            for(int i=0;i<4*ProbeLattice.Schedule.Length && gpu.VolumeIterations<3;i++)Draw();
             check(gpu.CubeView is {Level:6,Size:256} cube && cube.Faces[4]==null &&
                 cube.Faces[5] is {Length:65536} down && down.Any(p=>p.X>0) &&
-                gpu.VolumeIterations>2 && gpu.VolumeBytes is >0 and <100_000_000,
+                gpu.VolumeIterations>2 && gpu.VolumeBytes is >250_000_000 and <300_000_000,
                 $"the down face sees the lit floor after {gpu.VolumeIterations} returns in {gpu.VolumeBytes/1048576f:F1} MiB");
             gpu.SelectCube(6,new(.5f,.5f,.1f));
-            for(int i=0;i<7 && gpu.CubeView==null;i++)Draw();
+            for(int i=0;i<=ProbeLattice.Schedule.Length*2 && gpu.CubeView==null;i++)Draw();
             check(gpu.CubeView is {} low && low.Faces[4] is {} up &&
                 up.Where((_,i)=>(low.Targets[4]![i]&15)==3).Any(p=>p.X>0),
                 "the lower grid sees the hidden ceiling return light from the illuminated room");
             bool good=true;
             for(int layer=0;layer<7;layer++)
             {
-                gpu.SelectCube(layer,new(.5f,.5f,.1f));
-                for(int i=0;i<7 && gpu.CubeView==null;i++)Draw();
+                gpu.SelectCube(layer,new(.5f,.5f,0));
+                for(int i=0;i<=ProbeLattice.Schedule.Length*2 && gpu.CubeView==null;i++)Draw();
                 good&=gpu.CubeView is { } view && view.Level==layer && view.Z==0 && view.Size==(4<<layer) &&
                     view.Slice.Length==view.Width*view.Height && view.Slice.All(p=>float.IsFinite(p.X) && p.X>=0) &&
                     view.Faces.Where(f=>f!=null).All(f=>f!.Length==view.Size*view.Size);
@@ -877,7 +901,7 @@ internal static class ProbeChecks
             // and weighting of the inspector's selected cell.
             gpu.ShowMergedRays(true);
             gpu.SelectCube(0,new(.5f,.5f,.1f));
-            for(int i=0;i<7 && gpu.CubeView==null;i++)Draw();
+            for(int i=0;i<=ProbeLattice.Schedule.Length*2 && gpu.CubeView==null;i++)Draw();
             var localView=gpu.CubeView!;
             float integral=0;
             foreach(var face in localView.Faces)
@@ -894,6 +918,7 @@ internal static class ProbeChecks
             // boundaries of both the L0 grid and the four-pixel chart.
             gpu.SelectCube(0,new(.25f,.5f,.1f));
             Settle();
+            for(int i=0;i<=ProbeLattice.Schedule.Length*2 && gpu.CubeView==null;i++)Draw();
             float LitSide(int x)
             {
                 var view=gpu.CubeView!;
@@ -904,8 +929,9 @@ internal static class ProbeChecks
             thinPartition.Quad(new(125,0,0),new(125,h,0),new(125,h,80),new(125,0,80));
             packet.Landscape=packet.Landscape.Append(new ModelInstance(thinPartition.Finish(),default)).ToArray();
             Settle();
+            for(int i=0;i<4*ProbeLattice.Schedule.Length && gpu.VolumeIterations<3;i++)Draw();
             gpu.SelectCube(0,new(.25f,.5f,.1f));
-            for(int i=0;i<7 && gpu.CubeView==null;i++)Draw();
+            for(int i=0;i<=ProbeLattice.Schedule.Length*2 && gpu.CubeView==null;i++)Draw();
             float closed=LitSide(96),litSide=LitSide(160);
             check(openSide>0 && litSide>0 && closed<.01f*openSide,
                 $"merged L0 respects a one-voxel divider between parent centers ({openSide:G4} to {closed:G4}, lamp side {litSide:G4})");

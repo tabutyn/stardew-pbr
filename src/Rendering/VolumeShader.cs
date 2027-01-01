@@ -5,7 +5,7 @@ internal static class VolumeShader
     // Six cube faces ordered east, west, south, north, up, down. XY is
     // north-up in the top views. Z is stored in map units, rays are physical.
     internal const string Pass=@"
-uniform sampler2D solids, meta, holes, previous, hits, sent, pigment, finish, inward, yard, part, farther, slots, surface, upper;
+uniform sampler2D solids, holes, previous, sent, pigment, finish, inward, yard, part, farther, surface, upper;
 uniform vec3 low, extent, limits, fine, grid, parentGrid, skyRGB, groundRGB, ambientRGB;
 uniform vec4 cells, faceGrid, lookupGrid, sourceSize, wallSize, farm, walls, params, sheets, band, picked;
 uniform int stage;
@@ -45,14 +45,17 @@ vec4 trace(vec3 start,vec3 ray,float axis,float stop) {
         cut=t;paneInset=abs(pane.w)-1.;anchor=pane.y;
     }
     vec3 at=(start-low)/cells.w;
-    vec3 cell=floor(at),delta=cells.w/max(abs(ray),vec3(.0000001));
+    vec3 cell=min(cells.xyz-1.,floor(at)),delta=cells.w/max(abs(ray),vec3(.0000001));
     vec3 edge=mix(at-cell,cell+1.-at,step(vec3(0.),ray))*delta;
     float t=0.;
     // Ordered grid traversal. A black wall still ends the ray. Cache the
     // contact, not its color. The dominant-axis distance selects its interval.
     for(int i=0;i<1920;i++) {
         if(t>=stop || t>=last || t>=cut || any(lessThan(cell,vec3(0.))) || any(greaterThanEqual(cell,cells.xyz)))break;
-        if(occupied(cell)>0.) {
+        float material=occupied(cell);
+        // Z=0 is on the floor, which occupies a voxel of nonzero thickness.
+        // Up-going rays leave that surface, downward rays hit it immediately.
+        if(material>0. && !(cell.z==0. && ray.z>0. && abs(255.*material-3.)<.5)) {
             vec3 hit=start+t*ray;
             if(cut<=last && abs(hit.y-anchor)<=paneInset+cells.w*1.1)break;
             // Store the cell center. Looking up a point exactly on the
@@ -79,16 +82,19 @@ vec4 trace(vec3 start,vec3 ray,float axis,float stop) {
 }
 // The previous completed field stores irradiance facing each of the
 // six cardinal directions. The surface normal selects the reflecting side.
+vec2 historyUV(vec2 p,float z) {
+    return (vec2(mod(z,5.),floor(z/5.))+p)/vec2(5.,13.);
+}
 vec3 history(vec3 pt,vec3 n) {
     if(params.w<.5)return vec3(0.);
-    vec3 loc=clamp((pt-low)/extent*fine-.5,vec3(0.),fine-1.);
+    vec3 loc=clamp((pt-low)/extent*vec3(fine.xy,fine.z-1.)-vec3(.5,.5,0.),vec3(0.),fine-1.);
     vec2 uv=(loc.xy+.5)/fine.xy;
     vec3 m=abs(n);
     float side=m.z>=max(m.x,m.y)?(n.z>=0.?4.:5.):m.x>m.y?(n.x>0.?0.:1.):(n.y>0.?2.:3.);
     uv.x=(uv.x+side)/6.;
     float a=floor(loc.z);
-    return mix(SAMPLE(previous,vec2(uv.x,(a+uv.y)/fine.z)).rgb,
-        SAMPLE(previous,vec2(uv.x,(min(fine.z-1.,a+1.)+uv.y)/fine.z)).rgb,fract(loc.z));
+    return mix(SAMPLE(previous,historyUV(uv,a)).rgb,
+        SAMPLE(previous,historyUV(uv,min(fine.z-1.,a+1.))).rgb,fract(loc.z));
 }
 vec3 exitance(vec3 p,vec3 start) {
     if(p.z< -3500.)return ambientRGB;
@@ -138,57 +144,50 @@ float solid(vec2 uv) {
 vec3 axisRay(float side,vec2 uv) {
     return faceRay(side,uv)/vec3(1.,1.,params.x);
 }
-vec4 page(vec2 pixel) {
-    return SAMPLE(meta,(floor(pixel/faceGrid.z)+.5)/faceGrid.xy);
-}
 vec2 faceUV(vec2 pixel,float size) {
     return 2.*(mod(pixel,size)+.5)/size-1.;
-}
-// One texel represents one ray at the start of this interval. A parent's
-// own local rays may have hit something *before* this interval. Never use
-// that first hit as the visibility of a connector from another origin.
-vec4 farHit(vec2 pixel) {
-    vec4 entry=page(pixel);
-    if(entry.w<0.)return vec4(0.);
-    vec3 ray=axisRay(entry.w,faceUV(pixel,faceGrid.z));
-    vec3 a=entry.xyz+ray*(band.x*rangeAxis(entry.w));
-    if(any(lessThan(a,low)) || any(greaterThanEqual(a,low+extent)))return vec4(0.);
-    return trace(a,ray,1.,1.e9);
 }
 vec4 colorAt(vec4 hit,vec3 start) {
     return hit.w>0.?vec4(exitance(hit.xyz,start),1.):vec4(0.);
 }
-// Parent slots and ray images use nearest filtering at exact texel
-// centers. Four samples remain inside a single face, even at its edge.
+// X and Y address cell centers. Z addresses physical endpoints, so even
+// Z slices coincide exactly across levels. A page holds at most two rows.
+vec3 node(vec3 index,vec3 dim) {
+    return low+extent*vec3((index.xy+.5)/dim.xy,index.z/(dim.z-1.));
+}
 vec4 join(vec2 pixel) {
-    vec4 entry=page(pixel);
-    if(entry.w<0.)return vec4(0.);
-    float side=entry.w,axis=rangeAxis(side);
-    vec3 a=entry.xyz+axisRay(side,faceUV(pixel,faceGrid.z))*(band.x*axis);
-    if(any(lessThan(a,low)) || any(greaterThanEqual(a,low+extent)))return vec4(0.);
-    vec3 child=floor((entry.xyz-low)/extent*grid);
-    vec3 coord=clamp((child+.5)*parentGrid/grid-.5,vec3(0.),parentGrid-1.);
+    float side=floor(pixel.x/512.),axis=rangeAxis(side);
+    vec3 child=vec3(floor(mod(pixel,512.)/faceGrid.z),band.z);
+    vec3 dist=mix(grid-1.-child,child,mod(side,2.));
+    float skip=side<2.?lookupGrid.x:side<4.?lookupGrid.y:lookupGrid.z;
+    if((side<2.?dist.x:side<4.?dist.y:dist.z)<skip)return vec4(0.);
+    vec3 a=node(child,grid)+axisRay(side,faceUV(pixel,faceGrid.z))*(band.x*axis);
+    if(any(lessThan(a,low)) || any(greaterThan(a,low+extent)))return vec4(0.);
+    if(band.w>.5) {
+        vec3 dir=axisRay(side,faceUV(pixel,faceGrid.z));
+        return colorAt(trace(a,dir,1.,1.e9),a);
+    }
+    vec3 coord=clamp(child*.5-vec3(.25,.25,0.),vec3(0.),parentGrid-1.);
     vec3 base=floor(coord),f=fract(coord);
     vec4 sum=vec4(0.);
     float total=0.;
     for(int i=0;i<8;i++) {
+        if(i==4 && f.z==0.)break;
         vec3 o=offsetAt(i);
         vec3 wp=mix(1.-f,f,o);
         float w=wp.x*wp.y*wp.z;
         if(w<=.000001)continue;
         vec3 p=base+o;
-        vec3 origin=low+extent*((p+.5)/parentGrid);
-        vec2 slot=SAMPLE(slots,(vec2(p.x*6.+side,p.y+parentGrid.y*p.z)+.5)/lookupGrid.xy).xy;
+        vec3 origin=node(p,parentGrid);
+        vec2 tile=vec2(side,mod(p.z,2.))*512.+p.xy*(2.*faceGrid.z);
         for(int j=0;j<4;j++) {
             vec2 sub=2.*mod(pixel,faceGrid.z)+offsetAt(j).xy;
             vec2 uv=(sub+.5)/faceGrid.z-1.;
             vec3 b=origin+axisRay(side,uv)*(band.y*axis);
-            // Each connector ends at exactly this parent's interval start.
-            // A pane ray resolves to the yard. A solid, even black, is opaque.
+            // Each segment ends at the parent's exact subray origin.
+            // Keep visibility per branch until after compositing.
             vec4 hit=trace(a,b-a,1.,1.);
-            vec4 path=vec4(0.);
-            if(hit.w>0.)path=colorAt(hit,a);
-            else if(slot.x>=0.)path=SAMPLE(farther,(slot*(2.*faceGrid.z)+sub+.5)/sheets.xy);
+            vec4 path=hit.w>0.?colorAt(hit,a):SAMPLE(farther,(tile+sub+.5)/vec2(3072.,1024.));
             float weight=w*solid(uv);
             sum+=path*weight;
             total+=weight;
@@ -196,20 +195,20 @@ vec4 join(vec2 pixel) {
     }
     return sum/max(total,.000001);
 }
-// Integrate only after the last directional merge. Generate the six
-// cosine lobes once per fine node. No interpolation across face borders.
 vec4 cosine(vec2 pix) {
-    vec3 normal=faceRay(floor(pix.x/fine.x),vec2(0.));
+    // The 65 slices form a 5 by 13 rectangle in each history texture.
+    vec2 cell=mod(pix,fine.xy);
+    vec3 normal=faceRay(mod(floor(pix.x/fine.x),6.),vec2(0.));
     vec3 sum=vec3(0.);
     float total=0.;
     for(int i=0;i<6;i++) {
-        vec2 slot=SAMPLE(slots,(vec2(mod(pix.x,fine.x)*6.+float(i),pix.y)+.5)/lookupGrid.xy).xy;
+        vec2 tile=vec2(float(i)*512.,0.)+cell*4.;
         for(int j=0;j<16;j++) {
             vec2 sub=vec2(mod(float(j),4.),floor(float(j)*.25));
             vec2 uv=(sub+.5)*.5-1.;
             float w=solid(uv)*dot(normal,normalize(faceRay(float(i),uv)));
             if(w>0.) {
-                sum+=w*SAMPLE(farther,(slot*4.+sub+.5)/sheets.xy).rgb;
+                sum+=w*SAMPLE(farther,(tile+sub+.5)/vec2(3072.,512.)).rgb;
                 total+=w;
             }
         }
@@ -219,14 +218,12 @@ vec4 cosine(vec2 pix) {
 // Diagnostic reduction of the merged layer on demand. The raw face
 // picture below remains the full first-hit view from the chosen node.
 vec4 tap(vec2 pixel) {
-    vec4 v=SAMPLE(part,(pixel+.5)/sheets.xy);
+    vec4 v=SAMPLE(part,(pixel+vec2(0.,sheets.w)+.5)/sheets.xy);
     if(sheets.z<.5)return v;
     return v*solid(faceUV(pixel,faceGrid.z))*1.9098593;
 }
 void main() {
     vec2 p=floor(gl_FragCoord.xy);
-    if(stage==0){MULT=farHit(p);return;}
-    if(stage==1){MULT=colorAt(SAMPLE(hits,(p+.5)/(faceGrid.xy*faceGrid.z)),page(p).xyz);return;}
     if(stage==2){
         p*=2.;
         MULT=.25*(tap(p)+tap(p+vec2(1.,0.))+tap(p+vec2(0.,1.))+tap(p+vec2(1.)));return;
