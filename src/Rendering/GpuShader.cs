@@ -618,6 +618,22 @@ void main() {
         shine*=response;
     }
     }
+    if(pos.w>2. && pos.w<=2.5 && inspectLight==0) {
+        // Stardew already blended the two layers. Transmit the daylight
+        // at the ground behind the roof instead of projecting opaque roof
+        // highlights, normals and shadows onto that entire native blend.
+        float through=2.*(pos.w-2.);
+        vec3 base=point-vec3(0.,1.,1.)*field(p,5.).w;
+        vec3 sun=beam*max(0.,sunDir.z);
+        if(occlude!=0 && dot(sun,sun)>0.) {
+            vec3 plane=vec3(0.,0.,1./max(.1,sunDir.z));
+            vec3 land=sunShade(sunA,sunlightA,base,bias.x,sunSize.xy,plane,stepXA,stepYA,0.);
+            vec3 moving=sunShade(sunB,sunlightB,base,bias.y,sunSize.zw,plane,stepXB,stepYB,filters.x);
+            sun*=1.-max(land,moving);
+        }
+        factor=mix(factor,displayRGB(ambient+skyRadiance+sun),through);
+        shine*=1.-through;
+    }
     // The exterior has already been shaded in Farm coordinates. It is a
     // view through the glass, never a light on the room's sender chart.
     if(pos.w==1.25 && inspectLight==0) {

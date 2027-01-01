@@ -203,7 +203,11 @@ internal sealed partial class ProbeSolids
         if(addingLive)z=drawing.Id;
         int site=Write(p,dye,normal,owner,head,xy,z);
         Mark(index);MarkPaint(site-1);
-        if(addingLive)drawing.Hits.Add((index,site));
+        if(addingLive)
+        {
+            Include(new Vector3(p.X,p.Y,p.Z));
+            drawing.Hits.Add((index,site));
+        }
         else
         {
             (fixedPages[PageAt(xy%X,xy/X)]??=new()).Add(site-1);stored++;

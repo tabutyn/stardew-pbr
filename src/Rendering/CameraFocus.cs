@@ -102,11 +102,11 @@ internal readonly record struct FocusView(int X, int Y, Vector3 Subject,float? D
 
     // Reuse the exact sprite offsets, occlusion and height at the lens sample.
     // The cursor is in game pixels. X and Y already include the capture origin.
-    public static FocusView AtCursor(Scene scene,Cutout[] actors,int x,int y,int mouseX,int mouseY)
+    public static FocusView AtCursor(Scene scene,Cutout[] actors,int x,int y,int mouseX,int mouseY,ActorCoverage? coverage=null)
     {
         int px=Math.Clamp(x+mouseX,0,scene.W*4-1),py=Math.Clamp(y+mouseY,0,scene.H*4-1);
         int end=4;
-        var (z,row)=Sample(scene,actors,px,py,ref end);
+        var (z,row)=Sample(scene,actors,px,py,ref end,coverage);
         return new(x,y,new Vector3((px>>2)+.5f,row+z,z));
     }
 
@@ -150,9 +150,10 @@ internal readonly record struct FocusView(int X, int Y, Vector3 Subject,float? D
 
     // Also return the distance to the next actor texel boundary. A single
     // source pixel can straddle two frame pixels as an actor moves.
-    internal static (float Height,float Row) Sample(Scene scene,ReadOnlySpan<Cutout> actors,int px,int py,ref int span)
+    internal static (float Height,float Row) Sample(Scene scene,ReadOnlySpan<Cutout> actors,int px,int py,ref int span,ActorCoverage? coverage=null)
     {
-        float z=scene.Height[(py>>2)*scene.W+(px>>2)], row=(py>>2)+.5f;
+        int index=(py>>2)*scene.W+(px>>2);
+        float z=coverage?.CameraHeight(index)??scene.Height[index], row=(py>>2)+.5f;
         foreach(var actor in actors)
         {
             int ay=(py-actor.OffsetY)>>2;
@@ -236,16 +237,16 @@ internal sealed class ApertureMap
         // Skip only identical heights, stopping at a subpixel sprite edge
         // or the map edge before merging any approximate depth spans.
         [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
-        internal (float Height,float Row) Surface(Scene scene,int x,int y,int origin,int left,ref int right)
+        internal (float Height,float Row) Surface(Scene scene,int x,int y,int origin,int left,ref int right,ActorCoverage? faded=null)
         {
             int index=y*scene.W+x;
-            float z=scene.Height[index];
+            float z=faded?.CameraHeight(index)??scene.Height[index];
             float row=y+.5f;
             if(left<first || left>=last)
             {
                 int limit=Math.Min(left<first?first:heights.Length,scene.W*4-origin);
                 int end=x+1;
-                while(end*4-origin<limit && scene.Height[++index]==z)end++;
+                while(end*4-origin<limit && (faded?.CameraHeight(index+1)??scene.Height[index+1])==z){end++;index++;}
                 right=Math.Min(limit,end*4-origin);
                 return (z,row);
             }
@@ -263,6 +264,7 @@ internal sealed class ApertureMap
 
     readonly SpriteRow sprites;
     FocusView lastView;
+    int lastFade;
     LensVertex[] vertices = new LensVertex[16384];
     public int Count { get; private set; }
     public LensVertex[] Vertices => vertices;
@@ -285,7 +287,9 @@ internal sealed class ApertureMap
     public bool Update(Scene scene, Cutout[] actors, FocusView view, ActorCoverage? coverage=null)
     {
         var calibration=scene.Frame.Reconstruction;
-        if (ReferenceEquals(scene,lastScene) && PoseSnapshot.Same(lastActors,actors) && lastView.X==view.X && lastView.Y==view.Y &&
+        int fade=coverage?.FadeVersion??0;
+        var faded=coverage?.Fading==true?coverage:null;
+        if (lastFade==fade && ReferenceEquals(scene,lastScene) && PoseSnapshot.Same(lastActors,actors) && lastView.X==view.X && lastView.Y==view.Y &&
             lastView.Depth(calibration)==view.Depth(calibration))
             return false;
         BeginMesh();
@@ -316,7 +320,7 @@ internal sealed class ApertureMap
                 }
                 else if ((uint)x < scene.W && (uint)y < scene.H)
                 {
-                    var (z,row) = sprites.Surface(scene,x,y,view.X,left,ref right);
+                    var (z,row) = sprites.Surface(scene,x,y,view.X,left,ref right,faded);
                     d = CameraFocus.SourceDepth(row,z,calibration)-focus;
                 }
                 // Keep focus and depth discontinuities. At full blur the
@@ -334,6 +338,7 @@ internal sealed class ApertureMap
             top = bottom;
         }
         EndMesh();
+        lastFade=fade;
         lastScene = scene;
         PoseSnapshot.Store(ref lastActors,actors);
         lastView = view;

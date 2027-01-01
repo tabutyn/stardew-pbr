@@ -269,20 +269,8 @@ internal sealed partial class Terrain
                     break;
                 }
             }
-            // A snow skin is a shared Back-sprite mesh. Never emboss
-            // a bridge seat, inclined approach or superimposed object.
-            SpriteTile.Piece? snow=null;
-            if(whole && !grade && !approach && asset==null && split==null &&
-                source is {Ink:{ } paint,Tile.Kind:ReliefKind.Floor} && surface!=null &&
-                Tile(left,top) is {GroundFinish:GroundRelief.Finish.Snow,Water:false,Deck:false,SurfaceZ:null} &&
-                CoastAt(left,top)==null &&
-                (top+16>=h || Tile(left,top+16).SurfaceZ==null) &&
-                (top==0 || Tile(left,top-16).SurfaceZ==null) &&
-                (left+16>=w || Tile(left+16,top).SurfaceZ==null) &&
-                (left==0 || Tile(left-16,top).SurfaceZ==null))
-                snow=SpriteTile.Powder(paint);
             var skin=skins!=null && left>=0 && top>=0 && !approach && asset==null && !grade &&
-                split==null?skins.Fit(left,top,snow):snow;
+                split==null?skins.Fit(left,top):null;
             for(int y=Math.Max(0,top);y<Math.Min(h,top+16);y++)
             for(int x=Math.Max(0,left);x<Math.Min(w,left+16);x++)
             {

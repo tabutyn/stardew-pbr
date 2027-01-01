@@ -3,6 +3,16 @@ namespace StardewPBR;
 internal sealed unsafe partial class ShadowDevice
 {
     internal ProbeQuality Quality {get;private set;}=ProbeQuality.Standard;
+    // Only before the first allocation. Later changes go through the
+    // normal memory check and atomic swap, including the reference grid.
+    internal void StartLiveGrid()
+    {
+        if(Lattice!=null || pages.Any(p=>p.Id!=0))throw new InvalidOperationException("Grid already allocated");
+        PaceVolume=true;
+        Quality=ProbeQuality.Adaptive;
+        GridLevel=Quality.Levels-1;
+        pages=NewPages(Quality.Levels);
+    }
     internal int GridSteps=>Lattice?.Planes.Length??Quality.Steps;
     internal string? GridMessage {get;private set;}
     internal int TextureLimit {get;private set;}=8192;
@@ -75,7 +85,7 @@ internal sealed unsafe partial class ShadowDevice
         for(int i=0;i<layers.Length;i++)Allocate(layers[i],6*q.Page,(i==0?1:2)*q.Page,false);
         foreach(var image in new[]{shown,work})
         {
-            Allocate(image,6*q.Width*q.Columns,q.Width*q.Rows,false);
+            Allocate(image,q.Components*q.Width*q.Columns,q.Width*q.Rows,false);
             // Only completed irradiance interpolates within a face.
             var parameter=(delegate* unmanaged<uint,uint,int,void>)gl.Get("TexParameteri");
             parameter(Texture,0x2800,0x2601);parameter(Texture,0x2801,0x2601);
@@ -94,11 +104,13 @@ internal sealed unsafe partial class ShadowDevice
         try
         {
             GridTextures(next,layers,a,b);
+            if(next.Refine)EnsureLocal();
         }
         catch(InvalidOperationException)
         {
             foreach(var image in layers)DiscardImage(image);
             DiscardImage(a);DiscardImage(b);
+            if(!Quality.Refine)FreeLocal();
             GridMessage="Allocation failed. Grid kept.";
             return;
         }
@@ -107,6 +119,7 @@ internal sealed unsafe partial class ShadowDevice
         DiscardImage(published);DiscardImage(building);
         DiscardImage(statsA);DiscardImage(statsB);DiscardImage(inspectHit);DiscardImage(inspectRay);
         pages=layers;published=a;building=b;
+        if(!next.Refine)FreeLocal();
         Quality=next;Lattice=g;contacts=null;
         GridLevel=Math.Min(GridLevel,next.Levels-1);
         TimedCycles=VolumeIterations=0;Array.Clear(VolumeLayerMs);

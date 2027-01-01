@@ -686,10 +686,20 @@ internal sealed class LiveLighting
         var view=Game1.viewport;
         Aim=ReadAim();
         var p=new Point(view.X+Aim.X,view.Y+Aim.Y);
-        int width=Math.Min(w,view.Width/4+66),height=Math.Min(h,view.Height/4+66);
+        int width=Math.Min(w,view.Width/4+ProbeRegion.ViewPadding),height=Math.Min(h,view.Height/4+ProbeRegion.ViewPadding);
         int x=Math.Clamp(view.X/4-area.X-32,0,w-width),y=Math.Clamp(view.Y/4-area.Y-32,0,h-height);
         return new(x,y,width,height,Math.Clamp(p.X/4-area.X,0,w-1),Math.Clamp(p.Y/4-area.Y,0,h-1),drawMode,Directed?0:CursorGain);
     }
+    readonly Dictionary<(int,int),float> buildingOpacity=new();
+    bool UpdateBuildings(ActorCoverage coverage,GameLocation location)
+    {
+        buildingOpacity.Clear();
+        if(drawMode==DisplayMode.Lit && orbit==null)
+            foreach(var b in location.buildings)
+                if(b.alpha<1)buildingOpacity[(b.tileX.Value,b.tileY.Value)]=b.alpha;
+        return coverage.SetBuildings(buildingOpacity);
+    }
+
     void Draw(object? sender,RenderedWorldEventArgs e)
     {
         if(!Available() || farm!=Game1.currentLocation ||
@@ -832,6 +842,7 @@ internal sealed class LiveLighting
                 if(lanternPosition is { } source)ready.Source=source;
                 fresh=true;
             }
+            if(UpdateBuildings(renderer.Coverage,Game1.currentLocation))fresh=true;
             if((emittersChanged || GpuComposite.Device?.PendingLights==true) && ready.Deferred)
             {
                 fresh=true;
@@ -845,6 +856,8 @@ internal sealed class LiveLighting
                 if(ready.Deferred && ready.View.Mode is DisplayMode.Lit or DisplayMode.Occlusion)
                 {
                     var frame=renderer.Receivers(ready,shapes,lens,fruit);
+                    frame.WideProbeView=ProbeRegion.Widest(ready.View,area.Width,area.Height,
+                        viewport.Width,viewport.Height,Game1.options.zoomLevel);
                     if(!Upload(ready,frame))
                     {
                         renderer.PrepareSoftware(ready);

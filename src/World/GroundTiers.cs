@@ -35,6 +35,41 @@ internal static class GroundTiers
         return rim && rgb is 0x3c515f or 0x495777 or 0x313d47?18:0;
     }
 
+    // A vertex has four neighbouring texels, even at a tile corner.
+    // Keep two rows and one texel of halo so a cropped capture samples
+    // exactly the same drift as the full landscape.
+    internal static void Snow(byte[] field,int w,int h,Func<int,int,uint[]?> paint)
+    {
+        var above=new float[w+2];
+        var row=new float[w+2];
+        var strips=new uint[]?[(w>>4)+2];
+        for(int y=-1;y<=h;y++)
+        {
+            if(y==-1 || (y&15)==0)
+                for(int j=0;j<strips.Length;j++)strips[j]=paint(j-1,y>>4);
+            for(int x=-1;x<=w;x++)
+            {
+                var tile=strips[(x>>4)+1];
+                if(tile==null){row[x+1]=-1;continue;}
+                uint c=tile[(y&15)*16+(x&15)];
+                int r=(byte)c,g=(byte)(c>>8),b=(byte)(c>>16);
+                row[x+1]=c>>24>=200 && b>=180 && b>=r-8 && g>150?GroundRelief.SnowDepth(r,g,b):0;
+            }
+            if(y>=0)
+            for(int x=0;x<=w;x++)
+            {
+                // A real transition to a bank, stair or other material
+                // keeps the original socket at the shared boundary.
+                if(above[x]<0 || above[x+1]<0 || row[x]<0 || row[x+1]<0)continue;
+                float sum=above[x]+above[x+1]+row[x]+row[x+1];
+                int z=(int)MathF.Round(MathF.Max(0,sum*.25f-.16f)*8)*(Units/8);
+                int i=y*(w+1)+x;
+                field[i]=(byte)Math.Min(255,field[i]+z);
+            }
+            (above,row)=(row,above);
+        }
+    }
+
     internal static byte[] Pave(int w,int h,byte[]? ground,List<(int Cell,int Tile,bool Town)> sites,
         Func<bool,int,int,int,uint> ink,HashSet<int>? raised=null)
     {
@@ -316,16 +351,27 @@ internal sealed partial class Terrain
     // limiting the slope so stairs, banks and cliff ports retain their seats.
     byte[]? LandscapeTiers(Frame f,SpriteLandscape world)
     {
-        if(f.TurfHeights is not { } field || field.Length!=(w+1)*(h+1) ||
-            (f.Area.X&15)!=0 || (f.Area.Y&15)!=0)return null;
+        if((f.Area.X&15)!=0 || (f.Area.Y&15)!=0)return null;
         int stride=w+1;
+        bool snow=Array.Exists(tiles,t=>t.GroundFinish==GroundRelief.Finish.Snow);
+        var levels=f.TurfHeights is { } field && field.Length==stride*(h+1)?(byte[])field.Clone():null;
+        if(levels==null && !snow)return null;
+        levels??=new byte[stride*(h+1)];
         bool Flight(int left,int top)
         {
             foreach(var a in world.Flights)
                 if(left>=a.X && left<a.X+a.Width && top<a.Bottom && top+16>a.Top)return true;
             return false;
         }
-        var levels=(byte[])field.Clone();
+        if(snow)GroundTiers.Snow(levels,w,h,(col,row)=>
+        {
+            int x=col*16,y=row*16,tx=col+f.Area.X/16,ty=row+f.Area.Y/16;
+            if((uint)x<w && (uint)y<h && Tile(x,y).GroundFinish!=GroundRelief.Finish.Snow)return null;
+            if(world.Source(tx,ty) is not {Ink:{ } ink,Tile.Kind:ReliefKind.Floor} ||
+                world.At(tx,ty).Asset!=null || world.Layers(tx,ty)!=null || world.Grade(tx,ty,out _) ||
+                world.Approach(tx,ty)!=null || world.ReturnAt(tx,ty)!=null || Flight(tx*16,ty*16))return null;
+            return ink;
+        });
         for(int y=0;y<h;y+=16)
         for(int x=0;x<w;x+=16)
         {
@@ -364,8 +410,8 @@ internal sealed partial class SpriteTile
         {
             this.levels=levels;this.w=w;this.h=h;
         }
-        readonly Dictionary<(Piece?,string),Piece> cache=new();
-        internal Piece? Fit(int x,int y,Piece? snow)
+        readonly Dictionary<string,Piece> cache=new();
+        internal Piece? Fit(int x,int y)
         {
             Span<byte> grid=stackalloc byte[289];
             grid.Clear();
@@ -376,16 +422,15 @@ internal sealed partial class SpriteTile
                 line.CopyTo(grid[(v*17)..]);
                 foreach(byte sample in line)raised|=sample!=0;
             }
-            if(!raised)return snow;
-            var key=(snow,System.Text.Encoding.Latin1.GetString(grid));
+            if(!raised)return null;
+            var key=System.Text.Encoding.Latin1.GetString(grid);
             if(cache.TryGetValue(key,out var skin))return skin;
             var cells=new Terrain.BankCell[256];
             const float unit=1f/GroundTiers.Units;
             for(int j=0;j<256;j++)
             {
                 int i=j+j/16;
-                var c=snow?.Cell(j%16,j/16)??default;
-                cells[j]=new(c.A+grid[i]*unit,c.B+grid[i+1]*unit,c.C+grid[i+18]*unit,c.D+grid[i+17]*unit);
+                cells[j]=new(grid[i]*unit,grid[i+1]*unit,grid[i+18]*unit,grid[i+17]*unit);
             }
             return cache[key]=Bake(cells,0,16,0,16,retain:true);
         }

@@ -352,15 +352,17 @@ internal sealed partial class DeveloperPanel
     void ProbeSettings(ShadowDevice gpu)
     {
         var active=gpu.Quality;
-        if(!Section(PanelSection.Grid,"Probe grid",$"{active.Face}px  {active.Density}  {active.Levels}L"))return;
+        if(!Section(PanelSection.Grid,"Probe grid",active.Refine?"Adaptive SH9":$"{active.Face}px  {active.Density}  {active.Levels}L"))return;
         var q=gridEdit??active;
-        ActionRow("Base face",()=>gridEdit=q with { Face=q.Face==16?1:q.Face*2 },$"{q.Face} x {q.Face}");
-        ActionRow("Probe density",()=>gridEdit=q with { Width=q.Width==256?32:q.Width*2 },q.Density);
-        ActionRow("Layers",()=>gridEdit=q with { Levels=q.Levels==8?3:q.Levels+1 },q.Levels.ToString());
-        rows.Add(new("Base nodes",Value:$"{q.Width} x {q.Width} x {q.Height}"));
-        if(q.Valid)rows.Add(new("Last face",Value:$"{q.LastFace} x {q.LastFace}"));
-        rows.Add(new("Grid with inspector",Value:$"{q.PeakBytes/1048576.0:N1} MiB"));
-        rows.Add(new("New grid budget",Value:$"{gpu.GridBudget>>20:N0} MiB"));
+        void Preset(string name,ProbeQuality choice,string detail)
+        {
+            string label=q==choice && q!=active?"Selected":choice==active?"Active":detail;
+            rows.Add(new(name,()=>gridEdit=choice,label,Selected:q==choice));
+        }
+        Preset("Adaptive (default)",ProbeQuality.Adaptive,"Local SH9");
+        Preset("Fast grid",ProbeQuality.Fast,"2px  0.25x  5L");
+        Preset("Balanced",ProbeQuality.Balanced,"2px  0.5x  6L");
+        Preset("Full reference",ProbeQuality.Standard,"4px  1x  7L");
         string? issue=q==active?null:q.Warning(gpu.TextureLimit,gpu.GridBudget);
         if(issue!=null)rows.Add(new(issue,Value:"Blocked"));
         else if(gpu.Resizing)rows.Add(new("Updating grid..."));
@@ -368,9 +370,19 @@ internal sealed partial class DeveloperPanel
             gpu.RequestGrid(q);gridEdit=null;sitePick=null;ClearCube();live.RefreshControls();
         },$"{q.Steps} slices");
         else rows.Add(new(gpu.GridMessage??"Grid active",Value:$"{gpu.GridSteps} slices"));
-        ActionRow("Reset grid",()=>gridEdit=ProbeQuality.Standard,"4px  1x  7L");
+        ActionRow("Local blocks + SH9",()=>gridEdit=q with { Refine=!q.Refine },q.Refine?"On":"Off");
+        ActionRow("Base face",()=>gridEdit=q with { Face=q.Face==16?1:q.Face*2 },$"{q.Face} x {q.Face}");
+        ActionRow("Probe density",()=>gridEdit=q with { Width=q.Width==256?32:q.Width*2 },q.Density);
+        ActionRow("Layers",()=>gridEdit=q with { Levels=q.Levels==8?3:q.Levels+1 },q.Levels.ToString());
+        rows.Add(new("Base nodes",Value:$"{q.Width} x {q.Width} x {q.Height}"));
+        if(q.Valid)rows.Add(new("Last face",Value:$"{q.LastFace} x {q.LastFace}"));
+        rows.Add(new("Grid with inspector",Value:$"{q.PeakBytes/1048576.0:N1} MiB"));
+        rows.Add(new("New grid budget",Value:$"{gpu.GridBudget>>20:N0} MiB"));
         rows.Add(new("Active probe memory",Value:$"{gpu.VolumeBytes/1048576.0:N1} MiB"));
         rows.Add(new("Active GPU / sweep",Value:gpu.VolumeGpuMs is double t?$"{t:N0} ms":"Measuring"));
+        rows.Add(new("Elapsed / sweep",Value:gpu.VolumeCycleMs is double wall?$"{wall/1000:N2} s":"Measuring"));
+        rows.Add(new("Trace progress",Value:gpu.TraceStatus));
+        if(active.Refine)rows.Add(new("Blocks / updates",Value:gpu.LocalStatus));
     }
     void Graphics()
     {
@@ -478,7 +490,7 @@ internal sealed partial class DeveloperPanel
             rows.Add(new("Surface submission",Value:$"{gpu.SurfaceBuildMs:0.00} ms"));
             rows.Add(new("Active cube faces",Value:$"{gpu.RetainedFaces:N0}"));
             rows.Add(new("Bounce cycles",Value:$"{gpu.VolumeIterations:N0}"));
-            rows.Add(new("3D grid progress",Value:$"{gpu.GridProgress} / {gpu.GridSteps}"));
+            rows.Add(new("3D grid progress",Value:gpu.TraceStatus));
             if(gpu.VolumeGpuMs is double compute)rows.Add(new("GPU per grid",Value:$"{compute:N0} ms"));
             if(gpu.VolumeCycleMs is double cycle)rows.Add(new("Grid update time",Value:$"{cycle/1000:0.00} s"));
             rows.Add(new("Fixture memory",Value:$"{gpu.FixtureBytes/1048576.0:0.0} MiB"));

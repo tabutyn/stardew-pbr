@@ -9,13 +9,31 @@ internal static class GroundReliefChecks
     {
         var ink=Enumerable.Repeat(0xffffcc88u,256).ToArray();
         for(int y=4;y<12;y++)for(int x=4;x<12;x++)ink[16*y+x]=0xffffffff;
-        var skin=SpriteTile.Powder(ink);
-        check(skin!=null && skin==SpriteTile.Powder(ink) && skin.Cell(8,8).Center>skin.Cell(1,1).Center &&
-              skin.Cell(8,8).Center<.5f && Enumerable.Range(0,16).All(x=>skin.Cell(x,0).Top==0 &&
-              skin.Cell(x,15).Bottom==0 && skin.Cell(0,x).A==0 && skin.Cell(15,x).C==0),
-            "the same snow frame reuses one shallow white mound with four flat sockets");
-        check(SpriteTile.Powder(Enumerable.Repeat(0xff408020u,256).ToArray())==null,
-            "a winter palette cannot raise unpainted soil or dark foliage");
+        var snow=new byte[33*33];
+        GroundTiers.Snow(snow,32,32,(_,_)=>ink);
+        var skins=new SpriteTile.GroundSkins(snow,32,32);
+        var skin=skins.Fit(0,0);
+        check(skin!=null && skin==skins.Fit(16,16) && skin.Cell(8,8).Center>skin.Cell(1,1).Center &&
+              skin.Cell(8,8).Center<.5f,"matching winter drifts reuse a shallow mesh");
+        var white=Enumerable.Repeat(0xffffffffu,256).ToArray();
+        var darkInk=Enumerable.Repeat(0xff408020u,256).ToArray();
+        Array.Clear(snow);
+        GroundTiers.Snow(snow,32,32,(_,_)=>darkInk);
+        check(snow.All(v=>v==0),"a winter palette cannot raise unpainted soil or dark foliage");
+        GroundTiers.Snow(snow,32,32,(_,_)=>white);
+        check(snow.All(v=>v==6),"unbroken snow has no trenches at any horizontal, vertical or four-way seam");
+        Array.Clear(snow);
+        uint[]? Paint(int x,int y)=>x<0?null:x==0 && y==0?darkInk:white;
+        GroundTiers.Snow(snow,32,32,Paint);
+        skins=new(snow,32,32);
+        var corner=skins.Fit(0,0)!.Cell(15,15).C;
+        check(corner>0 && corner<.375f && corner==skins.Fit(16,0)!.Cell(0,15).D &&
+              corner==skins.Fit(0,16)!.Cell(15,0).B && corner==skins.Fit(16,16)!.Cell(0,0).A &&
+              snow[24*33]==0 && snow[24*33+1]==6,"four snow meshes share one mixed vertex and seat at a real material boundary");
+        var snowCrop=new byte[17*17];
+        GroundTiers.Snow(snowCrop,16,16,(x,y)=>Paint(x+1,y+1));
+        check(Enumerable.Range(0,snowCrop.Length).All(i=>snowCrop[i]==snow[(16+i/17)*33+16+i%17]),
+            "the winter capture halo preserves corner and edge heights after panning");
         const int w=96,h=64;
         var camera=Reconstruction.Game;
         check(GroundRelief.Classify("Maps/fall_outdoorsTileSheet",175,null)==Finish.Turf &&

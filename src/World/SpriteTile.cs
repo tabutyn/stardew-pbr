@@ -165,44 +165,6 @@ internal sealed partial class SpriteTile
         Maximum=cells.Max(c=>Math.Max(Math.Max(c.A,c.B),Math.Max(c.C,c.D)));
     }
 
-    // One shallow displacement per winter Back frame. Zero at every
-    // tile port. Quantised samples let coplanar patches share triangles.
-    static readonly System.Runtime.CompilerServices.ConditionalWeakTable<uint[],Piece> snowSkins=new();
-    internal static Piece? Powder(uint[] ink)
-    {
-        var piece=snowSkins.GetValue(ink,static pixels=>
-        {
-            var samples=new float[17*17];
-            bool raised=false;
-            for(int v=1;v<16;v++)
-            for(int u=1;u<16;u++)
-            {
-                float sum=0;
-                for(int b=v-1;b<=v;b++)
-                for(int a=u-1;a<=u;a++)
-                {
-                    uint c=pixels[16*b+a];
-                    int r=(byte)c,g=(byte)(c>>8),blue=(byte)(c>>16);
-                    if(c>>24>=200 && blue>=180 && blue>=r-8 && g>150)
-                        sum+=GroundRelief.SnowDepth(r,g,blue);
-                }
-                float z=MathF.Round(MathF.Max(0,sum*.25f-.16f)*8)/8;
-                samples[v*17+u]=z;
-                raised|=z>0;
-            }
-            if(!raised)return bare;
-            var cells=new BankCell[256];
-            for(int j=0;j<256;j++)
-            {
-                int i=j+j/16;
-                cells[j]=new(samples[i],samples[i+1],samples[i+18],samples[i+17]);
-            }
-            return Bake(cells,0,16,0,16,retain:true);
-        });
-        return piece==bare?null:piece;
-    }
-    static readonly Piece bare=new(flat,floor);
-
     static Piece Bake(BankCell[] samples,int origin,int stride,int left,int right,bool retain=false,ulong[]? mask=null)
     {
         var builder=new MeshBuilder();

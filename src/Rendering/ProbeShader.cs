@@ -177,7 +177,7 @@ vec3 shadeSender(vec3 point,vec3 n,vec3 geometric,vec4 pigment,float metal,float
     internal const string Probe=Sender+@"
 uniform sampler2D terrain, paint, outgoing, finishMap, mergedDirection;
 uniform sampler2D frontSamples;
-uniform vec3 frontSize;
+uniform vec3 frontSize,dirtyMin,dirtyMax;
 uniform vec4 gel; // static and moving oblique depth ranges and world dimensions
 // Short-range transmission through colored gel. Illuminate its center
 // from the same shadowed sources, limit scattering to the non-transmitted
@@ -253,6 +253,8 @@ void main() {
         if(site+cell.y*(frontSize.x/4.)>=frontSize.z){MULT=vec4(0.);return;}
         vec2 uv=(vec2(site*4.,cell.y)+.5)/frontSize.xy;
         vec4 p=SAMPLE(frontSamples,uv);
+        if(dirtyMin.x<=dirtyMax.x && p.w!=0. &&
+            (any(lessThan(p.xyz,dirtyMin)) || any(greaterThan(p.xyz,dirtyMax))))discard;
         vec4 dye=SAMPLE(frontSamples,uv+vec2(1./frontSize.x,0.));
         vec4 face=SAMPLE(frontSamples,uv+vec2(2./frontSize.x,0.));
         float owner=SAMPLE(frontSamples,uv+vec2(3./frontSize.x,0.)).y;
@@ -305,7 +307,7 @@ uniform vec3 chart;
 uniform int inspectLight;
 uniform vec3 volumePack,volumeCount,volumeLow,volumeSpan;
 uniform vec4 volumeRegion;
-uniform int previousGrid,gridRoom;
+uniform int previousGrid,gridRoom,volumeTerms;
 uniform vec3 sliceReuse;
 // The sweep interleaves levels. A fine slice cannot have been replaced
 // before all coarser levels and every earlier fine slice were visited.
@@ -317,7 +319,8 @@ vec3 fieldTap(vec2 uv,float z) {
     if(fade>=1.)return current;
     return mix(SAMPLE(incidentDirection,uv).rgb,current,fade);
 }
-// The six packed directional fields already contain all seven ranges.
+// The base response includes all distance bands. SH9 stores six signed
+// axis evaluations and three mixed terms of the degree-two polynomial.
 // Clamp to texel centers within a face and a Z slice before filtering.
 vec2 volumeUV(float x,float y,float z) {
     return (vec2(mod(z,volumePack.x),floor(z/volumePack.x))+vec2(x,y))/volumePack.xy;
@@ -327,18 +330,21 @@ vec3 cubeContribution(vec3 point,vec3 normal) {
     vec2 uv=(q.xy+.5)/volumeCount.xy;
     float z=floor(q.z),total=0.;
     vec3 energy=vec3(0.);
-    for(int i=0;i<6;i++) {
-        float axis=i<2?normal.x:i<4?normal.y:normal.z;
-        float w=max(0.,axis*(mod(float(i),2.)==0.?1.:-1.));
+    for(int i=0;i<volumeTerms;i++) {
+        float a=i<2?normal.x:i<4?normal.y:normal.z;
+        float signedAxis=a*(mod(float(i),2.)==0.?1.:-1.);
+        float w=max(0.,signedAxis);
         w*=w;
+        if(volumeTerms==9)w=i<6?.5*(a*a+signedAxis):
+            i==6?normal.x*normal.y:i==7?normal.y*normal.z:normal.z*normal.x;
         if(w==0.)continue;
-        float x=(float(i)+uv.x)/6.;
-        vec2 a=volumeUV(x,uv.y,z);
+        float x=(float(i)+uv.x)/float(volumeTerms);
+        vec2 a0=volumeUV(x,uv.y,z);
         vec2 b=volumeUV(x,uv.y,min(z+1.,volumeCount.z-1.));
-        energy+=w*mix(fieldTap(a,z),fieldTap(b,min(z+1.,volumeCount.z-1.)),fract(q.z));
-        total+=w;
+        energy+=w*mix(fieldTap(a0,z),fieldTap(b,min(z+1.,volumeCount.z-1.)),fract(q.z));
+        if(i<6)total+=w;
     }
-    return energy/max(.001,total);
+    return max(vec3(0.),energy/max(.001,total));
 }
 void gatherLight(vec3 point,vec3 face,out vec3 wide,out vec3 bounce,out float weight,out vec4 moment,out float cover) {
     moment=vec4(0.);

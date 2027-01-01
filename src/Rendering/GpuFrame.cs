@@ -54,6 +54,13 @@ internal readonly record struct Receiver(Vector4 Position,Vector4 Normal,Vector4
         in Options settings,Vector3 tint,Vector3 glow,float support,bool patch=false)=>
         Encode(point,patch?4:3,shading,face,finish,settings,tint,-1,glow,support,default,0);
 
+    // The range (2, 2.5] identifies a translucent static building in the
+    // game camera. Keep the physical roof point for its share of the light.
+    internal Receiver ThroughRoof(float transmission,float floor)=>this with {
+        Position=Position with {W=2+.5f*transmission},
+        SkyReflection=new(0,0,0,Position.Z-floor)
+    };
+
     internal static Receiver Background(Vector3 rgb)=>new(default,default,default,default,new(rgb,0),default);
 }
 internal readonly record struct Emitter(Vector3 Point,Vector3 Color,float Reach,int Exclude=int.MinValue,int Sign=-1,bool ReplacedLive=false,
@@ -106,7 +113,20 @@ internal sealed class GpuFrame
     internal const int Band=16;
     internal (int Left,int Right)[] Changes=Array.Empty<(int,int)>();
     internal bool Full=true,SurfaceChanged=true;
-    internal int ScrollX,ScrollY;
+    internal int ScrollX,ScrollY,HeadX,HeadY;
+    byte[] occupied=Array.Empty<byte>();
+    internal int Address(int pixel)
+    {
+        if((HeadX|HeadY)==0 || pixel>=Width*Height)return pixel;
+        int y=Math.DivRem(pixel,Width,out int x);
+        return (x+HeadX)%Width+(y+HeadY)%Height*Width;
+    }
+    internal bool StaticAt(int pixel)=>occupied[pixel]==0;
+    internal void Expose(int pixel,in Receiver value)
+    {
+        Data[Address(pixel)]=value;
+        occupied[pixel]=0;
+    }
     // Move just the view cache, in map-pixel units. World sheets and probe
     // addresses never change with this offset. Exposed strips are rebuilt.
     internal void Scroll(int x,int y)
@@ -114,25 +134,34 @@ internal sealed class GpuFrame
         ScrollX=x;ScrollY=y;
         SurfaceChanged=true;
         int d=x+y*Width;
-        Array.Copy(Data,Math.Max(0,d),Data,Math.Max(0,-d),Height*Width-Math.Abs(d));
+        // The patch below the main view has independent addresses. Shift
+        // only the one-byte occupancy mask, never the receiver records.
+        HeadX=(HeadX+x+Width)%Width;
+        HeadY=(HeadY+y+Height)%Height;
+        Array.Copy(occupied,Math.Max(0,d),occupied,Math.Max(0,-d),Height*Width-Math.Abs(d));
     }
     internal long Revision;
-    internal bool Mismatch(int pixel,int owner)=>(Data[pixel].Position.W>=3)!=(owner<0);
+    internal bool Mismatch(int pixel,int owner)=>(Data[Address(pixel)].Position.W>=3)!=(owner<0);
     internal void Edit(bool full)
     {
         Revision++;
         ScrollX=ScrollY=0;
         Full=SurfaceChanged=full;
-        if(full)return;
+        if(occupied.Length<Width*Rows)occupied=new byte[Width*Rows];
+        if(full){HeadX=HeadY=0;return;}
         int count=(Rows+Band-1)/Band;
         if(Changes.Length<count)Changes=new (int,int)[count];
         Array.Fill(Changes,(Width,0),0,count);
     }
     internal void Store(int i,in Receiver value)
     {
+        int index=Address(i);
+        // A returning edge may match a record that survived in its ring
+        // slot, even though the linear occupancy mask just scrolled.
+        if(occupied.Length!=0)occupied[i]=(byte)(value.Position.W>=3?1:0);
         if(!Full)
         {
-            ref readonly var old=ref Data[i];
+            ref readonly var old=ref Data[index];
             if(old==value)return;
             // Lamp motion, animated water tint and reflected art do not
             // change the ambient visibility of an otherwise static surface.
@@ -142,7 +171,7 @@ internal sealed class GpuFrame
             band.Left=Math.Min(x,band.Left);
             band.Right=Math.Max(x+1,band.Right);
         }
-        Data[i]=value;
+        Data[index]=value;
     }
     Cutout[]? lastPose;
     internal ReadOnlySpan<Cutout> WindowActors=>lastPose;
@@ -158,7 +187,7 @@ internal sealed class GpuFrame
             return p.W==0?Source:new(p.X,p.Y,p.Z);
         }
     }
-    internal View? Window,ProbeView;
+    internal View? Window,ProbeView,WideProbeView;
     internal bool LiveSources;
     internal int CapturedCount,ReplaceableCount;
     internal Emitter[]? Presented;
@@ -277,7 +306,7 @@ internal sealed class GpuFrame
             PoseSnapshot.Store(ref lastPose,actors);
             Landscape=landscape;
         }
-        Fixtures.Clear();fringe.Clear();appended=0;World=scene;Window=ProbeView=null;LiveSources=false;Presented=null;CapturedCount=ReplaceableCount=0;
+        Fixtures.Clear();fringe.Clear();appended=0;World=scene;Window=ProbeView=WideProbeView=null;LiveSources=false;Presented=null;CapturedCount=ReplaceableCount=0;
         if(Isolated)CaptureCeiling();
     }
 }
@@ -286,6 +315,7 @@ internal sealed partial class Lighting
 {
     readonly GpuFrame deferred=new();
     (int X,int Y,int W,int H,bool Fishing,Vector3 Haze,int Rows,bool Normals,bool Underground,bool Torches,bool Isolated,float Metal,float Roughness,bool Rgb) previousGrid;
+    int previousFade;
     LightWindow? snapshot;
     internal GpuFrame Snapshot(int x,int y,Sky sky,float time,Options options,DisplayMode mode=DisplayMode.Lit)
     {
@@ -335,7 +365,9 @@ internal sealed partial class Lighting
         if(scroll)deferred.Scroll(dx,dy);
         var fall=map.Frame.World.Fall;
         int phase=fall?.Phase(window.WaveSeconds)??0;
-        if(!fresh && !scroll && !deferred.PoseChanged && water.IsEmpty && fall==null)return deferred;
+        bool opacityChanged=previousFade!=coverage.FadeVersion;
+        previousFade=coverage.FadeVersion;
+        if(!opacityChanged && !fresh && !scroll && !deferred.PoseChanged && water.IsEmpty && fall==null)return deferred;
         previousGrid=grid;
         int sample=0,j=0;
         for(int y=region.Y;y<region.Y+region.Height;y++)
@@ -345,7 +377,9 @@ internal sealed partial class Lighting
             bool wet=sample<water.Length && water[sample].Index==j;
             bool retained=!fresh && (!scroll || ((uint)(x-region.X+dx)<(uint)region.Width &&
                 (uint)(y-region.Y+dy)<(uint)region.Height));
-            if(retained && owner==0 && !wet && deferred.Data[j].Position.W<3 && fall?.Covers(x,y)!=true)continue;
+            float through=rgb || wet || region.Mode!=DisplayMode.Lit?0:coverage.Through(i);
+            if(retained && owner==0 && !wet && deferred.StaticAt(j) && fall?.Covers(x,y)!=true &&
+                !(opacityChanged && (through>0 || deferred.Data[deferred.Address(j)].Position.W>2)))continue;
             if(owner==0 || owner==patch.Owner)
             {
                 float z=map.Height[i];
@@ -412,7 +446,8 @@ internal sealed partial class Lighting
                 }
                 var tile=Receiver.Static(map,id,ProbeSolids.PaintedPoint(map,id,x,y,z),shading,receiverFace,
                     m,options,tint,glow,sign?id:reflection,cliff,wet,materialInk,reflectedSun,deferred);
-                if(scroll && !retained)deferred.Data[slot]=tile;
+                if(through>0)tile=tile.ThroughRoof(through,coverage.CameraHeight(i));
+                if(scroll && !retained)deferred.Expose(slot,tile);
                 else deferred.Store(slot,tile);
             }
             if(wet)sample++;

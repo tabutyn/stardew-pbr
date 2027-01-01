@@ -48,6 +48,31 @@ internal sealed class ActorCoverage
 
     public ActorCoverage(Scene scene)=>this.scene=scene;
 
+    // The game has already composited the roof over the actors and floor.
+    // Change only camera visibility. Never mutate scene depth or the casters.
+    float[]? transmission;
+    internal bool Fading {get;private set;}
+    internal int FadeVersion {get;private set;}
+    internal float Through(int i)=>Fading?transmission![scene.Frame.Owner[i]]:0;
+    internal float CameraHeight(int i)=>Through(i)>0?scene.Terrain?.Height(i)??0:scene.Height[i];
+    internal bool SetBuildings(IReadOnlyDictionary<(int,int),float> opacity)
+    {
+        var frame=scene.Frame;
+        if(!Fading && (opacity.Count==0 || frame.World.BuildingRoots.Count==0))return false;
+        transmission??=new float[frame.Sprites.Length];
+        bool changed=false,active=false;
+        foreach(var (id,root) in frame.World.BuildingRoots)
+        {
+            float value=opacity.TryGetValue(root,out var a)?1-Math.Clamp(a,0,1):0;
+            changed|=value!=transmission[id];
+            transmission[id]=value;
+            active|=value>0;
+        }
+        Fading=active;
+        if(changed){batch=null;FadeVersion++;}
+        return changed;
+    }
+
     public void Build(View view,Cutout[] actors)
     {
         // A fresh batch can signal updated static depth even with identical actors.
@@ -68,7 +93,11 @@ internal sealed class ActorCoverage
             if(shifted.Length<view.Height)shifted=new bool[view.Height];
             else Array.Clear(shifted,0,view.Height);
             for(int row=0;row<view.Height;row++)
-                Array.Copy(scene.Height,(row+view.Y)*scene.W+view.X,Heights,row*view.Width,view.Width);
+            {
+                int start=(row+view.Y)*scene.W+view.X;
+                if(!Fading)Array.Copy(scene.Height,start,Heights,row*view.Width,view.Width);
+                else for(int x=0;x<view.Width;x++)Heights[row*view.Width+x]=CameraHeight(start+x);
+            }
         }
         for(int j=0;j<actors.Length;j++)
         {
@@ -110,7 +139,7 @@ internal sealed class ActorCoverage
                 {
                     if(!actor.Covers(x,y))continue;
                     float z=actor.LocalHeight(x,y)+floor;
-                    if(z<=(share || Owners[k]<0?Heights[k]:scene.Height[i]))continue;
+                    if(z<=(share || Owners[k]<0?Heights[k]:CameraHeight(i)))continue;
                     Owners[k]=-1-j;
                     Heights[k]=z;
                 }

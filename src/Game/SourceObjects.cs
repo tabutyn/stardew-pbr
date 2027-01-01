@@ -62,6 +62,7 @@ internal sealed partial class Capture
             if(!buildingFrames.TryGetValue(atlas,out var frames))buildingFrames.Add(atlas,frames=new());
             frames.Add(instance);
             kinds.Add(kind);
+            world.BuildingRoots[id]=(tx,ty);
             world.Objects.Add(id,new("building:"+design,tx,ty,origin,Array.Empty<ObjectPart>(),body));
             world.Paint.Add(id,body);
             reviewSources.Add(id,origin);
