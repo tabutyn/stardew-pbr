@@ -870,7 +870,10 @@ internal sealed class LiveLighting
             if(shown is View last)
             {
                 Strength=exposure.Advance(clock)*comparison.Strength;
+                long start=System.Diagnostics.Stopwatch.GetTimestamp();
                 Composite(e.SpriteBatch,last);
+                if(GpuComposite.Device is {} device)
+                    device.PresentationMs=(System.Diagnostics.Stopwatch.GetTimestamp()-start)*1000d/System.Diagnostics.Stopwatch.Frequency;
             }
         }
         catch(Exception ex){Fail(ex);}

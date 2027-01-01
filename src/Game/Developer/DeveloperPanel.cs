@@ -468,6 +468,10 @@ internal sealed partial class DeveloperPanel
         }
         if(gpu!=null && Section(PanelSection.Stats,"Performance",gpu.PendingLights?"Updating":"Settled"))
         {
+            rows.Add(new("Context in / out",Value:$"{gpu.ContextInMs:0.00} / {gpu.ContextOutMs:0.00} ms"));
+            rows.Add(new("Receiver upload",Value:$"{gpu.ReceiverUploadMs:0.00} ms"));
+            rows.Add(new("Probe timer poll",Value:$"{gpu.QueryPollMs:0.00} ms"));
+            rows.Add(new("Overlay submission",Value:$"{gpu.PresentationMs:0.00} ms"));
             rows.Add(new("Probe submission",Value:$"{gpu.ProbeSubmitMs:0.00} ms"));
             if(gpu.ProbeGpuMs is double elapsed)rows.Add(new("Last GPU update",Value:$"{elapsed:0.00} ms"));
             rows.Add(new("Last probe settle",Value:gpu.ProbeSettleMs is long ms?$"{ms:N0} ms":"—"));

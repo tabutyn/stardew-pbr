@@ -146,12 +146,13 @@ internal sealed unsafe partial class ShadowDevice
         }
         else bindTexture(Texture,image.Id);
         if(image.W==w && image.H==h)return;
-        image.W=w;image.H=h;
         ((delegate* unmanaged<uint,int,int,int,int,int,uint,uint,void*,void>)gl.Get("TexImage2D"))
             (Texture,0,depth?0x8CAC:image.Binary?0x8229:image.Scalar?0x822E:image.Pair?0x8230:(image.Half || image==cursorFilm || image==cursorChart || image==cursorOdd || image==cursorEven || image==occlusionMap || image==spread || image==outgoing || image==nearBounce ||
                 image==intervalsA || image==intervalsB || image==resolved ||
                 image==scattered || image==directionsA || image==directionsB || image==resolvedDirection || image==nearDirection || image==ceilingMap || image==ceilingScratch || image==roomRoutes || image==roomReflect)?0x881A:0x8814,w,h,0,depth?Depth:image.Scalar?0x1903u:image.Pair?0x8227u:RGBA,Float,null);
+        // A failed allocation must not masquerade as a valid cache hit.
         CheckError();
+        image.W=w;image.H=h;
     }
     void Complete()
     {
@@ -432,7 +433,9 @@ internal sealed unsafe partial class ShadowDevice
         ((delegate* unmanaged<uint,void>)gl.Get("Disable"))(0x0B71);
         use(composite);
         int width=data.Width*Receiver.Texels;
+        long transferStart=Ticks();
         UploadReceivers(data);
+        ReceiverUploadMs=Elapsed(transferStart);
         void Set(int i,Image image){Unit(i);bindTexture(Texture,image.Id);}
         Set(1,sunLand.Depth);Set(2,sunPose.Samples);Set(3,lampLand.Depth);Set(4,lampPose.Samples);Set(5,fixedLamps.Depth);
         var a=sunLand.Sun?.Views[0].Matrix??default;
@@ -541,6 +544,14 @@ internal sealed unsafe partial class ShadowDevice
     }
     void Output(GpuFrame data,Targets targets)
     {
+        // Until here every atlas, buffer and target belongs to this context.
+        // Order the first write to MonoGame's shared textures after its
+        // previous sample, leaving private shadow and probe work independent.
+        if(incomingFence!=0)
+        {
+            Wait(incomingFence);
+            incomingFence=0;
+        }
         // The full-screen triangle uses gl_VertexID alone. An enabled
         // array without a mesh buffer is invalid on core GL at title.
         if(!gl.Legacy)((delegate* unmanaged<uint,void>)gl.Get("DisableVertexAttribArray"))(0);
@@ -601,21 +612,36 @@ internal sealed unsafe partial class ShadowDevice
         flush();return sync;
     }
     void Wait(nint sync){wait(sync,0,ulong.MaxValue);release(sync);}
+    nint incomingFence;
+    static long Ticks()=>System.Diagnostics.Stopwatch.GetTimestamp();
+    static double Elapsed(long start)=>(Ticks()-start)*1000d/System.Diagnostics.Stopwatch.Frequency;
+    internal double ReceiverUploadMs {get;private set;}
+    internal double ContextInMs {get;private set;}
+    internal double ContextOutMs {get;private set;}
+    internal double QueryPollMs {get;private set;}
+    internal double PresentationMs {get;set;}
     internal void Composite(GpuFrame data,Targets targets)
     {
-        var incoming=gl.Shared?Signal():0;
+        long start=Ticks();
+        incomingFence=gl.Shared?Signal():0;
         gl.Begin();
+        ContextInMs=Elapsed(start);
         nint outgoing=0;
         try
         {
-            if(incoming!=0)Wait(incoming);
             if(data.Menu!=null)MenuPass(data,targets);else Shading(data,targets);
         }
         finally
         {
-            try{if(gl.Shared)outgoing=Signal();}
+            start=Ticks();
+            try
+            {
+                if(incomingFence!=0){release(incomingFence);incomingFence=0;}
+                if(gl.Shared)outgoing=Signal();
+            }
             finally{gl.End();}
             if(outgoing!=0)Wait(outgoing);
+            ContextOutMs=Elapsed(start);
         }
     }
     void ReleaseImages(Image[] images)

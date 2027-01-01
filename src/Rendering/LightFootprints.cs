@@ -12,6 +12,19 @@ internal sealed class LightFootprints
     internal int Height {get;private set;}
     internal float[] Pixels {get;private set;}=Array.Empty<float>();
 
+    internal void Shadow(Vector3 a,Vector3 b,Vector3 sun,float floor,float scale,bool lit)
+    {
+        float pad=4+4/Math.Max(.01f,sun.Z);
+        var shift=lit && sun.Z>.001f?-sun*((b.Z-floor+4)*scale/sun.Z):Vector3.Zero;
+        a+=Vector3.Min(shift,Vector3.Zero)-new Vector3(pad);
+        b+=Vector3.Max(shift,Vector3.Zero)+new Vector3(pad);
+        int left=Math.Max(0,(int)MathF.Floor(a.X/Side));
+        int right=Math.Min(Width-1,(int)MathF.Floor(b.X/Side));
+        int top=Math.Max(0,(int)MathF.Floor(a.Y/Side));
+        int bottom=Math.Min(Height-1,(int)MathF.Floor(b.Y/Side));
+        if(left<=right)for(int y=top;y<=bottom;y++)Array.Fill(Pixels,1f,y*Width+left,right-left+1);
+    }
+
     internal void Build(int width,int height,ReadOnlySpan<Vector3> lights)
     {
         Width=(width+Side-1)/Side;
@@ -48,9 +61,9 @@ internal sealed unsafe partial class ShadowDevice
     Vector3[] dirtyLamps=new Vector3[InlineLamps];
     internal int FootprintUploads {get;private set;}
 
-    void SendLightChanges(ProbeSolids map,int count)
+    void SendLightChanges(ProbeSolids map,int count,GpuFrame? swept)
     {
-        if(count<=InlineLamps)
+        if(swept==null && count<=InlineLamps)
         {
             number(P("dirtyCount"),count);
             if(count>0)fixed(Vector3* disks=dirtyLamps)
@@ -58,6 +71,10 @@ internal sealed unsafe partial class ShadowDevice
             return;
         }
         footprints.Build(map.X,map.Y,dirtyLamps.AsSpan(0,count));
+        if(swept!=null)
+            foreach(var (a,b) in map.Swept)
+                footprints.Shadow(a,b,swept.Sky.Direction,Lattice!.Low.Z,swept.Scale.ZScale,
+                    swept.Shadows && swept.Sky.Beam!=Vector3.Zero);
         // Desktop GL has sixteen fragment samplers. Stage 3 obtains its
         // finishes from the surface sheet and can borrow the chart binding.
         Unit(15);

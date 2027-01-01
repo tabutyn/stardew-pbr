@@ -541,7 +541,11 @@ internal sealed unsafe partial class ShadowDevice
             probeStarted=null;
         }
         PendingLights|=dirtyProbes.Count!=0;
-        UpdateVolume(data,active,resetVolume);
+        try {UpdateVolume(data,active,resetVolume);}
+        catch(RetrySurfaceUpload)
+        {
+            UpdateVolume(data,active,false);
+        }
         resetVolume=false;
         PublishPicture(data,active);
         ProbeSubmitMs=(System.Diagnostics.Stopwatch.GetTimestamp()-start)*1000.0/System.Diagnostics.Stopwatch.Frequency;
