@@ -308,6 +308,7 @@ internal sealed partial class InteriorBuilder
                 if(RoomSprite.Find(key) is not { } asset)continue;
                 int u=16*(key.Tile%key.Columns),v=16*(key.Tile/key.Columns);
                 var site=sites.Match(a.ImageSource,x,y,x*16,y*16,u,v,16,16);
+                if(site?.Design==Design.MapWizardRoomRune)site=null;
                 var trim=Border(a.ImageSource,x,y,u,v).Trim;
                 IndoorWall.Span? wall=null;
                 if(trim==null && !key.Flooring && mounts.TryGetValue((x,y),out var mount) &&
@@ -353,7 +354,7 @@ internal sealed partial class InteriorBuilder
                 if(wall!=null && asset.Faces.Length>0)
                     feet[(x,y)]=wall.Value.Bottom;
                 if(!pieces.TryGetValue((x,y),out var list))pieces[(x,y)]=list=new();
-                list.Add(new(asset,x,y,name,wall,trim,site?.Design??Design.None));
+                list.Add(new(asset,x,y,name,wall,trim,site?.Fixture));
             }
         }
     }

@@ -18,12 +18,14 @@ Build WorldAudit and the [hosted Sprite Atlas](../sprite-atlas/README.md) from t
 
 ```sh
 dotnet tools/world-audit/bin/Release/net8.0/WorldAudit.dll "$content" --interiors > rooms.tsv
-node tools/sprite-atlas/check-interiors.cjs rooms.tsv 47831
+node tools/sprite-atlas/check-interiors.cjs rooms.tsv 47831 --fixtures
 ```
 
 The scanner identifies rooms from installed sheet families, map properties and shared-sheet inputs. It includes renovation and spouse fragments. The separate terrain scan covers the mine layouts. The room scan checks source coverage in the full embedded library, then replays the first animation frame of each native stamp. For every distinct source and placement role it renders an isolated view and checks ownership. Completely transparent stamps and translucent overlays are counted separately.
 
-**Walls** counts individual upright sprite placements. **Trim** counts perimeter pieces, including cutaways. **WallSeams** compares adjacent wallpaper vertices in world space. **WallFeet** checks the last opaque wallpaper row against a floor tile. **ExposedFloorPixels** counts the visible floor samples below those rows, checking their height, normal, visibility and published triangles. **GameRaised** and **OrbitRaised** count surface samples above two units in the two cameras. The base FarmHouse has 30 wall sprites, 47 wallpaper seams and ten foot contacts with 480 exposed floor pixels. The upgraded layouts also check kitchen fixtures.
+**Walls** counts individual upright sprite placements. **Trim** counts perimeter pieces, including cutaways. **WallSeams** compares adjacent wallpaper vertices in world space. **WallFeet** checks the last opaque wallpaper row against a floor tile. **ExposedFloorPixels** counts the visible floor samples below those rows, checking their height, normal, visibility and published triangles. **GameRaised** and **OrbitRaised** count surface samples above two units in the two cameras. The base FarmHouse has 30 wall sprites, 47 wallpaper seams and ten foot contacts with 480 exposed floor pixels. The scanner compares each fitted kitchen model with the complete source mask, including pixels hidden by another layer. It also checks the seat against the wall course.
+
+With `--fixtures`, use a regenerated Sprite Atlas study from the same build. The check opens every registered fixture member through the local renderer and compares the placement key and rendered pixels for the whole assembly. Run without that option for the shorter room comparison.
 
 For timber interiors with wallpaper, the scan compares the occupied area of each published cap against its source band, excluding the black matte. It checks the 3D connections between adjacent bands, the first physical side after a cutaway, the wall position beneath each painted header and the material sampled on the hidden faces. The counts are printed to standard error. Synthetic tests also cover the paired elbows and the three translucent rows below the divider.
 

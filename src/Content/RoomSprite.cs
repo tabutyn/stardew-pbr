@@ -128,13 +128,14 @@ internal sealed class RoomSprite
 
 // The same source can be painted on a support, stand upright, or cover
 // an existing object. Only placement changes. Cell coordinates are global.
+internal readonly record struct RoomFixture(Design Model,int Left,int Top);
 internal readonly record struct RoomPiece(RoomSprite Asset,int X,int Y,string Layer,
-    IndoorWall.Span? Course=null,IndoorWall.Trim? Trim=null,Design Fixture=Design.None)
+    IndoorWall.Span? Course=null,IndoorWall.Trim? Trim=null,RoomFixture? Fixture=null)
 {
     internal int Level=>Course is { } wall?wall.Bottom-16*(Y+1)+Asset.Inset:0;
     internal bool Standing=>Course!=null && Asset.Faces.Length!=0;
     internal string Role=>Asset.Overlay?"Overlay":Asset.Faces.Length==0?"Empty":
-        Trim!=null?"Trim":Standing?"Wall":Fixture!=Design.None?"Fixture":Layer=="Back"?"Floor":"Surface";
+        Trim!=null?"Trim":Standing?"Wall":Fixture!=null?"Fixture":Layer=="Back"?"Floor":"Surface";
 }
 
 // An isolated draw references an existing source buffer. Picking, orbit
@@ -156,6 +157,13 @@ internal readonly record struct RoomDraw(RoomPiece Piece,Facet[] Faces,Vector3 O
                 return new(piece,shape,WorldPrimitives.Placement(p,scene.Support(p)+p.Lift),id);
             }
             throw new InvalidDataException($"Unpublished interior source {piece.Asset.Key}");
+        }
+        if(piece.Fixture is { } fixture)
+        {
+            if(!scene.Frame.World.RoomFixtures.TryGetValue(fixture,out int id) ||
+                scene.Proxies[id] is not {Mesh:{ } mesh} p || p.Art.Design!=fixture.Model)
+                throw new InvalidDataException($"Missing fixture owner {fixture} for {piece.Asset.Key}");
+            return new(piece,mesh.WorldFaces,WorldPrimitives.Placement(p,scene.Support(p)+p.Lift),id);
         }
         return new(piece,piece.Asset.Faces,origin,-1);
     }

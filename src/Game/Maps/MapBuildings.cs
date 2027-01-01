@@ -8,7 +8,10 @@ namespace StardewPBR;
 // the building; adjacent tiles with the same atlas offset give its shell.
 internal sealed partial class MapBuildings
 {
-    internal readonly record struct Site(Design Design,int Left,int Top,int Right,int Bottom);
+    internal readonly record struct Site(Design Design,int Left,int Top,int Right,int Bottom)
+    {
+        internal RoomFixture Fixture=>new(Design,Left,Top);
+    }
     readonly record struct Cell(Site Site,string Sheet,int Columns,int Index);
     readonly Dictionary<(int X,int Y),Cell> cells=new();
     readonly Dictionary<(int X,int Y),Cell> details=new();

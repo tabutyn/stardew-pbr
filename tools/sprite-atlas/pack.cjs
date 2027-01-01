@@ -45,14 +45,21 @@ for(let m of records){
  const terrain=new Set(m.outTiles.map(([p,l])=>l*n+p)),at=k=>frames[layers[Math.floor(k/n)][k%n]];
  let mapClass=(l,p)=>names[l].startsWith("Back")||roles[l][p]||terrain.has(l*n+p);
  const matchable=(l,p)=>/^(Buildings|Front|AlwaysFront)/.test(names[l])&&layers[l][p]&&!frames[layers[l][p]].empty&&!mapClass(l,p);
- function add(label,src,keys,a){
+ function add(label,src,keys,a,fixture){
   keys=[...new Set(keys)].sort((a,b)=>a-b);
   if(!keys.length&&!a)return;
   let cat=/tree|bush|canopy|flower|sprout|shrub|stump|grass|plant|orchard|vine|fern|palm/i.test(label)?'Vegetation':/house|barn|mill|cabin|coop|residence|shed|shop|silo|cottage|stable|inn|saloon|tower|store|guild|mart|lodge|ranch|hut|cafe|museum|theater|hall|clinic|home|manor|smith|school|hotel|workshop|library|resort|trailer/i.test(label)?'Buildings':src=='Candidate'?'Unassigned':'Other';
   if(a?.whole)cat=a.whole.key.startsWith('log:')?'Fences':a.whole.key.startsWith('plant:')?'Vegetation':'Buildings';
-  groups.push({label,src,keys,a,cat});groupCounts[src]=(groupCounts[src]||0)+1;
+  if(fixture)cat="Fixtures";
+  groups.push({label,src,keys,a,cat,fixture});groupCounts[src]=(groupCounts[src]||0)+1;
   if(src!='Snapshot'||a?.whole)keys.forEach(k=>used.add(k));
  }
+ // Read complete source membership from the shared placed layout. A
+ // captured building at the same coordinates is not a second object.
+ for(const {model,x,y,keys} of m.roomGroups||[]){
+   add(model.replace(/^Map/,'').replace(/([a-z])([A-Z])/g,'$1 $2'),'Registered',keys,null,{model,x,y});
+ }
+ delete m.roomGroups;
  for(let b of sites["Maps/"+m.n]||[]){
    let keys=[];
    for(let [x,y,s,id] of b.cells){
@@ -62,6 +69,7 @@ for(let m of records){
       if(f&&id==f.i&&family(s)==family(f.a))keys.push(l*n+p);
      }
    }
+   if(m.interior&&keys.some(k=>used.has(k)))continue;
    add(b.design.replace(/^Map/,'').replace(/([a-z])([A-Z])/g,'$1 $2'),'Registered',keys);
  }
  let raw=m.static||[];

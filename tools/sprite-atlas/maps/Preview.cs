@@ -237,6 +237,8 @@ internal partial class Survey
                 var path=Sheet.Key(tile.TileSheet.ImageSource);
                 var texture=Seasonal(path)??sheets[path];
                 int u0=key.Tile%key.Columns*16,v0=key.Tile/key.Columns*16;
+                if(part.Role=="Fixture" && part.Fixture is { } fixture)
+                    response.Headers["X-Fixture"]=$"{fixture.Model}@{fixture.Left},{fixture.Top}";
                 response.Headers["X-Model"]=key.ToString();
                 response.Headers["X-Role"]=part.Role;
                 response.Headers["X-Triangles"]=selected.Faces.Length.ToString();
@@ -247,6 +249,9 @@ internal partial class Survey
                         pixels[i]=0xff292019u;
                         continue;
                     }
+                    // A connected assembly uses the same material lookup as
+                    // the room. The selected member supplies its source ID.
+                    if(part.Role=="Fixture")continue;
                     // Preserve the material sampled on the actual vertical face.
                     if(part.Trim is {Cutaway:false} rim && hit.Z<rim.Height-.001f)continue;
                     int u=(int)MathF.Floor(hit.X)-left;
@@ -328,7 +333,7 @@ internal partial class Survey
                 var framed=new OrbitLens(v.Width,v.Height,center,new(v.AnchorX,v.AnchorY),
                     v.Zoom*Math.Min(1,21/diameter));
                 var single=new Camera(w,h,new(v.Yaw,v.Pitch),false,pixels,lens:framed,
-                    mesh:Mesh,paint:piece.Trim!=null,calibration:Reconstruction.Game){OnlyRoomSprite=draw};
+                    mesh:Mesh,paint:piece.Trim!=null || piece.Role=="Fixture",calibration:Reconstruction.Game){OnlyRoomSprite=draw};
                 single.Draw(Scene);
                 return single;
             }

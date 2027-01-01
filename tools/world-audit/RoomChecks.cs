@@ -211,6 +211,8 @@ internal static class RoomChecks
                 }
                 var draw=RoomDraw.Select(scene,piece);
                 if(draw.Faces.Length==0)Fail("missing triangles");
+                if(piece.Role=="Fixture" && (draw.Owner<2 || draw.Faces!=scene.Proxies[draw.Owner].Mesh?.WorldFaces))
+                    Fail("detached fixture member");
                 if(piece.Standing && (draw.Faces!=asset.Upright.WorldFaces ||
                     draw.Faces.Any(f=>f.Normal!=Vector3.UnitY)))Fail("nonvertical wall");
                 if(isolated.Add((key,piece.Role)))

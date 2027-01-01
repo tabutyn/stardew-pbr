@@ -303,7 +303,7 @@ function updateItems(){
  }else if(tab===1){
  let user=notes.filter(n=>n.type==='group'&&n.map===m.n&&n.tiles?.length).map(n=>({label:n.note||'My group',src:'My group',cat:'My group',keys:n.tiles.map(t=>m.names.indexOf(t.layer)*m.N+t.y*m.w+t.x).filter(k=>k>=0&&tile(k))}));
  items=user.concat(m.groups).map(groupEntry).filter(x=>x&&(mode==='all'||x.g.src===mode)).sort((a,b)=>b.pts.size-a.pts.size);
- choose('filter',[['All','All object types'],'Multiple tiles','Buildings','Vegetation','Fences','Other','Unassigned','My group'])
+ choose('filter',[['All','All object types'],'Multiple tiles',...(m.interior?['Fixtures']:[]),'Buildings','Vegetation','Fences','Other','Unassigned','My group'])
  }else{
  let src=mode=='catalog'?library:actors.filter(a=>mode==='any'||a.map===m.n);
  items=src.map((a,i)=>({a,i,t:a.name||a.id,sub:a.map?a.map+' · '+a.kind+' · '+a.x+', '+a.y:a.kind+' · '+a.id,cat:a.kind,count:a.shape?'3D':'—',search:a.id+' '+a.asset+' '+a.role}));
@@ -494,22 +494,25 @@ function logNeighbors(g){
 }
 function openObject(M,g){
  $('map').value=M.n;document.querySelector('[data-tab="1"]').click();
- if(mode!=='Native'){mode='Native';resetMap()}
+ const source=g.fixture?'Registered':'Native';
+ if(mode!==source){mode=source;resetMap()}
  let entry=items.find(e=>e.g===g);
  if(entry)select(entry,true)
 }
 function groupInfo(){
  let {g,pts}=sel,a=g.a,b=sel.box,f=a?.whole,neighbors=logNeighbors(g);
  const native=!!f,layers=[...new Set(f?.parts.map(p=>p.Layer)||[])];
- let desc=g.src==='Snapshot'?'Visible pixels in this capture. Map tiles underneath may belong to other objects.':g.src==='Registered'?'These tiles match the object registration.':'These tiles '+(g.src==='My group'?'are a saved grouping proposal.':'are a proposed group based on map and atlas adjacency.');
+ let desc=g.fixture?'These layers form one placed object in the room. Select a member to inspect its source sprite.':g.src==='Snapshot'?'Visible pixels in this capture. Map tiles underneath may belong to other objects.':g.src==='Registered'?'These tiles match the object registration.':'These tiles '+(g.src==='My group'?'are a saved grouping proposal.':'are a proposed group based on map and atlas adjacency.');
  let objectTitle=native?g.cat+' · '+f.tx+', '+f.ty:g.src+' · '+g.cat;
  let layerTags=layers.map((l,i)=>'<button data-paint="'+i+'"><i style="background:'+(layerColor[l]||'#91dcef')+'"></i>'+esc(l)+' <b>'+f.parts.filter(t=>t.Layer===l).length+'</b></button>').join('');
  $('aside').innerHTML=heading(sel.t,objectTitle,native?'<small>'+esc(m.live)+' · '+f.w+' × '+f.h+' px</small>':'<small>'+pts.size+(a?' visible tiles · ':' tiles · ')+b[0]+', '+b[1]+'</small>')+
  section(native?'Object artwork':g.src==='Snapshot'?'Visible pixels':'Group artwork',(native?'<div class="artflip"><button id="sourceBtn" class="on">Complete</button><button id="visibleBtn">Visible</button>'+(layers.length?'<button id="partBtn">Layers</button>':'')+'</div>':'')+'<canvas id="cut" width="640" height="360" class="checker" style="width:100%;border-radius:7px"></canvas><small id="artdesc" style="margin-top:6px">'+esc(desc)+'</small>'+(layers.length?'<div class="partTags">'+layerTags+'</div>':''))+
- (a?.shape?'<section id="wirepanel" class="wirepanel"><div class="row wirehead"><span class="eyebrow grow">3D wireframe</span>'+(f?.caster?'<button id="casterMesh">Shadow mesh</button>':'')+(neighbors.length?'<button id="joinMesh" aria-pressed="false">Show joins</button>':'')+'<button id="expandMesh">Expand</button></div><div id="meshbox"><canvas id="model" tabindex="0" aria-label="Rotatable mesh" title="Drag to rotate · Scroll to zoom · Double click to reset"></canvas></div><div class="row spread wirefoot"><span id="metrics"></span><button id="obj" class="mini">Save OBJ ↓</button></div></section>':'')+
+ (g.fixture?'<section id="wirepanel" class="wirepanel"></section>':a?.shape?'<section id="wirepanel" class="wirepanel"><div class="row wirehead"><span class="eyebrow grow">3D wireframe</span>'+(f?.caster?'<button id="casterMesh">Shadow mesh</button>':'')+(neighbors.length?'<button id="joinMesh" aria-pressed="false">Show joins</button>':'')+'<button id="expandMesh">Expand</button></div><div id="meshbox"><canvas id="model" tabindex="0" aria-label="Rotatable mesh" title="Drag to rotate · Scroll to zoom · Double click to reset"></canvas></div><div class="row spread wirefoot"><span id="metrics"></span><button id="obj" class="mini">Save OBJ ↓</button></div></section>':'')+
  (native&&!layers.length?section('Game placement','<small>'+esc(a.asset||f.key)+'<br>Building tile '+f.tx+', '+f.ty+'</small>'):
  section((native?'Layer members':a?'Overlapping tiles':'Group members')+' · '+g.keys.length,'<div class="layers" id="members"></div>'+(!native?'<div class="row" style="margin-top:8px"><button id="amend">Edit tile group</button></div>':'')));
  fitImg($('hero'),artFor(sel));fitImg($('cut'),artFor(sel));
+ if(g.fixture)showTerrain(tile(g.keys[0]),m,g.keys[0]);
+ else sculpt.clear();
  if(native){
   function view(id,layer){
    for(let name of ['sourceBtn','visibleBtn','partBtn'])$(name)?.classList.toggle('on',id===name);
@@ -620,7 +623,16 @@ function showTerrain(f,M,k){
   pane.querySelector('.wirefoot').lastElementChild.outerHTML='<button id="wholeLink">Open '+esc(owner.label)+' ↗</button>';
   btn('wholeLink',()=>openObject(M,owner))
  }
- if(room){$('metrics').textContent='Loading sprite…';return}
+ if(room){
+   $('metrics').textContent='Loading sprite…';
+   const group=M.groups.find(g=>g.fixture&&g.keys.includes(k));
+   if(group&&tab===0){
+     const link=pane.querySelector('.wirefoot').lastElementChild;
+     link.outerHTML='<button id="wholeLink">Open '+esc(group.label)+' ↗</button>';
+     btn('wholeLink',()=>openObject(M,group))
+   }
+   return
+ }
  const data=owner?unzip(SHAPES[owner.a.shape]).then(unpackModel):sculpt.wire(f,id,cave,flat,M,k);
  data.then(([v,i])=>{
  if(token!==loadNo||!pane.isConnected)return;

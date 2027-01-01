@@ -33,6 +33,8 @@ In **FarmHouse1**, pick the wallpaper at (10, 1) in **Merged**. The inspector id
 
 To correct an interior **Surface**, choose **Wall** beside its ID. The hosted Atlas saves the change on this machine and rebuilds the room. The correction applies to that sheet, column count, ID and drawing layer across interiors. Use the undo arrow to restore automatic placement. The sprite retains its own mesh. **Z** switches between the drawing and the 3D view. **R** forces a fresh build. Hover over the rebuild arrow for the latest measured assembly time.
 
+In **Connected objects**, select **Registered** and filter by **Fixtures**. For example, choose **Kitchen Back** in FarmHouse1. Its 15 members span Buildings and Front. Select Buildings #173 to see the source at its placement and rotate the assembled kitchen. **Open Kitchen Back** returns to the group. Each member keeps its sheet, tile ID and layer. The preview uses the placed model and its materials from the room renderer.
+
 Use the [interior audit](../world-audit/README.md#checking-installed-interiors) to compare every installed room with the hosted 3D view.
 
 ## Orbit and terrain review

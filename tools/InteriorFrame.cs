@@ -121,6 +121,7 @@ internal static class InteriorFrame
         {
             if(fixtures.TryGetValue(site,out int index))return index;
             fixtures[site]=index=sprites.Count;
+            world.RoomFixtures.Add(site.Fixture,index);
             if(!textures.TryGetValue(art,out var ink))
                 textures[art]=ink=System.Runtime.InteropServices.MemoryMarshal.Cast<byte,Color>(art.Bytes).ToArray();
             var (paint,b)=sites.Paint(site,area,ink,art.Width);

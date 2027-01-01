@@ -2256,6 +2256,8 @@ internal sealed partial class Capture
         }
         Color[]? stationInk=landmark is { } structure && RailStationArt.Model(structure.Design) &&
             tex.Width==400 && stationReference?.Length==tex.Art?.Length?stationReference:null;
+        if(wallpaper!=null && landmark is { } fixtureSite)
+            world.RoomFixtures.TryAdd(fixtureSite.Fixture,id);
         if(landmark is { } building && !world.Paint.TryGetValue(id,out shape))
         {
             if(MuseumArt.Wall(building.Design) || checkoutPack)

@@ -510,6 +510,14 @@ internal sealed partial class Survey : WorldPrimitives
         if(OnlyRoomSprite is { } solo)
         {
             owner=solo.Owner;
+            if(solo.Piece.Role=="Fixture")
+            {
+                var fixture=scene.Proxies[owner];
+                float support=scene.Support(fixture);
+                foundation=support+fixture.Lift;
+                Solid(fixture,support);
+                return;
+            }
             var at=solo.Offset;
             foreach(var f in solo.Faces)
                 Triangle(Project(f.A+at),Project(f.B+at),Project(f.C+at),f.Normal,
