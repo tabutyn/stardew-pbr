@@ -14,6 +14,8 @@ Run the Release world audit against local game Content with `--architecture --id
 
 Of the original lost contacts, 525 cleared and 65 recur. Another 49 are newly flagged. A change in eligibility can expose an existing error. The 790 window comparisons matched the full builds at all 156,077,056 compared samples. A consistent result can still have an incorrect shape. The surface checks found 131 crest separations, 643 wall separations and 51 folded ground warnings. These can overlap. They include seams already present at assembly and need inspection from both sides.
 
+A separate crossing check covered 23 layouts. Twelve contained sampled wet deck or adjoining water tiles. All 176,128 isolated samples agreed with their full layouts within 0.000001 source pixels. This verifies crop consistency only. In particular, check foreground water boundaries separately.
+
 ### Reproduce the visual comparisons
 
 In Sprite Atlas, compare the native 2D composite with the terrain surface at game pitch, both obliques and a high angle. Use the same map point, season and camera request for each revision. Terrain-only renders omit independent buildings and foliage. Inspect the occluded terrain as well. These coordinates are **test observations** and must stay out of placement rules.
