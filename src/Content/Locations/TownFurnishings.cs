@@ -477,6 +477,27 @@ internal static class RoomFinish
                 // The bark on the uncovered end of the long billet
                 // provides the clean longitudinal grain for both sets.
                 return Ink(normal.Z<0?5:normal.X>.25f?6:normal.X<-.25f?7:6+x%4,d>=6?15:14);
+            case Design.RoomFilmReel:
+                if(x<5 || d<12)return Ink(6,20);
+                return top?Ink(Math.Clamp(x,6,15),Math.Clamp(28-d,9,14)):Ink(12,17);
+            case Design.RoomProjector:
+                if(x is 22 or 23 && d<10)return Ink(22,50);
+                if(z<10)return Ink(x<16?4:26,50);
+                if(z<13)return Ink(Math.Clamp(x,2,29),top?40:42);
+                if(z==13 && top)return Ink(x<16?4:27,Math.Clamp(50-d,20,40));
+                if(x<10)return Ink(6,26);
+                if(d>=26)return Ink(Math.Clamp(x,13,18),14);
+                if(top)return Ink(Math.Clamp(x,10,21),Math.Clamp(43-d,18,28));
+                return Ink(front?Math.Clamp(x,10,21):11,Math.Clamp(51-z,27,35));
+            case Design.RoomAuditoriumSeat:
+                if(z>=12)
+                {
+                    if(top)return Ink(Math.Clamp(x,4,11),7);
+                    return Ink(Math.Clamp(x,1,14),normal.Y>0?Math.Clamp(31-z,8,24):12);
+                }
+                if(x is <2 or >=14)return Ink(x<2?1:14,z>=9?11:21);
+                if(top && z>=6)return Ink(x,10);
+                return Ink(x,z<2?28:23);
             case Design.RoomPrintBaths:
                 if(z>=10 && x is >=2 and <45)
                 {

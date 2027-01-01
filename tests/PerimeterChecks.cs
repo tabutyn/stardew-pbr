@@ -12,6 +12,7 @@ internal static class PerimeterChecks
         SourceBorders(check);
         FoldedPanels(check);
         PrintEquipment(check);
+        ProjectionRoom(check);
         // A synthetic livestock room with a short stall return, a recessed
         // door and some wall paint obscured by a trough. The side trim is
         // only on Buildings. No room name or stock dimensions are required.
@@ -282,6 +283,28 @@ internal static class PerimeterChecks
             shadow.Faces[(1,3)].Bottom==64 && RoomBorder.Matte(cap,21,8,0) &&
             !RoomBorder.Matte(new("witchhuttiles",8,1),21,8,0),
             "the cap stops at the upright even with a one-pixel translucent shadow and colored matte");
+    }
+
+    static void ProjectionRoom(Action<bool,string> check)
+    {
+        var parts=RoomDrawing.For("movietheaterscreen_tilesheet",20)!;
+        var wing=parts.Single(p=>p.Fold!=null).Fold!;
+        var curtain=wing.Find(61)!.Solid.WorldFaces;
+        check(curtain.Any(f=>f.Normal.Z==0 && Math.Abs(f.Normal.X)>.7f &&
+            Math.Abs(Math.Abs(f.Normal.Y)-Math.Abs(f.Normal.X))<.001f) &&
+            wing.Find(66)!.Solid.WorldFaces.Any(f=>f.Normal==Vector3.UnitY) &&
+            RoomBorder.Find(new("movietheaterscreen_tilesheet",20,40))?.Rise==83,
+            "the diagonal wings and flat screen meet upright at the measured rail height");
+        var chair=Builder.Make(Design.RoomAuditoriumSeat,16,32,16);
+        check(chair.Column(7,14)>22 && chair.Column(7,6)==8 &&
+            !chair.BlocksColumn(7,6,2,4) && chair.Column(0,6)>9 &&
+            !chair.Hit(0,30,out _,out _) && chair.Hit(0,29,out _,out _),
+            "the arched back faces the aisle and leaves an open seat between the raised arms");
+        var projector=parts.Single(p=>p.Model==Design.RoomProjector);
+        check(projector.Contains(0,0,174) && projector.Contains(0,0,206) &&
+            projector.Contains(1,0,175) && projector.Contains(1,0,207) && !projector.Contains(0,0,175) &&
+            !projector.Contains(1,0,176) && projector.Contains(1,3,267),
+            "both lens overlays point to the corresponding projector tile while adjacent seats stay separate");
     }
 
     static void PrintEquipment(Action<bool,string> check)

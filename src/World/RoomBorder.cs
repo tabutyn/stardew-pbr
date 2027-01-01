@@ -66,6 +66,12 @@ internal static class RoomBorder
             98 or 108 or 112 or >=114 and <=118 or 123=>new(Joint.Sill,0,Rise:41),
             _=>null
         },
+        ("movietheaterscreen_tilesheet",20)=>key.Tile switch {
+            40=>new(Joint.Left,Rise:83),53=>new(Joint.Right,Rise:83),
+            >=60 and <=280 when key.Tile%20==0=>new(Joint.RailLeft,0,Rise:83),
+            >=73 and <=293 when key.Tile%20==13=>new(Joint.RailRight,0,Rise:83),
+            300=>new(Joint.EndLeft,0,Rise:83),302=>new(Joint.EndRight,0,Rise:83),_=>null
+        },
         ("darkroom_tiles",7)=>key.Tile switch {
             0=>new(Joint.Left),1=>new(Joint.Header),6=>new(Joint.Right),
             35=>new(Joint.RailLeft,0),48=>new(Joint.RailRight,0),
@@ -203,14 +209,14 @@ internal static class RoomBorder
         bool Header(int x,int y)=>At(x,y) is Joint.Header or Joint.Partition;
         // A pitched rear has no straight header. Its two eaves
         // start the side rails at their shared height instead.
-        bool gable=stamps.Any(s=>s.Value.Part is {Joint:Joint.Left,Rise:<Height} &&
+        bool gable=stamps.Any(s=>s.Value.Part is {Joint:Joint.Left,Rise:not Height} &&
             stamps.Any(t=>t.Value.Part.Joint==Joint.Right && t.Value.Part.Rise==s.Value.Part.Rise &&
                 t.Key.Item1>s.Key.Item1 && t.Key.Item2==s.Key.Item2));
         if(!gable && !stamps.Keys.Any(p=>Header(p.Item1,p.Item2) && Header(p.Item1+1,p.Item2)))return null;
         var plan=new RoomPerimeter();
         foreach(var ((x,y),(key,part)) in stamps)
         {
-            if(!gable && part.Rise<Height)continue;
+            if(!gable && part.Rise!=Height)continue;
             int rise=part.Rise;
             int last=y-1;
             while(At(x,last) is Joint.RailLeft or Joint.RailRight)last--;

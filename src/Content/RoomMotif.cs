@@ -8,9 +8,10 @@ internal sealed record RoomMotif(int Wall,int Floor,int Start,params (int Left,i
 {
     // Some foreground overlays repeat the object on transparent
     // pixels to cover a passing actor. Both stamps share one model.
-    internal (int Front,int Back)? Overlay {get;init;}
+    internal (int Front,int Back,int Count)? Overlay {get;init;}
     internal bool Folded {get;init;}
-    internal int Stamp(int tile)=>Overlay is { } pair && pair.Front==tile?pair.Back:tile;
+    internal int Stamp(int tile)=>Overlay is { } pair && (uint)(tile-pair.Front)<pair.Count
+        ?pair.Back+tile-pair.Front:tile;
 
     internal Func<int,int,bool>? Outline {get;init;}
     internal Func<int,int,int>? Underpaint {get;init;}
@@ -45,9 +46,32 @@ internal sealed record RoomMotif(int Wall,int Floor,int Start,params (int Left,i
         }
     };
 
+    // The trailing lead bends out by a pixel as it reaches the floor.
+    // Keep the dithered shadows below the feet on the carpet.
+    internal static readonly RoomMotif Projector=new(-1,-1,0)
+    {
+        Overlay=(174,206,2),
+        // Continue the adjacent carpet. The shadow between the
+        // front legs remains stationary as the camera moves.
+        Underpaint=(x,y)=>16*(y%16)+(y>=44?x<16?10:3:x<16?1:15),
+        Outline=(x,y)=>y switch {
+            <13=>false,<16=>x is >=13 and <=18,
+            <19=>x>=28-y && x<=y+3,
+            <44=>x is >=2 and <=29,
+            <54=>x is >=3 and <=6 or >=25 and <=28 or 22,
+            <62=>x==22,_=>x==23
+        }
+    };
+    internal static readonly RoomMotif Reel=new(-1,-1,8,
+        (7,14),(6,15),(5,15),(5,15),(5,15),(5,15),(5,15),(5,15),(5,15),(5,14),(5,13),
+        (5,7),(5,7),(4,7),(1,6),(1,5),(1,4))
+    {
+        Underpaint=(x,y)=>y>=17?8:16*Math.Min(y,13)
+    };
+
     internal static readonly RoomMotif Perch=new(-1,30,6,
         (5,15),(5,15),(5,15),(9,11),(9,11),(9,11),(9,11),(9,11),(9,11),(9,11),
-        (9,11),(7,12),(7,13),(6,14),(6,14),(6,14),(6,14),(6,14),(7,13),(8,12)){Overlay=(49,29)};
+        (9,11),(7,12),(7,13),(6,14),(6,14),(6,14),(6,14),(6,14),(7,13),(8,12)){Overlay=(49,29,1)};
     internal static readonly RoomMotif Tall=new(10,17,10,
         (6,11),(5,12),(4,13),(3,14),(3,14),(2,15),
         (2,15),(2,15),(2,15),(2,15),(2,15),(2,15),(2,15),(2,15),

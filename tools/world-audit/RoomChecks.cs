@@ -257,6 +257,8 @@ internal static class RoomChecks
             ExtendedFloors++;
         }
         var pieces=frame.World.RoomTiles;
+        var folds=pieces.Values.Where(t=>t.Fold!=null).Select(t=>(t.X,t.Y,t.Asset.Key)).Distinct()
+            .ToDictionary(t=>(t.X,t.Y,t.Key.Sheet),t=>t.Key);
         int total=0,empty=0,overlays=0,floors=0,joins=0,seams=0;
         var panels=new Dictionary<(int X,int Y),RoomDraw>();
         var floorQuads=mesh.Ground.Where(p=>p.N==Vector3.UnitZ && p.A.Z==0 && p.B.Z==0 &&
@@ -301,7 +303,19 @@ internal static class RoomChecks
                     for(int i=0;i<16;i++)
                     {
                         int p=4*((v+j)*art.Width+u+i);
-                        bool drawn=art.Bytes[p+3]>=128 && !RoomBorder.Matte(key,art.Bytes[p],art.Bytes[p+1],art.Bytes[p+2]);
+                        // A black line under the cornice may outline a
+                        // curtain, door or foot. Only the continuous matte
+                        // above the first pigment is outside the drawing.
+                        bool Pigment(int k)=>art.Bytes[k+3]>=128 &&
+                            !RoomBorder.Matte(key,art.Bytes[k],art.Bytes[k+1],art.Bytes[k+2]);
+                        bool drawn=Pigment(p);
+                        for(int row=y;!drawn && art.Bytes[p+3]>=128 && row>=0;row--)
+                        {
+                            if(!folds.TryGetValue((x,row,key.Sheet),out var src))break;
+                            int left=src.Tile%src.Columns*16,top=src.Tile/src.Columns*16;
+                            for(int r=row==y?j-1:15;r>=0 && !drawn;r--)
+                                drawn=Pigment(4*((top+r)*art.Width+left+i));
+                        }
                         if(drawn && piece.Fixture!=null &&
                             scene.Frame.World.Paint[surface.Owner].Pixel(x*16+i,y*16+j)>>24<128)
                             Fail($"missing backing behind fixture ({i},{j})");

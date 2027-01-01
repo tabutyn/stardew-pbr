@@ -37,6 +37,17 @@ internal sealed record RoomDrawing(Design Model,int Columns,params int[] Tiles)
             new(78,11.125f,42.125f),new(80,17,48)),
         Motif(Design.RoomWovenJar),Motif(Design.RoomClayJar),Motif(Design.RoomPerch)
     };
+    // Six pixels of capping follow the cornice. The two carpet
+    // corners turn before the curtains, independently of that cap.
+    static readonly RoomDrawing[] Screen=
+    {
+        Back(12,6,Enumerable.Range(0,12*9).Select(i=>1+i%12+i/12*20).ToArray(),
+            new(0,42,131),new(32,10,99),new(35,10,96),
+            new(48,9.5f,96),new(49,9.25f,96),new(58,0,96),
+            new(134,0,96),new(143,9.25f,96),new(144,9.5f,96),
+            new(157,10,96),new(160,10,99),new(192,42,131)),
+        Motif(Design.RoomProjector),Motif(Design.RoomFilmReel)
+    };
     static readonly RoomDrawing[] Prints={Motif(Design.RoomPrintBaths),Motif(Design.RoomEnlarger)};
     static readonly RoomDrawing[] Wharf={Motif(Design.RoomTicketMachine)};
     static readonly RoomDrawing[] Bamboo={Motif(Design.RoomWindowLadder),Motif(Design.RoomReedJar),Motif(Design.RoomOchreJar)};
@@ -44,6 +55,7 @@ internal sealed record RoomDrawing(Design Model,int Columns,params int[] Tiles)
         ("towninterior",32)=>Canvas,
         ("boattunneltiles",10)=>Wharf,
         ("darkroom_tiles",7)=>Prints,
+        ("movietheaterscreen_tilesheet",20)=>Screen,
         ("leotreehouse_tilesheet",7)=>Hollow,
         ("island_hut_tilesheet",16)=>Bamboo,
         ("island_fieldoffice_tilesheet",FieldOfficeArt.Columns)=>FieldOfficeArt.Drawings,
