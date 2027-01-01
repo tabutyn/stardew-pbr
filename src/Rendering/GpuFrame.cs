@@ -194,9 +194,9 @@ internal sealed class GpuFrame
     internal void Begin(Scene scene,Cutout[] actors,int width,int height,Vector3 source,Sky sky,
         Vector3 ambient,Vector3 eye,bool preview,PixelPatch? patch=null,bool shadows=true,float cursorGain=1)
     {
-        bool front=sky.Direction.Y>.04f;
+        bool front=sky.Direction.Y>0;
         var daylight=front?sky.FrontBeam:sky.WindowBeam;
-        Windows=daylight==default || MathF.Abs(sky.Direction.Y)<=.04f ? WindowLight.Empty :
+        Windows=daylight==default || MathF.Abs(sky.Direction.Y)<1e-5f ? WindowLight.Empty :
             front?scene.Frame.World.FrontGlass:scene.Windows;
         if(Windows.Count>0)sky=sky with {Beam=daylight};
         Settings=RenderSettings.Current;

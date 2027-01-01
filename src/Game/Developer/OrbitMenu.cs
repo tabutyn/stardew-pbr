@@ -378,7 +378,7 @@ internal sealed partial class OrbitMenu : IClickableMenu,IDisposable
                 spare=visible?.Depth;
                 spareOwners=visible?.PickOwners;
                 visible=render.Result;
-                HudMinutes=result.Channel==DisplayMode.Lit?lighting.PreviewMinutes:null;
+                HudMinutes=result.Channel==DisplayMode.Lit?RenderSettings.DisplayMinute(lighting.PreviewMinutes):null;
                 visibleArea=submittedArea;
                 current=submitted!.Value;
             }

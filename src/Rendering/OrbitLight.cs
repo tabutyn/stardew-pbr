@@ -332,7 +332,7 @@ internal sealed class OrbitLight
     readonly Lazy<WorldLight> shadows;
     WorldLight Prepare()=>scene.World.Lights(sky,options.CursorLight?lamp:null,moving);
 
-    internal int? PreviewMinutes=>sky.PreviewMinutes;
+    internal float? PreviewMinutes=>sky.PreviewMinutes;
     internal Vector3 Source=>lamp;
     OrbitLight(OrbitLight source,Cutout[] actors,float power,Sky sun,Vector3 position)
     {

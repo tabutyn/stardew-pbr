@@ -43,7 +43,7 @@ In **X → Graphics → Lighting**, **Auto brightness** sets how strongly the GP
 
 Choose **X → Graphics → Scene → Dynamic lighting audit** in Remastered RGB and close X. Cyan marks pixels owned by live meshes. An orange outline identifies a native draw the observer could not match to a body. It can also be an attachment or a separate effect. Pink marks a mismatch between live coverage and the GPU inputs. Point at a highlighted area for the instance, source rectangle and frame revision. The audit reads the prepared inputs on the CPU and leaves the GPU outputs on the device. A clean count cannot detect art already captured on the ground. Check orange outlines when a silhouette remains.
 
-**Scene** groups geometry, focus, soft shadows, fish and orbit water. **Time of day** lets you preview or sweep the clock. **Lighting** controls occlusion, indirect light, normal maps, shadows and fixtures. **Probes & air** shows Cascades and controls light scattering. Folded headings show the active view, time and lighting settings.
+**Scene** groups geometry, focus, soft shadows, fish and orbit water. **Time of day** lets you preview or sweep the clock. **Lighting** controls occlusion, indirect light, normal maps, shadows and fixtures. **Probe grids** shows the four radiance cascades. **Light in air** controls light scattering. Folded headings show the active view, time and lighting settings.
 
 | Control | Default | Effect |
 | --- | --- | --- |
@@ -54,11 +54,11 @@ Choose **X → Graphics → Scene → Dynamic lighting audit** in Remastered RGB
 | Time of day | Live | Auto sweeps from 6 AM to 2 AM and back in 24 seconds. Use game clock ends the preview. |
 | Occlusion | 100% | Try 0% for no contact shading, 250% for stronger shading or 600% to inspect edges. |
 
-In **gameplay**, use **,** and **.** while walking or orbiting to move the sun through 6 AM, 9 AM, noon, 4 PM, 7:30 PM and 10 PM. Indoor previews also stop at 5 and 6 PM. Each change takes 1.15 seconds. Tap again to aim for the next stop, or hold **Shift** for quick ten-minute steps. Wrapping overnight skips the intervening day. Typing notes pauses these shortcuts.
+In **gameplay**, use **,** and **.** while walking or orbiting to move the sun through 6 AM, 9 AM, noon, 4 PM, 7:30 PM and 10 PM. Indoor previews also stop at 5 and 6 PM. Time moves at a steady rate of three game hours per 1.15 seconds between stops. Tap again to aim for the next stop, or hold **Shift** for quick ten-minute steps. Wrapping overnight skips the intervening day. Typing notes pauses these shortcuts.
 
 The HUD clock and dial follow the lighting preview. Remastered lighting previews clear the storm tint and hide precipitation so you can compare the same sun angle even on a rainy day. Each new day starts on the game clock. **X → Graphics → Time of day** shows Live, Preview, Auto or Paused. Choose **Use game clock** to end a time override immediately. Lighting controls leave save time, schedules, weather and crops alone.
 
-**Live cursor shadows.** In any room or outdoors, open **X → Graphics → Lighting**. With **3D geometry**, **Soft shadows** and **Cast shadows** on, **Cursor shadows** switches between **Cascades** (default) and the old **16-point ring** for this session. **Cursor depth** counts the six faces for each populated layer of static or moving geometry. An unchanged layer reuses that depth. In **Inspection views**, try **Cursor visibility** to see blocked, partly lit and clear areas or **Bounce direction** to see where the indirect light comes from. Under **Probes & air**, choose **Air light source → Indirect** and **Air only** to isolate the scattered bounce. Leave **Isolate emitter** off for these checks.
+**Live cursor shadows.** In any room or outdoors, open **X → Graphics → Lighting**. With **3D geometry**, **Soft shadows** and **Cast shadows** on, **Cursor shadows** switches between **Cascades** (default) and the old **16-point ring** for this session. **Cursor depth** counts the six faces for each populated layer of static or moving geometry. An unchanged layer reuses that depth. In **Inspection views**, try **Cursor visibility** to see blocked, partly lit and clear areas or **Bounce direction** to see where the indirect light comes from. Under **Light in air**, choose **Air light source → Indirect** and **Air only** to isolate the scattered bounce. Leave **Isolate emitter** off for these checks.
 
 **Area lights and soft shadows.** Enter a regular indoor room such as the farmhouse with GPU lighting and 3D geometry enabled. The lab is hidden in caves and outdoors.
 
@@ -69,7 +69,7 @@ The HUD clock and dial follow the lighting preview. Remastered lighting previews
 
 See the [lighting measurements and limitations](RENDERING.md#window-study-area-light-audit).
 
-**Light in air.** Use **Graphics → Probes & air** to compare Off, Soft, Strong, Only and Shafts. Switch **Air light source** between all lights, sun, cursor and fixtures. Try closing the shutters at 5 PM, then moving the cursor beside the fireplace at night. For outdoor tests, look between two roofs or through trees at 6 AM, then compare 6 PM. Shafts isolates lit openings at 25% of the previous intensity. Strong keeps some light in the surrounding air.
+**Light in air.** Use **Graphics → Light in air** to compare Off, Soft, Strong, Only and Shafts. Switch **Air light source** between all lights, sun, cursor and fixtures. Try closing the shutters at 5 PM, then moving the cursor beside the fireplace at night. For outdoor tests, look between two roofs or through trees at 6 AM, then compare 6 PM. Shafts isolates lit openings at 25% of the previous intensity. Strong keeps some light in the surrounding air.
 
 **Indirect light.** Find a colored rug in a furnished room. Inspect Direct light, Outgoing light and Indirect light in turn. Wait for the probes to update between changes. Compare the color on the baseboard at 100% and 600% indirect gain. Return to RGB to see the combined result. See [the renderer notes](RENDERING.md) for console equivalents.
 
@@ -77,13 +77,19 @@ Lens and light sampling are fixed. With both 3D geometry and aperture off, the w
 
 ### Inspect projected Cascades
 
+Open **X → Graphics → Probe grids** in gameplay or orbit with 3D geometry on. Pick a grid to see its live samples. The **+** beside a grid adds it to your **C** cycle. Use **Return to RGB** to leave inspection.
+
+- **Radiance** shows the mean incoming color over that probe’s directions, including light merged from farther grids. It uses fixed display contrast, before surface shading, ceiling return and the Indirect slider.
+- **Blocked rays** shows the fraction blocked from black (clear) to white (blocked). An unlit wall can block rays even when the radiance view is dark.
+- **Probe markers** identifies the sample positions in cyan. Turn markers off to read the colors. Purple patches are waiting to update. Moving objects can cover a sample and have no grid of their own.
+
 The GPU uses four grids on visible surfaces. At spacings of 4, 8, 16 and 32 art pixels, each probe samples 8, 16, 32 and 64 directions respectively. Close detail comes from the dense grid. The wider grids carry light from farther away. Hidden surfaces behind the artwork can miss indirect light.
 
 **Daylight and rooms.** Try the same view at dawn, noon and night. Outdoors, tree shadows lose most of their detail at zero indirect gain. Indoors, the constant ambient term is zero. Each detected room has a warm square ceiling light under **Fixture lights**. Turn fixtures off and move the cursor light away to isolate daylight. Direct sun projects the window pattern onto the floor. The cascades and ceiling spread the reflected color. Even when the beam misses, open glass admits diffuse sky and light reflected upward from the ground outside.
 
 **Mines.** Caves have no general ceiling lights or constant fill. Lanterns light the rock and floor, and the cascades use those lit surfaces and an occlusion-tested ceiling to carry their color deeper into the chamber. In **Indirect light**, look beyond a lantern’s reach for the reflected glow. In **RGB**, a rock in overlapping pools casts a separate shadow away from each visible lantern. A wall can block one of those paths.
 
-Use **X → Graphics → Inspection views**. In **Direct light**, check the window shadow on the rug. In **Outgoing light**, check the color the rug sends. In **Indirect light**, look at the wall beside it after the probes settle. Return to **RGB** for the combined view. To isolate beams, select **Probes & air → Air light source → Sun** and compare **Strong** and **Shafts**.
+Use **X → Graphics → Inspection views**. In **Direct light**, check the window shadow on the rug. In **Outgoing light**, check the color the rug sends. In **Indirect light**, look at the wall beside it after the probes settle. Return to **RGB** for the combined view. To isolate beams, select **Light in air → Air light source → Sun** and compare **Strong** and **Shafts**.
 
 ### How the aperture works
 
@@ -209,7 +215,7 @@ Look down the right side of the barn to check the two low stacks. From a side vi
 
 Placeables include arched chests, tapered drums, inclined solar panels and irregular decorations measured at eight heights. The common scene assembles terrain patches once per captured landscape, shares indexed physical meshes between placements and attaches moving sprites to their posed models. In orbit, **Graphics → Inspection views → Untextured mesh** shows the physical caster. The native art pass retains the painted silhouettes. Custom artwork can still require a first-use fit.
 
-In outdoor PBR views the sun casts shadows from each model’s triangles. At 6 AM and seasonal dusk, a vertical object on level ground casts a shadow four times its physical height. The morning sun lights building fronts through noon, casting shadows mostly toward the top of the screen. In the afternoon the sun moves behind the buildings and shadows turn toward the camera. Raised grass and sand both receive these shadows. The long evening shadows hold their direction as the direct light fades to dim, cool ambient light. Torches and the cursor lamp stay active. Look at a loose stone with the cursor well away from it at sunrise and again in the afternoon. The shadow changes sides and disappears when the stone is picked up. Cloud cover softens the contrast. Interiors use local lights.
+In outdoor PBR views the sun casts shadows from each model’s triangles. At 6 AM and seasonal dusk, a vertical object on level ground casts a shadow four times its physical height. The sun rotates at a constant angular speed from dawn to local dusk. It crosses directly overhead halfway between them. Front windows admit the morning beam and rear windows admit the afternoon beam. On a level floor the patch moves faster at low sun angles because its distance from the wall depends on the window height divided by the tangent of the sun’s elevation. Raised grass and sand both receive these shadows. The long evening shadows hold their direction as the direct light fades to dim, cool ambient light. Torches and the cursor lamp stay active. Look at a loose stone with the cursor well away from it at sunrise and again in the afternoon. The shadow changes sides and disappears when the stone is picked up. Cloud cover softens the contrast. Interiors use local lights.
 
 World draws and geometry use private copies of the stock sheets with identified translucent ground marks removed. This covers loose items, craftables, fences, furniture, vegetation and buildings. Original view and menus retain the installed art. Unrecognized textures and opaque painted details are left intact.
 

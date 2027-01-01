@@ -7,7 +7,7 @@ internal static class SkyTests
     {
         Sky Day(float m,float c=0)=>Sky.At(m,1140,1200,c,c);
         check(Sky.Review==Day(Sky.Minutes(900)) && Sky.Review.Rain==0 && Sky.Review.Night==0 &&
-            Sky.Review.Beam.X>.35f && Sky.Review.Direction.X>0 && Sky.Review.Direction.Y>3*Sky.Review.Direction.X,
+            Sky.Review.Beam.X>.35f && Sky.Review.Direction.X>0 && Sky.Review.Direction.Y>2*Sky.Review.Direction.X,
             "the reference morning sky has angled cast shadows");
         var morning=Day(400);var noon=Day(720);var late=Day(1100);
         var midnight=Day(Sky.Minutes(2400));
@@ -29,11 +29,30 @@ internal static class SkyTests
         static float Length(Sky sky)=>new Vector2(sky.Direction.X,sky.Direction.Y).Length()/sky.Direction.Z;
         check(new[]{1020,1140,1200}.All(dusk=>{
             Sky Local(int time)=>Sky.At(time,dusk,dusk+60,0,0);
+            var apex=Local((360+dusk)/2);
             return MathF.Abs(Length(Local(360))-4)<.0001f && MathF.Abs(Length(Local(dusk))-4)<.0001f &&
-                Local(360).Direction.Y>0 && Local(720).Direction.Y>.35f && Local(720).Direction.Z>.85f &&
-                MathF.Abs(Local(720).Direction.X)<.0001f && Local(dusk-30).Direction.Y<0 &&
-                Local(dusk).Direction==Local(dusk+30).Direction;
-        }),"seasonal sunrise and dusk give four-height shadows and a front-lit noon");
+                Local(360).Direction.Y>0 && apex.Direction==Vector3.UnitZ &&
+                apex.Inside(false,false) is {FrontBeam:var front,WindowBeam:var back} && front==default && back==default &&
+                Local(dusk-30).Direction.Y<0 && Local(dusk).Direction==Local(dusk+30).Direction;
+        }),"seasonal four-height sunrise and dusk shadows meet at a zenith parallel to both panes");
+        foreach(int dusk in new[]{1020,1140,1200})
+        {
+            float rate=2*MathF.Atan(4)/(dusk-360);
+            float previous=0;
+            bool uniform=true;
+            for(int m=360;m<=dusk;m++)
+            {
+                var sky=Sky.At(m,dusk,dusk+60,0,0);
+                var d=sky.Direction;
+                var room=sky.Inside(false,false);
+                float pitch=MathF.Atan2(d.Y*MathF.Sqrt(1.16f),d.Z);
+                uniform&=MathF.Abs(d.Length()-1)<1e-6f && MathF.Abs(d.X-.4f*d.Y)<1e-6f &&
+                    (m==360 || MathF.Abs(previous-pitch-rate)<1e-6f) && room.Direction==d &&
+                    (d.Y>0?room.FrontBeam==sky.Beam:d.Y<0?room.WindowBeam==sky.Beam:true);
+                previous=pitch;
+            }
+            check(uniform,$"fixed bearing and equal one-minute sun angles indoors and outdoors until dusk {dusk}");
+        }
         check(midnight.Ambient.X<noon.Ambient.X*.3f && midnight.Ambient.Z>midnight.Ambient.X &&
             midnight.Beam==Vector3.Zero,"night keeps a dim blue ambient term and no directional fill");
         check(Enumerable.Range(1140,60).All(m=>Day(m).Beam.X>Day(m+1).Beam.X &&
@@ -46,7 +65,7 @@ internal static class SkyTests
             "horizon fades smoothly at twilight");
         check(Sky.At(1100,1010,1080,0,0).Ambient.X<late.Ambient.X,"local seasonal dusk moves the transition");
         check(dawn.Direction.Y>2*dawn.Direction.X && late.Direction.Y<2*late.Direction.X &&
-            Length(Sky.Review)>1.7f && Length(Sky.Review)<Length(dawn) &&
+            Length(Sky.Review)>.85f && Length(Sky.Review)<Length(dawn) &&
             Enumerable.Range(360,780).All(m=>Vector3.Distance(Day(m).Direction,Day(m+1).Direction)<.025f),
             "low sun stays near the camera axis and turns continuously through the afternoon");
         check(new[]{1020,1140,1200}.All(dusk=>{
@@ -67,7 +86,14 @@ internal static class SkyTests
             dial.ToggleSweep(2).ReviewStep(2,false,true) is {Sweeping:false,PreviewMinutes:370},
             "fine review time changes by ten minutes and stops an active sweep");
         var step=new RenderSettings().ReviewStep(1,false,false,795);
-        double middle=1+RenderSettings.TravelSeconds*.5;
+        double middle=1+step.Transition!.Value.Duration*.5;
+        var small=dial.WithTime(540).ReviewStep(0,false,true);
+        check(small.LightingTime(.011) is >540.49f and <540.51f &&
+            step.LightingTime(1+step.Transition.Value.Duration*.25) is >836.24f and <836.26f &&
+            Math.Abs(RoomDuration(540)-3*RoomDuration(960))<1e-6,
+            "time scrubbing keeps fractional minutes and the same rate across different stop lengths");
+        static double RoomDuration(int from)=>new RenderSettings().WithTime(from)
+            .ReviewStep(0,false,false,indoor:true).Transition!.Value.Duration;
         var forward=step.ReviewStep(middle,false,false);
         var earlierStep=step.ReviewStep(middle,true,false);
         check(step.TimeAt(1)==795 && step.TimeAt(middle) is >=877 and <=878 && step.TimeAt(3)==960 &&

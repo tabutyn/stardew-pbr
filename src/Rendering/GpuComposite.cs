@@ -145,7 +145,7 @@ internal sealed unsafe partial class ShadowDevice
         image.W=w;image.H=h;
         ((delegate* unmanaged<uint,int,int,int,int,int,uint,uint,void*,void>)gl.Get("TexImage2D"))
             (Texture,0,depth?0x8CAC:(image==cursorFilm || image==cursorChart || image==cursorOdd || image==cursorEven || image==occlusionMap || image==spread || image==outgoing || image==nearBounce ||
-                image==intervalsA || image==intervalsB || image==resolved ||
+                Array.IndexOf(probeGrids,image)>=0 || image==intervalsA || image==intervalsB || image==resolved ||
                 image==scattered || image==directionsA || image==directionsB || image==resolvedDirection || image==nearDirection || image==ceilingMap || image==ceilingScratch || image==roomRoutes)?0x881A:0x8814,w,h,0,depth?Depth:RGBA,Float,null);
         CheckError();
     }
@@ -534,17 +534,24 @@ internal sealed unsafe partial class ShadowDevice
             if(outgoing!=0)Wait(outgoing);
         }
     }
+    void ReleaseImages(Image[] images)
+    {
+        foreach(var image in images)
+        {
+            uint id=image.Id;
+            if(id==0)continue;
+            ((delegate* unmanaged<int,uint*,void>)gl.Get("DeleteTextures"))(1,&id);
+            image.Id=0;image.W=image.H=0;
+        }
+    }
     void ReleaseComposite()
     {
         if(composite==0)return;
         EndArea();
+        ReleaseImages(probeGrids);
         if(cursorProgram!=0)((delegate* unmanaged<uint,void>)gl.Get("DeleteProgram"))(cursorProgram);
-        foreach(var image in new[]{meterTiles[0],meterTiles[1],meterStops[0],meterStops[1],paneMap,field,menuField,cursorFilm,cursorChart,fireChart,cursorOdd,cursorEven,occlusionMap,scatterDepth.Depth,sunLand.Depth,sunPose.Depth,lampLand.Depth,lampPose.Depth,fixedLamps.Depth,fixturePose.Depth,sunPose.Filtered,lampPose.Filtered,fixturePose.Filtered,listMap,geometry,albedo,spread,outgoing,nearBounce,intervalsA,intervalsB,resolved,frontChart.Depth,
-            finishes,scattered,nearDirection,directionsA,directionsB,resolvedDirection,ceilingMap,ceilingScratch,roomRoutes,openings,overhead.Depth})
-        {
-            uint id=image.Id;
-            ((delegate* unmanaged<int,uint*,void>)gl.Get("DeleteTextures"))(1,&id);
-        }
+        ReleaseImages(new[]{meterTiles[0],meterTiles[1],meterStops[0],meterStops[1],paneMap,field,menuField,cursorFilm,cursorChart,fireChart,cursorOdd,cursorEven,occlusionMap,scatterDepth.Depth,sunLand.Depth,sunPose.Depth,lampLand.Depth,lampPose.Depth,fixedLamps.Depth,fixturePose.Depth,sunPose.Filtered,lampPose.Filtered,fixturePose.Filtered,listMap,geometry,albedo,spread,outgoing,nearBounce,intervalsA,intervalsB,resolved,frontChart.Depth,
+            finishes,scattered,nearDirection,directionsA,directionsB,resolvedDirection,ceilingMap,ceilingScratch,roomRoutes,openings,overhead.Depth});
         if(meterProgram!=0)((delegate* unmanaged<uint,void>)gl.Get("DeleteProgram"))(meterProgram);
         if(apertureDepth!=0)((delegate* unmanaged<uint,void>)gl.Get("DeleteProgram"))(apertureDepth);
         if(intervalProgram!=0)((delegate* unmanaged<uint,void>)gl.Get("DeleteProgram"))(intervalProgram);

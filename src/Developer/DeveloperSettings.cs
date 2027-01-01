@@ -5,16 +5,18 @@ namespace StardewPBR;
 
 // A view selects either a surface channel or a diagnostic in the live light pass.
 internal enum Inspection { RGB, Original, Normal, Metal, Roughness, Occlusion, Mesh, Height, Shadows, Reflections, Direct, Bounce, Send,
-    Emission, Interval0, Interval1, Interval2, Interval3, Coverage, Direction, Visibility, Error, CursorShadow, BounceDirection }
+    Emission, Interval0, Interval1, Interval2, Interval3, Coverage, Direction, Visibility, Error, CursorShadow, BounceDirection, Grid0, Grid1, Grid2, Grid3 }
 
 internal static class InspectionViews
 {
+    internal static bool ProbeGrid(this Inspection view)=>view is >=Inspection.Grid0 and <=Inspection.Grid3;
     internal static bool StudyOnly(this Inspection view)=>view is >=Inspection.Emission and <=Inspection.Error;
     internal static string Label(this Inspection view)=>view switch {
         Inspection.Emission=>"Emissive surfaces",Inspection.Coverage=>"Probe coverage",
         Inspection.Direction=>"Incoming direction",Inspection.Visibility=>"Light visibility",
         Inspection.Error=>"Reference error ×4",Inspection.CursorShadow=>"Cursor visibility",
         Inspection.BounceDirection=>"Bounce direction",
+        >=Inspection.Grid0 and <=Inspection.Grid3=>"Probe grid "+(view-Inspection.Grid0),
         >=Inspection.Interval0 and <=Inspection.Interval3=>"Cascade "+(view-Inspection.Interval0),
         Inspection.Occlusion=>"Ambient occlusion",Inspection.Mesh=>"Untextured mesh",
         Inspection.Bounce=>"Indirect light",Inspection.Send=>"Outgoing light",

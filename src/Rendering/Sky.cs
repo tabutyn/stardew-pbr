@@ -12,10 +12,10 @@ internal readonly record struct Sky(Vector3 Direction, Vector3 Ambient, Vector3 
     // Meter from the world clock, independent of camera framing and moving lights.
     internal float OutdoorExposure {get;init;}=0;
 
-    internal int? PreviewMinutes {get;init;}=null;
+    internal float? PreviewMinutes {get;init;}=null;
 
-    internal static Sky Outdoor(float now,float dusk,float dark,float cloud,float rain,int? preview)=>
-        preview is int time?At(time,dusk,dark,0,0) with {PreviewMinutes=time}:At(now,dusk,dark,cloud,rain);
+    internal static Sky Outdoor(float now,float dusk,float dark,float cloud,float rain,float? preview)=>
+        preview is float time?At(time,dusk,dark,0,0) with {PreviewMinutes=time}:At(now,dusk,dark,cloud,rain);
 
     // This is the residual black level, independent of room illumination.
     // Open sky contributes through the cascade visibility field only.
@@ -30,7 +30,7 @@ internal readonly record struct Sky(Vector3 Direction, Vector3 Ambient, Vector3 
     // Sealed rock chambers have no sun aperture. Their indirect light
     // comes from lit surfaces and the occlusion-tested ceiling return.
     internal bool Underground {get;init;}=false;
-    internal static Sky Cave(int? preview)=>Interior with
+    internal static Sky Cave(float? preview)=>Interior with
         {Underground=true,PreviewMinutes=preview};
     internal bool Shutters {get;init;}=false;
     internal bool WindowStudy {get;init;}=false;
@@ -38,7 +38,8 @@ internal readonly record struct Sky(Vector3 Direction, Vector3 Ambient, Vector3 
     internal float PaneDarkness {get;init;}=0;
     internal Sky Inside(bool study,bool closed)
     {
-        float gain=Math.Clamp((-Direction.Y-.04f)*4,0,1);
+        // The projected aperture already shrinks with the angle of incidence.
+        // A sun parallel to the pane cannot enter either wall.
         return Interior with {Direction=Direction,PreviewMinutes=PreviewMinutes,WindowStudy=study,Shutters=closed,
             // The study and the native room have the same unlit floor.
             PaneDarkness=closed?1:Night,
@@ -47,8 +48,8 @@ internal readonly record struct Sky(Vector3 Direction, Vector3 Ambient, Vector3 
             // sunlit ground as a neutral diffuse reflector of the incident
             // horizontal irradiance. Unlike the beam it reaches either wall.
             WindowGround=closed?default:.25f*(Beam*Math.Max(0,Direction.Z)+DiffuseSky),
-            WindowBeam=closed?default:Beam*gain,
-            FrontBeam=closed?default:Beam*Math.Clamp((Direction.Y-.04f)*4,0,1)};
+            WindowBeam=!closed && Direction.Y<0?Beam:default,
+            FrontBeam=!closed && Direction.Y>0?Beam:default};
     }
     internal static float Minutes(int time)=>time/100*60+time%100;
 
@@ -57,37 +58,17 @@ internal readonly record struct Sky(Vector3 Direction, Vector3 Ambient, Vector3 
 
     public static Sky At(float minutes,float dusk,float dark,float cloud,float rain)
     {
-        // Anchor solar noon at 12 even as the seasonal sunset moves.
-        // The vector points *to* the sun. Morning light comes from the
-        // camera side (+Y). The sun passes behind the buildings after noon.
-        const float noon=12*60;
-        // Both halves meet with the same angular speed, even on short winter days.
-        float am=noon-RenderSettings.Dawn,pm=Max(60,dusk-noon);
-        float t;
-        if(minutes<=noon)
-        {
-            float u=Sat((minutes-RenderSettings.Dawn)/am);
-            t=.5f*(u+(2*am/(am+pm)-1)*u*u*(u-1));
-        }
-        else
-        {
-            float u=Sat((minutes-noon)/pm);
-            t=.5f+.5f*(u+(2*pm/(am+pm)-1)*u*(1-u)*(1-u));
-        }
+        // Rotate one physical direction in a fixed vertical plane. The
+        // season sets the arc duration. Four-height shadows at both ends
+        // put the zenith halfway between dawn and local dusk. Project into
+        // artwork coordinates only after computing the common world ray.
+        float t=Sat((minutes-RenderSettings.Dawn)/Max(1,dusk-RenderSettings.Dawn));
+        float angle=(.5f-t)*(2*Atan(4));
+        float forward=Sin(angle)/Sqrt(1+.4f*.4f);
+        var dir=new Vector3(.4f*forward,forward,Cos(angle));
         float daylight=1-Sat((minutes-dusk)/Max(1,dark-dusk));
         daylight*=daylight*(3-2*daylight);
         float arc=Sin(PI*t);
-        // Sweep in depth before the apex so the shadow never stalls there.
-        float afternoon=Sat((t-.35f)/.59f);
-        const float side=.4f;
-        float forward=1-2*afternoon*afternoon*(3-2*afternoon);
-        // Keep the low sun close to the camera axis. Set the rise from the
-        // horizontal length at dawn/dusk for a four-height shadow there.
-        // Ease the climb so short objects still reach past their footprint.
-        const float lowSquared=(1+side*side)/16;
-        float climb=arc*arc*(.07f+.93f*arc*arc);
-        float rise=Sqrt(lowSquared+(1.72f*1.72f-lowSquared)*climb*climb);
-        var dir=Vector3.Normalize(new Vector3(side*Cos(t*PI),forward,rise));
         var warm=new Vector3(1,.62f,.31f);
         var white=new Vector3(1,.96f,.86f);
         float gold=Pow(1-Sat(arc),2);
@@ -142,8 +123,12 @@ internal sealed class Sunlight
     byte[] exposure=Array.Empty<byte>();
     internal static Vector3 RaySlope(Vector3 d)
     {
-        float steps=512/Max(.01f,Max(Abs(d.X),Abs(d.Y)));
-        return new Vector3(Round(d.X*steps),Round(d.Y*steps),Round(d.Z*steps))/512;
+        float horizontal=Max(Abs(d.X),Abs(d.Y));
+        // Near the zenith the tracer bounds its horizontal stride.
+        // Keep the original vector there so it applies that bound once.
+        if(horizontal<.01f)return d;
+        var ray=d/horizontal;
+        return new Vector3(Round(ray.X*512),Round(ray.Y*512),Round(ray.Z*512))/512;
     }
 
     public bool BeginLive(Sky sky)

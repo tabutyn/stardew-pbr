@@ -374,7 +374,7 @@ internal sealed class DeveloperPanel
         {
             if(s.Geometry3D)ActionRow("Surface source",()=>SurfaceCursor.Inspect=!SurfaceCursor.Inspect,On(SurfaceCursor.Inspect));
             foreach(var v in Enum.GetValues<Inspection>())
-                if(!v.StudyOnly() || (IndoorLab && s.Geometry3D && s.Lab.Enabled))
+                if(!v.ProbeGrid() && (!v.StudyOnly() || (IndoorLab && s.Geometry3D && s.Lab.Enabled)))
                     rows.Add(new(v.Label(),()=>Select(v),!v.Available(gpu!=null)?"GPU required":"",Star:v,Selected:live.ViewMode==v));
         }
         if(Section(PanelSection.Scene,"Scene",s.Geometry3D?"3D":"2D"))
@@ -401,6 +401,21 @@ internal sealed class DeveloperPanel
             ActionRow("Day and night",()=>Set(s.ToggleSweep(LocalSky.Seconds)),s.Sweeping?"Stop":"Auto");
             ActionRow("Use game clock",()=>Set(s.WithTime(null)),preview.HasValue?"":clockMode);
         }
+        if(gpu==null)rows.Add(new("Probe grids",Value:"GPU required"));
+        else if(Section(PanelSection.Probes,"Probe grids",live.ViewMode.ProbeGrid()?live.ViewMode.Label():"Cascades"))
+        {
+            for(int level=0;level<RadianceCascades.Levels;level++)
+            {
+                var view=Inspection.Grid0+level;
+                int spacing=4*RadianceCascades.Pitch(level);
+                rows.Add(new($"Grid {level}   {spacing} px",()=>Select(view),$"{RadianceCascades.Rays(level)} rays",
+                    Star:view,Selected:live.ViewMode==view));
+            }
+            ActionRow("Display",()=>{gpu.GridBlocked=!gpu.GridBlocked;live.RefreshControls();},
+                gpu.GridBlocked?"Blocked rays":"Radiance");
+            ActionRow("Probe markers",()=>{gpu.GridMarkers=!gpu.GridMarkers;live.RefreshControls();},On(gpu.GridMarkers));
+            ActionRow("Return to RGB",()=>Select(Inspection.RGB));
+        }
         if(Section(PanelSection.Lighting,"Lighting","Indirect "+s.IndirectLabel))
         {
             if(gpu!=null)
@@ -423,8 +438,8 @@ internal sealed class DeveloperPanel
             }
             ActionRow("Fixture lights",()=>Set(s with {Fixtures=!s.Fixtures}),On(s.Fixtures));
         }
-        if(gpu==null)rows.Add(new("Probes & air",Value:"GPU required"));
-        else if(Section(PanelSection.Probes,"Probes & air","Cascades"))
+        if(gpu==null)rows.Add(new("Light in air",Value:"GPU required"));
+        else if(Section(PanelSection.Air,"Light in air",gpu.AirLabel))
         {
             ActionRow("Light in air",()=>{gpu.SetAir(Next(gpu.Air));live.RefreshControls();},gpu.AirLabel);
             ActionRow("Air light source",()=>{gpu.AirScope=Next(gpu.AirScope);live.RefreshControls();},gpu.AirScope.ToString());

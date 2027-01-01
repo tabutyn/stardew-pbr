@@ -416,9 +416,11 @@ internal static unsafe class CompositeChecks
                 }
                 var none=Array.Empty<Cutout>();
                 const int sample=90*w+160;
-                uint front=Daylight(720,none,wall:true)[sample]&255;
-                uint rear=Daylight(1050,none,wall:true)[sample]&255;
-                check(front>rear+15,"direct noon sun reaches building fronts and moves behind them in the afternoon");
+                uint front=Daylight(540,none,wall:true)[sample]&255;
+                uint rear=Daylight(960,none,wall:true)[sample]&255;
+                uint overhead=Daylight(750,none,wall:true)[sample]&255;
+                check(front>rear+15 && front>overhead+15,
+                    "morning sun lights fronts before the overhead and afternoon sun leave them shaded");
                 uint twilight=Daylight(1170,none)[sample]&255;
                 uint dark=Daylight(1200,none)[sample]&255;
                 var torch=Daylight(1200,none,torch:true);
@@ -504,7 +506,7 @@ internal static unsafe class CompositeChecks
                     actor.Volume=ActorVolume.FromSprite(actor,.32f,ActorProfile.Default);
                     return actor;
                 }).ToArray();
-                var clear=new LightWindow(w,h){View=new(0,0,w,h,0,0),Sky=Sky.Review,Actors=walkers,
+                var clear=new LightWindow(w,h){View=new(0,0,w,h,0,0),Sky=Sky.At(480,1140,1200,0,0),Actors=walkers,
                     RequestedLantern=new(-300,0,24)};
                 yardLight.PrepareLive(clear);
                 uint[] SunPass(Cutout[] actors)
@@ -667,8 +669,12 @@ internal static unsafe class CompositeChecks
                 for(int i=0;i<w*h;i++)ground.Data[i]=ground.Data[i] with {Tint=sand};
                 actual.Composite(ground,new(dest.Color));
                 var pathLight=Read(dest.Color);
-                check((pathLight[mid]&255)<255 && ((pathLight[mid]>>8)&255)>((pathLight[0]>>8)&255)+4,
-                    "a daylight lantern warms a bright path without clipping red");
+                // Account for the changing incident angle. A warm lamp on
+                // bright sand can raise red much more than green at 9 AM.
+                static int Channel(uint color,int shift)=>(int)(color>>shift&255);
+                int Lift(int shift)=>Channel(pathLight[mid],shift)-Channel(pathLight[0],shift);
+                check((pathLight[mid]&255)<255 && Lift(0)>15 && Lift(0)>Lift(8)+4 && Lift(8)>0 &&
+                    Lift(8)>Lift(16),"a daylight lantern warms a bright path without clipping red");
                 ground.Preview=false;
                 ground.Edit(true);
                 for(int i=0;i<w*h;i++)ground.Data[i]=ground.Data[i] with {Tint=new(Vector3.One,-1)};
@@ -686,6 +692,15 @@ internal static unsafe class CompositeChecks
                     return true;
                 }
                 check(Enumerable.Range(0,w*h).All(Matches),"daylight matches across live blend and RGB preview");
+                ground.Preview=true;
+                ground.Edit(true);
+                ground.Sky=Sky.At(480,1140,1200,0,0);
+                ground.Ambient=ground.Sky.Ambient;
+                for(int i=0;i<w*h;i++)ground.Data[i]=ground.Data[i] with {Tint=sand};
+                actual.Composite(ground,new(dest.Color));
+                var earlyPath=Read(dest.Color);
+                check((earlyPath[mid]&255)<255 && Channel(earlyPath[mid],8)>Channel(earlyPath[0],8)+4,
+                    "the lantern adds visible green as well as red in low morning light");
                 var open=Daylight(540,none)[mid];
                 ground.Edit(false);
                 var adjacent=ground.Data[mid+2];
@@ -783,7 +798,7 @@ internal static unsafe class CompositeChecks
                 }
             }
             finally{GpuComposite.Stop();}
-            ProbeChecks.Hardware(gpu,dest.Color,Read,check,bench,host);
+            ProbeChecks.Hardware(gpu,dest,Read,check,bench,host);
             if(!bench)return;
             frame.Preview=false;
             var relief=new MeshBuilder();

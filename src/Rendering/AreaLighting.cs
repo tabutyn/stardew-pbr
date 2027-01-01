@@ -246,14 +246,8 @@ internal sealed unsafe partial class ShadowDevice
     }
     void ReleaseAreaImages()
     {
-        foreach(var texture in new[]{staticNodes,movingNodes,sampleTable,areaField,areaView,intervalsLeft,intervalsRight,
-            labSamples,levelView,scratchView,running,previousEstimate})
-        {
-            uint id=texture.Id;
-            if(id==0)continue;
-            ((delegate* unmanaged<int,uint*,void>)gl.Get("DeleteTextures"))(1,&id);
-            texture.Id=0;texture.W=texture.H=0;
-        }
+        ReleaseImages(new[]{staticNodes,movingNodes,sampleTable,areaField,areaView,intervalsLeft,intervalsRight,
+            labSamples,levelView,scratchView,running,previousEstimate});
         AreaBytes=0;AreaProbes=0;AreaPanes=0;
     }
     void EndArea()

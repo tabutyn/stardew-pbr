@@ -85,7 +85,7 @@ internal sealed class LiveLighting
             if(!GeometryEnabled || farm!=Game1.currentLocation || farm==null ||
                 shown==null || !Available())return null;
             return orbit?.ShowingPreview==true?orbit.HudMinutes:
-                shown.Value.Mode==DisplayMode.Lit?ready?.Sky?.PreviewMinutes:null;
+                shown.Value.Mode==DisplayMode.Lit?RenderSettings.DisplayMinute(ready?.Sky?.PreviewMinutes):null;
         }
     }
     WorldPointer pointer;
@@ -94,7 +94,7 @@ internal sealed class LiveLighting
     GameLocation? failed;
     internal bool Enabled=>RenderSettings.Current.Enabled;
     internal bool GeometryEnabled=>Enabled && RenderSettings.Current.Geometry3D;
-    public bool Inspecting=>GeometryEnabled && (drawMode!=DisplayMode.Lit || Orbiting);
+    public bool Inspecting=>GeometryEnabled && (drawMode!=DisplayMode.Lit || Orbiting || ViewMode.ProbeGrid());
     bool repaired,mailIndicator;
     int fieldOfficeRestoration;
     (int Count,int Signature) museumDisplay;
@@ -855,7 +855,7 @@ internal sealed class LiveLighting
             }
             if(!shown.HasValue || fresh || displayedSettings!=RenderSettings.Current || fruit!=ready.Fruit || !ReferenceEquals(displayedActors,shapes))
             {
-                var lens=ready.View.Mode==DisplayMode.Lit && shapes.Length>=128?
+                var lens=ready.View.Mode==DisplayMode.Lit && shapes.Length>=128 && !Inspecting?
                     LensWork?.Invoke(renderer.Scene,shapes,renderer.Coverage):null;
                 inspected=null;
                 displayedSettings=RenderSettings.Current;
