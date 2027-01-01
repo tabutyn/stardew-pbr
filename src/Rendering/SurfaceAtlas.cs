@@ -242,11 +242,15 @@ internal sealed partial class ProbeSolids
     int Length(int axis)=>axis==0?X:axis==1?Y:Z;
     void Raster(Vector3 a,Vector3 b,Vector3 c,int owner,Cutout? art=null)
     {
-        var n=Vector3.Abs(Vector3.Cross(b-a,c-a));
+        var cross=Vector3.Cross(b-a,c-a);
+        var n=Vector3.Abs(cross);
         int k=n.X>n.Y?0:1;
         if(n.Z>ProbeLattice.Component(n,k))k=2;
         if(ProbeLattice.Component(n,k)<1e-7f)return;
-        var normal=scene.Frame.Reconstruction.Normal(Vector3.Cross(b-a,c-a));
+        var normal=scene.Frame.Reconstruction.Normal(cross);
+        // Material projections use the outward stored-space normal. The
+        // two-sided lighting record below uses a canonical physical axis.
+        var face=art?.Prop!=null?Vector3.Normalize(cross):default;
         if(ProbeLattice.Component(normal,k)<0)normal=-normal;
         int u=(k+1)%3,v=(k+2)%3;
         var lo=Vector3.Min(a,Vector3.Min(b,c));var hi=Vector3.Max(a,Vector3.Max(b,c));
@@ -254,12 +258,33 @@ internal sealed partial class ProbeSolids
         int endV=Math.Min(Length(v),(int)MathF.Ceiling(ProbeLattice.Component(hi,v)));
         if(hi.X<Region.Left || hi.Y<Region.Top || lo.X>Region.Right || lo.Y>Region.Bottom ||
             lo.X>=retained.Left && hi.X<retained.Right && lo.Y>=retained.Top && hi.Y<retained.Bottom)return;
+        // A narrow bevel on a solid can run between two sample columns
+        // for its whole length. Move that one column onto the facet,
+        // in world space. Retain the true hit and the ordinary barycentric
+        // bounds. Never grow the silhouette or cross into a nearby prop.
+        float SampleOffset(int axis,ref int first,ref int last)
+        {
+            float min=ProbeLattice.Component(lo,axis),max=ProbeLattice.Component(hi,axis);
+            if(max-min>=1 || MathF.Ceiling(min-.5f)+.5f<=max)return .5f;
+            float mid=(min+max)*.5f;
+            first=Math.Max(first,(int)MathF.Floor(mid));
+            last=Math.Min(last,(int)MathF.Floor(mid)+1);
+            return mid-first;
+        }
+        int startU=Math.Max(0,(int)ProbeLattice.Component(lo,u));
+        int startV=Math.Max(0,(int)ProbeLattice.Component(lo,v));
+        float du=.5f,dv=.5f;
+        if(art?.Prop!=null)
+        {
+            du=SampleOffset(u,ref startU,ref endU);
+            dv=SampleOffset(v,ref startV,ref endV);
+        }
         var f=b-a;var g=c-a;
         float inv=1/(ProbeLattice.Component(f,u)*ProbeLattice.Component(g,v)-ProbeLattice.Component(f,v)*ProbeLattice.Component(g,u));
-        for(int j=Math.Max(0,(int)ProbeLattice.Component(lo,v));j<endV;j++)
-        for(int i=Math.Max(0,(int)ProbeLattice.Component(lo,u));i<endU;i++)
+        for(int j=startV;j<endV;j++)
+        for(int i=startU;i<endU;i++)
         {
-            float s=i+.5f-ProbeLattice.Component(a,u),t=j+.5f-ProbeLattice.Component(a,v);
+            float s=i+du-ProbeLattice.Component(a,u),t=j+dv-ProbeLattice.Component(a,v);
             float x=(s*ProbeLattice.Component(g,v)-t*ProbeLattice.Component(g,u))*inv,y=(t*ProbeLattice.Component(f,u)-s*ProbeLattice.Component(f,v))*inv;
             if(x<-.0001f || y<-.0001f || x+y>1.0001f)continue;
             int depth=(int)MathF.Floor(ProbeLattice.Component(a,k)+x*ProbeLattice.Component(f,k)+y*ProbeLattice.Component(g,k));
@@ -269,7 +294,7 @@ internal sealed partial class ProbeSolids
             int px=k==0?depth:u==0?i:j,py=k==1?depth:u==1?i:j,pz=k==2?depth:u==2?i:j;
             if(!Region.Contains(px,py) || retained.Contains(px,py))continue;
             int index=Cell(px,py,pz);
-            if(art!=null)Paint(index,art,p,normal);
+            if(art!=null)Paint(index,art,p,normal,face);
             else Static(index,owner,p,normal,k,px+X*py,pz);
         }
     }

@@ -92,7 +92,7 @@ internal sealed partial class ProbeSolids
     CeilingLamp? fixture;
     float power;
 
-    void Paint(int index,Cutout art,Vector3 point,Vector3 geometric)
+    void Paint(int index,Cutout art,Vector3 point,Vector3 geometric,Vector3 face=default)
     {
         // Both faces project to the same painted texel. A side triangle
         // projects exactly onto a pixel boundary. Choose the covered side.
@@ -100,13 +100,32 @@ internal sealed partial class ProbeSolids
         int x=(int)MathF.Floor(p.X),y=(int)MathF.Floor(p.Y-p.Z);
         if(!art.Covers(x,y))
         {
+            // The original sprite is a projection. A solid can expose a
+            // painted top or rear where that projection has no texel.
+            // Use its own orbit material in model space, never the image
+            // behind it. Plain cards and transparent holes stay empty.
+            if(art.Prop is { } shape && face!=default)
+            {
+                var local=point-drawing.Model.Offset;
+                bool shiny=false;
+                uint ink=shape.Upholstery?.Sample(local,face)??0;
+                if(ink==0)ink=shape.MachineTexture is { } texture?texture.Sample(local,face,out shiny):
+                    shape.LidPaint?.Sample(local,face)??0;
+                if(ink!=0)
+                {
+                    if(shape.Mineral!=Boulder.None)shiny=FieldStone.Polished(shape.Mineral,ink);
+                    var finish=art.SurfaceFinish(ink,shiny);
+                    Add(index,new(point,1),new(Color(ink),finish.Metal),new(geometric,finish.Rough));
+                    return;
+                }
+            }
             if(art.Covers(x-1,y))x--;
             else if(art.Covers(x,y-1))y--;
             else return;
         }
         uint rgba=art.Pixel(x,y);
         if(rgba==0)return;
-        var pigment=new Vector3(rgba&255,(rgba>>8)&255,(rgba>>16)&255)/255f;
+        var pigment=Color(rgba);
         var material=art.MaterialAt(x,y);
         var n=art.ShadingNormal(x,y,scene.Frame.Reconstruction,art.LocalNormal(x,y));
         float rough=SurfaceRadiometry.Finish(geometric,scene.Frame.Reconstruction.Normal(n),material.Rough);

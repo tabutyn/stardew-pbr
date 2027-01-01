@@ -68,7 +68,12 @@ internal sealed partial class PropShape
             Builder.MeasuredCraftable(Design) ||
             Design is Design.SewingStation or Design.PreservesJar or Design.StardewTrophy or Design.FortuneCat)
             relief=SpriteRelief(art);
-        if(ownPaint || Builder.AuthoredCraftablePaint(model.Art.Design) || (model.Art.Kind is Kind.FallenLog or Kind.Stump or Kind.Rock or Kind.Plant) && mesh.NativeContacts)
+        // A closed container or machine needs its own extended paint even
+        // if there is no special texture recipe for this design. Its lid
+        // can project outside the sprite when seen from above or behind.
+        bool solid=Kind is Kind.Chest or Kind.Machine or Kind.Drum or Kind.Box;
+        if(ownPaint || solid && lidPaint==null && upholstery==null || Builder.AuthoredCraftablePaint(model.Art.Design) ||
+            (model.Art.Kind is Kind.FallenLog or Kind.Stump or Kind.Rock or Kind.Plant) && mesh.NativeContacts)
             MachineTexture=MachinePaint.From(art,model.Art.Design,foliage?MachinePaint.LeafWrap.From(art,model):default,opening:model.Art.Turn);
         // Shared resources repeat many times per frame. Store one depth
         // stamp per variant, sharing its holes across all placements.

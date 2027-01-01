@@ -54,6 +54,33 @@ internal static class ProbeChecks
             "a 16 by 16 floor, its hidden underside and the wall each occupy 256 native sites before the ceiling");
         check(Enumerable.Range(0,sites.Ceiling).Count(i=>sites.PaintData[4*i].W==4)==256,
             "every floor sample under a separate overhang survives occlusion");
+        // The spindle is narrow in the sprite. The real drum cap extends
+        // behind that silhouette, exposed when the camera tilts down.
+        var icon=new Cutout(7,29,14,29);
+        const uint wood=0xff3456a2;
+        for(int y=0;y<29;y++)
+        for(int x=0;x<14;x++)
+            if(y>=10 || x is 6 or 7)icon.Paint(x,y,wood);
+        var press=new PropShape(icon,new Proxy(new Sprite(Kind.Machine,0,0,14,29,Design:Design.CheesePress),
+            Form.Box,29,10,Builder.Make(Design.CheesePress,14,29,10)),ownPaint:true);
+        var prop=press.Place(4,1);
+        var movingPacket=new GpuFrame();
+        movingPacket.Begin(scene,new[]{prop},w,h,default,Sky.Interior,default,Vector3.UnitZ,true);
+        sites.Update(movingPacket);
+        var behind=Enumerable.Range(sites.FixedCount,sites.Count-sites.FixedCount).Where(i=>{
+            var p=sites.PaintData[i*4];
+            return p.W==1 && p.X<9 && p.Z>17 && p.Y-p.Z<10;
+        }).ToArray();
+        check(behind.Length>2 && behind.All(i=>sites.PaintData[i*4+1].X==162/255f),
+            "solid surfaces beyond the sprite silhouette keep the press paint in the volume and orbit");
+        var bevel=new MeshBuilder();
+        bevel.Quad(new(3.8f,-5.44f,11),new(4.2f,-4.56f,11),new(4.2f,-4.56f,18),new(3.8f,-5.44f,18));
+        movingPacket.Moving=new[]{new ModelInstance(bevel.Finish(),new(4,30,0))};
+        sites.Update(movingPacket);
+        var narrow=Enumerable.Range(sites.FixedCount,sites.Count-sites.FixedCount).Select(i=>sites.PaintData[4*i])
+            .Where(p=>p.W==1 && Math.Abs(p.X-8)<.001f && Math.Abs(p.Y-25)<.001f).ToArray();
+        check(narrow.Length==7 && narrow.Select(p=>p.Z).Order().SequenceEqual(Enumerable.Range(11,7).Select(z=>z+.5f)),
+            "a long narrow facet between sample columns keeps one physical surface site per row");
         // Material flags are per painted texel. A farmer's shirt must not
         // inherit the metal response of a handle held in front of it.
         var actor=new Cutout(8,22,12,18){IsFarmer=true};
