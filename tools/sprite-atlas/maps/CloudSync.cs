@@ -5,11 +5,12 @@ using StardewPBR;
 
 internal partial class Survey
 {
-    // The three ordinary Atlas files are the durable working copy. The last
+    // The ordinary Atlas files are the durable working copy. The last
     // acknowledged cloud snapshot is the merge base, never the source of
     // unsaved local work. Network waits do not hold the world builder lock.
     internal sealed record Revision(int Schema,Dictionary<string,string> Roles,TerrainSculpt Meshes,SpritePattern[] Patterns)
     {
+        public Dictionary<string,LightPin[]> Lights {get;init;}=new();
         internal static Revision Empty=>new(1,new(),TerrainSculpt.Empty,[]);
         static bool Same<T>(T a,T b)=>JsonSerializer.Serialize(a,web)==JsonSerializer.Serialize(b,web);
         internal bool Matches(Revision other)=>Same(this,other);
@@ -19,9 +20,11 @@ internal partial class Survey
             SpriteAssignments.Bind(Roles);
             Meshes.Compile();
             PatternStore.Check(Patterns);
+            RoomLightStore.Check(Lights);
             foreach(var drawing in Patterns)drawing.Compile();
             if(JsonSerializer.SerializeToUtf8Bytes(Roles,web).Length>65536 ||
                JsonSerializer.SerializeToUtf8Bytes(Meshes,web).Length>8388608 ||
+               JsonSerializer.SerializeToUtf8Bytes(Lights,web).Length>8388608 ||
                JsonSerializer.SerializeToUtf8Bytes(Patterns,web).Length>8388608)
                 throw new InvalidDataException("Library too large");
         }
@@ -44,6 +47,8 @@ internal partial class Survey
             foreach(var edge in Meshes.Edges)Add("edge/"+Contact(edge.Members),edge);
             foreach(var corner in Meshes.Corners)Add("corner/"+Contact(corner.Members),corner);
             foreach(var d in Patterns)Add(Drawing(d),d);
+            // One map per edit, using the worker's drawing namespace.
+            foreach(var (key,pins) in Lights)Add("drawing/lights/"+key,pins);
             return files;
         }
 
@@ -54,6 +59,7 @@ internal partial class Survey
             var edges=new List<TerrainSculpt.Border>();
             var corners=new List<TerrainSculpt.Junction>();
             var drawings=new List<SpritePattern>();
+            var placements=new Dictionary<string,LightPin[]>();
             foreach(var (name,text) in files.OrderBy(p=>p.Key,StringComparer.Ordinal))
             {
                 T Read<T>()=>JsonSerializer.Deserialize<T>(text,web)??throw new InvalidDataException("Missing edit");
@@ -66,11 +72,12 @@ internal partial class Survey
                     case "mesh": tiles.Add(key,Read<TerrainSculpt.Interior>());break;
                     case "edge": edges.Add(Read<TerrainSculpt.Border>());break;
                     case "corner": corners.Add(Read<TerrainSculpt.Junction>());break;
+                    case "drawing" when key.StartsWith("lights/",StringComparison.Ordinal): placements.Add(key[7..],Read<LightPin[]>());break;
                     case "floor": case "drawing": drawings.Add(Read<SpritePattern>());break;
                     default:throw new InvalidDataException("Unexpected edit type");
                 }
             }
-            var result=new Revision(1,roles,new(1,tiles,edges.ToArray(),corners.ToArray()),drawings.ToArray());
+            var result=new Revision(1,roles,new(1,tiles,edges.ToArray(),corners.ToArray()),drawings.ToArray()){Lights=placements};
             result.Validate();
             var check=result.Files();
             if(check.Count!=files.Count || files.Keys.Any(name=>!check.ContainsKey(name)))
@@ -114,11 +121,11 @@ internal partial class Survey
         internal static Revision ReadLocal()
         {
             var roles=new SpriteAssignments(SpriteAssignments.DefaultPath);
-            roles.Refresh();sculpts.Refresh(true);patterns.Refresh(true);
-            return new(1,new(roles.Choices),sculpts.Book,patterns.Drawings);
+            roles.Refresh();sculpts.Refresh(true);patterns.Refresh(true);lights.Refresh(true);
+            return new(1,new(roles.Choices),sculpts.Book,patterns.Drawings){Lights=lights.Layouts};
         }
 
-        static void Write(string path,byte[] data,int limit=18*1024*1024)
+        internal static void Write(string path,byte[] data,int limit=18*1024*1024)
         {
             if(data.Length>limit)throw new InvalidDataException("Library too large");
             string temp=path+"."+Guid.NewGuid().ToString("N")+".incoming";
@@ -140,6 +147,7 @@ internal partial class Survey
             {
                 var copy=ReadLocal();
                 return file==path?JsonSerializer.SerializeToUtf8Bytes(copy.Roles,web):
+                    file==lights.FilePath?JsonSerializer.SerializeToUtf8Bytes(copy.Lights,web):
                     file==sculpts.FilePath?JsonSerializer.SerializeToUtf8Bytes(copy.Meshes,web):
                     JsonSerializer.SerializeToUtf8Bytes(copy.Patterns,web);
             }
@@ -152,6 +160,7 @@ internal partial class Survey
             }
             Save(path,roles,JsonSerializer.SerializeToUtf8Bytes(current.Roles,web));
             Save(sculpts.FilePath,meshes,JsonSerializer.SerializeToUtf8Bytes(current.Meshes,web));
+            Save(lights.FilePath,JsonSerializer.SerializeToUtf8Bytes(next.Lights,web),JsonSerializer.SerializeToUtf8Bytes(current.Lights,web));
             Save(patterns.FilePath,drawings,JsonSerializer.SerializeToUtf8Bytes(current.Patterns,web));
         }
 

@@ -1045,8 +1045,7 @@ internal sealed partial class Capture
             if(!LocalSky.Cave(farm))
             {
                 world.WallRise=wallpaper.WallRise;
-                world.CeilingRooms=wallpaper.Rooms(farm)
-                    .Select(p=>p with {Center=p.Center-new V2(region.X,region.Y)}).ToArray();
+                world.CeilingRooms=Lights.Place(farm.mapPath.Value??locationName,new V2(region.X,region.Y));
             }
             if(farm is StardewValley.Locations.FarmHouse house && locationName=="FarmHouse" &&
                IndoorWall.AtlasKey(farm.mapPath.Value??locationName) is "farmhouse" or "farmhouse1" or "farmhouse2" &&

@@ -234,7 +234,7 @@ internal sealed partial class ProbeSolids
     }
 
     static Vector3 Color(uint ink)=>new Vector3(ink&255,(ink>>8)&255,(ink>>16)&255)/255;
-    void Static(int index,int owner,Vector3 p,Vector3 n,int axis,int xy,int z)
+    void Static(int index,int owner,Vector3 p,Vector3 n,Vector3 face,int axis,int xy,int z)
     {
         var f=scene.Frame;
         int x=(int)MathF.Floor(p.X),y=(int)MathF.Floor(p.Y-p.Z);
@@ -257,7 +257,14 @@ internal sealed partial class ProbeSolids
                 rough=SurfaceRadiometry.Finish(n,f.Reconstruction.Normal(scene.Normal[i]),mat.Rough);
             }
         }
-        bool front=f.World.RoomTrim.TryGetValue(owner,out var edge) && !edge.Rear;
+        bool trim=f.World.RoomTrim.TryGetValue(owner,out var edge);
+        bool front=trim && !edge.Rear;
+        if(owner>=0 && scene.RoomPaint is {} room && (trim || f.World.RoomParts.ContainsKey(owner)))
+        {
+            var proxy=scene.Proxies[owner];
+            uint ink=trim?room.Trim(owner,edge,p,face,scene.Support(proxy)+proxy.Lift,x,y,true):room.Wall(owner,x,y);
+            if(ink!=0)tint=Color(ink);
+        }
         Add(index,new(p,Finish(owner,x,y,front?7:axis==2 && MathF.Abs(p.Z)<.5f?4:5)),new(tint,metal),new(n,rough),owner,xy,z);
     }
     int Length(int axis)=>axis==0?X:axis==1?Y:Z;
@@ -271,7 +278,7 @@ internal sealed partial class ProbeSolids
         var normal=scene.Frame.Reconstruction.Normal(cross);
         // Material projections use the outward stored-space normal. The
         // two-sided lighting record below uses a canonical physical axis.
-        var face=art?.Prop!=null?Vector3.Normalize(cross):default;
+        var face=art?.Prop!=null || (owner>=0 && scene.RoomPaint!=null)?Vector3.Normalize(cross):default;
         if(ProbeLattice.Component(normal,k)<0)normal=-normal;
         int u=(k+1)%3,v=(k+2)%3;
         var lo=Vector3.Min(a,Vector3.Min(b,c));var hi=Vector3.Max(a,Vector3.Max(b,c));
@@ -316,7 +323,7 @@ internal sealed partial class ProbeSolids
             if(!Region.Contains(px,py) || retained.Contains(px,py))continue;
             int index=Cell(px,py,pz);
             if(art!=null)Paint(index,art,p,normal,face);
-            else Static(index,owner,p,normal,k,px+X*py,pz);
+            else Static(index,owner,p,normal,face,k,px+X*py,pz);
         }
     }
 }

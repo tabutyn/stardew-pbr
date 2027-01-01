@@ -19,28 +19,6 @@ internal sealed partial class InteriorBuilder
         (location as DecoratableLocation)?.wallpaperTiles.ToDictionary(p=>p.Key,
             p=>p.Value.Select(t=>new PaperCell((int)t.X,(int)t.Y,(int)t.Z)).ToArray()),infer:!LocalSky.Cave(location),choices:Capture.Assignments.Choices,authoring:world){}
 
-    internal IEnumerable<CeilingRoom> Rooms(GameLocation location)
-    {
-        if(location is DecoratableLocation home && home.floorTiles.Count>0)
-            return home.floorTiles.OrderBy(entry=>entry.Key,StringComparer.Ordinal)
-                .SelectMany(entry=>CeilingPanel.Rooms(entry.Value.Select(t=>((int)t.X,(int)t.Y)),true));
-        var back=location.Map.GetLayer("Back");
-        if(back==null)return Array.Empty<CeilingRoom>();
-        var buildings=location.Map.GetLayer("Buildings");
-        IEnumerable<(int,int)> Floor()
-        {
-            for(int y=0;y<back.LayerHeight;y++)
-            for(int x=0;x<back.LayerWidth;x++)
-            {
-                if(back.Tiles[x,y]==null || IsVoid(x,y) || Perimeter?.Caps.ContainsKey((x,y))==true)continue;
-                if(buildings!=null && x<buildings.LayerWidth && y<buildings.LayerHeight &&
-                   buildings.Tiles[x,y]!=null)continue;
-                yield return (x,y);
-            }
-        }
-        return CeilingPanel.Rooms(Floor(),false);
-    }
-
     internal IndoorWall.Span? Mount(StardewValley.Objects.Furniture item)
     {
         if(item.isGroundFurniture())return null;

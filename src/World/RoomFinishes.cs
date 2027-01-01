@@ -22,6 +22,27 @@ internal sealed class RoomFinishes
         return 0;
     }
 
+    internal uint Wall(int owner,int x,int y)
+    {
+        uint coat=Face(owner,x,y);
+        if(coat!=0)return coat;
+        if(!frame.World.Paint.TryGetValue(owner,out var wall))return 0;
+        uint ink=wall.Pixel(x,y);
+        if(ink!=0)return ink;
+        return frame.World.RoomParts.TryGetValue(owner,out var panel) && panel.Fold!=null?Reveal(wall,x,y):0;
+    }
+
+    // Orbit and surface probes bind the same material, even for returns
+    // projected into empty space or behind another sprite.
+    internal uint Trim(int owner,IndoorWall.Trim trim,Vector3 point,Vector3 normal,float foundation,int x,int y,bool orbit)
+    {
+        if(trim.GlassTile<0 && normal.Z<.8f)return Sample(owner,point,normal,foundation);
+        if(!frame.World.Paint.ContainsKey(owner))return 0;
+        uint ink=Top(owner,trim,x,y,orbit);
+        return trim.GlassTile>=0 && orbit && (normal.Z<.8f || ink==0)
+            ?GlassRoomArt.WallInk(frame.World.Paint[owner],trim,point,foundation):ink;
+    }
+
     // The inside edge of a cut opening projects onto the transparent
     // part of the same tile. Continue its nearest painted rim across
     // the reveal without adding geometry to the opening.

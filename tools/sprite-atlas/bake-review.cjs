@@ -14,12 +14,12 @@ function pack(key,v,i){
  i.forEach((id,j)=>{assert(id>=0&&id<n);b.writeInt32LE(id,4+v.length+j*4)})
  models[key]=zlib.gzipSync(b).toString('base64')
 }
-assert(int()===2)
+assert(int()===3)
 const rise=int(),count=int();assert(count>=225)
 for(let k=0;k<count;k++){
  let key=str()+'#'+int(),n=int(),v=buf.subarray(cursor,cursor+n*12)
  cursor+=n*12
- let i=Array.from({length:256*6},()=>{let j=buf.readUInt16LE(cursor);cursor+=2;return j})
+ let i=Array.from({length:key.startsWith("stoneFlank#")?6:256*6},()=>{let j=buf.readUInt16LE(cursor);cursor+=2;return j})
  for(let j=0;j<i.length;j+=6)assert(i[j]===i[j+3]&&i[j+2]===i[j+4])
  pack(key,v,i)
 }

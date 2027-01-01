@@ -1084,7 +1084,6 @@ internal sealed partial class Survey : WorldPrimitives
         var fold=owner>=0 && scene.Proxies[owner].Art.Design==Design.RoomWall &&
             scene.Frame.World.RoomParts.TryGetValue(owner,out var panel)?panel.Fold:null;
         bool glassRim=roomTrim && trim.GlassTile>=0;
-        bool returnFace=roomTrim && !glassRim && normal.Z<.8f;
         bool glassFrame=owner>=0 && scene.Proxies[owner].Art.Design==Design.RoomWall && scene.Frame.World.FixtureGlazing.Contains(owner);
         if(owner>=0 && (!roomTrim && !glassFrame && scene.Proxies[owner].Art.Design!=Design.RoomWall && IndoorWall.Model(scene.Proxies[owner].Art.Design) && IndoorWall.Unpainted(normal) ||
             !artAngle && scene.Frame.Indoors && scene.Proxies[owner].Art.Kind==Kind.Furniture && normal.Y<-.6f))
@@ -1391,10 +1390,7 @@ internal sealed partial class Survey : WorldPrimitives
                     else
                     {
                         uint gateInk=sheet?.Gate!=null?sheet.Pixel(sx,sy):0;
-                        uint trimInk=returnFace?scene.RoomPaint!.Sample(owner,p,normal,foundation):
-                            roomTrim?scene.RoomPaint!.Top(owner,trim,sx,sy,!artAngle):0;
-                        if(glassRim && !artAngle && (normal.Z<.8f || trimInk==0))
-                            trimInk=GlassRoomArt.WallInk(scene.Frame.World.Paint[owner],trim,p,foundation);
+                        uint trimInk=roomTrim?scene.RoomPaint!.Trim(owner,trim,p,normal,foundation,sx,sy,!artAngle):0;
                         // The fitted channel is a single-valued surface in
                         // sprite space. Every rotation has the same painted
                         // UV, including the two different rock courses.

@@ -219,7 +219,7 @@ sealed class Workspace(string cache,string edits) : UIViewController
                     if(binary)return JsonSerializer.Serialize(new {headers=metadata,frame=frames.Publish(data)});
                     return JsonSerializer.Serialize(new {headers=metadata,data});
                 });
-                if(parts[0] is "/role" or "/save-meshes" or "/save-patterns")saved();
+                if(parts[0] is "/role" or "/save-lights" or "/save-meshes" or "/save-patterns")saved();
                 reply(new NSString(result),null!);
             }
             catch(Exception e){Console.WriteLine(e);reply(null!,new NSString(e.Message));}

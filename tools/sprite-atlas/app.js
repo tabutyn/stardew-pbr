@@ -173,6 +173,7 @@ function padZoom(canvas){
 /*TOUCH*/
 /*SCULPT*/
 /*ORBIT*/
+/*LIGHTS*/
 /*WORKSHOP*/
 function role(k,M=m){
  let l=Math.floor(k/M.N);let r=M.r[l][k%M.N],f=tile(k,M);
@@ -463,6 +464,7 @@ function resetMap(keep=false){
  S.replaceChildren(tab===0?terrainMap:graphics);
  $('filter').hidden=!!tab;$('newGroup').hidden=tab!==1;
  $('seasonbar').hidden=!!m.interior;
+ $('roomLights').hidden=!m.interior||!orbit.hosted;
  season=+($('season').dataset.last||'2');$('season').value=season;
  if(tab===0){
  choose('layer',layerOptions(),layer);

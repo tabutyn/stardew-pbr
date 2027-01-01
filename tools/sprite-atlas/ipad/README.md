@@ -2,6 +2,8 @@
 
 The iPad runs the same static map builder and survey renderer as the [desktop reviewer](../README.md). It opens **AbandonedJojaMart** with local maps. The Mac can be asleep and the iPad can be in airplane mode. The preview uses the maps and model catalog bundled at install time. Live save data, actors and current renovations are outside the preview.
 
+Use [Lights](../README.md#room-lights) on an interior to place and resize ceiling panels with touch or Pencil. Rebuild the app with the updated editor bundle and shared builder together. A saved layout works offline and syncs when the connection returns.
+
 ## First room
 
 1. Choose Background in **Layer** and tap (2, 2) to select #102. Switch to Buildings and tap the cell to select #17. Pencil taps work on buttons, lists and menus. **Merged** shows the drawing layers together. **Terrain** shows what the builder used.

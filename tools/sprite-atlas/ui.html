@@ -46,7 +46,7 @@ dialog{border:1px solid #d8e3dc;padding:24px;width:510px;max-width:90vw;color:va
 #aside .checker{background:repeating-conic-gradient(#203631 0% 25%,#29433d 0% 50%) 50%/20px 20px}
 #aside #other:not([hidden]){display:flex}
 #aside #jump{padding:5px}
-#actions:has(#newGroup[hidden]){display:none}
+#actions:not(:has(button:not([hidden]))){display:none}
 #aside #place{font-size:13px}
 #aside #prev,#aside #next{font-size:19px;line-height:18px;padding:6px 10px}
 #aside #jump{width:100%}
@@ -115,11 +115,24 @@ dialog{border:1px solid #d8e3dc;padding:24px;width:510px;max-width:90vw;color:va
 <label id="layerbar"><span class="eyebrow">Layer</span><select id="layer" aria-label="Layer" title="Merged shows the layered artwork. Terrain shows the builder’s source for each pixel."></select></label>
 <button id="colors">Role tint</button><button id="numbers">Tile IDs</button></div>
 <div id="tools" class="row tight"></div>
-<div class="row tight" id="actions"><button id="newGroup" hidden>+ New object</button></div></div>
+<div class="row tight" id="actions"><button id="roomLights" hidden>Lights</button><button id="newGroup" hidden>+ New object</button></div></div>
 <div id="editBar" class="row" hidden><span class="grow" id="editCount"></span><select id="editLayer"></select><button id="cancelGroup">Cancel</button><button class="primary" id="saveGroup">Start modeling</button></div>
 <div id="stage"><div id="scene"><svg id="terrainMap" xmlns="http://www.w3.org/2000/svg" width="100%" height="100%" aria-label="Interactive map"><g id="world"><image id="land" style="image-rendering:pixelated"/></g><g id="selection"></g><g id="labels"></g></svg></div><div id="zoom"><button id="minus" aria-label="Zoom out">−</button><button id="scale" title="Actual size">Fit</button><button id="plus" aria-label="Zoom in">+</button><button id="fit">Fit map</button><button id="fitSelection" disabled>Fit selection</button></div><div id="hud"></div></div>
 </section><aside class="panel" id="aside"></aside></main>
 <dialog id="dialog"><div class="row spread"><h2 id="dialogTitle"></h2><button id="close" class="mini">Close ×</button></div><div id="dialogBody"></div></dialog>
+<dialog id="lightEditor" aria-labelledby="lightTitle">
+ <header class="row spread"><h2 id="lightTitle">Ceiling lights</h2><button id="lightCancel">Cancel</button></header>
+ <div id="lightStage"><canvas id="lightMap" aria-label="Room map. Tap to add a light or drag to move one."></canvas></div>
+ <div id="lightBar" class="row">
+  <select aria-label="Selected light" id="lightPick"></select>
+  <label>X <input id="lightX" type="number" inputmode="numeric" min="0"></label>
+  <label>Y <input id="lightY" type="number" inputmode="numeric" min="0"></label>
+  <label>Size <input id="lightSize" type="number" inputmode="numeric" min="4" max="96" step="2"> px</label>
+  <button id="lightDelete">Remove</button><button id="lightUndo">Undo</button>
+  <button id="lightSave" class="primary">Save lights</button>
+ </div>
+ <div id="lightStatus" role="status"></div>
+</dialog>
 <!--WORKSHOP-->
 <div id="toast" hidden></div>
 <script>

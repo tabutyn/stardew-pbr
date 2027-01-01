@@ -321,20 +321,13 @@ internal sealed partial class DeveloperPanel
         void Change(CeilingLamp next)=>Set(RenderSettings.Current with {Ceiling=next});
         ActionRow("Isolate ceiling light",()=>Set(s with {IsolateCeiling=!s.IsolateCeiling}),s.IsolateCeiling?"On":"Off");
         if(!s.Fixtures && !s.IsolateCeiling)ActionRow("Fixture lights",()=>Set(s with {Fixtures=true}),"Enable");
-        ActionRow("Panel layout",()=>Change(lamp with {Grid=lamp.Grid%3+1}),$"{lamp.Grid} x {lamp.Grid}");
+        rows.Add(new("Atlas lights",Value:(live.ReviewFrame?.World.CeilingRooms.Length??0).ToString()));
         ActionRow("Emitter",()=>Change(lamp with {Shape=Next(lamp.Shape)}),lamp.Shape switch {
             CeilingShape.Twin=>"Two strips",_=>lamp.Shape.ToString()});
         void Slider(string name,int current,int min,int max,string unit,Func<CeilingLamp,int,CeilingLamp> apply)=>
             rows.Add(new(name,Value:current+unit,Fraction:(current-min)/(float)(max-min),
                 Slide:f=>Change(apply(RenderSettings.Current.Ceiling,min+(int)MathF.Round((max-min)*f)))));
-        Slider("Panel size",lamp.Size,4,CeilingLamp.MaxSize," px",(a,v)=>a with {Size=v});
-        if(live.ReviewFrame?.World.CeilingRooms is {Length:>0} rooms)
-        {
-            var sizes=rooms.Select(r=>r.FittedSize(lamp)).ToArray();
-            if(sizes.Min()<lamp.Size)
-                rows.Add(new("Fitted size",Value:sizes.Min()==sizes.Max()?$"{sizes.Min()} px":$"{sizes.Min()} - {sizes.Max()} px"));
-        }
-        Slider("Room power",lamp.Power,0,CeilingLamp.MaxPower,"%",(a,v)=>a with {Power=v});
+        Slider("Panel power",lamp.Power,0,CeilingLamp.MaxPower,"%",(a,v)=>a with {Power=v});
         ActionRow("Color",()=>Change(lamp with {Tint=Next(lamp.Tint)}),lamp.Tint.ToString());
         if(lamp.Tint==CeilingTint.Custom)
         {

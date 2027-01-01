@@ -499,13 +499,7 @@ internal static class OrbitArt
         var f=scene.Frame;
         if(owner>=0 && IndoorWall.Model(f.Sprites[owner].Design))
         {
-            if(scene.RoomPaint?.Face(owner,x,y) is uint coat && coat!=0)return coat;
-            if(f.World.Paint.TryGetValue(owner,out var wall))
-            {
-                if(wall.Pixel(x,y) is uint ink && ink!=0)return ink;
-                if(f.World.RoomParts.TryGetValue(owner,out var panel) && panel.Fold!=null &&
-                    RoomFinishes.Reveal(wall,x,y) is uint rim && rim!=0)return rim;
-            }
+            if(scene.RoomPaint?.Wall(owner,x,y) is uint coat && coat!=0)return coat;
             if((uint)x<scene.W && (uint)y<scene.H && f.Owner[y*scene.W+x]==owner)
                 return Rgb(f,y*scene.W+x);
             return 0xff808080u;

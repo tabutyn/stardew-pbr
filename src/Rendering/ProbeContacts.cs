@@ -602,7 +602,7 @@ internal sealed unsafe partial class ShadowDevice
         Unit(9);
         Allocate(areaSites,sheet.Light.W,sheet.Light.H,false);
         Allocate(areaDirections,sheet.Light.W,sheet.Light.H,false);
-        int samples=Math.Clamp(48/(lamp.Grid*lamp.Grid),8,48);
+        int samples=room.Frame.World.CeilingRooms.Any(r=>r.ManualSize>0)?48:Math.Clamp(48/(lamp.Grid*lamp.Grid),8,48);
         four(V("panelInfo"),sources.Length,room.PanelHeight,(int)lamp.Shape,samples);
         bool masked=PreparePanelMasks(data,map,sheet.Light.W,sources,samples);
         V3("panelMin",partial?map.PanelMin-new Vector3(2):Vector3.One);

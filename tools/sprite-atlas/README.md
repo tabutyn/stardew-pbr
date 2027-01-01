@@ -5,6 +5,14 @@ For the installed app, see [iPad editing, offline rebuilds and Cloudflare sync](
 1. In maps run `dotnet run --project Survey.csproj -c Release -p:GamePath="<game>" -- "<game>/Content"`. An optional second argument is a JSON dictionary of cliff groups by sheet family for the legacy labels.
 2. Return to this directory. Run `node pack.cjs`, `node bake-review.cjs` and `node bundle.cjs`. Open farm-sprite-review.html. A current Chromium browser works offline.
 
+## Room lights
+
+Choose an interior in the hosted Atlas or on iPad. Select **Lights** and tap the room to place a panel. Drag its numbered handle or enter X and Y in map pixels. One tile is 16 pixels. The square outline shows its footprint. Size accepts even values from 4 to 96. Select a light by number to move overlapping panels, undo a change or remove the selected panel. **Save lights** publishes the layout. **Cancel** leaves the original in place.
+
+Each interior map has an independent layout of up to 24 panels. A layout applies to all instances of that map. For example, FarmHouse, FarmHouse1 and FarmHouse2 are separate. The map preview uses the installed artwork. Review lighting in the game, where the current occupants and furnishings cast shadows. After saving, the game reloads the layout on its next Atlas check. Shape, tint and power are shared graphics settings. Window light and in-game fixtures still work in an empty room.
+
+The optional `terrain-roles.lights.json` file lives beside the role library. Each map syncs as a separate item under `drawing/lights/`. Update both builders before syncing. An outdated editor must reload if the same map changes elsewhere. Removing the last panel clears that map.
+
 **Objects** lists the models you have drawn on the current map. It starts empty. Use the [modeling workflow](#drawing-floors-and-connected-objects) in the hosted Atlas to make one. The standalone HTML has no private drawings or saved roles.
 
 ## Comparing map layers

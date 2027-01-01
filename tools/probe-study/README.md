@@ -1,5 +1,34 @@
 # Probe performance and redesign
 
+## Window and outdoor frame audit
+
+On Windows, GTX 1080, Adaptive 4 × 32 × 5, aperture on, cursor orb off. The figures below include the actual frame intervals in an offline copy. The GPU column spans the mod's timed GPU work. Submission, rendering and presentation overlap, so adding the CPU and GPU times would overcount. A long GPU interval can also include a wait for new commands. The 60 FPS target is 16.67 ms per frame.
+
+| Route | Frames | Average FPS | Median ms | p95 ms | p99 ms | Mean GPU ms |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| FarmHouse1 window, empty ceiling | 430 | 60.02 | 16.64 | 18.22 | 19.30 | 9.65 |
+| Same walk, one panel | 430 | 59.58 | 16.65 | 17.74 | 18.82 | 10.77 |
+| Same walk, four panels | 430 | 58.78 | 16.63 | 19.38 | 33.21 | 13.59 |
+| Farm west at 100% | 337 | 34.49 | 27.73 | 37.16 | 55.43 | 21.84 |
+| Farm east at 75% | 333 | 27.40 | 34.74 | 50.36 | 62.93 | 26.06 |
+| Farm stationary at 75% | 210 | 34.88 | 29.13 | 42.53 | 46.04 | 20.33 |
+
+**Window.** The furnished 7:30 AM test paces the same stretch at y=352 game units and x=540–604, including pose changes. Each run discards 130 frames for the layout reload. All manual panels use 48 samples, 48 px width and the same individual power. The temporary layouts were removed. The prior build's automatic four-panel pass measured 17.28 ms on average and 19.33 ms p95. Its placement and power distribution differ from the manual run.
+
+With four manual panels, ceiling work averaged 3.32 ms, other direct lighting 2.40 ms and probe work 4.57 ms. Nine of 419 matched GPU intervals exceeded 16.67 ms. On those intervals the global gather rose from 0.22 to 2.40 ms, local gather from 1.21 to 2.04 ms and the cascade slice from 1.99 to 2.41 ms. Panel rays went from 2.25 to 2.30 ms. The empty ceiling still misses the pacing target. One single-panel frame took 79.69 ms, with 62.29 ms between acquiring the graphics context and the first shading timestamp. That interval covers light resolution and timing instrumentation. It does not establish which call stalled. No reported collection pause exceeded 3 ms on this repeat. Rare much longer application stalls occurred on an earlier run. More tracing of waits and presentation is needed.
+
+**Farm.** The outdoor baseline uses af4730fd, walking across row 18 between tiles 62 and 30 and reversing at the wider zoom. The first ten frames of each leg are omitted. The two directions and different visible objects confound a direct zoom comparison. The visible frame grows from 546 × 336 to 706 × 426, while the probe coverage is already sized for 75% zoom. At 75% while moving, probe work averaged 8.48 ms including 4.13 ms local gather, 2.08 ms global gather and 1.75 ms cascade tracing. Direct lighting used 5.04 ms. Pose, final shading and lens used 1.74, 1.75 and 1.42 ms. CPU submission averaged 16.52 ms and reached 26.75 ms p95. All 327 matched GPU intervals were over budget. Even standing still cost 9.11 ms of probe work.
+
+Moving the surface region adds a second, intermittent problem. At 100% the nine shifts averaged 63.35 ms per frame versus 28.06 ms on other matched frames. The largest 176.92 ms frame spent 135.63 ms moving the region. At 75%, seven shifts averaged 57.71 ms versus 36.11 ms. A scheduling change alone cannot recover the steady outdoor deficit.
+
+### Plan for consistent 60 FPS
+
+1. **Measure presentation and remove waits.** Timestamp each side of context changes, timer query retrieval, buffer reuse and present. Read completed GPU queries asynchronously. Verify long stalls in a repeat with instrumentation disabled. Aim for less than 12 ms of CPU submission and 13 ms of GPU work at p95 to leave time for the base game.
+2. **Prepare the next strip while walking.** In ProbeSolids.Move, prepare incoming world pages and their interpolation border off the render thread. Reuse stationary cells and queue only changed uploads. Swap complete pages together, retain the previous set through a reversal and measure memory at 75% zoom. Target under 2 ms of foreground work per shift.
+3. **Stop shading unchanged receivers.** Track changes to occluders, emitters, sunlight and old and new actor footprints in LightSurfaces. Reuse stationary visibility, material and light contributions. Recompute every affected pixel including furniture shadows, off-screen casters and both sides of a window. Batch pose and receiver transfers.
+4. **Schedule both gathers together.** In Receive and GatherRuns, coalesce dirty rows, reuse unchanged interpolation weights, and schedule global rows around urgent local bounce work. Publish a contiguous completed neighborhood. Preserve every direction, sample, bounce and grid level. Track the time to first response and full convergence to catch deferred lighting lag.
+5. **Validate end to end.** Replay both directions at both zooms, stop, reverse, turn in the sunbeam, change the time and move furniture. Compare with full tracing at matching bounce counts, including hidden surfaces. Require unchanged shadow masks and direct colors, no increased indirect error or response latency, and sustained p95 and p99 under 16.67 ms. Record worst hitches separately. The table above is the baseline for these targets.
+
 **Choose Adaptive in X → Graphics → Probe grid** for independent block updates and directional diffuse light. The four presets appear above the custom settings. Select a preset and choose **Apply grid**. Adaptive is the startup default. **Fast grid**, **Balanced** and **Full reference** retain the six-axis method for comparison. An unsafe allocation leaves the current grid running.
 
 **Inspecting local updates.** In **Probe images → Surface probes**, select **Room → Incoming** and pin a lit surface near a moving actor. The readout shows the block index and how many local updates have elapsed since publication. The global counter can be unchanged while this probe changes. **Base SH9** means the point has no finer block. The cube inspector shows the underlying cascades. A directory entry tells you where the point is resident. A blocked interpolation path may still use the coarse estimate.

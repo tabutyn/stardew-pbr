@@ -104,8 +104,17 @@ internal static class IndoorChecks
             if(Glass(x,y))front[1+y*16+x]=Vector4.One;
         }
         world.FrontGlass=new(front);
+        world.RoomLinings=new Dictionary<(string,int),uint[]>{
+            [("towninterior",48)]=Enumerable.Repeat(0xff336699u,16*48).ToArray()};
         var room=new Scene(new Frame(w,h,new byte[w*h*3],owners,sprites,Array.Empty<Vector2>())
             {Indoors=true,World=world});
+        var back=new MeshBuilder();
+        back.Quad(new(48,128,0),new(64,128,0),new(64,128,16),new(48,128,16));
+        var model=new[]{new ModelInstance(back.Finish(),default,4)};
+        var probes=new ProbeSolids(ProbeLattice.Create(room,model),model,room,new(0,0,w,h));
+        check(Enumerable.Range(0,probes.FixedCount).Count(i=>probes.PaintData[4*i+3].Y==4 &&
+            probes.PaintData[4*i+1]==new Vector4(.6f,.4f,.2f,0))==256,
+            "the hidden wall returns its own room lining to every probe even with a black camera image");
         check(room.FrontOpen && room.RearOpen,"the transmission mask opens the structural wall, trim and furniture together");
         check(new[]{3,4}.All(id=>room.Proxies[id].Mesh!.WorldFaces.Count(f=>f.CastsShadow && f.Normal.Z>.99f)==2),
             "window cuts retain the rear and front trim tops above the pane and crossbar");
@@ -141,6 +150,28 @@ internal static class IndoorChecks
               Enum.GetValues<CeilingShape>().Select(s=>new MountedPanel(center,24,1).Mask(s).Sum()).Distinct().Count()==layouts.Length &&
               !CeilingPanel.Samples(center,light with {Power=0}).Any(),
               "four distinct ceiling footprints conserve RGB power and power zero removes every source");
+        var library=new RoomLightStore(Path.Combine(Path.GetTempPath(),Guid.NewGuid()+".json"));
+        try
+        {
+            check(!library.Refresh() && !library.Place("Maps/FarmHouse1",default).Any() &&
+                !room.FixedLights.Any(p=>p.Ceiling),"room detection never inserts a ceiling fixture");
+            File.WriteAllText(library.FilePath,"{\"farmhouse1\":[{\"x\":120,\"y\":80,\"size\":36}]}");
+            var applied=library.Refresh();
+            var source=library.Place("Maps\\FarmHouse1.xnb",new(16,32)).Single();
+            var authored=source.Place(light with {Grid=3,Size=96}).Single();
+            check(applied && !library.Refresh(true) && library.Place("FarmHouse",default).Length==0 &&
+                authored==new MountedPanel(new(104,48),36,1),
+                "a saved center follows the map origin and upgrade, independent of an old automatic grid");
+            File.WriteAllText(library.FilePath,"{\"farmhouse1\":[{\"size\":-4}]}");
+            bool rejected=false;
+            try{library.Refresh(true);}catch(InvalidDataException){rejected=true;}
+            check(rejected && library.Place("farmhouse1",new(16,32)).Single()==source,
+                "a malformed light edit preserves the last usable layout");
+            File.Delete(library.FilePath);
+            check(library.Refresh() && library.Layouts.Count==0,"removing a light library clears active fixtures");
+        }
+        finally{File.Delete(library.FilePath);}
+
         var floorTiles=(from y in Enumerable.Range(0,10) from x in Enumerable.Range(0,12)
                         where y>=4 || x<3 select (X:x,Y:y)).ToHashSet();
         var mount=CeilingPanel.Rooms(floorTiles,true).Single();

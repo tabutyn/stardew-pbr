@@ -28,18 +28,25 @@ internal sealed record CeilingLamp
 // fixtures over the bounding box of a floor with missing corners.
 internal readonly record struct CeilingRoom(Vector2 Center,Vector2 Span)
 {
+    internal int ManualSize {get;init;}=0;
     // Reserve one tile along the perimeter of a multi-panel room for
     // wall trim and overhangs. Narrow rooms retain at least n/(n+1)
     // of their usable span. Neither camera nor crop affects placement.
     Vector2 Pitch(int n)=>n==1?Span:Vector2.Max(Span/(n+1),(Span-new Vector2(32))/n);
     internal int FittedSize(CeilingLamp lamp)
     {
+        if(ManualSize>0)return ManualSize;
         var pitch=Pitch(lamp.Grid);
         return Math.Clamp((int)MathF.Min(pitch.X,pitch.Y)-4,4,lamp.Size);
     }
     internal IEnumerable<MountedPanel> Place(CeilingLamp lamp)
     {
         if(lamp.Power==0)yield break;
+        if(ManualSize>0)
+        {
+            yield return new(Center,ManualSize,1);
+            yield break;
+        }
         int n=lamp.Grid;
         var pitch=Pitch(n);
         int size=FittedSize(lamp);

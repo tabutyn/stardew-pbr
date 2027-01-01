@@ -1,0 +1,12 @@
+#lightEditor[open]{display:flex;flex-direction:column;gap:12px;box-sizing:border-box;width:min(95vw,1100px);height:90vh;max-height:94dvh;padding:16px}
+#lightEditor h2{margin:0}
+#lightStage{flex:1;min-height:120px;display:grid;place-items:center;background:#101615;border-radius:10px;overflow:hidden}
+#lightMap{display:block;cursor:crosshair;touch-action:none;image-rendering:pixelated}
+#lightBar{flex-wrap:wrap;gap:10px}
+#lightBar label{display:flex;gap:5px;align-items:center}
+#lightBar input{width:5em;padding:8px 4px}
+#lightPick{width:auto;min-width:110px}
+#lightSave{margin-left:auto}
+#lightStatus{min-height:1.4em;font-size:14px}
+#lightEditor button,#lightPick{min-height:40px}
+#lightEditor::backdrop{background:#101817aa}

@@ -170,6 +170,8 @@ internal partial class Survey
             {
                 switch(path)
                 {
+                    case "/lights": return LightLibrary(null);
+                    case "/save-lights": return LightLibrary(Read<LightEdit>());
                     case "/patterns": return Library(null);
                     case "/save-patterns": return Library(Read<PatternEdit>());
                     case "/meshes": return MeshLibrary(null);
@@ -221,7 +223,7 @@ internal partial class Survey
         var builder=new Builder();
         string status="Local library";
         // Include edits accepted by another tab or a separate desktop host.
-        static string Generation()=>string.Join("/",new[]{SpriteAssignments.DefaultPath,sculpts.FilePath,patterns.FilePath}
+        static string Generation()=>string.Join("/",new[]{SpriteAssignments.DefaultPath,sculpts.FilePath,patterns.FilePath,lights.FilePath}
             .Select(path=>File.GetLastWriteTimeUtc(path).Ticks));
         void Status(string message)
         {
@@ -268,7 +270,7 @@ internal partial class Survey
                     continue;
                 }
                 byte[] data=builder.Run(request.Url.AbsolutePath,request.InputStream,response.Headers);
-                if(request.Url.AbsolutePath is "/role" or "/save-patterns" or "/save-meshes")
+                if(request.Url.AbsolutePath is "/role" or "/save-lights" or "/save-patterns" or "/save-meshes")
                 {
                     if(sync!=null){Status("Saved locally · syncing…");sync.Notify();}
                 }
