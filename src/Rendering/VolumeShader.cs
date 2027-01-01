@@ -394,14 +394,19 @@ vec4 receiveAt(vec2 p) {
     if(s.x+s.y*1024.>=liveSize.z)return vec4(0.);
     vec4 info=recordAt(s,0.);
     if(info.w==0. || info.w==3.)return vec4(0.);
-    if(stage==12){
-        vec3 p8=(info.xyz-blockOrigin)/pitch-4.;
-        float radius=newBlock!=0?5.:4.;
-        if(any(greaterThan(abs(p8-8.*updated),vec3(radius))) &&
-            any(greaterThan(abs(p8-8.*retired),vec3(radius))))discard;
-    } else if(info.w>=4. && retainReturn.z>0.){
-        float xy=recordAt(s,3.).z;
-        if(insideRect(vec2(mod(xy,cells.x),floor(xy/cells.x)),retainReturn))discard;
+    if(stage>=12){
+        bool changed=stage!=12;
+        if(changed && info.w>=4. && retainReturn.z>0.){
+            float xy=recordAt(s,3.).z;
+            changed=!insideRect(vec2(mod(xy,cells.x),floor(xy/cells.x)),retainReturn);
+        }
+        if(!changed){
+            if(stage==13)discard;
+            vec3 p8=(info.xyz-blockOrigin)/pitch-4.;
+            float radius=newBlock!=0?5.:4.;
+            if(any(greaterThan(abs(p8-8.*updated),vec3(radius))) &&
+                any(greaterThan(abs(p8-8.*retired),vec3(radius))))discard;
+        }
     }
     vec4 face=recordAt(s,2.);
     float side=mod(p.x,2.)>.5?-1.:1.;
@@ -686,7 +691,13 @@ vec4 projectContact(vec2 p) {
 }
 void main() {
     vec2 p=floor(gl_FragCoord.xy);
-    if(stage==9 || stage==12){ADD=vec4(-1.);MULT=receiveAt(p);return;}
+    if(stage==9 || stage>=12){
+        ADD=vec4(-1.);
+        vec4 light=receiveAt(p);
+        MULT=light;
+        if(stage>=12)ADD=light;
+        return;
+    }
     if(stage==10){MULT=localRay(p);return;}
     if(stage==8){MULT=panelAt(p);return;}
     if(stage==7){MULT=projectContact(p);return;}

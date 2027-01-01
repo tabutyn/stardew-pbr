@@ -60,7 +60,9 @@ internal sealed unsafe partial class ShadowDevice
             linkRead.W==width && linkRead.H==height;
         if(!valid)linkReady=false;
         long need=16L*width*height;
-        linkActive=!DisableLinks && !analyticPlane && map.Epoch<1048576 &&
+        // Full reference deliberately recomputes every ray and keeps its
+        // existing memory ceiling. It is the independent comparison path.
+        linkActive=Quality!=ProbeQuality.Standard && !DisableLinks && !analyticPlane && map.Epoch<1048576 &&
             (valid || need<GridBudget/4);
         if(!linkActive)
         {

@@ -516,6 +516,7 @@ internal sealed unsafe partial class ShadowDevice
         triple(V("priorWeight"),PreviousReturn,0,0);
     }
     internal int ReceptionRow=>receiveRow;
+    internal static int ReturnStage(bool changed,bool local)=>local?(changed?14:12):changed?13:0;
     const int ReceiveBatch=112;
     bool Receiving=>volumeReady && !analyticPlane && StartingSweep && gatheredCycle!=VolumeIterations &&
         contacts!=null && (nextIncoming.Id!=0 || GridBudget>(256L<<20));
@@ -531,27 +532,28 @@ internal sealed unsafe partial class ShadowDevice
             returnFramesLeft=0;
         }
         if(returnFramesLeft>0)returnFramesLeft--;
-        number(V("stage"),9);
-        // A dirty row may also contain stable ground. Preserve its old
-        // irradiance until the entire next field has been evaluated.
+        // Each row has one union of pending work. If both sides of a
+        // fade need the same fresh value, one fragment writes both targets.
+        bool[]? local=full?null:LocalSchedule(map);
+        int paired=returnFramesLeft>0?map.Rows:partial?receiveRow:0;
+        int Work(int row)=>full?9:ReturnStage(map.NewerPaint(row,gatheredEpoch),local?[row]==true);
         V4("retainReturn",full?default:gatheredRegion.Bounds);
         for(int row=0;row<map.Rows;)
         {
-            if(!full && !map.NewerPaint(row,gatheredEpoch)){row++;continue;}
-            int first=row++;
-            while(row<map.Rows && (full || map.NewerPaint(row,gatheredEpoch)))row++;
-            DrawProbe(0,first,w,row-first,-1,incomingSites,full && linkActive?linkWrite:null);
-            // A slot written earlier in this batch might now be occupied
-            // by a different pose. Synchronize that part of both buffers.
-            int paired=returnFramesLeft>0?row:partial?Math.Min(receiveRow,row):0;
-            if(first<paired)DrawProbe(0,first,w,paired-first,-1,nextIncoming);
+            int mode=Work(row);
+            if(mode==0){row++;continue;}
+            int first=row++,limit=first<paired?paired:map.Rows;
+            while(row<limit && Work(row)==mode)row++;
+            number(V("stage"),mode);
+            DrawProbe(0,first,w,row-first,-1,incomingSites,
+                full && linkActive?linkWrite:first<paired?nextIncoming:null);
         }
-        if(!full)ReceiveLocal(map,w,partial);
         pendingBlock=null;
         gatheredRegion=map.Region;
         gatheredEpoch=map.Epoch;gatheredLayout=map.Layout;gatheredHeight=h;
         if(partial)
         {
+            number(V("stage"),9);
             V4("retainReturn",default);
             if(receiveRow==0)
             {

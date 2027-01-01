@@ -317,6 +317,9 @@ internal static class ProbeChecks
             "camera ring scrolls both axes and preserves actor patch addresses without copying receiver records");
         var aGrid=new ProbeLattice(192,192,0,72,1,true,ProbeQuality.Adaptive);
         var bGrid=new ProbeLattice(192,192,0,72,1,true,ProbeQuality.Adaptive).At(43,21);
+        check(ShadowDevice.ReturnStage(false,false)==0 && ShadowDevice.ReturnStage(false,true)==12 &&
+            ShadowDevice.ReturnStage(true,false)==13 && ShadowDevice.ReturnStage(true,true)==14,
+            "local, edited and overlapping surface rows use one schedule");
         var dependencies=new SurfaceLinks(aGrid,192,192);
         dependencies.Touch(new(80,80,2),new(81,81,6),1027);
         check(dependencies.Changes[4*12+4]==new Vector4(3,1,0,0) && dependencies.Changes[0]==default,
@@ -1556,6 +1559,7 @@ internal static class ProbeChecks
                 $"changing a farmer's coat reaches the existing local floor before the global merge ({hueChange:G4})");
             gpu.SelectSheet(SiteLayer.Ceiling,SiteValue.Incoming,0);
             for(int i=0;i<2*ProbeQuality.Adaptive.Steps;i++)Draw();
+            check(gpu.LinkPublications>0,"adaptive lighting publishes static link masks with full surface returns");
             check(gpu.VolumeIterations>0 && gpu.LocalCount>0 && gpu.VolumeBytes>LocalProbes.Bytes &&
                 gpu.Picture!.Pixels.Any(p=>p.X>0 && float.IsFinite(p.X)),
                 "the coarse SH9 sweep continues to light the hidden ceiling during local updates");

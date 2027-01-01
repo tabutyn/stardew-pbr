@@ -331,9 +331,9 @@ internal sealed unsafe partial class ShadowDevice
     }
     // Return the finished neighborhood on the following exchange. Keep the
     // previous and next whole-field receivers coherent even mid-handoff.
-    void ReceiveLocal(ProbeSolids map,int width,bool partial)
+    bool[]? LocalSchedule(ProbeSolids map)
     {
-        if(patches==null || pendingBlock is not {} job)return;
+        if(patches==null || pendingBlock is not {} job)return null;
         var p=patches.Corner(job.Key);
         Vector3? old=!job.Retire && job.Removed is {} retired?patches.Corner(retired):null;
         // Admission and eviction also change the one-cell blend strip
@@ -343,16 +343,6 @@ internal sealed unsafe partial class ShadowDevice
         number(V("newBlock"),job.Changed?1:0);
         V3("updated",job.Key.Index);
         V3("retired",job.Removed?.Index??job.Key.Index);
-        number(V("stage"),12);
-        for(int y=0;y<map.Rows;)
-        {
-            if(!rows[y]){y++;continue;}
-            int start=y++;
-            while(y<map.Rows && rows[y])y++;
-            DrawProbe(0,start,width,y-start,-1,incomingSites);
-            int paired=returnFramesLeft>0?y:partial?Math.Min(receiveRow,y):0;
-            if(paired>start)DrawProbe(0,start,width,paired-start,-1,nextIncoming);
-        }
-        number(V("stage"),9);
+        return rows;
     }
 }
