@@ -24,6 +24,25 @@ internal static class BuildingModels
         return match;
     }
 
+    internal sealed record Footprint(int X,int Y,int Width,int Height,string Type);
+
+    internal static Footprint? Attachment(Footprint[] sites,MapWindow area,
+        float left,float top,float right,float bottom,bool painted)
+    {
+        float center=(left+right+2*area.X)/32;
+        float nearest=float.PositiveInfinity;
+        Footprint? match=null;
+        foreach(var b in sites)
+        {
+            float diff=Math.Abs(b.Y+b.Height-(bottom+area.Y)/16);
+            if(center<b.X || center>b.X+b.Width || diff>=3.01f || diff>nearest)continue;
+            if(painted && !Designs.FootprintMatches(center,right-left,bottom-top,diff,b.X,b.Width,b.Height))continue;
+            match=diff==nearest?null:b;
+            nearest=diff;
+        }
+        return match;
+    }
+
     internal static bool Supports(Design d)=>d is Design.House or Design.Cottage or Design.Manor
         or Design.Cabin or Design.StoneCabin or Design.Lodge or Design.Trailer
         or Design.Barn or Design.LargeBarn or Design.DeluxeBarn or Design.Coop or Design.BigCoop or Design.DeluxeCoop

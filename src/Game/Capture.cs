@@ -903,7 +903,8 @@ internal sealed partial class Capture
         }
     }
     readonly record struct Draw(Atlas Texture,Rectangle Clip,Vector2 Origin,Vector2 Right,
-        Vector2 Down,Vector2 Uv,Vector2 Span,Color Tint,BuildingModels.Instance? Building=null)
+        Vector2 Down,Vector2 Uv,Vector2 Span,Color Tint,BuildingModels.Instance? Building=null,
+        BuildingModels.Footprint? Attachment=null)
     {
         internal (Vector2 Low,Vector2 High) Bounds=>(
             Origin+Vector2.Min(Vector2.Zero,Right)+Vector2.Min(Vector2.Zero,Down),
@@ -917,13 +918,12 @@ internal sealed partial class Capture
                 Math.Min(h,Math.Min(Clip.Bottom,(int)MathF.Ceiling(hi.Y)))-y);
         }
     }
-    readonly record struct Building(int X,int Y,int Width,int Height,string Type);
 
     sealed record Item(string Name,string QualifiedItemId,bool Chest,bool Fence,bool Big,Atlas? Loose,SprinklerStyle Sprinkler=default);
     readonly Dictionary<(int,int),Item> items=new();
     readonly Dictionary<(int,int),(string? Sheet,bool Raised,SpriteProfiles.CropForm Profile)> crops=new();
     readonly MapBuildings.Floor[] floors;
-    readonly Building[] buildings;
+    readonly BuildingModels.Footprint[] buildings;
     readonly Rectangle[] ponds;
     readonly V2[] lights;
     readonly TileInfo[] tileData;
@@ -1133,7 +1133,7 @@ internal sealed partial class Capture
                 return light;
             })
             .Where(p=>p.X>=0&&p.Y>=0&&p.X<w&&p.Y<h).ToArray();
-        buildings=farm.buildings.Select(b=>new Building(b.tileX.Value,b.tileY.Value,
+        buildings=farm.buildings.Select(b=>new BuildingModels.Footprint(b.tileX.Value,b.tileY.Value,
             b.tilesWide.Value,b.tilesHigh.Value,b.buildingType.Value??"")).ToArray();
         ponds=buildings.Where(b=>b.Type=="Fish Pond" && b.Width==5 && b.Height==5)
             .Select(b=>new Rectangle(b.X*16-region.X,b.Y*16-region.Y,80,80)).ToArray();
@@ -1653,7 +1653,7 @@ internal sealed partial class Capture
                 if(dist<best){best=dist;placed=cell.Owner;}
             }
         }
-        var kind=Classify(tex.Name,(int)MathF.Round(xy.X),(int)MathF.Round(xy.Y),hi.Y-lo.Y,tx,ty,item);
+        var kind=q.Building?.Kind??Classify(tex.Name,(int)MathF.Round(xy.X),(int)MathF.Round(xy.Y),hi.Y-lo.Y,tx,ty,item);
         if(r.X==16 && s.Y==16 && r.Y==0 && s.X==0 && (uint)tx<(w+15)/16 && (uint)ty<(h+15)/16 &&
             ((world.Tidal?.ContainsKey(ty*((w+15)/16)+tx)==true) &&
                 tex.Name.StartsWith("maps/") && tex.Name!="maps/springobjects" ||
@@ -2085,8 +2085,19 @@ internal sealed partial class Capture
             buildingRoot=world.BuildingRoots[native.Owner];
             tx=buildingRoot.Value.X;ty=native.Foot/16;
         }
-        else if(painted || tex.Name.StartsWith("buildings/"))
-            (model,buildingRoot,tx,ty,anchor,depth)=FallbackBuilding(painted,tex,lo,hi,xy,k,model,tx,ty,anchor,depth);
+        else if(painted || tex.Name.StartsWith("buildings/",StringComparison.Ordinal))
+        {
+            if(!painted && tex.Name!="buildings/fish pond" && (k!=Kind.Prop || tex.Name!="buildings/mill"))
+                model=Designs.Building(tex.Name[10..],(int)MathF.Round(xy.Y));
+            if(q.Attachment is { } b)
+            {
+                if(painted)model=Designs.Building(b.Type.ToLowerInvariant(),(int)MathF.Round(xy.Y));
+                buildingRoot=(b.X,b.Y);
+                tx=b.X;ty=b.Y+b.Height-region.Y/16;
+                anchor=ty*16;depth=b.Height*16;
+            }
+            if(painted && model==Design.None){tx=(int)lo.X;ty=(int)lo.Y;}
+        }
         else if(k is not (Kind.Chest or Kind.Machine or Kind.Tree or Kind.Canopy or Kind.Railing)){tx=(int)lo.X;ty=(int)lo.Y;}
         bool torchFlame=false;
         if(k==Kind.Torch && (tex.Cursors || tex.Name=="maps/springobjects") && hi.X-lo.X<=8)

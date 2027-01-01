@@ -14,7 +14,11 @@ internal sealed partial class Capture
 
     void ReadObjectAssets(GameLocation location,Func<Texture2D,Atlas> read)
     {
-        if(location is not Farm)return;
+        if(location is not Farm)
+        {
+            BindBuildings(null);
+            return;
+        }
         var buildingFrames=new Dictionary<Atlas,List<BuildingModels.Instance>>();
         var recorded=draws.Select(d=>(d.Texture,(int)MathF.Round(d.Origin.X),(int)MathF.Round(d.Origin.Y),
             (int)MathF.Round(d.Right.X),(int)MathF.Round(d.Down.Y))).ToHashSet();
@@ -69,16 +73,7 @@ internal sealed partial class Capture
             designs.Add(id,design);
         }
 
-        if(buildingFrames.Count!=0)
-        for(int i=0;i<draws.Count;i++)
-        {
-            var q=draws[i];
-            if(!buildingFrames.TryGetValue(q.Texture,out var candidates))continue;
-            var (lo,hi)=q.Bounds;
-            var part=new MapWindow((int)MathF.Round(lo.X),(int)MathF.Round(lo.Y),
-                (int)MathF.Round(hi.X-lo.X),(int)MathF.Round(hi.Y-lo.Y));
-            if(BuildingModels.Resolve(candidates,part) is { } match)draws[i]=q with {Building=match};
-        }
+        BindBuildings(buildingFrames);
 
         if(!location.IsOutdoors)return;
         var map=location.Map;
@@ -191,35 +186,32 @@ internal sealed partial class Capture
         logParts.Clear();
     }
 
-    // Only for unnamed/custom art or fixtures without a registered body.
-    // The fallback cannot change an owner or anchor resolved at capture time.
-    (Design,(int,int)?,int,int,int,int) FallbackBuilding(bool painted,Atlas tex,Vector2 lo,Vector2 hi,
-        Vector2 xy,Kind k,Design model,int tx,int ty,int anchor,int depth)
+    // Only attachments and custom art without a registered body use the
+    // footprint fallback. Clipping and alpha cannot move a resolved owner.
+    void BindBuildings(Dictionary<Atlas,List<BuildingModels.Instance>>? frames)
     {
-        world.BuildingFallbackDraws++;
-        (int,int)? buildingRoot=null;
-        // Door panels use the same texture as the building. The mill
-        // rotor and the farmhouse mailbox have independent draw calls.
-        if(!painted && tex.Name!="buildings/fish pond" && (k!=Kind.Prop || tex.Name!="buildings/mill"))
-            model=Designs.Building(tex.Name[10..],(int)MathF.Round(xy.Y));
-        float center=(lo.X+hi.X)/32+region.X/16;
-        float nearest=3.01f;
-        foreach(var b in buildings)
+        if(buildings.Length==0)return;
+        for(int i=0;i<draws.Count;i++)
         {
-            int end=b.Y+b.Height-region.Y/16;
-            float diff=Math.Abs(end-hi.Y/16);
-            if(center<b.X || center>b.X+b.Width || diff>=nearest)continue;
-            if(painted)
+            var q=draws[i];
+            if(frames!=null && frames.TryGetValue(q.Texture,out var candidates))
             {
-                if(!Designs.FootprintMatches(center,hi.X-lo.X,hi.Y-lo.Y,diff,
-                    b.X,b.Width,b.Height))continue;
-                model=Designs.Building(b.Type.ToLowerInvariant(),(int)MathF.Round(xy.Y));
+                var (min,max)=q.Bounds;
+                var part=new MapWindow((int)MathF.Round(min.X),(int)MathF.Round(min.Y),
+                    (int)MathF.Round(max.X-min.X),(int)MathF.Round(max.Y-min.Y));
+                if(BuildingModels.Resolve(candidates,part) is { } match)
+                {
+                    draws[i]=q with {Building=match};
+                    continue;
+                }
             }
-            buildingRoot=(b.X,b.Y);
-            tx=b.X;ty=end;nearest=diff;
-            anchor=end*16;depth=b.Height*16;
+            bool painted=q.Texture.Name.Length==0;
+            if(!painted && !q.Texture.Name.StartsWith("buildings/",StringComparison.Ordinal))continue;
+            var (lo,hi)=q.Bounds;
+            if(painted && (hi.X-lo.X<32 || hi.Y-lo.Y<32))continue;
+            world.BuildingFallbackDraws++;
+            if(BuildingModels.Attachment(buildings,region,lo.X,lo.Y,hi.X,hi.Y,painted) is { } site)
+                draws[i]=q with {Attachment=site};
         }
-        if(painted && model==Design.None){tx=(int)lo.X;ty=(int)lo.Y;}
-        return (model,buildingRoot,tx,ty,anchor,depth);
     }
 }
