@@ -10,6 +10,7 @@ internal sealed class RoomFinishes
     readonly record struct Strip(int X,int Foot,int Height,int Details,uint[] Pixels);
     readonly Dictionary<int,Strip> finishes=new();
     readonly Dictionary<int,Cutout[]> coats=new();
+    readonly Dictionary<int,int> foldedLips=new();
 
     // Coincident planes retain their source meshes. Both depth winners
     // use the same native layer order, including holes in the upper art.
@@ -103,13 +104,15 @@ internal sealed class RoomFinishes
         foreach(var (id,trim) in world.RoomTrim)
         {
             if(trim.GlassTile>=0 || trim.Cutaway || !world.RoomParts.TryGetValue(id,out var part))continue;
-            if(world.RoomLinings?.TryGetValue(part.Asset.Key.Sheet,out var planks)==true)
+            if(trim.CapDepth<16)foldedLips[id]=trim.PanelHeight;
+            if(world.RoomLinings?.TryGetValue(part.Asset.Key.Sheet,out var planks)==true &&
+                planks.Length==16*trim.Height)
             {
                 finishes[id]=new(part.X,0,planks.Length/16,0,planks);
                 continue;
             }
             int x=part.X+(trim.Side==IndoorWall.Side.Left?1:trim.Side==IndoorWall.Side.Right?-1:0);
-            int seat=16*(part.Y+1)+trim.Height-trim.PaintShift;
+            int seat=16*(part.Y+1)+trim.PanelHeight-trim.PaintShift;
             int best=int.MaxValue;
             foreach(var strip in strips)
             {
@@ -125,6 +128,12 @@ internal sealed class RoomFinishes
     {
         int u=(int)MathF.Floor(MathF.Abs(normal.X)>.9f?point.Y+frame.Area.Y:point.X+frame.Area.X)&15;
         int z=(int)MathF.Floor(point.Z-foundation);
+        if(normal.Y>.95f && foldedLips.TryGetValue(owner,out int bottom) && z>=bottom &&
+            frame.World.Paint.TryGetValue(owner,out var lip))
+        {
+            var native=lip.Pixel(lip.Left+u,lip.Y-1-(z-bottom));
+            if(native!=0)return native;
+        }
         if(finishes.TryGetValue(owner,out var strip))
         {
             // Keep the narrow bright line at the surface. Below the

@@ -20,7 +20,7 @@ internal sealed partial class InteriorBuilder
                 if(pixels(sheet.ImageSource,key with {Tile=patch.Tile}) is not { } ink)break;
                 for(int y=0;y<patch.Rows;y++,row++)
                 for(int x=0;x<16;x++)
-                    strip[strip.Length-(row+1)*16+x]=ink[16*y+patch.Left+x%patch.Width];
+                    strip[strip.Length-(row+1)*16+x]=ink[16*(y+patch.Top)+patch.Left+x%patch.Width];
             }
             if(row*16==strip.Length)finishes.Add(key.Sheet,strip);
         }
@@ -79,7 +79,7 @@ internal sealed partial class InteriorBuilder
         foreach(var ((x,header),(_,trim)) in plan.Caps)
         {
             if(trim.Timber is not {Panel:true})continue;
-            int top=16*(header+1),seat=top+trim.Height;
+            int top=16*(header+1),seat=top+trim.PanelHeight;
             for(int y=header+1;y*16<seat;y++)
             {
                 if(!pieces.TryGetValue((x,y),out var stack))continue;
@@ -131,7 +131,7 @@ internal sealed partial class InteriorBuilder
                 bool Along(int step)
                 {
                     for(int col=x+step;plan.Caps.TryGetValue((col,header),out var neighbor) &&
-                        neighbor.Trim is {Timber:{Panel:true}} panel && panel.Height==trim.Height;col+=step)
+                        neighbor.Trim is {Timber:{Panel:true}} panel && panel.PanelHeight==trim.PanelHeight;col+=step)
                     {
                         if(!pieces.TryGetValue((col,y),out var course))break;
                         foreach(var p in course)

@@ -13,8 +13,11 @@ internal static class IndoorWall
     // Offset is measured in the floor plane from the source cell. Start
     // selects a baked joint at a cutaway, in source pixels.
     internal readonly record struct Board(int Offset,int Start,bool Panel);
-    internal readonly record struct Trim(int Height,bool Rear,bool Cutaway=false,Side Side=Side.Front,int GlassTile=-1,Band? Strip=null,Board? Timber=null)
+    internal readonly record struct Trim(int Height,bool Rear,bool Cutaway=false,Side Side=Side.Front,int GlassTile=-1,Band? Strip=null,Board? Timber=null,
+        int CapDepth=16)
     {
+        // A shallow cap carries the first rows of the upright on the same stamp.
+        internal int PanelHeight=>Height+CapDepth-16;
         internal int PaintShift=>Timber is { } b?Height-b.Offset:Rear?0:Height-(Strip?.South??GlassRoomArt.Setback(GlassTile));
     }
 

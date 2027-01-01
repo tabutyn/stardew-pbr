@@ -234,8 +234,8 @@ internal sealed partial class InteriorBuilder
             int foot=span.Bottom;
             int bottom=foot/16-1;
             if(Perimeter!=null && Perimeter.Caps.TryGetValue((x,span.Top/16-1),out var support) &&
-                support.Trim is {Timber:{Panel:true}} cap && cap.Height<=span.Bottom-span.Top)
-                foot=span.Top+cap.Height;
+                support.Trim is {Timber:{Panel:true}} cap && cap.PanelHeight<=span.Bottom-span.Top)
+                foot=span.Top+cap.PanelHeight;
             else if((uint)bottom<height && (uint)x<width && Paper(x,bottom))
             {
                 foreach(var row in layers)
@@ -552,7 +552,12 @@ internal sealed partial class InteriorBuilder
         {
             int u=x*16-area.X,v=y*16-area.Y;
             if(u<0 || u+16>area.Width)continue;
-            int height=Perimeter.Caps[(x,y)].Trim.Height;
+            var trim=Perimeter.Caps[(x,y)].Trim;
+            // A sill raised to a second room's header reveals the
+            // original floor up to the inner edge of the whole sill,
+            // including the corner past the last header.
+            bool raised=!trim.Rear && trim.Timber is { } board && board.Offset==trim.Height;
+            int height=trim.Height+(raised?15:0);
             for(int j=0;j<=height/16;j++)
             {
                 int top=v+16*j;
@@ -561,7 +566,7 @@ internal sealed partial class InteriorBuilder
                 for(int t=0;t<16;t++)
                 {
                     int to=(top+t)*area.Width+u;
-                    if(j>0)Array.Copy(ink,t*16,underlay,to,16);
+                    if(j>0 || raised)Array.Copy(ink,t*16,underlay,to,16);
                     Array.Fill(matte,false,to,16);
                 }
             }

@@ -87,7 +87,7 @@ internal static class RoomChecks
             {
                 if(!world.RoomTiles.TryGetValue((part.X,part.Y+1,layer),out var panel) || !panel.Asset.Key.Paper)continue;
                 if(!panel.Standing || panel.Course is not { } bearing || bearing.Bottom+level!=top.Max(t=>t.Y)+1 ||
-                    bearing.Bottom-(part.Y+1)*16!=trim.Height)
+                    bearing.Bottom-(part.Y+1)*16!=trim.PanelHeight)
                     throw new InvalidDataException($"Wall misses trim {key} ({part.X},{part.Y})");
                 PanelSeats++;
             }
@@ -169,7 +169,16 @@ internal static class RoomChecks
         {
             if(part.Trim is not {Timber:{Panel:true}} trim)continue;
             float level=scene.Support(scene.Proxies[owner]);
-            int seat=(part.Y+1)*16+trim.Height;
+            int seat=(part.Y+1)*16+trim.PanelHeight;
+            if(trim.CapDepth<16)
+            {
+                var draw=RoomDraw.Select(scene,part);
+                var face=draw.Faces.Where(f=>f.Normal.Y>.95f && f.A.Y+draw.Offset.Y==seat+level &&
+                    f.B.Y+draw.Offset.Y==seat+level && f.C.Y+draw.Offset.Y==seat+level).ToArray();
+                float area=face.Sum(f=>Vector3.Cross(f.B-f.A,f.C-f.A).Length()*.5f);
+                if(area!=16*(16-trim.CapDepth) || face.Any(f=>Math.Min(f.A.Z,Math.Min(f.B.Z,f.C.Z))<trim.PanelHeight))
+                    throw new InvalidDataException($"Split header {part.Asset.Key} misses its upright at {seat}");
+            }
             for(int y=part.Y+1;y*16<seat;y++)
             {
                 if(fragment && !world.RoomTiles.Keys.Any(k=>k.X==part.X && k.Y==y))continue;

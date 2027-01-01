@@ -12,7 +12,7 @@ internal static class RoomBorder
         Header, Partition, Shoulder, Left, Right, BendLeft, BendRight, Turn,
         RailLeft, RailRight, OffsetLeft, OffsetRight, Sill, EndLeft, EndRight, ExitLeft, ExitRight, Jamb, Return, Tip, Straight
     }
-    internal readonly record struct Part(Joint Joint,int South=8,int Shadow=0,int Rise=Height);
+    internal readonly record struct Part(Joint Joint,int South=8,int Shadow=0,int Rise=Height,int CapDepth=16,bool Opposing=false);
     // A mural includes trim directly in the background. Its blocked
     // copies on Buildings only repeat selected parts of the contour.
     internal static bool Embedded(RoomKey key)=>key is {Sheet:"island_hut_tilesheet",Columns:16} ||
@@ -20,15 +20,17 @@ internal static class RoomBorder
 
     // Swatches run from ceiling to floor. Both widths are measured
     // on the source sheet, independent of the size of the room.
-    internal readonly record struct Swatch(int Tile,int Left,int Width,int Rows=16);
+    internal readonly record struct Swatch(int Tile,int Left,int Width,int Rows=16,int Top=0);
     static readonly Swatch[] Planks={new(68,0,10),new(84,0,10),new(104,0,10)};
     static readonly Swatch[] Cabin={new(1563,0,7),new(1595,0,7),new(1627,0,7)};
     static readonly Swatch[] Pier={new(16,0,16),new(26,0,16),new(33,0,16,9)};
+    static readonly Swatch[] Mosaic={new(6,0,16,8,8),new(21,0,16),new(36,0,16)};
     static readonly Swatch[] Panels={new(12,1,12),new(15,13,2),new(26,1,14)};
     internal static Swatch[]? Lining(RoomKey key)=>(key.Sheet,key.Columns) switch {
         ("island_hut_tilesheet",16)=>Planks,
         ("island_tilesheet_1",32)=>Cabin,
         ("darkroom_tiles",7)=>Panels,
+        ("bathhouse_tiles",15)=>Mosaic,
         _=>Draft(key)>0?Pier:null
     };
 
@@ -120,6 +122,11 @@ internal static class RoomBorder
             _=>null
         },
         ("bathhouse_tiles",15)=>key.Tile switch {
+            0=>new(Joint.Left,Rise:40),14=>new(Joint.Right,Rise:40),
+            1 or 2 or >=6 and <=11 or 13 or 98 or 99 or >=121 and <=123=>new(Joint.Header,Rise:40,CapDepth:8),
+            15 or 30 or 45=>new(Joint.RailLeft,0,Rise:40),29 or 44 or 59=>new(Joint.RailRight,0,Rise:40),
+            67=>new(Joint.EndLeft,0,Rise:40,Opposing:true),73=>new(Joint.EndRight,0,Rise:40,Opposing:true),
+            >=68 and <=72=>new(Joint.Sill,0,Rise:40,Opposing:true),
             150=>new(Joint.Left),151=>new(Joint.Header),152=>new(Joint.Right),
             165=>new(Joint.RailLeft,7),167=>new(Joint.RailRight,7),
             180=>new(Joint.EndLeft,7),181=>new(Joint.Sill,7),182=>new(Joint.EndRight,7),
@@ -139,6 +146,7 @@ internal static class RoomBorder
     // or every small branch will become a post all the way to the floor.
     internal static bool TimberInk(RoomKey key,int x,int y,int r,int g,int b)
     {
+        if(Find(key) is { } part && y>=part.CapDepth)return false;
         if(!Embedded(key))return !Matte(key,r,g,b);
         if(key.Sheet=="island_tilesheet_1")
             return key.Tile switch {
@@ -177,6 +185,8 @@ internal static class RoomBorder
     {
         if(part.Joint is Joint.OffsetLeft or Joint.OffsetRight)
             return Enumerable.Range(0,part.Rise/16+1).Select(i=>new Board(i*16,0,false));
+        if(part.Opposing)
+            return new[]{Socket(part,false,false),new Board(part.Rise,part.Joint==Joint.Sill?0:-part.Rise,false)};
         if(part.Rise==Height)
             return Options(part).Concat(part.Joint==Joint.Straight?Options(new(Joint.Header)):Array.Empty<Board>())
                 .Concat(part.Joint is Joint.RailLeft or Joint.RailRight or Joint.Return
@@ -234,6 +244,18 @@ internal static class RoomBorder
             stamps.Any(t=>t.Value.Part.Joint==Joint.Right && t.Value.Part.Rise==s.Value.Part.Rise &&
                 t.Key.Item1>s.Key.Item1 && t.Key.Item2==s.Key.Item2));
         if(!gable && !stamps.Keys.Any(p=>Header(p.Item1,p.Item2) && Header(p.Item1+1,p.Item2)))return null;
+        // The front of one room and the rear of the next can be
+        // opposite lips on the same partition. Move the whole connected
+        // run with its header, including the turns beyond its ends.
+        bool Low(int x,int y)=>stamps.TryGetValue((x,y),out var tile) && tile.Part.Opposing;
+        bool Shared(int x,int y)
+        {
+            if(!Low(x,y))return false;
+            while(Low(x-1,y))x--;
+            for(;Low(x,y);x++)
+                if(Header(x,y+1) && stamps[(x,y+1)].Part.Rise==stamps[(x,y)].Part.Rise)return true;
+            return false;
+        }
         var plan=new RoomPerimeter();
         foreach(var ((x,y),(key,part)) in stamps)
         {
@@ -266,7 +288,9 @@ internal static class RoomBorder
                 if(At(x,at) is Joint.OffsetLeft or Joint.OffsetRight)reach+=16;
             bool turn=part.Joint is Joint.OffsetLeft or Joint.OffsetRight;
             if(turn)board=new(Math.Max(0,reach-(y-last-1)*16),0,false);
-            bool rear=!turn && board.Offset>=rise;
+            bool shared=Shared(x,y);
+            if(shared)board=new(rise,part.Joint==Joint.Sill?0:-rise,false);
+            bool rear=!turn && !shared && board.Offset>=rise;
             bool along=!rear && connected && part.Joint is Joint.RailLeft or Joint.RailRight;
             bool hidden=along && (y-last)*16<=reach;
             // Only the part beyond the wall plane survives if the
@@ -278,17 +302,18 @@ internal static class RoomBorder
                 _=>Side.Front
             };
             plan.Caps[(x,y)]=(key.Tile,new(rise,rear,hidden,side,
-                Strip:new(0,0,16,board.Panel),Timber:hidden?null:board));
+                Strip:new(0,0,16,board.Panel),Timber:hidden?null:board,CapDepth:part.CapDepth));
             // A freestanding divider and the inside of a short U-turn
             // have floor on both sides. Continue the revealed course as
             // far as the wall seat, leaving cap and panel art untouched.
-            if(part.Joint==Joint.Partition || tip)plan.Partitions.Add((x,y));
+            if(part.Joint==Joint.Partition || tip || shared)plan.Partitions.Add((x,y));
             if(rear)
                 for(int row=0;row<=(part.Joint==Joint.Turn?rise/16-1:rise/16);row++)plan.Behind.Add((x,y+row));
             if(!board.Panel && part.Joint!=Joint.Shoulder)continue;
             int top=(y+1)*16;
-            for(int row=1;row<=(rise+15)/16 && y+row<height;row++)
-                plan.Faces[(x,y+row)]=new(x*16,top,x*16+16,top+rise);
+            int panel=plan.Caps[(x,y)].Trim.PanelHeight;
+            for(int row=1;row<=(panel+15)/16 && y+row<height;row++)
+                plan.Faces[(x,y+row)]=new(x*16,top,x*16+16,top+panel);
         }
         if(stamps.Values.Any(s=>Embedded(s.Key)))plan.MaskOutside(width,height);
         return plan;

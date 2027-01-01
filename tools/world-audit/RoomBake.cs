@@ -145,7 +145,7 @@ internal static class RoomBake
                 }
                 foreach(var board in sockets)
                 {
-                    var faces=BoardModel(mask,h,board,RoomBorder.Draft(key));
+                    var faces=BoardModel(mask,h,board,RoomBorder.Draft(key),shape?.CapDepth??16);
                     writer.Write(key.Sheet);writer.Write(key.Columns);writer.Write(key.Tile);
                     writer.Write((byte)h);writer.Write((byte)board.Offset);writer.Write((sbyte)board.Start);writer.Write(board.Panel);
                     writer.Write((ushort)faces.Count);
@@ -159,7 +159,7 @@ internal static class RoomBake
         file.Write(data.ToArray());
     }
 
-    static List<Facet> BoardModel(bool[,] mask,int height,Board board,int draft)
+    static List<Facet> BoardModel(bool[,] mask,int height,Board board,int draft,int capDepth)
     {
         var faces=new List<Facet>();
         bool Solid(int x,int y)=>x>=0 && x<16 && y>=board.Start && y<16 && mask[x,Math.Max(0,y)];
@@ -228,7 +228,15 @@ internal static class RoomBake
                 {
                     int r=x+1,v=d>0?y+1:y;
                     while(Solid(r,y) && !Turn(r,y) && !Solid(r,y+d))r++;
-                    if(d>0 && y+board.Offset==15+height && board.Panel)
+                    if(d>0 && y==capDepth-1 && board.Panel && capDepth<16)
+                    {
+                        // The rest of the same source turns down the
+                        // front and meets the next upright exactly.
+                        var a=P(r,v);var b=P(x,v);
+                        var drop=(16-capDepth)*Vector3.UnitZ;
+                        Quad(a-drop,b-drop,b,a,Vector3.UnitY);
+                    }
+                    else if(d>0 && y+board.Offset==15+height && board.Panel)
                     {
                         // The panel owns this side down to its foot.
                         // Recess the immersed backing behind any pilings

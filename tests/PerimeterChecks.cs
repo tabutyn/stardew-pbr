@@ -265,6 +265,19 @@ internal static class PerimeterChecks
             wing.Faces[(7,10)].Bottom==176 && !wing.Partitions.Contains((3,1)),
             "a freestanding partition carries the far floor to its seat without filling the exterior");
         var cap=new RoomKey("elliotthousetiles",4,1);
+        RoomKey Bath(int id)=>new("bathhouse_tiles",15,id);
+        var mosaic=RoomBorder.Read(8,16,(x,y)=>(x,y) switch {
+            (0,4 or 12)=>Bath(67),(7,4 or 12)=>Bath(73),(_,4 or 12)=>Bath(70),
+            (1,5)=>Bath(0),(6,5)=>Bath(14),(>=2 and <=5,5)=>Bath(6),_=>null
+        })!;
+        check(mosaic.Caps[(2,5)].Trim is {CapDepth:8,PanelHeight:32} &&
+            mosaic.Faces[(2,6)].Bottom==128 && !mosaic.Faces.ContainsKey((2,8)) &&
+            RoomBorder.Lining(Bath(6))![0] is {Rows:8,Top:8},
+            "a two-part cap turns the lower half of the painted tile onto the wall");
+        check(mosaic.Caps[(0,4)].Trim.Timber is {Offset:40,Start:-40} &&
+            mosaic.Partitions.Count==8 && mosaic.Caps[(2,4)].Trim.Timber is {Offset:40} &&
+            mosaic.Caps[(2,12)].Trim.Timber is {Offset:0},
+            "a connected pair of opposing lips shares a seat through the end turns without raising the outer sill");
         RoomKey Cabin(int id)=>new("island_tilesheet_1",32,id);
         var stepped=RoomBorder.Read(8,10,(x,y)=>(x,y) switch {
             (1,1)=>Cabin(1530),(2,1)=>Cabin(1531),(3,1)=>Cabin(1532),
