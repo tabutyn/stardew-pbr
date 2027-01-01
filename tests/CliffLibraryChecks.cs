@@ -117,7 +117,6 @@ internal static class CliffLibraryChecks
         CheckPaintedReturn(check);
         CheckCliffCrop(check);
         CheckWetCliff(check);
-        CheckFlowerCliffs(check);
 
         check(CliffArt.VineCourse(467,697,729,542) && CliffArt.VineCourse(468,697,729,543) &&
             !CliffArt.VineCourse(468,697,729,542) && !CliffArt.VineCourse(467,729,697,542),
@@ -474,34 +473,6 @@ internal static class CliffLibraryChecks
         hidden.Draw(scene);
         check(Math.Abs(hidden.SurfaceAt(x,row)!.Value.Z)<.01f && scene.Water!.Bed.Height(94*w+x)<-8,
             "hiding the waterfall exposes the backing and the submerged bed remains below the pool");
-    }
-
-    static void CheckFlowerCliffs(Action<bool,string> check)
-    {
-        int NorthStone(int above)=>above==2?467:above==1?490:-1;
-        check(FlowerDanceCliffs.NorthCourse(52,17,542,NorthStone) is {Short:true,Known:true} &&
-            FlowerDanceCliffs.NorthCourse(52,17,543,NorthStone)==null &&
-            FlowerDanceCliffs.NorthCourse(52,18,542,NorthStone)==null,
-            "native Flower Dance cap and foot make a short course only at the authenticated rim");
-
-        var cove=new FlowerDanceCliffs.Cove((x,y)=>0xff5175a0,new());
-        Terrain Build(int top,int height)
-        {
-            const int width=192,left=FlowerDanceCliffs.CoveLeft;
-            var frame=new Frame(width,height,new byte[width*height*3],new int[width*height],
-                new[]{new Sprite(Kind.Ground,0,0,width,height)},Array.Empty<Vector2>(),
-                Tiles:new TileInfo[width*height/256],Area:new(left,top,width,height))
-                {Profiles=new SpriteProfiles(width,height){FlowerDanceCove=cove}};
-            return new Scene(frame).Terrain!;
-        }
-        const int x=84,width=192,row=424;
-        var full=Build(288,256);
-        var cut=Build(400,96);
-        check(full.IsFace((row-288)*width+x) && cut.IsFace((row-400)*width+x) &&
-            full.Corners((row-288)*width+x)==cut.Corners((row-400)*width+x) &&
-            full.Corners((row-288)*width+x).A>full.Corners((row-288)*width+x).D &&
-            full.Height((500-288)*width+x)==0,
-            "the cove fits a continuous face and remains seated at the same toe in clipped native views");
     }
 
     static void FarmCourses(CliffProfile rock,Action<bool,string> check)

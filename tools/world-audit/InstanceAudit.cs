@@ -63,6 +63,31 @@ static class InstanceAudit
         if(contacts && expected>0)Console.Error.WriteLine($"{path} structural {drawn}/{expected} "+
             string.Join(", ",reasons.Select(r=>$"{r.Key}={r.Value}")));
         if(reasons.ContainsKey("unexplained"))throw new InvalidDataException("Unexplained missing structural mesh");
+        // Record the independent physical floor drawn over a wall. Only
+        // a published, opaque triangle pair in front can win that pixel.
+        var floors=new Dictionary<int,float>();
+        foreach(var instance in terrain.Instances)
+        {
+            if(instance.Asset.Barrier || instance.Source is not {Source.Layer:"Buildings"} floor)continue;
+            int x=(int)instance.Offset.X,y=(int)(instance.Offset.Y-instance.Offset.Z);
+            if(terrain.Landscape?.Layers(x/16,y/16) is not { } layers)continue;
+            foreach(var face in instance.Part.Panels)
+            {
+                // Adjacent coplanar pixels share a quad. Interpolate
+                // the emitted triangles, including pixels inside the quad.
+                int l=face.Pixel%16,t=face.Pixel/16,r=(int)face.C.X,b=(int)MathF.Round(face.C.Y-face.C.Z);
+                for(int v=t;v<b;v++)
+                for(int u=l;u<r;u++)
+                {
+                    int k=v*16+u;
+                    if(!layers.Covered(k) || layers.At(k).Layer!=floor || !floor.Solid(k))continue;
+                    float a=(u-l+.5f)/(r-l),d=(v-t+.5f)/(b-t);
+                    float z=face.A.Z*(1-Math.Max(a,d))+face.C.Z*Math.Min(a,d)+
+                        face.B.Z*Math.Max(a-d,0)+face.D.Z*Math.Max(d-a,0);
+                    floors[(y+v)*width+x+u]=instance.Offset.Z+z;
+                }
+            }
+        }
         foreach(var instance in terrain.Instances)
         {
             var (asset,part,offset)=instance;
@@ -117,7 +142,7 @@ static class InstanceAudit
                     terrain.Landscape?.Spans(left/16,top/16)==true && seat?.Asset==asset &&
                     asset==terrain.Landscape.At(left/16,top/16+1).Asset &&
                     terrain.Landscape.At(left/16,top/16-1).Asset?.Kind==asset.Kind ||
-                    (CliffSpan.Corner(asset.Key) || CliffSpan.End(asset.Key)) &&
+                    (CliffSpan.Corner(asset.Key) || CliffSpan.End(asset.Key) || DiagonalCourse.Pad(asset.Key)) &&
                     terrain.Landscape?.Spans(left/16,top/16)==true &&
                     terrain.Landscape.At(left/16,top/16).Asset==asset &&
                     map.TerrainStack(left/16,top/16,terrain.Landscape.Source(left/16,top/16)?.Source).Any(s=>s.Source==layer.Source);
@@ -150,8 +175,10 @@ static class InstanceAudit
                 count++;
                 int x=left+u,y=top+v;
                 float a=panel.A.Z+offset.Z,b=panel.B.Z+offset.Z,c=panel.C.Z+offset.Z,d=panel.D.Z+offset.Z;
-                if(Math.Abs(terrain.Height(y*width+x)-(a+c)*.5f)>.001f)
-                    throw new InvalidDataException($"Published height differs from {name} at {x},{y}, got {terrain.Height(y*width+x)} from {terrain.ContributorAt(y*width+x)} expected {(a+c)*.5f}");
+                float visible=(a+c)*.5f;
+                if(floors.TryGetValue(y*width+x,out float overlay))visible=Math.Max(visible,overlay);
+                if(Math.Abs(terrain.Height(y*width+x)-visible)>.001f)
+                    throw new InvalidDataException($"Published height differs from {name} at {x},{y}, got {terrain.Height(y*width+x)} from {terrain.ContributorAt(y*width+x)} expected {visible}");
                 if(!contacts)continue;
                 if(u==0)starts.Add(new(x,y,false),new(name,a,d));
                 if(u==15)ends.Add(new(x+1,y,false),new(name,b,c));

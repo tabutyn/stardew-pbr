@@ -7,11 +7,17 @@ internal static class DiagonalCourse
 {
     internal const string Cap="diagonalCap",Stone="diagonalStone",Toe="diagonalToe",Sill="diagonalSill";
     const int Sheet=4096,Reverse=2*Sheet,Half=4*Sheet;
+    // The pitch code is part of the baked catalog address.
+    internal const int InclinePitch=4,Straight=5,HighToe=6,LowToe=7;
     // Each half spans eight rows. The leading and trailing frames meet
     // at mid-height and each pair advances by one tile.
     internal static int Pitch(SpriteKey key)=>key.Id/Half;
     internal static SpriteKey Pair(string family,SpriteKey source,int half)=>
         new(family,Part(family,source,-1).Id+half*Half);
+    internal static SpriteKey Incline(string family,SpriteKey source,int direction)=>
+        new(family,Part(family,source,direction).Id+InclinePitch*Half);
+    internal static bool Pad(SpriteKey key)=>key.Family==Cap && Original(key) is {Family:"outdoorsTileSheet",Id:441 or 444};
+    internal static bool Inclined(SpriteKey key)=>Model(key) && Pitch(key)==InclinePitch;
     internal static bool Model(SpriteKey key)=>key.Family is Cap or Stone or Toe or Sill;
     internal static SpriteKey Part(string family,SpriteKey key,int direction)=>new(family,
         key.Id+(key.Family=="outdoorsTileSheet2"?Sheet:0)+(direction<0?Reverse:0));
@@ -51,7 +57,7 @@ internal sealed partial class SpriteLandscape
             if(cap.Id==368 && half==0)continue;
             int rows=0;
             int? landing=null;
-            for(int j=start;j<grid.Length && rows<CliffSpan.Max;j+=Width)
+            for(int j=start;j<grid.Length && (half!=0 || rows<CliffSpan.Max);j+=Width)
             {
                 if(owners[j] is not { } s || map.Assigned(s) || stairReturns.ContainsKey(j) ||
                     map.Tracks.Return(j%Width,j/Width)!=null || s.Family is not ("outdoorsTileSheet" or "outdoorsTileSheet2") ||
@@ -61,7 +67,7 @@ internal sealed partial class SpriteLandscape
                 rows++;
                 if(!piece.EndsCourse || At(j%Width,j/Width+1).Asset is {EndsCourse:true,Side:false} &&
                     (half!=0 || At(j%Width,j/Width+2).Asset==null))continue;
-                if(rows>=CliffSpan.Min && At(j%Width,j/Width+1).Asset==null)
+                if(rows>=CliffSpan.Min-(half==1?1:0) && At(j%Width,j/Width+1).Asset==null)
                     landing=At(j%Width,j/Width+1).Z;
                 else rows=0;
                 break;
@@ -76,6 +82,7 @@ internal sealed partial class SpriteLandscape
             int adjacent=a.Start+a.Direction+(a.Half==1?0:Width);
             if(!runs.TryGetValue(adjacent,out var b) &&
                 !(runs.TryGetValue(adjacent+Width,out b) && b.Elbow))continue;
+            if(a.Landing!=null && b.Landing!=null && a.Landing!=b.Landing)continue;
             if(a.Direction!=b.Direction || (a.Half==1)!=(b.Half==2))continue;
             next[a.Start]=b;
             children.Add(b.Start);
@@ -86,6 +93,7 @@ internal sealed partial class SpriteLandscape
             int dir=head.Direction;
             var chain=new List<ColumnRun>{head};
             while(next.TryGetValue(chain[^1].Start,out var part))chain.Add(part);
+            if(chain.Count==2 && SeatHalfPair(map,owners,head,chain[1]))continue;
             if(chain.Count<2 || !chain.Any(c=>c.Cap))continue;
             var measured=chain.Where(c=>c.Landing!=null).ToArray();
             if(measured.Length==0 || measured.Length==1 && chain.Count(c=>c.Cap)<3)continue;

@@ -54,6 +54,24 @@ internal sealed partial class TerrainSpriteMap
         return result;
     }
 
+    // A plank may be painted over a wall rather than a water tile.
+    // Only the static timber layer participates, keeping clear pixels
+    // available for the complete rock face underneath the crossing.
+    internal bool Abutment(int x,int y)=>(Tile(x,y,"Back",staticOnly:true)==812 || Tile(x,y,"Buildings",staticOnly:true)==812) &&
+        !HasAssignment(x,y);
+
+    internal SpriteLayer? Timber(int x,int y)
+    {
+        for(int k=Head(x,y);k!=0;k=entries[k-1].Below)
+        {
+            var n=entries[k-1];
+            if(n.Sprite is {Family:"outdoorsTileSheet",Layer:"Buildings",Id:780 or 781} &&
+                n.Ink!=null && !n.Animated && !HasAssignment(x,y))
+                return new(n.Sprite,Asset(n.Sprite),n.Ink,n.Profile);
+        }
+        return null;
+    }
+
     internal bool ShortFoot(int x,int y,int cap)
     {
         for(int k=Head(x,y);k!=0;k=entries[k-1].Below)
@@ -237,7 +255,7 @@ internal sealed partial class SpriteLandscape
                 continue;
             }
             bool lowRim=LowCourse.Rim(placement.Asset.Key);
-            bool span=placement.Asset.Key.Family==CliffSpan.Rim && !lowRim ||
+            bool span=DiagonalCourse.Pad(placement.Asset.Key) || placement.Asset.Key.Family==CliffSpan.Rim && !lowRim ||
                 CliffSpan.Corner(placement.Asset.Key) || TrackBeds.Profile(placement.Asset.Key);
             // Repeated front masonry and tall returns can expose a painted
             // middle from a different row. Keep it on the mounted stone.
@@ -272,7 +290,8 @@ internal sealed partial class SpriteLandscape
             // backing leaves a hole instead of stretching the rock over it.
             bool rim=stairReturns.TryGetValue(i,out int flightIndex);
             bool inset=fixtures.TryGetValue(i,out var fixture);
-            if(!rim && !inset && ((stack[0].Profile??stack[0].Ink) is not { } mask || mask.All(c=>c>>24>=128)))continue;
+            bool timber=deck.TryGetValue(i,out var plank);
+            if(!rim && !inset && !timber && ((stack[0].Profile??stack[0].Ink) is not { } mask || mask.All(c=>c>>24>=128)))continue;
 
             var owners=new int[256];
             Array.Fill(owners,-1);
@@ -292,6 +311,21 @@ internal sealed partial class SpriteLandscape
                     Add(stack[0] with {Tile=stack[backing].Tile},false,true);
             }
             for(int k=0;k<stack.Length;k++)Add(stack[k],k==0);
+            if(timber)
+            {
+                int index=parts.Count;
+                for(int j=0;j<256;j++)
+                    if(plank.Art.Solid(j))owners[j]=index;
+                var surface=new BankCell[256];
+                for(int j=0;j<256;j++)
+                {
+                    float z=plank.Slope*(j%16);
+                    surface[j]=new(z,z+plank.Slope,z+plank.Slope,z);
+                }
+                var cut=new SpriteTile.Cut(plank.Art.Tile,surface,owners,index);
+                if(!pieces.TryGetValue(cut,out var mesh))pieces.Add(cut,mesh=cut.Bake());
+                parts.Add(new(plank.Art,mesh,plank.Z,false));
+            }
             layers[i]=new(parts.ToArray(),owners);
             SplitTiles++;
 
@@ -503,6 +537,12 @@ internal sealed partial class SpriteLandscape
         // The backing follows the same two-column shoulder as the
         // stone, without the recessed rock relief between its ends.
         var tile=p.Asset!;
+        if(DiagonalCourse.Inclined(tile.Key))
+        {
+            float a=p.Infill+(DiagonalCourse.Mirrored(tile.Key)?16-u:u);
+            float b=a+(DiagonalCourse.Mirrored(tile.Key)?-1:1);
+            return new(a,b,b,a);
+        }
         if(tile.Boundary is {Rear:false,North:>=0,South:>=0})
         {
             if(p.Connected)return p.Cell(u,0);

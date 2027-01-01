@@ -4246,10 +4246,12 @@
           448,
           542
         ],
-        "review": "Maps/Town (57,50) \u00B7 Town tree and stone return",
-        "placements": 9,
-        "first": "Maps/Town (57,50)",
+        "review": "Maps/Mountain (13,4) \u00B7 Mountain trail",
+        "placements": 22,
+        "first": "Maps/Island_N (25,53)",
         "locations": [
+          "Maps/Island_N",
+          "Maps/Mountain",
           "Maps/Town",
           "Maps/Town-Christmas",
           "Maps/Town-Christmas2",
@@ -4293,10 +4295,11 @@
           518,
           543
         ],
-        "review": "Maps/Town (58,50) \u00B7 Town tree and stone return",
-        "placements": 9,
-        "first": "Maps/Town (58,50)",
+        "review": "Maps/Mountain (28,2) \u00B7 Mountain ridge",
+        "placements": 73,
+        "first": "Maps/Mountain (28,2)",
         "locations": [
+          "Maps/Mountain",
           "Maps/Town",
           "Maps/Town-Christmas",
           "Maps/Town-Christmas2",
@@ -5043,17 +5046,6 @@
         "first": "Maps/Mountain (106,19)",
         "locations": [
           "Maps/Mountain"
-        ]
-      },
-      {
-        "stack": "-1/492/448/542",
-        "context": "crest outside the run",
-        "review": "Maps/Island_N (25,53) \u00B7 Waterfall arch",
-        "distance": 11,
-        "placements": 1,
-        "first": "Maps/Island_N (25,53)",
-        "locations": [
-          "Maps/Island_N"
         ]
       },
       {

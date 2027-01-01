@@ -81,7 +81,8 @@ internal sealed partial class TerrainSpriteMap
     internal SpriteTile Asset(TerrainSprite s)
     {
         var tile=AssetFor(new(s.Family,s.Id));
-        return s.Role==TerrainRole.Ground && (tile.Inlay || tile.InnerTurf)?SpriteTile.Get(tile.Key,TerrainRole.Ground):tile;
+        return s.Role==TerrainRole.Ground && (tile.Inlay || tile.InnerTurf ||
+            Layout!=TerrainLayout.Legacy && s.Layer=="Back" && tile.Front)?SpriteTile.Get(tile.Key,TerrainRole.Ground):tile;
     }
     internal bool Assigned(TerrainSprite s)=>authored.ContainsKey(new(s.Family,s.Id)) ||
         assignments?.ContainsKey(new(s.Family,s.Id))==true;
@@ -166,6 +167,13 @@ internal sealed partial class TerrainSpriteMap
     // consumer. Only a strip bracketed by cliff sockets acts as stone.
     void ClassifyInlays()
     {
+        bool CoveredLanding(int i)
+        {
+            for(int j=heads[i];j!=0;j=entries[j-1].Below)
+                if(entries[j-1] is {Animated:false,Sprite:{Layer:"Buildings",Family:"outdoorsTileSheet",Id:812}} slab)
+                    return (slab.Profile??slab.Ink)?.All(c=>c>>24==255)==true;
+            return false;
+        }
         SpriteTile? Stone(int i)
         {
             if((uint)i>=heads.Length)return null;
@@ -180,6 +188,16 @@ internal sealed partial class TerrainSpriteMap
             var stamp=node.Sprite;
             if(stamp.Role==TerrainRole.Ground || Assigned(stamp))continue;
             var tile=Asset(stamp);
+            // A solid landing can be on the collision layer above a
+            // placeholder rock. In the same atlas an open span leaves
+            // the rock visible. Never cut behind a transparent board.
+            if(stamp.Layer=="Back" && tile.Front && !node.Animated &&
+                Tile(i%Width,i/Width,"Buildings",staticOnly:true)==812 &&
+                !HasAssignment(i%Width,i/Width) && CoveredLanding(i))
+            {
+                node=node with {Sprite=stamp with {Role=TerrainRole.Ground}};
+                continue;
+            }
             // An inside corner can also finish the turf one row behind
             // the lip. Both ports must be closed before treating it as
             // paint. Never infer a missing neighbour at a map boundary.

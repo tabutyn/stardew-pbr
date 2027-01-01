@@ -202,16 +202,9 @@ foreach(var layer in map.Layers)
             (At(28,9),At(30,9),At(31,8),At(31,9),At(32,9),UpperPaint(30,6),UpperPaint(31,6))==
             (540,543,448,542,442,468,467);
         if(mazeCrest)match=CliffArt.Match(foot,n=>n==3?UpperPaint(x,y-3):Above(n));
-        var townShort=layer.Id=="Buildings" && Above(3)<0 && y==50 && x is 57 or 58 &&
-            (At(55,48),At(57,48),At(57,49),At(57,50),At(58,50),At(59,48))==
-            (296,492,448,542,543,299)?CliffArt.ShortCourse(foot,Above(2),Above(1)):null;
-        if(townShort.HasValue)Record(shortCourses,townShort.Value,location,x,y,3);
-        if(layer.Id=="Buildings" && y==FlowerDanceCliffs.NorthFoot &&
-            FlowerDanceCliffs.NorthCourse(x,y,foot,Above) is {Short:true} shortCourse &&
-            FlowerDanceCliffs.Native(At,(u,v)=>front!=null &&
-                (uint)u<front.LayerWidth && (uint)v<front.LayerHeight &&
-                front.Tiles[u,v] is { } overlay && overlay.TileSheet==tile.TileSheet?overlay.TileIndex:-1))
-            Record(shortCourses,shortCourse,location,x,y,3);
+        var shortCourse=layer.Id=="Buildings" && match==null && Above(3)<0?
+            CliffArt.ShortCourse(foot,Above(2),Above(1)):null;
+        if(shortCourse.HasValue)Record(shortCourses,shortCourse.Value,location,x,y,3);
         if(layer.Id=="Buildings" && PaintedCliffReturn.Matches(foot,Above(2),Above(1)))
             Record(paintedReturns,(Above(3),Above(2),Above(1),foot,y==2,false),location,x,y,y==2?3:4);
         if(layer.Id=="Buildings" && y>=2 && y+1<layer.LayerHeight && layer.Tiles[x,y+1]==null &&
@@ -265,7 +258,7 @@ foreach(var layer in map.Layers)
             Record(coveredCourses,covered,location,x,y,3);
         else if(layer.Id=="Buildings" && y==2 && CliffArt.Match(foot,Above,northEdge:true) is {NorthEdge:true} clipped)
             Record(northEdges,clipped,location,x,y,3);
-        else if(townShort==null && layer.Id=="Buildings" && (Terrain.CliffStack(foot,Above(1),Above(2),Above(3)) ||
+        else if(shortCourse==null && layer.Id=="Buildings" && (Terrain.CliffStack(foot,Above(1),Above(2),Above(3)) ||
             Terrain.SewerStack(foot,Above(1),Above(2),Above(3),Above(4)) ||
             taper || foot is 1708 or 1710 or >=1956 and <=1958))
             Record(unknown,string.Join("/",Above(3),Above(2),Above(1),foot),location,x,y);

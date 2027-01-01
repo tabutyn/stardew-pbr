@@ -185,7 +185,7 @@ internal partial class Survey
             for(int j=0;j<256;j++)
             {
                 int a=x*16+j%16,b=y*16+j/16;
-                if(terrain.LayerAt(a,b,out var paint) && SurfaceArt.Turf(paint.Source.Family,paint.Source.Id))
+                if(terrain.LayerAt(a,b,out var paint) && sprites.Finish(x,y,j)?.Source==paint.Source)
                     ownership[b*w+a]=(byte)(Array.IndexOf(names,paint.Source.Layer)+1);
             }
         }

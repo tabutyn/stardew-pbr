@@ -111,7 +111,7 @@ internal sealed partial class SpriteTile
             // Alternate stone, vine-covered mid-wall and landing returns.
             83=>(ReliefKind.SouthHigh,0),
             // Both transparent bottoms expose the field beneath the rock.
-            96 or 98=>(ReliefKind.Face,3),
+            _ when DoubleCourse.SecondaryFoot(id)=>(ReliefKind.Face,3),
             _ when DoubleCourse.SecondaryStone(id)=>(ReliefKind.Face,1),
             _ when LowCourse.Row(id)>=0=>(ReliefKind.Face,LowCourse.Row(id)),
             173 or 174 or 175=>(ReliefKind.Face,1),

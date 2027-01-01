@@ -20,7 +20,6 @@ internal sealed partial class Capture
 
     readonly Dictionary<(int X,int Y),int> vinePaint=new();
     (MapTree Tree,Atlas Sheet,Cutout Paint,HashSet<(int X,int Y)> Cells)? mountainCanopy;
-    (Atlas Sheet,short[] Frames)? flowerCove;
     (Atlas Spring,GroundSurvey Survey)? groundTiles;
     Atlas? townPavers,islandTurf,islandSand,secondaryTurf;
 
@@ -156,7 +155,6 @@ internal sealed partial class Capture
             ShoreCatalog.Family(info.ImageSource).Equals("outdoorsTileSheet",StringComparison.OrdinalIgnoreCase)
                 ?cell.TileIndex:-1;
         // Native festivals temporarily mount the same layout as Temp.
-        bool flower=FlowerDanceCliffs.Native((x,y)=>Outdoor(layer,x,y),(x,y)=>Outdoor(front,x,y));
         Atlas Sheet(xTile.Tiles.TileSheet native)
         {
             if(!sheets.TryGetValue(native,out var sheet))
@@ -261,22 +259,6 @@ internal sealed partial class Capture
                         if(ink[(v+row)*400+u+col].A>=200)profiles.RiverlandCap(localX+col,localY+row);
                 }
             }
-        if(flower && region.X<FlowerDanceCliffs.CoveRight && region.X+w>FlowerDanceCliffs.CoveLeft &&
-            region.Y<FlowerDanceCliffs.CoveBottom && region.Y+h>FlowerDanceCliffs.CoveApproach &&
-            layer.Tiles[55,29] is { } coveFoot &&
-            Sheet(coveFoot.TileSheet) is {Width:400,Height:>=400,Art:not null} cove)
-        {
-            const int columns=(FlowerDanceCliffs.CoveRight-FlowerDanceCliffs.CoveLeft)/16;
-            const int rows=(FlowerDanceCliffs.CoveBottom-FlowerDanceCliffs.CoveTop)/16;
-            var frames=new short[columns*rows];
-            for(int y=0;y<rows;y++)
-            for(int x=0;x<columns;x++)
-            {
-                int col=FlowerDanceCliffs.CoveLeft/16+x,row=FlowerDanceCliffs.CoveTop/16+y;
-                frames[y*columns+x]=(short)Outdoor(layer,col,row);
-            }
-            flowerCove=(cove,frames);
-        }
         int firstColumn=Math.Max(0,region.X/16),firstRow=Math.Max(2,region.Y/16);
         int lastColumn=Math.Min(layer.LayerWidth-1,(region.X+w+15)/16);
         int lastRow=Math.Min(layer.LayerHeight,(region.Y+h+15)/16+3);
@@ -347,8 +329,7 @@ internal sealed partial class Capture
                         if(width is >=4 and <=13)
                         {
                             int end=(i/cols+1)*16;
-                            int join=flower && FlowerDanceCliffs.NorthReturn(x,y)?end+16:0;
-                            profiles.PaintedCliffReturns.Add(new(i%cols*16,end,returnFoot==366,width.Value,covered,y==2,join));
+                            profiles.PaintedCliffReturns.Add(new(i%cols*16,end,returnFoot==366,width.Value,covered,y==2));
                         }
                     }
                 }
@@ -394,7 +375,6 @@ internal sealed partial class Capture
                 }
                 var match=CliffArt.Match(id,Above,stack.FrontCrest,northEdge:y==2);
                 if(match.HasValue)return match;
-                if(flower && FlowerDanceCliffs.NorthCourse(x,y,id,Above) is { } festival)return festival;
                 if(id==542 && y>=3 && layer.Tiles[x,y-3] is xTile.Tiles.StaticTile
                     {TileSheet:{SheetWidth:16} other} cover &&
                     ShoreCatalog.Family(other.ImageSource).Equals("outdoorsTileSheet2",StringComparison.OrdinalIgnoreCase))
@@ -593,14 +573,6 @@ internal sealed partial class Capture
         FitSewerCliffArt();
         profiles.SewerApron=FitCliffInk(sewerApronPaint,SewerCliff.ApronInkRight-SewerCliff.ApronInkLeft,
             SewerCliff.ApronInkBottom-SewerCliff.ApronInkTop);
-        if(flowerCove is { } cove)
-        {
-            const int columns=(FlowerDanceCliffs.CoveRight-FlowerDanceCliffs.CoveLeft)/16;
-            uint Ink(int id,int u,int v)=>cove.Sheet.Art![(id/25*16+v)*400+id%25*16+u].PackedValue;
-            uint Pixel(int x,int y)=>cove.Frames[(y-FlowerDanceCliffs.CoveTop)/16*columns+
-                (x-FlowerDanceCliffs.CoveLeft)/16] is >=0 and <=600 and var id?Ink(id,x%16,y%16):0;
-            profiles.FlowerDanceCove=new(Pixel,CliffProfile.TurfPalette(Ink));
-        }
         if(cliffArt.Count==0)return;
         int cols=(w+15)/16;
         var cache=new Dictionary<(Atlas,CliffArt),CliffProfile>();

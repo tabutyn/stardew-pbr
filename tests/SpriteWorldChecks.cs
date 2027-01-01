@@ -157,6 +157,7 @@ internal static class SpriteWorldChecks
         CrestOwnership(check);
         StairCorners(check);
         RecessedCourse(check);
+        TerraceBridge(check);
         RepeatedStones(check);
         TimberVault(check);
         TieredBank(check);
@@ -584,6 +585,79 @@ internal static class SpriteWorldChecks
         check(new[]{10,12}.All(x=>land.Corners.Any(p=>p.X==x*16 && p.Y==7*16+3*rise &&
             p.Z==3*rise && p.Side==(x==10?1:-1))),
             "both cut stair cheeks seat at the upper edge even with a tapered foot");
+    }
+
+    static void TerraceBridge(Action<bool,string> check)
+    {
+        // A short shelf rejoins the low field beyond a cove. Use a
+        // different run length and both directions, with no location.
+        foreach(int dir in new[]{1,-1})
+        {
+            int X(int n)=>dir>0?3+n:10-n;
+            const int count=5,y=2;
+            var b=new TerrainSpriteMap.Builder(15,16,TerrainLayout.Outdoor);
+            for(int i=0;i<15;i++)
+            for(int j=0;j<16;j++)b.Add(i,j,new(Rock,"Back",175,TerrainRole.Ground));
+            void Wall(int n,int row,params int[] ids)
+            {
+                foreach(int id in ids)b.Add(X(n),row++,new(Rock,"Buildings",id,TerrainRole.Ground));
+            }
+            for(int i=0;i<count;i++)
+            {
+                Wall(i,y,467,490,542);
+                if(i>=2)Wall(i,y+5,467,492,518,492,518,542);
+            }
+            Wall(count,y,468,493,518);
+            Wall(count,y+4,444,469,494,519,544);
+            var land=b.Finish().Landscape!;
+            check(Enumerable.Range(0,count).All(i=>
+                land.At(X(i),y).Asset is { } top && DiagonalCourse.Inclined(top.Key) &&
+                DiagonalCourse.Inclined(land.At(X(i),y+2).Asset!.Key) &&
+                land.At(X(i),y+2).Mount==i*16 &&
+                SpriteLandscape.VerticalGap(land.At(X(i),y),land.At(X(i),y+1))==0 &&
+                SpriteLandscape.VerticalGap(land.At(X(i),y+1),land.At(X(i),y+2))==0),
+                $"short shelf follows the measured lower courses with rigid vertical faces in direction {dir}");
+        }
+        foreach(int row in new[]{4,11})
+        foreach(bool crossed in new[]{false,true})
+        {
+            int x=crossed?2:4,y=crossed?2:3;
+            int[][] columns={new[]{342,367,392,492,493,518,492,493,518,489,448,2,543},
+                new[]{368,393,418,34,492,0,447,493,71,518,70,518,540}};
+            var b=new TerrainSpriteMap.Builder(10,19,TerrainLayout.Outdoor);
+            for(int i=0;i<10;i++)
+            for(int j=0;j<19;j++)
+            {
+                int id=j==y+row && (i==x-1 || i==x+2)?812:175;
+                if(i>=x && i<x+2 && j>=y && j<y+13)id=columns[i-x][j-y];
+                b.Add(i,j,new(id<100?Wood:Rock,"Back",id,TerrainRole.Ground));
+                if(crossed && j==y+row && (i==x || i==x+1))
+                    b.Add(i,j,new(Rock,"Buildings",780+i-x,TerrainRole.Ground),
+                        sample:(_,v)=>v==7?0u:0xff774311u);
+            }
+            var map=b.Finish();
+            var land=map.Landscape!;
+            check(Enumerable.Range(0,12).All(j=>Enumerable.Range(x,2).All(i=>
+                SpriteLandscape.VerticalGap(land.At(i,y+j),land.At(i,y+j+1))==0)) &&
+                land.At(x,y).Mount==184 && land.At(x+1,y+12).Mount==0,
+                $"native half-pitch columns reach the actual thirteenth frame with crossing {crossed} on row {row}");
+            check(Enumerable.Range(0,13).All(j=>
+                SpriteLandscape.HorizontalGap(land.At(x,y+j),land.At(x+1,y+j))<.001f),
+                $"paired supports share both side ports, crossing {crossed} on row {row}");
+            var f=Slice(map,x-1,y+row-1,4,3);
+            var terrain=new Terrain(f,f.Tiles!);
+            var planks=terrain.Instances.Where(p=>p.Source?.Source.Id is 780 or 781).ToArray();
+            check(planks.Length==(crossed?2:0) && (!crossed ||
+                land.Layers(x,y+row) is {} split && split.At(0).Layer.Source.Id==780 &&
+                split.At(7*16).Layer.Source.Id==columns[0][row] &&
+                split.Parts.Any(p=>p.Layer.Source.Id==columns[0][row] && p.Mesh.Panels.Length==256) &&
+                Enumerable.Range(0,31).All(u=>{
+                    var a=land.Socket(x*16+u,(y+row)*16);
+                    var b=land.Socket(x*16+u+1,(y+row)*16);
+                    return a.B==b.A && a.B-a.A==b.B-b.A;
+                })),
+                $"native deck has its own contacts and the complete rock behind it with crossing {crossed} on row {row}");
+        }
     }
 
     static void RecessedCourse(Action<bool,string> check)

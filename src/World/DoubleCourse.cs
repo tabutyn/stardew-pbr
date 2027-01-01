@@ -20,6 +20,7 @@ internal static class DoubleCourse
     };
     // The next atlas column contains the soil backing of the bin and
     // the boulder. A foreground cutout exposes ordinary ground here.
+    internal static bool SecondaryFoot(int id)=>id is 96 or 98;
     internal static bool SecondaryStone(int id)=>id is 0 or 1 or 2 or 6 or 7 or 16 or 17 or 22 or 23 or
         32 or 33 or 34 or 38 or 39 or >=48 and <=55 or 64 or >=66 and <=71 or 80 or 82;
     internal static bool Variant(SpriteKey key)=>key.Family is "rockInfill" or "rockInfill2";

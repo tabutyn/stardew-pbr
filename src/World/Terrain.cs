@@ -974,7 +974,6 @@ internal sealed partial class Terrain
         FitCalderaCrown(f);
         if(f.Profiles is {WoodlandCliffEnds.Count:>0} woodlandEnds)TrimWoodlandEnds(woodlandEnds,f.Area.Y);
         FitRiverlandRims(f);
-        FitFlowerDanceCove(f);
         FitIslandSoutheastCliffs(f);
         // The festival conceals the path behind the cart with backdrop
         // tiles. Keep the strip attached to the same terrace as its apron.

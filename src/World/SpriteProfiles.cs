@@ -154,7 +154,6 @@ internal sealed class SpriteProfiles
     internal SpriteProfiles? MountainMineInk;
     internal readonly List<WetCliff> WetCliffs=new();
     internal readonly List<WoodlandCliffEnd> WoodlandCliffEnds=new();
-    internal FlowerDanceCliffs.Cove? FlowerDanceCove;
     internal readonly List<(int Left,int Bottom,CliffProfile Profile)> CliffsOutsideCrop=new();
     internal readonly List<PaintedCliffReturn> PaintedCliffReturns=new();
 

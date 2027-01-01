@@ -401,6 +401,8 @@ internal sealed partial class SpriteLandscape
         ConnectDiagonals(map,owners);
         if(shortStones!=null)flights=PlaceLowCourses(shortStones,map);
         ConnectRearDiagonals(map);
+        SeatTerraces(map);
+        SeatTimber(map);
         AssembleLayers(map,owners);
         // Painted openings and selected turn variants can expose different
         // sockets from the full stone. Grade only against the resolved layer.

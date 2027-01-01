@@ -336,6 +336,18 @@ sealed class TileAuthor
                 1=>8-u*.5f,2=>16-u*.5f,_=>DiagonalCourse.Mirrored(Key)?16-u:u
             })-v;
             float relief=ReliefDepth(stone,u,v,SpriteTile.Profile(original).Row,original.Id);
+            if(DiagonalCourse.Inclined(Key))
+            {
+                int side=DiagonalCourse.Mirrored(Key)?16-u:u;
+                return side+(Key.Family==DiagonalCourse.Toe?
+                    Math.Max(0,CliffSpan.Foot-v+relief):-v+relief);
+            }
+            // The far abutment is half a pitch above the through
+            // stone. A full diagonal meets its flat seat over two rows.
+            if(DiagonalCourse.Pitch(Key)==DiagonalCourse.Straight)return 16-v+relief;
+            float rail=8-u*.5f;
+            if(DiagonalCourse.Pitch(Key)==DiagonalCourse.HighToe)return Math.Max(rail,z0+8+relief);
+            if(DiagonalCourse.Pitch(Key)==DiagonalCourse.LowToe)return Math.Max(0,rail-v+relief);
             if(DiagonalCourse.Pitch(Key)==3)
                 return Math.Min((original.Id==368?8:0)-u*.5f,z0+relief);
             if(Key.Family==DiagonalCourse.Sill)return Math.Max(0,relief*.25f);

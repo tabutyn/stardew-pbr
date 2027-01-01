@@ -14,7 +14,7 @@ internal sealed partial class Terrain
         {
             int left=profile.X,right=left+PaintedCliffReturn.Width,foot=profile.Bottom;
             int start=Math.Max(0,foot-PaintedCliffReturn.Length+(profile.Covered?16:0));
-            int end=Math.Max(foot,profile.JoinBottom);
+            int end=foot;
             if(left<1 || right>=w || end>=h || foot<=start)continue;
             int turf=profile.GrassEast?right:left-1;
             int rock=profile.GrassEast?left-1:right;

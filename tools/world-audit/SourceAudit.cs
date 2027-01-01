@@ -86,6 +86,10 @@ static class SourceAudit
                 if(verbose)Console.Error.WriteLine($"{path} port {x},{y} #{site.Asset.Key.Id} -> {u},{v} #{adjacent.Asset.Key.Id} gap {diff} | {Owner(sample-(south?width:1))} -> {Owner(sample)}");
             }
             var split=land.Layers(x,y);
+            // Test a detached crossing independently of the wall. The
+            // backing must still be present under every opaque board.
+            var plank=map.Timber(x,y);
+            var boards=plank.HasValue?new bool[256]:null;
             Array.Clear(actual);
             Array.Clear(claimed);
             foreach(var draw in draws[cell.Key])
@@ -99,10 +103,22 @@ static class SourceAudit
                 for(int u=(int)panel.A.X;u<(int)panel.C.X;u++)
                 {
                     int k=u+16*row;
+                    if(plank is { } timber && draw.Source?.Source==timber.Source)
+                    {
+                        if(boards![k] || !timber.Solid(k) || split==null || !split.Covered(k) ||
+                            split.At(k).Layer.Source!=timber.Source)
+                            throw new InvalidDataException($"Invalid deck at {x},{y} pixel {k}");
+                        boards[k]=true;
+                        continue;
+                    }
                     if(actual[k]!=null)throw new InvalidDataException($"Overlapping terrain at {x},{y} pixel {k}");
                     actual[k]=draw.Source!.Value.Source;
                 }
             }
+            if(plank is { } wood && boards!.Any(b=>b))
+                for(int k=0;k<256;k++)
+                    if(boards![k]!=wood.Solid(k))
+                        throw new InvalidDataException($"Missing deck at {x},{y} pixel {k}");
             // A wet stamp may keep just the exposed triangles. Verify
             // omissions against the published receiver at that exact pixel,
             // independently of the draw list and the tile-wide water flag.
@@ -130,7 +146,7 @@ static class SourceAudit
                 {
                     if(claimed[i] || map.Pixel(source.Layer,x*16+i%16,y*16+i/16,source.Family) is uint color && color>>24<128)continue;
                     claimed[i]=true;
-                    if(split==null?land.Source(x,y)?.Source!=source:!split.Covered(i) || split.At(i).Layer.Source!=source)
+                    if(boards?[i]!=true && (split==null?land.Source(x,y)?.Source!=source:!split.Covered(i) || split.At(i).Layer.Source!=source))
                         throw new InvalidDataException($"Lost source before publication at {x},{y} pixel {i} {source}");
                     expected++;
                     if(WetCut(i))wet++;

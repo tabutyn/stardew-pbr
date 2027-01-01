@@ -59,7 +59,7 @@ internal sealed partial class SpriteLandscape
             foreach(int sign in new[]{-1,1})
             {
                 // The underside of a lintel is above the path.
-                if(sign>0 && tile.Role==TerrainRole.Wall || !Dry(x,y+sign))continue;
+                if(sign>0 && tile.Role==TerrainRole.Wall && !terraceEnds.Contains(i) || !Dry(x,y+sign))continue;
                 // An opaque upper layer can cover only part of a foot.
                 // Bind the floor to the same exposed sockets the renderer
                 // publishes, including the layer below the cutout.
@@ -225,6 +225,15 @@ internal sealed partial class SpriteLandscape
             int k=0;
             while(k<16 && edge.Landing(this,k,map)==(high,high))k++;
             if(k==16)Meet(edge);
+        }
+        foreach(var (i,board) in deck)
+        foreach(int dx in new[]{-1,1})
+        {
+            if(deck.ContainsKey(i+dx))continue;
+            int x=i%Width,y=i/Width;
+            if(!Dry(x+dx,y))continue;
+            soil.Add(i+dx);
+            for(int k=0;k<=16;k++)ports[((dx<0?x:x+1)*16,y*16+k)]=board.Z+(dx<0?0:board.Slope*16);
         }
         var splits=new HashSet<(int X,int Y,int Dy)>();
         foreach(var (p,right) in borders)

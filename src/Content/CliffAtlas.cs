@@ -27,7 +27,7 @@ internal static class CliffAtlas
                 if(id is 736 or 737 or 752 or 753 or 768 or 769)return layer=="Back";
                 // Upper-left rock courses, grass caps, diagonal returns
                 // and the sea-facing variants. Skip prop and tree columns.
-                return DoubleCourse.SecondaryStone(id) ||
+                return DoubleCourse.SecondaryStone(id) || DoubleCourse.SecondaryFoot(id) ||
                     id is >=368 and <=383 || id is >=384 and <=519 && id%16<8 ||
                     id is >=544 and <=663 && id%16<8;
             case "DesertTiles":
