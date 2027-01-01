@@ -52,7 +52,7 @@ internal static class FixtureChecks
         if(details)Console.Error.WriteLine($"OUTLINE\t{name}\t{site.Model}\t{site.Left/16},{site.Top/16}\t{w}x{h}\t{common}\t{extra}\t{missing}");
     }
 
-    static bool RigidOutline(Design id)=>Builder.Room(id) is {Freestanding:true} or {Tabletop:true} ||
+    static bool RigidOutline(Design id)=>Builder.Room(id) is {Freestanding:true} or {Tabletop:true} or {Mounted:true} ||
         id is Design.RoomCupboard or Design.RoomDrawers or Design.RoomRange or Design.RoomSink or
             Design.RoomFridge or Design.RoomDishRack or Design.RoomNightstand;
 

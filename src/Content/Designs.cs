@@ -187,6 +187,7 @@ internal enum Design
     RoomPlantStand, RoomOakSeat, RoomTerraceFern, RoomInkFlowers,
     RoomMiniPalm, RoomWritingBasket, RoomBoundBook,
     RoomSpiceShelf, RoomProduceShelf, RoomPantryShelf, RoomGroceryTill,
+    RoomBathDoor, RoomBathStool, RoomBasin, RoomLitBasin, RoomMirrorLeft, RoomMirrorRight, RoomMirrorJoin, RoomVanity,
 }
 
 internal static class Designs

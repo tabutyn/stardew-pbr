@@ -76,6 +76,14 @@ internal static class SaloonChecks
             "a foreground sapling sits on its table, leaving both basket handles open and the book spine intact");
         check(Outline(Design.RoomPalmPot)==446 && Outline(Design.RoomGroceryTill)==1330,
             "stepped palm collars and the counter end stay within the outermost painted pixels");
+        check(Outline(Design.RoomBathDoor)==768 && Outline(Design.RoomBathStool)==164,
+            "the raised locker vents and round seat with split legs keep their native profiles");
+        check(Outline(Design.RoomBasin)==493 && Outline(Design.RoomLitBasin)==505 &&
+            Outline(Design.RoomMirrorLeft)==82 && Outline(Design.RoomMirrorRight)==104 &&
+            Outline(Design.RoomMirrorJoin)==186,"a lit mirror adds both bulbs and leaves the middle wall open between rims");
+        var vanity=Builder.Rooms[Design.RoomVanity];
+        check(Outline(vanity.Id)==4662 && vanity.Stamp(3,4)==-1 && vanity.Stamp(4,4)==203 &&
+            vanity.Parts().Count()==28,"the vanity owns both overlapping rims and only its two stool feet on the last row");
         var racks=Builder.Stamps[new("towninterior",32,954)].ToArray();
         check(racks.Length==4 && racks[0].Id==Design.MapShopShelf && racks[0].Stamp(5,2)==1023 &&
             racks.Skip(1).All(p=>p.Width==48 && Outline(p.Id)==1895 && p.Stamp(2,1)==1158) &&

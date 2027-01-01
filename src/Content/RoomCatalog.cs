@@ -15,8 +15,18 @@ internal sealed partial class Builder
     {
         internal bool Saloon=>Tile!=null;
         internal bool Shared=>Origin!=null;
-        internal int Stamp(int x,int y)=>Layers!=null?Layers.First(m=>m.X==x && m.Y==y).Source.Tile:Pattern!=null?Pattern[y*(Width/16)+x]:
-            Origin!.Value.Tile+x+Origin.Value.Columns*y;
+        internal int Stamp(int x,int y)
+        {
+            if(Layers!=null)
+            {
+                foreach(var m in Layers)
+                    if(m.X==x && m.Y==y)return m.Source.Tile;
+                return -1;
+            }
+            if(Pattern!=null)return Pattern[y*(Width/16)+x];
+            var key=Origin!.Value;
+            return key.Tile+x+key.Columns*y;
+        }
         // Most assemblies have one source per cell. A complete layered
         // drawing can require several sources in the same cell and mix sheets.
         internal IEnumerable<RoomLayer> Parts()
@@ -238,6 +248,14 @@ internal sealed partial class Builder
             Origin:new("cooptiles",4,71),Freestanding:true,FloorMark:(_,ink)=>StrawShadow(ink)),
         new(Design.MapAnimalBucket,16,16,10,b=>b.WaterPail(),Raised:true,
             Origin:new("cooptiles",4,57),Freestanding:true,FloorMark:(_,ink)=>StrawShadow(ink)),
+        VanityProfile(),
+        Bath(Design.RoomBathDoor,16,b=>b.Locker(),false,207,222,237),
+        Bath(Design.RoomBathStool,11,b=>b.BathStool(),false,187,202),
+        Bath(Design.RoomBasin,10,b=>b.Washstand(false),true,228,212,201),
+        Bath(Design.RoomLitBasin,10,b=>b.Washstand(true),true,197,212,201),
+        Bath(Design.RoomMirrorLeft,2,b=>b.MirrorFrame(true,false),true,196,211),
+        Bath(Design.RoomMirrorRight,2,b=>b.MirrorFrame(false,true),true,198,213),
+        Bath(Design.RoomMirrorJoin,2,b=>b.MirrorFrame(true,true),true,195,210),
         WalnutProfile(),
         new(Design.RoomMiniPalm,16,16,9,b=>b.MiniPalm(),Raised:true,
             Origin:new("elliotthousetiles",4,28),Tabletop:true),

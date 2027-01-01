@@ -502,6 +502,22 @@ internal static partial class RoomFinish
                 if(z<5)return Ink(x<40?3:76,46-z);
                 if(front)return Ink(x,46-z);
                 return Ink(23,z>=8?38:41);
+            case Design.RoomBathDoor:
+                if(front && d==0)return 0;
+                if(top && z>=31)return Ink(x,d>=7?4:6-d);
+                return Ink(2,z>=34?8:20);
+            case Design.RoomBasin:
+            case Design.RoomLitBasin:
+                if(z>=11 || top || front)return 0;
+                return Ink(8,z>=6?31:38);
+            case Design.RoomVanity:
+                if(d>=30 && z>=5)return 0;
+                if(d>=16)return top || front?0:Ink(6,z<2?60:57);
+                if(z<5)return Ink(x%32<8?36:44,73);
+                return top?0:Ink(Math.Clamp(x%32,3,13)+32,z>=8?64:69);
+            case Design.RoomBathStool:
+                if(z<5)return Ink(x<8?4:12,27);
+                return top?0:Ink(Math.Clamp(x,3,13),z>=8?18:23);
             case Design.RoomSpiceShelf:
             case Design.RoomProduceShelf:
             case Design.RoomPantryShelf:
