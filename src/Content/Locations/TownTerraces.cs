@@ -3,7 +3,6 @@ namespace StardewPBR;
 internal static class TownTerraces
 {
     internal const int Terrace=54;
-    internal const int EastStairLeft=1696,EastStairRight=1728,EastStairTop=569,EastStairBottom=640;
     internal static readonly GroundRamp[] StoneFlights={
         new(320,352,684,756,Terrace,0,0,0),new(768,800,700,772,Terrace,0,0,0)
     };
@@ -23,20 +22,6 @@ internal static class TownTerraces
         while(row<y+16 && rock(x,row) is 394 or 419)row++;
         return rock(x,row)==444 && rock(x,row+1)==469 && rock(x,row+2)==494 &&
             rock(x,row+3)==519 && rock(x,row+4)==544;
-    }
-
-    internal static bool WestSite(Func<int,int,int> rock)=>
-        (rock(4,14),rock(4,15),rock(4,26),rock(4,27),rock(6,28),rock(10,34),rock(10,38))==
-        (369,394,419,412,394,419,419);
-
-    // The same upper turf continues around the 369 corner and along
-    // the paired 394/419 strips. The last strip ends on the plaza.
-    internal static float WestHeight(float col,float row)
-    {
-        float edge=Interpolate(West,row);
-        float shelf=Math.Clamp((624-row)/(624-432),0,1);
-        float bevel=Math.Clamp((edge+1-col)/6,0,1);
-        return Terrace*(1+shelf*shelf*(3-2*shelf)*bevel);
     }
 
     internal static bool NativeStoneFlights(Func<int,int,int> floor,Func<int,int,int> rock)=>
@@ -113,13 +98,6 @@ internal sealed partial class Terrain
             var tile=Tile(x,y);
             if(!tile.TownTerrace || !HilltopDry(tile) || Bank(i) || IsRamp(i) ||
                 CoastAt(x,y)!=null)continue;
-            if(frame.Profiles?.TownWestReturn==true && col<176 && row<736)
-            {
-                float Side(int u,int v)=>TownTerraces.WestHeight(col+u,row+v);
-                var side=new BankCell(Side(0,0),Side(1,0),Side(1,1),Side(0,1));
-                SetTownCell(x,y,side,Math.Abs(side.A-side.B)>1 || Math.Abs(side.D-side.C)>1);
-                continue;
-            }
             if(!TownTerraces.Interior(col+.5f,row+.5f))continue;
             var (lip,toe)=TownTerraces.Course(col+.5f);
             // A diagonal bend can put the first stone below the fitted
@@ -142,7 +120,7 @@ internal sealed partial class Terrain
                 return new CliffPlane((top+TownTerraces.Terrace+baseRow)*.5f,0,TownTerraces.Terrace).Height(row+v);
             }
             var cell=new BankCell(Z(0,0),Z(1,0),Z(1,1),Z(0,1));
-            SetTownCell(x,y,cell,cell.Top-cell.Bottom>.15f);
+            SurveyCell(x,y,cell,cell.Top-cell.Bottom>.15f);
         }
     }
 
@@ -168,7 +146,7 @@ internal sealed partial class Terrain
                 int i=y*w+x;
                 if(y<ramp.Top)
                 {
-                    SetTownCell(x,y,landing.Strip(y-ramp.Top),false);
+                    SurveyCell(x,y,landing.Strip(y-ramp.Top),false);
                 }
                 else if(y<ramp.Bottom)
                 {

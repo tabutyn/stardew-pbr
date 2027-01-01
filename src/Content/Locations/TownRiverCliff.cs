@@ -70,7 +70,10 @@ internal static class TownRiverCliff
         if(x<PathRight+3)return stone*Smooth((x-PathRight)/3);
         // The right end joins the upstream face of the east shelf.
         float east=Smooth((x-1568)/(Right-1568));
-        return weir+(TownCliffCourses.EastBase(x,row)-weir)*east;
+        // Only the first edge of the east bank reaches the weir's footprint.
+        float edge=1576+8*Unit((row-20)/54);
+        float bank=new CliffPlane(140,0,Shelf).Height(row)*Unit((x-edge)/7);
+        return weir+(bank-weir)*east;
     }
 }
 
@@ -134,7 +137,7 @@ internal sealed partial class Terrain
             bool path=col is >=TownRiverCliff.PathLeft and <TownRiverCliff.PathRight;
             bool wall=falling || !path && (cell.Top-cell.Bottom>.85f ||
                 MathF.Max(MathF.Abs(cell.A-cell.B),MathF.Abs(cell.D-cell.C))>1.5f);
-            SetTownCell(x,y,cell,wall);
+            SurveyCell(x,y,cell,wall);
             if(falling)distance[i]=0;
         }
         WaterPixels.RemoveAll(i=>TownRiverCliff.Falling(i%w+area.X,i/w+area.Y) && distance[i]==0);

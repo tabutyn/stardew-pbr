@@ -332,7 +332,7 @@ internal sealed partial class Survey : WorldPrimitives
                     }
                     int actor=ActorRays.Owner(0)-id;
                     float support=0;
-                    var finish=metal?new Material(.86f,.24f):new Material(0,.9f);
+                    var finish=metal?Material.Handle:new Material(0,.9f);
                     int sx=(int)Floor(point.X),sy=(int)Floor(point.Y-point.Z);
                     if(actors!=null && (uint)actor<actors.Length)
                     {
@@ -683,7 +683,7 @@ internal sealed partial class Survey : WorldPrimitives
         else if(sheet?.Gate!=null)kind=Kind.Fence;
         else if(sheet!=null)kind=sheet.Prop?.Kind??(id==-2?Kind.Decor:Kind.Farmer);
         var value=metal && id>=0 && ArchitecturalRelief.HasGlazing(scene.Frame.Sprites[id].Design)
-            ?new Material(.46f,.18f):Scene.ReviewMaterial(kind,ink,metal);
+            ?Material.Glass:Scene.ReviewMaterial(kind,ink,metal);
         if(!metal && !underDeck && sheet==null && timber.Ink==0 && (uint)x<w && (uint)y<h)
         {
             int i=y*w+x;
@@ -1005,11 +1005,71 @@ internal sealed partial class Survey : WorldPrimitives
         }
     }
 
+    // Resolve material bindings once per triangle. Coverage and z testing
+    // do not inspect room templates or choose a texture for each pixel.
+    readonly struct FixturePaint
+    {
+        readonly Vector3 origin;
+        readonly Vector3 cushionOffset;
+        readonly Design design;
+        readonly Cutout? art;
+        readonly PetBowlPaint? bowl;
+        readonly BedArt? bed;
+        readonly BookcaseArt? shelves;
+        readonly DresserArt? cabinet;
+        readonly UpholsteryArt? couch;
+        readonly AquariumArt? tank;
+        readonly FixtureArt? fixture;
+        readonly HearthArt? hearth;
+        readonly Func<RoomFinish.Surface,uint>? finish;
+
+        internal FixturePaint(Scene scene,int id,float support,UpholsteryArt? cushions,Vector3 machineOrigin):this()
+        {
+            if(id<0){couch=cushions;origin=machineOrigin;return;}
+            var world=scene.Frame.World;
+            var proxy=scene.Proxies[id];
+            design=proxy.Art.Design;
+            origin=new(proxy.Art.X,proxy.Front+support,support);
+            bowl=world.PetBowls.GetValueOrDefault(id);
+            bed=world.Beds.GetValueOrDefault(id);
+            shelves=world.Bookcases.GetValueOrDefault(id);
+            cabinet=world.Dressers.GetValueOrDefault(id);
+            if(cushions!=null)cushionOffset=origin-machineOrigin;
+            couch=cushions??(proxy.Mesh?.NativeContacts==true?world.Upholstered.GetValueOrDefault(id):null);
+            tank=world.Aquariums.GetValueOrDefault(id);
+            fixture=world.Fixtures.GetValueOrDefault(id);
+            hearth=world.Hearths.GetValueOrDefault(id);
+            finish=Builder.Room(design)?.Finish;
+            if(finish!=null || FarmKitchen.Model(design) || design==Design.MapFieldCanvas)
+                art=world.Paint.GetValueOrDefault(id);
+        }
+
+        internal uint Sample(Vector3 p,Vector3 normal,Vector4 uv)
+        {
+            var local=p-origin;
+            if(bowl?.Sample(design,local,normal) is >0 and var bowlInk)return bowlInk;
+            if(bed?.Sample(local,normal) is >0 and var bedInk)return bedInk;
+            if(hearth!=null)return hearth.Sample(local,normal);
+            if(fixture!=null)return fixture.Sample(local,normal);
+            if(tank!=null)return tank.SolidInk(local,normal);
+            if(couch!=null)return couch.Sample(local+cushionOffset,normal);
+            if(cabinet!=null)return cabinet.Sample(local,normal);
+            if(shelves==null && art==null)return 0;
+            if(design==Design.MapFieldCanvas && art!=null)return FieldOfficeArt.CanvasPaint(art,local);
+            if(uv.X!=0)local=local with {X=local.X*uv.X+uv.Z,Y=local.Y*uv.Y+uv.W};
+            if(shelves!=null)return shelves.Sample(local,normal);
+            if(finish!=null)return finish(new(art!,design,local,normal));
+            return FarmKitchen.Paint(art!,design,local,normal);
+        }
+    }
+
     void Triangle(Vector3 a,Vector3 b,Vector3 c,Vector3 normal,float height,bool underDeck=false,float corner=-1,
         uint spriteInk=0,MachinePaint? machine=null,Vector3 machineOrigin=default,Vector3 tones=default,bool wave=false,bool rockSide=false,bool backFloor=false,bool fixtureMetal=false)
     {
         IndoorWall.Trim trim=default;
         bool roomTrim=owner>=0 && scene.Frame.World.RoomTrim.TryGetValue(owner,out trim);
+        var fixturePaint=paint && !artAngle && (owner>=0 || sheet?.Prop?.Upholstery!=null)
+            ?new FixturePaint(scene,owner,foundation,sheet?.Prop?.Upholstery,machineOrigin):default;
         var fixtureUV=owner>=0 && !artAngle ? scene.Proxies[owner].Mesh?.FixtureUV??default : default;
         var fold=owner>=0 && scene.Proxies[owner].Art.Design==Design.RoomWall &&
             scene.Frame.World.RoomParts.TryGetValue(owner,out var panel)?panel.Fold:null;
@@ -1324,74 +1384,7 @@ internal sealed partial class Survey : WorldPrimitives
                             (scene.Terrain?.CoastAt(sx,sy)==null || pasturePond)
                             ?OrbitArt.Shore(scene,sample,normal,artAngle):0;
                         uint obeliskInk=obelisk?OrbitArt.ObeliskBack(scene,owner,p,normal,foundation):0;
-                        uint bowlInk=0;
-                        if(paint && !artAngle && owner>=0 && scene.Frame.World.PetBowls.TryGetValue(owner,out var bowl))
-                        {
-                            var proxy=scene.Proxies[owner];
-                            bowlInk=bowl.Sample(proxy.Art.Design,p-new Vector3(proxy.Art.X,proxy.Front+foundation,foundation),normal);
-                        }
-                        uint bedInk=0;
-                        if(paint && !artAngle && owner>=0 && scene.Frame.World.Beds.TryGetValue(owner,out var bed))
-                        {
-                            var proxy=scene.Proxies[owner];
-                            bedInk=bed.Sample(p-new Vector3(proxy.Art.X,proxy.Front+foundation,foundation),normal);
-                        }
-                        uint shelfInk=0;
-                        if(paint && !artAngle && owner>=0 && scene.Proxies[owner].Art.Design==Design.MapFieldCanvas &&
-                            scene.Frame.World.Paint.TryGetValue(owner,out var cloth))
-                        {
-                            var proxy=scene.Proxies[owner];
-                            shelfInk=FieldOfficeArt.CanvasPaint(cloth,p-new Vector3(proxy.Art.X,proxy.Front+foundation,foundation));
-                        }
-                        if(paint && !artAngle && owner>=0 && (FarmKitchen.Model(scene.Proxies[owner].Art.Design) ||
-                            Builder.SharedFitting(scene.Proxies[owner].Art.Design)) &&
-                            scene.Frame.World.Paint.TryGetValue(owner,out var kitchen))
-                        {
-                            var proxy=scene.Proxies[owner];
-                            var local=p-new Vector3(proxy.Art.X,proxy.Front+foundation,foundation);
-                            if(fixtureUV.X!=0)local=local with {X=local.X*fixtureUV.X+fixtureUV.Z,Y=local.Y*fixtureUV.Y+fixtureUV.W};
-                            shelfInk=FarmKitchen.Model(proxy.Art.Design)
-                                ?FarmKitchen.Paint(kitchen,proxy.Art.Design,local,normal)
-                                :RoomFinish.Sample(kitchen,proxy.Art.Design,local,normal);
-                        }
-                        if(paint && !artAngle && owner>=0 && scene.Frame.World.Bookcases.TryGetValue(owner,out var shelves))
-                        {
-                            var proxy=scene.Proxies[owner];
-                            var local=p-new Vector3(proxy.Art.X,proxy.Front+foundation,foundation);
-                            if(fixtureUV.X!=0)local=local with {X=local.X*fixtureUV.X+fixtureUV.Z,Y=local.Y*fixtureUV.Y+fixtureUV.W};
-                            shelfInk=shelves.Sample(local,normal);
-                        }
-                        if(paint && !artAngle && owner>=0 && scene.Frame.World.Dressers.TryGetValue(owner,out var cabinet))
-                        {
-                            var proxy=scene.Proxies[owner];
-                            shelfInk=cabinet.Sample(p-new Vector3(proxy.Art.X,proxy.Front+foundation,foundation),normal);
-                        }
-                        if(paint && !artAngle)
-                        {
-                            if(sheet?.Prop?.Upholstery is { } cushions)
-                                shelfInk=cushions.Sample(p-machineOrigin,normal);
-                            else if(owner>=0 && scene.Proxies[owner].Mesh?.NativeContacts==true &&
-                                scene.Frame.World.Upholstered.TryGetValue(owner,out var couch))
-                            {
-                                var proxy=scene.Proxies[owner];
-                                shelfInk=couch.Sample(p-new Vector3(proxy.Art.X,proxy.Front+foundation,foundation),normal);
-                            }
-                        }
-                        if(paint && !artAngle && owner>=0 && scene.Frame.World.Aquariums.TryGetValue(owner,out var tankArt))
-                        {
-                            var proxy=scene.Proxies[owner];
-                            shelfInk=tankArt.SolidInk(p-new Vector3(proxy.Art.X,proxy.Front+foundation,foundation),normal);
-                        }
-                        if(paint && !artAngle && owner>=0 && scene.Frame.World.Fixtures.TryGetValue(owner,out var fixture))
-                        {
-                            var proxy=scene.Proxies[owner];
-                            shelfInk=fixture.Sample(p-new Vector3(proxy.Art.X,proxy.Front+foundation,foundation),normal);
-                        }
-                        if(paint && !artAngle && owner>=0 && scene.Frame.World.Hearths.TryGetValue(owner,out var hearth))
-                        {
-                            var proxy=scene.Proxies[owner];
-                            shelfInk=hearth.Sample(p-new Vector3(proxy.Art.X,proxy.Front+foundation,foundation),normal);
-                        }
+                        uint fixtureColor=fixturePaint.Sample(p,normal,fixtureUV);
                         bool belowWetCliff=terrainSample && normal.Z>.7f && height<0 &&
                             scene.Terrain is { } shoreLand && (shoreLand.WetCliffRock(sample) || shoreLand.Plank(sample)) &&
                             height<=shoreLand.WaterLevel(sx,sy)+Rings.Tide;
@@ -1419,7 +1412,7 @@ internal sealed partial class Survey : WorldPrimitives
                             buildingPaint && !OrbitArt.HasBuildingPaint(scene,owner,p,normal,foundation)
                             ?OrbitArt.UnpaintedBuilding:
                             rockSide && exposedStone?rockInk:shoreInk!=0?shoreInk:
-                            obeliskInk!=0?obeliskInk:bowlInk!=0?bowlInk:bedInk!=0?bedInk:shelfInk!=0?shelfInk:
+                            obeliskInk!=0?obeliskInk:fixtureColor!=0?fixtureColor:
                             cliffArt?OrbitArt.Rgb(scene.Frame,sy*w+sx):spriteInk!=0?spriteInk:
                             roomTrim?(trimInk!=0?trimInk:0xff808080u):gateInk!=0?gateInk:
                             timber.Ink!=0?scene.Fences.UsesNativeWood(owner) && (uint)sx<w && (uint)sy<h &&

@@ -4,7 +4,7 @@ internal static class VolumeShader
 {
     // Six cube faces ordered east, west, south, north, up, down. XY is
     // north-up in the top views. Z is stored in map units, rays are physical.
-    internal const string Pass=SurfaceRadiometry.Transport+@"
+    internal static readonly string Pass=ReceiverTag.Shader+SurfaceRadiometry.Transport+@"
 uniform sampler2D livePaint,liveLight,panelIrradiance,panelDirection;
 uniform vec3 liveSize,linkGrid;
 // Separate histories for the base and refined grids. Masks contain
@@ -616,12 +616,12 @@ void matchCell(vec3 cell,vec4 pos,vec3 face,inout float score,inout vec2 address
     for(int i=0;i<16 && id>0.;i++) {
         vec2 s=siteAt(id-1.);
         vec4 rec=recordAt(s,0.);
-        if((pos.w>=3.)==(rec.w<=2.) && rec.w!=3. && rec.w!=6. && rec.w>0.) {
+        if((movingReceiver(pos.w))==(rec.w<=2.) && rec.w!=3. && rec.w!=6. && rec.w>0.) {
             vec3 n=recordAt(s,2.).xyz;
             vec3 d=(rec.xyz-pos.xyz)*vec3(1.,1.,params.x);
             float alignment=abs(dot(n,face));
             float error=dot(d,d)+.3*(1.-alignment);
-            if(error<score && (pos.w>=3. || alignment>.45)) {
+            if(error<score && (movingReceiver(pos.w) || alignment>.45)) {
                 score=error;
                 address=vec2(2.*s.x+(dot(cameraEye,n)<0.?1.:0.),s.y);
             }
@@ -656,7 +656,7 @@ vec4 projectContact(vec2 p) {
     // A surface on the far outer wall is stored on the inner side of
     // the last voxel. Test the clamped cell, not a half-open XY point.
     vec3 cell=min(floor(pos.xyz-low),cells.xyz-1.);
-    if(pos.w==0. || pos.w==1.25 || pos.w==1.5 || any(greaterThan(pos.xyz,low+cells.xyz)) ||
+    if(!sendingReceiver(pos.w) || any(greaterThan(pos.xyz,low+cells.xyz)) ||
         !insideRect(cell.xy,activeRect))return vec4(0.);
     vec3 face=receiverAt(p,2.).xyz;
     float score=2.;

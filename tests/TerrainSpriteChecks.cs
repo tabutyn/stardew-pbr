@@ -81,7 +81,6 @@ internal static class TerrainSpriteChecks
 
     static void River(Action<bool,string> check)
     {
-        var site=TownApproaches.RiverRun;
         var frames=Enumerable.Repeat(-1,5*27).ToArray();
         void Set(int x,int y,params int[] ids)
         {
@@ -93,33 +92,49 @@ internal static class TerrainSpriteChecks
         Set(85,7,294,319,344,369,419,394,419,444,469,494,519,544);
         Set(84,15,295,447,518,543);
         Set(83,15,294,319,344,369,369,419,394,419,394,419,394,419);
-        bool native=TownApproaches.RiverSite(Wall);
-        Set(85,12,0);
-        check(native && !TownApproaches.RiverSite(Wall),"Town joins the three river turns only on their intact map signature");
-        Set(85,12,394);
         const uint grass=0xff20cf20,stone=0xff474447;
         uint Ink(int id,int x,int y)=>id switch {
             394 or 419=>x<9?grass:x>=15?0u:stone,
             469 or 494 or 519 or 544 when x>=13=>0u,
             _=>stone
         };
-        var mesh=new Terrain.CliffCourseMesh(site,frames,Ink,new(){grass});
-        check(Enumerable.Range(0,64).All(y=>Math.Abs(mesh.Cell(1398,16+y).Center-
-            mesh.Cell(1382,112+y).Center)<.01f) && mesh.Cell(1398,16).Center>40 &&
-            mesh.Cell(1354,240).Center>40 && mesh.Cell(1354,304).Center==0,
-            "each river bend has a full rising rock face from the lane to the high shelf");
-        check(mesh.Cell(1389,94).Center>6 && mesh.Cell(1407,16).Center==0,
-            "the inner 544 joins stay high at the transparent lip while the outer lane stays open");
-        bool continuous=true;
-        for(int x=site.Left;x<site.Right-1;x++)
-        for(int y=site.Top;y<site.Bottom-1;y++)
+        // Replay the three connected bends through native layers, including
+        // a non-zero capture origin. No fixture injects a prebuilt hillside.
+        foreach(var layout in new[]{TerrainLayout.Town,TerrainLayout.Outdoor})
         {
-            var cell=mesh.Cell(x,y);
-            bool cut=x%16==14 && x/16 is 83 or 85 or 86;
-            continuous&=cell.A-cell.D<=1.001f && cell.B-cell.C<=1.001f &&
-                (cut?mesh.Cell(x+1,y).A==mesh.Cell(x+1,y).B:cell.B==mesh.Cell(x+1,y).A) &&
-                cell.D==mesh.Cell(x,y+1).A;
+            var builder=new TerrainSpriteMap.Builder(7,29,layout);
+            for(int y=0;y<27;y++)
+            for(int x=0;x<5;x++)
+            {
+                int id=Wall(x+83,y);
+                builder.Add(x+1,y+1,new("outdoorsTileSheet","Back",175,TerrainRole.Ground));
+                if(id>=0)builder.Add(x+1,y+1,new("outdoorsTileSheet","Buildings",id,TerrainRole.Wall),
+                    sample:(u,v)=>Ink(id,u,v));
+            }
+            var map=builder.Finish();
+            Scene Window(int start,int rows)
+            {
+                const int width=80;
+                var tiles=new TileInfo[5*rows];
+                int h=rows*16;
+                return new(new Frame(width,h,new byte[width*h*3],new int[width*h],
+                    new[]{new Sprite(Kind.Ground,0,0,width,h)},Array.Empty<Vector2>(),
+                    Tiles:tiles,Area:new(16,start*16,width,h)){TerrainSprites=map,Reconstruction=Reconstruction.Game});
+            }
+            var full=Window(1,27);
+            var slice=Window(8,12);
+            var land=full.Terrain!;
+            check(land.Instances.Any(t=>t.Asset.Barrier) && full.Blockers.Any(z=>z>0),
+                $"{layout} native river courses supply geometry and shadow support");
+            check(Enumerable.Range(0,80*12*16).All(i=>slice.Height[i]==full.Height[i+7*16*80]),
+                $"{layout} cropped river placement uses full-map seats");
+            foreach(var (x,y) in new[]{(4,1),(3,7),(2,15),(1,16)})
+            {
+                int i=(y*16+8)*80+x*16+6;
+                check(land.IsFace(i) && land.SourceAt(i)==SurfaceInput.Sprite &&
+                    Math.Abs(land.Height(i)-map.Landscape!.Socket(x*16+22,y*16+24).Center)<.001f,
+                    $"{layout} river bend at {x},{y} keeps its rigid wall");
+            }
         }
-        check(continuous,"river walls share vertices up to each independent outer texel without folded rows");
     }
 }

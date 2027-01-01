@@ -434,7 +434,6 @@ internal sealed class LiveLighting
         // determines whether a further background refresh is necessary.
         if(stagedObjects?.Reload(location,batch)??structural)Invalidate(location);
     }
-    bool refreshSky;
     string? assignmentWarning;
     void RefreshAssignments()
     {
@@ -456,8 +455,6 @@ internal sealed class LiveLighting
         }
     }
 
-    internal void RefreshStudy()=>refreshSky=true;
-    internal void RefreshStudyMaterial()=>Invalidate(Game1.currentLocation);
     void Invalidate(GameLocation location)
     {
         if(farm==location && delay<=0)delay=1;
@@ -795,7 +792,7 @@ internal sealed class LiveLighting
                     .WithImpact(renderer.Scene,clock)??default;
                 var update=ready?.Next(renderer.Scene,v,seconds,fishing,shapes,lanternPosition)??LightUpdate.Full;
                 if(v.Mode==DisplayMode.Lit &&
-                    (refreshSky || LocalSky.Animating || ready?.Sky?.PreviewMinutes!=LocalSky.PreviewTime))update=LightUpdate.Full;
+                    (LocalSky.Animating || ready?.Sky?.PreviewMinutes!=LocalSky.PreviewTime))update=LightUpdate.Full;
                 if(update==LightUpdate.Ripples)
                 {
                     var shownWindow=ready!;
@@ -809,7 +806,6 @@ internal sealed class LiveLighting
                     work.View=v;
                     work.Seconds=seconds;
                     work.Sky=LocalSky.Read(Game1.currentLocation);
-                    refreshSky=false;
                     work.Fishing=fishing;
                     work.Line=fishing?FishingLine():null;
                     work.Actors=shapes;

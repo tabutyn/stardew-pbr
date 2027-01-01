@@ -1,7 +1,60 @@
+using xTile.Tiles;
+
 namespace StardewPBR;
 
 internal static partial class MapTerrain
 {
+    // Every host consumes the same ordered xTile stream. Only live interior
+    // recognition and the source of RGBA/seasonal reference pixels differ.
+    internal delegate (Func<int,int,uint>? Ink,Func<int,int,uint>? Profile) ReadStamp(
+        TileSheet sheet,int id,int columns,string layer,int x,int y,bool required);
+    internal static TerrainSpriteMap Decode(xTile.Map map,string source,TerrainLayout layout,
+        IReadOnlyDictionary<SpriteKey,TerrainRole>? assignments,
+        IReadOnlyDictionary<SpriteKey,SpriteTile.Piece>? models,ReadStamp read,
+        Func<TileSheet,int,int,int,string,TerrainRole,TerrainRole>? interior=null)
+    {
+        var builder=new TerrainSpriteMap.Builder(map.DisplayWidth/64,map.DisplayHeight/64,layout,assignments,models);
+        var back=map.GetLayer("Back");
+        bool layered=layout!=TerrainLayout.Legacy || HasReviewedSheet(map,assignments);
+        var sheets=new Dictionary<TileSheet,(int Key,string Family)>();
+        foreach(var layer in map.Layers)
+        {
+            string name=layer.Id;
+            if(!name.StartsWith("Back",StringComparison.Ordinal) &&
+                !name.StartsWith("Buildings",StringComparison.Ordinal) &&
+                !name.StartsWith("Front",StringComparison.Ordinal) &&
+                !name.StartsWith("AlwaysFront",StringComparison.Ordinal))continue;
+            for(int y=0;y<layer.LayerHeight;y++)
+            for(int x=0;x<layer.LayerWidth;x++)
+            {
+                var drawn=layer.Tiles[x,y];
+                if(MapTerrain.FirstFrame(drawn) is not { } tile || tile.TileIndex<0)continue;
+                var sheet=tile.TileSheet;
+                int columns=sheet.SheetWidth,id=tile.TileIndex;
+                if(columns<=0)continue;
+                if(!sheets.TryGetValue(sheet,out var info))
+                {
+                    string family=TerrainSprite.SheetFamily(sheet.ImageSource,columns);
+                    sheets[sheet]=info=(sheets.Count,family);
+                }
+                var role=TerrainSprite.Classify(source,info.Family,columns,name,x,y,id,layout);
+                var key=new SpriteKey(info.Family,id);
+                bool assigned=false;
+                if(assignments!=null && assignments.TryGetValue(key,out var correction))
+                { assigned=true;role=correction; }
+                if(interior!=null)role=interior(sheet,id,x,y,name,role);
+                bool animated=drawn is AnimatedTile;
+                bool required=assigned || role!=TerrainRole.Ground ||
+                    layered && TerrainSpriteMap.NeedsInk(name,animated,Cell(back,x,y)!=null) ||
+                    TidalArt.NeedsInk(source,false,info.Family,id);
+                var (ink,profile)=read(sheet,id,columns,name,x,y,required);
+                builder.Add(x,y,new(info.Family,name,id,role),info.Key,animated,
+                    required?ink:null,required?profile:null);
+            }
+        }
+        return builder.Finish();
+    }
+
     public static int Side(int tile)=>tile switch {391 or 416=>1,394 or 419 or 444=>-1,_=>0};
 
     static xTile.Tiles.Tile? Cell(xTile.Layers.Layer? layer,int x,int y)=>

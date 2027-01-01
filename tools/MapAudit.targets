@@ -12,6 +12,7 @@
   </ItemGroup>
   <ItemGroup Condition="'$(InteriorAudit)'=='true'">
     <Compile Include="$(MSBuildThisFileDirectory)InteriorFrame.cs" />
+    <Compile Include="$(MSBuildThisFileDirectory)MapInput.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)../src/Game/Maps/PatternLayout.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)../src/Game/Maps/InteriorBuilder.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)../src/Game/Maps/InteriorObjects.cs" />

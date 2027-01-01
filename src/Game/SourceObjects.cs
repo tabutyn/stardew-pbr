@@ -8,16 +8,18 @@ internal sealed partial class Capture
 {
     // Snapshot game references on the game thread. Finish only sees private
     // pixels, instance IDs and source rectangles, even if a draw was occluded.
-    sealed record BuildingFrame(int Owner,Kind Kind,Design Design,Rectangle Bounds,int Foot,int Depth);
-    readonly Dictionary<Atlas,List<BuildingFrame>> buildingFrames=new();
-
     readonly List<(ObjectPart Part, Atlas Sheet)> logParts=new();
 
     readonly Dictionary<(int X,int Y,string Path),(int X,int Y)> fixtures=new();
 
     void ReadObjectAssets(GameLocation location,Func<Texture2D,Atlas> read)
     {
-        if(location is not Farm)return;
+        if(location is not Farm)
+        {
+            BindBuildings(null);
+            return;
+        }
+        var buildingFrames=new Dictionary<Atlas,List<BuildingModels.Instance>>();
         var recorded=draws.Select(d=>(d.Texture,(int)MathF.Round(d.Origin.X),(int)MathF.Round(d.Origin.Y),
             (int)MathF.Round(d.Right.X),(int)MathF.Round(d.Down.Y))).ToHashSet();
         foreach(var b in location.buildings)
@@ -58,7 +60,7 @@ internal sealed partial class Capture
             Kind kind=BuildingModels.KindOf(design);
             int id=kinds.Count;
             var origin=new SpriteOrigin(path,rect.X,rect.Y,rect.Width,rect.Height);
-            var instance=new BuildingFrame(id,kind,design,bounds,foot,b.tilesHigh.Value*16);
+            var instance=new BuildingModels.Instance(id,kind,design,new(x,y,rect.Width,rect.Height),foot,b.tilesHigh.Value*16);
             if(!buildingFrames.TryGetValue(atlas,out var frames))buildingFrames.Add(atlas,frames=new());
             frames.Add(instance);
             kinds.Add(kind);
@@ -70,6 +72,8 @@ internal sealed partial class Capture
             anchors.Add(id,(foot,instance.Depth));
             designs.Add(id,design);
         }
+
+        BindBuildings(buildingFrames);
 
         if(!location.IsOutdoors)return;
         var map=location.Map;
@@ -182,19 +186,32 @@ internal sealed partial class Capture
         logParts.Clear();
     }
 
-    BuildingFrame? NativeBuilding(Atlas atlas,Vector2 lo,Vector2 hi)
+    // Only attachments and custom art without a registered body use the
+    // footprint fallback. Clipping and alpha cannot move a resolved owner.
+    void BindBuildings(Dictionary<Atlas,List<BuildingModels.Instance>>? frames)
     {
-        if(!buildingFrames.TryGetValue(atlas,out var instances))return null;
-        var area=new Rectangle((int)MathF.Round(lo.X),(int)MathF.Round(lo.Y),
-            (int)MathF.Round(hi.X-lo.X),(int)MathF.Round(hi.Y-lo.Y));
-        BuildingFrame? match=null;
-        foreach(var frame in instances)
+        if(buildings.Length==0)return;
+        for(int i=0;i<draws.Count;i++)
         {
-            if(!frame.Bounds.Contains(area))continue;
-            if(frame.Bounds==area)return frame;
-            if(match!=null)return null;
-            match=frame;
+            var q=draws[i];
+            if(frames!=null && frames.TryGetValue(q.Texture,out var candidates))
+            {
+                var (min,max)=q.Bounds;
+                var part=new MapWindow((int)MathF.Round(min.X),(int)MathF.Round(min.Y),
+                    (int)MathF.Round(max.X-min.X),(int)MathF.Round(max.Y-min.Y));
+                if(BuildingModels.Resolve(candidates,part) is { } match)
+                {
+                    draws[i]=q with {Building=match};
+                    continue;
+                }
+            }
+            bool painted=q.Texture.Name.Length==0;
+            if(!painted && !q.Texture.Name.StartsWith("buildings/",StringComparison.Ordinal))continue;
+            var (lo,hi)=q.Bounds;
+            if(painted && (hi.X-lo.X<32 || hi.Y-lo.Y<32))continue;
+            world.BuildingFallbackDraws++;
+            if(BuildingModels.Attachment(buildings,region,lo.X,lo.Y,hi.X,hi.Y,painted) is { } site)
+                draws[i]=q with {Attachment=site};
         }
-        return match;
     }
 }

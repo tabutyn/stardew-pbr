@@ -129,6 +129,7 @@ internal sealed partial class SpriteLandscape
         internal readonly LayerPart[] Parts;
         readonly int[] owners;
         internal LayerTile(LayerPart[] parts,int[] owners){Parts=parts;this.owners=owners;}
+        internal bool Complete=>!owners.AsSpan().Contains(-1);
         internal bool Covered(int pixel)=>owners[pixel]>=0;
         internal ref readonly LayerPart At(int pixel)=>ref Parts[owners[pixel]];
     }

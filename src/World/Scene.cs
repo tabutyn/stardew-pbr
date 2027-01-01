@@ -761,7 +761,7 @@ internal sealed class Scene
         return OrbitArt.Tint(OrbitArt.Rgb(Frame,i),Frame.Reconstruction.Normal(n));
     }
     internal static Material ReviewMaterial(Kind kind,uint ink,bool metal=false)=>metal
-        ?new Material(.86f,.24f)
+        ?Material.Handle
         :Estimate(kind,(byte)ink,(byte)(ink>>8),(byte)(ink>>16),0);
 
     public static Vector3 EncodeNormal(Vector3 n)=>new Vector3(127.5f)+n*new Vector3(127,-127,127);
@@ -1075,13 +1075,13 @@ internal sealed class Scene
             Kind material=pondWater?Kind.Water:GorgeBridge.Model(s.Design)?Kind.Wood:s.Kind;
             var m=MachinePaint.MetalTexel(s.Design,s.Width,x-s.X,s.Y+s.Height-y) ||
                 proxy.Mesh is { Mineral:not Boulder.None } stone && FieldStone.Polished(stone.Mineral,OrbitArt.Rgb(frame,i))
-                ?new Material(.86f,.24f)
+                ?Material.Handle
                 :Estimate(material,rgb[i*3],rgb[i*3+1],rgb[i*3+2],Sat(Abs(dx)+Abs(dy)));
             if(MachinePaint.Matte(s.Design) || s.Design is Design.MapGlassPlanter or Design.RoomPalmPot or Design.MapGlassSprout or Design.MapGlassFlower)
                 m=new(0,.97f);
             if(ArchitecturalRelief.HasPolish(s.Design) &&
                 ArchitecturalRelief.Polished(s.Design,OrbitArt.Rgb(frame,i),x-s.X,y-s.Y))
-                m=s.Design is Design.GoldClock or Design.MapWizardTower?new(.86f,.24f):new(.46f,.18f);
+                m=s.Design is Design.GoldClock or Design.MapWizardTower?Material.Handle:Material.Glass;
             Materials[i]=m;
             if(frame.World.FenceOwners.Contains(id))z=0;
             if(sceneSigns.TryGetValue(id,out var sign))z=sign.PlaneY-y-.5f;

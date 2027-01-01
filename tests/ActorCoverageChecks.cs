@@ -6,6 +6,16 @@ internal static class ActorCoverageChecks
     public static void Run(Action<bool,string> check)
     {
         BuildingFade(check);
+        var options=Options.Default with {Metal=.7f,Roughness=.15f};
+        var paint=new Material(.02f,.4f);
+        var actorReceiver=Receiver.Moving(default,Vector3.UnitY,Vector3.UnitZ,paint,options,default,default,0);
+        var patch=Receiver.Moving(default,Vector3.UnitY,Vector3.UnitZ,paint,options,default,default,0,true);
+        check(ReceiverTag.Moving(actorReceiver.Position.W) && ReceiverTag.Moving(patch.Position.W) &&
+            !ReceiverTag.Roof(patch.Position.W) && ReceiverTag.SendsLight(actorReceiver.Position.W) &&
+            !ReceiverTag.SendsLight(ReceiverTag.Water) && !ReceiverTag.SendsLight(ReceiverTag.Window),
+            "actor, window and water receivers agree on which surfaces contribute light");
+        check(paint.Adjust(options)==new Material(actorReceiver.Normal.W,actorReceiver.Face.W) &&
+            actorReceiver.Face.W==.55f,"software and GPU roughness controls also agree on nonmetal paint");
         const int w=128,h=96;
         var tiles=Enumerable.Range(0,w*h/256).Select(i=>new TileInfo(false,SurfaceZ:i%8*4-12)).ToArray();
         var scene=new Scene(new Frame(w,h,new byte[w*h*3],new int[w*h],
@@ -144,6 +154,9 @@ internal static class ActorCoverageChecks
         var focus=new FocusView(0,0,Vector3.Zero);
         var packet=engine.Receivers(window,poses,null,null);
         var original=packet.Data[j+1];
+        check(original.ThroughRoof(0,0)==original && original.ThroughRoof(.5f,0).Position.W==2.25f &&
+            ReceiverTag.Roof(original.ThroughRoof(1,0).Position.W) && !ReceiverTag.Roof(ReceiverTag.Cliff) &&
+            !ReceiverTag.Moving(ReceiverTag.ClearRoof),"opaque, half and clear roof tags stay separate from rock and actor contacts");
         check(coverage.Owners[j]==0 && lens.Update(scene,poses,focus,coverage) &&
             FocusView.AtCursor(scene,poses,0,0,x*4,y*4,coverage).Subject.Z==36,"an opaque building hides a lower actor");
         check(coverage.SetBuildings(fade) && !coverage.SetBuildings(fade),"live opacity changes invalidate once per step");

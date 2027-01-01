@@ -22,11 +22,8 @@ internal sealed partial class Capture
         bool forest=world.ForestBluffs;
         var layout=MapTerrain.LayoutFor(map,town,forest,outdoorsMap);
         var assignments=Assignments.Roles;
-        var builder=new TerrainSpriteMap.Builder(map.DisplayWidth/64,map.DisplayHeight/64,layout,assignments,Sculpts.Models);
-        var back=map.GetLayer("Back");
         bool layered=layout!=TerrainLayout.Legacy || MapTerrain.HasReviewedSheet(map,assignments);
         string source=Terrain.MapAsset(location.mapPath.Value??location.Name);
-        var sheets=new Dictionary<TileSheet,(int Key,string Family)>();
         var stamps=new Dictionary<(TileSheet,int),Func<int,int,uint>?>();
         var atlases=new Dictionary<TileSheet,Atlas?>();
         // The four outdoor atlases share structural cutouts. Frost,
@@ -57,66 +54,42 @@ internal sealed partial class Capture
                 cached=(a,b)=>data[(v+b)*atlas.Width+u+a].PackedValue;
             return profiles[(sheet,id)]=cached;
         }
-        foreach(var layer in map.Layers)
+        return MapTerrain.Decode(map,source,layout,assignments,Sculpts.Models,Read,wallpaper==null?null:RoomRole);
+
+        TerrainRole RoomRole(TileSheet sheet,int id,int x,int y,string name,TerrainRole role)
         {
-            string name=layer.Id;
-            if(!name.StartsWith("Back",StringComparison.Ordinal) &&
-                !name.StartsWith("Buildings",StringComparison.Ordinal) &&
-                !name.StartsWith("Front",StringComparison.Ordinal) &&
-                !name.StartsWith("AlwaysFront",StringComparison.Ordinal))continue;
-            for(int y=0;y<layer.LayerHeight;y++)
-            for(int x=0;x<layer.LayerWidth;x++)
+            int columns=sheet.SheetWidth;
+            if(wallpaper!=null)
             {
-                var drawn=layer.Tiles[x,y];
-                if(MapTerrain.FirstFrame(drawn) is not { } tile || tile.TileIndex<0)continue;
-                var sheet=tile.TileSheet;
-                int columns=sheet.SheetWidth,id=tile.TileIndex;
-                if(columns<=0)continue;
-                if(!sheets.TryGetValue(sheet,out var info))
-                {
-                    string family=TerrainSprite.SheetFamily(sheet.ImageSource,columns);
-                    sheets[sheet]=info=(sheets.Count,family);
-                }
-                var role=TerrainSprite.Classify(source,info.Family,columns,name,x,y,id,layout);
-                var key=new SpriteKey(info.Family,id);
-                bool assigned=assignments.TryGetValue(key,out var correction);
-                if(assigned)role=correction;
-                if(wallpaper!=null)
-                {
-                    int u=id%columns*16,v=id/columns*16;
-                    var part=wallpaper.Match(sheet.ImageSource,x,y,u,v,name);
-                    if(part?.Trim is { } trim)
-                        role=trim.Side!=IndoorWall.Side.Front?TerrainRole.Wall:TerrainRole.Crest;
-                    else if(part is {Standing:true,Course:{ } course})
-                        role=TerrainSprite.Room(y,course.Top,course.Bottom);
-                }
-                // Keep native floor art below rock cutouts, even when a
-                // stair or floor is only a few pixels wide in this tile.
-                // The static foreground also supplies its true alpha on
-                // assembled maps, even when it has no terrain role.
-                bool hasBack=back!=null && x<back.LayerWidth && y<back.LayerHeight && back.Tiles[x,y]!=null;
-                bool cover=layered && TerrainSpriteMap.NeedsInk(name,drawn is AnimatedTile,hasBack);
-                Func<int,int,uint>? ink=null;
-                if((cover || assigned || role!=TerrainRole.Ground || TidalArt.NeedsInk(source,false,info.Family,id)) &&
-                    !stamps.TryGetValue((sheet,id),out ink))
-                {
-                    if(!atlases.TryGetValue(sheet,out var atlas))
-                    {
-                        // A custom display device may own the sheet without
-                        // registering it as a loadable game asset.
-                        try { atlas=read(Game1.content.Load<Texture2D>(sheet.ImageSource)); }
-                        catch(Microsoft.Xna.Framework.Content.ContentLoadException) { atlas=null; }
-                        atlases[sheet]=atlas;
-                    }
-                    int u=id%columns*16,v=id/columns*16;
-                    if(atlas?.Art is { } art && u+16<=atlas.Width && v+16<=atlas.Height)
-                        ink=(a,b)=>art[(v+b)*atlas.Width+u+a].PackedValue;
-                    stamps[(sheet,id)]=ink;
-                }
-                builder.Add(x,y,new(info.Family,name,id,role),info.Key,drawn is AnimatedTile,ink,
-                    ink!=null && name!="Back"?Profile(sheet,id,columns):null);
+                int u=id%columns*16,v=id/columns*16;
+                var part=wallpaper.Match(sheet.ImageSource,x,y,u,v,name);
+                if(part?.Trim is { } trim)
+                    role=trim.Side!=IndoorWall.Side.Front?TerrainRole.Wall:TerrainRole.Crest;
+                else if(part is {Standing:true,Course:{ } course})
+                    role=TerrainSprite.Room(y,course.Top,course.Bottom);
             }
+            return role;
         }
-        return builder.Finish();
+
+        (Func<int,int,uint>?,Func<int,int,uint>?) Read(TileSheet sheet,int id,int columns,string name,int x,int y,bool required)
+        {
+            if(!required)return default;
+            if(!stamps.TryGetValue((sheet,id),out var ink))
+            {
+                if(!atlases.TryGetValue(sheet,out var atlas))
+                {
+                    // A custom display device may own the sheet without
+                    // registering it as a loadable game asset.
+                    try { atlas=read(Game1.content.Load<Texture2D>(sheet.ImageSource)); }
+                    catch(Microsoft.Xna.Framework.Content.ContentLoadException) { atlas=null; }
+                    atlases[sheet]=atlas;
+                }
+                int u=id%columns*16,v=id/columns*16;
+                if(atlas?.Art is { } art && u+16<=atlas.Width && v+16<=atlas.Height)
+                    ink=(a,b)=>art[(v+b)*atlas.Width+u+a].PackedValue;
+                stamps[(sheet,id)]=ink;
+            }
+            return (ink,ink!=null && name!="Back"?Profile(sheet,id,columns):null);
+        }
     }
 }

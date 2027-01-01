@@ -125,6 +125,8 @@ async function view(yaw,changes={},rebuild=false){
   assert.equal(occurrences.length,202);
   assert(occurrences.every(a=>a.panels>0 && a.top>a.bottom));
   const pick=await (await post('/pick',{frame:+wall.headers.get('X-Frame'),x:280,y:240})).json();
+  assert.match(pick.detail,/AlwaysFront #518/);
+  assert.match(pick.detail,/Published Sprite.*floor/);
   assert.equal(pick.layer,selected.layer);
   assert.equal(Math.floor(pick.x/16),1);
   assert.equal(Math.floor(pick.y/16),42);
@@ -138,5 +140,13 @@ async function view(yaw,changes={},rebuild=false){
   const reset=await post('/render',rail);
   assert(Buffer.from(await reset.arrayBuffer()).equals(pixels));
   console.log('PASS Railroad #518 published body, all placements, oblique pick, hidden duplicate, role and restoration');
+  const peak={...rail,map:'Mountain',x:102*16+8,y:6*16+8,yaw:0,pitch:30,zoom:3,
+    tileX:102,tileY:6,layer:'Buildings'};
+  const ridge=await post('/render',peak);
+  await ridge.arrayBuffer();
+  const mountain=await (await post('/pick',{frame:+ridge.headers.get('X-Frame'),x:280,y:240})).json();
+  assert(mountain && Number.isFinite(mountain.z));
+  assert.match(mountain.detail,/Published .*floor .*support/);
+  console.log('PASS Mountain support receipt and visible pick');
   console.log('PASS visible pick, camera reuse, ground role change, explicit rebuild and exact restoration');
 })().catch(e=>{console.error(e);process.exitCode=1});

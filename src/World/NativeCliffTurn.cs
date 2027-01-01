@@ -105,8 +105,6 @@ internal sealed partial class Terrain
                     SurveyCell(x,y,cell,true);
                     if(!GradedCourse(i))continue;
                     returnTiles.Add(y/16*columns+x/16);
-                    paintedReturns.Add(i);
-                    paintedReturnColumns.Add(x);
                 }
             }
         }

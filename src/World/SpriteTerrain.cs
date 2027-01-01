@@ -13,17 +13,32 @@ internal sealed partial class Terrain
     int layerX,layerY,portalRear;
     bool PortalSurface(int x,int y)=>portalRear!=0 && x+layerX is >=BackwoodsPortal.West and <BackwoodsPortal.East &&
         y+layerY>=portalRear && y+layerY<BackwoodsPortal.Foot;
-    internal static bool SiteOwned(TileInfo t)=>t.SiteSurface || t.MineCeiling || t.CliffOpening || t.GorgeBed ||
-        t.QuarryLanding || t.WestGorgeLanding || t.QuarryShoulder || t.GorgeSpur || t.QuarryEastSide ||
-        t.NativeGrade!=null || t.NativeWalk!=null || t.BusStopBluff || t.BeachPier || t.TunnelSide!=0 ||
-        t.MeadowCliff || t.MeadowCreek || t.WildernessRim || t.RiverlandRim!=0 ||
-        t.TrackSupport!=0 || t.WildernessPerimeter || t.HilltopCreek || t.HilltopShoulder ||
-        t.GroveTerrace || t.GroveEastShelf || t.GroveSand || t.MeadowBridge || t.MeadowBridgeLanding ||
-        t.FourCornersPond || t.FourCornersWest || t.FourCornersCenter ||
-        t.IslandOutlet || t.IslandOutletShell || t.IslandShore || t.IslandTrailReturn || t.IslandSandCrossing ||
-        t.IslandCavern || t.IslandCavernShrub || t.IslandEastReturn || t.IslandEastShelf ||
-        t.TreehouseWall || t.TreehouseTread || t.EastApron || t.ArchFoot!=0 ||
-        t.IslandWestLanding || t.IslandSoutheastCliff || t.SurfaceZ.HasValue || t.Material.HasValue;
+    // These are independent sources of support, not a priority order for
+    // visible paint. A track can pass under a ceiling or across a deck.
+    [Flags]
+    internal enum SupportKind : byte { Native=0,Track=1,Opening=2,Deck=4,Grade=8,Bank=16,Rock=32,Explicit=64 }
+    internal static SupportKind Supports(in TileInfo t)
+    {
+        var kind=t.TrackSupport==0?SupportKind.Native:SupportKind.Track;
+        if(t.MineCeiling || t.CliffOpening || t.TunnelSide!=0 || t.IslandCavern || t.IslandCavernShrub)
+            kind|=SupportKind.Opening;
+        if(t.BeachPier || t.MeadowBridge || t.MeadowBridgeLanding)kind|=SupportKind.Deck;
+        if(t.QuarryLanding || t.WestGorgeLanding || t.QuarryShoulder || t.NativeGrade!=null ||
+            t.NativeWalk!=null || t.HilltopShoulder || t.GroveTerrace || t.GroveEastShelf || t.GroveSand ||
+            t.IslandSandCrossing || t.IslandEastShelf || t.TreehouseTread || t.EastApron || t.IslandWestLanding)
+            kind|=SupportKind.Grade;
+        if(t.GorgeBed || t.MeadowCreek || t.HilltopCreek || t.FourCornersPond || t.IslandOutlet ||
+            t.IslandOutletShell || t.IslandShore)kind|=SupportKind.Bank;
+        if(t.GorgeSpur || t.QuarryEastSide || t.BusStopBluff || t.MeadowCliff || t.WildernessRim ||
+            t.RiverlandRim!=0 || t.WildernessPerimeter || t.FourCornersWest || t.FourCornersCenter ||
+            t.IslandTrailReturn || t.IslandEastReturn || t.TreehouseWall || t.ArchFoot!=0 ||
+            t.IslandSoutheastCliff)kind|=SupportKind.Rock;
+        if(t.SiteSurface || t.SurfaceZ.HasValue || t.Material.HasValue)kind|=SupportKind.Explicit;
+        return kind;
+    }
+    internal static bool SiteOwned(TileInfo t)=>Supports(t)!=SupportKind.Native;
+    static bool NeedsSupport(TileInfo t)=>(Supports(t)&~SupportKind.Track)!=0;
+
     // A large rigid shell must have a single support. Prefer the
     // continuous landing under its front half. The rear roof projection
     // can overlap a higher field, and a single central cell can be a step.
@@ -76,7 +91,6 @@ internal sealed partial class Terrain
     // Keep projection, picking and layer paint on the same source of
     // support. An explicit map height is independent of editor annotations.
     bool[]? reserved;
-    void ReserveSurface(int x,int y)=>(reserved??=new bool[tiles.Length])[y/16*columns+x/16]=true;
     bool Reserved(int x,int y)=>reserved?[y/16*columns+x/16]==true;
 
     void ReserveSurfaces(Frame frame,bool composite)
@@ -91,9 +105,37 @@ internal sealed partial class Terrain
             if(!tile.Water && !tile.Deck && !tile.CliffOpening &&
                 !tile.MineCeiling && !tile.SurfaceZ.HasValue && frame.TerrainSprites is { } map &&
                 (map.HasAssignment(tx,ty) || Landscape?.At(tx,ty).Asset is {Barrier:true}))continue;
-            if((composite && SiteOwned(tile)) || (tile.SiteSurface && tile.SurfaceZ.HasValue && !tile.Water && !tile.Deck))
+            if(tile.TrackSupport!=0 || (composite && NeedsSupport(tile)) || (tile.SiteSurface && tile.SurfaceZ.HasValue && !tile.Water && !tile.Deck))
                 (reserved??=new bool[tiles.Length])[i]=true;
         }
+    }
+
+    // Courses rise towards smaller Y. Keep all support south of the
+    // first dependency, one connecting course above it and both shoulders.
+    // Before that boundary the visible sprite is the only surface writer.
+    void PlanSurfaces(Frame frame)
+    {
+        int course=(WalkLevels.Rise+15)/16*16;
+        var first=Enumerable.Repeat(h,columns).ToArray();
+        for(int j=0;j<tiles.Length;j++)
+        {
+            int x=j%columns,y=j/columns;
+            if(first[x]<h)continue;
+            var t=tiles[j];
+            int tx=x+frame.Area.X/16,ty=y+frame.Area.Y/16;
+            if(Reserved(x*16,y*16) || t.Water || t.Deck || t.CliffOpening || t.MineCeiling ||
+                t.SurfaceZ!=null || t.Material!=null || t.Stair!=0 ||
+                (uint)tx>=Landscape!.Width || (uint)ty>=Landscape.Height ||
+                Landscape.Layers(tx,ty) is {Complete:false})
+                first[x]=Math.Max(0,16*y-course);
+        }
+        var owned=(int[])first.Clone();
+        for(int x=0;x<columns;x++)
+        {
+            if(x>0)owned[x]=Math.Min(owned[x],first[x-1]);
+            if(x+1<columns)owned[x]=Math.Min(owned[x],first[x+1]);
+        }
+        world.ProtectColumns(owned,w);
     }
 
     // A surveyed cliff can replace the crest that sourced a field ramp.
@@ -227,7 +269,6 @@ internal sealed partial class Terrain
     // use the ordinary patch emitter with the asset's original corners.
     void ProjectLandscape(Frame frame,SpriteLandscape world,bool composite=false)
     {
-        if(!composite)ReserveSurfaces(frame,false);
         var area=frame.Area;
         layerX=area.X;layerY=area.Y;
         if(frame.World.PortalStone!=null)portalRear=BackwoodsPortal.Rear(frame.Reconstruction.CliffRise);

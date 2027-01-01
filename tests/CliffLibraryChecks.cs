@@ -235,7 +235,6 @@ internal static class CliffLibraryChecks
             "a vine face still follows its surviving neighbor when a crop clips one side");
         CheckGroveRelief(check);
         CheckTownCliffs(check);
-        CheckTownMeshes(check);
         CheckNativeCliffTurns(check);
         var quarry=new CliffProfile(art,Quarry);
         check(quarry.Columns[6]?.Toe==58 && quarry.Columns[9]?.Toe==58 &&
@@ -305,7 +304,8 @@ internal static class CliffLibraryChecks
         Terrain Window(MapWindow area)
         {
             int pixels=area.Width*area.Height;
-            var paint=new SpriteProfiles(area.Width,area.Height){BusStopNorthCourse=course};
+            var paint=new SpriteProfiles(area.Width,area.Height);
+            paint.MeasuredCourses.Add(course.Surface);
             var frame=new Frame(area.Width,area.Height,new byte[pixels*3],new int[pixels],
                 new[]{new Sprite(Kind.Ground,0,0,area.Width,area.Height)},Array.Empty<Vector2>(),
                 Tiles:new TileInfo[pixels/256],Area:area){Profiles=paint,Reconstruction=Reconstruction.Game};
@@ -460,282 +460,23 @@ internal static class CliffLibraryChecks
             "the Four Corners stone turns into the low turf at the painted boundary");
     }
 
-    static void CheckTownMeshes(Action<bool,string> check)
+    static void CheckTownCliffs(Action<bool,string> check)
     {
-        const int width=32,top=512,left=1072,height=96;
-        var site=new TownCliffCourses.Band(left,left+width,top,top+height,0,36);
-        // Change the actual turf and transparent foot pixels while keeping
-        // the landing levels and IDs identical.
-        const uint grass=0xff008800,stone=0xff406080;
-        Terrain.CliffCourseMesh Build(int lip,int toe,int baseId=542)
-        {
-            uint Ink(int id,int x,int y)=>id switch
-            {
-                467=>y<lip?grass:stone,
-                542=>y<toe?stone:0,
-                _=>stone
-            };
-            return new(site,new[]{-1,-1,467,467,492,492,517,517,baseId,542,-1,-1},Ink,new(){grass});
-        }
-        var mesh=Build(2,15);
-        var higherLip=Build(8,15);
-        var shorterToe=Build(2,6);
-        var unknown=Build(2,15,541);
-        check(mesh.Owns(left) && !unknown.Owns(left) && unknown.Owns(left+16) &&
-            !mesh.Owns(left-1) && !mesh.Owns(left+width),
-            "only the matching crest, body and base frames register a Town wall");
-        check(mesh.Cell(left+8,top+20).Center<higherLip.Cell(left+8,top+20).Center &&
-            mesh.Cell(left+8,top+72).Center>0 && shorterToe.Cell(left+8,top+72).Center==0,
-            "turf and alpha on the sprites independently set the physical crest and toe");
-        bool continuous=true;
-        for(int y=top;y<top+height;y++)
-        for(int x=left;x<left+width;x++)
-        {
-            var cell=mesh.Cell(x,y);
-            continuous&=cell.A-cell.D<=1.001f && cell.B-cell.C<=1.001f &&
-                (x==left || mesh.Cell(x-1,y).B==cell.A && mesh.Cell(x-1,y).C==cell.D);
-        }
-        check(continuous,"adjacent Town sprite sections share their vertices without folding at the foot");
-
-        Scene SceneAt(int start,int h)
-        {
-            var profiles=new SpriteProfiles(width,h);
-            profiles.TownMeshes.Add(mesh);
-            var frame=new Frame(width,h,new byte[width*h*3],new int[width*h],
-                new[]{new Sprite(Kind.Ground,0,0,width,h)},Array.Empty<Vector2>(),
-                Tiles:new TileInfo[width*h/256],Area:new(left,start,width,h))
-                {Profiles=profiles,Reconstruction=Reconstruction.Game};
-            return new Scene(frame);
-        }
-        var whole=SceneAt(top,height);
-        var crop=SceneAt(top+32,32);
-        check(whole.Blockers.Any(z=>z>0),"the registered Town cliff casts a shadow");
-        static bool Same(Terrain a,int i,Terrain b,int j)=>a.Height(i)==b.Height(j) &&
-            a.IsFace(i)==b.IsFace(j) && a.HasCorners(i)==b.HasCorners(j) &&
-            (!a.HasCorners(i) || a.Corners(i)==b.Corners(j));
-        check(Enumerable.Range(0,width*32).All(i=>Same(whole.Terrain!,i+32*width,crop.Terrain!,i))
-            && crop.Terrain!.IsFace(16*width+12),
-            "the stair wall keeps full depth when both end sprites are off camera");
-
-        var west=TownApproaches.West;
-        int n=(west.Right-west.Left)/16;
-        var edge=Enumerable.Repeat(-1,n*(west.Bottom-west.Top)/16).ToArray();
-        int capRow=58*16-west.Top;
-        edge[capRow/16*n]=413;
-        edge[capRow/16*n+1]=438;
-        for(int row=59;row<=66;row++)edge[(row-west.Top/16)*n+1]=row%2==1?394:419;
-        uint Turf(int id,int x,int y)=>id is 394 or 419?
-            x<9?grass:x<15?stone:0:y>=6?grass:0;
-        var entrance=new Terrain.CliffCourseMesh(west,edge,Turf,new(){grass});
-        check(Enumerable.Range(0,west.Right).All(x=>entrance.Cell(x,880).Center==0) &&
-            entrance.Cell(12,948).Center==TownTerraces.Terrace &&
-            entrance.Cell(30,948).B==TownTerraces.Terrace && entrance.Cell(31,948).A==0 &&
-            entrance.Cell(38,948).Center==0,
-            "the west road stays below the rear turf with no side extrusion at the rim");
-        check(new CliffArt(295,320,448,370).Known && new CliffArt(468,320,519,544).Known &&
-            new CliffArt(342,367,346,371).Known && new CliffArt(467,492,346,399).Known &&
-            !new CliffArt(468,320,518,544).Known && !new CliffArt(467,492,517,399).Known,
-            "the Town stair and road accept their mixed stone stacks only with the matching foot");
-
-        var spur=TownApproaches.NorthSpur;
-        int[] frames=Enumerable.Repeat(-1,60).ToArray();
-        int[][] tops={new[]{491,492,315,316},new[]{516,517,340,341},new[]{541,542,365,366}};
-        for(int y=0;y<3;y++)tops[y].CopyTo(frames,6*y);
-        frames[3*6+3]=416;
-        frames[8*6+3]=541;
-        frames[8*6+4]=539;
-        frames[9*6+5]=540;
-        int AboveMap(int x,int y)=>frames[y*6+x-spur.Left/16];
-        check(TownApproaches.SpurSite(AboveMap) &&
-            !TownApproaches.SpurSite((x,y)=>(x,y)==(102,1)?-1:AboveMap(x,y)),
-            "Town northeast requires the original three exposed stacks and the east turn");
-        var spurMesh=new Terrain.CliffCourseMesh(spur,frames,(_,_,_)=>stone,new());
-        check(Enumerable.Range(1616,48).All(x=>spurMesh.Owns(x) && spurMesh.Cell(x,0).Center>90 &&
-            spurMesh.Cell(x,24).Center is >65 and <82 && spurMesh.Cell(x,49).A==TownTerraces.Terrace),
-            "Town northeast rises from the upper plaza to the cut-off cliff at the map edge");
-        check(Enumerable.Range(0,48).All(y=>spurMesh.Cell(1663,y).B==spurMesh.Cell(1664,y).A &&
-            spurMesh.Cell(1663,y).C==spurMesh.Cell(1664,y).D) &&
-            spurMesh.Cell(1663,49).B==TownTerraces.Terrace &&
-            spurMesh.Cell(1664,49).B==TownTerraces.Terrace && spurMesh.Cell(1665,49).A==TownTerraces.Terrace*2,
-            "the 366 toe meets the lower course and the next whole texel begins on the shelf");
-        var interior=new Terrain.CliffCourseMesh(spur with {Top=16,Bottom=176},frames,(_,_,_)=>stone,new());
-        check(!interior.Owns(1636),
-            "a camera cut inside Town cannot turn an incomplete sprite stack into a north wall");
-
-        var rear=TownApproaches.Southeast;
-        int cols=(rear.Right-rear.Left)/16;
-        var tiles=Enumerable.Repeat(-1,cols*(rear.Bottom-rear.Top)/16).ToArray();
-        tiles[cols+4]=439;
-        tiles[cols+5]=413;
-        uint Back(int id,int x,int y)=>y<6 || id==439 && x<4?0:grass;
-        var corner=new Terrain.CliffCourseMesh(rear,tiles,Back,new(){grass});
-        check(corner.Cell(rear.Left+66,rear.Top+30).Center==0 &&
-            corner.Cell(rear.Left+71,rear.Top+30).Center==TownTerraces.Terrace &&
-            corner.Cell(rear.Left+87,rear.Top+20).Center==0 &&
-            corner.Cell(rear.Left+87,rear.Bottom-1).Center==TownTerraces.Terrace,
-            "southeast turf rises only behind the opaque 439 turn and the adjacent 413 back lip");
-        var ink=new SpriteProfiles(width,height);
-        ink.TownMeshes.Add(corner);
-        var map=new Frame(width,height,new byte[width*height*3],new int[width*height],
-            new[]{new Sprite(Kind.Ground,0,0,width,height)},Array.Empty<Vector2>(),
-            Tiles:new TileInfo[width*height/256],Area:new(rear.Left+64,rear.Top,width,height))
-            {Profiles=ink,Reconstruction=Reconstruction.Game};
-        var foreground=new Scene(map);
-        var rock=Survey.Prepare(foreground);
-        check(foreground.Terrain!.FarmBack(22*width+21) && foreground.Height[23*width+21]==TownTerraces.Terrace &&
-            foreground.Terrain.FloorAt(31*width+21)==0 && foreground.FootSupport(21,30)==0 &&
-            !rock.Ground.Any(p=>p.Unpainted && p.RockSide),
-            "the Town rear lip retains walkable support without a projected backing");
         check(Enumerable.Range(TownRiverCliff.PathLeft,TownRiverCliff.PathRight-TownRiverCliff.PathLeft)
             .All(x=>Enumerable.Range(0,TownRiverCliff.WeirBottom).All(y=>TownRiverCliff.Height(x,y)==0)),
             "the north passage remains at the lower landing all the way to the map border");
-    }
-
-    static void CheckTownCliffs(Action<bool,string> check)
-    {
         var course=CliffArt.ShortCourse(542,492,448);
         check(course is { Short:true, Crest:-1, Known:true } &&
             CliffArt.ShortCourse(543,493,518) is { Short:true, Crest:-1, Known:true } &&
             CliffArt.ShortCourse(543,492,448)==null,
             "Town short courses require the original rock frames and no invented crest");
 
-        const int width=48,left=672;
-        Terrain Build(int top,int height)
-        {
-            var profiles=new SpriteProfiles(width,height);
-            foreach(var band in new[]{TownCliffCourses.NorthUpper,TownCliffCourses.NorthLower})
-            {
-                int span=band.Right-band.Left;
-                profiles.TownCliffs.Add((band,
-                    new CliffReliefField(span,band.Bottom-band.Top,(x,y)=>
-                        (x%9<=3?0xff514639:0xff384843,false),new()),
-                    Enumerable.Repeat(542,span/16).ToArray()));
-            }
-            var frame=new Frame(width,height,new byte[width*height*3],new int[width*height],
-                new[]{new Sprite(Kind.Ground,0,0,width,height)},Array.Empty<Vector2>(),
-                Tiles:new TileInfo[width*height/256],Area:new(left,top,width,height)){Profiles=profiles};
-            return new Scene(frame).Terrain!;
-        }
-        var wide=Build(0,160);
-        var cut=Build(16,128);
-        const int x=12,row=25;
-        check(wide.IsFace(row*width+x) && wide.Corners(row*width+x)==cut.Corners((row-16)*width+x) &&
-            wide.Level(x,56)==54 && wide.Level(x,76)==54 && wide.Level(x,148)==0 &&
-            wide.Corners(102*width+x).B==wide.Corners(102*width+x+1).A,
-            "both Town walls remain joined and the lane stays at Z54 when the crest leaves the crop");
-
-        var ridge=TownCliffCourses.Ridge;
-        int spanWidth=ridge.Right-ridge.Left;
-        var model=new CliffProfile(new CliffArt(467,492,517,542),Quarry);
-        var relief=new CliffReliefField(spanWidth,ridge.Bottom,(_,_)=>default,new());
-        Terrain Ridge(int start,int h)
-        {
-            var art=new SpriteProfiles(width,h){TownRidge=Enumerable.Repeat(model,spanWidth/16).ToArray()};
-            art.TownCliffs.Add((ridge,relief,Enumerable.Repeat(8,spanWidth/16).ToArray()));
-            var cells=new TileInfo[width*h/256];
-            var frame=new Frame(width,h,Array.Empty<byte>(),new int[width*h],new[]{new Sprite(Kind.Ground,0,0,width,h)},
-                Array.Empty<Vector2>(),Tiles:cells,Area:new(left,start,width,h)){Profiles=art,Reconstruction=Reconstruction.Game};
-            return new Terrain(frame,cells);
-        }
-        var ridgeWide=Ridge(0,208);
-        var ridgeCut=Ridge(64,64);
-        check(ridgeWide.Height(24)==108 && ridgeWide.Height(147*width+24)==54 &&
-            ridgeWide.Height(142*width+25)>54 && ridgeWide.Height(142*width+22)==54 &&
-            Enumerable.Range(0,64*width).All(i=>ridgeWide.Height(64*width+i)==ridgeCut.Height(i)),
-            "Town's northern stones sit on the plaza even when the crop contains neither landing");
         int Turn(int x,int y)=>x==5 && y==0?370:x!=4?-1:y switch {
             0=>369,1=>419,2=>394,3=>444,4=>469,5=>494,6=>519,7=>544,_=>-1
         };
         check(TownTerraces.JoinedReturn(Turn,4,0) &&
             !TownTerraces.JoinedReturn((x,y)=>y==5?-1:Turn(x,y),4,0),
             "a continuous side strip and the lower corner identify a single Town terrace");
-
-        int EastRock(int x,int y)=>(x,y) switch
-        {
-            (104,5)=>466,(104,8)=>541,(106,9)=>540,(107,9)=>366,(107,13)=>445,(107,16)=>541,
-            (111,14)=>447,(111,15)=>448,(114,16)=>542,(101,23)=>541,(101,36)=>464,(105,40)=>544,(108,40)=>541,
-            (117,15)=>470,
-            _ when y is >=13 and <=16 && x>=115 && x-115<=y-13=>470+25*(y-13)+x-115,
-            _=>-1
-        };
-        check(TownCliffCourses.EastSite(EastRock) &&
-            !TownCliffCourses.EastSite((x,y)=>(x,y)==(117,15)?522:EastRock(x,y)) &&
-            !TownCliffCourses.EastSite((x,y)=>(x,y)==(108,40)?-1:EastRock(x,y)),
-            "Town's east bank requires the native taper substitution and lower wall");
-
-        var bank=TownCliffCourses.EastBank;
-        var field=new CliffReliefField(bank.Right-bank.Left,bank.Bottom-bank.Top,(_,_)=>default,new());
-        Terrain East(int x,int y,int w,int h)
-        {
-            var art=new SpriteProfiles(w,h);
-            art.TownCliffs.Add((bank,field,Array.Empty<int>()));
-            var tiles=new TileInfo[w*h/256];
-            var frame=new Frame(w,h,Array.Empty<byte>(),new int[w*h],new[]{new Sprite(Kind.Ground,0,0,w,h)},
-                Array.Empty<Vector2>(),Tiles:tiles,Area:new(x,y,w,h)){Profiles=art,Reconstruction=Reconstruction.Game};
-            return new Terrain(frame,tiles);
-        }
-        var east=East(1568,48,464,624);
-        const int eastWidth=464;
-        float H(int col,int line)=>east.Height((line-48)*eastWidth+col-1568);
-        var detail=East(1824,224,128,128);
-        check(H(1572,224)==0 && H(1768,288)==54 && H(1768,168)==108 && H(1776,168)==108 &&
-            H(1908,184)==54 && H(1808,661)==0 && H(1808,608) is >40 and <45,
-            "the connected Town hillside retains the river path, the lower pasture and the higher ridge");
-        check(Enumerable.Range(TownTerraces.EastStairLeft,TownTerraces.EastStairRight-TownTerraces.EastStairLeft)
-                .All(col=>east.Height((641-48)*eastWidth+col-1568)==0) && H(1768,641)>0,
-            "the east stone shoulders stop clear of the lower staircase landing");
-        check(Enumerable.Range(1824,128).All(col=>Enumerable.Range(224,128).All(line=>
-            H(col,line)==detail.Height((line-224)*128+col-1824))) && H(1868,238)>54 && H(1868,277)==54,
-            "the Town taper meets the same lower turf when its crest or upper landing is outside the camera");
-
-        int RailRock(int x,int y)=>(x,y) switch
-        {
-            (126,72)=>441,(126,73)=>466,(126,77)=>391,(126,79)=>441,
-            (126,83)=>541,(128,83)=>546,(129,83)=>547,_=>-1
-        };
-        check(TownRailShelf.Native(RailRock) &&
-            !TownRailShelf.Native((x,y)=>(x,y)==(126,77)?416:RailRock(x,y)),
-            "the Town rail shelf needs the native upper cheek and stone foot");
-        var rail=TownRailShelf.Band;
-        var railInk=new CliffReliefField(rail.Right-rail.Left,rail.Bottom-rail.Top,(_,_)=>default,new());
-        Terrain Rail(int x,int y,int w,int h)
-        {
-            var art=new SpriteProfiles(w,h){NativeTownTerrain=true};
-            art.TownCliffs.Add((rail,railInk,Array.Empty<int>()));
-            var tiles=new TileInfo[w*h/256];
-            return new Terrain(new Frame(w,h,Array.Empty<byte>(),new int[w*h], new[]{new Sprite(Kind.Ground,0,0,w,h)},
-                Array.Empty<Vector2>(),Tiles:tiles,Area:new(x,y,w,h)){
-                Profiles=art,Reconstruction=Reconstruction.Game},tiles);
-        }
-        var wideRail=Rail(1984,960,96,416);
-        var detailRail=Rail(2016,928,64,448);
-        float RailHeight(int x,int y)=>wideRail.Height((y-960)*96+x-1984);
-        check(RailHeight(2023,1008)==0 && RailHeight(2073,1128)==54 && RailHeight(2073,1160)==54 &&
-            RailHeight(2008,1216)==0 && RailHeight(2064,1325)>0 && RailHeight(2064,1350)==0 &&
-            detailRail.Height((934-928)*64+6)==0 &&
-            Enumerable.Range(2016,64).All(col=>Enumerable.Range(960,416).All(y=>
-                RailHeight(col,y)==detailRail.Height((y-928)*64+col-2016))),
-            "the rail model keeps the same ledge and flat path in a clipped view");
-
-        Terrain Turf(bool complete)
-        {
-            const int w=64,h=160;
-            var art=new SpriteProfiles(w,h);
-            var tiles=new TileInfo[w*h/256];
-            tiles[7*4+1]=new(false,CliffFoot:542,Cliff:model);
-            art.RegisterCliff(1,7,model);
-            if(complete)art.TownCliffs.Add((rail,railInk,Array.Empty<int>()));
-            return new Terrain(new Frame(w,h,Array.Empty<byte>(),new int[w*h],new[]{new Sprite(Kind.Ground,0,0,w,h)},
-                Array.Empty<Vector2>(),Tiles:tiles,Area:new(1984,1216,w,h)){
-                Profiles=art,Reconstruction=Reconstruction.Game,
-                TurfHeights=Enumerable.Repeat((byte)32,(w+1)*(h+1)).ToArray()},tiles);
-        }
-        var stamp=Turf(false);
-        var shelf=Turf(true);
-        check(Enumerable.Range(0,160).Any(y=>stamp.CapJoint(y*64+24,y*64+25)) &&
-            Enumerable.Range(0,160).All(y=>shelf.Height(y*64+24)==2 && !shelf.CapJoint(y*64+24,y*64+25)),
-            "the complete Town shelf clears the old turf cap instead of lifting the field back onto the stone");
-
         int Weir(int x,int y)=>(x,y) switch
         {
             (87,1)=>469,(87,4)=>544,(91,3)=>516,(91,4)=>541,(92,1)=>467,(92,3)=>517,
@@ -1004,7 +745,7 @@ internal static class CliffLibraryChecks
             Array.Empty<Vector2>(),Tiles:tiles){Profiles=profiles,TerraceRise=rise,Reconstruction=Reconstruction.Game};
         var land=new Scene(frame).Terrain!;
         int i=(foot-30)*w+start;
-        check(land.PaintedReturnCell(i) && land.Corners(i).A<35 &&
+        check(land.GradedCourse(i) && land.ContributorAt(i)=="FitPaintedCliffReturns" && land.Corners(i).A<35 &&
             land.Height(i+9)==rise && !land.IsFace(i+9) && land.Height(i+16)==rise &&
             land.Corners(i).B==land.Corners(i+1).A &&
             land.Corners(i).D==land.Corners(i+w).A &&

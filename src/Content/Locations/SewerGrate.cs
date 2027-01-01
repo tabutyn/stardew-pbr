@@ -247,12 +247,10 @@ internal sealed partial class Terrain
             {
                 ClearSurfaceDetail(i);
                 SetIncline(i,Stair(row),Stair(row+1));
-                paintedReturns.Add(i);
                 continue;
             }
             var cell=new BankCell(Height(col,row),Height(col+1,row),Height(col+1,row+1),Height(col,row+1));
             SurveyCell(x,y,cell,true);
-            paintedReturns.Add(i);
             HasSewerGrates=true;
         }
     }

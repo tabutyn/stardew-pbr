@@ -56,7 +56,6 @@ internal sealed partial class Terrain
     internal bool WaterfallRock(int i)=>waterfallArchRock.Contains(i);
     readonly int w,h,columns,terraceRise;
     readonly TileInfo[] tiles;
-    readonly bool nativeLandings;
     internal readonly bool HasOrbitBackdrop,HasMeadowCreek;
     readonly bool[]? orbitMatte;
     readonly RimApproaches? rim;
@@ -549,7 +548,8 @@ internal sealed partial class Terrain
         }
     }
 
-    public Terrain(Frame f, TileInfo[] tiles,Action<FlightDecision>? report=null)
+    public Terrain(Frame f, TileInfo[] tiles,Action<FlightDecision>? report=null,
+        Action<int,SurfaceInput,SurfaceInput,bool>? trace=null)
     {
         w=f.Width; h=f.Height; columns=(w+15)/16;
         inlandWater=f.World.InlandWater;
@@ -562,7 +562,6 @@ internal sealed partial class Terrain
             terraceRise=f.Reconstruction.CliffRise;
         this.tiles=tiles;
         HasMeadowCreek=tiles.Any(tile=>tile.MeadowCreek);
-        nativeLandings=tiles.Any(tile=>tile.NativeWalk.HasValue);
         minePaint=f.World.MineWallPaint;
         summitPaint=f.World.SummitPaint;
         orbitMatte=f.World.OrbitMatte;
@@ -570,13 +569,15 @@ internal sealed partial class Terrain
         rim=f.World.Rim;
         if(tiles.Length!=columns*((h+15)/16))throw new ArgumentException("Terrain size mismatch");
         int n=w*h;
-        world=new WorldBuilder(n,report);
+        world=new WorldBuilder(n,report){Trace=trace};
         elevation=world.Levels;
         face=world.Forms;
         floor=new short[n];
         distance=new byte[n];
         Landscape=f.TerrainSprites?.Landscape;
-        bool composite=f.TerrainSprites?.Mixed==true && tiles.Any(SiteOwned);
+        PlanMeasuredCourses(f);
+        bool composite=Landscape!=null && (measured!=null || f.TerrainSprites!.Mixed && tiles.Any(NeedsSupport));
+        if(Landscape!=null)ReserveSurfaces(f,composite);
         bool assembled=Landscape!=null && !composite;
         var walk=assembled || f.DetachedCliffs?null:WalkLevels.Solve(tiles,columns,terraceRise);
         bool quarry=tiles.Any(t=>t.QuarryLanding);
@@ -642,6 +643,7 @@ internal sealed partial class Terrain
         // constraints for the cells that have no reusable tile placement.
         if(!assembled)
         {
+            if(composite)PlanSurfaces(f);
             world.Stage=SurfaceInput.Course;
             CollectConstraints(f,hilltop,quarry,westGorge,upperQuarry,walk,Datum,At);
         }
@@ -653,7 +655,6 @@ internal sealed partial class Terrain
         if(!assembled)
         {
             world.Stage=SurfaceInput.Turf;
-            if(composite)ReserveSurfaces(f,true);
             FitGroundTiers(f);
             FitCliffGrass(f);
         }
@@ -784,6 +785,7 @@ internal sealed partial class Terrain
         {
             for(int x=0;x<w;x++)
             {
+                if(world.NativeAt(x,y))continue;
                 var cell=Tile(x,y);
                 if(!f.DetachedCliffs && cell.TaperFoot!=0 && y%16==15)
                 {
@@ -854,6 +856,7 @@ internal sealed partial class Terrain
             for(int i=0;i<walk.Length;i++)
             {
                 int x=i%columns*16,y=i/columns*16;
+                if(world.NativeAt(x,y))continue;
                 if(walk[i]>=0)
                 {
                     for(int v=y;v<Math.Min(h,y+16);v++)
@@ -958,7 +961,6 @@ internal sealed partial class Terrain
         if(hilltop)FitHilltopCreek(f.Area);
         FitSecretGrove(f);
         FitTownTerraces(f);
-        FitTownCliffCourses(f);
         if(tiles.Any(t=>t.IslandOutlet))FitIslandOutlet(f.Area);
         if(tiles.Any(t=>t.IslandTrailReturn))FitIslandTrailReturn(f);
         FitIslandCavern(f);
@@ -1008,7 +1010,7 @@ internal sealed partial class Terrain
         FitMountainTrailCliffs(f);
         FitMountainEastCliff(f);
         FitMountainMineCliff(f);
-        FitBusStopNorthCliff(f);
+        PlaceMeasuredCourses(f.Area);
         FitCalderaCrown(f);
         FitNativeCliffTurns(f);
         if(f.Profiles is {WoodlandCliffEnds.Count:>0} woodlandEnds)TrimWoodlandEnds(woodlandEnds,f.Area.Y);
@@ -1016,18 +1018,6 @@ internal sealed partial class Terrain
         FitFlowerDanceCove(f);
         FitIslandSoutheastCliffs(f);
         FitTownRiverCliff(f);
-        FitTownMeshes(f);
-        // The festival conceals the path behind the cart with backdrop
-        // tiles. Keep the strip attached to the same terrace as its apron.
-        if(f.World.Maze && TileAtMap(42,8) && TileAtMap(44,9))
-        {
-            int grade=(int)Math.Round(Support(44*16+8-f.Area.X,10*16-f.Area.Y-1));
-            for(int x=Math.Max(0,41*16-f.Area.X);x<Math.Min(w,46*16-f.Area.X);x++)
-            for(int y=8*16-f.Area.Y;y<10*16-f.Area.Y;y++)
-                if((uint)y<h && HilltopDry(Tile(x,y)) && !IsRamp(y*w+x) && !Bank(y*w+x) && Level(x,y)<grade)
-                    SurveyLevel(x,y,grade);
-        }
-        bool TileAtMap(int x,int y)=>(uint)(x*16-f.Area.X)<w && (uint)(y*16-f.Area.Y)<h;
         world.Stage=SurfaceInput.Stone;
         if(Landscape==null)PlacePartialCourses(f);
         if(hilltop)FitHilltopShelves(f);
@@ -1216,18 +1206,6 @@ internal sealed partial class Terrain
     // This slab already has a solid and painted geometry in MapGeometry.
     // Keep its height for joining the approach and anchoring objects.
     internal bool ExistingShelf(int i)=>rim?.Landings.Contains(i)==true;
-    internal bool CapCoversNativeFloor(int x,int y,float previous,float next)
-    {
-        if(!nativeLandings || previous<=next)return false;
-        // The horizontal upper cap projects back by the height drop.
-        // Close the seam on the painted row if that cap would cover a
-        // portion of the measured lower landing.
-        int start=Math.Max(0,(int)MathF.Ceiling(y+next-previous));
-        for(int row=start;row<y;row=(row/16+1)*16)
-            if(Tile(x,row).NativeWalk is short datum && datum<previous &&
-                !IsFace(row*w+x) && Height(row*w+x)<previous)return true;
-        return false;
-    }
     public bool FloorEdge(int i)
     {
         int x=i%w;
@@ -1867,13 +1845,6 @@ internal sealed partial class Terrain
             int col=x+frame.Area.X-TownRiverCliff.Left,row=y+frame.Area.Y;
             if((uint)col<TownRiverCliff.Right-TownRiverCliff.Left && (uint)row<TownRiverCliff.Bottom)
                 return river.Turf(col,row)?normal:river.RockNormal(col,row,normal,side||MathF.Abs(normal.X)>.52f);
-        }
-        if(frame.Profiles?.TownEastInk is { } town)
-        {
-            var band=TownCliffCourses.EastBank;
-            int col=x+frame.Area.X-band.Left,row=y+frame.Area.Y-band.Top;
-            if((uint)col<band.Right-band.Left && (uint)row<band.Bottom-band.Top)
-                return town.Turf(col,row)?normal:town.RockNormal(col,row,normal,side);
         }
         return frame.Profiles?.RockNormal(x,y,normal,side)??normal;
     }

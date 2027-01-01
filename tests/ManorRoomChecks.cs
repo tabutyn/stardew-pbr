@@ -4,6 +4,10 @@ internal static class ManorRoomChecks
 {
     internal static void Run(Action<bool,string> check)
     {
+        var shared=Builder.Rooms.Values.Where(r=>r.Shared).ToArray();
+        check(shared.All(r=>r.Finish!=null && r.Depth>0 && r.Width>0 && r.Height>0) &&
+            shared.Select(r=>r.Id).Distinct().Count()==shared.Length,
+            "each native room registration declares a shell, support and paint policy");
         var tables=Builder.Stamps[new("towninterior",32,472)].ToArray();
         check(tables.Length==2 && tables.All(p=>p.Freestanding && p.Width==48 && p.Surface==10 &&
             p.SurfaceRow==1 && p.SurfaceRows==p.Height/16-2 && p.Stamp(2,p.Height/16-1)==538 &&

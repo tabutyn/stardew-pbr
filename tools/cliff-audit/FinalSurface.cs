@@ -74,7 +74,7 @@ internal static class FinalSurface
                     "Buildings",x,y,id))return default;
                 return (Ink(main?atlas:shortAtlas,id,u&15,v&15),false);
             }
-            profiles.BusStopNorthCourse=new(new CliffReliefField(span,BusStopNorthCliff.Bottom,Stone,palette));
+            profiles.MeasuredCourses.Add(new BusStopNorthCliff(new(span,BusStopNorthCliff.Bottom,Stone,palette)).Surface);
         }
         var cache=new Dictionary<CliffArt,CliffProfile>();
         for(int i=0;i<tiles.Length;i++)

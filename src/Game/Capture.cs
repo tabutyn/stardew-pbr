@@ -850,9 +850,6 @@ internal sealed partial class Capture
         finally { detached=null; }
     }
 
-    public static Frame Take(GameLocation farm,bool live=false,Action<string>? warn=null)=>
-        RecordMap(farm,live,warn).Finish();
-
     static Capture RecordMap(GameLocation farm,bool live,Action<string>? warn)=>
         RecordWindow(farm,Window(farm),live,warn);
 
@@ -906,14 +903,27 @@ internal sealed partial class Capture
         }
     }
     readonly record struct Draw(Atlas Texture,Rectangle Clip,Vector2 Origin,Vector2 Right,
-        Vector2 Down,Vector2 Uv,Vector2 Span,Color Tint);
-    readonly record struct Building(int X,int Y,int Width,int Height,string Type);
+        Vector2 Down,Vector2 Uv,Vector2 Span,Color Tint,BuildingModels.Instance? Building=null,
+        BuildingModels.Footprint? Attachment=null)
+    {
+        internal (Vector2 Low,Vector2 High) Bounds=>(
+            Origin+Vector2.Min(Vector2.Zero,Right)+Vector2.Min(Vector2.Zero,Down),
+            Origin+Vector2.Max(Vector2.Zero,Right)+Vector2.Max(Vector2.Zero,Down));
+
+        internal Rectangle Visible(int w,int h,Vector2 lo,Vector2 hi)
+        {
+            int x=Math.Max(0,Math.Max(Clip.Left,(int)MathF.Floor(lo.X)));
+            int y=Math.Max(0,Math.Max(Clip.Top,(int)MathF.Floor(lo.Y)));
+            return new(x,y,Math.Min(w,Math.Min(Clip.Right,(int)MathF.Ceiling(hi.X)))-x,
+                Math.Min(h,Math.Min(Clip.Bottom,(int)MathF.Ceiling(hi.Y)))-y);
+        }
+    }
 
     sealed record Item(string Name,string QualifiedItemId,bool Chest,bool Fence,bool Big,Atlas? Loose,SprinklerStyle Sprinkler=default);
     readonly Dictionary<(int,int),Item> items=new();
     readonly Dictionary<(int,int),(string? Sheet,bool Raised,SpriteProfiles.CropForm Profile)> crops=new();
     readonly MapBuildings.Floor[] floors;
-    readonly Building[] buildings;
+    readonly BuildingModels.Footprint[] buildings;
     readonly Rectangle[] ponds;
     readonly V2[] lights;
     readonly TileInfo[] tileData;
@@ -1123,7 +1133,7 @@ internal sealed partial class Capture
                 return light;
             })
             .Where(p=>p.X>=0&&p.Y>=0&&p.X<w&&p.Y<h).ToArray();
-        buildings=farm.buildings.Select(b=>new Building(b.tileX.Value,b.tileY.Value,
+        buildings=farm.buildings.Select(b=>new BuildingModels.Footprint(b.tileX.Value,b.tileY.Value,
             b.tilesWide.Value,b.tilesHigh.Value,b.buildingType.Value??"")).ToArray();
         ponds=buildings.Where(b=>b.Type=="Fish Pond" && b.Width==5 && b.Height==5)
             .Select(b=>new Rectangle(b.X*16-region.X,b.Y*16-region.Y,80,80)).ToArray();
@@ -1344,7 +1354,6 @@ internal sealed partial class Capture
         world.SummitCollar=paint;
     }
 
-
     void ReadRockPaint(uint[] rock,int tile,int x,int y)
     {
         if(x<0 || y<0 || x+16>w || y+16>h)return;
@@ -1541,14 +1550,11 @@ internal sealed partial class Capture
         var a=q.Origin; var r=q.Right; var s=q.Down;
         float det=r.X*s.Y-r.Y*s.X;
         if(Math.Abs(det)<.001f)return;
-        var lo=a+Vector2.Min(Vector2.Zero,r)+Vector2.Min(Vector2.Zero,s);
-        var hi=a+Vector2.Max(Vector2.Zero,r)+Vector2.Max(Vector2.Zero,s);
+        var (lo,hi)=q.Bounds;
         if(MapGeometry.ScreenFill(q.Span.X,q.Span.Y,hi.X-lo.X,hi.Y-lo.Y))return;
-        int left=Math.Max(0,Math.Max(q.Clip.Left,(int)MathF.Floor(lo.X)));
-        int top=Math.Max(0,Math.Max(q.Clip.Top,(int)MathF.Floor(lo.Y)));
-        int right=Math.Min(w,Math.Min(q.Clip.Right,(int)MathF.Ceiling(hi.X)));
-        int bottom=Math.Min(h,Math.Min(q.Clip.Bottom,(int)MathF.Ceiling(hi.Y)));
-        if(left>=right||top>=bottom)return;
+        var clip=q.Visible(w,h,lo,hi);
+        if(clip.Width<=0 || clip.Height<=0)return;
+        int left=clip.Left,top=clip.Top,right=clip.Right,bottom=clip.Bottom;
         // The original captured colors already include the hands.
         // Keep the case's ownership so they share its vertical dial.
         if(ClockHand(q,lo,hi))return;
@@ -1647,7 +1653,7 @@ internal sealed partial class Capture
                 if(dist<best){best=dist;placed=cell.Owner;}
             }
         }
-        var kind=Classify(tex.Name,(int)MathF.Round(xy.X),(int)MathF.Round(xy.Y),hi.Y-lo.Y,tx,ty,item);
+        var kind=q.Building?.Kind??Classify(tex.Name,(int)MathF.Round(xy.X),(int)MathF.Round(xy.Y),hi.Y-lo.Y,tx,ty,item);
         if(r.X==16 && s.Y==16 && r.Y==0 && s.X==0 && (uint)tx<(w+15)/16 && (uint)ty<(h+15)/16 &&
             ((world.Tidal?.ContainsKey(ty*((w+15)/16)+tx)==true) &&
                 tex.Name.StartsWith("maps/") && tex.Name!="maps/springobjects" ||
@@ -2013,7 +2019,7 @@ internal sealed partial class Capture
             CrabBasket.Frame(tex.Width/16,new(xy.X,xy.Y),new(q.Span.X,q.Span.Y)) &&
             crabPots.Any(p=>CrabBasket.Position(new(p.X,p.Y),new(lo.X,lo.Y)));
         (int X,int Y)? buildingRoot=null;
-        var native=NativeBuilding(tex,lo,hi);
+        var native=q.Building;
         if(native!=null)
         {
             k=native.Kind;
@@ -2074,28 +2080,21 @@ internal sealed partial class Capture
             depth=basin.Height;
         }
         else if(k is Kind.Farmer or Kind.Ground or Kind.Paving or Kind.Water)tx=ty=0;
-        else if(painted || tex.Name.StartsWith("buildings/"))
+        else if(native!=null)
         {
-            // Door panels use the same texture as the building. The mill
-            // rotor and the farmhouse mailbox have independent draw calls.
+            buildingRoot=world.BuildingRoots[native.Owner];
+            tx=buildingRoot.Value.X;ty=native.Foot/16;
+        }
+        else if(painted || tex.Name.StartsWith("buildings/",StringComparison.Ordinal))
+        {
             if(!painted && tex.Name!="buildings/fish pond" && (k!=Kind.Prop || tex.Name!="buildings/mill"))
                 model=Designs.Building(tex.Name[10..],(int)MathF.Round(xy.Y));
-            float center=(lo.X+hi.X)/32+region.X/16;
-            float nearest=3.01f;
-            foreach(var b in buildings)
+            if(q.Attachment is { } b)
             {
-                int end=b.Y+b.Height-region.Y/16;
-                float diff=Math.Abs(end-hi.Y/16);
-                if(center<b.X || center>b.X+b.Width || diff>=nearest)continue;
-                if(painted)
-                {
-                    if(!Designs.FootprintMatches(center,hi.X-lo.X,hi.Y-lo.Y,diff,
-                        b.X,b.Width,b.Height))continue;
-                    model=Designs.Building(b.Type.ToLowerInvariant(),(int)MathF.Round(xy.Y));
-                }
+                if(painted)model=Designs.Building(b.Type.ToLowerInvariant(),(int)MathF.Round(xy.Y));
                 buildingRoot=(b.X,b.Y);
-                tx=b.X;ty=end;nearest=diff;
-                anchor=end*16;depth=b.Height*16;
+                tx=b.X;ty=b.Y+b.Height-region.Y/16;
+                anchor=ty*16;depth=b.Height*16;
             }
             if(painted && model==Design.None){tx=(int)lo.X;ty=(int)lo.Y;}
         }

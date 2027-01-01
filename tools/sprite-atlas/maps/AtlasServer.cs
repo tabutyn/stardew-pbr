@@ -96,6 +96,7 @@ internal partial class Survey
             // A second tab or delayed request cannot pick through a different camera.
             if(p.Frame==frame && camera?.SurfaceAt(p.X,p.Y) is {} point)
                 return JsonSerializer.SerializeToUtf8Bytes(new {x=point.X,y=point.Y-point.Z,z=point.Z,
+                    detail=scene?.Inspect((int)MathF.Floor(point.X),(int)MathF.Floor(point.Y-point.Z)),
                     layer=scene?.Layer((int)MathF.Floor(point.X),(int)MathF.Floor(point.Y-point.Z))});
             return "null"u8.ToArray();
         }

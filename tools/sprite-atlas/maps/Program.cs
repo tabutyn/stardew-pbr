@@ -10,56 +10,9 @@ static Dictionary<string,Dictionary<string,int[]>> index=null!;
 static (TerrainLayout layout,TerrainSpriteMap? sprites,TileInfo[]? flags) Landscape(xTile.Map map,string path,Preview? preview=null){
     string name=path[5..];
     int width=map.DisplayWidth/64,height=map.DisplayHeight/64;
-    var back=map.GetLayer("Back");
-    var objects=map.GetLayer("Buildings");
-    bool farm=name=="Farm" || name.StartsWith("Farm_");
-    bool outdoor=map.TileSheets.Any(t=>ShoreCatalog.Family(t.ImageSource)=="outdoorsTileSheet");
-    bool forest=name=="Forest" && objects!=null && objects.LayerWidth*16==ForestLines.Size &&
-        objects.LayerHeight*16==ForestLines.Size && ForestLines.Matches((x,y)=>MapTerrain.Stone(objects.Tiles[x,y]));
-    var layout=MapTerrain.LayoutFor(map,name=="Town",forest,outdoor);
-    var source=new TerrainSpriteMap.Builder(width,height,layout,preview?.Assignments,preview?.Models);
-    bool layered=layout!=TerrainLayout.Legacy || MapTerrain.HasReviewedSheet(map,preview?.Assignments);
-    var ids=new Dictionary<TileSheet,int>();
-    foreach(var layer in map.Layers)
-    {
-        string id=layer.Id;
-        if(!id.StartsWith("Back") && !id.StartsWith("Buildings") && !TerrainSpriteMap.Foreground(id))continue;
-        for(int y=0;y<layer.LayerHeight;y++)
-        for(int x=0;x<layer.LayerWidth;x++)
-        {
-            var draw=layer.Tiles[x,y];
-            if(MapTerrain.FirstFrame(draw) is not { } tile || tile.TileIndex<0)continue;
-            var atlas=tile.TileSheet;
-            int n=tile.TileIndex,cols=atlas.SheetWidth;
-            string image=Sheet.Key(atlas.ImageSource);
-            string family=TerrainSprite.SheetFamily(image,cols);
-            var role=TerrainSprite.Classify(name,family,cols,id,x,y,n,layout);
-            if(!ids.ContainsKey(atlas))ids[atlas]=ids.Count;
-            int u=n%cols*16,v=n/cols*16;
-            sheets.TryGetValue(image,out var reference);
-            var art=preview?.Seasonal(image)??reference;
-            uint Profile(int a,int b)=>BitConverter.ToUInt32(reference!.Bytes,4*((v+b)*reference.Width+u+a));
-            uint Pixel(int a,int b)=>BitConverter.ToUInt32(art!.Bytes,4*((v+b)*art.Width+u+a));
-            bool stamp=layered && TerrainSpriteMap.NeedsInk(id,draw is AnimatedTile,
-                    back!=null && x<back.LayerWidth && y<back.LayerHeight && back.Tiles[x,y]!=null) ||
-                preview?.Assignments.ContainsKey(new(family,n))==true || role!=TerrainRole.Ground || TidalArt.NeedsInk(name,false,family,n);
-            bool visible=art!=null && u+16<=art.Width && v+16<=art.Height;
-            if(visible && preview!=null)preview.Paint(x,y,id,image,n,Pixel);
-            source.Add(x,y,new(family,id,n,role),ids[atlas],draw is AnimatedTile,
-                stamp && visible?Pixel:null,stamp && art!=reference && reference!=null &&
-                u+16<=reference.Width && v+16<=reference.Height?Profile:null);
-        }
-    }
-    var sprites=source.Finish();
-    layout=sprites.Layout;
-    bool Has(Tile? tile,string property)=>tile!=null &&
-        (tile.Properties.ContainsKey(property) || tile.TileIndexProperties.ContainsKey(property));
-    bool Water(int x,int y)=>back!=null && (uint)x<back.LayerWidth && (uint)y<back.LayerHeight && Has(back.Tiles[x,y],"Water");
-    bool Clear(Microsoft.Xna.Framework.Vector2 p)=>objects==null || (uint)p.X>=objects.LayerWidth ||
-        (uint)p.Y>=objects.LayerHeight || objects.Tiles[(int)p.X,(int)p.Y] is not { } tile || Has(tile,"Passable");
-    string site=name switch {"Island_N"=>"IslandNorth","Island_S"=>"IslandSouth","Island_W"=>"IslandWest",_=>farm?"Farm":name};
-    var input=new MapTerrain.Source(map,site,site,path,Water,Clear,farm,name=="Farm_Mining",
-        name=="Island_N",name=="Island_S",name=="Island_W",name.StartsWith("Mines/Volcano"));
+    var (sprites,input,forest)=MapInput.Read(map,path,sheets,preview?.Assignments,preview?.Models,
+        preview==null?null:preview.Seasonal,preview==null?null:preview.Paint);
+    var layout=sprites.Layout;
     if(layout!=TerrainLayout.Outdoor && preview==null)return (layout,sprites,null);
     var flags=MapTerrain.ReadSprites(input,width*16,height*16,0,0,null,out bool fixedTerraces,name=="Mountain",sprites);
     if(preview!=null)preview.Assemble(sprites,flags,fixedTerraces,forest,name);

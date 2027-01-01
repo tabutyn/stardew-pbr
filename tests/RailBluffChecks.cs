@@ -36,6 +36,46 @@ internal static class RailBluffChecks
         ramp.Forms[0]=0;
         check(ramp.Contributor(0)==nameof(SurfaceInput.Landing),
             "removing a stair does not expose an older fractional patch");
+        var layers=new TileInfo(false,TrackSupport:TrackBeds.Shelter,CliffOpening:true,NativeWalk:16);
+        check(Terrain.Supports(layers)==(Terrain.SupportKind.Track|Terrain.SupportKind.Opening|Terrain.SupportKind.Grade),
+            "passage, grade and track evidence coexist without deciding color ownership");
+        int rejected=0;
+        var mixed=new WorldBuilder(64){Stage=SurfaceInput.Course,
+            Trace=(_,_,_,accepted)=>{if(!accepted)rejected++;}};
+        mixed.ProtectColumns(new[]{1,0},32);
+        mixed.Levels[3]=40;
+        mixed.Levels[19]=40;
+        mixed.Levels[35]=7;
+        check(mixed.Levels[35]==7,"the exact dependency boundary in a partially native column keeps its support");
+        check(mixed.Levels[3]==0 && mixed.Levels[19]==40 && rejected==1,
+            "a planned sprite column rejects provisional rock without losing neighboring support");
+        mixed.Stage=SurfaceInput.Sprite;
+        mixed.Place(3,new(4,4,3,3),16,"rigid");
+        mixed.Stage=SurfaceInput.Landmark;
+        mixed.Forms[3]=0;
+        mixed.Clear(3);
+        check(!mixed.Place(3,new(5,5,4,4),16,"late") && mixed.Cell(3).Center==3.5f &&
+            mixed.Contributor(3)=="rigid" && rejected==4,
+            "late grades, clears and direct grid writes cannot sever a rigid surface from its owner");
+        // A course at an arbitrary map offset must participate in planning
+        // even if no other tile needs a provisional surface.
+        var measuredFrame=excerpt with {TerrainSprites=new TerrainSpriteMap.Builder(70,62,TerrainLayout.Outdoor).Finish()};
+        var band=new MeasuredCourse(new(224,480,32,16),(x,y)=>496-y);
+        Terrain Measured(params MeasuredCourse[] courses)
+        {
+            var ink=new SpriteProfiles(32,128);
+            ink.MeasuredCourses.AddRange(courses);
+            return new Terrain(measuredFrame with {Profiles=ink},measuredFrame.Tiles!);
+        }
+        var shelf=Measured(band);
+        check(shelf.Height(0)==15.5f && shelf.Height(15*32+31)==.5f &&
+            shelf.SourceAt(0)==SurfaceInput.Landmark && shelf.SourceAt(16*32)==SurfaceInput.Sprite,
+            "a measured course owns its exact strip above an independent sprite landing");
+        var neighbor=new MeasuredCourse(new(240,480,16,16),(_,_)=>37);
+        var overlap=Measured(band,neighbor);
+        check(overlap.Height(0)==15.5f && overlap.SourceAt(31)==SurfaceInput.Sprite &&
+            overlap.Height(31)==Measured(neighbor,band).Height(31) && overlap.Height(31)==Measured().Height(31),
+            "ambiguous measured overlaps yield to the native sprite in either order");
         foreach(var layout in Enum.GetValues<TerrainLayout>())
         {
             var ground=excerpt with {Tiles=Enumerable.Repeat(new TileInfo(false),16).ToArray(),
