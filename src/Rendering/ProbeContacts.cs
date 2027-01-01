@@ -262,7 +262,7 @@ internal sealed unsafe partial class ShadowDevice
     IEnumerable<Image> SurfaceMaps()
     {
         yield return linkRead;yield return linkWrite;yield return linkEpochs;
-        yield return panelList;yield return areaSites;yield return areaDirections;yield return gelSites;yield return sunFilter;
+        yield return panelMasks;yield return panelList;yield return areaSites;yield return areaDirections;yield return gelSites;yield return sunFilter;
         yield return primary.Solids;yield return primary.Paint;yield return primary.Light;
         yield return secondary.Solids;yield return secondary.Paint;yield return secondary.Light;
         yield return baseSites;yield return directSites;yield return incomingSites;yield return nextIncoming;yield return cameraSites;
@@ -523,7 +523,7 @@ internal sealed unsafe partial class ShadowDevice
     bool LightPanels(GpuFrame data,SurfaceSheet sheet,bool local,ProbeSolids map)
     {
         if(!data.Fixtures.Any(e=>e.Ceiling))return false;
-        bool compatible=panelRelief==data.Settings.NormalMaps && panelShadows==data.Shadows &&
+        bool compatible=!AuditFullPanels && panelRelief==data.Settings.NormalMaps && panelShadows==data.Shadows &&
             areaSites.H==sheet.Light.H && SamePanels(previousFixtures,data.Fixtures);
         if(compatible && panelRevision==sheet.Revision)return true;
         bool partial=compatible && local && panelRevision==sheet.Revision-1;
@@ -542,12 +542,14 @@ internal sealed unsafe partial class ShadowDevice
         Unit(9);
         Allocate(areaSites,sheet.Light.W,sheet.Light.H,false);
         Allocate(areaDirections,sheet.Light.W,sheet.Light.H,false);
-        four(V("panelInfo"),sources.Length,room.PanelHeight,(int)lamp.Shape,
-            Math.Clamp(48/(lamp.Grid*lamp.Grid),8,48));
+        int samples=Math.Clamp(48/(lamp.Grid*lamp.Grid),8,48);
+        four(V("panelInfo"),sources.Length,room.PanelHeight,(int)lamp.Shape,samples);
+        PreparePanelMasks(data,map,sheet.Light.W,sources,samples);
         V3("panelRGB",lamp.Color*(MountedPanel.ReferenceFlux*lamp.Power*.01f*CeilingPanel.Gain(data.Sky)/MathF.PI));
         number(V("stage"),8);
         DrawProbe(0,0,sheet.Light.W,sheet.Light.H,-1,areaSites,areaDirections);
-        panelRevision=sheet.Revision;
+        VolumeBind(6,null);
+        panelRevision=AuditFullPanels?-1:sheet.Revision;
         return true;
     }
 

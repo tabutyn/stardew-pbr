@@ -1527,15 +1527,27 @@ internal static class ProbeChecks
                 return gpu.Picture!.Pixels;
             }
             var beforeMove=PanelFloor();
+            int bakedRoom=gpu.PanelBakes;
+            check(bakedRoom>0,"the room built static ceiling visibility before moving the farmer");
             var movedFarmer=new Cutout(119,87,18,27){IsFarmer=true};
             for(int y=60;y<87;y++)for(int x=110;x<128;x++)movedFarmer.Paint(x,y,0xffff0000);
             packet.Begin(testRoom,new[]{movedFarmer},w,h,default,noonOutside,default,Vector3.UnitZ,true);
             Array.Copy(original,packet.Data,w*h);
             var retainedPanel=PanelFloor();
-            packet.Shadows=false;
-            Draw();
-            packet.Shadows=true;
-            var rebuiltPanel=PanelFloor();
+            check(gpu.PanelBakes==bakedRoom,"a new pose reuses fixed panel visibility");
+            Vector4[] TracePanelFloor()
+            {
+                gpu.AuditFullPanels=true;
+                try
+                {
+                    packet.Shadows=false;
+                    Draw();
+                    packet.Shadows=true;
+                    return PanelFloor();
+                }
+                finally{gpu.AuditFullPanels=false;}
+            }
+            var rebuiltPanel=TracePanelFloor();
             check(!beforeMove.SequenceEqual(retainedPanel) && retainedPanel.SequenceEqual(rebuiltPanel),
                 "the moved ceiling shadow matches a full visibility rebuild at every floor pixel");
             // The hearth changes at the same time as a small diagonal step.
@@ -1546,10 +1558,7 @@ internal static class ProbeChecks
             Array.Copy(original,packet.Data,w*h);
             packet.Fixtures.Add(new Emitter(new(48,124,12),new(1,.5f,.2f),72){Hearth=true});
             var mixedLight=PanelFloor();
-            packet.Shadows=false;
-            Draw();
-            packet.Shadows=true;
-            check(!rebuiltPanel.SequenceEqual(mixedLight) && mixedLight.SequenceEqual(PanelFloor()),
+            check(!rebuiltPanel.SequenceEqual(mixedLight) && mixedLight.SequenceEqual(TracePanelFloor()),
                 "a diagonal step with a changing hearth matches full direct lighting at every floor pixel");
             packet.Begin(testRoom,new[]{movedFarmer},w,h,default,noonOutside,default,Vector3.UnitZ,true);
             Array.Copy(original,packet.Data,w*h);

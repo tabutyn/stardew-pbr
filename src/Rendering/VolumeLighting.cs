@@ -80,6 +80,7 @@ internal sealed unsafe partial class ShadowDevice
         float planeZ=data.Landscape[0].Model.Min.Z+data.Landscape[0].Offset.Z;
         flatOutdoor=!roomReturn && data.Landscape.All(p=>
             Math.Abs(p.Model.Min.Z+p.Offset.Z-planeZ)<.01f && Math.Abs(p.Model.Max.Z+p.Offset.Z-planeZ)<.01f);
+        ReleasePanelMasks();
         contacts=null;current=pinned=null;linkMap=null;linkReady=false;
         // A smaller map may never need the outdoor staging texture or the
         // second pose. Do not keep a Farm-sized reserve in a small room.
