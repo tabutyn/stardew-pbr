@@ -567,10 +567,21 @@ internal sealed unsafe partial class ShadowDevice
             if(outgoing!=0)Wait(outgoing);
         }
     }
+    void ReleaseImages(Image[] images)
+    {
+        foreach(var image in images)
+        {
+            uint id=image.Id;
+            if(id==0)continue;
+            ((delegate* unmanaged<int,uint*,void>)gl.Get("DeleteTextures"))(1,&id);
+            image.Id=0;image.W=image.H=0;
+        }
+    }
     void ReleaseComposite()
     {
         ReleaseVolume();
         if(composite==0)return;
+        ReleaseImages(probeGrids);
         if(probeTimer!=0)
         {
             uint timer=probeTimer;

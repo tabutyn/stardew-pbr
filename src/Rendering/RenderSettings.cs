@@ -37,7 +37,7 @@ internal sealed record RenderSettings
     // Session-only lighting preview. Never change clock, schedules or save data.
     internal const int Dawn=360,LastTime=26*60,TimeStep=10;
     internal int? PreviewMinutes {get;init;}
-    internal const double SweepSeconds=12, TravelSeconds=1.15;
+    internal const double SweepSeconds=12, TravelRate=180/1.15;
     internal readonly record struct Travel(double From,double Start,double Duration);
     internal Travel? Transition {get;init;}
     internal double? SweepStart {get;init;}
@@ -51,7 +51,6 @@ internal sealed record RenderSettings
         if(Transition is { } motion && PreviewMinutes is int to)
         {
             double t=Math.Clamp((seconds-motion.Start)/motion.Duration,0,1);
-            t=t*t*(3-2*t);
             return motion.From+(to-motion.From)*t;
         }
         if(SweepStart is not double start)return PreviewMinutes;
@@ -64,12 +63,12 @@ internal sealed record RenderSettings
 
     static readonly int[] reviewStops={360,540,720,960,1170,1320};
     static readonly int[] windowStops={360,540,720,960,1020,1080,1170,1320};
-    internal RenderSettings ReviewStep(double seconds,bool earlier,bool fine,int live=540,bool indoor=false)
+    internal RenderSettings ReviewStep(double seconds,bool earlier,bool fine,float live=540,bool indoor=false)
     {
         // A second tap advances the destination even if the previous animation
         // is still in flight. Always start at the currently visible time.
-        int from=TimeAt(seconds)??live;
-        int now=PreviewMinutes??from;
+        double from=SolarTime(seconds)??live;
+        int now=PreviewMinutes??(int)Math.Floor(from);
         var stops=indoor?windowStops:reviewStops;
         int next=fine?now+(earlier?-TimeStep:TimeStep):
             earlier?stops.LastOrDefault(t=>t<now,stops[^1]):stops.FirstOrDefault(t=>t>now,stops[0]);
@@ -78,7 +77,7 @@ internal sealed record RenderSettings
         // The clock stops at 2 AM. Wrapping overnight must never rewind
         // through a full sunny day or briefly relight a dark room.
         if(from==to || (earlier?to>now:to<now))return result;
-        return result with {Transition=new(SolarTime(seconds)??from,seconds,fine?.22:TravelSeconds)};
+        return result with {Transition=new(from,seconds,fine?.22:Math.Abs(to-from)/TravelRate)};
     }
     internal RenderSettings Scrub(int minutes,double seconds,float live)
     {

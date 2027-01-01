@@ -42,6 +42,13 @@ internal static class DeveloperChecks
                 fit.FromThumb(fit.ThumbY)==fit.First;
         })),"menu height, paging and scrollbar agree across UI scales including empty lists");
 
+        var grids=Enum.GetValues<Inspection>().Where(v=>v.ProbeGrid()).ToArray();
+        var cycle=new DeveloperSettings{Favorites=grids};
+        check(grids.Length==RadianceCascades.Levels && grids.All(view=>view.Available(true) &&
+            !view.Available(false) && view.Surface()==DisplayMode.Lit &&
+            view.Light()-LightInspection.Grid0==view-Inspection.Grid0) &&
+            cycle.Next(Inspection.Grid0,true)==Inspection.Grid1 && cycle.Next(Inspection.Grid2,false)==Inspection.RGB,
+            "X and C reach all live probe grids without the indoor study, retaining the lit camera");
         var landmarks=ReviewDestination.Landmarks().ToArray();
         foreach(var (name,visits) in new[]{("Water",CliffVisit.WaterStops),("Cliffs",CliffVisit.Stops)})
             check(landmarks.Where(d=>d.Topic==name).Select(d=>d.Map).SequenceEqual(visits),

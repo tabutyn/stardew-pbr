@@ -229,7 +229,7 @@ internal sealed class GpuFrame
         {
             ref readonly var sample=ref menu.Cells[i];
             Menu[i*2]=new(sample.Ink?Vector3.Zero:sample.Normal,sample.Material.Metal);
-            Menu[i*2+1]=new(sample.Material.Rough,sample.Coin?1:0,menu.Step,0);
+            Menu[i*2+1]=new(sample.Material.Rough,sample.Coin?1:0,menu.Step,sample.Portrait?1+sample.Depth:0);
         }
         Revision++;
     }
@@ -250,9 +250,9 @@ internal sealed class GpuFrame
             cursorGain=0;
         }
         Yard=sky.Shutters?null:scene.Frame.World.OutsideGround?.Illuminate(sky,scene.Frame.Reconstruction,shadows);
-        bool front=sky.Direction.Y>.04f;
+        bool front=sky.Direction.Y>0;
         var daylight=front?sky.FrontBeam:sky.WindowBeam;
-        Windows=daylight==default || MathF.Abs(sky.Direction.Y)<=.04f ? WindowLight.Empty :
+        Windows=daylight==default || MathF.Abs(sky.Direction.Y)<WindowLight.ParallelEpsilon ? WindowLight.Empty :
             front?scene.Frame.World.FrontGlass:scene.Windows;
         if(Windows.Count>0)sky=sky with {Beam=daylight};
         CursorGain=cursorGain;

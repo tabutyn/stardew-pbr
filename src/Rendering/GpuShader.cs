@@ -94,6 +94,7 @@ uniform vec3 filters;
 uniform vec4 center; // cursor position and linear light gain
 uniform vec3 orb; // physical radius, luminous core radius, image stretch or zero
 uniform vec4 rect, params, localGrid, sunSize;
+uniform vec4 probeGrid;
 "+Lookup+Gather+WindowLight.Shader+SurfaceRadiometry.DisplayShader+@"
 uniform int count, fixedCount, reflectorCount, preview, crop, occlude, aoPercent, inspectAO, windowRoom;
 uniform vec4 ceilingSource; // count, elevation, reserved, footprint
@@ -202,19 +203,26 @@ void main() {
     if(preview==2) {
         vec2 uv=p*vec2(2.0,1.0)+vec2(.5);
         vec4 norm=SAMPLE(receivers,uv/dims.xy);
-        vec3 material=SAMPLE(receivers,(uv+vec2(1.0,0.0))/dims.xy).xyz;
+        vec4 material=SAMPLE(receivers,(uv+vec2(1.0,0.0))/dims.xy);
         float gain=1.0, shine=0.0;
         if(dot(norm.xyz,norm.xyz)>0.0) {
 
             vec2 offset=(center.xyz.xy-gl_FragCoord.xy*material.z)/center.z;
             float fall=max(0.0,1.0-dot(offset,offset));
-            vec3 l=normalize(vec3(offset,.96));
+            bool portrait=material.w>0.;
+            float height=portrait?max(.18,.34-(material.w-1.)/center.z):.96;
+            vec3 l=normalize(vec3(offset,height));
             float nl=max(0.0,dot(norm.xyz,l));
             float spec=specular(norm.xyz,l,norm.w,material.x,nl);
             float reflection=material.y>.5?min(.82,spec*.24):
                 norm.w>.9?min(.47,spec*.14):min(.20,spec*.068);
             gain=min(1.0,.86+fall*nl*.16);
             if(material.x!=1.0)shine+=fall*(nl*.027+reflection);
+            if(portrait) {
+                float key=max(0.,dot(norm.xyz,vec3(-.48,-.60,.64)));
+                gain=min(1.,.59+.34*key+.26*fall*nl);
+                shine=.026*key+fall*(.04*nl+min(.12,.42*spec));
+            }
         }
         MULT=vec4(vec3(mix(1.0,gain,dims.z)),1.0);
         ADD=vec4(vec3(1.0,.78,.52)*shine*dims.z,1.0);
@@ -241,6 +249,26 @@ void main() {
     bool actor=pos.w>=3.0, cliff=pos.w==2.0;
     vec3 units=vec3(1.0,1.0,params.x);
     vec3 point=pos.xyz;
+    if(probeGrid.z>0.) {
+        // The chart samples native artwork at (2,2) + spacing * index.
+        // Preserve that origin at every pitch, even after orbit rotation.
+        vec2 art=vec2(point.x,point.y-point.z);
+        vec3 result=vec3(0.);
+        if(!actor && all(greaterThanEqual(art,vec2(0.))) && all(lessThan(art,chart.xy*4.))) {
+            vec2 probe=clamp(floor((art-2.5)/probeGrid.z+.5),vec2(0.),probeGrid.xy-1.);
+            vec4 hit=SAMPLE(sentLight,(probe+.5)/probeGrid.xy);
+            // Fixed display exposure reveals weak returns without feeding
+            // the review slider or the diagnostic colors into the solver.
+            vec3 light=32.*hit.rgb;
+            result=probeGrid.w>=2.?vec3(hit.a-1.):light/(1.+max(light.r,max(light.g,light.b)));
+            if(hit.a<.5)result=vec3(.13,.04,.18);
+            else if(mod(probeGrid.w,2.)>.5 && all(equal(floor(art),probe*probeGrid.z+2.)))
+                result=vec3(.65,1.,1.);
+        }
+        MULT=preview!=0?vec4(result,1.):vec4(0.,0.,0.,1.);
+        ADD=vec4(result,1.);
+        return;
+    }
     float day=localGrid.w;
     float visibility=ambientVisibility(p,pos,face.xyz,units);
     if(inspectAO!=0) {
