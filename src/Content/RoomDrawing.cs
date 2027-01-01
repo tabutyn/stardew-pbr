@@ -37,9 +37,11 @@ internal sealed record RoomDrawing(Design Model,int Columns,params int[] Tiles)
             new(78,11.125f,42.125f),new(80,17,48)),
         Motif(Design.RoomWovenJar),Motif(Design.RoomClayJar),Motif(Design.RoomPerch)
     };
+    static readonly RoomDrawing[] Bamboo={Motif(Design.RoomWindowLadder),Motif(Design.RoomReedJar),Motif(Design.RoomOchreJar)};
     internal static RoomDrawing[]? For(string sheet,int columns)=>(sheet,columns) switch {
         ("towninterior",32)=>Canvas,
         ("leotreehouse_tilesheet",7)=>Hollow,
+        ("island_hut_tilesheet",16)=>Bamboo,
         ("island_fieldoffice_tilesheet",FieldOfficeArt.Columns)=>FieldOfficeArt.Drawings,
         _=>null
     };

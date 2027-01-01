@@ -360,6 +360,15 @@ internal static class RoomFinish
                 if(z>=14)return Ink(Math.Clamp(x,5,15),top?7:8);
                 if(z>=3)return Ink(x==10?10:9,14);
                 return Ink(Math.Clamp(x,7,13),z==0?24:top?20:22);
+            case Design.RoomWindowLadder:
+                int rungRow=Math.Clamp((int)(48+point.Y-point.Z),0,46);
+                if(x is >=4 and <=9)return Ink(x,rungRow);
+                int postX=x<4?2:11;
+                return Ink(top || front?postX:postX-1,rungRow);
+            case Design.RoomOchreJar:
+                if(z>=5)return Ink(Math.Clamp(x,4,11),Math.Clamp(9-d,1,5));
+                return Ink(Math.Clamp(x,4,11),z>=4?6:z==0?11:11-z);
+            case Design.RoomReedJar:
             case Design.RoomWovenJar:
                 if(z>=10)return Ink(Math.Clamp(x,5,12),Math.Clamp(21-d,12,15));
                 return Ink(Math.Clamp(x,3,13),z<2?28:Math.Clamp(27-z,17,25));

@@ -41,19 +41,21 @@ internal sealed partial class InteriorBuilder
                 Builder.Room(fixture.Model)?.Motif is not { } mask)continue;
             string sheet=map.GetLayer(part.Layer).Tiles[x,y].TileSheet.ImageSource;
             var key=part.Asset.Key;
-            if(pixels(sheet,key) is not { } ink ||
-                pixels(sheet,key with {Tile=mask.Floor}) is not { } wood)continue;
-            if(part.Fold==null && part.Layer!="Back")continue;
+            if(pixels(sheet,key) is not { } ink)continue;
+            var wood=mask.Floor<0?null:pixels(sheet,key with {Tile=mask.Floor});
+            if(!part.Standing && part.Layer!="Back")continue;
             var wall=mask.Wall<0?null:pixels(sheet,key with {Tile=mask.Wall});
             for(int i=0;i<256;i++)
             {
                 int u=i%16,v=i/16;
-                if(!mask.Owns(x*16+u-fixture.Left,y*16+v-fixture.Top))continue;
-                if(part.Fold==null)ink[i]=wood[i];
+                int px=x*16+u-fixture.Left,py=y*16+v-fixture.Top;
+                if(!mask.Owns(px,py))continue;
+                if(mask.Underpaint!=null)ink[i]=ink[mask.Underpaint(px,py)];
+                else if(!part.Standing)ink[i]=wood?[i]??ink[i];
                 else if(part.Panel.Hit(u,v,out float z,out var n))
-                    ink[i]=z<=0 && n.Z>.9f?wood[i]:wall?[i]??ink[i];
+                    ink[i]=(z<=0 && n.Z>.9f?wood:wall)?[i]??ink[i];
             }
-            if(part.Fold==null)motifFloors[(x,y)]=ink;
+            if(!part.Standing)motifFloors[(x,y)]=ink;
             else stack[k]=part with {Backing=ink};
         }
     }

@@ -138,7 +138,7 @@ internal readonly record struct RoomPiece(RoomSprite Asset,int X,int Y,string La
     internal bool Standing=>Fold!=null || Course!=null && Asset.Faces.Length!=0;
     internal Structure Panel=>Fold?.Solid??Asset.Upright;
     internal string Role=>Asset.Overlay?"Overlay":Asset.Faces.Length==0?"Empty":
-        Trim!=null?"Trim":Fold!=null && Fixture!=null?"Fixture":Standing?"Wall":Fixture!=null?"Fixture":Layer=="Back"?"Floor":"Surface";
+        Trim!=null?"Trim":Standing && Fixture is { } f && Builder.Room(f.Model)?.Motif!=null?"Fixture":Standing?"Wall":Fixture!=null?"Fixture":Layer=="Back"?"Floor":"Surface";
 }
 
 // An isolated draw references an existing source buffer. Picking, orbit

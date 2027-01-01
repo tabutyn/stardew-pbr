@@ -1,33 +1,14 @@
 namespace StardewPBR;
 
-// When an object and its support are painted on one opaque source,
-// keep their ownership separate. Rows are measured at pixel centers
-// in the complete drawing. The wall and floor patches supply the
-// material revealed when the viewer moves off the original camera.
-internal sealed record RoomMotif(int Wall,int Floor,int Start,params (int Left,int Right)[] Rows)
-{
-    // Some foreground overlays repeat the object on transparent
-    // pixels to cover a passing actor. Both stamps share one model.
-    internal (int Front,int Back)? Overlay {get;init;}
-    internal int Stamp(int tile)=>Overlay is { } pair && pair.Front==tile?pair.Back:tile;
-
-    internal bool Owns(int x,int y)=>(uint)(y-Start)<Rows.Length &&
-        x>=Rows[y-Start].Left && x<=Rows[y-Start].Right;
-
-    internal static readonly RoomMotif Perch=new(-1,30,6,
-        (5,15),(5,15),(5,15),(9,11),(9,11),(9,11),(9,11),(9,11),(9,11),(9,11),
-        (9,11),(7,12),(7,13),(6,14),(6,14),(6,14),(6,14),(6,14),(7,13),(8,12)){Overlay=(49,29)};
-    internal static readonly RoomMotif Tall=new(10,17,10,
-        (6,11),(5,12),(4,13),(3,14),(3,14),(2,15),
-        (2,15),(2,15),(2,15),(2,15),(2,15),(2,15),(2,15),(2,15),
-        (2,15),(2,15),(2,14),(2,14),(3,14),(3,13),(4,12));
-    internal static readonly RoomMotif Low=new(10,18,1,
-        (2,10),(2,10),(1,11),(1,11),(1,11),(1,11),
-        (0,11),(0,11),(0,11),(0,11),(0,11),(1,10),(2,9));
-}
-
 internal sealed partial class Builder
 {
+    void WindowLadder()
+    {
+        Box(1,4,1,3,0,45);
+        Box(10,13,1,3,0,45);
+        for(int y=4;y<=39;y+=7)Box(4,10,1.5f,3,43.5f-y,45-y);
+    }
+
     void Perch()
     {
         Box(5,16,9,11,14,15);
@@ -48,6 +29,28 @@ internal sealed partial class Builder
             new(5,9,7,7,6.5f),new(8.75f,9,6.75f,7,6.375f),
             new(9.875f,9,6.125f,7,5.375f,1.875f),new(10.5f,9,6,7,5,1.75f),
             new(11,9,5.6f,7,4.3f),new(11,9,4.45f,7,3.25f),new(10.5f,9,4.45f,7,3.25f)
+        };
+        Vase(shape,shape.Length-2,16);
+    }
+
+    void ReedJar()
+    {
+        VesselCourse[] shape={
+            new(0,8.875f,6,7,5.125f,2.75f),new(1,9.25f,6.375f,7,5.5f),
+            new(3,8.875f,7,7,6.375f),new(8.25f,9,6.875f,7,6.375f,1.625f),
+            new(10,9,6,7,5.375f,1.5f),new(10.5f,9,5.75f,7,5,1.75f),
+            new(11,9,5.6f,7,4.3f),new(11,9,4.25f,7,3.125f),new(10.25f,9,4.25f,7,3.125f)
+        };
+        Vase(shape,shape.Length-2,16);
+    }
+
+    void OchreJar()
+    {
+        VesselCourse[] shape={
+            new(0,8.5f,5.5f,6,4,2.125f),new(.875f,8.5f,6.25f,6,4.75f,2.5f),
+            new(2.75f,8.375f,6.5f,6,4.875f,1.875f),new(4,8,5,6,4.25f),
+            new(5.5f,8,5,6,4.25f),new(6,8,5,6,4,2.5f),
+            new(6,8,4,6,3),new(5.25f,8,4,6,3)
         };
         Vase(shape,shape.Length-2,16);
     }

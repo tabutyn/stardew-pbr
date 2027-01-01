@@ -381,7 +381,7 @@ internal sealed partial class InteriorBuilder
                     site=null;
                 }
                 if(asset.Faces.Length==0)trim=null;
-                if(site!=null && !AnimalRoomArt.Trough(site.Value.Design))wall=null;
+                if(site!=null && !MapBuildings.SharesPanel(site.Value.Design))wall=null;
                 if(wall==null && trim==null && site==null && name!="Back" && asset.Faces.Length>0 &&
                     choices is {Count:>0} && choices.GetValueOrDefault(key.Assignment(name))=="Wall")
                 {

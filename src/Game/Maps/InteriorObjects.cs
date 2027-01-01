@@ -47,7 +47,7 @@ internal sealed partial class MapBuildings
                 }
                 continue;
             }
-            if(Builder.Room(stamp.Model)?.Motif is {Wall:>=0} &&
+            if(Builder.Room(stamp.Model)?.Motif is {Folded:true} &&
                 !mural.ContainsKey((u,v,new(IndoorWall.AtlasKey(sheet.ImageSource),sheet.SheetWidth,id))))continue;
             var site=new Site(stamp.Model,x*16,y*16,(x+stamp.Columns)*16,(y+stamp.Rows)*16);
             RegisterPart(site,layers,sheet,stamp.Contains);

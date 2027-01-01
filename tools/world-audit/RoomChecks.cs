@@ -263,10 +263,10 @@ internal static class RoomChecks
                 if(draw.Faces.Length==0)Fail("missing triangles");
                 if(piece.Role=="Fixture" && (draw.Owner<2 || draw.Faces!=scene.Proxies[draw.Owner].Mesh?.WorldFaces))
                     Fail("detached fixture member");
+                var surface=piece.Standing && piece.Fixture!=null?RoomDraw.Select(scene,piece with {Fixture=null}):draw;
                 if(piece.Fold is { } fold)
                 {
-                    var panel=piece.Fixture==null?draw:RoomDraw.Select(scene,piece with {Fixture=null});
-                    if(panel.Faces!=fold.Solid.WorldFaces || panel.Faces.Any(f=>Math.Abs(f.Normal.Y)>.001f &&
+                    if(surface.Faces!=fold.Solid.WorldFaces || surface.Faces.Any(f=>Math.Abs(f.Normal.Y)>.001f &&
                        Math.Abs(f.Normal.Z)>.001f))Fail("sloping wall in a folded drawing");
                     for(int j=0;j<16;j++)
                     for(int i=0;i<16;i++)
@@ -274,14 +274,14 @@ internal static class RoomChecks
                         int p=4*((v+j)*art.Width+u+i);
                         bool drawn=art.Bytes[p+3]>=128 && !RoomBorder.Matte(key,art.Bytes[p],art.Bytes[p+1],art.Bytes[p+2]);
                         if(drawn && piece.Fixture!=null &&
-                            scene.Frame.World.Paint[panel.Owner].Pixel(x*16+i,y*16+j)>>24<128)
+                            scene.Frame.World.Paint[surface.Owner].Pixel(x*16+i,y*16+j)>>24<128)
                             Fail($"missing backing behind fixture ({i},{j})");
                         if(fold.Solid.Hit(i,j,out _,out _)!=drawn)
                             Fail($"fold contour mismatch ({i},{j}) expected {drawn}");
                     }
                 }
-                else if(piece.Standing && (draw.Faces!=asset.Upright.WorldFaces ||
-                    draw.Faces.Any(f=>f.Normal!=Vector3.UnitY)))Fail("nonvertical wall");
+                else if(piece.Standing && (surface.Faces!=asset.Upright.WorldFaces ||
+                    surface.Faces.Any(f=>f.Normal!=Vector3.UnitY)))Fail("nonvertical wall");
                 if(isolated.Add((key,piece.Role)))
                 {
                     var (center,diameter)=draw.Bounds();
