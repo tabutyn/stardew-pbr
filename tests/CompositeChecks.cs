@@ -32,7 +32,7 @@ internal static unsafe class CompositeChecks
             "orb preferences persist with bounded size and independent power");
     }
 
-    internal static void Hardware(Action<bool,string> check,bool bench,string[]? study=null)
+    internal static void Hardware(Action<bool,string> check,bool bench,string[]? study=null,bool timings=false)
     {
         using var host=new ShadowContext(legacy:OperatingSystem.IsMacOS() && Environment.GetEnvironmentVariable("PBR_TEST_CORE")!="1");
         host.Begin();
@@ -773,7 +773,7 @@ internal static unsafe class CompositeChecks
                 ground.Edit(false);
                 check((directOnly&255)>16 && Contact(600)==directOnly,
                     "direct sun and lamp light survive even exaggerated ambient occlusion");
-                if(bench)
+                if(bench || timings)
                 {
                     Cutout[] Crowd(int offset)=>Enumerable.Range(0,96).Select(i=>{
                         int left=i%16*18+8+offset,bottom=28+i/16*24;
@@ -802,7 +802,7 @@ internal static unsafe class CompositeChecks
                 }
             }
             finally{GpuComposite.Stop();}
-            ProbeChecks.Hardware(gpu,dest.Color,Read,check,bench,host);
+            ProbeChecks.Hardware(gpu,dest.Color,Read,check,bench,host,timings);
             if(!bench)
             {
                 SurfaceLightChecks.Run(gpu,dest.Color,Read,check);

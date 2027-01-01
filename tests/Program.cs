@@ -33,7 +33,7 @@ if(args.Contains("--gpu-check"))
         Console.WriteLine("FAIL "+label);
     }
     TriangleChecks.Hardware(Audit);
-    CompositeChecks.Hardware(Audit,false);
+    CompositeChecks.Hardware(Audit,false,timings:args.Contains("--timings"));
     if(failures.Count>0)throw new Exception(string.Join(Environment.NewLine,failures));
     return;
 }

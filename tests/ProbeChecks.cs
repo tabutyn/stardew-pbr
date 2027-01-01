@@ -453,7 +453,7 @@ internal static class ProbeChecks
     }
 
     internal static unsafe void Hardware(ShadowDevice gpu,uint target,Func<uint,uint[]> read,
-        Action<bool,string> check,bool benchmark,ShadowContext host)
+        Action<bool,string> check,bool benchmark,ShadowContext host,bool timings=false)
     {
         const int w=320,h=180;
         Scene Room(byte green,bool indoor=false)
@@ -758,7 +758,7 @@ internal static class ProbeChecks
         var noCursor=FieldImage(true);
         check(Channel(cursorOnly[far],0)>Channel(noCursor[far],0) && (noCursor[far]&0xffffff)==0,
             "the hand light alone drives the cave cascades and clears its old footprint");
-        if(benchmark)
+        if(benchmark || timings)
         {
             var sync=(delegate* unmanaged<void>)host.Get("Finish");
             gpu.Inspect=LightInspection.Combined;
