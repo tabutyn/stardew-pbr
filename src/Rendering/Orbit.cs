@@ -95,6 +95,8 @@ internal sealed partial class Survey : WorldPrimitives
         return NoteSurface.Static(scene,id,(uint)id<scene.Proxies.Length?scene.Proxies[id].Form.ToString():"Terrain");
     }
 
+    internal WorldMesh? PublishedMesh=>mesh;
+    internal Vector3 Pivot=>pivot;
     public float Scale=>scale;
     public float[] Depth=>depth;
 

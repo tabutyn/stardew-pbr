@@ -202,6 +202,10 @@ Use `dotnet run --project tests/Tests.csproj -c Release -- --gpu-check` in a har
 
 ## Recently merged
 
+- macOS merged [Atlas face editing](tools/sprite-atlas/README.md#drawing-floors-and-connected-objects) and [iPad Metal motion](tools/sprite-atlas/ipad/README.md) at 0d05a4fb. Objects lists only authored drawings. Multiple strokes enclose selectable faces on one shared lattice. A tile has 17 × 17 vertices. Independent adjacent floor patterns share heights at assembly when levels match.
+  Installed in place on iPad. The 4.8 s AbandonedJojaMart camera replay measured 59.5 Metal submissions/s at display ticks, p95 17 ms, and 218 ms to the detailed image on release. Metal draws the published triangles with simplified shading while moving. Detailed materials, grid, overlays and picking return on release. Sheets, signs and oversized uploads retain CPU fallback. The same simulator check went from 16.4 to 59.2 submissions/s. The device kept 15 role edits and one drawing byte for byte.
+  Updated synced reviewers on Mac (47831), Windows and Linux (47832). All three matched the iPad cloud revision and produced room fingerprint `8f2c88f9334ea284` from those edits. Verified 3,675 Release checks, 93 Atlas rooms and fragments, 4,810 fixture selections, orbit and face tests, and an isolated touch-browser edit, save and reopen. No game installation or launch. Rebuild Latest from main for the new shared grid in gameplay.
+
 - macOS merged [Atlas frame reuse and iPad binary delivery](tools/sprite-atlas/README.md#camera-performance) at 6d66a41f. Linux and Windows use the synced reviewer on 127.0.0.1:47832. Linux starts `stardew-pbr-atlas-cloud.service` at login. Mac, Linux and Windows matched seven role edits and AbandonedJojaMart geometry `2ad17f367d5bb604`.
   The iPad debug simulator replay improved from 3.3 to 16.4 FPS, restoring full resolution on release. Fixed-size camera and image digests matched. The 1e654023 merge passed 3,669 CPU checks, orbit checks, 93 interiors and 4,810 fixture selections. The signed iPad build awaits installation and on-device timing.
 

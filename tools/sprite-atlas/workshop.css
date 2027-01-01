@@ -27,6 +27,8 @@
 #workshop .operations{border-top:1px solid var(--border);padding-top:13px}
 #workshop #steps{display:grid;gap:4px;max-height:23vh;overflow:auto}
 #workshop #steps button{text-align:left;padding:6px 8px}
+#workshop #faceActions{gap:5px;flex-wrap:wrap}
+#workshop #faceActions button{flex:1;white-space:nowrap;padding:7px 5px}
 #workshop .stepActions{display:flex;flex-wrap:wrap;gap:4px}
 #workshop .stepActions button{font-size:12px;padding:5px 7px}
 #workshop .warn{color:#a33919}

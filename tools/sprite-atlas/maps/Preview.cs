@@ -156,7 +156,7 @@ internal partial class Survey
 
         byte[]? original,ground;
         bool isolated;
-        void TerrainPaint(bool isolate)
+        internal void TerrainPaint(bool isolate)
         {
             if(interior || isolated==isolate)return;
             original??=rgb.ToArray();
@@ -402,6 +402,21 @@ internal partial class Survey
                 var solo=new Camera(w,h,new(v.Yaw,v.Pitch),false,pixels,depth,lens:fit,
                     mesh:subset,paint:!v.Plain,calibration:Reconstruction.Game){OnlyGround=true};
                 solo.Draw(Scene);
+                if(v.Grid)
+                {
+                    // Render source grid lines on visible surfaces only. A
+                    // coincident tile boundary has just one set of samples.
+                    float radius=Math.Min(.11f,.6f/fit.Zoom);
+                    for(int i=0;i<pixels.Length;i++)
+                    {
+                        if(solo.SurfaceAt(i%v.Width,i/v.Width) is not { } hit)continue;
+                        float u=hit.X,t=hit.Y-hit.Z;
+                        float xGap=MathF.Abs(u-MathF.Round(u)),yGap=MathF.Abs(t-MathF.Round(t));
+                        if(Math.Min(xGap,yGap)<radius)
+                            pixels[i]=(xGap<radius && MathF.Round(u)%16==0 ||
+                                yGap<radius && MathF.Round(t)%16==0)?0xff75dcff:0xff877234;
+                    }
+                }
                 return solo;
             }
             if(v.Solo && interior && v.TileX is int col && v.TileY is int row && v.Layer!=null)

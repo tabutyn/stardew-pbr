@@ -104,6 +104,7 @@ const orbit=await (async()=>{
    rebuild.hidden=!!tab;if(tablet)$('tablet3D').hidden=!!tab;
  }
  function close(){
+   settled(canvas);
    if(tablet)$('tablet3D').textContent='3D';
    revision++;pose=null;dragging=null;pending=force=false;canvas.hidden=true;receipt.hidden=true;
    $('hud').hidden=false;
@@ -184,6 +185,7 @@ const orbit=await (async()=>{
      if(force||canvas.hidden){rebuild.setAttribute('aria-busy','true');canvas.setAttribute('aria-busy','true')}
      force=false;
      try{
+       if(moving&&!req.rebuild&&await metal(canvas,req))continue;
        const r=await post('/render',req),rgba=new Uint8ClampedArray(await r.arrayBuffer());
        if(view!==pose||map!==m||season!==se||force||view.x!==req.x||view.y!==req.y)continue;
        if(stamp!==revision&&!view.moving)continue;
@@ -195,6 +197,7 @@ const orbit=await (async()=>{
          Object.assign(view,{x,y,z,ax:S.width/2,ay:S.height/2})
        }
        present(canvas,new ImageData(rgba,width,height));
+       settled(canvas,r);
        if(moving)motion.sample(performance.now()-start);
        canvas.dataset.frame=r.headers.get('X-Frame');
        canvas.dataset.build=r.headers.get('X-Build');
