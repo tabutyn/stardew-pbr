@@ -31,8 +31,12 @@ internal readonly record struct ProbeRegion(int Left,int Top,int Right,int Botto
         int steps=grid.Planes.Length;
         int still=Math.Min(reserve,Math.Max(144,2*steps+52));
         int forward=Math.Min(reserve,3*steps+144);
+        // A turn can expose the old trailing edge while its return is
+        // still fading. Keep one additional residency page on that edge
+        // for large budgets, without growing the two cross-track sides.
+        int trailing=reserve>288?144+64:144;
         bool stationary=direction==Vector2.Zero;
-        int Pad(float d)=>Math.Max(0,(stationary?still:d>0?forward:144)-144);
+        int Pad(float d)=>Math.Max(0,(stationary?still:d>0?forward:d<0?trailing:144)-144);
         int left=Pad(-direction.X),top=Pad(-direction.Y);
         return For(grid,v with {X=v.X-left,Y=v.Y-top,Width=v.Width+left+Pad(direction.X),
             Height=v.Height+top+Pad(direction.Y)});

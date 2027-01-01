@@ -216,6 +216,10 @@ internal static class ProbeChecks
             still.Contains(720,800) && still.Contains(1700,800) &&
             east.Contains(900,665) && north.Contains(1540,1080),
             "reserve two returns on the leading side of a walk, retaining the halo at every edge");
+        var lean=ProbeRegion.Ahead(atlas,view,Vector2.UnitX,288);
+        check(lean.Left-east.Left==64 && east.Top==lean.Top && east.Bottom==lean.Bottom &&
+              east.Left>=0 && east.Right<=atlas.Span.X,
+            "a turn reserves a single trailing page when the device has space for it");
     }
 
     static void ClipBands(Action<bool,string> check)
