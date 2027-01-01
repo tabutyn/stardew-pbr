@@ -23,6 +23,21 @@ internal readonly record struct ProbeRegion(int Left,int Top,int Right,int Botto
             Edge(v.X+v.Width,x,w,true),Edge(v.Y+v.Height,y,h,true));
         return rect.Width>0 && rect.Height>0?rect:new(0,0,w,h);
     }
+    // A sweep sees the sites pinned at its beginning. Just before its
+    // successor completes, that footprint can be nearly two sweeps old.
+    // Prefetch only residency. Origins and every node remain map-fixed.
+    internal static ProbeRegion Ahead(ProbeLattice grid,View v,Vector2 direction,int reserve)
+    {
+        int steps=grid.Planes.Length;
+        int still=Math.Min(reserve,Math.Max(144,2*steps+52));
+        int forward=Math.Min(reserve,3*steps+144);
+        bool stationary=direction==Vector2.Zero;
+        int Pad(float d)=>Math.Max(0,(stationary?still:d>0?forward:144)-144);
+        int left=Pad(-direction.X),top=Pad(-direction.Y);
+        return For(grid,v with {X=v.X-left,Y=v.Y-top,Width=v.Width+left+Pad(direction.X),
+            Height=v.Height+top+Pad(direction.Y)});
+    }
+
     internal static ProbeRegion Demand(ProbeLattice grid,GpuFrame data)
     {
         if(data.ProbeView is {} v)return For(grid,v);

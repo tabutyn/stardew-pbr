@@ -179,6 +179,16 @@ internal static class ProbeChecks
             after.Contains(880,320) && after.Contains(456,320) && before.Contains(456,320) &&
             wide.Left<after.Left && wide.Right>after.Right && wide.Top<after.Top && wide.Bottom>after.Bottom,
             "walking retires western pages and activates eastern pages, zoom changes coverage only");
+        var atlas=new ProbeLattice(2800,1800,0,148,1,false);
+        var view=new View(1000,720,480,270,0,0);
+        var east=ProbeRegion.Ahead(atlas,view,Vector2.UnitX,576);
+        var north=ProbeRegion.Ahead(atlas,view,-Vector2.UnitY,288);
+        var still=ProbeRegion.Ahead(atlas,view,Vector2.Zero,576);
+        check(east.Contains(2000,800) && !east.Contains(760,800) &&
+            north.Contains(1070,440) && !north.Contains(1070,326) &&
+            still.Contains(720,800) && still.Contains(1700,800) &&
+            east.Contains(900,665) && north.Contains(1540,1080),
+            "reserve two returns on the leading side of a walk, retaining the halo at every edge");
     }
 
     static void ClipBands(Action<bool,string> check)

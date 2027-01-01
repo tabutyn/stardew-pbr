@@ -114,9 +114,32 @@ internal sealed unsafe partial class ShadowDevice
     }
     internal bool CeilingOnly=>volumeIsolated;
     CeilingLamp? lastPanel;
+    Vector2? lastView;
+    Vector2 lookAhead;
+    int holdCourse;
+    ProbeRegion Residency(ProbeLattice grid,GpuFrame data)
+    {
+        if(data.ProbeView is not {} view || data.World!.Frame.Indoors || data.Sky.Underground ||
+            flatOutdoor && data.WindowActors.Length==0 || GridBudget<(640L<<20))
+            return ProbeRegion.Demand(grid,data);
+        Vector2 center=new(view.X+.5f*view.Width,view.Y+.5f*view.Height);
+        var delta=center-(lastView??center);
+        lastView=center;
+        // Padded captures can shift by half a cell just by changing zoom.
+        // Accept a definite direction and coast over duplicate presentations.
+        if(delta.LengthSquared()>=1)
+        {
+            lookAhead=new(MathF.Abs(delta.X)>=1?Math.Sign(delta.X):0,MathF.Abs(delta.Y)>=1?Math.Sign(delta.Y):0);
+            holdCourse=GridSteps+32;
+        }
+        else if(holdCourse>0)holdCourse--;
+        else lookAhead=default;
+        return ProbeRegion.Ahead(grid,view,lookAhead,GridBudget>(1536L<<20)?576:288);
+    }
     void ResetGrid()
     {
         CubeView=null;imageDue=0;
+        lastView=null;lookAhead=default;holdCourse=0;
         surfaceDirty=true;publishedRegion=default;pinned=current=null;
         if(Watching==LightImage.Sites)Picture=null;
         volumePass=volumeWarm=receiveRow=returnFramesLeft=0;volumeReady=false;
@@ -222,7 +245,7 @@ internal sealed unsafe partial class ShadowDevice
         // after the last change. This is a work limit, not a residual test.
         if(pendingLamps.Count>FixtureUpdates || !volumeSourcesReady || data.Isolated && dirtyDirect.Count!=0)
         {PendingLights=true;return;}
-        var demand=ProbeRegion.Demand(g,data);
+        var demand=Residency(g,data);
         var inputs=SurfaceInputs(data);
         if(contacts==null || demand!=contacts.Region || contacts.NewPose(data) || inputs!=lastInputs)
         {volumeWarm=1;surfaceDirty=true;}
