@@ -16,8 +16,8 @@ internal sealed partial class Terrain
         y+layerY>=portalRear && y+layerY<BackwoodsPortal.Foot;
     internal static bool SiteOwned(TileInfo t)=>t.SiteSurface || t.MineCeiling || t.CliffOpening || t.GorgeBed ||
         t.QuarryLanding || t.WestGorgeLanding || t.QuarryShoulder || t.GorgeSpur || t.QuarryEastSide ||
-        t.NativeGrade!=null || t.NativeWalk!=null || t.BusStopBluff || t.BeachPier || t.Section.HasValue ||
-        t.MeadowCliff || t.MeadowCreek || t.WildernessRim || t.RiverlandRim!=0 ||
+        t.NativeGrade!=null || t.NativeWalk!=null || t.BeachPier || t.Section.HasValue ||
+        t.MeadowCreek || t.WildernessRim || t.RiverlandRim!=0 ||
         t.TrackSupport!=0 || t.WildernessPerimeter || t.HilltopCreek || t.HilltopShoulder ||
         t.GroveTerrace || t.GroveEastShelf || t.GroveSand || t.MeadowBridge || t.MeadowBridgeLanding ||
         t.FourCornersPond || t.FourCornersWest || t.FourCornersCenter ||
@@ -92,6 +92,7 @@ internal sealed partial class Terrain
             // individual panels against actual banks, water and deck pixels.
             if(land.At(x,y).Asset is {Barrier:true} &&
                 (!tile.Water || tile.WaterZ==null && tile.Material==null))return false;
+            if(land.LowLanding(x,y) && tile.WaterZ==null && tile.Material==null)return false;
             if(!tile.Water && map?.HasAssignment(x,y)==true)return false;
             if(composite && land.LinkCount!=0 && !tile.Water && tile.Material==null &&
                 tile.Section==null && tile.NativeGrade==null && tile.NativeStair==null &&
@@ -310,7 +311,7 @@ internal sealed partial class Terrain
             if(Reserved(Math.Max(0,left),Math.Max(0,top)))continue;
             if(!grade && world.ReturnAt(tx,ty)==null && !frame.TerrainSprites!.HasAssignment(tx,ty))
                 PlaceReturn(world,placement,tx,ty,left,top);
-            int shift=placement.Level*SpriteTile.Rise;
+            int shift=asset==null || LowCourse.Is(asset.Key)?placement.Z:placement.Level*SpriteTile.Rise;
             bool whole=left>=0 && top>=0 && left+16<=w && top+16<=h && (left&15)==0 && (top&15)==0;
             // A continuous Back layer may carry a rock on a higher layer.
             // Give its opaque triangles priority over the matching part of
@@ -340,7 +341,7 @@ internal sealed partial class Terrain
             var apron=detached?.Contains(ty*world.Width+tx)==true?null:world.Approach(tx,ty);
             var run=world.ReturnAt(tx,ty);
             var spill=frame.World.Fall?.Curtain(left,top);
-            if(spill!=null && (Tile(Math.Max(0,left),Math.Max(0,top)).SiteSurface ||
+            if(spill!=null && (Tile(Math.Max(0,left),Math.Max(0,top)).FixedHeight ||
                 Tile(Math.Max(0,left),Math.Max(0,top)).Deck))spill=null;
             bool approach=apron!=null;
             SpriteLandscape.Stair? tread=null;
@@ -383,7 +384,7 @@ internal sealed partial class Terrain
                 bool lip=asset?.Front==true && frame.World.Fall is { } drop &&
                     drop.ExposedBank(x,y) && source is { Ink:not null } stone &&
                     stone.Solid((y-top)*16+x-left) && !Plank(i) && !Tile(x,y).Deck &&
-                    !Tile(x,y).SiteSurface && !Tile(x,y).SurfaceZ.HasValue;
+                    !Tile(x,y).FixedHeight;
                 if(lip)
                 {
                     distance[i]=0;
@@ -494,7 +495,7 @@ internal sealed partial class Terrain
                     if(v>=16 || (uint)x>=w || y<=0 || y>=h)continue;
                     int i=y*w+x;
                     if(Bank(i) || Bank(i-w) || Plank(i) || Plank(i-w) || distance[i]!=0 || distance[i-w]!=0)continue;
-                    float shelf=run.HasValue?GroundEdge(i,x,y,-.5f).Top.Z:z+SpriteTile.Rise;
+                    float shelf=run.HasValue?GroundEdge(i,x,y,-.5f).Top.Z:z+asset.Maximum;
                     if(!run.HasValue && Height(i)!=shelf)continue;
                     float lower=landingFeet.TryGetValue(i-w,out float foot)?foot:HasCorners(i-w)?Corners(i-w).Bottom:Height(i-w);
                     if(lower>=shelf)continue;
@@ -576,7 +577,7 @@ internal sealed partial class Terrain
             if(left>=w || left+stairs.Width<=0 || top>=h || bottom<=0)continue;
             if(Reserved(Math.Max(left,0),Math.Max(top,0)))continue;
             Ramps.RemoveAll(r=>r.Left<left+stairs.Width && r.Right>left && r.Bottom>top && r.Top<bottom);
-            Ramps.Add(new(left,left+stairs.Width,top,bottom,stairs.Low+SpriteTile.Rise,stairs.Low,bottom,bottom)
+            Ramps.Add(new(left,left+stairs.Width,top,bottom,stairs.Low+stairs.Course,stairs.Low,bottom,bottom)
                 {High=stairs.Low+stairs.Rise});
             for(int y=Math.Max(0,top);y<Math.Min(h,bottom);y++)
             {

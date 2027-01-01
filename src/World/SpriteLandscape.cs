@@ -73,7 +73,8 @@ internal sealed partial class SpriteLandscape
         internal float Rise=>Reconstruction.Game.StairRise(Bottom-Top);
         internal float Board=>Low+Rise;
         internal int EntranceDrop {get;init;}=0;
-        internal float Shelf=>Low+SpriteTile.Rise+EntranceDrop;
+        internal int Course {get;init;}=SpriteTile.Rise;
+        internal float Shelf=>Low+Course+EntranceDrop;
         internal float Radius {get;init;}=Width+16;
         internal int Reach=>(int)MathF.Ceiling(Radius+(Shelf-Board));
         internal Shoulder West {get;init;}=default;
@@ -149,6 +150,7 @@ internal sealed partial class SpriteLandscape
         sources=new SpriteLayer?[n];
         surfaces=new SpriteTile?[n];
         var owners=new TerrainSprite?[n];
+        Dictionary<int,SpriteTile>? shortStones=null;
         var region=new int[n];
         Array.Fill(region,-1);
         // Resolve the stack in draw order. Keep a record of hidden and
@@ -160,14 +162,25 @@ internal sealed partial class SpriteLandscape
             var asset=map.Asset(s);
             if(s.Layer=="Back")surfaces[i]??=asset;
             if(owners[i]!=null || !asset.Barrier)continue;
-            grid[i]=new(asset,0);
             owners[i]=s;
+            // The generic grass cap appears above both families. The
+            // toe directly below it identifies the socket it closes.
+            if(asset.Key is {Family:"outdoorsTileSheet",Id:441 or 444 or 445 or 446} && y+1<Height &&
+                !map.Assigned(s) && map.ShortFoot(x,y+1,asset.Key.Id))
+                asset=SpriteTile.Get(new(LowCourse.Cap,asset.Key.Id));
+            if(LowCourse.Is(asset.Key))
+            {
+                (shortStones??=new())[i]=asset;
+                continue;
+            }
+            grid[i]=new(asset,0);
             region[i]=-2;
         }
 
         // Every classified stamp is structural. Connect the crest before
         // discovering ground fields, including turns at layer changes.
         var crests=CrestRuns();
+        if(shortStones!=null)CollectLowRims(shortStones,crests,region,map);
         // A gap between aligned side sockets separates the two fields.
         // Keep the native floor here. There is no additional rock stamp.
         var saddles=new List<int>();
@@ -309,7 +322,7 @@ internal sealed partial class SpriteLandscape
                 SpriteTile.Rim(grid[i].Asset!.Key) && !stairReturns.ContainsKey(i) &&
                 owners[i] is { } source && !map.Assigned(source));
             int level=run.Base(region,grid,tall?2:1),seat=0;
-            if(run.Terminal(this,map,owners) is int terminal)
+            if(run.Terminal(this,map,owners,tall) is int terminal)
             {
                 level=terminal/SpriteTile.Rise;
                 seat=terminal%SpriteTile.Rise;
@@ -354,6 +367,8 @@ internal sealed partial class SpriteLandscape
         ConnectSpans(map,owners,crests,region);
         SelectCourseTurns(map);
         ConnectDiagonals(map,owners);
+        if(shortStones!=null)flights=PlaceLowCourses(shortStones,map);
+        ConnectRearDiagonals(map);
         AssembleLayers(map,owners);
         // Painted openings and selected turn variants can expose different
         // sockets from the full stone. Grade only against the resolved layer.

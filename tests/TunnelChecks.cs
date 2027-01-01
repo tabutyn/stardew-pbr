@@ -4,12 +4,6 @@ internal static class TunnelChecks
 {
     internal static void Run(Action<bool,string> check)
     {
-        int BusBack(int x,int y)=>(x,y) switch {(18,7)=>1054,(18,8)=>1056,(18,10)=>1053,(55,9)=>1054,_=>-1};
-        check(TunnelArt.NativeBusStop(BusBack,(x,y)=>546) &&
-              !TunnelArt.NativeBusStop(BusBack,(x,y)=>547) &&
-              TunnelArt.BusRoad(7,1054) && !TunnelArt.BusRoad(11,1054) &&
-              !TunnelArt.BusRoad(7,546),
-            "the bus road is identified by native asphalt, without changing the surrounding cliffs");
         check(TunnelArt.Road(7,1680) && TunnelArt.Road(9,1082) &&
               !TunnelArt.Road(4,1705) && !TunnelArt.Road(12,1707) &&
               TunnelArt.Wall(6,1705,-1)==TunnelArt.North &&

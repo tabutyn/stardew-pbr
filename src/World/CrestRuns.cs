@@ -33,7 +33,7 @@ internal sealed partial class SpriteLandscape
 
         // A descending cap can supply a complete, rigid landing. Only
         // use it when the whole edge fits and all terminals agree.
-        internal int? Terminal(SpriteLandscape land,TerrainSpriteMap map,TerrainSprite?[] owners)
+        internal int? Terminal(SpriteLandscape land,TerrainSpriteMap map,TerrainSprite?[] owners,bool tall)
         {
             int? seat=null;
             int width=land.Width;
@@ -43,7 +43,11 @@ internal sealed partial class SpriteLandscape
                 if(i+width>=grid.Length || grid[i+width] is not {Asset:{Kind:ReliefKind.Cap,Boundary:{North:>=0} port}} cap ||
                     grid[i].Asset!.Boundary?.LowerPort!=port.North || cap.Mount!=MathF.Round(cap.Mount))continue;
                 int height=(int)cap.Mount;
-                if(VerticalGap(grid[i] with {Seat=height},cap)>.001f)continue;
+                // Compare against the selected body. A standard cap
+                // cannot move both levels of a double-height return.
+                var model=grid[i].Asset!;
+                if(tall)model=SpriteTile.Get(new(SpriteTile.TallRim,model.Key.Id));
+                if(VerticalGap(new(model,0){Seat=height},cap)>.001f)continue;
                 if(seat!=null && seat!=height)return null;
                 seat=height;
             }
@@ -138,6 +142,22 @@ internal sealed partial class SpriteLandscape
         }
     }
 
+    void ConnectRearDiagonals(TerrainSpriteMap map)
+    {
+        for(int i=0;i<grid.Length;i++)
+        {
+            var p=grid[i];
+            if(p.Asset is not { Boundary:{ } edge } a || a.Maximum>2*SpriteTile.Rise ||
+                !CliffBoundary.CanSweep(SpriteTile.RimSource(a.Key)) ||
+                map.HasAssignment(i%Width,i/Width))continue;
+            if(i+Width<grid.Length && grid[i+Width].Asset?.Boundary?.North==edge.LowerPort)continue;
+            int dx=edge.LowerPort==CliffBoundary.Right?1:-1;
+            if(!edge.Sweeps && (At(i%Width+dx,i/Width+1).Asset?.Boundary is not { } next ||
+                !edge.Continues(next,dx)))continue;
+            grid[i]=p with {Asset=SpriteTile.Get(SpriteTile.Across(a.Key,(int)a.Maximum))};
+        }
+    }
+
     List<CrestRun> CrestRuns()
     {
         var runs=new List<CrestRun>();
@@ -165,6 +185,18 @@ internal sealed partial class SpriteLandscape
                 Add(east,edge.East,At(x+1,y).Asset?.Boundary?.West);
                 Add(north,edge.North,At(x,y-1).Asset?.Boundary?.LowerPort);
                 Add(south,edge.LowerPort,At(x,y+1).Asset?.Boundary?.North);
+
+                // A rear lip ending at a corner meets the start of the
+                // next lip one column AND one row away. A straight side
+                // can enter the first diagonal at its outside shoulder.
+                foreach(int dx in new[]{-1,1})
+                {
+                    if((uint)(x+dx)>=Width)continue;
+                    if(At(x+dx,y+1).Asset?.Boundary is {} down && edge.Continues(down,dx))
+                        Add(i+Width+dx,0,0);
+                    if(At(x+dx,y-1).Asset?.Boundary is {} up && up.Continues(edge,-dx))
+                        Add(i-Width+dx,0,0);
+                }
             }
             void Add(int j,int port,int? other)
             {

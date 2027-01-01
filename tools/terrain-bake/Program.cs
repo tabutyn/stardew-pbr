@@ -75,7 +75,8 @@ sealed class TileAuthor
     readonly SpriteKey Key;
     readonly ReliefKind Kind;
     readonly int Row;
-    int Rise=>Key.Family==CliffSpan.Rim?(int)CliffSpan.Rise(Key.Id/4096):
+    int Rise=>Key.Family==SpriteTile.Sweep?Key.Id/4096:
+        Key.Family==CliffSpan.Rim?(int)CliffSpan.Rise(Key.Id/4096):
         Key.Family==SpriteTile.TallRim?2*SpriteTile.Rise:SpriteTile.Rise;
 
     internal TileAuthor(SpriteKey key)
@@ -102,7 +103,8 @@ sealed class TileAuthor
             if(Boundary is {Rear:true} turn && (turn.LowerPort>=0 || turn.North>=0))
             {
                 bool incoming=turn.North>=0;
-                bool alongSide=incoming?v<CliffBoundary.Lip:turn.Turn?v>=CliffBoundary.Lip:v==15;
+                bool alongSide=incoming?v<CliffBoundary.Lip:turn.Turn?v>=CliffBoundary.Lip:
+                    Key.Family!=SpriteTile.Sweep && v==15;
                 int side=incoming?turn.North:turn.LowerPort;
                 if(alongSide)z=Outside(side==CliffBoundary.Right?15-u:u)?0:Rise;
                 cells[v*16+u]=new(z,z,z,z);
@@ -155,6 +157,23 @@ sealed class TileAuthor
         // A shelf turns a front into a side. The exposed sliver of front
         // descends one row at a time, but it is not the base of the side.
         // The entire return bears on the same low datum at the far edge.
+        int stone=LowCourse.Profile(Key);
+        if(LowCourse.Is(Key) && stone is 368 or 371 or 373 or 374 or 384 or 387 or 389 or 390)
+        {
+            bool left=stone is 368 or 373 or 384 or 389;
+            int x=left?CliffBoundary.Left:CliffBoundary.Right;
+            int start=LowCourse.Rise;
+            int end=stone switch {
+                373 or 374=>start+3,
+                384 or 387=>start+3,
+                _=>start+16
+            };
+            if(stone is 373 or 374)(start,end)=(start+3,start+16);
+            Vector3 a=new(x,start,0),b=new(x,end,0);
+            Vector3 c=new(x,end,LowCourse.Rise),d=new(x,start,LowCourse.Rise);
+            parts.Add(left?new(b,a,d,c,false):new(a,b,c,d,false));
+            return parts;
+        }
         int side=SpriteTile.Shelf(Key);
         if(side!=0)
         {
@@ -199,11 +218,32 @@ sealed class TileAuthor
             Vector3 l0=new(x,h0.Y,low),l1=new(x,h1.Y,low);
             parts.Add(west?new(l0,l1,h1,h0,false):new(l1,l0,h0,h1,false));
         }
-        if(edge is not {Rear:true})return parts;
-        for(int y=1;y<16;y++)
+        // A diagonal reaching the exact tile corner has a one-pixel
+        // riser on the outer edge. Its mate is part of the next asset.
+        // Both runs keep a level top and a vertical return all the way
+        // to the common knot, including the concealed floor behind it.
+        bool elbow=Key.Family==SpriteTile.Sweep && edge is {Sweeps:false};
+        if(edge is not {Rear:true} && !elbow)return parts;
+        void End(int x,int y,bool westHigh)
+        {
+            Vector3 a=new(x,y+Rise,0),b=new(x,y+1+Rise,0);
+            var c=b+new Vector3(0,0,Rise);var d=a+new Vector3(0,0,Rise);
+            parts.Add(westHigh?new(a,b,c,d,false):new(b,a,d,c,false));
+        }
+        if(edge is {West:0})End(0,0,true);
+        if(edge is {East:0})End(16,0,false);
+        if(Key.Family==SpriteTile.Sweep && !elbow)
+        {
+            if(edge?.LowerPort==CliffBoundary.Right)End(16,15,true);
+            else End(0,15,false);
+        }
+        // An incoming straight or square shoulder meets the outgoing
+        // diagonal at its south boundary. The outside column keeps the
+        // lower tread to the edge and closes up to the corner there.
+        for(int y=1;y<(elbow?17:16);y++)
         for(int x=0;x<16;x++)
         {
-            var north=cells[(y-1)*16+x];var south=cells[y*16+x];
+            var north=cells[(y-1)*16+x];var south=y<16?cells[y*16+x]:new(Rise,Rise,Rise,Rise);
             if(south.A<=north.D)continue;
             float foot=north.D,top=south.A;
             Vector3 a=new(x,y+foot,foot),b=new(x+1,y+foot,foot);
@@ -231,8 +271,36 @@ sealed class TileAuthor
         return model;
     }
 
+    // Author both sockets in source space. A constant lip minus the
+    // source row puts every wall texel at the same physical depth.
+    static float ShortStone(int id,int x,int y,int column)
+    {
+        const int high=LowCourse.Rise,lip=3;
+        int forward=LowCourse.Forward(id);
+        if(forward!=id)return ShortStone(forward,16-x,y,15-column);
+        static int Wall(int row)=>Math.Clamp(high+lip-row,0,high);
+        int side=id is 371 or 374 or 387 or 390 or 403?15-column:column;
+        return id switch {
+            368 or 371 or 389 or 390=>side<CliffBoundary.Left?0:high,
+            384 or 387=>side<CliffBoundary.Left?0:Wall(y),
+            400 or 403=>side<CliffBoundary.Left?0:Wall(y+16),
+            373 or 374=>side<CliffBoundary.Left?Wall(y):high,
+            376 or 392 or 408=>Wall(y+id-376-(x+1)/2),
+            377 or 393 or 409=>Wall(y+id-377-8-(x+1)/2),
+            381 or 397 or 413=>Wall(y+id-381-(17-x)/2),
+            380 or 396 or 412=>Wall(y+id-380-8-(17-x)/2),
+            404 or 420 or 436 or 452=>Math.Clamp(SpriteTile.Rise-y-(id-404),0,SpriteTile.Rise-x),
+            421 or 437 or 453=>Math.Clamp(SpriteTile.Rise-y-(id-405)+(lip*x+8)/16,0,40-x),
+            438 or 454=>Wall(y+id-438-x),
+            455=>Wall(y-x),
+            388 or 391 or 401 or 402 or 410 or 411 or 433 or 434=>Wall(y+16),
+            _=>Wall(y)
+        };
+    }
+
     float Z(int u,int v,int column)
     {
+        if(LowCourse.Is(Key))return ShortStone(LowCourse.Profile(Key),u,v,column);
         // Inverse projection: a diagonal changes the plan position of
         // both rails. It does not change the height of the plateau.
         int id=SpriteTile.RimSource(Key).Family=="outdoorsTileSheet"?Key.Id:-1;

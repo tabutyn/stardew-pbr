@@ -80,7 +80,7 @@ internal sealed partial class TerrainSpriteMap
     internal SpriteTile Asset(TerrainSprite s)
     {
         var tile=AssetFor(new(s.Family,s.Id));
-        return s.Role==TerrainRole.Ground && tile.Inlay?SpriteTile.Get(tile.Key,TerrainRole.Ground):tile;
+        return s.Role==TerrainRole.Ground && (tile.Inlay || tile.InnerTurf)?SpriteTile.Get(tile.Key,TerrainRole.Ground):tile;
     }
     internal bool Assigned(TerrainSprite s)=>authored.ContainsKey(new(s.Family,s.Id)) ||
         assignments?.ContainsKey(new(s.Family,s.Id))==true;
@@ -151,13 +151,13 @@ internal sealed partial class TerrainSpriteMap
         this.heads=heads;
         this.entries=entries;
         Layout=layout;
-        IndexFinishes();
         if(layout!=TerrainLayout.Legacy)
         {
             ClassifyInlays();
             assembly=new(()=>new SpriteLandscape(this));
         }
         else ResolveCourses();
+        IndexFinishes();
     }
 
     // Some inserts are also used as paint on unrelated structures.
@@ -177,7 +177,23 @@ internal sealed partial class TerrainSpriteMap
         {
             ref var node=ref entries[k-1];
             var stamp=node.Sprite;
-            if(stamp.Role==TerrainRole.Ground || !Asset(stamp).Inlay || Assigned(stamp))continue;
+            if(stamp.Role==TerrainRole.Ground || Assigned(stamp))continue;
+            var tile=Asset(stamp);
+            // An inside corner can also finish the turf one row behind
+            // the lip. Both ports must be closed before treating it as
+            // paint. Never infer a missing neighbour at a map boundary.
+            if(tile.InnerTurf && Foreground(stamp.Layer) && !node.Animated)
+            {
+                var turn=tile.Boundary!.Value;
+                int dx=turn.East>=0?1:-1;
+                if(i<Width || (uint)(i%Width+dx)>=Width ||
+                    Stone(i-Width)?.Boundary?.LowerPort==turn.North ||
+                    Stone(i+dx)?.Boundary?.Exit(-dx) is >=0)continue;
+                if(Stone(i-Width+dx)?.Boundary?.Exit(-dx)!=0)continue;
+                node=node with {Sprite=stamp with {Role=TerrainRole.Ground},Visible=false};
+                continue;
+            }
+            if(!tile.Inlay)continue;
             int a=i,b=i;
             while(Stone(a-Width)?.Front==true)a-=Width;
             while(Stone(b+Width)?.Front==true)b+=Width;

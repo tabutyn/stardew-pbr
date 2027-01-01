@@ -45,16 +45,22 @@ internal sealed class WaterfallPlan
             int columns=RiverFall.WidthAt(Frame,x,y);
             if(columns!=0)ReadFall(x-1,y,RiverFall.Cascade(columns),columns*7-8,front,always,read);
         }
-        if(front==null || world.Fall!=null)return;
+        if(front==null)return;
         var course=RiverFall.Stream;
-        for(int y=Math.Max(1,region.Y/16-3);y<Math.Min(front.LayerHeight,(region.Y+h+15)/16+1);y++)
-        for(int x=Math.Max(1,region.X/16-2);x<Math.Min(front.LayerWidth,(region.X+w+15)/16+1);x++)
+        for(int y=Math.Max(1,region.Y/16-3-ShorePlan.Margin);y<Math.Min(front.LayerHeight,(region.Y+h+15)/16+1+ShorePlan.Margin);y++)
+        for(int x=Math.Max(1,region.X/16-2-ShorePlan.Margin);x<Math.Min(front.LayerWidth,(region.X+w+15)/16+1+ShorePlan.Margin);x++)
         {
+            // Phases can differ between neighbouring drops. Match all
+            // columns at a common frame instead of assuming phase zero.
+            if(FlowTile(front,x,y) is not AnimatedTile first || !FlowAsset(first) ||
+                first.TileFrames.Length!=course.Frames)continue;
+            int phase=Array.FindIndex(first.TileFrames,t=>t.TileIndex==1);
+            if(phase<0)continue;
             bool Match(int col,int row,int id)=>FlowTile(front,x+col,y+row) is AnimatedTile a &&
-                a.TileFrames.Length==course.Frames && FlowAsset(a) && a.TileFrames[0].TileIndex==id;
+                a.TileFrames.Length==course.Frames && FlowAsset(a) && a.TileFrames[phase].TileIndex==id;
             if(!Match(0,0,1) || !Match(1,0,2) || !Match(0,1,37) || !Match(1,1,38) ||
                 !Match(-1,2,72) || !Match(2,3,111))continue;
-            if(ReadFall(x-1,y-1,course,12,front,always,read))return;
+            ReadFall(x-1,y-1,course,12,front,always,read);
         }
     }
 
@@ -65,7 +71,7 @@ internal sealed class WaterfallPlan
     {
         // A feeder outside the crop still sets boundary conditions for
         // the neighbouring shore. Read the same margin as the shore fit.
-        int reach=course==RiverFall.Stream?0:ShorePlan.Margin*16;
+        int reach=ShorePlan.Margin*16;
         if(region.X>=tx*16+course.Width+reach || region.X+w+reach<=tx*16 ||
             region.Y>=ty*16+course.Height+reach || region.Y+h+reach<=ty*16)return false;
         var frames=Enumerable.Range(0,course.Frames)

@@ -108,7 +108,6 @@ internal static class CliffLibraryChecks
                 p.D.Y==p.A.Y && p.A.Z==Terrain.DefaultWater && p.D.Z==capHeight),
             "wet cliff and water keep their own levels without a rear extrusion");
 
-        CheckBusStopNorthCliff(check);
         CheckMountainEastCliff(check);
         CheckMountainMineCliff(check);
         CheckCaveMouth(check);
@@ -279,45 +278,6 @@ internal static class CliffLibraryChecks
             SecretGrove.FittedBand(765,623,transparent,eastReturn:true)==SecretGrove.Band.None &&
             SecretGrove.Fringe(SecretGrove.NearbyBand(765,623,eastReturn:true),765,623)==SecretGrove.Rise,
             "the authentic east return sits on the middle lawn even outside the lower bluff's view");
-    }
-
-    static void CheckBusStopNorthCliff(Action<bool,string> check)
-    {
-        int Wall(int x,int y)=>(x,y) switch
-        {
-            (27,0)=>539,(30,2) or (32,3)=>540,(33,1)=>441,(33,5)=>541,(44,5)=>442,
-            (45,4)=>443,(49,4)=>543,_=>-1
-        };
-        int ShortWall(int x,int y)=>(x,y) switch {(50,0)=>402,(50,4)=>452,(55,5)=>409,(64,5)=>411,_=>-1};
-        check(BusStopNorthCliff.Native(Wall,ShortWall) &&
-            !BusStopNorthCliff.Native(Wall,(x,y)=>x==50?401:ShortWall(x,y)),
-            "the Bus Stop north cliff joins both authenticated outdoor tile sheets");
-        const int left=BusStopNorthCliff.Left,width=BusStopNorthCliff.Right-left,height=BusStopNorthCliff.Bottom;
-        var relief=new CliffReliefField(width,height,(x,y)=>
-            ((x+y)%13<6?0xff857640u:0xff322f28u,false),new());
-        var course=new BusStopNorthCliff(relief);
-        check(course.Height(left,0)==0 && course.Height(640,16)==54 && course.Height(960,46)==24 &&
-            course.Height(960,0)>48 && course.Height(960,104)==0 &&
-            Enumerable.Range(left,width).All(x=>Enumerable.Range(1,height).All(y=>
-                course.Height(x,y-1)-course.Height(x,y)<=1.00001f)),
-            "the Bus Stop east bench connects to the higher ridge while both rock courses project forward");
-        Terrain Window(MapWindow area)
-        {
-            int pixels=area.Width*area.Height;
-            var paint=new SpriteProfiles(area.Width,area.Height){BusStopNorthCourse=course};
-            var frame=new Frame(area.Width,area.Height,new byte[pixels*3],new int[pixels],
-                new[]{new Sprite(Kind.Ground,0,0,area.Width,area.Height)},Array.Empty<Vector2>(),
-                Tiles:new TileInfo[pixels/256],Area:area){Profiles=paint,Reconstruction=Reconstruction.Game};
-            return new Scene(frame).Terrain!;
-        }
-        var wide=Window(new(672,0,160,128));
-        var crop=Window(new(704,16,96,112));
-        check(Enumerable.Range(48,80).All(row=>Enumerable.Range(704,96).All(col=>
-        {
-            int a=row*160+col-672,b=(row-16)*96+col-704;
-            return wide.IsFace(a)==crop.IsFace(b) && MathF.Abs(wide.Height(a)-crop.Height(b))<.001f &&
-                (row<112 || crop.Height(b)==0);
-        })), "the Bus Stop north toe stays welded across cropped bounds without lifting the road");
     }
 
     static void CheckMountainEastCliff(Action<bool,string> check)
@@ -538,7 +498,7 @@ internal static class CliffLibraryChecks
         var stream=new RiverFall(new(16,16,96,112),streamFrames,32,48,course);
         check(stream.Phase(.8)==0 && stream.Covers(79,111) && !stream.Covers(80,111) &&
             stream.Sample(79,111,7,out var spray,out var contact,out _) && spray==0xff004007u &&
-            contact.Z==Terrain.DefaultWater && stream.Point(32,0).Z==SpriteTile.Rise+Terrain.DefaultWater &&
+            contact.Z==Terrain.DefaultWater && stream.Point(32,0).Z==LowCourse.Rise+Terrain.DefaultWater &&
             Enumerable.Range(0,course.Height).All(y=>{
                 var p=stream.Point(32,y);
                 return Math.Abs(p.Y-p.Z-y-32)<.001f && p.Y<=stream.Point(32,y+1).Y;

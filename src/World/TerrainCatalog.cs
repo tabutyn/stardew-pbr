@@ -35,11 +35,16 @@ internal static class TerrainCatalog
         }
         foreach(string side in new[]{TrackBeds.West,TrackBeds.East})
         for(int i=-1;i<=TrackBeds.Stages;i++)yield return new(side,i);
+        yield return new(LowCourse.Cap,441);
+        yield return new(LowCourse.Cap,444);
+        yield return new(LowCourse.Cap,445);
+        yield return new(LowCourse.Cap,446);
         foreach(string family in new[]{"outdoorsTileSheet","outdoorsTileSheet2","town","island_tilesheet_1"})
         for(int id=0;id<4096;id++)
         {
             var key=new SpriteKey(family,id);
             if(SpriteTile.Profile(key).Kind!=ReliefKind.Floor)yield return key;
+            if(LowCourse.Is(key))continue;
             if(SpriteTile.Profile(key) is (ReliefKind.Face or ReliefKind.Cap,var row) && family is "outdoorsTileSheet" or "outdoorsTileSheet2")
             {
                 int direction=DiagonalCourse.Direction(key);
@@ -60,7 +65,11 @@ internal static class TerrainCatalog
             }
             if(SpriteTile.Rim(key))
             {
+                if(CliffBoundary.CanSweep(key))
+                    foreach(int rise in new[]{LowCourse.Rise,SpriteTile.Rise,SpriteTile.Rise*2})
+                        yield return SpriteTile.Across(key,rise);
                 yield return new(SpriteTile.TallRim,key.Id);
+                yield return CliffSpan.RimKey(2,key.Id);
                 for(int n=CliffSpan.Min;n<=CliffSpan.Max;n++)yield return CliffSpan.RimKey(n,key.Id);
             }
             if(CliffSpan.ThroughKey(key) is { } through)yield return through;

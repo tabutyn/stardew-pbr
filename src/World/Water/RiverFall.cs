@@ -42,11 +42,11 @@ internal sealed class RiverFall
     {
         for(var f=this;f!=null;f=f.Next)
         {
-            if(!f.Wide)continue;
             int tx=(area.X+f.X+f.Span/2)/16,ty=(area.Y+f.Y)/16;
             int upper=land?.At(tx,ty).Z??0;
-            int lower=land?.At(tx,ty+5).Z??0;
-            if(upper-lower!=SpriteTile.Rise)upper=lower+SpriteTile.Rise;
+            int lower=land?.At(tx,ty+f.Contact/16).Z??0;
+            int rise=f.Compact?LowCourse.Rise:SpriteTile.Rise;
+            if(upper-lower!=rise)upper=lower+rise;
             var delta=new Vector3(0,upper+water-f.Upper,upper+water-f.Upper);
             for(int k=0;k<f.Panels.Length;k++)
             {
@@ -60,29 +60,30 @@ internal sealed class RiverFall
 
     // The animated strip cuts through the upper cap. Its two jambs
     // use the same indexed sides as a dry course, at the painted edges.
+    int Throat=>Compact?32:16;
     internal IEnumerable<CliffBlock> InletSides(int water)
     {
-        if(!Wide || water>=0)yield break;
-        var (left,right)=edges[16];
+        if(water>=0)yield break;
+        var (left,right)=edges[Throat];
         if(left>right)yield break;
         int z=Upper-water;
         if(left>16 && left<32)
-            foreach(var stone in SpriteLandscape.Course(X+left,Y+16+z,z,1,16,-water))yield return stone;
+            foreach(var stone in SpriteLandscape.Course(X+left,Y+Throat+z,z,1,16,-water))yield return stone;
         if(right<Span-17 && right>=Span-32)
-            foreach(var stone in SpriteLandscape.Course(X+right+1,Y+16+z,z,-1,16,-water))yield return stone;
+            foreach(var stone in SpriteLandscape.Course(X+right+1,Y+Throat+z,z,-1,16,-water))yield return stone;
     }
 
     internal RiverFall? Curtain(int x,int y)
     {
         for(var f=this;f!=null;f=f.Next)
-            if(f.Wide && x>=f.X+16 && x<f.X+f.Span-16 && y>=f.Y+16 && y<f.Y+f.Contact)return f;
+            if(x>=f.X+16 && x<f.X+f.Span-16 && y>=f.Y+f.Throat && y<f.Y+f.Contact)return f;
         return null;
     }
     // All animation frames share a stone throat at the first full
     // curtain row. The feeder and that row must share the same cutout.
     internal ushort? Inlet(int x,int y)
     {
-        if(Curtain(x,y+16) is not { } fall || y!=fall.Y)return null;
+        if(Curtain(x,y+16) is not { } fall || y+16!=fall.Y+fall.Throat)return null;
         ushort mask=0;
         for(int u=0;u<16;u++)
             if(fall.ExposedBank(x+u,y+16))mask|=(ushort)(1<<u);
@@ -94,14 +95,14 @@ internal sealed class RiverFall
     internal bool PoolTile(int x,int y)
     {
         for(var f=this;f!=null;f=f.Next)
-            if(f.Wide && x>=f.X+16 && x<f.X+f.Span-16 && y==f.Y+f.Contact)return true;
+            if(x>=f.X+16 && x<f.X+f.Span-16 && y==f.Y+f.Contact)return true;
         return false;
     }
     internal readonly int X,Y,Span,Rows,Lip,Contact;
     readonly int bend,interval;
     int DropY=>Contact+Lower;
     internal readonly record struct Course(int Width,int Height,int Lip,int Bend,int Contact,int Frames,int Interval);
-    internal static readonly Course Stream=new(64,80,12,20,70,8,100);
+    internal static readonly Course Stream=new(64,80,36,44,64,8,100);
     internal bool Compact=>Span==Stream.Width && Rows==Stream.Height;
     readonly uint[][] frames;
     readonly bool[] covered;
@@ -117,6 +118,7 @@ internal sealed class RiverFall
         X=left-area.X;Y=top-area.Y;
         Span=course.Width;Rows=course.Height;Lip=course.Lip;bend=course.Bend;
         Contact=course.Contact;interval=course.Interval;
+        if(Compact)Upper=Lower+LowCourse.Rise;
         covered=new bool[Span*Rows];
         this.frames=frames;
         foreach(var frame in frames)
@@ -153,7 +155,7 @@ internal sealed class RiverFall
     internal bool ExposedBank(int x,int y)
     {
         int u=x-X,v=y-Y;
-        if(u<16 || u>=Span-16 || v<16 || v>=Contact)return Next?.ExposedBank(x,y)==true;
+        if(u<16 || u>=Span-16 || v<Throat || v>=Contact)return Next?.ExposedBank(x,y)==true;
         var (left,right)=edges[v];
         return left<=right && (u<left || u>right);
     }
@@ -211,74 +213,6 @@ internal sealed class RiverFall
         int y=Y+Contact+3,l=Math.Max(1,X+21),r=Math.Min(scene.W-2,X+Span-21);
         west=new(l,y+Lower,Lower);east=new(r,y+Lower,Lower);
         return l<r && CursorRipples.Wet(scene,west) && CursorRipples.Wet(scene,east);
-    }
-}
-
-internal sealed partial class Terrain
-{
-    // Lift the feeder and both banks as a single course. Only the middle
-    // columns spill. Leave the water bed below the spray available for
-    // reflections. A cropped capture retains the same map-space profile.
-    void FitStreamFall(RiverFall stream)
-    {
-        int left=stream.X,right=left+stream.Span,top=stream.Y;
-        const int shoulder=48;
-        int first=Math.Max(0,left-shoulder),last=Math.Min(w,right+shoulder);
-        int foot=top+stream.Contact;
-        bool copied=false;
-        for(int y=Math.Max(0,top-48);y<Math.Min(h,foot);y++)
-        for(int x=first;x<last;x++)
-        {
-            int i=y*w+x,j=y/16*columns+x/16;
-            var t=tiles[j];
-            if(Instanced(x,y) || t.Deck || t.SurfaceZ.HasValue || t.WaterZ.HasValue || t.Material.HasValue || IsRamp(i))continue;
-            if(y<top+16 && t.Water)
-            {
-                shoreLevels??=new short[tiles.Length];
-                shoreLevels[j]=(short)SpriteTile.Rise;
-                elevation[i]+=(short)SpriteTile.Rise;
-                continue;
-            }
-            bool flow=x>=left+16 && x<right-16 && y>=top+16;
-            if(!flow && (t.Water || Bank(i) || CoastAt(x,y)!=null))continue;
-            if(flow)
-            {
-                if(coast?[j]!=null)
-                {
-                    if(!copied){coast=(ShoreTile?[])coast.Clone();copied=true;}
-                    coast[j]=null;
-                }
-                distance[i]=0;
-            }
-            if(flow)
-            {
-                float a=stream.Point(0,y-top).Z,b=stream.Point(0,y+1-top).Z;
-                SurveyCell(x,y,new(a,a,b,b),true);
-                continue;
-            }
-            // At the outer shoulders join the existing mesh at each
-            // vertex. A rectangular replacement would cut a new cliff
-            // along both sides of the water.
-            var west=GroundEdge(i,x,y,-.5f);
-            var east=GroundEdge(i,x+1,y,.5f);
-            float Z(Vector3 p,int row)
-            {
-                // The two full stone columns straddling the spill use
-                // identical course heights. Only the next dry column
-                // blends into the neighbouring terrain.
-                float q=Math.Clamp((Math.Max(left-p.X,p.X-right)-32)/(shoulder-32),0,1);
-                // The spray occupies both edge frames. Join the rock
-                // to the same spill profile there instead of carrying
-                // a second, higher waterline through the curtain.
-                float t=Math.Clamp(Math.Min(p.X-left,right-p.X)/16,0,1);
-                float toe=DefaultWater*(t*t*(3-2*t));
-                float bank=Math.Clamp(foot-row+toe,toe,SpriteTile.Rise);
-                return bank+(p.Z-bank)*(q*q*(3-2*q));
-            }
-            SurveyCell(x,y,new(Z(west.Top,y),Z(east.Top,y),
-                Z(east.Bottom,y+1),Z(west.Bottom,y+1)),true);
-        }
-        WaterPixels.RemoveAll(i=>i%w>=left+16 && i%w<right-16 && i/w>=top+16 && i/w<foot && distance[i]==0);
     }
 }
 

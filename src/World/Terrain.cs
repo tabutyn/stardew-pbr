@@ -8,7 +8,7 @@ internal readonly record struct TileInfo(bool Water, bool Deck=false, int? Surfa
     int? WaterZ=null, Kind? Material=null, int CliffFoot=0, int Stair=0, bool Walkable=false, int Side=0, byte TaperFoot=0, byte GrassRim=0, byte ArchFoot=0,
     bool CliffOpening=false, SpriteKey? Section=null, bool DesertRim=false, bool HiddenStairCheek=false, bool EastApron=false,
     bool TreehouseTread=false, bool OrbitBackdrop=false, bool TreehouseLong=false, bool TreehouseWall=false,bool GorgeBed=false,bool QuarryLanding=false,bool WestGorgeLanding=false,bool IslandWestLanding=false,bool MineCeiling=false,bool BeachPier=false,bool SewerChannel=false,bool QuarryShoulder=false,bool ForestFarmRim=false,bool QuarryUpperToe=false,bool QuarryEastSide=false,bool IslandOutlet=false,byte BackwoodsBand=0,byte TrackSupport=0,bool IslandTrailReturn=false,bool IslandSandCrossing=false,bool IslandCavern=false,bool IslandCavernShrub=false,bool IslandShore=false,bool IslandEastShelf=false,bool IslandEastReturn=false,bool HilltopShoulder=false,int NorthBank=0,bool Molten=false,
-    short? NativeWalk=null, WalkLevels.Grade? NativeGrade=null, GroundRelief.Finish GroundFinish=default,CliffProfile? Cliff=null,bool StairCrown=false,bool GroveTerrace=false,bool GroveSand=false,bool HilltopCreek=false,bool GorgeSpur=false,bool TownTerrace=false,bool TownStoneStairs=false,bool NativeFlat=false,bool WildernessRim=false,bool MeadowCliff=false,WalkLevels.NativeStair? NativeStair=null,byte RiverlandRim=0,bool WildernessPerimeter=false,bool IslandOutletShell=false,bool FourCornersCenter=false,bool FourCornersPond=false,bool BusStopBluff=false,bool MeadowCreek=false,bool FourCornersWest=false,bool IslandSoutheastCliff=false,bool CalderaLava=false,bool GroveEastShelf=false,bool MeadowBridge=false,bool MeadowBridgeLanding=false,bool TownStoneDeck=false,bool SiteSurface=false,bool PairedApproach=false,bool TimberDeck=false,bool LakeGorge=false,bool BusStopRim=false)
+    short? NativeWalk=null, WalkLevels.Grade? NativeGrade=null, GroundRelief.Finish GroundFinish=default,CliffProfile? Cliff=null,bool StairCrown=false,bool GroveTerrace=false,bool GroveSand=false,bool HilltopCreek=false,bool GorgeSpur=false,bool TownTerrace=false,bool TownStoneStairs=false,bool NativeFlat=false,bool WildernessRim=false,WalkLevels.NativeStair? NativeStair=null,byte RiverlandRim=0,bool WildernessPerimeter=false,bool IslandOutletShell=false,bool FourCornersCenter=false,bool FourCornersPond=false,bool MeadowCreek=false,bool FourCornersWest=false,bool IslandSoutheastCliff=false,bool CalderaLava=false,bool GroveEastShelf=false,bool MeadowBridge=false,bool MeadowBridgeLanding=false,bool TownStoneDeck=false,bool SiteSurface=false,bool PairedApproach=false,bool TimberDeck=false,bool LakeGorge=false)
 {
     internal TerrainPlan? Plan {get;init;}=null;
     // Estimated support is a fallback for uncovered fields. A supplied
@@ -908,7 +908,6 @@ internal sealed partial class Terrain
         world.Stage=SurfaceInput.Landmark;
         FitMineWalls(f);
         FitSummitEdges(f.World.SummitCollar);
-        FitBusStopBluffs(f);
         PlaceSections(f.Area);
         if(tiles.Any(t=>t.TreehouseTread || t.TreehouseWall))
             for(int y=0;y<h;y++)
@@ -1013,7 +1012,6 @@ internal sealed partial class Terrain
         FitTownStoneSteps(f);
         FitWildernessRim(f.Area);
         FitWildernessPerimeter(f.Area);
-        FitMeadowlandCliffs(f);
         FitNativeStairApproaches(f);
         FitFourCornersWest(f);
         FitFourCornersCenter(f);
@@ -1022,7 +1020,6 @@ internal sealed partial class Terrain
         FitMountainTrailCliffs(f);
         FitMountainEastCliff(f);
         FitMountainMineCliff(f);
-        FitBusStopNorthCliff(f);
         FitCalderaCrown(f);
         FitNativeCliffTurns(f);
         if(f.Profiles is {WoodlandCliffEnds.Count:>0} woodlandEnds)TrimWoodlandEnds(woodlandEnds,f.Area.Y);
@@ -1053,7 +1050,6 @@ internal sealed partial class Terrain
     void FinishFloor(Frame f)
     {
         FitBridgeApproach(f.Area);
-        if(f.World.Fall is {Compact:true} stream)FitStreamFall(stream);
         int n=w*h;
         BuildFloor(f,0,w);
         // Distance to the bank, ignoring the bridge surface.
@@ -1837,12 +1833,6 @@ internal sealed partial class Terrain
             if((uint)col<SewerCliff.ApronInkRight-SewerCliff.ApronInkLeft &&
                 (uint)row<SewerCliff.ApronInkBottom-SewerCliff.ApronInkTop)
                 return apron.Turf(col,row)?normal:apron.RockNormal(col,row,normal,side);
-        }
-        if(frame.Profiles?.BusStopNorthInk is { } north)
-        {
-            int col=x+frame.Area.X-BusStopNorthCliff.Left,row=y+frame.Area.Y;
-            if((uint)col<BusStopNorthCliff.Right-BusStopNorthCliff.Left && (uint)row<BusStopNorthCliff.Bottom)
-                return north.Turf(col,row)?normal:north.RockNormal(col,row,normal,side||MathF.Abs(normal.X)>.52f);
         }
         if(frame.Profiles?.IslandSoutheastInk is { } cove)
         {

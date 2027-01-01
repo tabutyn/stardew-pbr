@@ -397,7 +397,7 @@ internal sealed partial class Terrain
                 {
                     // Blend out the bank under the end grain of the plank.
                     // The neighbouring dry edge keeps its riverward slope.
-                    float Seat(int x,int y,float z)=>z*(1-MeadowlandCliffs.BridgeLandingWeight(x+f.Area.X,y+f.Area.Y));
+                    float Seat(int x,int y,float z)=>z*(1-MeadowCrossing.BridgeLandingWeight(x+f.Area.X,y+f.Area.Y));
                     cell=new(Seat(a,b,cell.A),Seat(a+1,b,cell.B),Seat(a+1,b+1,cell.C),Seat(a,b+1,cell.D));
                     if(cell==default)continue;
                 }

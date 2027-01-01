@@ -15,6 +15,11 @@ internal readonly record struct CliffBoundary(int West=-1,int East=-1,int North=
     // turning at row six like a square stair shoulder.
     internal int LowerPort=>West==16 && East==0?Left:West==0 && East==16?Right:South;
     internal int Exit(int dx)=>dx<0?West:East;
+    internal bool Sweeps=>West==16 && East==0 || West==0 && East==16;
+    internal bool Continues(CliffBoundary next,int direction)=>next.Exit(-direction)==0 &&
+        (Exit(direction)==16 || LowerPort==(direction==1?Right:Left) && !Sweeps);
+    internal static bool CanSweep(SpriteKey key)=>key.Family=="outdoorsTileSheet" &&
+        key.Id is 389 or 437 or 364 or 391 or 394 or 416 or 419 or 438 or 439;
 
     internal static CliffBoundary? For(SpriteKey key,ReliefKind kind)
     {
@@ -33,7 +38,7 @@ internal readonly record struct CliffBoundary(int West=-1,int East=-1,int North=
                 case 438:return new(West:Lip,South:Right);
                 case 439:return new(East:Lip,South:Left);
                 case 390:return new(West:0,East:Lip);
-                case 389:case 317:return new(West:0,East:16);
+                case 389:return new(West:0,East:16);
                 case 437:return new(West:16,East:0);
             }
         }
@@ -51,8 +56,10 @@ internal readonly record struct CliffBoundary(int West=-1,int East=-1,int North=
             return upper?Math.Max(0,Math.Max(West,East)):16;
         }
         // The outermost columns belong to the adjoining sockets.
-        if(u==0)return West;
-        if(u==15)return East;
-        return (West*(31-2*u)+East*(2*u+1))/32;
+        // A corner contact has two different elevations at a single
+        // vertex. Every column needs a real upper and lower surface
+        // for the hidden return to end on, even at a diagonal corner.
+        int cut=u==0?West:u==15?East:(West*(31-2*u)+East*(2*u+1))/32;
+        return Math.Clamp(cut,1,15);
     }
 }

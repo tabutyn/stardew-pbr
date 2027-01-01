@@ -50,6 +50,122 @@ internal static class ConnectedCourseChecks
             "restoring the original sprite assignment reproduces the original placement");
     }
 
+    static void CheckShortCourses(Action<bool,string> check)
+    {
+        const string rock="outdoorsTileSheet",low="outdoorsTileSheet2";
+        static SpriteLandscape Terraces(int y,bool stair)
+        {
+            var b=new TerrainSpriteMap.Builder(9,y+13,TerrainLayout.Outdoor);
+            for(int row=0;row<y+13;row++)
+            for(int x=0;x<9;x++)
+            {
+                int frame=stair && x is 3 or 4 && row-y is 0 or 1?338+row-y:175;
+                b.Add(x,row,new(rock,"Back",frame,TerrainRole.Ground));
+            }
+            for(int x=0;x<9;x++)
+            {
+                void Place(int dy,int id)=>b.Add(x,y+dy,new(low,"Buildings",id,TerrainRole.Ground),1);
+                if(!stair || x is <3 or >5)
+                {
+                    Place(1,385);Place(2,401);
+                }
+                else if(x!=4)
+                {
+                    Place(0,x==3?371:368);Place(1,x==3?387:384);Place(2,x==3?403:400);
+                }
+                Place(5,386);Place(6,402);
+            }
+            return b.Finish().Landscape!;
+        }
+        foreach(int start in new[]{2,4})
+        {
+            var stack=Terraces(start,false);
+            check(stack.At(2,start-1).Z==48 && stack.At(2,start+3).Z==24 && stack.At(2,start+8).Z==0,
+                $"two short courses at row {start} share an intermediate landing");
+            check(Enumerable.Range(0,9).All(x=>new SpriteLandscape.Port(x,start+1,0,-1).Gap(stack)==0 &&
+                new SpriteLandscape.Port(x,start+1,0,1).Gap(stack)==0 &&
+                new SpriteLandscape.Port(x,start+2,0,1).Gap(stack)==0),
+                $"short wall at row {start} fits the grass, next stone and lower apron");
+            var flight=Terraces(start,true);
+            check(flight.Flights.Length==1 && flight.Flights[0] is {X:64,Width:16,Low:24} s &&
+                s.Top==start*16 && s.Bottom==s.Top+32 && s.Shelf==48 &&
+                Math.Abs(flight.Socket(72,s.Top-1).D-s.Board)<.001f &&
+                Math.Abs(flight.Socket(72,s.Top).A-s.Board)<.001f && flight.Socket(72,s.Bottom-1).D==24,
+                $"short stairs at row {start} occupy only the opening and land on both actual benches");
+        }
+        foreach(var pair in new[]{(404,471),(420,487),(436,503),(452,519),(421,486),(437,502),(453,518)})
+        {
+            var left=SpriteTile.Get(new(low,pair.Item1));
+            var right=SpriteTile.Get(new(low,pair.Item2));
+            check(Enumerable.Range(0,256).All(i=>{
+                var a=left.Cell(i%16,i/16);var b=right.Cell(15-i%16,i/16);
+                return a.A==b.B && a.B==b.A && a.C==b.D && a.D==b.C;
+            }),$"opposed low and tall transition frames {pair.Item1} and {pair.Item2} mirror all four corners");
+        }
+        foreach(bool snow in new[]{false,true})
+        {
+            var b=new TerrainSpriteMap.Builder(7,12,TerrainLayout.Outdoor);
+            for(int y=0;y<12;y++)
+            for(int x=0;x<7;x++)
+                b.Add(x,y,new(rock,"Back",175,TerrainRole.Ground));
+            for(int x=0;x<7;x++)
+            {
+                int y=2+Math.Min(x,3);
+                b.Add(x,y,new(rock,"Front",x<3?389:x==3?390:413,TerrainRole.Crest));
+                if(x<3)b.Add(x,y+1,new(rock,"AlwaysFront",317,TerrainRole.Ground),sample:(u,v)=>snow?0xffffffff:0u);
+            }
+            var land=b.Finish().Landscape!;
+            check(Enumerable.Range(0,3).All(x=>land.At(x,x+3).Asset==null &&
+                land.At(x,x+3).Z==land.At(x,x+2).Mount+56 &&
+                land.At(x,x+2).Mount==land.At(x+1,x+3).Mount),
+                $"backing under a continuous rear diagonal cannot add another storey (snow {snow})");
+        }
+    }
+
+    static void CheckRearTurns(Action<bool,string> check)
+    {
+        const string rock="outdoorsTileSheet";
+        foreach(int sign in new[]{1,-1})
+        {
+            bool west=sign==1;
+            int inside=west?412:415,across=west?389:437,side=west?419:416;
+            foreach(int rise in new[]{24,56,112})
+            {
+                var corner=SpriteTile.Across(new(rock,side),rise);
+                var opening=SpriteTile.Across(new(rock,across),rise);
+                var rim=SpriteTile.Get(opening);
+                var continuation=TerrainCatalog.Returns(opening);
+                check(Enumerable.Range(0,16).All(k=>rim.Cell(k,0).Top==0 && rim.Cell(k,15).Bottom==rise) &&
+                    new[]{0,16}.All(x=>continuation.Any(p=>p.A.X==x && p.B.X==x && !p.Floor &&
+                        p.A.Z==0 && p.C.Z==rise)) &&
+                    TerrainCatalog.Returns(corner).Count(p=>p.Floor && p.A.Y==16 && p.C.Y==16+rise)==1,
+                    $"rear diagonal from {side} to {across} closes both outer risers at {rise}");
+            }
+            TerrainSpriteMap Build(bool follows)
+            {
+                var b=new TerrainSpriteMap.Builder(8,9,TerrainLayout.Outdoor);
+                for(int y=0;y<9;y++)
+                for(int x=0;x<8;x++)
+                    b.Add(x,y,new(rock,"Back",y>3?175:227,TerrainRole.Ground),sample:(u,v)=>y>3?0xff00ff00u:0xff003366u);
+                int tx=west?2:5;
+                for(int y=0;y<3;y++)b.Add(tx,y,new(rock,"Buildings",side,TerrainRole.Crest));
+                b.Add(tx,3,new(rock,"Buildings",follows?side:inside,TerrainRole.Crest));
+                b.Add(tx+sign,3,new(rock,"Front",across,TerrainRole.Crest));
+                b.Add(tx,4,new(rock,"Front",inside,TerrainRole.Crest),sample:(u,v)=>0xff005500u);
+                return b.Finish();
+            }
+            var m=Build(false);
+            int col=west?2:5;
+            var land=m.Landscape!;
+            check(land.At(col,4).Asset==null && m.Finish(col,4,80)?.Source.Id==inside &&
+                Build(true).Landscape!.At(col,4).Asset?.Key.Id==inside,
+                $"inner elbow {inside} keeps real incoming walls and cannot raise a second shelf behind a bend");
+            check(m.LandingPaint(land,col,4,3,land.At(col,4).Z-56)?.Color(112)==0xff003366u &&
+                m.LandingPaint(land,col,4,3,land.At(col,4).Z)?.Color(112)==0xff00ff00u,
+                $"concealed ground under {inside} keeps the lower material and exposed ground keeps its own turf");
+        }
+    }
+
     static void CheckFieldEvidence(Action<bool,string> check)
     {
         const string rock="outdoorsTileSheet",inlay="island_tilesheet_1";
@@ -314,6 +430,8 @@ internal static class ConnectedCourseChecks
         CheckWaterLayers(check);
         CheckAssignments(check);
         CheckFieldEvidence(check);
+        CheckShortCourses(check);
+        CheckRearTurns(check);
         CheckDiagonal(check);
         CheckSculpt(check);
         CheckSharedCorrections(check);
@@ -674,7 +792,7 @@ internal static class ConnectedCourseChecks
                 Enumerable.Range(0,16).All(v=>end.Cell(u,v)==rock518.Cell(u,v))),
                 $"the {side} end keeps the original #518 sculpt between vertical sockets");
         }
-        var crests=new[]{291,316,341,366,294,319,344,369,391,394,416,419,412,415,317,413,414,438,439,441,444,467};
+        var crests=new[]{291,316,341,366,294,319,344,369,391,394,416,419,412,415,413,414,438,439,441,444,467};
         check(crests.All(id=>SpriteTile.Get(new(outdoors,id)).Role==TerrainRole.Crest &&
             TerrainSprite.Classify("Farm",outdoors,25,"Buildings",2,9,id)==TerrainRole.Crest),
             "straight, wrapping, back and corner crests have a single role in capture and placement");

@@ -84,7 +84,7 @@ internal sealed class ShorePlan
         int columns=(w+15)/16,rows=(h+15)/16,ox=region.X/16,oy=region.Y/16;
         Tile? Upper(int x,int y)=>upper!=null && (uint)x<upper.LayerWidth && (uint)y<upper.LayerHeight
             ?upper.Tiles[x,y]:null;
-        bool meadowCrossing=meadow && MeadowlandCliffs.CreekBridge(25,20,(x,y)=>
+        bool meadowCrossing=meadow && MeadowCrossing.CreekBridge(25,20,(x,y)=>
             MapTerrain.FirstFrame(Upper(x,y)) is {TileSheet:{SheetWidth:25} sheet} stamp &&
             ShoreCatalog.Family(sheet.ImageSource).Equals("outdoorsTileSheet",StringComparison.OrdinalIgnoreCase)
                 ?stamp.TileIndex:-1);
@@ -367,7 +367,7 @@ internal sealed class ShorePlan
             if(meadowCrossing && (inside?t.MeadowBridge:x==25 && y==20) && above is { } board)
             {
                 deck=new(read(board.TileSheet.ImageSource),
-                    board.TileSheet.SheetWidth,MeadowlandCliffs.CreekBridgeMiddle,"outdoorstilesheet");
+                    board.TileSheet.SheetWidth,MeadowCrossing.CreekBridgeMiddle,"outdoorstilesheet");
                 if(inside && deck is { } plank)
                     VisitDeck(plank,(u,v,solid)=>profiles.DeckSample(tx*16+u,ty*16+v,solid));
             }

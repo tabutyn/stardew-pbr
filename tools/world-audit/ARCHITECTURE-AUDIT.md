@@ -1,5 +1,20 @@
 # Terrain ownership and vertical cliffs
 
+## Short courses and turning rims
+
+The secondary outdoor sheet has a short course of its own. Register its body and matching caps in the offline catalogue. Join placed edges by their authored heights, and solve connected dry ground around the rigid bodies. Identify short stair and spillway connections from both ends of the run. A cap duplicated behind the lip is surface paint. A transparent seasonal overlay cannot establish another wall.
+
+The oblique Atlas views exposed errors outside the walkable samples. Compare each with the layer stack in the original view.
+
+| Sample centre in source pixels | Camera | Observed change |
+| --- | --- | --- |
+| Railroad (514, 163) | yaw 29°, pitch 35°, summer and snow | The diagonal returns to the dirt without the repeated paper walls or rectangular grass patches. Some bright flecks remain at the diagonal cut. |
+| Forest (155, 817) | yaw ±31°, pitch 34° | The inside turn no longer starts a second raised course at the toe. |
+| Bus Stop (150, 253) | both obliques | The road and west approach use the shared short course. |
+| Mountain (1357, 144) and Meadowlands (1150, 139) | yaw 27°, pitch 39° and 32° | Short falls and steps are visible. There are still openings at the shoulder and beside the stair. |
+
+The 259-layout replay dropped from 273 to 268 dry steps. Bus Stop went from two to zero and Mountain from 17 to 14. All 141 window comparisons agree. The broader border report went from 190 to 205 pairs, with 20 added and five removed. Audit the short falls, the outer bank and mixed-height contacts separately. Differences in this report can also arise across an intentional drop. The disputed Hill-top landing remains open.
+
 ## Native shore inputs and raised water
 
 The game, Atlas and replay now feed the same shore ink and animated layers to the terrain builder. Compare an oblique view with the original layers. A clean overlap report certifies that changing the capture window preserves the result. A gap in every window still passes that check.

@@ -101,11 +101,6 @@ internal static partial class MapTerrain
         string siteName=location.Name;
         bool wizardLoft=siteName=="WizardHouse" && WizardRoomArt.NativeStair(
             (x,y)=>WizardTile(back,x,y),(x,y)=>WizardTile(buildings,x,y),(x,y)=>WizardTile(front,x,y));
-        bool busRoad=siteName=="BusStop" && TunnelArt.NativeBusStop(BackTile,WallTile);
-        bool busBluffs=busRoad && back is {LayerWidth:65,LayerHeight:30} &&
-            BusStopBluffs.Native(WallTile,(x,y)=>SecondOutdoor(buildings,x,y));
-        bool busCourse=busBluffs && BusStopBluffs.Connected(sprites?.Landscape);
-        bool busRim=busBluffs && BusStopBluffs.Foreground((x,y)=>Stone(Cell(always,x,y)));
         bool townTerrace=(siteName is "Town" or "Temp") && TownTerraces.Native(BackTile,WallTile);
         int TownTile(xTile.Layers.Layer? layer,int x,int y)=>
             Cell(layer,x,y) is {TileSheet:{SheetWidth:32} sheet} tile && TownUpgradeArt.Sheet(sheet.ImageSource)
@@ -137,8 +132,7 @@ internal static partial class MapTerrain
         bool riverlandNorth=riverland && RiverlandRims.NorthSite(WallTile);
         bool meadow=string.Equals(farmMap,"Maps/Farm_Ranching",StringComparison.OrdinalIgnoreCase);
         int ShortRock(int x,int y)=>SecondOutdoor(buildings,x,y);
-        bool meadowEast=meadow && MeadowlandCliffs.Native(BackTile,ShortRock);
-        bool meadowWest=meadow && MeadowlandCliffs.NativeWest(ShortRock);
+        bool meadowWest=meadow && MeadowCrossing.NativeWest(ShortRock);
         if(back!=null)
         {
             if(location.IslandWest)
@@ -389,7 +383,7 @@ internal static partial class MapTerrain
             // 884 and 885 are planks on the first outdoor sheet and
             // diagonal bank sprites on the second. Match the sheet too.
             bool meadowBridge=meadowWest && water && !AuthoredSurface(floor) && !AuthoredSurface(top) &&
-                MeadowlandCliffs.CreekBridge(x,y,FirstStone);
+                MeadowCrossing.CreekBridge(x,y,FirstStone);
             bool timber=water && Terrain.TimberSpan(x,y,location.Map.Layers[0].LayerHeight,FirstStone);
             bool deck=beachPier || townDeck || timber || meadowBridge;
             if(Property("StardewPBR.Deck") is string value)
@@ -425,9 +419,9 @@ internal static partial class MapTerrain
                     Terrain.OverlaidStairCheek(Above(1),Above(3),Above(4),Above(5),Above(6)))
                     foot=541;
             }
-            bool foregroundShelf=busRim && x<13 && y is >=9 and <=13;
+
             bool road=material==null && !water && !deck && floor!=null &&
-                (busRoad && !foregroundShelf && TunnelArt.BusRoad(y,Stone(floor)) || tunnel && TunnelArt.Road(y,Stone(floor)));
+                tunnel && TunnelArt.Road(y,Stone(floor));
             int? surfaceZ=Height("StardewPBR.Height")??(beachPier && deck?BeachPierArt.DeckRise:
                 townDeck && deck || road || abutment?0:null);
             if(road)foot=0;
@@ -605,9 +599,7 @@ internal static partial class MapTerrain
                 waterZ,material,foot,stair,walkable,outdoor?Side(top!.TileIndex):0,taper,rim,arch,
                 tentOpening && walkable || mineOpening || islandCavern && dry && walkable && IslandCavern.Mouth(x,y),
                 Section.Resolve(x,y,tunnelSide,desertToe,desertGrade,desertNorth,desertSouth,desertMesa),desertRim,hiddenCheek,
-                BusStopBluff:busBluffs && dry && BusStopBluffs.Covers(x,y) &&
-                    !(busCourse && BusStopBluffs.SharedFront(x,y)),
-                BusStopRim:foregroundShelf && dry,
+
                 EastApron:eastApron && dry && IslandApron.Covers(x,y),
                 TreehouseTread:treehouseTread,OrbitBackdrop:orbitBackdrop && !treehouseWall,
                 TreehouseLong:longStair && treehouseTread,TreehouseWall:treehouseWall,GorgeBed:gorgeBed,QuarryLanding:quarryLanding,WestGorgeLanding:westLanding,
@@ -653,14 +645,12 @@ internal static partial class MapTerrain
                 NativeFlat:(farmBasin!=null || groveFloor!=null) && nativeWalk==0,
                 WildernessRim:wilderness && farmBasin!=null && FarmWalkBasins.RimTile(x,y),
                 WildernessPerimeter:nativeCliff && wildernessPerimeter && WildernessPerimeter.CoversTile(x,y),
-                MeadowCreek:meadowWest && MeadowlandCliffs.CreekTile(x,y),MeadowBridge:meadowBridge && deck,
+                MeadowCreek:meadowWest && MeadowCrossing.CreekTile(x,y),MeadowBridge:meadowBridge && deck,
                 TownStoneDeck:townDeck && deck,
                 MeadowBridgeLanding:meadowWest && dry && x is >=24 and <=26 &&
-                    y is 17 or 18 or 22 or 23 && MeadowlandCliffs.CreekBridge(25,20,FirstStone),
+                    y is 17 or 18 or 22 or 23 && MeadowCrossing.CreekBridge(25,20,FirstStone),
                 IslandSoutheastCliff:southeast && y*16<IslandSoutheastCliffs.End,
                 CalderaLava:calderaLava,
-                MeadowCliff:nativeCliff && (meadowEast && MeadowlandCliffs.EastTile(x,y) ||
-                    meadowWest && MeadowlandCliffs.WestTile(x,y)),
                 StairCrown:outdoor && top!.TileIndex is 438 or 439,
                 // These multi-layer assemblies have their own surveyed
                 // surfaces. Reserve their footprint before projecting the

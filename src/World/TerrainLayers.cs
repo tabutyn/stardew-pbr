@@ -21,6 +21,18 @@ internal sealed partial class TerrainSpriteMap
         return null;
     }
 
+    // The concealed rectangle starts at the lower socket and runs
+    // towards the foot of the wall. Its projection can cross a second
+    // flat Back stamp belonging entirely to the high field. Continue
+    // the lower material there, including its relief, while preserving
+    // real Back paint on the approach and under a layered lip.
+    internal SpriteLayer? LandingPaint(SpriteLandscape land,int x,int y,int start,float z)
+    {
+        if(y>start && land.At(x,y).Mount>z+.01f &&
+            BackFloor(x,start) is { } lower)return lower;
+        return BackFloor(x,y);
+    }
+
     // Some maps paint the entire floor in the collision layer. Only use
     // a static, fully opaque ground frame when the Back layer is absent.
     internal SpriteLayer? OpaqueFloor(int x,int y)
@@ -36,6 +48,18 @@ internal sealed partial class TerrainSpriteMap
             if(tile.Kind==ReliefKind.Floor)result=new(n.Sprite,tile,n.Ink,n.Profile);
         }
         return result;
+    }
+
+    internal bool ShortFoot(int x,int y,int cap)
+    {
+        for(int k=Head(x,y);k!=0;k=entries[k-1].Below)
+        {
+            var body=Asset(entries[k-1].Sprite);
+            if(body.Barrier)return LowCourse.Is(body.Key) &&
+                (cap,body.Key.Id) is (441,384 or 368) or (444,387 or 371) or
+                    (445,400) or (446,401 or 402 or 410 or 411);
+        }
+        return false;
     }
 
     internal IEnumerable<SpriteLayer> TerrainStack(int x,int y,TerrainSprite? structure,bool backing=false)
@@ -185,7 +209,8 @@ internal sealed partial class SpriteLandscape
                 }
                 continue;
             }
-            bool span=placement.Asset.Key.Family==CliffSpan.Rim ||
+            bool lowRim=LowCourse.Rim(placement.Asset.Key);
+            bool span=placement.Asset.Key.Family==CliffSpan.Rim && !lowRim ||
                 CliffSpan.Corner(placement.Asset.Key) || TrackBeds.Profile(placement.Asset.Key);
             // Repeated front masonry and tall returns can expose a painted
             // middle from a different row. Keep it on the mounted stone.
@@ -197,14 +222,19 @@ internal sealed partial class SpriteLandscape
             var stack=(span?native.OrderByDescending(p=>p.Tile.Barrier):native).ToArray();
             // The stamp supplies the paint. Its structural role selects
             // the same baked body for full and alpha-stencilled placements.
-            if(span || DiagonalCourse.Model(placement.Asset.Key) || placement.Asset.Key.Family==SpriteTile.TallRim || CliffSpan.Alternate(placement.Asset.Key) ||
+            if(span || lowRim || LowCourse.Is(placement.Asset.Key) || DiagonalCourse.Model(placement.Asset.Key) || placement.Asset.Key.Family is SpriteTile.TallRim or SpriteTile.Sweep || CliffSpan.Alternate(placement.Asset.Key) ||
                 DoubleCourse.Variant(placement.Asset.Key) || CliffSpan.Variant(placement.Asset.Key) ||
                 TrackBeds.Profile(placement.Asset.Key))stack[0]=stack[0] with {Tile=placement.Asset};
             // A long connected span can have several native layers. Each
             // keeps its own paint and mask on the same rigid support.
-            if(span)
+            if(span || lowRim)
                 for(int k=1;k<stack.Length;k++)
-                    if(stack[k].Tile.Barrier)stack[k]=stack[k] with {Tile=placement.Asset};
+                {
+                    var layer=stack[k];
+                    if(span && layer.Tile.Barrier)stack[k]=layer with {Tile=placement.Asset};
+                    if(lowRim && SpriteTile.Rim(layer.Tile.Key) && !map.Assigned(layer.Source))
+                        stack[k]=layer with {Tile=SpriteTile.Get(CliffSpan.RimKey(2,layer.Tile.Key.Id))};
+                }
             if(facing)
                 for(int k=1;k<stack.Length;k++)
                     if(stack[k].Tile is {Front:true,Role:TerrainRole.Wall} && !map.Assigned(stack[k].Source))

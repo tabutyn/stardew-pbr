@@ -901,12 +901,13 @@ internal sealed partial class Survey : WorldPrimitives
             Triangle(a,c,d,normal,height,tones:new(l,s-l,t-l));
             return;
         }
+        int lowerRow=paintHiddenGround && unpainted && !rockSide && !underDeck &&
+            scene.Terrain?.Landscape!=null?(int)MathF.Floor(a.Y-a.Z+scene.Frame.Area.Y)/16:-1;
         a=Project(a);b=Project(b);c=Project(c);d=Project(d);
         uint ink=!artAngle && fixtureInk!=0?fixtureInk:
             unpainted && !rockSide && !underDeck && !paintHiddenGround?OrbitArt.UnpaintedBuilding:0;
-        bool backFloor=paintHiddenGround && unpainted && !rockSide && !underDeck && scene.Terrain?.Landscape!=null;
-        Triangle(a,b,c,normal,height,underDeck,spriteInk:ink,rockSide:rockSide,backFloor:backFloor,fixtureMetal:fixtureInk!=0 && !transmits,shore:shore);
-        Triangle(a,c,d,normal,height,underDeck,spriteInk:ink,rockSide:rockSide,backFloor:backFloor,fixtureMetal:fixtureInk!=0 && !transmits,shore:shore);
+        Triangle(a,b,c,normal,height,underDeck,spriteInk:ink,rockSide:rockSide,lowerRow:lowerRow,fixtureMetal:fixtureInk!=0 && !transmits,shore:shore);
+        Triangle(a,c,d,normal,height,underDeck,spriteInk:ink,rockSide:rockSide,lowerRow:lowerRow,fixtureMetal:fixtureInk!=0 && !transmits,shore:shore);
     }
 
     // Keep each child inside its parent on BOTH axes. A weighted float
@@ -998,7 +999,7 @@ internal sealed partial class Survey : WorldPrimitives
     }
 
     void Triangle(Vector3 a,Vector3 b,Vector3 c,Vector3 normal,float height,bool underDeck=false,float corner=-1,
-        uint spriteInk=0,MachinePaint? machine=null,Vector3 machineOrigin=default,Vector3 tones=default,bool wave=false,bool rockSide=false,bool backFloor=false,bool fixtureMetal=false,int shore=0)
+        uint spriteInk=0,MachinePaint? machine=null,Vector3 machineOrigin=default,Vector3 tones=default,bool wave=false,bool rockSide=false,int lowerRow=-1,bool fixtureMetal=false,int shore=0)
     {
         IndoorWall.Trim trim=default;
         bool roomTrim=owner>=0 && scene.Frame.World.RoomTrim.TryGetValue(owner,out trim);
@@ -1204,10 +1205,11 @@ internal sealed partial class Survey : WorldPrimitives
                     // the grass above it. Only the Back sprite owns the
                     // dirt and surface detail on this side of the wall.
                     uint backInk=0;
-                    if(backFloor && (uint)sx<w && (uint)sy<h && scene.Frame.TerrainSprites is { } map)
+                    if(lowerRow>=0 && (uint)sx<w && (uint)sy<h && scene.Frame.TerrainSprites is { } map &&
+                        scene.Terrain?.Landscape is { } field)
                     {
                         int mx=sx+scene.Frame.Area.X,my=sy+scene.Frame.Area.Y;
-                        if(map.BackFloor(mx/16,my/16) is { } floor)
+                        if(map.LandingPaint(field,mx/16,my/16,lowerRow,p.Z) is { } floor)
                         {
                             int pixel=(my&15)*16+(mx&15);
                             if(floor.Color(pixel)>>24==255)

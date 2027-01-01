@@ -24,8 +24,10 @@ internal sealed partial class TerrainSpriteMap
             var s=n.Sprite;
             if(s.Layer=="Buildings" && s.Family=="outdoorsTileSheet2" && s.Id==40 &&
                 Patch(cell%Width,cell/Width,n.Sheet) is { } rock)rocks.Add((cell%Width,cell/Width,rock));
-            if(n.Animated || n.Ink==null || s.Layer=="Back" || !SurfaceArt.Turf(s.Family,s.Id) ||
-                s.Role!=TerrainRole.Ground || s.Layer!="Buildings" && !Foreground(s.Layer))continue;
+            if(n.Animated || n.Ink==null || s.Layer=="Back" || s.Role!=TerrainRole.Ground ||
+                s.Layer!="Buildings" && !Foreground(s.Layer))continue;
+            if(!SurfaceArt.Turf(s.Family,s.Id) && !(s.Family=="outdoorsTileSheet" &&
+                s.Id is 412 or 415 && !Assigned(s)))continue;
             if(!finishes.TryGetValue(cell,out var layers))finishes.Add(cell,layers=new());
             layers.Add(new(s,Asset(s),n.Ink,n.Profile));
         }

@@ -8,15 +8,9 @@ internal static class TunnelArt
     internal static bool Sheet(string name)=>name.Replace((char)92,'/').EndsWith("_outdoorstilesheet",
         StringComparison.OrdinalIgnoreCase);
 
-    internal static bool NativeBusStop(Func<int,int,int> back,Func<int,int,int> wall)=>
-        back(18,7)==1054 && back(18,8)==1056 && back(18,10)==1053 && back(55,9)==1054 && wall(10,5)==546;
-
     internal static bool NativeTunnel(Func<int,int,int> back,Func<int,int,int> wall,Func<int,int,int> front)=>
         back(13,7)==1680 && back(24,8)==1054 && wall(0,0)==1681 &&
         wall(39,6)==1705 && front(25,12)==1681 && front(10,4)==1655;
-
-    internal static bool BusRoad(int row,int tile)=>row is >=6 and <=10 &&
-        tile is 1027 or 1028 or 1030 or 1031 or 1053 or 1054 or 1056 or 1078;
 
     internal static bool Road(int row,int tile)=>row is >=7 and <=11 &&
         tile is 1680 or 1054 or 1056 or 1082 or 1628;

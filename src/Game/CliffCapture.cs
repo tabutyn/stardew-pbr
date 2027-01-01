@@ -157,25 +157,6 @@ internal sealed partial class Capture
         ReadGroveCliffs(layer,front,Sheet);
         ReadMountainTrailCliffs(layer,location.Map.GetLayer("Back"),front,Sheet);
         ReadNativeCliffTurns(layer,location.Map.GetLayer("Back"),Sheet);
-        if(layer is {LayerWidth:65,LayerHeight:30} && region.Y<BusStopNorthCliff.Bottom &&
-            region.X+w>BusStopNorthCliff.Left &&
-            BusStopNorthCliff.Native((x,y)=>Outdoor(layer,x,y),(x,y)=>
-                layer.Tiles[x,y] is xTile.Tiles.StaticTile {TileSheet:{SheetWidth:16} native} cell &&
-                ShoreCatalog.Family(native.ImageSource).Equals("outdoorsTileSheet2",StringComparison.OrdinalIgnoreCase)
-                ?cell.TileIndex:-1))
-        {
-            var paint=new List<(int X,int Y,CliffDraw Draw)>();
-            for(int y=0;y<BusStopNorthCliff.Bottom/16;y++)
-            for(int x=BusStopNorthCliff.Left/16;x<BusStopNorthCliff.Right/16;x++)
-                if(layer.Tiles[x,y] is xTile.Tiles.StaticTile stone &&
-                    MapCliffDraw("BusStop",layer.Id,x,y,stone,Sheet) is { } draw)
-                    paint.Add((x*16-BusStopNorthCliff.Left,y*16,draw));
-            if(FitSolidCourseInk(paint,BusStopNorthCliff.Right-BusStopNorthCliff.Left,BusStopNorthCliff.Bottom) is { } north)
-            {
-                profiles.BusStopNorthCourse=new(north.Relief);
-                profiles.BusStopNorthInk=north.Ink;
-            }
-        }
         var forest=ReadSewerCliff(layer,front,location.Map.GetLayer("Back"),Sheet);
         var forestWalls=forest?.GetLayer("Buildings");
         var forestFront=forest?.GetLayer("Front");

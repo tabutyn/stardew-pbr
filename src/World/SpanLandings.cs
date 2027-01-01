@@ -36,7 +36,7 @@ internal sealed partial class SpriteLandscape
     // camera window is allowed to choose a new height for a rock vertex.
     void GradeSpanLandings(TerrainSpriteMap map)
     {
-        if(spans.Count==0 && map.Tracks.Runs.Count==0 && localContacts.Count==0)return;
+        if(spans.Count==0 && map.Tracks.Runs.Count==0 && localContacts.Count==0 && lowPorts.Count==0)return;
         var ports=new Dictionary<(int X,int Y),float>();
         // A projected knot may be shared by two physically separate
         // sockets. Keep each directed edge pair until the soil is emitted.
@@ -95,6 +95,35 @@ internal sealed partial class SpriteLandscape
         // A connected field can have several different landings. Pin
         // the actual edges where the nominal field link did not fit.
         // The same ground solver handles ordinary and extended walls.
+        foreach(var run in flights)
+        {
+            if(run.Course!=LowCourse.Rise)continue;
+            for(int px=run.X;px<run.X+run.Width;px+=16)
+            {
+                int tx=px/16,ty=run.Top/16-1;
+                if(!Dry(tx,ty))continue;
+                soil.Add(ty*Width+tx);
+                for(int u=0;u<=16;u++)ports[(px+u,run.Top)]=run.Board;
+            }
+        }
+        foreach(var port in lowPorts)
+            Meet(port);
+        // Seating a short course replaces an earlier approach along its
+        // foot. A matching stone contact can still leave a broken soil
+        // contact one row farther out. Include both ends of that edge.
+        if(lowLandings!=null)
+        foreach(int i in lowLandings)
+        {
+            int x=i%Width,y=i/Width;
+            if(!Dry(x,y))continue;
+            Join(-1,0);Join(1,0);Join(0,-1);Join(0,1);
+            void Join(int dx,int dy)
+            {
+                if(!Dry(x+dx,y+dy) || new Port(x,y,dx,dy).Gap(this)<=.001f)return;
+                soil.Add(i);
+                soil.Add(i+dx+dy*Width);
+            }
+        }
         foreach(var (_,high,low) in LandingPorts())
         {
             Meet(high);
@@ -205,7 +234,7 @@ internal sealed partial class SpriteLandscape
             if(nodes.ContainsKey((x,y)))continue;
             int px=x*16,py=y*16;
             var c=Socket(px-u,py-v);
-            float z=v==0?u==0?c.A:c.B:u==0?c.D:c.C;
+            float z=LowLanding(i%Width,i/Width)?grid[i].Z:v==0?u==0?c.A:c.B:u==0?c.D:c.C;
             if(ports.TryGetValue((px,py),out float bound))
             {
                 nodes[(x,y)]=bound;
@@ -220,7 +249,7 @@ internal sealed partial class SpriteLandscape
                 fixedNodes.Add((x,y));
                 if(map.Tracks.Contains(tx,ty))z=0;
             }
-            nodes[(x,y)]=z;
+            nodes[(x,y)]=!fixedNodes.Contains((x,y)) && lowLandings!=null?grid[i].Z:z;
         }
         var free=nodes.Keys.Where(p=>!fixedNodes.Contains(p)).ToArray();
         for(int pass=0;pass<16;pass++)
@@ -233,11 +262,25 @@ internal sealed partial class SpriteLandscape
         foreach(int i in region)
         {
             int x=i%Width,y=i/Width;
-            float a=nodes[(x,y)],b=nodes[(x+1,y)],c=nodes[(x+1,y+1)],d=nodes[(x,y+1)];
+            // Two dry corners that only touch across a rock diagonal
+            // occupy distinct surfaces. Bind each to its own directed
+            // bearing instead of sending the other side's height across.
+            float Corner(int u,int v)
+            {
+                int dx=u*2-1,dy=v*2-1;
+                if(At(x+dx,y).Asset==null || At(x,y+dy).Asset==null ||
+                    At(x+dx,y+dy).Asset!=null)return nodes[(x+u,y+v)];
+                if(borders.TryGetValue(((x+u)*16-u,(y+v)*16,-dy),out var pin))
+                    return u==0?pin.A:pin.B;
+                var old=Socket(x*16+15*u,y*16+15*v);
+                return v==0?u==0?old.A:old.B:u==0?old.D:old.C;
+            }
+            float a=Corner(0,0),b=Corner(1,0),c=Corner(1,1),d=Corner(0,1);
             // Extend non-linear border profiles through the tile instead
             // of taking the entire change in its last texel.
             var heights=new float[17*17];
-            float Edge(int u,int v,float linear)=>ports.GetValueOrDefault((x*16+u,y*16+v),linear);
+            float Edge(int u,int v,float linear)=>u is 0 or 16 && v is 0 or 16?linear:
+                ports.GetValueOrDefault((x*16+u,y*16+v),linear);
             for(int v=0;v<=16;v++)
             for(int u=0;u<=16;u++)
             {
@@ -248,7 +291,16 @@ internal sealed partial class SpriteLandscape
                 if((v==1 || v==15) && ShoulderAt(x*16+u,y*16+v,out float seat))z=seat;
                 heights[17*v+u]=z;
             }
-            float HeightAt(int u,int v)=>heights[17*v+u];
+            // Two concave edge corrections can add up to an interior
+            // hollow lower than every one of its bearings. A landing
+            // must stay inside the range of its actual boundary.
+            float min=a,max=a;
+            for(int k=0;k<17;k++)
+            {
+                Include(k);Include(272+k);Include(k*17);Include(k*17+16);
+            }
+            void Include(int k){min=Math.Min(min,heights[k]);max=Math.Max(max,heights[k]);}
+            float HeightAt(int u,int v)=>Math.Clamp(heights[17*v+u],min,max);
             var cells=new BankCell[256];
             for(int v=0;v<16;v++)
             for(int u=0;u<16;u++)

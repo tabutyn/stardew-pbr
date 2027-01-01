@@ -67,9 +67,18 @@ static class InstanceAudit
                     DiagonalCourse.Model(asset.Key) && DiagonalCourse.Original(asset.Key)==key ||
                     map.Tracks.Return(left/16,top/16)==asset.Key ||
                     CliffSpan.ThroughKey(key)==asset.Key ||
+                    asset.Key.Family==SpriteTile.Sweep && CliffBoundary.CanSweep(key) &&
+                    asset.Key==SpriteTile.Across(key,(int)asset.Maximum) && seat?.Asset==asset &&
+                    !map.Assigned(layer.Source) ||
                     SpriteTile.Rim(key) && SpriteTile.RimSource(asset.Key)==key && !map.Assigned(layer.Source) &&
                     terrain.Landscape?.At(left/16,top/16).Asset==asset && asset.Maximum==(asset.Key.Family==CliffSpan.Rim?
                         CliffSpan.Rise(asset.Key.Id/4096):2*SpriteTile.Rise) ||
+                    seat?.Asset is { } rim && LowCourse.Rim(rim.Key) && SpriteTile.Rim(key) &&
+                    asset.Key==CliffSpan.RimKey(2,key.Id) && !map.Assigned(layer.Source) &&
+                    map.TerrainStack(left/16,top/16,terrain.Landscape!.Source(left/16,top/16)?.Source)
+                        .Skip(1).Any(s=>s.Source==layer.Source) ||
+                    asset.Key.Family==LowCourse.Cap && LowCourse.Original(asset.Key)==key &&
+                    seat?.Asset==asset && !map.Assigned(layer.Source) && map.ShortFoot(left/16,top/16+1,key.Id) ||
                     (CliffSpan.Alternate(asset.Key) && key.Family=="outdoorsTileSheet" &&
                         key.Id==asset.Key.Id && terrain.Landscape?.At(left/16,top/16).Asset==asset) ||
                     (CliffSpan.Corner(asset.Key) || CliffSpan.End(asset.Key)) &&

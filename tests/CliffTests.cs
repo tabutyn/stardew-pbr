@@ -82,28 +82,6 @@ internal static class CliffTests
             "the Island East flights seat beneath their landings and retain the native toes and forward run");
 
 
-        int BusWall(int x,int y)=>(x,y) switch { (11,20)=>543,(12,20)=>544,(54,19)=>445,_=>-1 };
-        int BusShort(int x,int y)=>(x,y) switch { (6,15) or (57,20)=>401,(48,17)=>402,_=>-1 };
-        var busWest=BusStopBluffs.At(true,40);
-        var busReturn=BusStopBluffs.At(true,180);
-        var busEast=BusStopBluffs.At(false,800);
-        check(BusStopBluffs.Native(BusWall,BusShort) &&
-            !BusStopBluffs.Native(BusWall,(_,_)=>-1) && busWest.Height(160)==0 &&
-            busWest.Height(225)==48 && busWest.Height(279)==24 &&
-            busReturn.Height(225)==48 && busReturn.Height(343)==0 &&
-            busEast.Height(225)==24 && busEast.Height(343)==0 &&
-            Enumerable.Range(150,193).All(y=>y+busReturn.Height(y)<=y+1+busReturn.Height(y+1)),
-            "the Bus Stop stone courses keep the road and lower path level and join a solid upper shelf");
-        var foreground=new Scene(new Frame(32,96,new byte[32*96*3],new int[32*96],
-            new[]{new Sprite(Kind.Ground,0,0,32,96)},Array.Empty<Vector2>(),
-            Tiles:Enumerable.Repeat(new TileInfo(false,BusStopBluff:true,BusStopRim:true),12).ToArray(),
-            Area:new(192,128,32,96)){Reconstruction=Reconstruction.Game}).Terrain!;
-        check(BusStopBluffs.Foreground((x,y)=>(x,y) switch {(7,9)=>439,(10,9)=>413,(12,9)=>438,(12,10)=>394,_=>-1}) &&
-            !BusStopBluffs.Foreground((_,_)=>-1) && !BusStopBluffs.Shelf(90,155) &&
-            foreground.Height(27*32+13)==48 && foreground.Height(32*32+13)==48 &&
-            foreground.Height(27*32+14)==0 && foreground.Height(21*32+13)==0,
-            "Bus Stop foreground #438 joins the high pasture while the road beyond both painted edges stays low");
-
         check(IslandOutletShell.Covers(528,904) && IslandOutletShell.Floor(528.5f,904.5f)==Terrain.DefaultWater &&
             IslandOutletShell.Covers(500,962) && IslandOutletShell.Floor(500.5f,962.5f)==60 &&
             !IslandOutletShell.Covers(528,962) && !IslandOutletShell.Covers(496,904) &&

@@ -39,6 +39,7 @@ internal sealed partial class SpriteTile
     // Its last socket closes the course without classifying it as a base.
     internal bool StartsCourse=>Role==TerrainRole.Crest && (!Side || Row==0);
     // On its own an inlay can be painted over a non-terrain structure.
+    internal bool InnerTurf=>Boundary is {Rear:true,North:>=0};
     internal bool Inlay=>Key is {Family:"island_tilesheet_1",Id:697 or 729 or 1176 or 1049};
     internal bool EndsCourse=>Role==TerrainRole.Base || Side && Row==3;
     // The last stone riser shares its frame with the first cobbles.
@@ -72,13 +73,18 @@ internal sealed partial class SpriteTile
     // A side or rear rim exposes the separation between its two landings.
     // Keep its source frame and shoulder, with a second baked height.
     internal const string TallRim="tallRim";
+    // A diagonal crossing a tile corner has no return down its last
+    // row. Keep the same artwork, selecting the through or end socket.
+    internal const string Sweep="sweepRim";
+    internal static SpriteKey Across(SpriteKey key,int rise)=>new(Sweep,4096*rise+key.Id%4096);
     internal static SpriteKey RimSource(SpriteKey key)=>
-        key.Family is TallRim or CliffSpan.Rim?new("outdoorsTileSheet",key.Id%4096):key;
+        key.Family is TallRim or CliffSpan.Rim or Sweep?new("outdoorsTileSheet",key.Id%4096):key;
     internal static bool Rim(SpriteKey key)=>key.Family=="outdoorsTileSheet" &&
         Profile(key).Kind is ReliefKind.SouthHigh or ReliefKind.EastHigh or ReliefKind.WestHigh;
 
     internal static (ReliefKind Kind,int Row) Profile(SpriteKey key)
     {
+        if(key.Family==LowCourse.Cap)return (ReliefKind.Face,0);
         key=RimSource(key);
         int id=key.Id;
         if(DiagonalCourse.Model(key))return (ReliefKind.Face,key.Family switch {
@@ -96,8 +102,9 @@ internal sealed partial class SpriteTile
             // Alternate stone, vine-covered mid-wall and landing returns.
             83=>(ReliefKind.SouthHigh,0),
             _ when DoubleCourse.SecondaryStone(id)=>(ReliefKind.Face,1),
-            173 or 174 or 175 or 387 or 374 or 375 or 371 or 381=>(ReliefKind.Face,1),
-            189 or 190 or 191 or 390 or 391 or 397 or 401 or 403 or 480 or 481=>(ReliefKind.Face,2),
+            _ when LowCourse.Row(id)>=0=>(ReliefKind.Face,LowCourse.Row(id)),
+            173 or 174 or 175=>(ReliefKind.Face,1),
+            189 or 190 or 191 or 480 or 481=>(ReliefKind.Face,2),
             205 or 206 or 207 or 496=>(ReliefKind.Face,3),
             >=448 and <=451=>(ReliefKind.Face,0),
             >=464 and <=467=>(ReliefKind.Face,1),
@@ -120,7 +127,7 @@ internal sealed partial class SpriteTile
             391 or 416 or 415=>(ReliefKind.EastHigh,0),
             // The tunnel return closes the upper trail around the road.
             394 or 419 or 412 or 364 or 1627 or 1652 or 1654 or 1677 or 1704=>(ReliefKind.WestHigh,0),
-            317 or 389 or 390 or 413 or 414 or 437 or 438 or 439=>(ReliefKind.SouthHigh,0),
+            389 or 390 or 413 or 414 or 437 or 438 or 439=>(ReliefKind.SouthHigh,0),
             450 or 497 or 822 or >=1633 and <=1635=>(ReliefKind.Face,0),
             >=1658 and <=1660 or >=1906 and <=1908 or 475 or 847 or 1341 or 1343 or 1344=>(ReliefKind.Face,1),
             1683 or 1685 or >=1931 and <=1933 or 500 or 1366 or 1368 or 1369=>(ReliefKind.Face,2),

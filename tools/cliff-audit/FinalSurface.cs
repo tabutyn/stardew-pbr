@@ -58,23 +58,6 @@ internal static class FinalSurface
         uint Spring(int id,int x,int y)=>Ink(spring,id,x,y);
         uint Current(int id,int x,int y)=>Ink(atlas,id,x,y);
         var palette=CliffProfile.TurfPalette(Current);
-        int ShortWall(int x,int y)=>built.Tile(x,y,"Buildings","outdoorsTileSheet2");
-        if(asset=="BusStop" && w==65 && h==30 && BusStopNorthCliff.Native(built.Wall,ShortWall))
-        {
-            const int left=BusStopNorthCliff.Left,span=BusStopNorthCliff.Right-left;
-            var shortAtlas=sheets.GetValueOrDefault($"Maps/{season}_outdoorsTileSheet2")??secondary;
-            (uint,bool) Stone(int u,int v)
-            {
-                int x=(u+left)/16,y=v/16;
-                int id=built.Wall(x,y);
-                bool main=id>=0;
-                if(!main)id=ShortWall(x,y);
-                if(id<0 || !CliffAtlas.Target(asset,main?"outdoorsTileSheet":"outdoorsTileSheet2",
-                    "Buildings",x,y,id))return default;
-                return (Ink(main?atlas:shortAtlas,id,u&15,v&15),false);
-            }
-            profiles.BusStopNorthCourse=new(new CliffReliefField(span,BusStopNorthCliff.Bottom,Stone,palette));
-        }
         var cache=new Dictionary<CliffArt,CliffProfile>();
         for(int i=0;i<tiles.Length;i++)
         {
@@ -96,7 +79,7 @@ internal static class FinalSurface
         var bare=frame.TurfHeights==null?terrain:new Terrain(frame with {TurfHeights=null},tiles);
         bool bus=name=="Maps/BusStop";
         float Height(int x,int y)=>terrain.GroundEdge(y*width+x,x,y,-.5f).Top.Z;
-        bool seats=!bus || (BusStopBluffs.Connected(landscape) &&
+        bool seats=!bus || (landscape!=null &&
             Height(40,279) is >=24 and <=28 && Height(198,259) is >=54 and <=58 && Height(206,155)==0);
         var dry=terrain.DrySteps().ToArray();
         // Retain the complete list, including authored side walls and
@@ -106,8 +89,7 @@ internal static class FinalSurface
             for(int u=0;u<16;u++)
             {
                 int a=x*16+(south?u:16),b=y*16+(south?16:u);
-                if(south?terrain.StairShoulderBack(b*width+a):
-                    terrain.Tile(a,b) is {BusStopBluff:true,Side:1})return true;
+                if(south && terrain.StairShoulderBack(b*width+a))return true;
             }
             return false;
         }
