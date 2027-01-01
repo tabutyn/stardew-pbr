@@ -38,7 +38,7 @@ internal sealed partial class MapBuildings
             if(id!=stamp.Tiles[stamp.Anchor])continue;
             int x=u-stamp.Anchor%stamp.Columns,y=v-stamp.Anchor/stamp.Columns;
             if(!stamp.Complete((i,j,t)=>stamps.Contains((x+i,y+j,t))))continue;
-            if(stamp.Fold is { } fold)
+            if(stamp.Model is Design.RoomWall or Design.None)
             {
                 for(int i=0;i<stamp.Tiles.Length;i++)
                 {
@@ -47,7 +47,7 @@ internal sealed partial class MapBuildings
                     var key=new RoomKey(IndoorWall.AtlasKey(sheet.ImageSource),sheet.SheetWidth,t);
                     var at=(x+i%stamp.Columns,y+i/stamp.Columns,key);
                     drawingsAt.Add(at);
-                    if(fold.Find(t) is { } panel)mural[at]=panel;
+                    if(stamp.Fold?.Find(t) is { } panel)mural[at]=panel;
                 }
                 continue;
             }

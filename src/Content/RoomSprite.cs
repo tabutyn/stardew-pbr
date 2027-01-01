@@ -9,7 +9,7 @@ namespace StardewPBR;
 internal readonly record struct RoomKey(string Sheet,int Columns,int Tile)
 {
     internal bool Mural=>(Sheet,Columns) is ("mermaid_house_tiles",9) or ("qinutroom_tilesheet",14) or
-        ("masterycavetilesheet",15);
+        ("masterycavetilesheet",15) or ("submarine_tilesheet",24);
     internal bool Paper=>Sheet=="walls_and_floors" && Columns==16 && Tile<336;
     // The timber end panels replace the last wallpaper row on Buildings.
     internal bool PanelFoot=>Sheet=="farmhouse_tiles" && Columns==12 && Tile is 204 or 205 or 206;

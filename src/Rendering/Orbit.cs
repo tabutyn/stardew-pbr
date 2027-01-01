@@ -1170,6 +1170,9 @@ internal sealed partial class Survey : WorldPrimitives
                         var sprite=scene.Proxies[owner].Art;
                         uv=ArtCamera.Project(p);
                         if(normal.Y<-.001f)uv.Y+=fold.Thickness;
+                        if(fold.Return is { } rail && MathF.Abs(normal.X)>.99f &&
+                            uv.X>=sprite.X+rail.Left-.001f && uv.X<=sprite.X+rail.Right+.001f)
+                            uv.X=sprite.X+rail.Left+.5f;
                         uv.X=Math.Clamp(uv.X,sprite.X,sprite.X+15.999f);
                         uv.Y=Math.Clamp(uv.Y,sprite.Y,sprite.Y+15.999f);
                     }

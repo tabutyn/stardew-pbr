@@ -58,6 +58,10 @@ internal static class SaloonChecks
         check(Outline(Design.RoomWreckLeft)==1545 && Outline(Design.RoomWreckRight)==2782 &&
             Outline(Design.RoomWreckFront)==1102 && Outline(Design.RoomWreckLong)==2206,
             "damaged racks retain their stepped ends across repeated shelf stamps and both counter widths");
+        var helm=Builder.Make(Design.RoomSwitchboard,48,64,12);
+        check(Outline(Design.RoomSwitchboard)==1680 && helm.Column(4,4)==20 &&
+            helm.Column(33,4)==40 && helm.WorldFaces.Count(f=>!f.CastsShadow)==12,
+            "the two switchboard heights retain the inset instrument glazing and exact silhouette");
         var layout=Builder.LibraryLayout(64,64,14);
         var paint=new BookcaseArt(layout,(x,y)=>x<3?0xff000000:0xff123456);
         check(paint.Bay(14,32)==-1 && paint.Bay(17,48)>=0 && paint.Contents(14,64-2-22) &&

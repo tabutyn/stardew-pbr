@@ -183,6 +183,7 @@ internal enum Design
     RoomGoldBed, RoomRedBed, RoomGreenBed, RoomShortBed, RoomShortRedBed, RoomWideBed,
     RoomDamagedDisplay, RoomEnamelBin,
     RoomWreckLeft, RoomWreckRight, RoomWreckFront, RoomWreckLong,
+    RoomSwitchboard,
 }
 
 internal static class Designs

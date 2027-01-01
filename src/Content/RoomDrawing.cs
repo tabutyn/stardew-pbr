@@ -70,6 +70,30 @@ internal sealed record RoomDrawing(Design Model,int Columns,params int[] Tiles)
     static readonly RoomDrawing[] Stage={
         Crown(new("mermaid_house_tiles",9,0),9,7,4,new(96,112),(11,80),(30,61),(114,61),(133,80))
     };
+    // The window header repeats one strip on the walkable layer.
+    // Both copies have the same height and therefore share a panel.
+    static RoomDrawing[] PressureHull()
+    {
+        static int[] Region(int first,int width,int rows)=>
+            Enumerable.Range(0,width*rows).Select(i=>first+i%width+24*(i/width)).ToArray();
+        var source=new RoomKey("submarine_tilesheet",24,5);
+        var band=Region(5,18,5);
+        band[3]=9;
+        var window=new RoomDrawing(Design.RoomWall,18,band);
+        window.fold=new(()=>RoomFold.Trace(window,source,3,null,
+            (0,80),(16,80),(27,69),(261,69),(272,80),(288,80)));
+        var arch=Region(48,5,8);
+        for(int i=0;i<4;i++)arch[i*5]=-1;
+        var cabin=new RoomDrawing(Design.RoomWall,5,arch);
+        cabin.fold=new(()=>RoomFold.Trace(cabin,source,3,null,new RoomFold.Rail(78,80,68),(1,128),(16,128),(28,116),(80,116)));
+
+        // The four edges of the open hatch are a single floor frame.
+        // Leave the center free for the native water and its animation.
+        var rim=Region(151,14,7);
+        for(int row=1;row<6;row++)Array.Fill(rim,-1,14*row+1,12);
+        return new[]{window,cabin,new RoomDrawing(Design.None,14,rim),Motif(Design.RoomSwitchboard)};
+    }
+    static readonly RoomDrawing[] Hull=PressureHull();
     static readonly RoomDrawing[] Damaged={Motif(Design.RoomDamagedDisplay)};
     static readonly RoomDrawing[] Lobby={Motif(Design.RoomPrizeMachine),Motif(Design.RoomLounge)};
     static readonly RoomDrawing[] Prints={Motif(Design.RoomPrintBaths),Motif(Design.RoomEnlarger)};
@@ -78,6 +102,7 @@ internal sealed record RoomDrawing(Design Model,int Columns,params int[] Tiles)
     internal static RoomDrawing[]? For(string sheet,int columns)=>(sheet,columns) switch {
         ("towninterior",32)=>Canvas,
         ("jojaruins_tilesheet",16)=>Damaged,
+        ("submarine_tilesheet",24)=>Hull,
         ("qinutroom_tilesheet",14)=>Monitors,
         ("masterycavetilesheet",15)=>Relief,
         ("mermaid_house_tiles",9)=>Stage,

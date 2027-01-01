@@ -22,6 +22,23 @@ internal sealed class RoomFinishes
         return 0;
     }
 
+    // The inside edge of a cut opening projects onto the transparent
+    // part of the same tile. Continue its nearest painted rim across
+    // the reveal without adding geometry to the opening.
+    internal static uint Reveal(Cutout tile,int x,int y)
+    {
+        for(int r=1;r<16;r++)
+        for(int i=-r;i<=r;i++)
+        {
+            uint ink=tile.Pixel(x+i,y+r);
+            if(ink==0)ink=tile.Pixel(x+i,y-r);
+            if(ink==0)ink=tile.Pixel(x+r,y+i);
+            if(ink==0)ink=tile.Pixel(x-r,y+i);
+            if(ink!=0)return ink;
+        }
+        return 0;
+    }
+
     readonly Frame frame;
     internal RoomFinishes(Frame frame)
     {

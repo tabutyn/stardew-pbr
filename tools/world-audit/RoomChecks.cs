@@ -428,7 +428,16 @@ internal static class RoomChecks
                             int first=int.MaxValue;
                             for(int row=y;row>=0;row--)
                             {
-                                if(!folds.TryGetValue((col/16,row,key.Sheet),out var src))break;
+                                if(!folds.TryGetValue((col/16,row,key.Sheet),out var src))
+                                {
+                                    // A window can span an entire tile. Carry the
+                                    // outline across a fully open source only when
+                                    // its row and column continue this very drawing.
+                                    var next=key with {Tile=key.Tile+(row-y)*key.Columns+col/16-x};
+                                    if(pieces.TryGetValue((col/16,row,name),out var pane) &&
+                                        pane.Asset.Key==next && pane.Asset.Faces.Length==0)continue;
+                                    break;
+                                }
                                 int ink=RoomSprite.Get(src).Crown[col%16];
                                 if(ink<16)first=row*16+ink;
                             }

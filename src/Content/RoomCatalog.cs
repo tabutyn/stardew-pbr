@@ -232,6 +232,7 @@ internal sealed partial class Builder
             Origin:new("cooptiles",4,71),Freestanding:true,FloorMark:(_,ink)=>StrawShadow(ink)),
         new(Design.MapAnimalBucket,16,16,10,b=>b.WaterPail(),Raised:true,
             Origin:new("cooptiles",4,57),Freestanding:true,FloorMark:(_,ink)=>StrawShadow(ink)),
+        SwitchboardProfile(),
         DamagedDisplayProfile(),
         DamagedRack(Design.RoomWreckLeft,38,96,97,112,113,128,129,144,145),
         DamagedRack(Design.RoomWreckRight,77,98,99,128,129,128,129,128,129,144,145,160,161),

@@ -435,6 +435,19 @@ internal static class PerimeterChecks
             fold.Find(58)!.Solid.Hit(8,8,out float lamp,out var face) && lamp>0 && lamp<16 && face==Vector3.UnitY &&
             Vertices(58).Any(p=>p.Z==0) && Vertices(58).Any(p=>p.Z==16),
             "a raised stage joins the rear wall to a vertical apron and seats it on the floor");
+        var hull=RoomDrawing.For("submarine_tilesheet",24)!;
+        fold=hull.Single(s=>s.Tiles.Contains(5)).Fold!;
+        check(fold.Find(58)==null && fold.Find(56)!.Solid.Hit(2,4,out _,out _) &&
+            !fold.Find(56)!.Solid.Hit(5,4,out _,out _) && Vertices(56).All(v=>v.X<=4),
+            "the whole window and partial opening stay clear through both surfaces of the frame");
+        fold=hull.Single(s=>s.Tiles.Contains(124)).Fold!;
+        check(fold.Find(124)!.Solid.Hit(14,8,out float rise,out var sideNormal) && sideNormal.Z>0 &&
+            rise is >=33 and <=35 && Vertices(124).Any(p=>p.X==16 && p.Z==0),
+            "the long offset between window bays is a painted return down to deck height");
+        var hatch=hull.Single(s=>s.Model==Design.None);
+        check(hatch.Complete((x,y,t)=>t==151+x+24*y) && !hatch.Complete((x,y,t)=>t!=284) &&
+            hatch.Tiles.Count(t=>t>=0)==38,
+            "a blocked deck surrounds the water only when all four strips are present");
         var console=Builder.Make(Design.RoomConsoleDesk,80,32,11);
         check(console.Column(30,6)==11 && console.Column(52,5)>11 && console.Column(13,5)==10 &&
             console.BlocksColumn(8,1,0,6) && !console.BlocksColumn(30,5,0,6),

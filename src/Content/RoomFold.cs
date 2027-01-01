@@ -9,7 +9,11 @@ namespace StardewPBR;
 internal sealed class RoomFold
 {
     internal readonly record struct Point(float X,float Rim,float Foot);
-    internal sealed record Panel(Structure Solid,int Thickness,(int X,int Step)? Edge);
+    // Between two offset wall seats a narrow strip of the drawing
+    // runs along the top of the connecting side. Its depth is the
+    // difference between the two seats, measured on the source.
+    internal readonly record struct Rail(int Left,int Right,int Depth);
+    internal sealed record Panel(Structure Solid,int Thickness,(int X,int Step)? Edge,Rail? Return);
     readonly Dictionary<int,Panel> panels=new();
 
     internal readonly record struct Riser(int Top,int Bottom)
@@ -17,7 +21,7 @@ internal sealed class RoomFold
         public int Height=>Bottom-Top;
     }
     internal RoomFold(RoomDrawing image,int thickness,params Point[] profile):this(image,thickness,null,profile){}
-    RoomFold(RoomDrawing image,int thickness,Riser? riser,Point[] profile)
+    RoomFold(RoomDrawing image,int thickness,Riser? riser,Point[] profile,RoomKey? source=null,Rail? rail=null)
     {
         if(thickness<=0 || profile.Length<2 || profile[0].X<0 || profile[^1].X>image.Columns*16 ||
             riser is { } step && (step.Height<=0 || step.Bottom>16*image.Rows) ||
@@ -27,10 +31,15 @@ internal sealed class RoomFold
         {
             if(image.Tiles[i]<0)continue;
             int x=i%image.Columns*16,y=i/image.Columns*16;
-            if(Build(x,y,thickness,profile,riser) is { } mesh)
+            var asset=source is { } key?RoomSprite.Get(key with {Tile=image.Tiles[i]}):null;
+            if(Build(x,y,thickness,profile,riser,asset,rail) is { } mesh)
             {
                 int first=(int)profile[0].X-x,last=(int)profile[^1].X-1-x;
-                panels.Add(image.Tiles[i],new(mesh,thickness,(uint)first<16?(first,1):(uint)last<16?(last,-1):null));
+                Rail? side=rail is { } strip && strip.Right>x && strip.Left<x+16?
+                    strip with {Left=strip.Left-x,Right=strip.Right-x}:null;
+                var panel=new Panel(mesh,thickness,(uint)first<16?(first,1):(uint)last<16?(last,-1):null,side);
+                if(!panels.TryAdd(image.Tiles[i],panel) && !panels[image.Tiles[i]].Solid.WorldFaces.SequenceEqual(mesh.WorldFaces))
+                    throw new ArgumentException("The same source cannot turn at two different wall sections");
             }
         }
     }
@@ -40,7 +49,10 @@ internal sealed class RoomFold
     // Sample the rim at texel centres and keep a shared vertex on
     // every turn, including those which fall between two sprites.
     internal static RoomFold Trace(RoomDrawing image,RoomKey source,int thickness,Riser? riser,
-        params (int X,int Foot)[] plan)
+        params (int X,int Foot)[] plan)=>Trace(image,source,thickness,riser,null,plan);
+
+    internal static RoomFold Trace(RoomDrawing image,RoomKey source,int thickness,Riser? riser,
+        Rail? rail,params (int X,int Foot)[] plan)
     {
         int start=plan[0].X,end=plan[^1].X;
         int Top(int x)
@@ -80,11 +92,18 @@ internal sealed class RoomFold
             if(i>0 && i+1<rim.Length && y-Math.Max(rim[i-1],rim[i+1])>=8)
                 y=Math.Max(rim[i-1],rim[i+1]);
             int x=start+i;
-            if(x==plan[segment].X)Section(x,(outline[^1].Rim+y)/2);
+            if(x>start && rail is { } side && (x==side.Left || x==side.Right))
+            {
+                // Keep independent end heights either side of the corner.
+                float previous=outline[^1].Rim;
+                Section(x,previous);
+                Section(x,y);
+            }
+            else if(x==plan[segment].X)Section(x,(outline[^1].Rim+y)/2);
             Section(x+.5f,y);
         }
         Section(end,rim[^1]);
-        return new(image,thickness,riser,outline.ToArray());
+        return new(image,thickness,riser,outline.ToArray(),source,rail);
     }
 
     // A lower course beyond the wall seat can use a band on the
@@ -117,12 +136,12 @@ internal sealed class RoomFold
 
     internal Panel? Find(int tile)=>panels.GetValueOrDefault(tile);
 
-    static Structure? Build(int left,int top,int thickness,Point[] profile,Riser? riser)
+    static Structure? Build(int left,int row,int thickness,Point[] profile,Riser? riser,RoomSprite? asset,Rail? rail)
     {
         var surface=new List<Facet>();
         var solid=new List<Facet>();
         var rear=new Vector3(0,-thickness,0);
-        int bottom=top+16;
+        int origin=row+16;
         float start=0,end=0;
         void Quad(List<Facet> faces,Vector3 a,Vector3 b,Vector3 c,Vector3 d,Vector3 outside)
         {
@@ -137,80 +156,109 @@ internal sealed class RoomFold
             Triangle(c,d,a);
         }
 
-        // Use the same stations on both sides of every tile seam.
-        // Clip the three bands independently so floor paint never
-        // appears on the vertical surface or vice versa.
-        for(int k=1;k<profile.Length;k++)
+        // The baked triangles come in rectangle pairs. Intersect the
+        // wall bands with each solid run before adding any return faces.
+        // This keeps openings through the entire thickness of a wall.
+        bool cut=asset is {Full:false};
+        if(!cut)Patch(left,left+16,row,origin);
+        else
         {
-            var a=profile[k-1];var b=profile[k];
-            if(a.X>=b.X)throw new ArgumentException("Unordered wall section");
-            float l=Math.Max(left,a.X),r=Math.Min(left+16,b.X);
-            if(l>=r)continue;
-            var cuts=new SortedSet<float>{l,r};
-            void Cut(float v,float w,int at)
+            for(int i=0;i<asset!.Faces.Length;i+=2)
             {
-                if(v==w)return;
-                float x=a.X+(at-v)*(b.X-a.X)/(float)(w-v);
-                if(x>l && x<r)cuts.Add(x);
+                var f=asset.Faces[i];
+                Patch(left+(int)f.A.X,left+(int)f.C.X,origin+(int)f.A.Y,origin+(int)f.C.Y);
             }
-            foreach(int v in new[]{top,bottom})
+        }
+        void Patch(int west,int east,int top,int bottom)
+        {
+            // Use the same stations on both sides of every tile seam.
+            // Clip the three bands independently so floor paint never
+            // appears on the vertical surface or vice versa.
+            for(int k=1;k<profile.Length;k++)
             {
-                Cut(a.Rim,b.Rim,v);
-                Cut(a.Rim,b.Rim,v-thickness);
-                Cut(a.Foot,b.Foot,v);
-            }
-            float Foot(float x)=>a.Foot+(x-a.X)/(b.X-a.X)*(b.Foot-a.Foot);
-            Vector3 Edge(float x,int band)
-            {
-                float t=(x-a.X)/(b.X-a.X);
-                float rim=a.Rim+t*(b.Rim-a.Rim),foot=Foot(x);
-                float seam=rim+thickness;
-                float platform=riser?.Height??0;
-                float v=band switch
+                var a=profile[k-1];var b=profile[k];
+                if(a.X==b.X && rail is { } join && (a.X==join.Left || a.X==join.Right))continue;
+                if(a.X>=b.X)throw new ArgumentException("Unordered wall section");
+                float l=Math.Max(west,a.X),r=Math.Min(east,b.X);
+                if(l>=r)continue;
+                bool side=rail is { } link && l>=link.Left && r<=link.Right;
+                int depth=side?rail!.Value.Depth:thickness;
+                var cuts=new SortedSet<float>{l,r};
+                void Cut(float v,float w,int at)
                 {
-                    0=>Math.Max(top,rim),1=>Math.Min(bottom,seam),
-                    2=>Math.Max(top,seam),3=>Math.Min(bottom,foot),
-                    4=>Math.Max(top,foot),5=>Math.Min(bottom,riser?.Top??bottom),
-                    6=>Math.Max(top,riser!.Value.Top),7=>Math.Min(bottom,riser!.Value.Bottom),
-                    8=>Math.Max(top,riser!.Value.Bottom),_=>bottom
-                };
-                float z=band<2?foot-seam+platform:band<4?foot-v+platform:band<6?platform:
-                    band<8?riser!.Value.Bottom-v:0;
-                return new(x-left,v-bottom+z,z);
-            }
-            float x0=l;
-            foreach(float x1 in cuts.Skip(1))
-            {
-                for(int j=0;j<(riser==null?6:10);j+=2)
-                {
-                    var p=Edge(x0,j);var q=Edge(x1,j);var s=Edge(x0,j+1);var t=Edge(x1,j+1);
-                    if((s.Y-p.Y)+(t.Y-q.Y)+(p.Z-s.Z)+(q.Z-t.Z)<.0001f)continue;
-                    var normal=j is 2 or 6?Vector3.UnitY:Vector3.UnitZ;
-                    Quad(surface,p,q,t,s,normal);
-                    // A raised floor folds down at the front of the
-                    // dais. Close its underside and exposed ends
-                    // against the same seat as the last wall course.
-                    if(j==4 && riser!=null)
-                    {
-                        var down=Vector3.UnitZ*riser.Value.Height;
-                        Quad(solid,p-down,s-down,t-down,q-down,-normal);
-                        if(x0==profile[0].X)Quad(solid,p,s,s-down,p-down,-Vector3.UnitX);
-                        if(x1==profile[^1].X)Quad(solid,q,t,t-down,q-down,Vector3.UnitX);
-                        if(Foot((x0+x1)*.5f)>=top)
-                            Quad(solid,p,q,q-down,p-down,-Vector3.UnitY);
-                    }
-                    if(j!=2)continue;
-                    Quad(solid,p+rear,s+rear,t+rear,q+rear,-normal);
-                    // An interior cross section closes a tile only
-                    // where another wall band continues directly above.
-                    // Otherwise the painted lip owns the upper surface.
-                    if(Math.Abs(p.Y-p.Z+16)<.0001f && Math.Abs(q.Y-q.Z+16)<.0001f)
-                        Quad(solid,p+rear,q+rear,q,p,Vector3.UnitZ);
-                    Quad(solid,s,t,t+rear,s+rear,-Vector3.UnitZ);
-                    if(x0==profile[0].X)Quad(solid,p,s,s+rear,p+rear,-Vector3.UnitX);
-                    if(x1==profile[^1].X)Quad(solid,q,q+rear,t+rear,t,Vector3.UnitX);
+                    if(v==w)return;
+                    float x=a.X+(at-v)*(b.X-a.X)/(float)(w-v);
+                    if(x>l && x<r)cuts.Add(x);
                 }
-                x0=x1;
+                foreach(int v in new[]{top,bottom})
+                {
+                    Cut(a.Rim,b.Rim,v);
+                    Cut(a.Rim,b.Rim,v-depth);
+                    Cut(a.Foot,b.Foot,v);
+                }
+                float Foot(float x)=>a.Foot+(x-a.X)/(b.X-a.X)*(b.Foot-a.Foot);
+                Vector3 Edge(float x,int band)
+                {
+                    float t=(x-a.X)/(b.X-a.X);
+                    float rim=a.Rim+t*(b.Rim-a.Rim),foot=Foot(x);
+                    float seam=rim+depth;
+                    float platform=riser?.Height??0;
+                    float v=band switch
+                    {
+                        0=>Math.Max(top,rim),1=>Math.Min(bottom,seam),
+                        2=>Math.Max(top,seam),3=>Math.Min(bottom,foot),
+                        4=>Math.Max(top,foot),5=>Math.Min(bottom,riser?.Top??bottom),
+                        6=>Math.Max(top,riser!.Value.Top),7=>Math.Min(bottom,riser!.Value.Bottom),
+                        8=>Math.Max(top,riser!.Value.Bottom),_=>bottom
+                    };
+                    float z=band<2?foot-seam+platform:band<4?foot-v+platform:band<6?platform:
+                        band<8?riser!.Value.Bottom-v:0;
+                    return new(x-left,v-origin+z,z);
+                }
+                float x0=l;
+                foreach(float x1 in cuts.Skip(1))
+                {
+                    for(int j=0;j<(riser==null?6:10);j+=2)
+                    {
+                        var p=Edge(x0,j);var q=Edge(x1,j);var s=Edge(x0,j+1);var t=Edge(x1,j+1);
+                        if((s.Y-p.Y)+(t.Y-q.Y)+(p.Z-s.Z)+(q.Z-t.Z)<.0001f)continue;
+                        var normal=j is 2 or 6?Vector3.UnitY:Vector3.UnitZ;
+                        Quad(surface,p,q,t,s,normal);
+                        // A raised floor folds down at the front of the
+                        // dais. Close its underside and exposed ends
+                        // against the same seat as the last wall course.
+                        if(j==4 && riser!=null)
+                        {
+                            var down=Vector3.UnitZ*riser.Value.Height;
+                            Quad(solid,p-down,s-down,t-down,q-down,-normal);
+                            if(x0==profile[0].X)Quad(solid,p,s,s-down,p-down,-Vector3.UnitX);
+                            if(x1==profile[^1].X)Quad(solid,q,t,t-down,q-down,Vector3.UnitX);
+                            if(Foot((x0+x1)*.5f)>=top)
+                                Quad(solid,p,q,q-down,p-down,-Vector3.UnitY);
+                        }
+                        if(j==0 && side)
+                        {
+                            // The side uses the same cap vertices as the
+                            // front and rear, down to the common floor.
+                            Vector3 Floor(Vector3 v)=>v with {Z=0};
+                            if(x0==rail!.Value.Left)Quad(solid,p,s,Floor(s),Floor(p),-Vector3.UnitX);
+                            if(x1==rail.Value.Right)Quad(solid,q,Floor(q),Floor(t),t,Vector3.UnitX);
+                            if(Math.Abs(p.Y+origin-Foot(x0)+depth)<.0001f)
+                                Quad(solid,p,Floor(p),Floor(q),q,-Vector3.UnitY);
+                        }
+                        if(j!=2 || side)continue;
+                        Quad(solid,p+rear,s+rear,t+rear,q+rear,-normal);
+                        // An interior cross section closes a tile only
+                        // where another wall band continues directly above.
+                        // Otherwise the painted lip owns the upper surface.
+                        if(Math.Abs(p.Y-p.Z+origin-top)<.0001f && Math.Abs(q.Y-q.Z+origin-top)<.0001f)
+                            Quad(solid,p+rear,q+rear,q,p,Vector3.UnitZ);
+                        Quad(solid,s,t,t+rear,s+rear,-Vector3.UnitZ);
+                        if(x0==profile[0].X || x0==rail?.Right || cut && x0==west)Quad(solid,p,s,s+rear,p+rear,-Vector3.UnitX);
+                        if(x1==profile[^1].X || x1==rail?.Left || cut && x1==east)Quad(solid,q,q+rear,t+rear,t,Vector3.UnitX);
+                    }
+                    x0=x1;
+                }
             }
         }
         if(surface.All(f=>f.A.Z==0 && f.B.Z==0 && f.C.Z==0))return null;
