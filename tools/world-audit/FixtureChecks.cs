@@ -1,3 +1,4 @@
+using System.Numerics;
 using StardewPBR;
 
 // Look for shared physical space in the assembled scene. Sprite rectangles
@@ -5,7 +6,50 @@ using StardewPBR;
 // and their vertical intervals, not source bounds or projected owner IDs.
 internal static class FixtureChecks
 {
-    internal static int Inspected,Pixels,Underpaint,WallHits,FixtureHits;
+    internal static int Inspected,Pixels,Underpaint,WallHits,FixtureHits,Rigid,Shifted;
+    // Hit on a skinned mesh already incorporates the original alpha.
+    // Reproject just the physical triangles, preserving any overhang
+    // outside the sprite rectangle. Report differences at the installed
+    // seat independently of exact painted contacts and occlusion.
+    static void Outline(string name,RoomFixture site,Structure mesh,Cutout ink,bool details)
+    {
+        int w=ink.Width,h=ink.Height;
+        var low=mesh.Center-mesh.Radius;
+        var high=mesh.Center+mesh.Radius;
+        int left=Math.Max(0,(int)MathF.Ceiling(-low.X));
+        int top=Math.Max(0,(int)MathF.Ceiling(high.Z-low.Y)-h);
+        int right=Math.Max(w,(int)MathF.Ceiling(high.X));
+        int bottom=Math.Max(0,(int)MathF.Ceiling(high.Y-low.Z));
+        var shift=new Vector3(left,-bottom,0);
+        var faces=mesh.WorldFaces.Select(f=>new Facet(f.A+shift,f.B+shift,f.C+shift,f.Normal,false)).ToArray();
+        var solid=new Structure(faces,left+right,h+top+bottom,1);
+        // Loose pieces can move for clearance. Compare their actual
+        // solid to source alpha after undoing only a rigid translation.
+        bool rigid=Builder.Room(site.Model)?.Freestanding==true;
+        int move=(int)mesh.FixtureUV.W;
+        if(rigid && mesh.FixtureUV!=default && mesh.FixtureUV!=new Vector4(1,1,0,move))
+            throw new InvalidDataException($"Distorted loose object {site}");
+        int extra=0,missing=0,common=0,aligned=0;
+        for(int y=-top;y<h+bottom;y++)
+        for(int x=-left;x<right;x++)
+        {
+            bool color=(uint)x<w && (uint)y<h && ink.Pixel(ink.Left+x,ink.Y-h+y)>>24>=128;
+            bool hit=solid.Hit(x+left,y+top,out _,out _);
+            if(rigid && color && solid.Hit(x+left,y+top-move,out _,out _))aligned++;
+            if(color && hit)common++;
+            else if(color)missing++;
+            else if(hit)extra++;
+        }
+        if(rigid)
+        {
+            if(common+extra!=aligned || common+missing!=aligned)
+                throw new InvalidDataException($"{site}: rigid outline has {common+extra-aligned} stray and {common+missing-aligned} missing pixels");
+            Rigid++;
+            if(move!=0)Shifted++;
+        }
+        if(details)Console.Error.WriteLine($"OUTLINE\t{name}\t{site.Model}\t{site.Left/16},{site.Top/16}\t{w}x{h}\t{common}\t{extra}\t{missing}");
+    }
+
     internal static void Inspect(string name,Scene scene,bool details)
     {
         var frame=scene.Frame;
@@ -58,6 +102,7 @@ internal static class FixtureChecks
             Inspected++;
             Pixels+=painted;
             if(extra+missing>0)throw new InvalidDataException($"{site}: {missing} missing pixels, {extra} outside alpha");
+            if(details || Builder.Room(site.Model)?.Freestanding==true)Outline(name,site,mesh,ink,details);
             var blockers=new Dictionary<int,int>();
             for(int row=0;row<mesh.Depth;row++)
             for(int x=0;x<mesh.Width;x++)

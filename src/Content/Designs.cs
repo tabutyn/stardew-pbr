@@ -36,7 +36,7 @@ internal enum Design
     MapMineElevator, MapMineHoist, MapMineBoarded, MapMineCart, MapMineHatch, MapMineSupply, MapMineCrate, MapMineCoal,
     MapPierLeft, MapPierRight, MapPierPiling, MapPierFascia, MapPierBench, MapPierLamp, MapPierBarrel,
     MapSewerGrate, MapSewerIdol, MapSewerArch, MapSewerLadder, MapSewerSconce, MapSewerCap,
-    MapGuildHearth, MapGuildCounter, MapGuildCabinet, MapGuildShelf, MapGuildBarrel, MapGuildKeg, MapGuildTable, MapGuildStool,
+    MapGuildHearth, MapGuildCounter, MapGuildCabinet, MapGuildShelf, RoomCask, RoomKeg, MapGuildTable, MapGuildStool,
     MapGuildLeftWall, MapGuildRightWall,
     MapSummitSeat, MapSummitStump, MapSummitLimbLeft, MapSummitLimbRight, MapSummitBoulder,
     MapDungeonLadder, MapDungeonElevator,
@@ -169,7 +169,7 @@ internal enum Design
     RoomCupboard, RoomDrawers, RoomRange, RoomSink, RoomFridge, RoomDishRack,
     RoomCanisters, RoomPlate, RoomMug, RoomNightstand, RoomRadio, RoomSprout, RoomLamp, RoomWasteBin,
     RoomPineBookcase, RoomTallPineBookcase, RoomOakBookcase, RoomAmberBooks, RoomRedBooks, RoomGreenVolume,
-    RoomArcaneBooks, RoomElixirs, RoomBlueBottles, RoomFlask, RoomRedPlanter, RoomLetter,
+    RoomArcaneBooks, RoomElixirs, RoomBlueBottles, RoomFlask, RoomRedPlanter, RoomLetter, RoomSteelKeg,
 }
 
 internal static class Designs

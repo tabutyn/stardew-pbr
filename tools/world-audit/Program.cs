@@ -46,6 +46,7 @@ foreach(string path in maps)
 }
 if(interiors)Console.Error.WriteLine($"Checked {RoomChecks.TrimJoints} timber joints, {RoomChecks.PanelSeats} panel seats, {RoomChecks.TexturedSides} textured return triangles, {RoomChecks.ExtendedFloors} partition floor tiles");
 if(interiors)Console.Error.WriteLine($"Checked {RoomChecks.Panels} wall tiles including {RoomChecks.Backings} backing instances");
+if(interiors)Console.Error.WriteLine($"Checked {FixtureChecks.Rigid} rigid silhouettes including {FixtureChecks.Shifted} shifted for clearance");
 if(interiors)Console.Error.WriteLine($"Checked {FixtureChecks.Inspected} fixture placements, {FixtureChecks.Pixels} source pixels including {FixtureChecks.Underpaint} floor pixels, {FixtureChecks.WallHits} wall intersections and {FixtureChecks.FixtureHits} fixture intersections");
 if(interiors)Console.Error.WriteLine($"Checked {RoomChecks.Fitted} connected fixtures and {RoomChecks.FixturePixels} painted contacts");
 if(interiors)Console.Error.WriteLine($"Checked {RoomChecks.Sources} distinct source sprites and {RoomChecks.Views} isolated views");

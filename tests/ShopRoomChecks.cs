@@ -58,9 +58,10 @@ internal static class ShopRoomChecks
             "stock rails cast independently and the visible shelf opening has real space in front of its back");
         var produce=Fit(Design.MapShopProduce,32,48);
         check(produce.Column(8,7)>produce.Column(8,15) &&
-              ShopRoomArt.Tile(Design.MapShopProduceStand,1335,false) &&
+              ShopRoomArt.Tile(Design.MapShopProduceStand,1017,false) &&
+              !ShopRoomArt.Tile(Design.MapShopProduceStand,1335,false) &&
               !ShopRoomArt.Tile(Design.MapShopProduce,1335,false),
-            "the two produce banks incline and the native front basket belongs to the aisle stand");
+            "the two produce banks incline and the aisle stand leaves the keg lid with its own staves");
         byte[] shrineInk=new byte[48*48];
         shrineInk[7*48+6]=1;
         for(int y=8;y<=42;y++)

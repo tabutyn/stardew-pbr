@@ -11,7 +11,9 @@ internal static class GuildChecks
         check(GuildArt.Native(Wall) && !GuildArt.Native((x,y)=>x==7?-1:Wall(x,y)) &&
             GuildArt.Sheet(@"Maps\TownInterior") && !GuildArt.Sheet("Maps/townInterior_2"),
             "guild landmarks require the native hearth, barrels, shelf and matching atlas");
-        check(GuildArt.Tile(Design.MapGuildBarrel,1,1,1360) && !GuildArt.Tile(Design.MapGuildBarrel,0,1,1360) &&
+        var wide=Builder.Stamps[new("towninterior",32,1327)].Single();
+        var small=Builder.Stamps[new("towninterior",32,1335)].Single();
+        check(wide.Stamp(1,1)==1360 && wide.Stamp(0,1)==1359 && small.Stamp(0,1)==1367 &&
             GuildArt.Tile(Design.MapGuildCounter,1,1,1105) &&
             !GuildArt.Tile(Design.MapGuildCounter,3,0,1307),
             "guild props match their own painted tiles while nearby books and fittings stay separate");
@@ -60,10 +62,19 @@ internal static class GuildChecks
             for(int x=0;x<w;x++)art.Paint(x,y,0xff67564a);
             return Builder.FitGuildFixture(sprite,art,paint)!;
         }
-        var cask=Fitted(Design.MapGuildBarrel,32,32);
-        check(cask.Column(16,11)==cask.Column(12,11) && cask.Column(16,11)==19 &&
-              cask.BlocksColumn(16,17,.5f,.5f) && !cask.BlocksColumn(3,17,.5f,.5f),
-            "the native cask has a level cap and its rounded foot stops at the painted ground contact");
+        var cask=Builder.Make(wide.Id,wide.Width,wide.Height,wide.Depth);
+        var keg=Builder.Make(small.Id,small.Width,small.Height,small.Depth);
+        check(cask.Column(16,8)==cask.Column(12,8) && cask.Column(16,8)==16.875f &&
+              cask.BlocksColumn(16,14,.5f,.5f) && !cask.BlocksColumn(4,14,.5f,.5f) &&
+              cask.Column(7,8)>cask.Column(16,8) && keg.Column(2,8)>keg.Column(8,8),
+            "both casks have recessed plank heads, raised rims and distinct rounded feet");
+        static int Area(Structure solid)=>Enumerable.Range(0,solid.Height).Sum(y=>
+            Enumerable.Range(0,solid.Width).Count(x=>solid.Hit(x,y,out _,out _)));
+        var bin=Builder.Make(Design.RoomWasteBin,16,32,12);
+        var steel=Builder.Make(Design.RoomSteelKeg,16,32,12);
+        check(Area(cask)==671 && Area(keg)==405 && Area(bin)==242 && Area(steel)==226 &&
+              bin.Column(8,5)<bin.Column(2,5) && steel.Column(8,5)>bin.Column(8,5),
+            "the four solids match their respective painted areas, including the open bin and plugged steel vessel");
         var bunks=Fitted(Design.MapGuildShelf,48,48);
         check(bunks.BlocksColumn(22,15,5.5f,5.5f) && bunks.BlocksColumn(22,15,27.5f,27.5f) &&
               !bunks.BlocksColumn(22,15,15.5f,15.5f) && bunks.BlocksColumn(1,15,15.5f,15.5f),

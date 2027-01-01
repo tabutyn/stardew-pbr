@@ -21,8 +21,6 @@ internal sealed partial class Builder
             Design.MapGuildCounter when w==80 && h==32=>26,
             Design.MapGuildCabinet when w==32 && h==32=>17,
             Design.MapGuildTable when w==32 && h==32=>19,
-            Design.MapGuildBarrel when w==32 && h==32=>18,
-            Design.MapGuildKeg when w==16 && h==16=>12,
             Design.MapGuildStool when w==16 && h==16=>12,
             _=>0
         };
@@ -39,8 +37,6 @@ internal sealed partial class Builder
                 Design.MapGuildShelf=>GuildBunks(x,d,z,row,Ink(x,row)),
                 Design.MapGuildCabinet=>GuildDrawers(x,d,z,row),
                 Design.MapGuildCounter=>GuildServiceCounter(x,d,z,row),
-                Design.MapGuildBarrel=>GuildCask(x,d,z,large:true),
-                Design.MapGuildKeg=>GuildCask(x,d,z,large:false) || z<=2 && row>=11,
                 Design.MapGuildTable=>GuildPedestal(x,d,z),
                 _=>GuildSeat(x,d,z)
             };
@@ -82,20 +78,6 @@ internal sealed partial class Builder
         // the long front rail instead of extending a box above it.
         if(row<16 && (x<16 || x>=63))return d>=8;
         return x is >=35 and <=52 && d is >=5 and <=14;
-    }
-
-    static bool GuildCask(int x,int d,int z,bool large)
-    {
-        // The native large rim runs from rows 2 to 11 and the small
-        // rim from rows 3 to 11. Recover a level cap from those extents.
-        if(large)
-        {
-            if(z>18)return false;
-            float width=z<4?11.5f+.5f*z:z>=16?11.6f:12.5f;
-            float breadth=z<9?8.8f:z>=16?5.6f:7.3f;
-            return GuildEllipse(x,d,16.5f,8.5f,width,breadth);
-        }
-        return z<=4 && GuildEllipse(x,d,8,5.5f,z==0?7:7.85f,z>=3?4.5f:5.3f);
     }
 
     static bool GuildPedestal(int x,int d,int z)

@@ -1231,18 +1231,6 @@ internal sealed partial class MapBuildings
                 RegisterPart(new(Design.MapGuildTable,x*16,y*16,(x+2)*16,(y+2)*16),
                     layers,sheet,(u,v,id)=>id==(v==0?1297:887)+u);
         }
-        for(int y=4;y<=9;y++)
-        for(int x=28;x<=36;x++)
-        {
-            int id=Tile(front,x,y);
-            if(id==1327 && Tile(front,x+1,y)==1328 && Tile(walls,x,y+1)==1359 &&
-                Tile(walls,x+1,y+1)==1360)
-                RegisterPart(new(Design.MapGuildBarrel,x*16,y*16,(x+2)*16,(y+2)*16),
-                    layers,sheet,(u,v,index)=>GuildArt.Tile(Design.MapGuildBarrel,u,v,index));
-            if(id==1335 && Tile(walls,x,y+1)==1367)
-                RegisterPart(new(Design.MapGuildKeg,x*16,y*16,(x+1)*16,(y+2)*16),
-                    layers,sheet,(_,v,index)=>index==1335+v*32);
-        }
     }
 
     void RegisterAnimalRoom(MapLayer walls,MapLayer front,MapLayer? floor,MapLayer[] layers,TileSheet sheet)
@@ -1413,7 +1401,6 @@ internal sealed partial class MapBuildings
             if((x is 3 or 16 || y is 9 or 20) && Tile(back,x,y) is 2078 or 1885 or 2079 or 2106)
                 Fit(Design.MapGlassEdging,x,y,1,1,id=>id is 2078 or 1885 or 2079 or 2106,true);
         Fit(Design.MapGlassShelf,4,6,2,2,id=>id is 1886 or 1918 or 1919);
-        Fit(Design.MapAnimalBarrel,15,6,1,2,id=>id is 1335 or 1367);
     }
 
     void RegisterTradeRoom(bool fish,MapLayer walls,MapLayer front,MapLayer[] layers,TileSheet primary,TileSheet extra)
@@ -1626,8 +1613,6 @@ internal sealed partial class MapBuildings
         Fit(Design.MapGuildCounter,2,11,5,2);
         Fit(Design.MapGuildCabinet,5,3,2,2);
         Fit(Design.MapGuildShelf,7,2,3,3);
-        foreach(var (x,y) in new[]{(11,14),(1,16)})Fit(Design.MapGuildBarrel,x,y,2,2);
-        foreach(var (x,y) in new[]{(12,13),(1,15)})Fit(Design.MapGuildKeg,x,y,1,1);
         foreach(var (x,y) in new[]{(2,4),(2,13),(11,16),(9,17),(11,18)})
             Fit(Design.MapGuildStool,x,y,1,1);
         Fit(Design.MapGuildTable,10,16,2,2);

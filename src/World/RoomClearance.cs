@@ -9,11 +9,18 @@ internal sealed class RoomClearance
 {
     readonly record struct Panel(int Back,int Front,float Foot,float Top,bool Rear,bool Bevel);
     readonly Dictionary<int,List<Panel>> columns=new();
+    readonly Dictionary<RoomFixture,int> shifts=new();
 
     internal RoomClearance(IEnumerable<RoomPiece> pieces)
     {
+        var fixtures=new Dictionary<RoomFixture,(int Right,int Foot)>();
         foreach(var piece in pieces)
         {
+            if(piece.Fixture is { } key)
+            {
+                var bounds=fixtures.GetValueOrDefault(key);
+                fixtures[key]=(Math.Max(bounds.Right,(piece.X+1)*16),Math.Max(bounds.Foot,(piece.Y+1)*16));
+            }
             var shell=piece.Trim is { } trim?piece.Asset.Return(trim):
                 piece.Standing?piece.Asset.Upright:null;
             if(shell==null || shell.WorldFaces.Length==0)continue;
@@ -35,15 +42,86 @@ internal sealed class RoomClearance
                 }
             }
         }
+        Arrange(fixtures);
+    }
+
+    // A row of loose objects can share the spare space at the back of
+    // an aisle. Keep rigid dimensions and order, including across wide
+    // pieces that span adjacent columns. Use complete map footprints so
+    // an offscreen neighbor exerts the same constraint after a pan.
+    sealed record Body(RoomFixture Site,int Back,int Front,int Right,bool Loose)
+    {
+        internal int Min=Loose?-16:0,Max=Loose?16:0;
+        internal int Shift=>Math.Clamp(0,Min,Max);
+        internal bool Overlaps(Body other)=>Site.Left<other.Right && Right>other.Site.Left;
+    }
+
+    void Arrange(Dictionary<RoomFixture,(int Right,int Foot)> fixtures)
+    {
+        if(!fixtures.Keys.Any(f=>Builder.Room(f.Model)?.Freestanding==true))return;
+        var shapes=new Dictionary<Design,Structure>();
+        var row=new List<Body>();
+        foreach(var (site,(right,foot)) in fixtures.OrderBy(pair=>pair.Value.Foot))
+        {
+            if(Builder.Room(site.Model) is not {Freestanding:true} p)
+            {
+                row.Add(new(site,foot-16,foot,right,false));
+                continue;
+            }
+            if(!shapes.TryGetValue(p.Id,out var shell))shapes[p.Id]=shell=Builder.Make(p.Id,p.Width,p.Height,p.Depth);
+            var body=new Body(site,foot-p.Depth,foot,right,true);
+            for(int u=0;u<p.Width;u++)
+            {
+                if(!columns.TryGetValue(site.Left+u,out var panels))continue;
+                foreach(var wall in panels)
+                {
+                    if(wall.Front<=body.Back-16 || wall.Back>=foot+16)continue;
+                    for(int v=0;v<p.Depth;v++)
+                    {
+                        if(shell.Column(u,v)<=0 || !shell.BlocksColumn(u,v,wall.Foot+.001f,wall.Top-.001f))continue;
+                        if(wall.Front<=body.Back || wall.Rear && wall.Back<foot)
+                            body.Min=Math.Max(body.Min,wall.Front-body.Back-v);
+                        else body.Max=Math.Min(body.Max,wall.Back-body.Back-v-1);
+                    }
+                }
+            }
+            row.Add(body);
+        }
+
+        // Bound the backmost legal position, then walk back from the
+        // frontmost fixture and displace only the pieces in its way.
+        for(int i=0;i<row.Count;i++)
+        {
+            var a=row[i];
+            if(!a.Loose)continue;
+            for(int j=0;j<i;j++)
+            {
+                var b=row[j];
+                if(b.Front<=a.Back && b.Min<=b.Max && b.Overlaps(a))a.Min=Math.Max(a.Min,b.Front+b.Min-a.Back);
+            }
+        }
+        for(int i=row.Count-1;i>=0;i--)
+        {
+            var a=row[i];
+            if(!a.Loose)continue;
+            for(int j=i+1;j<row.Count;j++)
+            {
+                var b=row[j];
+                if(a.Front<=b.Back && a.Overlaps(b) && b.Min<=b.Max)
+                    a.Max=Math.Min(a.Max,b.Back+b.Shift-a.Front);
+            }
+            if(a.Min<=a.Max && a.Shift!=0)shifts[a.Site]=a.Shift;
+        }
     }
 
     internal void Fit(Frame frame,Proxy[] proxies)
     {
-        foreach(int id in frame.World.RoomFixtures.Values)
+        foreach(var (site,id) in frame.World.RoomFixtures)
         {
             var p=proxies[id];
             if(p.Mesh is not { } mesh || mesh.WorldFaces.Length==0)continue;
-            proxies[id]=Seat(p,mesh,p.Art.X+frame.Area.X,frame.Area.Y);
+            proxies[id]=shifts.TryGetValue(site,out int move)?
+                Transform(p,mesh,1,1,0,move):Seat(p,mesh,p.Art.X+frame.Area.X,frame.Area.Y);
         }
     }
 
@@ -95,7 +173,14 @@ internal sealed class RoomClearance
         if(stop<=limit || maxX<=minX || rightEdge<=leftEdge)return p;
         float scale=(stop-limit)/depth;
         float across=(maxX-minX)/(rightEdge-leftEdge);
-        Vector3 Point(Vector3 v)=>v with {X=minX+(v.X-leftEdge)*across,Y=stop+(v.Y-front)*scale};
+        return Transform(p,mesh,across,scale,minX-leftEdge*across,stop-front*scale);
+    }
+
+    static Proxy Transform(Proxy p,Structure mesh,float across,float scale,float x,float y)
+    {
+        float limit=(mesh.Center.Y-mesh.Radius.Y)*scale+y;
+        float stop=(mesh.Center.Y+mesh.Radius.Y)*scale+y;
+        Vector3 Point(Vector3 v)=>v with {X=x+v.X*across,Y=y+v.Y*scale};
         Vector3 Normal(Vector3 v)=>Vector3.Normalize(v with {X=v.X/across,Y=v.Y/scale});
         var faces=mesh.WorldFaces.Select(f=>new Facet(Point(f.A),Point(f.B),Point(f.C),
             Normal(f.Normal),f.CastsShadow)).ToArray();
@@ -105,7 +190,7 @@ internal sealed class RoomClearance
             raisedParts:true,forwardDepth:Math.Max(0,(int)MathF.Ceiling(stop)),physicalFaces:faces,
             separateShadowParts:mesh.SeparateShadowParts)
         {
-            FixtureUV=new(1/across,1/scale,leftEdge-minX/across,front-stop/scale)
+            FixtureUV=new(1/across,1/scale,-x/across,-y/scale)
         };
         fitted.KeepPaint(mesh);
         return p with {Mesh=fitted,Depth=fitted.RearDepth};

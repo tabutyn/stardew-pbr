@@ -126,11 +126,15 @@ internal sealed partial class Builder
 
     void WasteBin()
     {
-        // The mouth is open. The rolled lip and the squared rear hinge
-        // extend past the tapered body in this two-row metal drawing.
-        Turn(8,7,7,6.5f,12,(0,.7f),(2,.8f),(11,.93f),(11,1),
-            (12,1),(12,.76f),(5,.66f));
-        Box(4,12,12,14,10,12);
+        // The rolled lip occupies rows 12..21. The black patch
+        // between those arcs is the visible inside of the bin.
+        VesselCourse[] shape={
+            new(0,8,5.85f,5.625f,5,2.425f),new(2.5f,8,6.1f,6,5.25f,2.2f),
+            new(4.125f,8,7.025f,5.875f,5.875f,2.25f),new(8,8,6.9f,7,5),
+            new(8,8,7,7,5),new(9,8,7,7,4.375f,2.4f),
+            new(9,8,5.8f,7,3.6f,2.4f),new(1,8,4.9f,5.625f,3.7f)
+        };
+        Vase(shape,shape.Length-2,16);
     }
 
     void Tuner()
@@ -274,6 +278,9 @@ internal static class RoomFinish
         uint Ink(int i,int j)=>art.Pixel(art.X-art.Width/2+i,art.Y-art.Height+j);
         switch(design)
         {
+            case Design.RoomKeg:
+            case Design.RoomCask:
+                return CooperagePaint.Sample(art,point,design==Design.RoomCask);
             case Design.RoomLetter:
                 return Ink(Math.Clamp(x,7,11),Math.Clamp(16-d,4,10));
             case Design.RoomRedPlanter:
@@ -332,9 +339,15 @@ internal static class RoomFinish
                 if(front || top && d<=12)return 0;
                 return Ink(d>13?3:2,20);
             case Design.RoomWasteBin:
-                if(z>=11)return top?Ink(8,22):Ink(1,22);
-                if(top || (x-8)*(x-8)+(d-7)*(d-7)<25 && z>=5)return Ink(8,17);
-                return Ink(z<2?3:5,24);
+                if(point.Z>=8.96f)return Ink(8,d<7?21:13);
+                if(normal.X*(point.X-8)-normal.Y*(d-7)<0 || top && z<2)return Ink(8,z>4?16:19);
+                return Ink(Math.Clamp(x,2,13),Math.Clamp(30-z,22,28));
+            case Design.RoomSteelKeg:
+                if(point.Z>=9.35f)
+                    return Ink(Math.Clamp(x,3,12),Math.Clamp(21-d,13,18));
+                if(z==9)return Ink(7,18);
+                if(z==0 || point.Z is >=6.5f and <7.5f or >=2 and <3)return Ink(6,z==0?28:23);
+                return Ink(Math.Clamp(x,3,12),Math.Clamp(28-z,19,28));
             case Design.RoomRadio:
                 if(z>=8)return Ink(8,2);
                 return front?0:Ink(4,top?5:11);

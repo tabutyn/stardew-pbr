@@ -233,6 +233,27 @@ internal static class PerimeterChecks
         var flush=Fit(80,64,new(0,0,128,96));
         check(flush.ForwardDepth==16 && flush.WorldFaces.All(t=>t.A.Y>=0) && flush.Center.Z==model.Center.Z &&
             flush.FixtureUV.W==-16,"a flush drawing moves in front of the wall with the original height and texture coordinates");
+        // A packed pair must slide together when the rear object
+        // shares the last wallpaper cell. Recheck with only the near
+        // one in the crop, keeping the full layout for clearance.
+        var keg=Builder.Make(Design.RoomKeg,16,32,16);
+        RoomFixture first=new(Design.RoomKeg,80,32),second=new(Design.RoomKeg,80,48);
+        var bottom=RoomSprite.Get(new("towninterior",32,1367));
+        var seats=new RoomClearance(new[]{panel,new RoomPiece(bottom,5,3,"Buildings",Fixture:first),
+            new RoomPiece(bottom,5,4,"Buildings",Fixture:second)});
+        Structure[] Stack(params RoomFixture[] items)
+        {
+            var sprites=items.Select(o=>new Sprite(Kind.Prop,o.Left,o.Top,16,32,Design:o.Model)).ToArray();
+            var frame=new Frame(128,112,Array.Empty<byte>(),Array.Empty<int>(),sprites,Array.Empty<Vector2>());
+            var proxies=sprites.Select(s=>new Proxy(s,Form.Box,s.Y+32,16,keg)).ToArray();
+            for(int i=0;i<items.Length;i++)frame.World.RoomFixtures.Add(items[i],i);
+            seats.Fit(frame,proxies);
+            return proxies.Select(p=>p.Mesh!).ToArray();
+        }
+        var pair=Stack(first,second);
+        check(pair.All(m=>m.FixtureUV==new Vector4(1,1,0,-16) && m.Radius==keg.Radius) &&
+            pair[1].WorldFaces.SequenceEqual(Stack(second)[0].WorldFaces),
+            "rigid placement uses offscreen neighbors and preserves both cask profiles in a tight row");
         var ink=new byte[32*32];
         for(int y=9;y<25;y++)Array.Fill(ink,(byte)1,y*32+7,16);
         var plate=Builder.SurveyPlaque(ink);

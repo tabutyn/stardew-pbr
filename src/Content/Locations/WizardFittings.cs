@@ -23,7 +23,7 @@ internal sealed partial class Builder
             (Design.MapWizardRoomPedestal,16,32)=>12,
             (Design.MapWizardRoomBottles,32,16)=>13,
             (Design.MapWizardRoomLogs,16,16)=>13,
-            (Design.MapWizardRoomBarrel,16,32)=>14,
+            (Design.MapWizardRoomBarrel,16,32)=>16,
             (Design.MapWizardRoomPlanks,32,16)=>15,
             (Design.MapWizardRoomLadder,16,48)=>6,
             (Design.MapWizardRoomLamp,16,16)=>8,
@@ -41,7 +41,7 @@ internal sealed partial class Builder
         }
         if(sprite.Design==Design.MapWizardRoomBarrel)
         {
-            b.WizardBarrel();
+            b.Cooperage(false);
             return b.SkinMeasuredFurniture(w,h,depth,paint);
         }
         bool Painted(int x,int row)=>(uint)row<h && paint[row*w+x]!=0;
@@ -184,8 +184,6 @@ internal sealed partial class Builder
         return d>=4 && d<=18 || z<=4;
     }
 
-    readonly record struct VesselCourse(float Z,float X,float Width,float Depth,float Radius,float Power=2);
-
     void WizardCauldron()
     {
         // Rings were fitted to the native clay and rim boundaries. The
@@ -208,48 +206,6 @@ internal sealed partial class Builder
         {
             (transparentFaces??=new()).Add(faces.Count);
             Tri(P(liquid.X,liquid.Depth,liquid.Z),VesselVertex(liquid,i),VesselVertex(liquid,i+1),Vector3.UnitZ);
-        }
-    }
-
-    void WizardBarrel()
-    {
-        VesselCourse[] courses={
-            new(0,8,4.5f,6.125f,5.25f),new(0,8.25f,6.875f,6.125f,5,2.625f),
-            new(1.875f,8,8.025f,6.125f,5.75f,2.625f),new(8.25f,8,7.8f,6.25f,5.75f),
-            new(16.25f,8,7.8f,6.25f,6),new(19.25f,8,6.2f,6.25f,3.75f,1.85f),
-            new(21.25f,8,4.375f,6.25f,1.75f,1.85f),new(21.25f,8,3.75f,6.25f,1.375f),
-            new(19.75f,8,3.5f,6.25f,1.25f)
-        };
-        Vase(courses,7);
-    }
-
-    const int VesselSegments=48;
-
-    static Vector3 VesselVertex(VesselCourse a,int step)
-    {
-        float theta=step*(2*MathF.PI/VesselSegments);
-        float c=MathF.Cos(theta),s=MathF.Sin(theta);
-        float u=MathF.CopySign(MathF.Pow(MathF.Abs(c),2/a.Power),c);
-        float v=MathF.CopySign(MathF.Pow(MathF.Abs(s),2/a.Power),s);
-        return P(a.X+u*a.Width,a.Depth+v*a.Radius,a.Z);
-    }
-
-    void Vase(VesselCourse[] courses,int inner)
-    {
-        var first=courses[0];var last=courses[^1];
-        for(int i=0;i<VesselSegments;i++)
-        {
-            Tri(P(first.X,first.Depth,first.Z),VesselVertex(first,i),VesselVertex(first,i+1),-Vector3.UnitZ);
-            for(int k=1;k<courses.Length;k++)
-            {
-                var low=courses[k-1];var high=courses[k];
-                var a=VesselVertex(low,i);var b=VesselVertex(low,i+1);
-                var c=VesselVertex(high,i+1);var e=VesselVertex(high,i);
-                var radial=(a+b+c+e)*.25f-P(high.X,high.Depth,(a.Z+c.Z)*.5f);
-                bool flat=low.Z==high.Z;
-                Quad(a,b,c,e,flat?(k<inner?-Vector3.UnitZ:Vector3.UnitZ):k>inner?-radial:radial);
-            }
-            Tri(P(last.X,last.Depth,last.Z),VesselVertex(last,i),VesselVertex(last,i+1),Vector3.UnitZ);
         }
     }
 }

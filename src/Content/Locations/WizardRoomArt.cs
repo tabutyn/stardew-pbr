@@ -106,8 +106,6 @@ internal static class WizardRoomArt
     {
         new(Design.MapWizardRoomLadder,4,1,1,3,new[]{1289,1321,1353},Array.Empty<int>()),
         new(Design.MapWizardRoomLamp,3,1,1,1,new[]{1269},Array.Empty<int>()),
-        new(Design.MapWizardRoomBarrel,6,3,1,2,new[]{1335,1367},Array.Empty<int>()),
-        new(Design.MapWizardRoomBarrel,7,3,1,2,new[]{1335,1367},Array.Empty<int>()),
         new(Design.MapWizardRoomPlanks,8,4,2,1,new[]{1796,1797},Array.Empty<int>()),
         new(Design.MapWizardRoomShrine,11,2,3,3,new[]{1201,1202,1203,1233,1234,1235,1265,1266,1267},Array.Empty<int>()),
         new(Design.MapWizardRoomPlanter,16,3,2,2,Array.Empty<int>(),new[]{18,19,50,51})

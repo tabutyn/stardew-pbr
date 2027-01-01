@@ -8,7 +8,7 @@ internal sealed partial class Builder
     internal sealed record RoomProfile(Design Id,int Width,int Height,int Depth,Action<Builder> Template,
         RoomFit? Fit=null,Func<int,bool,bool>? Tile=null,bool Raised=false,bool Appliance=false,
         RoomKey? Origin=null,int Lift=0,int Surface=0,bool Tabletop=false,
-        int[]? Pattern=null,BookcaseLayout? Shelf=null)
+        int[]? Pattern=null,BookcaseLayout? Shelf=null,bool Freestanding=false)
     {
         internal bool Saloon=>Tile!=null;
         internal bool Shared=>Origin!=null;
@@ -139,7 +139,10 @@ internal sealed partial class Builder
         Town(Design.RoomRadio,512,1,1,8,b=>b.Tuner(),tabletop:true),
         Town(Design.RoomLamp,480,1,1,9,b=>b.TableLamp(),tabletop:true),
         Town(Design.RoomSprout,513,1,1,9,b=>b.SaplingPot(),tabletop:true),
-        Town(Design.RoomWasteBin,463,1,2,14,b=>b.WasteBin()),
+        Town(Design.RoomWasteBin,463,1,2,12,b=>b.WasteBin()) with {Freestanding=true},
+        Town(Design.RoomSteelKeg,1322,1,2,12,b=>b.SteelKeg()) with {Freestanding=true},
+        Town(Design.RoomKeg,1335,1,2,16,b=>b.Cooperage(false)) with {Freestanding=true},
+        Town(Design.RoomCask,1327,2,2,16,b=>b.Cooperage(true)) with {Freestanding=true},
         Library(Design.RoomPineBookcase,577),
         Library(Design.RoomTallPineBookcase,577,true),
         Library(Design.RoomOakBookcase,579),
