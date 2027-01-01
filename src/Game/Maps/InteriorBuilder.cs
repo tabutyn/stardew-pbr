@@ -120,7 +120,7 @@ internal sealed partial class InteriorBuilder
             return null;
         }
         bool shaped=!greenhouse && Perimeter==null;
-        if(shaped)Perimeter=RoomBorder.Read(width,height,Edge);
+        if(shaped)Perimeter=RoomBorder.Read(width,height,Edge,MapTerrain.Landing(map));
         // Wallpaper can be split across Back and Buildings. A native set has
         // three successive sheet rows, with the third over the floor.
         // The live decoratable areas take precedence after renovations.
@@ -175,7 +175,7 @@ internal sealed partial class InteriorBuilder
                 columns.Add(new(name,col.Key.X,col.Key.Top,bottom));
             }
         }
-        sites.RegisterFurnishings(map);
+        sites.RegisterFurnishings(map,Perimeter);
         MapBuildings.Site? Owner(Tile? tile,int x,int y)
         {
             if(tile==null || tile.TileIndex<0)return null;

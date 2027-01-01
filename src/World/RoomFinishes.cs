@@ -87,10 +87,10 @@ internal sealed class RoomFinishes
         this.frame=frame;
     }
 
-    internal uint Sample(int owner,Vector3 point,Vector3 normal)
+    internal uint Sample(int owner,Vector3 point,Vector3 normal,float foundation)
     {
         int u=(int)MathF.Floor(MathF.Abs(normal.X)>.9f?point.Y+frame.Area.Y:point.X+frame.Area.X)&15;
-        int z=(int)MathF.Floor(point.Z);
+        int z=(int)MathF.Floor(point.Z-foundation);
         if(finishes.TryGetValue(owner,out var strip))
         {
             int row=Math.Clamp(z,0,strip.Height-1)*16;

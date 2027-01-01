@@ -1444,20 +1444,18 @@ internal sealed partial class MapBuildings
             ?tile.TileIndex:-1;
         if(!WizardRoomArt.Native(basement,(x,y)=>Tile(walls,x,y,main),(x,y)=>Tile(front,x,y,main)))return;
         WizardRoom=true;
-        var trimLayer=basement?walls:front;
-        var trimSheet=basement?main:extra;
-        for(int x=0;x<trimLayer.LayerWidth;x++)
-        for(int y=0;y<trimLayer.LayerHeight;)
-        {
-            int start=y++,side=WizardRoomArt.Side(Tile(trimLayer,x,start,trimSheet),basement);
-            if(side==0)continue;
-            while(y<trimLayer.LayerHeight && WizardRoomArt.Side(Tile(trimLayer,x,y,trimSheet),basement)==side)y++;
-            if(y-start<2)continue;
-            var trim=side<0?Design.MapWizardRoomLeftTrim:
-                basement?Design.MapWizardRoomBasementRightTrim:Design.MapWizardRoomRightTrim;
-            RegisterPart(new(trim,x*16,start*16,(x+1)*16,y*16),layers,trimSheet,
-                (_,_,index)=>WizardRoomArt.Side(index,basement)==side);
-        }
+        if(basement)
+            for(int x=0;x<walls.LayerWidth;x++)
+            for(int y=0;y<walls.LayerHeight;)
+            {
+                int start=y++,side=WizardRoomArt.Side(Tile(walls,x,start,main),true);
+                if(side==0)continue;
+                while(y<walls.LayerHeight && WizardRoomArt.Side(Tile(walls,x,y,main),true)==side)y++;
+                if(y-start<2)continue;
+                var trim=side<0?Design.MapWizardRoomLeftTrim:Design.MapWizardRoomBasementRightTrim;
+                RegisterPart(new(trim,x*16,start*16,(x+1)*16,y*16),layers,main,
+                    (_,_,index)=>WizardRoomArt.Side(index,true)==side);
+            }
         if(basement && back!=null && Tile(back,3,1,main)==1403 && Tile(back,3,2,main)==1435 &&
             Tile(walls,2,3,main)==1468 && Tile(front,2,6,main)==165)
         {

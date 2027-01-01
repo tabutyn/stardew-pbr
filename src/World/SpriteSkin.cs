@@ -80,8 +80,7 @@ internal static class SpriteSkin
                 bool captured=measured && (!completePaint || art==null) && (uint)sx<frame.Width && (uint)sy<frame.Height;
                 bool covered=captured?frame.Owner[sy*frame.Width+sx]==id:art?.Covers(sx,sy)==true;
                 if(!covered)continue;
-                if((sprite.Design==Design.MapMuseumBookcase ||
-                    sprite.Design==Design.MapWizardRoomShelf && y<16) &&
+                if(sprite.Design==Design.MapMuseumBookcase &&
                     (uint)sx<frame.Width && (uint)sy<frame.Height)
                 {
                     int i=sy*frame.Width+sx,rgb=i*3;

@@ -45,26 +45,27 @@ internal static class RoomChecks
     static void CheckTrim(Scene scene,Dictionary<string,Sheet> sheets)
     {
         var world=scene.Frame.World;
-        var caps=new Dictionary<(int,int),(RoomKey Key,HashSet<(int X,int Y,int Z)> Top)>();
+        var caps=new Dictionary<(int,int),(RoomKey Key,int Base,HashSet<(int X,int Y,int Z)> Top)>();
         foreach(var (owner,part) in world.RoomParts)
         {
             if(part.Trim is not {Timber:{ } board} trim)continue;
             var key=part.Asset.Key;
             var draw=RoomDraw.Select(scene,part);
             var top=new HashSet<(int X,int Y,int Z)>();
-            caps[(part.X,part.Y)]=(key,top);
+            int level=(int)draw.Offset.Z;
+            caps[(part.X,part.Y)]=(key,level,top);
             foreach(var f in draw.Faces)
             {
                 if(f.Normal.Z<.9f)
                 {
                     var p=draw.Offset+(f.A+f.B+f.C)/3;
-                    if(scene.RoomPaint!.Sample(owner,p,f.Normal) is 0 or OrbitArt.UnpaintedBuilding)
+                    if(scene.RoomPaint!.Sample(owner,p,f.Normal,level) is 0 or OrbitArt.UnpaintedBuilding)
                         throw new InvalidDataException($"Missing return material {key} ({part.X},{part.Y})");
                     TexturedSides++;
                     continue;
                 }
                 var a=f.A+draw.Offset;var b=f.B+draw.Offset;var c=f.C+draw.Offset;
-                if(a.Z!=trim.Height || b.Z!=a.Z || c.Z!=a.Z)throw new InvalidDataException($"Unlevel trim {key}");
+                if(a.Z!=trim.Height+level || b.Z!=a.Z || c.Z!=a.Z)throw new InvalidDataException($"Unlevel trim {key}");
                 var lo=Vector3.Min(a,Vector3.Min(b,c));var hi=Vector3.Max(a,Vector3.Max(b,c));
                 for(int y=(int)lo.Y;y<hi.Y;y++)
                 for(int x=(int)lo.X;x<hi.X;x++)
@@ -79,13 +80,13 @@ internal static class RoomChecks
             // baked top, rather than checking only a shared bounding box.
             for(int y=board.Start;y<16;y++)
             for(int x=0;x<16;x++)
-                if(top.Contains((16*part.X+x,16*part.Y+y+board.Offset,trim.Height))!=Ink(key,x,Math.Max(0,y)))
+                if(top.Contains((16*part.X+x,16*part.Y+y+board.Offset+level,trim.Height+level))!=Ink(key,x,Math.Max(0,y)))
                     throw new InvalidDataException($"Timber footprint disagrees with {key} at ({x},{y})");
             if(!board.Panel)continue;
             foreach(var layer in new[]{"Back","Buildings"})
             {
                 if(!world.RoomTiles.TryGetValue((part.X,part.Y+1,layer),out var panel) || !panel.Asset.Key.Paper)continue;
-                if(!panel.Standing || panel.Course!.Value.Bottom!=top.Max(t=>t.Y)+1 ||
+                if(!panel.Standing || panel.Course!.Value.Bottom+level!=top.Max(t=>t.Y)+1 ||
                     panel.Course.Value.Bottom-(part.Y+1)*16!=trim.Height)
                     throw new InvalidDataException($"Wall misses trim {key} ({part.X},{part.Y})");
                 PanelSeats++;
@@ -112,7 +113,14 @@ internal static class RoomChecks
                 if(!caps.TryGetValue((x+dx,row),out var b))return;
                 if(!Enumerable.Range(0,16).Any(i=>Ink(a.Key,dx==1?15:i,dy==1?15:i) &&
                     Ink(b.Key,dx==1?0:i,dy==1?0:i)))return;
-                if(!a.Top.Any(p=>b.Top.Contains((p.X+dx,p.Y+dy,p.Z))))
+                // On a stair the two top planes change level at the
+                // same edge. Require a shared footprint and solid
+                // vertical overlap at that join.
+                int step=b.Base-a.Base;
+                bool landing=step==-RoomLanding.Rise && dy==1 &&
+                    RoomBorder.Find(a.Key)?.Joint is RoomBorder.Joint.ExitLeft or RoomBorder.Joint.ExitRight;
+                if(step!=0 && !landing || !a.Top.Any(p=>p.Z>b.Base && p.Z+step>a.Base &&
+                    b.Top.Contains((p.X+dx,p.Y+dy,p.Z+step))))
                     throw new InvalidDataException($"Broken trim at ({x},{y}) {a.Key} to {b.Key}");
                 TrimJoints++;
             }
@@ -128,9 +136,10 @@ internal static class RoomChecks
     {
         var world=scene.Frame.World;
         var walls=world.RoomParts.Where(e=>e.Value.Standing).ToLookup(e=>(e.Value.X,e.Value.Y));
-        foreach(var part in world.RoomParts.Values)
+        foreach(var (owner,part) in world.RoomParts)
         {
             if(part.Trim is not {Timber:{Panel:true}} trim)continue;
+            float level=scene.Support(scene.Proxies[owner]);
             int seat=(part.Y+1)*16+trim.Height;
             for(int y=part.Y+1;y*16<seat;y++)
             {
@@ -143,7 +152,7 @@ internal static class RoomChecks
                     var offset=WorldPrimitives.Placement(p,p.Lift+scene.Support(p));
                     var mesh=p.Mesh!;
                     if(mesh.WorldFaces!=panel.Asset.Upright.WorldFaces ||
-                        mesh.WorldFaces.Any(f=>f.A.Y+offset.Y!=seat || f.B.Y+offset.Y!=seat || f.C.Y+offset.Y!=seat))continue;
+                        mesh.WorldFaces.Any(f=>f.A.Y+offset.Y!=seat+level || f.B.Y+offset.Y!=seat+level || f.C.Y+offset.Y!=seat+level))continue;
                     if(panel.Backing!=null)Backings++;
                     var ink=world.Paint[id];
                     for(int j=0;j<rows;j++)
@@ -179,13 +188,15 @@ internal static class RoomChecks
                 if(!hit && ink)missing++;
                 if(ink)FixturePixels++;
             }
-            int wall=world.RoomParts.Values.Where(r=>r.Course!=null &&
-                r.X*16>=s.X && r.X*16<s.X+s.Width && r.Y*16==s.Y)
-                .Select(r=>r.Course!.Value.Bottom).DefaultIfEmpty(0).Max();
-            float back=p.Front+s.Level+mesh.WorldFaces.Min(f=>Math.Min(f.A.Y,Math.Min(f.B.Y,f.C.Y)));
+            float wall=world.RoomParts.Where(e=>e.Value.Course!=null &&
+                e.Value.X*16>=s.X && e.Value.X*16<s.X+s.Width && e.Value.Y*16==s.Y)
+                .Select(e=>e.Value.Course!.Value.Bottom+scene.TerrainSupport(scene.Proxies[e.Key])).DefaultIfEmpty(0).Max();
+            float back=p.Front+scene.Support(p)+p.Lift+mesh.WorldFaces.Min(f=>Math.Min(f.A.Y,Math.Min(f.B.Y,f.C.Y)));
             if(extra!=0 || missing!=0)
                 throw new InvalidDataException($"{s.Design} at {s.X},{s.Y} has {extra} stray and {missing} missing source contacts");
-            if(wall!=0 && (back<wall || s.Depth>0 && s.Depth==p.Depth && back!=wall))
+            if(Builder.Room(s.Design)?.Mounted==true && wall==0)
+                throw new InvalidDataException($"{s.Design} at {s.X},{s.Y} has no bearing");
+            if(wall!=0 && (back<wall || (s.Depth>0 && s.Depth==p.Depth || Builder.Room(s.Design)?.Mounted==true) && back!=wall))
                 throw new InvalidDataException($"{s.Design} at {s.X},{s.Y} has back {back}, expected wall {wall}");
             Fitted++;
         }

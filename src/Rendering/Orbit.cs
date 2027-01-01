@@ -1298,7 +1298,7 @@ internal sealed partial class Survey : WorldPrimitives
                     else
                     {
                         uint gateInk=sheet?.Gate!=null?sheet.Pixel(sx,sy):0;
-                        uint trimInk=returnFace?scene.RoomPaint!.Sample(owner,p,normal):
+                        uint trimInk=returnFace?scene.RoomPaint!.Sample(owner,p,normal,foundation):
                             roomTrim?scene.Frame.World.Paint[owner].Pixel(sx,sy):0;
                         if(roomTrim && !returnFace && trim.Timber is {Start:<0} && trimInk==0)
                         {

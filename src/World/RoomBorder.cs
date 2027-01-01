@@ -10,11 +10,19 @@ internal static class RoomBorder
     internal enum Joint
     {
         Header, Partition, Shoulder, Left, Right, BendLeft, BendRight, Turn,
-        RailLeft, RailRight, Sill, EndLeft, EndRight, ExitLeft, ExitRight, Jamb, Return, Tip
+        RailLeft, RailRight, Sill, EndLeft, EndRight, ExitLeft, ExitRight, Jamb, Return, Tip, Straight
     }
     internal readonly record struct Part(Joint Joint,int South=8,int Shadow=0);
     internal static Part? Find(RoomKey key)=>(key.Sheet,key.Columns) switch {
         ("towninterior_2",32)=>key.Tile switch {
+            119=>new(Joint.Left),120=>new(Joint.Header),121=>new(Joint.Right),
+            147 or 183=>new(Joint.EndLeft,10),148 or 149=>new(Joint.Sill,10),
+            150 or 185=>new(Joint.EndRight,10),
+            151=>new(Joint.RailLeft,10),153=>new(Joint.RailRight,10),
+            180 or 181=>new(Joint.Shoulder),184=>new(Joint.Straight,10),
+            211=>new(Joint.BendLeft),212 or 213=>new(Joint.Turn),214=>new(Joint.BendRight),
+            215=>new(Joint.ExitLeft,10),216=>new(Joint.ExitRight,10),
+            247 or 248=>new(Joint.Return,10),
             825 or 827=>new(Joint.Shoulder),826 or 830=>new(Joint.Header),
             858 or 890 or 891=>new(Joint.Partition),
             829=>new(Joint.Left),831=>new(Joint.Right),
@@ -64,17 +72,37 @@ internal static class RoomBorder
         _=>new(part.South,0,false)
     };
     internal static IEnumerable<Board> Sockets(Part part)=>
+        Options(part).Concat(part.Joint==Joint.Straight?Options(new(Joint.Header)):Array.Empty<Board>())
+            .Concat(part.Joint is Joint.RailLeft or Joint.RailRight or Joint.Return
+                ?Options(part with {South=part.South+RoomLanding.Rise}):Array.Empty<Board>()).Distinct();
+    static IEnumerable<Board> Options(Part part)=>
         new[]{Socket(part,false,false),Socket(part,true,false),Socket(part,true,true)}
             .Concat(part.Joint is Joint.RailLeft or Joint.RailRight or Joint.ExitLeft or Joint.ExitRight
                 ?new Board[]{new(Height,0,false)}:Array.Empty<Board>()).Distinct();
 
-    internal static RoomPerimeter? Read(int width,int height,Func<int,int,RoomKey?> tile)
+    internal static RoomPerimeter? Read(int width,int height,Func<int,int,RoomKey?> tile,RoomLanding? landing=null)
     {
         var stamps=new Dictionary<(int,int),(RoomKey Key,Part Part)>();
         for(int y=0;y<height;y++)
         for(int x=0;x<width;x++)
             if(tile(x,y) is { } key && Find(key) is { } part)stamps[(x,y)]=(key,part);
         Joint? At(int x,int y)=>stamps.TryGetValue((x,y),out var s)?s.Part.Joint:null;
+        // The same straight stone is painted above a wall and at the
+        // front sill. Read the joint at each end of the entire run.
+        foreach(var (x,y) in stamps.Keys.ToArray())
+        {
+            if(At(x,y)!=Joint.Straight)continue;
+            int left=x,right=x;
+            while(At(left-1,y)==Joint.Straight)left--;
+            while(At(right+1,y)==Joint.Straight)right++;
+            bool rear=At(left-1,y) is Joint.Shoulder or Joint.Return or Joint.Header ||
+                At(right+1,y) is Joint.Shoulder or Joint.Return or Joint.Header;
+            for(int i=left;i<=right;i++)
+            {
+                var stamp=stamps[(i,y)];
+                stamps[(i,y)]=(stamp.Key,stamp.Part with {Joint=rear?Joint.Header:Joint.Sill});
+            }
+        }
         bool Header(int x,int y)=>At(x,y) is Joint.Header or Joint.Partition;
         if(!stamps.Keys.Any(p=>Header(p.Item1,p.Item2) && Header(p.Item1+1,p.Item2)))return null;
         var plan=new RoomPerimeter();
@@ -93,7 +121,11 @@ internal static class RoomBorder
             bool tip=part.Joint is Joint.ExitLeft or Joint.ExitRight &&
                 (At(x-1,y)==Joint.Tip || At(x+1,y)==Joint.Tip);
             bool highStart=low && (At(x-1,last)==Joint.Tip || At(x+1,last)==Joint.Tip);
-            var board=tip || raised && end>y?new Board(Height,0,false):Socket(part,rail,low && !highStart);
+            // The stair cheek starts under the elevated lip. Its lower
+            // end and the adjoining header still sit on the lower floor.
+            bool step=low && landing?.Raised(x,last)==true && !landing.Raised(x,y);
+            var fitting=step?part with {South=part.South+RoomLanding.Rise}:part;
+            var board=tip || raised && end>y?new Board(Height,0,false):Socket(fitting,rail,low && !highStart);
             bool rear=board.Offset>=Height;
             bool hidden=!rear && part.Joint is Joint.RailLeft or Joint.RailRight &&
                 At(x,last) is Joint.Left or Joint.Right or Joint.BendLeft or Joint.BendRight &&

@@ -42,6 +42,14 @@ internal static class SaloonChecks
             var p=Town(id);
             return Builder.Make(p.Id,p.Width,p.Height,p.Depth);
         }
+        var casework=Fitting(532);
+        var vials=Fitting(1423);
+        check(Town(532).Mounted && Town(1423).Mounted && Town(532).Stamp(1,1)==565 &&
+            casework.Hit(5,4,out _,out _) && !casework.Hit(4,4,out _,out _) &&
+            casework.Hit(4,5,out _,out _) && !casework.Hit(4,28,out _,out _) &&
+            vials.Hit(4,3,out _,out _) && !vials.Hit(6,3,out _,out _) &&
+            !vials.Hit(31,5,out _,out _),
+            "wall racks keep the clipped corners of the dividers and the visible gaps between bottle necks");
         var sink=Fitting(569);
         var fridge=Fitting(570);
         var cupboard=Fitting(598);

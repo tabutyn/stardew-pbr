@@ -60,34 +60,8 @@ internal static class WizardRoomArt
             ?wall(4,1)==1289 && wall(6,4)==1367 && wall(12,4)==1266 && front(12,2)==1202
             :wall(7,1)==579 && wall(2,20)==1242 && front(2,19)==1210 && front(11,9)==701;
 
-    internal const short LoftHeight=17;
-
-    internal static bool NativeStair(Func<int,int,int> back,Func<int,int,int> wall,
-        Func<int,int,int> front)=>Native(false,wall,front) &&
-        back(7,8)==1375 && back(8,8)==1374 &&
-        back(7,9)==1043 && back(8,9)==1043 &&
-        back(7,10)==1043 && back(8,10)==1043 &&
-        back(7,11)==574 && back(8,11)==575;
-
-    internal static bool LoftTile(int x,int y)=>y is >=1 and <=7 && x is >=0 and <=13 ||
-        x is 7 or 8 && y==8;
-
-    internal static WalkLevels.Grade? StairTile(int x,int y)=>x is 7 or 8 && y is 9 or 10
-        ?new((short)StairHeight(y*16),(short)StairHeight((y+1)*16),WalkLevels.GradeShape.WizardTower)
-        :null;
-
-    internal static int StairHeight(int row)
-    {
-        // The dark rows directly under each painted nosing are the
-        // front faces. Each loses one z per screen row at constant world y.
-        return LoftHeight-Math.Clamp(row-149,0,4)-Math.Clamp(row-156,0,5)-
-            Math.Clamp(row-165,0,4)-Math.Clamp(row-172,0,4);
-    }
-
     internal static readonly Fixture[] Tower=
     {
-        new(Design.MapWizardRoomShelf,2,1,2,2,new[]{532,533,564,565},Array.Empty<int>()),
-        new(Design.MapWizardRoomBottles,4,1,2,1,new[]{1423,1424},Array.Empty<int>()),
         new(Design.MapWizardRoomRack,1,2,1,6,new[]{431,433,674,736,768,800,834,864},Array.Empty<int>()),
         new(Design.MapWizardRoomRack,12,2,1,6,new[]{334,675,736,768,800,832,864},Array.Empty<int>()),
         new(Design.MapWizardRoomCauldron,2,19,3,3,new[]{1210,1211,1212,1213,1242,1243,1244,1245,1274,1275,1276,1277},Array.Empty<int>()),

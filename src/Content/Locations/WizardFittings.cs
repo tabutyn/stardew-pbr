@@ -14,14 +14,11 @@ internal sealed partial class Builder
         {
             (Design.MapWizardRoomCauldron,48,48)=>28,
             (Design.MapWizardRoomHearth,32,80)=>19,
-            (Design.MapWizardRoomShelf,32,32) or (Design.MapWizardRoomShelf,32,48) or
-                (Design.MapWizardRoomShelf,80,64)=>14,
             (Design.MapWizardRoomRack,16,96)=>88,
             (Design.MapWizardRoomTable,48,48)=>32,
             (Design.MapWizardRoomChair,16,32)=>16,
             (Design.MapWizardRoomStool,16,16)=>12,
             (Design.MapWizardRoomPedestal,16,32)=>12,
-            (Design.MapWizardRoomBottles,32,16)=>13,
             (Design.MapWizardRoomLogs,16,16)=>13,
             (Design.MapWizardRoomBarrel,16,32)=>16,
             (Design.MapWizardRoomPlanks,32,16)=>15,
@@ -52,17 +49,12 @@ internal sealed partial class Builder
             int r=(byte)ink,g=(byte)(ink>>8),blue=(byte)(ink>>16);
             return g>r+14 || blue>r+15 || r>g+35 && blue>g*.8f;
         }
-        bool largeShelf=sprite.Design==Design.MapWizardRoomShelf &&
-            (h>32 || Enumerable.Range(0,w*10).Any(i=>Painted(i%w,i/w) && DisplayInk(i%w,i/w)));
-        float shelfTop=h-(largeShelf?16:7)-2.75f;
         bool Solid(int x,int y,int z)
         {
             int row=h-1-y-z;
             if(!Painted(x,row) || !Painted(x,row-1))return false;
             return sprite.Design switch
             {
-                Design.MapWizardRoomShelf=>WizardShelf(w,h,depth,shelfTop,x,y,z,row,DisplayInk(x,row)),
-                Design.MapWizardRoomBottles=>z<=3 || y>=5 && y<=9,
                 Design.MapWizardRoomRack=>z<=9 || z<=15 && DisplayInk(x,row),
                 Design.MapWizardRoomHearth=>WizardHearth(x,y,z,row),
                 Design.MapWizardRoomTable=>WizardTable(x,y,z,row,DisplayInk(x,row)),
@@ -138,17 +130,6 @@ internal sealed partial class Builder
             left=right;
         }
         return builder.SkinMeasuredFurniture(width,height,back,paint);
-    }
-
-    static bool WizardShelf(int w,int h,int depth,float shelfTop,int x,int d,int z,int row,bool display)
-    {
-        if(d>=depth-2)return true;
-        if(row>=h-12 && row<=h-4 && d<5)return true;
-        if(z<=3)return x<8 || x>=w-8;
-        if(z>shelfTop+1)return display && d>=4 && d<10;
-        if(z>=shelfTop-1)return d>=1 && d<depth;
-        if(x<3 || x>=w-3 || d>=depth-3)return true;
-        return d>=3 && (row%8 is 0 or 1 || display || d>=7);
     }
 
     static bool WizardHearth(int x,int d,int z,int row)

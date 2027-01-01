@@ -8,7 +8,7 @@ internal sealed partial class Builder
     internal sealed record RoomProfile(Design Id,int Width,int Height,int Depth,Action<Builder> Template,
         RoomFit? Fit=null,Func<int,bool,bool>? Tile=null,bool Raised=false,bool Appliance=false,
         RoomKey? Origin=null,int Lift=0,int Surface=0,bool Tabletop=false,
-        int[]? Pattern=null,BookcaseLayout? Shelf=null,bool Freestanding=false)
+        int[]? Pattern=null,BookcaseLayout? Shelf=null,bool Freestanding=false,bool Mounted=false)
     {
         internal bool Saloon=>Tile!=null;
         internal bool Shared=>Origin!=null;
@@ -143,6 +143,8 @@ internal sealed partial class Builder
         Town(Design.RoomSteelKeg,1322,1,2,12,b=>b.SteelKeg()) with {Freestanding=true},
         Town(Design.RoomKeg,1335,1,2,16,b=>b.Cooperage(false)) with {Freestanding=true},
         Town(Design.RoomCask,1327,2,2,16,b=>b.Cooperage(true)) with {Freestanding=true},
+        Town(Design.RoomWallBooks,532,2,2,6,b=>b.WallBooks()) with {Mounted=true},
+        Town(Design.RoomWallVials,1423,2,1,6,b=>b.WallVials()) with {Mounted=true},
         Library(Design.RoomPineBookcase,577),
         Library(Design.RoomTallPineBookcase,577,true),
         Library(Design.RoomOakBookcase,579),

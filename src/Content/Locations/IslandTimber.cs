@@ -186,10 +186,11 @@ internal sealed partial class Terrain
                         z=islandStair.Z(area.Y+y);
                         next=islandStair.Z(area.Y+y+1);
                     }
-                    else if(grade.Shape==WalkLevels.GradeShape.WizardTower)
+                    else if(grade.Shape==WalkLevels.GradeShape.DoubleStair)
                     {
-                        z=WizardRoomArt.StairHeight(area.Y+y);
-                        next=WizardRoomArt.StairHeight(area.Y+y+1);
+                        int row=((area.Y+y)&15)+(grade.Top==RoomLanding.Rise?0:16);
+                        z=RoomLanding.Height(row);
+                        next=RoomLanding.Height(row+1);
                     }
                     SetIncline(index,z,next);
                 }

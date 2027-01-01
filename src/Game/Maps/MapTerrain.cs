@@ -54,6 +54,16 @@ internal static partial class MapTerrain
         return Terrain.OverlaidTentFoot(x,y,Rock,Canvas,Front);
     }
 
+    internal static RoomLanding? Landing(xTile.Map map)
+    {
+        if(map.GetLayer("Back") is not { } back)return null;
+        var sheets=map.TileSheets.Where(s=>s.SheetWidth==GuildArt.Columns &&
+            GuildArt.Sheet(s.ImageSource)).ToHashSet();
+        if(sheets.Count==0)return null;
+        return RoomLanding.Read(back.LayerWidth,back.LayerHeight,(x,y)=>
+            back.Tiles[x,y] is { } t?sheets.Contains(t.TileSheet)?t.TileIndex:int.MaxValue:-1);
+    }
+
     // Read map metadata once on the game thread. Hints only affect drawing.
     // Offline map scans and live captures run the same ownership rules.
     internal sealed record Source(xTile.Map Map,string Name,string NameOrUniqueName,string? Asset,
@@ -74,12 +84,8 @@ internal static partial class MapTerrain
         int BackTile(int x,int y)=>sprites?.Tile(x,y,"Back")??Stone(Cell(back,x,y));
         int WallTile(int x,int y)=>sprites?.Tile(x,y,"Buildings")??Stone(Cell(buildings,x,y));
         int FrontTile(int x,int y)=>sprites?.Tile(x,y,"Front")??Stone(Cell(front,x,y));
-        int WizardTile(xTile.Layers.Layer? layer,int x,int y)=>Cell(layer,x,y) is
-            {TileSheet:{SheetWidth:GuildArt.Columns} sheet} cell && GuildArt.Sheet(sheet.ImageSource)
-            ?cell.TileIndex:-1;
         string siteName=location.Name;
-        bool wizardLoft=siteName=="WizardHouse" && WizardRoomArt.NativeStair(
-            (x,y)=>WizardTile(back,x,y),(x,y)=>WizardTile(buildings,x,y),(x,y)=>WizardTile(front,x,y));
+        var landing=Landing(map);
         bool busRoad=siteName=="BusStop" && TunnelArt.NativeBusStop(BackTile,WallTile);
         bool busBluffs=busRoad && back is {LayerWidth:65,LayerHeight:30} &&
             BusStopBluffs.Native(WallTile,(x,y)=>SecondOutdoor(buildings,x,y));
@@ -282,7 +288,7 @@ internal static partial class MapTerrain
         bool gorgeSpur=westGorge!=null && Terrain.NativeGorgeSpur(IslandStone,BackTile);
         // Decide for the whole location, even when a small capture
         // contains only a regular cliff beside a measured landing.
-        fixedTerraces=walkPlan!=null || wizardLoft || fourCornersPassages || islandNorth ||
+        fixedTerraces=walkPlan!=null || landing!=null || fourCornersPassages || islandNorth ||
             islandSouth || islandEast || tracks.Runs.Count>0 || backwoods!=null || forestRim ||
             quarryShoulder || quarryRim || westGorge!=null;
         bool QuarrySand(int x,int y)=>
@@ -546,10 +552,10 @@ internal static partial class MapTerrain
             short? nativeWalk=(farmBasin??groveFloor)?[mapIndex] is >=0 and short datum?datum:null;
             WalkLevels.NativeStair? nativeStair=null;
             WalkLevels.Grade? nativeGrade=islandSouthSteps && nativeCliff?IslandSouthSteps.At(x,y):null;
-            if(wizardLoft && dry)
+            if(landing!=null && dry)
             {
-                nativeGrade=WizardRoomArt.StairTile(x,y);
-                if(WizardRoomArt.LoftTile(x,y))nativeWalk=WizardRoomArt.LoftHeight;
+                nativeGrade=landing.Grade(x,y);
+                if(landing.Raised(x,y))nativeWalk=RoomLanding.Rise;
             }
             else if(fourCornersPassages && nativeCliff)
             {

@@ -40,6 +40,8 @@ internal static class FixtureChecks
             else if(color)missing++;
             else if(hit)extra++;
         }
+        if(Builder.Room(site.Model)?.Mounted==true && extra+missing!=0)
+            throw new InvalidDataException($"{site}: mounted outline has {extra} stray and {missing} missing pixels");
         if(rigid)
         {
             if(common+extra!=aligned || common+missing!=aligned)
@@ -102,7 +104,7 @@ internal static class FixtureChecks
             Inspected++;
             Pixels+=painted;
             if(extra+missing>0)throw new InvalidDataException($"{site}: {missing} missing pixels, {extra} outside alpha");
-            if(details || Builder.Room(site.Model)?.Freestanding==true)Outline(name,site,mesh,ink,details);
+            if(details || Builder.Room(site.Model) is {Freestanding:true} or {Mounted:true})Outline(name,site,mesh,ink,details);
             var blockers=new Dictionary<int,int>();
             for(int row=0;row<mesh.Depth;row++)
             for(int x=0;x<mesh.Width;x++)

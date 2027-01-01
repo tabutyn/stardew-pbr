@@ -19,17 +19,19 @@ internal static class WizardRoomChecks
             (7,8)=>1375,(8,8)=>1374,(7,11)=>574,(8,11)=>575,
             (7 or 8,9 or 10)=>1043,_=>-1
         };
-        check(WizardRoomArt.NativeStair(StairBack,TowerWall,TowerFront) &&
-            !WizardRoomArt.NativeStair((x,y)=>x==7 && y==10?-1:StairBack(x,y),TowerWall,TowerFront),
-            "only the complete native stair and both landings establish the Wizard loft");
-        var edges=Enumerable.Range(144,33).Select(WizardRoomArt.StairHeight).ToArray();
+        var flight=RoomLanding.Read(14,25,StairBack)!;
+        check(flight!=null && RoomLanding.Read(14,25,(x,y)=>x==7 && y==10?-1:StairBack(x,y))==null,
+            "only the complete double stair and both landings establish a loft");
+        var edges=Enumerable.Range(0,33).Select(RoomLanding.Height).ToArray();
         check(edges[0]==17 && edges[^1]==0 && edges.Zip(edges.Skip(1),(a,b)=>a-b).All(v=>v is 0 or 1) &&
             edges[5]==17 && edges[9]==13 && edges[12]==13 && edges[17]==8 &&
             edges[21]==8 && edges[25]==4 && edges[28]==4,
             "the four native stair risers are vertical and separated by flat treads");
-        check(WizardRoomArt.LoftTile(1,7) && WizardRoomArt.LoftTile(8,8) &&
-            !WizardRoomArt.LoftTile(6,8) && WizardRoomArt.StairTile(7,9)!.Value.Bottom==
-            WizardRoomArt.StairTile(8,10)!.Value.Top && WizardRoomArt.StairTile(7,11)==null,
+        int Raised(int x,int y)=>x is >2 and <13 && y is >2 and <10?123:StairBack(x-2,y-2);
+        var shifted=RoomLanding.Read(18,30,Raised)!;
+        check(shifted.Raised(2,9) && shifted.Raised(10,10) && shifted.Raised(8,2) &&
+            !shifted.Raised(8,10) && !shifted.Raised(8,1) && shifted.Grade(9,11)!.Value.Bottom==
+            shifted.Grade(10,12)!.Value.Top && shifted.Grade(9,13)==null,
             "the Wizard stair joins both upper floor and lower floor and excludes the side cutouts");
 
         Structure Fixture(Design design,int w,int h)

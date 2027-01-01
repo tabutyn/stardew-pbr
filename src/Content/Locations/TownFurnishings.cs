@@ -86,6 +86,32 @@ internal sealed partial class Builder
         Box(1,14,8,9,30,34);
     }
 
+    void WallBooks()
+    {
+        // Rounded one-pixel corners around the open, divided case.
+        Box(5,28,5,6,4,22);
+        Box(5,28,0,5,3,5);
+        Box(5,28,0,5,20,22);
+        foreach(int x in new[]{4,28})Box(x,x+1,0,6,4,21);
+        Box(5,28,0,5,11,12);
+        Box(15,17,0,5,5,20);
+        foreach(int z in new[]{5,12})
+        foreach(int x in new[]{6,8,11,13,17,20,22,25})
+            Box(x,x+1.85f,1+(x%3)*.4f,5,z,z+5+(x+z)%2);
+    }
+
+    void WallVials()
+    {
+        Box(2,31,0,6,3,5);
+        foreach(int x in new[]{1,31})Box(x,x+1,0,5,4,5);
+        Box(3,30,5,6,5,6);
+        foreach(int x in new[]{4,7,10,13,16,19,23,26,27})
+        {
+            Box(x-1,x+2,1,5,5,7);
+            Box(x,x+2,2,5,7,8);
+        }
+    }
+
     void DishRack()
     {
         // The china rack has clear margins on all four sides. Its two
@@ -302,6 +328,14 @@ internal static class RoomFinish
                 if(front)return 0;
                 if(top && z>=6)return Ink(design==Design.RoomAmberBooks?7:10,1);
                 return Ink(design==Design.RoomAmberBooks?8:9,z switch {0=>11,1=>10,2=>9,3=>8,4=>7,5=>5,_=>3});
+            case Design.RoomWallBooks:
+                if(front && d<5)return 0;
+                if(d>=5 || x is 4 or 28 or 15 or 16)return Ink(6,8);
+                if(z is 3 or 4 or 11 or >=20)return Ink(10,5);
+                return Ink(Math.Clamp(x,6,26),z>=12?13:23);
+            case Design.RoomWallVials:
+                if(z<5)return Ink(6,10);
+                return Ink(Math.Clamp(x,3,29),z>=7?4:6);
             case Design.RoomDishRack:
                 if(front && d<7)return 0;
                 if(top && z>=19)return Ink(Math.Clamp(x,5,26),5+((d-3)/2));

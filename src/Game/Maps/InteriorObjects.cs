@@ -17,7 +17,7 @@ internal sealed partial class MapBuildings
     // A fitting can be split between Buildings, Front and an upper
     // foreground layer. Its atlas drawing, including every row and column,
     // must survive the map edit. Back alone is never evidence for a prop.
-    internal void RegisterFurnishings(xTile.Map map)
+    internal void RegisterFurnishings(xTile.Map map,RoomPerimeter? plan)
     {
         var layers=map.Layers.Where(l=>l.Id.StartsWith("Buildings") ||
             TerrainSpriteMap.Foreground(l.Id)).ToArray();
@@ -70,6 +70,18 @@ internal sealed partial class MapBuildings
             .ThenByDescending(c=>c.Value.Profile.Width*c.Value.Profile.Height).ThenBy(c=>c.Key.Design))
         {
             int lift=profile.Lift;
+            // The back of a hanging fitting must touch a complete
+            // wall course across its width. Lift along the game camera
+            // so each source pixel stays registered to its original ray.
+            if(profile.Mounted)
+            {
+                if(plan==null || !plan.Faces.TryGetValue((site.Left/16,site.Top/16),out var bearing))continue;
+                if(Enumerable.Range(0,profile.Width/16).Any(i=>
+                    !plan.Faces.TryGetValue((site.Left/16+i,site.Top/16),out var span) ||
+                    span.Bottom!=bearing.Bottom))continue;
+                lift=bearing.Bottom+profile.Depth-site.Bottom;
+                if(lift<0)continue;
+            }
             if(profile.Tabletop && !surfaces.TryGetValue((site.Left,site.Top),out lift))continue;
             IEnumerable<(int,int,RoomKey)> Stamps()
             {
