@@ -258,8 +258,8 @@ internal sealed class Scene
     internal readonly Emitter[] WallLights=Array.Empty<Emitter>();
     internal readonly int WallHeight,CeilingHeight;
     internal int PanelHeight=>CeilingHeight-CeilingPanel.Drop;
-    internal IEnumerable<Emitter> FixedLights=>WallLights.Concat(Frame.World.CeilingCenters.SelectMany(
-        center=>CeilingPanel.Samples(center,RenderSettings.Current.Ceiling,PanelHeight)));
+    internal IEnumerable<Emitter> FixedLights=>WallLights.Concat(Frame.World.Panels(RenderSettings.Current.Ceiling).SelectMany(
+        panel=>CeilingPanel.Samples(panel,RenderSettings.Current.Ceiling,PanelHeight)));
     internal readonly WorldRenderer World;
     public readonly Terrain? Terrain;
     public readonly Reflections? Water;
@@ -808,7 +808,7 @@ internal sealed class Scene
         Frame = frame;
         int rise=Math.Max(frame.World.WallRise,frame.World.RoomTrim.Values.Select(t=>t.Height).DefaultIfEmpty().Max());
         WallHeight=rise>0?rise:RoomTransport.Height;
-        bool building=frame.Indoors && (rise>0 || frame.World.CeilingCenters.Length>0);
+        bool building=frame.Indoors && (rise>0 || frame.World.CeilingRooms.Length>0);
         CeilingHeight=WallHeight+(building?CeilingPanel.Clearance:0);
         Windows=WindowLight.Read(frame);
         World=new(this);

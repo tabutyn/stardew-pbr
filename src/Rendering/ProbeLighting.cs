@@ -216,7 +216,7 @@ internal sealed unsafe partial class ShadowDevice
            Vector3.DistanceSquared(lastBeam,sky.Beam)>.0004f ||
            (lastBeam==default)!=(sky.Beam==default) ||
            sky.Beam!=default && Vector3.DistanceSquared(lastDir,sky.Direction)>
-               (data.Windows.Count>0 && sky.PreviewMinutes.HasValue?0f:.0016f))
+               (data.Windows.Count>0?.0000001f:.0016f))
         {
             lastExposure=sky.OutdoorExposure;lastScreens=ScreenPower(data);
             lastWindowSky=sky.WindowSky;lastWindowGround=sky.WindowGround;
@@ -496,15 +496,23 @@ internal sealed unsafe partial class ShadowDevice
         number(U("inspectLight"),(int)Inspect);
         void Sample(int unit,Image map){Unit(unit);bindTexture(Texture,active?map.Id:field.Id);}
         Sample(9,geometry);Sample(10,spread);Sample(11,nearBounce);
+        bool dual=false;
+        number(U("gridRoom"),active && Lattice!=null && !flatOutdoor && data.World?.Frame.Indoors==true &&
+            !data.Sky.Underground && (Inspect is LightInspection.Combined or LightInspection.Bounce)?1:0);
         if(volumeReady && (!flatOutdoor || data.WindowActors.Length>0) && Lattice is { } grid && Inspect!=LightInspection.Send)
         {
             var l=grid.Layers[0];
             four(U("volumeRegion"),publishedRegion.Left,publishedRegion.Top,publishedRegion.Right,publishedRegion.Bottom);
-            Vec("volumePack",new(Quality.Columns,Quality.Rows,0));
+            float blend=FieldBlend(Environment.TickCount64-volumeSwap,previousField,volumePass,grid.Planes.Length);
+            PendingLights|=blend<1;
+            dual=previousField && blend<1;
+            Vec("volumePack",new(Quality.Columns,Quality.Rows,blend));
+            number(U("previousGrid"),dual?1:0);
+            Vec("sliceReuse",new(volumePass,Quality.Levels-1,descending?1:0));
             Vec("volumeCount",new(l.X,l.Y,l.Z));Vec("volumeLow",grid.Low+new Vector3(grid.Phase(0),0));Vec("volumeSpan",grid.Span);
             Sample(14,published);
         }
         else {Vec("volumeCount",default);Sample(14,outgoing);}
-        Sample(15,nearDirection);
+        Sample(15,dual?building:nearDirection);
     }
 }

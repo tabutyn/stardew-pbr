@@ -83,7 +83,7 @@ internal static class IndoorChecks
             "window cuts retain the rear and front trim tops above the pane and crossbar");
         check(room.WallHeight==48 && room.CeilingHeight==72 && room.PanelHeight==66,
             "the wall caps, isolated lamp and ceiling have separate elevations");
-        var tall=new Scene(room.Frame with {World=new WorldGeometry {WallRise=64,CeilingCenters=new[]{new Vector2(80,80)}}});
+        var tall=new Scene(room.Frame with {World=new WorldGeometry {WallRise=64,CeilingRooms=new[]{new CeilingRoom(new(80,80),new(160,160))}}});
         check(tall.CeilingHeight==88 && tall.FixedLights.Where(l=>l.Ceiling).All(l=>l.Point.Z==82) &&
             ProbeLattice.Create(tall,tall.World.Landscape.Value).Span.Z==88,
             "a higher course outside the crop raises the panel and probe ceiling together");
@@ -112,6 +112,33 @@ internal static class IndoorChecks
               layouts.Select(set=>set[0].Point).Distinct().Count()==layouts.Length &&
               !CeilingPanel.Samples(center,light with {Power=0}).Any(),
               "four distinct ceiling footprints conserve RGB power and power zero removes every source");
+        var floorTiles=(from y in Enumerable.Range(0,10) from x in Enumerable.Range(0,12)
+                        where y>=4 || x<3 select (X:x,Y:y)).ToHashSet();
+        var mount=CeilingPanel.Rooms(floorTiles,true).Single();
+        foreach(int n in new[]{1,2,3})
+        {
+            var setting=light with {Grid=n,Size=96};
+            var panels=mount.Place(setting).ToArray();
+            var sockets=panels.SelectMany(p=>CeilingPanel.Samples(p,setting,CeilingPanel.Height)).ToArray();
+            check(panels.Length==n*n && panels.Select(p=>p.Center.X).Distinct().Count()==n &&
+                panels.Select(p=>p.Center.Y).Distinct().Count()==n && sockets.Length==4*n*n &&
+                sockets.All(s=>floorTiles.Contains(((int)s.Point.X/16,(int)s.Point.Y/16))) &&
+                Vector3.Distance(sockets.Aggregate(Vector3.Zero,(sum,e)=>sum+e.Color),light.Color*1.25f)<1e-5f &&
+                panels.All(a=>panels.All(b=>a==b || Vector2.Distance(a.Center,b.Center)>=a.Size+3)),
+                $"{n} by {n} isolated panels stay separated, avoid the missing corner and share one room budget");
+        }
+        var bedroom=new CeilingRoom(new(96,120),new(160,144));
+        var array=bedroom.Place(new CeilingLamp {Grid=3,Size=96}).ToArray();
+        check(array.All(p=>p.Center.Y-p.Size*.5f>=CeilingPanel.Height && p.Center.Y+p.Size*.5f<=176) &&
+              array.Max(p=>p.Center.Y)-array.Min(p=>p.Center.Y)>70,
+              "a large three-by-three ceiling array clears wall trim while spanning the starter room");
+        var reference=new MountedPanel(new(64,64),24,1);
+        float total=reference.Density(light,1)*24*24;
+        check(reference.Density(light,1)*.16f is >.929f and <.931f && Enum.GetValues<CeilingShape>().All(shape=>
+            new[]{4,17,24,96}.All(d=>{
+                var small=reference with {Size=d,Share=1f/9};
+                return Math.Abs(9*small.Density(light with {Shape=shape},1)*small.Mask(shape).Sum()-total)<.01f;
+            })), "emitter surface radiance is referenced to direct irradiance and integrates to the same power for thin or split panels");
         var block=new MeshBuilder();
         block.Quad(new(0,16,0),new(32,16,0),new(32,16,16),new(0,16,16));
         var land=new OutsideGround(8,8,new(0,0,1f/32,1f/32),Enumerable.Repeat(Vector4.One,64).ToArray())

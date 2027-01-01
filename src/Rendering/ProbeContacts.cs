@@ -39,29 +39,19 @@ internal sealed partial class ProbeSolids
         Add(index,new(point,art.IsFarmer?2:1),new(pigment,material.Metal),new(n,material.Rough));
     }
 
-    void Panel(Vector2 center,float height,CeilingLamp lamp)
+    void Panel(MountedPanel panel,float height,CeilingLamp lamp)
     {
-        int z=(int)MathF.Floor((height-lattice.Low.Z));
+        int z=(int)MathF.Floor(height-lattice.Low.Z);
         if((uint)z>=Z)return;
-        float radius=lamp.Size*.5f;
-        for(int y=Math.Max(0,(int)((center.Y-radius)));y<Y && y<center.Y+radius;y++)
-        for(int x=Math.Max(0,(int)((center.X-radius)));x<X && x<center.X+radius;x++)
+        var mask=panel.Mask(lamp.Shape);
+        var radiance=lamp.Color*panel.Density(lamp,power);
+        int x0=(int)(panel.Center.X-panel.Size*.5f),y0=(int)(panel.Center.Y-panel.Size*.5f);
+        for(int y=Math.Max(0,y0);y<Y && y<y0+panel.Size;y++)
+        for(int x=Math.Max(0,x0);x<X && x<x0+panel.Size;x++)
         {
-            var at=new Vector2(x+.5f,y+.5f);
-            var q=Vector2.Abs(at-center)/radius;
-            float d=lamp.Shape switch {
-                CeilingShape.Strip=>Math.Max(q.X,q.Y/.22f),
-                CeilingShape.Twin=>Math.Max(q.X,Math.Abs(q.Y-.30f)/.18f),
-                CeilingShape.Ring=>Math.Abs(q.Length()-.59f)/.18f,
-                _=>Math.Max(q.X,q.Y)};
-            if(d>1 || !Region.Contains(x,y))continue;
-            // The four direct-light samples share the panel's total power.
-            // Keep the emitted energy constant when changing its area.
-            float fraction=lamp.Shape switch {
-                CeilingShape.Strip=>.22f,CeilingShape.Twin=>.36f,CeilingShape.Ring=>.334f,_=>1};
-            float density=CeilingPanel.Width/lamp.Size;
-            var radiance=lamp.Color*(power*density*density/fraction);
-            Add(Cell(x,y,z),new(at.X,at.Y,height,3),new(radiance,0),new(-Vector3.UnitZ,1));
+            float coverage=mask[x-x0+(y-y0)*panel.Size];
+            if(coverage<=0 || !Region.Contains(x,y))continue;
+            Add(Cell(x,y,z),new(x+.5f,y+.5f,height,3),new(radiance*coverage,0),new(-Vector3.UnitZ,1));
         }
     }
 
@@ -90,9 +80,9 @@ internal sealed partial class ProbeSolids
         if(lamp!=null && gain>0)
         {
             var scene=data.World!;
-            foreach(var center in scene.Frame.World.CeilingCenters)
-                if(data.Fixtures.Any(e=>e.Ceiling && Vector2.DistanceSquared(center,new(e.Point.X,e.Point.Y))<=lamp.Size*lamp.Size*.25f))
-                    Panel(center,scene.PanelHeight,lamp);
+            foreach(var panel in scene.Frame.World.Panels(lamp))
+                if(data.Fixtures.Any(e=>e.Ceiling && Vector2.DistanceSquared(panel.Center,new(e.Point.X,e.Point.Y))<=panel.Size*panel.Size*.25f))
+                    Panel(panel,scene.PanelHeight,lamp);
         }
         return true;
     }

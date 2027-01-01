@@ -674,6 +674,17 @@ internal static class ProbeChecks
         packet.Landscape=new[]{new ModelInstance(mesh,new(0,32,0))};
         var dawn=Study(255,8,LightInspection.Direct);
         var morningSend=Study(255,8,LightInspection.Send);
+        var beamEdge=new List<int>();
+        for(int i=0;i<=4;i++)
+        {
+            var shifted=(Vector4[])cutaway.Clone();
+            shifted[0].X+=i*.25f;
+            packet.Windows=new(shifted);
+            var shiftedBeam=Study(255,8,LightInspection.Direct);
+            beamEdge.Add((int)(shiftedBeam[90*w+154]&255));
+        }
+        check(beamEdge.Zip(beamEdge.Skip(1)).All(pair=>pair.First>pair.Second) && beamEdge[^1]==0,
+            $"a moving window casts a continuous fractional edge ({string.Join(", ",beamEdge)})");
         check((dawn[90*w+162]&255)>0 && (dawn[96*w+162]&255)==0 && (dawn[112*w+162]&255)==0 &&
             (dawn[102*w+162]&255)>0 && (morningSend[90*w+162]&255)>0,
             "morning sun enters the cutaway, preserves the mullion and reaches the probe sender");
@@ -857,7 +868,7 @@ internal static class ProbeChecks
             "a partition stops diffuse window light before it reaches the next room");
         // A real panel remains the only source at night. Test the same
         // room emitters used by both the orbit and walking camera.
-        kitchen.Frame.World.CeilingCenters=new[]{new Vector2(160,140)};
+        kitchen.Frame.World.CeilingRooms=new[]{new CeilingRoom(new(160,140),new(320,160))};
         packet.Sky=Sky.Interior;
         var ceilingRig=new OrbitLight(kitchen,packet.Sky,packet.Source);
         ceilingRig.Emitters(packet,1);
@@ -900,7 +911,7 @@ internal static class ProbeChecks
         packet=new GpuFrame();
         try
         {
-            var roomData=new WorldGeometry {CeilingCenters=new[]{new Vector2(160,93)}};
+            var roomData=new WorldGeometry {CeilingRooms=new[]{new CeilingRoom(new(160,93),new(320,160))}};
             roomData.RoomTrim[1]=new(48,false,Strip:new(0,8,16,South:8));
             var pane=(Vector4[])paneData.Clone();
             pane[0]=new(152,128,48,0);
@@ -908,9 +919,9 @@ internal static class ProbeChecks
             var testRoom=new Scene(new Frame(w,h,Enumerable.Repeat((byte)128,w*h*3).ToArray(),new int[w*h],
                 new[]{new Sprite(Kind.Ground,0,0,w,h),new Sprite(Kind.Prop,152,112,16,16)},Array.Empty<Vector2>())
                 {Indoors=true,World=roomData});
-            void IsolatedCeiling(int power)
+            void IsolatedCeiling(int power,int grid=1)
             {
-                RenderSettings.Current=new(){IsolateCeiling=true,Fixtures=false,Ceiling=new(){Power=power}};
+                RenderSettings.Current=new(){IsolateCeiling=true,Fixtures=false,Ceiling=new(){Power=power,Grid=grid}};
                 packet.Begin(testRoom,Array.Empty<Cutout>(),w,h,new(160,92,22),noonOutside,
                     Vector3.One,Vector3.UnitZ,true);
                 Array.Copy(original,packet.Data,w*h);
@@ -927,6 +938,23 @@ internal static class ProbeChecks
             var lit=read(target);
             check(Channel(lit[w*93+160],0)>200 && Channel(lit[w*93+146],0)<190,
                 "the isolated ceiling shows the actual square above its center with a finite footprint");
+            // Room() uses y=48..79 for a projecting wall. Keep the whole
+            // layout over floor where the test's vertical camera has receivers.
+            var originalRooms=roomData.CeilingRooms;
+            roomData.CeilingRooms=new[]{new CeilingRoom(new(160,128),new(320,96))};
+            foreach(int grid in new[]{2,3})
+            {
+                IsolatedCeiling(100,grid);
+                var layout=read(target);
+                var panels=roomData.Panels(packet.Settings.Ceiling).ToArray();
+                check(packet.Fixtures.Count==4*grid*grid && panels.Length==grid*grid &&
+                      panels.All(p=>Channel(layout[(int)p.Center.Y*w+(int)p.Center.X],0)>90) &&
+                      Channel(layout[128*w+160],0)<Channel(lit[93*w+160],0) &&
+                      Math.Abs(packet.Fixtures.Sum(e=>e.Color.X)-.16f)<.001f,
+                    $"{grid} by {grid} panels all appear and share the original fixture budget");
+            }
+            roomData.CeilingRooms=originalRooms;
+            IsolatedCeiling(100);
             foreach(var mode in new[]{LightImage.Sending,LightImage.Received,LightImage.Ceiling})
             {
                 gpu.Watch(mode,40,24);
@@ -1044,6 +1072,10 @@ internal static class ProbeChecks
             for(int i=0;i<=2*ProbeLattice.Schedule.Length && gpu.CubeView==null;i++)Draw();
             int Hits(int type)=>gpu.CubeView!.Targets.Sum(face=>face?.Count(v=>(v&15)==type)??0);
             check(Hits(8)>0 && Hits(9)>0 && Hits(4)==0,"the active probe sees the body and isolated panel in world space");
+            var firstHit=gpu.CubeView!;
+            float lampRed=Enumerable.Range(0,6).Where(i=>firstHit.Faces[i]!=null)
+                .SelectMany(i=>firstHit.Faces[i]!.Where((_,j)=>(firstHit.Targets[i]![j]&15)==9)).Max(p=>p.X);
+            check(lampRed is >.928f and <.932f,$"the 24 px 100% panel reads calibrated red in first hit ({lampRed:F4})");
             IsolatedCeiling(0);
             for(int i=0;i<=2*ProbeLattice.Schedule.Length && gpu.CubeView==null;i++)Draw();
             check(Hits(8)==0 && Hits(9)==0 && gpu.CubeView!.Faces.All(f=>f==null || f.All(p=>p.X+p.Y+p.Z==0)) &&

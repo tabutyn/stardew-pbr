@@ -50,6 +50,7 @@ Use `dotnet run --project tests/Tests.csproj -c Release -- --gpu-check` in a har
 
 | Task | Status | Owner | Branch or PR | Notes |
 | --- | --- | --- | --- | --- |
+| Bedroom light transitions and ceiling arrays | Verified locally | Windows | windows/sunlit-bounce | Fractional sunlight, fitted panels and gradual display of the grid return. See RENDERING.md for the two 7:30 AM comparisons. |
 | Native surface probes and world grid | Verified locally | Windows | windows/sunlit-bounce | Surface and volume exchange, map addresses and live grid controls. See RENDERING.md for seven bedroom measurements. Remaining limits include subpixel contacts, neutral unpainted sides, warmup after recapture and four dark farmer pixels at quarter density. |
 | Farmer and isolated ceiling transport | Ready for review | Windows | windows/sunlit-bounce on 20c0bc18 | Posed bodies and isolated panels participate in first hits and returned light. Passed 3,390 Release checks and 193 focused GTX 1080 checks including red/blue returns, blackout and wall occlusion (628 open, 0 closed). The moving pose can still change during a sweep. Per-texel surface exchange is proposed in RENDERING.md. |
 | Full resolution 3D probes | Ready for review | Windows | windows/sunlit-bounce on e2a65bdd | Streamed 134 slices across seven grids. 3,390 Release checks and 242 GPU checks passed. GTX 1080 morning bedroom measured 1.94 s GPU and 2.57 s elapsed per sweep, 263.8 MiB of grid textures with the inspector. Verified L6 yard and floor hits and L0 Z selection. Local build. |

@@ -62,7 +62,7 @@ internal sealed partial class OrbitMenu : IClickableMenu,IDisposable
     float returnTime;
     internal bool ReturningToPbr=>returning || Closed;
     double lastPulse;
-    int lastGameMinute=-1;
+    float lastGameMinute=-1;
     internal int? HudMinutes {get;private set;}
     internal bool ShowingPreview=>visible!=null;
 
@@ -410,9 +410,9 @@ internal sealed partial class OrbitMenu : IClickableMenu,IDisposable
         // A null preview stays null throughout a live day. Sample the
         // advancing clock too, without redrawing an idle, paused orbit.
         var preview=LocalSky.PreviewTime;
-        int minute=(int)LocalSky.GameMinutes;
+        float minute=LocalSky.GameMinutes;
         if(target.Channel==DisplayMode.Lit &&
-            (lighting.PreviewMinutes!=preview || preview==null && minute!=lastGameMinute))
+            (LocalSky.Animating || lighting.PreviewMinutes!=preview || preview==null && Math.Abs(minute-lastGameMinute)>.05f))
         {
             lastGameMinute=minute;
             daylight=LocalSky.Read(Game1.currentLocation);

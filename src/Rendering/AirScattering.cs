@@ -100,8 +100,7 @@ float paneAir(vec3 p,vec3 axis,float reach,vec3 a,vec3 b,vec3 da,vec3 db) {
 // Only needed when the projections of two different windows overlap.
 // Test their union at each sample to avoid counting the same light twice.
 float sunVisibility(vec3 point,vec3 axis,vec3 startA,vec3 startB,vec3 slopeA,vec3 slopeB,float d) {
-    if(throughPane(point+axis*d,false)==0.)return 0.;
-    return airDepth(startA,startB,slopeA,slopeB,d);
+    return throughPane(point+axis*d,false)*airDepth(startA,startB,slopeA,slopeB,d);
 }
 float overlappingPanes(vec3 point,vec3 axis,float reach,vec3 startA,vec3 startB,vec3 slopeA,vec3 slopeB) {
     float stepSize=reach/24.;

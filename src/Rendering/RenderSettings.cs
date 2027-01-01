@@ -38,25 +38,25 @@ internal sealed record RenderSettings
     internal const int Dawn=360,LastTime=26*60,TimeStep=10;
     internal int? PreviewMinutes {get;init;}
     internal const double SweepSeconds=12, TravelSeconds=1.15;
-    internal readonly record struct Travel(int From,double Start,double Duration);
+    internal readonly record struct Travel(double From,double Start,double Duration);
     internal Travel? Transition {get;init;}
     internal double? SweepStart {get;init;}
     internal bool Sweeping=>SweepStart.HasValue;
 
     // Sample the same triangle wave on the game thread for the menu and
     // each renderer. Skip missed poses instead of queuing shadow passes.
-    internal int? TimeAt(double seconds)
+    internal int? TimeAt(double seconds)=>SolarTime(seconds) is double m?(int)Math.Round(m):null;
+    internal double? SolarTime(double seconds)
     {
         if(Transition is { } motion && PreviewMinutes is int to)
         {
             double t=Math.Clamp((seconds-motion.Start)/motion.Duration,0,1);
             t=t*t*(3-2*t);
-            return motion.From+(int)Math.Round((to-motion.From)*t);
+            return motion.From+(to-motion.From)*t;
         }
         if(SweepStart is not double start)return PreviewMinutes;
         double phase=Math.Max(0,seconds-start)%(2*SweepSeconds)/SweepSeconds;
-        // Sample the nearest in-game minute at presentation cadence.
-        return Dawn+(int)Math.Round((1-Math.Abs(1-phase))*(LastTime-Dawn));
+        return Dawn+(1-Math.Abs(1-phase))*(LastTime-Dawn);
     }
     internal RenderSettings ToggleSweep(double seconds)=>
         Sweeping?this with {Transition=null,SweepStart=null,PreviewMinutes=TimeAt(seconds)}:
@@ -78,7 +78,13 @@ internal sealed record RenderSettings
         // The clock stops at 2 AM. Wrapping overnight must never rewind
         // through a full sunny day or briefly relight a dark room.
         if(from==to || (earlier?to>now:to<now))return result;
-        return result with {Transition=new(from,seconds,fine?.22:TravelSeconds)};
+        return result with {Transition=new(SolarTime(seconds)??from,seconds,fine?.22:TravelSeconds)};
+    }
+    internal RenderSettings Scrub(int minutes,double seconds,float live)
+    {
+        int to=Math.Clamp(minutes,Dawn,LastTime);
+        if(PreviewMinutes==to)return this;
+        return this with {PreviewMinutes=to,SweepStart=null,Transition=new(SolarTime(seconds)??live,seconds,.14)};
     }
     internal RenderSettings WithTime(int? minutes)
     {

@@ -6,6 +6,8 @@ internal static class LocalSky
 {
     internal static double Seconds=>Game1.currentGameTime?.TotalGameTime.TotalSeconds??0;
     internal static int? PreviewTime=>RenderSettings.Current.TimeAt(Seconds);
+    internal static bool Animating=>RenderSettings.Current.Sweeping ||
+        RenderSettings.Current.Transition is {} t && Seconds<=t.Start+t.Duration+.08;
     internal static float GameMinutes=>Sky.Minutes(Game1.timeOfDay)+
         Math.Clamp(10f*Game1.gameTimeInterval/Math.Max(1,Game1.realMilliSecondsPerGameTenMinutes),0,10);
 
@@ -31,6 +33,9 @@ internal static class LocalSky
     {
         float cloud=here.IsLightningHere()?1:here.IsRainingHere()||here.IsGreenRainingHere()?.9f:
             here.IsSnowingHere()?.78f:here.IsDebrisWeatherHere()?.35f:0;
+        if(RenderSettings.Current.SolarTime(Seconds) is double time)
+            return Sky.At((float)time,Sky.Minutes(Game1.getStartingToGetDarkTime(here)),
+                Sky.Minutes(Game1.getTrulyDarkTime(here)),0,0) with {PreviewMinutes=preview};
         return Sky.Outdoor(GameMinutes,Sky.Minutes(Game1.getStartingToGetDarkTime(here)),
             Sky.Minutes(Game1.getTrulyDarkTime(here)),cloud,here.IsRainingHere()||here.IsGreenRainingHere()?1:0,preview);
     }

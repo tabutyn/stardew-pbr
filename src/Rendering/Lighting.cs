@@ -120,7 +120,7 @@ internal sealed partial class Lighting
     }
     Options? cache;
     float panelGain;
-    float PanelGain(Sky? sky)=>map.Frame.World.CeilingCenters.Length==0?1:CeilingPanel.Gain(sky.GetValueOrDefault());
+    float PanelGain(Sky? sky)=>map.Frame.World.CeilingRooms.Length==0?1:CeilingPanel.Gain(sky.GetValueOrDefault());
     readonly Reconstruction calibration;
     float[]? meshDepth;
     public Lighting(Scene scene,bool? parallel=null)

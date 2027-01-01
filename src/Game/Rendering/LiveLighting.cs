@@ -785,7 +785,7 @@ internal sealed class LiveLighting
                     .WithImpact(renderer.Scene,clock)??default;
                 var update=ready?.Next(renderer.Scene,v,seconds,fishing,shapes,lanternPosition)??LightUpdate.Full;
                 if(v.Mode==DisplayMode.Lit &&
-                    (refreshSky || ready?.Sky?.PreviewMinutes!=LocalSky.PreviewTime))update=LightUpdate.Full;
+                    (refreshSky || LocalSky.Animating || ready?.Sky?.PreviewMinutes!=LocalSky.PreviewTime))update=LightUpdate.Full;
                 if(update==LightUpdate.Ripples)
                 {
                     var shownWindow=ready!;

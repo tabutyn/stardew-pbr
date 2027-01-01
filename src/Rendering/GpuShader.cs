@@ -90,9 +90,9 @@ uniform vec3 orb; // physical radius, luminous core radius, image stretch or zer
 uniform vec4 rect, params, localGrid, sunSize;
 "+Lookup+Gather+WindowLight.Shader+@"
 uniform int count, fixedCount, reflectorCount, preview, crop, occlude, aoPercent, inspectAO, windowRoom;
-uniform vec4 ceilingSource; // count, elevation, width, footprint
+uniform vec4 ceilingSource; // count, elevation, reserved, footprint
 uniform vec3 panelColor;
-uniform vec3 panelCenters[32];
+uniform vec4 panelCenters[32]; // center, fitted width, radiance per color unit
 vec4 field(vec2 p, float channel) {
     return SAMPLE(receivers,(p*vec2(6.0,1.0)+vec2(channel+.5,.5))/dims.xy);
 }
@@ -352,13 +352,18 @@ void main() {
         vec3 skyLight=skyRadiance*skyView*clamp(.5+.5*face.z,0.,1.);
         bounce+=skyLight;
         moment+=vec4(0.,0.,.5,1.)*dot(skyLight,vec3(.2126,.7152,.0722));
+        // Enclosed rooms start with their direct illumination. The chart
+        // sees across cutaway walls and overestimates their indirect term.
+        // Fade in just the measured return, leaving the sun and lamps live.
+        if(gridRoom!=0){bounce=vec3(0.);moment=vec4(0.);}
         // Match the surface gather on the exposed side. Never apply the
         // directional correction of the floor behind a body to its shirt.
         if(volumeCount.x>0. && all(greaterThanEqual(point.xy,volumeRegion.xy)) &&
            all(lessThan(point.xy,volumeRegion.zw))){
             vec3 outside=point+face.xyz*.3/units;
-            bounce=cubeContribution(outside,face.xyz);
-            moment=vec4(0.);
+            float fieldWeight=previousGrid!=0?1.:volumePack.z;
+            bounce=mix(bounce,cubeContribution(outside,face.xyz),fieldWeight);
+            moment*=1.-fieldWeight;
         }
         // Translucent contact scatter is local and follows the moving body
         // even while the next set of neighboring probes is being solved.
@@ -605,14 +610,15 @@ void main() {
     if(ceilingSource.x>0. && eye.z>.001 && point.z<ceilingSource.y && inspectLight==0) {
         vec2 contact=point.xy+eye.xy*((ceilingSource.y-point.z)*params.x/eye.z);
         for(int i=0;i<int(ceilingSource.x);i++) {
-            vec2 q=abs(contact-panelCenters[i].xy)*2./ceilingSource.z;
+            vec2 q=abs(contact-panelCenters[i].xy)*2./panelCenters[i].z;
             float d=max(q.x,q.y);
             if(ceilingSource.w==1.)d=max(q.x,q.y/.22);
             if(ceilingSource.w==2.)d=max(q.x,abs(q.y-.30)/.18);
             if(ceilingSource.w==3.)d=abs(length(q)-.59)/.18;
             if(d<=1.) {
                 factor=vec3(0.);
-                shine=panelColor*(1.-.35*smoothstep(.78,1.,d));
+                vec3 radiance=panelColor*panelCenters[i].w;
+                shine=255.*sqrt(radiance/(.25+radiance))*(1.-.35*smoothstep(.78,1.,d));
                 break;
             }
         }

@@ -29,19 +29,24 @@ internal sealed record WindowLight(Vector4[] Atlas)
     // Match throughPane() for moving surfaces. A cutout is stored in
     // screen coordinates, so reconstruct its world contact before testing
     // the muntins. Tangent and nighttime rays never enter the room.
-    internal bool Admits(Vector3 p,Vector3 sun)
+    internal float Coverage(Vector3 p,Vector3 sun)
     {
-        if(MathF.Abs(sun.Y)<=.04f)return false;
+        if(MathF.Abs(sun.Y)<=.04f)return 0;
+        float coverage=0;
+        float Texel(int row,int x,int y)=>(uint)x<16 && (uint)y<32?Atlas[row+1+x+16*y].X:0;
         for(int i=0;i<Atlas.Length;i+=Stride)
         {
             var origin=Atlas[i];
             float dy=origin.Y-p.Y;
             if(dy*MathF.Sign(sun.Y)<=origin.W+.01f)continue;
             var hit=p+sun*(dy/sun.Y);
-            int u=(int)MathF.Floor(hit.X-origin.X),v=(int)MathF.Floor(origin.Z-hit.Z);
-            if((uint)u<16 && (uint)v<32 && Atlas[i+1+u+v*16].X>.5f)return true;
+            float u=hit.X-origin.X-.5f,v=origin.Z-hit.Z-.5f;
+            int x=(int)MathF.Floor(u),y=(int)MathF.Floor(v);
+            float fx=u-x,fy=v-y;
+            coverage=Math.Max(coverage,(1-fy)*((1-fx)*Texel(i,x,y)+fx*Texel(i,x+1,y))+
+                fy*((1-fx)*Texel(i,x,y+1)+fx*Texel(i,x+1,y+1)));
         }
-        return false;
+        return coverage;
     }
 
     // Direct sunlight uses every texel. Integrate the diffuse opening in
@@ -186,8 +191,14 @@ uniform vec3 wallSlope;
 // Sun points above the horizon. Its vertical slope changes sign at
 // the cutaway front wall. Only the room-facing half-space receives.
 float paneSide(){return wallSlope.z<0.?-1.:1.;}
+// Integrate a one-texel footprint without filtering between atlas rows.
+float paneTexel(vec2 t,float row) {
+    if(t.x<0. || t.y<0. || t.x>=16. || t.y>=32.)return 0.;
+    return SAMPLE(paneMap,vec2((1.5+t.x+16.*t.y)/513.,row)).r;
+}
 float throughPane(vec3 point,bool caster) {
     if(panes==0)return 1.;
+    float coverage=0.;
     for(int i=0;i<panes;i++) {
         float row=(float(i)+.5)/float(panes);
         vec4 origin=SAMPLE(paneMap,vec2(.5/513.,row));
@@ -199,13 +210,14 @@ float throughPane(vec3 point,bool caster) {
         // Clip the exterior wall and frame from the sun depth pass only.
         // The transmitting pixels below supply the exact aperture. Other
         // objects between the pane and the receiver still cast shadows.
-        float pad=caster?1.:0.;
+        float pad=caster?1.:.5;
         if(uv.x< -pad || uv.x>=16.+pad || uv.y< -pad || uv.y>=32.+pad)continue;
         if(caster)return 1.;
-        vec2 t=floor(uv);
-        if(SAMPLE(paneMap,vec2((1.5+t.x+16.*t.y)/513.,row)).r>.5)return 1.;
+        vec2 t=floor(uv-.5),f=fract(uv-.5);
+        coverage=max(coverage,mix(mix(paneTexel(t,row),paneTexel(t+vec2(1.,0.),row),f.x),
+            mix(paneTexel(t+vec2(0.,1.),row),paneTexel(t+vec2(1.),row),f.x),f.y));
     }
-    return 0.;
+    return coverage;
 }
 ";
 }

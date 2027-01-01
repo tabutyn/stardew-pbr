@@ -15,6 +15,17 @@ internal sealed unsafe partial class ShadowDevice
     int volumePass,volumeWindows,volumeWarm;
     bool volumeReady,volumeIsolated,flatOutdoor,volumeSourcesReady;
     Vector3 previousBeam,previousSky;
+    // Presentation only. The transport pass always consumes a complete,
+    // unmodified previous solution. Reuse the old atlas for the fade only
+    // until the next sweep reuses each individual fine slice.
+    long volumeSwap;
+    bool previousField;
+    internal static float FieldBlend(long elapsed,bool previous,int pass,int length)
+    {
+        float t=Math.Clamp(elapsed/(previous?550f:1150f),0,1);
+        t=Math.Max(t,Math.Min(1,pass/(float)Math.Max(1,length-1)));
+        return t*t*(3-2*t);
+    }
     int volumeDirty;
     Vector4 volumeDims;
     internal ProbeLattice? Lattice {get;private set;}
@@ -237,6 +248,8 @@ internal sealed unsafe partial class ShadowDevice
         {
             // Every slice saw the same previous field. Commit all 65
             // slices together, including both physical height endpoints.
+            previousField=volumeReady && publishedRegion==solving;
+            volumeSwap=Environment.TickCount64;
             (published,building)=(building,published);
             volumePass=0;volumeReady=true;volumeWarm++;
             VolumeIterations++;publishedRegion=solving;

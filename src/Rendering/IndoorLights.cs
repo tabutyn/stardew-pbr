@@ -12,10 +12,11 @@ internal sealed record CeilingLamp
     public byte Red {get;init;}=255;
     public byte Green {get;init;}=214;
     public byte Blue {get;init;}=164;
-    readonly int size=24,power=100;
-    // The room centroid calculation guarantees a 14 px support square.
-    public int Size {get=>size;init=>size=Math.Clamp(value,4,24);}
-    public int Power {get=>power;init=>power=Math.Clamp(value,0,250);}
+    readonly int size=24,power=100,grid=1;
+    internal const int MaxSize=96,MaxPower=1000;
+    public int Size {get=>size;init=>size=Math.Clamp(value,4,MaxSize);}
+    public int Power {get=>power;init=>power=Math.Clamp(value,0,MaxPower);}
+    public int Grid {get=>grid;init=>grid=Math.Clamp(value,1,3);}
     internal Vector3 Color=>Tint switch {
         CeilingTint.Neutral=>new(.16f),
         CeilingTint.Cool=>new(.108f,.133f,.16f),
@@ -23,19 +24,91 @@ internal sealed record CeilingLamp
         _=>new(.16f,.134f,.103f)};
 }
 
+// One contained rectangle per room, in world pixels. Do not distribute
+// fixtures over the bounding box of a floor with missing corners.
+internal readonly record struct CeilingRoom(Vector2 Center,Vector2 Span)
+{
+    // Reserve one tile along the perimeter of a multi-panel room for
+    // wall trim and overhangs. Narrow rooms retain at least n/(n+1)
+    // of their usable span. Neither camera nor crop affects placement.
+    Vector2 Pitch(int n)=>n==1?Span:Vector2.Max(Span/(n+1),(Span-new Vector2(32))/n);
+    internal int FittedSize(CeilingLamp lamp)
+    {
+        var pitch=Pitch(lamp.Grid);
+        return Math.Clamp((int)MathF.Min(pitch.X,pitch.Y)-4,4,lamp.Size);
+    }
+    internal IEnumerable<MountedPanel> Place(CeilingLamp lamp)
+    {
+        if(lamp.Power==0)yield break;
+        int n=lamp.Grid;
+        var pitch=Pitch(n);
+        int size=FittedSize(lamp);
+        for(int y=0;y<n;y++)
+        for(int x=0;x<n;x++)
+        {
+            var c=Center+pitch*new Vector2(x-(n-1)*.5f,y-(n-1)*.5f);
+            // Register the panel edges to surface pixels, including odd widths.
+            float half=.5f*size;
+            yield return new(new(MathF.Round(c.X-half)+half,MathF.Round(c.Y-half)+half),size,1f/(n*n));
+        }
+    }
+}
+
+internal readonly record struct MountedPanel(Vector2 Center,int Size,float Share)
+{
+    internal static bool Contains(CeilingShape shape,Vector2 q)=>shape switch {
+        CeilingShape.Strip=>q.Y<=.22f,
+        CeilingShape.Twin=>Math.Abs(q.Y-.30f)<=.18f,
+        CeilingShape.Ring=>Math.Abs(q.Length()-.59f)<=.18f,
+        _=>true};
+
+    // Integrate the actual occupied texels, including partially sampled thin
+    // strips. Narrow panels must not disappear between two pixel centers.
+    static readonly Dictionary<(CeilingShape,int),float[]> Masks=new();
+    internal float[] Mask(CeilingShape shape)
+    {
+        int size=Size;
+        lock(Masks)
+        {
+            if(Masks.TryGetValue((shape,size),out var existing))return existing;
+            var map=new float[size*size];
+            for(int y=0;y<size*4;y++)
+            for(int x=0;x<size*4;x++)
+            {
+                var q=Vector2.Abs(new Vector2(x+.5f,y+.5f)/(2*size)-Vector2.One);
+                if(Contains(shape,q))map[x/4+y/4*size]+=1/16f;
+            }
+            return Masks[(shape,size)]=map;
+        }
+    }
+    internal float Density(CeilingLamp lamp,float gain)
+    {
+        // Match the analytic fixture's on-axis irradiance at a reference
+        // floor. A diffuse patch of area A gives E = L*A/d² there. The
+        // transport stores reflected light in units of E/pi. Use a fixed
+        // reference so moving or resizing the panel never creates energy.
+        float d=CeilingPanel.Height*Reconstruction.Game.ZScale;
+        float fall=1-d*d/(144*144);
+        float flux=MathF.PI*d*d*1.45f*fall*fall/(1+d*d/2050);
+        return gain*Share*flux/Mask(lamp.Shape).Sum();
+    }
+}
+
 // The same fixture sockets serve both cameras, triangle shadow maps and
 // cascade senders. Keep integrated power fixed as the footprint changes.
 internal static class CeilingPanel
 {
     internal const int Clearance=24,Drop=6;
-    internal const float Height=RoomTransport.Height+Clearance-Drop, Width=24;
+    internal const float Height=RoomTransport.Height+Clearance-Drop;
     internal static float Gain(Sky sky)=>1+1.5f*sky.PaneDarkness;
     internal static IEnumerable<Emitter> Samples(Vector2 center)=>Samples(center,RenderSettings.Current.Ceiling);
-    internal static IEnumerable<Emitter> Samples(Vector2 center,CeilingLamp lamp,float elevation=Height)
+    internal static IEnumerable<Emitter> Samples(Vector2 center,CeilingLamp lamp)=>
+        Samples(new MountedPanel(center,lamp.Size,1),lamp,Height);
+    internal static IEnumerable<Emitter> Samples(MountedPanel panel,CeilingLamp lamp,float elevation)
     {
         if(lamp.Power==0)yield break;
-        var color=lamp.Color*(lamp.Power/400f);
-        float r=lamp.Size/MathF.Sqrt(12);
+        var color=lamp.Color*(lamp.Power*panel.Share/400f);
+        float r=panel.Size/MathF.Sqrt(12);
         for(int y=-1;y<=1;y+=2)
         for(int x=-1;x<=1;x+=2)
         {
@@ -44,14 +117,14 @@ internal static class CeilingPanel
                 CeilingShape.Twin=>new Vector2(x,.52f*y),
                 CeilingShape.Ring=>new Vector2((x-y)*.5f,(x+y)*.5f),
                 _=>new Vector2(x,y)};
-            yield return new(new(center+offset*r,elevation),color,144){Ceiling=true};
+            yield return new(new(panel.Center+offset*r,elevation),color,144){Ceiling=true};
         }
     }
 
     // Work on the full native map, never the camera crop. Named floor
     // regions are authoritative. For maps without them, shrink the floor
     // by one tile first so a narrow doorway does not join two rooms.
-    internal static IEnumerable<Vector2> Centers(IEnumerable<(int X,int Y)> tiles,bool named)
+    internal static IEnumerable<CeilingRoom> Rooms(IEnumerable<(int X,int Y)> tiles,bool named)
     {
         var floor=tiles.ToHashSet();
         bool Clear((int X,int Y) p)
@@ -79,25 +152,40 @@ internal static class CeilingPanel
                 Visit(p.X,p.Y+1);Visit(p.X,p.Y-1);
             }
             if(region.Count<(named?6:4))continue;
-            float x=(float)region.Average(p=>p.X),y=(float)region.Average(p=>p.Y);
-            // On an L-shaped floor the centroid can fall outside the room.
-            // Keep the entire sample footprint on the same side of a wall.
-            if(!region.Contains(((int)MathF.Round(x),(int)MathF.Round(y))) ||
-               !Fits(x,y))
-            {
-                var best=region.MinBy(t=>(Fits(t.X,t.Y)?0:1,(t.X-x)*(t.X-x)+(t.Y-y)*(t.Y-y)));
-                x=best.X;y=best.Y;
-            }
-            yield return new(x*16+8,y*16+8);
-        }
-        bool Fits(float x,float y)
-        {
-            for(int v=-1;v<=1;v+=2)
-            for(int u=-1;u<=1;u+=2)
-                if(!floor.Contains(((int)MathF.Floor(x+.5f+.45f*u),(int)MathF.Floor(y+.5f+.45f*v))))return false;
-            return true;
+            yield return Fit(region);
         }
         void Visit(int x,int y){if(inside.Remove((x,y)))queue.Enqueue((x,y));}
+    }
+
+    // Largest clear rectangle in a connected component. Consecutive
+    // occupied rows are a histogram, scanned once per row.
+    static CeilingRoom Fit(List<(int X,int Y)> region)
+    {
+        int left=region.Min(p=>p.X),top=region.Min(p=>p.Y);
+        int width=region.Max(p=>p.X)-left+1,bottom=region.Max(p=>p.Y);
+        var cells=region.ToHashSet();
+        var heights=new int[width+1];
+        var stack=new Stack<int>();
+        int best=0;
+        CeilingRoom room=default;
+        for(int y=top;y<=bottom;y++)
+        {
+            stack.Clear();
+            for(int x=0;x<=width;x++)
+            {
+                heights[x]=x<width && cells.Contains((left+x,y))?heights[x]+1:0;
+                while(stack.TryPeek(out int at) && heights[at]>heights[x])
+                {
+                    int h=heights[stack.Pop()];
+                    int start=stack.TryPeek(out int prev)?prev+1:0,w=x-start;
+                    if(w*h<=best)continue;
+                    best=w*h;
+                    room=new(new((left+start)*16+w*8,(y+1)*16-h*8),new(w*16,h*16));
+                }
+                stack.Push(x);
+            }
+        }
+        return room;
     }
 }
 

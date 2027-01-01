@@ -158,8 +158,8 @@ internal sealed class GpuFrame
     internal void CaptureCeiling()
     {
         if(World==null || Sky.Underground)return;
-        foreach(var center in World.Frame.World.CeilingCenters)
-        foreach(var lamp in CeilingPanel.Samples(center,Settings.Ceiling,World.PanelHeight))
+        foreach(var panel in World.Frame.World.Panels(Settings.Ceiling))
+        foreach(var lamp in CeilingPanel.Samples(panel,Settings.Ceiling,World.PanelHeight))
         {
             CapturedCount++;
             CaptureFixture(lamp with {Color=lamp.Color*lamp.Gain(Sky)});

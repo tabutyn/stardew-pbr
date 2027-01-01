@@ -15,7 +15,8 @@ internal sealed class WorldGeometry
     internal OutsideGround? OutsideGround;
     internal WindowLight FrontGlass=WindowLight.Empty;
     internal int WallRise;
-    internal Vector2[] CeilingCenters=Array.Empty<Vector2>();
+    internal CeilingRoom[] CeilingRooms=Array.Empty<CeilingRoom>();
+    internal IEnumerable<MountedPanel> Panels(CeilingLamp lamp)=>CeilingRooms.SelectMany(r=>r.Place(lamp));
     internal LakeSediment? BottomArt;
     internal RiverStone? BedStone;
     internal readonly List<LakeDecor> BedArt=new();

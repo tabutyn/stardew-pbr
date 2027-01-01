@@ -371,16 +371,19 @@ internal sealed unsafe partial class ShadowDevice
         float panelHeight=data.World?.PanelHeight??CeilingPanel.Height;
         if(data.Isolated && lamp.Power>0)
         {
-            foreach(var center in data.World!.Frame.World.CeilingCenters)
+            float gain=lamp.Power*.01f*CeilingPanel.Gain(data.Sky);
+            foreach(var panel in data.World!.Frame.World.Panels(lamp))
             {
-                if(data.Window is View crop && (center.X<crop.X-16 || center.X>crop.X+crop.Width+16 ||
-                   center.Y-panelHeight<crop.Y-16 || center.Y-panelHeight>crop.Y+crop.Height+16))continue;
-                Vec($"panelCenters[{panels++}]",new(center,0));
+                var center=panel.Center;
+                float r=panel.Size*.5f;
+                if(data.Window is View crop && (center.X<crop.X-r || center.X>crop.X+crop.Width+r ||
+                   center.Y-panelHeight<crop.Y-r || center.Y-panelHeight>crop.Y+crop.Height+r))continue;
+                four(U($"panelCenters[{panels++}]"),center.X,center.Y,panel.Size,panel.Density(lamp,gain));
                 if(panels==32)break;
             }
-            Vec("panelColor",lamp.Color*(1500*MathF.Sqrt(lamp.Power*.01f*CeilingPanel.Gain(data.Sky))));
+            Vec("panelColor",lamp.Color);
         }
-        four(U("ceilingSource"),panels,panelHeight,lamp.Size,(int)lamp.Shape);
+        four(U("ceilingSource"),panels,panelHeight,0,(int)lamp.Shape);
         number(U("airRoof"),data.World?.CeilingHeight??RoomTransport.Height);
         number(U("count"),n);number(U("preview"),data.Preview?1:0);number(U("occlude"),data.Shadows?1:0);
         number(U("fixedCount"),data.Fixtures.Count);

@@ -176,13 +176,13 @@ internal sealed class IndoorWallpaper
         }
     }
 
-    internal IEnumerable<System.Numerics.Vector2> Centers(GameLocation location)
+    internal IEnumerable<CeilingRoom> Rooms(GameLocation location)
     {
         if(location is DecoratableLocation home && home.floorTiles.Count>0)
             return home.floorTiles.OrderBy(entry=>entry.Key,StringComparer.Ordinal)
-                .SelectMany(entry=>CeilingPanel.Centers(entry.Value.Select(t=>((int)t.X,(int)t.Y)),true));
+                .SelectMany(entry=>CeilingPanel.Rooms(entry.Value.Select(t=>((int)t.X,(int)t.Y)),true));
         var back=location.Map.GetLayer("Back");
-        if(back==null)return Array.Empty<System.Numerics.Vector2>();
+        if(back==null)return Array.Empty<CeilingRoom>();
         var buildings=location.Map.GetLayer("Buildings");
         IEnumerable<(int,int)> Floor()
         {
@@ -195,7 +195,7 @@ internal sealed class IndoorWallpaper
                 yield return (x,y);
             }
         }
-        return CeilingPanel.Centers(Floor(),false);
+        return CeilingPanel.Rooms(Floor(),false);
     }
 
     internal bool HasWalls=>wallSpans.Length!=0 || Perimeter?.Faces.Count>0;

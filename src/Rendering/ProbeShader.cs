@@ -216,6 +216,18 @@ uniform vec3 chart;
 uniform int inspectLight;
 uniform vec3 volumePack,volumeCount,volumeLow,volumeSpan;
 uniform vec4 volumeRegion;
+uniform int previousGrid,gridRoom;
+uniform vec3 sliceReuse;
+// The sweep interleaves levels. A fine slice cannot have been replaced
+// before all coarser levels and every earlier fine slice were visited.
+vec3 fieldTap(vec2 uv,float z) {
+    vec3 current=SAMPLE(sentLight,uv).rgb;
+    if(previousGrid==0)return current;
+    float k=sliceReuse.z>0.?volumeCount.z-1.-z:z;
+    float fade=max(volumePack.z,smoothstep(0.,sliceReuse.y+k,sliceReuse.x));
+    if(fade>=1.)return current;
+    return mix(SAMPLE(incidentDirection,uv).rgb,current,fade);
+}
 // The six packed directional fields already contain all seven ranges.
 // Clamp to texel centers within a face and a Z slice before filtering.
 vec2 volumeUV(float x,float y,float z) {
@@ -234,7 +246,7 @@ vec3 cubeContribution(vec3 point,vec3 normal) {
         float x=(float(i)+uv.x)/6.;
         vec2 a=volumeUV(x,uv.y,z);
         vec2 b=volumeUV(x,uv.y,min(z+1.,volumeCount.z-1.));
-        energy+=w*mix(SAMPLE(sentLight,a).rgb,SAMPLE(sentLight,b).rgb,fract(q.z));
+        energy+=w*mix(fieldTap(a,z),fieldTap(b,min(z+1.,volumeCount.z-1.)),fract(q.z));
         total+=w;
     }
     return energy/max(.001,total);
@@ -266,7 +278,7 @@ void gatherLight(vec3 point,vec3 face,out vec3 wide,out vec3 bounce,out float we
         vec4 incoming=SAMPLE(closeBounce,uv);
         bounce+=a*incoming.rgb;
         cover+=a*incoming.a;
-        moment+=a*SAMPLE(incidentDirection,uv);
+        if(volumeCount.x==0. || previousGrid==0)moment+=a*SAMPLE(incidentDirection,uv);
     }
     // Incompatible taps carry no estimate. A valid occluded (black)
     // sample still counts. Fade to zero when only a sliver is supported.

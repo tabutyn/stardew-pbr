@@ -16,6 +16,22 @@ internal static class SkyTests
             midnight.OutdoorExposure==0 && Day(1170).OutdoorExposure==.5f &&
             Day(1169).OutdoorExposure>Day(1171).OutdoorExposure,
             "daylight gain follows cover and local dusk and leaves interiors and night alone");
+        var sweep=new RenderSettings().ToggleSweep(0);
+        var moving=sweep.Scrub(510,1,360);
+        check(sweep.TimeAt(1)==sweep.TimeAt(1.003) && sweep.SolarTime(1.003)>sweep.SolarTime(1) &&
+            moving.SolarTime(1)==sweep.SolarTime(1) && moving.SolarTime(1.05) is >460 and <510 && moving.TimeAt(2)==510,
+            "the clock label can hold a minute while the sun and a retargeted slider move continuously");
+        var hole=new Vector4[WindowLight.Stride];
+        hole[0]=new(0,0,16,0);hole[1+8*16]=Vector4.One;
+        var pane=new WindowLight(hole);
+        float SkyFraction(float x)=>pane.Coverage(new(x,4,3.5f),new(0,-1,1));
+        check(SkyFraction(-.5f)==0 && SkyFraction(0)==.5f && SkyFraction(.5f)==1 &&
+              SkyFraction(.75f)==.75f && SkyFraction(1.5f)==0 && SkyFraction(16.5f)==0,
+            "moving contacts integrate coverage at the cutout without aliasing into the next row");
+        check(ShadowDevice.FieldBlend(0,false,0,134)==0 && ShadowDevice.FieldBlend(575,false,20,134)==.5f &&
+            ShadowDevice.FieldBlend(1150,false,60,134)==1 && ShadowDevice.FieldBlend(0,true,0,134)==0 &&
+            ShadowDevice.FieldBlend(550,true,32,134)==1 && ShadowDevice.FieldBlend(80,false,12,13)==1,
+            "first and subsequent grid swaps start at the previous light and finish even for a fast, short sweep");
         var orb=new RenderSettings();
         float dayOrb=orb.OrbPower(noon),nightOrb=orb.OrbPower(midnight);
         check(dayOrb>orb.OrbPower(morning) && orb.OrbPower(morning)>nightOrb && nightOrb>0 &&
@@ -94,9 +110,9 @@ internal static class SkyTests
             "wrapping the night stop never sweeps backwards through noon");
         var tiles=from y in Enumerable.Range(0,6) from x in Enumerable.Range(0,8) select (X:x,Y:y);
         var pair=tiles.Concat(tiles.Select(p=>(X:p.X+9,p.Y)));
-        var centers=CeilingPanel.Centers(pair.Append((8,2)),false).ToArray();
+        var centers=CeilingPanel.Rooms(pair.Append((8,2)),false).Select(r=>r.Center).ToArray();
         check(centers.SequenceEqual(new[]{new Vector2(64,48),new Vector2(208,48)}) &&
-              CeilingPanel.Centers(tiles.Reverse(),true).Single()==centers[0],
+              CeilingPanel.Rooms(tiles.Reverse(),true).Single().Center==centers[0],
             "one centered square per room, stable across tile order and a one-tile doorway");
         var samples=CeilingPanel.Samples(centers[0]).ToArray();
         check(samples.Length==4 && samples.All(e=>e.Point.Z==CeilingPanel.Height && !e.NightOnly && !e.ReplacedLive) &&
