@@ -197,6 +197,21 @@ internal static class PerimeterChecks
             RoomSprite.Get(Border(p.Key.X,p.Key.Y)!.Value).Return(p.Value.Trim).WorldFaces.Length>0) &&
             RoomBorder.Read(9,13,(x,y)=>x==3?Border(x,y):null)==null,
             "source trim binds its own baked sockets and an isolated stamp cannot create a perimeter");
+        RoomKey Rail(int tile)=>new("towninterior_2",32,tile);
+        var wing=RoomBorder.Read(8,12,(x,y)=>(x,y) switch {
+            (1,1)=>Rail(829),(2 or 3,1)=>Rail(826),(4,1)=>Rail(831),
+            (4,2)=>Rail(892),(4,3)=>Rail(926),(5,3)=>Rail(927),
+            (1,6)=>Rail(895),(1,7)=>Rail(888),(1,8)=>Rail(927),
+            (6,7)=>Rail(858),(7,7)=>Rail(891),_=>null
+        })!;
+        check(wing.Caps[(4,2)].Trim is {Rear:true,Cutaway:false,Timber:{Offset:48}} &&
+            wing.Caps[(1,7)].Trim.Timber is {Offset:8} &&
+            wing.Caps[(1,8)].Trim.Timber is {Offset:48,Start:-40,Panel:true} &&
+            wing.Faces[(4,5)].Bottom==112,
+            "a second header carries its high rail and a return from a sill reaches back to the low rail");
+        check(wing.Partitions.SetEquals(new[]{(6,7),(7,7)}) &&
+            wing.Faces[(7,10)].Bottom==176 && !wing.Partitions.Contains((3,1)),
+            "a freestanding partition carries the far floor to its seat without filling the exterior");
         var cap=new RoomKey("elliotthousetiles",4,1);
         var shadow=RoomBorder.Read(5,6,(x,y)=>y==0 && x is 1 or 2?cap:null)!;
         var trim=shadow.Caps[(1,0)].Trim;

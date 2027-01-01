@@ -1331,7 +1331,7 @@ internal sealed partial class MapBuildings
             RegisterPart(site,art,sheet,(_,_,id)=>ShopRoomArt.Tile(part.Shape,id,false));
             if(panel!=null)RegisterPart(site,art,panel,(_,_,id)=>ShopRoomArt.Tile(part.Shape,id,true));
         }
-        RegisterShopSides(front,layers,clinic?panel:sheet,clinic);
+        if(!clinic)RegisterShopSides(front,layers,sheet);
         if(!clinic)return;
         for(int x=11;x<=15;x++)
         for(int y=14;y<=18;y++)
@@ -1343,10 +1343,9 @@ internal sealed partial class MapBuildings
         }
     }
 
-    void RegisterShopSides(MapLayer front,MapLayer[] layers,TileSheet? sheet,bool clinic)
+    void RegisterShopSides(MapLayer front,MapLayer[] layers,TileSheet sheet)
     {
-        if(sheet==null)return;
-        int left=clinic?888:64,right=clinic?892:68;
+        const int left=64,right=68;
         int Art(int x,int y)=>front.Tiles[x,y] is { } tile && tile.TileSheet==sheet?tile.TileIndex:-1;
         for(int x=0;x<front.LayerWidth;x++)
         for(int y=0;y<front.LayerHeight;)

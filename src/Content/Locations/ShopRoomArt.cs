@@ -26,11 +26,6 @@ internal static class ShopRoomArt
     };
     internal static readonly Site[] Clinic=
     {
-        new(Design.MapClinicRear,1,0,5,4),
-        new(Design.MapClinicRear,13,0,9,4),
-        new(Design.MapClinicRear,1,10,4,4),
-        new(Design.MapClinicRear,6,10,3,4),
-        new(Design.MapClinicRear,10,10,6,4),
         new(Design.MapClinicDesk,1,15,8,2),
         new(Design.MapClinicBed,14,3,2,3),
         new(Design.MapClinicBed,20,3,2,3),
@@ -53,7 +48,7 @@ internal static class ShopRoomArt
         wall(14,3)==1035 && wall(21,5)==1100 && wall(18,13)==1099 &&
         wall(3,16)==1005 && wall(19,10)==1198 && front(19,8)==1134;
 
-    internal static bool Rear(Design model)=>model is Design.MapShopRear or Design.MapClinicRear;
+    internal static bool Rear(Design model)=>model==Design.MapShopRear;
 
     internal static bool Model(Design model)=>Rear(model) || model is
         Design.MapShopCheckout or Design.MapShopShelf or Design.MapShopGondola or Design.MapShopProduce or
@@ -84,7 +79,6 @@ internal static class ShopRoomArt
         {
             Design.MapShopRear=>tile is 6 or 13 or 38 or 43 or 44 or 45 or 70 or 727,
             Design.MapClinicCabinet=>tile is 743 or 775 or 807,
-            Design.MapClinicRear=>tile is >=824 and <=831 or >=856 and <=860 or 888 or 892 or 926 or 927,
             _=>false
         };
         return model switch
@@ -95,8 +89,6 @@ internal static class ShopRoomArt
                 184 or 185 or 193 or 194 or 207 or 209 or 210 or 211 or 213 or 215 or 225 or 241 or 242 or
                 245 or 246 or 254 or 256 or 273 or 274 or 279 or 286 or 288 or 309 or 318 or 402 or 488 or 551 or
                 577 or 578 or 609 or 610 or 920 or 924 or 952 or 984 or 1344 or 2121,
-            Design.MapClinicRear=>tile is 11 or 42 or 207 or 256 or 288 or 707 or 708 or 734 or 735 or
-                766 or 767 or 774 or 806 or 838 or 872 or 873,
             Design.MapShopCheckout=>tile is >=979 and <=983 or >=1011 and <=1016 or 334,
             Design.MapShopShelf=>tile is >=954 and <=959 or >=986 and <=991 or >=1018 and <=1023,
             Design.MapShopGondola=>tile is 1862 or 1863 or 1894 or 1895 or 1896 or 1898 or 1899 or

@@ -9,11 +9,21 @@ internal static class RoomBorder
 {
     internal enum Joint
     {
-        Header, Shoulder, Left, Right, BendLeft, BendRight, Turn,
-        RailLeft, RailRight, Sill, EndLeft, EndRight, ExitLeft, ExitRight, Jamb
+        Header, Partition, Shoulder, Left, Right, BendLeft, BendRight, Turn,
+        RailLeft, RailRight, Sill, EndLeft, EndRight, ExitLeft, ExitRight, Jamb, Return, Tip
     }
     internal readonly record struct Part(Joint Joint,int South=8,int Shadow=0);
     internal static Part? Find(RoomKey key)=>(key.Sheet,key.Columns) switch {
+        ("towninterior_2",32)=>key.Tile switch {
+            825 or 827=>new(Joint.Shoulder),826 or 830=>new(Joint.Header),
+            858 or 890 or 891=>new(Joint.Partition),
+            829=>new(Joint.Left),831=>new(Joint.Right),
+            856=>new(Joint.BendLeft),857 or 859=>new(Joint.Turn),860=>new(Joint.BendRight),
+            888=>new(Joint.RailLeft),892=>new(Joint.RailRight),
+            894=>new(Joint.ExitLeft),895=>new(Joint.ExitRight),
+            924=>new(Joint.EndLeft),925 or 988 or 989=>new(Joint.Sill),990=>new(Joint.EndRight),
+            926 or 927=>new(Joint.Return),954=>new(Joint.Tip),_=>null
+        },
         ("elliotthousetiles",4)=>key.Tile switch {
             0=>new(Joint.Left),1=>new(Joint.Header,Shadow:1),2=>new(Joint.Right),
             4=>new(Joint.RailLeft),6=>new(Joint.RailRight),
@@ -44,15 +54,19 @@ internal static class RoomBorder
     // An elbow returning to the next room continues a rail up to
     // the rear plane. A near sill only moves by its painted width.
     static Board Socket(Part part,bool rail,bool low)=>part.Joint switch {
-        Joint.Header=>new(Height+part.Shadow,0,true),
+        Joint.Header or Joint.Partition=>new(Height+part.Shadow,0,true),
         Joint.Left or Joint.Right or Joint.Shoulder or Joint.BendLeft or Joint.BendRight or Joint.Turn=>new(Height,0,false),
+        Joint.Return=>new(Height,low?part.South-Height:0,true),
+        Joint.Tip=>new(Height,0,false),
         Joint.Jamb=>new(Height,low?part.South-Height:rail?-Height:0,true),
         Joint.RailLeft or Joint.RailRight=>new(low?part.South:0,0,false),
         Joint.EndLeft or Joint.EndRight=>new(part.South,rail && !low?-part.South:0,false),
         _=>new(part.South,0,false)
     };
     internal static IEnumerable<Board> Sockets(Part part)=>
-        new[]{Socket(part,false,false),Socket(part,true,false),Socket(part,true,true)}.Distinct();
+        new[]{Socket(part,false,false),Socket(part,true,false),Socket(part,true,true)}
+            .Concat(part.Joint is Joint.RailLeft or Joint.RailRight or Joint.ExitLeft or Joint.ExitRight
+                ?new Board[]{new(Height,0,false)}:Array.Empty<Board>()).Distinct();
 
     internal static RoomPerimeter? Read(int width,int height,Func<int,int,RoomKey?> tile)
     {
@@ -61,8 +75,8 @@ internal static class RoomBorder
         for(int x=0;x<width;x++)
             if(tile(x,y) is { } key && Find(key) is { } part)stamps[(x,y)]=(key,part);
         Joint? At(int x,int y)=>stamps.TryGetValue((x,y),out var s)?s.Part.Joint:null;
-        if(!stamps.Keys.Any(p=>At(p.Item1,p.Item2)==Joint.Header &&
-            At(p.Item1+1,p.Item2)==Joint.Header))return null;
+        bool Header(int x,int y)=>At(x,y) is Joint.Header or Joint.Partition;
+        if(!stamps.Keys.Any(p=>Header(p.Item1,p.Item2) && Header(p.Item1+1,p.Item2)))return null;
         var plan=new RoomPerimeter();
         foreach(var ((x,y),(key,part)) in stamps)
         {
@@ -70,9 +84,18 @@ internal static class RoomBorder
             while(At(x,last) is Joint.RailLeft or Joint.RailRight)last--;
             bool rail=last<y-1;
             bool low=At(x,last) is Joint.ExitLeft or Joint.ExitRight;
-            var board=Socket(part,rail,low);
+            // A return to a second header holds the entire intervening
+            // rail at ceiling height. A rail from a low sill instead
+            // continues to the back of the elevated elbow.
+            int end=y;
+            while(At(x,end) is Joint.RailLeft or Joint.RailRight)end++;
+            bool raised=!low && At(x,end) is Joint.Return or Joint.Tip;
+            bool tip=part.Joint is Joint.ExitLeft or Joint.ExitRight &&
+                (At(x-1,y)==Joint.Tip || At(x+1,y)==Joint.Tip);
+            bool highStart=low && (At(x-1,last)==Joint.Tip || At(x+1,last)==Joint.Tip);
+            var board=tip || raised && end>y?new Board(Height,0,false):Socket(part,rail,low && !highStart);
             bool rear=board.Offset>=Height;
-            bool hidden=part.Joint is Joint.RailLeft or Joint.RailRight &&
+            bool hidden=!rear && part.Joint is Joint.RailLeft or Joint.RailRight &&
                 At(x,last) is Joint.Left or Joint.Right or Joint.BendLeft or Joint.BendRight &&
                 (y-last)*16<=Height;
             var side=part.Joint switch {
@@ -82,6 +105,10 @@ internal static class RoomBorder
             };
             plan.Caps[(x,y)]=(key.Tile,new(Height,rear,hidden,side,
                 Strip:new(0,0,16,board.Panel),Timber:hidden?null:board));
+            // A freestanding divider and the inside of a short U-turn
+            // have floor on both sides. Continue the revealed course as
+            // far as the wall seat, leaving cap and panel art untouched.
+            if(part.Joint==Joint.Partition || tip)plan.Partitions.Add((x,y));
             if(rear)
                 for(int row=0;row<=(part.Joint==Joint.Turn?Height/16-1:Height/16);row++)plan.Behind.Add((x,y+row));
             if(!board.Panel && part.Joint!=Joint.Shoulder)continue;
