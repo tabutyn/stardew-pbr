@@ -403,6 +403,19 @@ internal static class RoomFinish
         uint Ink(int i,int j)=>art.Pixel(art.X-art.Width/2+i,art.Y-art.Height+j);
         switch(design)
         {
+            case Design.RoomBroadleaf:
+            case Design.RoomSpearleaf:
+                if(z<7 && d>=2 && (!top || z<4))return Ink(Math.Clamp(x,3,12),Math.Clamp(30-z,24,29));
+                return 0;
+            case Design.RoomRubberPlant:
+            case Design.RoomBirdNest:
+                if(z<6 && d>=3 && !top)return Ink(Math.Clamp(x,5,12),29-z);
+                return 0;
+            case Design.RoomParlorPalm:
+                if(z<5)return Ink(Math.Clamp(x,21,30),Math.Clamp(45-z,42,44));
+                if(z==5 && (x<22 || x>28 || d<3 || d>=8))return Ink(x<26?21:30,38);
+                if(z<16)return Ink(Math.Clamp(x,23,27),30+z%3);
+                return 0;
             case Design.RoomPerch:
                 if(z>=14)return Ink(Math.Clamp(x,5,15),top?7:8);
                 if(z>=3)return Ink(x==10?10:9,14);

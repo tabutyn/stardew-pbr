@@ -144,6 +144,12 @@ internal sealed partial class Builder
         Manor(Design.MapManorBed,32,64,34),
         Town(Design.RoomRedSettee,554,2,3,24,b=>b.RolledSettee(false)) with {Freestanding=true},
         Town(Design.RoomCharcoalSettee,718,2,3,24,b=>b.RolledSettee(true)) with {Freestanding=true},
+        Town(Design.RoomBroadleaf,331,1,2,14,b=>b.Broadleaf()) with {Freestanding=true},
+        Town(Design.RoomSpearleaf,369,1,2,14,b=>b.Spearleaf()) with {Freestanding=true},
+        Town(Design.RoomRubberPlant,502,1,2,14,b=>b.RubberPlant()) with {Freestanding=true},
+        Town(Design.RoomBirdNest,503,1,2,14,b=>b.BirdNest()) with {Freestanding=true},
+        Town(Design.RoomParlorPalm,335,3,3,16,b=>b.ParlorPalm()) with
+            {Pattern=new[]{335,336,337,-1,368,-1,-1,400,-1},Freestanding=true},
         Town(Design.RoomChairBack,490,1,2,12,b=>b.NorthChair()) with {Freestanding=true},
         Town(Design.RoomChairLeft,360,1,2,12,b=>b.DiningChair(Design.RoomChairLeft)) with {Freestanding=true},
         Town(Design.RoomChairRight,424,1,2,12,b=>b.DiningChair(Design.RoomChairRight)) with {Freestanding=true},

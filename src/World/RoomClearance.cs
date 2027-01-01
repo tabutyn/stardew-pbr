@@ -93,6 +93,13 @@ internal sealed class RoomClearance
                     }
                 }
             }
+            // The empty strip behind a narrow pot or chair belongs
+            // to its source rectangle. Only the solid takes up space
+            // in an aisle. Wall contacts above use the grid origin.
+            body=body with {
+                Back=foot+(int)MathF.Floor(shell.Center.Y-shell.Radius.Y),
+                Front=foot+(int)MathF.Ceiling(shell.Center.Y+shell.Radius.Y)
+            };
             row.Add(body);
         }
 

@@ -104,6 +104,19 @@ internal static class ManorRoomChecks
             reversed.Hit(3,26,out float opposite,out _) && opposite==spine &&
             bench.BlocksColumn(4,22,0,2) && !bench.BlocksColumn(15,22,0,2),
             "each settee keeps its high side back, rolled arms and open space between the feet");
+        var foliage=Builder.Make(Design.RoomBroadleaf,16,32,14);
+        var spear=Builder.Make(Design.RoomSpearleaf,16,32,14);
+        var rubber=Builder.Make(Design.RoomRubberPlant,16,32,14);
+        var fern=Builder.Make(Design.RoomBirdNest,16,32,14);
+        check(Area(foliage)==349 && Area(spear)==334 && Area(rubber)==330 && Area(fern)==236 &&
+            !foliage.Hit(10,6,out _,out _) && spear.Hit(10,6,out _,out _) &&
+            rubber.Hit(11,0,out _,out _) && !fern.Hit(11,0,out _,out _),
+            "shared planters retain all four separate growth patterns including the gaps between leaves");
+        var palm=Builder.Make(Design.RoomParlorPalm,48,48,16);
+        check(Area(palm)==693 && palm.Hit(22,2,out float crown,out _) && crown>32 &&
+            !palm.Hit(24,8,out _,out _) && palm.Hit(19,25,out float tip,out _) && tip<23 &&
+            palm.BlocksColumn(26,10,0,2) && !palm.BlocksColumn(10,4,0,2),
+            "the palm has a rooted pot, forked crown and open slots between the drooping leaves");
         var away=Builder.Make(Design.RoomChairBack,16,32,12);
         check(Area(away)==262 && away.Column(8,10)==20 && away.Column(8,4)<9 &&
             !away.BlocksColumn(8,10,0,4) && away.BlocksColumn(13,10,0,4),

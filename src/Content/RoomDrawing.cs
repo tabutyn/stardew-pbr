@@ -23,6 +23,7 @@ internal sealed record RoomDrawing(Design Model,int Columns,params int[] Tiles)
     RoomMotif? Mask {get;init;}
     static readonly RoomDrawing[] Canvas=
     {
+        Motif(Design.RoomParlorPalm),
         Back(4,5,new[]{1025,1026,1027,1028,1057,1058,1059,1060,1089,1090,1091,1092},
             new(0,27,48),new(16,11,32),new(27,0,32),new(37,0,32),new(48,11,32),new(64,27,48))
     };
