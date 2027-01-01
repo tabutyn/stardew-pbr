@@ -8,8 +8,20 @@ internal sealed class RoomPerimeter
     internal readonly Dictionary<(int X,int Y),(int Tile,IndoorWall.Trim Trim)> Caps=new();
     internal readonly Dictionary<(int X,int Y),IndoorWall.Span> Faces=new();
     internal readonly HashSet<(int X,int Y)> Behind=new();
+    internal readonly HashSet<(int X,int Y)> Partitions=new();
 
     internal enum Family { Animal, Timber, Stone }
+
+    // The three stamps at a bevel are a header end, a turn and the
+    // start of a rail in the neighboring column. A lone corner index on
+    // a lower layer can simply be a collision stamp under a square joint.
+    internal static bool TimberTile(int id)=>id is 1 or 2 or 3 or 9 or 10 or 11 or 32 or 36 or
+        33 or 35 or 41 or 43 or 1428 or 1429 or 64 or 68 or 96 or 130 or >=160 and <=167
+        or 192 or 193 or 194 or 196 or 197 or 2120 or 2121 or 2126 or 2152 or 2153;
+    internal static int Bevel(int id)=>id switch {
+        33 or 41 or 1429=>-1,35 or 43 or 1428=>1,_=>0
+    };
+    static bool Shoulder(int id)=>id is 9 or 11 or 32 or 36;
 
     // A rear header and its returning sides share a plane. Walk from
     // each elbow back up the run. A divider ending at another wall stays
@@ -26,7 +38,7 @@ internal sealed class RoomPerimeter
             raised.Add((x,y));
             int top=y-1;
             while(Rail(Id(x,top)))top--;
-            if(Id(x,top) is 9 or 11)
+            if(Shoulder(Id(x,top)))
                 for(int row=top+1;row<y;row++)raised.Add((x,row));
         }
         foreach(var ((x,y),(id,t)) in Caps.ToArray())
@@ -45,7 +57,8 @@ internal sealed class RoomPerimeter
                 for(int row=1;row<=t.Height/16;row++)Faces[(x,y+row)]=bearing;
             }
             int offset=rear?height:t.Strip?.South??0;
-            if(id==2120)offset=8;
+            if(id==2120 && !rear)offset=Id(x-1,y) is >=160 and <=167?Caps[(x-1,y)].Trim.Strip!.Value.South:
+                Id(x+1,y) is >=160 and <=167?Caps[(x+1,y)].Trim.Strip!.Value.South:8;
             int start=0;
             bool hidden=t.Cutaway && !turn;
             int last=y-1;
@@ -53,7 +66,7 @@ internal sealed class RoomPerimeter
             bool fromSill=Id(x,last) is 162 or 163;
             if(Rail(id) && !turn)
             {
-                if(Id(x,last) is 9 or 11)
+                if(Shoulder(Id(x,last)))
                 {
                     start=Math.Max(0,height-(y-last-1)*16);
                     hidden=start>=16;
@@ -85,9 +98,19 @@ internal sealed class RoomPerimeter
             bool Rim(int t)=>family switch {
                 Family.Animal=>t is >=0 and <=11,
                 Family.Stone=>t is 2131 or 2132 or 2163,
-                _=>t is 2 or 9 or 10 or 11 or 64 or 68 or 96 or 130 or >=160 and <=167
-                    or 193 or 194 or 2120 or 2121 or 2152 or 2153
+                _=>TimberTile(t) && (t is not (1 or 3 or 32 or 36) && Bevel(t)==0 ||
+                    timberHeader && Corner(t))
             };
+            bool Corner(int t)
+            {
+                bool Has(int u,int v,int i)=>(uint)u<width && (uint)v<height &&
+                    (front(u,v)==i || buildings(u,v)==i);
+                if(t is 32 or 36)return Has(x+(t==32?1:-1),y-1,t==32?1:3) ||
+                    t==32 && Has(x+1,y-1,192);
+                if(t is 1 or 3)return Has(x+(t==1?-1:1),y+1,t==1?32:36) ||
+                    y+1<height && (Bevel(front(x,y+1))!=0 || Bevel(buildings(x,y+1))!=0);
+                return Has(x,y-1,Bevel(t)<0?1:3) || Bevel(t)<0 && Has(x,y-1,192);
+            }
             int f=front(x,y),b=buildings(x,y);
             // A solid black Front tile masks the disused barn wing.
             if(animal && f==48)return -1;
@@ -126,13 +149,28 @@ internal sealed class RoomPerimeter
             front(x,height-3)==58 && buildings(x,height-2)==62);
         int serviceGap=logs?8:0;
 
+        // A partition can share the same drawn line with the front
+        // sill of the next room. Its beveled T joint and door jamb
+        // identify which runs also carry a full wall below the cap.
+        var shared=result.Partitions;
+        if(family==Family.Timber && timberHeader)
+            for(int y=0;y<height-1;y++)
+            for(int x=0;x<width;x++)
+            {
+                if(Tile(x,y)!=192 || Bevel(Tile(x,y+1))!=-1)continue;
+                if(Tile(x-1,y)==160)shared.Add((x-1,y));
+                for(int i=x;Tile(i,y) is 192 or 196 or 197 or 2120 or 165;i++)shared.Add((i,y));
+            }
+        bool Jamb(int x,int y)=>timberHeader && y+1<height &&
+            Tile(x,y) is 193 or 194 && buildings(x,y+1) is 54 or 55 or 154 or 155;
         bool Rear(int x,int y)=>family switch {
             Family.Animal=>Tile(x,y) is 0 or 1 or 2 or 5 or 11,
             Family.Stone=>Tile(x,y) is 2131 or 2132 && y+1<height && buildings(x,y+1)==2159,
-            _=>Tile(x,y) is 2 or 9 or 10 or 11 or 2121
+            _=>shared.Contains((x,y)) || Tile(x,y) is 1 or 2 or 3 or 9 or 10 or 11 or 32 or 36 or 2121 or 2126 || Bevel(Tile(x,y))!=0 || Jamb(x,y)
         };
         bool Face(int x,int y)=>Rear(x,y) && (animal?Tile(x,y) is 1 or 11:
-            stone?Tile(x,y)==2132:Tile(x,y) is 2 or 10 or 2121);
+            stone?Tile(x,y)==2132:Tile(x,y) is 2 or 10 or 2121 or 2126 ||
+            shared.Contains((x,y)) && Tile(x,y) is not (160 or 192) || Jamb(x,y));
 
         for(int y=0;y<height;y++)
         for(int x=0;x<width;x++)
@@ -143,8 +181,8 @@ internal sealed class RoomPerimeter
             // Where two caps meet back-to-back in the barn, the strip
             // above the stall wall is the far edge of that same divider.
             bool divider=animal && id is 3 or 9 && Rear(x,y+1);
-            bool left=animal?id is 0 or 4 or 8:stone?x==0:id is 9 or 64 or 96 or 160 or 194 or 2152;
-            bool right=animal?id is 2 or 6 or 10:stone?x==width-1:id is 11 or 68 or 130 or 167 or 193 or 2153;
+            bool left=animal?id is 0 or 4 or 8:stone?x==0:id is 9 or 32 or 64 or 96 or 160 or 194 or 2152;
+            bool right=animal?id is 2 or 6 or 10:stone?x==width-1:id is 11 or 36 or 68 or 130 or 167 or 193 or 2153;
             if(stone && id==2131 && !rear && Tile(x,y-1)==2131)
             {
                 left=Tile(x+1,y)==2131;
@@ -186,8 +224,11 @@ internal sealed class RoomPerimeter
                     animal && id==8 && Tile(x,y+1)==0 && Tile(x,y-1)==4?-16:
                     animal && id==0 && Tile(x,y-1)==8 && Tile(x,y+1)==4?16:0,
                     South:south?frontDepth+(y==height-2?serviceGap:0):0)));
+            // The last row of the bend is shared with the floor. Its
+            // open triangle must remain visible from above.
             if(rear)
-                for(int dy=0;dy<=rows;dy++)result.Behind.Add((x,y+dy));
+                for(int dy=0;dy<=(family==Family.Timber && Bevel(id)!=0?rows-1:rows);dy++)
+                    result.Behind.Add((x,y+dy));
         }
 
         for(int y=0;y+rows<height;y++)

@@ -98,8 +98,7 @@ internal static class RoomBake
                 "farmhouse_tiles"=>key.Tile switch {87=>2,229=>193,231=>194,_=>-1},
                 _=>-1
             };
-            if(id is not (2 or 9 or 10 or 11 or 64 or 68 or 96 or 130 or >=160 and <=167 or
-                193 or 194 or 2120 or 2121 or 2152 or 2153))continue;
+            if(!RoomPerimeter.TimberTile(id))continue;
             var art=sheets["Maps/"+key.Sheet];
             int left=16*(key.Tile%key.Columns),top=16*(key.Tile/key.Columns);
             var mask=new bool[16,16];
@@ -109,16 +108,27 @@ internal static class RoomBake
                 int i=((top+y)*art.Width+left+x)*4;
                 mask[x,y]=art.Bytes[i+3]>=128 && Math.Max(art.Bytes[i],Math.Max(art.Bytes[i+1],art.Bytes[i+2]))>12;
             }
+            int bend=RoomPerimeter.Bevel(id);
+            if(bend!=0)
+            {
+                // Several sheets paint the wall under the sloping trim
+                // on the same tile. Only the upper triangle is cap art.
+                for(int y=0;y<16;y++)
+                for(int x=0;x<16;x++)
+                    if(y+(bend<0?x:15-x)>=15)mask[x,y]=false;
+            }
             foreach(int h in new[]{16,29,32,45,48,61,64})
             {
                 var sockets=new HashSet<Board>();
-                if(id is 2 or 10 or 2121)sockets.Add(new(h,0,true));
-                else if(id is 9 or 11)sockets.Add(new(h,0,false));
+                if(id is 2 or 10 or 2121 or 2126)sockets.Add(new(h,0,true));
+                else if(id is 1 or 3 or 9 or 11 or 32 or 36 || bend!=0)sockets.Add(new(h,0,false));
                 else
                 {
                     sockets.Add(new(0,0,false));
                     sockets.Add(new(8,0,false));
                     if(id is 160 or 167 or 96 or 130)sockets.Add(new(8,-8,false));
+                    if(id is 160 or 192)sockets.Add(new(h,id==160?-h:0,false));
+                    if(id is 196 or 197 or 2120 or 165)sockets.Add(new(h,0,true));
                     if(id is 64 or 68 or 2152 or 2153)
                     {
                         sockets.Add(new(h,0,false));
@@ -158,12 +168,41 @@ internal static class RoomBake
             var up=height*Vector3.UnitZ;
             Quad(a-up,b-up,b,a,n);
         }
+        // Keep the native coverage at pixel centers, but connect
+        // successive outside steps with a single 45 degree face. Do
+        // not bevel isolated pixels, sockets or one-pixel-wide details.
+        var turns=new (int X,int Y)[16,16-board.Start];
+        for(int y=board.Start;y<16;y++)
+        for(int x=0;x<16;x++)
+        {
+            if(!Solid(x,y))continue;
+            for(int dx=-1;dx<=1;dx+=2)
+            for(int dy=-1;dy<=1;dy+=2)
+            {
+                bool Step(int u,int v)=>Solid(u,v) && !Solid(u+dx,v) && !Solid(u,v+dy) &&
+                    (u-dx is <0 or >=16 || Solid(u-dx,v)) &&
+                    (v-dy<board.Start || v-dy>=16 || Solid(u,v-dy));
+                if(x+dx is <0 or >=16 || y+dy<board.Start || y+dy>=16 || !Step(x,y))continue;
+                if(Step(x-dx,y+dy) || Step(x+dx,y-dy))turns[x,y-board.Start]=(dx,dy);
+            }
+        }
+        bool Turn(int x,int y)=>turns[x,y-board.Start]!=(0,0);
         var used=new bool[16,16-board.Start];
         for(int y=board.Start;y<16;y++)
         for(int x=0;x<16;x++)
         {
             if(!Solid(x,y))continue;
-            bool Free(int i,int j)=>Solid(i,j) && !used[i,j-board.Start];
+            if(Turn(x,y))
+            {
+                var (dx,dy)=turns[x,y-board.Start];
+                int u=x+(dx<0?1:0),v=y+(dy<0?1:0);
+                var a=P(u,v);var b=P(u+dx,v);var c=P(u,v+dy);
+                if(dx!=dy)(b,c)=(c,b);
+                faces.Add(new(a,b,c,Vector3.UnitZ));
+                Edge(b,c,new(dx,dy,0));
+                continue;
+            }
+            bool Free(int i,int j)=>Solid(i,j) && !Turn(i,j) && !used[i,j-board.Start];
             if(Free(x,y))
             {
                 int r=x+1,b=y+1;
@@ -174,17 +213,17 @@ internal static class RoomBake
             }
             for(int d=-1;d<=1;d+=2)
             {
-                if(!Solid(x+d,y) && (!Solid(x,y-1) || Solid(x+d,y-1)))
+                if(!Solid(x+d,y) && (!Solid(x,y-1) || Solid(x+d,y-1) || Turn(x,y-1)))
                 {
                     int b=y+1,u=d>0?x+1:x;
-                    while(Solid(x,b) && !Solid(x+d,b))b++;
+                    while(Solid(x,b) && !Turn(x,b) && !Solid(x+d,b))b++;
                     Edge(P(u,d>0?y:b),P(u,d>0?b:y),d*Vector3.UnitX);
                 }
-                if(!Solid(x,y+d) && (!Solid(x-1,y) || Solid(x-1,y+d)) &&
+                if(!Solid(x,y+d) && (!Solid(x-1,y) || Solid(x-1,y+d) || Turn(x-1,y)) &&
                     !(d>0 && y==15 && board.Panel))
                 {
                     int r=x+1,v=d>0?y+1:y;
-                    while(Solid(r,y) && !Solid(r,y+d))r++;
+                    while(Solid(r,y) && !Turn(r,y) && !Solid(r,y+d))r++;
                     Edge(P(d>0?r:x,v),P(d>0?x:r,v),d*Vector3.UnitY);
                 }
             }

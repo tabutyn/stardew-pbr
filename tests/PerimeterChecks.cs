@@ -141,6 +141,22 @@ internal static class PerimeterChecks
         var custom=RoomSprite.Get(new("towninterior",32,193)).Return(elbow with {Height=99});
         check(custom.Faces.Length>0 && custom.WorldFaces.Length==0,
             "an unknown custom height preserves the source cap without inventing a wall");
+        // A shared sill becomes a second header at a three-way joint.
+        // A loose copy of the elbow is just a drawing, with no such seat.
+        int Border(int x,int y)=>(x,y) switch {
+            (1,3)=>160,(2,3)=>192,(3,3)=>196,(4,3)=>197,(5,3)=>2120,
+            (1,4)=>32,(2,4) or (6,7)=>41,(1,5)=>64,_=>-1
+        };
+        var partition=Read(Family.Timber,8,9,Border,(_,_)=>-1,(_,_)=>false,true);
+        partition.SeatTimber(3,(_,_)=>false);
+        check(partition.Partitions.SetEquals(new[]{(1,3),(2,3),(3,3),(4,3),(5,3)}) &&
+            !partition.Caps.ContainsKey((6,7)) && partition.Faces[(3,6)].Bottom==112 &&
+            !partition.Behind.Contains((2,7)) && partition.Caps[(2,4)].Trim.Timber is {Offset:45},
+            "the three-way sill carries both rooms, with the floor uncovered at the diagonal");
+        var turn=RoomSprite.Get(new("towninterior",32,41)).Return(partition.Caps[(2,4)].Trim);
+        check(turn.WorldFaces.Any(f=>Math.Abs(f.Normal.X)>.7f && Math.Abs(f.Normal.Y)>.7f) &&
+            turn.WorldFaces.All(f=>Math.Abs(f.Normal.LengthSquared()-1)<.001f),
+            "baked timber bends use a real 45 degree plane with unit normals");
         var stone=Read(Family.Stone,8,10,(x,y)=>y==0?2132:x==0?2163:-1,
             (x,y)=>y==3?2160:y<3?2159:-1,(_,_)=>false);
         check(stone.Caps[(0,5)].Trim.Height==48 && stone.Faces[(4,2)].Bottom==64,

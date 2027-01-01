@@ -77,7 +77,7 @@ internal sealed class RoomFinishes
 
     internal uint Sample(int owner,Vector3 point,Vector3 normal)
     {
-        int u=(int)MathF.Floor(MathF.Abs(normal.X)>.5f?point.Y+frame.Area.Y:point.X+frame.Area.X)&15;
+        int u=(int)MathF.Floor(MathF.Abs(normal.X)>.9f?point.Y+frame.Area.Y:point.X+frame.Area.X)&15;
         int z=(int)MathF.Floor(point.Z);
         if(finishes.TryGetValue(owner,out var strip))
         {

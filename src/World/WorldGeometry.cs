@@ -72,6 +72,7 @@ internal sealed class WorldGeometry
     internal readonly Dictionary<int,(int X,int Y)> TreeMounts=new();
     internal readonly Dictionary<(int X,int Y,string Layer),RoomPiece> RoomTiles=new();
     internal readonly Dictionary<int,RoomPiece> RoomParts=new();
+    internal readonly Dictionary<(int X,int Y),RoomSprite> RoomFloorExtensions=new();
     internal readonly Dictionary<int,IndoorWall.Trim> RoomTrim=new();
     internal readonly Dictionary<int,IndoorWall.Span> WallMounts=new();
     public readonly Dictionary<int,Cutout> Signs = new();

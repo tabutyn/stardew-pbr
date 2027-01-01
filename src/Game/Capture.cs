@@ -1002,6 +1002,12 @@ internal sealed partial class Capture
         if(!farm.IsOutdoors)
         {
             wallpaper=new(farm,mapBuildings);
+            wallpaper.ReadFloors(farm.Map,name=>
+            {
+                var sheet=Pixels(Game1.content.Load<Texture2D>(name));
+                if(sheet.Art is not { } ink)return null;
+                return (x,y)=>(uint)x<sheet.Width && (uint)y<sheet.Height?ink[y*sheet.Width+x].PackedValue:0u;
+            });
             if(!LocalSky.Cave(farm))
                 world.CeilingCenters=wallpaper.Centers(farm)
                     .Select(p=>p-new V2(region.X,region.Y)).ToArray();
@@ -2829,6 +2835,7 @@ internal sealed partial class Capture
                 i=>(underlay[i]&0xffffffu)==0,i=>(pixels[i].PackedValue&0xffffffu)==0,
                 i=>{if(kinds[owner[i]]==Kind.Decor && !designs.ContainsKey(owner[i]))owner[i]=0;});
         }
+        wallpaper?.FinishFloor(world,region,underlay);
         var rgb=new byte[w*h*3];
         foreach(var ((x,y),id) in outputs)
             if((outputs.ContainsKey((x-1,y)) || outputs.ContainsKey((x+1,y))) &&

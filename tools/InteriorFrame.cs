@@ -108,6 +108,7 @@ internal static class InteriorFrame
         var fixtures=new Dictionary<MapBuildings.Site,int>();
         var textures=new Dictionary<Sheet,Color[]>();
         var matte=world.OrbitMatte;
+        var underlay=input.Underlay??new uint[w*h];
         int Place(RoomPiece part)
         {
             var key=(part.X,part.Y,part.Asset.Key);
@@ -170,6 +171,10 @@ internal static class InteriorFrame
                     for(int c=0;c<3;c++)rgb[3*n+c]=(byte)Math.Min(255,
                         art.Bytes[offset+c]+(rgb[3*n+c]*(255-color.A)+127)/255);
                     if(key=="Back")bare[n]=(color.PackedValue&0xffffffu)==0;
+                    // Preserve the paint seen under solid fixtures. Keep
+                    // unassigned detail in the composite until it has an owner.
+                    if(index==0 && (key=="Back" || owners[n]<=1 || border.Underlay))
+                        underlay[n]=0xff000000u|(uint)(rgb[3*n]|rgb[3*n+1]<<8|rgb[3*n+2]<<16);
                     if(color.A<128 && site==null)continue;
                     if(chamber && MasteryCaveArt.Sheet(sheet) && v<MasteryCaveArt.Height)
                     {
@@ -211,6 +216,12 @@ internal static class InteriorFrame
         }
         if(matte!=null)sites.FinishBackdrop(matte,area,floors,i=>bare[i],i=>(rgb[3*i]|rgb[3*i+1]|rgb[3*i+2])==0);
         if(chamber)DungeonArt.CutDetachedStone(world.MineWallPaint!,w,h);
-        return input with {Indoors=true,Sprites=sprites.ToArray()};
+        room.ReadFloors(map,path=>
+        {
+            if(texture(Sheet.Key(path)) is not { } sheet)return null;
+            return (x,y)=>BitConverter.ToUInt32(sheet.Bytes,4*(y*sheet.Width+x));
+        });
+        room.FinishFloor(world,area,underlay);
+        return input with {Indoors=true,Sprites=sprites.ToArray(),Underlay=underlay};
     }
 }

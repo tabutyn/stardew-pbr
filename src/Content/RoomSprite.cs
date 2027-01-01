@@ -119,7 +119,7 @@ internal sealed class RoomSprite
             var socket=new Board(reader.ReadByte(),reader.ReadSByte(),reader.ReadBoolean());
             var faces=new Facet[reader.ReadUInt16()];
             Vector3 Point()=>new(reader.ReadSByte(),reader.ReadSByte(),reader.ReadSByte());
-            for(int j=0;j<faces.Length;j++)faces[j]=new(Point(),Point(),Point(),Point());
+            for(int j=0;j<faces.Length;j++)faces[j]=new(Point(),Point(),Point(),Vector3.Normalize(Point()));
             result[key].timber.Add((height,socket),faces);
         }
         return result;

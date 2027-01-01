@@ -7,7 +7,7 @@ internal static class RoomChecks
 {
     static readonly HashSet<RoomKey> checkedSources=new();
     static readonly HashSet<(RoomKey,string)> isolated=new();
-    internal static int TrimJoints,PanelSeats,TexturedSides;
+    internal static int TrimJoints,PanelSeats,TexturedSides,ExtendedFloors;
     internal static int Sources=>checkedSources.Count;
     internal static int Views=>isolated.Count;
 
@@ -63,10 +63,16 @@ internal static class RoomChecks
                     TexturedSides++;
                     continue;
                 }
-                var a=f.A+draw.Offset;var c=f.C+draw.Offset;
-                if(a.Z!=trim.Height || c.Z!=a.Z)throw new InvalidDataException($"Unlevel trim {key}");
-                for(int y=(int)a.Y;y<c.Y;y++)
-                for(int x=(int)a.X;x<c.X;x++)top.Add((x,y,(int)a.Z));
+                var a=f.A+draw.Offset;var b=f.B+draw.Offset;var c=f.C+draw.Offset;
+                if(a.Z!=trim.Height || b.Z!=a.Z || c.Z!=a.Z)throw new InvalidDataException($"Unlevel trim {key}");
+                var lo=Vector3.Min(a,Vector3.Min(b,c));var hi=Vector3.Max(a,Vector3.Max(b,c));
+                for(int y=(int)lo.Y;y<hi.Y;y++)
+                for(int x=(int)lo.X;x<hi.X;x++)
+                {
+                    var p=new Vector3(x+.5f,y+.5f,a.Z);
+                    if(Vector3.Cross(b-a,p-a).Z>=0 && Vector3.Cross(c-b,p-b).Z>=0 &&
+                       Vector3.Cross(a-c,p-c).Z>=0)top.Add((x,y,(int)a.Z));
+                }
             }
             if(top.Count==0)throw new InvalidDataException($"No trim top {key}");
             // Validate every occupied and empty source cell against the
@@ -87,6 +93,9 @@ internal static class RoomChecks
         }
         bool Ink(RoomKey k,int x,int y)
         {
+            int bend=RoomPerimeter.Bevel(k.Tile);
+            if(k.Sheet=="towninterior" && bend!=0 &&
+                y+(bend<0?x:15-x)>=15)return false;
             var art=sheets["Maps/"+k.Sheet];
             int p=((16*(k.Tile/k.Columns)+y)*art.Width+16*(k.Tile%k.Columns)+x)*4;
             return art.Bytes[p+3]>=128 && (art.Bytes[p]>12 || art.Bytes[p+1]>12 || art.Bytes[p+2]>12);
@@ -116,6 +125,24 @@ internal static class RoomChecks
     {
         CheckTrim(scene,sheets);
         var frame=scene.Frame;
+        foreach(var ((x,y),source) in frame.World.RoomFloorExtensions)
+        {
+            var key=source.Key;
+            var sheet=sheets["Maps/"+key.Sheet];
+            int u=16*(key.Tile%key.Columns),v=16*(key.Tile/key.Columns);
+            bool floor=mesh.Ground.Any(q=>q.N==Vector3.UnitZ && q.A.Z==0 &&
+                q.A.X==16*x && q.A.Y==16*y && q.C.X==16*x+16 && q.C.Y==16*y+16);
+            if(!floor)throw new InvalidDataException($"Missing floor behind partition ({x},{y})");
+            for(int j=0;j<16;j++)
+            for(int i=0;i<16;i++)
+            {
+                int p=(16*y+j)*frame.Width+16*x+i;
+                if(frame.World.OrbitMatte?[p]!=false ||
+                    frame.Underlay?[p]!=BitConverter.ToUInt32(sheet.Bytes,4*((v+j)*sheet.Width+u+i)))
+                    throw new InvalidDataException($"Non-floor paint behind partition ({x},{y})");
+            }
+            ExtendedFloors++;
+        }
         var pieces=frame.World.RoomTiles;
         int total=0,empty=0,overlays=0,floors=0,joins=0,seams=0;
         var panels=new Dictionary<(int X,int Y),RoomDraw>();

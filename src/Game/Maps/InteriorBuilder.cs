@@ -49,6 +49,21 @@ internal sealed partial class InteriorBuilder
                 return t.TileIndex switch {87=>2,229=>193,231=>194,_=>-1};
             return -1;
         }
+        // Higher Front layers can carry a header or sill over plants
+        // and cupboards. Keep the actual source layer for selection.
+        var foreground=map.Layers.Where(l=>TerrainSpriteMap.Foreground(l.Id))
+            .OrderByDescending(l=>l.Id.StartsWith("AlwaysFront")).ThenByDescending(l=>l.Id,StringComparer.Ordinal).ToArray();
+        var rimPaint=foreground.Concat(new[]{buildings,back}).ToArray();
+        int Rim(int x,int y)
+        {
+            if(atlas==town)
+                foreach(var layer in foreground)
+                {
+                    int id=Index(layer,x,y);
+                    if(RoomPerimeter.TimberTile(id))return id;
+                }
+            return Index(front,x,y);
+        }
         int Lower(int x,int y)
         {
             int id=Index(buildings,x,y);
@@ -60,7 +75,7 @@ internal sealed partial class InteriorBuilder
             buildings.Tiles[x,y] is { } t && homeSheets.Contains(t.TileSheet) &&
             new RoomKey("farmhouse_tiles",12,t.TileIndex).PanelFoot;
         bool UnderTimber(int x,int y)=>town.Count>0 && animal.Count==0 &&
-            Index(front,x,y) is 9 or 10 or 11 or 64 or 68 or 193 or 194 or 2152 or 2153;
+            Rim(x,y) is 9 or 10 or 11 or 64 or 68 or 193 or 194 or 2152 or 2153;
         bool Paper(int x,int y)
         {
             if(UnderTimber(x,y))return false;
@@ -74,7 +89,7 @@ internal sealed partial class InteriorBuilder
         // wallpaper. The stacked art or registered course locates the tiles.
         bool timber=paperSheets.Count==0 && town.Count>0 && !sites.Cutaway &&
             !sites.Guild && !sites.Museum && !sites.FieldOffice;
-        bool Header(int x,int y)=>Index(front,x,y) is 2 or 10 || Lower(x,y) is 2 or 10;
+        bool Header(int x,int y)=>Rim(x,y) is 2 or 10 or 2121 || Lower(x,y) is 2 or 10 or 2121;
         bool Course(int x,int y)
         {
             if(!Header(x,y) || y+3>=height)return false;
@@ -82,14 +97,16 @@ internal sealed partial class InteriorBuilder
             return mid>0 && foot==mid+32 || top>0 && Index(back,x,y+2)==top+32 && foot>0;
         }
         bool conventional=timber && Enumerable.Range(0,height).Any(y=>
-            Enumerable.Range(0,width).Any(x=>Course(x,y) && (Course(x+1,y) || Course(x-1,y))));
+            Enumerable.Range(0,width).Any(x=>Course(x,y) && (Course(x+1,y) || Course(x-1,y)) ||
+                Rim(x,y) is 1 or 3 && RoomPerimeter.Bevel(Rim(x,y+1))!=0 &&
+                Header(x+(Rim(x,y)==1?1:-1),y)));
         bool timberRim=false;
         if(!greenhouse && (animal.Count>0 || paperSheets.Count>0 || Index(front,0,0)==2131 || conventional))
         {
             var family=animal.Count>0?RoomPerimeter.Family.Animal:Index(front,0,0)==2131
                 ?RoomPerimeter.Family.Stone:RoomPerimeter.Family.Timber;
-            timberRim=family==RoomPerimeter.Family.Timber && paperSheets.Count>0;
-            Perimeter=RoomPerimeter.Read(family,width,height,(x,y)=>Index(front,x,y),Lower,Paper,conventional);
+            timberRim=family==RoomPerimeter.Family.Timber;
+            Perimeter=RoomPerimeter.Read(family,width,height,Rim,Lower,Paper,conventional);
         }
         // Wallpaper can be split across Back and Buildings. A native set has
         // three successive sheet rows, with the third over the floor.
@@ -207,7 +224,8 @@ internal sealed partial class InteriorBuilder
         for(int y=0;y<back.LayerHeight;y++)
         for(int x=0;x<back.LayerWidth;x++)
         {
-            if(back.Tiles[x,y] is { } tile && (tile.TileIndex!=0 || tile.TileSheet.Id!="untitled tile sheet"))
+            if(back.Tiles[x,y] is { } tile && (tile.TileIndex!=0 ||
+                tile.TileSheet.Id!="untitled tile sheet" && !town.Contains(tile.TileSheet) && !homeSheets.Contains(tile.TileSheet)))
                 floor.Add((x,y));
             if(front==null || (uint)x>=front.LayerWidth || (uint)y>=front.LayerHeight)continue;
             // The filler painted outside a blocked return belongs to
@@ -240,7 +258,7 @@ internal sealed partial class InteriorBuilder
                     !Has(stop,"Passable"))floor.Remove((x,y));
                 borders[(x,y)]=band.Trim;
                 var paints=borderTiles[(x,y)]=new();
-                foreach(var layer in new[]{front,buildings,back})
+                foreach(var layer in rimPaint)
                 {
                     if(layer==null || x>=layer.LayerWidth || y>=layer.LayerHeight ||
                         layer.Tiles[x,y] is not { } tileSource)continue;
@@ -248,7 +266,7 @@ internal sealed partial class InteriorBuilder
                     // Buildings and Front sprite remains a single owner.
                     bool capLayer=Index(layer,x,y)==band.Tile &&
                         (layer!=back || band.Tile==2 && atlas==town);
-                    if(!capLayer && layer==front)continue;
+                    if(!capLayer && layer!=back && layer!=buildings)continue;
                     paints.Add(new(IndoorWall.AtlasKey(tileSource.TileSheet.ImageSource),
                         tileSource.TileIndex,tileSource.TileSheet.SheetWidth,capLayer));
                 }
@@ -358,6 +376,53 @@ internal sealed partial class InteriorBuilder
         {
             world.OrbitMatte=new bool[region.Width*region.Height];
             Array.Fill(world.OrbitMatte,true);
+        }
+    }
+
+    // On a shared sill the far room's floor continues behind the raised
+    // panel. Native drawings there belong to the panel. Continue the last
+    // full floor course only to its seat and keep the original wall paint.
+    readonly Dictionary<(int X,int Y),(RoomSprite Tile,uint[] Ink)> partitionFloors=new();
+    internal void ReadFloors(xTile.Map map,Func<string,Func<int,int,uint>?> read)
+    {
+        if(Perimeter is not {Partitions.Count:>0} plan || map.GetLayer("Back") is not { } back)return;
+        var sheets=new Dictionary<string,Func<int,int,uint>?>();
+        foreach(var (x,y) in plan.Partitions)
+        {
+            if(plan.Caps[(x,y)].Tile==160 || back.Tiles[x,y] is not { } tile)continue;
+            var sheet=tile.TileSheet;
+            var key=new RoomKey(IndoorWall.AtlasKey(sheet.ImageSource),sheet.SheetWidth,tile.TileIndex);
+            if(RoomSprite.Find(key) is not {Faces.Length:>0} source || key.Paper)continue;
+            if(!sheets.TryGetValue(sheet.ImageSource,out var sample))
+                sheets[sheet.ImageSource]=sample=read(sheet.ImageSource);
+            if(sample==null)continue;
+            int left=16*(key.Tile%key.Columns),top=16*(key.Tile/key.Columns);
+            var ink=new uint[256];
+            for(int i=0;i<256;i++)ink[i]=sample(left+i%16,top+i/16);
+            if(ink.All(c=>c>>24==255) && ink.Any(c=>(c&0xffffffu)!=0))partitionFloors[(x,y)]=(source,ink);
+        }
+    }
+
+    internal void FinishFloor(WorldGeometry world,MapWindow area,uint[] underlay)
+    {
+        if(Perimeter==null || world.OrbitMatte is not { } matte)return;
+        foreach(var ((x,y),(tile,ink)) in partitionFloors)
+        {
+            int u=x*16-area.X,v=y*16-area.Y;
+            if(u<0 || u+16>area.Width)continue;
+            int height=Perimeter.Caps[(x,y)].Trim.Height;
+            for(int j=0;j<=height/16;j++)
+            {
+                int top=v+16*j;
+                if(top<0 || top+16>area.Height)continue;
+                if(j>0)world.RoomFloorExtensions[(x,y+j)]=tile;
+                for(int t=0;t<16;t++)
+                {
+                    int to=(top+t)*area.Width+u;
+                    if(j>0)Array.Copy(ink,t*16,underlay,to,16);
+                    Array.Fill(matte,false,to,16);
+                }
+            }
         }
     }
 

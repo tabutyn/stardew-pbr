@@ -110,9 +110,12 @@ internal sealed partial class WorldAssembly : WorldPrimitives
             if(scene.Frame.World.RoomTiles.Count!=0 && scene.Frame.World.MineWallPaint==null)
             {
                 roomFloor=new bool[w*h];
-                foreach(var piece in scene.Frame.World.RoomTiles.Values)
+                var extensions=scene.Frame.World.RoomFloorExtensions;
+                var floors=scene.Frame.World.RoomTiles.Values.Where(piece=>piece.Layer=="Back" &&
+                    !piece.Standing && piece.Trim==null && !extensions.ContainsKey((piece.X,piece.Y)));
+                foreach(var piece in floors.Concat(extensions.Select(e=>new RoomPiece(e.Value,e.Key.X,e.Key.Y,"Back"))))
                 {
-                    if(piece.Layer!="Back" || piece.Standing || piece.Trim!=null || piece.Asset.Faces.Length==0)continue;
+                    if(piece.Asset.Faces.Length==0)continue;
                     int left=piece.X*16-area.X,top=piece.Y*16-area.Y;
                     if(left<0 || top<0 || left+16>w || top+16>h || land.Tile(left,top).Water)continue;
                     bool exposed=false,plane=true;
