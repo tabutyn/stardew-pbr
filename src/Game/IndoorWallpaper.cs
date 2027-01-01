@@ -8,7 +8,7 @@ internal sealed partial class MapBuildings
 {
     internal MapBuildings(GameLocation location):this(location.Map,
         FestivalArt.TownLayout(location.Name,Game1.CurrentEvent?.isFestival==true,location.mapPath.Value)?"Town":location.Name,
-        house:location is FarmHouse,animalHouse:location is AnimalHouse,slime:location is SlimeHutch,
+        house:location is FarmHouse,slime:location is SlimeHutch,
         library:location is LibraryMuseum,dungeon:location is MineShaft,standardFarm:location is Farm && Game1.whichFarm==0,
         festivalMap:FestivalArt.Temporary(location.Name,Game1.CurrentEvent?.isFestival==true)){}
 }
@@ -17,7 +17,7 @@ internal sealed partial class InteriorBuilder
 {
     internal InteriorBuilder(GameLocation location,MapBuildings sites):this(location.Map,sites,
         (location as DecoratableLocation)?.wallpaperTiles.ToDictionary(p=>p.Key,
-            p=>p.Value.Select(t=>new PaperCell((int)t.X,(int)t.Y,(int)t.Z)).ToArray()),infer:!LocalSky.Cave(location)){}
+            p=>p.Value.Select(t=>new PaperCell((int)t.X,(int)t.Y,(int)t.Z)).ToArray()),infer:!LocalSky.Cave(location),choices:Capture.Assignments.Choices){}
 
     internal IEnumerable<CeilingRoom> Rooms(GameLocation location)
     {

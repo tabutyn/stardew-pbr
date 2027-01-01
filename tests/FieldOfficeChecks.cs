@@ -4,16 +4,15 @@ internal static class FieldOfficeChecks
 {
     internal static void Run(Action<bool,string> check)
     {
-        int Wall(int x,int y)=>(x,y) switch
-        {
-            (4,3)=>34,(5,3)=>35,(1,5)=>51,(4,6)=>64,(4,7)=>74,(8,7)=>78,_=>-1
-        };
-        check(FieldOfficeArt.Native(Wall) && !FieldOfficeArt.Native((x,y)=>x==1?-1:Wall(x,y)) &&
+        RoomDrawing Drawing(Design id)=>FieldOfficeArt.Drawings.First(t=>t.Model==id);
+        var display=Drawing(Design.MapFieldTable);
+        bool Manifest(int x,int y,int id)=>id==(y==0?117:53+y*10)+x;
+        check(display.Complete(Manifest) && !display.Complete((x,y,i)=>x!=1 && Manifest(x,y,i)) &&
             FieldOfficeArt.Sheet(@"Maps\Island_FieldOffice_Tilesheet") && !FieldOfficeArt.Sheet("Maps/IslandNorth"),
             "field office geometry requires native landmarks and atlas");
-        check(FieldOfficeArt.Tile(Design.MapFieldTable,1,0,118) &&
-            FieldOfficeArt.Tile(Design.MapFieldTable,1,2,74) &&
-            !FieldOfficeArt.Tile(Design.MapFieldTable,2,2,74) &&
+        check(display.Contains(1,0,118) &&
+            display.Contains(1,2,74) &&
+            !display.Contains(2,2,74) &&
             !FieldOfficeArt.Ink(Design.MapFieldTable,64,112,25,30,19) &&
             FieldOfficeArt.Ink(Design.MapFieldTable,64,112,81,52,18),
             "field office display keeps floor color and leg gaps distinct from wood");
@@ -38,12 +37,26 @@ internal static class FieldOfficeChecks
             FieldOfficeArt.Restoration("loosesprites/cursors2",210,184,46,43,48,67)==default &&
             FieldOfficeArt.Restoration("loosesprites/cursors",210,184,46,43,48,68)==default,
             "restoration draws require exact authored source, destination and upright support");
-        check(FieldOfficeArt.Tile(Design.MapFieldCanvas,4,2,24) &&
+        check(Drawing(Design.MapFieldCanvas).Contains(4,2,24) &&
             !FieldOfficeArt.Ink(Design.MapFieldCanvas,49,43,81,52,18) &&
             FieldOfficeArt.Ink(Design.MapFieldCanvas,49,38,25,30,19) &&
             FieldOfficeArt.FloorBehind(Design.MapFieldTable,49,100) &&
             !FieldOfficeArt.FloorBehind(Design.MapFieldCanvas,49,56),
             "rear canvas and hidden mat keep their own layers and depth");
+        var wall=Builder.Make(Design.MapFieldCanvas,160,80,19);
+        check(Enumerable.Range(41,78).All(x=>wall.Column(x,2)>=45 && wall.Underside(x,2)<=0) &&
+            Drawing(Design.MapFieldSurvey).Contains(1,0,25) && Drawing(Design.MapFieldSurvey).Contains(0,1,34) &&
+            FieldOfficeArt.Ink(Design.MapFieldSurvey,73,42,51,32,11),
+            "the full chart hangs on the same continuous wall as the plaques");
+        var desk=Drawing(Design.MapFieldDesk);
+        check(desk.Contains(0,0,29) && desk.Contains(1,1,58) &&
+            FieldOfficeArt.Ink(Design.MapFieldDesk,150,44,86,25,33) &&
+            FieldOfficeArt.Ink(Design.MapFieldDesk,120,80,86,25,33) &&
+            !FieldOfficeArt.Ink(Design.MapFieldDesk,120,98,62,84,52),
+            "the entire lamp and rail belong to the desk while the mat stays below it");
+        var vessel=Builder.Make(Design.MapFieldPot,16,16,Designs.Depth(Design.MapFieldPot,16,16,0));
+        check(vessel.Column(8,5)<2 && vessel.Column(1,5)>=5 && vessel.Column(14,5)>=5,
+            "both planter rims have an open cavity for the restored plant");
         var skull=Builder.Make(Design.MapFieldSkeleton,46,62,20);
         check(skull.WorldFaces.SelectMany(f=>new[]{f.A,f.B,f.C})
             .All(p=>p.Z>16 && p.Z-p.Y<=62.01f) &&

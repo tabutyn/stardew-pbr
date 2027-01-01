@@ -365,9 +365,12 @@ internal static class IndoorChecks
         check(ReferenceEquals(source,RoomSprite.Get(source.Key)) &&
             !ReferenceEquals(wall,RoomSprite.Get(new("walls_and_floors",16,33)).Upright),
             "instances reuse one source mesh and different artwork keeps distinct geometry");
+        check(new[]{204,206}.All(id=>RoomSprite.Get(new("farmhouse_tiles",12,id)) is {Inset:3} a &&
+            a.Upright.Hit(5,12,out _,out _) && !a.Upright.Hit(5,13,out _,out _)),
+            "painted divider feet leave their floor shadows on the floor");
         check(!IndoorWall.Unpainted(Vector3.UnitY) && IndoorWall.Unpainted(-Vector3.UnitY) &&
             IndoorWall.Unpainted(Vector3.UnitX) && IndoorWall.Unpainted(Vector3.UnitZ),
-            "unseen wall surfaces use neutral gray");
+            "only the room-facing panel has direct source paint");
         var trim=RoomSprite.Get(new("towninterior",32,165)).Return(new(48,false));
         check(trim.Hit(7,12,out float cap,out var capNormal) && cap==48 && capNormal==Vector3.UnitZ &&
             trim.WorldFaces.Where(f=>f.Normal.Z>0).All(f=>f.A.Y<=0 && f.B.Y<=0 && f.C.Y<=0) &&

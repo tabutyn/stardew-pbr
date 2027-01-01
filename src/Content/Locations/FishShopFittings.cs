@@ -19,12 +19,6 @@ internal static class FishShopFittings
         uint Channel(int shift)=>((ink>>shift&255)*alpha+127)/255;
         return alpha<<24 | Channel(16)<<16 | Channel(8)<<8 | Channel(0);
     }
-
-    internal static bool PlantInk(uint ink)=>(ink&0xffffff) is
-        0x0d3a06 or 0x1c5c00 or 0x278b37 or 0x29bc77 or 0x240d4b or 0x341d64 or 0x15257f;
-
-    internal static bool AdjacentPlantInk(uint ink)=>(ink&0xffffff) is
-        0x1a4d24 or 0x21642d or 0x33c469 or 0x259127 or 0x14361b;
 }
 
 internal sealed partial class Builder
@@ -40,22 +34,10 @@ internal sealed partial class Builder
             Design.MapTradeCounter=>17,
             Design.MapTradeTable=>18,
             Design.MapTradeRodRack=>10,
-            Design.MapTradeCupboard=>10,
             Design.MapTradeLeftRack or Design.MapTradeRightRack=>12,
             _=>0
         };
         if(depth==0)return null;
-
-        if(model==Design.MapTradeCupboard)
-            // Below the trim, the native dark vine overlaps a separate
-            // lighter plant. Only the dark foliage and its stem belong here.
-            for(int y=18;y<height;y++)
-            for(int x=0;x<width;x++)
-            {
-                uint ink=art.Pixel(sprite.X+x,sprite.Y+y);
-                bool wrongPlant=y>=24?!FishShopFittings.PlantInk(ink):FishShopFittings.AdjacentPlantInk(ink);
-                if(wrongPlant)paint[y*width+x]=0;
-            }
 
         var builder=new Builder();
         bool Painted(int x,int y)=>(uint)y<height && paint[y*width+x]!=0;
@@ -68,7 +50,6 @@ internal sealed partial class Builder
                 Design.MapTradeCounter=>FishCounter(x,d,z,row),
                 Design.MapTradeTable=>FishWorktop(x,d,z,row),
                 Design.MapTradeRodRack=>FishTerminal(x,d,z,row),
-                Design.MapTradeCupboard=>FishWallFixture(x,d,z,row),
                 _=>FishDisplay(x,d,z,row)
             };
         }
@@ -116,15 +97,6 @@ internal sealed partial class Builder
         if(row>=16)return d>=3;
         float across=(x+.5f-7.5f)/4.5f,along=(d+.5f-5.5f)/3.9f;
         return across*across+along*along<=1;
-    }
-
-    static bool FishWallFixture(int x,int d,int z,int row)
-    {
-        if(row<24)return d>=5 && (x<=4 || d<=8);
-        // Trailing leaves are layered towards the room. The narrow red
-        // support remains at the rear and has no extra floor block.
-        if(x<=4 && row<=30)return d>=5;
-        return row>=27?d<=5:d is >=3 and <=7;
     }
 
     static bool FishDisplay(int x,int d,int z,int row)

@@ -184,6 +184,15 @@ internal static class ConnectedCourseChecks
             var other=new TerrainSpriteMap.Builder(1,1,TerrainLayout.Legacy,reader.Roles);
             other.Add(0,0,new("town","Back",542,TerrainRole.Ground));
             check(!other.Finish().UsesAssets,"unrelated legacy maps keep their layout");
+            var panel=new RoomKey("farmhouse_tiles",12,204);
+            var assignment=panel.Assignment("Buildings");
+            File.WriteAllText(file,System.Text.Json.JsonSerializer.Serialize(new Dictionary<string,string>{
+                ["outdoorsTileSheet#542"]="Wall",[assignment]="Wall"
+            }));
+            check(reader.Refresh() && reader.Roles.Count==1 && reader.Choices[assignment]=="Wall" &&
+                !reader.Choices.ContainsKey(panel.Assignment("Front")) &&
+                !reader.Choices.ContainsKey(new RoomKey("towninterior",32,204).Assignment("Buildings")),
+                "interior role edits are independent of outdoor roles and other sheets and layers");
             foreach(var invalid in new[]{"outdoorsTileSheet#517","town#998","Edge","plane","3","1","Wall, Crest","Stairs",""})
             {
                 bool refused=false;

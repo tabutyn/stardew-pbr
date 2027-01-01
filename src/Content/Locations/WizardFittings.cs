@@ -13,17 +13,9 @@ internal sealed partial class Builder
         int depth=(sprite.Design,w,h) switch
         {
             (Design.MapWizardRoomCauldron,48,48)=>28,
-            (Design.MapWizardRoomHearth,32,80)=>19,
-            (Design.MapWizardRoomShelf,32,32) or (Design.MapWizardRoomShelf,32,48) or
-                (Design.MapWizardRoomShelf,80,64)=>14,
             (Design.MapWizardRoomRack,16,96)=>88,
-            (Design.MapWizardRoomTable,48,48)=>32,
-            (Design.MapWizardRoomChair,16,32)=>16,
-            (Design.MapWizardRoomStool,16,16)=>12,
             (Design.MapWizardRoomPedestal,16,32)=>12,
-            (Design.MapWizardRoomBottles,32,16)=>13,
-            (Design.MapWizardRoomLogs,16,16)=>13,
-            (Design.MapWizardRoomBarrel,16,32)=>14,
+            (Design.MapWizardRoomBarrel,16,32)=>16,
             (Design.MapWizardRoomPlanks,32,16)=>15,
             (Design.MapWizardRoomLadder,16,48)=>6,
             (Design.MapWizardRoomLamp,16,16)=>8,
@@ -41,7 +33,7 @@ internal sealed partial class Builder
         }
         if(sprite.Design==Design.MapWizardRoomBarrel)
         {
-            b.WizardBarrel();
+            b.Cooperage(false);
             return b.SkinMeasuredFurniture(w,h,depth,paint);
         }
         bool Painted(int x,int row)=>(uint)row<h && paint[row*w+x]!=0;
@@ -52,24 +44,14 @@ internal sealed partial class Builder
             int r=(byte)ink,g=(byte)(ink>>8),blue=(byte)(ink>>16);
             return g>r+14 || blue>r+15 || r>g+35 && blue>g*.8f;
         }
-        bool largeShelf=sprite.Design==Design.MapWizardRoomShelf &&
-            (h>32 || Enumerable.Range(0,w*10).Any(i=>Painted(i%w,i/w) && DisplayInk(i%w,i/w)));
-        float shelfTop=h-(largeShelf?16:7)-2.75f;
         bool Solid(int x,int y,int z)
         {
             int row=h-1-y-z;
             if(!Painted(x,row) || !Painted(x,row-1))return false;
             return sprite.Design switch
             {
-                Design.MapWizardRoomShelf=>WizardShelf(w,h,depth,shelfTop,x,y,z,row,DisplayInk(x,row)),
-                Design.MapWizardRoomBottles=>z<=3 || y>=5 && y<=9,
                 Design.MapWizardRoomRack=>z<=9 || z<=15 && DisplayInk(x,row),
-                Design.MapWizardRoomHearth=>WizardHearth(x,y,z,row),
-                Design.MapWizardRoomTable=>WizardTable(x,y,z,row,DisplayInk(x,row)),
-                Design.MapWizardRoomChair=>WizardChair(x,y,z,row),
-                Design.MapWizardRoomStool=>z>=4 && z<=8 || z<4 && (x<7 || x>=10) && (y<3 || y>=7 && y<10),
                 Design.MapWizardRoomPedestal=>row<15?y>=6 && y<=10:Math.Abs(x-7.5f)<=5.75f && y>=2 && y<=7,
-                Design.MapWizardRoomLogs=>z<=3 || y>=3 && y<=10,
                 Design.MapWizardRoomPlanks=>z<=3 || row<=8 && z<=7,
                 Design.MapWizardRoomLadder=>y is >=2 and <=4 || z<2 && y<2,
                 Design.MapWizardRoomLamp=>y is >=1 and <=4,
@@ -140,40 +122,6 @@ internal sealed partial class Builder
         return builder.SkinMeasuredFurniture(width,height,back,paint);
     }
 
-    static bool WizardShelf(int w,int h,int depth,float shelfTop,int x,int d,int z,int row,bool display)
-    {
-        if(d>=depth-2)return true;
-        if(row>=h-12 && row<=h-4 && d<5)return true;
-        if(z<=3)return x<8 || x>=w-8;
-        if(z>shelfTop+1)return display && d>=4 && d<10;
-        if(z>=shelfTop-1)return d>=1 && d<depth;
-        if(x<3 || x>=w-3 || d>=depth-3)return true;
-        return d>=3 && (row%8 is 0 or 1 || display || d>=7);
-    }
-
-    static bool WizardHearth(int x,int d,int z,int row)
-    {
-        if(row<28)return x is >=6 and <=25 && d is >=7 and <=15;
-        if(row<47)return d>=3 && d<=17;
-        if(x is <6 or >=26 || d>=15 || z<=4)return true;
-        int edge=Math.Min(x-5,26-x);
-        return z>=20+Math.Min(4,edge) || z<9 && d>=6 && row is >=61 and <=71;
-    }
-
-    static bool WizardTable(int x,int d,int z,int row,bool display)
-    {
-        if(z is >=9 and <=11 || z>=6 && z<9 && d<=4 && row is >=37 and <=40)return true;
-        if(z<9)return (x<7 || x>=41) && (d<=3 || d>=22 && d<=25);
-        return z<=17 && (display || x>=39 && row is >=23 and <=32);
-    }
-
-    static bool WizardChair(int x,int d,int z,int row)
-    {
-        if(z<4)return (x<5 || x>=11) && (d<3 || d>=7 && d<10);
-        if(z<=9)return d<11;
-        return row<18 && d>=6 && d<=10;
-    }
-
     static bool WizardShrine(int x,int d,int z,int row)
     {
         // The pewter bowl stands in front of the empty recess. The two
@@ -183,8 +131,6 @@ internal sealed partial class Builder
         if(row<13)return d>=10 && d<=17;
         return d>=4 && d<=18 || z<=4;
     }
-
-    readonly record struct VesselCourse(float Z,float X,float Width,float Depth,float Radius,float Power=2);
 
     void WizardCauldron()
     {
@@ -208,48 +154,6 @@ internal sealed partial class Builder
         {
             (transparentFaces??=new()).Add(faces.Count);
             Tri(P(liquid.X,liquid.Depth,liquid.Z),VesselVertex(liquid,i),VesselVertex(liquid,i+1),Vector3.UnitZ);
-        }
-    }
-
-    void WizardBarrel()
-    {
-        VesselCourse[] courses={
-            new(0,8,4.5f,6.125f,5.25f),new(0,8.25f,6.875f,6.125f,5,2.625f),
-            new(1.875f,8,8.025f,6.125f,5.75f,2.625f),new(8.25f,8,7.8f,6.25f,5.75f),
-            new(16.25f,8,7.8f,6.25f,6),new(19.25f,8,6.2f,6.25f,3.75f,1.85f),
-            new(21.25f,8,4.375f,6.25f,1.75f,1.85f),new(21.25f,8,3.75f,6.25f,1.375f),
-            new(19.75f,8,3.5f,6.25f,1.25f)
-        };
-        Vase(courses,7);
-    }
-
-    const int VesselSegments=48;
-
-    static Vector3 VesselVertex(VesselCourse a,int step)
-    {
-        float theta=step*(2*MathF.PI/VesselSegments);
-        float c=MathF.Cos(theta),s=MathF.Sin(theta);
-        float u=MathF.CopySign(MathF.Pow(MathF.Abs(c),2/a.Power),c);
-        float v=MathF.CopySign(MathF.Pow(MathF.Abs(s),2/a.Power),s);
-        return P(a.X+u*a.Width,a.Depth+v*a.Radius,a.Z);
-    }
-
-    void Vase(VesselCourse[] courses,int inner)
-    {
-        var first=courses[0];var last=courses[^1];
-        for(int i=0;i<VesselSegments;i++)
-        {
-            Tri(P(first.X,first.Depth,first.Z),VesselVertex(first,i),VesselVertex(first,i+1),-Vector3.UnitZ);
-            for(int k=1;k<courses.Length;k++)
-            {
-                var low=courses[k-1];var high=courses[k];
-                var a=VesselVertex(low,i);var b=VesselVertex(low,i+1);
-                var c=VesselVertex(high,i+1);var e=VesselVertex(high,i);
-                var radial=(a+b+c+e)*.25f-P(high.X,high.Depth,(a.Z+c.Z)*.5f);
-                bool flat=low.Z==high.Z;
-                Quad(a,b,c,e,flat?(k<inner?-Vector3.UnitZ:Vector3.UnitZ):k>inner?-radial:radial);
-            }
-            Tri(P(last.X,last.Depth,last.Z),VesselVertex(last,i),VesselVertex(last,i+1),Vector3.UnitZ);
         }
     }
 }

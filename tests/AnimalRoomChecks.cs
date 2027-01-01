@@ -4,12 +4,10 @@ internal static class AnimalRoomChecks
 {
     internal static void Run(Action<bool,string> check)
     {
-        int Wall(int x,int y)=>(x,y) switch{(0,1)=>4,(11,1)=>6,(5,2)=>28,_=>-1};
-        int Front(int x,int y)=>(x,y) switch{(0,0)=>0,(11,0)=>2,_=>-1};
-        check(AnimalRoomArt.Native(12,10,Wall,Front) &&
-            !AnimalRoomArt.Native(12,11,Wall,Front) &&
-            !AnimalRoomArt.Native(12,10,Wall,(_,_)=>-1),
-            "animal interiors require the authored room perimeter and trough start");
+        int[] shifted={4,16,28,29,29,30,20,28,49,29,51,30};
+        check(AnimalRoomArt.TroughEnd(2,shifted.Length,i=>shifted[i])==5 &&
+            AnimalRoomArt.TroughEnd(7,shifted.Length,i=>shifted[i])<0,
+            "feed troughs can start anywhere and cannot mix incompatible end and rail stamps");
         int[] standard={28,29,29,29,30},deluxe={28,49,50,50,51,30},broken={28,49,48,30};
         check(AnimalRoomArt.TroughEnd(0,standard.Length,i=>standard[i])==4 &&
             AnimalRoomArt.TroughEnd(0,deluxe.Length,i=>deluxe[i])==5 &&
@@ -59,9 +57,21 @@ internal static class AnimalRoomChecks
             Enumerable.Range(0,16).All(d=>pen.Column(1,d)==pen.Column(30,d)) &&
             pen.Column(1,3)==16 && pen.Column(1,5)==14.5f && pen.Column(1,8)==12,
             "the pen rails turn at mid-run and meet both short end posts");
-        var wood=Builder.Make(Design.MapAnimalWood,16,32,13);
+        int Area(Structure mesh)=>Enumerable.Range(0,mesh.Width*mesh.Height)
+            .Count(i=>mesh.Hit(i%mesh.Width,i/mesh.Width,out _,out _));
+        var brace=Fixture(Design.MapAnimalTools,16,32);
+        var support=Fixture(Design.MapAnimalBeam,16,48);
+        var wood=Fixture(Design.MapAnimalWood,16,32);
+        check(Area(brace)==308 && Area(support)==570 && Area(wood)==267 &&
+            !brace.Hit(8,28,out _,out _) && !brace.Hit(6,5,out _,out _) &&
+            !support.Hit(2,38,out _,out _) && support.Hit(2,27,out _,out _) &&
+            !wood.Hit(6,31,out _,out _),
+            "the crossed poles, notched post and staggered log feet preserve their openings and omit floor shadows");
+        check(Builder.Room(Design.MapAnimalTools)!.FloorMark is { } shadow &&
+            !shadow(239,0xff0e335a) && shadow(252,0xff0e335a),
+            "brown paint higher on the timber belongs to the wood even when its shade also occurs on the floor");
         check(new[]{3,8,13}.All(x=>wood.Hit(x,24,out var high,out var n) && high==7.25f &&
-            n==System.Numerics.Vector3.UnitY && wood.Hit(x,29,out var low,out _) && low==2.5f) &&
+            n==System.Numerics.Vector3.UnitY && wood.Hit(x,29,out var low,out _) && Math.Abs(low-(x==8?2.25f:2.5f))<.001f) &&
             wood.Column(8,2)>9 && wood.Column(3,2)==0 && wood.SeparateShadowParts,
             "both log courses have full-size round ends and the central bark reaches row eleven");
         check(pen.Hit(16,14,out _,out var rear) && rear==System.Numerics.Vector3.UnitY &&
@@ -71,5 +81,12 @@ internal static class AnimalRoomChecks
         var barrel=Builder.Make(Design.MapAnimalBarrel,16,32,13);
         check(Enumerable.Range(4,8).All(x=>barrel.Hit(x,7,out var lid,out var n) && lid==19 && n==System.Numerics.Vector3.UnitZ),
             "the livestock barrel lid is one flat disk across the planks");
+        var pail=Fixture(Design.MapAnimalBucket,16,16);
+        check(pail.Column(7,5)==5.75f && pail.Column(7,1)==7 &&
+            Builder.Stamps[new("cooptiles",4,57)].Single().Id==Design.MapAnimalBucket &&
+            Builder.Stamps[new("cooptiles",4,71)].Single().Stamp(0,1)==75 &&
+            Builder.StrawShadow(0xff0e335a) && Builder.StrawShadow(0xff054778) &&
+            !Builder.StrawShadow(0xff240d4b),
+            "the pail exposes water below the rolled rim and both fittings leave their shadow on the planks");
     }
 }

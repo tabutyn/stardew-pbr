@@ -29,6 +29,7 @@ dialog{border:1px solid #d8e3dc;padding:24px;width:510px;max-width:90vw;color:va
 #aside .tileTitle{padding:16px;gap:13px}
 #aside .tileTitle .tile{border-radius:6px}
 #aside .tileTitle h2{font-size:21px}
+#roomSource{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:12px;color:#536e64;margin-top:2px}
 #aside #context{width:min(100%,36vh);border-radius:7px}
 #aside .wirehead{margin-bottom:8px}
 #aside .wirehead button{padding:4px 8px;font-size:12px}
@@ -108,7 +109,7 @@ dialog{border:1px solid #d8e3dc;padding:24px;width:510px;max-width:90vw;color:va
 <section class="panel" id="viewer">
 <div class="top" id="controls">
 <div class="row tight" id="layerControls">
-<label id="layerbar"><span class="eyebrow">Layer</span><select id="layer" aria-label="Layer"></select></label>
+<label id="layerbar"><span class="eyebrow">Layer</span><select id="layer" aria-label="Layer" title="Merged shows the layered artwork. Terrain shows the builder’s source for each pixel."></select></label>
 <button id="colors">Role tint</button><button id="numbers">Tile IDs</button></div>
 <div id="tools" class="row tight"></div>
 <div class="row tight" id="actions"><button id="newGroup" hidden>+ Group tiles</button></div></div>

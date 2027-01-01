@@ -238,17 +238,22 @@ if(active>=0)outTiles.Add(new object?[]{p,active,nom,fit,MathF.Round(offset*128)
 }
 bool interior=!underground && InteriorFrame.Applies(map,n);
 Dictionary<string,List<int>>? roomRoles=null;
+object[]? roomGroups=null;
 if(interior)
 {
     roomRoles=new();
     var (_,room)=InteriorFrame.Layout(map,n);
+    int Placement(RoomPiece part)=>(names.IndexOf(part.Layer)*h+part.Y)*w+part.X;
+    roomGroups=room.Pieces.Where(p=>p.Role=="Fixture").GroupBy(p=>p.Fixture!.Value)
+        .Select(g=>new {model=g.Key.Model.ToString(),x=g.Key.Left,y=g.Key.Top,
+            keys=g.Select(Placement).Distinct().Order().ToArray()}).ToArray();
     foreach(var part in room.Pieces)
     {
         if(!roomRoles.TryGetValue(part.Role,out var cells))roomRoles[part.Role]=cells=new();
-        cells.Add((names.IndexOf(part.Layer)*h+part.Y)*w+part.X);
+        cells.Add(Placement(part));
     }
 }
-records.Add(new{n,w,h,interior,roomRoles,names,anim,layers,roles,route,reserved,outTiles,surveyed,datum,floorLayer});
+records.Add(new{n,w,h,interior,roomRoles,roomGroups,names,anim,layers,roles,route,reserved,outTiles,surveyed,datum,floorLayer});
 Console.WriteLine($"{n}\t{route}\t{w}x{h}\t{reserved}\t{outTiles.Count}");
 }
 static void Main(string[] args){

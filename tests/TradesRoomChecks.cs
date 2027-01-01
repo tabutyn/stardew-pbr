@@ -28,12 +28,10 @@ internal static class TradesRoomChecks
         Structure? Fitted(Design design,int w,int h)
         {
             var sprite=new Sprite(Kind.Prop,0,0,w,h,Design:design);
-            var art=new Cutout(w/2,h,w,h);
             var paint=new byte[w*h];
             Array.Fill(paint,(byte)1);
             var site=Array.Find(TradesRoomArt.Smith,t=>t.Model==design && t.Width*16==w && t.Height*16==h);
-            return Builder.FitBlacksmithFixture(sprite,new MapWindow(site.X*16,site.Y*16,w,h),
-                art,Builder.Make(design,w,h,24),paint);
+            return Builder.FitBlacksmithFixture(sprite,new MapWindow(site.X*16,site.Y*16,w,h),paint);
         }
         bool At(Structure mesh,int x,int d,float z)=>mesh.BlocksColumn(x,mesh.Depth-1-d,z,z);
         var fittedForge=Fitted(Design.MapTradeForge,64,96)!;
@@ -43,11 +41,11 @@ internal static class TradesRoomChecks
         var fittedAnvil=Fitted(Design.MapTradeAnvil,32,32)!;
         check(At(fittedAnvil,27,7,11) && !At(fittedAnvil,27,7,6) && At(fittedAnvil,16,6,6),
             "the anvil's tapered right horn overhangs its supporting waist");
-        var bench=Fitted(Design.MapTradeTable,48,48)!;
-        check(!At(bench,12,7,4) && At(bench,12,7,9) && At(bench,22,16,12) && At(bench,4,2,4),
-            "the native workbench supports its mug and has clearance between the legs");
-        check(Fitted(Design.MapTradeCounter,80,32)==null && Fitted(Design.MapTradeTable,48,32)==null &&
-            Fitted(Design.MapTradeCupboard,16,48)==null,
+        var bench=Builder.Make(Design.RoomDiningTable,48,48,27);
+        check(Fitted(Design.MapTradeTable,48,48)==null && !At(bench,12,7,4) &&
+            At(bench,12,7,9) && !At(bench,22,16,12) && At(bench,4,2,4),
+            "the shared table leaves room above the planks for the separate mug and below for chairs");
+        check(Fitted(Design.MapTradeCounter,80,32)==null && Fitted(Design.MapTradeTable,48,32)==null,
             "the native Fish Shop fittings retain their own dimensions and profiles");
         Structure FishFixture(Design design)
         {

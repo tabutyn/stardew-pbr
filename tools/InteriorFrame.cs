@@ -25,7 +25,8 @@ internal static class InteriorFrame
         }
         // A change of sheet, layer or ID is significant even when two
         // different assets have coincident geometry.
-        foreach(var part in scene.Frame.World.RoomTiles.Values)
+        foreach(var part in scene.Frame.World.RoomTiles.Values.Concat(
+            scene.Frame.World.RoomParts.Values.Where(p=>p.Backing!=null)))
         {
             var key=part.Asset.Key;
             foreach(char c in key.Sheet)Add(c);
@@ -72,31 +73,33 @@ internal static class InteriorFrame
             "towninterior" or "towninterior_2" or "walls_and_floors" or "cooptiles" or "farmhouse_tiles" or
             "bathhouse_tiles" or "boattunneltiles" or "darkroom_tiles" or "elliotthousetiles" or
             "island_fieldoffice_tilesheet" or "island_hut_tilesheet" or "leotreehouse_tilesheet" or
-            "mermaid_house_tiles" or "movietheater_tilesheet" or "movietheaterscreen_tilesheet" or
+            "masterycavetilesheet" or "mermaid_house_tiles" or "movietheater_tilesheet" or "movietheaterscreen_tilesheet" or
             "qinutroom_tilesheet" or "submarine_tilesheet" or "witchhuttiles" or "sewertiles" or "stadium_tiles") ||
-        name is "Club" or "Island_CaptainRoom" or "SamShow" or "MasteryCave";
+        name is "Club" or "Island_CaptainRoom" or "SamShow";
 
-    internal static (MapBuildings,InteriorBuilder) Layout(xTile.Map map,string name)
+    internal static (MapBuildings,InteriorBuilder) Layout(xTile.Map map,string name,IReadOnlyDictionary<string,string>? choices=null)
     {
-        string location=name.StartsWith("CommunityCenter_",StringComparison.Ordinal)?"CommunityCenter":
-            name=="Island_FieldOffice"?"IslandFieldOffice":name;
+        string location=name.StartsWith("CommunityCenter_",StringComparison.Ordinal)?"CommunityCenter":name;
         var sites=new MapBuildings(map,location,
             house:map.TileSheets.Any(s=>IndoorWall.AtlasKey(s.ImageSource)=="farmhouse_tiles"),
-            animalHouse:map.TileSheets.Any(s=>AnimalRoomArt.Sheet(s.ImageSource)),
             slime:name=="SlimeHutch",library:name=="ArchaeologyHouse");
-        var room=new InteriorBuilder(map,sites,infer:!MasteryCaveArt.Native("Maps/"+name));
+        var room=new InteriorBuilder(map,sites,choices:choices);
         return (sites,room);
     }
 
-    internal static Frame Build(xTile.Map map,string name,Frame input,Func<string,Sheet?> texture,byte[] layers)
+    internal static Frame Build(xTile.Map map,string name,Frame input,Func<string,Sheet?> texture,byte[] layers,
+        IReadOnlyDictionary<string,string>? choices=null)
     {
-        var (sites,room)=Layout(map,name);
+        var (sites,room)=Layout(map,name,choices);
         int w=input.Width,h=input.Height;
         var area=input.Area;
         var world=input.World;
+        room.ReadSurfaces(map,path=>
+        {
+            if(texture(Sheet.Key(path)) is not { } sheet)return null;
+            return (x,y)=>BitConverter.ToUInt32(sheet.Bytes,4*(y*sheet.Width+x));
+        });
         InteriorBuilder.Prepare(world,sites,area,room,decoratable:false);
-        bool chamber=MasteryCaveArt.Native("Maps/"+name);
-        if(chamber)world.MineWallPaint=new byte[w*h];
         var floors=new MapBuildings.Floor[w/16*(h/16)];
         var bare=new bool[w*h];
         Array.Fill(bare,true);
@@ -107,6 +110,7 @@ internal static class InteriorFrame
         var fixtures=new Dictionary<MapBuildings.Site,int>();
         var textures=new Dictionary<Sheet,Color[]>();
         var matte=world.OrbitMatte;
+        var underlay=input.Underlay??new uint[w*h];
         int Place(RoomPiece part)
         {
             var key=(part.X,part.Y,part.Asset.Key);
@@ -119,13 +123,15 @@ internal static class InteriorFrame
         {
             if(fixtures.TryGetValue(site,out int index))return index;
             fixtures[site]=index=sprites.Count;
+            world.RoomFixtures.Add(site.Fixture,index);
             if(!textures.TryGetValue(art,out var ink))
                 textures[art]=ink=System.Runtime.InteropServices.MemoryMarshal.Cast<byte,Color>(art.Bytes).ToArray();
-            var (paint,b)=sites.Paint(site,area,ink,art.Width);
+            var (paint,b)=sites.Paint(site,area,ink,art.Width,room:room);
             world.Paint[index]=paint;
+            MapBuildings.BindPaint(world,index,site.Design,paint);
             sprites.Add(new(MapBuildings.KindOf(site.Design),b.X,b.Y,b.Width,b.Height,b.Bottom,
-                Design:site.Design,Level:sites.WizardBasementWall?
-                WizardRoomArt.BasementFixtureLift(site.Design,b.Bottom+area.Y):TransportArt.Lift(site.Design)));
+                Depth:room.FixtureDepth(site),Design:site.Design,
+                Level:sites.FixtureLift(site.Design,site.Left,site.Top,site.Bottom)));
             return index;
         }
         room.Register(area,Place);
@@ -166,29 +172,39 @@ internal static class InteriorFrame
                     int offset=4*((v+j)*art.Width+u+i);
                     var color=new Color{PackedValue=BitConverter.ToUInt32(art.Bytes,offset)};
                     if(color.A==0)continue;
+                    if(sites.FieldOffice && FieldOfficeArt.Sheet(sheet) && FieldOfficeArt.Matte(color.R,color.G,color.B))
+                    {
+                        if(matte!=null)matte[n]=true;
+                        owners[n]=0;
+                        continue;
+                    }
                     for(int c=0;c<3;c++)rgb[3*n+c]=(byte)Math.Min(255,
                         art.Bytes[offset+c]+(rgb[3*n+c]*(255-color.A)+127)/255);
                     if(key=="Back")bare[n]=(color.PackedValue&0xffffffu)==0;
+                    // Preserve the paint seen under solid fixtures. Keep
+                    // unassigned detail in the composite until it has an owner.
+                    if(index==0 && (key=="Back" || owners[n]<=1 || border.Underlay))
+                        underlay[n]=0xff000000u|(uint)(rgb[3*n]|rgb[3*n+1]<<8|rgb[3*n+2]<<16);
                     if(color.A<128 && site==null)continue;
-                    if(chamber && MasteryCaveArt.Sheet(sheet) && v<MasteryCaveArt.Height)
-                    {
-                        byte surface=MasteryCaveArt.Surface(px,py,color.R,color.G);
-                        world.MineWallPaint![n]=surface;
-                        if(surface==MineLobbyArt.Rock)input.Profiles?.Stone(px,py,(byte)Math.Max(1,(color.R+2*color.G+color.B)/4),false);
-                    }
                     int id=index;
                     if(site is { } part)
                     {
                         if(!MapBuildings.SolidInk(part,y*16+j,color))continue;
                         if(!MapBuildings.Owns(part,u+i,v+j,color))
                         {
-                            if(!AnimalRoomArt.Trough(part.Design) || !piece.Standing)continue;
+                            if(!MapBuildings.SharesPanel(part.Design) || !piece.Standing)continue;
                             id=Place(piece);
                         }
                     }
                     if(id!=0)
                     {
                         world.Paint[id].Paint(px,py,color.PackedValue);
+                        if(sites.CanvasFloor(sprites[id].Design,px+area.X,py+area.Y,underlay[n]) &&
+                            art.Width==FieldOfficeArt.Columns*16 && FieldOfficeArt.Sheet(sheet))
+                        {
+                            int sample=4*FieldOfficeArt.MatSample(px+area.X,py+area.Y);
+                            if(sample+4<=art.Bytes.Length)underlay[n]=BitConverter.ToUInt32(art.Bytes,sample);
+                        }
                     }
                     else if(key!="Back" && owners[n]>1 && !border.Underlay)
                     {
@@ -209,7 +225,7 @@ internal static class InteriorFrame
             }
         }
         if(matte!=null)sites.FinishBackdrop(matte,area,floors,i=>bare[i],i=>(rgb[3*i]|rgb[3*i+1]|rgb[3*i+2])==0);
-        if(chamber)DungeonArt.CutDetachedStone(world.MineWallPaint!,w,h);
-        return input with {Indoors=true,Sprites=sprites.ToArray()};
+        room.FinishFloor(world,area,underlay);
+        return input with {Indoors=true,Sprites=sprites.ToArray(),Underlay=underlay};
     }
 }

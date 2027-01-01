@@ -93,6 +93,10 @@ internal static class OrbitArt
             int i=v*scene.W+u;
             return scene.Height[i]==z && scene.Water?.Receiver(i)==true;
         }
+        // Continue the adjacent water tile at its native phase.
+        // The floor underlay leaves the dock equipment on its own mesh.
+        if(scene.Frame.World.RoomTiles.Count!=0 && Wet(x,y-16))
+            return Sample(scene,-1,null,x,y-16);
         for(int d=32;d<=64;d+=16)
         {
             if(Wet(x-d,y))return Rgb(scene.Frame,y*scene.W+x-d);
@@ -495,8 +499,13 @@ internal static class OrbitArt
         var f=scene.Frame;
         if(owner>=0 && IndoorWall.Model(f.Sprites[owner].Design))
         {
-            if(f.World.Paint.TryGetValue(owner,out var wall) && wall.Pixel(x,y) is uint ink && ink!=0)
-                return ink;
+            if(scene.RoomPaint?.Face(owner,x,y) is uint coat && coat!=0)return coat;
+            if(f.World.Paint.TryGetValue(owner,out var wall))
+            {
+                if(wall.Pixel(x,y) is uint ink && ink!=0)return ink;
+                if(f.World.RoomParts.TryGetValue(owner,out var panel) && panel.Fold!=null &&
+                    RoomFinishes.Reveal(wall,x,y) is uint rim && rim!=0)return rim;
+            }
             if((uint)x<scene.W && (uint)y<scene.H && f.Owner[y*scene.W+x]==owner)
                 return Rgb(f,y*scene.W+x);
             return 0xff808080u;

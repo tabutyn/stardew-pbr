@@ -6,26 +6,72 @@ internal static class ShopRoomChecks
     {
         int ShopWall(int x,int y)=>(x,y) switch
         {
-            (4,18)=>1012,(10,19)=>1018,(15,22)=>1023,(10,29)=>2022,_=>-1
+            (4,18)=>1012,(10,19)=>1018,(15,22)=>1023,_=>-1
         };
-        int ShopFront(int x,int y)=>(x,y) switch{(3,17)=>979,(14,23)=>1862,_=>-1};
+        int ShopFront(int x,int y)=>(x,y) switch{(3,17)=>979,_=>-1};
         int ClinicWall(int x,int y)=>(x,y) switch
         {
             (14,3)=>1035,(21,5)=>1100,(18,13)=>1099,(3,16)=>1005,(19,10)=>1198,_=>-1
         };
         check(ShopRoomArt.StoreNative(ShopWall,ShopFront) &&
-            !ShopRoomArt.StoreNative(ShopWall,(_,_)=>979) &&
+            !ShopRoomArt.StoreNative(ShopWall,(_,_)=>-1) &&
             ShopRoomArt.ClinicNative(ClinicWall,(x,y)=>x==19 && y==8?1134:-1),
             "shop and clinic fixtures require independent authored counter, shelf and ward anchors");
-        check(ShopRoomArt.Tile(Design.MapShopGondola,1959,false) &&
-            !ShopRoomArt.Tile(Design.MapShopGondola,2120,false) &&
+        var shortRack=Builder.Room(Design.RoomShortAisle)!;
+        var full=Builder.Room(Design.RoomLongAisle)!;
+        check(shortRack.Overlay!(0,1,1930) && !shortRack.Overlay(0,2,2120) &&
+            !full.Overlay!(0,11,2054) && full.Overlay(0,10,2053) && full.Overlay(1,10,2082) &&
             !ShopRoomArt.Tile(Design.MapClinicCabinet,743,false) &&
             ShopRoomArt.Tile(Design.MapClinicCabinet,743,true),
-            "shelves and medical storage do not capture floor, trim or unrelated atlas art");
-        var shelf=Builder.Make(Design.MapShopGondola,32,112,86);
-        check(shelf.Column(16,41)>shelf.Column(5,41) && shelf.Column(5,41)>11 &&
-            shelf.Column(26,41)==shelf.Column(5,41) && shelf.SeparateShadowParts,
-            "long display shelves have a central spine and open browsing bays on both sides");
+            "stock labels attach at the correct tier without claiming the display in the next bay");
+        foreach(var rack in new[]{shortRack,full})
+        {
+            int last=rack.Height/16-1;
+            bool Has(int x,int y,int t)=>t==(y==last?2026+x:rack.Stamp(x,y));
+            check(Builder.Stocked(rack,Has)?.Stamp(1,last)==2027 &&
+                Builder.Stocked(rack,(x,y,t)=>y!=3 && Has(x,y,t))==null,
+                "product fronts can change independently but every shelf row must be present");
+            var shelf=Builder.Make(rack.Id,32,rack.Height,rack.Depth);
+            check(shelf.Column(16,41)>shelf.Column(5,41) && shelf.Column(5,41)>11 &&
+                shelf.Column(26,41)==shelf.Column(5,41) && shelf.SeparateShadowParts,
+                "display shelves have a central spine and open browsing bays on both sides");
+        }
+        var bank=Builder.Room(Design.RoomSingleAisle)!;
+        check(bank.Width==16 && bank.Stamp(0,7)==1926 && bank.Stamp(0,11)==2022 &&
+            Builder.Room(Design.RoomLowAisle) is {Depth:46,Height:96},
+            "the wall bank and the low end display have distinct footprints and matching source rows");
+        foreach(int doors in new[]{3,6})
+        {
+            var shape=doors==3?Design.RoomColdCase:Design.RoomLongColdCase;
+            var cooler=Builder.Room(shape)!;
+            int w=32*doors;
+            var sprite=new Sprite(Kind.Prop,0,0,w,48,Design:shape);
+            var art=new Cutout(w/2,48,w,48);
+            art.Paint(32,2,0xff703f3b);
+            art.Paint(32,13,0xff703f3b);
+            var rack=cooler.FitPaint(sprite,art,new byte[w*48])!;
+            check(cooler.Stamp(0,0)==1966 && cooler.Stamp(2*doors-1,2)==2035 &&
+                cooler.Stamp(2,1)==2000 && rack.Column(32,13)==44 && rack.Column(64,13)==32,
+                "each double stamp adds one cold storage bay and two rim strokes raise one label");
+            check(rack.WorldFaces.Count(f=>!f.CastsShadow)==doors*12 &&
+                !rack.BlocksColumn(15,13,12,13) && rack.BlocksColumn(32,13,12,13) &&
+                rack.BlocksColumn(26,15,12,13),
+                "light passes through the glass and stops at the door jamb and the projecting pull");
+        }
+        var tray=Builder.Make(Design.RoomFruitRack,80,48,24);
+        check(tray.Underside(3,21)==0 && tray.Underside(39,21)==4 &&
+            tray.Column(15,3)>tray.Column(15,18) && !tray.Hit(25,44,out _,out _),
+            "the divided produce shelf steps down to the shopper and retains the opening between its two feet");
+        var piles=new HashSet<int>();
+        foreach(var sale in new[]{Design.RoomGreenSale,Design.RoomRedSale,Design.RoomPurpleSale,Design.RoomOrangeSale})
+        {
+            var body=Builder.Make(sale,32,32,23);
+            int hash=0;
+            for(int x=0;x<32;x++)
+            for(int y=0;y<23;y++)hash=HashCode.Combine(hash,body.Column(x,y));
+            check(piles.Add(hash) && body.Column(0,0)==0 && body.Column(16,22)==9 &&
+                body.Column(16,10)>9,"price signs stay on the rim of each distinct pile of produce");
+        }
         var curtain=Builder.Make(Design.MapClinicCurtain,64,48,20);
         var edge=Builder.Make(Design.MapClinicCurtainSide,16,64,39);
         check(curtain.Column(31,9)>20 && curtain.Underside(31,9)>3 && curtain.Column(31,2)==0 &&
@@ -58,9 +104,10 @@ internal static class ShopRoomChecks
             "stock rails cast independently and the visible shelf opening has real space in front of its back");
         var produce=Fit(Design.MapShopProduce,32,48);
         check(produce.Column(8,7)>produce.Column(8,15) &&
-              ShopRoomArt.Tile(Design.MapShopProduceStand,1335,false) &&
+              ShopRoomArt.Tile(Design.MapShopProduceStand,1017,false) &&
+              !ShopRoomArt.Tile(Design.MapShopProduceStand,1335,false) &&
               !ShopRoomArt.Tile(Design.MapShopProduce,1335,false),
-            "the two produce banks incline and the native front basket belongs to the aisle stand");
+            "the two produce banks incline and the aisle stand leaves the keg lid with its own staves");
         byte[] shrineInk=new byte[48*48];
         shrineInk[7*48+6]=1;
         for(int y=8;y<=42;y++)

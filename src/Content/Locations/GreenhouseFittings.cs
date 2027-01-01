@@ -15,7 +15,6 @@ internal sealed partial class Builder
             (Design.MapGlassShelf,32,32)=>15,
             (Design.MapGlassHose,16,16)=>12,
             (Design.MapAnimalBasin,32,32)=>15,
-            (Design.MapAnimalBarrel,16,32)=>13,
             _=>0
         };
         if(depth==0)return null;
@@ -34,12 +33,7 @@ internal sealed partial class Builder
                 _=>false
             };
         }
-        if(sprite.Design==Design.MapAnimalBarrel)
-        {
-            // Lid spans rows 3..12, with a flat ring at Z19.
-            builder.MapAnimalFixture(Design.MapAnimalBarrel);
-        }
-        else if(sprite.Design==Design.MapAnimalBasin)
+        if(sprite.Design==Design.MapAnimalBasin)
         {
             // Both livestock and glasshouse atlas frames put the blue
             // strip at rows 15..20. End the front lip exactly at row 21.

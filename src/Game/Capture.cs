@@ -919,7 +919,7 @@ internal sealed partial class Capture
     readonly TileInfo[] tileData;
     readonly bool railBluff,backwoods;
     readonly string locationName;
-    readonly bool islandFarmLayout,outdoorsMap,Standard,dungeonWalls,fixedCave,compactCave,bugLair,caveBackfill,masteryCave,volcano,Hilltop,fixedTerraces;
+    readonly bool islandFarmLayout,outdoorsMap,Standard,dungeonWalls,fixedCave,compactCave,bugLair,caveBackfill,volcano,Hilltop,fixedTerraces;
     readonly int caveColumns;
     readonly MapWindow region;
     readonly List<Draw> draws;
@@ -972,8 +972,6 @@ internal sealed partial class Capture
         // Preserve native Hill-top joins when fitting calibrated courses.
         Hilltop=farm is Farm && Game1.whichFarm==3;
         outdoorsMap=farm.IsOutdoors;
-        masteryCave=MasteryCaveArt.Native(farm.mapPath.Value) && farm.Map.TileSheets.Any(
-            s=>s.SheetWidth==MasteryCaveArt.Width/16 && MasteryCaveArt.Sheet(s.ImageSource));
         compactCave=DungeonArt.CompactCave(cliffPath);
         bugLair=DungeonArt.Lair(cliffPath);
         volcano=(farm is StardewValley.Locations.VolcanoDungeon) && farm.Map.TileSheets.Any(
@@ -1021,10 +1019,18 @@ internal sealed partial class Capture
         if(!farm.IsOutdoors)
         {
             wallpaper=new(farm,mapBuildings);
-            if(!LocalSky.Cave(farm))world.WallRise=wallpaper.WallRise;
+            wallpaper.ReadSurfaces(farm.Map,name=>
+            {
+                var sheet=Pixels(Game1.content.Load<Texture2D>(name));
+                if(sheet.Art is not { } ink)return null;
+                return (x,y)=>(uint)x<sheet.Width && (uint)y<sheet.Height?ink[y*sheet.Width+x].PackedValue:0u;
+            });
             if(!LocalSky.Cave(farm))
+            {
+                world.WallRise=wallpaper.WallRise;
                 world.CeilingRooms=wallpaper.Rooms(farm)
                     .Select(p=>p with {Center=p.Center-new V2(region.X,region.Y)}).ToArray();
+            }
             if(farm is StardewValley.Locations.FarmHouse house && locationName=="FarmHouse" &&
                IndoorWall.AtlasKey(farm.mapPath.Value) is "farmhouse" or "farmhouse1" or "farmhouse2" &&
                wallpaper.Perimeter is { } boundary &&
@@ -1050,7 +1056,7 @@ internal sealed partial class Capture
                     ?tile.TileIndex:-1);
             if(jungle!=null)world.Jungle=new JunglePaint[w*h];
         }
-        if(mapBuildings.MineLobby || dungeonWalls || masteryCave)world.MineWallPaint=new byte[w*h];
+        if(mapBuildings.MineLobby || dungeonWalls)world.MineWallPaint=new byte[w*h];
         if(mapBuildings.Museum && farm is StardewValley.Locations.LibraryMuseum museum)
             foreach(var (tile,item) in museum.museumPieces.Pairs)
             {
@@ -1378,7 +1384,6 @@ internal sealed partial class Capture
             if(SewerArt.Masonry(tile))return Kind.Ridge;
             if(SewerArt.Channel(tile) || tile==0)return Kind.Ground;
         }
-        if(masteryCave && MasteryCaveArt.Sheet(name) && v<MasteryCaveArt.Height)return Kind.Ground;
         if(dungeonWalls && DungeonSheet(name))
         {
             int index=u/16+caveColumns*(v/16);
@@ -2112,6 +2117,7 @@ internal sealed partial class Capture
             tx=site.Left-region.X;
             ty=site.Top-region.Y;
             anchor=site.Bottom-region.Y;
+            if(wallpaper?.FixtureDepth(site) is >0 and var measuredDepth)depth=measuredDepth;
         }
         if(exhibit.Design!=Design.None)
         {
@@ -2123,7 +2129,7 @@ internal sealed partial class Capture
             r==new Vector2(16,0) && s==new Vector2(0,16) &&
             MathF.Abs(lo.X+region.X-cellTile.X*16)<.01f && MathF.Abs(lo.Y+region.Y-cellTile.Y*16)<.01f
             ?wallpaper.Match(tex.Name,(int)cellTile.X,(int)cellTile.Y,xy.X,xy.Y):null;
-        int feedWall=AnimalRoomArt.Trough(model) && roomPart is {Standing:true} rear?RoomOwner(rear):-1;
+        int sharedPanel=MapBuildings.SharesPanel(model) && roomPart is {Standing:true} rear?RoomOwner(rear):-1;
         bool structural=landmark==null && roomPart is {Standing:true} or {Trim:not null};
         if(structural)
         {
@@ -2145,7 +2151,7 @@ internal sealed partial class Capture
             id=RoomOwner(roomPart!.Value);
             shape=world.Paint[id];
         }
-        else if(exhibit.Design!=Design.None || FarmKitchen.Model(model) || TownStreet.Fixture(model) || AnimalRoomArt.Model(model) || TradesRoomArt.Model(model) || (GlassRoomArt.Model(model) || HutchHardware.Model(model)) || ScienceRoomArt.Model(model) || WizardRoomArt.Model(model) || MazeArt.Model(model))
+        else if(exhibit.Design!=Design.None || Builder.Room(model)!=null || FarmKitchen.Model(model) || TownStreet.Fixture(model) || AnimalRoomArt.Model(model) || TradesRoomArt.Model(model) || (GlassRoomArt.Model(model) || HutchHardware.Model(model)) || ScienceRoomArt.Model(model) || WizardRoomArt.Model(model) || MazeArt.Model(model))
         {
             if(!restorations.TryGetValue((model,tx,ty),out id))
             {
@@ -2270,6 +2276,8 @@ internal sealed partial class Capture
         }
         Color[]? stationInk=landmark is { } structure && RailStationArt.Model(structure.Design) &&
             tex.Width==400 && stationReference?.Length==tex.Art?.Length?stationReference:null;
+        if(wallpaper!=null && landmark is { } fixtureSite)
+            world.RoomFixtures.TryAdd(fixtureSite.Fixture,id);
         if(landmark is { } building && !world.Paint.TryGetValue(id,out shape))
         {
             if(MuseumArt.Wall(building.Design) || checkoutPack)
@@ -2281,8 +2289,9 @@ internal sealed partial class Capture
             }
             else
             {
-                var paintedSite=mapBuildings.Paint(building,region,tex.Art!,tex.Width,stationInk);
+                var paintedSite=mapBuildings.Paint(building,region,tex.Art!,tex.Width,stationInk,wallpaper);
                 world.Paint[id]=shape=paintedSite.Art;
+                MapBuildings.BindPaint(world,id,building.Design,shape);
                 silhouettes[id]=paintedSite.Bounds;
                 if(mapBuildings.TownFenceTiles(building) is { } stamps)world.TownFenceStamps[id]=stamps;
             }
@@ -2337,8 +2346,6 @@ internal sealed partial class Capture
         bool dungeonTile=dungeonWalls && DungeonSheet(tex.Name) && tex.Width==caveColumns*16 &&
             (!fixedCave || k is Kind.Ground or Kind.Paving or Kind.Ridge);
         var caveBackdrop=dungeonTile?DungeonArt.Backdrop(tex.Name):DungeonBackdrop.Mine;
-        bool masteryTile=masteryCave && tex.Width==MasteryCaveArt.Width && MasteryCaveArt.Sheet(tex.Name) &&
-            xy.Y<MasteryCaveArt.Height;
         bool mineWall=k==Kind.Ridge && (dungeonTile || mapBuildings.MineLobby && MineLobbyArt.Sheet(tex.Name));
         bool sewerStone=k==Kind.Ridge && mapBuildings.Sewer && SewerArt.Sheet(tex.Name);
         if(mineWall && world.Rock==null && tex.Art is { } mineAtlas && tex.Width==256 && tex.Height>=112)
@@ -2404,7 +2411,7 @@ internal sealed partial class Capture
         bool preserve=torchFlame || rotor && !live || stamp!=null || model!=Design.None || (!live && k is Kind.Farmer or Kind.Animal) || k is Kind.Grass or Kind.Tree or Kind.Canopy or Kind.FruitTree or Kind.Railing or Kind.Barn or Kind.House or Kind.Stable or Kind.Glasshouse or Kind.Silo
             or Kind.Shed or Kind.Windmill or Kind.Chest or Kind.Box or Kind.Drum or Kind.Machine or Kind.Post;
         if(k is Kind.Ground or Kind.Paving && !preserve && !transient && !portalTile &&
-            !rock && !desertFace && !bridge && !pier && !shoreLip && !sewerWater && !fieldMatteTile && !museumMatteTile && !saloonTile && !shopTile && !centerTile && !animalRoomTile && !tradeRoomTile && !glassRoomTile && !scienceTile && !wizardTile && !summitTile && !dungeonTile && !masteryTile && !rim && !side && !grassEdge && shape==null && measure==null &&
+            !rock && !desertFace && !bridge && !pier && !shoreLip && !sewerWater && !fieldMatteTile && !museumMatteTile && !saloonTile && !shopTile && !centerTile && !animalRoomTile && !tradeRoomTile && !glassRoomTile && !scienceTile && !wizardTile && !summitTile && !dungeonTile && !rim && !side && !grassEdge && shape==null && measure==null &&
             PaintFloor(q,id,left,top,right,bottom))return;
         int lx=right,rx=left,uy=bottom,by=top;
         // A viewport can clip the top or flank of a large building. Fit
@@ -2455,8 +2462,6 @@ internal sealed partial class Capture
             bool tankGlass=furnishing?.Aquarium!=null && sample is Color glass && glass.A>0 &&
                 world.Aquariums.TryGetValue(id,out var aquariumArt) &&
                 aquariumArt.Window(x-furnishing.Value.Draw.X,y-furnishing.Value.Draw.Y);
-            if(model is Design.MapCenterPipe or Design.MapCenterFloorPipe &&
-                sample is Color pipePaint && CenterRoomArt.PipeBackdrop(pipePaint.PackedValue))continue;
             // The outdoor fence has a translucent footprint on its
             // bottom frame. It is already shaded by the individual rails
             // and round posts, so recover the dry paint beneath it.
@@ -2513,14 +2518,14 @@ internal sealed partial class Capture
             bool caveStone=false;
             if(landmark is { } mapSite && sample is Color siteInk && !MapBuildings.Owns(mapSite,px,py,stationInk?[px+py*tex.Width]??siteInk))
             {
-                if(feedWall>=0 && x>=left && x<right && y>=top && y<bottom)
+                if(sharedPanel>=0 && x>=left && x<right && y>=top && y<bottom)
                 {
                     int index=y*w+x;
-                    owner[index]=feedWall;
+                    owner[index]=sharedPanel;
                     if(world.OrbitMatte!=null)world.OrbitMatte[index]=true;
                     if(actors!=null)actors[index]=false;
                     var tint=q.Tint;
-                    world.Paint[feedWall].Paint(x,y,new Color(siteInk.R*tint.R/255,
+                    world.Paint[sharedPanel].Paint(x,y,new Color(siteInk.R*tint.R/255,
                         siteInk.G*tint.G/255,siteInk.B*tint.B/255).PackedValue);
                     continue;
                 }
@@ -2535,14 +2540,11 @@ internal sealed partial class Capture
                 (volcano?VolcanoArt.Matte(px/16+VolcanoArt.Columns*(py/16),caveInk.R,caveInk.G,caveInk.B):
                     compactCave?DungeonArt.CompactMatte(caveInk.R,caveInk.G,caveInk.B):
                     DungeonArt.Matte(caveBackdrop,caveInk.R,caveInk.G,caveInk.B));
-            byte masterySurface=masteryTile && sample is Color wallInk?
-                MasteryCaveArt.Surface(x+region.X,y+region.Y,wallInk.R,wallInk.G):(byte)0;
-            if((rock || desertStone || sewerStone || (mineWall || caveStone) && !mineVoid ||
-                masterySurface==MineLobbyArt.Rock || stamp!=null) && tex.Art!=null)
+            if((rock || desertStone || sewerStone || (mineWall || caveStone) && !mineVoid || stamp!=null) && tex.Art!=null)
             {
                 var source=tex.Art[px+py*tex.Width];
                 byte tone=(byte)Math.Max(1,(source.R+2*source.G+source.B)/4);
-                if(rock || desertStone || sewerStone || mineWall || caveStone || masterySurface==MineLobbyArt.Rock)
+                if(rock || desertStone || sewerStone || mineWall || caveStone)
                     profiles.Stone(x,y,tone,(rock || desertStone) &&
                         source.G>source.R+(trailStone?8:45) && source.G>source.B+8);
                 stamp?.Set(x,y,tone);
@@ -2578,7 +2580,6 @@ internal sealed partial class Capture
                 if(actors!=null)actors[i]=false;
                 continue;
             }
-            if(masterySurface!=0)world.MineWallPaint![i]=masterySurface;
             if((dungeonTile || mineWall || caveStone) && world.MineWallPaint is { } mine)
             {
                 // A ladder rung or elevator panel covers the chamber rock.
@@ -2667,8 +2668,7 @@ internal sealed partial class Capture
                 (structural && roomPart!.Value.Standing || wallpaper?.Hidden(x+region.X,y+region.Y)==true))wallMatte[i]=true;
             else if(locationName!="IslandNorth" && wallpaper?.HasWalls!=true && world.OrbitMatte is { } matte)
                 matte[i]=mapBuildings.Behind(model,y+region.Y);
-            if(fieldMatteTile && FieldOfficeArt.FloorBehind(model,x+region.X,y+region.Y) &&
-                !FieldOfficeArt.FloorInk(underlay[i]) && tex.Width==FieldOfficeArt.Columns*16 &&
+            if(fieldMatteTile && mapBuildings.CanvasFloor(model,x+region.X,y+region.Y,underlay[i]) && tex.Width==FieldOfficeArt.Columns*16 &&
                 tex.Art is { } mat)
             {
                 int matSample=FieldOfficeArt.MatSample(x+region.X,y+region.Y);
@@ -2839,17 +2839,13 @@ internal sealed partial class Capture
                 if(signPaint.Covers(x,y))owner[y*w+x]=board;
         }
         if(mapBuildings.WizardRoom)SplitWizardTableFern();
-        if(mapBuildings.ScienceRoom &&
-            restorations.TryGetValue((Design.MapScienceCounter,96-region.X,288-region.Y),out int counter) &&
-            restorations.TryGetValue((Design.MapScienceSeat,144-region.X,272-region.Y),out int seat) &&
-            world.Paint.TryGetValue(counter,out var counterPaint) && world.Paint.TryGetValue(seat,out var seatPaint))
-            ScienceRoomArt.SeatCounterPaint(owner,w,h,counter,counterPaint,seat,seatPaint);
         if(world.OrbitMatte is { } roomBackdrop)
         {
             mapBuildings.FinishBackdrop(roomBackdrop,region,floors,
                 i=>(underlay[i]&0xffffffu)==0,i=>(pixels[i].PackedValue&0xffffffu)==0,
                 i=>{if(kinds[owner[i]]==Kind.Decor && !designs.ContainsKey(owner[i]))owner[i]=0;});
         }
+        wallpaper?.FinishFloor(world,region,underlay);
         var rgb=new byte[w*h*3];
         foreach(var ((x,y),id) in outputs)
             if((outputs.ContainsKey((x-1,y)) || outputs.ContainsKey((x+1,y))) &&
@@ -2950,9 +2946,6 @@ internal sealed partial class Capture
         }
         ClearBedInk(rgb,water);
         if(Standard)Terrain.RemoveFoam(w,h,owner,kinds,tiles,materials[Kind.Ground],world.Coast);
-        if(masteryCave && w==MasteryCaveArt.Width && h==MasteryCaveArt.Height &&
-            region.X==0 && region.Y==0 && world.MineWallPaint is { } chamber)
-            DungeonArt.CutDetachedStone(chamber,w,h);
         if(world.EntryRoom is { } entry && world.MineWallPaint is { } entryPaint)
         {
             int left=Math.Max(0,-region.X),right=Math.Min(w,entry.Width-region.X);
@@ -2973,8 +2966,8 @@ internal sealed partial class Capture
             var model=designs.GetValueOrDefault(id);
             sprites[id]=new(kinds[id],b.X,b.Y,b.Width,b.Height,Math.Max(a.Base,b.Bottom),a.Depth,
                 model,measures.GetValueOrDefault(id)?.Finish(b.X,b.Y,b.Width,b.Height)??default,
-                Level:world.RoomParts.TryGetValue(id,out var piece)?piece.Level:mapBuildings.WizardBasementWall
-                    ?WizardRoomArt.BasementFixtureLift(model,b.Bottom+region.Y):TransportArt.Lift(model),
+                Level:world.RoomParts.TryGetValue(id,out var piece)?piece.Level:
+                    mapBuildings.FixtureLift(model,b.X+region.X,b.Y+region.Y,b.Bottom+region.Y),
                 Turn:turns.GetValueOrDefault(id));
         }
         foreach(var (id,s) in merged)sprites[id]=s;
