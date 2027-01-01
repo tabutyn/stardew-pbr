@@ -1134,9 +1134,6 @@ internal sealed partial class MapBuildings
     {
         int Tile(MapLayer layer,int x,int y)=>(uint)x<layer.LayerWidth && (uint)y<layer.LayerHeight &&
             layer.Tiles[x,y] is { } cell && cell.TileSheet==sheet?cell.TileIndex:-1;
-        if(!ManorRoomArt.Native((x,y)=>Tile(walls,x,y),(x,y)=>Tile(front,x,y)))return;
-
-        RegisterPart(new(Design.MapManorDining,160,80,208,144),layers,sheet,ManorRoomArt.TableTile);
         void Office(Design design,TileSheet atlas,int x,int y,int w,int h)=>
             RegisterPart(new(design,x*16,y*16,(x+w)*16,(y+h)*16),layers,atlas,
                 (u,v,id)=>ManorRoomArt.OfficeTile(design,u,v,id));

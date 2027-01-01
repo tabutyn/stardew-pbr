@@ -154,7 +154,7 @@ internal enum Design
     TownDogSign, TownYardPot, TownParcelTier,
     MapFairPicnic, MapFairBanner, MapFairProduce, MapFairGrange, MapFairDairy, MapFairFish,
     MapSpiritFeastCarved, MapSpiritFeastHarvest, MapFestivalChairLeft, MapFestivalChairRight, MapMazePen, TownWinterDisplay,
-    MapManorDining, RoomChairLeft, RoomChairRight, RoomChairFront, RoomCushionStool,
+    RoomLongTable, RoomChairLeft, RoomChairRight, RoomChairFront, RoomCushionStool,
     MapManorPrize, MapManorLost, MapManorLedger, MapManorNotice, MapManorHearth, MapManorBed, MapManorSettee,
     KitchenBack, KitchenSide,
     MapTrailBox,
@@ -170,7 +170,8 @@ internal enum Design
     RoomCanisters, RoomPlate, RoomMug, RoomNightstand, RoomRadio, RoomSprout, RoomLamp, RoomWasteBin,
     RoomPineBookcase, RoomTallPineBookcase, RoomOakBookcase, RoomAmberBooks, RoomRedBooks, RoomGreenVolume,
     RoomArcaneBooks, RoomElixirs, RoomBlueBottles, RoomFlask, RoomRedPlanter, RoomLetter, RoomSteelKeg,
-    RoomWallBooks, RoomWallVials, RoomBoundLogs, RoomSplitLogs,
+    RoomWallBooks, RoomWallVials, RoomBoundLogs, RoomSplitLogs, RoomDiningTable,
+    RoomBlueSetting, RoomRoseSetting, RoomBlueRoll, RoomRoseRoll, RoomServingBowl,
 }
 
 internal static class Designs
@@ -352,6 +353,10 @@ internal static class Designs
 
     internal static int Depth(Design design,int w,int h,int footprint)
     {
+        // Exact room stamps already measure the depth of their own
+        // drawing. A shallow mat can occupy nearly its full height.
+        if(Builder.Room(design) is {Shared:true} room && w==room.Width && h==room.Height)
+            return room.Depth;
         if(TownDetails.Return(design))return Math.Max(1,h-TownDetails.Rise(design,h));
         if(design==Design.TownSewer)return h-1;
         if(design==Design.TownParapet)return Math.Max(1,h-8);

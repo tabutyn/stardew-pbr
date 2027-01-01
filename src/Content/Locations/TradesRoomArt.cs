@@ -19,7 +19,6 @@ internal static class TradesRoomArt
         new(Design.MapTradeCupboard,2,3,2,2,new[]{482,483,512,514,515},Array.Empty<int>()),
         new(Design.MapTradeCupboard,5,3,2,2,new[]{613,614,645,646},Array.Empty<int>()),
         new(Design.MapTradeBed,9,2,2,4,new[]{324,325,356,357,358,359,390,391,320,321},Array.Empty<int>()),
-        new(Design.MapTradeTable,9,15,3,3,new[]{472,473,474,504,505,506,536,537,538,366,490},Array.Empty<int>()),
         new(Design.MapTradeCupboard,13,15,1,2,new[]{649},new[]{529,561})
     };
     internal static readonly Site[] Fish=

@@ -146,8 +146,11 @@ internal sealed partial class Builder
 
     void CoffeeCup()
     {
-        Turn(8,6,2.4f,2.25f,10,(0,.82f),(3.75f,1),(3.75f,.72f),(3,.72f));
-        Box(10,11,5,6,1,3);
+        Turn(10,4.875f,2,2,12,(0,.9f),(.625f,1),(2.875f,1),(3,1),(3,.72f),(2.375f,.72f));
+        // Both lugs meet the body. The opening between them stays clear.
+        Box(11.75f,13,4,4.5f,.25f,.875f);
+        Box(11.75f,13,4,4.875f,2.625f,3);
+        Box(13,14,4.125f,4.75f,.875f,2.625f);
     }
 
     void WasteBin()
@@ -250,25 +253,49 @@ internal sealed partial class Builder
             Turn(x,d,3.45f,radius,12,(0,.48f),(.7f,.82f),(2,1),(height-2.5f,1),
                 (height-1.6f,.65f),(height-1.6f,.74f),(height-1,.74f),(height-1,.51f),(height,.51f));
         }
-        if(design==Design.RoomFlask)Flask(8.5f,6,6,3);
+        if(design==Design.RoomFlask)
+            Vase(new VesselCourse[]{
+                new(0,8.5f,2.5f,5.375f,2.25f),new(1,8.5f,3.625f,5.375f,2.5f),
+                new(2.875f,8.5f,3.625f,5.375f,2.5f),new(3.25f,8.5f,2.375f,5.375f,2),
+                new(3.25f,8.5f,2.5f,5.375f,2),new(4,8.5f,2.5f,5.375f,2),
+                new(4,8.5f,1.625f,5.375f,1.5f),new(5,8.5f,1.625f,5.375f,1.5f)},7,16);
         else if(design==Design.RoomBlueBottles){Flask(4.5f,7,6,3);Flask(12.5f,10,6,3);}
         else{Flask(4.5f,6,7,2);Flask(12.5f,5.5f,6.5f,2.5f);}
     }
 
     void LibraryPalm()
     {
-        Turn(9,7,5.7f,5,16,(0,.65f),(1,.8f),(4,.92f),(4,1),(5,1),(5,.8f),(4.5f,.8f));
-        // Four descending fronds and three short leaves above the rim.
-        foreach(var (x,d,h) in new[]{(2,6,4),(5,3,2),(11,3,3),(16,6,4),(4,9,5),(12,10,4),(14,8,5)})
+        Vase(new VesselCourse[]{
+            new(0,9,3.875f,6,4,3.75f),new(1.5f,9,4.875f,5.625f,4.125f,4),
+            new(3,9,4.75f,5.5f,4.25f,2),new(3,9,5,5.5f,4.375f,2),
+            new(4,9,5,5.25f,4),new(4,9,4,5.25f,3.5f),new(3.75f,9,4,5.25f,3.5f)},5,24);
+        // Leaves fan out from one crown. Each section measures both
+        // edges of the leaf in the drawing and the rise of its midrib.
+        void Frond(params (float Left,float Right,float Row,float Rise)[] sections)
         {
-            var start=P(9,7,4.5f);
-            var ridge=P((9+x)*.5f,(7+d)*.5f,Math.Min(8,15-d));
-            var tip=P(x,d,h);
-            var across=Vector3.Normalize(Vector3.Cross(tip-start,Vector3.UnitZ));
-            var l=ridge-across*1.25f;var r=ridge+across*1.25f;
-            var fold=ridge+Vector3.UnitZ*.5f;
-            Tri(start,l,fold,Vector3.UnitZ);Tri(fold,r,start,Vector3.UnitZ);
-            Tri(l,tip,fold,Vector3.UnitZ);Tri(fold,tip,r,Vector3.UnitZ);
+            var l=P(9,6,3.75f);var r=l;var vein=l;
+            foreach(var (a,b,row,h) in sections)
+            {
+                var nextL=P(a,16-row-h,h);var nextR=P(b,16-row-h,h);
+                var mid=P((a+b)*.5f,16-row-h-.375f,h+.375f);
+                if(l==r) { Tri(l,nextL,mid,Vector3.UnitZ);Tri(l,mid,nextR,Vector3.UnitZ); }
+                else
+                {
+                    Quad(l,nextL,mid,vein,Vector3.UnitZ);
+                    Quad(vein,mid,nextR,r,Vector3.UnitZ);
+                }
+                l=nextL;r=nextR;vein=mid;
+            }
+        }
+        Frond((5,10,3,6),(4,8,2.875f,5.5f),(4,8,2,5));
+        Frond((8,12,4.125f,6.5f),(8,15,4,6.5f),(11,14,2.875f,6),(11,14,2,5.5f));
+        Frond((5,13,4,7),(6,12,3,7.5f));
+        foreach(bool left in new[]{false,true})
+        {
+            (float,float,float,float) Pair(float a,float b,float row,float h)=>
+                left?(a,b,row,h):(18-b,18-a,row,h);
+            Frond(Pair(5.125f,9,4,7.25f),Pair(5,9,5,7),Pair(2.25f,7,7,6),Pair(2,3.75f,8.75f,5),Pair(2,3,10,4));
+            Frond(Pair(6,9,5,7),Pair(5,8,8,6),Pair(5,6,11,3.5f));
         }
     }
 
@@ -332,6 +359,24 @@ internal static class RoomFinish
                     return Ink(Math.Clamp(x,2,13),stool?Math.Clamp(9-d,1,9):Math.Clamp(26-d,17,23));
                 }
                 return Ink(x<8?2:13,art.Height-(z==0?2:z>3?6:3));
+            case Design.RoomLongTable:
+            case Design.RoomDiningTable:
+                if(top && point.Z>9)return 0;
+                if(point.Z>=7)return Ink(Math.Clamp(x,3,46),art.Height-(z>=9?10:8));
+                return Ink(x<24?5:44,z==0?art.Height-1:art.Height-2-z%4);
+            case Design.RoomMug:
+                if(x>=12)return Ink(13,9);
+                return Ink(9,top && point.Z>2.75f?6:top?8:z==0?12:10);
+            case Design.RoomServingBowl:
+                if(x>=10 && d<=6)return Ink(10,d<=4?12:10);
+                return Ink(6,point.Z>3.25f?0:top?4:z>=2?7:9);
+            case Design.RoomBlueSetting:
+            case Design.RoomRoseSetting:
+            case Design.RoomBlueRoll:
+            case Design.RoomRoseRoll:
+                if(point.Z<.24f)return 0;
+                if(point.Z>1.3f)return Ink(design==Design.RoomBlueRoll?2:13,normal.Z>.4f?10:12);
+                return top?0:Ink(8,6);
             case Design.RoomBoundLogs:
             case Design.RoomSplitLogs:
                 if(Math.Abs(normal.Y)>.95f)
@@ -347,10 +392,11 @@ internal static class RoomFinish
             case Design.RoomLetter:
                 return Ink(Math.Clamp(x,7,11),Math.Clamp(16-d,4,10));
             case Design.RoomRedPlanter:
-                if(z>=5 || z>=2 && (d<3 || x is <4 or >=14))return Ink(7,normal.X<0?4:6);
+                if(point.Z>4 || z>=3 && (d<2 || x is <4 or >=14))
+                    return normal.Z>.8f?Ink(6,5):Ink(7,normal.X<0?4:6);
                 return Ink(8,z==0?13:12);
             case Design.RoomFlask:
-                return Ink(8,z>=5?5:10);
+                return Ink(8,z>=4?5:10);
             case Design.RoomElixirs:
                 return Ink(x<8?4:12,z>=5?5:9);
             case Design.RoomBlueBottles:

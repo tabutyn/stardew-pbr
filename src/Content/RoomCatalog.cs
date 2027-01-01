@@ -8,7 +8,8 @@ internal sealed partial class Builder
     internal sealed record RoomProfile(Design Id,int Width,int Height,int Depth,Action<Builder> Template,
         RoomFit? Fit=null,Func<int,bool,bool>? Tile=null,bool Raised=false,bool Appliance=false,
         RoomKey? Origin=null,int Lift=0,int Surface=0,bool Tabletop=false,
-        int[]? Pattern=null,BookcaseLayout? Shelf=null,bool Freestanding=false,bool Mounted=false)
+        int[]? Pattern=null,BookcaseLayout? Shelf=null,bool Freestanding=false,bool Mounted=false,
+        int SurfaceRow=0,int SurfaceRows=1)
     {
         internal bool Saloon=>Tile!=null;
         internal bool Shared=>Origin!=null;
@@ -27,6 +28,17 @@ internal sealed partial class Builder
 
     static RoomProfile Town(Design design,int first,int width,int rows,int depth,Action<Builder> build,int lift=0,int surface=0,bool tabletop=false)=>
         new(design,width*16,rows*16,depth,build,Raised:true,Origin:new("towninterior",32,first),Lift:lift,Surface:surface,Tabletop:tabletop);
+
+    // Repeat the centre plank rows between the rear edge and
+    // the front apron. Only whole rows of the top hold settings.
+    static RoomProfile Dining(Design id,int leaves)
+    {
+        int depth=11+16*leaves;
+        var pattern=Enumerable.Range(0,3*(leaves+2)).Select(i=>
+            (i<3?472:i/3==leaves+1?536:504)+i%3).ToArray();
+        return Town(id,472,3,leaves+2,depth,b=>b.DiningTable(depth),surface:10) with
+            {Freestanding=true,Pattern=pattern,SurfaceRow=1,SurfaceRows=leaves};
+    }
 
     // The crown, spine openings and feet repeat horizontally. The
     // actual number of shelves comes from the courses between the ends.
@@ -115,7 +127,8 @@ internal sealed partial class Builder
         new(Design.MapSaloonBear,32,64,24,b=>b.MapSaloonBear(),Measure(FitSaloonBear),
             (n,alt)=>!alt && n is 1376 or 1377 or 1408 or 1409 or 1440 or 1441 or 1472 or 1473),
         Manor(Design.MapManorHearth,32,80,20),
-        Manor(Design.MapManorDining,48,64,43),
+        Dining(Design.RoomLongTable,2),
+        Dining(Design.RoomDiningTable,1),
         Manor(Design.MapManorLedger,32,32,23),
         Manor(Design.MapManorNotice,32,32,4),
         Manor(Design.MapManorPrize,16,48,16),
@@ -133,6 +146,11 @@ internal sealed partial class Builder
         Town(Design.RoomSink,569,1,3,16,b=>b.Cooktop(Design.RoomSink)),
         Town(Design.RoomFridge,570,1,3,16,b=>b.EnamelFridge()),
         Town(Design.RoomDishRack,530,2,2,8,b=>b.DishRack(),24),
+        Town(Design.RoomBlueSetting,365,1,1,15,b=>b.PlaceSetting(false,false),tabletop:true),
+        Town(Design.RoomRoseSetting,364,1,1,15,b=>b.PlaceSetting(true,false),tabletop:true),
+        Town(Design.RoomBlueRoll,332,1,1,15,b=>b.PlaceSetting(false,true),tabletop:true),
+        Town(Design.RoomRoseRoll,333,1,1,15,b=>b.PlaceSetting(true,true),tabletop:true),
+        Town(Design.RoomServingBowl,366,1,1,14,b=>b.ServingBowl(),tabletop:true),
         Town(Design.RoomCanisters,399,1,1,12,b=>b.CounterTins(),tabletop:true),
         Town(Design.RoomPlate,367,1,1,12,b=>b.SupperPlate(),tabletop:true),
         Town(Design.RoomMug,651,1,1,9,b=>b.CoffeeCup(),tabletop:true),

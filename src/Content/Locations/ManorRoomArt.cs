@@ -33,43 +33,7 @@ internal static class ManorRoomArt
         _=>false
     };
 
-    internal static bool Native(Func<int,int,int> floor,Func<int,int,int> top)=>
-        top(10,5)==472 && top(12,5)==474 &&
-        floor(10,6)==504 && floor(12,7)==506 &&
-        floor(10,8)==536 && floor(12,8)==538;
 
-    internal static bool TableTile(int x,int y,int tile)=>(uint)x<3 && y switch
-    {
-        0=>tile==472+x,
-        1=>tile==504+x || tile==(x==2?332:365+x),
-        2=>tile==504+x || tile==(x==2?364:333+x),
-        3=>tile==536+x,
-        _=>false
-    };
-
-    internal static float Setting(uint color,int x,int y)
-    {
-        if(y is <16 or >=48)return 0;
-        uint rgb=color&0xffffff;
-        int r=(int)(rgb&255),g=(int)(rgb>>8&255),b=(int)(rgb>>16&255);
-        if(x is >=16 and <32)
-        {
-            if(y>=32)
-            {
-                // The center tile carries an upright potted plant.
-                if(g>r+12 && g>b+12)return 5.2f;
-                return r>120 && g==b && g<60?2.4f:0;
-            }
-            // The central bowl has pale glaze and a toasted interior.
-            return (r>=160 && g>=125 && b>110)?2.65f:0;
-        }
-        // The three sage tones are the flat woven placemats. Bright
-        // ceramics and the blue, clay and rose cups sit above them.
-        if(rgb is 0x9bb89b or 0xb6d4b7 or 0xbae8cb)return 0;
-        if(b>r+35 || r>175 && b>135 && r>g+35 || r>=215 && g is >=105 and <=230 && b is <112)
-            return 2.8f;
-        return r>=190 && g>=160 && b>=108?.91f:0;
-    }
 }
 
 internal sealed partial class Builder
@@ -126,14 +90,6 @@ internal sealed partial class Builder
             }
             return;
         }
-        if(shape==Design.MapManorDining)
-        {
-            Box(2,48,0,43,7.5f,10);
-            foreach(float x in new[]{3f,43f})
-            foreach(float y in new[]{.8f,37f})
-                Box(x,x+3.6f,y,y+4,0,8.5f);
-            return;
-        }
     }
 
     internal static Structure? FitManorFixture(Sprite sprite,byte[] mask,Func<int,int,uint> pixel)
@@ -143,41 +99,7 @@ internal sealed partial class Builder
             return FitManorOffice(sprite.Design,w,h,mask,pixel);
         if(ManorRoomArt.Bedroom(sprite.Design))
             return FitManorBedroom(sprite.Design,w,h,mask,pixel);
-        if(sprite.Design!=Design.MapManorDining || (w,h)!=(48,64))return null;
-        bool Ink(int x,int y)=>(uint)x<w && (uint)y<h && mask[y*w+x]!=0;
-        var model=new Builder();
-        int depth;
-        // The Table 536 apron starts at local row 54. Its feet
-        // extend to row 63, leaving air beneath the top.
-        const float top=10,nearLeg=.55f,backLeg=37.8f;
-        depth=model.AppendPaintedVolume(w,h,(x,y)=>Ink(x,y) && y<=56,(x,y,_)=>
-        {
-            float z=Math.Min(top,h-y);
-            return(z,Math.Max(0,z-2.05f));
-        },compact:true);
-        depth=Math.Max(depth,model.AppendPaintedVolume(w,h,(x,y)=>Ink(x,y) && y>=57,(x,y,n)=>
-        {
-            float z=Math.Max(0,h-y-nearLeg);
-            return(z,Math.Max(0,z-1.7f-.19f*n));
-        },compact:true));
-        // The rear legs inherit the two painted foot widths and
-        // sit under the tabletop rather than extending past it.
-        model.Box(4.1f,6.1f,backLeg,backLeg+2.3f,0,8f);
-        model.Box(43.4f,45.5f,backLeg,backLeg+2.3f,0,8f);
-        bool Place(int x,int y)=>Ink(x,y) && ManorRoomArt.Setting(pixel(x,y),x,y)>0;
-        depth=Math.Max(depth,model.AppendPaintedVolume(w,h,Place,(x,y,n)=>
-        {
-            float rise=0;
-            for(int yy=y-1;yy<=y;yy++)
-            for(int xx=x-1;xx<=x;xx++)
-                if(Place(xx,yy))rise=Math.Max(rise,ManorRoomArt.Setting(pixel(xx,yy),xx,yy));
-            return(Math.Min(h-y,top+rise+.09f*n),Math.Min(h-y,top-.15f));
-        },compact:true));
-        depth=Math.Max(depth,41);
-
-        var faces=new List<Facet>();
-        model.AppendTown(faces,true);
-        return new(faces.ToArray(),w,h,depth,true,separateShadowParts:true){NativeContacts=true};
+        return null;
     }
 
     static Structure? FitManorBedroom(Design design,int w,int h,byte[] mask,Func<int,int,uint> pixel)

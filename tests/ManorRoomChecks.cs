@@ -4,32 +4,21 @@ internal static class ManorRoomChecks
 {
     internal static void Run(Action<bool,string> check)
     {
-        int Wall(int x,int y)=>(x,y) switch
+        var tables=Builder.Stamps[new("towninterior",32,472)].ToArray();
+        check(tables.Length==2 && tables.All(p=>p.Freestanding && p.Width==48 && p.Surface==10 &&
+            p.SurfaceRow==1 && p.SurfaceRows==p.Height/16-2 && p.Stamp(2,p.Height/16-1)==538 &&
+            Enumerable.Range(1,p.SurfaceRows).All(y=>p.Stamp(0,y)==504 && p.Stamp(1,y)==505 && p.Stamp(2,y)==506)),
+            "the two table lengths support every interior plank row and exclude place settings from their own stamps");
+        foreach(var t in tables)
         {
-            (10,6)=>504,(12,7)=>506,(10,8)=>536,(12,8)=>538,_=>-1
-        };
-        int Front(int x,int y)=>(x,y) switch {(10,5)=>472,(12,5)=>474,_=>-1};
-        check(ManorRoomArt.Native(Wall,Front) && !ManorRoomArt.Native(Wall,(x,y)=>x==12?473:Front(x,y)) &&
-            ManorRoomArt.TableTile(0,1,365) && ManorRoomArt.TableTile(2,2,364) &&
-            !ManorRoomArt.TableTile(2,1,364) && !ManorRoomArt.TableTile(0,3,392),
-            "the native mayor's dining table binds the aligned wood and meal stamps without adopting a chair");
-        var mask=new byte[48*64];
-        for(int y=11;y<57;y++)Array.Fill(mask,(byte)1,y*48+2,45);
-        for(int y=57;y<64;y++)
-        {
-            Array.Fill(mask,(byte)1,y*48+3,4);
-            Array.Fill(mask,(byte)1,y*48+43,4);
+            var table=Builder.Make(t.Id,t.Width,t.Height,t.Depth);
+            check(table.Hit(7,23,out float plank,out var normal) && plank==10 && normal.Z>.99f &&
+                table.Hit(4,t.Height-1,out float foot,out _) && foot<1 &&
+                !table.BlocksColumn(24,table.RearDepth-12,0,4) &&
+                table.BlocksColumn(4,table.RearDepth-2,0,3) &&
+                table.BlocksColumn(44,4,0,3),
+                "the native table reaches both sets of feet and leaves the floor open below the top");
         }
-        var art=new Sprite(Kind.Prop,0,0,48,64,Design:Design.MapManorDining);
-        var table=Builder.FitManorFixture(art,mask,(x,y)=>
-            x is >=18 and <=27 && y is >=21 and <=25?0xff9ab9d6u:0xff9bb89bu)!;
-        check(table.Hit(20,23,out float bowl,out _) && bowl>12.5f &&
-            table.Hit(7,23,out float cloth,out var normal) && cloth==10 && normal.Z>.99f &&
-            table.Hit(4,63,out float foot,out _) && foot<1 &&
-            !table.BlocksColumn(24,table.RearDepth-12,0,4) &&
-            table.BlocksColumn(4,table.RearDepth-2,0,3) &&
-            ReferenceEquals(table.Faces,table.WorldFaces),
-            "the bowl rises from the native tabletop and the legs leave the central floor open to light");
 
         var left=Builder.Make(Design.RoomChairLeft,16,32,12);
         var right=Builder.Make(Design.RoomChairRight,16,32,12);
@@ -42,6 +31,17 @@ internal static class ManorRoomChecks
         var stool=Builder.Make(Design.RoomWoodStool,16,16,10);
         int Area(Structure shape)=>Enumerable.Range(0,shape.Width*shape.Height)
             .Count(i=>shape.Hit(i%shape.Width,i/shape.Width,out _,out _));
+        Structure Meal(Design id)=>Builder.Make(id,16,16,Designs.Depth(id,16,16,0));
+        var cup=Meal(Design.RoomMug);
+        var bowl=Meal(Design.RoomServingBowl);
+        check(Area(cup)==28 && cup.Hit(13,9,out _,out _) && !cup.Hit(12,9,out _,out _) &&
+              Area(bowl)==84 && bowl.Hit(10,12,out _,out _) && !bowl.Hit(11,12,out _,out _) &&
+              bowl.Hit(12,12,out _,out _) && Area(Meal(Design.RoomRedPlanter))==121,
+            "a clear mug handle, separated cutlery and drooping leaves retain their own contours above the planks");
+        check(Area(Meal(Design.RoomBlueSetting))==150 && Area(Meal(Design.RoomRoseSetting))==150 &&
+              Area(Meal(Design.RoomBlueRoll))==140 && Area(Meal(Design.RoomRoseRoll))==140 &&
+              Meal(Design.RoomBlueRoll).Hit(1,14,out _,out _) && Meal(Design.RoomRoseRoll).Hit(14,14,out _,out _),
+            "both napkin orders and the two sides of the bread keep their distinct outlines");
         check(Area(left)==253 && Area(right)==253 && Area(front)==344 &&
               Area(padded)==180 && Area(stool)==159 && !front.BlocksColumn(8,8,0,2) &&
               !padded.BlocksColumn(8,4,0,2) && !stool.BlocksColumn(8,5,0,2),

@@ -43,9 +43,10 @@ internal static class TradesRoomChecks
         var fittedAnvil=Fitted(Design.MapTradeAnvil,32,32)!;
         check(At(fittedAnvil,27,7,11) && !At(fittedAnvil,27,7,6) && At(fittedAnvil,16,6,6),
             "the anvil's tapered right horn overhangs its supporting waist");
-        var bench=Fitted(Design.MapTradeTable,48,48)!;
-        check(!At(bench,12,7,4) && At(bench,12,7,9) && At(bench,22,16,12) && At(bench,4,2,4),
-            "the native workbench supports its mug and has clearance between the legs");
+        var bench=Builder.Make(Design.RoomDiningTable,48,48,27);
+        check(Fitted(Design.MapTradeTable,48,48)==null && !At(bench,12,7,4) &&
+            At(bench,12,7,9) && !At(bench,22,16,12) && At(bench,4,2,4),
+            "the shared table leaves room above the planks for the separate mug and below for chairs");
         check(Fitted(Design.MapTradeCounter,80,32)==null && Fitted(Design.MapTradeTable,48,32)==null &&
             Fitted(Design.MapTradeCupboard,16,48)==null,
             "the native Fish Shop fittings retain their own dimensions and profiles");

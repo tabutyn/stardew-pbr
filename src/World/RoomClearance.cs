@@ -11,7 +11,7 @@ internal sealed class RoomClearance
     readonly Dictionary<int,List<Panel>> columns=new();
     readonly Dictionary<RoomFixture,int> shifts=new();
 
-    internal RoomClearance(IEnumerable<RoomPiece> pieces)
+    internal RoomClearance(IEnumerable<RoomPiece> pieces,IReadOnlyDictionary<RoomFixture,RoomFixture>? supports=null)
     {
         var fixtures=new Dictionary<RoomFixture,(int Right,int Foot)>();
         foreach(var piece in pieces)
@@ -42,7 +42,15 @@ internal sealed class RoomClearance
                 }
             }
         }
+        // Objects supported by other furniture do not reserve a second
+        // place on the floor. Carry the full displacement of their parent,
+        // including when the parent is outside the visible crop.
+        if(supports!=null)
+            foreach(var child in supports.Keys)fixtures.Remove(child);
         Arrange(fixtures);
+        if(supports!=null)
+            foreach(var (child,parent) in supports)
+                if(shifts.TryGetValue(parent,out int move))shifts[child]=move;
     }
 
     // A row of loose objects can share the spare space at the back of

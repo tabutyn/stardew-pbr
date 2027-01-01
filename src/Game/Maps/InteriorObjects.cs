@@ -3,6 +3,7 @@ namespace StardewPBR;
 internal sealed partial class MapBuildings
 {
     readonly Dictionary<RoomFixture,int> fixtureLift=new();
+    internal readonly Dictionary<RoomFixture,RoomFixture> Supports=new();
 
     internal int FixtureLift(Design model,int left,int top,int bottom)=>
         fixtureLift.TryGetValue(new(model,left,top),out int height)?height:
@@ -111,7 +112,7 @@ internal sealed partial class MapBuildings
         // Supports and their small overlays may come from different
         // sheets. Resolve complete objects first and give every native
         // stamp at most one owner, preferring the larger assembly.
-        var surfaces=new Dictionary<(int X,int Y),int>();
+        var surfaces=new Dictionary<(int X,int Y),(RoomFixture Site,int Height)>();
         var claimed=new HashSet<(int X,int Y,RoomKey Source)>();
         foreach(var (site,(sheet,profile)) in candidates.OrderBy(c=>c.Value.Profile.Tabletop)
             .ThenByDescending(c=>c.Value.Profile.Width*c.Value.Profile.Height).ThenBy(c=>c.Key.Design))
@@ -129,7 +130,13 @@ internal sealed partial class MapBuildings
                 lift=bearing.Bottom+profile.Depth-site.Bottom;
                 if(lift<0)continue;
             }
-            if(profile.Tabletop && !surfaces.TryGetValue((site.Left,site.Top),out lift))continue;
+            var parent=surfaces.GetValueOrDefault((site.Left,site.Top));
+            if(profile.Tabletop)
+            {
+                if(parent.Height<=0 || Enumerable.Range(0,profile.Width/16).Any(i=>
+                    surfaces.GetValueOrDefault((site.Left+16*i,site.Top))!=parent))continue;
+                lift=parent.Height;
+            }
             IEnumerable<(int,int,RoomKey)> Stamps()
             {
                 for(int y=0;y<profile.Height/16;y++)
@@ -138,9 +145,11 @@ internal sealed partial class MapBuildings
             }
             if(Stamps().Any(claimed.Contains))continue;
             claimed.UnionWith(Stamps());
+            if(profile.Tabletop)Supports[site.Fixture]=parent.Site;
             if(profile.Surface>0)
+                for(int row=profile.SurfaceRow;row<profile.SurfaceRow+profile.SurfaceRows;row++)
                 for(int x=site.Left;x<site.Right;x+=16)
-                    surfaces[(x,site.Top)]=profile.Surface+lift;
+                    surfaces[(x,site.Top+row*16)]=(site.Fixture,profile.Surface+lift);
             fixtureLift[site.Fixture]=lift;
             RegisterPart(site,layers,sheet,(u,v,id)=>id==profile.Stamp(u,v));
         }

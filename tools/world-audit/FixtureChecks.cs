@@ -25,7 +25,7 @@ internal static class FixtureChecks
         var solid=new Structure(faces,left+right,h+top+bottom,1);
         // Loose pieces can move for clearance. Compare their actual
         // solid to source alpha after undoing only a rigid translation.
-        bool rigid=Builder.Room(site.Model)?.Freestanding==true;
+        bool rigid=RigidOutline(site.Model);
         int move=(int)mesh.FixtureUV.W;
         if(rigid && mesh.FixtureUV!=default && mesh.FixtureUV!=new Vector4(1,1,0,move))
             throw new InvalidDataException($"Distorted loose object {site}");
@@ -51,6 +51,10 @@ internal static class FixtureChecks
         }
         if(details)Console.Error.WriteLine($"OUTLINE\t{name}\t{site.Model}\t{site.Left/16},{site.Top/16}\t{w}x{h}\t{common}\t{extra}\t{missing}");
     }
+
+    static bool RigidOutline(Design id)=>Builder.Room(id)?.Freestanding==true ||
+        id is Design.RoomBlueSetting or Design.RoomRoseSetting or Design.RoomBlueRoll or Design.RoomRoseRoll or
+            Design.RoomServingBowl or Design.RoomMug or Design.RoomRedPlanter or Design.RoomFlask;
 
     static bool Exact(Design id)=>Builder.Room(id)?.Mounted==true ||
         id!=Design.MapFieldCanvas && FieldOfficeArt.Drawings.Any(d=>d.Model==id);
@@ -107,7 +111,7 @@ internal static class FixtureChecks
             Inspected++;
             Pixels+=painted;
             if(extra+missing>0)throw new InvalidDataException($"{site}: {missing} missing pixels, {extra} outside alpha");
-            if(details || Builder.Room(site.Model)?.Freestanding==true || Exact(site.Model))Outline(name,site,mesh,ink,details);
+            if(details || RigidOutline(site.Model) || Exact(site.Model))Outline(name,site,mesh,ink,details);
             var blockers=new Dictionary<int,int>();
             for(int row=0;row<mesh.Depth;row++)
             for(int x=0;x<mesh.Width;x++)

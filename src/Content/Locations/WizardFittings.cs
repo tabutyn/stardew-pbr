@@ -15,7 +15,6 @@ internal sealed partial class Builder
             (Design.MapWizardRoomCauldron,48,48)=>28,
             (Design.MapWizardRoomHearth,32,80)=>19,
             (Design.MapWizardRoomRack,16,96)=>88,
-            (Design.MapWizardRoomTable,48,48)=>32,
             (Design.MapWizardRoomPedestal,16,32)=>12,
             (Design.MapWizardRoomBarrel,16,32)=>16,
             (Design.MapWizardRoomPlanks,32,16)=>15,
@@ -54,7 +53,6 @@ internal sealed partial class Builder
             {
                 Design.MapWizardRoomRack=>z<=9 || z<=15 && DisplayInk(x,row),
                 Design.MapWizardRoomHearth=>WizardHearth(x,y,z,row),
-                Design.MapWizardRoomTable=>WizardTable(x,y,z,row,DisplayInk(x,row)),
                 Design.MapWizardRoomPedestal=>row<15?y>=6 && y<=10:Math.Abs(x-7.5f)<=5.75f && y>=2 && y<=7,
                 Design.MapWizardRoomPlanks=>z<=3 || row<=8 && z<=7,
                 Design.MapWizardRoomLadder=>y is >=2 and <=4 || z<2 && y<2,
@@ -133,13 +131,6 @@ internal sealed partial class Builder
         if(x is <6 or >=26 || d>=15 || z<=4)return true;
         int edge=Math.Min(x-5,26-x);
         return z>=20+Math.Min(4,edge) || z<9 && d>=6 && row is >=61 and <=71;
-    }
-
-    static bool WizardTable(int x,int d,int z,int row,bool display)
-    {
-        if(z is >=9 and <=11 || z>=6 && z<9 && d<=4 && row is >=37 and <=40)return true;
-        if(z<9)return (x<7 || x>=41) && (d<=3 || d>=22 && d<=25);
-        return z<=17 && (display || x>=39 && row is >=23 and <=32);
     }
 
     static bool WizardShrine(int x,int d,int z,int row)

@@ -18,7 +18,6 @@ internal sealed partial class Builder
             (Design.MapTradeForge,64,96)=>42,
             (Design.MapTradeAnvil,32,32)=>13,
             (Design.MapTradeCounter,48,48)=>32,
-            (Design.MapTradeTable,48,48)=>27,
             (Design.MapTradeCupboard,32,32)=>13,
             (Design.MapTradeCupboard,16,32)=>10,
             _=>0
@@ -37,7 +36,6 @@ internal sealed partial class Builder
                 Design.MapTradeForge=>SmithForge(x,d,z),
                 Design.MapTradeAnvil=>SmithAnvil(x,d,z),
                 Design.MapTradeCounter=>SmithCounter(x,d,z,row),
-                Design.MapTradeTable=>SmithBench(x,d,z,row),
                 _=>SmithDrawers(width,television,x,d,z,row)
             };
         }
@@ -92,18 +90,6 @@ internal sealed partial class Builder
         if(x is >=5 and <16 && d is >=1 and <=8 && row is >=20 and <=29)
             return z is >=19 and <=23;
         return x is >=37 and <=46 && d is >=13 and <=20 && z is >=19 and <=23 && row>=18;
-    }
-
-    static bool SmithBench(int x,int d,int z,int row)
-    {
-        if(z is >=8 and <=10 && x>=2 || z is >=6 and <=7 && d<=1 && x>=3)return true;
-        if(z<=8 && (x is >=3 and <=6 or >=43 and <=46) && (d<=3 || d>=22))
-            return true;
-        if(x is >=16 and <32 && d<=6 && row>=41)
-            return z is >=3 and <=5 || z<3 && (x<21 || x>=27 || d<=2);
-        // The pale mug printed between rows 16 and 25 sits on the top.
-        float across=(x+.5f-22.5f)/5,along=(d+.5f-17f)/4.5f;
-        return z is >=11 and <=14 && row is >=16 and <=25 && across*across+along*along<=1;
     }
 
     static bool SmithDrawers(int width,bool television,int x,int d,int z,int row)
