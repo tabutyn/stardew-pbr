@@ -62,7 +62,7 @@ static (TerrainLayout layout,TerrainSpriteMap? sprites,TileInfo[]? flags) Landsc
         name=="Island_N",name=="Island_S",name=="Island_W",name.StartsWith("Mines/Volcano"));
     if(layout!=TerrainLayout.Outdoor && preview==null)return (layout,sprites,null);
     var flags=MapTerrain.ReadSprites(input,width*16,height*16,0,0,null,out bool fixedTerraces,name=="Mountain",sprites);
-    if(preview!=null)preview.Assemble(sprites,flags,fixedTerraces,forest,name);
+    if(preview!=null)preview.Assemble(sprites,flags,fixedTerraces,forest,name,input);
     return (layout,sprites,flags);
 }
 static bool Underground(string asset)=>asset is "Maps/Mines/VolcanoTemplate" or "Maps/Mine" ||

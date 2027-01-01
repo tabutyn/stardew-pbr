@@ -59,7 +59,16 @@ internal static partial class MapTerrain
     internal sealed record Source(xTile.Map Map,string Name,string NameOrUniqueName,string? Asset,
         Func<int,int,bool> Water,Func<Microsoft.Xna.Framework.Vector2,bool> Passable,
         bool IsFarm=false,bool Hilltop=false,bool IslandNorth=false,bool IslandSouth=false,
-        bool IslandWest=false,bool Volcano=false);
+        bool IslandWest=false,bool Volcano=false,int? FarmType=null)
+    {
+        // SMAPI supplies the actual farm type, including replaced assets.
+        // Detached maps carry the stock asset key in place of a save.
+        bool FarmLayout(int type,string asset)=>IsFarm && (FarmType.HasValue
+            ?FarmType==type:string.Equals(Asset?.Replace((char)92,'/'),asset,StringComparison.OrdinalIgnoreCase));
+        internal bool Standard=>FarmLayout(0,"Maps/Farm");
+        internal bool Riverland=>FarmLayout(1,"Maps/Farm_Fishing");
+        internal bool BeachFarm=>FarmLayout(6,"Maps/Farm_Island");
+    }
 
     internal static TileInfo[] ReadSprites(Source location,int width,int height,int originX,int originY,
         Action<string>? warn,out bool fixedTerraces,bool gorge,TerrainSpriteMap? sprites)

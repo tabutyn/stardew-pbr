@@ -47,12 +47,15 @@ internal partial class Survey
             Landscape(map,path,this);
         }
 
-        internal Sheet? Seasonal(string path)
+        internal Sheet? Seasonal(string path)=>SeasonalKey(path) is { } key?sheets.GetValueOrDefault(key):null;
+
+        string? SeasonalKey(string path)
         {
             int start=path.LastIndexOf('/')+1,end=path.IndexOf('_',start);
             if(end<=start || path[start..end] is not ("spring" or "summer" or "fall" or "winter"))return null;
             string prefix=season switch {0=>"spring",1=>"summer",2=>"fall",_=>"winter"};
-            return sheets.GetValueOrDefault(path[..start]+prefix+path[end..]);
+            string key=path[..start]+prefix+path[end..];
+            return sheets.ContainsKey(key)?key:null;
         }
 
         internal void Paint(int x,int y,string layer,string sheet,int id,Func<int,int,uint> pixel)
@@ -129,14 +132,14 @@ internal partial class Survey
             return fixtures.Count==frame.Sprites.Length?frame:frame with {Sprites=fixtures.ToArray()};
         }
 
-        internal void Assemble(TerrainSpriteMap sprites,TileInfo[] tiles,bool terraces,bool forest,string name)
+        internal void Assemble(TerrainSpriteMap sprites,TileInfo[] tiles,bool terraces,bool forest,string name,MapTerrain.Source sourceMap)
         {
             var owners=new int[w*h];
             for(int i=0;i<owners.Length;i++)if(tiles[i/w/16*(w/16)+i%w/16].Water)owners[i]=1;
             var frame=new Frame(w,h,rgb,owners,new[]{new Sprite(Kind.Ground,0,0,w,h),
                 new Sprite(Kind.Water,0,0,w,h)},Array.Empty<Vector2>(),Tiles:tiles,Area:new(0,0,w,h))
             {
-                TerrainSprites=sprites,FixedTerraces=terraces,Reconstruction=Reconstruction.Game,
+                TerrainSprites=sprites,PlumbBanks=sourceMap.Standard,FixedTerraces=terraces,Reconstruction=Reconstruction.Game,
                 Profiles=new SpriteProfiles(w,h),
                 TerraceRise=name=="Farm_Mining"?WalkLevels.HilltopRise:WalkLevels.Rise
             };
@@ -149,6 +152,8 @@ internal partial class Survey
                 frame.World.Rock=RockSurface.Atlas((x,y)=>BitConverter.ToUInt32(art.Bytes,(y*art.Width+x)*4));
             if(interior)frame=InteriorFrame.Build(native,name,frame,
                 sheet=>Seasonal(sheet)??sheets.GetValueOrDefault(sheet),ownership);
+            if(!interior)ShoreInput.Read(sourceMap,frame,sheets,path=>SeasonalKey(path)??path,
+                (pixel,layer)=>ownership[pixel]=(byte)(Array.IndexOf(names,layer)+1));
             if(!interior)frame=PlaceArches(sprites.PlaceObjects(frame),sprites);
             Scene=new Scene(frame);
             Mesh=Camera.Prepare(Scene);

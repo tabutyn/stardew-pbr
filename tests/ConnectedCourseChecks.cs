@@ -301,6 +301,7 @@ internal static class ConnectedCourseChecks
         CheckBoundaryShelf(check);
         CheckCatalog(check);
         CheckSurfaceOwners(check);
+        CheckWaterLayers(check);
         CheckAssignments(check);
         CheckFieldEvidence(check);
         CheckDiagonal(check);
@@ -444,6 +445,46 @@ internal static class ConnectedCourseChecks
         var expected=scene.Terrain!.Returns.SelectMany(r=>r.Faces.Where(f=>!f.Floor)
             .Select(f=>(f.A+r.Offset,f.B+r.Offset,f.C+r.Offset,f.D+r.Offset,f.Normal)));
         return actual.SetEquals(expected);
+    }
+
+    static void CheckWaterLayers(Action<bool,string> check)
+    {
+        const int w=80,h=96,col=2,row=1;
+        const string art="outdoorsTileSheet";
+        var b=new TerrainSpriteMap.Builder(w/16,h/16,TerrainLayout.Outdoor);
+        var tiles=Enumerable.Repeat(new TileInfo(true),w*h/256).ToArray();
+        for(int y=0;y<h/16;y++)
+        for(int x=0;x<w/16;x++)
+            b.Add(x,y,new(art,"Back",1246,TerrainRole.Ground),sample:(_,_)=>0xff224466u);
+        b.Add(col,row,new(art,"Front",441,TerrainRole.Crest),sample:(u,v)=>u+v<15?0xff539217:0u);
+        var map=b.Finish();
+        int cell=row*w/16+col;
+        var sea=new ShoreTile?[tiles.Length];
+        sea[cell]=new(-8,Enumerable.Repeat(-8f,18*18).ToArray());
+        var f=new Frame(w,h,new byte[3*w*h],new int[w*h],
+            new[]{new Sprite(Kind.Water,0,0,w,h)},Array.Empty<Vector2>(),Tiles:tiles)
+            {TerrainSprites=map,World=new(){Coast=sea},Reconstruction=Reconstruction.Game};
+        var land=new Terrain(f,tiles);
+        check(map.RockOverBed(col,row) && !map.RockOverBed(col-1,row) && sea[cell]!=null &&
+            land.PublishedRocks().Single().Draw is { } cap && cap.Part.Panels.Length==120,
+            "a wet lower layer preserves every opaque triangle of the raised cap and the input bed");
+        check(Enumerable.Range(0,256).All(i=>{
+            int x=col*16+i%16,y=row*16+i/16,j=y*w+x;
+            return i%16+i/16<15?land.Instanced(x,y) && !land.OpenWater(j):
+                land.OpenWater(j) && land.Height(j)==-8 && !land.Instanced(x,y);
+        }),"transparent cap pixels expose the water plane and share no triangle with the stone");
+
+        var course=RiverFall.Cascade(4);
+        var frames=Enumerable.Range(0,course.Frames)
+            .Select(_=>Enumerable.Repeat(0xff6699bbu,course.Width*course.Height).ToArray()).ToArray();
+        var drop=new RiverFall(default,frames,0,0,course);
+        var withFall=new Terrain(f with {World=new(){Fall=drop}},tiles);
+        check(withFall.PublishedRocks().Single() is {Draw:null,Exclusion:"waterfall"} &&
+            Enumerable.Range(0,256).All(i=>{
+                int x=col*16+i%16,y=row*16+i/16,j=y*w+x;
+                return withFall.SourceAt(j)==SurfaceInput.Waterfall && !withFall.Instanced(x,y) &&
+                    Math.Abs(withFall.Height(j)-.5f*(drop.Point(0,y).Z+drop.Point(0,y+1).Z)+.25f)<.001f;
+            }),"only the placed waterfall can replace a full column and its projected support");
     }
 
     static void CheckSurfaceOwners(Action<bool,string> check)

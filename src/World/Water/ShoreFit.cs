@@ -245,12 +245,12 @@ internal sealed class ShoreFit
     {
         var index=tiles.Keys.Select((key,i)=>(key,i)).ToDictionary(p=>p.key,p=>p.i*256);
         int land=tiles.Count*256;
-        var z=new float[land+1];
+        var z=new double[land+1];
         var rock=new List<(int I,int W,int E,int N,int S,int Level)>();
         foreach(var ((x,y),tile) in tiles)
         {
             int start=index[(x,y)];
-            heights[(x,y)].CopyTo(z,start);
+            Array.Copy(heights[(x,y)],0,z,start,256);
             if(tile.Ink==null)continue;
             int Neighbour(int u,int v,Dry edge)
             {
@@ -266,26 +266,29 @@ internal sealed class ShoreFit
                     Neighbour(u,v-1,Dry.N),Neighbour(u,v+1,Dry.S),tile.Level));
             }
         }
-        // Red-black SOR is independent of capture order. The final
+        // A map-wide residual threshold made the same bank converge to
+        // different heights when an unrelated pond entered the crop.
+        // Keep red-black SOR independent of the capture. The final
         // projection constraints in Solve still prevent folded triangles.
         for(int pass=0;pass<80;pass++)
         {
-            float change=0;
             for(int parity=0;parity<=1;parity++)
             foreach(var p in rock)
             {
                 if(((p.I^(p.I>>4))&1)!=parity)continue;
-                float At(int i)=>i<0?p.Level:z[i];
-                float mean=(At(p.W)+At(p.E)+At(p.N)+At(p.S))*.25f;
-                float old=z[p.I];
+                double At(int i)=>i<0?p.Level:z[i];
+                double mean=(At(p.W)+At(p.E)+At(p.N)+At(p.S))*.25f;
+                double old=z[p.I];
                 // Never let an opaque rock converge to exactly the wet
                 // plane. The receiver uses that equality to draw waves.
-                z[p.I]=Math.Clamp(old+1.72f*(mean-old),p.Level+.5f,0);
-                change=Math.Max(change,Math.Abs(z[p.I]-old));
+                z[p.I]=Math.Clamp(old+1.72*(mean-old),p.Level+.5f,0);
             }
-            if(change<.0002f)break;
         }
-        foreach(var (key,start) in index)Array.Copy(z,start,heights[key],0,256);
+        foreach(var (key,start) in index)
+        {
+            var samples=heights[key];
+            for(int i=0;i<256;i++)samples[i]=(float)z[start+i];
+        }
     }
 
     internal ShoreTile Mesh(int x,int y)

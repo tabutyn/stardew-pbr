@@ -869,19 +869,14 @@ internal sealed partial class Capture
     // The game thread ends here. An atlas in a recorded draw is just a
     // managed pixel buffer. No texture, location, farmer or live collection
     // is retained by the job that reconstructs the map.
-    internal sealed class Atlas
+    readonly ShorePlan? shore;
+
+    internal sealed class Atlas:ShoreAtlas
     {
-        internal readonly int Width,Height;
-        internal readonly string Name;
-        internal readonly Color[]? Art;
         internal readonly bool Cursors,IslandBed;
-        internal Color[]? Shore;
         internal SheetCoverage? Coverage;
-        internal Atlas(Texture2D texture,Color[]? art)
+        internal Atlas(Texture2D texture,Color[]? art):base(texture.Width,texture.Height,texture.Name??"",art)
         {
-            Width=texture.Width;Height=texture.Height;
-            Name=(texture.Name??"").Replace((char)92,'/').ToLowerInvariant();
-            Art=art;
             Cursors=texture==Game1.mouseCursors;
             IslandBed=IslandArt.IsSheet(Name);
         }
@@ -946,10 +941,9 @@ internal sealed partial class Capture
         locationName=farm.Name;
         world.ForestBluffs=MapTerrain.ForestBluffs(farm);
         string cliffPath=farm.mapPath.Value;
-        islandFarmLayout=farm is Farm && Game1.whichFarm==6;
-        Standard=farm is Farm && Game1.whichFarm==0;
-        if(Standard || farm is Farm && Game1.whichFarm==1)
-            world.InlandWater=Terrain.FarmWater;
+        var terrainSource=MapTerrain.From(farm);
+        islandFarmLayout=terrainSource.BeachFarm;
+        Standard=terrainSource.Standard;
         // Preserve native Hill-top joins when fitting calibrated courses.
         Hilltop=farm is Farm && Game1.whichFarm==3;
         outdoorsMap=farm.IsOutdoors;
@@ -1068,15 +1062,16 @@ internal sealed partial class Capture
         ReadObjects(farm,ReadAtlas);
         if(Standard)terrain.ReadTiles(farm,region);
         terrainSprites=ReadTerrainSprites(farm,Pixels);
-        tileData=MapTerrain.ReadSprites(farm,w,h,region.X/16,region.Y/16,warn,out fixedTerraces,mapBuildings.Gorge,terrainSprites);
-        TidalArt.Read(world,terrainSprites,tileData,(w+15)/16,region.X/16,region.Y/16,
-            islandFarmLayout,locationName=="IslandSouthEast",false);
-        world.BeachTide=(islandFarmLayout || locationName=="Beach") && tileData.Any(t=>t.WaterZ==TidalArt.BeachWater);
+        tileData=MapTerrain.ReadSprites(terrainSource,w,h,region.X/16,region.Y/16,warn,out fixedTerraces,mapBuildings.Gorge,terrainSprites);
+        ShorePlan.Prepare(terrainSource,region,world,terrainSprites,tileData);
         if(tileData.Any(t=>t.Water))bed=new WaterSurface.Bed[w*h];
         else if(tileData.Any(t=>t.NorthBank!=0))ReadShoreToes(farm,Pixels);
         ReadGroundTiers(farm,Pixels);
+        flows=new(world,region);
         ReadCliffs(farm,Pixels);
-        if(bed!=null || tileData.Any(t=>t.CalderaLava))ReadCoast(farm,Pixels);
+        if(bed!=null || tileData.Any(t=>t.CalderaLava))
+            shore=new(terrainSource,region,world,profiles,tileData,terrainSprites,
+                path=>Pixels(Game1.content.Load<Texture2D>(path)));
         backwoods=locationName=="Backwoods" && tileData.Any(t=>t.BackwoodsBand!=0);
         railBluff=locationName=="Railroad" && tileData.Any(t=>t.TrackSupport!=0);
         lights=farm.objects.Pairs.Where(p=>p.Value.QualifiedItemId=="(O)93" ||
@@ -1122,13 +1117,7 @@ internal sealed partial class Capture
         {
             foreach(var atlas in masks.Values.ToArray())
             {
-                string? path=atlas.Name switch {
-                    "maps/winter_outdoorstilesheet"=>"Maps/spring_outdoorsTileSheet",
-                    "maps/winter_outdoorstilesheet2"=>"Maps/spring_outdoorsTileSheet2",
-                    "maps/winter_beach"=>"Maps/spring_beach",
-                    "maps/winter_town"=>"Maps/spring_town",
-                    _=>null
-                };
+                string? path=atlas.WinterReference;
                 if(path==null)continue;
                 try
                 {
@@ -1142,6 +1131,30 @@ internal sealed partial class Capture
                 {
                     warn?.Invoke($"Missing seasonal shoreline reference {path}. Using visible map art.");
                 }
+            }
+        }
+    }
+
+    // Remove only the detached substrate from the surface albedo.
+    // Floating pads retain their independent animated silhouette.
+    void ClearBedInk(byte[] rgb,int water)
+    {
+        if(world.BedArt.Count==0 || world.BottomArt==null)return;
+        foreach(var item in world.BedArt)
+        {
+            if(item.X+16>w || item.Y+16>h)continue;
+            var leaf=world.PadArt.FirstOrDefault(p=>p.X==item.X && p.Y==item.Y).Ink;
+            for(int j=0;j<256;j++)
+            {
+                if(item.Ink[j]==0 || leaf!=null && leaf[j]>>24==255)continue;
+                int i=(item.Y+j/16)*w+item.X+j%16;
+                if(owner[i]!=water)continue;
+                uint ink=world.BottomArt.Water[j];
+                if(ink>>24!=255)continue;
+                // The orbit pass samples the backing paint again on
+                // disocclusion. Detach the substrate there as well.
+                underlay[i]=ink;
+                rgb[3*i]=(byte)ink;rgb[3*i+1]=(byte)(ink>>8);rgb[3*i+2]=(byte)(ink>>16);
             }
         }
     }
@@ -1618,14 +1631,13 @@ internal sealed partial class Capture
         if(r.X==16 && s.Y==16 && r.Y==0 && s.X==0 && (uint)tx<(w+15)/16 && (uint)ty<(h+15)/16 &&
             ((world.Tidal?.ContainsKey(ty*((w+15)/16)+tx)==true) &&
                 tex.Name.StartsWith("maps/") && tex.Name!="maps/springobjects" ||
-             coast.TryGetValue(ty*((w+15)/16)+tx,out var edge) &&
-             (ShoreDraw(edge.Art) || ShoreDraw(edge.Cap))))
+             shore?.Paints(ty*((w+15)/16)+tx,tex,(int)xy.X,(int)xy.Y)==true))
             kind=Kind.Ground;
         // Keep the native backing clean below a separately animated
         // fall. Only unmatched animation layouts need the baked paint.
         if(r==new Vector2(16,0) && s==new Vector2(0,16) &&
             MathF.Abs(q.Span.X-16)<.01f && MathF.Abs(q.Span.Y-16)<.01f && tex.Art is { } flow &&
-            FlowPaint(tex.Name,(int)cellTile.X,(int)cellTile.Y,(int)xy.X,(int)xy.Y))
+            flows.FlowPaint(tex.Name,(int)cellTile.X,(int)cellTile.Y,(int)xy.X,(int)xy.Y))
         {
             if(world.Fall!=null)return;
             int u0=(int)xy.X-(int)lo.X,v0=(int)xy.Y-(int)lo.Y;
@@ -1644,8 +1656,6 @@ internal sealed partial class Capture
         }
         bool vineWall=r.X==16 && s.Y==16 && r.Y==0 && s.X==0 && VineWallPaint(tx,ty,tex,xy.X,xy.Y);
         if(vineWall || calderaCrownTile)kind=Kind.Ground;
-        bool ShoreDraw(ShoreArt? stamp)=>stamp is { } bank && bank.Source==tex &&
-            (int)xy.X==bank.Id%bank.Columns*16 && (int)xy.Y==bank.Id/bank.Columns*16;
         if(locationName=="Desert" && r.X==16 && s.Y==16 && r.Y==0 && s.X==0 &&
             DesertPond.Draw(tex.Name,xy.X,xy.Y))kind=Kind.Ground;
         // Match the crop at this tile as well as its art. That keeps custom
@@ -2800,7 +2810,7 @@ internal sealed partial class Capture
     {
         if(world.Fall is {Wide:true} drops)drops.Seat(region,terrainSprites.Landscape,world.InlandWater);
         FitCliffs();
-        FitCoast();
+        shore?.Fit((x,y)=>cliffCaps.Any(cap=>cap.X==x && cap.Y==y));
         if(tileData.Any(t=>t.IslandShore))
         {
             world.OrbitMatte=new bool[w*h];
@@ -2930,7 +2940,7 @@ internal sealed partial class Capture
                     if(profiles.SewerWetAt(x,y) && kinds[owner[i]]!=Kind.Ridge)owner[i]=water;
                     else if(kinds[owner[i]]==Kind.Water)owner[i]=materials[Kind.Ground];
                 }
-                else if(forestWater?[cell]==true || tile.Water && WaterSurface.Still(bed?[i]??default,underlay[i]))
+                else if(shore?.OpenBed(cell)==true || tile.Water && WaterSurface.Still(bed?[i]??default,underlay[i]))
                     owner[i]=water;
                 else if(!tile.Water && kinds[owner[i]]==Kind.Water)owner[i]=materials[Kind.Ground];
             }

@@ -1,24 +1,75 @@
-using Microsoft.Xna.Framework.Graphics;
-using StardewValley;
+using Microsoft.Xna.Framework;
 using xTile.Tiles;
 
 namespace StardewPBR;
 
-internal sealed partial class Capture
+// The mod hands off detached MonoGame colors. Offline tools decode the
+// same mip without a graphics device. Neither path needs a live texture
+// or map reference once the shoreline and its neighbouring tiles are read.
+internal class ShoreAtlas
 {
-    readonly record struct ShoreArt(Atlas Source,int Columns,int Id,string Family);
+    internal readonly int Width,Height;
+    internal readonly string Name;
+    internal readonly Color[]? Art;
+    internal Color[]? Shore;
+
+    internal ShoreAtlas(int width,int height,string name,Color[]? art)
+    {
+        Width=width;Height=height;
+        Name=name.Replace((char)92,'/').ToLowerInvariant();
+        Art=art;
+    }
+
+    internal string? WinterReference=>Name switch {
+        "maps/winter_outdoorstilesheet"=>"Maps/spring_outdoorsTileSheet",
+        "maps/winter_outdoorstilesheet2"=>"Maps/spring_outdoorsTileSheet2",
+        "maps/winter_beach"=>"Maps/spring_beach",
+        "maps/winter_town"=>"Maps/spring_town",
+        _=>null
+    };
+}
+
+internal sealed class ShorePlan
+{
+    readonly int w,h;
+    readonly WorldGeometry world;
+    readonly TerrainLayout layout;
+    readonly bool standard;
+
+    internal bool OpenBed(int cell)=>forestWater?[cell]==true;
+    internal bool Paints(int cell,ShoreAtlas atlas,int u,int v)
+    {
+        bool Matches(ShoreArt? stamp)=>stamp is { } bank && bank.Source==atlas &&
+            u==bank.Id%bank.Columns*16 && v==bank.Id/bank.Columns*16;
+        return coast.TryGetValue(cell,out var edge) && (Matches(edge.Art) || Matches(edge.Cap));
+    }
+
+    readonly record struct ShoreArt(ShoreAtlas Source,int Columns,int Id,string Family);
     readonly record struct Coast(Dry Edges,int Level,ShoreArt? Art,ShoreArt? Cap,ShoreArt? Rock,bool OpenSea,
         ShoreArt? Deck=null,ShoreArt? Pad=null,Dry Timber=0);
     readonly Dictionary<int,Coast> coast=new();
     readonly Dictionary<(int X,int Y),Coast> coastBorder=new();
-    Atlas? shoreGround;
+    ShoreAtlas? shoreGround;
     bool[]? forestWater;
-    bool TownBanks=>terrainSprites.Layout==TerrainLayout.Town;
+    bool TownBanks=>layout==TerrainLayout.Town;
+
+    internal static void Prepare(MapTerrain.Source location,MapWindow region,WorldGeometry world,
+        TerrainSpriteMap terrainSprites,TileInfo[] tiles)
+    {
+        if(location.Standard || location.Riverland)world.InlandWater=Terrain.FarmWater;
+        TidalArt.Read(world,terrainSprites,tiles,(region.Width+15)/16,region.X/16,region.Y/16,
+            location.BeachFarm,location.Name=="IslandSouthEast",false);
+        world.BeachTide=(location.BeachFarm || location.Name=="Beach") && tiles.Any(t=>t.WaterZ==TidalArt.BeachWater);
+    }
 
     // Take neighbours from the location, including outside the capture.
     // Never infer a new shore at the camera boundary or from moving foam.
-    void ReadCoast(GameLocation location,Func<Texture2D,Atlas> read)
+    internal ShorePlan(MapTerrain.Source location,MapWindow region,WorldGeometry world,SpriteProfiles profiles,
+        TileInfo[] tileData,TerrainSpriteMap terrainSprites,Func<string,ShoreAtlas> read)
     {
+        this.world=world;layout=terrainSprites.Layout;standard=location.Standard;
+        bool islandFarmLayout=location.BeachFarm;
+        w=region.Width;h=region.Height;
         if(location.Map.GetLayer("Back") is not { } floor)return;
         var upper=location.Map.GetLayer("Buildings");
         var front=location.Map.GetLayer("Front");
@@ -50,11 +101,11 @@ internal sealed partial class Capture
                     (u,v)=>MapTerrain.Stone(MapTerrain.FirstFrame(Upper(u,v)))))return true;
             if(caldera)return !MapTerrain.CalderaFloor(floor.Tiles[x,y]) ||
                 MapTerrain.AuthoredSurface(floor.Tiles[x,y]) || MapTerrain.AuthoredSurface(Upper(x,y));
-            if(terrainSprites.Layout==TerrainLayout.Town && !MapTerrain.AuthoredSurface(floor.Tiles[x,y]) &&
+            if(layout==TerrainLayout.Town && !MapTerrain.AuthoredSurface(floor.Tiles[x,y]) &&
                 !MapTerrain.AuthoredSurface(Upper(x,y)) && TownDetails.BridgeDeckTile(x,y,
                     (a,b)=>TownFrame(floor,a,b),(a,b)=>TownFrame(upper,a,b),(a,b)=>TownFrame(front,a,b)))return false;
             bool Pond(Tile? t)=>t!=null && DesertPond.Tile(t.TileSheet.ImageSource,t.TileIndex);
-            return !location.isWaterTile(x,y) && !(location.Name=="Desert" &&
+            return !location.Water(x,y) && !(location.Name=="Desert" &&
                 (Pond(floor.Tiles[x,y]) || Pond(Upper(x,y))));
         }
 
@@ -78,8 +129,8 @@ internal sealed partial class Capture
             if(source!=null)
             {
                 bool island=source==sand && ShoreCatalog.Family(source.ImageSource).Equals("island_tilesheet_1",StringComparison.OrdinalIgnoreCase);
-                var atlas=read(Game1.content.Load<Texture2D>(source.ImageSource));
-                uint[] TileInk(Atlas tex,int id)
+                var atlas=read(source.ImageSource);
+                uint[] TileInk(ShoreAtlas tex,int id)
                 {
                     var ink=new uint[256];
                     if((tex.Shore??tex.Art) is not { } pixels || tex.Width<16)return ink;
@@ -89,7 +140,7 @@ internal sealed partial class Capture
                     return ink;
                 }
                 var rocks=outdoor==null?new uint[256]:
-                    TileInk(read(Game1.content.Load<Texture2D>(outdoor.ImageSource)),ShoreCap.NorthFace);
+                    TileInk(read(outdoor.ImageSource),ShoreCap.NorthFace);
                 world.BottomArt=new(TileInk(atlas,source==outdoor?226:island?39:24),rocks,
                     TileInk(atlas,source==outdoor?1246:island?197:75),coastSand);
             }
@@ -107,7 +158,7 @@ internal sealed partial class Capture
             string family=cooling?"volcano_caldera":ShoreCatalog.Family(sheet.ImageSource).ToLowerInvariant();
             if(sheet.SheetWidth<=0 || id<0 ||
                 !(pondRock?ShoreFit.PondRock(family,id):cooling || ShoreCatalog.Known(family,id)))return art[key]=null;
-            var atlas=read(Game1.content.Load<Texture2D>(sheet.ImageSource));
+            var atlas=read(sheet.ImageSource);
             return art[key]=new ShoreArt(atlas,sheet.SheetWidth,id,family);
         }
 
@@ -119,7 +170,7 @@ internal sealed partial class Capture
             int frame=tile.TileIndex;
             var key=(sheet,frame,clear);
             if(seaInk.TryGetValue(key,out bool found))return found;
-            var atlas=read(Game1.content.Load<Texture2D>(sheet.ImageSource));
+            var atlas=read(sheet.ImageSource);
             int u=frame%32*16,v=frame/32*16;
             if(frame<0 || atlas is not {Width:512,Art:not null} || v+16>atlas.Height)return seaInk[key]=false;
             for(int row=0;row<16;row++)
@@ -135,7 +186,7 @@ internal sealed partial class Capture
         if(caldera)
         {
             var sheet=location.Map.TileSheets.FirstOrDefault(t=>t.SheetWidth==9 && CalderaArt.Sheet(t.ImageSource));
-            if(sheet!=null && read(Game1.content.Load<Texture2D>(sheet.ImageSource)) is {Width:144,Height:>=64,Art:{ } stone})
+            if(sheet!=null && read(sheet.ImageSource) is {Width:144,Height:>=64,Art:{ } stone})
             {
                 // A straight native run beside the molten basin supplies
                 // the material for returned stone hidden by the art camera.
@@ -148,9 +199,9 @@ internal sealed partial class Capture
         for(int i=0;i<tileData.Length;i++)Read(i%columns,i/columns,tileData[i],true);
         if(terrainSprites.UsesAssets || caldera || grove || meadow || islandFarmLayout)
         {
-            // Meadowlands has several connected banks beneath the same
-            // crossing. Retain enough offscreen rock for their shared solve.
-            int margin=meadow?3:1;
+            // The shore solve crosses tile boundaries. Keep both sides of
+            // the joint and their immediate neighbours even in a small crop.
+            const int margin=3;
             for(int ring=1;ring<=margin;ring++)
             {
                 for(int x=-ring;x<columns+ring;x++)
@@ -169,7 +220,7 @@ internal sealed partial class Capture
         {
             var ground=location.Map.TileSheets.FirstOrDefault(t=>t.SheetWidth==25 &&
                 ShoreCatalog.Family(t.ImageSource).Equals("outdoorsTileSheet",StringComparison.OrdinalIgnoreCase));
-            if(ground!=null)shoreGround=read(Game1.content.Load<Texture2D>(ground.ImageSource));
+            if(ground!=null)shoreGround=read(ground.ImageSource);
         }
 
         void Border(int tx,int ty)
@@ -181,7 +232,7 @@ internal sealed partial class Capture
             if(MapTerrain.AuthoredSurface(back) || MapTerrain.AuthoredSurface(top) || top is {TileSheet:{SheetWidth:25} sheet} &&
                 ShoreCatalog.Family(sheet.ImageSource).Equals("outdoorsTileSheet",StringComparison.OrdinalIgnoreCase) &&
                 Terrain.BridgeTile(top.TileIndex))return;
-            int? waterZ=locationName=="Beach" && back!=null && BeachPierArt.Sheet(back.TileSheet.ImageSource)
+            int? waterZ=location.Name=="Beach" && back!=null && BeachPierArt.Sheet(back.TileSheet.ImageSource)
                 ?TidalArt.BeachWater:islandFarmLayout && back!=null && ShoreCatalog.Family(back.TileSheet.ImageSource)=="island_tilesheet_1"
                 ?TidalArt.BeachWater:null;
             Read(tx,ty,new(Water:!caldera,CalderaLava:caldera,WaterZ:waterZ),false);
@@ -195,7 +246,7 @@ internal sealed partial class Capture
             if(inside && t.TimberDeck && !t.MeadowBridge &&
                 MapTerrain.FirstFrame(Upper(tx+ox,ty+oy)) is { } span)
             {
-                var boardArt=new ShoreArt(read(Game1.content.Load<Texture2D>(span.TileSheet.ImageSource)),
+                var boardArt=new ShoreArt(read(span.TileSheet.ImageSource),
                     25,span.TileIndex,"outdoorstilesheet");
                 timber=boardArt;
                 VisitDeck(boardArt,(u,v,solid)=>profiles.DeckSample(tx*16+u,ty*16+v,solid));
@@ -222,7 +273,7 @@ internal sealed partial class Capture
                 LakeDecor.Frame(back.TileIndex) && (above==null || LilyPad.Sprite(above.TileIndex)) &&
                 ShoreCatalog.Family(bedSheet.ImageSource).Equals("outdoorstilesheet",StringComparison.OrdinalIgnoreCase))
             {
-                var sheetArt=read(Game1.content.Load<Texture2D>(bedSheet.ImageSource));
+                var sheetArt=read(bedSheet.ImageSource);
                 int frame=back.TileIndex,u=frame%25*16,v=frame/25*16;
                 if(sheetArt.Art is { } raw && v+16<=sheetArt.Height && u+16<=sheetArt.Width)
                 {
@@ -262,8 +313,9 @@ internal sealed partial class Capture
             // rippling border. Only the native pond atlas has these IDs.
             if(above is {TileSheet:{SheetWidth:25} padSheet} && LilyPad.Sprite(above.TileIndex) &&
                 ShoreCatalog.Family(padSheet.ImageSource).Equals("outdoorstilesheet",StringComparison.OrdinalIgnoreCase))
-                pad=new(read(Game1.content.Load<Texture2D>(padSheet.ImageSource)),25,above.TileIndex,"outdoorstilesheet");
-            bool belowCliff=inside && profiles.WetCliffs.Any(cliff=>cliff.Contains(tx*16,ty*16));
+                pad=new(read(padSheet.ImageSource),25,above.TileIndex,"outdoorstilesheet");
+            bool belowCliff=terrainSprites.UsesAssets && terrainSprites.RockOverBed(x,y) ||
+                inside && profiles.WetCliffs.Any(cliff=>cliff.Contains(tx*16,ty*16));
             // Town's shadow overlay is not bank paint. A plain river
             // floor beside a bridge stays submerged even in winter.
             bool spillway=world.Fall is {Compact:false,Wide:false} && x is >=93 and <=96 && y is 0 or 1 or 5;
@@ -277,7 +329,7 @@ internal sealed partial class Capture
                 BeachPierArt.Sheet(coastSheet.ImageSource) && BeachPierArt.BedRock(back.TileIndex);
             if(seaFloor && inside)
             {
-                var texture=read(Game1.content.Load<Texture2D>(back!.TileSheet.ImageSource));
+                var texture=read(back!.TileSheet.ImageSource);
                 int col=back.TileIndex%17*16,row=back.TileIndex/17*16;
                 if((texture.Shore??texture.Art) is { } stone && texture.Height>=row+16 && texture.Width>=col+16)
                 {
@@ -288,7 +340,7 @@ internal sealed partial class Capture
             }
             bool openRiver=seaFloor || submergedTip || submerged || spillway ||
                 back!=null && ShoreFit.OpenBed(ShoreCatalog.Family(back.TileSheet.ImageSource),
-                    back.TileSheet.SheetWidth,back.TileIndex,above!=null) || terrainSprites.Layout==TerrainLayout.Town && edges==0 &&
+                    back.TileSheet.SheetWidth,back.TileIndex,above!=null) || layout==TerrainLayout.Town && edges==0 &&
                 back is {TileSheet:{SheetWidth:25} riverSheet,TileIndex:>=1227 and <=1324} &&
                 ShoreCatalog.Family(riverSheet.ImageSource).Equals("outdoorsTileSheet",StringComparison.OrdinalIgnoreCase) &&
                 (above==null || ShoreCatalog.Family(above.TileSheet.ImageSource).Equals("Shadows",StringComparison.OrdinalIgnoreCase));
@@ -310,11 +362,11 @@ internal sealed partial class Capture
                 TownUpgradeArt.Sheet(town.ImageSource) &&
                 TownDetails.BridgeDeckTile(x,y+1,(u,v)=>TownFrame(floor,u,v),
                     (u,v)=>TownFrame(upper,u,v),(u,v)=>TownFrame(front,u,v)))
-                cap=new(read(Game1.content.Load<Texture2D>(town.ImageSource)),32,rail.TileIndex,"town");
+                cap=new(read(town.ImageSource),32,rail.TileIndex,"town");
             ShoreArt? deck=timber;
             if(meadowCrossing && (inside?t.MeadowBridge:x==25 && y==20) && above is { } board)
             {
-                deck=new(read(Game1.content.Load<Texture2D>(board.TileSheet.ImageSource)),
+                deck=new(read(board.TileSheet.ImageSource),
                     board.TileSheet.SheetWidth,MeadowlandCliffs.CreekBridgeMiddle,"outdoorstilesheet");
                 if(inside && deck is { } plank)
                     VisitDeck(plank,(u,v,solid)=>profiles.DeckSample(tx*16+u,ty*16+v,solid));
@@ -331,30 +383,6 @@ internal sealed partial class Capture
         }
     }
 
-    // Remove only the detached substrate from the surface albedo.
-    // Floating pads retain their independent animated silhouette.
-    void ClearBedInk(byte[] rgb,int water)
-    {
-        if(world.BedArt.Count==0 || world.BottomArt==null)return;
-        foreach(var item in world.BedArt)
-        {
-            if(item.X+16>w || item.Y+16>h)continue;
-            var leaf=world.PadArt.FirstOrDefault(p=>p.X==item.X && p.Y==item.Y).Ink;
-            for(int j=0;j<256;j++)
-            {
-                if(item.Ink[j]==0 || leaf!=null && leaf[j]>>24==255)continue;
-                int i=(item.Y+j/16)*w+item.X+j%16;
-                if(owner[i]!=water)continue;
-                uint ink=world.BottomArt.Water[j];
-                if(ink>>24!=255)continue;
-                // The orbit pass samples the backing paint again on
-                // disocclusion. Detach the substrate there as well.
-                underlay[i]=ink;
-                rgb[3*i]=(byte)ink;rgb[3*i+1]=(byte)(ink>>8);rgb[3*i+2]=(byte)(ink>>16);
-            }
-        }
-    }
-
     static void VisitDeck(ShoreArt board,Action<int,int,bool> sample)
     {
         if(board.Source.Art is not { } timber)return;
@@ -367,17 +395,17 @@ internal sealed partial class Capture
 
     // Build on the capture worker, from detached pixels only. A stationary
     // atlas frame is read once even for a shoreline hundreds of tiles long.
-    void FitCoast()
+    internal void Fit(Func<int,int,bool>? hasCap=null)
     {
         if(coast.Count==0)return;
-        var fitted=world.Coast=new ShoreTile?[tileData.Length];
+        var fitted=world.Coast=new ShoreTile?[(w+15)/16*((h+15)/16)];
         var fit=new ShoreFit();
         // Keep the inexpensive neighbour-only path on unknown sheets.
         bool nativeRock=coast.Values.Any(cell=>cell.Rock.HasValue);
         // River bends with a plank mouth use the same joined rock
         // solve as pond corners, including crops with only a painted lip.
-        bool pond=(Standard || TownBanks) && nativeRock ||
-            terrainSprites.Layout==TerrainLayout.Forest && coast.Values.Any(c=>c.Art?.Family=="outdoorstilesheet" || c.Rock.HasValue);
+        bool pond=(standard || TownBanks) && nativeRock ||
+            layout==TerrainLayout.Forest && coast.Values.Any(c=>c.Art?.Family=="outdoorstilesheet" || c.Rock.HasValue);
         bool native=nativeRock || coast.Values.Concat(coastBorder.Values)
             .Any(cell=>cell.Art.HasValue || cell.OpenSea || cell.Pad.HasValue);
         var fallback=new Dictionary<(Dry,int),ShoreTile>();
@@ -411,7 +439,7 @@ internal sealed partial class Capture
             if(x+16>w || y+16>h)continue;
             // Stationary shore profiles sit at water height. Keep the
             // exact high cap mask where a mapped wall rises out of water.
-            if(cliffCaps.Any(cap=>cap.X==x && cap.Y==y))continue;
+            if(hasCap?.Invoke(x,y)==true)continue;
             if(!native)
             {
                 var key=(cell.Edges,cell.Level);

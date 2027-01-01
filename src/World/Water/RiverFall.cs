@@ -204,7 +204,7 @@ internal sealed partial class Terrain
         {
             int i=y*w+x,j=y/16*columns+x/16;
             var t=tiles[j];
-            if(t.Deck || t.SurfaceZ.HasValue || t.WaterZ.HasValue || t.Material.HasValue || IsRamp(i))continue;
+            if(Instanced(x,y) || t.Deck || t.SurfaceZ.HasValue || t.WaterZ.HasValue || t.Material.HasValue || IsRamp(i))continue;
             if(y<top+16 && t.Water)
             {
                 shoreLevels??=new short[tiles.Length];

@@ -108,7 +108,8 @@ static class SourceAudit
             bool WetCut(int k)
             {
                 int i=(y*16+k/16)*map.Width*16+x*16+k%16;
-                return actual[k]==null && (terrain.OpenWater(i) || terrain.Bank(i) || terrain.Plank(i));
+                return actual[k]==null && (terrain.OpenWater(i) || terrain.Bank(i) || terrain.Plank(i) ||
+                    terrain.SourceAt(i)==SurfaceInput.Waterfall);
             }
             foreach(var (_,_,source) in cell)
             {

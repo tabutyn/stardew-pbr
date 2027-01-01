@@ -6,6 +6,9 @@
     </Reference>
     <Compile Include="$(MSBuildThisFileDirectory)Sheet.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)../src/Game/Maps/MapTerrain.cs" />
+    <Compile Include="$(MSBuildThisFileDirectory)../src/Game/Maps/ShorePlan.cs" />
+    <Compile Include="$(MSBuildThisFileDirectory)../src/Game/Maps/WaterfallPlan.cs" />
+    <Compile Include="$(MSBuildThisFileDirectory)ShoreInput.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)../src/Game/Maps/GroundSurvey.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)../src/Game/Maps/MapAnchors.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)../src/Game/Maps/CliffMouthMap.cs" />

@@ -308,6 +308,16 @@ internal sealed partial class Terrain
             if(!grade && world.ReturnAt(tx,ty)==null && !frame.TerrainSprites!.HasAssignment(tx,ty))
                 PlaceReturn(world,placement,tx,ty,left,top);
             bool whole=left>=0 && top>=0 && left+16<=w && top+16<=h && (left&15)==0 && (top&15)==0;
+            // A continuous Back layer may carry a rock on a higher layer.
+            // Give its opaque triangles priority over the matching part of
+            // the bank. The remaining cells keep their own fitted surfaces.
+            bool wetRock=asset?.Barrier==true && whole && Tile(left,top).Water &&
+                mapPaint!.RockOverBed(tx,ty);
+            if(wetRock && CoastAt(left,top)!=null)
+            {
+                if(ReferenceEquals(coast,frame.World.Coast))coast=(ShoreTile?[])coast!.Clone();
+                coast![top/16*columns+left/16]=null;
+            }
             bool[]? keep=null;
             bool indexed=asset?.Barrier==true && !grade;
             void Exclude(int x,int y)
@@ -375,9 +385,21 @@ internal sealed partial class Terrain
                     float high=spill.Point(0,y-spill.Y).Z-.25f;
                     float low=spill.Point(0,y+1-spill.Y).Z-.25f;
                     distance[i]=0;
+                    this.world.Stage=SurfaceInput.Waterfall;
                     SurveyCell(x,y,new(high,high,low,low),true);
+                    this.world.Stage=SurfaceInput.Sprite;
                     Exclude(x,y);
                     continue;
+                }
+                if(wetRock && !Plank(i))
+                {
+                    int local=(y-top)*16+x-left;
+                    var overlay=split==null?source:split.Covered(local)?split.At(local).Layer:null;
+                    if(overlay is {Ink:not null,Tile.Barrier:true,Source.Layer:not "Back"} && overlay.Value.Solid(local))
+                    {
+                        lip=true;
+                        distance[i]=0;
+                    }
                 }
                 bool falls=asset!=null && frame.Profiles?.TownRiverInk!=null && TownRiverCliff.Falling(x+area.X,y+area.Y,frame.World.Fall!=null);
                 if(!lip && (LiftPool(x,y,x+area.X,y+area.Y) || Plank(i) || CoastAt(x,y)!=null || !falls && (Bank(i) || distance[i]!=0)))

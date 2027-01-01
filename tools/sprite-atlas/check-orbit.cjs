@@ -83,6 +83,13 @@ async function view(yaw,changes={},rebuild=false){
   assert(mineIds.includes(mine.layers.names.indexOf('Buildings')+1));
   assert(Object.keys(mine.layers.cuts).length>0);
   console.log('PASS three-layer Farm ownership, ground on Buildings, center pivot and mine masks');
+  const lake={...req,map:'Farm_Combat',x:766,y:490,zoom:.92,yaw:34,pitch:36,
+    width:530,height:350,anchorX:265,anchorY:175,terrainOnly:true};
+  const {layers:bank}=await (await post('/terrain',lake)).json();
+  const bankCut=Buffer.from(bank.cuts[24*80+44],'base64');
+  assert.equal(bankCut.filter(n=>n===bank.names.indexOf('Buildings')+1).length,252);
+  assert.equal(bankCut.filter(n=>n===bank.names.indexOf('Back')+1).length,4);
+  console.log('PASS real shoreline ink and exposed bed own separate terrain pixels');
   const flat=await view(0);
   const hit=await (await post('/pick',{frame:flat.frame,x:240,y:160})).json();
   assert.equal(Math.floor(hit.x/16),48);

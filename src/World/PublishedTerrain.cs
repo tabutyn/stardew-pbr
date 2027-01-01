@@ -46,6 +46,7 @@ internal sealed partial class Terrain
         for(int a=x;a<x+16;a++)
         {
             int i=b*w+a;
+            if(SourceAt(i)==SurfaceInput.Waterfall)return "waterfall";
             if(PortalSurface(a,b))return "portal";
             if(Plank(i) || t.Deck)return "deck";
             if(Bank(i) || distance[i]!=0 || CoastAt(a,b)!=null || t.Water)return "shore";

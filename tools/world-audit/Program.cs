@@ -133,18 +133,20 @@ void Audit(string path,xTile.Map map)
     Terrain Build(MapWindow area,Action<FlightDecision>? trace,bool anonymous=false)
     {
         int w=area.Width,h=area.Height;
-        var siteInput=anonymous?input with {Name="Unknown",NameOrUniqueName="Unknown",Asset="Maps/Unknown"}:input;
+        var siteInput=anonymous?input with {Name="Unknown",NameOrUniqueName="Unknown",Asset="Maps/Unknown",
+            FarmType=input.Standard?0:input.Riverland?1:input.BeachFarm?6:null}:input;
         var tiles=MapTerrain.ReadSprites(siteInput,w,h,area.X/16,area.Y/16,null,out bool fixedTerraces,name=="Mountain",sprites);
         var owners=new int[w*h];
         for(int i=0;i<owners.Length;i++)if(tiles[i/w/16*(w/16)+i%w/16].Water)owners[i]=1;
         var frame=new Frame(w,h,new byte[w*h*3],owners,new[]{new Sprite(Kind.Ground,0,0,w,h),
             new Sprite(Kind.Water,0,0,w,h)},Array.Empty<Vector2>(),Tiles:tiles,Area:area)
         {
-            TerrainSprites=sprites,FixedTerraces=fixedTerraces,Reconstruction=Reconstruction.Game,
+            TerrainSprites=sprites,PlumbBanks=siteInput.Standard,FixedTerraces=fixedTerraces,Reconstruction=Reconstruction.Game,
             Profiles=new SpriteProfiles(w,h),
             TerraceRise=name=="Farm_Mining"?WalkLevels.HilltopRise:WalkLevels.Rise
         };
         frame.World.ForestBluffs=!anonymous && forest;
+        ShoreInput.Read(siteInput,frame,sheets);
         return new Terrain(frame,tiles,trace);
     }
     // Keep the comparable geometry TSV on stdout. Decisions go to stderr.

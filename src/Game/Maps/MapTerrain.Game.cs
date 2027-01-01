@@ -34,12 +34,13 @@ internal static partial class MapTerrain
 
     internal static TileInfo[] ReadSprites(GameLocation location,int width,int height,int originX,int originY,
         Action<string>? warn,out bool fixedTerraces,bool gorge,TerrainSpriteMap? sprites)
-    {
-        var source=new Source(location.Map,location.Name,location.NameOrUniqueName,location.mapPath.Value,
+        =>ReadSprites(From(location),width,height,originX,originY,warn,out fixedTerraces,gorge,sprites);
+
+    internal static Source From(GameLocation location)=>
+        new(location.Map,location.Name,location.NameOrUniqueName,location.mapPath.Value,
             location.isWaterTile,p=>location.isTilePassable(p),
             location is Farm,location is Farm && Game1.whichFarm==3,
             location is StardewValley.Locations.IslandNorth,location is StardewValley.Locations.IslandSouth,
-            location is StardewValley.Locations.IslandWest,location is StardewValley.Locations.VolcanoDungeon);
-        return ReadSprites(source,width,height,originX,originY,warn,out fixedTerraces,gorge,sprites);
-    }
+            location is StardewValley.Locations.IslandWest,location is StardewValley.Locations.VolcanoDungeon,
+            location is Farm?Game1.whichFarm:null);
 }

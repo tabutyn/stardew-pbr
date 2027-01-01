@@ -8,7 +8,7 @@ internal enum SurfaceInput : byte
 {
     Datum, Course, Landing, Stone, Landmark, Crossing, Shore,
     // Keep attribution IDs stable in geometry fingerprints. 7 was the retired guide layer.
-    Turf=8, Sprite, Opening, Closed
+    Turf=8, Sprite, Opening, Closed, Waterfall
 }
 
 // The projected field is shared by play, picking, orbit and shadows.

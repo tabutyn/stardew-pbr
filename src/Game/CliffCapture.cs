@@ -151,7 +151,7 @@ internal sealed partial class Capture
         }
         if(location.Map.TileSheets.Any(t=>t.SheetWidth==32 && TownUpgradeArt.Sheet(t.ImageSource)))
             ReadPlantings(location.Map.Layers,Sheet);
-        ReadStreamFall(front,always,Sheet);
+        flows.ReadStreamFall(front,always,Sheet);
         if(terrainSprites.UsesAssets && !terrainSprites.Mixed)
         {
             if(terrainSprites.Layout==TerrainLayout.Town)ReadTownPaint(layer,front,always,Sheet);
