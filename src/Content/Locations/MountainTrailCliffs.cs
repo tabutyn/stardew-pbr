@@ -5,7 +5,7 @@ namespace StardewPBR;
 // the stair mesh, even when the captured view starts below the head.
 internal sealed class StairCliffBank
 {
-    internal const int Width=48,Height=80,Parts=4;
+    internal const int Width=48,Height=80;
     internal readonly int Left;
     internal readonly bool West;
     readonly CliffReliefField relief;
@@ -70,21 +70,22 @@ internal sealed class StairCliffBank
         }
     }
 
-    internal float At(float x,int y,GroundRamp ramp)
+    internal Terrain.BankCell Cell(int x,int y,GroundRamp ramp)
     {
-        int u=(int)x;
-        float floor=ramp.Z(y);
-        float front=u==Width?toe[u]:toe[u]+(toe[u+1]-toe[u])*(x-u);
-        float z=new CliffPlane(front,ramp.Low,ramp.Shelf).Height(y);
+        float distance=West?Width-x-.5f:x+.5f;
+        if(distance<=Math.Max(1,gap[y]))
+            return new(ramp.Z(y),ramp.Z(y),ramp.Z(y+1),ramp.Z(y+1));
+        return new(At(x,y,ramp),At(x+1,y,ramp),At(x+1,y+1,ramp),At(x,y+1,ramp));
+    }
+
+    internal float At(int u,int v,GroundRamp ramp)
+    {
+        float floor=ramp.Z(v);
+        float z=new CliffPlane(toe[u],ramp.Low,ramp.Shelf).Height(v);
         float rim=Math.Clamp(Math.Min(z-ramp.Low,ramp.Shelf-z)/6,0,1);
-        float distance=West?Width-x:x;
-        float bevel=Math.Clamp((distance-gap[y]*.85f)/2.5f,0,1);
-        float inside=bevel*bevel*(3-2*bevel);
-        float previous=Math.Min(1,Math.Min(x,Width-x)/4);
-        float chip=looseStone[y*(Width+1)+u];
-        if(u<Width)chip+=(looseStone[y*(Width+1)+u+1]-chip)*(x-u);
-        z=Math.Max(floor+chip,z+relief.Depth(u,y)*rim*previous);
-        return Math.Clamp(floor+(z-floor)*inside,ramp.Low,ramp.Shelf);
+        float blend=Math.Min(1,Math.Min(u,Width-u)/4f);
+        float chip=looseStone[v*(Width+1)+u];
+        return Math.Clamp(Math.Max(floor+chip,z+relief.Depth(u,v)*rim*blend),ramp.Low,ramp.Shelf);
     }
 }
 
@@ -103,28 +104,10 @@ internal sealed partial class Terrain
             int x=col-area.X,y=row-area.Y,i=y*w+x;
             var tile=Tile(x,y);
             if(!HilltopDry(tile) || Bank(i) || CoastAt(x,y)!=null || tile.NativeGrade.HasValue || tile.CliffOpening)continue;
-            int s=col-bank.Left;
-            float Z(int r,float u)=>bank.At(s+u,r,ramp);
-            BankCell Section(int r)=>new(Z(r,0),Z(r,1),Z(r+1,1),Z(r+1,0));
-            static bool Detailed(BankCell c)=>Math.Abs(c.Normal.X)>.35f;
-            var cell=Section(row);
+            var cell=bank.Cell(col-bank.Left,row,ramp);
             bool tread=row<ramp.Bottom && cell.A==ramp.Z(row) && cell.B==cell.A &&
                 cell.C==ramp.Z(row+1) && cell.D==cell.C;
             SurveyCell(x,y,cell,!tread);
-            if(!GradedCourse(i) || !Detailed(cell))continue;
-            // Match the undivided front beyond a turn in the cheek,
-            // including when the adjoining row is outside the viewport.
-            bool top=row>0 && !Detailed(Section(row-1));
-            bool bottom=row+1<StairCliffBank.Height && !Detailed(Section(row+1));
-            float Upper(float t)=>top?cell.A+(cell.B-cell.A)*t:Z(row,t);
-            float Lower(float t)=>bottom?cell.D+(cell.C-cell.D)*t:Z(row+1,t);
-            var detail=new BankCell[StairCliffBank.Parts];
-            for(int k=0;k<detail.Length;k++)
-            {
-                float a=k/(float)detail.Length,b=(k+1)/(float)detail.Length;
-                detail[k]=new(Upper(a),Upper(b),Lower(b),Lower(a));
-            }
-            returnDetail[i]=detail;
         }
     }
 }

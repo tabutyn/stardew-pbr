@@ -913,6 +913,7 @@ internal static class ProbeChecks
         {
             var roomData=new WorldGeometry {CeilingRooms=new[]{new CeilingRoom(new(160,93),new(320,160))}};
             roomData.RoomTrim[1]=new(48,false,Strip:new(0,8,16,South:8));
+            roomData.RoomParts[1]=new(RoomSprite.Get(new("towninterior",32,163)),9,7,"Front",Trim:roomData.RoomTrim[1]);
             var pane=(Vector4[])paneData.Clone();
             pane[0]=new(152,128,48,0);
             roomData.FrontGlass=new(pane);

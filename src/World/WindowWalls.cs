@@ -46,18 +46,35 @@ internal static class WindowWalls
                 sash=true;
             }
             else if(front || p.Art.Design!=Design.RoomWall)continue;
+            else if(world.RoomParts.TryGetValue(id,out var row) && row.Standing)
+            {
+                // Each source course has its own lifted origin. Its glass
+                // intersects the common wall plane in world coordinates.
+                bottom=level-row.Asset.Inset;
+                top=bottom+p.Art.Height;
+                y+=bottom;
+            }
             if(!holes.TryGetValue(y,out var cut))continue;
+            if(!trim && !sash && !cut.Any(c=>c.X>=left && c.X<right && c.Z>=bottom && c.Z<top))continue;
 
             // Where both wall owners exist, the panel alone supplies the
             // plane. Otherwise the structural trim supplies the missing wall.
-            bool CoveredByPanel(int x)=>trim && !front && proxies.Any(other=>
-                other.Art.Design==Design.RoomWall && other.Front==y &&
-                x>=other.Art.X && x<other.Art.X+other.Art.Width);
-            var duplicate=new HashSet<int>();
-            for(int x=left;x<right;x++)if(CoveredByPanel(x))duplicate.Add(x);
+            HashSet<(int,int)>? occupied=null;
+            if(trim && !front)
+            for(int k=0;k<proxies.Length;k++)
+            {
+                var other=proxies[k];
+                if(other.Art.Design!=Design.RoomWall || right<=other.Art.X || left>=other.Art.X+other.Art.Width)continue;
+                int foot=other.Art.Level+other.Lift-(world.RoomParts.TryGetValue(k,out var row)?row.Asset.Inset:0);
+                if(other.Front+foot!=y)continue;
+                occupied??=new();
+                for(int z=foot;z<foot+other.Art.Height;z++)
+                for(int x=Math.Max(left,other.Art.X);x<Math.Min(right,other.Art.X+other.Art.Width);x++)
+                    occupied.Add((x,z));
+            }
             int KindAt(int x,int z)
             {
-                if(duplicate.Contains(x))return 0;
+                if(occupied?.Contains((x,z))==true)return 0;
                 if(sash)
                 {
                     if(!world.Fixtures[id].Painted(x-left,top-z-1))return 0;
@@ -86,9 +103,9 @@ internal static class WindowWalls
                 faces.Add(new(a,a+up,b+up,normal,opaque));
                 faces.Add(new(b+up,b,a,normal,opaque));
             }
-            if(duplicate.Count==0 && !sash && !cut.Any(c=>c.X>=left && c.X<right))
+            if(occupied==null && !sash && !cut.Any(c=>c.X>=left && c.X<right))
                 Strip(left,right,bottom,top,true);
-            else if(duplicate.Count<right-left)
+            else
             {
                 for(int z=bottom;z<top;z++)
                 for(int x=left;x<right;)

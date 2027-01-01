@@ -118,11 +118,6 @@ internal static class ShopRoomArt
 
 internal sealed partial class Builder
 {
-    void MapShopBackWall()
-    {
-        Box(0,128,1,6,0,46);
-    }
-
     void MapShopCounter(bool clinic)
     {
         Box(2,126,3,20,0,4);

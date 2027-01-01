@@ -298,8 +298,7 @@ internal sealed class Scene
     }
 
     bool WallTop(Contact hit)=>Frame.Indoors && hit.Owner>=0 && hit.Normal.Z>.8f &&
-        (Frame.World.RoomTrim.ContainsKey(hit.Owner) ||
-            GlassRoomArt.Frame(Proxies[hit.Owner].Art.Design) && Abs(hit.Point.Z-GlassRoomArt.RailHeight)<.01f);
+        Frame.World.RoomTrim.ContainsKey(hit.Owner);
 
     // Only the top of a continuous planting-bed surround shares the
     // cursor outline across owners. Its light stays in world space, unlike
@@ -829,13 +828,17 @@ internal sealed class Scene
         Proxies=previous==null?Proxy.Build(frame.Sprites):(Proxy[])previous.Proxies.Clone();
         if(previous==null)
         {
-            var roomCaps=new Dictionary<(int Width,int Depth,IndoorWall.Trim Trim),Structure>();
+            foreach(var (id,part) in frame.World.RoomParts)
+            {
+                if(!part.Standing)continue;
+                var body=part.Asset.Upright;
+                var proxy=Proxies[id];
+                Proxies[id]=proxy with {Form=Form.Box,Front=proxy.Art.Y+16,Depth=body.Depth,Mesh=body};
+            }
             foreach(var (id,trim) in frame.World.RoomTrim)
             {
                 var proxy=Proxies[id];
-                var key=(proxy.Art.Width,proxy.Art.Height,trim);
-                if(!roomCaps.TryGetValue(key,out var cap))
-                    roomCaps[key]=cap=IndoorWall.Cap(key.Width,key.Height,trim);
+                var cap=frame.World.RoomParts[id].Asset.Return(trim);
                 Proxies[id]=proxy with {Form=Form.Box,Depth=cap.Depth,Mesh=cap};
             }
             frame.Profiles?.Fit(Proxies,frame.DetachedCliffs);

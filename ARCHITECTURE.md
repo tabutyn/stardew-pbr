@@ -24,6 +24,14 @@ For a new instance of an existing sprite, start with its native match and transf
 
 Coverage is still incomplete for physical surfaces hidden by opaque foregrounds. The current masks can represent visible portions from several layers without preserving a complete independent floor under every solid. Turf detail, some landings, water and regional terrain still have runtime construction paths. Some mixed locations still use coded contact and support rules. The launcher, runtime and scanners no longer read a drawing to set terrain heights. Use [the contact scan](tools/world-audit/README.md#rigid-rocks) to separate a changed asset from a disagreement between rigid placements.
 
+## How interiors use the shared scene
+
+[RoomBake](tools/world-audit/RoomBake.cs) extracts one [RoomSprite](src/Content/RoomSprite.cs) per sheet, sheet stride and tile index. Two IDs can have identical shapes and still have independent assets. The library contains triangles, alignment and material data. The installed game supplies the art. Repeated placements reference the same asset. Source alpha below 128 contributes no solid area. An overlay can tint the surface beneath it, and a completely empty stamp has no triangles.
+
+[InteriorBuilder](src/Game/Maps/InteriorBuilder.cs) reads the ordered layers and wallpaper groups before clipping a view. Connected courses supply a common position for the tiles and anchors for furniture. An upright tile uses a rigid quarter turn of its own source mesh. At a wallpaper foot the last solid row fixes the contact with the floor. Trim uses its own paint and a baked join for the physical return. An unsupported custom join retains the painted cap. The stock audit fails on a missing physical return unless the trim is a cutaway.
+
+[MapBuildings](src/Game/Maps/MapBuildings.cs) supplies room registrations and connected furnishings. A fixture such as a counter keeps its object body. Its source tiles retain separate paint meshes. [InteriorFrame](tools/InteriorFrame.cs) replays installed stamps through the same placement and scene code used by the mod. The hosted Atlas isolates the selected source mesh and renders the assembled room with the survey camera. See the [interior scan](tools/world-audit/README.md#checking-installed-interiors) for verification.
+
 ## Terrain roles
 
 [SpriteTile](src/World/SpriteTile.cs) assigns Ground, Base, Wall or Crest to each registered terrain sprite. Ground fills fields, Base closes a cliff course, Wall spans the face, and Crest carries the upper rim. A crest can face any direction. Its boundary samples and contact heights describe how it turns and where it meets the next course. The last piece of a descending crest can close a course while remaining Crest.

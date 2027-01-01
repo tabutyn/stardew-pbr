@@ -58,7 +58,7 @@ internal sealed class PlacedFurniture
         DrawOrigin?.GetValue(furniture) is Netcode.NetVector2 native
             ?native.Value/4:new Vector2(bounds.X/4f,bounds.Bottom/4f-source.Height);
 
-    internal PlacedFurniture(GameLocation location,MapWindow area,Func<Texture2D,Capture.Atlas> pixelsFor,IndoorWallpaper? walls,LiveFurniture? dynamicLayer=null)
+    internal PlacedFurniture(GameLocation location,MapWindow area,Func<Texture2D,Capture.Atlas> pixelsFor,InteriorBuilder? walls,LiveFurniture? dynamicLayer=null)
     {
         if(dynamicLayer==null && location.furniture.Any(f=>f.IsTable()))
             LiveFurniture.CaptureTables(location,area,(texture,rect,at,body)=>frozen[(pixelsFor(texture),rect,at)]=body);

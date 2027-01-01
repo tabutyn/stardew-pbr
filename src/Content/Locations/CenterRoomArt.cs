@@ -106,11 +106,6 @@ internal static class CenterRoomArt
 
 internal sealed partial class Builder
 {
-    void MapCenterRear()
-    {
-        Box(0,128,2,7,0,47);
-    }
-
     void MapCenterHearth()
     {
         Box(0,64,0,27,0,5);

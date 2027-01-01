@@ -10,7 +10,7 @@ internal static class IndoorChecks
         var span=new IndoorWall.Span(16,16,176,64);
         var window=new Sprite(Kind.Furniture,49,20,15,24,Design:Design.FurniturePanel);
         var sprites=new[]{new Sprite(Kind.Ground,0,0,w,h),
-            new Sprite(Kind.Prop,16,16,160,48,Design:Design.RoomWall),window,
+            new Sprite(Kind.Ground,0,0,0,0),window,
             new Sprite(Kind.Prop,48,0,16,16)};
         var owners=new int[w*h];
         for(int row=16;row<64;row++)
@@ -25,7 +25,25 @@ internal static class IndoorChecks
         for(int row=0;row<16;row++)
         for(int col=48;col<64;col++)owners[row*w+col]=3;
         var world=new WorldGeometry();
+        // Keep the fixture and trim owners, add the three source rows
+        // independently so the mounting check crosses real tile seams.
+        var panels=sprites.ToList();
+        for(int ty=1;ty<=3;ty++)
+        for(int tx=1;tx<=10;tx++)
+        {
+            int id=panels.Count;
+            world.RoomParts[id]=new(RoomSprite.Get(new("walls_and_floors",16,16)),tx,ty,"Back",span);
+            panels.Add(new(Kind.Prop,tx*16,ty*16,16,16,Design:Design.RoomWall,Level:16*(3-ty)));
+            for(int j=0;j<16;j++)
+            for(int i=0;i<16;i++)
+            {
+                int n=(ty*16+j)*w+tx*16+i;
+                if(owners[n]==1)owners[n]=id;
+            }
+        }
+        sprites=panels.ToArray();
         world.RoomTrim[3]=new(48,true);
+        world.RoomParts[3]=new(RoomSprite.Get(new("towninterior",32,10)),3,0,"Front",Trim:world.RoomTrim[3]);
         world.WallMounts[2]=span;
         world.Paint[2]=paint;
         var scene=new Scene(new Frame(w,h,new byte[w*h*3],owners,sprites,Array.Empty<Vector2>()){
@@ -52,7 +70,7 @@ internal static class IndoorChecks
         const int w=160,h=160;
         var sprites=new[]{
             new Sprite(Kind.Ground,0,0,w,h),
-            new Sprite(Kind.Prop,16,16,128,48,Design:Design.RoomWall),
+            new Sprite(Kind.Ground,0,0,0,0),
             new Sprite(Kind.Furniture,48,16,16,32,Design:Design.FurniturePanel),
             new Sprite(Kind.Prop,48,0,16,16),
             new Sprite(Kind.Prop,48,112,16,16)
@@ -60,6 +78,16 @@ internal static class IndoorChecks
         var world=new WorldGeometry();
         world.RoomTrim[3]=new(48,true);
         world.RoomTrim[4]=new(48,false,Strip:new(0,8,16,South:8));
+        world.RoomParts[3]=new(RoomSprite.Get(new("towninterior",32,10)),3,0,"Front",Trim:world.RoomTrim[3]);
+        world.RoomParts[4]=new(RoomSprite.Get(new("towninterior",32,163)),3,7,"Front",Trim:world.RoomTrim[4]);
+        var courses=sprites.ToList();
+        for(int y=1;y<=3;y++)
+        {
+            var row=new RoomPiece(RoomSprite.Get(new("walls_and_floors",16,16)),3,y,"Back",new(16,16,144,64));
+            world.RoomParts[courses.Count]=row;
+            courses.Add(new(Kind.Prop,48,16*y,16,16,Design:Design.RoomWall,Level:row.Level));
+        }
+        sprites=courses.ToArray();
         world.WallMounts[2]=new(16,16,144,64);
         var paint=new Cutout(56,48,16,32);
         world.Paint[2]=paint;
@@ -93,7 +121,7 @@ internal static class IndoorChecks
             "the cutaway bounce chart preserves every solid texel, including the narrow window bar");
         foreach(bool south in new[]{false,true})
         {
-            var casters=room.World.Landscape.Value.Where(m=>south?m.Owner==4:m.Owner is 1 or 2 or 3).ToArray();
+            var casters=room.World.Landscape.Value.Where(m=>south?m.Owner==4:m.Owner is 2 or 3 or >=5).ToArray();
             var dir=south?Vector3.UnitY:-Vector3.UnitY;
             var shadow=DepthField.Sun(default,casters,dir);
             shadow.Software(casters);
@@ -217,6 +245,9 @@ internal static class IndoorChecks
         world.RoomTrim[1]=IndoorWall.ForTile(163,144,room);
         world.RoomTrim[2]=IndoorWall.ForTile(165,160,room);
         world.RoomTrim[4]=IndoorWall.ForTile(64,96,room);
+        foreach(var (id,tile) in new[]{(1,163),(2,165),(4,64)})
+            world.RoomParts[id]=new(RoomSprite.Get(new("towninterior",32,tile)),
+                sprites[id].X/16,sprites[id].Y/16,"Front",Trim:world.RoomTrim[id]);
         var owners=new int[w*h];
         void Fill(int id)
         {
@@ -240,7 +271,8 @@ internal static class IndoorChecks
         underlay[follow]=wood;
         var scene=new Scene(new Frame(w,h,rgb,owners,sprites,Array.Empty<Vector2>(),
             Tiles:new TileInfo[(w/16)*(h/16)],Underlay:underlay){World=world,Indoors=true,Reconstruction=Reconstruction.Game});
-        var hit=scene.Pick(70,151);
+        check(!scene.Proxies[1].Mesh!.Hit(6,7,out _,out _),"the transparent top half of the threshold stays open");
+        var hit=scene.Pick(70,152);
         var target=scene.LanternTarget(hit);
         var sill=scene.Pick(56,168);
         check(sill.Point.Z==hit.Point.Z && hit.Point.Z==48 && scene.Blocks(174*w+56,20,-1) &&
@@ -281,6 +313,26 @@ internal static class IndoorChecks
 
     internal static void Run(Action<bool,string> check)
     {
+        var layout=new IndoorWall.Stamp[12,10];
+        for(int x=1;x<=10;x++)
+        for(int y=1;y<=7;y++)
+            layout[x,y]=y<=3?IndoorWall.Stamp.Block:IndoorWall.Stamp.Floor;
+        layout[5,3]=IndoorWall.Stamp.Opening;
+        layout[10,3]=IndoorWall.Stamp.Trim;
+        layout[2,5]=IndoorWall.Stamp.Block;
+        var roomSpans=IndoorWall.Join(IndoorWall.RearCourses(layout));
+        check(roomSpans.Count==8 && roomSpans[("rear",1,1)]==new IndoorWall.Span(16,16,80,64) &&
+            roomSpans[("rear",6,1)]==new IndoorWall.Span(96,16,160,64),
+            "indoor rear courses follow the floor and stop at the doorway and return trim");
+        var isolated=new IndoorWall.Stamp[8,8];
+        for(int x=1;x<=6;x++)
+        for(int y=1;y<=6;y++)isolated[x,y]=y==3?IndoorWall.Stamp.Block:IndoorWall.Stamp.Floor;
+        check(!IndoorWall.RearCourses(isolated).Any() &&
+            IndoorWall.RearCourses(isolated,muralRows:4).Count(c=>c.Top==1 && c.Bottom==4)==6,
+            "a one-row obstacle needs a confirmed continuous wall painting behind it");
+        for(int x=1;x<=6;x++)isolated[x,2]=IndoorWall.Stamp.Block;
+        for(int x=1;x<=6;x++)isolated[x,0]=IndoorWall.Stamp.Floor;
+        check(!IndoorWall.RearCourses(isolated).Any(),"a free-standing obstacle with floor behind it stays separate from the shell");
         var spans=IndoorWall.Join(new[]{
             new IndoorWall.Column("back",2,1,5),new IndoorWall.Column("back",3,1,5),
             new IndoorWall.Column("back",5,1,5),new IndoorWall.Column("side",4,1,5),
@@ -295,20 +347,24 @@ internal static class IndoorChecks
         var longWall=IndoorWall.Join(Enumerable.Range(0,35).Select(x=>new IndoorWall.Column("back",x,0,3)));
         check(longWall[("back",0,0)].Right==256 && longWall[("back",16,0)].Left==256 &&
             longWall[("back",34,0)].Right==560,"long walls remain bounded in shared spans");
-        var wall=IndoorWall.Build(64,48);
-        check(wall.Hit(20,10,out float z,out var n) && MathF.Abs(z-37.5f)<.01f &&
-            n==Vector3.UnitY && MathF.Abs(wall.Column(20,0)-48)<.01f,
-            "the wallpaper is one continuous front plane with a narrow top cap");
+        var source=RoomSprite.Get(new("walls_and_floors",16,32));
+        var wall=source.Upright;
+        check(wall.Hit(10,10,out float z,out var n) && MathF.Abs(z-2.5f)<.01f &&
+            n==Vector3.UnitY && !wall.Hit(10,13,out _,out _) && source.Inset==3,
+            "the wallpaper skirt stops above its three translucent rows");
+        check(ReferenceEquals(source,RoomSprite.Get(source.Key)) &&
+            !ReferenceEquals(wall,RoomSprite.Get(new("walls_and_floors",16,33)).Upright),
+            "instances reuse one source mesh and different artwork keeps distinct geometry");
         check(!IndoorWall.Unpainted(Vector3.UnitY) && IndoorWall.Unpainted(-Vector3.UnitY) &&
             IndoorWall.Unpainted(Vector3.UnitX) && IndoorWall.Unpainted(Vector3.UnitZ),
             "unseen wall surfaces use neutral gray");
-        var trim=IndoorWall.Cap(16,16,new(48,false));
-        check(trim.Hit(7,5,out float cap,out var capNormal) && cap==48 && capNormal==Vector3.UnitZ &&
+        var trim=RoomSprite.Get(new("towninterior",32,165)).Return(new(48,false));
+        check(trim.Hit(7,12,out float cap,out var capNormal) && cap==48 && capNormal==Vector3.UnitZ &&
             trim.WorldFaces.Where(f=>f.Normal.Z>0).All(f=>f.A.Y<=0 && f.B.Y<=0 && f.C.Y<=0) &&
             trim.Column(7,5)==0 && trim.Column(7,11)==0 && trim.Column(7,12)==48 &&
             trim.WorldFaces.Any(f=>f.Normal.X!=0 && f.A.Z==0),
             "the visible border is horizontal while its narrow physical wall leaves the inner floor open");
-        var rear=IndoorWall.Cap(16,16,new(48,true));
+        var rear=RoomSprite.Get(new("towninterior",32,10)).Return(new(48,true));
         check(rear.Column(7,60)==48 && rear.Column(7,59)==0 && rear.Column(7,20)==0,
             "the rear cap meets the wallpaper plane while side and front caps sit above their footprints");
         var mount=spans[("back",2,1)];

@@ -12,6 +12,29 @@ On macOS, use `"$game/../Resources/Content"` when the assemblies are in `MacOS`.
 
 Append exact asset names relative to Maps, such as `Railroad Desert Tunnel`, after the Content argument on the second line for a focused run.
 
+## Checking installed interiors
+
+Build WorldAudit and the [hosted Sprite Atlas](../sprite-atlas/README.md) from the same checkout. Set `content` to the installed Content directory. Start the Atlas on the same content before the second command.
+
+```sh
+dotnet tools/world-audit/bin/Release/net8.0/WorldAudit.dll "$content" --interiors > rooms.tsv
+node tools/sprite-atlas/check-interiors.cjs rooms.tsv 47831
+```
+
+The scanner identifies rooms from installed sheet families, map properties and shared-sheet inputs. It includes renovation and spouse fragments. The separate terrain scan covers the mine layouts. The room scan checks source coverage in the full embedded library, then replays the first animation frame of each native stamp. For every distinct source and placement role it renders an isolated view and checks ownership. Completely transparent stamps and translucent overlays are counted separately.
+
+**Walls** counts individual upright sprite placements. **Trim** counts perimeter pieces, including cutaways. **WallSeams** compares adjacent wallpaper vertices in world space. **WallFeet** checks the last opaque wallpaper row against a floor tile. **ExposedFloorPixels** counts the visible floor samples below those rows, checking their height, normal, visibility and published triangles. **GameRaised** and **OrbitRaised** count surface samples above two units in the two cameras. The base FarmHouse has 30 wall sprites, 47 wallpaper seams and ten foot contacts with 480 exposed floor pixels. The upgraded layouts also check kitchen fixtures.
+
+The second command renders each reported map through the hosted Atlas and compares its counts and geometry fingerprint. The fingerprint includes source IDs and layers, ground corners, model vertices, shadow participation, placements and pixel owners. The checks use installed maps. They cannot certify the visual interpretation of every tile or the state of a renovated player save.
+
+### Rebuilding the interior library
+
+Run the offline extraction after changing source coverage or trim geometry. Use the same runtime as the scanner. Rebuild the mod, WorldAudit and Sprite Atlas afterward so all three embed the new library. Regenerate the Atlas bundle to refresh the room role lists. Keep installed textures and generated HTML local.
+
+```sh
+dotnet tools/world-audit/bin/Release/net8.0/WorldAudit.dll "$content" --bake-interiors src/Content/RoomSprites.bin.gz
+```
+
 ## Reading the results
 
 The first scan loads each nonlocalized map, classifies its layers and tile properties, and checks the published terrain at every source pixel. The columns report the map, input layout, projected pixels, rock face pixels, ramp pixels, water receivers and contributing stages. `Legacy` is the name of the metadata input for maps without a recognized landscape assembly. These include the Desert and Tunnel. They use the same final surface builder. The scan checks finite heights and rock normals, ownership of fractional contacts, and the final surface under Railroad review pin 243c9a25. It also checks the slope through the marked face and the track bed between portals.
@@ -29,6 +52,18 @@ dotnet tools/world-audit/bin/Release/net8.0/WorldAudit.dll "$game/Content" --con
 ```
 
 Omit `Farm` for all layouts. The scan compares both endpoints of each shared edge segment after masking and reports the largest gap per pair to stderr. The TSV stays on stdout. An open contact is a lead for inspection. Check the layer, intentional drops and foreground trim before changing a shared model. A clean dry-ground count alone cannot certify rock joins.
+
+[SourceAudit](SourceAudit.cs) starts with the classified stamps on each original layer. It checks the top structural owner, resolves overlapping alpha masks and compares each exposed source pixel with the published panels, including merged floor quads. The `stamps` line counts fully covered sprites as `masked`. Explicit height and shore reservations appear separately as `excluded` with their reasons. Missing, duplicated or substituted exposed pixels fail the scan.
+
+For matching crest profiles the scan checks both endpoints across the full rigid edge before clipping. It checks the final ground again wherever both sides publish the original structural pixels. A broken rigid edge or a gap on a mutually exposed segment fails the scan. The `port` lines show differences where a cut reveals a second layer, stair, floor or opening. Inspect these separately from the broader `contact` list, which also includes intentional drops and unrelated adjacent rocks.
+
+#### Crest migration on stock 1.6.15
+
+The 259-layout run found 29,245 structural stamps in 36 layouts with indexed cliffs. Of these, 27,407 were exposed, 783 masked and 1,055 reserved (1,010 shore and 45 explicit height). All 3,699 matching crest connections passed. Of those, 3,477 had instances on both sides. All 46,397 mutually exposed segments agreed. In 109 pairs another surface or opening showed a different height elsewhere on the edge.
+
+On the Standard Farm the scan follows Front #438 at (1, 6) through the adjacent layers. It checks 141 painted pixels over 115 Back #175 pixels. All 147 crest connections passed. The overlapping layers at (1, 22) and (2, 22) still expose different levels. Review those layers in orbit.
+
+Relative to 143963cd, the broad rock contact list fell from 5,873 to 5,671 pairs (275 removed and 73 newly reported, including 41 with previously discarded sprites). The Farm went from 21 to 11. On Railroad the contact from (68, 28) to (68, 29) widened from 48 to 60 units as the upper run connected. Check the #416 to #441 transition separately. Use these counts to prioritize visual inspection.
 
 ### Railroad and Forest regression checks
 

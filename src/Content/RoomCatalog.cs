@@ -25,7 +25,6 @@ internal sealed partial class Builder
     {
         new(Design.MapSaloonHearth,32,80,26,b=>b.MapSaloonHearth(),Measure(FitSaloonHearth),
             (n,alt)=>!alt && n is 666 or 667 or 698 or 699 or 730 or 731 or 762 or 763 or 794 or 795,Raised:true),
-        new(Design.MapSaloonWall,128,64,7,b=>b.MapSaloonWall(),Tile:SaloonArt.WallTile),
         new(Design.MapSaloonCounter,192,64,24,b=>b.MapSaloonCounter(),Measure(FitSaloonCounter),
             (n,alt)=>alt?n==1047:n is 829 or 861 or 885 or 893 or 917 or 918 or 919 or 949 or 950),
         new(Design.MapSaloonShelves,128,64,16,b=>b.MapSaloonShelves(),Raised:true,

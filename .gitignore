@@ -39,3 +39,4 @@ Game/
 !/src/Content/**/*.cs
 !/src/Content/TerrainModels.bin.gz
 !/src/Game/**/*.cs
+!/src/Content/RoomSprites.bin.gz

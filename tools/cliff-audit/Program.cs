@@ -397,9 +397,12 @@ var trailBanks=new[]{MountainTrailSteps.Left-StairCliffBank.Width,MountainTrailS
         var relief=new CliffReliefField(StairCliffBank.Width,StairCliffBank.Height,(x,y)=>(Ink(x,y),false),
             CliffProfile.TurfPalette((id,x,y)=>OutdoorInk(outdoor[i],id,x,y)));
         var bank=new StairCliffBank(left,west,relief);
-        float edge=west?StairCliffBank.Width:0;
-        int solid=Enumerable.Range(0,StairCliffBank.Width).Count(x=>bank.At(x+.5f,32,ramp)>ramp.Z(32)+2);
-        bool clear=Enumerable.Range(0,StairCliffBank.Height+1).All(y=>bank.At(edge,y,ramp)==ramp.Z(y));
+        int edge=west?StairCliffBank.Width-1:0;
+        int solid=Enumerable.Range(0,StairCliffBank.Width).Count(x=>bank.Cell(x,32,ramp).Top>ramp.Z(32)+2);
+        bool clear=Enumerable.Range(0,StairCliffBank.Height).All(y=>{
+            var cell=bank.Cell(edge,y,ramp);
+            return cell.A==ramp.Z(y) && cell.B==cell.A && cell.C==ramp.Z(y+1) && cell.D==cell.C;
+        });
         return new {season,solid,clear};
     }).ToArray();
     if(frames.Any(id=>!review.Contains(id)) || fits.Any(f=>f.solid<32 || !f.clear))
@@ -447,10 +450,24 @@ var groups=entries.GroupBy(e=>(e.family,e.rule)).Select(g=>new {
     variantGaps=g.Where(k=>families[k.family].Length!=painted[(k.family,k.id)].Count)
         .ToDictionary(k=>k.id,k=>families[k.family].Except(painted[(k.family,k.id)]))
 }).ToArray();
+// A slot can be completely transparent in some seasons. Record these
+// independently of placement visibility. An absent sheet or frame still
+// fails, as does a model without paint in any season.
+var transparent=seasons.ToDictionary(s=>s,_=>new SortedSet<string>(StringComparer.Ordinal));
 var missingPaint=review.Order(StringComparer.Ordinal).Where(key=>{
     var parts=key.Split(':');
-    var assets=painted.GetValueOrDefault((parts[1],int.Parse(parts[2])));
-    return assets==null || (parts[1] is Main or Second) && !seasons.All(s=>assets.Contains("Maps/"+s+"_"+parts[1]));
+    int id=int.Parse(parts[2]);
+    if(!painted.TryGetValue((parts[1],id),out var assets))return true;
+    if(parts[1] is not (Main or Second))return false;
+    int count=0;
+    foreach(string season in seasons)
+    {
+        string asset=$"Maps/{season}_{parts[1]}";
+        if(!sheets.TryGetValue(asset,out var sheet) || id<0 || id>=sheet.Width/16*(sheet.Height/16))return true;
+        if(assets.Contains(asset))count++;
+        else transparent[season].Add(key);
+    }
+    return count==0;
 }).ToArray();
 // These are contextual uses, not interchangeable four-tile profiles.
 static string Context(string key)
@@ -467,7 +484,7 @@ static string Context(string key)
         _=>"overlapping courses"
     };
 }
-var outside=nearby.ToDictionary(p=>p.Key,p=>sampled.Except(p.Value).Order(StringComparer.Ordinal).ToArray());
+var outside=nearby.ToDictionary(p=>p.Key,p=>sampled.Except(transparent[p.Key]).Except(p.Value).Order(StringComparer.Ordinal).ToArray());
 // A stock surface rule is a candidate until a placed tile is exposed.
 // The dark mine matte and the flat desert road have neither rock nor a lip.
 var exclusions=new Dictionary<string,string>{
@@ -479,7 +496,7 @@ var gaps=entries.Where(e=>e.rule!="palette only" && use.ContainsKey((e.family,e.
 var report=new {
     scope="Stock Maps XNBs. Frames are sheet-relative candidates. A placement is a static Buildings column before live map edits or visibility checks.",
     layouts=maps.Count,textures=sheets.Count,localizedSkipped=localized,layers,frameReferences=frames,
-    unresolved=unresolved.Order(StringComparer.Ordinal),reviewIds=review.Count,missingReviewPaint=missingPaint,
+    unresolved=unresolved.Order(StringComparer.Ordinal),reviewIds=review.Count,missingReviewPaint=missingPaint,transparent,
     nativeReview=new {pages=checks,failures,outsideStops=outside,
         coveredByOtherArt=candidates.Except(sampled).Order(StringComparer.Ordinal),exclusions,gaps,
         springGuide=closest.GroupBy(kv=>kv.Value.Stop).OrderBy(g=>g.Key.Page,StringComparer.Ordinal)

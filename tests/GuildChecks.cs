@@ -29,9 +29,8 @@ internal static class GuildChecks
         check(table.Underside(16,3)>4 && table.Underside(16,11)==0,
             "the tabletop overhang stays open while its pedestal meets the floor");
 
-        int depth=GuildArt.WallDepth(112);
-        var west=Builder.Make(Design.MapGuildLeftWall,16,112,depth);
-        var east=Builder.Make(Design.MapGuildRightWall,16,112,depth);
+        var west=RoomSprite.Get(new("towninterior",32,64)).Return(IndoorWall.ForTile(64,0,null));
+        var east=RoomSprite.Get(new("towninterior",32,68)).Return(IndoorWall.ForTile(68,0,null));
         check(GuildArt.SideMatte(Design.MapGuildLeftWall,6) &&
               !GuildArt.SideMatte(Design.MapGuildLeftWall,7) &&
               !GuildArt.SideMatte(Design.MapGuildRightWall,8) &&
@@ -48,10 +47,9 @@ internal static class GuildChecks
         survey.Draw(room);
         check(survey.SurfaceAt(8,10)==null && survey.SurfaceAt(9,10)!=null,
             "the original camera keeps decorative matte out of depth without cutting into the adjacent floor");
-        check(west.Hit(10,50,out float a,out var n) && west.Hit(10,66,out float b,out var m) &&
-            east.Hit(5,50,out float c,out var reflected) && Math.Abs(a-b)<.001f && Math.Abs(a-c)<.001f &&
-            n==m && Math.Abs(n.X+reflected.X)<.001f,
-            "the painted side walls have one continuous course with mirrored inward normals");
+        check(west.WorldFaces.Any(f=>f.Normal.X>0 && f.A.X==4) &&
+            east.WorldFaces.Any(f=>f.Normal.X<0 && f.A.X==12),
+            "the two native side sprites have opposite inward faces");
         Structure Fitted(Design design,int w,int h)
         {
             var sprite=new Sprite(Kind.Prop,0,0,w,h,Design:design);

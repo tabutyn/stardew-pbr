@@ -71,10 +71,11 @@ internal static class CenterRoomChecks
         var owners=new int[w*h];
         owners[y*w+x]=2;
         var world=new WorldGeometry();
+        world.RoomParts[1]=new(RoomSprite.Get(new("walls_and_floors",16,16)),2,2,"Back",new(32,32,48,70));
         var frame=new Frame(w,h,new byte[w*h*3],owners,new[]
         {
             new Sprite(Kind.Ground,0,0,w,h),
-            new Sprite(Kind.Prop,16,16,32,54,Design:Design.MapCenterRear),
+            new Sprite(Kind.Prop,32,32,16,16,Design:Design.RoomWall,Level:22),
             new Sprite(Kind.Prop,18,36,32,22,Design:Design.MapCenterPallet)
         },Array.Empty<Vector2>()){World=world};
         var scene=new Scene(frame);

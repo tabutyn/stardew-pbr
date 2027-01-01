@@ -19,6 +19,18 @@ Run `node pack.cjs <folder>` for a single export, then run the bake and bundle s
 - Drag the wireframe to rotate, scroll to zoom and double-click to reset. **Show joins** adds adjacent log sections at their published offsets. Where a shape has noncasting faces, **Shadow mesh** shows the caster alone.
 - Static trees use their original template and root across native map layers. Unsupported or unrooted pieces remain available through the other source filters. A proposed group never changes the geometry used by the game.
 
+## Comparing map layers
+
+Select a tile and switch layers. The inspector keeps the source sprite, original layer and exact map coordinate. If the selected sprite is hidden, the inspector lists the tile on the visible layer at that coordinate or says the cell is empty. Click a tile to change the selection. **Fit selection** beside **Fit map** centers the current occurrence, including at a map edge. It also frames connected objects and recenters the terrain camera in orbit.
+
+Try the base **FarmHouse** at (5, 3) using zero-based coordinates. Background shows floor #352. Buildings shows the wall base #32 in that same cell. At (5, 1) Background holds wallpaper #0 and Front holds moulding #1426. Merged combines the drawing layers. Terrain shows the static builder’s ownership. A layer is a drawing pass and can contain parts of many physical objects. A saved room can include renovations, wallpaper, furniture and fixtures beyond this map preview.
+
+In the hosted Atlas, choose **FarmHouse**, click **Fit map**, and press **Z**. Rotate to look along the rear wall. The label should show 30 wall sprites and 44 trim pieces. Hover over it for the physical triangle count, ground patch count and geometry fingerprint. Try **FarmHouse1** and **FarmHouse2** to compare the same kitchen parts in two arrangements. Unpainted outer sides appear gray. The preview reads the installed map, so live decorations and renovations only appear in the game.
+
+Select floor **#352** at **(1, 5)**. Its 3D model should be a single horizontal square with two triangles. At **(8, 3)** select **Buildings #32** to see the upright wall foot. Its last three rows shade the floor. Select **Background #353** there to inspect the separate floor tile. The preview isolates the selected sprite. The room view shows all the pieces in place, including connected fixtures. Overlay and empty stamps have no independent solid. The local server supplies the room meshes.
+
+Use the [interior audit](../world-audit/README.md#checking-installed-interiors) to compare every installed room with the hosted 3D view.
+
 ## Orbit and terrain review
 
 After the scan and bundle steps, run this from `tools/sprite-atlas` with the same game path. The local server uses the installed map content and the mod's terrain builder and survey camera.

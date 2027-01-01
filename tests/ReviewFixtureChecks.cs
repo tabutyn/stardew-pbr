@@ -239,17 +239,9 @@ internal static class ReviewFixtureChecks
         check(camera.Hit(6,7,out _,out var panel) && panel==Vector3.UnitY && camera.Hit(8,10,out var center,out var cn) && camera.Hit(4,10,out var edge,out _) &&
             cn==Vector3.UnitY && Math.Abs(center-edge)<.001f,
             "the tripod camera keeps a flush red face across the painted latch");
-        var glass=new Cutout(8,128,16,128);
-        var mask=new byte[16*128];
-        for(int x=0;x<16;x++)
-        for(int y=24-x;y<60;y++)
-        {
-            glass.Paint(x,y,y<32-x?0xff2c72ddu:0xffffae66u);
-            mask[y*16+x]=1;
-        }
-        var corner=Builder.FitGlassRoomFrame(new(Kind.Prop,0,0,16,128,Design:Design.MapGlassLeft),glass,mask)!;
-        check(Enumerable.Range(0,16).All(x=>corner.Hit(x,26-x,out var z,out var n) &&
-            z==104 && n==Vector3.UnitZ),"the diagonal greenhouse corner carries a level crown");
+        var corner=RoomSprite.Get(new("towninterior",32,32)).Return(GlassRoomArt.Border(0,1,32)!.Value);
+        check(corner.WorldFaces.Where(f=>f.Normal.Z>0).All(f=>
+            f.A.Z==104 && f.B.Z==104 && f.C.Z==104),"the greenhouse corner carries a level crown");
         var water=new Cutout(16,32,32,32);
         var full=Enumerable.Repeat((byte)1,1024).ToArray();
         var trough=Builder.FitGreenhouseFixture(new(Kind.Prop,0,0,32,32,Design:Design.MapAnimalBasin),water,full)!;

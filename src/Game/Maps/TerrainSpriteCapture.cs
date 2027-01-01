@@ -83,15 +83,11 @@ internal sealed partial class Capture
                 if(wallpaper!=null)
                 {
                     int u=id%columns*16,v=id/columns*16;
-                    // Reuse the registered wall footprint, including the
-                    // greenhouse rear panes on Back and its two side bays.
-                    if(mapBuildings.Match(sheet.ImageSource,x,y,x*16,y*16,u,v,16,16) is { } room &&
-                        IndoorWall.Model(room.Design))
-                        role=TerrainSprite.Room(y,room.Top,room.Bottom);
-                    else if(wallpaper.Border(sheet.ImageSource,x,y,u,v).Trim is { } trim)
+                    var part=wallpaper.Match(sheet.ImageSource,x,y,u,v);
+                    if(part?.Trim is { } trim)
                         role=trim.Side!=IndoorWall.Side.Front?TerrainRole.Wall:TerrainRole.Crest;
-                    else if(wallpaper.Match(sheet.ImageSource,x,y,u,v) is { } span)
-                        role=TerrainSprite.Room(y,span.Top,span.Bottom);
+                    else if(part is {Standing:true,Course:{ } course})
+                        role=TerrainSprite.Room(y,course.Top,course.Bottom);
                 }
                 // Keep native floor art below rock cutouts, even when a
                 // stair or floor is only a few pixels wide in this tile.

@@ -18,12 +18,10 @@ internal static class ScienceRoomChecks
         ScienceRoomArt.KeepBackdrop(matte,128,96,32,16);
         check(matte[40] && matte[31*128+40] && !matte[32*128+40],
             "cropped room removes the layered wallpaper footprint and retains the floor past the wall");
-        var room=Builder.Make(Design.MapScienceWalls,176,64,5);
         var worktop=Builder.Make(Design.MapScienceCounter,64,32,23);
         var lab=Builder.Make(Design.MapScienceLab,96,32,23);
-        check(room.Column(19,3)==room.Column(160,3) && room.Column(19,3)>35 &&
-            worktop.Column(31,9)==worktop.Column(40,9) && lab.Column(53,9)>lab.Column(76,9),
-            "workshop walls join through one plane and laboratory equipment rises above the counter");
+        check(worktop.Column(31,9)==worktop.Column(40,9) && lab.Column(53,9)>lab.Column(76,9),
+            "laboratory equipment rises above the counter");
         var bed=Builder.Make(Design.MapScienceBed,32,64,30);
         var table=Builder.Make(Design.MapScienceTable,48,48,34);
         check(bed.Column(15,2)>bed.Column(15,16) && bed.Underside(15,16)>4 &&

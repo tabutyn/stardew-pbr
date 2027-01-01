@@ -131,6 +131,28 @@ internal sealed class Structure
         }
     }
 
+    // A vertical sheet has zero area in a top-down projection. Record its
+    // intersection in the cell immediately behind the plane for CPU rays.
+    // No thickness, lid or reverse triangles are added to the model.
+    internal void StampUprightEdges()
+    {
+        foreach(var f in WorldFaces)
+        {
+            if(!f.CastsShadow)continue;
+            int l=(int)MathF.Min(f.A.X,MathF.Min(f.B.X,f.C.X));
+            int r=(int)MathF.Max(f.A.X,MathF.Max(f.B.X,f.C.X));
+            float top=MathF.Max(f.A.Z,MathF.Max(f.B.Z,f.C.Z));
+            float foot=MathF.Min(f.A.Z,MathF.Min(f.B.Z,f.C.Z));
+            int row=rearDepth+(int)f.A.Y-1;
+            for(int x=l;x<r;x++)
+            {
+                int i=row*Width+x;
+                above[i]=MathF.Max(above[i],top);
+                underside![i]=MathF.Min(underside[i],foot);
+            }
+        }
+    }
+
     // Rasterize the same triangles through the art camera for contacts
     // and through a top-down camera for the shadow height field.
     void Raster(Facet face,bool overhead,float[]? rear=null,ShadowGaps? parts=null)
@@ -427,13 +449,14 @@ internal sealed partial class Builder
 
     internal static Structure Make(Design shape,int width,int height,int depth,Sections sections=default,int turn=0,bool closedDoor=false)
     {
-        if(shape==Design.RoomWall)return IndoorWall.Build(width,height);
+        if(IndoorWall.Model(shape))throw new InvalidOperationException("Wall placements require a source sprite");
         if(shape==Design.MapWreck)return Wreck(width,height);
         if(GorgeBridge.Model(shape))return GorgeDeck(width,height,shape==Design.MapGorgeWest);
         if(shape==Design.MapIslandTent)return IslandTent(width,height);
         if(TransportArt.IsModel(shape))return Transport(shape,width,height);
         var b=new Builder{streetWidth=width};
         var shell=Shell(shape);
+        if(shape==Design.KitchenSide)shell.Depth=FarmKitchen.Depth(height);
         // The two end tiles and at least one feed tile form a complete
         // bay. Scale that minimum profile as a unit for smaller previews.
         int feedWidth=Math.Max(48,width);

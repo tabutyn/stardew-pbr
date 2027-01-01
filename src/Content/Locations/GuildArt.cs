@@ -42,15 +42,6 @@ internal static class GuildArt
 
 internal sealed partial class Builder
 {
-    // The long side tiles form one sloping reveal, with constant elevation
-    // and normals from tile to tile. The trim is wide in the game camera
-    // because the sprite paints the inside face as well as the top edge.
-    void GuildSide(bool left)
-    {
-        if(left)Roof(0,1,0,(7,26),(16,0));
-        else Roof(0,1,0,(0,0),(9,26));
-    }
-
     // The masonry spans the far wall and the floor. The opening stays
     // clear below the lintel, with a back and shallow bed for the embers.
     void MapGuildHearth()

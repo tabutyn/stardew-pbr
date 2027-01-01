@@ -10,4 +10,10 @@
     <Compile Include="$(MSBuildThisFileDirectory)../src/Game/Maps/MapAnchors.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)../src/Game/Maps/CliffMouthMap.cs" />
   </ItemGroup>
+  <ItemGroup Condition="'$(InteriorAudit)'=='true'">
+    <Compile Include="$(MSBuildThisFileDirectory)InteriorFrame.cs" />
+    <Compile Include="$(MSBuildThisFileDirectory)../src/Game/Maps/InteriorBuilder.cs" />
+    <Compile Include="$(MSBuildThisFileDirectory)../src/Game/Maps/MapBuildings.cs" />
+    <Compile Include="$(MSBuildThisFileDirectory)../src/Game/Maps/TownSites.cs" />
+  </ItemGroup>
 </Project>

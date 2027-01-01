@@ -10,11 +10,14 @@ if(args.Length==0 || !Directory.Exists(Path.Combine(args[0],"Maps")))
     Console.Error.WriteLine("Supply the Stardew Content folder, optionally followed by map names.");
     return 2;
 }
+bool bake=args.Length==3 && args[1]=="--bake-interiors";
+bool interiors=args.Contains("--interiors");
+int rooms=0;
 bool fingerprint=args.Contains("--fingerprint");
 bool contacts=args.Contains("--contacts");
 bool claims=args.Contains("--claims");
 bool overlap=args.Contains("--overlap");
-args=args.Where(a=>a is not ("--fingerprint" or "--claims" or "--overlap" or "--contacts")).ToArray();
+args=args.Where(a=>a is not ("--interiors" or "--fingerprint" or "--claims" or "--overlap" or "--contacts")).ToArray();
 var root=Path.GetFullPath(args[0]);
 using var content=new ContentManager(new Services(),root);
 var sheets=new Dictionary<string,Sheet>(StringComparer.OrdinalIgnoreCase);
@@ -24,21 +27,30 @@ foreach(var file in Directory.EnumerateFiles(Path.Combine(root,"Maps"),"*.xnb",S
     if(Path.GetFileNameWithoutExtension(file).Contains('.'))continue;
     string key=Sheet.Key(Path.GetRelativePath(root,file)[..^4]);
     if(Sheet.Inspect(file) is { } sheet)sheets[key]=sheet;
-    else if(args.Length==1 || args.Contains(key[5..]))maps.Add(key);
+    else if(bake || args.Length==1 || args.Contains(key[5..]))maps.Add(key);
 }
+if(bake)
+{
+    RoomBake.Write(args[2],maps.Select(path=>(path,room:content.Load<xTile.Map>(path)))
+        .Where(p=>InteriorFrame.Applies(p.room,p.path[5..])).Select(p=>p.room),sheets);
+    return 0;
+}
+if(interiors)Console.Error.WriteLine($"Validated {RoomChecks.Catalog(sheets)} baked room sprites against source alpha");
 int failed=0;
-Console.WriteLine("Map\tInputs\tPixels\tFaces\tFlights\tWater\tSources"+(fingerprint?"\tGeometry":""));
+Console.WriteLine(interiors?Interiors.Header:"Map\tInputs\tPixels\tFaces\tFlights\tWater\tSources"+(fingerprint?"\tGeometry":""));
 foreach(string path in maps)
 {
     try { Audit(path,content.Load<xTile.Map>(path)); }
     catch(Exception ex){failed++;Console.Error.WriteLine($"{path} {ex}");}
 }
-Console.Error.WriteLine($"Checked {maps.Count} layouts, {failed} failures");
-return failed==0 && maps.Count>0?0:1;
+if(interiors)Console.Error.WriteLine($"Checked {RoomChecks.Sources} distinct source sprites and {RoomChecks.Views} isolated views");
+Console.Error.WriteLine($"Checked {maps.Count} layouts, "+(interiors?$"{rooms} interior inputs, ":"")+$"{failed} failures");
+return failed==0 && maps.Count>0 && (!interiors || rooms>0)?0:1;
 
 void Audit(string path,xTile.Map map)
 {
     string name=path[5..];
+    if(interiors && !InteriorFrame.Applies(map,name))return;
     int width=map.DisplayWidth/64,height=map.DisplayHeight/64;
     var back=map.GetLayer("Back");
     var objects=map.GetLayer("Buildings");
@@ -84,6 +96,20 @@ void Audit(string path,xTile.Map map)
     var input=new MapTerrain.Source(map,site,site,path,Water,Clear,farm,name=="Farm_Mining",
         name=="Island_N",name=="Island_S",name=="Island_W",name.StartsWith("Mines/Volcano"));
     int w=width*16,h=height*16;
+    if(interiors)
+    {
+        var tiles=MapTerrain.ReadSprites(input,w,h,0,0,null,out bool terraces,false,sprites);
+        var owners=new int[w*h];
+        for(int i=0;i<owners.Length;i++)if(tiles[i/w/16*width+i%w/16].Water)owners[i]=1;
+        var frame=new Frame(w,h,new byte[w*h*3],owners,new[]{new Sprite(Kind.Ground,0,0,w,h),
+            new Sprite(Kind.Water,0,0,w,h)},Array.Empty<Vector2>(),Tiles:tiles,Area:new(0,0,w,h))
+        {
+            TerrainSprites=sprites,FixedTerraces=terraces,Reconstruction=Reconstruction.Game,Profiles=new SpriteProfiles(w,h)
+        };
+        rooms++;
+        Interiors.Audit(name,map,frame,sheets);
+        return;
+    }
     Terrain Build(MapWindow area,Action<FlightDecision>? trace,bool anonymous=false)
     {
         int w=area.Width,h=area.Height;
@@ -139,6 +165,7 @@ void Audit(string path,xTile.Map map)
     }
     if(!terrain.Published)throw new InvalidDataException("Skipped world construction");
     InstanceAudit.Check(path,terrain,sprites,w,contacts);
+    SourceAudit.Check(path,terrain,sprites,contacts);
     if(name is "Farm_Island" or "Farm_Fishing")
     {
         // The same opaque cap sits over a water tile on two different maps.
@@ -154,6 +181,33 @@ void Audit(string path,xTile.Map map)
         if(sprites.Tile(73,63,"Back")!=587 || sprites.Landscape!.At(73,63).Asset!=null)
             throw new InvalidDataException("A covered ground tile acquired an invented cliff at 73,63");
         CheckCrop(new(72*16,62*16,3*16,3*16));
+        // The top-left return wraps across Front and Buildings. Back
+        // is visible through its mask, even on an otherwise level field.
+        var farmLand=sprites.Landscape!;
+        var turn=farmLand.At(1,6);
+        var corner=terrain.Instances.Where(d=>d.Offset.X==16 && d.Offset.Y-d.Offset.Z==96).ToArray();
+        // Flat ground may be coalesced into larger quads.
+        static int Coverage(Terrain.TileInstance d)
+        {
+            int covered=0;
+            foreach(var panel in d.Part.Panels)
+                covered+=(int)MathF.Round((panel.B.X-panel.A.X)*
+                    ((panel.D.Y-panel.D.Z)-(panel.A.Y-panel.A.Z)));
+            return covered;
+        }
+        if(corner.Length!=2 || !corner.Any(d=>d.Source?.Source is {Layer:"Front",Id:438} && d.Part.Panels.Length==141) ||
+            !corner.Any(d=>d.Source?.Source is {Layer:"Back",Id:175} && Coverage(d)==115) ||
+            SpriteLandscape.HorizontalGap(farmLand.At(0,6),turn)!=0 ||
+            Enumerable.Range(6,3).Any(y=>SpriteLandscape.VerticalGap(farmLand.At(1,y),farmLand.At(1,y+1))!=0))
+            throw new InvalidDataException("Lost Farm crest, backing or connected edge at 1,6");
+        for(int u=0;u<16;u++)
+        {
+            for(int row=7;row<=9;row++)Join(16+u,row*16);
+            int i=(96+u)*w+16;
+            if(terrain.GroundEdge(i-1,16,96+u,.5f)!=terrain.GroundEdge(i,16,96+u,-.5f))
+                throw new InvalidDataException($"Open west edge of Farm crest at row {u}");
+        }
+        CheckCrop(new(16,96,16,16));
         // The north exit has two opposing walls with a two-tile lane
         // between them. Test the assembled contacts and final published
         // heights, including the marked grass at source pixel (678,7).
@@ -209,6 +263,18 @@ void Audit(string path,xTile.Map map)
             var lower=terrain.GroundEdge(i,x+u,y,u-.5f).Top;
             if(Vector3.DistanceSquared(upper,lower)>1e-6f)
                 throw new InvalidDataException($"Mismatched sockets at {x+u},{y} ({upper.Z} vs {lower.Z})");
+        }
+    }
+    if(name=="Island_N")
+    {
+        // Between two turns, the end column and the side meet along
+        // the full four-tile course. Check the final surface after cuts.
+        const int x=65*16;
+        for(int y=53*16;y<57*16;y++)
+        {
+            int i=y*w+x;
+            if(terrain.GroundEdge(i-1,x,y,.5f)!=terrain.GroundEdge(i,x,y,-.5f))
+                throw new InvalidDataException($"Separated course at {x},{y}");
         }
     }
     if(name=="Railroad")

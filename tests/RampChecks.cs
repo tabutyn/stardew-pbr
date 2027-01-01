@@ -814,22 +814,31 @@ internal static class RampChecks
             Enumerable.Range(160,98).All(y=>Near(open.Height(Pixel(wide,655,y)),crop.Height(Pixel(close,655,y)))),
             "the measured timber approach dips to its first board, retains the outer shelf and meets the same low floor in a crop");
 
+        // A crop on the Beach Farm used to override #394 and #419 with
+        // a six-column side bevel. Both must use the shared sprite body.
+        var map=new TerrainSpriteMap.Builder(52,16,TerrainLayout.Outdoor);
+        for(int y=0;y<16;y++)
+        for(int x=0;x<52;x++)
+        {
+            map.Add(x,y,new("outdoorsTileSheet","Back",175,TerrainRole.Ground),sample:(_,_)=>0xff229911);
+            if(x==49 && y is >=8 and <=12)
+                map.Add(x,y,new("outdoorsTileSheet","Buildings",new[]{369,394,419,444,469}[y-8],TerrainRole.Crest),
+                    sample:(_,_)=>0xff445577);
+        }
+        var sprites=map.Finish();
         Terrain Return(int origin)
         {
             const int viewWidth=48,viewHeight=64;
             var tiles=new TileInfo[12];
-            for(int y=0;y<4;y++)tiles[y*3+1]=new(false,BeachEastReturn:origin+y*16<192);
             var frame=new Frame(viewWidth,viewHeight,new byte[viewWidth*viewHeight*3],new int[viewWidth*viewHeight],
                 new[]{new Sprite(Kind.Ground,0,0,viewWidth,viewHeight)},Array.Empty<Vector2>(),Tiles:tiles,
-                Area:new(768,origin,viewWidth,viewHeight)){Reconstruction=Reconstruction.Game,FixedTerraces=true};
+                Area:new(768,origin,viewWidth,viewHeight)){Reconstruction=Reconstruction.Game,TerrainSprites=sprites};
             return new Terrain(frame,tiles);
         }
         var fullReturn=Return(144);
         var clippedReturn=Return(160);
-        int covered=26;
-        check(fullReturn.IsFace(16*48+covered) && clippedReturn.IsFace(covered) &&
-            Near(fullReturn.Height(16*48+covered),clippedReturn.Height(covered)) &&
-            Near(clippedReturn.Height(covered),57.77778f) && Near(clippedReturn.Height(20),60),
-            "the Beach Farm approach return keeps its bevel and shelf height when the previous crest is outside the camera");
+        check(Enumerable.Range(16,16).All(x=>Near(fullReturn.Height(16*48+x),clippedReturn.Height(x))) &&
+            Near(clippedReturn.Height(30)-clippedReturn.Height(31),SpriteTile.Rise),
+            "the Beach Farm shelf uses the same whole-texel cut with its crest outside the camera");
     }
 }

@@ -13,7 +13,7 @@ internal sealed class RoomPerimeter
 
     // Callbacks return -1 for empty cells and for tiles from other sheets.
     internal static RoomPerimeter Read(Family family,int width,int height,
-        Func<int,int,int> front,Func<int,int,int> buildings,Func<int,int,bool> paper)
+        Func<int,int,int> front,Func<int,int,int> buildings,Func<int,int,bool> paper,bool timberHeader=false)
     {
         var result=new RoomPerimeter();
         bool animal=family==Family.Animal,stone=family==Family.Stone;
@@ -34,7 +34,7 @@ internal sealed class RoomPerimeter
 
         // Measure one full painted course, from under the rear trim to the
         // last wall row. Equipment and doors can hide individual columns.
-        int rows=0;
+        int rows=timberHeader?3:0;
         for(int y=0;y<height-1;y++)
         for(int x=1;x<width-1;x++)
         {

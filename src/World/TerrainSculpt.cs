@@ -86,22 +86,24 @@ internal sealed record TerrainSculpt(int Version,Dictionary<string,TerrainSculpt
 
     static SpriteTile.Piece Sculpt(SpriteTile.Piece original,float[] delta,Interior? paint)
     {
-        var vertices=new Vector3[289];
+        // Several independent vertices can project to the same brush
+        // sample. Move each along the ray and keep the baked topology.
+        var vertices=(Vector3[])original.Model.Vertices.Clone();
+        var indices=original.Model.Indices;
+        for(int i=0;i<vertices.Length;i++)
+        {
+            var v=vertices[i];
+            int x=(int)MathF.Round(v.X),y=(int)MathF.Round(v.Y-v.Z);
+            float shift=delta[y*17+x];
+            vertices[i]=v+new Vector3(0,shift,shift);
+        }
         var cells=new Terrain.BankCell[256];
         var panels=new SpriteTile.Panel[256];
-        var indices=new int[1536];
-        for(int i=0;i<289;i++)
-        {
-            int x=i%17,y=i/17;
-            var c=original.Cell(Math.Min(x,15),Math.Min(y,15));
-            float z=(y<16?x<16?c.A:c.B:x<16?c.D:c.C)+delta[i];
-            vertices[i]=new(x,y+z,z);
-        }
         for(int i=0;i<256;i++)
         {
-            int j=i+i/16,k=6*i;
-            var a=vertices[j];var b=vertices[j+1];var c=vertices[j+18];var d=vertices[j+17];
-            indices[k]=indices[k+3]=j;indices[k+1]=j+1;indices[k+2]=indices[k+4]=j+18;indices[k+5]=j+17;
+            int k=6*i;
+            var a=vertices[indices[k]];var b=vertices[indices[k+1]];
+            var c=vertices[indices[k+2]];var d=vertices[indices[k+5]];
             var cell=cells[i]=new(a.Z,b.Z,c.Z,d.Z);
             panels[i]=new(a,b,c,d,cell.Normal,original.Panels[i].RockSide);
         }

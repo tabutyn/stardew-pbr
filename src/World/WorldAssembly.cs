@@ -103,7 +103,36 @@ internal sealed partial class WorldAssembly : WorldPrimitives
                     Quad(at+MineShaftMouth.Square(k),at+MineShaftMouth.Square(k+1),
                         at+MineShaftMouth.Lip(k+1),at+MineShaftMouth.Lip(k),Vector3.UnitZ);
             }
-            bool BackdropAt(int x,int y)=>removed?.Contains(y*w+x)==true || land.Instanced(x,y) || backdrop && land.OrbitBackdropAt(x,y) || Fitted(x,y);
+            // Publish native interior floors tile by tile. A board under a
+            // wall keeps its whole horizontal mesh, including its hidden end.
+            // Water, stairs and other non-planar supports retain their own bodies.
+            bool[]? roomFloor=null;
+            if(scene.Frame.World.RoomTiles.Count!=0 && scene.Frame.World.MineWallPaint==null)
+            {
+                roomFloor=new bool[w*h];
+                foreach(var piece in scene.Frame.World.RoomTiles.Values)
+                {
+                    if(piece.Layer!="Back" || piece.Standing || piece.Trim!=null || piece.Asset.Faces.Length==0)continue;
+                    int left=piece.X*16-area.X,top=piece.Y*16-area.Y;
+                    if(left<0 || top<0 || left+16>w || top+16>h || land.Tile(left,top).Water)continue;
+                    bool exposed=false,plane=true;
+                    for(int row=0;row<16 && plane;row++)
+                    for(int col=0;col<16;col++)
+                    {
+                        int x=left+col,y=top+row,j=y*w+x;
+                        if(land.Height(j)!=0 || land.IsFace(j) || land.IsRamp(j) || land.HasCorners(j) || land.Instanced(x,y))
+                        {plane=false;break;}
+                        if(!backdrop || !land.OrbitBackdropAt(x,y))exposed=true;
+                    }
+                    if(!plane || !exposed)continue;
+                    var at=new Vector3(left,top+16,0);
+                    var faces=piece.Asset.Faces;
+                    for(int i=0;i<faces.Length;i+=2)
+                        Quad(at+faces[i].A,at+faces[i].B,at+faces[i].C,at+faces[i+1].B,Vector3.UnitZ);
+                    for(int row=0;row<16;row++)Array.Fill(roomFloor,true,(top+row)*w+left,16);
+                }
+            }
+            bool BackdropAt(int x,int y)=>roomFloor?[y*w+x]==true || removed?.Contains(y*w+x)==true || land.Instanced(x,y) || backdrop && land.OrbitBackdropAt(x,y) || Fitted(x,y);
             bool Fitted(int x,int y)=>land.CoastAt(x,y)!=null;
             var runs=new Dictionary<(int,int,float,bool),int>();
             var inclinedRuns=new Dictionary<(int,int,float,float),int>();
@@ -140,20 +169,6 @@ internal sealed partial class WorldAssembly : WorldPrimitives
                     var cell=land.Corners(i);
                     float topRight=cell.B,bottomRight=cell.C;
                     x++;
-                    if(land.GradedCourse(i) && land.ReturnDetail(i) is { } parts)
-                    {
-                        for(int j=0;j<parts.Length;j++)
-                        {
-                            var part=parts[j];
-                            float l=first+j/(float)parts.Length,r=first+(j+1)/(float)parts.Length;
-                            // Each part spans a fraction of a projected pixel.
-                            var n=part.Normal;
-                            n.X*=parts.Length;
-                            Quad(new(l,y+part.A,part.A),new(r,y+part.B,part.B),
-                                new(r,y+1+part.C,part.C),new(l,y+1+part.D,part.D),Vector3.Normalize(n));
-                        }
-                        continue;
-                    }
                     bool across=land.CrossGrade(i) && cell.A==cell.D && cell.B==cell.C;
                     if(across)
                     {
@@ -187,7 +202,7 @@ internal sealed partial class WorldAssembly : WorldPrimitives
                     {
                         while(x<w && !BackdropAt(x,y) &&
                             (land.CrossGrade(y*w+x) || land.GradedCourse(y*w+x)) &&
-                            land.ReturnDetail(y*w+x)==null && land.Corners(y*w+x)==cell)x++;
+                            land.Corners(y*w+x)==cell)x++;
                     }
                     var a=new Vector3(first,y+cell.A,cell.A);
                     var b=new Vector3(x,y+topRight,topRight);

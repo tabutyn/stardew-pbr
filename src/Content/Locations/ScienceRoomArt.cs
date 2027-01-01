@@ -84,11 +84,6 @@ internal static class ScienceRoomArt
 
 internal sealed partial class Builder
 {
-    void MapScienceWall()
-    {
-        Box(0,100,0,5,0,43);
-    }
-
     void MapScienceCounter(Design shape)
     {
         float width=shape switch{Design.MapScienceCounter=>64,Design.MapScienceLab=>96,Design.MapScienceLabSide=>16,_=>64};

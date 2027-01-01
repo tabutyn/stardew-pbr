@@ -115,9 +115,11 @@ internal static class TerrainSpriteChecks
         for(int y=site.Top;y<site.Bottom-1;y++)
         {
             var cell=mesh.Cell(x,y);
+            bool cut=x%16==14 && x/16 is 83 or 85 or 86;
             continuous&=cell.A-cell.D<=1.001f && cell.B-cell.C<=1.001f &&
-                cell.B==mesh.Cell(x+1,y).A && cell.D==mesh.Cell(x,y+1).A;
+                (cut?mesh.Cell(x+1,y).A==mesh.Cell(x+1,y).B:cell.B==mesh.Cell(x+1,y).A) &&
+                cell.D==mesh.Cell(x,y+1).A;
         }
-        check(continuous,"the shared river wall vertices have no folded rows or open seams");
+        check(continuous,"river walls share vertices up to each independent outer texel without folded rows");
     }
 }

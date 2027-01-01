@@ -16,7 +16,7 @@ internal sealed partial class Terrain
     internal static bool SiteOwned(TileInfo t)=>t.SiteSurface || t.MineCeiling || t.CliffOpening || t.GorgeBed ||
         t.QuarryLanding || t.WestGorgeLanding || t.QuarryShoulder || t.GorgeSpur || t.QuarryEastSide ||
         t.NativeGrade!=null || t.NativeWalk!=null || t.BusStopBluff || t.BeachPier || t.TunnelSide!=0 ||
-        t.MeadowCliff || t.MeadowCreek || t.BeachEastReturn || t.WildernessRim || t.RiverlandRim!=0 ||
+        t.MeadowCliff || t.MeadowCreek || t.WildernessRim || t.RiverlandRim!=0 ||
         t.TrackSupport!=0 || t.WildernessPerimeter || t.HilltopCreek || t.HilltopShoulder ||
         t.GroveTerrace || t.GroveEastShelf || t.GroveSand || t.MeadowBridge || t.MeadowBridgeLanding ||
         t.FourCornersPond || t.FourCornersWest || t.FourCornersCenter ||
@@ -216,6 +216,7 @@ internal sealed partial class Terrain
     // Soil behind a return is part of the stair landing. Its plan-space
     // heights come from the same physical support used by the exposed path.
     readonly Dictionary<int,BankCell> landingSoil=new();
+    readonly Dictionary<int,float> landingFeet=new();
     internal IReadOnlyDictionary<int,BankCell> LandingSoil=>landingSoil;
     internal readonly List<TileInstance> Instances=new();
     bool[]? instanced;
@@ -356,6 +357,11 @@ internal sealed partial class Terrain
                     // paint on the approach still has a walkable floor.
                     bool ground=run.HasValue && asset?.Boundary is { } boundary &&
                         (boundary.Rear || boundary.South>=0);
+                    // A solid lip can be painted across the stair opening.
+                    // Keep its indexed surface and the approach's independent support.
+                    if(run is { } approachRun && asset?.Boundary is {Rear:true} lipEdge &&
+                        y-top<lipEdge.FirstUpper(x-left) && part.Layer.Tile.Barrier)
+                        landingFeet[i]=approachRun.Surface(x+area.X,y+area.Y).Bottom;
                     if(part.Stair && (!ground || y+area.Y>=run!.Value.Top) &&
                         a.A==a.B && a.C==a.D && (a.A>a.D || a.A==a.D && a.A>0 &&
                             world.OnStep(tx,ty,y+area.Y)))SetIncline(i,level+a.A,level+a.D);
@@ -381,7 +387,7 @@ internal sealed partial class Terrain
                     if(Bank(i) || Bank(i-w) || Plank(i) || Plank(i-w) || distance[i]!=0 || distance[i-w]!=0)continue;
                     float shelf=run.HasValue?GroundEdge(i,x,y,-.5f).Top.Z:z+SpriteTile.Rise;
                     if(!run.HasValue && Height(i)!=shelf)continue;
-                    float lower=HasCorners(i-w)?Corners(i-w).Bottom:Height(i-w);
+                    float lower=landingFeet.TryGetValue(i-w,out float foot)?foot:HasCorners(i-w)?Corners(i-w).Bottom:Height(i-w);
                     if(lower>=shelf)continue;
                     stairShoulderBacks[i]=(int)MathF.Round(shelf);
                     if(run is { } landingRun && frame.TerrainSprites!.BackFloor(tx,ty)!=null)

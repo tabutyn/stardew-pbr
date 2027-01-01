@@ -117,7 +117,6 @@ internal sealed partial class Terrain
             {
                 float Side(int u,int v)=>TownTerraces.WestHeight(col+u,row+v);
                 var side=new BankCell(Side(0,0),Side(1,0),Side(1,1),Side(0,1));
-                returnDetail.Remove(i);
                 SetTownCell(x,y,side,Math.Abs(side.A-side.B)>1 || Math.Abs(side.D-side.C)>1);
                 continue;
             }

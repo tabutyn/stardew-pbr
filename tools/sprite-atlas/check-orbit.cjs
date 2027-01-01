@@ -18,6 +18,9 @@ async function view(yaw,changes={},rebuild=false){
   const req={map:'Farm',season:0,changes:{},width:480,height:320,zoom:6,pitch:30,
     x:56,y:88,anchorX:240,anchorY:160,yaw:0,terrainOnly:true};
   const {layers}=await (await post('/terrain',req)).json();
+  const crest=Buffer.from(layers.cuts[6*80+1],'base64');
+  for(const [name,count] of [['Front',141],['Back',115]])
+    assert.equal(crest.filter(x=>x===layers.names.indexOf(name)+1).length,count,"Farm (1,6) "+name);
   const mask=Buffer.from(layers.cuts[22*80+2],'base64');
   for(const [name,count] of [['Buildings',81],['Front',168],['Back',7]]){
     const id=layers.names.indexOf(name)+1;
@@ -32,6 +35,16 @@ async function view(yaw,changes={},rebuild=false){
   // Use the real renderer for editing. An unsaved preview must never
   // overwrite the frame the map is still using for clicks.
   const draft={version:1,tiles:{},edges:[],corners:[]};
+  for(const solo of [true,false]){
+    const r=await post('/render',{...req,x:24,y:104,draft,tileX:1,tileY:6,layer:'Front',solo});
+    assert.equal(r.headers.get('X-Model'),'outdoorsTileSheet#438');
+    const picks=new Uint16Array(await r.arrayBuffer(),4*req.width*req.height);
+    const cells=new Set();
+    for(const hit of picks)if(hit)cells.add((hit&511)-1);
+    assert.equal(cells.size,141);
+    for(const k of cells)assert.equal(layers.names[crest[k]-1],'Front');
+  }
+  console.log('PASS #438 Front picks and Back coverage at Farm (1,6) in both editor views');
   async function brush(options){
     const r=await post('/render',{...req,draft,tileX:3,tileY:5,layer:'Buildings',...options});
     assert.equal(r.headers.get('X-Model'),'outdoorsTileSheet#296');

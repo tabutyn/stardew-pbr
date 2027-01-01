@@ -154,16 +154,6 @@ internal sealed partial class Builder
         Box(w*.23f,w*.77f,d,d+23,3,MuseumArt.TableTop);
     }
 
-    void MapMuseumWall(bool divider)
-    {
-        if(divider)
-        {
-            Roof(1,256,0,(5,1),(9,28),(23,28),(27,1));
-            return;
-        }
-        Box(1,255,10,13,0,59);
-    }
-
     void MapMuseumShelf()
     {
         Box(1,111,0,14,0,4);

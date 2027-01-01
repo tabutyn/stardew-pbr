@@ -7,22 +7,30 @@ internal static class ArchitecturalReliefChecks
     internal static void Run(Action<bool,string> check)
     {
         const int w=80,h=112,front=48;
-        var wall=new Sprite(Kind.Prop,8,16,64,32,front,1,Design.RoomWall);
+        var world=new WorldGeometry();
+        var sprites=new List<Sprite>{new(Kind.Ground,0,0,w,h)};
+        for(int dy=1;dy>=0;dy--)
+        for(int dx=1;dx<=4;dx++)
+        {
+            int col=dx%4;
+            world.RoomParts[sprites.Count]=new(RoomSprite.Get(new("walls_and_floors",16,dy*16)),col,1+dy,"Back",new(8,16,72,48));
+            sprites.Add(new(Kind.Prop,8+col*16,16+dy*16,16,16,Design:Design.RoomWall,Level:(1-dy)*16));
+        }
         var owners=new int[w*h];
         var rgb=new byte[w*h*3];
         for(int y=0;y<h;y++)
         for(int x=0;x<w;x++)
         {
             int i=y*w+x;
-            if(y>=16 && y<front && x>=8 && x<72)owners[i]=1;
+            if(y>=16 && y<front && x>=8 && x<72)owners[i]=(y<32?4:0)+((x-8)/16+3)%4+1;
             // The plank seam continues across wall and floor. A separate
             // horizontal joint checks the change of tangent at the foot.
             rgb[i*3]=(byte)(x==32 || y==28 || y==80?40:165);
             rgb[i*3+1]=30;
             rgb[i*3+2]=24;
         }
-        var frame=new Frame(w,h,rgb,owners,new[]{new Sprite(Kind.Ground,0,0,w,h),wall},Array.Empty<Vector2>())
-            {Indoors=true,Reconstruction=Reconstruction.Game};
+        var frame=new Frame(w,h,rgb,owners,sprites.ToArray(),Array.Empty<Vector2>())
+            {World=world,Indoors=true,Reconstruction=Reconstruction.Game};
         var room=new Scene(frame);
         var flat=new Scene(frame with {Rgb=new byte[rgb.Length]});
         var camera=frame.Reconstruction;
