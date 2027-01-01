@@ -32,7 +32,7 @@ internal static unsafe class CompositeChecks
             "orb preferences persist with bounded size and independent power");
     }
 
-    internal static void Hardware(Action<bool,string> check,bool bench,string[]? study=null,bool timings=false)
+    internal static void Hardware(Action<bool,string> check,bool bench,string[]? study=null,bool timings=false,bool panelsOnly=false)
     {
         using var host=new ShadowContext(legacy:OperatingSystem.IsMacOS() && Environment.GetEnvironmentVariable("PBR_TEST_CORE")!="1");
         host.Begin();
@@ -59,6 +59,11 @@ internal static unsafe class CompositeChecks
             using var gpu=new ShadowDevice(new ShadowContext(share:true));
             gpu.InitializeComposite();
             Console.WriteLine($"Shared compositor on {gpu.Renderer}");
+            if(panelsOnly)
+            {
+                PanelChecks.Run(gpu,dest.Color,check);
+                return;
+            }
             if(study!=null)
             {
                 if(study.Length>=2 && study[1]=="energy")SurfaceLightChecks.Run(gpu,dest.Color,Read,check);

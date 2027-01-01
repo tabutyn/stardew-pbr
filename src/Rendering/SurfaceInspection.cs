@@ -40,10 +40,14 @@ internal sealed unsafe partial class ShadowDevice
     }
     // Project actual resident samples, with an optional depth peel to inspect
     // overlapping objects. Only read a sheet when a new result is available.
+    // Sender attachments group fronts and backs. Match VolumeShader.senderUV.
+    static int SenderIndex(int i)=>i/(2*ProbeSolids.Row)*(2*ProbeSolids.Row)+
+        i/2%ProbeSolids.Row+i%2*ProbeSolids.Row;
     SiteReading ReadSite(int id,Vector4 material)
     {
         int x=id%poseLight.W,y=id/poseLight.W;
-        Vector4 Read(Image img)=>ReadLight(img,1,1,y,x)[0];
+        Vector4 Read(Image img)=>ReadLight(img,1,1,y,
+            img==baseSites || img==gelSites || img==sunFilter?SenderIndex(x):x)[0];
         static Vector3 RGB(Vector4 c)=>new(c.X,c.Y,c.Z);
         Vector4 direct=Read(directSites),local=Read(baseSites);
         Vector3 transmission=spectral?RGB(Read(sunFilter)):new(local.W);
@@ -108,7 +112,7 @@ internal sealed unsafe partial class ShadowDevice
         if(hasGel && SiteValue==SiteValue.Incoming)
         {
             var local=ReadLight(gelSites,img.W,img.H);
-            for(int i=0;i<local.Length;i++)values![i]+=(local[i] with {W=0})*GelWeight;
+            for(int i=0;i<local.Length;i++)values![i]+=(local[SenderIndex(i)] with {W=0})*GelWeight;
         }
         var pixels=new Vector4[len];
         for(int i=0;i<len;i++)

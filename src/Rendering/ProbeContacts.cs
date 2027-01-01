@@ -49,8 +49,15 @@ internal sealed partial class ProbeSolids
     // than the full mesh envelope needed by directional shadow maps.
     internal Vector3 PanelMin {get;private set;}
     internal Vector3 PanelMax {get;private set;}
+    internal Vector3 FurnitureMin {get;private set;}
+    internal Vector3 FurnitureMax {get;private set;}
     void PanelChange(PoseSites group)
     {
+        if(group.Id < -1)
+        {
+            FurnitureMin=Vector3.Min(FurnitureMin,group.Low);
+            FurnitureMax=Vector3.Max(FurnitureMax,group.High);
+        }
         PanelMin=Vector3.Min(PanelMin,group.Low);
         PanelMax=Vector3.Max(PanelMax,group.High);
     }
@@ -191,7 +198,7 @@ internal sealed partial class ProbeSolids
         float gain=lamp==null?0:CeilingPanel.Gain(data.Sky)*lamp.Power*.01f;
         if(moving!=null && !NewPose(data) && fixture==lamp && gain==power)return false;
         ChangedMin=new(float.PositiveInfinity);ChangedMax=new(float.NegativeInfinity);
-        PanelMin=ChangedMin;PanelMax=ChangedMax;
+        PanelMin=FurnitureMin=ChangedMin;PanelMax=FurnitureMax=ChangedMax;
         PoseOnly=moving!=null && fixture==lamp && gain==power;
         Epoch++;
         addingLive=true;
@@ -283,7 +290,7 @@ internal sealed unsafe partial class ShadowDevice
     IEnumerable<Image> SurfaceMaps()
     {
         yield return linkRead;yield return linkWrite;yield return linkEpochs;
-        yield return affectedLights;yield return panelMasks;yield return panelRays;yield return rayIndex;yield return panelList;yield return areaSites;yield return areaDirections;yield return gelSites;yield return sunFilter;
+        yield return affectedLights;yield return panelMasks;yield return panelMoments;yield return actorDirectory;yield return panelRays;yield return rayIndex;yield return panelList;yield return areaSites;yield return areaDirections;yield return gelSites;yield return sunFilter;
         yield return primary.Solids;yield return primary.Paint;yield return primary.Light;
         yield return secondary.Solids;yield return secondary.Paint;yield return secondary.Light;
         yield return baseSites;yield return directSites;yield return incomingSites;yield return nextIncoming;yield return cameraSites;
@@ -550,6 +557,9 @@ internal sealed unsafe partial class ShadowDevice
     bool hasScatterDepth,hasGel;
     readonly Image gelSites=new(){Half=true};
     int panelRevision=-1;
+    // A completed result can be reused even when the geometric cache
+    // does not fit or shadows were disabled.
+    (ProbeSolids Owner,int Props,int Layout,bool Shutters) panelResult;
     bool panelRelief,panelShadows;
     int gatheredCycle=-1,gatheredLayout=-1,gatheredHeight=-1,gatheredEpoch;
     WeakReference<ProbeSolids>? gatheredSource;
@@ -572,15 +582,14 @@ internal sealed unsafe partial class ShadowDevice
     bool LightPanels(GpuFrame data,SurfaceSheet sheet,bool local,ProbeSolids map)
     {
         if(!data.Fixtures.Any(e=>e.Ceiling))return false;
-        bool compatible=!AuditFullPanels && panelRelief==data.Settings.NormalMaps && panelShadows==data.Shadows &&
-            (!data.Shadows || panelShutters==data.Sky.Shutters) &&
+        var key=(map,map.PanelProps,map.Layout,data.Shadows && data.Sky.Shutters);
+        bool compatible=!AuditFullPanels && panelResult==key &&
+            panelRelief==data.Settings.NormalMaps && panelShadows==data.Shadows &&
             areaSites.H==sheet.Light.H && SamePanels(previousFixtures,data.Fixtures);
         if(compatible && panelRevision==sheet.Revision)return true;
         bool partial=compatible && local && panelRevision==sheet.Revision-1;
         // Include one voxel on each side for cell traversal and receiver bias.
         partial&=map.PanelMin.X<=map.PanelMax.X;
-        V3("panelMin",partial?map.PanelMin-new Vector3(2):Vector3.One);
-        V3("panelMax",partial?map.PanelMax+new Vector3(2):Vector3.Zero);
         panelRelief=data.Settings.NormalMaps;panelShadows=data.Shadows;
         var lamp=data.Settings.Ceiling;
         var room=data.World!;
@@ -596,12 +605,17 @@ internal sealed unsafe partial class ShadowDevice
         int samples=Math.Clamp(48/(lamp.Grid*lamp.Grid),8,48);
         four(V("panelInfo"),sources.Length,room.PanelHeight,(int)lamp.Shape,samples);
         bool masked=PreparePanelMasks(data,map,sheet.Light.W,sources,samples);
-        V3("panelRGB",lamp.Color*(MountedPanel.ReferenceFlux*lamp.Power*.01f*CeilingPanel.Gain(data.Sky)/MathF.PI));
-        if(masked)TracePanelRays(map,sources,samples,room.PanelHeight,partial);
-        else V3("rayLayout",default);
-        number(V("stage"),8);
-        DrawProbe(0,0,sheet.Light.W,sheet.Light.H,-1,areaSites,areaDirections);
-        VolumeBind(6,null);VolumeBind(13,null);VolumeBind(14,null);
+        V3("panelMin",partial?map.PanelMin-new Vector3(2):Vector3.One);
+        V3("panelMax",partial?map.PanelMax+new Vector3(2):Vector3.Zero);
+        var color=lamp.Color*(MountedPanel.ReferenceFlux*lamp.Power*.01f*CeilingPanel.Gain(data.Sky)/MathF.PI);
+        V3("panelRGB",color);
+        if(!masked || !DrawPanelJobs(map,sources,samples,room.PanelHeight,partial,color))
+        {
+            V3("rayLayout",default);
+            number(V("stage"),8);
+            DrawProbe(0,0,sheet.Light.W,map.Rows,-1,areaSites,areaDirections);
+        }
+        VolumeBind(6,null);VolumeBind(12,null);VolumeBind(13,null);VolumeBind(14,null);
         // Re-render the very same sheet for the test. Toggling shadows
         // first rebuilds the sheet and can permute the lamp and body slots.
         if(AuditPanelSides!=null && masked)
@@ -612,6 +626,7 @@ internal sealed unsafe partial class ShadowDevice
             {
                 int w=areaSites.W,h=map.Rows;
                 AuditPanelSides(map,ReadLight(areaSites,w,h),ReadLight(areaDirections,w,h));
+                number(V("stage"),8);
                 V3("rayLayout",default);V3("panelCache",default);
                 V3("panelMin",Vector3.One);V3("panelMax",default);
                 Unit(9);
@@ -621,6 +636,7 @@ internal sealed unsafe partial class ShadowDevice
             }
             finally{DiscardImage(flux);DiscardImage(directions);}
         }
+        panelResult=key;
         panelRevision=AuditFullPanels?-1:sheet.Revision;
         return true;
     }
@@ -708,7 +724,8 @@ internal sealed unsafe partial class ShadowDevice
             // visibility link longer. Bound this work independently of
             // the local return so motion stays responsive during a sweep.
             int rows=patches!=null && map.Rows>512?16:48;
-            if(PaceVolume)rows=ReturnRows(rows,gatherCost,sliceBudget);
+            if(PaceVolume)rows=roomReturn?TraceRows(2*rows,0,gatherCost,GlobalBudget):
+                ReturnRows(rows,gatherCost,GlobalBudget);
             int end=PaceVolume?Math.Min(receiveRow+rows,map.Rows):
                 map.Rows<=512?map.Rows:Math.Min(receiveRow+ReceiveBatch,map.Rows);
             if(end>receiveRow)

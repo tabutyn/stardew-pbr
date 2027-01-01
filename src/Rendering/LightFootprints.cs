@@ -42,7 +42,9 @@ internal sealed unsafe partial class ShadowDevice
 {
     readonly LightFootprints footprints=new();
     readonly Image affectedLights=new(){Scalar=true};
-    const int InlineLamps=16;
+    // Larger unions share one world-space lookup, including the swept
+    // footprints of props inside a moving sun projection.
+    const int InlineLamps=4;
     Vector3[] dirtyLamps=new Vector3[InlineLamps];
     internal int FootprintUploads {get;private set;}
 

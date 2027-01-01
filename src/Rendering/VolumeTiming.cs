@@ -28,6 +28,20 @@ internal sealed unsafe partial class ShadowDevice
     internal bool PaceVolume {get;set;}
     double gatherCost;
     double sliceBudget=4;
+    // A floor slice is much denser than an empty slice in the same level.
+    // Learn the cost at each height across complete sweeps. These estimates
+    // only partition work, never change the set of rays or parent samples.
+    double[] planeCosts=Array.Empty<double>();
+    static double Estimate(double prior,double cost)=>prior<=0?cost:
+        cost>prior?cost:.45*prior+.55*cost;
+    double PlaneCost(int level)
+    {
+        if(planeCosts.Length!=GridSteps)planeCosts=new double[GridSteps];
+        return Math.Max(stripCost[level],planeCosts[volumePass]);
+    }
+    internal static double RoomBudget(double budget)=>Math.Max(3.4,budget-.6);
+    double GlobalBudget=>roomReturn && volumeReady?RoomBudget(sliceBudget):sliceBudget;
+
     internal double LastReturnMs {get;private set;}
     // Direct shadows and one due local update always come first. Only
     // change how many rows of the pinned global snapshot are submitted.
@@ -93,6 +107,8 @@ internal sealed unsafe partial class ShadowDevice
                 gatherCost=gatherCost==0?cost:Math.Max(.7*gatherCost,.4*gatherCost+.6*cost);
                 continue;
             }
+            if((uint)stamp.Step<planeCosts.Length)
+                planeCosts[stamp.Step]=Estimate(planeCosts[stamp.Step],cost);
             ref double previous=ref stripCost[stamp.Level];
             // React faster to a slowdown than a speedup. Empty bands
             // must not immediately drive the next trace to a full page.
