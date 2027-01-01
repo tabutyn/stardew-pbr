@@ -25,6 +25,8 @@ internal readonly record struct RoomKey(string Sheet,int Columns,int Tile)
     public override string ToString()=>Sheet+"#"+Tile;
 }
 
+internal readonly record struct FloorEdge(int Rows);
+
 internal sealed class RoomSprite
 {
     internal readonly RoomKey Key;
@@ -49,6 +51,20 @@ internal sealed class RoomSprite
             model.StampUprightEdges();
             return model;
         });
+    }
+
+    // A recessed threshold exposes just the leading rows of the
+    // existing board. Its UV origin and the native Back remain fixed.
+    readonly Dictionary<FloorEdge,Facet[]> ends=new();
+    internal Facet[] End(FloorEdge edge)
+    {
+        if(!Full || edge.Rows is <=0 or >=16)throw new ArgumentException("Invalid floor end");
+        lock(ends)
+        {
+            if(ends.TryGetValue(edge,out var part))return part;
+            Vector3 Cut(Vector3 p)=>p with {Y=Math.Min(p.Y,edge.Rows-16)};
+            return ends[edge]=Floor.Select(f=>new Facet(Cut(f.A),Cut(f.B),Cut(f.C),f.Normal,f.CastsShadow)).ToArray();
+        }
     }
 
     void ClipFloor(BinaryReader reader)
@@ -186,8 +202,9 @@ internal sealed class RoomSprite
 // an existing object. Only placement changes. Cell coordinates are global.
 internal readonly record struct RoomFixture(Design Model,int Left,int Top);
 internal readonly record struct RoomPiece(RoomSprite Asset,int X,int Y,string Layer,
-    IndoorWall.Span? Course=null,IndoorWall.Trim? Trim=null,RoomFixture? Fixture=null,uint[]? Backing=null,RoomFold.Panel? Fold=null)
+    IndoorWall.Span? Course=null,IndoorWall.Trim? Trim=null,RoomFixture? Fixture=null,uint[]? Backing=null,RoomFold.Panel? Fold=null,FloorEdge? Edge=null)
 {
+    internal Facet[] Floor=>Edge is { } edge?Asset.End(edge):Asset.Floor;
     internal int Level=>Course is { } wall?wall.Bottom-16*(Y+1)+Asset.Inset:0;
     internal bool Standing=>Fold!=null || Course!=null && Asset.Faces.Length!=0;
     internal Structure Panel=>Fold?.Solid??Asset.Upright;
@@ -222,7 +239,7 @@ internal readonly record struct RoomDraw(RoomPiece Piece,Facet[] Faces,Vector3 O
                 throw new InvalidDataException($"Missing fixture owner {fixture} for {piece.Asset.Key}");
             return new(piece,mesh.WorldFaces,WorldPrimitives.Placement(p,scene.Support(p)+p.Lift),id);
         }
-        return new(piece,piece.Layer=="Back"?piece.Asset.Floor:piece.Asset.Faces,origin,-1);
+        return new(piece,piece.Layer=="Back"?piece.Floor:piece.Asset.Faces,origin,-1);
     }
 
     internal (Vector3 Center,float Diameter) Bounds()

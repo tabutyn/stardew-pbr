@@ -9,6 +9,7 @@ internal sealed class RoomPerimeter
     internal readonly Dictionary<(int X,int Y),IndoorWall.Span> Faces=new();
     internal readonly HashSet<(int X,int Y)> Behind=new();
     internal readonly HashSet<(int X,int Y)> Partitions=new();
+    internal readonly Dictionary<(int X,int Y),FloorEdge> Thresholds=new();
 
     // A complete rim can surround a room within a larger drawing.
     // Trace the exterior only around closed outlines. A missing return
@@ -263,6 +264,10 @@ internal sealed class RoomPerimeter
             if(logs && y==height-1 && (left || right))top+=serviceGap;
             bool hidden=!rear && result.Behind.Contains((x,y));
             int setback=south?frontDepth+(y==height-2?serviceGap:0):0;
+            // Recessing the sill exposes the top of the next Back
+            // stamp, even where Front paints the entire tile black.
+            if(setback>frontDepth && side==IndoorWall.Side.Front)
+                result.Thresholds[(x,y+1)]=new(setback-frontDepth);
             int straight=animal && id==8 && Tile(x,y+1)==0 && Tile(x,y-1)==4?-16:
                 animal && id==0 && Tile(x,y-1)==8 && Tile(x,y+1)==4?16:0;
             IndoorWall.Board? board=null;

@@ -129,7 +129,7 @@ internal sealed partial class WorldAssembly : WorldPrimitives
                     }
                     if(!plane || !exposed)continue;
                     var at=new Vector3(left,top+16,0);
-                    var faces=piece.Asset.Floor;
+                    var faces=piece.Floor;
                     for(int i=0;i<faces.Length;i+=2)
                         Quad(at+faces[i].A,at+faces[i].B,at+faces[i].C,at+faces[i+1].B,faces[i].Normal);
                     // The last visible water texel projects north of a

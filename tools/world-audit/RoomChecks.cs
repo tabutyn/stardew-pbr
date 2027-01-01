@@ -7,7 +7,7 @@ internal static class RoomChecks
 {
     static readonly HashSet<RoomKey> checkedSources=new();
     static readonly HashSet<(RoomKey,string)> isolated=new();
-    internal static int TrimJoints,PanelSeats,TexturedTops,TexturedSides,ExtendedFloors;
+    internal static int TrimJoints,PanelSeats,TexturedTops,TexturedSides,ExtendedFloors,Thresholds;
     internal static int Sources=>checkedSources.Count;
     internal static int Views=>isolated.Count;
 
@@ -352,6 +352,22 @@ internal static class RoomChecks
                 }
                 var draw=RoomDraw.Select(scene,piece);
                 if(draw.Faces.Length==0)Fail("missing triangles");
+                if(piece.Edge is { } threshold)
+                {
+                    int end=y*16+threshold.Rows;
+                    if(draw.Faces!=piece.Floor || draw.Faces.Length!=2 ||
+                        !mesh.Ground.Any(q=>q.A==new Vector3(x*16,y*16,0) && q.C==new Vector3(x*16+16,end,0)))
+                        Fail("recessed sill lost its floor");
+                    for(int j=0;j<threshold.Rows;j++)
+                    for(int i=0;i<16;i++)
+                    {
+                        int p=(16*y+j)*frame.Width+x*16+i;
+                        if(frame.World.OrbitMatte?[p]!=false ||
+                            frame.Underlay?[p]!=BitConverter.ToUInt32(art.Bytes,4*((v+j)*art.Width+u+i)))
+                            Fail("missing floor paint at recessed sill");
+                    }
+                    Thresholds++;
+                }
                 if(piece.Role=="Fixture" && (draw.Owner<2 || draw.Faces!=scene.Proxies[draw.Owner].Mesh?.WorldFaces))
                     Fail("detached fixture member");
                 var surface=piece.Standing && piece.Fixture!=null?RoomDraw.Select(scene,piece with {Fixture=null}):draw;

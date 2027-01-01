@@ -94,6 +94,11 @@ internal static class PerimeterChecks
         var woodWorld=new WorldGeometry();
         woodWorld.RoomTrim[2]=woodTrim;
         woodWorld.RoomParts[2]=new(RoomSprite.Get(new("cooptiles",4,withPile.Caps[(1,10)].Tile)),1,10,"Front",Trim:woodTrim);
+        var planks=RoomSprite.Get(new("cooptiles",4,12));
+        var edge=withPile.Thresholds[(1,11)];
+        check(edge.Rows==8 && planks.End(edge)[0].C==new Vector3(16,-8,0) &&
+            planks.Floor[0].C==new Vector3(16,0,0) && !withPile.Thresholds.ContainsKey((7,11)) &&
+            plan.Thresholds.Count==0,"the floor follows the recessed sill without spilling past the doorway or changing other copies");
         var woodScene=new Scene(new Frame(w,h,new byte[w*h*3],new int[w*h],
             new Sprite[]{new(Kind.Ground,0,0,w,h),new(Kind.Prop,16,144,16,32,Design:Design.MapAnimalWood),
                 new(Kind.Prop,16,160,16,16)},Array.Empty<Vector2>())

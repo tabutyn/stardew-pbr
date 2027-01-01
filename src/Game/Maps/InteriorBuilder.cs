@@ -474,6 +474,7 @@ internal sealed partial class InteriorBuilder
     // On a shared sill the far room's floor continues behind the raised
     // panel. Native drawings there belong to the panel. Continue the last
     // full floor course only to its seat and keep the original wall paint.
+    readonly Dictionary<(int X,int Y),uint[]> thresholds=new();
     readonly Dictionary<(int X,int Y),(RoomSprite Tile,uint[] Ink)> partitionFloors=new();
     internal void ReadSurfaces(xTile.Map map,Func<string,Func<int,int,uint>?> read)
     {
@@ -528,6 +529,14 @@ internal sealed partial class InteriorBuilder
         }
         if(Perimeter is not { } plan)return;
         LinePanels(map,plan,Pixels);
+        foreach(var ((x,y),edge) in plan.Thresholds)
+        {
+            if(!pieces.TryGetValue((x,y),out var stack) || back.Tiles[x,y] is not { } tile)continue;
+            int i=stack.FindIndex(t=>t.Layer=="Back" && t.Asset.Full && !t.Standing && t.Trim==null);
+            if(i<0 || Pixels(tile.TileSheet.ImageSource,stack[i].Asset.Key) is not { } ink)continue;
+            stack[i]=stack[i] with {Edge=edge};
+            thresholds[(x,y)]=ink;
+        }
         foreach(var (x,y) in plan.Partitions)
         {
             if(plan.Caps[(x,y)].Tile==160 || back.Tiles[x,y] is not { } tile)continue;
@@ -552,6 +561,17 @@ internal sealed partial class InteriorBuilder
             }
         }
         if(Perimeter==null || world.OrbitMatte is not { } matte)return;
+        foreach(var ((x,y),ink) in thresholds)
+        {
+            int u=x*16-area.X,v=y*16-area.Y;
+            if(u<0 || v<0 || u+16>area.Width || v+16>area.Height)continue;
+            for(int row=0;row<Perimeter.Thresholds[(x,y)].Rows;row++)
+            {
+                int to=(v+row)*area.Width+u;
+                Array.Copy(ink,row*16,underlay,to,16);
+                Array.Fill(matte,false,to,16);
+            }
+        }
         foreach(var ((x,y),(tile,ink)) in partitionFloors)
         {
             int u=x*16-area.X,v=y*16-area.Y;
