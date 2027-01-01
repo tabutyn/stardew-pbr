@@ -59,7 +59,8 @@ internal sealed record RoomDrawing(Design Model,int Columns,params int[] Tiles)
     };
     static readonly RoomDrawing[] Monitors={
         Crown(new("qinutroom_tilesheet",14,0),14,5,4,null,
-            (17,80),(32,65),(76,65),(85,56),(147,56),(156,65),(209,65),(224,80))
+            (17,80),(32,65),(74,65),(86,53),(147,53),(159,65),(209,65),(224,80)),
+        Motif(Design.RoomConsoleDesk)
     };
     static readonly RoomDrawing[] Stage={
         Crown(new("mermaid_house_tiles",9,0),9,7,4,new(96,112),(11,80),(30,61),(114,61),(133,80))

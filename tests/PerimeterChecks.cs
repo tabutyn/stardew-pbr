@@ -419,6 +419,10 @@ internal static class PerimeterChecks
             fold.Find(58)!.Solid.Hit(8,8,out float lamp,out var face) && lamp>0 && lamp<16 && face==Vector3.UnitY &&
             Vertices(58).Any(p=>p.Z==0) && Vertices(58).Any(p=>p.Z==16),
             "a raised stage joins the rear wall to a vertical apron and seats it on the floor");
+        var console=Builder.Make(Design.RoomConsoleDesk,80,32,11);
+        check(console.Column(30,6)==11 && console.Column(52,5)>11 && console.Column(13,5)==10 &&
+            console.BlocksColumn(8,1,0,6) && !console.BlocksColumn(30,5,0,6),
+            "the console has a raised keyboard and mouse on an open desk");
         fold=RoomDrawing.For("qinutroom_tilesheet",14)!.Single(s=>s.Fold!=null).Fold!;
         check(fold.Find(18)!.Solid.Hit(9,5,out _,out _) && !fold.Find(18)!.Solid.Hit(9,2,out _,out _) &&
             fold.Find(60)!.Solid.Hit(9,0,out _,out _) && fold.Find(16)!.Solid.Hit(5,6,out _,out _) &&

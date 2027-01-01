@@ -193,6 +193,8 @@ internal sealed partial class Builder
         Town(Design.RoomSplitLogs,865,1,2,8,b=>b.Firewood(false)) with {Freestanding=true},
         Town(Design.RoomWasteBin,463,1,2,12,b=>b.WasteBin()) with {Freestanding=true},
         Town(Design.RoomSteelKeg,1322,1,2,12,b=>b.SteelKeg()) with {Freestanding=true},
+        new(Design.RoomConsoleDesk,80,32,11,b=>b.ConsoleDesk(),Raised:true,
+            Origin:new("qinutroom_tilesheet",14,33),Freestanding:true,Motif:RoomMotif.ConsoleDesk),
         new(Design.RoomLounge,32,80,53,b=>b.Lounge(),Raised:true,
             Origin:new("movietheater_tilesheet",16,56),Freestanding:true,Motif:RoomMotif.Lounge),
         new(Design.RoomPrizeMachine,32,64,16,b=>b.PrizeMachine(),Raised:true,

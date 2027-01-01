@@ -403,6 +403,11 @@ internal static partial class RoomFinish
         uint Ink(int i,int j)=>art.Pixel(art.X-art.Width/2+i,art.Y-art.Height+j);
         switch(design)
         {
+            case Design.RoomConsoleDesk:
+                if(z<8)return Ink(x<32?10:62,31-z);
+                if(z<10 && !top)return Ink(x,31-z);
+                if(z>=10 && x is >=26 and <47 && d>=3)return Ink(x,20-d);
+                return Ink(x,21-d);
             case Design.RoomLounge:
                 // The lower back hides the nearer seat in the painting.
                 // Borrow its matching cushion and tufting from the mate.

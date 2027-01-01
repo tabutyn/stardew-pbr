@@ -2,6 +2,23 @@ namespace StardewPBR;
 
 internal sealed partial class Builder
 {
+    // The lighted console and keyboard share the wall painting.
+    // Four short posts leave an open bay behind the two front feet.
+    void ConsoleDesk()
+    {
+        foreach(int x in new[]{8,61})
+        {
+            Box(x,x+4,0,3,0,8);
+            Box(x,x+4,7,10,0,8);
+        }
+        Box(6,67,0,11,8,10);
+        Box(26,47,3,11,10,11);
+        for(int i=0;i<5;i++)
+        for(int j=0;j<2;j++)
+            Box(27+4*i,30+4*i,4+3*j,6+3*j,11,11.5f);
+        Across(51,56,10,(2,10.25f),(3,11),(5,11.5f),(7,11),(8,10.25f));
+    }
+
     // Facing lounge chairs share a stamp. The farther seat is turned
     // toward the aisle. Its arms run diagonally from the tufted back
     // to the edge of the cushion. The nearer seat has its back to us.

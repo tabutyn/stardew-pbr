@@ -51,6 +51,12 @@ internal sealed partial class InteriorBuilder
                 int px=x*16+u-fixture.Left,py=y*16+v-fixture.Top;
                 if(!mask.Owns(px,py))continue;
                 if(mask.Underpaint!=null)ink[i]=ink[mask.Underpaint(px,py)];
+                else if(mask.Sample!=null)
+                {
+                    bool floor=!part.Standing ||
+                        part.Panel.Hit(u,v,out float level,out var normal) && level<=0 && normal.Z>.9f;
+                    ink[i]=(floor?wood:wall)?[mask.Sample(px,py,floor)]??ink[i];
+                }
                 else if(!part.Standing)ink[i]=wood?[i]??ink[i];
                 else if(part.Panel.Hit(u,v,out float z,out var n))
                     ink[i]=(z<=0 && n.Z>.9f?wood:wall)?[i]??ink[i];

@@ -14,6 +14,9 @@ internal sealed record RoomMotif(int Wall,int Floor,int Start,params (int Left,i
         ?pair.Back+tile-pair.Front:tile;
 
     internal Func<int,int,bool>? Outline {get;init;}
+    // A motif can cover a complete tile. In that case choose a clean
+    // texel inside the supporting wall or floor swatch instead.
+    internal Func<int,int,bool,int>? Sample {get;init;}
     internal Func<int,int,int>? Underpaint {get;init;}
     internal bool Owns(int x,int y)=>Outline?.Invoke(x,y) ??
         ((uint)(y-Start)<Rows.Length && x>=Rows[y-Start].Left && x<=Rows[y-Start].Right);
@@ -43,6 +46,18 @@ internal sealed record RoomMotif(int Wall,int Floor,int Start,params (int Left,i
             7=>x<45 && x%15 is >=3 and <=13,
             8=>x<45 && x%15 is >=2 and <=14,
             9=>x>0,_=>y>=10
+        }
+    };
+
+    internal static readonly RoomMotif ConsoleDesk=new(34,62,0)
+    {
+        Folded=true,
+        Sample=(x,y,floor)=>16*(floor?Math.Min(15,y-16):7+y%3)+x%16,
+        Outline=(x,y)=>y switch {
+            10=>x is >=26 and <47,
+            >=11 and <24=>x is >=6 and <67,
+            >=24=>x is >=8 and <12 or >=61 and <65,
+            _=>false
         }
     };
 
