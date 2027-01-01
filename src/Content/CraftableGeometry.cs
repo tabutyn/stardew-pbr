@@ -21,7 +21,7 @@ internal sealed partial class Builder
         Design.MapFlowerStall or Design.MapFlowerBanquet or Design.MapFlowerPicnic or Design.MapAnimalPen or Design.MapClinicCurtain or Design.MapClinicCurtainSide or Design.MapClinicBed or Design.MapClinicSeat or
         Design.MapShopGondola or Design.MapShopShelf or
         Design.MapCenterHearth or Design.MapCenterTank or Design.MapCenterBoiler or Design.MapCenterPipe or Design.MapCenterFloorPipe or Design.MapCenterVault or
-        Design.MapGuildHearth or Design.MapGuildShelf or Design.MapGuildTable or Design.MapGuildStool or
+        Design.MapGuildHearth or Design.MapGuildShelf or Design.MapGuildTable or
         Design.MapRailWestArch or Design.MapRailEastArch or
         Design.MapStationCanopy or Design.MapStationBench or Design.MapStationChair or
         Design.MapSummitSeat or Design.MapDungeonTimber or Design.MapDungeonBell or Design.MapDungeonLadder or Design.MapSewerGrate or Design.MapSewerArch or

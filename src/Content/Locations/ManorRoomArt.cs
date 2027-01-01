@@ -134,13 +134,6 @@ internal sealed partial class Builder
                 Box(x,x+3.6f,y,y+4,0,8.5f);
             return;
         }
-        Box(2,14,1,10,5.2f,7.75f);
-        foreach(float x in new[]{2.8f,11.8f})
-        foreach(float y in new[]{1f,7.6f})
-            Box(x,x+1.7f,y,y+1.9f,0,6);
-        if(shape==Design.MapManorSeatLeft)Box(1,4,1.1f,10.1f,6,23);
-        if(shape==Design.MapManorSeatRight)Box(12,15,1.1f,10.1f,6,23);
-        if(shape==Design.MapManorSeatNorth)Box(2,14,8.1f,10.1f,7,20);
     }
 
     internal static Structure? FitManorFixture(Sprite sprite,byte[] mask,Func<int,int,uint> pixel)
@@ -150,72 +143,37 @@ internal sealed partial class Builder
             return FitManorOffice(sprite.Design,w,h,mask,pixel);
         if(ManorRoomArt.Bedroom(sprite.Design))
             return FitManorBedroom(sprite.Design,w,h,mask,pixel);
-        bool table=sprite.Design==Design.MapManorDining;
-        if(table?(w,h)!=(48,64):(w,h)!=(16,sprite.Design==Design.MapManorSeatSouth?16:32))return null;
+        if(sprite.Design!=Design.MapManorDining || (w,h)!=(48,64))return null;
         bool Ink(int x,int y)=>(uint)x<w && (uint)y<h && mask[y*w+x]!=0;
         var model=new Builder();
         int depth;
-        if(table)
+        // The Table 536 apron starts at local row 54. Its feet
+        // extend to row 63, leaving air beneath the top.
+        const float top=10,nearLeg=.55f,backLeg=37.8f;
+        depth=model.AppendPaintedVolume(w,h,(x,y)=>Ink(x,y) && y<=56,(x,y,_)=>
         {
-            // The Table 536 apron starts at local row 54. Its feet
-            // extend to row 63, leaving air beneath the top.
-            const float top=10,nearLeg=.55f,backLeg=37.8f;
-            depth=model.AppendPaintedVolume(w,h,(x,y)=>Ink(x,y) && y<=56,(x,y,_)=>
-            {
-                float z=Math.Min(top,h-y);
-                return(z,Math.Max(0,z-2.05f));
-            },compact:true);
-            depth=Math.Max(depth,model.AppendPaintedVolume(w,h,(x,y)=>Ink(x,y) && y>=57,(x,y,n)=>
-            {
-                float z=Math.Max(0,h-y-nearLeg);
-                return(z,Math.Max(0,z-1.7f-.19f*n));
-            },compact:true));
-            // The rear legs inherit the two painted foot widths and
-            // sit under the tabletop rather than extending past it.
-            model.Box(4.1f,6.1f,backLeg,backLeg+2.3f,0,8f);
-            model.Box(43.4f,45.5f,backLeg,backLeg+2.3f,0,8f);
-            bool Place(int x,int y)=>Ink(x,y) && ManorRoomArt.Setting(pixel(x,y),x,y)>0;
-            depth=Math.Max(depth,model.AppendPaintedVolume(w,h,Place,(x,y,n)=>
-            {
-                float rise=0;
-                for(int yy=y-1;yy<=y;yy++)
-                for(int xx=x-1;xx<=x;xx++)
-                    if(Place(xx,yy))rise=Math.Max(rise,ManorRoomArt.Setting(pixel(xx,yy),xx,yy));
-                return(Math.Min(h-y,top+rise+.09f*n),Math.Min(h-y,top-.15f));
-            },compact:true));
-            depth=Math.Max(depth,41);
-        }
-        else
+            float z=Math.Min(top,h-y);
+            return(z,Math.Max(0,z-2.05f));
+        },compact:true);
+        depth=Math.Max(depth,model.AppendPaintedVolume(w,h,(x,y)=>Ink(x,y) && y>=57,(x,y,n)=>
         {
-            bool side=sprite.Design is Design.MapManorSeatLeft or Design.MapManorSeatRight;
-            int shift=h-16;
-            float seatTop=side?8.3f:7.8f;
-            bool SeatFace(int x,int y)
-            {
-                if(!Ink(x,y) || y<shift-4 || y>shift+10)return false;
-                uint c=pixel(x,y);
-                return (c>>8&255)>=(c&255)+10 && (c>>8&255)>=(c>>16&255)+10;
-            }
-            bool Back(int x,int y)=>Ink(x,y) && !SeatFace(x,y) &&
-                (side?y<shift+9 && (sprite.Design==Design.MapManorSeatLeft?x<5:x>=11):
-                     shift!=0 && y<shift+1);
-            depth=model.AppendPaintedVolume(w,h,Back,(x,y,n)=>
-            {
-                float p=h-y;
-                float d=side?1.7f:8.15f;
-                float z=Math.Max(0,p-d-.18f*(4-n));
-                return(z,Math.Max(0,z-(side?5.4f:1.55f)));
-            },compact:true);
-            depth=Math.Max(depth,model.AppendPaintedVolume(w,h,(x,y)=>Ink(x,y) && !Back(x,y),(x,y,n)=>
-            {
-                bool cushion=SeatFace(Math.Min(x,w-1),Math.Min(y,h-1)) ||
-                    SeatFace(x-1,y-1) || SeatFace(x,y-1) || SeatFace(x-1,y);
-                float p=h-y;
-                float z=cushion?Math.Min(p,seatTop-.35f*(4-n)):
-                    Math.Min(seatTop-1.05f,Math.Max(0,p-.35f));
-                return(z,Math.Max(0,z-(cushion?1.65f:1.7f)));
-            },compact:true));
-        }
+            float z=Math.Max(0,h-y-nearLeg);
+            return(z,Math.Max(0,z-1.7f-.19f*n));
+        },compact:true));
+        // The rear legs inherit the two painted foot widths and
+        // sit under the tabletop rather than extending past it.
+        model.Box(4.1f,6.1f,backLeg,backLeg+2.3f,0,8f);
+        model.Box(43.4f,45.5f,backLeg,backLeg+2.3f,0,8f);
+        bool Place(int x,int y)=>Ink(x,y) && ManorRoomArt.Setting(pixel(x,y),x,y)>0;
+        depth=Math.Max(depth,model.AppendPaintedVolume(w,h,Place,(x,y,n)=>
+        {
+            float rise=0;
+            for(int yy=y-1;yy<=y;yy++)
+            for(int xx=x-1;xx<=x;xx++)
+                if(Place(xx,yy))rise=Math.Max(rise,ManorRoomArt.Setting(pixel(xx,yy),xx,yy));
+            return(Math.Min(h-y,top+rise+.09f*n),Math.Min(h-y,top-.15f));
+        },compact:true));
+        depth=Math.Max(depth,41);
 
         var faces=new List<Facet>();
         model.AppendTown(faces,true);

@@ -31,25 +31,26 @@ internal static class ManorRoomChecks
             ReferenceEquals(table.Faces,table.WorldFaces),
             "the bowl rises from the native tabletop and the legs leave the central floor open to light");
 
-        Structure Seat(bool reverse)
-        {
-            var seat=new byte[16*32];
-            for(int y=2;y<25;y++)Array.Fill(seat,(byte)1,y*16+(reverse?11:1),4);
-            for(int y=14;y<27;y++)Array.Fill(seat,(byte)1,y*16+2,12);
-            for(int y=27;y<31;y++)
-            {
-                Array.Fill(seat,(byte)1,y*16+2,3);
-                Array.Fill(seat,(byte)1,y*16+11,3);
-            }
-            return Builder.FitManorFixture(new(Kind.Prop,0,0,16,32,Design:reverse?Design.MapManorSeatRight:Design.MapManorSeatLeft),
-                seat,(_,y)=>y is >=14 and <=23?0xff62a268u:0xff19458au)!;
-        }
-        var left=Seat(false);
-        var right=Seat(true);
-        check(left.Hit(2,6,out float back,out _) && back>22 &&
+        var left=Builder.Make(Design.RoomChairLeft,16,32,12);
+        var right=Builder.Make(Design.RoomChairRight,16,32,12);
+        check(left.Hit(2,6,out float back,out _) && back>14 && left.Column(2,1)==19 &&
               !right.Hit(2,6,out _,out _) && right.Hit(13,6,out _,out _) &&
               left.Hit(9,20,out float cushion,out _) && cushion>7 && !left.Hit(8,29,out _,out _),
             "each mirrored dining chair keeps its own side back and open foot space");
+        var front=Builder.Make(Design.RoomChairFront,16,32,12);
+        var padded=Builder.Make(Design.RoomCushionStool,16,16,9);
+        var stool=Builder.Make(Design.RoomWoodStool,16,16,10);
+        int Area(Structure shape)=>Enumerable.Range(0,shape.Width*shape.Height)
+            .Count(i=>shape.Hit(i%shape.Width,i/shape.Width,out _,out _));
+        check(Area(left)==253 && Area(right)==253 && Area(front)==344 &&
+              Area(padded)==180 && Area(stool)==159 && !front.BlocksColumn(8,8,0,2) &&
+              !padded.BlocksColumn(8,4,0,2) && !stool.BlocksColumn(8,5,0,2),
+            "every seat fits the full painted footprint with clear space below the frame");
+        check(!left.Hit(1,5,out _,out _) && left.Hit(2,5,out _,out _) &&
+              !right.Hit(14,5,out _,out _) && right.Hit(13,5,out _,out _) &&
+              Builder.Stamps[new("towninterior",32,360)].Single().Stamp(0,1)==392 &&
+              Builder.Stamps[new("towninterior",32,489)].Single().Stamp(0,1)==521,
+            "the turned neck and both native stamps stay with the seat on either side of a table");
         check(ManorRoomArt.OfficeTile(Design.MapManorLedger,1,0,759) &&
             ManorRoomArt.OfficeTile(Design.MapManorPrize,0,2,111) &&
             ManorRoomArt.OfficeTile(Design.MapManorLost,0,1,77) &&

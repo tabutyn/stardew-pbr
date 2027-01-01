@@ -17,8 +17,7 @@ internal static class GuildArt
     internal static bool SideMatte(Design shape,int u)=>shape==Design.MapGuildLeftWall?u<7:u>=9;
 
     internal static bool Model(Design shape)=>Side(shape) || shape is Design.MapGuildHearth or Design.MapGuildCounter or
-        Design.MapGuildCabinet or Design.MapGuildShelf or
-        Design.MapGuildTable or Design.MapGuildStool;
+        Design.MapGuildCabinet or Design.MapGuildShelf or Design.MapGuildTable;
 
     internal static bool Fixture(Design shape)=>Model(shape) && !Side(shape);
 
@@ -31,7 +30,6 @@ internal static class GuildArt
             Design.MapGuildCabinet => x is >=0 and <=1 && y is >=0 and <=1 && tile==615+x+32*y,
             Design.MapGuildShelf => x is >=0 and <=2 && y is >=0 and <=2 && tile==1229+x+32*y,
             Design.MapGuildTable => x is >=0 and <=1 && y is >=0 and <=1 && tile==855+x+32*y,
-            Design.MapGuildStool => x==0 && y==0 && tile==1179,
             Design.MapGuildLeftWall => x==0 && tile==64,
             Design.MapGuildRightWall => x==0 && tile==68,
             _ => false
@@ -82,14 +80,5 @@ internal sealed partial class Builder
     {
         Turn(16,11,10,7,12,(0,.86f),(3,.72f),(8,.51f),(14,.60f));
         Turn(16,11,15,10.5f,16,(13,.96f),(16,1),(18,.92f));
-    }
-
-    void MapGuildStool()
-    {
-        Box(3,13,2,12,6,9);
-        Box(3,6,2,5,0,6);
-        Box(10,13,2,5,0,6);
-        Box(3,6,9,12,0,6);
-        Box(10,13,9,12,0,6);
     }
 }

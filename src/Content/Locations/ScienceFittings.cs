@@ -136,12 +136,6 @@ internal sealed partial class Builder
 
     static bool ScienceWorkbench(int x,int d,int z,int row)
     {
-        if(row>=31 && d<=9)
-        {
-            float across=(x+.5f-7.75f)/7,along=(d+.5f-5.5f)/5;
-            return z is >=3 and <=8 && across*across+along*along<=1.15f ||
-                z<3 && (x is >=1 and <=4 or >=11 and <=14) && (d<=3 || d>=6);
-        }
         if(d<15)return false;
         if(z is >=15 and <=19)return true;
         if(z<15)return x is >=1 and <=3 or >=15 and <=17 or >=29 and <=31 ||

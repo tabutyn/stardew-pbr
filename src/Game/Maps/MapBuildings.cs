@@ -1137,21 +1137,6 @@ internal sealed partial class MapBuildings
         if(!ManorRoomArt.Native((x,y)=>Tile(walls,x,y),(x,y)=>Tile(front,x,y)))return;
 
         RegisterPart(new(Design.MapManorDining,160,80,208,144),layers,sheet,ManorRoomArt.TableTile);
-        void Seat(Design shape,int x,int y,int back,int foot)
-        {
-            if(Tile(walls,x,y+(back>=0?1:0))!=foot || back>=0 && Tile(front,x,y)!=back)return;
-            int height=back>=0?2:1;
-            RegisterPart(new(shape,x*16,y*16,(x+1)*16,(y+height)*16),layers,sheet,
-                (_,row,id)=>id==(row==0 && back>=0?back:foot));
-        }
-        for(int y=6;y<=7;y++)
-        {
-            Seat(Design.MapManorSeatLeft,9,y,360,392);
-            Seat(Design.MapManorSeatRight,13,y,424,456);
-        }
-        Seat(Design.MapManorSeatNorth,11,4,489,521);
-        Seat(Design.MapManorSeatSouth,12,9,-1,553);
-
         void Office(Design design,TileSheet atlas,int x,int y,int w,int h)=>
             RegisterPart(new(design,x*16,y*16,(x+w)*16,(y+h)*16),layers,atlas,
                 (u,v,id)=>ManorRoomArt.OfficeTile(design,u,v,id));
@@ -1579,8 +1564,6 @@ internal sealed partial class MapBuildings
         Fit(Design.MapGuildCounter,2,11,5,2);
         Fit(Design.MapGuildCabinet,5,3,2,2);
         Fit(Design.MapGuildShelf,7,2,3,3);
-        foreach(var (x,y) in new[]{(2,4),(2,13),(11,16),(9,17),(11,18)})
-            Fit(Design.MapGuildStool,x,y,1,1);
         Fit(Design.MapGuildTable,10,16,2,2);
     }
 

@@ -21,7 +21,6 @@ internal sealed partial class Builder
             Design.MapGuildCounter when w==80 && h==32=>26,
             Design.MapGuildCabinet when w==32 && h==32=>17,
             Design.MapGuildTable when w==32 && h==32=>19,
-            Design.MapGuildStool when w==16 && h==16=>12,
             _=>0
         };
         if(depth==0)return null;
@@ -38,7 +37,7 @@ internal sealed partial class Builder
                 Design.MapGuildCabinet=>GuildDrawers(x,d,z,row),
                 Design.MapGuildCounter=>GuildServiceCounter(x,d,z,row),
                 Design.MapGuildTable=>GuildPedestal(x,d,z),
-                _=>GuildSeat(x,d,z)
+                _=>false
             };
         }
         builder.FurnitureVolume(w,h,depth,Solid,exterior:true);
@@ -88,12 +87,6 @@ internal sealed partial class Builder
         // stops inside the curved edge of the tabletop.
         if(z>=5 && rim && d<16 && !GuildEllipse(x,d,16,8.5f,13,6.2f))return true;
         return z<10 && GuildEllipse(x,d,15.5f,5.25f,z<4?8.5f:5.1f,z<4?5.25f:4.5f);
-    }
-
-    static bool GuildSeat(int x,int d,int z)
-    {
-        if(z is >=5 and <=7)return GuildEllipse(x,d,8.5f,4.5f,6.8f,4.5f);
-        return z<5 && (x is >=3 and <=6 or >=10 and <=13) && (d<=3 || d is >=5 and <=7);
     }
 
     static bool GuildEllipse(float x,float d,float centerX,float centerD,float radiusX,float radiusD)

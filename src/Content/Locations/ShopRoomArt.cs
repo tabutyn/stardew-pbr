@@ -199,7 +199,10 @@ internal sealed partial class Builder
 
     void MapClinicSeat()
     {
-        MapGuildStool();
+        Box(3,13,2,12,6,9);
+        foreach(int x in new[]{3,10})
+        foreach(int d in new[]{2,9})
+            Box(x,x+3,d,d+3,0,6);
         Box(3,13,10,13,8,18);
     }
 

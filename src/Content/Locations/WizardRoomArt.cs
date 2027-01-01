@@ -67,9 +67,6 @@ internal static class WizardRoomArt
         new(Design.MapWizardRoomCauldron,2,19,3,3,new[]{1210,1211,1212,1213,1242,1243,1244,1245,1274,1275,1276,1277},Array.Empty<int>()),
         new(Design.MapWizardRoomHearth,10,8,2,5,new[]{668,669,700,701,732,733,764,765,796,797},Array.Empty<int>()),
         new(Design.MapWizardRoomTable,9,20,3,3,new[]{472,473,474,503,504,505,506,536,537,538,651,1178},Array.Empty<int>()),
-        new(Design.MapWizardRoomChair,10,19,1,2,new[]{489,521},Array.Empty<int>()),
-        new(Design.MapWizardRoomStool,10,5,1,1,new[]{1179},Array.Empty<int>()),
-        new(Design.MapWizardRoomStool,5,21,1,1,new[]{1179},Array.Empty<int>()),
         new(Design.MapWizardRoomPedestal,2,12,1,2,new[]{2142,2174},Array.Empty<int>()),
         new(Design.MapWizardRoomRune,9,16,3,3,new[]{1175,1176,1177,1207,1208,1209,1239,1240,1241},Array.Empty<int>())
     };

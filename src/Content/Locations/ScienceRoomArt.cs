@@ -22,7 +22,7 @@ internal static class ScienceRoomArt
             new[]{1,2,3,41,43,256,288,1076,1077,2121},new[]{1181,1182,1183,1213,1214,1215}),
         new(Design.MapScienceBed,2,2,2,4,new[]{324,325,356,357,422,423,320,321},new[]{1191,1192}),
         new(Design.MapScienceBed,19,2,3,4,new[]{739,740,741,771,772,773,352,353,384,385,804,836,320,321,868},Array.Empty<int>()),
-        new(Design.MapScienceBench,8,3,2,3,new[]{677,678,709,710,875,876,553},new[]{283,286,315,318,347,350}),
+        new(Design.MapScienceBench,8,3,2,3,new[]{677,678,709,710,875,876},new[]{283,286,315,318,347,350}),
         new(Design.MapScienceTall,6,1,2,4,new[]{154,186,218},new[]{1157,1189,1132,1163,1195}),
         new(Design.MapScienceTall,27,6,3,3,new[]{569,570,600,601,602,632,633,634},Array.Empty<int>()),
         new(Design.MapScienceTall,30,8,1,3,new[]{399,1030,1072,1104},Array.Empty<int>()),

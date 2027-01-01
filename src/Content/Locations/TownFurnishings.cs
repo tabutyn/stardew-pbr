@@ -304,6 +304,34 @@ internal static class RoomFinish
         uint Ink(int i,int j)=>art.Pixel(art.X-art.Width/2+i,art.Y-art.Height+j);
         switch(design)
         {
+            case Design.RoomWoodStool:
+                if(point.Z>5.25f)return top?Ink(Math.Clamp(x,3,13),Math.Clamp(9-d,1,8)):Ink(3,9);
+                return Ink(x>=10?11:5,z==0?14:z>=4?10:13);
+            case Design.RoomChairLeft:
+            case Design.RoomChairRight:
+            case Design.RoomChairFront:
+            case Design.RoomCushionStool:
+                bool stool=design==Design.RoomCushionStool;
+                bool side=design is Design.RoomChairLeft or Design.RoomChairRight;
+                bool post=side?(design==Design.RoomChairLeft?x<5:x>=11):!stool && d>=9 && (x<5 || x>=11);
+                if(!stool && (point.Z>8.25f || post && z>=6))
+                {
+                    int row=Math.Clamp((int)(32-point.Z-(side?9:11)),side?3:5,15);
+                    int col=side?Math.Clamp(design==Design.RoomChairLeft?x:15-x,2,3):Math.Clamp(x,1,14);
+                    return Ink(col,row);
+                }
+                if(point.Z>=(stool?4:6))
+                {
+                    if(!top && normal.Z<.5f)return Ink(8,stool?9:23);
+                    if(side)
+                    {
+                        int u=design==Design.RoomChairLeft?x:15-x;
+                        if(design==Design.RoomChairRight)u=15-Math.Clamp(u,5,14);
+                        return Ink(u,Math.Clamp(24-d,15,22));
+                    }
+                    return Ink(Math.Clamp(x,2,13),stool?Math.Clamp(9-d,1,9):Math.Clamp(26-d,17,23));
+                }
+                return Ink(x<8?2:13,art.Height-(z==0?2:z>3?6:3));
             case Design.RoomBoundLogs:
             case Design.RoomSplitLogs:
                 if(Math.Abs(normal.Y)>.95f)

@@ -15,7 +15,7 @@ internal static class TradesRoomArt
         new(Design.MapTradeForge,8,7,4,6,
             new[]{668,669,700,701,903,904,905,906,935,938,967,968,969,970,1000,1001},Array.Empty<int>()),
         new(Design.MapTradeAnvil,12,12,2,2,new[]{933,934,965,966},Array.Empty<int>()),
-        new(Design.MapTradeCounter,2,12,3,3,new[]{489,829,893,918,919,480,950},new[]{1047}),
+        new(Design.MapTradeCounter,2,12,3,3,new[]{829,893,918,919,480,950},new[]{1047}),
         new(Design.MapTradeCupboard,2,3,2,2,new[]{482,483,512,514,515},Array.Empty<int>()),
         new(Design.MapTradeCupboard,5,3,2,2,new[]{613,614,645,646},Array.Empty<int>()),
         new(Design.MapTradeBed,9,2,2,4,new[]{324,325,356,357,358,359,390,391,320,321},Array.Empty<int>()),
@@ -34,7 +34,7 @@ internal static class TradesRoomArt
         new(Design.MapTradeRightRack,7,6,1,2,new[]{1320,1352},Array.Empty<int>()),
         new(Design.MapTradeTable,7,3,3,2,new[]{480,1223,608,907,908,939,940,1004},Array.Empty<int>()),
         new(Design.MapTradeRodRack,10,2,1,3,Array.Empty<int>(),new[]{1218,1250,1282}),
-        new(Design.MapTradeCupboard,1,6,1,3,new[]{360,392},new[]{336,368})
+        new(Design.MapTradeCupboard,1,6,1,3,Array.Empty<int>(),new[]{336,368})
     };
 
     internal static bool MatchesSite(Site[] sites,Sprite sprite,MapWindow area)=>Array.Exists(sites,
