@@ -39,6 +39,8 @@ internal sealed partial class ProbeSolids
     void MarkPaint(int site)
     {
         int row=site/Row;
+        EnsureReturns(row);
+        MarkReturn(site);
         if(row>=changedPaint.Length)Array.Resize(ref changedPaint,row+64);
         changedPaint[row]=Epoch;
     }
@@ -59,7 +61,7 @@ internal sealed partial class ProbeSolids
     internal int Farmers {get;private set;}
     internal int Rows=>Math.Max(1,(Count+Row-1)/Row);
     internal int GridRows=>(used+Width-1)/Width;
-    internal long Storage=>16L*Links.Changes.Length+4L*Cells.Length+16L*PaintData.Length+4L*(unused.Count+liveFree.Count+bricks.Count)+
+    internal long Storage=>WorkBytes+16L*Links.Changes.Length+4L*Cells.Length+16L*PaintData.Length+4L*(unused.Count+liveFree.Count+bricks.Count)+
         4L*(fixedPages.Sum(p=>p?.Capacity??0)+(sourcePages?.Sum(p=>p?.Capacity??0)??0))+8L*(resident.Values.Sum(p=>p.Hits.Capacity)+recycled.Sum(p=>p.Hits.Capacity)+lampSites.Hits.Capacity);
     internal ProbeSolids(ProbeLattice grid,ModelInstance[] objects,Scene source,ProbeRegion region,bool underground=false)
         :this(grid,objects,source,region,underground,null) {}

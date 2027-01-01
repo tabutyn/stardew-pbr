@@ -397,7 +397,7 @@ vec4 panelAt(vec2 p) {
     if(site.w==0. || site.w==3. || site.z>=panelInfo.y)return vec4(0.);
     if(!baking && !affectedPanel(site.xyz))discard;
     bool cached=!baking && s.x+s.y*1024.<panelCache.x;
-    vec3 saved=vec3(0.);
+    vec2 saved=vec2(0.);
     vec4 face=recordAt(s,2.);
     float side=mod(p.x,2.)>.5?-1.:1.;
     vec3 n=detailNormal(face)*side;
@@ -412,7 +412,7 @@ vec4 panelAt(vec2 p) {
         if(dot(center,n)+.5*panel.z*(abs(n.x)+abs(n.y))<=0.)continue;
         if(cached) {
             vec2 uv=(p+vec2(.5,.5+float(k)*panelCache.y))/vec2(liveSize.x,panelInfo.x*panelCache.y);
-            saved=SAMPLE(priorReturn,uv).xyz;
+            saved=SAMPLE(priorReturn,uv).xy;
         }
         for(int j=0;j<int(panelInfo.w);j++) {
             vec3 source=vec3(panel.xy+panel.z*panelUV(j,panelInfo.w),panelInfo.y);
@@ -421,25 +421,24 @@ vec4 panelAt(vec2 p) {
             float dw=panel.w*max(0.,dot(n,d))*d.z/max(.01,d2*d2);
             if(dw<=0. || dot(face.xyz,d)*side<=0.)continue;
             weight+=dw;
-            // Each component stores 16 exact integer bits on both GL paths.
-            float bitValue=exp2(mod(float(j),16.));
-            float word=j<16?saved.x:j<32?saved.y:saved.z;
+            // Each component stores 24 exact integer bits on both GL paths.
+            float bitValue=exp2(mod(float(j),24.));
+            float word=j<24?saved.x:saved.y;
             if(cached && mod(floor(word/bitValue),2.)<.5)continue;
             if(transport.y>.5){
                 vec2 span=cached?movingRange(origin,source-origin):vec2(0.,1.e10);
                 if(span.x<=span.y && intervalHit(origin,source-origin,.9998,span).z!=0.)continue;
             }
             if(baking){
-                if(j<16)saved.x+=bitValue;
-                else if(j<32)saved.y+=bitValue;
-                else saved.z+=bitValue;
+                if(j<24)saved.x+=bitValue;
+                else saved.y+=bitValue;
                 continue;
             }
             moment+=dw*d*inversesqrt(d2);
             irradiance+=dw;
         }
     }
-    if(baking)return vec4(saved,0.);
+    if(baking)return vec4(saved,0.,0.);
     // Keep the visible lobe of the area light. A one-sided occluder
     // moves the highlight, and a fully blocked light has no highlight.
     ADD=vec4(moment/max(1.e-10,irradiance),1.);

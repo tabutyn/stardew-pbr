@@ -258,7 +258,7 @@ internal sealed unsafe partial class ShadowDevice
     internal int SurfaceCount=>contacts?.ActiveCount??0;
     internal int FarmerSamples=>contacts?.Farmers??0;
     internal long SurfaceCpuBytes=>contacts is {} sites?sites.Storage+sites.PreparedBytes:0;
-    internal long SurfaceGpuBytes=>stagingPeak+SurfaceMaps().Sum(m=>(long)m.W*m.H*(m.Scalar?4:m.Half?8:16));
+    internal long SurfaceGpuBytes=>stagingPeak+SurfaceMaps().Sum(m=>(long)m.W*m.H*m.PixelBytes);
     IEnumerable<Image> SurfaceMaps()
     {
         yield return linkRead;yield return linkWrite;yield return linkEpochs;
@@ -289,6 +289,7 @@ internal sealed unsafe partial class ShadowDevice
 
     // Direct radiance lives at persistent world sites. Preserve the sum
     // outside each changed source and the swept shadow of each moving caster.
+    LightView? lastMovingSun;
     int ChangedLights(GpuFrame data,Inputs inputs,bool moved,ProbeSolids map)
     {
         int count=0;
@@ -307,12 +308,39 @@ internal sealed unsafe partial class ShadowDevice
         bool lamps=inputs.Lamps!=lastInputs.Lamps;
         if(lamps)foreach(var e in previousFixtures)if(!e.Ceiling)Visit(e.Point,e.Reach,true);
         foreach(var e in data.Fixtures)if(!e.Ceiling)Visit(e.Point,e.Reach,lamps);
+        // The moving depth atlas crops to its casters. A different crop
+        // can shift filtered depth even at an unchanged pose. Refresh its
+        // projected footprint too, including the floor below tall bodies.
+        var sun=data.Sky.Direction;
+        if(sunPose.Sun is {} depth && lastMovingSun!=depth.Views[0] && sun.Z>.001f)
+        {
+            foreach(var body in data.Moving)
+            {
+                var low=body.Model.Min+body.Offset;
+                var high=body.Model.Max+body.Offset;
+                float height=Math.Max(0,high.Z-Lattice!.Low.Z+4);
+                var shadow=-sun*(height*data.Scale.ZScale/sun.Z);
+                var span=high-low+Vector3.Abs(shadow);
+                float radius=.5f*new Vector2(span.X,span.Y).Length()+4+4/Math.Max(.01f,sun.Z);
+                Visit((low+high+shadow)*.5f,radius,true);
+            }
+        }
         return count;
     }
     Inputs SurfaceInputs(GpuFrame data)
     {
         var hash=new HashCode();
         foreach(var e in data.Fixtures)hash.Add(e);
+        // Shadow slots fade between selected lights while the list of
+        // emitters can be identical. Each intermediate weight changes
+        // the direct illumination on every receiver under that lamp.
+        int n=sentLights.Count;
+        for(int i=0;i<n;i++)
+        {
+            hash.Add(sentLand[i]);
+            hash.Add(sentMoving[i]);
+            hash.Add(sentWeights[i]);
+        }
         return new(data.CursorLight,data.CursorLight?data.Source:default,data.CursorGain,data.Settings.OrbScale,data.Sky,data.Ambient,hash.ToHashCode(),DepthPasses,data.Moving,
             data.Settings.IndirectPercent,data.Shadows,ScreenPower(data),data.Settings.NormalMaps,data.Settings.Occlusion);
     }
@@ -524,6 +552,7 @@ internal sealed unsafe partial class ShadowDevice
     {
         if(!data.Fixtures.Any(e=>e.Ceiling))return false;
         bool compatible=!AuditFullPanels && panelRelief==data.Settings.NormalMaps && panelShadows==data.Shadows &&
+            (!data.Shadows || panelShutters==data.Sky.Shutters) &&
             areaSites.H==sheet.Light.H && SamePanels(previousFixtures,data.Fixtures);
         if(compatible && panelRevision==sheet.Revision)return true;
         bool partial=compatible && local && panelRevision==sheet.Revision-1;
@@ -603,16 +632,22 @@ internal sealed unsafe partial class ShadowDevice
         V4("retainReturn",full?default:gatheredRegion.Bounds);
         number(V("lastGather"),gatheredEpoch);
         if(full || partial && receiveRow==0)linkWriting=linkActive;
+        runs.Clear();
         for(int row=0;row<map.Rows;)
         {
             int mode=Work(row);
             if(mode==0){row++;continue;}
             int first=row++,limit=first<paired?paired:map.Rows;
             while(row<limit && Work(row)==mode)row++;
-            number(V("stage"),mode);
-            DrawProbe(0,first,w,row-first,-1,incomingSites,
-                full && linkActive?linkWrite:first<paired?nextIncoming:null);
+            if(full)
+            {
+                number(V("stage"),mode);
+                DrawProbe(0,first,w,row-first,-1,incomingSites,linkActive?linkWrite:null);
+            }
+            else runs.Add(new(first,row-first,mode));
         }
+        GatherRuns(map,paired);
+        map.FinishReturns();
         pendingBlock=null;
         gatheredRegion=map.Region;
         gatheredEpoch=map.Epoch;gatheredLayout=map.Layout;gatheredHeight=h;
@@ -708,6 +743,7 @@ internal sealed unsafe partial class ShadowDevice
             }
             else if(sunFilter.Id!=0){DiscardImage(sunFilter);MeasureVolume();}
             int lights=localSun && !hasGel && !spectral?ChangedLights(data,inputs,moved,map):0;
+            lastMovingSun=sunPose.Sun?.Views[0];
             bool partial=localSun && !hasGel && !spectral;
             if(partial && moved)
             {

@@ -32,7 +32,7 @@ internal sealed unsafe partial class ShadowDevice
     // An entry is visibility to at most 48 positions on one emitter.
     // It never contains brightness, pigment, a reflected value or a pose.
     // Each panel owns one band, indexed by both sides of every static site.
-    readonly Image panelMasks=new();
+    readonly Image panelMasks=new(){Pair=true}; // RG32F, 24 integer bits each
     readonly Vector3[] panelBoxes=new Vector3[16];
     readonly record struct PanelKey(Vector4 Source,float Height,CeilingShape Shape,int Samples);
     PanelKey[] panelKeys=Array.Empty<PanelKey>();
@@ -64,7 +64,7 @@ internal sealed unsafe partial class ShadowDevice
             ReleasePanelMasks();
             MeasureVolume();
             UpdateBudget();
-            long cost=16L*width*h;
+            long cost=(long)panelMasks.PixelBytes*width*h;
             if(cost>Math.Min(256L<<20,GridBudget/2))return;
             Unit(9);
             try{Allocate(panelMasks,width,h,false);}

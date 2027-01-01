@@ -43,7 +43,7 @@ internal sealed unsafe partial class ShadowDevice
     void VolumeInit(string output)
     {
         GridLimits();
-        volumeProgram=Link(GpuShader.Vertex,output+VolumeShader.Pass);
+        volumeProgram=Link((gl.Legacy?"attribute":"in")+SpanVertex,output+VolumeShader.Pass);
         use(volumeProgram);
         string[] names={"solids","livePaint","holes","previous","liveLight","sunContact","priorReturn","localHistory","localTable","","yard","part","farther","panelIrradiance","panelDirection","gelReturn"};
         for(int i=0;i<names.Length;i++)if(names[i]!="")number(V(names[i]),i);
@@ -59,6 +59,7 @@ internal sealed unsafe partial class ShadowDevice
     void ReleaseVolume()
     {
         StopGridTimer();
+        if(spanBuffer!=0){uint id=spanBuffer;delete(1,&id);spanBuffer=0;}
         if(staging!=0){uint id=staging;delete(1,&id);staging=0;stagingPeak=0;}
         foreach(var map in VolumeMaps())DiscardImage(map);
         if(volumeProgram!=0)((delegate* unmanaged<uint,void>)gl.Get("DeleteProgram"))(volumeProgram);
@@ -164,7 +165,7 @@ internal sealed unsafe partial class ShadowDevice
         gatherCost=LastReturnMs=0;sliceBudget=4;
         gridEpoch++;VolumeGpuMs=null;VolumeCycleMs=null;
     }
-    void MeasureVolume()=>VolumeBytes=stagingPeak+VolumeMaps().Sum(m=>(long)m.W*m.H*(m.Scalar?4:m.Half?8:16));
+    void MeasureVolume()=>VolumeBytes=stagingPeak+VolumeMaps().Sum(m=>(long)m.W*m.H*m.PixelBytes);
 
     void VolumeDraw(int step,int w,int h,Image output)
     {
