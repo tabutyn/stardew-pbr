@@ -73,7 +73,9 @@ internal static class BridgeChecks
               "cached terrain rays distinguish adjacent bridge gaps and reset as the sun moves");
         check(Enumerable.Range(360,1200).All(t=>{
             var dir=Sky.At(t,1140,1200,0,0).Direction;
-            var slope=dir/Math.Max(Math.Abs(dir.X),Math.Abs(dir.Y));
+            var span=Math.Max(Math.Abs(dir.X),Math.Abs(dir.Y));
+            if(span<.01f)return Sunlight.RaySlope(dir)==dir;
+            var slope=dir/span;
             var delta=Vector3.Abs(Sunlight.RaySlope(dir)-slope)*160;
             return Math.Max(Math.Max(delta.X,delta.Y),delta.Z)<.157f;
         }),"the maximum shadow-ray endpoint error stays below a sixth of a texel all day");

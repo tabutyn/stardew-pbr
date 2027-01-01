@@ -390,6 +390,21 @@ internal sealed partial class DeveloperPanel
         var gpu=GpuComposite.Device;
         if(IndoorLab && gpu!=null)Ceiling(s);
         if(gpu!=null)ProbeSettings(gpu);
+        if(gpu!=null && Section(PanelSection.Projected,"Projected grids","4 levels"))
+        {
+            for(int level=0;level<RadianceCascades.Levels;level++)
+            {
+                var view=Inspection.Grid0+level;
+                int spacing=4*RadianceCascades.Pitch(level);
+                rows.Add(new($"Grid {level}   {spacing} px",()=>{ShowImage(LightImage.Off);Select(view);},$"{RadianceCascades.Rays(level)} rays",
+                    Star:view,Selected:live.ViewMode==view));
+            }
+            ActionRow("Display",()=>{gpu.GridBlocked=!gpu.GridBlocked;live.RefreshControls();},
+                gpu.GridBlocked?"Blocked rays":"Radiance");
+            ActionRow("Probe markers",()=>{gpu.GridMarkers=!gpu.GridMarkers;live.RefreshControls();},On(gpu.GridMarkers));
+            ActionRow("Return to RGB",()=>{ShowImage(LightImage.Off);Select(Inspection.RGB);});
+        }
+
         if(gpu!=null && Section(PanelSection.Images,"Probe images",gpu.Watching.Name()))
         {
             foreach(var source in Enum.GetValues<LightImage>())
@@ -412,7 +427,7 @@ internal sealed partial class DeveloperPanel
         if(Section(PanelSection.Views,"Inspection views",live.ViewMode.Label()))
         {
             ActionRow("Surface source",()=>SurfaceCursor.Inspect=!SurfaceCursor.Inspect,On(SurfaceCursor.Inspect));
-            foreach(var v in Enum.GetValues<Inspection>())
+            foreach(var v in Enum.GetValues<Inspection>().Where(v=>!v.ProbeGrid()))
                 rows.Add(new(v.Label(),()=>{ShowImage(LightImage.Off);Select(v);},!v.Available(gpu!=null)?"GPU required":"",Star:v,Selected:live.ViewMode==v));
         }
         if(Section(PanelSection.Scene,"Scene"))

@@ -550,9 +550,10 @@ internal static class ProbeChecks
               "interior light markers cannot project beyond a capture or into an outdoor map");
     }
 
-    internal static unsafe void Hardware(ShadowDevice gpu,uint target,Func<uint,uint[]> read,
+    internal static unsafe void Hardware(ShadowDevice gpu,Targets outputs,Func<uint,uint[]> read,
         Action<bool,string> check,bool benchmark,ShadowContext host,bool timings=false)
     {
+        uint target=outputs.Color;
         const int w=320,h=180;
         Scene Room(byte green,bool indoor=false)
         {
@@ -982,6 +983,38 @@ internal static class ProbeChecks
             (dawn[102*w+162]&255)>0 && (morningSend[90*w+162]&255)>0,
             "morning sun enters the cutaway, preserves the mullion and reaches the probe sender");
         (packet.Windows,packet.Sky,packet.Landscape)=rear;
+        // Compare the actual sunlit pixels with intersections through the
+        // opening in physical space. A linear screen animation would fail.
+        gpu.Inspect=LightInspection.Direct;
+        var originalScale=packet.Scale;
+        packet.Scale=Reconstruction.Game;
+        int lastReach=0;
+        foreach(int minute in new[]{930,975,1020})
+        {
+            var roomSun=Sky.At(minute,1140,1200,0,0).Inside(false);
+            packet.Sky=roomSun with {Beam=roomSun.WindowBeam};
+            var ray=packet.Scale.Stored(roomSun.Direction);
+            Draw();
+            var patch=read(target);
+            int expected=0,matched=0,spill=0,reach=0;
+            for(int v=84;v<h;v++)for(int u=0;u<w;u++)
+            {
+                // Pane transmission is bilinear at the edges. Check the
+                // physical ray against the same fractional glass aperture
+                // as moving receivers, including the half-texel fringe.
+                float transmission=packet.Windows.Coverage(new(u+.5f,v+.5f,0),ray);
+                bool paneOpen=transmission>=.5f;
+                bool lit=(patch[v*w+u]&255)>15;
+                if(paneOpen)expected++;
+                if(lit && transmission==0)spill++;
+                if(lit && paneOpen){matched++;reach=Math.Max(reach,v);}
+            }
+            check(expected>0 && matched>.98f*expected && spill==0 && reach>lastReach,
+                $"solar minute {minute} projects both panes onto the floor ({matched}/{expected}, {spill} stray, end row {reach})");
+            lastReach=reach;
+        }
+        packet.Scale=originalScale;
+        packet.Sky=rear.Sky;
         var sunlight=Study(255,8,LightInspection.Direct);
         check((sunlight[90*w+160]&255)>0 && (sunlight[96*w+160]&255)==0 && (sunlight[90*w+145]&255)==0 &&
             (sunlight[70*w+160]&255)==0 && Study(8,255,LightInspection.Direct).SequenceEqual(sunlight),
@@ -1029,6 +1062,43 @@ internal static class ProbeChecks
             "0x gives direct only and 12x leaves direct and sending passes unchanged");
         check(GreenWall(boosted)>3*GreenWall(cool) && Look(LightInspection.Bounce,100).SequenceEqual(cool) &&
             traceCount==gpu.RadiancePasses,"indirect slider changes settled wall color without retracing or feeding itself");
+        gpu.Inspect=LightInspection.Grid0;
+        Settle();
+        int held=gpu.RadiancePasses;
+        long bytes=0;
+        for(int level=0;level<RadianceCascades.Levels;level++)
+        {
+            int pitch=4*RadianceCascades.Pitch(level);
+            int probes=((w+pitch-1)/pitch)*((h+pitch-1)/pitch);
+            bytes+=probes*8;
+            var image=Look(LightInspection.Grid0+level,100);
+            int markers=0,wrong=0;
+            for(int i=0;i<w*h;i++)
+            {
+                bool mark=(image[i]&0xffff00)==0xffff00;
+                if(mark)markers++;
+                if(mark!=(i%w%pitch==2 && i/w%pitch==2))wrong++;
+            }
+            check(wrong==0 && markers==probes,
+                $"live grid {level} places {markers}/{probes} markers on the world chart including partial patches");
+        }
+        gpu.GridMarkers=false;
+        var radiance=Look(LightInspection.Grid0,100);
+        gpu.GridBlocked=true;
+        var blockage=Look(LightInspection.Grid0,100);
+        check(gpu.GridBytes==bytes && held==gpu.RadiancePasses && GreenWall(radiance)>0 &&
+            blockage.Any(c=>(c&255)>0) && blockage.All(c=>(c&255)==(c>>8&255) && (c&255)==(c>>16&255)) &&
+            !blockage.SequenceEqual(radiance),
+            "the grid reads retained incoming light and blocked fractions without tracing again on a view toggle");
+        packet.Preview=false;
+        gpu.Composite(packet,outputs);
+        check(read(outputs.Emit).SequenceEqual(blockage) && read(target).All(c=>c==0xff000000),
+            "the gameplay blend replaces native artwork with the same grid shown in the orbit preview");
+        packet.Preview=true;
+        gpu.GridBlocked=false;
+        gpu.GridMarkers=true;
+        check(Look(LightInspection.Bounce,100).SequenceEqual(cool) && gpu.GridBytes==0,
+            "leaving the grid releases diagnostics and restores the same settled bounce");
         int brushed=GreenWall(Study(8,255,LightInspection.Bounce,new(1,.72f)));
         int mirror=GreenWall(Study(8,255,LightInspection.Bounce,new(1,.08f)));
         int cloth=GreenWall(Study(8,255,LightInspection.Bounce,new(0,.92f)));

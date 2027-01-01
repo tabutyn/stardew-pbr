@@ -2,12 +2,16 @@ using System.Numerics;
 
 namespace StardewPBR;
 
-internal enum LightInspection { Combined, Direct, Bounce, Send, Shadows, Height, Reflections, CursorShadow, BounceDirection }
+internal enum LightInspection { Combined, Direct, Bounce, Send, Shadows, Height, Reflections, CursorShadow, BounceDirection, Grid0, Grid1, Grid2, Grid3 }
 
 internal sealed unsafe partial class ShadowDevice
 {
     readonly Image geometry=new(),albedo=new(),spread=new(),outgoing=new(),nearBounce=new();
     readonly Image finishes=new(),scattered=new(),nearDirection=new();
+    readonly Image[] probeGrids=Enumerable.Range(0,RadianceCascades.Levels).Select(_=>new Image{Half=true}).ToArray();
+    bool ProbeGridsActive=>probeGrids[0].Id!=0;
+    internal bool GridMarkers=true,GridBlocked;
+    internal long GridBytes=>probeGrids.Sum(i=>8L*i.W*i.H);
     uint probeProgram;
     readonly Dictionary<string,int> probeUniforms=new();
     int P(string name)
@@ -20,7 +24,7 @@ internal sealed unsafe partial class ShadowDevice
     internal int QueuedProbes=>dirtyProbes.Count;
     internal long OldestProbe=>dirtyProbes.Count==0?0:frame-dirtyProbes.Values.Min(job=>job.Since);
     internal int ProbePasses {get;private set;}
-    internal long ProbeBytes=>(long)geometry.W*geometry.H*88+CascadeBytes;
+    internal long ProbeBytes=>(long)geometry.W*geometry.H*88+CascadeBytes+GridBytes;
     internal double ProbeSubmitMs {get;private set;}
     internal double? ProbeGpuMs {get;private set;}
     internal long? ProbeSettleMs {get;private set;}
@@ -133,6 +137,28 @@ internal sealed unsafe partial class ShadowDevice
         }
         return sign?cyan>0?32+(int)MathF.Ceiling(12*cyan):0:area==0?0:16+area;
     }
+    void Clear(Image image,int width,int height)
+    {
+        Allocate(image,width,height,false);
+        attach(Framebuffer,Color,Texture,image.Id,0);
+        ((delegate* unmanaged<uint,void>)gl.Get("DrawBuffer"))(Color);
+        Complete();
+        ((delegate* unmanaged<uint,void>)gl.Get("Clear"))(0x4000);
+        attach(Framebuffer,Color,Texture,0,0);
+    }
+    void StartGrids()
+    {
+        Unit(9);
+        for(int l=0;l<probeGrids.Length;l++)
+        {
+            int pitch=RadianceCascades.Pitch(l);
+            Clear(probeGrids[l],(geometry.W+pitch-1)/pitch,(geometry.H+pitch-1)/pitch);
+        }
+        // A settled chart no longer holds its directional scratch data.
+        // Reuse the normal bounded trace queue, keeping the lit history.
+        for(int y=0;y*PatchSize<geometry.H;y++)
+        for(int x=0;x*PatchSize<geometry.W;x++)Queue((x,y));
+    }
     void StartChart(Scene scene)
     {
         chartScene=new(scene);
@@ -141,15 +167,6 @@ internal sealed unsafe partial class ShadowDevice
         routesReady=false;
         lastSources.Clear();dirtyProbes.Clear();dirtyDirect.Clear();
         int w=(scene.W+3)/4,h=(scene.H+3)/4;
-        void Clear(Image image,int width,int height)
-        {
-            Allocate(image,width,height,false);
-            attach(Framebuffer,Color,Texture,image.Id,0);
-            ((delegate* unmanaged<uint,void>)gl.Get("DrawBuffer"))(Color);
-            Complete();
-            ((delegate* unmanaged<uint,void>)gl.Get("Clear"))(0x4000);
-            attach(Framebuffer,Color,Texture,0,0);
-        }
         Unit(9);
         Clear(spread,w,h);Clear(outgoing,w,h);
         Clear(nearDirection,w,h);Clear(scattered,w,h);
@@ -359,6 +376,8 @@ internal sealed unsafe partial class ShadowDevice
             StartChart(scene);
             chartModels=new(data.Landscape);
         }
+        if(Inspect is >=LightInspection.Grid0 and <=LightInspection.Grid3 && (reset || !ProbeGridsActive))
+            StartGrids();
         PreparePicture(reset);
         FireSenders(data,reset);
         bool daylightChanged=WindowSenders(data);
@@ -477,7 +496,10 @@ internal sealed unsafe partial class ShadowDevice
              data.WindowRoom ||
              ScreenPower(data) && world.Frame.World.ActiveScreens.Count>0 ||
              data.CursorLight && new Emitter(data.Source,default,134).Reaches(new(0,0,world.W,world.H,0,0),data.Scale));
-        bool active=data.World!=null && (environment || data.Fixtures.Any(e=>e.Reach>0) ||
+        int level=Inspect-LightInspection.Grid0;
+        bool showGrid=data.World!=null && (uint)level<probeGrids.Length;
+        if(!showGrid && ProbeGridsActive)ReleaseImages(probeGrids);
+        bool active=data.World!=null && (showGrid || environment || data.Fixtures.Any(e=>e.Reach>0) ||
             data.Isolated && Watching is LightImage.Grid or LightImage.Sites);
         long start=System.Diagnostics.Stopwatch.GetTimestamp();
         // Use observed presentation cadence, without a GPU synchronization.
@@ -519,7 +541,10 @@ internal sealed unsafe partial class ShadowDevice
         bool dual=false;
         number(U("gridRoom"),active && Lattice!=null && !flatOutdoor && data.World?.Frame.Indoors==true &&
             !data.Sky.Underground && (Inspect is LightInspection.Combined or LightInspection.Bounce)?1:0);
-        if(volumeReady && (!flatOutdoor || data.WindowActors.Length>0) && Lattice is { } grid && Inspect!=LightInspection.Send)
+        var selected=showGrid?probeGrids[level]:outgoing;
+        four(U("probeGrid"),selected.W,selected.H,showGrid?4*RadianceCascades.Pitch(level):0,
+            (GridMarkers?1:0)+(GridBlocked?2:0));
+        if(!showGrid && volumeReady && (!flatOutdoor || data.WindowActors.Length>0) && Lattice is { } grid && Inspect!=LightInspection.Send)
         {
             var l=grid.Layers[0];
             four(U("volumeRegion"),publishedRegion.Left,publishedRegion.Top,publishedRegion.Right,publishedRegion.Bottom);
@@ -533,7 +558,7 @@ internal sealed unsafe partial class ShadowDevice
             Vec("volumeCount",new(l.X,l.Y,l.Z));Vec("volumeLow",grid.Low+new Vector3(grid.Phase(0),0));Vec("volumeSpan",grid.Span);
             Sample(14,published);
         }
-        else {Vec("volumeCount",default);Sample(14,outgoing);}
+        else {Vec("volumeCount",default);Sample(14,selected);}
         Sample(15,dual?building:nearDirection);
     }
 }

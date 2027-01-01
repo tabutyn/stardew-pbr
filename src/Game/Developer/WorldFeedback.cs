@@ -61,9 +61,8 @@ internal sealed partial class WorldFeedback
         if(e.Button is SButton.OemComma or SButton.OemPeriod)
         {
             helper.Input.Suppress(e.Button);
-            int now=(int)Sky.Minutes(Game1.timeOfDay);
             RenderSettings.Current=RenderSettings.Current.ReviewStep(LocalSky.Seconds,e.Button==SButton.OemComma,
-                shift,now,!Game1.currentLocation.IsOutdoors);
+                shift,LocalSky.GameMinutes,!Game1.currentLocation.IsOutdoors);
             return true;
         }
         return false;

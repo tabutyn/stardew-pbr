@@ -8,6 +8,8 @@ This experimental SMAPI mod adds live lighting and depth of field indoors and ou
 
 The title screen and open game menus use their native sprites for surface normals, metalness, roughness and depth. Move the pointer to aim the menu light. Interactive menus keep their text in focus. In menus, **Q** compares the artwork and **C** cycles through the material channels. The occlusion map appears in world views. Choose **X → Graphics → Scene → Aperture camera** in the world to change focus effects. The renderer prepares the destination scene during save loading and door transitions so the first revealed world frame already has lighting.
 
+In dialogue, the speaker’s current portrait gets a fine relief mesh and a normal map. Each visible source pixel contributes two triangles. Contours and painted shading estimate depth. Move the pointer across the portrait to change the light, or select the normal view with **C**. Text and the dialogue frame keep their native graphics.
+
 1. Install SMAPI 4.5.2 for Stardew Valley 1.6.15.
 2. Build the mod as described below or unpack the test ZIP. Put the StardewPBR folder in Mods. Check that StardewPBR.dll and manifest.json are directly inside that folder.
 3. Launch through SMAPI and go outdoors on your farm. Allow a moment for surface maps and torch lighting to build. Held tools cast a shadow from the current swing pose.
@@ -45,12 +47,12 @@ Use **Q** to switch rendering. **Scene** groups the aperture camera, fish and or
 
 | Control | Default | Effect |
 | --- | --- | --- |
-| Aperture camera | On | Focus follows the cursor. |
+| Aperture camera | On | Follows the farmer in cutscenes and the cursor during play. |
 | Visible fish | On | Show fish and their underwater shadows in RGB, and inspect moving fish in Normal. |
 | Time of day | Live | Auto sweeps from 6 AM to 2 AM and back in 24 seconds. Use game clock ends the preview. |
 | Occlusion | 100% | Try 0% for no contact shading, 250% for stronger shading or 600% to inspect edges. |
 
-In **gameplay**, use **,** and **.** while walking or orbiting to move the sun through 6 AM, 9 AM, noon, 4 PM, 7:30 PM and 10 PM. Indoor previews also stop at 5 and 6 PM. Each change takes 1.15 seconds. Tap again to aim for the next stop, or hold **Shift** for quick ten-minute steps. Wrapping overnight skips the intervening day. Typing notes pauses these shortcuts.
+In **gameplay**, use **,** and **.** while walking or orbiting to move the sun through 6 AM, 9 AM, noon, 4 PM, 7:30 PM and 10 PM. Indoor previews also stop at 5 and 6 PM. Time moves at three game hours per 1.15 seconds between stops. Tap again to aim for the next stop, or hold **Shift** for quick ten-minute steps. Wrapping overnight skips the intervening day. Typing notes pauses these shortcuts.
 
 The HUD clock and dial follow the lighting preview. Remastered lighting previews clear the storm tint and hide precipitation so you can compare the same sun angle even on a rainy day. Each new day starts on the game clock. **X → Graphics → Time of day** shows Live, Preview or Auto. Choose **Use game clock** to end a time override immediately. Lighting controls leave save time, schedules, weather and crops alone.
 
@@ -79,6 +81,8 @@ The probe count reports how many grid nodes contribute to the most recent incomi
 
 **3D probe grid.** Open **X → Graphics → Probe images → 3D probe grid**. On Balanced choose L0 for closely spaced probes with 2 × 2 faces or L5 for widely spaced probes with 64 × 64 faces. Full reference ranges from 4 × 4 to 256 × 256. Click the Z ruler to jump to a height or use **−** and **+** to step one slice. On Balanced, L0 has 64 × 64 probes at each of 33 heights. L5 has 2 × 2 at each of two heights. The map shows integrated light. Select a cell and click any face to enlarge it. Click again to return. **First hit** shows the view from the probe, including moving actors and lit ceiling panels. Hover for the surface name and RGB. A nearby body can be visible here while falling entirely inside the near boundary of the selected layer. A star marks hits inside that distance range. **Merged** shows the light that continues toward the finer grid. The performance section reports grid texture memory, progress through the current set of slices, and GPU and elapsed time per complete sweep where timing is supported.
 
+**Projected grids.** X → Graphics → Projected grids shows the four projected levels on the rendered surfaces. Switch between mean incoming radiance and blocked rays. Cyan dots mark probes and purple areas are updating.
+
 **Projected diagnostics.** These separate images show the older projected light field. For the diffuse light used on a matched 3D surface use **Surface probes** above. To inspect the projected field choose **Outgoing light** or **Returned light** and click a cell on the image. Its four strips start at east and turn clockwise. The mint line under a bin shows the fraction of light that can pass. Hover over the image for the measured RGB values. **Image gain** affects only the preview. **Ceiling probes** shows the selected neighborhood after diffusion. **Through windows** shows exterior input before diffusion. **Front wall** shows each hidden wall plane in its own band, with the top of the wall first.
 
 **Outside the window.** In the farmhouse, compare **Farm texture**, **Sun visibility** and **Lit ground** without moving the clock. Use **Ground view** to see the full Farm or the house area. White sees the sun. Black means that the farmhouse blocks the direct sun. The ground in shade can still receive skylight. The image uses the same reduced seasonal ground texture as the lighting solver. See [the inspection guide](RENDERING.md#inspecting-the-production-lighting) for limits and sample layout.
@@ -97,7 +101,7 @@ Use **X → Graphics → Inspection views**. In **Direct light**, check the wind
 
 ### How the aperture works
 
-Sixteen orthographic views form a ring with a 0.35° radius and converge at the focus plane. The cursor sets the target distance and the lens eases toward it in the world and in menus. The ring is rotated slightly so even a straight fence gets sixteen different offsets along each axis. The game draws and lights the world once. The GPU projects that frame through a shared depth mesh into sixteen smaller views and combines them. The full-resolution image stays sharp at the focus plane.
+Sixteen orthographic views form a ring with a 0.35° radius and converge at the focus plane. During scripted cutscenes the focus plane follows the farmer’s painted torso immediately, even when a pan or foreground object crosses the screen. If no farmer pixels are available, the lens estimates chest height from the farmer’s map position. During ordinary play and player-controlled festivals, the cursor sets the target and the lens eases toward it. The ring is rotated slightly so even a straight fence gets sixteen different offsets along each axis. The game draws and lights the world once. The GPU projects that frame through a shared depth mesh into sixteen smaller views and combines them. The full-resolution image stays sharp at the focus plane.
 
 In crowded views, lighting and aperture share the current frame’s depth. The CPU can prepare lens geometry while shading the scene. Adjacent samples on the same side of focus can share a strip when the projected difference is less than a quarter of a game pixel. The limit is tighter near focus.
 
@@ -219,7 +223,7 @@ Look down the right side of the barn to check the two low stacks. From a side vi
 
 Placeables include arched chests, tapered drums, inclined solar panels and irregular decorations measured at eight heights. The common scene assembles terrain patches once per captured landscape, shares indexed physical meshes between placements and attaches moving sprites to their posed models. In orbit, **Graphics → Inspection views → Untextured mesh** shows the physical caster. The native art pass retains the painted silhouettes. Custom artwork can still require a first-use fit.
 
-In outdoor PBR views the sun casts shadows from each model’s triangles. At 6 AM and seasonal dusk, a vertical object on level ground casts a shadow four times its physical height. The morning sun lights building fronts through noon, casting shadows mostly toward the top of the screen. In the afternoon the sun moves behind the buildings and shadows turn toward the camera. Raised grass and sand both receive these shadows. The long evening shadows hold their direction as the direct light fades to dim, cool ambient light. Torches and the cursor lamp stay active. Look at a loose stone with the cursor well away from it at sunrise and again in the afternoon. The shadow changes sides and disappears when the stone is picked up. Cloud cover softens the contrast. Interiors use local lights.
+In outdoor PBR views the sun casts shadows from each model’s triangles. At 6 AM and seasonal dusk, a vertical object on level ground casts a shadow four times its physical height. The sun follows a constant angular speed between dawn and dusk. Its direction crosses overhead halfway through daylight. Raised grass and sand both receive these shadows. The long evening shadows hold their direction as the direct light fades to dim, cool ambient light. Torches and the cursor lamp stay active. Look at a loose stone with the cursor well away from it at sunrise and again in the afternoon. The shadow changes sides and disappears when the stone is picked up. Cloud cover softens the contrast. Interiors use local lights.
 
 World draws and geometry use private copies of the stock sheets with identified translucent ground marks removed. This covers loose items, craftables, fences, furniture, vegetation and buildings. Original view and menus retain the installed art. Unrecognized textures and opaque painted details are left intact.
 
