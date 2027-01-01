@@ -201,7 +201,7 @@ internal static class InteriorFrame
                         if(!MapBuildings.SolidInk(part,y*16+j,color))continue;
                         if(!MapBuildings.Owns(part,u+i,v+j,color))
                         {
-                            if(!AnimalRoomArt.Trough(part.Design) || !piece.Standing)continue;
+                            if(!MapBuildings.SharesPanel(part.Design) || !piece.Standing)continue;
                             id=Place(piece);
                         }
                     }

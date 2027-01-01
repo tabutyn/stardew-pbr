@@ -243,6 +243,26 @@ internal static class PerimeterChecks
             var b=Vertices(left+1).Where(p=>p.X==0);
             check(a.SetEquals(b) && a.Count>1,"folded neighbors share their front and rear cross section");
         }
+        var arc=RoomDrawing.For("leotreehouse_tilesheet",7)!.Single(d=>d.Fold!=null);
+        fold=arc.Fold!;
+        check(fold.Find(16)==null && fold.Find(17)==null && fold.Find(18)==null &&
+            Vertices(15).Contains(new(0,0,0)) && Vertices(19).Contains(new(16,0,0)) &&
+            Vertices(2).Contains(new(0,16,26)) && Vertices(4).Contains(new(16,16,26)) &&
+            arc.Tiles.Where(i=>fold.Find(i)!=null).SelectMany(Vertices).All(p=>p.Z>=0 && p.Z<=26.001f),
+            "a curved crown holds its height and the floor runs to both ends of the curve");
+        foreach(var profile in Builder.Rooms.Values.Where(p=>p.Motif!=null))
+        {
+            var shape=Builder.Make(profile.Id,profile.Width,profile.Height,profile.Depth);
+            bool match=true;
+            for(int y=0;y<profile.Height;y++)
+            for(int x=0;x<profile.Width;x++)
+            {
+                int id=profile.Stamp(x/16,y/16),stride=profile.Origin!.Value.Columns;
+                bool ink=profile.Owns(id%stride*16+x%16,id/stride*16+y%16);
+                match&=ink==shape.Hit(x,y,out _,out _) && ink==profile.Motif!.Owns(x,y);
+            }
+            check(match,$"{profile.Id} owns exactly its painted silhouette within the shared drawing");
+        }
         var edge=RoomBorder.Read(10,9,(x,y)=>(x,y) switch {
             (2,3)=>new("towninterior",32,1056),(7,3)=>new("towninterior",32,1061),
             (2,4 or 5)=>new("towninterior",32,1120),_=>null

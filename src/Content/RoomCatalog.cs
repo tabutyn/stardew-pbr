@@ -9,12 +9,20 @@ internal sealed partial class Builder
         RoomFit? Fit=null,Func<int,bool,bool>? Tile=null,bool Raised=false,bool Appliance=false,
         RoomKey? Origin=null,int Lift=0,int Surface=0,bool Tabletop=false,
         int[]? Pattern=null,BookcaseLayout? Shelf=null,bool Freestanding=false,bool Mounted=false,
-        int SurfaceRow=0,int SurfaceRows=1)
+        int SurfaceRow=0,int SurfaceRows=1,RoomMotif? Motif=null)
     {
         internal bool Saloon=>Tile!=null;
         internal bool Shared=>Origin!=null;
         internal int Stamp(int x,int y)=>Pattern!=null?Pattern[y*(Width/16)+x]:
             Origin!.Value.Tile+x+Origin.Value.Columns*y;
+        internal bool Owns(int u,int v)
+        {
+            if(Motif==null || Origin is not { } key)return true;
+            int tile=Motif.Stamp(u/16+v/16*key.Columns);
+            int i=Pattern==null?(tile/key.Columns-key.Tile/key.Columns)*(Width/16)+
+                tile%key.Columns-key.Tile%key.Columns:Array.IndexOf(Pattern,tile);
+            return i>=0 && Motif.Owns(i%(Width/16)*16+u%16,i/(Width/16)*16+v%16);
+        }
         internal Structure? FitPaint(Sprite sprite,Cutout art,byte[] mask)=>
             sprite.Width==Width && sprite.Height==Height?Fit?.Invoke(sprite,art,mask):null;
     }
@@ -162,6 +170,12 @@ internal sealed partial class Builder
         Town(Design.RoomSplitLogs,865,1,2,8,b=>b.Firewood(false)) with {Freestanding=true},
         Town(Design.RoomWasteBin,463,1,2,12,b=>b.WasteBin()) with {Freestanding=true},
         Town(Design.RoomSteelKeg,1322,1,2,12,b=>b.SteelKeg()) with {Freestanding=true},
+        new(Design.RoomPerch,16,32,15,b=>b.Perch(),Raised:true,Origin:new("leotreehouse_tilesheet",7,29),
+            Freestanding:true,Motif:RoomMotif.Perch),
+        new(Design.RoomWovenJar,16,32,14,b=>b.WovenJar(),Raised:true,Origin:new("leotreehouse_tilesheet",7,8),
+            Freestanding:true,Motif:RoomMotif.Tall),
+        new(Design.RoomClayJar,16,16,10,b=>b.ClayJar(),Raised:true,Origin:new("leotreehouse_tilesheet",7,19),
+            Freestanding:true,Motif:RoomMotif.Low),
         Town(Design.RoomKeg,1335,1,2,16,b=>b.Cooperage(false)) with {Freestanding=true},
         Town(Design.RoomCask,1327,2,2,16,b=>b.Cooperage(true)) with {Freestanding=true},
         Town(Design.RoomWallBooks,532,2,2,6,b=>b.WallBooks()) with {Mounted=true},

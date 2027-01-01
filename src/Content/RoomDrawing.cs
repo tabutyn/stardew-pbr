@@ -12,13 +12,34 @@ internal sealed record RoomDrawing(Design Model,int Columns,params int[] Tiles)
         return drawing;
     }
 
+    static RoomDrawing Motif(Design id)
+    {
+        var p=Builder.Room(id)!;
+        int columns=p.Width/16;
+        var tiles=Enumerable.Range(0,columns*(p.Height/16)).Select(i=>p.Stamp(i%columns,i/columns)).ToArray();
+        return new(id,columns,tiles){Mask=p.Motif};
+    }
+
+    RoomMotif? Mask {get;init;}
     static readonly RoomDrawing[] Canvas=
     {
         Back(4,5,new[]{1025,1026,1027,1028,1057,1058,1059,1060,1089,1090,1091,1092},
             new(0,27,48),new(16,11,32),new(27,0,32),new(37,0,32),new(48,11,32),new(64,27,48))
     };
+    // The crown turns through two tight bends before its straight
+    // middle. A constant section keeps its lower rim level all the way
+    // round. Half-pixel stations put the edge between painted centres.
+    static readonly RoomDrawing[] Hollow=
+    {
+        Back(5,5,new[]{1,2,3,4,5,8,9,10,11,12,15,16,17,18,19},
+            new(0,17,48),new(2,11.125f,42.125f),new(4,8.5f,39.5f),new(9,3.5f,34.5f),
+            new(14,1,32),new(66,1,32),new(71,3.5f,34.5f),new(76,8.5f,39.5f),
+            new(78,11.125f,42.125f),new(80,17,48)),
+        Motif(Design.RoomWovenJar),Motif(Design.RoomClayJar),Motif(Design.RoomPerch)
+    };
     internal static RoomDrawing[]? For(string sheet,int columns)=>(sheet,columns) switch {
         ("towninterior",32)=>Canvas,
+        ("leotreehouse_tilesheet",7)=>Hollow,
         ("island_fieldoffice_tilesheet",FieldOfficeArt.Columns)=>FieldOfficeArt.Drawings,
         _=>null
     };
@@ -27,7 +48,7 @@ internal sealed record RoomDrawing(Design Model,int Columns,params int[] Tiles)
     internal readonly int Anchor=Array.FindIndex(Tiles,i=>i>=0);
     internal int Rows=>Tiles.Length/Columns;
     internal bool Contains(int u,int v,int tile)=>(uint)u<Columns && (uint)v<Rows &&
-        tile>=0 && Tiles[v*Columns+u]==tile;
+        tile>=0 && Tiles[v*Columns+u]==(Mask?.Stamp(tile)??tile);
 
     internal bool Complete(Func<int,int,int,bool> present)
     {

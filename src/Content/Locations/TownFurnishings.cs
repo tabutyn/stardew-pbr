@@ -356,6 +356,16 @@ internal static class RoomFinish
         uint Ink(int i,int j)=>art.Pixel(art.X-art.Width/2+i,art.Y-art.Height+j);
         switch(design)
         {
+            case Design.RoomPerch:
+                if(z>=14)return Ink(Math.Clamp(x,5,15),top?7:8);
+                if(z>=3)return Ink(x==10?10:9,14);
+                return Ink(Math.Clamp(x,7,13),z==0?24:top?20:22);
+            case Design.RoomWovenJar:
+                if(z>=10)return Ink(Math.Clamp(x,5,12),Math.Clamp(21-d,12,15));
+                return Ink(Math.Clamp(x,3,13),z<2?28:Math.Clamp(27-z,17,25));
+            case Design.RoomClayJar:
+                if(z>=5)return Ink(Math.Clamp(x,3,9),Math.Clamp(10-d,2,5));
+                return Ink(Math.Clamp(x,2,9),z>=4?6:z==0?12:11-z);
             case Design.RoomWoodStool:
                 if(point.Z>5.25f)return top?Ink(Math.Clamp(x,3,13),Math.Clamp(9-d,1,8)):Ink(3,9);
                 return Ink(x>=10?11:5,z==0?14:z>=4?10:13);

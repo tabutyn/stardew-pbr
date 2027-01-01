@@ -138,7 +138,7 @@ internal readonly record struct RoomPiece(RoomSprite Asset,int X,int Y,string La
     internal bool Standing=>Fold!=null || Course!=null && Asset.Faces.Length!=0;
     internal Structure Panel=>Fold?.Solid??Asset.Upright;
     internal string Role=>Asset.Overlay?"Overlay":Asset.Faces.Length==0?"Empty":
-        Trim!=null?"Trim":Standing?"Wall":Fixture!=null?"Fixture":Layer=="Back"?"Floor":"Surface";
+        Trim!=null?"Trim":Fold!=null && Fixture!=null?"Fixture":Standing?"Wall":Fixture!=null?"Fixture":Layer=="Back"?"Floor":"Surface";
 }
 
 // An isolated draw references an existing source buffer. Picking, orbit
@@ -149,7 +149,7 @@ internal readonly record struct RoomDraw(RoomPiece Piece,Facet[] Faces,Vector3 O
     {
         var area=scene.Frame.Area;
         var origin=new Vector3(piece.X*16-area.X,piece.Y*16+16-area.Y,0);
-        if(piece.Standing || piece.Trim!=null)
+        if(piece.Role!="Fixture" && (piece.Standing || piece.Trim!=null))
         {
             foreach(var (id,part) in scene.Frame.World.RoomParts)
             {

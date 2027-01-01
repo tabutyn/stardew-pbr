@@ -1989,6 +1989,7 @@ internal sealed partial class MapBuildings
         Design.MapMarket=>!TownDetails.JoinBoard(u,v) && TownDetails.MarketInk(u,v),
         Design.MarketFloatLantern=>MarketArt.LanternInk(u,v,ink.A),
         Design.MapSaloonJukebox=>SaloonArt.JukeboxInk(u,v),
+        _ when Builder.Room(site.Design) is {Motif:not null} p=>ink.A>=128 && p.Owns(u,v),
         _ when ManorRoomArt.Model(site.Design) || Builder.SharedFitting(site.Design)=>ink.A>=128,
         _ when ShopRoomArt.Fixture(site.Design) || ShopRoomArt.ClinicFixture(site.Design)
             =>!GuildArt.Matte(ink.R,ink.G,ink.B),

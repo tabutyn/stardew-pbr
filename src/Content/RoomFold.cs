@@ -8,7 +8,7 @@ namespace StardewPBR;
 // the height. Each 16-pixel source keeps its own immutable triangles.
 internal sealed class RoomFold
 {
-    internal readonly record struct Point(int X,int Rim,int Foot);
+    internal readonly record struct Point(int X,float Rim,float Foot);
     internal sealed record Panel(Structure Solid,int Thickness,int? Edge);
     readonly Dictionary<int,Panel> panels=new();
 
@@ -58,7 +58,7 @@ internal sealed class RoomFold
             int l=Math.Max(left,a.X),r=Math.Min(left+16,b.X);
             if(l>=r)continue;
             var cuts=new SortedSet<float>{l,r};
-            void Cut(int v,int w,int at)
+            void Cut(float v,float w,int at)
             {
                 if(v==w)return;
                 float x=a.X+(at-v)*(b.X-a.X)/(float)(w-v);

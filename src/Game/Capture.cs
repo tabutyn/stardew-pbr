@@ -2109,7 +2109,7 @@ internal sealed partial class Capture
             r==new Vector2(16,0) && s==new Vector2(0,16) &&
             MathF.Abs(lo.X+region.X-cellTile.X*16)<.01f && MathF.Abs(lo.Y+region.Y-cellTile.Y*16)<.01f
             ?wallpaper.Match(tex.Name,(int)cellTile.X,(int)cellTile.Y,xy.X,xy.Y):null;
-        int feedWall=AnimalRoomArt.Trough(model) && roomPart is {Standing:true} rear?RoomOwner(rear):-1;
+        int sharedPanel=MapBuildings.SharesPanel(model) && roomPart is {Standing:true} rear?RoomOwner(rear):-1;
         bool structural=landmark==null && roomPart is {Standing:true} or {Trim:not null};
         if(structural)
         {
@@ -2500,14 +2500,14 @@ internal sealed partial class Capture
             bool caveStone=false;
             if(landmark is { } mapSite && sample is Color siteInk && !MapBuildings.Owns(mapSite,px,py,stationInk?[px+py*tex.Width]??siteInk))
             {
-                if(feedWall>=0 && x>=left && x<right && y>=top && y<bottom)
+                if(sharedPanel>=0 && x>=left && x<right && y>=top && y<bottom)
                 {
                     int index=y*w+x;
-                    owner[index]=feedWall;
+                    owner[index]=sharedPanel;
                     if(world.OrbitMatte!=null)world.OrbitMatte[index]=true;
                     if(actors!=null)actors[index]=false;
                     var tint=q.Tint;
-                    world.Paint[feedWall].Paint(x,y,new Color(siteInk.R*tint.R/255,
+                    world.Paint[sharedPanel].Paint(x,y,new Color(siteInk.R*tint.R/255,
                         siteInk.G*tint.G/255,siteInk.B*tint.B/255).PackedValue);
                     continue;
                 }

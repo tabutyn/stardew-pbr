@@ -47,6 +47,8 @@ internal sealed partial class MapBuildings
                 }
                 continue;
             }
+            if(Builder.Room(stamp.Model)?.Motif is {Wall:>=0} &&
+                !mural.ContainsKey((u,v,new(IndoorWall.AtlasKey(sheet.ImageSource),sheet.SheetWidth,id))))continue;
             var site=new Site(stamp.Model,x*16,y*16,(x+stamp.Columns)*16,(y+stamp.Rows)*16);
             RegisterPart(site,layers,sheet,stamp.Contains);
             if(stamp.Model==Design.MapFieldCanvas)
@@ -56,6 +58,8 @@ internal sealed partial class MapBuildings
             }
         }
     }
+
+    internal static bool SharesPanel(Design model)=>AnimalRoomArt.Trough(model) || Builder.Room(model)?.Motif!=null;
 
     Site canvas;
     internal bool CanvasFloor(Design model,int x,int y,uint ink)=>
@@ -102,7 +106,7 @@ internal sealed partial class MapBuildings
                 {
                     var profile=source.Id==Design.RoomOakBookcase?
                         Builder.Shelving(source,(u,v,id)=>Has(x+u,y+v,id)):source;
-                    if(profile==null || !Available(profile))continue;
+                    if(profile==null || profile.Motif!=null || !Available(profile))continue;
                     candidates.TryAdd(new(profile.Id,x*16,y*16,x*16+profile.Width,y*16+profile.Height),(sheet,profile));
                     break;
                 }

@@ -264,13 +264,17 @@ internal static class RoomChecks
                     Fail("detached fixture member");
                 if(piece.Fold is { } fold)
                 {
-                    if(draw.Faces!=fold.Solid.WorldFaces || draw.Faces.Any(f=>Math.Abs(f.Normal.Y)>.001f &&
+                    var panel=piece.Fixture==null?draw:RoomDraw.Select(scene,piece with {Fixture=null});
+                    if(panel.Faces!=fold.Solid.WorldFaces || panel.Faces.Any(f=>Math.Abs(f.Normal.Y)>.001f &&
                        Math.Abs(f.Normal.Z)>.001f))Fail("sloping wall in a folded drawing");
                     for(int j=0;j<16;j++)
                     for(int i=0;i<16;i++)
                     {
                         int p=4*((v+j)*art.Width+u+i);
                         bool drawn=art.Bytes[p+3]>=128 && !RoomBorder.Matte(key,art.Bytes[p],art.Bytes[p+1],art.Bytes[p+2]);
+                        if(drawn && piece.Fixture!=null &&
+                            scene.Frame.World.Paint[panel.Owner].Pixel(x*16+i,y*16+j)>>24<128)
+                            Fail($"missing backing behind fixture ({i},{j})");
                         if(fold.Solid.Hit(i,j,out _,out _)!=drawn)
                             Fail($"fold contour mismatch ({i},{j}) expected {drawn}");
                     }

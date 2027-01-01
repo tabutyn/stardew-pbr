@@ -4,6 +4,38 @@ internal sealed partial class InteriorBuilder
 {
     readonly List<RoomPiece> lining=new();
 
+    readonly Dictionary<(int X,int Y),uint[]> motifFloors=new();
+
+    // Preserve the original surface behind an object painted directly
+    // onto it. Both layers can contain the same stamp. Either draw order
+    // must produce the same material on the shared wall owner.
+    void LineMotifs(xTile.Map map,Func<string,RoomKey,uint[]?> pixels)
+    {
+        foreach(var ((x,y),stack) in pieces)
+        for(int k=0;k<stack.Count;k++)
+        {
+            var part=stack[k];
+            if(part.Fixture is not { } fixture ||
+                Builder.Room(fixture.Model)?.Motif is not { } mask)continue;
+            string sheet=map.GetLayer(part.Layer).Tiles[x,y].TileSheet.ImageSource;
+            var key=part.Asset.Key;
+            if(pixels(sheet,key) is not { } ink ||
+                pixels(sheet,key with {Tile=mask.Floor}) is not { } wood)continue;
+            if(part.Fold==null && part.Layer!="Back")continue;
+            var wall=mask.Wall<0?null:pixels(sheet,key with {Tile=mask.Wall});
+            for(int i=0;i<256;i++)
+            {
+                int u=i%16,v=i/16;
+                if(!mask.Owns(x*16+u-fixture.Left,y*16+v-fixture.Top))continue;
+                if(part.Fold==null)ink[i]=wood[i];
+                else if(part.Panel.Hit(u,v,out float z,out var n))
+                    ink[i]=z<=0 && n.Z>.9f?wood[i]:wall?[i]??ink[i];
+            }
+            if(part.Fold==null)motifFloors[(x,y)]=ink;
+            else stack[k]=part with {Backing=ink};
+        }
+    }
+
     // A cabinet or fireplace sometimes replaces every copy of the
     // baseboard in the map. Continue the wall that carries it. Keep the
     // extra instance out of the native layer index and the object's mask.

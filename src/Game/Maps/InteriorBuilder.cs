@@ -445,7 +445,7 @@ internal sealed partial class InteriorBuilder
     readonly Dictionary<(int X,int Y),(RoomSprite Tile,uint[] Ink)> partitionFloors=new();
     internal void ReadSurfaces(xTile.Map map,Func<string,Func<int,int,uint>?> read)
     {
-        if(Perimeter is not { } plan || map.GetLayer("Back") is not { } back)return;
+        if(map.GetLayer("Back") is not { } back)return;
         var sheets=new Dictionary<string,Func<int,int,uint>?>();
         uint[]? Pixels(string sheet,RoomKey key)
         {
@@ -456,6 +456,8 @@ internal sealed partial class InteriorBuilder
             for(int i=0;i<256;i++)ink[i]=sample(left+i%16,top+i/16);
             return ink;
         }
+        LineMotifs(map,Pixels);
+        if(Perimeter is not { } plan)return;
         // Opaque matte stamps mask the unused part of the original
         // rectangular map. A painted floor below one is still outside.
         var blank=new Dictionary<RoomKey,bool>();
@@ -490,6 +492,16 @@ internal sealed partial class InteriorBuilder
 
     internal void FinishFloor(WorldGeometry world,MapWindow area,uint[] underlay)
     {
+        foreach(var ((x,y),ink) in motifFloors)
+        {
+            int u=x*16-area.X,v=y*16-area.Y;
+            for(int i=0;i<256;i++)
+            {
+                int a=u+i%16,b=v+i/16;
+                if((uint)a<area.Width && (uint)b<area.Height)
+                    underlay[b*area.Width+a]=ink[i];
+            }
+        }
         if(Perimeter==null || world.OrbitMatte is not { } matte)return;
         foreach(var ((x,y),(tile,ink)) in partitionFloors)
         {
