@@ -13,11 +13,13 @@ internal sealed partial class WorldAssembly
     {
         if(scene.Frame.World.Patterns.Count==0)return;
         var native=land.Instances.ToLookup(i=>((int)i.Offset.X,(int)MathF.Round(i.Offset.Y-i.Offset.Z)));
+        var placements=new List<(PatternPlacement Item,float Level,Terrain.TileInstance? Body)>();
+        var borders=new PatternBorders();
         foreach(var item in scene.Frame.World.Patterns)
         {
             var (drawing,grid,ink)=item.Stamp;
             int left=item.X*16-area.X,top=item.Y*16-area.Y;
-            int start=mesh.Ground.Count;
+
             int cx=Math.Clamp(left+grid.Width/2,0,w-1),cy=Math.Clamp(top+grid.Height-1,0,h-1);
             float level=land.Height(cy*w+cx);
             Terrain.TileInstance? replacedBody=null;
@@ -56,6 +58,14 @@ internal sealed partial class WorldAssembly
                 }
                 else if(!Plane())continue;
             }
+            placements.Add((item,level,replacedBody));
+            if(drawing.Floor)borders.Include(item,level);
+        }
+        foreach(var (item,level,replacedBody) in placements)
+        {
+            var (drawing,grid,ink)=item.Stamp;
+            int start=mesh.Ground.Count;
+            int left=item.X*16-area.X,top=item.Y*16-area.Y;
             var offset=new Vector3(left,top+level,level);
             // A connected object can own its Back stamp as well as foreground
             // layers. Keep an unselected supporting floor under a raised prop.
@@ -71,7 +81,11 @@ internal sealed partial class WorldAssembly
                 if(drawing.Floor && land.HasOrbitBackdrop && land.OrbitBackdropAt(u,v))continue;
                 if(drawing.Floor || owned!.Contains((x/16,y/16)))
                     (replaced??=new bool[w*h])[v*w+u]=true;
-                Vector3 At(int a,int b,int k)=>offset+grid.Point(a,b,k);
+                Vector3 At(int a,int b,int k)
+                {
+                    var pt=grid.Point(a,b,k);
+                    return offset+(drawing.Floor?borders.Resolve(item,level,pt):pt);
+                }
                 var a=At(x,y,0);var b=At(x,y,1);var c=At(x,y,2);var d=At(x,y,3);
                 void Face(Vector3 p,Vector3 q,Vector3 r,Vector3 s)
                 {
@@ -86,7 +100,7 @@ internal sealed partial class WorldAssembly
                 {
                     bool inside=(uint)i<grid.Width && (uint)j<grid.Height && ink[j*grid.Width+i]!=0;
                     if(inside && (i<x || j<y))return;
-                    if(!inside && !drawing.Floor)return;
+                    if(!inside && (!drawing.Floor || borders.Occupied(item,level,i,j)))return;
                     Vector3 Base(Vector3 pt)=>new(pt.X,pt.Y-pt.Z+level,level);
                     var r=inside?At(i,j,k):Base(q);
                     var s=inside?At(i,j,l):Base(p);
@@ -101,5 +115,43 @@ internal sealed partial class WorldAssembly
                 mesh.Patterns[item]=(start,mesh.Ground.Count);
             }
         }
+    }
+}
+
+// Independent, repeating floor drawings can meet in different arrangements.
+// Resolve the common edge once per actual world junction, including diagonal
+// neighbors. Keep disjoint storeys and transparent areas independent.
+internal sealed class PatternBorders
+{
+    readonly Dictionary<(int X,int Y,float Level),float> points=new();
+    readonly HashSet<(int X,int Y,float Level)> pixels=new();
+    internal void Include(PatternPlacement item,float level)
+    {
+        var grid=item.Stamp.Grid;
+        for(int y=0;y<16;y++)
+        for(int x=0;x<16;x++)
+        {
+            if(x!=0 && x!=15 && y!=0 && y!=15 || item.Stamp.Ink[16*y+x]==0)continue;
+            pixels.Add((item.X*16+x,item.Y*16+y,level));
+            for(int i=0;i<4;i++)
+            {
+                int u=x+i%2,v=y+i/2;
+                if(u%16!=0 && v%16!=0)continue;
+                var key=(item.X*16+u,item.Y*16+v,level);
+                float z=grid.Z[grid.Index(u,v)],prior=points.GetValueOrDefault(key);
+                // A flat neighbor follows an edited edge. In a tie use the
+                // higher relief, independent of drawing order or selection.
+                if(Math.Abs(z)>Math.Abs(prior) || Math.Abs(z)==Math.Abs(prior) && z>prior)points[key]=z;
+            }
+        }
+    }
+    internal bool Occupied(PatternPlacement item,float level,int x,int y)=>
+        pixels.Contains((item.X*16+x,item.Y*16+y,level));
+    internal Vector3 Resolve(PatternPlacement item,float level,Vector3 pt)
+    {
+        int u=(int)pt.X,v=(int)MathF.Round(pt.Y-pt.Z);
+        if((u%16==0 || v%16==0) && points.TryGetValue((item.X*16+u,item.Y*16+v,level),out float z))
+            return new(u,v+z,z);
+        return pt;
     }
 }

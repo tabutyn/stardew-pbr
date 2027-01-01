@@ -98,15 +98,15 @@ dialog{border:1px solid #d8e3dc;padding:24px;width:510px;max-width:90vw;color:va
 <body>
 <div id="loading"><h1>Sprite Atlas</h1><p id="status">Opening the local map and mesh library…</p></div>
 <header><div class="brand row"><svg width="33" height="34" viewBox="0 0 34 34" fill="none" stroke-width="1.8" stroke-linejoin="round"><path d="M2 20l15 8 15-8v5l-15 8-15-8Z" fill="#58b997"/><path d="M2 13l15 8 15-8v5l-15 8-15-8Z" fill="#f9f7dc"/><path d="M2 10l15-8 15 8-15 8Z" fill="#ffcf75"/></svg><h1>Sprite Atlas</h1></div>
-<nav><button data-tab="0" class="active">Terrain</button><button data-tab="1">Connected objects</button></nav><button id="cloudState" class="mini" hidden></button></header>
+<nav><button data-tab="0" class="active">Terrain</button><button data-tab="1">Objects</button></nav><button id="cloudState" class="mini" hidden></button></header>
 <main>
 <aside class="panel">
 <div id="selectors" class="pad stack">
 <label><span class="eyebrow">Map</span><select id="map"></select></label>
 <label id="seasonbar"><span class="eyebrow">Art</span><select id="season"><option value="2">Fall</option><option value="0">Spring</option><option value="1">Summer</option><option value="3">Winter</option></select></label>
-<label id="originbar" hidden><span class="eyebrow">Source</span><select id="origin"></select></label>
+
 <input id="query" type="search" hidden aria-label="Search objects">
-<select id="filter" aria-label="Filter by role or category"></select>
+<select id="filter" aria-label="Filter by role"></select>
 </div><div id="items"><div id="spacer"></div></div></aside>
 <section class="panel" id="viewer">
 <div class="top" id="controls">
@@ -122,6 +122,6 @@ dialog{border:1px solid #d8e3dc;padding:24px;width:510px;max-width:90vw;color:va
 <!--WORKSHOP-->
 <div id="toast" hidden></div>
 <script>
-const DATA='/*DATA*/', SHAPES=/*SHAPES*/, TILE_MODELS=/*MODELS*/;
+const DATA='/*DATA*/', TILE_MODELS=/*MODELS*/;
 /*APP*/
 </script></body></html>

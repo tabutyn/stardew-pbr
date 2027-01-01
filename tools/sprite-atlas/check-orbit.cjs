@@ -90,7 +90,13 @@ async function view(yaw,changes={},rebuild=false){
   for(const [tileX,tileY,level] of [[3,4,true],[48,2,false]]){
     const result=await post('/render',{...req,pattern:grass,layer:'Back',tileX,tileY,solo:true});
     assert.equal(result.headers.get('X-Pattern'),level?grass.id:null);
-    if(level)assert.ok(+result.headers.get('X-Triangles')>512);
+    if(level){
+      assert.equal(+result.headers.get('X-Triangles'),512,'two triangles per cell on the shared grid');
+      const frame=+result.headers.get('X-Frame');
+      const pick=async x=>await (await post('/pick-face',{frame,x,y:160})).json();
+      const center=await pick(240),edge=await pick(271);
+      assert(center&&edge&&Math.abs(center.z-edge.z-1)<.01,'the grass face rises above the unedited edge');
+    }
     await result.arrayBuffer();
   }
   console.log('PASS Farm ground accepts relief and preserves structural terrain');

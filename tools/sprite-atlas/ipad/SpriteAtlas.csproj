@@ -28,6 +28,21 @@
     <BundleResource Include="../farm-sprite-review.html" LogicalName="Atlas/index.html" />
     <BundleResource Include="$(AtlasContent)/Maps/**/*.xnb" LogicalName="Atlas/Maps/%(RecursiveDir)%(Filename)%(Extension)" />
   </ItemGroup>
+  <PropertyGroup>
+    <MetalSDK>iphoneos</MetalSDK>
+    <MetalSDK Condition="'$(RuntimeIdentifier)'=='iossimulator-arm64'">iphonesimulator</MetalSDK>
+    <MetalTarget>arm64-apple-ios17.0</MetalTarget>
+    <MetalTarget Condition="'$(MetalSDK)'=='iphonesimulator'">arm64-apple-ios17.0-simulator</MetalTarget>
+    <MetalArchive>obj/$(Configuration)/$(RuntimeIdentifier)/libAtlasMetal.a</MetalArchive>
+  </PropertyGroup>
+  <ItemGroup>
+    <NativeReference Include="$(MetalArchive)" Kind="Static" ForceLoad="true" Frameworks="Metal QuartzCore UIKit" />
+  </ItemGroup>
+  <Target Name="CompileAtlasMetal" BeforeTargets="PrepareForBuild" Inputs="MetalOrbit.m" Outputs="$(MetalArchive)">
+    <MakeDir Directories="obj/$(Configuration)/$(RuntimeIdentifier);$(IntermediateOutputPath)" />
+    <Exec Command="xcrun -sdk $(MetalSDK) clang -target $(MetalTarget) -fobjc-arc -O2 -c MetalOrbit.m -o &quot;$(IntermediateOutputPath)MetalOrbit.o&quot;" />
+    <Exec Command="xcrun libtool -static -o &quot;$(MetalArchive)&quot; &quot;$(IntermediateOutputPath)MetalOrbit.o&quot;" />
+  </Target>
   <Import Project="../../MapAudit.targets" />
   <!-- Desktop shadow contexts are unreachable from the CPU survey camera.
        Do not ask the iOS linker for macOS's OpenGL framework. -->

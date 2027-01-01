@@ -51,14 +51,18 @@ internal sealed record SpritePattern(string Id,string Name,string Map,bool Floor
         }
     }
 
-    internal sealed record Grid(int Width,int Height,float[] Z)
+    // A single lattice spans the complete drawing. Tile (i,j) owns a
+    // 17 by 17 window at (16i,16j), so even a four-way corner has one Z.
+    // Thin grooves and individual pixel extrusions may split an interior
+    // vertex to make a hard step. They never split the tile boundary.
+    internal sealed record Grid(int Width,int Height,float[] Z,Dictionary<int,float> Cuts)
     {
-        // Four corners per source pixel permit true steps. Faces at a jump
-        // meet along the camera ray and occupy no extra pixels in game view.
+        internal int Index(int u,int v)=>v*(Width+1)+u;
         internal Vector3 Point(int x,int y,int k)
         {
-            float z=Z[4*(y*Width+x)+k];
-            return new(x+(k is 1 or 2?1:0),y+(k>=2?1:0)+z,z);
+            int u=x+(k is 1 or 2?1:0),v=y+(k>=2?1:0);
+            float z=Z[Index(u,v)]+Cuts.GetValueOrDefault(4*(y*Width+x)+k);
+            return new(u,v+z,z);
         }
     }
 
@@ -66,15 +70,21 @@ internal sealed record SpritePattern(string Id,string Name,string Map,bool Floor
     {
         Validate();
         int w=Width(),h=Height();
-        var z=new float[w*h*4];
-        var touched=new int[w*h];
+        var z=new float[(w+1)*(h+1)];
+        var grid=new Grid(w,h,z,new());
+        var touched=new int[z.Length];
         int step=0;
         foreach(var s in Steps)Apply(s);
-        if(z.Any(v=>!float.IsFinite(v)||Math.Abs(v)>768))throw new InvalidDataException("Excessive depth");
-        return new(w,h,z);
+        if(z.Any(v=>!float.IsFinite(v)||Math.Abs(v)>768) ||
+           grid.Cuts.Any(pair=>Math.Abs(grid.Point(pair.Key/4%w,pair.Key/4/w,pair.Key%4).Z)>768))
+            throw new InvalidDataException("Excessive depth");
+        return grid;
 
         void Apply(Step s)
         {
+            // Existing clients can round-trip an unassigned outline as
+            // an ordinary zero-displacement stroke without new file types.
+            if(s.Action=="Raise" && s.Amount==0)return;
             step++;
             var p=s.Points;
             float l=w,r=0,t=h,b=0;
@@ -94,18 +104,22 @@ internal sealed record SpritePattern(string Id,string Name,string Map,bool Floor
                 // The first vertex is a shared hinge. Read its most recent
                 // adjoining plane before applying this operation.
                 int x=(int)MathF.Round(p[0]),y=(int)MathF.Round(p[1]);
-                float edge=0;
-                int last=0;
-                for(int k=0;k<4;k++)
-                {
-                    int u=x-(k is 1 or 2?1:0),v=y-(k>=2?1:0);
-                    if((uint)u<w && (uint)v<h && touched[v*w+u]>last)
-                    {
-                        last=touched[v*w+u];
-                        edge=z[(v*w+u)*4+k];
-                    }
-                }
+                float edge=z[grid.Index(x,y)];
                 lift+=edge-(b-y)*slope;
+            }
+            HashSet<int>? bridges=null;
+            if(s.Shape=="Polygon" && (s.Bevel>0 || s.Action=="Bulge"))
+            {
+                var segments=new Dictionary<(float,float,float,float),int>();
+                for(int i=0,j=p.Length-2;i<p.Length;j=i,i+=2)
+                {
+                    if(segments.TryGetValue((p[i],p[i+1],p[j],p[j+1]),out int other))
+                    {
+                        (bridges??=new()).Add(i);
+                        bridges.Add(other);
+                    }
+                    segments[(p[j],p[j+1],p[i],p[i+1])]=i;
+                }
             }
             float Distance(float x,float y)
             {
@@ -114,6 +128,7 @@ internal sealed record SpritePattern(string Id,string Name,string Map,bool Floor
                 var q=new Vector2(x,y);
                 for(int i=0,j=s.Shape=="Polygon"?p.Length-2:0;i<p.Length;j=i,i+=2)
                 {
+                    if(bridges?.Contains(i)==true)continue;
                     var a=new Vector2(p[j],p[j+1]);
                     var d=new Vector2(p[i],p[i+1])-a;
                     float f=d==Vector2.Zero?0:Math.Clamp(Vector2.Dot(q-a,d)/d.LengthSquared(),0,1);
@@ -128,23 +143,29 @@ internal sealed record SpritePattern(string Id,string Name,string Map,bool Floor
             {
                 int cell=y*w+x;
                 if(selected!=null && !selected.Add(cell))return;
-                touched[cell]=step;
                 for(int k=0;k<4;k++)
                 {
-                    int i=4*cell+k;
                     int u=x+(k is 1 or 2?1:0),v=y+(k>=2?1:0);
+                    int i=grid.Index(u,v);
+                    bool cut=s.Shape!="Polygon" && u%16!=0 && v%16!=0;
+                    if(!cut && touched[i]==step)continue;
+                    touched[i]=step;
+                    int corner=4*cell+k;
+                    float before=z[i]+(cut?grid.Cuts.GetValueOrDefault(corner):0);
                     float inset=distance;
                     if(s.Shape!="Pixels" && !(s.Shape=="Line" && rad<=.5f) && (s.Bevel>0 || s.Action=="Bulge"))
                         inset=Math.Max(0,Distance(u,v));
                     float weight=s.Bevel==0?1:Math.Clamp(inset/s.Bevel,0,1);
                     float value=s.Action switch {
-                        "Raise"=>z[i]+s.Amount,
-                        "Inset"=>z[i]-Math.Abs(s.Amount),
-                        "Bulge"=>z[i]+s.Amount*MathF.Sin(1.5707963f*Math.Clamp(inset/Math.Max(.5f,
+                        "Raise"=>before+s.Amount,
+                        "Inset"=>before-Math.Abs(s.Amount),
+                        "Bulge"=>before+s.Amount*MathF.Sin(1.5707963f*Math.Clamp(inset/Math.Max(.5f,
                             s.Shape=="Line"?rad:Math.Min(r-l,b-t)*.5f),0,1)),
                         _=>lift+(b-v)*slope
                     };
-                    z[i]+=(value-z[i])*weight;
+                    float after=before+(value-before)*weight;
+                    if(cut)grid.Cuts[corner]=after-z[i];
+                    else z[i]=after;
                 }
             }
             if(s.Shape=="Pixels")

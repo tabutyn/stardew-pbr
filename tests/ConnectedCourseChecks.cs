@@ -42,6 +42,32 @@ internal static class ConnectedCourseChecks
             Reject(Draw(top) with {Floor=false,Members=new[]{sprite,sprite}}) &&
             Reject(Draw(top with {Angle=float.NaN})),"reject malformed operations and duplicate layer members");
         var group=Draw(top) with {Floor=false,Members=new[]{sprite,sprite with {Layer="Buildings"},sprite with {Y=3}}};
+        check(grid.Z.Length==17*17,"one sprite has 17 by 17 control vertices");
+        var panel=top with {Points=new float[]{0,0,16,0,16,16,0,16}};
+        var joined=(Draw(panel) with {Floor=false,Members=new[]{sprite,sprite with {X=4}}}).Compile();
+        check(joined.Z.Length==33*17 && joined.Point(15,8,1)==joined.Point(16,8,0) && joined.Point(16,8,0).Z==2,
+            "two stamps share one complete column of control vertices");
+        var guide=new SpritePattern.Step("Line","Raise",new float[]{3,1,4,14},1,0,0,0);
+        check(Draw(panel,guide).Compile().Z.SequenceEqual(Draw(panel).Compile().Z),"unfinished outlines leave relief alone");
+
+        PatternPlacement Place(int x,int y,float depth)
+        {
+            var d=Draw(panel with {Amount=depth});
+            return new(new PatternStamp(d,d.Compile(),Enumerable.Repeat(0xffffffffu,256).ToArray()),x,y);
+        }
+        var west=Place(0,0,2);var east=Place(1,0,0);var corner=Place(1,1,3);
+        var borders=new PatternBorders();
+        borders.Include(west,0);borders.Include(east,0);borders.Include(corner,0);
+        check(borders.Resolve(east,0,new(0,8,0))==new Vector3(0,10,2) &&
+            borders.Resolve(west,0,new(16,18,2))==new Vector3(16,19,3) &&
+            borders.Resolve(east,0,new(0,16,0))==new Vector3(0,19,3),
+            "separately placed floor stamps meet along their edge and at a common corner");
+        check(borders.Resolve(east,5,new(0,8,0)).Z==0 && borders.Occupied(east,0,-1,8) &&
+            !borders.Occupied(east,5,-1,8),"floor edge sharing respects storeys");
+        var hole=Place(0,0,4);
+        Array.Clear(hole.Stamp.Ink);
+        borders.Include(hole,0);
+        check(borders.Resolve(east,0,new(0,8,0)).Z==2,"transparent stamps contribute no edge constraints");
         check(group.Compile() is {Width:16,Height:32},"overlapping layers use a common stencil origin");
     }
 

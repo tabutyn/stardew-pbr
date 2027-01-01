@@ -10,11 +10,11 @@ internal partial class Survey
     sealed record ViewRequest(string Map,int Season,Dictionary<string,string> Changes,
         int Width,int Height,float X,float Y,float? Z,float AnchorX,float AnchorY,
         float Zoom,float Yaw,float Pitch,bool Plain,bool Rebuild,int? TileX,int? TileY,string? Layer=null,bool TerrainOnly=false,
-        TerrainSculpt? Draft=null,bool Solo=false,SpritePattern? Pattern=null,bool Thumbnail=false);
+        TerrainSculpt? Draft=null,bool Solo=false,SpritePattern? Pattern=null,bool Thumbnail=false,bool Grid=false);
     sealed record PickRequest(long Frame,int X,int Y);
     static readonly JsonSerializerOptions web=new(JsonSerializerDefaults.Web);
 
-    sealed class Session
+    sealed partial class Session
     {
         Preview? scene;
         string? signature;
@@ -58,6 +58,9 @@ internal partial class Survey
             {
                 var watch=Stopwatch.StartNew();
                 var assignments=SpriteAssignments.Bind(v.Changes);
+#if IOS
+                inspector=displayed=null;
+#endif
                 scene=null;
                 camera=null;
                 var book=patterns.Drawings;
@@ -88,11 +91,17 @@ internal partial class Survey
             if(v.Thumbnail)
             {
                 var model=scene.Render(v,pixels,targets.Depth);
+#if IOS
+                inspector=new(scene,model,v,headers);
+#endif
                 return scene.BrushFrame(model,v,pixels,headers,targets.Packet);
             }
             // A failed render must never leave a pick pointing at reused depth.
             camera=null;
             camera=scene.Render(v,pixels,targets.Depth);
+#if IOS
+            displayed=new(scene,camera,v,headers);
+#endif
             var center=camera.CenterPoint();
             headers["X-Center"]=JsonSerializer.Serialize(new[]{center.X,center.Y-center.Z,center.Z});
             headers["X-Frame"]=(++frame).ToString();
@@ -135,7 +144,7 @@ internal partial class Survey
 
     // The desktop HTTP server and the iPad's local WebKit controller share
     // this entry point, including live drafts, published geometry and picks.
-    internal sealed class Builder
+    internal sealed partial class Builder
     {
         readonly Session session=new(),studio=new();
         readonly AssignmentStore assignments=new();
@@ -158,6 +167,7 @@ internal partial class Survey
                         return (view.Draft==null && view.Pattern==null?session:studio).Render(view,headers);
                     case "/placements": return session.Placements(Read<long>());
                     case "/pick": return session.Pick(Read<PickRequest>());
+                    case "/pick-face": return studio.Pick(Read<PickRequest>());
                     default: throw new InvalidDataException("Unknown Atlas operation");
                 }
             }

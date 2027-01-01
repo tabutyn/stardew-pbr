@@ -181,7 +181,7 @@ const sculpt=(()=>{
    const pose={...start,solo:!settings,wire:false};
    const home=()=>{Object.assign(pose,start);request()};
    function show(M,k){
-     site={M,k};frame=null;pose.z=null;
+     settled(view);site={M,k};frame=null;pose.z=null;
      view.dataset.ready='';ctx(view).clearRect(0,0,view.width,view.height);
      request()
    }
@@ -205,6 +205,7 @@ const sculpt=(()=>{
        tileX:tx,tileY:ty,layer:lname(k,M),thumbnail:!settings,draft:settings?book():undefined};
      controller=new AbortController();
      try{
+       if(motionFrame&&await metal(view,requestBody))return;
        const response=await atlasFetch('/render',{method:'POST',headers:{'Content-Type':'application/json'},
          body:JSON.stringify(requestBody),signal:controller.signal});
        if(!response.ok)throw Error('Failed to render occurrence');
@@ -237,9 +238,10 @@ const sculpt=(()=>{
        }
        if(changed)changed(frame.actual,frame.bounds[0]<=frame.bounds[2]);
        color();
+       settled(view,response);
        if(motionFrame)motion.sample(performance.now()-started)
      }catch(e){
-       if(e.name!=='AbortError'&&view.isConnected){toast(e.message);console.error(e)}
+       if(e.name!=='AbortError'&&view.isConnected){settled(view);toast(e.message);console.error(e)}
      }finally{inFlight=false;if(queued)request()}
    }
    let hover=-1;
@@ -290,7 +292,7 @@ const sculpt=(()=>{
    if(!settings)view.ondblclick=home;
    const observer=new ResizeObserver(request);observer.observe(view);
    return {request,home,pose,show,pick,rotate,move,color,hover(i){if(i!==hover){hover=i;color()}},
-     close(){observer.disconnect();clearTimeout(settle);site=null;controller?.abort();cancelAnimationFrame(requestId);frame=null}}
+     close(){settled(view);observer.disconnect();clearTimeout(settle);site=null;controller?.abort();cancelAnimationFrame(requestId);frame=null}}
  }
  let thumbnail;
  function preview(view,M,k){

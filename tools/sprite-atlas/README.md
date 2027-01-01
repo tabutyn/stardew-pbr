@@ -4,20 +4,8 @@ For the installed app, see [iPad editing, offline rebuilds and Cloudflare sync](
 
 1. In maps run `dotnet run --project Survey.csproj -c Release -p:GamePath="<game>" -- "<game>/Content"`. An optional second argument is a JSON dictionary of cliff groups by sheet family for the legacy labels.
 2. Return to this directory. Run `node pack.cjs`, `node bake-review.cjs` and `node bundle.cjs`. Open farm-sprite-review.html. A current Chromium browser works offline.
-3. For a local object review, the packer can also read a private capture folder under native with scene0.json, data, examples, buildings and sprite-inventory. Without one, map browsing and terrain assets work independently.
 
-The app and generator are plain source. Stay within the same scene model for orbit, asset review and lighting. Candidate groups are suggestions only.
-
-## Reviewing complete Farm objects
-
-In a private inspection build, include [AtlasObjects.cs](AtlasObjects.cs) and call `AtlasObjects.Export(folder, scene, "Maps/Farm", season)` on the published Farm scene. Use a new local directory. The exporter saves the object artwork, visible pixels, part membership and indexed meshes together. No capture is needed in the shipped mod.
-
-Run `node pack.cjs <folder>` for a single export, then run the bake and bundle steps above. To retain a private gallery of static objects on multiple maps, use `node pack.cjs <gallery> <visit>`. The visit contains the full Farm scene with owner IDs and its matching export under `atlas/`. Pair only data from the same scene. Owner IDs are local to that capture.
-
-- Open the standalone file to start at the farmhouse. The fragments `#tree`, `#fence` and `#terrain` jump to other examples in the Standard Farm review.
-- **Complete** shows the object's paint before another draw covers it. **Visible** isolates its surviving pixels in the captured view. Building frames use the recorded season. **Layers** lists individual placements for map objects. Selecting a member opens its map tile.
-- Drag the wireframe to rotate, scroll to zoom and double-click to reset. **Show joins** adds adjacent log sections at their published offsets. Where a shape has noncasting faces, **Shadow mesh** shows the caster alone.
-- Static trees use their original template and root across native map layers. Unsupported or unrooted pieces remain available through the other source filters. A proposed group never changes the geometry used by the game.
+**Objects** lists the models you have drawn on the current map. It starts empty. Use the [modeling workflow](#drawing-floors-and-connected-objects) in the hosted Atlas to make one. The standalone HTML has no private drawings or saved roles.
 
 ## Comparing map layers
 
@@ -35,7 +23,7 @@ To correct an interior sprite, open the dropdown beside its ID. It accepts **Wal
 
 **Trim** keeps an existing fitted cap or uses the low 4-pixel trim for a new assignment. **Fixture** retains a registered model or uses the independent upright sprite. Reclassifying a member of a registered fixture releases that complete model at matching occurrences, since its shared mesh cannot omit just one member. The remaining sprites keep their own geometry. Undo the correction to restore a complete match. **Overlay** supplies paint without its own solid, and **Empty** suppresses the stamp in the rebuild. No role creates triangles for a transparent source. The source drawing layers remain available to let you select and undo an assignment.
 
-In **Connected objects**, select **Registered** and filter by **Fixtures**. For example, choose **Kitchen Back** in FarmHouse1. Its 15 members span Buildings and Front. Select Buildings #173 to see the source at its placement and rotate the assembled kitchen. **Open Kitchen Back** returns to the group. Each member keeps its sheet, tile ID and layer. The preview uses the placed model and its materials from the room renderer.
+**Fixture** is a room placement role. **Objects** is your authoring library. A kitchen can appear in the room from a built-in fixture without adding anything to your library. To replace it, select the source sprites across layers in a new object.
 
 For a shorter kitchen, choose **IslandFarmHouse**. Inspect the sink and the refrigerator from above. The double rail next to the refrigerator meets the lower sill. The [interior review](../world-audit/INTERIOR-REVIEW.md) lists more examples, including cabinetry, bookcases and mixed floor and wall drawings.
 
@@ -64,7 +52,7 @@ The scene uses static map layers, first animation frames and the selected season
 
 ### Camera performance
 
-Dragging and zooming adapt the sample density to the last frame time. Release the pointer to restore the full image. Painting uses the source pixel picked from the displayed frame. The inspector reads the already assembled map and keeps its depth buffer separate from the main camera.
+On iPad, native Metal draws the published world triangles during camera motion. Detailed materials, overlays and exact depth picks return on release. Large or unsupported scenes use the CPU renderer. On the desktop, dragging and zooming adapt the sample density to the last frame time. Release the pointer to restore the full image. Painting uses the source pixel picked from the displayed frame. The inspector reads the already assembled map and keeps its depth buffer separate from the main camera.
 
 Run `node bench-orbit.cjs 47831` on an idle local host. It reads the current assignments and replays fixed camera paths on AbandonedJojaMart, FarmHouse1 and Farm. The table reports median and 95th-percentile round trips in milliseconds, including local transport. Compare the pixel and pivot digests on the same platform with identical inputs. Run `node check-orbit.cjs 47831` for selection and brush checks. These tests replace the current inspection camera without saving edits.
 
@@ -96,12 +84,18 @@ The export checks the current cloud revision against both the last acknowledgmen
 Open [AbandonedJojaMart](http://127.0.0.1:47831/#map=AbandonedJojaMart) on the hosted Atlas. At (2, 2), set Background #102 to **Floor**. Buildings #17 should now read **Surface** and lie flat. Choose **Wall** explicitly on #17 to stand it up independently. Use the undo arrow to restore automatic placement.
 
 * For flooring, select **Floor #106** at (6, 10) and press **Model floor**. The drawing follows every matching level floor with that sheet, column count, ID and layer. Water, slopes, wall feet and split terrain keep their structural meshes.
-* For furniture or a map feature, open **Connected objects → My objects → New object**. Each map starts empty. Choose a layer and click static tiles. Change layers to add more, even at the same coordinate. Click a selected tile again or use its member button to remove it. Press **Start modeling** and name the object. Include the entire object when replacing an existing assembly. A drawing can contain up to 256 sprites in a 32 × 32 tile area.
+* For furniture or a map feature, open **Objects → New object**. Each map starts empty. Choose a layer and click static tiles. Change layers to add more, even at the same coordinate. Click a selected tile again or use its member button to remove it. Press **Start modeling** and name the object. Include the entire object when replacing an existing assembly. A drawing can contain up to 256 sprites in a 32 × 32 tile area.
 * **Repeat on this map** matches every complete translated copy of the same stamps and layers, useful for fence posts. A location-specific drawing takes precedence. Use **Edit tile group** to adjust membership. Changes to the bounding box preserve existing stencil positions.
 
-Choose the surface operation before drawing. Drag a **Line** for a seam or **Freehand** for an irregular cut. Shift snaps straight strokes to 45° increments. Use **Inset** at width 1 for floorboard gaps. Draw a **Rectangle** or click **Polygon** vertices and press Enter. **Extrude**, **Inset** and **Bulge** modify the existing surface. An **Inward bevel** tapers the change from the outline toward the interior. The pixels outside stay fixed.
+A 16 × 16 sprite has **17 × 17 vertices**. Turn on **Grid** above either view. Two adjacent sprites in one drawing share a column or row, so a two-tile wide model has 33 × 17 vertices. Separately drawn floors at the same elevation share border heights when placed together. At a shared corner or edge the greatest absolute displacement wins, with ties going to the higher surface. A transparent pixel contributes no constraint.
 
-**Flat top**, **Flat front** and **Angled plane** build planes at 0°, 90° and a specified angle. **Join at first point** uses the previous height at the first vertex. Start the next outline on that edge and keep the offset at zero for a flush join. The editor keeps a single visible surface per source pixel, with separate corners on either side of a sharp step. Opaque layers are combined in draw order. Hidden solids and overhangs require additional geometry beyond this tool.
+1. Draw boundaries with **Line** or **Freehand**. Lift the pen and continue from an endpoint. Several strokes can enclose one face. Crossings, T junctions and the drawing perimeter also divide faces. Shift snaps straight strokes to 45° increments. Use **Rectangle** or **Polygon** for a closed outline.
+2. Choose **Select face**, then tap inside the region on the drawing or in the isolated 3D preview. Choose the surface and press **Apply to face**. The boundary alone leaves the shape unchanged.
+3. Select the face again and choose **Update face** to change its operation. **+ Detail** layers a new operation over it. **Extrude**, **Inset** and **Bulge** modify the surface. **Inward bevel** tapers the change inside the outline. For a single floorboard seam use **Groove** at width 1.
+
+Run `node check-faces.cjs` to verify the outline and region calculations without a server.
+
+**Flat top**, **Flat front** and **Angled plane** build planes at 0°, 90° and a specified angle. **Join at first point** uses the previous height at the first vertex. Start the next outline on that edge and keep the offset at zero for a flush join. The editor keeps a single visible surface per source pixel, with sharp interior cuts for grooves and individual pixel extrusions. Opaque layers are combined in draw order. Hidden solids and overhangs require additional geometry beyond this tool.
 
 For grass or snow, set a level with **Grass 1**, **Grass 2**, **Snow 1** or **Snow 2**. Adjust its height in pixels. Choose **Extrude**, then **Same color** or **Lighter pixels** and click the blades to lift. The selection stores pixel coordinates from the displayed art.
 

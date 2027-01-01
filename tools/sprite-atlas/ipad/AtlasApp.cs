@@ -77,6 +77,7 @@ sealed class Workspace(string cache,string edits) : UIViewController
         config.UserContentController.AddScriptMessageHandler(new Engine(Saved,frames),WKContentWorld.Page,"atlas");
         page=new WKWebView(CoreGraphics.CGRect.Empty,config){UIDelegate=dialogs,NavigationDelegate=navigation};
         page.ScrollView.Bounces=false;
+        Survey.SetupMotion(page.Handle);
         view.AddSubviews(status,page);
         page.TranslatesAutoresizingMaskIntoConstraints=status.TranslatesAutoresizingMaskIntoConstraints=false;
         var safe=view.SafeAreaLayoutGuide;
@@ -108,10 +109,9 @@ sealed class Workspace(string cache,string edits) : UIViewController
                 if(check is NSString name && name.Length>0)
                 {
                     Console.WriteLine("Local Atlas ready "+name);
+                    if(Environment.GetEnvironmentVariable("ATLAS_CHECK")=="orbit")
+                        await MotionCheck.Run(page,cache);
 #if DEBUG
-                    if(Environment.GetEnvironmentVariable("ATLAS_CHECK")=="orbit" &&
-                        ObjCRuntime.Runtime.Arch==ObjCRuntime.Arch.SIMULATOR)
-                        await OfflineCheck.Run(page,"orbit");
                     if(Environment.GetEnvironmentVariable("ATLAS_CHECK") is string mode &&
                         mode is "save" or "verify" && ObjCRuntime.Runtime.Arch==ObjCRuntime.Arch.SIMULATOR &&
                         Pairing.Open(cache) is {} test && new Uri(test.Endpoint).IsLoopback)
@@ -205,6 +205,11 @@ sealed class Workspace(string cache,string edits) : UIViewController
             await queue.WaitAsync();
             try
             {
+                if(parts[0]=="/motion" || parts[0]=="/settled")
+                {
+                    reply(new NSString(builder.Motion(parts[0],parts[1])?"1":"0"),null!);
+                    return;
+                }
                 var result=await Task.Run(()=>{
                     var headers=new WebHeaderCollection();
                     using var body=new MemoryStream(Encoding.UTF8.GetBytes(parts[1]));
