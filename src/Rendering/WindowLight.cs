@@ -8,6 +8,7 @@ namespace StardewPBR;
 // transmission samples in reading order. No per-frame atlas rebuild.
 internal sealed record WindowLight(Vector4[] Atlas)
 {
+    internal const float ParallelEpsilon=1e-5f;
     internal const int Stride=1+16*32;
     internal int Count=>Atlas.Length/Stride;
     internal static readonly WindowLight Empty=new(Array.Empty<Vector4>());
@@ -31,7 +32,7 @@ internal sealed record WindowLight(Vector4[] Atlas)
     // the muntins. Tangent and nighttime rays never enter the room.
     internal float Coverage(Vector3 p,Vector3 sun)
     {
-        if(MathF.Abs(sun.Y)<=.04f)return 0;
+        if(MathF.Abs(sun.Y)<ParallelEpsilon)return 0;
         float coverage=0;
         float Texel(int row,int x,int y)=>(uint)x<16 && (uint)y<32?Atlas[row+1+x+16*y].X:0;
         for(int i=0;i<Atlas.Length;i+=Stride)

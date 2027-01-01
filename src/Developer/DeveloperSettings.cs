@@ -5,11 +5,13 @@ namespace StardewPBR;
 
 // A view selects either a surface channel or a diagnostic in the live light pass.
 internal enum Inspection { RGB, Original, Normal, Metal, Roughness, Occlusion, Mesh, Height, Shadows, Reflections, Direct, Bounce, Send,
-    CursorShadow, BounceDirection }
+    CursorShadow, BounceDirection, Grid0, Grid1, Grid2, Grid3 }
 
 internal static class InspectionViews
 {
+    internal static bool ProbeGrid(this Inspection v)=>v is >=Inspection.Grid0 and <=Inspection.Grid3;
     internal static string Label(this Inspection view)=>view switch {
+        >=Inspection.Grid0 and <=Inspection.Grid3=>"Projected grid "+(view-Inspection.Grid0),
         Inspection.CursorShadow=>"Cursor visibility",
         Inspection.BounceDirection=>"Bounce direction",
         Inspection.Occlusion=>"Ambient occlusion",Inspection.Mesh=>"Untextured mesh",

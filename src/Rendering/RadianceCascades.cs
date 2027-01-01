@@ -210,6 +210,17 @@ vec3 reliefBounce(vec2 cell) {
 }
 void main() {
     vec2 pixel=floor(gl_FragCoord.xy);
+    // Retain the merged angular mean for inspection before this patch's
+    // ping-pong buffers are reused. Alpha zero is reserved for pending work.
+    if(rangeInfo.z==7.) {
+        vec2 local=pixel-patchInfo.xy/layerInfo.x;
+        vec4 mean=vec4(0.);
+        for(int j=0;j<int(layerInfo.y);j++)
+            mean+=intervalAt(local,float(j),layerInfo.z);
+        mean/=layerInfo.y;
+        MULT=vec4(mean.rgb,1.+clamp(1.-mean.a,0.,1.));
+        return;
+    }
     if(rangeInfo.z==6.) {
         vec3 p=vec3((pixel+.5)*roomGrid.x,roomGrid.y);
         MULT=vec4(apertureView(p,vec3(0.,0.,-1.)),0.);return;
@@ -535,6 +546,15 @@ internal sealed unsafe partial class ShadowDevice
             InspectInterval(output,l,x,y);
             (input,output)=(output,input);
             (inDir,outDir)=(outDir,inDir);
+            if(ProbeGridsActive)
+            {
+                // Only publish owned probes. Parent halo cells overlap
+                // adjacent patches and must never replace their samples.
+                int pitch=RadianceCascades.Pitch(l);
+                Unit(10);bindTexture(Texture,input.Id);
+                triple(rangeParams,0,0,7);
+                DrawProbe(x/pitch,y/pitch,(w+pitch-1)/pitch,(h+pitch-1)/pitch,-1,probeGrids[l]);
+            }
             RadiancePasses++;
         }
         Unit(10);bindTexture(Texture,input.Id);

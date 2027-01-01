@@ -38,7 +38,7 @@ internal readonly record struct MenuClip(int Left,int Top,int Right,int Bottom);
 // readback. One cell represents a small group of presentation pixels.
 internal sealed class MenuRelief
 {
-    internal readonly record struct Sample(Vector3 Normal,Material Material,float Depth,bool Ink,bool Coin=false);
+    internal readonly record struct Sample(Vector3 Normal,Material Material,float Depth,bool Ink,bool Coin=false,bool Portrait=false);
     internal readonly int Width,Height,Step;
     internal readonly Sample[] Cells;
     internal bool HasSurface {get;private set;}
@@ -101,7 +101,7 @@ internal sealed class MenuRelief
         return w is >0 and <=128 && h is >0 and <=128?new(x,y,w,h):null;
     }
 
-    internal void Stamp(in MenuSprite sprite)
+    internal void Stamp(in MenuSprite sprite,PortraitMesh? portrait=null)
     {
         var (pixels,width,height,at,right,down,uv,span,opacity,layer,clip,art)=sprite;
         float det=right.X*down.Y-right.Y*down.X;
@@ -141,6 +141,18 @@ internal sealed class MenuRelief
                 Cells[index]=Cells[index] with {Ink=true};
                 continue;
             }
+            if(portrait!=null)
+            {
+                // Match MonoGame's half-open source sampling at flipped
+                // boundaries. Geometry comes from this expression only.
+                float u0=uv.X+fx*span.X,v0=uv.Y+fy*span.Y;
+                var (n,z)=portrait.Sample(Math.Clamp(u0,sx,sx+.99999f),Math.Clamp(v0,sy,sy+.99999f));
+                var xy=tangent*(n.X*MathF.Sign(span.X))+bitangent*(n.Y*MathF.Sign(span.Y));
+                var finish=new Material(0,.58f+.28f*(1-Brightness(paint)));
+                Cells[index]=new(new(xy,n.Z),finish,z*right.Length()/portrait.Width,false,Portrait:true);
+                HasSurface=true;
+                continue;
+            }
             float relief=Brightness(paint);
             float dx=Brightness(pixels[sy*width+Math.Min(sx+1,maxX)])-
                 Brightness(pixels[sy*width+Math.Max(sx-1,minX)]);
@@ -176,7 +188,7 @@ internal sealed class MenuRelief
         }
     }
 
-    static float Brightness(uint rgba)
+    internal static float Brightness(uint rgba)
     {
         if(rgba>>24<64)return 0;
         return ((rgba&255)*.213f+(rgba>>8&255)*.715f+(rgba>>16&255)*.072f)/255;
@@ -199,6 +211,16 @@ internal sealed class MenuRelief
         if(sample.Ink || sample.Normal==Vector3.Zero)return (1,0);
         var scaled=fromLight/radius;
         float falloff=Surface.Sat(1-scaled.LengthSquared());
+        if(sample.Portrait)
+        {
+            // Soft key above the dialogue and a closer pointer light.
+            float key=Math.Max(0,Vector3.Dot(sample.Normal,new(-.48f,-.60f,.64f)));
+            var l=Vector3.Normalize(new Vector3(scaled,Math.Max(.18f,.34f-sample.Depth/radius)));
+            float diffuse=Math.Max(0,Vector3.Dot(sample.Normal,l));
+            float highlight=Lighting.MetalSpecular(sample.Normal,l,Vector3.UnitZ,0,sample.Material.Rough,diffuse);
+            return (Math.Min(1,.59f+.34f*key+.26f*falloff*diffuse),
+                .026f*key+falloff*(.04f*diffuse+Math.Min(.12f,.42f*highlight)));
+        }
         if(falloff==0)return (.86f,0);
         var direction=Vector3.Normalize(new Vector3(scaled,.96f));
         float incidence=Math.Max(0,Vector3.Dot(sample.Normal,direction));

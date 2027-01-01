@@ -90,7 +90,7 @@ internal sealed class LiveLighting
     internal (int X,int Y) Aim {get;private set;}
     internal float Strength {get;private set;}
     GameLocation? failed;
-    public bool Inspecting=>(drawMode!=DisplayMode.Lit || Orbiting);
+    public bool Inspecting=>drawMode!=DisplayMode.Lit || Orbiting || ViewMode.ProbeGrid();
     bool repaired,mailIndicator;
     int fieldOfficeRestoration;
     (int Count,int Signature) museumDisplay;
@@ -396,7 +396,7 @@ internal sealed class LiveLighting
     internal static float CursorGain=>Game1.currentLocation is { } location
         ?RenderSettings.Current.OrbPower(LocalSky.Read(location)):0;
 
-    static bool Directed=>SceneExposure.Directed(Game1.eventUp || Game1.CurrentEvent!=null,
+    internal static bool Directed=>SceneExposure.Directed(Game1.eventUp || Game1.CurrentEvent!=null,
         Game1.CurrentEvent?.playerControlSequence==true);
 
     // During SMAPI's post-load countdown the native game can already draw.
@@ -839,7 +839,7 @@ internal sealed class LiveLighting
             }
             if(!shown.HasValue || fresh || displayedSettings!=RenderSettings.Current || fruit!=ready.Fruit || !ReferenceEquals(displayedActors,shapes))
             {
-                var lens=ready.View.Mode==DisplayMode.Lit && shapes.Length>=128?
+                var lens=ready.View.Mode==DisplayMode.Lit && shapes.Length>=128 && !Inspecting?
                     LensWork?.Invoke(renderer.Scene,shapes,renderer.Coverage):null;
                 displayedSettings=RenderSettings.Current;
                 if(ready.Deferred && ready.View.Mode is DisplayMode.Lit or DisplayMode.Occlusion)
