@@ -12,7 +12,7 @@ The app and generator are plain source. Stay within the same scene model for orb
 
 In a private inspection build, include [AtlasObjects.cs](AtlasObjects.cs) and call `AtlasObjects.Export(folder, scene, "Maps/Farm", season)` on the published Farm scene. Use a new local directory. The exporter saves the object artwork, visible pixels, part membership and indexed meshes together. No capture is needed in the shipped mod.
 
-Run `node pack.cjs <folder>` for a single export, then run the bake and bundle steps above. To retain a private multi-map gallery and live actors, use `node pack.cjs <gallery> <visit>`. The visit contains the full Farm scene with owner IDs and its matching export under `atlas/`. Pair only data from the same scene. Owner IDs are local to that capture.
+Run `node pack.cjs <folder>` for a single export, then run the bake and bundle steps above. To retain a private gallery of static objects on multiple maps, use `node pack.cjs <gallery> <visit>`. The visit contains the full Farm scene with owner IDs and its matching export under `atlas/`. Pair only data from the same scene. Owner IDs are local to that capture.
 
 - Open the standalone file to start at the farmhouse. The fragments `#tree`, `#fence` and `#terrain` jump to other examples in the Standard Farm review.
 - **Complete** shows the object's paint before another draw covers it. **Visible** isolates its surviving pixels in the captured view. Building frames use the recorded season. **Layers** lists individual placements for map objects. Selecting a member opens its map tile.
@@ -31,7 +31,7 @@ Select floor **#352** at **(1, 5)**. Its 3D model should be a single horizontal 
 
 In **FarmHouse1**, pick the wallpaper at (10, 1) in **Merged**. The inspector identifies **walls_and_floors #0** on Background. The shadow on Front remains selectable on its own layer. The sheet and layer under the ID distinguish the wallpaper from the black #0 stamps on other sheets. Look at (18, 8) and (19, 8) to see wall feet #204 and #206. Their three translucent rows leave the floor visible. Inspect the U-shaped trim at (18, 5) and (19, 5) from above and from the side.
 
-To correct an interior **Surface**, choose **Wall** beside its ID. The hosted Atlas saves the change on this machine and rebuilds the room. The correction applies to that sheet, column count, ID and drawing layer across interiors. Use the undo arrow to restore automatic placement. The sprite retains its own mesh. **Z** switches between the drawing and the 3D view. **R** forces a fresh build. Hover over the rebuild arrow for the latest measured assembly time.
+To correct an interior sprite, open the dropdown beside its ID and choose **Wall**, **Floor** or **Surface**. Wall stands the sprite upright. Floor places it horizontally and allows floor modeling. Surface removes the structural wall assignment and keeps the artwork as a flat surface. When two layers overlap, use **Also here** to select another source at that cell. The hosted Atlas saves the change on this machine and rebuilds the room. The correction applies to that sheet, column count, ID and drawing layer across interiors. Use the undo arrow to restore automatic placement. The sprite retains its own mesh. **Z** switches between the drawing and the 3D view. **R** forces a fresh build. Hover over the rebuild arrow for the latest measured assembly time.
 
 In **Connected objects**, select **Registered** and filter by **Fixtures**. For example, choose **Kitchen Back** in FarmHouse1. Its 15 members span Buildings and Front. Select Buildings #173 to see the source at its placement and rotate the assembled kitchen. **Open Kitchen Back** returns to the group. Each member keeps its sheet, tile ID and layer. The preview uses the placed model and its materials from the room renderer.
 
@@ -60,6 +60,22 @@ The role file is `~/.local/share/StardewPBR/terrain-roles.json` on Linux, `~/Lib
 
 The scene uses static map layers, first animation frames and the selected season. Save-specific actors and placed objects are outside this terrain view. Run `node check-orbit.cjs` against a running server to check depth picking, mesh reuse, a geometry-only change, rebuild and restoration. For a different port, pass its number after `--serve` and to the check script, then open that port directly.
 
+## Drawing floors and connected objects
+
+Open [AbandonedJojaMart](http://127.0.0.1:47831/#map=AbandonedJojaMart) on the hosted Atlas. At (2, 2), Background #102 and Buildings #17 have separate roles. Changing one leaves the other in place.
+
+* For flooring, select **Floor #106** at (6, 10) and press **Model floor**. The drawing follows every matching level floor with that sheet, column count, ID and layer. Water, slopes, wall feet and split terrain keep their structural meshes.
+* For furniture or a map feature, open **Connected objects → My objects → New object**. Each map starts empty. Choose a layer and click static tiles. Change layers to add more, even at the same coordinate. Click a selected tile again or use its member button to remove it. Press **Start modeling** and name the object. Include the entire object when replacing an existing assembly. A drawing can contain up to 256 sprites in a 32 × 32 tile area.
+* **Repeat on this map** matches every complete translated copy of the same stamps and layers, useful for fence posts. A location-specific drawing takes precedence. Use **Edit tile group** to adjust membership. Changes to the bounding box preserve existing stencil positions.
+
+Choose the surface operation before drawing. Drag a **Line** for a seam or **Freehand** for an irregular cut. Shift snaps straight strokes to 45° increments. Use **Inset** at width 1 for floorboard gaps. Draw a **Rectangle** or click **Polygon** vertices and press Enter. **Extrude**, **Inset** and **Bulge** modify the existing surface. An **Inward bevel** tapers the change from the outline toward the interior. The pixels outside stay fixed.
+
+**Flat top**, **Flat front** and **Angled plane** build planes at 0°, 90° and a specified angle. **Join at first point** uses the previous height at the first vertex. Start the next outline on that edge and keep the offset at zero for a flush join. The editor keeps a single visible surface per source pixel, with separate corners on either side of a sharp step. Opaque layers are combined in draw order. Hidden solids and overhangs require additional geometry beyond this tool.
+
+For grass or snow, set a level with **Grass 1**, **Grass 2**, **Snow 1** or **Snow 2**. Adjust its height in pixels. Choose **Extrude**, then **Same color** or **Lighter pixels** and click the blades to lift. The selection stores pixel coordinates from the displayed art.
+
+Select an operation to adjust settings and press **Update**. Reorder, delete, undo or redo steps. Rotate the preview, toggle **Plain** to check the shape and use **In place** to see the actual map. **Save & rebuild** publishes the editable instructions to `terrain-roles.patterns.json` beside the role file. The game and Atlas share the same compiler and world geometry. Existing sessions need a build that reads this file. **Remove model** restores native placement. The local library rejects stale writes. No user drawings are packaged with the HTML.
+
 ## Editing a terrain sprite
 
 1. Open [Farm sprite #296](http://127.0.0.1:47831/#296) and choose **Edit** beside the textured model at the bottom right. To find another sprite use **Terrain** in the Layer menu. It combines the ground and exposed structural layers using the local world build. At Farm (2,22), for example, Back, Buildings and Front own different parts of one square. Click a pixel to select its source.
@@ -72,4 +88,4 @@ The 16×16 paint grid has 17×17 vertices. Moving a vertex changes Y and Z toget
 
 The interior contains 15×15 adjustable vertices. The four sides each own 15 intermediate samples. A compatible contact must occur on a map, share visible paint along its seam, and match all 17 mounted heights. Ground contacts and unmatched edges remain fixed. **Edge locks** controls the editable contacts. Matching sides share displacements, with a separate junction for each linked set of endpoints. A single common height for every north and west edge would tie together unrelated elevations. Check the reach of a junction by unlocking both incident sides. **Lock corners** remains on until explicitly cleared. Even one corner can connect hundreds of endpoints through repeated neighbors.
 
-The local mesh book is `terrain-roles.meshes.json` alongside the role file. Save writes a validated snapshot and rejects a stale version. Mesh authoring currently covers registered outdoor rock sprites with their native bodies. Special course variants and mine wall pieces can be inspected. Mine shapes come from the cave course data used in the shared scene. They have a separate source layout and are outside the brush editor.
+The local mesh book is `terrain-roles.meshes.json` alongside the role file. Save writes a validated snapshot and rejects a stale version. The cliff brush editor covers registered outdoor rock sprites with their native bodies. Special course variants and mine wall pieces can be inspected. Mine shapes come from the cave course data used in the shared scene. They have a separate source layout and are outside the brush editor.

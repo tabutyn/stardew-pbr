@@ -35,8 +35,9 @@ const orbit=await (async()=>{
  function assigned(f,M,l,k){
    if(!changes.size||M.route==='Mine'||!M.visible.includes(l))return null;
    if(M.interior){
-     if(k==null||labels[M.r[l][k%M.N]]!=='Surface')return null;
-     return changes.get(roomKey(f,M,l))==='Wall'?labels.indexOf('Wall'):null
+     if(k==null||!['Wall','Floor','Surface'].includes(labels[M.r[l][k%M.N]]))return null;
+     const role=changes.get(roomKey(f,M,l));
+     return role?labels.indexOf(role):null
    }
    const role=changes.get(key(f));
    return role==null?null:terrainRoles.indexOf(role)
@@ -244,7 +245,7 @@ const orbit=await (async()=>{
  },true);
  document.addEventListener('keydown',e=>{
    if(tab||e.repeat||e.isComposing||e.ctrlKey||e.altKey||e.metaKey||$('dialog').open||
-      $('sculpt')?.open||e.target.closest?.('input,textarea,[contenteditable=true]')||$('wirepanel')?.classList.contains('enlarged'))return;
+      $('sculpt')?.open||$('workshop')?.open||e.target.closest?.('input,textarea,[contenteditable=true]')||$('wirepanel')?.classList.contains('enlarged'))return;
    switch(e.key.toLowerCase()){
      case 'z':toggle();break;
      case 'r':open(true);break;
@@ -269,8 +270,9 @@ const orbit=await (async()=>{
    $('undoRole')?.remove();
    heading.textContent='#'+f.i+' · '+labels[role(k,M)];
    const l=Math.floor(k/M.N);
-   if(!hosted||animated||!M.interior||labels[M.r[l][k%M.N]]!=='Surface'||!(/^(Back[0-9]+|Buildings|Front|AlwaysFront)/.test(M.names[l])))return;
-   roleMenu(f,roomKey(f,M,l),['Surface','Wall'],'Surface',true)
+   const original=labels[M.r[l][k%M.N]], options=['Wall','Floor','Surface'];
+   if(!hosted||animated||!M.interior||!options.includes(original)||!M.visible.includes(l))return;
+   roleMenu(f,roomKey(f,M,l),options,original,true)
  }
  function roleMenu(f,source,options,original,room){
    const heading=document.querySelector('.tileTitle h2');
@@ -285,14 +287,21 @@ const orbit=await (async()=>{
    async function apply(after){
      if(writing){select.value=current;return}
      writing=true;loadVersion++;
+     let saved=false;
      select.disabled=true;
      try{
        const snapshot=await (await post('/role',{sprite:source,before:changes.get(source)??null,after})).json();
-       install(snapshot);
+       install(snapshot);saved=true;
        redraw();
+       if(room&&!pose&&layer!=='terrain'){
+         const result=await post('/terrain',{map:m.n,season,changes:Object.fromEntries(changes),
+           width:1,height:1,zoom:1,pitch:30,rebuild:true});
+         toast('Rebuilt '+m.n+' · '+result.headers.get('X-Build-Ms')+' ms')
+       }
        if((snapshot[source]??null)!==after)toast('The selected role changed. Check the current assignment.')
      }catch(error){
        console.error(error);
+       if(saved){toast('Role saved. Press R to retry the build.');return}
        select.value=current;
        select.classList.add('failed');toast('Could not save the role. Try again.')
      }finally{select.disabled=false;writing=false}

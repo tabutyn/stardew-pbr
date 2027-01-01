@@ -27,9 +27,11 @@ internal partial class Survey
 
 
         readonly IReadOnlyDictionary<string,string> choices;
+        readonly SpritePattern[] drawings;
         internal Preview(string path,int season,Dictionary<SpriteKey,TerrainRole> assignments,IReadOnlyDictionary<SpriteKey,SpriteTile.Piece> models,
-            IReadOnlyDictionary<string,string> choices)
+            IReadOnlyDictionary<string,string> choices,SpritePattern[] drawings)
         {
+            this.drawings=drawings;
             var map=native=maps[path];
             w=map.DisplayWidth/4;
             h=map.DisplayHeight/4;
@@ -106,6 +108,12 @@ internal partial class Survey
             if(sprites.Stamps().Any(s=>s.Item3.Family=="outdoorsTileSheet") &&
                 Seasonal("Maps/spring_outdoorsTileSheet") is {Width:400,Height:>=352} art)
                 frame.World.Rock=RockSurface.Atlas((x,y)=>BitConverter.ToUInt32(art.Bytes,(y*art.Width+x)*4));
+            PatternLayout.Read(frame.World,native,name,frame.Area,drawings,sheet=>
+            {
+                string key=Sheet.Key(sheet);
+                if((Seasonal(key)??sheets.GetValueOrDefault(key)) is not { } art)return null;
+                return (x,y)=>(uint)x<art.Width && (uint)y<art.Height?BitConverter.ToUInt32(art.Bytes,4*(y*art.Width+x)):0u;
+            });
             if(interior)frame=InteriorFrame.Build(native,name,frame,
                 sheet=>Seasonal(sheet)??sheets.GetValueOrDefault(sheet),ownership,choices);
             Scene=new Scene(frame);
@@ -229,6 +237,13 @@ internal partial class Survey
             int left=16*tx,top=16*ty;
             var data=new byte[pixels.Length*6];
             var picks=System.Runtime.InteropServices.MemoryMarshal.Cast<byte,ushort>(data.AsSpan(pixels.Length*4));
+            if(response.Headers["X-Pattern"] is { } id)
+            {
+                response.Headers["X-Model"]=id;
+                response.Headers["X-Role"]=Scene.Frame.World.PatternAt[(tx,ty,v.Layer!)].Stamp.Drawing.Floor?"Floor":"Object";
+                Buffer.BlockCopy(pixels,0,data,0,pixels.Length*4);
+                return data;
+            }
             if(camera.OnlyRoomSprite is { } selected)
             {
                 var part=selected.Piece;
@@ -324,6 +339,27 @@ internal partial class Survey
             int x=Math.Clamp((int)v.X,0,w-1),y=Math.Clamp((int)v.Y,0,h-1);
             float z=v.Z??Scene.Height[y*w+x];
             var lens=new OrbitLens(v.Width,v.Height,new(v.X,v.Y+z,z),new(v.AnchorX,v.AnchorY),v.Zoom);
+            if(v.Solo && v.TileX is int px && v.TileY is int py && v.Layer!=null &&
+                Scene.Frame.World.PatternAt.TryGetValue((px,py,v.Layer),out var instance) &&
+                Mesh.Patterns.TryGetValue(instance,out var range))
+            {
+                var subset=new WorldMesh();
+                subset.Ground.AddRange(Mesh.Ground.GetRange(range.Start,range.End-range.Start));
+                subset.Finish(Scene);
+                var lo=new Vector3(float.MaxValue);
+                var hi=new Vector3(float.MinValue);
+                foreach(var batch in subset.Batches)
+                {
+                    lo=Vector3.Min(lo,batch.Center-batch.Radius);
+                    hi=Vector3.Max(hi,batch.Center+batch.Radius);
+                }
+                var fit=new OrbitLens(v.Width,v.Height,(lo+hi)*.5f,new(v.AnchorX,v.AnchorY),
+                    v.Zoom*22/Math.Max(12,(hi-lo).Length()));
+                var solo=new Camera(w,h,new(v.Yaw,v.Pitch),false,pixels,lens:fit,
+                    mesh:subset,paint:!v.Plain,calibration:Reconstruction.Game){OnlyGround=true};
+                solo.Draw(Scene);
+                return solo;
+            }
             if(v.Solo && interior && v.TileX is int col && v.TileY is int row && v.Layer!=null)
             {
                 if(!Scene.Frame.World.RoomTiles.TryGetValue((col,row,v.Layer),out var piece))
@@ -340,7 +376,7 @@ internal partial class Survey
             var camera=new Camera(w,h,new(v.Yaw,v.Pitch),false,pixels,lens:lens,
                 mesh:v.Solo && v.TileX is int tx && v.TileY is int ty?Isolate(tx*16,ty*16):Mesh,paint:!v.Plain,calibration:Reconstruction.Game){OnlyGround=v.Solo};
             camera.Draw(Scene);
-            if(v.Draft==null)Outline(camera,v,pixels);
+            if(v.Draft==null && v.Pattern==null)Outline(camera,v,pixels);
             return camera;
         }
     }

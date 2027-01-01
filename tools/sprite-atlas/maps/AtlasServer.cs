@@ -10,7 +10,7 @@ internal partial class Survey
     sealed record ViewRequest(string Map,int Season,Dictionary<string,string> Changes,
         int Width,int Height,float X,float Y,float? Z,float AnchorX,float AnchorY,
         float Zoom,float Yaw,float Pitch,bool Plain,bool Rebuild,int? TileX,int? TileY,string? Layer=null,bool TerrainOnly=false,
-        TerrainSculpt? Draft=null,bool Solo=false);
+        TerrainSculpt? Draft=null,bool Solo=false,SpritePattern? Pattern=null);
     sealed record PickRequest(long Frame,int X,int Y);
     static readonly JsonSerializerOptions web=new(JsonSerializerDefaults.Web);
 
@@ -32,14 +32,21 @@ internal partial class Survey
                 !float.IsFinite(v.X+v.Y+(v.Z??0)+v.AnchorX+v.AnchorY+v.Zoom+v.Yaw+v.Pitch))
                 throw new InvalidDataException();
             sculpts.Refresh();
-            string next=JsonSerializer.Serialize(new {path,v.Season,v.Changes,sculpts.Version,v.Draft});
+            patterns.Refresh();
+            string next=JsonSerializer.Serialize(new {path,v.Season,v.Changes,sculpts.Version,v.Draft,library=patterns.Version,v.Pattern});
             if(scene==null || v.Rebuild || signature!=next)
             {
                 var watch=Stopwatch.StartNew();
                 var assignments=SpriteAssignments.Bind(v.Changes);
                 scene=null;
                 camera=null;
-                scene=new Preview(path,v.Season,assignments,v.Draft?.Compile()??sculpts.Models,v.Changes);
+                var book=patterns.Drawings;
+                if(v.Pattern is { } draft)
+                {
+                    draft.Validate();
+                    book=book.Where(d=>d.Id!=draft.Id).Prepend(draft).ToArray();
+                }
+                scene=new Preview(path,v.Season,assignments,v.Draft?.Compile()??sculpts.Models,v.Changes,book);
                 response.Headers["X-Build-Ms"]=watch.ElapsedMilliseconds.ToString();
                 signature=next;
                 build++;
@@ -47,6 +54,13 @@ internal partial class Survey
             }
             if(scene.Room!=null)response.Headers["X-Room"]=JsonSerializer.Serialize(scene.Room);
             if(owners)return JsonSerializer.SerializeToUtf8Bytes(new {build,layers=scene.Owners()});
+            if(v.TileX is int tx && v.TileY is int ty && v.Layer!=null &&
+               scene.Scene.Frame.World.PatternAt.TryGetValue((tx,ty,v.Layer),out var match) &&
+               scene.Mesh.Patterns.TryGetValue(match,out var range))
+            {
+                response.Headers["X-Pattern"]=Uri.EscapeDataString(match.Stamp.Drawing.Id);
+                response.Headers["X-Triangles"]=((range.End-range.Start)*2).ToString();
+            }
             var pixels=new uint[v.Width*v.Height];
             camera=scene.Render(v,pixels);
             var center=camera.CenterPoint();
@@ -120,11 +134,16 @@ internal partial class Survey
                 if(request.HttpMethod=="GET" && request.Url?.AbsolutePath=="/favicon.ico")
                 {response.StatusCode=204;continue;}
                 if(request.HttpMethod!="POST" || request.Headers["Origin"]!=origin ||
-                    request.ContentType!="application/json" || request.ContentLength64<1 || request.ContentLength64>(request.Url?.AbsolutePath is "/save-meshes" or "/render"?8388608:65536))
+                    request.ContentType!="application/json" || request.ContentLength64<1 || request.ContentLength64>(request.Url?.AbsolutePath is "/save-meshes" or "/save-patterns" or "/render"?8388608:65536))
                 {response.StatusCode=403;continue;}
                 T Read<T>()=>JsonSerializer.Deserialize<T>(request.InputStream,web)??throw new InvalidDataException();
                 byte[] data;
-                if(request.Url?.AbsolutePath=="/meshes" || request.Url?.AbsolutePath=="/save-meshes")
+                if(request.Url?.AbsolutePath is "/patterns" or "/save-patterns")
+                {
+                    response.ContentType="application/json";
+                    data=Library(request.Url.AbsolutePath=="/save-patterns"?Read<PatternEdit>():null);
+                }
+                else if(request.Url?.AbsolutePath=="/meshes" || request.Url?.AbsolutePath=="/save-meshes")
                 {
                     response.ContentType="application/json";
                     data=MeshLibrary(request.Url.AbsolutePath=="/save-meshes"?Read<SaveMeshes>():null);
@@ -138,7 +157,7 @@ internal partial class Survey
                 {
                     response.ContentType="application/octet-stream";
                     var view=Read<ViewRequest>();
-                    data=(view.Draft==null?session:studio).Render(view,response);
+                    data=(view.Draft==null && view.Pattern==null?session:studio).Render(view,response);
                 }
                 else if(request.Url?.AbsolutePath=="/placements")
                 {

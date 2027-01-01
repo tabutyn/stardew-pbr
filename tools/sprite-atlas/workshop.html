@@ -1,0 +1,40 @@
+<dialog id="workshop" aria-label="Sprite model editor">
+<div class="row head">
+<div class="grow"><div id="drawingKind" class="eyebrow"></div><input id="drawingName" placeholder="Object name" maxlength="80" aria-label="Object name"></div>
+<small id="notice" role="status"></small>
+<label id="repeatRow"><input type="checkbox" id="repeatDrawing"> Repeat on this map</label>
+<button id="stepUndo">Undo</button><button id="stepRedo">Redo</button>
+<button id="publish" class="primary">Save &amp; rebuild</button><button id="leaveWorkshop">Close</button></div>
+<div class="boards">
+<div class="board">
+<div class="row"><span class="grow">Source pixels</span><label><input type="checkbox" id="showGrid" checked> Grid</label>
+<label><input type="checkbox" id="showLines" checked> Stencils</label><button id="fitInk">Fit</button></div>
+<div class="frame"><canvas id="stencil" aria-label="Draw on the original sprite"></canvas></div><small id="drawHint"></small>
+</div>
+<div class="board">
+<div class="row"><span class="grow">3D preview</span><button id="workContext">In place</button><button id="viewMesh">Plain</button><button id="fitDepth">Reset</button></div>
+<div class="frame"><canvas id="depthView" aria-label="World builder preview"></canvas></div>
+<small id="loadState" role="status"></small></div>
+<aside class="settings">
+<div class="set">
+<div class="eyebrow">Stencil</div>
+<div id="tools2d" class="toolset"></div>
+<div class="row" id="polyActions" hidden><button id="finishPath" class="primary">Finish</button><button id="dropPath">Cancel</button></div>
+<label id="sizeRow">Width (px)<input type="number" id="strokeSize" value="1" step=".25" min=".25" max="64"></label>
+</div>
+<div class="set">
+<div class="eyebrow">Surface</div>
+<select id="effect" aria-label="Surface operation"></select>
+<label><span id="amountLabel">Height (px)</span><input type="number" id="rise" value="1" min="-128" max="128" step=".25"></label>
+<label id="slopeRow">Angle (°)<input type="number" id="degrees" value="45" min="0" max="90"></label>
+<label id="bevelRow">Inward bevel (px)<input type="number" id="bevel" min="0" max="32" step=".25" value="0"></label>
+<label id="hingeRow">Join at first point<input type="checkbox" id="hinge"></label>
+<small id="actionHint"></small>
+</div>
+<div class="set operations"><div class="row spread"><div class="eyebrow">Operations</div><button id="nextStep" class="mini">+ New</button></div>
+<div id="steps"></div>
+<div id="stepActions" class="stepActions"><button id="applyStep" class="primary">Update</button><button id="earlier" aria-label="Move earlier">↑</button><button id="later" aria-label="Move later">↓</button><button id="removeStep">Delete</button></div>
+<small id="stepHint"></small>
+</div>
+<button id="deleteDrawing">Remove model</button>
+</aside></div></dialog>

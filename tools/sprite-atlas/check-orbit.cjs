@@ -78,6 +78,18 @@ async function view(yaw,changes={},rebuild=false){
   assert.equal(Math.floor(oldPick.x/16),3);
   assert.equal(Math.floor(oldPick.y/16),5);
   console.log('PASS #296 textured picks, placement, draft, undo and separate map camera');
+  // Test a level instanced ground sprite and a second occurrence of
+  // the same tile under structural terrain. Nothing gets saved.
+  const grass={id:'check-grass',map:'Farm',name:'Grass',floor:true,repeat:true,
+    members:[{x:3,y:4,layer:'Back',sheet:'spring_outdoorstilesheet',columns:25,tile:175}],
+    steps:[{shape:'Polygon',action:'Grass 2',points:[1,1,12,1,12,13,1,13],width:1,amount:1,bevel:0,angle:0}]};
+  for(const [tileX,tileY,level] of [[3,4,true],[48,2,false]]){
+    const result=await post('/render',{...req,pattern:grass,layer:'Back',tileX,tileY,solo:true});
+    assert.equal(result.headers.get('X-Pattern'),level?grass.id:null);
+    if(level)assert.ok(+result.headers.get('X-Triangles')>512);
+    await result.arrayBuffer();
+  }
+  console.log('PASS Farm ground accepts relief and preserves structural terrain');
   const mine=await (await post('/terrain',{...req,map:'Mine'})).json();
   const mineIds=Buffer.from(mine.layers.tiles,'base64');
   assert(mineIds.includes(mine.layers.names.indexOf('Buildings')+1));

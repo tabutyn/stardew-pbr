@@ -6,6 +6,9 @@ namespace StardewPBR;
 // "not visible from here", never "there is no object at this tile".
 internal sealed class WorldGeometry
 {
+    internal readonly List<PatternPlacement> Patterns=new();
+    internal Dictionary<int,uint>? PatternBacking;
+    internal readonly Dictionary<(int X,int Y,string Layer),PatternPlacement> PatternAt=new();
     internal readonly Dictionary<int,ObjectAsset> Objects=new();
     internal readonly HashSet<int> StencilOwners=new();
     internal readonly HashSet<int> ActiveScreens=new();

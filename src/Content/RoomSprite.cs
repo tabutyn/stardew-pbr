@@ -202,14 +202,14 @@ internal sealed class RoomSprite
 // an existing object. Only placement changes. Cell coordinates are global.
 internal readonly record struct RoomFixture(Design Model,int Left,int Top);
 internal readonly record struct RoomPiece(RoomSprite Asset,int X,int Y,string Layer,
-    IndoorWall.Span? Course=null,IndoorWall.Trim? Trim=null,RoomFixture? Fixture=null,uint[]? Backing=null,RoomFold.Panel? Fold=null,FloorEdge? Edge=null)
+    IndoorWall.Span? Course=null,IndoorWall.Trim? Trim=null,RoomFixture? Fixture=null,uint[]? Backing=null,RoomFold.Panel? Fold=null,FloorEdge? Edge=null,string? Correction=null)
 {
     internal Facet[] Floor=>Edge is { } edge?Asset.End(edge):Asset.Floor;
     internal int Level=>Course is { } wall?wall.Bottom-16*(Y+1)+Asset.Inset:0;
     internal bool Standing=>Fold!=null || Course!=null && Asset.Faces.Length!=0;
     internal Structure Panel=>Fold?.Solid??Asset.Upright;
-    internal string Role=>Asset.Overlay?"Overlay":Asset.Faces.Length==0?"Empty":
-        Trim!=null?"Trim":Standing && Fixture is { } f && Builder.Room(f.Model)?.Motif!=null?"Fixture":Standing?"Wall":Fixture!=null?"Fixture":Layer=="Back"?"Floor":"Surface";
+    internal string Role=>Correction??(Asset.Overlay?"Overlay":Asset.Faces.Length==0?"Empty":
+        Trim!=null?"Trim":Standing && Fixture is { } f && Builder.Room(f.Model)?.Motif!=null?"Fixture":Standing?"Wall":Fixture!=null?"Fixture":Layer=="Back"?"Floor":"Surface");
 }
 
 // An isolated draw references an existing source buffer. Picking, orbit

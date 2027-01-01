@@ -10,11 +10,11 @@ function file(n,data){let a=document.createElement('a');a.href=URL.createObjectU
 function modal(title,body){$('dialogTitle').textContent=title;$('dialogBody').innerHTML=body;if(!$('dialog').open)$('dialog').showModal()}
 btn('close',()=>$('dialog').close());
 (async()=>{
-let {records:maps,frames:F,art,actors,library,stats,meshes,hash}=JSON.parse(new TextDecoder().decode(await unzip(DATA)));
+let {records:maps,frames:F,art,stats,meshes,hash}=JSON.parse(new TextDecoder().decode(await unzip(DATA)));
 const byName=new Map(maps.map(m=>[m.n,m])),colors=['#aebcb9','#2be0f4','#bd75fa','#ffd354','#ffac69','#8ba6cc','#96de86'],terrainRoles=['Ground','Base','Wall','Crest'];
 const layerLabels=['Stairs','Other layer','Logic'],roomLabels=['Floor','Trim','Fixture','Surface','Overlay','Empty'],labels=[...terrainRoles,...layerLabels,...roomLabels];
 colors.push('#c99448','#92694c','#248a7c','#85a1c7','#7e92b5','#cdd2d0');
-const sources={'Native':'#41cda6','Registered':'#fbd478','Snapshot':'#6be4ce','Candidate':'#dfadfc','My group':'#ff8870'};
+const sources={'Authored':'#79eac3','Native':'#41cda6','Registered':'#fbd478','Snapshot':'#6be4ce','Candidate':'#dfadfc','My group':'#ff8870'};
 const L='sprite-atlas-v1',caches=new Map,pixels=new Map;
 let notes=[];try{notes=JSON.parse(localStorage.getItem(L)||'[]')}catch{}
 let tab=0,m,sel,items=[],shown=[],season=2,layer='composite',mode='scene',numeric=false,tinted=false,edit=null,rows=[],back,S=$('scene'),terrainMap=$('terrainMap'),graphics=canv(1),mview={x:0,y:0,z:1},currentMesh,rotation={az:-.49,el:.52,z:1},loadNo=0;
@@ -39,6 +39,7 @@ function prep(M){
 }
 /*SCULPT*/
 /*ORBIT*/
+/*WORKSHOP*/
 function role(k,M=m){
  let l=Math.floor(k/M.N);let r=M.r[l][k%M.N],f=tile(k,M);
  const assigned=orbit.role(f,M,l,k);
@@ -92,7 +93,7 @@ function makeMap(){
  if(ks.length&&tinted&&tab===0){g.fillStyle=colors[role(topTile(ks))]+'78';g.fillRect(x,y,16,16)}
  }
  if(!tab)mountMap(back);
- if(tab===1&&!edit){
+ if(tab===1&&!edit&&(mode!=='Authored'||items.length)){
    if(['Native','Snapshot','all'].includes(mode)){
     for(let e of items.filter(e=>e.g.a).sort((a,b)=>a.g.a.root[1]-b.g.a.root[1])){
     let a=e.g.a,im=image(a.art,a.w,a.h);if(im)g.drawImage(im,a.x,a.y);
@@ -173,7 +174,7 @@ function paintMap(){
 }
 function draw(){
  if(!m||!S.width)return;
- if(tab===2){renderModel();return}
+
  if(!back)return;
  if(!tab){paintMap();return}
  let g=ctx(graphics),{x:sx,y:sy,z}=mview,d=16*z;
@@ -195,15 +196,15 @@ S.onpointerdown=e=>{S.setPointerCapture(e.pointerId);drag={x:e.offsetX,y:e.offse
 S.onpointermove=e=>{
  if(drag){let dx=e.offsetX-drag.x,dy=e.offsetY-drag.y;
   if(Math.abs(dx)+Math.abs(dy)>3)drag.moved=true;
-  if(drag.moved){if(tab===2){rotation.az=drag.rot.az+dx*.012;rotation.el=drag.rot.el+dy*.012;renderModel()}else{mview.x=drag.v.x+dx;mview.y=drag.v.y+dy;clamp();draw()}}return
+  if(drag.moved){mview.x=drag.v.x+dx;mview.y=drag.v.y+dy;clamp();draw()}return
  }
- if(tab==2)return;
+
  let p=stageP(e);$('hud').textContent=p<0?'':xy(p)+'  '+keys(p,m,tab===0?layer:'composite').map(k=>'#'+tile(k).i).join('  /  ')
 };
-S.onpointerleave=()=>{if(tab!==2)$('hud').textContent=''};
+S.onpointerleave=()=>{$('hud').textContent=''};
 S.onpointercancel=()=>drag=null;
-S.onpointerup=e=>{let moved=drag?.moved;drag=null;if(moved||tab===2)return;let p=stageP(e);if(p<0)return;
- if(edit){let k=topTile(keys(p,m,$('editLayer').value));if(k==null)return;edit.has(k)?edit.delete(k):edit.add(k);editState();draw();return}
+S.onpointerup=e=>{let moved=drag?.moved;drag=null;if(moved)return;let p=stageP(e);if(p<0)return;
+ if(edit){let k=topTile(keys(p,m,$('editLayer').value),m,Math.floor((e.offsetX-mview.x)/mview.z)%16,Math.floor((e.offsetY-mview.y)/mview.z)%16);if(k==null||tile(k).empty||m.anims.has(k)){toast('Pick a static sprite on this layer.');return}edit.has(k)?edit.delete(k):edit.add(k);editState();draw();return}
  if(tab===0){let ks=keys(p),u=Math.floor((e.offsetX-mview.x)/mview.z)%16,v=Math.floor((e.offsetY-mview.y)/mview.z)%16,k=topTile(ks,m,u,v);
  if(layer==='terrain'&&m.cuts?.has(p)){
    const l=m.cuts.get(p)[16*v+u];if(!l)return;k=(l-1)*m.N+p
@@ -212,7 +213,7 @@ S.onpointerup=e=>{let moved=drag?.moved;drag=null;if(moved||tab===2)return;let p
  if(sel?.p===p&&visible.includes(sel.k)&&visible.length>1)k=visible[(visible.indexOf(sel.k)+visible.length-1)%visible.length];if(k!=null)pick(k);else toast('No tile here on this layer.')}
  else{let hit=shown.filter(a=>a.pts.has(p));if(hit.length)select(hit[(hit.indexOf(sel)+1)%hit.length],false);else toast('No group here in this source. Try another source or group tiles.')}
 };
-S.onwheel=e=>{e.preventDefault();let f=e.deltaY<0?1.2:1/1.2;if(tab===2){rotation.z=Math.min(8,Math.max(.2,rotation.z*f));renderModel()}else zoom(f,e.offsetX,e.offsetY)};
+S.onwheel=e=>{e.preventDefault();let f=e.deltaY<0?1.2:1/1.2;zoom(f,e.offsetX,e.offsetY)};
 btn('minus',()=>zoom(1/1.3));btn('plus',()=>zoom(1.3));btn('fit',()=>fit());btn('scale',()=>zoom(1/mview.z));
 btn('fitSelection',()=>{if(sel)centerOn(sel,selectionZoom(),true)});
 btn('numbers',()=>{numeric=!numeric;$('numbers').classList.toggle('on',numeric);if(numeric&&mview.z<2.6&&sel)centerOn(sel,2.6);draw()});
@@ -259,7 +260,7 @@ function audit(e){
 }
 function filtered(reset=true){
  let q=$('query').value.trim().toLowerCase(),f=$('filter').value;
- shown=items.filter(e=>(!q|| ((e.t+' '+e.sub+' '+e.search).toLowerCase().includes(q)))&&(f==='All'||e.cat===f||audit(e)?.length||f==='Multiple tiles'&&e.pts?.size>1||f==='Mesh present'&&e.a?.shape||f==='No mesh'&&!e.a?.shape));
+ shown=items.filter(e=>(!q|| ((e.t+' '+e.sub+' '+e.search).toLowerCase().includes(q)))&&(f==='All'||e.cat===f||audit(e)?.length||f==='Multiple tiles'&&e.pts?.size>1));
  $('spacer').style.height=(58*shown.length)+'px';if(reset)$('items').scrollTop=0;
 
  list()
@@ -267,7 +268,7 @@ function filtered(reset=true){
 function refilter(){filtered();
  if(tab===1&&!edit)makeMap();
  if(!shown.length){select(null,false);return}
- if(!shown.includes(sel)||audit(shown[0]))chooseEntry(shown[0],tab!==2);else draw()
+ if(!shown.includes(sel)||audit(shown[0]))chooseEntry(shown[0],true);else draw()
 }
 function chooseEntry(e,go){let list=audit(e);if(list?.length){e.k=list[0];e.p=e.k%m.N}select(e,go)}
 $('query').oninput=refilter;$('filter').onchange=refilter;
@@ -285,7 +286,7 @@ function updateItems(){
  if(tab===0){
  let lookup=new Map;
  for(let p=0;p<m.N;p++)for(let k of keys(p)){
- let f=tile(k),r=role(k),id=m.layers[Math.floor(k/m.N)][p],key=id+'|'+r+(m.interior&&labels[r]==='Surface'?'|'+lname(k):'');
+ let f=tile(k),r=role(k),id=m.layers[Math.floor(k/m.N)][p],key=id+'|'+r+(m.interior?'|'+lname(k):'');
  if(!lookup.has(key))lookup.set(key,{f:id,k,p,sites:[],t:'#'+f.i+'  ·  '+labels[r],cat:labels[r],sub:'',search:''});
  lookup.get(key).sites.push(k);
  }
@@ -302,12 +303,8 @@ function updateItems(){
  }
  }else if(tab===1){
  let user=notes.filter(n=>n.type==='group'&&n.map===m.n&&n.tiles?.length).map(n=>({label:n.note||'My group',src:'My group',cat:'My group',keys:n.tiles.map(t=>m.names.indexOf(t.layer)*m.N+t.y*m.w+t.x).filter(k=>k>=0&&tile(k))}));
- items=user.concat(m.groups).map(groupEntry).filter(x=>x&&(mode==='all'||x.g.src===mode)).sort((a,b)=>b.pts.size-a.pts.size);
- choose('filter',[['All','All object types'],'Multiple tiles',...(m.interior?['Fixtures']:[]),'Buildings','Vegetation','Fences','Other','Unassigned','My group'])
- }else{
- let src=mode=='catalog'?library:actors.filter(a=>mode==='any'||a.map===m.n);
- items=src.map((a,i)=>({a,i,t:a.name||a.id,sub:a.map?a.map+' · '+a.kind+' · '+a.x+', '+a.y:a.kind+' · '+a.id,cat:a.kind,count:a.shape?'3D':'—',search:a.id+' '+a.asset+' '+a.role}));
- choose('filter',[['All','All categories'],'Mesh present','No mesh',...Array.from(new Set(src.map(a=>a.kind))).sort()])
+ items=workshop.groups().concat(user,m.groups).map(groupEntry).filter(x=>x&&(mode==='all'||x.g.src===mode)).sort((a,b)=>b.pts.size-a.pts.size);
+ choose('filter',[['All','All object types'],'Multiple tiles',...(m.interior?['Fixtures']:[]),'Buildings','Vegetation','Fences','Other','Unassigned','My objects','My group'])
  }
  $('query').value='';filtered()
 }
@@ -337,24 +334,21 @@ function layerHint(){
 }
 function resetMap(keep=false){
  orbit.reset(keep);
- edit=null;drag=null;sel=null;currentMesh=null;loadNo++;$('editBar').hidden=true;
+ edit=null;$('newGroup').disabled=$('origin').disabled=false;drag=null;sel=null;currentMesh=null;loadNo++;$('editBar').hidden=true;
  $('hud').textContent='';m=byName.get($('map').value);prep(m);
  $('layerControls').hidden=!!tab;$('query').hidden=false;
  S.replaceChildren(tab===0?terrainMap:graphics);
- $('originbar').hidden=!tab;$('seasonbar').hidden=tab===2;$('zoom').hidden=tab===2;$('newGroup').hidden=tab!==1;
+ $('originbar').hidden=!tab;$('newGroup').hidden=tab!==1;
  let natives=m.groups.some(g=>g.a?.whole);
  if(tab===1&&mode==='Native'&&!natives)mode='all';
- $('map').disabled=tab===2&&mode!='scene';$('season').disabled=tab===1&&['Native','Snapshot','all'].includes(mode)&&!!m.live;
+ $('season').disabled=tab===1&&['Native','Snapshot','all'].includes(mode)&&!!m.live;
  if($('season').disabled)season=['Spring','Summer','Fall','Winter'].indexOf(m.live);
  else season=+($('season').dataset.last||'2');$('season').value=season;
  if(tab===0){
  choose('layer',layerOptions(),layer);
  if(!$('layer').value)layer=$('layer').value='back';
- }else if(tab===1)choose('origin',[...(natives?[['Native','Complete']]:[]),['all','All sources'],['Snapshot','Captures'],['Registered','Registered'],['Candidate','Atlas candidates'],['My group','My groups']],mode);
- else choose('origin',[['scene','On this map'],['any','All captured'],['catalog','Asset catalog']],mode);
- $('query').placeholder=!tab?'Find tile ID or role':tab===1?'Search type or tile':'Search name or ID';
- $('tools').innerHTML=tab===2?'<button class="mini" id="resetModel">Reset view</button><button class="mini" id="obj">Save OBJ ↓</button>':'';
- if(tab===2){btn('resetModel',()=>{rotation={az:-.49,el:.52,z:1};renderModel()});btn('obj',saveObj);$('obj').disabled=true}
+ }else if(tab===1)choose('origin',[['Authored','My objects'],...(natives?[['Native','Complete']]:[]),['all','All sources'],['Snapshot','Captures'],['Registered','Registered'],['Candidate','Atlas candidates'],['My group','My groups']],mode);
+ $('query').placeholder=!tab?'Find tile ID or role':'Search type or tile';
  updateItems();
  let e=items[0];
  if(!tab){
@@ -368,18 +362,23 @@ function resetMap(keep=false){
   if(e){e.k=k;e.p=k%m.N}
  }
  if(tab===1)e=items.find(x=>x.cat==='Buildings'&&x.g.a?.name==='Cottage')||items.find(x=>x.g.src==='Registered'&&x.pts.size>1)||e;
- if(tab===2)e=items.find(x=>x.a.kind==='Tree'&&x.a.shape)||items.find(x=>x.a.shape)||e;
  sel=e;
- if(tab!==2){makeMap();if(!keep){fit();if(tab===0&&m.n==='Farm'&&e)centerOn(e,Math.max(1.25,S.width/(16*37)));if(tab===0&&numeric&&e)centerOn(e,2.8);if(tab===1&&e)centerOn(e,1.4)}}
+ {makeMap();if(!keep){fit();if(tab===0&&m.n==='Farm'&&e)centerOn(e,Math.max(1.25,S.width/(16*37)));if(tab===0&&numeric&&e)centerOn(e,2.8);if(tab===1&&mode!=='Authored'&&e)centerOn(e,1.4)}}
  select(e,false);
  orbit.terrain();
 }
 function select(e,go){
+ if(edit)return;
  sel=e;$('fitSelection').disabled=!e;currentMesh=null;loadNo++;
- if(e&&go&&tab!==2)centerOn(e,Math.max(mview.z,tab?1.65:numeric?2.75:1.8));else draw();
- if(!e){if(!tab){$('aside').innerHTML='';return}$('aside').innerHTML='<section><h2>No records here</h2><p class="sub">Try a different layer, source or map.'+(tab===2?' Live captures are available on '+maps.filter(m=>m.live).map(m=>esc(m.n)).join(', ')+'.':'')+'</p></section>';return}
+ if(e&&go)centerOn(e,Math.max(mview.z,tab?1.65:numeric?2.75:1.8));else draw();
+ if(!e){
+   $('aside').innerHTML=!tab?'':mode==='Authored'&&!items.length?
+    '<section class="stack"><h2>No objects yet</h2><p>Choose New object, then pick sprites from one or more layers.</p><small>Registered objects remain available under Source.</small></section>':
+    '<section><h2>No matches</h2><p class="sub">Try another filter or source.</p></section>';
+   return
+ }
  reveal();$('aside').scrollTop=0;
- if(tab===0){inspect();layerHint();orbit.selected(go)}if(tab===1)groupInfo();if(tab===2)actorInfo()
+ if(tab===0){inspect();layerHint();orbit.selected(go)}if(tab===1)groupInfo();
 }
 function pick(k){
  let e=items.find(t=>t.sites?.includes(k));if(!e)return;
@@ -400,7 +399,7 @@ $('layer').onchange=()=>{
 };
 $('season').onchange=()=>{let old=sel?.k;$('season').dataset.last=$('season').value;resetMap(true);if(!tab&&old!=null)pick(old)};
 $('origin').onchange=()=>{mode=$('origin').value;resetMap()};
-clicks('[data-tab]',el=>{tab=+el.dataset.tab;mode=tab===1?(m.groups.some(g=>g.a?.whole)?'Native':'all'):'scene';if(!tab&&!['composite','terrain','back'].includes(layer)&&!m.visible.includes(+layer))layer='back';document.querySelectorAll('[data-tab]').forEach(x=>x.classList.toggle('active',x===el));resetMap()});
+clicks('[data-tab]',el=>{tab=+el.dataset.tab;mode=tab===1?'Authored':'scene';if(!tab&&!['composite','terrain','back'].includes(layer)&&!m.visible.includes(+layer))layer='back';document.querySelectorAll('[data-tab]').forEach(x=>x.classList.toggle('active',x===el));resetMap()});
 function section(title,body){return '<section><div class="eyebrow sectiontitle">'+esc(title)+'</div>'+body+'</section>'}
 function heading(t,sub,more){return '<section><div class="row">'+thumb('hero',64)+'<div class="grow"><h2>'+esc(t)+'</h2><small>'+esc(sub)+'</small>'+more+'</div></div></section>'}
 function family(f){return f.a.replace(/^(spring|summer|fall|winter)_/i,'')}
@@ -457,7 +456,21 @@ function hit(i){
  border(g,160,160,32,32,'#ffe471');
  if($('roomSource')){
    $('roomSource').textContent=f.a+' · '+layerName(lname(k,M));
-   orbit.roomSelection(M,k,f,a.animated)
+   orbit.roomSelection(M,k,f,a.animated);
+   $('stackRoles')?.remove();
+   if(M.interior&&!a.animated){
+     const others=keys(k%M.N,M,'composite').filter(t=>t!==k&&!tile(t,M).empty&&
+       ['Wall','Floor','Surface'].includes(labels[role(t,M)]));
+     if(others.length){
+       const row=document.createElement('div');row.id='stackRoles';row.append('Also here');
+       for(const t of others){
+         const b=document.createElement('button');
+         b.textContent=layerName(lname(t,M))+' #'+tile(t,M).i+' · '+labels[role(t,M)];
+         b.onclick=()=>jump(M,t);row.append(b)
+       }
+       $('aside').querySelector('.tileTitle').after(row)
+     }
+   }
  }
  showTerrain(f,M,k);
 }
@@ -502,16 +515,16 @@ function openObject(M,g){
 function groupInfo(){
  let {g,pts}=sel,a=g.a,b=sel.box,f=a?.whole,neighbors=logNeighbors(g);
  const native=!!f,layers=[...new Set(f?.parts.map(p=>p.Layer)||[])];
- let desc=g.fixture?'These layers form one placed object in the room. Select a member to inspect its source sprite.':g.src==='Snapshot'?'Visible pixels in this capture. Map tiles underneath may belong to other objects.':g.src==='Registered'?'These tiles match the object registration.':'These tiles '+(g.src==='My group'?'are a saved grouping proposal.':'are a proposed group based on map and atlas adjacency.');
+ let desc=g.drawing?'This drawing uses '+g.drawing.steps.length+' operations. '+(g.drawing.repeat?'Every complete match on this map uses it.':'It applies only here.'):g.fixture?'These layers form one placed object in the room. Select a member to inspect its source sprite.':g.src==='Snapshot'?'Visible pixels in this capture. Map tiles underneath may belong to other objects.':g.src==='Registered'?'These tiles match the object registration.':'These tiles '+(g.src==='My group'?'are a saved grouping proposal.':'are a proposed group based on map and atlas adjacency.');
  let objectTitle=native?g.cat+' · '+f.tx+', '+f.ty:g.src+' · '+g.cat;
  let layerTags=layers.map((l,i)=>'<button data-paint="'+i+'"><i style="background:'+(layerColor[l]||'#91dcef')+'"></i>'+esc(l)+' <b>'+f.parts.filter(t=>t.Layer===l).length+'</b></button>').join('');
  $('aside').innerHTML=heading(sel.t,objectTitle,native?'<small>'+esc(m.live)+' · '+f.w+' × '+f.h+' px</small>':'<small>'+pts.size+(a?' visible tiles · ':' tiles · ')+b[0]+', '+b[1]+'</small>')+
  section(native?'Object artwork':g.src==='Snapshot'?'Visible pixels':'Group artwork',(native?'<div class="artflip"><button id="sourceBtn" class="on">Complete</button><button id="visibleBtn">Visible</button>'+(layers.length?'<button id="partBtn">Layers</button>':'')+'</div>':'')+'<canvas id="cut" width="640" height="360" class="checker" style="width:100%;border-radius:7px"></canvas><small id="artdesc" style="margin-top:6px">'+esc(desc)+'</small>'+(layers.length?'<div class="partTags">'+layerTags+'</div>':''))+
- (g.fixture?'<section id="wirepanel" class="wirepanel"></section>':a?.shape?'<section id="wirepanel" class="wirepanel"><div class="row wirehead"><span class="eyebrow grow">3D wireframe</span>'+(f?.caster?'<button id="casterMesh">Shadow mesh</button>':'')+(neighbors.length?'<button id="joinMesh" aria-pressed="false">Show joins</button>':'')+'<button id="expandMesh">Expand</button></div><div id="meshbox"><canvas id="model" tabindex="0" aria-label="Rotatable mesh" title="Drag to rotate · Scroll to zoom · Double click to reset"></canvas></div><div class="row spread wirefoot"><span id="metrics"></span><button id="obj" class="mini">Save OBJ ↓</button></div></section>':'')+
+ (g.fixture||g.drawing?.steps.length?'<section id="wirepanel" class="wirepanel"></section>':a?.shape?'<section id="wirepanel" class="wirepanel"><div class="row wirehead"><span class="eyebrow grow">3D wireframe</span>'+(f?.caster?'<button id="casterMesh">Shadow mesh</button>':'')+(neighbors.length?'<button id="joinMesh" aria-pressed="false">Show joins</button>':'')+'<button id="expandMesh">Expand</button></div><div id="meshbox"><canvas id="model" tabindex="0" aria-label="Rotatable mesh" title="Drag to rotate · Scroll to zoom · Double click to reset"></canvas></div><div class="row spread wirefoot"><span id="metrics"></span><button id="obj" class="mini">Save OBJ ↓</button></div></section>':'')+
  (native&&!layers.length?section('Game placement','<small>'+esc(a.asset||f.key)+'<br>Building tile '+f.tx+', '+f.ty+'</small>'):
  section((native?'Layer members':a?'Overlapping tiles':'Group members')+' · '+g.keys.length,'<div class="layers" id="members"></div>'+(!native?'<div class="row" style="margin-top:8px"><button id="amend">Edit tile group</button></div>':'')));
  fitImg($('hero'),artFor(sel));fitImg($('cut'),artFor(sel));
- if(g.fixture)showTerrain(tile(g.keys[0]),m,g.keys[0]);
+ if(g.fixture||g.drawing?.steps.length)showTerrain(tile(g.keys[0]),m,g.keys[0]);
  else sculpt.clear();
  if(native){
   function view(id,layer){
@@ -532,7 +545,11 @@ function groupInfo(){
  }
  if($('members'))$('members').innerHTML=g.keys.map(k=>'<button class="layerrow" data-member="'+k+'"><canvas width="16" height="16"></canvas><span class="grow cut">'+esc(lname(k))+' #'+tile(k).i+'</span><small>'+xy(k)+'</small></button>').join('')||'<small>No matching foreground tiles.</small>';
  document.querySelectorAll('[data-member]').forEach(b=>{let k=+b.dataset.member;paintTile(ctx(b.firstChild),k,0,0);b.onclick=()=>{layer=String(Math.floor(k/m.N));document.querySelector('[data-tab="0"]').click();jump(m,k)}});
- if($('amend'))btn('amend',()=>startGroup(g.keys));
+ if($('amend'))btn('amend',()=>startGroup(g.keys,g.drawing));
+ if(g.drawing){
+  $('aside').firstElementChild.insertAdjacentHTML('beforeend','<button class="primary" id="editDrawing" style="margin-top:10px;width:100%">Edit model</button>');
+  btn('editDrawing',()=>workshop.open(m,g.keys,g.drawing))
+ }
  if(a?.shape){
   btn('obj',saveObj);loadShape(a);
   btn('expandMesh',()=>{let big=$('wirepanel').classList.toggle('enlarged');$('expandMesh').textContent=big?'Close':'Expand';renderModel()});
@@ -546,16 +563,6 @@ function groupInfo(){
    loadNo++;loadShape(a,on?neighbors:[])
   })
  }
-}
-function actorInfo(){
- let a=sel.a;
- $('aside').innerHTML=heading(a.name,a.kind+' · '+a.source,'<small>'+esc(a.map||a.id)+'</small>')+
- section('Source pixels',a.art?'<canvas width="328" height="210" style="width:100%;border-radius:8px" id="cut" class="checker"></canvas><small>'+a.w+' × '+a.h+' px'+(a.uv?' · source '+a.uv.join(', '):'')+'</small>':'<div class="hint">This record has no extracted source image.</div>')+
- section('Geometry','<h3>'+esc(a.role)+'</h3><div id="metrics" class="sub"></div><small>'+esc(a.asset||a.id)+'</small>')+
- section(a.map?'Capture':'Asset library','<div class="hint">'+(a.map?esc(a.map)+' · '+esc(byName.get(a.map).live)+' · source pixels '+a.x+', '+a.y+'<br>One captured pose. The wireframe uses this object’s published triangle data.':(a.shape?'Built from the default item frame with the mod’s model recipe.':'No verified mesh is available for this entry.')+'<br>Revision '+esc(a.revision))+'</div>');
- if(a.art){fitImg($('hero'),artFor(sel));fitImg($('cut'),artFor(sel))}
- $('obj').disabled=true;
- if(a.shape)loadShape(a);else renderModel()
 }
 function unpackModel(buf){
  const n=new DataView(buf).getInt32(0,true);
@@ -584,7 +591,7 @@ function showTerrain(f,M,k){
  const placed=M.published?.get(k);
  const id=placed?.panels?placed.family+'#'+placed.body:f.f+'#'+f.i;
  const room=orbit.hosted&&M.interior&&M.visible.includes(Math.floor(k/M.N));
- let owner=!room&&M.groups.find(g=>g.a?.whole&&g.keys.includes(k));
+ let owner=!room&&!sel?.g?.drawing&&M.groups.find(g=>g.a?.whole&&g.keys.includes(k));
  // Flat ground is a template. Cache the decoded geometry per sprite,
  // separately from the same ID's unmodified cliff body.
  const flat=orbit.role(f,M,Math.floor(k/M.N))===0||
@@ -595,8 +602,12 @@ function showTerrain(f,M,k){
  if(cave)key='cave:'+cave;
  if(room)key='room:'+id;
  if(owner)key='object:'+M.n+':'+k;
+ const relief=orbit.hosted&&tab===0&&!f.empty&&!M.anims.has(k)&&M.route!=='Mine'&&
+   (room?labels[role(k,M)]==='Floor':lname(k,M)==='Back'&&role(k,M)===0);
+ if(relief&&!key)key='floor:'+id;
+ if(tab===1&&sel?.g?.drawing)key='drawing:'+sel.g.drawing.id;
  const canEdit=!room&&orbit.hosted&&!owner&&!flat&&id===f.f+'#'+f.i&&TILE_MODELS[id]&&terrainRoles.includes(f.r)&&f.r!=='Ground'&&!f.empty&&M.route!=='Mine';
- if(!owner&&key)key+=':'+sculpt.version()+':'+getArt(f)+':'+(M.placementBuild??'')+':'+k+':'+M.n;
+ if(!owner&&key)key+=':'+sculpt.version()+':'+workshop.version()+':'+getArt(f)+':'+(M.placementBuild??'')+':'+k+':'+M.n;
  if(pane.dataset.key===key)return;
  sculpt.clear();
  const token=++loadNo;
@@ -611,19 +622,21 @@ function showTerrain(f,M,k){
  }
  const textured=orbit.hosted&&!owner;
  pane.innerHTML='<div class="row wirehead"><span class="eyebrow grow">'+(textured?'3D model':'3D wireframe')+'</span><button id="homeMesh">Reset</button>'+
+ (relief?'<button id="editFloor" class="primary">Model floor</button>':'')+
  (canEdit?'<button id="editMesh" class="primary">Edit</button>':'<button id="expandMesh">Expand</button>')+'</div>'+
  '<div id="meshbox"><canvas id="model" aria-label="Rotatable 3D wireframe" tabindex="0" title="Drag to rotate · Scroll to zoom · Double-click to reset"></canvas></div>'+
  '<div class="row spread wirefoot"><span id="metrics"></span><span>Drag to rotate · Scroll to zoom</span></div>';
  const studio=textured?sculpt.preview($('model'),M,k):null;
  if(studio){$('model').setAttribute('aria-label',room?'Textured room sprite':'Textured terrain model');$('model').dataset.textured='true'}
  btn('homeMesh',studio?studio.home:homeView);
+ if(relief)btn('editFloor',()=>workshop.floor(M,k));
  if(canEdit)btn('editMesh',()=>sculpt.open(f,M,k));
  else btn('expandMesh',()=>{let big=pane.classList.toggle('enlarged');$('expandMesh').textContent=big?'Close':'Expand';if(!studio)renderModel()});
  if(owner){
   pane.querySelector('.wirefoot').lastElementChild.outerHTML='<button id="wholeLink">Open '+esc(owner.label)+' ↗</button>';
   btn('wholeLink',()=>openObject(M,owner))
  }
- if(room){
+ if(room||tab===1&&sel?.g?.drawing||relief){
    $('metrics').textContent='Loading sprite…';
    const group=M.groups.find(g=>g.fixture&&g.keys.includes(k));
    if(group&&tab===0){
@@ -662,12 +675,10 @@ function bindMesh(v,i){
  homeView()
 }
 function renderModel(){
- let c=tab===2?graphics:$('model');if(!c||c.dataset.textured)return;
+ let c=$('model');if(!c||c.dataset.textured)return;
  if(c!==graphics){let w=Math.round(c.clientWidth*2),h=Math.round(c.clientHeight*2);if(!w||!h)return;if(c.width!==w)c.width=w;if(c.height!==h)c.height=h}
  let g=ctx(c),w=c.width,h=c.height;g.clearRect(0,0,w,h);
- if(!currentMesh){
- if(tab===2){g.fillStyle='#e0efe6';g.font='15px Segoe UI';g.textAlign='center';g.fillText(!sel?'Choose a source with records':sel.a?.shape?'Reading triangles…':'No captured mesh',w/2,h/2)}return
- }
+ if(!currentMesh)return;
  let {v,i,mid,span}=currentMesh,{az,el,z}=rotation,ca=Math.cos(az),sa=Math.sin(az),ce=Math.cos(el),se=Math.sin(el);
  const points=new Float32Array(v.length/3*2);
  const depth=tab||$('wholeLink')?null:new Float32Array(v.length/3);
@@ -703,7 +714,7 @@ function renderModel(){
   }
   return
  }
- g.lineWidth=tab==2?.83:1.25;g.strokeStyle='#93e3cbbe';
+ g.lineWidth=1.25;g.strokeStyle='#93e3cbbe';
  for(let j=0;j<i.length;j+=3){if(j%3000==0)g.beginPath();
  let a=2*i[j],b=2*i[j+1],d=2*i[j+2];
  g.moveTo(points[a],points[a+1]);g.lineTo(points[b],points[b+1]);g.lineTo(points[d],points[d+1]);g.closePath();
@@ -711,33 +722,37 @@ function renderModel(){
  }
 }
 function saveObj(){if(!currentMesh)return;let {v,i}=currentMesh,t=['# Sprite Atlas · local inspection'];for(let j=0;j<v.length;j+=3)t.push('v '+v[j]+' '+v[j+1]+' '+v[j+2]);for(let j=0;j<i.length;j+=3)t.push('f '+(i[j]+1)+' '+(i[j+1]+1)+' '+(i[j+2]+1));file('mesh-'+(sel.a||sel.g.a).shape+'.obj',t.join('\n'))}
+let editingDrawing;
 function editState(){
- $('editCount').textContent=edit.size+' tiles · click to toggle';
- $('saveGroup').disabled=!edit.size
+ $('editCount').textContent=edit.size+' sprites';
+ $('saveGroup').disabled=!edit.size;
+ const body=$('membersLive');body.replaceChildren();
+ for(const k of edit){
+   const b=document.createElement('button'),c=canv(24);
+   paintTile(ctx(c),k,0,0,m,24);b.append(c,label(k)+' ×');
+   b.onclick=()=>{edit.delete(k);editState();draw()};body.append(b)
+ }
 }
-function startGroup(ks){
+function startGroup(ks,drawing){
  if(tab!==1)return;
- edit=new Set(ks);$('editBar').hidden=false;
- choose('editLayer',[['composite','Top visible'],...m.visible.map(i=>[i,layerName(m.names[i])])]);editState();$('editLayer').onchange=makeMap;makeMap()
+ if(!orbit.hosted){toast('Open the hosted Atlas to create a model.');return}
+ editingDrawing=drawing;edit=new Set(ks);
+ $('editBar').hidden=false;$('newGroup').disabled=true;$('origin').disabled=true;
+ $('aside').innerHTML=section('Selected sprites','<p>Pick a layer, then click each sprite to include it. Switch layers to add more at the same cell.</p><small>Click a member below to remove it.</small><div id="membersLive"></div>');
+ choose('editLayer',[['composite','Top visible'],...m.visible.map(i=>[i,layerName(m.names[i])])]);
+ editState();$('editLayer').onchange=makeMap;makeMap()
 }
-btn('newGroup',()=>startGroup([]));btn('cancelGroup',()=>{edit=null;$('editBar').hidden=true;makeMap()});
-function tileRecord(k,M=m){
- let [x,y]=pos(k,M),f=tile(k,M);return {x,y,layer:lname(k,M),sheet:f.a,art:sourceName(f),imageKey:hash[getArt(f)],id:f.i,identified:labels[role(k,M)]}
-}
-function saveNote(n){
- notes.push({...n,build:stats.version,created:new Date().toISOString()});
- try{localStorage.setItem(L,JSON.stringify(notes));toast('Group saved in this browser.')}catch{toast('Storage unavailable. This group will last until the page closes.')}
-}
-btn('saveGroup',()=>{
- modal('Propose a connected object','<p>'+edit.size+' tile placements on '+esc(m.n)+'</p><label>Object name<input id="groupName" placeholder="e.g. North oak" maxlength="100"></label><p><button class="primary" id="groupOk">Save group</button></p>');
- btn('groupOk',()=>{saveNote({type:'group',map:m.n,note:$('groupName').value.trim()||'Group '+(notes.length+1),tiles:[...edit].map(k=>tileRecord(k))});$('dialog').close();mode='My group';resetMap(true);select(items.find(e=>e.i===items.filter(e=>e.cat==='My group').length-1)||items[0],false)})
-});
+btn('newGroup',()=>startGroup([]));
+btn('cancelGroup',()=>{edit=null;resetMap(true)});
+btn('saveGroup',()=>workshop.open(m,[...edit],editingDrawing));
 choose('map',maps.map(x=>x.n),'Farm');
-function resize(){S.width=graphics.width=Math.max(1,S.clientWidth);S.height=graphics.height=Math.max(1,S.clientHeight);clamp();draw();list();if(tab!==2)renderModel()}
+function resize(){S.width=graphics.width=Math.max(1,S.clientWidth);S.height=graphics.height=Math.max(1,S.clientHeight);clamp();draw();list();renderModel()}
 S.width=graphics.width=S.clientWidth;S.height=graphics.height=S.clientHeight;resetMap();$('loading').hidden=true;
-new ResizeObserver(resize).observe($('stage'));window.addEventListener('resize',()=>{if(tab!==2)renderModel()});
+new ResizeObserver(resize).observe($('stage'));window.addEventListener('resize',()=>{renderModel()});
 const deepLink=location.hash||((location.protocol==='file:'&&m.groups.some(g=>g.a?.whole))?'#house':'');
-if(['#house','#tree','#fence'].includes(deepLink)){
+if(deepLink.startsWith('#map=')&&byName.has(decodeURIComponent(deepLink.slice(5)))){
+ $('map').value=decodeURIComponent(deepLink.slice(5));resetMap()
+}else if(['#house','#tree','#fence'].includes(deepLink)){
  let target=m.groups.find(g=>g.a?.whole&&(deepLink==='#house'?g.label==='Cottage':deepLink==='#tree'?g.cat==='Vegetation'&&g.keys.length>10&&g.a.whole.parts.some(p=>p.Layer==='Front')&&g.a.whole.parts.some(p=>p.Layer==='Buildings'):g.cat==='Fences'&&g.a.whole.tx===7&&g.a.whole.ty===62));
  if(target)openObject(m,target)
 }else if(orbit.hosted&&/^#[0-9]+$/.test(location.hash)){

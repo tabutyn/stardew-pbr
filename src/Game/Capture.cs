@@ -1016,9 +1016,16 @@ internal sealed partial class Capture
 
         terrain=new(w,h);
         mapBuildings=new(farm);
+        PatternLayout.Read(world,farm.Map,farm.mapPath.Value??locationName,region,Patterns.Drawings,name=>
+        {
+            var sheet=Pixels(Game1.content.Load<Texture2D>(name));
+            if(sheet.Art is not { } ink)return null;
+            return (x,y)=>(uint)x<sheet.Width && (uint)y<sheet.Height?ink[y*sheet.Width+x].PackedValue:0u;
+        });
+        if(farm.IsOutdoors)mapBuildings.ClaimPatterns(world);
         if(!farm.IsOutdoors)
         {
-            wallpaper=new(farm,mapBuildings);
+            wallpaper=new(farm,mapBuildings,world);
             wallpaper.ReadSurfaces(farm.Map,name=>
             {
                 var sheet=Pixels(Game1.content.Load<Texture2D>(name));
@@ -1032,7 +1039,7 @@ internal sealed partial class Capture
                     .Select(p=>p with {Center=p.Center-new V2(region.X,region.Y)}).ToArray();
             }
             if(farm is StardewValley.Locations.FarmHouse house && locationName=="FarmHouse" &&
-               IndoorWall.AtlasKey(farm.mapPath.Value) is "farmhouse" or "farmhouse1" or "farmhouse2" &&
+               IndoorWall.AtlasKey(farm.mapPath.Value??locationName) is "farmhouse" or "farmhouse1" or "farmhouse2" &&
                wallpaper.Perimeter is { } boundary &&
                Pixels(Game1.content.Load<Texture2D>("Buildings/houses")) is {Width:272,Height:432,Art:{ } facade})
             {
@@ -2139,7 +2146,7 @@ internal sealed partial class Capture
             anchor=ty+16;depth=1;
         }
         else if(roomPart is { } under && landmark==null &&
-            (under.Asset.Key.Flooring || wallpaper!.Border(tex.Name,under.X,under.Y,xy.X,xy.Y).Underlay))
+            (under.Correction is "Floor" or "Surface" || under.Asset.Key.Flooring || wallpaper!.Border(tex.Name,under.X,under.Y,xy.X,xy.Y).Underlay))
         {
             k=Kind.Ground;model=Design.None;
             tx=(int)MathF.Round(lo.X);ty=(int)MathF.Round(lo.Y);

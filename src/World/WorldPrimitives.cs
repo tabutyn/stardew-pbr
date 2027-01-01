@@ -10,7 +10,7 @@ internal abstract partial class WorldPrimitives
     protected Scene scene=null!;
     protected int owner=-1;
     protected Timber timber;
-    protected abstract void Quad(Vector3 a,Vector3 b,Vector3 c,Vector3 d,Vector3 normal,bool underDeck=false,bool unpainted=false,bool rockSide=false,bool paintHiddenGround=false,bool liquid=false,bool transmits=false,uint fixtureInk=0);
+    protected abstract void Quad(Vector3 a,Vector3 b,Vector3 c,Vector3 d,Vector3 normal,bool underDeck=false,bool unpainted=false,bool rockSide=false,bool paintHiddenGround=false,bool liquid=false,bool transmits=false,uint fixtureInk=0,bool authored=false);
     protected abstract void Cap(Vector3 a,Vector3 b,Vector3 c,Vector3 n,float height);
     protected abstract void BodyFace(Vector3 a,Vector3 b,Vector3 c,Vector3 phase,uint ink);
     internal static Vector3 Placement(Proxy p,float level)=>new(p.Art.X,p.Front+level,level);

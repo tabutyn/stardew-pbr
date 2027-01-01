@@ -4,6 +4,43 @@ namespace StardewPBR;
 
 internal static class ConnectedCourseChecks
 {
+    static void CheckPatterns(Action<bool,string> check)
+    {
+        var sprite=new SpritePattern.Member(3,2,"Back","floor",16,106);
+        SpritePattern Draw(params SpritePattern.Step[] steps)=>new("test","Draft","Room",true,true,new[]{sprite},steps);
+        float[] outline={2,2,12,2,12,12,2,12};
+        var top=new SpritePattern.Step("Polygon","Top",outline,1,2,0,0);
+        var bevel=Draw(top with {Bevel=2}).Compile();
+        check(bevel.Point(1,7,0).Z==0 && bevel.Point(2,7,0).Z==0 && bevel.Point(3,7,0).Z==1 &&
+            bevel.Point(4,7,0).Z==2 && bevel.Point(12,7,0).Z==0,"inward bevel leaves adjacent material untouched");
+        var dome=Draw(top with {Action="Bulge"}).Compile();
+        check(dome.Point(2,7,0).Z==0 && dome.Point(4,7,0).Z>0 && dome.Point(7,7,0).Z==2,
+            "bulge uses distance inside the polygon");
+        var cut=Draw(top,new SpritePattern.Step("Line","Inset",new[]{6.5f,.5f,6.5f,15.5f},1,.25f,0,0)).Compile();
+        check(cut.Point(6,8,0).Z==1.75f && cut.Point(5,8,1).Z==2 && cut.Point(7,8,0).Z==2,
+            "single pixel seam keeps a sharp boundary on both sides");
+        var wall=top with {Action="Front",Points=new float[]{2,12,12,12,12,16,2,16},Amount=0,Join=true};
+        var grid=Draw(top with {Amount=4},wall).Compile();
+        check(grid.Point(2,11,3)==grid.Point(2,12,0) && grid.Point(2,12,0).Y==grid.Point(2,15,3).Y &&
+            grid.Point(2,15,3).Z==0,"a joined vertical front meets its flat top and lands at zero");
+        var slope=Draw(wall with {Action="Slope",Angle=45,Join=false}).Compile();
+        var delta=slope.Point(4,15,3)-slope.Point(4,12,0);
+        check(Math.Abs(delta.Y+delta.Z)<.001f && delta.Y>0,"inclined plane follows the requested physical angle");
+        var blades=Draw(top with {Action="Grass 2",Amount=1},
+            top with {Action="Raise",Shape="Pixels",Points=new float[]{3,4,3,4,5,6}}).Compile();
+        check(blades.Point(3,4,0)==new Vector3(3,7,3) && blades.Point(5,6,0).Z==3 && blades.Point(4,4,0).Z==1,
+            "selected pixels lift once above the labeled base while preserving the original projection");
+        bool Reject(SpritePattern d)
+        {
+            try{d.Compile();return false;}catch(InvalidDataException){return true;}
+        }
+        check(Reject(Draw(top with {Points=new float[]{3,4,10,5,17,16}})) &&
+            Reject(Draw(top) with {Floor=false,Members=new[]{sprite,sprite}}) &&
+            Reject(Draw(top with {Angle=float.NaN})),"reject malformed operations and duplicate layer members");
+        var group=Draw(top) with {Floor=false,Members=new[]{sprite,sprite with {Layer="Buildings"},sprite with {Y=3}}};
+        check(group.Compile() is {Width:16,Height:32},"overlapping layers use a common stencil origin");
+    }
+
     static void CheckAssignments(Action<bool,string> check)
     {
         const string sheet="outdoorsTileSheet";
@@ -214,6 +251,7 @@ internal static class ConnectedCourseChecks
         CheckBoundaryShelf(check);
         CheckCatalog(check);
         CheckAssignments(check);
+        CheckPatterns(check);
         CheckDiagonal(check);
         CheckSculpt(check);
         CheckSharedCorrections(check);

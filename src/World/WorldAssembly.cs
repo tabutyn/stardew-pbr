@@ -6,7 +6,9 @@ namespace StardewPBR;
 // Immutable map patches shared by the art camera, free camera and lights.
 internal sealed class WorldMesh
 {
-    internal readonly record struct Patch(Vector3 A,Vector3 B,Vector3 C,Vector3 D,Vector3 N,bool UnderDeck,bool Unpainted=false,bool RockSide=false,bool PaintHiddenGround=false,bool Liquid=false,bool Transmits=false,uint FixtureInk=0);
+    internal readonly record struct Patch(Vector3 A,Vector3 B,Vector3 C,Vector3 D,Vector3 N,bool UnderDeck,bool Unpainted=false,bool RockSide=false,bool PaintHiddenGround=false,bool Liquid=false,bool Transmits=false,uint FixtureInk=0,bool Authored=false);
+    internal readonly HashSet<Terrain.TileInstance> ReplacedFloors=new();
+    internal readonly Dictionary<PatternPlacement,(int Start,int End)> Patterns=new();
     internal readonly List<Patch> Ground=new();
     internal int AssetStart,AssetEnd;
     internal readonly Dictionary<Vector3,Vector3> CoastNormals=new();
@@ -51,10 +53,10 @@ internal sealed partial class WorldAssembly : WorldPrimitives
         return build.mesh;
     }
 
-    protected override void Quad(Vector3 a,Vector3 b,Vector3 c,Vector3 d,Vector3 normal,bool underDeck=false,bool unpainted=false,bool rockSide=false,bool paintHiddenGround=false,bool liquid=false,bool transmits=false,uint fixtureInk=0)
+    protected override void Quad(Vector3 a,Vector3 b,Vector3 c,Vector3 d,Vector3 normal,bool underDeck=false,bool unpainted=false,bool rockSide=false,bool paintHiddenGround=false,bool liquid=false,bool transmits=false,uint fixtureInk=0,bool authored=false)
     {
         if(mesh!=null)
-            mesh.Ground.Add(new(a,b,c,d,normal,underDeck,unpainted,rockSide,paintHiddenGround,liquid || underDeck,transmits,fixtureInk));
+            mesh.Ground.Add(new(a,b,c,d,normal,underDeck,unpainted,rockSide,paintHiddenGround,liquid || underDeck,transmits,fixtureInk,authored));
         else if(!transmits)bake.Quad(a,b,c,d);
     }
     protected override void Cap(Vector3 a,Vector3 b,Vector3 c,Vector3 n,float height)=>bake.Face(a,b,c);
@@ -107,9 +109,10 @@ internal sealed partial class WorldAssembly : WorldPrimitives
             // wall keeps its whole horizontal mesh, including its hidden end.
             // Water, stairs and other non-planar supports retain their own bodies.
             bool[]? roomFloor=null;
+            DrawPatterns(land,area,ref roomFloor);
             if(scene.Frame.World.RoomTiles.Count!=0 && scene.Frame.World.MineWallPaint==null)
             {
-                roomFloor=new bool[w*h];
+                roomFloor??=new bool[w*h];
                 var extensions=scene.Frame.World.RoomFloorExtensions;
                 var floors=scene.Frame.World.RoomTiles.Values.Where(piece=>piece.Layer=="Back" &&
                     !piece.Standing && piece.Trim==null && !extensions.ContainsKey((piece.X,piece.Y)));
@@ -123,7 +126,7 @@ internal sealed partial class WorldAssembly : WorldPrimitives
                     for(int col=0;col<16;col++)
                     {
                         int x=left+col,y=top+row,j=y*w+x;
-                        if(land.Height(j)!=0 || land.IsFace(j) || land.IsRamp(j) || land.HasCorners(j) || land.Instanced(x,y))
+                        if(roomFloor[j] || land.Height(j)!=0 || land.IsFace(j) || land.IsRamp(j) || land.HasCorners(j) || land.Instanced(x,y))
                         {plane=false;break;}
                         if(!backdrop || !land.OrbitBackdropAt(x,y))exposed=true;
                     }
@@ -431,9 +434,13 @@ internal sealed partial class WorldAssembly : WorldPrimitives
                 Quad(p+panel.A,p+panel.B,p+panel.C,p+panel.D,panel.N,transmits:panel.Glass,
                     fixtureInk:panel.Glass?lamp.Wick:panel.N.Z>0?0xff637889u:0xff353138u);
             }
-            foreach(var (_,part,offset) in land.Instances)
+            foreach(var body in land.Instances)
+            {
+                if(mesh.ReplacedFloors.Count!=0 && mesh.ReplacedFloors.Contains(body))continue;
+                var (_,part,offset)=body;
                 foreach(var p in part.Panels)
                     Quad(p.A+offset,p.B+offset,p.C+offset,p.D+offset,p.Normal,rockSide:p.RockSide);
+            }
             mesh.AssetEnd=mesh.Ground.Count;
         }
         else if(scene.Shore.Spans.Count==0)

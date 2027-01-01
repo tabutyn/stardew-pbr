@@ -2040,7 +2040,7 @@ internal sealed partial class MapBuildings
 
     internal Site? Match(string texture,int tileX,int tileY,float x,float y,float u,float v,float du,float dv)
     {
-        bool Match(Cell cell)=>Terrain.MatchesBack(texture,cell.Sheet,cell.Columns,cell.Index,x,y,u,v,du,dv);
+        bool Match(Cell cell)=>!replaced.Contains(cell.Site) && Terrain.MatchesBack(texture,cell.Sheet,cell.Columns,cell.Index,x,y,u,v,du,dv);
         var point=(tileX,tileY);
         // The forge roof overlaps one of the flue cells. Give the tube its
         // own ink and do not stretch the forge facade onto its first ring.

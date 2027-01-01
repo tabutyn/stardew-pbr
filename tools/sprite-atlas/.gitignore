@@ -2,6 +2,7 @@
 *.json
 *.html
 !ui.html
+!workshop.html
 native/
 *.bin
 testprofile/

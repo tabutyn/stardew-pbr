@@ -35,6 +35,49 @@ async function fixtures(){
   assert.ok(groups>0&&stamps>groups);
   console.log('PASS '+stamps+' member selections resolve to '+groups+' connected room models');
 }
+// These drawings are sent only with the preview request. Never post a
+// fixture to a user's drawing library, even when running on the normal port.
+async function authoring(){
+  const map='AbandonedJojaMart',sheet='jojaruins_tilesheet';
+  const base={map,changes:{},width:96,height:96,x:40,y:40,anchorX:48,anchorY:48,
+    season:0,zoom:4,pitch:32,yaw:30,layer:'Back',tileX:2,tileY:2};
+  async function render(extra){
+    const r=await post('/render',{...base,...extra});
+    return {room:JSON.parse(r.headers.get('X-Room')),id:r.headers.get('X-Pattern'),
+      triangles:+r.headers.get('X-Triangles'),pixels:Buffer.from(await r.arrayBuffer())};
+  }
+  const native=await render({});
+  const {book:draft}=await (await post('/meshes',{})).json();
+  for(const role of ['Floor','Surface']){
+    const edited=await render({changes:{['room/16/Back/'+sheet+'#102']:role}});
+    assert.notEqual(edited.room.Geometry,native.room.Geometry,'demote #102 to '+role);
+    // Buildings #17 still owns a wall at this address, so check both
+    // published layer roles. Counting walls alone cannot identify a stamp.
+    for(const layer of ['Back','Buildings']){
+      const r=await post('/render',{...base,layer,draft,solo:true,changes:{['room/16/Back/'+sheet+'#102']:role}});
+      assert.equal(r.headers.get('X-Role'),layer==='Back'?role:'Wall');
+      await r.arrayBuffer();
+    }
+    const both=await render({changes:{['room/16/Back/'+sheet+'#102']:role,['room/16/Buildings/'+sheet+'#17']:role}});
+    assert.ok(both.room.Walls<native.room.Walls,'demoting both members must remove the wall');
+  }
+  const member=(x,y,layer,tile)=>({x,y,layer,sheet,columns:16,tile});
+  const front={shape:'Polygon',action:'Front',width:1,points:[1,1,15,1,15,14,1,14],amount:0,angle:90,bevel:0};
+  const pattern={id:'check-group',name:'Test',map,floor:false,repeat:true,
+    members:[member(2,2,'Back',102),member(2,2,'Buildings',17)],steps:[front]};
+  const group=await render({pattern,solo:true});
+  assert.equal(group.id,pattern.id);
+  assert.ok(group.triangles>0 && group.room.Geometry!==native.room.Geometry);
+  assert.ok((await render({pattern,layer:'Buildings',solo:true})).pixels.equals(group.pixels));
+  assert.equal((await render({pattern,tileY:7})).id,null,'skip an incomplete repetition');
+  const floor={...pattern,id:'check-floor',floor:true,members:[member(6,10,'Back',106)],
+    steps:[{...front,shape:'Line',action:'Inset',points:[3.5,.5,3.5,15.5],amount:.5}]};
+  const groove=await render({pattern:floor,tileX:6,tileY:10,solo:true});
+  assert.equal(groove.id,floor.id);
+  assert.ok(groove.triangles>512,'groove sides were published');
+  assert.deepEqual(await render({rebuild:true}),native,'discarded drawings leave the original room intact');
+  console.log('PASS AbandonedJojaMart wall correction, stacked members, repeat matching and floor relief');
+}
 async function check(){
   const [header,...rows]=fs.readFileSync(process.argv[2],'utf8').trim().split(/\r?\n/);
   const keys=header.split('\t');
@@ -67,6 +110,7 @@ async function check(){
   assert.deepEqual(await house({}),native,'clearing a wall correction must restore the same geometry');
   console.log('PASS room role edit and restore');
   console.log('PASS '+rows.length+' Atlas rooms and fragments match WorldAudit');
+  await authoring();
   if(process.argv.includes('--fixtures'))await fixtures();
 }
 check().catch(e=>{console.error(e);process.exitCode=1});

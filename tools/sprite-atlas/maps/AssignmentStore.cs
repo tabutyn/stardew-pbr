@@ -32,7 +32,9 @@ internal partial class Survey
             string temp=file+"."+Guid.NewGuid().ToString("N")+".tmp";
             try
             {
-                File.WriteAllText(temp,JsonSerializer.Serialize(choices,new JsonSerializerOptions {WriteIndented=true}));
+                var data=JsonSerializer.SerializeToUtf8Bytes(choices,new JsonSerializerOptions {WriteIndented=true});
+                if(data.Length>65536)throw new InvalidDataException("Too many role changes.");
+                File.WriteAllBytes(temp,data);
                 File.Move(temp,file,true);
             }
             finally{File.Delete(temp);}

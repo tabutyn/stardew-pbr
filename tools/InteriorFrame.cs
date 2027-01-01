@@ -77,20 +77,20 @@ internal static class InteriorFrame
             "qinutroom_tilesheet" or "submarine_tilesheet" or "witchhuttiles" or "sewertiles" or "stadium_tiles") ||
         name is "Club" or "Island_CaptainRoom" or "SamShow";
 
-    internal static (MapBuildings,InteriorBuilder) Layout(xTile.Map map,string name,IReadOnlyDictionary<string,string>? choices=null)
+    internal static (MapBuildings,InteriorBuilder) Layout(xTile.Map map,string name,IReadOnlyDictionary<string,string>? choices=null,WorldGeometry? world=null)
     {
         string location=name.StartsWith("CommunityCenter_",StringComparison.Ordinal)?"CommunityCenter":name;
         var sites=new MapBuildings(map,location,
             house:map.TileSheets.Any(s=>IndoorWall.AtlasKey(s.ImageSource)=="farmhouse_tiles"),
             slime:name=="SlimeHutch",library:name=="ArchaeologyHouse");
-        var room=new InteriorBuilder(map,sites,choices:choices);
+        var room=new InteriorBuilder(map,sites,choices:choices,authoring:world);
         return (sites,room);
     }
 
     internal static Frame Build(xTile.Map map,string name,Frame input,Func<string,Sheet?> texture,byte[] layers,
         IReadOnlyDictionary<string,string>? choices=null)
     {
-        var (sites,room)=Layout(map,name,choices);
+        var (sites,room)=Layout(map,name,choices,input.World);
         int w=input.Width,h=input.Height;
         var area=input.Area;
         var world=input.World;

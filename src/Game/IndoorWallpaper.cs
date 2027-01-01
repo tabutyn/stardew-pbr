@@ -15,9 +15,9 @@ internal sealed partial class MapBuildings
 
 internal sealed partial class InteriorBuilder
 {
-    internal InteriorBuilder(GameLocation location,MapBuildings sites):this(location.Map,sites,
+    internal InteriorBuilder(GameLocation location,MapBuildings sites,WorldGeometry world):this(location.Map,sites,
         (location as DecoratableLocation)?.wallpaperTiles.ToDictionary(p=>p.Key,
-            p=>p.Value.Select(t=>new PaperCell((int)t.X,(int)t.Y,(int)t.Z)).ToArray()),infer:!LocalSky.Cave(location),choices:Capture.Assignments.Choices){}
+            p=>p.Value.Select(t=>new PaperCell((int)t.X,(int)t.Y,(int)t.Z)).ToArray()),infer:!LocalSky.Cave(location),choices:Capture.Assignments.Choices,authoring:world){}
 
     internal IEnumerable<CeilingRoom> Rooms(GameLocation location)
     {

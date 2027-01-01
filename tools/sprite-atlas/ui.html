@@ -96,7 +96,7 @@ dialog{border:1px solid #d8e3dc;padding:24px;width:510px;max-width:90vw;color:va
 <body>
 <div id="loading"><h1>Sprite Atlas</h1><p id="status">Opening the local map and mesh library…</p></div>
 <header><div class="brand row"><svg width="33" height="34" viewBox="0 0 34 34" fill="none" stroke-width="1.8" stroke-linejoin="round"><path d="M2 20l15 8 15-8v5l-15 8-15-8Z" fill="#58b997"/><path d="M2 13l15 8 15-8v5l-15 8-15-8Z" fill="#f9f7dc"/><path d="M2 10l15-8 15 8-15 8Z" fill="#ffcf75"/></svg><h1>Sprite Atlas</h1></div>
-<nav><button data-tab="0" class="active">Terrain</button><button data-tab="1">Connected objects</button><button data-tab="2">Dynamic objects</button></nav></header>
+<nav><button data-tab="0" class="active">Terrain</button><button data-tab="1">Connected objects</button></nav></header>
 <main>
 <aside class="panel">
 <div id="selectors" class="pad stack">
@@ -112,11 +112,12 @@ dialog{border:1px solid #d8e3dc;padding:24px;width:510px;max-width:90vw;color:va
 <label id="layerbar"><span class="eyebrow">Layer</span><select id="layer" aria-label="Layer" title="Merged shows the layered artwork. Terrain shows the builder’s source for each pixel."></select></label>
 <button id="colors">Role tint</button><button id="numbers">Tile IDs</button></div>
 <div id="tools" class="row tight"></div>
-<div class="row tight" id="actions"><button id="newGroup" hidden>+ Group tiles</button></div></div>
-<div id="editBar" class="row" hidden><span class="grow" id="editCount"></span><select id="editLayer"></select><button id="cancelGroup">Cancel</button><button class="primary" id="saveGroup">Save group</button></div>
+<div class="row tight" id="actions"><button id="newGroup" hidden>+ New object</button></div></div>
+<div id="editBar" class="row" hidden><span class="grow" id="editCount"></span><select id="editLayer"></select><button id="cancelGroup">Cancel</button><button class="primary" id="saveGroup">Start modeling</button></div>
 <div id="stage"><div id="scene"><svg id="terrainMap" xmlns="http://www.w3.org/2000/svg" width="100%" height="100%" aria-label="Interactive map"><g id="world"><image id="land" style="image-rendering:pixelated"/></g><g id="selection"></g><g id="labels"></g></svg></div><div id="zoom"><button id="minus" aria-label="Zoom out">−</button><button id="scale" title="Actual size">Fit</button><button id="plus" aria-label="Zoom in">+</button><button id="fit">Fit map</button><button id="fitSelection" disabled>Fit selection</button></div><div id="hud"></div></div>
 </section><aside class="panel" id="aside"></aside></main>
 <dialog id="dialog"><div class="row spread"><h2 id="dialogTitle"></h2><button id="close" class="mini">Close ×</button></div><div id="dialogBody"></div></dialog>
+<!--WORKSHOP-->
 <div id="toast" hidden></div>
 <script>
 const DATA='/*DATA*/', SHAPES=/*SHAPES*/, TILE_MODELS=/*MODELS*/;

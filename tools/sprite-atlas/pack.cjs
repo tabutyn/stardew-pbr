@@ -14,7 +14,7 @@ for(let [i,f] of frames.entries())if(f){
 let transparent=art.map(x=>!x||!Buffer.from(x,"base64").some((v,i)=>i%4==3&&v));
 for(let f of frames)if(f)f.empty=transparent[f.t]&&(!f.s||f.s.every(id=>transparent[id]));
 const name=s=>s.replaceAll('\\','/').replace(/^Maps\//i,''), family=s=>name(s).replace(/^(spring|summer|fall|winter)_/i,'').toLowerCase();
-const native=fs.existsSync(base+'examples.json'),sites=fs.existsSync(base+'buildings.json')?read('buildings'):{},actors=[],library=[];
+const sites=fs.existsSync(base+'buildings.json')?read('buildings'):{};
 for(let i=0;i<7&&fs.existsSync(base+'scene'+i+'.json');i++){
  const dir=i===0&&assets.size?farm:base;
  const s=JSON.parse(fs.readFileSync(dir+'scene'+i+'.json')),m=records.find(r=>r.n==name(s.loc));
@@ -24,6 +24,7 @@ for(let i=0;i<7&&fs.existsSync(base+'scene'+i+'.json');i++){
  for(let capture of s.set){
   const row=bodies.get(capture.owner)||capture;
   let {meta:e,source,art,root,proxy}=row;
+  if(source==='Live')continue;
   let a={name:e.Design||e.Kind,id:e.Id,x:e.X,y:e.Y,w:e.Width,h:e.Height,asset:e.Asset,kind:e.Kind,role:e.Form,map:m.n,source,root,proxy:source=='Sheet'?proxy:e.Owner,vol:row.volume,shape:shape(row.shape,row===capture?dir:atlas),art:ink(art)};
   if(m.n==='Farm'&&source==='Structure'&&assets.has(row.owner)){
    let obj=assets.get(row.owner);
@@ -31,13 +32,8 @@ for(let i=0;i<7&&fs.existsSync(base+'scene'+i+'.json');i++){
    if(obj.Key.startsWith('log:'))a.name='Log fence #'+obj.Key.split(':')[1];
    if(obj.Key.startsWith('plant:'))a.name=({'0,0':'Oak','3,0':'Maple','10,0':'Pine','6,0':'Tall tree','16,0':'Broad tree','13,0':'Large bush','13,3':'Small bush'})[obj.Key.split(':')[2]]||'Tree';
   }
-  if(source=='Live')actors.push(a);else m.static.push(a);
+  m.static.push(a);
  }
-}
-let examples=new Map((native?read('examples'):[]).map(x=>[x.id,x]));
-for(let [id,e] of Object.entries(native?read('sprite-inventory').sprites:{})){
- if(['Cliffs','Shoreline','Pelican Town'].includes(e.category))continue;
- let x=examples.get(id);library.push({id,name:e.name,kind:e.category,asset:x?.asset||e.asset,role:x?.role||'Catalog only',w:x?.w,h:x?.h,art:ink(x?.art),shape:shape(x?.shape),source:'Catalog',revision:e.geometryRevision,uv:x?[x.u,x.v]:null});
 }
 let groupCounts={};
 for(let m of records){
@@ -123,10 +119,10 @@ for(let m of records){
  // Terrain sample lists include actual stamp roles even when a foreground object covers a tile.
  if(m.n=='Farm')console.log('Farm',m.outTiles.length,'placements',m.anim.length,'animated',m.groups.reduce((o,g)=>(o[g.src]=(o[g.src]||0)+1,o),{}),m.groups.filter(g=>g.cat=='Buildings').length);
 }
-let stats={version,absent,groupCounts,live:actors.length,liveMesh:actors.filter(x=>x.shape).length,catalog:library.length,catalogMesh:library.filter(x=>x.shape).length,layouts:records.length,art:art.length-1,shapes:shapes.length-1};
+let stats={version,absent,groupCounts,layouts:records.length,art:art.length-1,shapes:shapes.length-1};
 console.log(stats);
 let hash=art.map(a=>a?crypto.createHash('sha256').update(Buffer.from(a,'base64')).digest('hex').slice(0,16):'');
-let data={records,frames,art,actors,library,stats,meshes,hash};
+let data={records,frames,art,stats,meshes,hash};
 let zip=s=>zlib.gzipSync(s,{level:5}).toString('base64');
 fs.writeFileSync('packed.txt',zip(JSON.stringify(data)));
 fs.writeFileSync('shapes.txt',JSON.stringify(shapes.map(s=>s?zip(Buffer.from(s,'base64')):'')));

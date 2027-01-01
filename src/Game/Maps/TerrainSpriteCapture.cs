@@ -9,6 +9,7 @@ internal sealed partial class Capture
     // Only this step touches xTile. Read past the camera so both ends of a
     // flight or a crest above the viewport still constrain the same level.
     internal static readonly SpriteAssignments Assignments=new(SpriteAssignments.DefaultPath);
+    internal static readonly PatternStore Patterns=new();
     internal static readonly SculptStore Sculpts=new(SculptStore.DefaultPath);
     readonly TerrainSpriteMap terrainSprites;
 

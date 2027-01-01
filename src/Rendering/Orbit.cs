@@ -533,7 +533,7 @@ internal sealed partial class Survey : WorldPrimitives
                 for(int j=batch.Start;j<batch.End;j++)
                 {
                     var p=mesh.Ground[j];
-                    Quad(p.A,p.B,p.C,p.D,p.N,p.UnderDeck,p.Unpainted,p.RockSide,p.PaintHiddenGround,p.Liquid,p.Transmits,p.FixtureInk);
+                    Quad(p.A,p.B,p.C,p.D,p.N,p.UnderDeck,p.Unpainted,p.RockSide,p.PaintHiddenGround,p.Liquid,p.Transmits,p.FixtureInk,p.Authored);
                 }
             }
         }
@@ -860,7 +860,7 @@ internal sealed partial class Survey : WorldPrimitives
         Loft(p,baseZ);
     }
 
-    protected override void Quad(Vector3 a,Vector3 b,Vector3 c,Vector3 d,Vector3 normal,bool underDeck=false,bool unpainted=false,bool rockSide=false,bool paintHiddenGround=false,bool liquid=false,bool transmits=false,uint fixtureInk=0)
+    protected override void Quad(Vector3 a,Vector3 b,Vector3 c,Vector3 d,Vector3 normal,bool underDeck=false,bool unpainted=false,bool rockSide=false,bool paintHiddenGround=false,bool liquid=false,bool transmits=false,uint fixtureInk=0,bool authored=false)
     {
         if(unpainted && artAngle)return;
         float height=(a.Z+b.Z+c.Z+d.Z)*.25f;
@@ -913,8 +913,8 @@ internal sealed partial class Survey : WorldPrimitives
         uint ink=!artAngle && fixtureInk!=0?fixtureInk:
             unpainted && !rockSide && !underDeck && !paintHiddenGround?OrbitArt.UnpaintedBuilding:0;
         bool backFloor=paintHiddenGround && unpainted && !rockSide && !underDeck && scene.Terrain?.Landscape!=null;
-        Triangle(a,b,c,normal,height,underDeck,spriteInk:ink,rockSide:rockSide,backFloor:backFloor,fixtureMetal:fixtureInk!=0 && !transmits);
-        Triangle(a,c,d,normal,height,underDeck,spriteInk:ink,rockSide:rockSide,backFloor:backFloor,fixtureMetal:fixtureInk!=0 && !transmits);
+        Triangle(a,b,c,normal,height,underDeck,spriteInk:ink,rockSide:rockSide,backFloor:backFloor,fixtureMetal:fixtureInk!=0 && !transmits && !authored);
+        Triangle(a,c,d,normal,height,underDeck,spriteInk:ink,rockSide:rockSide,backFloor:backFloor,fixtureMetal:fixtureInk!=0 && !transmits && !authored);
     }
 
     // Keep each child inside its parent on BOTH axes. A weighted float
@@ -1399,6 +1399,8 @@ internal sealed partial class Survey : WorldPrimitives
                         // In orbit a cut surface samples its own sheet. Exposed
                         // joins use rock, never a tread below the wall.
                         uint layerInk=backInk;
+                        if(!artAngle && terrainSample && normal.Z>.7f && scene.Frame.World.PatternBacking is { } backingInk &&
+                            backingInk.TryGetValue(sample,out var floorColor))layerInk=floorColor;
                         if(backInk==0 && !artAngle && terrainSample && !underDeck && !wave && !exposedStone &&
                             normal.Y+normal.Z>.001f && scene.Terrain is {Landscape:not null} layerLand &&
                             layerLand.SplitAt(sx,sy) && layerLand.LayerAt(sx,sy,out var layer))

@@ -25,7 +25,7 @@ internal sealed partial class InteriorBuilder
 
     internal readonly record struct PaperCell(int X,int Y,int Z);
     internal InteriorBuilder(xTile.Map map,MapBuildings sites,
-        Dictionary<string,PaperCell[]>? wallpaper=null,bool infer=true,IReadOnlyDictionary<string,string>? choices=null)
+        Dictionary<string,PaperCell[]>? wallpaper=null,bool infer=true,IReadOnlyDictionary<string,string>? choices=null,WorldGeometry? authoring=null)
     {
         bool greenhouse=sites.GlassRoom;
         var groups=wallpaper??new();
@@ -181,6 +181,7 @@ internal sealed partial class InteriorBuilder
             }
         }
         sites.RegisterFurnishings(map,Perimeter);
+        if(authoring!=null)sites.ClaimPatterns(authoring);
         MapBuildings.Site? Owner(Tile? tile,int x,int y)
         {
             if(tile==null || tile.TileIndex<0)return null;
@@ -391,15 +392,6 @@ internal sealed partial class InteriorBuilder
                 }
                 if(asset.Faces.Length==0)trim=null;
                 if(site!=null && !MapBuildings.SharesPanel(site.Value.Design))wall=null;
-                if(wall==null && trim==null && site==null && name!="Back" && asset.Faces.Length>0 &&
-                    choices is {Count:>0} && choices.GetValueOrDefault(key.Assignment(name))=="Wall")
-                {
-                    // A correction changes the placement of this source only.
-                    // Prefer the existing course, otherwise stand on its own foot.
-                    int end=(y+1)*16-asset.Inset;
-                    wall=mounts.GetValueOrDefault((x,y),new(x*16,y*16,x*16+16,end));
-                    mounts.TryAdd((x,y),wall.Value);
-                }
                 if(sites.InDrawing(x,y,key) && asset.Crown.All(first=>first==16))
                     floor.Remove((x,y));
                 var fold=sites.PanelAt(x,y,key);
@@ -417,6 +409,49 @@ internal sealed partial class InteriorBuilder
             }
         }
         JoinLedges();
+        if(choices is {Count:>0} || authoring?.Patterns.Count>0)Correct(choices,authoring);
+    }
+
+    // Apply after the native course and ledge solve so a painted toe cannot
+    // silently acquire its old wall again. Other layers keep their own mounts.
+    void Correct(IReadOnlyDictionary<string,string>? choices,WorldGeometry? authoring)
+    {
+        foreach(var (cell,stack) in pieces)
+        {
+            bool changed=false;
+            for(int i=0;i<stack.Count;i++)
+            {
+                var part=stack[i];
+                var (x,y)=cell;
+                if(authoring!=null && authoring.PatternAt.TryGetValue((x,y,part.Layer),out var model) && !model.Stamp.Drawing.Floor)
+                {
+                    stack[i]=part with {Course=null,Trim=null,Fold=null,Fixture=null,Correction="Surface"};
+                    changed=true;
+                    continue;
+                }
+                if(choices==null || part.Role is not ("Wall" or "Floor" or "Surface") ||
+                    !choices.TryGetValue(part.Asset.Key.Assignment(part.Layer),out var role))continue;
+                IndoorWall.Span? course=null;
+                if(role=="Wall")
+                    course=part.Course??mounts.GetValueOrDefault(cell,
+                        new(x*16,y*16,x*16+16,(y+1)*16-part.Asset.Inset));
+                stack[i]=part with {Course=course,Fold=null,Correction=role};
+                changed=true;
+            }
+            if(!changed)continue;
+            var upright=stack.FirstOrDefault(p=>p.Standing);
+            if(upright.Course is { } wall)
+            {
+                feet[cell]=wall.Bottom;
+                mounts[cell]=wall;
+            }
+            else if(!upright.Standing)
+            {
+                feet.Remove(cell);
+                mounts.Remove(cell);
+                floor.Add(cell);
+            }
+        }
     }
 
     // The last upright course can have a second painted band across
