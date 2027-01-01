@@ -65,7 +65,7 @@ internal sealed class FixtureTiles
                     Pixels[index]=new(e.Point,e.Reach);
                     Pixels[index+1]=new(e.Color,e.Sign);
                     Pixels[index+2]=new(land[i],actors[i],weights[i],flame>=0?-1-flame:
-                        underground?(int)MineEmission.Profile(e)+e.Part*.125f:e.FittedBulb?1:0);
+                        underground?(int)MineEmission.Profile(e)+e.Part*.125f:e.Ceiling?8:e.FittedBulb?1:0);
                     counts[p]+=2;
                 }
             }

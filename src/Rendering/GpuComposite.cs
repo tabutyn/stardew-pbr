@@ -41,6 +41,7 @@ internal sealed unsafe partial class ShadowDevice
     const uint Texture=0x0DE1,Color=0x8CE0,RGBA=0x1908;
     sealed class Image
     {
+        internal bool Half,Scalar;
         internal uint Id;
         internal int W,H;
     }
@@ -59,7 +60,8 @@ internal sealed unsafe partial class ShadowDevice
         internal bool Uses(Reconstruction scale,ModelInstance[] items)=>
             Depth.Id!=0 && Scale==scale && (ReferenceEquals(Models,items) || Models.AsSpan().SequenceEqual(items));
     }
-    readonly Image field=new(),menuField=new(),occlusionMap=new();
+    Image field=new(),scrollField=new();
+    readonly Image menuField=new(),occlusionMap=new();
     bool ambientReady;
     (Reconstruction Scale,int Height,int PatchY) ambientLayout;
     internal int AmbientPasses {get;private set;}
@@ -67,7 +69,6 @@ internal sealed unsafe partial class ShadowDevice
     long menuRevision;
     readonly LayerCache sunLand=new(),sunPose=new(),lampLand=new(),lampPose=new(),fixedLamps=new();
     readonly Dictionary<string,int> uniforms=new();
-    readonly Vector3[] ring=new Vector3[RenderSettings.PointCount];
     uint composite,fbo;
     internal int Compositions {get;private set;}
     internal int DepthPasses {get;private set;}
@@ -111,6 +112,7 @@ internal sealed unsafe partial class ShadowDevice
                 output.Replace("results[2];","results[3];")+"#define SCATTER results[2]\n";
             InitializeProbes(three);
             InitWindows();
+            VolumeInit(three);
             InitializeIntervals(output);
             uint id;
             ((delegate* unmanaged<int,uint*,void>)gl.Get("GenFramebuffers"))(1,&id);fbo=id;
@@ -144,9 +146,9 @@ internal sealed unsafe partial class ShadowDevice
         if(image.W==w && image.H==h)return;
         image.W=w;image.H=h;
         ((delegate* unmanaged<uint,int,int,int,int,int,uint,uint,void*,void>)gl.Get("TexImage2D"))
-            (Texture,0,depth?0x8CAC:(image==cursorFilm || image==cursorChart || image==cursorOdd || image==cursorEven || image==occlusionMap || image==spread || image==outgoing || image==nearBounce ||
-                Array.IndexOf(probeGrids,image)>=0 || image==intervalsA || image==intervalsB || image==resolved ||
-                image==scattered || image==directionsA || image==directionsB || image==resolvedDirection || image==nearDirection || image==ceilingMap || image==ceilingScratch || image==roomRoutes)?0x881A:0x8814,w,h,0,depth?Depth:RGBA,Float,null);
+            (Texture,0,depth?0x8CAC:image.Scalar?0x822E:(image.Half || image==cursorFilm || image==cursorChart || image==cursorOdd || image==cursorEven || image==occlusionMap || image==spread || image==outgoing || image==nearBounce ||
+                image==intervalsA || image==intervalsB || image==resolved ||
+                image==scattered || image==directionsA || image==directionsB || image==resolvedDirection || image==nearDirection || image==ceilingMap || image==ceilingScratch || image==roomRoutes || image==roomReflect)?0x881A:0x8814,w,h,0,depth?Depth:image.Scalar?0x1903u:RGBA,Float,null);
         CheckError();
     }
     void Complete()
@@ -189,15 +191,18 @@ internal sealed unsafe partial class ShadowDevice
     {
         var dir=data.Sky.Direction;
         if(!data.Shadows || data.Sky.Beam==Vector3.Zero || models.Length==0)dir=default;
-        var panes=layer==sunLand && dir!=default?data.Windows:WindowLight.Empty;
+        bool cut=data.World is { } scene && (dir.Y>0?scene.FrontOpen:scene.RearOpen);
+        // Only legacy uncut walls need a fragment-discard override.
+        var panes=layer==sunLand && dir!=default && !cut?data.Windows:WindowLight.Empty;
         if(layer.Direction==dir && ReferenceEquals(layer.Panes,panes) &&
             (dir==default?layer.Depth.Id!=0:layer.Uses(data.Scale,models)))return;
         layer.Panes=panes;
         layer.Direction=dir;
-        var sun=layer.Sun=dir==default?null:DepthField.Sun(data.Scale,models,dir,cpu:false);
+        var sun=layer.Sun=dir==default?null:DepthField.Sun(data.Scale,models,dir,cpu:false,
+            shadowLimit:Math.Min(4096,TextureLimit));
         DepthTarget(layer,data.Scale,models,sun?.Width??1,sun?.Height??1);
         if(sun==null)return;
-        bool clip=layer==sunLand && data.Windows.Count>0;
+        bool clip=panes.Count>0;
         if(clip)
         {
             use(apertureDepth);
@@ -208,17 +213,17 @@ internal sealed unsafe partial class ShadowDevice
         EndFilters();
     }
 
-    const int FaceSize=128,FixtureSize=96;
+    const int FixtureSize=96;
     void Cubes(GpuFrame data,LayerCache layer,ModelInstance[] models,int points,int columns,int rows,bool local)
     {
-        int size=local?movingSide:CursorSize(data);
+        int size=local?movingSide:CursorSize;
         if(!data.Shadows || models.Length==0)points=0;
         if(layer.Uses(data.Scale,models) && layer.Positions.Length==points &&
             (points==0 || layer.Depth.W==3*columns*size && layer.Depth.H==2*rows*size))
         {
             int i=0;
             for(;i<points;i++)
-                if(layer.Positions[i]!=(local?posedLights[i].Point:ring[i]) ||
+                if(layer.Positions[i]!=(local?posedLights[i].Point:data.Source) ||
                     local && layer.Excludes[i]!=posedLights[i].Exclude)break;
             if(i==points)return;
         }
@@ -229,7 +234,7 @@ internal sealed unsafe partial class ShadowDevice
         DepthTarget(layer,data.Scale,models,points==0?1:3*columns*size,points==0?1:2*rows*size);
         for(int i=0;i<points;i++)
         {
-            Vector3 source=layer.Positions[i]=local?posedLights[i].Point:ring[i];
+            Vector3 source=layer.Positions[i]=local?posedLights[i].Point:data.Source;
             int omit=layer.Excludes[i]=local?posedLights[i].Exclude:int.MinValue;
             var cube=DepthField.Lamp(data.Scale,source,size,cpu:false);
             for(int face=0;face<6;face++)
@@ -241,7 +246,7 @@ internal sealed unsafe partial class ShadowDevice
     {
         if(!data.CursorLight)return Array.Empty<ModelInstance>();
         if(models.Length==0)return models;
-        float reach=144+RenderSettings.LightRadius;
+        float reach=144+data.Settings.OrbScale;
         bool Nearby(ModelInstance m)
         {
             var v=data.Source-m.Offset;
@@ -263,12 +268,54 @@ internal sealed unsafe partial class ShadowDevice
         var layout=(data.Scale,data.Height,data.Patch?.Y??0);
         if(full || data.SurfaceChanged || layout!=ambientLayout)ambientReady=false;
         ambientLayout=layout;
-        Allocate(field,width,data.Rows,false);
+        int dx=data.ScrollX,dy=data.ScrollY;
+        bool scroll=!full && (dx!=0 || dy!=0);
+        if(scroll)
+        {
+            // Keep the full-precision contacts already on the GPU. A
+            // different target avoids reading from an attached texture.
+            (field,scrollField)=(scrollField,field);
+            Allocate(field,width,data.Rows,false);
+            attach(Framebuffer,Color,Texture,scrollField.Id,0);
+            var read=(delegate* unmanaged<uint,void>)gl.Get("ReadBuffer");
+            read(Color);
+            ((delegate* unmanaged<uint,int,int,int,int,int,int,int,void>)gl.Get("CopyTexSubImage2D"))
+                (Texture,0,Math.Max(0,-dx)*Receiver.Texels,Math.Max(0,-dy),
+                    Math.Max(0,dx)*Receiver.Texels,Math.Max(0,dy),
+                    (data.Width-Math.Abs(dx))*Receiver.Texels,data.Height-Math.Abs(dy));
+            read(0);
+            attach(Framebuffer,Color,Texture,0,0);
+        }
+        else Allocate(field,width,data.Rows,false);
         var store=(delegate* unmanaged<uint,int,void>)gl.Get("PixelStorei");
         var send=(delegate* unmanaged<uint,int,int,int,int,int,uint,uint,void*,void>)gl.Get("TexSubImage2D");
         store(0x0CF2,width);
         fixed(Receiver* pixels=data.Data)
         {
+            if(scroll)
+            {
+                // The actor patch has its own origin and extent. Its rows
+                // cannot be translated with the world under the actor.
+                if(dx!=0)
+                {
+                    int x=dx>0?data.Width-dx:0;
+                    send(Texture,0,x*Receiver.Texels,0,Math.Abs(dx)*Receiver.Texels,data.Height,RGBA,Float,pixels+x);
+                    TransferBytes+=(long)Math.Abs(dx)*data.Height*sizeof(Receiver);
+                }
+                if(dy!=0)
+                {
+                    int y=dy>0?data.Height-dy:0;
+                    send(Texture,0,0,y,width,Math.Abs(dy),RGBA,Float,pixels+data.Width*y);
+                    TransferBytes+=(long)Math.Abs(dy)*data.Width*sizeof(Receiver);
+                }
+                if(data.Patch is { } patch)
+                {
+                    int x=patch.X,cols=patch.Width/4,rows=patch.Height/4;
+                    send(Texture,0,x*Receiver.Texels,data.Height,cols*Receiver.Texels,rows,RGBA,Float,
+                        pixels+data.Height*data.Width+x);
+                    TransferBytes+=(long)rows*cols*sizeof(Receiver);
+                }
+            }
             int step=full?data.Rows:GpuFrame.Band;
             for(int y=0;y<data.Rows;y+=step)
             {
@@ -284,61 +331,34 @@ internal sealed unsafe partial class ShadowDevice
         else lastField.SetTarget(data);
         revision=data.Revision;
     }
-    readonly List<Emitter> mineFixtures=new();
+    readonly List<Emitter> originalFixtures=new();
     void Shading(GpuFrame data,Targets targets)
     {
         data.ResolveLights();
-        studySource=data.StudyLight?AreaEmitter.Read(data):null;
-        if(studySource==null)
-        {
-            if(!data.Sky.Underground || !data.Settings.On(RenderFeature.SoftShadows) || data.Fixtures.Count==0)
-            {
-                ShadeFrame(data,targets);
-                return;
-            }
-            // Split after live source resolution, before the shared depth,
-            // cascade and receiver passes. Do not change the saved packet.
-            mineFixtures.Clear();
-            mineFixtures.AddRange(data.Fixtures);
-            try
-            {
-                data.Fixtures.Clear();
-                foreach(var lamp in mineFixtures)
-                {
-                    if(lamp.Hearth)data.Fixtures.Add(lamp);
-                    else MineEmission.Expand(lamp,data.Fixtures);
-                }
-                ShadeFrame(data,targets);
-            }
-            finally
-            {
-                data.Fixtures.Clear();
-                data.Fixtures.AddRange(mineFixtures);
-            }
-            return;
-        }
-        var lights=data.Fixtures.ToArray();
-        var sky=data.Sky;var ambient=data.Ambient;
+        bool mine=data.Sky.Underground && data.Fixtures.Count>0;
+        if(!mine){ShadeFrame(data,targets);return;}
+
+        originalFixtures.Clear();
+        originalFixtures.AddRange(data.Fixtures);
         try
         {
-            // A controlled comparison. The native window beam, cursor and
-            // point fixture behind the same panel would count emission twice.
             data.Fixtures.Clear();
-            data.Sky=sky with {Beam=default,WindowSky=default,WindowGround=default,DiffuseSky=default,OutdoorExposure=0};
-            data.Ambient=new(.085f,.093f,.12f);
+            foreach(var lamp in originalFixtures)
+            {
+                if(lamp.Hearth)data.Fixtures.Add(lamp);
+                else MineEmission.Expand(lamp,data.Fixtures);
+            }
             ShadeFrame(data,targets);
         }
         finally
         {
-            data.Fixtures.AddRange(lights);data.Sky=sky;data.Ambient=ambient;
+            data.Fixtures.Clear();
+            data.Fixtures.AddRange(originalFixtures);
         }
     }
     void ShadeFrame(GpuFrame data,Targets targets)
     {
-        int n=data.CursorLight?data.Settings.Samples:0;
-        for(int i=0;i<n;i++)ring[i]=data.Sky.Underground && n>1
-            ?data.Source+MineEmission.HandPoint(i):data.Settings.Point(data.Source,i);
-        int cols=n>1?4:1,rows=(n+cols-1)/cols;
+        int n=data.CursorLight?1:0;
         Unit(0);
         use(depthProgram);
         ((delegate* unmanaged<uint,void>)gl.Get("EnableVertexAttribArray"))(0);
@@ -348,14 +368,15 @@ internal sealed unsafe partial class ShadowDevice
         SunLayer(data,sunLand,data.Landscape);
         SunLayer(data,sunPose,data.Moving);
         int before=DepthPasses;
-        Cubes(data,lampLand,Local(data,lampLand,data.Landscape),n,cols,rows,false);
-        Cubes(data,lampPose,Local(data,lampPose,data.Moving),n,cols,rows,false);
+        Cubes(data,lampLand,Local(data,lampLand,data.Landscape),n,1,1,false);
+        Cubes(data,lampPose,Local(data,lampPose,data.Moving),n,1,1,false);
         CursorFaces=6*(lampLand.Positions.Length+lampPose.Positions.Length);
-        if(DepthPasses!=before)cursorVersion++;
+        if(DepthPasses!=before || cursorRadius!=data.Settings.OrbScale)cursorVersion++;
+        cursorRadius=data.Settings.OrbScale;
         before=DepthPasses;
         FixtureDepth(data);
         SelectFires(data,before!=DepthPasses);
-        bool useScatter=ScatterDepth(data);
+        bool useScatter=hasScatterDepth=ScatterDepth(data);
         attach(Framebuffer,0x8D00,Texture,0,0);
         ((delegate* unmanaged<uint,void>)gl.Get("Disable"))(0x0B71);
         use(composite);
@@ -369,18 +390,11 @@ internal sealed unsafe partial class ShadowDevice
         Vec("stepXA",sunLand.Sun?.SunStepX??default);Vec("stepYA",sunLand.Sun?.SunStepY??default);
         Vec("stepXB",sunPose.Sun?.SunStepX??default);Vec("stepYB",sunPose.Sun?.SunStepY??default);
         four(U("sunSize"),sunLand.Depth.W,sunLand.Depth.H,sunPose.Depth.W,sunPose.Depth.H);
-        triple(U("bias"),sunLand.Sun?.Bias??-1,sunPose.Sun?.Bias??-1,rows);
+        triple(U("bias"),sunLand.Sun?.Bias??-1,sunPose.Sun?.Bias??-1,n);
         triple(U("dims"),width,data.Rows,data.Height);
-        four(U("params"),data.Scale.ZScale,data.Preview?0:data.Sky.Night,133+RenderSettings.LightRadius,CursorSize(data));
+        four(U("params"),data.Scale.ZScale,data.Preview?0:data.Sky.Night,133+data.Settings.OrbScale,CursorSize);
         UploadTiles(data);
         BindChart(data);
-        Image view=Inspect is >=LightInspection.Interval0 and <=LightInspection.Interval3 or LightInspection.Direction
-            ?levelView:Inspect is >=LightInspection.Emission and <=LightInspection.Error?areaView:areaField;
-        // The cursor is isolated in the study. Its idle slot can hold
-        // the area result without stealing the moving scatter depth.
-        if(data.StudyLight)Set(3,view);
-
-        triple(U("areaFilm"),view.W,view.H,data.StudyLight?1:0);
         // The sun slot is idle in closed caves. Reuse the ceiling pass's
         // full-resolution static triangle depth alongside the moving one.
         // No second landscape draw or seventeenth sampler on GL 3.2.
@@ -396,6 +410,25 @@ internal sealed unsafe partial class ShadowDevice
         Vec("skyRadiance",data.World?.Frame.Indoors==true || data.Sky.Underground?Vector3.Zero:data.Sky.DiffuseSky);
         Vec("ambient",data.Ambient);Vec("eye",data.Eye);four(U("center"),data.Source.X,data.Source.Y,data.Source.Z,data.CursorGain);
         Vec("beam",data.Sky.Beam);Vec("sunDir",data.Sky.Direction);
+        var lamp=data.Settings.Ceiling;
+        int panels=0;
+        float panelHeight=data.World?.PanelHeight??CeilingPanel.Height;
+        if(data.Isolated && lamp.Power>0)
+        {
+            float gain=lamp.Power*.01f*CeilingPanel.Gain(data.Sky);
+            foreach(var panel in data.World!.Frame.World.Panels(lamp))
+            {
+                var center=panel.Center;
+                float r=panel.Size*.5f;
+                if(data.Window is View crop && (center.X<crop.X-r || center.X>crop.X+crop.Width+r ||
+                   center.Y-panelHeight<crop.Y-r || center.Y-panelHeight>crop.Y+crop.Height+r))continue;
+                four(U($"panelCenters[{panels++}]"),center.X,center.Y,panel.Size,panel.Density(lamp,gain));
+                if(panels==32)break;
+            }
+            Vec("panelColor",lamp.Color);
+        }
+        four(U("ceilingSource"),panels,panelHeight,0,(int)lamp.Shape);
+        number(U("airRoof"),data.LightingRoof);
         number(U("count"),n);number(U("preview"),data.Preview?1:0);number(U("occlude"),data.Shadows?1:0);
         number(U("fixedCount"),data.Fixtures.Count);
         number(U("reflectorCount"),reflectors.Count);
@@ -403,12 +436,15 @@ internal sealed unsafe partial class ShadowDevice
         number(U("indirectPercent"),data.Settings.IndirectPercent);
         number(U("underground"),data.Sky.Underground?1:0);
         number(U("windowRoom"),data.WindowRoom?1:0);
+        // The pointer ring marks a picked receiver. Draw the separate,
+        // collision-tested emitter only in the lit world.
+        triple(U("orb"),LanternMotion.BaseRadius*data.Settings.OrbScale,data.Settings.OrbScale,
+            data.World!=null && data.CursorLight && Inspect==LightInspection.Combined?data.OrbStretch:0);
         triple(U("filters"),sunPose.Tinted?1:0,lampPose.Tinted?1:0,fixturePose.Tinted?1:0);
         number(U("inspectAO"),data.InspectOcclusion?1:0);
         number(U("airMode"),(int)Air);
         number(U("airScope"),(int)AirScope);
-        number(U("airInside"),data.Sky.WindowStudy || data.Windows.Count>0 || data.World?.Frame.Indoors==true?1:0);
-        fixed(Vector3* v=ring)translations(U("lights[0]"),n,(float*)v);
+        number(U("airInside"),data.Sky.Room || data.Windows.Count>0 || data.World?.Frame.Indoors==true?1:0);
         var patch=data.Patch;
         if(patch!=null)
         {
@@ -498,10 +534,7 @@ internal sealed unsafe partial class ShadowDevice
         number(U("preview"),2);
         triple(U("dims"),width,data.Height,data.MenuVisibility);
         four(U("center"),data.Source.X,data.Source.Y,data.Source.Z,data.CursorGain);Vec("eye",Vector3.UnitZ);
-        int count=data.Settings.Samples;
-        for(int i=0;i<count;i++)ring[i]=data.Settings.Point(data.Source,i);
-        fixed(Vector3* v=ring)translations(U("lights[0]"),count,(float*)v);
-        number(U("count"),count);
+        number(U("count"),1);
         Output(data,targets);
         CheckError();
         Compositions++;
@@ -546,12 +579,22 @@ internal sealed unsafe partial class ShadowDevice
     }
     void ReleaseComposite()
     {
+        ReleaseVolume();
         if(composite==0)return;
-        EndArea();
         ReleaseImages(probeGrids);
+        if(probeTimer!=0)
+        {
+            uint timer=probeTimer;
+            ((delegate* unmanaged<int,uint*,void>)gl.Get("DeleteQueries"))(1,&timer);
+            probeTimer=0;
+        }
         if(cursorProgram!=0)((delegate* unmanaged<uint,void>)gl.Get("DeleteProgram"))(cursorProgram);
-        ReleaseImages(new[]{meterTiles[0],meterTiles[1],meterStops[0],meterStops[1],paneMap,field,menuField,cursorFilm,cursorChart,fireChart,cursorOdd,cursorEven,occlusionMap,scatterDepth.Depth,sunLand.Depth,sunPose.Depth,lampLand.Depth,lampPose.Depth,fixedLamps.Depth,fixturePose.Depth,sunPose.Filtered,lampPose.Filtered,fixturePose.Filtered,listMap,geometry,albedo,spread,outgoing,nearBounce,intervalsA,intervalsB,resolved,frontChart.Depth,
-            finishes,scattered,nearDirection,directionsA,directionsB,resolvedDirection,ceilingMap,ceilingScratch,roomRoutes,openings,overhead.Depth});
+        foreach(var image in new[]{meterTiles[0],meterTiles[1],meterStops[0],meterStops[1],paneMap,field,scrollField,menuField,cursorFilm,cursorChart,fireChart,cursorOdd,cursorEven,occlusionMap,scatterDepth.Depth,sunLand.Depth,sunPose.Depth,lampLand.Depth,lampPose.Depth,fixedLamps.Depth,fixturePose.Depth,sunPose.Filtered,lampPose.Filtered,fixturePose.Filtered,listMap,geometry,albedo,spread,outgoing,nearBounce,intervalsA,intervalsB,resolved,frontChart.Depth,
+            finishes,scattered,nearDirection,directionsA,directionsB,resolvedDirection,ceilingMap,ceilingScratch,roomRoutes,openings,roomReflect,wallSamples,wallLight,outsideMap,daylightSamples,overhead.Depth})
+        {
+            uint id=image.Id;
+            ((delegate* unmanaged<int,uint*,void>)gl.Get("DeleteTextures"))(1,&id);
+        }
         if(meterProgram!=0)((delegate* unmanaged<uint,void>)gl.Get("DeleteProgram"))(meterProgram);
         if(apertureDepth!=0)((delegate* unmanaged<uint,void>)gl.Get("DeleteProgram"))(apertureDepth);
         if(intervalProgram!=0)((delegate* unmanaged<uint,void>)gl.Get("DeleteProgram"))(intervalProgram);

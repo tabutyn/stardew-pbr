@@ -2,13 +2,13 @@ using System.Numerics;
 
 namespace StardewPBR;
 
-internal enum LightInspection { Combined, Direct, Bounce, Send, Shadows, Height, Reflections, Emission, Interval0, Interval1, Interval2, Interval3, Coverage, Direction, Visibility, Error, CursorShadow, BounceDirection, Grid0, Grid1, Grid2, Grid3 }
+internal enum LightInspection { Combined, Direct, Bounce, Send, Shadows, Height, Reflections, CursorShadow, BounceDirection, Grid0, Grid1, Grid2, Grid3 }
 
 internal sealed unsafe partial class ShadowDevice
 {
     readonly Image geometry=new(),albedo=new(),spread=new(),outgoing=new(),nearBounce=new();
     readonly Image finishes=new(),scattered=new(),nearDirection=new();
-    readonly Image[] probeGrids=Enumerable.Range(0,RadianceCascades.Levels).Select(_=>new Image()).ToArray();
+    readonly Image[] probeGrids=Enumerable.Range(0,RadianceCascades.Levels).Select(_=>new Image{Half=true}).ToArray();
     bool ProbeGridsActive=>probeGrids[0].Id!=0;
     internal bool GridMarkers=true,GridBlocked;
     internal long GridBytes=>probeGrids.Sum(i=>8L*i.W*i.H);
@@ -26,6 +26,25 @@ internal sealed unsafe partial class ShadowDevice
     internal int ProbePasses {get;private set;}
     internal long ProbeBytes=>(long)geometry.W*geometry.H*88+CascadeBytes+GridBytes;
     internal double ProbeSubmitMs {get;private set;}
+    internal double? ProbeGpuMs {get;private set;}
+    internal long? ProbeSettleMs {get;private set;}
+    long? probeStarted;
+    uint probeTimer;
+    bool queryPending;
+    const uint TimeElapsed=0x88BF;
+    // Time the production cascade draws only. Leave the last completed
+    // measurement visible instead of stalling the game for a pending query.
+    void ReadProbeTime()
+    {
+        if(!queryPending)return;
+        var read=(delegate* unmanaged<uint,uint,uint*,void>)gl.Get("GetQueryObjectuiv");
+        uint result;
+        read(probeTimer,0x8867,&result);
+        if(result==0)return;
+        read(probeTimer,0x8866,&result);
+        ProbeGpuMs=result/1e6;
+        queryPending=false;
+    }
     const int PatchSize=RadianceCascades.Block;
     long lastSubmission;
     internal static int PatchBudget(double elapsedMs)=>elapsedMs>24?1:elapsedMs>18?2:3;
@@ -41,11 +60,21 @@ internal sealed unsafe partial class ShadowDevice
     {
         probeProgram=Link(GpuShader.Vertex,output+GpuShader.Probe);
         use(probeProgram);
-        number(P("fireField"),0);number(P("studyField"),8);
+        // Stage 2 has no outgoing input. Keep 13 dedicated to window transmission.
+        number(P("frontSamples"),11);
+        number(P("fireField"),0);number(P("cursorVisibility"),8);
         number(P("finishMap"),15);number(P("mergedDirection"),14);
-        number(P("sunDepth"),1);number(P("cursorDepth"),3);
+        number(P("poses"),12);number(P("movingSun"),2);number(P("sunDepth"),1);number(P("cursorDepth"),3);
+        number(P("cursorPose"),4);
         number(P("fixtures"),5);number(P("lightTable"),7);
         number(P("terrain"),9);number(P("paint"),10);number(P("outgoing"),11);
+        if(gl.Legacy)return;
+        int bits=0;
+        ((delegate* unmanaged<uint,uint,int*,void>)gl.Get("GetQueryiv"))(TimeElapsed,0x8864,&bits);
+        if(error()!=0 || bits==0)return;
+        uint timer;
+        ((delegate* unmanaged<int,uint*,void>)gl.Get("GenQueries"))(1,&timer);
+        probeTimer=timer;
     }
     void DrawProbe(int x,int y,int w,int h,int phase,Image first,Image? second=null,Image? third=null)
     {
@@ -92,7 +121,7 @@ internal sealed unsafe partial class ShadowDevice
         bool sign=art.Design==Design.MapMarket;
         if(!sign && art.Kind!=Kind.Furniture)return 0;
         bool screen=art.Design==Design.FurnitureTubeTV && f.World.ActiveScreens.Contains(owner);
-        if(!sign && !screen && (!f.World.Fixtures.TryGetValue(owner,out var shape) || shape.Layout.Kind!=FixtureKind.Window))return 0;
+        if(!sign && !screen)return 0;
         int area=0;float cyan=0;
         for(int y=y0;y<y0+4 && y<f.Height;y++)
         for(int x=x0;x<x0+4 && x<f.Width;x++)
@@ -104,9 +133,9 @@ internal sealed unsafe partial class ShadowDevice
                 if(ModelLights.JojaPanel(x-art.X,y-art.Y))
                     cyan+=ModelLights.SignLight(new(f.Rgb[3*i],f.Rgb[3*i+1],f.Rgb[3*i+2])).Z/181f;
             }
-            else if(ModelLights.Glass(f,owner,x,y,0,out _)>0)area++;
+            else if(ModelLights.Screen(f,owner,x,y,out _)>0)area++;
         }
-        return sign?cyan>0?32+(int)MathF.Ceiling(12*cyan):0:area==0?0:screen?16+area:area;
+        return sign?cyan>0?32+(int)MathF.Ceiling(12*cyan):0:area==0?0:16+area;
     }
     void Clear(Image image,int width,int height)
     {
@@ -133,6 +162,7 @@ internal sealed unsafe partial class ShadowDevice
     void StartChart(Scene scene)
     {
         chartScene=new(scene);
+        StartFrontWall(scene);
         ceilingKey=null;
         routesReady=false;
         lastSources.Clear();dirtyProbes.Clear();dirtyDirect.Clear();
@@ -161,6 +191,10 @@ internal sealed unsafe partial class ShadowDevice
                 float packed=MathF.Round(Math.Clamp(m.Metal,0,1)*255)+256*MathF.Round(Math.Clamp(m.Rough,0,1)*255);
                 var normal=scene.Normal[i]!=default?scene.Normal[i]:scene.SurfaceNormal[i];
                 int emission=EmissionMask(scene.Frame,owner,4*x,4*y);
+                // Glass is a sightline. It must not return the vanilla
+                // white artwork as an illuminated wall in the chart.
+                if(scene.Windows.Count>0 && scene.Frame.World.Fixtures.TryGetValue(owner,out var fixture) &&
+                    fixture.Pane(u-scene.Frame.Sprites[owner].X,v-scene.Frame.Sprites[owner].Y))emission=-1;
                 buffer[2*w*h+y*w+x]=new(scene.Frame.Reconstruction.Normal(normal),packed+65536*emission);
             }
             fixed(Vector4* samples=buffer)
@@ -178,14 +212,12 @@ internal sealed unsafe partial class ShadowDevice
     }
     Vector3? lastLamp;
     Vector3 lastBeam,lastDir,lastFill,lastWindowSky,lastWindowGround;
-    bool softLamp;
     float lastCursorGain;
     bool lastCursorField;
     long lampUpdate;
-    float lastExposure,lastGlass;
+    float lastExposure;
     bool lastScreens;
-    static float GlassPower(GpuFrame data)=>data.StudyLight || data.Sky.Shutters?0:1-data.Sky.PaneDarkness;
-    static bool ScreenPower(GpuFrame data)=>!data.StudyLight && data.Settings.Fixtures;
+    static bool ScreenPower(GpuFrame data)=>!data.Isolated && data.Settings.Fixtures;
 
     // Global changes must reach unlit rooms and distant surfaces as well.
     // Ignore sub-minute sky drift until the accumulated difference matters.
@@ -193,8 +225,7 @@ internal sealed unsafe partial class ShadowDevice
     {
         var sky=data.Sky;
         var fill=data.Ambient;
-        if(reset || lastScreens!=ScreenPower(data) || MathF.Abs(lastGlass-GlassPower(data))>.015f ||
-           (lastGlass==0)!=(GlassPower(data)==0) || Vector3.DistanceSquared(fill,lastFill)>.0004f ||
+        if(reset || lastScreens!=ScreenPower(data) || Vector3.DistanceSquared(fill,lastFill)>.0004f ||
            (fill==default)!=(lastFill==default) || MathF.Abs(lastExposure-sky.OutdoorExposure)>.025f ||
            Vector3.DistanceSquared(lastWindowGround,sky.WindowGround)>.0004f ||
            (lastWindowGround==default)!=(sky.WindowGround==default) ||
@@ -203,9 +234,9 @@ internal sealed unsafe partial class ShadowDevice
            Vector3.DistanceSquared(lastBeam,sky.Beam)>.0004f ||
            (lastBeam==default)!=(sky.Beam==default) ||
            sky.Beam!=default && Vector3.DistanceSquared(lastDir,sky.Direction)>
-               (data.Windows.Count>0 && sky.PreviewMinutes.HasValue?0f:.0016f))
+               (data.Windows.Count>0?.0000001f:.0016f))
         {
-            lastExposure=sky.OutdoorExposure;lastGlass=GlassPower(data);lastScreens=ScreenPower(data);
+            lastExposure=sky.OutdoorExposure;lastScreens=ScreenPower(data);
             lastWindowSky=sky.WindowSky;lastWindowGround=sky.WindowGround;
             lastBeam=sky.Beam;lastDir=sky.Direction;lastFill=fill;
             for(int y=0;y*PatchSize<geometry.H;y++)
@@ -225,16 +256,15 @@ internal sealed unsafe partial class ShadowDevice
         }
         // Limit cursor changes to the two footprints plus the ray halo.
         // Fast direct lighting stays pixel accurate even within a probe cell.
-        bool soft=data.Settings.On(RenderFeature.SoftShadows);
         bool field=HasCursorField(data);
         bool redraw=field!=lastCursorField || field && chartVersion!=cursorVersion;
-        if(lastLamp is { } previous && soft==softLamp && data.CursorGain==lastCursorGain)
+        if(lastLamp is { } previous && data.CursorGain==lastCursorGain)
         {
             float travel=data.Scale.Physical(previous-data.Source).LengthSquared();
             if(travel<.01f && !redraw)return;
             // Coalesce small movements. Request a final draw so a cursor
             // that comes to rest between refreshes still settles in place.
-            if(travel<32*32 && frame-lampUpdate<6)
+            if(!data.Scale.Calibrated && travel<32*32 && frame-lampUpdate<6)
             {
                 PendingLights=true;
                 return;
@@ -245,7 +275,7 @@ internal sealed unsafe partial class ShadowDevice
         lampUpdate=frame;
         if(lastLamp is { } old)Dirty(new(old,default,134),data.Scale);
         Dirty(new(data.Source,default,134),data.Scale);
-        lastLamp=data.Source;softLamp=soft;lastCursorGain=data.CursorGain;
+        lastLamp=data.Source;lastCursorGain=data.CursorGain;
     }
 
     void Queue((int X,int Y) key)
@@ -253,31 +283,36 @@ internal sealed unsafe partial class ShadowDevice
         dirtyProbes[key]=new(dirtyProbes.TryGetValue(key,out var existing)?existing.Since:frame,frame,0);
     }
 
-    void BindEnvironment(GpuFrame data)
+    void BindEnvironment(GpuFrame data,bool native)
     {
         void Set(string name,Vector3 v)=>triple(P(name),v.X,v.Y,v.Z);
         var sun=sunLand.Sun;
         var m=sun?.Views[0].Matrix??default;
         transform(P("sunMatrix"),1,0,(float*)&m);
-        triple(P("emissionGain"),GlassPower(data),ScreenPower(data)?1:0,0);
+        var dynamicSun=native?sunPose.Sun:lastSolarPose;
+        var moving=dynamicSun?.Views[0].Matrix??default;
+        transform(P("movingMatrix"),1,0,(float*)&moving);
+        triple(P("movingInfo"),dynamicSun?.Bias??-1,fixturePose.Tinted?1:0,sunPose.Tinted?1:0);
+        four(P("shadowSize"),sunLand.Depth.W,sunLand.Depth.H,sunPose.Depth.W,sunPose.Depth.H);
+        Set("fixedDX",sun?.SunStepX??default);Set("fixedDY",sun?.SunStepY??default);
+        Set("movingDX",dynamicSun?.SunStepX??default);Set("movingDY",dynamicSun?.SunStepY??default);
+        number(P("screensOn"),ScreenPower(data)?1:0);
+        number(P("reliefOn"),data.Settings.NormalMaps?1:0);
         Set("solarBeam",data.Sky.Beam);Set("solarDir",data.Sky.Direction);
-        Set("skyFill",data.Ambient*.30f);
-        bool field=HasCursorField(data) && chartVersion>=0;
+        // Native contacts receive skylight through the hemisphere integral.
+        // Adding an ambient term here would relight fully occluded surfaces.
+        Set("skyFill",native?Vector3.Zero:data.Ambient*.30f);
+        bool field=!native && HasCursorField(data) && chartVersion>=0;
         Set("lampOrigin",field?chartSource:data.Source);
-        // The cascade path serves the same finite light to the world chart.
-        // Only the comparison mode uses the four historical ring taps.
-        int count=!data.CursorLight?0:data.Settings.Samples>1?4:1;
-        for(int i=0;i<count;i++)
-        {
-            var point=field?chartSource:ring[i*4];
-            triple(P(LampTaps[i]),point.X,point.Y,point.Z);
-        }
-        triple(P("lampGrid"),count>1?4:1,count,lampLand.Positions.Length>0?CursorSize(data):0);
+        int count=data.CursorLight?1:0;
+        triple(P("lampGrid"),1,1,native || lampLand.Positions.Length>0?CursorSize:0);
+        four(P("sourceShape"),data.Shadows && lampLand.Positions.Length>0?0:-1,
+            data.Shadows && lampPose.Positions.Length>0?0:-1,lampPose.Tinted?1:0,
+            LanternMotion.BaseRadius*data.Settings.OrbScale);
         four(P("cursorPatch"),chartX,chartY,field?cursorChart.W:0,field?cursorChart.H:0);
         if(field){Unit(8);bindTexture(Texture,cursorChart.Id);}
         triple(P("sourceFlags"),sun?.Bias??-1,count,data.CursorGain*(1-.51f*data.Sky.OutdoorExposure));
     }
-    static readonly string[] LampTaps={"lampPoints[0]","lampPoints[1]","lampPoints[2]","lampPoints[3]"};
 
     void Dirty(Emitter e,Reconstruction scale)
     {
@@ -295,16 +330,47 @@ internal sealed unsafe partial class ShadowDevice
             Queue(key);
         }
     }
+    ModelInstance[]? ceilingCasters;
+    void BindSenders(GpuFrame data,bool native=false)
+    {
+        number(P("underground"),data.Sky.Underground?1:0);
+        Unit(8);bindTexture(Texture,field.Id);
+        // The volume pass reuses units 1 through 4. Rebind depth here,
+        // including the pose pass in open air, independently of window rays.
+        Unit(1);bindTexture(Texture,sunLand.Depth.Id);
+        Unit(2);bindTexture(Texture,sunPose.Samples.Id);
+        Unit(3);bindTexture(Texture,lampLand.Depth.Id);
+        Unit(4);bindTexture(Texture,lampPose.Samples.Id);
+        Unit(5);bindTexture(Texture,fixedLamps.Depth.Id);
+        Unit(7);bindTexture(Texture,listMap.Id);
+        BindEnvironment(data,native);
+        bool panels=roomReturn && data.Fixtures.Any(e=>e.Ceiling);
+        triple(P("movingGrid"),movingColumns,movingRows,panels || native?movingSide:0);
+        Unit(12);bindTexture(Texture,fixturePose.Samples.Id);
+        triple(P("firePatch"),fireChart.W,fireChart.H,Math.Max(1,fires.Count));
+        Unit(0);bindTexture(Texture,fires.Count==0?field.Id:fireChart.Id);
+        BindWindows(data,probePanes);
+        four(P("tileGrid"),tiles.Left,tiles.Top,tiles.Width,tiles.Height);
+        triple(P("tableSize"),listMap.W,listMap.H,FixtureTiles.Side);
+        triple(P("atlas"),geometry.W,geometry.H,data.Scale.ZScale);
+        four(P("localGrid"),columns,rows,side,data.Sky.OutdoorExposure);
+        Unit(9);bindTexture(Texture,geometry.Id);
+        Unit(10);bindTexture(Texture,albedo.Id);
+        Unit(15);bindTexture(Texture,finishes.Id);
+        Unit(14);bindTexture(Texture,resolvedDirection.Id);
+    }
+
     void RefreshChart(GpuFrame data,int limit)
     {
         var scene=data.World!;
-        bool ceiling=(scene.Frame.Indoors || data.Sky.Underground) &&
-            (!data.Sky.WindowStudy || data.Settings.StudyCeiling);
+        bool ceiling=scene.Frame.Indoors || data.Sky.Underground;
+        bool mapChanged=ceiling && !ReferenceEquals(routedGround,data.Yard);
         bool reset=roomReturn!=ceiling || chartScene==null || !chartScene.TryGetTarget(out var previous) || previous!=scene ||
             data.Shadows!=lastShadows || data.Sky.Underground!=lastUnderground ||
             chartModels==null || !chartModels.TryGetTarget(out var models) || !ReferenceEquals(models,data.Landscape);
         if(reset)
         {
+            resetVolume=true;volumeSourcesReady=false;
             roomReturn=ceiling;
             if(!ceiling){overhead.Models=Array.Empty<ModelInstance>();overheadValid=false;}
             StartChart(scene);
@@ -312,9 +378,10 @@ internal sealed unsafe partial class ShadowDevice
         }
         if(Inspect is >=LightInspection.Grid0 and <=LightInspection.Grid3 && (reset || !ProbeGridsActive))
             StartGrids();
+        PreparePicture(reset);
         FireSenders(data,reset);
-        bool updated=UpdateArea(data,reset);
-        EnvironmentChanges(data,reset || updated || fireLayout);
+        bool daylightChanged=WindowSenders(data);
+        EnvironmentChanges(data,reset || fireLayout || daylightChanged || mapChanged);
         lastShadows=data.Shadows;
         lastUnderground=data.Sky.Underground;
         currentSources.Clear();
@@ -349,30 +416,26 @@ internal sealed unsafe partial class ShadowDevice
             Dirty(e,data.Scale);
             lastSources[key]=e;
         }
+        // Re-evaluate the reflected pool when a pose crosses the panel.
+        // A vacated cell must regain its own outgoing light as well.
+        if(!ReferenceEquals(ceilingCasters,data.Moving))
+        {
+            if(roomReturn && (data.Moving.Length>0 || ceilingCasters is { Length:>0 }))
+                foreach(var e in data.Fixtures)if(e.Ceiling)Dirty(e,data.Scale);
+            ceilingCasters=data.Moving;
+        }
         // Wait for complete static visibility. Never bake unshadowed
         // placeholders into the chart while new depth faces are queued.
         if(pendingLamps.Count>FixtureUpdates)return;
         if(dirtyProbes.Count==0)return;
+        probeStarted??=Environment.TickCount64;
+        bool measuring=probeTimer!=0 && !queryPending && dirtyProbes.Values.Any(job=>job.Due<=frame && job.Pass==0);
+        if(measuring)((delegate* unmanaged<uint,uint,void>)gl.Get("BeginQuery"))(TimeElapsed,probeTimer);
         PrepareIntervals(data);
         use(probeProgram);
         if(!gl.Legacy)((delegate* unmanaged<uint,void>)gl.Get("DisableVertexAttribArray"))(0);
-        number(P("underground"),data.Sky.Underground?1:0);
-        four(P("studyMap"),areaField.W,areaField.H,data.Rows,studySource.HasValue?1:0);
-        var origin=studySource?.Origin??default;
-        triple(P("studyOrigin"),origin.X,origin.Y,origin.Z);
-        Unit(8);bindTexture(Texture,studySource.HasValue?areaField.Id:field.Id);
-        BindEnvironment(data);
-        triple(P("firePatch"),fireChart.W,fireChart.H,Math.Max(1,fires.Count));
-        Unit(0);bindTexture(Texture,fires.Count==0?field.Id:fireChart.Id);
-        BindWindows(data,probePanes);
-        four(P("tileGrid"),tiles.Left,tiles.Top,tiles.Width,tiles.Height);
-        triple(P("tableSize"),listMap.W,listMap.H,FixtureTiles.Side);
-        triple(P("atlas"),geometry.W,geometry.H,data.Scale.ZScale);
-        four(P("localGrid"),columns,rows,side,data.Sky.OutdoorExposure);
-        Unit(9);bindTexture(Texture,geometry.Id);
-        Unit(10);bindTexture(Texture,albedo.Id);
-        Unit(15);bindTexture(Texture,finishes.Id);
-        Unit(14);bindTexture(Texture,resolvedDirection.Id);
+        BindSenders(data);
+        ShadeFrontWall();
         var focus=ArtCamera.Project(data.Focus)/(PatchSize*4);
         // A fixed work unit plus a host submission deadline. Keep the
         // original enqueue time across edits so the outskirts make progress.
@@ -401,7 +464,7 @@ internal sealed unsafe partial class ShadowDevice
             else dirtyProbes[next]=new(frame,frame+7,phase+1);
             int x=next.X*PatchSize,y=next.Y*PatchSize;
             int w=Math.Min(PatchSize,geometry.W-x),h=Math.Min(PatchSize,geometry.H-y);
-            if(phase==0)TraceIntervals(data,x,y,w,h);
+            if(phase==0){TraceIntervals(data,x,y,w,h);volumeSourcesReady=true;}
             Unit(11);bindTexture(Texture,resolved.Id);
             // Blend only reflected energy. Immediate light is never delayed,
             // and the final pass overwrites any remaining energy exactly.
@@ -416,31 +479,38 @@ internal sealed unsafe partial class ShadowDevice
             ProbePasses++;
             if((System.Diagnostics.Stopwatch.GetTimestamp()-started)*1000.0/System.Diagnostics.Stopwatch.Frequency>.65)break;
         }
+        if(measuring)
+        {
+            ((delegate* unmanaged<uint,void>)gl.Get("EndQuery"))(TimeElapsed);
+            queryPending=true;
+        }
         use(composite);
     }
+    bool resetVolume;
     void BindChart(GpuFrame data)
     {
         bool environment=data.World is { } world &&
             (data.Sky.Beam!=default || data.Ambient!=default || data.Sky.DiffuseSky!=default ||
              data.Sky.WindowSky!=default || data.Sky.WindowGround!=default ||
              // Keep room visibility cached when the last daylight fades.
-             data.WindowRoom || GlassPower(data)>0 && data.Windows.Count>0 ||
+             data.WindowRoom ||
              ScreenPower(data) && world.Frame.World.ActiveScreens.Count>0 ||
              data.CursorLight && new Emitter(data.Source,default,134).Reaches(new(0,0,world.W,world.H,0,0),data.Scale));
-        int grid=Inspect-LightInspection.Grid0;
-        bool showGrid=data.World!=null && (uint)grid<probeGrids.Length;
+        int level=Inspect-LightInspection.Grid0;
+        bool showGrid=data.World!=null && (uint)level<probeGrids.Length;
         if(!showGrid && ProbeGridsActive)ReleaseImages(probeGrids);
-        bool active=data.World!=null && (showGrid || environment || studySource!=null || data.Fixtures.Any(e=>e.Reach>0));
+        bool active=data.World!=null && (showGrid || environment || data.Fixtures.Any(e=>e.Reach>0) ||
+            data.Isolated && Watching is LightImage.Grid or LightImage.Sites);
         long start=System.Diagnostics.Stopwatch.GetTimestamp();
         // Use observed presentation cadence, without a GPU synchronization.
         // Skip long idle gaps when the previous scene had no pending work.
         double interval=PendingLights || dirtyProbes.Count>0
             ?(start-lastSubmission)*1000.0/System.Diagnostics.Stopwatch.Frequency:0;
         lastSubmission=start;
+        ReadProbeTime();
         if(active)RefreshChart(data,PatchBudget(interval));
         else
         {
-            if(previousArea!=null)UpdateArea(data,false);
             dirtyProbes.Clear();dirtyDirect.Clear();lastSources.Clear();chartScene=null;
             if(!ReferenceEquals(data.Landscape,overhead.Models)){overhead.Models=Array.Empty<ModelInstance>();overheadValid=false;}
             if(!ReferenceEquals(data.Landscape,frontChart.Models))
@@ -449,22 +519,45 @@ internal sealed unsafe partial class ShadowDevice
                 frontValid=false;
             }
         }
+        if(dirtyProbes.Count==0 && probeStarted is long begun)
+        {
+            if(active)ProbeSettleMs=Environment.TickCount64-begun;
+            probeStarted=null;
+        }
         PendingLights|=dirtyProbes.Count!=0;
+        UpdateVolume(data,active,resetVolume);
+        resetVolume=false;
+        PublishPicture(data,active);
         ProbeSubmitMs=(System.Diagnostics.Stopwatch.GetTimestamp()-start)*1000.0/System.Diagnostics.Stopwatch.Frequency;
         // Alpha carries the per-sample cache weight. Missing cells always
         // use exact lighting. An animated sign cannot stall other cells.
         triple(U("chart"),geometry.W,geometry.H,active?1:0);
         Unit(0);bindTexture(Texture,field.Id);
         Unit(8);bindTexture(Texture,fixturePose.Samples.Id);
-        number(U("inspectLight"),!data.StudyLight && Inspect is >=LightInspection.Emission and <=LightInspection.Error?0:(int)Inspect);
-        if(data.StudyLight)FinishArea();
+        number(U("inspectLight"),(int)Inspect);
         void Sample(int unit,Image map){Unit(unit);bindTexture(Texture,active?map.Id:field.Id);}
-        Sample(9,geometry);Sample(10,spread);Sample(11,nearBounce);
-        // Grid inspection returns before the outgoing-light gather,
-        // so both views can share a sampler on GL 3.2.
-        var selected=showGrid?probeGrids[grid]:outgoing;
-        four(U("probeGrid"),selected.W,selected.H,showGrid?4*RadianceCascades.Pitch(grid):0,
+        number(U("cameraReady"),cameraReady?1:0);
+        Sample(9,geometry);Sample(10,spread);Sample(11,cameraReady?cameraSites:nearBounce);
+        bool dual=false;
+        number(U("gridRoom"),active && Lattice!=null && !flatOutdoor && data.World?.Frame.Indoors==true &&
+            !data.Sky.Underground && (Inspect is LightInspection.Combined or LightInspection.Bounce)?1:0);
+        var selected=showGrid?probeGrids[level]:outgoing;
+        four(U("probeGrid"),selected.W,selected.H,showGrid?4*RadianceCascades.Pitch(level):0,
             (GridMarkers?1:0)+(GridBlocked?2:0));
-        Sample(14,selected);Sample(15,nearDirection);
+        if(!showGrid && volumeReady && (!flatOutdoor || data.WindowActors.Length>0) && Lattice is { } grid && Inspect!=LightInspection.Send)
+        {
+            var l=grid.Layers[0];
+            four(U("volumeRegion"),publishedRegion.Left,publishedRegion.Top,publishedRegion.Right,publishedRegion.Bottom);
+            float blend=FieldBlend(Environment.TickCount64-volumeSwap,previousField,volumePass,grid.Planes.Length);
+            PendingLights|=blend<1;
+            dual=previousField && blend<1;
+            Vec("volumePack",new(Quality.Columns,Quality.Rows,blend));
+            number(U("previousGrid"),dual?1:0);
+            Vec("sliceReuse",new(volumePass,Quality.Levels-1,descending?1:0));
+            Vec("volumeCount",new(l.X,l.Y,l.Z));Vec("volumeLow",grid.Low+new Vector3(grid.Phase(0),0));Vec("volumeSpan",grid.Span);
+            Sample(14,published);
+        }
+        else {Vec("volumeCount",default);Sample(14,selected);}
+        Sample(15,dual?building:nearDirection);
     }
 }

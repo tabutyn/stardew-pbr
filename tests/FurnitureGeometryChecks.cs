@@ -379,22 +379,21 @@ internal static class FurnitureGeometryChecks
         var plate=new Frame(64,96,new byte[64*96*3],new int[64*96],
             new[]{new Sprite(Kind.Furniture,24,16,16,32)},Array.Empty<Vector2>(),Area:new MapWindow(160,80,64,96)){Indoors=true};
         plate.World.Fixtures.Add(0,opened);
-        check(ModelLights.Glass(plate,0,32,25,0,out var sky) is >0 and <=.25f && sky.X>0 && sky.Z<=8 &&
-            ModelLights.Glass(plate,0,32,35,0,out var trim)==0 && trim==Vector3.Zero &&
-            ModelLights.Glass(plate,0,32,25,1,out var dark)==0 && dark==Vector3.Zero,
-            "only daylight on pane pixels adds sky light at a nonzero window origin");
+        check(ModelLights.Screen(plate,0,32,25,out var pane)==0 && pane==Vector3.Zero &&
+            ModelLights.Screen(plate,0,32,35,out var trim)==0 && trim==Vector3.Zero,
+            "neither the open window nor its trim emits light");
         var broadcast=new Frame(64,64,new byte[64*64*3],new int[64*64],
             new[]{new Sprite(Kind.Furniture,16,8,30,44,Design:Design.FurnitureTubeTV)},Array.Empty<Vector2>());
-        bool off=ModelLights.Glass(broadcast,0,31,28,0,out _)==0;
+        bool off=ModelLights.Screen(broadcast,0,31,28,out _)==0;
         int blank=ShadowDevice.EmissionMask(broadcast,0,28,28);
         broadcast.World.ActiveScreens.Add(0);
         check(blank==0 && ShadowDevice.EmissionMask(broadcast,0,28,28)==32 &&
               ShadowDevice.EmissionMask(broadcast,0,16,28)==0 &&
-              ShadowDevice.EmissionMask(plate,0,28,24)==16 && ShadowDevice.EmissionMask(plate,0,24,24)==4 &&
+              ShadowDevice.EmissionMask(plate,0,28,24)==0 && ShadowDevice.EmissionMask(plate,0,24,24)==0 &&
               ShadowDevice.EmissionMask(plate,0,28,16)==0,
-              "cascade senders integrate only lit screen glass and the actual fraction of window panes");
-        check(off && ModelLights.Glass(broadcast,0,31,28,1,out var litScreen)>0 &&
-            litScreen.Z>litScreen.X && ModelLights.Glass(broadcast,0,17,28,1,out _)==0,
+              "cascade senders integrate only lit screen glass and exclude window panes");
+        check(off && ModelLights.Screen(broadcast,0,31,28,out var litScreen)>0 &&
+            litScreen.Z>litScreen.X && ModelLights.Screen(broadcast,0,17,28,out _)==0,
             "active TV glass retains cool light inside the bezel while the off state stays unlit");
         check(WindowLight.Read(plate).Count==0,"an unattached furnishing cannot cut a sunlight hole in the roof");
         plate.World.WallMounts.Add(0,new(160,96,224,144));
@@ -408,8 +407,8 @@ internal static class FurnitureGeometryChecks
         var offset=new MapWindow(64,32,256,160);
         var front=WindowLight.Farmhouse(1,9,11,offset,boundary,
             (x,y)=>x is not (64 or 73) && y!=144+86);
-        check(front.Count==2 && front.Atlas[0]==new Vector4(44,144,33,0) &&
-            front.Atlas[WindowLight.Stride]==new Vector4(58,144,33,0) &&
+        check(front.Count==2 && front.Atlas[0]==new Vector4(114,144,33,0) &&
+            front.Atlas[WindowLight.Stride]==new Vector4(128,144,33,0) &&
             front.Atlas.Count(p=>p==Vector4.One)==256 &&
             front.Atlas[1+8*16]==default && front.Atlas[1+4]==default,
             "cottage glass follows the actual door, native crossbars and cutaway at a cropped origin");
@@ -418,18 +417,32 @@ internal static class FurnitureGeometryChecks
             WindowLight.Farmhouse(1,9,11,offset,boundary,(_,_)=>false).Count==0 &&
             WindowLight.Farmhouse(1,9,11,offset,new(),(_,_)=>true).Count==0,
             "front glass requires the corresponding house wall and painted panes");
+        var starter=WindowLight.Farmhouse(0,9,11,offset,boundary,(_,_)=>true);
+        var routes=new List<WindowLight.Opening>();
+        starter.AddOpenings(routes,true);
+        check(starter.Atlas[0]==new Vector4(108,144,31,0) && routes.Count==12 &&
+            routes.All(o=>o.Center.Y==144 && o.Center.W<0) && routes.Sum(o=>o.Center.W)==-9*13,
+            "starter opening sits on the right of the entry and all transmitted area reaches the probe table once");
+        routes.Clear();
+        atlas.AddOpenings(routes,false);
+        check(routes.All(o=>o.Center.Y==64 && o.Center.W>0 && o.Frame.X==3) &&
+            routes.Sum(o=>o.Center.W)==atlas.Atlas.Count(v=>v==Vector4.One),
+            "rear probe samples stay on the direct-light plane and preserve the opaque crossbar");
+        routes.Clear();
+        var split=WindowLight.Farmhouse(0,9,11,offset,boundary,(x,y)=>x is 75 or 77);
+        split.AddOpenings(routes,true);
+        check(routes.Count>0 && routes.All(o=>o.Center.X is 108.5f or 110.5f),
+            "a sample spanning a mullion moves back to a transmitting pixel");
+        boundary.Caps[(10,10)]=(165,new(48,false,Strip:new(0,7,16,South:8)));
+        check(WindowLight.Farmhouse(0,9,11,offset,boundary,(_,_)=>true).Count==0,
+            "a single sash cannot cross two wall planes");
+        boundary.Caps[(11,10)]=boundary.Caps[(10,10)];
+        check(WindowLight.Farmhouse(0,9,11,offset,boundary,(_,_)=>true).Atlas[0].Y==143,
+            "a recessed board moves the opening to its real inside face");
         var mask=Enumerable.Range(0,16*32)
             .Select(i=>opened.Painted(i%16,i/16)?(byte)1:(byte)0).ToArray();
         var mesh=Builder.FitFixture(opened,mask);
         var afterDark=Builder.FitFixture(closed,mask);
-        var glass=new AreaEmitter(new(){Shape=AreaShape.WindowMesh},new(32,68,36),Vector3.One,atlas,0)
-            {Glass=mesh,Placement=new(24,67,19)};
-        var fitted=glass.PaneSamples();
-        check(fitted[16*9+8]!=default && fitted[16*19+8]==default &&
-            fitted.Where(p=>p!=default).All(p=>p.Y>64 && p.Y<67) &&
-            glass.Atlas().Where((_,i)=>i>=5*64 && i<21*64 && i%64<32 && i%2==0)
-                .All(s=>fitted.Contains(new Vector3(s.X,s.Y,s.Z))),
-            "every fitted emitter sample comes from the recessed glass and avoids the crossbar");
         check(!layout.Paired && opened.Pane(8,9) && opened.Pane(8,16) && opened.Pane(8,23) &&
               !opened.Pane(8,19) && opened.Ink(8,9)!=closed.Ink(8,9) &&
               mesh.WorldFaces.SequenceEqual(afterDark.WorldFaces),

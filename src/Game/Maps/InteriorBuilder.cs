@@ -17,6 +17,9 @@ internal sealed partial class InteriorBuilder
     readonly Dictionary<(int X,int Y),bool[]> exterior=new();
     internal IEnumerable<RoomPiece> Pieces=>pieces.Values.SelectMany(list=>list);
     internal RoomPerimeter? Perimeter {get;}
+    // Measure across the whole map before a capture can crop an upper course.
+    internal int WallRise=>Math.Max(borders.Values.Select(t=>t.Height).DefaultIfEmpty().Max(),
+        wallSpans.Select(w=>w.Bottom-w.Top).DefaultIfEmpty().Max());
     readonly IndoorWall.Span[] wallSpans=Array.Empty<IndoorWall.Span>();
     readonly Dictionary<(int X,int Y),IndoorWall.Span> mounts=new();
 

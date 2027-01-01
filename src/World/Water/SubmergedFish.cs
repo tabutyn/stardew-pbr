@@ -290,7 +290,7 @@ internal sealed class FishLayer
             float power=Max(0,1-distance/6400)/(1+distance/2000);
             if(power>.03f)Project(scene,mesh,level,fish,eyeSlope,source,true,cursorGain*power*.55f,null);
         }
-        if(shadows && lighting!=null && RenderSettings.Current.On(RenderFeature.Geometry))
+        if(shadows && lighting!=null)
             foreach(var pad in water.Pads)
             {
                 if(Outside(pad.Points[0].X,pad.Points[0].Y-pad.Level))continue;

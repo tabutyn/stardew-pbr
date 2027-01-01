@@ -48,7 +48,7 @@ internal sealed class DepthField
         Values=cpu?new float[Width*Height]:Array.Empty<float>();
     }
 
-    internal static DepthField Sun(Reconstruction scale,ModelInstance[] items,Vector3 direction,bool cpu=true)
+    internal static DepthField Sun(Reconstruction scale,ModelInstance[] items,Vector3 direction,bool cpu=true,int shadowLimit=0)
     {
         var z=-Vector3.Normalize(direction);
         // Use one continuous frame for the whole solar arc. Switching
@@ -77,6 +77,26 @@ internal sealed class DepthField
         int w=Size(radius.X),h=Size(radius.Y);
         radius.X=Max(radius.X,w*.25f);
         radius.Y=Max(radius.Y,h*.25f);
+        // Static and moving layers share a pitch and origin. Re-centering on
+        // their union shifts the depth test for every stationary receiver.
+        // Crop whole blocks from an invariant light-space lattice instead.
+        if(shadowLimit>=128 && items.Length>0 && float.IsFinite(radius.X+radius.Y))
+        {
+            (float mid,float radius,int size) Fit(float lo,float hi)
+            {
+                const int block=32;
+                float pitch=.5f;
+                while(true)
+                {
+                    float a=Floor((lo-2)/(block*pitch))*block;
+                    float b=Ceiling((hi+2)/(block*pitch))*block;
+                    if(b-a<=shadowLimit)return ((a+b)*.5f*pitch,(b-a)*.5f*pitch,(int)(b-a));
+                    pitch*=2;
+                }
+            }
+            (origin.X,radius.X,w)=Fit(min.X,max.X);
+            (origin.Y,radius.Y,h)=Fit(min.Y,max.Y);
+        }
         var view=new LightView(Row(x,origin.X,radius.X),Row(y,origin.Y,radius.Y),Row(z,origin.Z,radius.Z),Vector4.UnitW);
         float texel=2*Max(radius.X/w,radius.Y/h);
         // The unfiltered visibility query can miss the receiver by half

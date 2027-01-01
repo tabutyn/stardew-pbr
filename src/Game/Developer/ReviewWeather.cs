@@ -12,6 +12,7 @@ internal static class ReviewWeather
     // Only suppress the precipitation sprites in an active lighting
     // preview. Keep native weather, watering and schedules untouched.
     internal static bool ClearPreview=>LocalSky.PreviewTime.HasValue && world?.SkyWeight>0;
+    internal static float LightingWeight=>world?.SkyWeight??0;
     static LiveLighting? world;
     internal static void Hook(Harmony harmony,LiveLighting live)
     {

@@ -547,6 +547,10 @@ internal static class PlaceableChecks
         check(ReferenceEquals(shape.At(ground).Mesh,dyed.At(colored).Mesh) &&
             colored.Pixel(32,45)==pixels[center] && ground.Pixel(32,45)==0xff384451,
             "changing a chest dye keeps the mesh and leaves existing color snapshots intact");
+        var back=new Vector3(.5f,-10,14);
+        check(shape.MachineTexture?.Sample(back,-Vector3.UnitY,out _)==0xff384451 &&
+              dyed.MachineTexture?.Sample(back,-Vector3.UnitY,out _)==0xff384451,
+            "a chest lid outside the source silhouette carries its own paint through a dye change");
         pixels[center]=0;
         check(shape.Repaint(pixels,16,32)==null,"a new hole in the lid requires a new solid");
         pixels[center]=0xffcc44aa;

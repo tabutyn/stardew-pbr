@@ -11,6 +11,10 @@ internal sealed unsafe partial class ShadowDevice
     int meterShape,meterControl,meterMode,meterIndex;
     double? lastMeterTime;
     internal int MeterFrames {get;private set;}
+    float inspectedStops;
+    long nextMeterRead;
+    internal float InspectorStops=>RenderSettings.Current.LevelView && Inspect==LightInspection.Combined &&
+        Air!=AirMode.Only?inspectedStops:0;
     const string MeterShader=@"
 uniform sampler2D imageRGB, previousGain;
 uniform vec4 shape; // active width, height and allocated width, height
@@ -118,6 +122,12 @@ void main() {
             Unit(1);bindTexture(Texture,meterStops[meterIndex].Id);
             Unit(0);
             Draw(3,source,output,width,height,width,height,width,height);
+            if(Watching!=LightImage.Off && Environment.TickCount64>=nextMeterRead)
+            {
+                // Diagnostic read only, never an input to the rendering loop.
+                inspectedStops=ReadLight(meterStops[meterIndex],1,1)[0].X;
+                nextMeterRead=Environment.TickCount64+200;
+            }
             CheckError();
             lastMeterTime=now;
             MeterFrames++;

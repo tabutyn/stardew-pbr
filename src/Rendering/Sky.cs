@@ -10,12 +10,13 @@ internal readonly record struct Sky(Vector3 Direction, Vector3 Ambient, Vector3 
     Vector3 Horizon, float Rain, float Night=0)
 {
     // Meter from the world clock, independent of camera framing and moving lights.
+    internal float OrbDaylight {get;init;}=0;
     internal float OutdoorExposure {get;init;}=0;
 
-    internal float? PreviewMinutes {get;init;}=null;
+    internal int? PreviewMinutes {get;init;}=null;
 
-    internal static Sky Outdoor(float now,float dusk,float dark,float cloud,float rain,float? preview)=>
-        preview is float time?At(time,dusk,dark,0,0) with {PreviewMinutes=time}:At(now,dusk,dark,cloud,rain);
+    internal static Sky Outdoor(float now,float dusk,float dark,float cloud,float rain,int? preview)=>
+        preview is int time?At(time,dusk,dark,0,0) with {PreviewMinutes=time}:At(now,dusk,dark,cloud,rain);
 
     // This is the residual black level, independent of room illumination.
     // Open sky contributes through the cascade visibility field only.
@@ -30,24 +31,22 @@ internal readonly record struct Sky(Vector3 Direction, Vector3 Ambient, Vector3 
     // Sealed rock chambers have no sun aperture. Their indirect light
     // comes from lit surfaces and the occlusion-tested ceiling return.
     internal bool Underground {get;init;}=false;
-    internal static Sky Cave(float? preview)=>Interior with
+    internal static Sky Cave(int? preview)=>Interior with
         {Underground=true,PreviewMinutes=preview};
     internal bool Shutters {get;init;}=false;
-    internal bool WindowStudy {get;init;}=false;
+    internal bool Room {get;init;}=false;
     // Keep outdoor dusk for the panes without tinting the whole room a second time.
     internal float PaneDarkness {get;init;}=0;
-    internal Sky Inside(bool study,bool closed)
+    internal Sky Inside(bool closed=false)
     {
-        // The projected aperture already shrinks with the angle of incidence.
-        // A sun parallel to the pane cannot enter either wall.
-        return Interior with {Direction=Direction,PreviewMinutes=PreviewMinutes,WindowStudy=study,Shutters=closed,
-            // The study and the native room have the same unlit floor.
+        // Both floors see the same sun. The opening and the shadow maps
+        // determine which contacts receive it.
+        return Interior with {Direction=Direction,OrbDaylight=OrbDaylight,PreviewMinutes=PreviewMinutes,Room=true,Shutters=closed,
             PaneDarkness=closed?1:Night,
             WindowSky=closed?default:DiffuseSky,
-            // The exterior map is not resident while indoors. Approximate
-            // sunlit ground as a neutral diffuse reflector of the incident
-            // horizontal irradiance. Unlike the beam it reaches either wall.
-            WindowGround=closed?default:.25f*(Beam*Math.Max(0,Direction.Z)+DiffuseSky),
+            // Incident light only. Each ray picks up the ground's color
+            // at its own map coordinate after leaving the room.
+            WindowGround=closed?default:Beam*Math.Max(0,Direction.Z),
             WindowBeam=!closed && Direction.Y<0?Beam:default,
             FrontBeam=!closed && Direction.Y>0?Beam:default};
     }
@@ -84,7 +83,7 @@ internal readonly record struct Sky(Vector3 Direction, Vector3 Ambient, Vector3 
             Vector3.Lerp(new(92,163,230),new(226,122,65),gold),daylight);
         horizon=Vector3.Lerp(horizon,new Vector3(89,108,131)*(.38f+.62f*daylight),cloud);
         return new(dir,sky,beam,horizon,rain,1-daylight)
-            {OutdoorExposure=daylight*(1-.22f*Sat(cloud)),DiffuseSky=diffuse};
+            {OrbDaylight=daylight*(.25f+.75f*arc)*(1-.42f*Sat(cloud)),OutdoorExposure=daylight*(1-.22f*Sat(cloud)),DiffuseSky=diffuse};
     }
 }
 

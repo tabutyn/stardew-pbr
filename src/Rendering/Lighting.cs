@@ -119,6 +119,8 @@ internal sealed partial class Lighting
         nearby=Array.ConvertAll(cells,cell=>cell?.ToArray()??Array.Empty<Torch>());
     }
     Options? cache;
+    float panelGain;
+    float PanelGain(Sky? sky)=>map.Frame.World.CeilingRooms.Length==0?1:CeilingPanel.Gain(sky.GetValueOrDefault());
     readonly Reconstruction calibration;
     float[]? meshDepth;
     public Lighting(Scene scene,bool? parallel=null)
@@ -308,7 +310,7 @@ internal sealed partial class Lighting
             if(moving)fixtureShade??=new Vector3[w*h];
             var p=ArtCamera.Project(lamp.Point);
             Illuminate((int)p.X,(int)p.Y,true,options,fixedLight,fixedBounce,fixedShade,moving,
-                lamp.Point,lamp.Color,lamp.Exclude,reach:(int)lamp.Reach);
+                lamp.Point,lamp.Ceiling?lamp.Color*panelGain:lamp.Color,lamp.Exclude,reach:(int)lamp.Reach);
         }
         bool portals=false;
         for(int id=0;id<map.Proxies.Length;id++)
@@ -424,9 +426,12 @@ internal sealed partial class Lighting
         window.InspectingFish=region.Mode is (DisplayMode.SurfaceNormals or DisplayMode.Metalness or DisplayMode.Roughness) && map.Water is {Fish.Length:>0};
         if(region.Mode!=DisplayMode.Lit)return;
         var o=Options.Default;
-        if(!live)
+        float gain=PanelGain(window.Sky);
+        if(!live || panelGain!=gain)
         {
+            panelGain=gain;
             live=true;
+            previous=null; // Repaint even a stationary lamp after clearing its light buffers.
             torches.Clear();
             Array.Clear(direct);Array.Clear(reflected);
             Array.Clear(fixedLight);Array.Clear(fixedBounce);
@@ -933,7 +938,9 @@ internal sealed partial class Lighting
         bool lit=layer is Layer.Lit or Layer.Shadows or Layer.Bounce;
         var fixedMaps=lit && o.Shadows?map.World.Fixed(outdoor.GetValueOrDefault(),map.Pick(px,py).Light):null;
         if(lit){
-            if(cache!=o){
+            float gain=PanelGain(outdoor);
+            if(cache!=o || panelGain!=gain){
+                panelGain=gain;
                 Array.Clear(fixedLight);Array.Clear(fixedBounce);Array.Clear(fixedShade);
                 if(o.Torches)foreach(var t in map.Frame.Torches)
                     Illuminate((int)t.X,(int)t.Y-TorchAltitude,true,o,fixedLight,fixedBounce,fixedShade,emitterTint:FireTint(t));

@@ -27,7 +27,7 @@ internal static class GameComposite
             if(!ready && frame.Menu==null)
             {
                 ready=true;
-                log.Log($"GPU composition ready at {frame.Width} x {frame.Height} with {(frame.Settings.CursorCascades?"cursor cascades":frame.Settings.Samples+" cursor samples")}, {frame.Fixtures.Count} fixtures and {gpu.Uploads} mesh uploads.",LogLevel.Info);
+                log.Log($"GPU composition ready at {frame.Width} x {frame.Height} with cursor cascades, {frame.Fixtures.Count} fixtures and {gpu.Uploads} mesh uploads.",LogLevel.Info);
             }
             return true;
         }

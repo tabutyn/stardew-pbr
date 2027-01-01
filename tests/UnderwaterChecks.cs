@@ -250,10 +250,6 @@ static class UnderwaterChecks
         var settings=RenderSettings.Current;
         try
         {
-            RenderSettings.Current=settings.Set(RenderFeature.Geometry,false);
-            layer.Render(scene,null,view,0,dark,right,true);
-            check(layer.Count==0 && water.Fish.Length==0,
-                "flat geometry hides the school and its shadows even with a saved fish preference");
             RenderSettings.Current=settings.Set(RenderFeature.Fish,false);
             layer.Render(scene,null,view,0,dark,right,true);
             check(layer.Count==0 && water.Fish.Length==0,

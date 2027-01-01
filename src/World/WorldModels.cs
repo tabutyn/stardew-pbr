@@ -85,10 +85,14 @@ internal sealed class WorldRenderer
         fixedLights=new(scene.Frame.Reconstruction);
         movingLights=new(scene.Frame.Reconstruction);
     }
-    internal IndexedModel Shape(Structure shape)=>shapes.GetValue(shape,s=>{
+    internal static IndexedModel Caster(Structure shape)
+    {
         var b=new MeshBuilder();
-        foreach(var f in s.WorldFaces)if(f.CastsShadow)b.Face(f.A,f.B,f.C);
-        return Share(b.Finish());
+        foreach(var f in shape.WorldFaces)if(f.CastsShadow)b.Face(f.A,f.B,f.C);
+        return b.Finish();
+    }
+    internal IndexedModel Shape(Structure shape)=>shapes.GetValue(shape,s=>{
+        return Share(Caster(s));
     });
     internal IndexedModel Share(IndexedModel m)
     {

@@ -6,20 +6,23 @@ internal static partial class GpuShader
     // coordinate. The stored height disambiguates vertically stacked floors.
     // These coordinates are independent of the current display camera.
     internal const string Sender=@"
-uniform sampler2D studyField,fireField;
+uniform sampler2D cursorVisibility,fireField;
 uniform vec3 firePatch;
-uniform vec4 studyMap,cursorPatch;
-uniform vec3 studyOrigin;
-uniform sampler2D fixtures, sunDepth, cursorDepth;
-uniform vec3 emissionGain; // daylight, live screens/signage, reserved
+uniform vec4 cursorPatch;
+uniform sampler2D fixtures, sunDepth, cursorDepth, cursorPose;
+uniform vec4 sourceShape;
+uniform int stage, screensOn; // live screens and signage
 uniform vec3 skyFill, solarBeam, solarDir, lampOrigin, lampGrid;
 uniform vec3 sourceFlags; // sun bias, cursor tap count, cursor weight
-uniform mat4 sunMatrix;
-uniform vec3 lampPoints[4];
+uniform mat4 sunMatrix,movingMatrix;
+uniform sampler2D movingSun;
+uniform vec3 movingInfo;
+uniform vec4 shadowSize;
+uniform vec3 fixedDX,fixedDY,movingDX,movingDY;
 uniform vec4 localGrid;
 uniform vec3 atlas;
 
-"+Lookup+Cube+WindowLight.Shader+@"
+"+Lookup+Cube+ShadowFilter+WindowLight.Shader+SurfaceRadiometry.Transport+SurfaceVisibility+@"
 vec3 pointAt(vec2 cell,float z) {
     vec2 art=cell*4.+2.5;
     return vec3(art.x,art.y+z,z);
@@ -29,20 +32,41 @@ vec3 pointAt(vec2 cell,float z) {
 // Luminance-weighted direction toward the incident light. Converging
 // sources sharpen the lobe, opposing lights broaden it. Fill has no axis.
 float energy(vec3 rgb){return dot(rgb,vec3(.2126,.7152,.0722));}
-vec3 environment(vec3 point,vec3 normal,inout vec3 incidentAxis,out float sunCosine) {
+// Filter occlusion after the comparison. Reproject each subtexel
+// onto the same receiving plane, so a pitched floor cannot shadow itself.
+vec3 directSun(sampler2D depths,mat4 projection,vec3 point,vec3 plane,vec3 dx,vec3 dy,vec2 size,float bias,float tinted) {
+    if(bias<0.)return vec3(1.);
+    vec3 p=(projection*vec4(point,1.)).xyz*.5+.5;
+    if(any(lessThan(p.xy,vec2(0.))) || any(greaterThanEqual(p.xy,vec2(1.))))return vec3(1.);
+    vec2 q=p.xy*size-.5;
+    vec2 f=fract(q);
+    vec2 slope=vec2(dot(plane,dx),dot(plane,dy));
+    vec3 blocked=vec3(0.);
+    for(int i=0;i<4;i++){
+        vec2 off=vec2(mod(float(i),2.),floor(float(i)*.5));
+        vec2 weight=mix(1.-f,f,off);
+        vec4 stored=SAMPLE(depths,(floor(q)+off+.5)/size);
+        blocked+=weight.x*weight.y*solarLoss(stored,p.z+dot(slope,off-f),bias,tinted);
+    }
+    return 1.-blocked;
+}
+vec3 directFilter;
+vec3 environment(vec3 point,vec3 normal,vec3 geometric,inout vec3 incidentAxis,out float sunCosine) {
     sunCosine=0.;
     vec3 light=skyFill;
+    directFilter=vec3(0.);
     float cosine=dot(normal,solarDir);
-    if(cosine>0. && dot(solarBeam,solarBeam)>0.) {
-        vec3 uv=(sunMatrix*vec4(point,1.)).xyz*.5+.5;
-        bool outside=any(lessThan(uv.xy,vec2(0.))) || any(greaterThanEqual(uv.xy,vec2(1.)));
-        // The shadow volume encloses casters. A receiver can lie beyond
-        // its far plane. A clear texel still means open sky there.
-        float depth=SAMPLE(sunDepth,uv.xy).r;
-        if(sourceFlags.x<0. || outside || depth>=1. || uv.z<=depth+sourceFlags.x)
-        {
-            sunCosine=cosine*throughPane(point,false);
-            vec3 sun=sunCosine*solarBeam;
+    float side=dot(geometric,solarDir);
+    if(cosine>0. && side>0. && dot(solarBeam,solarBeam)>0.) {
+        float opening=throughPane(point,false);
+        if(opening>0.){
+            vec3 plane=geometric/max(.1,side);
+            vec3 clear=directSun(sunDepth,sunMatrix,point,plane,fixedDX,fixedDY,shadowSize.xy,sourceFlags.x,0.);
+            if(dot(clear,clear)>0.)
+                clear=min(clear,directSun(movingSun,movingMatrix,point,plane,movingDX,movingDY,shadowSize.zw,movingInfo.x,movingInfo.z));
+            directFilter=cosine*opening*clear;
+            sunCosine=energy(directFilter);
+            vec3 sun=directFilter*solarBeam;
             light+=sun;
             incidentAxis+=solarDir*energy(sun);
         }
@@ -50,42 +74,32 @@ vec3 environment(vec3 point,vec3 normal,inout vec3 incidentAxis,out float sunCos
     vec3 units=vec3(1.,1.,atlas.z);
     vec3 delta=(lampOrigin-point)*units;
     if(sourceFlags.y>0. && dot(delta,delta)<18000.) {
-        vec3 pool=vec3(0.);
-        for(int i=0;i<4;i++) {
-            if(float(i)>=sourceFlags.y)break;
-            vec3 ray=(lampPoints[i]-point)*units;
-            float d2=dot(ray,ray);
-            float fall=1.-d2/17689.;
-            if(fall<=0. || d2<.0001 || dot(normal,ray)<=0.)continue;
+        float d2=dot(delta,delta);
+        float fall=1.-d2/17689.;
+        if(fall>0. && d2>=.0001 && dot(normal,delta)>0.) {
             vec3 transmission=vec3(1.);
-            if(cursorPatch.z>0.){
-                vec2 chartCell=floor(vec2(point.x,point.y-point.z)*.25)-cursorPatch.xy;
-                if(all(greaterThanEqual(chartCell,vec2(0.))) && all(lessThan(chartCell,cursorPatch.zw)))
-                    transmission=SAMPLE(studyField,(chartCell+.5)/cursorPatch.zw).rgb;
+            if(stage==3){
+                transmission=finiteLight(cursorDepth,cursorPose,vec4(lampGrid,sourceShape.x),
+                    vec4(lampGrid,sourceShape.y),vec3(0.,1.,sourceShape.z),delta,geometric,sourceShape.w,atlas.z);
+            }else if(cursorPatch.z>0.) {
+                vec2 cell=floor(vec2(point.x,point.y-point.z)*.25)-cursorPatch.xy;
+                if(all(greaterThanEqual(cell,vec2(0.))) && all(lessThan(cell,cursorPatch.zw)))
+                    transmission=SAMPLE(cursorVisibility,(cell+.5)/cursorPatch.zw).rgb;
             }else if(lampGrid.z>0.) {
-                vec3 uv=cube(-ray+normal*(.12+sqrt(d2)/lampGrid.z),float(i)*4.,lampGrid,normal);
-                if(uv.z>SAMPLE(cursorDepth,uv.xy).r)continue;
+                vec3 uv=cube(-delta+normal*(.12+sqrt(d2)/lampGrid.z),0.,lampGrid,normal);
+                if(uv.z>SAMPLE(cursorDepth,uv.xy).r)transmission=vec3(0.);
             }
-            float sampleWeight=dot(normal,ray)*inversesqrt(d2)*1.82*fall*sqrt(fall)/(1.+d2/3800.);
-            if(underground!=0)transmission*=sourceFlags.y>1.?handFlux(float(i)*4.):
-                emissionProfile(point-lampPoints[i],5.).rgb;
-            pool+=transmission*sampleWeight;
-            incidentAxis+=ray*inversesqrt(d2)*energy(transmission*vec3(1.,.74,.43))*(sampleWeight*sourceFlags.z/sourceFlags.y);
+            if(underground!=0)transmission*=emissionProfile(point-lampOrigin,5.).rgb;
+            float weight=dot(normal,delta)*inversesqrt(d2)*1.82*fall*sqrt(fall)/(1.+d2/3800.);
+            vec3 lit=vec3(1.,.74,.43)*transmission*(weight*sourceFlags.z);
+            incidentAxis+=delta*inversesqrt(d2)*energy(lit);
+            light+=lit;
         }
-        light+=vec3(1.,.74,.43)*(pool*sourceFlags.z/sourceFlags.y);
-    }
-    if(studyMap.w>0.){
-        vec2 at=vec2(point.x,point.y-point.z);
-        vec3 area=SAMPLE(studyField,(floor(at*.25)+vec2(.5,studyMap.z+.5))/studyMap.xy).rgb;
-        light+=area;
-        // Use the center direction for the existing sender's glossy lobe.
-        vec3 toArea=(studyOrigin-point)*units;
-        incidentAxis+=toArea/max(.001,length(toArea))*energy(area);
     }
     return light;
 }
 // Illuminate an arbitrary triangle contact, including hidden faces. Only
-// direct sources enter the outgoing lobe, so transport remains one bounce.
+// direct sources enter this pass. Exchange adds the last completed return.
 vec3 shadeSender(vec3 point,vec3 n,vec3 geometric,vec4 pigment,float metal,float rough,
                  out vec3 distant,out vec4 lobe,out float sunCosine) {
     vec3 incidentAxis=vec3(0.);
@@ -96,16 +110,26 @@ vec3 shadeSender(vec3 point,vec3 n,vec3 geometric,vec4 pigment,float metal,float
     for(int i=0;i<int(span.y);i++) {
         float address=span.x+3.*float(i);
         vec4 source=entry(address);
-        if(source.w<=0.)continue;
+        if(source.w==0. || source.w<0. && stage!=3)continue;
         vec3 ray=(source.xyz-point)*vec3(1.,1.,atlas.z);
         float d2=dot(ray,ray);
         float fall=1.-d2/(source.w*source.w);
         if(fall<=0. || d2<.0001)continue;
         vec4 color=entry(address+1.);
         if(color.w>=0. && color.w==floor(pigment.w))continue;
+        if(source.w<0.){
+            // Transient pickup lights have a reach but no persistent cube.
+            incident+=color.rgb*(fall*fall*max(0.,dot(n,normalize(ray)))/(1.+d2/520.));
+            continue;
+        }
         vec4 slots=entry(address+2.);
+        if(stage==3 && slots.w==8.)continue; // integrated over the physical panel
         float slot=slots.x;
-        if(slots.w<0.){
+        bool fireSurface=stage==3 && slots.w<0.;
+        if(fireSurface){
+            color.rgb*=finiteLight(fixtures,poses,vec4(localGrid.xyz,slot),vec4(movingGrid,slots.y),
+                vec3(1.,slots.z,movingInfo.y),ray,geometric,1.,atlas.z);
+        }else if(slots.w<0.){
             vec2 halfGrid=floor(.5*vec2(firePatch.x,firePatch.y/firePatch.z));
             vec2 cell=floor(vec2(point.x,point.y-point.z)*.25)-
                 floor(vec2(source.x,source.y-source.z)*.25)+halfGrid;
@@ -114,6 +138,10 @@ vec3 shadeSender(vec3 point,vec3 n,vec3 geometric,vec4 pigment,float metal,float
         }else if(slot>=0.) {
             vec3 test=cube(-ray+geometric*.2,slot,localGrid.xyz,geometric);
             if(test.z>SAMPLE(fixtures,test.xy).r)continue;
+        }
+        if(!fireSurface && movingGrid.z>0. && slots.y>=0.) {
+            vec3 test=cube(-ray+geometric*.2,slots.y,movingGrid,geometric);
+            color.rgb*=mix(vec3(1.),movingLight(SAMPLE(poses,test.xy),test.z,movingInfo.y),slots.z);
         }
         vec4 profile=underground!=0?emissionProfile(point-source.xyz,slots.w):vec4(1.,1.,1.,0.);
         vec3 direction=emittingDirection(ray,profile.w,atlas.z);
@@ -132,19 +160,60 @@ vec3 shadeSender(vec3 point,vec3 n,vec3 geometric,vec4 pigment,float metal,float
     // Apply daylight adaptation to artificial lights exactly once.
     float adapt=mix(1.,.53,localGrid.w);
     incidentAxis*=adapt;
-    incident=incident*adapt+environment(point,n,incidentAxis,sunCosine);
+    incident=incident*adapt+environment(point,n,geometric,incidentAxis,sunCosine);
     // Store the first angular moment of the reflected lobe. Its length
     // carries both source coherence and gloss. Bare metal has no
     // diffuse component. Dielectrics return a small neutral highlight.
     vec3 axis=reflect(-incidentAxis,n)/max(.00001,energy(incident));
     lobe=vec4(axis*(1.-rough*rough),metal);
+    // A native surface sends the same reflected linear energy to every
+    // camera and the volume sweep. The small transport chart stores its
+    // own coefficients for the uncalibrated projection.
+    if(stage==3)return selfLight+reflectance(vec4(pigment.rgb,metal))*incident;
     pigment.rgb=mix(pigment.rgb,vec3(1.),.04*(1.-metal));
     return selfLight+pigment.rgb*min(incident,vec3(3.));
 }
 ";
     internal const string Probe=Sender+@"
 uniform sampler2D terrain, paint, outgoing, finishMap, mergedDirection;
-uniform int stage;
+uniform sampler2D frontSamples;
+uniform vec3 frontSize;
+uniform vec4 gel; // static and moving oblique depth ranges and world dimensions
+// Short-range transmission through colored gel. Illuminate its center
+// from the same shadowed sources, limit scattering to the non-transmitted
+// fraction, and project the visible solid angle onto the local floor.
+// No term reads the previous indirect solution or the camera.
+vec3 gelReturn(vec3 p,vec3 n) {
+    vec4 group=neighborhood(p);
+    vec3 sum=vec3(0.);
+    for(int j=0;j<int(group.w);j++) {
+        float a=group.x+3.*group.y+2.*float(j);
+        vec4 body=entry(a), filterData=entry(a+1.);
+        vec3 ray=(body.xyz-p)*vec3(1.,1.,atlas.z);
+        float d2=dot(ray,ray),r2=body.w*body.w;
+        if(d2>=16.*r2 || d2<.001 || dot(n,ray)<=0. ||
+           p.z>filterData.w+1.5 || p.z<filterData.w-4.)continue;
+        bool blocked=false;
+        float steps=ceil(length(ray.xy));
+        for(float i=1.;i<steps;i+=1.) {
+            vec3 q=mix(p,body.xyz,i/steps);
+            vec2 projected=q.xy+vec2(.125,-.125)*q.z;
+            if((gel.x>0. && (.5-SAMPLE(terrain,projected/(atlas.xy*4.)).r)*gel.x>q.z+1.) ||
+               (gel.y>0. && (.5-SAMPLE(paint,projected/gel.zw).r)*gel.y>q.z+1.)) {
+                blocked=true;break;
+            }
+        }
+        if(blocked)continue;
+        vec3 distant;vec4 lobe;float sun;
+        vec3 up=vec3(0.,0.,1.);
+        vec3 power=shadeSender(body.xyz,up,up,vec4(1.,1.,1.,-1.),0.,1.,distant,lobe,sun)/.96;
+        vec3 tint=max(filterData.rgb-vec3(.065),vec3(0.))/.68;
+        vec3 rho=min(vec3(1.)-filterData.rgb,.25*tint*tint);
+        float angle=min(1.,r2/d2)*dot(n,ray)*inversesqrt(d2);
+        sum+=power*rho*angle*(1.-smoothstep(9.,16.,d2/r2));
+    }
+    return sum;
+}
 void direct(vec2 cell) {
     vec2 uv=(cell+.5)/atlas.xy;
     vec4 info=SAMPLE(terrain,uv);
@@ -153,6 +222,9 @@ void direct(vec2 cell) {
     float metal=mod(finish.w,256.)/255.;
     float rough=mod(floor(finish.w/256.),256.)/255.;
     float mask=floor(finish.w/65536.);
+    if(mask<0.) {
+        MULT=vec4(0.);ADD=vec4(0.);SCATTER=vec4(0.);return;
+    }
     vec3 n=dot(finish.xyz,info.xyz)>.5?finish.xyz:info.xyz;
     vec3 distant;
     vec4 lobe;
@@ -161,9 +233,9 @@ void direct(vec2 cell) {
     // Measured emitting fractions of the 4x4 chart footprint. They
     // contribute once, before the directional march and room return.
     // Do not multiply emission by a reflected or glossy lobe.
-    vec3 self=mask<=16.?vec3(.50,.68,1.)*(mask/16.)*emissionGain.x:
-        mask<=32.?vec3(.18,.36,.63)*((mask-16.)/16.)*emissionGain.y:
-        vec3(.047,.604,.710)*((mask-32.)/192.)*emissionGain.y;
+    vec3 self=screensOn==0 || mask<=16.?vec3(0.):
+        mask<=32.?vec3(.18,.36,.63)*((mask-16.)/16.):
+        vec3(.047,.604,.710)*((mask-32.)/192.);
     lobe.xyz*=energy(emitted)/max(.0001,energy(emitted+self));
     emitted+=self;
     // Alpha zero marks a missing cell. Above one, retain precisely the
@@ -175,15 +247,99 @@ void direct(vec2 cell) {
 void main() {
     vec2 cell=floor(gl_FragCoord.xy);
     if(stage==0){direct(cell);return;}
+    if(stage==3) {
+        ADD=vec4(0.);SCATTER=vec4(0.);
+        float site=floor(.5*cell.x);
+        if(site+cell.y*(frontSize.x/4.)>=frontSize.z){MULT=vec4(0.);return;}
+        vec2 uv=(vec2(site*4.,cell.y)+.5)/frontSize.xy;
+        vec4 p=SAMPLE(frontSamples,uv);
+        vec4 dye=SAMPLE(frontSamples,uv+vec2(1./frontSize.x,0.));
+        vec4 face=SAMPLE(frontSamples,uv+vec2(2./frontSize.x,0.));
+        float owner=SAMPLE(frontSamples,uv+vec2(3./frontSize.x,0.)).y;
+        if(p.w==0.){MULT=vec4(0.);return;}
+        if(p.w==3.){MULT=vec4(mod(cell.x,2.)<.5?dye.rgb:vec3(0.),1.);return;}
+        vec3 normal=detailNormal(face);
+        if(mod(cell.x,2.)>.5){face.xyz=-face.xyz;normal=-normal;}
+        vec3 distant;vec4 lobe;float sun;
+        // Flux and visibility are evaluated at the actual contact. Each
+        // depth comparison already has its own receiver bias. Raising
+        // this point a second time shortens grazing shadows on low rocks.
+        vec3 origin=p.xyz;
+        vec3 lit=shadeSender(origin,normal,face.xyz,vec4(dye.rgb,owner),dye.w,finishRoughness(face.w),distant,lobe,sun);
+        // Place self-emission on the same sample seen by both observers.
+        // A separate flame's direct light is already in the emitter list.
+        if(screensOn!=0 && p.w>=8.) {
+            if(p.w==8.)lit+=linearPaint(dye.rgb);
+            if(p.w==9.)lit+=linearPaint(dye.rgb*.57+vec3(5.,9.,14.)/255.);
+            if(p.w==10.) {
+                float t=clamp((255.*(min(dye.g,dye.b)-dye.r)-96.)/80.,0.,1.);
+                lit+=t*linearPaint(vec3(12.,154.,181.)/255.);
+            }
+        }
+        if(gel.z>0. && p.w>=4. && face.z>.65)
+            ADD=vec4(gelReturn(p.xyz,normal),1.);
+        SCATTER=vec4(directFilter,1.);
+        if(gel.z<=0.)ADD=vec4(directFilter,1.);
+        MULT=vec4(lit,sun);return;
+    }
+    if(stage==2) {
+        vec4 p=SAMPLE(frontSamples,(cell+.5)/frontSize.xy);
+        if(p.w==0.){MULT=vec4(0.);return;}
+        // The cutaway has the same unpainted inner surface as orbit.
+        // Step a fraction inside, away from the receiver's own shadow.
+        vec3 n=vec3(0.,-1.,0.);
+        vec3 distant;vec4 lobe;float sun;
+        vec3 lit=shadeSender(p.xyz+n*.55,n,n,vec4(vec3(128./255.),-1.),0.,1.,distant,lobe,sun);
+        MULT=vec4(lit*p.w,p.y);
+        return;
+    }
     vec2 uv=(cell+.5)/atlas.xy;
     MULT=SAMPLE(outgoing,uv);
     ADD=SAMPLE(mergedDirection,uv);
 }";
     internal const string Gather=@"
 uniform sampler2D terrain, spread, closeBounce, incidentDirection;
+uniform int cameraReady;
 uniform int indirectPercent;
 uniform vec3 chart;
 uniform int inspectLight;
+uniform vec3 volumePack,volumeCount,volumeLow,volumeSpan;
+uniform vec4 volumeRegion;
+uniform int previousGrid,gridRoom;
+uniform vec3 sliceReuse;
+// The sweep interleaves levels. A fine slice cannot have been replaced
+// before all coarser levels and every earlier fine slice were visited.
+vec3 fieldTap(vec2 uv,float z) {
+    vec3 current=SAMPLE(sentLight,uv).rgb;
+    if(previousGrid==0)return current;
+    float k=sliceReuse.z>0.?volumeCount.z-1.-z:z;
+    float fade=max(volumePack.z,smoothstep(0.,sliceReuse.y+k,sliceReuse.x));
+    if(fade>=1.)return current;
+    return mix(SAMPLE(incidentDirection,uv).rgb,current,fade);
+}
+// The six packed directional fields already contain all seven ranges.
+// Clamp to texel centers within a face and a Z slice before filtering.
+vec2 volumeUV(float x,float y,float z) {
+    return (vec2(mod(z,volumePack.x),floor(z/volumePack.x))+vec2(x,y))/volumePack.xy;
+}
+vec3 cubeContribution(vec3 point,vec3 normal) {
+    vec3 q=clamp((point-volumeLow)/volumeSpan*vec3(volumeCount.xy,volumeCount.z-1.)-vec3(.5,.5,0.),vec3(0.),volumeCount-1.);
+    vec2 uv=(q.xy+.5)/volumeCount.xy;
+    float z=floor(q.z),total=0.;
+    vec3 energy=vec3(0.);
+    for(int i=0;i<6;i++) {
+        float axis=i<2?normal.x:i<4?normal.y:normal.z;
+        float w=max(0.,axis*(mod(float(i),2.)==0.?1.:-1.));
+        w*=w;
+        if(w==0.)continue;
+        float x=(float(i)+uv.x)/6.;
+        vec2 a=volumeUV(x,uv.y,z);
+        vec2 b=volumeUV(x,uv.y,min(z+1.,volumeCount.z-1.));
+        energy+=w*mix(fieldTap(a,z),fieldTap(b,min(z+1.,volumeCount.z-1.)),fract(q.z));
+        total+=w;
+    }
+    return energy/max(.001,total);
+}
 void gatherLight(vec3 point,vec3 face,out vec3 wide,out vec3 bounce,out float weight,out vec4 moment,out float cover) {
     moment=vec4(0.);
     wide=vec3(0.);bounce=vec3(0.);weight=0.;cover=0.;
@@ -208,10 +364,10 @@ void gatherLight(vec3 point,vec3 face,out vec3 wide,out vec3 bounce,out float we
         wide+=a*fieldLight.rgb;
         weight+=a*min(1.,fieldLight.a);
         coverage+=a;
-        vec4 incoming=SAMPLE(closeBounce,uv);
+        vec4 incoming=cameraReady==0?SAMPLE(closeBounce,uv):vec4(0.);
         bounce+=a*incoming.rgb;
         cover+=a*incoming.a;
-        moment+=a*SAMPLE(incidentDirection,uv);
+        if(volumeCount.x==0. || previousGrid==0)moment+=a*SAMPLE(incidentDirection,uv);
     }
     // Incompatible taps carry no estimate. A valid occluded (black)
     // sample still counts. Fade to zero when only a sliver is supported.
@@ -248,7 +404,9 @@ vec3 slimeReturn(vec3 point,vec3 plane,vec4 group,inout vec4 moment) {
             vec4 face=SAMPLE(terrain,uv);
             if(abs(face.w-filtering.w)>4. || face.z<.5)continue;
             vec2 w=mix(1.-f,f,corner);
-            light+=(SAMPLE(sentLight,uv).rgb+SAMPLE(closeBounce,uv).rgb)*w.x*w.y;
+            // Unit 14 holds directional lobes once the volume is published.
+            vec3 indirect=volumeCount.x>0.?cubeContribution(vec3(body.xy,filtering.w+.3),vec3(0.,0.,1.)):SAMPLE(sentLight,uv).rgb;
+            light+=(indirect+(cameraReady==0?SAMPLE(closeBounce,uv).rgb:vec3(0.)))*w.x*w.y;
         }
         // A four-pixel probe can miss a thin wall. Trace in world space
         // against the same tilted depth views as ceiling and pose shadows.

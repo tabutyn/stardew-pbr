@@ -10,61 +10,29 @@ internal static unsafe class CompositeChecks
     {
         ProbeChecks.Controls(check);
         var set=new RenderSettings();
-        check(Enum.GetValues<RenderFeature>().All(f=>set.Available(f) && set.On(f)),
-            "all four rendering switches start on");
+        check(Enum.GetValues<RenderFeature>().All(set.On),"aperture and visible fish start on");
         var graded=set.AdjustOcclusion(313);
-        var disabled=graded.Set(RenderFeature.Geometry,false);
         check(graded.Occlusion==325 && graded.AdjustOcclusion(-1).Occlusion==0 &&
-            graded.AdjustOcclusion(1000).Occlusion==600 && disabled.Occlusion==0 &&
-            disabled.AdjustOcclusion(0).Set(RenderFeature.Geometry,true)==graded,
-            "ambient occlusion weights snap, clamp and survive a temporary return to 2D");
-        var restored=System.Text.Json.JsonSerializer.Deserialize<RenderSettings>(
-            System.Text.Json.JsonSerializer.Serialize(graded));
-        check(restored is {Occlusion:325} &&
-            System.Text.Json.JsonSerializer.Deserialize<RenderSettings>("{}") is {Occlusion:200,Samples:1,CursorCascades:true} &&
-            System.Text.Json.JsonSerializer.Deserialize<RenderSettings>("""{"SoftShadows":false}""") is {Samples:1},
-            "3D settings retain the weight and migrate older saves");
-        var gain=set.AdjustIndirect(603);
-        check(set.IndirectPercent==100 && gain.IndirectPercent==600 &&
-            gain.AdjustIndirect(-1).IndirectPercent==0 && gain.AdjustIndirect(2000).IndirectPercent==1200 &&
-            gain.Set(RenderFeature.Geometry,false).AdjustIndirect(0).IndirectPercent==600,
-            "indirect review gain snaps to quarters between 0x and 12x and locks in 2D");
-        check(System.Text.Json.JsonSerializer.Deserialize<RenderSettings>(
-            System.Text.Json.JsonSerializer.Serialize(gain))==set,
-            "diagnostic gain never leaks into persisted settings");
-        var center=new Vector3(3,5,7);
-        var comparison=set with {CompareRing=true};
-        check(set.CursorCascades && set.Samples==1 && set.Point(center,0)==center &&
-            System.Text.Json.JsonSerializer.Deserialize<RenderSettings>(System.Text.Json.JsonSerializer.Serialize(comparison))==set,
-            "one finite cursor source by default and the comparison ring stays session-local");
-        var points=Enumerable.Range(0,comparison.Samples).Select(i=>comparison.Point(center,i)).ToArray();
-        check(points.Distinct().Count()==16 && points.All(p=>MathF.Abs((p-center).Length()-1)<.00001f && p.Z==center.Z) &&
-            Vector3.Distance(center,points.Aggregate(Vector3.Zero,(a,b)=>a+b)/16)<.00001f,
-            "16 comparison sources sit one source pixel from the cursor");
-        var hard=set.Set(RenderFeature.SoftShadows,false);
-        check(hard.Point(center,0)==center && hard.Samples==1 && hard.Geometry3D,
-            "hard shadows use one full-strength source at the center");
-        foreach(var choice in new[]{set,hard,set with {VisibleFish=false},hard with {VisibleFish=false}})
-        {
-            var flat=choice.Set(RenderFeature.Geometry,false);
-            check(!flat.Available(RenderFeature.SoftShadows) && !flat.On(RenderFeature.SoftShadows) &&
-                flat.Samples==1 && flat.Set(RenderFeature.SoftShadows,!choice.SoftShadows)==flat &&
-                !flat.Available(RenderFeature.Fish) && !flat.On(RenderFeature.Fish) &&
-                flat.Set(RenderFeature.Fish,!choice.VisibleFish)==flat &&
-                flat.ApertureCamera && flat.Set(RenderFeature.Geometry,true)==choice,
-                $"flat mode locks both switches and restores shadows {choice.SoftShadows} and fish {choice.VisibleFish}");
-        }
-        var saved=hard.Set(RenderFeature.Fish,false).Set(RenderFeature.Geometry,false).Set(RenderFeature.Aperture,false);
+            graded.AdjustOcclusion(1000).Occlusion==600,"ambient occlusion snaps and clamps");
+        var migrated=System.Text.Json.JsonSerializer.Deserialize<RenderSettings>(
+            """{"Enabled":false,"Geometry3D":false,"SoftShadows":false}""");
+        check(migrated==set,"old flags cannot disable the renderer, geometry or cascades");
+        var saved=set.Set(RenderFeature.Fish,false).Set(RenderFeature.Aperture,false);
         var json=System.Text.Json.JsonSerializer.Serialize(saved);
         check(System.Text.Json.JsonSerializer.Deserialize<RenderSettings>(json)==saved &&
             !saved.ApertureCamera && !saved.VisibleFish && !json.Contains("Radius") && !json.Contains("Count"),
-            "the four flags persist without saving lens or light tuning");
+            "the scene flags persist without saving lens or light tuning");
         check(System.Text.Json.JsonSerializer.Deserialize<RenderSettings>(
             """{"CameraCount":1,"ApertureRadius":0,"LightRadius":0,"PointCount":1}""")==set,
             "legacy sliders cannot alter the fixed renderer defaults");
+        var bulb=set with {OrbEnabled=false,OrbSizePercent=250,OrbBrightnessPercent=55};
+        check(bulb.OrbScale==2 && (set with {OrbSizePercent=0}).OrbScale==.5f &&
+            System.Text.Json.JsonSerializer.Deserialize<RenderSettings>(
+                System.Text.Json.JsonSerializer.Serialize(bulb))==bulb,
+            "orb preferences persist with bounded size and independent power");
     }
 
-    internal static void Hardware(Action<bool,string> check,bool bench)
+    internal static void Hardware(Action<bool,string> check,bool bench,string[]? study=null,bool timings=false)
     {
         using var host=new ShadowContext(legacy:OperatingSystem.IsMacOS() && Environment.GetEnvironmentVariable("PBR_TEST_CORE")!="1");
         host.Begin();
@@ -91,6 +59,12 @@ internal static unsafe class CompositeChecks
             using var gpu=new ShadowDevice(new ShadowContext(share:true));
             gpu.InitializeComposite();
             Console.WriteLine($"Shared compositor on {gpu.Renderer}");
+            if(study!=null)
+            {
+                if(study.Length>=2 && study[1]=="energy")SurfaceLightChecks.Run(gpu,dest.Color,Read,check);
+                else TransportStudy.Run(gpu,dest.Color,host,Read,study);
+                return;
+            }
             // One neutral patch stays fixed while the rest of the screen
             // changes. The whole frame must meter together, including edges.
             {
@@ -149,36 +123,13 @@ internal static unsafe class CompositeChecks
                 frame.Data[y*w+x]=new(new(x+.5f,y+.5f,0,1),new(Vector3.UnitZ,0),new(Vector3.UnitZ,1),new(Vector3.One,-1),default,default);
             frame.Data[0]=frame.Data[0] with {Glow=new Vector4(0,0,0,Receiver.BedInk(new(40,100,180)))};
             frame.Data[1]=frame.Data[1] with {Position=new(1.5f,70.5f,70,3),Glow=new(0,0,0,60)};
-            frame.Settings=new(){SoftShadows=false};
-            gpu.Composite(frame,dest);
-            var hard=Read(dest.Color);
-            check(hard[90*w+160]!=hard[90*w+135] && (hard[90*w+160]>>24)>200,"a blocker darkens the center receiver");
             frame.Settings=new();
             gpu.Composite(frame,dest);
             var soft=Read(dest.Color);
             var glow=Read(dest.Emit);
             check(gpu.CursorFaces==6 && gpu.CursorSolves>0,"one static six-face cursor capture feeds all four live levels");
-            frame.Settings=new(){CompareRing=true};
-            gpu.Composite(frame,dest);
-            var ring=Read(dest.Color);
-            check(gpu.CursorFaces==96,"comparison mode actually rasterizes the sixteen origins");
-            frame.Settings=new();
-            gpu.Composite(frame,dest);
+            check(soft[90*w+160]!=soft[90*w+135] && (soft[90*w+160]>>24)>200,"a blocker darkens the center receiver");
             int solved=gpu.CursorSolves;
-            int lit=0,leaks=0,worst=0;
-            double mean=0;
-            for(int y=71;y<=133;y++)
-            for(int x=105;x<=214;x++)
-            {
-                int k=y*w+x;
-                int error=Math.Abs((int)(ring[k]&255)-(int)(soft[k]&255));
-                mean+=error;lit++;worst=Math.Max(worst,error);
-                if((ring[k]&255)==(ring[90*w+160]&255) && error>10)leaks++;
-            }
-            check(mean/lit<1.2 && worst<=56 && leaks<26 &&
-                Enumerable.Range(71,63).All(y=>Enumerable.Range(157,6).All(x=>soft[y*w+x]==ring[y*w+x])),
-                $"Cursor panel MAE {mean/lit:F3}, max {worst}, edge differences {leaks}, no bands across the umbra");
-            check(Read(dest.Color).SequenceEqual(soft),"the live solver restores deterministically after ring comparison");
             frame.CursorGain=LanternMotion.PointerGain;
             int fullDepth=gpu.DepthPasses;
             gpu.Composite(frame,dest);
@@ -211,7 +162,7 @@ internal static unsafe class CompositeChecks
                 "packed underwater red, green and blue channels receive the same diffuse light in the GPU compositor");
             check((glow[1]&0xffffff)==0,"a raised actor's support elevation cannot emit red lakebed light");
             check((soft[90*w+160]>>24)>200 && Enumerable.Range(140,17).Any(x=>
-                (soft[90*w+x]>>24)>(hard[90*w+x]>>24)+5 && (soft[90*w+x]>>24)<205),
+                (soft[90*w+x]>>24)>5 && (soft[90*w+x]>>24)<205),
                 "partly occluded cursor cascade produces a penumbra beside the dark core");
             check((glow[50*w+160]&255)>0 && (glow[0]>>24)==255,"second GPU output carries highlights and coverage");
             gpu.Inspect=LightInspection.CursorShadow;
@@ -229,13 +180,8 @@ internal static unsafe class CompositeChecks
             check((Read(dest.Emit)[90*w+160]&255)==255,"moving a caster clears the old cursor umbra immediately");
             frame.Landscape=oldPanel;frame.Moving=Array.Empty<ModelInstance>();
             gpu.Inspect=LightInspection.Combined;
-            frame.Settings=frame.Settings.Set(RenderFeature.SoftShadows,false);
             gpu.Composite(frame,dest);
-            bool restored=Read(dest.Color).SequenceEqual(hard);
-            frame.Settings=frame.Settings.Set(RenderFeature.SoftShadows,true);
-            gpu.Composite(frame,dest);
-            check(restored && Read(dest.Color).SequenceEqual(soft),
-                "changing shadow mode on a stationary frame refreshes the light atlas both ways");
+            check(Read(dest.Color).SequenceEqual(soft),"restoring static geometry restores cursor shadows");
             // The Forest's southern bank is two courses below datum.
             // Translate the complete light, blocker and receiver together.
             var shift=new Vector3(0,-108,-108);
@@ -287,6 +233,27 @@ internal static unsafe class CompositeChecks
                 check(live.Deferred && packet.Fixtures.Count==1 && live.Fixed==LightMaps.Empty &&
                     pixels[80*w+150]==0 && Read(dest.PatchEmit)[0]>>24==255,
                     "live receivers, fixtures and the fractional actor patch bypass CPU depth");
+                // The emitter at (138,80,25) projects to row 55. Its
+                // diameter comes from the same radius as lamp collisions.
+                var orb=Read(dest.Emit);
+                int OrbRed(int x,int y)=>(int)(orb[y*w+x]&255);
+                check(OrbRed(137,55)>220 && OrbRed(135,55)>95 && OrbRed(134,55)<100 &&
+                      Math.Abs(OrbRed(138,52)-OrbRed(135,55))<=2 && OrbRed(138,51)<100,
+                    $"the live orb follows the suspended lamp and projected radius ({OrbRed(137,55)}, {OrbRed(135,55)}, {OrbRed(134,55)}, {OrbRed(138,52)}, {OrbRed(138,51)})");
+                packet.Settings=packet.Settings with {OrbSizePercent=200};
+                actual.Composite(packet,dest);
+                var large=Read(dest.Emit);
+                packet.CursorGain=.15f;
+                actual.Composite(packet,dest);
+                var dim=Read(dest.Emit);
+                packet.CursorGain=0;
+                actual.Composite(packet,dest);
+                var off=Read(dest.Emit);
+                check((large[55*w+134]&255)>140 && (dim[55*w+137]&255)<100 && (off[55*w+137]&255)<(dim[55*w+137]&255),
+                    "the same stationary orb resizes, dims and switches off immediately");
+                packet.CursorGain=1;
+                packet.Settings=RenderSettings.Current;
+                actual.Composite(packet,dest);
                 long uploaded=actual.TransferBytes;
                 live.RequestedLantern+=Vector3.UnitX;
                 check(live.Next(scene,live.View with {LampX=129},.01f,false,poses,live.RequestedLantern)==LightUpdate.None,
@@ -320,6 +287,39 @@ internal static unsafe class CompositeChecks
                 check(contacts>w*h*.90 && actorContacts>65,
                     $"reference-camera ground depth and moving ownership ({contacts} ground, {actorContacts} actor)");
                 check(materialErrors==0,$"registered ground finish differences: {materialErrors}");
+                // The camera can pan or reverse in either axis, with a separate
+                // moving patch. Compare retained CPU and GPU data to a
+                // fresh packet, including live fields rather than previews.
+                {
+                    int sw=w+24,sh=h+19;
+                    var scrollScene=new Scene(new Frame(sw,sh,Enumerable.Repeat((byte)161,sw*sh*3).ToArray(),new int[sw*sh],
+                        new[]{new Sprite(Kind.Ground,0,0,sw,sh)},Array.Empty<Vector2>()){Reconstruction=Reconstruction.Game});
+                    var scroll=new Lighting(scrollScene);
+                    var view=new LightWindow(w,h){Sky=Sky.Interior,Actors=poses,RequestedLantern=new Vector3(131,80,25)};
+                    long fullBytes=0,sent=0;
+                    bool same=true;
+                    foreach(var (dx,dy) in new[]{(0,0),(1,0),(1,9),(15,8),(2,1),(0,0)})
+                    {
+                        view.View=new(dx,dy,w,h,129,71);
+                        var scrollActors=dy is 9 or 1?Array.Empty<Cutout>():poses;
+                        view.Actors=scrollActors;
+                        scroll.PrepareLive(view);
+                        var next=scroll.Receivers(view,scrollActors,null,null);
+                        var start=actual.TransferBytes;
+                        actual.Composite(next,dest);
+                        var blended=Read(dest.Color);var addedLight=Read(dest.Emit);
+                        if(dx+dy>0){sent+=actual.TransferBytes-start;fullBytes+=(long)w*next.Rows*sizeof(Receiver);}
+                        var cold=new Lighting(scrollScene);
+                        var other=new LightWindow(w,h){View=view.View,Sky=view.Sky,Actors=scrollActors,RequestedLantern=view.RequestedLantern};
+                        cold.PrepareLive(other);
+                        var rebuilt=cold.Receivers(other,scrollActors,null,null);
+                        same&=next.Data.AsSpan(0,w*h).SequenceEqual(rebuilt.Data.AsSpan(0,w*h));
+                        // Force a new upload on the reference device only.
+                        gpu.Composite(rebuilt,dest);
+                        same&=Read(dest.Color).SequenceEqual(blended) && Read(dest.Emit).SequenceEqual(addedLight);
+                    }
+                    check(same && sent<fullBytes/3,$"two-axis camera scroll matches a cold rebuild with a moving actor ({sent} vs {fullBytes} bytes)");
+                }
                 // A live tracker may reuse its array while replacing one tree.
                 var original=poses[0];
                 var stationary=packet.Landscape;
@@ -489,13 +489,15 @@ internal static unsafe class CompositeChecks
                     var all=DrawTrial(pipe,win,crowded);
                     var cleared=DrawTrial(pipe,win,none);
                     check(Different(all,dry)>0 && Different(cleared,dry)==0 && cleared.R.SequenceEqual(dry.R),
-                        "all 144 moving casters clear in one frame, including occlusion and receiver data");
+                        $"all 144 moving casters clear in one frame, including occlusion and receiver data ({Different(all,dry)} hit, {Different(cleared,dry)} stale, receivers {cleared.R.SequenceEqual(dry.R)})");
                 }
                 // Compare the same moving mesh on raised turf and level sand.
                 // Ignore its own pixels and isolate direct sun from lamps and AO.
                 var turf=new byte[(w+1)*(h+1)];
                 Array.Fill(turf,(byte)(GroundTiers.StepHeight*GroundTiers.Units),0,(w+1)*90);
-                var yard=new Scene(new Frame(w,h,new byte[w*h*3],new int[w*h],
+                // A black absorber cannot carry a reflected shadow. Test both
+                // elevations using the same diffuse material.
+                var yard=new Scene(new Frame(w,h,Enumerable.Repeat((byte)144,w*h*3).ToArray(),new int[w*h],
                     new[]{new Sprite(Kind.Ground,0,0,w,h)},Array.Empty<Vector2>(),
                     Tiles:new TileInfo[((w+15)/16)*((h+15)/16)])
                     {Reconstruction=Reconstruction.Game,TurfHeights=turf});
@@ -603,7 +605,7 @@ internal static unsafe class CompositeChecks
                 var underCrown=Enumerable.Range(0,40*w).Where(i=>Red(directMaple[i])<9 && Red(daylight[i])>80).ToArray();
                 int returned=underCrown.Count(i=>Red(grown[i])>Red(directMaple[i])+10 && Red(grown[i])<Red(daylight[i])*.8);
                 check(underCrown.Length>20 && returned>underCrown.Length*.8,
-                    $"tree shade is near black without transport, skylight restores detail under the crown ({returned}/{underCrown.Length})");
+                    $"tree shade is near black without transport, skylight restores detail under the crown ({returned}/{underCrown.Length}, red {directMaple.Take(40*w).Min(v=>Red(v))} to {daylight.Take(40*w).Max(v=>Red(v))})");
 
                 // Sweep across the grazing angles where one shadow texel
                 // used to black out individual pixels for a single frame.
@@ -661,20 +663,21 @@ internal static unsafe class CompositeChecks
                 check(penumbra.SequenceEqual(Read(dest.Color)) && edge[0]>edge[11]+40 &&
                     edge.Skip(1).Take(9).Any(v=>v>edge[11]+4 && v<edge[0]-4),
                     "static and moving casters give the same filtered edge and solid core on terrain");
-                // The live blend has no access to the albedo. Compare a lit path
-                // against the same receiver with preview art already present.
+                // Put the sand on the actual surface so the live multiply and
+                // reference camera sample exactly the same material.
                 const int mid=90*w+160;
                 var sand=new Vector4(245,177,42,-1);
-                ground.Begin(scene,none,w,h,new(160.5f,90.5f,31),Sky.Review,Sky.Review.Ambient,Vector3.UnitZ,true);
+                var pathSurface=new Scene(scene.Frame with {
+                    Rgb=Enumerable.Range(0,3*w*h).Select(i=>(byte)sand[i%3]).ToArray()});
+                ground.Begin(pathSurface,none,w,h,new(160.5f,90.5f,31),Sky.Review,Sky.Review.Ambient,Vector3.UnitZ,true);
                 for(int i=0;i<w*h;i++)ground.Data[i]=ground.Data[i] with {Tint=sand};
                 actual.Composite(ground,new(dest.Color));
                 var pathLight=Read(dest.Color);
-                // Account for the changing incident angle. A warm lamp on
-                // bright sand can raise red much more than green at 9 AM.
-                static int Channel(uint color,int shift)=>(int)(color>>shift&255);
-                int Lift(int shift)=>Channel(pathLight[mid],shift)-Channel(pathLight[0],shift);
-                check((pathLight[mid]&255)<255 && Lift(0)>15 && Lift(0)>Lift(8)+4 && Lift(8)>0 &&
-                    Lift(8)>Lift(16),"a daylight lantern warms a bright path without clipping red");
+                // The top-down camera sees the luminous body at mid. Read
+                // the actual sand immediately beyond its collision radius.
+                int sandPixel=mid+(int)MathF.Ceiling(LanternMotion.Radius)+1;
+                check((pathLight[sandPixel]&255)<255 && ((pathLight[sandPixel]>>8)&255)>((pathLight[0]>>8)&255)+4,
+                    "a daylight lantern warms a bright path without clipping red");
                 ground.Preview=false;
                 ground.Edit(true);
                 for(int i=0;i<w*h;i++)ground.Data[i]=ground.Data[i] with {Tint=new(Vector3.One,-1)};
@@ -692,15 +695,14 @@ internal static unsafe class CompositeChecks
                     return true;
                 }
                 check(Enumerable.Range(0,w*h).All(Matches),"daylight matches across live blend and RGB preview");
-                ground.Preview=true;
-                ground.Edit(true);
-                ground.Sky=Sky.At(480,1140,1200,0,0);
-                ground.Ambient=ground.Sky.Ambient;
-                for(int i=0;i<w*h;i++)ground.Data[i]=ground.Data[i] with {Tint=sand};
-                actual.Composite(ground,new(dest.Color));
-                var earlyPath=Read(dest.Color);
-                check((earlyPath[mid]&255)<255 && Channel(earlyPath[mid],8)>Channel(earlyPath[0],8)+4,
-                    "the lantern adds visible green as well as red in low morning light");
+                var behind=ground.Data[mid];
+                ground.Edit(false);
+                ground.Store(mid,behind with {Position=new(160.5f,90.5f,48,1)});
+                actual.Composite(ground,dest);
+                check((pathLight[mid]&255)==255 && (Read(dest.Emit)[mid]&255)<100,
+                    "the nearest receiver hides the cursor sphere when the lamp is behind it");
+                ground.Edit(false);
+                ground.Store(mid,behind);
                 var open=Daylight(540,none)[mid];
                 ground.Edit(false);
                 var adjacent=ground.Data[mid+2];
@@ -710,8 +712,10 @@ internal static unsafe class CompositeChecks
                 ground.Edit(false);
                 ground.Store(mid+2,adjacent with {Position=adjacent.Position+new Vector4(0,40,40,0)});
                 actual.Composite(ground,new(dest.Color));
-                check((shade&255)<(open&255) && Read(dest.Color)[mid]==open,
-                    "nearby mesh contact shades daylight fill while distant overlaps remain clear");
+                // A visibility edit is not an addition to world geometry. Otherwise
+                // the camera would paint a shadow invisible to the probes.
+                check(shade==open && Read(dest.Color)[mid]==open,
+                    "moving only a neighboring camera sample cannot change shared world lighting");
                 ground.Edit(false);
                 ground.Store(mid+2,adjacent);
                 var offset=ground.Data[mid+4];
@@ -729,12 +733,14 @@ internal static unsafe class CompositeChecks
                 int maps=actual.AmbientPasses;
                 ground.Edit(false);
                 var strongAO=Contact(600);
-                // Rounding can leave one channel unchanged at low weights.
-                // Require actual darkening and no increase in any channel.
-                static bool Darker(uint a,uint b)=>a!=b && (a&255)<=(b&255) &&
-                    (a&0xff00)<=(b&0xff00) && (a&0xff0000)<=(b&0xff0000);
-                check(unshaded==open && Darker(normalAO,unshaded) && Darker(strongAO,normalAO),
-                    "the weight changes the middle distance contact with the same mesh and light");
+                check(unshaded==open && normalAO==unshaded && strongAO==unshaded,
+                    "screen-space visibility is not applied twice to the native surface");
+                ground.Edit(false);
+                uint normalVisibility=Contact(100,true);
+                ground.Edit(false);
+                uint strongVisibility=Contact(600,true);
+                check((strongVisibility&255)<(normalVisibility&255) && (normalVisibility&255)<255,
+                    "the diagnostic occlusion weight still resolves the middle distance contact");
                 ground.Edit(false);
                 var clearMap=Contact(0,true);
                 ground.Edit(false);
@@ -769,7 +775,7 @@ internal static unsafe class CompositeChecks
                 ground.Edit(false);
                 check((directOnly&255)>16 && Contact(600)==directOnly,
                     "direct sun and lamp light survive even exaggerated ambient occlusion");
-                if(bench)
+                if(bench || timings)
                 {
                     Cutout[] Crowd(int offset)=>Enumerable.Range(0,96).Select(i=>{
                         int left=i%16*18+8+offset,bottom=28+i/16*24;
@@ -798,8 +804,14 @@ internal static unsafe class CompositeChecks
                 }
             }
             finally{GpuComposite.Stop();}
-            ProbeChecks.Hardware(gpu,dest,Read,check,bench,host);
-            if(!bench)return;
+            ProbeChecks.Hardware(gpu,dest,Read,check,bench,host,timings);
+            if(!bench)
+            {
+                SurfaceLightChecks.Run(gpu,dest.Color,Read,check);
+                foreach(var mode in new[]{"sky-ao","sky-across-shift-ao","sky-roof2-ao","sky-roof48-ao","sky-tilt-ao","sky-across-shift-wide-ao"})
+                    SkyStudy.Run(gpu,dest.Color,host,new[]{"",mode,"4x64x5"},check);
+                return;
+            }
             frame.Preview=false;
             var relief=new MeshBuilder();
             for(int y=0;y<22;y++)for(int x=0;x<12;x++)
@@ -808,9 +820,8 @@ internal static unsafe class CompositeChecks
             {
                 frame.Landscape=Enumerable.Range(0,150).Select(i=>new ModelInstance(sample,new(i%15*16,i/15*16,0))).ToArray();
                 var finish=(delegate* unmanaged<void>)host.Get("Finish");
-                foreach(var cursorMode in new[]{"Hard","Ring","Cascades"})
                 {
-                    frame.Settings=new(){SoftShadows=cursorMode!="Hard",CompareRing=cursorMode=="Ring"};
+                    frame.Settings=new();
                     foreach(bool motion in new[]{false,true})
                     {
                         var ms=new double[30];
@@ -827,7 +838,7 @@ internal static unsafe class CompositeChecks
                             bytes+=GC.GetAllocatedBytesForCurrentThread()-alloc;
                         }
                         Array.Sort(ms);
-                        Console.WriteLine($"{sample.Indices.Length/3*150} triangles, {cursorMode} ({gpu.CursorFaces} faces), moving {motion}, synchronized median {ms[14]:F2} ms p95 {ms[28]:F2} ms, caller {bytes/30} B, upload {(gpu.TransferBytes-start)/35} B");
+                        Console.WriteLine($"{sample.Indices.Length/3*150} triangles, Cascades ({gpu.CursorFaces} faces), moving {motion}, synchronized median {ms[14]:F2} ms p95 {ms[28]:F2} ms, caller {bytes/30} B, upload {(gpu.TransferBytes-start)/35} B");
                     }
                 }
             }

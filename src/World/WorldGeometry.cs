@@ -12,8 +12,11 @@ internal sealed class WorldGeometry
     internal readonly HashSet<int> TorchFlames=new();
     internal readonly HashSet<Vector2> Campfires=new();
     public uint[]? Rock, RockPaint, RailPaint, PortalStone;
+    internal OutsideGround? OutsideGround;
     internal WindowLight FrontGlass=WindowLight.Empty;
-    internal Vector2[] CeilingCenters=Array.Empty<Vector2>();
+    internal int WallRise;
+    internal CeilingRoom[] CeilingRooms=Array.Empty<CeilingRoom>();
+    internal IEnumerable<MountedPanel> Panels(CeilingLamp lamp)=>CeilingRooms.SelectMany(r=>r.Place(lamp));
     internal LakeSediment? BottomArt;
     internal RiverStone? BedStone;
     internal readonly List<LakeDecor> BedArt=new();

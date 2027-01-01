@@ -62,7 +62,7 @@ internal sealed partial class OrbitMenu : IClickableMenu,IDisposable
     float returnTime;
     internal bool ReturningToPbr=>returning || Closed;
     double lastPulse;
-    int lastGameMinute=-1;
+    float lastGameMinute=-1;
     internal int? HudMinutes {get;private set;}
     internal bool ShowingPreview=>visible!=null;
 
@@ -291,7 +291,7 @@ internal sealed partial class OrbitMenu : IClickableMenu,IDisposable
             if(returning || visible==null){Closed=true;return;}
             returning=true;
             target=home with {Channel=DisplayMode.Lit};
-            key=Keys.R;
+            key=Keys.Home;
         }
         else if(returning)return;
         if(key==Keys.Z)
@@ -309,7 +309,7 @@ internal sealed partial class OrbitMenu : IClickableMenu,IDisposable
             target=target with {Water=NextWater(target.Water)};
             return;
         }
-        if(key is Keys.R or Keys.Home)
+        if(key==Keys.Home)
         {
             drag=null;pan=null;shiftPan=false;
             var lens=OrbitLens.FromGame(home.Lens.Width,home.Lens.Height,origin,current.Lens.Pivot);
@@ -378,7 +378,7 @@ internal sealed partial class OrbitMenu : IClickableMenu,IDisposable
                 spare=visible?.Depth;
                 spareOwners=visible?.PickOwners;
                 visible=render.Result;
-                HudMinutes=result.Channel==DisplayMode.Lit?RenderSettings.DisplayMinute(lighting.PreviewMinutes):null;
+                HudMinutes=result.Channel==DisplayMode.Lit?lighting.PreviewMinutes:null;
                 visibleArea=submittedArea;
                 current=submitted!.Value;
             }
@@ -410,9 +410,9 @@ internal sealed partial class OrbitMenu : IClickableMenu,IDisposable
         // A null preview stays null throughout a live day. Sample the
         // advancing clock too, without redrawing an idle, paused orbit.
         var preview=LocalSky.PreviewTime;
-        int minute=(int)LocalSky.GameMinutes;
+        float minute=LocalSky.GameMinutes;
         if(target.Channel==DisplayMode.Lit &&
-            (lighting.PreviewMinutes!=preview || preview==null && minute!=lastGameMinute))
+            (LocalSky.Animating || lighting.PreviewMinutes!=preview || preview==null && Math.Abs(minute-lastGameMinute)>.05f))
         {
             lastGameMinute=minute;
             daylight=LocalSky.Read(Game1.currentLocation);

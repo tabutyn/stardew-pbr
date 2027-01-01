@@ -15,6 +15,7 @@ internal sealed unsafe partial class ShadowDevice
         if(!cursorUniforms.TryGetValue(name,out int id))cursorUniforms[name]=id=Location(cursorProgram,name);
         return id;
     }
+    float cursorRadius;
     long cursorVersion,filmVersion=-1,chartVersion=-1,filmRevision;
     WeakReference<GpuFrame>? cursorFrame;
     Vector3 filmSource,chartSource;
@@ -36,7 +37,7 @@ internal sealed unsafe partial class ShadowDevice
         int previous=fires.Count;
         int count=0;
         fireLayout=false;
-        if(data.Shadows && data.Settings.On(RenderFeature.SoftShadows))
+        if(data.Shadows)
         {
             for(int i=0;i<data.Fixtures.Count && count<MaxFires && (count+2)*data.Rows<=4096;i++)
             {
@@ -76,8 +77,8 @@ internal sealed unsafe partial class ShadowDevice
     internal int CursorFaces {get;private set;}
     internal int CursorSolves {get;private set;}
     internal int CursorSends {get;private set;}
-    static int CursorSize(GpuFrame data)=>data.Settings.CursorCascades?256:FaceSize;
-    bool HasCursorField(GpuFrame data)=>data.CursorLight && data.Shadows && data.Settings.CursorCascades &&
+    const int CursorSize=256;
+    bool HasCursorField(GpuFrame data)=>data.CursorLight && data.Shadows &&
         (lampLand.Positions.Length!=0 || lampPose.Positions.Length!=0);
 
     // One bounded patch of the world chart, independent of film visibility.
@@ -140,7 +141,7 @@ internal sealed unsafe partial class ShadowDevice
         {
             string header=gl.Legacy?"#define RESULT gl_FragColor\n#define SAMPLE texture2D\n":
                 "out vec4 result;\n#define RESULT result\n#define SAMPLE texture\n";
-            cursorProgram=Link(GpuShader.Vertex,header+GpuShader.Cube+CursorIntervals);
+            cursorProgram=Link(GpuShader.Vertex,header+GpuShader.Cube+GpuShader.AreaTransport+CursorIntervals);
             use(cursorProgram);
             number(K("film"),0);
             number(K("cover"),6);number(K("terrain"),9);number(K("farther"),12);
@@ -154,8 +155,8 @@ internal sealed unsafe partial class ShadowDevice
         var key=flame?fireKeys[fire]:(Point:data.Source,Static:0,Moving:0,Weight:1f);
         var source=key.Point;
         number(K("fixedDepth"),flame?5:3);number(K("posedDepth"),flame?8:4);
-        four(K("land"),flame?columns:1,flame?rows:1,flame?side:CursorSize(data),key.Static);
-        four(K("pose"),flame?movingColumns:1,flame?movingRows:1,flame?movingSide:CursorSize(data),key.Moving);
+        four(K("land"),flame?columns:1,flame?rows:1,flame?side:CursorSize,key.Static);
+        four(K("pose"),flame?movingColumns:1,flame?movingRows:1,flame?movingSide:CursorSize,key.Moving);
         triple(K("region"),slice*h,flame?1:0,key.Weight);
         // Premerge pairs before storing them. Pitch doubles at each level,
         // so even the most angular level occupies just two film widths.
@@ -171,7 +172,7 @@ internal sealed unsafe partial class ShadowDevice
         four(K("size"),w,h,chart?1:0,cover?1:0);
         var at=ArtCamera.Project(source)/4;
         four(K("world"),flame?MathF.Floor(at.X)-w/2:chartX,flame?MathF.Floor(at.Y)-h/2:chartY,geometry.W,geometry.H);
-        triple(K("shadow"),flame?side:CursorSize(data),(flame?fixturePose:lampPose).Tinted?1:0,RenderSettings.LightRadius);
+        triple(K("shadow"),flame?side:CursorSize,(flame?fixturePose:lampPose).Tinted?1:0,flame?1:LanternMotion.BaseRadius*data.Settings.OrbScale);
         Image input=field;
         for(int i=3;i>=0;i--)
         {
@@ -207,31 +208,9 @@ bool receiver(vec2 cell,out vec4 p,out vec3 n){
     }
     return p.w>0. && dot(n,n)>.1;
 }
-// For a blocker t of the way from source to receiver, a lateral source
-// coordinate s projects into the central cube at v + s*(1/t - 1).
-// Split by that parallax, increasing angular resolution as it grows.
-// Perspective depth is affine in 1/t. Do not interpolate depth across gaps.
 vec3 segment(vec3 v,vec3 n,vec3 s,float k,float lo,float hi){
-    vec3 r=v+s*k;
-    float axis=max(abs(r.x),max(abs(r.y),abs(r.z)));
-    float gain=axis*(1.-.25/224.)/.25;
-    // Only opaque hits overlap. Do not charge twice for tinted glass.
-    float guard=.14*min(parentSize.z,1.5);
-    float low=max(0.,lo-guard*(1.+lo)),high=hi+guard*(1.+hi);
-    vec3 tap=cube(r,land.w,land.xyz,n);
-    if(land.w>=0.){
-        float parallax=(tap.z-SAMPLE(fixedDepth,tap.xy).r)*gain;
-        if(parallax>low && parallax<=high)return vec3(0.);
-    }
-    if(pose.w<0.)return vec3(1.);
-    if(region.y>0.)tap=cube(r,pose.w,pose.xyz,n);
-    vec4 moving=SAMPLE(posedDepth,tap.xy);
-    float d=(tap.z-moving.r)*gain;
-    if(d>low && d<=high)return vec3(1.-region.z);
-    float glass=(tap.z-moving.g)*gain;
-    if(shadow.y>0. && glass>lo && glass<=hi)
-        return mix(vec3(1.),vec3(floor(moving.b/256.),mod(moving.b,256.),moving.a)/255.,region.z);
-    return vec3(1.);
+    return sampleSegment(fixedDepth,posedDepth,land,pose,vec3(region.yz,shadow.y),
+                         .14*min(parentSize.z,1.5),v,n,s,k,lo,hi);
 }
 // Each parent texel stores the mean of its two neighboring angular bins.
 // Reconstruct the incoming sector only from compatible surface samples.
@@ -272,16 +251,7 @@ vec3 sourceOffset(float bin,vec3 v){
     if(level.w>=1.)uv.x+=.5*(mod(floor(bin*2./level.x),2.)-.5);
     if(level.w>=2.)uv.y+=.5*(mod(floor(bin*4./level.x),2.)-.5);
     if(level.w>=3.)uv.x+=.25*(mod(bin,2.)-.5);
-    if(region.y>0.)return vec3(6.*uv.x,0.,4.*light.w*uv.y);
-    // Concentric square-to-disk mapping, followed by an orthonormal
-    // frame with the least variation over downward rays.
-    bool x=abs(uv.x)>abs(uv.y);
-    float angle=x?.785398163*uv.y/uv.x:1.570796327-.785398163*uv.x/uv.y;
-    vec2 xy=vec2(cos(angle),sin(angle))*(x?uv.x:uv.y)*shadow.z;
-    vec3 axis=normalize(v);
-    if(axis.z>.9999)return vec3(xy,0.);
-    float d=dot(axis.xy,xy);
-    return vec3(xy-axis.xy*(d/(1.-axis.z)),d);
+    return emitterPoint(uv,v,region.y,shadow.z,light.w);
 }
 vec3 sector(vec2 cell,float bin,vec4 w,vec3 n,vec3 v){
     vec3 s=sourceOffset(bin,v);

@@ -5,19 +5,15 @@ namespace StardewPBR;
 
 // A view selects either a surface channel or a diagnostic in the live light pass.
 internal enum Inspection { RGB, Original, Normal, Metal, Roughness, Occlusion, Mesh, Height, Shadows, Reflections, Direct, Bounce, Send,
-    Emission, Interval0, Interval1, Interval2, Interval3, Coverage, Direction, Visibility, Error, CursorShadow, BounceDirection, Grid0, Grid1, Grid2, Grid3 }
+    CursorShadow, BounceDirection, Grid0, Grid1, Grid2, Grid3 }
 
 internal static class InspectionViews
 {
-    internal static bool ProbeGrid(this Inspection view)=>view is >=Inspection.Grid0 and <=Inspection.Grid3;
-    internal static bool StudyOnly(this Inspection view)=>view is >=Inspection.Emission and <=Inspection.Error;
+    internal static bool ProbeGrid(this Inspection v)=>v is >=Inspection.Grid0 and <=Inspection.Grid3;
     internal static string Label(this Inspection view)=>view switch {
-        Inspection.Emission=>"Emissive surfaces",Inspection.Coverage=>"Probe coverage",
-        Inspection.Direction=>"Incoming direction",Inspection.Visibility=>"Light visibility",
-        Inspection.Error=>"Reference error ×4",Inspection.CursorShadow=>"Cursor visibility",
+        >=Inspection.Grid0 and <=Inspection.Grid3=>"Projected grid "+(view-Inspection.Grid0),
+        Inspection.CursorShadow=>"Cursor visibility",
         Inspection.BounceDirection=>"Bounce direction",
-        >=Inspection.Grid0 and <=Inspection.Grid3=>"Probe grid "+(view-Inspection.Grid0),
-        >=Inspection.Interval0 and <=Inspection.Interval3=>"Cascade "+(view-Inspection.Interval0),
         Inspection.Occlusion=>"Ambient occlusion",Inspection.Mesh=>"Untextured mesh",
         Inspection.Bounce=>"Indirect light",Inspection.Send=>"Outgoing light",
         Inspection.Direct=>"Direct light",Inspection.Shadows=>"Sun shadows",
@@ -31,7 +27,7 @@ internal static class InspectionViews
         Inspection.Metal=>DisplayMode.Metalness,Inspection.Roughness=>DisplayMode.Roughness,
         Inspection.Occlusion=>DisplayMode.Occlusion,Inspection.Mesh=>DisplayMode.Mesh,_=>DisplayMode.Lit};
     internal static LightInspection Light(this Inspection view)=>view switch {
-        >=Inspection.Emission=>(LightInspection)((int)LightInspection.Emission+(view-Inspection.Emission)),
+        >=Inspection.CursorShadow=>(LightInspection)((int)LightInspection.CursorShadow+(view-Inspection.CursorShadow)),
         Inspection.Shadows=>LightInspection.Shadows,Inspection.Height=>LightInspection.Height,
         Inspection.Reflections=>LightInspection.Reflections,Inspection.Direct=>LightInspection.Direct,
         Inspection.Bounce=>LightInspection.Bounce,Inspection.Send=>LightInspection.Send,_=>LightInspection.Combined};
@@ -40,7 +36,7 @@ internal static class InspectionViews
         DisplayMode.Metalness=>Inspection.Metal,DisplayMode.Roughness=>Inspection.Roughness,
         DisplayMode.Occlusion=>Inspection.Occlusion,DisplayMode.Mesh=>Inspection.Mesh,
         _=>light switch {
-            >=LightInspection.Emission=>(Inspection)((int)Inspection.Emission+(light-LightInspection.Emission)),
+            >=LightInspection.CursorShadow=>(Inspection)((int)Inspection.CursorShadow+(light-LightInspection.CursorShadow)),
             LightInspection.Direct=>Inspection.Direct,LightInspection.Bounce=>Inspection.Bounce,
             LightInspection.Send=>Inspection.Send,LightInspection.Height=>Inspection.Height,
             LightInspection.Shadows=>Inspection.Shadows,LightInspection.Reflections=>Inspection.Reflections,
@@ -50,13 +46,11 @@ internal static class InspectionViews
 internal sealed record GraphicsDefaults
 {
     public RenderSettings Rendering {get;init;}=new();
-    // Only the explicit Save as Default command persists this session control.
-    public int IndirectPercent {get;init;}=100;
-    internal RenderSettings Effective=>Rendering with {IndirectPercent=IndirectPercent};
+    internal RenderSettings Effective=>Rendering;
     public AirMode Air {get;init;}=AirMode.Shafts;
     public AirSource Source {get;init;}
     internal static GraphicsDefaults Capture(RenderSettings settings,ShadowDevice? gpu,GraphicsDefaults before)=>
-        new(){IndirectPercent=settings.IndirectPercent,Rendering=settings with {Lab=new(),CompareRing=false,PreviewMinutes=null,SweepStart=null,Transition=null},
+        new(){Rendering=settings with {IsolateCeiling=false,IndirectPercent=100,PreviewMinutes=null,SweepStart=null,Transition=null},
             Air=gpu?.Air??before.Air,Source=gpu?.AirScope??before.Source};
 
     internal void Apply(ShadowDevice? gpu)
@@ -75,13 +69,13 @@ internal sealed record DeveloperSettings
     public int Version {get;init;}=1;
     public GraphicsDefaults Defaults {get;init;}=new();
     public Inspection[] Favorites {get;init;}={Inspection.RGB,Inspection.Normal,Inspection.Metal,Inspection.Roughness,Inspection.Occlusion};
-    internal Inspection Next(Inspection current,bool gpu,bool menu=false,bool lab=false)
+    internal Inspection Next(Inspection current,bool gpu,bool menu=false)
     {
         int index=Array.IndexOf(Favorites,current);
         for(int i=1;i<=Favorites.Length;i++)
         {
             var candidate=Favorites[(index+i)%Favorites.Length];
-            if((lab || !candidate.StudyOnly()) && candidate.Available(gpu) && (!menu || candidate!=Inspection.Mesh))return candidate;
+            if(candidate.Available(gpu) && (!menu || candidate!=Inspection.Mesh))return candidate;
         }
         return Inspection.RGB;
     }
@@ -93,7 +87,12 @@ internal sealed record DeveloperSettings
         using var stream=File.Exists(path)?File.OpenRead(path):
             typeof(Scene).Assembly.GetManifestResourceStream("StardewPBR.GraphicsDefaults");
         if(stream==null)return fallback;
-        var data=JsonSerializer.Deserialize<DeveloperSettings>(stream,format);
+        // Retired lab views may still be starred in an older preferences file.
+        var document=System.Text.Json.Nodes.JsonNode.Parse(stream);
+        if(document?["Favorites"] is System.Text.Json.Nodes.JsonArray favorites)
+            for(int i=favorites.Count-1;i>=0;i--)
+                if(!Enum.TryParse<Inspection>(favorites[i]?.ToString(),out _))favorites.RemoveAt(i);
+        var data=document.Deserialize<DeveloperSettings>(format);
         if(data is not {Version:1,Defaults.Rendering:not null,Favorites:not null})
             throw new InvalidDataException("Unknown or incomplete developer settings.");
         return data with {Favorites=data.Favorites.Distinct().ToArray()};

@@ -10,7 +10,7 @@ namespace StardewPBR;
 
 // This overlay leaves the active menu and camera alone. Mouse capture
 // lasts until physical release.
-internal sealed class DeveloperPanel
+internal sealed partial class DeveloperPanel
 {
     readonly IModHelper helper;
     readonly IMonitor monitor;
@@ -93,6 +93,7 @@ internal sealed class DeveloperPanel
     }
     void Close()
     {
+        ShowImage(LightImage.Off);
         open=nav.Compact=panelPress=HoldsPointer=OwnsClick=false;
         drag=null;thumbGrab=null;rows.Clear();
     }
@@ -118,7 +119,7 @@ internal sealed class DeveloperPanel
         }
         if(!open)return;
         OwnsClick=panelPress;
-        HoldsPointer=panelPress || !worldPress && Bounds.Contains(Pointer());
+        HoldsPointer=panelPress || !worldPress && (Bounds.Contains(Pointer()) || imageBounds.Contains(Pointer()));
     }
     void Slide(int x)
     {
@@ -130,6 +131,13 @@ internal sealed class DeveloperPanel
         if(!CanUse)return;
         bool click=e.Button is SButton.MouseLeft or SButton.MouseRight or SButton.MouseMiddle;
         var point=LiveLighting.OrbitPointer(e.Cursor);
+        if(click && open && !worldPress && imageBounds.Contains(point))
+        {
+            Consume();
+            HoldsPointer=OwnsClick=panelPress=true;
+            if(e.Button==SButton.MouseLeft)PickProbe(point);
+            return;
+        }
         if(click && (!open || worldPress || !panelPress && !Bounds.Contains(point))){worldPress=true;return;}
         if(e.Button==SButton.X || open && e.Button==SButton.Escape)
         {
@@ -145,12 +153,13 @@ internal sealed class DeveloperPanel
             if(e.Button==SButton.MouseLeft)Click(point);
             return;
         }
-        if(!live.GeometryEnabled)return;
+        if(e.Button==SButton.R){Consume();ToggleOrb();return;}
         if(e.Button is SButton.Q or SButton.C)
         {
             Consume();
+            ShowImage(LightImage.Off);
             Select(e.Button==SButton.Q?(live.ViewMode==Inspection.Original?Inspection.RGB:Inspection.Original):
-                prefs.Next(live.ViewMode,GpuComposite.Active,lab:IndoorLab && RenderSettings.Current.Lab.Enabled));
+                prefs.Next(live.ViewMode,GpuComposite.Active));
         }
         void Consume(){Consumed=e.Button;helper.Input.Suppress(e.Button);}
     }
@@ -163,8 +172,9 @@ internal sealed class DeveloperPanel
         else if(y<46)
         {
             if(x>=b.Width-Button){Close();return;}
-            if(x>=b.Width-2*Button){nav.Compact=true;return;}
+            if(x>=b.Width-2*Button){ShowImage(LightImage.Off);nav.Compact=true;return;}
             nav.Graphics=x>=(b.Width-2*Button)/2;
+            if(!nav.Graphics)ShowImage(LightImage.Off);
         }
         else if(y<Top)
         {
@@ -195,6 +205,7 @@ internal sealed class DeveloperPanel
             if(row.Section is { } section)
             {
                 nav.Toggle(section);
+                if(section==PanelSection.Images && !nav.Expanded(section))ShowImage(LightImage.Off);
                 Build();
                 int next=rows.FindIndex(index+1,r=>r.Section!=null);
                 nav.First=Layout.Reveal(index,(next<0?rows.Count:next)-1);
@@ -232,6 +243,7 @@ internal sealed class DeveloperPanel
     }
     void Reset()
     {
+        ShowImage(LightImage.Off);
         prefs.Defaults.Apply(GpuComposite.Device);
         live.SelectView(Inspection.RGB);
         live.RefreshControls();
@@ -302,94 +314,116 @@ internal sealed class DeveloperPanel
             ActionRow(site.Title,()=>Travel(()=>Visit(site)),page.ByTopic?site.Place:site.Topic);
     }
 
-    void LightingLab(RenderSettings settings,ShadowDevice gpu)
+    void Ceiling(RenderSettings s)
     {
-        var lamp=settings.Lab;
-        if(!Section(PanelSection.Lab,"Lighting lab",lamp.Enabled?lamp.Method.ToString():"Off"))return;
-        void Change(AreaLight next)
-        {
-            var s=RenderSettings.Current;
-            if(next==s.Lab)return;
-            RenderSettings.Current=s with {Lab=next};
-            if(!next.Enabled && live.ViewMode.StudyOnly())live.SelectView(Inspection.RGB);
-            live.RefreshControls();
-        }
-        ActionRow("Isolate emitter",()=>Change(lamp with {Enabled=!lamp.Enabled}),lamp.Enabled?"On":"Off");
-        if(!lamp.Enabled)return;
-        ActionRow("Integrator",()=>Change(lamp with {Method=(AreaMethod)(((int)lamp.Method+1)%4)}),
-            lamp.Method switch {AreaMethod.Center=>"Center point",AreaMethod.Sampled=>"16 samples",
-                AreaMethod.Reference=>"256 samples",_=>"Cascades"});
-        ActionRow("Emitter",()=>{
-            var shape=(AreaShape)(((int)lamp.Shape+1)%7);
-            Change(shape==AreaShape.Hearth?lamp with {Shape=shape,Width=12,Height=8}:lamp with {Shape=shape});
-        },
-            lamp.Shape switch {AreaShape.WindowMesh=>"Window mesh",AreaShape.Twin=>"Two panels",
-                AreaShape.Hearth=>"Live fireplace",_=>lamp.Shape.ToString()});
-        void Slider(string name,int current,int min,int max,string unit,Func<AreaLight,int,AreaLight> apply)=>
+        var lamp=s.Ceiling;
+        if(!Section(PanelSection.Lab,"Ceiling light",s.IsolateCeiling?"Isolated":lamp.Shape.ToString()))return;
+        void Change(CeilingLamp next)=>Set(RenderSettings.Current with {Ceiling=next});
+        ActionRow("Isolate ceiling light",()=>Set(s with {IsolateCeiling=!s.IsolateCeiling}),s.IsolateCeiling?"On":"Off");
+        if(!s.Fixtures && !s.IsolateCeiling)ActionRow("Fixture lights",()=>Set(s with {Fixtures=true}),"Enable");
+        ActionRow("Panel layout",()=>Change(lamp with {Grid=lamp.Grid%3+1}),$"{lamp.Grid} x {lamp.Grid}");
+        ActionRow("Emitter",()=>Change(lamp with {Shape=Next(lamp.Shape)}),lamp.Shape switch {
+            CeilingShape.Twin=>"Two strips",_=>lamp.Shape.ToString()});
+        void Slider(string name,int current,int min,int max,string unit,Func<CeilingLamp,int,CeilingLamp> apply)=>
             rows.Add(new(name,Value:current+unit,Fraction:(current-min)/(float)(max-min),
-                Slide:f=>Change(apply(RenderSettings.Current.Lab,min+(int)MathF.Round((max-min)*f)))));
-        if(lamp.Shape==AreaShape.WindowMesh)rows.Add(new("Glass pixels",Value:gpu.AreaPanes.ToString()));
-        else if(lamp.Shape!=AreaShape.Point)
+                Slide:f=>Change(apply(RenderSettings.Current.Ceiling,min+(int)MathF.Round((max-min)*f)))));
+        Slider("Panel size",lamp.Size,4,CeilingLamp.MaxSize," px",(a,v)=>a with {Size=v});
+        if(live.ReviewFrame?.World.CeilingRooms is {Length:>0} rooms)
         {
-            Slider("Width",lamp.Width,1,64," px",(a,v)=>a with {Width=v});
-            Slider("Height",lamp.Height,1,64," px",(a,v)=>a with {Height=v});
+            var sizes=rooms.Select(r=>r.FittedSize(lamp)).ToArray();
+            if(sizes.Min()<lamp.Size)
+                rows.Add(new("Fitted size",Value:sizes.Min()==sizes.Max()?$"{sizes.Min()} px":$"{sizes.Min()} - {sizes.Max()} px"));
         }
-        if(lamp.Shape is not (AreaShape.Hearth or AreaShape.WindowMesh))
-            Slider("Slide along wall",lamp.Offset,-48,48," px",(a,v)=>a with {Offset=v});
-        if(lamp.Shape==AreaShape.Hearth)
+        Slider("Room power",lamp.Power,0,CeilingLamp.MaxPower,"%",(a,v)=>a with {Power=v});
+        ActionRow("Color",()=>Change(lamp with {Tint=Next(lamp.Tint)}),lamp.Tint.ToString());
+        if(lamp.Tint==CeilingTint.Custom)
         {
-            if(!settings.Fixtures)ActionRow("Fixture lights",()=>Set(settings with {Fixtures=true}),"Enable");
-            else rows.Add(new("Fireplace",Value:"Use a lit hearth"));
+            Slider("Red",lamp.Red,0,255,"",(a,v)=>a with {Red=(byte)v});
+            Slider("Green",lamp.Green,0,255,"",(a,v)=>a with {Green=(byte)v});
+            Slider("Blue",lamp.Blue,0,255,"",(a,v)=>a with {Blue=(byte)v});
         }
-        Slider("Total power",lamp.Power,0,250,"%",(a,v)=>a with {Power=v});
-        ActionRow("Color",()=>Change(lamp with {Tint=(AreaTint)(((int)lamp.Tint+1)%4)}),lamp.Tint.ToString());
-        if(lamp.Tint==AreaTint.Custom)
-        {
-            Slider("Red",(int)MathF.Round(255*lamp.Custom.X),0,255,"",(a,v)=>a with {Custom=new(v/255f,a.Custom.Y,a.Custom.Z)});
-            Slider("Green",(int)MathF.Round(255*lamp.Custom.Y),0,255,"",(a,v)=>a with {Custom=new(a.Custom.X,v/255f,a.Custom.Z)});
-            Slider("Blue",(int)MathF.Round(255*lamp.Custom.Z),0,255,"",(a,v)=>a with {Custom=new(a.Custom.X,a.Custom.Y,v/255f)});
-        }
-        rows.Add(new("Indirect",Value:settings.IndirectLabel,Fraction:Math.Min(1,settings.IndirectPercent/600f),
-            Slide:f=>{RenderSettings.Current=RenderSettings.Current.AdjustIndirect((int)(600*f));live.RefreshControls();}));
-        if(!settings.CastShadows)rows.Add(new("Cast shadows",Value:"Off in Lighting"));
-        if(lamp.Method==AreaMethod.Reference || live.ViewMode==Inspection.Error)
-            rows.Add(new("Reference",Value:$"{gpu.ReferenceCount} / 256"));
-        if(lamp.Method==AreaMethod.Reference && live.ViewMode==Inspection.Error)
-            rows.Add(new("Compared to",Value:"16 samples"));
-        rows.Add(new("GPU · last solve",Value:gpu.AreaGpuMs>0?$"{gpu.AreaGpuMs:0.00} ms":"Unavailable"));
-        rows.Add(new("Settle time",Value:gpu.PendingLights?"Updating":$"{gpu.LightSettledMs} ms"));
-        rows.Add(new("Area memory",Value:$"{gpu.AreaBytes/1048576.0:0.0} MiB"));
-        rows.Add(new("Probe memory",Value:$"{gpu.ProbeBytes/1048576.0:0.0} MiB"));
-        rows.Add(new("Source probes",Value:gpu.AreaProbes.ToString("N0")));
-        rows.Add(new("Triangles",Value:gpu.AreaTriangles.ToString("N0")));
+    }
+    static T Next<T>(T current) where T:struct,Enum
+    {
+        var values=Enum.GetValues<T>();
+        return values[(Array.IndexOf(values,current)+1)%values.Length];
+    }
+    ProbeQuality? gridEdit;
+    void ProbeSettings(ShadowDevice gpu)
+    {
+        var active=gpu.Quality;
+        if(!Section(PanelSection.Grid,"Probe grid",$"{active.Face}px  {active.Density}  {active.Levels}L"))return;
+        var q=gridEdit??active;
+        ActionRow("Base face",()=>gridEdit=q with { Face=q.Face==16?1:q.Face*2 },$"{q.Face} x {q.Face}");
+        ActionRow("Probe density",()=>gridEdit=q with { Width=q.Width==256?32:q.Width*2 },q.Density);
+        ActionRow("Layers",()=>gridEdit=q with { Levels=q.Levels==8?3:q.Levels+1 },q.Levels.ToString());
+        rows.Add(new("Base nodes",Value:$"{q.Width} x {q.Width} x {q.Height}"));
+        if(q.Valid)rows.Add(new("Last face",Value:$"{q.LastFace} x {q.LastFace}"));
+        rows.Add(new("Grid with inspector",Value:$"{q.PeakBytes/1048576.0:N1} MiB"));
+        rows.Add(new("New grid budget",Value:$"{gpu.GridBudget>>20:N0} MiB"));
+        string? issue=q==active?null:q.Warning(gpu.TextureLimit,gpu.GridBudget);
+        if(issue!=null)rows.Add(new(issue,Value:"Blocked"));
+        else if(gpu.Resizing)rows.Add(new("Updating grid..."));
+        else if(q!=active)ActionRow("Apply grid",()=>{
+            gpu.RequestGrid(q);gridEdit=null;sitePick=null;ClearCube();live.RefreshControls();
+        },$"{q.Steps} slices");
+        else rows.Add(new(gpu.GridMessage??"Grid active",Value:$"{gpu.GridSteps} slices"));
+        ActionRow("Reset grid",()=>gridEdit=ProbeQuality.Standard,"4px  1x  7L");
+        rows.Add(new("Active probe memory",Value:$"{gpu.VolumeBytes/1048576.0:N1} MiB"));
+        rows.Add(new("Active GPU / sweep",Value:gpu.VolumeGpuMs is double t?$"{t:N0} ms":"Measuring"));
     }
     void Graphics()
     {
         var s=RenderSettings.Current;
         var gpu=GpuComposite.Device;
-        ActionRow("Live rendering",()=>Set(s with {Enabled=!s.Enabled}),On(s.Enabled));
-        if(!s.Enabled)return;
-        if(IndoorLab && s.Geometry3D && gpu!=null)LightingLab(s,gpu);
+        if(IndoorLab && gpu!=null)Ceiling(s);
+        if(gpu!=null)ProbeSettings(gpu);
+        if(gpu!=null && Section(PanelSection.Projected,"Projected grids","4 levels"))
+        {
+            for(int level=0;level<RadianceCascades.Levels;level++)
+            {
+                var view=Inspection.Grid0+level;
+                int spacing=4*RadianceCascades.Pitch(level);
+                rows.Add(new($"Grid {level}   {spacing} px",()=>{ShowImage(LightImage.Off);Select(view);},$"{RadianceCascades.Rays(level)} rays",
+                    Star:view,Selected:live.ViewMode==view));
+            }
+            ActionRow("Display",()=>{gpu.GridBlocked=!gpu.GridBlocked;live.RefreshControls();},
+                gpu.GridBlocked?"Blocked rays":"Radiance");
+            ActionRow("Probe markers",()=>{gpu.GridMarkers=!gpu.GridMarkers;live.RefreshControls();},On(gpu.GridMarkers));
+            ActionRow("Return to RGB",()=>{ShowImage(LightImage.Off);Select(Inspection.RGB);});
+        }
+
+        if(gpu!=null && Section(PanelSection.Images,"Probe images",gpu.Watching.Name()))
+        {
+            foreach(var source in Enum.GetValues<LightImage>())
+            {
+                if(source==LightImage.Ceiling && Game1.currentLocation?.IsOutdoors!=false)continue;
+                if(source>=LightImage.Window && !IndoorLab)continue;
+                if(source>=LightImage.Texture && Game1.currentLocation?.Name!="FarmHouse")continue;
+                rows.Add(new(source.Name(),()=>ShowImage(source),Selected:gpu.Watching==source));
+            }
+            if(gpu.Watching!=LightImage.Off)
+            {
+                if(gpu.Watching is not (LightImage.Texture or LightImage.Shadow) && gpu.Picture?.Sites?.Value!=SiteValue.Albedo)
+                {
+                    ActionRow("Image scale",NextScale,imageScale.ToString());
+                    if(imageScale==ImageScale.Enhanced)ActionRow("Image gain",()=>{imageGain=imageGain==32?1:imageGain*2;uploaded=null;},imageGain+"x");
+                }
+                if(gpu.Watching>=LightImage.Texture)ActionRow("Ground view",()=>closeUp=!closeUp,closeUp?"House":"Full Farm");
+            }
+        }
         if(Section(PanelSection.Views,"Inspection views",live.ViewMode.Label()))
         {
-            if(s.Geometry3D)ActionRow("Surface source",()=>SurfaceCursor.Inspect=!SurfaceCursor.Inspect,On(SurfaceCursor.Inspect));
-            foreach(var v in Enum.GetValues<Inspection>())
-                if(!v.ProbeGrid() && (!v.StudyOnly() || (IndoorLab && s.Geometry3D && s.Lab.Enabled)))
-                    rows.Add(new(v.Label(),()=>Select(v),!v.Available(gpu!=null)?"GPU required":"",Star:v,Selected:live.ViewMode==v));
+            ActionRow("Surface source",()=>SurfaceCursor.Inspect=!SurfaceCursor.Inspect,On(SurfaceCursor.Inspect));
+            foreach(var v in Enum.GetValues<Inspection>().Where(v=>!v.ProbeGrid()))
+                rows.Add(new(v.Label(),()=>{ShowImage(LightImage.Off);Select(v);},!v.Available(gpu!=null)?"GPU required":"",Star:v,Selected:live.ViewMode==v));
         }
-        if(Section(PanelSection.Scene,"Scene",s.Geometry3D?"3D":"2D"))
+        if(Section(PanelSection.Scene,"Scene"))
         {
             foreach(var f in Enum.GetValues<RenderFeature>())
-            {
-                string name=f switch {RenderFeature.Geometry=>"3D geometry",RenderFeature.Aperture=>"Aperture camera",
-                    RenderFeature.Fish=>"Visible fish",_=>"Soft shadows"};
-                rows.Add(new(name,s.Available(f)?()=>Set(s.Set(f,!s.On(f))):null,On(s.On(f))));
-            }
-            if(s.Geometry3D && gpu!=null)
-                ActionRow("Dynamic lighting audit",()=>live.InspectMotion=!live.InspectMotion,On(live.InspectMotion));
-            if(s.Geometry3D)ActionRow("Orbit water",live.ChangeWater,live.WaterLabel);
+                ActionRow(f==RenderFeature.Aperture?"Aperture camera":"Visible fish",()=>Set(s.Set(f,!s.On(f))),On(s.On(f)));
+            ActionRow("Orbit water",live.ChangeWater,live.WaterLabel);
         }
-        if(!s.Geometry3D)return;
         int? preview=s.TimeAt(LocalSky.Seconds);
         int minutes=preview??(int)Sky.Minutes(Game1.timeOfDay);
         string clockMode=s.Sweeping?"Auto":preview.HasValue?"Preview":
@@ -397,26 +431,11 @@ internal sealed class DeveloperPanel
         if(Section(PanelSection.Time,"Time of day",clockMode+" "+RenderSettings.Clock(minutes)))
         {
             rows.Add(new("Preview time",Value:RenderSettings.Clock(minutes),
-                Fraction:Math.Clamp((minutes-360)/1200f,0,1),Slide:f=>Set(RenderSettings.Current.WithTime(360+(int)(1200*f)))));
+                Fraction:Math.Clamp((minutes-360)/1200f,0,1),Slide:f=>Set(RenderSettings.Current.Scrub(360+(int)(1200*f),LocalSky.Seconds,LocalSky.GameMinutes))));
             ActionRow("Day and night",()=>Set(s.ToggleSweep(LocalSky.Seconds)),s.Sweeping?"Stop":"Auto");
             ActionRow("Use game clock",()=>Set(s.WithTime(null)),preview.HasValue?"":clockMode);
         }
-        if(gpu==null)rows.Add(new("Probe grids",Value:"GPU required"));
-        else if(Section(PanelSection.Probes,"Probe grids",live.ViewMode.ProbeGrid()?live.ViewMode.Label():"Cascades"))
-        {
-            for(int level=0;level<RadianceCascades.Levels;level++)
-            {
-                var view=Inspection.Grid0+level;
-                int spacing=4*RadianceCascades.Pitch(level);
-                rows.Add(new($"Grid {level}   {spacing} px",()=>Select(view),$"{RadianceCascades.Rays(level)} rays",
-                    Star:view,Selected:live.ViewMode==view));
-            }
-            ActionRow("Display",()=>{gpu.GridBlocked=!gpu.GridBlocked;live.RefreshControls();},
-                gpu.GridBlocked?"Blocked rays":"Radiance");
-            ActionRow("Probe markers",()=>{gpu.GridMarkers=!gpu.GridMarkers;live.RefreshControls();},On(gpu.GridMarkers));
-            ActionRow("Return to RGB",()=>Select(Inspection.RGB));
-        }
-        if(Section(PanelSection.Lighting,"Lighting","Indirect "+s.IndirectLabel))
+        if(Section(PanelSection.Lighting,"Lighting"))
         {
             if(gpu!=null)
             {
@@ -425,32 +444,49 @@ internal sealed class DeveloperPanel
                 rows.Add(new("Gain limit",Value:s.LevelLimit==0?"Off":$"{s.LevelLimit*.1f:0.0} EV",Fraction:s.LevelLimit/20f,
                     Slide:f=>Set(RenderSettings.Current with {LevelLimit=(int)MathF.Round(20*f)})));
             }
+            ActionRow("Light orb (R)",ToggleOrb,On(s.OrbEnabled));
+            rows.Add(new("Orb size",Value:s.OrbSizePercent+"%",Fraction:(s.OrbSizePercent-50)/150f,
+                Slide:f=>Set(RenderSettings.Current with {OrbSizePercent=50+5*(int)MathF.Round(30*f)})));
+            rows.Add(new("Orb brightness",Value:s.OrbBrightnessPercent+"%",Fraction:s.OrbBrightnessPercent/200f,
+                Slide:f=>Set(RenderSettings.Current with {OrbBrightnessPercent=5*(int)MathF.Round(40*f)})));
             rows.Add(new("Occlusion",Value:s.Occlusion+"%",Fraction:s.Occlusion/(float)RenderSettings.MaxOcclusion,
                 Slide:f=>Set(RenderSettings.Current.AdjustOcclusion((int)(f*RenderSettings.MaxOcclusion)))));
-            rows.Add(new("Indirect",Value:s.IndirectLabel,Fraction:s.IndirectPercent/(float)RenderSettings.MaxIndirect,
-                Slide:f=>Set(RenderSettings.Current.AdjustIndirect((int)(f*RenderSettings.MaxIndirect)))));
             ActionRow("Normal maps",()=>Set(s with {NormalMaps=!s.NormalMaps}),On(s.NormalMaps));
             ActionRow("Cast shadows",()=>Set(s with {CastShadows=!s.CastShadows}),On(s.CastShadows));
-            if(gpu!=null && s.On(RenderFeature.SoftShadows) && s.CastShadows && !(IndoorLab && s.Lab.Enabled))
-            {
-                ActionRow("Cursor shadows",()=>Set(s with {CompareRing=!s.CompareRing}),s.CompareRing?"16-point ring":"Cascades");
-                if(!s.CompareRing)rows.Add(new("Cursor depth",Value:$"{gpu.CursorFaces} faces"));
-            }
             ActionRow("Fixture lights",()=>Set(s with {Fixtures=!s.Fixtures}),On(s.Fixtures));
         }
-        if(gpu==null)rows.Add(new("Light in air",Value:"GPU required"));
-        else if(Section(PanelSection.Air,"Light in air",gpu.AirLabel))
+        if(gpu==null)rows.Add(new("Probes & air",Value:"GPU required"));
+        else if(Section(PanelSection.Probes,"Light in air",gpu.AirLabel))
         {
             ActionRow("Light in air",()=>{gpu.SetAir(Next(gpu.Air));live.RefreshControls();},gpu.AirLabel);
             ActionRow("Air light source",()=>{gpu.AirScope=Next(gpu.AirScope);live.RefreshControls();},gpu.AirScope.ToString());
         }
-        static T Next<T>(T current) where T:struct,Enum
+        if(gpu!=null && Section(PanelSection.Stats,"Performance",gpu.PendingLights?"Updating":"Settled"))
         {
-            var values=Enum.GetValues<T>();
-            return values[(Array.IndexOf(values,current)+1)%values.Length];
+            rows.Add(new("Probe submission",Value:$"{gpu.ProbeSubmitMs:0.00} ms"));
+            if(gpu.ProbeGpuMs is double elapsed)rows.Add(new("Last GPU update",Value:$"{elapsed:0.00} ms"));
+            rows.Add(new("Last probe settle",Value:gpu.ProbeSettleMs is long ms?$"{ms:N0} ms":"—"));
+            rows.Add(new("Pending patches",Value:$"{gpu.QueuedProbes:N0}"));
+            rows.Add(new("Oldest patch",Value:$"{gpu.OldestProbe} frames"));
+            rows.Add(new("Cascade passes",Value:$"{gpu.RadiancePasses:N0}"));
+            rows.Add(new("Ceiling solves",Value:$"{gpu.CeilingSolves:N0}"));
+            rows.Add(new("Probe memory",Value:$"{gpu.ProbeBytes/1048576.0:0.0} MiB"));
+            rows.Add(new("Volume + surfaces",Value:$"{gpu.VolumeBytes/1048576.0:0.0} MiB"));
+            rows.Add(new("Surface samples",Value:$"{gpu.SurfaceCount:N0}"));
+            rows.Add(new("Surface GPU share",Value:$"{gpu.SurfaceGpuBytes/1048576.0:0.0} MiB"));
+            rows.Add(new("Surface CPU arrays",Value:$"{gpu.SurfaceCpuBytes/1048576.0:0.0} MiB"));
+            rows.Add(new("Surface submission",Value:$"{gpu.SurfaceBuildMs:0.00} ms"));
+            rows.Add(new("Active cube faces",Value:$"{gpu.RetainedFaces:N0}"));
+            rows.Add(new("Bounce cycles",Value:$"{gpu.VolumeIterations:N0}"));
+            rows.Add(new("3D grid progress",Value:$"{gpu.GridProgress} / {gpu.GridSteps}"));
+            if(gpu.VolumeGpuMs is double compute)rows.Add(new("GPU per grid",Value:$"{compute:N0} ms"));
+            if(gpu.VolumeCycleMs is double cycle)rows.Add(new("Grid update time",Value:$"{cycle/1000:0.00} s"));
+            rows.Add(new("Fixture memory",Value:$"{gpu.FixtureBytes/1048576.0:0.0} MiB"));
+            rows.Add(new("Cursor depth",Value:$"{gpu.CursorFaces} faces"));
         }
         static string On(bool value)=>value?"On":"Off";
     }
+    void ToggleOrb()=>Set(RenderSettings.Current with {OrbEnabled=!RenderSettings.Current.OrbEnabled});
     void Set(RenderSettings next)
     {
         if(next==RenderSettings.Current)return;
@@ -466,6 +502,7 @@ internal sealed class DeveloperPanel
         if(nav.Graphics && !nav.Compact)Build();
         var b=Bounds;
         Point pointer=Pointer();
+        if(nav.Graphics && !nav.Compact)DrawImage(batch,b,pointer);
         void Fill(Rectangle box,Color color)=>batch.Draw(Game1.staminaRect,box,color);
         void Box(int x,int y,int width,int height,Color color)=>Fill(new(b.X+x,b.Y+y,width,height),color);
         bool Over(int x,int y,int w,int h)=>!worldPress && new Rectangle(b.X+x,b.Y+y,w,h).Contains(pointer);

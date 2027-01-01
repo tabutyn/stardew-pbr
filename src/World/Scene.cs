@@ -76,6 +76,7 @@ internal sealed class Cutout
         color[(Y-y-1)*Width+x-X+Width/2]=rgba;
     }
     public uint Pixel(int x,int y)=>color!=null && Covers(x,y)?color[(Y-y-1)*Width+x-X+Width/2]:0;
+    internal Material MaterialAt(int x,int y)=>SurfaceFinish(Pixel(x,y),Prop?.MetalAt(x-Left,Y-y)==true);
     internal Material SurfaceFinish(uint ink,bool metal)=>MachinePaint.Matte(Prop?.Design??Design.None)
         ?new Material(0,.97f):Scene.ReviewMaterial(Prop?.Kind??Kind.Farmer,ink,metal);
     public int Top {get;private set;}
@@ -257,7 +258,10 @@ internal sealed class Scene
     internal readonly RoomFinishes? RoomPaint;
     internal volatile Emitter[]? LiveEmitters;
     internal readonly Emitter[] WallLights=Array.Empty<Emitter>();
-    internal IEnumerable<Emitter> FixedLights=>WallLights.Concat(Frame.World.CeilingCenters.SelectMany(CeilingPanel.Samples));
+    internal readonly int WallHeight,CeilingHeight;
+    internal int PanelHeight=>CeilingHeight-CeilingPanel.Drop;
+    internal IEnumerable<Emitter> FixedLights=>WallLights.Concat(Frame.World.Panels(RenderSettings.Current.Ceiling).SelectMany(
+        panel=>CeilingPanel.Samples(panel,RenderSettings.Current.Ceiling,PanelHeight)));
     internal readonly WorldRenderer World;
     public readonly Terrain? Terrain;
     public readonly Reflections? Water;
@@ -729,7 +733,7 @@ internal sealed class Scene
         uint ink=actor.Pixel(x,y);
         if(ReviewLayers.IsMaterial(mode))
         {
-            var material=actor.SurfaceFinish(ink,actor.Prop?.MetalAt(x-actor.Left,actor.Y-y)==true);
+            var material=actor.MaterialAt(x,y);
             return ReviewLayers.MaterialColor(material,mode);
         }
         var face=actor.LocalNormal(x,y);
@@ -802,9 +806,14 @@ internal sealed class Scene
 
     public Scene(Frame frame):this(frame,null,null) {}
 
+    internal readonly bool RearOpen,FrontOpen;
     internal Scene(Frame frame,Terrain? solvedTerrain,Scene? previous)
     {
         Frame = frame;
+        int rise=Math.Max(frame.World.WallRise,frame.World.RoomTrim.Values.Select(t=>t.Height).DefaultIfEmpty().Max());
+        WallHeight=rise>0?rise:RoomTransport.Height;
+        bool building=frame.Indoors && (rise>0 || frame.World.CeilingRooms.Length>0);
+        CeilingHeight=WallHeight+(building?CeilingPanel.Clearance:0);
         if(frame.World.RoomParts.Count>0 || frame.World.RoomTrim.Count>0)
             RoomPaint=previous?.Frame.World==frame.World?previous.RoomPaint:new RoomFinishes(frame);
         Windows=WindowLight.Read(frame);
@@ -850,6 +859,13 @@ internal sealed class Scene
                 var foot=((wall.Left+wall.Right)/2-frame.Area.X,wall.Bottom-frame.Area.Y);
                 Proxies[id]=p with {Art=p.Art with {Level=lift,FurnitureFoot=foot}};
             }
+            RearOpen=WindowWalls.Fit(frame,Proxies,Windows,false);
+            FrontOpen=WindowWalls.Fit(frame,Proxies,frame.World.FrontGlass,true);
+        }
+        else
+        {
+            RearOpen=previous.RearOpen;
+            FrontOpen=previous.FrontOpen;
         }
         if(Terrain!=null)
         {

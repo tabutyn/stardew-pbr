@@ -299,7 +299,7 @@ internal sealed class OrbitLight
     }
     readonly Vector3 lamp;
     readonly Dictionary<(int,int),List<(Vector3 Position,float Energy)>> near;
-    readonly Dictionary<(int,int),List<(FixtureEmitter Light,int Post,bool Pulse,int Sign)>> nearbyFixtures;
+    readonly Dictionary<(int,int),List<(Emitter Light,bool Pulse)>> nearbyFixtures;
     internal bool Pulsing {get;private set;}
     readonly float power=1;
     readonly System.Collections.Concurrent.ConcurrentDictionary<(Vector3,int),WorldLight> local=new();
@@ -309,13 +309,18 @@ internal sealed class OrbitLight
     readonly List<(Emitter Light,bool Pulse)> emitters=new();
     internal void Emitters(GpuFrame target,float pulse,View? view=null)
     {
+        if(target.Isolated)return;
         target.LiveSources=options.Torches;
         target.Window=view;
-        target.CapturedCount=emitters.Count;
+        target.CapturedCount=0;
+        if(options.Torches)target.CaptureCeiling();
         foreach(var (light,animated) in emitters)
         {
+            // A cached fixture index can outlive a ceiling edit.
+            if(light.Ceiling)continue;
+            target.CapturedCount++;
             if(light.ReplacedLive)target.ReplaceableCount++;
-            float gain=animated?pulse:light.NightOnly?target.Sky.Night:1;
+            float gain=animated?pulse:light.Gain(target.Sky);
             target.CaptureFixture(gain==1?light:light with {Color=light.Color*gain});
         }
     }
@@ -332,7 +337,7 @@ internal sealed class OrbitLight
     readonly Lazy<WorldLight> shadows;
     WorldLight Prepare()=>scene.World.Lights(sky,options.CursorLight?lamp:null,moving);
 
-    internal float? PreviewMinutes=>sky.PreviewMinutes;
+    internal int? PreviewMinutes=>sky.PreviewMinutes;
     internal Vector3 Source=>lamp;
     OrbitLight(OrbitLight source,Cutout[] actors,float power,Sky sun,Vector3 position)
     {
@@ -421,12 +426,11 @@ internal sealed class OrbitLight
             var point=source.Point;
             float reach=source.Reach;
             emitters.Add((source,pulse));
-            var light=new FixtureEmitter(point,source.Color,reach,source.NightOnly);
             for(int y=(int)Floor((point.Y-reach)/64);y<=(int)Floor((point.Y+reach)/64);y++)
             for(int x=(int)Floor((point.X-reach)/64);x<=(int)Floor((point.X+reach)/64);x++)
             {
                 if(!nearbyFixtures.TryGetValue((x,y),out var cell))nearbyFixtures[(x,y)]=cell=new();
-                cell.Add((light,source.Exclude,pulse,source.Sign));
+                cell.Add((source,pulse));
             }
         }
     }
@@ -537,11 +541,12 @@ internal sealed class OrbitLight
             foreach(var light in lights)direct+=light.Energy*Point(p,n,owner,light.Position,Lighting.TorchReach,torch:true);
         var exposure=ambient+new Vector3(1,.60f,.29f)*direct;
         if(nearbyFixtures.TryGetValue(cell,out var forms))
-            foreach(var (light,post,pulse,sign) in forms)
+            foreach(var (light,pulse) in forms)
             {
+                int sign=light.Sign;
                 if(sign>=0 && sign==owner && ModelLights.JojaPanel(p.X-scene.Proxies[sign].Art.X,
                     p.Y-p.Z-scene.Proxies[sign].Art.Y))continue;
-                exposure+=light.Tint*(pulse?power:light.NightOnly?sky.Night:1)*Point(p,n,owner,light.Position,light.Reach,true,post);
+                exposure+=light.Color*(pulse?power:light.Gain(sky))*Point(p,n,owner,light.Point,light.Reach,true,light.Exclude);
             }
         return exposure;
     }

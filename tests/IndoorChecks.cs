@@ -65,6 +65,136 @@ internal static class IndoorChecks
             "aiming at the rear wall cap keeps the lantern above the hit on the continuous wall top");
     }
 
+    static void OpenWalls(Action<bool,string> check)
+    {
+        const int w=160,h=160;
+        var sprites=new[]{
+            new Sprite(Kind.Ground,0,0,w,h),
+            new Sprite(Kind.Ground,0,0,0,0),
+            new Sprite(Kind.Furniture,48,16,16,32,Design:Design.FurniturePanel),
+            new Sprite(Kind.Prop,48,0,16,16),
+            new Sprite(Kind.Prop,48,112,16,16)
+        };
+        var world=new WorldGeometry();
+        world.RoomTrim[3]=new(48,true);
+        world.RoomTrim[4]=new(48,false,Strip:new(0,8,16,South:8));
+        world.RoomParts[3]=new(RoomSprite.Get(new("towninterior",32,10)),3,0,"Front",Trim:world.RoomTrim[3]);
+        world.RoomParts[4]=new(RoomSprite.Get(new("towninterior",32,163)),3,7,"Front",Trim:world.RoomTrim[4]);
+        var courses=sprites.ToList();
+        for(int y=1;y<=3;y++)
+        {
+            var row=new RoomPiece(RoomSprite.Get(new("walls_and_floors",16,16)),3,y,"Back",new(16,16,144,64));
+            world.RoomParts[courses.Count]=row;
+            courses.Add(new(Kind.Prop,48,16*y,16,16,Design:Design.RoomWall,Level:row.Level));
+        }
+        sprites=courses.ToArray();
+        world.WallMounts[2]=new(16,16,144,64);
+        var paint=new Cutout(56,48,16,32);
+        world.Paint[2]=paint;
+        bool Glass(int x,int y)=>x>=2 && x<14 && y>=4 && y<26 && y!=16;
+        world.Fixtures[2]=new(FixtureLayout.Stock("(F)1614")!.Value,(_,_)=>0xffffffff,false,Glass);
+        var front=new Vector4[WindowLight.Stride];
+        front[0]=new(48,128,48,0);
+        var owners=new int[w*h];
+        for(int y=0;y<32;y++)
+        for(int x=0;x<16;x++)
+        {
+            paint.Paint(x+48,y+16,0xffffffff);
+            owners[(y+16)*w+x+48]=2;
+            if(Glass(x,y))front[1+y*16+x]=Vector4.One;
+        }
+        world.FrontGlass=new(front);
+        var room=new Scene(new Frame(w,h,new byte[w*h*3],owners,sprites,Array.Empty<Vector2>())
+            {Indoors=true,World=world});
+        check(room.FrontOpen && room.RearOpen,"the transmission mask opens the structural wall, trim and furniture together");
+        check(new[]{3,4}.All(id=>room.Proxies[id].Mesh!.WorldFaces.Count(f=>f.CastsShadow && f.Normal.Z>.99f)==2),
+            "window cuts retain the rear and front trim tops above the pane and crossbar");
+        check(room.WallHeight==48 && room.CeilingHeight==72 && room.PanelHeight==66,
+            "the wall caps, isolated lamp and ceiling have separate elevations");
+        var tall=new Scene(room.Frame with {World=new WorldGeometry {WallRise=64,CeilingRooms=new[]{new CeilingRoom(new(80,80),new(160,160))}}});
+        check(tall.CeilingHeight==88 && tall.FixedLights.Where(l=>l.Ceiling).All(l=>l.Point.Z==82) &&
+            ProbeLattice.Create(tall,tall.World.Landscape.Value).Span.Z==88,
+            "a higher course outside the crop raises the panel and probe ceiling together");
+        var chart=FrontWallChart.Read(room);
+        check(chart.Rows==12 && chart.Width==40 && chart.Samples.Sum(s=>s.W)*16==16*48-12*21 &&
+            chart.Samples.Where(s=>s.W>0).All(s=>s.Y==128) && chart.Samples.Any(s=>s.W is >0 and <1),
+            "the cutaway bounce chart preserves every solid texel, including the narrow window bar");
+        foreach(bool south in new[]{false,true})
+        {
+            var casters=room.World.Landscape.Value.Where(m=>south?m.Owner==4:m.Owner is 2 or 3 or >=5).ToArray();
+            var dir=south?Vector3.UnitY:-Vector3.UnitY;
+            var shadow=DepthField.Sun(default,casters,dir);
+            shadow.Software(casters);
+            bool match=true;
+            for(int v=0;v<32;v++)
+            for(int u=0;u<16;u++)
+                match&=shadow.Blocks(new(48.5f+u,96,47.5f-v))!=Glass(u,v);
+            check(match,$"bare triangles transmit both panes and block the crossbar without a discard shader, south={south}");
+        }
+
+        var center=new Vector2(120,48);
+        var light=new CeilingLamp {Power=125,Tint=CeilingTint.Custom,Red=93,Green=213,Blue=27};
+        var layouts=Enum.GetValues<CeilingShape>().Select(shape=>CeilingPanel.Samples(center,light with {Shape=shape}).ToArray()).ToArray();
+        check(layouts.All(set=>set.Length==1 && set.All(e=>e.Ceiling && e.Point.Z==room.PanelHeight) &&
+                  Vector3.Distance(set.Aggregate(Vector3.Zero,(sum,e)=>sum+e.Color),light.Color*1.25f)<1e-5f) &&
+              layouts.All(set=>new Vector2(set[0].Point.X,set[0].Point.Y)==center) &&
+              Enum.GetValues<CeilingShape>().Select(s=>new MountedPanel(center,24,1).Mask(s).Sum()).Distinct().Count()==layouts.Length &&
+              !CeilingPanel.Samples(center,light with {Power=0}).Any(),
+              "four distinct ceiling footprints conserve RGB power and power zero removes every source");
+        var floorTiles=(from y in Enumerable.Range(0,10) from x in Enumerable.Range(0,12)
+                        where y>=4 || x<3 select (X:x,Y:y)).ToHashSet();
+        var mount=CeilingPanel.Rooms(floorTiles,true).Single();
+        foreach(int n in new[]{1,2,3})
+        {
+            var setting=light with {Grid=n,Size=96};
+            var panels=mount.Place(setting).ToArray();
+            var sockets=panels.SelectMany(p=>CeilingPanel.Samples(p,setting,CeilingPanel.Height)).ToArray();
+            check(panels.Length==n*n && panels.Select(p=>p.Center.X).Distinct().Count()==n &&
+                panels.Select(p=>p.Center.Y).Distinct().Count()==n && sockets.Length==n*n &&
+                sockets.All(s=>floorTiles.Contains(((int)s.Point.X/16,(int)s.Point.Y/16))) &&
+                Vector3.Distance(sockets.Aggregate(Vector3.Zero,(sum,e)=>sum+e.Color),light.Color*1.25f)<1e-5f &&
+                panels.All(a=>panels.All(b=>a==b || Vector2.Distance(a.Center,b.Center)>=a.Size+3)),
+                $"{n} by {n} isolated panels stay separated, avoid the missing corner and share one room budget");
+        }
+        var bedroom=new CeilingRoom(new(96,120),new(160,144));
+        var array=bedroom.Place(new CeilingLamp {Grid=3,Size=96}).ToArray();
+        check(array.All(p=>p.Center.Y-p.Size*.5f>=CeilingPanel.Height && p.Center.Y+p.Size*.5f<=176) &&
+              array.Max(p=>p.Center.Y)-array.Min(p=>p.Center.Y)>70,
+              "a large three-by-three ceiling array clears wall trim while spanning the starter room");
+        var reference=new MountedPanel(new(64,64),24,1);
+        float total=reference.Density(light,1)*24*24;
+        check(reference.Density(light,1)*.16f is >.929f and <.931f && Enum.GetValues<CeilingShape>().All(shape=>
+            new[]{4,17,24,96}.All(d=>{
+                var small=reference with {Size=d,Share=1f/9};
+                return Math.Abs(9*small.Density(light with {Shape=shape},1)*small.Mask(shape).Sum()-total)<.01f;
+            })), "emitter surface radiance is referenced to direct irradiance and integrates to the same power for thin or split panels");
+        var block=new MeshBuilder();
+        block.Quad(new(0,16,0),new(32,16,0),new(32,16,16),new(0,16,16));
+        var land=new OutsideGround(8,8,new(0,0,1f/32,1f/32),Enumerable.Repeat(Vector4.One,64).ToArray())
+            {Casters=new[]{new ModelInstance(block.Finish(),default)},Scenery=Enumerable.Repeat(Vector4.One,64).ToArray()};
+        var morning=Sky.Interior with {WindowGround=Vector3.One,Direction=Vector3.Normalize(new(0,1,1))};
+        var east=land.Illuminate(morning,default,true);
+        var west=land.Illuminate(morning with {Direction=Vector3.Normalize(new(0,-1,1))},default,true);
+        check(east.Texels[19].W==0 && east.Texels[43].W==1 && west.Texels[19].W==1 && west.Texels[43].W==0 &&
+            land.Illuminate(morning,default,false).Texels[19].W==1,
+            "the roof shades the yard on the side opposite the sun and releases it when shadows are disabled");
+        var sky=morning with {WindowSky=new(.2f,.3f,.4f)};
+        check(LightImages.YardPixel(east,19,sky,LightImage.Texture)==new Vector4(1,1,1,0) &&
+            LightImages.YardPixel(east,19,sky,LightImage.Shadow)==default &&
+            LightImages.YardPixel(east,19,sky,LightImage.Yard)==new Vector4(.96f*sky.WindowSky,0) &&
+            LightImages.YardPixel(east,43,sky,LightImage.Yard)==new Vector4(.96f*(sky.WindowSky+sky.WindowGround),1),
+            "the ground inspector distinguishes map pigment, roof visibility, and sky in shade");
+        var sample=new Vector4(.3f,.18f,.11f,.6f);
+        check(Vector4.Distance(SurfaceRadiometry.SrgbArt(SurfaceRadiometry.LinearArt(sample)),sample)<1e-6f &&
+            SurfaceRadiometry.SrgbArt(new Vector4(.5f,.5f,.5f,1)).X is >.735f and <.736f,
+            "seasonal yard mip averages linear energy through translucent borders before sRGB encoding");
+        check(east.View(new(14,10,19),Vector3.UnitY,sky,14) is { } shaded &&
+            east.View(new(14,22,19),Vector3.UnitY,sky,14) is { } sunny &&
+            Vector3.Distance(shaded,255*SurfaceRadiometry.Camera(.96f*sky.WindowSky,0))<.001f &&
+            Vector3.Distance(sunny,255*SurfaceRadiometry.Camera(.96f*(sky.WindowSky+sky.WindowGround),0))<.001f,
+            "the view through the rear window applies the same yard illumination and camera response in sun and shade");
+    }
+
     static void FurnitureSupport(Action<bool,string> check)
     {
         const int size=96;
@@ -263,6 +393,7 @@ internal static class IndoorChecks
             "a cropped room seats flat art and deep sconces on the same authored wall plane");
         FurnitureSupport(check);
         FarmhouseWindow(check);
+        OpenWalls(check);
         Cutaway(check);
         StoneMantel(check);
 

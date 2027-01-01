@@ -64,6 +64,23 @@ vec3 cube(vec3 v,float slot,vec3 grid,vec3 plane) {
     return vec3(st,farDepth/(farDepth-.25)*(1.0-.25*invDepth)-.25*(.14+d/grid.z)/(d*d));
 }
 ";
+    internal const string ShadowFilter=@"// Filter the visibility of each tap separately. Filtering depth itself
+// would interpolate across holes in the mesh.
+vec3 transmitted(vec4 stored) {
+    return vec3(floor(stored.b/256.),mod(stored.b,256.),stored.a)/255.;
+}
+vec3 movingLight(vec4 stored,float receiver,float filtered) {
+    if(receiver>stored.r)return vec3(0.);
+    if(filtered>0. && receiver>stored.g)return transmitted(stored);
+    return vec3(1.);
+}
+vec3 solarLoss(vec4 depth,float receiver,float delta,float filtered) {
+    vec3 loss=vec3(depth.r<1.?smoothstep(.4*delta,1.25*delta,receiver-depth.r):0.);
+    if(filtered>0. && depth.g<1.)
+        loss=max(loss,(1.-transmitted(depth))*smoothstep(.4*delta,1.25*delta,receiver-depth.g));
+    return loss;
+}
+";
     internal const string Vertex=@"void main() {
         gl_Position=vec4(gl_VertexID==1?3.0:-1.0,gl_VertexID==2?3.0:-1.0,0.0,1.0);
     }";
@@ -74,26 +91,19 @@ uniform mat4 sunlightA, sunlightB;
 uniform vec3 stepXA, stepYA, stepXB, stepYB;
 uniform vec3 bias, eye, ambient, beam, sunDir, dims, patchOffset, skyRadiance;
 uniform vec3 filters;
-uniform vec3 areaFilm;
 uniform vec4 center; // cursor position and linear light gain
+uniform vec3 orb; // physical radius, luminous core radius, image stretch or zero
 uniform vec4 rect, params, localGrid, sunSize;
-uniform vec4 probeGrid; // retained size, art spacing, marker and blockage flags
-uniform vec3 lights[16];
-"+Lookup+Gather+WindowLight.Shader+@"
+uniform vec4 probeGrid;
+"+Lookup+Gather+WindowLight.Shader+SurfaceRadiometry.DisplayShader+@"
 uniform int count, fixedCount, reflectorCount, preview, crop, occlude, aoPercent, inspectAO, windowRoom;
+uniform vec4 ceilingSource; // count, elevation, reserved, footprint
+uniform vec3 panelColor;
+uniform vec4 panelCenters[32]; // center, fitted width, radiance per color unit
 vec4 field(vec2 p, float channel) {
     return SAMPLE(receivers,(p*vec2(6.0,1.0)+vec2(channel+.5,.5))/dims.xy);
 }
-// Filter the visibility of each tap separately. Filtering depth itself
-// would interpolate across holes in the mesh.
-vec3 transmitted(vec4 stored) {
-    return vec3(floor(stored.b/256.),mod(stored.b,256.),stored.a)/255.;
-}
-vec3 movingLight(vec4 stored,float receiver,float filtered) {
-    if(receiver>stored.r)return vec3(0.);
-    if(filtered>0. && receiver>stored.g)return transmitted(stored);
-    return vec3(1.);
-}
+"+ShadowFilter+@"
 vec3 sunShade(sampler2D tex,mat4 matrix,vec3 point,float delta,vec2 size,vec3 plane,vec3 dx,vec3 dy,float filtered) {
     if(delta<0.)return vec3(0.);
     vec3 q=(matrix*vec4(point,1.)).xyz*.5+.5;
@@ -116,10 +126,7 @@ vec3 sunShade(sampler2D tex,mat4 matrix,vec3 point,float delta,vec2 size,vec3 pl
         vec2 tap=uv+vec2(float(x)-2.,float(y)-2.);
         vec4 depth=SAMPLE(tex,tap/size);
         float receiver=q.z+dot(slope,tap-q.xy*size);
-        vec3 loss=vec3(depth.r<1.?smoothstep(.4*delta,1.25*delta,receiver-depth.r):0.);
-        if(filtered>0. && depth.g<1.)
-            loss=max(loss,(1.-transmitted(depth))*smoothstep(.4*delta,1.25*delta,receiver-depth.g));
-        shade+=wx[x]*wy[y]*loss;
+        shade+=wx[x]*wy[y]*solarLoss(depth,receiver,delta,filtered);
     }
     return shade/(total.x*total.y);
 }
@@ -199,18 +206,16 @@ void main() {
         vec3 material=SAMPLE(receivers,(uv+vec2(1.0,0.0))/dims.xy).xyz;
         float gain=1.0, shine=0.0;
         if(dot(norm.xyz,norm.xyz)>0.0) {
-            gain=0.0;
-            for(int i=0;i<count;i++) {
-                vec2 offset=(lights[i].xy-gl_FragCoord.xy*material.z)/center.z;
-                float fall=max(0.0,1.0-dot(offset,offset));
-                vec3 l=normalize(vec3(offset,.96));
-                float nl=max(0.0,dot(norm.xyz,l));
-                float spec=specular(norm.xyz,l,norm.w,material.x,nl);
-                float reflection=material.y>.5?min(.82,spec*.24):
-                    norm.w>.9?min(.47,spec*.14):min(.20,spec*.068);
-                gain+=min(1.0,.86+fall*nl*.16)/float(count);
-                if(material.x!=1.0)shine+=fall*(nl*.027+reflection)/float(count);
-            }
+
+            vec2 offset=(center.xyz.xy-gl_FragCoord.xy*material.z)/center.z;
+            float fall=max(0.0,1.0-dot(offset,offset));
+            vec3 l=normalize(vec3(offset,.96));
+            float nl=max(0.0,dot(norm.xyz,l));
+            float spec=specular(norm.xyz,l,norm.w,material.x,nl);
+            float reflection=material.y>.5?min(.82,spec*.24):
+                norm.w>.9?min(.47,spec*.14):min(.20,spec*.068);
+            gain=min(1.0,.86+fall*nl*.16);
+            if(material.x!=1.0)shine+=fall*(nl*.027+reflection);
         }
         MULT=vec4(vec3(mix(1.0,gain,dims.z)),1.0);
         ADD=vec4(vec3(1.0,.78,.52)*shine*dims.z,1.0);
@@ -265,19 +270,16 @@ void main() {
         ADD=vec4(vec3(visibility),1.);
         return;
     }
-    vec3 factor=ambient*visibility,shine=glow.xyz;
-    if(areaFilm.z>0.) {
-        vec4 result=SAMPLE(areaA,(p+.5)/areaFilm.xy);
-        if(inspectLight>=7 && inspectLight<=15) {
-            MULT=preview!=0?vec4(result.rgb,1.):vec4(0.,0.,0.,1.);
-            ADD=vec4(result.rgb,1.);
-            return;
-        }
-        factor+=result.rgb;
-        // Glow has a separate exposure from incident irradiance. Suppress
-        // the normal window glow when comparing the isolated source.
-        shine=mod(floor(result.a/vec3(1.,256.,65536.)),256.)*(660./255.);
+    vec4 contact=cameraReady!=0?SAMPLE(closeBounce,(p+.5)/vec2(dims.x/6.,dims.y)):vec4(0.);
+    if(contact.a!=0. && inspectLight>=1 && inspectLight<=3) {
+        // Direct, reflected and outgoing are all stored in linear units.
+        // Apply exactly the camera transform, with no artistic overlays.
+        vec3 result=displayRGB(contact.rgb);
+        MULT=preview!=0?vec4(result,1.):vec4(0.,0.,0.,1.);
+        ADD=vec4(result,1.);
+        return;
     }
+    vec3 factor=ambient*visibility,shine=glow.xyz;
     if(day>0.) {
         float tilt=clamp(.5+.5*n.z,0.,1.);
         vec3 fill=mix(vec3(1.13,.82,.67),vec3(.805,.928,1.12),tilt);
@@ -285,7 +287,7 @@ void main() {
     }
     vec3 sunlightMask=vec3(0.);
     float incidence=dot(n,sunDir);
-    if(dot(beam,beam)>0.0 && (incidence>0. || !actor)) {
+    if((contact.a==0. || inspectLight!=0) && dot(beam,beam)>0.0 && (incidence>0. || !actor)) {
         vec3 light=vec3(1.);
         if(occlude!=0) {
             // Small moving parts use their normal offset. On stationary
@@ -299,14 +301,11 @@ void main() {
         float facing=cliff?smoothstep(0.0,.125,dot(face.xyz,sunDir)):1.0;
         light*=throughPane(point,false);
         sunlightMask=light;
-        // A daylight patch in a dark room gets one stop of headroom.
-        // Apply it only to transmitted sunlight, before the window rolloff.
-        float exposure=windowRoom!=0 && panes>0?2.:1.;
-        factor+=light*beam*mix(vec3(1.),vec3(.935,.91,.86),day)*(max(0.0,incidence)*facing*exposure);
+        factor+=light*beam*mix(vec3(1.),vec3(.935,.91,.86),day)*(max(0.0,incidence)*facing);
         shine+=light*field(p,5.0).xyz;
     }
     // Reuse the receiver and both real shadow atlases in the same draw.
-    if(inspectLight>=4 && inspectLight<=15) {
+    if(inspectLight>=4 && inspectLight<=6) {
         vec3 result=vec3(sunlightMask);
         if(inspectLight==5)result=vec3(clamp(.16+point.z*params.x/128.,0.,1.));
         if(inspectLight==6) {
@@ -321,11 +320,10 @@ void main() {
     vec3 delta=(center.xyz-point)*units;
     vec3 diffuse=vec3(0.0),extra=vec3(0.0);
     if(count>0 && dot(delta,delta)<params.z*params.z && (actor || face.z<.999 || point.z<center.z)) {
-        for(int i=0;i<count;i++) {
-            vec3 ray=(lights[i]-point)*units;
-            float d2=dot(ray,ray);
-            float fall=1.0-d2/17689.0;
-            if(fall<=0.0 || d2<.0001)continue;
+        vec3 ray=delta;
+        float d2=dot(ray,ray);
+        float fall=1.0-d2/17689.0;
+        if(fall>0.0 && d2>=.0001) {
             float d=sqrt(d2);
             vec3 l=ray/d;
             float nl=max(0.0,dot(n,l));
@@ -333,11 +331,10 @@ void main() {
             vec3 passLight=vec3(1.);
             if(cursorField!=0)passLight=coverAt(p).rgb;
             else if(occlude!=0) {
-                vec3 uv=cube(-ray+face.xyz*(.12+d/params.w),float(i),vec3(count>1?4.:1.,bias.z,params.w),face.xyz);
-                if(uv.z>SAMPLE(areaA,uv.xy).r)continue;
-                passLight=movingLight(SAMPLE(areaB,uv.xy),uv.z,filters.y);
+                vec3 uv=cube(-ray+face.xyz*(.12+d/params.w),0.,vec3(1.,bias.z,params.w),face.xyz);
+                passLight=uv.z>SAMPLE(areaA,uv.xy).r?vec3(0.):movingLight(SAMPLE(areaB,uv.xy),uv.z,filters.y);
             }
-            if(inspectLight==16)cursorPass+=passLight/float(count);
+            if(inspectLight==7)cursorPass+=passLight;
             float energy=1.82*fall*sqrt(fall)/(1.0+d2/3800.0);
             float dull=actor?.14+.92*nl:(cliff?0.0:.10)+nl*(.94-.45*normal.w);
             float shineAmount=actor && normal.w==0.0?0.0:128.0*specular(n,l,normal.w,face.w,nl)*energy;
@@ -346,18 +343,18 @@ void main() {
                 float halo=max(0.0,1.0-dot(screen,screen)/92.0)*max(0.0,1.0-abs(d-18.0)/12.0);
                 shineAmount+=18.0*halo*halo;
             }
-            vec3 tint=passLight*vec3(1.0,.74,.43)*(center.w/float(count));
-            if(underground!=0)tint*=count>1?handFlux(float(i)):emissionProfile(point-lights[i],5.).rgb;
+            vec3 tint=passLight*vec3(1.0,.74,.43)*(center.w);
+            if(underground!=0)tint*=emissionProfile(point-center.xyz,5.).rgb;
             diffuse+=tint*dull*energy;
             extra+=tint*shineAmount;
         }
     }
-    if(inspectLight==16){
+    if(inspectLight==7){
         MULT=preview!=0?vec4(cursorPass,1.):vec4(0.,0.,0.,1.);
         ADD=vec4(cursorPass,1.);
         return;
     }
-    // Daylight reduces the cursor pool more than reflective glints.
+    // Retain headroom over bright outdoor albedo after the clock-adjusted gain.
     diffuse*=mix(1.,.49,day);
     extra*=mix(1.,.58,day*smoothstep(.12,.57,face.w));
     vec3 cursorDiffuse=diffuse,cursorSpec=extra;
@@ -369,15 +366,13 @@ void main() {
     float baked=0.;
     vec4 moment=vec4(0.);
     vec3 indirectAir=vec3(0.);
-    if(chart.z>0.) {
+    if(chart.z>0. && (contact.a==0. || airMode!=0)) {
         // Moving silhouettes can project over distant surfaces. Keep their
         // own world XY and use their physical support for the chart lookup.
         vec3 samplePoint=actor?vec3(point.xy,glow.w):point;
         vec3 plane=actor?vec3(0.,0.,1.):face.xyz;
         float cover;
         gatherLight(samplePoint,plane,spill,bounce,baked,moment,cover);
-        if(group.w>0. && !actor && indirectPercent!=0 && (inspectLight==0 || inspectLight==2))
-            bounce+=slimeReturn(point,plane,group,moment);
         if(actor)bounce*=1./(1.+max(0.,point.z-glow.w)*params.x*.035);
         // Diffuse light from the open sky travels through the same angular
         // intervals as surface bounce. Occluded directions contribute only
@@ -390,6 +385,23 @@ void main() {
         vec3 skyLight=skyRadiance*skyView*clamp(.5+.5*face.z,0.,1.);
         bounce+=skyLight;
         moment+=vec4(0.,0.,.5,1.)*dot(skyLight,vec3(.2126,.7152,.0722));
+        // Enclosed rooms start with their direct illumination. The chart
+        // sees across cutaway walls and overestimates their indirect term.
+        // Fade in just the measured return, leaving the sun and lamps live.
+        if(gridRoom!=0){bounce=vec3(0.);moment=vec4(0.);}
+        // Match the surface gather on the exposed side. Never apply the
+        // directional correction of the floor behind a body to its shirt.
+        if(volumeCount.x>0. && all(greaterThanEqual(point.xy,volumeRegion.xy)) &&
+           all(lessThan(point.xy,volumeRegion.zw))){
+            vec3 outside=point+face.xyz*.3/units;
+            float fieldWeight=previousGrid!=0?1.:volumePack.z;
+            bounce=mix(bounce,cubeContribution(outside,face.xyz),fieldWeight);
+            moment*=1.-fieldWeight;
+        }
+        // Translucent contact scatter is local and follows the moving body
+        // even while the next set of neighboring probes is being solved.
+        if(group.w>0. && !actor && indirectPercent!=0 && (inspectLight==0 || inspectLight==2))
+            bounce+=slimeReturn(point,plane,group,moment);
         // Scatter incident energy in the boundary layer before the
         // receiving surface applies its own material response.
         indirectAir=bounce;
@@ -415,6 +427,7 @@ void main() {
         float d2=dot(ray,ray),fall=1.0-d2/(source.w*source.w);
         if(fall<=0.0 || d2<.0001 || (ink.w>=0.0 && ink.w==color.w))continue;
         vec4 slots=entry(address+2.);
+        if(contact.a!=0. && slots.w==8.)continue;
         vec4 profile=vec4(1.,1.,1.,0.);
         if(underground!=0 && slots.w>=1.) {
             vec3 local=point-source.xyz;
@@ -427,7 +440,7 @@ void main() {
                 if(fract(slots.w)>0.)rgb/=entry(profileStart(kind)+85.).rgb;
                 vec3 fuel=rgb/max(.001,max(rgb.r,max(rgb.g,rgb.b)));
                 vec3 origin=sourceLocal(local,slots.w);
-                if(kind==2. && !actor && d2<64.)
+                if(kind==2. && !actor && d2<64. && contact.a==0.)
                     emission+=glassLight(origin)*fuel*min(1.,rgb.r)*172.;
                 if((kind==3. || kind==4.) && d2<6400.)
                     emission+=emitterView(origin,eye/units,kind)*fuel*min(1.,rgb.r)*166.;
@@ -492,8 +505,7 @@ void main() {
             if(!actor)extra+=color.rgb*128.0*specular(n,l,normal.w,face.w,nl)*energy;
         }
     }
-    // Display-only gain. Do not change the sending cells, source maps,
-    // direct term, or cascade history, including when the slider is zero.
+    // The test gain affects the receiver only. The playing view uses 100%.
     // Enclosed stone returns more of the fixtures' light. Only raise
     // measured indirect illumination, preserving dark unlit passages.
     bounce*=float(indirectPercent)*(underground!=0?.013:.01);
@@ -508,7 +520,7 @@ void main() {
         ADD=vec4(outgoing,1.);
         return;
     }
-    if(inspectLight==17){
+    if(inspectLight==8){
         vec3 dir=moment.w>.00001?.5+.5*moment.xyz/moment.w:vec3(0.);
         MULT=preview!=0?vec4(dir,1.):vec4(0.,0.,0.,1.);
         ADD=vec4(dir,1.);
@@ -519,6 +531,17 @@ void main() {
         ADD=vec4(bounce,1.);
         return;
     }
+    if(contact.a!=0. && inspectLight==0) {
+        // Diffuse and emission are already material-weighted. Only
+        // view-dependent reflections and overlay effects remain.
+        vec3 art=mod(floor((abs(contact.a)-1.)/vec3(1.,256.,65536.)),256.);
+        vec3 result=255.*displayRGB(contact.rgb+max(vec3(0.),extra+(contact.a<0.?vec3(0.):glow.xyz)+emission)/255.);
+        // Factor the final colour into the live multiply and additive
+        // targets without suppressing any native foreground detail.
+        factor=preview!=0?vec3(0.):min(vec3(1.),result/max(vec3(1.),art));
+        shine=max(vec3(0.),result-factor*art);
+    } else {
+    // Only unattached legacy receivers still need the shared blend targets.
     // Compress only overlapping fixture light. Preserve the hue, the
     // cursor, ambient exposure and highlight contrast of isolated lamps.
     vec3 localLight=diffuse-cursorDiffuse;
@@ -587,6 +610,13 @@ void main() {
         factor*=response;
         shine*=response;
     }
+    }
+    // The exterior has already been shaded in Farm coordinates. It is a
+    // view through the glass, never a light on the room's sender chart.
+    if(pos.w==1.25 && inspectLight==0) {
+        factor=vec3(0.);
+        shine=glow.rgb;
+    }
     if(airMode!=0 && inspectLight==0) {
         float above=actor?max(point.z-glow.w,0.):field(p,5.).w;
         vec4 air=lightInAir(point,units,above,indirectAir*float(indirectPercent)*.01,moment);
@@ -598,6 +628,46 @@ void main() {
         }
         factor*=air.a;
         shine=shine*air.a+255.*air.rgb;
+    }
+    // Trace toward the eye from the nearest visible receiver. Both
+    // cameras use physical units here. The lamp can pass behind a chair
+    // or skim a wall without painting its silhouette onto the foreground.
+    if(center.w>0. && orb.z>0. && inspectLight==0 && count>0) {
+        float along=dot(delta,eye);
+        vec3 perpendicular=delta-eye*along;
+        float r2=dot(perpendicular,perpendicular);
+        float chord2=orb.x*orb.x-r2;
+        if(chord2>0.) {
+            float halfChord=sqrt(chord2);
+            float visible=clamp(along+halfChord,0.,2.*halfChord);
+            // Compensate for the camera stretching native artwork in Y.
+            // Keep the physical chord for occlusion and a round image.
+            float v2=perpendicular.z*perpendicular.z/max(.0001,1.-eye.z*eye.z);
+            float radius=sqrt(r2+(orb.z*orb.z-1.)*v2);
+            float opacity=smoothstep(0.,1.65,visible)*(1.-smoothstep(orb.x-.4,orb.x,radius));
+            float core=1.-smoothstep(orb.y*.65,orb.x,radius);
+            vec3 body=mix(vec3(242.,100.,19.),vec3(255.,242.,172.),core);
+            factor*=1.-opacity;
+            shine=mix(shine,body*min(1.6,2.*center.w),opacity);
+        }
+    }
+    // The ceiling is normally a cutaway. Show its physical footprint
+    // only during isolation, using the same orthographic ray as the orb.
+    if(ceilingSource.x>0. && eye.z>.001 && point.z<ceilingSource.y && inspectLight==0) {
+        vec2 contact=point.xy+eye.xy*((ceilingSource.y-point.z)*params.x/eye.z);
+        for(int i=0;i<int(ceilingSource.x);i++) {
+            vec2 q=abs(contact-panelCenters[i].xy)*2./panelCenters[i].z;
+            float d=max(q.x,q.y);
+            if(ceilingSource.w==1.)d=max(q.x,q.y/.22);
+            if(ceilingSource.w==2.)d=max(q.x,abs(q.y-.30)/.18);
+            if(ceilingSource.w==3.)d=abs(length(q)-.59)/.18;
+            if(d<=1.) {
+                factor=vec3(0.);
+                vec3 radiance=panelColor*panelCenters[i].w;
+                shine=255.*displayRGB(radiance);
+                break;
+            }
+        }
     }
     if(preview!=0) {
         MULT=vec4((factor+shine)/255.0,1.0);ADD=vec4(0.0);return;

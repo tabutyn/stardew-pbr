@@ -123,12 +123,6 @@ internal sealed class ApertureRenderer : IDisposable
         Apply(world,scene.Frame.Reconstruction,square,strength);
     }
 
-    internal void ApplyPlane(RenderTarget2D world,float focus)
-    {
-        needsUpload|=map.UpdatePlane(focus);
-        Apply(world,Reconstruction.Game,false,1);
-    }
-
     internal void ApplyMenu(RenderTarget2D screen,MenuRelief menu,float focus,float strength)
     {
         needsUpload|=map.UpdateMenu(menu,focus);

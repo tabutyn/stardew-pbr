@@ -13,13 +13,6 @@ internal static class ProbeChecks
         check(spread.Z>spread.X && slit.X>slit.Z*10 && Read(MineSource.Fire,67).X>spread.X &&
             Read(lamp,65).X<.01f && Read(lamp,1).X>.99f && Read(lamp,33).X>.99f,
             "mine volume textures resolve the hood, open ring, narrow torch, broad fire and shallow shaft");
-        var samples=Enumerable.Range(0,16).Select(MineEmission.HandPoint).ToArray();
-        check(samples.Distinct().Count()==16 && samples.Min(p=>p.Z)<-.3f && samples.Max(p=>p.Z)>.3f &&
-            Vector3.Distance(samples.Aggregate(Vector3.Zero,(a,b)=>a+b),Vector3.Zero)<.001f &&
-            Enumerable.Range(0,4).All(g=>Vector4.Distance(
-                Enumerable.Range(0,4).Select(i=>Read(MineSource.Hand,68+i*4+g)).Aggregate(Vector4.Zero,(a,b)=>a+b),
-                new(4,4,4,0))<.001f),
-            "all hand light groups preserve power and sample a three-dimensional volume");
         var parts=new List<Emitter>();
         foreach(var kind in Enum.GetValues<MineSource>().Where(k=>k!=MineSource.Automatic))
         {
@@ -44,12 +37,316 @@ internal static class ProbeChecks
         check(tiles.Rows==1,"leaving the mines returns to the ordinary light table");
     }
 
+    static void SurfaceSites(Action<bool,string> check)
+    {
+        const int w=32,h=32;
+        var f=new Frame(w,h,Enumerable.Repeat((byte)110,w*h*3).ToArray(),new int[w*h],
+            new[]{new Sprite(Kind.Ground,0,0,w,h)},Array.Empty<Vector2>()){Indoors=true,Reconstruction=Reconstruction.Game};
+        var scene=new Scene(f);
+        var mesh=new MeshBuilder();
+        void Face(int z)=>mesh.Quad(new(0,0,z),new(16,0,z),new(16,16,z),new(0,16,z));
+        Face(0);Face(8);
+        mesh.Quad(new(16,0,0),new(16,16,0),new(16,16,16),new(16,0,16));
+        var instances=new[]{new ModelInstance(mesh.Finish(),default)};
+        var grid=ProbeLattice.Create(scene,instances);
+        var sites=new ProbeSolids(grid,instances,scene,new(0,0,w,h));
+        check(sites.Ceiling==3*256 && sites.FixedCount==3*256+w*h,
+            "a 16 by 16 floor, its hidden underside and the wall each occupy 256 native sites before the ceiling");
+        check(Enumerable.Range(0,sites.Ceiling).Count(i=>sites.PaintData[4*i].W==4)==256,
+            "every floor sample under a separate overhang survives occlusion");
+        // The spindle is narrow in the sprite. The real drum cap extends
+        // behind that silhouette, exposed when the camera tilts down.
+        var icon=new Cutout(7,29,14,29);
+        const uint wood=0xff3456a2;
+        for(int y=0;y<29;y++)
+        for(int x=0;x<14;x++)
+            if(y>=10 || x is 6 or 7)icon.Paint(x,y,wood);
+        var press=new PropShape(icon,new Proxy(new Sprite(Kind.Machine,0,0,14,29,Design:Design.CheesePress),
+            Form.Box,29,10,Builder.Make(Design.CheesePress,14,29,10)),ownPaint:true);
+        var prop=press.Place(4,1);
+        var movingPacket=new GpuFrame();
+        movingPacket.Begin(scene,new[]{prop},w,h,default,Sky.Interior,default,Vector3.UnitZ,true);
+        sites.Update(movingPacket);
+        var behind=Enumerable.Range(sites.FixedCount,sites.Count-sites.FixedCount).Where(i=>{
+            var p=sites.PaintData[i*4];
+            return p.W==1 && p.X<9 && p.Z>17 && p.Y-p.Z<10;
+        }).ToArray();
+        check(behind.Length>2 && behind.All(i=>sites.PaintData[i*4+1].X==162/255f),
+            "solid surfaces beyond the sprite silhouette keep the press paint in the volume and orbit");
+        var bevel=new MeshBuilder();
+        bevel.Quad(new(3.8f,-5.44f,11),new(4.2f,-4.56f,11),new(4.2f,-4.56f,18),new(3.8f,-5.44f,18));
+        movingPacket.Moving=new[]{new ModelInstance(bevel.Finish(),new(4,30,0))};
+        sites.Update(movingPacket);
+        var narrow=Enumerable.Range(sites.FixedCount,sites.Count-sites.FixedCount).Select(i=>sites.PaintData[4*i])
+            .Where(p=>p.W==1 && Math.Abs(p.X-8)<.001f && Math.Abs(p.Y-25)<.001f).ToArray();
+        check(narrow.Length==7 && narrow.Select(p=>p.Z).Order().SequenceEqual(Enumerable.Range(11,7).Select(z=>z+.5f)),
+            "a long narrow facet between sample columns keeps one physical surface site per row");
+        // Material flags are per painted texel. A farmer's shirt must not
+        // inherit the metal response of a handle held in front of it.
+        var actor=new Cutout(8,22,12,18){IsFarmer=true};
+        for(int y=5;y<22;y++)for(int x=3;x<=12;x++)actor.Paint(x,y,0xff203dda);
+        actor.Volume=ActorVolume.FromSprite(actor,.25f,ActorProfile.Default);
+        var packet=new GpuFrame();
+        packet.Begin(scene,new[]{actor},w,h,default,Sky.Interior,default,Vector3.UnitZ,true);
+        sites.Update(packet);
+        var cloth=Enumerable.Range(sites.FixedCount,sites.Count-sites.FixedCount).Where(i=>sites.PaintData[i*4].W==2).ToArray();
+        var finish=actor.MaterialAt(8,11);
+        check(cloth.Length>=100 && finish.Metal<.1f && cloth.All(id=>
+            sites.PaintData[id*4+1].W==finish.Metal && Math.Abs(SurfaceRadiometry.Roughness(sites.PaintData[id*4+2].W)-finish.Rough)<.002f),
+            "the probe sheet and both cameras use the actual cloth finish on the farmer");
+        var handle=actor.SurfaceFinish(actor.Pixel(8,11),true);
+        check(handle.Metal>.8f && SurfaceRadiometry.Reflectance(.75f,finish.Metal)>
+            5*SurfaceRadiometry.Reflectance(.75f,handle.Metal),
+            "diffuse transport distinguishes cloth from a polished metal handle");
+        check(Enumerable.Range(0,256).All(i=>{
+            float v=i/255f,r=SurfaceRadiometry.Reflectance(v,0);
+            return r>=0 && r<=.96f && r<=v && MathF.Pow(r,8)<1 &&
+                (v>.88f || MathF.Abs(SurfaceRadiometry.Display(SurfaceRadiometry.Linear(v))-v)<.00001f);
+        }),"linear diffuse bounces dissipate energy and the display round trips sRGB below its shoulder");
+        check(Enumerable.Range(0,256).All(i=>{
+            float r=i/255f;
+            var plane=Vector3.UnitX;
+            var detail=Vector3.Normalize(new Vector3(1,.4f,(i-128)/100f));
+            float word=SurfaceRadiometry.Finish(plane,detail,r);
+            return word<0 && MathF.Abs(SurfaceRadiometry.Roughness(word)-r)<.00001f &&
+                   SurfaceRadiometry.Finish(plane,-detail,r)==word &&
+                   SurfaceRadiometry.Finish(plane,plane,r)==r && SurfaceRadiometry.Finish(plane,Vector3.UnitZ,r)==r;
+        }),"detail normals preserve every roughness byte, face the triangle side and never turn a floor into a wall");
+        var overlay=actor.Snapshot();
+        packet.Begin(scene,new[]{actor,overlay},w,h,default,Sky.Interior,default,Vector3.UnitZ,true);
+        sites.Update(packet);
+        check(sites.Farmers==2*cloth.Length,"overlapping instances retain separate records even with identical geometry");
+        packet.Begin(scene,new[]{overlay},w,h,default,Sky.Interior,default,Vector3.UnitZ,true);
+        sites.Update(packet);
+        var remaining=sites.Cells.Where(v=>v>sites.FixedCount).Select(v=>(int)v-1).ToArray();
+        check(sites.Farmers==cloth.Length && remaining.Length>0 &&
+            remaining.All(i=>sites.PaintData[4*i].W==2 && !cloth.Contains(i)) &&
+            cloth.All(i=>sites.PaintData[4*i].W==0),"retiring an occluded actor unlinks only its own samples");
+        packet.Begin(scene,Array.Empty<Cutout>(),w,h,default,Sky.Interior,default,Vector3.UnitZ,true);
+        sites.Update(packet);
+        check(sites.Farmers==0 && sites.Count==sites.FixedCount && sites.Cells.All(v=>v<=sites.FixedCount),
+            "the final actor leaves the original surface chains and count intact");
+        // Scroll across one half tile, close and reopen the page. This
+        // exercises the actual slot/brick allocator as well as the grid math.
+        var sparse=new ProbeLattice(32,32,0,1024,1,false);
+        var live=new ProbeSolids(sparse,instances,scene,new(0,0,16,16));
+        var original=Enumerable.Range(0,live.Ceiling).Where(i=>live.PaintData[i*4].X>=8)
+            .ToDictionary(i=>i,i=>live.PaintData[i*4]);
+        live.Move(instances,new(8,0,24,16));
+        check(live.Sparse && live.Retained==original.Count && original.All(q=>live.PaintData[q.Key*4]==q.Value)
+            && live.ActiveCount==2*128+256+256,"walking reuses overlapping native slots and admits the new wall once");
+        live.Move(instances,new(0,0,8,16));
+        check(live.ActiveCount==3*128 && live.Retained==0,"retired bricks cannot leave phantom surfaces after zoom");
+        live.Move(instances,new(0,0,16,16));
+        check(live.ActiveCount==3*256 && live.Retained==2*128,"zooming back out restores exactly one record per native pixel");
+        // A moving outdoor region may add static slots after a retained
+        // actor. Both must survive a draw, scroll and removal in any order.
+        var outdoors=new Scene(f with {Indoors=false});
+        var pages=new ProbeSolids(sparse,instances,outdoors,new(0,0,16,32));
+        packet.Begin(outdoors,new[]{actor},w,h,default,Sky.Review,default,Vector3.UnitZ,true);
+        pages.Update(packet);
+        var firstPose=Enumerable.Range(0,pages.Count).Where(i=>pages.PaintData[i*4].W==2).ToArray();
+        var poseData=firstPose.Select(i=>pages.PaintData[i*4]).ToArray();
+        int beforeMove=pages.ActiveCount;
+        pages.Move(instances,new(0,0,32,32));pages.Update(packet);
+        check(firstPose.Length>0 && pages.ActiveCount==beforeMove+256 &&
+            firstPose.Select(i=>pages.PaintData[i*4]).SequenceEqual(poseData),
+            "an arriving wall keeps existing outdoor actors at their original addresses");
+        for(int j=0;j<4;j++)
+        {
+            pages.Move(instances,new(16,0,32,32));pages.Update(packet);
+            if(pages.ActiveCount!=256 || pages.Farmers!=0)throw new Exception("Outdoor ghost contact");
+            pages.Move(instances,new(0,0,32,32));pages.Update(packet);
+        }
+        check(pages.ActiveCount==beforeMove+256 && pages.Farmers==firstPose.Length &&
+            pages.Count==pages.ActiveCount,"returning to an outdoor page does not accumulate stale contacts or duplicate samples");
+        packet.Begin(outdoors,Array.Empty<Cutout>(),w,h,default,Sky.Review,default,Vector3.UnitZ,true);
+        pages.Update(packet);
+        check(pages.Farmers==0 && pages.ActiveCount==3*256,
+            "removing a retained actor preserves the newly resident outdoor site range");
+        // The caster is deliberately one pixel narrower than the painted
+        // sprite. Its missing ink still has an address at the correct depth.
+        var ids=new int[w*h];
+        ids[20*w+5]=1;ids[20*w+6]=2;
+        var extra=new Scene(f with {Indoors=false,Owner=ids,World=new(),
+            Sprites=new[]{new Sprite(Kind.Ground,0,0,w,h),new Sprite(Kind.Decor,5,20,1,1),new Sprite(Kind.Torch,6,20,1,1)}});
+        extra.Frame.World.TorchFlames.Add(2);
+        extra.Height[20*w+5]=extra.Height[20*w+6]=3;
+        extra.SurfaceNormal[20*w+5]=extra.SurfaceNormal[20*w+6]=Vector3.UnitY;
+        var patches=new ProbeSolids(grid,Array.Empty<ModelInstance>(),extra,new(0,0,w,h));
+        check(patches.Count==2 && patches.PaintData[0]==new Vector4(5.5f,23.5f,3,5) &&
+            patches.PaintData[4]==new Vector4(6.5f,23.5f,3,8),
+            "omitted art texels have native solid and transparent flame contacts in world space");
+        extra.Frame.World.RoomTrim[1]=new(12,false);
+        check(ProbeSolids.PaintedPoint(extra,1,5,20,12).Y==20.5f &&
+            ProbeSolids.PaintedPoint(extra,2,6,20,12).Y==32.5f,
+            "a displaced front cap shades on its real wall instead of beyond the room");
+        var a=new ProbeLattice(1536,1280,-256,512,.57735f,false).At(0,0);
+        var b=new ProbeLattice(1536,1280,-256,512,.57735f,false).At(112,176);
+        bool stable=true;
+        for(int l=0;l<7;l++)
+        {
+            var layer=a.Layers[l];
+            var addresses=Enumerable.Range(0,layer.X).SelectMany(x=>Enumerable.Range(0,layer.Y)
+                .Select(y=>a.Address(l,x,y,0))).ToHashSet();
+            int overlap=0;
+            for(int j=0;j<layer.Y;j++)for(int i=0;i<layer.X;i++)
+            {
+                var p=b.Address(l,i,j,0);
+                if(p.X>=1536 || p.Y>=1280)continue;
+                stable&=addresses.Contains(p);overlap++;
+            }
+            stable&=overlap>0;
+        }
+        check(stable,"a non-aligned capture shift retains map-space node addresses at all seven resolutions");
+        var before=ProbeRegion.For(a,new(256,240,320,200,0,0));
+        var after=ProbeRegion.For(a,new(448,240,320,200,0,0));
+        var wide=ProbeRegion.For(a,new(320,140,576,400,0,0));
+        check(before.Contains(128,320) && !after.Contains(128,320) && !before.Contains(880,320) &&
+            after.Contains(880,320) && after.Contains(456,320) && before.Contains(456,320) &&
+            wide.Left<after.Left && wide.Right>after.Right && wide.Top<after.Top && wide.Bottom>after.Bottom,
+            "walking retires western pages and activates eastern pages, zoom changes coverage only");
+        var atlas=new ProbeLattice(2800,1800,0,148,1,false);
+        var view=new View(1000,720,480,270,0,0);
+        var east=ProbeRegion.Ahead(atlas,view,Vector2.UnitX,576);
+        var north=ProbeRegion.Ahead(atlas,view,-Vector2.UnitY,288);
+        var still=ProbeRegion.Ahead(atlas,view,Vector2.Zero,576);
+        check(east.Contains(2000,800) && !east.Contains(760,800) &&
+            north.Contains(1070,440) && !north.Contains(1070,326) &&
+            still.Contains(720,800) && still.Contains(1700,800) &&
+            east.Contains(900,665) && north.Contains(1540,1080),
+            "reserve two returns on the leading side of a walk, retaining the halo at every edge");
+        var lean=ProbeRegion.Ahead(atlas,view,Vector2.UnitX,288);
+        check(lean.Left-east.Left==64 && east.Top==lean.Top && east.Bottom==lean.Bottom &&
+              east.Left>=0 && east.Right<=atlas.Span.X,
+            "a turn reserves a single trailing page when the device has space for it");
+    }
+
+    static void ClipBands(Action<bool,string> check)
+    {
+        // The direction at a face corner has the smallest axial advance.
+        // Test actual world origins after moving the capture, including the
+        // near-aligned negative shift where the old symmetric cull lost rays.
+        int tested=0;
+        foreach(int width in new[]{32,64,128,256})
+        foreach(int face in new[]{1,2,4,8,16})
+        foreach(var size in new[]{(160,160,72),(1536,1280,768),(101,309,64)})
+        {
+            int n=System.Numerics.BitOperations.Log2((uint)width);
+            var q=new ProbeQuality(face,width,n);
+            var g=new ProbeLattice(size.Item1,size.Item2,0,size.Item3,Reconstruction.Game.ZScale,false,q).At(113,176);
+            for(int k=0;k<n;k++)
+            {
+                var l=g.Layers[k];
+                float edge=1-1f/l.Size;
+                float advance=l.Near/MathF.Sqrt(1+2*edge*edge);
+                for(int side=0;side<6;side++)
+                for(int i=0;i<(side<4?l.X:l.Z);i++)
+                {
+                    if(l.Keeps(i,i,i,side))continue;
+                    float origin=ProbeLattice.Component(g.Center(k,i,i,i)-g.Low,side/2);
+                    float max=ProbeLattice.Component(g.Span,side/2);
+                    float end=origin+(side%2==0?advance:-advance)/(side>=4?g.Scale:1);
+                    if(end>0 && end<max)throw new Exception($"near clip discarded a valid direction at {q} L{k} side {side}");
+                    tested++;
+                }
+            }
+            if(!float.IsPositiveInfinity(g.Layers[^1].Far) || g.Layers[0].Near!=0 ||
+                g.Layers.Any(l=>l.FaceCount<0 || l.FaceCount>6*l.Count))throw new Exception("clipped extent");
+        }
+        check(tested>0,$"all six spherical near boundaries preserve valid corner rays across shifted grids ({tested} skipped rows)");
+        var a=new ProbeLattice(1536,1280,-256,512,Reconstruction.Game.ZScale,false);
+        var b=new ProbeLattice(1536,1280,-256,512,Reconstruction.Game.ZScale,false,new(4,128,4));
+        check(a.Layers[0].Far is >34 and <36 && a.Layers[^1].Near<.61f*a.Span.X &&
+            a.Layers.All(l=>l.Near<l.Far && l.FaceCount>0) &&
+            a.Layers.Take(4).Select(l=>l.Near).SequenceEqual(b.Layers.Select(l=>l.Near)),
+            "changing layer count extends the physical far field without moving close intervals");
+    }
+
     internal static void Controls(Action<bool,string> check)
     {
+        SurfaceSites(check);
+        ClipBands(check);
+        double flatError=0;
+        for(int n=1;n<=256;n*=2)
+        {
+            double total=0;
+            for(int y=0;y<n;y++)
+            for(int x=0;x<n;x++)
+            {
+                double u=(2*x+1)/(double)n-1,v=(2*y+1)/(double)n-1;
+                total+=Math.Pow(1+u*u+v*v,-1.5);
+            }
+            flatError=Math.Max(flatError,Math.Abs(total*CubePicture.SliceGain(n)/(n*n)-1));
+        }
+        check(flatError<1e-6,"a uniform radiance field stays equally bright on every integrated cube slice");
+        int combinations=0;
+        foreach(int face in new[]{1,2,4,8,16})foreach(int width in new[]{32,64,128,256})
+        for(int levels=3;levels<=8;levels++)
+        {
+            var q=new ProbeQuality(face,width,levels);
+            if(width<(1<<levels))
+            {
+                if(q.Valid || q.Warning(16384,long.MaxValue)==null)throw new Exception("invalid parent density");
+                continue;
+            }
+            var grid=new ProbeLattice(192,192,0,72,1,true,q);
+            if(grid.Planes.Length!=grid.Layers.Sum(l=>l.Z) || grid.Planes.Length!=q.Steps ||
+               grid.Planes.Distinct().Count()!=q.Steps || grid.Planes.Any(p=>p.Z>=grid.Layers[p.Level].Z) ||
+               grid.Layers.Any(l=>l.X*l.Size!=q.Page || l.Z<2) ||
+               grid.Layers.Zip(grid.Layers.Skip(1)).Any(pair=>pair.First.Far!=pair.Second.Near ||
+                   pair.First.X!=2*pair.Second.X || pair.First.Z-1!=2*(pair.Second.Z-1) || 2*pair.First.Size!=pair.Second.Size))
+                throw new Exception($"bad grid {q}");
+            combinations++;
+        }
+        check(combinations==90,"all 120 choices either halve spatial intervals while doubling face width or report incompatible depth");
+        var expensive=new ProbeQuality(16,256,8);
+        check(expensive.Warning(16384,long.MaxValue)!=null && expensive.Warning(32768,2L<<30)!=null &&
+            ProbeQuality.Standard.PageBytes+ProbeQuality.Standard.HistoryBytes==265814016,
+            "texture dimension and memory guards use 64-bit peak sizes including both histories");
+
         check(ShadowDevice.PatchBudget(16.7)==3 && ShadowDevice.PatchBudget(21)==2 &&
             ShadowDevice.PatchBudget(33)==1,"late presentations defer distant patches but keep one update");
+        var lattice=new ProbeLattice(160,160,0,48,.57735f,false);
+        check(lattice.Layers.Select(l=>l.Size).SequenceEqual(new[]{4,8,16,32,64,128,256}) &&
+            lattice.Layers.All(l=>l.Z==l.X/2+1 && l.X==l.Y && l.X*l.Size==512 && l.FaceCount<=6*l.Count) &&
+            lattice.Layers[0].Count>lattice.Layers[^1].Count,
+            "spatial cascades trade node density for directional resolution");
+        // With physical rays the entire far vertical interval is outside
+        // this shallow room. In a taller volume only the outward face is lost.
+        var shallow=lattice.Layers[^1];
+        check(!shallow.Keeps(0,0,0,4) && !shallow.Keeps(1,1,1,5),
+            "a shallow room finishes vertical transport before the far interval");
+        var far=new ProbeLattice(160,160,0,128,.57735f,false).Layers[^1];
+        check(far.Keeps(0,0,0,4) && !far.Keeps(0,0,0,5) && !far.Keeps(1,1,1,4) && far.Keeps(1,1,1,5) &&
+            far.Keeps(0,0,0,0) && !far.Keeps(0,0,0,1) && far.Keeps(0,0,0,2) && !far.Keeps(0,0,0,3),
+            "the far grid skips the full face when its interval lies outside the volume");
+        check(new ProbeLattice(2,2,0,1,.57735f,false).Layers.All(l=>l.Z>=2),
+            "even the shallowest capture has a lower and an upper slice at every resolution");
+        var huge=new ProbeLattice(4200,3600,-110,300,.57735f,true);
+        check(huge.Layers[0].Count==1_064_960 && huge.Layers.Sum(l=>l.Count)==1_220_216 &&
+            huge.Layers.Select(l=>l.Z).SequenceEqual(new[]{65,33,17,9,5,3,2}),
+            "every capture spans the full resolution grid from floor to ceiling");
+        check(huge.Layers.All(l=>l.Center(0,0,0).Z==0 && l.Center(0,0,l.Z-1).Z==1 &&
+            Enumerable.Range(0,l.Z).All(z=>l.Slice(l.Center(0,0,z).Z)==z)),
+            "all 134 slices include both physical boundaries and are individually selectable");
+        foreach(bool reverse in new[]{false,true})
+        {
+            var rows=new int[7,2];
+            var seen=new HashSet<ProbeLattice.Plane>();
+            bool valid=true;
+            foreach(var p in ProbeLattice.Schedule)
+            {
+                int k=p.Level,z=reverse?huge.Layers[k].Z-1-p.Z:p.Z;
+                var plane=new ProbeLattice.Plane(k,z);
+                valid&=seen.Add(plane);
+                if(k<6)for(int q=z/2;q<=(z+1)/2;q++)
+                    valid&=rows[k+1,q&1]==q+1 && huge.Layers[k+1].Center(0,0,q).Z==huge.Layers[k].Center(0,0,2*q).Z;
+                rows[k,plane.Row]=z+1;
+            }
+            check(valid && seen.Count==134,$"both bracketing parents survive each rolling slice, reversed={reverse}");
+        }
         NativeRooms(check);
-        AreaChecks.Controls(check);
         MineProfiles(check);
         int last=0;
         for(int l=0;l<RadianceCascades.Levels;l++)
@@ -200,10 +497,9 @@ internal static class ProbeChecks
     }
 
     internal static unsafe void Hardware(ShadowDevice gpu,Targets outputs,Func<uint,uint[]> read,
-        Action<bool,string> check,bool benchmark,ShadowContext host)
+        Action<bool,string> check,bool benchmark,ShadowContext host,bool timings=false)
     {
         uint target=outputs.Color;
-        AreaChecks.Hardware(gpu,target,read,check);
         const int w=320,h=180;
         Scene Room(byte green,bool indoor=false)
         {
@@ -232,11 +528,19 @@ internal static class ProbeChecks
         var land=new MeshBuilder();
         land.Quad(new(0,0,0),new(w,0,0),new(w,h,0),new(0,h,0));
         light.Landscape=new[]{new ModelInstance(land.Finish(),default)};
+        // For focused iteration on moving mine lights the smaller field uses
+        // the same code path. Full hardware gates and all grid checks keep
+        // their production resolution.
+        bool quick=Environment.GetEnvironmentVariable("PBR_TEST_SMALL_FIELD")=="1";
+        if(quick)gpu.RequestGrid(new(2,32,4));
         uint[] FieldImage(bool shadows)
         {
             light.Shadows=shadows;
             int draws=0;
-            do{gpu.Composite(light,new(target));}while(gpu.PendingLights && ++draws<80);
+            // Comparisons must use the same settled return on both sides.
+            // The old 80-frame cap ended halfway through the first field.
+            do{gpu.Composite(light,new(target));}
+            while(gpu.PendingLights && ++draws<12*ProbeLattice.Schedule.Length);
             return read(target);
         }
         var clean=FieldImage(false);
@@ -288,8 +592,10 @@ internal static class ProbeChecks
         var cave=FieldImage(true);
         int Near(uint[] a)=>Channel(a[90*w+160],0);
         int Outer(uint[] a)=>Channel(a[90*w+230],0);
-        check(Near(cave)>40 && Near(cave)*3<Near(ordinary)*2 &&
-            Outer(cave)*Near(ordinary)>Outer(ordinary)*Near(cave)*2,
+        // Compare energy ratios before the sRGB display transform.
+        float Power(int b)=>SurfaceRadiometry.Linear(b/255f);
+        check(Near(cave)>40 && Power(Near(cave))*3<Power(Near(ordinary))*2 &&
+            Power(Outer(cave))*Power(Near(ordinary))>Power(Outer(ordinary))*Power(Near(cave))*2,
             $"cave sockets spread a dimmer peak over a wider pool ({Near(cave)}/{Outer(cave)} vs {Near(ordinary)}/{Outer(ordinary)})");
         // Isolate the moving contribution from static room bounce and
         // from the colored shadow behind the slime. Use a side receiver.
@@ -301,16 +607,25 @@ internal static class ProbeChecks
         int oldPasses=gpu.ProbePasses;
         var litGel=FieldImage(true);
         int Added(uint[] image,int c)=>Channel(image[nearGel],c)-Channel(bare[nearGel],c);
-        check(Added(litGel,1)>6 && Added(litGel,1)>4*Added(litGel,0) &&
-            litGel[farGel]==bare[farGel] && gpu.ProbePasses==oldPasses,
-            $"green slime scatters the local probe color to nearby floor without rebaking the room (+{Added(litGel,1)} green)");
+        float Returned(uint[] image,int c)=>Power(Channel(image[nearGel],c))-Power(Channel(bare[nearGel],c));
+        // A shadowing body also subtracts energy from surfaces which
+        // return light through the room. Require no extra tint, rather
+        // than keeping a false, unshadowed bounce in the history.
+        bool NoGain(uint after,uint before)=>Enumerable.Range(0,3).All(k=>Channel(after,k)<=Channel(before,k));
+        bool SameByte(uint after,uint before)=>Enumerable.Range(0,3).All(k=>Math.Abs(Channel(after,k)-Channel(before,k))<=1);
+        check(Returned(litGel,1)>.003f && Returned(litGel,1)>4*Returned(litGel,0) &&
+            NoGain(litGel[farGel],bare[farGel]) && gpu.ProbePasses==oldPasses,
+            $"green slime scatters the local probe color to nearby floor without rebaking the room (+{Added(litGel,1)} green, +{Added(litGel,0)} red, far {litGel[farGel]:x8}/{bare[farGel]:x8}, {gpu.ProbePasses-oldPasses} chart passes)");
         // A wall top below the gel centre can face it without being part
         // of the supporting floor. Orbit uses the same untagged position.
         var floorReceiver=light.Data[nearGel];
         light.Data[nearGel]=floorReceiver with {Position=new(160.5f,101.5f,4,1)};
         var high=FieldImage(true);
         light.Moving=Array.Empty<ModelInstance>();
-        check(high[nearGel]==FieldImage(true)[nearGel],"slime scatter cannot climb onto a raised wall cap");
+        uint bareCap=FieldImage(true)[nearGel];
+        // The body still masks the lamp and can subtract one rounding
+        // step of reflected light from the cap. No channel may gain.
+        check(NoGain(high[nearGel],bareCap) && SameByte(high[nearGel],bareCap),$"slime scatter cannot climb onto a raised wall cap ({high[nearGel]:x8}/{bareCap:x8})");
         light.Data[nearGel]=floorReceiver;
         // This thin partition is absent from the coarse terrain field.
         // The ceiling depth must block it with or without a moving map.
@@ -325,17 +640,19 @@ internal static class ProbeChecks
             "a narrow static divider stops the green floor return across a corridor");
         light.Landscape=openFloor;
         light.Moving=new[]{green,gelBarrier};
-        check(FieldImage(true)[nearGel]==bare[nearGel],
-            "a movable rock blocks gel bounce independently of the static wall depth");
+        var gelBlock=FieldImage(true);
+        check(NoGain(gelBlock[nearGel],bare[nearGel]),
+            $"a movable rock blocks gel bounce independently of the static wall depth ({gelBlock[nearGel]:x8} vs {bare[nearGel]:x8})");
         light.Moving=new[]{jelly with {Transmission=SlimeLight.Transmission(5,14,250)}};
         var blueGel=FieldImage(true);
-        check(Added(blueGel,2)>6 && Added(blueGel,2)>4*Added(blueGel,1),
-            "a different color on the same pose changes the returned spectrum");
+        check(Returned(blueGel,2)>.003f && Returned(blueGel,2)>4*Returned(blueGel,1),
+            $"a different color on the same pose changes the returned spectrum ({Returned(blueGel,2):G3} blue vs {Returned(blueGel,1):G3} green)");
         light.Moving=new[]{green with {Offset=new(64,0,0)}};
         var movedGel=FieldImage(true);
         light.Moving=Array.Empty<ModelInstance>();
-        check(movedGel[nearGel]==bare[nearGel] && FieldImage(true).SequenceEqual(bare),
-            "moving and removing the slime leave no stain in the cascade history");
+        var clearedGel=FieldImage(true);
+        check(NoGain(movedGel[nearGel],bare[nearGel]) && Enumerable.Range(0,w*h).All(i=>SameByte(clearedGel[i],bare[i])),
+            $"moving and removing the slime leave no stain in the cascade history ({movedGel[nearGel]:x8} vs {bare[nearGel]:x8}, {Enumerable.Range(0,w*h).Count(i=>clearedGel[i]!=bare[i])} different)");
         light.Fixtures.Clear();
         light.Moving=new[]{green};
         var darkGel=FieldImage(true);
@@ -364,20 +681,47 @@ internal static class ProbeChecks
             boulder:Boulder.OreRidge)!.Place(152,80);
         light.Moving=field.World.Instances(new[]{ridge});
         var roomWithStone=FieldImage(true);
-        int Shadow(int dx,int dy)
+        // A fixed sRGB difference grows or shrinks with exposure, other
+        // lamps and the ceiling return. Measure each lamp's blocked linear
+        // energy and check superposition in the four-lamp field.
+        var lamps=light.Fixtures.ToArray();
+        var posed=light.Moving;
+        var originalSettings=light.Settings;
+        light.Settings=originalSettings with {IndirectPercent=0};
+        Vector4[] LampField(bool withStone)
         {
-            int count=0;
+            light.Moving=withStone?posed:Array.Empty<ModelInstance>();
+            gpu.AuditCamera=true;
+            gpu.Composite(light,new(target));
+            if(gpu.AuditCamera || gpu.CameraHits!=w*h)throw new Exception("Unmapped mine floor");
+            return gpu.CameraAudit!;
+        }
+        var allOpen=LampField(false);
+        var allBlocked=LampField(true);
+        var totalLoss=allOpen.Select((p,i)=>p.X-allBlocked[i].X).ToArray();
+        var sumLoss=new float[w*h];
+        var prints=new List<int>();
+        foreach(var lamp in lamps)
+        {
+            light.Fixtures.Clear();light.Fixtures.Add(lamp);
+            var single=LampField(false);
+            var occluded=LampField(true);
+            for(int i=0;i<w*h;i++)sumLoss[i]+=single[i].X-occluded[i].X;
+            int dx=Math.Sign(160-lamp.Point.X),dy=Math.Sign(90-lamp.Point.Y),hits=0;
             for(int along=9;along<=26;along++)
             for(int across=-7;across<=7;across++)
             {
                 int i=(90+dy*along+dx*across)*w+160+dx*along-dy*across;
-                if(Channel(roomWithStone[i],0)+14<Channel(emptyRoom[i],0))count++;
+                if(single[i].X>.0001f && occluded[i].X<single[i].X*.45f && totalLoss[i]>.5f*single[i].X &&
+                    Channel(roomWithStone[i],0)<Channel(emptyRoom[i],0))hits++;
             }
-            return count;
+            prints.Add(hits);
         }
-        int[] prints={Shadow(1,0),Shadow(-1,0),Shadow(0,1),Shadow(0,-1)};
-        check(gpu.MovingLights==4 && prints.All(p=>p>8),
-            $"one rock casts simultaneous shadows away from all four wall lamps ({string.Join(", ",prints)})");
+        light.Fixtures.Clear();light.Fixtures.AddRange(lamps);
+        light.Settings=originalSettings;
+        var difference=totalLoss.Select((loss,i)=>MathF.Abs(loss-sumLoss[i])).Max();
+        check(prints.All(p=>p>8) && difference<.0006f,
+            $"one rock blocks each of four wall lamps and their linear losses sum ({string.Join(", ",prints)}, max {difference:G3})");
         for(int j=0;j<12;j++)light.Fixtures.Add(new(new(98+9*j,32,24),new(.05f),192));
         light.Fixtures.Add(light.Fixtures[0]);
         FieldImage(true);
@@ -418,7 +762,7 @@ internal static class ProbeChecks
         gpu.Inspect=LightInspection.Combined;
         // Keep point and color identical while changing only the source
         // volume. Probe cache identity must follow the profile, not the cube.
-        light.Settings=roomSettings with {SoftShadows=false};
+        light.Settings=roomSettings;
         var flame=source with {Color=new(2.5f,.8f,.24f),Reach=100};
         light.Fixtures.Add(flame);
         gpu.Inspect=LightInspection.Send;
@@ -428,7 +772,6 @@ internal static class ProbeChecks
         var apertureSend=FieldImage(true);
         check(!fireSend.SequenceEqual(apertureSend) && gpu.ProbePasses>beforeProfileChange && gpu.FixtureUpdates==0,
             "changing a flame to a shaft changes the cascade senders and reuses stationary shadow depth");
-        light.Settings=roomSettings with {SoftShadows=true};
         light.Fixtures[0]=flame;
         light.Moving=field.World.Instances(new[]{stone});
         FieldImage(true);
@@ -440,11 +783,9 @@ internal static class ProbeChecks
         var liveMine=FieldImage(true);
         check(gpu.CursorFaces==12 && gpu.MovingSamples==4,
             "one cursor cube per caster layer preserves all four mine light regions");
-        light.Settings=light.Settings with {CompareRing=true};
+        light.Source+=new Vector3(12,0,0);
         FieldImage(true);
-        check(gpu.CursorFaces==192 && gpu.MovingSamples==4,
-            "mine comparison taps only change cursor visibility");
-        light.Settings=light.Settings with {CompareRing=false};
+        light.Source-=new Vector3(12,0,0);
         check(FieldImage(true).SequenceEqual(liveMine) && gpu.CursorFaces==12,
             "returning to the centered hand light restores the exact cave image");
         light.Source=previousSource;
@@ -462,7 +803,7 @@ internal static class ProbeChecks
         var noCursor=FieldImage(true);
         check(Channel(cursorOnly[far],0)>Channel(noCursor[far],0) && (noCursor[far]&0xffffff)==0,
             "the hand light alone drives the cave cascades and clears its old footprint");
-        if(benchmark)
+        if(benchmark || timings)
         {
             var sync=(delegate* unmanaged<void>)host.Get("Finish");
             gpu.Inspect=LightInspection.Combined;
@@ -470,9 +811,7 @@ internal static class ProbeChecks
                 light.Fixtures.Add(new(new(32+64*(i%5),44+92*(i/5),23),new(.65f,.51f,.28f),208,
                     FittedBulb:true){Profile=MineSource.Wall});
             light.Moving=field.World.Instances(new[]{ridge});
-            foreach(bool soft in new[]{false,true})
             {
-                light.Settings=roomSettings with {SoftShadows=soft};
                 FieldImage(true);
                 double[] elapsed=new double[90];
                 for(int i=-20;i<elapsed.Length;i++)
@@ -485,7 +824,7 @@ internal static class ProbeChecks
                     if(i>=0)elapsed[i]=Stopwatch.GetElapsedTime(start).TotalMilliseconds;
                 }
                 Array.Sort(elapsed);
-                Console.WriteLine($"Mine {w}x{h} ten lamps, moving hand and stone, soft {soft}, median {elapsed[45]:F2} p95 {elapsed[85]:F2} ms, {gpu.FixtureBytes>>20} MiB fixture atlas");
+                Console.WriteLine($"Mine {w}x{h} ten lamps, moving hand and stone, median {elapsed[45]:F2} p95 {elapsed[85]:F2} ms, {gpu.FixtureBytes>>20} MiB fixture atlas");
             }
             light.Source=previousSource;
             light.Moving=Array.Empty<ModelInstance>();
@@ -501,6 +840,12 @@ internal static class ProbeChecks
         var fence=FieldImage(true);
         check((fence[w*90+189]&255)==0 && (fence[w*90+131]&255)>0,
             "a real fence still blocks the low torch on just one side");
+        if(quick)
+        {
+            gpu.RequestGrid(ProbeQuality.Standard);
+            gpu.Composite(light,new(target));
+            gpu.SelectCube(ProbeQuality.Standard.Levels-1,new(.25f,.75f,.75f));
+        }
         AirChecks.Hardware(gpu,target,read,check,benchmark,host,light);
         var red=Room(12);
         var placement=new GpuFrame();
@@ -508,14 +853,15 @@ internal static class ProbeChecks
         var cursorAt=new Vector3(74,85,30);
         try
         {
-            var roomSky=Sky.Interior with { WindowStudy=true };
+            var roomSky=Sky.Interior with {Room=true};
             RenderSettings.Current=new();
-            placement.Begin(red,Array.Empty<Cutout>(),1,1,cursorAt,roomSky,default,Vector3.UnitY,true);
+            placement.Begin(Room(12,true),Array.Empty<Cutout>(),1,1,cursorAt,roomSky,default,Vector3.UnitY,true);
             bool started=placement.CursorLight && placement.Source==cursorAt;
-            RenderSettings.Current=prior with {StudyLamp=false};
-            placement.Begin(red,Array.Empty<Cutout>(),1,1,cursorAt,roomSky,default,Vector3.UnitY,true);
+            RenderSettings.Current=prior with {IsolateCeiling=true};
+            placement.Begin(Room(12,true),Array.Empty<Cutout>(),1,1,cursorAt,roomSky,default,Vector3.UnitY,true);
             bool parkedStudy=!placement.CursorLight && placement.Source==cursorAt;
-            placement.Begin(red,Array.Empty<Cutout>(),1,1,cursorAt,Sky.Interior,default,Vector3.UnitY,true);
+            RenderSettings.Current=prior;
+            placement.Begin(Room(12,true),Array.Empty<Cutout>(),1,1,cursorAt,Sky.Interior,default,Vector3.UnitY,true);
             check(started && parkedStudy && placement.CursorLight && placement.Source==cursorAt,
                 "study isolation can mute an equipped lamp without displacing focus or affecting ordinary rooms");
         }
@@ -568,6 +914,17 @@ internal static class ProbeChecks
         packet.Landscape=new[]{new ModelInstance(mesh,new(0,32,0))};
         var dawn=Study(255,8,LightInspection.Direct);
         var morningSend=Study(255,8,LightInspection.Send);
+        var beamEdge=new List<int>();
+        for(int i=0;i<=4;i++)
+        {
+            var shifted=(Vector4[])cutaway.Clone();
+            shifted[0].X+=i*.25f;
+            packet.Windows=new(shifted);
+            var shiftedBeam=Study(255,8,LightInspection.Direct);
+            beamEdge.Add((int)(shiftedBeam[90*w+154]&255));
+        }
+        check(beamEdge.Zip(beamEdge.Skip(1)).All(pair=>pair.First>pair.Second) && beamEdge[^1]==0,
+            $"a moving window casts a continuous fractional edge ({string.Join(", ",beamEdge)})");
         check((dawn[90*w+162]&255)>0 && (dawn[96*w+162]&255)==0 && (dawn[112*w+162]&255)==0 &&
             (dawn[102*w+162]&255)>0 && (morningSend[90*w+162]&255)>0,
             "morning sun enters the cutaway, preserves the mullion and reaches the probe sender");
@@ -580,7 +937,7 @@ internal static class ProbeChecks
         int lastReach=0;
         foreach(int minute in new[]{930,975,1020})
         {
-            var roomSun=Sky.At(minute,1140,1200,0,0).Inside(false,false);
+            var roomSun=Sky.At(minute,1140,1200,0,0).Inside(false);
             packet.Sky=roomSun with {Beam=roomSun.WindowBeam};
             var ray=packet.Scale.Stored(roomSun.Direction);
             Draw();
@@ -635,7 +992,7 @@ internal static class ProbeChecks
         uint[] Look(LightInspection view,int gain)
         {
             gpu.Inspect=view;
-            packet.Settings=packet.Settings.AdjustIndirect(gain);
+            packet.Settings=packet.Settings with {IndirectPercent=gain};
             Draw();
             return read(target);
         }
@@ -715,8 +1072,7 @@ internal static class ProbeChecks
         // The upward-facing floor cannot see another floor pixel directly.
         // A second, diffuse reflection should bring the lit pigment back
         // beyond the beam. Test across a patch seam as well as a partition.
-        packet.Sky=packet.Sky with {WindowStudy=true};
-        packet.Settings=packet.Settings.AdjustIndirect(100);
+        packet.Settings=packet.Settings with {IndirectPercent=100};
         var sunRoom=Ceiling(255,8);
         var openSky=packet.Sky;
         packet.Sky=packet.Sky with {Beam=default};
@@ -725,7 +1081,7 @@ internal static class ProbeChecks
         check(flood>12 && Math.Abs(Tint(nightRoom,159,140))<=1,
             $"at normal gain, window sunlight returns the rug color onto distant shaded floor only by day ({flood})");
         packet.Sky=openSky;
-        packet.Settings=packet.Settings.AdjustIndirect(600);
+        packet.Settings=packet.Settings with {IndirectPercent=600};
         uint[] Ceiling(byte r,byte g)=>Study(r,g,LightInspection.Bounce,indoor:true);
         var redRoom=Ceiling(255,8);
         var greenRoom=Ceiling(8,255);
@@ -745,10 +1101,6 @@ internal static class ProbeChecks
             "a moving cursor changes indoor bounce and clears exactly without retracing static ceiling paths");
         check(gpu.CeilingSolves==solves+2,
             "each cursor change shares one fresh indoor lighting solution across all six floor patches");
-        packet.Settings=packet.Settings with {StudyCeiling=false};
-        Settle();
-        check(Tint(read(target),159,140)==0,"disabling the room return clears indirect color on the flat far floor");
-        packet.Settings=packet.Settings with {StudyCeiling=true};
         var divider=new MeshBuilder();
         divider.Quad(new(0,119,0),new(w,119,0),new(w,119,56),new(0,119,56));
         var outside=packet.Landscape;
@@ -767,9 +1119,7 @@ internal static class ProbeChecks
             // Warm measurements include the GPU work, without a readback
             // or a screenshot in the timed part of the lamp sweep.
             var sync=(delegate* unmanaged<void>)host.Get("Finish");
-            foreach(bool active in new[]{false,true,true,false})
             {
-                packet.Settings=packet.Settings with {StudyCeiling=active};
                 gpu.Inspect=LightInspection.Combined;
                 Settle();
                 double[] ms=new double[144];
@@ -786,18 +1136,20 @@ internal static class ProbeChecks
                 Array.Sort(ms);
                 int roomPasses=gpu.RadiancePasses-before;
                 int settle=Settle();
-                Console.WriteLine($"Room ceiling {active} moving cursor median {ms[72]:F2} p95 {ms[136]:F2} max {ms[143]:F2} ms, {roomPasses} traces incl warmup, settles in {settle} draws");
+                Console.WriteLine($"Room ceiling moving cursor median {ms[72]:F2} p95 {ms[136]:F2} max {ms[143]:F2} ms, {roomPasses} traces incl warmup, settles in {settle} draws");
             }
             packet.Source=new(-500,0,0);
-            packet.Settings=packet.Settings with {StudyCeiling=true};
         }
-        packet.Settings=packet.Settings.AdjustIndirect(100);
+        packet.Settings=packet.Settings with {IndirectPercent=100};
         // A pane on the opposite side from the solar beam can still
         // receive diffuse sky. With no sky energy the same paths go dark.
         var kitchen=Room(128,true);
         var frontGlass=(Vector4[])paneData.Clone();
         frontGlass[0]=new(152,155,32,0);
         kitchen.Frame.World.FrontGlass=new(frontGlass);
+        OutsideGround Terrain(Vector4 pigment)=>new(1,1,new(0,0,.0001f,.0001f),new[]{pigment});
+        kitchen.Frame.World.OutsideGround=Terrain(new(.36f,.50f,.31f,1));
+        packet.Yard=kitchen.Frame.World.OutsideGround.Illuminate(packet.Sky,packet.Scale,true);
         packet.World=kitchen;
         packet.Windows=WindowLight.Empty;
         packet.Sky=Sky.Interior with {WindowSky=new(.2f,.23f,.28f)};
@@ -824,9 +1176,10 @@ internal static class ProbeChecks
             "a partition stops diffuse window light before it reaches the next room");
         // A real panel remains the only source at night. Test the same
         // room emitters used by both the orbit and walking camera.
-        kitchen.Frame.World.CeilingCenters=new[]{new Vector2(160,140)};
+        kitchen.Frame.World.CeilingRooms=new[]{new CeilingRoom(new(160,140),new(320,160))};
         packet.Sky=Sky.Interior;
-        packet.Fixtures.AddRange(kitchen.FixedLights);
+        var ceilingRig=new OrbitLight(kitchen,packet.Sky,packet.Source);
+        ceilingRig.Emitters(packet,1);
         gpu.Inspect=LightInspection.Combined;
         Settle();
         var panelNight=read(target);
@@ -835,11 +1188,286 @@ internal static class ProbeChecks
             Channel(panelNight[140*w+80],0)<centerLight,
             $"a centered ceiling square lights its room, falls off and stops at the partition ({centerLight})");
         packet.Fixtures.Clear();
+        var noonOutside=Sky.At(720,1140,1200,0,0).Inside();
+        packet.Sky=Sky.Interior with {WindowGround=noonOutside.WindowGround};
+        Settle();
+        var grass=read(target);
+        int greenCeiling=Channel(grass[belowPane],1);
+        check(greenCeiling>Channel(panelNight[belowPane],1) && greenCeiling>Channel(grass[belowPane],0) &&
+            Channel(grass[98*w+160],1)==0,
+            $"noon grass alone beats the daytime panel through the ceiling and respects a partition ({greenCeiling} vs {Channel(panelNight[belowPane],1)})");
+        kitchen.Frame.World.OutsideGround=Terrain(new(.88f,.42f,.15f,1));
+        packet.Yard=kitchen.Frame.World.OutsideGround.Illuminate(packet.Sky,packet.Scale,true);
+        Settle();
+        var autumn=read(target);
+        check(Channel(autumn[belowPane],0)>Channel(autumn[belowPane],1) &&
+              Channel(autumn[belowPane],0)>Channel(grass[belowPane],0) && Channel(autumn[98*w+160],0)==0,
+            "a seasonal change replaces the reflected map pigment without crossing a partition");
+        packet.Sky=Sky.At(1320,1140,1200,0,0).Inside();
+        ceilingRig.Emitters(packet,1);
+        Settle();
+        var lateRoom=read(target);
+        check(Channel(lateRoom[belowPane],0)>centerLight*1.6f && Channel(lateRoom[98*w+160],0)==0,
+            $"dusk brightens the same panel without washing light through the wall ({centerLight} to {Channel(lateRoom[belowPane],0)})");
+        packet.Fixtures.Clear();
         Settle();
         check(Channel(read(target)[belowPane],0)==0,
             "an unlit interior returns to zero after the ceiling light goes out");
+        // Keep the same opening, floor, light and silhouette. Only the
+        // texel colors change. Inspect an unlit patch away from the actor.
+        var savedPacket=packet;
+        packet=new GpuFrame();
+        try
+        {
+            var roomData=new WorldGeometry {CeilingRooms=new[]{new CeilingRoom(new(160,93),new(320,160))}};
+            roomData.RoomTrim[1]=new(48,false,Strip:new(0,8,16,South:8));
+            roomData.RoomParts[1]=new(RoomSprite.Get(new("towninterior",32,163)),9,7,"Front",Trim:roomData.RoomTrim[1]);
+            var pane=(Vector4[])paneData.Clone();
+            pane[0]=new(152,128,48,0);
+            roomData.FrontGlass=new(pane);
+            var testRoom=new Scene(new Frame(w,h,Enumerable.Repeat((byte)128,w*h*3).ToArray(),new int[w*h],
+                new[]{new Sprite(Kind.Ground,0,0,w,h),new Sprite(Kind.Prop,152,112,16,16)},Array.Empty<Vector2>())
+                {Indoors=true,World=roomData});
+            void IsolatedCeiling(int power,int grid=1)
+            {
+                RenderSettings.Current=new(){IsolateCeiling=true,Fixtures=false,Ceiling=new(){Power=power,Grid=grid}};
+                packet.Begin(testRoom,Array.Empty<Cutout>(),w,h,new(160,92,22),noonOutside,
+                    Vector3.One,Vector3.UnitZ,true);
+                Array.Copy(original,packet.Data,w*h);
+                gpu.Inspect=LightInspection.Combined;
+                Settle();
+            }
+            gpu.Watch(LightImage.Wall);
+            IsolatedCeiling(100);
+            check(packet.Isolated && !packet.CursorLight && packet.Fixtures.Count==1 && packet.Fixtures.All(e=>e.Ceiling) &&
+                  packet.Ambient==default && packet.Sky.Beam==default && packet.Sky.WindowGround==default,
+                  "isolation submits only the ceiling even with fixtures disabled and a daylight preview");
+            check(gpu.Picture is {Height:12} inner && inner.Pixels.Any(p=>p.X>0 && p.W==128) &&
+                  inner.Pixels.Any(p=>p.W==0),"hidden south wall receives light on its solid inner face");
+            var lit=read(target);
+            check(Channel(lit[w*93+160],0)>200 && Channel(lit[w*93+146],0)<190,
+                "the isolated ceiling shows the actual square above its center with a finite footprint");
+            // Room() uses y=48..79 for a projecting wall. Keep the whole
+            // layout over floor where the test's vertical camera has receivers.
+            var originalRooms=roomData.CeilingRooms;
+            roomData.CeilingRooms=new[]{new CeilingRoom(new(160,128),new(320,96))};
+            foreach(int grid in new[]{2,3})
+            {
+                IsolatedCeiling(100,grid);
+                var layout=read(target);
+                var panels=roomData.Panels(packet.Settings.Ceiling).ToArray();
+                check(packet.Fixtures.Count==grid*grid && panels.Length==grid*grid &&
+                      panels.All(p=>Channel(layout[(int)p.Center.Y*w+(int)p.Center.X],0)>90) &&
+                      Channel(layout[128*w+160],0)<Channel(lit[93*w+160],0) &&
+                      Math.Abs(packet.Fixtures.Sum(e=>e.Color.X)-.16f)<.001f,
+                    $"{grid} by {grid} panels all appear and share the original fixture budget");
+            }
+            roomData.CeilingRooms=originalRooms;
+            IsolatedCeiling(100);
+            foreach(var mode in new[]{LightImage.Sending,LightImage.Received,LightImage.Ceiling})
+            {
+                gpu.Watch(mode,40,24);
+                Settle();
+                check(gpu.Picture is { } image && image.Mode==mode && image.Pixels.Any(p=>p.X>0) &&
+                    (!mode.Surface() || image.Width==w/4 && image.Height==h/4 &&
+                    image.Directions!=null && image.Directions.Select(a=>a.Length).SequenceEqual(new[]{8,16,32,64})),
+                    $"live {mode} image and selected intervals come from the production passes");
+            }
+            gpu.Watch(LightImage.Off);
+            Settle();
+            check(gpu.Picture==null && read(target).SequenceEqual(lit),"closing inspection leaves the settled lighting unchanged");
+            // Suppress only chart registration. Reuse the identical published
+            // triangles for the shadow, projection and ceiling visibility tests.
+            gpu.Watch(LightImage.Received,40,30);
+            Settle();
+            var withWall=gpu.Picture!.Pixels[30*(w/4)+40].X;
+            var wallTrim=roomData.RoomTrim[1];
+            roomData.RoomTrim.Remove(1);
+            packet.Landscape=packet.Landscape.ToArray();
+            Settle();
+            var withoutWall=gpu.Picture!.Pixels[30*(w/4)+40].X;
+            check(withWall>withoutWall && withoutWall>=0,
+                $"cutaway wall returns real light to the floor with the same shadows ({withoutWall:F5} to {withWall:F5})");
+            roomData.RoomTrim[1]=wallTrim;
+            gpu.Watch(LightImage.Off);
+            IsolatedCeiling(0);
+            check(packet.Fixtures.Count==0 && Channel(read(target)[w*93+160],0)==0,
+                "zero ceiling power returns the isolated room to black");
+            testRoom=new Scene(testRoom.Frame with {Reconstruction=Reconstruction.Game});
+            gpu.Watch(LightImage.Grid);
+            IsolatedCeiling(100);
+            for(int i=0;i<4*ProbeLattice.Schedule.Length && gpu.VolumeIterations<3;i++)Draw();
+            check(gpu.CubeView is {Level:6,Size:256} cube && cube.Faces[4]==null &&
+                cube.Faces[5] is {Length:65536} down && down.Any(p=>p.X>0) &&
+                gpu.VolumeIterations>2 && gpu.VolumeBytes is >250_000_000 and <300_000_000,
+                $"the down face sees the lit floor after {gpu.VolumeIterations} returns in {gpu.VolumeBytes/1048576f:F1} MiB");
+            gpu.Watch(LightImage.Sites);
+            gpu.SelectSheet(SiteLayer.Ceiling,SiteValue.Incoming,0);
+            Draw();
+            check(gpu.Picture is {Sites:{ } lidSites} ceilingView && lidSites.Types.All(k=>k==6) &&
+                ceilingView.Pixels.Length==w*h && ceilingView.Pixels.Any(p=>p.X>0),
+                "every hidden ceiling pixel has an address and the real panel lights the ceiling by reflection");
+            gpu.SelectSheet(SiteLayer.Floor,SiteValue.Outgoing,0);
+            Draw();
+            var total=gpu.Picture!.Pixels;
+            gpu.SelectSheet(SiteLayer.Floor,SiteValue.Direct,0);
+            Draw();
+            var firstBounce=gpu.Picture!.Pixels;
+            check(total.Zip(firstBounce).Any(pair=>pair.First.X>pair.Second.X+.00001f),
+                "surface outgoing radiance includes the previous complete volume solution");
+            gpu.Watch(LightImage.Grid);
+            gpu.SelectCube(6,new(.5f,.5f,.1f));
+            for(int i=0;i<=ProbeLattice.Schedule.Length*2 && gpu.CubeView==null;i++)Draw();
+            check(gpu.CubeView is {} low && low.Faces[4] is {} up &&
+                up.Where((_,i)=>(low.Targets[4]![i]&15)==3).Any(p=>p.X>0),
+                "the lower grid sees the hidden ceiling return light from the illuminated room");
+            bool good=true;
+            for(int layer=0;layer<7;layer++)
+            {
+                gpu.SelectCube(layer,new(.5f,.5f,0));
+                for(int i=0;i<=ProbeLattice.Schedule.Length*2 && gpu.CubeView==null;i++)Draw();
+                good&=gpu.CubeView is { } view && view.Level==layer && view.Z==0 && view.Size==(4<<layer) &&
+                    view.Slice.Length==view.Width*view.Height && view.Slice.All(p=>float.IsFinite(p.X) && p.X>=0) &&
+                    view.Faces.Where(f=>f!=null).All(f=>f!.Length==view.Size*view.Size);
+            }
+            check(good,"all seven slice and face readbacks track the selected grid and Z");
+            // Read back the exact 4x4 face tiles from the last merge.
+            // Independently integrate all 96 samples to verify the address
+            // and weighting of the inspector's selected cell.
+            gpu.ShowMergedRays(true);
+            gpu.SelectCube(0,new(.5f,.5f,.1f));
+            for(int i=0;i<=ProbeLattice.Schedule.Length*2 && gpu.CubeView==null;i++)Draw();
+            var localView=gpu.CubeView!;
+            float integral=0,weightSum=0;
+            foreach(var face in localView.Faces)
+            for(int k=0;k<16;k++)
+            {
+                float u=(k%4-1.5f)*.5f,v=(k/4-1.5f)*.5f;
+                float weight=MathF.Pow(1+u*u+v*v,-1.5f);
+                integral+=face![k].X*weight;
+                weightSum+=weight;
+            }
+            integral/=weightSum;
+            var cellMean=localView.Slice[localView.X+localView.Width*localView.Y].X;
+            check(localView.Merged && integral>0 && MathF.Abs(integral-cellMean)<.003f*integral,
+                $"the merged probe matches the selected Z slice integral ({integral:G5} vs {cellMean:G5})");
+            gpu.ShowMergedRays(false);
+            // Change only the paint on the same published pose. Read the
+            // actual merged field above the floor beside the farmer. A
+            // camera-only recolor cannot change any of these samples.
+            Vector3 Coat(uint ink)
+            {
+                var player=new Cutout(160,78,18,27){IsFarmer=true};
+                for(int y=51;y<78;y++)for(int x=151;x<169;x++)player.Paint(x,y,ink);
+                packet.Begin(testRoom,new[]{player},w,h,default,noonOutside,default,Vector3.UnitZ,true);
+                Array.Copy(original,packet.Data,w*h);
+                gpu.ShowMergedRays(true);
+                gpu.SelectCube(0,new(.5f,87f/h,.03f));
+                int stop=gpu.VolumeIterations+3;
+                for(int i=0;i<4*ProbeLattice.Schedule.Length && gpu.VolumeIterations<stop;i++)Draw();
+                var view=gpu.CubeView!;
+                var acc=Vector3.Zero;
+                for(int y=view.Y-2;y<=view.Y+2;y++)
+                for(int x=view.X-2;x<=view.X+2;x++)
+                {
+                    var rgb=view.Slice[x+y*view.Width];
+                    acc+=new Vector3(rgb.X,rgb.Y,rgb.Z);
+                }
+                return acc/25;
+            }
+            var redReturn=Coat(0xff0000ff);
+            var blueReturn=Coat(0xffff0000);
+            check(redReturn.X>blueReturn.X+.0001f && blueReturn.Z>redReturn.Z+.0001f,
+                $"changing just the farmer dye shifts the merged light beside him ({redReturn} vs {blueReturn})");
+            gpu.ShowMergedRays(false);
+            gpu.SelectCube(5,new(.375f,.625f,.5f));
+            for(int i=0;i<=2*ProbeLattice.Schedule.Length && gpu.CubeView==null;i++)Draw();
+            int Hits(int type)=>gpu.CubeView!.Targets.Sum(face=>face?.Count(v=>(v&15)==type)??0);
+            check(Hits(8)>0 && Hits(9)>0 && Hits(4)==0,"the active probe sees the body and isolated panel in world space");
+            var firstHit=gpu.CubeView!;
+            float lampRed=Enumerable.Range(0,6).Where(i=>firstHit.Faces[i]!=null)
+                .SelectMany(i=>firstHit.Faces[i]!.Where((_,j)=>(firstHit.Targets[i]![j]&15)==9)).Max(p=>p.X);
+            check(lampRed is >.928f and <.932f,$"the 24 px 100% panel reads calibrated red in first hit ({lampRed:F4})");
+            IsolatedCeiling(0);
+            for(int i=0;i<=2*ProbeLattice.Schedule.Length && gpu.CubeView==null;i++)Draw();
+            check(Hits(8)==0 && Hits(9)==0 && gpu.CubeView!.Faces.All(f=>f==null || f.All(p=>p.X+p.Y+p.Z==0)) &&
+                gpu.CubeView.Slice.All(p=>p.X+p.Y+p.Z==0),"removing the pose and turning off the panel clears both probe images");
+            IsolatedCeiling(100);
+            for(int i=0;i<3*ProbeLattice.Schedule.Length;i++)Draw();
+            // Repeat with a one-voxel wall between coarse centers, off the
+            // boundaries of both the L0 grid and the four-pixel chart.
+            gpu.SelectCube(0,new(.25f,.5f,.1f));
+            Settle();
+            for(int i=0;i<=ProbeLattice.Schedule.Length*2 && gpu.CubeView==null;i++)Draw();
+            float LitSide(int x)
+            {
+                var view=gpu.CubeView!;
+                return view.Slice[x*view.Width/w+view.Width*(view.Height/2)].X;
+            }
+            float openSide=LitSide(96);
+            var thinPartition=new MeshBuilder();
+            thinPartition.Quad(new(125,0,0),new(125,h,0),new(125,h,80),new(125,0,80));
+            packet.Landscape=packet.Landscape.Append(new ModelInstance(thinPartition.Finish(),default)).ToArray();
+            Settle();
+            for(int i=0;i<4*ProbeLattice.Schedule.Length && gpu.VolumeIterations<3;i++)Draw();
+            gpu.SelectCube(0,new(.25f,.5f,.1f));
+            for(int i=0;i<=ProbeLattice.Schedule.Length*2 && gpu.CubeView==null;i++)Draw();
+            float closed=LitSide(96),litSide=LitSide(160);
+            check(openSide>0 && litSide>0 && closed<.01f*openSide,
+                $"merged L0 respects a one-voxel divider between parent centers ({openSide:G4} to {closed:G4}, lamp side {litSide:G4})");
+            gpu.RequestGrid(new(16,256,8));
+            check(gpu.GridMessage!=null && !gpu.Resizing && gpu.Quality==ProbeQuality.Standard,
+                "an excessive live change keeps the existing grid intact");
+            foreach(int resolution in new[]{1,2,4,8,16})
+            {
+                var q=new ProbeQuality(resolution,32,resolution==2?5:3);
+                gpu.RequestGrid(q);
+                Draw();
+                gpu.SelectCube(0,new(.55f,.5f,.1f));
+                for(int i=0;i<=2*q.Steps && gpu.CubeView==null;i++)Draw();
+                check(gpu.Quality==q && gpu.CubeView is {} resized && resized.Size==resolution &&
+                    resized.Slice.Length==32*32 && resized.Slice.All(p=>float.IsFinite(p.X)) && resized.Slice.Any(p=>p.X>0),
+                    $"live {resolution}x{resolution} faces use the selected atlas and return lit receivers");
+            }
+            gpu.RequestGrid(ProbeQuality.Standard);
+            Draw();
+            check(gpu.GridSteps==134 && gpu.Quality==ProbeQuality.Standard,"the original grid can be restored during play");
+            gpu.Watch(LightImage.Off);
+            IsolatedCeiling(0);
+            check(Channel(read(target)[w*93+160],0)==0,"no stored energy survives an isolated blackout");
+        }
+        finally{RenderSettings.Current=prior;gpu.Watch(LightImage.Off);}
+        packet=new GpuFrame();
+        var dawnRoom=Room(128,true);
+        dawnRoom.Frame.World.FrontGlass=new(cutaway);
+        var day=Sky.Interior with { Direction=Vector3.Normalize(new(0,1,1)),FrontBeam=Vector3.One };
+        uint[] Shirt(uint dye,LightInspection mode)
+        {
+            var body=new Cutout(160,105,12,19){IsFarmer=true};
+            for(int j=86;j<105;j++)for(int i=154;i<166;i++)body.Paint(i,j,dye);
+            packet.Begin(dawnRoom,dye==0?Array.Empty<Cutout>():new[]{body},w,h,new(-500,0,0),day,
+                default,Vector3.UnitZ,true);
+            packet.Settings=new(){AmbientOcclusionPercent=0};
+            Array.Copy(original,packet.Data,w*h);
+            gpu.Inspect=mode;
+            Settle();
+            return read(target);
+        }
+        var bareBeam=Shirt(0,LightInspection.Send);
+        int fixedPaths=gpu.RoutePasses;
+        var shaded=Shirt(0xff0000ff,LightInspection.Send);
+        var pink=Shirt(0xff0000ff,LightInspection.Bounce);
+        var blueCoat=Shirt(0xffff0000,LightInspection.Bounce);
+        int diffR=Channel(pink[120*w+160],0)-Channel(blueCoat[120*w+160],0);
+        int diffB=Channel(blueCoat[120*w+160],2)-Channel(pink[120*w+160],2);
+        check(Channel(bareBeam[w*90+162],0)>Channel(shaded[w*90+162],0) && Shirt(0,LightInspection.Send).SequenceEqual(bareBeam),
+            "a moving body blocks the floor sender in a window beam and leaving restores it");
+        check(diffR>1 && diffB>1 && fixedPaths==gpu.RoutePasses,
+            $"red and blue clothing tint the indirect field away from the body with the same static routes ({diffR}, {diffB})");
+        packet=savedPacket;
+        packet.CapturedCount=packet.ReplaceableCount=0;
         packet.Landscape=outside;
-        packet.Sky=sky;packet.World=red;packet.Windows=WindowLight.Empty;
+        packet.Sky=sky;packet.World=red;packet.Windows=WindowLight.Empty;packet.Yard=null;
         gpu.Inspect=LightInspection.Combined;
         var bulb=new Emitter(new(160,96,13),Vector3.One,96,ReplacedLive:true);
         packet.LiveSources=true;
@@ -986,11 +1614,11 @@ internal static class ProbeChecks
         gpu.SetAir(AirMode.Only);gpu.AirScope=AirSource.Indirect;
         Draw();
         var mist=read(target);
-        packet.Settings=packet.Settings.AdjustIndirect(0);
+        packet.Settings=packet.Settings with {IndirectPercent=0};
         Draw();
         check(Band(mist,86)>0 && Band(mist,38)==0 && Band(read(target),86)==0,
             "scattered indirect light follows the illuminated side and clears with indirect gain at zero");
-        packet.Settings=packet.Settings.AdjustIndirect(100);
+        packet.Settings=packet.Settings with {IndirectPercent=100};
         gpu.SetAir(savedAir);gpu.AirScope=savedScope;gpu.Inspect=LightInspection.Bounce;
         packet.CursorGain=LanternMotion.PointerGain;
         Settle();

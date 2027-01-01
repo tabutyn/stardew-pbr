@@ -58,7 +58,7 @@ internal sealed partial class WorldFeedback
             Game1.activeClickableMenu!=null || Game1.keyboardDispatcher?.Subscriber?.Selected==true ||
             Game1.dialogueUp || !(live.Orbiting || Context.IsPlayerFree))return false;
         bool shift=helper.Input.IsDown(SButton.LeftShift) || helper.Input.IsDown(SButton.RightShift);
-        if(e.Button is SButton.OemComma or SButton.OemPeriod && RenderSettings.Current.Geometry3D)
+        if(e.Button is SButton.OemComma or SButton.OemPeriod)
         {
             helper.Input.Suppress(e.Button);
             RenderSettings.Current=RenderSettings.Current.ReviewStep(LocalSky.Seconds,e.Button==SButton.OemComma,
@@ -85,7 +85,6 @@ internal sealed partial class WorldFeedback
         if(!Context.IsPlayerFree || live.Orbiting || !LiveLighting.Available() || e.Button is not (SButton.Z or SButton.P))return;
         helper.Input.Suppress(e.Button);
         Reload();
-        if(!live.GeometryEnabled){Hint("Enable 3D geometry to pick a surface.");return;}
         var p=LiveLighting.OrbitPointer(e.Cursor).ToVector2();
         var nearest=markers.LastOrDefault(n=>TryScreen(n,out var a) && Vector2.DistanceSquared(a,p)<144);
         if(e.Button==SButton.Z && nearest!=null){editor.Open(nearest,true,live.ReviewScene);return;}

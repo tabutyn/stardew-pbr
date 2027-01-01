@@ -2,17 +2,13 @@
   "Version": 1,
   "Defaults": {
     "Rendering": {
-      "Enabled": true,
       "ApertureCamera": true,
-      "Geometry3D": true,
-      "SoftShadows": true,
       "VisibleFish": true,
       "NormalMaps": true,
       "CastShadows": true,
       "Fixtures": true,
       "AmbientOcclusionPercent": 200
     },
-    "IndirectPercent": 100,
     "Air": "Shafts",
     "Source": "All"
   },
