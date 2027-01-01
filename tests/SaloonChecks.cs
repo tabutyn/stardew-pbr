@@ -8,6 +8,7 @@ internal static class SaloonChecks
             d is not (Design.MapSaloon or Design.MapSaloonWall) && d.ToString().StartsWith("MapSaloon",StringComparison.Ordinal)).ToHashSet();
         ids.UnionWith(Enum.GetValues<Design>().Where(d=>d!=Design.RoomWall &&
             d.ToString().StartsWith("Room",StringComparison.Ordinal)));
+        ids.UnionWith(new[]{Design.MapAnimalBarrel,Design.MapAnimalBucket});
         check(ids.SetEquals(Builder.Rooms.Keys) && Builder.Rooms.Values.All(p=>
             p.Width>0 && p.Height>0 && p.Depth>0 && Builder.Shell(p.Id)==(p.Width,p.Depth) &&
             p.Template!=null && Builder.RaisedParts(p.Id)==p.Raised),

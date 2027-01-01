@@ -37,11 +37,25 @@ internal sealed partial class InteriorBuilder
         for(int k=0;k<stack.Count;k++)
         {
             var part=stack[k];
-            if(part.Fixture is not { } fixture ||
-                Builder.Room(fixture.Model)?.Motif is not { } mask)continue;
+            if(part.Fixture is not { } fixture || Builder.Room(fixture.Model) is not { } model ||
+                model.Motif==null && model.FloorMark==null)continue;
             string sheet=map.GetLayer(part.Layer).Tiles[x,y].TileSheet.ImageSource;
             var key=part.Asset.Key;
             if(pixels(sheet,key) is not { } ink)continue;
+            if(model.FloorMark is { } shadow)
+            {
+                // A transparent drawing may include its own drop shadow.
+                // Transfer just those texels onto the existing floor.
+                for(int i=0;i<256;i++)
+                {
+                    if(ink[i]>>24<128 || !shadow(ink[i]))continue;
+                    if(!motifFloors.TryGetValue((x,y),out var patch))
+                        motifFloors[(x,y)]=patch=new uint[256];
+                    patch[i]=ink[i];
+                }
+                continue;
+            }
+            var mask=model.Motif!;
             var wood=mask.Floor<0?null:pixels(sheet,key with {Tile=mask.Floor});
             if(!part.Standing && part.Layer!="Back")continue;
             var wall=mask.Wall<0?null:pixels(sheet,key with {Tile=mask.Wall});

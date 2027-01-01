@@ -46,7 +46,7 @@ internal sealed partial class MapBuildings
     readonly Dictionary<int,bool[]> gorgeInk=new();
 
     // Both native captures and installed-map readers use these registrations.
-    internal MapBuildings(xTile.Map map,string siteName,bool house=false,bool animalHouse=false,
+    internal MapBuildings(xTile.Map map,string siteName,bool house=false,
         bool slime=false,bool library=false,bool dungeon=false,bool standardFarm=false,bool festivalMap=false)
     {
         bool greenhouse=siteName=="Greenhouse";
@@ -69,7 +69,9 @@ internal sealed partial class MapBuildings
                     new[]{bases,topsLayer},atlas,(_,row,id)=>id==upper+25*row);
             }
         }
-        if(!standardFarm && !dungeon && !slime && !animalHouse && !festivalMap && !greenhouse && siteName is not ("Town" or "Woods" or "Beach" or "BeachNightMarket" or "Desert" or "Forest" or "Mountain" or "Railroad" or "IslandWest" or "IslandNorth" or "Caldera" or "IslandEast" or "IslandSouth" or "WitchSwamp" or "WitchHut" or "Mine" or "Sewer" or "AdventureGuild" or "Summit" or "Tunnel" or "ArchaeologyHouse" or "Saloon" or "ManorHouse" or "SeedShop" or "Hospital" or "CommunityCenter" or "Blacksmith" or "FishShop" or "Greenhouse" or "ScienceHouse" or "WizardHouse" or "WizardHouseBasement"))return;
+        var livestock=map.TileSheets.FirstOrDefault(s=>
+            s.SheetWidth==AnimalRoomArt.Columns && AnimalRoomArt.Sheet(s.ImageSource));
+        if(!standardFarm && !dungeon && !slime && livestock==null && !festivalMap && !greenhouse && siteName is not ("Town" or "Woods" or "Beach" or "BeachNightMarket" or "Desert" or "Forest" or "Mountain" or "Railroad" or "IslandWest" or "IslandNorth" or "Caldera" or "IslandEast" or "IslandSouth" or "WitchSwamp" or "WitchHut" or "Mine" or "Sewer" or "AdventureGuild" or "Summit" or "Tunnel" or "ArchaeologyHouse" or "Saloon" or "ManorHouse" or "SeedShop" or "Hospital" or "CommunityCenter" or "Blacksmith" or "FishShop" or "Greenhouse" or "ScienceHouse" or "WizardHouse" or "WizardHouseBasement"))return;
         var walls=map.GetLayer("Buildings");
         if(walls==null)return;
         var layers=new[]{walls,map.GetLayer("Buildings2"),map.GetLayer("Front"),map.GetLayer("AlwaysFront")}
@@ -165,13 +167,8 @@ internal sealed partial class MapBuildings
             }
             return;
         }
-        if(animalHouse)
-        {
-            if(map.GetLayer("Front") is { } animalFront && map.TileSheets.FirstOrDefault(s=>
-                s.SheetWidth==AnimalRoomArt.Columns && AnimalRoomArt.Sheet(s.ImageSource)) is { } room)
-                RegisterAnimalRoom(walls,animalFront,map.GetLayer("Back"),layers,room);
-            return;
-        }
+        if(livestock!=null && map.GetLayer("Front") is { } animalFront)
+            RegisterAnimalRoom(walls,animalFront,map.GetLayer("Back"),layers,livestock);
         if(siteName is "WizardHouse" or "WizardHouseBasement")
         {
             if(map.GetLayer("Front") is { } wizardFront && map.TileSheets.FirstOrDefault(s=>
@@ -1212,27 +1209,34 @@ internal sealed partial class MapBuildings
             layer.Tiles[x,y] is { } cell && cell.TileSheet==sheet?cell.TileIndex:-1;
         int Wall(int x,int y)=>Tile(walls,x,y);
         int Front(int x,int y)=>Tile(front,x,y);
-        if(!AnimalRoomArt.Native(width,height,Wall,Front))return;
-        int trough=height==15?7:5;
-        int end=AnimalRoomArt.TroughEnd(trough,width,x=>Wall(x,2));
-        if(end<0)return;
+        // Roof trim can live on either collision or foreground. Match
+        // the bearing tiles themselves, independently of the room size.
         AnimalRoom=true;
         void Fit(Design model,int x,int y,int w,int h,Func<int,int,int,bool> ink)=>
             RegisterPart(new(model,x*16,y*16,(x+w)*16,(y+h)*16),layers,sheet,ink);
         // RoomPerimeter owns the walls independently of the fixtures.
         // Do not stencil a second, shorter wall from the trough or sill.
-        var bay=Wall(trough+1,2)==49?Design.MapAnimalAutoTrough:Design.MapAnimalTrough;
         var feedLayers=floor==null?layers:layers.Append(floor).ToArray();
-        RegisterPart(new(bay,trough*16,32,(end+1)*16,64),feedLayers,sheet,
-            (col,row,id)=>row==0?AnimalRoomArt.TroughTile(id):col>0 && col<end-trough && id==33);
-        for(int y=1;y<height;y++)
-        for(int x=1;x<width-1;x++)
+        for(int y=0;y<height;y++)
+        for(int x=0;x<width;x++)
         {
             int upper=Front(x,y),lower=Wall(x,y+1),current=Wall(x,y);
+            if(current==28 && floor!=null)
+            {
+                int end=AnimalRoomArt.TroughEnd(x,width,i=>Wall(i,y));
+                if(end<0 || Enumerable.Range(x+1,end-x-1).Any(i=>Tile(floor,i,y+1)!=33))continue;
+                var bay=Wall(x+1,y)==49?Design.MapAnimalAutoTrough:Design.MapAnimalTrough;
+                int span=end-x;
+                RegisterPart(new(bay,x*16,y*16,(end+1)*16,(y+2)*16),feedLayers,sheet,
+                    (col,row,id)=>row==0?AnimalRoomArt.TroughTile(id):col>0 && col<span && id==33);
+                if(lower is 32 or 40)
+                    Fit(AnimalRoomArt.EndPiece(lower),x,y+1,1,1,(_,_,id)=>id==lower);
+                int last=Wall(end,y+1);
+                if(last is 34 or 41)
+                    Fit(AnimalRoomArt.EndPiece(last),end,y+1,1,1,(_,_,id)=>id==last);
+            }
             if(upper==64 && Front(x,y+1)==68 && Wall(x,y+2)==72)
                 Fit(Design.MapAnimalBeam,x,y,1,3,(_,row,id)=>id==64+row*4);
-            if(upper==71 && lower==75)
-                Fit(Design.MapAnimalBarrel,x,y,1,2,(_,row,id)=>id==71+row*4);
             if(upper==69 && Front(x+1,y)==70 && lower==73 && Wall(x+1,y+1)==74)
                 Fit(Design.MapAnimalBasin,x,y,2,2,(col,row,id)=>id==69+row*4+col);
             if(upper==38 && Front(x+1,y)==39 && lower==42 && Wall(x+1,y+1)==43)
@@ -1241,9 +1245,6 @@ internal sealed partial class MapBuildings
                 Fit(Design.MapAnimalWood,x,y,1,2,(_,row,id)=>id==58+row*4);
             if(current==59 && lower==63)
                 Fit(Design.MapAnimalTools,x,y,1,2,(_,row,id)=>id==59+row*4);
-            if(current==57)Fit(Design.MapAnimalBucket,x,y,1,1,(_,_,id)=>id==57);
-            if(y==3 && (x==trough && current is 32 or 40 || x==end && current is 34 or 41))
-                Fit(AnimalRoomArt.EndPiece(current),x,y,1,1,(_,_,id)=>id==current);
         }
     }
 
@@ -1985,6 +1986,7 @@ internal sealed partial class MapBuildings
         Design.MapMarket=>!TownDetails.JoinBoard(u,v) && TownDetails.MarketInk(u,v),
         Design.MarketFloatLantern=>MarketArt.LanternInk(u,v,ink.A),
         Design.MapSaloonJukebox=>SaloonArt.JukeboxInk(u,v),
+        _ when Builder.Room(site.Design)?.FloorMark is { } mark=>ink.A>=128 && !mark(ink.PackedValue),
         _ when Builder.Room(site.Design) is {Motif:not null} p=>ink.A>=128 && p.Owns(u,v),
         _ when ManorRoomArt.Model(site.Design) || Builder.SharedFitting(site.Design)=>ink.A>=128,
         _ when ShopRoomArt.Fixture(site.Design) || ShopRoomArt.ClinicFixture(site.Design)

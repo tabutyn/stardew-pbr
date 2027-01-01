@@ -8,6 +8,41 @@ namespace StardewPBR;
 // height comes from the center of that arc and the depth of the stave.
 internal sealed partial class Builder
 {
+    // These paintings include two shades of the floor below the
+    // wooden staves. Keep that ink flat, outside the solid and its UVs.
+    internal static bool StrawShadow(uint ink)=>(ink&0xffffff) is 0x0e335a or 0x054778;
+
+    void FarmBarrel()
+    {
+        // The dark hoop at row 22 and the rim at 13 are separate
+        // raised courses. The planked lid sits level at height 19.
+        VesselCourse[] courses={
+            new(0,8,6,6,4),new(1,8,6.875f,6,4.625f,2.25f),
+            new(3.875f,8.5f,7.5f,6.5f,5.125f,2.125f),
+            new(5.375f,7.5f,7.5f,6.125f,5.625f,2.875f),
+            new(7,8,7.75f,6.5f,6),new(7,8,8,6.5f,6.375f),
+            new(9,8,8,6.5f,6.5f),new(9,8,7.875f,6.5f,6.25f),
+            new(11,8,8,6.5f,6.5f),new(15.75f,8,7.625f,6.5f,5.5f),
+            new(15.75f,8,8,6.5f,5.875f),new(18,8,8,6.375f,5),
+            new(18,8,7.8f,6.125f,4.875f),new(19,8,7.8f,5.25f,4.75f)
+        };
+        Vase(courses,courses.Length,16);
+    }
+
+    void WaterPail()
+    {
+        // The blue water sits below the rolled edge, leaving the
+        // inside of the pail exposed all the way around.
+        VesselCourse[] courses={
+            new(0,7.5f,4.125f,4,4,2.25f),new(1.375f,7.5f,6,4,4),
+            new(3,7.5f,6.375f,4.625f,4.25f),new(5,7.5f,6.625f,5,4.5f),
+            new(6,7.5f,7,5,4.75f),new(6,7.5f,7.5f,4.875f,4.75f,2.875f),
+            new(7,7.5f,7.5f,4.5f,4.5f,3.375f),new(7,7.5f,6,4.5f,3.25f),
+            new(5.75f,7.5f,5.625f,4.5f,3)
+        };
+        Vase(courses,courses.Length-2,16);
+    }
+
     // The small steel vessel has two pressed ribs, a narrower
     // shoulder, a rolled edge and a recessed top with a central plug.
     void SteelKeg()

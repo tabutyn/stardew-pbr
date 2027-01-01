@@ -4,12 +4,10 @@ internal static class AnimalRoomChecks
 {
     internal static void Run(Action<bool,string> check)
     {
-        int Wall(int x,int y)=>(x,y) switch{(0,1)=>4,(11,1)=>6,(5,2)=>28,_=>-1};
-        int Front(int x,int y)=>(x,y) switch{(0,0)=>0,(11,0)=>2,_=>-1};
-        check(AnimalRoomArt.Native(12,10,Wall,Front) &&
-            !AnimalRoomArt.Native(12,11,Wall,Front) &&
-            !AnimalRoomArt.Native(12,10,Wall,(_,_)=>-1),
-            "animal interiors require the authored room perimeter and trough start");
+        int[] shifted={4,16,28,29,29,30,20,28,49,29,51,30};
+        check(AnimalRoomArt.TroughEnd(2,shifted.Length,i=>shifted[i])==5 &&
+            AnimalRoomArt.TroughEnd(7,shifted.Length,i=>shifted[i])<0,
+            "feed troughs can start anywhere and cannot mix incompatible end and rail stamps");
         int[] standard={28,29,29,29,30},deluxe={28,49,50,50,51,30},broken={28,49,48,30};
         check(AnimalRoomArt.TroughEnd(0,standard.Length,i=>standard[i])==4 &&
             AnimalRoomArt.TroughEnd(0,deluxe.Length,i=>deluxe[i])==5 &&
@@ -71,5 +69,12 @@ internal static class AnimalRoomChecks
         var barrel=Builder.Make(Design.MapAnimalBarrel,16,32,13);
         check(Enumerable.Range(4,8).All(x=>barrel.Hit(x,7,out var lid,out var n) && lid==19 && n==System.Numerics.Vector3.UnitZ),
             "the livestock barrel lid is one flat disk across the planks");
+        var pail=Fixture(Design.MapAnimalBucket,16,16);
+        check(pail.Column(7,5)==5.75f && pail.Column(7,1)==7 &&
+            Builder.Stamps[new("cooptiles",4,57)].Single().Id==Design.MapAnimalBucket &&
+            Builder.Stamps[new("cooptiles",4,71)].Single().Stamp(0,1)==75 &&
+            Builder.StrawShadow(0xff0e335a) && Builder.StrawShadow(0xff054778) &&
+            !Builder.StrawShadow(0xff240d4b),
+            "the pail exposes water below the rolled rim and both fittings leave their shadow on the planks");
     }
 }

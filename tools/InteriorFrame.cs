@@ -82,7 +82,6 @@ internal static class InteriorFrame
         string location=name.StartsWith("CommunityCenter_",StringComparison.Ordinal)?"CommunityCenter":name;
         var sites=new MapBuildings(map,location,
             house:map.TileSheets.Any(s=>IndoorWall.AtlasKey(s.ImageSource)=="farmhouse_tiles"),
-            animalHouse:map.TileSheets.Any(s=>AnimalRoomArt.Sheet(s.ImageSource)),
             slime:name=="SlimeHutch",library:name=="ArchaeologyHouse");
         var room=new InteriorBuilder(map,sites,choices:choices);
         return (sites,room);

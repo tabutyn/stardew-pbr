@@ -547,7 +547,7 @@ internal sealed partial class InteriorBuilder
             for(int i=0;i<256;i++)
             {
                 int a=u+i%16,b=v+i/16;
-                if((uint)a<area.Width && (uint)b<area.Height)
+                if((uint)a<area.Width && (uint)b<area.Height && ink[i]>>24!=0)
                     underlay[b*area.Width+a]=ink[i];
             }
         }

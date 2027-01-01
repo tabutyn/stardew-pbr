@@ -8,7 +8,7 @@ internal sealed partial class MapBuildings
 {
     internal MapBuildings(GameLocation location):this(location.Map,
         FestivalArt.TownLayout(location.Name,Game1.CurrentEvent?.isFestival==true,location.mapPath.Value)?"Town":location.Name,
-        house:location is FarmHouse,animalHouse:location is AnimalHouse,slime:location is SlimeHutch,
+        house:location is FarmHouse,slime:location is SlimeHutch,
         library:location is LibraryMuseum,dungeon:location is MineShaft,standardFarm:location is Farm && Game1.whichFarm==0,
         festivalMap:FestivalArt.Temporary(location.Name,Game1.CurrentEvent?.isFestival==true)){}
 }

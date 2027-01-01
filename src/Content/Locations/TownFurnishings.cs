@@ -634,6 +634,18 @@ internal static partial class RoomFinish
                 if(x is <16 or >=32)return Ink(x,Math.Clamp(31-z,19,31));
                 if(top && z>=20)return Ink(Math.Clamp(x,18,29),4);
                 return Ink(normal.X==0?Math.Clamp(x,19,29):x<24?16:31,Math.Clamp(28-z,6,29));
+            case Design.MapAnimalBarrel:
+                if(top && z>=18)return 0;
+                // Extend the planks around the back. The darker two
+                // courses are hoops, independent of the lid boards.
+                return Ink(Math.Clamp(x,3,12),z switch {
+                    >=16=>14,>=9=>29-z,>=7=>22,_=>Math.Min(27,29-z)
+                });
+            case Design.MapAnimalBucket:
+                if(top && z==5)return Ink(Math.Clamp(x,5,9),Math.Clamp(10-d,4,6));
+                if(z>=6)return Ink(Math.Clamp(x,3,11),top?1:8);
+                if(normal.X*(point.X-7.5f)-normal.Y*(d-4.5f)<0)return Ink(7,2);
+                return Ink(Math.Clamp(x,5,9),14-z);
             case Design.RoomDockKeg:
             case Design.RoomKeg:
             case Design.RoomCask:

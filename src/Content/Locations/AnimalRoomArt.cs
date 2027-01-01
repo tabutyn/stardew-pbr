@@ -8,16 +8,17 @@ internal static class AnimalRoomArt
 
     internal static bool Sheet(string name)=>IndoorWall.AtlasKey(name)=="cooptiles";
 
-    internal static bool Native(int width,int height,Func<int,int,int> wall,Func<int,int,int> front)=>
-        (width,height) is (18,15) or (22,15) or (25,15) or (12,10) or (16,10) or (23,10) &&
-        front(0,0)==0 && front(width-1,0)==2 && wall(0,1)==4 && wall(width-1,1)==6 &&
-        wall(height==15?7:5,2)==28;
-
     internal static int TroughEnd(int left,int width,Func<int,int> tile)
     {
         if(tile(left)!=28)return -1;
         int end=left+1;
-        while(end<width && tile(end) is 29 or 49 or 50 or 51)end++;
+        if(end<width && tile(end)==49)
+        {
+            end++;
+            while(end<width && tile(end)==50)end++;
+            if(end>=width || tile(end++)!=51)return -1;
+        }
+        else while(end<width && tile(end)==29)end++;
         return end>left+1 && end<width && tile(end)==30?end:-1;
     }
 
@@ -51,7 +52,7 @@ internal static class AnimalRoomArt
 
     internal static bool Model(Design shape)=>Trough(shape) || shape is
         Design.MapAnimalRoll or Design.MapAnimalBale or
-        Design.MapAnimalBeam or Design.MapAnimalBarrel or Design.MapAnimalBasin or Design.MapAnimalBucket or
+        Design.MapAnimalBeam or Design.MapAnimalBasin or
         Design.MapAnimalWood or Design.MapAnimalTools or Design.MapAnimalHopper or Design.MapAnimalFeed or
         Design.MapAnimalPen;
 
@@ -126,12 +127,7 @@ internal sealed partial class Builder
             case Design.MapAnimalBeam:
                 // A one-tile crosshead meets the two-tile wall top.
                 Box(3,12,2,14,0,29);Box(0,16,0,16,29,32);break;
-            case Design.MapAnimalBarrel:
-                // The top ellipse spans rows 3–12 in the 16x32 room frame.
-                Turn(8,6.75f,7.9f,6.2f,24,(0,.8f),(4,.96f),(11,1),(17,.92f),(19,.86f));break;
             case Design.MapAnimalBasin: MapAnimalBasin();break;
-            case Design.MapAnimalBucket:
-                Turn(8,5,6.3f,4.7f,12,(0,.62f),(8,.98f),(10,1));break;
             case Design.MapAnimalWood:
                 // CoopTiles 58/62 shows two courses of three cut ends
                 // at columns 3, 8 and 13. The middle log reaches row 11.
