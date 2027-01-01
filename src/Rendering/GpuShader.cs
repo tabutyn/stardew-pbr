@@ -266,7 +266,7 @@ void main() {
     }
     vec3 sunlightMask=vec3(0.);
     float incidence=dot(n,sunDir);
-    if(dot(beam,beam)>0.0 && (incidence>0. || !actor)) {
+    if((contact.a==0. || inspectLight!=0) && dot(beam,beam)>0.0 && (incidence>0. || !actor)) {
         vec3 light=vec3(1.);
         if(occlude!=0) {
             // Small moving parts use their normal offset. On stationary

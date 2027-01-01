@@ -552,6 +552,11 @@ internal sealed unsafe partial class ShadowDevice
         VolumeBind(15,hasGel?gelSites:null);
         BindReturn();
         V3("cameraEye",data.Eye);
+        // The sender has already filtered the solar disk against both
+        // shadow maps and the window. The eye must reuse that exact result.
+        V3("incidentSun",data.Sky.Beam);
+        V4("incidentDirection",new(data.Sky.Direction,spectral?1f:0f));
+        VolumeBind(5,spectral?sunFilter:baseSites);
         VolumeDraw(7,data.Width,data.Rows,cameraSites);
         VolumeBind(6,null);
         cameraReady=true;
@@ -560,7 +565,7 @@ internal sealed unsafe partial class ShadowDevice
         {
             ProjectedAudit=ReadLight(cameraSites,cameraSites.W,cameraSites.H);
             CameraAudit=ProjectedAudit;
-            if(Inspect==LightInspection.Combined && data.Fixtures.Any(e=>e.Ceiling))
+            if(Inspect==LightInspection.Combined && (data.Fixtures.Any(e=>e.Ceiling) || data.Sky.Beam!=Vector3.Zero))
             {
                 // Audit the exact outgoing term as well as the view-dependent
                 // result, leaving the live camera buffer untouched.

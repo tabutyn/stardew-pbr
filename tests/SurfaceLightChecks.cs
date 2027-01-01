@@ -161,7 +161,7 @@ internal static class SurfaceLightChecks
         var item=new ModelInstance(shade.Finish(),default);
         gpu.Watch(LightImage.Sites);
         gpu.SelectSheet(SiteLayer.Floor,SiteValue.Outgoing,0);
-        gpu.Inspect=LightInspection.Send;
+        gpu.Inspect=LightInspection.Combined;
         gpu.PinSurface(166,90);
         Vector3[] Sun(ModelInstance[] bodies)
         {
@@ -170,13 +170,18 @@ internal static class SurfaceLightChecks
             gpu.Composite(frame,new(target));
             var pin=gpu.Picture!.Sites!.Reading!;
             var view=gpu.CameraAudit![90*w+166];
-            return new[]{pin.Radiance,pin.Sun,new Vector3(view.X,view.Y,view.Z)};
+            var projected=gpu.ProjectedAudit![90*w+166];
+            return new[]{pin.Radiance,pin.Sun,new Vector3(view.X,view.Y,view.Z),new Vector3(projected.X,projected.Y,projected.Z)};
         }
         var clear=Sun(Array.Empty<ModelInstance>());
         var transmission=new Vector3(.08f,.72f,.18f);
         var green=Sun(new[]{item with {Transmission=transmission}});
         var opaque=Sun(new[]{item});
-        float error=green.Max(v=>Vector3.Distance(v,clear[0]*transmission));
+        float error=green.Take(3).Max(v=>Vector3.Distance(v,clear[0]*transmission));
+        float highlight=clear[3].X-clear[0].X;
+        check(highlight>.0001f && Vector3.Distance(green[3],clear[3]*transmission)<.005f &&
+            Vector3.Distance(clear[0],clear[2])<.00001f,
+            $"solar reflection uses the sender's colored visibility without reinjecting the highlight ({highlight:G3})");
         check(clear[0].X>.4f && error<.005f && opaque.Max(v=>v.Length())<.001f,
             $"a colored moving caster filters sunlight equally for the camera, the sender and its sun readout ({clear[0]} to {green[0]}, opaque {opaque[0]}, residual {error:G3})");
     }

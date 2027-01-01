@@ -13,7 +13,9 @@ uniform vec3 packing, brick, siteInfo, baseShift;
 uniform vec3 low, extent, positiveSkip, negativeSkip, fine, grid, parentGrid, skyRGB, groundRGB, ambientRGB;
 uniform vec4 cells, faceGrid, sourceSize, farm, walls, params, sheets, band, picked;
 uniform int stage;
-uniform vec3 cameraEye,panelRGB;
+uniform vec3 cameraEye,panelRGB,incidentSun;
+uniform vec4 incidentDirection;
+uniform sampler2D sunContact;
 uniform vec4 panelInfo,transport;
 uniform sampler2D gelReturn,priorReturn;
 uniform vec3 priorWeight;
@@ -452,8 +454,7 @@ void matchCell(vec3 cell,vec4 pos,vec3 face,inout float score,inout vec2 address
 // A single-lobe approximation to the GGX response. Its angular spread
 // follows the solid angle of the *visible* part of the panel. This term
 // is private to the eye and never injected into the diffuse feedback.
-vec3 panelSpecular(vec2 uv,vec2 address,vec4 pigment) {
-    vec3 moment=SAMPLE(panelDirection,uv).xyz;
+vec3 reflectedLobe(vec3 flux,vec3 moment,vec2 address,vec4 pigment) {
     float len=length(moment);
     if(len<.0001)return vec3(0.);
     vec3 l=moment/len;
@@ -470,7 +471,7 @@ vec3 panelSpecular(vec2 uv,vec2 address,vec4 pigment) {
     float g=4.*mix(nv,1.,k)*mix(nl,1.,k);
     vec3 f0=mix(vec3(.04),linearPaint(pigment.rgb),pigment.w);
     vec3 fresnel=mix(f0,vec3(1.),pow(max(0.,1.-dot(cameraEye,h)),5.));
-    return SAMPLE(panelIrradiance,uv).rgb*fresnel*(a2/(d*d*g));
+    return flux*fresnel*(a2/(d*d*g));
 }
 vec4 projectContact(vec2 p) {
     vec4 pos=receiverAt(p,0.);
@@ -505,7 +506,15 @@ vec4 projectContact(vec2 p) {
     if(cameraSize.w==1.)light=SAMPLE(farther,uv).rgb;
     else if(cameraSize.w==2.)light=reflectance(pigment)*secondary(uv);
     else light=SAMPLE(liveLight,uv).rgb;
-    if(cameraSize.w==0. && panelActive!=0)light+=panelSpecular(uv,address,pigment);
+    if(cameraSize.w==0.) {
+        if(panelActive!=0)light+=reflectedLobe(SAMPLE(panelIrradiance,uv).rgb,
+            SAMPLE(panelDirection,uv).xyz,address,pigment);
+        if(dot(incidentSun,incidentSun)>0.) {
+            vec4 filtered=SAMPLE(sunContact,uv);
+            vec3 flux=incidentSun*(incidentDirection.w>.5?filtered.rgb:filtered.www);
+            if(dot(flux,flux)>0.)light+=reflectedLobe(flux,incidentDirection.xyz,address,pigment);
+        }
+    }
     return vec4(light,role>8.?-code:code);
 }
 void main() {

@@ -45,7 +45,7 @@ internal sealed unsafe partial class ShadowDevice
         GridLimits();
         volumeProgram=Link(GpuShader.Vertex,output+VolumeShader.Pass);
         use(volumeProgram);
-        string[] names={"solids","livePaint","holes","previous","liveLight","","priorReturn","","","","yard","part","farther","panelIrradiance","panelDirection","gelReturn"};
+        string[] names={"solids","livePaint","holes","previous","liveLight","sunContact","priorReturn","","","","yard","part","farther","panelIrradiance","panelDirection","gelReturn"};
         for(int i=0;i<names.Length;i++)if(names[i]!="")number(V(names[i]),i);
     }
     IEnumerable<Image> VolumeMaps()
