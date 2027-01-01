@@ -166,6 +166,8 @@ internal enum Design
     MapRailWestArch, MapRailEastArch, MapRailSeal,
     MapDungeonBell,
     KitchenHutch,
+    RoomCupboard, RoomDrawers, RoomRange, RoomSink, RoomFridge, RoomDishRack,
+    RoomCanisters, RoomPlate, RoomMug, RoomNightstand, RoomRadio, RoomSprout, RoomLamp, RoomWasteBin,
 }
 
 internal static class Designs

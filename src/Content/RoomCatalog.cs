@@ -6,9 +6,12 @@ internal sealed partial class Builder
 {
     internal delegate Structure? RoomFit(Sprite sprite,Cutout art,byte[] mask);
     internal sealed record RoomProfile(Design Id,int Width,int Height,int Depth,Action<Builder> Template,
-        RoomFit? Fit=null,Func<int,bool,bool>? Tile=null,bool Raised=false,bool Appliance=false)
+        RoomFit? Fit=null,Func<int,bool,bool>? Tile=null,bool Raised=false,bool Appliance=false,
+        int TownTile=-1,int Lift=0,int Surface=0,bool Tabletop=false)
     {
         internal bool Saloon=>Tile!=null;
+        internal bool Shared=>TownTile>=0;
+        internal int Stamp(int x,int y)=>TownTile+x+32*y;
         internal Structure? FitPaint(Sprite sprite,Cutout art,byte[] mask)=>
             sprite.Width==Width && sprite.Height==Height?Fit?.Invoke(sprite,art,mask):null;
     }
@@ -19,6 +22,9 @@ internal sealed partial class Builder
     static RoomProfile Manor(Design id,int width,int height,int depth)=>
         new(id,width,height,depth,b=>b.ManorFixtureTemplate(id),
             (s,art,mask)=>FitManorFixture(s,mask,(x,y)=>art.Pixel(s.X+x,s.Y+y)));
+
+    static RoomProfile Town(Design design,int first,int width,int rows,int depth,Action<Builder> build,int lift=0,int surface=0,bool tabletop=false)=>
+        new(design,width*16,rows*16,depth,build,Raised:true,TownTile:first,Lift:lift,Surface:surface,Tabletop:tabletop);
 
     // ToDictionary rejects a second registration for a design at startup.
     internal static readonly IReadOnlyDictionary<Design,RoomProfile> Rooms=new RoomProfile[]
@@ -54,8 +60,26 @@ internal sealed partial class Builder
         Manor(Design.MapManorSeatNorth,16,32,12),
         Manor(Design.MapManorSeatSouth,16,16,12),
         Manor(Design.MapManorSeatLeft,16,32,12),
-        Manor(Design.MapManorSeatRight,16,32,12)
+        Manor(Design.MapManorSeatRight,16,32,12),
+        Town(Design.RoomCupboard,598,1,2,16,b=>b.Cooktop(Design.RoomCupboard),surface:14),
+        Town(Design.RoomDrawers,599,1,2,16,b=>b.Cooktop(Design.RoomDrawers),surface:14),
+        Town(Design.RoomRange,600,1,2,16,b=>b.Cooktop(Design.RoomRange)),
+        Town(Design.RoomSink,569,1,3,16,b=>b.Cooktop(Design.RoomSink)),
+        Town(Design.RoomFridge,570,1,3,16,b=>b.EnamelFridge()),
+        Town(Design.RoomDishRack,530,2,2,8,b=>b.DishRack(),24),
+        Town(Design.RoomCanisters,399,1,1,12,b=>b.CounterTins(),tabletop:true),
+        Town(Design.RoomPlate,367,1,1,12,b=>b.SupperPlate(),tabletop:true),
+        Town(Design.RoomMug,651,1,1,9,b=>b.CoffeeCup(),tabletop:true),
+        Town(Design.RoomNightstand,585,1,2,12,b=>b.Nightstand(),surface:12),
+        Town(Design.RoomRadio,512,1,1,8,b=>b.Tuner(),tabletop:true),
+        Town(Design.RoomLamp,480,1,1,9,b=>b.TableLamp(),tabletop:true),
+        Town(Design.RoomSprout,513,1,1,9,b=>b.SaplingPot(),tabletop:true),
+        Town(Design.RoomWasteBin,463,1,2,14,b=>b.WasteBin())
     }.ToDictionary(profile=>profile.Id);
 
+    internal static readonly IReadOnlyDictionary<int,RoomProfile> TownStamps=Rooms.Values
+        .Where(p=>p.Shared).ToDictionary(p=>p.TownTile);
+
+    internal static bool SharedFitting(Design design)=>Room(design)?.Shared==true;
     internal static RoomProfile? Room(Design id)=>Rooms.GetValueOrDefault(id);
 }

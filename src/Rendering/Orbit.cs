@@ -1329,12 +1329,15 @@ internal sealed partial class Survey : WorldPrimitives
                             bedInk=bed.Sample(p-new Vector3(proxy.Art.X,proxy.Front+foundation,foundation),normal);
                         }
                         uint shelfInk=0;
-                        if(paint && !artAngle && owner>=0 && FarmKitchen.Model(scene.Proxies[owner].Art.Design) &&
+                        if(paint && !artAngle && owner>=0 && (FarmKitchen.Model(scene.Proxies[owner].Art.Design) ||
+                            Builder.SharedFitting(scene.Proxies[owner].Art.Design)) &&
                             scene.Frame.World.Paint.TryGetValue(owner,out var kitchen))
                         {
                             var proxy=scene.Proxies[owner];
-                            shelfInk=FarmKitchen.Paint(kitchen,proxy.Art.Design,
-                                p-new Vector3(proxy.Art.X,proxy.Front+foundation,foundation),normal);
+                            var local=p-new Vector3(proxy.Art.X,proxy.Front+foundation,foundation);
+                            shelfInk=FarmKitchen.Model(proxy.Art.Design)
+                                ?FarmKitchen.Paint(kitchen,proxy.Art.Design,local,normal)
+                                :RoomFinish.Sample(kitchen,proxy.Art.Design,local,normal);
                         }
                         if(paint && !artAngle && owner>=0 && scene.Frame.World.Bookcases.TryGetValue(owner,out var shelves))
                         {

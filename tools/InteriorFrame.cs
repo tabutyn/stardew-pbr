@@ -127,8 +127,8 @@ internal static class InteriorFrame
             var (paint,b)=sites.Paint(site,area,ink,art.Width);
             world.Paint[index]=paint;
             sprites.Add(new(MapBuildings.KindOf(site.Design),b.X,b.Y,b.Width,b.Height,b.Bottom,
-                Depth:room.FixtureDepth(site),Design:site.Design,Level:sites.WizardBasementWall?
-                WizardRoomArt.BasementFixtureLift(site.Design,b.Bottom+area.Y):TransportArt.Lift(site.Design)));
+                Depth:room.FixtureDepth(site),Design:site.Design,
+                Level:sites.FixtureLift(site.Design,site.Left,site.Top,site.Bottom)));
             return index;
         }
         room.Register(area,Place);

@@ -23,6 +23,7 @@ internal static class SpriteSkin
                 continue;
             }
             bool stencil=frame.World.StencilOwners.Contains(id) || FarmKitchen.Model(sprite.Design) ||
+                Builder.SharedFitting(sprite.Design) ||
                 sprite.Design is Design.MapCarpenterGarage or Design.MapCarpenter;
             bool machine=Builder.AuthoredCraftablePaint(sprite.Design);
             bool completePaint=frame.World.Objects.ContainsKey(id) || machine || Builder.FarmObeliskModel(sprite.Design) || Builder.PetBowlModel(sprite.Design) || sprite.Design is Design.Mill or Design.ShippingBin or Design.Hut;
@@ -552,7 +553,7 @@ internal static class SpriteSkin
                     forwardPaint:IrrigationArt.BaseModel(sprite.Design) || DungeonArt.Model(sprite.Design)?template.ForwardDepth:0,minimumHeight:sprite.Design is Design.MapStationBench or Design.MapStationChair?RailStationArt.PlatformHeight:
                         MuseumArt.Exhibit(sprite.Design)?MuseumArt.TableTop:
                         Math.Max(Builder.CraftableContactMinimum(sprite.Design),FieldOfficeArt.Support(sprite.Design)),
-                    measuredContacts:DungeonArt.Model(sprite.Design) || street || sprite.Design==Design.MapCarpenter || FarmKitchen.Model(sprite.Design) || streetFixture || measured || HutchHardware.Model(sprite.Design) ||
+                    measuredContacts:roomModel?.Shared==true || DungeonArt.Model(sprite.Design) || street || sprite.Design==Design.MapCarpenter || FarmKitchen.Model(sprite.Design) || streetFixture || measured || HutchHardware.Model(sprite.Design) ||
                         sprite.Design is Design.MapAnimalBarrel or Design.MapAnimalPen or Design.MapAnimalWood or Design.MapAnimalTools or Design.MapAnimalFeed or Design.MapGlassPot or Design.MapGlassEdging);
             }
             proxies[id]=proxy with { Mesh=skin };

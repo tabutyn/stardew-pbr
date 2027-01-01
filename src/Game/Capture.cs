@@ -2131,7 +2131,7 @@ internal sealed partial class Capture
             id=RoomOwner(roomPart!.Value);
             shape=world.Paint[id];
         }
-        else if(exhibit.Design!=Design.None || FarmKitchen.Model(model) || TownStreet.Fixture(model) || AnimalRoomArt.Model(model) || TradesRoomArt.Model(model) || (GlassRoomArt.Model(model) || HutchHardware.Model(model)) || ScienceRoomArt.Model(model) || WizardRoomArt.Model(model) || MazeArt.Model(model))
+        else if(exhibit.Design!=Design.None || Builder.Room(model)!=null || FarmKitchen.Model(model) || TownStreet.Fixture(model) || AnimalRoomArt.Model(model) || TradesRoomArt.Model(model) || (GlassRoomArt.Model(model) || HutchHardware.Model(model)) || ScienceRoomArt.Model(model) || WizardRoomArt.Model(model) || MazeArt.Model(model))
         {
             if(!restorations.TryGetValue((model,tx,ty),out id))
             {
@@ -2962,8 +2962,8 @@ internal sealed partial class Capture
             var model=designs.GetValueOrDefault(id);
             sprites[id]=new(kinds[id],b.X,b.Y,b.Width,b.Height,Math.Max(a.Base,b.Bottom),a.Depth,
                 model,measures.GetValueOrDefault(id)?.Finish(b.X,b.Y,b.Width,b.Height)??default,
-                Level:world.RoomParts.TryGetValue(id,out var piece)?piece.Level:mapBuildings.WizardBasementWall
-                    ?WizardRoomArt.BasementFixtureLift(model,b.Bottom+region.Y):TransportArt.Lift(model),
+                Level:world.RoomParts.TryGetValue(id,out var piece)?piece.Level:
+                    mapBuildings.FixtureLift(model,b.X+region.X,b.Y+region.Y,b.Bottom+region.Y),
                 Turn:turns.GetValueOrDefault(id));
         }
         foreach(var (id,s) in merged)sprites[id]=s;

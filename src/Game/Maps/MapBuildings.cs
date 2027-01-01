@@ -1937,7 +1937,7 @@ internal sealed partial class MapBuildings
         bool swamp=SwampArt.Model(site.Design);
         bool theater=TheaterArt.Model(site.Design);
         bool authored=site.Design==Design.MapFishShop && sitePaint.ContainsKey(site) || TownStreet.Fixture(site.Design) || site.Design is Design.MapFarmStatue or Design.MapFarmStump or Design.MapFarmFlowers or Design.MapTrailBox || MineLobbyArt.Model(site.Design) || SewerArt.Model(site.Design) || BeachPierArt.Model(site.Design) || TunnelArt.Model(site.Design) || SummitArt.Model(site.Design) || DungeonArt.Model(site.Design) || GuildArt.Model(site.Design) || FieldOfficeArt.Model(site.Design) || RailStationArt.Model(site.Design) || MuseumArt.Model(site.Design) || AnimalRoomArt.Model(site.Design) || TradesRoomArt.Model(site.Design) || (GlassRoomArt.Model(site.Design) || HutchHardware.Model(site.Design)) || ScienceRoomArt.Model(site.Design) || MazeArt.Model(site.Design) || site.Design==Design.MapSummitGateRock;
-        authored|=FarmKitchen.Model(site.Design) || WizardRoomArt.Boundary(site.Design) || ManorRoomArt.Model(site.Design) ||
+        authored|=Builder.SharedFitting(site.Design) || FarmKitchen.Model(site.Design) || WizardRoomArt.Boundary(site.Design) || ManorRoomArt.Model(site.Design) ||
             site.Design is Design.MapCarpenterGarage or Design.MapCampTent or Design.MapTrailPost or Design.MapPorchTable or Design.MapRailCart or Design.MapFareMeter;
         bool fixedBounds=authored || site.Design==Design.MapCarpenter || (site.Design is Design.TownPost or Design.TownRight or Design.TownLeft) ||
             SaloonArt.Fixture(site.Design) || ShopRoomArt.Fixture(site.Design) ||
@@ -2001,7 +2001,7 @@ internal sealed partial class MapBuildings
         Design.MapSwampTree or Design.MapSwampSapling or Design.MapWitchCauldron or
         Design.MapWitchShrineLeft or Design.MapWitchShrineCenter or Design.MapWitchShrineRight=>Kind.Prop,
         _ when IceFestivalArt.Model(design) || FlowerFestivalArt.Model(design) || TownFestivalArt.Model(design)=>Kind.Prop,
-        _ when MazeArt.Model(design) || ManorRoomArt.Model(design)=>Kind.Prop,
+        _ when MazeArt.Model(design) || ManorRoomArt.Model(design) || Builder.SharedFitting(design)=>Kind.Prop,
         Design.MapFestivalWagon=>Kind.Transport,
         Design.MapFestivalPig or Design.MapFestivalCotSide or Design.MapFestivalCotFront=>Kind.Prop,
         Design.MapPamPlanter or Design.MapPamChair or Design.MapMarketBin or
@@ -2059,7 +2059,7 @@ internal sealed partial class MapBuildings
         Design.MapMarket=>!TownDetails.JoinBoard(u,v) && TownDetails.MarketInk(u,v),
         Design.MarketFloatLantern=>MarketArt.LanternInk(u,v,ink.A),
         Design.MapSaloonJukebox=>SaloonArt.JukeboxInk(u,v),
-        _ when ManorRoomArt.Model(site.Design)=>ink.A>=128,
+        _ when ManorRoomArt.Model(site.Design) || Builder.SharedFitting(site.Design)=>ink.A>=128,
         _ when ShopRoomArt.Fixture(site.Design) || ShopRoomArt.ClinicFixture(site.Design)
             =>!GuildArt.Matte(ink.R,ink.G,ink.B),
         _ when RailStationArt.Model(site.Design)=>RailStationArt.Ink(site.Design,u,v,ink.R,ink.G,ink.B),

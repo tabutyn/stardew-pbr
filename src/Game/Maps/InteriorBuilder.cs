@@ -293,6 +293,7 @@ internal sealed partial class InteriorBuilder
             }
         }
 
+        sites.RegisterFurnishings(map);
         // Finish the whole map before clipping. The layer stack survives even
         // when a higher drawing hides every texel of a lower instance.
         foreach(var layer in map.Layers)

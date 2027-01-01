@@ -2,7 +2,7 @@ namespace StardewPBR;
 
 internal static class ManorRoomArt
 {
-    internal static bool Model(Design shape)=>Builder.Room(shape) is {Saloon:false};
+    internal static bool Model(Design shape)=>Builder.Room(shape) is {Saloon:false,Shared:false};
 
     internal static bool Bedroom(Design shape)=>shape is Design.MapManorHearth or Design.MapManorBed or Design.MapManorSettee;
 

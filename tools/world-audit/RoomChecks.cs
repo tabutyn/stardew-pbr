@@ -128,7 +128,7 @@ internal static class RoomChecks
         {
             var p=scene.Proxies[owner];
             var s=p.Art;
-            if(!FarmKitchen.Model(s.Design))continue;
+            if(!FarmKitchen.Model(s.Design) && !Builder.SharedFitting(s.Design))continue;
             var mesh=p.Mesh!;
             var paint=world.Paint[owner];
             int extra=0,missing=0;
@@ -144,7 +144,7 @@ internal static class RoomChecks
             int wall=world.RoomParts.Values.Where(r=>r.Course!=null &&
                 r.X*16>=s.X && r.X*16<s.X+s.Width && r.Y*16==s.Y)
                 .Select(r=>r.Course!.Value.Bottom).DefaultIfEmpty(0).Max();
-            float back=p.Front+mesh.WorldFaces.Min(f=>Math.Min(f.A.Y,Math.Min(f.B.Y,f.C.Y)));
+            float back=p.Front+s.Level+mesh.WorldFaces.Min(f=>Math.Min(f.A.Y,Math.Min(f.B.Y,f.C.Y)));
             if(extra!=0 || missing!=0)
                 throw new InvalidDataException($"{s.Design} at {s.X},{s.Y} has {extra} stray and {missing} missing source contacts");
             if(wall!=0 && (back<wall || s.Depth>0 && s.Depth==p.Depth && back!=wall))

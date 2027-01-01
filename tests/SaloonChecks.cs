@@ -6,10 +6,33 @@ internal static class SaloonChecks
     {
         var ids=Enum.GetValues<Design>().Where(d=>d.ToString().StartsWith("MapManor",StringComparison.Ordinal) ||
             d is not (Design.MapSaloon or Design.MapSaloonWall) && d.ToString().StartsWith("MapSaloon",StringComparison.Ordinal)).ToHashSet();
+        ids.UnionWith(Enum.GetValues<Design>().Where(d=>d!=Design.RoomWall &&
+            d.ToString().StartsWith("Room",StringComparison.Ordinal)));
         check(ids.SetEquals(Builder.Rooms.Keys) && Builder.Rooms.Values.All(p=>
             p.Width>0 && p.Height>0 && p.Depth>0 && Builder.Shell(p.Id)==(p.Width,p.Depth) &&
             p.Template!=null && Builder.RaisedParts(p.Id)==p.Raised),
-            "each Saloon and Manor fixture has one stable design, profile and template");
+            "each shared, Saloon and Manor fixture has one stable design, profile and template");
+        check(Builder.TownStamps.Values.All(p=>p.Width%16==0 && p.Height%16==0 &&
+            p.TownTile%32+p.Width/16<=32 && p.Stamp(0,0)==p.TownTile &&
+            (!p.Tabletop || p.Surface==0 && p.Lift==0)) &&
+            Builder.TownStamps[530].Stamp(1,1)==563 && Builder.TownStamps[569].Stamp(0,2)==633,
+            "town furnishing signatures include every column and the last row, regardless of map layer");
+        Structure Fitting(int id)
+        {
+            var p=Builder.TownStamps[id];
+            return Builder.Make(p.Id,p.Width,p.Height,p.Depth);
+        }
+        var sink=Fitting(569);
+        var fridge=Fitting(570);
+        var cupboard=Fitting(598);
+        var dishes=Fitting(530);
+        check(sink.Column(6,10)<sink.Column(1,10) && sink.Column(7,8)>sink.Column(6,10) &&
+            sink.Column(1,0)>28 && fridge.Column(6,10)>fridge.Column(11,10) &&
+            cupboard.Column(2,8)==Builder.TownStamps[598].Surface,
+            "the basin is open beneath two wall doors, a bottle stands above the enamel case and the counter carries its overlay");
+        check(dishes.Column(2,2)==0 && dishes.Column(5,2)>0 && dishes.Column(30,2)==0 &&
+            Fitting(585).Column(6,4)==Builder.TownStamps[585].Surface && Fitting(463).Column(8,6)<Fitting(463).Column(2,6),
+            "clear margins on the plate rack, supporting nightstand top and open wastebasket");
         check(SaloonArt.Furniture.All(s=>Builder.Room(s.Model) is { } profile &&
             (profile.Width,profile.Height)==(s.W*16,s.H*16)) &&
             SaloonArt.Tile(Design.MapSaloonHearth,795,false) && !SaloonArt.Tile(Design.MapSaloonHearth,795,true),
