@@ -317,8 +317,14 @@ internal static class ProbeChecks
         blocks.Complete(replacement);
         check(replacement.Removed==firstJob.Key && blocks.Find(firstJob.Key)<0 && blocks.Find(wrapped)==firstJob.Slot,
             "hash collisions retire the old block without aliasing another world position");
+        blocks.Begin();
+        blocks.Want(at,100);
+        for(int i=0;i<=LocalProbes.Slots;i++)blocks.Complete(blocks.Pick()!.Value);
+        check(blocks.Find(wrapped)==-1 && blocks.Find(key)>=0 && blocks.Count==1,
+            "unused local lighting expires without waiting for memory pressure");
+        var uniformGrid=ProbeQuality.Adaptive with {Refine=false};
         check(ProbeQuality.Adaptive.Components==9 && ProbeQuality.Adaptive.PeakBytes==
-            ProbeQuality.Fast.PeakBytes+LocalProbes.Bytes+ProbeQuality.Fast.HistoryBytes/2 &&
+            uniformGrid.PeakBytes+LocalProbes.Bytes+uniformGrid.HistoryBytes/2 &&
             ProbeQuality.Adaptive.Warning(16384,ProbeQuality.Adaptive.PeakBytes-1)!=null,
             "memory gate includes all nine diffuse terms, refinement halo, ray scratch and directory");
         double flatError=0;

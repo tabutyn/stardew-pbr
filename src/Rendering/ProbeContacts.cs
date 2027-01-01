@@ -642,8 +642,8 @@ internal sealed unsafe partial class ShadowDevice
             void Include(LocalProbes.Key key)
             {
                 var p=patches.Corner(key);
-                lo=Vector3.Min(lo,p-Vector3.One);
-                hi=Vector3.Max(hi,p+8*patches.Pitch+Vector3.One);
+                lo=Vector3.Min(lo,p-patches.Pitch);
+                hi=Vector3.Max(hi,p+9*patches.Pitch);
             }
             Include(change.Key);
             if(change.Removed is {} removed)Include(removed);

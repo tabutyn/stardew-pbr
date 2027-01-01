@@ -15,7 +15,7 @@ internal sealed class LocalProbes
         internal int Hash=>(X&31)+32*((Y&31)+32*(Z&15));
         internal Vector3 Index=>new(X,Y,Z);
     }
-    internal readonly record struct Job(int Slot,Key Key,Key? Removed);
+    internal readonly record struct Job(int Slot,Key Key,Key? Removed,bool Changed=false,bool Retire=false);
     readonly Dictionary<Key,int> requests=new();
     readonly Key?[] resident=new Key?[Slots];
     readonly int[] stamps=new int[Slots];
@@ -71,7 +71,7 @@ internal sealed class LocalProbes
                 for(int j=0;j<Slots;j++)if(resident[j]?.Hash==key.Hash){i=j;break;}
                 if(priority[i]>=w)continue;
                 float value=w*24f;
-                if(value>best){job=new(i,key,resident[i]);best=value;}
+                if(value>best){job=new(i,key,resident[i],true);best=value;}
             }
             else
             {
@@ -79,10 +79,23 @@ internal sealed class LocalProbes
                 if(value>best){job=new(i,key,null);best=value;}
             }
         }
+        // Retire a block that no longer has a requester. Return its
+        // sites to the background grid, even when free slots remain.
+        // New demand can reuse a slot directly in a single publication.
+        if(job is not {Changed:true})
+            for(int j=0;j<Slots;j++)
+                if(priority[j]==0 && resident[j] is {} old && Age(j)>=Slots)
+                    return new(j,old,old,true,true);
         return job;
     }
     internal void Complete(Job job)
     {
+        if(job.Retire)
+        {
+            resident[job.Slot]=null;
+            Count--;
+            return;
+        }
         if(!resident[job.Slot].HasValue)Count++;
         resident[job.Slot]=job.Key;
         stamps[job.Slot]=++Published;
@@ -188,7 +201,13 @@ internal sealed partial class ProbeSolids
             for(int x=l/Block;x<=r/Block;x++)
             {
                 if(fixedPages[PageAt(x*Block,y*Block)] is not {} sites)continue;
-                foreach(int i in sites)localRows[i/Row]=true;
+                foreach(int i in sites)
+                {
+                    if(localRows[i/Row])continue;
+                    var s=PaintData[4*i];
+                    if(s.X>=p.X && s.X<=p.X+span.X && s.Y>=p.Y && s.Y<=p.Y+span.Y &&
+                        s.Z>=p.Z && s.Z<=p.Z+span.Z)localRows[i/Row]=true;
+                }
             }
             if(Ceiling>=0 && p.Z+span.Z>=lattice.Low.Z+lattice.Span.Z)
             {
@@ -265,6 +284,13 @@ internal sealed unsafe partial class ShadowDevice
         // The coarse sweep retains its own immutable pose. No partial parent
         // row or stale direction can enter a newly published block.
         VolumeBind(7,null);VolumeBind(8,null);VolumeBind(12,null);
+        if(job.Retire)
+        {
+            Unit(9);bindTexture(Texture,localTable.Id);
+            Publish(job.Key,-1);
+            patches.Complete(job);pendingBlock=job;
+            return;
+        }
         V3("blockCorner",patches.Corner(job.Key));
         int n=LocalProbes.Side;
         VolumeDraw(10,6*n*LocalFace,n*n*LocalFace,localRays);
@@ -296,8 +322,12 @@ internal sealed unsafe partial class ShadowDevice
     {
         if(patches==null || pendingBlock is not {} job)return;
         var p=patches.Corner(job.Key);
-        Vector3? old=job.Removed is {} retired?patches.Corner(retired):null;
-        var rows=map.LocalRows(p,old,8*patches.Pitch);
+        Vector3? old=!job.Retire && job.Removed is {} retired?patches.Corner(retired):null;
+        // Admission and eviction also change the one-cell blend strip
+        // in adjacent blocks. A refresh only changes its own sites.
+        var halo=job.Changed?patches.Pitch:Vector3.Zero;
+        var rows=map.LocalRows(p-halo,old-halo,8*patches.Pitch+2*halo);
+        number(V("newBlock"),job.Changed?1:0);
         V3("updated",job.Key.Index);
         V3("retired",job.Removed?.Index??job.Key.Index);
         number(V("stage"),12);

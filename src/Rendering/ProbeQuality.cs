@@ -8,7 +8,7 @@ internal sealed record ProbeQuality(int Face,int Width,int Levels)
     internal static readonly ProbeQuality Standard=new(4,128,7);
     internal static readonly ProbeQuality Balanced=new(2,64,6);
     internal static readonly ProbeQuality Fast=new(2,32,5);
-    internal static readonly ProbeQuality Adaptive=new(2,32,5){Refine=true};
+    internal static readonly ProbeQuality Adaptive=new(4,32,5){Refine=true};
     internal bool Refine {get;init;}
     internal int Components=>Refine?9:6;
     internal int Height=>Width/2+1;

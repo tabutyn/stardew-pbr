@@ -15,6 +15,7 @@ uniform vec4 cells, faceGrid, sourceSize, farm, walls, params, sheets, band, pic
 uniform int stage,terms;
 uniform sampler2D localHistory,localTable;
 uniform vec3 blockOrigin,blockCorner,pitch,detail,directory,updated,retired;
+uniform int newBlock;
 uniform vec3 cameraEye,panelRGB,incidentSun;
 uniform vec4 incidentDirection;
 uniform sampler2D sunContact;
@@ -380,8 +381,10 @@ vec4 receiveAt(vec2 p) {
     vec4 info=recordAt(s,0.);
     if(info.w==0. || info.w==3.)return vec4(0.);
     if(stage==12){
-        vec3 key=keyAt(info.xyz);
-        if(!all(equal(key,updated)) && !all(equal(key,retired)))discard;
+        vec3 p8=(info.xyz-blockOrigin)/pitch-4.;
+        float radius=newBlock!=0?5.:4.;
+        if(any(greaterThan(abs(p8-8.*updated),vec3(radius))) &&
+            any(greaterThan(abs(p8-8.*retired),vec3(radius))))discard;
     } else if(info.w>=4. && retainReturn.z>0.){
         float xy=recordAt(s,3.).z;
         if(insideRect(vec2(mod(xy,cells.x),floor(xy/cells.x)),retainReturn))discard;
