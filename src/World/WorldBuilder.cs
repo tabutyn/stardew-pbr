@@ -30,6 +30,8 @@ internal sealed class WorldBuilder
         }
     }
     readonly SurfaceInput[] origins;
+    readonly short[] levels;
+    readonly byte[] forms;
     internal readonly Grid<short> Levels;
     internal readonly Grid<byte> Forms;
     readonly Dictionary<int,Patch> patches;
@@ -40,8 +42,8 @@ internal sealed class WorldBuilder
     {
         this.report=report;
         origins=new SurfaceInput[count];
-        Levels=new(this,new short[count]);
-        Forms=new(this,new byte[count]);
+        Levels=new(this,levels=new short[count]);
+        Forms=new(this,forms=new byte[count]);
         patches=new();
     }
 
@@ -56,7 +58,8 @@ internal sealed class WorldBuilder
             get=>values[i];
             set
             {
-                world.Touch(i);
+                if(!world.Accept(i))return;
+                world.origins[i]=world.Stage;
                 // Direct assignments are simple (non-fractional) forms.
                 // A row or panel is always installed atomically by Place.
                 if(ReferenceEquals(this,world.Forms) && HasGeometry(world.Forms[i]))
@@ -66,20 +69,35 @@ internal sealed class WorldBuilder
         }
     }
 
-    void Touch(int i)
+    bool[]? native;
+    int width;
+    internal void ProtectColumns(bool[] owned,int stride)=>(native,width)=(owned,stride);
+    internal bool NativeColumn(int x)=>native?[x/16]==true;
+
+    // Ground, faces and landings may be proposed in any order. An indexed
+    // surface owns the dry column. Openings, water and decks have separate
+    // support, so they never enter this competition.
+    internal bool Protected(int i)=>(Stage is SurfaceInput.Course or SurfaceInput.Landing or
+        SurfaceInput.Landmark or SurfaceInput.Stone) &&
+        (origins[i]==SurfaceInput.Sprite || native!=null && NativeColumn(i%width));
+
+    internal Action<int,SurfaceInput,SurfaceInput,bool>? Trace;
+    bool Accept(int i)
     {
-        if(Stage==SurfaceInput.Closed)throw new InvalidOperationException("Published terrain is read only.");
-        origins[i]=Stage;
+        if(Published)throw new InvalidOperationException("Published terrain is read only.");
+        bool accept=!Protected(i);
+        if(Trace!=null && (origins[i]!=Stage || !accept))Trace(i,origins[i],Stage,accept);
+        return accept;
     }
 
     internal void Clear(int i)
     {
-        Touch(i);
+        if(!Accept(i))return;
+        origins[i]=Stage;
         patches.Remove(i);
     }
 
-    // Only overlapping stair proposals compete. Other passes (portal
-    // openings, coastline, turf) intentionally compose with the result.
+    // Overlapping stair proposals also rank their source within a stage.
     // A sprite may supply a flat landing with no fractional patch.
     internal bool Place(int i,Terrain.BankCell cell,byte form,string input,FlightSource flight=FlightSource.None)
     {
@@ -100,8 +118,11 @@ internal sealed class WorldBuilder
                 if(keep)return false;
             }
         }
-        Forms[i]=form;
-        Levels[i]=(short)MathF.Floor(cell.Center);
+        if(!Accept(i))return false;
+        origins[i]=Stage;
+        if(HasGeometry(Forms[i]) && !HasGeometry(form))patches.Remove(i);
+        forms[i]=form;
+        levels[i]=(short)MathF.Floor(cell.Center);
         if(HasGeometry(form))patches[i]=new(cell,input,flight);
         return true;
     }
@@ -111,7 +132,12 @@ internal sealed class WorldBuilder
     internal SurfaceInput Source(int i)=>origins[i];
     internal string Contributor(int i)=>HasGeometry(Forms[i])?patches[i].Input:origins[i].ToString();
     internal bool Published=>stage==SurfaceInput.Closed;
-    internal void Publish()=>Stage=SurfaceInput.Closed;
+    internal void Publish()
+    {
+        native=null;
+        Trace=null;
+        Stage=SurfaceInput.Closed;
+    }
 }
 
 internal sealed partial class Terrain
@@ -140,6 +166,7 @@ internal sealed partial class Terrain
 
     void ClearSurfaceDetail(int i)
     {
+        if(world.Protected(i))return;
         ForgetEdges(i);
         world.Clear(i);
     }

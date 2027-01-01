@@ -13,11 +13,12 @@ internal sealed partial class Terrain
     int layerX,layerY,portalRear;
     bool PortalSurface(int x,int y)=>portalRear!=0 && x+layerX is >=BackwoodsPortal.West and <BackwoodsPortal.East &&
         y+layerY>=portalRear && y+layerY<BackwoodsPortal.Foot;
-    internal static bool SiteOwned(TileInfo t)=>t.SiteSurface || t.MineCeiling || t.CliffOpening || t.GorgeBed ||
+    internal static bool SiteOwned(TileInfo t)=>t.TrackSupport!=0 || NeedsSupport(t);
+    static bool NeedsSupport(TileInfo t)=>t.SiteSurface || t.MineCeiling || t.CliffOpening || t.GorgeBed ||
         t.QuarryLanding || t.WestGorgeLanding || t.QuarryShoulder || t.GorgeSpur || t.QuarryEastSide ||
         t.NativeGrade!=null || t.NativeWalk!=null || t.BusStopBluff || t.BeachPier || t.TunnelSide!=0 ||
         t.MeadowCliff || t.MeadowCreek || t.WildernessRim || t.RiverlandRim!=0 ||
-        t.TrackSupport!=0 || t.WildernessPerimeter || t.HilltopCreek || t.HilltopShoulder ||
+        t.WildernessPerimeter || t.HilltopCreek || t.HilltopShoulder ||
         t.GroveTerrace || t.GroveEastShelf || t.GroveSand || t.MeadowBridge || t.MeadowBridgeLanding ||
         t.FourCornersPond || t.FourCornersWest || t.FourCornersCenter ||
         t.IslandOutlet || t.IslandOutletShell || t.IslandShore || t.IslandTrailReturn || t.IslandSandCrossing ||
@@ -91,9 +92,30 @@ internal sealed partial class Terrain
             if(!tile.Water && !tile.Deck && !tile.CliffOpening &&
                 !tile.MineCeiling && !tile.SurfaceZ.HasValue && frame.TerrainSprites is { } map &&
                 (map.HasAssignment(tx,ty) || Landscape?.At(tx,ty).Asset is {Barrier:true}))continue;
-            if((composite && SiteOwned(tile)) || (tile.SiteSurface && tile.SurfaceZ.HasValue && !tile.Water && !tile.Deck))
+            if(tile.TrackSupport!=0 || (composite && NeedsSupport(tile)) || (tile.SiteSurface && tile.SurfaceZ.HasValue && !tile.Water && !tile.Deck))
                 (reserved??=new bool[tiles.Length])[i]=true;
         }
+    }
+
+    // Support can propagate uphill through an entire column. Keep each
+    // measured column and its two edge neighbours available to the solver.
+    // Fully native runs need no provisional rock, landing or grade.
+    void PlanSurfaces(Frame frame)
+    {
+        var depends=new bool[columns];
+        for(int j=0;j<tiles.Length;j++)
+        {
+            int x=j%columns,y=j/columns;
+            var t=tiles[j];
+            if(Reserved(16*x,16*y) || t.Water || t.Deck || t.CliffOpening || t.MineCeiling ||
+                t.SurfaceZ!=null || t.Material!=null || t.Stair!=0){depends[x]=true;continue;}
+            int tx=x+frame.Area.X/16,ty=y+frame.Area.Y/16;
+            if((uint)tx>=Landscape!.Width || (uint)ty>=Landscape.Height ||
+                Landscape.Layers(tx,ty) is {Complete:false})depends[x]=true;
+        }
+        var owned=new bool[columns];
+        for(int x=0;x<columns;x++)owned[x]=!depends[x] && (x==0 || !depends[x-1]) && (x==columns-1 || !depends[x+1]);
+        world.ProtectColumns(owned,w);
     }
 
     // A surveyed cliff can replace the crest that sourced a field ramp.
@@ -227,7 +249,6 @@ internal sealed partial class Terrain
     // use the ordinary patch emitter with the asset's original corners.
     void ProjectLandscape(Frame frame,SpriteLandscape world,bool composite=false)
     {
-        if(!composite)ReserveSurfaces(frame,false);
         var area=frame.Area;
         layerX=area.X;layerY=area.Y;
         if(frame.World.PortalStone!=null)portalRear=BackwoodsPortal.Rear(frame.Reconstruction.CliffRise);

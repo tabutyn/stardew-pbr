@@ -549,7 +549,8 @@ internal sealed partial class Terrain
         }
     }
 
-    public Terrain(Frame f, TileInfo[] tiles,Action<FlightDecision>? report=null)
+    public Terrain(Frame f, TileInfo[] tiles,Action<FlightDecision>? report=null,
+        Action<int,SurfaceInput,SurfaceInput,bool>? trace=null)
     {
         w=f.Width; h=f.Height; columns=(w+15)/16;
         inlandWater=f.World.InlandWater;
@@ -570,13 +571,14 @@ internal sealed partial class Terrain
         rim=f.World.Rim;
         if(tiles.Length!=columns*((h+15)/16))throw new ArgumentException("Terrain size mismatch");
         int n=w*h;
-        world=new WorldBuilder(n,report);
+        world=new WorldBuilder(n,report){Trace=trace};
         elevation=world.Levels;
         face=world.Forms;
         floor=new short[n];
         distance=new byte[n];
         Landscape=f.TerrainSprites?.Landscape;
-        bool composite=f.TerrainSprites?.Mixed==true && tiles.Any(SiteOwned);
+        bool composite=f.TerrainSprites?.Mixed==true && tiles.Any(NeedsSupport);
+        if(Landscape!=null)ReserveSurfaces(f,composite);
         bool assembled=Landscape!=null && !composite;
         var walk=assembled || f.DetachedCliffs?null:WalkLevels.Solve(tiles,columns,terraceRise);
         bool quarry=tiles.Any(t=>t.QuarryLanding);
@@ -642,6 +644,7 @@ internal sealed partial class Terrain
         // constraints for the cells that have no reusable tile placement.
         if(!assembled)
         {
+            if(composite)PlanSurfaces(f);
             world.Stage=SurfaceInput.Course;
             CollectConstraints(f,hilltop,quarry,westGorge,upperQuarry,walk,Datum,At);
         }
@@ -653,7 +656,6 @@ internal sealed partial class Terrain
         if(!assembled)
         {
             world.Stage=SurfaceInput.Turf;
-            if(composite)ReserveSurfaces(f,true);
             FitGroundTiers(f);
             FitCliffGrass(f);
         }
@@ -784,6 +786,7 @@ internal sealed partial class Terrain
         {
             for(int x=0;x<w;x++)
             {
+                if(world.NativeColumn(x))continue;
                 var cell=Tile(x,y);
                 if(!f.DetachedCliffs && cell.TaperFoot!=0 && y%16==15)
                 {
@@ -854,6 +857,7 @@ internal sealed partial class Terrain
             for(int i=0;i<walk.Length;i++)
             {
                 int x=i%columns*16,y=i/columns*16;
+                if(world.NativeColumn(x))continue;
                 if(walk[i]>=0)
                 {
                     for(int v=y;v<Math.Min(h,y+16);v++)
@@ -958,7 +962,6 @@ internal sealed partial class Terrain
         if(hilltop)FitHilltopCreek(f.Area);
         FitSecretGrove(f);
         FitTownTerraces(f);
-        FitTownCliffCourses(f);
         if(tiles.Any(t=>t.IslandOutlet))FitIslandOutlet(f.Area);
         if(tiles.Any(t=>t.IslandTrailReturn))FitIslandTrailReturn(f);
         FitIslandCavern(f);
@@ -1016,7 +1019,6 @@ internal sealed partial class Terrain
         FitFlowerDanceCove(f);
         FitIslandSoutheastCliffs(f);
         FitTownRiverCliff(f);
-        FitTownMeshes(f);
         // The festival conceals the path behind the cart with backdrop
         // tiles. Keep the strip attached to the same terrace as its apron.
         if(f.World.Maze && TileAtMap(42,8) && TileAtMap(44,9))
@@ -1867,13 +1869,6 @@ internal sealed partial class Terrain
             int col=x+frame.Area.X-TownRiverCliff.Left,row=y+frame.Area.Y;
             if((uint)col<TownRiverCliff.Right-TownRiverCliff.Left && (uint)row<TownRiverCliff.Bottom)
                 return river.Turf(col,row)?normal:river.RockNormal(col,row,normal,side||MathF.Abs(normal.X)>.52f);
-        }
-        if(frame.Profiles?.TownEastInk is { } town)
-        {
-            var band=TownCliffCourses.EastBank;
-            int col=x+frame.Area.X-band.Left,row=y+frame.Area.Y-band.Top;
-            if((uint)col<band.Right-band.Left && (uint)row<band.Bottom-band.Top)
-                return town.Turf(col,row)?normal:town.RockNormal(col,row,normal,side);
         }
         return frame.Profiles?.RockNormal(x,y,normal,side)??normal;
     }

@@ -16,9 +16,10 @@ bool interiors=fit || args.Contains("--interiors");
 int rooms=0;
 bool fingerprint=args.Contains("--fingerprint");
 bool contacts=args.Contains("--contacts");
+bool ownership=args.Contains("--ownership");
 bool claims=args.Contains("--claims");
 bool overlap=args.Contains("--overlap");
-args=args.Where(a=>a is not ("--room-fit" or "--interiors" or "--fingerprint" or "--claims" or "--overlap" or "--contacts")).ToArray();
+args=args.Where(a=>a is not ("--room-fit" or "--interiors" or "--fingerprint" or "--claims" or "--ownership" or "--overlap" or "--contacts")).ToArray();
 var root=Path.GetFullPath(args[0]);
 using var content=new ContentManager(new Services(),root);
 var sheets=new Dictionary<string,Sheet>(StringComparer.OrdinalIgnoreCase);
@@ -118,6 +119,13 @@ void Audit(string path,xTile.Map map)
         Interiors.Audit(name,map,frame,sheets,fit);
         return;
     }
+    var changes=ownership?new HashSet<int>():null;
+    int blocked=0;
+    void Record(int index,SurfaceInput previous,SurfaceInput proposal,bool accepted)
+    {
+        if(!accepted)blocked++;
+        else if(previous!=SurfaceInput.Datum)changes!.Add(index);
+    }
     Terrain Build(MapWindow area,Action<FlightDecision>? trace,bool anonymous=false)
     {
         int w=area.Width,h=area.Height;
@@ -133,7 +141,7 @@ void Audit(string path,xTile.Map map)
             TerraceRise=name=="Farm_Mining"?WalkLevels.HilltopRise:WalkLevels.Rise
         };
         frame.World.ForestBluffs=!anonymous && forest;
-        return new Terrain(frame,tiles,trace);
+        return new Terrain(frame,tiles,trace,ownership && area.Width==width*16 && area.Height==height*16?Record:null);
     }
     // Keep the comparable geometry TSV on stdout. Decisions go to stderr.
     var disputed=overlap?new HashSet<int>():null;
@@ -144,6 +152,7 @@ void Audit(string path,xTile.Map map)
         $"{path}\t{d.Index%w}\t{d.Index/w}\t{d.Kept}\t{d.Winner} outranks {d.Loser}\t{d.Rejected}");
     }
     var terrain=Build(new(0,0,w,h),claims || overlap?Report:null);
+    if(changes!=null)Console.Error.WriteLine($"{path} rewrites {changes.Count} native {changes.Count(i=>terrain.SourceAt(i)==SurfaceInput.Sprite)} rejected {blocked}");
     if(disputed is {Count:>0})
     {
         int checkedPixels=0;
