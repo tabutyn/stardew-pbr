@@ -257,7 +257,7 @@ internal sealed unsafe partial class ShadowDevice
     ProbeSolids? contacts;
     internal int SurfaceCount=>contacts?.ActiveCount??0;
     internal int FarmerSamples=>contacts?.Farmers??0;
-    internal long SurfaceCpuBytes=>contacts?.Storage??0;
+    internal long SurfaceCpuBytes=>contacts is {} sites?sites.Storage+sites.PreparedBytes:0;
     internal long SurfaceGpuBytes=>stagingPeak+SurfaceMaps().Sum(m=>(long)m.W*m.H*(m.Scalar?4:m.Half?8:16));
     IEnumerable<Image> SurfaceMaps()
     {
@@ -470,6 +470,18 @@ internal sealed unsafe partial class ShadowDevice
         sheet.CellRows=h;sheet.PaintRows=map.Rows;
         sheet.Epoch=map.Epoch;
         sheet.Revision=geometryRevision;
+        // Seed both versions while building a large world. On the first
+        // moving frame the back sheet only needs changes since this epoch.
+        if(paged && full && sheet==primary && pinned==null && GridBudget>(1536L<<20) &&
+            VolumeBytes+2L*(4L*solids.W*solids.H+16L*sheet.Paint.W*rows+8L*sheet.Light.W*rows)<GridBudget)
+        {
+            SheetRows(secondary.Solids,solids.W,solids.H,h,solids,0,0,map.NewerRow);
+            SheetRows(secondary.Paint,sheet.Paint.W,rows,map.Rows,sheet.Paint,0,0,map.NewerPaint);
+            Allocate(secondary.Light,sheet.Light.W,rows,false);
+            Allocate(nextIncoming,sheet.Light.W,rows,false);
+            secondary.Source=new(map);secondary.Epoch=map.Epoch;secondary.Revision=-1;
+            secondary.CellRows=h;secondary.PaintRows=map.Rows;
+        }
         MeasureVolume();
     }
 
@@ -615,6 +627,8 @@ internal sealed unsafe partial class ShadowDevice
         bool fresh=contacts==null || contacts.Region!=region;
         if(fresh)contacts!.Move(data.Landscape,region);
         var map=contacts!;
+        if(GridBudget>(1536L<<20) && data.ProbeView!=null && !data.Preview)
+            map.Prefetch(data.Landscape,lookAhead);
         double Clock()=>(System.Diagnostics.Stopwatch.GetTimestamp()-start)*1000.0/System.Diagnostics.Stopwatch.Frequency;
         RegionMs=Clock();
         bool moved=map.Update(data);

@@ -62,7 +62,11 @@ internal sealed partial class ProbeSolids
     internal long Storage=>16L*Links.Changes.Length+4L*Cells.Length+16L*PaintData.Length+4L*(unused.Count+liveFree.Count+bricks.Count)+
         4L*(fixedPages.Sum(p=>p?.Capacity??0)+(sourcePages?.Sum(p=>p?.Capacity??0)??0))+8L*(resident.Values.Sum(p=>p.Hits.Capacity)+recycled.Sum(p=>p.Hits.Capacity)+lampSites.Hits.Capacity);
     internal ProbeSolids(ProbeLattice grid,ModelInstance[] objects,Scene source,ProbeRegion region,bool underground=false)
+        :this(grid,objects,source,region,underground,null) {}
+    readonly bool speculative;
+    ProbeSolids(ProbeLattice grid,ModelInstance[] objects,Scene source,ProbeRegion region,bool underground,List<int>?[]? index)
     {
+        sourcePages=index;speculative=index!=null;
         lattice=grid;scene=source;enclosed=source.Frame.Indoors || underground;
         X=(int)grid.Span.X;Y=(int)grid.Span.Y;Z=(int)grid.Span.Z;
         Links=new(grid,X,Y);
@@ -124,7 +128,12 @@ internal sealed partial class ProbeSolids
                 bricks.Push((int)Cells[i]);Cells[i]=0;Mark(i);
             }
         }
-        var source=scene;var grid=lattice;
+        if(!enclosed && TryImport(objects))
+        {
+            retained=default;FixedCount=Count;
+            return;
+        }
+        var grid=lattice;
         int area=region.Width*region.Height;
         Ensure(area*(enclosed?2:1));
         foreach(var part in objects)
@@ -172,12 +181,14 @@ internal sealed partial class ProbeSolids
             }
             else {Cells[i]=used/512;used+=512;}
             Mark((int)Cells[i]*512);
+            if(speculative && used>8*1024*1024)throw new OperationCanceledException();
             if(used>Cells.Length)Array.Resize(ref Cells,Math.Max(used+Width,Cells.Length+Math.Max(Width,Cells.Length/2/Width*Width)));
         }
         return (int)Cells[i]*512+(x&7)+8*(y&7)+64*(z&7);
     }
     void Ensure(int required)
     {
+        if(speculative && required>524288)throw new OperationCanceledException();
         if(4*required<=PaintData.Length)return;
         int rows=Math.Max((required+Row-1)/Row,PaintData.Length/(Row*4)*5/4);
         Array.Resize(ref PaintData,4*Row*rows);

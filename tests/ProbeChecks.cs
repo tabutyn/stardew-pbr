@@ -148,7 +148,14 @@ internal static class ProbeChecks
         var firstPose=Enumerable.Range(0,pages.Count).Where(i=>pages.PaintData[i*4].W==2).ToArray();
         var poseData=firstPose.Select(i=>pages.PaintData[i*4]).ToArray();
         int beforeMove=pages.ActiveCount;
+        var cold=new ProbeSolids(sparse,instances,outdoors,new(0,0,16,32));
+        cold.Update(packet);
+        cold.Move(instances,new(0,0,32,32));cold.Update(packet);
+        pages.Prefetch(instances,Vector2.UnitX)!.GetAwaiter().GetResult();
         pages.Move(instances,new(0,0,32,32));pages.Update(packet);
+        check(pages.ImportedStrips==1 && pages.Count==cold.Count &&
+            pages.PaintData.AsSpan(0,4*pages.Count).SequenceEqual(cold.PaintData.AsSpan(0,4*cold.Count)) &&
+            pages.Cells.SequenceEqual(cold.Cells),"a prefetched strip matches cold geometry, voxel chains and retained pose addresses");
         check(firstPose.Length>0 && pages.ActiveCount==beforeMove+256 &&
             firstPose.Select(i=>pages.PaintData[i*4]).SequenceEqual(poseData),
             "an arriving wall keeps existing outdoor actors at their original addresses");
