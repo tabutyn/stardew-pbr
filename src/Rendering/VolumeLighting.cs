@@ -11,7 +11,13 @@ internal sealed unsafe partial class ShadowDevice
     readonly Image volumePanes=new();
     Image published=new(){Half=true},building=new(){Half=true};
     readonly Image statsA=new(){Half=true},statsB=new(){Half=true},inspectRay=new(){Half=true},inspectHit=new(){Half=true};
-    uint volumeProgram;
+    uint volumeProgram,queryProgram;
+    readonly Dictionary<string,int> queryParams=new();
+    int QP(string key)
+    {
+        if(!queryParams.TryGetValue(key,out int id))queryParams[key]=id=Location(queryProgram,key);
+        return id;
+    }
     int volumePass,volumeWindows,volumeWarm;
     bool volumeReady,volumeIsolated,flatOutdoor,volumeSourcesReady,analyticPlane;
     Vector3 previousBeam,previousSky;
@@ -43,9 +49,13 @@ internal sealed unsafe partial class ShadowDevice
     void VolumeInit(string output)
     {
         GridLimits();
-        volumeProgram=Link((gl.Legacy?"attribute":"in")+SpanVertex,output+VolumeShader.Pass);
-        use(volumeProgram);
+        var vertex=(gl.Legacy?"attribute":"in")+SpanVertex;
+        volumeProgram=Link(vertex,output+VolumeShader.Pass);
+        queryProgram=Link(vertex,output+"#define PANEL_QUERY\n"+VolumeShader.Pass);
+        use(queryProgram);
         string[] names={"solids","livePaint","holes","previous","liveLight","sunContact","priorReturn","localHistory","localTable","","yard","part","farther","panelIrradiance","panelDirection","gelReturn"};
+        foreach(int i in new[]{0,1,2,6,11,12,13,14,15})number(QP(names[i]),i);
+        use(volumeProgram);
         for(int i=0;i<names.Length;i++)if(names[i]!="")number(V(names[i]),i);
     }
     IEnumerable<Image> VolumeMaps()
@@ -63,7 +73,9 @@ internal sealed unsafe partial class ShadowDevice
         if(staging!=0){uint id=staging;delete(1,&id);staging=0;stagingPeak=0;}
         foreach(var map in VolumeMaps())DiscardImage(map);
         if(volumeProgram!=0)((delegate* unmanaged<uint,void>)gl.Get("DeleteProgram"))(volumeProgram);
-        volumeProgram=0;
+        if(queryProgram!=0)((delegate* unmanaged<uint,void>)gl.Get("DeleteProgram"))(queryProgram);
+        volumeParams.Clear();queryParams.Clear();
+        volumeProgram=queryProgram=0;
     }
     void Texels(Image map,int w,int h,Vector4[] values)
     {
@@ -81,7 +93,7 @@ internal sealed unsafe partial class ShadowDevice
         float planeZ=data.Landscape[0].Model.Min.Z+data.Landscape[0].Offset.Z;
         flatOutdoor=!roomReturn && data.Landscape.All(p=>
             Math.Abs(p.Model.Min.Z+p.Offset.Z-planeZ)<.01f && Math.Abs(p.Model.Max.Z+p.Offset.Z-planeZ)<.01f);
-        ReleasePanelMasks();
+        ReleasePanelMasks();panelResult=default;
         contacts=null;current=pinned=null;linkMap=null;linkReady=false;
         // A smaller map may never need the outdoor staging texture or the
         // second pose. Do not keep a Farm-sized reserve in a small room.
@@ -158,7 +170,7 @@ internal sealed unsafe partial class ShadowDevice
         lastView=null;lookAhead=default;holdCourse=0;
         surfaceDirty=true;publishedRegion=default;pinned=current=null;
         if(Watching==LightImage.Sites)Picture=null;
-        Array.Clear(stripCost);
+        Array.Clear(stripCost);Array.Clear(planeCosts);
         ResetLocal();
         planeRow=volumePass=volumeWarm=receiveRow=returnFramesLeft=0;volumeReady=false;
         gatheredLayout=-1;gatheredCycle=-1;
@@ -199,7 +211,7 @@ internal sealed unsafe partial class ShadowDevice
             VolumeBind(12,pages[level+1]);
         }
         number(V("stage"),3);
-        int count=PaceVolume?TraceRows(Page,planeRow,stripCost[level],volumeReady?sliceBudget:5):Page-planeRow;
+        int count=PaceVolume?TraceRows(Page,planeRow,roomReturn?PlaneCost(level):stripCost[level],volumeReady?GlobalBudget:5):Page-planeRow;
         BeginPlaneTime(level,count);
         DrawProbe(0,offset+planeRow,AtlasWidth,count,-1,output);
         planeRow+=count;

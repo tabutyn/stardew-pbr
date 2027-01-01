@@ -15,7 +15,8 @@ uniform vec4 activeRect, lastRect, nodeRect, phase, retainReturn;
 uniform vec3 packing, brick, siteInfo, baseShift;
 uniform vec3 low, extent, positiveSkip, negativeSkip, fine, grid, parentGrid, skyRGB, groundRGB, ambientRGB;
 uniform vec4 cells, faceGrid, sourceSize, farm, walls, params, sheets, band, picked;
-uniform int stage,terms,lastGather;
+uniform int stage;
+uniform int terms,lastGather;
 uniform sampler2D localHistory,localTable;
 uniform vec3 blockOrigin,blockCorner,pitch,detail,directory,updated,retired;
 uniform int newBlock;
@@ -28,12 +29,18 @@ uniform vec3 roomRows,panelCache,panelBoxes[16],rayLayout,jobLayout;
 uniform sampler2D gelReturn,priorReturn;
 uniform vec3 priorWeight;
 uniform int hasGel;
+// Stage 3 writes 1024 fronts followed by 1024 backs. Only its
+// attachments use this layout. Published sites stay in facing pairs.
+vec2 senderUV(vec2 uv) {
+    float x=floor(uv.x*2048.);
+    return vec2((floor(.5*x)+1024.*mod(x,2.)+.5)/2048.,uv.y);
+}
 vec3 secondary(vec2 uv) {
     vec3 skyAndBounce=SAMPLE(farther,uv).rgb;
     if(priorWeight.x>0.)skyAndBounce=mix(skyAndBounce,SAMPLE(priorReturn,uv).rgb,priorWeight.x);
-    return hasGel!=0?skyAndBounce+transport.x*SAMPLE(gelReturn,uv).rgb:skyAndBounce;
+    return hasGel!=0?skyAndBounce+transport.x*SAMPLE(gelReturn,senderUV(uv)).rgb:skyAndBounce;
 }
-uniform int panelActive;
+uniform int panelActive,actorRows;
 uniform vec4 cameraSize;
 vec3 faceRay(float side,vec2 p) {
     if(side<.5)return vec3(1.,p.x,-p.y);
@@ -45,12 +52,20 @@ vec3 faceRay(float side,vec2 p) {
 float table(float i) {
     return SAMPLE(solids,(vec2(mod(i,2048.),floor(i/2048.))+.5)/sourceSize.zw).r;
 }
-float occupied(vec3 cell) {
+float occupied(vec3 cell,bool actors) {
     if(brick.z<.5)return table(cell.x+cells.x*(cell.y+cells.y*cell.z));
     vec3 b=floor(cell*.125);
-    float page=table(b.x+brick.x*(b.y+brick.y*b.z));
-    if(page==0.)return -1.;
+    float address=b.x+brick.x*(b.y+brick.y*b.z);
     vec3 j=mod(cell,8.);
+    float page;
+    if(actors && actorRows>0){
+        vec2 node=SAMPLE(gelReturn,(vec2(mod(address,1024.),floor(address/1024.))+.5)/vec2(1024.,float(actorRows))).xy;
+        if(node.y==0.)return -8.;
+        float child=dot(step(vec3(4.),j),vec3(1.,2.,4.));
+        if(mod(floor(node.y/exp2(child)),2.)<.5)return -4.;
+        page=node.x;
+    }else page=table(address);
+    if(page==0.)return -8.;
     vec2 pixel=vec2(mod(page,4.)*512.+j.x+8.*j.y+64.*j.z,floor(page*.25));
     return SAMPLE(solids,(pixel+.5)/sourceSize.zw).r;
 }
@@ -101,6 +116,13 @@ vec4 intervalHit(vec3 start,vec3 ray,float stop,vec2 clip) {
     vec3 at=(start+entry*ray-low)/cells.w;
     vec3 cell=min(cells.xyz-1.,floor(at)),delta=cells.w/max(abs(ray),vec3(.0000001));
     vec3 edge=entry+mix(at-cell,cell+1.-at,step(vec3(0.),ray))*delta;
+    // Both clipped and whole panel segments must reach the same voxel
+    // boundary. Derive crossing times from the original origin instead
+    // of summing a different sequence of steps through empty bricks.
+    bool panelTrace=stage<0 || stage==8;
+    vec3 firstEdge=step(vec3(0.),ray)-(start-low)/cells.w;
+    vec3 signedDelta=sign(ray)*delta;
+    if(panelTrace)edge=mix((cell+firstEdge)*signedDelta,vec3(1.e10),step(abs(ray),vec3(.0000001)));
     float t=entry;
     float epsilon=.0005/max(.0001,max(abs(ray.x),max(abs(ray.y),abs(ray.z))));
     // A diagonal can cross each X, Y and Z plane. A fixed 1920-step
@@ -108,19 +130,21 @@ vec4 intervalHit(vec3 start,vec3 ray,float stop,vec2 clip) {
     int steps=int(cells.x+cells.y+cells.z)+3;
     for(int i=0;i<steps;i++) {
         if(t>=until || any(lessThan(cell,vec3(0.))) || any(greaterThanEqual(cell,cells.xyz)))break;
-        float material=occupied(cell);
+        float material=occupied(cell,stage==-2 && clip.y<=1.);
         if(material<0.) {
             // Jump exactly to the first face of a known-empty 8^3 brick.
             // Only integer voxel crossings advance the ray. A ray starting
             // on a negative-facing boundary must enter the previous brick.
-            vec3 within=mod(cell,8.);
-            vec3 remaining=mix(within,7.-within,step(vec3(0.),ray));
+            float width=-material;
+            vec3 within=mod(cell,width);
+            vec3 remaining=mix(within,width-1.-within,step(vec3(0.),ray));
             vec3 exitT=edge+remaining*delta;
             t=min(exitT.x,min(exitT.y,exitT.z));
             vec3 crossed=clamp(floor((t-edge)/delta)+1.,vec3(0.),remaining);
             crossed=mix(crossed,remaining+1.,step(exitT,vec3(t)));
             cell+=sign(ray)*crossed;
-            edge+=crossed*delta;
+            if(panelTrace)edge=mix((cell+firstEdge)*signedDelta,vec3(1.e10),step(abs(ray),vec3(.0000001)));
+            else edge+=crossed*delta;
             continue;
         }
         if(material>0.) {
@@ -137,8 +161,16 @@ vec4 intervalHit(vec3 start,vec3 ray,float stop,vec2 clip) {
                 float d=dot(ray,n);
                 float dt=dot(rec.xyz-start,n)/(abs(d)>.000001?d:1.);
                 float end=min(stop,min(edge.x,min(edge.y,edge.z)));
-                if((stage!=-1 || material<=panelCache.x || recordAt(s,3.).w< -1.) && (clip.y>1. || rec.w<2.5) && (rec.w!=8. || stage==5) && abs(d)>.000001 && dt>=t-epsilon && dt<best && dt<=end+epsilon &&
+                bool fixedOnly=stage==-1 || stage==-3;
+                if((!fixedOnly || material<=roomRows.z || recordAt(s,3.).w< -1.) &&
+                    (clip.y>1. || rec.w<2.5) && (rec.w!=8. || stage==5) &&
+                    abs(d)>.000001 && dt>=t-epsilon && dt<best && dt<=end+epsilon &&
                     !(rec.w==4. && d>0. && dt<epsilon)) {
+#ifdef PANEL_QUERY
+                    // All accepted contacts are opaque to a panel. We don't
+                    // need the nearest one or its material for visibility.
+                    return vec4(0.,0.,-5000.,0.);
+#endif
                     best=dt;
                     found=vec2(2.*s.x+(d>0.?1.:0.),s.y);
                 }
@@ -149,7 +181,8 @@ vec4 intervalHit(vec3 start,vec3 ray,float stop,vec2 clip) {
         t=min(edge.x,min(edge.y,edge.z));
         vec3 stepAxis=step(edge,vec3(t));
         cell+=sign(ray)*stepAxis;
-        edge+=stepAxis*delta;
+        if(panelTrace)edge=mix((cell+firstEdge)*signedDelta,vec3(1.e10),step(abs(ray),vec3(.0000001)));
+        else edge+=stepAxis*delta;
     }
     if(cut<=last && cut<=stop) {
         if(ray.z>=-.000001)return vec4(0.,0.,-3000.,cut);
@@ -352,7 +385,9 @@ bool affectedPanel(vec3 site) {
     if(panelMin.x>panelMax.x)return true;
     if(site.z>panelMax.z)return false;
     vec2 t=clamp((vec2(panelMin.z,panelMax.z)-site.z)/(panelInfo.y-site.z),0.,1.);
-    for(int k=0;k<int(panelInfo.x);k++) {
+    int begin=stage==-1?int(panelCache.z):0;
+    int end=stage==-1?begin+1:int(panelInfo.x);
+    for(int k=begin;k<end;k++) {
         vec4 panel=SAMPLE(part,vec2(.5,(float(k)+.5)/panelInfo.x));
         // At height u the panel covers site.xy + u*(delta +/- halfSize).
         // Both axes must overlap the swept caster at the SAME height.
@@ -390,20 +425,15 @@ vec2 job(float index) {
     return SAMPLE(panelDirection,(siteAt(index)+.5)/vec2(1024.,jobLayout.z)).xy;
 }
 float panelRay(vec2 p) {
-    bool fixedSite=p.y<jobLayout.x;
-    float row=p.y-max(jobLayout.x,0.);
-    float k=mod(row,panelInfo.x);
-    float start=rayLayout.x+32.*floor(row/panelInfo.x);
-    if(fixedSite) {
-        float key=job(p.y).y;
-        k=floor(key/jobLayout.y);
-        start=mod(key,jobLayout.y)*32.;
-    }
+    float key=job(p.y).y;
+    float k=floor(key/jobLayout.y);
+    float start=mod(key,jobLayout.y)*jobLayout.x;
     float slot=start+floor(p.x/panelInfo.w);
-    if(slot>=(fixedSite?panelCache.x:liveSize.z))return 0.;
+    bool fixedSite=slot<panelCache.x;
+    if(slot>=liveSize.z || (!fixedSite && slot<roomRows.z))return 0.;
     vec2 s=siteAt(slot);
     vec4 site=recordAt(s,0.);
-    if(site.w<=0. || site.w==3. || site.z>=panelInfo.y || !affectedPanel(site.xyz))return 0.;
+    if(site.w<=0. || site.w==3. || site.z>=panelInfo.y)return 0.;
     int j=int(mod(p.x,panelInfo.w));
     vec4 panel=SAMPLE(part,vec2(.5,(k+.5)/panelInfo.x));
     vec3 source=vec3(panel.xy+panel.z*panelUV(j,panelInfo.w),panelInfo.y);
@@ -415,7 +445,8 @@ float panelRay(vec2 p) {
     vec3 origin=site.xyz+.19*face.xyz*side/units;
     vec2 span=vec2(0.,1.e10);
     bool prop=slot>=roomRows.z && recordAt(s,3.).w< -1.;
-    if(fixedSite || prop) {
+    if(stage==-3 && !fixedSite && !prop)return 0.;
+    if(stage!=-3 && (fixedSite || prop)) {
         vec2 ij=vec2(2.*s.x+(side<0.?1.:0.),s.y-(prop?roomRows.y:0.)+k*panelCache.y);
         vec2 mask=SAMPLE(priorReturn,(ij+.5)/vec2(liveSize.x,panelInfo.x*panelCache.y)).xy;
         if(mod(floor((j<24?mask.x:mask.y)/exp2(mod(float(j),24.))),2.)<.5)return 0.;
@@ -436,7 +467,7 @@ vec4 panelAt(vec2 p) {
     if(s.x+s.y*1024.>=liveSize.z)return vec4(0.);
     vec4 site=recordAt(s,0.);
     if(site.w==0. || site.w==3. || site.z>=panelInfo.y)return vec4(0.);
-    if(!baking && !affectedPanel(site.xyz))discard;
+    if(!affectedPanel(site.xyz))discard;
     float index=s.x+1024.*s.y;
     bool prop=panelCache.x>0. && index>=roomRows.z && recordAt(s,3.).w< -1.;
     if(baking && index>=roomRows.z && !prop)return vec4(0.);
@@ -455,43 +486,62 @@ vec4 panelAt(vec2 p) {
         vec3 center=(vec3(panel.xy,panelInfo.y)-site.xyz)*units;
         if(dot(center,n)+.5*panel.z*(abs(n.x)+abs(n.y))<=0.)continue;
         float row=-1.;
-        if(!baking && rayLayout.y>0.) {
-            if(cached && !prop && jobLayout.x>=0.)row=job(float(k)*jobLayout.y+floor(index/32.)).x;
-            if(index>=rayLayout.x)row=max(0.,jobLayout.x)+floor((index-rayLayout.x)/32.)*panelInfo.x+float(k);
+        if(rayLayout.y>0.) {
+            row=job(float(k)*jobLayout.y+floor(index/jobLayout.x)).x;
         }
         if(cached) {
             vec2 uv=(p+vec2(.5,.5+float(k)*panelCache.y-(prop?roomRows.y:0.)))/vec2(liveSize.x,panelInfo.x*panelCache.y);
-            saved=SAMPLE(priorReturn,uv).xy;
+            vec4 basis=SAMPLE(priorReturn,uv);
+            saved=basis.xy;
+            // A skipped job means no current caster reaches this panel.
+            // Restore the baseline even on the trailing edge of a shadow.
+            if((row<0. && rayLayout.y>0.) || panelCache.z==0. || basis.w==0.) {
+                weight+=basis.z;
+                irradiance+=basis.w;
+                moment+=SAMPLE(farther,uv).xyz;
+                continue;
+            }
         }
+        float panelWeight=0.,flux=0.;
+        vec3 axis=vec3(0.);
         for(int j=0;j<int(panelInfo.w);j++) {
             vec3 source=vec3(panel.xy+panel.z*panelUV(j,panelInfo.w),panelInfo.y);
             vec3 d=(source-site.xyz)*units;
             float d2=dot(d,d);
             float dw=panel.w*max(0.,dot(n,d))*d.z/max(.01,d2*d2);
             if(dw<=0. || dot(face.xyz,d)*side<=0.)continue;
-            weight+=dw;
+            panelWeight+=dw;
             // Each component stores 24 exact integer bits on both GL paths.
             float bitValue=exp2(mod(float(j),24.));
             float word=j<24?saved.x:saved.y;
             if(cached && mod(floor(word/bitValue),2.)<.5)continue;
             if(row>=0.){
-                float slot=index>=rayLayout.x?index-rayLayout.x:index;
-                vec2 ij=vec2(mod(slot,32.)*panelInfo.w+float(j),row);
+                float slot=index;
+                vec2 ij=vec2(mod(slot,jobLayout.x)*panelInfo.w+float(j),row);
                 if(SAMPLE(panelIrradiance,(ij+.5)/rayLayout.yz).r<.5)continue;
-            } else if(transport.y>.5 && !(cached && rayLayout.y>0. && jobLayout.x>=0.)){
+            }
+#ifndef PANEL_QUERY
+            else if(transport.y>.5){
                 vec2 span=cached?movingRange(origin,source-origin):vec2(0.,1.e10);
                 if(span.x<=span.y && intervalHit(origin,source-origin,.9998,span).z!=0.)continue;
             }
+#endif
             if(baking){
                 if(j<24)saved.x+=bitValue;
                 else saved.y+=bitValue;
-                continue;
             }
-            moment+=dw*d*inversesqrt(d2);
-            irradiance+=dw;
+            axis+=dw*d*inversesqrt(d2);
+            flux+=dw;
         }
+        // Use identical summation order for cached and uncached panels.
+        moment+=axis;
+        weight+=panelWeight;
+        irradiance+=flux;
     }
-    if(baking)return vec4(saved,0.,0.);
+    if(baking) {
+        ADD=vec4(moment,0.);
+        return vec4(saved,weight,irradiance);
+    }
     // Keep the visible lobe of the area light. A one-sided occluder
     // moves the highlight, and a fully blocked light has no highlight.
     ADD=vec4(moment/max(1.e-10,irradiance),1.);
@@ -547,7 +597,7 @@ void exchange(vec2 p) {
     if(exchangeMin.x<=exchangeMax.x &&
         (any(lessThan(info.xyz,exchangeMin)) || any(greaterThan(info.xyz,exchangeMax))))discard;
     vec4 pigment=recordAt(s,1.);
-    vec3 direct=SAMPLE(liveLight,(p+.5)/liveSize.xy).rgb;
+    vec3 direct=SAMPLE(liveLight,senderUV((p+.5)/liveSize.xy)).rgb;
     vec3 incoming=secondary((p+.5)/liveSize.xy);
     vec3 rho=reflectance(pigment);
     vec4 area=panelActive!=0?SAMPLE(part,(p+.5)/liveSize.xy):vec4(0.);
@@ -720,7 +770,7 @@ vec4 receiverAt(vec2 p,float k) {
 }
 void matchCell(vec3 cell,vec4 pos,vec3 face,vec2 source,inout float score,inout vec2 address) {
     if(any(lessThan(cell,vec3(0.))) || any(greaterThanEqual(cell,cells.xyz)))return;
-    float id=occupied(cell);
+    float id=occupied(cell,false);
     for(int i=0;i<16 && id>0.;i++) {
         vec2 s=siteAt(id-1.);
         vec4 rec=recordAt(s,0.);
@@ -802,7 +852,7 @@ vec4 projectContact(vec2 p) {
         if(panelActive!=0)light+=reflectedLobe(SAMPLE(panelIrradiance,uv).rgb,
             SAMPLE(panelDirection,uv).xyz,address,pigment);
         if(dot(incidentSun,incidentSun)>0.) {
-            vec4 filtered=SAMPLE(sunContact,uv);
+            vec4 filtered=SAMPLE(sunContact,senderUV(uv));
             vec3 flux=incidentSun*(incidentDirection.w>.5?filtered.rgb:filtered.www);
             if(dot(flux,flux)>0.)light+=reflectedLobe(flux,incidentDirection.xyz,address,pigment);
         }
@@ -811,6 +861,10 @@ vec4 projectContact(vec2 p) {
 }
 void main() {
     vec2 p=floor(gl_FragCoord.xy);
+#ifdef PANEL_QUERY
+    if(stage==-2 || stage==-3)MULT=vec4(panelRay(p));
+    else MULT=panelAt(p);
+#else
     if(stage==9 || stage>=12){
         ADD=vec4(-1.);
         vec4 light=receiveAt(p);
@@ -819,7 +873,6 @@ void main() {
         return;
     }
     if(stage==10){MULT=localRay(p);return;}
-    if(stage==-2){MULT=vec4(panelRay(p));return;}
     if(stage==8 || stage==-1){MULT=panelAt(p);return;}
     if(stage==7){MULT=projectContact(p);return;}
     if(stage==6){exchange(p);return;}
@@ -838,6 +891,7 @@ void main() {
         hit.z=info.w<=3.?-4000.-1000.*info.w:info.w==6.?2000.:info.z;
     }
     ADD=hit;
+#endif
 }
 ";
 }

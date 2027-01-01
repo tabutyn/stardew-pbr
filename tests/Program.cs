@@ -23,6 +23,12 @@ if(args.Length>0 && args[0]=="--transport-study")
     return;
 }
 
+if(args.Contains("--panel-check"))
+{
+    CompositeChecks.Hardware(Check,false,panelsOnly:true);
+    return;
+}
+
 if(args.Contains("--gpu-check"))
 {
     var failures=new List<string>();

@@ -115,6 +115,10 @@ vec3 shadeSender(vec3 point,vec3 n,vec3 geometric,vec4 pigment,float metal,float
         float d2=dot(ray,ray);
         float fall=1.-d2/(source.w*source.w);
         if(fall<=0. || d2<.0001)continue;
+        // Room contacts return diffuse exitance only. A source behind
+        // this side has no contribution, including its finite shadow test.
+        // Cave profiles have grazing fill and self-emission of their own.
+        if(stage==3 && underground==0 && dot(n,ray)<0.)continue;
         vec4 color=entry(address+1.);
         if(color.w>=0. && color.w==floor(pigment.w))continue;
         if(source.w<0.){
@@ -178,7 +182,7 @@ vec3 shadeSender(vec3 point,vec3 n,vec3 geometric,vec4 pigment,float metal,float
 uniform sampler2D terrain, paint, outgoing, finishMap, mergedDirection;
 uniform sampler2D frontSamples;
 uniform vec3 frontSize,dirtyMin,dirtyMax;
-uniform vec3 dirtyLamps[16],dirtyGrid;
+uniform vec3 dirtyLamps[4],dirtyGrid;
 uniform int dirtyCount;
 uniform vec4 gel; // static and moving oblique depth ranges and world dimensions
 // Short-range transmission through colored gel. Illuminate its center
@@ -251,13 +255,16 @@ void main() {
     if(stage==0){direct(cell);return;}
     if(stage==3) {
         ADD=vec4(0.);SCATTER=vec4(0.);
-        float site=floor(.5*cell.x);
+        // Keep opposite normals in separate runs. Adjacent floor pixels
+        // can now reject an entire group of back-facing shadow tests.
+        float site=mod(cell.x,1024.);
+        bool back=cell.x>=1024.;
         if(site+cell.y*(frontSize.x/4.)>=frontSize.z){MULT=vec4(0.);return;}
         vec2 uv=(vec2(site*4.,cell.y)+.5)/frontSize.xy;
         vec4 p=SAMPLE(frontSamples,uv);
         if(dirtyCount>=0 && p.w!=0. &&
             (any(lessThan(p.xyz,dirtyMin)) || any(greaterThan(p.xyz,dirtyMax)))) {
-            if(dirtyCount>16){
+            if(dirtyCount>4){
                 vec2 tile=floor(p.xy/dirtyGrid.z);
                 if(all(greaterThanEqual(tile,vec2(0.))) && all(lessThan(tile,dirtyGrid.xy)) &&
                    SAMPLE(finishMap,(tile+.5)/dirtyGrid.xy).r<.5)discard;
@@ -276,9 +283,9 @@ void main() {
         // A pose token never names a self-emitting static fixture.
         float owner=p.w<3.?-1.:SAMPLE(frontSamples,uv+vec2(3./frontSize.x,0.)).y;
         if(p.w==0.){MULT=vec4(0.);return;}
-        if(p.w==3.){MULT=vec4(mod(cell.x,2.)<.5?dye.rgb:vec3(0.),1.);return;}
+        if(p.w==3.){MULT=vec4(back?vec3(0.):dye.rgb,1.);return;}
         vec3 normal=detailNormal(face);
-        if(mod(cell.x,2.)>.5){face.xyz=-face.xyz;normal=-normal;}
+        if(back){face.xyz=-face.xyz;normal=-normal;}
         vec3 distant;vec4 lobe;float sun;
         // Flux and visibility are evaluated at the actual contact. Each
         // depth comparison already has its own receiver bias. Raising
