@@ -69,17 +69,17 @@ internal sealed class WorldBuilder
         }
     }
 
-    bool[]? native;
+    int[]? nativeEnd;
     int width;
-    internal void ProtectColumns(bool[] owned,int stride)=>(native,width)=(owned,stride);
-    internal bool NativeColumn(int x)=>native?[x/16]==true;
+    internal void ProtectColumns(int[] owned,int stride)=>(nativeEnd,width)=(owned,stride);
+    internal bool NativeAt(int x,int y)=>nativeEnd!=null && y<nativeEnd[x/16];
 
     // Ground, faces and landings may be proposed in any order. An indexed
     // surface owns the dry column. Openings, water and decks have separate
     // support, so they never enter this competition.
     internal bool Protected(int i)=>(Stage is SurfaceInput.Course or SurfaceInput.Landing or
         SurfaceInput.Landmark or SurfaceInput.Stone) &&
-        (origins[i]==SurfaceInput.Sprite || native!=null && NativeColumn(i%width));
+        (origins[i]==SurfaceInput.Sprite || nativeEnd!=null && NativeAt(i%width,i/width));
 
     internal Action<int,SurfaceInput,SurfaceInput,bool>? Trace;
     bool Accept(int i)
@@ -134,7 +134,7 @@ internal sealed class WorldBuilder
     internal bool Published=>stage==SurfaceInput.Closed;
     internal void Publish()
     {
-        native=null;
+        nativeEnd=null;
         Trace=null;
         Stage=SurfaceInput.Closed;
     }

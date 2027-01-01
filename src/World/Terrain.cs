@@ -784,7 +784,7 @@ internal sealed partial class Terrain
         {
             for(int x=0;x<w;x++)
             {
-                if(world.NativeColumn(x))continue;
+                if(world.NativeAt(x,y))continue;
                 var cell=Tile(x,y);
                 if(!f.DetachedCliffs && cell.TaperFoot!=0 && y%16==15)
                 {
@@ -855,7 +855,7 @@ internal sealed partial class Terrain
             for(int i=0;i<walk.Length;i++)
             {
                 int x=i%columns*16,y=i/columns*16;
-                if(world.NativeColumn(x))continue;
+                if(world.NativeAt(x,y))continue;
                 if(walk[i]>=0)
                 {
                     for(int v=y;v<Math.Min(h,y+16);v++)
@@ -1017,17 +1017,6 @@ internal sealed partial class Terrain
         FitFlowerDanceCove(f);
         FitIslandSoutheastCliffs(f);
         FitTownRiverCliff(f);
-        // The festival conceals the path behind the cart with backdrop
-        // tiles. Keep the strip attached to the same terrace as its apron.
-        if(f.World.Maze && TileAtMap(42,8) && TileAtMap(44,9))
-        {
-            int grade=(int)Math.Round(Support(44*16+8-f.Area.X,10*16-f.Area.Y-1));
-            for(int x=Math.Max(0,41*16-f.Area.X);x<Math.Min(w,46*16-f.Area.X);x++)
-            for(int y=8*16-f.Area.Y;y<10*16-f.Area.Y;y++)
-                if((uint)y<h && HilltopDry(Tile(x,y)) && !IsRamp(y*w+x) && !Bank(y*w+x) && Level(x,y)<grade)
-                    SurveyLevel(x,y,grade);
-        }
-        bool TileAtMap(int x,int y)=>(uint)(x*16-f.Area.X)<w && (uint)(y*16-f.Area.Y)<h;
         world.Stage=SurfaceInput.Stone;
         if(Landscape==null)PlacePartialCourses(f);
         if(hilltop)FitHilltopShelves(f);

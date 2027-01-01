@@ -13,18 +13,32 @@ internal sealed partial class Terrain
     int layerX,layerY,portalRear;
     bool PortalSurface(int x,int y)=>portalRear!=0 && x+layerX is >=BackwoodsPortal.West and <BackwoodsPortal.East &&
         y+layerY>=portalRear && y+layerY<BackwoodsPortal.Foot;
-    internal static bool SiteOwned(TileInfo t)=>t.TrackSupport!=0 || NeedsSupport(t);
-    static bool NeedsSupport(TileInfo t)=>t.SiteSurface || t.MineCeiling || t.CliffOpening || t.GorgeBed ||
-        t.QuarryLanding || t.WestGorgeLanding || t.QuarryShoulder || t.GorgeSpur || t.QuarryEastSide ||
-        t.NativeGrade!=null || t.NativeWalk!=null || t.BusStopBluff || t.BeachPier || t.TunnelSide!=0 ||
-        t.MeadowCliff || t.MeadowCreek || t.WildernessRim || t.RiverlandRim!=0 ||
-        t.WildernessPerimeter || t.HilltopCreek || t.HilltopShoulder ||
-        t.GroveTerrace || t.GroveEastShelf || t.GroveSand || t.MeadowBridge || t.MeadowBridgeLanding ||
-        t.FourCornersPond || t.FourCornersWest || t.FourCornersCenter ||
-        t.IslandOutlet || t.IslandOutletShell || t.IslandShore || t.IslandTrailReturn || t.IslandSandCrossing ||
-        t.IslandCavern || t.IslandCavernShrub || t.IslandEastReturn || t.IslandEastShelf ||
-        t.TreehouseWall || t.TreehouseTread || t.EastApron || t.ArchFoot!=0 ||
-        t.IslandWestLanding || t.IslandSoutheastCliff || t.SurfaceZ.HasValue || t.Material.HasValue;
+    // These are independent sources of support, not a priority order for
+    // visible paint. A track can pass under a ceiling or across a deck.
+    [Flags]
+    internal enum SupportKind : byte { Native=0,Track=1,Opening=2,Deck=4,Grade=8,Bank=16,Rock=32,Explicit=64 }
+    internal static SupportKind Supports(in TileInfo t)
+    {
+        var kind=t.TrackSupport==0?SupportKind.Native:SupportKind.Track;
+        if(t.MineCeiling || t.CliffOpening || t.TunnelSide!=0 || t.IslandCavern || t.IslandCavernShrub)
+            kind|=SupportKind.Opening;
+        if(t.BeachPier || t.MeadowBridge || t.MeadowBridgeLanding)kind|=SupportKind.Deck;
+        if(t.QuarryLanding || t.WestGorgeLanding || t.QuarryShoulder || t.NativeGrade!=null ||
+            t.NativeWalk!=null || t.HilltopShoulder || t.GroveTerrace || t.GroveEastShelf || t.GroveSand ||
+            t.IslandSandCrossing || t.IslandEastShelf || t.TreehouseTread || t.EastApron || t.IslandWestLanding)
+            kind|=SupportKind.Grade;
+        if(t.GorgeBed || t.MeadowCreek || t.HilltopCreek || t.FourCornersPond || t.IslandOutlet ||
+            t.IslandOutletShell || t.IslandShore)kind|=SupportKind.Bank;
+        if(t.GorgeSpur || t.QuarryEastSide || t.BusStopBluff || t.MeadowCliff || t.WildernessRim ||
+            t.RiverlandRim!=0 || t.WildernessPerimeter || t.FourCornersWest || t.FourCornersCenter ||
+            t.IslandTrailReturn || t.IslandEastReturn || t.TreehouseWall || t.ArchFoot!=0 ||
+            t.IslandSoutheastCliff)kind|=SupportKind.Rock;
+        if(t.SiteSurface || t.SurfaceZ.HasValue || t.Material.HasValue)kind|=SupportKind.Explicit;
+        return kind;
+    }
+    internal static bool SiteOwned(TileInfo t)=>Supports(t)!=SupportKind.Native;
+    static bool NeedsSupport(TileInfo t)=>(Supports(t)&~SupportKind.Track)!=0;
+
     // A large rigid shell must have a single support. Prefer the
     // continuous landing under its front half. The rear roof projection
     // can overlap a higher field, and a single central cell can be a step.
@@ -97,24 +111,31 @@ internal sealed partial class Terrain
         }
     }
 
-    // Support can propagate uphill through an entire column. Keep each
-    // measured column and its two edge neighbours available to the solver.
-    // Fully native runs need no provisional rock, landing or grade.
+    // Courses rise towards smaller Y. Keep all support south of the
+    // first dependency, one connecting course above it and both shoulders.
+    // Before that boundary the visible sprite is the only surface writer.
     void PlanSurfaces(Frame frame)
     {
-        var depends=new bool[columns];
+        int course=(WalkLevels.Rise+15)/16*16;
+        var first=Enumerable.Repeat(h,columns).ToArray();
         for(int j=0;j<tiles.Length;j++)
         {
             int x=j%columns,y=j/columns;
+            if(first[x]<h)continue;
             var t=tiles[j];
-            if(Reserved(16*x,16*y) || t.Water || t.Deck || t.CliffOpening || t.MineCeiling ||
-                t.SurfaceZ!=null || t.Material!=null || t.Stair!=0){depends[x]=true;continue;}
             int tx=x+frame.Area.X/16,ty=y+frame.Area.Y/16;
-            if((uint)tx>=Landscape!.Width || (uint)ty>=Landscape.Height ||
-                Landscape.Layers(tx,ty) is {Complete:false})depends[x]=true;
+            if(Reserved(x*16,y*16) || t.Water || t.Deck || t.CliffOpening || t.MineCeiling ||
+                t.SurfaceZ!=null || t.Material!=null || t.Stair!=0 ||
+                (uint)tx>=Landscape!.Width || (uint)ty>=Landscape.Height ||
+                Landscape.Layers(tx,ty) is {Complete:false})
+                first[x]=Math.Max(0,16*y-course);
         }
-        var owned=new bool[columns];
-        for(int x=0;x<columns;x++)owned[x]=!depends[x] && (x==0 || !depends[x-1]) && (x==columns-1 || !depends[x+1]);
+        var owned=(int[])first.Clone();
+        for(int x=0;x<columns;x++)
+        {
+            if(x>0)owned[x]=Math.Min(owned[x],first[x-1]);
+            if(x+1<columns)owned[x]=Math.Min(owned[x],first[x+1]);
+        }
         world.ProtectColumns(owned,w);
     }
 

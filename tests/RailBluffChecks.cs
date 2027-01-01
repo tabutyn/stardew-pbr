@@ -36,12 +36,17 @@ internal static class RailBluffChecks
         ramp.Forms[0]=0;
         check(ramp.Contributor(0)==nameof(SurfaceInput.Landing),
             "removing a stair does not expose an older fractional patch");
+        var layers=new TileInfo(false,TrackSupport:TrackBeds.Shelter,CliffOpening:true,NativeWalk:16);
+        check(Terrain.Supports(layers)==(Terrain.SupportKind.Track|Terrain.SupportKind.Opening|Terrain.SupportKind.Grade),
+            "passage, grade and track evidence coexist without deciding color ownership");
         int rejected=0;
-        var mixed=new WorldBuilder(32){Stage=SurfaceInput.Course,
+        var mixed=new WorldBuilder(64){Stage=SurfaceInput.Course,
             Trace=(_,_,_,accepted)=>{if(!accepted)rejected++;}};
-        mixed.ProtectColumns(new[]{true,false},32);
+        mixed.ProtectColumns(new[]{1,0},32);
         mixed.Levels[3]=40;
         mixed.Levels[19]=40;
+        mixed.Levels[35]=7;
+        check(mixed.Levels[35]==7,"the exact dependency boundary in a partially native column keeps its support");
         check(mixed.Levels[3]==0 && mixed.Levels[19]==40 && rejected==1,
             "a planned sprite column rejects provisional rock without losing neighboring support");
         mixed.Stage=SurfaceInput.Sprite;

@@ -206,7 +206,7 @@ internal partial class Survey
             var (replaced,blocked)=proposals[y/16*(w/16)+x/16];
             string List(int bits)=>bits==0?"none":string.Join(", ",Enum.GetValues<SurfaceInput>().Where(s=>(bits&(1<<(int)s))!=0));
             return source+(candidate==null?"":$"Candidate {candidate}\n")+
-                $"Published {terrain.SourceAt(i)} · {terrain.ContributorAt(i)} · Z {terrain.Height(i):0.##} · floor {terrain.FloorAt(i)}\n"+
+                $"Published {terrain.SourceAt(i)} · {terrain.ContributorAt(i)} · Z {terrain.Height(i):0.##} · floor {terrain.FloorAt(i)} · support {Terrain.Supports(terrain.Tile(x,y))}\n"+
                 $"Across tile · superseded {List(replaced)} · blocked by rigid ownership {List(blocked)}";
         }
 
