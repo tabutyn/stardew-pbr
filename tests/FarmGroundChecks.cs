@@ -99,6 +99,20 @@ internal static class FarmGroundChecks
             GroundTiers.GrassOverlay(326) && !GroundTiers.GrassOverlay(129),
             "an upper ground layer can lighten turf while painted roots remain separate");
 
+        uint Transition(int id,int u,int v)=>id switch
+        {
+            253 when u<5=>0,
+            253 when u>10=>Ink(175,u,v),
+            _=>Ink(id,u,v)
+        };
+        var over=GroundTiers.Fit(w,h,Enumerable.Repeat(351,48).ToArray(),Transition,new(){(18,253)})!;
+        check(over[24*(w+1)+18]==64 && over[24*(w+1)+24]==0 && over[24*(w+1)+30]==32,
+            "one transition preserves transparent grass, clears to soil and paints the lighter tier");
+        check(Enumerable.Range(0,500).Where(i=>SurfaceArt.Turf(i)).All(GroundTiers.GrassOverlay) &&
+            GroundTiers.GrassOverlay(254) && GroundTiers.GrassOverlay(325) &&
+            !GroundTiers.GrassOverlay(257) && !GroundTiers.GrassOverlay(307),
+            "all native lawn finishes support relief and flowers keep independent bodies");
+
         // Provide the native layers even for a small capture. A region's
         // coordinates by themselves must never create a wall.
         TerrainSpriteMap Native(int rows,Func<int,int,int> stone)

@@ -78,6 +78,20 @@ async function view(yaw,changes={},rebuild=false){
   assert.equal(Math.floor(oldPick.x/16),3);
   assert.equal(Math.floor(oldPick.y/16),5);
   console.log('PASS #296 textured picks, placement, draft, undo and separate map camera');
+  // A tree hides these two soil squares in the composite. The opaque
+  // Front grass under it has to survive in the terrain-only mesh too.
+  const lawn={...req,map:'Farm_Mining',x:74,y:376,zoom:2.35};
+  const {layers:meadow}=await (await post('/terrain',lawn)).json();
+  for(const x of [2,5]){
+    const i=23*80+x;
+    assert.equal(meadow.names[Buffer.from(meadow.tiles,'base64')[i]-1],'Front');
+    assert(!meadow.cuts[i]);
+  }
+  const grass=await post('/render',lawn);
+  const height=JSON.parse(grass.headers.get('X-Center'))[2];
+  assert(height>57 && height<=60,'projected turf should rise above the structural landing');
+  await grass.arrayBuffer();
+  console.log('PASS native grass above dirt, canopy removal and visible lawn relief');
   const mine=await (await post('/terrain',{...req,map:'Mine'})).json();
   const mineIds=Buffer.from(mine.layers.tiles,'base64');
   assert(mineIds.includes(mine.layers.names.indexOf('Buildings')+1));

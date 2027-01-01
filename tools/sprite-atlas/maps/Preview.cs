@@ -140,7 +140,7 @@ internal partial class Survey
                 new Sprite(Kind.Water,0,0,w,h)},Array.Empty<Vector2>(),Tiles:tiles,Area:new(0,0,w,h))
             {
                 TerrainSprites=sprites,PlumbBanks=sourceMap.Standard,FixedTerraces=terraces,Reconstruction=Reconstruction.Game,
-                Profiles=new SpriteProfiles(w,h),
+                Profiles=new SpriteProfiles(w,h),TurfHeights=interior?null:GroundInput.Read(native,w,h,sheets),
                 TerraceRise=name=="Farm_Mining"?WalkLevels.HilltopRise:WalkLevels.Rise
             };
             frame.World.ForestBluffs=forest;

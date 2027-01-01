@@ -689,7 +689,13 @@ internal static class ConnectedCourseChecks
         b.Add(0,0,new(prop,"Buildings",40,TerrainRole.Ground),1,sample:(u,v)=>0xffffffff);
         b.Add(4,2,new(rock,"Buildings",175,TerrainRole.Ground),sample:(u,v)=>u==0?0:0xff448822u);
         b.Add(4,2,new(rock,"Front",326,TerrainRole.Ground),sample:(u,v)=>u<8?0:0xff88aa44u);
+        b.Add(3,1,new(rock,"Back2",254,TerrainRole.Ground),sample:(_,_)=>0xff446622u);
+        b.Add(3,1,new(rock,"Buildings2",325,TerrainRole.Ground),sample:(u,_)=>u<8?0xff448822u:0);
+        b.Add(3,1,new(rock,"AlwaysFront",257,TerrainRole.Ground),sample:(_,_)=>0xffddccffu);
         var map=b.Finish();
+        check(map.Finish(3,1,0)?.Source.Layer=="Buildings2" &&
+            map.Finish(3,1,9)?.Source.Layer=="Back2" &&
+            !SurfaceArt.Turf(prop,254),"native numbered layers retain turf under props without matching unrelated sheet ids");
         check(map.Boulders.Count==1 && map.BoulderAt(2,2) && !map.BoulderAt(0,0) &&
             map.Stamps().All(a=>a.Item3.Role==TerrainRole.Ground) &&
             !SurfaceArt.Boulder(TerrainSprite.SheetFamily(prop,25),40),

@@ -26,7 +26,7 @@ internal sealed partial class Capture
 
     void ReadGroundTiers(GameLocation location,Func<Texture2D,Atlas> read)
     {
-        if(!outdoorsMap || GroundSurvey.Read(location.Map,locationName,region,w,h) is not { } survey)return;
+        if(!outdoorsMap || GroundSurvey.Read(location.Map,region,w,h) is not { } survey)return;
         if(survey.Frames.Any(id=>id>=GroundTiers.IslandTurf && id<GroundTiers.SecondaryTurf))
             islandTurf=read(Game1.content.Load<Texture2D>("Maps/spring_island_tilesheet_1"));
         if(survey.Frames.Any(id=>id>=GroundTiers.SecondaryTurf && id<GroundTiers.StreetTurf))
@@ -40,21 +40,14 @@ internal sealed partial class Capture
     byte[]? FitGroundTiers()
     {
         if(groundTiles is not { } data)return null;
-        uint Ink(int id,int x,int y)
+        static uint Ink(Atlas? sheet,int columns,int id,int x,int y)
         {
-            if(id>=GroundTiers.IslandTurf)
-            {
-                var (sheet,offset,cols)=id>=GroundTiers.StreetTurf?(townPavers,GroundTiers.StreetTurf,32):
-                    id>=GroundTiers.SecondaryTurf?(secondaryTurf,GroundTiers.SecondaryTurf,16):
-                    (islandTurf,GroundTiers.IslandTurf,32);
-                id-=offset;
-                if(sheet is not {Art:{ } art} atlas || atlas.Width!=cols*16 || id>=cols*(atlas.Height/16))return 0;
-                return art[(id/cols*16+y)*atlas.Width+id%cols*16+x].PackedValue;
-            }
-            return (uint)id<25*(data.Spring.Height/16)
-                ?data.Spring.Art![(id/25*16+y)*400+id%25*16+x].PackedValue:0;
+            if(sheet is not {Art:{ } art} atlas || atlas.Width!=columns*16 || (uint)id>=columns*(atlas.Height/16))return 0;
+            return art[(id/columns*16+y)*atlas.Width+id%columns*16+x].PackedValue;
         }
-        return data.Survey.Fit(w,h,Ink,islandSand is {Art:{ } sand,Width:512,Height:>=80}
+        return data.Survey.Fit(w,h,(i,x,y)=>Ink(data.Spring,25,i,x,y),(i,x,y)=>Ink(secondaryTurf,16,i,x,y),
+            (i,x,y)=>Ink(islandTurf,32,i,x,y),(i,x,y)=>Ink(townPavers,32,i,x,y),
+            islandSand is {Art:{ } sand,Width:512,Height:>=80}
             ?(x,y)=>sand[(64+y)*512+96+x].PackedValue:null);
     }
 

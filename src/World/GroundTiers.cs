@@ -80,8 +80,8 @@ internal static class GroundTiers
 
     // Only continuous ground art may replace the base. Ignore trees,
     // grass sprites, crops, posts and other objects sharing this palette.
-    internal static bool GrassOverlay(int tile)=>tile is 175 or 326 or 329 or 350 or 351 or
-        352 or 355 or 376 or 377 or 380 or 391 or 394 or 405 or >=412 and <=416 or 419 or
+    internal static bool GrassOverlay(int tile)=>SurfaceArt.Turf(tile) ||
+        tile is 391 or 394 or >=412 and <=416 or 419 or
         290 or 295 or 296 or 342 or 367 or 368 or >=437 and <=441 or >=444 and <=446 or >=464 and <=470;
 
     // The tile window has one extra tile on each side. A bevel at a
@@ -109,6 +109,7 @@ internal static class GroundTiers
         var masks=new Dictionary<int,byte[]>();
         int stride=columns*16;
         byte[] paint=new byte[rows*16*stride];
+        const byte Clear=byte.MaxValue;
         bool turf=false;
         void Stamp(int j,int id,bool overlay)
         {
@@ -126,17 +127,23 @@ internal static class GroundTiers
                     byte level=palette.GetValueOrDefault(color);
                     if(id is 401 or 181 or 463 or 150 or 151 or 152 or 420 or 225 or 250 or 275 || id>=IslandTurf)
                         level=(color&0xffffff) switch {0x177e1d or 0x14ad32=>2,0x496735 or 0x25db99 or 0x24b76b=>1,_=>level};
+                    // A painted soil edge resets the layer below to grade.
+                    // Transparent holes and non-turf on structural sprites
+                    // leave the existing surface alone.
+                    if(level==0 && SurfaceArt.Turf(id) && (color>>24)>=128)level=Clear;
                     mask[v*16+u]=level;
                 }
-                turf|=mask.Any(p=>p>0);
+                turf|=mask.Any(p=>p is >0 and <Clear);
             }
             int start=(j/columns*stride+j%columns)*16;
             for(int v=0;v<16;v++)
             {
                 int row=start+v*stride;
-                if(!overlay)Array.Copy(mask,v*16,paint,row,16);
-                else for(int u=0;u<16;u++)
-                    if(mask[v*16+u]!=0)paint[row+u]=mask[v*16+u];
+                for(int u=0;u<16;u++)
+                {
+                    byte level=mask[v*16+u];
+                    if(!overlay || level!=0)paint[row+u]=level==Clear?(byte)0:level;
+                }
             }
         }
         for(int j=0;j<frames.Length;j++)Stamp(j,frames[j],false);

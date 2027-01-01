@@ -35,28 +35,10 @@ internal static class FinalSurface
             IslandSouth:site=="IslandSouth",IslandWest:site=="IslandWest");
         var tiles=MapTerrain.ReadSprites(source,width,height,0,0,null,out bool fixedLevels,false,built);
         var profiles=new SpriteProfiles(width,height);
-        var survey=GroundSurvey.Read(map,site,new(0,0,width,height),width,height);
         var spring=sheets["Maps/spring_outdoorsTileSheet"];
         var atlas=sheets.GetValueOrDefault($"Maps/{season}_outdoorsTileSheet",spring);
-        static uint Ink(Sheet? sheet,int id,int x,int y)
-        {
-            if(sheet==null || id<0)return 0;
-            int cols=sheet.Width/16,u=id%cols*16+x,v=id/cols*16+y;
-            return v>=sheet.Height?0:BitConverter.ToUInt32(sheet.Bytes,4*(v*sheet.Width+u));
-        }
-        var island=sheets.GetValueOrDefault("Maps/spring_island_tilesheet_1");
-        var secondary=sheets.GetValueOrDefault("Maps/spring_outdoorsTileSheet2");
-        var town=sheets.GetValueOrDefault("Maps/spring_town");
-        var sand=sheets.GetValueOrDefault("Maps/island_tilesheet_1");
-        uint Paint(int id,int x,int y)=>id switch
-        {
-            >=GroundTiers.StreetTurf=>Ink(town,id-GroundTiers.StreetTurf,x,y),
-            >=GroundTiers.SecondaryTurf=>Ink(secondary,id-GroundTiers.SecondaryTurf,x,y),
-            >=GroundTiers.IslandTurf=>Ink(island,id-GroundTiers.IslandTurf,x,y),
-            _=>Ink(spring,id,x,y)
-        };
-        uint Spring(int id,int x,int y)=>Ink(spring,id,x,y);
-        uint Current(int id,int x,int y)=>Ink(atlas,id,x,y);
+        uint Spring(int id,int x,int y)=>GroundInput.Ink(spring,id,x,y);
+        uint Current(int id,int x,int y)=>GroundInput.Ink(atlas,id,x,y);
         var palette=CliffProfile.TurfPalette(Current);
         var cache=new Dictionary<CliffArt,CliffProfile>();
         for(int i=0;i<tiles.Length;i++)
@@ -70,7 +52,7 @@ internal static class FinalSurface
         var frame=new Frame(width,height,new byte[width*height*3],new int[width*height],
             new[]{new Sprite(Kind.Ground,0,0,width,height)},Array.Empty<Vector2>(),
             Tiles:tiles,Area:new(0,0,width,height)){
-            TerrainSprites=built,Profiles=profiles,TurfHeights=survey?.Fit(width,height,Paint,(x,y)=>Ink(sand,134,x,y)),
+            TerrainSprites=built,Profiles=profiles,TurfHeights=GroundInput.Read(map,width,height,sheets),
             TerraceRise=asset=="Farm_Mining"?WalkLevels.HilltopRise:WalkLevels.Rise,
             FixedTerraces=fixedLevels,Reconstruction=Reconstruction.Game};
         frame.World.ForestBluffs=built.Layout==TerrainLayout.Forest;

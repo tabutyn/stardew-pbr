@@ -3,8 +3,18 @@ namespace StardewPBR;
 internal static class SurfaceArt
 {
     internal static bool Ink(string family,int id)=>Turf(family,id) || Boulder(family,id);
-    internal static bool Turf(string family,int id)=>family=="outdoorsTileSheet" &&
-        id is 175 or 300 or 304 or 305 or 326 or 327 or >=350 and <=357 or >=375 and <=381 or >=400 and <=407;
+    // Native flat grass, dark grass and painted soil transitions. Use the
+    // same stamps for color and relief, even below a canopy. Nearby tree
+    // roots, flowers, fence posts and standing blades have separate owners.
+    internal static bool Turf(string family,int id)=>family=="outdoorsTileSheet" && Turf(id);
+    internal static bool Turf(int id)=>id is
+        150 or 151 or 152 or 156 or 175 or >=177 and <=180 or >=200 and <=205 or
+        225 or >=228 and <=230 or >=250 and <=256 or 261 or >=275 and <=279 or
+        281 or 286 or >=300 and <=306 or 311 or >=325 and <=329 or 331 or 332 or
+        >=350 and <=357 or >=375 and <=382 or >=400 and <=407 or >=420 and <=424 or 449;
+    internal static bool Overlay(string layer)=>
+        layer!="Back" && (layer.StartsWith("Back",StringComparison.Ordinal) ||
+        layer.StartsWith("Buildings",StringComparison.Ordinal) || TerrainSpriteMap.Foreground(layer));
     internal static bool Boulder(string family,int id)=>family=="outdoorsTileSheet2" && id is 40 or 41 or 56 or 57;
 }
 internal sealed partial class TerrainSpriteMap
@@ -24,8 +34,7 @@ internal sealed partial class TerrainSpriteMap
             var s=n.Sprite;
             if(s.Layer=="Buildings" && s.Family=="outdoorsTileSheet2" && s.Id==40 &&
                 Patch(cell%Width,cell/Width,n.Sheet) is { } rock)rocks.Add((cell%Width,cell/Width,rock));
-            if(n.Animated || n.Ink==null || s.Layer=="Back" || s.Role!=TerrainRole.Ground ||
-                s.Layer!="Buildings" && !Foreground(s.Layer))continue;
+            if(n.Animated || n.Ink==null || s.Role!=TerrainRole.Ground || !SurfaceArt.Overlay(s.Layer))continue;
             if(!SurfaceArt.Turf(s.Family,s.Id) && !(s.Family=="outdoorsTileSheet" &&
                 s.Id is 412 or 415 && !Assigned(s)))continue;
             if(!finishes.TryGetValue(cell,out var layers))finishes.Add(cell,layers=new());

@@ -10,7 +10,7 @@ internal sealed class GroundSurvey
     internal readonly HashSet<int> CappedPaving=new();
     internal readonly List<(int Cell,int Tile,bool Town)> Paving=new();
 
-    internal static GroundSurvey? Read(xTile.Map map,string locationName,MapWindow region,int w,int h)
+    internal static GroundSurvey? Read(xTile.Map map,MapWindow region,int w,int h)
     {
         if(map.GetLayer("Back") is not { } back)return null;
         var data=new GroundSurvey();
@@ -24,10 +24,10 @@ internal sealed class GroundSurvey
         var town=map.TileSheets.Where(t=>t.SheetWidth==32 && TownUpgradeArt.Sheet(t.ImageSource)).ToHashSet();
         var islands=map.TileSheets.Where(t=>t.SheetWidth==32 &&
             t.ImageSource.EndsWith("_island_tilesheet_1",StringComparison.OrdinalIgnoreCase)).ToHashSet();
-        if(outdoor.Count==0 && secondary.Count==0 && town.Count==0 && islands.Count==0 && locationName!="IslandSouthEast")return null;
+        if(outdoor.Count==0 && secondary.Count==0 && town.Count==0 && islands.Count==0 &&
+            !map.TileSheets.Any(s=>IslandArt.IsSheet(s.ImageSource)))return null;
         data.Frames=ids;
-        var layers=new[]{map.GetLayer("Back2"),map.GetLayer("Buildings"),
-            map.GetLayer("Front")};
+        var layers=map.Layers.Where(layer=>SurfaceArt.Overlay(layer.Id)).ToArray();
         for(int j=0;j<ids.Length;j++)
         {
             int x=Math.Clamp(region.X/16+j%columns-1,0,back.LayerWidth-1);
@@ -74,12 +74,23 @@ internal sealed class GroundSurvey
             !ids.Any(id=>id>=0)?null:data;
     }
 
-    internal byte[]? Fit(int w,int h,Func<int,int,int,uint> ink,Func<int,int,uint>? sand)
+    // The game, the final-surface sweep and the Atlas use the same
+    // spring samples for relief. Seasonal display paint is independent.
+    internal byte[]? Fit(int w,int h,Func<int,int,int,uint> spring,
+        Func<int,int,int,uint> secondary,Func<int,int,int,uint> island,
+        Func<int,int,int,uint> street,Func<int,int,uint>? sand)
     {
-        var field=GroundTiers.Fit(w,h,Frames,ink,Overlays);
+        uint Ink(int id,int x,int y)=>id switch
+        {
+            >=GroundTiers.StreetTurf=>street(id-GroundTiers.StreetTurf,x,y),
+            >=GroundTiers.SecondaryTurf=>secondary(id-GroundTiers.SecondaryTurf,x,y),
+            >=GroundTiers.IslandTurf=>island(id-GroundTiers.IslandTurf,x,y),
+            _=>spring(id,x,y)
+        };
+        var field=GroundTiers.Fit(w,h,Frames,Ink,Overlays);
         if(SandStones.Count>0 && sand!=null)
             field=GroundTiers.Pave(w,h,field,SandStones.Select(j=>(j,134,false)).ToList(),(_,_,x,y)=>sand(x,y));
         return Paving.Count==0?field:GroundTiers.Pave(w,h,field,Paving,
-            (town,id,x,y)=>ink(town?id+GroundTiers.StreetTurf:id,x,y),CappedPaving);
+            (town,id,x,y)=>(town?street:spring)(id,x,y),CappedPaving);
     }
 }

@@ -1,5 +1,11 @@
 # Terrain ownership and vertical cliffs
 
+## Ground paint and physical height
+
+In the original view of Hill-top a tree hides both Front and Buildings #254 over Back dirt at (2, 23) and (5, 23). Isolate Terrain in Sprite Atlas to see the two grass finishes. The old terrain view exposed two squares of soil, and the mesh preview omitted the entire grass and paving relief pass. Compare (74, 376) in source pixels at the game angle, yaw 36° at pitch 34°, and nearly overhead. A 56-pixel structural landing carries its own lighter and darker grass on top. The soil beneath a transparent patch stays where it was. Opaque soil within an upper grass transition returns the surface to grade.
+
+All three paths now share the same survey and spring reference palette. The whole-map architecture audit still measures the underlying structure independently. The seasonal sweep and Atlas apply the surface pass. This material correction keeps the measured openings around the underlying Hill-top crest visible for the next pass.
+
 ## Timber crossings and the shore below
 
 The narrow span at source (408, 330) in Meadowlands showed blue bands where the native drawing had planks. In Mountain at (920, 456), the pads disappeared and a stripe cut through wet stone. Check both the face and the gaps between boards from a side angle. Both crossings now use the same native timber run and detached shore plan. Only an end board can join the bank. The visible top can be solid wood while the bed continues unbroken underneath and water can reflect through an opening. A cropped window now looks up the same neighbors as the original placement. The optional crossing audit checks all four shore vertices and occupancy even at capture edges.
