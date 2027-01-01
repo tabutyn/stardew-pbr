@@ -183,7 +183,9 @@ internal enum Design
     RoomGoldBed, RoomRedBed, RoomGreenBed, RoomShortBed, RoomShortRedBed, RoomWideBed,
     RoomDamagedDisplay, RoomEnamelBin,
     RoomWreckLeft, RoomWreckRight, RoomWreckFront, RoomWreckLong,
-    RoomSwitchboard,
+    RoomSwitchboard, RoomWalnutBed, RoomUprightPiano, RoomLetterDesk, RoomPottedDesk,
+    RoomPlantStand, RoomOakSeat, RoomTerraceFern, RoomInkFlowers,
+    RoomMiniPalm, RoomWritingBasket, RoomBoundBook,
 }
 
 internal static class Designs

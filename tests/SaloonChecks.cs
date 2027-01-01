@@ -58,6 +58,22 @@ internal static class SaloonChecks
         check(Outline(Design.RoomWreckLeft)==1545 && Outline(Design.RoomWreckRight)==2782 &&
             Outline(Design.RoomWreckFront)==1102 && Outline(Design.RoomWreckLong)==2206,
             "damaged racks retain their stepped ends across repeated shelf stamps and both counter widths");
+        var walnut=Builder.Rooms[Design.RoomWalnutBed];
+        check(Outline(walnut.Id)==1372 && walnut.Parts().Count()==8 &&
+            walnut.Parts().Count(m=>m.Underlay==5)==2,
+            "the walnut bed lifts both mattress halves off the plank floor and keeps the pierced headboard");
+        var piano=Builder.Make(Design.RoomUprightPiano,64,48,16);
+        check(Outline(Design.RoomUprightPiano)==1829 && piano.Column(32,11)==5 &&
+            piano.Column(32,6)>piano.Column(32,11) && piano.Column(32,0)==27 &&
+            !RoomMotif.Piano.Owns(14,36),"the bench, key bed and high lid leave floor between their feet");
+        check(Outline(Design.RoomLetterDesk)==670 && Outline(Design.RoomPottedDesk)==684 &&
+            Outline(Design.RoomOakSeat)==218 && Outline(Design.RoomPlantStand)==398,
+            "the writing desk, side chair and drawer stand have distinct tops and foot openings");
+        check(Outline(Design.RoomInkFlowers)==139 && Outline(Design.RoomTerraceFern)==175,
+            "the desk flowers and bedside fern keep the cutouts between their leaves");
+        check(Outline(Design.RoomMiniPalm)==156 && Outline(Design.RoomWritingBasket)==203 &&
+            Outline(Design.RoomBoundBook)==176 && Builder.Rooms[Design.RoomMiniPalm].Tabletop,
+            "a foreground sapling sits on its table, leaving both basket handles open and the book spine intact");
         var helm=Builder.Make(Design.RoomSwitchboard,48,64,12);
         check(Outline(Design.RoomSwitchboard)==1680 && helm.Column(4,4)==20 &&
             helm.Column(33,4)==40 && helm.WorldFaces.Count(f=>!f.CastsShadow)==12,

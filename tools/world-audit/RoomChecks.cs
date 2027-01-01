@@ -279,6 +279,13 @@ internal static class RoomChecks
                 for(int y=0;y<16;y++)
                 for(int x=0;x<16;x++)
                 {
+                    if(member.Underlay is int floor)
+                    {
+                        int ground=4*((16*(floor/key.Columns)+y)*source.Width+16*(floor%key.Columns)+x);
+                        int n=(site.Top+member.Y*16+y)*scene.W+site.Left+member.X*16+x;
+                        if(scene.Frame.Underlay?[n]!=BitConverter.ToUInt32(source.Bytes,ground))
+                            throw new InvalidDataException($"{site} missing floor beneath {key} at {x},{y}");
+                    }
                     int u=16*(key.Tile%key.Columns)+x,v=16*(key.Tile/key.Columns)+y;
                     uint ink=BitConverter.ToUInt32(source.Bytes,4*(v*source.Width+u));
                     if(ink>>24>=128)expected[(member.Y*16+y)*art.Width+member.X*16+x]=ink;

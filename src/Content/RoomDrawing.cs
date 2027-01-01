@@ -96,11 +96,13 @@ internal sealed record RoomDrawing(Design Model,int Columns,params int[] Tiles)
     static readonly RoomDrawing[] Hull=PressureHull();
     static readonly RoomDrawing[] Damaged={Motif(Design.RoomDamagedDisplay)};
     static readonly RoomDrawing[] Lobby={Motif(Design.RoomPrizeMachine),Motif(Design.RoomLounge)};
+    static readonly RoomDrawing[] Study={Motif(Design.RoomUprightPiano)};
     static readonly RoomDrawing[] Prints={Motif(Design.RoomPrintBaths),Motif(Design.RoomEnlarger)};
     static readonly RoomDrawing[] Wharf={Motif(Design.RoomTicketMachine)};
     static readonly RoomDrawing[] Bamboo={Motif(Design.RoomWindowLadder),Motif(Design.RoomReedJar),Motif(Design.RoomOchreJar)};
     internal static RoomDrawing[]? For(string sheet,int columns)=>(sheet,columns) switch {
         ("towninterior",32)=>Canvas,
+        ("elliotthousetiles",4)=>Study,
         ("jojaruins_tilesheet",16)=>Damaged,
         ("submarine_tilesheet",24)=>Hull,
         ("qinutroom_tilesheet",14)=>Monitors,

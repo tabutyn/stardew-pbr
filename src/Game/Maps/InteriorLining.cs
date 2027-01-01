@@ -37,11 +37,14 @@ internal sealed partial class InteriorBuilder
         for(int k=0;k<stack.Count;k++)
         {
             var part=stack[k];
-            if(part.Fixture is not { } fixture || Builder.Room(fixture.Model) is not { } model ||
-                model.Motif==null && model.FloorMark==null)continue;
+            if(part.Fixture is not { } fixture || Builder.Room(fixture.Model) is not { } model)continue;
             string sheet=map.GetLayer(part.Layer).Tiles[x,y].TileSheet.ImageSource;
             var key=part.Asset.Key;
-            if(pixels(sheet,key) is not { } ink)continue;
+            if(part.Layer=="Back" && model.Layers!=null &&
+                model.Layers.FirstOrDefault(m=>m.Source==key && m.X==x-fixture.Left/16 && m.Y==y-fixture.Top/16).Underlay is int floorTile &&
+                pixels(sheet,key with {Tile=floorTile}) is { } patchInk)
+                motifFloors[(x,y)]=patchInk;
+            if(model.Motif==null && model.FloorMark==null || pixels(sheet,key) is not { } ink)continue;
             if(model.FloorMark is { } shadow)
             {
                 // A transparent drawing may include its own drop shadow.

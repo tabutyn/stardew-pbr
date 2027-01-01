@@ -26,6 +26,43 @@ internal sealed partial class Builder
         return Town(design,first,n,4,32,b=>b.CarvedBed(n*16)) with {Freestanding=true,Layers=parts.ToArray()};
     }
 
+    static RoomProfile WalnutProfile()
+    {
+        RoomLayer Member(int x,int row,int tile,int? floor=null)=>new(x,row,new("elliotthousetiles",4,tile),floor);
+        return new(Design.RoomWalnutBed,32,48,32,b=>b.WalnutBed(),Raised:true,Freestanding:true,
+            Origin:new("elliotthousetiles",4,12),Layers:new[]{
+                Member(0,0,12),Member(1,0,13),
+                Member(0,1,16,5),Member(1,1,17,5),
+                Member(0,1,24),Member(1,1,25),
+                Member(0,2,20),Member(1,2,21)
+            });
+    }
+
+    void WalnutBed()
+    {
+        // A pierced headboard with a low arch beneath the top rail.
+        Box(3,29,31,32,14,16);
+        Roof(30,32,5,(4,9.5f),(5,10.75f),(6,11.875f),(8,12.625f),(24,12.625f),(26,11.875f),(27,10.75f),(28,9.5f));
+        foreach(int x in new[]{0,28})
+        {
+            Box(x,x+4,30,32,0,14);
+            Box(x==0?1:28,x==0?4:31,30,32,14,15);
+            Box(x,x+4,0,3,0,11);
+            Box(x==0?4:27,x==0?5:28,1,3,4,8);
+            Box(x,x+4,3,30,5,9);
+        }
+        // Mattress, pillow and the folded blue blanket.
+        Box(2,30,3,30,6,9);
+        VesselCourse[] pillow={
+            new(9,16,7,25,3,4),new(11,16,8,25,4,5),
+            new(12,16,7,25,3,4),new(12.5f,16,5,25,2,4)
+        };
+        Vase(pillow,pillow.Length,24);
+        Roof(2,21,8,(0,9),(3,10),(9,11),(23,11),(29,10),(32,9));
+        Across(4,28,10,(17,11),(19,11.5f),(20,11.375f),(21,10));
+        Roof(0,2,6,(4,9),(8,12),(12,13),(20,13),(24,12),(28,9));
+    }
+
     void CarvedBed(int w)
     {
         foreach(int x in new[]{0,w-5})

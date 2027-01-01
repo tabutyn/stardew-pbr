@@ -76,6 +76,9 @@ internal sealed partial class MapBuildings
     {
         var layers=map.Layers.Where(l=>l.Id.StartsWith("Buildings") ||
             TerrainSpriteMap.Foreground(l.Id)).ToArray();
+        // Only an explicitly registered furniture member may replace
+        // a Back stamp. Its underlay identifies the floor it reveals.
+        var back=map.Layers.Where(l=>l.Id=="Back").ToArray();
         var candidates=new Dictionary<Site,(xTile.Tiles.TileSheet Sheet,Builder.RoomProfile Profile)>();
         foreach(var sheet in map.TileSheets)
         {
@@ -86,9 +89,9 @@ internal sealed partial class MapBuildings
             xTile.Tiles.TileSheet? Source(RoomKey key)=>
                 key.Sheet==atlas && key.Columns==stride?sheet:map.TileSheets.FirstOrDefault(other=>
                     key.Columns==other.SheetWidth && IndoorWall.AtlasKey(other.ImageSource)==key.Sheet);
-            bool Has(int x,int y,int id,xTile.Tiles.TileSheet owner)
+            bool Has(int x,int y,int id,xTile.Tiles.TileSheet owner,bool background=false)
             {
-                foreach(var layer in layers)
+                foreach(var layer in background?back:layers)
                     if((uint)x<layer.LayerWidth && (uint)y<layer.LayerHeight &&
                         layer.Tiles[x,y] is { } t && t.TileSheet==owner && t.TileIndex==id)return true;
                 return false;
@@ -100,10 +103,10 @@ internal sealed partial class MapBuildings
                 if(layer.Tiles[x,y] is not { } t || t.TileSheet!=sheet)continue;
                 bool Available(Builder.RoomProfile profile)
                 {
-                    foreach(var (u,v,key) in profile.Parts())
+                    foreach(var (u,v,key,underlay) in profile.Parts())
                     {
                         int id=key.Tile;
-                        if(Source(key) is not { } owner || !Has(x+u,y+v,id,owner) ||
+                        if(Source(key) is not { } owner || !Has(x+u,y+v,id,owner,underlay!=null) ||
                             Match(owner.ImageSource,x+u,y+v,(x+u)*16,(y+v)*16,
                             (id%key.Columns)*16,(id/key.Columns)*16,16,16)!=null)return false;
                     }
@@ -158,7 +161,7 @@ internal sealed partial class MapBuildings
             }
             IEnumerable<(int,int,RoomKey)> Stamps()
             {
-                foreach(var (x,y,key) in profile.Parts())
+                foreach(var (x,y,key,_) in profile.Parts())
                     yield return (site.Left+x*16,site.Top+y*16,key);
             }
             if(Stamps().Any(claimed.Contains))continue;
@@ -172,11 +175,11 @@ internal sealed partial class MapBuildings
             if(profile.Layers==null)
                 RegisterPart(site,layers,sheet,(u,v,id)=>id==profile.Stamp(u,v) || profile.Overlay?.Invoke(u,v,id)==true);
             else
-                foreach(var group in profile.Layers.GroupBy(m=>(m.Source.Sheet,m.Source.Columns)))
+                foreach(var group in profile.Layers.GroupBy(m=>(m.Source.Sheet,m.Source.Columns,Background:m.Underlay!=null)).OrderByDescending(g=>g.Key.Background))
                 {
-                    var owner=group.Key==(profile.Origin!.Value.Sheet,sheet.SheetWidth)?sheet:
-                        map.TileSheets.First(s=>group.Key==(IndoorWall.AtlasKey(s.ImageSource),s.SheetWidth));
-                    RegisterPart(site,layers,owner,(u,v,id)=>group.Any(m=>m.X==u && m.Y==v && m.Source.Tile==id));
+                    var owner=(group.Key.Sheet,group.Key.Columns)==(profile.Origin!.Value.Sheet,sheet.SheetWidth)?sheet:
+                        map.TileSheets.First(s=>(group.Key.Sheet,group.Key.Columns)==(IndoorWall.AtlasKey(s.ImageSource),s.SheetWidth));
+                    RegisterPart(site,group.Key.Background?back:layers,owner,(u,v,id)=>group.Any(m=>m.X==u && m.Y==v && m.Source.Tile==id));
                 }
         }
     }

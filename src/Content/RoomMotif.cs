@@ -30,6 +30,21 @@ internal sealed record RoomMotif(int Wall,int Floor,int Start,params (int Left,i
         Underpaint=(x,y)=>16*(y%16)+(x<=3?0:13)
     };
 
+    // The rear wall and the floor share tiles with the piano. The
+    // bench has its own feet in front of the two short case legs.
+    internal static readonly RoomMotif Piano=new(3,5,0)
+    {
+        Outline=(x,y)=>y switch {
+            <5=>false,5=>x is >=6 and <59,
+            <=34=>x is >=5 and <59,
+            <=37=>x is >=5 and <9 or >=55 and <59 or >=20 and <44,
+            <=40=>x is >=20 and <44,41=>x is >=21 and <43,
+            <=43=>x is >=23 and <27 or >=37 and <41,
+            44=>x is >=24 and <26 or >=38 and <40,
+            _=>false
+        }
+    };
+
     // The light and the easel share an opaque wood panel. Follow
     // the stepped shade and leave clear openings between all four feet.
     internal static readonly RoomMotif Enlarger=new(26,30,0)

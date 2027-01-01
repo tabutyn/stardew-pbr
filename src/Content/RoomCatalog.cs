@@ -5,7 +5,7 @@ namespace StardewPBR;
 internal sealed partial class Builder
 {
     internal delegate Structure? RoomFit(Sprite sprite,Cutout art,byte[] mask);
-    internal readonly record struct RoomLayer(int X,int Y,RoomKey Source);
+    internal readonly record struct RoomLayer(int X,int Y,RoomKey Source,int? Underlay=null);
     internal sealed record RoomProfile(Design Id,int Width,int Height,int Depth,Action<Builder> Template,
         RoomFit? Fit=null,Func<int,bool,bool>? Tile=null,bool Raised=false,bool Appliance=false,
         RoomKey? Origin=null,int Lift=0,int Surface=0,bool Tabletop=false,
@@ -232,6 +232,27 @@ internal sealed partial class Builder
             Origin:new("cooptiles",4,71),Freestanding:true,FloorMark:(_,ink)=>StrawShadow(ink)),
         new(Design.MapAnimalBucket,16,16,10,b=>b.WaterPail(),Raised:true,
             Origin:new("cooptiles",4,57),Freestanding:true,FloorMark:(_,ink)=>StrawShadow(ink)),
+        WalnutProfile(),
+        new(Design.RoomMiniPalm,16,16,9,b=>b.MiniPalm(),Raised:true,
+            Origin:new("elliotthousetiles",4,28),Tabletop:true),
+        new(Design.RoomWritingBasket,16,16,10,b=>b.WritingBasket(),Raised:true,
+            Origin:new("elliotthousetiles",4,53),Freestanding:true),
+        new(Design.RoomBoundBook,16,16,12,b=>b.BoundBook(),Raised:true,
+            Origin:new("elliotthousetiles",4,31),Freestanding:true),
+        new(Design.RoomUprightPiano,64,48,16,b=>b.UprightPiano(),Raised:true,
+            Origin:new("elliotthousetiles",4,40),Freestanding:true,Motif:RoomMotif.Piano),
+        new(Design.RoomLetterDesk,32,32,16,b=>b.Stationery(32,true),Raised:true,
+            Origin:new("elliotthousetiles",4,14),Freestanding:true,Surface:12),
+        new(Design.RoomPottedDesk,32,32,17,b=>b.Stationery(32,false),Raised:true,
+            Origin:new("elliotthousetiles",4,23),Freestanding:true,Pattern:new[]{23,15,18,19},Surface:12),
+        new(Design.RoomPlantStand,16,32,16,b=>b.Stationery(16,false),Raised:true,
+            Origin:new("elliotthousetiles",4,23),Freestanding:true,Surface:13),
+        new(Design.RoomOakSeat,16,32,12,b=>b.OakSeat(),Raised:true,
+            Origin:new("elliotthousetiles",4,22),Freestanding:true),
+        new(Design.RoomTerraceFern,16,16,11,b=>b.TerraceFern(),Raised:true,
+            Origin:new("elliotthousetiles",4,11),Tabletop:true),
+        new(Design.RoomInkFlowers,16,16,10,b=>b.InkFlowers(),Raised:true,
+            Origin:new("elliotthousetiles",4,29),Tabletop:true),
         SwitchboardProfile(),
         DamagedDisplayProfile(),
         DamagedRack(Design.RoomWreckLeft,38,96,97,112,113,128,129,144,145),
