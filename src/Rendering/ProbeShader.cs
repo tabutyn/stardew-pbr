@@ -154,6 +154,42 @@ vec3 shadeSender(vec3 point,vec3 n,vec3 geometric,vec4 pigment,float metal,float
 uniform sampler2D terrain, paint, outgoing, finishMap, mergedDirection;
 uniform sampler2D frontSamples;
 uniform vec3 frontSize;
+uniform vec4 gel; // static and moving oblique depth ranges and world dimensions
+// Short-range transmission through colored gel. Illuminate its center
+// from the same shadowed sources, limit scattering to the non-transmitted
+// fraction, and project the visible solid angle onto the local floor.
+// No term reads the previous indirect solution or the camera.
+vec3 gelReturn(vec3 p,vec3 n) {
+    vec4 group=neighborhood(p);
+    vec3 sum=vec3(0.);
+    for(int j=0;j<int(group.w);j++) {
+        float a=group.x+3.*group.y+2.*float(j);
+        vec4 body=entry(a), filterData=entry(a+1.);
+        vec3 ray=(body.xyz-p)*vec3(1.,1.,atlas.z);
+        float d2=dot(ray,ray),r2=body.w*body.w;
+        if(d2>=16.*r2 || d2<.001 || dot(n,ray)<=0. ||
+           p.z>filterData.w+1.5 || p.z<filterData.w-4.)continue;
+        bool blocked=false;
+        float steps=ceil(length(ray.xy));
+        for(float i=1.;i<steps;i+=1.) {
+            vec3 q=mix(p,body.xyz,i/steps);
+            vec2 projected=q.xy+vec2(.125,-.125)*q.z;
+            if((gel.x>0. && (.5-SAMPLE(terrain,projected/(atlas.xy*4.)).r)*gel.x>q.z+1.) ||
+               (gel.y>0. && (.5-SAMPLE(paint,projected/gel.zw).r)*gel.y>q.z+1.)) {
+                blocked=true;break;
+            }
+        }
+        if(blocked)continue;
+        vec3 distant;vec4 lobe;float sun;
+        vec3 up=vec3(0.,0.,1.);
+        vec3 power=shadeSender(body.xyz,up,up,vec4(1.,1.,1.,-1.),0.,1.,distant,lobe,sun)/.96;
+        vec3 tint=max(filterData.rgb-vec3(.065),vec3(0.))/.68;
+        vec3 rho=min(vec3(1.)-filterData.rgb,.25*tint*tint);
+        float angle=min(1.,r2/d2)*dot(n,ray)*inversesqrt(d2);
+        sum+=power*rho*angle*(1.-smoothstep(9.,16.,d2/r2));
+    }
+    return sum;
+}
 void direct(vec2 cell) {
     vec2 uv=(cell+.5)/atlas.xy;
     vec4 info=SAMPLE(terrain,uv);
@@ -188,6 +224,7 @@ void main() {
     vec2 cell=floor(gl_FragCoord.xy);
     if(stage==0){direct(cell);return;}
     if(stage==3) {
+        ADD=vec4(0.);
         float site=floor(.5*cell.x);
         if(site+cell.y*(frontSize.x/4.)>=frontSize.z){MULT=vec4(0.);return;}
         vec2 uv=(vec2(site*4.,cell.y)+.5)/frontSize.xy;
@@ -215,6 +252,8 @@ void main() {
                 lit+=t*linearPaint(vec3(12.,154.,181.)/255.);
             }
         }
+        if(gel.z>0. && p.w>=4. && face.z>.65)
+            ADD=vec4(gelReturn(p.xyz,normal),1.);
         MULT=vec4(lit,sun);return;
     }
     if(stage==2) {

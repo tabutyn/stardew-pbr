@@ -102,7 +102,7 @@ internal sealed unsafe partial class ShadowDevice
             GridMessage="Allocation failed. Grid kept.";
             return;
         }
-        var g=ProbeLattice.Create(data.World!,data.Landscape,next);
+        var g=ProbeLattice.Create(data.World!,data.Landscape,next,data.Sky.Underground);
         foreach(var image in pages)DiscardImage(image);
         DiscardImage(published);DiscardImage(building);
         DiscardImage(statsA);DiscardImage(statsB);DiscardImage(inspectHit);DiscardImage(inspectRay);

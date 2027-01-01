@@ -234,6 +234,9 @@ internal sealed class GpuFrame
         Revision++;
     }
     internal OutsideGround.SunPatch? Yard;
+    // The mine shell is capped at the actual rock course. The raised
+    // architectural roof belongs only to furnished interiors.
+    internal int LightingRoof=>Sky.Underground?(int)MineLobbyArt.WallTop:World?.CeilingHeight??RoomTransport.Height;
     internal bool WindowRoom=>World is { } scene && (scene.Windows.Count>0 || scene.Frame.World.FrontGlass.Count>0);
     internal void Begin(Scene scene,Cutout[] actors,int width,int height,Vector3 source,Sky sky,
         Vector3 ambient,Vector3 eye,bool preview,PixelPatch? patch=null,bool shadows=true,float cursorGain=1)

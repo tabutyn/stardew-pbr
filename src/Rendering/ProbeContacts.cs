@@ -201,7 +201,7 @@ internal sealed unsafe partial class ShadowDevice
     readonly SurfaceSheet primary=new(),secondary=new();
     SurfaceSheet? pinned,current;
     readonly Image directSites=new(){Half=true},
-        cameraSites=new(),baseSites=new(){Half=true},panelList=new(),areaSites=new(){Half=true};
+        cameraSites=new(),baseSites=new(){Half=true},panelList=new(),areaSites=new(){Half=true},areaDirections=new(){Half=true};
     Image poseLight=>current!.Light;
     ProbeSolids? contacts;
     internal int SurfaceCount=>contacts?.ActiveCount??0;
@@ -210,7 +210,7 @@ internal sealed unsafe partial class ShadowDevice
     internal long SurfaceGpuBytes=>stagingPeak+SurfaceMaps().Sum(m=>(long)m.W*m.H*(m.Scalar?4:m.Half?8:16));
     IEnumerable<Image> SurfaceMaps()
     {
-        yield return panelList;yield return areaSites;
+        yield return panelList;yield return areaSites;yield return areaDirections;yield return gelSites;
         yield return primary.Solids;yield return primary.Paint;yield return primary.Light;
         yield return secondary.Solids;yield return secondary.Paint;yield return secondary.Light;
         yield return baseSites;yield return directSites;yield return incomingSites;yield return nextIncoming;yield return cameraSites;
@@ -340,6 +340,8 @@ internal sealed unsafe partial class ShadowDevice
     // The shape is sampled on the real mounted panel, in the same units as
     // its visible texels. Static visibility survives changes to the cursor,
     // sunlight, camera or the incoming field.
+    bool hasScatterDepth,hasGel;
+    readonly Image gelSites=new(){Half=true};
     int panelRevision=-1;
     bool panelRelief,panelShadows;
     int gatheredCycle=-1,gatheredLayout=-1,gatheredHeight=-1,gatheredEpoch;
@@ -359,10 +361,12 @@ internal sealed unsafe partial class ShadowDevice
         Texels(panelList,1,sources.Length,sources);
         Unit(9);
         Allocate(areaSites,sheet.Light.W,sheet.Light.H,false);
+        Allocate(areaDirections,sheet.Light.W,sheet.Light.H,false);
         four(V("panelInfo"),sources.Length,room.PanelHeight,(int)lamp.Shape,
             Math.Clamp(48/(lamp.Grid*lamp.Grid),8,48));
         V3("panelRGB",lamp.Color*(MountedPanel.ReferenceFlux*lamp.Power*.01f*CeilingPanel.Gain(data.Sky)/MathF.PI));
-        VolumeDraw(8,sheet.Light.W,sheet.Light.H,areaSites);
+        number(V("stage"),8);
+        DrawProbe(0,0,sheet.Light.W,sheet.Light.H,-1,areaSites,areaDirections);
         panelRevision=sheet.Revision;
         return true;
     }
@@ -441,7 +445,18 @@ internal sealed unsafe partial class ShadowDevice
             BindSenders(data,true);
             Unit(11);bindTexture(Texture,sheet.Paint.Id);
             triple(P("frontSize"),sheet.Paint.W,sheet.Paint.H,map.Count);
-            DrawProbe(0,0,baseSites.W,baseSites.H,3,baseSites);
+            hasGel=reflectors.Count>0 && data.Settings.IndirectPercent>0;
+            if(hasGel)
+            {
+                Unit(9);bindTexture(Texture,overheadValid?overhead.Depth.Id:field.Id);
+                Unit(10);bindTexture(Texture,hasScatterDepth?scatterDepth.Depth.Id:field.Id);
+                Unit(6);Allocate(gelSites,baseSites.W,baseSites.H,false);
+                four(P("gel"),overheadValid && data.Shadows?HalfDepth*2:0,
+                    hasScatterDepth?HalfDepth*2:0,data.World!.W,data.World.H);
+                MeasureVolume();
+            }
+            else four(P("gel"),0,0,0,0);
+            DrawProbe(0,0,baseSites.W,baseSites.H,3,baseSites,hasGel?gelSites:null);
         }
         use(volumeProgram);
         BindSheet(sheet);
@@ -452,11 +467,14 @@ internal sealed unsafe partial class ShadowDevice
         lastInputs=inputs;
         bool panels=LightPanels(data,sheet);
         number(V("panelActive"),panels?1:0);
+        number(V("hasGel"),hasGel?1:0);
+        VolumeBind(15,hasGel?gelSites:null);
         VolumeBind(11,panels?areaSites:field);
         VolumeBind(4,baseSites);
         VolumeBind(12,incomingSites);
         number(V("stage"),6);
         DrawProbe(0,0,sheet.Light.W,map.Rows,-1,sheet.Light,directSites);
+        VolumeBind(15,null);
         VolumeBind(4,sheet.Light);
         if(volumePass==0 && !stagger){pinned=sheet;solving=region;}
         surfaceDirty=false;
@@ -468,25 +486,47 @@ internal sealed unsafe partial class ShadowDevice
     // so the live view never enables this per frame.
     internal bool AuditCamera {get;set;}
     internal Vector4[]? CameraAudit {get;private set;}
+    internal Vector4[]? ProjectedAudit {get;private set;}
     internal int CameraHits {get;private set;}
     internal int CameraTotal {get;private set;}
     internal int BodyHits {get;private set;}
     internal int BodyTotal {get;private set;}
     void ProjectSites(GpuFrame data)
     {
-        if(current==null || Inspect is not LightInspection.Combined || data.InspectOcclusion)return;
+        if(current==null || (int)Inspect>(int)LightInspection.Send || data.InspectOcclusion)return;
         use(volumeProgram);
         BindSheet(current);
         VolumeBind(11,field);
         Unit(9);
         Allocate(cameraSites,data.Width,data.Rows,false);
-        four(V("cameraSize"),data.Width,data.Rows,Receiver.Texels,data.Preview?1:0);
+        // Direct and reflected are independent linear terms. Both views
+        // use the very same physical side and material as the lit camera.
+        VolumeBind(12,Inspect==LightInspection.Bounce?incomingSites:directSites);
+        VolumeBind(13,areaSites);VolumeBind(14,areaDirections);
+        four(V("cameraSize"),data.Width,data.Rows,Receiver.Texels,(int)Inspect);
+        VolumeBind(15,hasGel?gelSites:null);
         V3("cameraEye",data.Eye);
         VolumeDraw(7,data.Width,data.Rows,cameraSites);
         cameraReady=true;
+        VolumeBind(13,null);VolumeBind(14,null);VolumeBind(15,null);
         if(AuditCamera)
         {
-            CameraAudit=ReadLight(cameraSites,cameraSites.W,cameraSites.H);
+            ProjectedAudit=ReadLight(cameraSites,cameraSites.W,cameraSites.H);
+            CameraAudit=ProjectedAudit;
+            if(Inspect==LightInspection.Combined && data.Fixtures.Any(e=>e.Ceiling))
+            {
+                // Audit the exact outgoing term as well as the view-dependent
+                // result, leaving the live camera buffer untouched.
+                var diffuse=new Image();
+                try
+                {
+                    Unit(9);Allocate(diffuse,data.Width,data.Rows,false);
+                    four(V("cameraSize"),data.Width,data.Rows,Receiver.Texels,(int)LightInspection.Send);
+                    VolumeDraw(7,data.Width,data.Rows,diffuse);
+                    CameraAudit=ReadLight(diffuse,cameraSites.W,cameraSites.H);
+                }
+                finally {DiscardImage(diffuse);}
+            }
             int matching=0,moving=0,total=0,live=0;
             for(int i=0;i<data.Height*data.Width;i++)
             {

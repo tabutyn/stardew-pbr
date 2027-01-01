@@ -45,7 +45,7 @@ internal sealed unsafe partial class ShadowDevice
         GridLimits();
         volumeProgram=Link(GpuShader.Vertex,output+VolumeShader.Pass);
         use(volumeProgram);
-        string[] names={"solids","livePaint","holes","previous","liveLight","","","","","","yard","part","farther"};
+        string[] names={"solids","livePaint","holes","previous","liveLight","","","","","","yard","part","farther","panelIrradiance","panelDirection","gelReturn"};
         for(int i=0;i<names.Length;i++)if(names[i]!="")number(V(names[i]),i);
     }
     IEnumerable<Image> VolumeMaps()
@@ -73,7 +73,7 @@ internal sealed unsafe partial class ShadowDevice
     void BuildLattice(GpuFrame data)
     {
         var scene=data.World!;
-        Lattice=ProbeLattice.Create(scene,data.Landscape,Quality);
+        Lattice=ProbeLattice.Create(scene,data.Landscape,Quality,data.Sky.Underground);
         // A single open plane cannot illuminate itself. The analytical sky
         // covers that case, including transient silhouettes on the plane.
         float planeZ=data.Landscape[0].Model.Min.Z+data.Landscape[0].Offset.Z;
@@ -82,8 +82,19 @@ internal sealed unsafe partial class ShadowDevice
         contacts=null;current=pinned=null;
         // A smaller map may never need the outdoor staging texture or the
         // second pose. Do not keep a Farm-sized reserve in a small room.
-        if(scene.W*scene.H<262144 && nextIncoming.H>512)
-            DiscardImage(nextIncoming);
+        if(scene.W*scene.H<262144)
+        {
+            if(nextIncoming.H>512)DiscardImage(nextIncoming);
+            // No new scene can be tracing the retired pose sheet. A quiet
+            // room might never need a second sheet again.
+            DiscardImage(secondary.Light);DiscardImage(secondary.Solids);DiscardImage(secondary.Paint);
+            secondary.Source=null;secondary.Revision=-1;
+        }
+        if(reflectors.Count==0)DiscardImage(gelSites);
+        if(!data.Fixtures.Any(e=>e.Ceiling))
+        {
+            DiscardImage(areaSites);DiscardImage(areaDirections);panelRevision=-1;
+        }
         Unit(0);
         var front=scene.Frame.World.FrontGlass;
         var back=scene.Windows;

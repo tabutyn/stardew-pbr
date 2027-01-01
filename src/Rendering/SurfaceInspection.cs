@@ -48,9 +48,11 @@ internal sealed unsafe partial class ShadowDevice
         Vector4 direct=Read(directSites),local=Read(baseSites);
         Vector3 sun=SurfaceRadiometry.Bounce(material,lastInputs.Sky.Beam*local.W);
         Vector3 incoming=RGB(Read(incomingSites));
+        if(hasGel)incoming+=RGB(Read(gelSites))*GelWeight;
         return new(material,sun,Vector3.Max(default,RGB(direct)-RGB(local)),direct.W,
             Vector3.Max(default,RGB(local)-sun),incoming,SurfaceRadiometry.Bounce(material,incoming),RGB(Read(poseLight)));
     }
+    float GelWeight=>Math.Clamp(lastInputs.Indirect*.01f,0,1);
     void InspectSites()
     {
         if(Watching!=LightImage.Sites || contacts is not {} map || Lattice is not {} grid ||
@@ -95,6 +97,11 @@ internal sealed unsafe partial class ShadowDevice
         }
         var img=SiteValue switch {SiteValue.Direct=>directSites,SiteValue.Incoming=>incomingSites,_=>poseLight};
         var values=SiteValue==SiteValue.Albedo?null:ReadLight(img,img.W,img.H);
+        if(hasGel && SiteValue==SiteValue.Incoming)
+        {
+            var local=ReadLight(gelSites,img.W,img.H);
+            for(int i=0;i<local.Length;i++)values![i]+=local[i]*GelWeight;
+        }
         var pixels=new Vector4[len];
         for(int i=0;i<len;i++)
         {

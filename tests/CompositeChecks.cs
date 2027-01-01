@@ -61,7 +61,8 @@ internal static unsafe class CompositeChecks
             Console.WriteLine($"Shared compositor on {gpu.Renderer}");
             if(study!=null)
             {
-                TransportStudy.Run(gpu,dest.Color,host,Read,study);
+                if(study.Length>=2 && study[1]=="energy")SurfaceLightChecks.Run(gpu,dest.Color,Read,check);
+                else TransportStudy.Run(gpu,dest.Color,host,Read,study);
                 return;
             }
             // One neutral patch stays fixed while the rest of the screen
@@ -804,6 +805,7 @@ internal static unsafe class CompositeChecks
             ProbeChecks.Hardware(gpu,dest.Color,Read,check,bench,host);
             if(!bench)
             {
+                SurfaceLightChecks.Run(gpu,dest.Color,Read,check);
                 foreach(var mode in new[]{"sky-ao","sky-across-shift-ao"})
                     SkyStudy.Run(gpu,dest.Color,host,new[]{"",mode,"4x64x5"},check);
                 return;

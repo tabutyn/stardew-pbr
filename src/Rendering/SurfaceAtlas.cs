@@ -144,7 +144,7 @@ internal sealed partial class ProbeSolids
             Ceiling=Count;
             Ensure(Count+area);
             for(int y=region.Top;y<region.Bottom;y++)for(int x=region.Left;x<region.Right;x++)
-                Write(new(x+.5f,y+.5f,source.CeilingHeight,6),new(.78f,.76f,.73f,0),
+                Write(new(x+.5f,y+.5f,grid.Low.Z+grid.Span.Z,6),new(.78f,.76f,.73f,0),
                     new(-Vector3.UnitZ,1),-1,0);
         }
         retained=default;

@@ -537,8 +537,10 @@ internal static class ProbeChecks
         var cave=FieldImage(true);
         int Near(uint[] a)=>Channel(a[90*w+160],0);
         int Outer(uint[] a)=>Channel(a[90*w+230],0);
-        check(Near(cave)>40 && Near(cave)*3<Near(ordinary)*2 &&
-            Outer(cave)*Near(ordinary)>Outer(ordinary)*Near(cave)*2,
+        // Compare energy ratios before the sRGB display transform.
+        float Power(int b)=>SurfaceRadiometry.Linear(b/255f);
+        check(Near(cave)>40 && Power(Near(cave))*3<Power(Near(ordinary))*2 &&
+            Power(Outer(cave))*Power(Near(ordinary))>Power(Outer(ordinary))*Power(Near(cave))*2,
             $"cave sockets spread a dimmer peak over a wider pool ({Near(cave)}/{Outer(cave)} vs {Near(ordinary)}/{Outer(ordinary)})");
         // Isolate the moving contribution from static room bounce and
         // from the colored shadow behind the slime. Use a side receiver.
@@ -550,12 +552,13 @@ internal static class ProbeChecks
         int oldPasses=gpu.ProbePasses;
         var litGel=FieldImage(true);
         int Added(uint[] image,int c)=>Channel(image[nearGel],c)-Channel(bare[nearGel],c);
+        float Returned(uint[] image,int c)=>Power(Channel(image[nearGel],c))-Power(Channel(bare[nearGel],c));
         // A shadowing body also subtracts energy from surfaces which
         // return light through the room. Require no extra tint, rather
         // than keeping a false, unshadowed bounce in the history.
         bool NoGain(uint after,uint before)=>Enumerable.Range(0,3).All(k=>Channel(after,k)<=Channel(before,k));
         bool SameByte(uint after,uint before)=>Enumerable.Range(0,3).All(k=>Math.Abs(Channel(after,k)-Channel(before,k))<=1);
-        check(Added(litGel,1)>6 && Added(litGel,1)>4*Added(litGel,0) &&
+        check(Returned(litGel,1)>.003f && Returned(litGel,1)>4*Returned(litGel,0) &&
             NoGain(litGel[farGel],bare[farGel]) && gpu.ProbePasses==oldPasses,
             $"green slime scatters the local probe color to nearby floor without rebaking the room (+{Added(litGel,1)} green, +{Added(litGel,0)} red, far {litGel[farGel]:x8}/{bare[farGel]:x8}, {gpu.ProbePasses-oldPasses} chart passes)");
         // A wall top below the gel centre can face it without being part
@@ -587,8 +590,8 @@ internal static class ProbeChecks
             $"a movable rock blocks gel bounce independently of the static wall depth ({gelBlock[nearGel]:x8} vs {bare[nearGel]:x8})");
         light.Moving=new[]{jelly with {Transmission=SlimeLight.Transmission(5,14,250)}};
         var blueGel=FieldImage(true);
-        check(Added(blueGel,2)>6 && Added(blueGel,2)>4*Added(blueGel,1),
-            "a different color on the same pose changes the returned spectrum");
+        check(Returned(blueGel,2)>.003f && Returned(blueGel,2)>4*Returned(blueGel,1),
+            $"a different color on the same pose changes the returned spectrum ({Returned(blueGel,2):G3} blue vs {Returned(blueGel,1):G3} green)");
         light.Moving=new[]{green with {Offset=new(64,0,0)}};
         var movedGel=FieldImage(true);
         light.Moving=Array.Empty<ModelInstance>();

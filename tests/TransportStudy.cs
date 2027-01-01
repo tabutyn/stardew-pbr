@@ -90,7 +90,7 @@ internal static unsafe class TransportStudy
                     int error=0;
                     for(int k=0;k<3;k++)
                     {
-                        int expected=(int)MathF.Round(255*SurfaceRadiometry.Display(v[k]));
+                        int expected=(int)MathF.Round(255*SurfaceRadiometry.Display(gpu.ProjectedAudit![i][k]));
                         error=Math.Max(error,Math.Abs(expected-(int)(pixels[i]>>(8*k)&255)));
                     }
                     maximum=Math.Max(error,maximum);if(error>1)over++;

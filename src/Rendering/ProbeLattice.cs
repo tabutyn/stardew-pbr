@@ -116,18 +116,18 @@ internal sealed class ProbeLattice
         for(int i=0;i<Layers.Length;i++)Layers[i]=new(i,physical,windows,Quality);
     }
 
-    internal static ProbeLattice Create(Scene scene,ModelInstance[] pieces,ProbeQuality? quality=null)
+    internal static ProbeLattice Create(Scene scene,ModelInstance[] pieces,ProbeQuality? quality=null,bool underground=false)
     {
-        float low=0,high=scene.CeilingHeight;
+        float low=0,high=underground?MineLobbyArt.WallTop:scene.CeilingHeight;
         foreach(var part in pieces)
         {
             low=Math.Min(low,part.Model.Min.Z+part.Offset.Z);
-            if(!scene.Frame.Indoors)high=Math.Max(high,part.Model.Max.Z+part.Offset.Z);
+            if(!underground && !scene.Frame.Indoors)high=Math.Max(high,part.Model.Max.Z+part.Offset.Z);
         }
         var area=scene.Frame.Area;
         // Large maps use fixed height bounds across all streamed captures.
         // Local rock extrema cannot redefine the probe spacing on a walk.
-        if(!scene.Frame.Indoors && (area.Width>=1536 || area.Height>=1280))
+        if(!underground && !scene.Frame.Indoors && (area.Width>=1536 || area.Height>=1280))
             (low,high)=(-256,512);
         return new ProbeLattice(scene.W,scene.H,MathF.Floor(low),MathF.Ceiling(high),scene.Frame.Reconstruction.ZScale,
             scene.Windows.Count+scene.Frame.World.FrontGlass.Count!=0,quality).At(area.X,area.Y);

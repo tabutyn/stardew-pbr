@@ -5,7 +5,7 @@ internal static class VolumeShader
     // Six cube faces ordered east, west, south, north, up, down. XY is
     // north-up in the top views. Z is stored in map units, rays are physical.
     internal const string Pass=SurfaceRadiometry.Transport+@"
-uniform sampler2D livePaint,liveLight;
+uniform sampler2D livePaint,liveLight,panelIrradiance,panelDirection;
 uniform vec3 liveSize;
 uniform sampler2D solids, holes, previous, yard, part, farther;
 uniform vec4 activeRect, lastRect, nodeRect, phase;
@@ -15,6 +15,12 @@ uniform vec4 cells, faceGrid, sourceSize, farm, walls, params, sheets, band, pic
 uniform int stage;
 uniform vec3 cameraEye,panelRGB;
 uniform vec4 panelInfo,transport;
+uniform sampler2D gelReturn;
+uniform int hasGel;
+vec3 secondary(vec2 uv) {
+    vec3 skyAndBounce=SAMPLE(farther,uv).rgb;
+    return hasGel!=0?skyAndBounce+transport.x*SAMPLE(gelReturn,uv).rgb:skyAndBounce;
+}
 uniform int panelActive;
 uniform vec4 cameraSize;
 vec3 faceRay(float side,vec2 p) {
@@ -211,6 +217,7 @@ vec2 panelUV(int i,float count) {
     return p;
 }
 vec4 panelAt(vec2 p) {
+    ADD=vec4(0.);
     vec2 s=vec2(floor(.5*p.x),p.y);
     if(s.x+s.y*1024.>=liveSize.z)return vec4(0.);
     vec4 site=recordAt(s,0.);
@@ -220,7 +227,8 @@ vec4 panelAt(vec2 p) {
     vec3 n=detailNormal(face)*side;
     vec3 units=vec3(1.,1.,params.x);
     vec3 origin=site.xyz+.19*face.xyz*side/units;
-    float irradiance=0.,visible=0.,weight=0.;
+    vec3 moment=vec3(0.);
+    float irradiance=0.,weight=0.;
     for(int k=0;k<int(panelInfo.x);k++) {
         vec4 panel=SAMPLE(part,vec2(.5,(float(k)+.5)/panelInfo.x));
         vec3 center=(vec3(panel.xy,panelInfo.y)-site.xyz)*units;
@@ -234,11 +242,14 @@ vec4 panelAt(vec2 p) {
             weight+=dw;
             // Stop on the incident side of the luminous texel.
             if(transport.y>.5 && trace(origin,source-origin,.9998).z!=0.)continue;
-            visible+=dw;
+            moment+=dw*d*inversesqrt(d2);
             irradiance+=dw;
         }
     }
-    return vec4(panelRGB*(irradiance/panelInfo.w),visible/max(1.e-10,weight));
+    // Keep the visible lobe of the area light. A one-sided occluder
+    // moves the highlight, and a fully blocked light has no highlight.
+    ADD=vec4(moment/max(1.e-10,irradiance),1.);
+    return vec4(panelRGB*(irradiance/panelInfo.w),irradiance/max(1.e-10,weight));
 }
 vec4 receiveAt(vec2 p) {
     vec2 s=vec2(floor(.5*p.x),p.y);
@@ -256,7 +267,7 @@ void exchange(vec2 p) {
     if(info.w==0.){MULT=vec4(0.);ADD=vec4(0.);SCATTER=vec4(0.);return;}
     vec4 pigment=recordAt(s,1.);
     vec3 direct=SAMPLE(liveLight,(p+.5)/liveSize.xy).rgb;
-    vec3 incoming=SAMPLE(farther,(p+.5)/liveSize.xy).rgb;
+    vec3 incoming=secondary((p+.5)/liveSize.xy);
     vec3 rho=reflectance(pigment);
     vec4 area=panelActive!=0?SAMPLE(part,(p+.5)/liveSize.xy):vec4(0.);
     direct+=rho*area.rgb;
@@ -411,6 +422,29 @@ void matchCell(vec3 cell,vec4 pos,vec3 face,inout float score,inout vec2 address
         id=recordAt(s,3.).x;
     }
 }
+// A single-lobe approximation to the GGX response. Its angular spread
+// follows the solid angle of the *visible* part of the panel. This term
+// is private to the eye and never injected into the diffuse feedback.
+vec3 panelSpecular(vec2 uv,vec2 address,vec4 pigment) {
+    vec3 moment=SAMPLE(panelDirection,uv).xyz;
+    float len=length(moment);
+    if(len<.0001)return vec3(0.);
+    vec3 l=moment/len;
+    vec4 face=recordAt(vec2(floor(address.x*.5),address.y),2.);
+    vec3 n=detailNormal(face)*(mod(address.x,2.)>.5?-1.:1.);
+    float nl=dot(n,l),nv=dot(n,cameraEye);
+    if(nl<=0. || nv<=0.)return vec3(0.);
+    vec3 h=normalize(l+cameraEye);
+    float nh=clamp(dot(n,h),0.,1.);
+    float rough=clamp(finishRoughness(face.w),.08,1.);
+    float a2=clamp(rough*rough*rough*rough+2.*(1.-len),.001,1.);
+    float d=1.+(a2-1.)*nh*nh;
+    float k=.5*sqrt(a2);
+    float g=4.*mix(nv,1.,k)*mix(nl,1.,k);
+    vec3 f0=mix(vec3(.04),linearPaint(pigment.rgb),pigment.w);
+    vec3 fresnel=mix(f0,vec3(1.),pow(max(0.,1.-dot(cameraEye,h)),5.));
+    return SAMPLE(panelIrradiance,uv).rgb*fresnel*(a2/(d*d*g));
+}
 vec4 projectContact(vec2 p) {
     vec4 pos=receiverAt(p,0.);
     // A surface on the far outer wall is stored on the inner side of
@@ -434,11 +468,18 @@ vec4 projectContact(vec2 p) {
     if(address.x<0.)return vec4(0.);
     // Pack the source albedo losslessly into one FP32 value. This lets
     // the live blend retain the original art and any unsurveyed overlays.
-    vec3 dye=recordAt(vec2(floor(address.x*.5),address.y),1.).xyz;
+    vec4 pigment=recordAt(vec2(floor(address.x*.5),address.y),1.);
+    vec3 dye=pigment.xyz;
     float code=1.+dot(floor(255.*clamp(dye,0.,1.)+.5),vec3(1.,256.,65536.));
     // A signed code marks screen and sign emission already in the site.
     float role=recordAt(vec2(floor(address.x*.5),address.y),0.).w;
-    return vec4(SAMPLE(liveLight,(address+.5)/liveSize.xy).rgb,role>8.?-code:code);
+    vec2 uv=(address+.5)/liveSize.xy;
+    vec3 light;
+    if(cameraSize.w==1.)light=SAMPLE(farther,uv).rgb;
+    else if(cameraSize.w==2.)light=reflectance(pigment)*secondary(uv);
+    else light=SAMPLE(liveLight,uv).rgb;
+    if(cameraSize.w==0. && panelActive!=0)light+=panelSpecular(uv,address,pigment);
+    return vec4(light,role>8.?-code:code);
 }
 void main() {
     vec2 p=floor(gl_FragCoord.xy);

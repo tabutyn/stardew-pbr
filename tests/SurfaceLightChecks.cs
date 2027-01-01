@@ -1,0 +1,112 @@
+using System.Numerics;
+
+namespace StardewPBR;
+
+// A physical reference independent of the panel sampler and of the cascade
+// hierarchy. The blocker is a thin upright rectangle, not a depth-map tap.
+internal static class SurfaceLightChecks
+{
+    internal static void Run(ShadowDevice gpu,uint target,Func<uint,uint[]> read,Action<bool,string> check)
+    {
+        const int w=320,h=180,row=90;
+        var saved=RenderSettings.Current;
+        var prior=gpu.Inspect;
+        try
+        {
+            var lamp=new CeilingLamp{Size=44,Power=140,Tint=CeilingTint.Neutral};
+            var zone=new CeilingRoom(new(166,90),new(124,152));
+            RenderSettings.Current=new(){IsolateCeiling=true,Fixtures=false,NormalMaps=false,Ceiling=lamp};
+            var scene=new Scene(new Frame(w,h,Enumerable.Repeat((byte)155,3*w*h).ToArray(),
+                new int[w*h],new[]{new Sprite(Kind.Ground,0,0,w,h)},Array.Empty<Vector2>()){
+                Indoors=true,Reconstruction=Reconstruction.Game,World=new(){CeilingRooms=new[]{zone}}});
+            var frame=new Lighting(scene).Snapshot(0,0,Sky.At(720,1140,1200,0,0).Inside(),0,Options.Default);
+            var blocker=new MeshBuilder();
+            blocker.Quad(new(195,55,0),new(195,125,0),new(195,125,24),new(195,55,24));
+            frame.Landscape=frame.Landscape.Append(new ModelInstance(blocker.Finish(),default)).ToArray();
+            gpu.Inspect=LightInspection.Combined;
+            gpu.SetAir(AirMode.Off);
+            gpu.Watch(LightImage.Off);
+            gpu.RequestGrid(new(4,32,4));
+            void Draw()=>gpu.Composite(frame,new(target));
+            Draw();
+            for(int i=0;gpu.PendingLights && i<25*gpu.GridSteps;i++)Draw();
+            check(!gpu.PendingLights && gpu.VolumeIterations>=4,$"native shell reaches a completed multi-bounce solution ({gpu.VolumeIterations} on {gpu.Quality}, pending {gpu.PendingLights}, waiting {gpu.QueuedProbes})");
+            gpu.Watch(LightImage.Sites);
+            gpu.SelectSheet(SiteLayer.Floor,SiteValue.Outgoing,0);
+            gpu.PinSurface(166,row);
+            gpu.AuditCamera=true;
+            Draw();
+            var total=gpu.Picture!.Pixels;
+            var pin=gpu.Picture.Sites!.Reading!;
+            var projected=gpu.ProjectedAudit!;
+            var combined=read(target);
+            float drift=0;
+            for(int i=0;i<w*h;i++)
+                for(int k=0;k<3;k++)drift=MathF.Max(drift,MathF.Abs(gpu.CameraAudit![i][k]-total[i][k]));
+            check(gpu.CameraHits==w*h && drift<1e-6f,$"camera and all {w*h} floor senders agree before view terms, max {drift:G3}");
+
+            gpu.SelectSheet(SiteLayer.Floor,SiteValue.Direct,0);
+            Draw();
+            var direct=gpu.Picture!.Pixels;
+            var center=zone.Place(lamp).Single();
+            double z=scene.PanelHeight*scene.Frame.Reconstruction.ZScale;
+            double Expected(double x)
+            {
+                const int n=192;
+                double sum=0;
+                for(int j=0;j<n;j++)
+                for(int i=0;i<n;i++)
+                {
+                    double sx=center.Center.X+center.Size*((i+.5)/n-.5);
+                    double sy=center.Center.Y+center.Size*((j+.5)/n-.5);
+                    double zHit=(x-195)*scene.PanelHeight/(x-sx);
+                    if(x>195 && zHit<24)continue;
+                    double d2=(x-sx)*(x-sx)+(row+.5-sy)*(row+.5-sy)+z*z;
+                    sum+=z*z/(d2*d2);
+                }
+                return sum/(n*n)*lamp.Color.X*MountedPanel.ReferenceFlux*lamp.Power/100*
+                    CeilingPanel.Gain(frame.Sky)*SurfaceRadiometry.Reflectance(155f/255,0)/Math.PI;
+            }
+            double peak=Expected(166.5),clear=0,edge=0;
+            int falling=0;
+            for(int x=122;x<=238;x++)
+            {
+                double sample=direct[row*w+x].X;
+                double error=Math.Abs(sample-Expected(x+.5))/peak;
+                if(x<195)clear=Math.Max(clear,error);
+                else edge=Math.Max(edge,error);
+                if(x>=196 && x<214 && sample<direct[row*w+x-1].X-peak*.02)falling++;
+            }
+            check(clear<.01 && edge<.05 && falling==0,
+                $"one continuous penumbra agrees with dense area quadrature, open {clear:P2}, penumbra {edge:P2}, reversals {falling}");
+            float closure=Vector3.Distance(pin.Radiance,pin.Sun+pin.Panel+pin.Other+pin.Reflected);
+            check(closure<.0003 && pin.Panel.X>0 && pin.Reflected.X>0 && pin.Sun==default,
+                $"the isolated panel and reflected radiance close the energy ledger within {closure:G3}");
+
+            uint[] Present(LightInspection view){gpu.Inspect=view;Draw();return read(target);}
+            var sends=Present(LightInspection.Send);
+            var local=Present(LightInspection.Direct);
+            var reflected=Present(LightInspection.Bounce);
+            int max=0;
+            void Compare(uint pixel,float expected)
+            {
+                int value=(int)MathF.Round(255*SurfaceRadiometry.Display(expected));
+                max=Math.Max(max,Math.Abs((int)(pixel&255)-value));
+            }
+            for(int i=0;i<w*h;i++)
+            {
+                Compare(sends[i],total[i].X);
+                Compare(local[i],direct[i].X);
+                Compare(reflected[i],MathF.Max(0,total[i].X-direct[i].X));
+                if(i%w<143 || i%w>189)Compare(combined[i],projected[i].X);
+            }
+            check(max<=1,$"outgoing, direct, reflected and projected channels share the display transform, max error {max} byte");
+        }
+        finally
+        {
+            gpu.Inspect=prior;
+            gpu.Watch(LightImage.Off);
+            RenderSettings.Current=saved;
+        }
+    }
+}

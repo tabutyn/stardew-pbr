@@ -246,6 +246,15 @@ void main() {
         ADD=vec4(vec3(visibility),1.);
         return;
     }
+    vec4 contact=cameraReady!=0?SAMPLE(closeBounce,(p+.5)/vec2(dims.x/6.,dims.y)):vec4(0.);
+    if(contact.a!=0. && inspectLight>=1 && inspectLight<=3) {
+        // Direct, reflected and outgoing are all stored in linear units.
+        // Apply exactly the camera transform, with no artistic overlays.
+        vec3 result=displayRGB(contact.rgb);
+        MULT=preview!=0?vec4(result,1.):vec4(0.,0.,0.,1.);
+        ADD=vec4(result,1.);
+        return;
+    }
     vec3 factor=ambient*visibility,shine=glow.xyz;
     if(day>0.) {
         float tilt=clamp(.5+.5*n.z,0.,1.);
@@ -333,7 +342,7 @@ void main() {
     float baked=0.;
     vec4 moment=vec4(0.);
     vec3 indirectAir=vec3(0.);
-    if(chart.z>0.) {
+    if(chart.z>0. && (contact.a==0. || airMode!=0)) {
         // Moving silhouettes can project over distant surfaces. Keep their
         // own world XY and use their physical support for the chart lookup.
         vec3 samplePoint=actor?vec3(point.xy,glow.w):point;
@@ -394,6 +403,7 @@ void main() {
         float d2=dot(ray,ray),fall=1.0-d2/(source.w*source.w);
         if(fall<=0.0 || d2<.0001 || (ink.w>=0.0 && ink.w==color.w))continue;
         vec4 slots=entry(address+2.);
+        if(contact.a!=0. && slots.w==8.)continue;
         vec4 profile=vec4(1.,1.,1.,0.);
         if(underground!=0 && slots.w>=1.) {
             vec3 local=point-source.xyz;
@@ -406,7 +416,7 @@ void main() {
                 if(fract(slots.w)>0.)rgb/=entry(profileStart(kind)+85.).rgb;
                 vec3 fuel=rgb/max(.001,max(rgb.r,max(rgb.g,rgb.b)));
                 vec3 origin=sourceLocal(local,slots.w);
-                if(kind==2. && !actor && d2<64.)
+                if(kind==2. && !actor && d2<64. && contact.a==0.)
                     emission+=glassLight(origin)*fuel*min(1.,rgb.r)*172.;
                 if((kind==3. || kind==4.) && d2<6400.)
                     emission+=emitterView(origin,eye/units,kind)*fuel*min(1.,rgb.r)*166.;
@@ -497,7 +507,6 @@ void main() {
         ADD=vec4(bounce,1.);
         return;
     }
-    vec4 contact=cameraReady!=0?SAMPLE(closeBounce,(p+.5)/vec2(dims.x/6.,dims.y)):vec4(0.);
     if(contact.a!=0. && inspectLight==0) {
         // Diffuse and emission are already material-weighted. Only
         // view-dependent reflections and overlay effects remain.

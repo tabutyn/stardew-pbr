@@ -375,7 +375,7 @@ internal sealed unsafe partial class ShadowDevice
         before=DepthPasses;
         FixtureDepth(data);
         SelectFires(data,before!=DepthPasses);
-        bool useScatter=ScatterDepth(data);
+        bool useScatter=hasScatterDepth=ScatterDepth(data);
         attach(Framebuffer,0x8D00,Texture,0,0);
         ((delegate* unmanaged<uint,void>)gl.Get("Disable"))(0x0B71);
         use(composite);
@@ -427,7 +427,7 @@ internal sealed unsafe partial class ShadowDevice
             Vec("panelColor",lamp.Color);
         }
         four(U("ceilingSource"),panels,panelHeight,0,(int)lamp.Shape);
-        number(U("airRoof"),data.World?.CeilingHeight??RoomTransport.Height);
+        number(U("airRoof"),data.LightingRoof);
         number(U("count"),n);number(U("preview"),data.Preview?1:0);number(U("occlude"),data.Shadows?1:0);
         number(U("fixedCount"),data.Fixtures.Count);
         number(U("reflectorCount"),reflectors.Count);
