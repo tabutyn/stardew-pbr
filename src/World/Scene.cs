@@ -31,6 +31,12 @@ internal sealed class Cutout
 {
     public readonly int X,Y;
     public readonly int Width,Height,OffsetX,OffsetY;
+    // The camera and the surface atlas can visit the same poses in different
+    // orders. Keep the token with the pose, including snapshots. The shader
+    // only compares tokens within one voxel and FP32 holds 24 integer bits.
+    static int nextPose;
+    internal readonly int PoseKey=1+(System.Threading.Interlocked.Increment(ref nextPose)&0xffffff);
+    internal int SourceTexel(int x,int y)=>(Y-y-1)*Width+x-Left;
     public int Lift {get;internal set;}
     readonly byte[] alpha;
     uint[]? color;

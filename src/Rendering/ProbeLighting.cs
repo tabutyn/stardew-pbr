@@ -330,7 +330,8 @@ internal sealed unsafe partial class ShadowDevice
             Queue(key);
         }
     }
-    ModelInstance[]? ceilingCasters;
+    bool chartDeferred;
+    ModelInstance[]? chartPose;
     void BindSenders(GpuFrame data,bool native=false)
     {
         number(P("underground"),data.Sky.Underground?1:0);
@@ -380,7 +381,23 @@ internal sealed unsafe partial class ShadowDevice
             StartGrids();
         PreparePicture(reset);
         FireSenders(data,reset);
-        bool daylightChanged=WindowSenders(data);
+        // WindowSenders is the legacy 2D projection of actors. In rooms
+        // their illuminated faces already participate in the 3D exchange.
+        // Keep exterior and sky updates live. On entering a chart view
+        // WindowSenders compares against its last actual projection.
+        bool surfaceRoom=!reset && volumeSourcesReady && Lattice!=null && scene.Frame.Indoors &&
+            !data.Sky.Underground && !flatOutdoor && Inspect is LightInspection.Combined or LightInspection.Bounce &&
+            Watching is LightImage.Off or LightImage.Grid or LightImage.Sites;
+        // The volume reads the exterior texture directly. A new exterior
+        // or a chart inspector still requires a complete chart refresh.
+        if(surfaceRoom && !mapChanged && daylightKey==(data.Sky.WindowSky,data.Sky.WindowGround))
+        {
+            dirtyProbes.Clear();dirtyDirect.Clear();
+            chartDeferred=true;
+            return;
+        }
+        bool daylightChanged=WindowSenders(data) || chartDeferred;
+        chartDeferred=false;
         EnvironmentChanges(data,reset || fireLayout || daylightChanged || mapChanged);
         lastShadows=data.Shadows;
         lastUnderground=data.Sky.Underground;
@@ -416,13 +433,11 @@ internal sealed unsafe partial class ShadowDevice
             Dirty(e,data.Scale);
             lastSources[key]=e;
         }
-        // Re-evaluate the reflected pool when a pose crosses the panel.
-        // A vacated cell must regain its own outgoing light as well.
-        if(!ReferenceEquals(ceilingCasters,data.Moving))
+        if(!surfaceRoom && !ReferenceEquals(chartPose,data.Moving))
         {
-            if(roomReturn && (data.Moving.Length>0 || ceilingCasters is { Length:>0 }))
+            if(roomReturn && (data.Moving.Length>0 || chartPose is { Length:>0 }))
                 foreach(var e in data.Fixtures)if(e.Ceiling)Dirty(e,data.Scale);
-            ceilingCasters=data.Moving;
+            chartPose=data.Moving;
         }
         // Wait for complete static visibility. Never bake unshadowed
         // placeholders into the chart while new depth faces are queued.

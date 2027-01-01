@@ -6,6 +6,42 @@
 
 [The scheduler](../../src/Rendering/LocalProbes.cs) tracks up to 24 blocks, with an 11³ texture per block including a one-sample halo. World positions determine their keys. Age and scene features determine which one runs next. Complete live rays sample the current surface sheet, independently of the pinned global solution. The next exchange revisits affected surface samples and updates both sides of a pending blend. Admission and eviction include adjacent blend strips. The directory checks full keys before sampling and retires unused entries. In large locations (over 512 game pixels along either axis) each local face uses 2 × 2 directions. Smaller locations use 4 × 4. The local textures reserve about 3.42 MiB including scratch and directory. See [the diffuse basis and visibility checks](../../RENDERING.md).
 
+## Farmer paint and ceiling shadows on the GTX 1080
+
+The game-camera receiver and the surface sheet now carry the same pose token and source texel. A camera lookup for a painted moving pixel can only choose a matching site. Geometric distance selects a side or a sample within that identity. The farmer keeps the exact painted point and normal when the nearby triangle would change its orientation. Orbit still resolves unpainted surfaces by their 3D contacts.
+
+Each [ceiling source](../../src/Rendering/PanelVisibility.cs) keeps two 24-bit visibility masks per stationary surface side. Furniture keeps a mask while its model and transform stay resident. A change of furniture invalidates the affected room cache. The dense ceiling above the lamps takes no mask space. A moving caster invalidates its old and new contact bounds. The shader tests the swept bounds against the light cone, schedules possible caster intersections separately for each panel, and reuses stationary visibility outside the moving interval. The panel sum still combines the complete set of sources at each changed receiver. Moving receivers retain full traces against the room and themselves, in parallel across the source samples. The front and reverse sides share a binary visibility result for a given ray because only one can face it. If scratch space is unavailable, the shader can trace inline.
+
+In a room with an active 3D surface solution, the normal game view can defer the older 2D lighting chart. Daylight changes, exterior updates and chart inspection refresh it. The current direct lighting, moving shadows, surface exchange and SH9 volume remain active. Enclosed rooms stage incremental surface uploads in chunks of up to 256 KiB.
+
+### Movement replay
+
+Private furnished Standard Farm copy at 07:30 with 15 furnishings, fireplace, 100% zoom, Adaptive 4 × 32 × 5, aperture enabled, orb disabled and normal maps enabled. Four warm ceiling panels, size 45, power 720, 48 samples per panel. Wall-clock times include presentation. GPU timestamps measure the ray and panel passes together. Debug readback runs are separate.
+
+| Short replay milestone | Entrance mean | Center mean | Entrance ceiling | Center ceiling |
+| --- | ---: | ---: | ---: | ---: |
+| Earlier entrance audit | 50.62 ms | — | 29.90 ms | — |
+| Parallel ray evaluation | 30.81 ms | 45.93 ms | 9.01 ms | 25.08 ms |
+| Per-panel batches | 28.83 ms | 32.43 ms | 7.34 ms | 12.90 ms |
+| Staged surface updates | 26.07 ms | 31.92 ms | 7.32 ms | 12.89 ms |
+
+Short samples include 22 timed frames at the entrance and 17 in the center. The sustained replay below includes all frame intervals after the first ten frames of each segment, with 55 stationary frames and 231 per walk. The window and hearth walks also change facing and animation. The two longer replays used the same path.
+
+| Final replay | FPS | Mean frame | 95th percentile | Mean ceiling GPU | Peak tracked volume storage |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Stationary | 60.06 | 16.65 ms | 17.52 ms | 0.01 ms | 144.0 MiB |
+| Entrance | 49.80 | 20.08 ms | 23.88 ms | 5.60 ms | 149.5 MiB |
+| Center | 37.82 | 26.44 ms | 29.98 ms | 11.74 ms | 151.8 MiB |
+| Window | 35.17 | 28.43 ms | 32.61 ms | 13.75 ms | 153.5 MiB |
+| Furniture by the hearth | 37.99 | 26.32 ms | 30.19 ms | 11.57 ms | 153.7 MiB |
+
+Without furniture receiver masks the window and hearth walks averaged 39.06 and 32.36 ms. **The 16.67 ms p95 target remains open.** The window ceiling pass alone uses 13.75 ms. Further work should measure the cost of per-receiver accumulation separately from moving intersection and self-visibility. Keep both tests below when evaluating faster paths.
+
+### Quality checks
+
+- In a separate native pass, all 38,583 sampled farmer pixels matched the assigned paint, including 29,568 from the 16 quarter-pixel offsets and the rest from turns and animation. The earlier half-pixel face sample changed from yellow-green (88, 108, 6) to (85, 15, 3) against (83, 16, 4) aligned. The blue trouser sample changed from (18, 86, 23) to (17, 18, 28) against (14, 16, 26) aligned. These values use the actual pre-lens multiply and add buffers. Lighting still changes with motion. Of 1,848 paired pixels, 22 shifted by more than 30 levels in a channel even though the paint matched.
+- Compare both lighting and direction on the same sheet against a full panel pass. Of 7,750,980 surface sides over eleven poses, two fixed sides differed near the hearth, one in flux. The maximum vector differences were 0.001471 for the four-component illumination record and 0.000910 for direction. All moving sides matched. The GPU regression also checks the opposite side of the fixed room, the old and new floor shadows, dye transfer to nearby probes and all 16 pose offsets.
+
 ## Farm frame budget
 
 The game builds a visibility cache as the world enters the renderer. Sprite Atlas and iPad continue to author assets without allocating or tracing any probes. The cache is local to a resident scene. No probe values or environment-specific link data go into a shared asset, a save or a map file.

@@ -17,7 +17,7 @@ internal sealed partial class ProbeSolids
         return p;
     }
 
-    bool Unrepresented(Vector3 p,Vector3 n,int owner,out int index,out int xy,out int z)
+    bool Unrepresented(Vector3 p,Vector3 n,int owner,out int index,out int xy,out int z,int texel=0)
     {
         int x=(int)MathF.Floor(p.X),y=(int)MathF.Floor(p.Y);
         z=(int)MathF.Floor(p.Z-lattice.Low.Z);
@@ -31,11 +31,19 @@ internal sealed partial class ProbeSolids
         {
             int i=(id-1)*4;
             var meta=PaintData[i+3];id=(int)meta.X;
-            if(addingLive ? PaintData[i].W>2 || meta.W!=drawing.Id : PaintData[i].W<=3)continue;
+            if(addingLive ? PaintData[i].W>2 || meta.W!=drawing.Id || meta.Y!=owner || meta.Z!=texel : PaintData[i].W<=3)continue;
             var f=PaintData[i+2];
             if(MathF.Abs(f.X*n.X+f.Y*n.Y+f.Z*n.Z)<.46f)continue;
             var point=PaintData[i];
             var d=new Vector3(p.X-point.X,p.Y-point.Y,(p.Z-point.Z)*lattice.Scale);
+            // A nearby triangle can supply the right pigment but a different
+            // normal as the actor crosses a voxel. Keep the painted actor
+            // point itself unless the existing sample is equivalent.
+            if(addingLive && PaintData[i].W==2)
+            {
+                if(d.LengthSquared()<.00001f && MathF.Abs(f.X*n.X+f.Y*n.Y+f.Z*n.Z)>.999f)return false;
+                continue;
+            }
             if(d.LengthSquared()<.7f && (addingLive || meta.Y==owner || d.LengthSquared()<.01f))
                 return false;
         }
@@ -124,7 +132,7 @@ internal sealed partial class ProbeSolids
             float h=art.LocalHeight(x,y)+support;
             var p=new Vector3(x+.5f,y+.5f+h,h)+phase;
             var n=scene.Frame.Reconstruction.Normal(art.LocalNormal(x,y));
-            if(n.LengthSquared()>.25f && Unrepresented(p,n,-1,out int ix,out _,out _))Paint(ix,art,p,n);
+            if(n.LengthSquared()>.25f && Unrepresented(p,n,art.PoseKey,out int ix,out _,out _,art.SourceTexel(x,y)))Paint(ix,art,p,n);
         }
     }
 }

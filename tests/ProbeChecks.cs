@@ -1557,7 +1557,22 @@ internal static class ProbeChecks
             for(int y=60;y<87;y++)for(int x=110;x<128;x++)movedFarmer.Paint(x,y,0xffff0000);
             packet.Begin(testRoom,new[]{movedFarmer},w,h,default,noonOutside,default,Vector3.UnitZ,true);
             Array.Copy(original,packet.Data,w*h);
+            // Inspect hidden and back-facing surfaces too. A coverage
+            // buffer must never turn a visible reverse side into zero.
+            Vector4[]? cachedFlux=null,cachedDirection=null;
+            int comparedPanels=0,differences=0;
+            gpu.AuditPanelSides=(map,flux,direction)=>
+            {
+                if(cachedFlux==null){cachedFlux=flux;cachedDirection=direction;return;}
+                for(int i=0;i<map.Count*2;i++)
+                {
+                    if(map.PaintData[4*(i/2)].W==0)continue;
+                    comparedPanels++;
+                    if(cachedFlux[i]!=flux[i] || cachedDirection![i]!=direction[i])differences++;
+                }
+            };
             var retainedPanel=PanelFloor();
+            gpu.AuditPanelSides=null;
             check(gpu.PanelBakes==bakedRoom,"a new pose reuses fixed panel visibility");
             Vector4[] TracePanelFloor()
             {
@@ -1572,6 +1587,8 @@ internal static class ProbeChecks
                 finally{gpu.AuditFullPanels=false;}
             }
             var rebuiltPanel=TracePanelFloor();
+            check(comparedPanels>0 && differences==0,
+                $"full and incremental illumination and direction differ on {differences} of {comparedPanels} room surface sides");
             check(!beforeMove.SequenceEqual(retainedPanel) && retainedPanel.SequenceEqual(rebuiltPanel),
                 "the moved ceiling shadow matches a full visibility rebuild at every floor pixel");
             // The hearth changes at the same time as a small diagonal step.
@@ -1584,6 +1601,34 @@ internal static class ProbeChecks
             var mixedLight=PanelFloor();
             check(!rebuiltPanel.SequenceEqual(mixedLight) && mixedLight.SequenceEqual(TracePanelFloor()),
                 "a diagonal step with a changing hearth matches full direct lighting at every floor pixel");
+            packet.Begin(testRoom,new[]{movedFarmer},w,h,default,noonOutside,default,Vector3.UnitZ,true);
+            Array.Copy(original,packet.Data,w*h);
+            // Half-texel poses used to pick a neighbouring shirt or face
+            // sample. Exercise the actual shader's material receipt.
+            bool exactPaint=true;
+            for(int yPhase=-1;yPhase<=2;yPhase++)
+            for(int xPhase=-1;xPhase<=2;xPhase++)
+            {
+                var coat=new Cutout(119,87,18,27,dx:xPhase,dy:yPhase){IsFarmer=true};
+                for(int y=60;y<87;y++)for(int x=110;x<128;x++)
+                    coat.Paint(x,y,(x+y)%2==0?0xff65006bu:0xff656be0u);
+                coat.Volume=ActorVolume.FromSprite(coat,.25f,ActorProfile.Default);
+                packet.Begin(testRoom,new[]{coat},w,h,default,noonOutside,default,Vector3.UnitZ,true);
+                for(int y=65;y<82;y++)for(int x=113;x<125;x++)
+                {
+                    var face=testRoom.Frame.Reconstruction.Normal(coat.LocalNormal(x,y));
+                    float z=coat.LocalHeight(x,y)+testRoom.ActorSupport(coat);
+                    var point=new Vector3(x+.5f,y+.5f+z,z)+coat.BodyOffset;
+                    packet.Data[x+w*y]=StardewPBR.Receiver.Moving(point,face,face,coat.MaterialAt(x,y),
+                        packet.Settings.Lighting,Vector3.One,default,testRoom.ActorSupport(coat),false,coat.PoseKey,coat.SourceTexel(x,y));
+                }
+                packet.Edit(true);
+                gpu.AuditCamera=true;
+                Draw();
+                for(int y=65;y<82;y++)for(int x=113;x<125;x++)
+                    exactPaint&=gpu.ProjectedAudit![x+w*y].W==1+(coat.Pixel(x,y)&0xffffff);
+            }
+            check(exactPaint,"all 16 pose offsets preserve exact alternating face and body paint on the GPU");
             packet.Begin(testRoom,new[]{movedFarmer},w,h,default,noonOutside,default,Vector3.UnitZ,true);
             Array.Copy(original,packet.Data,w*h);
             // A changed surface must light nearby floor sites before even one

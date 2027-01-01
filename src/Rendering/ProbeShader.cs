@@ -273,7 +273,8 @@ void main() {
         }
         vec4 dye=SAMPLE(frontSamples,uv+vec2(1./frontSize.x,0.));
         vec4 face=SAMPLE(frontSamples,uv+vec2(2./frontSize.x,0.));
-        float owner=SAMPLE(frontSamples,uv+vec2(3./frontSize.x,0.)).y;
+        // A pose token never names a self-emitting static fixture.
+        float owner=p.w<3.?-1.:SAMPLE(frontSamples,uv+vec2(3./frontSize.x,0.)).y;
         if(p.w==0.){MULT=vec4(0.);return;}
         if(p.w==3.){MULT=vec4(mod(cell.x,2.)<.5?dye.rgb:vec3(0.),1.);return;}
         vec3 normal=detailNormal(face);

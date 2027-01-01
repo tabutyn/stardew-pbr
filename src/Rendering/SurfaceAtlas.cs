@@ -213,7 +213,7 @@ internal sealed partial class ProbeSolids
         {
             int a=4*(head-1);
             if((!addingLive || PaintData[a].W<=3 && PaintData[a+3].W==drawing.Id) &&
-                PaintData[a+3].Y==owner && Vector4.DistanceSquared(PaintData[a],p)<.00001f &&
+                PaintData[a+3].Y==owner && (!addingLive || PaintData[a+3].Z==xy) && Vector4.DistanceSquared(PaintData[a],p)<.00001f &&
                 MathF.Abs(Vector4.Dot(PaintData[a+2] with {W=0},normal))>.999f)return;
         }
         if(addingLive)z=drawing.Id;

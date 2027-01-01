@@ -77,8 +77,11 @@ internal readonly record struct Receiver(Vector4 Position,Vector4 Normal,Vector4
     }
 
     internal static Receiver Moving(Vector3 point,Vector3 shading,Vector3 face,Material finish,
-        in Options settings,Vector3 tint,Vector3 glow,float support,bool patch=false)=>
-        Encode(point,patch?ReceiverTag.Patch:ReceiverTag.Actor,shading,face,finish,settings,tint,-1,glow,support,default,0);
+        in Options settings,Vector3 tint,Vector3 glow,float support,bool patch=false,
+        int poseKey=0,int texel=0)=>
+        // Actors use neither a sign owner nor a static air height. Keep
+        // these fields negative/nonreflective on the original camera.
+        Encode(point,patch?ReceiverTag.Patch:ReceiverTag.Actor,shading,face,finish,settings,tint,-1-texel,glow,support,default,poseKey);
 
     // The range (2, 2.5] identifies a translucent static building in the
     // game camera. Keep the physical roof point for its share of the light.
@@ -516,7 +519,8 @@ internal sealed partial class Lighting
             float height=coverage.Heights[j];
             var point=new Vector3(x+.5f,y+.5f+height,height)+pose.BodyOffset;
             deferred.Store(j,Receiver.Moving(point,calibration.Normal(normal),calibration.Normal(face),
-                finish,options,Vector3.One,default,deferred.Supports[-1-owner],owner==patch.Owner));
+                finish,options,Vector3.One,default,deferred.Supports[-1-owner],owner==patch.Owner,
+                pose.PoseKey,pose.SourceTexel(x,y)));
         }
         Array.Copy(coverage.Owners,lastOwners,count);
         PoseSnapshot.Store(ref lastActors,poses);
