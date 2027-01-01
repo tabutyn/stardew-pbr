@@ -106,7 +106,20 @@ internal sealed class GpuFrame
     internal const int Band=16;
     internal (int Left,int Right)[] Changes=Array.Empty<(int,int)>();
     internal bool Full=true,SurfaceChanged=true;
-    internal int ScrollX,ScrollY;
+    internal int ScrollX,ScrollY,HeadX,HeadY;
+    byte[] occupied=Array.Empty<byte>();
+    internal int Address(int pixel)
+    {
+        if((HeadX|HeadY)==0 || pixel>=Width*Height)return pixel;
+        int y=Math.DivRem(pixel,Width,out int x);
+        return (x+HeadX)%Width+(y+HeadY)%Height*Width;
+    }
+    internal bool StaticAt(int pixel)=>occupied[pixel]==0;
+    internal void Expose(int pixel,in Receiver value)
+    {
+        Data[Address(pixel)]=value;
+        occupied[pixel]=0;
+    }
     // Move just the view cache, in map-pixel units. World sheets and probe
     // addresses never change with this offset. Exposed strips are rebuilt.
     internal void Scroll(int x,int y)
@@ -114,25 +127,34 @@ internal sealed class GpuFrame
         ScrollX=x;ScrollY=y;
         SurfaceChanged=true;
         int d=x+y*Width;
-        Array.Copy(Data,Math.Max(0,d),Data,Math.Max(0,-d),Height*Width-Math.Abs(d));
+        // The patch below the main view has independent addresses. Shift
+        // only the one-byte occupancy mask, never the receiver records.
+        HeadX=(HeadX+x+Width)%Width;
+        HeadY=(HeadY+y+Height)%Height;
+        Array.Copy(occupied,Math.Max(0,d),occupied,Math.Max(0,-d),Height*Width-Math.Abs(d));
     }
     internal long Revision;
-    internal bool Mismatch(int pixel,int owner)=>(Data[pixel].Position.W>=3)!=(owner<0);
+    internal bool Mismatch(int pixel,int owner)=>(Data[Address(pixel)].Position.W>=3)!=(owner<0);
     internal void Edit(bool full)
     {
         Revision++;
         ScrollX=ScrollY=0;
         Full=SurfaceChanged=full;
-        if(full)return;
+        if(occupied.Length<Width*Rows)occupied=new byte[Width*Rows];
+        if(full){HeadX=HeadY=0;return;}
         int count=(Rows+Band-1)/Band;
         if(Changes.Length<count)Changes=new (int,int)[count];
         Array.Fill(Changes,(Width,0),0,count);
     }
     internal void Store(int i,in Receiver value)
     {
+        int index=Address(i);
+        // A returning edge may match a record that survived in its ring
+        // slot, even though the linear occupancy mask just scrolled.
+        if(occupied.Length!=0)occupied[i]=(byte)(value.Position.W>=3?1:0);
         if(!Full)
         {
-            ref readonly var old=ref Data[i];
+            ref readonly var old=ref Data[index];
             if(old==value)return;
             // Lamp motion, animated water tint and reflected art do not
             // change the ambient visibility of an otherwise static surface.
@@ -142,7 +164,7 @@ internal sealed class GpuFrame
             band.Left=Math.Min(x,band.Left);
             band.Right=Math.Max(x+1,band.Right);
         }
-        Data[i]=value;
+        Data[index]=value;
     }
     Cutout[]? lastPose;
     internal ReadOnlySpan<Cutout> WindowActors=>lastPose;
@@ -345,7 +367,7 @@ internal sealed partial class Lighting
             bool wet=sample<water.Length && water[sample].Index==j;
             bool retained=!fresh && (!scroll || ((uint)(x-region.X+dx)<(uint)region.Width &&
                 (uint)(y-region.Y+dy)<(uint)region.Height));
-            if(retained && owner==0 && !wet && deferred.Data[j].Position.W<3 && fall?.Covers(x,y)!=true)continue;
+            if(retained && owner==0 && !wet && deferred.StaticAt(j) && fall?.Covers(x,y)!=true)continue;
             if(owner==0 || owner==patch.Owner)
             {
                 float z=map.Height[i];
@@ -412,7 +434,7 @@ internal sealed partial class Lighting
                 }
                 var tile=Receiver.Static(map,id,ProbeSolids.PaintedPoint(map,id,x,y,z),shading,receiverFace,
                     m,options,tint,glow,sign?id:reflection,cliff,wet,materialInk,reflectedSun,deferred);
-                if(scroll && !retained)deferred.Data[slot]=tile;
+                if(scroll && !retained)deferred.Expose(slot,tile);
                 else deferred.Store(slot,tile);
             }
             if(wet)sample++;

@@ -4,7 +4,10 @@ namespace StardewPBR;
 // between the floor and ceiling, so the two endpoints are always retained.
 internal sealed record ProbeQuality(int Face,int Width,int Levels)
 {
+    // Keep the full reference available for comparisons and validation.
     internal static readonly ProbeQuality Standard=new(4,128,7);
+    internal static readonly ProbeQuality Balanced=new(2,64,6);
+    internal static readonly ProbeQuality Fast=new(2,32,5);
     internal int Height=>Width/2+1;
     internal int Page=>Face*Width;
     internal int Columns=>Width<=64?3:5;

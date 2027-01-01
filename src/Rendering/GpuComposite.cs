@@ -18,6 +18,7 @@ internal static class GpuComposite
         {
             context=new(share:true);
             gpu=new(context);
+            gpu.StartLiveGrid();
             gpu.InitializeComposite();
             device=gpu;
         }
@@ -290,6 +291,26 @@ internal sealed unsafe partial class ShadowDevice
         var store=(delegate* unmanaged<uint,int,void>)gl.Get("PixelStorei");
         var send=(delegate* unmanaged<uint,int,int,int,int,int,uint,uint,void*,void>)gl.Get("TexSubImage2D");
         store(0x0CF2,width);
+        // The CPU cache is circular. Split a dirty rectangle only where
+        // it wraps. Keep the GPU texture in camera order for all shaders.
+        void Send(Receiver* origin,int x,int y,int w,int h)
+        {
+            while(h>0)
+            {
+                int sy=y<data.Height?(y+data.HeadY)%data.Height:y;
+                int rows=y<data.Height?Math.Min(h,data.Height-sy):h;
+                rows=y<data.Height?Math.Min(rows,data.Height-y):rows;
+                for(int i=0;i<w;)
+                {
+                    int sx=y<data.Height?(x+i+data.HeadX)%data.Width:x+i;
+                    int cols=Math.Min(w-i,data.Width-sx);
+                    send(Texture,0,(x+i)*Receiver.Texels,y,cols*Receiver.Texels,rows,RGBA,Float,
+                        origin+sy*data.Width+sx);
+                    i+=cols;
+                }
+                h-=rows;y+=rows;
+            }
+        }
         fixed(Receiver* pixels=data.Data)
         {
             if(scroll)
@@ -299,13 +320,13 @@ internal sealed unsafe partial class ShadowDevice
                 if(dx!=0)
                 {
                     int x=dx>0?data.Width-dx:0;
-                    send(Texture,0,x*Receiver.Texels,0,Math.Abs(dx)*Receiver.Texels,data.Height,RGBA,Float,pixels+x);
+                    Send(pixels,x,0,Math.Abs(dx),data.Height);
                     TransferBytes+=(long)Math.Abs(dx)*data.Height*sizeof(Receiver);
                 }
                 if(dy!=0)
                 {
                     int y=dy>0?data.Height-dy:0;
-                    send(Texture,0,0,y,width,Math.Abs(dy),RGBA,Float,pixels+data.Width*y);
+                    Send(pixels,0,y,data.Width,Math.Abs(dy));
                     TransferBytes+=(long)Math.Abs(dy)*data.Width*sizeof(Receiver);
                 }
                 if(data.Patch is { } patch)
@@ -322,7 +343,7 @@ internal sealed unsafe partial class ShadowDevice
                 (int l,int r)=full?(0,data.Width):data.Changes[y/step];
                 if(l>=r)continue;
                 int rows=Math.Min(step,data.Rows-y);
-                send(Texture,0,l*Receiver.Texels,y,(r-l)*Receiver.Texels,rows,RGBA,Float,pixels+y*data.Width+l);
+                Send(pixels,l,y,r-l,rows);
                 TransferBytes+=(long)(r-l)*rows*sizeof(Receiver);
             }
         }

@@ -17,6 +17,7 @@ uniform vec3 cameraEye,panelRGB,incidentSun;
 uniform vec4 incidentDirection;
 uniform sampler2D sunContact;
 uniform vec4 panelInfo,transport;
+uniform vec3 panelMin,panelMax,exchangeMin,exchangeMax;
 uniform sampler2D gelReturn,priorReturn;
 uniform vec3 priorWeight;
 uniform int hasGel;
@@ -264,12 +265,27 @@ vec2 panelUV(int i,float count) {
     else if(panelInfo.z>.5)p.y*=.22;
     return p;
 }
+// Bound the cone from this receiver to each panel over the complete
+// height interval of the moving caster. A miss preserves both cached outputs.
+bool affectedPanel(vec3 site) {
+    if(panelMin.x>panelMax.x)return true;
+    if(site.z>panelMax.z)return false;
+    vec2 t=clamp((vec2(panelMin.z,panelMax.z)-site.z)/(panelInfo.y-site.z),0.,1.);
+    for(int k=0;k<int(panelInfo.x);k++) {
+        vec4 panel=SAMPLE(part,vec2(.5,(float(k)+.5)/panelInfo.x));
+        vec2 a=mix(site.xy,panel.xy,t.x), b=mix(site.xy,panel.xy,t.y);
+        float r=.5*panel.z*t.y;
+        if(all(lessThanEqual(min(a,b)-r,panelMax.xy)) && all(greaterThanEqual(max(a,b)+r,panelMin.xy)))return true;
+    }
+    return false;
+}
 vec4 panelAt(vec2 p) {
     ADD=vec4(0.);
     vec2 s=vec2(floor(.5*p.x),p.y);
     if(s.x+s.y*1024.>=liveSize.z)return vec4(0.);
     vec4 site=recordAt(s,0.);
     if(site.w==0. || site.w==3. || site.z>=panelInfo.y)return vec4(0.);
+    if(!affectedPanel(site.xyz))discard;
     vec4 face=recordAt(s,2.);
     float side=mod(p.x,2.)>.5?-1.:1.;
     vec3 n=detailNormal(face)*side;
@@ -319,6 +335,8 @@ void exchange(vec2 p) {
     if(s.x+s.y*1024.>=liveSize.z){MULT=vec4(0.);ADD=vec4(0.);SCATTER=vec4(0.);return;}
     vec4 info=recordAt(s,0.);
     if(info.w==0.){MULT=vec4(0.);ADD=vec4(0.);SCATTER=vec4(0.);return;}
+    if(exchangeMin.x<=exchangeMax.x &&
+        (any(lessThan(info.xyz,exchangeMin)) || any(greaterThan(info.xyz,exchangeMax))))discard;
     vec4 pigment=recordAt(s,1.);
     vec3 direct=SAMPLE(liveLight,(p+.5)/liveSize.xy).rgb;
     vec3 incoming=secondary((p+.5)/liveSize.xy);

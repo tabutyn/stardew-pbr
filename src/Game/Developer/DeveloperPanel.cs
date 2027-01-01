@@ -368,9 +368,13 @@ internal sealed partial class DeveloperPanel
             gpu.RequestGrid(q);gridEdit=null;sitePick=null;ClearCube();live.RefreshControls();
         },$"{q.Steps} slices");
         else rows.Add(new(gpu.GridMessage??"Grid active",Value:$"{gpu.GridSteps} slices"));
-        ActionRow("Reset grid",()=>gridEdit=ProbeQuality.Standard,"4px  1x  7L");
+        ActionRow("Fast grid",()=>gridEdit=ProbeQuality.Fast,"2px  0.25x  5L");
+        ActionRow("Balanced (default)",()=>gridEdit=ProbeQuality.Balanced,"2px  0.5x  6L");
+        ActionRow("Full reference",()=>gridEdit=ProbeQuality.Standard,"4px  1x  7L");
         rows.Add(new("Active probe memory",Value:$"{gpu.VolumeBytes/1048576.0:N1} MiB"));
         rows.Add(new("Active GPU / sweep",Value:gpu.VolumeGpuMs is double t?$"{t:N0} ms":"Measuring"));
+        rows.Add(new("Elapsed / sweep",Value:gpu.VolumeCycleMs is double wall?$"{wall/1000:N2} s":"Measuring"));
+        rows.Add(new("Trace progress",Value:gpu.TraceStatus));
     }
     void Graphics()
     {
@@ -463,7 +467,7 @@ internal sealed partial class DeveloperPanel
             rows.Add(new("Surface submission",Value:$"{gpu.SurfaceBuildMs:0.00} ms"));
             rows.Add(new("Active cube faces",Value:$"{gpu.RetainedFaces:N0}"));
             rows.Add(new("Bounce cycles",Value:$"{gpu.VolumeIterations:N0}"));
-            rows.Add(new("3D grid progress",Value:$"{gpu.GridProgress} / {gpu.GridSteps}"));
+            rows.Add(new("3D grid progress",Value:gpu.TraceStatus));
             if(gpu.VolumeGpuMs is double compute)rows.Add(new("GPU per grid",Value:$"{compute:N0} ms"));
             if(gpu.VolumeCycleMs is double cycle)rows.Add(new("Grid update time",Value:$"{cycle/1000:0.00} s"));
             rows.Add(new("Fixture memory",Value:$"{gpu.FixtureBytes/1048576.0:0.0} MiB"));

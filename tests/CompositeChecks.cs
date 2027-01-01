@@ -313,7 +313,8 @@ internal static unsafe class CompositeChecks
                         var other=new LightWindow(w,h){View=view.View,Sky=view.Sky,Actors=scrollActors,RequestedLantern=view.RequestedLantern};
                         cold.PrepareLive(other);
                         var rebuilt=cold.Receivers(other,scrollActors,null,null);
-                        same&=next.Data.AsSpan(0,w*h).SequenceEqual(rebuilt.Data.AsSpan(0,w*h));
+                        // The retained cache wraps in storage. Compare every logical pixel.
+                        for(int i=0;i<w*h;i++)same&=next.Data[next.Address(i)]==rebuilt.Data[i];
                         // Force a new upload on the reference device only.
                         gpu.Composite(rebuilt,dest);
                         same&=Read(dest.Color).SequenceEqual(blended) && Read(dest.Emit).SequenceEqual(addedLight);

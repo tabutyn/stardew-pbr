@@ -267,6 +267,36 @@ internal static class ProbeChecks
     {
         SurfaceSites(check);
         ClipBands(check);
+        foreach(int page in new[]{32,128,512,4096})
+        {
+            int start=0;
+            for(int i=0;i<=page && start<page;i++)
+            {
+                int n=ShadowDevice.TraceRows(page,start,i%3==0?0:i%3==1?10:.015);
+                if(n<=0 || start+n>page)throw new InvalidOperationException("Invalid probe strip");
+                start+=n;
+            }
+            check(start==page && ShadowDevice.TraceRows(page,0,1)==5,
+                $"adaptive tracing covers every row of a {page}px page exactly once");
+        }
+        // Real records are expensive to move. Retained data must never
+        // wrap into the subpixel actor patch below the viewport.
+        var camera=new GpuFrame{Width=7,Height=5,Rows=6,Data=new Receiver[42]};
+        camera.Edit(true);
+        for(int i=0;i<42;i++)camera.Store(i,Receiver.Background(new(i,0,0)));
+        var initial=camera.Data.ToArray();
+        int shiftX=0,shiftY=0;
+        foreach(var (x,y) in new[]{(2,1),(-3,-2),(2,2),(-1,-1)})
+        {
+            camera.Edit(false);camera.Scroll(x,y);shiftX+=x;shiftY+=y;
+            for(int i=0;i<42;i++)
+            {
+                int index=i<35?(i%7+shiftX+7)%7+7*((i/7+shiftY+5)%5):i;
+                if(camera.Data[camera.Address(i)]!=initial[index])throw new InvalidOperationException("Scrolled camera address");
+            }
+        }
+        check(camera.HeadX==0 && camera.HeadY==0 && camera.Data.SequenceEqual(initial),
+            "camera ring scrolls both axes and preserves actor patch addresses without copying receiver records");
         double flatError=0;
         for(int n=1;n<=256;n*=2)
         {
@@ -1319,6 +1349,28 @@ internal static class ProbeChecks
             float lampRed=Enumerable.Range(0,6).Where(i=>firstHit.Faces[i]!=null)
                 .SelectMany(i=>firstHit.Faces[i]!.Where((_,j)=>(firstHit.Targets[i]![j]&15)==9)).Max(p=>p.X);
             check(lampRed is >.928f and <.932f,$"the 24 px 100% panel reads calibrated red in first hit ({lampRed:F4})");
+            // Moving a body must invalidate its old penumbra as well as
+            // the new footprint, including the second side of each site.
+            gpu.Watch(LightImage.Sites);
+            Vector4[] PanelFloor()
+            {
+                gpu.SelectSheet(SiteLayer.Floor,SiteValue.Direct,0);
+                Draw();
+                return gpu.Picture!.Pixels;
+            }
+            var beforeMove=PanelFloor();
+            var movedFarmer=new Cutout(119,87,18,27){IsFarmer=true};
+            for(int y=60;y<87;y++)for(int x=110;x<128;x++)movedFarmer.Paint(x,y,0xffff0000);
+            packet.Begin(testRoom,new[]{movedFarmer},w,h,default,noonOutside,default,Vector3.UnitZ,true);
+            Array.Copy(original,packet.Data,w*h);
+            var retainedPanel=PanelFloor();
+            packet.Shadows=false;
+            Draw();
+            packet.Shadows=true;
+            var rebuiltPanel=PanelFloor();
+            check(!beforeMove.SequenceEqual(retainedPanel) && retainedPanel.SequenceEqual(rebuiltPanel),
+                "the moved ceiling shadow matches a full visibility rebuild at every floor pixel");
+            gpu.Watch(LightImage.Grid);
             IsolatedCeiling(0);
             for(int i=0;i<=2*ProbeLattice.Schedule.Length && gpu.CubeView==null;i++)Draw();
             check(Hits(8)==0 && Hits(9)==0 && gpu.CubeView!.Faces.All(f=>f==null || f.All(p=>p.X+p.Y+p.Z==0)) &&
@@ -1352,10 +1404,13 @@ internal static class ProbeChecks
             foreach(int resolution in new[]{1,2,4,8,16})
             {
                 var q=new ProbeQuality(resolution,32,resolution==2?5:3);
+                gpu.PaceVolume=resolution==4;
                 gpu.RequestGrid(q);
                 Draw();
                 gpu.SelectCube(0,new(.55f,.5f,.1f));
-                for(int i=0;i<=2*q.Steps && gpu.CubeView==null;i++)Draw();
+                int limit=gpu.PaceVolume?q.Steps*(q.Page+1):2*q.Steps;
+                for(int i=0;i<=limit && gpu.CubeView==null;i++)Draw();
+                gpu.PaceVolume=false;
                 check(gpu.Quality==q && gpu.CubeView is {} resized && resized.Size==resolution &&
                     resized.Slice.Length==32*32 && resized.Slice.All(p=>float.IsFinite(p.X)) && resized.Slice.Any(p=>p.X>0),
                     $"live {resolution}x{resolution} faces use the selected atlas and return lit receivers");

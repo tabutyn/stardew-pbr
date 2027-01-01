@@ -142,7 +142,8 @@ internal sealed unsafe partial class ShadowDevice
         lastView=null;lookAhead=default;holdCourse=0;
         surfaceDirty=true;publishedRegion=default;pinned=current=null;
         if(Watching==LightImage.Sites)Picture=null;
-        volumePass=volumeWarm=receiveRow=returnFramesLeft=0;volumeReady=false;
+        Array.Clear(stripCost);
+        planeRow=volumePass=volumeWarm=receiveRow=returnFramesLeft=0;volumeReady=false;
         gatheredLayout=-1;gatheredCycle=-1;
         gridEpoch++;VolumeGpuMs=null;VolumeCycleMs=null;
     }
@@ -180,7 +181,14 @@ internal sealed unsafe partial class ShadowDevice
             VolumeBind(12,pages[level+1]);
         }
         number(V("stage"),3);
-        DrawProbe(0,offset,AtlasWidth,Page,-1,output);
+        int count=PaceVolume?TraceRows(Page,planeRow,stripCost[level]):Page-planeRow;
+        BeginPlaneTime(level,count);
+        DrawProbe(0,offset+planeRow,AtlasWidth,count,-1,output);
+        planeRow+=count;
+        // No child sees a partial parent. Keep the page, orientation
+        // and surface snapshot pinned until the final strip completes.
+        if(planeRow<Page)return;
+        planeRow=0;
         if(level==0)
         {
             VolumeBind(12,output);
@@ -257,14 +265,13 @@ internal sealed unsafe partial class ShadowDevice
             analyticPlane=simple;
             ResetGrid();
         }
-        bool activeSweep=!simple && (volumeWarm<11 || volumePass!=0 || Watching is LightImage.Grid or LightImage.Sites);
+        bool activeSweep=!simple && (volumeWarm<11 || !StartingSweep || Watching is LightImage.Grid or LightImage.Sites);
         var fine=g.Layers[0];
-        if(volumePass==0)descending=Watching==LightImage.Grid && GridPick.Z>=.5f;
+        if(StartingSweep)descending=Watching==LightImage.Grid && GridPick.Z>=.5f;
         var plane=g.Planes[volumePass];
         if(descending)plane=plane with {Z=g.Layers[plane.Level].Z-1-plane.Z};
         bool exchange=activeSweep || ReturnPending;
         bool receiving=exchange && (Receiving || returnFramesLeft>1);
-        if(activeSweep && !receiving)BeginPlaneTime(plane.Level);
         use(volumeProgram);
         if(!gl.Legacy)((delegate* unmanaged<uint,void>)gl.Get("DisableVertexAttribArray"))(0);
         triple(V("packing"),Quality.Columns,Quality.Rows,Page);
@@ -305,7 +312,7 @@ internal sealed unsafe partial class ShadowDevice
             EndPlaneTime();
         }
         ProjectSites(data);
-        if(activeSweep && !receiving && ++volumePass==g.Planes.Length)
+        if(activeSweep && !receiving && planeRow==0 && ++volumePass==g.Planes.Length)
         {
             // Every slice saw the same previous field. Commit all 65
             // slices together, including both physical height endpoints.

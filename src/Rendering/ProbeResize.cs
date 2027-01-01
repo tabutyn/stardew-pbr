@@ -3,6 +3,16 @@ namespace StardewPBR;
 internal sealed unsafe partial class ShadowDevice
 {
     internal ProbeQuality Quality {get;private set;}=ProbeQuality.Standard;
+    // Only before the first allocation. Later changes go through the
+    // normal memory check and atomic swap, including the reference grid.
+    internal void StartLiveGrid()
+    {
+        if(Lattice!=null || pages.Any(p=>p.Id!=0))throw new InvalidOperationException("Grid already allocated");
+        PaceVolume=true;
+        Quality=ProbeQuality.Balanced;
+        GridLevel=Quality.Levels-1;
+        pages=NewPages(Quality.Levels);
+    }
     internal int GridSteps=>Lattice?.Planes.Length??Quality.Steps;
     internal string? GridMessage {get;private set;}
     internal int TextureLimit {get;private set;}=8192;
