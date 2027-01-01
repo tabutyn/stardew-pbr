@@ -62,6 +62,17 @@ internal sealed class RoomPerimeter
     internal static bool TimberTile(int id)=>id is 1 or 2 or 3 or 9 or 10 or 11 or 32 or 36 or
         33 or 35 or 41 or 43 or 1428 or 1429 or 64 or 68 or 96 or 130 or >=160 and <=167
         or 192 or 193 or 194 or 196 or 197 or 2120 or 2121 or 2123 or 2124 or 2126 or 2152 or 2153;
+    // Match compatible joints across sheets. The key still selects
+    // the baked contour and paint, including shorter alternate tips.
+    internal static int TimberJoint(RoomKey key)=>(key.Sheet,key.Columns,key.Tile) switch {
+        ("towninterior",32,_)=>key.Tile,
+        ("towninterior_2",32,131)=>100,
+        ("farmhouse_tiles",12,87)=>2,
+        ("farmhouse_tiles",12,229)=>193,
+        ("farmhouse_tiles",12,231)=>194,
+        _=>-1
+    };
+    internal static bool DoubleRail(int id)=>id is 100 or 132 or 19 or 128;
     internal static int Bevel(int id)=>id switch {
         33 or 41 or 1429=>-1,35 or 43 or 1428=>1,_=>0
     };
@@ -91,7 +102,7 @@ internal sealed class RoomPerimeter
             bool turn=raised.Contains((x,y));
             bool rear=t.Rear || turn;
             bool panel=rear && (t.Strip?.PaintedFace==true ||
-                id is 193 or 194 && paper(x,y+1));
+                id is 193 or 194 && Id(x,y+1) is not (132 or 19) && paper(x,y+1));
             // Alternate header and jamb artwork can replace the lowest
             // wallpaper row. The inner edge sets the seat for the whole stack.
             if(panel && id is 193 or 194)
@@ -107,7 +118,22 @@ internal sealed class RoomPerimeter
             bool hidden=t.Cutaway && !turn;
             int last=y-1;
             while(Rail(Id(x,last)))last--;
-            bool fromSill=Id(x,last) is 162 or 163;
+            bool fromSill=Id(x,last) is 162 or 163 or 19;
+            // A double rail ends in a T with the neighboring sill. The
+            // rear wall can occupy the first few rows, even part of the
+            // joint itself. Clip the rail to that bearing and let the
+            // next return reach back to the same sill.
+            if(DoubleRail(id))
+            {
+                int above=y-1;
+                while(Id(x,above)==132)above--;
+                offset=8;
+                if(id is 132 or 19 && (raised.Contains((x,above)) || Shoulder(Id(x,above))))
+                {
+                    start=Math.Max(0,height-offset-(y-above-1)*16);
+                    hidden=start>=16;
+                }
+            }
             if(Rail(id) && !turn)
             {
                 if(Shoulder(Id(x,last)))
@@ -158,7 +184,25 @@ internal sealed class RoomPerimeter
             int f=front(x,y),b=buildings(x,y);
             // A solid black Front tile masks the disused barn wing.
             if(animal && f==48)return -1;
-            return Rim(f)?f:Rim(b)?b:-1;
+            if(Rim(f))return f;
+            if(family==Family.Timber && (DoubleRail(f) || DoubleRail(b)))
+            {
+                // Only claim complete runs. Door faces can hide the end
+                // of a divider and loose backing art uses the same stripe.
+                int Raw(int u,int v)
+                {
+                    if((uint)u>=width || (uint)v>=height)return -1;
+                    int upper=front(u,v);
+                    return TimberTile(upper) || DoubleRail(upper)?upper:buildings(u,v);
+                }
+                int rail=Raw(x,y);
+                int row=rail==100?y+1:y;
+                while(Raw(x,row)==132)row++;
+                if(Raw(x,row-1) is 100 or 132 &&
+                    (Raw(x,row)==19 && Raw(x+1,row) is >=160 and <=167 ||
+                     Raw(x,row)==128 && Raw(x-1,row)==166))return rail;
+            }
+            return Rim(b)?b:-1;
         }
 
         // Measure one full painted course, from under the rear trim to the

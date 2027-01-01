@@ -120,14 +120,10 @@ internal static class RoomBake
         int count=0;
         foreach(var key in keys.OrderBy(k=>k.Sheet,StringComparer.Ordinal).ThenBy(k=>k.Tile))
         {
-            int id=key.Sheet switch {
-                "towninterior"=>key.Tile,
-                "farmhouse_tiles"=>key.Tile switch {87=>2,229=>193,231=>194,_=>-1},
-                _=>-1
-            };
+            int id=RoomPerimeter.TimberJoint(key);
             var shape=RoomBorder.Find(key);
             var ends=RoomPerimeter.EndBoards(key).ToArray();
-            if(shape==null && ends.Length==0 && !RoomPerimeter.TimberTile(id))continue;
+            if(shape==null && ends.Length==0 && !RoomPerimeter.TimberTile(id) && !RoomPerimeter.DoubleRail(id))continue;
             var art=sheets["Maps/"+key.Sheet];
             int left=16*(key.Tile%key.Columns),top=16*(key.Tile/key.Columns);
             var mask=new bool[16,16];
@@ -160,6 +156,7 @@ internal static class RoomBake
                 {
                     sockets.Add(new(0,0,false));
                     sockets.Add(new(8,0,false));
+                    if(id is 132 or 19)sockets.Add(new(8,(h-8)%16,false));
                     if(id is 160 or 167 or 96 or 130)sockets.Add(new(8,-8,false));
                     if(id is 160 or 192)sockets.Add(new(h,id==160?-h:0,false));
                     if(id is 196 or 197 or 2120 or 165)sockets.Add(new(h,0,true));

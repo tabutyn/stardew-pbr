@@ -143,6 +143,24 @@ internal static class PerimeterChecks
         check(Enumerable.Range(0,6).All(y=>new[]{2,3}.All(x=>
             divider.Caps[(x,y)].Trim is {Height:45,Cutaway:false,Timber:{Offset:45}})),
             "both returns share the cap height and depth through a recessed wall");
+        // A full rear course overlaps two rails and five rows of the
+        // T. Bare wallpaper behind the joint must not spawn another panel.
+        int Fork(int x,int y)=>(x,y) switch {
+            (2,0)=>194,(2,1 or 2)=>132,(2,3)=>19,(3,3)=>162,
+            (2,4)=>193,(3,4)=>194,(5,1)=>132,_=>-1
+        };
+        bool Lining(int x,int y)=>x==2 && y is 1 or 2 or 5 or 6;
+        var fork=Read(Family.Timber,7,9,(_,_)=>-1,Fork,Lining,true);
+        fork.SeatTimber(3,Lining);
+        check(fork.Caps[(2,0)].Trim.Timber is {Offset:45,Panel:false} &&
+            fork.Caps[(2,1)].Trim.Cutaway && fork.Caps[(2,2)].Trim.Cutaway &&
+            fork.Caps[(2,3)].Trim.Timber is {Offset:8,Start:5} &&
+            fork.Caps[(2,4)].Trim.Timber is {Offset:45,Start:-37,Panel:true} &&
+            !fork.Caps.ContainsKey((5,1)),
+            "the T meets the rear elbow and sill with a five-row cut and leaves loose backing alone");
+        var branch=RoomSprite.Get(new("towninterior",32,19)).Return(fork.Caps[(2,3)].Trim);
+        check(branch.WorldFaces.Min(f=>f.A.Y)==-3 && branch.WorldFaces.Max(f=>f.A.Y)==8,
+            "the clipped T model uses exactly the surviving eleven rows of the double rail");
         var elbow=divider.Caps[(2,5)].Trim;
         var cornerModel=RoomSprite.Get(new("towninterior",32,193)).Return(elbow);
         check(elbow.Timber is {Panel:true} &&

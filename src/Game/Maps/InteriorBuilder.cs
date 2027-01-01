@@ -39,15 +39,15 @@ internal sealed partial class InteriorBuilder
         var atlas=animal.Count>0?animal:town;
         var paperSheets=sheets.Where(s=>IndoorWall.AtlasKey(s.ImageSource)=="walls_and_floors").ToHashSet();
         var homeSheets=sheets.Where(s=>s.SheetWidth==12 && IndoorWall.AtlasKey(s.ImageSource)=="farmhouse_tiles").ToHashSet();
+        var jointSheets=sheets.Where(s=>IndoorWall.AtlasKey(s.ImageSource) is "farmhouse_tiles" or "towninterior_2")
+            .ToDictionary(s=>s,s=>IndoorWall.AtlasKey(s.ImageSource));
         int Index(MapLayer? layer,int x,int y)
         {
             if(layer==null || (uint)x>=layer.LayerWidth || (uint)y>=layer.LayerHeight ||
                 layer.Tiles[x,y] is not { } t)return -1;
             if(atlas.Contains(t.TileSheet))return t.TileIndex;
-            // Spouse rooms and the island kitchen replace the connecting
-            // cap with a farmhouse-sheet joint between the timber runs.
-            if(atlas==town && homeSheets.Contains(t.TileSheet))
-                return t.TileIndex switch {87=>2,229=>193,231=>194,_=>-1};
+            if(atlas==town && jointSheets.TryGetValue(t.TileSheet,out var sheet))
+                return RoomPerimeter.TimberJoint(new(sheet,t.TileSheet.SheetWidth,t.TileIndex));
             return -1;
         }
         // Higher Front layers can carry a header or sill over plants
