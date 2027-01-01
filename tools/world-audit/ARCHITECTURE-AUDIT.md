@@ -1,5 +1,11 @@
 # Terrain ownership and vertical cliffs
 
+## Timber crossings and the shore below
+
+The narrow span at source (408, 330) in Meadowlands showed blue bands where the native drawing had planks. In Mountain at (920, 456), the pads disappeared and a stripe cut through wet stone. Check both the face and the gaps between boards from a side angle. Both crossings now use the same native timber run and detached shore plan. Only an end board can join the bank. The visible top can be solid wood while the bed continues unbroken underneath and water can reflect through an opening. A cropped window now looks up the same neighbors as the original placement. The optional crossing audit checks all four shore vertices and occupancy even at capture edges.
+
+A comparison of 817 tiles on 21 layouts found no flag changes and a maximum positional difference below 0.000001 source pixels. The full dry-step counts remain 268 and 628 in the layout and seasonal runs. The wider contact report rose from 205 to 208. The new differences are 0.080 pixels beside the waterfall on both winter festival layouts and 0.416 pixels beside the end board on Riverland. The oblique Riverland view also shows a grass square and exposed grass rim behind the board. Keep this in the terrain investigation.
+
 ## Short courses and turning rims
 
 The secondary outdoor sheet has a short course of its own. Register its body and matching caps in the offline catalogue. Join placed edges by their authored heights, and solve connected dry ground around the rigid bodies. Identify short stair and spillway connections from both ends of the run. A cap duplicated behind the lip is surface paint. A transparent seasonal overlay cannot establish another wall.

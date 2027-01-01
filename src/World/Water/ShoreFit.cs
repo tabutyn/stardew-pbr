@@ -123,7 +123,7 @@ internal sealed class ShoreFit
     // Fit both sides of each join before creating triangles. Heights live
     // at texel centers, so no footprint average can move the last grass
     // pixel into the lake or lift a ripple onto an adjoining rock.
-    internal void Solve(bool review=false,bool pond=false)
+    internal void Solve(bool review=false)
     {
         // Carry only the painted soil columns under the first board.
         // Otherwise the water constraint pulls dry land down a whole
@@ -199,7 +199,10 @@ internal sealed class ShoreFit
                         (0,-1)=>Dry.N,(0,1)=>Dry.S,(-1,0)=>Dry.W,_=>Dry.E},u,v);
             }
         }
-        if(pond)FitPondFaces();
+        // Whether a rock is relaxed depends on its own material, never
+        // on the location name or some distant rock in the capture.
+        if(tiles.Values.Any(t=>!t.Sand && t.Ink!=null && Array.IndexOf(t.Ink,Contact.Bank)>=0))
+            FitPondFaces();
         // Y = projected row + Z. Fit the rock between the last land
         // and the first water, even when they lie on different tiles.
         // First push the dry constraint down through the bevel, then
@@ -251,7 +254,7 @@ internal sealed class ShoreFit
         {
             int start=index[(x,y)];
             Array.Copy(heights[(x,y)],0,z,start,256);
-            if(tile.Ink==null)continue;
+            if(tile.Ink==null || tile.Sand)continue;
             int Neighbour(int u,int v,Dry edge)
             {
                 if(index.TryGetValue((x+(u>>4),y+(v>>4)),out int offset))

@@ -101,6 +101,27 @@ async function view(yaw,changes={},rebuild=false){
   for(let i=0;i<pondPixels.length;i+=4)if(pondPixels.readUInt32LE(i)===0xff221c17)holes++;
   assert(holes<=12,'raised pond separated from its bank: '+holes+' background pixels');
   console.log('PASS raised pond, exposed bed and painted bank agree in the rotated view');
+  // The same board art occurs over both an identified shore and an
+  // open channel. Verify the published ownership and the surface hit.
+  for(const [map,cols,x,top,expected] of [
+    ['Farm_Ranching',100,25,19,[251,208,214]],
+    ['Mountain',135,57,26,[251,208,208,208,214]],
+    ['Mountain',135,79,17,[251,236,214]],
+    ['Farm_Mining',80,15,22,[215]]
+  ]){
+    const span={...req,map,x:16*x+8,y:16*top+8*expected.length,z:0,yaw:35,pitch:34,zoom:3};
+    const {layers:boards}=await (await post('/terrain',span)).json();
+    const timber=boards.names.indexOf('Buildings')+1;
+    for(const [row,count] of expected.entries()){
+      const stencil=Buffer.from(boards.cuts[(top+row)*cols+x],'base64');
+      assert.equal(stencil.filter(cell=>cell===timber).length,count,map+' deck row '+row);
+    }
+    const deck=await post('/render',span);
+    const hit=await (await post('/pick',{frame:+deck.headers.get('X-Frame'),x:240,y:160})).json();
+    assert.equal(hit.layer,'Buildings');
+    assert(Math.abs(hit.z)<.001);
+  }
+  console.log('PASS narrow, wide, horizontal and extended timber spans retain their own paint and elevation');
   const flat=await view(0);
   const hit=await (await post('/pick',{frame:flat.frame,x:240,y:160})).json();
   assert.equal(Math.floor(hit.x/16),48);

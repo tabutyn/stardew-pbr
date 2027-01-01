@@ -1,5 +1,7 @@
 # Whole-map terrain audit
 
+Pass `--crossings` to compare each native timber deck tile and each adjacent wet tile in isolation with the full map. The report includes the tile count, sample count and maximum absolute error. A change to plank coverage, water occupancy or shore presence fails the run, as does a height or bank vertex change above 0.001 source pixels.
+
 The optional `--surfaces` pass emits JSON on stderr for each full layout. It checks the selected native pieces for missing returns, lost turns, mismatched rim and diagonal sockets, wall classifications on boulder art, and grass hidden under a lower layer. For rejected elevation relationships the pass compares both endpoints of each exposed landing texel after grading. A landing edge differs at both endpoints of at least one texel. A landing corner differs at isolated endpoints. A flagged dry step, landing or explicit height reservation needs inspection, since none alone establishes a hole. Compare with `--overlap` to check that partial captures retain the same contacts.
 
 ### Connected rims and landings after `5402cad`

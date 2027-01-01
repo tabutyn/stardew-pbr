@@ -130,9 +130,6 @@ internal static partial class MapTerrain
         bool riverland=string.Equals(farmMap,"Maps/Farm_Fishing",StringComparison.OrdinalIgnoreCase);
         bool riverlandWest=riverland && RiverlandRims.WestSite(WallTile);
         bool riverlandNorth=riverland && RiverlandRims.NorthSite(WallTile);
-        bool meadow=string.Equals(farmMap,"Maps/Farm_Ranching",StringComparison.OrdinalIgnoreCase);
-        int ShortRock(int x,int y)=>SecondOutdoor(buildings,x,y);
-        bool meadowWest=meadow && MeadowCrossing.NativeWest(ShortRock);
         if(back!=null)
         {
             if(location.IslandWest)
@@ -382,10 +379,8 @@ internal static partial class MapTerrain
             }
             // 884 and 885 are planks on the first outdoor sheet and
             // diagonal bank sprites on the second. Match the sheet too.
-            bool meadowBridge=meadowWest && water && !AuthoredSurface(floor) && !AuthoredSurface(top) &&
-                MeadowCrossing.CreekBridge(x,y,FirstStone);
             bool timber=water && Terrain.TimberSpan(x,y,location.Map.Layers[0].LayerHeight,FirstStone);
-            bool deck=beachPier || townDeck || timber || meadowBridge;
+            bool deck=beachPier || townDeck || timber;
             if(Property("StardewPBR.Deck") is string value)
             {
                 if(bool.TryParse(value,out bool flag))deck=flag;
@@ -645,10 +640,7 @@ internal static partial class MapTerrain
                 NativeFlat:(farmBasin!=null || groveFloor!=null) && nativeWalk==0,
                 WildernessRim:wilderness && farmBasin!=null && FarmWalkBasins.RimTile(x,y),
                 WildernessPerimeter:nativeCliff && wildernessPerimeter && WildernessPerimeter.CoversTile(x,y),
-                MeadowCreek:meadowWest && MeadowCrossing.CreekTile(x,y),MeadowBridge:meadowBridge && deck,
                 TownStoneDeck:townDeck && deck,
-                MeadowBridgeLanding:meadowWest && dry && x is >=24 and <=26 &&
-                    y is 17 or 18 or 22 or 23 && MeadowCrossing.CreekBridge(25,20,FirstStone),
                 IslandSoutheastCliff:southeast && y*16<IslandSoutheastCliffs.End,
                 CalderaLava:calderaLava,
                 StairCrown:outdoor && top!.TileIndex is 438 or 439,

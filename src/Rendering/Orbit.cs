@@ -289,7 +289,7 @@ internal sealed partial class Survey : WorldPrimitives
             int x=(int)Floor(rest.X),y=(int)Floor(rest.Y-rest.Z);
             if((uint)x>=w || (uint)y>=h)return false;
             int i=y*w+x;
-            if(Abs(rest.Z-scene.Height[i])>.001f || !scene.Water!.Receiver(i))return false;
+            if(!scene.Water!.SurfaceAt(i,rest.Z))return false;
             var below=fish.Through(i,w,Reflections.SubmergedShift(scene.Water.WakeBend(i,Rings)));
             sample=(below.Color,new Vector3(below.Open));
             return true;
@@ -415,7 +415,7 @@ internal sealed partial class Survey : WorldPrimitives
                 if(Abs(p.Z-level)>.001f && (!Rings.Active || Abs(p.Z-level)>CursorRipples.Amplitude+.01f ||
                     !CursorRipples.Wet(scene,p with { Z=level })))continue;
                 int u=(int)Floor(p.X),v=(int)Floor(p.Y-level);
-                if((uint)u>=w || (uint)v>=h || !water.Receiver(v*w+u))continue;
+                if((uint)u>=w || (uint)v>=h || !water.SurfaceAt(v*w+u,level))continue;
                 int row=rh-1-y;
                 z[row*rw+x]=float.NegativeInfinity;
                 first=Math.Min(first,row);
@@ -1039,8 +1039,8 @@ internal sealed partial class Survey : WorldPrimitives
             (owner<0 || scene.Proxies[owner].Form==Form.Cliff);
         var rock=scene.Frame.World.Rock;
         var stonePaint=scene.Frame.World.RockPaint??rock;
-        bool meadowBankFace=!artAngle && owner<0 && sheet==null && rock!=null && height<shore &&
-            Abs(normal.Z)<.93f && scene.Terrain?.HasMeadowCreek==true;
+        bool bankFace=!artAngle && owner<0 && sheet==null && rock!=null && height<shore &&
+            Abs(normal.Z)<.93f && !wave;
         // Only invent rock paint where the original game camera
         // cannot see the slope. Preserve the visible bank's own texels.
         bool shoreRock=!wave && rock!=null && owner<0 && sheet==null && height<shore &&
@@ -1252,8 +1252,8 @@ internal sealed partial class Survey : WorldPrimitives
                         Abs(normal.Z)<.75f && scene.Terrain is { } cliff &&
                         (cliff.CliffReturn(sx,sy) ||
                          cliff.Tile(sx,sy).IslandSoutheastCliff && cliff.IsFace(sample));
-                    bool creekSide=meadowBankFace && terrainSample &&
-                        scene.Terrain?.Tile(sx,sy) is {MeadowCreek:true,Water:true} &&
+                    bool creekSide=bankFace && terrainSample &&
+                        scene.Terrain?.CoastAt(sx,sy)!=null &&
                         (normal.Y+normal.Z<=.03f || WaterSurface.PaintedWater(OrbitArt.Rgb(scene.Frame,sample)));
                     bool groveSide=rock!=null && !artAngle && terrainSample && Abs(normal.Z)<.75f &&
                         (Abs(normal.X)>.5f || normal.Y+normal.Z<.04f) &&

@@ -107,7 +107,7 @@ internal sealed class CursorRipples
         int x=(int)MathF.Floor(p.X),y=(int)MathF.Floor(p.Y-p.Z);
         if((uint)x>=scene.W || (uint)y>=scene.H)return false;
         int i=y*scene.W+x;
-        return MathF.Abs(scene.Height[i]-p.Z)<.01f && scene.Water?.Receiver(i)==true;
+        return scene.Water?.SurfaceAt(i,p.Z)==true;
     }
 
     static bool Connected(Scene scene,Vector3 a,Vector3 b)

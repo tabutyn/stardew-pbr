@@ -34,18 +34,29 @@ internal static class ShoreInput
         world.Fall?.Seat(frame.Area,sprites.Landscape,world.InlandWater);
         var shore=new ShorePlan(source,frame.Area,world,frame.Profiles!,tiles,sprites,Atlas);
         shore.Fit();
-        if(world.Coast==null)return;
         int columns=(frame.Width+15)/16;
         var banks=new[]{source.Map.GetLayer("Buildings"),source.Map.GetLayer("Front")};
         for(int i=0;i<tiles.Length;i++)
         {
-            if(world.Coast[i] is not { } coast)continue;
             int left=i%columns*16,top=i/columns*16;
             int width=Math.Min(16,frame.Width-left),height=Math.Min(16,frame.Height-top);
+            // A timber span is independent of the river mesh. A midstream
+            // board can have no fitted coast at all. Give the plank stencil
+            // the same priority over the bank as the live capture.
+            var coast=world.Coast?[i];
+            if(coast==null && !tiles[i].TimberDeck)continue;
             for(int y=0;y<height;y++)
             for(int x=0;x<width;x++)
-                frame.Owner[(top+y)*frame.Width+left+x]=coast.Height(x,y)==0?0:1;
-            if(paint==null)continue;
+            {
+                int k=(top+y)*frame.Width+left+x;
+                if(tiles[i].TimberDeck && frame.Profiles!.Plank(left+x,top+y)==true)
+                {
+                    paint?.Invoke(k,"Buildings");
+                    frame.Owner[k]=0;
+                }
+                else if(coast!=null)frame.Owner[k]=coast.Height(x,y)==0?0:1;
+            }
+            if(paint==null || coast==null)continue;
 
             // Preserve the native layer under a transparent lip. A wet
             // Back tile alone cannot identify the exposed ground.

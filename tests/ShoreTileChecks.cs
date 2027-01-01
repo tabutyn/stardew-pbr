@@ -356,7 +356,7 @@ static class ShoreTileChecks
             fit.Add(x,1,new(Dry.N,-8,upper));
             fit.Add(x,2,new(0,-8,lower));
         }
-        fit.Solve(pond:true);
+        fit.Solve();
         const int w=48,h=64;
         var coast=new ShoreTile?[12];
         foreach(var (x,y) in fit.Cells)coast[y*3+x]=fit.Mesh(x,y);

@@ -129,6 +129,13 @@ internal sealed class Reflections
             }
         }
     }
+    // The native camera sees the plank on this ray. A rotated camera
+    // can hit the river below it. Test the height of that actual hit,
+    // keeping native screen-space reflections on visible water alone.
+    internal bool SurfaceAt(int i,float z)=>land.Plank(i)
+        ?MathF.Abs(land.WaterLevel(i%w,i/w)-z)<.01f
+        :MathF.Abs(map.Height[i]-z)<.01f && Receiver(i);
+
     internal bool Receiver(int i)=>map.Frame.Sprites[map.Frame.Owner[i]].Kind==Kind.Water &&
         WaterSurface.Receives(land.Visible(i),false,false) && !PadAt(i);
     bool BankSurface(int i)=>land.Bank(i) && !map.Ground[i] && map.Frame.Sprites[map.Frame.Owner[i]].Kind is

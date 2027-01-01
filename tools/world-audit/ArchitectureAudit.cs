@@ -6,6 +6,45 @@ using StardewPBR;
 // the quadrant test and once per incident view for camera comparisons.
 static class ArchitectureAudit
 {
+    // Put each board and adjoining wet tile directly on all four
+    // capture edges. A normal overlap check skips the camera margins.
+    internal static void Crossings(string path,int w,int h,Terrain full,Func<MapWindow,Terrain> build)
+    {
+        var tiles=new HashSet<(int X,int Y)>();
+        for(int y=0;y<h;y+=16)
+        for(int x=0;x<w;x+=16)
+        {
+            if(!full.Tile(x,y).TimberDeck)continue;
+            Add(x,y);Add(x-16,y);Add(x+16,y);Add(x,y-16);Add(x,y+16);
+        }
+        void Add(int x,int y)
+        {
+            if((uint)x<w && (uint)y<h && full.Tile(x,y).Water)tiles.Add((x,y));
+        }
+        if(tiles.Count==0)return;
+        float worst=0;
+        foreach(var (u,v) in tiles)
+        {
+            var crop=build(new(u,v,16,16));
+            var source=full.CoastAt(u,v);
+            var test=crop.CoastAt(0,0);
+            for(int y=0;y<16;y++)
+            for(int x=0;x<16;x++)
+            {
+                int i=(v+y)*w+u+x,j=y*16+x;
+                var a=source?.Sample(x,y)??default;
+                var b=test?.Sample(x,y)??default;
+                worst=Math.Max(worst,Math.Abs(full.Height(i)-crop.Height(j)));
+                worst=Math.Max(worst,Math.Max(Math.Abs(a.A-b.A),Math.Abs(a.B-b.B)));
+                worst=Math.Max(worst,Math.Max(Math.Abs(a.C-b.C),Math.Abs(a.D-b.D)));
+                if(!(worst<=.001f) || (source==null)!=(test==null) ||
+                    full.Plank(i)!=crop.Plank(j) || full.OpenWater(i)!=crop.OpenWater(j))
+                    throw new InvalidDataException($"Timber or water changed in a single-tile crop at {u+x},{v+y} (maximum {worst})");
+            }
+        }
+        Console.Error.WriteLine(JsonSerializer.Serialize(new{path,crossings=tiles.Count,texels=tiles.Count*256,worst}));
+    }
+
     readonly record struct Sample(float Height,float Support,byte Flags,byte View)
     {
         internal static Sample Read(Terrain t,int width,int x,int y,byte view)

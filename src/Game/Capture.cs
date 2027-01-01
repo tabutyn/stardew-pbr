@@ -2918,7 +2918,6 @@ internal sealed partial class Capture
                 else if(hasCliffCaps && profiles.CliffCapToe(i)>=0)
                     owner[i]=kinds[owner[i]]==Kind.Ridge?materials[Kind.Ridge]:materials[Kind.Ground];
                 else if(tile.CalderaLava)owner[i]=materials[Kind.Ground];
-                else if(tile.MeadowBridge && profiles.Plank(x,y)==true)owner[i]=materials[Kind.Wood];
                 else if(tile.TimberDeck && profiles.Plank(x,y)==true)owner[i]=materials[Kind.Wood];
                 else if(world.Coast?[cell] is { } piece)
                     owner[i]=piece.Height(x%16,y%16)==0?materials[Kind.Ground]:water;

@@ -33,11 +33,21 @@ internal static class BridgeChecks
             new Sprite(Kind.Grass,36,44,1,1)},Array.Empty<Vector2>(),Tiles:tiles){Profiles=profile};
         var scene=new Scene(frame);
         var land=scene.Terrain!;
+        int plank=45*w+47;
+        check(!scene.Water!.Receiver(plank) && scene.Water.SurfaceAt(plank,-8) &&
+            !scene.Water.SurfaceAt(plank,0) && !scene.Water.SurfaceAt(plank,-7),
+            "orbit can see under a plank while the original camera sees the solid deck");
+        check(CursorRipples.Wet(scene,new(47.5f,37.5f,-8)) &&
+            !CursorRipples.Wet(scene,new(47.5f,45.5f,0)),
+            "a ripple under a board stays at river height");
         frame.Rgb[(45*w+15)*3+2]=217;
         frame.Rgb[(45*w+47)*3]=180;
         check(OrbitArt.River(scene,47,45,-8)==0xffd90000u &&
               OrbitArt.River(scene,47,45,12)!=0xffd90000u,
               "rotating below a board reveals the adjacent river at its own level");
+        check(ShoreFit.BridgeBank(809,1244) && !ShoreFit.BridgeBank(834,1269) &&
+            !ShoreFit.BridgeBank(859,1269) && !ShoreFit.BridgeBank(860,1269),
+            "transverse and repeating boards pass over submerged stone without cutting its outline");
         int Boards(int x,int y)=>x==1?y switch {0=>809,4=>884,>0 and <4=>834,_=>-1}:-1;
         check(Enumerable.Range(1,3).All(y=>Terrain.TimberSpan(1,y,5,Boards)) &&
             !Terrain.TimberSpan(1,1,4,Boards) && !Terrain.TimberSpan(1,1,5,(_,_)=>834),

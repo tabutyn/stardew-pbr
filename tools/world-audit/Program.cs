@@ -36,7 +36,8 @@ bool contacts=args.Contains("--contacts");
 bool joins=args.Contains("--joins");
 bool claims=args.Contains("--claims");
 bool overlap=args.Contains("--overlap");
-args=args.Where(a=>a is not ("--surfaces" or "--joins" or "--interiors" or "--fingerprint" or "--claims" or "--overlap" or "--contacts" or "--architecture")).ToArray();
+bool crossings=args.Contains("--crossings");
+args=args.Where(a=>a is not ("--surfaces" or "--joins" or "--interiors" or "--fingerprint" or "--claims" or "--overlap" or "--contacts" or "--architecture" or "--crossings")).ToArray();
 var root=Path.GetFullPath(args[0]);
 using var content=new ContentManager(new Services(),root);
 var sheets=new Dictionary<string,Sheet>(StringComparer.OrdinalIgnoreCase);
@@ -195,6 +196,7 @@ void Audit(string path,xTile.Map map)
             surfaces=findings.GroupBy(f=>f.issue).ToDictionary(g=>g.Key,g=>g.Count()),findings}));
     }
     if(joins)ArchitectureAudit.Joins(path,terrain,w);
+    if(crossings)ArchitectureAudit.Crossings(path,w,h,terrain,area=>Build(area,null));
     if(architecture)ArchitectureAudit.Check(path,w,h,sprites,terrain,area=>Build(area,null));
     if(name is "Farm_Island" or "Farm_Fishing")
     {

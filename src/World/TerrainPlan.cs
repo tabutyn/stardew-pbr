@@ -7,6 +7,8 @@ internal sealed class TerrainPlan
     readonly TileInfo[] tiles;
     readonly int width;
     internal TileInfo At(int k)=>tiles[k];
+    internal TileInfo? At(int x,int y)=>
+        (uint)x<width && (uint)y<tiles.Length/width?tiles[y*width+x]:null;
     internal readonly bool HasCliff,Mixed;
     TerrainPlan(TileInfo[] tiles,int width)
     {

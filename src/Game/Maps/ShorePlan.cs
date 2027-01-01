@@ -35,14 +35,13 @@ internal sealed class ShorePlan
     readonly int w,h;
     readonly WorldGeometry world;
     readonly TerrainLayout layout;
-    readonly bool standard;
 
     internal bool OpenBed(int cell)=>forestWater?[cell]==true;
     internal bool Paints(int cell,ShoreAtlas atlas,int u,int v)
     {
         bool Matches(ShoreArt? stamp)=>stamp is { } bank && bank.Source==atlas &&
             u==bank.Id%bank.Columns*16 && v==bank.Id/bank.Columns*16;
-        return coast.TryGetValue(cell,out var edge) && (Matches(edge.Art) || Matches(edge.Cap));
+        return coast.TryGetValue(cell,out var edge) && (Matches(edge.Art) || Matches(edge.Cap) || Matches(edge.Pad));
     }
 
     readonly record struct ShoreArt(ShoreAtlas Source,int Columns,int Id,string Family);
@@ -68,7 +67,7 @@ internal sealed class ShorePlan
     internal ShorePlan(MapTerrain.Source location,MapWindow region,WorldGeometry world,SpriteProfiles profiles,
         TileInfo[] tileData,TerrainSpriteMap terrainSprites,Func<string,ShoreAtlas> read)
     {
-        this.world=world;layout=terrainSprites.Layout;standard=location.Standard;
+        this.world=world;layout=terrainSprites.Layout;
         bool islandFarmLayout=location.BeachFarm;
         w=region.Width;h=region.Height;
         if(location.Map.GetLayer("Back") is not { } floor)return;
@@ -77,17 +76,12 @@ internal sealed class ShorePlan
         var canopy=location.Map.GetLayer("AlwaysFront");
         bool nativeForest=world.ForestBluffs && location.Name=="Forest";
         bool caldera=tileData.Any(tile=>tile.CalderaLava);
-        bool grove=tileData.Any(tile=>tile.GroveTerrace);
-        bool meadow=tileData.Any(tile=>tile.MeadowCreek);
+        var plan=tileData.Length==0?null:tileData[0].Plan;
         var art=new Dictionary<(TileSheet,int,bool),ShoreArt?>();
         var seaInk=new Dictionary<(TileSheet,int,bool),bool>();
         int columns=(w+15)/16,rows=(h+15)/16,ox=region.X/16,oy=region.Y/16;
         Tile? Upper(int x,int y)=>upper!=null && (uint)x<upper.LayerWidth && (uint)y<upper.LayerHeight
             ?upper.Tiles[x,y]:null;
-        bool meadowCrossing=meadow && MeadowCrossing.CreekBridge(25,20,(x,y)=>
-            MapTerrain.FirstFrame(Upper(x,y)) is {TileSheet:{SheetWidth:25} sheet} stamp &&
-            ShoreCatalog.Family(sheet.ImageSource).Equals("outdoorsTileSheet",StringComparison.OrdinalIgnoreCase)
-                ?stamp.TileIndex:-1);
         int TownFrame(xTile.Layers.Layer? layer,int x,int y)=>
             layer!=null && (uint)x<layer.LayerWidth && (uint)y<layer.LayerHeight &&
             layer.Tiles[x,y] is {TileSheet:{SheetWidth:32} s} t && TownUpgradeArt.Sheet(s.ImageSource)?t.TileIndex:-1;
@@ -97,17 +91,9 @@ internal sealed class ShorePlan
             int tx=x-ox,ty=y-oy;
             if((uint)tx<columns && (uint)ty<rows)
                 return tileData[ty*columns+tx] is {Water:false,CalderaLava:false};
-            if(Upper(x,y)==null && !MapTerrain.AuthoredSurface(floor.Tiles[x,y]) &&
-                Terrain.PathLanding(MapTerrain.Stone(floor.Tiles[x,y]),x,y,
-                    (u,v)=>MapTerrain.Stone(MapTerrain.FirstFrame(Upper(u,v)))))return true;
-            if(caldera)return !MapTerrain.CalderaFloor(floor.Tiles[x,y]) ||
-                MapTerrain.AuthoredSurface(floor.Tiles[x,y]) || MapTerrain.AuthoredSurface(Upper(x,y));
-            if(layout==TerrainLayout.Town && !MapTerrain.AuthoredSurface(floor.Tiles[x,y]) &&
-                !MapTerrain.AuthoredSurface(Upper(x,y)) && TownDetails.BridgeDeckTile(x,y,
-                    (a,b)=>TownFrame(floor,a,b),(a,b)=>TownFrame(upper,a,b),(a,b)=>TownFrame(front,a,b)))return false;
-            bool Pond(Tile? t)=>t!=null && DesertPond.Tile(t.TileSheet.ImageSource,t.TileIndex);
-            return !location.Water(x,y) && !(location.Name=="Desert" &&
-                (Pond(floor.Tiles[x,y]) || Pond(Upper(x,y))));
+            // A crop has a complete, detached tile plan. A tile's
+            // elevation and ownership must survive leaving the window.
+            return plan?.At(x,y) is {Water:false,CalderaLava:false};
         }
 
         if(tileData.Any(t=>t.Water && !t.Molten && !t.SewerChannel))
@@ -198,7 +184,7 @@ internal sealed class ShorePlan
             }
         }
         for(int i=0;i<tileData.Length;i++)Read(i%columns,i/columns,tileData[i],true);
-        if(terrainSprites.UsesAssets || caldera || grove || meadow || islandFarmLayout)
+        if(plan!=null)
         {
             // The shore solve crosses tile boundaries. Keep both sides of
             // the joint and their immediate neighbours even in a small crop.
@@ -226,16 +212,7 @@ internal sealed class ShorePlan
         void Border(int tx,int ty)
         {
             int x=tx+ox,y=ty+oy;
-            if((uint)x>=floor.LayerWidth || (uint)y>=floor.LayerHeight || DryAt(x,y))return;
-            var back=floor.Tiles[x,y];
-            var top=Upper(x,y);
-            if(MapTerrain.AuthoredSurface(back) || MapTerrain.AuthoredSurface(top) || top is {TileSheet:{SheetWidth:25} sheet} &&
-                ShoreCatalog.Family(sheet.ImageSource).Equals("outdoorsTileSheet",StringComparison.OrdinalIgnoreCase) &&
-                Terrain.BridgeTile(top.TileIndex))return;
-            int? waterZ=location.Name=="Beach" && back!=null && BeachPierArt.Sheet(back.TileSheet.ImageSource)
-                ?TidalArt.BeachWater:islandFarmLayout && back!=null && ShoreCatalog.Family(back.TileSheet.ImageSource)=="island_tilesheet_1"
-                ?TidalArt.BeachWater:null;
-            Read(tx,ty,new(Water:!caldera,CalderaLava:caldera,WaterZ:waterZ),false);
+            if(plan?.At(x,y) is { } tile)Read(tx,ty,tile,false);
         }
 
         void Read(int tx,int ty,TileInfo t,bool inside)
@@ -243,15 +220,15 @@ internal sealed class ShorePlan
             // The walking plane is continuous, but its visible planks
             // still need the same cutouts when the game omits a draw.
             ShoreArt? timber=null;
-            if(inside && t.TimberDeck && !t.MeadowBridge &&
+            if(t.TimberDeck &&
                 MapTerrain.FirstFrame(Upper(tx+ox,ty+oy)) is { } span)
             {
                 var boardArt=new ShoreArt(read(span.TileSheet.ImageSource),
                     25,span.TileIndex,"outdoorstilesheet");
                 timber=boardArt;
-                VisitDeck(boardArt,(u,v,solid)=>profiles.DeckSample(tx*16+u,ty*16+v,solid));
+                if(inside)VisitDeck(boardArt,(u,v,solid)=>profiles.DeckSample(tx*16+u,ty*16+v,solid));
             }
-            if(!t.Water && !t.CalderaLava || t.Deck && !t.MeadowBridge && timber==null || t.SewerChannel || t.Molten || t.SurfaceZ!=null ||
+            if(!t.Water && !t.CalderaLava || t.Deck && timber==null || t.SewerChannel || t.Molten || t.SurfaceZ!=null ||
                 t.Material is not (null or Kind.Water))return;
             int x=tx+ox,y=ty+oy;
             if((uint)x>=floor.LayerWidth || (uint)y>=floor.LayerHeight)return;
@@ -363,21 +340,13 @@ internal sealed class ShorePlan
                 TownDetails.BridgeDeckTile(x,y+1,(u,v)=>TownFrame(floor,u,v),
                     (u,v)=>TownFrame(upper,u,v),(u,v)=>TownFrame(front,u,v)))
                 cap=new(read(town.ImageSource),32,rail.TileIndex,"town");
-            ShoreArt? deck=timber;
-            if(meadowCrossing && (inside?t.MeadowBridge:x==25 && y==20) && above is { } board)
-            {
-                deck=new(read(board.TileSheet.ImageSource),
-                    board.TileSheet.SheetWidth,MeadowCrossing.CreekBridgeMiddle,"outdoorstilesheet");
-                if(inside && deck is { } plank)
-                    VisitDeck(plank,(u,v,solid)=>profiles.DeckSample(tx*16+u,ty*16+v,solid));
-            }
             // There is no downstream receiver beyond the map. A final
             // painted lip must not bend down towards imaginary water.
             if(y+1==floor.LayerHeight && sprite!=null && !openSea)edges|=Dry.S;
             Dry shoulder=0;
-            if(!openSea && sprite is {Family:"outdoorstilesheet"} && edges!=0 && deck==null)
+            if(!openSea && sprite is {Family:"outdoorstilesheet"} && edges!=0 && timber==null)
                 shoulder=Terrain.TimberShoulder(x,y,(a,b)=>MapTerrain.Stone(MapTerrain.FirstFrame(Upper(a,b))));
-            var stamp=new Coast(edges,level,sprite,cap,submergedTip || seaFloor?null:rock,openSea,deck,pad,shoulder);
+            var stamp=new Coast(edges,level,sprite,cap,submergedTip || seaFloor?null:rock,openSea,timber,pad,shoulder);
             if(inside)coast[ty*columns+tx]=stamp;
             else coastBorder[(tx,ty)]=stamp;
         }
@@ -401,13 +370,9 @@ internal sealed class ShorePlan
         var fitted=world.Coast=new ShoreTile?[(w+15)/16*((h+15)/16)];
         var fit=new ShoreFit();
         // Keep the inexpensive neighbour-only path on unknown sheets.
-        bool nativeRock=coast.Values.Any(cell=>cell.Rock.HasValue);
-        // River bends with a plank mouth use the same joined rock
-        // solve as pond corners, including crops with only a painted lip.
-        bool pond=(standard || TownBanks) && nativeRock ||
-            layout==TerrainLayout.Forest && coast.Values.Any(c=>c.Art?.Family=="outdoorstilesheet" || c.Rock.HasValue);
-        bool native=world.Fall!=null || nativeRock || coast.Values.Concat(coastBorder.Values)
-            .Any(cell=>cell.Art.HasValue || cell.OpenSea || cell.Pad.HasValue);
+        var inputs=coast.Values.Concat(coastBorder.Values);
+        bool native=world.Fall!=null || inputs.Any(c=>c.Rock.HasValue || c.Art.HasValue ||
+            c.OpenSea || c.Pad.HasValue);
         var fallback=new Dictionary<(Dry,int),ShoreTile>();
         HashSet<uint>? ground=null;
         if(shoreGround is { Width:400,Height:>=448 } atlas && (atlas.Shore??atlas.Art) is { } soil)
@@ -461,10 +426,12 @@ internal sealed class ShorePlan
                 if(u+16<=rock.Source.Width && v+16<=rock.Source.Height)
                 {
                     uint ReadRock(int j)=>pixels[(v+j/16)*rock.Source.Width+u+j%16].PackedValue;
-                    // The paired rock frames straddle a tile seam. In Town
-                    // the visible lower stones belong to the bank. Only blue openings expose the bed.
-                    if(cell.Deck!=null || TownBanks && rock.Family=="outdoorstilesheet" &&
-                        rock.Id is >=1243 and <=1245 or >=1266 and <=1270)
+                    // A terminal board seats on the bank. A repeating
+                    // span crosses the same submerged rock as its
+                    // neighbours. Its alpha must never cut the riverbed.
+                    if(rock.Family=="outdoorstilesheet" &&
+                        (cell.Deck is { } deck && ShoreFit.BridgeBank(deck.Id,rock.Id) ||
+                         TownBanks && ShoreFit.PondRock(rock.Family,rock.Id)))
                         ink=ShoreFit.Pond(ink,ReadRock);
                     else
                     {
@@ -481,16 +448,6 @@ internal sealed class ShorePlan
                 for(int j=0;j<256;j++)
                     if(cap[j]!=ShoreFit.Contact.Water)ink[j]=cap[j];
             }
-            if(cell.Deck is { } board && ink!=null &&
-                !(cell.Rock is {Family:"outdoorstilesheet"} bank && ShoreFit.BridgeBank(board.Id,bank.Id)))
-            {
-                // Leave the liquid plane under the board silhouette.
-                // Surrounding stone remains exposed through its margins.
-                var below=(ShoreFit.Contact[])ink.Clone();
-                VisitDeck(board,(u,v,solid)=>{if(solid)below[v*16+u]=ShoreFit.Contact.Water;});
-                ink=below;
-            }
-
             if(cell.Pad is { } pad && pad.Source.Art is { } leaf)
             {
                 int u=pad.Id%pad.Columns*16,v=pad.Id/pad.Columns*16;
@@ -523,7 +480,7 @@ internal sealed class ShorePlan
             fit.Add(x,y,new(cell.OpenSea?0:cell.Edges,cell.Level,ink,sand,
                 approach?cell.Timber|Dry.S:cell.Timber,approach));
         }
-        fit.Solve(false,pond);
+        fit.Solve();
         var sea=new Dictionary<int,ShoreTile>();
         foreach(var (x,y) in fit.Cells)
         {

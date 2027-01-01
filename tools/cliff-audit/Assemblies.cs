@@ -59,7 +59,7 @@ static class Assemblies
                 lip[j]=ShoreFit.Classify("outdoorstilesheet",Pixel(237%25*16+j%16,237/25*16+j/16),ground);
             var bend=new ShoreFit();
             bend.Add(0,0,new(Dry.W,Terrain.DefaultWater,lip,Masked:Dry.S));
-            bend.Solve(pond:true);
+            bend.Solve();
             var bank=bend.Mesh(0,0);
             float bankZ=bank.Height(2,13),channelZ=bank.Height(12,15);
             if(!(bankZ>Terrain.DefaultWater && bankZ<=0) || channelZ!=Terrain.DefaultWater)

@@ -59,7 +59,7 @@ internal static class TownReviewChecks
         var shore=new ShoreFit();
         shore.Add(0,0,new(0,-8,capInk,false,Dry.S,true));
         shore.Add(0,1,new(0,-8,shared));
-        shore.Solve(pond:true);
+        shore.Solve();
         check(shore.Mesh(0,0).Height(0,11)==0 && shore.Mesh(0,0).Height(12,11)==-8 &&
             shore.Mesh(0,1).Height(12,1)==-8 && shared.All(c=>c==ShoreFit.Contact.Water),
             "dry bridge support crosses the seam only under soil, leaving adjacent water and cached ink intact");

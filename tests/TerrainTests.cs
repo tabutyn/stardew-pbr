@@ -179,11 +179,11 @@ internal static class TerrainTests
             "the mine roof, jambs and passage agree with every original-camera terrain sample");
     }
 
-    static void MeadowBridge(Action<bool,string> check)
+    static void OverlappingDeck(Action<bool,string> check)
     {
         const int size=32;
         var tiles=new TileInfo[4];
-        tiles[3]=new(Water:true,Deck:true,MeadowCreek:true,MeadowBridge:true);
+        tiles[3]=new(Water:true,Deck:true,TimberDeck:true);
         var shape=new SpriteProfiles(size,size);
         var owner=new int[size*size];
         for(int y=16;y<size;y++)
@@ -213,7 +213,7 @@ internal static class TerrainTests
     internal static void Run(Action<bool,string> check)
     {
         MountainMine(check);
-        MeadowBridge(check);
+        OverlappingDeck(check);
         DesertWater(check);
         ShoreCorner(check);
         check(Terrain.ParseHeight("12")==12 && Terrain.ParseHeight("-64")==-64 && Terrain.ParseHeight("96")==96,
