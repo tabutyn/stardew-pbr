@@ -176,7 +176,7 @@ internal sealed partial class Capture
                     paint.Add((x*16-BusStopNorthCliff.Left,y*16,draw));
             if(FitSolidCourseInk(paint,BusStopNorthCliff.Right-BusStopNorthCliff.Left,BusStopNorthCliff.Bottom) is { } north)
             {
-                profiles.BusStopNorthCourse=new(north.Relief);
+                profiles.MeasuredCourses.Add(new BusStopNorthCliff(north.Relief).Surface);
                 profiles.BusStopNorthInk=north.Ink;
             }
         }

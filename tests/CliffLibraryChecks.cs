@@ -304,7 +304,8 @@ internal static class CliffLibraryChecks
         Terrain Window(MapWindow area)
         {
             int pixels=area.Width*area.Height;
-            var paint=new SpriteProfiles(area.Width,area.Height){BusStopNorthCourse=course};
+            var paint=new SpriteProfiles(area.Width,area.Height);
+            paint.MeasuredCourses.Add(course.Surface);
             var frame=new Frame(area.Width,area.Height,new byte[pixels*3],new int[pixels],
                 new[]{new Sprite(Kind.Ground,0,0,area.Width,area.Height)},Array.Empty<Vector2>(),
                 Tiles:new TileInfo[pixels/256],Area:area){Profiles=paint,Reconstruction=Reconstruction.Game};

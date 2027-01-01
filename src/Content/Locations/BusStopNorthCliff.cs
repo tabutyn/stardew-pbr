@@ -72,31 +72,5 @@ internal sealed class BusStopNorthCliff
     }
 
     internal float Height(int x,int y)=>heights[y*Stride+x-Left];
-}
-
-internal sealed partial class Terrain
-{
-    void FitBusStopNorthCliff(Frame frame)
-    {
-        if(!frame.Reconstruction.Calibrated || frame.Profiles?.BusStopNorthCourse is not { } cliff)return;
-        var area=frame.Area;
-        int first=Math.Max(area.X,BusStopNorthCliff.Left),last=Math.Min(area.X+w,BusStopNorthCliff.Right);
-        int top=Math.Max(0,area.Y),bottom=Math.Min(area.Y+h,BusStopNorthCliff.Bottom);
-        for(int row=top;row<bottom;row++)
-        for(int col=first;col<last;col++)
-        {
-            int x=col-area.X,y=row-area.Y,i=y*w+x;
-            var tile=Tile(x,y);
-            if(!HilltopDry(tile) || tile.NativeFlat || tile.NativeGrade.HasValue || tile.CliffOpening ||
-                IsRamp(i) || Bank(i) || CoastAt(x,y)!=null)continue;
-            float Z(int u,int v)=>cliff.Height(col+u,row+v);
-            var cell=new BankCell(Z(0,0),Z(1,0),Z(1,1),Z(0,1));
-            bool wall=cell.Top-cell.Bottom>.62f ||
-                Math.Max(Math.Abs(cell.A-cell.B),Math.Abs(cell.D-cell.C))>1.2f;
-            SurveyCell(x,y,cell,wall);
-            // The short and tall sheets form one continuous measured
-            // face. Do not project a distant shelf back over its toe.
-            if(Landscape!=null)ReserveSurface(x,y);
-        }
-    }
+    internal MeasuredCourse Surface=>new(new(Left,0,Width,Bottom),Height);
 }

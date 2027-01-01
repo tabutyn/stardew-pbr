@@ -91,7 +91,6 @@ internal sealed partial class Terrain
     // Keep projection, picking and layer paint on the same source of
     // support. An explicit map height is independent of editor annotations.
     bool[]? reserved;
-    void ReserveSurface(int x,int y)=>(reserved??=new bool[tiles.Length])[y/16*columns+x/16]=true;
     bool Reserved(int x,int y)=>reserved?[y/16*columns+x/16]==true;
 
     void ReserveSurfaces(Frame frame,bool composite)

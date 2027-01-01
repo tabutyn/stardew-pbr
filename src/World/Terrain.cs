@@ -575,7 +575,8 @@ internal sealed partial class Terrain
         floor=new short[n];
         distance=new byte[n];
         Landscape=f.TerrainSprites?.Landscape;
-        bool composite=f.TerrainSprites?.Mixed==true && tiles.Any(NeedsSupport);
+        PlanMeasuredCourses(f);
+        bool composite=Landscape!=null && (measured!=null || f.TerrainSprites!.Mixed && tiles.Any(NeedsSupport));
         if(Landscape!=null)ReserveSurfaces(f,composite);
         bool assembled=Landscape!=null && !composite;
         var walk=assembled || f.DetachedCliffs?null:WalkLevels.Solve(tiles,columns,terraceRise);
@@ -1009,7 +1010,7 @@ internal sealed partial class Terrain
         FitMountainTrailCliffs(f);
         FitMountainEastCliff(f);
         FitMountainMineCliff(f);
-        FitBusStopNorthCliff(f);
+        PlaceMeasuredCourses(f.Area);
         FitCalderaCrown(f);
         FitNativeCliffTurns(f);
         if(f.Profiles is {WoodlandCliffEnds.Count:>0} woodlandEnds)TrimWoodlandEnds(woodlandEnds,f.Area.Y);
