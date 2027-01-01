@@ -28,10 +28,6 @@ internal static class MuseumChecks
             !MuseumArt.WallTile(Design.MapMuseumBackWall,false,442) &&
             !MuseumArt.WallTile(Design.MapMuseumBackWall,false,611),
             "museum wall art joins both native sheets without claiming floor and shelves");
-        var wall=Builder.Make(Design.MapMuseumBackWall,256,64,13);
-        check(wall.Column(32,1)>40 && wall.Column(128,1)==wall.Column(32,1) &&
-            wall.Column(128,12)==0,
-            "the rear museum wall is one continuous narrow face behind the room");
         var caseMesh=Builder.Make(Design.MapMuseumCase,160,64,50);
         var corner=Builder.Make(Design.MapMuseumCornerCase,160,96,82);
         check(caseMesh.Column(67,23)==MuseumArt.TableTop &&

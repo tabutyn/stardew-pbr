@@ -1,0 +1,150 @@
+using System.IO.Compression;
+using System.Numerics;
+using static StardewPBR.IndoorWall;
+
+namespace StardewPBR;
+
+// Coordinates on the sheet identify the asset. A layer and a map cell
+// identify a drawing of it. Neither the room nor the neighbors are keys.
+internal readonly record struct RoomKey(string Sheet,int Columns,int Tile)
+{
+    internal bool Paper=>Sheet=="walls_and_floors" && Columns==16 && Tile<336;
+    internal bool Flooring=>Sheet=="walls_and_floors" && Columns==16 && Tile>=336;
+    public override string ToString()=>Sheet+"#"+Tile;
+}
+
+internal sealed class RoomSprite
+{
+    internal readonly RoomKey Key;
+    // Source XY, origin at bottom left. Upright is a rigid quarter turn
+    // of these same triangles, cached for the CPU contact/lighting API.
+    internal readonly Facet[] Faces;
+    internal readonly int Inset;
+    internal readonly bool Overlay,Glazed;
+    readonly Lazy<Structure> vertical;
+    internal Structure Upright=>vertical.Value;
+    internal RoomSprite(RoomKey key,Facet[] faces,int inset,bool overlay)
+    {
+        Key=key;Faces=faces;Inset=inset;Overlay=overlay;
+        Glazed=faces.Any(f=>!f.CastsShadow);
+        vertical=new(()=>{
+            Vector3 Up(Vector3 p)=>new(p.X,-inset,-p.Y-inset);
+            var model=new Structure(faces.Select(f=>new Facet(Up(f.A),Up(f.B),Up(f.C),Vector3.UnitY,f.CastsShadow)).ToArray(),
+                16,16,inset+1,raisedParts:true){NativeContacts=Glazed};
+            model.StampUprightEdges();
+            return model;
+        });
+    }
+
+    static readonly Lazy<Dictionary<RoomKey,RoomSprite>> assets=new(Read);
+    internal static IEnumerable<RoomSprite> All=>assets.Value.Values;
+    internal static RoomSprite? Find(RoomKey key)=>assets.Value.GetValueOrDefault(key);
+    internal static RoomSprite Get(RoomKey key)=>Find(key)??throw new InvalidDataException($"Unbaked interior source {key}");
+    internal const int Version=3;
+    static readonly Dictionary<Trim,(int Back,int Front,Facet[] Faces)> returns=new();
+
+    // Bind a pre-baked join to its own source once. Placement, straight
+    // runs and duplicate drawings never create additional meshes.
+    readonly Dictionary<Trim,Structure> rims=new();
+    internal Structure Return(Trim trim)
+    {
+        var key=trim.GlassTile>=0?trim with {Side=Side.Front}:
+            trim with {Strip=trim.Strip is { } b?b with {StraightOffset=0}:null};
+        lock(rims)
+        {
+            if(!rims.TryGetValue(key,out var mesh))rims.Add(key,mesh=Bind(key));
+            return mesh;
+        }
+    }
+
+    Structure Bind(Trim trim)
+    {
+        // On an unregistered custom course the source cap still exists.
+        // Never invent a vertical return. The installed-map audit rejects
+        // every non-cutaway cap with an absent physical mesh.
+        var (back,front,solid)=!trim.Cutaway && returns.TryGetValue(trim,out var part)
+            ?part:(16,0,Array.Empty<Facet>());
+        var p=new Vector3(0,trim.Height,trim.Height);
+        var paint=Faces.Select(f=>new Facet(f.A+p,f.B+p,f.C+p,f.Normal)).ToArray();
+        var result=new Structure(paint,16,16,back,forwardDepth:front,physicalFaces:solid);
+        if(trim.Strip!=null)result.UsePaintedContacts();
+        return result;
+    }
+    static Dictionary<RoomKey,RoomSprite> Read()
+    {
+        using var stream=typeof(RoomSprite).Assembly.GetManifestResourceStream("StardewPBR.RoomSprites")
+            ??throw new InvalidDataException("Missing room sprite library");
+        using var reader=new BinaryReader(new GZipStream(stream,CompressionMode.Decompress));
+        if(reader.ReadInt32()!=Version)throw new InvalidDataException("Wrong room sprite library version");
+        var result=new Dictionary<RoomKey,RoomSprite>();
+        int count=reader.ReadInt32();
+        for(int i=0;i<count;i++)
+        {
+            var key=new RoomKey(reader.ReadString(),reader.ReadInt32(),reader.ReadInt32());
+            int inset=reader.ReadByte();
+            bool overlay=reader.ReadBoolean();
+            var faces=new Facet[reader.ReadUInt16()];
+            Vector3 Point()=>new(reader.ReadByte(),reader.ReadByte()-16,0);
+            for(int j=0;j<faces.Length;j++)faces[j]=new(Point(),Point(),Point(),Vector3.UnitZ,reader.ReadBoolean());
+            result.Add(key,new(key,faces,inset,overlay));
+        }
+        int sockets=reader.ReadInt32();
+        for(int i=0;i<sockets;i++)
+        {
+            int Int()=>reader.ReadInt32();
+            int height=Int();bool rear=reader.ReadBoolean();
+            var side=(Side)reader.ReadByte();int glass=Int();
+            Band? band=reader.ReadBoolean()?new Band(Int(),Int(),Int(),reader.ReadBoolean(),South:Int()):null;
+            int back=Int(),front=Int();
+            var faces=new Facet[Int()];
+            Vector3 V()=>new(reader.ReadSingle(),reader.ReadSingle(),reader.ReadSingle());
+            for(int j=0;j<faces.Length;j++)faces[j]=new(V(),V(),V(),V());
+            returns.Add(new(height,rear,Side:side,GlassTile:glass,Strip:band),(back,front,faces));
+        }
+        return result;
+    }
+}
+
+// The same source can be painted on a support, stand upright, or cover
+// an existing object. Only placement changes. Cell coordinates are global.
+internal readonly record struct RoomPiece(RoomSprite Asset,int X,int Y,string Layer,
+    IndoorWall.Span? Course=null,IndoorWall.Trim? Trim=null,Design Fixture=Design.None)
+{
+    internal int Level=>Course is { } wall?wall.Bottom-16*(Y+1)+Asset.Inset:0;
+    internal bool Standing=>Course!=null && Asset.Faces.Length!=0;
+    internal string Role=>Asset.Overlay?"Overlay":Asset.Faces.Length==0?"Empty":
+        Trim!=null?"Trim":Standing?"Wall":Fixture!=Design.None?"Fixture":Layer=="Back"?"Floor":"Surface";
+}
+
+// An isolated draw references an existing source buffer. Picking, orbit
+// and the scanner use its true instance transform, including the wall foot.
+internal readonly record struct RoomDraw(RoomPiece Piece,Facet[] Faces,Vector3 Offset,int Owner)
+{
+    internal static RoomDraw Select(Scene scene,RoomPiece piece)
+    {
+        var area=scene.Frame.Area;
+        var origin=new Vector3(piece.X*16-area.X,piece.Y*16+16-area.Y,0);
+        if(piece.Standing || piece.Trim!=null)
+        {
+            foreach(var (id,part) in scene.Frame.World.RoomParts)
+            {
+                if(part.X!=piece.X || part.Y!=piece.Y || part.Asset!=piece.Asset)continue;
+                var p=scene.Proxies[id];
+                var mesh=p.Mesh!;
+                var shape=mesh.WorldFaces.Length>0?mesh.WorldFaces:mesh.Faces;
+                return new(piece,shape,WorldPrimitives.Placement(p,scene.Support(p)+p.Lift),id);
+            }
+            throw new InvalidDataException($"Unpublished interior source {piece.Asset.Key}");
+        }
+        return new(piece,piece.Asset.Faces,origin,-1);
+    }
+
+    internal (Vector3 Center,float Diameter) Bounds()
+    {
+        if(Faces.Length==0)return (Offset,16);
+        var min=Faces[0].A;var max=min;
+        void Add(Vector3 p){min=Vector3.Min(min,p);max=Vector3.Max(max,p);}
+        foreach(var f in Faces){Add(f.A);Add(f.B);Add(f.C);}
+        return (Offset+.5f*(min+max),(max-min).Length());
+    }
+}

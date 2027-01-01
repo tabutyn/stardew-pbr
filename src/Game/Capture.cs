@@ -931,8 +931,7 @@ internal sealed partial class Capture
     readonly Dictionary<(int X,int Y),(Atlas Texture,Rectangle Source,Design Design)> museumExhibits=new();
     readonly PlacedFurniture furniture;
     readonly InteriorBuilder? wallpaper;
-    readonly Dictionary<IndoorWall.Span,int> roomWalls=new();
-    readonly Dictionary<(int X,int Y),int> roomTrimOwners=new();
+    readonly Dictionary<(int X,int Y,RoomKey Key),int> roomOwners=new();
     readonly Dictionary<int,(int X,int Y)> furnitureFeet=new();
     readonly Dictionary<Cutout,int> tableOwners=new();
     readonly SpriteProfiles profiles;
@@ -1711,6 +1710,7 @@ internal sealed partial class Capture
             Math.Abs(r.X)==16 && Math.Abs(s.Y)==16 && r.Y==0 && s.X==0
             ?mapBuildings.Match(tex.Name,(int)cellTile.X,(int)cellTile.Y,
                 lo.X,lo.Y,xy.X,xy.Y,q.Span.X,q.Span.Y):null;
+        if(wallpaper!=null && landmark is { } shell && IndoorWall.Model(shell.Design))landmark=null;
         if(checkoutPack)landmark=new(Design.MapShopCheckout,48,272,144,304);
         // The little grass clumps above Town's stairs can be the entire
         // Back tile. Hiding their model in review must retain the turf.
@@ -2106,43 +2106,32 @@ internal sealed partial class Capture
             anchor=exhibit.Foot-region.Y;
         }
         if(bridgeSpan is { } seat){tx=seat.Left;ty=seat.ArtTop;anchor=seat.Bottom;}
-        // Wallpaper is drawn in 16px tiles. Join the native wall columns
-        // before assigning ownership so the tiles share a single wall plane.
-        IndoorWall.Span? wallSpan=wallpaper!=null && landmark==null && sign<0 && placed<0 &&
-            furnishing==null && r==new Vector2(16,0) && s==new Vector2(0,16) &&
-            MathF.Abs(lo.X+region.X-cellTile.X*16)<.01f &&
-            MathF.Abs(lo.Y+region.Y-cellTile.Y*16)<.01f
-            ?wallpaper.Match(tex.Name,(int)cellTile.X,(int)cellTile.Y,xy.X,xy.Y):null;
-        // Animal feed tiles contain both upright wall paint and boards.
-        // Route each part to its own plane, including the mixed corners.
-        int feedWall=-1;
-        if(AnimalRoomArt.Trough(model) &&
-            wallpaper?.Match(tex.Name,(int)cellTile.X,(int)cellTile.Y,xy.X,xy.Y) is { } rear)
-            feedWall=RoomPanel(rear);
-        var border=wallSpan==null && wallpaper!=null && landmark==null && furnishing==null &&
-            sign<0 && placed<0 && r==new Vector2(16,0) && s==new Vector2(0,16) &&
+        var roomPart=wallpaper!=null && sign<0 && placed<0 && furnishing==null &&
+            r==new Vector2(16,0) && s==new Vector2(0,16) &&
             MathF.Abs(lo.X+region.X-cellTile.X*16)<.01f && MathF.Abs(lo.Y+region.Y-cellTile.Y*16)<.01f
-            ?wallpaper.Border(tex.Name,(int)cellTile.X,(int)cellTile.Y,xy.X,xy.Y):default;
-        if(border.Underlay)
+            ?wallpaper.Match(tex.Name,(int)cellTile.X,(int)cellTile.Y,xy.X,xy.Y):null;
+        int feedWall=AnimalRoomArt.Trough(model) && roomPart is {Standing:true} rear?RoomOwner(rear):-1;
+        bool structural=landmark==null && roomPart is {Standing:true} or {Trim:not null};
+        if(structural)
         {
-            k=border.Trim.HasValue?Kind.Prop:Kind.Ground;
-            model=Design.None;
+            k=Kind.Prop;
+            model=roomPart!.Value.Standing?Design.RoomWall:Design.None;
             tx=(int)MathF.Round(lo.X);ty=(int)MathF.Round(lo.Y);
+            anchor=ty+16;depth=1;
         }
-        if(wallSpan is { } wall)
+        else if(roomPart is { } under && landmark==null &&
+            (under.Asset.Key.Flooring || wallpaper!.Border(tex.Name,under.X,under.Y,xy.X,xy.Y).Underlay))
         {
-            k=Kind.Prop;model=Design.RoomWall;
-            tx=wall.Left-region.X;ty=wall.Top-region.Y;anchor=wall.Bottom-region.Y;
-            depth=1;
+            k=Kind.Ground;model=Design.None;
+            tx=(int)MathF.Round(lo.X);ty=(int)MathF.Round(lo.Y);
         }
         int id=native?.Owner??(sign>=0?sign:placed);
         if(k==Kind.Canopy && shape is {CompleteArt:true,ProxyOwner:>=0})id=shape.ProxyOwner;
-        if(border.Trim is { } cap)
+        if(structural)
         {
-            id=RoomCap(tx,ty,cap);
+            id=RoomOwner(roomPart!.Value);
             shape=world.Paint[id];
         }
-        else if(wallSpan is { } wallKey)id=RoomPanel(wallKey);
         else if(exhibit.Design!=Design.None || FarmKitchen.Model(model) || TownStreet.Fixture(model) || AnimalRoomArt.Model(model) || TradesRoomArt.Model(model) || (GlassRoomArt.Model(model) || HutchHardware.Model(model)) || ScienceRoomArt.Model(model) || WizardRoomArt.Model(model) || MazeArt.Model(model))
         {
             if(!restorations.TryGetValue((model,tx,ty),out id))
@@ -2183,7 +2172,6 @@ internal sealed partial class Capture
         if(shape!=null && k is Kind.Tree or Kind.Canopy or Kind.FruitTree or Kind.Railing)shape.ProxyOwner=id;
         if((mountainTree.HasValue || townTree.HasValue) && shape!=null)
             silhouettes[id]=new(shape.Left,shape.Y-shape.Height,shape.Width,shape.Height);
-        if(wallSpan.HasValue)shape=world.Paint[id];
         if(cavernShrub.HasValue || shorePalm.HasValue)(world.CavernPlants??=new()).Add(id);
         if(townTree is { } planting)
             (world.TownPlants??=new())[id]=planting.Tree.Width switch
@@ -2663,7 +2651,7 @@ internal sealed partial class Capture
             if(world.Jungle is { } junglePaint)junglePaint[i]=JunglePaint.None;
             if(shoreLip)world.OrbitMatte![i]=false;
             else if(world.OrbitMatte is { } wallMatte &&
-                (wallSpan.HasValue || wallpaper?.IsVoid((x+region.X)/16,(y+region.Y)/16)==true))wallMatte[i]=true;
+                (structural && roomPart!.Value.Standing || wallpaper?.Hidden(x+region.X,y+region.Y)==true))wallMatte[i]=true;
             else if(locationName!="IslandNorth" && wallpaper?.HasWalls!=true && world.OrbitMatte is { } matte)
                 matte[i]=mapBuildings.Behind(model,y+region.Y);
             if(fieldMatteTile && FieldOfficeArt.FloorBehind(model,x+region.X,y+region.Y) &&
@@ -2796,22 +2784,15 @@ internal sealed partial class Capture
         world.Paint[fern]=leaves;
     }
 
-    int RoomCap(int x,int y,IndoorWall.Trim cap)
+    int RoomOwner(RoomPiece part)
     {
-        if(roomTrimOwners.TryGetValue((x,y),out int id))return id;
-        roomTrimOwners.Add((x,y),id=kinds.Count);
+        var key=(part.X,part.Y,part.Asset.Key);
+        if(roomOwners.TryGetValue(key,out int id))return id;
+        roomOwners.Add(key,id=kinds.Count);
         kinds.Add(Kind.Prop);
-        silhouettes[id]=InteriorBuilder.Cap(world,id,x,y,cap);
-        return id;
-    }
-
-    int RoomPanel(IndoorWall.Span wall)
-    {
-        if(roomWalls.TryGetValue(wall,out int id))return id;
-        roomWalls.Add(wall,id=kinds.Count);
-        kinds.Add(Kind.Prop);
-        designs[id]=Design.RoomWall;
-        silhouettes[id]=InteriorBuilder.Panel(world,id,region,wall);
+        var sprite=InteriorBuilder.Place(world,id,region,part);
+        designs[id]=sprite.Design;
+        silhouettes[id]=new(sprite.X,sprite.Y,16,16);
         return id;
     }
 
@@ -2831,7 +2812,7 @@ internal sealed partial class Capture
         foreach(var q in draws){FindFeatures(q);LocateBubble(q);}
         CompleteLogs();
         if(!terrainSprites.UsesAssets)terrain.TraceCorners();
-        wallpaper?.Register(region,RoomCap,RoomPanel);
+        wallpaper?.Register(region,RoomOwner);
         foreach(var q in draws)Paint(q);
         BindCompletedAssets();
         draws.Clear();
@@ -2979,7 +2960,7 @@ internal sealed partial class Capture
             var model=designs.GetValueOrDefault(id);
             sprites[id]=new(kinds[id],b.X,b.Y,b.Width,b.Height,Math.Max(a.Base,b.Bottom),a.Depth,
                 model,measures.GetValueOrDefault(id)?.Finish(b.X,b.Y,b.Width,b.Height)??default,
-                Level:mapBuildings.WizardBasementWall
+                Level:world.RoomParts.TryGetValue(id,out var piece)?piece.Level:mapBuildings.WizardBasementWall
                     ?WizardRoomArt.BasementFixtureLift(model,b.Bottom+region.Y):TransportArt.Lift(model),
                 Turn:turns.GetValueOrDefault(id));
         }

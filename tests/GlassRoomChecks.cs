@@ -21,7 +21,7 @@ internal static class GlassRoomChecks
         void Border(int x,int y,int id)
         {
             var trim=GlassRoomArt.Border(x,y,id)!.Value;
-            var part=IndoorWall.Cap(16,16,trim);
+            var part=RoomSprite.Get(new("towninterior",32,id)).Return(trim);
             if(!float.IsFinite(part.Center.Y) || !part.Hit(8,8,out float z,out _) || z!=GlassRoomArt.RailHeight)
                 throw new Exception($"Missing greenhouse rim {id} at ({x},{y})");
             part.Stamp(++pieces,x*16,(y+1)*16,0,w,h,map,owners);
@@ -68,39 +68,18 @@ internal static class GlassRoomChecks
         check(Enumerable.Range(19,32).All(y=>plot.Blocks(y*span+22,2.9f,-1) &&
             !plot.Blocks(y*span+22,3.1f,-1)) && !plot.Blocks(51*span+22,1,-1),
             "the timber border blocks low rays continuously down to the soil");
-        var rim=IndoorWall.Cap(16,16,IndoorWall.ForTile(96,368,null));
+        var rim=RoomSprite.Get(new("towninterior",32,96)).Return(IndoorWall.ForTile(96,368,null));
         check(IndoorWall.TrimSheet("maps/towninterior") &&
             IndoorWall.AtlasKey("townInterior")==IndoorWall.AtlasKey("Maps\\townInterior.xnb") &&
             new[]{96,130,161,162,163,165,166}.All(IndoorWall.TrimTile) &&
             !IndoorWall.TrimTile(1982) && rim.Hit(7,3,out float top,out var normal) &&
             top==48 && normal.Z==1 && rim.BlocksColumn(8,rim.Depth-1,16,16),
             "native greenhouse and house trim share a horizontal wall top with a light blocker beneath it");
-        var frame=Builder.Make(Design.MapGlassRear,256,128,5);
-        var heights=new byte[256*5];
-        var openings=new Dictionary<int,(int Owner,ShadowGap Gap)>();
-        frame.Stamp(3,0,5,0,256,5,heights,new int[heights.Length],openings:openings);
-        check(heights[2*256+23]>90 && !openings.ContainsKey(2*256+23) &&
-            openings.TryGetValue(2*256+30,out var pane) && pane.Owner==3 &&
-            pane.Gap.Contains(20) && pane.Gap.Contains(75) && !pane.Gap.Contains(95),
-            "the mullion blocks lighting while the glazed bay passes light between the sill and roof rail");
-        var wallSprite=new Sprite(Kind.Prop,0,0,256,112,Design:Design.MapGlassRear);
-        check(GlassRoomArt.CapRow(wallSprite,72,0)==8 &&
-            GlassRoomArt.CapRow(wallSprite with {Design=Design.MapGlassLeft,Width=16},0,0)==23 &&
-            GlassRoomArt.CapRow(wallSprite with {Design=Design.MapGlassRight,Width=16},15,0)==23,
-            "the Greenhouse top rail follows both mitred corners without picking up the dark backdrop");
-        var wallArt=new Cutout(128,112,256,112);
-        var wallPaint=new byte[256*112];
-        Array.Fill(wallPaint,(byte)1);
-        for(int y=0;y<112;y++)
-        for(int x=0;x<256;x++)
-            wallArt.Paint(x,y,y<6?0xff040305u:y<15 || y>=108 || x is >=22 and <26?0xff2c72ddu:0xffffae66u);
-        var fitted=Builder.FitGlassRoomFrame(wallSprite,wallArt,wallPaint)!;
-        int front=fitted.RearDepth-1;
-        check(!fitted.Comparison.Hit(12,2,out _,out _) &&
-            fitted.Comparison.Hit(12,20,out _,out _) &&
-            !fitted.BlocksColumn(12,front,91,91) && fitted.BlocksColumn(23,front,91,91) &&
-            fitted.BlocksColumn(12,front,100,100),
-            "native Greenhouse paint leaves the backdrop empty, transmits light through glass and blocks it at the timber");
+        var panes=bays.Where(GlassRoomArt.Pane).Select(id=>RoomSprite.Get(new("towninterior",32,id)).Upright).ToArray();
+        check(panes.SelectMany(p=>p.WorldFaces).Any(f=>!f.CastsShadow) &&
+            panes.Any(p=>p.WorldFaces.Any(f=>f.CastsShadow) && p.WorldFaces.Any(f=>!f.CastsShadow)) &&
+            panes.All(p=>p.WorldFaces.All(f=>f.Normal==System.Numerics.Vector3.UnitY)),
+            "greenhouse panes and timber share the sprite plane and only timber casts shadows");
         var basinArt=new Cutout(16,32,32,32);
         var basinPaint=new byte[32*32];
         Array.Fill(basinPaint,(byte)1);
@@ -112,21 +91,6 @@ internal static class GlassRoomChecks
         check(water.Length==2 && water.All(f=>f.A.Z==7.5f && f.B.Z==f.A.Z && f.C.Z==f.A.Z) &&
             !basin.BlocksColumn(16,basin.Depth-1-8,6,6) && basin.BlocksColumn(1,basin.Depth-1-8,6,6),
             "the trough contains one level water surface and its stone sides cast independently");
-        var troughPaint=new byte[32*32];
-        Array.Fill(troughPaint,(byte)1);
-        var planter=Builder.FitGreenhouseFixture(new(Kind.Prop,0,0,32,32,Design:Design.MapGlassPlanter),
-            basinArt,troughPaint)!;
-        var sharedHeights=new byte[256*132];
-        var sharedOwners=new int[sharedHeights.Length];
-        var sharedOpenings=new Dictionary<int,(int Owner,ShadowGap Gap)>();
-        var raised=new Dictionary<int,(int Owner,float Bottom)>();
-        fitted.Stamp(1,0,112,0,256,132,sharedHeights,sharedOwners,raised,sharedOpenings);
-        planter.Stamp(2,0,128,0,256,132,sharedHeights,sharedOwners,raised,sharedOpenings);
-        check(sharedOpenings.TryGetValue(111*256+12,out var lightGap) && lightGap.Owner==1 &&
-            lightGap.Gap.Contains(91) && sharedOwners[112*256+12]==1 &&
-            sharedOpenings.TryGetValue(112*256+12,out var under) && under.Gap.Contains(91) &&
-            !under.Gap.Contains(1) && !under.Gap.Contains(103.5f),
-            "a fitted planter sits in front of the sill without closing the rear glass shadow gap");
         var matte=new bool[50*50];
         GlassRoomArt.KeepBackdrop(matte,50,50,32,96);
         check(matte[15*50+20] && !matte[16*50+20],

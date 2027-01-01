@@ -34,9 +34,6 @@ internal static class ShopRoomChecks
         var bed=Builder.Make(Design.MapClinicBed,32,48,32);
         check(bed.Column(15,3)>bed.Column(15,17) && bed.Underside(15,17)>4 && bed.Underside(3,28)==0,
             "raised patient bed fits its headboard, mattress and separate legs");
-        var room=Builder.Make(Design.MapClinicRear,144,64,6);
-        check(room.Column(20,3)==room.Column(125,3) && room.Column(20,3)>32,
-            "clinic rear face runs continuously behind the ward");
         Structure Fit(Design design,int w,int h)
         {
             var sprite=new Sprite(Kind.Furniture,0,0,w,h,Design:design);

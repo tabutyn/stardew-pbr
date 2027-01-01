@@ -284,9 +284,39 @@ internal partial class Survey
             int left=16*tx,top=16*ty;
             var data=new byte[pixels.Length*6];
             var picks=System.Runtime.InteropServices.MemoryMarshal.Cast<byte,ushort>(data.AsSpan(pixels.Length*4));
+            if(camera.OnlyRoomSprite is { } selected)
+            {
+                var part=selected.Piece;
+                var key=part.Asset.Key;
+                var tile=MapTerrain.FirstFrame(native.GetLayer(part.Layer).Tiles[tx,ty])!;
+                var path=Sheet.Key(tile.TileSheet.ImageSource);
+                var texture=Seasonal(path)??sheets[path];
+                int u0=key.Tile%key.Columns*16,v0=key.Tile/key.Columns*16;
+                response.Headers["X-Model"]=key.ToString();
+                response.Headers["X-Role"]=part.Role;
+                response.Headers["X-Triangles"]=selected.Faces.Length.ToString();
+                for(int i=0;i<pixels.Length;i++)
+                {
+                    pixels[i]=0xff292019u;
+                    if(camera.SurfaceAt(i%v.Width,i/v.Width) is not { } hit)continue;
+                    int u=(int)MathF.Floor(hit.X)-left;
+                    int t=(int)MathF.Floor(hit.Y-hit.Z)-top;
+                    if(part.Trim is {Cutaway:false} trim)t+=trim.PaintShift;
+                    if((uint)u>=16 || (uint)t>=16)
+                    {
+                        pixels[i]=OrbitArt.UnpaintedBuilding;
+                        continue;
+                    }
+                    int offset=4*((v0+t)*texture.Width+u0+u);
+                    pixels[i]=BitConverter.ToUInt32(texture.Bytes,offset);
+                    picks[i]=(ushort)(t*16+u+1);
+                }
+                Buffer.BlockCopy(pixels,0,data,0,pixels.Length*4);
+                return data;
+            }
             var layer=Array.IndexOf(names,v.Layer)+1;
             var draw=Rocks.FirstOrDefault(r=>r.X==tx && r.Y==ty && r.Layer.Source.Layer==v.Layer).Draw;
-            response.Headers["X-Model"]=draw is {} part?part.Asset.Key.Family+"#"+part.Asset.Key.Id:"";
+            response.Headers["X-Model"]=draw is {} cliff?cliff.Asset.Key.Family+"#"+cliff.Asset.Key.Id:"";
             var line=Math.Min(.07f,.6f/v.Zoom);
             for(int y=0;y<v.Height;y++)
             for(int x=0;x<v.Width;x++)
@@ -335,8 +365,21 @@ internal partial class Survey
             int x=Math.Clamp((int)v.X,0,w-1),y=Math.Clamp((int)v.Y,0,h-1);
             float z=v.Z??Scene.Height[y*w+x];
             var lens=new OrbitLens(v.Width,v.Height,new(v.X,v.Y+z,z),new(v.AnchorX,v.AnchorY),v.Zoom);
+            if(v.Solo && interior && v.TileX is int col && v.TileY is int row && v.Layer!=null)
+            {
+                if(!Scene.Frame.World.RoomTiles.TryGetValue((col,row,v.Layer),out var piece))
+                    throw new InvalidDataException("Unknown interior occurrence");
+                var draw=RoomDraw.Select(Scene,piece);
+                var (center,diameter)=draw.Bounds();
+                var framed=new OrbitLens(v.Width,v.Height,center,new(v.AnchorX,v.AnchorY),
+                    v.Zoom*Math.Min(1,21/diameter));
+                var single=new Camera(w,h,new(v.Yaw,v.Pitch),false,pixels,lens:framed,
+                    mesh:Mesh,paint:false,calibration:Reconstruction.Game){OnlyRoomSprite=draw};
+                single.Draw(Scene);
+                return single;
+            }
             var camera=new Camera(w,h,new(v.Yaw,v.Pitch),false,pixels,lens:lens,
-                mesh:v.Solo && v.TileX is int tx && v.TileY is int ty?Isolate(tx*16,ty*16):Mesh,paint:!v.Plain,calibration:Reconstruction.Game);
+                mesh:v.Solo && v.TileX is int tx && v.TileY is int ty?Isolate(tx*16,ty*16):Mesh,paint:!v.Plain,calibration:Reconstruction.Game){OnlyGround=v.Solo};
             camera.Draw(Scene);
             if(v.Draft==null)Outline(camera,v,pixels);
             return camera;

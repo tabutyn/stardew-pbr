@@ -28,6 +28,7 @@ catch(InvalidDataException error){ Console.Error.WriteLine(error.Message);return
 args=args.Where(a=>!a.StartsWith(rolePrefix,StringComparison.Ordinal)).ToArray();
 bool surfaces=args.Contains("--surfaces");
 bool architecture=args.Contains("--architecture");
+bool bake=args.Length==3 && args[1]=="--bake-interiors";
 bool interiors=args.Contains("--interiors");
 int rooms=0;
 bool fingerprint=args.Contains("--fingerprint");
@@ -45,8 +46,15 @@ foreach(var file in Directory.EnumerateFiles(Path.Combine(root,"Maps"),"*.xnb",S
     if(Path.GetFileNameWithoutExtension(file).Contains('.'))continue;
     string key=Sheet.Key(Path.GetRelativePath(root,file)[..^4]);
     if(Sheet.Inspect(file) is { } sheet)sheets[key]=sheet;
-    else if(args.Length==1 || args.Contains(key[5..]))maps.Add(key);
+    else if(bake || args.Length==1 || args.Contains(key[5..]))maps.Add(key);
 }
+if(bake)
+{
+    RoomBake.Write(args[2],maps.Select(path=>(path,room:content.Load<xTile.Map>(path)))
+        .Where(p=>InteriorFrame.Applies(p.room,p.path[5..])).Select(p=>p.room),sheets);
+    return 0;
+}
+if(interiors)Console.Error.WriteLine($"Validated {RoomChecks.Catalog(sheets)} baked room sprites against source alpha");
 int failed=0;
 Console.WriteLine(interiors?Interiors.Header:"Map\tInputs\tPixels\tFaces\tFlights\tWater\tSources"+(fingerprint?"\tGeometry":""));
 foreach(string path in maps)
@@ -54,6 +62,7 @@ foreach(string path in maps)
     try { Audit(path,content.Load<xTile.Map>(path)); }
     catch(Exception ex){failed++;Console.Error.WriteLine($"{path} {ex}");}
 }
+if(interiors)Console.Error.WriteLine($"Checked {RoomChecks.Sources} distinct source sprites and {RoomChecks.Views} isolated views");
 Console.Error.WriteLine($"Checked {maps.Count} layouts, "+(interiors?$"{rooms} interior inputs, ":"")+$"{failed} failures");
 return failed==0 && maps.Count>0 && (!interiors || rooms>0)?0:1;
 

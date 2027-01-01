@@ -186,16 +186,14 @@ internal sealed partial class Builder
         Design.MapGuildHearth=>(32,26), Design.MapGuildCounter=>(80,26), Design.MapGuildCabinet=>(32,17),
         Design.MapGuildShelf=>(48,20), Design.MapGuildBarrel or Design.MapGuildTable=>(32,22),
         Design.MapGuildKeg or Design.MapGuildStool=>(16,14),
-        Design.MapGuildLeftWall or Design.MapGuildRightWall=>(16,1),
         Design.MapGlassPalm or Design.MapGlassFlower or Design.MapGlassPot=>(16,14),
         Design.MapGlassSprout=>(16,10), Design.MapGlassEdging=>(16,16),
         Design.MapHutchBowl=>(16,13), Design.MapHutchTap=>(16,12),
         Design.MapHutchBars=>(16,2), Design.MapHutchLamp=>(16,5),
         Design.FurnitureTubeTV=>(30,12),
-        Design.MapGlassRear=>(256,5), Design.MapGlassLeft or Design.MapGlassRight=>(16,69),
         Design.MapGlassPlanter=>(32,15), Design.MapGlassShelf=>(32,13), Design.MapGlassHose=>(16,9),
         Design.KitchenSide=>(16,76), Design.KitchenBack=>(80,16),
-        Design.MapTradeWall=>(128,6), Design.MapTradeForge=>(64,27), Design.MapTradeAnvil=>(32,13),
+        Design.MapTradeForge=>(64,27), Design.MapTradeAnvil=>(32,13),
         Design.MapTradeCounter=>(80,23), Design.MapTradeCupboard=>(32,17), Design.MapTradeBed=>(32,30),
         Design.MapTradeTable=>(48,23), Design.MapTradeTank=>(32,14), Design.MapTradeRodRack=>(16,10),
         Design.MapTradeLeftRack or Design.MapTradeRightRack=>(16,28),
@@ -212,19 +210,17 @@ internal sealed partial class Builder
         Design.MapAnimalWood=>(16,13),
         Design.MapAnimalHopper or Design.MapAnimalFeed or Design.MapAnimalRoll or Design.MapAnimalBale=>(16,12),
         Design.MapAnimalTools=>(16,8), Design.MapAnimalPen=>(32,16),
-        Design.MapScienceWalls=>(100,5), Design.MapScienceCounter=>(64,23), Design.MapScienceLab=>(96,23),
+        Design.MapScienceCounter=>(64,23), Design.MapScienceLab=>(96,23),
         Design.MapScienceLabSide=>(16,63), Design.MapScienceBench=>(64,14), Design.MapScienceBed=>(32,30),
         Design.MapScienceShelf or Design.MapScienceTall=>(32,15), Design.MapScienceTable=>(48,34), Design.MapScienceSeat=>(16,14),
-        Design.MapShopRear or Design.MapClinicRear=>(128,6),
         Design.MapShopCheckout or Design.MapClinicDesk=>(128,22), Design.MapShopShelf=>(96,17),
         Design.MapShopGondola=>(32,86), Design.MapShopProduce=>(32,24), Design.MapShopProduceStand=>(16,54), Design.MapShopShrine=>(48,25),
         Design.MapClinicBed=>(32,32), Design.MapClinicCurtain=>(64,20), Design.MapClinicCurtainSide=>(16,39),
         Design.MapClinicCabinet or Design.MapClinicSeat=>(16,14), Design.MapClinicLab=>(32,20),
-        Design.MapCenterRear=>(128,7), Design.MapCenterHearth=>(64,27),
+        Design.MapCenterHearth=>(64,27),
         Design.MapCenterBoiler=>(32,25), Design.MapCenterPipe=>(32,16), Design.MapCenterFloorPipe=>(16,80),
         Design.MapCenterTank=>(96,28), Design.MapCenterNotice=>(64,7),
         Design.MapCenterVault=>(64,26), Design.MapCenterCrate=>(32,18), Design.MapCenterPallet=>(64,18),
-        Design.MapMuseumBackWall=>(256,13), Design.MapMuseumDivider=>(32,256),
         Design.MapMuseumCase=>(160,53), Design.MapMuseumCornerCase=>(160,83),
         Design.MapMuseumEndCase=>(16,69), Design.MapMuseumLongCase=>(16,133),
         Design.MapMuseumBookcase=>(112,16), Design.MapMuseumFireplace=>(32,22),
@@ -705,8 +701,6 @@ internal sealed partial class Builder
             case Design.MapWitchShrineLeft: MapWitchShrine(false,false);break;
             case Design.MapWitchShrineCenter: MapWitchShrine(true,false);break;
             case Design.MapWitchShrineRight: MapWitchShrine(false,true);break;
-            case Design.MapGuildLeftWall: GuildSide(true);break;
-            case Design.MapGuildRightWall: GuildSide(false);break;
             case Design.MapGuildHearth: MapGuildHearth();break;
             case Design.MapGuildCounter: MapGuildCounter();break;
             case Design.MapGuildCabinet: MapGuildCabinet();break;
@@ -718,10 +712,8 @@ internal sealed partial class Builder
             case Design.MapGlassPalm or Design.MapGlassFlower or Design.MapGlassPot or Design.MapGlassSprout
                 or Design.MapGlassEdging or Design.MapHutchBowl or Design.MapHutchTap or Design.MapHutchBars
                 or Design.MapHutchLamp or Design.FurnitureTubeTV: RoomHardware(shape);break;
-            case Design.MapGlassRear or Design.MapGlassLeft or Design.MapGlassRight: MapGlassFrame(shape);break;
             case Design.MapGlassPlanter or Design.MapGlassShelf or Design.MapGlassHose: MapGlassFixture(shape);break;
             case Design.KitchenBack or Design.KitchenSide: KitchenCase(shape,frameHeight);break;
-            case Design.MapTradeWall: MapShopBackWall();break;
             case Design.MapTradeForge: MapTradeFurnace();break;
             case Design.MapTradeAnvil: MapTradeAnvil();break;
             case Design.MapTradeCounter: MapTradeCounter();break;
@@ -745,14 +737,12 @@ internal sealed partial class Builder
                  Design.MapAnimalWood or Design.MapAnimalTools or Design.MapAnimalHopper or Design.MapAnimalFeed or
                  Design.MapAnimalRoll or Design.MapAnimalBale or Design.MapAnimalPen:
                 MapAnimalFixture(shape);break;
-            case Design.MapScienceWalls: MapScienceWall();break;
             case Design.MapScienceCounter or Design.MapScienceLab or Design.MapScienceLabSide or Design.MapScienceBench:
                 MapScienceCounter(shape);break;
             case Design.MapScienceBed: MapScienceBed();break;
             case Design.MapScienceShelf or Design.MapScienceTall: MapScienceStore(shape==Design.MapScienceTall);break;
             case Design.MapScienceTable: MapScienceTable();break;
             case Design.MapScienceSeat: MapClinicSeat();break;
-            case Design.MapShopRear or Design.MapClinicRear: MapShopBackWall();break;
             case Design.MapShopCheckout or Design.MapClinicDesk: MapShopCounter(shape==Design.MapClinicDesk);break;
             case Design.MapShopShelf or Design.MapShopProduceStand: MapShopShelf(shape==Design.MapShopProduceStand);break;
             case Design.MapShopGondola: MapShopGondola();break;
@@ -762,7 +752,6 @@ internal sealed partial class Builder
             case Design.MapClinicCurtain or Design.MapClinicCurtainSide: MapClinicCurtain(shape==Design.MapClinicCurtainSide);break;
             case Design.MapClinicLab or Design.MapClinicCabinet: MapClinicStorage(shape==Design.MapClinicCabinet);break;
             case Design.MapClinicSeat: MapClinicSeat();break;
-            case Design.MapCenterRear: MapCenterRear();break;
             case Design.MapCenterHearth: MapCenterHearth();break;
             case Design.MapCenterBoiler: MapCenterBoiler();break;
             case Design.MapCenterPipe: MapCenterPipe();break;
@@ -771,8 +760,6 @@ internal sealed partial class Builder
             case Design.MapCenterVault: MapCenterVault();break;
             case Design.MapCenterNotice: MapCenterNotice();break;
             case Design.MapCenterCrate or Design.MapCenterPallet: MapCenterBox(shape==Design.MapCenterPallet);break;
-            case Design.MapMuseumBackWall or Design.MapMuseumDivider:
-                MapMuseumWall(shape==Design.MapMuseumDivider);break;
             case Design.MapMuseumCase or Design.MapMuseumCornerCase or Design.MapMuseumEndCase or Design.MapMuseumLongCase:
                 MapMuseumCase(shape);break;
             case Design.MapMuseumBookcase: MapMuseumShelf();break;

@@ -47,51 +47,6 @@ internal static class GlassRoomArt
     // chamfered corners and turn the jambs south at the open door.
     // Native-view caps keep the painted top at its original projection.
     internal static int Setback(int id)=>id is >=160 and <=167?16:0;
-    internal static Structure Wall(Facet[] caps,int id)
-    {
-        // The rail is painted over the last planting row. Seat its
-        // physical band on the outside course beside the threshold.
-        // Lengthen both returns so the corner still seals the room.
-        int shift=Setback(id);
-        var faces=new List<Facet>(12);
-        void Strip(float x0,float x1,float back0,float back1,float front0,float front1)
-        {
-            if(shift!=0)
-            {
-                if(id is not (160 or 167)){back0+=shift;back1+=shift;}
-                front0+=shift;front1+=shift;
-            }
-            var a=new Vector3(x0,back0-16,0);var b=new Vector3(x1,back1-16,0);
-            var c=new Vector3(x1,front1-16,0);var d=new Vector3(x0,front0-16,0);
-            var up=Vector3.UnitZ*RailHeight;
-            faces.Add(new(a+up,b+up,c+up,Vector3.UnitZ));
-            faces.Add(new(c+up,d+up,a+up,Vector3.UnitZ));
-            Side(a,b);Side(b,c);Side(c,d);Side(d,a);
-            void Side(Vector3 p,Vector3 q)
-            {
-                var n=Vector3.Normalize(Vector3.Cross(q-p,up));
-                faces.Add(new(p,q,q+up,n));faces.Add(new(q+up,p+up,p,n));
-            }
-        }
-        switch(id)
-        {
-            case 64: Strip(8,16,0,0,16,16);break;
-            case 68: Strip(0,8,0,0,16,16);break;
-            // The jambs bridge the two rows, each owning half of
-            // the corner so no coplanar wall sits inside another.
-            case 96: Strip(8,16,-8,-8,16,16);break;
-            case 130: Strip(0,8,-8,-8,16,16);break;
-            case 162: Strip(0,8,8,8,16,16);break;
-            case 163: Strip(8,16,8,8,16,16);break;
-            case 160: Strip(8,16,0,0,8,16);break;
-            case 167: Strip(0,8,0,0,16,8);break;
-            case 161: Strip(0,8,0,8,16,16);Strip(8,16,8,8,16,16);break;
-            case 166: Strip(0,8,8,8,16,16);Strip(8,16,8,0,16,16);break;
-            default: Strip(0,16,8,8,16,16);break;
-        }
-        return new(caps,16,16,id is 96 or 130?24:16,forwardDepth:shift,physicalFaces:faces.ToArray());
-    }
-
     // Use the captured rail grain on the previously hidden faces.
     // The light/dark edges at each panel joint come from the same tile.
     internal static uint WallInk(Cutout art,IndoorWall.Trim trim,Vector3 point,float level)
@@ -104,19 +59,6 @@ internal static class GlassRoomArt
         else v=strip;
         uint sample=art.Pixel(art.Left+u,art.Y-16+v);
         return sample==0?0xff284c82u:sample;
-    }
-
-    // The pane inclines by one source row per column at the chamfers.
-    // Keep the rotated rail on its own orange strip, clear of the matte.
-    internal static int CapRow(Sprite art,int x,int y)
-    {
-        int u=Math.Clamp(x-art.X,0,art.Width-1);
-        int first=art.Y+6+(art.Design switch {
-            Design.MapGlassLeft=>art.Width-1-u,
-            Design.MapGlassRight=>u,
-            _=>0
-        });
-        return Math.Clamp(y,first+2,first+9);
     }
 
     internal static bool Frame(Design shape)=>shape is Design.MapGlassRear or Design.MapGlassLeft or Design.MapGlassRight;
@@ -150,24 +92,6 @@ internal static class GlassRoomArt
 
 internal sealed partial class Builder
 {
-    void MapGlassFrame(Design shape)
-    {
-        if(shape==Design.MapGlassRear)
-        {
-            foreach(int x in new[]{1,23,55,87,119,151,183,215,247,254})
-                Box(x,x+2,1,5,0,96);
-            // Keep the sill and roof rail as physical casters. The
-            // narrow glazing strips stay in the fitted camera artwork.
-            Box(1,256,1,5,0,2);
-            Box(1,256,1,5,94,96);
-            return;
-        }
-        float inset=shape==Design.MapGlassLeft?7:5;
-        foreach(int d in new[]{1,23,46,66})Box(inset,inset+3,d,d+3,0,58);
-        Box(inset,inset+3,1,69,0,2);
-        Box(inset,inset+3,1,69,56,58);
-    }
-
     void MapGlassFixture(Design shape)
     {
         if(shape==Design.MapGlassPlanter)

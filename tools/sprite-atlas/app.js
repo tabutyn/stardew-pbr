@@ -12,7 +12,8 @@ btn('close',()=>$('dialog').close());
 (async()=>{
 let {records:maps,frames:F,art,actors,library,stats,meshes,hash}=JSON.parse(new TextDecoder().decode(await unzip(DATA)));
 const byName=new Map(maps.map(m=>[m.n,m])),colors=['#aebcb9','#2be0f4','#bd75fa','#ffd354','#ffac69','#8ba6cc','#96de86','#ae8563'],terrainRoles=['Ground','Base','Wall','Crest'];
-const layerLabels=['Stairs','Other layer','Logic','Boulder'],labels=[...terrainRoles,...layerLabels];
+const layerLabels=['Stairs','Other layer','Logic','Boulder'],roomLabels=['Floor','Trim','Fixture','Surface','Overlay','Empty'],labels=[...terrainRoles,...layerLabels,...roomLabels];
+colors.push('#c99448','#92694c','#248a7c','#85a1c7','#7e92b5','#cdd2d0');
 const sources={'Native':'#41cda6','Registered':'#fbd478','Snapshot':'#6be4ce','Candidate':'#dfadfc','My group':'#ff8870'};
 const L='sprite-atlas-v1',caches=new Map,pixels=new Map;
 let notes=[];try{notes=JSON.parse(localStorage.getItem(L)||'[]')}catch{}
@@ -30,12 +31,17 @@ const pos=(p,M=m)=>[(p%M.N)%M.w,Math.floor((p%M.N)/M.w)], xy=(p,M=m)=>pos(p,M).j
 function prep(M){
  if(M.N)return;
  M.N=M.w*M.h;M.r=M.roles.map(bytes);M.parts=new Map(M.outTiles.map(a=>[a[1]*M.N+a[0],a]));M.anims=new Map(M.anim.map(([l,p,...fs])=>[l*M.N+p,fs]));
+ if(M.roomRoles)for(const [role,cells] of Object.entries(M.roomRoles)){
+   const index=labels.indexOf(role);
+   for(const k of cells)M.r[Math.floor(k/M.N)][k%M.N]=index;
+ }
  M.all=M.names.map((v,l)=>l);M.background=M.all.filter(l=>/^Back\d*$/.test(M.names[l]));M.visible=M.all.filter(l=>/^(Back|Front|AlwaysFront|Buildings)/.test(M.names[l]));
 }
 /*SCULPT*/
 /*ORBIT*/
 function role(k,M=m){
  let l=Math.floor(k/M.N);let r=M.r[l][k%M.N],f=tile(k,M);
+ if(M.roomRoles&&r)return r;
  const assigned=orbit.role(f,M,l);
  if(assigned!=null)return assigned;
  if(f.kind==='Flight'||f.r==='Stairs')return 4;
@@ -288,8 +294,8 @@ function updateItems(){
    const visible=entries.filter(x=>cats.has(x));
    return visible.length?'<optgroup label="'+name+'">'+visible.map(x=>option(x,x)).join('')+'</optgroup>':''
  };
- $('filter').innerHTML=option('All','All tiles')+options('Terrain roles',terrainRoles)+options('Other content',layerLabels);
- if(terrainRoles.slice(1).some(x=>cats.has(x))){
+ $('filter').innerHTML=option('All','All tiles')+(m.interior?options('Room sprites',['Wall',...roomLabels]):options('Terrain roles',terrainRoles))+options('Other content',layerLabels);
+ if(!m.interior&&terrainRoles.slice(1).some(x=>cats.has(x))){
    const checks=['Stacked cliff layers','Different cliff IDs','No cliff placement','Placed heights differ'];
    $('filter').insertAdjacentHTML('beforeend','<optgroup label="Checks">'+checks.map(x=>option(x,x)).join('')+'</optgroup>');
  }
@@ -568,7 +574,8 @@ function showTerrain(f,M,k){
  const pane=$('wirepanel');
  const placed=M.published?.get(k);
  const id=placed?.panels?placed.family+'#'+placed.body:f.f+'#'+f.i;
- let owner=M.groups.find(g=>g.a?.whole&&g.keys.includes(k));
+ const room=orbit.hosted&&M.interior&&M.visible.includes(Math.floor(k/M.N));
+ let owner=!room&&M.groups.find(g=>g.a?.whole&&g.keys.includes(k));
  // Flat ground is a template. Cache the decoded geometry per sprite,
  // separately from the same ID's unmodified cliff body.
  const flat=orbit.role(f,M,Math.floor(k/M.N))===0||
@@ -577,13 +584,18 @@ function showTerrain(f,M,k){
  const shape=TILE_MODELS[flat?'plane':id];
  let key=flat?'ground:'+id:shape?id:'';
  if(cave)key='cave:'+cave;
+ if(room)key='room:'+id;
  if(owner)key='object:'+M.n+':'+k;
- const canEdit=orbit.hosted&&!owner&&!flat&&id===f.f+'#'+f.i&&TILE_MODELS[id]&&terrainRoles.includes(f.r)&&f.r!=='Ground'&&!f.empty&&M.route!=='Mine';
+ const canEdit=!room&&orbit.hosted&&!owner&&!flat&&id===f.f+'#'+f.i&&TILE_MODELS[id]&&terrainRoles.includes(f.r)&&f.r!=='Ground'&&!f.empty&&M.route!=='Mine';
  if(!owner&&key)key+=':'+sculpt.version()+':'+getArt(f)+':'+(M.placementBuild??'')+':'+k+':'+M.n;
  if(pane.dataset.key===key)return;
  sculpt.clear();
  const token=++loadNo;
  pane.dataset.key=key;currentMesh=null;
+ if(M.interior&&!orbit.hosted){
+  pane.classList.remove('enlarged');
+  pane.innerHTML='<div class="eyebrow sectiontitle">3D model</div><div class="zero">Open the hosted Sprite Atlas to see this room sprite in 3D.</div>';return
+ }
  if(!key){
   pane.classList.remove('enlarged');
   pane.innerHTML='<div class="eyebrow sectiontitle">3D wireframe</div><div class="zero">'+(M.route==='Mine'?'This layer is paint or a prop. Select Terrain to inspect the underlying surface.':'This layer has no independent terrain surface.')+'</div>';return
@@ -594,7 +606,7 @@ function showTerrain(f,M,k){
  '<div id="meshbox"><canvas id="model" aria-label="Rotatable 3D wireframe" tabindex="0" title="Drag to rotate · Scroll to zoom · Double-click to reset"></canvas></div>'+
  '<div class="row spread wirefoot"><span id="metrics"></span><span>Drag to rotate · Scroll to zoom</span></div>';
  const studio=textured?sculpt.preview($('model'),M,k):null;
- if(studio){$('model').setAttribute('aria-label','Textured terrain model');$('model').dataset.textured='true'}
+ if(studio){$('model').setAttribute('aria-label',room?'Textured room sprite':'Textured terrain model');$('model').dataset.textured='true'}
  btn('homeMesh',studio?studio.home:homeView);
  if(canEdit)btn('editMesh',()=>sculpt.open(f,M,k));
  else btn('expandMesh',()=>{let big=pane.classList.toggle('enlarged');$('expandMesh').textContent=big?'Close':'Expand';if(!studio)renderModel()});
@@ -602,6 +614,7 @@ function showTerrain(f,M,k){
   pane.querySelector('.wirefoot').lastElementChild.outerHTML='<button id="wholeLink">Open '+esc(owner.label)+' ↗</button>';
   btn('wholeLink',()=>openObject(M,owner))
  }
+ if(room){$('metrics').textContent='Loading sprite…';return}
  const data=owner?unzip(SHAPES[owner.a.shape]).then(unpackModel):sculpt.wire(f,id,cave,flat,M,k);
  data.then(([v,i])=>{
  if(token!==loadNo||!pane.isConnected)return;

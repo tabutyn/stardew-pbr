@@ -7,20 +7,9 @@ internal sealed partial class Builder
     internal static Structure? FitWizardFixture(Sprite sprite,Cutout art,byte[] paint)
     {
         int w=sprite.Width,h=sprite.Height;
-        if(WizardRoomArt.Trim(sprite.Design) && w==16 && h>=32)
-            return FitWizardTrim(sprite.Design,h,paint);
-        if(sprite.Design==Design.MapWizardRoomBasementWall)
-            return FitWizardBasementWall(w,h,paint);
         if(sprite.Design==Design.MapWizardRoomLadder && w==16 && h==48 &&
             sprite.Level==WizardRoomArt.BasementLadderLift)
             return FitWizardLadder(w,h,paint);
-        if(sprite.Design==Design.MapWizardRoomBasementFront)
-        {
-            const int frontDepth=4;
-            var front=new Builder();
-            front.Box(0,w,0,frontDepth,0,h-WizardRoomArt.BasementFrontTop-frontDepth);
-            return front.SkinMeasuredFurniture(w,h,frontDepth,paint);
-        }
         int depth=(sprite.Design,w,h) switch
         {
             (Design.MapWizardRoomCauldron,48,48)=>28,
@@ -149,41 +138,6 @@ internal sealed partial class Builder
             left=right;
         }
         return builder.SkinMeasuredFurniture(width,height,back,paint);
-    }
-
-    static Structure FitWizardBasementWall(int width,int height,byte[] paint)
-    {
-        const int thickness=3;
-        var builder=new Builder();
-        var tops=new int[width];
-        for(int x=0;x<width;x++)
-        {
-            int first=0;
-            while(first<height && paint[first*width+x]==0)first++;
-            tops[x]=height-first-thickness;
-        }
-        // Cap breaks are read from the painted plank wall. Adjacent
-        // columns share a wall plane and a single plumb foundation.
-        for(int left=0;left<width;)
-        {
-            int top=tops[left],right=left+1;
-            while(right<width && tops[right]==top)right++;
-            if(top>0)builder.Box(left,right,0,thickness,0,top);
-            left=right;
-        }
-        return builder.SkinMeasuredFurniture(width,height,thickness,paint);
-    }
-
-    static Structure FitWizardTrim(Design design,int height,byte[] paint)
-    {
-        const int wallHeight=12;
-        int depth=height-wallHeight;
-        var builder=new Builder();
-        var (start,end)=WizardRoomArt.TrimEdges(design);
-        // The repeated along-wall tiles paint a horizontal cap above a
-        // plumb room-facing side, including the basement's wider edge.
-        builder.Box(start,end,0,depth,0,wallHeight);
-        return builder.SkinMeasuredFurniture(16,height,depth,paint);
     }
 
     static bool WizardShelf(int w,int h,int depth,float shelfTop,int x,int d,int z,int row,bool display)

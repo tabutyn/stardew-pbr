@@ -236,7 +236,19 @@ nom=FromCells(SpriteTile.Get(new(f.f,f.i)).Cell);fit=FromCells(cell.Cell);
 }
 if(active>=0)outTiles.Add(new object?[]{p,active,nom,fit,MathF.Round(offset*128)/128,variant,mask,cell.Asset==null?null:cell.Asset.Key.Family+"#"+cell.Asset.Key.Id});
 }
-records.Add(new{n,w,h,names,anim,layers,roles,route,reserved,outTiles,surveyed,datum,floorLayer});
+bool interior=!underground && InteriorFrame.Applies(map,n);
+Dictionary<string,List<int>>? roomRoles=null;
+if(interior)
+{
+    roomRoles=new();
+    var (_,room)=InteriorFrame.Layout(map,n);
+    foreach(var part in room.Pieces)
+    {
+        if(!roomRoles.TryGetValue(part.Role,out var cells))roomRoles[part.Role]=cells=new();
+        cells.Add((names.IndexOf(part.Layer)*h+part.Y)*w+part.X);
+    }
+}
+records.Add(new{n,w,h,interior,roomRoles,names,anim,layers,roles,route,reserved,outTiles,surveyed,datum,floorLayer});
 Console.WriteLine($"{n}\t{route}\t{w}x{h}\t{reserved}\t{outTiles.Count}");
 }
 static void Main(string[] args){

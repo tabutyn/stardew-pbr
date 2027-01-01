@@ -37,7 +37,7 @@ internal static class SaloonArt
     internal static bool Primary(string texture)=>GuildArt.Sheet(texture);
     internal static bool Secondary(string texture)=>
         texture.Replace((char)92,'/').Equals("maps/towninterior_2",StringComparison.OrdinalIgnoreCase);
-    internal static bool Model(Design model)=>Builder.Room(model)?.Saloon==true;
+    internal static bool Model(Design model)=>model==Design.MapSaloonWall || Builder.Room(model)?.Saloon==true;
 
     internal static bool WallTile(int tile,bool secondary)
     {
@@ -51,7 +51,7 @@ internal static class SaloonArt
     }
 
     internal static bool Tile(Design model,int tile,bool secondary)=>
-        Builder.Room(model)?.Tile?.Invoke(tile,secondary)==true;
+        model==Design.MapSaloonWall?WallTile(tile,secondary):Builder.Room(model)?.Tile?.Invoke(tile,secondary)==true;
     internal static bool Fixture(Design model)=>Builder.Room(model)?.Appliance==true;
 
     internal static bool JukeboxInk(int u,int v)
@@ -81,11 +81,6 @@ internal static class SaloonArt
 
 internal sealed partial class Builder
 {
-    void MapSaloonWall()
-    {
-        Box(0,128,2,7,0,48);
-    }
-
     void MapSaloonCounter()
     {
         Box(2,190,4,23,0,4);

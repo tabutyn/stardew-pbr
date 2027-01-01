@@ -45,11 +45,19 @@ dotnet tools/world-audit/bin/Release/net8.0/WorldAudit.dll "$content" --interior
 node tools/sprite-atlas/check-interiors.cjs rooms.tsv 47831
 ```
 
-The scanner checks the installed room inventory by sheet family, map properties and special shared-sheet inputs. It lists standalone renovation and spouse fragments separately. The chamber uses a terrain mesh. A fixtures entry uses registered models, which can include their own wall geometry. The ordinary terrain scan covers the separate mine layouts.
+The scanner identifies rooms from installed sheet families, map properties and shared-sheet inputs. It includes renovation and spouse fragments. The separate terrain scan covers the mine layouts. The room scan checks source coverage in the full embedded library, then replays the first animation frame of each native stamp. For every distinct source and placement role it renders an isolated view and checks ownership. Completely transparent stamps and translucent overlays are counted separately.
 
-The report counts joined wall spans, trim owners, fixture owners, physical model triangles and ground patches. Cutaway trim can have a painted cap without a physical wall. GameRaised and OrbitRaised count visible surface samples above two world units at the game angle and at an oblique angle. Both views must reuse the scene and see relief. The FarmHouse also checks the connected rear wall, side masks, open floor, entry and upgraded kitchen runs.
+**Walls** counts individual upright sprite placements. **Trim** counts perimeter pieces, including cutaways. **WallSeams** compares adjacent wallpaper vertices in world space. **WallFeet** checks the last opaque wallpaper row against a floor tile. **ExposedFloorPixels** counts the visible floor samples below those rows, checking their height, normal, visibility and published triangles. **GameRaised** and **OrbitRaised** count surface samples above two units in the two cameras. The base FarmHouse has 30 wall sprites, 47 wallpaper seams and ten foot contacts with 480 exposed floor pixels. The upgraded layouts also check kitchen fixtures.
 
-The second command renders every reported asset through the hosted Atlas and compares the counts and geometry fingerprint. This includes ground corners, painted and physical model vertices, placement information and pixel owners. Both checks use installed maps and first animation frames. They do not load a player save or certify every inferred wall visually.
+The second command renders each reported map through the hosted Atlas and compares its counts and geometry fingerprint. The fingerprint includes source IDs and layers, ground corners, model vertices, shadow participation, placements and pixel owners. The checks use installed maps. They cannot certify the visual interpretation of every tile or the state of a renovated player save.
+
+### Rebuilding the interior library
+
+Run the offline extraction after changing source coverage or trim geometry. Use the same runtime as the scanner. Rebuild the mod, WorldAudit and Sprite Atlas afterward so all three embed the new library. Regenerate the Atlas bundle to refresh the room role lists. Keep installed textures and generated HTML local.
+
+```sh
+dotnet tools/world-audit/bin/Release/net8.0/WorldAudit.dll "$content" --bake-interiors src/Content/RoomSprites.bin.gz
+```
 
 ## Reading the results
 

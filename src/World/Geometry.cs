@@ -102,7 +102,7 @@ internal readonly record struct Proxy(Sprite Art,Form Form,float Front,float Dep
         for(int i=0;i<sprites.Length;i++)
         {
             var s=sprites[i];
-            if(s.Design==Design.None || s.Width is <2 or >512 || s.Height is <2 or >512)continue;
+            if(s.Design is Design.None or Design.RoomWall || s.Width is <2 or >512 || s.Height is <2 or >512)continue;
             int depth=Designs.Depth(s.Design,s.Width,s.Height,s.Depth);
             var key=(s.Design,s.Width,s.Height,depth,s.Sections,s.Turn);
             if(!cache.TryGetValue(key,out var mesh))

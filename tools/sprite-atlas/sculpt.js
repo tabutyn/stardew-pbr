@@ -212,6 +212,13 @@ const sculpt=(()=>{
        }
        view.width=w;view.height=h;
        view.dataset.ready=String(epoch);view.dataset.model=frame.actual;
+       const role=response.headers.get('X-Role');
+       if(role&&!settings&&view===$('model')){
+         const count=Number(response.headers.get('X-Triangles'));
+         $('metrics').textContent=role+' · '+fmt(count)+' triangles';
+         $('aside').querySelector('.tileTitle h2').textContent='#'+tile(k,M).i+' · '+role;
+         if(!count)$('metrics').textContent=role==='Overlay'?'Translucent paint on the underlying surface':'Transparent sprite · no solid pixels'
+       }
        if(changed)changed(frame.actual,frame.bounds[0]<=frame.bounds[2]);
        color()
      }catch(e){
