@@ -128,9 +128,14 @@ internal sealed unsafe partial class ShadowDevice : IDisposable
             return id>=0?id:throw new InvalidOperationException(symbol);
         }
     }
+    sealed class TextureMemoryException:InvalidOperationException
+    {
+        internal TextureMemoryException():base("Shadow GL error 0x505 (out of memory)") { }
+    }
     void CheckError()
     {
         uint code=error();
+        if(code==0x505)throw new TextureMemoryException();
         if(code!=0)throw new InvalidOperationException($"Shadow GL error 0x{code:x}");
     }
     void Bind(IndexedModel model)

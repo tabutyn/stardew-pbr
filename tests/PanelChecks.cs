@@ -107,7 +107,25 @@ internal static class PanelChecks
                 else unlit++;
             }
             check(lit>unlit,"the front-facing run receives hearth light across adjacent floor texels");
+            int tested=0,missed=0;
+            gpu.AuditSurfaceReuse=(pass,row,prior,full)=>
+            {
+                if(pass!="direct")return;
+                for(int k=0;k<prior.Length;k++)
+                {
+                    tested++;
+                    if(prior[k]!=full[k])missed++;
+                }
+            };
+            var fire=packet.Fixtures.Last();
+            foreach(var placement in new[]{right,left,right})
+            {
+                packet.Begin(scene,new[]{Farmer(141),placement},w,h,default,Sky.At(720,1140,1200,0,0).Inside(),default,Vector3.UnitZ,true);
+                packet.Fixtures.Add(fire);
+                gpu.Composite(packet,new(target));
+            }
+            check(tested>0 && missed==0,$"disjoint furniture and actor updates match full direct lighting on {tested} sides ({missed} differences)");
         }
-        finally{gpu.AuditPanelSides=null;RenderSettings.Current=previous;}
+        finally{gpu.AuditSurfaceReuse=null;gpu.AuditPanelSides=null;RenderSettings.Current=previous;}
     }
 }

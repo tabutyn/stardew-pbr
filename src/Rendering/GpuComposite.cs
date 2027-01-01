@@ -146,12 +146,13 @@ internal sealed unsafe partial class ShadowDevice
         }
         else bindTexture(Texture,image.Id);
         if(image.W==w && image.H==h)return;
-        image.W=w;image.H=h;
         ((delegate* unmanaged<uint,int,int,int,int,int,uint,uint,void*,void>)gl.Get("TexImage2D"))
             (Texture,0,depth?0x8CAC:image.Binary?0x8229:image.Scalar?0x822E:image.Pair?0x8230:(image.Half || image==cursorFilm || image==cursorChart || image==cursorOdd || image==cursorEven || image==occlusionMap || image==spread || image==outgoing || image==nearBounce ||
                 image==intervalsA || image==intervalsB || image==resolved ||
                 image==scattered || image==directionsA || image==directionsB || image==resolvedDirection || image==nearDirection || image==ceilingMap || image==ceilingScratch || image==roomRoutes || image==roomReflect)?0x881A:0x8814,w,h,0,depth?Depth:image.Scalar?0x1903u:image.Pair?0x8227u:RGBA,Float,null);
+        // A failed allocation must not masquerade as a valid cache hit.
         CheckError();
+        image.W=w;image.H=h;
     }
     void Complete()
     {
@@ -295,11 +296,27 @@ internal sealed unsafe partial class ShadowDevice
         var send=(delegate* unmanaged<uint,int,int,int,int,int,uint,uint,void*,void>)gl.Get("TexSubImage2D");
         int packed=0;
         strips.Clear();
-        // A single orphaned upload feeds all strips. A full rebuild or a
-        // large dirty area goes straight from the original CPU cache.
-        int budget=(4<<20)/sizeof(Receiver);
-        if(!full && packedReceivers.Length==0)packedReceivers=new Receiver[budget];
-        store(0x0CF2,width);
+        // Stream even a large scroll through bounded, orphaned batches.
+        // Passing an overflow rectangle as a CPU pointer can synchronize
+        // with GPU work that is still using the destination texture.
+        int budget=Math.Max(data.Width,(4<<20)/sizeof(Receiver));
+        if(!full && packedReceivers.Length<budget)packedReceivers=new Receiver[budget];
+        void FlushStrips()
+        {
+            if(packed==0)return;
+            if(staging==0){uint id;generate(1,&id);staging=id;}
+            bind(UnpackBuffer,staging);
+            try
+            {
+                stagingPeak=Math.Max(stagingPeak,packed*sizeof(Receiver));
+                fixed(Receiver* p=packedReceivers)upload(UnpackBuffer,packed*sizeof(Receiver),p,0x88E0);
+                foreach(var (x,y,w,h,offset) in strips)
+                    send(Texture,0,x*Receiver.Texels,y,w*Receiver.Texels,h,RGBA,Float,(void*)(offset*sizeof(Receiver)));
+            }
+            finally {bind(UnpackBuffer,0);}
+            packed=0;strips.Clear();
+        }
+        store(0x0CF2,full?width:0);
         // The CPU cache is circular. Split a dirty rectangle only where
         // it wraps. Keep the GPU texture in camera order for all shaders.
         void Send(Receiver* origin,int x,int y,int w,int h)
@@ -314,16 +331,19 @@ internal sealed unsafe partial class ShadowDevice
                     int sx=y<data.Height?(x+i+data.HeadX)%data.Width:x+i;
                     int cols=Math.Min(w-i,data.Width-sx);
                     var first=origin+sy*data.Width+sx;
-                    if(!full && packed+cols*rows<=budget)
+                    if(full)send(Texture,0,(x+i)*Receiver.Texels,y,cols*Receiver.Texels,rows,RGBA,Float,first);
+                    else for(int row=0;row<rows;)
                     {
-                        strips.Add((x+i,y,cols,rows,packed));
-                        for(int r=0;r<rows;r++)
+                        if(packed+cols>budget)FlushStrips();
+                        int count=Math.Min(rows-row,(budget-packed)/cols);
+                        strips.Add((x+i,y+row,cols,count,packed));
+                        for(int r=0;r<count;r++)
                         {
-                            new ReadOnlySpan<Receiver>(first+r*data.Width,cols).CopyTo(packedReceivers.AsSpan(packed));
+                            new ReadOnlySpan<Receiver>(first+(row+r)*data.Width,cols).CopyTo(packedReceivers.AsSpan(packed));
                             packed+=cols;
                         }
+                        row+=count;
                     }
-                    else send(Texture,0,(x+i)*Receiver.Texels,y,cols*Receiver.Texels,rows,RGBA,Float,first);
                     i+=cols;
                 }
                 h-=rows;y+=rows;
@@ -365,19 +385,7 @@ internal sealed unsafe partial class ShadowDevice
             }
         }
         store(0x0CF2,0);
-        if(packed>0)
-        {
-            if(staging==0){uint id;generate(1,&id);staging=id;}
-            bind(UnpackBuffer,staging);
-            try
-            {
-                stagingPeak=Math.Max(stagingPeak,packed*sizeof(Receiver));
-                fixed(Receiver* p=packedReceivers)upload(UnpackBuffer,packed*sizeof(Receiver),p,0x88E0);
-                foreach(var (x,y,w,h,offset) in strips)
-                    send(Texture,0,x*Receiver.Texels,y,w*Receiver.Texels,h,RGBA,Float,(void*)(offset*sizeof(Receiver)));
-            }
-            finally {bind(UnpackBuffer,0);}
-        }
+        FlushStrips();
         if(lastField==null)lastField=new(data);
         else lastField.SetTarget(data);
         revision=data.Revision;
@@ -432,7 +440,9 @@ internal sealed unsafe partial class ShadowDevice
         ((delegate* unmanaged<uint,void>)gl.Get("Disable"))(0x0B71);
         use(composite);
         int width=data.Width*Receiver.Texels;
+        long transferStart=Ticks();
         UploadReceivers(data);
+        ReceiverUploadMs=Elapsed(transferStart);
         void Set(int i,Image image){Unit(i);bindTexture(Texture,image.Id);}
         Set(1,sunLand.Depth);Set(2,sunPose.Samples);Set(3,lampLand.Depth);Set(4,lampPose.Samples);Set(5,fixedLamps.Depth);
         var a=sunLand.Sun?.Views[0].Matrix??default;
@@ -541,6 +551,14 @@ internal sealed unsafe partial class ShadowDevice
     }
     void Output(GpuFrame data,Targets targets)
     {
+        // Until here every atlas, buffer and target belongs to this context.
+        // Order the first write to MonoGame's shared textures after its
+        // previous sample, leaving private shadow and probe work independent.
+        if(incomingFence!=0)
+        {
+            Wait(incomingFence);
+            incomingFence=0;
+        }
         // The full-screen triangle uses gl_VertexID alone. An enabled
         // array without a mesh buffer is invalid on core GL at title.
         if(!gl.Legacy)((delegate* unmanaged<uint,void>)gl.Get("DisableVertexAttribArray"))(0);
@@ -601,21 +619,36 @@ internal sealed unsafe partial class ShadowDevice
         flush();return sync;
     }
     void Wait(nint sync){wait(sync,0,ulong.MaxValue);release(sync);}
+    nint incomingFence;
+    static long Ticks()=>System.Diagnostics.Stopwatch.GetTimestamp();
+    static double Elapsed(long start)=>(Ticks()-start)*1000d/System.Diagnostics.Stopwatch.Frequency;
+    internal double ReceiverUploadMs {get;private set;}
+    internal double ContextInMs {get;private set;}
+    internal double ContextOutMs {get;private set;}
+    internal double QueryPollMs {get;private set;}
+    internal double PresentationMs {get;set;}
     internal void Composite(GpuFrame data,Targets targets)
     {
-        var incoming=gl.Shared?Signal():0;
+        long start=Ticks();
+        incomingFence=gl.Shared?Signal():0;
         gl.Begin();
+        ContextInMs=Elapsed(start);
         nint outgoing=0;
         try
         {
-            if(incoming!=0)Wait(incoming);
             if(data.Menu!=null)MenuPass(data,targets);else Shading(data,targets);
         }
         finally
         {
-            try{if(gl.Shared)outgoing=Signal();}
+            start=Ticks();
+            try
+            {
+                if(incomingFence!=0){release(incomingFence);incomingFence=0;}
+                if(gl.Shared)outgoing=Signal();
+            }
             finally{gl.End();}
             if(outgoing!=0)Wait(outgoing);
+            ContextOutMs=Elapsed(start);
         }
     }
     void ReleaseImages(Image[] images)

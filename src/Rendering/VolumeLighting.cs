@@ -174,6 +174,7 @@ internal sealed unsafe partial class ShadowDevice
         ResetLocal();
         planeRow=volumePass=volumeWarm=receiveRow=returnFramesLeft=0;volumeReady=false;
         gatheredLayout=-1;gatheredCycle=-1;
+        siteCost=typicalGather=localCharge=deferredMs=0;
         gatherCost=LastReturnMs=0;sliceBudget=4;
         gridEpoch++;VolumeGpuMs=null;VolumeCycleMs=null;
     }
@@ -211,7 +212,17 @@ internal sealed unsafe partial class ShadowDevice
             VolumeBind(12,pages[level+1]);
         }
         number(V("stage"),3);
-        int count=PaceVolume?TraceRows(Page,planeRow,roomReturn?PlaneCost(level):stripCost[level],volumeReady?GlobalBudget:5):Page-planeRow;
+        int count=Page-planeRow;
+        if(PaceVolume)
+        {
+            double rate=roomReturn?PlaneCost(level):stripCost[level];
+            count=TraceRows(Page,planeRow,rate,volumeReady?GlobalBudget:5);
+            if(!roomReturn && patches!=null && volumeReady && rate>0)
+            {
+                int normal=TraceRows(Page,planeRow,rate,sliceBudget);
+                deferredMs=Debt(deferredMs,normal,count,rate);
+            }
+        }
         BeginPlaneTime(level,count);
         DrawProbe(0,offset+planeRow,AtlasWidth,count,-1,output);
         planeRow+=count;
@@ -249,10 +260,14 @@ internal sealed unsafe partial class ShadowDevice
     }
     bool descending;
     internal int GridProgress=>volumePass;
+    sealed class RetrySurfaceUpload:Exception { }
     void UpdateVolume(GpuFrame data,bool active,bool changed)
     {
         cameraReady=false;
+        localCharge=0;
+        long queryStart=Ticks();
         CollectGridTimes();
+        QueryPollMs=Elapsed(queryStart);
         // Static node positions cover the whole captured region, including
         // the off-camera halo. Never use the moving display rectangle as bounds.
         if(!active || !data.Scale.Calibrated || data.Landscape.Length==0)

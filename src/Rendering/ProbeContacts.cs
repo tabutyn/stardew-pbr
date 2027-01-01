@@ -39,10 +39,14 @@ internal sealed partial class ProbeSolids
         ChangedMin=Vector3.Min(ChangedMin,p);
         ChangedMax=Vector3.Max(ChangedMax,p);
     }
-    void Include(ModelInstance part)
+    internal readonly List<(Vector3 Low,Vector3 High)> Swept=new();
+    void Include(PoseSites group)
     {
-        Include(part.Model.Min+part.Offset);
-        Include(part.Model.Max+part.Offset);
+        var part=group.Model;
+        var a=Vector3.Min(part.Model.Min+part.Offset,group.Low);
+        var b=Vector3.Max(part.Model.Max+part.Offset,group.High);
+        Include(a);Include(b);
+        Swept.Add((a,b));
     }
 
     // Panel visibility uses the voxel contacts, which can be smaller
@@ -199,6 +203,7 @@ internal sealed partial class ProbeSolids
         if(moving!=null && !NewPose(data) && fixture==lamp && gain==power)return false;
         ChangedMin=new(float.PositiveInfinity);ChangedMax=new(float.NegativeInfinity);
         PanelMin=FurnitureMin=ChangedMin;PanelMax=FurnitureMax=ChangedMax;
+        Swept.Clear();
         PoseOnly=moving!=null && fixture==lamp && gain==power;
         Epoch++;
         addingLive=true;
@@ -214,7 +219,7 @@ internal sealed partial class ProbeSolids
         }
         retired.Clear();
         foreach(var entry in resident)
-            if(entry.Value.Seen!=Epoch){Include(entry.Value.Model);retired.Add(entry.Key);}
+            if(entry.Value.Seen!=Epoch){Include(entry.Value);retired.Add(entry.Key);}
         RemoveRetired();
         bool relight=fixture!=lamp || power!=gain;
         if(relight)Retire(lampSites);
@@ -233,7 +238,6 @@ internal sealed partial class ProbeSolids
             bool anchored=enclosed && body.Prop!=null && !body.IsFarmer && !body.IsCarried && !body.IsHeldTool;
             drawing.Id=anchored?-Math.Abs(drawing.Id):Math.Abs(drawing.Id);
             if(anchored)PanelProps++;
-            Include(item);
             drawing.Model=item;
             resident.Add(body,drawing);
             var m=item.Model;
@@ -243,6 +247,7 @@ internal sealed partial class ProbeSolids
                 Raster((verts[ix[i]]+shift),(verts[ix[i+1]]+shift),
                     (verts[ix[i+2]]+shift),-1,body);
             CompleteArt(body,scene.ActorSupport(body));
+            Include(drawing);
             PanelChange(drawing);
             Links.Touch(drawing.Low,drawing.High,Epoch);
         }
@@ -255,6 +260,7 @@ internal sealed partial class ProbeSolids
                     Panel(panel,scene.PanelHeight,lamp);
             Links.Touch(drawing.Low,drawing.High,Epoch);
         }
+        ReserveGrowth();
         return true;
     }
 }
@@ -307,6 +313,7 @@ internal sealed unsafe partial class ShadowDevice
     readonly record struct Inputs(bool Cursor,Vector3 Source,float CursorGain,float CursorSize,Sky Sky,Vector3 Ambient,int Lamps,int ShadowPasses,ModelInstance[] Bodies,int Indirect,bool Shadows,bool Powered,bool Relief,int Occlusion);
     Inputs lastInputs;
     readonly List<Emitter> previousFixtures=new();
+    readonly List<(int Land,int Moving,float Weight)> previousSlots=new();
     internal static bool ReachesChange(Vector3 p,float reach,Vector3 lo,Vector3 hi)
     {
         if(lo.X>hi.X)return false;
@@ -323,7 +330,14 @@ internal sealed unsafe partial class ShadowDevice
         int count=0;
         void Visit(Vector3 p,float r,bool changed)
         {
-            if(!changed && !(moved && data.Shadows && ReachesChange(p,r,map.ChangedMin,map.ChangedMax)))return;
+            if(!changed)
+            {
+                if(!moved || !data.Shadows || !ReachesChange(p,r,map.ChangedMin,map.ChangedMax))return;
+                bool near=false;
+                foreach(var pair in map.Swept)
+                    if(ReachesChange(p,r,pair.Low,pair.High)){near=true;break;}
+                if(!near)return;
+            }
             var area=new Vector3(p.X,p.Y,MathF.Abs(r)+1);
             if(dirtyLamps.AsSpan(0,count).Contains(area))return;
             if(count==dirtyLamps.Length)Array.Resize(ref dirtyLamps,count*2);
@@ -333,9 +347,19 @@ internal sealed unsafe partial class ShadowDevice
             inputs.CursorSize!=lastInputs.CursorSize || inputs.CursorGain!=lastInputs.CursorGain;
         if(lastInputs.Cursor && cursor)Visit(lastInputs.Source,134,true);
         if(inputs.Cursor)Visit(inputs.Source,134,cursor);
+        // Compare each light and both atlas slots, including the fade.
+        // A changing slot invalidates both old and new projected footprints.
         bool lamps=inputs.Lamps!=lastInputs.Lamps;
-        if(lamps)foreach(var e in previousFixtures)if(!e.Ceiling)Visit(e.Point,e.Reach,true);
-        foreach(var e in data.Fixtures)if(!e.Ceiling)Visit(e.Point,e.Reach,lamps);
+        for(int i=0;i<Math.Max(previousFixtures.Count,data.Fixtures.Count);i++)
+        {
+            bool old=i<previousFixtures.Count,now=i<data.Fixtures.Count;
+            bool changed=lamps && (!old || !now || previousFixtures[i]!=data.Fixtures[i] ||
+                i>=previousSlots.Count || i>=sentLights.Count || previousSlots[i]!=(sentLand[i],sentMoving[i],sentWeights[i]));
+            if(changed && old && !previousFixtures[i].Ceiling)
+                Visit(previousFixtures[i].Point,previousFixtures[i].Reach,true);
+            if(now && !data.Fixtures[i].Ceiling)
+                Visit(data.Fixtures[i].Point,data.Fixtures[i].Reach,changed);
+        }
         // The moving depth atlas crops to its casters. A different crop
         // can shift filtered depth even at an unchanged pose. Refresh its
         // projected footprint too, including the floor below tall bodies.
@@ -377,16 +401,18 @@ internal sealed unsafe partial class ShadowDevice
     // Two alternating sheets share the irradiance targets. Grow in sizeable
     // multiples on wide maps, otherwise each entered column can discard a
     // full texture. Keep the smaller room footprint after a map change.
+    bool compactSheets;
+    internal bool CompactSheets=>compactSheets;
     int Capacity(int need,int previous,int block,bool wide,bool same)
     {
         if(same && previous>=need)return previous;
         int extra=0;
-        if(wide && GridBudget>(512L<<20))
+        if(!compactSheets && wide && GridBudget>(512L<<20))
         {
             // For a large streaming window allow for a quarter-step zoom out
             // on a roomy device. Bound extra space for either staging sheet.
-            int reserve=same && previous>0?20:56;
-            extra=GridBudget>(1536L<<20)?Math.Min(need/2,block*reserve):Math.Min(need/5,block*18);
+            int reserve=same && previous>0?16:44;
+            extra=GridBudget>(1536L<<20)?Math.Min(need*7/25,block*reserve):Math.Min(need/6,block*16);
         }
         return Math.Max(need,Math.Min(TextureLimit,(need+extra+block-1)/block*block));
     }
@@ -406,7 +432,12 @@ internal sealed unsafe partial class ShadowDevice
             seed=new(){Id=target.Id,W=target.W,H=target.H,Scalar=target.Scalar};
             target.Id=0;target.W=target.H=0;
         }
-        Allocate(target,width,height,false);
+        try {Allocate(target,width,height,false);}
+        catch
+        {
+            if(grow)DiscardImage(seed!);
+            throw;
+        }
         if(seed!=null && initialized>0)
         {
             initialized=Math.Min(initialized,height);
@@ -529,7 +560,7 @@ internal sealed unsafe partial class ShadowDevice
         sheet.Revision=geometryRevision;
         // Seed both versions while building a large world. On the first
         // moving frame the back sheet only needs changes since this epoch.
-        if(paged && full && sheet==primary && pinned==null && GridBudget>(1536L<<20) &&
+        if(!compactSheets && paged && full && sheet==primary && pinned==null && GridBudget>(1536L<<20) &&
             VolumeBytes+2L*(4L*solids.W*solids.H+16L*sheet.Paint.W*rows+8L*sheet.Light.W*rows)<GridBudget)
         {
             SheetRows(secondary.Solids,solids.W,solids.H,h,solids,0,0,map.NewerRow);
@@ -705,7 +736,15 @@ internal sealed unsafe partial class ShadowDevice
             }
             else runs.Add(new(first,row-first,mode));
         }
-        GatherRuns(map,paired);
+        if(PaceVolume && patches!=null && runs.Count!=0)
+        {
+            int sites=ScheduledSites(map);
+            BeginPlaneTime(LocalGather,sites);
+            GatherRuns(map,paired);
+            EndPlaneTime();
+            localCharge=siteCost*sites;
+        }
+        else GatherRuns(map,paired);
         map.FinishReturns();
         pendingBlock=null;
         gatheredRegion=map.Region;
@@ -728,6 +767,11 @@ internal sealed unsafe partial class ShadowDevice
                 ReturnRows(rows,gatherCost,GlobalBudget);
             int end=PaceVolume?Math.Min(receiveRow+rows,map.Rows):
                 map.Rows<=512?map.Rows:Math.Min(receiveRow+ReceiveBatch,map.Rows);
+            if(PaceVolume && !roomReturn && patches!=null && gatherCost>0)
+            {
+                int normal=Math.Min(map.Rows-receiveRow,ReturnRows(map.Rows>512?16:48,gatherCost,sliceBudget));
+                deferredMs=Debt(deferredMs,normal,end-receiveRow,gatherCost);
+            }
             if(end>receiveRow)
             {
                 if(PaceVolume)BeginPlaneTime(-1,end-receiveRow);
@@ -743,6 +787,21 @@ internal sealed unsafe partial class ShadowDevice
         if(full || partial)PublishLinks();
         gatheredCycle=VolumeIterations;
         receiveRow=0;
+    }
+
+    // Opt-in parity checks redraw only the same frozen frame. Read back in
+    // strips to avoid creating a second full-size CPU atlas for the test.
+    internal Action<string,int,Vector4[],Vector4[]>? AuditSurfaceReuse {get;set;}
+    void CheckReuse(string pass,Image target,int rows,Action<int,int> redraw)
+    {
+        if(AuditSurfaceReuse is not {} inspect)return;
+        for(int y=0;y<rows;y+=96)
+        {
+            int h=Math.Min(96,rows-y);
+            var cached=ReadLight(target,target.W,h,y);
+            redraw(y,h);
+            inspect(pass,y,cached,ReadLight(target,target.W,h,y));
+        }
     }
 
     void LightSurfaces(GpuFrame data,ProbeRegion region,Inputs inputs,bool stagger)
@@ -773,7 +832,25 @@ internal sealed unsafe partial class ShadowDevice
             data.Moving.Length==data.WindowActors.Length;
         current=sheet;
         int before=baseSites.H;
-        UploadSheet(map,sheet);
+        try {UploadSheet(map,sheet);}
+        catch(TextureMemoryException) when(!compactSheets && map.Sparse)
+        {
+            // Retry once without speculative storage. A pinned solve cannot
+            // outlive its sheets. Retain the CPU contacts, including poses,
+            // and restart from a complete snapshot at the selected quality.
+            compactSheets=true;
+            foreach(var version in new[]{primary,secondary})
+            {
+                DiscardImage(version.Paint);DiscardImage(version.Solids);DiscardImage(version.Light);
+                version.Source=null;version.Revision=-1;version.Epoch=0;
+            }
+            foreach(var target in new[]{baseSites,directSites,incomingSites,nextIncoming})
+                DiscardImage(target);
+            ResetGrid();
+            linkReady=false;panelRevision=-1;
+            MeasureVolume();
+            throw new RetrySurfaceUpload();
+        }
         directChanged|=baseSites.H!=before;
         TransferMs=Clock()-RegionMs-PoseMs;
         localSun&=baseSites.H==before && !hasGel && !spectral;
@@ -822,12 +899,20 @@ internal sealed unsafe partial class ShadowDevice
                 }
             }
             partial&=!moved || lo.X<=hi.X;
-            SendLightChanges(map,partial?lights:-1);
-            triple(P("dirtyMin"),lo.X,lo.Y,lo.Z);
+            // Separate old and new models in XY. The larger box still
+            // bounds the outgoing pass and remains the single-caster path.
+            bool separate=partial && moved && map.Swept.Count>1;
+            SendLightChanges(map,partial?lights:-1,separate?data:null);
+            triple(P("dirtyMin"),separate?float.MaxValue:lo.X,lo.Y,lo.Z);
             triple(P("dirtyMax"),hi.X,hi.Y,hi.Z);
             DrawProbe(0,0,baseSites.W,map.Rows,3,baseSites,hasGel?gelSites:spectral?sunFilter:null,
                 hasGel && spectral?sunFilter:null);
-            if(lights>InlineLamps){Unit(15);bindTexture(Texture,finishes.Id);}
+            if(partial && AuditSurfaceReuse!=null)
+            {
+                number(P("dirtyCount"),-1);
+                CheckReuse("direct",baseSites,map.Rows,(y,h)=>DrawProbe(0,y,baseSites.W,h,3,baseSites));
+            }
+            if(separate || lights>InlineLamps){Unit(15);bindTexture(Texture,finishes.Id);}
             if(partial)for(int i=0;i<lights;i++)
             {
                 // Include the whole vertical extent in the outgoing return.
@@ -849,6 +934,8 @@ internal sealed unsafe partial class ShadowDevice
         if(directChanged)
         {
             previousFixtures.Clear();previousFixtures.AddRange(data.Fixtures);
+            previousSlots.Clear();
+            for(int i=0;i<sentLights.Count;i++)previousSlots.Add((sentLand[i],sentMoving[i],sentWeights[i]));
         }
         lastInputs=inputs;
         bool reuse=continued && !panels && !stagger && !ReturnPending && lo.X<=hi.X;
@@ -876,6 +963,11 @@ internal sealed unsafe partial class ShadowDevice
         BindReturn();
         number(V("stage"),6);
         DrawProbe(0,0,sheet.Light.W,map.Rows,-1,sheet.Light,directSites);
+        if(reuse && AuditSurfaceReuse!=null)
+        {
+            V3("exchangeMin",Vector3.One);V3("exchangeMax",Vector3.Zero);
+            CheckReuse("outgoing",sheet.Light,map.Rows,(y,h)=>DrawProbe(0,y,sheet.Light.W,h,-1,sheet.Light,directSites));
+        }
         VolumeBind(15,null);VolumeBind(6,null);
         VolumeBind(4,sheet.Light);
         if(StartingSweep && !stagger){pinned=sheet;solving=region;}

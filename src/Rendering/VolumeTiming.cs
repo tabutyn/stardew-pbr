@@ -40,7 +40,27 @@ internal sealed unsafe partial class ShadowDevice
         return Math.Max(stripCost[level],planeCosts[volumePass]);
     }
     internal static double RoomBudget(double budget)=>Math.Max(3.4,budget-.6);
-    double GlobalBudget=>roomReturn && volumeReady?RoomBudget(sliceBudget):sliceBudget;
+    // Local paint, a completed SH block and global transport share the
+    // presentation deadline. Charge this frame's actual submitted sites at
+    // the measured cost per site. Repay work on quieter frames. Never
+    // reduce angular resolution, omit a row, or delay a local publication.
+    const int LocalGather=-2;
+    double siteCost,typicalGather,localCharge,deferredMs;
+    // Keep at most one frame of debt. A full last strip has no deferred
+    // rows. Don't manufacture a backlog from the unused tail of a page.
+    internal static double Debt(double prior,int normal,int actual,double rate)
+        =>Math.Clamp(prior+(normal-actual)*rate,0,4);
+    internal static double SharedBudget(double budget,double typical,double charge)
+        =>Math.Clamp(budget+typical-charge,budget*.35,budget*1.35);
+    double GlobalBudget
+    {
+        get
+        {
+            var target=roomReturn && volumeReady?RoomBudget(sliceBudget):sliceBudget;
+            return PaceVolume && volumeReady && patches!=null
+                ?SharedBudget(target,typicalGather+deferredMs,localCharge):target;
+        }
+    }
 
     internal double LastReturnMs {get;private set;}
     // Direct shadows and one due local update always come first. Only
@@ -69,6 +89,7 @@ internal sealed unsafe partial class ShadowDevice
     }
     void BeginPlaneTime(int level,int rows)
     {
+        if(level==LocalGather && rows==0)return;
         if(probeTimer==0)return;
         if(level>=0 && StartingSweep)gridStarted=Stopwatch.GetTimestamp();
         if(!freeQueries.TryPop(out uint q))
@@ -101,6 +122,14 @@ internal sealed unsafe partial class ShadowDevice
             freeQueries.Push(gridQueries.Dequeue().Query);
             if(stamp.Epoch!=gridEpoch)continue;
             double cost=ns/1e6/stamp.Count;
+            if(stamp.Level==LocalGather)
+            {
+                if(stamp.Count==0)continue;
+                siteCost=siteCost==0?cost:.75*siteCost+.25*cost;
+                // A large arrival is a spike, not a new frame budget.
+                typicalGather=.92*typicalGather+.08*Math.Min(6,ns/1e6);
+                continue;
+            }
             if(stamp.Level<0)
             {
                 LastReturnMs=ns/1e6;

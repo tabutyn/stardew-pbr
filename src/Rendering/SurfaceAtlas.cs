@@ -76,7 +76,10 @@ internal sealed partial class ProbeSolids
         fixedPages=new List<int>?[((X+Block-1)/Block)*((Y+Block-1)/Block)];
         Sparse=(long)X*Y*Z>1000000;
         used=Sparse?((BX*BY*((Z+7)/8)+Width-1)/Width)*Width:X*Y*Z;
-        Cells=new float[((used+Width-1)/Width)*Width];
+        // At least one occupied eight-deep brick per floor tile is common.
+        // Avoid successively copying the entire index while rasterising it.
+        int floor=Sparse && !enclosed?Math.Min(8*region.Width*region.Height,4*1024*1024):0;
+        Cells=new float[((used+floor+Width-1)/Width)*Width];
         Move(objects,region);
     }
 
@@ -121,13 +124,18 @@ internal sealed partial class ProbeSolids
         {
             // Demand edges are aligned to whole bricks. Keep a partially
             // captured brick until the last of its map cells has left.
-            int count=BX*BY*((Z+7)/8);
-            for(int i=0;i<count;i++)
+            // Only columns in the retiring footprint can own a brick.
+            // Visiting the perimeter avoids a full 3-D scan on every shift.
+            for(int y=retained.Top>>3;y*8<retained.Bottom;y++)
+            for(int x=retained.Left>>3;x*8<retained.Right;x++)
             {
-                if(Cells[i]==0)continue;
-                int x=i%BX*8,y=i/BX%BY*8;
-                if(x<region.Right && y<region.Bottom && x+8>region.Left && y+8>region.Top)continue;
-                bricks.Push((int)Cells[i]);Cells[i]=0;Mark(i);
+                if(x*8<region.Right && y*8<region.Bottom && x*8+8>region.Left && y*8+8>region.Top)continue;
+                for(int z=0;z*8<Z;z++)
+                {
+                    int i=x+BX*(y+BY*z);
+                    if(Cells[i]==0)continue;
+                    bricks.Push((int)Cells[i]);Cells[i]=0;Mark(i);
+                }
             }
         }
         if(!enclosed && TryImport(objects))
@@ -137,7 +145,11 @@ internal sealed partial class ProbeSolids
         }
         var grid=lattice;
         int area=region.Width*region.Height;
-        Ensure(area*(enclosed?2:1));
+        // On large outdoor maps reserve native paint slots once during
+        // initial rasterisation. Streamed chunks still grow on demand.
+        bool streaming=Sparse && !enclosed && !speculative && area>=262144;
+        if(streaming && retained==default && (region.Width<X || region.Height<Y))reserveGrowth=true;
+        Ensure(streaming && Count==0?Math.Max(area,Math.Min(3*area,2097152)):area*(enclosed?2:1));
         foreach(var part in objects)
         {
             var m=part.Model;
@@ -163,6 +175,21 @@ internal sealed partial class ProbeSolids
         }
         retained=default;
         FixedCount=Count;
+    }
+
+    bool reserveGrowth;
+    void ReserveGrowth()
+    {
+        if(!reserveGrowth)return;
+        reserveGrowth=false;
+        // Include live geometry in the high water mark. Growing first
+        // against just the ground can strand another large array when
+        // the first crowded page arrives.
+        int extra=Math.Min(Count*7/25,720896);
+        int target=(Count+extra+Row-1)/Row*Row*4;
+        if(PaintData.Length<target)Array.Resize(ref PaintData,target);
+        int reserve=Math.Min(used/3,4096*Width)/Width*Width;
+        if(used+reserve>Cells.Length)Array.Resize(ref Cells,used+reserve);
     }
 
     // A table of 8^3 bricks avoids reserving empty air above a large map.
@@ -192,7 +219,8 @@ internal sealed partial class ProbeSolids
     {
         if(speculative && required>524288)throw new OperationCanceledException();
         if(4*required<=PaintData.Length)return;
-        int rows=Math.Max((required+Row-1)/Row,PaintData.Length/(Row*4)*5/4);
+        int old=PaintData.Length/(Row*4);
+        int rows=Math.Max((required+Row-1)/Row,reserveGrowth && old<2048?old*8/5:old*5/4);
         Array.Resize(ref PaintData,4*Row*rows);
     }
     // Linked hits retain crossing sheets and the surface underneath a moving

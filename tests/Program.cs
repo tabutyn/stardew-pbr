@@ -29,7 +29,7 @@ if(args.Contains("--panel-check"))
     return;
 }
 
-if(args.Contains("--gpu-check"))
+if(args.Contains("--gpu-check") || args.Contains("--frame-check"))
 {
     var failures=new List<string>();
     void Audit(bool ok,string label)
@@ -39,7 +39,7 @@ if(args.Contains("--gpu-check"))
         Console.WriteLine("FAIL "+label);
     }
     TriangleChecks.Hardware(Audit);
-    CompositeChecks.Hardware(Audit,false,timings:args.Contains("--timings"));
+    CompositeChecks.Hardware(Audit,false,timings:args.Contains("--timings"),framesOnly:args.Contains("--frame-check") && !args.Contains("--gpu-check"));
     if(failures.Count>0)throw new Exception(string.Join(Environment.NewLine,failures));
     return;
 }

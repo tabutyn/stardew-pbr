@@ -55,6 +55,15 @@ void main(){
 
     // Noncontiguous surface addresses can share a single upload and draw.
     // Batch only rows with identical eligibility and history destinations.
+    int ScheduledSites(ProbeSolids map)
+    {
+        int n=0;
+        foreach(var run in runs)
+        for(int row=run.First;row<run.First+run.Count;row++)
+        for(int word=0;word<ProbeSolids.Row/64;word++)
+            n+=BitOperations.PopCount(map.ReturnMask(row,word,run.Mode!=12));
+        return n;
+    }
     void GatherRuns(ProbeSolids map,int paired)
     {
         if(runs.Count==0)return;

@@ -159,6 +159,11 @@ internal static class ProbeChecks
         check(firstPose.Length>0 && pages.ActiveCount==beforeMove+256 &&
             firstPose.Select(i=>pages.PaintData[i*4]).SequenceEqual(poseData),
             "an arriving wall keeps existing outdoor actors at their original addresses");
+        var warmer=new ProbeSolids(sparse,instances,outdoors,new(16,0,32,32));
+        warmer.Prefetch(instances,default)!.GetAwaiter().GetResult();
+        warmer.Move(instances,new(0,0,32,32));
+        check(warmer.ImportedStrips==1 && warmer.ActiveCount==sites.Ceiling,
+            "map-edge warm-up prepares the exposed direction before the first step");
         var reversed=new ProbeSolids(sparse,instances,outdoors,new(0,0,16,32));
         reversed.Prefetch(instances,Vector2.UnitX)!.GetAwaiter().GetResult();
         var different=new ProbeRegion(8,0,24,24);
@@ -360,6 +365,12 @@ internal static class ProbeChecks
         check(missed==0 && clear>10000,"67 overlapping and clipped lamps cover every changed half-pixel with clean ground left over");
         footprints.Build(317,87,ReadOnlySpan<Vector3>.Empty);
         check(footprints.Pixels.All(v=>v==0),"retired light footprints clear before the next draw");
+        var noon=Vector3.Normalize(new Vector3(1,0,1));
+        footprints.Shadow(new(32,16,0),new(38,24,12),noon,0,1,true);
+        footprints.Shadow(new(260,16,0),new(270,24,14),noon,0,1,true);
+        bool Marked(int x)=>footprints.Pixels[x/8+2*footprints.Width]>0;
+        check(Marked(18) && Marked(32) && Marked(244) && Marked(268) && !Marked(140),
+            "separated casters cover both solar projections without relighting the gap");
         var overhead=new Emitter(new(48,36,66),Vector3.One,144){Ceiling=true};
         var secondPanel=overhead with {Point=new(140,36,66)};
         var hearth=new Emitter(new(23,87,12),Vector3.One,96){Hearth=true};
@@ -448,6 +459,12 @@ internal static class ProbeChecks
             ProbeQuality.Standard.PageBytes+ProbeQuality.Standard.HistoryBytes==265814016,
             "texture dimension and memory guards use 64-bit peak sizes including both histories");
 
+        check(ShadowDevice.Debt(0,8,4,.5)==2 && ShadowDevice.Debt(2,8,12,.5)==0 &&
+            ShadowDevice.Debt(0,8,1,1)==4 && ShadowDevice.Debt(0,1,1,1)==0,
+            "scheduled probe work is repaid by row cost and never counts the tail twice");
+        check(ShadowDevice.SharedBudget(4,2,2)==4 && ShadowDevice.SharedBudget(4,2,60)>1 &&
+            ShadowDevice.SharedBudget(4,2,60)<2 && ShadowDevice.SharedBudget(4,2,0)>4,
+            "heavy local returns leave progress for global rows and quiet frames repay the work");
         double budget=4;
         for(int i=0;i<20;i++)budget=ShadowDevice.NextBudget(budget,28);
         check(budget==4 && ShadowDevice.NextBudget(budget,450)==budget &&

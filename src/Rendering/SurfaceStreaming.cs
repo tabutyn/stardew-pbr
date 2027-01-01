@@ -12,30 +12,57 @@ internal sealed partial class ProbeSolids
     ModelInstance[]? preparedFor;
     internal int ImportedStrips {get;private set;}
     bool stopPreparing;
-    internal long PreparedBytes=>upcoming is {IsCompletedSuccessfully:true} t?t.Result?.Storage??0:0;
+    Task<ProbeSolids?>? following;
+    ProbeRegion second;
+    static long Prepared(Task<ProbeSolids?>? job)=>job is {IsCompletedSuccessfully:true}?job.Result?.Storage??0:0;
+    internal long PreparedBytes=>Prepared(upcoming)+Prepared(following);
+    ProbeRegion Strip(ProbeRegion b,Vector2 heading)
+    {
+        if(Math.Abs(heading.X)>=Math.Abs(heading.Y))
+            return heading.X>0?b with {Left=b.Right,Right=Math.Min(X,b.Right+Block)}:
+                b with {Left=Math.Max(0,b.Left-Block),Right=b.Left};
+        return heading.Y>0?b with {Top=b.Bottom,Bottom=Math.Min(Y,b.Bottom+Block)}:
+            b with {Top=Math.Max(0,b.Top-Block),Bottom=b.Top};
+    }
+
     internal Task? Prefetch(ModelInstance[] objects,Vector2 heading)
     {
-        if(stopPreparing || enclosed || !Sparse || heading==default || sourcePages==null ||
-            upcoming is {IsCompleted:false} || (long)BX*BY*((Z+7)/8)>2097152)return upcoming;
-        var b=Region;
-        ProbeRegion next;
-        if(Math.Abs(heading.X)>=Math.Abs(heading.Y))
-            next=heading.X>0?b with {Left=b.Right,Right=Math.Min(X,b.Right+Block)}:
-                b with {Left=Math.Max(0,b.Left-Block),Right=b.Left};
-        else
-            next=heading.Y>0?b with {Top=b.Bottom,Bottom=Math.Min(Y,b.Bottom+Block)}:
-                b with {Top=Math.Max(0,b.Top-Block),Bottom=b.Top};
-        if(next.Width<=0 || next.Height<=0 || next.Width*next.Height>98304 ||
-            requested==next && preparedFor==objects)return upcoming;
-        requested=next;preparedFor=objects;
-        var g=lattice;var source=scene;var index=sourcePages;
-        // Do not capture the resident atlas in the worker. A warp can
-        // release the old world even while a strip finishes.
-        upcoming=Task.Run<ProbeSolids?>(()=>
+        if(stopPreparing || enclosed || !Sparse || sourcePages==null ||
+            upcoming is {IsCompleted:false} || following is {IsCompleted:false} ||
+            (long)BX*BY*((Z+7)/8)>2097152)return upcoming;
+        // At a map boundary only one direction on that axis can grow.
+        // Start there during warm-up instead of waiting for the first move.
+        if(heading==default)
         {
-            try { return new ProbeSolids(g,objects,source,next,false,index); }
+            if(upcoming!=null)return upcoming;
+            if(Region.Left>0 && Region.Right==X)heading=-Vector2.UnitX;
+            else if(Region.Right<X && Region.Left==0)heading=Vector2.UnitX;
+            else if(Region.Top>0 && Region.Bottom==Y)heading=-Vector2.UnitY;
+            else if(Region.Bottom<Y && Region.Top==0)heading=Vector2.UnitY;
+            else return null;
+        }
+        var next=Strip(Region,heading);
+        int area=next.Width*next.Height;
+        if(area<=0 || area>98304)return upcoming;
+        var g=lattice;var source=scene;var index=sourcePages;
+        // Bound both workers together. The second page covers successive
+        // demand changes during acceleration and a zoom change on a turn.
+        Task<ProbeSolids?> Prepare(ProbeRegion strip)=>Task.Run<ProbeSolids?>(()=>
+        {
+            try { return new ProbeSolids(g,objects,source,strip,false,index); }
             catch(OperationCanceledException) { return null; }
         });
+        if(requested!=next || preparedFor!=objects)
+        {
+            requested=next;preparedFor=objects;
+            upcoming=Prepare(next);following=null;
+        }
+        if(following==null)
+        {
+            second=Strip(next,heading);
+            int extra=second.Width*second.Height;
+            if(extra>0 && extra+area<=98304)following=Prepare(second);
+        }
         return upcoming;
     }
 
@@ -45,7 +72,7 @@ internal sealed partial class ProbeSolids
         if(upcoming.IsFaulted || upcoming.IsCanceled || upcoming.Result==null)
         {
             _=upcoming.Exception;
-            stopPreparing=true;upcoming=null;
+            stopPreparing=true;upcoming=following=null;preparedFor=null;
             return false;
         }
         var old=retained;var page=upcoming.Result;
@@ -66,7 +93,9 @@ internal sealed partial class ProbeSolids
             Add(Cell(xy%X,xy/X,z),page.PaintData[i],page.PaintData[i+1],page.PaintData[i+2],(int)d.Y,xy,z);
         }
         ImportedStrips++;
-        upcoming=null;preparedFor=null;requested=default;
+        upcoming=following;following=null;
+        requested=upcoming!=null?second:default;
+        if(upcoming==null)preparedFor=null;
         return true;
     }
 }
