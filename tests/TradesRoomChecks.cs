@@ -28,12 +28,10 @@ internal static class TradesRoomChecks
         Structure? Fitted(Design design,int w,int h)
         {
             var sprite=new Sprite(Kind.Prop,0,0,w,h,Design:design);
-            var art=new Cutout(w/2,h,w,h);
             var paint=new byte[w*h];
             Array.Fill(paint,(byte)1);
             var site=Array.Find(TradesRoomArt.Smith,t=>t.Model==design && t.Width*16==w && t.Height*16==h);
-            return Builder.FitBlacksmithFixture(sprite,new MapWindow(site.X*16,site.Y*16,w,h),
-                art,Builder.Make(design,w,h,24),paint);
+            return Builder.FitBlacksmithFixture(sprite,new MapWindow(site.X*16,site.Y*16,w,h),paint);
         }
         bool At(Structure mesh,int x,int d,float z)=>mesh.BlocksColumn(x,mesh.Depth-1-d,z,z);
         var fittedForge=Fitted(Design.MapTradeForge,64,96)!;

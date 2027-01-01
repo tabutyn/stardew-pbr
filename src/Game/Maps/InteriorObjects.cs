@@ -83,11 +83,14 @@ internal sealed partial class MapBuildings
             string atlas=IndoorWall.AtlasKey(sheet.ImageSource);
             if(RoomDrawing.For(atlas,stride) is { } drawings)RegisterDrawings(map,sheet,drawings);
             if(!Builder.Stamps.Any(g=>g.Key.Columns==stride && g.Key.Sheet==atlas))continue;
-            bool Has(int x,int y,int id)
+            xTile.Tiles.TileSheet? Source(RoomKey key)=>
+                key.Sheet==atlas && key.Columns==stride?sheet:map.TileSheets.FirstOrDefault(other=>
+                    key.Columns==other.SheetWidth && IndoorWall.AtlasKey(other.ImageSource)==key.Sheet);
+            bool Has(int x,int y,int id,xTile.Tiles.TileSheet owner)
             {
                 foreach(var layer in layers)
                     if((uint)x<layer.LayerWidth && (uint)y<layer.LayerHeight &&
-                        layer.Tiles[x,y] is { } t && t.TileSheet==sheet && t.TileIndex==id)return true;
+                        layer.Tiles[x,y] is { } t && t.TileSheet==owner && t.TileIndex==id)return true;
                 return false;
             }
             foreach(var layer in layers)
@@ -97,12 +100,12 @@ internal sealed partial class MapBuildings
                 if(layer.Tiles[x,y] is not { } t || t.TileSheet!=sheet)continue;
                 bool Available(Builder.RoomProfile profile)
                 {
-                    for(int v=0;v<profile.Height/16;v++)
-                    for(int u=0;u<profile.Width/16;u++)
+                    foreach(var (u,v,key) in profile.Parts())
                     {
-                        int id=profile.Stamp(u,v);
-                        if(!Has(x+u,y+v,id) || Match(sheet.ImageSource,x+u,y+v,(x+u)*16,(y+v)*16,
-                            (id%stride)*16,(id/stride)*16,16,16)!=null)return false;
+                        int id=key.Tile;
+                        if(Source(key) is not { } owner || !Has(x+u,y+v,id,owner) ||
+                            Match(owner.ImageSource,x+u,y+v,(x+u)*16,(y+v)*16,
+                            (id%key.Columns)*16,(id/key.Columns)*16,16,16)!=null)return false;
                     }
                     return true;
                 }
@@ -111,8 +114,8 @@ internal sealed partial class MapBuildings
                     // A single bank terminates against a wall. Never
                     // reinterpret a damaged freestanding rack as a half.
                     if(source.Id==Design.RoomSingleAisle && (plan==null ||
-                        !plan.Caps.ContainsKey((x+1,y)) || Has(x+1,y,1863)))continue;
-                    bool Member(int u,int v,int tile)=>Has(x+u,y+v,tile);
+                        !plan.Caps.ContainsKey((x+1,y)) || Has(x+1,y,1863,sheet)))continue;
+                    bool Member(int u,int v,int tile)=>Has(x+u,y+v,tile,sheet);
                     var profile=source.Id switch {
                         Design.RoomOakBookcase=>Builder.Shelving(source,Member),
                         Design.RoomShortAisle or Design.RoomLongAisle or Design.RoomLowAisle or Design.RoomSingleAisle=>Builder.Stocked(source,Member),
@@ -155,9 +158,8 @@ internal sealed partial class MapBuildings
             }
             IEnumerable<(int,int,RoomKey)> Stamps()
             {
-                for(int y=0;y<profile.Height/16;y++)
-                for(int x=0;x<profile.Width/16;x++)
-                    yield return (site.Left+x*16,site.Top+y*16,profile.Origin!.Value with {Tile=profile.Stamp(x,y)});
+                foreach(var (x,y,key) in profile.Parts())
+                    yield return (site.Left+x*16,site.Top+y*16,key);
             }
             if(Stamps().Any(claimed.Contains))continue;
             claimed.UnionWith(Stamps());
@@ -167,7 +169,15 @@ internal sealed partial class MapBuildings
                 for(int x=site.Left;x<site.Right;x+=16)
                     surfaces[(x,site.Top+row*16)]=(site.Fixture,profile.Surface+lift);
             fixtureLift[site.Fixture]=lift;
-            RegisterPart(site,layers,sheet,(u,v,id)=>id==profile.Stamp(u,v) || profile.Overlay?.Invoke(u,v,id)==true);
+            if(profile.Layers==null)
+                RegisterPart(site,layers,sheet,(u,v,id)=>id==profile.Stamp(u,v) || profile.Overlay?.Invoke(u,v,id)==true);
+            else
+                foreach(var group in profile.Layers.GroupBy(m=>(m.Source.Sheet,m.Source.Columns)))
+                {
+                    var owner=group.Key==(profile.Origin!.Value.Sheet,sheet.SheetWidth)?sheet:
+                        map.TileSheets.First(s=>group.Key==(IndoorWall.AtlasKey(s.ImageSource),s.SheetWidth));
+                    RegisterPart(site,layers,owner,(u,v,id)=>group.Any(m=>m.X==u && m.Y==v && m.Source.Tile==id));
+                }
         }
     }
 }

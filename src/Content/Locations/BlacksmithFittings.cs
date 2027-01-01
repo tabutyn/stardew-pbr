@@ -2,15 +2,11 @@ namespace StardewPBR;
 
 internal sealed partial class Builder
 {
-    internal static Structure? FitBlacksmithFixture(Sprite sprite,MapWindow area,Cutout art,Structure template,byte[] paint)
+    internal static Structure? FitBlacksmithFixture(Sprite sprite,MapWindow area,byte[] paint)
     {
         var model=sprite.Design;
         int width=sprite.Width,height=sprite.Height;
         if(!TradesRoomArt.MatchesSite(TradesRoomArt.Smith,sprite,area))return null;
-        uint Ink(int x,int y)=>art.Pixel(sprite.X+x,sprite.Y+y);
-        if((model,width,height)==(Design.MapTradeBed,32,64))
-            return FitBed(new(new(23,43,21,CarvedFoot:true),width,Ink),template,paint);
-
         // Only the native Blacksmith sites have these dimensions. The
         // bait-shop variants retain their independent stock profiles.
         int depth=(model,width,height) switch

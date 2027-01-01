@@ -5,17 +5,30 @@ namespace StardewPBR;
 internal sealed partial class Builder
 {
     internal delegate Structure? RoomFit(Sprite sprite,Cutout art,byte[] mask);
+    internal readonly record struct RoomLayer(int X,int Y,RoomKey Source);
     internal sealed record RoomProfile(Design Id,int Width,int Height,int Depth,Action<Builder> Template,
         RoomFit? Fit=null,Func<int,bool,bool>? Tile=null,bool Raised=false,bool Appliance=false,
         RoomKey? Origin=null,int Lift=0,int Surface=0,bool Tabletop=false,
         int[]? Pattern=null,BookcaseLayout? Shelf=null,bool Freestanding=false,bool Mounted=false,
         int SurfaceRow=0,int SurfaceRows=1,RoomMotif? Motif=null,
-        Func<int,int,int,bool>? Overlay=null,Func<uint,bool>? FloorMark=null)
+        Func<int,int,int,bool>? Overlay=null,Func<uint,bool>? FloorMark=null,RoomLayer[]? Layers=null)
     {
         internal bool Saloon=>Tile!=null;
         internal bool Shared=>Origin!=null;
-        internal int Stamp(int x,int y)=>Pattern!=null?Pattern[y*(Width/16)+x]:
+        internal int Stamp(int x,int y)=>Layers!=null?Layers.First(m=>m.X==x && m.Y==y).Source.Tile:Pattern!=null?Pattern[y*(Width/16)+x]:
             Origin!.Value.Tile+x+Origin.Value.Columns*y;
+        // Most assemblies have one source per cell. A complete layered
+        // drawing can require several sources in the same cell and mix sheets.
+        internal IEnumerable<RoomLayer> Parts()
+        {
+            if(Layers!=null)return Layers;
+            return Rectangle();
+        }
+        IEnumerable<RoomLayer> Rectangle()
+        {
+            for(int y=0;y<Height/16;y++)
+            for(int x=0;x<Width/16;x++)yield return new(x,y,Origin!.Value with {Tile=Stamp(x,y)});
+        }
         internal bool Owns(int u,int v)
         {
             if(Motif==null || Origin is not { } key)return true;
@@ -161,7 +174,15 @@ internal sealed partial class Builder
         Town(Design.RoomNotice,720,2,1,2,b=>b.Notice()) with {Mounted=true},
         Manor(Design.MapManorPrize,16,48,16),
         Manor(Design.MapManorLost,16,48,16),
-        Manor(Design.MapManorBed,32,64,34),
+        Bedding(Design.RoomCarvedBed,358),
+        Bedding(Design.RoomGoldBed,354),
+        Bedding(Design.RoomRedBed,352),
+        Bedding(Design.RoomGreenBed,418),
+        Bedding(Design.RoomJadeBed,422),
+        Bedding(Design.RoomShortBed,358,wideFeet:true),
+        Bedding(Design.RoomShortRedBed,352,wideFeet:true),
+        Bedding(Design.RoomDoubleBed,803,wideFeet:true,wide:true),
+        Bedding(Design.RoomWideBed,352,wide:true),
         Town(Design.RoomRedSettee,554,2,3,24,b=>b.RolledSettee(false)) with {Freestanding=true},
         Town(Design.RoomTuftedSofa,556,3,2,16,b=>b.TuftedSofa(48)) with {Freestanding=true},
         Town(Design.RoomLongTuftedSofa,556,4,2,16,b=>b.TuftedSofa(64)) with

@@ -49,9 +49,11 @@ if(interiors)Console.Error.WriteLine($"Checked {RoomChecks.Panels} wall tiles in
 if(interiors)Console.Error.WriteLine($"Checked {FixtureChecks.Rigid} rigid silhouettes including {FixtureChecks.Shifted} shifted for clearance");
 if(interiors)Console.Error.WriteLine($"Checked {FixtureChecks.Inspected} fixture placements, {FixtureChecks.Pixels} source pixels including {FixtureChecks.Underpaint} floor pixels, {FixtureChecks.WallHits} wall intersections and {FixtureChecks.FixtureHits} fixture intersections");
 if(interiors)Console.Error.WriteLine($"Checked {RoomChecks.Fitted} connected fixtures and {RoomChecks.FixturePixels} painted contacts");
+if(interiors)Console.Error.WriteLine($"Checked {RoomChecks.LayeredInk} source colors on {RoomChecks.LayeredObjects} layered fixtures");
 if(interiors)Console.Error.WriteLine($"Checked {RoomChecks.Sources} distinct source sprites and {RoomChecks.Views} isolated views");
+failed+=FixtureChecks.WallHits+FixtureChecks.FixtureHits;
 Console.Error.WriteLine($"Checked {maps.Count} layouts, "+(interiors?$"{rooms} interior inputs, ":"")+$"{failed} failures");
-return failed==0 && FixtureChecks.WallHits+FixtureChecks.FixtureHits==0 && maps.Count>0 && (!interiors || rooms>0)?0:1;
+return failed==0 && maps.Count>0 && (!interiors || rooms>0)?0:1;
 
 void Audit(string path,xTile.Map map)
 {

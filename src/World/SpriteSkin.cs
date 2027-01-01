@@ -285,7 +285,7 @@ internal static class SpriteSkin
                 proxies[id]=proxy with {Mesh=libraryFitting,Depth=libraryFitting.RearDepth};
                 continue;
             }
-            if(workshop && art!=null && Builder.FitScienceFixture(sprite,frame,id,art,template,mask) is { } scienceFitting)
+            if(workshop && art!=null && Builder.FitScienceFixture(sprite,frame,id,art,mask) is { } scienceFitting)
             {
                 proxies[id]=proxy with {Mesh=scienceFitting,Depth=scienceFitting.RearDepth};
                 continue;
@@ -311,7 +311,7 @@ internal static class SpriteSkin
                 proxies[id]=proxy with {Mesh=greenhouseFitting,Depth=greenhouseFitting.RearDepth};
                 continue;
             }
-            if(trades && art!=null && Builder.FitBlacksmithFixture(sprite,frame.Area,art,template,mask) is { } smithFitting)
+            if(trades && art!=null && Builder.FitBlacksmithFixture(sprite,frame.Area,mask) is { } smithFitting)
             {
                 proxies[id]=proxy with {Mesh=smithFitting,Depth=smithFitting.RearDepth};
                 continue;

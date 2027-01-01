@@ -20,8 +20,6 @@ internal static class ScienceRoomArt
             new[]{1144,1176}),
         new(Design.MapScienceWalls,16,13,8,3,
             new[]{1,2,3,41,43,256,288,1076,1077,2121},new[]{1181,1182,1183,1213,1214,1215}),
-        new(Design.MapScienceBed,2,2,2,4,new[]{324,325,356,357,422,423,320,321},new[]{1191,1192}),
-        new(Design.MapScienceBed,19,2,3,4,new[]{739,740,741,771,772,773,352,353,384,385,804,836,320,321,868},Array.Empty<int>()),
         new(Design.MapScienceBench,8,3,2,3,new[]{677,678,709,710,875,876},new[]{283,286,315,318,347,350}),
         new(Design.MapScienceTall,6,1,2,4,new[]{154,186,218},new[]{1157,1189,1132,1163,1195}),
         new(Design.MapScienceTall,27,6,3,3,new[]{569,570,600,601,602,632,633,634},Array.Empty<int>()),
@@ -59,7 +57,7 @@ internal static class ScienceRoomArt
         656 or 657 or 1122 or 1123 or >=1063 and <=1067 or >=1095 and <=1099 or >=1127 and <=1131;
 
     internal static bool Model(Design model)=>model is Design.MapScienceWalls or Design.MapScienceCounter or
-        Design.MapScienceLab or Design.MapScienceLabSide or Design.MapScienceBench or Design.MapScienceBed or
+        Design.MapScienceLab or Design.MapScienceLabSide or Design.MapScienceBench or
         Design.MapScienceShelf or Design.MapScienceTall or Design.MapScienceTable or Design.MapScienceSeat;
 }
 
@@ -77,20 +75,6 @@ internal sealed partial class Builder
         Turn(24,10,3,3,8,(19,.92f),(22,1),(27,.28f));
         Box(47,63,8,19,19,23);
         Box(50,59,10,17,23,26);
-    }
-
-    void MapScienceBed()
-    {
-        foreach(int x in new[]{2,26})
-        {
-            Box(x,x+4,1,6,0,8);
-            Box(x,x+4,25,29,0,8);
-        }
-        Box(2,30,1,29,7,12);
-        Box(3,29,2,28,12,17);
-        Box(2,30,27,30,7,28);
-        Box(1,31,0,4,5,20);
-        Box(6,26,20,26,16,20);
     }
 
     void MapScienceStore(bool solid)

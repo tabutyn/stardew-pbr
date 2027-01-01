@@ -761,6 +761,10 @@ internal static partial class RoomFinish
                 if(top && z==cap-1)return Ink(x,32-cap-1-d);
                 if(z<4)return Ink(design==Design.RoomBureau?4:2,Math.Min(30,31-z));
                 return Ink(Math.Clamp(3+d,3,28),z>=cap-1?31-cap:design==Design.RoomBureau?19:24);
+            case Design.RoomCarvedBed or Design.RoomGoldBed or Design.RoomRedBed or Design.RoomGreenBed or
+                Design.RoomJadeBed or Design.RoomShortBed or Design.RoomShortRedBed or
+                Design.RoomDoubleBed or Design.RoomWideBed:
+                return BedFinish(art,point,normal);
             case Design.RoomNotice:
                 return front?0:Ink(1,13);
             case Design.RoomLedger:

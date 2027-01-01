@@ -22,9 +22,9 @@ internal static class ScienceRoomChecks
         var lab=Builder.Make(Design.MapScienceLab,96,32,23);
         check(worktop.Column(31,9)==worktop.Column(40,9) && lab.Column(53,9)>lab.Column(76,9),
             "laboratory equipment rises above the counter");
-        var bed=Builder.Make(Design.MapScienceBed,32,64,30);
+        var bed=Builder.Make(Design.RoomJadeBed,32,64,32);
         var table=Builder.Make(Design.MapScienceTable,48,48,34);
-        check(bed.Column(15,2)>bed.Column(15,16) && bed.Underside(15,16)>4 &&
+        check(bed.Column(15,1)>bed.Column(15,7) && bed.Column(15,7)>bed.Column(15,16) && bed.Underside(15,16)>4 &&
             table.Underside(20,14)>9 && table.Underside(6,5)==0 && table.SeparateShadowParts,
             "upstairs bed and kitchen table retain the openings between their legs");
         Structure Fitted(Design design,int w,int h,int tx,int ty)
@@ -36,7 +36,7 @@ internal static class ScienceRoomChecks
             var art=new Cutout(w/2,h,w,h);
             var paint=new byte[w*h];
             Array.Fill(paint,(byte)1);
-            return Builder.FitScienceFixture(sprite,frame,0,art,Builder.Make(design,w,h,30),paint)!;
+            return Builder.FitScienceFixture(sprite,frame,0,art,paint)!;
         }
         bool At(Structure mesh,int x,int d,float z)=>mesh.BlocksColumn(x,mesh.Depth-1-d,z,z);
         var tablecloth=Fitted(Design.MapScienceTable,48,48,27,11);

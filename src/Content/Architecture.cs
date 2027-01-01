@@ -193,7 +193,7 @@ internal sealed partial class Builder
         Design.MapGlassPlanter=>(32,15), Design.MapGlassShelf=>(32,13), Design.MapGlassHose=>(16,9),
         Design.KitchenSide=>(16,FarmKitchen.Depth(112)), Design.KitchenBack=>(80,16), Design.KitchenHutch=>(16,16),
         Design.MapTradeForge=>(64,27), Design.MapTradeAnvil=>(32,13),
-        Design.MapTradeCounter=>(80,23), Design.MapTradeBed=>(32,30),
+        Design.MapTradeCounter=>(80,23),
         Design.MapTradeTable=>(48,23), Design.MapTradeTank=>(32,14), Design.MapTradeRodRack=>(16,10),
         Design.MapTradeLeftRack or Design.MapTradeRightRack=>(16,28),
         Design.MapIceDome or Design.MapIceMerchant=>(64,53),
@@ -210,7 +210,7 @@ internal sealed partial class Builder
         Design.MapAnimalHopper or Design.MapAnimalFeed or Design.MapAnimalRoll or Design.MapAnimalBale=>(16,12),
         Design.MapAnimalTools=>(16,8), Design.MapAnimalPen=>(32,16),
         Design.MapScienceCounter=>(64,23), Design.MapScienceLab=>(96,23),
-        Design.MapScienceLabSide=>(16,63), Design.MapScienceBench=>(64,14), Design.MapScienceBed=>(32,30),
+        Design.MapScienceLabSide=>(16,63), Design.MapScienceBench=>(64,14),
         Design.MapScienceShelf or Design.MapScienceTall=>(32,15), Design.MapScienceTable=>(48,34), Design.MapScienceSeat=>(16,14),
         Design.MapShopCheckout or Design.MapClinicDesk=>(128,22), Design.MapShopShelf=>(96,17),
         Design.MapShopProduce=>(32,24), Design.MapShopProduceStand=>(16,54), Design.MapShopShrine=>(48,25),
@@ -711,7 +711,6 @@ internal sealed partial class Builder
             case Design.MapTradeForge: MapTradeFurnace();break;
             case Design.MapTradeAnvil: MapTradeAnvil();break;
             case Design.MapTradeCounter: MapTradeCounter();break;
-            case Design.MapTradeBed: MapTradeBed();break;
             case Design.MapTradeTable: MapTradeTable();break;
             case Design.MapTradeTank or Design.MapTradeRodRack or
                  Design.MapTradeLeftRack or Design.MapTradeRightRack: MapTradeDisplay(shape);break;
@@ -733,7 +732,6 @@ internal sealed partial class Builder
                 MapAnimalFixture(shape);break;
             case Design.MapScienceCounter or Design.MapScienceLab or Design.MapScienceLabSide or Design.MapScienceBench:
                 MapScienceCounter(shape);break;
-            case Design.MapScienceBed: MapScienceBed();break;
             case Design.MapScienceShelf or Design.MapScienceTall: MapScienceStore(shape==Design.MapScienceTall);break;
             case Design.MapScienceTable: MapScienceTable();break;
             case Design.MapScienceSeat: MapClinicSeat();break;

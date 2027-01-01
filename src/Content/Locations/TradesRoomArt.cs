@@ -16,7 +16,6 @@ internal static class TradesRoomArt
             new[]{668,669,700,701,903,904,905,906,935,938,967,968,969,970,1000,1001},Array.Empty<int>()),
         new(Design.MapTradeAnvil,12,12,2,2,new[]{933,934,965,966},Array.Empty<int>()),
         new(Design.MapTradeCounter,2,12,3,3,new[]{829,893,918,919,480,950},new[]{1047}),
-        new(Design.MapTradeBed,9,2,2,4,new[]{324,325,356,357,358,359,390,391,320,321},Array.Empty<int>()),
     };
     internal static readonly Site[] Fish=
     {
@@ -45,7 +44,7 @@ internal static class TradesRoomArt
         (col==1 && index is 1864 or 1866 or 1868 || col==2 && index is 1865 or 1867 or 1869);
 
     internal static bool Model(Design shape)=>shape is Design.MapTradeWall or Design.MapTradeForge or
-        Design.MapTradeAnvil or Design.MapTradeCounter or Design.MapTradeBed or
+        Design.MapTradeAnvil or Design.MapTradeCounter or
         Design.MapTradeTable or Design.MapTradeTank or Design.MapTradeRodRack or Design.MapTradeLeftRack or Design.MapTradeRightRack;
 
     internal static void KeepBackdrop(bool[] matte,int width,int height,int originX,int originY,bool fish)
@@ -87,20 +86,6 @@ internal sealed partial class Builder
         Box(2,78,1,22,0,4);
         Box(3,77,2,21,4,16);
         Box(1,79,1,23,16,21);
-    }
-
-    void MapTradeBed()
-    {
-        foreach(int x in new[]{2,26})
-        {
-            Box(x,x+4,1,6,0,8);
-            Box(x,x+4,25,29,0,8);
-        }
-        Box(2,30,1,29,7,13);
-        Box(3,29,2,28,13,17);
-        Box(2,30,27,30,10,21);
-        Box(1,31,0,4,7,25);
-        Box(6,26,20,26,16,20);
     }
 
     void MapTradeDisplay(Design shape)

@@ -256,6 +256,45 @@ internal static class RoomChecks
     }
 
     internal static int Fitted,FixturePixels;
+    internal static int LayeredObjects,LayeredInk;
+
+    // A wrong sheet can have exactly the right alpha. Composite each
+    // named member directly from the installed art, including pixels
+    // later hidden by another object in the gameplay camera.
+    static void CheckLayers(Scene scene,Dictionary<string,Sheet> sheets)
+    {
+        var world=scene.Frame.World;
+        foreach(var (site,id) in world.RoomFixtures)
+        {
+            if(Builder.Room(site.Model)?.Layers is not { } layers)continue;
+            var art=world.Paint[id];
+            var expected=new uint[art.Width*art.Height];
+            foreach(var member in layers)
+            {
+                var key=member.Source;
+                var source=sheets["Maps/"+key.Sheet];
+                if(!world.RoomTiles.Values.Any(p=>p.Fixture==site && p.Asset.Key==key &&
+                    p.X==site.Left/16+member.X && p.Y==site.Top/16+member.Y))
+                    throw new InvalidDataException($"{site} missing layer {key}");
+                for(int y=0;y<16;y++)
+                for(int x=0;x<16;x++)
+                {
+                    int u=16*(key.Tile%key.Columns)+x,v=16*(key.Tile/key.Columns)+y;
+                    uint ink=BitConverter.ToUInt32(source.Bytes,4*(v*source.Width+u));
+                    if(ink>>24>=128)expected[(member.Y*16+y)*art.Width+member.X*16+x]=ink;
+                }
+            }
+            for(int i=0;i<expected.Length;i++)
+            {
+                int x=i%art.Width,y=i/art.Width;
+                if(art.Pixel(art.Left+x,art.Y-art.Height+y)!=expected[i])
+                    throw new InvalidDataException($"{site} wrong source ink at {x},{y}");
+                if(expected[i]!=0)LayeredInk++;
+            }
+            LayeredObjects++;
+        }
+    }
+
     static void CheckFixtures(Scene scene)
     {
         var world=scene.Frame.World;
@@ -297,6 +336,7 @@ internal static class RoomChecks
         CheckTrim(scene,sheets);
         CheckLedges(scene);
         CheckFixtures(scene);
+        CheckLayers(scene,sheets);
         var frame=scene.Frame;
         foreach(var ((x,y),source) in frame.World.RoomFloorExtensions)
         {

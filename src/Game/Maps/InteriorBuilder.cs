@@ -476,13 +476,23 @@ internal sealed partial class InteriorBuilder
     // full floor course only to its seat and keep the original wall paint.
     readonly Dictionary<(int X,int Y),uint[]> thresholds=new();
     readonly Dictionary<(int X,int Y),(RoomSprite Tile,uint[] Ink)> partitionFloors=new();
+    // Resolve each contributing sheet before the camera crop. A shared
+    // fixture may contain paint from several sheets at the same address.
+    readonly Dictionary<string,Func<int,int,uint>?> sources=new(StringComparer.OrdinalIgnoreCase);
+    internal Func<int,int,uint>? SourceInk(string sheet)=>sources.GetValueOrDefault(sheet);
+
     internal void ReadSurfaces(xTile.Map map,Func<string,Func<int,int,uint>?> read)
     {
         if(map.GetLayer("Back") is not { } back)return;
-        var sheets=new Dictionary<string,Func<int,int,uint>?>();
+        foreach(var part in Pieces)
+        {
+            if(part.Fixture==null)continue;
+            var path=map.GetLayer(part.Layer).Tiles[part.X,part.Y].TileSheet.ImageSource;
+            if(!sources.ContainsKey(path))sources[path]=read(path);
+        }
         uint[]? Pixels(string sheet,RoomKey key)
         {
-            if(!sheets.TryGetValue(sheet,out var sample))sheets[sheet]=sample=read(sheet);
+            if(!sources.TryGetValue(sheet,out var sample))sources[sheet]=sample=read(sheet);
             if(sample==null)return null;
             int left=16*(key.Tile%key.Columns),top=16*(key.Tile/key.Columns);
             var ink=new uint[256];

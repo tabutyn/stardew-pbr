@@ -4,21 +4,12 @@ internal static class ManorRoomArt
 {
     internal static bool Model(Design shape)=>Builder.Room(shape) is {Saloon:false,Shared:false};
 
-    internal static bool Bedroom(Design shape)=>shape is Design.MapManorHearth or Design.MapManorBed;
+    internal static bool Bedroom(Design shape)=>shape is Design.MapManorHearth;
 
-    internal static bool BedroomTile(Design shape,int x,int y,int tile)=>(uint)x<2 && shape switch
-    {
-        Design.MapManorHearth=>y is >=0 and <=3 ? tile==1056+x+32*y : y==4 && tile==1155+x,
-        Design.MapManorBed=>y switch
-        {
-            0=>tile==324+x,
-            1=>tile==356+x || tile==358+x,
-            2=>tile==390+x,
-            3=>tile==320+x,
-            _=>false
-        },
-        _=>false
-    };
+    internal static bool BedroomTile(Design shape,int x,int y,int tile)=>
+        shape==Design.MapManorHearth && (uint)x<2 &&
+        (y is >=0 and <=3 ? tile==1056+x+32*y : y==4 && tile==1155+x);
+
     internal static bool Office(Design shape)=>shape is Design.MapManorPrize or Design.MapManorLost;
 
     internal static bool OfficeTile(Design shape,int x,int y,int tile)=>shape switch
@@ -47,12 +38,6 @@ internal sealed partial class Builder
                     Box(3,29,4,18,43,48);
                     Roof(8,17,49,(5,50),(12,58),(20,58),(27,51));
                     break;
-                case Design.MapManorBed:
-                    Box(1,31,2,33,4,11);
-                    Box(2,30,4,31,11,14);
-                    Box(2,30,28,33,0,23);
-                    Box(1,31,0,3,2,14);
-                    break;
             }
             return;
         }
@@ -79,66 +64,30 @@ internal sealed partial class Builder
         if(ManorRoomArt.Office(sprite.Design))
             return FitManorOffice(sprite.Design,w,h,mask,pixel);
         if(ManorRoomArt.Bedroom(sprite.Design))
-            return FitManorBedroom(sprite.Design,w,h,mask,pixel);
+            return FitManorHearth(w,h,mask,pixel);
         return null;
     }
 
-    static Structure? FitManorBedroom(Design design,int w,int h,byte[] mask,Func<int,int,uint> pixel)
+    static Structure? FitManorHearth(int w,int h,byte[] mask,Func<int,int,uint> pixel)
     {
-        int expected=design==Design.MapManorHearth?80:64;
-        if(w!=32 || h!=expected)return null;
+        if(w!=32 || h!=80)return null;
         bool Ink(int x,int y)=>(uint)x<w && (uint)y<h && mask[y*w+x]!=0;
         uint At(int x,int y)=>pixel(Math.Min(x,w-1),Math.Min(y,h-1));
         var model=new Builder();
-        int depth;
-        if(design==Design.MapManorHearth)
+        int depth=model.AppendPaintedVolume(w,h,Ink,(x,y,n)=>
         {
-            depth=model.AppendPaintedVolume(w,h,Ink,(x,y,n)=>
-            {
-                float p=h-y;
-                uint c=At(x,y);
-                int red=(int)(c&255);
-                // The brick lip projects forward. The painted dark
-                // firebox interior sits behind it and the hearth slab.
-                bool firebox=x is >=8 and <=24 && y is >=55 and <=68 && red<118;
-                bool mantel=y is >=26 and <=33 && x is >=2 and <=30;
-                float front=firebox?13.7f:mantel?5.4f:y>70?.65f:9.3f;
-                if(y<21 && x is >=11 and <=21 && red>=170)front-=1.05f;
-                float z=Math.Max(0,p-front);
-                return(z,Math.Clamp(p-19.1f,0,Math.Max(0,z-.28f)));
-            },compact:true);
-        }
-        else
-        {
-            bool Quilt(int x,int y)
-            {
-                if(y is <15 or >=48 || !Ink(x,y))return false;
-                uint c=pixel(x,y);
-                int r=(int)(c&255),g=(int)(c>>8&255),b=(int)(c>>16&255);
-                return r>=150 && g>=90 && b>=55;
-            }
-            depth=model.AppendPaintedVolume(w,h,(x,y)=>Ink(x,y) && !Quilt(x,y),(x,y,n)=>
-            {
-                float p=h-y;
-                // The curved headboard and the lower footboard belong
-                // to opposite sides of the bed, not one stacked plane.
-                float near=y<35?p-27.1f:p-.68f;
-                near=Math.Max(0,near);
-                return(near,Math.Max(0,near-(y<35?2.8f:3.65f)));
-            },compact:true);
-            depth=Math.Max(depth,model.AppendPaintedVolume(w,h,Quilt,(x,y,n)=>
-            {
-                float p=h-y;
-                float edge=MathF.Abs(x-16f)/16f;
-                bool pillow=y<29 && x is >=9 and <=22;
-                float cap=(pillow?16.4f:13.4f)-1.48f*edge*edge;
-                float z=Math.Min(p,cap);
-                return(z,Math.Max(0,z-2.3f-.24f*n));
-            },compact:true));
-            model.Box(2.7f,5.6f,27.5f,30.25f,0,11.1f);
-            model.Box(26.4f,29.1f,27.5f,30.25f,0,11.1f);
-            depth=Math.Max(depth,31);
-        }
+            float p=h-y;
+            uint c=At(x,y);
+            int red=(int)(c&255);
+            // The brick lip projects forward. The painted dark
+            // firebox interior sits behind it and the hearth slab.
+            bool firebox=x is >=8 and <=24 && y is >=55 and <=68 && red<118;
+            bool mantel=y is >=26 and <=33 && x is >=2 and <=30;
+            float front=firebox?13.7f:mantel?5.4f:y>70?.65f:9.3f;
+            if(y<21 && x is >=11 and <=21 && red>=170)front-=1.05f;
+            float z=Math.Max(0,p-front);
+            return(z,Math.Clamp(p-19.1f,0,Math.Max(0,z-.28f)));
+        },compact:true);
         var faces=new List<Facet>();
         model.AppendTown(faces,true);
         return new(faces.ToArray(),w,h,depth,true,separateShadowParts:true){NativeContacts=true};

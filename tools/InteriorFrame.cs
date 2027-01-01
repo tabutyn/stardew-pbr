@@ -126,7 +126,7 @@ internal static class InteriorFrame
             world.RoomFixtures.Add(site.Fixture,index);
             if(!textures.TryGetValue(art,out var ink))
                 textures[art]=ink=System.Runtime.InteropServices.MemoryMarshal.Cast<byte,Color>(art.Bytes).ToArray();
-            var (paint,b)=sites.Paint(site,area,ink,art.Width);
+            var (paint,b)=sites.Paint(site,area,ink,art.Width,room:room);
             world.Paint[index]=paint;
             MapBuildings.BindPaint(world,index,site.Design,paint);
             sprites.Add(new(MapBuildings.KindOf(site.Design),b.X,b.Y,b.Width,b.Height,b.Bottom,

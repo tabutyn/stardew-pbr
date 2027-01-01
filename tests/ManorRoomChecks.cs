@@ -78,7 +78,7 @@ internal static class ManorRoomChecks
             "the chest of drawers stands on its shaped feet with an open centre");
         check(ManorRoomArt.BedroomTile(Design.MapManorHearth,1,4,1156) &&
             !ManorRoomArt.BedroomTile(Design.MapManorHearth,1,4,1153) &&
-            ManorRoomArt.BedroomTile(Design.MapManorBed,1,1,359) &&
+            Builder.Room(Design.RoomCarvedBed)!.Parts().Any(m=>m.X==1 && m.Y==1 && m.Source.Tile==359) &&
             Builder.Room(Design.RoomRedSettee)?.Stamp(0,2)==618 &&
             Builder.Room(Design.RoomCharcoalSettee)?.Stamp(0,2)==782,
             "the folded bed, hearth and both orientations of the settee own their source tiles");
@@ -89,7 +89,16 @@ internal static class ManorRoomChecks
             return Builder.FitManorFixture(new(Kind.Prop,0,0,32,height,Design:shape),ink,pixel)!;
         }
         var hearth=Bedroom(Design.MapManorHearth,80,(x,y)=>x is >=8 and <=24 && y is >=55 and <=68?0xff271f4fu:0xff323f9du);
-        var bed=Bedroom(Design.MapManorBed,64,(_,y)=>y is >=15 and <48?0xff6fa5c9u:0xff15257fu);
+        var singles=Builder.Stamps[new("towninterior",32,324)].ToArray();
+        check(singles.Length==7 && singles.All(p=>p.Parts().Count()==10 &&
+            p.Parts().Count(m=>m.Y==1)==4) &&
+            singles.Single(p=>p.Id==Design.RoomJadeBed).Parts().Count(m=>m.Source.Sheet=="towninterior_2")==2,
+            "each single bed needs the complete pair of pillows and its own quilt, including split sheets");
+        var bed=Builder.Make(Design.RoomCarvedBed,32,64,32);
+        var wide=Builder.Make(Design.RoomDoubleBed,48,64,32);
+        check(Area(bed)==1500 && Area(wide)==2300 && wide.Column(13,7)>wide.Column(24,7) &&
+            wide.Column(35,7)>wide.Column(24,7) && wide.Underside(24,15)>=9,
+            "both carved outlines include turned post caps and the double keeps separate pillows and open rails");
         var bench=Builder.Make(Design.RoomRedSettee,32,48,24);
         check(hearth.Hit(16,61,out float firebox,out _) && hearth.Hit(6,61,out float brick,out _) &&
             brick>firebox+3 && hearth.Hit(16,29,out float mantle,out _) && mantle>40 &&

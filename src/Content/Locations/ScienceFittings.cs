@@ -2,15 +2,12 @@ namespace StardewPBR;
 
 internal sealed partial class Builder
 {
-    internal static Structure? FitScienceFixture(Sprite sprite,Frame frame,int owner,Cutout art,Structure template,byte[] paint)
+    internal static Structure? FitScienceFixture(Sprite sprite,Frame frame,int owner,Cutout art,byte[] paint)
     {
         int width=sprite.Width,height=sprite.Height;
         var design=sprite.Design;
         int tileX=(sprite.X+frame.Area.X)/16,tileY=(sprite.Y+frame.Area.Y)/16;
         uint Ink(int x,int y)=>art.Pixel(sprite.X+x,sprite.Y+y);
-        if(design==Design.MapScienceBed && height==64 && width is 32 or 48)
-            return FitBed(new(new(23,43,21,CarvedFoot:true),width,Ink),template,paint);
-
         int seat=design==Design.MapScienceSeat?(tileX,tileY) switch
         {
             (14,3)=>2,
