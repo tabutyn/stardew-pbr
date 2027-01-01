@@ -415,533 +415,660 @@ internal sealed partial class Builder
 // material from clean patches in the same source drawing.
 internal static partial class RoomFinish
 {
-    internal static uint Sample(Cutout art,Design design,Vector3 point,Vector3 normal)
+    // Zero leaves the native projected paint intact.
+    internal static uint Projected(Surface _)=>0;
+
+    internal readonly struct Surface
     {
-        if(design==Design.RoomCompactKitchen)return FarmKitchen.Paint(art,design,point,normal);
-        point-=normal*.01f;
-        int x=(int)point.X,d=(int)-point.Y,z=(int)point.Z;
-        bool front=normal.Y>.95f,top=normal.Z>.95f;
-        uint Ink(int i,int j)=>art.Pixel(art.X-art.Width/2+i,art.Y-art.Height+j);
-        switch(design)
+        readonly Cutout art;
+        readonly Design design;
+        readonly Vector3 point,normal;
+        internal Surface(Cutout art,Design design,Vector3 point,Vector3 normal)
         {
-            case Design.RoomStoneLectern:
-                return z>=5?Ink(Math.Clamp(x,3,12),Math.Clamp(31-z-d,11,24)):
-                    Ink(Math.Clamp(x,0,15),top?27:31-z);
-            case Design.RoomParchment:
-                // Read the writing on the upper face, even along the curl.
-                return normal.Z>0?0:Ink(7,10);
-            case Design.RoomWalnutBed:
-                if(d>=30)return front && z>=9?0:Ink(Math.Clamp(x,1,30),7);
-                if(d<3)return front?0:Ink(Math.Clamp(x,1,30),z<5?39:36);
-                if(z>=9 && d>=21)return Ink(Math.Clamp(x,10,21),12);
-                if(z<8)return Ink(1,39);
-                return top?0:Ink(Math.Clamp(x,3,28),25);
-            case Design.RoomUprightPiano:
-                if(d<9)return top || front?0:Ink(25,z<3?43:38);
-                if(front || top && z is >=10 and <=18)return 0;
-                if(top && z>=25)return Ink(Math.Clamp(x,6,57),8);
-                return Ink(x<32?6:57,z<7?32:17);
-            case Design.RoomOakSeat:
-                if(top || front)return 0;
-                return Ink(13,z<6?23:8);
-            case Design.RoomLetterDesk:
-            case Design.RoomPottedDesk:
-            case Design.RoomPlantStand:
-                if(top || front)return 0;
-                return Ink(2,z<10?27:19);
-            case Design.RoomSwitchboard:
-                if(top)return Ink(Math.Clamp(x,1,44),x<31?34:15);
-                if(!front)return Ink(x<31?2:32,z<10?54:40);
-                return Ink(Math.Clamp(x,0,45),Math.Clamp(61-z,x<31?36:20,61));
-            case Design.RoomDamagedDisplay:
-                return DisplayPaint(art,x,d,z,front,top);
-            case Design.RoomWreckFront:
-            case Design.RoomWreckLong:
-                if(top)return Ink(x,z>=13?Math.Clamp(17-d,10,16):29);
-                return Ink(front?x:2,z>=12?17:31-z);
-            case Design.RoomWreckLeft:
-            case Design.RoomWreckRight:
-                if(x is >=10 and <22)return Ink(top?x:12,top?Math.Clamp(art.Height-17-d,20,art.Height-17):art.Height-1-z);
-                return Ink(x,top?Math.Clamp(art.Height-17-d,21,art.Height-17):art.Height-1-2*z);
-            case Design.RoomEnamelBin:
-                if(top)return Ink(Math.Clamp(x,6,25),z>=9?2:12);
-                return Ink(Math.Clamp(x,1,30),z>13?20:Math.Clamp(31-z,22,31));
-            case Design.RoomConsoleDesk:
-                if(z<8)return Ink(x<32?10:62,31-z);
-                if(z<10 && !top)return Ink(x,31-z);
-                if(z>=10 && x is >=26 and <47 && d>=3)return Ink(x,20-d);
-                return Ink(x,21-d);
-            case Design.RoomLounge:
-                // The lower back hides the nearer seat in the painting.
-                // Borrow its matching cushion and tufting from the mate.
-                bool near=d<25;
-                if((near?d<=10:d>=47) && z>=10)
-                {
-                    if(normal.Z>.4f)return Ink(Math.Clamp(x,13,22),near?43:4);
-                    if(near?normal.Y<-.4f:normal.Y>.4f)
-                        return Ink(Math.Clamp(x,10,24),Math.Clamp((near?39:33)-z,6,23));
-                    return Ink(Math.Clamp(x,10,27),Math.Clamp(74-z,48,71));
-                }
-                if(top && z>=11)return Ink(4,25);
-                if(z<7 && !top)return Ink(13+Math.Clamp(x/3,0,9),77-z);
-                if(top && near)return Ink(Math.Clamp(x,6,15),Math.Clamp(d+17,28,36));
-                if(Math.Abs(normal.X)>.75f)return Ink(16,64-z%8);
-                return 0;
-            case Design.RoomPrizeMachine:
-                if(z>=34)return front?Ink(Math.Clamp(x,11,25),Math.Clamp(54-z,8,21)):Ink(14,11);
-                if(z>=31)return Ink(x<18?8:28,top && d is >=2 and <=14 && x is >=7 and <30?16:14);
-                if(z>=16)return Ink(front?x:x<18?7:29,Math.Clamp(62-z,22,46));
-                return Ink(front?x:x<18?6:30,63-z);
-            case Design.RoomRedSale:
-            case Design.RoomGreenSale:
-            case Design.RoomOrangeSale:
-            case Design.RoomPurpleSale:
-                if(top || z>=9)return 0;
-                return Ink(front?Math.Clamp(x,5,26):x<16?5:26,31-z);
-            case Design.RoomFruitRack:
-                if(top || z>=10)return 0;
-                if(z<5)return Ink(x<40?3:76,46-z);
-                if(front)return Ink(x,46-z);
-                return Ink(23,z>=8?38:41);
-            case Design.RoomReels:
-            case Design.RoomCherryReels:
-                if(x>=14 || z>=15 || front && (z<10 || d<=4))return 0;
-                if(top && z is 11 or 15)return 0;
-                return Ink(d<4?1:12,z>=10?7:25);
-            case Design.RoomTokenMachine:
-                if(front || top && z<14)return 0;
-                return Ink(d==3?2:8,z>11?6:25);
-            case Design.RoomCardTable:
-                if(top && z>=10 || front && d<=2)return 0;
-                return Ink(Math.Clamp(d+5,4,42),z>=8?37:z>=3?40:42);
-            case Design.RoomCardSeat:
-                if(z<2)return Ink(5,14);
-                return normal.Z>0?0:Ink(10,11);
-            case Design.RoomGymBank:
-            case Design.RoomPoolBank:
-                if(top || front)return 0;
-                if(x is 0 or 1 or 31)return Ink(x==31?31:1,27);
-                if(z<3)return Ink(x<10?4:28,art.Height-3);
-                if(d%16 is 0 or 15 || z==14)return Ink(3,6);
-                return Ink(x<16?6:21,art.Height-12);
-            case Design.RoomPress:
+            this.art=art;this.design=design;this.normal=normal;
+            this.point=design==Design.RoomCompactKitchen?point:point-normal*.01f;
+        }
+        int x=>(int)point.X;
+        int d=>(int)-point.Y;
+        int z=>(int)point.Z;
+        bool front=>normal.Y>.95f;
+        bool top=>normal.Z>.95f;
+        uint Ink(int i,int j)=>art.Pixel(art.X-art.Width/2+i,art.Y-art.Height+j);
+        internal uint CompactKitchen()=>FarmKitchen.Paint(art,design,point,normal);
+
+        internal uint StoneLectern()=>z>=5?Ink(Math.Clamp(x,3,12),Math.Clamp(31-z-d,11,24)):
+                Ink(Math.Clamp(x,0,15),top?27:31-z);
+        internal uint Parchment()
+        {
+            // Read the writing on the upper face, even along the curl.
+            return normal.Z>0?0:Ink(7,10);
+        }
+        internal uint WalnutBed()
+        {
+            if(d>=30)return front && z>=9?0:Ink(Math.Clamp(x,1,30),7);
+            if(d<3)return front?0:Ink(Math.Clamp(x,1,30),z<5?39:36);
+            if(z>=9 && d>=21)return Ink(Math.Clamp(x,10,21),12);
+            if(z<8)return Ink(1,39);
+            return top?0:Ink(Math.Clamp(x,3,28),25);
+        }
+        internal uint UprightPiano()
+        {
+            if(d<9)return top || front?0:Ink(25,z<3?43:38);
+            if(front || top && z is >=10 and <=18)return 0;
+            if(top && z>=25)return Ink(Math.Clamp(x,6,57),8);
+            return Ink(x<32?6:57,z<7?32:17);
+        }
+        internal uint OakSeat()
+        {
+            if(top || front)return 0;
+            return Ink(13,z<6?23:8);
+        }
+        internal uint LetterDesk()
+        {
+            if(top || front)return 0;
+            return Ink(2,z<10?27:19);
+        }
+        internal uint Switchboard()
+        {
+            if(top)return Ink(Math.Clamp(x,1,44),x<31?34:15);
+            if(!front)return Ink(x<31?2:32,z<10?54:40);
+            return Ink(Math.Clamp(x,0,45),Math.Clamp(61-z,x<31?36:20,61));
+        }
+        internal uint DamagedDisplay()=>DisplayPaint(art,x,d,z,front,top);
+        internal uint WreckFront()
+        {
+            if(top)return Ink(x,z>=13?Math.Clamp(17-d,10,16):29);
+            return Ink(front?x:2,z>=12?17:31-z);
+        }
+        internal uint WreckLeft()
+        {
+            if(x is >=10 and <22)return Ink(top?x:12,top?Math.Clamp(art.Height-17-d,20,art.Height-17):art.Height-1-z);
+            return Ink(x,top?Math.Clamp(art.Height-17-d,21,art.Height-17):art.Height-1-2*z);
+        }
+        internal uint EnamelBin()
+        {
+            if(top)return Ink(Math.Clamp(x,6,25),z>=9?2:12);
+            return Ink(Math.Clamp(x,1,30),z>13?20:Math.Clamp(31-z,22,31));
+        }
+        internal uint ConsoleDesk()
+        {
+            if(z<8)return Ink(x<32?10:62,31-z);
+            if(z<10 && !top)return Ink(x,31-z);
+            if(z>=10 && x is >=26 and <47 && d>=3)return Ink(x,20-d);
+            return Ink(x,21-d);
+        }
+        internal uint Lounge()
+        {
+            // The lower back hides the nearer seat in the painting.
+            // Borrow its matching cushion and tufting from the mate.
+            bool near=d<25;
+            if((near?d<=10:d>=47) && z>=10)
+            {
+                if(normal.Z>.4f)return Ink(Math.Clamp(x,13,22),near?43:4);
+                if(near?normal.Y<-.4f:normal.Y>.4f)
+                    return Ink(Math.Clamp(x,10,24),Math.Clamp((near?39:33)-z,6,23));
+                return Ink(Math.Clamp(x,10,27),Math.Clamp(74-z,48,71));
+            }
+            if(top && z>=11)return Ink(4,25);
+            if(z<7 && !top)return Ink(13+Math.Clamp(x/3,0,9),77-z);
+            if(top && near)return Ink(Math.Clamp(x,6,15),Math.Clamp(d+17,28,36));
+            if(Math.Abs(normal.X)>.75f)return Ink(16,64-z%8);
+            return 0;
+        }
+        internal uint PrizeMachine()
+        {
+            if(z>=34)return front?Ink(Math.Clamp(x,11,25),Math.Clamp(54-z,8,21)):Ink(14,11);
+            if(z>=31)return Ink(x<18?8:28,top && d is >=2 and <=14 && x is >=7 and <30?16:14);
+            if(z>=16)return Ink(front?x:x<18?7:29,Math.Clamp(62-z,22,46));
+            return Ink(front?x:x<18?6:30,63-z);
+        }
+        internal uint RedSale()
+        {
+            if(top || z>=9)return 0;
+            return Ink(front?Math.Clamp(x,5,26):x<16?5:26,31-z);
+        }
+        internal uint FruitRack()
+        {
+            if(top || z>=10)return 0;
+            if(z<5)return Ink(x<40?3:76,46-z);
+            if(front)return Ink(x,46-z);
+            return Ink(23,z>=8?38:41);
+        }
+        internal uint Reels()
+        {
+            if(x>=14 || z>=15 || front && (z<10 || d<=4))return 0;
+            if(top && z is 11 or 15)return 0;
+            return Ink(d<4?1:12,z>=10?7:25);
+        }
+        internal uint TokenMachine()
+        {
+            if(front || top && z<14)return 0;
+            return Ink(d==3?2:8,z>11?6:25);
+        }
+        internal uint CardTable()
+        {
+            if(top && z>=10 || front && d<=2)return 0;
+            return Ink(Math.Clamp(d+5,4,42),z>=8?37:z>=3?40:42);
+        }
+        internal uint CardSeat()
+        {
+            if(z<2)return Ink(5,14);
+            return normal.Z>0?0:Ink(10,11);
+        }
+        internal uint GymBank()
+        {
+            if(top || front)return 0;
+            if(x is 0 or 1 or 31)return Ink(x==31?31:1,27);
+            if(z<3)return Ink(x<10?4:28,art.Height-3);
+            if(d%16 is 0 or 15 || z==14)return Ink(3,6);
+            return Ink(x<16?6:21,art.Height-12);
+        }
+        internal uint Press()
+        {
+            if(front || top)return 0;
+            if(z>=17)return Ink(x<13?7:x>=36?39:14,6);
+            if(x is >=17 and <31 && z>=7)return Ink(18,23);
+            return x>=39?Ink(44,18):x<12?Ink(7,26):Ink(15,19);
+        }
+        internal uint ChangingBooth()
+        {
+            if(z>=29)return top?0:Ink(Math.Clamp(x,0,47),46);
+            if(front)return 0;
+            return Ink(x<24?6:40,79-z);
+        }
+        internal uint ShowerBench()
+        {
+            if(z<5)return Ink(x<8?3:13,28);
+            return top?0:Ink(7,24);
+        }
+        internal uint BathDoor()
+        {
+            if(front && d==0)return 0;
+            if(top && z>=31)return Ink(x,d>=7?4:6-d);
+            return Ink(2,z>=34?8:20);
+        }
+        internal uint Basin()
+        {
+            if(z>=11 || top || front)return 0;
+            return Ink(8,z>=6?31:38);
+        }
+        internal uint Vanity()
+        {
+            if(d>=30 && z>=5)return 0;
+            if(d>=16)return top || front?0:Ink(6,z<2?60:57);
+            if(z<5)return Ink(x%32<8?36:44,73);
+            return top?0:Ink(Math.Clamp(x%32,3,13)+32,z>=8?64:69);
+        }
+        internal uint BathStool()
+        {
+            if(z<5)return Ink(x<8?4:12,27);
+            return top?0:Ink(Math.Clamp(x,3,13),z>=8?18:23);
+        }
+        internal uint SpiceShelf()
+        {
+            if(z>=24)
+            {
                 if(front || top)return 0;
-                if(z>=17)return Ink(x<13?7:x>=36?39:14,6);
-                if(x is >=17 and <31 && z>=7)return Ink(18,23);
-                return x>=39?Ink(44,18):x<12?Ink(7,26):Ink(15,19);
-            case Design.RoomChangingBooth:
-                if(z>=29)return top?0:Ink(Math.Clamp(x,0,47),46);
-                if(front)return 0;
-                return Ink(x<24?6:40,79-z);
-            case Design.RoomShowerBench:
-                if(z<5)return Ink(x<8?3:13,28);
-                return top?0:Ink(7,24);
-            case Design.RoomBathDoor:
-                if(front && d==0)return 0;
-                if(top && z>=31)return Ink(x,d>=7?4:6-d);
-                return Ink(2,z>=34?8:20);
-            case Design.RoomBasin:
-            case Design.RoomLitBasin:
-                if(z>=11 || top || front)return 0;
-                return Ink(8,z>=6?31:38);
-            case Design.RoomVanity:
-                if(d>=30 && z>=5)return 0;
-                if(d>=16)return top || front?0:Ink(6,z<2?60:57);
-                if(z<5)return Ink(x%32<8?36:44,73);
-                return top?0:Ink(Math.Clamp(x%32,3,13)+32,z>=8?64:69);
-            case Design.RoomBathStool:
-                if(z<5)return Ink(x<8?4:12,27);
-                return top?0:Ink(Math.Clamp(x,3,13),z>=8?18:23);
-            case Design.RoomSpiceShelf:
-            case Design.RoomProduceShelf:
-            case Design.RoomPantryShelf:
-                if(z>=24)
+                return x<10?Ink(5,14):x<16?Ink(12,z>30?9:16):Ink(x<28?18:30,14);
+            }
+            if(front)return 0;
+            if(top && z==23)return Ink(41,17);
+            if(x<3 || x>=45 || d>=14)return Ink(d%3==0?1:2,28);
+            if(z is 1 or 8 or 16 or 23)return Ink(2,22);
+            return Ink(x,47-z);
+        }
+        internal uint GroceryTill()
+        {
+            if(top || front)return 0;
+            return z>=12?Ink(21,12):Ink(5,31-z);
+        }
+        internal uint ColdCase()=>ChillerPaint(art,x,d,z,top,front);
+        internal uint SingleAisle()=>AislePaint(art,x,d,z,top,front);
+        internal uint WallFountain()
+        {
+            if(z>=8 || front || top)return 0;
+            return Ink(x<24?14:33,z<=2?73:68);
+        }
+        internal uint Blossom()
+        {
+            if(z>=9 && top || front)return 0;
+            if(z<9)return Ink(6+d%3,Math.Clamp(58-z,50,58));
+            return 0;
+        }
+        internal uint Berry()
+        {
+            if(z>=5 || front)return 0;
+            return Ink(3,28-z);
+        }
+        internal uint Citrus()
+        {
+            if(z<9)return Ink(Math.Clamp(x,19,28),53+(8-z)/2);
+            if(z<24)return Ink(Math.Clamp(x,22,27),37+z%7);
+            return 0;
+        }
+        internal uint TeaTree()
+        {
+            if(z<9)return Ink(Math.Clamp(x,22,26),37+z%6);
+            return 0;
+        }
+        internal uint Broadleaf()
+        {
+            if(z<7 && d>=2 && (!top || z<4))return Ink(Math.Clamp(x,3,12),Math.Clamp(30-z,24,29));
+            return 0;
+        }
+        internal uint RubberPlant()
+        {
+            if(z<6 && d>=3 && !top)return Ink(Math.Clamp(x,5,12),29-z);
+            return 0;
+        }
+        internal uint ParlorPalm()
+        {
+            if(z<5)return Ink(Math.Clamp(x,21,30),Math.Clamp(45-z,42,44));
+            if(z==5 && (x<22 || x>28 || d<3 || d>=8))return Ink(x<26?21:30,38);
+            if(z<16)return Ink(Math.Clamp(x,23,27),30+z%3);
+            return 0;
+        }
+        internal uint Perch()
+        {
+            if(z>=14)return Ink(Math.Clamp(x,5,15),top?7:8);
+            if(z>=3)return Ink(x==10?10:9,14);
+            return Ink(Math.Clamp(x,7,13),z==0?24:top?20:22);
+        }
+        internal uint WindowLadder()
+        {
+            int rungRow=Math.Clamp((int)(48+point.Y-point.Z),0,46);
+            if(x is >=4 and <=9)return Ink(x,rungRow);
+            int postX=x<4?2:11;
+            return Ink(top || front?postX:postX-1,rungRow);
+        }
+        internal uint OchreJar()
+        {
+            if(z>=5)return Ink(Math.Clamp(x,4,11),Math.Clamp(9-d,1,5));
+            return Ink(Math.Clamp(x,4,11),z>=4?6:z==0?11:11-z);
+        }
+        internal uint ReedJar()
+        {
+            if(z>=10)return Ink(Math.Clamp(x,5,12),Math.Clamp(21-d,12,15));
+            return Ink(Math.Clamp(x,3,13),z<2?28:Math.Clamp(27-z,17,25));
+        }
+        internal uint ClayJar()
+        {
+            if(z>=5)return Ink(Math.Clamp(x,3,9),Math.Clamp(10-d,2,5));
+            return Ink(Math.Clamp(x,2,9),z>=4?6:z==0?12:11-z);
+        }
+        internal uint WoodStool()
+        {
+            if(point.Z>5.25f)return top?Ink(Math.Clamp(x,3,13),Math.Clamp(9-d,1,8)):Ink(3,9);
+            return Ink(x>=10?11:5,z==0?14:z>=4?10:13);
+        }
+        internal uint BrickHearth()
+        {
+            if(z>=36)
+            {
+                if(top)return Ink(Math.Clamp(x,6,25),Math.Clamp(16-d,0,5));
+                return Ink(front?Math.Clamp(x,6,25):8+d%16,63-z);
+            }
+            if(z>=33)return Ink(Math.Clamp(x,3,28),top?Math.Clamp(44-d,28,32):34);
+            if(z==0)return Ink(Math.Clamp(x,0,31),top?74+(d-2)/4:77);
+            if(d<4 && x<6 && z<21)return Ink(4,Math.Clamp(77-z,57,72));
+            if(z<=5 && x is >=6 and <26 && d is >=8 and <14)
+                return Ink(Math.Clamp(x,9,22),Math.Clamp(71-z,65,70));
+            if(normal.Y<-.9f || MathF.Abs(normal.X)>.95f && (x<1 || x>30))
+                return Ink(26+d%6,Math.Clamp(75-z,40,73));
+            if(!front && x is >=5 and <=26 && d>=4 && z<24)
+                return Ink(12+d%8,Math.Clamp(67-z,50,63));
+            return 0;
+        }
+        internal uint LongTuftedSofa()
+        {
+            if(z<3)return Ink(x<16?10:art.Width-10,29);
+            if(x<9 || x>art.Width-9)
+                return Ink(x<9?Math.Clamp(x,3,8):Math.Clamp(x,art.Width-8,art.Width-3),
+                    Math.Clamp(21-d,11,20));
+            if(normal.Y<-.5f || d>=12)return Ink(Math.Clamp(x,10,art.Width-10),Math.Clamp(19-z,5,16));
+            if(top)return Ink(x,Math.Clamp(25-d,17,24));
+            return 0;
+        }
+        internal uint RedSettee()
+        {
+            bool reverse=design==Design.RoomCharcoalSettee;
+            var surface=this;
+            uint Cloth(int u,int v)=>surface.Ink(reverse?31-u:u,v);
+            int across=reverse?31-x:x;
+            if(z<3)return Cloth(across<16?5:26,45);
+            if(z<9)return Cloth(Math.Clamp(across,3,28),Math.Clamp(46-z,38,42));
+            if(across>=22 && z>=10)
+            {
+                int piping=normal.Z>.55f?27:z>=15?26:24;
+                return Cloth(piping,Math.Clamp(33-d,10,30));
+            }
+            if(d<5 || d>=19)
+                return Cloth(Math.Clamp(across,2,21),normal.Z>.55f?11:z>=11?13:14);
+            return Cloth(Math.Clamp(across,3,19),Math.Clamp(36-d,17,30));
+        }
+        internal uint ChairBack()
+        {
+            if(z<5)return Ink(x<8?2:13,Math.Clamp(30-z,26,30));
+            if(d>=3 && z>=6)return Ink(Math.Clamp(x,2,13),top?18:21);
+            return Ink(Math.Clamp(x,1,14),Math.Clamp(30-z,10,25));
+        }
+        internal uint ChairLeft()
+        {
+            bool stool=design==Design.RoomCushionStool;
+            bool side=design is Design.RoomChairLeft or Design.RoomChairRight;
+            bool post=side?(design==Design.RoomChairLeft?x<5:x>=11):!stool && d>=9 && (x<5 || x>=11);
+            if(!stool && (point.Z>8.25f || post && z>=6))
+            {
+                int row=Math.Clamp((int)(32-point.Z-(side?9:11)),side?3:5,15);
+                int col=side?Math.Clamp(design==Design.RoomChairLeft?x:15-x,2,3):Math.Clamp(x,1,14);
+                return Ink(col,row);
+            }
+            if(point.Z>=(stool?4:6))
+            {
+                if(!top && normal.Z<.5f)return Ink(8,stool?9:23);
+                if(side)
                 {
-                    if(front || top)return 0;
-                    return x<10?Ink(5,14):x<16?Ink(12,z>30?9:16):Ink(x<28?18:30,14);
+                    int u=design==Design.RoomChairLeft?x:15-x;
+                    if(design==Design.RoomChairRight)u=15-Math.Clamp(u,5,14);
+                    return Ink(u,Math.Clamp(24-d,15,22));
                 }
-                if(front)return 0;
-                if(top && z==23)return Ink(41,17);
-                if(x<3 || x>=45 || d>=14)return Ink(d%3==0?1:2,28);
-                if(z is 1 or 8 or 16 or 23)return Ink(2,22);
-                return Ink(x,47-z);
-            case Design.RoomGroceryTill:
-                if(top || front)return 0;
-                return z>=12?Ink(21,12):Ink(5,31-z);
-            case Design.RoomColdCase:
-            case Design.RoomLongColdCase:
-                return ChillerPaint(art,x,d,z,top,front);
-            case Design.RoomSingleAisle:
-            case Design.RoomLowAisle:
-            case Design.RoomShortAisle:
-            case Design.RoomLongAisle:
-                return AislePaint(art,x,d,z,top,front);
-            case Design.RoomWallFountain:
-                if(z>=8 || front || top)return 0;
-                return Ink(x<24?14:33,z<=2?73:68);
-            case Design.RoomBlossom:
-            case Design.RoomIris:
-                if(z>=9 && top || front)return 0;
-                if(z<9)return Ink(6+d%3,Math.Clamp(58-z,50,58));
-                return 0;
-            case Design.RoomBerry:
-                if(z>=5 || front)return 0;
-                return Ink(3,28-z);
-            case Design.RoomCitrus:
-                if(z<9)return Ink(Math.Clamp(x,19,28),53+(8-z)/2);
-                if(z<24)return Ink(Math.Clamp(x,22,27),37+z%7);
-                return 0;
-            case Design.RoomTeaTree:
-                if(z<9)return Ink(Math.Clamp(x,22,26),37+z%6);
-                return 0;
-            case Design.RoomBroadleaf:
-            case Design.RoomSpearleaf:
-                if(z<7 && d>=2 && (!top || z<4))return Ink(Math.Clamp(x,3,12),Math.Clamp(30-z,24,29));
-                return 0;
-            case Design.RoomRubberPlant:
-            case Design.RoomBirdNest:
-                if(z<6 && d>=3 && !top)return Ink(Math.Clamp(x,5,12),29-z);
-                return 0;
-            case Design.RoomParlorPalm:
-                if(z<5)return Ink(Math.Clamp(x,21,30),Math.Clamp(45-z,42,44));
-                if(z==5 && (x<22 || x>28 || d<3 || d>=8))return Ink(x<26?21:30,38);
-                if(z<16)return Ink(Math.Clamp(x,23,27),30+z%3);
-                return 0;
-            case Design.RoomPerch:
-                if(z>=14)return Ink(Math.Clamp(x,5,15),top?7:8);
-                if(z>=3)return Ink(x==10?10:9,14);
-                return Ink(Math.Clamp(x,7,13),z==0?24:top?20:22);
-            case Design.RoomWindowLadder:
-                int rungRow=Math.Clamp((int)(48+point.Y-point.Z),0,46);
-                if(x is >=4 and <=9)return Ink(x,rungRow);
-                int postX=x<4?2:11;
-                return Ink(top || front?postX:postX-1,rungRow);
-            case Design.RoomOchreJar:
-                if(z>=5)return Ink(Math.Clamp(x,4,11),Math.Clamp(9-d,1,5));
-                return Ink(Math.Clamp(x,4,11),z>=4?6:z==0?11:11-z);
-            case Design.RoomReedJar:
-            case Design.RoomWovenJar:
-                if(z>=10)return Ink(Math.Clamp(x,5,12),Math.Clamp(21-d,12,15));
-                return Ink(Math.Clamp(x,3,13),z<2?28:Math.Clamp(27-z,17,25));
-            case Design.RoomClayJar:
-                if(z>=5)return Ink(Math.Clamp(x,3,9),Math.Clamp(10-d,2,5));
-                return Ink(Math.Clamp(x,2,9),z>=4?6:z==0?12:11-z);
-            case Design.RoomWoodStool:
-                if(point.Z>5.25f)return top?Ink(Math.Clamp(x,3,13),Math.Clamp(9-d,1,8)):Ink(3,9);
-                return Ink(x>=10?11:5,z==0?14:z>=4?10:13);
-            case Design.RoomBrickHearth:
-            case Design.RoomStoneHearth:
-                if(z>=36)
-                {
-                    if(top)return Ink(Math.Clamp(x,6,25),Math.Clamp(16-d,0,5));
-                    return Ink(front?Math.Clamp(x,6,25):8+d%16,63-z);
-                }
-                if(z>=33)return Ink(Math.Clamp(x,3,28),top?Math.Clamp(44-d,28,32):34);
-                if(z==0)return Ink(Math.Clamp(x,0,31),top?74+(d-2)/4:77);
-                if(d<4 && x<6 && z<21)return Ink(4,Math.Clamp(77-z,57,72));
-                if(z<=5 && x is >=6 and <26 && d is >=8 and <14)
-                    return Ink(Math.Clamp(x,9,22),Math.Clamp(71-z,65,70));
-                if(normal.Y<-.9f || MathF.Abs(normal.X)>.95f && (x<1 || x>30))
-                    return Ink(26+d%6,Math.Clamp(75-z,40,73));
-                if(!front && x is >=5 and <=26 && d>=4 && z<24)
-                    return Ink(12+d%8,Math.Clamp(67-z,50,63));
-                return 0;
-            case Design.RoomLongTuftedSofa:
-            case Design.RoomTuftedSofa:
-                if(z<3)return Ink(x<16?10:art.Width-10,29);
-                if(x<9 || x>art.Width-9)
-                    return Ink(x<9?Math.Clamp(x,3,8):Math.Clamp(x,art.Width-8,art.Width-3),
-                        Math.Clamp(21-d,11,20));
-                if(normal.Y<-.5f || d>=12)return Ink(Math.Clamp(x,10,art.Width-10),Math.Clamp(19-z,5,16));
-                if(top)return Ink(x,Math.Clamp(25-d,17,24));
-                return 0;
-            case Design.RoomRedSettee:
-            case Design.RoomCharcoalSettee:
-                bool reverse=design==Design.RoomCharcoalSettee;
-                uint Cloth(int u,int v)=>Ink(reverse?31-u:u,v);
-                int across=reverse?31-x:x;
-                if(z<3)return Cloth(across<16?5:26,45);
-                if(z<9)return Cloth(Math.Clamp(across,3,28),Math.Clamp(46-z,38,42));
-                if(across>=22 && z>=10)
-                {
-                    int piping=normal.Z>.55f?27:z>=15?26:24;
-                    return Cloth(piping,Math.Clamp(33-d,10,30));
-                }
-                if(d<5 || d>=19)
-                    return Cloth(Math.Clamp(across,2,21),normal.Z>.55f?11:z>=11?13:14);
-                return Cloth(Math.Clamp(across,3,19),Math.Clamp(36-d,17,30));
-            case Design.RoomChairBack:
-                if(z<5)return Ink(x<8?2:13,Math.Clamp(30-z,26,30));
-                if(d>=3 && z>=6)return Ink(Math.Clamp(x,2,13),top?18:21);
-                return Ink(Math.Clamp(x,1,14),Math.Clamp(30-z,10,25));
-            case Design.RoomChairLeft:
-            case Design.RoomChairRight:
-            case Design.RoomChairFront:
-            case Design.RoomCushionStool:
-                bool stool=design==Design.RoomCushionStool;
-                bool side=design is Design.RoomChairLeft or Design.RoomChairRight;
-                bool post=side?(design==Design.RoomChairLeft?x<5:x>=11):!stool && d>=9 && (x<5 || x>=11);
-                if(!stool && (point.Z>8.25f || post && z>=6))
-                {
-                    int row=Math.Clamp((int)(32-point.Z-(side?9:11)),side?3:5,15);
-                    int col=side?Math.Clamp(design==Design.RoomChairLeft?x:15-x,2,3):Math.Clamp(x,1,14);
-                    return Ink(col,row);
-                }
-                if(point.Z>=(stool?4:6))
-                {
-                    if(!top && normal.Z<.5f)return Ink(8,stool?9:23);
-                    if(side)
-                    {
-                        int u=design==Design.RoomChairLeft?x:15-x;
-                        if(design==Design.RoomChairRight)u=15-Math.Clamp(u,5,14);
-                        return Ink(u,Math.Clamp(24-d,15,22));
-                    }
-                    return Ink(Math.Clamp(x,2,13),stool?Math.Clamp(9-d,1,9):Math.Clamp(26-d,17,23));
-                }
-                return Ink(x<8?2:13,art.Height-(z==0?2:z>3?6:3));
-            case Design.RoomPhoneHutch:
-                if(z>=27 && x is >3 and <28 && d<9 && point.Z>27.01f ||
-                    z is >=3 and <24 && x is >2 and <29 && d<10 && !top)return 0;
-                if(top)return Ink(Math.Clamp(x,1,30),z>=32?1:z>=24?20:45);
-                if(front)return 0;
-                return Ink(x<16?1:29,Math.Clamp(47-z,2,46));
-            case Design.RoomReadingDesk:
-            case Design.RoomReadingTable:
-                if(top && z>=10 || front && d==2)return 0;
-                return Ink(x<art.Width/2?6:art.Width-6,z<5?43:39);
-            case Design.RoomLibraryDesk:
-            case Design.RoomLibraryLamp:
-                if(z>=12 || top || front && d==2)return 0;
-                return Ink(x<16?2:30,z>=10?18:25);
-            case Design.RoomLongTable:
-            case Design.RoomDiningTable:
-                if(top && point.Z>9)return 0;
-                if(point.Z>=7)return Ink(Math.Clamp(x,3,46),art.Height-(z>=9?10:8));
-                return Ink(x<24?5:44,z==0?art.Height-1:art.Height-2-z%4);
-            case Design.RoomMug:
-                if(x>=12)return Ink(13,9);
-                return Ink(9,top && point.Z>2.75f?6:top?8:z==0?12:10);
-            case Design.RoomServingBowl:
-                if(x>=10 && d<=6)return Ink(10,d<=4?12:10);
-                return Ink(6,point.Z>3.25f?0:top?4:z>=2?7:9);
-            case Design.RoomBlueSetting:
-            case Design.RoomRoseSetting:
-            case Design.RoomBlueRoll:
-            case Design.RoomRoseRoll:
-                if(point.Z<.24f)return 0;
-                if(point.Z>1.3f)return Ink(design==Design.RoomBlueRoll?2:13,normal.Z>.4f?10:12);
-                return top?0:Ink(8,6);
-            case Design.RoomBoundLogs:
-            case Design.RoomSplitLogs:
-                if(Math.Abs(normal.Y)>.95f)
-                    return Ink(Math.Clamp(x,2,13),Math.Clamp(31-z,20,30));
-                if(design==Design.RoomBoundLogs && d is 1 or 3)
-                    return Ink(normal.Z>.7f?8:4,normal.X>.25f?19:17);
-                // The bark on the uncovered end of the long billet
-                // provides the clean longitudinal grain for both sets.
-                return Ink(normal.Z<0?5:normal.X>.25f?6:normal.X<-.25f?7:6+x%4,d>=6?15:14);
-            case Design.RoomFilmReel:
-                if(x<5 || d<12)return Ink(6,20);
-                return top?Ink(Math.Clamp(x,6,15),Math.Clamp(28-d,9,14)):Ink(12,17);
-            case Design.RoomProjector:
-                if(x is 22 or 23 && d<10)return Ink(22,50);
-                if(z<10)return Ink(x<16?4:26,50);
-                if(z<13)return Ink(Math.Clamp(x,2,29),top?40:42);
-                if(z==13 && top)return Ink(x<16?4:27,Math.Clamp(50-d,20,40));
-                if(x<10)return Ink(6,26);
-                if(d>=26)return Ink(Math.Clamp(x,13,18),14);
-                if(top)return Ink(Math.Clamp(x,10,21),Math.Clamp(43-d,18,28));
-                return Ink(front?Math.Clamp(x,10,21):11,Math.Clamp(51-z,27,35));
-            case Design.RoomAuditoriumSeat:
-                if(z>=12)
-                {
-                    if(top)return Ink(Math.Clamp(x,4,11),7);
-                    return Ink(Math.Clamp(x,1,14),normal.Y>0?Math.Clamp(31-z,8,24):12);
-                }
-                if(x is <2 or >=14)return Ink(x<2?1:14,z>=9?11:21);
-                if(top && z>=6)return Ink(x,10);
-                return Ink(x,z<2?28:23);
-            case Design.RoomPrintBaths:
-                if(z>=10 && x is >=2 and <45)
-                {
-                    if(front)return Ink(x,16);
-                    if(!top)return Ink(x,14);
-                    return Ink(x,Math.Clamp(20-d,7,15));
-                }
-                if(top)return Ink(Math.Clamp(x,1,47),20);
-                if(front)return Ink(x,Math.Clamp(31-z,21,31));
-                return Ink(x is 0 or 47?0:8,z==9?20:z==0?31:24);
-            case Design.RoomEnlarger:
-                if(z>=27)return Ink(7,Math.Clamp(32-z,0,5));
-                if(z>=23)return top?Ink(Math.Clamp(x,3,11),7):
-                    Ink(Math.Clamp(x,2,12),front?Math.Clamp(36-z,9,13):8);
-                if(z>=16)return d>=13?Ink(7,4):Ink(7,17);
-                if(z>=11)return top?Ink(x,Math.Clamp(33-d,18,33)):Ink(x,34);
-                return Ink(Math.Clamp(x,1,14),Math.Clamp(46-z,37,46));
-            case Design.RoomPierCleat:
-            case Design.RoomPierBollard:
-                return Ink(x,Math.Clamp(15-z,12,15));
-            case Design.RoomTicketMachine:
-                if(normal.Y<-.9f && x is >=16 and <32)
-                    return Ink(x is 16 or 31?16:19,Math.Clamp(31-z,16,31));
-                if(x is <14 or >=34)return Ink(Math.Clamp(x,0,47),31);
-                if(x is <16 or >=32)return Ink(x,Math.Clamp(31-z,19,31));
-                if(top && z>=20)return Ink(Math.Clamp(x,18,29),4);
-                return Ink(normal.X==0?Math.Clamp(x,19,29):x<24?16:31,Math.Clamp(28-z,6,29));
-            case Design.MapAnimalBarrel:
-                if(top && z>=18)return 0;
-                // Extend the planks around the back. The darker two
-                // courses are hoops, independent of the lid boards.
-                return Ink(Math.Clamp(x,3,12),z switch {
-                    >=16=>14,>=9=>29-z,>=7=>22,_=>Math.Min(27,29-z)
-                });
-            case Design.MapAnimalBeam:
-                if(z>=30)return Ink(Math.Clamp(x,0,15),top?Math.Clamp(15-d,0,11):12);
-                if(x<3)return Ink(1,22);
-                return Ink(front?Math.Clamp(x,3,11):Math.Clamp(12-d,4,10),Math.Clamp(44-z,17,44));
-            case Design.MapAnimalWood:
-                if(front)return 0;
-                if(normal.Y<-.95f)return Ink(Math.Clamp(x,2,14),z>=5?24:29);
-                return Ink(Math.Clamp(x,2,14),Math.Clamp(22-d/2,17,22));
-            case Design.MapAnimalTools:
-                // The back brace passes under the front piece at the joint.
-                if(normal.Y>=0)return 0;
-                return Ink(x>=9?12:4,z<5?27:x>=9?6:11);
-            case Design.MapAnimalBucket:
-                if(top && z==5)return Ink(Math.Clamp(x,5,9),Math.Clamp(10-d,4,6));
-                if(z>=6)return Ink(Math.Clamp(x,3,11),top?1:8);
-                if(normal.X*(point.X-7.5f)-normal.Y*(d-4.5f)<0)return Ink(7,2);
-                return Ink(Math.Clamp(x,5,9),14-z);
-            case Design.RoomDockKeg:
-            case Design.RoomKeg:
-            case Design.RoomCask:
-                return CooperagePaint.Sample(art,point,design==Design.RoomCask);
-            case Design.RoomLetter:
-                return top?0:Ink(7,6);
-            case Design.RoomRedPlanter:
-                if(point.Z>4 || z>=3 && (d<2 || x is <4 or >=14))
-                    return normal.Z>.8f?Ink(6,5):Ink(7,normal.X<0?4:6);
-                return Ink(8,z==0?13:12);
-            case Design.RoomFlask:
-                return Ink(8,z>=4?5:10);
-            case Design.RoomElixirs:
-                return Ink(x<8?4:12,z>=4?5:9);
-            case Design.RoomBlueBottles:
-                return Ink(x<8?4:12,(x<8?4:1)+(z>=4?0:4));
-            case Design.RoomArcaneBooks:
-                return Ink(Math.Clamp(x,7,13),z switch {<2=>11,<4=>8,<6=>5,6=>3,_=>2});
-            case Design.RoomGreenVolume:
-                if(normal.Z>.65f)return Ink(Math.Clamp(x,3,10),6);
-                return Ink(x<8?4:12,11);
-            case Design.RoomRedBooks:
-            case Design.RoomAmberBooks:
-                if(front)return 0;
-                if(top && z>=6)return Ink(design==Design.RoomAmberBooks?7:10,1);
-                return Ink(design==Design.RoomAmberBooks?8:9,z switch {0=>11,1=>10,2=>9,3=>8,4=>7,5=>5,_=>3});
-            case Design.RoomWallBooks:
-                if(front && d<5)return 0;
-                if(d>=5 || x is 4 or 28 or 15 or 16)return Ink(6,8);
-                if(z is 3 or 4 or 11 or >=20)return Ink(10,5);
-                return Ink(Math.Clamp(x,6,26),z>=12?13:23);
-            case Design.RoomWallVials:
-                if(z<5)return Ink(6,10);
-                return Ink(Math.Clamp(x,3,29),z>=7?4:6);
-            case Design.RoomDishRack:
-                if(front && d<7)return 0;
-                if(top && z>=19)return Ink(Math.Clamp(x,5,26),5+((d-3)/2));
-                if(x is <6 or >=26 || z is 0 or 10 or >=18)return Ink(d>5?5:6,7);
-                if(d>=7)return Ink(7,9);
-                if(z>10 && x>16 || z<=10 && x<15)
-                    return Ink(9,21+(z&1));
-                return 0;
-            case Design.RoomFridge:
-                if(z>=28 && d<8 && x is >=4 and <=7)return Ink(x,Math.Clamp(42-z,9,13));
-                if(front && (d<2 || z>=28))return 0;
-                if(z>=28)return Ink(d>13?2:4,4);
-                if(top && z>=27)return d<3?Ink(3,15):d>11?Ink(12,13):Ink(9,15);
-                if(d<3 && z==13 || z<1)return Ink(9,30);
-                return Ink(d<3?1:d<5?3:d>=14?10:7,20);
-            case Design.RoomSink:
-                if(z>=20)
-                {
-                    if(front && d<=9)return 0;
-                    return Ink(d>13?1:3,7);
-                }
-                if(point.Z>11.125f)return Ink(x is 7 or 8?7:6,top?22:23);
-                if(point.Z>=10 && x is >1 and <14)
-                {
-                    if(d is >=2 and <9)return Ink(Math.Clamp(x,3,12),top?30-(d-2):27);
-                    return Ink(x,d<2?31:22);
-                }
-                goto case Design.RoomCupboard;
-            case Design.RoomCupboard:
-            case Design.RoomDrawers:
-                if(top && point.Z>=11.125f)return 0;
-                if(top && point.Z>=10.75f)
-                    return Ink(x,art.Height-32+Math.Clamp(17-(13*d)/16,6,17));
-                if(front && d<2)return Ink(x,art.Height-1-(14*z)/11);
-                return Ink(4,art.Height-(z>=9?13:9));
-            case Design.RoomNightstand:
-                if(front || top)return 0;
-                return Ink(d<2?0:4,z>=10?18:22);
-            case Design.RoomRange:
-                if(top && point.Z>10.75f)return Ink(x,Math.Clamp(17-(13*d)/16,4,17));
-                if(front && d<2)return Ink(x,art.Height-1-(14*z)/11);
-                return Ink(d>13?3:2,20);
-            case Design.RoomCanisters:
-                int center=x<7?4:10;
-                int lid=center==4?1:4;
-                if(top)return Ink(Math.Clamp(x,center-2,center+2),lid);
-                return Ink(Math.Clamp(x,center-2,center+2),z==0?lid+9:lid+8-z);
-            case Design.RoomPlate:
-                if(point.Z>1.26f)return Ink(Math.Clamp(x,5,10),Math.Clamp(9-d/2,5,9));
-                return Ink(8,top?3:z>=1?11:13);
-            case Design.RoomWasteBin:
-                if(point.Z>=8.96f)return Ink(8,d<7?21:13);
-                if(normal.X*(point.X-8)-normal.Y*(d-7)<0 || top && z<2)return Ink(8,z>4?16:19);
-                return Ink(Math.Clamp(x,2,13),Math.Clamp(30-z,22,28));
-            case Design.RoomSteelKeg:
-                if(point.Z>=9.35f)
-                    return Ink(Math.Clamp(x,3,12),Math.Clamp(21-d,13,18));
-                if(z==9)return Ink(7,18);
-                if(z==0 || point.Z is >=6.5f and <7.5f or >=2 and <3)return Ink(6,z==0?28:23);
-                return Ink(Math.Clamp(x,3,12),Math.Clamp(28-z,19,28));
-            case Design.RoomIvy:
-                return front || top?0:Ink(8,z<7?25:11);
-            case Design.RoomSideDesk:
-            case Design.RoomLongSideDesk:
-                if(front)return 0;
-                if(top && z==11)return Ink(x,art.Height-13-d);
-                return Ink(z<3?4:6,art.Height-1-z);
-            case Design.RoomBureau:
-            case Design.RoomWritingDesk:
-                int cap=design==Design.RoomBureau?20:13;
-                if(front)return 0;
-                if(top && z==cap-1)return Ink(x,32-cap-1-d);
-                if(z<4)return Ink(design==Design.RoomBureau?4:2,Math.Min(30,31-z));
-                return Ink(Math.Clamp(3+d,3,28),z>=cap-1?31-cap:design==Design.RoomBureau?19:24);
-            case Design.RoomCarvedBed or Design.RoomGoldBed or Design.RoomRedBed or Design.RoomGreenBed or
-                Design.RoomJadeBed or Design.RoomShortBed or Design.RoomShortRedBed or
-                Design.RoomDoubleBed or Design.RoomWideBed:
-                return BedFinish(art,point,normal);
-            case Design.RoomNotice:
-                return front?0:Ink(1,13);
-            case Design.RoomLedger:
-                if(x is >=13 and <=19 && d>=8)return front?0:Ink(15,2);
-                return normal.Z>0?0:Ink(x<16?3:20,12);
-            case Design.RoomDeskPlant:
-                return front || top?0:Ink(8,z>=4?5:11);
-            case Design.RoomRadio:
-                if(z>=6)return Ink(7,2);
-                return front?0:Ink(4,top?5:11);
-            case Design.RoomSprout:
-                if(z>4)return Ink(8,3);
-                return Ink(7,top?6:z>3?8:10);
-            case Design.RoomLamp:
-                if(z>=4)return Ink(7,z>8?3:5);
-                return Ink(7,11);
-            default:
-                return 0;
+                return Ink(Math.Clamp(x,2,13),stool?Math.Clamp(9-d,1,9):Math.Clamp(26-d,17,23));
+            }
+            return Ink(x<8?2:13,art.Height-(z==0?2:z>3?6:3));
+        }
+        internal uint PhoneHutch()
+        {
+            if(z>=27 && x is >3 and <28 && d<9 && point.Z>27.01f ||
+                z is >=3 and <24 && x is >2 and <29 && d<10 && !top)return 0;
+            if(top)return Ink(Math.Clamp(x,1,30),z>=32?1:z>=24?20:45);
+            if(front)return 0;
+            return Ink(x<16?1:29,Math.Clamp(47-z,2,46));
+        }
+        internal uint ReadingDesk()
+        {
+            if(top && z>=10 || front && d==2)return 0;
+            return Ink(x<art.Width/2?6:art.Width-6,z<5?43:39);
+        }
+        internal uint LibraryDesk()
+        {
+            if(z>=12 || top || front && d==2)return 0;
+            return Ink(x<16?2:30,z>=10?18:25);
+        }
+        internal uint LongTable()
+        {
+            if(top && point.Z>9)return 0;
+            if(point.Z>=7)return Ink(Math.Clamp(x,3,46),art.Height-(z>=9?10:8));
+            return Ink(x<24?5:44,z==0?art.Height-1:art.Height-2-z%4);
+        }
+        internal uint Mug()
+        {
+            if(x>=12)return Ink(13,9);
+            return Ink(9,top && point.Z>2.75f?6:top?8:z==0?12:10);
+        }
+        internal uint ServingBowl()
+        {
+            if(x>=10 && d<=6)return Ink(10,d<=4?12:10);
+            return Ink(6,point.Z>3.25f?0:top?4:z>=2?7:9);
+        }
+        internal uint BlueSetting()
+        {
+            if(point.Z<.24f)return 0;
+            if(point.Z>1.3f)return Ink(design==Design.RoomBlueRoll?2:13,normal.Z>.4f?10:12);
+            return top?0:Ink(8,6);
+        }
+        internal uint BoundLogs()
+        {
+            if(Math.Abs(normal.Y)>.95f)
+                return Ink(Math.Clamp(x,2,13),Math.Clamp(31-z,20,30));
+            if(design==Design.RoomBoundLogs && d is 1 or 3)
+                return Ink(normal.Z>.7f?8:4,normal.X>.25f?19:17);
+            // The bark on the uncovered end of the long billet
+            // provides the clean longitudinal grain for both sets.
+            return Ink(normal.Z<0?5:normal.X>.25f?6:normal.X<-.25f?7:6+x%4,d>=6?15:14);
+        }
+        internal uint FilmReel()
+        {
+            if(x<5 || d<12)return Ink(6,20);
+            return top?Ink(Math.Clamp(x,6,15),Math.Clamp(28-d,9,14)):Ink(12,17);
+        }
+        internal uint Projector()
+        {
+            if(x is 22 or 23 && d<10)return Ink(22,50);
+            if(z<10)return Ink(x<16?4:26,50);
+            if(z<13)return Ink(Math.Clamp(x,2,29),top?40:42);
+            if(z==13 && top)return Ink(x<16?4:27,Math.Clamp(50-d,20,40));
+            if(x<10)return Ink(6,26);
+            if(d>=26)return Ink(Math.Clamp(x,13,18),14);
+            if(top)return Ink(Math.Clamp(x,10,21),Math.Clamp(43-d,18,28));
+            return Ink(front?Math.Clamp(x,10,21):11,Math.Clamp(51-z,27,35));
+        }
+        internal uint AuditoriumSeat()
+        {
+            if(z>=12)
+            {
+                if(top)return Ink(Math.Clamp(x,4,11),7);
+                return Ink(Math.Clamp(x,1,14),normal.Y>0?Math.Clamp(31-z,8,24):12);
+            }
+            if(x is <2 or >=14)return Ink(x<2?1:14,z>=9?11:21);
+            if(top && z>=6)return Ink(x,10);
+            return Ink(x,z<2?28:23);
+        }
+        internal uint PrintBaths()
+        {
+            if(z>=10 && x is >=2 and <45)
+            {
+                if(front)return Ink(x,16);
+                if(!top)return Ink(x,14);
+                return Ink(x,Math.Clamp(20-d,7,15));
+            }
+            if(top)return Ink(Math.Clamp(x,1,47),20);
+            if(front)return Ink(x,Math.Clamp(31-z,21,31));
+            return Ink(x is 0 or 47?0:8,z==9?20:z==0?31:24);
+        }
+        internal uint Enlarger()
+        {
+            if(z>=27)return Ink(7,Math.Clamp(32-z,0,5));
+            if(z>=23)return top?Ink(Math.Clamp(x,3,11),7):
+                Ink(Math.Clamp(x,2,12),front?Math.Clamp(36-z,9,13):8);
+            if(z>=16)return d>=13?Ink(7,4):Ink(7,17);
+            if(z>=11)return top?Ink(x,Math.Clamp(33-d,18,33)):Ink(x,34);
+            return Ink(Math.Clamp(x,1,14),Math.Clamp(46-z,37,46));
+        }
+        internal uint PierCleat()=>Ink(x,Math.Clamp(15-z,12,15));
+        internal uint TicketMachine()
+        {
+            if(normal.Y<-.9f && x is >=16 and <32)
+                return Ink(x is 16 or 31?16:19,Math.Clamp(31-z,16,31));
+            if(x is <14 or >=34)return Ink(Math.Clamp(x,0,47),31);
+            if(x is <16 or >=32)return Ink(x,Math.Clamp(31-z,19,31));
+            if(top && z>=20)return Ink(Math.Clamp(x,18,29),4);
+            return Ink(normal.X==0?Math.Clamp(x,19,29):x<24?16:31,Math.Clamp(28-z,6,29));
+        }
+        internal uint MapAnimalBarrel()
+        {
+            if(top && z>=18)return 0;
+            // Extend the planks around the back. The darker two
+            // courses are hoops, independent of the lid boards.
+            return Ink(Math.Clamp(x,3,12),z switch {
+                >=16=>14,>=9=>29-z,>=7=>22,_=>Math.Min(27,29-z)
+            });
+        }
+        internal uint MapAnimalBeam()
+        {
+            if(z>=30)return Ink(Math.Clamp(x,0,15),top?Math.Clamp(15-d,0,11):12);
+            if(x<3)return Ink(1,22);
+            return Ink(front?Math.Clamp(x,3,11):Math.Clamp(12-d,4,10),Math.Clamp(44-z,17,44));
+        }
+        internal uint MapAnimalWood()
+        {
+            if(front)return 0;
+            if(normal.Y<-.95f)return Ink(Math.Clamp(x,2,14),z>=5?24:29);
+            return Ink(Math.Clamp(x,2,14),Math.Clamp(22-d/2,17,22));
+        }
+        internal uint MapAnimalTools()
+        {
+            // The back brace passes under the front piece at the joint.
+            if(normal.Y>=0)return 0;
+            return Ink(x>=9?12:4,z<5?27:x>=9?6:11);
+        }
+        internal uint MapAnimalBucket()
+        {
+            if(top && z==5)return Ink(Math.Clamp(x,5,9),Math.Clamp(10-d,4,6));
+            if(z>=6)return Ink(Math.Clamp(x,3,11),top?1:8);
+            if(normal.X*(point.X-7.5f)-normal.Y*(d-4.5f)<0)return Ink(7,2);
+            return Ink(Math.Clamp(x,5,9),14-z);
+        }
+        internal uint DockKeg()=>CooperagePaint.Sample(art,point,design==Design.RoomCask);
+        internal uint Letter()=>top?0:Ink(7,6);
+        internal uint RedPlanter()
+        {
+            if(point.Z>4 || z>=3 && (d<2 || x is <4 or >=14))
+                return normal.Z>.8f?Ink(6,5):Ink(7,normal.X<0?4:6);
+            return Ink(8,z==0?13:12);
+        }
+        internal uint Flask()=>Ink(8,z>=4?5:10);
+        internal uint Elixirs()=>Ink(x<8?4:12,z>=4?5:9);
+        internal uint BlueBottles()=>Ink(x<8?4:12,(x<8?4:1)+(z>=4?0:4));
+        internal uint ArcaneBooks()=>Ink(Math.Clamp(x,7,13),z switch {<2=>11,<4=>8,<6=>5,6=>3,_=>2});
+        internal uint GreenVolume()
+        {
+            if(normal.Z>.65f)return Ink(Math.Clamp(x,3,10),6);
+            return Ink(x<8?4:12,11);
+        }
+        internal uint RedBooks()
+        {
+            if(front)return 0;
+            if(top && z>=6)return Ink(design==Design.RoomAmberBooks?7:10,1);
+            return Ink(design==Design.RoomAmberBooks?8:9,z switch {0=>11,1=>10,2=>9,3=>8,4=>7,5=>5,_=>3});
+        }
+        internal uint WallBooks()
+        {
+            if(front && d<5)return 0;
+            if(d>=5 || x is 4 or 28 or 15 or 16)return Ink(6,8);
+            if(z is 3 or 4 or 11 or >=20)return Ink(10,5);
+            return Ink(Math.Clamp(x,6,26),z>=12?13:23);
+        }
+        internal uint WallVials()
+        {
+            if(z<5)return Ink(6,10);
+            return Ink(Math.Clamp(x,3,29),z>=7?4:6);
+        }
+        internal uint DishRack()
+        {
+            if(front && d<7)return 0;
+            if(top && z>=19)return Ink(Math.Clamp(x,5,26),5+((d-3)/2));
+            if(x is <6 or >=26 || z is 0 or 10 or >=18)return Ink(d>5?5:6,7);
+            if(d>=7)return Ink(7,9);
+            if(z>10 && x>16 || z<=10 && x<15)
+                return Ink(9,21+(z&1));
+            return 0;
+        }
+        internal uint Fridge()
+        {
+            if(z>=28 && d<8 && x is >=4 and <=7)return Ink(x,Math.Clamp(42-z,9,13));
+            if(front && (d<2 || z>=28))return 0;
+            if(z>=28)return Ink(d>13?2:4,4);
+            if(top && z>=27)return d<3?Ink(3,15):d>11?Ink(12,13):Ink(9,15);
+            if(d<3 && z==13 || z<1)return Ink(9,30);
+            return Ink(d<3?1:d<5?3:d>=14?10:7,20);
+        }
+        internal uint Sink()
+        {
+            if(z>=20)
+            {
+                if(front && d<=9)return 0;
+                return Ink(d>13?1:3,7);
+            }
+            if(point.Z>11.125f)return Ink(x is 7 or 8?7:6,top?22:23);
+            if(point.Z>=10 && x is >1 and <14)
+            {
+                if(d is >=2 and <9)return Ink(Math.Clamp(x,3,12),top?30-(d-2):27);
+                return Ink(x,d<2?31:22);
+            }
+            return Cupboard();
+        }
+        internal uint Cupboard()
+        {
+            if(top && point.Z>=11.125f)return 0;
+            if(top && point.Z>=10.75f)
+                return Ink(x,art.Height-32+Math.Clamp(17-(13*d)/16,6,17));
+            if(front && d<2)return Ink(x,art.Height-1-(14*z)/11);
+            return Ink(4,art.Height-(z>=9?13:9));
+        }
+        internal uint Nightstand()
+        {
+            if(front || top)return 0;
+            return Ink(d<2?0:4,z>=10?18:22);
+        }
+        internal uint Range()
+        {
+            if(top && point.Z>10.75f)return Ink(x,Math.Clamp(17-(13*d)/16,4,17));
+            if(front && d<2)return Ink(x,art.Height-1-(14*z)/11);
+            return Ink(d>13?3:2,20);
+        }
+        internal uint Canisters()
+        {
+            int center=x<7?4:10;
+            int lid=center==4?1:4;
+            if(top)return Ink(Math.Clamp(x,center-2,center+2),lid);
+            return Ink(Math.Clamp(x,center-2,center+2),z==0?lid+9:lid+8-z);
+        }
+        internal uint Plate()
+        {
+            if(point.Z>1.26f)return Ink(Math.Clamp(x,5,10),Math.Clamp(9-d/2,5,9));
+            return Ink(8,top?3:z>=1?11:13);
+        }
+        internal uint WasteBin()
+        {
+            if(point.Z>=8.96f)return Ink(8,d<7?21:13);
+            if(normal.X*(point.X-8)-normal.Y*(d-7)<0 || top && z<2)return Ink(8,z>4?16:19);
+            return Ink(Math.Clamp(x,2,13),Math.Clamp(30-z,22,28));
+        }
+        internal uint SteelKeg()
+        {
+            if(point.Z>=9.35f)
+                return Ink(Math.Clamp(x,3,12),Math.Clamp(21-d,13,18));
+            if(z==9)return Ink(7,18);
+            if(z==0 || point.Z is >=6.5f and <7.5f or >=2 and <3)return Ink(6,z==0?28:23);
+            return Ink(Math.Clamp(x,3,12),Math.Clamp(28-z,19,28));
+        }
+        internal uint Ivy()=>front || top?0:Ink(8,z<7?25:11);
+        internal uint SideDesk()
+        {
+            if(front)return 0;
+            if(top && z==11)return Ink(x,art.Height-13-d);
+            return Ink(z<3?4:6,art.Height-1-z);
+        }
+        internal uint Bureau()
+        {
+            int cap=design==Design.RoomBureau?20:13;
+            if(front)return 0;
+            if(top && z==cap-1)return Ink(x,32-cap-1-d);
+            if(z<4)return Ink(design==Design.RoomBureau?4:2,Math.Min(30,31-z));
+            return Ink(Math.Clamp(3+d,3,28),z>=cap-1?31-cap:design==Design.RoomBureau?19:24);
+        }
+        internal uint CarvedBed()=>BedFinish(art,point,normal);
+        internal uint Notice()=>front?0:Ink(1,13);
+        internal uint Ledger()
+        {
+            if(x is >=13 and <=19 && d>=8)return front?0:Ink(15,2);
+            return normal.Z>0?0:Ink(x<16?3:20,12);
+        }
+        internal uint DeskPlant()=>front || top?0:Ink(8,z>=4?5:11);
+        internal uint Radio()
+        {
+            if(z>=6)return Ink(7,2);
+            return front?0:Ink(4,top?5:11);
+        }
+        internal uint Sprout()
+        {
+            if(z>4)return Ink(8,3);
+            return Ink(7,top?6:z>3?8:10);
+        }
+        internal uint Lamp()
+        {
+            if(z>=4)return Ink(7,z>8?3:5);
+            return Ink(7,11);
         }
     }
 }
