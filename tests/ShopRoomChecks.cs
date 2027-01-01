@@ -58,6 +58,20 @@ internal static class ShopRoomChecks
                 rack.BlocksColumn(26,15,12,13),
                 "light passes through the glass and stops at the door jamb and the projecting pull");
         }
+        var tray=Builder.Make(Design.RoomFruitRack,80,48,24);
+        check(tray.Underside(3,21)==0 && tray.Underside(39,21)==4 &&
+            tray.Column(15,3)>tray.Column(15,18) && !tray.Hit(25,44,out _,out _),
+            "the divided produce shelf steps down to the shopper and retains the opening between its two feet");
+        var piles=new HashSet<int>();
+        foreach(var sale in new[]{Design.RoomGreenSale,Design.RoomRedSale,Design.RoomPurpleSale,Design.RoomOrangeSale})
+        {
+            var body=Builder.Make(sale,32,32,23);
+            int hash=0;
+            for(int x=0;x<32;x++)
+            for(int y=0;y<23;y++)hash=HashCode.Combine(hash,body.Column(x,y));
+            check(piles.Add(hash) && body.Column(0,0)==0 && body.Column(16,22)==9 &&
+                body.Column(16,10)>9,"price signs stay on the rim of each distinct pile of produce");
+        }
         var curtain=Builder.Make(Design.MapClinicCurtain,64,48,20);
         var edge=Builder.Make(Design.MapClinicCurtainSide,16,64,39);
         check(curtain.Column(31,9)>20 && curtain.Underside(31,9)>3 && curtain.Column(31,2)==0 &&

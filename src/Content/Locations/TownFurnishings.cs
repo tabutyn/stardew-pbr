@@ -403,6 +403,17 @@ internal static partial class RoomFinish
         uint Ink(int i,int j)=>art.Pixel(art.X-art.Width/2+i,art.Y-art.Height+j);
         switch(design)
         {
+            case Design.RoomRedSale:
+            case Design.RoomGreenSale:
+            case Design.RoomOrangeSale:
+            case Design.RoomPurpleSale:
+                if(top || z>=9)return 0;
+                return Ink(front?Math.Clamp(x,5,26):x<16?5:26,31-z);
+            case Design.RoomFruitRack:
+                if(top || z>=10)return 0;
+                if(z<5)return Ink(x<40?3:76,46-z);
+                if(front)return Ink(x,46-z);
+                return Ink(23,z>=8?38:41);
             case Design.RoomColdCase:
             case Design.RoomLongColdCase:
                 return ChillerPaint(art,x,d,z,top,front);
