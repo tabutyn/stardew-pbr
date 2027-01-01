@@ -178,6 +178,13 @@ internal sealed partial class Builder
         Aisle(Design.RoomLowAisle,1,1),
         Aisle(Design.RoomSingleAisle,6,2,1),
         Dining(Design.RoomDiningTable,1),
+        Planter(Design.RoomCitrus,64,3,4,16,b=>b.OrnamentalTree(true)) with
+            {Pattern=new[]{64,65,66,72,73,74,-1,81,-1,-1,89,-1}},
+        Planter(Design.RoomTeaTree,5,3,3,16,b=>b.OrnamentalTree(false)) with
+            {Pattern=new[]{5,6,7,13,14,15,-1,22,-1}},
+        Planter(Design.RoomBlossom,67,1,4,40,b=>b.FlowerBox(false)),
+        Planter(Design.RoomIris,68,1,4,40,b=>b.FlowerBox(true)),
+        Planter(Design.RoomBerry,16,3,2,16,b=>b.BerryBox()),
         new(Design.RoomCompactKitchen,48,48,19,b=>b.CompactKitchen(),Raised:true,Origin:new("farmhouse_tiles",12,232),Freestanding:true),
         new(Design.RoomPhoneHutch,32,48,15,b=>b.PhoneHutch(),Raised:true,Origin:new("towninterior_2",32,16),Freestanding:true),
         new(Design.RoomLily,32,32,10,b=>b.HangingLily(),Raised:true,Origin:new("towninterior_2",32,262),Mounted:true),

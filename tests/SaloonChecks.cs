@@ -108,6 +108,14 @@ internal static class SaloonChecks
             compact.Column(23,17)==14 && compact.Column(23,8)>=17 &&
             Builder.Rooms[Design.RoomCompactKitchen].Stamp(2,2)==258,
             "the compact kitchen has its own hob, foliage, recessed sink and the same tap as the long run");
+        check(Outline(Design.RoomBlossom)==718 && Outline(Design.RoomIris)==777 &&
+            Outline(Design.RoomBerry)==1036, "the end aprons and flower sprays preserve three distinct box outlines");
+        check(Outline(Design.RoomCitrus)==1486 && Outline(Design.RoomTeaTree)==1263 &&
+            Builder.Rooms[Design.RoomCitrus].Stamp(0,2)<0 && Builder.Rooms[Design.RoomTeaTree].Stamp(1,2)==22,
+            "shared canopy shapes leave the plants beside each trunk independently selectable");
+        var crown=Builder.Make(Design.RoomCitrus,48,64,16);
+        check(crown.Underside(4,4)==crown.Column(4,4) && crown.Column(4,4)>45 &&
+            !crown.BlocksColumn(4,4,0,15), "a grazing hit on a high leaf leaves the box beneath in open space");
         var basket=Builder.Make(Design.RoomLily,32,32,10);
         check(Outline(Design.RoomLily)==155 && basket.Hit(16,6,out _,out _) &&
             !basket.Hit(15,6,out _,out _) && Builder.Rooms[Design.RoomLily].Mounted,

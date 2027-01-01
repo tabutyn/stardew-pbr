@@ -576,6 +576,21 @@ internal static partial class RoomFinish
             case Design.RoomShortAisle:
             case Design.RoomLongAisle:
                 return AislePaint(art,x,d,z,top,front);
+            case Design.RoomBlossom:
+            case Design.RoomIris:
+                if(z>=9 && top || front)return 0;
+                if(z<9)return Ink(6+d%3,Math.Clamp(58-z,50,58));
+                return 0;
+            case Design.RoomBerry:
+                if(z>=5 || front)return 0;
+                return Ink(3,28-z);
+            case Design.RoomCitrus:
+                if(z<9)return Ink(Math.Clamp(x,19,28),53+(8-z)/2);
+                if(z<24)return Ink(Math.Clamp(x,22,27),37+z%7);
+                return 0;
+            case Design.RoomTeaTree:
+                if(z<9)return Ink(Math.Clamp(x,22,26),37+z%6);
+                return 0;
             case Design.RoomBroadleaf:
             case Design.RoomSpearleaf:
                 if(z<7 && d>=2 && (!top || z<4))return Ink(Math.Clamp(x,3,12),Math.Clamp(30-z,24,29));

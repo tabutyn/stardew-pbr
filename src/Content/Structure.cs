@@ -217,7 +217,11 @@ internal sealed class Structure
         if(underside==null || (uint)x>=Width || (uint)y>=Depth)return 0;
         int i=y*Width+x;
         float bottom=underside[i];
-        return bottom<above[i]?bottom:0;
+        // At a silhouette edge both sides of a raised face can hit
+        // the same texel centre at exactly the same height. That is a
+        // measured lower surface. Only a missing underside falls back
+        // to the floor, otherwise a leaf casts a solid column below it.
+        return bottom<=above[i]?bottom:0;
     }
 
     internal ShadowGap ColumnGap(int x,int y)=>
