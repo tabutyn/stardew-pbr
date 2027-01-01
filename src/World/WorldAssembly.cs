@@ -129,9 +129,17 @@ internal sealed partial class WorldAssembly : WorldPrimitives
                     }
                     if(!plane || !exposed)continue;
                     var at=new Vector3(left,top+16,0);
-                    var faces=piece.Asset.Faces;
+                    var faces=piece.Asset.Floor;
                     for(int i=0;i<faces.Length;i+=2)
-                        Quad(at+faces[i].A,at+faces[i].B,at+faces[i].C,at+faces[i+1].B,Vector3.UnitZ);
+                        Quad(at+faces[i].A,at+faces[i].B,at+faces[i].C,at+faces[i+1].B,faces[i].Normal);
+                    // The last visible water texel projects north of a
+                    // level pier. Continue its plane to the submerged end.
+                    if(piece.Asset.Key.DockEdge && top>0 && land.Tile(left,top-1).Water)
+                    {
+                        int level=land.WaterLevel(left,top-1);
+                        if(level<0)Quad(new(left,top+level,level),new(left+16,top+level,level),
+                            new(left+16,top,level),new(left,top,level),Vector3.UnitZ,underDeck:true);
+                    }
                     for(int row=0;row<16;row++)Array.Fill(roomFloor,true,(top+row)*w+left,16);
                 }
             }

@@ -19,6 +19,11 @@ internal static class SaloonChecks
             (!p.Tabletop || p.Surface==0 && p.Lift==0)) &&
             Town(530).Stamp(1,1)==563 && Town(569).Stamp(0,2)==633,
             "town furnishing signatures include every column and the last row, regardless of map layer");
+        check(Builder.Rooms.Values.Where(p=>p.Shared && p.Pattern?.Contains(-1)==true).All(p=>
+            p.Origin is { } key && RoomDrawing.For(key.Sheet,key.Columns)?.Single(d=>d.Model==p.Id) is { } stamp &&
+            stamp.Tiles[stamp.Anchor]==key.Tile && stamp.Tiles.SequenceEqual(p.Pattern!) &&
+            stamp.Columns*16==p.Width && stamp.Rows*16==p.Height),
+            "furnishings with holes must match every owned cell and anchor at the first painted tile");
         int[,] library={{579,640,640,580},{611,673,672,612},{611,770,672,612},{643,704,704,644}};
         bool Member(int x,int y,int tile)=>x<4 && y<4 && library[y,x]==tile;
         var oak=Town(579);

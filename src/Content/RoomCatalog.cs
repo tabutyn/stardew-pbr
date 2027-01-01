@@ -170,6 +170,14 @@ internal sealed partial class Builder
         Town(Design.RoomSplitLogs,865,1,2,8,b=>b.Firewood(false)) with {Freestanding=true},
         Town(Design.RoomWasteBin,463,1,2,12,b=>b.WasteBin()) with {Freestanding=true},
         Town(Design.RoomSteelKeg,1322,1,2,12,b=>b.SteelKeg()) with {Freestanding=true},
+        new(Design.RoomPierCleat,32,16,4,b=>b.PierEdge(true),Raised:true,Origin:new("boattunneltiles",10,51),
+            Freestanding:true),
+        new(Design.RoomPierBollard,64,16,4,b=>b.PierEdge(false),Raised:true,Origin:new("boattunneltiles",10,57),
+            Pattern:new[]{57,84,85,86},Freestanding:true),
+        new(Design.RoomTicketMachine,48,32,7,b=>b.TicketMachine(),Raised:true,Origin:new("boattunneltiles",10,44),
+            Pattern:new[]{-1,44,-1,53,54,55},Freestanding:true),
+        new(Design.RoomDockKeg,16,32,16,b=>b.DockKeg(),Raised:true,Origin:new("boattunneltiles",10,91),
+            Freestanding:true),
         new(Design.RoomWindowLadder,16,48,3,b=>b.WindowLadder(),Raised:true,Origin:new("island_hut_tilesheet",16,53),
             Freestanding:true,Motif:RoomMotif.Ladder),
         new(Design.RoomReedJar,16,32,14,b=>b.ReedJar(),Raised:true,Origin:new("island_hut_tilesheet",16,100),
@@ -200,7 +208,11 @@ internal sealed partial class Builder
         Town(Design.RoomLetter,649,1,1,14,b=>b.Letter(),tabletop:true)
     }.ToDictionary(profile=>profile.Id);
 
-    internal static readonly ILookup<RoomKey,RoomProfile> Stamps=Rooms.Values.Where(p=>p.Shared)
+    // A drawing with unowned cells needs its first occupied tile
+    // as the anchor. Route those through RoomDrawing.Complete, never
+    // the rectangular lookup that assumes the upper left is present.
+    internal static readonly ILookup<RoomKey,RoomProfile> Stamps=Rooms.Values.Where(p=>p.Shared &&
+        p.Pattern?.Contains(-1)!=true)
         .OrderByDescending(p=>p.Width*p.Height).ToLookup(p=>p.Origin!.Value);
 
     internal static bool SharedFitting(Design design)=>Room(design)?.Shared==true;

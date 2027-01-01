@@ -93,6 +93,10 @@ internal static class OrbitArt
             int i=v*scene.W+u;
             return scene.Height[i]==z && scene.Water?.Receiver(i)==true;
         }
+        // Continue the adjacent water tile at its native phase.
+        // The floor underlay leaves the dock equipment on its own mesh.
+        if(scene.Frame.World.RoomTiles.Count!=0 && Wet(x,y-16))
+            return Sample(scene,-1,null,x,y-16);
         for(int d=32;d<=64;d+=16)
         {
             if(Wet(x-d,y))return Rgb(scene.Frame,y*scene.W+x-d);

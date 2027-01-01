@@ -4,6 +4,53 @@ namespace StardewPBR;
 
 internal sealed partial class Builder
 {
+    // Board tips just pass the edge of the deck. The two moorings
+    // have different crowns, one clipped by the heavier post on its left.
+    void PierEdge(bool cleat)
+    {
+        void Tip(int left,int right,float reach=.5f)=>Box(left,right,0,reach,0,.5f);
+        if(cleat)
+        {
+            Tip(0,4,1.5f);Tip(4,12);Tip(12,18,1.5f);Tip(18,23);
+            Box(25,32,0,2,0,1);
+            Box(26,32,0,2,1,2);
+            Box(27,31,0,2,2,3);
+        }
+        else
+        {
+            Tip(0,1);Tip(21,27);Tip(35,41);Tip(42,48);Tip(56,63);
+            Box(6,14,0,1.5f,0,.5f);
+            Box(7,13,0,1.5f,.5f,1.5f);
+            Box(8,12,0,1.5f,1.5f,2.5f);
+        }
+    }
+
+    // The two side feet are painted with the outer plank ends.
+    // Fold their narrow extensions onto the deck. The top corners of
+    // the ticket housing step in above the coin plate and access door.
+    void TicketMachine()
+    {
+        Box(16,32,1,7,0,20);
+        Box(17,31,1,7,20,21);
+        Box(18,30,1,7,21,22);
+        Box(16,32,0,2,0,2);
+        Box(18,30,.375f,1,2,12);
+        Box(26,27,0,.375f,5,9);
+        Box(18,24,0,1,13,19);
+        foreach(int x in new[]{26,28})
+            foreach(int z in new[]{15,17})Box(x,x+1,0,1,z,z+1);
+        foreach(int x in new[]{14,32})
+        {
+            Box(x,x+2,0,3,0,10);
+            Box(x==14?15:32,x==14?16:33,0,3,10,11);
+        }
+        Box(0,1,0,2.5f,0,.5f);
+        Box(1,8,0,.5f,0,.5f);
+        Box(8,14,0,1.5f,0,.5f);
+        Box(34,35,0,.5f,0,.5f);
+        Box(43,48,0,.5f,0,.5f);
+    }
+
     // The rear edge starts at row 5. With the base against the
     // wall one tile back, that leaves eleven pixels of rise. The
     // front three pixels of the slab are the finished wooden lip.
@@ -430,6 +477,17 @@ internal static class RoomFinish
                 // The bark on the uncovered end of the long billet
                 // provides the clean longitudinal grain for both sets.
                 return Ink(normal.Z<0?5:normal.X>.25f?6:normal.X<-.25f?7:6+x%4,d>=6?15:14);
+            case Design.RoomPierCleat:
+            case Design.RoomPierBollard:
+                return Ink(x,Math.Clamp(15-z,12,15));
+            case Design.RoomTicketMachine:
+                if(normal.Y<-.9f && x is >=16 and <32)
+                    return Ink(x is 16 or 31?16:19,Math.Clamp(31-z,16,31));
+                if(x is <14 or >=34)return Ink(Math.Clamp(x,0,47),31);
+                if(x is <16 or >=32)return Ink(x,Math.Clamp(31-z,19,31));
+                if(top && z>=20)return Ink(Math.Clamp(x,18,29),4);
+                return Ink(normal.X==0?Math.Clamp(x,19,29):x<24?16:31,Math.Clamp(28-z,6,29));
+            case Design.RoomDockKeg:
             case Design.RoomKeg:
             case Design.RoomCask:
                 return CooperagePaint.Sample(art,point,design==Design.RoomCask);

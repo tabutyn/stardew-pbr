@@ -415,6 +415,9 @@ internal static partial class MapTerrain
                 (busRoad && !foregroundShelf && TunnelArt.BusRoad(y,Stone(floor)) || tunnel && TunnelArt.Road(y,Stone(floor)));
             int? surfaceZ=Height("StardewPBR.Height")??(beachPier && deck?BeachPierArt.DeckRise:
                 townDeck && deck || road || abutment?0:null);
+            if(surfaceZ==null && !water && material==null && floor is { } plank &&
+                plank.TileSheet.SheetWidth==10 && new RoomKey(IndoorWall.AtlasKey(plank.TileSheet.ImageSource),
+                    plank.TileSheet.SheetWidth,plank.TileIndex).Planks)surfaceZ=0;
             if(road)foot=0;
             if(townTerrace && foot==369 && TownTerraces.JoinedReturn(WallTile,x,y))foot=0;
             byte tunnelSide=tunnel && material==null && surfaceZ==null?

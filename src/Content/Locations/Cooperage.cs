@@ -23,6 +23,21 @@ internal sealed partial class Builder
         Turn(8,6,1.7f,1.2f,8,(9.4f,1),(9.95f,.9f));
     }
 
+    // The dock drawing has its own lower edge and a broader head.
+    // The right foot extends one pixel past the left at the outer staves.
+    void DockKeg()
+    {
+        VesselCourse[] shape={
+            new(0,8.375f,7.625f,7.75f,7,2.25f),new(1.125f,8,7.975f,7.25f,7.175f,2.4f),
+            new(4,8,7.55f,8,7),new(4,8,7.96f,8,7.5f),new(6,8,7.96f,8,7.7f),
+            new(6,8,7.7f,8,7.1f),new(8.5f,8,8,8,7.6f),new(13,8,7.5f,8,6.1f),
+            new(13,8,7.875f,8,6.5f),new(14.875f,8,7.875f,8,6.375f,1.875f),
+            new(14.875f,8,7.3f,8,5.75f),new(16,8,7,8,5,2.25f),
+            new(16,8,5,8,3.75f),new(15.375f,8,5,8,3.75f)
+        };
+        Vase(shape,shape.Length-2,16);
+    }
+
     void Cooperage(bool wide)
     {
         // The broad head runs from rows 1 to 12, centered at x=16.5.

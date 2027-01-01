@@ -26,7 +26,7 @@ internal static class RoomBorder
 
     // Waterfront boards continue below the walking surface. Their
     // visible top and panel seat use the same projection as dry timber.
-    internal static int Draft(RoomKey key)=>key is {Sheet:"boattunneltiles",Columns:10}?-Terrain.DefaultWater:0;
+    internal static int Draft(RoomKey key)=>key.Dock?-Terrain.DefaultWater:0;
 
     internal static Part? Find(RoomKey key)=>(key.Sheet,key.Columns) switch {
         ("towninterior",32)=>key.Tile switch {

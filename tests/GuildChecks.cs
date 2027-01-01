@@ -85,6 +85,22 @@ internal static class GuildChecks
         check(Area(cask)==671 && Area(keg)==405 && Area(bin)==242 && Area(steel)==226 &&
               bin.Column(8,5)<bin.Column(2,5) && steel.Column(8,5)>bin.Column(8,5),
             "the four solids match their respective painted areas, including the open bin and plugged steel vessel");
+        var dock=Builder.Make(Design.RoomDockKeg,16,32,16);
+        check(Area(dock)==405 && dock.Column(8,8)==15.375f && dock.Column(2,8)>dock.Column(8,8) &&
+            !dock.WorldFaces.SequenceEqual(keg.WorldFaces),
+            "the dock barrel has its own recessed end and shoulders even with the same silhouette area as the town keg");
+        var pier=RoomSprite.Get(new("boattunneltiles",10,61));
+        check(pier.Floor.Length==pier.Faces.Length+4 && pier.Floor.Any(f=>f.Normal.X==-1) &&
+            pier.Floor.Any(f=>f.Normal.Y==-1 && f.C.Z==Terrain.DefaultWater),
+            "the corner plank carries both exposed ends to the waterline");
+        var ticket=RoomDrawing.For("boattunneltiles",10)!.Single();
+        var machine=Builder.Make(ticket.Model,48,32,7);
+        check(Area(machine)==540 && ticket.Anchor==1 && ticket.Contains(1,0,44) && !ticket.Contains(0,0,43) &&
+            ticket.Contains(2,1,55) && !ticket.Complete((x,y,id)=>id!=53),
+            "the machine needs its two narrow supports and leaves both upper corners free");
+        check(Area(Builder.Make(Design.RoomPierCleat,32,16,4))==64 &&
+            Area(Builder.Make(Design.RoomPierBollard,64,16,4))==52,
+            "the moorings have distinct silhouettes including individual board ends");
         var bunks=Fitted(Design.MapGuildShelf,48,48);
         check(bunks.BlocksColumn(22,15,5.5f,5.5f) && bunks.BlocksColumn(22,15,27.5f,27.5f) &&
               !bunks.BlocksColumn(22,15,15.5f,15.5f) && bunks.BlocksColumn(1,15,15.5f,15.5f),

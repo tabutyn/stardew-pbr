@@ -331,6 +331,20 @@ internal static class RoomChecks
                     }
                     if(hits==0)Fail("empty solo view");
                 }
+                if(key.Planks && name=="Back" && piece.Trim==null)
+                {
+                    int left=16*x,top=16*y;
+                    if(draw.Faces!=asset.Floor || scene.Terrain!.Height(top*scene.W+left)!=0)
+                        Fail("inclined decking");
+                    if(key.DockEdge && top>0 && scene.Terrain!.Tile(left,top-1).Water)
+                    {
+                        int level=scene.Terrain.WaterLevel(left,top-1);
+                        if(!mesh.Ground.Any(q=>q.N==-Vector3.UnitY && q.A==new Vector3(left+16,top,0) &&
+                            q.C==new Vector3(left,top,level)))Fail("open end above water");
+                        if(!mesh.Ground.Any(q=>q.UnderDeck && q.A==new Vector3(left,top+level,level) &&
+                            q.C==new Vector3(left+16,top,level)))Fail("water misses deck");
+                    }
+                }
                 if(key.PanelFoot && name=="Buildings" && !piece.Standing)Fail("wooden foot is flat");
                 if(!(key.Paper || key.PanelFoot) || !piece.Standing)continue;
                 // Check physical edge positions after placement, across

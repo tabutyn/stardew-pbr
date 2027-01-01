@@ -13,6 +13,12 @@ internal readonly record struct RoomKey(string Sheet,int Columns,int Tile)
     internal bool PanelFoot=>Sheet=="farmhouse_tiles" && Columns==12 && Tile is 204 or 205 or 206;
     internal bool Skirt=>Paper && Tile%48>=32 || PanelFoot;
     internal string Assignment(string layer)=>$"room/{Columns}/{layer}/{this}";
+    // A dry wooden deck has a rigid top even at the last pixel
+    // next to water. The wet bank solver may only act outside it.
+    internal bool Dock=>Sheet=="boattunneltiles" && Columns==10;
+    internal bool Planks=>Dock &&
+        Tile is >=61 and <=67 or >=71 and <=77 or >=94 and <=96 or >=104 and <=106 or 113;
+    internal bool DockEdge=>Dock && Tile is >=61 and <=67 or >=94 and <=96;
     internal bool Flooring=>Sheet=="walls_and_floors" && Columns==16 && Tile>=336;
     public override string ToString()=>Sheet+"#"+Tile;
 }
@@ -22,14 +28,14 @@ internal sealed class RoomSprite
     internal readonly RoomKey Key;
     // Source XY, origin at bottom left. Upright is a rigid quarter turn
     // of these same triangles, cached for the CPU contact/lighting API.
-    internal readonly Facet[] Faces;
+    internal readonly Facet[] Faces,Floor;
     internal readonly int Inset;
     internal readonly bool Overlay,Glazed,Full;
     readonly Lazy<Structure> vertical;
     internal Structure Upright=>vertical.Value;
     internal RoomSprite(RoomKey key,Facet[] faces,int inset,bool overlay)
     {
-        Key=key;Faces=faces;Inset=inset;Overlay=overlay;
+        Key=key;Faces=faces;Floor=key.Planks?Deck(key,faces):faces;Inset=inset;Overlay=overlay;
         Full=faces.Length==2 && faces[0].A==new Vector3(0,-16,0) &&
             faces[0].C==new Vector3(16,0,0) && faces[1].B==new Vector3(0,0,0);
         Glazed=faces.Any(f=>!f.CastsShadow);
@@ -40,6 +46,26 @@ internal sealed class RoomSprite
             model.StampUprightEdges();
             return model;
         });
+    }
+
+    // Only the outer cuts of the board drawings have end grain.
+    // Stop the end at the last solid row of a partial-width sill.
+    static Facet[] Deck(RoomKey key,Facet[] top)
+    {
+        bool left=key.Tile is 61 or 71,right=key.Tile is 96 or 106;
+        if(top.Length==0 || !key.DockEdge && !left && !right)return top;
+        var faces=top.ToList();
+        var down=Terrain.DefaultWater*Vector3.UnitZ;
+        void End(Vector3 a,Vector3 b,Vector3 n)
+        {
+            faces.Add(new(a,b,b+down,n));
+            faces.Add(new(b+down,a+down,a,n));
+        }
+        float last=top.Max(f=>Math.Max(f.A.Y,Math.Max(f.B.Y,f.C.Y)));
+        if(key.DockEdge)End(new(16,-16,0),new(0,-16,0),-Vector3.UnitY);
+        if(left)End(new(0,-16,0),new(0,last,0),-Vector3.UnitX);
+        if(right)End(new(16,last,0),new(16,-16,0),Vector3.UnitX);
+        return faces.ToArray();
     }
 
     static readonly Lazy<Dictionary<RoomKey,RoomSprite>> assets=new(Read);
@@ -168,7 +194,7 @@ internal readonly record struct RoomDraw(RoomPiece Piece,Facet[] Faces,Vector3 O
                 throw new InvalidDataException($"Missing fixture owner {fixture} for {piece.Asset.Key}");
             return new(piece,mesh.WorldFaces,WorldPrimitives.Placement(p,scene.Support(p)+p.Lift),id);
         }
-        return new(piece,piece.Asset.Faces,origin,-1);
+        return new(piece,piece.Layer=="Back"?piece.Asset.Floor:piece.Asset.Faces,origin,-1);
     }
 
     internal (Vector3 Center,float Diameter) Bounds()

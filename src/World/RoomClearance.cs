@@ -128,6 +128,9 @@ internal sealed class RoomClearance
         {
             var p=proxies[id];
             if(p.Mesh is not { } mesh || mesh.WorldFaces.Length==0)continue;
+            // Fixed dock equipment is carried by the timber rim.
+            // The water below the back of the machine is not its seat.
+            if(Builder.Room(site.Model)?.Origin is {Dock:true})p=p with {RoomShell=true};
             proxies[id]=shifts.TryGetValue(site,out int move)?
                 Transform(p,mesh,1,1,0,move):Seat(p,mesh,p.Art.X+frame.Area.X,frame.Area.Y);
         }
