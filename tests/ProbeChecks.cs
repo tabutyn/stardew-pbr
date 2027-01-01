@@ -403,6 +403,15 @@ internal static class ProbeChecks
             ProbeQuality.Standard.PageBytes+ProbeQuality.Standard.HistoryBytes==265814016,
             "texture dimension and memory guards use 64-bit peak sizes including both histories");
 
+        double budget=4;
+        for(int i=0;i<20;i++)budget=ShadowDevice.NextBudget(budget,28);
+        check(budget==2.5 && ShadowDevice.NextBudget(budget,450)==budget &&
+            ShadowDevice.TraceRows(256,0,1,budget)==2 && ShadowDevice.ReturnRows(16,.5,budget)==8,
+            "late frames bound distant work without starving the next bounce or timing idle gaps");
+        for(int i=0;i<40;i++)budget=ShadowDevice.NextBudget(budget,15);
+        check(budget==5 && ShadowDevice.ReturnRows(16,.01,budget)==48 &&
+            ShadowDevice.ReturnRows(16,0,budget)==16 && ShadowDevice.TraceRows(256,255,1,budget)==1,
+            "recovered cadence raises the row budget and still completes the exact last row");
         check(ShadowDevice.PatchBudget(16.7)==3 && ShadowDevice.PatchBudget(21)==2 &&
             ShadowDevice.PatchBudget(33)==1,"late presentations defer distant patches but keep one update");
         var lattice=new ProbeLattice(160,160,0,48,.57735f,false);
@@ -1568,7 +1577,17 @@ internal static class ProbeChecks
             check(hueChange>.0001f && gpu.VolumeIterations==0,
                 $"changing a farmer's coat reaches the existing local floor before the global merge ({hueChange:G4})");
             gpu.SelectSheet(SiteLayer.Ceiling,SiteValue.Incoming,0);
-            for(int i=0;i<2*ProbeQuality.Adaptive.Steps;i++)Draw();
+            int compared=0;
+            gpu.AuditLinks=(masks,cached,reference)=>
+            {
+                for(int j=0;j<masks.Length;j++)
+                {
+                    if(masks[j].X>0 && cached[j].W>0)compared++;
+                    if(cached[j]!=reference[j])throw new Exception($"Link error at {j}: {cached[j]} vs {reference[j]}");
+                }
+            };
+            for(int i=0;i<3*ProbeQuality.Adaptive.Steps && compared==0;i++)Draw();
+            check(compared>0,$"cached and retraced linear light agree on {compared} linked surface sides");
             check(gpu.LinkPublications>0,"adaptive lighting publishes static link masks with full surface returns");
             check(gpu.VolumeIterations>0 && gpu.LocalCount>0 && gpu.VolumeBytes>LocalProbes.Bytes &&
                 gpu.Picture!.Pixels.Any(p=>p.X>0 && float.IsFinite(p.X)),

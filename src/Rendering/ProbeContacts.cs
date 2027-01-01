@@ -608,9 +608,16 @@ internal sealed unsafe partial class ShadowDevice
             // visibility link longer. Bound this work independently of
             // the local return so motion stays responsive during a sweep.
             int rows=patches!=null && map.Rows>512?16:48;
+            if(PaceVolume)rows=ReturnRows(rows,gatherCost,sliceBudget);
             int end=PaceVolume?Math.Min(receiveRow+rows,map.Rows):
                 map.Rows<=512?map.Rows:Math.Min(receiveRow+ReceiveBatch,map.Rows);
-            if(end>receiveRow)DrawProbe(0,receiveRow,w,end-receiveRow,-1,nextIncoming,linkActive?linkWrite:null);
+            if(end>receiveRow)
+            {
+                if(PaceVolume)BeginPlaneTime(-1,end-receiveRow);
+                DrawProbe(0,receiveRow,w,end-receiveRow,-1,nextIncoming,linkActive?linkWrite:null);
+                if(PaceVolume)EndPlaneTime();
+                if(AuditLinks!=null)VerifyLinks(w,receiveRow,end-receiveRow);
+            }
             receiveRow=end;
             if(receiveRow<map.Rows)return;
             (incomingSites,nextIncoming)=(nextIncoming,incomingSites);

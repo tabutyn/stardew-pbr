@@ -160,6 +160,7 @@ internal sealed unsafe partial class ShadowDevice
         ResetLocal();
         planeRow=volumePass=volumeWarm=receiveRow=returnFramesLeft=0;volumeReady=false;
         gatheredLayout=-1;gatheredCycle=-1;
+        gatherCost=LastReturnMs=0;sliceBudget=4;
         gridEpoch++;VolumeGpuMs=null;VolumeCycleMs=null;
     }
     void MeasureVolume()=>VolumeBytes=stagingPeak+VolumeMaps().Sum(m=>(long)m.W*m.H*(m.Scalar?4:m.Half?8:16));
@@ -196,7 +197,7 @@ internal sealed unsafe partial class ShadowDevice
             VolumeBind(12,pages[level+1]);
         }
         number(V("stage"),3);
-        int count=PaceVolume?TraceRows(Page,planeRow,stripCost[level]):Page-planeRow;
+        int count=PaceVolume?TraceRows(Page,planeRow,stripCost[level],volumeReady?sliceBudget:5):Page-planeRow;
         BeginPlaneTime(level,count);
         DrawProbe(0,offset+planeRow,AtlasWidth,count,-1,output);
         planeRow+=count;

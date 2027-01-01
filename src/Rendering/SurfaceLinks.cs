@@ -52,7 +52,21 @@ internal sealed unsafe partial class ShadowDevice
     int linkRevision,linkLayout;
     bool linkReady,linkActive,linkShutters;
     internal int LinkPublications {get;private set;}
-    internal bool DisableLinks {get;set;}
+    // Hardware checks only. Re-evaluate the identical frozen field before
+    // exposure, bypassing every link, and compare the two oriented returns.
+    internal Action<Vector4[],Vector4[],Vector4[]>? AuditLinks {get;set;}
+    void VerifyLinks(int width,int row,int count)
+    {
+        if(AuditLinks is not {} verify || !linkActive || !linkReady || VolumeIterations<2)return;
+        var links=ReadLight(linkRead,width,count,row);
+        if(!links.Any(p=>p.X>0))return;
+        var cached=ReadLight(nextIncoming,width,count,row);
+        V3("linkGrid",default);
+        DrawProbe(0,row,width,count,-1,nextIncoming);
+        triple(V("linkGrid"),linkEpochs.W,linkEpochs.H,1);
+        AuditLinks=null;
+        verify(links,cached,ReadLight(nextIncoming,width,count,row));
+    }
 
     void PrepareLinks(ProbeSolids map,int width,int height,bool shutters)
     {
@@ -62,7 +76,7 @@ internal sealed unsafe partial class ShadowDevice
         long need=16L*width*height;
         // Full reference deliberately recomputes every ray and keeps its
         // existing memory ceiling. It is the independent comparison path.
-        linkActive=Quality!=ProbeQuality.Standard && !DisableLinks && !analyticPlane && map.Epoch<1048576 &&
+        linkActive=Quality!=ProbeQuality.Standard && !analyticPlane && map.Epoch<1048576 &&
             (valid || need<GridBudget/4);
         if(!linkActive)
         {
