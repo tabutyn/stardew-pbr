@@ -25,7 +25,10 @@ internal static class FarmKitchen
         while(i<rows && index(i)==215)i++;
         return i>start && i+1<rows && index(i)==227 && index(i+1)==239?i+2:0;
     }
-    internal static int Depth(int height)=>Math.Max(76,height-36);
+    // The side cabinet reaches the same rear face as the other
+    // upper cabinets. A renovation fragment can omit that face.
+    internal const int CabinetRise=29;
+    internal static int Depth(int height)=>Math.Max(112,height)-CabinetRise;
 
     // The native projection already contains the correct facade. On
     // turning the camera, reserve the inset panels, notes and pulls for
@@ -49,6 +52,13 @@ internal static class FarmKitchen
         }
         if(design==Design.KitchenSide)
         {
+            int cup=art.Height/2-14;
+            if(d>=cup && d<cup+4 && x is >=8 and <14 && z>=13)
+            {
+                int row=art.Height/2;
+                if(x==13)return Ink(13,row-2);
+                return Ink(10,row+(n.Z>.85f && p.Z>16.5f?-5:z>=16?-3:0));
+            }
             if(n.Y>.9f || n.Z>.9f && (x>=6 || z<24))return 0;
             if(n.Z>.9f)return Ink(1+Math.Clamp(x,0,3),32+(d&15));
             if(z>=15 && x<=7 && d<art.Height-51)
@@ -84,8 +94,8 @@ internal static class FarmKitchen
             if(n.Z<-.9f || z<=17)return Ink(offset+(u&15),22);
             return Ink(offset+1+(u&2),7+((z+1)&7));
         }
-        if(x is >=38 and <48 && d>=10 && z>=20)
-            return Ink(x,Math.Clamp(40-z,13,21));
+        if(x is >=38 and <48 && d>=9 && p.Z>20)
+            return z>=22?Ink(x<44?40:46,n.Z>.6f?14:16):Ink(43,n.Z>.6f?21:20);
         if(x is >=32 and <48 && n.Z>.9f && z>=19)return Ink(34+(x&3),17+(d&1));
         if(x is >=32 and <48 && n.Y>.9f && d>=11 && z>=14)return Ink(34+(x&3),18);
         if(n.Y>.9f || n.Z>.9f && d<13)return 0;
@@ -128,21 +138,23 @@ internal sealed partial class Builder
                 Box(7,8,d+2,d+3,20,23);
             }
             Box(0,6,4,joint,29,31);
-            Box(0,6,joint,depth,13,29);
-            Box(0,16,joint+7,depth,13,29);
+            Box(0,6,joint,depth,13,FarmKitchen.CabinetRise);
+            Box(6,16,joint+7,depth,13,FarmKitchen.CabinetRise);
             // Above the mounting block the cornice stops at the top row
             // of its source, so a recessed wall cannot rescale the whole run.
-            Box(0,16,joint+8,Math.Min(depth,Math.Max(joint+9,height-32)),29,32);
+            Box(0,16,joint+8,Math.Min(depth,Math.Max(joint+9,height-32)),FarmKitchen.CabinetRise,32);
             Box(6,16,joint+6,joint+7,15,30);
             Box(8,9,joint+5,joint+6,21,25);
             Box(6,15,6,joint,0,11);
             Box(6,16,5,joint+7,11,13);
-            Box(0,16,0,5,0,10);
+            Box(0,16,1,5,0,10);
             Box(0,16,4,6,10,16);
             // Both stock lengths insert equal planks around the cup.
             int cup=Math.Max(42,height/2-14);
-            Box(8,13,cup,cup+4,13,17);
-            Box(13,14,cup+1,cup+3,14,16);
+            Turn(10.5f,cup+2,2.5f,2,12,(13,.85f),(17,1),(17,.75f),(14,.7f));
+            Box(12.75f,14,cup+1,cup+2,14,14.5f);
+            Box(12.75f,14,cup+1,cup+2,15.5f,16);
+            Box(13.5f,14,cup+1,cup+2,14.5f,15.5f);
             Box(7,14,11,19,13,14);
             Box(7,14,11,12,14,15);
             Box(7,14,18,19,14,15);
@@ -153,6 +165,7 @@ internal sealed partial class Builder
 
         // Plinth, two framed doors, a drawer stack, oven and sink base.
         Box(0,64,1,depth,0,2);
+        Box(32,48,0,1,0,2);
         Box(0,64,1,depth,2,12);
         foreach(int x in new[]{0,48})Box(x+1,x+15,0,1,2,11);
         foreach(int z in new[]{2,7})Box(17,31,0,1,z,z+4);
@@ -175,8 +188,9 @@ internal sealed partial class Builder
         // grow with a recessed seat. The door sizes stay in source pixels.
         foreach(int x in new[]{0,48})
         {
-            Box(x,x+16,11,depth,18,29);
-            Box(x,x+16,10,16,29,32);
+            Box(x,x+16,11,depth,19,FarmKitchen.CabinetRise);
+            Box(x,x+16,11,16,FarmKitchen.CabinetRise,32);
+            Box(x,x+16,10,11,31,32);
             Box(x,x+16,9,depth,17,19);
             foreach(int k in new[]{1,8})
             {
@@ -185,28 +199,47 @@ internal sealed partial class Builder
                 Box(knob,knob+1,8,9,25,29);
             }
         }
-        Box(16,32,13,depth,13,17);
+        // Behind the chopping board the back rail and enamel control
+        // panel share the source line at row 15. The rear mounts can
+        // fill a deeper wall seat without moving that line upwards.
+        Box(16,48,14,16,13,17);
+        if(depth>16 && depth<20)Box(16,48,16,depth,13,33-depth);
         Box(18,23,10,14,13,19);
-        Box(32,48,12,depth,13,20);
-        // Pot, rim and the two different leaf clusters above the hob.
-        Box(40,47,12,15,20,23);
-        Box(40,47,11,16,23,24);
-        Box(40,42,12,14,24,26);
-        Box(38,41,12,14,25,27);
-        Box(44,46,12,14,24,26);
-        Box(45,47,12,14,26,27);
+        Box(19,22,11,14,19,20);
+        Box(32,48,10,14,13,19);
+        Box(32,48,10,13,19,20);
+        // The two leaf tips and the dent between them are visible
+        // above the rim. Both short stems grow out of the same pot.
+        Box(40,47,10,12,20,21);
+        Box(40,47,9,11,21,22);
+        Box(40,43,10,11,22,23);
+        Box(44,46,10,11,22,23);
+        Box(38,43,10,11,23,23.25f);
+        Box(39,42,10,11,23.25f,24);
+        Box(44,48,10,11,23,23.25f);
+        Box(45,47,10,11,23.25f,24);
         foreach(int x in new[]{34,41})Box(x,x+5,3,8,13,14);
 
-        // Rounded appliance outline and the small open cubby above it.
-        Box(65,78,1,15,0,2);
-        Box(64,79,1,depth,2,29);
-        Box(64,79,0,1,2,16);
-        Box(64,79,0,1,17,29);
+        // The fridge feet step in twice before meeting the plinth.
+        // Its right enamel return starts below the narrower cubby.
+        Box(68,76,0,1,0,1);
+        Box(66,78,1,15,0,1);
+        Box(65,79,1,15,1,2);
+        Box(64,78,1,depth,2,28);
+        Box(78,79,1,Math.Min(depth,18),2,28);
+        Box(64,79,1,Math.Min(depth,17),28,29);
+        Box(79,80,1,15,2,19);
+        Box(79,80,1,5,19,29);
+        Box(64,80,0,1,3,16);
+        Box(64,80,0,1,17,29);
         Box(74,76,0,1,16,17);
-        Box(64,79,9,16,29,31);
-        Box(64,79,11,14,31,33);
-        foreach(int x in new[]{64,77})Box(x,x+2,9,11,31,36);
-        Box(64,79,9,11,36,37);
+        Box(64,79,9,16,29,30);
+        Box(64,78,9,16,30,31);
+        Box(78,79,9,15,30,31);
+        Box(64,79,11,13,31,33);
+        foreach(int x in new[]{64,77})Box(x,x+2,9,11,31,35);
+        Box(78,79,9,11,35,35.25f);
+        Box(64,78,9,11,35,36);
         Box(67,76,9,11,31,33);
         Box(68,71,4,7,29,34);
         Box(68,70,5,7,34,35);

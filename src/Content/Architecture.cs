@@ -191,7 +191,7 @@ internal sealed partial class Builder
         Design.MapHutchBars=>(16,2), Design.MapHutchLamp=>(16,5),
         Design.FurnitureTubeTV=>(30,12),
         Design.MapGlassPlanter=>(32,15), Design.MapGlassShelf=>(32,13), Design.MapGlassHose=>(16,9),
-        Design.KitchenSide=>(16,76), Design.KitchenBack=>(80,16), Design.KitchenHutch=>(16,16),
+        Design.KitchenSide=>(16,FarmKitchen.Depth(112)), Design.KitchenBack=>(80,16), Design.KitchenHutch=>(16,16),
         Design.MapTradeForge=>(64,27), Design.MapTradeAnvil=>(32,13),
         Design.MapTradeCounter=>(80,23), Design.MapTradeCupboard=>(32,17), Design.MapTradeBed=>(32,30),
         Design.MapTradeTable=>(48,23), Design.MapTradeTank=>(32,14), Design.MapTradeRodRack=>(16,10),

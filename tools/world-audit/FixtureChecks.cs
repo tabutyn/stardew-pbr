@@ -58,7 +58,7 @@ internal static class FixtureChecks
             Design.RoomCanisters or Design.RoomBlueSetting or Design.RoomRoseSetting or Design.RoomBlueRoll or Design.RoomRoseRoll or
             Design.RoomServingBowl or Design.RoomMug or Design.RoomRedPlanter or Design.RoomFlask;
 
-    static bool Exact(Design id)=>Builder.Room(id)?.Mounted==true ||
+    static bool Exact(Design id)=>Builder.Room(id)?.Mounted==true || FarmKitchen.Model(id) ||
         id!=Design.MapFieldCanvas && FieldOfficeArt.Drawings.Any(d=>d.Model==id);
 
     internal static void Inspect(string name,Scene scene,bool details)

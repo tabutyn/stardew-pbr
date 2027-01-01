@@ -385,7 +385,8 @@ internal static class Designs
         {
             int nominal=design==Design.KitchenSide?FarmKitchen.Depth(h):shell.Depth;
             // A shorter counter must not expand to the far wall of the next room.
-            if(footprint>=nominal && footprint<=nominal+8 && footprint<h)return footprint;
+            int minimum=design==Design.KitchenSide?nominal-7:nominal;
+            if(footprint>=minimum && footprint<=minimum+8 && footprint<h)return footprint;
             shell.Depth=nominal;
         }
         // The starter porch projects one pixel past the five-tile

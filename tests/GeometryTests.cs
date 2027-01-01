@@ -430,8 +430,8 @@ internal static class GeometryTests
         int[] expanded={191,203,215,215,228,215,215,227,239};
         check(FarmKitchen.SideLength(y=>FarmKitchen.Tile(0,y),7)==7 &&
             FarmKitchen.SideLength(y=>expanded[y],9)==9 && FarmKitchen.SideLength(y=>expanded[y],8)==0 &&
-            Designs.Depth(Design.KitchenSide,16,144,0)==108,"side counters require both ends and extend only along the repeated worktop");
-        var sideRun=Builder.Make(Design.KitchenSide,16,112,76);
+            Designs.Depth(Design.KitchenSide,16,144,0)==115,"side counters require both ends and extend only along the repeated worktop");
+        var sideRun=Builder.Make(Design.KitchenSide,16,112,Designs.Depth(Design.KitchenSide,16,112,0));
         var backRun=Builder.Make(Design.KitchenBack,80,48,16);
         check(sideRun.Hit(10,38,out var topZ,out var topFace) && topZ>=12 && topFace.Z>.9f &&
             backRun.Hit(4,11,out _,out _) && !backRun.Hit(22,4,out _,out _) &&
@@ -442,11 +442,21 @@ internal static class GeometryTests
         check(Designs.Depth(Design.KitchenBack,80,48,19)==19 &&
             Designs.Depth(Design.KitchenBack,80,48,35)==16 &&
             seated.Column(5,0)>25 && seated.Column(25,0)<20 && china.Column(5,0)>25 &&
-            extended.Column(5,0)>25 && extended.Column(10,54)>16 && extended.Column(10,70)==13,
+            extended.Column(5,0)>25 && extended.Column(8,54)==17 && extended.Column(10,54)==14 &&
+            extended.Column(12,54)==17 && extended.Column(10,70)==13,
             "the mounted cabinet backs meet a recessed wall and the long worktop keeps its cup on the middle plank");
         check(seated.Column(54,12)<seated.Column(50,17) && seated.Column(56,11)>seated.Column(54,12) &&
             seated.Column(69,13)>seated.Column(75,13),
             "the sink is recessed, its spout clears the bowl and a bottle stands on the fridge");
+        var fragment=Builder.Make(Design.KitchenSide,16,144,Designs.Depth(Design.KitchenSide,16,144,0));
+        check(fragment.WorldFaces.SequenceEqual(extended.WorldFaces) && fragment.Hit(12,0,out _,out _) &&
+            fragment.Hit(0,142,out _,out _) && !fragment.Hit(0,143,out _,out _) &&
+            !sideRun.Hit(3,111,out _,out _),
+            "renovation fragments keep the full corner cabinet and leave the last painted gap below the cloth");
+        check(seated.Hit(39,13,out _,out _) && !seated.Hit(43,14,out _,out _) && seated.Hit(46,13,out _,out _) &&
+            seated.Hit(34,47,out _,out _) && !seated.Hit(64,45,out _,out _) &&
+            seated.Hit(68,47,out _,out _) && !seated.Hit(76,47,out _,out _) && seated.Hit(79,14,out _,out _),
+            "both halves of the plant, oven plinth and stepped enamel foot follow the drawing");
         var cabinetArt=new Cutout(40,48,80,48);
         for(int row=0;row<48;row++)
         for(int col=0;col<80;col++)cabinetArt.Paint(col,row,0xff000000u+(uint)(row*80+col));
