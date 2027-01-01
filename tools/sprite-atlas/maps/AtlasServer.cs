@@ -45,7 +45,7 @@ internal partial class Survey
                 Console.WriteLine($"Built {path} #{build} in {watch.ElapsedMilliseconds} ms, {scene.Mesh.Ground.Count} patches");
             }
             if(scene.Room!=null)response.Headers["X-Room"]=JsonSerializer.Serialize(scene.Room);
-            if(owners)return JsonSerializer.SerializeToUtf8Bytes(new {build,layers=scene.Owners()});
+            if(owners)return JsonSerializer.SerializeToUtf8Bytes(new {build,layers=scene.Owners(),findings=scene.Scene.Frame.TerrainSprites is { } input?scene.Scene.Terrain?.Surfaces(input).ToArray():null});
             var pixels=new uint[v.Width*v.Height];
             camera=scene.Render(v,pixels);
             var center=camera.CenterPoint();

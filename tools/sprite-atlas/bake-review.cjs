@@ -14,7 +14,7 @@ function pack(key,v,i){
  i.forEach((id,j)=>{assert(id>=0&&id<n);b.writeInt32LE(id,4+v.length+j*4)})
  models[key]=zlib.gzipSync(b).toString('base64')
 }
-assert(int()===5)
+assert(int()===6)
 const rise=int(),count=int();assert(count>=225)
 const vertices=[],triangles=[]
 function buffer(pool,size){
@@ -34,6 +34,17 @@ for(let k=0;k<aliases;k++){
  const key=str()+'#'+int(),section=models['courseSection#'+int()]
  assert(section&&!models[key])
  models[key]=section
+}
+// Companion quads have no UV address. Keep the 256-cell editor grid
+// separate. The hosted model viewer renders both through WorldAssembly.
+const sides=int()
+for(let k=0;k<sides;k++){
+ const key=str()+'#'+int(),n=buf.readUInt16LE(cursor);cursor+=2
+ assert(models[key]&&n)
+ for(let q=0;q<n;q++){
+  for(let j=0;j<12;j++,cursor+=4)assert(Number.isFinite(buf.readFloatLE(cursor)))
+  assert(buf[cursor++]<=1)
+ }
 }
 assert.equal(cursor,buf.length)
 assert(models['terrain#0'])

@@ -1,5 +1,7 @@
 # Sprite Atlas
 
+With the local server running, select Terrain to see the number of checks to inspect beside Tile IDs. Click to center on a finding and Shift-click to go back. Press Z to compare the same area in orbit. The findings come from the shared world audit. A landing corner indicates a height disagreement confined to endpoints. Inspect the neighboring pieces in orbit before editing a role. The terrain view respects the paint on the uppermost opaque part of each ground layer. A complete boulder appears with the objects in Merged, while the ground continues underneath it.
+
 Local development only. Run in this directory. Use an installed desktop game and .NET 8. Native captures, generated HTML and extracted artwork stay local.
 
 1. In maps run `dotnet run --project Survey.csproj -c Release -p:GamePath="<game>" -- "<game>/Content"`. An optional second argument is a JSON dictionary of cliff groups by sheet family for the legacy labels.

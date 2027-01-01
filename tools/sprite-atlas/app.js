@@ -11,8 +11,8 @@ function modal(title,body){$('dialogTitle').textContent=title;$('dialogBody').in
 btn('close',()=>$('dialog').close());
 (async()=>{
 let {records:maps,frames:F,art,actors,library,stats,meshes,hash}=JSON.parse(new TextDecoder().decode(await unzip(DATA)));
-const byName=new Map(maps.map(m=>[m.n,m])),colors=['#aebcb9','#2be0f4','#bd75fa','#ffd354','#ffac69','#8ba6cc','#96de86'],terrainRoles=['Ground','Base','Wall','Crest'];
-const layerLabels=['Stairs','Other layer','Logic'],labels=[...terrainRoles,...layerLabels];
+const byName=new Map(maps.map(m=>[m.n,m])),colors=['#aebcb9','#2be0f4','#bd75fa','#ffd354','#ffac69','#8ba6cc','#96de86','#ae8563'],terrainRoles=['Ground','Base','Wall','Crest'];
+const layerLabels=['Stairs','Other layer','Logic','Boulder'],labels=[...terrainRoles,...layerLabels];
 const sources={'Native':'#41cda6','Registered':'#fbd478','Snapshot':'#6be4ce','Candidate':'#dfadfc','My group':'#ff8870'};
 const L='sprite-atlas-v1',caches=new Map,pixels=new Map;
 let notes=[];try{notes=JSON.parse(localStorage.getItem(L)||'[]')}catch{}
@@ -40,7 +40,9 @@ function role(k,M=m){
  if(assigned!=null)return assigned;
  if(f.kind==='Flight'||f.r==='Stairs')return 4;
  if(r)return r;
- if(M.parts.has(k))return 2;
+ if(f.r==='Boulder')return 7;
+ if(f.r==='Turf')return 0;
+ if(M.parts.has(k)&&f.kind!=='Floor')return 2;
  if(M.names[l].startsWith('Back'))return 0;
  return M.visible.includes(l)?5:6;
 }

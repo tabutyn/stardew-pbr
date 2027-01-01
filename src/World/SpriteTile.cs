@@ -81,20 +81,21 @@ internal sealed partial class SpriteTile
     {
         key=RimSource(key);
         int id=key.Id;
+        if(DiagonalCourse.Model(key))return (ReliefKind.Face,key.Family switch {
+            DiagonalCourse.Cap=>0,DiagonalCourse.Toe or DiagonalCourse.Sill=>3,_=>1});
         if(key.Family==Section.Body)return (ReliefKind.Face,1);
         if(CliffSpan.Alternate(key))return (ReliefKind.Face,id==346?2:3);
         if(CliffSpan.End(key))
             return (ReliefKind.Face,CliffSpan.EndRow(key));
         if(CliffSpan.Middle(key))return (ReliefKind.Face,2);
-        if(CliffSpan.Corner(key))return (key.Family is CliffSpan.West or CliffSpan.UpWest?ReliefKind.WestHigh:ReliefKind.EastHigh,0);
+        if(CliffSpan.Corner(key))return (key.Family is CliffSpan.West or CliffSpan.SaddleWest or CliffSpan.DownWest or CliffSpan.UpWest?ReliefKind.WestHigh:ReliefKind.EastHigh,0);
         if(key.Family==TrackBeds.East)return (ReliefKind.EastHigh,0);
         if(key.Family==TrackBeds.West)return (ReliefKind.WestHigh,0);
         if(DoubleCourse.Variant(key))return (ReliefKind.Face,1);
         if(key.Family=="outdoorsTileSheet2")return id switch {
             // Alternate stone, vine-covered mid-wall and landing returns.
             83=>(ReliefKind.SouthHigh,0),
-            0 or 1 or 2 or 6 or 7 or 8 or 16 or 17 or 22 or 23 or
-                32 or 33 or 34 or 38 or 39 or >=48 and <=55 or 64 or >=66 and <=71 or 80 or 82 or 96 or 98=>(ReliefKind.Face,1),
+            _ when DoubleCourse.SecondaryStone(id)=>(ReliefKind.Face,1),
             173 or 174 or 175 or 387 or 374 or 375 or 371 or 381=>(ReliefKind.Face,1),
             189 or 190 or 191 or 390 or 391 or 397 or 401 or 403 or 480 or 481=>(ReliefKind.Face,2),
             205 or 206 or 207 or 496=>(ReliefKind.Face,3),
@@ -125,7 +126,7 @@ internal sealed partial class SpriteTile
             1683 or 1685 or >=1931 and <=1933 or 500 or 1366 or 1368 or 1369=>(ReliefKind.Face,2),
             1708 or 1710 or >=1956 and <=1958 or 575 or 600 or 897 or 1370 or 1391 or 1393 or 1394=>(ReliefKind.Face,3),
             342 or 441 or 444=>(ReliefKind.Cap,-1),
-            290 or 291 or 294 or 295 or 296 or 299 or 367 or 368 or 440 or 445 or 446 or >=464 and <=470=>(ReliefKind.Face,0),
+            290 or 291 or 294 or 295 or 296 or 299 or 425 or 747 or 367 or 368 or 440 or 445 or 446 or >=464 and <=470=>(ReliefKind.Face,0),
             // Solid stone fill, including the vine and masonry variants.
             // None has a top or a landing at the edge of its frame.
             372 or 373 or 398 or 525 or 550 or 602 or 797 or 823=>(ReliefKind.Face,1),

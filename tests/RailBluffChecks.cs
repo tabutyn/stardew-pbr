@@ -90,9 +90,16 @@ internal static class RailBluffChecks
                 for(int j=0;j<offsets.Length;j++)
                     if(!broken || j!=2)Put(end,row-3+j,cap+offsets[j]);
             }
+            Put(west,row+6,412);
+            Put(east,row+6,415);
             return source.Finish();
         }
         var map=Source();
+        check(map.Tracks.Return(west,row+5)!=null && map.Tracks.Return(east,row+5)!=null &&
+            map.Tracks.Return(west,row+6)==null && map.Tracks.Return(east,row+6)==null &&
+            map.Landscape!.At(west,row+6).Asset?.Boundary?.East==CliffBoundary.Lip &&
+            map.Landscape!.At(east,row+6).Asset?.Boundary?.West==CliffBoundary.Lip,
+            "track shoulders stop before both turning sockets");
         var broken=Source(true);
         check(map.Tracks.Return(east,row)!=null && map.Tracks.Return(west,row+1)!=null &&
             broken.Tracks.Return(east,row)==null && broken.Tracks.Contains(east,row),

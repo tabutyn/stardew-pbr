@@ -56,6 +56,7 @@ static class InstanceAudit
             {
                 var key=map.Asset(layer.Source).Key;
                 valid=key==asset.Key || DoubleCourse.Infill(key)==asset.Key ||
+                    DiagonalCourse.Model(asset.Key) && DiagonalCourse.Original(asset.Key)==key ||
                     map.Tracks.Return(left/16,top/16)==asset.Key ||
                     CliffSpan.ThroughKey(key)==asset.Key ||
                     SpriteTile.Rim(key) && SpriteTile.RimSource(asset.Key)==key && !map.Assigned(layer.Source) &&

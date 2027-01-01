@@ -100,7 +100,7 @@ internal sealed partial class Capture
                 bool hasBack=back!=null && x<back.LayerWidth && y<back.LayerHeight && back.Tiles[x,y]!=null;
                 bool cover=layered && TerrainSpriteMap.NeedsInk(name,drawn is AnimatedTile,hasBack);
                 Func<int,int,uint>? ink=null;
-                if((cover || assigned || role!=TerrainRole.Ground || TidalArt.NeedsInk(source,false,info.Family,id)) &&
+                if((cover || assigned || SurfaceArt.Ink(info.Family,id) || role!=TerrainRole.Ground || TidalArt.NeedsInk(source,false,info.Family,id)) &&
                     !stamps.TryGetValue((sheet,id),out ink))
                 {
                     if(!atlases.TryGetValue(sheet,out var atlas))

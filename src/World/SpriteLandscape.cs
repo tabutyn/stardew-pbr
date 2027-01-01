@@ -340,6 +340,7 @@ internal sealed partial class SpriteLandscape
         ConnectLandings();
         ConnectSpans(map,owners);
         SelectCourseTurns(map);
+        ConnectDiagonals(map,owners);
         AssembleLayers(map,owners);
         // Painted openings and selected turn variants can expose different
         // sockets from the full stone. Grade only against the resolved layer.

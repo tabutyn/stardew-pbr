@@ -11,6 +11,7 @@ internal sealed partial class Terrain
     }
 
     int layerX,layerY,portalRear;
+    TerrainSpriteMap? mapPaint;
     bool PortalSurface(int x,int y)=>portalRear!=0 && x+layerX is >=BackwoodsPortal.West and <BackwoodsPortal.East &&
         y+layerY>=portalRear && y+layerY<BackwoodsPortal.Foot;
     internal static bool SiteOwned(TileInfo t)=>t.SiteSurface || t.MineCeiling || t.CliffOpening || t.GorgeBed ||
@@ -110,6 +111,16 @@ internal sealed partial class Terrain
     // A surveyed cliff can replace the crest that sourced a field ramp.
     // Its downhill tail must not survive alone across the path below.
     // Walk only infill, never stairs, artist-specified grades or rock.
+    readonly Dictionary<int,(TerrainCatalog.ReturnFace[] Faces,System.Numerics.Vector3 Offset)> returns=new();
+    internal IEnumerable<(TerrainCatalog.ReturnFace[] Faces,System.Numerics.Vector3 Offset)> Returns=>returns.Values;
+    bool HasReturn(int x,int y)=>returns.ContainsKey(y*Landscape!.Width+x);
+    void PlaceReturn(SpriteLandscape land,SpriteLandscape.Placement p,int x,int y,int left,int top)
+    {
+        if(p.Asset is not {Barrier:true} piece || piece.Boundary==null && !piece.Side && !CliffSpan.End(piece.Key))return;
+        var faces=TerrainCatalog.Returns(piece.Key);
+        if(faces.Length!=0)returns[y*land.Width+x]=(faces,new(left,top+p.Mount,p.Mount));
+    }
+
     HashSet<int>? DetachedFill(SpriteLandscape world,MapWindow area,TerrainSpriteMap map,bool composite)
     {
         if(reserved==null && tiles[0].Plan==null)return null;
@@ -210,19 +221,29 @@ internal sealed partial class Terrain
     {
         layer=default;
         if(Landscape==null || (uint)x>=w || (uint)y>=h)return false;
-        if(Reserved(x,y))return false;
         int tx=(x+layerX)/16,ty=(y+layerY)/16,i=y*w+x;
         if(distance[i]!=0 || Plank(i) || Bank(i) || CoastAt(x,y)!=null || PortalSurface(x,y))return false;
-        if(Landscape.Layers(tx,ty) is { } split)
+        int pixel=LayerPixel(x,y);
+        // A separate solver may own the dry floor height. Its reservation
+        // cannot suppress the paint on top of the same floor.
+        if(Reserved(x,y))
         {
-            if(!split.Covered(LayerPixel(x,y)))return false;
-            layer=split.At(LayerPixel(x,y)).Layer;
+            if(StructuralContact(x,y) || OpenWater(i) || IsRamp(i) || CutGround(i) ||
+                mapPaint?.Finish(tx,ty,pixel) is not { } overlay)return false;
+            layer=overlay;
+            return true;
         }
-        else
+        SpriteLayer? support=Landscape.Layers(tx,ty) is { } split
+            ?split.Covered(pixel)?split.At(pixel).Layer:null
+            :Landscape.Source(tx,ty);
+        if(mapPaint?.Finish(tx,ty,pixel,support?.Source) is { } paint)
         {
-            if(Landscape.Source(tx,ty) is not { } source || !source.Tile.Barrier && !source.Tile.StoneFoot && !IsRamp(i))return false;
-            layer=source;
+            layer=paint;
+            return true;
         }
+        if(support is not { } source || Landscape.Layers(tx,ty)==null && !source.Tile.Barrier &&
+            !source.Tile.StoneFoot && !IsRamp(i))return false;
+        layer=source;
         return layer.Ink!=null;
     }
     internal bool LayerMaterial(int x,int y,out Material material)
@@ -260,6 +281,7 @@ internal sealed partial class Terrain
     // use the ordinary patch emitter with the asset's original corners.
     void ProjectLandscape(Frame frame,SpriteLandscape world,bool composite=false)
     {
+        mapPaint=frame.TerrainSprites;
         if(!composite)ReserveSurfaces(frame,false);
         var area=frame.Area;
         layerX=area.X;layerY=area.Y;
@@ -281,6 +303,8 @@ internal sealed partial class Terrain
             var surface=world.Surface(tx,ty);
             int left=tx*16-area.X,top=ty*16-area.Y;
             if(Reserved(Math.Max(0,left),Math.Max(0,top)))continue;
+            if(!grade && world.ReturnAt(tx,ty)==null && !frame.TerrainSprites!.HasAssignment(tx,ty))
+                PlaceReturn(world,placement,tx,ty,left,top);
             bool whole=left>=0 && top>=0 && left+16<=w && top+16<=h && (left&15)==0 && (top&15)==0;
             bool[]? keep=null;
             bool indexed=asset?.Barrier==true && !grade;

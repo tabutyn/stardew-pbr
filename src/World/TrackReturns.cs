@@ -54,7 +54,7 @@ internal sealed partial class TrackBeds
                         map.Tile(x,start,"Back",staticOnly:true)<0))break;
                     int bottom=last+1;
                     while(bottom<map.Height && Straight(Wall(bottom)))bottom++;
-                    if(Wall(bottom)==(direction<0?412:415))bottom++;
+                    // The first turning socket belongs to the rear rim, never to the track.
                     for(int y=Math.Min(start,first);y<bottom;y++)
                         beds.returns[(x,y)]=new(direction<0?West:East,Math.Clamp(y-start,-1,Stages));
                     break;

@@ -86,6 +86,49 @@ internal partial class Survey
             }
         }
 
+        // Use the same masonry stamps, palette mask and open vaulted
+        // model as native capture. The lower sleeper remains independent.
+        Frame PlaceArches(Frame frame,TerrainSpriteMap sprites)
+        {
+            if(!sheets.TryGetValue("Maps/spring_outdoorsTileSheet",out var reference) ||
+                reference.Width!=400)return frame;
+            var fixtures=frame.Sprites.ToList();
+            foreach(var arch in sprites.Arches())
+            {
+                int left=arch.Left*16,top=arch.Top*16,id=fixtures.Count;
+                var mask=new Cutout(left+32,top+112,64,112);
+                for(int y=0;y<7;y++)
+                for(int x=0;x<4;x++)
+                for(int index=names.Length-1;index>=0;index--)
+                {
+                    string layer=names[index];
+                    if(layer is not ("Buildings" or "Front" or "AlwaysFront"))continue;
+                    int tile=sprites.Tile(arch.Left+x,arch.Top+y,layer);
+                    if(!RailStationArt.Tile(arch.Design,x,y,tile))continue;
+                    // The mod classifies the unmodified spring atlas at the
+                    // original UV. Seasonal recolors supply the displayed ink.
+                    if(Seasonal("Maps/spring_outdoorsTileSheet") is not { } art ||
+                        art.Width!=reference.Width || art.Height!=reference.Height)continue;
+                    for(int j=0;j<256;j++)
+                    {
+                        int offset=4*((tile/25*16+j/16)*art.Width+tile%25*16+j%16);
+                        var key=reference.Bytes;
+                        if(offset+3>=key.Length || art.Bytes[offset+3]<128 ||
+                            !RailStationArt.Masonry(key[offset],key[offset+1],key[offset+2]))continue;
+                        int i=(top+y*16+j/16)*w+left+x*16+j%16;
+                        mask.Paint(i%w,i/w,BitConverter.ToUInt32(art.Bytes,offset));
+                        frame.Owner[i]=id;
+                        ownership[i]=(byte)(index+1);
+                    }
+                    break;
+                }
+                if(mask.Top==0)continue;
+                frame.World.Paint[id]=mask;
+                fixtures.Add(new(Kind.Prop,left,top,64,112,top+112,60,arch.Design));
+            }
+            return fixtures.Count==frame.Sprites.Length?frame:frame with {Sprites=fixtures.ToArray()};
+        }
+
         internal void Assemble(TerrainSpriteMap sprites,TileInfo[] tiles,bool terraces,bool forest,string name)
         {
             var owners=new int[w*h];
@@ -106,6 +149,7 @@ internal partial class Survey
                 frame.World.Rock=RockSurface.Atlas((x,y)=>BitConverter.ToUInt32(art.Bytes,(y*art.Width+x)*4));
             if(interior)frame=InteriorFrame.Build(native,name,frame,
                 sheet=>Seasonal(sheet)??sheets.GetValueOrDefault(sheet),ownership);
+            if(!interior)frame=PlaceArches(sprites.PlaceObjects(frame),sprites);
             Scene=new Scene(frame);
             Mesh=Camera.Prepare(Scene);
             if(interior)Room=InteriorFrame.Measure(Scene,Mesh);
@@ -129,8 +173,21 @@ internal partial class Survey
                     int y1=(int)MathF.Round(MathF.Max(a.Y-a.Z,MathF.Max(b.Y-b.Z,c.Y-c.Z)));
                     for(int y=y0;y<y1;y++)
                     for(int x=x0;x<x1;x++)
-                        if(source.Solid(y*16+x))ownership[(top+y)*w+left+x]=owner;
+                        if(source.Solid(y*16+x) && owners[(top+y)*w+left+x]<2)ownership[(top+y)*w+left+x]=owner;
                 }
+            }
+            foreach(var (x,y,ink) in sprites.Boulders)
+            {
+                byte owner=(byte)(Array.IndexOf(names,"Buildings")+1);
+                for(int j=0;j<ink.Length;j++)
+                    if(ink[j]>>24>=128)ownership[(y*16+j/32)*w+x*16+j%32]=owner;
+            }
+            foreach(var (x,y,_) in sprites.Finishes())
+            for(int j=0;j<256;j++)
+            {
+                int a=x*16+j%16,b=y*16+j/16;
+                if(terrain.LayerAt(a,b,out var paint) && SurfaceArt.Turf(paint.Source.Family,paint.Source.Id))
+                    ownership[b*w+a]=(byte)(Array.IndexOf(names,paint.Source.Layer)+1);
             }
         }
 

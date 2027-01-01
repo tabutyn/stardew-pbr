@@ -274,6 +274,7 @@ internal static class ConnectedCourseChecks
             "a weaker contradictory link cannot move an anchored pair of landings");
         CheckBoundaryShelf(check);
         CheckCatalog(check);
+        CheckSurfaceOwners(check);
         CheckAssignments(check);
         CheckFieldEvidence(check);
         CheckDiagonal(check);
@@ -406,6 +407,120 @@ internal static class ConnectedCourseChecks
             Enumerable.Range(0,top*16).All(y=>Enumerable.Range(0,width).All(x=>
                 world.Socket(x*16+8,y).Center==plateau)),
             "a rigid column cannot grade a stripe through a continuous high field");
+    }
+
+    // A scene can contain other real rims outside a stair. Match every
+    // side against a placed catalog quad, down to its normal and winding.
+    internal static bool CatalogSides(Scene scene)
+    {
+        var actual=Survey.Prepare(scene).Ground.Where(q=>q.Unpainted && q.RockSide)
+            .Select(q=>(q.A,q.B,q.C,q.D,q.N)).ToHashSet();
+        var expected=scene.Terrain!.Returns.SelectMany(r=>r.Faces.Where(f=>!f.Floor)
+            .Select(f=>(f.A+r.Offset,f.B+r.Offset,f.C+r.Offset,f.D+r.Offset,f.Normal)));
+        return actual.SetEquals(expected);
+    }
+
+    static void CheckSurfaceOwners(Action<bool,string> check)
+    {
+        bool aligned=true;
+        foreach(int direction in new[]{-1,1})
+        for(int length=CliffSpan.Min;length<=CliffSpan.Max;length++)
+        {
+            var aboveTurn=new SpriteLandscape.Placement(SpriteTile.Get(CliffSpan.Side(direction,length,length-1)),1);
+            for(int row=CliffSpan.SaddleCount(length)+1;row>0;row--)
+            {
+                var belowTurn=new SpriteLandscape.Placement(SpriteTile.Get(CliffSpan.Saddle(direction,length,row)),0);
+                aligned&=SpriteLandscape.VerticalGap(aboveTurn,belowTurn)<.001f;
+                aboveTurn=belowTurn;
+            }
+            aligned&=SpriteLandscape.VerticalGap(aboveTurn,
+                new SpriteLandscape.Placement(SpriteTile.Get(CliffSpan.Side(direction,length,0)),0))<.001f;
+        }
+        check(aligned,"all paired returns meet both rigid landings across a full course rise");
+
+        const string rock="outdoorsTileSheet",prop="outdoorsTileSheet2";
+        var b=new TerrainSpriteMap.Builder(5,4,TerrainLayout.Outdoor);
+        for(int y=0;y<4;y++)
+        for(int x=0;x<5;x++)
+            b.Add(x,y,new(rock,"Back",227,TerrainRole.Ground),sample:(_,_)=>0xff664428u);
+        for(int y=0;y<2;y++)
+        for(int x=0;x<2;x++)
+        {
+            int id=40+16*y+x;
+            b.Add(1+x,1+y,new(prop,"Buildings",id,TerrainRole.Wall),1,
+                sample:(u,v)=>id==40 && u<2 && v<2?0:0xff904210u);
+        }
+        b.Add(0,0,new(prop,"Buildings",40,TerrainRole.Ground),1,sample:(u,v)=>0xffffffff);
+        b.Add(4,2,new(rock,"Buildings",175,TerrainRole.Ground),sample:(u,v)=>u==0?0:0xff448822u);
+        b.Add(4,2,new(rock,"Front",326,TerrainRole.Ground),sample:(u,v)=>u<8?0:0xff88aa44u);
+        var map=b.Finish();
+        check(map.Boulders.Count==1 && map.BoulderAt(2,2) && !map.BoulderAt(0,0) &&
+            map.Stamps().All(a=>a.Item3.Role==TerrainRole.Ground) &&
+            !SurfaceArt.Boulder(TerrainSprite.SheetFamily(prop,25),40),
+            "only the intact two by two boulder in the proper sheet can replace the four ground stamps");
+        const int w=80,h=64;
+        var frame=map.PlaceObjects(new Frame(w,h,new byte[w*h*3],new int[w*h],
+            new[]{new Sprite(Kind.Ground,0,0,w,h)},Array.Empty<Vector2>(),Tiles:new TileInfo[20],
+            Area:new(0,0,w,h)){TerrainSprites=map,Reconstruction=Reconstruction.Game});
+        var scene=new Scene(frame);
+        check(frame.Sprites.Length==2 && frame.Sprites[1].Kind==Kind.Rock && frame.Owner[16*w+16]==0 &&
+            frame.Owner.Count(i=>i==1)==1020 && scene.Proxies[1].Mesh!=null,
+            "four boulder frames are a single physical mesh with a transparent corner");
+        var t=scene.Terrain!;
+        check(t.LayerAt(66,37,out var lower) && lower.Source.Id==175 &&
+            t.LayerAt(74,37,out var upper) && upper.Source.Id==326 && map.Finish(4,2,0)==null &&
+            t.Height(37*w+66)==t.Height(37*w+74) && !t.StructuralContact(66,37),
+            "Front grass holes expose Buildings grass, then Back dirt without moving the floor");
+        check(!t.Surfaces(map).Any(),"published ground paint and connected stone leave no surface warnings");
+        check(!SpriteTile.Get(new SpriteKey(prop,8)).Barrier && DoubleCourse.Infill(new(prop,8))==null &&
+            TerrainSprite.Classify("",prop,16,"Back",0,0,8)==TerrainRole.Ground &&
+            SpriteTile.Get(new SpriteKey(prop,7)).Barrier,
+            "cutouts over bin backing expose the ground while the adjacent stone stays structural");
+        check(TerrainSprite.Classify("",rock,25,"Buildings",3,4,747)==TerrainRole.Crest &&
+            TerrainSprite.Classify("",rock,25,"AlwaysFront",0,1,747)==TerrainRole.Crest &&
+            TerrainSprite.Classify("",rock,16,"Buildings",3,4,747)==TerrainRole.Ground,
+            "the diagonal crest follows the source sheet on any foreground layer");
+        var d=new TerrainSpriteMap.Builder(9,17,TerrainLayout.Outdoor);
+        int[] course={747,465,373,373,373,492,517,922};
+        for(int x=0;x<9;x++)
+        for(int y=0;y<17;y++)
+        {
+            d.Add(x,y,new(rock,"Back",227,TerrainRole.Ground));
+            int j=y-x-1;
+            if(x>=2 && x<=5 && (uint)j<course.Length)
+                d.Add(x,y,new(rock,"Buildings",course[j],TerrainRole.Ground));
+        }
+        var land=d.Finish().Landscape!;
+        bool fitted=true;
+        for(int x=2;x<=5;x++)
+        for(int j=0;j<course.Length;j++)
+        {
+            int y=x+1+j;
+            var a=land.At(x,y);
+            fitted&=a.Asset!=null && DiagonalCourse.Model(a.Asset.Key) &&
+                DiagonalCourse.Original(a.Asset.Key).Id==course[j];
+            if(j>0 && x<5)fitted&=SpriteLandscape.HorizontalGap(a,land.At(x+1,y))<.001f;
+            if(j>0)fitted&=SpriteLandscape.VerticalGap(land.At(x,y-1),a)<.001f;
+        }
+        check(fitted,"a translated diagonal meets every neighboring port without moving sculpt vertices");
+        var reverse=new TerrainSpriteMap.Builder(10,17,TerrainLayout.Outdoor);
+        for(int x=0;x<10;x++)
+        for(int y=0;y<17;y++)
+        {
+            reverse.Add(x,y,new(rock,"Back",227,TerrainRole.Ground));
+            int row=x+y-9;
+            if(x>=2 && x<=5 && (uint)row<(x==5?3:course.Length))
+                reverse.Add(x,y,new(rock,"Front",row==0?425:course[row],TerrainRole.Ground));
+        }
+        var opposite=reverse.Finish().Landscape!;
+        var first=opposite.At(5,4);
+        check(first.Asset is { } cap && DiagonalCourse.Model(cap.Key) && DiagonalCourse.Mirrored(cap.Key) &&
+            SpriteLandscape.HorizontalGap(opposite.At(4,5),opposite.At(5,5))<.001f &&
+            opposite.At(5,7).Asset==null && first.Cell(0,0).A==first.Cell(15,0).B,
+            "opposite partial course takes the full run's height but leaves the missing lower body open");
+        check(TerrainCatalog.Registered().SelectMany(TerrainCatalog.Returns).All(f=>
+            float.IsFinite(f.Normal.X) && (f.Floor?f.Normal.Z==1:f.Normal.Z==0)),
+            "the complete catalog uses finite vertical side normals and upward floor normals");
     }
 
     static void CheckCatalog(Action<bool,string> check)

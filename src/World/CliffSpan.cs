@@ -13,6 +13,18 @@ internal static class CliffSpan
     internal const string Through="throughStone",Through2="throughStone2";
     internal const string LeftEnd="leftEnd",RightEnd="rightEnd";
     internal const string UpWest="westRiser",UpEast="eastRiser";
+    // Two side tiles per excess course row limit the upper path to
+    // half a pixel of drop per projected pixel. The foot stays level.
+    internal const string DownWest="westLanding",DownEast="eastLanding";
+    internal static SpriteKey Descent(int direction,int stage)=>new(direction<0?DownWest:DownEast,stage);
+    // Two turns separated by a single course rise need two independent
+    // landing slopes. The higher edge descends while the lower one rises.
+    internal const string SaddleWest="westSaddle",SaddleEast="eastSaddle";
+    internal const int SaddleStride=32;
+    internal static int SaddleCount(int length)=>(int)(Math.Max(SpriteTile.Rise,Rise(length)-SpriteTile.Rise)/8);
+    internal static bool SaddleModel(SpriteKey key)=>key.Family is SaddleWest or SaddleEast;
+    internal static SpriteKey Saddle(int direction,int length,int remaining)=>
+        new(direction<0?SaddleWest:SaddleEast,length*SaddleStride+(remaining>SaddleCount(length)?0:remaining));
     internal const string West="westCorner",East="eastCorner";
     internal const int Min=5,Max=12,Stride=16;
     internal const float Pitch=16;
@@ -28,7 +40,7 @@ internal static class CliffSpan
     internal static int EndRow(SpriteKey key)=>Remaining(key)==1?3:SpriteTile.Profile(EndSource(key)).Row==0?0:2;
     internal static bool End(SpriteKey key)=>key.Family is LeftEnd or RightEnd;
     internal static bool Rising(SpriteKey key)=>key.Family is UpWest or UpEast;
-    internal static bool Corner(SpriteKey key)=>key.Family is West or East || Rising(key);
+    internal static bool Corner(SpriteKey key)=>key.Family is West or East or DownWest or DownEast || Rising(key) || SaddleModel(key);
     internal static bool Middle(SpriteKey key)=>key.Family is Through or Through2;
     internal static bool Variant(SpriteKey key)=>Corner(key)||Middle(key)||End(key);
     internal static SpriteKey Side(int direction,int length,int row)=>
@@ -149,8 +161,16 @@ internal sealed partial class SpriteLandscape
                 if(side!=0)
                 {
                     var kind=side<0?ReliefKind.WestHigh:ReliefKind.EastHigh;
-                    for(int y=end;y<Height && At(x,y).Asset?.Kind==kind && map.Tracks.Return(x,y)!=null;y++)
-                        Set(x,y,SpriteTile.Get(CliffSpan.Side(side,length,length)),low);
+                    int stop=end;
+                    while(stop<Height && At(x,stop).Asset is {Boundary:{Rear:false}} piece &&
+                        piece.Kind==kind && map.Tracks.Return(x,stop)!=null && !map.HasAssignment(x,stop))stop++;
+                    var turn=At(x,stop);
+                    int stages=(int)(CliffSpan.Rise(length)-SpriteTile.Rise)/8;
+                    bool lands=stop-end>=stages && turn.Asset is {Boundary:{Rear:true,North:>=0}} corner &&
+                        corner.Kind==kind && turn.Mount==low && corner.Maximum==SpriteTile.Rise;
+                    for(int y=end;y<stop;y++)
+                        Set(x,y,SpriteTile.Get(lands && stop-y<=stages?CliffSpan.Descent(side,stop-y):
+                            CliffSpan.Side(side,length,length)),low);
                 }
             }
         }
@@ -181,7 +201,7 @@ internal sealed partial class SpriteLandscape
             queue.Enqueue(i);
         }
 
-        // Between two identical turns the outside edge stays high.
+        // Between two identical turns preserve the outside landing at each end.
         // Join the exposed foot of the first to the next crest. Require a
         // continuous return (cap, upright pieces, toe) on one side only.
         foreach(int top in spans.OrderBy(i=>i).ToArray())
@@ -194,14 +214,17 @@ internal sealed partial class SpriteLandscape
                 !stairReturns.ContainsKey(j) && owners[j] is { } native && !map.Assigned(native))j-=Width;
             if(j<0 || (top-j)/Width<=length || !spans.Contains(j) ||
                 grid[j].Asset!.Key!=new SpriteKey(key.Family,key.Id+length-1) ||
-                grid[j].Mount!=grid[top].Mount || grid[j+Width].Asset?.Kind!=ReliefKind.Cap ||
+                grid[j+Width].Asset?.Kind!=ReliefKind.Cap ||
                 grid[top-Width].Asset is not {EndsCourse:true} ||
                 (uint)(top%Width+step)>=Width ||
                 Enumerable.Range(j/Width+1,(top-j)/Width-1).Any(y=>At(top%Width+step,y).Asset!=null))continue;
+            float offset=grid[j].Mount-grid[top].Mount;
+            if(offset!=0 && (offset!=SpriteTile.Rise || (top-j)/Width-1<CliffSpan.SaddleCount(length)))continue;
             for(int i=j+Width;i<top;i+=Width)
             {
                 int row=(top-i)/Width-1;
-                var body=row>=length?new SpriteKey(key.Family,key.Id+length):
+                var body=offset!=0?CliffSpan.Saddle(-step,length,row+1):
+                    row>=length?new SpriteKey(key.Family,key.Id+length):
                     new SpriteKey(step>0?CliffSpan.UpWest:CliffSpan.UpEast,key.Id+row);
                 Set(i%Width,i/Width,SpriteTile.Get(body),grid[top].Mount);
             }

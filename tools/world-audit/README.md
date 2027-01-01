@@ -1,10 +1,12 @@
 # Whole-map terrain audit
 
+The optional `--surfaces` pass emits JSON on stderr for each full layout. It checks the selected native pieces for missing returns, lost turns, mismatched rim and diagonal sockets, wall classifications on boulder art, and grass hidden under a lower layer. For rejected elevation relationships the pass compares both endpoints of each exposed landing texel after grading. A landing edge differs at both endpoints of at least one texel. A landing corner differs at isolated endpoints. A flagged dry step, landing or explicit height reservation needs inspection, since none alone establishes a hole. Compare with `--overlap` to check that partial captures retain the same contacts.
+
 Run from the repository root with the installed Stardew Valley and SMAPI assemblies in `$game`. Use local game content. The checks do not launch SMAPI or read a save.
 
 ```sh
 dotnet build tools/world-audit -c Release -p:GamePath="$game"
-dotnet tools/world-audit/bin/Release/net8.0/WorldAudit.dll "$game/Content" > layouts.tsv
+dotnet tools/world-audit/bin/Release/net8.0/WorldAudit.dll "$game/Content" --surfaces --overlap --joins > layouts.tsv
 dotnet run --project tools/cliff-audit -c Release -p:GamePath="$game" -- "$game/Content" --final
 ```
 

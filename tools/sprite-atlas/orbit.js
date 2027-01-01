@@ -294,8 +294,25 @@ const orbit=await (async()=>{
      open(false)
    }catch(error){console.error(error)}
  }
+ // Keep the diagnostic at the same source cell when switching cameras.
+ const issues=document.createElement('button');
+ issues.id='surfaceIssues';issues.hidden=true;
+ $('numbers').after(issues);
+ let finding=0,findings=[];
+ issues.onclick=event=>{
+   if(!findings.length)return;
+   finding=((finding<0&&event.shiftKey?0:finding)+(event.shiftKey?-1:1)+findings.length)%findings.length;
+   const {x,y,issue,size}=findings[finding],p=y*m.w+x;
+   const sites=keys(p,m,'terrain');
+   if(sites.length)pick(topTile(sites));
+   centerOn({p},Math.max(3,mview.z),true);
+   if(pose){Object.assign(pose,{x:x*16+8,y:y*16+8,z:null,zoom:Math.max(3,pose.zoom)});request()}
+   issues.textContent=(finding+1)+'/'+findings.length+' · '+issue;
+   issues.title='('+x+', '+y+') · '+issue+' · '+size+' · Click for next, Shift-click for previous'
+ };
  let ownershipRequest=0;
  async function terrain(){
+   issues.hidden=true;
    const ticket=++ownershipRequest;
    delete $('stage').dataset.solving;
    if(tab||layer!=='terrain'||!hosted)return;
@@ -305,6 +322,10 @@ const orbit=await (async()=>{
      const data=await (await post('/terrain',{map:map.n,season,changes:Object.fromEntries(changes),
        width:1,height:1,zoom:1,pitch:30})).json();
      if(ticket!==ownershipRequest||map!==m)return;
+     findings=data.findings||[];finding=-1;
+     issues.hidden=false;issues.disabled=!findings.length;
+     issues.textContent=findings.length+' checks to inspect';
+     issues.title='Inspect dry steps, rock sockets and paint coverage';
      const {tiles,cuts,names}=data.layers;
      if(names.join('|')!==m.names.join('|'))throw Error('Map layers changed. Rescan the Atlas.');
      const native=bytes(tiles);

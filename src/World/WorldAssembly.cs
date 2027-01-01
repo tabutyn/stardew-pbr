@@ -383,6 +383,12 @@ internal sealed partial class WorldAssembly : WorldPrimitives
                 Quad(a,b,c,d,tuft.Normal);
             }
             DrawDeck(land);
+            // Untextured sides and the ground behind them belong to the
+            // same mesh batches used by the camera and by the shadow pass.
+            foreach(var (faces,offset) in land.Returns)
+                foreach(var p in faces)
+                    Quad(p.A+offset,p.B+offset,p.C+offset,p.D+offset,p.Normal,
+                        unpainted:true,rockSide:!p.Floor,paintHiddenGround:p.Floor);
             mesh.AssetStart=mesh.Ground.Count;
             foreach(var lamp in land.CaveBulbs.Values)
             foreach(var panel in CaveLantern.Panels)

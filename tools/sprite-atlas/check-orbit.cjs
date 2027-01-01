@@ -128,6 +128,23 @@ async function view(yaw,changes={},rebuild=false){
   assert(cleared.length>0 && !cleared.some(a=>a.source===518));
   const reset=await post('/render',rail);
   assert(Buffer.from(await reset.arrayBuffer()).equals(pixels));
+  const checked=await (await post('/terrain',rail)).json();
+  const published=checked.layers;
+  const source=(x,y)=>published.names[Buffer.from(published.tiles,'base64')[70*y+x]-1];
+  assert.equal(source(3,59),'Front');
+  assert.equal(source(65,37),'Buildings');
+  assert.equal(source(66,38),'AlwaysFront');
+  const cut=(x,y,name)=>Buffer.from(published.cuts[70*y+x],'base64')
+    .filter(i=>i===published.names.indexOf(name)+1).length;
+  assert.equal(cut(1,57,'Front'),168);
+  assert.equal(cut(1,57,'Back'),88);
+  assert.equal(cut(24,34,'Buildings'),142);
+  assert.equal(cut(25,35,'Buildings'),235);
+  assert(!sites.some(a=>[24+34*70,25+34*70,24+35*70,25+35*70].includes(a.p)));
+  const diagonal=sites.filter(a=>a.source===747);
+  assert(diagonal.length>0 && diagonal.every(a=>a.top>a.bottom && a.panels>0));
+  assert(!checked.findings.some(a=>['Lost turn','Open return','Buried turf','Prop as wall','Landing edge'].includes(a.issue)));
+  console.log('PASS native boulder cutouts, grass, rear turn, and diagonal crests on both native layers');
   console.log('PASS Railroad #518 published body, all placements, oblique pick, hidden duplicate, role and restoration');
   console.log('PASS visible pick, camera reuse, ground role change, explicit rebuild and exact restoration');
 })().catch(e=>{console.error(e);process.exitCode=1});

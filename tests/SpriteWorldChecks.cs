@@ -311,7 +311,7 @@ internal static class SpriteWorldChecks
         CheckStairWall(scene,inner,row,(int)z,check);
         CheckStairWall(scene,(inner+outer)/2,row,(int)z,check);
         CheckStairWall(scene,outer,row,(int)z,check);
-        check(!Survey.Prepare(scene).Ground.Any(p=>p.Unpainted && p.RockSide),
+        check(ConnectedCourseChecks.CatalogSides(scene),
             "the shoulder does not extrude a hidden wall from screen edges");
     }
 
@@ -936,8 +936,10 @@ internal static class SpriteWorldChecks
         var land=scene.Terrain!;
         int edge=54*frame.Width+12;
         check(land.Height(edge-frame.Width)==0 && land.Height(edge)==SpriteTile.Rise &&
-            !Survey.Prepare(scene).Ground.Any(p=>p.Unpainted && p.N==-Vector3.UnitY),
-            "a sharp rear crest never supplies a projected wall");
+            ConnectedCourseChecks.CatalogSides(scene) &&
+            Survey.Prepare(scene).Ground.Count(p=>p.RockSide && p.N==-Vector3.UnitY &&
+                p.A.Y==54+SpriteTile.Rise && p.A.Z==0 && p.C.Z==SpriteTile.Rise)==frame.Width,
+            "a sharp rear crest uses its exact vertical catalog return with the original opening");
         Projection(scene,check);
         var repeat=new TerrainSpriteMap.Builder(10,10,true);
         for(int x=0;x<10;x++)
@@ -1526,7 +1528,7 @@ internal static class SpriteWorldChecks
             }
             check(joined,$"{site.Name} whole top and foot meet their landings");
             var mesh=Survey.Prepare(scene);
-            check(!mesh.Ground.Any(p=>p.Unpainted && p.RockSide),
+            check(ConnectedCourseChecks.CatalogSides(scene),
                 $"{site.Name} adds no projected shoulder geometry");
             var lens=new OrbitLens(112,80,new(mid-left*16,head+run.Board,run.Board),new(56,40),1.65f);
             int gaps=0;

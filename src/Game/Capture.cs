@@ -1749,6 +1749,14 @@ internal sealed partial class Capture
         Cutout? shape=null;
         int tile=(int)MathF.Round(xy.X/16)+25*(int)MathF.Round(xy.Y/16);
         int tile16=(int)MathF.Round(xy.X/16)+16*(int)MathF.Round(xy.Y/16);
+        if(k is Kind.Decor or Kind.Ridge && r.X==16 && s.Y==16 && r.Y==0 && s.X==0 &&
+            tex.Width==400 && tex.Name.EndsWith("outdoorstilesheet") &&
+            terrainSprites.HasFinish(tx+region.X/16,ty+region.Y/16,tile))
+            k=Kind.Ground;
+        if(k is Kind.Decor or Kind.Ridge && r.X==16 && s.Y==16 && r.Y==0 && s.X==0 &&
+            tex.Width==256 && tex.Name.EndsWith("outdoorstilesheet2") &&
+            SurfaceArt.Boulder("outdoorsTileSheet2",tile16) && terrainSprites.BoulderAt(tx+region.X/16,ty+region.Y/16))
+            k=Kind.Ground;
         int tileColumns=(w+15)/16;
         if(volcano && k==Kind.Water && (uint)tx<tileColumns && (uint)ty<(h+15)/16 &&
             tileData[ty*tileColumns+tx].Molten)return;
@@ -2986,9 +2994,9 @@ internal sealed partial class Capture
             if(profiles.CaptureTree(id,ref sprites[id],tree,owner))
                 world.Paint[id]=tree;
         }
-        return new(w,h,rgb,owner,sprites,lights,trees.Values.Where(t=>t.Top!=0).Concat(forest.Values).Concat(orchardTrees.Values.Where(t=>t.Top!=0)).ToArray(),
+        return terrainSprites.PlaceObjects(new(w,h,rgb,owner,sprites,lights,trees.Values.Where(t=>t.Top!=0).Concat(forest.Values).Concat(orchardTrees.Values.Where(t=>t.Top!=0)).ToArray(),
             tiles,region,PlumbBanks:Standard,Underlay:underlay){
             DetachedCliffs=Standard && !terrainSprites.UsesAssets,ReviewSources=reviewSources,Reconstruction=Reconstruction.Game,Indoors=!outdoorsMap,ShoreReference=bed,FixedTerraces=fixedTerraces,TurfHeights=FitGroundTiers(),
-            TerraceRise=Hilltop?WalkLevels.HilltopRise:WalkLevels.Rise,Profiles=profiles,TerrainSprites=terrainSprites,World=world,Railings=railings.Values.ToArray(),Suspensions=spans};
+            TerraceRise=Hilltop?WalkLevels.HilltopRise:WalkLevels.Rise,Profiles=profiles,TerrainSprites=terrainSprites,World=world,Railings=railings.Values.ToArray(),Suspensions=spans});
     }
 }

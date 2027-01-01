@@ -42,7 +42,7 @@ static (TerrainLayout layout,TerrainSpriteMap? sprites,TileInfo[]? flags) Landsc
             uint Pixel(int a,int b)=>BitConverter.ToUInt32(art!.Bytes,4*((v+b)*art.Width+u+a));
             bool stamp=layered && TerrainSpriteMap.NeedsInk(id,draw is AnimatedTile,
                     back!=null && x<back.LayerWidth && y<back.LayerHeight && back.Tiles[x,y]!=null) ||
-                preview?.Assignments.ContainsKey(new(family,n))==true || role!=TerrainRole.Ground || TidalArt.NeedsInk(name,false,family,n);
+                preview?.Assignments.ContainsKey(new(family,n))==true || SurfaceArt.Ink(family,n) || role!=TerrainRole.Ground || TidalArt.NeedsInk(name,false,family,n);
             bool visible=art!=null && u+16<=art.Width && v+16<=art.Height;
             if(visible && preview!=null)preview.Paint(x,y,id,image,n,Pixel);
             source.Add(x,y,new(family,id,n,role),ids[atlas],draw is AnimatedTile,
@@ -126,7 +126,7 @@ bool mine=DungeonArt.TerrainSheet(path),basalt=VolcanoArt.Sheet(path);
 if(fam=="mine" && !mine)fam=Terrain.MapAsset(path);
 var sprite=SpriteTile.Get(new(fam,id));
 var spec=mine||basalt?CaveCourses.Profile(id,basalt):null;
-string role=spec!=null?"Mine":sprite.Barrier?sprite.Role.ToString():sprite.Kind==ReliefKind.Flight?"Stairs":
+string role=SurfaceArt.Boulder(fam,id)?"Boulder":SurfaceArt.Turf(fam,id)?"Turf":spec!=null?"Mine":sprite.Barrier?sprite.Role.ToString():sprite.Kind==ReliefKind.Flight?"Stairs":
  index.Values.Any(row=>row.TryGetValue(fam,out var ids)&&ids.Contains(id))?"Cliff":
  fam=="walls_and_floors"&&id<336?"Paper":"Other";
 var art=new byte[1024];

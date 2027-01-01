@@ -33,6 +33,12 @@ internal static class RailStationChecks
             RailStationArt.Ink(Design.MapRailWestArch,0,0,146,108,68) &&
             !RailStationArt.Ink(Design.MapRailWestArch,0,0,89,73,9),
             "tunnel brickwork excludes the rock surround and the underlying sleepers");
+        int ArchRoof(int x,int y)=>(x,y) switch {(8,1)=>427,(8,5)=>527,(16,1)=>648,(16,5)=>748,_=>-1};
+        int ArchWall(int x,int y)=>(x,y) switch {(9,4)=>503,(15,4)=>722,_=>-1};
+        check(RailStationArt.Arches(22,10,ArchRoof,ArchWall).SequenceEqual(new RailStationArt.Arch[]{
+            new(7,1,Design.MapRailWestArch),new(14,1,Design.MapRailEastArch)}) &&
+            !RailStationArt.Arches(22,10,ArchRoof,(_,_)=>-1).Any(),
+            "both vault orientations move with the native wall and roof, and require both layers");
         var west=Builder.Make(Design.MapRailWestArch,64,112,60);
         var east=Builder.Make(Design.MapRailEastArch,64,112,60);
         check(west.Hit(24,65,out _,out _) && east.Hit(39,65,out _,out _) &&

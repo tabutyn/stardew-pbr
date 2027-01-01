@@ -122,8 +122,8 @@ internal static class FarmGroundChecks
         check(rear.Terrain!.StairShoulderBack(38*w+8) && rear.Height[46*w+8]>=50 &&
             rear.FootSupport(8,47)==0 && rear.Terrain.FloorAt(46*w+8)==0 && rear.FootSupport(8,52)>=50,
             "the south Farm lip hides low feet while its own turf stays high");
-        check(!Survey.Prepare(rear).Ground.Any(p=>p.Unpainted && p.RockSide),
-            "a Front lip is not a new rear wall");
+        check(ConnectedCourseChecks.CatalogSides(rear),
+            "a Front lip contributes only its authored catalog sides");
         var side=farm with {TerrainSprites=Native(h/16,(x,_)=>x==2?419:0)};
         var ledge=new Terrain(side,tiles);
         check(ledge.Height(39*w+42)>50 && ledge.Height(39*w+46)==SpriteTile.Rise && ledge.Height(39*w+47)==0 &&

@@ -48,7 +48,7 @@ internal readonly record struct TerrainSprite(string Family,string Layer,int Id,
         }
         if(family=="outdoorsTileSheet2")
         {
-            if(columns!=16 || id is 612 or 613 or 628 or 736 or 737 or 752 or 753 or 768 or 769)return ground;
+            if(columns!=16 || SurfaceArt.Boulder(family,id) || id is 612 or 613 or 628 or 736 or 737 or 752 or 753 or 768 or 769)return ground;
             var role=SpriteTile.NativeRole(new(family,id));
             if(role!=ground)return role;
         }
@@ -151,6 +151,7 @@ internal sealed partial class TerrainSpriteMap
         this.heads=heads;
         this.entries=entries;
         Layout=layout;
+        IndexFinishes();
         if(layout!=TerrainLayout.Legacy)
         {
             ClassifyInlays();
@@ -226,6 +227,7 @@ internal sealed partial class TerrainSpriteMap
             // A partial map may lack a complete stock course. Opt it into
             // mixed terrain only when a corrected sprite actually occurs.
             hasCorrection|=assigned;
+            if(!assigned && SurfaceArt.Boulder(key.Family,key.Id))sprite=sprite with {Role=TerrainRole.Ground};
             if(assigned || layout!=TerrainLayout.Legacy)
             {
                 var tile=Resolve(key,assignments);

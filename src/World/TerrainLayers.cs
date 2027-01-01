@@ -190,7 +190,7 @@ internal sealed partial class SpriteLandscape
             var stack=(span?native.OrderByDescending(p=>p.Tile.Barrier):native).ToArray();
             // The stamp supplies the paint. Its structural role selects
             // the same baked body for full and alpha-stencilled placements.
-            if(placement.Asset.Key.Family==SpriteTile.TallRim || CliffSpan.Alternate(placement.Asset.Key) ||
+            if(DiagonalCourse.Model(placement.Asset.Key) || placement.Asset.Key.Family==SpriteTile.TallRim || CliffSpan.Alternate(placement.Asset.Key) ||
                 DoubleCourse.Variant(placement.Asset.Key) || CliffSpan.Variant(placement.Asset.Key) ||
                 TrackBeds.Profile(placement.Asset.Key))stack[0]=stack[0] with {Tile=placement.Asset};
             // A long connected span can have several native layers. Each

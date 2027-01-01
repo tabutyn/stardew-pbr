@@ -11,7 +11,7 @@ internal sealed partial class SpriteLandscape
             int y=i/Width;
             var placement=grid[i];var tile=placement.Asset!;
             if(y>0 && !spans.Contains(i-Width) && (tile.Front ||
-                CliffSpan.Corner(tile.Key) && tile.Key.Id%CliffSpan.Stride==0))
+                CliffSpan.Corner(tile.Key) && !CliffSpan.SaddleModel(tile.Key) && tile.Key.Id%CliffSpan.Stride==0))
             {
                 // A preceding column may finish directly on top of a new
                 // course. Propagate the common datum through whole pieces
@@ -51,17 +51,21 @@ internal sealed partial class SpriteLandscape
             foreach(int sign in new[]{-1,1})
             {
                 if(!Dry(x,y+sign))continue;
-                int row=(y+(sign>0?1:0))*16;
-                for(int u=0;u<=16;u++)
+                // An opaque upper layer can cover only part of a foot.
+                // Bind the floor to the same exposed sockets the renderer
+                // publishes, including the layer below the cutout.
+                var edge=new Port(x,y,0,sign);
+                for(int u=0;u<16;u++)
                 {
-                    var c=tile.Cell(Math.Min(u,15),sign>0?15:0);
-                    ports[(x*16+u,row)]=placement.Mount+(sign>0?u==16?c.C:c.D:u==16?c.B:c.A);
+                    var (a,b)=edge.Edge(this,u,false);
+                    ports[edge.Vertex(u)]=a;
+                    ports[edge.Vertex(u+1)]=b;
                 }
                 soil.Add(i+sign*Width);
             }
-            if(CliffSpan.Rising(tile.Key))
+            if(CliffSpan.Rising(tile.Key) || CliffSpan.SaddleModel(tile.Key))
             {
-                int dir=tile.Key.Family==CliffSpan.UpWest?1:-1;
+                int dir=tile.Key.Family is CliffSpan.UpWest or CliffSpan.SaddleWest?1:-1;
                 if(Dry(x+dir,y))
                 {
                     for(int v=0;v<=16;v++)
@@ -137,6 +141,18 @@ internal sealed partial class SpriteLandscape
                 next.Add(j);
             }
             soil=next;
+        }
+        // A previous shelf fill is one connected support. Taking half of
+        // it into the landing would orphan the remaining slope during
+        // reservation of nearby stairs and track openings.
+        var boundary=new Queue<int>(soil);
+        while(boundary.TryDequeue(out int i))
+        foreach(int step in around)
+        {
+            int j=i+step;
+            if(!shelfFill.Contains(j) || Math.Abs(i%Width-j%Width)>1 ||
+                !Dry(j%Width,j/Width) || !region.Add(j))continue;
+            boundary.Enqueue(j);
         }
         // Existing slopes outside the adjustable soil have authored edges
         // too. Copy their exact vertices, including fractional approaches.

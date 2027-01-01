@@ -26,6 +26,7 @@ Dictionary<SpriteKey,TerrainRole> assignments;
 try { assignments=SpriteAssignments.Bind(choices); }
 catch(InvalidDataException error){ Console.Error.WriteLine(error.Message);return 2; }
 args=args.Where(a=>!a.StartsWith(rolePrefix,StringComparison.Ordinal)).ToArray();
+bool surfaces=args.Contains("--surfaces");
 bool architecture=args.Contains("--architecture");
 bool interiors=args.Contains("--interiors");
 int rooms=0;
@@ -34,7 +35,7 @@ bool contacts=args.Contains("--contacts");
 bool joins=args.Contains("--joins");
 bool claims=args.Contains("--claims");
 bool overlap=args.Contains("--overlap");
-args=args.Where(a=>a is not ("--joins" or "--interiors" or "--fingerprint" or "--claims" or "--overlap" or "--contacts" or "--architecture")).ToArray();
+args=args.Where(a=>a is not ("--surfaces" or "--joins" or "--interiors" or "--fingerprint" or "--claims" or "--overlap" or "--contacts" or "--architecture")).ToArray();
 var root=Path.GetFullPath(args[0]);
 using var content=new ContentManager(new Services(),root);
 var sheets=new Dictionary<string,Sheet>(StringComparer.OrdinalIgnoreCase);
@@ -91,7 +92,7 @@ void Audit(string path,xTile.Map map)
             uint Pixel(int a,int b)=>BitConverter.ToUInt32(art!.Bytes,4*((v+b)*art.Width+u+a));
             bool hasBack=back!=null && x<back.LayerWidth && y<back.LayerHeight && back.Tiles[x,y]!=null;
             bool stamp=layered && TerrainSpriteMap.NeedsInk(id,draw is AnimatedTile,hasBack) ||
-                role!=TerrainRole.Ground || TidalArt.NeedsInk(name,false,family,n);
+                SurfaceArt.Ink(family,n) || role!=TerrainRole.Ground || TidalArt.NeedsInk(name,false,family,n);
             source.Add(x,y,new(family,id,n,role),ids[atlas],draw is AnimatedTile,
                 stamp && art!=null && u+16<=art.Width && v+16<=art.Height?Pixel:null);
         }
@@ -176,6 +177,12 @@ void Audit(string path,xTile.Map map)
     if(!terrain.Published)throw new InvalidDataException("Skipped world construction");
     InstanceAudit.Check(path,terrain,sprites,w,contacts);
     SourceAudit.Check(path,terrain,sprites,contacts);
+    if(surfaces)
+    {
+        var findings=terrain.Surfaces(sprites).ToArray();
+        Console.Error.WriteLine(System.Text.Json.JsonSerializer.Serialize(new{path,
+            surfaces=findings.GroupBy(f=>f.issue).ToDictionary(g=>g.Key,g=>g.Count()),findings}));
+    }
     if(joins)ArchitectureAudit.Joins(path,terrain,w);
     if(architecture)ArchitectureAudit.Check(path,w,h,sprites,terrain,area=>Build(area,null));
     if(name is "Farm_Island" or "Farm_Fishing")

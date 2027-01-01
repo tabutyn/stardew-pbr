@@ -13,6 +13,22 @@ internal static class RailStationArt
         roof(33,37)==1105 && roof(50,37)==1107 && roof(33,39)==1155 && roof(50,39)==1157 &&
         wall(33,42)==1175 && wall(50,42)==1178;
 
+    internal readonly record struct Arch(int Left,int Top,Design Design);
+
+    // A portal can move with an edited layout. The lintel, far jamb and
+    // nearer pier are on different layers of a single native sheet.
+    internal static IEnumerable<Arch> Arches(int width,int height,Func<int,int,int> roof,Func<int,int,int> wall)
+    {
+        for(int y=0;y+7<=height;y++)
+        for(int x=0;x+4<=width;x++)
+        {
+            if(roof(x+1,y)==427 && roof(x+1,y+4)==527 && wall(x+2,y+3)==503)
+                yield return new(x,y,Design.MapRailWestArch);
+            if(roof(x+2,y)==648 && roof(x+2,y+4)==748 && wall(x+1,y+3)==722)
+                yield return new(x,y,Design.MapRailEastArch);
+        }
+    }
+
     internal static bool Model(Design design)=>design is Design.MapStationCanopy or Design.MapStationBench or Design.MapStationChair or Design.MapStationSignal or
         Design.MapStationDropBox or Design.MapRailWestArch or Design.MapRailEastArch or Design.MapRailSeal;
 

@@ -55,6 +55,14 @@ using(var file=new BinaryWriter(archive))
     }
     file.Write(addresses.Count);
     foreach(var (a,id) in addresses){file.Write(a.Family);file.Write(a.Id);file.Write(id);}
+    var sides=keys.Select(k=>(key:k,planes:new TileAuthor(k).Returns())).Where(p=>p.planes.Count!=0).ToArray();
+    file.Write(sides.Length);
+    void Point(Vector3 p){file.Write(p.X);file.Write(p.Y);file.Write(p.Z);}
+    foreach(var (key,planes) in sides)
+    {
+        file.Write(key.Family);file.Write(key.Id);file.Write(checked((ushort)planes.Count));
+        foreach(var f in planes){Point(f.A);Point(f.B);Point(f.C);Point(f.D);file.Write(f.Floor);}
+    }
 }
 var data=stream.ToArray();
 data[9]=255; // Normalize gzip's OS field for cross-platform builds.
@@ -74,7 +82,8 @@ sealed class TileAuthor
         (Kind,Row)=SpriteTile.Profile(key);
     }
 
-    internal IndexedModel Build()
+    internal IndexedModel Build()=>Mesh(Cells());
+    BankCell[] Cells()
     {
         var key=Key;
         var Boundary=CliffBoundary.For(SpriteTile.RimSource(key),Kind);
@@ -106,7 +115,46 @@ sealed class TileAuthor
             }
             cells[v*16+u]=Front || Kind is ReliefKind.EastHigh or ReliefKind.WestHigh?new(Z(u,v,u),Z(u+1,v,u),Z(u+1,v+1,u),Z(u,v+1,u)):new(z,z,z,z);
         }
-        return Mesh(cells);
+        return cells;
+    }
+
+    // Author the solid sides from the ports of each reusable asset.
+    // Neither map placement nor visibility/alpha participates in this pass.
+    // At a rear lip the lower floor continues under the terrace until the
+    // vertical plane through the upper socket. A side faces along +/- X.
+    internal List<TerrainCatalog.ReturnFace> Returns()
+    {
+        var parts=new List<TerrainCatalog.ReturnFace>();
+        var edge=CliffBoundary.For(SpriteTile.RimSource(Key),Kind);
+        if(edge==null && !(Kind==ReliefKind.Face && SpriteTile.NativeRole(Key)==TerrainRole.Crest) &&
+            !CliffSpan.End(Key))return parts;
+        var cells=Cells();
+        for(int y=0;y<16;y++)
+        for(int x=1;x<16;x++)
+        {
+            var a=cells[y*16+x-1];var b=cells[y*16+x];
+            if(a.B==b.A && a.C==b.D)continue;
+            bool west=a.B+a.C>b.A+b.D;
+            float t=west?a.B:b.A,s=west?a.C:b.D;
+            float low=Math.Min(Math.Min(t,s),Math.Min(west?b.A:a.B,west?b.D:a.C));
+            if(s+1<=t || t==low && s==low)continue;
+            Vector3 h0=new(x,y+t,t),h1=new(x,y+1+s,s);
+            Vector3 l0=new(x,h0.Y,low),l1=new(x,h1.Y,low);
+            parts.Add(west?new(l0,l1,h1,h0,false):new(l1,l0,h0,h1,false));
+        }
+        if(edge is not {Rear:true})return parts;
+        for(int y=1;y<16;y++)
+        for(int x=0;x<16;x++)
+        {
+            var north=cells[(y-1)*16+x];var south=cells[y*16+x];
+            if(south.A<=north.D)continue;
+            float foot=north.D,top=south.A;
+            Vector3 a=new(x,y+foot,foot),b=new(x+1,y+foot,foot);
+            Vector3 c=new(x+1,y+top,foot),d=new(x,y+top,foot);
+            parts.Add(new(a,b,c,d,true));
+            parts.Add(new(d,c,new(x+1,y+top,top),new(x,y+top,top),false));
+        }
+        return parts;
     }
 
     internal static IndexedModel Mesh(BankCell[] cells)
@@ -131,6 +179,17 @@ sealed class TileAuthor
         // Inverse projection: a diagonal changes the plan position of
         // both rails. It does not change the height of the plateau.
         int id=SpriteTile.RimSource(Key).Family=="outdoorsTileSheet"?Key.Id:-1;
+        if(DiagonalCourse.Model(Key))
+        {
+            var original=DiagonalCourse.Original(Key);
+            int stone=original.Family=="outdoorsTileSheet"?original.Id:-1;
+            float z0=(DiagonalCourse.Mirrored(Key)?16-u:u)-v;
+            float relief=ReliefDepth(stone,u,v,SpriteTile.Profile(original).Row,original.Id);
+            if(Key.Family==DiagonalCourse.Sill)return Math.Max(0,relief*.25f);
+            if(Key.Family==DiagonalCourse.Cap)return Math.Min(0,z0+relief);
+            if(Key.Family==DiagonalCourse.Toe)return Math.Max(0,z0+relief);
+            return z0+relief;
+        }
         if(CliffSpan.Alternate(Key))
         {
             int travel=Key.Id==396?16*2+u+v:16*2+v;
@@ -151,6 +210,16 @@ sealed class TileAuthor
             float sculpt=ReliefDepth(frame,u,v,SpriteTile.Profile(original).Row,original.Id);
             if(Row==0)sculpt+=Crown(frame,u,v);
             return Math.Max(0,z0+Math.Min(sculpt,Row==0?v:float.MaxValue));
+        }
+        if(Key.Family is CliffSpan.DownWest or CliffSpan.DownEast)
+            return Outside(Key.Family==CliffSpan.DownWest?15-column:column)?0:Rise+Key.Id*8-v*.5f;
+        if(CliffSpan.SaddleModel(Key))
+        {
+            int length=Key.Id/CliffSpan.SaddleStride,stage=Key.Id%CliffSpan.SaddleStride;
+            float distanceLeft=stage==0?CliffSpan.SaddleCount(length)*8:stage*8-v*.5f;
+            float high=CliffSpan.Rise(length);
+            return Outside(Key.Family==CliffSpan.SaddleWest?15-column:column)
+                ? Math.Max(Rise,high-distanceLeft):high+Math.Min(Rise,distanceLeft);
         }
         if(CliffSpan.Corner(Key))
         {
@@ -189,6 +258,8 @@ sealed class TileAuthor
         float shift=id switch {
             342 or 367 or 392 or 417 or 442=>-u*.5f,
             368 or 393 or 418 or 443=>8-u*.5f,
+            747=>u*.5f,
+            425=>16-u,
             299 or 324 or 349 or 922 or 440 or 464 or 489 or 514 or 539=>u*.5f,
             465 or 490 or 515 or 540=>u*.5f-8,
             // A descending diagonal crosses the full cell. Its north
@@ -216,7 +287,7 @@ sealed class TileAuthor
         // Leave the turf and base planar. Shape the pictured stones
         // inside their frame, with zero displacement on all four joins.
         float z=SpriteTile.ProfileHeight(remaining);
-        if(id is 296 or 321 or 346 or 371)
+        if(id is 425 or 296 or 321 or 346 or 371)
         {
             if(z>=Rise || z<=0)return z;
             return Math.Clamp(z+ReliefDepth(id,u,v,Row,Key.Id)*Math.Min(1,(Rise-z)/3),0,Rise);
@@ -228,6 +299,7 @@ sealed class TileAuthor
         // A turn exposes the edge of the ordinary front course.
         // The adjoining shelf and lower ground are independent planes.
         return id switch {
+            747=>LipHeight(id,u,v,rock),
             440=>LipHeight(id,u,v,rock),
             291 or 316 or 341 or 366=>Outside(column)?rock:Rise,
             294 or 319 or 344 or 369=>Outside(15-column)?rock:Rise,
@@ -243,7 +315,8 @@ sealed class TileAuthor
     float LipHeight(int id,int u,int v,float face)
     {
         if(u==0 || u==16 || v==0 || v==16)return face;
-        ReadOnlySpan<byte> lip=id==440?
+        ReadOnlySpan<byte> lip=id==747?
+            stackalloc byte[]{0,4,4,8,14,12,12,14,15}:id==440?
             stackalloc byte[]{7,8,10,11,11,12,12,14,15}:stackalloc byte[]{0,2,6,8,9,10,11,13,15};
         float start=(lip[u/2]+lip[(u+1)/2])*.5f;
         float strength=Math.Min(1,Math.Min(u,16-u)/3f);
@@ -251,7 +324,7 @@ sealed class TileAuthor
         float bottom=id==470?Rise*.75f:SpriteTile.ProfileHeight(40+u*.5f);
         // Do not fold the face to reach a late lip. A projected
         // texel may span at most two units of vertical drop.
-        if(id==440)
+        if(id is 440 or 747)
         {
             // A short 440 sits on 324. Its turf ends later than the
             // long diagonal, while the bottom edge must still meet 324.

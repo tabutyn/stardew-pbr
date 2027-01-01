@@ -69,6 +69,19 @@ internal sealed partial class MapBuildings
                     new[]{bases,topsLayer},atlas,(_,row,id)=>id==upper+25*row);
             }
         }
+        if(map.GetLayer("Buildings") is { } masonry && map.GetLayer("AlwaysFront") is { } vault)
+        foreach(var sheet in map.TileSheets.Where(s=>s.SheetWidth==25 && RailStationArt.Sheet(s.ImageSource,25)))
+        {
+            int Stone(MapLayer l,int x,int y)=>l.Tiles[x,y] is { } t && t.TileSheet==sheet?t.TileIndex:-1;
+            foreach(var arch in RailStationArt.Arches(Math.Min(vault.LayerWidth,masonry.LayerWidth),
+                Math.Min(vault.LayerHeight,masonry.LayerHeight),(x,y)=>Stone(vault,x,y),(x,y)=>Stone(masonry,x,y)))
+            {
+                var site=new Site(arch.Design,arch.Left*16,arch.Top*16,arch.Left*16+64,arch.Top*16+112);
+                var stone=new[]{masonry,map.GetLayer("Front"),vault}.OfType<MapLayer>().ToArray();
+                RegisterPart(site,stone,sheet,(u,v,id)=>RailStationArt.Tile(arch.Design,u,v,id));
+                RailStation=true;
+            }
+        }
         if(!standardFarm && !dungeon && !slime && !animalHouse && !festivalMap && !greenhouse && siteName is not ("Town" or "Woods" or "Beach" or "BeachNightMarket" or "Desert" or "Forest" or "Mountain" or "Railroad" or "IslandWest" or "IslandNorth" or "Caldera" or "IslandEast" or "IslandSouth" or "WitchSwamp" or "WitchHut" or "Mine" or "Sewer" or "AdventureGuild" or "Summit" or "Tunnel" or "IslandFieldOffice" or "ArchaeologyHouse" or "Saloon" or "ManorHouse" or "SeedShop" or "Hospital" or "CommunityCenter" or "Blacksmith" or "FishShop" or "Greenhouse" or "ScienceHouse" or "WizardHouse" or "WizardHouseBasement"))return;
         var walls=map.GetLayer("Buildings");
         if(walls==null)return;
@@ -1561,20 +1574,16 @@ internal sealed partial class MapBuildings
         int Tile(MapLayer layer,int x,int y)=>(uint)x<layer.LayerWidth && (uint)y<layer.LayerHeight &&
             layer.Tiles[x,y] is { } tile && tile.TileSheet==sheet?tile.TileIndex:-1;
         bool platform=RailStationArt.Native((x,y)=>Tile(roof,x,y),(x,y)=>Tile(walls,x,y));
-        bool west=Tile(roof,4,39)==427 && Tile(roof,4,43)==527 && Tile(walls,5,42)==503;
-        bool east=Tile(roof,65,39)==648 && Tile(roof,65,43)==748 && Tile(walls,64,42)==722;
         // The seal is removed when the passage opens. Do not infer it
         // from the neighbouring stone or from the platform roof.
         bool seal=Tile(walls,54,35)==287 && layers.Any(l=>l.Id=="Front" && Tile(l,54,34)==262);
-        RailStation=platform || west || east || seal;
+        RailStation|=platform || seal;
         var all=new[]{back}.Concat(layers).ToArray();
         void Fit(Design design,int x,int y,int width,int height,TileSheet atlas)
         {
             var site=new Site(design,x*16,y*16,(x+width)*16,(y+height)*16);
             RegisterPart(site,all,atlas,(u,v,index)=>RailStationArt.Tile(design,u,v,index));
         }
-        if(west)Fit(Design.MapRailWestArch,3,39,4,7,sheet);
-        if(east)Fit(Design.MapRailEastArch,63,39,4,7,sheet);
         if(seal)Fit(Design.MapRailSeal,54,34,1,2,sheet);
         if(!platform)return;
         Fit(Design.MapStationCanopy,33,37,18,6,sheet);
