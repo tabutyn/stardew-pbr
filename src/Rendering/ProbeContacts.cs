@@ -316,15 +316,13 @@ internal sealed unsafe partial class ShadowDevice
             var read=(delegate* unmanaged<uint,void>)gl.Get("ReadBuffer");
             read(Color);
             var copy=(delegate* unmanaged<uint,int,int,int,int,int,int,int,void>)gl.Get("CopyTexSubImage2D");
-            for(int row=0;row<initialized;)
-            {
-                // A previously pinned sheet may have missed an entire
-                // walk. Catch up on-device, leaving shared terrain in place.
-                if(row<existing && !newer(row,epoch)){row++;continue;}
-                int first=row++;
-                while(row<initialized && (row>=existing || newer(row,epoch)))row++;
-                copy(Texture,0,0,first,0,first,width,row-first);
-            }
+            // A pinned sheet can miss hundreds of disjoint row changes.
+            // One contiguous device copy avoids a driver stall per island.
+            // Unchanged rows inside the span are identical in both sheets.
+            int first=0,last=initialized;
+            while(first<last && first<existing && !newer(first,epoch))first++;
+            while(last>first && last<=existing && !newer(last-1,epoch))last--;
+            if(last>first)copy(Texture,0,0,first,0,first,width,last-first);
             read(0);
             attach(Framebuffer,Color,Texture,0,0);
         }
