@@ -32,7 +32,7 @@ internal static unsafe class CompositeChecks
             "orb preferences persist with bounded size and independent power");
     }
 
-    internal static void Hardware(Action<bool,string> check,bool bench)
+    internal static void Hardware(Action<bool,string> check,bool bench,string[]? study=null)
     {
         using var host=new ShadowContext(legacy:OperatingSystem.IsMacOS() && Environment.GetEnvironmentVariable("PBR_TEST_CORE")!="1");
         host.Begin();
@@ -59,6 +59,11 @@ internal static unsafe class CompositeChecks
             using var gpu=new ShadowDevice(new ShadowContext(share:true));
             gpu.InitializeComposite();
             Console.WriteLine($"Shared compositor on {gpu.Renderer}");
+            if(study!=null)
+            {
+                TransportStudy.Run(gpu,dest.Color,host,Read,study);
+                return;
+            }
             // One neutral patch stays fixed while the rest of the screen
             // changes. The whole frame must meter together, including edges.
             {

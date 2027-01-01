@@ -129,8 +129,8 @@ internal sealed unsafe partial class ShadowDevice
         var output=pages[level];
         triple(V("grid"),layer.X,layer.Y,layer.Z);
         four(V("faceGrid"),0,0,layer.Size,0);
-        four(V("lookupGrid"),layer.Skip.X,layer.Skip.Y,layer.Skip.Z,0);
-        four(V("band"),layer.Near,layer.Far,z,level==pages.Length-1?1:0);
+        V3("positiveSkip",layer.Positive);V3("negativeSkip",layer.Negative);
+        four(V("band"),layer.Near,float.IsFinite(layer.Far)?layer.Far:0,z,level==pages.Length-1?1:0);
         VolumeBind(11,null);
         if(level==pages.Length-1)VolumeBind(12,null);
         else
@@ -224,7 +224,7 @@ internal sealed unsafe partial class ShadowDevice
         V3("baseShift",new(g.Phase(0),0));
         triple(V("brick"),sites.BX,sites.BY,sites.Sparse?1:0);
         triple(V("siteInfo"),sites.Ceiling,0,0);
-        V3("low",g.Low);V3("extent",g.Span);V3("limits",g.Range);
+        V3("low",g.Low);V3("extent",g.Span);
         triple(V("fine"),fine.X,fine.Y,fine.Z);
         V4("cells",volumeDims);
         four(V("sourceSize"),geometry.W,geometry.H,volumeSolids.W,volumeSolids.H);

@@ -44,12 +44,17 @@ internal sealed unsafe partial class ShadowDevice
         var g=Lattice!;
         Vector3 position=g.Center(level,x,y,z);
 
+        // First-hit photographs start at the probe, even if the first
+        // surface is closer than this layer's interval. Only omit faces
+        // looking out from the top/bottom endpoint of the capture.
+        bool Visible(int i)=>MergedRays?l.Keeps(x,y,z,i):
+            !(i==4 && z==l.Z-1 || i==5 && z==0);
         // The merged view reads the very atlas the next pass will use.
         // The first-hit view traces only the retained faces of this node.
         if(!MergedRays)
         {
             int count=0;
-            for(int i=0;i<6;i++)if(l.Keeps(x,y,z,i))count++;
+            for(int i=0;i<6;i++)if(Visible(i))count++;
             Unit(11);
             int width=l.Size*Math.Max(1,count);
             if(!InspectTexture(inspectRay,width,l.Size) || !InspectTexture(inspectHit,width,l.Size))return null;
@@ -58,7 +63,7 @@ internal sealed unsafe partial class ShadowDevice
             int col=0;
             for(int i=0;i<6;i++)
             {
-                if(!l.Keeps(x,y,z,i))continue;
+                if(!Visible(i))continue;
                 V4("picked",new(position,i));
                 DrawProbe(col++*l.Size,0,l.Size,l.Size,-1,inspectRay,inspectHit);
             }
@@ -67,7 +72,7 @@ internal sealed unsafe partial class ShadowDevice
         var targets=new byte[]?[6];
         for(int i=0;i<6;i++)
         {
-            if(!l.Keeps(x,y,z,i))continue;
+            if(!Visible(i))continue;
             if(MergedRays)
             {
                 faces[i]=ReadLight(result,l.Size,l.Size,offset+y*l.Size,i*Page+x*l.Size);

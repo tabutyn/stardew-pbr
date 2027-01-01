@@ -94,9 +94,50 @@ internal static class ProbeChecks
             "walking retires western pages and activates eastern pages, zoom changes coverage only");
     }
 
+    static void ClipBands(Action<bool,string> check)
+    {
+        // The direction at a face corner has the smallest axial advance.
+        // Test actual world origins after moving the capture, including the
+        // near-aligned negative shift where the old symmetric cull lost rays.
+        int tested=0;
+        foreach(int width in new[]{32,64,128,256})
+        foreach(int face in new[]{1,2,4,8,16})
+        foreach(var size in new[]{(160,160,72),(1536,1280,768),(101,309,64)})
+        {
+            int n=System.Numerics.BitOperations.Log2((uint)width);
+            var q=new ProbeQuality(face,width,n);
+            var g=new ProbeLattice(size.Item1,size.Item2,0,size.Item3,Reconstruction.Game.ZScale,false,q).At(113,176);
+            for(int k=0;k<n;k++)
+            {
+                var l=g.Layers[k];
+                float edge=1-1f/l.Size;
+                float advance=l.Near/MathF.Sqrt(1+2*edge*edge);
+                for(int side=0;side<6;side++)
+                for(int i=0;i<(side<4?l.X:l.Z);i++)
+                {
+                    if(l.Keeps(i,i,i,side))continue;
+                    float origin=ProbeLattice.Component(g.Center(k,i,i,i)-g.Low,side/2);
+                    float max=ProbeLattice.Component(g.Span,side/2);
+                    float end=origin+(side%2==0?advance:-advance)/(side>=4?g.Scale:1);
+                    if(end>0 && end<max)throw new Exception($"near clip discarded a valid direction at {q} L{k} side {side}");
+                    tested++;
+                }
+            }
+            if(!float.IsPositiveInfinity(g.Layers[^1].Far) || g.Layers[0].Near!=0 ||
+                g.Layers.Any(l=>l.FaceCount<0 || l.FaceCount>6*l.Count))throw new Exception("clipped extent");
+        }
+        check(tested>0,$"all six spherical near boundaries preserve valid corner rays across shifted grids ({tested} skipped rows)");
+        var a=new ProbeLattice(1536,1280,-256,512,Reconstruction.Game.ZScale,false);
+        var b=new ProbeLattice(1536,1280,-256,512,Reconstruction.Game.ZScale,false,new(4,128,4));
+        check(a.Layers[0].Far==12 && a.Layers[1].Far==36 && a.Layers[2].Far==84 &&
+            a.Layers.Take(4).Select(l=>l.Near).SequenceEqual(b.Layers.Select(l=>l.Near)),
+            "changing layer count extends the physical far field without moving close intervals");
+    }
+
     internal static void Controls(Action<bool,string> check)
     {
         SurfaceSites(check);
+        ClipBands(check);
         int combinations=0;
         foreach(int face in new[]{1,2,4,8,16})foreach(int width in new[]{32,64,128,256})
         for(int levels=3;levels<=8;levels++)
@@ -129,7 +170,12 @@ internal static class ProbeChecks
             lattice.Layers.All(l=>l.Z==l.X/2+1 && l.X==l.Y && l.X*l.Size==512 && l.FaceCount<=6*l.Count) &&
             lattice.Layers[0].Count>lattice.Layers[^1].Count,
             "spatial cascades trade node density for directional resolution");
-        var far=lattice.Layers[^1];
+        // With physical rays the entire far vertical interval is outside
+        // this shallow room. In a taller volume only the outward face is lost.
+        var shallow=lattice.Layers[^1];
+        check(!shallow.Keeps(0,0,0,4) && !shallow.Keeps(1,1,1,5),
+            "a shallow room finishes vertical transport before the far interval");
+        var far=new ProbeLattice(160,160,0,128,.57735f,false).Layers[^1];
         check(far.Keeps(0,0,0,4) && !far.Keeps(0,0,0,5) && !far.Keeps(1,1,1,4) && far.Keeps(1,1,1,5) &&
             far.Keeps(0,0,0,0) && !far.Keeps(0,0,0,1) && far.Keeps(0,0,0,2) && !far.Keeps(0,0,0,3),
             "the far grid skips the full face when its interval lies outside the volume");

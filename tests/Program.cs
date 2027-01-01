@@ -17,6 +17,12 @@ if(args.Contains("--composite-check") || args.Contains("--composite-bench"))
     return;
 }
 
+if(args.Length>0 && args[0]=="--transport-study")
+{
+    CompositeChecks.Hardware(Check,false,args[1..]);
+    return;
+}
+
 if(args.Contains("--gpu-check"))
 {
     TriangleChecks.Hardware(Check);

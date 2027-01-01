@@ -163,8 +163,9 @@ internal sealed partial class DeveloperPanel
         Label($"RGB  {avg.X:0.000}  {avg.Y:0.000}  {avg.Z:0.000}",side,a+97,span,Mint);
         if(height>=145)
         {
-            string range=c.Level==c.LastLevel?"Far only. First hit shows closer surfaces":$"L{c.Level} through L{c.LastLevel}, after blending";
-            Label(c.Merged?range:"*  In this distance range",side,a+121,span,Quiet);
+            string end=float.IsFinite(selected.Far)?$"{selected.Far:0.##}":"boundary";
+            string range=$"{selected.Near:0.##} to {end} units";
+            Label(c.Merged?(c.Level<c.LastLevel?$"{range} + farther":range):$"*  {range}",side,a+121,span,Quiet);
         }
         top+=Math.Max(116,height)+9;
         string hint=enlarged<0?"Click a face to enlarge it":"Click to return to all faces";
