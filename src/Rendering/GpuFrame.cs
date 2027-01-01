@@ -315,7 +315,10 @@ internal sealed partial class Lighting
 {
     readonly GpuFrame deferred=new();
     (int X,int Y,int W,int H,bool Fishing,Vector3 Haze,int Rows,bool Normals,bool Underground,bool Torches,bool Isolated,float Metal,float Roughness,bool Rgb) previousGrid;
-    int previousFade;
+    int previousFade,previousPatch;
+    int[] lastOwners=Array.Empty<int>();
+    Cutout[]? lastActors;
+    internal int CachedActors {get;private set;}
     LightWindow? snapshot;
     internal GpuFrame Snapshot(int x,int y,Sky sky,float time,Options options,DisplayMode mode=DisplayMode.Lit)
     {
@@ -370,13 +373,41 @@ internal sealed partial class Lighting
         if(!opacityChanged && !fresh && !scroll && !deferred.PoseChanged && water.IsEmpty && fall==null)return deferred;
         previousGrid=grid;
         int sample=0,j=0;
+        CachedActors=0;
+        int stride=region.Width,delta=dy*stride+dx;
+        int first=scroll?Math.Max(-dx,0):0,end=scroll?stride-Math.Max(dx,0):stride;
+        int count=stride*region.Height;
+        if(lastOwners.Length<count)lastOwners=new int[count];
+        // A contiguous run of empty owners in both frames cannot contain
+        // a pose to draw or erase. Water, fades and newly exposed strips
+        // still take the per-site path. Both snapshots are in camera order.
+        int run=Vector<int>.Count;
+        bool skip=!fresh && !opacityChanged && fall==null && Vector.IsHardwareAccelerated;
         for(int y=region.Y;y<region.Y+region.Height;y++)
         for(int x=region.X;x<region.X+region.Width;x++,j++)
         {
+            if(skip && x-region.X>=first && x-region.X+run<=end &&
+                (uint)(y-region.Y+dy)<(uint)region.Height &&
+                (sample>=water.Length || water[sample].Index>=j+run) &&
+                new Vector<int>(lastOwners,j+delta)==Vector<int>.Zero &&
+                new Vector<int>(coverage.Owners,j)==Vector<int>.Zero)
+            {
+                x+=run-1;j+=run-1;
+                continue;
+            }
             int i=y*w+x,owner=coverage.Owners[j];
             bool wet=sample<water.Length && water[sample].Index==j;
             bool retained=!fresh && (!scroll || ((uint)(x-region.X+dx)<(uint)region.Width &&
                 (uint)(y-region.Y+dy)<(uint)region.Height));
+            if(retained && owner<0 && owner!=patch.Owner && !wet && !opacityChanged)
+            {
+                int old=lastOwners[j+delta];
+                if(old<0 && old!=previousPatch && ReferenceEquals(lastActors![-1-old],poses[-1-owner]))
+                {
+                    CachedActors++;
+                    continue;
+                }
+            }
             float through=rgb || wet || region.Mode!=DisplayMode.Lit?0:coverage.Through(i);
             if(retained && owner==0 && !wet && deferred.StaticAt(j) && fall?.Covers(x,y)!=true &&
                 !(opacityChanged && (through>0 || deferred.Data[deferred.Address(j)].Position.W>2)))continue;
@@ -461,6 +492,9 @@ internal sealed partial class Lighting
             deferred.Store(j,Receiver.Moving(point,calibration.Normal(normal),calibration.Normal(face),
                 finish,options,Vector3.One,default,deferred.Supports[-1-owner],owner==patch.Owner));
         }
+        Array.Copy(coverage.Owners,lastOwners,count);
+        PoseSnapshot.Store(ref lastActors,poses);
+        previousPatch=patch.Owner;
         return deferred;
     }
 }

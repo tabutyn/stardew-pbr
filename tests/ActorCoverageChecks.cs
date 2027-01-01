@@ -161,6 +161,8 @@ internal static class ActorCoverageChecks
         packet=engine.Receivers(window,poses,null,null);
         check(packet.Data[packet.Address(j-3)].Position.W==2.3f && packet.HeadX!=0,
             "the transmitting receiver follows the scrolled GPU texture");
+        check(engine.CachedActors>0 && packet.Data[packet.Address(j-4)].Position.W==3,
+            "scroll retains the unchanged actor contact across a roof, without confusing its screen address");
         fade.Clear();
         coverage.SetBuildings(fade);
         packet=engine.Receivers(window,poses,null,null);
