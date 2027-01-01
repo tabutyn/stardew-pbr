@@ -14,12 +14,13 @@ bool bake=args.Length==3 && args[1]=="--bake-interiors";
 bool fit=args.Contains("--room-fit");
 bool interiors=fit || args.Contains("--interiors");
 int rooms=0;
-bool fingerprint=args.Contains("--fingerprint");
+bool physics=args.Contains("--physics");
+bool fingerprint=physics || args.Contains("--fingerprint");
 bool contacts=args.Contains("--contacts");
 bool ownership=args.Contains("--ownership");
 bool claims=args.Contains("--claims");
 bool overlap=args.Contains("--overlap");
-args=args.Where(a=>a is not ("--room-fit" or "--interiors" or "--fingerprint" or "--claims" or "--ownership" or "--overlap" or "--contacts")).ToArray();
+args=args.Where(a=>a is not ("--room-fit" or "--interiors" or "--fingerprint" or "--physics" or "--claims" or "--ownership" or "--overlap" or "--contacts")).ToArray();
 var root=Path.GetFullPath(args[0]);
 using var content=new ContentManager(new Services(),root);
 var sheets=new Dictionary<string,Sheet>(StringComparer.OrdinalIgnoreCase);
@@ -39,7 +40,7 @@ if(bake)
 }
 if(interiors)Console.Error.WriteLine($"Validated {RoomChecks.Catalog(sheets)} baked room sprites against source alpha");
 int failed=0;
-Console.WriteLine(interiors?Interiors.Header:"Map\tInputs\tPixels\tFaces\tFlights\tWater\tSources"+(fingerprint?"\tGeometry":""));
+Console.WriteLine(interiors?Interiors.Header:"Map\tInputs\tPixels\tFaces\tFlights\tWater\tSources"+(physics?"\tPhysics":fingerprint?"\tGeometry":""));
 foreach(string path in maps)
 {
     try { Audit(path,content.Load<xTile.Map>(path)); }
@@ -78,7 +79,13 @@ void Audit(string path,xTile.Map map)
         return;
     }
     var changes=ownership?new HashSet<int>():null;
-    int blocked=0;
+    int blocked=0,published=0,duplicates=0;
+    var committed=ownership?new System.Collections.BitArray(w*h):null;
+    void Commit(int index,SurfaceRule owner)
+    {
+        if(owner==SurfaceRule.Closed || committed![index])duplicates++;
+        else {committed[index]=true;published++;}
+    }
     void Record(int index,SurfaceInput previous,SurfaceInput proposal,bool accepted)
     {
         if(!accepted)blocked++;
@@ -99,7 +106,8 @@ void Audit(string path,xTile.Map map)
             TerraceRise=name=="Farm_Mining"?WalkLevels.HilltopRise:WalkLevels.Rise
         };
         frame.World.ForestBluffs=!anonymous && forest;
-        return new Terrain(frame,tiles,trace,ownership && area.Width==width*16 && area.Height==height*16?Record:null);
+        bool full=ownership && area.Width==width*16 && area.Height==height*16 && !anonymous && published==0;
+        return new Terrain(frame,tiles,trace,full?Record:null,full?Commit:null);
     }
     // Keep the comparable geometry TSV on stdout. Decisions go to stderr.
     var disputed=overlap?new HashSet<int>():null;
@@ -110,7 +118,14 @@ void Audit(string path,xTile.Map map)
         $"{path}\t{d.Index%w}\t{d.Index/w}\t{d.Kept}\t{d.Winner} outranks {d.Loser}\t{d.Rejected}");
     }
     var terrain=Build(new(0,0,w,h),claims || overlap?Report:null);
-    if(changes!=null)Console.Error.WriteLine($"{path} rewrites {changes.Count} native {changes.Count(i=>terrain.SourceAt(i)==SurfaceInput.Sprite)} rejected {blocked}");
+    if(changes!=null)
+    {
+        int mounted=0;
+        for(int i=0;i<w*h;i++)
+            if(terrain.MountedBank(i))mounted++;
+        Console.Error.WriteLine($"{path} owners {published} duplicates {duplicates} missing {w*h-published} overlaps {changes.Count} native {changes.Count(i=>terrain.SourceAt(i)==SurfaceInput.Sprite)} mounted {mounted} rejected {blocked}");
+        if(duplicates!=0 || published!=w*h)throw new InvalidDataException("Expected one surface owner per position.");
+    }
     if(disputed is {Count:>0})
     {
         int checkedPixels=0;
@@ -324,7 +339,17 @@ void Audit(string path,xTile.Map map)
         sources.Add(terrain.SourceAt(i));
         if(fingerprint)
         {
-            Mix(terrain.Height(i));Mix(terrain.Bed(i));Mix((int)terrain.SourceAt(i));
+            Mix(terrain.Height(i));Mix(terrain.Bed(i));
+            if(physics)
+            {
+                Mix(terrain.FloorAt(i));Mix(terrain.Support(i%w,i/w+1));Mix(terrain.ShoreDistance(i));
+                for(float side=-.5f;side<=.5f;side+=1)
+                {
+                    var edge=terrain.GroundEdge(i,i%w+(side<0?0:1),i/w,side);
+                    Mix(edge.Top.Y);Mix(edge.Top.Z);Mix(edge.Bottom.Y);Mix(edge.Bottom.Z);
+                }
+            }
+            else Mix((int)terrain.SourceAt(i));
             Mix((terrain.IsFace(i)?1:0)|(terrain.IsRamp(i)?2:0)|(terrain.OpenWater(i)?4:0)|
                 (terrain.Traced(i)?8:0)|(terrain.HasCorners(i)?16:0));
             if(terrain.HasCorners(i))

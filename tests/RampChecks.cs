@@ -66,7 +66,7 @@ internal static class RampChecks
             var world=new WorldBuilder(1,report.Add);
             foreach(char role in order.ToString())
             {
-                world.Stage=role=='3'?SurfaceInput.Sprite:SurfaceInput.Landing;
+                world.Rule=role=='3'?SurfaceRule.Sprite:SurfaceRule.Walk;
                 if(role=='3')world.Place(0,landing?new(7,7,7,7):new(7,7,6,6),landing?(byte)0:(byte)6,"native");
                 else if(role=='2')world.Place(0,new(9,9,8,8),6,"fit",FlightSource.Fitted);
                 else world.Place(0,new(12,12,11,11),6,"estimate",FlightSource.Estimated);

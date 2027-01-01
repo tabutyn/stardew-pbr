@@ -123,7 +123,7 @@ internal partial class Survey
             {
                 if(accepted && from==SurfaceInput.Datum)return;
                 ref var tile=ref proposals[i/w/16*(w/16)+i%w/16];
-                if(accepted)tile.Replaced|=1<<(int)from;
+                if(accepted)tile.Support|=1<<(int)from;
                 else tile.Blocked|=1<<(int)to;
             }
             Scene=new Scene(frame,new Terrain(frame,frame.Tiles!,trace:Record),null);
@@ -194,7 +194,7 @@ internal partial class Survey
             isolated=isolate;
         }
 
-        (int Replaced,int Blocked)[] proposals=Array.Empty<(int,int)>();
+        (int Support,int Blocked)[] proposals=Array.Empty<(int,int)>();
         internal string? Inspect(int x,int y)
         {
             if((uint)x>=w || (uint)y>=h || Scene.Terrain is not { } terrain)return null;
@@ -203,11 +203,12 @@ internal partial class Survey
             var stamp=layer!=null?MapTerrain.FirstFrame(native.GetLayer(layer)?.Tiles[x/16,y/16]):null;
             string source=stamp==null?"":$"{stamp.TileSheet.ImageSource} · {layer} #{stamp.TileIndex}\n";
             string? candidate=terrain.Landscape?.DescribePixel(x,y);
-            var (replaced,blocked)=proposals[y/16*(w/16)+x/16];
+            var (support,blocked)=proposals[y/16*(w/16)+x/16];
             string List(int bits)=>bits==0?"none":string.Join(", ",Enum.GetValues<SurfaceInput>().Where(s=>(bits&(1<<(int)s))!=0));
+            string offset=terrain.MountedBank(i)?$" · bank offset {terrain.ShoreLevel(x,y)} px":"";
             return source+(candidate==null?"":$"Candidate {candidate}\n")+
-                $"Published {terrain.SourceAt(i)} · {terrain.ContributorAt(i)} · Z {terrain.Height(i):0.##} · floor {terrain.FloorAt(i)} · support {Terrain.Supports(terrain.Tile(x,y))}\n"+
-                $"Across tile · superseded {List(replaced)} · blocked by rigid ownership {List(blocked)}";
+                $"Published {terrain.SourceAt(i)} · {terrain.ContributorAt(i)}{offset} · Z {terrain.Height(i):0.##} · floor {terrain.FloorAt(i)} · support {Terrain.Supports(terrain.Tile(x,y))}\n"+
+                $"Across tile · support inputs {List(support)} · declined {List(blocked)}";
         }
 
         // Invert the actual visible surface, including the slope along

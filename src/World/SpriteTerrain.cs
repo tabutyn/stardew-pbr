@@ -91,6 +91,7 @@ internal sealed partial class Terrain
     // Keep projection, picking and layer paint on the same source of
     // support. An explicit map height is independent of editor annotations.
     bool[]? reserved;
+    bool[]? covered;
     bool Reserved(int x,int y)=>reserved?[y/16*columns+x/16]==true;
 
     void ReserveSurfaces(Frame frame,bool composite)
@@ -117,16 +118,16 @@ internal sealed partial class Terrain
     {
         int course=(WalkLevels.Rise+15)/16*16;
         var first=Enumerable.Repeat(h,columns).ToArray();
+        covered=new bool[tiles.Length];
         for(int j=0;j<tiles.Length;j++)
         {
             int x=j%columns,y=j/columns;
-            if(first[x]<h)continue;
             var t=tiles[j];
             int tx=x+frame.Area.X/16,ty=y+frame.Area.Y/16;
-            if(Reserved(x*16,y*16) || t.Water || t.Deck || t.CliffOpening || t.MineCeiling ||
-                t.SurfaceZ!=null || t.Material!=null || t.Stair!=0 ||
-                (uint)tx>=Landscape!.Width || (uint)ty>=Landscape.Height ||
-                Landscape.Layers(tx,ty) is {Complete:false})
+            covered[j]=!Reserved(x*16,y*16) && !t.Water && !t.Deck && !t.CliffOpening && !t.MineCeiling &&
+                t.SurfaceZ==null && (uint)tx<Landscape!.Width && (uint)ty<Landscape.Height &&
+                Landscape.Layers(tx,ty) is not {Complete:false};
+            if(first[x]==h && (!covered[j] || t.Material!=null || t.Stair!=0))
                 first[x]=Math.Max(0,16*y-course);
         }
         var owned=(int[])first.Clone();
@@ -135,7 +136,18 @@ internal sealed partial class Terrain
             if(x>0)owned[x]=Math.Min(owned[x],first[x-1]);
             if(x+1<columns)owned[x]=Math.Min(owned[x],first[x+1]);
         }
-        world.ProtectColumns(owned,w);
+        // A support may be sampled across a dry/wet or placement boundary.
+        // Keep its one-tile neighbourhood even under opaque tiles.
+        var interior=(bool[])covered.Clone();
+        for(int j=0;j<tiles.Length;j++)
+        {
+            if(covered[j])continue;
+            int x=j%columns,y=j/columns;
+            for(int v=Math.Max(0,y-1);v<=y+1 && v*columns<tiles.Length;v++)
+            for(int u=Math.Max(0,x-1);u<=x+1 && u<columns;u++)
+                interior[v*columns+u]=false;
+        }
+        world.ProtectColumns(owned,w,covered,interior);
     }
 
     // A surveyed cliff can replace the crest that sourced a field ramp.
@@ -272,7 +284,12 @@ internal sealed partial class Terrain
         var area=frame.Area;
         layerX=area.X;layerY=area.Y;
         if(frame.World.PortalStone!=null)portalRear=BackwoodsPortal.Rear(frame.Reconstruction.CliffRise);
-        if(!composite && (frame.Profiles!=null || frame.World.Coast!=null))BuildBanks(frame);
+        if(!composite && (frame.Profiles!=null || frame.World.Coast!=null))
+        {
+            this.world.Rule=SurfaceRule.Shore;
+            BuildBanks(frame);
+        }
+        this.world.Rule=SurfaceRule.Sprite;
         if(frame.Profiles?.TownRiverInk!=null)PrepareTownPool(area);
         var detached=DetachedFill(world,area);
         var skins=LandscapeTiers(frame,world) is { } levels?new SpriteTile.GroundSkins(levels,w,h):null;
@@ -350,7 +367,7 @@ internal sealed partial class Terrain
                         // seating adjustment cannot tilt the water.
                         short level=(short)(placement.Level*SpriteTile.Rise);
                         shoreLevels[y/16*columns+x/16]=level;
-                        elevation[i]+=level;
+                        this.world.MountBed(i,level);
                     }
                     whole=false;
                     continue;

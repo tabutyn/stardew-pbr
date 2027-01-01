@@ -14,10 +14,10 @@ internal static class RailBluffChecks
         check(Enumerable.Range(521,63).All(row=>plain.Height(row)==rough.Height(row)) &&
             plain.Height(501)!=rough.Height(501) && plain.Height(604)!=rough.Height(604),
             "uneven lip and toe paint cut the shoulders without corrugating the body");
-        var build=new WorldBuilder(1){Stage=SurfaceInput.Stone};
+        var build=new WorldBuilder(1){Rule=SurfaceRule.Stone};
         build.Place(0,new(4,4,3,3),16,"face");
         build.Publish();
-        var revision=new WorldBuilder(1){Stage=SurfaceInput.Landing};
+        var revision=new WorldBuilder(1){Rule=SurfaceRule.Walk};
         revision.Place(0,new(7,7,8,8),15,"grade");
         revision.Publish();
         bool locked=false;
@@ -26,9 +26,9 @@ internal static class RailBluffChecks
             revision.Forms[0]==15 && revision.Levels[0]==7 && revision.Source(0)==SurfaceInput.Landing &&
             revision.Cell(0).Center==7.5f && revision.Contributor(0)=="grade",
             "a revised surface replaces geometry and attribution without modifying the visible frame");
-        var crossing=new WorldBuilder(1){Stage=SurfaceInput.Shore};
+        var crossing=new WorldBuilder(1){Rule=SurfaceRule.Shore};
         crossing.Place(0,new(0,0,-.25f,-.25f),14,"bank");
-        var ramp=new WorldBuilder(1){Stage=SurfaceInput.Landing};
+        var ramp=new WorldBuilder(1){Rule=SurfaceRule.Walk};
         ramp.Place(0,new(2,2,1.5f,1.5f),6,"stair");
         check(crossing.Contributor(0)=="bank" && crossing.Cell(0).Center==-.125f &&
             crossing.Levels[0]==-1 && ramp.Contributor(0)=="stair" && ramp.Cell(0).Center==1.75f,
@@ -40,7 +40,7 @@ internal static class RailBluffChecks
         check(Terrain.Supports(layers)==(Terrain.SupportKind.Track|Terrain.SupportKind.Opening|Terrain.SupportKind.Grade),
             "passage, grade and track evidence coexist without deciding color ownership");
         int rejected=0;
-        var mixed=new WorldBuilder(64){Stage=SurfaceInput.Course,
+        var mixed=new WorldBuilder(64){Rule=SurfaceRule.Course,
             Trace=(_,_,_,accepted)=>{if(!accepted)rejected++;}};
         mixed.ProtectColumns(new[]{1,0},32);
         mixed.Levels[3]=40;
@@ -49,14 +49,15 @@ internal static class RailBluffChecks
         check(mixed.Levels[35]==7,"the exact dependency boundary in a partially native column keeps its support");
         check(mixed.Levels[3]==0 && mixed.Levels[19]==40 && rejected==1,
             "a planned sprite column rejects provisional rock without losing neighboring support");
-        mixed.Stage=SurfaceInput.Sprite;
+        mixed.Rule=SurfaceRule.Sprite;
         mixed.Place(3,new(4,4,3,3),16,"rigid");
-        mixed.Stage=SurfaceInput.Landmark;
+        mixed.Rule=SurfaceRule.Landmark;
         mixed.Forms[3]=0;
         mixed.Clear(3);
         check(!mixed.Place(3,new(5,5,4,4),16,"late") && mixed.Cell(3).Center==3.5f &&
             mixed.Contributor(3)=="rigid" && rejected==4,
             "late grades, clears and direct grid writes cannot sever a rigid surface from its owner");
+        CheckTerrainOwnership(check);
         // A course at an arbitrary map offset must participate in planning
         // even if no other tile needs a provisional surface.
         var measuredFrame=excerpt with {TerrainSprites=new TerrainSpriteMap.Builder(70,62,TerrainLayout.Outdoor).Finish()};
@@ -106,6 +107,61 @@ internal static class RailBluffChecks
             fake.Add(x,y,new(x<32?"other":"outdoorsTileSheet",x<32?"Back":"Front",Rails(x,y+43),TerrainRole.Ground));
         check(fake.Finish().Tracks.Runs.Count==0,"foreground and unrelated atlases cannot become structural rails");
         CheckThroughTrack(check);
+    }
+
+    static void CheckTerrainOwnership(Action<bool,string> check)
+    {
+        // Reversing two independent inputs must keep the same geometry,
+        // source and contributor, even away from the rigid column guard.
+        foreach(bool slopeFirst in new[]{false,true})
+        {
+            var b=new WorldBuilder(1);
+            void Slope()
+            {
+                b.Rule=SurfaceRule.Landmark;
+                b.Place(0,new(8,7,6,7),15,"slope");
+            }
+            void Bed()
+            {
+                b.Rule=SurfaceRule.Shore;
+                b.Place(0,new(-2,-2,-3,-3),14,"bed");
+            }
+            if(slopeFirst){Slope();Bed();}
+            else {Bed();Slope();b.Clear(0);b.Levels[0]=30;b.Forms[0]=0;}
+            b.Publish();
+            check(b.Source(0)==SurfaceInput.Shore && b.Forms[0]==14 && b.Levels[0]==-3 &&
+                b.Cell(0).Center==-2.5f && b.Contributor(0)=="bed",
+                $"the bank keeps all four corners and attribution with slope {(slopeFirst?"first":"last")}");
+        }
+
+        var commits=new int[4];
+        var owner=new SurfaceRule[4];
+        var wall=new WorldBuilder(4){Rule=SurfaceRule.Course,Commit=(i,r)=>{commits[i]++;owner[i]=r;}};
+        wall.ProtectColumns(new[]{0},1);
+        wall.Estimate(0,0,3,7,1);
+        check(wall.Levels[0]==10 && wall.Levels[3]==7 && wall.Forms[2]==1,
+            "a buried course can supply a support height before publication");
+        wall.Rule=SurfaceRule.Walk;
+        wall.Levels[1]=(short)(wall.Levels[2]+1);
+        wall.Forms[1]=0;
+        wall.Rule=SurfaceRule.Sprite;
+        wall.Place(2,new(4,4,3,3),16,"panel");
+        wall.Publish();
+        check(commits.All(n=>n==1) && owner.SequenceEqual(new[]{SurfaceRule.Estimate,SurfaceRule.Walk,
+                SurfaceRule.Sprite,SurfaceRule.Estimate}) && wall.Levels[1]==9 && wall.Forms[1]==0 &&
+                wall.Cell(2).Center==3.5f && wall.Levels[0]==10 && wall.Levels[3]==7,
+            "a landing and a panel split an estimated wall with one published owner per position");
+
+        var shore=new WorldBuilder(1){Rule=SurfaceRule.Shore};
+        shore.Place(0,new(-2,-2,-3,-3),14,"shoreline");
+        shore.Rule=SurfaceRule.Sprite;
+        shore.MountBed(0,-54);
+        bool twice=false;
+        try {shore.MountBed(0,-54);} catch(InvalidOperationException){twice=true;}
+        shore.Publish();
+        check(twice && shore.Mounted(0) && shore.Source(0)==SurfaceInput.Shore && shore.Levels[0]==-57 &&
+            shore.Cell(0).Center==-2.5f && shore.Contributor(0)=="shoreline",
+            "a sprite places the local bank once and retains the bank profile after publication");
     }
 
     static void CheckThroughTrack(Action<bool,string> check)

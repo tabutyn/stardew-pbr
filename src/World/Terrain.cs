@@ -59,13 +59,13 @@ internal sealed partial class Terrain
     internal readonly bool HasOrbitBackdrop,HasMeadowCreek;
     readonly bool[]? orbitMatte;
     readonly RimApproaches? rim;
-    WorldBuilder.Grid<short> elevation;
+    WorldBuilder.LevelGrid elevation;
     // 0 horizontal, 1..5 vertical face, 6 stair, 8 traced stone,
     // 9 diagonal, 10 return, 11 plank, 12 profile knot, 13 exposed path,
     // 14 sloped bank, 15 an incline with both longitudinal and lateral grades,
     // 16 a wall whose foundation spans an inclined ground surface.
     // Keep the per-pixel storage bounded.
-    WorldBuilder.Grid<byte> face;
+    WorldBuilder.FormGrid face;
     public readonly List<GroundRamp> Ramps=new();
     readonly byte[] distance;
     short[] floor;
@@ -549,7 +549,7 @@ internal sealed partial class Terrain
     }
 
     public Terrain(Frame f, TileInfo[] tiles,Action<FlightDecision>? report=null,
-        Action<int,SurfaceInput,SurfaceInput,bool>? trace=null)
+        Action<int,SurfaceInput,SurfaceInput,bool>? trace=null,Action<int,SurfaceRule>? commit=null)
     {
         w=f.Width; h=f.Height; columns=(w+15)/16;
         inlandWater=f.World.InlandWater;
@@ -569,7 +569,7 @@ internal sealed partial class Terrain
         rim=f.World.Rim;
         if(tiles.Length!=columns*((h+15)/16))throw new ArgumentException("Terrain size mismatch");
         int n=w*h;
-        world=new WorldBuilder(n,report){Trace=trace};
+        world=new WorldBuilder(n,report){Trace=trace,Commit=commit};
         elevation=world.Levels;
         face=world.Forms;
         floor=new short[n];
@@ -644,35 +644,31 @@ internal sealed partial class Terrain
         if(!assembled)
         {
             if(composite)PlanSurfaces(f);
-            world.Stage=SurfaceInput.Course;
+            world.Rule=SurfaceRule.Course;
             CollectConstraints(f,hilltop,quarry,westGorge,upperQuarry,walk,Datum,At);
         }
-        if(assembled)PlaceLandscape(f,false);
+        if(assembled)ProjectLandscape(f,Landscape!);
         deckLevels=planks.Values.Distinct().ToArray();
-        world.Stage=SurfaceInput.Opening;
+        world.Rule=SurfaceRule.Opening;
         FitPortal(f);
-        world.Stage=SurfaceInput.Shore;
         if(!assembled)
         {
-            world.Stage=SurfaceInput.Turf;
+            world.Rule=SurfaceRule.Turf;
             FitGroundTiers(f);
             FitCliffGrass(f);
         }
-        if(composite)PlaceLandscape(f,true);
+        if(composite)ProjectLandscape(f,Landscape!,true);
         if(tiles.Any(t=>t.TrackSupport is TrackBeds.Track or TrackBeds.Shelter))
         {
-            world.Stage=SurfaceInput.Sprite;
+            world.Rule=SurfaceRule.Sprite;
             PlaceTracks(f);
         }
-        world.Stage=SurfaceInput.Crossing;
-        FinishFloor(f);
+        world.Rule=SurfaceRule.Bridge;
+        FitBridgeApproach(f.Area);
+        if(f.World.Fall is {Compact:true} stream)FitStreamFall(stream);
+        covered=null;
         world.Publish();
-    }
-
-    void PlaceLandscape(Frame frame,bool mixed)
-    {
-        world.Stage=SurfaceInput.Sprite;
-        ProjectLandscape(frame,Landscape!,mixed);
+        FinishFloor(f);
     }
 
     void CollectConstraints(Frame f,bool hilltop,bool quarry,bool westGorge,bool upperQuarry,
@@ -716,12 +712,31 @@ internal sealed partial class Terrain
             byte code=slope switch {
                 -2=>9,-1=>(byte)(offset>0?3:2),1=>(byte)(offset>0?5:4),_=>1
             };
+            int first=int.MaxValue,last=-1;
+            // Accumulate ordinary stretches into vertical intervals. Split
+            // at openings and at existing geometry rather than replacing it.
+            void Flush(int level,byte form)
+            {
+                if(last<0)return;
+                world.Estimate(x,first,last,level,form);
+                first=int.MaxValue;last=-1;
+            }
+            bool Pending(int row)
+            {
+                if(covered==null || world.NativeAt(x,row) || world.Source(row*w+x)!=SurfaceInput.Datum ||
+                    face[row*w+x]!=0)return false;
+                if(last<0)last=row;
+                first=row;
+                return true;
+            }
             for(int row=Math.Min(bottom,h)-1;row>=Math.Max(top,0);row--)
             {
                 int j=row*w+x;
                 var tile=Tile(x,row);
                 if(tile.Water && f.Profiles?.CliffCapToe(j)!=bottom ||
                     tile.WestGorgeLanding || tile.SurfaceZ.HasValue || tile.Material is not (null or Kind.Ridge))break;
+                if(!tile.CliffOpening && Pending(row))continue;
+                Flush(low+bottom-1-last,code);
                 if(tile.CliffOpening)
                 {
                     elevation[j]=(short)low;
@@ -731,6 +746,7 @@ internal sealed partial class Terrain
                 elevation[j]=(short)(low+bottom-1-row);
                 face[j]=code;
             }
+            Flush(low+bottom-1-last,code);
             for(int row=top-1;row>=0;row--)
             {
                 int j=row*w+x;
@@ -738,8 +754,11 @@ internal sealed partial class Terrain
                 if(tile.Water || tile.SurfaceZ.HasValue || Ridge(x,row))break;
                 int datum=Datum(x,row);
                 if(datum>=0 && datum!=high)break;
+                if(Pending(row))continue;
+                Flush(high,0);
                 elevation[j]=(short)high;
             }
+            Flush(high,0);
         }
         void Arch(int x,int row,byte column)
         {
@@ -848,7 +867,7 @@ internal sealed partial class Terrain
                 ConnectShortTimberRamps(y/16,f.Area);
             }
         }
-        world.Stage=SurfaceInput.Landing;
+        world.Rule=SurfaceRule.Walk;
         if(walk!=null)
         {
             // Landings are authoritative even when a decorative rock stack
@@ -856,7 +875,7 @@ internal sealed partial class Terrain
             for(int i=0;i<walk.Length;i++)
             {
                 int x=i%columns*16,y=i/columns*16;
-                if(world.NativeAt(x,y))continue;
+                if(world.NativeAt(x,y) || covered?[i]==true)continue;
                 if(walk[i]>=0)
                 {
                     for(int v=y;v<Math.Min(h,y+16);v++)
@@ -874,7 +893,7 @@ internal sealed partial class Terrain
                     SetIncline((y+v)*w+u,low+v*grade,low+(v+1)*grade);
             }
         }
-        world.Stage=SurfaceInput.Stone;
+        world.Rule=SurfaceRule.Stone;
         if(!f.DetachedCliffs && f.Profiles!=null)
         {
             foreach(var (i,toe) in f.Profiles.CliffCaps)
@@ -892,7 +911,7 @@ internal sealed partial class Terrain
                     FitHilltopStairCliff(f.Profiles,f.Area,ramp);
             }
         }
-        world.Stage=SurfaceInput.Landmark;
+        world.Rule=SurfaceRule.Ridge;
         FitMineWalls(f);
         FitSummitEdges(f.World.SummitCollar);
         FitTunnelWalls(f.Area);
@@ -909,7 +928,7 @@ internal sealed partial class Terrain
                     SetIncline(y*w+x,IslandTreehouseArt.ConnectedHeight(row),IslandTreehouseArt.ConnectedHeight(row+1));
                 else SetIncline(y*w+x,IslandTreehouseArt.Height(row),IslandTreehouseArt.Height(row+1));
             }
-        world.Stage=SurfaceInput.Stone;
+        world.Rule=SurfaceRule.Return;
         if(!f.DetachedCliffs)FitSideReturns();
         if(hilltop && f.Profiles!=null)
         {
@@ -928,7 +947,7 @@ internal sealed partial class Terrain
             foreach(int i in rim.Landings)
                 if(face[i]==0)elevation[i]=MapGeometry.Lift;
         }
-        world.Stage=SurfaceInput.Landmark;
+        world.Rule=SurfaceRule.Landmark;
         bool quarryEastSide=tiles.Any(t=>t.QuarryEastSide);
         if(quarry || quarryEastSide)FitQuarryRim(f,quarryEastSide);
         if(westGorge)FitWestGorgeSlope(f);
@@ -936,9 +955,9 @@ internal sealed partial class Terrain
         if(tiles.Any(t=>t.ForestFarmRim))FitForestFarmRim(f);
         if(tiles.Any(t=>t.BackwoodsBand!=0))FitBackwoodsTrail(f.Area);
 
-        world.Stage=SurfaceInput.Landing;
+        world.Rule=SurfaceRule.NativeWalk;
         FitNativeWalk(f);
-        world.Stage=SurfaceInput.Shore;
+        world.Rule=SurfaceRule.Shore;
         if(f.Profiles!=null || f.World.Coast!=null)BuildBanks(f);
         else
         // The last span of dry artwork above exposed water is the bank.
@@ -957,7 +976,7 @@ internal sealed partial class Terrain
                 face[j]=1;
             }
         }
-        world.Stage=SurfaceInput.Landmark;
+        world.Rule=SurfaceRule.Edge;
         if(hilltop)FitHilltopCreek(f.Area);
         FitSecretGrove(f);
         FitTownTerraces(f);
@@ -969,7 +988,7 @@ internal sealed partial class Terrain
         if(tiles.Any(t=>t.IslandEastReturn))FitIslandEastReturn(f);
         if(tiles.Any(t=>t.QuarryShoulder))FitQuarryShoulder(f);
         if(upperQuarry)FitQuarryUpperJoin(f.Area);
-        world.Stage=SurfaceInput.Crossing;
+        world.Rule=SurfaceRule.Crossing;
         suspensions=Array.ConvertAll(f.Suspensions,span=>new SuspensionGrade(span,
             BareSupport(span.Left-1,span.Top+span.Depth/2),BareSupport(span.Right,span.Top+span.Depth/2)));
         gorgeDecks=Array.ConvertAll(f.World.GorgeSpans,span=>(span,
@@ -977,7 +996,7 @@ internal sealed partial class Terrain
                 ?BareSupport(span.Bank,span.LaneCenter):tiles.Any(t=>t.LakeGorge)?0:span.NativeLanding));
         FitGorgeFloor(f.Area);
         FitGorgeSpur(f.Area);
-        world.Stage=SurfaceInput.Landing;
+        world.Rule=SurfaceRule.Flight;
         if(f.Reconstruction.Calibrated)
         {
             RefitFrontStairs(f.Reconstruction,f.Profiles);
@@ -997,7 +1016,7 @@ internal sealed partial class Terrain
                 FitPaintedCliffReturns(f.Profiles,f.Area);
             }
         }
-        world.Stage=SurfaceInput.Landmark;
+        world.Rule=SurfaceRule.Structure;
         FitTownStoneSteps(f);
         FitWildernessRim(f.Area);
         FitWildernessPerimeter(f.Area);
@@ -1018,20 +1037,18 @@ internal sealed partial class Terrain
         FitFlowerDanceCove(f);
         FitIslandSoutheastCliffs(f);
         FitTownRiverCliff(f);
-        world.Stage=SurfaceInput.Stone;
+        world.Rule=SurfaceRule.Lip;
         if(Landscape==null)PlacePartialCourses(f);
         if(hilltop)FitHilltopShelves(f);
         if(!f.DetachedCliffs && f.Profiles is {WetCliffs.Count:>0} coastal)FitWetCliffs(coastal);
         if(f.Profiles is {SewerGrates.Count:>0} sewer)FitSewerGrates(f,sewer);
         FitPaintedEnds(f);
-        world.Stage=SurfaceInput.Shore;
+        world.Rule=SurfaceRule.Tidal;
         FitTidal(f);
     }
 
     void FinishFloor(Frame f)
     {
-        FitBridgeApproach(f.Area);
-        if(f.World.Fall is {Compact:true} stream)FitStreamFall(stream);
         int n=w*h;
         BuildFloor(f,0,w);
         // Distance to the bank, ignoring the bridge surface.

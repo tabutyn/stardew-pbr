@@ -8,12 +8,20 @@ Start [Stardew PBR - Latest](tools/launch/README.md). Press **X** to select a na
 | --- | --- | --- |
 | 1. Read native data | [Game](src/Game/Capture.cs) and [map adapter](src/Game/Maps/MapTerrain.cs) | Collect layers, map dimensions, sprite frames and changes to live objects. Convert game types at the boundary. |
 | 2. Identify an asset | [Content](src/Content) | Add a reusable shape, paint fit and material. Keep the stable ID when revising geometry. [CliffAtlas](src/Content/CliffAtlas.cs) classifies native cliff art. [RoomCatalog](src/Content/RoomCatalog.cs) registers the Saloon and Manor families and rejects duplicate designs. |
-| 3. Resolve placement | [WorldBuilder](src/World/WorldBuilder.cs) and [SpriteLandscape](src/World/SpriteLandscape.cs) | Resolve support, joins and replacement of previous patches before publication. [Location adapters](src/Content/Locations) still handle some mixed surfaces and landmarks. Only competing stair patches currently use the explicit priority policy. |
+| 3. Resolve placement | [WorldBuilder](src/World/WorldBuilder.cs) and [SpriteLandscape](src/World/SpriteLandscape.cs) | Rank terrain proposals by their role and publish one surface per position. [Location adapters](src/Content/Locations) still supply inputs for some mixed surfaces and landmarks. |
 | 4. Assemble the scene | [WorldAssembly](src/World/WorldAssembly.cs) and [WorldModels](src/World/WorldModels.cs) | Emit joined terrain, indexed model instances and transforms. The scene owns cached ground and caster geometry. Reuse it across camera changes. |
 | 5. Shade a view | [Rendering](src/Rendering) | Gameplay resolves native sprite coverage. Orbit rasterizes the scene from the selected angle. Both encode visible surfaces through [Receiver](src/Rendering/GpuFrame.cs) and use the [GPU compositor](src/Rendering/GpuComposite.cs). [PoseSnapshot](src/Rendering/ActorCoverage.cs) detects changed cutouts even if the caller reuses an array. |
 | 6. Inspect the result | [Developer](src/Developer) and [X panel](src/Game/Developer/DeveloperPanel.cs) | Request a location, view or setting. Pick the displayed surface for feedback. Keep the saved decisions separate from the [packaged catalog](src/Content/SpriteCatalog.cs). |
 
 For a new instance of an existing sprite, start with its native match and transform. If a patch or shadow is missing, trace the owner and its support through publication. Compare depth, normals, material and caster membership before changing lighting. A new camera or diagnostic must not create another placement rule. See [rendering details](RENDERING.md) for GPU requirements and the CPU fallback. A fallback result cannot validate a hardware run.
+
+## How terrain ownership is resolved
+
+A landing can read a cliff height, and a pool can translate an entire bank. Neither operation gives a support two visible faces. `SurfaceRule` ranks independent proposals. Each rule may refine its own input. A complete patch supplies its level, form, corners and contributor together. A relative adjustment inherits a snapshot of the selected support and so must follow that support. Competing stair proposals also rank their evidence.
+
+For mixed terrain, first plan which tiles have complete native coverage. Keep the boundary around unresolved tiles for neighboring slopes and water. Estimate plain rock spans as vertical intervals. Only exposed spans enter the published field. A submerged bank keeps its local corners and receives its landscape offset once. The builder releases temporary layers and locks the field before floor support, picking and rendering use it.
+
+Run the [ownership audit](tools/world-audit/README.md) to count overlapping inputs separately from duplicate publication. Check the physics fingerprint when a contributor changes. Equal geometry does not establish that the old art was correct.
 
 ## How the Standard Farm gets its heights
 
@@ -74,6 +82,7 @@ Use `--verbose` to show individual assertions. For [terrain comparisons](tools/w
 dotnet build src -c Release -p:GamePath="$game"
 dotnet build tools/world-audit -c Release -p:GamePath="$game"
 dotnet tools/world-audit/bin/Release/net8.0/WorldAudit.dll "$content" --fingerprint --overlap > layouts.tsv
+dotnet tools/world-audit/bin/Release/net8.0/WorldAudit.dll "$content" --ownership --physics > physics.tsv 2> owners.txt
 dotnet tools/world-audit/bin/Release/net8.0/WorldAudit.dll "$content" Farm_Mining --claims > farm.tsv 2> decisions.txt
 dotnet run --project tools/cliff-audit -c Release -p:GamePath="$game" -- "$content" --final
 ```

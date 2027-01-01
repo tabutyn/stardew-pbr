@@ -12,9 +12,16 @@ On macOS, use `"$game/../Resources/Content"` when the assemblies are in `MacOS`.
 
 Append exact asset names relative to Maps, such as `Railroad Desert Tunnel`, after the Content argument on the second line for a focused run.
 
-Use `--ownership --fingerprint` to add stage diagnostics on stderr alongside the geometry table. **rewrites** counts distinct source pixels written by a second stage after initial setup. **native** counts those ending in sprite placement. **rejected** counts individual writes declined by the rigid surface plan. A provisional support surface may be needed by an adjoining shoulder even when its own top is covered. These numbers do not count holes or measure frame time. Use `--overlap` to compare full maps and cropped windows.
+Use `--ownership --fingerprint` for a geometry and attribution table on stdout with per-layout diagnostics on stderr. Each position must have a single published owner. The audit fails if the builder omits a position or publishes one twice.
 
-In the Sprite Atlas, click the orbit surface and hover over the canvas to see the native source, candidate, published contributor and floor height. The superseded and blocked lists summarize the entire selected tile. Only an Atlas build collects those masks.
+- **owners**, **duplicates** and **missing** count publication callbacks, repeated indices and gaps.
+- **overlaps** counts positions with accepted inputs from multiple surface families after datum initialization. These can include useful support below the visible surface. **native** counts how many of these finish with a sprite. Analytic courses are sampled on demand and only published on exposed ground.
+- **mounted** counts local banks and beds that follow a landscape elevation offset. The bank retains its profile and ownership.
+- **rejected** counts individual proposals declined by the priority and coverage rules. Several proposals can target one position.
+
+Use `--physics` for comparisons across changes in attribution. It omits the source ID from the digest and includes floor and foot support, shore distance and both ground edges alongside heights, bed, surface flags, corners and face normals. Compare the digest column separately from the source list. Use `--overlap` to compare disputed flight positions in full maps and cropped windows.
+
+In the Sprite Atlas, click the orbit surface and hover over the canvas to see the source, candidate, published contributor, bank offset when applicable and floor height. The support and declined lists summarize the whole selected tile. Only an Atlas build collects those tile masks.
 
 ## Checking installed interiors
 
