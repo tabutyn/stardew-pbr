@@ -384,7 +384,7 @@ internal sealed partial class Lighting
                     var pixels=map.Frame.Rgb;
                     materialInk=-(pixels[3*i]+256*pixels[3*i+1]+65536*pixels[3*i+2]);
                 }
-                deferred.Store(slot,Receiver.Static(map,id,new(x+.5f,y+.5f+z,z),shading,receiverFace,
+                deferred.Store(slot,Receiver.Static(map,id,ProbeSolids.PaintedPoint(map,id,x,y,z),shading,receiverFace,
                     m,options,tint,glow,sign?id:reflection,cliff,wet,materialInk,reflectedSun,deferred));
             }
             if(wet)sample++;

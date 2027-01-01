@@ -14,7 +14,7 @@ internal sealed record SiteInfo(int Generation,int Count,int[] Ids,Vector3[] Pos
         if(Ids[pixel]<0)return "No surface";
         var p=Positions[pixel];
         string kind=Types[pixel] switch {
-            1=>"Actor",2=>"Farmer",3=>"Lamp",4=>"Floor",6=>"Ceiling",_=>"Surface"};
+            1=>"Actor",2=>"Farmer",3=>"Lamp",4=>"Floor",6=>"Ceiling",8=>"Flame",9=>"Screen",10=>"Sign",_=>"Surface"};
         return $"{kind}    Map {p.X:0.#}, {p.Y:0.#}, {p.Z:0.#}    Slot {Ids[pixel]/2}   Side {1+Ids[pixel]%2}";
     }
 }

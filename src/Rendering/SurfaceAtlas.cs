@@ -55,7 +55,7 @@ internal sealed partial class ProbeSolids
     internal int Rows=>Math.Max(1,(Count+Row-1)/Row);
     internal int GridRows=>(used+Width-1)/Width;
     internal long Storage=>4L*Cells.Length+16L*PaintData.Length+4L*(unused.Count+liveFree.Count+bricks.Count)+
-        4L*fixedPages.Sum(p=>p?.Capacity??0)+8L*(resident.Values.Sum(p=>p.Hits.Capacity)+recycled.Sum(p=>p.Hits.Capacity)+lampSites.Hits.Capacity);
+        4L*(fixedPages.Sum(p=>p?.Capacity??0)+(sourcePages?.Sum(p=>p?.Capacity??0)??0))+8L*(resident.Values.Sum(p=>p.Hits.Capacity)+recycled.Sum(p=>p.Hits.Capacity)+lampSites.Hits.Capacity);
     internal ProbeSolids(ProbeLattice grid,ModelInstance[] objects,Scene source,ProbeRegion region,bool underground=false)
     {
         lattice=grid;scene=source;enclosed=source.Frame.Indoors || underground;
@@ -132,6 +132,7 @@ internal sealed partial class ProbeSolids
             for(int j=0;j<ix.Length;j+=3)
                 Raster(verts[ix[j]]+shift,verts[ix[j+1]]+shift,verts[ix[j+2]]+shift,part.Owner);
         }
+        CompleteArt();
         if(enclosed)
         {
             // The cutaway ceiling has no camera pixels. Its own downward
@@ -228,7 +229,7 @@ internal sealed partial class ProbeSolids
             else if(axis==2 && (f.Underlay?[i]??0) is uint under && under!=0)tint=Color(under);
         }
         bool front=f.World.RoomTrim.TryGetValue(owner,out var edge) && !edge.Rear;
-        Add(index,new(p,front?7:axis==2 && MathF.Abs(p.Z)<.5f?4:5),new(tint,metal),new(n,rough),owner,xy,z);
+        Add(index,new(p,Finish(owner,x,y,front?7:axis==2 && MathF.Abs(p.Z)<.5f?4:5)),new(tint,metal),new(n,rough),owner,xy,z);
     }
     int Length(int axis)=>axis==0?X:axis==1?Y:Z;
     void Raster(Vector3 a,Vector3 b,Vector3 c,int owner,Cutout? art=null)

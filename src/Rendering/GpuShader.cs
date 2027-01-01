@@ -497,6 +497,18 @@ void main() {
         ADD=vec4(bounce,1.);
         return;
     }
+    vec4 contact=cameraReady!=0?SAMPLE(closeBounce,(p+.5)/vec2(dims.x/6.,dims.y)):vec4(0.);
+    if(contact.a!=0. && inspectLight==0) {
+        // Diffuse and emission are already material-weighted. Only
+        // view-dependent reflections and overlay effects remain.
+        vec3 art=mod(floor((abs(contact.a)-1.)/vec3(1.,256.,65536.)),256.);
+        vec3 result=255.*displayRGB(contact.rgb+max(vec3(0.),extra+(contact.a<0.?vec3(0.):glow.xyz)+emission)/255.);
+        // Factor the final colour into the live multiply and additive
+        // targets without suppressing any native foreground detail.
+        factor=preview!=0?vec3(0.):min(vec3(1.),result/max(vec3(1.),art));
+        shine=max(vec3(0.),result-factor*art);
+    } else {
+    // Only unattached legacy receivers still need the shared blend targets.
     // Compress only overlapping fixture light. Preserve the hue, the
     // cursor, ambient exposure and highlight contrast of isolated lamps.
     vec3 localLight=diffuse-cursorDiffuse;
@@ -514,17 +526,6 @@ void main() {
     gainLight*=1.-.68*blockedPower/(.19+blockedPower);
     diffuse=cursorDiffuse+localLight*gainLight;
     extra=cursorSpec+localSpec*gainLight;
-    vec4 contact=cameraReady!=0?SAMPLE(closeBounce,(p+.5)/vec2(dims.x/6.,dims.y)):vec4(0.);
-    if(contact.a>0. && inspectLight==0) {
-        // Diffuse and emission are already material-weighted. Only
-        // view-dependent reflections and overlay effects remain.
-        vec3 art=mod(floor((contact.a-1.)/vec3(1.,256.,65536.)),256.);
-        vec3 result=255.*displayRGB(contact.rgb+max(vec3(0.),extra+glow.xyz+emission)/255.);
-        // Factor the final colour into the live multiply and additive
-        // targets without suppressing any native foreground detail.
-        factor=preview!=0?vec3(0.):min(vec3(1.),result/max(vec3(1.),art));
-        shine=max(vec3(0.),result-factor*art);
-    } else {
     if(inspectLight==0) {
         // The inspection view stays linear. In the live image, keep a
         // bright local lamp from bleaching already amplified colour.

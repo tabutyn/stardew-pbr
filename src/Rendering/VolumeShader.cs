@@ -105,7 +105,7 @@ vec4 trace(vec3 start,vec3 ray,float stop) {
                 float d=dot(ray,n);
                 float dt=dot(rec.xyz-start,n)/(abs(d)>.000001?d:1.);
                 float end=min(stop,min(edge.x,min(edge.y,edge.z)));
-                if(abs(d)>.000001 && dt>=t-epsilon && dt<best && dt<=end+epsilon &&
+                if((rec.w!=8. || stage==5) && abs(d)>.000001 && dt>=t-epsilon && dt<best && dt<=end+epsilon &&
                     !(rec.w==4. && d>0. && dt<epsilon)) {
                     best=dt;
                     found=vec2(2.*s.x+(d>0.?1.:0.),s.y);
@@ -382,9 +382,12 @@ void matchCell(vec3 cell,vec4 pos,vec3 face,inout float score,inout vec2 address
 }
 vec4 projectContact(vec2 p) {
     vec4 pos=receiverAt(p,0.);
-    if(pos.w==0. || pos.w==1.25 || pos.w==1.5 || !insideRect(pos.xy,activeRect))return vec4(0.);
+    // A surface on the far outer wall is stored on the inner side of
+    // the last voxel. Test the clamped cell, not a half-open XY point.
+    vec3 cell=min(floor(pos.xyz-low),cells.xyz-1.);
+    if(pos.w==0. || pos.w==1.25 || pos.w==1.5 || any(greaterThan(pos.xyz,low+cells.xyz)) ||
+        !insideRect(cell.xy,activeRect))return vec4(0.);
     vec3 face=receiverAt(p,2.).xyz;
-    vec3 cell=floor(pos.xyz-low);
     float score=2.;
     vec2 address=vec2(-1.);
     matchCell(cell,pos,face,score,address);
@@ -402,7 +405,9 @@ vec4 projectContact(vec2 p) {
     // the live blend retain the original art and any unsurveyed overlays.
     vec3 dye=recordAt(vec2(floor(address.x*.5),address.y),1.).xyz;
     float code=1.+dot(floor(255.*clamp(dye,0.,1.)+.5),vec3(1.,256.,65536.));
-    return vec4(SAMPLE(liveLight,(address+.5)/liveSize.xy).rgb,code);
+    // A signed code marks screen and sign emission already in the site.
+    float role=recordAt(vec2(floor(address.x*.5),address.y),0.).w;
+    return vec4(SAMPLE(liveLight,(address+.5)/liveSize.xy).rgb,role>8.?-code:code);
 }
 void main() {
     vec2 p=floor(gl_FragCoord.xy);

@@ -128,6 +128,23 @@ internal static class ProbeChecks
         pages.Update(packet);
         check(pages.Farmers==0 && pages.ActiveCount==3*256,
             "removing a retained actor preserves the newly resident outdoor site range");
+        // The caster is deliberately one pixel narrower than the painted
+        // sprite. Its missing ink still has an address at the correct depth.
+        var ids=new int[w*h];
+        ids[20*w+5]=1;ids[20*w+6]=2;
+        var extra=new Scene(f with {Indoors=false,Owner=ids,World=new(),
+            Sprites=new[]{new Sprite(Kind.Ground,0,0,w,h),new Sprite(Kind.Decor,5,20,1,1),new Sprite(Kind.Torch,6,20,1,1)}});
+        extra.Frame.World.TorchFlames.Add(2);
+        extra.Height[20*w+5]=extra.Height[20*w+6]=3;
+        extra.SurfaceNormal[20*w+5]=extra.SurfaceNormal[20*w+6]=Vector3.UnitY;
+        var patches=new ProbeSolids(grid,Array.Empty<ModelInstance>(),extra,new(0,0,w,h));
+        check(patches.Count==2 && patches.PaintData[0]==new Vector4(5.5f,23.5f,3,5) &&
+            patches.PaintData[4]==new Vector4(6.5f,23.5f,3,8),
+            "omitted art texels have native solid and transparent flame contacts in world space");
+        extra.Frame.World.RoomTrim[1]=new(12,false);
+        check(ProbeSolids.PaintedPoint(extra,1,5,20,12).Y==20.5f &&
+            ProbeSolids.PaintedPoint(extra,2,6,20,12).Y==32.5f,
+            "a displaced front cap shades on its real wall instead of beyond the room");
         var a=new ProbeLattice(1536,1280,-256,512,.57735f,false).At(0,0);
         var b=new ProbeLattice(1536,1280,-256,512,.57735f,false).At(112,176);
         bool stable=true;

@@ -90,13 +90,18 @@ vec3 shadeSender(vec3 point,vec3 n,vec3 geometric,vec4 pigment,float metal,float
     for(int i=0;i<int(span.y);i++) {
         float address=span.x+3.*float(i);
         vec4 source=entry(address);
-        if(source.w<=0.)continue;
+        if(source.w==0. || source.w<0. && stage!=3)continue;
         vec3 ray=(source.xyz-point)*vec3(1.,1.,atlas.z);
         float d2=dot(ray,ray);
         float fall=1.-d2/(source.w*source.w);
         if(fall<=0. || d2<.0001)continue;
         vec4 color=entry(address+1.);
         if(color.w>=0. && color.w==floor(pigment.w))continue;
+        if(source.w<0.){
+            // Transient pickup lights have a reach but no persistent cube.
+            incident+=color.rgb*(fall*fall*max(0.,dot(n,normalize(ray)))/(1.+d2/520.));
+            continue;
+        }
         vec4 slots=entry(address+2.);
         if(stage==3 && slots.w==8.)continue; // integrated over the physical panel
         float slot=slots.x;
@@ -199,6 +204,16 @@ void main() {
         // this point a second time shortens grazing shadows on low rocks.
         vec3 origin=p.xyz;
         vec3 lit=shadeSender(origin,face.xyz,face.xyz,vec4(dye.rgb,owner),dye.w,face.w,distant,lobe,sun);
+        // Place self-emission on the same sample seen by both observers.
+        // A separate flame's direct light is already in the emitter list.
+        if(screensOn!=0 && p.w>=8.) {
+            if(p.w==8.)lit+=linearPaint(dye.rgb);
+            if(p.w==9.)lit+=linearPaint(dye.rgb*.57+vec3(5.,9.,14.)/255.);
+            if(p.w==10.) {
+                float t=clamp((255.*(min(dye.g,dye.b)-dye.r)-96.)/80.,0.,1.);
+                lit+=t*linearPaint(vec3(12.,154.,181.)/255.);
+            }
+        }
         MULT=vec4(lit,sun);return;
     }
     if(stage==2) {

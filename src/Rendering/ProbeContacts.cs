@@ -172,6 +172,7 @@ internal sealed partial class ProbeSolids
             for(int i=0;i<ix.Length;i+=3)
                 Raster((verts[ix[i]]+shift),(verts[ix[i+1]]+shift),
                     (verts[ix[i+2]]+shift),-1,body);
+            CompleteArt(body,scene.ActorSupport(body));
         }
         if(relight && lamp!=null && gain>0)
         {
@@ -225,14 +226,14 @@ internal sealed unsafe partial class ShadowDevice
     bool surfaceDirty;
     int geometryRevision;
     bool cameraReady;
-    readonly record struct Inputs(Vector3 Source,float CursorGain,Sky Sky,Vector3 Ambient,int Lamps,int ShadowPasses,ModelInstance[] Bodies,int Indirect,bool Shadows);
+    readonly record struct Inputs(Vector3 Source,float CursorGain,Sky Sky,Vector3 Ambient,int Lamps,int ShadowPasses,ModelInstance[] Bodies,int Indirect,bool Shadows,bool Powered);
     Inputs lastInputs;
     Inputs SurfaceInputs(GpuFrame data)
     {
         var hash=new HashCode();
         foreach(var e in data.Fixtures)hash.Add(e);
         return new(data.CursorLight?data.Source:default,data.CursorGain,data.Sky,data.Ambient,hash.ToHashCode(),DepthPasses,data.Moving,
-            data.Settings.IndirectPercent,data.Shadows);
+            data.Settings.IndirectPercent,data.Shadows,ScreenPower(data));
     }
 
     internal long SurfaceTransferBytes {get;private set;}
@@ -458,7 +459,7 @@ internal sealed unsafe partial class ShadowDevice
                 if(kind is 0 or 1.25f or 1.5f)continue;
                 if(kind>=3)live++;
                 total++;
-                if(CameraAudit[i].W<=0)continue;
+                if(CameraAudit[i].W==0)continue;
                 if(kind>=3)moving++;
                 matching++;
             }
