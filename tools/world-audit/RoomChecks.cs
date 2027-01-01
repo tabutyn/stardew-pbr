@@ -56,10 +56,13 @@ internal static class RoomChecks
     {
         var world=scene.Frame.World;
         var caps=new Dictionary<(int,int),(RoomKey Key,int Base,HashSet<(int X,int Y,int Z)> Top)>();
+        var owners=new Dictionary<(int,int),RoomKey>();
         foreach(var (owner,part) in world.RoomParts)
         {
             if(part.Trim is not {Cutaway:false,GlassTile:<0} trim)continue;
             var key=part.Asset.Key;
+            if(!owners.TryAdd((part.X,part.Y),key))
+                throw new InvalidDataException($"Two trim owners at ({part.X},{part.Y}) {owners[(part.X,part.Y)]} and {key}");
             var draw=RoomDraw.Select(scene,part);
             var top=new HashSet<(int X,int Y,int Z)>();
             int level=(int)draw.Offset.Z;

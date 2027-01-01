@@ -306,7 +306,12 @@ internal sealed class RoomPerimeter
                 (animal?id is 3 or 7 or 8 or 9 or 10:id is >=160 and <=167) &&
                 !(animal && id==8 && Tile(x,y+1)==0);
             if(logs && y==height-1 && (left || right))top+=serviceGap;
-            bool hidden=!rear && result.Behind.Contains((x,y));
+            // A square corner can remain on the blocking layer behind a
+            // bevel. Preserve the drawing without a second physical post.
+            bool backing=family==Family.Timber &&
+                (id==11 && Tile(x-1,y)==3 && Tile(x,y+1)==36 ||
+                 id==9 && Tile(x+1,y)==1 && Tile(x,y+1)==32);
+            bool hidden=backing || !rear && result.Behind.Contains((x,y));
             int setback=south?frontDepth+(y==height-2?serviceGap:0):0;
             // Recessing the sill exposes the top of the next Back
             // stamp, even where Front paints the entire tile black.

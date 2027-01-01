@@ -359,7 +359,11 @@ internal sealed partial class InteriorBuilder
                 {
                     // Existing building registrations identify the bearing,
                     // never an owner for an entire wall.
-                    if(WizardRoomArt.Trim(frame.Design))
+                    // An explicit joint owns this cell. A lower backing
+                    // stamp must not get its own rail at screen depth.
+                    if(borders.ContainsKey((x,y)) && key.Sheet=="towninterior" && IndoorWall.TrimTile(key.Tile))
+                        wall=null;
+                    else if(WizardRoomArt.Trim(frame.Design))
                     {
                         var (left,right)=WizardRoomArt.TrimEdges(frame.Design);
                         trim=new(48,false,Side:left>0?IndoorWall.Side.Left:IndoorWall.Side.Right,
@@ -371,8 +375,7 @@ internal sealed partial class InteriorBuilder
                         trim=new(4,false);
                         wall=null;
                     }
-                    else if(GuildArt.Side(frame.Design) || frame.Design==Design.MapMuseumDivider ||
-                        key.Sheet=="towninterior" && IndoorWall.TrimTile(key.Tile))
+                    else if(GuildArt.Side(frame.Design) || frame.Design==Design.MapMuseumDivider)
                     {
                         trim??=IndoorWall.ForTile(GuildArt.Side(frame.Design)?
                             frame.Design==Design.MapGuildLeftWall?64:68:key.Tile,16*y,null);

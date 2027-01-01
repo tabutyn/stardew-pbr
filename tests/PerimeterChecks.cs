@@ -161,6 +161,12 @@ internal static class PerimeterChecks
         var branch=RoomSprite.Get(new("towninterior",32,19)).Return(fork.Caps[(2,3)].Trim);
         check(branch.WorldFaces.Min(f=>f.A.Y)==-3 && branch.WorldFaces.Max(f=>f.A.Y)==8,
             "the clipped T model uses exactly the surviving eleven rows of the double rail");
+        var bevel=Read(Family.Timber,6,8,(x,y)=>(x,y) switch {
+            (3,0)=>3,(3,1)=>43,(4,1)=>36,_=>-1
+        },(x,y)=>x==4 && y==0?11:-1,(_,_)=>false,true);
+        bevel.SeatTimber(0,(_,_)=>false);
+        check(bevel.Caps[(4,0)].Trim.Cutaway && !bevel.Caps[(4,1)].Trim.Cutaway,
+            "square blocking art under an angled corner cannot publish a detached post");
         var elbow=divider.Caps[(2,5)].Trim;
         var cornerModel=RoomSprite.Get(new("towninterior",32,193)).Return(elbow);
         check(elbow.Timber is {Panel:true} &&
