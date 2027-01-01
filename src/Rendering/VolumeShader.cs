@@ -450,7 +450,7 @@ vec4 cosine(vec2 pix) {
 vec4 tap(vec2 pixel) {
     vec4 v=SAMPLE(part,(pixel+vec2(0.,sheets.w)+.5)/sheets.xy);
     if(sheets.z<.5)return v;
-    return v*solid(faceUV(pixel,faceGrid.z))*1.9098593;
+    return v*solid(faceUV(pixel,faceGrid.z))*sheets.z;
 }
 // Camera depth and provider geometry select a surface, never another
 // illumination model. Work in world coordinates, including the extra patch

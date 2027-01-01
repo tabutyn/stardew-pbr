@@ -200,7 +200,7 @@ internal sealed unsafe partial class ShadowDevice
             for(int stride=layer.Size;stride>2;stride/=2)
             {
                 VolumeBind(11,src);
-                four(V("sheets"),src.W,src.H,stride==layer.Size?1:0,src==output?offset:0);
+                four(V("sheets"),src.W,src.H,stride==layer.Size?CubePicture.SliceGain(stride):0,src==output?offset:0);
                 w/=2;h/=2;
                 VolumeDraw(2,w,h,dst);
                 src=dst;dst=src==statsA?statsB:statsA;

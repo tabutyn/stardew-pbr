@@ -5,6 +5,22 @@ namespace StardewPBR;
 internal sealed record CubePicture(int Level,int X,int Y,int Z,int Width,int Height,int Depth,int Size,
     Vector3 Position,Vector4[] Slice,Vector4[]?[] Faces,byte[]?[] Targets,bool Merged,int LastLevel)
 {
+    // Normalize the solid-angle sum on the actual cube lattice. The
+    // continuum factor 6/pi makes a uniform 4 x 4 face 1.53% too bright.
+    // All six faces share the same four quadrants and diagonal symmetry.
+    internal static float SliceGain(int size)
+    {
+        if(size==1)return 1;
+        double sum=0;
+        for(int i=1;i<size;i+=2)
+        for(int j=1;j<=i;j+=2)
+        {
+            double q=1+(double)(i*i+j*j)/(size*size);
+            sum+=(i==j?4:8)/(q*Math.Sqrt(q));
+        }
+        return (float)(size*size/sum);
+    }
+
     internal string Label(int face,int i)
     {
         if(Merged)return Level==LastLevel?$"L{Level} interval":$"L{Level} through L{LastLevel}";

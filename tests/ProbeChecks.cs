@@ -236,6 +236,19 @@ internal static class ProbeChecks
     {
         SurfaceSites(check);
         ClipBands(check);
+        double flatError=0;
+        for(int n=1;n<=256;n*=2)
+        {
+            double total=0;
+            for(int y=0;y<n;y++)
+            for(int x=0;x<n;x++)
+            {
+                double u=(2*x+1)/(double)n-1,v=(2*y+1)/(double)n-1;
+                total+=Math.Pow(1+u*u+v*v,-1.5);
+            }
+            flatError=Math.Max(flatError,Math.Abs(total*CubePicture.SliceGain(n)/(n*n)-1));
+        }
+        check(flatError<1e-6,"a uniform radiance field stays equally bright on every integrated cube slice");
         int combinations=0;
         foreach(int face in new[]{1,2,4,8,16})foreach(int width in new[]{32,64,128,256})
         for(int levels=3;levels<=8;levels++)
@@ -1225,13 +1238,16 @@ internal static class ProbeChecks
             gpu.SelectCube(0,new(.5f,.5f,.1f));
             for(int i=0;i<=ProbeLattice.Schedule.Length*2 && gpu.CubeView==null;i++)Draw();
             var localView=gpu.CubeView!;
-            float integral=0;
+            float integral=0,weightSum=0;
             foreach(var face in localView.Faces)
             for(int k=0;k<16;k++)
             {
                 float u=(k%4-1.5f)*.5f,v=(k/4-1.5f)*.5f;
-                integral+=face![k].X*MathF.Pow(1+u*u+v*v,-1.5f)/(16*MathF.PI);
+                float weight=MathF.Pow(1+u*u+v*v,-1.5f);
+                integral+=face![k].X*weight;
+                weightSum+=weight;
             }
+            integral/=weightSum;
             var cellMean=localView.Slice[localView.X+localView.Width*localView.Y].X;
             check(localView.Merged && integral>0 && MathF.Abs(integral-cellMean)<.003f*integral,
                 $"the merged probe matches the selected Z slice integral ({integral:G5} vs {cellMean:G5})");
