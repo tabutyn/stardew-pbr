@@ -151,6 +151,14 @@ async function view(yaw,changes={},rebuild=false){
   const mountain=await (await post('/pick',{frame:+ridge.headers.get('X-Frame'),x:280,y:240})).json();
   assert(mountain && Number.isFinite(mountain.z));
   assert.match(mountain.detail,/Published .*floor .*support/);
-  console.log('PASS Mountain support receipt and visible pick');
+  // The lower shore sits one course down. The body must retain its own
+  // sloping depth after that placement, including in the Atlas picker.
+  const lower=await post('/render',{...peak,x:1376.5,y:592.5,tileX:86,tileY:37,
+    layer:'Back',terrainOnly:true,rebuild:false,zoom:8});
+  await lower.arrayBuffer();
+  const bank=await (await post('/pick',{frame:+lower.headers.get('X-Frame'),x:280,y:240})).json();
+  assert.match(bank.detail,/Published Shore .*bank offset -54 px/);
+  assert(bank.z>-62 && bank.z<-61,'lower bank lost its local slope or applied the offset twice');
+  console.log('PASS Mountain support, translated shoreline and visible picks');
   console.log('PASS visible pick, camera reuse, ground role change, explicit rebuild and exact restoration');
 })().catch(e=>{console.error(e);process.exitCode=1});
