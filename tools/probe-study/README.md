@@ -1,5 +1,52 @@
 # Probe performance and redesign
 
+## Farm streaming and lighting reuse
+
+Tested on Windows with a GTX 1080, Adaptive 4 × 32 × 5, aperture on, orb off. Original saves were hashed before and after each native test. The timed copy walks row 18 between tiles 62 and 30. Both endpoints use the same world grid. Discard the first ten frames of each leg. Changing zoom affects visible receivers even though probe residency is provisioned for the wider view.
+
+### Development runs
+
+Each row includes the preceding changes. The instrumented build uses GPU timestamps. Times are means per frame. Peak MiB covers GPU volume and surface textures including the staging buffer. It excludes the game, driver, other render targets and ordinary RAM.
+
+| Build step | West 100% ms | East 75% ms | Direct GPU ms west / east | Peak MiB |
+| --- | ---: | ---: | ---: | ---: |
+| 9d02fd85 | 28.30 | 35.82 | 4.43 / 5.07 | 985.8 |
+| Bound spare capacity | 28.47 | 35.58 | 4.41 / 5.05 | 914.8 |
+| Prepare neighboring pages | 28.48 | 35.82 | 4.42 / 5.07 | 914.8 |
+| Separate caster footprints | 27.40 | 34.97 | 3.35 / 4.02 | 914.8 |
+| Time both gathers | 27.24 | 33.58 | 3.35 / 3.99 | 914.8 |
+| Repay deferred rows and reserve after pose insertion | 28.09 | 36.24 | 3.56 / 4.20 | 914.8 |
+
+The last run retained 2.93 million active contacts. Its longest region update was 24.54 ms versus 37.97 ms at baseline. Surface CPU arrays peaked at 319.2 versus 321.5 MiB. Sampled private process memory was 4,753 versus 4,854 MiB. Scheduling changed the division of work between frames. The faster intermediate result also completed fewer sweeps within the walk. A full return still requires many frames. A one-shot allocation failure injected in the second outdoor sheet forced compact recovery. Both legs and idle finished on hardware with the original grid. Compact mode can stall during later texture growth. A second allocation failure still propagates to the existing renderer fallback.
+
+### Validation
+
+At six points in motion across both zooms, the GPU recomputed direct illumination over every atlas row using the exact same poses, daylight and shadow maps. The cached draw agreed exactly on 34,576,384 oriented texels, including padding. At three points eligible for outgoing reuse, forcing a full exchange with the same incoming field also agreed on all 17,573,888 texels. These comparisons check reuse at fixed bounce state. They do not establish equal convergence time across schedules. The separate furniture test covers adding, moving and removing a table and moving the farmer. The mixed-light comparison covered 737,280 oriented texels with zero differences.
+
+Turning at the farmhouse window with zero, one and four panels averaged 60.00, 59.87 and 59.14 FPS respectively. Frame p95 was 17.61, 17.96 and 19.23 ms. These are 430 frames each after 130 frames for the room to settle. GPU volume and surface storage peaked at 198.3 MiB in the room.
+
+The in-game Performance panel now reports CPU submission time for context entry, exit, receiver upload, polling completed probe timers and drawing the overlay. These measurements exclude physical display scan-out. The shared texture fence is waited on immediately before writing the game textures. Private shadow and probe draws can be submitted before that dependency.
+
+Run `dotnet run --project tests -c Release -- --frame-check` for the camera scroll, cold-upload and frame comparisons, and `--panel-check` for moving furniture. The existing `--gpu-check` retains the full transport suite.
+
+### Four-leg outdoor replay
+
+The final replay used normal rendering without the detailed GPU timers. CPU submission samples were taken every fifth frame. Each walking leg has 333–337 measured frames. FPS is the reciprocal of mean frame time.
+
+| Route | FPS | Median ms | p95 ms | Max ms |
+| --- | ---: | ---: | ---: | ---: |
+| West 100% | 34.52 | 26.89 | 38.64 | 140.67 |
+| East 75% | 27.63 | 35.64 | 48.66 | 141.35 |
+| West 75% | 27.76 | 35.11 | 49.48 | 90.34 |
+| East 100% | 36.21 | 26.00 | 38.47 | 76.43 |
+| Stationary 100% | 44.48 | 22.50 | 32.29 | 39.73 |
+
+Peak measured probe GPU storage was 915.3 MiB, CPU surface storage 321.7 MiB, process working set 2,724 MiB and private bytes 4,785 MiB. The walk and idle interval completed seven global sweeps. Local refresh and full-field convergence run on different schedules.
+
+Splitting camera uploads into bounded batches reduced sampled CPU upload p95 from 5.42 to 1.93 ms and the sampled maximum from 22.99 to 4.71 ms versus the preceding four-leg run. Context entry and exit averaged 0.26 and 0.13 ms. Walking FPS ranges overlapped between runs. A 337 ms outlier before batching did not recur, but the remaining spikes above 100 ms are still unexplained. One 110 ms frame spent 79 ms in probe work. Other spikes had little recorded probe or region work. The outdoor target of 16.67 ms per frame is unmet. Before changing lighting quality, isolate wider-view receiver generation, GPU shading, probe work and waits outside the measured submission sections on those slow frames.
+
+The Release suite passed 3,705 checks. The focused hardware runs passed 99 frame checks and 18 panel checks, including overlapping tests. Both outputs of a camera transfer crossing the staging buffer limit matched a fresh upload. The broader hardware run was stopped after 105 passes on the preceding build. The full transport suite was not repeated for the batching change.
+
 ## Window and outdoor frame audit
 
 On Windows, GTX 1080, Adaptive 4 × 32 × 5, aperture on, cursor orb off. The figures below include the actual frame intervals in an offline copy. The GPU column spans the mod's timed GPU work. Submission, rendering and presentation overlap, so adding the CPU and GPU times would overcount. A long GPU interval can also include a wait for new commands. The 60 FPS target is 16.67 ms per frame.

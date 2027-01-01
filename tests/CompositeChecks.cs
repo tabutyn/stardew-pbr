@@ -32,7 +32,7 @@ internal static unsafe class CompositeChecks
             "orb preferences persist with bounded size and independent power");
     }
 
-    internal static void Hardware(Action<bool,string> check,bool bench,string[]? study=null,bool timings=false,bool panelsOnly=false)
+    internal static void Hardware(Action<bool,string> check,bool bench,string[]? study=null,bool timings=false,bool panelsOnly=false,bool framesOnly=false)
     {
         using var host=new ShadowContext(legacy:OperatingSystem.IsMacOS() && Environment.GetEnvironmentVariable("PBR_TEST_CORE")!="1");
         host.Begin();
@@ -59,6 +59,28 @@ internal static unsafe class CompositeChecks
             using var gpu=new ShadowDevice(new ShadowContext(share:true));
             gpu.InitializeComposite();
             Console.WriteLine($"Shared compositor on {gpu.Renderer}");
+            if(panelsOnly || study==null && !bench)
+            {
+                // 320 x 180 x 96 bytes crosses the 4 MiB staging boundary
+                // inside a dirty band. Compare both render targets to a
+                // cold upload using the same receiver values.
+                var batch=new GpuFrame{Width=w,Height=h,Rows=h,Eye=Vector3.UnitZ,
+                    Ambient=new(.15f),Source=new(220,140,20),Data=new Receiver[w*h]};
+                Array.Fill(batch.Data,Receiver.Background(new(17,18,19)));
+                gpu.Composite(batch,dest);
+                var emptyColor=Read(dest.Color);
+                batch.Edit(false);
+                for(int i=0;i<w*h;i++)
+                    batch.Store(i,new(new(i%w+.5f,i/w+.5f,0,1),new(Vector3.UnitZ,0),
+                        new(Vector3.UnitZ,1),new(Vector3.One,-1),default,default));
+                gpu.Composite(batch,dest);
+                var color=Read(dest.Color);
+                var emission=Read(dest.Emit);
+                batch.Edit(true);
+                gpu.Composite(batch,dest);
+                check(!color.SequenceEqual(emptyColor) && color.SequenceEqual(Read(dest.Color)) &&
+                    emission.SequenceEqual(Read(dest.Emit)),"multi-batch receiver upload matches both cold targets");
+            }
             if(panelsOnly)
             {
                 PanelChecks.Run(gpu,dest.Color,check);
@@ -848,6 +870,7 @@ internal static unsafe class CompositeChecks
                 }
             }
             finally{GpuComposite.Stop();}
+            if(framesOnly)return;
             ProbeChecks.Hardware(gpu,dest,Read,check,bench,host,timings);
             if(!bench)
             {

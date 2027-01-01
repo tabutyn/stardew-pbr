@@ -296,11 +296,27 @@ internal sealed unsafe partial class ShadowDevice
         var send=(delegate* unmanaged<uint,int,int,int,int,int,uint,uint,void*,void>)gl.Get("TexSubImage2D");
         int packed=0;
         strips.Clear();
-        // A single orphaned upload feeds all strips. A full rebuild or a
-        // large dirty area goes straight from the original CPU cache.
-        int budget=(4<<20)/sizeof(Receiver);
-        if(!full && packedReceivers.Length==0)packedReceivers=new Receiver[budget];
-        store(0x0CF2,width);
+        // Stream even a large scroll through bounded, orphaned batches.
+        // Passing an overflow rectangle as a CPU pointer can synchronize
+        // with GPU work that is still using the destination texture.
+        int budget=Math.Max(data.Width,(4<<20)/sizeof(Receiver));
+        if(!full && packedReceivers.Length<budget)packedReceivers=new Receiver[budget];
+        void FlushStrips()
+        {
+            if(packed==0)return;
+            if(staging==0){uint id;generate(1,&id);staging=id;}
+            bind(UnpackBuffer,staging);
+            try
+            {
+                stagingPeak=Math.Max(stagingPeak,packed*sizeof(Receiver));
+                fixed(Receiver* p=packedReceivers)upload(UnpackBuffer,packed*sizeof(Receiver),p,0x88E0);
+                foreach(var (x,y,w,h,offset) in strips)
+                    send(Texture,0,x*Receiver.Texels,y,w*Receiver.Texels,h,RGBA,Float,(void*)(offset*sizeof(Receiver)));
+            }
+            finally {bind(UnpackBuffer,0);}
+            packed=0;strips.Clear();
+        }
+        store(0x0CF2,full?width:0);
         // The CPU cache is circular. Split a dirty rectangle only where
         // it wraps. Keep the GPU texture in camera order for all shaders.
         void Send(Receiver* origin,int x,int y,int w,int h)
@@ -315,16 +331,19 @@ internal sealed unsafe partial class ShadowDevice
                     int sx=y<data.Height?(x+i+data.HeadX)%data.Width:x+i;
                     int cols=Math.Min(w-i,data.Width-sx);
                     var first=origin+sy*data.Width+sx;
-                    if(!full && packed+cols*rows<=budget)
+                    if(full)send(Texture,0,(x+i)*Receiver.Texels,y,cols*Receiver.Texels,rows,RGBA,Float,first);
+                    else for(int row=0;row<rows;)
                     {
-                        strips.Add((x+i,y,cols,rows,packed));
-                        for(int r=0;r<rows;r++)
+                        if(packed+cols>budget)FlushStrips();
+                        int count=Math.Min(rows-row,(budget-packed)/cols);
+                        strips.Add((x+i,y+row,cols,count,packed));
+                        for(int r=0;r<count;r++)
                         {
-                            new ReadOnlySpan<Receiver>(first+r*data.Width,cols).CopyTo(packedReceivers.AsSpan(packed));
+                            new ReadOnlySpan<Receiver>(first+(row+r)*data.Width,cols).CopyTo(packedReceivers.AsSpan(packed));
                             packed+=cols;
                         }
+                        row+=count;
                     }
-                    else send(Texture,0,(x+i)*Receiver.Texels,y,cols*Receiver.Texels,rows,RGBA,Float,first);
                     i+=cols;
                 }
                 h-=rows;y+=rows;
@@ -366,19 +385,7 @@ internal sealed unsafe partial class ShadowDevice
             }
         }
         store(0x0CF2,0);
-        if(packed>0)
-        {
-            if(staging==0){uint id;generate(1,&id);staging=id;}
-            bind(UnpackBuffer,staging);
-            try
-            {
-                stagingPeak=Math.Max(stagingPeak,packed*sizeof(Receiver));
-                fixed(Receiver* p=packedReceivers)upload(UnpackBuffer,packed*sizeof(Receiver),p,0x88E0);
-                foreach(var (x,y,w,h,offset) in strips)
-                    send(Texture,0,x*Receiver.Texels,y,w*Receiver.Texels,h,RGBA,Float,(void*)(offset*sizeof(Receiver)));
-            }
-            finally {bind(UnpackBuffer,0);}
-        }
+        FlushStrips();
         if(lastField==null)lastField=new(data);
         else lastField.SetTarget(data);
         revision=data.Revision;
