@@ -116,6 +116,10 @@ internal static class SaloonChecks
         var crown=Builder.Make(Design.RoomCitrus,48,64,16);
         check(crown.Underside(4,4)==crown.Column(4,4) && crown.Column(4,4)>45 &&
             !crown.BlocksColumn(4,4,0,15), "a grazing hit on a high leaf leaves the box beneath in open space");
+        var fountain=Builder.Rooms[Design.RoomWallFountain];
+        check(Outline(fountain.Id)==868 && fountain.Motif!.Owns(13,49) && !fountain.Motif.Owns(10,49) &&
+            !fountain.Motif.Owns(39,70) && fountain.Motif.Owns(32,70),
+            "the water and copper rim leave the neighbouring plant and watering can in their own pixels");
         var basket=Builder.Make(Design.RoomLily,32,32,10);
         check(Outline(Design.RoomLily)==155 && basket.Hit(16,6,out _,out _) &&
             !basket.Hit(15,6,out _,out _) && Builder.Rooms[Design.RoomLily].Mounted,

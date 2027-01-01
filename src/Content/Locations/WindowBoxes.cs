@@ -5,6 +5,28 @@ internal sealed partial class Builder
     static RoomProfile Planter(Design design,int first,int width,int rows,int depth,Action<Builder> build)=>
         new(design,width*16,rows*16,depth,build,Raised:true,Origin:new("carolinegreenhousetiles",8,first),Freestanding:true);
 
+    void WallFountain()
+    {
+        // Enamel lip, water surface and raised return against the
+        // right post. A metal collar attaches to the rear wall.
+        Box(13,35,0,24,0,7);
+        Box(13,16,0,24,7,8);
+        Box(32,35,0,32,0,6);
+        Box(32,33,31,32,6,7);
+        Box(32,35,0,24,6,8);
+        Box(16,32,0,1,7,8);
+        Box(16,32,1,24,7,7.75f);
+        Box(19,29,30,32,32,35);
+        Box(20,28,30,32,35,36);
+        Box(21,27,30,32,36,37);
+        Box(22,26,30,32,37,38);
+        Box(21,27,28,30,30,34);
+        Box(22,26,27,28,30,33);
+        Box(24,25,26,27,30,32);
+        Frond(80,(23,24,25,26),(24,23,25,25),(27,23,25,22),
+            (34,23,25,18),(40,23,25,16),(48,23,25,15),(58,23,25,15));
+    }
+
     // Both tree drawings have the same branching crown. One root
     // flares at floor level. The other trunk rises out of an earthen
     // pot, with a longer exposed section below the lowest branches.

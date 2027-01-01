@@ -21,6 +21,20 @@ internal sealed record RoomMotif(int Wall,int Floor,int Start,params (int Left,i
     internal bool Owns(int x,int y)=>Outline?.Invoke(x,y) ??
         ((uint)(y-Start)<Rows.Length && x>=Rows[y-Start].Left && x<=Rows[y-Start].Right);
 
+    // The fountain shares the two ends of the basin with a plant
+    // and watering can. The falling water narrows to a single pixel
+    // as it leaves the spout. The panels behind it remain independent.
+    internal static readonly RoomMotif Spring=new(37,60,0)
+    {
+        Outline=(x,y)=>y switch {
+            <10=>false,10=>x is >=22 and <26,11=>x is >=21 and <27,
+            12=>x is >=20 and <28,<18=>x is >=19 and <29,
+            <22=>x is >=21 and <27,22=>x is >=22 and <26,23=>x==24,
+            <41=>x is 23 or 24,41=>x is 23 or 24 or 32,
+            <48=>x is 23 or 24 or >=32 and <35,_=>x is >=13 and <35
+        }
+    };
+
     // The six rungs span the opening. Continue the exposed glass
     // and frame through each occluded band on its own source tile.
     internal static readonly RoomMotif Ladder=new(-1,-1,0)

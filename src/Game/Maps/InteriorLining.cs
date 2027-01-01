@@ -66,7 +66,20 @@ internal sealed partial class InteriorBuilder
             }
             var mask=model.Motif!;
             var wood=mask.Floor<0?null:pixels(sheet,key with {Tile=mask.Floor});
-            if(!part.Standing && part.Layer!="Back")continue;
+            if(!part.Standing && part.Layer!="Back")
+            {
+                // The opaque floor already exists below this layer.
+                // Keep adjoining artwork in the same stamp on that
+                // floor, without drawing a second copy of the fitting.
+                for(int i=0;i<256;i++)
+                {
+                    if(ink[i]>>24<128 || mask.Owns(x*16+i%16-fixture.Left,y*16+i/16-fixture.Top))continue;
+                    if(!motifFloors.TryGetValue((x,y),out var patch))
+                        motifFloors[(x,y)]=patch=new uint[256];
+                    patch[i]=ink[i];
+                }
+                continue;
+            }
             var wall=mask.Wall<0?null:pixels(sheet,key with {Tile=mask.Wall});
             for(int i=0;i<256;i++)
             {

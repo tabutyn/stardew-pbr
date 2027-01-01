@@ -178,6 +178,8 @@ internal sealed partial class Builder
         Aisle(Design.RoomLowAisle,1,1),
         Aisle(Design.RoomSingleAisle,6,2,1),
         Dining(Design.RoomDiningTable,1),
+        new(Design.RoomWallFountain,48,80,32,b=>b.WallFountain(),Raised:true,Origin:new("carolinegreenhousetiles",8,88),
+            Pattern:new[]{-1,88,-1,-1,96,-1,-1,104,127,28,112,124,122,120,121},Freestanding:true,Motif:RoomMotif.Spring),
         Planter(Design.RoomCitrus,64,3,4,16,b=>b.OrnamentalTree(true)) with
             {Pattern=new[]{64,65,66,72,73,74,-1,81,-1,-1,89,-1}},
         Planter(Design.RoomTeaTree,5,3,3,16,b=>b.OrnamentalTree(false)) with

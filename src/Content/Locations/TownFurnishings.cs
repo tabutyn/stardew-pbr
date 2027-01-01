@@ -576,6 +576,9 @@ internal static partial class RoomFinish
             case Design.RoomShortAisle:
             case Design.RoomLongAisle:
                 return AislePaint(art,x,d,z,top,front);
+            case Design.RoomWallFountain:
+                if(z>=8 || front || top)return 0;
+                return Ink(x<24?14:33,z<=2?73:68);
             case Design.RoomBlossom:
             case Design.RoomIris:
                 if(z>=9 && top || front)return 0;
