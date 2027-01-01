@@ -129,7 +129,36 @@ internal static class RoomChecks
         }
     }
 
-    internal static int Panels,Backings;
+    internal static int Panels,Backings,LayeredPixels;
+    // Test whichever triangle wins depth, including rooms without a
+    // registered rim. Compare against native draw order independently.
+    static void CheckPaint(Scene scene)
+    {
+        var world=scene.Frame.World;
+        int Order(string layer)=>layer.StartsWith("AlwaysFront")?3:layer.StartsWith("Front")?2:
+            layer.StartsWith("Buildings")?1:0;
+        var walls=world.RoomParts.Where(p=>p.Value.Standing && p.Value.Course!=null && !p.Value.Asset.Glazed);
+        foreach(var stack in walls.GroupBy(p=>(p.Value.X,p.Value.Y,p.Value.Course!.Value.Bottom)))
+        {
+            if(stack.Count()<2)continue;
+            var ids=stack.OrderBy(p=>p.Value.Backing==null).ThenBy(p=>Order(p.Value.Layer))
+                .ThenBy(p=>p.Value.Layer,StringComparer.Ordinal).Select(p=>p.Key).ToArray();
+            var tile=world.Paint[ids[0]];
+            for(int y=tile.Y-16;y<tile.Y;y++)
+            for(int x=tile.Left;x<tile.Left+16;x++)
+            {
+                uint expected=0;
+                foreach(int id in ids)
+                    if(world.Paint[id].Pixel(x,y) is uint ink && ink!=0)expected=ink;
+                if(expected==0)continue;
+                foreach(int id in ids)
+                    if(OrbitArt.Sample(scene,id,null,x,y)!=expected)
+                        throw new InvalidDataException($"Incorrect layered wall color at ({x},{y}) on {world.RoomParts[id].Asset.Key}");
+                LayeredPixels++;
+            }
+        }
+    }
+
     // Inspect the published instances independently of the solver. A
     // trim joint can be perfect while a single cabinet stamp cut a
     // full tile out of the wall behind it.
@@ -206,6 +235,7 @@ internal static class RoomChecks
     internal static (int placements,int distinct,int empty,int overlays,int floors,int joins,int seams) Check(
         xTile.Map map,Scene scene,WorldMesh mesh,Dictionary<string,Sheet> sheets,byte[] layers)
     {
+        CheckPaint(scene);
         CheckTrim(scene,sheets);
         CheckFixtures(scene);
         var frame=scene.Frame;

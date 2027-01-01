@@ -802,7 +802,7 @@ internal sealed class Scene
     internal Scene(Frame frame,Terrain? solvedTerrain,Scene? previous)
     {
         Frame = frame;
-        if(frame.World.RoomTrim.Count>0)
+        if(frame.World.RoomParts.Count>0 || frame.World.RoomTrim.Count>0)
             RoomPaint=previous?.Frame.World==frame.World?previous.RoomPaint:new RoomFinishes(frame);
         Windows=WindowLight.Read(frame);
         World=new(this);

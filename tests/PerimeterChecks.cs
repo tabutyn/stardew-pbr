@@ -7,6 +7,7 @@ internal static class PerimeterChecks
 {
     internal static void Run(Action<bool,string> check)
     {
+        LayeredWall(check);
         FixtureSeats(check);
         SourceBorders(check);
         FoldedPanels(check);
@@ -176,6 +177,30 @@ internal static class PerimeterChecks
             (x,y)=>y==3?2160:y<3?2159:-1,(_,_)=>false);
         check(stone.Caps[(0,5)].Trim.Height==48 && stone.Faces[(4,2)].Bottom==64,
             "the Slime Hutch derives its side and rear height from the stone wall and plinth sprites");
+    }
+
+    static void LayeredWall(Action<bool,string> check)
+    {
+        var world=new WorldGeometry();
+        var sprites=new List<Sprite>{new(Kind.Ground,0,0,16,16)};
+        var wall=new IndoorWall.Span(0,0,16,16);
+        // Register the upper layer first. Triangle submission order
+        // should not decide which color wins on the same plane.
+        foreach(var (layer,tile) in new[]{("Buildings",31),("Back",103)})
+        {
+            int id=sprites.Count;
+            world.RoomParts[id]=new(RoomSprite.Get(new("boattunneltiles",10,tile)),0,0,layer,wall);
+            world.Paint[id]=new Cutout(8,16,16,16);
+            sprites.Add(new(Kind.Prop,0,0,16,16,16,1,Design.RoomWall));
+        }
+        const uint planks=0xff123456u,water=0xff654321u;
+        world.Paint[1].Paint(1,1,planks);
+        world.Paint[2].Paint(1,1,water);
+        world.Paint[2].Paint(1,15,water);
+        var scene=new Scene(new Frame(16,16,new byte[768],new int[256],sprites.ToArray(),Array.Empty<Vector2>())
+            {Indoors=true,World=world,Reconstruction=Reconstruction.Game});
+        check(OrbitArt.Sample(scene,2,null,1,1)==planks && OrbitArt.Sample(scene,1,null,1,15)==water,
+            "a wall without a trim model respects the painted layers and their transparent edges");
     }
 
     static void SourceBorders(Action<bool,string> check)

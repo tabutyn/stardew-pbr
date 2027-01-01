@@ -24,6 +24,7 @@ internal sealed class RoomFinishes
     readonly Frame frame;
     internal RoomFinishes(Frame frame)
     {
+        this.frame=frame;
         var world=frame.World;
         var strips=new List<Strip>();
         var walls=world.RoomParts.Where(e=>e.Value.Course!=null && e.Value.Standing && !e.Value.Asset.Glazed && world.Paint.ContainsKey(e.Key));
@@ -36,6 +37,7 @@ internal sealed class RoomFinishes
                 .Select(e=>world.Paint[e.Key]).ToArray();
             foreach(var e in stack)coats[e.Key]=layers;
         }
+        if(world.RoomTrim.Count==0)return;
         // A mural can include a vent, a beveled end or an entire door.
         // Prefer the repeating background of the same course for the
         // unpainted sides. Never repeat a rare detail as wallpaper.
@@ -117,7 +119,6 @@ internal sealed class RoomFinishes
                 best=score;
             }
         }
-        this.frame=frame;
     }
 
     internal uint Sample(int owner,Vector3 point,Vector3 normal,float foundation)
