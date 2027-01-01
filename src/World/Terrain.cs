@@ -8,7 +8,7 @@ internal readonly record struct TileInfo(bool Water, bool Deck=false, int? Surfa
     int? WaterZ=null, Kind? Material=null, int CliffFoot=0, int Stair=0, bool Walkable=false, int Side=0, byte TaperFoot=0, byte GrassRim=0, byte ArchFoot=0,
     bool CliffOpening=false, SpriteKey? Section=null, bool DesertRim=false, bool EastApron=false,
     bool TreehouseTread=false, bool OrbitBackdrop=false, bool TreehouseLong=false, bool TreehouseWall=false,bool GorgeBed=false,bool QuarryLanding=false,bool WestGorgeLanding=false,bool MineCeiling=false,bool BeachPier=false,bool SewerChannel=false,bool QuarryShoulder=false,bool ForestFarmRim=false,bool QuarryUpperToe=false,bool QuarryEastSide=false,bool IslandOutlet=false,byte BackwoodsBand=0,byte TrackSupport=0,bool IslandTrailReturn=false,bool IslandSandCrossing=false,bool IslandCavern=false,bool IslandCavernShrub=false,bool IslandShore=false,bool IslandEastShelf=false,bool IslandEastReturn=false,bool HilltopShoulder=false,int NorthBank=0,bool Molten=false,
-    short? NativeWalk=null, WalkLevels.Grade? NativeGrade=null, GroundRelief.Finish GroundFinish=default,CliffProfile? Cliff=null,bool StairCrown=false,bool HilltopCreek=false,bool GorgeSpur=false,bool TownTerrace=false,bool TownStoneStairs=false,bool NativeFlat=false,bool WildernessRim=false,WalkLevels.NativeStair? NativeStair=null,byte RiverlandRim=0,bool WildernessPerimeter=false,bool IslandOutletShell=false,bool FourCornersCenter=false,bool FourCornersPond=false,bool FourCornersWest=false,bool IslandSoutheastCliff=false,bool CalderaLava=false,bool TownStoneDeck=false,bool SiteSurface=false,bool PairedApproach=false,bool TimberDeck=false,bool LakeGorge=false)
+    short? NativeWalk=null, WalkLevels.Grade? NativeGrade=null, GroundRelief.Finish GroundFinish=default,CliffProfile? Cliff=null,bool StairCrown=false,bool HilltopCreek=false,bool GorgeSpur=false,bool TownTerrace=false,bool TownStoneStairs=false,WalkLevels.NativeStair? NativeStair=null,byte RiverlandRim=0,bool IslandOutletShell=false,bool FourCornersCenter=false,bool FourCornersPond=false,bool FourCornersWest=false,bool IslandSoutheastCliff=false,bool CalderaLava=false,bool TownStoneDeck=false,bool SiteSurface=false,bool PairedApproach=false,bool TimberDeck=false,bool LakeGorge=false)
 {
     internal TerrainPlan? Plan {get;init;}=null;
     // Estimated support is a fallback for uncovered fields. A supplied
@@ -965,8 +965,6 @@ internal sealed partial class Terrain
         }
         world.Stage=SurfaceInput.Landmark;
         FitTownStoneSteps(f);
-        FitWildernessRim(f.Area);
-        FitWildernessPerimeter(f.Area);
         FitNativeStairApproaches(f);
         FitFourCornersWest(f);
         FitFourCornersCenter(f);

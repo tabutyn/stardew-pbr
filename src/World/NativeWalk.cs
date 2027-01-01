@@ -79,11 +79,7 @@ internal sealed partial class Terrain
                     }
                     SetIncline(index,z,next);
                 }
-                else if(tile.NativeWalk is short level)
-                {
-                    if(tile.NativeFlat && CrossGrade(index))SurveyLevel(x,y,level);
-                    else if(face[index]==0)elevation[index]=level;
-                }
+                else if(tile.NativeWalk is short level && face[index]==0)elevation[index]=level;
             }
         }
     }

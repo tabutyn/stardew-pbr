@@ -17,8 +17,8 @@ internal sealed partial class Terrain
     internal static bool SiteOwned(TileInfo t)=>t.SiteSurface || t.MineCeiling || t.CliffOpening || t.GorgeBed ||
         t.QuarryLanding || t.WestGorgeLanding || t.QuarryShoulder || t.GorgeSpur || t.QuarryEastSide ||
         t.NativeGrade!=null || t.NativeWalk!=null || t.BeachPier || t.Section.HasValue ||
-        t.WildernessRim || t.RiverlandRim!=0 ||
-        t.TrackSupport!=0 || t.WildernessPerimeter || t.HilltopCreek || t.HilltopShoulder ||
+        t.RiverlandRim!=0 ||
+        t.TrackSupport!=0 || t.HilltopCreek || t.HilltopShoulder ||
         t.FourCornersPond || t.FourCornersWest || t.FourCornersCenter ||
         t.IslandOutlet || t.IslandOutletShell || t.IslandShore || t.IslandTrailReturn || t.IslandSandCrossing ||
         t.IslandCavern || t.IslandCavernShrub || t.IslandEastReturn || t.IslandEastShelf ||

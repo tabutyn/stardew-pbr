@@ -27,6 +27,7 @@ try { assignments=SpriteAssignments.Bind(choices); }
 catch(InvalidDataException error){ Console.Error.WriteLine(error.Message);return 2; }
 args=args.Where(a=>!a.StartsWith(rolePrefix,StringComparison.Ordinal)).ToArray();
 bool surfaces=args.Contains("--surfaces");
+bool identity=args.Contains("--identity");
 bool architecture=args.Contains("--architecture");
 bool bake=args.Length==3 && args[1]=="--bake-interiors";
 bool interiors=args.Contains("--interiors");
@@ -37,7 +38,7 @@ bool joins=args.Contains("--joins");
 bool claims=args.Contains("--claims");
 bool overlap=args.Contains("--overlap");
 bool crossings=args.Contains("--crossings");
-args=args.Where(a=>a is not ("--surfaces" or "--joins" or "--interiors" or "--fingerprint" or "--claims" or "--overlap" or "--contacts" or "--architecture" or "--crossings")).ToArray();
+args=args.Where(a=>a is not ("--surfaces" or "--joins" or "--interiors" or "--fingerprint" or "--claims" or "--overlap" or "--contacts" or "--architecture" or "--identity" or "--crossings")).ToArray();
 var root=Path.GetFullPath(args[0]);
 using var content=new ContentManager(new Services(),root);
 var sheets=new Dictionary<string,Sheet>(StringComparer.OrdinalIgnoreCase);
@@ -194,6 +195,12 @@ void Audit(string path,xTile.Map map)
         var findings=terrain.Surfaces(sprites).ToArray();
         Console.Error.WriteLine(System.Text.Json.JsonSerializer.Serialize(new{path,
             surfaces=findings.GroupBy(f=>f.issue).ToDictionary(g=>g.Key,g=>g.Count()),findings}));
+    }
+    if(identity)
+    {
+        bool unchanged=ArchitectureAudit.Identity(path,w,h,terrain,Build(new(0,0,w,h),null,true));
+        if(!unchanged && (name is "Farm_Combat" or "Farm_Foraging" or "Farm_Ranching"))
+            throw new InvalidDataException($"Farm ground depends on a named layout in {path}");
     }
     if(joins)ArchitectureAudit.Joins(path,terrain,w);
     if(crossings)ArchitectureAudit.Crossings(path,w,h,terrain,area=>Build(area,null));

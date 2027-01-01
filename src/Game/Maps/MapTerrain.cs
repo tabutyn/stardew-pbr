@@ -108,20 +108,12 @@ internal static partial class MapTerrain
         bool islandNorth=location.IslandNorth;
         bool islandSouth=location.IslandSouth;
         WalkLevels.Plan? walkPlan=null;
-        short[]? farmBasin=null;
-        bool wilderness=string.Equals(farmMap,"Maps/Farm_Combat",StringComparison.OrdinalIgnoreCase);
         bool beachFarm=string.Equals(farmMap,"Maps/Farm_Island",StringComparison.OrdinalIgnoreCase);
-        bool wildernessPerimeter=wilderness && WildernessPerimeter.Native(WallTile);
         bool riverland=string.Equals(farmMap,"Maps/Farm_Fishing",StringComparison.OrdinalIgnoreCase);
         bool riverlandWest=riverland && RiverlandRims.WestSite(WallTile);
         bool riverlandNorth=riverland && RiverlandRims.NorthSite(WallTile);
-        if(back!=null)
-        {
-            if(beachFarm)
-                walkPlan=BeachFarmWalk.Measure(back.LayerWidth,back.LayerHeight,BeachBoard,BackTile,BeachSand,WallTile,DryWalk);
-            else if(farmMap!=null)
-                farmBasin=FarmWalkBasins.Measure(farmMap,back.LayerWidth,back.LayerHeight,BackTile,WallTile,DryWalk);
-        }
+        if(back!=null && beachFarm)
+            walkPlan=BeachFarmWalk.Measure(back.LayerWidth,back.LayerHeight,BeachBoard,BackTile,BeachSand,WallTile,DryWalk);
         int BeachBoard(int x,int y)=>SecondOutdoor(back,x,y);
         static int SecondOutdoor(xTile.Layers.Layer? layer,int x,int y)=>Cell(layer,x,y) is {TileSheet:{SheetWidth:16} sheet} cell &&
             Path.GetFileNameWithoutExtension(sheet.ImageSource.Replace((char)92,'/'))
@@ -516,7 +508,7 @@ internal static partial class MapTerrain
             int northBank=water && !deck && surfaceZ==null && y>0 && !location.Water(x,y-1) &&
                 material==null && waterZ==null?FirstStone(x,y):0;
             int mapIndex=y*back.LayerWidth+x;
-            short? nativeWalk=farmBasin?[mapIndex] is >=0 and short datum?datum:null;
+            short? nativeWalk=null;
             WalkLevels.NativeStair? nativeStair=null;
             WalkLevels.Grade? nativeGrade=islandSouthSteps && nativeCliff?IslandSouthSteps.At(x,y):null;
             if(wizardLoft && dry)
@@ -594,9 +586,6 @@ internal static partial class MapTerrain
                 NorthBank:ShoreCap.NorthBank(northBank)?northBank:0,Molten:molten && !water,
                 NativeWalk:nativeWalk,NativeGrade:nativeGrade,NativeStair:nativeStair,
                 RiverlandRim:RiverlandRims.Tile(x,y,riverlandWest,riverlandNorth),
-                NativeFlat:farmBasin!=null && nativeWalk==0,
-                WildernessRim:wilderness && farmBasin!=null && FarmWalkBasins.RimTile(x,y),
-                WildernessPerimeter:nativeCliff && wildernessPerimeter && WildernessPerimeter.CoversTile(x,y),
                 TownStoneDeck:townDeck && deck,
                 IslandSoutheastCliff:southeast && y*16<IslandSoutheastCliffs.End,
                 CalderaLava:calderaLava,

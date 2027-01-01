@@ -76,7 +76,8 @@ internal static class FinalSurface
             return false;
         }
         int retaining=dry.Count(e=>RetainingEdge(e.X,e.Y,e.South));
-        int turfBreaks=0,capJoints=0;
+        int turfBreaks=0,capJoints=0,turfSamples=0;
+        float maxTurf=0;
         string? firstBreak=null;
         int samples=0,pairs=0,steps=0,westSteps=0;
         var candidates=new Dictionary<(int,int),int>();
@@ -93,6 +94,9 @@ internal static class FinalSurface
                 if(!float.IsFinite(west.Top.Z+west.Bottom.Z+east.Top.Z+east.Bottom.Z))
                     throw new InvalidDataException($"{name} {season} invalid surface at {x},{y}");
                 samples++;
+                float relief=Math.Abs(terrain.Height(i)-bare.Height(i));
+                if(relief>.001f)turfSamples++;
+                maxTurf=Math.Max(maxTurf,relief);
                 void Edge(int dx,int dy)
                 {
                     int a=x+dx,b=y+dy,k=i+dx+dy*width;
@@ -153,7 +157,7 @@ internal static class FinalSurface
             firstTread??=$"{x},{y} at {a.Top.Z} expected {c.A}";
         }
         if(detached>0 || westSteps>0 || !seats || turfBreaks>0 || bus && dry.Length!=retaining)Failures++;
-        return new{name,season,samples,pairs,steps,westSteps,seats,timber,detached,firstTread,turfBreaks,capJoints,firstBreak,
+        return new{name,season,samples,pairs,steps,westSteps,seats,timber,detached,firstTread,turfBreaks,turfSamples,maxTurf,capJoints,firstBreak,
             layered=landscape!=null,rockSteps=landscape?.Conflicts.Length??0,
             drySteps=dry.Length,retaining,dryEdges=dry.Select(e=>$"{e.X},{e.Y} {(e.South?"S":"E")} {e.Step}"),
             largest=candidates.OrderByDescending(k=>k.Value).Take(5).Select(t=>$"{t.Key.Item1},{t.Key.Item2}={t.Value}")};

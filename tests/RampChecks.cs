@@ -219,25 +219,6 @@ internal static class RampChecks
             "the continuous orbit surface preserves the game camera's cliff contacts");
     }
 
-    static void MainFarmBasin(Action<bool,string> check)
-    {
-        int Floor(int x,int y)=>(x,y) switch {(42,29)=>1246,(49,29)=>1277,_=>-1};
-        int Rock(int x,int y)=>(x,y) switch {(10,5)=>493,(16,8)=>518,(49,5)=>545,_=>-1};
-        bool Dry(int x,int y)=>(x,y) is (37,34) or (38,34) or (38,33) or (40,34) or (39,32);
-        var level=FarmWalkBasins.Measure("Maps/Farm_Combat",80,65,Floor,Rock,Dry);
-        check(level!=null && level.Count(z=>z==0)==3 && level[33*80+38]==0 &&
-            level[34*80+40]==-1 && level[32*80+39]==-1,
-            "a guarded native farm basin levels the connected floor without crossing water or diagonal cliff corners");
-        check(FarmWalkBasins.Measure("Maps/Farm_Combat",80,65,Floor,(x,y)=>-1,Dry)==null &&
-            FarmWalkBasins.Measure("Maps/Farm_Combat",80,65,Floor,Rock,(x,y)=>false)==null,
-            "moved native landmarks or a blocked main field leave the inferred farm elevations intact");
-        check(Enumerable.Range(1184,96).All(x=>
-            FarmWalkBasins.EastHeight(x,304,54)==54 && FarmWalkBasins.EastHeight(x,384,54)==0 &&
-            Enumerable.Range(304,80).All(y=>y+1+FarmWalkBasins.EastHeight(x,y+1,54)>=
-                y+FarmWalkBasins.EastHeight(x,y,54)-.001f)),
-            "the calibrated Wilderness rim connects the two levels without folding the painted stone");
-    }
-
     static void SurveyEdges(Action<bool,string> check)
     {
         var b=new TerrainSpriteMap.Builder(80,65);
@@ -270,7 +251,6 @@ internal static class RampChecks
     internal static void Run(Action<bool,string> check)
     {
         SurveyEdges(check);
-        MainFarmBasin(check);
         IslandRuns(check);
         FarmPassages(check);
         BeachFarmLandings(check);

@@ -6,6 +6,34 @@ using StardewPBR;
 // the quadrant test and once per incident view for camera comparisons.
 static class ArchitectureAudit
 {
+    // Keep the native sprite stream and survey capabilities. Hide location
+    // identifiers only at the boundary where map rules become terrain.
+    internal static bool Identity(string path,int w,int h,Terrain named,Terrain anonymous)
+    {
+        int heights=0,support=0,faces=0,water=0,changed=0;
+        float maxDelta=0;
+        string? first=null;
+        for(int y=0;y<h;y++)
+        for(int x=0;x<w;x++)
+        {
+            int i=y*w+x;
+            float dz=Math.Abs(named.Height(i)-anonymous.Height(i));
+            float foot=Math.Abs(named.Support(x,y+1)-anonymous.Support(x,y+1));
+            bool face=named.IsFace(i)!=anonymous.IsFace(i),wet=named.OpenWater(i)!=anonymous.OpenWater(i);
+            if(dz<=.001f && foot<=.001f && !face && !wet)continue;
+            changed++;
+            first??=$"{x},{y}";
+            if(dz>.001f)heights++;
+            if(foot>.001f)support++;
+            if(face)faces++;
+            if(wet)water++;
+            maxDelta=Math.Max(maxDelta,Math.Max(dz,foot));
+        }
+        Console.Error.WriteLine(JsonSerializer.Serialize(new {path,
+            identity=new {samples=w*h,changed,heights,support,faces,water,maxDelta,first}}));
+        return changed==0;
+    }
+
     // Put each board and adjoining wet tile directly on all four
     // capture edges. A normal overlap check skips the camera margins.
     internal static void Crossings(string path,int w,int h,Terrain full,Func<MapWindow,Terrain> build)

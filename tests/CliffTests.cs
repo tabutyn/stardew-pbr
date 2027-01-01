@@ -52,15 +52,6 @@ internal static class CliffTests
             coveInk.IslandSoutheastArch.RoofRow(626)==0 &&
             fittedCove.UnderCliffLip(ray,6) && fittedCove.BlocksFloor(ray,ceiling+1),
             "the authored cove shelf stays level and the painted arch opening sets the height of its shared rock soffit");
-        check(WildernessPerimeter.TryRead(1240,560,out var lowerField) &&
-            lowerField.A==WildernessPerimeter.Lower && lowerField.Center==WildernessPerimeter.Lower &&
-            !WildernessPerimeter.TryRead(1072,736,out _),
-            "the Wilderness perimeter drops outside the farm and preserves the main field");
-        check(new[]{728,849,960,1056,1128,1170,1200,1264}.All(x=>
-            Enumerable.Range(WildernessPerimeter.Top,WildernessPerimeter.Bottom-WildernessPerimeter.Top)
-            .All(y=>!WildernessPerimeter.TryRead(x,y,out var face) || face.A-face.D<=.976f && face.B-face.C<=.976f)),
-            "the Wilderness cliff fit retains a forward projection all the way around the lower field");
-
         OpenTimberFlights(check);
 
         check(Math.Abs(IslandTreehouseArt.SeatedHeight(240)-59.4f)<.001f &&
