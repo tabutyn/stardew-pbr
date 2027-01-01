@@ -507,6 +507,7 @@ internal sealed unsafe partial class ShadowDevice
         double interval=PendingLights || dirtyProbes.Count>0
             ?(start-lastSubmission)*1000.0/System.Diagnostics.Stopwatch.Frequency:0;
         lastSubmission=start;
+        if(PaceVolume)sliceBudget=NextBudget(sliceBudget,interval);
         ReadProbeTime();
         if(active)RefreshChart(data,PatchBudget(interval));
         else

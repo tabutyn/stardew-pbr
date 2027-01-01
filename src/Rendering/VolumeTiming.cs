@@ -26,17 +26,37 @@ internal sealed unsafe partial class ShadowDevice
         returnFramesLeft>0?$"Blend {ReturnFrames-returnFramesLeft} / {ReturnFrames}":
         $"{volumePass+(double)planeRow/Page:0.0} / {GridSteps}";
     internal bool PaceVolume {get;set;}
-    internal static int TraceRows(int page,int start,double msPerRow)
+    double gatherCost;
+    double sliceBudget=4;
+    internal double LastReturnMs {get;private set;}
+    // Direct shadows and one due local update always come first. Only
+    // change how many rows of the pinned global snapshot are submitted.
+    // Hysteresis prevents the presentation clock fighting the GPU clock.
+    internal static double NextBudget(double previous,double interval)
+    {
+        if(interval<=0 || interval>200)return previous;
+        if(interval>18)return Math.Max(4,previous-.5);
+        if(interval<16.8)return Math.Min(5,previous+.125);
+        return previous;
+    }
+    internal static int ReturnRows(int initial,double cost,double budget)
+    {
+        if(cost<=0 || !double.IsFinite(cost))return initial;
+        // Preserve the old minimum throughput of a complete gather.
+        // Headroom may accelerate returns but cannot starve them.
+        return (int)Math.Clamp(Math.Floor(budget/cost),initial,initial*2);
+    }
+    internal static int TraceRows(int page,int start,double msPerRow,double budget=5)
     {
         // Cold start with ~64K directions. Grow gradually on cheap bands.
         double estimate=msPerRow>0?msPerRow:5.0*6*page/65536;
-        int rows=(int)Math.Clamp(Math.Floor(5.0/estimate),1,page);
+        int rows=(int)Math.Clamp(Math.Floor(budget/estimate),1,page);
         return Math.Min(page-start,rows);
     }
     void BeginPlaneTime(int level,int rows)
     {
         if(probeTimer==0)return;
-        if(StartingSweep)gridStarted=Stopwatch.GetTimestamp();
+        if(level>=0 && StartingSweep)gridStarted=Stopwatch.GetTimestamp();
         if(!freeQueries.TryPop(out uint q))
         {
             if(gridQueries.Count>=32)return;
@@ -67,6 +87,12 @@ internal sealed unsafe partial class ShadowDevice
             freeQueries.Push(gridQueries.Dequeue().Query);
             if(stamp.Epoch!=gridEpoch)continue;
             double cost=ns/1e6/stamp.Count;
+            if(stamp.Level<0)
+            {
+                LastReturnMs=ns/1e6;
+                gatherCost=gatherCost==0?cost:Math.Max(.7*gatherCost,.4*gatherCost+.6*cost);
+                continue;
+            }
             ref double previous=ref stripCost[stamp.Level];
             // React faster to a slowdown than a speedup. Empty bands
             // must not immediately drive the next trace to a full page.

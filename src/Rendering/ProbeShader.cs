@@ -178,6 +178,8 @@ vec3 shadeSender(vec3 point,vec3 n,vec3 geometric,vec4 pigment,float metal,float
 uniform sampler2D terrain, paint, outgoing, finishMap, mergedDirection;
 uniform sampler2D frontSamples;
 uniform vec3 frontSize,dirtyMin,dirtyMax;
+uniform vec3 dirtyLamps[16];
+uniform int dirtyCount;
 uniform vec4 gel; // static and moving oblique depth ranges and world dimensions
 // Short-range transmission through colored gel. Illuminate its center
 // from the same shadowed sources, limit scattering to the non-transmitted
@@ -253,8 +255,16 @@ void main() {
         if(site+cell.y*(frontSize.x/4.)>=frontSize.z){MULT=vec4(0.);return;}
         vec2 uv=(vec2(site*4.,cell.y)+.5)/frontSize.xy;
         vec4 p=SAMPLE(frontSamples,uv);
-        if(dirtyMin.x<=dirtyMax.x && p.w!=0. &&
-            (any(lessThan(p.xyz,dirtyMin)) || any(greaterThan(p.xyz,dirtyMax))))discard;
+        if(dirtyCount>=0 && p.w!=0. &&
+            (any(lessThan(p.xyz,dirtyMin)) || any(greaterThan(p.xyz,dirtyMax)))) {
+            bool hit=false;
+            for(int i=0;i<dirtyCount;i++){
+                vec3 d=dirtyLamps[i];
+                vec2 delta=p.xy-d.xy;
+                if(dot(delta,delta)<=d.z*d.z){hit=true;break;}
+            }
+            if(!hit)discard;
+        }
         vec4 dye=SAMPLE(frontSamples,uv+vec2(1./frontSize.x,0.));
         vec4 face=SAMPLE(frontSamples,uv+vec2(2./frontSize.x,0.));
         float owner=SAMPLE(frontSamples,uv+vec2(3./frontSize.x,0.)).y;

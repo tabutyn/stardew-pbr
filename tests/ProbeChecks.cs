@@ -148,10 +148,32 @@ internal static class ProbeChecks
         var firstPose=Enumerable.Range(0,pages.Count).Where(i=>pages.PaintData[i*4].W==2).ToArray();
         var poseData=firstPose.Select(i=>pages.PaintData[i*4]).ToArray();
         int beforeMove=pages.ActiveCount;
+        var cold=new ProbeSolids(sparse,instances,outdoors,new(0,0,16,32));
+        cold.Update(packet);
+        cold.Move(instances,new(0,0,32,32));cold.Update(packet);
+        pages.Prefetch(instances,Vector2.UnitX)!.GetAwaiter().GetResult();
         pages.Move(instances,new(0,0,32,32));pages.Update(packet);
+        check(pages.ImportedStrips==1 && pages.Count==cold.Count &&
+            pages.PaintData.AsSpan(0,4*pages.Count).SequenceEqual(cold.PaintData.AsSpan(0,4*cold.Count)) &&
+            pages.Cells.SequenceEqual(cold.Cells),"a prefetched strip matches cold geometry, voxel chains and retained pose addresses");
         check(firstPose.Length>0 && pages.ActiveCount==beforeMove+256 &&
             firstPose.Select(i=>pages.PaintData[i*4]).SequenceEqual(poseData),
             "an arriving wall keeps existing outdoor actors at their original addresses");
+        var reversed=new ProbeSolids(sparse,instances,outdoors,new(0,0,16,32));
+        reversed.Prefetch(instances,Vector2.UnitX)!.GetAwaiter().GetResult();
+        var different=new ProbeRegion(8,0,24,24);
+        reversed.Move(instances,different);
+        var synchronous=new ProbeSolids(sparse,instances,outdoors,new(0,0,16,32));
+        synchronous.Move(instances,different);
+        check(reversed.ImportedStrips==0 && reversed.Cells.SequenceEqual(synchronous.Cells) &&
+            reversed.PaintData.AsSpan(0,4*reversed.Count).SequenceEqual(synchronous.PaintData.AsSpan(0,4*synchronous.Count)),
+            "a changed zoom bypasses a completed strip of the wrong extent");
+        var pSite=poseData.First();
+        var pointAtPose=new Vector3(pSite.X,pSite.Y,pSite.Z);
+        check(pages.LocalRows(pointAtPose,null,Vector3.Zero)[firstPose.First()/ProbeSolids.Row] &&
+            pages.LocalRows(new(512),pointAtPose,Vector3.Zero)[firstPose.First()/ProbeSolids.Row] &&
+            !pages.LocalRows(new(512),null,Vector3.Zero).Take(pages.Rows).Any(v=>v),
+            "live and retired light blocks select retained pose contacts but skip distant rows");
         for(int j=0;j<4;j++)
         {
             pages.Move(instances,new(16,0,32,32));pages.Update(packet);
@@ -311,6 +333,31 @@ internal static class ProbeChecks
             "camera ring scrolls both axes and preserves actor patch addresses without copying receiver records");
         var aGrid=new ProbeLattice(192,192,0,72,1,true,ProbeQuality.Adaptive);
         var bGrid=new ProbeLattice(192,192,0,72,1,true,ProbeQuality.Adaptive).At(43,21);
+        check(ShadowDevice.ReachesChange(new(10,10,90),-14,new(22,10,0),new(28,12,1)) &&
+            !ShadowDevice.ReachesChange(new(10,10,0),14,new(26,26,0),new(30,30,1)),
+            "swept casters invalidate nearby point and pickup lights but retain distant lights");
+        var overhead=new Emitter(new(48,36,66),Vector3.One,144){Ceiling=true};
+        var secondPanel=overhead with {Point=new(140,36,66)};
+        var hearth=new Emitter(new(23,87,12),Vector3.One,96){Hearth=true};
+        var sources=new List<Emitter>{overhead,hearth,secondPanel};
+        check(ShadowDevice.SamePanels(sources,new(){hearth with {Color=Vector3.UnitX},overhead,secondPanel}) &&
+              ShadowDevice.SamePanels(sources,new(){overhead,secondPanel}),
+            "flicker and removal of a hearth keep local ceiling shadows eligible for reuse");
+        check(!ShadowDevice.SamePanels(sources,new(){overhead}) &&
+              !ShadowDevice.SamePanels(new(){overhead},sources) &&
+              !ShadowDevice.SamePanels(sources,new(){overhead,secondPanel with {Color=Vector3.UnitX}}) &&
+              !ShadowDevice.SamePanels(sources,new(){overhead,overhead}),
+            "adding, removing, tinting or moving a ceiling panel invalidates its cached light");
+        check(ShadowDevice.ReturnStage(false,false)==0 && ShadowDevice.ReturnStage(false,true)==12 &&
+            ShadowDevice.ReturnStage(true,false)==13 && ShadowDevice.ReturnStage(true,true)==14,
+            "local, edited and overlapping surface rows use one schedule");
+        var dependencies=new SurfaceLinks(aGrid,192,192);
+        dependencies.Touch(new(80,80,2),new(81,81,6),1027);
+        check(dependencies.Changes[4*12+4]==new Vector4(3,1,0,0) && dependencies.Changes[0]==default,
+            "a moved occluder invalidates adjacent links without touching the opposite corner");
+        dependencies.Move(new(0,0,160,192),new(0,0,192,192),1028);
+        check(dependencies.Changes[11].X==4 && dependencies.Changes[4*12+4].X==3,
+            "streamed bands invalidate geometry links only within connector reach");
         var blocks=new LocalProbes(aGrid);
         var shifted=new LocalProbes(bGrid);
         Vector3 at=new(86,126,15);
@@ -377,6 +424,15 @@ internal static class ProbeChecks
             ProbeQuality.Standard.PageBytes+ProbeQuality.Standard.HistoryBytes==265814016,
             "texture dimension and memory guards use 64-bit peak sizes including both histories");
 
+        double budget=4;
+        for(int i=0;i<20;i++)budget=ShadowDevice.NextBudget(budget,28);
+        check(budget==4 && ShadowDevice.NextBudget(budget,450)==budget &&
+            ShadowDevice.TraceRows(256,0,1,budget)==4 && ShadowDevice.ReturnRows(16,.5,budget)==16,
+            "late frames bound distant work without starving the next bounce or timing idle gaps");
+        for(int i=0;i<40;i++)budget=ShadowDevice.NextBudget(budget,15);
+        check(budget==5 && ShadowDevice.ReturnRows(16,.01,budget)==32 &&
+            ShadowDevice.ReturnRows(16,0,budget)==16 && ShadowDevice.TraceRows(256,255,1,budget)==1,
+            "recovered cadence raises the row budget and still completes the exact last row");
         check(ShadowDevice.PatchBudget(16.7)==3 && ShadowDevice.PatchBudget(21)==2 &&
             ShadowDevice.PatchBudget(33)==1,"late presentations defer distant patches but keep one update");
         var lattice=new ProbeLattice(160,160,0,48,.57735f,false);
@@ -1482,6 +1538,21 @@ internal static class ProbeChecks
             var rebuiltPanel=PanelFloor();
             check(!beforeMove.SequenceEqual(retainedPanel) && retainedPanel.SequenceEqual(rebuiltPanel),
                 "the moved ceiling shadow matches a full visibility rebuild at every floor pixel");
+            // The hearth changes at the same time as a small diagonal step.
+            // The ceiling pass may skip only rays outside the swept body.
+            var sideStep=new Cutout(123,90,18,27){IsFarmer=true};
+            for(int y=63;y<90;y++)for(int x=114;x<132;x++)sideStep.Paint(x,y,0xffff0000);
+            packet.Begin(testRoom,new[]{sideStep},w,h,default,noonOutside,default,Vector3.UnitZ,true);
+            Array.Copy(original,packet.Data,w*h);
+            packet.Fixtures.Add(new Emitter(new(48,124,12),new(1,.5f,.2f),72){Hearth=true});
+            var mixedLight=PanelFloor();
+            packet.Shadows=false;
+            Draw();
+            packet.Shadows=true;
+            check(!rebuiltPanel.SequenceEqual(mixedLight) && mixedLight.SequenceEqual(PanelFloor()),
+                "a diagonal step with a changing hearth matches full direct lighting at every floor pixel");
+            packet.Begin(testRoom,new[]{movedFarmer},w,h,default,noonOutside,default,Vector3.UnitZ,true);
+            Array.Copy(original,packet.Data,w*h);
             // A changed surface must light nearby floor sites before even one
             // whole-volume return finishes. Force a read of the actual atlas.
             gpu.RequestGrid(ProbeQuality.Adaptive);
@@ -1542,7 +1613,18 @@ internal static class ProbeChecks
             check(hueChange>.0001f && gpu.VolumeIterations==0,
                 $"changing a farmer's coat reaches the existing local floor before the global merge ({hueChange:G4})");
             gpu.SelectSheet(SiteLayer.Ceiling,SiteValue.Incoming,0);
-            for(int i=0;i<2*ProbeQuality.Adaptive.Steps;i++)Draw();
+            int compared=0;
+            gpu.AuditLinks=(masks,cached,reference)=>
+            {
+                for(int j=0;j<masks.Length;j++)
+                {
+                    if(masks[j].X>0 && cached[j].W>0)compared++;
+                    if(cached[j]!=reference[j])throw new Exception($"Link error at {j}: {cached[j]} vs {reference[j]}");
+                }
+            };
+            for(int i=0;i<3*ProbeQuality.Adaptive.Steps && compared==0;i++)Draw();
+            check(compared>0,$"cached and retraced linear light agree on {compared} linked surface sides");
+            check(gpu.LinkPublications>0,"adaptive lighting publishes static link masks with full surface returns");
             check(gpu.VolumeIterations>0 && gpu.LocalCount>0 && gpu.VolumeBytes>LocalProbes.Bytes &&
                 gpu.Picture!.Pixels.Any(p=>p.X>0 && float.IsFinite(p.X)),
                 "the coarse SH9 sweep continues to light the hidden ceiling during local updates");

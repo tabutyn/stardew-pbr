@@ -261,6 +261,8 @@ internal sealed unsafe partial class ShadowDevice
     }
     WeakReference<GpuFrame>? lastField;
     long revision;
+    readonly List<(int X,int Y,int W,int H,int Offset)> strips=new();
+    Receiver[] packedReceivers=Array.Empty<Receiver>();
     void UploadReceivers(GpuFrame data)
     {
         int width=data.Width*Receiver.Texels;
@@ -290,6 +292,12 @@ internal sealed unsafe partial class ShadowDevice
         else Allocate(field,width,data.Rows,false);
         var store=(delegate* unmanaged<uint,int,void>)gl.Get("PixelStorei");
         var send=(delegate* unmanaged<uint,int,int,int,int,int,uint,uint,void*,void>)gl.Get("TexSubImage2D");
+        int packed=0;
+        strips.Clear();
+        // A single orphaned upload feeds all strips. A full rebuild or a
+        // large dirty area goes straight from the original CPU cache.
+        int budget=(4<<20)/sizeof(Receiver);
+        if(!full && packedReceivers.Length==0)packedReceivers=new Receiver[budget];
         store(0x0CF2,width);
         // The CPU cache is circular. Split a dirty rectangle only where
         // it wraps. Keep the GPU texture in camera order for all shaders.
@@ -304,8 +312,17 @@ internal sealed unsafe partial class ShadowDevice
                 {
                     int sx=y<data.Height?(x+i+data.HeadX)%data.Width:x+i;
                     int cols=Math.Min(w-i,data.Width-sx);
-                    send(Texture,0,(x+i)*Receiver.Texels,y,cols*Receiver.Texels,rows,RGBA,Float,
-                        origin+sy*data.Width+sx);
+                    var first=origin+sy*data.Width+sx;
+                    if(!full && packed+cols*rows<=budget)
+                    {
+                        strips.Add((x+i,y,cols,rows,packed));
+                        for(int r=0;r<rows;r++)
+                        {
+                            new ReadOnlySpan<Receiver>(first+r*data.Width,cols).CopyTo(packedReceivers.AsSpan(packed));
+                            packed+=cols;
+                        }
+                    }
+                    else send(Texture,0,(x+i)*Receiver.Texels,y,cols*Receiver.Texels,rows,RGBA,Float,first);
                     i+=cols;
                 }
                 h-=rows;y+=rows;
@@ -332,8 +349,7 @@ internal sealed unsafe partial class ShadowDevice
                 if(data.Patch is { } patch)
                 {
                     int x=patch.X,cols=patch.Width/4,rows=patch.Height/4;
-                    send(Texture,0,x*Receiver.Texels,data.Height,cols*Receiver.Texels,rows,RGBA,Float,
-                        pixels+data.Height*data.Width+x);
+                    Send(pixels,x,data.Height,cols,rows);
                     TransferBytes+=(long)rows*cols*sizeof(Receiver);
                 }
             }
@@ -348,6 +364,19 @@ internal sealed unsafe partial class ShadowDevice
             }
         }
         store(0x0CF2,0);
+        if(packed>0)
+        {
+            if(staging==0){uint id;generate(1,&id);staging=id;}
+            bind(UnpackBuffer,staging);
+            try
+            {
+                stagingPeak=Math.Max(stagingPeak,packed*sizeof(Receiver));
+                fixed(Receiver* p=packedReceivers)upload(UnpackBuffer,packed*sizeof(Receiver),p,0x88E0);
+                foreach(var (x,y,w,h,offset) in strips)
+                    send(Texture,0,x*Receiver.Texels,y,w*Receiver.Texels,h,RGBA,Float,(void*)(offset*sizeof(Receiver)));
+            }
+            finally {bind(UnpackBuffer,0);}
+        }
         if(lastField==null)lastField=new(data);
         else lastField.SetTarget(data);
         revision=data.Revision;
