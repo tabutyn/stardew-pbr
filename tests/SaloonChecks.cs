@@ -51,6 +51,13 @@ internal static class SaloonChecks
             "staggered covers and the diagonal open spine retain their distinct painted outlines");
         check(Outline(Design.RoomElixirs)==102 && Outline(Design.RoomBlueBottles)==102 &&
             Outline(Design.RoomFlask)==51,"paired bottles keep both offset corks, shoulders and bases");
+        var glass=Builder.Make(Design.RoomDamagedDisplay,144,80,16).WorldFaces;
+        check(Outline(Design.RoomDamagedDisplay)==7232 && Outline(Design.RoomEnamelBin)==1000 &&
+            glass.Count(f=>!f.CastsShadow)>24 && glass.Any(f=>f.CastsShadow),
+            "the broken cabinets retain their damaged lip, both sections of glass and an opaque shelf");
+        check(Outline(Design.RoomWreckLeft)==1545 && Outline(Design.RoomWreckRight)==2782 &&
+            Outline(Design.RoomWreckFront)==1102 && Outline(Design.RoomWreckLong)==2206,
+            "damaged racks retain their stepped ends across repeated shelf stamps and both counter widths");
         var layout=Builder.LibraryLayout(64,64,14);
         var paint=new BookcaseArt(layout,(x,y)=>x<3?0xff000000:0xff123456);
         check(paint.Bay(14,32)==-1 && paint.Bay(17,48)>=0 && paint.Contents(14,64-2-22) &&

@@ -10,12 +10,12 @@ internal static class RoomBorder
     internal enum Joint
     {
         Header, Partition, Shoulder, Left, Right, BendLeft, BendRight, Turn,
-        RailLeft, RailRight, OffsetLeft, OffsetRight, Sill, EndLeft, EndRight, ExitLeft, ExitRight, Jamb, Return, Tip, Straight
+        RailLeft, RailRight, OffsetLeft, OffsetRight, Sill, EndLeft, EndRight, ExitLeft, ExitRight, Jamb, Return, Tip, Straight, Infill
     }
-    internal readonly record struct Part(Joint Joint,int South=8,int Shadow=0,int Rise=Height,int CapDepth=16,bool Opposing=false);
+    internal readonly record struct Part(Joint Joint,int South=8,int Shadow=0,int Rise=Height,int CapDepth=16,bool Opposing=false,bool Reused=false);
     // A mural includes trim directly in the background. Its blocked
     // copies on Buildings only repeat selected parts of the contour.
-    internal static bool Embedded(RoomKey key)=>key is {Sheet:"island_hut_tilesheet",Columns:16} ||
+    internal static bool Embedded(RoomKey key)=>key is {Sheet:"island_hut_tilesheet",Columns:16} or {Sheet:"jojaruins_tilesheet",Columns:16} ||
         key is {Sheet:"island_tilesheet_1",Columns:32} && Find(key)!=null;
 
     // Swatches run from ceiling to floor. Both widths are measured
@@ -25,6 +25,7 @@ internal static class RoomBorder
     static readonly Swatch[] Cabin={new(1563,0,7),new(1595,0,7),new(1627,0,7)};
     static readonly Swatch[] Pier={new(16,0,16),new(26,0,16),new(33,0,16,9)};
     static readonly Swatch[] Mosaic={new(6,0,16,8,8),new(21,0,16),new(36,0,16)};
+    static readonly Swatch[] Masonry={new(103,1,14),new(119,1,14),new(119,1,14)};
     static readonly Swatch[] Plaster={new(0,0,6),new(16,0,5),new(38,4,7)};
     static readonly Swatch[] Panels={new(12,1,12),new(15,13,2),new(26,1,14)};
     internal static Swatch[]? Lining(RoomKey key)=>(key.Sheet,key.Columns) switch {
@@ -33,6 +34,7 @@ internal static class RoomBorder
         ("darkroom_tiles",7)=>Panels,
         ("bathhouse_tiles",15)=>Mosaic,
         ("movietheater_tilesheet",16)=>Plaster,
+        ("jojaruins_tilesheet",16)=>Masonry,
         _=>Draft(key)>0?Pier:null
     };
 
@@ -41,6 +43,11 @@ internal static class RoomBorder
     internal static int Draft(RoomKey key)=>key.Dock?-Terrain.DefaultWater:0;
 
     internal static Part? Find(RoomKey key)=>(key.Sheet,key.Columns) switch {
+        ("jojaruins_tilesheet",16)=>key.Tile switch {
+            85=>new(Joint.Left,Reused:true),86=>new(Joint.Header),88=>new(Joint.Right,Reused:true),
+            101=>new(Joint.RailLeft),89=>new(Joint.RailRight),87=>new(Joint.Infill),
+            _=>null
+        },
         ("towninterior",32)=>key.Tile switch {
             1856=>new(Joint.Left),1857=>new(Joint.Header),1858=>new(Joint.Right),
             1859=>new(Joint.ExitLeft,0),1860=>new(Joint.ExitRight,0),
@@ -176,6 +183,11 @@ internal static class RoomBorder
                 176=>x<=14 && (x>=10 || y>=10),
                 _=>!Matte(key,r,g,b)
             };
+        if(key.Sheet=="jojaruins_tilesheet")
+            return key.Tile switch {
+                85=>x>=8 || y>=8,88=>x<8 || y>=8,
+                101 or 87=>x>=8,89=>x<8,_=>y>=8
+            };
         if(!Embedded(key))return !Matte(key,r,g,b);
         if(key.Sheet=="island_tilesheet_1")
             return key.Tile switch {
@@ -201,6 +213,7 @@ internal static class RoomBorder
     // An elbow returning to the next room continues a rail up to
     // the rear plane. A near sill only moves by its painted width.
     static Board Socket(Part part,bool rail,bool low)=>part.Joint switch {
+        Joint.Infill=>new(0,0,false),
         Joint.Header or Joint.Partition=>new(part.Rise+part.Shadow,0,true),
         Joint.Left or Joint.Right or Joint.Shoulder or Joint.BendLeft or Joint.BendRight or Joint.Turn=>new(part.Rise,0,false),
         Joint.Return=>new(Height,low?part.South-Height:0,true),
@@ -227,6 +240,7 @@ internal static class RoomBorder
 
     static IEnumerable<Board> Options(Part part)=>
         new[]{Socket(part,false,false),Socket(part,true,false),Socket(part,true,true)}
+            .Concat(part.Reused?new Board[]{new(0,0,false)}:Array.Empty<Board>())
             .Concat(part.Joint is Joint.EndLeft or Joint.EndRight
                 ?new Board[]{new(part.Rise,0,true)}:Array.Empty<Board>())
             .Concat(part.Joint is Joint.RailLeft or Joint.RailRight or Joint.ExitLeft or Joint.ExitRight
@@ -239,6 +253,28 @@ internal static class RoomBorder
         for(int x=0;x<width;x++)
             if(tile(x,y) is { } key && Find(key) is { } part)stamps[(x,y)]=(key,part);
         Joint? At(int x,int y)=>stamps.TryGetValue((x,y),out var s)?s.Part.Joint:null;
+        // Some drawings reuse a corner and one strip to shade the
+        // inside of a straight rail. A continuous rail takes precedence
+        // when the strip does not connect to another header or elbow.
+        foreach(var ((x,y),(key,part)) in stamps.ToArray())
+        {
+            if(!part.Reused)continue;
+            int dx=part.Joint==Joint.Left?1:-1;
+            var side=dx==1?Joint.RailLeft:Joint.RailRight;
+            if(At(x,y+1)!=side || At(x+dx,y)!=Joint.Header || At(x+2*dx,y)!=null)continue;
+            if(At(x,y-1)!=side && !(At(x,y-1)==Joint.Infill && At(x,y-2)==side))continue;
+            stamps.Remove((x+dx,y));
+            stamps[(x,y)]=(key,part with {Joint=side});
+        }
+        // A dark field is only structural where both ends of a
+        // broken rail agree on the direction through it.
+        foreach(var ((x,y),(key,part)) in stamps.ToArray())
+        {
+            if(part.Joint!=Joint.Infill)continue;
+            if(At(x,y-1) is { } side && side is Joint.RailLeft or Joint.RailRight && At(x,y+1)==side)
+                stamps[(x,y)]=(key,part with {Joint=side});
+            else stamps.Remove((x,y));
+        }
         // An end block between a descending rail and a second row of
         // headers is a high return. The same ornament also ends low sills.
         foreach(var p in stamps.Keys.ToArray())

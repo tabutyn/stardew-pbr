@@ -244,6 +244,17 @@ internal static class PerimeterChecks
         check(foot.Min(f=>Math.Min(f.A.Z,Math.Min(f.B.Z,f.C.Z)))==Terrain.DefaultWater &&
             foot.Max(f=>Math.Max(f.A.Z,Math.Max(f.B.Z,f.C.Z)))==41,
             "waterfront boards keep their ceiling level while reaching below the deck to the water");
+        RoomKey Masonry(int tile)=>new("jojaruins_tilesheet",16,tile);
+        var returnRail=RoomBorder.Read(9,12,(x,y)=>(x,y) switch {
+            (1,1 or 7)=>Masonry(85),(2 or 3,1) or (2,7)=>Masonry(86),(4,1)=>Masonry(88),
+            (1,6) or (5,8)=>Masonry(87),(1,>=2 and <=8)=>Masonry(101),
+            _=>null
+        })!;
+        check(returnRail.Caps[(1,1)].Trim.Timber is {Offset:48} &&
+            returnRail.Caps[(1,6)].Trim.Timber is {Offset:0} &&
+            returnRail.Caps[(1,7)].Trim.Timber is {Offset:0} &&
+            !returnRail.Caps.ContainsKey((2,7)) && !returnRail.Caps.ContainsKey((5,8)),
+            "the short shadow repeated inside a rail keeps both rail sockets without promoting loose dark tiles");
         RoomKey Jewel(int tile)=>new("deserttiles",16,tile);
         var turn=RoomBorder.Read(10,12,(x,y)=>(x,y) switch {
             (1 or 2,1)=>Jewel(329),(3,1)=>Jewel(330),(3,2 or 3)=>Jewel(346),
@@ -441,7 +452,7 @@ internal static class PerimeterChecks
             for(int x=0;x<profile.Width;x++)
             {
                 int id=profile.Stamp(x/16,y/16),stride=profile.Origin!.Value.Columns;
-                bool ink=profile.Owns(id%stride*16+x%16,id/stride*16+y%16);
+                bool ink=id>=0 && profile.Owns(id%stride*16+x%16,id/stride*16+y%16);
                 match&=ink==shape.Hit(x,y,out _,out _) && ink==profile.Motif!.Owns(x,y);
             }
             check(match,$"{profile.Id} owns exactly its painted silhouette within the shared drawing");

@@ -429,6 +429,19 @@ internal static partial class RoomFinish
             case Design.RoomParchment:
                 // Read the writing on the upper face, even along the curl.
                 return normal.Z>0?0:Ink(7,10);
+            case Design.RoomDamagedDisplay:
+                return DisplayPaint(art,x,d,z,front,top);
+            case Design.RoomWreckFront:
+            case Design.RoomWreckLong:
+                if(top)return Ink(x,z>=13?Math.Clamp(17-d,10,16):29);
+                return Ink(front?x:2,z>=12?17:31-z);
+            case Design.RoomWreckLeft:
+            case Design.RoomWreckRight:
+                if(x is >=10 and <22)return Ink(top?x:12,top?Math.Clamp(art.Height-17-d,20,art.Height-17):art.Height-1-z);
+                return Ink(x,top?Math.Clamp(art.Height-17-d,21,art.Height-17):art.Height-1-2*z);
+            case Design.RoomEnamelBin:
+                if(top)return Ink(Math.Clamp(x,6,25),z>=9?2:12);
+                return Ink(Math.Clamp(x,1,30),z>13?20:Math.Clamp(31-z,22,31));
             case Design.RoomConsoleDesk:
                 if(z<8)return Ink(x<32?10:62,31-z);
                 if(z<10 && !top)return Ink(x,31-z);

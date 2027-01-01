@@ -70,12 +70,14 @@ internal sealed record RoomDrawing(Design Model,int Columns,params int[] Tiles)
     static readonly RoomDrawing[] Stage={
         Crown(new("mermaid_house_tiles",9,0),9,7,4,new(96,112),(11,80),(30,61),(114,61),(133,80))
     };
+    static readonly RoomDrawing[] Damaged={Motif(Design.RoomDamagedDisplay)};
     static readonly RoomDrawing[] Lobby={Motif(Design.RoomPrizeMachine),Motif(Design.RoomLounge)};
     static readonly RoomDrawing[] Prints={Motif(Design.RoomPrintBaths),Motif(Design.RoomEnlarger)};
     static readonly RoomDrawing[] Wharf={Motif(Design.RoomTicketMachine)};
     static readonly RoomDrawing[] Bamboo={Motif(Design.RoomWindowLadder),Motif(Design.RoomReedJar),Motif(Design.RoomOchreJar)};
     internal static RoomDrawing[]? For(string sheet,int columns)=>(sheet,columns) switch {
         ("towninterior",32)=>Canvas,
+        ("jojaruins_tilesheet",16)=>Damaged,
         ("qinutroom_tilesheet",14)=>Monitors,
         ("masterycavetilesheet",15)=>Relief,
         ("mermaid_house_tiles",9)=>Stage,
