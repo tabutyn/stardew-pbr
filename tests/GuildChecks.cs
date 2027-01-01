@@ -70,6 +70,16 @@ internal static class GuildChecks
             "both casks have recessed plank heads, raised rims and distinct rounded feet");
         static int Area(Structure solid)=>Enumerable.Range(0,solid.Height).Sum(y=>
             Enumerable.Range(0,solid.Width).Count(x=>solid.Hit(x,y,out _,out _)));
+        var bundles=Builder.Stamps[new("towninterior",32,865)].ToArray();
+        var bound=Builder.Make(Design.RoomBoundLogs,16,32,8);
+        var loose=Builder.Make(Design.RoomSplitLogs,16,32,8);
+        check(bundles.Length==2 && bundles.Select(p=>p.Stamp(0,1)).OrderBy(t=>t).SequenceEqual(new[]{896,897}) &&
+              bundles.All(p=>p.Freestanding && p.Height==32),
+            "the two source stacks share a top stamp and each requires its own lower drawing");
+        check(Area(bound)==228 && Area(loose)==228 && !bound.Hit(6,31,out _,out _) &&
+              loose.Hit(7,13,out _,out _) && bound.Column(8,4)>loose.Column(8,4) &&
+              loose.Column(8,4)>loose.Column(3,4),
+            "the six split ends preserve the foot notches and upper outline with a raised tie only on the bound stack");
         var bin=Builder.Make(Design.RoomWasteBin,16,32,12);
         var steel=Builder.Make(Design.RoomSteelKeg,16,32,12);
         check(Area(cask)==671 && Area(keg)==405 && Area(bin)==242 && Area(steel)==226 &&

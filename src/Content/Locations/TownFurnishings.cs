@@ -304,6 +304,15 @@ internal static class RoomFinish
         uint Ink(int i,int j)=>art.Pixel(art.X-art.Width/2+i,art.Y-art.Height+j);
         switch(design)
         {
+            case Design.RoomBoundLogs:
+            case Design.RoomSplitLogs:
+                if(Math.Abs(normal.Y)>.95f)
+                    return Ink(Math.Clamp(x,2,13),Math.Clamp(31-z,20,30));
+                if(design==Design.RoomBoundLogs && d is 1 or 3)
+                    return Ink(normal.Z>.7f?8:4,normal.X>.25f?19:17);
+                // The bark on the uncovered end of the long billet
+                // provides the clean longitudinal grain for both sets.
+                return Ink(normal.Z<0?5:normal.X>.25f?6:normal.X<-.25f?7:6+x%4,d>=6?15:14);
             case Design.RoomKeg:
             case Design.RoomCask:
                 return CooperagePaint.Sample(art,point,design==Design.RoomCask);

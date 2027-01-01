@@ -139,6 +139,8 @@ internal sealed partial class Builder
         Town(Design.RoomRadio,512,1,1,8,b=>b.Tuner(),tabletop:true),
         Town(Design.RoomLamp,480,1,1,9,b=>b.TableLamp(),tabletop:true),
         Town(Design.RoomSprout,513,1,1,9,b=>b.SaplingPot(),tabletop:true),
+        Town(Design.RoomBoundLogs,865,1,2,8,b=>b.Firewood(true)) with {Pattern=new[]{865,896},Freestanding=true},
+        Town(Design.RoomSplitLogs,865,1,2,8,b=>b.Firewood(false)) with {Freestanding=true},
         Town(Design.RoomWasteBin,463,1,2,12,b=>b.WasteBin()) with {Freestanding=true},
         Town(Design.RoomSteelKeg,1322,1,2,12,b=>b.SteelKeg()) with {Freestanding=true},
         Town(Design.RoomKeg,1335,1,2,16,b=>b.Cooperage(false)) with {Freestanding=true},

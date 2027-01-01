@@ -170,7 +170,7 @@ internal enum Design
     RoomCanisters, RoomPlate, RoomMug, RoomNightstand, RoomRadio, RoomSprout, RoomLamp, RoomWasteBin,
     RoomPineBookcase, RoomTallPineBookcase, RoomOakBookcase, RoomAmberBooks, RoomRedBooks, RoomGreenVolume,
     RoomArcaneBooks, RoomElixirs, RoomBlueBottles, RoomFlask, RoomRedPlanter, RoomLetter, RoomSteelKeg,
-    RoomWallBooks, RoomWallVials,
+    RoomWallBooks, RoomWallVials, RoomBoundLogs, RoomSplitLogs,
 }
 
 internal static class Designs
