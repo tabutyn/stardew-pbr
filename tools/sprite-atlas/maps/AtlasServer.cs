@@ -10,7 +10,7 @@ internal partial class Survey
     sealed record ViewRequest(string Map,int Season,Dictionary<string,string> Changes,
         int Width,int Height,float X,float Y,float? Z,float AnchorX,float AnchorY,
         float Zoom,float Yaw,float Pitch,bool Plain,bool Rebuild,int? TileX,int? TileY,string? Layer=null,bool TerrainOnly=false,
-        TerrainSculpt? Draft=null,bool Solo=false,SpritePattern? Pattern=null);
+        TerrainSculpt? Draft=null,bool Solo=false,SpritePattern? Pattern=null,bool Thumbnail=false);
     sealed record PickRequest(long Frame,int X,int Y);
     static readonly JsonSerializerOptions web=new(JsonSerializerDefaults.Web);
 
@@ -20,6 +20,24 @@ internal partial class Survey
         string? signature;
         Camera? camera;
         long frame,build;
+
+        // The HTTP loop finishes its write before the next request. WebKit
+        // copies the reply before releasing its queue. Keep one small drag
+        // frame and one settled frame per session, independent of map count.
+        sealed class Buffers(int count,int stride)
+        {
+            internal readonly uint[] Pixels=new uint[count];
+            internal readonly float[] Depth=new float[count];
+            internal readonly byte[] Packet=new byte[count*stride];
+        }
+        Buffers? drag,settled,thumbnail;
+        Buffers Acquire(int count,int stride,bool preview)
+        {
+            ref var slot=ref (preview?ref thumbnail:ref (count<=560*560?ref drag:ref settled));
+            if(slot==null || slot.Pixels.Length!=count || slot.Packet.Length!=count*stride)
+                slot=new(count,stride);
+            return slot;
+        }
 
         internal byte[] Render(ViewRequest v,WebHeaderCollection headers,bool owners=false)
         {
@@ -31,6 +49,8 @@ internal partial class Survey
                 Math.Abs(v.AnchorX)>100000 || Math.Abs(v.AnchorY)>100000 ||
                 !float.IsFinite(v.X+v.Y+(v.Z??0)+v.AnchorX+v.AnchorY+v.Zoom+v.Yaw+v.Pitch))
                 throw new InvalidDataException();
+            if(v.Thumbnail && (!v.Solo || v.Pattern!=null || v.Draft!=null || v.TileX==null || v.TileY==null || v.Layer==null))
+                throw new InvalidDataException("Invalid thumbnail");
             sculpts.Refresh();
             patterns.Refresh();
             string next=JsonSerializer.Serialize(new {path,v.Season,v.Changes,sculpts.Version,v.Draft,library=patterns.Version,v.Pattern});
@@ -61,8 +81,18 @@ internal partial class Survey
                 headers["X-Pattern"]=Uri.EscapeDataString(match.Stamp.Drawing.Id);
                 headers["X-Triangles"]=((range.End-range.Start)*2).ToString();
             }
-            var pixels=new uint[v.Width*v.Height];
-            camera=scene.Render(v,pixels);
+            var targets=Acquire(v.Width*v.Height,v.Draft==null?4:6,v.Thumbnail);
+            var pixels=targets.Pixels;
+            // The inspector uses the published map, never a second solve of
+            // the same library. Leave the main view and its pick depth intact.
+            if(v.Thumbnail)
+            {
+                var model=scene.Render(v,pixels,targets.Depth);
+                return scene.BrushFrame(model,v,pixels,headers,targets.Packet);
+            }
+            // A failed render must never leave a pick pointing at reused depth.
+            camera=null;
+            camera=scene.Render(v,pixels,targets.Depth);
             var center=camera.CenterPoint();
             headers["X-Center"]=JsonSerializer.Serialize(new[]{center.X,center.Y-center.Z,center.Z});
             headers["X-Frame"]=(++frame).ToString();
@@ -70,8 +100,9 @@ internal partial class Survey
             headers["X-Patches"]=scene.Mesh.Ground.Count.ToString();
             int x=Math.Clamp((int)v.X,0,scene.Scene.W-1),y=Math.Clamp((int)v.Y,0,scene.Scene.H-1);
             headers["X-Z"]=(v.Z??scene.Scene.Height[y*scene.Scene.W+x]).ToString(System.Globalization.CultureInfo.InvariantCulture);
-            return v.Draft!=null?scene.BrushFrame(camera,v,pixels,headers):
-                MemoryMarshal.AsBytes(pixels.AsSpan()).ToArray();
+            if(v.Draft!=null)return scene.BrushFrame(camera,v,pixels,headers,targets.Packet);
+            MemoryMarshal.AsBytes(pixels.AsSpan()).CopyTo(targets.Packet);
+            return targets.Packet;
         }
 
         // The connected solve can change neighbors too. Return its actual

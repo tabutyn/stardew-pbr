@@ -255,22 +255,28 @@ internal partial class Survey
                 if(u<0 || u>=16 || t<0 || t>=16)return false;
                 return v.Layer==null || Layer(left+(int)u,top+(int)t)==v.Layer;
             }
-            for(int y=0;y<v.Height;y++)
-            for(int x=0;x<v.Width;x++)
-                if(Inside(x,y) && !(Inside(x-1,y) && Inside(x+1,y) && Inside(x,y-1) && Inside(x,y+1)))
-                    pixels[y*v.Width+x]=0xff71e4ff;
+            // Depth is immutable after Draw. Each strip writes its own rows.
+            void Rows(int first,int end)
+            {
+                for(int y=first;y<end;y++)
+                for(int x=0;x<v.Width;x++)
+                    if(Inside(x,y) && !(Inside(x-1,y) && Inside(x+1,y) && Inside(x,y-1) && Inside(x,y+1)))
+                        pixels[y*v.Width+x]=0xff71e4ff;
+            }
+            if(pixels.Length<65536)Rows(0,v.Height);
+            else Parallel.For(0,4,i=>Rows(v.Height*i/4,v.Height*(i+1)/4));
         }
 
         // Use the exact hit from the same frame for paint, including any
         // intervening ground or adjacent cliff. The first plane is RGBA.
         // The second carries texel + 1 and a wire flag. Zero cannot paint.
-        internal byte[] BrushFrame(Camera camera,ViewRequest v,uint[] pixels,System.Net.WebHeaderCollection headers)
+        internal byte[] BrushFrame(Camera camera,ViewRequest v,uint[] pixels,System.Net.WebHeaderCollection headers,byte[] data)
         {
             if(v.TileX is not int tx || v.TileY is not int ty || (uint)tx>=w/16 || (uint)ty>=h/16)
                 throw new InvalidDataException("Missing occurrence");
             int left=16*tx,top=16*ty;
-            var data=new byte[pixels.Length*6];
             var picks=System.Runtime.InteropServices.MemoryMarshal.Cast<byte,ushort>(data.AsSpan(pixels.Length*4));
+            picks.Clear();
             if(headers["X-Pattern"] is { } id)
             {
                 headers["X-Model"]=id;
@@ -320,7 +326,7 @@ internal partial class Survey
                     }
                     int offset=4*((v0+t)*texture.Width+u0+u);
                     pixels[i]=BitConverter.ToUInt32(texture.Bytes,offset);
-                    picks[i]=(ushort)(t*16+u+1);
+                    if(!v.Thumbnail)picks[i]=(ushort)(t*16+u+1);
                 }
                 Buffer.BlockCopy(pixels,0,data,0,pixels.Length*4);
                 return data;
@@ -344,6 +350,7 @@ internal partial class Survey
                 // Sample the native terrain paint with the same source UV.
                 int j=3*((top+(int)t)*w+left+(int)u);
                 pixels[i]=0xff000000u|rgb[j]|((uint)rgb[j+1]<<8)|((uint)rgb[j+2]<<16);
+                if(v.Thumbnail)continue;
                 u-=MathF.Floor(u);t-=MathF.Floor(t);
                 bool wire=Math.Min(Math.Min(u,t),Math.Min(1-u,1-t))<line || Math.Abs(u-t)<line;
                 picks[i]=(ushort)(cell+1+(wire?512:0));
@@ -370,7 +377,7 @@ internal partial class Survey
             return subset;
         }
 
-        internal Camera Render(ViewRequest v,uint[] pixels)
+        internal Camera Render(ViewRequest v,uint[] pixels,float[] depth)
         {
             TerrainPaint(v.TerrainOnly);
             int x=Math.Clamp((int)v.X,0,w-1),y=Math.Clamp((int)v.Y,0,h-1);
@@ -392,7 +399,7 @@ internal partial class Survey
                 }
                 var fit=new OrbitLens(v.Width,v.Height,(lo+hi)*.5f,new(v.AnchorX,v.AnchorY),
                     v.Zoom*22/Math.Max(12,(hi-lo).Length()));
-                var solo=new Camera(w,h,new(v.Yaw,v.Pitch),false,pixels,lens:fit,
+                var solo=new Camera(w,h,new(v.Yaw,v.Pitch),false,pixels,depth,lens:fit,
                     mesh:subset,paint:!v.Plain,calibration:Reconstruction.Game){OnlyGround=true};
                 solo.Draw(Scene);
                 return solo;
@@ -405,15 +412,15 @@ internal partial class Survey
                 var (center,diameter)=draw.Bounds();
                 var framed=new OrbitLens(v.Width,v.Height,center,new(v.AnchorX,v.AnchorY),
                     v.Zoom*Math.Min(1,21/diameter));
-                var single=new Camera(w,h,new(v.Yaw,v.Pitch),false,pixels,lens:framed,
+                var single=new Camera(w,h,new(v.Yaw,v.Pitch),false,pixels,depth,lens:framed,
                     mesh:Mesh,paint:piece.Trim!=null || piece.Role=="Fixture",calibration:Reconstruction.Game){OnlyRoomSprite=draw};
                 single.Draw(Scene);
                 return single;
             }
-            var camera=new Camera(w,h,new(v.Yaw,v.Pitch),false,pixels,lens:lens,
+            var camera=new Camera(w,h,new(v.Yaw,v.Pitch),false,pixels,depth,lens:lens,
                 mesh:v.Solo && v.TileX is int tx && v.TileY is int ty?Isolate(tx*16,ty*16):Mesh,paint:!v.Plain,calibration:Reconstruction.Game){OnlyGround=v.Solo};
             camera.Draw(Scene);
-            if(v.Draft==null && v.Pattern==null)Outline(camera,v,pixels);
+            if(!v.Thumbnail && v.Draft==null && v.Pattern==null)Outline(camera,v,pixels);
             return camera;
         }
     }

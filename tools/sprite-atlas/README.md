@@ -62,6 +62,12 @@ The role file is `~/.local/share/StardewPBR/terrain-roles.json` on Linux, `~/Lib
 
 The scene uses static map layers, first animation frames and the selected season. Save-specific actors and placed objects are outside this terrain view. Run `node check-orbit.cjs` against a running server to check depth picking, mesh reuse, a geometry-only change, rebuild and restoration. For a different port, pass its number after `--serve` and to the check script, then open that port directly.
 
+### Camera performance
+
+Dragging and zooming adapt the sample density to the last frame time. Release the pointer to restore the full image. Painting uses the source pixel picked from the displayed frame. The inspector reads the already assembled map and keeps its depth buffer separate from the main camera.
+
+Run `node bench-orbit.cjs 47831` on an idle local host. It reads the current assignments and replays fixed camera paths on AbandonedJojaMart, FarmHouse1 and Farm. The table reports median and 95th-percentile round trips in milliseconds, including local transport. Compare the pixel and pivot digests on the same platform with identical inputs. Run `node check-orbit.cjs 47831` for selection and brush checks. These tests replace the current inspection camera without saving edits.
+
 ## Shared edits and Git
 
 The iPad and paired desktop reviewers synchronize saved labels, drawing instructions and sculpt edits through a shared private Cloudflare index. Each label, mesh interior, shared edge, corner, floor drawing and connected drawing has its own revision. They rebuild locally from the installed game inputs. Pairing and local setup are covered in the [iPad guide](ipad/README.md). A desktop reviewer checks for remote edits at startup, after saves and every 18 seconds. Open browser tabs follow changes automatically. The browser status button checks immediately or offers a choice if the same item changed on two devices. Finish an open draft before reviewing incoming edits.

@@ -10,6 +10,46 @@ static class OfflineCheck
         string script="""
         window.checkResult='';
         (async()=>{
+          if(MODE==='orbit'){
+            const sleep=ms=>new Promise(resolve=>setTimeout(resolve,ms));
+            const canvas=document.querySelector('#orbit');
+            document.querySelector('#tablet3D').click();
+            while(canvas.hidden||canvas.hasAttribute('aria-busy'))await sleep(50);
+            const rect=canvas.getBoundingClientRect();
+            const pointer=(dx)=>({pointerId:1,button:0,offsetX:rect.width/2+dx,offsetY:rect.height/2});
+            const capture=canvas.setPointerCapture;
+            canvas.setPointerCapture=()=>{};
+            canvas.onpointerdown(pointer(0));
+            canvas.setPointerCapture=capture;
+            const width=canvas.width,start=performance.now();
+            let moving=width,binary=0;
+            const originalFetch=window.fetch;
+            window.fetch=async(...args)=>{
+              const result=await originalFetch(...args);
+              if(String(args[0]).startsWith('atlas-frame:')&&result.ok)binary++;
+              return result;
+            };
+            let last=start,frame=canvas.dataset.frame,intervals=[];
+            while(performance.now()-start<4800){
+              await new Promise(requestAnimationFrame);
+              const now=performance.now();
+              if(frame!==canvas.dataset.frame){
+                moving=canvas.width;frame=canvas.dataset.frame;intervals.push(now-last);last=now;
+              }
+              canvas.onpointermove(pointer(Math.sin((now-start)/800)*180));
+            }
+            const end=performance.now();
+            canvas.onpointerup(pointer(0));
+            while(canvas.hasAttribute('aria-busy')||canvas.width!==width)await sleep(30);
+            window.fetch=originalFetch;
+            if(canvas.hidden||intervals.length<2)throw Error('Camera stalled');
+            if(!binary)throw Error('Binary frame delivery failed');
+            intervals.sort((a,b)=>a-b);
+            window.checkResult='PASS orbit '+JSON.stringify({map:document.querySelector('#map').value,
+              fps:Math.round(10000*intervals.length/(end-start))/10,ms95:intervals[Math.floor(intervals.length*.95)],
+              settled:Math.round(performance.now()-end),width,moving,binary});
+            return;
+          }
           const request=async(path,body={})=>{
             const raw=await webkit.messageHandlers.atlas.postMessage('/'+path+'\n'+JSON.stringify(body));
             const {headers,data}=JSON.parse(raw);

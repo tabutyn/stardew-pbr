@@ -38,11 +38,41 @@ function prep(M){
  M.all=M.names.map((v,l)=>l);M.background=M.all.filter(l=>/^Back\d*$/.test(M.names[l]));M.visible=M.all.filter(l=>/^(Back|Front|AlwaysFront|Buildings)/.test(M.names[l]));
 }
 const deviceBuilder=window.webkit?.messageHandlers?.atlas;
+let binaryFrames=true;
 async function atlasFetch(path,request){
  if(!deviceBuilder)return fetch(path,request);
+ if(path==='/render'&&binaryFrames){
+   const {headers,frame}=JSON.parse(await deviceBuilder.postMessage('/frame\n'+request.body));
+   try{
+     const result=await fetch(frame,{signal:request.signal});
+     if(!result.ok)throw Error('Expired frame');
+     const data=await result.arrayBuffer();
+     return {ok:true,headers:new Headers(headers),arrayBuffer:async()=>data}
+   }catch(error){
+     if(request.signal?.aborted)throw error;
+     // Older WebKit may block cross-scheme reads from a file URL.
+     binaryFrames=false;console.warn('Using compatible frame delivery',error)
+   }
+ }
  const {headers,data,error}=JSON.parse(await deviceBuilder.postMessage(path+'\n'+request.body));
  if(error)throw Error(error);
  return new Response(bytes(data),{headers})
+}
+// During camera motion adapt only sample density. A settled frame always
+// uses the full viewport and the same published geometry, pose and picking.
+function motionBudget(){
+ const sizes=[256,320,400,480,560];
+ let index=deviceBuilder?2:4,fast=0;
+ return {get limit(){return sizes[index]},sample(elapsed){
+   if(elapsed>35){index=Math.max(0,index-1);fast=0}
+   else if(elapsed<15){if(++fast===6){index=Math.min(sizes.length-1,index+1);fast=0}}
+   else fast=0
+ }}
+}
+function present(canvas,image){
+ if(canvas.width!==image.width)canvas.width=image.width;
+ if(canvas.height!==image.height)canvas.height=image.height;
+ ctx(canvas).putImageData(image,0,0)
 }
 const tablet=!!deviceBuilder||matchMedia('(pointer: coarse)').matches;
 document.body.classList.toggle('tablet',tablet);

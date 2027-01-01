@@ -95,6 +95,7 @@ const orbit=await (async()=>{
  await loadRoles(true);
  if(hosted)await sculpt.load();
  window.addEventListener('focus',()=>loadRoles());
+ const motion=motionBudget();
  let pose=null,dragging=null,busy=false,pending=false,force=false,revision=0,highRes;
  function reset(keep){
    receipt.hidden=true;
@@ -140,7 +141,7 @@ const orbit=await (async()=>{
    if(!pose||!S.width||!S.height)return;
    force||=rebuildWorld;pending=true;revision++;
    clearTimeout(highRes);
-   if(moving)highRes=setTimeout(()=>request(),140);
+   if(moving&&!dragging)highRes=setTimeout(()=>request(),140);
    pose.moving=moving;
    $('scale').textContent=Math.round(pose.zoom*100)+'%';
    if(!busy)pump()
@@ -173,7 +174,8 @@ const orbit=await (async()=>{
    while(pose&&pending){
      pending=false;
      const view=pose, stamp=revision, map=m, se=season;
-     const scale=Math.min(1,(view.moving?560:1400)/Math.max(S.width,S.height));
+     const moving=view.moving,start=performance.now();
+     const scale=Math.min(1,(moving?motion.limit:1400)/Math.max(S.width,S.height));
      const width=Math.max(1,Math.round(S.width*scale)),height=Math.max(1,Math.round(S.height*scale));
      const [tileX,tileY]=sel?pos(sel.k):[];
      const req={tileX,tileY,layer:sel?lname(sel.k):null,map:m.n,season,width,height,x:view.x,y:view.y,z:view.z,
@@ -192,8 +194,8 @@ const orbit=await (async()=>{
          const [x,y,z]=JSON.parse(r.headers.get('X-Center'));
          Object.assign(view,{x,y,z,ax:S.width/2,ay:S.height/2})
        }
-       canvas.width=width;canvas.height=height;
-       ctx(canvas).putImageData(new ImageData(rgba,width,height),0,0);
+       present(canvas,new ImageData(rgba,width,height));
+       if(moving)motion.sample(performance.now()-start);
        canvas.dataset.frame=r.headers.get('X-Frame');
        canvas.dataset.build=r.headers.get('X-Build');
        if(r.headers.has('X-Build-Ms'))canvas.title='';
@@ -243,7 +245,10 @@ const orbit=await (async()=>{
    dragging=null;
    if(d.moved)request();else if(!d.pan)selectSurface(e.offsetX,e.offsetY).catch(console.error)
  };
- canvas.onlostpointercapture=()=>{dragging=null};
+ canvas.onlostpointercapture=()=>{
+   const moved=dragging?.moved;dragging=null;
+   if(moved)request()
+ };
  canvas.onwheel=e=>{e.preventDefault();if(pose)zoomAt(pose.zoom*(e.deltaY<0?1.18:1/1.18),e.offsetX,e.offsetY)};
  $('zoom').addEventListener('click',e=>{
    if(!pose)return;
