@@ -40,6 +40,17 @@ internal static class SaloonChecks
         check(pine.Length==2 && pine[0].Height==64 && pine[0].Stamp(0,2)==609 && pine[0].Stamp(0,3)==641 &&
             pine[1].Height==48 && pine[1].Stamp(0,2)==641 && pine[0].Surface==pine[1].Surface+16,
             "matching pine tops prefer a complete tall case before trying the shorter stack");
+        int Outline(Design id)
+        {
+            var p=Builder.Rooms[id];
+            var item=Builder.Make(id,p.Width,p.Height,p.Depth);
+            return Enumerable.Range(0,p.Width*p.Height).Count(i=>item.Hit(i%p.Width,i/p.Width,out _,out _));
+        }
+        check(Outline(Design.RoomRedBooks)==136 && Outline(Design.RoomAmberBooks)==135 &&
+            Outline(Design.RoomArcaneBooks)==166 && Outline(Design.RoomGreenVolume)==96,
+            "staggered covers and the diagonal open spine retain their distinct painted outlines");
+        check(Outline(Design.RoomElixirs)==102 && Outline(Design.RoomBlueBottles)==102 &&
+            Outline(Design.RoomFlask)==51,"paired bottles keep both offset corks, shoulders and bases");
         var layout=Builder.LibraryLayout(64,64,14);
         var paint=new BookcaseArt(layout,(x,y)=>x<3?0xff000000:0xff123456);
         check(paint.Bay(14,32)==-1 && paint.Bay(17,48)>=0 && paint.Contents(14,64-2-22) &&

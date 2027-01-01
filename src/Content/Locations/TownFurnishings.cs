@@ -271,73 +271,86 @@ internal sealed partial class Builder
         Frond(16,(1,9,12,5),(2,9,11,5),(3,8,9,4.5f));
     }
 
-    // The thick book is at opposite ends of the two stacks. Keep the
-    // lips of both covers proud of the pages and stagger the bindings.
-    void BookStack(bool red)
+    // Size each pair of covers separately from the recessed pages.
+    // The lower volumes project one corner further than the other.
+    void BookStack(Design design)
     {
-        void Book(float l,float r,float front,float back,float low,float high)
+        void Book(int l,int r,int front,int back,int low,int high,bool right=false,bool left=false)
         {
-            Box(l,r,front,back,low,low+.3f);
-            Box(l,r,front,back,high-.3f,high);
-            Box(l+.35f,r-.35f,front+.25f,back-.25f,low+.3f,high-.3f);
+            void Cover(float z)
+            {
+                Box(l+(left?1:0),r-(right?1:0),front,back,z,z+.25f);
+                if(left)Box(l,l+1,front,back-1,z,z+.25f);
+                if(right)Box(r-1,r,front+1,back,z,z+.25f);
+            }
+            Cover(low);Cover(high-.25f);
+            Box(l+.375f,r-.375f,front+.375f,back-.375f,low+.25f,high-.25f);
         }
-        if(red)
+        if(design==Design.RoomRedBooks)
         {
-            Book(3,15,3,10,0,2);
+            Book(3,15,3,9,0,2,right:true);
             Book(4,14,3,9,2,4);
-            Book(5,14,3.75f,9,4,5);
+            Book(5,14,4,9,4,5);
             Book(7,13,4,9,5,7);
+        }
+        else if(design==Design.RoomAmberBooks)
+        {
+            Book(2,14,3,9,0,2,right:true,left:true);
+            Book(3,13,3,8,2,5);
+            Book(4,13,4,8,5,6);
+            Book(4,10,5,9,6,7);
         }
         else
         {
-            Book(2,14,3,11,0,2);
-            Book(3,13,3,10,2,5);
-            Book(4,13,4,9,5,6);
-            Book(4,10,5,9,6,7);
+            Book(1,16,3,8,0,2);
+            Book(3,15,3,7,2,4);
+            Book(4,15,4,7,4,6);
+            Book(5,15,5,8,6,7);
+            Book(7,14,5,8,7,8);
         }
     }
 
     void OpenVolume()
     {
-        // The book lies diagonally. Its spine rises above the two
-        // spreading covers. Follow the offset along the back edge.
-        void Leaf(float l,float r,float a,float b)
+        // Each spread bends up at the spine. The rear corners recede
+        // to the left, with a longer right edge on the open cover.
+        Vector3[] Edge(float x,float d)
         {
-            var p=P(l,4,a);var q=P(r,4,b);
-            var s=P(l-2,10,a);var t=P(r-2,10,b);
-            var up=Vector3.UnitZ*1.25f;
+            Vector3 At(float u,float h)=>P(u,d,h);
+            return new[]{At(x,0),At(x+3.5f,.25f),At(x+5.5f,1.375f),At(x+7.5f,.25f),At(x+11,0)};
+        }
+        var front=Edge(3,4);
+        front[0]+=Vector3.UnitX*.125f;
+        front[^1]+=Vector3.UnitX;
+        var back=Edge(.75f,10.5f);
+        back[1]-=Vector3.UnitY*.5f;
+        back[3]-=Vector3.UnitY*.5f;
+        var up=Vector3.UnitZ*1.375f;
+        for(int i=1;i<front.Length;i++)
+        {
+            var p=front[i-1];var q=front[i];var s=back[i-1];var t=back[i];
             Quad(p,q,t,s,-Vector3.UnitZ);Quad(p+up,q+up,t+up,s+up,Vector3.UnitZ);
             Quad(p,q,q+up,p+up,Vector3.UnitY);Quad(s,t,t+up,s+up,-Vector3.UnitY);
-            Quad(p,s,s+up,p+up,-Vector3.UnitX);Quad(q,t,t+up,q+up,Vector3.UnitX);
+            if(i==1)Quad(p,s,s+up,p+up,-Vector3.UnitX);
+            if(i==front.Length-1)Quad(q,t,t+up,q+up,Vector3.UnitX);
         }
-        Leaf(3,9,0,1.5f);Leaf(9,15,1.5f,0);
-    }
-
-    void SpellBooks()
-    {
-        // The green and indigo bindings sit behind the two small bottles.
-        Box(1,16,9,14,0,1);
-        Box(3,16,9,14,1,2);
-        Box(4,15,9,13,2,3);
-        Box(5,15,9.5f,12,3,4);
-        Box(7,14,10,11,4,5);
     }
 
     void CorkBottles(Design design)
     {
-        void Flask(float x,float d,float height,float radius)
+        // The same seven-pixel bottle appears on its own and in pairs,
+        // with each bottle offset in depth on its supporting surface.
+        void Flask(float x,float d)=>Vase(new VesselCourse[]{
+            new(0,x,2.5f,d,2.25f),new(1,x,3.5f,d,2.5f,2.5f),
+            new(2.875f,x,3.5f,d,2.5f,2.5f),new(3.25f,x,2.375f,d,2),
+            new(3.25f,x,2.5f,d,2),new(4,x,2.5f,d,2),
+            new(4,x,1.625f,d,1.5f),new(5,x,1.625f,d,1.5f)},7,16);
+        if(design==Design.RoomFlask)Flask(8.5f,5.375f);
+        else
         {
-            Turn(x,d,3.45f,radius,12,(0,.48f),(.7f,.82f),(2,1),(height-2.5f,1),
-                (height-1.6f,.65f),(height-1.6f,.74f),(height-1,.74f),(height-1,.51f),(height,.51f));
+            Flask(4.5f,6.375f);
+            Flask(12.5f,design==Design.RoomBlueBottles?9.375f:5.375f);
         }
-        if(design==Design.RoomFlask)
-            Vase(new VesselCourse[]{
-                new(0,8.5f,2.5f,5.375f,2.25f),new(1,8.5f,3.625f,5.375f,2.5f),
-                new(2.875f,8.5f,3.625f,5.375f,2.5f),new(3.25f,8.5f,2.375f,5.375f,2),
-                new(3.25f,8.5f,2.5f,5.375f,2),new(4,8.5f,2.5f,5.375f,2),
-                new(4,8.5f,1.625f,5.375f,1.5f),new(5,8.5f,1.625f,5.375f,1.5f)},7,16);
-        else if(design==Design.RoomBlueBottles){Flask(4.5f,7,6,3);Flask(12.5f,10,6,3);}
-        else{Flask(4.5f,6,7,2);Flask(12.5f,5.5f,6.5f,2.5f);}
     }
 
     void LibraryPalm()
@@ -678,14 +691,14 @@ internal static partial class RoomFinish
             case Design.RoomFlask:
                 return Ink(8,z>=4?5:10);
             case Design.RoomElixirs:
-                return Ink(x<8?4:12,z>=5?5:9);
+                return Ink(x<8?4:12,z>=4?5:9);
             case Design.RoomBlueBottles:
-                return Ink(x<8?4:12,(x<8?4:1)+(z>=5?0:4));
+                return Ink(x<8?4:12,(x<8?4:1)+(z>=4?0:4));
             case Design.RoomArcaneBooks:
-                return Ink(8,z switch {0=>10,1=>8,2=>6,3=>5,_=>2});
+                return Ink(Math.Clamp(x,7,13),z switch {<2=>11,<4=>8,<6=>5,6=>3,_=>2});
             case Design.RoomGreenVolume:
-                if(top)return Ink(Math.Clamp(x,4,10),6);
-                return Ink(5,10);
+                if(normal.Z>.65f)return Ink(Math.Clamp(x,3,10),6);
+                return Ink(x<8?4:12,11);
             case Design.RoomRedBooks:
             case Design.RoomAmberBooks:
                 if(front)return 0;
