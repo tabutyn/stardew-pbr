@@ -3,8 +3,9 @@ using xTile.Tiles;
 
 namespace StardewPBR;
 
-// Match native stamps before cropping. Local drawings win over repeating
-// templates. A renovation which changes one member invalidates the match.
+// Every object repeats on its own map. Reserve explicit source locations
+// first so overlapping legacy drawings keep their original placements.
+// A renovation which changes one member invalidates the entire match.
 internal static class PatternLayout
 {
     internal static void Read(WorldGeometry world,xTile.Map map,string name,MapWindow area,
@@ -20,9 +21,17 @@ internal static class PatternLayout
         var back=map.GetLayer("Back");
         var candidates=drawings.Where(d=>d.Steps.Length>0 && (d.Floor ||
             string.Equals(Terrain.MapAsset(name),d.Map,StringComparison.OrdinalIgnoreCase)))
-            .OrderBy(d=>d.Floor).ThenBy(d=>d.Repeat).ThenByDescending(d=>d.Members.Length);
+            .OrderBy(d=>d.Floor).ThenByDescending(d=>d.Members.Length).ThenBy(d=>d.Id,StringComparer.Ordinal);
+        var repeats=new List<Action>();
+        void FinishObjects()
+        {
+            foreach(var repeat in repeats)repeat();
+            repeats.Clear();
+        }
         foreach(var d in candidates)
         {
+            // Claim every matching object before the general floor pass.
+            if(d.Floor && repeats.Count!=0)FinishObjects();
             var first=d.Members[0];
             var layer=map.GetLayer(first.Layer);
             if(layer==null)continue;
@@ -91,12 +100,16 @@ internal static class PatternLayout
                 }
             }
             Try(0,0);
-            if(!d.Repeat)continue;
-            for(int y=0;y<layer.LayerHeight;y++)
-            for(int x=0;x<layer.LayerWidth;x++)
-                if((x!=first.X || y!=first.Y) && layer.Tiles[x,y]?.TileIndex==first.Tile)
-                    Try(x-first.X,y-first.Y);
+            void Repeat()
+            {
+                for(int y=0;y<layer.LayerHeight;y++)
+                for(int x=0;x<layer.LayerWidth;x++)
+                    if((x!=first.X || y!=first.Y) && layer.Tiles[x,y]?.TileIndex==first.Tile)
+                        Try(x-first.X,y-first.Y);
+            }
+            if(d.Floor)Repeat();else repeats.Add(Repeat);
         }
+        FinishObjects();
     }
 }
 

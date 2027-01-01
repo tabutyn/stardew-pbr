@@ -51,17 +51,18 @@ internal sealed record SpritePattern(string Id,string Name,string Map,bool Floor
         }
     }
 
-    // A single lattice spans the complete drawing. Tile (i,j) owns a
-    // 17 by 17 window at (16i,16j), so even a four-way corner has one Z.
+    // A plain stamp needs no control lattice. For sculpted surfaces the
+    // samples describe displacement, independent of the emitted topology.
     // Thin grooves and individual pixel extrusions may split an interior
     // vertex to make a hard step. They never split the tile boundary.
     internal sealed record Grid(int Width,int Height,float[] Z,Dictionary<int,float> Cuts)
     {
         internal int Index(int u,int v)=>v*(Width+1)+u;
+        internal float HeightAt(int u,int v)=>Z.Length==0?0:Z[Index(u,v)];
         internal Vector3 Point(int x,int y,int k)
         {
             int u=x+(k is 1 or 2?1:0),v=y+(k>=2?1:0);
-            float z=Z[Index(u,v)]+Cuts.GetValueOrDefault(4*(y*Width+x)+k);
+            float z=HeightAt(u,v)+Cuts.GetValueOrDefault(4*(y*Width+x)+k);
             return new(u,v+z,z);
         }
     }
@@ -70,6 +71,8 @@ internal sealed record SpritePattern(string Id,string Name,string Map,bool Floor
     {
         Validate();
         int w=Width(),h=Height();
+        if(Steps.All(s=>s.Amount==0 && s.Action is "Raise" or "Top" or "Inset" or "Bulge"))
+            return new(w,h,Array.Empty<float>(),new());
         var z=new float[(w+1)*(h+1)];
         var grid=new Grid(w,h,z,new());
         var touched=new int[z.Length];
@@ -94,6 +97,10 @@ internal sealed record SpritePattern(string Id,string Name,string Map,bool Floor
                 t=Math.Min(t,p[i+1]);b=Math.Max(b,p[i+1]);
             }
             float rad=s.Shape=="Line"?s.Width*.5f:0;
+            if(s.Shape=="Pixels"){r++;b++;}
+            // New edge-aligned seams have their lowest point on the line.
+            // Old half-pixel grooves retain their original cut cells.
+            bool seam=s.Shape=="Line" && rad<=.5f && s.Action=="Inset" && p.All(v=>v==MathF.Truncate(v));
             float angle=s.Action=="Front"?90:s.Action=="Slope"?s.Angle:0;
             float theta=angle*MathF.PI/180;
             // Keep vertical planes exactly vertical, including a long row of joined panels.
@@ -163,6 +170,7 @@ internal sealed record SpritePattern(string Id,string Name,string Map,bool Floor
                             s.Shape=="Line"?rad:Math.Min(r-l,b-t)*.5f),0,1)),
                         _=>lift+(b-v)*slope
                     };
+                    if(seam)weight*=Math.Clamp(Distance(u,v)/rad,0,1);
                     float after=before+(value-before)*weight;
                     if(cut)grid.Cuts[corner]=after-z[i];
                     else z[i]=after;
@@ -178,7 +186,7 @@ internal sealed record SpritePattern(string Id,string Name,string Map,bool Floor
             for(int x=Math.Max(0,(int)(l-rad));x<Math.Min(w,r+rad);x++)
             {
                 float d=Distance(x+.5f,y+.5f);
-                if(d>=0)Pixel(x,y,d);
+                if(d>=0 || seam && d>=-.71f)Pixel(x,y,d);
             }
         }
     }

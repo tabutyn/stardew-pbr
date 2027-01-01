@@ -31,14 +31,14 @@
     layer.framebufferOnly = YES;
     _queue = [gpu newCommandQueue];
     NSString *source = @"#include <metal_stdlib>\nusing namespace metal;\n"
-      "struct Vertex { packed_float3 p; uint ink; float shift; float tone; };"
+      "struct Vertex { packed_float3 p; uint ink; packed_float2 shift; float tone; };"
       "struct Camera { float4 x,y,z,options; };"
       "struct Varying { float4 position [[position]]; float2 uv; uint ink [[flat]]; float tone; };"
       "vertex Varying project(uint id [[vertex_id]], device const Vertex *v [[buffer(0)]],"
       " constant Camera &c [[buffer(1)]]) {"
       " float4 p=float4(float3(v[id].p),1);"
       " return {float4(dot(p,c.x),dot(p,c.y),dot(p,c.z),1),"
-      " float2(p.x,p.y-p.z+v[id].shift),v[id].ink,v[id].tone}; }"
+      " float2(p.x,p.y-p.z)+float2(v[id].shift),v[id].ink,v[id].tone}; }"
       "fragment float4 paint(Varying f [[stage_in]], device const uchar *rgb [[buffer(0)]],"
       " constant Camera &c [[buffer(1)]]) {"
       " if(c.options.z>0) return float4(float3(.91,.98,1.06)*f.tone,1);"
@@ -77,7 +77,7 @@ void atlas_hide(void) { surface.hidden = YES; }
 int atlas_upload(void *vertices, int count, void *rgb, int width, int height) {
     AtlasSurface *s = surface;
     id<MTLDevice> gpu = s.queue.device;
-    s.vertices = [gpu newBufferWithBytes:vertices length:count*24 options:MTLResourceStorageModeShared];
+    s.vertices = [gpu newBufferWithBytes:vertices length:count*28 options:MTLResourceStorageModeShared];
     s.art = [gpu newBufferWithBytes:rgb length:3*width*height options:MTLResourceStorageModeShared];
     s.columns = width; s.rows = height; s.count = count;
     return s.vertices && s.art;

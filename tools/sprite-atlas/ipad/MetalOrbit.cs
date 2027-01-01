@@ -15,7 +15,7 @@ internal partial class Survey
     internal static void SetupMotion(IntPtr page)=>enabled=atlas_setup(page)!=0;
 
     [StructLayout(LayoutKind.Sequential)]
-    readonly record struct Vertex(Vector3 Point,uint Ink,float Shift,float Tone);
+    readonly record struct Vertex(Vector3 Point,uint Ink,Vector2 Shift,float Tone);
     sealed record MotionRequest(long Id,float Left,float Top,float Width,float Height,
         int W,int H,float X,float Y,float? Z,float AnchorX,float AnchorY,float Zoom,float Yaw,float Pitch);
 
@@ -49,7 +49,7 @@ internal partial class Survey
             int estimate=source.OnlyRoomSprite is { } single?single.Faces.Length*3:mesh.Ground.Count*6;
             if(estimate>max)return false;
             var vertices=new List<Vertex>(estimate);
-            void Triangle(Vector3 a,Vector3 b,Vector3 c,Vector3 n,uint ink,float shift)
+            void Triangle(Vector3 a,Vector3 b,Vector3 c,Vector3 n,uint ink,Vector2 shift)
             {
                 if(a==b || a==c || b==c)return;
                 var calibration=Reconstruction.Game;
@@ -61,16 +61,49 @@ internal partial class Survey
             {
                 bool rim=scene.Frame.World.RoomTrim.TryGetValue(owner,out var trim);
                 foreach(var f in faces)
-                    Triangle(f.A+offset,f.B+offset,f.C+offset,f.Normal,0,rim?trim.PaintShift:0);
+                    Triangle(f.A+offset,f.B+offset,f.C+offset,f.Normal,0,new(0,rim?trim.PaintShift:0));
+            }
+            // Pack each distinct drawing once below the native map texture.
+            // A merged panel can cross many colors without adding vertices.
+            var offsets=new Dictionary<PatternStamp,int>();
+            int rows=scene.H;
+            foreach(var item in mesh.PatternPaint.Values)
+            {
+                var stamp=item.Stamp;
+                if(offsets.ContainsKey(stamp))continue;
+                if(stamp.Grid.Width>scene.W || (long)(rows+stamp.Grid.Height)*scene.W>32000000)return false;
+                offsets.Add(stamp,rows);
+                rows+=stamp.Grid.Height;
+            }
+            var rgb=scene.Frame.Rgb;
+            if(offsets.Count>0)
+            {
+                var buffer=new byte[rows*scene.W*3];
+                rgb.CopyTo(buffer,0);
+                foreach(var (stamp,top) in offsets)
+                for(int i=0;i<stamp.Ink.Length;i++)
+                {
+                    int j=3*((top+i/stamp.Grid.Width)*scene.W+i%stamp.Grid.Width);
+                    uint color=stamp.Ink[i];
+                    buffer[j]=(byte)color;buffer[j+1]=(byte)(color>>8);buffer[j+2]=(byte)(color>>16);
+                }
+                rgb=buffer;
             }
             if(source.OnlyRoomSprite is { } room)Solid(room.Faces,room.Offset,room.Owner);
             else
             {
-                foreach(var p in mesh.Ground)
+                for(int i=0;i<mesh.Ground.Count;i++)
                 {
+                    var p=mesh.Ground[i];
                     uint ink=p.FixtureInk!=0?p.FixtureInk:p.Unpainted&&!p.RockSide&&!p.PaintHiddenGround?OrbitArt.UnpaintedBuilding:0;
-                    Triangle(p.A,p.B,p.C,p.N,ink,0);
-                    Triangle(p.A,p.C,p.D,p.N,ink,0);
+                    var shift=Vector2.Zero;
+                    if(p.Authored && mesh.PatternPaint.TryGetValue(i,out var item))
+                    {
+                        shift=new(-16*item.X,offsets[item.Stamp]-16*item.Y);
+                        ink=0;
+                    }
+                    Triangle(p.A,p.B,p.C,p.N,ink,shift);
+                    Triangle(p.A,p.C,p.D,p.N,ink,shift);
                 }
                 if(!source.OnlyGround)
                 {
@@ -85,7 +118,7 @@ internal partial class Survey
                 }
             }
             return vertices.Count>0 && atlas_upload(vertices.ToArray(),vertices.Count,
-                scene.Frame.Rgb,scene.W,scene.H)!=0;
+                rgb,scene.W,rows)!=0;
         }
 
         internal bool Present(MotionRequest r)

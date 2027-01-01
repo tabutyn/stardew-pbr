@@ -204,6 +204,9 @@ Use `dotnet run --project tests/Tests.csproj -c Release -- --gpu-check` in a har
 
 ## Recently merged
 
+- macOS merged [Atlas in-place drawing](tools/sprite-atlas/ipad/README.md#touch-controls) at 2a807efd. Ground and object editing opens in the game camera. New outlines snap to pixel edges. Select a face to set Horizontal or Vertical. Objects repeat on complete map matches. Flat areas can share a single textured quad, with detail at cuts, relief and shared borders. Two editor lights cast shadows on the published ground patches. Native Metal uses simpler shading during motion. Detailed lighting, outlines and depth picking return on release.
+  Installed on the paired iPad with saved roles and the existing drawing byte-identical. AbandonedJojaMart Floor #106 measured 59.6 Metal submissions per second, 17 ms p95 and 344 ms to settle. Browser tests used disposable edits and simulated Pencil and touch. All 93 rooms and fragments matched the scanner, 4,810 member selections and orbit checks passed. All three paired desktop reviewers returned the same room geometry and sync revision. After merging af4730fd, the Release mod built and 3,696 checks in 101 suites passed. Launch Stardew PBR - Latest again to pick up the compiler update. No live game session was started.
+
 - Windows implemented [ceiling shadow reuse and furniture updates](tools/probe-study/README.md#overlapping-ceiling-panels-and-moving-furniture) in f3b8f046 on 239defe5. Walking averaged 16.97 ms over 924 intervals on GTX 1080 with all four panels at 48 samples each. The window still averages 17.28 ms. The 16.67 ms p95 target remains open. Peak lighting allocations increased by 47 MiB.
   Native ceiling lighting and direction matched full tracing on 10,627,028 surface sides across walking, placing, moving and removing a table. All 3,694 Release checks and 16 focused GPU checks passed. Run `--panel-check` to repeat the room tests. The full cross-scene GPU suite was not completed.
 

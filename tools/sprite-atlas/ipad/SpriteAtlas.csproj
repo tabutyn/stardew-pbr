@@ -17,7 +17,8 @@
     <JsonSerializerIsReflectionEnabledByDefault>true</JsonSerializerIsReflectionEnabledByDefault>
     <MtouchUseLlvm>false</MtouchUseLlvm>
     <UseInterpreter>true</UseInterpreter>
-    <MtouchInterpreter>all,-StardewPBR.Core,-CliffAudit,-xTile</MtouchInterpreter>
+    <!-- The depth and light passes use System.Numerics for every visible pixel. -->
+    <MtouchInterpreter>all,-System.Private.CoreLib,-StardewPBR.Core,-CliffAudit,-xTile</MtouchInterpreter>
     <InvariantGlobalization>false</InvariantGlobalization>
     <ValidateXcodeVersion>false</ValidateXcodeVersion>
     <BuildIpa>false</BuildIpa>

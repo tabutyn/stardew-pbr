@@ -23,6 +23,9 @@ internal static class ConnectedCourseChecks
         var cut=Draw(top,new SpritePattern.Step("Line","Inset",new[]{6.5f,.5f,6.5f,15.5f},1,.25f,0,0)).Compile();
         check(cut.Point(6,8,0).Z==1.75f && cut.Point(5,8,1).Z==2 && cut.Point(7,8,0).Z==2,
             "single pixel seam keeps a sharp boundary on both sides");
+        var seam=Draw(top,new SpritePattern.Step("Line","Inset",new[]{6f,2f,6f,12f},1,.5f,0,0)).Compile();
+        check(seam.Point(5,8,1).Z==1.5f && seam.Point(6,8,0).Z==1.5f &&
+            seam.Point(5,8,0).Z==2 && seam.Point(6,8,1).Z==2,"a narrow seam follows the shared edge");
         var wall=top with {Action="Front",Points=new float[]{2,12,12,12,12,16,2,16},Amount=0,Join=true};
         var grid=Draw(top with {Amount=4},wall).Compile();
         check(grid.Point(2,11,3)==grid.Point(2,12,0) && grid.Point(2,12,0).Y==grid.Point(2,15,3).Y &&
@@ -42,7 +45,9 @@ internal static class ConnectedCourseChecks
             Reject(Draw(top) with {Floor=false,Members=new[]{sprite,sprite}}) &&
             Reject(Draw(top with {Angle=float.NaN})),"reject malformed operations and duplicate layer members");
         var group=Draw(top) with {Floor=false,Members=new[]{sprite,sprite with {Layer="Buildings"},sprite with {Y=3}}};
-        check(grid.Z.Length==17*17,"one sprite has 17 by 17 control vertices");
+        check(Draw().Compile().Z.Length==0 && Draw(top with {Amount=0}).Compile().Point(8,8,0)==new Vector3(8,8,0),
+            "a plain surface has no displacement lattice");
+        check(grid.Z.Length==17*17,"sculpting samples a single stamp at pixel corners");
         var panel=top with {Points=new float[]{0,0,16,0,16,16,0,16}};
         var joined=(Draw(panel) with {Floor=false,Members=new[]{sprite,sprite with {X=4}}}).Compile();
         check(joined.Z.Length==33*17 && joined.Point(15,8,1)==joined.Point(16,8,0) && joined.Point(16,8,0).Z==2,

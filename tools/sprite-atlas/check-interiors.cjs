@@ -95,7 +95,28 @@ async function authoring(){
     steps:[{...front,shape:'Line',action:'Inset',points:[3.5,.5,3.5,15.5],amount:.5}]};
   const groove=await render({pattern:floor,tileX:6,tileY:10,solo:true});
   assert.equal(groove.id,floor.id);
-  assert.ok(groove.triangles>512,'groove sides were published');
+  const tile={tileX:6,tileY:10,x:104,y:168,zoom:4,pitch:30,yaw:0,outlineUV:true};
+  const flatStamp={...floor,steps:[{...front,action:'Raise',amount:0}]};
+  const panel=await render({...tile,pattern:flatStamp});
+  assert.equal(panel.triangles,2,'a flat textured tile is one quad');
+  assert.ok(groove.triangles>2 && groove.triangles<512,'preserve groove sides and combine adjacent planes');
+  const pixelCount=base.width*base.height;
+  const source=(b,x,y)=>b.readUInt16LE(4*(pixelCount+y*base.width+x))/128;
+  assert.equal(panel.pixels.length,pixelCount*8);
+  assert(Math.abs(source(panel.pixels,48,48)-8.125)<.01);
+  assert.equal(source(panel.pixels,8,48),65535/128,'a repeated neighbor is outside this selection');
+  const legacy={...flatStamp,floor:false,repeat:false};
+  assert.equal((await render({...tile,tileX:7,pattern:legacy})).id,legacy.id,'objects always repeat at complete matches');
+  const upright={...floor,steps:[{...front,points:[4,4,12,4,12,12,4,12]}]};
+  const dark=await render({...tile,pattern:upright});
+  const lit=await render({...tile,pattern:upright,lights:true});
+  assert(dark.pixels.subarray(pixelCount*4).equals(lit.pixels.subarray(pixelCount*4)),'lights preserve depth picks');
+  assert(!dark.pixels.subarray(0,pixelCount*4).equals(lit.pixels.subarray(0,pixelCount*4)));
+  const clear=await render({...tile,pattern:flatStamp,lights:true});
+  for(const x of [22,74]){
+    const i=4*(48*base.width+x);
+    assert(lit.pixels[i]<clear.pixels[i],'both lamps cast shadows on the floor outside the face');
+  }
   assert.deepEqual(await render({rebuild:true}),native,'discarded drawings leave the original room intact');
   console.log('PASS AbandonedJojaMart wall correction, stacked members, repeat matching and floor relief');
 }
