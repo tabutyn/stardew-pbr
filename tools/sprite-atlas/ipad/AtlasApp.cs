@@ -47,10 +47,10 @@ sealed class Workspace(string cache,string edits) : UIViewController
     void CloudChanged()=>BeginInvokeOnMainThread(()=>page.EvaluateJavaScript("window.refreshAtlas?.()",(_,_)=>{}));
     void SyncNow()
     {
-        if(sync?.HasConflict!=true){sync?.Notify();return;}
-        var alert=UIAlertController.Create("Conflicting edits","Choose which changes to keep for conflicting items. Other edits will merge. Both versions will be archived.",UIAlertControllerStyle.Alert);
-        alert.AddAction(UIAlertAction.Create("Keep iPad changes",UIAlertActionStyle.Default,_=>sync.Resolve(true)));
-        alert.AddAction(UIAlertAction.Create("Keep cloud changes",UIAlertActionStyle.Default,_=>sync.Resolve(false)));
+        if(sync?.Current is not { } conflict){sync?.Notify();return;}
+        var alert=UIAlertController.Create("Resolve this edit",conflict.Description+"\nChoose the version for this item only. Other edits sync independently.",UIAlertControllerStyle.Alert);
+        alert.AddAction(UIAlertAction.Create("Keep iPad changes",UIAlertActionStyle.Default,_=>sync.Resolve(conflict.Id,true)));
+        alert.AddAction(UIAlertAction.Create("Keep cloud changes",UIAlertActionStyle.Default,_=>sync.Resolve(conflict.Id,false)));
         alert.AddAction(UIAlertAction.Create("Later",UIAlertActionStyle.Cancel,null));
         PresentViewController(alert,true,null);
     }

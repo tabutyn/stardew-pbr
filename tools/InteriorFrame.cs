@@ -161,8 +161,9 @@ internal static class InteriorFrame
                 var site=sites.Match(sheet,x,y,left,top,u,v,16,16);
                 if(site is { } shell && (shell.Design==Design.MapWizardRoomRune || IndoorWall.Model(shell.Design)))site=null;
                 var piece=world.RoomTiles[(x,y,key)];
+                if(piece.Correction=="Empty")continue;
                 var border=room.Border(sheet,x,y,u,v);
-                int index=site is { } fixture?Fixture(fixture,art):piece.Standing || piece.Trim!=null?Place(piece):0;
+                int index=site is { } fixture?Fixture(fixture,art):piece.Mounted?Place(piece):0;
                 for(int j=0;j<16;j++)
                 for(int i=0;i<16;i++)
                 {
@@ -185,7 +186,7 @@ internal static class InteriorFrame
                     // unassigned detail in the composite until it has an owner.
                     if(index==0 && (key=="Back" || owners[n]<=1 || border.Underlay))
                         underlay[n]=0xff000000u|(uint)(rgb[3*n]|rgb[3*n+1]<<8|rgb[3*n+2]<<16);
-                    if(color.A<128 && site==null)continue;
+                    if(piece.Correction=="Overlay" || color.A<128 && site==null)continue;
                     int id=index;
                     if(site is { } part)
                     {

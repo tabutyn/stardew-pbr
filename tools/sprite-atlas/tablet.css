@@ -48,3 +48,9 @@ body.tablet{min-width:0;overscroll-behavior:none;-webkit-user-select:none;user-s
  .tablet .sc-right{display:grid;grid-template-columns:180px 1fr;gap:7px}
  .tablet #siteMap{grid-row:1 / span 4}
 }
+
+.tablet .penChoices{width:min(380px,92vw);max-height:70vh;padding:8px;overflow:auto;overscroll-behavior:contain}
+.tablet .penChoices button{display:block;width:100%;text-align:left;padding:12px;margin-bottom:3px;white-space:normal;font-size:16px;min-height:46px}
+.tablet .penChoices button:first-child{position:sticky;top:0;text-align:right;background:#edf5f1}
+.tablet :is(#context,button,select){-webkit-touch-callout:none;touch-action:manipulation}
+.tablet :is(#layer,#assignment,#map,#season,#filter,#place){min-height:44px}

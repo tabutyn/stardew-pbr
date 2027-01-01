@@ -8,6 +8,7 @@ const orbit=await (async()=>{
  function install(snapshot){
    const entries=Object.entries(snapshot);
    if(entries.length===changes.size && entries.every(([id,to])=>changes.get(id)===to))return false;
+   for(const map of maps)delete map.resolved;
    changes.clear();
    for(const [id,to] of entries)changes.set(id,to);
    return true
@@ -31,11 +32,13 @@ const orbit=await (async()=>{
      rebuild.classList.remove('failed')
    }catch(error){console.error(error);rebuild.classList.add('failed')}
  }
+ const roomOptions=['Wall',...roomLabels];
  const roomKey=(f,M,l)=>'room/'+f.c+'/'+M.names[l]+'/'+f.a.toLowerCase()+'#'+f.i;
  function assigned(f,M,l,k){
+   if(M.resolved?.[k])return labels.indexOf(M.resolved[k]);
    if(!changes.size||M.route==='Mine'||!M.visible.includes(l))return null;
    if(M.interior){
-     if(k==null||!['Wall','Floor','Surface'].includes(labels[M.r[l][k%M.N]]))return null;
+     if(k==null||!roomOptions.includes(labels[M.r[l][k%M.N]]))return null;
      const role=changes.get(roomKey(f,M,l));
      return role?labels.indexOf(role):null
    }
@@ -227,7 +230,7 @@ const orbit=await (async()=>{
  canvas.onpointermove=e=>{
    const d=dragging;if(!pose||!d||d.id!==e.pointerId)return;
    const dx=e.offsetX-d.x,dy=e.offsetY-d.y,s=d.start;
-   if(!d.moved&&Math.hypot(dx,dy)<4)return;
+   if(!d.moved&&Math.hypot(dx,dy)<(e.pointerType==='pen'?7:4))return;
    d.moved=true;
    if(d.pan){pose.ax=s.ax+dx;pose.ay=s.ay+dy}
    else{pose.yaw=(s.yaw+.38*dx)%360;pose.pitch=Math.min(90,Math.max(8,s.pitch-.28*dy))}
@@ -278,13 +281,13 @@ const orbit=await (async()=>{
    $('undoRole')?.remove();
    heading.textContent='#'+f.i+' · '+labels[role(k,M)];
    const l=Math.floor(k/M.N);
-   const original=labels[M.r[l][k%M.N]], options=['Wall','Floor','Surface'];
+   const original=labels[M.r[l][k%M.N]], options=roomOptions;
    if(!hosted||animated||!M.interior||!options.includes(original)||!M.visible.includes(l))return;
-   roleMenu(f,roomKey(f,M,l),options,original,true)
+   roleMenu(f,roomKey(f,M,l),options,original,true,M.resolved?.[k])
  }
- function roleMenu(f,source,options,original,room){
+ function roleMenu(f,source,options,original,room,resolved){
    const heading=document.querySelector('.tileTitle h2');
-   const current=changes.get(source)??original;
+   const current=changes.get(source)??resolved??original;
    heading.textContent='#'+f.i+' · ';
    const select=document.createElement('select');
    select.id='assignment';select.setAttribute('aria-label',room?'Interior role':'Terrain role');
@@ -301,7 +304,7 @@ const orbit=await (async()=>{
        const snapshot=await (await post('/role',{sprite:source,before:changes.get(source)??null,after})).json();
        install(snapshot);saved=true;
        redraw();
-       if(room&&!pose&&layer!=='terrain'){
+       if(room&&!pose&&layer!=='terrain'&&!changes.size){
          const result=await post('/terrain',{map:m.n,season,changes:Object.fromEntries(changes),
            width:1,height:1,zoom:1,pitch:30,rebuild:true});
          toast('Rebuilt '+m.n+' · '+result.headers.get('X-Build-Ms')+' ms')
@@ -315,7 +318,7 @@ const orbit=await (async()=>{
      }finally{select.disabled=false;writing=false}
    }
    if(changes.has(source))heading.after(icon('undoRole','Restore original role','M4 10h10a6 6 0 0 1 0 12h-3M10 4l-6 6 6 6',()=>apply(null)));
-   select.onchange=()=>apply(select.value===original?null:select.value);
+   select.onchange=()=>apply(select.value===original && !(resolved && !changes.has(source))?null:select.value);
  }
  function ready(){
    if(!hosted||!location.hash)return;
@@ -332,14 +335,16 @@ const orbit=await (async()=>{
  async function terrain(){
    const ticket=++ownershipRequest;
    delete $('stage').dataset.solving;
-   if(tab||layer!=='terrain'||!hosted)return;
+   if(tab||!hosted||layer!=='terrain'&&!(m.interior&&changes.size))return;
    const map=m;
    $('stage').dataset.solving='1';
    try{
      const data=await (await post('/terrain',{map:map.n,season,changes:Object.fromEntries(changes),
        width:1,height:1,zoom:1,pitch:30})).json();
      if(ticket!==ownershipRequest||map!==m)return;
-     const {tiles,cuts,names}=data.layers;
+     const {tiles,cuts,names,corrections}=data.layers;
+     if(map.interior)map.resolved=corrections;
+     if(layer!=='terrain'){refreshLayer();if(sel)hit(hidx);return}
      if(names.join('|')!==m.names.join('|'))throw Error('Map layers changed. Rescan the Atlas.');
      const native=bytes(tiles);
      map.cuts=new Map(Object.entries(cuts).map(([p,mask])=>[+p,bytes(mask)]));
@@ -350,10 +355,11 @@ const orbit=await (async()=>{
      await syncPlacements(map,String(data.build));
      if(ticket!==ownershipRequest||map!==m)return;
      refreshLayer();
+     if(map.interior&&sel)hit(hidx);
      if(/^#\d+$/.test(location.hash)){
        const id=+location.hash.slice(1);
        history.replaceState(null,'',location.pathname);
-       $('query').value='#'+id;filtered();
+       filtered();
        const entry=shown.find(e=>F[e.f].i===id);
        if(entry){
          // Open an actual occurrence near the middle of the distribution.

@@ -511,7 +511,7 @@ internal sealed partial class Survey : WorldPrimitives
         if(OnlyRoomSprite is { } solo)
         {
             owner=solo.Owner;
-            if(solo.Piece.Role=="Fixture")
+            if(solo.Piece.Role=="Fixture" && !solo.Piece.SingleFixture)
             {
                 var fixture=scene.Proxies[owner];
                 float support=scene.Support(fixture);

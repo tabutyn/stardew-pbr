@@ -409,13 +409,19 @@ internal sealed partial class InteriorBuilder
             }
         }
         JoinLedges();
-        if(choices is {Count:>0} || authoring?.Patterns.Count>0)Correct(choices,authoring);
+        if(choices is {Count:>0} || authoring?.Patterns.Count>0)Correct(choices,authoring,sites);
     }
 
-    // Apply after the native course and ledge solve so a painted toe cannot
-    // silently acquire its old wall again. Other layers keep their own mounts.
-    void Correct(IReadOnlyDictionary<string,string>? choices,WorldGeometry? authoring)
+    // A floor marks the support of this cell. A course inferred from the
+    // header must not keep other paint at this position upright. Explicit
+    // wall assignments, independent trim and authored objects still win.
+    void Correct(IReadOnlyDictionary<string,string>? choices,WorldGeometry? authoring,MapBuildings sites)
     {
+        var released=new HashSet<RoomFixture>();
+        if(choices is {Count:>0})
+            foreach(var part in Pieces)
+                if(part.Fixture is { } fixture && choices.TryGetValue(part.Asset.Key.Assignment(part.Layer),out var role) &&
+                    role!="Fixture" && released.Add(fixture))sites.Release(fixture);
         foreach(var (cell,stack) in pieces)
         {
             bool changed=false;
@@ -429,16 +435,50 @@ internal sealed partial class InteriorBuilder
                     changed=true;
                     continue;
                 }
-                if(choices==null || part.Role is not ("Wall" or "Floor" or "Surface") ||
-                    !choices.TryGetValue(part.Asset.Key.Assignment(part.Layer),out var role))continue;
+                string? role=choices?.GetValueOrDefault(part.Asset.Key.Assignment(part.Layer));
+                bool split=part.Fixture is { } f && released.Contains(f);
+                if(role==null && !split)continue;
+                role??=part.Role;
+                if(role=="Fixture" && part.Fixture!=null && !split)
+                {
+                    stack[i]=part with {Correction=role};
+                    continue;
+                }
                 IndoorWall.Span? course=null;
-                if(role=="Wall")
+                IndoorWall.Trim? trim=null;
+                if(role=="Trim" && part.Asset.Faces.Length>0)
+                    trim=part.Trim??new IndoorWall.Trim(4,false);
+                if(role=="Wall" && part.Asset.Faces.Length>0)
                     course=part.Course??mounts.GetValueOrDefault(cell,
                         new(x*16,y*16,x*16+16,(y+1)*16-part.Asset.Inset));
-                stack[i]=part with {Course=course,Fold=null,Correction=role};
+                stack[i]=part with {Course=course,Trim=trim,Fixture=null,Fold=null,Correction=role};
                 changed=true;
             }
             if(!changed)continue;
+            if(!stack.Any(p=>p.Trim!=null) && borders.Remove(cell))
+            {
+                borderTiles.Remove(cell);
+                Perimeter?.Caps.Remove(cell);
+                Perimeter?.Partitions.Remove(cell);
+                Perimeter?.Thresholds.Remove(cell);
+            }
+            if(stack.Any(p=>p.Correction=="Floor"))
+            {
+                for(int i=0;i<stack.Count;i++)
+                {
+                    var part=stack[i];
+                    if(part.Course==null || part.Correction=="Wall" || part.Trim!=null || part.Fold!=null)continue;
+                    // Keep a fixture's own model. Only its inferred backing
+                    // belongs to the old wall. Loose paint follows the floor.
+                    string? surface=part.Role=="Wall"?(part.Layer=="Back"?"Floor":"Surface"):null;
+                    stack[i]=part with {Course=null,Correction=surface};
+                }
+                if(!stack.Any(p=>p.Standing))
+                {
+                    Perimeter?.Faces.Remove(cell);
+                    Perimeter?.Behind.Remove(cell);
+                }
+            }
             var upright=stack.FirstOrDefault(p=>p.Standing);
             if(upright.Course is { } wall)
             {
@@ -662,7 +702,7 @@ internal sealed partial class InteriorBuilder
         foreach(var ((x,y),list) in pieces)
         foreach(var part in list)
         {
-            if(!part.Standing && part.Trim==null)continue;
+            if(!part.Mounted)continue;
             if(Visible(x,y,part.Trim?.Height??0))place(part);
         }
     }
@@ -721,7 +761,7 @@ internal sealed partial class InteriorBuilder
             if(layer!=null && piece.Layer!=layer)continue;
             // Raw sprite draws have no layer name. Prefer the physical
             // owner over an identical background draw at the same cell.
-            if(piece.Standing || piece.Trim!=null)return piece;
+            if(piece.Mounted)return piece;
             fallback??=piece;
         }
         return fallback;

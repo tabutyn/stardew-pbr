@@ -40,12 +40,12 @@ internal sealed class SpriteAssignments
             if(identity.StartsWith("room/",StringComparison.Ordinal))
             {
                 var parts=identity[..split].Split('/',4);
-                if(parts.Length!=4 || !int.TryParse(parts[1],out int columns) || name is not ("Wall" or "Floor" or "Surface") ||
+                if(parts.Length!=4 || !int.TryParse(parts[1],out int columns) || name is not ("Wall" or "Floor" or "Surface" or "Trim" or "Fixture" or "Overlay" or "Empty") ||
                     !(parts[2].StartsWith("Buildings") || TerrainSpriteMap.Foreground(parts[2]) ||
                         parts[2].StartsWith("Back") && parts[2].Length>=4 && parts[2][4..].All(char.IsDigit)) ||
-                    RoomSprite.Find(new(parts[3],columns,id)) is not {Faces.Length:>0} asset ||
+                    RoomSprite.Find(new(parts[3],columns,id)) is not { } asset ||
                     asset.Key.Assignment(parts[2])!=identity)
-                    throw new InvalidDataException("Expected a solid interior sprite and its source layer.");
+                    throw new InvalidDataException("Expected a registered interior sprite and its source layer.");
                 continue;
             }
             var key=new SpriteKey(identity[..split],id);
@@ -63,17 +63,17 @@ internal sealed class SpriteAssignments
     // previous snapshot until the replacement scene is ready to present.
     internal bool Refresh()
     {
-        if(last=="{}" && !File.Exists(FilePath))return false;
         string text;
-        try
+        if(!File.Exists(FilePath))text=AtlasDefaults.Fallback(FilePath);
+        else try
         {
             using var file=new FileStream(FilePath,FileMode.Open,FileAccess.Read,FileShare.ReadWrite|FileShare.Delete);
             if(file.Length>65536)throw new InvalidDataException("Oversized terrain roles.");
             using var input=new StreamReader(file);
             text=input.ReadToEnd();
         }
-        catch(FileNotFoundException){text="{}";}
-        catch(DirectoryNotFoundException){text="{}";}
+        catch(FileNotFoundException){text=AtlasDefaults.Fallback(FilePath);}
+        catch(DirectoryNotFoundException){text=AtlasDefaults.Fallback(FilePath);}
         if(text==last)return false;
         var choices=JsonSerializer.Deserialize<Dictionary<string,string>>(text)
             ??throw new InvalidDataException("Invalid terrain roles.");

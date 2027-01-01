@@ -124,7 +124,8 @@ internal sealed partial class InteriorBuilder
             int top=16*(header+1),seat=top+trim.PanelHeight;
             for(int y=header+1;y*16<seat;y++)
             {
-                if(!pieces.TryGetValue((x,y),out var stack))continue;
+                if(!pieces.TryGetValue((x,y),out var stack) ||
+                    stack.Any(p=>p.Correction=="Floor") && !stack.Any(p=>p.Standing))continue;
                 int rows=Math.Min(16,seat-y*16);
                 bool Seated(RoomPiece p)=>p.Standing && p.Course?.Bottom==seat;
                 if(stack.Any(p=>Seated(p) && Covers(p.Asset,rows)))continue;

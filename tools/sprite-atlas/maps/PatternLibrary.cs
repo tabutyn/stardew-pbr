@@ -4,7 +4,7 @@ using StardewPBR;
 internal partial class Survey
 {
     static readonly PatternStore patterns=new();
-    sealed record PatternEdit(string Version,SpritePattern[] Drawings);
+    sealed record PatternEdit(string Version,SpritePattern[] Drawings,SpritePattern[]? Before=null);
 
     static byte[] Library(PatternEdit? update)
     {
@@ -14,7 +14,10 @@ internal partial class Survey
         patterns.Refresh(true);
         if(update!=null)
         {
-            if(update.Version!=patterns.Version)throw new InvalidDataException("Stale drawing library");
+            if(update.Before!=null)
+                update=update with {Drawings=Rebase(patterns.Drawings.ToDictionary(Revision.Drawing),
+                    update.Before.ToDictionary(Revision.Drawing),update.Drawings.ToDictionary(Revision.Drawing)).Values.ToArray()};
+            else if(update.Version!=patterns.Version)throw new InvalidDataException("Stale drawing library");
             PatternStore.Check(update.Drawings);
             var original=patterns.Drawings.ToDictionary(d=>d.Id);
             foreach(var drawing in update.Drawings)

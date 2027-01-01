@@ -40,3 +40,12 @@ Game/
 !/src/Content/TerrainModels.bin.gz
 !/src/Game/**/*.cs
 !/src/Content/RoomSprites.bin.gz
+
+# Private Atlas working copies and exports. Only atlas-roles.json is published.
+AtlasCloud/
+terrain-roles.json
+terrain-roles.meshes.json
+terrain-roles.patterns.json
+last-sync.json
+atlas-library.json
+atlas-roles.json.*.incoming
