@@ -474,6 +474,13 @@ internal sealed partial class InteriorBuilder
             if(!floor.Contains((x,y)))continue;
             foreach(var part in parts)
             {
+                // An opaque Back stamp repeated on the collision layer
+                // is the trim itself. No flat copy projects out past it.
+                if(part.Layer=="Back" && part.Asset.Full && part.Trim is {Cutaway:false,Timber:not null})
+                {
+                    floor.Remove((x,y));
+                    break;
+                }
                 if(part.Trim is {Cutaway:false,Timber:not null} && RoomBorder.Draft(part.Asset.Key)>0)
                 {
                     var name=map.GetLayer(part.Layer).Tiles[x,y].TileSheet.ImageSource;

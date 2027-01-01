@@ -26,6 +26,25 @@ internal sealed record RoomMotif(int Wall,int Floor,int Start,params (int Left,i
         Underpaint=(x,y)=>16*(y%16)+(x<=3?0:13)
     };
 
+    // The light and the easel share an opaque wood panel. Follow
+    // the stepped shade and leave clear openings between all four feet.
+    internal static readonly RoomMotif Enlarger=new(26,30,0)
+    {
+        Outline=(x,y)=>y switch {
+            <6=>x is >=6 and <=8,6 or 17=>x is >=3 and <=11,
+            <17=>x is >=2 and <=12,<=36=>true,
+            <=46=>x is >=1 and <=3 or >=12 and <=14,_=>false
+        }
+    };
+    internal static readonly RoomMotif Baths=new(-1,30,0)
+    {
+        Outline=(x,y)=>y switch {
+            7=>x<45 && x%15 is >=3 and <=13,
+            8=>x<45 && x%15 is >=2 and <=14,
+            9=>x>0,_=>y>=10
+        }
+    };
+
     internal static readonly RoomMotif Perch=new(-1,30,6,
         (5,15),(5,15),(5,15),(9,11),(9,11),(9,11),(9,11),(9,11),(9,11),(9,11),
         (9,11),(7,12),(7,13),(6,14),(6,14),(6,14),(6,14),(6,14),(7,13),(8,12)){Overlay=(49,29)};

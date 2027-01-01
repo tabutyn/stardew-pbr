@@ -173,7 +173,7 @@ internal enum Design
     RoomWallBooks, RoomWallVials, RoomBoundLogs, RoomSplitLogs, RoomDiningTable,
     RoomBlueSetting, RoomRoseSetting, RoomBlueRoll, RoomRoseRoll, RoomServingBowl,
     RoomWovenJar, RoomClayJar, RoomPerch, RoomReedJar, RoomOchreJar, RoomWindowLadder, RoomDockKeg, RoomTicketMachine,
-    RoomPierCleat, RoomPierBollard,
+    RoomPierCleat, RoomPierBollard, RoomPrintBaths, RoomEnlarger,
 }
 
 internal static class Designs

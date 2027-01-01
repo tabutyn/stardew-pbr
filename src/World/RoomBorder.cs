@@ -22,7 +22,9 @@ internal static class RoomBorder
     internal readonly record struct Swatch(int Tile,int Left,int Width,int Rows=16);
     static readonly Swatch[] Planks={new(68,0,10),new(84,0,10),new(104,0,10)};
     static readonly Swatch[] Pier={new(16,0,16),new(26,0,16),new(33,0,16,9)};
-    internal static Swatch[]? Lining(RoomKey key)=>Embedded(key)?Planks:Draft(key)>0?Pier:null;
+    static readonly Swatch[] Panels={new(12,1,12),new(15,13,2),new(26,1,14)};
+    internal static Swatch[]? Lining(RoomKey key)=>Embedded(key)?Planks:Draft(key)>0?Pier:
+        key is {Sheet:"darkroom_tiles",Columns:7}?Panels:null;
 
     // Waterfront boards continue below the walking surface. Their
     // visible top and panel seat use the same projection as dry timber.
@@ -64,6 +66,12 @@ internal static class RoomBorder
             98 or 108 or 112 or >=114 and <=118 or 123=>new(Joint.Sill,0,Rise:41),
             _=>null
         },
+        ("darkroom_tiles",7)=>key.Tile switch {
+            0=>new(Joint.Left),1=>new(Joint.Header),6=>new(Joint.Right),
+            35=>new(Joint.RailLeft,0),48=>new(Joint.RailRight,0),
+            49=>new(Joint.EndLeft,0),50 or 54=>new(Joint.Sill,0),55=>new(Joint.EndRight,0),
+            51=>new(Joint.ExitLeft,0),53=>new(Joint.ExitRight,0),_=>null
+        },
         ("deserttiles",16)=>key.Tile switch {
             328=>new(Joint.Left),329=>new(Joint.Header),330=>new(Joint.Right),
             344=>new(Joint.RailLeft,0),346=>new(Joint.RailRight,0),
@@ -104,7 +112,8 @@ internal static class RoomBorder
 
     internal const int Height=48;
     internal static bool Matte(RoomKey key,int r,int g,int b)=>
-        Math.Max(r,Math.Max(g,b))<=12 || key.Sheet=="elliotthousetiles" && (r,g,b)==(21,8,0);
+        Math.Max(r,Math.Max(g,b))<=12 || key.Sheet=="elliotthousetiles" && (r,g,b)==(21,8,0) ||
+        key.Sheet=="darkroom_tiles" && (r,g,b)==(40,1,0);
 
     // The foliage painted over the boards shares their bark colors.
     // Intersect the palette with the band between the board's joints,

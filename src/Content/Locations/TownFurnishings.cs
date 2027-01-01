@@ -477,6 +477,23 @@ internal static class RoomFinish
                 // The bark on the uncovered end of the long billet
                 // provides the clean longitudinal grain for both sets.
                 return Ink(normal.Z<0?5:normal.X>.25f?6:normal.X<-.25f?7:6+x%4,d>=6?15:14);
+            case Design.RoomPrintBaths:
+                if(z>=10 && x is >=2 and <45)
+                {
+                    if(front)return Ink(x,16);
+                    if(!top)return Ink(x,14);
+                    return Ink(x,Math.Clamp(20-d,7,15));
+                }
+                if(top)return Ink(Math.Clamp(x,1,47),20);
+                if(front)return Ink(x,Math.Clamp(31-z,21,31));
+                return Ink(x is 0 or 47?0:8,z==9?20:z==0?31:24);
+            case Design.RoomEnlarger:
+                if(z>=27)return Ink(7,Math.Clamp(32-z,0,5));
+                if(z>=23)return top?Ink(Math.Clamp(x,3,11),7):
+                    Ink(Math.Clamp(x,2,12),front?Math.Clamp(36-z,9,13):8);
+                if(z>=16)return d>=13?Ink(7,4):Ink(7,17);
+                if(z>=11)return top?Ink(x,Math.Clamp(33-d,18,33)):Ink(x,34);
+                return Ink(Math.Clamp(x,1,14),Math.Clamp(46-z,37,46));
             case Design.RoomPierCleat:
             case Design.RoomPierBollard:
                 return Ink(x,Math.Clamp(15-z,12,15));

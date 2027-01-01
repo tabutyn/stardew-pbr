@@ -11,6 +11,7 @@ internal static class PerimeterChecks
         FixtureSeats(check);
         SourceBorders(check);
         FoldedPanels(check);
+        PrintEquipment(check);
         // A synthetic livestock room with a short stall return, a recessed
         // door and some wall paint obscured by a trough. The side trim is
         // only on Buildings. No room name or stock dimensions are required.
@@ -281,6 +282,23 @@ internal static class PerimeterChecks
             shadow.Faces[(1,3)].Bottom==64 && RoomBorder.Matte(cap,21,8,0) &&
             !RoomBorder.Matte(new("witchhuttiles",8,1),21,8,0),
             "the cap stops at the upright even with a one-pixel translucent shadow and colored matte");
+    }
+
+    static void PrintEquipment(Action<bool,string> check)
+    {
+        var profiles=RoomDrawing.For("darkroom_tiles",7)!;
+        check(profiles.Length==2 && profiles.All(d=>d.Complete((x,y,t)=>t==d.Tiles[0]+7*y+x)) &&
+            profiles.All(d=>!d.Complete((x,y,t)=>x!=0 || y!=1)),
+            "the two photographic fittings need all their stamps across the wall and floor");
+        var lamp=Builder.Make(Design.RoomEnlarger,16,48,16);
+        check(lamp.Hit(7,0,out _,out _) && !lamp.Hit(5,0,out _,out _) &&
+            !lamp.Hit(7,39,out _,out _) && lamp.Hit(13,39,out _,out _) &&
+            !lamp.BlocksColumn(7,6,16,19) && lamp.Column(7,0)==32,
+            "the lamp post, open lens gap and space under the easel are physical");
+        var trays=Builder.Make(Design.RoomPrintBaths,48,32,13);
+        check(new[]{2,17,32}.All(x=>trays.Column(x,5)==12 && trays.Column(x+5,5)==11 &&
+            trays.Column(x+5,0)==12 && !trays.Hit(x,7,out _,out _) && trays.Hit(x+1,7,out _,out _)),
+            "all three tray rims stand above their own openings and have clipped corners");
     }
 
     static void FoldedPanels(Action<bool,string> check)
