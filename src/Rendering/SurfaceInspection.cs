@@ -5,7 +5,7 @@ namespace StardewPBR;
 internal enum SiteLayer { Room, Floor, Ceiling, South, North, East, West, Actors, Under }
 internal enum SiteValue { Outgoing, Direct, Incoming, Albedo }
 internal sealed record SiteReading(Vector4 Material,Vector3 Sun,Vector3 Panel,float Visibility,
-    Vector3 Other,Vector3 Incident,Vector3 Reflected,Vector3 Radiance);
+    Vector3 Other,Vector3 Incident,Vector3 Reflected,Vector3 Radiance,float Contributors);
 internal sealed record SiteInfo(int Generation,int Count,int[] Ids,Vector3[] Positions,byte[] Types,SiteLayer Layer,SiteValue Value,int Peel)
 {
     internal SiteReading? Reading {get;init;}
@@ -48,11 +48,12 @@ internal sealed unsafe partial class ShadowDevice
         Vector4 direct=Read(directSites),local=Read(baseSites);
         Vector3 transmission=spectral?RGB(Read(sunFilter)):new(local.W);
         Vector3 sun=SurfaceRadiometry.Bounce(material,lastInputs.Sky.Beam*transmission);
-        Vector3 incoming=RGB(Read(incomingSites));
+        var returned=Read(incomingSites);
+        Vector3 incoming=RGB(returned);
         if(returnFramesLeft>0)incoming=Vector3.Lerp(incoming,RGB(Read(nextIncoming)),PreviousReturn);
         if(hasGel)incoming+=RGB(Read(gelSites))*GelWeight;
         return new(material,sun,Vector3.Max(default,RGB(direct)-RGB(local)),direct.W,
-            Vector3.Max(default,RGB(local)-sun),incoming,SurfaceRadiometry.Bounce(material,incoming),RGB(Read(poseLight)));
+            Vector3.Max(default,RGB(local)-sun),incoming,SurfaceRadiometry.Bounce(material,incoming),RGB(Read(poseLight)),returned.W);
     }
     float GelWeight=>Math.Clamp(lastInputs.Indirect*.01f,0,1);
     void InspectSites()
@@ -107,7 +108,7 @@ internal sealed unsafe partial class ShadowDevice
         if(hasGel && SiteValue==SiteValue.Incoming)
         {
             var local=ReadLight(gelSites,img.W,img.H);
-            for(int i=0;i<local.Length;i++)values![i]+=local[i]*GelWeight;
+            for(int i=0;i<local.Length;i++)values![i]+=(local[i] with {W=0})*GelWeight;
         }
         var pixels=new Vector4[len];
         for(int i=0;i<len;i++)

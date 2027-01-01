@@ -222,7 +222,8 @@ internal sealed partial class DeveloperPanel
             Field(5,"Reflected",source.Reflected);
             Field(6,"Outgoing",source.Radiance);
             Field(7,"Camera",SurfaceRadiometry.Camera(source.Radiance,imageStops));
-            Text($"Panel visible {source.Visibility:P0}     Camera includes gain, before gloss and haze",14,
+            string taps=source.Contributors<0?"Sky estimate":source.Contributors==1?"1 probe":$"{source.Contributors:0} probes";
+            Text($"Panel {source.Visibility:P0} visible    {taps}    Camera includes gain, before gloss and haze",14,
                 offset+24+4*step,Quiet,w-28,.73f);
         }
         if(!strip || frame.Directions==null)return;

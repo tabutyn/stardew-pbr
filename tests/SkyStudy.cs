@@ -32,7 +32,8 @@ internal static unsafe class SkyStudy
 
     internal static void Run(ShadowDevice gpu,uint target,ShadowContext host,string[] args,Action<bool,string>? check=null)
     {
-        const int w=320,h=180;
+        bool wide=args[1].Contains("wide"),tilt=args[1].Contains("tilt");
+        int w=wide?640:320,h=wide?448:180;
         string? roof=args[1].Split('-').FirstOrDefault(s=>s.StartsWith("roof",StringComparison.Ordinal));
         int rise=roof==null?36:int.Parse(roof[4..]);
         bool across=args[1].Contains("across"),shift=args[1].Contains("shift");
@@ -40,13 +41,25 @@ internal static unsafe class SkyStudy
         var saved=RenderSettings.Current;
         try
         {
-            RenderSettings.Current=new(){Fixtures=false,NormalMaps=false,AmbientOcclusionPercent=args[1].Contains("-ao")?200:0};
+            RenderSettings.Current=new(){Fixtures=false,NormalMaps=tilt,AmbientOcclusionPercent=args[1].Contains("-ao")?200:0};
             var scene=new Scene(new Frame(w,h,new byte[3*w*h],new int[w*h],
                 new[]{new Sprite(Kind.Ground,0,0,w,h)},Array.Empty<Vector2>()){Reconstruction=Reconstruction.Game,Area=shift?new(113,176,w,h):default});
+            // A height-neutral normal map tilts a flat floor from 0 to 60
+            // degrees in alternating directions. Its open sky integral is
+            // (1+cosine)/2, including the horizon clipped by the plane.
+            double Tilt(int x)=>Math.PI/3*x/(w-1.0);
+            if(tilt)
+                for(int i=0;i<w*h;i++)
+                {
+                    float angle=(float)Tilt(i%w)*(i/w%2==0?1:-1);
+                    scene.Normal[i]=scene.Frame.Reconstruction.Physical(new(MathF.Sin(angle),0,MathF.Cos(angle)));
+                }
             var packet=new Lighting(scene).Snapshot(1,1,Sky.Interior with {DiffuseSky=Vector3.One},0,
-                Options.Default with {CursorGain=0,Normals=false,Torches=false});
+                Options.Default with {CursorGain=0,Normals=tilt,Torches=false});
             var mesh=new MeshBuilder();
-            if(roof!=null)mesh.Quad(new(128,40,rise),new(192,40,rise),new(192,140,rise),new(128,140,rise));
+            if(tilt)mesh.Quad(new(0,0,0),new(1,0,0),new(1,0,1),new(0,0,1));
+            else if(roof!=null)mesh.Quad(new(w/2-32,h/2-50,rise),new(w/2+32,h/2-50,rise),
+                new(w/2+32,h/2+50,rise),new(w/2-32,h/2+50,rise));
             else if(across)mesh.Quad(new(0,wall,0),new(w,wall,0),new(w,wall,rise),new(0,wall,rise));
             else mesh.Quad(new(wall,0,0),new(wall,h,0),new(wall,h,rise),new(wall,0,rise));
             packet.Landscape=packet.Landscape.Append(new ModelInstance(mesh.Finish(),default,0)).ToArray();
@@ -74,6 +87,11 @@ internal static unsafe class SkyStudy
                 Draw();
                 var image=gpu.Picture??throw new Exception("missing surface inspection");
                 if(image.Width!=w || image.Height!=h)throw new Exception("missing floor");
+                if(wide && check==null)
+                {
+                    using var values=new BinaryWriter(File.Create(Path.Combine(args[0],name+".f32")));
+                    foreach(var p in image.Pixels)values.Write(p.X);
+                }
                 double bias=0,rmse=0,max=0,near=0,far=0;
                 int count=0,n=0,m=0;
                 using var file=check!=null?null:new StreamWriter(Path.Combine(args[0],name+".csv"));
@@ -83,7 +101,7 @@ internal static unsafe class SkyStudy
                     double d=Math.Abs(a+.5-wall);
                     for(int b=0;b<length;b++)
                     {
-                        double expected=roof!=null?Roof(a+.5,b+.5,height):Expected(d,height,b+.5,length);
+                        double expected=tilt?.5+.5*Math.Cos(Tilt(a)):roof!=null?Roof(a+.5-(w-320)/2,b+.5-(h-180)/2,height):Expected(d,height,b+.5,length);
                         double value=image.Pixels[across?a*w+b:b*w+a].X;
                         if(b==length/2)file?.WriteLine(FormattableString.Invariant($"{a},{d},{expected:G9},{value:G9}"));
                         if(Math.Abs(b-length/2+.5)>38)continue;
@@ -95,7 +113,7 @@ internal static unsafe class SkyStudy
                     }
                 }
                 check?.Invoke(Math.Sqrt(rmse/count)<.029 && max<.15,
-                    $"black occluder sky visibility matches the finite rectangular cosine integral, {args[1]}");
+                    $"projected sky visibility matches the finite rectangular cosine integral, {args[1]}");
                 Console.WriteLine(FormattableString.Invariant($"SKY {name} rmse={Math.Sqrt(rmse/count):F5} near={Math.Sqrt(near/n):F5} far={Math.Sqrt(far/m):F5} max={max:F5} bias={bias/count:F5} sweep={watch.Elapsed.TotalMilliseconds:F0} mem={gpu.VolumeBytes/1048576.0:F2}"));
             }
         }

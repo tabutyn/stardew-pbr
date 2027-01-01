@@ -175,10 +175,14 @@ float clearance(vec3 pt,vec3 axis) {
 }
 // Gather incident light at the oriented surface. The previous complete
 // generation stays fixed until all planes have finished.
-vec3 gatherSurface(vec3 pt,vec3 face,vec3 n) {
+vec3 gatherSurface(vec3 pt,vec3 face,vec3 n,out float contributors) {
+    contributors=-1.;
     // An unobstructed sky is the analytic initial condition while the first
     // complete sweep arrives. Indoor ambientRGB is always zero.
-    if(transport.w>.5 || params.w<.5 || !insideRect(pt.xy,lastRect))
+    // A patch on the positive outside edge belongs to the final cell.
+    // Test residency on that cell, then trace from the true face position.
+    vec2 owner=min(pt.xy,low.xy+extent.xy-vec2(.001));
+    if(transport.w>.5 || params.w<.5 || !insideRect(owner,lastRect))
         return ambientRGB*clamp(.5+.5*n.z,0.,1.);
     vec3 dims=vec3(fine.xy,fine.z-1.);
     vec3 stepSize=extent/dims;
@@ -186,38 +190,59 @@ vec3 gatherSurface(vec3 pt,vec3 face,vec3 n) {
     vec3 normal=face/uvw;
     vec3 start=pt+normal*.3;
     vec3 pos=clamp((start-low-baseShift)/stepSize-vec3(.5,.5,0.),vec3(0.),fine-1.);
-    vec3 base=floor(pos),frac=fract(pos);
     vec3 total=vec3(0.);
     float weight=0.,eligible=0.,passed=0.,room=-1.;
-    for(int i=0;i<8;i++){
-        vec3 o=offsetAt(i);
-        vec3 w=mix(1.-frac,frac,o);
-        float k=w.x*w.y*w.z;
-        if(k<=.000001)continue;
-        vec3 ind=base+o;
-        vec3 end=low+baseShift+(ind+vec3(.5,.5,0.))*stepSize;
-        vec3 ray=end-start;
-        if(dot((end-pt)*uvw,face)<-.001 || !insideRect(end.xy,lastRect))continue;
-        eligible+=k;
-        // The final point may lie on the emitting patch itself.
-        if(length(ray)>.35 && trace(start,ray,.995).w>0.)continue;
-        vec2 uv=(ind.xy+.5)/fine.xy;
-        vec3 color=vec3(0.);
-        passed+=k;
-        for(int j=0;j<3;j++){
-            float a=j==0?n.x:j==1?n.y:n.z;
-            if(abs(a)>.0001){
-                float side=2.*float(j)+(a<0.?1.:0.);
-                vec4 sampleLight=SAMPLE(previous,historyUV(vec2((uv.x+side)/6.,uv.y),ind.z));
-                color+=a*a*sampleLight.rgb;
-                if(abs(a)>.8){
-                    if(room<0.)room=clearance(start,faceRay(side,vec2(0.)));
-                    float gap=room-sampleLight.w;
-                    k*=max(.025,exp(-6.*gap*gap));
+    contributors=0.;
+    // A thin receiver can have all eight local corners behind its own
+    // front face. Expand the tent by a cell only if every local link failed.
+    // Every alternate link is also tested from the actual surface, never
+    // from a displaced search point. No axis extrapolation through walls.
+    for(int ring=0;ring<2;ring++) {
+        if(ring>0) {
+            if(weight>0. || any(lessThan(start,low)) || any(greaterThan(start,low+extent)))break;
+            eligible=0.;
+        }
+        vec3 base=ring==0?floor(pos):floor(pos+.5)-1.;
+        int count=ring==0?8:27;
+        for(int i=0;i<count;i++){
+            vec3 o=ring==0?offsetAt(i):mod(floor(float(i)/vec3(1.,3.,9.)),3.);
+            vec3 ind=base+o;
+            if(ring>0 && (any(lessThan(ind,vec3(0.))) || any(greaterThanEqual(ind,fine))))continue;
+            vec3 w=1.-abs(ind-pos)*(ring==0?1.:.66666667);
+            float k=w.x*w.y*w.z;
+            if(k<=.000001)continue;
+            vec3 end=low+baseShift+(ind+vec3(.5,.5,0.))*stepSize;
+            vec3 ray=end-start;
+            if(dot((end-pt)*uvw,face)<-.001 || !insideRect(end.xy,lastRect))continue;
+            eligible+=k;
+            // The final point may lie on the emitting patch itself.
+            if(length(ray)>.35 && trace(start,ray,.995).w>0.)continue;
+            vec2 uv=(ind.xy+.5)/fine.xy;
+            vec3 color=vec3(0.);
+            passed+=k;contributors+=1.;
+            for(int j=0;j<3;j++){
+                float a=j==0?n.x:j==1?n.y:n.z;
+                if(abs(a)>.0001){
+                    float side=2.*float(j)+(a<0.?1.:0.);
+                    vec4 sampleLight=SAMPLE(previous,historyUV(vec2((uv.x+side)/6.,uv.y),ind.z));
+                    color+=a*a*sampleLight.rgb;
+                    // The odd part of a cosine convolution is exactly linear
+                    // in the normal. Reconstruct it from the two actual
+                    // hemispheres. Only the even part uses squared weights.
+                    if(abs(a)<.99999){
+                        float other=2.*float(j)+(a<0.?0.:1.);
+                        vec3 opposite=SAMPLE(previous,historyUV(vec2((uv.x+other)/6.,uv.y),ind.z)).rgb;
+                        color+=.5*(abs(a)-a*a)*(sampleLight.rgb-opposite);
+                    }
+                    if(abs(a)>.8){
+                        if(room<0.)room=clearance(start,faceRay(side,vec2(0.)));
+                        float gap=room-sampleLight.w;
+                        k*=max(.025,exp(-6.*gap*gap));
+                    }
                 }
             }
+            weight+=k;total+=k*max(vec3(0.),color);
         }
-        weight+=k;total+=k*color;
     }
     // Rejected interpolation nodes are not extra occluders. The
     // default already includes visibility along every path. Only
@@ -285,7 +310,9 @@ vec4 receiveAt(vec2 p) {
     }
     vec4 face=recordAt(s,2.);
     float side=mod(p.x,2.)>.5?-1.:1.;
-    return vec4(transport.x*gatherSurface(info.xyz,face.xyz*side,detailNormal(face)*side),1.);
+    float contributors;
+    vec3 incoming=gatherSurface(info.xyz,face.xyz*side,detailNormal(face)*side,contributors);
+    return vec4(transport.x*incoming,contributors);
 }
 void exchange(vec2 p) {
     vec2 s=vec2(floor(.5*p.x),p.y);
