@@ -220,8 +220,6 @@ internal sealed partial class Builder
         Design.MapCenterVault=>(64,26), Design.MapCenterCrate=>(32,18), Design.MapCenterPallet=>(64,18),
         Design.MapMuseumCase=>(160,53), Design.MapMuseumCornerCase=>(160,83),
         Design.MapMuseumEndCase=>(16,69), Design.MapMuseumLongCase=>(16,133),
-        Design.MapMuseumBookcase=>(112,16),
-        Design.MapMuseumReadingTable=>(48,14), Design.MapMuseumStudyDesk=>(32,14),
         Design.MapMuseumGem or Design.MapMuseumBone or Design.MapMuseumRelic or
             Design.MapMuseumRelicFlat or Design.MapMuseumEgg=>(16,11),
         _ when Room(shape) is { } room=>(room.Width,room.Depth),
@@ -750,9 +748,6 @@ internal sealed partial class Builder
             case Design.MapCenterCrate or Design.MapCenterPallet: MapCenterBox(shape==Design.MapCenterPallet);break;
             case Design.MapMuseumCase or Design.MapMuseumCornerCase or Design.MapMuseumEndCase or Design.MapMuseumLongCase:
                 MapMuseumCase(shape);break;
-            case Design.MapMuseumBookcase: MapMuseumShelf();break;
-            case Design.MapMuseumReadingTable or Design.MapMuseumStudyDesk:
-                MapMuseumDesk(shape==Design.MapMuseumReadingTable);break;
             case Design.MapMuseumGem or Design.MapMuseumBone or Design.MapMuseumRelic or Design.MapMuseumRelicFlat or Design.MapMuseumEgg:
                 MapMuseumExhibit(shape);break;
             case var design when Room(design) is { } room: room.Template(this);break;

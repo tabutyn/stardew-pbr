@@ -80,13 +80,6 @@ internal static class SpriteSkin
                 bool captured=measured && (!completePaint || art==null) && (uint)sx<frame.Width && (uint)sy<frame.Height;
                 bool covered=captured?frame.Owner[sy*frame.Width+sx]==id:art?.Covers(sx,sy)==true;
                 if(!covered)continue;
-                if(sprite.Design==Design.MapMuseumBookcase &&
-                    (uint)sx<frame.Width && (uint)sy<frame.Height)
-                {
-                    int i=sy*frame.Width+sx,rgb=i*3;
-                    if(frame.Owner[i]==0 && (frame.Rgb[rgb] | frame.Rgb[rgb+1] | frame.Rgb[rgb+2])==0)
-                        continue;
-                }
                 // Native grass and planks can cover the bottom of a model.
                 // Keep their texels on the ground and retain the full
                 // physical volume for rotated views and shadows.
@@ -278,11 +271,6 @@ internal static class SpriteSkin
             if(museum && Builder.FitMuseumExhibit(sprite,mask) is { } museumExhibit)
             {
                 proxies[id]=proxy with {Mesh=museumExhibit,Depth=museumExhibit.RearDepth};
-                continue;
-            }
-            if(museum && art!=null && Builder.FitLibraryFixture(sprite,art,mask) is { } libraryFitting)
-            {
-                proxies[id]=proxy with {Mesh=libraryFitting,Depth=libraryFitting.RearDepth};
                 continue;
             }
             if(workshop && art!=null && Builder.FitScienceFixture(sprite,frame,id,art,mask) is { } scienceFitting)

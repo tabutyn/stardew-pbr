@@ -1499,9 +1499,9 @@ internal sealed partial class MapBuildings
             layer.Tiles[x,y] is { } tile && tile.TileSheet==sheet?tile.TileIndex:-1;
         if(!MuseumArt.Native((x,y)=>Native(walls,x,y),(x,y)=>Native(front,x,y)))return;
         Museum=true;
-        foreach(var p in MuseumArt.Displays.Concat(MuseumArt.Fixtures))
+        foreach(var p in MuseumArt.Displays)
             RegisterPart(new(p.Shape,p.X*16,p.Y*16,(p.X+p.Width)*16,(p.Y+p.Height)*16),
-                layers,sheet,(_,_,index)=>MuseumArt.Tile(p.Shape,index));
+                layers,sheet,(_,_,index)=>MuseumArt.DisplayArt(index));
         var art=back==null?layers:new[]{back}.Concat(layers).ToArray();
         foreach(var p in MuseumArt.Walls)
         {

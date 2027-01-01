@@ -45,8 +45,8 @@ internal enum Design
     MapFieldSkeleton, MapFieldSnake, MapFieldSpecimen, MapFieldRestoredPlant, MapFieldCanvas,
     MapStationCanopy, MapStationBench, MapStationChair, MapStationSignal, MapStationDropBox,
     MapMuseumCase, MapMuseumCornerCase, MapMuseumEndCase, MapMuseumLongCase,
-    // Retain ordinal gaps for the former Museum and Wizard hearths.
-    MapMuseumBookcase, MapMuseumReadingTable=MapMuseumBookcase+2, MapMuseumStudyDesk,
+    // Leave retired cabinet and hearth IDs unassigned.
+    RoomReadingDesk=MapMuseumLongCase+3, RoomLibraryDesk,
     MapMuseumGem, MapMuseumBone, MapMuseumRelic, MapMuseumRelicFlat, MapMuseumEgg, MapMuseumBackWall, MapMuseumDivider,
     MapSummitGateRock,
     MapSaloonWall, MapSaloonCounter, MapSaloonShelves, RoomBrickHearth, MapSaloonCooler, MapSaloonJukebox,
@@ -190,7 +190,7 @@ internal enum Design
     RoomBathDoor, RoomBathStool, RoomBasin, RoomLitBasin, RoomMirrorLeft, RoomMirrorRight, RoomMirrorJoin, RoomVanity,
     RoomChangingBooth, RoomShowerBench, RoomPress, RoomWeights, RoomGymBank, RoomPoolBank,
     RoomReels, RoomCherryReels, RoomCardSeat, RoomCardTable, RoomTokenMachine,
-    RoomSnakePot, RoomAmberPot, RoomBluePot, RoomRoyalPot, RoomAmberJar, RoomSaguaro, RoomArcadeDesk, RoomPrizePalm,
+    RoomSnakePot, RoomAmberPot, RoomBluePot, RoomRoyalPot, RoomAmberJar, RoomSaguaro, RoomArcadeDesk, RoomPrizePalm, RoomReadingTable, RoomLibraryLamp,
 }
 
 internal static class Designs

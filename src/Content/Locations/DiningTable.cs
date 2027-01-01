@@ -18,6 +18,39 @@ internal sealed partial class Builder
             Box(x,x+4,4,depth-5,7,8);
         }
     }
+    // The two end tiles can touch directly or enclose a center leaf.
+    // Both widths have a low inset slot for papers and tapered feet.
+    void ReadingDesk(int width)
+    {
+        int right=width-1;
+        Box(2,right,2,25,6,11);
+        Box(3,right-1,2,26,8,11);
+        Box(3,right-1,2,4,5,6);
+        Box(4,right-2,2,4,4,5);
+        foreach(int x in new[]{4,width-7})
+        {
+            Box(x,x+4,3,6,0,6);
+            Box(x+1,x+3,2,3,0,6);
+            Box(x,x+4,20,24,0,6);
+        }
+    }
+
+    void LibraryDesk(bool lamp)
+    {
+        Box(1,32,2,12,10,12);
+        foreach(int x in new[]{1,29})
+        foreach(int d in new[]{2,9})
+        {
+            Box(x,x+3,d,d+3,1,10);
+            Box(x==1?2:x,x==1?4:31,d,d+3,0,1);
+        }
+        if(!lamp)return;
+        Turn(26.5f,7,3.5f,3,16,(12,1),(13,1),(14,.25f),(17,.25f));
+        Box(22,31,7,9,18,18.25f);
+        Box(23,30,5,9,16,18);
+        Box(23,30,5,9,18,19);
+    }
+
     // The two pairs of mats differ in width, cup placement and the
     // side of the meal occupied by the small roll.
     void PlaceSetting(bool rose,bool roll)

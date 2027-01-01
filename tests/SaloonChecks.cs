@@ -95,6 +95,14 @@ internal static class SaloonChecks
         check(Outline(Design.RoomPrizePalm)==209 && Outline(Design.RoomSaguaro)==334 &&
             Outline(Design.RoomArcadeDesk)==1148 && Builder.Rooms[Design.RoomArcadeDesk].Parts().Single(m=>m.Underlay!=null).Source.Tile==332,
             "the potted plants and cabinet feet exclude every native carpet pixel");
+        var reading=Builder.Stamps[new("towninterior",32,623)].ToArray();
+        check(reading.Select(t=>t.Width).SequenceEqual(new[]{48,32}) &&
+            reading[0].Stamp(1,1)==656 && reading[1].Stamp(1,1)==657 &&
+            Outline(Design.RoomReadingDesk)==919 && Outline(Design.RoomReadingTable)==1415,
+            "a center leaf changes the width without moving the far foot or claiming the tile past the end");
+        check(Outline(Design.RoomLibraryDesk)==430 && Outline(Design.RoomLibraryLamp)==462 &&
+            Builder.Make(Design.RoomLibraryLamp,32,32,12).Column(26,4)==19,
+            "the raised reading light belongs only to the writing surface whose artwork includes a shade");
         var booth=Builder.Make(Design.RoomChangingBooth,48,80,48);
         check(Outline(Design.RoomChangingBooth)==3328 && booth.Underside(24,28)>=29 &&
             booth.Underside(8,28)==0 && booth.Underside(40,28)==0 && Outline(Design.RoomShowerBench)==288,

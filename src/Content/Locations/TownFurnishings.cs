@@ -680,6 +680,14 @@ internal static partial class RoomFinish
                     return Ink(Math.Clamp(x,2,13),stool?Math.Clamp(9-d,1,9):Math.Clamp(26-d,17,23));
                 }
                 return Ink(x<8?2:13,art.Height-(z==0?2:z>3?6:3));
+            case Design.RoomReadingDesk:
+            case Design.RoomReadingTable:
+                if(top && z>=10 || front && d==2)return 0;
+                return Ink(x<art.Width/2?6:art.Width-6,z<5?43:39);
+            case Design.RoomLibraryDesk:
+            case Design.RoomLibraryLamp:
+                if(z>=12 || top || front && d==2)return 0;
+                return Ink(x<16?2:30,z>=10?18:25);
             case Design.RoomLongTable:
             case Design.RoomDiningTable:
                 if(top && point.Z>9)return 0;

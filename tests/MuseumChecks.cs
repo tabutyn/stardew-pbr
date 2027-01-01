@@ -19,8 +19,8 @@ internal static class MuseumChecks
             !MuseumArt.Native(Walls,(x,y)=>x==10?-1:Front(x,y)) &&
             MuseumArt.Sheet(@"Maps\townInterior") && !MuseumArt.Sheet("Maps/townInterior_2"),
             "museum display bodies require native cabinet, shelf and hearth rows");
-        check(MuseumArt.Tile(Design.MapMuseumCase,1040) && MuseumArt.Tile(Design.MapMuseumCase,1238) &&
-            !MuseumArt.Tile(Design.MapMuseumCase,442) && MuseumArt.Tile(Design.MapMuseumBookcase,672) &&
+        check(MuseumArt.DisplayArt(1040) && MuseumArt.DisplayArt(1238) &&
+            !MuseumArt.DisplayArt(442) && Builder.Rooms[Design.RoomOakBookcase].Shelf!=null &&
             MuseumArt.Slot(30,5) && MuseumArt.Slot(48,6) && !MuseumArt.Slot(40,13),
             "museum tables exclude wood floor and preserve distinct library shelves and exhibit slots");
         check(MuseumArt.WallTile(Design.MapMuseumBackWall,true,979) &&
