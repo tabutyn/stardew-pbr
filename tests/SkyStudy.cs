@@ -49,9 +49,9 @@ internal static unsafe class SkyStudy
                 if(gpu.Quality!=quality)throw new Exception("Rejected grid "+name+" "+gpu.GridMessage);
                 int goal=gpu.VolumeIterations+1;
                 var watch=Stopwatch.StartNew();
-                for(int i=0;gpu.VolumeIterations<goal && i<quality.Steps*3;i++)Draw();
+                for(int i=0;(gpu.VolumeIterations<goal || gpu.ReturnPending) && i<quality.Steps*3;i++)Draw();
                 sync();watch.Stop();
-                if(gpu.VolumeIterations<goal)throw new Exception("No completed sweep for "+name);
+                if(gpu.VolumeIterations<goal || gpu.ReturnPending)throw new Exception("No completed sweep for "+name);
                 gpu.Watch(LightImage.Sites);
                 gpu.SelectSheet(SiteLayer.Floor,SiteValue.Incoming,0);
                 Draw();

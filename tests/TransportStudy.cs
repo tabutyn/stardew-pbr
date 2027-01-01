@@ -49,17 +49,17 @@ internal static unsafe class TransportStudy
                 Draw();sync();
                 if(gpu.Quality!=q)throw new Exception("Rejected grid "+name+" "+gpu.GridMessage);
                 int warm=gpu.VolumeIterations+1;
-                for(int i=0;gpu.VolumeIterations<warm && i<q.Steps*3;i++)Draw();
+                for(int i=0;(gpu.VolumeIterations<warm || gpu.ReturnPending) && i<q.Steps*3;i++)Draw();
                 sync();
                 var times=new List<double>();
                 int goal=gpu.VolumeIterations+3;
-                while(gpu.VolumeIterations<goal && times.Count<4*q.Steps)
+                while((gpu.VolumeIterations<goal || gpu.ReturnPending) && times.Count<4*q.Steps)
                 {
                     long start=Stopwatch.GetTimestamp();
                     Draw();sync();
                     times.Add(Stopwatch.GetElapsedTime(start).TotalMilliseconds);
                 }
-                if(gpu.VolumeIterations<goal)throw new Exception("Field stopped updating "+name);
+                if(gpu.VolumeIterations<goal || gpu.ReturnPending)throw new Exception("Field stopped updating "+name);
                 times.Sort();
                 double Percentile(double p)=>times[(int)(p*(times.Count-1))];
                 gpu.AuditCamera=true;

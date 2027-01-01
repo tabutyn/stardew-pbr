@@ -8,17 +8,19 @@ internal static class VolumeShader
 uniform sampler2D livePaint,liveLight,panelIrradiance,panelDirection;
 uniform vec3 liveSize;
 uniform sampler2D solids, holes, previous, yard, part, farther;
-uniform vec4 activeRect, lastRect, nodeRect, phase;
+uniform vec4 activeRect, lastRect, nodeRect, phase, retainReturn;
 uniform vec3 packing, brick, siteInfo, baseShift;
 uniform vec3 low, extent, positiveSkip, negativeSkip, fine, grid, parentGrid, skyRGB, groundRGB, ambientRGB;
 uniform vec4 cells, faceGrid, sourceSize, farm, walls, params, sheets, band, picked;
 uniform int stage;
 uniform vec3 cameraEye,panelRGB;
 uniform vec4 panelInfo,transport;
-uniform sampler2D gelReturn;
+uniform sampler2D gelReturn,priorReturn;
+uniform vec3 priorWeight;
 uniform int hasGel;
 vec3 secondary(vec2 uv) {
     vec3 skyAndBounce=SAMPLE(farther,uv).rgb;
+    if(priorWeight.x>0.)skyAndBounce=mix(skyAndBounce,SAMPLE(priorReturn,uv).rgb,priorWeight.x);
     return hasGel!=0?skyAndBounce+transport.x*SAMPLE(gelReturn,uv).rgb:skyAndBounce;
 }
 uniform int panelActive;
@@ -256,6 +258,10 @@ vec4 receiveAt(vec2 p) {
     if(s.x+s.y*1024.>=liveSize.z)return vec4(0.);
     vec4 info=recordAt(s,0.);
     if(info.w==0. || info.w==3.)return vec4(0.);
+    if(info.w>=4. && retainReturn.z>0.){
+        float xy=recordAt(s,3.).z;
+        if(insideRect(vec2(mod(xy,cells.x),floor(xy/cells.x)),retainReturn))discard;
+    }
     vec4 face=recordAt(s,2.);
     float side=mod(p.x,2.)>.5?-1.:1.;
     return vec4(transport.x*gatherSurface(info.xyz,face.xyz*side,detailNormal(face)*side),1.);

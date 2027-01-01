@@ -29,6 +29,41 @@ internal static class SurfaceLightChecks
             gpu.RequestGrid(new(4,32,4));
             void Draw()=>gpu.Composite(frame,new(target));
             Draw();
+            // Check the handoff itself. An end-state comparison alone
+            // misses a one-frame flash, or a camera-only screen fade.
+            int step=0;
+            while(!gpu.ReturnPending && step++<3*gpu.GridSteps)Draw();
+            int pendingFrames=0;
+            float transferDrift=0,smallestStep=float.MaxValue;
+            double lastPower=0,peakChange=0,startPower=0;
+            gpu.Watch(LightImage.Sites);
+            gpu.SelectSheet(SiteLayer.Floor,SiteValue.Outgoing,0);
+            gpu.PinSurface(166,row);
+            while(gpu.ReturnPending && pendingFrames<gpu.GridSteps)
+            {
+                gpu.AuditCamera=true;
+                Draw();
+                var sent=gpu.Picture!.Pixels;
+                var r=gpu.Picture.Sites!.Reading!;
+                transferDrift=MathF.Max(transferDrift,Vector3.Distance(r.Radiance,r.Sun+r.Panel+r.Other+r.Reflected));
+                double power=0;
+                for(int i=0;i<w*h;i+=37)
+                {
+                    power+=sent[i].X;
+                    transferDrift=MathF.Max(transferDrift,MathF.Abs(sent[i].X-gpu.CameraAudit![i].X));
+                }
+                if(pendingFrames>0)
+                {
+                    smallestStep=MathF.Min(smallestStep,(float)(power-lastPower));
+                    peakChange=Math.Max(peakChange,power-lastPower);
+                }
+                else startPower=power;
+                lastPower=power;pendingFrames++;
+            }
+            check(!gpu.ReturnPending && pendingFrames>2 && smallestStep>=0 &&
+                peakChange<.6*(lastPower-startPower) && transferDrift<.0003f,
+                $"same monotone reflected-light handoff on surface, pin and eye over {pendingFrames} draws, residual {transferDrift:G3}, step {peakChange:G3}/{lastPower-startPower:G3}");
+            gpu.Watch(LightImage.Off);
             for(int i=0;gpu.PendingLights && i<25*gpu.GridSteps;i++)Draw();
             check(!gpu.PendingLights && gpu.VolumeIterations>=4,$"native shell reaches a completed multi-bounce solution ({gpu.VolumeIterations} on {gpu.Quality}, pending {gpu.PendingLights}, waiting {gpu.QueuedProbes})");
             gpu.Watch(LightImage.Sites);

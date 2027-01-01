@@ -45,7 +45,7 @@ internal sealed unsafe partial class ShadowDevice
         GridLimits();
         volumeProgram=Link(GpuShader.Vertex,output+VolumeShader.Pass);
         use(volumeProgram);
-        string[] names={"solids","livePaint","holes","previous","liveLight","","","","","","yard","part","farther","panelIrradiance","panelDirection","gelReturn"};
+        string[] names={"solids","livePaint","holes","previous","liveLight","","priorReturn","","","","yard","part","farther","panelIrradiance","panelDirection","gelReturn"};
         for(int i=0;i<names.Length;i++)if(names[i]!="")number(V(names[i]),i);
     }
     IEnumerable<Image> VolumeMaps()
@@ -119,7 +119,7 @@ internal sealed unsafe partial class ShadowDevice
         CubeView=null;imageDue=0;
         surfaceDirty=true;publishedRegion=default;pinned=current=null;
         if(Watching==LightImage.Sites)Picture=null;
-        volumePass=volumeWarm=receiveRow=0;volumeReady=false;
+        volumePass=volumeWarm=receiveRow=returnFramesLeft=0;volumeReady=false;
         gatheredLayout=-1;gatheredCycle=-1;
         gridEpoch++;VolumeGpuMs=null;VolumeCycleMs=null;
     }
@@ -218,8 +218,8 @@ internal sealed unsafe partial class ShadowDevice
             volumeDirty=ProbePasses;
             volumeWarm=1;
         }
-        // Keep exchanging on presented frames. Stop requesting idle frames
-        // once the maximum residual of a new input falls below one 8-bit step.
+        // Changed inputs restart the idle budget. Allow ten complete returns
+        // after the last change. This is a work limit, not a residual test.
         if(pendingLamps.Count>FixtureUpdates || !volumeSourcesReady || data.Isolated && dirtyDirect.Count!=0)
         {PendingLights=true;return;}
         var demand=ProbeRegion.Demand(g,data);
@@ -239,8 +239,8 @@ internal sealed unsafe partial class ShadowDevice
         if(volumePass==0)descending=Watching==LightImage.Grid && GridPick.Z>=.5f;
         var plane=g.Planes[volumePass];
         if(descending)plane=plane with {Z=g.Layers[plane.Level].Z-1-plane.Z};
-        bool exchange=activeSweep || volumeReady && gatheredCycle!=VolumeIterations;
-        bool receiving=exchange && Receiving;
+        bool exchange=activeSweep || ReturnPending;
+        bool receiving=exchange && (Receiving || returnFramesLeft>1);
         if(activeSweep && !receiving)BeginPlaneTime(plane.Level);
         use(volumeProgram);
         if(!gl.Legacy)((delegate* unmanaged<uint,void>)gl.Get("DisableVertexAttribArray"))(0);
@@ -292,7 +292,7 @@ internal sealed unsafe partial class ShadowDevice
             volumePass=0;volumeReady=true;volumeWarm++;
             VolumeIterations++;publishedRegion=solving;
         }
-        PendingLights|=receiving || (!simple && (volumeWarm<11 || gatheredCycle!=VolumeIterations)) || surfaceDirty || WaitingForCube;
+        PendingLights|=receiving || ReturnPending || !simple && volumeWarm<11 || surfaceDirty || WaitingForCube;
         use(composite);
         VolumeBind(1,sunLand.Depth);VolumeBind(2,sunPose.Samples);VolumeBind(3,lampLand.Depth);
         VolumeBind(4,lampPose.Samples);VolumeBind(5,fixedLamps.Depth);

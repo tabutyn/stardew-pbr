@@ -376,19 +376,46 @@ internal sealed unsafe partial class ShadowDevice
     // the last complete return stays visible. Back and front are swapped
     // only as a unit. New geometry must never read the retired pose's data.
     Image incomingSites=new(){Half=true},nextIncoming=new(){Half=true};
-    int receiveRow;
+    // Interpolate two completed irradiance estimates at the same surface
+    // address. Never retain screen-space pixels, or interpolate direct light.
+    // Wait for the handoff before pinning the next transport snapshot.
+    int ReturnFrames=>Math.Clamp(GridSteps/6,3,16);
+    internal bool ReturnPending=>volumeReady && (gatheredCycle!=VolumeIterations || returnFramesLeft>0);
+    int receiveRow,returnFramesLeft;
+    ProbeRegion gatheredRegion;
+    float PreviousReturn
+    {
+        get
+        {
+            float t=(float)returnFramesLeft/ReturnFrames;
+            return t*t*(3-2*t);
+        }
+    }
+    void BindReturn()
+    {
+        VolumeBind(6,returnFramesLeft>0?nextIncoming:null);
+        triple(V("priorWeight"),PreviousReturn,0,0);
+    }
     internal int ReceptionRow=>receiveRow;
     const int ReceiveBatch=112;
     bool Receiving=>volumeReady && !analyticPlane && volumePass==0 && gatheredCycle!=VolumeIterations &&
-        contacts is {Rows:>512} && (nextIncoming.Id!=0 || GridBudget>(256L<<20));
+        contacts!=null && (nextIncoming.Id!=0 || GridBudget>(256L<<20));
     void Receive(ProbeSolids map,int w,int h,bool changed,bool stagger)
     {
         bool reset=changed || gatheredLayout!=map.Layout || gatheredHeight!=h ||
             gatheredSource==null || !gatheredSource.TryGetTarget(out var last) || last!=map;
-        bool partial=stagger && !reset;
+        bool partial=stagger && !reset && gatheredCycle!=VolumeIterations;
         bool full=reset || (!partial && gatheredCycle!=VolumeIterations);
-        if(reset)gatheredSource=new(map);
+        if(reset)
+        {
+            gatheredSource=new(map);
+            returnFramesLeft=0;
+        }
+        if(returnFramesLeft>0)returnFramesLeft--;
         number(V("stage"),9);
+        // A dirty row may also contain stable ground. Preserve its old
+        // irradiance until the entire next field has been evaluated.
+        V4("retainReturn",full?default:gatheredRegion.Bounds);
         for(int row=0;row<map.Rows;)
         {
             if(!full && !map.NewerPaint(row,gatheredEpoch)){row++;continue;}
@@ -397,23 +424,26 @@ internal sealed unsafe partial class ShadowDevice
             DrawProbe(0,first,w,row-first,-1,incomingSites);
             // A slot written earlier in this batch might now be occupied
             // by a different pose. Synchronize that part of both buffers.
-            if(partial && first<receiveRow)
-                DrawProbe(0,first,w,Math.Min(receiveRow,row)-first,-1,nextIncoming);
+            int paired=returnFramesLeft>0?row:partial?Math.Min(receiveRow,row):0;
+            if(first<paired)DrawProbe(0,first,w,paired-first,-1,nextIncoming);
         }
+        gatheredRegion=map.Region;
         gatheredEpoch=map.Epoch;gatheredLayout=map.Layout;gatheredHeight=h;
         if(partial)
         {
+            V4("retainReturn",default);
             if(receiveRow==0)
             {
                 Unit(9);
                 Allocate(nextIncoming,w,h,false);
                 MeasureVolume();
             }
-            int end=Math.Min(receiveRow+ReceiveBatch,map.Rows);
+            int end=map.Rows<=512?map.Rows:Math.Min(receiveRow+ReceiveBatch,map.Rows);
             if(end>receiveRow)DrawProbe(0,receiveRow,w,end-receiveRow,-1,nextIncoming);
             receiveRow=end;
             if(receiveRow<map.Rows)return;
             (incomingSites,nextIncoming)=(nextIncoming,incomingSites);
+            returnFramesLeft=ReturnFrames-1;
         }
         gatheredCycle=VolumeIterations;
         receiveRow=0;
@@ -472,9 +502,10 @@ internal sealed unsafe partial class ShadowDevice
         VolumeBind(11,panels?areaSites:field);
         VolumeBind(4,baseSites);
         VolumeBind(12,incomingSites);
+        BindReturn();
         number(V("stage"),6);
         DrawProbe(0,0,sheet.Light.W,map.Rows,-1,sheet.Light,directSites);
-        VolumeBind(15,null);
+        VolumeBind(15,null);VolumeBind(6,null);
         VolumeBind(4,sheet.Light);
         if(volumePass==0 && !stagger){pinned=sheet;solving=region;}
         surfaceDirty=false;
@@ -505,8 +536,10 @@ internal sealed unsafe partial class ShadowDevice
         VolumeBind(13,areaSites);VolumeBind(14,areaDirections);
         four(V("cameraSize"),data.Width,data.Rows,Receiver.Texels,(int)Inspect);
         VolumeBind(15,hasGel?gelSites:null);
+        BindReturn();
         V3("cameraEye",data.Eye);
         VolumeDraw(7,data.Width,data.Rows,cameraSites);
+        VolumeBind(6,null);
         cameraReady=true;
         VolumeBind(13,null);VolumeBind(14,null);VolumeBind(15,null);
         if(AuditCamera)
