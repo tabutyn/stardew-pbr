@@ -61,7 +61,7 @@ internal enum Design
     MapAnimalBasin, MapAnimalBucket, MapAnimalWood, MapAnimalTools, MapAnimalHopper, MapAnimalFeed,
     MapAnimalPen,
     MapScienceWalls=MapAnimalPen+2, MapScienceCounter, MapScienceLab, MapScienceLabSide, MapScienceBench,
-    RoomJadeBed, MapScienceShelf, MapScienceTall, MapScienceTable, MapScienceSeat,
+    RoomJadeBed, RoomPhoneHutch, MapScienceTall, MapScienceTable, MapScienceSeat,
     MapGlassRear, MapGlassLeft, MapGlassRight, MapGlassPlanter, MapGlassShelf, MapGlassHose,
     MapTradeWall, MapTradeForge, MapTradeAnvil, MapTradeCounter, RoomBureau, RoomCarvedBed,
     MapTradeTable, MapTradeTank, MapTradeRodRack, MapTradeLeftRack, MapTradeRightRack,
@@ -190,7 +190,7 @@ internal enum Design
     RoomBathDoor, RoomBathStool, RoomBasin, RoomLitBasin, RoomMirrorLeft, RoomMirrorRight, RoomMirrorJoin, RoomVanity,
     RoomChangingBooth, RoomShowerBench, RoomPress, RoomWeights, RoomGymBank, RoomPoolBank,
     RoomReels, RoomCherryReels, RoomCardSeat, RoomCardTable, RoomTokenMachine,
-    RoomSnakePot, RoomAmberPot, RoomBluePot, RoomRoyalPot, RoomAmberJar, RoomSaguaro, RoomArcadeDesk, RoomPrizePalm, RoomReadingTable, RoomLibraryLamp,
+    RoomSnakePot, RoomAmberPot, RoomBluePot, RoomRoyalPot, RoomAmberJar, RoomSaguaro, RoomArcadeDesk, RoomPrizePalm, RoomReadingTable, RoomLibraryLamp, RoomLily,
 }
 
 internal static class Designs

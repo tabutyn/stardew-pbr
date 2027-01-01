@@ -2,6 +2,34 @@ namespace StardewPBR;
 
 internal sealed partial class Builder
 {
+    // The recessed top shelf carries a bell-shaped base and a red
+    // bottle. The lower two bays have different contents and spacing.
+    void PhoneHutch()
+    {
+        Box(0,32,0,12,0,3);
+        Box(0,32,12,15,0,33);
+        Box(0,32,10,12,3,33);
+        foreach(int l in new[]{0,29})
+        {
+            Box(l,l+3,0,10,3,24);
+            Box(l,l+3,6,10,24,33);
+        }
+        Box(0,32,0,10,24,27);
+        Box(0,32,6,12,32,33);
+        Box(15,17,1,10,3,24);
+        Box(3,15,1,10,11,13);
+        Box(17,29,1,10,9,11);
+        for(int z=3;z<20;z+=10)
+        {
+            Turn(9,5,4.8f,3,12,(z,.74f),(z+1,1),(z+3,.92f));
+            Turn(10,6,4,3,12,(z+3,.7f),(z+5,1),(z+6,.88f));
+        }
+        for(int x=18;x<29;x+=5)Box(x,x+4,2,8,3,9);
+        Turn(22,5,4,3,12,(11,.8f),(14,1),(18,.83f),(19,.5f),(21,.4f));
+        Turn(10,5,4,2,16,(27,1),(29,.8f),(30,.24f),(36,.24f),(37,.4f));
+        Turn(23,6,3,2,12,(27,.8f),(28,1),(32,1),(33,.46f),(35,.46f));
+    }
+
     // The two-drawer bureau stacks two full-width fronts. The shorter
     // desk divides one rail into left and right drawers below a clear top.
     void Casework(bool stacked)

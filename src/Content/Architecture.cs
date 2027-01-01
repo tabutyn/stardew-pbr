@@ -209,7 +209,7 @@ internal sealed partial class Builder
         Design.MapAnimalPen=>(32,16),
         Design.MapScienceCounter=>(64,23), Design.MapScienceLab=>(96,23),
         Design.MapScienceLabSide=>(16,63), Design.MapScienceBench=>(64,14),
-        Design.MapScienceShelf or Design.MapScienceTall=>(32,15), Design.MapScienceTable=>(48,34), Design.MapScienceSeat=>(16,14),
+        Design.MapScienceTall=>(32,15), Design.MapScienceTable=>(48,34), Design.MapScienceSeat=>(16,14),
         Design.MapShopCheckout or Design.MapClinicDesk=>(128,22),
         Design.MapShopProduce=>(32,24), Design.MapShopProduceStand=>(16,54), Design.MapShopShrine=>(48,25),
         Design.MapClinicBed=>(32,32), Design.MapClinicCurtain=>(64,20), Design.MapClinicCurtainSide=>(16,39),
@@ -727,7 +727,7 @@ internal sealed partial class Builder
                 MapAnimalFixture(shape);break;
             case Design.MapScienceCounter or Design.MapScienceLab or Design.MapScienceLabSide or Design.MapScienceBench:
                 MapScienceCounter(shape);break;
-            case Design.MapScienceShelf or Design.MapScienceTall: MapScienceStore(shape==Design.MapScienceTall);break;
+            case Design.MapScienceTall: MapScienceStore();break;
             case Design.MapScienceTable: MapScienceTable();break;
             case Design.MapScienceSeat: MapClinicSeat();break;
             case Design.MapShopCheckout or Design.MapClinicDesk: MapShopCounter(shape==Design.MapClinicDesk);break;

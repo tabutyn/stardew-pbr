@@ -103,6 +103,13 @@ internal static class SaloonChecks
         check(Outline(Design.RoomLibraryDesk)==430 && Outline(Design.RoomLibraryLamp)==462 &&
             Builder.Make(Design.RoomLibraryLamp,32,32,12).Column(26,4)==19,
             "the raised reading light belongs only to the writing surface whose artwork includes a shade");
+        var basket=Builder.Make(Design.RoomLily,32,32,10);
+        check(Outline(Design.RoomLily)==155 && basket.Hit(16,6,out _,out _) &&
+            !basket.Hit(15,6,out _,out _) && Builder.Rooms[Design.RoomLily].Mounted,
+            "the hanging planter keeps daylight between the three cords and uses the panel behind the hook");
+        check(Outline(Design.RoomPhoneHutch)==1536 &&
+            Builder.Stamps[new("towninterior_2",32,16)].Single().Stamp(1,2)==81,
+            "the recessed cupboard owns its six source stamps independently of the framed panel");
         var booth=Builder.Make(Design.RoomChangingBooth,48,80,48);
         check(Outline(Design.RoomChangingBooth)==3328 && booth.Underside(24,28)>=29 &&
             booth.Underside(8,28)==0 && booth.Underside(40,28)==0 && Outline(Design.RoomShowerBench)==288,

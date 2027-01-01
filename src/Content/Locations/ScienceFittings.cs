@@ -7,7 +7,6 @@ internal sealed partial class Builder
         int width=sprite.Width,height=sprite.Height;
         var design=sprite.Design;
         int tileX=(sprite.X+frame.Area.X)/16,tileY=(sprite.Y+frame.Area.Y)/16;
-        uint Ink(int x,int y)=>art.Pixel(sprite.X+x,sprite.Y+y);
         int seat=design==Design.MapScienceSeat?(tileX,tileY) switch
         {
             (14,3)=>2,
@@ -23,15 +22,13 @@ internal sealed partial class Builder
             (Design.MapScienceLab,96,32)=>15,
             (Design.MapScienceLabSide,16,96)=>76,
             (Design.MapScienceCounter,64,32)=>16,
-            (Design.MapScienceShelf,32,48)=>15,
             (Design.MapScienceTall,32,64)=>8,
             (Design.MapScienceTall,48,48)=>16,
             (Design.MapScienceTall,16,48)=>13,
             _=>0
         };
         if(depth==0)return null;
-        bool compoundWall=design==Design.MapScienceTall && tileX==6 ||
-            design==Design.MapScienceShelf && tileX==14;
+        bool compoundWall=design==Design.MapScienceTall && tileX==6;
         bool floorPaint=compoundWall || design==Design.MapScienceLabSide ||
             design==Design.MapScienceBench && width==64;
         bool counter=design==Design.MapScienceCounter;
@@ -63,8 +60,6 @@ internal sealed partial class Builder
                 Design.MapScienceBench=>ScienceInstrumentRail(x,d,z,row),
                 Design.MapScienceLab=>ScienceLab(x,d,z,row),
                 Design.MapScienceLabSide=>ScienceLabSide(x,d,z,row),
-                Design.MapScienceShelf when tileX==14=>ScienceHangingPlant(x,d,z,row,Ink(x,row)),
-                Design.MapScienceShelf=>ScienceShelf(tileX,x,d,z,row),
                 _ when compoundWall=>ScienceWallFittings(x,d,z,row),
                 _=>ScienceKitchen(width,x,d,z,row)
             };
@@ -171,31 +166,6 @@ internal sealed partial class Builder
         // printed tiles place them, rather than raising the whole slab.
         if(x>=13 || z>21)return false;
         return row<22 || row is >=48 and <=60 or >=67 and <=77;
-    }
-
-    static bool ScienceShelf(int tile,int x,int d,int z,int row)
-    {
-        if(x is <3 or >=29 || z<=2 || d>=12)return true;
-        if(tile==10)
-        {
-            if(row is >=19 and <=23 or >=45 and <=47)return true;
-            if(row<=18)return d>=5 && x is >=7 and <=27;
-            return d>=3;
-        }
-        if(row is >=16 and <=18 or >=27 and <=29 or >=36 and <=38 or >=43 and <=45)return true;
-        // Books begin behind the front edge of each wood shelf.
-        if(row<16)return d>=6;
-        return d>=3;
-    }
-
-    static bool ScienceHangingPlant(int x,int d,int z,int row,uint ink)
-    {
-        if(row>=42)return z<=5 && d<=5;
-        if(x is <4 or >=28 || row>=27)return d>=6;
-        if(row<9)return x is >=14 and <=18 && d>=5;
-        int r=(int)(ink&255),g=(int)(ink>>8&255),b=(int)(ink>>16&255);
-        bool foliage=x is >=8 and <=23 && row<=23 && (g>r+3 || r>2*b);
-        return foliage && d is >=3 and <=6 || d>=6;
     }
 
     static bool ScienceWallFittings(int x,int d,int z,int row)

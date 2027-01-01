@@ -32,6 +32,25 @@ internal sealed partial class Builder
         Quad(Point(last,0),Point(last,1),Point(last,2),Point(last,3),-Vector3.UnitZ);
     }
 
+    // The hook sits against the panel, with three separate cords
+    // meeting the rim. Keep the openings between them unoccluded.
+    void HangingLily()
+    {
+        Frond(32,(0,16,17,9.77f),(1,16,17,7),(2,16,17,5));
+        Frond(32,(2,15,18,5),(3,15,18,5));
+        foreach(int x in new[]{14,16,18})
+            Frond(32,(3,x==14?15:x==18?17:16,x==14?16:x==18?18:17,5),
+                (4,x,x+1,5),(8,x,x+1,x==16?4:6),(14,x,x+1,5));
+        Vase(new VesselCourse[]{
+            new(7,16.5f,3.25f,5,1.8f,3),new(8,16.5f,4.25f,5,2,3),
+            new(9.3f,16.5f,5.5f,5,1.45f,3),new(10,16,5.1f,5,1.65f,3),new(11,16,4,5,1.4f,3),
+            new(11,16,3,5,1),new(10,16,3,5,1)},4,20);
+        Frond(32,(8,12,15,6),(10,12,16,7),(11,13,17,6),(15,15,17,5));
+        Frond(32,(8,16,20,6),(9,16,20,6),(10,16,21,6),(13,16,19,5),(16,16,19,4));
+        Frond(32,(9,17,19.5f,4),(10,17,22,4),(11,18,23,3),(12,19,24,3),(13,21,24,3),(14,23,24,3));
+        Frond(32,(9,12,19,6),(11,13,20,5),(12,11,20,4),(14,11,20,3),(15,10,21,2),(16,10,21,2),(17,12,19,3));
+    }
+
     // Two drawings use exactly the same woven basket and front leaves.
     // The spreading and upright growth behind them is different.
     void LeafBasket()

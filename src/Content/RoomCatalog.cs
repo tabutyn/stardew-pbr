@@ -178,6 +178,8 @@ internal sealed partial class Builder
         Aisle(Design.RoomLowAisle,1,1),
         Aisle(Design.RoomSingleAisle,6,2,1),
         Dining(Design.RoomDiningTable,1),
+        new(Design.RoomPhoneHutch,32,48,15,b=>b.PhoneHutch(),Raised:true,Origin:new("towninterior_2",32,16),Freestanding:true),
+        new(Design.RoomLily,32,32,10,b=>b.HangingLily(),Raised:true,Origin:new("towninterior_2",32,262),Mounted:true),
         Town(Design.RoomReadingDesk,623,2,3,26,b=>b.ReadingDesk(32),surface:11) with
             {Pattern=new[]{623,625,655,657,687,689},SurfaceRow=1,Freestanding=true},
         Town(Design.RoomReadingTable,623,3,3,26,b=>b.ReadingDesk(48),surface:11) with

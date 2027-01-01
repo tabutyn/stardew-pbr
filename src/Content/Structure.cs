@@ -563,7 +563,7 @@ internal sealed partial class Builder
             forwardDepth:forwardDepth,signedContacts:shape==Design.MapMineHatch,
             separateShadowParts:Room(shape)?.Raised==true || shape==Design.MapFishShop || FarmKitchen.Model(shape) || shape is Design.Smoker or Design.CookoutFire || TownStreet.Fixture(shape) || TownStreet.Building(shape) || shape==Design.MapMarketVan || HutchHardware.Model(shape) || GlassRoomArt.Model(shape) || MeasuredCraftable(shape) || PetBowlModel(shape) || shape is Design.Shed or Design.Coop or Design.BigCoop or Design.DeluxeCoop or Design.Mailbox or Design.Well or Design.Mill or Design.Stable or Design.Hutch or Design.ShippingBin or Design.GoldClock or Design.Hut or Design.MapDungeonTimber or Design.MapDungeonBell or Design.MapDungeonLadder or Design.MapSewerGrate or Design.MapGuildShelf or Design.MapFieldTable or Design.MapFieldDesk or Design.MapRailWestArch or Design.MapRailEastArch or Design.MapStationCanopy or Design.MapStationChair
             or Design.MapClinicCurtain or Design.MapClinicCurtainSide
-            or Design.MapScienceShelf or Design.MapScienceTable or Design.MapScienceSeat
+            or Design.MapScienceTable or Design.MapScienceSeat
             or Design.MapGlassRear or Design.MapGlassLeft or Design.MapGlassRight or Design.MapGlassShelf
             or Design.MapPamHouse or Design.MapTheater or Design.MapLimousine or Design.MapTradeForge or Design.MapTradeAnvil or Design.MapTradeTable or Design.MapTradeTank
             or Design.MapIceDome or Design.MapIceMerchant or Design.MapIceStand
