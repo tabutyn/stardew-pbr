@@ -58,6 +58,15 @@ internal sealed record LatestStartup(string Slot)
                 if(!Context.IsPlayerFree)return;
                 if(Game1.whichFarm!=0)
                     throw new InvalidOperationException("Latest needs a Standard Farm save.");
+                // A one-session indoor review can stay where the farm save
+                // wakes up. Normal Latest starts at the outdoor entry.
+                if(Environment.GetEnvironmentVariable("PBR_LAUNCH_FARMHOUSE")=="1" &&
+                    Game1.currentLocation?.Name=="FarmHouse")
+                {
+                    log.Log("Latest ready inside the Standard Farm farmhouse.",LogLevel.Info);
+                    Finish();
+                    return;
+                }
                 if(Game1.currentLocation is not Farm)
                 {
                     if(!warping)
