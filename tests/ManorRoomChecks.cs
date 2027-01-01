@@ -51,11 +51,11 @@ internal static class ManorRoomChecks
               Builder.Stamps[new("towninterior",32,360)].Single().Stamp(0,1)==392 &&
               Builder.Stamps[new("towninterior",32,489)].Single().Stamp(0,1)==521,
             "the turned neck and both native stamps stay with the seat on either side of a table");
-        check(ManorRoomArt.OfficeTile(Design.MapManorLedger,1,0,759) &&
+        check(Builder.Stamps[new("towninterior",32,414)].Single().Stamp(1,0)==759 &&
             ManorRoomArt.OfficeTile(Design.MapManorPrize,0,2,111) &&
             ManorRoomArt.OfficeTile(Design.MapManorLost,0,1,77) &&
             !ManorRoomArt.OfficeTile(Design.MapManorPrize,0,1,77) &&
-            !ManorRoomArt.OfficeTile(Design.MapManorNotice,1,1,721),
+            Builder.Room(Design.RoomNotice) is {Mounted:true} notice && notice.Stamp(1,0)==721,
             "each civic fixture matches only its own native layer stamps and the notice anchors above the floor");
         var officeInk=new byte[16*48];
         for(int y=1;y<15;y++)Array.Fill(officeInk,(byte)1,y*16+3,10);
@@ -67,13 +67,15 @@ internal static class ManorRoomChecks
             frame>niche+2 && cabinet.Hit(3,47,out float baseFoot,out _) && baseFoot<.5f &&
             ReferenceEquals(cabinet.Faces,cabinet.WorldFaces),
             "the wall plaque stays detached from the recessed cabinet and the case reaches its painted floor");
-        var ledgerInk=new byte[32*32];
-        for(int y=6;y<29;y++)Array.Fill(ledgerInk,(byte)1,y*32,32);
-        var ledger=Builder.FitManorFixture(new(Kind.Prop,0,0,32,32,Design:Design.MapManorLedger),ledgerInk,(x,y)=>
-            x is >=3 and <=12 && y is >=7 and <=13?0xff8cc7e2u:0xff6acbffu)!;
-        check(ledger.Hit(6,10,out float book,out _) && ledger.Hit(16,10,out float counter,out _) &&
-            book>counter+1.5f && counter>9,
-            "the exact ledger page color is raised above the bright wooden worktop");
+        var ledger=Builder.Make(Design.RoomLedger,32,16,13);
+        var bureau=Builder.Make(Design.RoomBureau,32,32,10);
+        check(ledger.Hit(6,10,out float book,out _) && !ledger.Hit(16,10,out _,out _) &&
+            book>1 && Builder.Room(Design.RoomWritingDesk)?.Surface==13 &&
+            Builder.Room(Design.RoomLedger)?.Tabletop==true,
+            "two open books have raised pages and a clear space between them on the writing desk");
+        check(bureau.Hit(4,30,out _,out _) && !bureau.Hit(8,30,out _,out _) &&
+            bureau.Hit(8,28,out _,out _) && Builder.Room(Design.RoomBureau)?.Stamp(1,1)==646,
+            "the chest of drawers stands on its shaped feet with an open centre");
         check(ManorRoomArt.BedroomTile(Design.MapManorHearth,1,4,1156) &&
             !ManorRoomArt.BedroomTile(Design.MapManorHearth,1,4,1153) &&
             ManorRoomArt.BedroomTile(Design.MapManorBed,1,1,359) &&

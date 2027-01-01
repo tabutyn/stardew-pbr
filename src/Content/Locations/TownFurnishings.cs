@@ -238,30 +238,37 @@ internal sealed partial class Builder
 
     void Tuner()
     {
-        Box(2,14,2,7,0,8);
-        Box(3,8,1,2,2,6);
-        Box(9,13,1,2,4,6);
-        foreach(int x in new[]{10,12})Box(x,x+1,1,2,2,3);
-        foreach(int x in new[]{5,13})DisplayRod(P(9,4,8),P(x,4,12),.55f,.32f,6);
+        Box(3,13,2,6,0,6);
+        Box(2,14,3,5,0,6);
+        Box(3,8,2,3,1,5);
+        Box(9,13,2,3,3,5);
+        foreach(int x in new[]{10,12})Box(x,x+1,2,3,1,2);
+        var mount=P(9.5f,6,6);
+        Beam(P(5.5f,6,9.5f),mount,.26f,.31f);
+        Beam(P(13.5f,6,9.5f),mount,.26f,.31f);
     }
 
     void TableLamp()
     {
-        Turn(8,5,3,3,12,(0,1),(1,1),(2,.55f),(5,.4f));
-        Turn(8,5,5,4,12,(4,1),(5,1),(9,.44f),(9,.3f),(10,.3f));
+        VesselCourse[] lamp={
+            new(0,9.5f,3.5f,4.5f,3.5f),new(3,9.5f,3.5f,4.5f,3.5f),new(4,9.5f,3,4.5f,3),
+            new(4,9.5f,5.25f,4.625f,3.5f,1.875f),new(5.5f,9.5f,5.5f,4.5f,3.5f),
+            new(9,9.5f,2.25f,4.5f,1.5f),new(9.5f,9.5f,1.5f,4.5f,1)
+        };
+        Vase(lamp,lamp.Length,16);
     }
 
     void SaplingPot()
     {
-        Turn(8,5,5,4,12,(0,.63f),(4,.9f),(4,1),(5,1),(5,.77f),(4.5f,.77f));
-        DisplayRod(P(8,5,4.5f),P(8,5,9),.52f,.42f);
-        foreach(int x in new[]{4,12})
-        {
-            var start=P(8,5,8);
-            var bend=P((x+8)/2,x==4?4:5,9.5f);
-            DisplayRod(start,bend,.35f,1.15f);
-            DisplayRod(bend,P(x,5,9.5f),1.15f,.35f);
-        }
+        VesselCourse[] pot={
+            new(0,8.375f,3.875f,4.5f,2.625f,2.125f),new(3.5f,8.625f,5.125f,4.25f,3.375f,2.25f),
+            new(3.5f,8.5f,5.5f,4.5f,3),new(4.5f,8.5f,5.5f,4.625f,3),
+            new(4.5f,8.5f,4.5f,4.625f,2.5f),new(4,8.5f,4.5f,4.625f,2.5f)
+        };
+        Vase(pot,pot.Length-2,16);
+        DisplayRod(P(8.5f,4.5f,4),P(8.5f,4.5f,8.25f),.38f,.38f);
+        Frond(16,(1,5,8,5),(2,6,8,5),(3,8,9,4.5f));
+        Frond(16,(1,9,12,5),(2,9,11,5),(3,8,9,4.5f));
     }
 
     // The thick book is at opposite ends of the two stacks. Keep the
@@ -371,7 +378,7 @@ internal sealed partial class Builder
 
     void Letter()
     {
-        var a=P(3,6,0);var b=P(10,2,0);var c=P(15,10,0);var d=P(8,14,0);
+        var a=P(3.75f,5.25f,0);var b=P(10.75f,1.75f,0);var c=P(15.5f,10.75f,0);var d=P(8.25f,14,0);
         var up=Vector3.UnitZ*.25f;
         Quad(a,b,c,d,-Vector3.UnitZ);Quad(a+up,b+up,c+up,d+up,Vector3.UnitZ);
         Quad(a,b,b+up,a+up,Vector3.UnitY);Quad(b,c,c+up,b+up,Vector3.UnitX);
@@ -651,7 +658,7 @@ internal static partial class RoomFinish
             case Design.RoomCask:
                 return CooperagePaint.Sample(art,point,design==Design.RoomCask);
             case Design.RoomLetter:
-                return Ink(Math.Clamp(x,7,11),Math.Clamp(16-d,4,10));
+                return top?0:Ink(7,6);
             case Design.RoomRedPlanter:
                 if(point.Z>4 || z>=3 && (d<2 || x is <4 or >=14))
                     return normal.Z>.8f?Ink(6,5):Ink(7,normal.X<0?4:6);
@@ -740,8 +747,29 @@ internal static partial class RoomFinish
                 if(z==9)return Ink(7,18);
                 if(z==0 || point.Z is >=6.5f and <7.5f or >=2 and <3)return Ink(6,z==0?28:23);
                 return Ink(Math.Clamp(x,3,12),Math.Clamp(28-z,19,28));
+            case Design.RoomIvy:
+                return front || top?0:Ink(8,z<7?25:11);
+            case Design.RoomSideDesk:
+            case Design.RoomLongSideDesk:
+                if(front)return 0;
+                if(top && z==11)return Ink(x,art.Height-13-d);
+                return Ink(z<3?4:6,art.Height-1-z);
+            case Design.RoomBureau:
+            case Design.RoomWritingDesk:
+                int cap=design==Design.RoomBureau?20:13;
+                if(front)return 0;
+                if(top && z==cap-1)return Ink(x,32-cap-1-d);
+                if(z<4)return Ink(design==Design.RoomBureau?4:2,Math.Min(30,31-z));
+                return Ink(Math.Clamp(3+d,3,28),z>=cap-1?31-cap:design==Design.RoomBureau?19:24);
+            case Design.RoomNotice:
+                return front?0:Ink(1,13);
+            case Design.RoomLedger:
+                if(x is >=13 and <=19 && d>=8)return front?0:Ink(15,2);
+                return normal.Z>0?0:Ink(x<16?3:20,12);
+            case Design.RoomDeskPlant:
+                return front || top?0:Ink(8,z>=4?5:11);
             case Design.RoomRadio:
-                if(z>=8)return Ink(8,2);
+                if(z>=6)return Ink(7,2);
                 return front?0:Ink(4,top?5:11);
             case Design.RoomSprout:
                 if(z>4)return Ink(8,3);

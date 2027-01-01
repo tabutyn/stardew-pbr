@@ -63,7 +63,7 @@ internal enum Design
     MapScienceWalls=MapAnimalPen+2, MapScienceCounter, MapScienceLab, MapScienceLabSide, MapScienceBench,
     MapScienceBed, MapScienceShelf, MapScienceTall, MapScienceTable, MapScienceSeat,
     MapGlassRear, MapGlassLeft, MapGlassRight, MapGlassPlanter, MapGlassShelf, MapGlassHose,
-    MapTradeWall, MapTradeForge, MapTradeAnvil, MapTradeCounter, MapTradeCupboard, MapTradeBed,
+    MapTradeWall, MapTradeForge, MapTradeAnvil, MapTradeCounter, RoomBureau, MapTradeBed,
     MapTradeTable, MapTradeTank, MapTradeRodRack, MapTradeLeftRack, MapTradeRightRack,
     MapIceDome, MapIceMerchant, MapIceMermaid, MapIceWizard, MapIceCastle, MapIceSnowman, MapIceSnowPile, MapIceStand,
     MapFlowerStall, MapFlowerBanquet, MapFlowerPicnic, MapFlowerBarrel, MapFlowerTub, MapFlowerBunch,
@@ -156,7 +156,7 @@ internal enum Design
     MapFairPicnic, MapFairBanner, MapFairProduce, MapFairGrange, MapFairDairy, MapFairFish,
     MapSpiritFeastCarved, MapSpiritFeastHarvest, MapFestivalChairLeft, MapFestivalChairRight, MapMazePen, TownWinterDisplay,
     RoomLongTable, RoomChairLeft, RoomChairRight, RoomChairFront, RoomCushionStool,
-    MapManorPrize, MapManorLost, MapManorLedger, MapManorNotice, MapManorHearth, MapManorBed, RoomRedSettee,
+    MapManorPrize, MapManorLost, RoomLedger, RoomNotice, MapManorHearth, MapManorBed, RoomRedSettee,
     KitchenBack, KitchenSide,
     MapTrailBox,
     MapCarpenterGarage,
@@ -179,7 +179,7 @@ internal enum Design
     RoomBroadleaf, RoomSpearleaf, RoomRubberPlant, RoomBirdNest, RoomTuftedSofa, RoomLongTuftedSofa, RoomLongAisle, RoomLowAisle, RoomSingleAisle,
     RoomColdCase, RoomLongColdCase,
     RoomRedSale, RoomGreenSale, RoomOrangeSale, RoomPurpleSale, RoomFruitRack, RoomPrizeMachine, RoomLounge, RoomConsoleDesk,
-    RoomStoneLectern, RoomParchment,
+    RoomStoneLectern, RoomParchment, RoomWritingDesk, RoomDeskPlant, RoomSideDesk, RoomLongSideDesk, RoomIvy,
 }
 
 internal static class Designs

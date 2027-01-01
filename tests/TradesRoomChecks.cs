@@ -47,8 +47,7 @@ internal static class TradesRoomChecks
         check(Fitted(Design.MapTradeTable,48,48)==null && !At(bench,12,7,4) &&
             At(bench,12,7,9) && !At(bench,22,16,12) && At(bench,4,2,4),
             "the shared table leaves room above the planks for the separate mug and below for chairs");
-        check(Fitted(Design.MapTradeCounter,80,32)==null && Fitted(Design.MapTradeTable,48,32)==null &&
-            Fitted(Design.MapTradeCupboard,16,48)==null,
+        check(Fitted(Design.MapTradeCounter,80,32)==null && Fitted(Design.MapTradeTable,48,32)==null,
             "the native Fish Shop fittings retain their own dimensions and profiles");
         Structure FishFixture(Design design)
         {

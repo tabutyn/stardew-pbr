@@ -18,36 +18,25 @@ internal sealed partial class Builder
             (Design.MapTradeForge,64,96)=>42,
             (Design.MapTradeAnvil,32,32)=>13,
             (Design.MapTradeCounter,48,48)=>32,
-            (Design.MapTradeCupboard,32,32)=>13,
-            (Design.MapTradeCupboard,16,32)=>10,
             _=>0
         };
         if(depth==0)return null;
 
-        bool television=model==Design.MapTradeCupboard && sprite.X+area.X==32 && sprite.Y+area.Y==48;
         var builder=new Builder();
         bool Painted(int x,int row)=>(uint)row<height && paint[row*width+x]!=0;
         bool Solid(int x,int d,int z)
         {
             int row=height-1-d-z;
-            if(!Painted(x,row) || !Painted(x,row-1) || television && row<4)return false;
+            if(!Painted(x,row) || !Painted(x,row-1))return false;
             return model switch
             {
                 Design.MapTradeForge=>SmithForge(x,d,z),
                 Design.MapTradeAnvil=>SmithAnvil(x,d,z),
                 Design.MapTradeCounter=>SmithCounter(x,d,z,row),
-                _=>SmithDrawers(width,television,x,d,z,row)
+                _=>false
             };
         }
         builder.FurnitureVolume(width,height,depth,Solid,exterior:true);
-        if(television && Painted(5,0) && Painted(13,0) && Painted(8,3) && Painted(10,3))
-        {
-            // Measured endpoints of the two one-texel aerials. Keep the
-            // diagonals thin enough that each leaves the next row clear.
-            var mount=P(9.5f,10.5f,17.1f);
-            builder.Beam(P(5.5f,10.5f,21),mount,.26f,.31f);
-            builder.Beam(P(13.5f,10.5f,21),mount,.26f,.31f);
-        }
         return builder.SkinMeasuredFurniture(width,height,depth,paint);
     }
 
@@ -90,24 +79,5 @@ internal sealed partial class Builder
         if(x is >=5 and <16 && d is >=1 and <=8 && row is >=20 and <=29)
             return z is >=19 and <=23;
         return x is >=37 and <=46 && d is >=13 and <=20 && z is >=19 and <=23 && row>=18;
-    }
-
-    static bool SmithDrawers(int width,bool television,int x,int d,int z,int row)
-    {
-        if(width==16)
-            return z<2?(x is >=3 and <=6 or >=10 and <=13) && d<5:
-                x is >=2 and <=14 && d>=1;
-        if(z<=2)
-            return (x is >=1 and <=5 or >=26 and <=30) && (d<=4 || d>=9) ||
-                z+d>=(television?4:2) && z+d<=4 && row<=29;
-        if(!television)
-        {
-            if(z>=18)return d>=1;
-            bool pull=x is >=8 and <=22 && row is 14 or 22;
-            return d>=(pull?1:2);
-        }
-        if(z<=14)return d>=1;
-        if(x>14)return false;
-        return d is >=6 and <=11 && z<=22;
     }
 }

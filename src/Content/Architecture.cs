@@ -193,7 +193,7 @@ internal sealed partial class Builder
         Design.MapGlassPlanter=>(32,15), Design.MapGlassShelf=>(32,13), Design.MapGlassHose=>(16,9),
         Design.KitchenSide=>(16,FarmKitchen.Depth(112)), Design.KitchenBack=>(80,16), Design.KitchenHutch=>(16,16),
         Design.MapTradeForge=>(64,27), Design.MapTradeAnvil=>(32,13),
-        Design.MapTradeCounter=>(80,23), Design.MapTradeCupboard=>(32,17), Design.MapTradeBed=>(32,30),
+        Design.MapTradeCounter=>(80,23), Design.MapTradeBed=>(32,30),
         Design.MapTradeTable=>(48,23), Design.MapTradeTank=>(32,14), Design.MapTradeRodRack=>(16,10),
         Design.MapTradeLeftRack or Design.MapTradeRightRack=>(16,28),
         Design.MapIceDome or Design.MapIceMerchant=>(64,53),
@@ -713,7 +713,7 @@ internal sealed partial class Builder
             case Design.MapTradeCounter: MapTradeCounter();break;
             case Design.MapTradeBed: MapTradeBed();break;
             case Design.MapTradeTable: MapTradeTable();break;
-            case Design.MapTradeCupboard or Design.MapTradeTank or Design.MapTradeRodRack or
+            case Design.MapTradeTank or Design.MapTradeRodRack or
                  Design.MapTradeLeftRack or Design.MapTradeRightRack: MapTradeDisplay(shape);break;
             case Design.MapIceDome or Design.MapIceMerchant: MapIceDome(shape==Design.MapIceMerchant);break;
             case Design.MapIceMermaid or Design.MapIceWizard or Design.MapIceCastle: MapIceSculpture(shape);break;

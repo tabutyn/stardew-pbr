@@ -56,7 +56,9 @@ internal static class FixtureChecks
         id is Design.RoomCupboard or Design.RoomDrawers or Design.RoomRange or Design.RoomSink or
             Design.RoomFridge or Design.RoomDishRack or Design.RoomNightstand or Design.RoomPlate or
             Design.RoomCanisters or Design.RoomBlueSetting or Design.RoomRoseSetting or Design.RoomBlueRoll or Design.RoomRoseRoll or
-            Design.RoomServingBowl or Design.RoomMug or Design.RoomRedPlanter or Design.RoomFlask;
+            Design.RoomServingBowl or Design.RoomMug or Design.RoomRedPlanter or Design.RoomFlask or
+            Design.RoomLedger or Design.RoomDeskPlant or Design.RoomRadio or Design.RoomLamp or
+            Design.RoomSprout or Design.RoomLetter;
 
     static bool Exact(Design id)=>Builder.Room(id)?.Mounted==true || FarmKitchen.Model(id) ||
         id!=Design.MapFieldCanvas && FieldOfficeArt.Drawings.Any(d=>d.Model==id);

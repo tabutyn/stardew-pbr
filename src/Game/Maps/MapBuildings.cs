@@ -1129,19 +1129,9 @@ internal sealed partial class MapBuildings
 
     void RegisterManorRoom(MapLayer walls,MapLayer front,MapLayer[] layers,TileSheet sheet,TileSheet? extra)
     {
-        int Tile(MapLayer layer,int x,int y)=>(uint)x<layer.LayerWidth && (uint)y<layer.LayerHeight &&
-            layer.Tiles[x,y] is { } cell && cell.TileSheet==sheet?cell.TileIndex:-1;
         void Office(Design design,TileSheet atlas,int x,int y,int w,int h)=>
             RegisterPart(new(design,x*16,y*16,(x+w)*16,(y+h)*16),layers,atlas,
                 (u,v,id)=>ManorRoomArt.OfficeTile(design,u,v,id));
-        // The upper notice is mounted above the ledger and shares its
-        // wall depth. Its lower, transparent row sets that wall anchor.
-        if(Tile(walls,2,3)==720 && Tile(walls,3,3)==721 && Tile(walls,2,5)==514 &&
-            Tile(walls,3,5)==515 && Tile(front,2,4)==414 && Tile(front,3,4)==759)
-        {
-            Office(Design.MapManorNotice,sheet,2,3,2,2);
-            Office(Design.MapManorLedger,sheet,2,4,2,2);
-        }
         if(extra!=null)
         {
             if(Matches(front,extra,52,1,3) && Matches(walls,extra,84,1,4) &&
@@ -2015,8 +2005,6 @@ internal sealed partial class MapBuildings
         return site.Design switch
         {
             Design.MapCenterPipe or Design.MapCenterFloorPipe=>!CenterRoomArt.PipeBackdrop(ink.PackedValue),
-            Design.MapTradeCupboard when site.Bottom-site.Top==48=>
-                FishShopFittings.CupboardInk(mapY-site.Top,ink.PackedValue),
             Design.MapWreck=>IslandArt.WreckInk(ink.R,ink.G,ink.B,ink.A),
             Design.MapSwampTree or Design.MapSwampSapling=>SwampArt.PlantInk(ink.R,ink.G,ink.B),
             Design.MapIslandRuins or Design.MapIslandCabin=>

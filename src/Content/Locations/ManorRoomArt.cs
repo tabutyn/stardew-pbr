@@ -19,16 +19,12 @@ internal static class ManorRoomArt
         },
         _=>false
     };
-    internal static bool Office(Design shape)=>shape is Design.MapManorPrize or Design.MapManorLost or
-        Design.MapManorLedger or Design.MapManorNotice;
+    internal static bool Office(Design shape)=>shape is Design.MapManorPrize or Design.MapManorLost;
 
     internal static bool OfficeTile(Design shape,int x,int y,int tile)=>shape switch
     {
         Design.MapManorPrize=>x==0 && tile==(y==0?52:y==1?84:y==2?111:-1),
         Design.MapManorLost=>x==0 && tile==(y==0?110:y==1?77:y==2?109:-1),
-        Design.MapManorLedger=>(uint)x<2 && (y==0 && (tile==482+x || tile==(x==0?414:759)) ||
-            y==1 && tile==514+x),
-        Design.MapManorNotice=>y==0 && (uint)x<2 && tile==720+x,
         _=>false
     };
 
@@ -72,13 +68,6 @@ internal sealed partial class Builder
             {
                 Box(1,15,1,14,0,24);
                 Box(2,15,12.5f,14.8f,27,44);
-            }
-            else if(shape==Design.MapManorNotice)Box(1,31,1,3,17,31);
-            else
-            {
-                Box(0,32,1,18,4,11);
-                Box(1,5,1,17,0,5);
-                Box(27,31,1,17,0,5);
             }
             return;
         }
@@ -157,34 +146,17 @@ internal sealed partial class Builder
 
     static Structure? FitManorOffice(Design design,int w,int h,byte[] mask,Func<int,int,uint> pixel)
     {
-        bool notice=design==Design.MapManorNotice,ledger=design==Design.MapManorLedger;
-        if((w,h)!=(notice || ledger?(32,32):(16,48)))return null;
+        if((w,h)!=(16,48))return null;
         bool Ink(int x,int y)=>(uint)x<w && (uint)y<h && mask[y*w+x]!=0;
         uint ColorAt(int x,int y)=>pixel(Math.Min(x,w-1),Math.Min(y,h-1));
         bool Plaque(int x,int y)=>Ink(x,y) &&
-            (design==Design.MapManorLost && y<16 || ledger && y<6 && x is >=13 and <=19);
-        bool Book(int x,int y)=>ledger && y is >=6 and <=14 && Ink(x,y) && (pixel(x,y)&0xffffff) is
-            0x044527 or 0x6fa5c9 or 0x8cc7e2 or 0x383838 or 0x99dbf4 or 0x087a45 or 0x380047 or 0x636399;
+            design==Design.MapManorLost && y<16;
         var model=new Builder();
         int depth=model.AppendPaintedVolume(w,h,(x,y)=>Ink(x,y) && !Plaque(x,y),(x,y,n)=>
         {
             float p=h-y;
             uint c=ColorAt(x,y);
             int r=(int)(c&255),green=(int)(c>>8&255);
-            if(notice)
-            {
-                // The timber frame stands proud of the wall. The paper
-                // lies against the inner panel in the painted recess.
-                bool frame=x<=1 || x>=w-2 || y<=1 || y>=12;
-                float z=Math.Max(0,p-(frame?1.1f:1.85f));
-                return(z,Math.Max(0,p-2.6f));
-            }
-            if(ledger)
-            {
-                float near=y<23?Math.Min(p,10.1f):Math.Max(0,p-.35f);
-                if(y is >=23 and <=27 && r<145)near=Math.Max(0,near-.6f);
-                return(near,Math.Max(0,near-(y>=29?2.1f:3.35f)));
-            }
             if(design==Design.MapManorLost)
             {
                 // The question shield hangs above the cabinet. The dark
@@ -204,11 +176,6 @@ internal sealed partial class Builder
         {
             float p=h-y;
             return(Math.Max(0,p-15.5f-.14f*(4-n)),Math.Max(0,p-17f));
-        },compact:true));
-        depth=Math.Max(depth,model.AppendPaintedVolume(w,h,Book,(x,y,n)=>
-        {
-            float spine=(x%16) is >=6 and <=9?.46f:.91f;
-            return(Math.Min(h-y,11.55f+spine),Math.Min(h-y,10.0f));
         },compact:true));
         var faces=new List<Facet>();
         model.AppendTown(faces,true);
