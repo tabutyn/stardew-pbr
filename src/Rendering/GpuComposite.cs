@@ -199,7 +199,7 @@ internal sealed unsafe partial class ShadowDevice
         layer.Panes=panes;
         layer.Direction=dir;
         var sun=layer.Sun=dir==default?null:DepthField.Sun(data.Scale,models,dir,cpu:false,
-            movingLimit:layer==sunPose?Math.Min(4096,TextureLimit):0);
+            shadowLimit:Math.Min(4096,TextureLimit));
         DepthTarget(layer,data.Scale,models,sun?.Width??1,sun?.Height??1);
         if(sun==null)return;
         bool clip=panes.Count>0;

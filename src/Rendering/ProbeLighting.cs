@@ -61,6 +61,7 @@ internal sealed unsafe partial class ShadowDevice
         number(P("fireField"),0);number(P("cursorVisibility"),8);
         number(P("finishMap"),15);number(P("mergedDirection"),14);
         number(P("poses"),12);number(P("movingSun"),2);number(P("sunDepth"),1);number(P("cursorDepth"),3);
+        number(P("cursorPose"),4);
         number(P("fixtures"),5);number(P("lightTable"),7);
         number(P("terrain"),9);number(P("paint"),10);number(P("outgoing"),11);
         if(gl.Legacy)return;
@@ -281,10 +282,13 @@ internal sealed unsafe partial class ShadowDevice
         // Native contacts receive skylight through the hemisphere integral.
         // Adding an ambient term here would relight fully occluded surfaces.
         Set("skyFill",native?Vector3.Zero:data.Ambient*.30f);
-        bool field=HasCursorField(data) && chartVersion>=0;
+        bool field=!native && HasCursorField(data) && chartVersion>=0;
         Set("lampOrigin",field?chartSource:data.Source);
         int count=data.CursorLight?1:0;
-        triple(P("lampGrid"),1,1,lampLand.Positions.Length>0?CursorSize:0);
+        triple(P("lampGrid"),1,1,native || lampLand.Positions.Length>0?CursorSize:0);
+        four(P("sourceShape"),data.Shadows && lampLand.Positions.Length>0?0:-1,
+            data.Shadows && lampPose.Positions.Length>0?0:-1,lampPose.Tinted?1:0,
+            LanternMotion.BaseRadius*data.Settings.OrbScale);
         four(P("cursorPatch"),chartX,chartY,field?cursorChart.W:0,field?cursorChart.H:0);
         if(field){Unit(8);bindTexture(Texture,cursorChart.Id);}
         triple(P("sourceFlags"),sun?.Bias??-1,count,data.CursorGain*(1-.51f*data.Sky.OutdoorExposure));
@@ -316,6 +320,7 @@ internal sealed unsafe partial class ShadowDevice
         Unit(1);bindTexture(Texture,sunLand.Depth.Id);
         Unit(2);bindTexture(Texture,sunPose.Samples.Id);
         Unit(3);bindTexture(Texture,lampLand.Depth.Id);
+        Unit(4);bindTexture(Texture,lampPose.Samples.Id);
         Unit(5);bindTexture(Texture,fixedLamps.Depth.Id);
         Unit(7);bindTexture(Texture,listMap.Id);
         BindEnvironment(data,native);

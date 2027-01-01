@@ -23,7 +23,7 @@ internal static class TriangleChecks
         var receiver=new Vector4(12,35,9,1);
         Vector2 Grid(ModelInstance[] set)
         {
-            var sun=DepthField.Sun(Reconstruction.Game,set,angle,cpu:false,movingLimit:4096);
+            var sun=DepthField.Sun(Reconstruction.Game,set,angle,cpu:false,shadowLimit:4096);
             var v=sun.Views[0];
             return new((Vector4.Dot(receiver,v.X)+1)*sun.W*.5f,(Vector4.Dot(receiver,v.Y)+1)*sun.H*.5f);
         }

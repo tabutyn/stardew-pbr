@@ -48,7 +48,7 @@ internal sealed class DepthField
         Values=cpu?new float[Width*Height]:Array.Empty<float>();
     }
 
-    internal static DepthField Sun(Reconstruction scale,ModelInstance[] items,Vector3 direction,bool cpu=true,int movingLimit=0)
+    internal static DepthField Sun(Reconstruction scale,ModelInstance[] items,Vector3 direction,bool cpu=true,int shadowLimit=0)
     {
         var z=-Vector3.Normalize(direction);
         // Use one continuous frame for the whole solar arc. Switching
@@ -77,10 +77,10 @@ internal sealed class DepthField
         int w=Size(radius.X),h=Size(radius.Y);
         radius.X=Max(radius.X,w*.25f);
         radius.Y=Max(radius.Y,h*.25f);
-        // Streaming actors enter and leave independently. Re-centering on
+        // Static and moving layers share a pitch and origin. Re-centering on
         // their union shifts the depth test for every stationary receiver.
         // Crop whole blocks from an invariant light-space lattice instead.
-        if(movingLimit>=128 && items.Length>0 && float.IsFinite(radius.X+radius.Y))
+        if(shadowLimit>=128 && items.Length>0 && float.IsFinite(radius.X+radius.Y))
         {
             (float mid,float radius,int size) Fit(float lo,float hi)
             {
@@ -90,7 +90,7 @@ internal sealed class DepthField
                 {
                     float a=Floor((lo-2)/(block*pitch))*block;
                     float b=Ceiling((hi+2)/(block*pitch))*block;
-                    if(b-a<=movingLimit)return ((a+b)*.5f*pitch,(b-a)*.5f*pitch,(int)(b-a));
+                    if(b-a<=shadowLimit)return ((a+b)*.5f*pitch,(b-a)*.5f*pitch,(int)(b-a));
                     pitch*=2;
                 }
             }

@@ -224,13 +224,13 @@ internal sealed unsafe partial class ShadowDevice
     bool surfaceDirty;
     int geometryRevision;
     bool cameraReady;
-    readonly record struct Inputs(Vector3 Source,float CursorGain,Sky Sky,Vector3 Ambient,int Lamps,int ShadowPasses,ModelInstance[] Bodies,int Indirect,bool Shadows,bool Powered,bool Relief,int Occlusion);
+    readonly record struct Inputs(Vector3 Source,float CursorGain,float CursorSize,Sky Sky,Vector3 Ambient,int Lamps,int ShadowPasses,ModelInstance[] Bodies,int Indirect,bool Shadows,bool Powered,bool Relief,int Occlusion);
     Inputs lastInputs;
     Inputs SurfaceInputs(GpuFrame data)
     {
         var hash=new HashCode();
         foreach(var e in data.Fixtures)hash.Add(e);
-        return new(data.CursorLight?data.Source:default,data.CursorGain,data.Sky,data.Ambient,hash.ToHashCode(),DepthPasses,data.Moving,
+        return new(data.CursorLight?data.Source:default,data.CursorGain,data.Settings.OrbScale,data.Sky,data.Ambient,hash.ToHashCode(),DepthPasses,data.Moving,
             data.Settings.IndirectPercent,data.Shadows,ScreenPower(data),data.Settings.NormalMaps,data.Settings.Occlusion);
     }
 
@@ -291,7 +291,7 @@ internal sealed unsafe partial class ShadowDevice
         Unit(0);
         int h=map.GridRows;
         bool replace=full || h>solids.H;
-        Allocate(solids,ProbeSolids.Width,Capacity(h,solids.H,64,paged,same),false);
+        Allocate(solids,ProbeSolids.Width,Capacity(h,solids.H,paged?64:8,paged,same),false);
         fixed(float* src=map.Cells)
         {
             for(int row=0;row<h;)
@@ -302,7 +302,9 @@ internal sealed unsafe partial class ShadowDevice
                 Transfer(first,row,solids.W,0x1903,4*solids.W,src+first*solids.W);
             }
         }
-        int rows=Capacity(map.Rows,sheet.Paint.H,16,paged,same);
+        // A row reserves paint, two orientations and every light channel.
+        // Small scenes do not need outdoor streaming headroom in all of them.
+        int rows=Capacity(map.Rows,sheet.Paint.H,paged?16:4,paged,same);
         // When a solve alternates sheets, reuse the larger allocation on
         // this map. Never oscillate the shared direct and incident buffers.
         if(same)rows=Math.Max(rows,baseSites.H);

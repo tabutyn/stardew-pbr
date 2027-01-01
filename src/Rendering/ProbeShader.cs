@@ -9,7 +9,8 @@ internal static partial class GpuShader
 uniform sampler2D cursorVisibility,fireField;
 uniform vec3 firePatch;
 uniform vec4 cursorPatch;
-uniform sampler2D fixtures, sunDepth, cursorDepth;
+uniform sampler2D fixtures, sunDepth, cursorDepth, cursorPose;
+uniform vec4 sourceShape;
 uniform int stage, screensOn; // live screens and signage
 uniform vec3 skyFill, solarBeam, solarDir, lampOrigin, lampGrid;
 uniform vec3 sourceFlags; // sun bias, cursor tap count, cursor weight
@@ -19,7 +20,7 @@ uniform vec3 movingInfo;
 uniform vec4 localGrid;
 uniform vec3 atlas;
 
-"+Lookup+Cube+ShadowFilter+WindowLight.Shader+SurfaceRadiometry.Transport+@"
+"+Lookup+Cube+ShadowFilter+WindowLight.Shader+SurfaceRadiometry.Transport+SurfaceVisibility+@"
 vec3 pointAt(vec2 cell,float z) {
     vec2 art=cell*4.+2.5;
     return vec3(art.x,art.y+z,z);
@@ -29,7 +30,7 @@ vec3 pointAt(vec2 cell,float z) {
 // Luminance-weighted direction toward the incident light. Converging
 // sources sharpen the lobe, opposing lights broaden it. Fill has no axis.
 float energy(vec3 rgb){return dot(rgb,vec3(.2126,.7152,.0722));}
-vec3 environment(vec3 point,vec3 normal,inout vec3 incidentAxis,out float sunCosine) {
+vec3 environment(vec3 point,vec3 normal,vec3 geometric,inout vec3 incidentAxis,out float sunCosine) {
     sunCosine=0.;
     vec3 light=skyFill;
     float cosine=dot(normal,solarDir);
@@ -61,7 +62,10 @@ vec3 environment(vec3 point,vec3 normal,inout vec3 incidentAxis,out float sunCos
         float fall=1.-d2/17689.;
         if(fall>0. && d2>=.0001 && dot(normal,delta)>0.) {
             vec3 transmission=vec3(1.);
-            if(cursorPatch.z>0.) {
+            if(stage==3){
+                transmission=finiteLight(cursorDepth,cursorPose,vec4(lampGrid,sourceShape.x),
+                    vec4(lampGrid,sourceShape.y),vec3(0.,1.,sourceShape.z),delta,geometric,sourceShape.w,atlas.z);
+            }else if(cursorPatch.z>0.) {
                 vec2 cell=floor(vec2(point.x,point.y-point.z)*.25)-cursorPatch.xy;
                 if(all(greaterThanEqual(cell,vec2(0.))) && all(lessThan(cell,cursorPatch.zw)))
                     transmission=SAMPLE(cursorVisibility,(cell+.5)/cursorPatch.zw).rgb;
@@ -105,7 +109,11 @@ vec3 shadeSender(vec3 point,vec3 n,vec3 geometric,vec4 pigment,float metal,float
         vec4 slots=entry(address+2.);
         if(stage==3 && slots.w==8.)continue; // integrated over the physical panel
         float slot=slots.x;
-        if(slots.w<0.){
+        bool fireSurface=stage==3 && slots.w<0.;
+        if(fireSurface){
+            color.rgb*=finiteLight(fixtures,poses,vec4(localGrid.xyz,slot),vec4(movingGrid,slots.y),
+                vec3(1.,slots.z,movingInfo.y),ray,geometric,1.,atlas.z);
+        }else if(slots.w<0.){
             vec2 halfGrid=floor(.5*vec2(firePatch.x,firePatch.y/firePatch.z));
             vec2 cell=floor(vec2(point.x,point.y-point.z)*.25)-
                 floor(vec2(source.x,source.y-source.z)*.25)+halfGrid;
@@ -115,7 +123,7 @@ vec3 shadeSender(vec3 point,vec3 n,vec3 geometric,vec4 pigment,float metal,float
             vec3 test=cube(-ray+geometric*.2,slot,localGrid.xyz,geometric);
             if(test.z>SAMPLE(fixtures,test.xy).r)continue;
         }
-        if(movingGrid.z>0. && slots.y>=0.) {
+        if(!fireSurface && movingGrid.z>0. && slots.y>=0.) {
             vec3 test=cube(-ray+geometric*.2,slots.y,movingGrid,geometric);
             color.rgb*=mix(vec3(1.),movingLight(SAMPLE(poses,test.xy),test.z,movingInfo.y),slots.z);
         }
@@ -136,7 +144,7 @@ vec3 shadeSender(vec3 point,vec3 n,vec3 geometric,vec4 pigment,float metal,float
     // Apply daylight adaptation to artificial lights exactly once.
     float adapt=mix(1.,.53,localGrid.w);
     incidentAxis*=adapt;
-    incident=incident*adapt+environment(point,n,incidentAxis,sunCosine);
+    incident=incident*adapt+environment(point,n,geometric,incidentAxis,sunCosine);
     // Store the first angular moment of the reflected lobe. Its length
     // carries both source coherence and gloss. Bare metal has no
     // diffuse component. Dielectrics return a small neutral highlight.

@@ -136,6 +136,7 @@ internal static class SurfaceLightChecks
                 if(i%w<143 || i%w>189)Compare(combined[i],projected[i].X);
             }
             check(max<=1,$"outgoing, direct, reflected and projected channels share the display transform, max error {max} byte");
+            StackedSurfaces(gpu,target,check);
         }
         finally
         {
@@ -143,5 +144,37 @@ internal static class SurfaceLightChecks
             gpu.Watch(LightImage.Off);
             RenderSettings.Current=saved;
         }
+    }
+
+    static void StackedSurfaces(ShadowDevice gpu,uint target,Action<bool,string> check)
+    {
+        const int w=320,h=180;
+        // Floor (166,90,0) and shelf (166,110,20) coincide in the art.
+        // A short suspended baffle shadows the shelf only.
+        RenderSettings.Current=new(){NormalMaps=false,Fixtures=false,IndirectPercent=0};
+        var scene=new Scene(new Frame(w,h,Enumerable.Repeat((byte)155,3*w*h).ToArray(),
+            new int[w*h],new[]{new Sprite(Kind.Ground,0,0,w,h)},Array.Empty<Vector2>()){
+            Indoors=true,Reconstruction=Reconstruction.Game});
+        var frame=new Lighting(scene).Snapshot(0,0,default,0,Options.Default);
+        frame.CursorGain=1;
+        frame.Source=new(129,110,34);
+        var shelf=new MeshBuilder();
+        shelf.Quad(new(160,100,20),new(176,100,20),new(176,120,20),new(160,120,20));
+        var baffle=new MeshBuilder();
+        baffle.Quad(new(150,96,19),new(150,124,19),new(150,124,34),new(150,96,34));
+        frame.Landscape=frame.Landscape.Append(new ModelInstance(shelf.Finish(),default)).ToArray();
+        gpu.Watch(LightImage.Sites);
+        gpu.Inspect=LightInspection.Direct;
+        float Sample(int depth)
+        {
+            gpu.SelectSheet(SiteLayer.Room,SiteValue.Direct,depth);
+            gpu.Composite(frame,new(target));
+            return gpu.Picture!.Pixels[166+90*w].X;
+        }
+        float high=Sample(0),low=Sample(1);
+        frame.Landscape=frame.Landscape.Append(new ModelInstance(baffle.Finish(),default)).ToArray();
+        float blocked=Sample(0),clear=Sample(1);
+        check(high>.01f && low>.01f && blocked<high*.2f && MathF.Abs(low-clear)<low*.06f,
+            $"orb sees independent surfaces in one projected pixel, upper {high:G3} to {blocked:G3}, lower {low:G3} to {clear:G3}");
     }
 }
