@@ -25,8 +25,16 @@ if(args.Length>0 && args[0]=="--transport-study")
 
 if(args.Contains("--gpu-check"))
 {
-    TriangleChecks.Hardware(Check);
-    CompositeChecks.Hardware(Check,false);
+    var failures=new List<string>();
+    void Audit(bool ok,string label)
+    {
+        if(ok){Check(true,label);return;}
+        failures.Add(label);
+        Console.WriteLine("FAIL "+label);
+    }
+    TriangleChecks.Hardware(Audit);
+    CompositeChecks.Hardware(Audit,false);
+    if(failures.Count>0)throw new Exception(string.Join(Environment.NewLine,failures));
     return;
 }
 

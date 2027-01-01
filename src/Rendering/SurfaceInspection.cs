@@ -4,8 +4,11 @@ namespace StardewPBR;
 
 internal enum SiteLayer { Room, Floor, Ceiling, South, North, East, West, Actors, Under }
 internal enum SiteValue { Outgoing, Direct, Incoming, Albedo }
+internal sealed record SiteReading(Vector4 Material,Vector3 Sun,Vector3 Panel,float Visibility,
+    Vector3 Other,Vector3 Incident,Vector3 Reflected,Vector3 Radiance);
 internal sealed record SiteInfo(int Generation,int Count,int[] Ids,Vector3[] Positions,byte[] Types,SiteLayer Layer,SiteValue Value,int Peel)
 {
+    internal SiteReading? Reading {get;init;}
     internal string Describe(int pixel)
     {
         if(Ids[pixel]<0)return "No surface";
@@ -21,18 +24,37 @@ internal sealed unsafe partial class ShadowDevice
     internal SiteLayer SiteLayer {get;private set;}
     internal SiteValue SiteValue {get;private set;}
     internal int SiteDepth {get;private set;}
+    (int X,int Y) pinnedPixel=(-1,-1);
+    internal void PinSurface(int x=-1,int y=-1)
+    {
+        pinnedPixel=(x,y);
+        Picture=null;imageDue=0;
+        RepaintLighting();
+    }
     internal void SelectSheet(SiteLayer layer,SiteValue value,int depth)
     {
+        if(SiteLayer!=layer || SiteDepth!=depth)pinnedPixel=(-1,-1);
         SiteLayer=layer;SiteValue=value;SiteDepth=Math.Max(0,depth);
         Picture=null;
         RepaintLighting();
     }
     // Project actual resident samples, with an optional depth peel to inspect
     // overlapping objects. Only read a sheet when a new result is available.
+    SiteReading ReadSite(int id,Vector4 material)
+    {
+        int x=id%poseLight.W,y=id/poseLight.W;
+        Vector4 Read(Image img)=>ReadLight(img,1,1,y,x)[0];
+        static Vector3 RGB(Vector4 c)=>new(c.X,c.Y,c.Z);
+        Vector4 direct=Read(directSites),local=Read(baseSites);
+        Vector3 sun=SurfaceRadiometry.Bounce(material,lastInputs.Sky.Beam*local.W);
+        Vector3 incoming=RGB(Read(incomingSites));
+        return new(material,sun,Vector3.Max(default,RGB(direct)-RGB(local)),direct.W,
+            Vector3.Max(default,RGB(local)-sun),incoming,SurfaceRadiometry.Bounce(material,incoming),RGB(Read(poseLight)));
+    }
     void InspectSites()
     {
         if(Watching!=LightImage.Sites || contacts is not {} map || Lattice is not {} grid ||
-            Picture?.Sites?.Generation==SurfaceGeneration || poseLight.Id==0)return;
+            Picture?.Sites?.Generation==SurfaceGeneration || current==null || poseLight.Id==0)return;
         var data=map.PaintData;
         var rect=map.Region;
         bool alongX=SiteLayer is SiteLayer.West or SiteLayer.East;
@@ -80,7 +102,9 @@ internal sealed unsafe partial class ShadowDevice
             if(id<0)continue;
             pixels[i]=values==null?data[4*(id/2)+1]:values[id];
         }
+        int selected=(uint)pinnedPixel.X<w && (uint)pinnedPixel.Y<h?ids[pinnedPixel.X+w*pinnedPixel.Y]:-1;
         Picture=new(Watching,w,h,pixels,w/2,h/2)
-            {Sites=new(SurfaceGeneration,map.ActiveCount,ids,xyz,types,SiteLayer,SiteValue,SiteDepth)};
+            {Sites=new(SurfaceGeneration,map.ActiveCount,ids,xyz,types,SiteLayer,SiteValue,SiteDepth)
+                {Reading=selected<0?null:ReadSite(selected,data[4*(selected/2)+1])}};
     }
 }

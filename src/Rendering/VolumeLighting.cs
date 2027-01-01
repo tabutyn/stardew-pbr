@@ -8,12 +8,12 @@ internal sealed unsafe partial class ShadowDevice
     int AtlasWidth=>6*Page;
     static Image[] NewPages(int levels)=>Enumerable.Range(0,levels).Select(_=>new Image { Half=true }).ToArray();
     Image[] pages=NewPages(ProbeQuality.Standard.Levels);
-    readonly Image volumeSolids=new(),volumePanes=new();
+    readonly Image volumePanes=new();
     Image published=new(){Half=true},building=new(){Half=true};
     readonly Image statsA=new(){Half=true},statsB=new(){Half=true},inspectRay=new(){Half=true},inspectHit=new(){Half=true};
     uint volumeProgram;
     int volumePass,volumeWindows,volumeWarm;
-    bool volumeReady,volumeIsolated,flatOutdoor,volumeSourcesReady;
+    bool volumeReady,volumeIsolated,flatOutdoor,volumeSourcesReady,analyticPlane;
     Vector3 previousBeam,previousSky;
     // Presentation only. The transport pass always consumes a complete,
     // unmodified previous solution. Reuse the old atlas for the fade only
@@ -51,8 +51,8 @@ internal sealed unsafe partial class ShadowDevice
     IEnumerable<Image> VolumeMaps()
     {
         foreach(var page in pages)yield return page;
-        yield return poseData;yield return poseLight;yield return directSites;yield return incomingSites;
-        yield return volumePanes;yield return volumeSolids;yield return building;
+        foreach(var img in SurfaceMaps())yield return img;
+        yield return volumePanes;yield return building;
         yield return statsA;yield return statsB;yield return inspectRay;yield return inspectHit;yield return published;
     }
     void ReleaseVolume()
@@ -78,7 +78,7 @@ internal sealed unsafe partial class ShadowDevice
         float planeZ=data.Landscape[0].Model.Min.Z+data.Landscape[0].Offset.Z;
         flatOutdoor=!roomReturn && data.Landscape.All(p=>
             Math.Abs(p.Model.Min.Z+p.Offset.Z-planeZ)<.01f && Math.Abs(p.Model.Max.Z+p.Offset.Z-planeZ)<.01f);
-        contacts=null;
+        contacts=null;current=pinned=null;
         Unit(0);
         var front=scene.Frame.World.FrontGlass;
         var back=scene.Windows;
@@ -101,12 +101,12 @@ internal sealed unsafe partial class ShadowDevice
     void ResetGrid()
     {
         CubeView=null;imageDue=0;
-        surfaceDirty=true;publishedRegion=default;
+        surfaceDirty=true;publishedRegion=default;pinned=current=null;
         if(Watching==LightImage.Sites)Picture=null;
         volumePass=volumeWarm=0;volumeReady=false;
         gridEpoch++;VolumeGpuMs=null;VolumeCycleMs=null;
     }
-    void MeasureVolume()=>VolumeBytes=VolumeMaps().Sum(m=>(long)m.W*m.H*(m==volumeSolids?4:m.Half?8:16));
+    void MeasureVolume()=>VolumeBytes=VolumeMaps().Sum(m=>(long)m.W*m.H*(m.Scalar?4:m.Half?8:16));
 
     void VolumeDraw(int step,int w,int h,Image output)
     {
@@ -173,6 +173,7 @@ internal sealed unsafe partial class ShadowDevice
     internal int GridProgress=>volumePass;
     void UpdateVolume(GpuFrame data,bool active,bool changed)
     {
+        cameraReady=false;
         CollectGridTimes();
         // Static node positions cover the whole captured region, including
         // the off-camera halo. Never use the moving display rectangle as bounds.
@@ -184,9 +185,6 @@ internal sealed unsafe partial class ShadowDevice
         if(Lattice==null || changed)BuildLattice(data);
         ApplyGrid(data);
         var g=Lattice!;
-        // In the all-plane outdoor case composite uses the analytical sky.
-        // Continue to solve when inspecting, including offscreen nodes.
-        if(flatOutdoor && data.WindowActors.Length==0 && Watching is not (LightImage.Grid or LightImage.Sites))return;
         // A cut between lighting conditions invalidates a partly captured set.
         // Ordinary day progression keeps the preceding complete return.
         var sky=data.Sky.WindowSky+data.Sky.DiffuseSky;
@@ -208,43 +206,64 @@ internal sealed unsafe partial class ShadowDevice
         if(pendingLamps.Count>FixtureUpdates || !volumeSourcesReady || data.Isolated && dirtyDirect.Count!=0)
         {PendingLights=true;return;}
         var demand=ProbeRegion.Demand(g,data);
-        if(contacts==null || demand!=solving || contacts.NewPose(data)){volumeWarm=1;surfaceDirty=true;}
-        if(volumeWarm>=11 && volumePass==0 && Watching is not (LightImage.Grid or LightImage.Sites))return;
+        var inputs=SurfaceInputs(data);
+        if(contacts==null || demand!=contacts.Region || contacts.NewPose(data) || inputs!=lastInputs)
+        {volumeWarm=1;surfaceDirty=true;}
+        // An isolated horizontal plane with no other painted surfaces has
+        // exactly zero interreflection. Its open sky integral is analytic.
+        bool simple=flatOutdoor && data.WindowActors.Length==0 && Watching!=LightImage.Grid;
+        if(simple!=analyticPlane)
+        {
+            analyticPlane=simple;
+            ResetGrid();
+        }
+        bool activeSweep=!simple && (volumeWarm<11 || volumePass!=0 || Watching is LightImage.Grid or LightImage.Sites);
         var fine=g.Layers[0];
         if(volumePass==0)descending=Watching==LightImage.Grid && GridPick.Z>=.5f;
         var plane=g.Planes[volumePass];
         if(descending)plane=plane with {Z=g.Layers[plane.Level].Z-1-plane.Z};
-        BeginPlaneTime(plane.Level);
-        if(volumePass==0)BeginSurfaces(data,demand);
-        var sites=contacts!;
+        if(activeSweep)BeginPlaneTime(plane.Level);
         use(volumeProgram);
         if(!gl.Legacy)((delegate* unmanaged<uint,void>)gl.Get("DisableVertexAttribArray"))(0);
         triple(V("packing"),Quality.Columns,Quality.Rows,Page);
-        V4("activeRect",solving.Bounds);V4("lastRect",publishedRegion.Bounds);
+        V4("lastRect",publishedRegion.Bounds);
         V3("baseShift",new(g.Phase(0),0));
+        if(contacts==null)
+        {
+            contacts=new ProbeSolids(g,data.Landscape,data.World!,demand,data.Sky.Underground);
+            geometryRevision++;
+        }
+        var sites=contacts;
+        volumeDims=new(sites.X,sites.Y,sites.Z,1);
         triple(V("brick"),sites.BX,sites.BY,sites.Sparse?1:0);
-        triple(V("siteInfo"),sites.Ceiling,0,0);
         V3("low",g.Low);V3("extent",g.Span);
         triple(V("fine"),fine.X,fine.Y,fine.Z);
         V4("cells",volumeDims);
-        four(V("sourceSize"),geometry.W,geometry.H,volumeSolids.W,volumeSolids.H);
         four(V("params"),g.Scale,roomReturn?1:0,data.Sky.Shutters?0:volumeWindows,volumeReady?1:0);
         V3("skyRGB",data.Sky.WindowSky);V3("groundRGB",data.Sky.WindowGround);
         V3("ambientRGB",data.Sky.DiffuseSky);
+        four(V("transport"),Math.Clamp(data.Settings.IndirectPercent*.01f,0f,1f),data.Shadows?1:0,
+            data.Settings.Occlusion*.01f,simple?1:0);
         // The window-to-Farm transform is geometric and stays valid with
         // the shutters closed. Only the illumination depends on the clock.
         var ground=data.World!.Frame.World.OutsideGround;
         V4("farm",ground?.Transform??default);
         var walls=ground?.Walls??default;
         four(V("walls"),walls.X,walls.Y,0,0);
-        triple(V("liveSize"),poseLight.W,poseLight.H,sites.Count);
-        VolumeBind(1,poseData);VolumeBind(4,poseLight);
-        VolumeBind(0,volumeSolids);VolumeBind(2,volumePanes);VolumeBind(3,published);
-        VolumeBind(10,outsideMap);
-        if(volumePass==0)ExchangeSurfaces();
-        SolvePlane(g,plane);
-        EndPlaneTime();
-        if(++volumePass==g.Planes.Length)
+        VolumeBind(2,volumePanes);VolumeBind(3,published);VolumeBind(10,outsideMap);
+        if(activeSweep || simple)LightSurfaces(data,demand,inputs);
+        if(activeSweep)
+        {
+            use(volumeProgram);
+            // The light sender binds the moving shadow textures on these
+            // units. Restore all ray inputs before consuming the snapshot.
+            VolumeBind(2,volumePanes);VolumeBind(3,published);VolumeBind(10,outsideMap);
+            BindSheet(pinned!);
+            SolvePlane(g,plane);
+            EndPlaneTime();
+        }
+        ProjectSites(data);
+        if(activeSweep && ++volumePass==g.Planes.Length)
         {
             // Every slice saw the same previous field. Commit all 65
             // slices together, including both physical height endpoints.
@@ -254,7 +273,7 @@ internal sealed unsafe partial class ShadowDevice
             volumePass=0;volumeReady=true;volumeWarm++;
             VolumeIterations++;publishedRegion=solving;
         }
-        PendingLights|=volumeWarm<11 || surfaceDirty || WaitingForCube;
+        PendingLights|=(!simple && volumeWarm<11) || surfaceDirty || WaitingForCube;
         use(composite);
         VolumeBind(1,sunLand.Depth);VolumeBind(2,sunPose.Samples);VolumeBind(3,lampLand.Depth);
         VolumeBind(4,lampPose.Samples);VolumeBind(5,fixedLamps.Depth);

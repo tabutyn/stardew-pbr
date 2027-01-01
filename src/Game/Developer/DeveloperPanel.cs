@@ -389,7 +389,11 @@ internal sealed partial class DeveloperPanel
             }
             if(gpu.Watching!=LightImage.Off)
             {
-                ActionRow("Image gain",()=>{imageGain=imageGain==32?1:imageGain*2;uploaded=null;},imageGain+"x");
+                if(gpu.Watching is not (LightImage.Texture or LightImage.Shadow) && gpu.Picture?.Sites?.Value!=SiteValue.Albedo)
+                {
+                    ActionRow("Image scale",NextScale,imageScale.ToString());
+                    if(imageScale==ImageScale.Enhanced)ActionRow("Image gain",()=>{imageGain=imageGain==32?1:imageGain*2;uploaded=null;},imageGain+"x");
+                }
                 if(gpu.Watching>=LightImage.Texture)ActionRow("Ground view",()=>closeUp=!closeUp,closeUp?"House":"Full Farm");
             }
         }

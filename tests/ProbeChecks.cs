@@ -54,6 +54,28 @@ internal static class ProbeChecks
             "a 16 by 16 floor, its hidden underside and the wall each occupy 256 native sites before the ceiling");
         check(Enumerable.Range(0,sites.Ceiling).Count(i=>sites.PaintData[4*i].W==4)==256,
             "every floor sample under a separate overhang survives occlusion");
+        // Material flags are per painted texel. A farmer's shirt must not
+        // inherit the metal response of a handle held in front of it.
+        var actor=new Cutout(8,22,12,18){IsFarmer=true};
+        for(int y=5;y<22;y++)for(int x=3;x<=12;x++)actor.Paint(x,y,0xff203dda);
+        actor.Volume=ActorVolume.FromSprite(actor,.25f,ActorProfile.Default);
+        var packet=new GpuFrame();
+        packet.Begin(scene,new[]{actor},w,h,default,Sky.Interior,default,Vector3.UnitZ,true);
+        sites.Update(packet);
+        var cloth=Enumerable.Range(sites.FixedCount,sites.Count-sites.FixedCount).Where(i=>sites.PaintData[i*4].W==2).ToArray();
+        var finish=actor.MaterialAt(8,11);
+        check(cloth.Length>=100 && finish.Metal<.1f && cloth.All(id=>
+            sites.PaintData[id*4+1].W==finish.Metal && sites.PaintData[id*4+2].W==finish.Rough),
+            "the probe sheet and both cameras use the actual cloth finish on the farmer");
+        var handle=actor.SurfaceFinish(actor.Pixel(8,11),true);
+        check(handle.Metal>.8f && SurfaceRadiometry.Reflectance(.75f,finish.Metal)>
+            5*SurfaceRadiometry.Reflectance(.75f,handle.Metal),
+            "diffuse transport distinguishes cloth from a polished metal handle");
+        check(Enumerable.Range(0,256).All(i=>{
+            float v=i/255f,r=SurfaceRadiometry.Reflectance(v,0);
+            return r>=0 && r<=.96f && r<=v && MathF.Pow(r,8)<1 &&
+                (v>.88f || MathF.Abs(SurfaceRadiometry.Display(SurfaceRadiometry.Linear(v))-v)<.00001f);
+        }),"linear diffuse bounces dissipate energy and the display round trips sRGB below its shoulder");
         // Scroll across one half tile, close and reopen the page. This
         // exercises the actual slot/brick allocator as well as the grid math.
         var sparse=new ProbeLattice(32,32,0,1024,1,false);
@@ -977,7 +999,7 @@ internal static class ProbeChecks
             }
             gpu.Watch(LightImage.Wall);
             IsolatedCeiling(100);
-            check(packet.Isolated && !packet.CursorLight && packet.Fixtures.Count==4 && packet.Fixtures.All(e=>e.Ceiling) &&
+            check(packet.Isolated && !packet.CursorLight && packet.Fixtures.Count==1 && packet.Fixtures.All(e=>e.Ceiling) &&
                   packet.Ambient==default && packet.Sky.Beam==default && packet.Sky.WindowGround==default,
                   "isolation submits only the ceiling even with fixtures disabled and a daylight preview");
             check(gpu.Picture is {Height:12} inner && inner.Pixels.Any(p=>p.X>0 && p.W==128) &&
@@ -994,7 +1016,7 @@ internal static class ProbeChecks
                 IsolatedCeiling(100,grid);
                 var layout=read(target);
                 var panels=roomData.Panels(packet.Settings.Ceiling).ToArray();
-                check(packet.Fixtures.Count==4*grid*grid && panels.Length==grid*grid &&
+                check(packet.Fixtures.Count==grid*grid && panels.Length==grid*grid &&
                       panels.All(p=>Channel(layout[(int)p.Center.Y*w+(int)p.Center.X],0)>90) &&
                       Channel(layout[128*w+160],0)<Channel(lit[93*w+160],0) &&
                       Math.Abs(packet.Fixtures.Sum(e=>e.Color.X)-.16f)<.001f,

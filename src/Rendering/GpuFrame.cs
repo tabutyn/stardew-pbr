@@ -389,8 +389,7 @@ internal sealed partial class Lighting
             var pose=poses[-1-owner];
             var face=pose.LocalNormal(x,y);
             var normal=pose.ShadingNormal(x,y,calibration,face);
-            bool handle=pose.Prop?.MetalAt(x-pose.Left,pose.Y-y)==true;
-            var finish=pose.SurfaceFinish(pose.Pixel(x,y),handle);
+            var finish=pose.MaterialAt(x,y);
             float height=coverage.Heights[j];
             var point=new Vector3(x+.5f,y+.5f+height,height)+pose.BodyOffset;
             deferred.Store(j,Receiver.Moving(point,calibration.Normal(normal),calibration.Normal(face),

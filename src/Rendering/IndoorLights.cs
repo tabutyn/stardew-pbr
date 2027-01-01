@@ -87,10 +87,15 @@ internal readonly record struct MountedPanel(Vector2 Center,int Size,float Share
         // floor. A diffuse patch of area A gives E = L*A/d² there. The
         // transport stores reflected light in units of E/pi. Use a fixed
         // reference so moving or resizing the panel never creates energy.
+        return gain*Share*ReferenceFlux/Mask(lamp.Shape).Sum();
+    }
+    internal static readonly float ReferenceFlux=Flux();
+    static float Flux()
+    {
         float d=CeilingPanel.Height*Reconstruction.Game.ZScale;
         float fall=1-d*d/(144*144);
         float flux=MathF.PI*d*d*1.45f*fall*fall/(1+d*d/2050);
-        return gain*Share*flux/Mask(lamp.Shape).Sum();
+        return flux;
     }
 }
 
@@ -107,18 +112,9 @@ internal static class CeilingPanel
     internal static IEnumerable<Emitter> Samples(MountedPanel panel,CeilingLamp lamp,float elevation)
     {
         if(lamp.Power==0)yield break;
-        var color=lamp.Color*(lamp.Power*panel.Share/400f);
-        float r=panel.Size/MathF.Sqrt(12);
-        for(int y=-1;y<=1;y+=2)
-        for(int x=-1;x<=1;x+=2)
-        {
-            var offset=lamp.Shape switch {
-                CeilingShape.Strip=>new Vector2(x,.22f*y),
-                CeilingShape.Twin=>new Vector2(x,.52f*y),
-                CeilingShape.Ring=>new Vector2((x-y)*.5f,(x+y)*.5f),
-                _=>new Vector2(x,y)};
-            yield return new(new(panel.Center+offset*r,elevation),color,144){Ceiling=true};
-        }
+        // One registration per emitter. Direct surface lighting integrates
+        // its finite footprint, using the same shape as the visible panel.
+        yield return new(new(panel.Center,elevation),lamp.Color*(lamp.Power*panel.Share/100f),144){Ceiling=true};
     }
 
     // Work on the full native map, never the camera crop. Named floor

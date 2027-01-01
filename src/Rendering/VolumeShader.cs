@@ -4,7 +4,7 @@ internal static class VolumeShader
 {
     // Six cube faces ordered east, west, south, north, up, down. XY is
     // north-up in the top views. Z is stored in map units, rays are physical.
-    internal const string Pass=@"
+    internal const string Pass=SurfaceRadiometry.Transport+@"
 uniform sampler2D livePaint,liveLight;
 uniform vec3 liveSize;
 uniform sampler2D solids, holes, previous, yard, part, farther;
@@ -13,6 +13,10 @@ uniform vec3 packing, brick, siteInfo, baseShift;
 uniform vec3 low, extent, positiveSkip, negativeSkip, fine, grid, parentGrid, skyRGB, groundRGB, ambientRGB;
 uniform vec4 cells, faceGrid, sourceSize, farm, walls, params, sheets, band, picked;
 uniform int stage;
+uniform vec3 cameraEye,panelRGB;
+uniform vec4 panelInfo,transport;
+uniform int panelActive;
+uniform vec4 cameraSize;
 vec3 faceRay(float side,vec2 p) {
     if(side<.5)return vec3(1.,p.x,-p.y);
     if(side<1.5)return vec3(-1.,-p.x,-p.y);
@@ -142,7 +146,10 @@ vec2 historyUV(vec2 p,float z) {
 // Gather incident light at the oriented surface. The previous complete
 // generation stays fixed until all planes have finished.
 vec3 gatherSurface(vec3 pt,vec3 n) {
-    if(params.w<.5 || !insideRect(pt.xy,lastRect))return vec3(0.);
+    // An unobstructed sky is the analytic initial condition while the first
+    // complete sweep arrives. Indoor ambientRGB is always zero.
+    if(transport.w>.5 || params.w<.5 || !insideRect(pt.xy,lastRect))
+        return ambientRGB*clamp(.5+.5*n.z,0.,1.);
     vec3 dims=vec3(fine.xy,fine.z-1.);
     vec3 stepSize=extent/dims;
     vec3 uvw=vec3(1.,1.,params.x);
@@ -176,18 +183,69 @@ vec3 gatherSurface(vec3 pt,vec3 n) {
     }
     return total/max(.000001,weight);
 }
+// Area preserving parameterization. Integrate directly over the emitting
+// region, without losing all samples on a thin strip or ring.
+vec2 panelUV(int i,float count) {
+    float a=(float(i)+.5)/count;
+    float b=fract((float(i)-.5*(count-1.))*.61803399+.5);
+    if(panelInfo.z>2.5) {
+        float radius=sqrt(mix(.41*.41,.77*.77,a));
+        return .5*radius*vec2(cos(b*6.2831853),sin(b*6.2831853));
+    }
+    vec2 p=vec2(a,b)-.5;
+    if(panelInfo.z>1.5)p.y=sign(p.y)*.06+p.y*.36;
+    else if(panelInfo.z>.5)p.y*=.22;
+    return p;
+}
+vec4 panelAt(vec2 p) {
+    vec2 s=vec2(floor(.5*p.x),p.y);
+    if(s.x+s.y*1024.>=liveSize.z)return vec4(0.);
+    vec4 site=recordAt(s,0.);
+    if(site.w==0. || site.w==3. || site.z>=panelInfo.y)return vec4(0.);
+    vec3 n=recordAt(s,2.).xyz*(mod(p.x,2.)>.5?-1.:1.);
+    vec3 units=vec3(1.,1.,params.x);
+    vec3 origin=site.xyz+.19*n/units;
+    float irradiance=0.,visible=0.,weight=0.;
+    for(int k=0;k<int(panelInfo.x);k++) {
+        vec4 panel=SAMPLE(part,vec2(.5,(float(k)+.5)/panelInfo.x));
+        vec3 center=(vec3(panel.xy,panelInfo.y)-site.xyz)*units;
+        if(dot(center,n)+.5*panel.z*(abs(n.x)+abs(n.y))<=0.)continue;
+        for(int j=0;j<int(panelInfo.w);j++) {
+            vec3 source=vec3(panel.xy+panel.z*panelUV(j,panelInfo.w),panelInfo.y);
+            vec3 d=(source-site.xyz)*units;
+            float d2=dot(d,d);
+            float dw=panel.w*max(0.,dot(n,d))*d.z/max(.01,d2*d2);
+            if(dw<=0.)continue;
+            weight+=dw;
+            // Stop on the incident side of the luminous texel.
+            if(transport.y>.5 && trace(origin,source-origin,.9998).z!=0.)continue;
+            visible+=dw;
+            irradiance+=dw;
+        }
+    }
+    return vec4(panelRGB*(irradiance/panelInfo.w),visible/max(1.e-10,weight));
+}
+vec4 receiveAt(vec2 p) {
+    vec2 s=vec2(floor(.5*p.x),p.y);
+    if(s.x+s.y*1024.>=liveSize.z)return vec4(0.);
+    vec4 info=recordAt(s,0.);
+    if(info.w==0. || info.w==3.)return vec4(0.);
+    vec3 n=recordAt(s,2.).xyz*(mod(p.x,2.)>.5?-1.:1.);
+    return vec4(transport.x*gatherSurface(info.xyz,n),1.);
+}
 void exchange(vec2 p) {
     vec2 s=vec2(floor(.5*p.x),p.y);
-    if(s.x+s.y*1024.>=liveSize.z){MULT=vec4(0.);ADD=vec4(0.);return;}
+    if(s.x+s.y*1024.>=liveSize.z){MULT=vec4(0.);ADD=vec4(0.);SCATTER=vec4(0.);return;}
     vec4 info=recordAt(s,0.);
-    if(info.w==0.){MULT=vec4(0.);ADD=vec4(0.);return;}
+    if(info.w==0.){MULT=vec4(0.);ADD=vec4(0.);SCATTER=vec4(0.);return;}
     vec4 pigment=recordAt(s,1.);
-    vec3 n=recordAt(s,2.).xyz*(mod(p.x,2.)>.5?-1.:1.);
     vec3 direct=SAMPLE(liveLight,(p+.5)/liveSize.xy).rgb;
-    vec3 incoming=info.w==3.?vec3(0.):gatherSurface(info.xyz,n);
-    vec3 rho=clamp(pigment.rgb,0.,1.)*.52*(1.-clamp(pigment.w,0.,1.));
+    vec3 incoming=SAMPLE(farther,(p+.5)/liveSize.xy).rgb;
+    vec3 rho=reflectance(pigment);
+    vec4 area=panelActive!=0?SAMPLE(part,(p+.5)/liveSize.xy):vec4(0.);
+    direct+=rho*area.rgb;
     MULT=vec4(direct+incoming*rho,1.);
-    ADD=vec4(incoming,1.);
+    ADD=vec4(direct,area.a);
 }
 vec3 exitance(vec3 p,vec3 start) {
     if(p.z< -4500.) {
@@ -202,7 +260,7 @@ vec3 exitance(vec3 p,vec3 start) {
         if(farm.z<=0.)return .4*(groundRGB+skyRGB);
         if(any(lessThan(p.xy,vec2(0.))) || any(greaterThanEqual(p.xy,vec2(1.))))return vec3(0.);
         vec4 land=SAMPLE(yard,p.xy);
-        return mix(land.rgb,vec3(1.),.04)*(groundRGB*land.w+skyRGB);
+        return reflectance(vec4(land.rgb,0.))*(groundRGB*land.w+skyRGB);
     }
     return vec3(0.);
 }
@@ -296,8 +354,61 @@ vec4 tap(vec2 pixel) {
     if(sheets.z<.5)return v;
     return v*solid(faceUV(pixel,faceGrid.z))*1.9098593;
 }
+// Camera depth and provider geometry select a surface, never another
+// illumination model. Work in world coordinates, including the extra patch
+// rows under a moving actor. Never borrow a floor contact for a silhouette.
+vec4 receiverAt(vec2 p,float k) {
+    vec2 stride=vec2(cameraSize.z,1.);
+    return SAMPLE(part,(p*stride+vec2(.5+k,.5))/(cameraSize.xy*stride));
+}
+void matchCell(vec3 cell,vec4 pos,vec3 face,inout float score,inout vec2 address) {
+    if(any(lessThan(cell,vec3(0.))) || any(greaterThanEqual(cell,cells.xyz)))return;
+    float id=occupied(cell);
+    for(int i=0;i<16 && id>0.;i++) {
+        vec2 s=siteAt(id-1.);
+        vec4 rec=recordAt(s,0.);
+        if((pos.w>=3.)==(rec.w<=2.) && rec.w!=3. && rec.w!=6. && rec.w>0.) {
+            vec3 n=recordAt(s,2.).xyz;
+            vec3 d=(rec.xyz-pos.xyz)*vec3(1.,1.,params.x);
+            float alignment=abs(dot(n,face));
+            float error=dot(d,d)+.3*(1.-alignment);
+            if(error<score && (pos.w>=3. || alignment>.45)) {
+                score=error;
+                address=vec2(2.*s.x+(dot(cameraEye,n)<0.?1.:0.),s.y);
+            }
+        }
+        id=recordAt(s,3.).x;
+    }
+}
+vec4 projectContact(vec2 p) {
+    vec4 pos=receiverAt(p,0.);
+    if(pos.w==0. || pos.w==1.25 || pos.w==1.5 || !insideRect(pos.xy,activeRect))return vec4(0.);
+    vec3 face=receiverAt(p,2.).xyz;
+    vec3 cell=floor(pos.xyz-low);
+    float score=2.;
+    vec2 address=vec2(-1.);
+    matchCell(cell,pos,face,score,address);
+    // Points on an exact integer plane and partial silhouette texels
+    // can fall in the next voxel. Check only the surrounding centers.
+    if(score>.26) {
+        vec3 base=floor(pos.xyz-low-.5);
+        for(int i=0;i<8;i++) {
+            vec3 q=base+offsetAt(i);
+            if(any(notEqual(q,cell)))matchCell(q,pos,face,score,address);
+        }
+    }
+    if(address.x<0.)return vec4(0.);
+    // Pack the source albedo losslessly into one FP32 value. This lets
+    // the live blend retain the original art and any unsurveyed overlays.
+    vec3 dye=recordAt(vec2(floor(address.x*.5),address.y),1.).xyz;
+    float code=1.+dot(floor(255.*clamp(dye,0.,1.)+.5),vec3(1.,256.,65536.));
+    return vec4(SAMPLE(liveLight,(address+.5)/liveSize.xy).rgb,code);
+}
 void main() {
     vec2 p=floor(gl_FragCoord.xy);
+    if(stage==9){MULT=receiveAt(p);return;}
+    if(stage==8){MULT=panelAt(p);return;}
+    if(stage==7){MULT=projectContact(p);return;}
     if(stage==6){exchange(p);return;}
     if(stage==2){
         p*=2.;

@@ -459,7 +459,9 @@ internal static unsafe class CompositeChecks
                 // Ignore its own pixels and isolate direct sun from lamps and AO.
                 var turf=new byte[(w+1)*(h+1)];
                 Array.Fill(turf,(byte)(GroundTiers.StepHeight*GroundTiers.Units),0,(w+1)*90);
-                var yard=new Scene(new Frame(w,h,new byte[w*h*3],new int[w*h],
+                // A black absorber cannot carry a reflected shadow. Test both
+                // elevations using the same diffuse material.
+                var yard=new Scene(new Frame(w,h,Enumerable.Repeat((byte)144,w*h*3).ToArray(),new int[w*h],
                     new[]{new Sprite(Kind.Ground,0,0,w,h)},Array.Empty<Vector2>(),
                     Tiles:new TileInfo[((w+15)/16)*((h+15)/16)])
                     {Reconstruction=Reconstruction.Game,TurfHeights=turf});
@@ -625,11 +627,13 @@ internal static unsafe class CompositeChecks
                 check(penumbra.SequenceEqual(Read(dest.Color)) && edge[0]>edge[11]+40 &&
                     edge.Skip(1).Take(9).Any(v=>v>edge[11]+4 && v<edge[0]-4),
                     "static and moving casters give the same filtered edge and solid core on terrain");
-                // The live blend has no access to the albedo. Compare a lit path
-                // against the same receiver with preview art already present.
+                // Put the sand on the actual surface so the live multiply and
+                // reference camera sample exactly the same material.
                 const int mid=90*w+160;
                 var sand=new Vector4(245,177,42,-1);
-                ground.Begin(scene,none,w,h,new(160.5f,90.5f,31),Sky.Review,Sky.Review.Ambient,Vector3.UnitZ,true);
+                var pathSurface=new Scene(scene.Frame with {
+                    Rgb=Enumerable.Range(0,3*w*h).Select(i=>(byte)sand[i%3]).ToArray()});
+                ground.Begin(pathSurface,none,w,h,new(160.5f,90.5f,31),Sky.Review,Sky.Review.Ambient,Vector3.UnitZ,true);
                 for(int i=0;i<w*h;i++)ground.Data[i]=ground.Data[i] with {Tint=sand};
                 actual.Composite(ground,new(dest.Color));
                 var pathLight=Read(dest.Color);

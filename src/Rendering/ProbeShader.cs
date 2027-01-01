@@ -10,7 +10,7 @@ uniform sampler2D cursorVisibility,fireField;
 uniform vec3 firePatch;
 uniform vec4 cursorPatch;
 uniform sampler2D fixtures, sunDepth, cursorDepth;
-uniform int screensOn; // live screens and signage
+uniform int stage, screensOn; // live screens and signage
 uniform vec3 skyFill, solarBeam, solarDir, lampOrigin, lampGrid;
 uniform vec3 sourceFlags; // sun bias, cursor tap count, cursor weight
 uniform mat4 sunMatrix,movingMatrix;
@@ -19,7 +19,7 @@ uniform vec3 movingInfo;
 uniform vec4 localGrid;
 uniform vec3 atlas;
 
-"+Lookup+Cube+ShadowFilter+WindowLight.Shader+@"
+"+Lookup+Cube+ShadowFilter+WindowLight.Shader+SurfaceRadiometry.Transport+@"
 vec3 pointAt(vec2 cell,float z) {
     vec2 art=cell*4.+2.5;
     return vec3(art.x,art.y+z,z);
@@ -79,7 +79,7 @@ vec3 environment(vec3 point,vec3 normal,inout vec3 incidentAxis,out float sunCos
     return light;
 }
 // Illuminate an arbitrary triangle contact, including hidden faces. Only
-// direct sources enter the outgoing lobe, so transport remains one bounce.
+// direct sources enter this pass. Exchange adds the last completed return.
 vec3 shadeSender(vec3 point,vec3 n,vec3 geometric,vec4 pigment,float metal,float rough,
                  out vec3 distant,out vec4 lobe,out float sunCosine) {
     vec3 incidentAxis=vec3(0.);
@@ -98,6 +98,7 @@ vec3 shadeSender(vec3 point,vec3 n,vec3 geometric,vec4 pigment,float metal,float
         vec4 color=entry(address+1.);
         if(color.w>=0. && color.w==floor(pigment.w))continue;
         vec4 slots=entry(address+2.);
+        if(stage==3 && slots.w==8.)continue; // integrated over the physical panel
         float slot=slots.x;
         if(slots.w<0.){
             vec2 halfGrid=floor(.5*vec2(firePatch.x,firePatch.y/firePatch.z));
@@ -136,13 +137,16 @@ vec3 shadeSender(vec3 point,vec3 n,vec3 geometric,vec4 pigment,float metal,float
     // diffuse component. Dielectrics return a small neutral highlight.
     vec3 axis=reflect(-incidentAxis,n)/max(.00001,energy(incident));
     lobe=vec4(axis*(1.-rough*rough),metal);
+    // A native surface sends the same reflected linear energy to every
+    // camera and the volume sweep. The small transport chart stores its
+    // own coefficients for the uncalibrated projection.
+    if(stage==3)return selfLight+reflectance(vec4(pigment.rgb,metal))*incident;
     pigment.rgb=mix(pigment.rgb,vec3(1.),.04*(1.-metal));
     return selfLight+pigment.rgb*min(incident,vec3(3.));
 }
 ";
     internal const string Probe=Sender+@"
 uniform sampler2D terrain, paint, outgoing, finishMap, mergedDirection;
-uniform int stage;
 uniform sampler2D frontSamples;
 uniform vec3 frontSize;
 void direct(vec2 cell) {
@@ -187,12 +191,12 @@ void main() {
         vec4 face=SAMPLE(frontSamples,uv+vec2(2./frontSize.x,0.));
         float owner=SAMPLE(frontSamples,uv+vec2(3./frontSize.x,0.)).y;
         if(p.w==0.){MULT=vec4(0.);return;}
-        if(p.w==3.){MULT=vec4(dye.rgb,1.);return;}
+        if(p.w==3.){MULT=vec4(mod(cell.x,2.)<.5?dye.rgb:vec3(0.),1.);return;}
         if(mod(cell.x,2.)>.5)face.xyz=-face.xyz;
         vec3 distant;vec4 lobe;float sun;
         vec3 origin=p.xyz+.38*face.xyz/vec3(1.,1.,atlas.z);
         vec3 lit=shadeSender(origin,face.xyz,face.xyz,vec4(dye.rgb,owner),dye.w,face.w,distant,lobe,sun);
-        MULT=vec4(lit*clamp(1.-dye.w,0.,1.),1.);return;
+        MULT=vec4(lit,sun);return;
     }
     if(stage==2) {
         vec4 p=SAMPLE(frontSamples,(cell+.5)/frontSize.xy);
@@ -211,6 +215,7 @@ void main() {
 }";
     internal const string Gather=@"
 uniform sampler2D terrain, spread, closeBounce, incidentDirection;
+uniform int cameraReady;
 uniform int indirectPercent;
 uniform vec3 chart;
 uniform int inspectLight;
@@ -275,7 +280,7 @@ void gatherLight(vec3 point,vec3 face,out vec3 wide,out vec3 bounce,out float we
         wide+=a*fieldLight.rgb;
         weight+=a*min(1.,fieldLight.a);
         coverage+=a;
-        vec4 incoming=SAMPLE(closeBounce,uv);
+        vec4 incoming=cameraReady==0?SAMPLE(closeBounce,uv):vec4(0.);
         bounce+=a*incoming.rgb;
         cover+=a*incoming.a;
         if(volumeCount.x==0. || previousGrid==0)moment+=a*SAMPLE(incidentDirection,uv);
@@ -317,7 +322,7 @@ vec3 slimeReturn(vec3 point,vec3 plane,vec4 group,inout vec4 moment) {
             vec2 w=mix(1.-f,f,corner);
             // Unit 14 holds directional lobes once the volume is published.
             vec3 indirect=volumeCount.x>0.?cubeContribution(vec3(body.xy,filtering.w+.3),vec3(0.,0.,1.)):SAMPLE(sentLight,uv).rgb;
-            light+=(indirect+SAMPLE(closeBounce,uv).rgb)*w.x*w.y;
+            light+=(indirect+(cameraReady==0?SAMPLE(closeBounce,uv).rgb:vec3(0.)))*w.x*w.y;
         }
         // A four-pixel probe can miss a thin wall. Trace in world space
         // against the same tilted depth views as ceiling and pose shadows.

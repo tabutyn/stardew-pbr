@@ -21,6 +21,18 @@ internal sealed partial class ProbeSolids
     internal readonly bool Sparse;
     internal float[] Cells;
     int used;
+    // A solve can pin one GPU sheet for hundreds of frames. Per-row epochs
+    // describe the union of changes since either sheet was last uploaded.
+    int[] changedCells=Array.Empty<int>();
+    internal int Epoch {get;private set;}
+    internal int Layout {get;private set;}
+    internal bool NewerRow(int row,int than)=>row<changedCells.Length && changedCells[row]>than;
+    void Mark(int index)
+    {
+        int row=index/Width;
+        if(row>=changedCells.Length)Array.Resize(ref changedCells,Math.Max(row+64,GridRows+64));
+        changedCells[row]=Epoch;
+    }
     internal Vector4[] PaintData=Array.Empty<Vector4>();
     internal int Count {get;private set;}
     internal int Ceiling {get;private set;}=-1;
@@ -43,6 +55,7 @@ internal sealed partial class ProbeSolids
     internal void Move(ModelInstance[] objects,ProbeRegion region)
     {
         if(region==Region)return;
+        Layout=++Epoch;
         // Keep the intersection in its existing slots. Only retiring sites
         // enter the free list. The moving suffix is rebuilt after migration.
         foreach(var (index,original) in covered)Cells[index]=original;
@@ -113,12 +126,14 @@ internal sealed partial class ProbeSolids
         int i=(x>>3)+BX*((y>>3)+BY*(z>>3));
         if(Cells[i]==0)
         {
+            if(addingLive)Mark(i);
             if(bricks.TryPop(out int brick))
             {
                 Array.Clear(Cells,brick*512,512);
                 Cells[i]=brick;
             }
             else {Cells[i]=used/512;used+=512;}
+            if(addingLive)Mark((int)Cells[i]*512);
             if(used>Cells.Length)Array.Resize(ref Cells,Math.Max(used+Width,Cells.Length+Math.Max(Width,Cells.Length/2/Width*Width)));
         }
         return (int)Cells[i]*512+(x&7)+8*(y&7)+64*(z&7);
@@ -148,7 +163,11 @@ internal sealed partial class ProbeSolids
             if(PaintData[a+3].Y==owner && Vector4.DistanceSquared(PaintData[a],p)<.00001f &&
                 MathF.Abs(Vector4.Dot(PaintData[a+2] with {W=0},normal))>.999f)return;
         }
-        if(Count>=FixedCount && addingLive && (head==0 || head<=FixedCount))covered.Add((index,head));
+        if(addingLive && (head==0 || head<=FixedCount))
+        {
+            Mark(index);
+            covered.Add((index,head));
+        }
         Cells[index]=Write(p,dye,normal,owner,head,xy,z);
         if(p.W==2)Farmers++;
     }

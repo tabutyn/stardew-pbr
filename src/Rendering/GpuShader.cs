@@ -88,7 +88,7 @@ uniform vec3 filters;
 uniform vec4 center; // cursor position and linear light gain
 uniform vec3 orb; // physical radius, luminous core radius, image stretch or zero
 uniform vec4 rect, params, localGrid, sunSize;
-"+Lookup+Gather+WindowLight.Shader+@"
+"+Lookup+Gather+WindowLight.Shader+SurfaceRadiometry.DisplayShader+@"
 uniform int count, fixedCount, reflectorCount, preview, crop, occlude, aoPercent, inspectAO, windowRoom;
 uniform vec4 ceilingSource; // count, elevation, reserved, footprint
 uniform vec3 panelColor;
@@ -514,6 +514,17 @@ void main() {
     gainLight*=1.-.68*blockedPower/(.19+blockedPower);
     diffuse=cursorDiffuse+localLight*gainLight;
     extra=cursorSpec+localSpec*gainLight;
+    vec4 contact=cameraReady!=0?SAMPLE(closeBounce,(p+.5)/vec2(dims.x/6.,dims.y)):vec4(0.);
+    if(contact.a>0. && inspectLight==0) {
+        // Diffuse and emission are already material-weighted. Only
+        // view-dependent reflections and overlay effects remain.
+        vec3 art=mod(floor((contact.a-1.)/vec3(1.,256.,65536.)),256.);
+        vec3 result=255.*displayRGB(contact.rgb+max(vec3(0.),extra+glow.xyz+emission)/255.);
+        // Factor the final colour into the live multiply and additive
+        // targets without suppressing any native foreground detail.
+        factor=preview!=0?vec3(0.):min(vec3(1.),result/max(vec3(1.),art));
+        shine=max(vec3(0.),result-factor*art);
+    } else {
     if(inspectLight==0) {
         // The inspection view stays linear. In the live image, keep a
         // bright local lamp from bleaching already amplified colour.
@@ -564,6 +575,7 @@ void main() {
         float response=1.-d*d/((.24+d)*max(peak,.01));
         factor*=response;
         shine*=response;
+    }
     }
     // The exterior has already been shaded in Farm coordinates. It is a
     // view through the glass, never a light on the room's sender chart.
@@ -618,7 +630,7 @@ void main() {
             if(d<=1.) {
                 factor=vec3(0.);
                 vec3 radiance=panelColor*panelCenters[i].w;
-                shine=255.*sqrt(radiance/(.25+radiance))*(1.-.35*smoothstep(.78,1.,d));
+                shine=255.*displayRGB(radiance);
                 break;
             }
         }

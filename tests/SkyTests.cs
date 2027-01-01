@@ -115,10 +115,10 @@ internal static class SkyTests
               CeilingPanel.Rooms(tiles.Reverse(),true).Single().Center==centers[0],
             "one centered square per room, stable across tile order and a one-tile doorway");
         var samples=CeilingPanel.Samples(centers[0]).ToArray();
-        check(samples.Length==4 && samples.All(e=>e.Point.Z==CeilingPanel.Height && !e.NightOnly && !e.ReplacedLive) &&
-              samples.Select(e=>e.Point.X).Distinct().Count()==2 && samples.Select(e=>e.Point.Y).Distinct().Count()==2 &&
+        check(samples.Length==1 && samples.All(e=>e.Point.Z==CeilingPanel.Height && !e.NightOnly && !e.ReplacedLive) &&
+              new Vector2(samples[0].Point.X,samples[0].Point.Y)==centers[0] &&
               samples.Sum(e=>e.Color.X) is >.15f and <.19f,
-            "the daytime ceiling source has four separate shadow samples");
+            "each daytime ceiling panel has one centered emitter with the full power budget");
         var panel=samples[0];
         check(samples.All(s=>s.Ceiling) && panel.Gain(noon.Inside(false))==1 &&
               panel.Gain(Day(1170).Inside(false))==1.75f &&

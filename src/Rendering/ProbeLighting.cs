@@ -265,15 +265,16 @@ internal sealed unsafe partial class ShadowDevice
         dirtyProbes[key]=new(dirtyProbes.TryGetValue(key,out var existing)?existing.Since:frame,frame,0);
     }
 
-    void BindEnvironment(GpuFrame data)
+    void BindEnvironment(GpuFrame data,bool native)
     {
         void Set(string name,Vector3 v)=>triple(P(name),v.X,v.Y,v.Z);
         var sun=sunLand.Sun;
         var m=sun?.Views[0].Matrix??default;
         transform(P("sunMatrix"),1,0,(float*)&m);
-        var moving=lastSolarPose?.Views[0].Matrix??default;
+        var dynamicSun=native?sunPose.Sun:lastSolarPose;
+        var moving=dynamicSun?.Views[0].Matrix??default;
         transform(P("movingMatrix"),1,0,(float*)&moving);
-        triple(P("movingInfo"),lastSolarPose?.Bias??-1,fixturePose.Tinted?1:0,0);
+        triple(P("movingInfo"),dynamicSun?.Bias??-1,fixturePose.Tinted?1:0,0);
         number(P("screensOn"),ScreenPower(data)?1:0);
         Set("solarBeam",data.Sky.Beam);Set("solarDir",data.Sky.Direction);
         Set("skyFill",data.Ambient*.30f);
@@ -303,13 +304,20 @@ internal sealed unsafe partial class ShadowDevice
         }
     }
     ModelInstance[]? ceilingCasters;
-    void BindSenders(GpuFrame data)
+    void BindSenders(GpuFrame data,bool native=false)
     {
         number(P("underground"),data.Sky.Underground?1:0);
         Unit(8);bindTexture(Texture,field.Id);
-        BindEnvironment(data);
+        // The volume pass reuses units 1 through 4. Rebind depth here,
+        // including the pose pass in open air, independently of window rays.
+        Unit(1);bindTexture(Texture,sunLand.Depth.Id);
+        Unit(2);bindTexture(Texture,sunPose.Samples.Id);
+        Unit(3);bindTexture(Texture,lampLand.Depth.Id);
+        Unit(5);bindTexture(Texture,fixedLamps.Depth.Id);
+        Unit(7);bindTexture(Texture,listMap.Id);
+        BindEnvironment(data,native);
         bool panels=roomReturn && data.Fixtures.Any(e=>e.Ceiling);
-        triple(P("movingGrid"),movingColumns,movingRows,panels?movingSide:0);
+        triple(P("movingGrid"),movingColumns,movingRows,panels || native?movingSide:0);
         Unit(12);bindTexture(Texture,fixturePose.Samples.Id);
         triple(P("firePatch"),fireChart.W,fireChart.H,Math.Max(1,fires.Count));
         Unit(0);bindTexture(Texture,fires.Count==0?field.Id:fireChart.Id);
@@ -495,7 +503,8 @@ internal sealed unsafe partial class ShadowDevice
         Unit(8);bindTexture(Texture,fixturePose.Samples.Id);
         number(U("inspectLight"),(int)Inspect);
         void Sample(int unit,Image map){Unit(unit);bindTexture(Texture,active?map.Id:field.Id);}
-        Sample(9,geometry);Sample(10,spread);Sample(11,nearBounce);
+        number(U("cameraReady"),cameraReady?1:0);
+        Sample(9,geometry);Sample(10,spread);Sample(11,cameraReady?cameraSites:nearBounce);
         bool dual=false;
         number(U("gridRoom"),active && Lattice!=null && !flatOutdoor && data.World?.Frame.Indoors==true &&
             !data.Sky.Underground && (Inspect is LightInspection.Combined or LightInspection.Bounce)?1:0);

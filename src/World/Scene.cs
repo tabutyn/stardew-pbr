@@ -76,6 +76,7 @@ internal sealed class Cutout
         color[(Y-y-1)*Width+x-X+Width/2]=rgba;
     }
     public uint Pixel(int x,int y)=>color!=null && Covers(x,y)?color[(Y-y-1)*Width+x-X+Width/2]:0;
+    internal Material MaterialAt(int x,int y)=>SurfaceFinish(Pixel(x,y),Prop?.MetalAt(x-Left,Y-y)==true);
     internal Material SurfaceFinish(uint ink,bool metal)=>MachinePaint.Matte(Prop?.Design??Design.None)
         ?new Material(0,.97f):Scene.ReviewMaterial(Prop?.Kind??Kind.Farmer,ink,metal);
     public int Top {get;private set;}
@@ -728,7 +729,7 @@ internal sealed class Scene
         uint ink=actor.Pixel(x,y);
         if(ReviewLayers.IsMaterial(mode))
         {
-            var material=actor.SurfaceFinish(ink,actor.Prop?.MetalAt(x-actor.Left,actor.Y-y)==true);
+            var material=actor.MaterialAt(x,y);
             return ReviewLayers.MaterialColor(material,mode);
         }
         var face=actor.LocalNormal(x,y);

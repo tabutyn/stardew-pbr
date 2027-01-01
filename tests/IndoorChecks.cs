@@ -135,9 +135,10 @@ internal static class IndoorChecks
         var center=new Vector2(120,48);
         var light=new CeilingLamp {Power=125,Tint=CeilingTint.Custom,Red=93,Green=213,Blue=27};
         var layouts=Enum.GetValues<CeilingShape>().Select(shape=>CeilingPanel.Samples(center,light with {Shape=shape}).ToArray()).ToArray();
-        check(layouts.All(set=>set.Length==4 && set.All(e=>e.Ceiling && e.Point.Z==room.PanelHeight) &&
+        check(layouts.All(set=>set.Length==1 && set.All(e=>e.Ceiling && e.Point.Z==room.PanelHeight) &&
                   Vector3.Distance(set.Aggregate(Vector3.Zero,(sum,e)=>sum+e.Color),light.Color*1.25f)<1e-5f) &&
-              layouts.Select(set=>set[0].Point).Distinct().Count()==layouts.Length &&
+              layouts.All(set=>new Vector2(set[0].Point.X,set[0].Point.Y)==center) &&
+              Enum.GetValues<CeilingShape>().Select(s=>new MountedPanel(center,24,1).Mask(s).Sum()).Distinct().Count()==layouts.Length &&
               !CeilingPanel.Samples(center,light with {Power=0}).Any(),
               "four distinct ceiling footprints conserve RGB power and power zero removes every source");
         var floorTiles=(from y in Enumerable.Range(0,10) from x in Enumerable.Range(0,12)
@@ -149,7 +150,7 @@ internal static class IndoorChecks
             var panels=mount.Place(setting).ToArray();
             var sockets=panels.SelectMany(p=>CeilingPanel.Samples(p,setting,CeilingPanel.Height)).ToArray();
             check(panels.Length==n*n && panels.Select(p=>p.Center.X).Distinct().Count()==n &&
-                panels.Select(p=>p.Center.Y).Distinct().Count()==n && sockets.Length==4*n*n &&
+                panels.Select(p=>p.Center.Y).Distinct().Count()==n && sockets.Length==n*n &&
                 sockets.All(s=>floorTiles.Contains(((int)s.Point.X/16,(int)s.Point.Y/16))) &&
                 Vector3.Distance(sockets.Aggregate(Vector3.Zero,(sum,e)=>sum+e.Color),light.Color*1.25f)<1e-5f &&
                 panels.All(a=>panels.All(b=>a==b || Vector2.Distance(a.Center,b.Center)>=a.Size+3)),
