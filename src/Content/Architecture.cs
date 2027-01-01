@@ -183,7 +183,7 @@ internal sealed partial class Builder
         Design.CoastTotem or Design.ValleyPlanter or Design.ValleyCases=>(16,10),
         Design.ValleyHay=>(32,17),
         Design.MapPierBench=>(48,15), Design.MapPierLamp=>(16,12), Design.MapPierBarrel=>(16,14),
-        Design.MapGuildHearth=>(32,26), Design.MapGuildCounter=>(80,26), Design.MapGuildCabinet=>(32,17),
+        Design.MapGuildCounter=>(80,26), Design.MapGuildCabinet=>(32,17),
         Design.MapGuildShelf=>(48,20), Design.MapGuildTable=>(32,22),
         Design.MapGlassPalm or Design.MapGlassFlower or Design.MapGlassPot=>(16,14),
         Design.MapGlassSprout=>(16,10), Design.MapGlassEdging=>(16,16),
@@ -222,7 +222,7 @@ internal sealed partial class Builder
         Design.MapCenterVault=>(64,26), Design.MapCenterCrate=>(32,18), Design.MapCenterPallet=>(64,18),
         Design.MapMuseumCase=>(160,53), Design.MapMuseumCornerCase=>(160,83),
         Design.MapMuseumEndCase=>(16,69), Design.MapMuseumLongCase=>(16,133),
-        Design.MapMuseumBookcase=>(112,16), Design.MapMuseumFireplace=>(32,22),
+        Design.MapMuseumBookcase=>(112,16),
         Design.MapMuseumReadingTable=>(48,14), Design.MapMuseumStudyDesk=>(32,14),
         Design.MapMuseumGem or Design.MapMuseumBone or Design.MapMuseumRelic or
             Design.MapMuseumRelicFlat or Design.MapMuseumEgg=>(16,11),
@@ -700,7 +700,6 @@ internal sealed partial class Builder
             case Design.MapWitchShrineLeft: MapWitchShrine(false,false);break;
             case Design.MapWitchShrineCenter: MapWitchShrine(true,false);break;
             case Design.MapWitchShrineRight: MapWitchShrine(false,true);break;
-            case Design.MapGuildHearth: MapGuildHearth();break;
             case Design.MapGuildCounter: MapGuildCounter();break;
             case Design.MapGuildCabinet: MapGuildCabinet();break;
             case Design.MapGuildShelf: MapGuildShelf();break;
@@ -758,7 +757,6 @@ internal sealed partial class Builder
             case Design.MapMuseumCase or Design.MapMuseumCornerCase or Design.MapMuseumEndCase or Design.MapMuseumLongCase:
                 MapMuseumCase(shape);break;
             case Design.MapMuseumBookcase: MapMuseumShelf();break;
-            case Design.MapMuseumFireplace: MapMuseumFireplace();break;
             case Design.MapMuseumReadingTable or Design.MapMuseumStudyDesk:
                 MapMuseumDesk(shape==Design.MapMuseumReadingTable);break;
             case Design.MapMuseumGem or Design.MapMuseumBone or Design.MapMuseumRelic or Design.MapMuseumRelicFlat or Design.MapMuseumEgg:

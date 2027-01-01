@@ -114,7 +114,6 @@ internal sealed partial class Builder
         int depth=design switch
         {
             Design.MapMuseumBookcase=>17,
-            Design.MapMuseumFireplace=>23,
             Design.MapMuseumStudyDesk=>14,
             Design.MapMuseumReadingTable=>32,
             _=>0
@@ -136,7 +135,6 @@ internal sealed partial class Builder
             return design switch
             {
                 Design.MapMuseumBookcase=>LibraryShelves(width,height,shelfRight,x,d,z,row,Ink(x,row)),
-                Design.MapMuseumFireplace=>LibraryHearth(x,d,z,row),
                 Design.MapMuseumStudyDesk=>LibraryDesk(lamp,x,d,z,row),
                 _=>ReadingTable(x,d,z,row)
             };
@@ -156,15 +154,6 @@ internal sealed partial class Builder
         // Burgundy recess pixels belong to the back of each compartment
         // while the spines sit a few units behind the exposed shelf lip.
         return d>=3 && ((ink&0xffffff)!=0x341d64 || d>=11);
-    }
-
-    static bool LibraryHearth(int x,int d,int z,int row)
-    {
-        if(z<=4)return true;
-        if(row<=29)return x is >=3 and <=28 && d>=11;
-        if(z>=25)return true;
-        if(x<6 || x>=26 || d>=17)return true;
-        return z<=8 || z>=20 && x is <9 or >=23;
     }
 
     static bool LibraryDesk(bool lamp,int x,int d,int z,int row)

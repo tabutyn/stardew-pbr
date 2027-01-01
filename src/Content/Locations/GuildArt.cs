@@ -16,14 +16,13 @@ internal static class GuildArt
     internal static bool Matte(int r,int g,int b)=>(r|g|b)==0;
     internal static bool SideMatte(Design shape,int u)=>shape==Design.MapGuildLeftWall?u<7:u>=9;
 
-    internal static bool Model(Design shape)=>Side(shape) || shape is Design.MapGuildHearth or Design.MapGuildCounter or
+    internal static bool Model(Design shape)=>Side(shape) || shape is Design.MapGuildCounter or
         Design.MapGuildCabinet or Design.MapGuildShelf or Design.MapGuildTable;
 
     internal static bool Fixture(Design shape)=>Model(shape) && !Side(shape);
 
     internal static bool Tile(Design shape,int x,int y,int tile)=>shape switch
         {
-            Design.MapGuildHearth => x is >=0 and <=1 && y is >=0 and <=4 && tile==668+x+32*y,
             Design.MapGuildCounter => y==0
                 ? (x,tile) is (0,917) or (1,918) or (2,919) or (4,893)
                 : y==1 && (x,tile) is (0,1104) or (1,1105) or (2,1105) or (3,1105) or (4,1106),
@@ -38,19 +37,6 @@ internal static class GuildArt
 
 internal sealed partial class Builder
 {
-    // The masonry spans the far wall and the floor. The opening stays
-    // clear below the lintel, with a back and shallow bed for the embers.
-    void MapGuildHearth()
-    {
-        Box(1,31,0,24,0,4);
-        Box(1,7,1,23,4,29);
-        Box(24,31,1,23,4,29);
-        Box(7,24,17,24,4,27);
-        Box(1,31,1,24,26,34);
-        Box(4,23,12,24,34,61);
-        Box(4,23,15,25,61,65);
-    }
-
     void MapGuildCounter()
     {
         Box(2,78,3,26,0,4);

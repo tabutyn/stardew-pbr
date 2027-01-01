@@ -19,7 +19,6 @@ internal static class MuseumArt
     };
     internal static readonly Site[] Fixtures=
     {
-        new(Design.MapMuseumFireplace,43,0,2,5),
         new(Design.MapMuseumReadingTable,17,9,3,3),
         new(Design.MapMuseumStudyDesk,9,14,2,2),
         new(Design.MapMuseumStudyDesk,13,14,2,2),
@@ -105,7 +104,7 @@ internal static class MuseumArt
     internal static bool Exhibit(Design design)=>design is Design.MapMuseumGem or Design.MapMuseumBone or
         Design.MapMuseumRelic or Design.MapMuseumRelicFlat or Design.MapMuseumEgg;
     internal static bool Model(Design design)=>Case(design) || Exhibit(design) || Wall(design) || design is Design.MapMuseumBookcase or
-        Design.MapMuseumFireplace or Design.MapMuseumReadingTable or Design.MapMuseumStudyDesk;
+        Design.MapMuseumReadingTable or Design.MapMuseumStudyDesk;
 
     internal static bool DisplayArt(int tile)=>
         tile is >=1040 and <=1042 or >=1072 and <=1074 or >=1104 and <=1106 or 1237 or 1238;
@@ -115,7 +114,6 @@ internal static class MuseumArt
     internal static bool Tile(Design design,int tile)=>Case(design)?DisplayArt(tile):design switch
     {
         Design.MapMuseumBookcase=>tile is 579 or 580 or 611 or 612 or 640 or 643 or 644 or 672 or 673 or 704 or 770,
-        Design.MapMuseumFireplace=>tile is 700 or 701 or 732 or 733 or 764 or 765 or 796 or 797,
         Design.MapMuseumReadingTable=>tile is 623 or 625 or 655 or 657 or 687 or 689,
         Design.MapMuseumStudyDesk=>tile is 679 or 680 or 775 or 776 or 777,
         _=>false
@@ -159,16 +157,6 @@ internal sealed partial class Builder
         Box(1,111,0,15,12,15);
         Box(1,111,0,15,25,28);
         Box(0,112,0,16,40,44);
-    }
-
-    void MapMuseumFireplace()
-    {
-        Box(0,32,1,22,0,4);
-        Box(0,7,2,20,4,28);
-        Box(25,32,2,20,4,28);
-        Box(7,25,14,21,4,29);
-        Box(1,31,1,22,25,32);
-        Box(6,26,10,19,32,73);
     }
 
     void MapMuseumDesk(bool reading)

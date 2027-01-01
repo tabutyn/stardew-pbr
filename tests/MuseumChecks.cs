@@ -60,12 +60,9 @@ internal static class MuseumChecks
         check(gem.WorldFaces.Min(f=>Math.Min(f.A.Z,Math.Min(f.B.Z,f.C.Z)))==MuseumArt.TableTop &&
             gem.WorldFaces.Max(f=>Math.Max(f.A.Z,Math.Max(f.B.Z,f.C.Z)))>MuseumArt.TableTop+3,
             "gems rise above the same measured surface beneath the shallow scroll");
-        var fireplacePaint=new byte[32*80];
-        Array.Fill(fireplacePaint,(byte)1);
-        var hearth=Builder.FitLibraryFixture(new(Kind.Prop,0,0,32,80,Design:Design.MapMuseumFireplace),
-            new Cutout(16,80,32,80),fireplacePaint)!;
+        var hearth=Builder.Make(Design.RoomStoneHearth,32,80,16);
         bool At(Structure mesh,int x,int d,float z)=>mesh.BlocksColumn(x,mesh.Depth-1-d,z,z);
-        check(!At(hearth,16,6,15) && At(hearth,2,6,15) && At(hearth,16,19,15),
+        check(!At(hearth,16,6,15) && At(hearth,2,6,15) && At(hearth,16,15,15),
             "the Museum firebox remains open ahead of its masonry back and opaque jambs");
     }
 }

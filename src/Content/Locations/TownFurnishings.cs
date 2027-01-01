@@ -425,6 +425,23 @@ internal static class RoomFinish
             case Design.RoomWoodStool:
                 if(point.Z>5.25f)return top?Ink(Math.Clamp(x,3,13),Math.Clamp(9-d,1,8)):Ink(3,9);
                 return Ink(x>=10?11:5,z==0?14:z>=4?10:13);
+            case Design.RoomBrickHearth:
+            case Design.RoomStoneHearth:
+                if(z>=36)
+                {
+                    if(top)return Ink(Math.Clamp(x,6,25),Math.Clamp(16-d,0,5));
+                    return Ink(front?Math.Clamp(x,6,25):8+d%16,63-z);
+                }
+                if(z>=33)return Ink(Math.Clamp(x,3,28),top?Math.Clamp(44-d,28,32):34);
+                if(z==0)return Ink(Math.Clamp(x,0,31),top?74+(d-2)/4:77);
+                if(d<4 && x<6 && z<21)return Ink(4,Math.Clamp(77-z,57,72));
+                if(z<=5 && x is >=6 and <26 && d is >=8 and <14)
+                    return Ink(Math.Clamp(x,9,22),Math.Clamp(71-z,65,70));
+                if(normal.Y<-.9f || MathF.Abs(normal.X)>.95f && (x<1 || x>30))
+                    return Ink(26+d%6,Math.Clamp(75-z,40,73));
+                if(!front && x is >=5 and <=26 && d>=4 && z<24)
+                    return Ink(12+d%8,Math.Clamp(67-z,50,63));
+                return 0;
             case Design.RoomRedSettee:
             case Design.RoomCharcoalSettee:
                 bool reverse=design==Design.RoomCharcoalSettee;

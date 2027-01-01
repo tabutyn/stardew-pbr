@@ -114,8 +114,8 @@ internal sealed partial class Builder
     // ToDictionary rejects a second registration for a design at startup.
     internal static readonly IReadOnlyDictionary<Design,RoomProfile> Rooms=new RoomProfile[]
     {
-        new(Design.MapSaloonHearth,32,80,26,b=>b.MapSaloonHearth(),Measure(FitSaloonHearth),
-            (n,alt)=>!alt && n is 666 or 667 or 698 or 699 or 730 or 731 or 762 or 763 or 794 or 795,Raised:true),
+        Town(Design.RoomBrickHearth,666,2,5,16,b=>b.RoomChimney(true)) with {Freestanding=true},
+        Town(Design.RoomStoneHearth,668,2,5,16,b=>b.RoomChimney(false)) with {Freestanding=true},
         new(Design.MapSaloonCounter,192,64,24,b=>b.MapSaloonCounter(),Measure(FitSaloonCounter),
             (n,alt)=>alt?n==1047:n is 829 or 861 or 885 or 893 or 917 or 918 or 919 or 949 or 950),
         new(Design.MapSaloonShelves,128,64,16,b=>b.MapSaloonShelves(),Raised:true,

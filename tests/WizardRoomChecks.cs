@@ -71,7 +71,7 @@ internal static class WizardRoomChecks
             Casts(pot,24,6,12) && !Casts(pot,24,6,17),
             "the Wizard cauldron has a level noncasting liquid plane inside its physical rim");
 
-        var hearth=Fixture(Design.MapWizardRoomHearth,32,80);
+        var hearth=Builder.Make(Design.RoomStoneHearth,32,80,16);
         check(!Casts(hearth,16,6,12) && Casts(hearth,4,6,12) && Casts(hearth,16,15,12),
             "the Wizard hearth admits light into the mouth while blocking on its jamb and back wall");
         check(WizardRoomArt.Fern(0xff205024u) && !WizardRoomArt.Fern(0xff234f81u),

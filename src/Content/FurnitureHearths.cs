@@ -172,12 +172,45 @@ internal sealed partial class Builder
         Box(0,6,1,16,4,37);
         Box(26,32,1,16,4,37);
         Box(6,26,13,16,4,37);
+        HearthArch(1,13,26,10,37,1.8f);
+    }
+
+    // Both freestanding and built-in hearths have a real opening all
+    // the way through the lintel. Keep the raised edge in front of it.
+    void HearthArch(float face,float back,float spring,float rise,float top,float lip)
+    {
         var arc=Enumerable.Range(0,25).Select(i=>{
             float angle=MathF.PI*i/24;
-            return (X:16-10*MathF.Cos(angle),Z:26+10*MathF.Sin(angle));
+            return (X:16-10*MathF.Cos(angle),Z:spring+rise*MathF.Sin(angle));
         }).ToArray();
-        Extrude(1,13,0,0,arc.Select(p=>(p.X,37f)).ToArray(),underside:arc);
-        Eaves(.1f,1.15f,1.8f,arc.Select(p=>(p.X,p.Z+1.8f)).ToArray());
+        Extrude(face,back,0,0,arc.Select(p=>(p.X,top)).ToArray(),underside:arc);
+        Eaves(face-.9f,face+.15f,lip,arc.Select(p=>(p.X,p.Z+lip)).ToArray());
+    }
+
+    void RoomChimney(bool brick)
+    {
+        // The outer shoulders start in rows 31, 29 and 28. Only the
+        // inner twenty pixels of flue continue up to the top of the tile.
+        Box(0,32,2,16,0,1);
+        Box(0,6,4,16,1,33);
+        Box(26,32,4,16,1,33);
+        Box(6,26,14,16,1,33);
+        HearthArch(4,14,23,8,33,brick?1.5f:2);
+        Box(0,32,2.75f,15,33,33.75f);
+        Box(2,30,3,16,33.75f,35);
+        Box(3,29,4,16,35,36);
+        Box(6,26,7,16,36,64);
+        Box(6,26,6.5f,7,61,64);
+
+        // Split wood sits behind the grate. Only the brick drawing
+        // carries the iron poker leaning against the left jamb.
+        Roof(9,13,1,(8,2),(10,4),(15,3.5f),(18,5),(22,4),(24,2));
+        foreach(float x in new[]{9f,14,19,22})Box(x,x+1,8,9,1,4);
+        Box(9,23,8,9,2,3);
+        if(!brick)return;
+        Box(3,6,2,3.5f,1,4);
+        Box(4,5,2.25f,3,4,19);
+        Box(3.75f,5.5f,2,3.25f,18.5f,20.5f);
     }
 
     void HearthHandle()

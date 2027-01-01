@@ -20,7 +20,6 @@ internal static class SaloonArt
     {
         new(Design.MapSaloonCounter,8,16,12,4),
         new(Design.MapSaloonShelves,10,13,8,4),
-        new(Design.MapSaloonHearth,22,13,2,5),
         new(Design.MapSaloonCooler,18,15,2,3),
         new(Design.MapSaloonJukebox,1,15,2,3),
         new(Design.MapSaloonArcade,33,16,1,2),
@@ -97,17 +96,6 @@ internal sealed partial class Builder
         Box(4,124,1,14,16,19);
         Box(4,124,1,14,31,34);
         Roof(0,16,44,(0,45),(7,50),(121,50),(128,45));
-    }
-
-    void MapSaloonHearth()
-    {
-        Box(1,31,0,22,0,4);
-        Box(1,8,1,22,4,34);
-        Box(24,31,1,22,4,34);
-        Box(8,24,17,22,4,31);
-        Box(0,32,0,21,27,37);
-        Box(4,25,8,20,37,66);
-        Box(3,26,7,21,66,70);
     }
 
     void MapSaloonJukebox()

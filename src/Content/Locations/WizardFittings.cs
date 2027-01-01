@@ -13,7 +13,6 @@ internal sealed partial class Builder
         int depth=(sprite.Design,w,h) switch
         {
             (Design.MapWizardRoomCauldron,48,48)=>28,
-            (Design.MapWizardRoomHearth,32,80)=>19,
             (Design.MapWizardRoomRack,16,96)=>88,
             (Design.MapWizardRoomPedestal,16,32)=>12,
             (Design.MapWizardRoomBarrel,16,32)=>16,
@@ -52,7 +51,6 @@ internal sealed partial class Builder
             return sprite.Design switch
             {
                 Design.MapWizardRoomRack=>z<=9 || z<=15 && DisplayInk(x,row),
-                Design.MapWizardRoomHearth=>WizardHearth(x,y,z,row),
                 Design.MapWizardRoomPedestal=>row<15?y>=6 && y<=10:Math.Abs(x-7.5f)<=5.75f && y>=2 && y<=7,
                 Design.MapWizardRoomPlanks=>z<=3 || row<=8 && z<=7,
                 Design.MapWizardRoomLadder=>y is >=2 and <=4 || z<2 && y<2,
@@ -122,15 +120,6 @@ internal sealed partial class Builder
             left=right;
         }
         return builder.SkinMeasuredFurniture(width,height,back,paint);
-    }
-
-    static bool WizardHearth(int x,int d,int z,int row)
-    {
-        if(row<28)return x is >=6 and <=25 && d is >=7 and <=15;
-        if(row<47)return d>=3 && d<=17;
-        if(x is <6 or >=26 || d>=15 || z<=4)return true;
-        int edge=Math.Min(x-5,26-x);
-        return z>=20+Math.Min(4,edge) || z<9 && d>=6 && row is >=61 and <=71;
     }
 
     static bool WizardShrine(int x,int d,int z,int row)

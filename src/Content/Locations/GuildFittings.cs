@@ -7,13 +7,6 @@ internal sealed partial class Builder
         var model=sprite.Design;
         int w=sprite.Width,h=sprite.Height;
         uint Ink(int x,int y)=>art.Pixel(sprite.X+x,sprite.Y+y);
-        if(model==Design.MapGuildHearth && w==HearthArt.Width && h==HearthArt.Height)
-        {
-            // This map uses the same stone arch, flue and coal pile as
-            // the player-placeable hearth in the furniture atlas.
-            var layout=HearthLayout.Stock("(F)1794")!.Value;
-            return FitHearth(new(layout,Ink,false),mask);
-        }
 
         int depth=model switch
         {

@@ -1554,7 +1554,6 @@ internal sealed partial class MapBuildings
             while(y<walls.LayerHeight && Wall(x,y)==index)y++;
             if(y-top>=3)Fit(side,x,top,1,y-top);
         }
-        Fit(Design.MapGuildHearth,9,7,2,5);
         Fit(Design.MapGuildCounter,2,11,5,2);
         Fit(Design.MapGuildCabinet,5,3,2,2);
         Fit(Design.MapGuildShelf,7,2,3,3);

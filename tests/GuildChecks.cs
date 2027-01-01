@@ -18,7 +18,7 @@ internal static class GuildChecks
             !GuildArt.Tile(Design.MapGuildCounter,3,0,1307),
             "guild props match their own painted tiles while nearby books and fittings stay separate");
 
-        var hearth=Builder.Make(Design.MapGuildHearth,32,80,26);
+        var hearth=Builder.Make(Design.RoomStoneHearth,32,80,16);
         var openings=new Dictionary<int,(int Owner,ShadowGap Gap)>();
         const int width=128,front=90,left=19;
         hearth.Stamp(3,left,front,0,width,width,new byte[width*width],new int[width*width],openings:openings);

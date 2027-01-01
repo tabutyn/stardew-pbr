@@ -68,7 +68,7 @@ internal static class SaloonChecks
             "clear margins on the plate rack, supporting nightstand top and open wastebasket");
         check(SaloonArt.Furniture.All(s=>Builder.Room(s.Model) is { } profile &&
             (profile.Width,profile.Height)==(s.W*16,s.H*16)) &&
-            SaloonArt.Tile(Design.MapSaloonHearth,795,false) && !SaloonArt.Tile(Design.MapSaloonHearth,795,true),
+            Town(666).Stamp(1,4)==795 && Town(668).Stamp(1,4)==797,
             "native fixture footprints and hearth atlas ownership agree with the catalog");
         int Wall(int x,int y)=>(x,y) switch
         {
@@ -191,19 +191,12 @@ internal static class SaloonChecks
             bear.Hit(16,62,out float stoneFoot,out _) && stoneFoot<1 &&
             ReferenceEquals(bear.Faces,bear.WorldFaces),
             "the painted bear has separate ear edges, carved muzzle relief and a continuous grounded plinth");
-        var hearthInk=new byte[32*80];
-        for(int y=0;y<78;y++)
-        {
-            int margin=y<28?6:y==28?3:y<31?2:0;
-            Array.Fill(hearthInk,(byte)1,y*32+margin,32-2*margin);
-        }
-        var hearth=Builder.FitSaloonHearth(hearthInk,(x,y)=>
-            x==4 && y is >=57 and <=72?0xff5e5763u:0xff2b509fu);
+        var hearth=Fitting(666);
         check(!hearth.Hit(5,7,out _,out _) && hearth.Hit(6,7,out _,out _) &&
             hearth.Hit(4,62,out float poker,out _) && hearth.Hit(5,62,out float jamb,out _) && poker>jamb+1 &&
             hearth.Hit(16,62,out float recess,out _) && jamb>recess+8 &&
-            hearth.Hit(16,70,out float tray,out var trayNormal) && tray is >.79f and <.81f && trayNormal.Z>.99f &&
-            hearth.Hit(16,77,out float sill,out _) && sill<.5f && !hearth.Hit(16,78,out _,out _) &&
+            hearth.Hit(16,70,out float tray,out var trayNormal) && tray==1 && trayNormal.Z>.99f &&
+            hearth.Hit(16,77,out float sill,out _) && sill<=.5f && !hearth.Hit(16,78,out _,out _) &&
             !hearth.BlocksColumn(16,hearth.RearDepth-6,6,9) &&
             hearth.BlocksColumn(4,hearth.RearDepth-6,6,9) &&
             ReferenceEquals(hearth.Faces,hearth.WorldFaces),
