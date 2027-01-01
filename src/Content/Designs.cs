@@ -188,6 +188,7 @@ internal enum Design
     RoomMiniPalm, RoomWritingBasket, RoomBoundBook,
     RoomSpiceShelf, RoomProduceShelf, RoomPantryShelf, RoomGroceryTill,
     RoomBathDoor, RoomBathStool, RoomBasin, RoomLitBasin, RoomMirrorLeft, RoomMirrorRight, RoomMirrorJoin, RoomVanity,
+    RoomChangingBooth, RoomShowerBench, RoomPress, RoomWeights, RoomGymBank, RoomPoolBank,
 }
 
 internal static class Designs

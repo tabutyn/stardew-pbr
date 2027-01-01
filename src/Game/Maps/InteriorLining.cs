@@ -3,17 +3,23 @@ namespace StardewPBR;
 internal sealed partial class InteriorBuilder
 {
     readonly List<RoomPiece> lining=new();
-    readonly Dictionary<string,uint[]> finishes=new();
+    readonly Dictionary<(string Sheet,int Height),uint[]> finishes=new();
 
     // A unique mural may have no repeated panel to use for its
     // returns. Bind clean plank samples once, before viewport clipping.
     void ReadLinings(xTile.Map map,Func<string,RoomKey,uint[]?> pixels)
     {
-        foreach(var sheet in map.TileSheets)
+        // The same tilesheet can contain several trim families. Sample
+        // each actual wall height once, even in a mixed-height room.
+        foreach(var part in Pieces)
         {
-            var key=new RoomKey(IndoorWall.AtlasKey(sheet.ImageSource),sheet.SheetWidth,0);
-            if(RoomBorder.Lining(key) is not { } patches || finishes.ContainsKey(key.Sheet))continue;
-            var strip=new uint[16*patches.Sum(p=>p.Rows)];
+            if(part.Trim is not { } trim)continue;
+            var key=part.Asset.Key;
+            var style=(key.Sheet,trim.Height);
+            if(finishes.ContainsKey(style) || RoomBorder.Lining(key) is not { } patches ||
+                patches.Sum(p=>p.Rows)!=trim.Height)continue;
+            var sheet=map.GetLayer(part.Layer).Tiles[part.X,part.Y].TileSheet;
+            var strip=new uint[16*trim.Height];
             int row=0;
             foreach(var patch in patches)
             {
@@ -22,7 +28,7 @@ internal sealed partial class InteriorBuilder
                 for(int x=0;x<16;x++)
                     strip[strip.Length-(row+1)*16+x]=ink[16*(y+patch.Top)+patch.Left+x%patch.Width];
             }
-            if(row*16==strip.Length)finishes.Add(key.Sheet,strip);
+            if(row*16==strip.Length)finishes.Add(style,strip);
         }
     }
 

@@ -296,6 +296,9 @@ internal static class PerimeterChecks
             RoomBorder.TimberInk(Foyer(206),6,11,0,60,20) && !RoomBorder.TimberInk(Foyer(206),6,7,0,60,20),
             "the connected band carries its leaves without a column under each leaf tip");
         RoomKey Bath(int id)=>new("bathhouse_tiles",15,id);
+        check(RoomBorder.Lining(Bath(165))!.Select(t=>t.Tile).SequenceEqual(new[]{88,103,118}) &&
+            RoomBorder.Lining(Bath(15))!.Sum(p=>p.Rows)==40,
+            "enamel wall panels and the shorter pool mosaic share a sheet without transferring vents or floor art");
         var mosaic=RoomBorder.Read(8,16,(x,y)=>(x,y) switch {
             (0,4 or 12)=>Bath(67),(7,4 or 12)=>Bath(73),(_,4 or 12)=>Bath(70),
             (1,5)=>Bath(0),(6,5)=>Bath(14),(>=2 and <=5,5)=>Bath(6),_=>null

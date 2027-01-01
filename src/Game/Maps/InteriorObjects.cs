@@ -120,6 +120,8 @@ internal sealed partial class MapBuildings
                         !plan.Caps.ContainsKey((x+1,y)) || Has(x+1,y,1863,sheet)))continue;
                     bool Member(int u,int v,int tile)=>Has(x+u,y+v,tile,sheet);
                     var profile=source.Id switch {
+                        Design.RoomGymBank or Design.RoomPoolBank when Member(0,source.Height/16-1,209)=>
+                            source with {Pattern=source.Pattern![..^2].Concat(new[]{209,194}).ToArray()},
                         Design.RoomOakBookcase=>Builder.Shelving(source,Member),
                         Design.RoomShortAisle or Design.RoomLongAisle or Design.RoomLowAisle or Design.RoomSingleAisle=>Builder.Stocked(source,Member),
                         _=>source
@@ -179,7 +181,9 @@ internal sealed partial class MapBuildings
                 {
                     var owner=(group.Key.Sheet,group.Key.Columns)==(profile.Origin!.Value.Sheet,sheet.SheetWidth)?sheet:
                         map.TileSheets.First(s=>(group.Key.Sheet,group.Key.Columns)==(IndoorWall.AtlasKey(s.ImageSource),s.SheetWidth));
-                    RegisterPart(site,group.Key.Background?back:layers,owner,(u,v,id)=>group.Any(m=>m.X==u && m.Y==v && m.Source.Tile==id));
+                    RegisterPart(site,group.Key.Background?back:layers,owner,(u,v,id)=>
+                        group.Any(m=>m.X==u && m.Y==v && m.Source.Tile==id) ||
+                        !group.Key.Background && owner==sheet && profile.Overlay?.Invoke(u,v,id)==true);
                 }
         }
     }

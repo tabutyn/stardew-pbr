@@ -81,6 +81,16 @@ internal static class SaloonChecks
         check(Outline(Design.RoomBasin)==493 && Outline(Design.RoomLitBasin)==505 &&
             Outline(Design.RoomMirrorLeft)==82 && Outline(Design.RoomMirrorRight)==104 &&
             Outline(Design.RoomMirrorJoin)==186,"a lit mirror adds both bulbs and leaves the middle wall open between rims");
+        var booth=Builder.Make(Design.RoomChangingBooth,48,80,48);
+        check(Outline(Design.RoomChangingBooth)==3328 && booth.Underside(24,28)>=29 &&
+            booth.Underside(8,28)==0 && booth.Underside(40,28)==0 && Outline(Design.RoomShowerBench)==288,
+            "the raised roof leaves the passage open between two solid screens and the bench slats retain their outline");
+        check(Outline(Design.RoomPress)==1038 && Outline(Design.RoomWeights)==104 &&
+            Builder.Rooms[Design.RoomPress].Parts().Count()==7,
+            "the rack owns its plates, the loose weight and the center cushion without taking the floor beside the pad");
+        check(Outline(Design.RoomGymBank)==2134 && Outline(Design.RoomPoolBank)==4579 &&
+            Builder.Rooms[Design.RoomPoolBank].Depth==128,
+            "each locker lid adds a bay with its own edge hardware above the two front feet");
         var vanity=Builder.Rooms[Design.RoomVanity];
         check(Outline(vanity.Id)==4662 && vanity.Stamp(3,4)==-1 && vanity.Stamp(4,4)==203 &&
             vanity.Parts().Count()==28,"the vanity owns both overlapping rims and only its two stool feet on the last row");

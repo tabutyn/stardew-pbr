@@ -123,8 +123,7 @@ internal sealed class RoomFinishes
         {
             if(trim.GlassTile>=0 || trim.Cutaway || !world.RoomParts.TryGetValue(id,out var part))continue;
             if(trim.CapDepth<16)foldedLips[id]=trim.PanelHeight;
-            if(world.RoomLinings?.TryGetValue(part.Asset.Key.Sheet,out var planks)==true &&
-                planks.Length==16*trim.Height)
+            if(world.RoomLinings?.TryGetValue((part.Asset.Key.Sheet,trim.Height),out var planks)==true)
             {
                 finishes[id]=new(part.X,0,planks.Length/16,0,planks);
                 continue;

@@ -24,6 +24,7 @@ internal static class RoomBorder
     static readonly Swatch[] Planks={new(68,0,10),new(84,0,10),new(104,0,10)};
     static readonly Swatch[] Cabin={new(1563,0,7),new(1595,0,7),new(1627,0,7)};
     static readonly Swatch[] Pier={new(16,0,16),new(26,0,16),new(33,0,16,9)};
+    static readonly Swatch[] Enamel={new(88,0,16),new(103,0,16),new(118,0,16)};
     static readonly Swatch[] Mosaic={new(6,0,16,8,8),new(21,0,16),new(36,0,16)};
     static readonly Swatch[] Masonry={new(103,1,14),new(119,1,14),new(119,1,14)};
     static readonly Swatch[] Plaster={new(0,0,6),new(16,0,5),new(38,4,7)};
@@ -32,7 +33,7 @@ internal static class RoomBorder
         ("island_hut_tilesheet",16)=>Planks,
         ("island_tilesheet_1",32)=>Cabin,
         ("darkroom_tiles",7)=>Panels,
-        ("bathhouse_tiles",15)=>Mosaic,
+        ("bathhouse_tiles",15)=>Find(key)?.Rise==Height?Enamel:Mosaic,
         ("movietheater_tilesheet",16)=>Plaster,
         ("jojaruins_tilesheet",16)=>Masonry,
         _=>Draft(key)>0?Pier:null
