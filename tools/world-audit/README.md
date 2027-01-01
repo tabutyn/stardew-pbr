@@ -111,7 +111,19 @@ The combined Linux run at `5270ab4` checked 259 installed layouts. 36 supplied i
 | Forest | 934 / 948 | 788 | 146 |
 | Farm | 118 / 118 | 118 | 0 |
 
-On Railroad all 202 instances of #518 rise. 201 retain the original body and one uses an end profile. The HTML check exercises an oblique pick at (1, 42), changes #518 to Ground, checks that all 202 placements clear and restores the exact frame. The 272 seasonal passes recorded zero dry steps on Railroad and Farm. Forest had seven each in spring, summer and fall, zero in winter. The separate Railroad rock scan still flags 585 neighboring pairs, including intentional offsets and potential seams. The four borders at the selected stamp match.
+On Railroad at `5270ab4`, all 202 instances of #518 rose. 201 retained the original body and one used an end profile. The HTML check exercises an oblique pick at (1, 42), changes #518 to Ground, checks that all 202 placements clear and restores the exact frame. The 272 seasonal passes recorded zero dry steps on Railroad and Farm. Forest had seven each in spring, summer and fall, zero in winter. The separate Railroad rock scan still flags 585 neighboring pairs, including intentional offsets and potential seams. The four borders at the selected stamp match.
+
+### Rigid turns and exposed shelf sides
+
+The Linux run at `b2a4846d` compared the same 259 native layouts with `b2d7ff20`. Of the 36 with exposed rock, 29 had fewer edge segments with differing endpoint heights and seven had the same count. The total went from 71,345 to 57,357. These measurements include intended drops and comparisons against newly recognized stone. They count projected edges, so inspect a rotated view as well. An upright side perpendicular to the screen occupies no front-view pixels.
+
+| Layout | Mismatched edge segments before | After | Pairs before | After |
+| --- | ---: | ---: | ---: | ---: |
+| Mountain | 3,895 | 1,845 | 291 | 154 |
+| Railroad | 7,658 | 5,312 | 499 | 354 |
+| Forest | 8,924 | 7,308 | 674 | 573 |
+
+Railroad published all 202 instances of #518, with 192 original bodies and ten variants. Check the upper quarry, the two rows above the mine, the long rail wall and the west return in the Atlas. A dark mouth may be the native tunnel art. Check for exposed background beyond the art, displaced walls and ground showing through the overhead stones separately.
 
 ## Investigating a contact
 
