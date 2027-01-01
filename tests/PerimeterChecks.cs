@@ -265,6 +265,16 @@ internal static class PerimeterChecks
             wing.Faces[(7,10)].Bottom==176 && !wing.Partitions.Contains((3,1)),
             "a freestanding partition carries the far floor to its seat without filling the exterior");
         var cap=new RoomKey("elliotthousetiles",4,1);
+        RoomKey Cabin(int id)=>new("island_tilesheet_1",32,id);
+        var stepped=RoomBorder.Read(8,10,(x,y)=>(x,y) switch {
+            (1,1)=>Cabin(1530),(2,1)=>Cabin(1531),(3,1)=>Cabin(1532),
+            (1,2)=>Cabin(1562),(1,3)=>Cabin(1594),(1,4)=>Cabin(1626),
+            (1,5 or 6)=>Cabin(1756),(1,7)=>Cabin(1722),_=>null
+        })!;
+        check(stepped.Caps[(1,3)].Trim.Timber is {Offset:32} && stepped.Caps[(1,5)].Trim.Cutaway &&
+            stepped.Caps[(1,6)].Trim.Timber is {Offset:0} && stepped.Faces[(2,3)].Bottom==80 &&
+            RoomBorder.Lining(Cabin(0))?.Sum(p=>p.Rows)==48,
+            "an inset stair consumes the first side section, with a plain lining beside the window");
         RoomKey? Inset(int x,int y)=>x is >=1 and <=10 && y is >=1 and <=12?
             new("island_hut_tilesheet",16,2+x+16*(y+1)):null;
         var landing=RoomBorder.Read(13,15,Inset)!;
