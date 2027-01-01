@@ -568,7 +568,7 @@ internal sealed partial class Builder
             or Design.MapPamHouse or Design.MapTheater or Design.MapLimousine or Design.MapTradeForge or Design.MapTradeAnvil or Design.MapTradeTable or Design.MapTradeTank
             or Design.MapIceDome or Design.MapIceMerchant or Design.MapIceStand
             or Design.MapFlowerStall or Design.MapFlowerBanquet or Design.MapFlowerPicnic
-            or Design.MapAnimalTrough or Design.MapAnimalAutoTrough or Design.MapAnimalBasin or Design.MapAnimalPen or Design.MapAnimalWood
+            or Design.MapAnimalTrough or Design.MapAnimalAutoTrough or Design.MapAnimalBasin or Design.MapAnimalPen
             or Design.MapClinicBed or Design.RoomShortAisle or Design.RoomLongAisle or Design.RoomLowAisle or Design.RoomSingleAisle or Design.MapShopShelf or Design.MapClinicSeat or Design.MapCenterHearth or Design.MapCenterTank
             or Design.MapCenterBoiler or Design.MapCenterPipe or Design.MapCenterFloorPipe or Design.StoneFireplace);
     }

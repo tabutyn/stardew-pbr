@@ -11,7 +11,7 @@ internal sealed partial class Builder
         RoomKey? Origin=null,int Lift=0,int Surface=0,bool Tabletop=false,
         int[]? Pattern=null,BookcaseLayout? Shelf=null,bool Freestanding=false,bool Mounted=false,
         int SurfaceRow=0,int SurfaceRows=1,RoomMotif? Motif=null,
-        Func<int,int,int,bool>? Overlay=null,Func<uint,bool>? FloorMark=null,RoomLayer[]? Layers=null)
+        Func<int,int,int,bool>? Overlay=null,Func<int,uint,bool>? FloorMark=null,RoomLayer[]? Layers=null)
     {
         internal bool Saloon=>Tile!=null;
         internal bool Shared=>Origin!=null;
@@ -222,10 +222,16 @@ internal sealed partial class Builder
         Town(Design.RoomSplitLogs,865,1,2,8,b=>b.Firewood(false)) with {Freestanding=true},
         Town(Design.RoomWasteBin,463,1,2,12,b=>b.WasteBin()) with {Freestanding=true},
         Town(Design.RoomSteelKeg,1322,1,2,12,b=>b.SteelKeg()) with {Freestanding=true},
+        new(Design.MapAnimalTools,16,32,9,b=>b.CrossedTimbers(),Raised:true,
+            Origin:new("cooptiles",4,59),Freestanding:true,FloorMark:(row,ink)=>row>=63/4*16+8 && StrawShadow(ink)),
+        new(Design.MapAnimalBeam,16,48,16,b=>b.LivestockPost(),Raised:true,
+            Origin:new("cooptiles",4,64),Freestanding:true,FloorMark:(_,ink)=>StrawShadow(ink)),
+        new(Design.MapAnimalWood,16,32,13,b=>b.SplitLogs(),Raised:true,
+            Origin:new("cooptiles",4,58),Freestanding:true,FloorMark:(_,ink)=>StrawShadow(ink)),
         new(Design.MapAnimalBarrel,16,32,13,b=>b.FarmBarrel(),Raised:true,
-            Origin:new("cooptiles",4,71),Freestanding:true,FloorMark:StrawShadow),
+            Origin:new("cooptiles",4,71),Freestanding:true,FloorMark:(_,ink)=>StrawShadow(ink)),
         new(Design.MapAnimalBucket,16,16,10,b=>b.WaterPail(),Raised:true,
-            Origin:new("cooptiles",4,57),Freestanding:true,FloorMark:StrawShadow),
+            Origin:new("cooptiles",4,57),Freestanding:true,FloorMark:(_,ink)=>StrawShadow(ink)),
         new(Design.RoomStoneLectern,16,32,13,b=>b.StoneLectern(),Raised:true,
             Origin:new("masterycavetilesheet",15,112),Freestanding:true,Motif:RoomMotif.Lectern),
         new(Design.RoomParchment,16,16,16,b=>b.Parchment(),Raised:true,

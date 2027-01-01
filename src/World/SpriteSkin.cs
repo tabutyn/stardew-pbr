@@ -565,7 +565,7 @@ internal static class SpriteSkin
                         MuseumArt.Exhibit(sprite.Design)?MuseumArt.TableTop:
                         Math.Max(Builder.CraftableContactMinimum(sprite.Design),FieldOfficeArt.Support(sprite.Design)),
                     measuredContacts:roomModel?.Shared==true || DungeonArt.Model(sprite.Design) || street || sprite.Design==Design.MapCarpenter || FarmKitchen.Model(sprite.Design) || streetFixture || measured || HutchHardware.Model(sprite.Design) ||
-                        sprite.Design is Design.MapAnimalPen or Design.MapAnimalWood or Design.MapAnimalTools or Design.MapAnimalFeed or Design.MapGlassPot or Design.MapGlassEdging);
+                        sprite.Design is Design.MapAnimalPen or Design.MapAnimalFeed or Design.MapGlassPot or Design.MapGlassEdging);
             }
             proxies[id]=proxy with { Mesh=skin };
         }

@@ -48,7 +48,7 @@ internal sealed partial class InteriorBuilder
                 // Transfer just those texels onto the existing floor.
                 for(int i=0;i<256;i++)
                 {
-                    if(ink[i]>>24<128 || !shadow(ink[i]))continue;
+                    if(ink[i]>>24<128 || !shadow(key.Tile/key.Columns*16+i/16,ink[i]))continue;
                     if(!motifFloors.TryGetValue((x,y),out var patch))
                         motifFloors[(x,y)]=patch=new uint[256];
                     patch[i]=ink[i];

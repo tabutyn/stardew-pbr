@@ -52,8 +52,7 @@ internal static class AnimalRoomArt
 
     internal static bool Model(Design shape)=>Trough(shape) || shape is
         Design.MapAnimalRoll or Design.MapAnimalBale or
-        Design.MapAnimalBeam or Design.MapAnimalBasin or
-        Design.MapAnimalWood or Design.MapAnimalTools or Design.MapAnimalHopper or Design.MapAnimalFeed or
+        Design.MapAnimalBasin or Design.MapAnimalHopper or Design.MapAnimalFeed or
         Design.MapAnimalPen;
 
     internal static bool Cutaway(int tile)=>tile==48;
@@ -113,31 +112,64 @@ internal sealed partial class Builder
         Box(4,28,14,16,0,16);
     }
 
-    void MapAnimalTools()
+    // The right-hand foot turns back behind the longer upright. The
+    // foot ends and tips differ in width, lean and depth in the art.
+    void CrossedTimbers()
     {
-        Quad(P(2,3,1),P(6,3,1),P(14,6,27),P(10,6,27),Vector3.UnitY);
-        Quad(P(13,2,1),P(16,2,1),P(5,5,23),P(2,5,23),Vector3.UnitY);
-        Box(5,10,2,8,0,3);
+        VesselCourse[] longPiece={
+            new(0,3.75f,2.8125f,3,2,2.9375f),new(3.0625f,4.625f,2.9375f,3,2,2.625f),
+            new(7.125f,6.125f,3,2.75f,2,2.9375f),new(15,9.125f,3.5f,3.5f,1.75f,2.5f),
+            new(18.875f,10.375f,3,3.5f,1.75f,2.5625f),new(23.9375f,12.625f,3,3.5f,2,2.5625f),
+            new(27,13,2.625f,3,2,2.5625f)
+        };
+        VesselCourse[] brace={
+            new(0,14,2,2,2,2.75f),new(1,13.375f,2.5f,2,2,2.5625f),
+            new(3.1875f,11.25f,2.125f,4.0625f,1.9375f,2.1875f),new(8,7.5f,2.875f,5.75f,2,2.5f),
+            new(16,3,2.75f,6.5f,2,2.5625f),new(19.5f,2.0625f,2,6.5f,2,2.4375f)
+        };
+        Vase(longPiece,longPiece.Length,16);
+        Vase(brace,brace.Length,16);
+    }
+
+    void LivestockPost()
+    {
+        // The crosshead meets the two-tile wall. Behind its left
+        // shoulder the dark knee descends only to the mid rail.
+        Box(0,16,4,16,30,32);
+        Box(3,12,0,4,30,32);
+        Box(12,13,3,4,30,31);
+        Box(0,3,5,16,11,30);
+        Box(3,12,3,13,0,30);
+        Box(4,11,2,3,0,30);
+        Box(5,10,1,2,0,30);
+    }
+
+    void SplitLogs()
+    {
+        // The six end grains in 58/62 have staggered tips. The middle
+        // log of the upper row reaches the back of the pile.
+        int first=faces.Count;
+        void Log(params VesselCourse[] rings)=>Vase(rings,rings.Length,16);
+        Log(new(0,3.75f,2.625f,2.5f,2.5f,2.75f),new(10.4375f,3.625f,2.625f,2.5f,2.5f,2.375f));
+        Log(new(.25f,8.0625f,2.5f,2.5f,2.5f),new(10,8,2.5f,2.5f,2.5f));
+        Log(new(0,12.3125f,2.6875f,2.5f,2.5f,2.9375f),new(3.3125f,13.375f,2.6f,2.5f,2.5f,2.625f),
+            new(10,13.25f,2.625f,2.5f,2.5f,2.25f));
+        Log(new(.25f,3.5625f,2.4375f,7.5f,2.5f),new(7.75f,4.125f,2.5f,7.5f,2.5f));
+        Log(new(.25f,8,2.5f,7.5f,2.5f),new(11,8,3,7.5f,2.5f));
+        Log(new(.25f,13,2.75f,7.5f,2.5f),new(7.75f,12,2.5f,7.5f,2.5f));
+        static Vector3 LayDown(Vector3 v)=>new(v.X,-v.Z,-v.Y);
+        for(int i=first;i<faces.Count;i++)
+        {
+            var (a,b,c,n)=faces[i];
+            faces[i]=(LayDown(a),LayDown(b),LayDown(c),LayDown(n));
+        }
     }
 
     void MapAnimalFixture(Design shape)
     {
         switch(shape)
         {
-            case Design.MapAnimalBeam:
-                // A one-tile crosshead meets the two-tile wall top.
-                Box(3,12,2,14,0,29);Box(0,16,0,16,29,32);break;
             case Design.MapAnimalBasin: MapAnimalBasin();break;
-            case Design.MapAnimalWood:
-                // CoopTiles 58/62 shows two courses of three cut ends
-                // at columns 3, 8 and 13. The middle log reaches row 11.
-                foreach(int x in new[]{3,8,13})
-                {
-                    DisplayRod(P(x,0,2.5f),P(x,10,2.5f),2.5f,2.5f,20);
-                    DisplayRod(P(x,.25f,7.5f),P(x,x==8?11:8,7.5f),2.5f,2.5f,20);
-                }
-                break;
-            case Design.MapAnimalTools: MapAnimalTools();break;
             case Design.MapAnimalHopper:
             case Design.MapAnimalRoll:
                 Box(12,16,0,12,0,4);

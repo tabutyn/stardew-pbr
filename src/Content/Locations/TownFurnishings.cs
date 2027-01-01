@@ -648,6 +648,18 @@ internal static partial class RoomFinish
                 return Ink(Math.Clamp(x,3,12),z switch {
                     >=16=>14,>=9=>29-z,>=7=>22,_=>Math.Min(27,29-z)
                 });
+            case Design.MapAnimalBeam:
+                if(z>=30)return Ink(Math.Clamp(x,0,15),top?Math.Clamp(15-d,0,11):12);
+                if(x<3)return Ink(1,22);
+                return Ink(front?Math.Clamp(x,3,11):Math.Clamp(12-d,4,10),Math.Clamp(44-z,17,44));
+            case Design.MapAnimalWood:
+                if(front)return 0;
+                if(normal.Y<-.95f)return Ink(Math.Clamp(x,2,14),z>=5?24:29);
+                return Ink(Math.Clamp(x,2,14),Math.Clamp(22-d/2,17,22));
+            case Design.MapAnimalTools:
+                // The back brace passes under the front piece at the joint.
+                if(normal.Y>=0)return 0;
+                return Ink(x>=9?12:4,z<5?27:x>=9?6:11);
             case Design.MapAnimalBucket:
                 if(top && z==5)return Ink(Math.Clamp(x,5,9),Math.Clamp(10-d,4,6));
                 if(z>=6)return Ink(Math.Clamp(x,3,11),top?1:8);

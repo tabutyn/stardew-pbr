@@ -1218,16 +1218,10 @@ internal sealed partial class MapBuildings
                 if(last is 34 or 41)
                     Fit(AnimalRoomArt.EndPiece(last),end,y+1,1,1,(_,_,id)=>id==last);
             }
-            if(upper==64 && Front(x,y+1)==68 && Wall(x,y+2)==72)
-                Fit(Design.MapAnimalBeam,x,y,1,3,(_,row,id)=>id==64+row*4);
             if(upper==69 && Front(x+1,y)==70 && lower==73 && Wall(x+1,y+1)==74)
                 Fit(Design.MapAnimalBasin,x,y,2,2,(col,row,id)=>id==69+row*4+col);
             if(upper==38 && Front(x+1,y)==39 && lower==42 && Wall(x+1,y+1)==43)
                 Fit(Design.MapAnimalPen,x,y,2,2,(col,row,id)=>id==38+row*4+col);
-            if(upper==58 && lower==62)
-                Fit(Design.MapAnimalWood,x,y,1,2,(_,row,id)=>id==58+row*4);
-            if(current==59 && lower==63)
-                Fit(Design.MapAnimalTools,x,y,1,2,(_,row,id)=>id==59+row*4);
         }
     }
 
@@ -1972,7 +1966,7 @@ internal sealed partial class MapBuildings
         Design.MapMarket=>!TownDetails.JoinBoard(u,v) && TownDetails.MarketInk(u,v),
         Design.MarketFloatLantern=>MarketArt.LanternInk(u,v,ink.A),
         Design.MapSaloonJukebox=>SaloonArt.JukeboxInk(u,v),
-        _ when Builder.Room(site.Design)?.FloorMark is { } mark=>ink.A>=128 && !mark(ink.PackedValue),
+        _ when Builder.Room(site.Design)?.FloorMark is { } mark=>ink.A>=128 && !mark(v,ink.PackedValue),
         _ when Builder.Room(site.Design) is {Motif:not null} p=>ink.A>=128 && p.Owns(u,v),
         _ when ManorRoomArt.Model(site.Design) || Builder.SharedFitting(site.Design)=>ink.A>=128,
         _ when ShopRoomArt.Fixture(site.Design) || ShopRoomArt.ClinicFixture(site.Design)

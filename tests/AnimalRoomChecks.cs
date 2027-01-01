@@ -57,9 +57,21 @@ internal static class AnimalRoomChecks
             Enumerable.Range(0,16).All(d=>pen.Column(1,d)==pen.Column(30,d)) &&
             pen.Column(1,3)==16 && pen.Column(1,5)==14.5f && pen.Column(1,8)==12,
             "the pen rails turn at mid-run and meet both short end posts");
-        var wood=Builder.Make(Design.MapAnimalWood,16,32,13);
+        int Area(Structure mesh)=>Enumerable.Range(0,mesh.Width*mesh.Height)
+            .Count(i=>mesh.Hit(i%mesh.Width,i/mesh.Width,out _,out _));
+        var brace=Fixture(Design.MapAnimalTools,16,32);
+        var support=Fixture(Design.MapAnimalBeam,16,48);
+        var wood=Fixture(Design.MapAnimalWood,16,32);
+        check(Area(brace)==308 && Area(support)==570 && Area(wood)==267 &&
+            !brace.Hit(8,28,out _,out _) && !brace.Hit(6,5,out _,out _) &&
+            !support.Hit(2,38,out _,out _) && support.Hit(2,27,out _,out _) &&
+            !wood.Hit(6,31,out _,out _),
+            "the crossed poles, notched post and staggered log feet preserve their openings and omit floor shadows");
+        check(Builder.Room(Design.MapAnimalTools)!.FloorMark is { } shadow &&
+            !shadow(239,0xff0e335a) && shadow(252,0xff0e335a),
+            "brown paint higher on the timber belongs to the wood even when its shade also occurs on the floor");
         check(new[]{3,8,13}.All(x=>wood.Hit(x,24,out var high,out var n) && high==7.25f &&
-            n==System.Numerics.Vector3.UnitY && wood.Hit(x,29,out var low,out _) && low==2.5f) &&
+            n==System.Numerics.Vector3.UnitY && wood.Hit(x,29,out var low,out _) && Math.Abs(low-(x==8?2.25f:2.5f))<.001f) &&
             wood.Column(8,2)>9 && wood.Column(3,2)==0 && wood.SeparateShadowParts,
             "both log courses have full-size round ends and the central bark reaches row eleven");
         check(pen.Hit(16,14,out _,out var rear) && rear==System.Numerics.Vector3.UnitY &&
