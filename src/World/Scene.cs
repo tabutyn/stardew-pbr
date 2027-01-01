@@ -1061,7 +1061,7 @@ internal sealed class Scene
                 proxy.Mesh is { Mineral:not Boulder.None } stone && FieldStone.Polished(stone.Mineral,OrbitArt.Rgb(frame,i))
                 ?new Material(.86f,.24f)
                 :Estimate(material,rgb[i*3],rgb[i*3+1],rgb[i*3+2],Sat(Abs(dx)+Abs(dy)));
-            if(MachinePaint.Matte(s.Design) || s.Design is Design.MapGlassPlanter or Design.MapGlassPalm or Design.MapGlassSprout or Design.MapGlassFlower)
+            if(MachinePaint.Matte(s.Design) || s.Design is Design.MapGlassPlanter or Design.RoomPalmPot or Design.MapGlassSprout or Design.MapGlassFlower)
                 m=new(0,.97f);
             if(ArchitecturalRelief.HasPolish(s.Design) &&
                 ArchitecturalRelief.Polished(s.Design,OrbitArt.Rgb(frame,i),x-s.X,y-s.Y))

@@ -117,7 +117,7 @@ internal enum Design
     FurnitureStoneSlab, FurnitureModernTeaTable, FurnitureClothTable, FurnitureFeastTable,
     FurnitureSquareTable, FurnitureShortTable, FurnitureLowEndTable, FurnitureJunimoTable, FurnitureJunimoEndTable,
     MapAnimalAutoTrough, MapAnimalRoll, MapAnimalBale,
-    MapGlassPalm, MapGlassFlower, MapGlassPot, MapGlassSprout, MapGlassEdging,
+    RoomPalmPot, MapGlassFlower, MapGlassPot, MapGlassSprout, MapGlassEdging,
     MapHutchBowl, MapHutchTap, MapHutchBars, MapHutchLamp, FurnitureTubeTV,
     MapFarmStatue,
     MapTownLamp, MapTownFence, MapTownBin, MapTownSwings, MapTownSlide,
@@ -186,6 +186,7 @@ internal enum Design
     RoomSwitchboard, RoomWalnutBed, RoomUprightPiano, RoomLetterDesk, RoomPottedDesk,
     RoomPlantStand, RoomOakSeat, RoomTerraceFern, RoomInkFlowers,
     RoomMiniPalm, RoomWritingBasket, RoomBoundBook,
+    RoomSpiceShelf, RoomProduceShelf, RoomPantryShelf, RoomGroceryTill,
 }
 
 internal static class Designs

@@ -63,7 +63,7 @@ internal static class GlassRoomArt
 
     internal static bool Frame(Design shape)=>shape is Design.MapGlassRear or Design.MapGlassLeft or Design.MapGlassRight;
     internal static bool Model(Design shape)=>Frame(shape) || shape is Design.MapGlassPlanter or Design.MapGlassShelf or Design.MapGlassHose
-        or Design.MapGlassPalm or Design.MapGlassFlower or Design.MapGlassPot or Design.MapGlassSprout or Design.MapGlassEdging;
+        or Design.MapGlassFlower or Design.MapGlassPot or Design.MapGlassSprout or Design.MapGlassEdging;
 
     internal static bool Backdrop(int r,int g,int b)=>r<8 && g<8 && b<8;
     internal static bool Glazing(int r,int g,int b)=>g>=r+14 && b+8>=g;

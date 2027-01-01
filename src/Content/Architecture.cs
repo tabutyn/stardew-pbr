@@ -185,7 +185,7 @@ internal sealed partial class Builder
         Design.MapPierBench=>(48,15), Design.MapPierLamp=>(16,12), Design.MapPierBarrel=>(16,14),
         Design.MapGuildCounter=>(80,26), Design.MapGuildCabinet=>(32,17),
         Design.MapGuildShelf=>(48,20), Design.MapGuildTable=>(32,22),
-        Design.MapGlassPalm or Design.MapGlassFlower or Design.MapGlassPot=>(16,14),
+        Design.MapGlassFlower or Design.MapGlassPot=>(16,14),
         Design.MapGlassSprout=>(16,10), Design.MapGlassEdging=>(16,16),
         Design.MapHutchBowl=>(16,13), Design.MapHutchTap=>(16,12),
         Design.MapHutchBars=>(16,2), Design.MapHutchLamp=>(16,5),
@@ -210,7 +210,7 @@ internal sealed partial class Builder
         Design.MapScienceCounter=>(64,23), Design.MapScienceLab=>(96,23),
         Design.MapScienceLabSide=>(16,63), Design.MapScienceBench=>(64,14),
         Design.MapScienceShelf or Design.MapScienceTall=>(32,15), Design.MapScienceTable=>(48,34), Design.MapScienceSeat=>(16,14),
-        Design.MapShopCheckout or Design.MapClinicDesk=>(128,22), Design.MapShopShelf=>(96,17),
+        Design.MapShopCheckout or Design.MapClinicDesk=>(128,22),
         Design.MapShopProduce=>(32,24), Design.MapShopProduceStand=>(16,54), Design.MapShopShrine=>(48,25),
         Design.MapClinicBed=>(32,32), Design.MapClinicCurtain=>(64,20), Design.MapClinicCurtainSide=>(16,39),
         Design.MapClinicCabinet or Design.MapClinicSeat=>(16,14), Design.MapClinicLab=>(32,20),
@@ -702,7 +702,7 @@ internal sealed partial class Builder
             case Design.MapGuildCabinet: MapGuildCabinet();break;
             case Design.MapGuildShelf: MapGuildShelf();break;
             case Design.MapGuildTable: MapGuildTable();break;
-            case Design.MapGlassPalm or Design.MapGlassFlower or Design.MapGlassPot or Design.MapGlassSprout
+            case Design.MapGlassFlower or Design.MapGlassPot or Design.MapGlassSprout
                 or Design.MapGlassEdging or Design.MapHutchBowl or Design.MapHutchTap or Design.MapHutchBars
                 or Design.MapHutchLamp or Design.FurnitureTubeTV: RoomHardware(shape);break;
             case Design.MapGlassPlanter or Design.MapGlassShelf or Design.MapGlassHose: MapGlassFixture(shape);break;
@@ -733,7 +733,7 @@ internal sealed partial class Builder
             case Design.MapScienceTable: MapScienceTable();break;
             case Design.MapScienceSeat: MapClinicSeat();break;
             case Design.MapShopCheckout or Design.MapClinicDesk: MapShopCounter(shape==Design.MapClinicDesk);break;
-            case Design.MapShopShelf or Design.MapShopProduceStand: MapShopShelf(shape==Design.MapShopProduceStand);break;
+            case Design.MapShopProduceStand: MapShopShelf(true);break;
             case Design.MapShopProduce: MapShopProduce();break;
             case Design.MapShopShrine: MapShopShrine();break;
             case Design.MapClinicBed: MapClinicBed();break;

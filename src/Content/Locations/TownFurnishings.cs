@@ -502,6 +502,22 @@ internal static partial class RoomFinish
                 if(z<5)return Ink(x<40?3:76,46-z);
                 if(front)return Ink(x,46-z);
                 return Ink(23,z>=8?38:41);
+            case Design.RoomSpiceShelf:
+            case Design.RoomProduceShelf:
+            case Design.RoomPantryShelf:
+                if(z>=24)
+                {
+                    if(front || top)return 0;
+                    return x<10?Ink(5,14):x<16?Ink(12,z>30?9:16):Ink(x<28?18:30,14);
+                }
+                if(front)return 0;
+                if(top && z==23)return Ink(41,17);
+                if(x<3 || x>=45 || d>=14)return Ink(d%3==0?1:2,28);
+                if(z is 1 or 8 or 16 or 23)return Ink(2,22);
+                return Ink(x,47-z);
+            case Design.RoomGroceryTill:
+                if(top || front)return 0;
+                return z>=12?Ink(21,12):Ink(5,31-z);
             case Design.RoomColdCase:
             case Design.RoomLongColdCase:
                 return ChillerPaint(art,x,d,z,top,front);

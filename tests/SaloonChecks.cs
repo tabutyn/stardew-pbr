@@ -8,7 +8,7 @@ internal static class SaloonChecks
             d is not (Design.MapSaloon or Design.MapSaloonWall) && d.ToString().StartsWith("MapSaloon",StringComparison.Ordinal)).ToHashSet();
         ids.UnionWith(Enum.GetValues<Design>().Where(d=>d!=Design.RoomWall &&
             d.ToString().StartsWith("Room",StringComparison.Ordinal)));
-        ids.UnionWith(new[]{Design.MapAnimalBarrel,Design.MapAnimalBucket,
+        ids.UnionWith(new[]{Design.MapShopShelf,Design.MapAnimalBarrel,Design.MapAnimalBucket,
             Design.MapAnimalBeam,Design.MapAnimalWood,Design.MapAnimalTools});
         check(ids.SetEquals(Builder.Rooms.Keys) && Builder.Rooms.Values.All(p=>
             p.Width>0 && p.Height>0 && p.Depth>0 && Builder.Shell(p.Id)==(p.Width,p.Depth) &&
@@ -74,6 +74,13 @@ internal static class SaloonChecks
         check(Outline(Design.RoomMiniPalm)==156 && Outline(Design.RoomWritingBasket)==203 &&
             Outline(Design.RoomBoundBook)==176 && Builder.Rooms[Design.RoomMiniPalm].Tabletop,
             "a foreground sapling sits on its table, leaving both basket handles open and the book spine intact");
+        check(Outline(Design.RoomPalmPot)==446 && Outline(Design.RoomGroceryTill)==1330,
+            "stepped palm collars and the counter end stay within the outermost painted pixels");
+        var racks=Builder.Stamps[new("towninterior",32,954)].ToArray();
+        check(racks.Length==4 && racks[0].Id==Design.MapShopShelf && racks[0].Stamp(5,2)==1023 &&
+            racks.Skip(1).All(p=>p.Width==48 && Outline(p.Id)==1895 && p.Stamp(2,1)==1158) &&
+            racks.Skip(1).Select(p=>p.Stamp(1,2)).Order().SequenceEqual(new[]{1019,1304,1307}),
+            "both rack widths and all three lower stock drawings require their own right end and full base");
         var helm=Builder.Make(Design.RoomSwitchboard,48,64,12);
         check(Outline(Design.RoomSwitchboard)==1680 && helm.Column(4,4)==20 &&
             helm.Column(33,4)==40 && helm.WorldFaces.Count(f=>!f.CastsShadow)==12,

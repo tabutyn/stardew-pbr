@@ -17,8 +17,6 @@ internal static class ShopRoomArt
         new(Design.MapShopRear,17,24,5,4),
         new(Design.MapShopShrine,36,15,3,3),
         new(Design.MapShopCheckout,3,17,6,2),
-        new(Design.MapShopShelf,10,17,6,3),
-        new(Design.MapShopShelf,10,20,6,3),
         new(Design.MapShopProduce,3,20,2,3),
         new(Design.MapShopProduceStand,1,19,1,5)
     };
@@ -49,11 +47,11 @@ internal static class ShopRoomArt
     internal static bool Rear(Design model)=>model==Design.MapShopRear;
 
     internal static bool Model(Design model)=>Rear(model) || model is
-        Design.MapShopCheckout or Design.MapShopShelf or Design.MapShopProduce or
+        Design.MapShopCheckout or Design.MapShopProduce or
         Design.MapShopProduceStand or Design.MapShopShrine or Design.MapClinicDesk or Design.MapClinicBed or Design.MapClinicCurtain or
         Design.MapClinicCurtainSide or Design.MapClinicCabinet or Design.MapClinicLab or Design.MapClinicSeat;
 
-    internal static bool Fixture(Design model)=>model is Design.MapShopCheckout or Design.MapShopShelf or
+    internal static bool Fixture(Design model)=>model is Design.MapShopCheckout or
         Design.MapShopProduce or Design.MapShopProduceStand or Design.MapShopShrine;
 
     internal static bool ClinicFixture(Design model)=>model is Design.MapClinicBed or Design.MapClinicCurtain or
@@ -88,7 +86,6 @@ internal static class ShopRoomArt
                 245 or 246 or 254 or 256 or 273 or 274 or 279 or 286 or 288 or 309 or 318 or 402 or 488 or 551 or
                 577 or 578 or 609 or 610 or 920 or 924 or 952 or 984 or 1344 or 2121,
             Design.MapShopCheckout=>tile is >=979 and <=983 or >=1011 and <=1016 or 334,
-            Design.MapShopShelf=>tile is >=954 and <=959 or >=986 and <=991 or >=1018 and <=1023,
             Design.MapShopProduce=>tile is 858 or 859 or 890 or 891 or 922 or 923,
             Design.MapShopProduceStand=>tile is 889 or 921 or 953 or 985 or 1017,
             Design.MapShopShrine=>tile is >=752 and <=754 or >=784 and <=786 or >=816 and <=818,

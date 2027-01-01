@@ -1335,8 +1335,6 @@ internal sealed partial class MapBuildings
         Fit(Design.MapAnimalBasin,9,6,2,2,GlassRoomArt.Basin);
         Fit(Design.MapGlassHose,8,7,1,1,id=>id==2111);
         // Front leaves and Buildings roots must use the same support.
-        if(Front(18,6)==1136 && Front(18,7)==1168 && Wall(18,8)==1200)
-            Fit(Design.MapGlassPalm,18,6,1,3,id=>id is 1136 or 1168 or 1200);
         if(Front(14,6)==503 && Wall(14,7)==535)
             Fit(Design.MapGlassFlower,14,6,1,2,id=>id is 503 or 535);
         for(int y=8;y<=22;y++)
