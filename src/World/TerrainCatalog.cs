@@ -99,6 +99,19 @@ internal static class TerrainCatalog
         _=models.Value;
         return returns.GetValueOrDefault(key)??Array.Empty<ReturnFace>();
     }
+    // A rigid return can expose an upper support above a lower bed at
+    // the same projected edge. Only the actual upper rail is load bearing.
+    internal static bool UpperRail(SpriteTile tile,int dx,int dy,int u)
+    {
+        float z=tile.Maximum;
+        int x=dx==0?u:dx>0?16:0;
+        int y=dy==0?u:dy>0?16:0;
+        Vector3 a=new(x,y+z,z),b=new(x+Math.Abs(dy),y+Math.Abs(dx)+z,z);
+        foreach(var f in Returns(tile.Key))
+            if(!f.Floor && (f.C==a && f.D==b || f.C==b && f.D==a))return true;
+        return false;
+    }
+
     static readonly Dictionary<SpriteKey,SpriteKey> sections=new();
     static readonly Lazy<Dictionary<SpriteKey,Lazy<SpriteTile.Piece>>> models=new(Read);
     internal static SpriteTile.Piece Body(SpriteKey key)=>models.Value.TryGetValue(key,out var body)

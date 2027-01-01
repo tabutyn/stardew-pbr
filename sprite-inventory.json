@@ -2520,8 +2520,6 @@
     "shore:island_tilesheet_1:1238": {"name":"Island 1238 · S","category":"Shoreline","asset":"Maps/island_tilesheet_1","frame":1238,"geometryRevision":"cf51b8952275","shoreJoin":". . . 1270 1238 1270 - - -"},
     "shore:island_tilesheet_1:1270": {"name":"Island 1270 · S","category":"Shoreline","asset":"Maps/island_tilesheet_1","frame":1270,"geometryRevision":"b02e56da1e55","shoreJoin":". . . 1238 1270 1238 - - -"},
     "shore:island_tilesheet_1:261": {"name":"Island 261 · N","category":"Shoreline","asset":"Maps/island_tilesheet_1","frame":261,"geometryRevision":"b02e56da1e55","shoreJoin":"- - - 293 261 293 . . ."},
-    "shore:island_tilesheet_1:275": {"name":"Island 275 · S","category":"Shoreline","asset":"Maps/island_tilesheet_1","frame":275,"geometryRevision":"cf51b8952275","shoreJoin":". . . . 275 276 . - -"},
-    "shore:island_tilesheet_1:276": {"name":"Island 276 · S","category":"Shoreline","asset":"Maps/island_tilesheet_1","frame":276,"geometryRevision":"cf51b8952275","shoreJoin":". . . 275 276 651 - - 389"},
     "shore:island_tilesheet_1:293": {"name":"Island 293 · N","category":"Shoreline","asset":"Maps/island_tilesheet_1","frame":293,"geometryRevision":"cf51b8952275","shoreJoin":"- - - 261 293 261 . . ."},
     "shore:island_tilesheet_1:325": {"name":"Island 325 · NE","category":"Shoreline","asset":"Maps/island_tilesheet_1","frame":325,"geometryRevision":"80b966111cf4","shoreJoin":"389 - - 357 325 - . 389 -"},
     "shore:island_tilesheet_1:357": {"name":"Island 357 · inside NE","category":"Shoreline","asset":"Maps/island_tilesheet_1","frame":357,"geometryRevision":"cf51b8952275","shoreJoin":". 389 - . 357 325 . . 389"},

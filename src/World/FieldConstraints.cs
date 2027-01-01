@@ -35,6 +35,22 @@ internal sealed partial class SpriteLandscape
             var c=land.Socket(x-Math.Max(0,dx),y-Math.Max(0,dy));
             return dx>0?(c.B,c.C):dx<0?(c.A,c.D):dy>0?(c.D,c.C):(c.A,c.B);
         }
+        internal (float A,float B) Landing(SpriteLandscape land,int u,TerrainSpriteMap map)
+        {
+            var surface=Edge(land,u,false);
+            var p=land.At(X,Y);
+            // The last column of a diagonal can show the bed while the
+            // field beside it sits on the stone above. Honor the same
+            // return as PlaceReturn, including edited or recessed tiles.
+            if(p.Asset is {Boundary:not null} tile && surface.A==surface.B &&
+                surface.A<p.Mount+tile.Maximum && (Dx!=0 || land.ReturnAt(X,Y)==null) &&
+                !map.HasAssignment(X,Y) && TerrainCatalog.UpperRail(tile,Dx,Dy,u))
+            {
+                float high=p.Mount+tile.Maximum;
+                return (high,high);
+            }
+            return surface;
+        }
         internal float Gap(SpriteLandscape land)
         {
             float gap=0;

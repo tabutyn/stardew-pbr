@@ -294,9 +294,23 @@ internal sealed class ShoreFit
         }
     }
 
-    internal ShoreTile Mesh(int x,int y)
+    // A flat water tile can meet the very tip of a bank. Join only a
+    // real shared landing, where both adjoining shore pieces request the
+    // same dry corner. The 256 water samples remain at the pool height.
+    internal Dry BankTips(int x,int y)
+    {
+        if(!tiles.TryGetValue((x,y+1),out var front))return 0;
+        bool Joint(int dx,Dry edge)=>front.Supports(edge,dx<0?0:15,0) &&
+            tiles.TryGetValue((x+dx,y),out var side) && side.Level==front.Level &&
+            side.Level==tiles[(x,y)].Level && side.Supports(Dry.S,dx<0?15:0,15) &&
+            !tiles.ContainsKey((x+dx,y+1));
+        return (Joint(-1,Dry.W)?Dry.SW:0)|(Joint(1,Dry.E)?Dry.SE:0);
+    }
+
+    internal ShoreTile Mesh(int x,int y,Dry tips=0)
     {
         var tile=tiles[(x,y)];
+        if(tips!=0)tile=tile with {Edges=tips};
         var grid=new float[18*18];
         var z=heights[(x,y)];
         for(int v=0;v<16;v++)

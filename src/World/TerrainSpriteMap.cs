@@ -342,14 +342,15 @@ internal sealed partial class TerrainSpriteMap
         return null;
     }
 
-    internal bool RockOverBed(int x,int y)
+    internal bool RockOverBed(int x,int y)=>BedCover(x,y)!=null;
+    internal SpriteTile? BedCover(int x,int y)
     {
         for(int k=Head(x,y);k!=0;k=entries[k-1].Below)
         {
             var stamp=entries[k-1].Sprite;
-            if(stamp.Layer!="Back" && entries[k-1].Ink!=null && Asset(stamp).Barrier)return true;
+            if(stamp.Layer!="Back" && entries[k-1].Ink!=null && Asset(stamp) is {Barrier:true} tile)return tile;
         }
-        return false;
+        return null;
     }
 
     internal int Wall(int x,int y)=>Tile(x,y,"Buildings",staticOnly:true);

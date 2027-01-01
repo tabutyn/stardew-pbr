@@ -388,6 +388,8 @@ internal sealed partial class Terrain
         {
             int x=bed.X*16-area.X,y=bed.Y*16-area.Y;
             if(x+16<=0 || x>=w || y<0 || y>=h || Reserved(Math.Max(0,x),y))continue;
+            if(y>=16 && x>=0 && x+16<=w && Tile(x,y-16).Water)
+                SeatWater(x,y-16,bed.Z);
             blocks.Add((TerrainCatalog.Returns(bed.Model),new(x,y+bed.Z-CliffBoundary.Lip,bed.Z)));
         }
         foreach(var block in world.Portals)

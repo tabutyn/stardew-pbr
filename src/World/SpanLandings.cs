@@ -65,7 +65,7 @@ internal sealed partial class SpriteLandscape
                 var edge=new Port(x,y,0,sign);
                 for(int u=0;u<16;u++)
                 {
-                    var (a,b)=edge.Edge(this,u,false);
+                    var (a,b)=edge.Landing(this,u,map);
                     Pin(edge,u,a,b);
                     ports[edge.Vertex(u)]=a;
                     ports[edge.Vertex(u+1)]=b;
@@ -150,7 +150,7 @@ internal sealed partial class SpriteLandscape
             if(edge.Gap(this)>.001f)soil.Add(y*Width+x);
             for(int u=0;u<16;u++)
             {
-                var (a,b)=edge.Edge(this,u,false);
+                var (a,b)=edge.Landing(this,u,map);
                 Pin(edge,u,a,b);
                 ports.TryAdd(edge.Vertex(u),a);
                 ports.TryAdd(edge.Vertex(u+1),b);

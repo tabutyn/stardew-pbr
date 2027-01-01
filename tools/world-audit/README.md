@@ -6,6 +6,12 @@ The optional `--surfaces` pass emits JSON on stderr for each full layout. It che
 
 `Folded ground` measures dry ground at the final indexed corners. For a one-pixel move down the original map, the physical distance along the ground plane is `1 + zSouth - zNorth`. A zero run is vertical. A negative run turns the surface back underneath the preceding row. The reported size is the greatest reversal in source pixels on that tile. Water, bridges, structural stone and stairs have their own contracts. A diagonal pair with offset sockets passes only if all sixteen edges meet the same way or both endpoints of each edge have physical side support.
 
+### Cutaway shore and landing checks after `623fa5e`
+
+A field at a rock corner meets the upper edge of its baked return even if the last visible texel is on the lower side. At a wet landing compare the exposed bank with the actual pool. An overlaid front wall can reveal a different rim through its cutout. Check the visible layer, its real lower socket, and the continuation of its floor and backing in orbit. The lower rim must match the native source, the adjoining painted port and the front wall's seat.
+
+Useful views in the local Atlas include the short Forest diagonals at (1,44) and (4,50), the pool at (39,29) on Island_Secret and the diagonal wet corners at (4,78) and (3,81) on Island_N. Compare the native image, the game projection and the reverse oblique view. The hidden bed must stay behind the ledge, with no daylight through it. A missed contact in `--joins` measures a surface changed after assembly. An edge that was already open at assembly needs a separate geometric check.
+
 ### Connected rims and landings after `5402cad`
 
 The western side and the south return meet the same unbroken field. Previously the last six frames dropped from 104 to 56 in eight-unit increments to meet an ordinary corner. The complete rim now keeps 104 in the native Railroad case. Its dirt floor stays at zero. Mirrored synthetic layouts test three different rises without tracks.

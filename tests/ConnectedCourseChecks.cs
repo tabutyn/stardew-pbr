@@ -136,6 +136,10 @@ internal static class ConnectedCourseChecks
                 var opening=SpriteTile.Across(new(rock,across),rise);
                 var rim=SpriteTile.Get(opening);
                 var continuation=TerrainCatalog.Returns(opening);
+                check(TerrainCatalog.UpperRail(rim,west?-1:1,0,0) &&
+                      TerrainCatalog.UpperRail(SpriteTile.Get(straight),0,1,west?15:0) &&
+                      !TerrainCatalog.UpperRail(SpriteTile.Get(straight),0,-1,west?15:0),
+                      $"landing follows the actual baked upper rail at both exposed corners of {side} at {rise}");
                 check(Enumerable.Range(0,16).All(k=>rim.Cell(k,0).Top==0 && rim.Cell(k,15).Bottom==rise) &&
                     new[]{0,16}.All(x=>continuation.Any(p=>p.A.X==x && p.B.X==x && !p.Floor &&
                         p.A.Z==0 && p.C.Z==rise)) &&
@@ -620,6 +624,49 @@ internal static class ConnectedCourseChecks
             mixed.GroundEdge(edge,left+7,top+12,-.5f).Bottom.Z==.5f*(knots[13*18+7]+knots[14*18+8]) &&
             visible.All(p=>p.A.Z>=-8 && p.A.Z<=0 && p.C.Y>=p.B.Y && p.D.Y>=p.A.Y),
             "rock coverage clips the real bank panels and preserves shared vertices at the cut");
+
+        // A front wall over a pool can expose part of the lower ledge
+        // through its cutout. Check both the original placement and
+        // a cropped view of the hidden bed and the lip’s foundation.
+        const int width=10,height=10,bank=5;
+        var coast=new TerrainSpriteMap.Builder(width,height,TerrainLayout.Outdoor);
+        for(int y=0;y<height;y++)
+        for(int x=0;x<width;x++)
+        {
+            bool wet=y<=3 && x<=bank;
+            coast.Add(x,y,new(art,"Back",wet?1246:175,TerrainRole.Ground){Water=wet},
+                sample:(_,_)=>0xff225588u);
+            if(y<2 && x==bank)
+                coast.Add(x,y,new(art,"Buildings",416,TerrainRole.Crest),sample:(_,_)=>0xff67ee44u);
+            if(y==3 && x<=bank)
+                coast.Add(x,y,new(art,"Buildings",413,TerrainRole.Crest),sample:(u,v)=>v>=6?0xff568322u:0);
+            if(x>=bank && y>=2 && y<=5)
+                coast.Add(x,y,new(art,"Front",(x==bank?466:468)+(y-2)*25,TerrainRole.Wall),
+                    sample:(u,v)=>u<2 && x==bank?0:0xff794312u);
+        }
+        var inlet=coast.Finish();
+        var world=inlet.Landscape!;
+        int datum=world.At(bank-1,3).Z,foot=world.At(bank,3).Z;
+        check(foot==datum+56 && world.Socket(bank*16,3*16+13).Center==foot &&
+              world.Socket(bank*16+4,3*16+13).Center>foot &&
+              world.Basin(bank,3,foot)==datum,
+            "a lower rim under an open face seats against both its native neighbor and the open pool");
+        foreach(int start in new[]{0,bank})
+        {
+            int size=(width-start)*16;
+            var wetTiles=Enumerable.Range(0,height*(width-start))
+                .Select(i=>new TileInfo(i/(width-start)<=3 && start+i%(width-start)<=bank)).ToArray();
+            var cropped=new Scene(new Frame(size,height*16,new byte[3*size*height*16],
+                new int[size*height*16],new[]{new Sprite(Kind.Ground,0,0,size,height*16)},
+                Array.Empty<Vector2>(),Tiles:wetTiles,Area:new(start*16,0,size,height*16))
+                {TerrainSprites=inlet,Reconstruction=Reconstruction.Game});
+            var mesh=Survey.Prepare(cropped).Ground;
+            int x0=(bank-start)*16;
+            check(cropped.Terrain!.WaterLevel(x0,48)==datum-8 &&
+                  mesh.Any(p=>p.A==new Vector3(x0,40+datum,datum-8) && p.C==new Vector3(x0+16,64+datum,datum-8)) &&
+                  mesh.Any(p=>p.A==new Vector3(x0,54+datum,datum) && p.C==new Vector3(x0+1,54+foot,datum)),
+                $"the lower bank and level water continue behind the cut even at crop origin {start}");
+        }
 
         var course=RiverFall.Cascade(4);
         var frames=Enumerable.Range(0,course.Frames)

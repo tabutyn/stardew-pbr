@@ -291,7 +291,8 @@ internal sealed class ShorePlan
             if(above is {TileSheet:{SheetWidth:25} padSheet} && LilyPad.Sprite(above.TileIndex) &&
                 ShoreCatalog.Family(padSheet.ImageSource).Equals("outdoorstilesheet",StringComparison.OrdinalIgnoreCase))
                 pad=new(read(padSheet.ImageSource),25,above.TileIndex,"outdoorstilesheet");
-            bool belowCliff=terrainSprites.UsesAssets && terrainSprites.RockOverBed(x,y) ||
+            var cover=terrainSprites.UsesAssets?terrainSprites.BedCover(x,y):null;
+            bool belowCliff=cover!=null ||
                 inside && profiles.WetCliffs.Any(cliff=>cliff.Contains(tx*16,ty*16));
             // The tip of a submerged pair has no dry neighbour of its
             // own. Its stone colours must not seed another island.
@@ -323,12 +324,17 @@ internal sealed class ShorePlan
                 (!(islandFarmLayout) || above==null))return;
             // Uncatalogued water uses the same shared edges without
             // guessing which of its decorations represents the bank.
-            var sprite=timber!=null?null:Sprite(above)??(rock==null?Sprite(back):null);
+            var bank=timber==null?Sprite(above):null;
+            var sprite=bank??(timber==null && rock==null?Sprite(back):null);
             // Only a registered bank profile supplies dry land below a
             // transparent cliff. A rippling floor or a second layer of
             // rock must leave the cutouts open to the bed underneath.
-            bool bank=sprite is {Family:"outdoorstilesheet",Columns:25} shore && ShoreCap.NorthBank(shore.Id);
-            bool openSea=openRiver || belowCliff && !bank || sprite==null && back!=null && SeaInk(back,false) &&
+            // A retaining rim shares the low strip with its bank. A
+            // front face projects over the water and owns the entire
+            // silhouette, except where a native upper bank meets it.
+            bool attached=bank.HasValue && (cover?.Boundary is {Rear:true} ||
+                bank is {Family:"outdoorstilesheet",Columns:25} shore && ShoreCap.NorthBank(shore.Id));
+            bool openSea=openRiver || belowCliff && !attached || sprite==null && back!=null && SeaInk(back,false) &&
                 (above==null || SeaInk(above,true));
             if(world.Fall?.Inlet(tx*16,ty*16) is >0)openSea=false;
             var cap=sprite?.Family=="beach" && front!=null && x<front.LayerWidth && y<front.LayerHeight
@@ -490,6 +496,12 @@ internal sealed class ShorePlan
                 fitted[i]=new ShoreTile(cell.Level,lip);
             else if(cell.OpenSea)
             {
+                var tips=fit.BankTips(x,y);
+                if(tips!=0)
+                {
+                    fitted[i]=fit.Mesh(x,y,tips);
+                    continue;
+                }
                 // Open ocean reaches the seam at its own height. Blending
                 // it to the land above a painted cliff makes a false tier.
                 if(!sea.TryGetValue(cell.Level,out var plane))

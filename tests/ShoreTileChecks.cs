@@ -118,6 +118,22 @@ static class ShoreTileChecks
     internal static void Run(Action<bool,string> check)
     {
         TidalChecks(check);
+        foreach(int dx in new[]{-1,1})
+        {
+            var junction=new ShoreFit();
+            var open=new ShoreFit.Contact[256];
+            junction.Add(0,0,new(0,-8,open));
+            junction.Add(dx,0,new(Dry.S,-8,open));
+            check(junction.BankTips(0,0)==0,"one unsupported bank cannot raise a water corner");
+            junction.Add(0,1,new(dx<0?Dry.W:Dry.E,-8,open));
+            junction.Solve();
+            var corner=junction.Mesh(0,0,junction.BankTips(0,0));
+            int u=dx<0?0:16;
+            check(corner.Corner(u,16)==0 && junction.Mesh(dx,0).Corner(16-u,16)==0 &&
+                  junction.Mesh(0,1).Corner(u,0)==0 &&
+                  Enumerable.Range(0,256).All(i=>corner.Height(i%16,i/16)==-8),
+                $"open water shares the dry diagonal tip on side {dx} without raising a water sample");
+        }
         var entries=SpriteCatalog.Packaged();
         var shores=entries.Where(p=>p.Value.Category==ShoreCatalog.Category).ToArray();
         check(shores.Length>=282 && shores.All(p=>{
@@ -135,6 +151,9 @@ static class ShoreTileChecks
               ShoreCatalog.Known("outdoorsTileSheet2",884) && !ShoreCatalog.Known("outdoorsTileSheet",884),
               "shoreline frames are scoped by atlas, shared across seasons and independent of map name");
 
+        check(!ShoreCatalog.Known("island_tilesheet_1",275) && !ShoreCatalog.Known("island_tilesheet_1",276) &&
+              ShoreCatalog.Known("island_tilesheet_1",485),
+              "palm trunks on the island sheet leave bank ownership to the shoreline below them");
         Assemblies(entries,check);
         Contacts(check);
         TwoRowPond(check);

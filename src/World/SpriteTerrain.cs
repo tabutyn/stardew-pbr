@@ -117,6 +117,10 @@ internal sealed partial class Terrain
     void PlaceReturn(SpriteLandscape land,SpriteLandscape.Placement p,int x,int y,int left,int top)
     {
         if(p.Asset is not {Barrier:true} piece)return;
+        if(piece.Front && land.Layers(x,y) is { } layers)
+            foreach(var part in layers.Parts)
+                if(part.Layer.Tile is {Boundary:{Rear:true}} lip && part.Z<p.Z && part.Z+lip.Maximum==p.Z)
+                    blocks.Add((TerrainCatalog.Returns(lip.Key),new(left,top+part.Z,part.Z)));
         var faces=TerrainCatalog.Returns(piece.Key);
         // The walkable landing replaces the lower shelf and its backing.
         // Keep the stone sides where a path turns beneath an upper lip.
@@ -320,7 +324,14 @@ internal sealed partial class Terrain
             // the bank. The remaining cells keep their own fitted surfaces.
             bool wetRock=asset?.Barrier==true && whole && Tile(left,top).Water &&
                 mapPaint!.RockOverBed(tx,ty);
+            if(wetRock)
+            {
+                shift=world.Basin(tx,ty,shift);
+                if(frame.World.Fall?.Curtain(left,top)==null && !Tile(left,top).Deck)
+                    SeatWater(left,top,shift);
+            }
             ShoreTile? clippedBank=null;
+            bool bedLip=wetRock && !world.EndsOnLand(tx,ty);
             if(wetRock && CoastAt(left,top) is { } bank)
             {
                 if(bank.Fitted)
@@ -410,8 +421,16 @@ internal sealed partial class Terrain
                     var overlay=split==null?source:split.Covered(local)?split.At(local).Layer:null;
                     if(overlay is {Ink:not null,Tile.Barrier:true,Source.Layer:not "Back"} && overlay.Value.Solid(local))
                     {
-                        lip=true;
-                        distance[i]=0;
+                        // The low side painted into a rim belongs to the
+                        // underlying surface. Let a continuous bank or
+                        // open bed carry it instead of cutting a dry step.
+                        bool low=bedLip && (distance[i]!=0 || clippedBank!=null) && overlay.Value.Tile is {Front:false,Boundary:not null} &&
+                            world.Socket(x+area.X,y+area.Y).Center<=shift;
+                        if(!low)
+                        {
+                            lip=true;
+                            distance[i]=0;
+                        }
                     }
                 }
                 // A dry centre can sit on a sloping panel. Retain the

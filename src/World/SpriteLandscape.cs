@@ -412,7 +412,11 @@ internal sealed partial class SpriteLandscape
         // sockets from the full stone. Grade only against the resolved layer.
         GradeSpanLandings(map);
         AssembleCliffEnds(map);
-        if(water!=null)SeatRearBanks(map,water);
+        if(water!=null)
+        {
+            SeatRearBanks(map,water);
+            SeatCoveredWater(map,water);
+        }
         // Measure after layer selection so the inventory sees the exposed pieces.
         conflicts=MeasureContacts(map,owners);
         uses=InventoryCounts(map,region,owners);

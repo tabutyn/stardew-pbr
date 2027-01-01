@@ -2,6 +2,62 @@ using System.Numerics;
 
 namespace StardewPBR;
 
+internal sealed partial class SpriteLandscape
+{
+    // A water stamp behind a higher layer belongs to the basin. Trace
+    // only the covered part of each pool, using full map coordinates so
+    // the result is independent of the capture window. Different open
+    // levels can indicate a waterfall. Never level across that break.
+    Dictionary<int,int>? coveredWater;
+    HashSet<int>? dryEnds;
+    internal bool EndsOnLand(int x,int y)=>dryEnds?.Contains(y*Width+x)==true;
+    internal int Basin(int x,int y,int fallback)=>coveredWater?.GetValueOrDefault(y*Width+x,fallback)??fallback;
+    void SeatCoveredWater(TerrainSpriteMap map,bool[] water)
+    {
+        var hidden=new HashSet<int>();
+        for(int i=0;i<water.Length;i++)
+            if(water[i] && grid[i].Asset is {Barrier:true} && map.RockOverBed(i%Width,i/Width))
+            {
+                hidden.Add(i);
+                if(grid[i].Asset!.Boundary is not { } edge)continue;
+                // An opaque side that continues onto dry ground keeps the
+                // shared socket at the land height across the boundary.
+                if(edge.South>=0 && i+Width<water.Length && !water[i+Width] &&
+                    grid[i+Width].Asset?.Boundary?.North==edge.South ||
+                    edge.North>=0 && i>=Width && !water[i-Width] &&
+                    grid[i-Width].Asset?.Boundary?.South==edge.North)
+                    (dryEnds??=new()).Add(i);
+            }
+        var group=new List<int>();
+        foreach(int start in hidden.ToArray())
+        {
+            if(!hidden.Remove(start))continue;
+            group.Clear();group.Add(start);
+            int? level=null;
+            bool split=false;
+            for(int k=0;k<group.Count;k++)
+            {
+                int i=group[k];
+                if(i%Width!=0)Visit(i-1);
+                if(i%Width+1<Width)Visit(i+1);
+                Visit(i-Width);Visit(i+Width);
+            }
+            if(!split && level is int z)
+                foreach(int i in group)if(grid[i].Level*SpriteTile.Rise!=z)(coveredWater??=new())[i]=z;
+            void Visit(int j)
+            {
+                if((uint)j>=water.Length || !water[j])return;
+                if(hidden.Remove(j))group.Add(j);
+                else if(grid[j].Asset==null)
+                {
+                    level??=grid[j].Z;
+                    if(grid[j].Z!=level)split=true;
+                }
+            }
+        }
+    }
+}
+
 internal sealed partial class Terrain
 {
     // Four shared corners in the projected grid, clockwise from northwest.
@@ -21,6 +77,15 @@ internal sealed partial class Terrain
         }
     }
     internal bool Bank(int i)=>face[i]==14;
+    // A high opaque ledge can conceal the underlying water all the way
+    // to its rear socket. Keep the bed at the pool level up to that rail.
+    internal readonly List<(int X,int Y,int Level,int Datum)> CoveredBeds=new();
+    void SeatWater(int x,int y,int datum)
+    {
+        int water=Tile(x,y).WaterZ??(inlandWater+datum);
+        if(water<datum)CoveredBeds.Add((x,y,water,datum));
+    }
+
     // A terrace translates both world Y and Z by the same amount.
     // Keep the shared shore mesh and its local water depth unchanged.
     short[]? shoreLevels;

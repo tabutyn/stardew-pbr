@@ -226,7 +226,7 @@ internal sealed class ShoreLayout
             // horizontal face and the two inset turns form one feature.
             AddInlet();
             AddInlet();
-            frames=frames.Where(f=>(f.Family!=Extra || f.Number>=1072) && f.Number is not (275 or 276)).ToArray();
+            frames=frames.Where(f=>f.Family!=Extra || f.Number>=1072).ToArray();
         }
         Fit(frames,_=>true);
         if(label is "Farm" or "Mountain")
@@ -247,8 +247,6 @@ internal sealed class ShoreLayout
         Water[(start+1,y+2)]=Id(Extra,550);
         Water[(start+2,y+2)]=Id(Extra,565);
         Water[(start+1,y+3)]=Id(Extra,566);
-        Water[(start+7,y+9)]=Id("island_tilesheet_1",275);
-        Water[(start+8,y+9)]=Id("island_tilesheet_1",276);
     }
 
     // Transition frames change material at one end. Keep them in order

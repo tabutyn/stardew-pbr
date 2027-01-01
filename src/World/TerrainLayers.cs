@@ -196,6 +196,28 @@ internal sealed partial class SpriteLandscape
     // reach the depth buffer or cast a second shadow. The same pieces feed
     // the survey, lighting, GPU and support queries. Cache geometry by the
     // actual mask and profile, independent of colour and absolute elevation.
+    // A rear lip painted behind the foot of a higher course can continue
+    // a lower ledge from either side. Its upper landing must coincide
+    // with the foot, and its painted port must match the adjoining rim.
+    Placement? BackingRim(int x,int y,Placement front,SpriteTile tile)
+    {
+        if(front.Asset?.Front!=true || front.Infill!=0 || tile.Boundary is not {Rear:true} edge ||
+            !SpriteTile.Rim(tile.Key))return null;
+        Placement? result=null;
+        for(int dx=-1;dx<=1;dx+=2)
+        {
+            int exit=edge.Exit(dx);
+            if(exit<0 || (uint)(x+dx)>=Width)continue;
+            var mate=At(x+dx,y);
+            if(mate.Infill!=0 || mate.Asset?.Boundary is not {Rear:true} other ||
+                other.Exit(-dx)!=exit || mate.Z+mate.Asset.Maximum!=front.Z)continue;
+            if(result is { } first && first.Z!=mate.Z)return null;
+            var model=CrestRun.Body(tile,(front.Z-mate.Z)/SpriteTile.Rise);
+            if(model.Maximum==mate.Asset.Maximum)result=mate with {Asset=model};
+        }
+        return result;
+    }
+
     void AssembleLayers(TerrainSpriteMap map,TerrainSprite?[] structures)
     {
         var pieces=new Dictionary<SpriteTile.Cut,SpriteTile.Piece>();
@@ -280,8 +302,15 @@ internal sealed partial class SpriteLandscape
                 // A covered return has one physical section. Keep backing
                 // pixels on that section with their own layer and material.
                 var body=span?placement.Asset:layer.Tile;
-                var samples=body.Barrier?body.Body.Cells:new BankCell[256];
                 int count=0,seat=flight?stair!.Value.Low:placement.Z;
+                if(!primary && !span && !shoulder && !map.HasAssignment(x,y) &&
+                    BackingRim(x,y,placement,body) is { } lip)
+                {
+                    seat=lip.Z;
+                    body=lip.Asset!;
+                    layer=layer with {Tile=body};
+                }
+                var samples=body.Barrier?body.Body.Cells:new BankCell[256];
                 // On stacked walls, the exposed toe belongs to the upper
                 // course and the lip showing through it to the next one.
                 if(seaBelowField && !primary && placement.Asset.EndsCourse &&

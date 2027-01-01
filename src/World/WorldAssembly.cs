@@ -344,6 +344,9 @@ internal sealed partial class WorldAssembly : WorldPrimitives
                 int back=start+rise;
                 Quad(new(left,start,0),new(right,start,0),new(right,back,0),new(left,back,0),Vector3.UnitZ);
             }
+            foreach(var (x,y,z,datum) in land.CoveredBeds)
+                Quad(new(x,y+z,z),new(x+16,y+z,z),new(x+16,y+16+datum,z),
+                    new(x,y+16+datum,z),Vector3.UnitZ,underDeck:true,unpainted:true);
             // The stream passes through the opening under this rock.
             // Keep its fitted bed and draw the native stone in front of it.
             foreach(var course in land.WaterfallArchRock.GroupBy(i=>i/w))
