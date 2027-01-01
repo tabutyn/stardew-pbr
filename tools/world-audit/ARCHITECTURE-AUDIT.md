@@ -1,5 +1,15 @@
 # Terrain ownership and vertical cliffs
 
+## Continuous stairs, tapered ends and layered banks
+
+A wet Back tile used to join the upper landing of a closed flight to the beach below. The solve now separates the enclosed dry field, counts complete rises between its bearings and selects a rigid return for that height. The neighboring stones supply the side of the cut, including a taper whose inner edge reaches higher than its midpoint. A straight side holds its low rail through the last row. A turn into a diagonal finishes on high ground. The rear wall and its floor continue between matching high banks under interrupted foliage.
+
+The old Island West and grove height passes have been removed. NativeWalk retains the other shared walk-level consumers. Island South, the Four Corners passage and the Wizard stairs still have explicit grade rules there.
+
+In Sprite Atlas compare the native artwork and the rear oblique of Island_Secret at (684, 510), Z 64, yaw 165°, pitch 21°. Check the three flights from the front and overhead as well. Look for blades projecting beyond the rear corners. In Island_N use (354, 734), Z 46, yaw 37°, pitch 39° to see the hollow timber opening. At Railroad (494, 132) check that the vertical side retains both rails.
+
+The suite includes an anonymous tiered bank and checks both orientations of each short, ordinary and double turn. The camera comparison measures agreement between inputs. It cannot certify the appearance of the concealed side. Separate findings include short soil folds near diagonal ends and an eight-pixel split between an animated bank and the bed below an upper stamp.
+
 ## Outdoor fixtures from complete stamps
 
 The map name used to select a second model for some identical pairs, and the installed-map preview registered only the arches. The shared reader now looks for complete static groups on the same sheet. Its measured masks supply both the native capture and the Atlas. For instance, the open crate can have a short strip of roof in its upper tile. The crate stays at floor height unless its foot is on a registered deck. Each painted part keeps its own depth.

@@ -27,6 +27,37 @@ internal sealed partial class SpriteLandscape
     void AssembleCliffEnds(TerrainSpriteMap map)
     {
         portals.AddRange(PortalStones(map));
+        foreach(var run in flights)
+        {
+            Cut(run,run.X/16-1,1);
+            Cut(run,(run.X+run.Width)/16,-1);
+        }
+        // A board ramp can cut through ordinary full-width stone instead
+        // of painted terminal pieces. Follow the actual edge of each stone.
+        // A tapered foot can meet the inside edge at full height even though
+        // its centre is only half as high. Keep this return beside the cut
+        // up to the point where the approach rejoins level ground.
+        void Cut(Stair run,int x,int side)
+        {
+            if(run.Top%16!=0 || run.Bottom%16!=0 || run.Board>=run.Shelf ||
+                (uint)x>=Width || run.Top==0)return;
+            float top=run.Shelf;
+            int first=run.Top/16;
+            for(int y=first;y<run.Bottom/16;y++)
+            {
+                var p=At(x,y);
+                if(p.Asset is not {Kind:ReliefKind.Face} a || SpriteTile.EndSide(a.Key)!=0 ||
+                    map.HasAssignment(x,y) || !StairSide(x,y))return;
+                var start=a.Cell(side>0?15:0,0);
+                var end=a.Cell(side>0?15:0,15);
+                if(p.Mount+(side>0?start.B:start.A)!=top)return;
+                top=p.Mount+(side>0?end.C:end.D);
+            }
+            if(top!=run.Low)return;
+            int edge=side>0?run.X:run.X+run.Width;
+            corners.AddRange(Course(edge,run.Top+run.Shelf,run.Shelf,side,
+                run.Reach,(int)(run.Shelf-run.Low)));
+        }
         for(int i=0;i<grid.Length;i++)
         {
             if(grid[i].Asset==null)continue;
@@ -35,6 +66,53 @@ internal sealed partial class SpriteLandscape
             foreach(var block in EndStones(x,y,map))ends.Add((x,y,block));
         }
     }
+    // Foliage and water frames sometimes occupy the entire stamp between
+    // two matching rear sockets. Use the ordinary rim's unpainted stone
+    // and lower bed here. The bank never takes over the visible water.
+    readonly List<(int X,int Y,int Z,SpriteKey Model)> banks=new();
+    internal IEnumerable<(int X,int Y,int Z,SpriteKey Model)> RearBanks=>banks;
+    void SeatRearBanks(TerrainSpriteMap map,bool[] wet)
+    {
+        for(int i=Width;i<grid.Length;i++)
+        {
+            if(!wet[i-Width] || wet[i] || grid[i].Asset!=null || grid[i-Width].Asset!=null)continue;
+            int low=grid[i-Width].Z,high=grid[i].Z;
+            int levels=(high-low)/SpriteTile.Rise;
+            if(levels is <1 or >3 || high-low!=levels*SpriteTile.Rise)continue;
+            int x=i%Width,y=i/Width,start=x;
+            bool open=true;
+            while(x<Width && wet[i-Width] && !wet[i] && grid[i].Asset==null && grid[i-Width].Asset==null &&
+                grid[i].Z==high && grid[i-Width].Z==low)
+            {
+                if(map.HasAssignment(x,y) || map.HasAssignment(x,y-1) || map.Tracks.Contains(x,y))open=false;
+                x++;i++;
+            }
+            i--;
+            if(!open || Socket(start-1,1) is not int left || Socket(x,-1) is not int right)continue;
+            var model=CrestRun.Body(SpriteTile.Get(new("outdoorsTileSheet",413)),levels);
+            for(int u=start;u<x;u++)banks.Add((u,y,low,model.Key));
+            Return(start,left,-1);
+            Return(x,right,1);
+            int? Socket(int column,int dx)
+            {
+                for(int j=y;j>=y-1;j--)
+                {
+                    var p=At(column,j);
+                    if(p.Asset?.Boundary is not { Rear:true } edge || edge.Exit(dx)<0 ||
+                        p.Mount!=low || p.Mount+p.Asset.Maximum!=high || map.HasAssignment(column,j))continue;
+                    return 16*(j-y)+edge.Exit(dx);
+                }
+                return null;
+            }
+            void Return(int column,int shift,int direction)
+            {
+                if(shift==0)return;
+                corners.AddRange(Course(column*16,16*y+high+Math.Max(0,shift),high,
+                    Math.Sign(shift)*direction,Math.Abs(shift),high-low));
+            }
+        }
+    }
+
     readonly HashSet<int> extended=new();
 
     // A displaced pair of ordinary four-frame courses is not evidence
@@ -168,6 +246,21 @@ internal sealed partial class SpriteLandscape
                     yield return block;
             yield break;
         }
+        // The last five columns of a terminal stone carry the uneven
+        // fringe. A solid spine sits behind that fringe. Where a regular
+        // middle is used between end stones, carry the outer rail too.
+        if(stairEnds.TryGetValue(y*Width+x,out var flight))
+        {
+            int dir=x*16<flights[flight.Index].X?1:-1;
+            float top=p.Mount+tile.Top;
+            int drop=(int)(tile.Top-tile.Bottom);
+            int edge=16*x+(dir>0?16:0);
+            float front=y*16+top;
+            int depth=Math.Max(32,(int)MathF.Ceiling(front-flight.Rear));
+            foreach(var block in Course(edge-dir*5,front,top,dir,16,drop))yield return block;
+            int lip=SpriteTile.EndSide(tile.Key)==0?0:32;
+            foreach(var block in Course(edge-dir,front-lip,top,dir,depth-lip,drop))yield return block;
+        }
         // The cutout selects paint on the near end of a solid course.
         // If dry soil or masonry runs underneath, retain the recessed
         // stone core. Never cap a genuine opening in the source layers.
@@ -290,6 +383,12 @@ internal sealed partial class Terrain
         {
             var offset=new Vector3(block.X-area.X,block.Y-area.Y,block.Z);
             blocks.Add((TerrainCatalog.Returns(block.Model),offset));
+        }
+        foreach(var bed in world.RearBanks)
+        {
+            int x=bed.X*16-area.X,y=bed.Y*16-area.Y;
+            if(x+16<=0 || x>=w || y<0 || y>=h || Reserved(Math.Max(0,x),y))continue;
+            blocks.Add((TerrainCatalog.Returns(bed.Model),new(x,y+bed.Z-CliffBoundary.Lip,bed.Z)));
         }
         foreach(var block in world.Portals)
         {

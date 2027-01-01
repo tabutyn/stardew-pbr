@@ -103,7 +103,7 @@ void Audit(string path,xTile.Map map)
             bool hasBack=back!=null && x<back.LayerWidth && y<back.LayerHeight && back.Tiles[x,y]!=null;
             bool stamp=layered && TerrainSpriteMap.NeedsInk(id,draw is AnimatedTile,hasBack) ||
                 SurfaceArt.Ink(family,n) || role!=TerrainRole.Ground || TidalArt.NeedsInk(name,false,family,n);
-            source.Add(x,y,new(family,id,n,role),ids[atlas],draw is AnimatedTile,
+            source.Add(x,y,new(family,id,n,role){Water=MapTerrain.WetBack(id,draw)},ids[atlas],draw is AnimatedTile,
                 stamp && art!=null && u+16<=art.Width && v+16<=art.Height?Pixel:null);
         }
     }
@@ -115,7 +115,7 @@ void Audit(string path,xTile.Map map)
         (uint)p.Y>=objects.LayerHeight || objects.Tiles[(int)p.X,(int)p.Y] is not { } tile || Has(tile,"Passable");
     string site=name switch {"Island_N"=>"IslandNorth","Island_S"=>"IslandSouth","Island_W"=>"IslandWest",_=>farm?"Farm":name};
     var input=new MapTerrain.Source(map,site,site,path,Water,Clear,farm,name=="Farm_Mining",
-        name=="Island_N",name=="Island_S",name=="Island_W",name.StartsWith("Mines/Volcano"));
+        name=="Island_N",name=="Island_S",name.StartsWith("Mines/Volcano"));
     int w=width*16,h=height*16;
     if(interiors)
     {

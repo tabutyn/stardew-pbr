@@ -32,7 +32,7 @@ internal static class FinalSurface
             int x=(int)p.X,y=(int)p.Y;
             return (uint)x<w && (uint)y<h && (walls.Tiles[x,y] is not { } t || Has(t,"Passable"));
         },IsFarm:farm,Hilltop:asset=="Farm_Mining",IslandNorth:site=="IslandNorth",
-            IslandSouth:site=="IslandSouth",IslandWest:site=="IslandWest");
+            IslandSouth:site=="IslandSouth");
         var tiles=MapTerrain.ReadSprites(source,width,height,0,0,null,out bool fixedLevels,false,built);
         var profiles=new SpriteProfiles(width,height);
         var spring=sheets["Maps/spring_outdoorsTileSheet"];

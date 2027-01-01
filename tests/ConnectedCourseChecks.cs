@@ -131,14 +131,20 @@ internal static class ConnectedCourseChecks
             int inside=west?412:415,across=west?389:437,side=west?419:416;
             foreach(int rise in new[]{24,56,112})
             {
-                var corner=SpriteTile.Across(new(rock,side),rise);
+                var straight=SpriteTile.Across(new(rock,side),rise);
+                var turn=SpriteTile.Across(new(rock,west?438:439),rise);
                 var opening=SpriteTile.Across(new(rock,across),rise);
                 var rim=SpriteTile.Get(opening);
                 var continuation=TerrainCatalog.Returns(opening);
                 check(Enumerable.Range(0,16).All(k=>rim.Cell(k,0).Top==0 && rim.Cell(k,15).Bottom==rise) &&
                     new[]{0,16}.All(x=>continuation.Any(p=>p.A.X==x && p.B.X==x && !p.Floor &&
                         p.A.Z==0 && p.C.Z==rise)) &&
-                    TerrainCatalog.Returns(corner).Count(p=>p.Floor && p.A.Y==16 && p.C.Y==16+rise)==1,
+                    TerrainCatalog.Returns(straight).Count(p=>p.Floor && p.A.Y==16 && p.C.Y==16+rise)==1 &&
+                    SpriteTile.Get(straight).Cell(west?15:0,15).Bottom==0 &&
+                    TerrainCatalog.Returns(turn).Count(p=>p.Floor && p.A.Y==15 && p.C.Y==15+rise)==1 &&
+                    Enumerable.Range(0,16).All(u=>SpriteTile.Get(turn).Cell(u,15).Bottom==rise) &&
+                    TerrainCatalog.Returns(turn).Any(p=>p.A.X==(west?16:0) && p.C.X==p.A.X &&
+                        p.Normal.X==sign && p.C.Z==rise),
                     $"rear diagonal from {side} to {across} closes both outer risers at {rise}");
             }
             TerrainSpriteMap Build(bool follows)
@@ -765,8 +771,9 @@ internal static class ConnectedCourseChecks
             opposite.At(5,7).Asset==null && first.Cell(0,0).A==first.Cell(15,0).B,
             "opposite partial course takes the full run's height but leaves the missing lower body open");
         check(TerrainCatalog.Registered().SelectMany(TerrainCatalog.Returns).All(f=>
-            float.IsFinite(f.Normal.X) && (f.Floor?f.Normal.Z==1:f.Normal.Z==0)),
-            "the complete catalog uses finite vertical side normals and upward floor normals");
+            float.IsFinite(f.Normal.X) && (f.Floor?f.Normal.Z==1:f.Normal.Z==0 ||
+                f.Normal==-Vector3.UnitZ && f.A.Z==f.B.Z && f.C.Z==f.D.Z && f.A.Z==f.D.Z)),
+            "the complete catalog uses finite vertical sides, upward floors and downward lintel soffits");
     }
 
     static void CheckCatalog(Action<bool,string> check)

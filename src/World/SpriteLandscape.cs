@@ -111,6 +111,42 @@ internal sealed partial class SpriteLandscape
             Vertex(x,row)-seat,Vertex(x+1,row)-seat,Vertex(x+1,row+1)-seat,Vertex(x,row+1)-seat);
     }
 
+    // Solid ground behind a tall retaining wall has two constraints.
+    // Meet the incoming slope at the outside of the cut and the walkable
+    // approach on the inside. Only the buried soil is graded.
+    internal sealed record BankSlope(int Edge,int Start,float[] Levels)
+    {
+        internal float At(int x,int y,float floor)
+        {
+            int row=y-Start;
+            if((uint)row>=Levels.Length || Levels[row]<=floor)return floor;
+            return floor+(Levels[row]-floor)*(1-Math.Abs(x-Edge)/(float)CliffBoundary.Right);
+        }
+    }
+
+    internal BankSlope? LandingBank(int x,int y,Placement p,CliffBoundary lip,Stair? run)
+    {
+        if(!lip.Turn || run is not { } s)return null;
+        int width=(int)(p.Mount+p.Asset!.Maximum-s.Shelf);
+        int dir=lip.South==CliffBoundary.Right?1:-1;
+        if(width<=0 || (uint)(x-dir)>=Width || At(x-dir,y).Asset!=null)return null;
+        int edge=16*x+(dir>0?0:16),line=y*16+lip.Exit(-dir);
+        int start=line+(int)s.Shelf;
+        var heights=new float[width+1];
+        Array.Fill(heights,float.NegativeInfinity);
+        for(int row=line;row<line+width && row<Height*16;row++)
+        {
+            var bank=Socket(edge-(dir>0?1:0),row);
+            float a=dir>0?bank.B:bank.A,b=dir>0?bank.C:bank.D;
+            float begin=row+a,end=row+1+b;
+            if(end<=begin)continue;
+            for(int v=Math.Max(start,(int)MathF.Ceiling(begin));v<=Math.Min(start+width,end);v++)
+                heights[v-start]=a+(b-a)*(v-begin)/(end-begin);
+            if(end>=start+width)break;
+        }
+        return new(edge,start,heights);
+    }
+
     internal readonly record struct Use(TerrainSprite Sprite,string Function,int Count);
     // A taper continues its top rail back across the supporting ground.
     // A conflict between two floors is absorbed in the approach on the
@@ -152,6 +188,7 @@ internal sealed partial class SpriteLandscape
         var owners=new TerrainSprite?[n];
         Dictionary<int,SpriteTile>? shortStones=null;
         var region=new int[n];
+        bool[]? water=null;
         Array.Fill(region,-1);
         // Resolve the stack in draw order. Keep a record of hidden and
         // decorative layers so missing geometry can be distinguished from
@@ -161,6 +198,7 @@ internal sealed partial class SpriteLandscape
             int i=y*Width+x;
             var asset=map.Asset(s);
             if(s.Layer=="Back")surfaces[i]??=asset;
+            if(s.Water)(water??=new bool[n])[i]=true;
             if(owners[i]!=null || !asset.Barrier)continue;
             owners[i]=s;
             // The generic grass cap appears above both families. The
@@ -199,7 +237,7 @@ internal sealed partial class SpriteLandscape
         // Do not flood through the ramp and then raise individual columns
         // of what was supposed to be a single connected field.
         var cuts=SeparateTapers(region);
-        var areas=FindFields(region);
+        var areas=FindFields(region,water,stairs);
         foreach(int i in cuts)region[i]=region[i+1];
         TraceStairReturns(stairs,region);
         RegionCount=areas.Count;
@@ -316,18 +354,19 @@ internal sealed partial class SpriteLandscape
         }
         foreach(var run in crests)
         {
-            // Select a baked double-height return for the whole run or
+            // Select a baked multi-storey return for the whole run or
             // none of it. Never stretch a model or split a connected seat.
-            bool tall=run.DoubleRise(region,grid) && run.Cells.All(i=>
+            int levels=run.RiseLevels(region,grid);
+            if(levels>1 && !run.Cells.All(i=>
                 SpriteTile.Rim(grid[i].Asset!.Key) && !stairReturns.ContainsKey(i) &&
-                owners[i] is { } source && !map.Assigned(source));
-            int level=run.Base(region,grid,tall?2:1),seat=0;
-            if(run.Terminal(this,map,owners,tall) is int terminal)
+                owners[i] is { } source && !map.Assigned(source)))levels=1;
+            int level=run.Base(region,grid,levels),seat=0;
+            if(run.Terminal(this,map,owners,levels) is int terminal)
             {
                 level=terminal/SpriteTile.Rise;
                 seat=terminal%SpriteTile.Rise;
             }
-            foreach(int i in run.Cells)
+            else foreach(int i in run.Cells)
                 if(stairReturns.TryGetValue(i,out int index))
                 {
                     var flight=stairs[index];
@@ -338,8 +377,7 @@ internal sealed partial class SpriteLandscape
             if(!seaBelowField)level=Math.Max(0,level);
             foreach(int i in run.Cells)
             {
-                var tile=grid[i].Asset!;
-                if(tall)tile=SpriteTile.Get(new(SpriteTile.TallRim,tile.Key.Id));
+                var tile=CrestRun.Body(grid[i].Asset!,levels);
                 grid[i]=new(tile,level){Seat=seat,Connected=run.Cells.Count>1};
             }
         }
@@ -374,6 +412,7 @@ internal sealed partial class SpriteLandscape
         // sockets from the full stone. Grade only against the resolved layer.
         GradeSpanLandings(map);
         AssembleCliffEnds(map);
+        if(water!=null)SeatRearBanks(map,water);
         // Measure after layer selection so the inventory sees the exposed pieces.
         conflicts=MeasureContacts(map,owners);
         uses=InventoryCounts(map,region,owners);
@@ -806,10 +845,11 @@ internal sealed partial class SpriteLandscape
             // Some flights consist entirely of alternating timber rows.
             // Use both stone cheeks and the entire rectangle as evidence.
             // The first tread can start at the north edge of the map.
+            static bool Plank(int id)=>id is 312 or 337 or 338 or 339;
             if(Back(0,0,stoneSheet) is 338 or 339 && Back(0,3,wood)!=752 && region[y*Width+x]==-1 &&
                 x>0 && At(x-1,y).Asset!=null)
             {
-                bool Board(int dx,int dy)=>Back(dx,dy,stoneSheet) is 338 or 339 &&
+                bool Board(int dx,int dy)=>Plank(Back(dx,dy,stoneSheet)) &&
                     region[(y+dy)*Width+x+dx]==-1;
                 int span=0,depth=0;
                 while(x+span<Width && Board(span,0))span++;
@@ -818,7 +858,7 @@ internal sealed partial class SpriteLandscape
                     At(x+span,y+depth).Asset!=null && Enumerable.Range(0,span).All(j=>Board(j,depth)))
                     depth++;
                 if(depth>=2 && y+depth<Height && Enumerable.Range(0,span).All(j=>
-                    region[(y+depth)*Width+x+j]==-1 && Back(j,depth,stoneSheet) is not (338 or 339) &&
+                    region[(y+depth)*Width+x+j]==-1 && !Plank(Back(j,depth,stoneSheet)) &&
                     Back(j,depth,wood) is not (752 or 753 or 768)))
                     Register(new(x,y,depth,0,span));
                 continue;
@@ -925,36 +965,61 @@ internal sealed partial class SpriteLandscape
         return cuts;
     }
 
-    List<int> FindFields(int[] region)
+    List<int> FindFields(int[] region,bool[]? water=null,List<Flight>? stairs=null)
     {
         int n=region.Length;
         // Four-connected fill stops at side and rear pieces as well as at
         // frontal courses. A corner contact cannot join two terraces.
         var areas=new List<int>();
         var queue=new int[n];
-        for(int i=0;i<n;i++)
+        // The top of a staircase can be enclosed by a rim that ends
+        // against water. A path around the rim through the water would
+        // identify a dry upper landing with a lower beach. Separate only
+        // the closed upland. Leave the submerged bed with its own banks.
+        if(water!=null && stairs!=null)
+        foreach(var stair in stairs)
         {
-            if(region[i]!=-1)continue;
+            if(stair.Y==0)continue;
+            int start=(stair.Y-1)*Width+stair.X;
+            if(region[start]==-1 && !water[start])Flood(start,stair.Y+stair.Rows);
+        }
+        for(int i=0;i<n;i++)
+            if(region[i]==-1)Flood(i,0);
+        return areas;
+
+        void Flood(int i,int toe)
+        {
+            bool bounded=true,shore=false;
             int count=1,r=areas.Count;
             region[i]=r;
             queue[0]=i;
             for(int head=0;head<count;head++)
             {
                 int p=queue[head];
+                if(toe!=0 && (p/Width>=toe || p<Width || p%Width==0 || p%Width==Width-1))
+                {
+                    bounded=false;
+                    break;
+                }
                 if(p%Width>0)Add(p-1);
                 if(p%Width<Width-1)Add(p+1);
                 if(p>=Width)Add(p-Width);
                 if(p<n-Width)Add(p+Width);
             }
+            if(toe!=0 && (!bounded || !shore))
+            {
+                for(int k=0;k<count;k++)region[queue[k]]=-1;
+                return;
+            }
             areas.Add(count);
             void Add(int p)
             {
                 if(region[p]!=-1)return;
+                if(toe!=0 && water![p]){shore=true;return;}
                 region[p]=r;
                 queue[count++]=p;
             }
         }
-        return areas;
     }
 
     HashSet<int> PlaceCourses(List<(int X,int Start,int End,int Courses)> stacks,int[] region,int[] datums)
@@ -966,6 +1031,11 @@ internal sealed partial class SpriteLandscape
         {
             int north=Region(x,start-1),south=Region(x,end);
             int low=south>=0?Level(south):north>=0?Level(north)-courses:0;
+            // A side return following a frontal wall has a level high rail.
+            // Its foot sits one storey below the rail. With only an upper
+            // datum, do not count the flat rail as another frontal rise.
+            if(south<0 && north>=0 && At(x,end-1).Asset is {Side:true,EndsCourse:true} &&
+                At(x,start).Asset is {Side:false,StartsCourse:true})low--;
             if(south<0 && north<0)
             {
                 // A column bounded by two turns inherits the adjoining foot.
@@ -1051,12 +1121,19 @@ internal sealed partial class SpriteLandscape
             return;
         }
 
+        SeatFromFoot(x,start,end,low,turning?head.ShelfDirection:0);
+    }
+
+    // A long run can cross the nominal storey boundary in a middle
+    // stone. Count each physical socket, not the number of storeys.
+    void SeatFromFoot(int x,int start,int end,int low,int turn=0)
+    {
         float contact=low*SpriteTile.Rise;
         for(int y=end-1;y>=start;y--)
         {
             int i=y*Width+x;
             var tile=grid[i].Asset!;
-            float mount=contact-(turning && y==start?tile.Cell(head.ShelfDirection>0?0:15,15).D:tile.Bottom);
+            float mount=contact-(turn!=0 && y==start?tile.Cell(turn>0?0:15,15).D:tile.Bottom);
             grid[i]=new(tile,low){Infill=mount-low*SpriteTile.Rise};
             contact=mount+tile.Top;
         }

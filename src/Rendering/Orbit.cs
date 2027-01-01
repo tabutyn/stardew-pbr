@@ -1238,14 +1238,12 @@ internal sealed partial class Survey : WorldPrimitives
                     int sample=sy*w+sx;
                     bool quarryWall=terrainSample && scene.Terrain?.QuarryWall(sample)==true;
                     bool westGorge=terrainSample && scene.Terrain?.WestGorgeSurface(sample)==true;
-                    bool islandWest=artAngle && terrainSample && scene.Terrain is { } land &&
-                        land.GradedCourse(sample) && land.Tile(sx,sy).IslandWestLanding;
                     bool islandTrail=terrainSample && scene.Terrain is { } trail &&
                         trail.GradedCourse(sample) && trail.Tile(sx,sy).IslandTrailReturn;
                     bool eastReturn=terrainSample && scene.Terrain is { } east &&
                         east.GradedCourse(sample) && east.Tile(sx,sy).IslandEastReturn;
                     bool cavern=terrainSample && scene.Terrain?.CavernCourse(sample)==true;
-                    bool cliffArt=artAngle && (quarryWall || westGorge || islandWest || islandTrail || cavern || eastReturn);
+                    bool cliffArt=artAngle && (quarryWall || westGorge || islandTrail || cavern || eastReturn);
                     bool quarrySide=rock!=null && !artAngle && quarryWall &&
                         (scene.Terrain!.QuarryReturn(sample) && Abs(normal.Z)<.96f ||
                          Abs(normal.X)>.52f && Abs(normal.Z)<.48f);
@@ -1260,9 +1258,6 @@ internal sealed partial class Survey : WorldPrimitives
                     bool creekSide=bankFace && terrainSample &&
                         scene.Terrain?.CoastAt(sx,sy)!=null &&
                         (normal.Y+normal.Z<=.03f || WaterSurface.PaintedWater(OrbitArt.Rgb(scene.Frame,sample)));
-                    bool groveSide=rock!=null && !artAngle && terrainSample && Abs(normal.Z)<.75f &&
-                        (Abs(normal.X)>.5f || normal.Y+normal.Z<.04f) &&
-                        scene.Terrain?.Tile(sx,sy).GroveTerrace==true;
                     bool behindGrass=rock!=null && terrainSample && !artAngle &&
                         scene.Terrain is {CliffGrass.Count:>0} turf && turf.CliffGrass.TryGetValue(sample,out var grass) &&
                         p.Z<grass.Center-.5f && p.Z<=turf.Height(sample)+.35f;
@@ -1270,7 +1265,7 @@ internal sealed partial class Survey : WorldPrimitives
                     if(caveFace && !sideRock && Vector3.Dot(scene.SurfaceNormal[sample],normal)>.85f)
                         lightNormal=scene.Normal[sample];
                     bool caveSide=rock!=null && !artAngle && caveFace && Abs(normal.X)>.96f;
-                    bool exposedStone=behindGrass || sideRock || caveSide || returnSide || creekSide || groveSide || quarrySide || westGorgeSide || trailSide || mesaBack && (uint)sx<w && (uint)sy<h &&
+                    bool exposedStone=behindGrass || sideRock || caveSide || returnSide || creekSide || quarrySide || westGorgeSide || trailSide || mesaBack && (uint)sx<w && (uint)sy<h &&
                         scene.Terrain!.Tile(sx,sy).Section?.Family==Section.Butte;
                     var coolingRock=scene.Frame.World.CalderaRock;
                     bool hiddenCooling=terrainSample && !artAngle && coolingRock!=null &&

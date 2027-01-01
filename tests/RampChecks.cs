@@ -219,39 +219,6 @@ internal static class RampChecks
             "the continuous orbit surface preserves the game camera's cliff contacts");
     }
 
-    static void ShortTimberStair(Action<bool,string> check)
-    {
-        Scene Build(bool matchTreads=true,bool cheek=true)
-        {
-            var tiles=Enumerable.Repeat(new TileInfo(false,Walkable:true),C*H/16).ToArray();
-            tiles[8*C+2]=new(false,CliffFoot:544);
-            if(cheek)tiles[9*C+5]=new(false,HiddenStairCheek:true);
-            for(int row=4;row<8;row++)
-            {
-                tiles[row*C+3]=new(false,Stair:338,Walkable:true);
-                tiles[row*C+4]=new(false,Stair:matchTreads || row!=5?312:337,Walkable:true);
-            }
-            return new Scene(new Frame(W,H,new byte[3*W*H],new int[W*H],
-                new[]{new Sprite(Kind.Ground,0,0,W,H)},Array.Empty<Vector2>(),Tiles:tiles));
-        }
-
-        var scene=Build();
-        var land=scene.Terrain!;
-        check(land.Ramps.Count==1 && land.Ramps[0]==new GroundRamp(48,80,64,128,60,0,140,0) &&
-            Enumerable.Range(48,32).All(x=>land.Support(x,63)==60 && land.Support(x,64)==60 &&
-                Near(land.Support(x,127),60/64f) && land.Support(x,128)==0) &&
-            Enumerable.Range(64,96).All(y=>!land.IsFace(y*W+80)),
-            "Island timber stairs slope only inside the four painted treads");
-        var lens=OrbitLens.FromGame(W,H,Vector2.Zero,new(64,128,0));
-        var survey=new Survey(W,H,new(0,45),false,new uint[W*H],null,lens,Survey.Prepare(scene));
-        survey.Draw(scene);
-        check(Enumerable.Range(64,64).All(y=>Enumerable.Range(48,32).All(x=>
-            survey.SurfaceAt(x,y) is Vector3 hit && Vector3.Distance(hit,scene.Pick(x,y).Point)<.008f)),
-            "Island timber stair depths agree with the game camera on every tread");
-        check(Build(matchTreads:false).Terrain!.Ramps.Count==0 && Build(cheek:false).Terrain!.Ramps.Count==0,
-            "a damaged tread or missing supporting cliff cannot create a timber incline");
-    }
-
     static void MainFarmBasin(Action<bool,string> check)
     {
         int Floor(int x,int y)=>(x,y) switch {(42,29)=>1246,(49,29)=>1277,_=>-1};
@@ -310,7 +277,6 @@ internal static class RampChecks
         RearStair(check);
         RearApproach(check);
         FlushStair(check);
-        ShortTimberStair(check);
         CalibratedStair(check);
         CompetingFlights(check);
         PhysicalStairAndElevation(check);
@@ -634,26 +600,37 @@ internal static class RampChecks
 
     static void IslandRuns(Action<bool,string> check)
     {
-        int Back(int x,int y)=>y is >=3 and <=6 && x is >=4 and <=6?(x==6?312:338+(y+x)%2):102;
-        int Rock(int x,int y)=>y!=7?-1:x==3?544:x==7?541:-1;
-        bool Ground(int x,int y)=>y<3 || y>6 || x is >=4 and <=6;
-        var plan=IslandTimber.Measure(12,11,Back,Rock,Ground);
-        check(plan is not null && plan.Levels[0]==60 && plan.Levels[8*12+10]==0 && plan.Grades.Count==12 &&
-            plan.Grades[3*12+4]==new WalkLevels.Grade(60,45) &&
-            plan.Grades[6*12+6]==new WalkLevels.Grade(15,0),
-            "native timber treads give both connected Island shelves a stable floor and continuous flight");
-        check(IslandTimber.Measure(12,11,(x,y)=>x==5 && y==6?102:Back(x,y),Rock,Ground)==null &&
-            IslandTimber.Measure(12,11,Back,Rock,(x,y)=>Ground(x,y) || x==0)==null,
-            "missing treads or a route that joins both landings reject a false Island rise");
-
-        int StackedBack(int x,int y)=>Back(x,y-8);
-        int StackedRock(int x,int y)=>Rock(x,y-8);
-        bool StackedGround(int x,int y)=>y<=3 || y>=8 && Ground(x,y-8);
-        int ShelfFoot(int x,int y)=>y==7 && x is >=3 and <=8?542:0;
-        var shelves=IslandTimber.Measure(12,19,StackedBack,StackedRock,StackedGround,ShelfFoot);
-        check(shelves!=null && shelves.Levels[2*12+5]==120 && shelves.Levels[9*12+5]==60 &&
-            shelves.Levels[16*12+5]==0,
-            "successive genuine cliff feet carry the staircase datum onto an isolated upper Island terrace");
+        // Timber stairs must work on an unnamed map without a second
+        // walk plan. Include a plain board in the last column.
+        SpriteLandscape Build(bool gap=false,bool stacked=false)
+        {
+            int head=stacked?11:4;
+            const string sheet="outdoorsTileSheet";
+            var b=new TerrainSpriteMap.Builder(12,head+8,TerrainLayout.Outdoor);
+            for(int y=0;y<head+8;y++)
+            for(int x=0;x<12;x++)
+            {
+                int r=y-head;
+                bool tread=r is >=0 and <4 && x is >=4 and <=6 && !(gap && x==5 && r==3);
+                b.Add(x,y,new(sheet,"Back",tread?x==6?312:338+(y+x)%2:175,TerrainRole.Ground));
+                int id=stacked && y is >=3 and <=6?467+(y-3)*25:
+                    r is >=-1 and <=4 && x==3?new[]{438,444,469,494,519,544}[r+1]:
+                    r is >=-1 and <=4 && x==7?new[]{439,441,466,491,516,541}[r+1]:
+                    r is >=1 and <=4 && (x<3 || x>7)?467+25*(r-1):-1;
+                if(id>=0)b.Add(x,y,new(sheet,"Buildings",id,TerrainRole.Ground));
+            }
+            return b.Finish().Landscape!;
+        }
+        var plan=Build();
+        check(plan.Flights.Length==1 && plan.Flights[0] is {Width:48,Top:64,Bottom:128} stair &&
+            Enumerable.Range(64,48).All(x=>Math.Abs(plan.Socket(x,63).Bottom-stair.Board)<.001f &&
+                plan.Socket(x,127).Bottom==stair.Low),
+            "one three-wide timber flight meets its approach and toe even under alternating board frames");
+        check(Build(gap:true).Flights.Length==0,"a missing tread cannot create a partial rise");
+        var shelves=Build(stacked:true);
+        check(shelves.At(5,2).Z-shelves.At(5,9).Z==SpriteTile.Rise &&
+            shelves.At(5,9).Z-shelves.At(5,16).Z==SpriteTile.Rise,
+            "successive rock feet carry the timber landing onto an isolated upper terrace");
 
         int Sand(int x,int y)=>y==4?(x==17?72:x==18?99:39):(x==19?75:74);
         int Stone(int x,int y)=>(x,y) switch {(16,0)=>394,(20,0)=>391,(20,6)=>541,_=>-1};

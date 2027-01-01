@@ -112,7 +112,7 @@ internal sealed partial class Capture
                         ink=(a,b)=>art[(v+b)*atlas.Width+u+a].PackedValue;
                     stamps[(sheet,id)]=ink;
                 }
-                builder.Add(x,y,new(info.Family,name,id,role),info.Key,drawn is AnimatedTile,ink,
+                builder.Add(x,y,new(info.Family,name,id,role){Water=MapTerrain.WetBack(name,drawn)},info.Key,drawn is AnimatedTile,ink,
                     ink!=null && name!="Back"?Profile(sheet,id,columns):null);
             }
         }

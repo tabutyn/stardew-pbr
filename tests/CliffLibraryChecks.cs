@@ -232,7 +232,6 @@ internal static class CliffLibraryChecks
             {Profiles=sideVineArt,Reconstruction=Reconstruction.Game},sideVineTiles);
         check(sideVines.IsFace(88*32+8) && Math.Abs(sideVines.Height(88*32+8)-vineLand.Height(88*poolWidth+40))<.01f,
             "a vine face still follows its surviving neighbor when a crop clips one side");
-        CheckGroveRelief(check);
         CheckTownCliffs(check);
         CheckNativeCliffTurns(check);
         var quarry=new CliffProfile(art,Quarry);
@@ -252,32 +251,6 @@ internal static class CliffLibraryChecks
             "Standard Farm solid proxies use the same contacts without borrowing another course");
         FarmCourses(quarry,check);
         foreach(var page in pages)Assembly(page,check);
-    }
-
-    static void CheckGroveRelief(Action<bool,string> check)
-    {
-        const int x=656,y=603;
-        var relief=new CliffReliefField(SecretGrove.ArtWidth,SecretGrove.ArtHeight,(u,v)=>
-        {
-            bool bright=Math.Abs(u+SecretGrove.ArtLeft-x)<3 && Math.Abs(v+SecretGrove.ArtTop-y)<3;
-            return (bright?0xff40805c:0xff203030,bright);
-        },new());
-        const SecretGrove.Band band=SecretGrove.Band.Middle;
-        check(SecretGrove.SculptedHeight(band,x,y,relief)>SecretGrove.RockHeight(band,x,y)+1 &&
-            SecretGrove.SculptedHeight(band,x,570,relief)==SecretGrove.Middle &&
-            SecretGrove.SculptedHeight(band,x,640,relief)==SecretGrove.Rise,
-            "native atlas paint sculpts the vine face between level Grove landings");
-        check(SecretGrove.At(765.5f,582.5f)==SecretGrove.Band.None &&
-            SecretGrove.FittedBand(765,582,relief)==band &&
-            SecretGrove.FittedBand(765,582,null)==SecretGrove.Band.None,
-            "only the painted Grove overhang can carry the terrace beyond its measured contour");
-        var east=SecretGrove.FittedBand(765,623,relief,eastReturn:true);
-        var transparent=new CliffReliefField(1,1,(_,_)=>default,new());
-        check(east==SecretGrove.Band.MiddleReturn && SecretGrove.RockHeight(east,765.5f,623.5f)==66.5f &&
-            SecretGrove.RockHeight(east,765.5f,640)==SecretGrove.Rise &&
-            SecretGrove.FittedBand(765,623,transparent,eastReturn:true)==SecretGrove.Band.None &&
-            SecretGrove.Fringe(SecretGrove.NearbyBand(765,623,eastReturn:true),765,623)==SecretGrove.Rise,
-            "the authentic east return sits on the middle lawn even outside the lower bluff's view");
     }
 
     static void CheckMountainEastCliff(Action<bool,string> check)

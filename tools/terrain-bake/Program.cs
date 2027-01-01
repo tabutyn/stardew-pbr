@@ -96,6 +96,14 @@ sealed class TileAuthor
         for(int v=0;v<16;v++)
         for(int u=0;u<16;u++)
         {
+            // A turned sweep exits at the outer corner. Give the final texel
+            // to the high field all the way to the lateral join. Extending
+            // the low socket into the landing would split flat soil.
+            if(v==15 && Key.Family==SpriteTile.Sweep && Boundary is {Rear:true})
+            {
+                cells[v*16+u]=new(Rise,Rise,Rise,Rise);
+                continue;
+            }
             float z=Boundary is { Rear:true } edge && v>=edge.FirstUpper(u)?Rise:0;
             // Keep both endpoints of a texel on its own side of the cut.
             // Different heights at the same source X are separate vertices.
@@ -104,7 +112,7 @@ sealed class TileAuthor
             {
                 bool incoming=turn.North>=0;
                 bool alongSide=incoming?v<CliffBoundary.Lip:turn.Turn?v>=CliffBoundary.Lip:
-                    Key.Family!=SpriteTile.Sweep && v==15;
+                    v==15;
                 int side=incoming?turn.North:turn.LowerPort;
                 if(alongSide)z=Outside(side==CliffBoundary.Right?15-u:u)?0:Rise;
                 cells[v*16+u]=new(z,z,z,z);
@@ -178,6 +186,20 @@ sealed class TileAuthor
             parts.Add(left?new(b,a,d,c,false):new(a,b,c,d,false));
             return parts;
         }
+        // These paired lintels frame the two open floor columns. The
+        // underside points down and each inner jamb faces into the cave.
+        // Leave both the open end and the painted floor unobstructed.
+        if(Key is {Family:"island_tilesheet_1",Id:1307 or 1308})
+        {
+            bool west=Key.Id==1307;
+            int x=west?0:16;
+            const int depth=32;
+            var cell=Cells()[west?240:255];
+            float z=cell.D,front=z+16,back=front-depth;
+            Vector3 a=new(x,back,0),b=new(x,front,0),c=new(x,front,z),d=new(x,back,z);
+            parts.Add(west?new(a,b,c,d,false):new(b,a,d,c,false));
+            parts.Add(new(new(0,back,z),new(0,front,z),new(16,front,z),new(16,back,z),false));
+        }
         int side=SpriteTile.Shelf(Key);
         if(side!=0)
         {
@@ -190,9 +212,9 @@ sealed class TileAuthor
         // The last pixel of a terminal stone is already the path.
         // The adjacent vertical face still has a solid end even though
         // there is no horizontal tread from which to hang a side.
-        if(Key.Family=="outdoorsTileSheet" && Key.Id is 445 or 466 or 491 or 516 or 541 or 469 or 494 or 519 or 544)
+        if(SpriteTile.EndSide(Key) is not 0 and var normal)
         {
-            bool east=Key.Id is 469 or 494 or 519 or 544;
+            bool east=normal>0;
             int x=east?15:1;
             var edgeCells=Cells();
             float z=edgeCells[east?14:1].A;
@@ -226,8 +248,9 @@ sealed class TileAuthor
         // riser on the outer edge. Its mate is part of the next asset.
         // Both runs keep a level top and a vertical return all the way
         // to the common knot, including the concealed floor behind it.
-        bool elbow=Key.Family==SpriteTile.Sweep && edge is {Sweeps:false};
-        if(edge is not {Rear:true} && !elbow)return parts;
+        // A straight side retains its low edge through the full tile.
+        bool straight=Key.Family==SpriteTile.Sweep && edge is {Rear:false};
+        if(edge is not {Rear:true} && !straight)return parts;
         void End(int x,int y,bool westHigh)
         {
             Vector3 a=new(x,y+Rise,0),b=new(x,y+1+Rise,0);
@@ -236,15 +259,12 @@ sealed class TileAuthor
         }
         if(edge is {West:0})End(0,0,true);
         if(edge is {East:0})End(16,0,false);
-        if(Key.Family==SpriteTile.Sweep && !elbow)
+        if(Key.Family==SpriteTile.Sweep && !straight)
         {
             if(edge?.LowerPort==CliffBoundary.Right)End(16,15,true);
             else End(0,15,false);
         }
-        // An incoming straight or square shoulder meets the outgoing
-        // diagonal at its south boundary. The outside column keeps the
-        // lower tread to the edge and closes up to the corner there.
-        for(int y=1;y<(elbow?17:16);y++)
+        for(int y=1;y<=(straight?16:15);y++)
         for(int x=0;x<16;x++)
         {
             var north=cells[(y-1)*16+x];var south=y<16?cells[y*16+x]:new(Rise,Rise,Rise,Rise);

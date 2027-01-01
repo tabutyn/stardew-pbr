@@ -19,12 +19,11 @@ internal sealed partial class Terrain
         t.NativeGrade!=null || t.NativeWalk!=null || t.BeachPier || t.Section.HasValue ||
         t.WildernessRim || t.RiverlandRim!=0 ||
         t.TrackSupport!=0 || t.WildernessPerimeter || t.HilltopCreek || t.HilltopShoulder ||
-        t.GroveTerrace || t.GroveEastShelf || t.GroveSand ||
         t.FourCornersPond || t.FourCornersWest || t.FourCornersCenter ||
         t.IslandOutlet || t.IslandOutletShell || t.IslandShore || t.IslandTrailReturn || t.IslandSandCrossing ||
         t.IslandCavern || t.IslandCavernShrub || t.IslandEastReturn || t.IslandEastShelf ||
         t.TreehouseWall || t.TreehouseTread || t.EastApron || t.ArchFoot!=0 ||
-        t.IslandWestLanding || t.IslandSoutheastCliff || t.SurfaceZ.HasValue || t.Material.HasValue;
+        t.IslandSoutheastCliff || t.SurfaceZ.HasValue || t.Material.HasValue;
     // A large rigid shell must have a single support. Prefer the
     // continuous landing under its front half. The rear roof projection
     // can overlap a higher field, and a single central cell can be a step.
@@ -119,6 +118,9 @@ internal sealed partial class Terrain
     {
         if(p.Asset is not {Barrier:true} piece)return;
         var faces=TerrainCatalog.Returns(piece.Key);
+        // The walkable landing replaces the lower shelf and its backing.
+        // Keep the stone sides where a path turns beneath an upper lip.
+        if(land.ReturnAt(x,y)!=null)faces=Array.FindAll(faces,f=>f.A.X==f.C.X);
         if(faces.Length!=0)returns[y*land.Width+x]=(faces,new(left,top+p.Mount,p.Mount));
     }
 
@@ -309,7 +311,7 @@ internal sealed partial class Terrain
             var surface=world.Surface(tx,ty);
             int left=tx*16-area.X,top=ty*16-area.Y;
             if(Reserved(Math.Max(0,left),Math.Max(0,top)))continue;
-            if(!grade && world.ReturnAt(tx,ty)==null && !frame.TerrainSprites!.HasAssignment(tx,ty))
+            if(!grade && !frame.TerrainSprites!.HasAssignment(tx,ty))
                 PlaceReturn(world,placement,tx,ty,left,top);
             int shift=asset==null || LowCourse.Is(asset.Key)?placement.Z:placement.Level*SpriteTile.Rise;
             bool whole=left>=0 && top>=0 && left+16<=w && top+16<=h && (left&15)==0 && (top&15)==0;
@@ -485,6 +487,7 @@ internal sealed partial class Terrain
             }
             if(asset?.Boundary is { Rear:true } edge)
             {
+                var slope=world.LandingBank(tx,ty,placement,edge,run);
                 // The native shelf break anchors the lower floor, even
                 // where a layer above conceals the walking surface.
                 for(int u=0;u<16;u++)
@@ -502,7 +505,11 @@ internal sealed partial class Terrain
                     stairShoulderBacks[i]=(int)MathF.Round(shelf);
                     if(run is { } landingRun && frame.TerrainSprites!.BackFloor(tx,ty)!=null)
                     {
-                        float HeightAt(int u,int v)=>landingRun.Ground(area.X+u,area.Y+v);
+                        float HeightAt(int u,int v)
+                        {
+                            float ground=landingRun.Ground(area.X+u,area.Y+v);
+                            return slope==null?ground:slope.At(u+area.X,v+area.Y,ground);
+                        }
                         int start=Math.Max(0,y+(int)MathF.Ceiling(lower-.5f));
                         for(int v0=start;v0<Math.Min(h,y+shelf);v0++)
                             landingSoil[v0*w+x]=new(HeightAt(x,v0),HeightAt(x+1,v0),

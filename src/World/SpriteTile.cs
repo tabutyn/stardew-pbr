@@ -46,6 +46,14 @@ internal sealed partial class SpriteTile
     // This exclusive row belongs to the atlas, independent of placement.
     internal bool StoneFoot=>Key is { Family:"town",Id:998 or 999 };
     internal int TreadEnd=>StoneFoot?5:16;
+    // Direction of the exposed end of a front course. Ordinary infill
+    // can continue an end between a matching head and foot.
+    internal static int EndSide(SpriteKey key)=>key switch {
+        {Family:"island_tilesheet_1",Id:1306 or 1338 or 1370}=>-1,
+        {Family:"outdoorsTileSheet",Id:469 or 494 or 519 or 544}=>1,
+        {Family:"outdoorsTileSheet",Id:445 or 466 or 491 or 516 or 541}=>-1,
+        _=>0
+    };
     internal int ShelfDirection=>Role==TerrainRole.Crest?Shelf(Key):0;
     internal static int Shelf(SpriteKey key)=>key.Family!="outdoorsTileSheet"?0:key.Id switch {
         291 or 316 or 341 or 366=>1,
@@ -115,7 +123,12 @@ internal sealed partial class SpriteTile
             _=>default
         };
         if(key.Family=="island_tilesheet_1")return id switch {
-            697 or 1176=>(ReliefKind.Face,1),
+            // A stone arch spans two recessed floor sprites. The painted
+            // ceiling ends at the stencil. The lower jambs carry the toe.
+            >=2017 and <=2019=>(ReliefKind.Face,0),
+            >=1306 and <=1309 or 697 or 1176=>(ReliefKind.Face,1),
+            1338 or 1341=>(ReliefKind.Face,2),
+            1370 or 1373=>(ReliefKind.Face,3),
             729 or 1049=>(ReliefKind.Face,2),
             _=>default
         };
@@ -123,7 +136,7 @@ internal sealed partial class SpriteTile
             return (ReliefKind.Flight,0);
         if(key.Family!="outdoorsTileSheet")return default;
         return id switch {
-            288 or 289 or 337 or 338 or 339=>(ReliefKind.Flight,0),
+            288 or 289 or 312 or 337 or 338 or 339=>(ReliefKind.Flight,0),
             922=>(ReliefKind.Face,3),
             391 or 416 or 415=>(ReliefKind.EastHigh,0),
             // The tunnel return closes the upper trail around the road.

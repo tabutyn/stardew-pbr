@@ -33,7 +33,7 @@ internal sealed partial class SpriteLandscape
 
         // A descending cap can supply a complete, rigid landing. Only
         // use it when the whole edge fits and all terminals agree.
-        internal int? Terminal(SpriteLandscape land,TerrainSpriteMap map,TerrainSprite?[] owners,bool tall)
+        internal int? Terminal(SpriteLandscape land,TerrainSpriteMap map,TerrainSprite?[] owners,int levels)
         {
             int? seat=null;
             int width=land.Width;
@@ -46,7 +46,7 @@ internal sealed partial class SpriteLandscape
                 // Compare against the selected body. A standard cap
                 // cannot move both levels of a double-height return.
                 var model=grid[i].Asset!;
-                if(tall)model=SpriteTile.Get(new(SpriteTile.TallRim,model.Key.Id));
+                model=Body(model,levels);
                 if(VerticalGap(new(model,0){Seat=height},cap)>.001f)continue;
                 if(seat!=null && seat!=height)return null;
                 seat=height;
@@ -70,17 +70,27 @@ internal sealed partial class SpriteLandscape
             return seat;
         }
 
-        internal bool DoubleRise(int[] region,Placement[] floor)
+        // A rear or side edge can expose several storeys. Select a rigid
+        // profile only if every pair of distinct terraces agrees.
+        internal int RiseLevels(int[] region,Placement[] floor)
         {
-            bool paired=false;
+            int levels=0;
             foreach(var (a,b) in Contacts)
             {
                 if(a<0 || b<0 || region[a]<0 || region[b]<0 || region[a]==region[b])continue;
-                if(floor[b].Level-floor[a].Level!=2)return false;
-                paired=true;
+                int delta=floor[b].Level-floor[a].Level;
+                if(delta is not (2 or 3) || levels!=0 && levels!=delta)return 1;
+                levels=delta;
             }
-            return paired;
+            return Math.Max(1,levels);
         }
+
+        internal static SpriteTile Body(SpriteTile model,int levels)=>levels switch
+        {
+            2=>SpriteTile.Get(new(SpriteTile.TallRim,model.Key.Id)),
+            3=>SpriteTile.Get(CliffSpan.RimKey(4+2*SpriteTile.Rise/16,model.Key.Id)),
+            _=>model
+        };
 
         internal int Base(int[] region,Placement[] floor,int rise)
         {

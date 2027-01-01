@@ -50,7 +50,7 @@ static class Replay
                         uint Pixel(int i,int j)=>BitConverter.ToUInt32(art!.Bytes,4*((v+j)*art.Width+u+i));
                         if(!sheets.TryGetValue(image,out var spring))spring=art;
                         uint Profile(int i,int j)=>BitConverter.ToUInt32(spring!.Bytes,4*((v+j)*spring.Width+u+i));
-                        b.Add(x,y,new(family,l.Id,id,role),ids[sheet],drawn is AnimatedTile,
+                        b.Add(x,y,new(family,l.Id,id,role){Water=MapTerrain.WetBack(l.Id,drawn)},ids[sheet],drawn is AnimatedTile,
                             art!=null && u+16<=art.Width && v+16<=art.Height?Pixel:null,
                             l.Id!="Back" && spring!=null && u+16<=spring.Width && v+16<=spring.Height?Profile:null);
                     }

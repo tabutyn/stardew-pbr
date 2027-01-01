@@ -41,6 +41,6 @@ internal static partial class MapTerrain
             location.isWaterTile,p=>location.isTilePassable(p),
             location is Farm,location is Farm && Game1.whichFarm==3,
             location is StardewValley.Locations.IslandNorth,location is StardewValley.Locations.IslandSouth,
-            location is StardewValley.Locations.IslandWest,location is StardewValley.Locations.VolcanoDungeon,
+            location is StardewValley.Locations.VolcanoDungeon,
             location is Farm?Game1.whichFarm:null);
 }

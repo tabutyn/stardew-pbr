@@ -36,7 +36,7 @@ internal sealed partial class SpriteLandscape
     // camera window is allowed to choose a new height for a rock vertex.
     void GradeSpanLandings(TerrainSpriteMap map)
     {
-        if(spans.Count==0 && map.Tracks.Runs.Count==0 && localContacts.Count==0 && lowPorts.Count==0)return;
+        if(flights.Length==0 && spans.Count==0 && map.Tracks.Runs.Count==0 && localContacts.Count==0 && lowPorts.Count==0)return;
         var ports=new Dictionary<(int X,int Y),float>();
         // A projected knot may be shared by two physically separate
         // sockets. Keep each directed edge pair until the soil is emitted.
@@ -97,13 +97,18 @@ internal sealed partial class SpriteLandscape
         // The same ground solver handles ordinary and extended walls.
         foreach(var run in flights)
         {
-            if(run.Course!=LowCourse.Rise)continue;
             for(int px=run.X;px<run.X+run.Width;px+=16)
+                Meet(new(px/16,run.Top/16,0,-1),approach:true);
+        }
+        foreach(int i in stairReturns.Keys)
+        {
+            int x=i%Width,y=i/Width;
+            if(At(x,y).Asset?.Boundary is not { } lip)continue;
+            if(lip.Rear)Meet(new(x,y,0,-1),approach:true);
+            if(lip.South>=0)
             {
-                int tx=px/16,ty=run.Top/16-1;
-                if(!Dry(tx,ty))continue;
-                soil.Add(ty*Width+tx);
-                for(int u=0;u<=16;u++)ports[(px+u,run.Top)]=run.Board;
+                Meet(new(x,y,-1,0),approach:true);
+                Meet(new(x,y,1,0),approach:true);
             }
         }
         foreach(var port in lowPorts)
@@ -129,11 +134,19 @@ internal sealed partial class SpriteLandscape
             Meet(high);
             Meet(low);
         }
-        void Meet(Port edge)
+        void Meet(Port edge,bool approach=false)
         {
             int x=edge.X+edge.Dx,y=edge.Y+edge.Dy;
-            if(!Dry(x,y) || At(edge.X,edge.Y).Asset==null ||
-                stairSides.Contains(edge.Y*Width+edge.X))return;
+            if(!Dry(x,y))return;
+            // A flight owns its visible edge, including an exposed strip
+            // of the layer underneath. Only pin continuous ground. Two
+            // different heights at one vertex denote an actual drop.
+            if(approach)
+            {
+                for(int u=1;u<16;u++)
+                    if(Math.Abs(edge.Edge(this,u-1,false).B-edge.Edge(this,u,false).A)>.001f)return;
+            }
+            else if(At(edge.X,edge.Y).Asset==null || stairSides.Contains(edge.Y*Width+edge.X))return;
             if(edge.Gap(this)>.001f)soil.Add(y*Width+x);
             for(int u=0;u<16;u++)
             {

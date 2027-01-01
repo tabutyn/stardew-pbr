@@ -18,6 +18,15 @@ internal sealed partial class SpriteLandscape
     internal bool StairSide(int x,int y)=>(uint)x<Width && (uint)y<Height && stairSides.Contains(y*Width+x);
     internal int UnmetGrades {get;private set;}
 
+    readonly Dictionary<int,(int Index,int Rear)> stairEnds=new();
+    int SideHead(Flight s,int x,int direction)
+    {
+        int y=s.Y;
+        while(y>0 && At(x,y-1).Asset is {Front:true,EndsCourse:false} stone &&
+            SpriteTile.EndSide(stone.Key)==-direction)y--;
+        return y;
+    }
+
     // Both cheeks share the lower landing's datum, even where the
     // painted cap or toe extends past the visible treads. A neighbouring
     // second course starts again after the toe.
@@ -32,22 +41,49 @@ internal sealed partial class SpriteLandscape
             void Lock(int x,int direction)
             {
                 if((uint)x>=Width)return;
-                int bottom=s.SideEnd;
-                for(int y=Math.Max(0,s.Y-1);y<Math.Min(Height,bottom+2);y++)
+                int head=SideHead(s,x,direction),bottom=s.SideEnd;
+                int first=-1;
+                for(int y=Math.Max(0,head-1);y<Math.Min(Height,bottom+2);y++)
                 {
                     int i=y*Width+x;
                     var asset=grid[i].Asset;
-                    if(asset==null)continue;
-                    if(asset.Front)
+                    if(asset==null){first=-1;continue;}
+                    if(!asset.Front)
                     {
-                        if(y<s.Y && asset.Kind!=ReliefKind.Cap)continue;
-                        if(y>=bottom && asset.Row<2)break;
+                        first=-1;
+                        if(y>=s.Y && y<bottom &&
+                            asset.Kind==(direction<0?ReliefKind.WestHigh:ReliefKind.EastHigh))
+                        {
+                            stairSides.Add(i);
+                            grid[i]=new(asset,low);
+                        }
+                        continue;
                     }
-                    else if(y<s.Y || y>=bottom ||
-                        asset.Kind!=(direction<0?ReliefKind.WestHigh:ReliefKind.EastHigh))continue;
+                    if(y<head && asset.Kind!=ReliefKind.Cap)continue;
+                    if(y>=bottom && asset.Row<2)break;
                     stairSides.Add(i);
-                    grid[i]=new(asset,low);
-                    if(asset.EndsCourse)break;
+                    if(first<0)first=y;
+                    if(!asset.EndsCourse)continue;
+                    // A taper or a cut-off foot keeps its measured base.
+                    if(asset.Top==CliffSpan.Foot && asset.Bottom==0)
+                    {
+                        SeatFromFoot(x,first,y+1,low);
+                        if(SpriteTile.EndSide(asset.Key)!=-direction)break;
+                        // The side ends at the returning lip or, on a
+                        // clipped flight, the top tread itself.
+                        int rear=flights[j].Top+(int)MathF.Floor(flights[j].Board);
+                        for(int v=first-1;v>=0 && stairReturns.GetValueOrDefault(v*Width+x,-1)==j;v--)
+                        {
+                            var turn=At(x,v);
+                            if(turn.Asset?.Boundary is not {Turn:true} bend)continue;
+                            rear=v*16+bend.Exit(direction)+(int)(turn.Mount+turn.Asset.Maximum);
+                            break;
+                        }
+                        for(int row=first;row<=y;row++)
+                            if(grid[row*Width+x].Asset!.Kind==ReliefKind.Face)
+                                stairEnds[row*Width+x]=(j,rear);
+                    }
+                    break;
                 }
             }
         }

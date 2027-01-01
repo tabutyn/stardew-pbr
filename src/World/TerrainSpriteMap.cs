@@ -8,6 +8,7 @@ internal enum TerrainRole : byte { Ground,Base,Wall,Crest }
 
 internal readonly record struct TerrainSprite(string Family,string Layer,int Id,TerrainRole Role)
 {
+    internal bool Water {get;init;}=false;
     internal string Label=>Role.ToString();
 
     // xTile can use different separators, seasons and case for the same
@@ -52,7 +53,7 @@ internal readonly record struct TerrainSprite(string Family,string Layer,int Id,
             var role=SpriteTile.NativeRole(new(family,id));
             if(role!=ground)return role;
         }
-        if(family=="island_tilesheet_1" && columns==32 && SpriteTile.NativeRole(new(family,id))==wall)return wall;
+        if(family=="island_tilesheet_1" && columns==32)return SpriteTile.NativeRole(new(family,id));
         if(!CliffAtlas.Target(source,family,layer,x,y,id))return ground;
         return family switch {
             "DesertTiles" when id is >=119 and <=122=>crest,

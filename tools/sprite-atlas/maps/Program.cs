@@ -45,7 +45,7 @@ static (TerrainLayout layout,TerrainSpriteMap? sprites,TileInfo[]? flags) Landsc
                 preview?.Assignments.ContainsKey(new(family,n))==true || SurfaceArt.Ink(family,n) || role!=TerrainRole.Ground || TidalArt.NeedsInk(name,false,family,n);
             bool visible=art!=null && u+16<=art.Width && v+16<=art.Height;
             if(visible && preview!=null)preview.Paint(x,y,id,image,n,Pixel);
-            source.Add(x,y,new(family,id,n,role),ids[atlas],draw is AnimatedTile,
+            source.Add(x,y,new(family,id,n,role){Water=MapTerrain.WetBack(id,draw)},ids[atlas],draw is AnimatedTile,
                 stamp && visible?Pixel:null,stamp && art!=reference && reference!=null &&
                 u+16<=reference.Width && v+16<=reference.Height?Profile:null);
         }
@@ -59,7 +59,7 @@ static (TerrainLayout layout,TerrainSpriteMap? sprites,TileInfo[]? flags) Landsc
         (uint)p.Y>=objects.LayerHeight || objects.Tiles[(int)p.X,(int)p.Y] is not { } tile || Has(tile,"Passable");
     string site=name switch {"Island_N"=>"IslandNorth","Island_S"=>"IslandSouth","Island_W"=>"IslandWest",_=>farm?"Farm":name};
     var input=new MapTerrain.Source(map,site,site,path,Water,Clear,farm,name=="Farm_Mining",
-        name=="Island_N",name=="Island_S",name=="Island_W",name.StartsWith("Mines/Volcano"));
+        name=="Island_N",name=="Island_S",name.StartsWith("Mines/Volcano"));
     if(layout!=TerrainLayout.Outdoor && preview==null)return (layout,sprites,null);
     var flags=MapTerrain.ReadSprites(input,width*16,height*16,0,0,null,out bool fixedTerraces,name=="Mountain",sprites);
     if(preview!=null)preview.Assemble(sprites,flags,fixedTerraces,forest,name,input);

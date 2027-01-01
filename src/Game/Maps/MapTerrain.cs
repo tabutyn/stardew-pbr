@@ -10,6 +10,9 @@ internal static partial class MapTerrain
     internal static xTile.Tiles.Tile? FirstFrame(xTile.Tiles.Tile? tile)=>
         tile is xTile.Tiles.AnimatedTile animation && animation.TileFrames.Length>0?animation.TileFrames[0]:tile;
 
+    internal static bool WetBack(string layer,xTile.Tiles.Tile? tile)=>layer=="Back" && tile!=null &&
+        (tile.Properties.ContainsKey("Water") || tile.TileIndexProperties.ContainsKey("Water"));
+
     internal static bool CalderaFloor(xTile.Tiles.Tile? tile)=>FirstFrame(tile) is { } frame &&
         CalderaArt.LavaFloor(frame.TileSheet.ImageSource,frame.TileIndex,frame.TileSheet.SheetWidth);
 
@@ -21,24 +24,6 @@ internal static partial class MapTerrain
         tile?.TileSheet is {SheetWidth:25} sheet &&
         Path.GetFileNameWithoutExtension(sheet.ImageSource.Replace((char)92,'/'))
             .EndsWith("outdoorsTileSheet",StringComparison.OrdinalIgnoreCase)?tile.TileIndex:-1;
-
-    // This native rock cheek remains visible above the bush. The lower
-    // two rock tiles are replaced by its three-layer atlas drawing.
-    static bool TimberStairCheek(xTile.Layers.Layer back,xTile.Layers.Layer? buildings,
-        xTile.Layers.Layer? front,int x,int y)
-    {
-        var paint=Cell(buildings,x,y);
-        if(paint is not {TileIndex:1370,TileSheet:{SheetWidth:32} sheet} ||
-            !IslandArt.IsSheet(sheet.ImageSource))return false;
-        int Above(int col,int row)=>Stone(Cell(buildings,col,row));
-        int Mask(int row)=>Cell(buildings,x,row) is { } tile && tile.TileSheet==sheet?tile.TileIndex:-1;
-        if((Mask(y-2),Mask(y-1),Mask(y))!=(1306,1338,1370) ||
-            (Above(x,y-4),Above(x,y-3),Stone(Cell(front,x,y-2)))!=(441,466,491) ||
-            Above(x-3,y-1)!=544)return false;
-        for(int row=y-5;row<=y-2;row++)
-            if(Stone(Cell(back,x-2,row))!=338 || Stone(Cell(back,x-1,row))!=312)return false;
-        return Stone(Cell(back,x-2,y-1))==537 && Stone(Cell(back,x-1,y-1))==537;
-    }
 
     static int TentFoot(xTile.Layers.Layer buildings,xTile.Layers.Layer? front,int x,int y)
     {
@@ -59,7 +44,7 @@ internal static partial class MapTerrain
     internal sealed record Source(xTile.Map Map,string Name,string NameOrUniqueName,string? Asset,
         Func<int,int,bool> Water,Func<Microsoft.Xna.Framework.Vector2,bool> Passable,
         bool IsFarm=false,bool Hilltop=false,bool IslandNorth=false,bool IslandSouth=false,
-        bool IslandWest=false,bool Volcano=false,int? FarmType=null)
+        bool Volcano=false,int? FarmType=null)
     {
         // SMAPI supplies the actual farm type, including replaced assets.
         // Detached maps carry the stock asset key in place of a save.
@@ -132,9 +117,7 @@ internal static partial class MapTerrain
         bool riverlandNorth=riverland && RiverlandRims.NorthSite(WallTile);
         if(back!=null)
         {
-            if(location.IslandWest)
-                walkPlan=IslandTimber.Measure(back.LayerWidth,back.LayerHeight,BackTile,WallTile,DryWalk,IslandFoot);
-            else if(beachFarm)
+            if(beachFarm)
                 walkPlan=BeachFarmWalk.Measure(back.LayerWidth,back.LayerHeight,BeachBoard,BackTile,BeachSand,WallTile,DryWalk);
             else if(farmMap!=null)
                 farmBasin=FarmWalkBasins.Measure(farmMap,back.LayerWidth,back.LayerHeight,BackTile,WallTile,DryWalk);
@@ -146,7 +129,7 @@ internal static partial class MapTerrain
         int BeachSand(int x,int y)=>Cell(back,x,y) is {TileSheet:{SheetWidth:32} sheet} cell &&
             Path.GetFileNameWithoutExtension(sheet.ImageSource.Replace((char)92,'/'))
                 .EndsWith("island_tilesheet_1",StringComparison.OrdinalIgnoreCase)?cell.TileIndex:-1;
-        int IslandFoot(int x,int y)
+        int CliffAtFoot(int x,int y)
         {
             int foot=WallTile(x,y);
             return y>=2 && Terrain.CliffStack(foot,WallTile(x,y-1),WallTile(x,y-2),WallTile(x,y-3))?foot:0;
@@ -160,7 +143,7 @@ internal static partial class MapTerrain
                 floor.Properties.ContainsKey("StardewPBR.Material") || upper?.Properties.ContainsKey("StardewPBR.Material")==true ||
                 floor.Properties.ContainsKey("StardewPBR.Deck") || upper?.Properties.ContainsKey("StardewPBR.Deck")==true)
                 return false;
-            return IslandFoot(x,y)==0 && location.Passable(new Microsoft.Xna.Framework.Vector2(x,y));
+            return CliffAtFoot(x,y)==0 && location.Passable(new Microsoft.Xna.Framework.Vector2(x,y));
         }
         int invalid=0;
         bool desert=buildings!=null && map.TileSheets.Any(sheet=>DesertCliff.Sheet(sheet.ImageSource));
@@ -196,19 +179,6 @@ internal static partial class MapTerrain
         bool southeast=siteName=="IslandSouthEast" && back!=null &&
             back.LayerWidth*16==IslandSoutheastCliffs.Width && back.LayerHeight*16==IslandSoutheastCliffs.Height &&
             IslandSoutheastCliffs.Native(IslandStone,(x,y)=>IslandEastTile(always,x,y));
-        bool secretGrove=siteName=="IslandSecret" && SecretGrove.Native(IslandStone,(x,y)=>Stone(Cell(back,x,y)));
-        bool groveEast=secretGrove && SecretGrove.EastSite(IslandStone,BackTile);
-        short[]? groveFloor=groveEast && back!=null?
-            FarmWalkBasins.Flood(back.LayerWidth,back.LayerHeight,(30,51),GroveFloor):null;
-        bool GroveFloor(int x,int y)
-        {
-            var soil=Cell(back,x,y);
-            var upper=Cell(buildings,x,y);
-            return soil!=null && !location.Water(x,y) && !AuthoredSurface(soil) &&
-                !AuthoredSurface(upper) && SecretGrove.ConnectedFloor(x,y) &&
-                Stone(soil) is not (312 or 313 or 322 or 338 or 339 or 347 or 397 or 736 or 737 or 752 or 753) &&
-                location.Passable(new Microsoft.Xna.Framework.Vector2(x,y));
-        }
         int IslandSand(int x,int y)=>Cell(back,x,y) is {TileSheet:{SheetWidth:32} sheet} cell &&
             IslandArt.IsSheet(sheet.ImageSource)?cell.TileIndex:-1;
         bool islandSouthSteps=islandSouth && IslandSouthSteps.Native(IslandSand,IslandStone);
@@ -252,11 +222,6 @@ internal static partial class MapTerrain
         bool sandCrossing=islandTrailReturn && IslandSandCrossing.Native(IslandSand,
             (x,y)=>location.Passable(new Microsoft.Xna.Framework.Vector2(x,y)));
         bool eastApron=islandNorth && IslandApron.Matches(IslandStone,IslandSand);
-        bool westIsland=islandNorth && IslandWestLanding.Matches(
-            (x,y)=>Stone(Cell(back,x,y)),
-            (x,y)=>Cell(buildings,x,y)!=null?IslandStone(x,y):Stone(Cell(always,x,y)),
-            (x,y)=>(Cell(buildings,x,y)??Cell(always,x,y)) is {TileSheet:{SheetWidth:32} sheet} cell &&
-                IslandArt.IsSheet(sheet.ImageSource)?cell.TileIndex:-1);
         bool mine=siteName=="Mountain";
         bool mineWall=mine && MinePortal.NativeWall(
             (x,y)=>Stone(Cell(buildings,x,y)??Cell(front,x,y)??Cell(back,x,y)),(x,y)=>Stone(Cell(back,x,y)));
@@ -444,8 +409,7 @@ internal static partial class MapTerrain
                 foot=TentFoot(buildings,front,x,y);
                 tentOpening=foot!=0 && top==null;
             }
-            bool hiddenCheek=foot==0 && islandNorth && top?.TileIndex==1370 && !water && !deck &&
-                material==null && !surfaceZ.HasValue && TimberStairCheek(back,buildings,always,x,y);
+
             byte arch=0;
             if(y>=3 && buildings!=null && x<buildings.LayerWidth && y<buildings.LayerHeight)
             {
@@ -553,7 +517,7 @@ internal static partial class MapTerrain
             int northBank=water && !deck && surfaceZ==null && y>0 && !location.Water(x,y-1) &&
                 material==null && waterZ==null?FirstStone(x,y):0;
             int mapIndex=y*back.LayerWidth+x;
-            short? nativeWalk=(farmBasin??groveFloor)?[mapIndex] is >=0 and short datum?datum:null;
+            short? nativeWalk=farmBasin?[mapIndex] is >=0 and short datum?datum:null;
             WalkLevels.NativeStair? nativeStair=null;
             WalkLevels.Grade? nativeGrade=islandSouthSteps && nativeCliff?IslandSouthSteps.At(x,y):null;
             if(wizardLoft && dry)
@@ -593,16 +557,12 @@ internal static partial class MapTerrain
             tiles[localY*columns+localX]=new(water||deck,deck,surfaceZ,
                 waterZ,material,foot,stair,walkable,outdoor?Side(top!.TileIndex):0,taper,rim,arch,
                 tentOpening && walkable || mineOpening || islandCavern && dry && walkable && IslandCavern.Mouth(x,y),
-                Section.Resolve(x,y,tunnelSide,desertToe,desertGrade,desertNorth,desertSouth,desertMesa),desertRim,hiddenCheek,
-
+                Section.Resolve(x,y,tunnelSide,desertToe,desertGrade,desertNorth,desertSouth,desertMesa),desertRim,
                 EastApron:eastApron && dry && IslandApron.Covers(x,y),
                 TreehouseTread:treehouseTread,OrbitBackdrop:orbitBackdrop && !treehouseWall,
                 TreehouseLong:longStair && treehouseTread,TreehouseWall:treehouseWall,GorgeBed:gorgeBed,QuarryLanding:quarryLanding,WestGorgeLanding:westLanding,
-                IslandWestLanding:westIsland && dry && IslandWestLanding.Covers(x,y),MineCeiling:mineOpening,
+                MineCeiling:mineOpening,
                 BeachPier:beachPier && deck,SewerChannel:sewerChannel,
-                GroveTerrace:secretGrove && SecretGrove.Covers(x,y) || groveEast && SecretGrove.CoversEast(x,y),
-                GroveEastShelf:groveEast && SecretGrove.CoversEast(x,y),
-                GroveSand:secretGrove && SecretGrove.Sand(x,y,IslandSand(x,y)),
                 HilltopCreek:hilltopCreek && (x is >=10 and <=32 && y is >=28 and <=37 ||
                     x==31 && y==39 && WallTile(x,y)==444),
                 GorgeSpur:gorgeSpur && x is >=87 and <=94 && y is >=27 and <=40,
@@ -637,7 +597,7 @@ internal static partial class MapTerrain
                 NorthBank:ShoreCap.NorthBank(northBank)?northBank:0,Molten:molten && !water,
                 NativeWalk:nativeWalk,NativeGrade:nativeGrade,NativeStair:nativeStair,
                 RiverlandRim:RiverlandRims.Tile(x,y,riverlandWest,riverlandNorth),
-                NativeFlat:(farmBasin!=null || groveFloor!=null) && nativeWalk==0,
+                NativeFlat:farmBasin!=null && nativeWalk==0,
                 WildernessRim:wilderness && farmBasin!=null && FarmWalkBasins.RimTile(x,y),
                 WildernessPerimeter:nativeCliff && wildernessPerimeter && WildernessPerimeter.CoversTile(x,y),
                 TownStoneDeck:townDeck && deck,

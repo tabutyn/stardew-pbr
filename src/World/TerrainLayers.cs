@@ -28,6 +28,10 @@ internal sealed partial class TerrainSpriteMap
     // real Back paint on the approach and under a layered lip.
     internal SpriteLayer? LandingPaint(SpriteLandscape land,int x,int y,int start,float z)
     {
+        // A concealed bank can start precisely on a row boundary.
+        // Select the wet field behind it, never the overlying lawn.
+        if(start>0 && land.At(x,start).Mount>z+.01f && Math.Abs(land.At(x,start-1).Mount-z)<.01f &&
+            BackFloor(x,start-1) is {Source.Water:true} water)return water;
         if(y>start && land.At(x,y).Mount>z+.01f &&
             BackFloor(x,start) is { } lower)return lower;
         return BackFloor(x,y);
@@ -272,7 +276,7 @@ internal sealed partial class SpriteLandscape
             void Add(SpriteLayer layer,bool primary,bool shoulder=false)
             {
                 bool flight=!layer.Tile.Barrier && stair.HasValue &&
-                    (rim || layer.Tile.Kind==ReliefKind.Flight);
+                    (rim || layer.Tile.Kind==ReliefKind.Flight || y*16<stair.Value.Top && stairEnds.ContainsKey(i));
                 // A covered return has one physical section. Keep backing
                 // pixels on that section with their own layer and material.
                 var body=span?placement.Asset:layer.Tile;
@@ -300,7 +304,7 @@ internal sealed partial class SpriteLandscape
                     if(body.Barrier || shoulder)continue;
                     if(flight && shelf)
                     {
-                        float z=stair!.Value.Shelf-seat;
+                        float z=placement.Mount+placement.Asset.Maximum-seat;
                         samples[pixel]=new(z,z,z,z);
                     }
                     else if(flight)samples[pixel]=stair!.Value.Surface(x*16+u,y*16+v,seat);
@@ -359,6 +363,9 @@ internal sealed partial class SpriteLandscape
                 // Follow the actual side until it turns. The two ends
                 // need not be paired or within a fixed number of rows.
                 bool started=false;
+                // End stones can run past the first tread to a higher
+                // crest. Follow their actual upper socket to the cap.
+                int first=SideHead(s,x,dx);
                 for(int y=s.SideEnd-1;y>=0;y--)
                 {
                     int i=y*Width+x;
@@ -368,7 +375,7 @@ internal sealed partial class SpriteLandscape
                         // The head can begin on the first tread while
                         // the matching cap projects one tile farther up.
                         // Only accept a cap pointing into the same corner.
-                        if(started || y<s.Y || y==s.Y && (y==0 ||
+                        if(started || y<first || y==first && (y==0 ||
                             grid[i-Width].Asset is not {Kind:ReliefKind.Cap,Boundary:{ } cap} ||
                             cap.North!=port))break;
                         continue;
@@ -378,9 +385,9 @@ internal sealed partial class SpriteLandscape
                     // A long side without a rear turn can belong to a
                     // different terrace farther uphill. Only lock the
                     // extra rows once we have found the matching corner.
-                    if(y>=s.Y || corner)
+                    if(y>=first || corner)
                     {
-                        int end=corner?Math.Max(y,s.Y-1):y;
+                        int end=corner?Math.Max(y,first-1):y;
                         for(int row=y;row<=end;row++)
                         {
                             stairReturns[row*Width+x]=j;
@@ -400,7 +407,16 @@ internal sealed partial class SpriteLandscape
                             break;
                         }
                         stairReturns[k]=j;
-                        lip=next.Exit(dx);
+                        // At an inside bend the lip can continue up
+                        // another course before turning outward.
+                        for(int n=k-Width;next.North>=0 && n>=0 && !stairReturns.ContainsKey(n);n-=Width)
+                        {
+                            if(grid[n].Asset?.Boundary is not { } up || up.South!=next.North)break;
+                            next=up;
+                            if(next.Turn){ends.Add((n,j));break;}
+                            stairReturns[n]=j;
+                        }
+                        lip=next.Turn?-1:next.Exit(dx);
                     }
                     break;
                 }
@@ -434,6 +450,7 @@ internal sealed partial class SpriteLandscape
 
     Stair? AdjacentFlight(int x,int y)
     {
+        if(stairEnds.TryGetValue(y*Width+x,out var end))return flights[end.Index];
         foreach(var s in flights)
             if((x*16==s.X-16 || x*16==s.X+s.Width) && y*16<s.Bottom && (y+1)*16>s.Top)return s;
         return null;

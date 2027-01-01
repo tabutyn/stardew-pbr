@@ -53,6 +53,27 @@ internal sealed partial class Capture
 
     readonly Dictionary<(int X,int Y),int> calderaCrown=new();
 
+    readonly List<(int Foot,CliffDraw[] Layers)> vineDraws=new();
+
+    void ReadVineRelief(xTile.Layers.Layer rock,int x,int y,int foot,Func<xTile.Tiles.TileSheet,Atlas> read)
+    {
+        var layers=new CliffDraw[4];
+        for(int row=0;row<layers.Length;row++)
+        {
+            var tile=rock.Tiles[x,y-3+row]!;
+            var sheet=read(tile.TileSheet);
+            int id=tile.TileIndex;
+            if(sheet.Art==null || sheet.Width!=tile.TileSheet.SheetWidth*16 ||
+                id<0 || id/tile.TileSheet.SheetWidth>=sheet.Height/16)
+            {
+                profiles.VineWall(foot);
+                return;
+            }
+            layers[row]=new(sheet,id,row is 1 or 2);
+        }
+        vineDraws.Add((foot,layers));
+    }
+
     void ReadCalderaCrown(xTile.Layers.Layer walls,Func<xTile.Tiles.TileSheet,Atlas> read)
     {
         if(locationName!="Caldera" || walls.LayerWidth!=48 || walls.LayerHeight!=48 ||
@@ -147,7 +168,6 @@ internal sealed partial class Capture
         flows.ReadStreamFall(front,always,Sheet);
         if(terrainSprites.UsesAssets && !terrainSprites.Mixed)return;
         ReadCalderaCrown(layer,Sheet);
-        ReadGroveCliffs(layer,front,Sheet);
         ReadMountainTrailCliffs(layer,location.Map.GetLayer("Back"),front,Sheet);
         ReadNativeCliffTurns(layer,location.Map.GetLayer("Back"),Sheet);
         var forest=ReadSewerCliff(layer,front,location.Map.GetLayer("Back"),Sheet);
@@ -565,7 +585,11 @@ internal sealed partial class Capture
     void FitCliffs()
     {
         if(terrainSprites.UsesAssets && !terrainSprites.Mixed)return;
-        FitGroveCliffs();
+        foreach(var (foot,layers) in vineDraws)
+        {
+            uint TurfInk(int id,int x,int y)=>new CliffDraw(layers[0].Sheet,id,false).Ink(x,y).Ink;
+            profiles.VineWall(foot,new(16,64,(x,y)=>layers[y/16].Ink(x,y%16),CliffProfile.TurfPalette(TurfInk)));
+        }
         FitMountainTrailCliffArt();
         FitNativeCliffArt();
         FitSewerCliffArt();

@@ -83,14 +83,6 @@ internal sealed partial class Terrain
                 returnTiles.Add(y/16*columns+left/16);
                 for(int x=left;x<right;x++)
                 {
-                    // The local terrace contour includes its painted
-                    // edge, even when this side's foot leaves the crop.
-                    int col=x+area.X,row=y+area.Y;
-                    var tile=Tile(x,y);
-                    if(tile.GroveTerrace && (SecretGrove.At(col+.5f,row+.5f,tile.GroveEastShelf)!=SecretGrove.Band.None ||
-                        art.GroveCliffRelief!=null &&
-                            SecretGrove.NearbyBand(col,row,art.GroveEastReturn,tile.GroveEastShelf)!=SecretGrove.Band.None))
-                        continue;
                     int u=profile.GrassEast?right-1-x:x-left;
                     bool grass=u+.5f<=profile.GrassWidth;
                     float a=grass?high:front[y-start],b=grass?high:front[y-start+1];

@@ -156,6 +156,9 @@ internal static class SpriteWorldChecks
         IndependentLayers(check);
         CrestOwnership(check);
         StairCorners(check);
+        RepeatedStones(check);
+        TimberVault(check);
+        TieredBank(check);
         ExtendedStairs(check);
         int total=StairVisit.Stops.Length;
         check(StairVisit.Next(-1,false)==0 && StairVisit.Next(-1,true)==total-1 &&
@@ -457,6 +460,172 @@ internal static class SpriteWorldChecks
             for(int x=0;x<128;x++)
                 if(orbit.SurfaceAt(x,y)==null)holes++;
             check(holes==0,$"Town landing and tread sides at yaw {yaw} have {holes} gaps");
+        }
+    }
+
+    // A full extra row before the boards, repeated middle stones,
+    // and a change of sheet midway down the east side.
+    static void TimberVault(Action<bool,string> check)
+    {
+        const string island="island_tilesheet_1";
+        foreach(int offset in new[]{0,4})
+        {
+            int cols=14+offset,rows=14+offset;
+            var b=new TerrainSpriteMap.Builder(cols,rows,TerrainLayout.Outdoor);
+            int[] west={438,444,469,494,519,544},east={439,416,441,466,491,1338,1370};
+            for(int i=0;i<rows;i++)
+            for(int j=0;j<cols;j++)
+            {
+                int x=j-offset,y=i-offset;
+                bool tread=x is 4 or 5 && y is >=5 and <9;
+                bool entrance=x is 7 or 8 && y is 9 or 10;
+                int floor=entrance?1339+(x-7)+(y-9)*32:tread?x==4?338:312:175;
+                b.Add(j,i,new(entrance?island:Rock,"Back",floor,TerrainRole.Ground),sample:(_,_)=>0xff654321);
+                int stone=x switch {
+                    3 when y is >=4 and <10=>west[y-4],
+                    6 when y is >=4 and <11=>east[y-4],
+                    >=7 and <=9 when y==7=>2017+x-7,
+                    >=7 and <=9 when y==8=>1307+x-7,
+                    9 when y is 9 or 10=>1341+(y-9)*32,
+                    <3 when y is >=6 and <10=>467+25*(y-6),
+                    >9 when y is >=7 and <11=>467+25*(y-7),
+                    _=>-1
+                };
+                if(stone<0)continue;
+                b.Add(j,i,new(stone>=1300?island:Rock,x is 7 or 8?"AlwaysFront":"Buildings",stone,TerrainRole.Wall),
+                    sample:(u,v)=>stone==1307 && u>11 && v>=13?0u:0xff987654);
+            }
+            var map=b.Finish();
+            var f=Slice(map,offset,offset,14,14);
+            f.Tiles![14+11]=new(false,SurfaceZ:13);
+            var scene=new Scene(f);
+            var land=scene.Terrain!;
+            var steps=land.Landscape!.Flights.ToArray().Single();
+            var shift=16*offset;
+            check(steps.X==64+shift && steps.Top==80+shift && steps.Bottom==144+shift &&
+                land.Support(40,96)==SpriteTile.Rise && land.Support(11*16+4,24)==13,
+                "a translated timber terrace and a custom ground datum keep independent support");
+            check(Enumerable.Range(80,64).All(y=>land.Height(y*f.Width+72)==land.Height(y*f.Width+88) &&
+                    Math.Abs(land.Height(y*f.Width+72)-steps.Surface(72+shift,y+shift).Center)<.001f) &&
+                land.Support(72,144)==steps.Low,"both painted treads and the landing share one physical stair");
+            check(land.Support(120,162)==steps.Low && land.Support(136,162)==steps.Low &&
+                land.Height(134*f.Width+119)>steps.Low+24 && land.Height(136*f.Width+137)>steps.Low+24 &&
+                land.Height(150*f.Width+104)>steps.Low && land.Height(150*f.Width+152)>steps.Low,
+                "the recessed floor remains open under the two lintels and between the stone jambs");
+            var crop=Slice(map,offset+2,offset+6,9,6);
+            var cut=new Terrain(crop,crop.Tiles!);
+            check(Enumerable.Range(0,crop.Owner.Length).All(i=>Math.Abs(cut.Height(i)-
+                land.Height((i/crop.Width+96)*f.Width+i%crop.Width+32))<.001f),
+                "cropping away the stair head preserves the tread, arch and stone profile");
+            var survey=new Survey(f.Width,f.Height,new(0,45),false,new uint[f.Width*f.Height],null,
+                OrbitLens.FromGame(f.Width,f.Height,Vector2.Zero,new(80,128,0)),Survey.Prepare(scene));
+            survey.Draw(scene);
+            check(Enumerable.Range(80,64).All(y=>Enumerable.Range(64,32).All(x=>
+                survey.SurfaceAt(x,y) is Vector3 hit && Vector3.Distance(hit,scene.Pick(x,y).Point)<.008f)),
+                "every projected timber step agrees with the game camera and picking");
+        }
+        var left=TerrainCatalog.Returns(new(island,1307));
+        var right=TerrainCatalog.Returns(new(island,1308));
+        check(left.Any(f=>f.Normal==Vector3.UnitX) && right.Any(f=>f.Normal==-Vector3.UnitX) &&
+            left.Concat(right).Count(f=>f.Normal==-Vector3.UnitZ)==2 && left.Concat(right).All(f=>f.Normal.Y==0),
+            "the rock arch has two inward jambs and a ceiling without a curtain across the opening");
+    }
+
+    // Three terraces, with a bare timber opening through ordinary wall
+    // middles and a wet boundary interrupted by two pairs of tall plants.
+    static void TieredBank(Action<bool,string> check)
+    {
+        const int w=21,h=26;
+        var b=new TerrainSpriteMap.Builder(w,h,TerrainLayout.Outdoor);
+        for(int y=0;y<h;y++)
+        for(int x=0;x<w;x++)
+        {
+            bool wet=y<3;
+            bool stair=x is 10 or 11 && y is >=7 and <11 or >=13 and <17 or >=19 and <23;
+            b.Add(x,y,new TerrainSprite(Rock,"Back",wet?197:stair?x==10?338:312:175,TerrainRole.Ground)
+                {Water=wet},sample:(_,_)=>wet?0xff003366:0xff00ff00);
+        }
+        void RockAt(int x,int y,int id)=>b.Add(x,y,new(Rock,"Buildings",id,TerrainRole.Wall));
+        RockAt(10,2,413);
+        for(int level=0;level<3;level++)
+        {
+            int left=7-2*level,right=13+2*level,head=7+6*level;
+            int rear=level==0?3:head-6;
+            RockAt(left,rear,437);
+            RockAt(right,rear,389);
+            for(int y=rear+1;y<head-1;y++)
+            {
+                RockAt(left,y,416);
+                RockAt(right,y,419);
+            }
+            if(level>0)
+            {
+                RockAt(left+1,head-6,413);
+                RockAt(right-1,head-6,413);
+            }
+            RockAt(left,head-1,441);
+            RockAt(right,head-1,444);
+            for(int x=left;x<=right;x++)
+            for(int row=0;row<4;row++)
+                if(x!=10 && x!=11)
+                    RockAt(x,head+row,x==12 && row==3?442:(x==left?466:x==right?469:467)+25*row);
+        }
+        var map=b.Finish();
+        var land=map.Landscape!;
+        int rise=SpriteTile.Rise;
+        check(land.Flights.ToArray().Select(s=>s.Low).SequenceEqual(new[]{2*rise,rise,0}) &&
+            land.At(10,2).Asset?.Maximum==3*rise && land.At(10,2).Mount==0,
+            "a submerged path around a grass terrace cannot erase a flight or shorten its rear stone");
+        check(land.RearBanks.Select(p=>p.X).SequenceEqual(new[]{8,9,11,12}) &&
+            land.RearBanks.All(p=>p.Z==0 && SpriteTile.Get(p.Model).Maximum==3*rise) &&
+            map.LandingPaint(land,8,4,3,.00001f)?.Color(0)==0xff003366,
+            "interrupted rear sockets share the submerged bed and preserve the low-side material");
+        check(new[]{10,12}.All(x=>land.Corners.Any(p=>p.X==x*16 && p.Y==7*16+3*rise &&
+            p.Z==3*rise && p.Side==(x==10?1:-1))),
+            "both cut stair cheeks seat at the upper edge even with a tapered foot");
+    }
+
+    static void RepeatedStones(Action<bool,string> check)
+    {
+        foreach(int offset in new[]{0,3})
+        {
+            int cols=9+offset,rows=15+offset,left=3+offset,first=5+offset;
+            var b=new TerrainSpriteMap.Builder(cols,rows,TerrainLayout.Outdoor);
+            int[] west={438,444,469,494,519,494,519,519,544};
+            int[] east={439,441,466,491,54,54,54,516,541};
+            for(int x=0;x<cols;x++)
+            for(int y=0;y<rows;y++)
+            {
+                int k=y-first+3;
+                int path=x>=left-1 && x<=left+2 && k>=3 && k<8?338:175;
+                b.Add(x,y,new(Rock,"Back",path,TerrainRole.Ground),sample:(_,_)=>0xff987654);
+                if(k<0 || k>=west.Length || x!=left-1 && x!=left+2)continue;
+                bool outside=x==left-1;
+                int id=outside?west[k]:east[k];
+                b.Add(x,y,new(id==54?Wood:Rock,"Buildings",id,TerrainRole.Ground),
+                    sample:(u,v)=>(outside?u>10:u<5)?0u:0xff786755);
+            }
+            var map=b.Finish();
+            var world=map.Landscape!;
+            var run=world.Flights[0];
+            int high=run.Low+104;
+            foreach(int x in new[]{left-1,left+2})
+            {
+                int y=first-3;
+                bool seated=world.ReturnAt(x,y)==run && world.ReturnAt(x,y+1)==run;
+                float z=high;
+                for(int row=y+1;row<=first+5;row++)
+                {
+                    var p=world.At(x,row);
+                    seated&=p.Asset!=null && p.Mount+p.Asset.Top==z;
+                    z=p.Mount+p.Asset!.Bottom;
+                }
+                check(seated && z==run.Low,$"stair cheek at {x},{y} seats each middle on the next stone up to the high turn");
+            }
+            var scene=new Scene(Slice(map,left-1,first-3,4,9));
+            check(ConnectedCourseChecks.CatalogSides(scene) && world.Ends.Any(p=>p.X==left+2 &&
+                p.Y==first+1 && p.Stone.Side==-1 && p.Stone.X==(left+2)*16+1),
+                $"offset {offset} keeps the second-sheet return in the shared terrain mesh");
         }
     }
 
