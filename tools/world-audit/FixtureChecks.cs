@@ -84,6 +84,8 @@ internal static class FixtureChecks
                 }
                 if(supported)contact++;
             }
+            if(contact==0 && Builder.Room(s.Design)?.Tabletop==true)
+                throw new InvalidDataException($"No supporting surface for {site}");
             string Describe(int owner)=>world.RoomParts.TryGetValue(owner,out var part)
                 ?$"{part.Role}#{part.Asset.Key.Tile}@{part.X},{part.Y}"
                 :scene.Proxies[owner].Art.Design.ToString();

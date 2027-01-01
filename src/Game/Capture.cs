@@ -2271,6 +2271,7 @@ internal sealed partial class Capture
             {
                 var paintedSite=mapBuildings.Paint(building,region,tex.Art!,tex.Width,stationInk);
                 world.Paint[id]=shape=paintedSite.Art;
+                MapBuildings.BindPaint(world,id,building.Design,shape);
                 silhouettes[id]=paintedSite.Bounds;
                 if(mapBuildings.TownFenceTiles(building) is { } stamps)world.TownFenceStamps[id]=stamps;
             }

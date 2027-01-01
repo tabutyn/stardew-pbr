@@ -168,6 +168,8 @@ internal enum Design
     KitchenHutch,
     RoomCupboard, RoomDrawers, RoomRange, RoomSink, RoomFridge, RoomDishRack,
     RoomCanisters, RoomPlate, RoomMug, RoomNightstand, RoomRadio, RoomSprout, RoomLamp, RoomWasteBin,
+    RoomPineBookcase, RoomTallPineBookcase, RoomOakBookcase, RoomAmberBooks, RoomRedBooks, RoomGreenVolume,
+    RoomArcaneBooks, RoomElixirs, RoomBlueBottles, RoomFlask, RoomRedPlanter, RoomLetter,
 }
 
 internal static class Designs

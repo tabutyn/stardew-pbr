@@ -1350,7 +1350,9 @@ internal sealed partial class Survey : WorldPrimitives
                         if(paint && !artAngle && owner>=0 && scene.Frame.World.Bookcases.TryGetValue(owner,out var shelves))
                         {
                             var proxy=scene.Proxies[owner];
-                            shelfInk=shelves.Sample(p-new Vector3(proxy.Art.X,proxy.Front+foundation,foundation),normal);
+                            var local=p-new Vector3(proxy.Art.X,proxy.Front+foundation,foundation);
+                            if(fixtureUV.X!=0)local=local with {X=local.X*fixtureUV.X+fixtureUV.Z,Y=local.Y*fixtureUV.Y+fixtureUV.W};
+                            shelfInk=shelves.Sample(local,normal);
                         }
                         if(paint && !artAngle && owner>=0 && scene.Frame.World.Dressers.TryGetValue(owner,out var cabinet))
                         {

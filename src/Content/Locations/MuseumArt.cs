@@ -19,10 +19,6 @@ internal static class MuseumArt
     };
     internal static readonly Site[] Fixtures=
     {
-        new(Design.MapMuseumBookcase,9,1,5,4),
-        new(Design.MapMuseumBookcase,15,1,7,4),
-        new(Design.MapMuseumBookcase,10,5,4,4),
-        new(Design.MapMuseumBookcase,16,6,6,3),
         new(Design.MapMuseumFireplace,43,0,2,5),
         new(Design.MapMuseumReadingTable,17,9,3,3),
         new(Design.MapMuseumStudyDesk,9,14,2,2),

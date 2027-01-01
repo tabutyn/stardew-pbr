@@ -88,9 +88,6 @@ internal static class WizardRoomArt
     {
         new(Design.MapWizardRoomShelf,2,1,2,2,new[]{532,533,564,565},Array.Empty<int>()),
         new(Design.MapWizardRoomBottles,4,1,2,1,new[]{1423,1424},Array.Empty<int>()),
-        new(Design.MapWizardRoomShelf,2,3,2,2,new[]{579,580,643,644,833},new[]{23}),
-        new(Design.MapWizardRoomShelf,5,2,2,3,new[]{579,580,611,612,643,644,707},Array.Empty<int>()),
-        new(Design.MapWizardRoomShelf,7,1,5,4,new[]{579,580,611,612,640,643,644,672,673,704,770,833},new[]{55,87}),
         new(Design.MapWizardRoomRack,1,2,1,6,new[]{431,433,674,736,768,800,834,864},Array.Empty<int>()),
         new(Design.MapWizardRoomRack,12,2,1,6,new[]{334,675,736,768,800,832,864},Array.Empty<int>()),
         new(Design.MapWizardRoomCauldron,2,19,3,3,new[]{1210,1211,1212,1213,1242,1243,1244,1245,1274,1275,1276,1277},Array.Empty<int>()),

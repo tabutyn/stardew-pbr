@@ -7,11 +7,13 @@ internal sealed partial class Builder
     internal delegate Structure? RoomFit(Sprite sprite,Cutout art,byte[] mask);
     internal sealed record RoomProfile(Design Id,int Width,int Height,int Depth,Action<Builder> Template,
         RoomFit? Fit=null,Func<int,bool,bool>? Tile=null,bool Raised=false,bool Appliance=false,
-        int TownTile=-1,int Lift=0,int Surface=0,bool Tabletop=false)
+        RoomKey? Origin=null,int Lift=0,int Surface=0,bool Tabletop=false,
+        int[]? Pattern=null,BookcaseLayout? Shelf=null)
     {
         internal bool Saloon=>Tile!=null;
-        internal bool Shared=>TownTile>=0;
-        internal int Stamp(int x,int y)=>TownTile+x+32*y;
+        internal bool Shared=>Origin!=null;
+        internal int Stamp(int x,int y)=>Pattern!=null?Pattern[y*(Width/16)+x]:
+            Origin!.Value.Tile+x+Origin.Value.Columns*y;
         internal Structure? FitPaint(Sprite sprite,Cutout art,byte[] mask)=>
             sprite.Width==Width && sprite.Height==Height?Fit?.Invoke(sprite,art,mask):null;
     }
@@ -24,7 +26,70 @@ internal sealed partial class Builder
             (s,art,mask)=>FitManorFixture(s,mask,(x,y)=>art.Pixel(s.X+x,s.Y+y)));
 
     static RoomProfile Town(Design design,int first,int width,int rows,int depth,Action<Builder> build,int lift=0,int surface=0,bool tabletop=false)=>
-        new(design,width*16,rows*16,depth,build,Raised:true,TownTile:first,Lift:lift,Surface:surface,Tabletop:tabletop);
+        new(design,width*16,rows*16,depth,build,Raised:true,Origin:new("towninterior",32,first),Lift:lift,Surface:surface,Tabletop:tabletop);
+
+    // The crown, spine openings and feet repeat horizontally. The
+    // actual number of shelves comes from the courses between the ends.
+    internal static BookcaseLayout LibraryLayout(int width,int height,int depth)
+    {
+        var bays=new List<int>();
+        if(depth==8)bays.AddRange(new[]{11,16});
+        for(int y=16;y<height-16;y+=16)
+        {
+            bays.AddRange(new[]{y+2,y+9,y+11,y+16==height-16?y+18:y+16});
+        }
+        bays.AddRange(new[]{height-12,height-6});
+        return new(width,height,depth,3,width-3,bays.ToArray(),Library:true);
+    }
+
+    static RoomProfile Library(Design design,int first,bool tall=false)
+    {
+        int height=tall?64:48,depth=first==577?8:14;
+        var layout=LibraryLayout(32,height,depth);
+        return new(design,32,height,depth+1,b=>b.LibraryCase(layout),Raised:true,
+            Origin:new("towninterior",32,first),Shelf:layout,Surface:height-depth-1,
+            Pattern:tall?new[]{first,first+1,first+32,first+33,first+32,first+33,first+64,first+65}:null);
+    }
+
+    // A continuous cabinet can have additional bays. Validate both
+    // end pieces, every interior drawing and the complete plinth. Only
+    // the measured column count affects its shape. Keep all the actual
+    // shelf stamps for native paint and member selection.
+    internal static RoomProfile? Shelving(RoomProfile source,Func<int,int,int,bool> has)
+    {
+        if(!has(0,0,579))return null;
+        int w=1;
+        while(has(w,0,640))w++;
+        if(!has(w,0,580))return null;
+        w++;
+        var pattern=new List<int>{579};
+        for(int i=1;i<w-1;i++)pattern.Add(640);
+        pattern.Add(580);
+        int rows=1;
+        while(has(0,rows,611))
+        {
+            pattern.Add(611);
+            for(int x=1;x<w-1;x++)
+            {
+                int tile=has(x,rows,672)?672:has(x,rows,673)?673:has(x,rows,770)?770:
+                    has(x,rows,612)?612:-1;
+                if(tile<0)return null;
+                pattern.Add(tile);
+            }
+            if(!has(w-1,rows,612))return null;
+            pattern.Add(612);
+            rows++;
+        }
+        // A short case can consist of just the top and the foot course.
+        for(int x=0;x<w;x++)
+        {
+            int tile=x==0?643:x==w-1?644:704;
+            if(!has(x,rows,tile))return null;
+            pattern.Add(tile);
+        }
+        int height=16*(rows+1);
+        return source with {Width=w*16,Height=height,Surface=height-source.Depth,Pattern=pattern.ToArray()};
+    }
 
     // ToDictionary rejects a second registration for a design at startup.
     internal static readonly IReadOnlyDictionary<Design,RoomProfile> Rooms=new RoomProfile[]
@@ -74,11 +139,23 @@ internal sealed partial class Builder
         Town(Design.RoomRadio,512,1,1,8,b=>b.Tuner(),tabletop:true),
         Town(Design.RoomLamp,480,1,1,9,b=>b.TableLamp(),tabletop:true),
         Town(Design.RoomSprout,513,1,1,9,b=>b.SaplingPot(),tabletop:true),
-        Town(Design.RoomWasteBin,463,1,2,14,b=>b.WasteBin())
+        Town(Design.RoomWasteBin,463,1,2,14,b=>b.WasteBin()),
+        Library(Design.RoomPineBookcase,577),
+        Library(Design.RoomTallPineBookcase,577,true),
+        Library(Design.RoomOakBookcase,579),
+        Town(Design.RoomAmberBooks,833,1,1,11,b=>b.BookStack(false),tabletop:true),
+        Town(Design.RoomRedBooks,834,1,1,11,b=>b.BookStack(true),tabletop:true),
+        new(Design.RoomGreenVolume,16,16,11,b=>b.OpenVolume(),Raised:true,Origin:new("towninterior_2",32,118),Tabletop:true),
+        new(Design.RoomArcaneBooks,16,16,14,b=>b.SpellBooks(),Raised:true,Origin:new("towninterior_2",32,55),Tabletop:true),
+        new(Design.RoomElixirs,16,16,9,b=>b.CorkBottles(Design.RoomElixirs),Raised:true,Origin:new("towninterior_2",32,87),Tabletop:true),
+        new(Design.RoomBlueBottles,16,16,14,b=>b.CorkBottles(Design.RoomBlueBottles),Raised:true,Origin:new("towninterior_2",32,23),Tabletop:true),
+        Town(Design.RoomFlask,707,1,1,10,b=>b.CorkBottles(Design.RoomFlask),tabletop:true),
+        Town(Design.RoomRedPlanter,334,1,1,13,b=>b.LibraryPalm(),tabletop:true),
+        Town(Design.RoomLetter,649,1,1,14,b=>b.Letter(),tabletop:true)
     }.ToDictionary(profile=>profile.Id);
 
-    internal static readonly IReadOnlyDictionary<int,RoomProfile> TownStamps=Rooms.Values
-        .Where(p=>p.Shared).ToDictionary(p=>p.TownTile);
+    internal static readonly ILookup<RoomKey,RoomProfile> Stamps=Rooms.Values.Where(p=>p.Shared)
+        .OrderByDescending(p=>p.Width*p.Height).ToLookup(p=>p.Origin!.Value);
 
     internal static bool SharedFitting(Design design)=>Room(design)?.Shared==true;
     internal static RoomProfile? Room(Design id)=>Rooms.GetValueOrDefault(id);

@@ -12,14 +12,34 @@ internal static class SaloonChecks
             p.Width>0 && p.Height>0 && p.Depth>0 && Builder.Shell(p.Id)==(p.Width,p.Depth) &&
             p.Template!=null && Builder.RaisedParts(p.Id)==p.Raised),
             "each shared, Saloon and Manor fixture has one stable design, profile and template");
-        check(Builder.TownStamps.Values.All(p=>p.Width%16==0 && p.Height%16==0 &&
-            p.TownTile%32+p.Width/16<=32 && p.Stamp(0,0)==p.TownTile &&
+        Builder.RoomProfile Town(int id)=>Builder.Stamps[new("towninterior",32,id)].Single();
+        check(Builder.Stamps.SelectMany(g=>g).All(p=>p.Width%16==0 && p.Height%16==0 &&
+            p.Origin is { } origin && p.Stamp(0,0)==origin.Tile &&
+            (p.Pattern?.Length==p.Width*p.Height/256 || p.Pattern==null && origin.Tile%origin.Columns+p.Width/16<=origin.Columns) &&
             (!p.Tabletop || p.Surface==0 && p.Lift==0)) &&
-            Builder.TownStamps[530].Stamp(1,1)==563 && Builder.TownStamps[569].Stamp(0,2)==633,
+            Town(530).Stamp(1,1)==563 && Town(569).Stamp(0,2)==633,
             "town furnishing signatures include every column and the last row, regardless of map layer");
+        int[,] library={{579,640,640,580},{611,673,672,612},{611,770,672,612},{643,704,704,644}};
+        bool Member(int x,int y,int tile)=>x<4 && y<4 && library[y,x]==tile;
+        var oak=Town(579);
+        check(Builder.Shelving(oak,Member) is {Width:64,Height:64,Surface:49} shelves &&
+            shelves.Stamp(1,2)==770 && shelves.Stamp(2,3)==704 &&
+            Builder.Shelving(oak,(x,y,t)=>Member(x,y,t) && (x!=2 || y!=3))==null &&
+            Builder.Shelving(oak,(x,y,t)=>Member(x,y,t) && (x!=1 || y!=1))==null,
+            "bookcases measure both end stiles, intermediate shelf stamps and every foot along the base");
+        check(Builder.Shelving(oak,(x,y,t)=>Member(x,y==1?3:y,t)) is {Height:32,Surface:17},
+            "a complete short case supports the items on its top despite having no extra middle rows");
+        var pine=Builder.Stamps[new("towninterior",32,577)].ToArray();
+        check(pine.Length==2 && pine[0].Height==64 && pine[0].Stamp(0,2)==609 && pine[0].Stamp(0,3)==641 &&
+            pine[1].Height==48 && pine[1].Stamp(0,2)==641 && pine[0].Surface==pine[1].Surface+16,
+            "matching pine tops prefer a complete tall case before trying the shorter stack");
+        var layout=Builder.LibraryLayout(64,64,14);
+        var paint=new BookcaseArt(layout,(x,y)=>x<3?0xff000000:0xff123456);
+        check(paint.Bay(14,32)==-1 && paint.Bay(17,48)>=0 && paint.Contents(14,64-2-22) &&
+            paint.Contents(17,64-2-48),"matching spines in a wide case retain depth and repeated shelf boards stay solid");
         Structure Fitting(int id)
         {
-            var p=Builder.TownStamps[id];
+            var p=Town(id);
             return Builder.Make(p.Id,p.Width,p.Height,p.Depth);
         }
         var sink=Fitting(569);
@@ -28,10 +48,10 @@ internal static class SaloonChecks
         var dishes=Fitting(530);
         check(sink.Column(6,10)<sink.Column(1,10) && sink.Column(7,8)>sink.Column(6,10) &&
             sink.Column(1,0)>28 && fridge.Column(6,10)>fridge.Column(11,10) &&
-            cupboard.Column(2,8)==Builder.TownStamps[598].Surface,
+            cupboard.Column(2,8)==Town(598).Surface,
             "the basin is open beneath two wall doors, a bottle stands above the enamel case and the counter carries its overlay");
         check(dishes.Column(2,2)==0 && dishes.Column(5,2)>0 && dishes.Column(30,2)==0 &&
-            Fitting(585).Column(6,4)==Builder.TownStamps[585].Surface && Fitting(463).Column(8,6)<Fitting(463).Column(2,6),
+            Fitting(585).Column(6,4)==Town(585).Surface && Fitting(463).Column(8,6)<Fitting(463).Column(2,6),
             "clear margins on the plate rack, supporting nightstand top and open wastebasket");
         check(SaloonArt.Furniture.All(s=>Builder.Room(s.Model) is { } profile &&
             (profile.Width,profile.Height)==(s.W*16,s.H*16)) &&

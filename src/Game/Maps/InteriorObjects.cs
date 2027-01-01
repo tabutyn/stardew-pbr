@@ -8,6 +8,12 @@ internal sealed partial class MapBuildings
         fixtureLift.TryGetValue(new(model,left,top),out int height)?height:
         WizardBasementWall?WizardRoomArt.BasementFixtureLift(model,bottom):TransportArt.Lift(model);
 
+    internal static void BindPaint(WorldGeometry world,int id,Design design,Cutout art)
+    {
+        if(Builder.Room(design)?.Shelf is { } shelf)
+            world.Bookcases[id]=new(Builder.LibraryLayout(art.Width,art.Height,shelf.Depth),(x,y)=>art.Pixel(art.X-art.Width/2+x,art.Y-art.Height+y));
+    }
+
     // A fitting can be split between Buildings, Front and an upper
     // foreground layer. Its atlas drawing, including every row and column,
     // must survive the map edit. Back alone is never evidence for a prop.
@@ -15,9 +21,12 @@ internal sealed partial class MapBuildings
     {
         var layers=map.Layers.Where(l=>l.Id.StartsWith("Buildings") ||
             TerrainSpriteMap.Foreground(l.Id)).ToArray();
+        var candidates=new Dictionary<Site,(xTile.Tiles.TileSheet Sheet,Builder.RoomProfile Profile)>();
         foreach(var sheet in map.TileSheets)
         {
-            if(sheet.SheetWidth!=32 || !IndoorWall.TrimSheet(sheet.ImageSource))continue;
+            int stride=sheet.SheetWidth;
+            string atlas=IndoorWall.AtlasKey(sheet.ImageSource);
+            if(!Builder.Stamps.Any(g=>g.Key.Columns==stride && g.Key.Sheet==atlas))continue;
             bool Has(int x,int y,int id)
             {
                 foreach(var layer in layers)
@@ -25,43 +34,56 @@ internal sealed partial class MapBuildings
                         layer.Tiles[x,y] is { } t && t.TileSheet==sheet && t.TileIndex==id)return true;
                 return false;
             }
-            var furniture=new List<Site>();
             foreach(var layer in layers)
             for(int y=0;y<layer.LayerHeight;y++)
             for(int x=0;x<layer.LayerWidth;x++)
             {
-                if(layer.Tiles[x,y] is not { } t || t.TileSheet!=sheet ||
-                    !Builder.TownStamps.TryGetValue(t.TileIndex,out var profile))continue;
-                bool Available()
+                if(layer.Tiles[x,y] is not { } t || t.TileSheet!=sheet)continue;
+                bool Available(Builder.RoomProfile profile)
                 {
                     for(int v=0;v<profile.Height/16;v++)
                     for(int u=0;u<profile.Width/16;u++)
                     {
                         int id=profile.Stamp(u,v);
                         if(!Has(x+u,y+v,id) || Match(sheet.ImageSource,x+u,y+v,(x+u)*16,(y+v)*16,
-                            (id%32)*16,(id/32)*16,16,16)!=null)return false;
+                            (id%stride)*16,(id/stride)*16,16,16)!=null)return false;
                     }
                     return true;
                 }
-                if(Available())
-                    furniture.Add(new(profile.Id,x*16,y*16,x*16+profile.Width,y*16+profile.Height));
+                foreach(var source in Builder.Stamps[new(atlas,stride,t.TileIndex)])
+                {
+                    var profile=source.Id==Design.RoomOakBookcase?
+                        Builder.Shelving(source,(u,v,id)=>Has(x+u,y+v,id)):source;
+                    if(profile==null || !Available(profile))continue;
+                    candidates.TryAdd(new(profile.Id,x*16,y*16,x*16+profile.Width,y*16+profile.Height),(sheet,profile));
+                    break;
+                }
             }
+        }
 
-            // Resolve the support before attaching a small overlay. The
-            // same cup may sit on a drawer, counter or table at a different
-            // height. An isolated cup stamp must never create a flying prop.
-            var surfaces=new Dictionary<(int X,int Y),int>();
-            foreach(var site in furniture.Distinct().OrderBy(s=>Builder.Room(s.Design)!.Tabletop))
+        // Supports and their small overlays may come from different
+        // sheets. Resolve complete objects first and give every native
+        // stamp at most one owner, preferring the larger assembly.
+        var surfaces=new Dictionary<(int X,int Y),int>();
+        var claimed=new HashSet<(int X,int Y,RoomKey Source)>();
+        foreach(var (site,(sheet,profile)) in candidates.OrderBy(c=>c.Value.Profile.Tabletop)
+            .ThenByDescending(c=>c.Value.Profile.Width*c.Value.Profile.Height).ThenBy(c=>c.Key.Design))
+        {
+            int lift=profile.Lift;
+            if(profile.Tabletop && !surfaces.TryGetValue((site.Left,site.Top),out lift))continue;
+            IEnumerable<(int,int,RoomKey)> Stamps()
             {
-                var profile=Builder.Room(site.Design)!;
-                int lift=profile.Lift;
-                if(profile.Tabletop && !surfaces.TryGetValue((site.Left,site.Top),out lift))continue;
-                if(profile.Surface>0)
-                    for(int x=site.Left;x<site.Right;x+=16)
-                        surfaces[(x,site.Top)]=profile.Surface+lift;
-                fixtureLift[site.Fixture]=lift;
-                RegisterPart(site,layers,sheet,(u,v,id)=>id==profile.Stamp(u,v));
+                for(int y=0;y<profile.Height/16;y++)
+                for(int x=0;x<profile.Width/16;x++)
+                    yield return (site.Left+x*16,site.Top+y*16,profile.Origin!.Value with {Tile=profile.Stamp(x,y)});
             }
+            if(Stamps().Any(claimed.Contains))continue;
+            claimed.UnionWith(Stamps());
+            if(profile.Surface>0)
+                for(int x=site.Left;x<site.Right;x+=16)
+                    surfaces[(x,site.Top)]=profile.Surface+lift;
+            fixtureLift[site.Fixture]=lift;
+            RegisterPart(site,layers,sheet,(u,v,id)=>id==profile.Stamp(u,v));
         }
     }
 }
