@@ -6,26 +6,40 @@ internal static class ShopRoomChecks
     {
         int ShopWall(int x,int y)=>(x,y) switch
         {
-            (4,18)=>1012,(10,19)=>1018,(15,22)=>1023,(10,29)=>2022,_=>-1
+            (4,18)=>1012,(10,19)=>1018,(15,22)=>1023,_=>-1
         };
-        int ShopFront(int x,int y)=>(x,y) switch{(3,17)=>979,(14,23)=>1862,_=>-1};
+        int ShopFront(int x,int y)=>(x,y) switch{(3,17)=>979,_=>-1};
         int ClinicWall(int x,int y)=>(x,y) switch
         {
             (14,3)=>1035,(21,5)=>1100,(18,13)=>1099,(3,16)=>1005,(19,10)=>1198,_=>-1
         };
         check(ShopRoomArt.StoreNative(ShopWall,ShopFront) &&
-            !ShopRoomArt.StoreNative(ShopWall,(_,_)=>979) &&
+            !ShopRoomArt.StoreNative(ShopWall,(_,_)=>-1) &&
             ShopRoomArt.ClinicNative(ClinicWall,(x,y)=>x==19 && y==8?1134:-1),
             "shop and clinic fixtures require independent authored counter, shelf and ward anchors");
-        check(ShopRoomArt.Tile(Design.MapShopGondola,1959,false) &&
-            !ShopRoomArt.Tile(Design.MapShopGondola,2120,false) &&
+        var shortRack=Builder.Room(Design.RoomShortAisle)!;
+        var full=Builder.Room(Design.RoomLongAisle)!;
+        check(shortRack.Overlay!(0,1,1930) && !shortRack.Overlay(0,2,2120) &&
+            !full.Overlay!(0,11,2054) && full.Overlay(0,10,2053) && full.Overlay(1,10,2082) &&
             !ShopRoomArt.Tile(Design.MapClinicCabinet,743,false) &&
             ShopRoomArt.Tile(Design.MapClinicCabinet,743,true),
-            "shelves and medical storage do not capture floor, trim or unrelated atlas art");
-        var shelf=Builder.Make(Design.MapShopGondola,32,112,86);
-        check(shelf.Column(16,41)>shelf.Column(5,41) && shelf.Column(5,41)>11 &&
-            shelf.Column(26,41)==shelf.Column(5,41) && shelf.SeparateShadowParts,
-            "long display shelves have a central spine and open browsing bays on both sides");
+            "stock labels attach at the correct tier without claiming the display in the next bay");
+        foreach(var rack in new[]{shortRack,full})
+        {
+            int last=rack.Height/16-1;
+            bool Has(int x,int y,int t)=>t==(y==last?2026+x:rack.Stamp(x,y));
+            check(Builder.Stocked(rack,Has)?.Stamp(1,last)==2027 &&
+                Builder.Stocked(rack,(x,y,t)=>y!=3 && Has(x,y,t))==null,
+                "product fronts can change independently but every shelf row must be present");
+            var shelf=Builder.Make(rack.Id,32,rack.Height,rack.Depth);
+            check(shelf.Column(16,41)>shelf.Column(5,41) && shelf.Column(5,41)>11 &&
+                shelf.Column(26,41)==shelf.Column(5,41) && shelf.SeparateShadowParts,
+                "display shelves have a central spine and open browsing bays on both sides");
+        }
+        var bank=Builder.Room(Design.RoomSingleAisle)!;
+        check(bank.Width==16 && bank.Stamp(0,7)==1926 && bank.Stamp(0,11)==2022 &&
+            Builder.Room(Design.RoomLowAisle) is {Depth:46,Height:96},
+            "the wall bank and the low end display have distinct footprints and matching source rows");
         var curtain=Builder.Make(Design.MapClinicCurtain,64,48,20);
         var edge=Builder.Make(Design.MapClinicCurtainSide,16,64,39);
         check(curtain.Column(31,9)>20 && curtain.Underside(31,9)>3 && curtain.Column(31,2)==0 &&

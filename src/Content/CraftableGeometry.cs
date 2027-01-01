@@ -19,7 +19,7 @@ internal sealed partial class Builder
         Design.MapGlassShelf or Design.MapTradeBed or Design.MapTradeTable or
         Design.MapIceDome or Design.MapIceMerchant or Design.MapIceStand or
         Design.MapFlowerStall or Design.MapFlowerBanquet or Design.MapFlowerPicnic or Design.MapAnimalPen or Design.MapClinicCurtain or Design.MapClinicCurtainSide or Design.MapClinicBed or Design.MapClinicSeat or
-        Design.MapShopGondola or Design.MapShopShelf or
+        Design.RoomShortAisle or Design.RoomLongAisle or Design.RoomLowAisle or Design.RoomSingleAisle or Design.MapShopShelf or
         Design.MapCenterHearth or Design.MapCenterTank or Design.MapCenterBoiler or Design.MapCenterPipe or Design.MapCenterFloorPipe or Design.MapCenterVault or
         Design.MapGuildShelf or Design.MapGuildTable or
         Design.MapRailWestArch or Design.MapRailEastArch or

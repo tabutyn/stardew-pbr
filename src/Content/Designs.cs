@@ -51,7 +51,7 @@ internal enum Design
     MapSummitGateRock,
     MapSaloonWall, MapSaloonCounter, MapSaloonShelves, RoomBrickHearth, MapSaloonCooler, MapSaloonJukebox,
     MapSaloonArcade, MapSaloonVendor, MapSaloonPool, MapSaloonStool, MapSaloonBear,
-    MapShopRear, MapShopCheckout, MapShopShelf, MapShopGondola, MapShopProduce, MapShopProduceStand, MapShopShrine,
+    MapShopRear, MapShopCheckout, MapShopShelf, RoomShortAisle, MapShopProduce, MapShopProduceStand, MapShopShrine,
     MapClinicRear, MapClinicDesk, MapClinicBed, MapClinicCurtain, MapClinicCurtainSide, MapClinicCabinet,
     MapClinicLab, MapClinicSeat,
     MapCenterRear, MapCenterHearth, MapCenterBoiler, MapCenterPipe, MapCenterFloorPipe, MapCenterTank,
@@ -176,7 +176,7 @@ internal enum Design
     RoomWovenJar, RoomClayJar, RoomPerch, RoomReedJar, RoomOchreJar, RoomWindowLadder, RoomDockKeg, RoomTicketMachine,
     RoomPierCleat, RoomPierBollard, RoomPrintBaths, RoomEnlarger, RoomAuditoriumSeat,
     RoomProjector, RoomFilmReel, RoomCharcoalSettee, RoomChairBack, RoomParlorPalm,
-    RoomBroadleaf, RoomSpearleaf, RoomRubberPlant, RoomBirdNest, RoomTuftedSofa, RoomLongTuftedSofa,
+    RoomBroadleaf, RoomSpearleaf, RoomRubberPlant, RoomBirdNest, RoomTuftedSofa, RoomLongTuftedSofa, RoomLongAisle, RoomLowAisle, RoomSingleAisle,
 }
 
 internal static class Designs

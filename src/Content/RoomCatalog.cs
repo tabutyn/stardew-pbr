@@ -9,7 +9,8 @@ internal sealed partial class Builder
         RoomFit? Fit=null,Func<int,bool,bool>? Tile=null,bool Raised=false,bool Appliance=false,
         RoomKey? Origin=null,int Lift=0,int Surface=0,bool Tabletop=false,
         int[]? Pattern=null,BookcaseLayout? Shelf=null,bool Freestanding=false,bool Mounted=false,
-        int SurfaceRow=0,int SurfaceRows=1,RoomMotif? Motif=null)
+        int SurfaceRow=0,int SurfaceRows=1,RoomMotif? Motif=null,
+        Func<int,int,int,bool>? Overlay=null)
     {
         internal bool Saloon=>Tile!=null;
         internal bool Shared=>Origin!=null;
@@ -136,6 +137,10 @@ internal sealed partial class Builder
             (n,alt)=>!alt && n is 1376 or 1377 or 1408 or 1409 or 1440 or 1441 or 1472 or 1473),
         Manor(Design.MapManorHearth,32,80,20),
         Dining(Design.RoomLongTable,2),
+        Aisle(Design.RoomShortAisle,2,1),
+        Aisle(Design.RoomLongAisle,6,2),
+        Aisle(Design.RoomLowAisle,1,1),
+        Aisle(Design.RoomSingleAisle,6,2,1),
         Dining(Design.RoomDiningTable,1),
         Manor(Design.MapManorLedger,32,32,23),
         Manor(Design.MapManorNotice,32,32,4),

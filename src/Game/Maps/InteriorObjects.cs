@@ -104,8 +104,16 @@ internal sealed partial class MapBuildings
                 }
                 foreach(var source in Builder.Stamps[new(atlas,stride,t.TileIndex)])
                 {
-                    var profile=source.Id==Design.RoomOakBookcase?
-                        Builder.Shelving(source,(u,v,id)=>Has(x+u,y+v,id)):source;
+                    // A single bank terminates against a wall. Never
+                    // reinterpret a damaged freestanding rack as a half.
+                    if(source.Id==Design.RoomSingleAisle && (plan==null ||
+                        !plan.Caps.ContainsKey((x+1,y)) || Has(x+1,y,1863)))continue;
+                    bool Member(int u,int v,int tile)=>Has(x+u,y+v,tile);
+                    var profile=source.Id switch {
+                        Design.RoomOakBookcase=>Builder.Shelving(source,Member),
+                        Design.RoomShortAisle or Design.RoomLongAisle or Design.RoomLowAisle or Design.RoomSingleAisle=>Builder.Stocked(source,Member),
+                        _=>source
+                    };
                     if(profile==null || profile.Motif!=null || !Available(profile))continue;
                     candidates.TryAdd(new(profile.Id,x*16,y*16,x*16+profile.Width,y*16+profile.Height),(sheet,profile));
                     break;
@@ -155,7 +163,7 @@ internal sealed partial class MapBuildings
                 for(int x=site.Left;x<site.Right;x+=16)
                     surfaces[(x,site.Top+row*16)]=(site.Fixture,profile.Surface+lift);
             fixtureLift[site.Fixture]=lift;
-            RegisterPart(site,layers,sheet,(u,v,id)=>id==profile.Stamp(u,v));
+            RegisterPart(site,layers,sheet,(u,v,id)=>id==profile.Stamp(u,v) || profile.Overlay?.Invoke(u,v,id)==true);
         }
     }
 }

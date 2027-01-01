@@ -19,8 +19,6 @@ internal static class ShopRoomArt
         new(Design.MapShopCheckout,3,17,6,2),
         new(Design.MapShopShelf,10,17,6,3),
         new(Design.MapShopShelf,10,20,6,3),
-        new(Design.MapShopGondola,10,23,2,7),
-        new(Design.MapShopGondola,14,23,2,7),
         new(Design.MapShopProduce,3,20,2,3),
         new(Design.MapShopProduceStand,1,19,1,5)
     };
@@ -42,7 +40,7 @@ internal static class ShopRoomArt
 
     internal static bool StoreNative(Func<int,int,int> wall,Func<int,int,int> front)=>
         wall(4,18)==1012 && wall(10,19)==1018 && wall(15,22)==1023 &&
-        wall(10,29)==2022 && front(3,17)==979 && front(14,23)==1862;
+        front(3,17)==979;
 
     internal static bool ClinicNative(Func<int,int,int> wall,Func<int,int,int> front)=>
         wall(14,3)==1035 && wall(21,5)==1100 && wall(18,13)==1099 &&
@@ -51,12 +49,12 @@ internal static class ShopRoomArt
     internal static bool Rear(Design model)=>model==Design.MapShopRear;
 
     internal static bool Model(Design model)=>Rear(model) || model is
-        Design.MapShopCheckout or Design.MapShopShelf or Design.MapShopGondola or Design.MapShopProduce or
+        Design.MapShopCheckout or Design.MapShopShelf or Design.MapShopProduce or
         Design.MapShopProduceStand or Design.MapShopShrine or Design.MapClinicDesk or Design.MapClinicBed or Design.MapClinicCurtain or
         Design.MapClinicCurtainSide or Design.MapClinicCabinet or Design.MapClinicLab or Design.MapClinicSeat;
 
     internal static bool Fixture(Design model)=>model is Design.MapShopCheckout or Design.MapShopShelf or
-        Design.MapShopGondola or Design.MapShopProduce or Design.MapShopProduceStand or Design.MapShopShrine;
+        Design.MapShopProduce or Design.MapShopProduceStand or Design.MapShopShrine;
 
     internal static bool ClinicFixture(Design model)=>model is Design.MapClinicBed or Design.MapClinicCurtain or
         Design.MapClinicCurtainSide or Design.MapClinicCabinet or Design.MapClinicLab or Design.MapClinicSeat or Design.MapClinicDesk;
@@ -91,9 +89,6 @@ internal static class ShopRoomArt
                 577 or 578 or 609 or 610 or 920 or 924 or 952 or 984 or 1344 or 2121,
             Design.MapShopCheckout=>tile is >=979 and <=983 or >=1011 and <=1016 or 334,
             Design.MapShopShelf=>tile is >=954 and <=959 or >=986 and <=991 or >=1018 and <=1023,
-            Design.MapShopGondola=>tile is 1862 or 1863 or 1894 or 1895 or 1896 or 1898 or 1899 or
-                1926 or 1927 or 1928 or 1930 or 1931 or 1958 or 1959 or 1961 or 1962 or 1963 or
-                >=1990 and <=1993 or >=2022 and <=2025,
             Design.MapShopProduce=>tile is 858 or 859 or 890 or 891 or 922 or 923,
             Design.MapShopProduceStand=>tile is 889 or 921 or 953 or 985 or 1017,
             Design.MapShopShrine=>tile is >=752 and <=754 or >=784 and <=786 or >=816 and <=818,
@@ -130,17 +125,6 @@ internal sealed partial class Builder
         Box(1,width-1,1,depth,13,16);
         Box(1,width-1,2,depth,24,27);
         Box(0,width,1,depth,34,37);
-    }
-
-    void MapShopGondola()
-    {
-        Box(12,20,4,82,0,25);
-        Box(3,29,3,13,0,5);
-        Box(3,29,71,83,0,5);
-        Box(1,31,1,85,4,8);
-        Box(2,30,2,84,14,17);
-        Box(3,29,3,83,22,25);
-        Box(11,21,0,86,25,31);
     }
 
     void MapShopProduce()

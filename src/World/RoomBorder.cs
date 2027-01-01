@@ -40,6 +40,10 @@ internal static class RoomBorder
 
     internal static Part? Find(RoomKey key)=>(key.Sheet,key.Columns) switch {
         ("towninterior",32)=>key.Tile switch {
+            1856=>new(Joint.Left),1857=>new(Joint.Header),1858=>new(Joint.Right),
+            1859=>new(Joint.ExitLeft,0),1860=>new(Joint.ExitRight,0),
+            1888=>new(Joint.RailLeft,0),1890=>new(Joint.RailRight,0),
+            1920=>new(Joint.EndLeft,0),1921=>new(Joint.Sill,0),1922=>new(Joint.EndRight,0),
             1056=>new(Joint.Left,Rise:16),1061=>new(Joint.Right,Rise:16),
             1120=>new(Joint.RailLeft,Rise:16),1125=>new(Joint.RailRight,Rise:16),
             1152=>new(Joint.EndLeft,0,Rise:16),1157=>new(Joint.EndRight,0,Rise:16),

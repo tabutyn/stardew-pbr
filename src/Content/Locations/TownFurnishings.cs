@@ -393,7 +393,7 @@ internal sealed partial class Builder
 
 // Keep decals on the cabinet doors. Other planes draw their
 // material from clean patches in the same source drawing.
-internal static class RoomFinish
+internal static partial class RoomFinish
 {
     internal static uint Sample(Cutout art,Design design,Vector3 point,Vector3 normal)
     {
@@ -403,6 +403,11 @@ internal static class RoomFinish
         uint Ink(int i,int j)=>art.Pixel(art.X-art.Width/2+i,art.Y-art.Height+j);
         switch(design)
         {
+            case Design.RoomSingleAisle:
+            case Design.RoomLowAisle:
+            case Design.RoomShortAisle:
+            case Design.RoomLongAisle:
+                return AislePaint(art,x,d,z,top,front);
             case Design.RoomBroadleaf:
             case Design.RoomSpearleaf:
                 if(z<7 && d>=2 && (!top || z<4))return Ink(Math.Clamp(x,3,12),Math.Clamp(30-z,24,29));
