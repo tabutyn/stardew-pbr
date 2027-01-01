@@ -502,6 +502,20 @@ internal static partial class RoomFinish
                 if(z<5)return Ink(x<40?3:76,46-z);
                 if(front)return Ink(x,46-z);
                 return Ink(23,z>=8?38:41);
+            case Design.RoomReels:
+            case Design.RoomCherryReels:
+                if(x>=14 || z>=15 || front && (z<10 || d<=4))return 0;
+                if(top && z is 11 or 15)return 0;
+                return Ink(d<4?1:12,z>=10?7:25);
+            case Design.RoomTokenMachine:
+                if(front || top && z<14)return 0;
+                return Ink(d==3?2:8,z>11?6:25);
+            case Design.RoomCardTable:
+                if(top && z>=10 || front && d<=2)return 0;
+                return Ink(Math.Clamp(d+5,4,42),z>=8?37:z>=3?40:42);
+            case Design.RoomCardSeat:
+                if(z<2)return Ink(5,14);
+                return normal.Z>0?0:Ink(10,11);
             case Design.RoomGymBank:
             case Design.RoomPoolBank:
                 if(top || front)return 0;

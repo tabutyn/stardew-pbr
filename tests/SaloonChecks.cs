@@ -81,6 +81,20 @@ internal static class SaloonChecks
         check(Outline(Design.RoomBasin)==493 && Outline(Design.RoomLitBasin)==505 &&
             Outline(Design.RoomMirrorLeft)==82 && Outline(Design.RoomMirrorRight)==104 &&
             Outline(Design.RoomMirrorJoin)==186,"a lit mirror adds both bulbs and leaves the middle wall open between rims");
+        var reels=Builder.Make(Design.RoomCherryReels,16,32,12);
+        check(Outline(Design.RoomReels)==362 && Outline(Design.RoomCherryReels)==362 &&
+            !reels.Hit(14,12,out _,out _) && reels.Hit(15,12,out _,out _) && Outline(Design.RoomTokenMachine)==402,
+            "the reel cabinet leaves clear space behind the lever and keeps both light states distinct");
+        check(Outline(Design.RoomCardSeat)==158 && Outline(Design.RoomCardTable)==2170 &&
+            Builder.Rooms[Design.RoomCardTable].FloorMark!(0,0x88100000),
+            "the card table keeps the cards on the felt and the shaded carpet between the feet");
+        check(Outline(Design.RoomSnakePot)==142 && Outline(Design.RoomAmberPot)==188 &&
+            Outline(Design.RoomBluePot)==123 && Outline(Design.RoomAmberJar)==188 &&
+            Outline(Design.RoomRoyalPot)==212 && !Builder.Make(Design.RoomRoyalPot,16,32,12).Hit(4,17,out _,out _),
+            "the five glaze profiles keep separate necks, shoulders and open ear handles");
+        check(Outline(Design.RoomPrizePalm)==209 && Outline(Design.RoomSaguaro)==334 &&
+            Outline(Design.RoomArcadeDesk)==1148 && Builder.Rooms[Design.RoomArcadeDesk].Parts().Single(m=>m.Underlay!=null).Source.Tile==332,
+            "the potted plants and cabinet feet exclude every native carpet pixel");
         var booth=Builder.Make(Design.RoomChangingBooth,48,80,48);
         check(Outline(Design.RoomChangingBooth)==3328 && booth.Underside(24,28)>=29 &&
             booth.Underside(8,28)==0 && booth.Underside(40,28)==0 && Outline(Design.RoomShowerBench)==288,
