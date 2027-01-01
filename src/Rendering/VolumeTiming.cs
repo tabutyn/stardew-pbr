@@ -6,7 +6,7 @@ namespace StardewPBR;
 // asynchronous. Never block a gameplay frame waiting for a timing result.
 internal sealed unsafe partial class ShadowDevice
 {
-    readonly record struct Sample(uint Query,int Epoch,int Step,int Level,long Started);
+    readonly record struct Sample(uint Query,int Epoch,int Step,int Level,int Row,int Count,long Started);
     readonly Queue<Sample> gridQueries=new();
     readonly Stack<uint> freeQueries=new();
     readonly double[] levelTimes=new double[8];
@@ -17,10 +17,26 @@ internal sealed unsafe partial class ShadowDevice
     internal double? VolumeCycleMs {get;private set;}
     internal double[] VolumeLayerMs {get;}=new double[8];
     internal int TimedCycles {get;private set;}
-    void BeginPlaneTime(int level)
+    // Per-level GPU feedback, in milliseconds per row. A row is a complete
+    // horizontal strip across the six faces. No CPU wait on the driver.
+    readonly double[] stripCost=new double[8];
+    int planeRow;
+    bool StartingSweep=>volumePass==0 && planeRow==0;
+    internal string TraceStatus=>Receiving?$"Gather {receiveRow:N0} / {contacts!.Rows:N0}":
+        returnFramesLeft>0?$"Blend {ReturnFrames-returnFramesLeft} / {ReturnFrames}":
+        $"{volumePass+(double)planeRow/Page:0.0} / {GridSteps}";
+    internal bool PaceVolume {get;set;}
+    internal static int TraceRows(int page,int start,double msPerRow)
+    {
+        // Cold start with ~64K directions. Grow gradually on cheap bands.
+        double estimate=msPerRow>0?msPerRow:5.0*6*page/65536;
+        int rows=(int)Math.Clamp(Math.Floor(5.0/estimate),1,page);
+        return Math.Min(page-start,rows);
+    }
+    void BeginPlaneTime(int level,int rows)
     {
         if(probeTimer==0)return;
-        if(volumePass==0)gridStarted=Stopwatch.GetTimestamp();
+        if(StartingSweep)gridStarted=Stopwatch.GetTimestamp();
         if(!freeQueries.TryPop(out uint q))
         {
             if(gridQueries.Count>=32)return;
@@ -28,7 +44,7 @@ internal sealed unsafe partial class ShadowDevice
             ((delegate* unmanaged<int,uint*,void>)gl.Get("GenQueries"))(1,&id);
             q=id;
         }
-        gridQueries.Enqueue(new(q,gridEpoch,volumePass,level,gridStarted));
+        gridQueries.Enqueue(new(q,gridEpoch,volumePass,level,planeRow,rows,gridStarted));
         ((delegate* unmanaged<uint,uint,void>)gl.Get("BeginQuery"))(TimeElapsed,q);
         timingPlane=true;
     }
@@ -50,14 +66,19 @@ internal sealed unsafe partial class ShadowDevice
             read(stamp.Query,0x8866,&ns);
             freeQueries.Push(gridQueries.Dequeue().Query);
             if(stamp.Epoch!=gridEpoch)continue;
-            if(stamp.Step==0)
+            double cost=ns/1e6/stamp.Count;
+            ref double previous=ref stripCost[stamp.Level];
+            // React faster to a slowdown than a speedup. Empty bands
+            // must not immediately drive the next trace to a full page.
+            previous=previous==0?cost:Math.Max(previous*.7,previous*.25+cost*.75);
+            if(stamp.Step==0 && stamp.Row==0)
             {
                 gridSamples=0;
                 Array.Clear(levelTimes);
             }
             if(stamp.Step!=gridSamples)continue;
             levelTimes[stamp.Level]+=ns/1e6;
-            if(++gridSamples!=GridSteps)continue;
+            if(stamp.Row+stamp.Count<Page || ++gridSamples!=GridSteps)continue;
             levelTimes.CopyTo(VolumeLayerMs,0);
             VolumeGpuMs=levelTimes.Sum();
             VolumeCycleMs=1000.0*(Stopwatch.GetTimestamp()-stamp.Started)/Stopwatch.Frequency;

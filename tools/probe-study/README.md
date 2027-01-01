@@ -1,0 +1,115 @@
+# Probe performance and redesign
+
+**Choose Adaptive in X → Graphics → Probe grid** for independent block updates and directional diffuse light. The four presets appear above the custom settings. Select a preset and choose **Apply grid**. Adaptive is the startup default. **Fast grid**, **Balanced** and **Full reference** retain the six-axis method for comparison. An unsafe allocation leaves the current grid running.
+
+**Inspecting local updates.** In **Probe images → Surface probes**, select **Room → Incoming** and pin a lit surface near a moving actor. The readout shows the block index and how many local updates have elapsed since publication. The global counter can be unchanged while this probe changes. **Base SH9** means the point has no finer block. The cube inspector shows the underlying cascades. A directory entry tells you where the point is resident. A blocked interpolation path may still use the coarse estimate.
+
+[The scheduler](../../src/Rendering/LocalProbes.cs) tracks up to 24 blocks, with an 11³ texture per block including a one-sample halo. World positions determine their keys. Age and scene features determine which one runs next. Complete live rays sample the current surface sheet, independently of the pinned global solution. The next exchange revisits affected surface rows and updates both sides of a pending blend. Admission and eviction include adjacent blend strips. The directory checks full keys before sampling and retires unused entries. In large locations (over 512 game pixels along either axis) each local face uses 2 × 2 directions. Smaller locations use 4 × 4. The local textures reserve about 3.42 MiB including scratch and directory. See [the diffuse basis and visibility checks](../../RENDERING.md).
+
+## Adaptive measurements
+
+The bedroom run on the GTX 1080 at 07:30 used 4 × 4 base faces, 32 × 32 × 17 base nodes and five distance levels. The inspector was closed for frame timing. Across 422 frames the mean was 17.08 ms (58.53 FPS), the 95th percentile was 19.85 ms and the largest frame was 39.81 ms. The same startup and capture exclusions described below apply. The complete recording reached 434 local publications, 11 resident blocks and six global sweeps. The median reported sweep took 1.12 s elapsed and 194 ms of GPU trace time. Local updates, surface shading and all other rendering are outside that GPU timer. The probe GPU allocation peaked at 53.8 MiB, CPU surface storage at 12.7 MiB and process working set at 2,041 MiB.
+
+The hardware test measures a change in floor red minus blue within seven submissions after changing the farmer's shirt, before the first full field finishes. It also evaluates a diagonal normal in two ways, directly from captured local rays with a second-order cosine kernel and from the nine packed responses. This tests the GPU encoding separately from the approximation error against a full cosine integral.
+
+We compared incoming linear luminance after two whole-field returns on the merged sunlight code. These comparisons include whatever local returns were ready by then. They measure differences against Full reference, which is itself an approximation. The relative error is mean absolute difference divided by mean reference luminance at 30,536 matched surfaces or 308 farmer contacts.
+
+| Local SH9 grid | All surfaces | Farmer | Probe GPU peak |
+| --- | ---: | ---: | ---: |
+| 2 × 32 × 5 | 10.69% | 19.25% | 48.7 MiB |
+| 4 × 32 × 5 | 7.31% | 18.90% | 53.8 MiB |
+| 2 × 64 × 6 | 9.61% | 19.42% | 71.3 MiB |
+| 4 × 64 × 4 | 5.29% | 19.19% | 84.1 MiB |
+
+The 4 × 32 × 5 default improves the first trial for about 5 MiB. The denser 4 × 64 × 4 grid gives better room agreement. All four miss the initial farmer error target. The local solves use independent first-hit rays and can update much faster than the reference. Compare the same surfaces and light settings when evaluating them.
+
+### Widest zoom
+
+Outdoor probes reserve the 75% footprint where the device budget allows. The Farm replay recorded 706 × 426 pixels of lighting demand at both zooms. The actual padded view changed from 546 × 336 to 706 × 426. The same exact world coordinates keep their spacing. Direct camera projection still follows the crop. Atlas growth preserves incoming texture rows when the surface layout is stable.
+
+| Farm walking phase | Frames | FPS | 95th percentile | Longest frame | Peak probe GPU | Peak process working set |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| 100% | 331 | 27.99 | 49.17 ms | 163.43 ms | 882.3 MiB | 2,749 MiB |
+| 75% | 327 | 21.20 | 61.48 ms | 89.06 ms | 884.2 MiB | 2,735 MiB |
+
+Before reserving the wide view, a trial hit 613 ms during buffer expansion at 75%. The final walk had one frame over 100 ms at 100% and none at 75% after excluding initial load and screenshot readbacks. This is one replay. The earlier Balanced control on the merged renderer ran at 31.99 and 24.39 FPS respectively, without the latest coverage change. Adaptive is still slower on this route. Surface storage and whole-field returns remain significant costs. These GPU numbers track textures allocated by the probe system and exclude other GPU allocations and driver overhead.
+
+## What changed
+
+- [The volume scheduler](../../src/Rendering/VolumeTiming.cs) polls GPU timer queries and estimates the next strip height separately for each level. It targets 5 ms of tracing on an eligible frame. Cold starts use an estimate of about 65,536 directions. This is a soft target. Expensive rays, resolving a slice, surface work, image readback and the rest of the frame can exceed it.
+- [The sweep](../../src/Rendering/VolumeLighting.cs) keeps the same surface snapshot, direction and parent pages while a slice is incomplete. Only an entire new field can replace the previous field. The material return is gathered in batches of at most 48 rows in the paced path when a second incoming buffer is available. Initialization and changes of layout can still require a full pass.
+- [Surface contacts](../../src/Rendering/ProbeContacts.cs) include the old and new actor bounds and the actual painted contacts. For stable directional lighting, the renderer extends that region in the shadow direction. Unaffected pixels in the direct buffer keep their previous value. The outgoing pass can also retain them when the same sheet is current and the indirect field is unchanged. This saves shader work. The draws still cover the atlas. Changes to sunlight, fixtures, cursor, glass transmission, layout or the field can require wider work.
+- [Panel visibility](../../src/Rendering/VolumeShader.cs) tests whether the volume from a surface to any ceiling panel can intersect those bounds. If every panel misses, the old integral and directional moment stay valid. A changed emitter, a different layout or an invalid cache causes a full solve.
+- When a large outdoor surface sheet switches, the other GPU sheet can supply unchanged world data and rows missed while the destination was pinned. Newly exposed or modified rows still come from the CPU. [The camera cache](../../src/Rendering/GpuFrame.cs) wraps horizontally and vertically, independently of the world grid. It moves a byte mask, retains full records, and sends exposed strips and edited bands. The actor patch has its own address range.
+
+## Earlier native measurements before adaptive updates
+
+Windows, GeForce GTX 1080, OpenGL 3.2. Release build, disposable offline copy. Same Farm path at 09:30, walking west at 100% zoom and back east at 75%. The bedroom is the starter farmhouse at 07:30 with the farmer, window and bed. The orb was off. Aperture and 20% leveling were on. Each phase excludes the first ten frames and the screenshot frame plus two following frames. FPS is the reciprocal of mean frame time. A higher 95th percentile means more visible long frames.
+
+| Scene | Grid | Frames | FPS | 95th percentile | Frames over 100 ms | Lighting GPU peak |
+| --- | --- | ---: | ---: | ---: | ---: | ---: |
+| Bedroom | Previous full | 422 | 33.99 | 61.20 ms | 0 | 294.6 MiB |
+| Bedroom | Balanced | 422 | 59.44 | 19.50 ms | 0 | 61.7 MiB |
+| Farm 100% | Previous full | 331 | 15.02 | 125.00 ms | 48 | 1181.6 MiB |
+| Farm 100% | Fast | 331 | 30.27 | 51.52 ms | 0 | 795.5 MiB |
+| Farm 100% | Balanced | 331 | 33.02 | 41.97 ms | 1 | 876.2 MiB |
+| Farm 75% | Previous full | 327 | 12.45 | 144.29 ms | 83 | 1183.5 MiB |
+| Farm 75% | Fast | 327 | 22.15 | 64.73 ms | 0 | 829.8 MiB |
+| Farm 75% | Balanced | 327 | 24.10 | 55.04 ms | 0 | 878.1 MiB |
+
+The Farm control used the merged build at 2f02128d. The previous bedroom trace had additional profiler instrumentation. These comparisons combine scheduling, caching and resolution changes. An earlier instrumented walk with the same 2 × 64 × 6 grid measured 28.17 and 20.88 FPS. Each run is a sample on one machine. Lighting memory here is the renderer's texture and staging counter, excluding other GPU resources. The process working set on the two final Balanced walks peaked at 2,816 and 2,990 MiB. Initial map loading and zoom transitions can still stall.
+
+Fast finished ten sweeps over the complete Farm recording including the stationary portions. Balanced finished five. The full grid with the 5 ms target did not finish the first sweep during a separate Farm recording. The first Balanced result took 4.05 s, with 5.78 to 9.00 s between subsequent publications. That interval includes surface gathering and blending. The camera and direct shadows keep updating during the wait. A smooth frame rate can hide a stale bounce.
+
+During the walking samples, the largest CPU upload to the surface atlas fell from 175.38 MiB to 21.94 MiB at 100% zoom and from 76.25 MiB to 20.34 MiB at 75%. The first load still needs the entire atlas. An intermediate version sent many disjoint row copies to the GPU. Two frames took 891 and 920 ms during buffer changes at 75%. Combining those copies into a single span per texture reduced the worst frame in that walk to 92 ms. One 137 ms frame remained at 100%, with 113 ms spent in the upload stage. We still need to reduce peak frame time.
+
+A second walk on the same final binary returned **32.74 FPS at 100%** and **24.29 FPS at 75%**, with 95th percentiles of 41.44 and 55.37 ms. Again a single 100% frame exceeded 100 ms (113 ms, including 85 ms in surface upload). No 75% frame exceeded 89 ms. The interval between completed returns was 5.82 to 8.86 s. The GPU lighting peak was 815.6 MiB. Allocations vary with when the outdoor surface buffers grow. The next scheduling experiment should prefill the alternate buffer before it is needed, while keeping the current sweep snapshot immutable.
+
+## Quality at a fixed bounce count
+
+A separate 07:30 replay cycled the settings in one room. Each capture reads **Room → Incoming** after two completed volume returns and their handoff, before paint, exposure and camera effects. The reference ran with whole slices. Its paced replay returned byte-identical sample data. In this table GPU time and wall time describe the second trace sweep. They exclude most of the surface handoff and the time to reach a stable multibounce solution.
+
+| Face width × XY count × levels | Trace GPU | Trace elapsed | GPU peak | Room error | Farmer error |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| 4 × 128 × 7, whole slices | 3261 ms | 3.98 s | 294.6 MiB | reference | reference |
+| 4 × 128 × 7, paced | 3830 ms | 14.47 s | 294.6 MiB | 0% | 0% |
+| 2 × 128 × 6 | 1390 ms | 6.33 s | 171.6 MiB | 5.01% | 15.48% |
+| 4 × 64 × 4 | 693 ms | 3.32 s | 74.5 MiB | 4.88% | 18.82% |
+| **2 × 64 × 6** | **299 ms** | **1.88 s** | **61.7 MiB** | **6.12%** | **18.97%** |
+| 2 × 64 × 4 | 272 ms | 1.85 s | 58.7 MiB | 6.77% | 19.29% |
+| 1 × 64 × 4 | 89 ms | 1.07 s | 54.8 MiB | 16.54% | 32.59% |
+| 4 × 32 × 4 | 162 ms | 1.08 s | 48.0 MiB | 6.45% | 28.28% |
+| 2 × 32 × 5 | 68 ms | 0.60 s | 44.5 MiB | 8.18% | 23.53% |
+
+Error is the sum of absolute linear luminance differences divided by summed reference luminance over the same 30,536 nonempty room samples or the 308 farmer samples. The full grid is an internal reference with its own discretization error. These percentages describe incoming light. They do not measure final image differences or physical accuracy. A 1 × 1 face lost too much information. Increasing local spatial resolution around the farmer looks more useful than dropping two distant levels.
+
+## Would spherical harmonics help?
+
+The six cube faces contain sharp directional information while rays are being traced. The fine grid then integrates them into six RGB hemisphere values and six clearance numbers. The shader reconstructs a directional response from those axes. A slanted surface can miss light concentrated between two axes.
+
+Spherical harmonics (SH) express a function on the sphere as weights on directional patterns. The first coefficient describes the average. Three more describe directional bias. The next five describe quadratic variation, including diagonal lobes. [Ramamoorthi and Hanrahan](https://graphics.stanford.edu/papers/envmap/) describe why this low-frequency representation works for diffuse irradiance.
+
+The offline comparison used 56 merged L0 cubes from different heights and XY locations in the bedroom after two returns. Each cube had 96 incoming directions. For each probe we computed a solid-angle-weighted, normalized cosine sum from those exact directions for 256 test normals and the six axis normals. The table gives RMS reconstruction error divided by RMS of that direct sum. No extra rays were added. These are errors in representing a single probe, separate from errors in placing or interpolating probes.
+
+| Representation | Varied normals | Six axes | Synthetic narrow diagonal opening |
+| --- | ---: | ---: | ---: |
+| Current six | 6.68% | 0% | 33.22% |
+| Four SH coefficients | 9.51% | 10.28% | 30.05% |
+| Nine SH coefficients | 0.72% | 1.17% | 7.27% |
+| Six plus three mixed terms | 1.30% | 0% | 12.19% |
+
+For an artist, the difference is most visible on a curved rock or a sleeve lit diagonally through the window. A flat floor facing straight up already gets an exact result from the six stored integrals for the sampled rays. A better angular representation cannot move a sample from the far side of the wall or make an old probe current.
+
+The hybrid preserves exact axial integrals and adds the xy, yz and zx terms of the degree-two cosine kernel. It is a candidate for normal-mapped surfaces. Even SH9 produced a small false response on the dark side of the synthetic opening. Keep independent visibility and shadow tests. At the current half-float layout, six RGBA values cost 48 bytes per probe per history. Nine RGB coefficients and six clearance values would need 72 bytes when padded to RGBA. More coefficients alone cannot save the cost of marching rays.
+
+Run `node tools/probe-study/diffuse.cjs` for synthetic cases. Supplying a folder of private merged cube dumps repeats the directional comparison. Each `cubeN.bin` contains six square faces of little-endian RGB float32 samples in east, west, south, north, up, down order. Captures and save data stay local.
+
+## Original targets and remaining work
+
+1. **Measure the delay at a material.** Add a generation number and age to the inspector for each active region, plus timing for the trace, surface gather, blend and first visible change. Move the farmer into a shaft of sunlight. Track the farmer, the floor beside the farmer and the other side of the wall. The key number is time until the floor changes color.
+2. **Keep a coarse field ready and refine locally.** Start from a 32 × 32 × 17 grid with 2 × 2 faces and five levels. Use a directory of world-aligned blocks of 8 × 8 × 8 intervals. Refine to the 64 or 128 lattice near openings, moving silhouettes, depth breaks and large changes in radiance. Use consistent world coordinates for shared samples. Leave large uniform areas coarse. Use zoom and likely walking direction to prefetch blocks. Keep a halo for off-screen light and retire cold blocks only after readers release them.
+3. **Publish complete neighborhoods as they finish.** Queue changed emitters and old and new caster footprints first. Solve matching parent directions and the interpolation border before exposing a block. Use the last valid parent result if the finer neighborhood is incomplete. Match visibility to the geometry revision and invalidate stale light on newly occluded paths. Read the previous complete local surface return while writing the next. Limit material reflectance below unity and periodically refresh quiet regions. Preserve one surface record per painted game pixel, including hidden walls and the ceiling.
+4. **Test angular compression at the diffuse handoff.** Keep first hits, parallax-correct interval joins, sun, lamp shadows, sky visibility and specular lighting directional. Compare the existing six, SH9 and the hybrid on the same recorded rays before changing the live format. Start with mixed terms only in refined blocks. Use distance and occlusion independently when gathering nearby probes. [Visibility-aware probe interpolation](https://jcgt.org/published/0008/02/01/) and [production probe volume techniques](https://jcgt.org/published/0010/02/01/) are relevant precedents.
+5. **Gate rollout on motion and correctness.** Proposed first targets on the GTX 1080 are a local bounce response under 250 ms, 95th-percentile Farm frames under 33 ms at both zooms, below 5% room and 10% farmer error against the full grid, and no regression in thin-wall or moving shadow tests. Treat 16.7 ms as the longer-term frame goal. Compare both cameras, a closed window, a moving farmer and bed, the mine lamps and a fast zoom reversal. Budget memory for both the replacement and the old live blocks during transitions. Keep the current reference selectable until the new path passes.
+
+The current implementation uses importance and age to schedule blocks. Explicit motion prediction for local blocks, measured radiance gradients and a target for time to first response at every material remain open.

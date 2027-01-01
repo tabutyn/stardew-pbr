@@ -194,7 +194,9 @@ internal sealed partial class DeveloperPanel
         int offset=(sites?156:80)+available;
         if(frame.Sites is {} detail)
         {
-            Text(detail.Describe(at.Y*frame.Width+at.X),14,offset,Paper,w-28);
+            int sample=at.Y*frame.Width+at.X;
+            string region=detail.Ids[sample]>=0?gpu.LocalReading(detail.Positions[sample]):"";
+            Text(detail.Describe(sample)+"    "+region,14,offset,Paper,w-28);
             offset+=26;
             if(sitePick!=null || mapRect.Contains(mouse))
             {

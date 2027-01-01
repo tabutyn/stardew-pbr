@@ -137,29 +137,34 @@ internal static class ActorCoverageChecks
         var poses=new[]{actor};
         var engine=new Lighting(scene);
         var coverage=engine.Coverage;
-        var window=new LightWindow(w,h){View=new(0,0,w,h,x,y),Sky=Sky.Interior};
+        var window=new LightWindow(w-8,h){View=new(0,0,w-8,h,x,y),Sky=Sky.Interior};
+        const int j=y*(w-8)+x;
         var fade=new Dictionary<(int,int),float>{[(9,5)]=.4f};
         var lens=new ApertureMap(w*4,h*4);
         var focus=new FocusView(0,0,Vector3.Zero);
         var packet=engine.Receivers(window,poses,null,null);
-        var original=packet.Data[i+1];
-        check(coverage.Owners[i]==0 && lens.Update(scene,poses,focus,coverage) &&
+        var original=packet.Data[j+1];
+        check(coverage.Owners[j]==0 && lens.Update(scene,poses,focus,coverage) &&
             FocusView.AtCursor(scene,poses,0,0,x*4,y*4,coverage).Subject.Z==36,"an opaque building hides a lower actor");
         check(coverage.SetBuildings(fade) && !coverage.SetBuildings(fade),"live opacity changes invalidate once per step");
         packet=engine.Receivers(window,poses,null,null);
-        check(coverage.Owners[i]==-1 && packet.Data[i].Position.W==3 &&
+        check(coverage.Owners[j]==-1 && packet.Data[j].Position.W==3 &&
             lens.Update(scene,poses,focus,coverage) && FocusView.AtCursor(scene,poses,0,0,x*4,y*4,coverage).Subject.Z==actor.LocalHeight(x,y),
             "lighting and aperture see the actor through a native fade with a stationary camera");
-        check(packet.Data[i+1].Position.W==2.3f && packet.Data[i+2].Position.W==1 && scene.Height[i]==36 &&
+        check(packet.Data[j+1].Position.W==2.3f && packet.Data[j+2].Position.W==1 && scene.Height[i]==36 &&
             scene.Pick(x,y,poses).Owner==1,"only the matched placement transmits light and its physical roof stays intact");
         var crowded=poses.Concat(Enumerable.Range(1,32).Select(_=>new Cutout(-5,-5))).ToArray();
         coverage.Build(window.View,crowded);
-        check(coverage.Owners[i]==-1 && coverage.Heights[i+1]==0 && coverage.Heights[i+2]==36,
+        check(coverage.Owners[j]==-1 && coverage.Heights[j+1]==0 && coverage.Heights[j+2]==36,
             "crowded and sparse cameras agree on the transparent building");
+        window.View=window.View with {X=4};
+        packet=engine.Receivers(window,poses,null,null);
+        check(packet.Data[packet.Address(j-3)].Position.W==2.3f && packet.HeadX!=0,
+            "the transmitting receiver follows the scrolled GPU texture");
         fade.Clear();
         coverage.SetBuildings(fade);
         packet=engine.Receivers(window,poses,null,null);
-        check(coverage.Owners[i]==0 && packet.Data[i+1]==original && lens.Update(scene,poses,focus,coverage),
+        check(coverage.Owners[j-4]==0 && packet.Data[packet.Address(j-3)]==original && lens.Update(scene,poses,focus,coverage),
             "the opaque roof returns without a pose change, recapture or scroll");
     }
 }

@@ -45,13 +45,14 @@ internal sealed unsafe partial class ShadowDevice
         GridLimits();
         volumeProgram=Link(GpuShader.Vertex,output+VolumeShader.Pass);
         use(volumeProgram);
-        string[] names={"solids","livePaint","holes","previous","liveLight","sunContact","priorReturn","","","","yard","part","farther","panelIrradiance","panelDirection","gelReturn"};
+        string[] names={"solids","livePaint","holes","previous","liveLight","sunContact","priorReturn","localHistory","localTable","","yard","part","farther","panelIrradiance","panelDirection","gelReturn"};
         for(int i=0;i<names.Length;i++)if(names[i]!="")number(V(names[i]),i);
     }
     IEnumerable<Image> VolumeMaps()
     {
         foreach(var page in pages)yield return page;
         foreach(var img in SurfaceMaps())yield return img;
+        yield return localHistory;yield return localTable;yield return localRays;
         yield return volumePanes;yield return building;
         yield return statsA;yield return statsB;yield return inspectRay;yield return inspectHit;yield return published;
     }
@@ -107,6 +108,16 @@ internal sealed unsafe partial class ShadowDevice
             plane.W=(plane.W+1)*(i<front.Count?1:-1);
         }
         Texels(volumePanes,WindowLight.Stride,Math.Max(1,volumeWindows),panes);
+        if(Quality.Refine)
+        {
+            try {EnsureLocal();}
+            catch(InvalidOperationException)
+            {
+                FreeLocal();Quality=ProbeQuality.Fast;
+                Lattice=ProbeLattice.Create(scene,data.Landscape,Quality,data.Sky.Underground);
+                GridMessage="Local atlas unavailable. Fast grid active.";
+            }
+        }
         GridTextures(Quality,pages,published,building);
         MeasureVolume();UpdateBudget();
         CubeView=null;VolumeIterations=0;
@@ -122,6 +133,9 @@ internal sealed unsafe partial class ShadowDevice
         if(data.ProbeView is not {} view || data.World!.Frame.Indoors || data.Sky.Underground ||
             flatOutdoor && data.WindowActors.Length==0 || GridBudget<(640L<<20))
             return ProbeRegion.Demand(grid,data);
+        // Extra residency is optional on a constrained device. The current
+        // camera remains the minimum when the user resizes or zooms farther.
+        view=data.WideProbeView??view;
         Vector2 center=new(view.X+.5f*view.Width,view.Y+.5f*view.Height);
         var delta=center-(lastView??center);
         lastView=center;
@@ -142,7 +156,9 @@ internal sealed unsafe partial class ShadowDevice
         lastView=null;lookAhead=default;holdCourse=0;
         surfaceDirty=true;publishedRegion=default;pinned=current=null;
         if(Watching==LightImage.Sites)Picture=null;
-        volumePass=volumeWarm=receiveRow=returnFramesLeft=0;volumeReady=false;
+        Array.Clear(stripCost);
+        ResetLocal();
+        planeRow=volumePass=volumeWarm=receiveRow=returnFramesLeft=0;volumeReady=false;
         gatheredLayout=-1;gatheredCycle=-1;
         gridEpoch++;VolumeGpuMs=null;VolumeCycleMs=null;
     }
@@ -180,13 +196,20 @@ internal sealed unsafe partial class ShadowDevice
             VolumeBind(12,pages[level+1]);
         }
         number(V("stage"),3);
-        DrawProbe(0,offset,AtlasWidth,Page,-1,output);
+        int count=PaceVolume?TraceRows(Page,planeRow,stripCost[level]):Page-planeRow;
+        BeginPlaneTime(level,count);
+        DrawProbe(0,offset+planeRow,AtlasWidth,count,-1,output);
+        planeRow+=count;
+        // No child sees a partial parent. Keep the page, orientation
+        // and surface snapshot pinned until the final strip completes.
+        if(planeRow<Page)return;
+        planeRow=0;
         if(level==0)
         {
             VolumeBind(12,output);
             number(V("stage"),4);
             int dx=z%Quality.Columns,dy=z/Quality.Columns;
-            DrawProbe(dx*6*layer.X,dy*layer.Y,6*layer.X,layer.Y,-1,building);
+            DrawProbe(dx*Quality.Components*layer.X,dy*layer.Y,Quality.Components*layer.X,layer.Y,-1,building);
         }
         if(Watching==LightImage.Grid && level==GridLevel && z==layer.Slice(GridPick.Z) &&
             BeginCubeRead(layer,level,output,offset) is {} view)
@@ -257,17 +280,17 @@ internal sealed unsafe partial class ShadowDevice
             analyticPlane=simple;
             ResetGrid();
         }
-        bool activeSweep=!simple && (volumeWarm<11 || volumePass!=0 || Watching is LightImage.Grid or LightImage.Sites);
+        bool activeSweep=!simple && (volumeWarm<11 || !StartingSweep || Watching is LightImage.Grid or LightImage.Sites);
         var fine=g.Layers[0];
-        if(volumePass==0)descending=Watching==LightImage.Grid && GridPick.Z>=.5f;
+        if(StartingSweep)descending=Watching==LightImage.Grid && GridPick.Z>=.5f;
         var plane=g.Planes[volumePass];
         if(descending)plane=plane with {Z=g.Layers[plane.Level].Z-1-plane.Z};
-        bool exchange=activeSweep || ReturnPending;
+        bool exchange=activeSweep || ReturnPending || pendingBlock!=null;
         bool receiving=exchange && (Receiving || returnFramesLeft>1);
-        if(activeSweep && !receiving)BeginPlaneTime(plane.Level);
         use(volumeProgram);
         if(!gl.Legacy)((delegate* unmanaged<uint,void>)gl.Get("DisableVertexAttribArray"))(0);
         triple(V("packing"),Quality.Columns,Quality.Rows,Page);
+        number(V("terms"),Quality.Components);
         V4("lastRect",publishedRegion.Bounds);
         V3("baseShift",new(g.Phase(0),0));
         if(contacts==null)
@@ -305,9 +328,9 @@ internal sealed unsafe partial class ShadowDevice
             EndPlaneTime();
         }
         ProjectSites(data);
-        if(activeSweep && !receiving && ++volumePass==g.Planes.Length)
+        if(activeSweep && !receiving && planeRow==0 && ++volumePass==g.Planes.Length)
         {
-            // Every slice saw the same previous field. Commit all 65
+            // Every slice saw the same previous field. Commit all base
             // slices together, including both physical height endpoints.
             previousField=volumeReady && publishedRegion==solving;
             volumeSwap=Environment.TickCount64;
@@ -315,9 +338,11 @@ internal sealed unsafe partial class ShadowDevice
             volumePass=0;volumeReady=true;volumeWarm++;
             VolumeIterations++;publishedRegion=solving;
         }
-        PendingLights|=receiving || ReturnPending || !simple && volumeWarm<11 || surfaceDirty || WaitingForCube;
+        PendingLights|=receiving || ReturnPending || !simple && volumeWarm<11 || surfaceDirty || WaitingForCube || pendingBlock!=null;
         use(composite);
         VolumeBind(1,sunLand.Depth);VolumeBind(2,sunPose.Samples);VolumeBind(3,lampLand.Depth);
         VolumeBind(4,lampPose.Samples);VolumeBind(5,fixedLamps.Depth);
+        // The compositor still uses the fixture table after the local solve.
+        Unit(7);bindTexture(Texture,listMap.Id);
     }
 }

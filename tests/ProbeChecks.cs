@@ -206,6 +206,18 @@ internal static class ProbeChecks
             after.Contains(880,320) && after.Contains(456,320) && before.Contains(456,320) &&
             wide.Left<after.Left && wide.Right>after.Right && wide.Top<after.Top && wide.Bottom>after.Bottom,
             "walking retires western pages and activates eastern pages, zoom changes coverage only");
+        var normal=new View(387,252,546,336,566,360);
+        var zoomedOut=new View(307,207,706,426,566,360);
+        var zoomedIn=new View(435,279,450,282,566,360);
+        check(ProbeRegion.Widest(normal,1280,1040,1920,1080,1)==zoomedOut &&
+            ProbeRegion.Widest(zoomedOut,1280,1040,2560,1440,.75f)==zoomedOut &&
+            ProbeRegion.Widest(zoomedIn,1280,1040,1536,864,1.25f)==zoomedOut,
+            "75, 100 and 125 percent zoom keep the same worst-case probe footprint and aim");
+        var corner=ProbeRegion.Widest(normal with {X=734,Y=704},1280,1040,1920,1080,1);
+        var tiny=new View(0,0,192,192,96,96);
+        check(corner.X+corner.Width==1280 && corner.Y+corner.Height==1040 &&
+            ProbeRegion.Widest(tiny,192,192,1920,1080,1)==tiny,
+            "widest zoom lighting stays on the map at corners and keeps the starter room compact");
         var atlas=new ProbeLattice(2800,1800,0,148,1,false);
         var view=new View(1000,720,480,270,0,0);
         var east=ProbeRegion.Ahead(atlas,view,Vector2.UnitX,576);
@@ -267,6 +279,66 @@ internal static class ProbeChecks
     {
         SurfaceSites(check);
         ClipBands(check);
+        foreach(int page in new[]{32,128,512,4096})
+        {
+            int start=0;
+            for(int i=0;i<=page && start<page;i++)
+            {
+                int n=ShadowDevice.TraceRows(page,start,i%3==0?0:i%3==1?10:.015);
+                if(n<=0 || start+n>page)throw new InvalidOperationException("Invalid probe strip");
+                start+=n;
+            }
+            check(start==page && ShadowDevice.TraceRows(page,0,1)==5,
+                $"adaptive tracing covers every row of a {page}px page exactly once");
+        }
+        // Real records are expensive to move. Retained data must never
+        // wrap into the subpixel actor patch below the viewport.
+        var camera=new GpuFrame{Width=7,Height=5,Rows=6,Data=new Receiver[42]};
+        camera.Edit(true);
+        for(int i=0;i<42;i++)camera.Store(i,Receiver.Background(new(i,0,0)));
+        var initial=camera.Data.ToArray();
+        int shiftX=0,shiftY=0;
+        foreach(var (x,y) in new[]{(2,1),(-3,-2),(2,2),(-1,-1)})
+        {
+            camera.Edit(false);camera.Scroll(x,y);shiftX+=x;shiftY+=y;
+            for(int i=0;i<42;i++)
+            {
+                int index=i<35?(i%7+shiftX+7)%7+7*((i/7+shiftY+5)%5):i;
+                if(camera.Data[camera.Address(i)]!=initial[index])throw new InvalidOperationException("Scrolled camera address");
+            }
+        }
+        check(camera.HeadX==0 && camera.HeadY==0 && camera.Data.SequenceEqual(initial),
+            "camera ring scrolls both axes and preserves actor patch addresses without copying receiver records");
+        var aGrid=new ProbeLattice(192,192,0,72,1,true,ProbeQuality.Adaptive);
+        var bGrid=new ProbeLattice(192,192,0,72,1,true,ProbeQuality.Adaptive).At(43,21);
+        var blocks=new LocalProbes(aGrid);
+        var shifted=new LocalProbes(bGrid);
+        Vector3 at=new(86,126,15);
+        var key=blocks.Address(at);
+        check(shifted.Address(at-new Vector3(43,21,0))==key &&
+            shifted.Corner(key)+new Vector3(43,21,0)==blocks.Corner(key),
+            "adaptive probes stay locked to the same world address across cropped views");
+        blocks.Want(at,10);blocks.Want(at+Vector3.UnitX*17,100);
+        var firstJob=blocks.Pick()!.Value;
+        check(firstJob.Key!=key && blocks.Count==0,"local selection prioritizes the stronger change without publishing");
+        blocks.Complete(firstJob);
+        blocks.Begin();
+        var wrapped=firstJob.Key with {X=firstJob.Key.X+32};
+        blocks.Want(blocks.Corner(wrapped),150);
+        var replacement=blocks.Pick()!.Value;
+        blocks.Complete(replacement);
+        check(replacement.Removed==firstJob.Key && blocks.Find(firstJob.Key)<0 && blocks.Find(wrapped)==firstJob.Slot,
+            "hash collisions retire the old block without aliasing another world position");
+        blocks.Begin();
+        blocks.Want(at,100);
+        for(int i=0;i<=LocalProbes.Slots;i++)blocks.Complete(blocks.Pick()!.Value);
+        check(blocks.Find(wrapped)==-1 && blocks.Find(key)>=0 && blocks.Count==1,
+            "unused local lighting expires without waiting for memory pressure");
+        var uniformGrid=ProbeQuality.Adaptive with {Refine=false};
+        check(ProbeQuality.Adaptive.Components==9 && ProbeQuality.Adaptive.PeakBytes==
+            uniformGrid.PeakBytes+LocalProbes.Bytes+uniformGrid.HistoryBytes/2 &&
+            ProbeQuality.Adaptive.Warning(16384,ProbeQuality.Adaptive.PeakBytes-1)!=null,
+            "memory gate includes all nine diffuse terms, refinement halo, ray scratch and directory");
         double flatError=0;
         for(int n=1;n<=256;n*=2)
         {
@@ -1389,6 +1461,93 @@ internal static class ProbeChecks
             float lampRed=Enumerable.Range(0,6).Where(i=>firstHit.Faces[i]!=null)
                 .SelectMany(i=>firstHit.Faces[i]!.Where((_,j)=>(firstHit.Targets[i]![j]&15)==9)).Max(p=>p.X);
             check(lampRed is >.928f and <.932f,$"the 24 px 100% panel reads calibrated red in first hit ({lampRed:F4})");
+            // Moving a body must invalidate its old penumbra as well as
+            // the new footprint, including the second side of each site.
+            gpu.Watch(LightImage.Sites);
+            Vector4[] PanelFloor()
+            {
+                gpu.SelectSheet(SiteLayer.Floor,SiteValue.Direct,0);
+                Draw();
+                return gpu.Picture!.Pixels;
+            }
+            var beforeMove=PanelFloor();
+            var movedFarmer=new Cutout(119,87,18,27){IsFarmer=true};
+            for(int y=60;y<87;y++)for(int x=110;x<128;x++)movedFarmer.Paint(x,y,0xffff0000);
+            packet.Begin(testRoom,new[]{movedFarmer},w,h,default,noonOutside,default,Vector3.UnitZ,true);
+            Array.Copy(original,packet.Data,w*h);
+            var retainedPanel=PanelFloor();
+            packet.Shadows=false;
+            Draw();
+            packet.Shadows=true;
+            var rebuiltPanel=PanelFloor();
+            check(!beforeMove.SequenceEqual(retainedPanel) && retainedPanel.SequenceEqual(rebuiltPanel),
+                "the moved ceiling shadow matches a full visibility rebuild at every floor pixel");
+            // A changed surface must light nearby floor sites before even one
+            // whole-volume return finishes. Force a read of the actual atlas.
+            gpu.RequestGrid(ProbeQuality.Adaptive);
+            gpu.Watch(LightImage.Sites);
+            Vector4[] LocalFloor()
+            {
+                for(int i=0;i<6;i++)Draw();
+                gpu.SelectSheet(SiteLayer.Floor,SiteValue.Incoming,0);
+                Draw();
+                return gpu.Picture!.Pixels;
+            }
+            float shError=0,signal=0;
+            gpu.AuditBlock=(size,rays,terms)=>
+            {
+                // Reconstruct a slanted diffuse receiver directly from the
+                // GPU rays and independently from the nine stored responses.
+                const int n=LocalProbes.Side;
+                var normal=Vector3.Normalize(new(2f,-3,5));
+                for(int cell=0;cell<n*n*n;cell+=5)
+                {
+                    int u=cell%n,v=cell/n;
+                    float expected=0,area=0;
+                    for(int side=0;side<6;side++)
+                    for(int y=0;y<size;y++)
+                    for(int x=0;x<size;x++)
+                    {
+                        float s=(2*x+1f)/size-1,t=(2*y+1f)/size-1;
+                        Vector3 ray=side switch {
+                            0=>new(1,s,-t),1=>new(-1,-s,-t),2=>new(-s,1,-t),
+                            3=>new(s,-1,-t),4=>new(s,-t,1),_=>new(s,t,-1)};
+                        float weight=MathF.Pow(ray.LengthSquared(),-1.5f);
+                        float d=Vector3.Dot(normal,Vector3.Normalize(ray));
+                        float light=rays[((v*size+y)*6*n+side*n+u)*size+x].X;
+                        expected+=light*weight*(.375f+2*d+1.875f*d*d);
+                        area+=weight;
+                    }
+                    float Term(int i)=>terms[(9*v+i)*n+u].X;
+                    float Axis(int i,float a)=>.5f*a*((a+1)*Term(i)+(a-1)*Term(i+1));
+                    float actual=Axis(0,normal.X)+Axis(2,normal.Y)+Axis(4,normal.Z)
+                        +normal.X*normal.Y*Term(6)+normal.Y*normal.Z*Term(7)+normal.Z*normal.X*Term(8);
+                    shError=Math.Max(shError,Math.Abs(expected/area-actual));
+                    signal=Math.Max(signal,Math.Abs(actual));
+                }
+            };
+            var localFloor=LocalFloor();
+            check(signal>.0001f && shError<signal*.004f,
+                $"local SH9 diagonal response matches the GPU rays (peak {signal:G4}, max error {shError:G4})");
+            check(gpu.LocalUpdates>=5 && gpu.VolumeIterations==0 &&
+                localFloor.Any(p=>p.X>0 && p.W>0) && localFloor.All(p=>float.IsFinite(p.X+p.Y+p.Z)),
+                $"SH9 lights local floor contacts in {gpu.LocalUpdates} updates before a coarse sweep ({gpu.VolumeIterations})");
+            var redFarmer=new Cutout(119,87,18,27){IsFarmer=true};
+            for(int y=60;y<87;y++)for(int x=110;x<128;x++)redFarmer.Paint(x,y,0xff0000ff);
+            packet.Begin(testRoom,new[]{redFarmer},w,h,default,noonOutside,default,Vector3.UnitZ,true);
+            Array.Copy(original,packet.Data,w*h);
+            var recolored=LocalFloor();
+            var hueChange=Enumerable.Range(0,localFloor.Length).Where(j=>localFloor[j].W>0 && recolored[j].W>0)
+                .Select(j=>(recolored[j].X-recolored[j].Z)-(localFloor[j].X-localFloor[j].Z)).DefaultIfEmpty().Max();
+            check(hueChange>.0001f && gpu.VolumeIterations==0,
+                $"changing a farmer's coat reaches the existing local floor before the global merge ({hueChange:G4})");
+            gpu.SelectSheet(SiteLayer.Ceiling,SiteValue.Incoming,0);
+            for(int i=0;i<2*ProbeQuality.Adaptive.Steps;i++)Draw();
+            check(gpu.VolumeIterations>0 && gpu.LocalCount>0 && gpu.VolumeBytes>LocalProbes.Bytes &&
+                gpu.Picture!.Pixels.Any(p=>p.X>0 && float.IsFinite(p.X)),
+                "the coarse SH9 sweep continues to light the hidden ceiling during local updates");
+            gpu.RequestGrid(ProbeQuality.Standard);
+            gpu.Watch(LightImage.Grid);
             IsolatedCeiling(0);
             for(int i=0;i<=2*ProbeLattice.Schedule.Length && gpu.CubeView==null;i++)Draw();
             check(Hits(8)==0 && Hits(9)==0 && gpu.CubeView!.Faces.All(f=>f==null || f.All(p=>p.X+p.Y+p.Z==0)) &&
@@ -1422,10 +1581,13 @@ internal static class ProbeChecks
             foreach(int resolution in new[]{1,2,4,8,16})
             {
                 var q=new ProbeQuality(resolution,32,resolution==2?5:3);
+                gpu.PaceVolume=resolution==4;
                 gpu.RequestGrid(q);
                 Draw();
                 gpu.SelectCube(0,new(.55f,.5f,.1f));
-                for(int i=0;i<=2*q.Steps && gpu.CubeView==null;i++)Draw();
+                int limit=gpu.PaceVolume?q.Steps*(q.Page+1):2*q.Steps;
+                for(int i=0;i<=limit && gpu.CubeView==null;i++)Draw();
+                gpu.PaceVolume=false;
                 check(gpu.Quality==q && gpu.CubeView is {} resized && resized.Size==resolution &&
                     resized.Slice.Length==32*32 && resized.Slice.All(p=>float.IsFinite(p.X)) && resized.Slice.Any(p=>p.X>0),
                     $"live {resolution}x{resolution} faces use the selected atlas and return lit receivers");
