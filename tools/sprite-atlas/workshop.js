@@ -272,20 +272,34 @@ const workshop=await (async()=>{
  };
  btn('fitInk',()=>{pan={x:0,y:0,z:1};draw()});
  $('showGrid').onchange=$('showLines').onchange=draw;
+ const motion=motionBudget();
+ let moving=false,settle,content=0;
+ function moveCamera(){
+   moving=true;clearTimeout(settle);schedule();
+   if(!spin)settle=setTimeout(endMotion,140)
+ }
+ function endMotion(){
+   clearTimeout(settle);
+   if(moving){moving=false;schedule()}
+ }
  function request(){
+   content++;moving=false;clearTimeout(settle);schedule()
+ }
+ function schedule(){
    ticket++;clearTimeout(queued);delete view.dataset.ready;
    if(!dialog.open)return;
    if(!draft.steps.length){
      ctx(view).clearRect(0,0,view.width,view.height);$('loadState').textContent='Draw a stencil to build the first surface.';return
    }
-   $('loadState').textContent='Building…';
-   queued=setTimeout(render,55)
+   if(!moving)$('loadState').textContent='Building…';
+   queued=setTimeout(render,moving?0:55)
  }
  async function render(){
    if(busy||!dialog.open||!draft.steps.length)return;
    busy=true;
    const rev=ticket,solo=!$('workContext').classList.contains('on'),first=draft.members[0];
-   const scale=Math.min(devicePixelRatio,900/Math.max(view.clientWidth,view.clientHeight));
+   const generation=content,motionFrame=moving,started=performance.now();
+   const scale=Math.min(devicePixelRatio,(motionFrame?motion.limit:900)/Math.max(view.clientWidth,view.clientHeight));
    const w=Math.max(1,Math.round(view.clientWidth*scale)),h=Math.max(1,Math.round(view.clientHeight*scale));
    try{
      const body={map:site.M.n,season,changes:orbit.choices(),pattern:draft,solo,plain:$('viewMesh').classList.contains('on'),
@@ -296,9 +310,9 @@ const workshop=await (async()=>{
      if(!r.ok)throw Error('Invalid draft. Check the dimensions or simplify the last path.');
      if(decodeURIComponent(r.headers.get('X-Pattern')||'')!==draft.id)throw Error('No matching placement. Check the layers, role and ground level.');
      const buf=await r.arrayBuffer();
-     if(!dialog.open||rev!==ticket)return;
-     view.width=w;view.height=h;
-     ctx(view).putImageData(new ImageData(new Uint8ClampedArray(buf),w,h),0,0);
+     if(!dialog.open||generation!==content||rev!==ticket&&!(motionFrame&&moving))return;
+     present(view,new ImageData(new Uint8ClampedArray(buf),w,h));
+     if(motionFrame)motion.sample(performance.now()-started);
      $('loadState').textContent=fmt(+r.headers.get('X-Triangles'))+' triangles · Drag to rotate'+(tablet?'':' · Scroll to zoom');
      view.dataset.ready=String(rev)
    }catch(e){
@@ -310,14 +324,14 @@ const workshop=await (async()=>{
  let spin;
  view.onpointerdown=e=>{view.setPointerCapture(e.pointerId);spin={x:e.clientX,y:e.clientY,...pose}};
  view.onpointermove=e=>{
-   if(!spin)return;pose.yaw=spin.yaw+(e.clientX-spin.x)*.5;pose.pitch=Math.max(5,Math.min(90,spin.pitch+(e.clientY-spin.y)*.4));request()
+   if(!spin)return;pose.yaw=spin.yaw+(e.clientX-spin.x)*.5;pose.pitch=Math.max(5,Math.min(90,spin.pitch+(e.clientY-spin.y)*.4));moveCamera()
  };
- view.onlostpointercapture=()=>spin=null;
- view.onwheel=e=>{e.preventDefault();pose.zoom=Math.max(.2,Math.min(12,pose.zoom*(e.deltaY<0?1.15:1/1.15)));request()};
+ view.onlostpointercapture=()=>{spin=null;endMotion()};
+ view.onwheel=e=>{e.preventDefault();pose.zoom=Math.max(.2,Math.min(12,pose.zoom*(e.deltaY<0?1.15:1/1.15)));moveCamera()};
  new ResizeObserver(()=>{if(dialog.open){draw();request()}}).observe(view);
  function close(){
    if(saving||((dirty||points.length)&&!confirm('Discard the unsaved drawing?')))return;
-   ticket++;dialog.close()
+   ticket++;content++;clearTimeout(settle);dialog.close()
  }
  dialog.oncancel=e=>{e.preventDefault();if(points.length)cancel();else close()};
  dialog.onkeydown=e=>{
@@ -351,7 +365,7 @@ const workshop=await (async()=>{
        if(!r.ok||decodeURIComponent(r.headers.get('X-Pattern')||'')!==draft.id)throw Error('Cannot build this placement. Check the role or overlapping members.')
      }
      library=await api('/save-patterns',{version:library.version,before,drawings});
-     dirty=false;ticket++;dialog.close();
+     dirty=false;ticket++;content++;clearTimeout(settle);dialog.close();
      const r=await atlasFetch('/render',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({...data,rebuild:true})});
      const ok=r.ok&&(remove||!draft.steps.length||decodeURIComponent(r.headers.get('X-Pattern')||'')===draft.id);
      if(draft.floor){orbit.redraw();if(M!==m)jump(M,k)}

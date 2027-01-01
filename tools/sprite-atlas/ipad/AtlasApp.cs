@@ -72,7 +72,9 @@ sealed class Workspace(string cache,string edits) : UIViewController
         status.UserInteractionEnabled=true;
         status.AddGestureRecognizer(new UITapGestureRecognizer(SyncNow));
         var config=new WKWebViewConfiguration();
-        config.UserContentController.AddScriptMessageHandler(new Engine(Saved),WKContentWorld.Page,"atlas");
+        var frames=new FrameDelivery();
+        config.SetUrlSchemeHandler(frames,"atlas-frame");
+        config.UserContentController.AddScriptMessageHandler(new Engine(Saved,frames),WKContentWorld.Page,"atlas");
         page=new WKWebView(CoreGraphics.CGRect.Empty,config){UIDelegate=dialogs,NavigationDelegate=navigation};
         page.ScrollView.Bounces=false;
         view.AddSubviews(status,page);
@@ -107,6 +109,9 @@ sealed class Workspace(string cache,string edits) : UIViewController
                 {
                     Console.WriteLine("Local Atlas ready "+name);
 #if DEBUG
+                    if(Environment.GetEnvironmentVariable("ATLAS_CHECK")=="orbit" &&
+                        ObjCRuntime.Runtime.Arch==ObjCRuntime.Arch.SIMULATOR)
+                        await OfflineCheck.Run(page,"orbit");
                     if(Environment.GetEnvironmentVariable("ATLAS_CHECK") is string mode &&
                         mode is "save" or "verify" && ObjCRuntime.Runtime.Arch==ObjCRuntime.Arch.SIMULATOR &&
                         Pairing.Open(cache) is {} test && new Uri(test.Endpoint).IsLoopback)
@@ -138,7 +143,56 @@ sealed class Workspace(string cache,string edits) : UIViewController
         }
     }
 
-    sealed class Engine(Action saved) : NSObject,IWKScriptMessageHandlerWithReply
+    // Keep the script bridge for commands and metadata. WebKit reads pixel
+    // and pick planes as bytes, without JSON, Base64 or a local HTTP server.
+    // Only one-time frame IDs from this view can be read. A cancelled fetch
+    // cannot retain an unbounded queue of native images.
+    sealed class FrameDelivery : NSObject,IWKUrlSchemeHandler
+    {
+        readonly Dictionary<string,NSData> pending=new();
+        internal string Publish(byte[] data)
+        {
+            string url="atlas-frame://local/"+Guid.NewGuid().ToString("N");
+            var copy=NSData.FromArray(data);
+            lock(pending)
+            {
+                while(pending.Count>=4)
+                {
+                    string oldest=pending.Keys.First();
+                    pending.Remove(oldest,out var stale);
+                    stale!.Dispose();
+                }
+                pending.Add(url,copy);
+            }
+            return url;
+        }
+
+        [Export("webView:startURLSchemeTask:")]
+        public void StartUrlSchemeTask(WKWebView webView,IWKUrlSchemeTask task)
+        {
+            var url=task.Request.Url!;
+            NSData? bytes;
+            lock(pending)pending.Remove(url.AbsoluteString!,out bytes);
+            using(bytes)
+            using(var headers=NSDictionary.FromObjectsAndKeys(
+                new[]{"application/octet-stream","no-store","*"},
+                new[]{"Content-Type","Cache-Control","Access-Control-Allow-Origin"}))
+            using(var response=new NSHttpUrlResponse(url,bytes==null?404:200,"HTTP/1.1",headers))
+            {
+                task.DidReceiveResponse(response);
+                if(bytes!=null)task.DidReceiveData(bytes);
+                task.DidFinish();
+            }
+        }
+
+        [Export("webView:stopURLSchemeTask:")]
+        public void StopUrlSchemeTask(WKWebView webView,IWKUrlSchemeTask task)
+        {
+            // Start delivers the complete buffer synchronously on the UI thread.
+        }
+    }
+
+    sealed class Engine(Action saved,FrameDelivery frames) : NSObject,IWKScriptMessageHandlerWithReply
     {
         readonly Survey.Builder builder=new();
         readonly SemaphoreSlim queue=new(1);
@@ -154,8 +208,11 @@ sealed class Workspace(string cache,string edits) : UIViewController
                 var result=await Task.Run(()=>{
                     var headers=new WebHeaderCollection();
                     using var body=new MemoryStream(Encoding.UTF8.GetBytes(parts[1]));
-                    var data=builder.Run(parts[0],body,headers);
-                    return JsonSerializer.Serialize(new {headers=headers.AllKeys.ToDictionary(k=>k,k=>headers[k]),data});
+                    bool binary=parts[0]=="/frame";
+                    var data=builder.Run(binary?"/render":parts[0],body,headers);
+                    var metadata=headers.AllKeys.ToDictionary(k=>k,k=>headers[k]);
+                    if(binary)return JsonSerializer.Serialize(new {headers=metadata,frame=frames.Publish(data)});
+                    return JsonSerializer.Serialize(new {headers=metadata,data});
                 });
                 if(parts[0] is "/role" or "/save-meshes" or "/save-patterns")saved();
                 reply(new NSString(result),null!);

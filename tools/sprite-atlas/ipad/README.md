@@ -64,6 +64,10 @@ python3 ipad/install.py --worker "$ORIGIN" ipad --device "$UDID" \
 
 The installer launches the app and checks for a new startup receipt. The app imports the one-time pairing file into its device-only Keychain item and removes the file. Verify **Cloud synced** in the status strip. A startup receipt alone confirms local startup.
 
+## Camera timing in Simulator
+
+On an unpaired Debug simulator install, launch with `SIMCTL_CHILD_ATLAS_CHECK=orbit xcrun simctl launch --console <simulator-id> com.ballrollergames.pbr.spriteatlas`. The test rotates the initial room for 4.8 seconds and reports how often WebKit displayed a new frame, the 95th-percentile interval, and the wait for the full image on release. It also verifies that the app used binary frame delivery. Use the same simulator, build settings and starting room for comparisons. Device performance may differ.
+
 ## Offline regression check
 
 Use a disposable Debug simulator install, a local Wrangler instance with isolated R2 storage, and test credentials. Pair it through `Library/Caches/AtlasSetup.json` with fields `Endpoint` (HTTP loopback), `Token` and `RequestId`. Stop the Worker. Launch with `SIMCTL_CHILD_ATLAS_CHECK=save` using `xcrun simctl launch --terminate-running-process --console "$SIM" com.ballrollergames.pbr.spriteatlas`. Repeat with `SIMCTL_CHILD_ATLAS_CHECK=verify` while still offline. Check that both passes print the same rebuilt geometry and triangle count. Restart the local Worker and check that a second test client receives both edits. The harness runs only on a Debug simulator paired to loopback.

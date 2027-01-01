@@ -1066,6 +1066,14 @@ internal sealed partial class Survey : WorldPrimitives
     void Triangle(Vector3 a,Vector3 b,Vector3 c,Vector3 normal,float height,bool underDeck=false,float corner=-1,
         uint spriteInk=0,MachinePaint? machine=null,Vector3 machineOrigin=default,Vector3 tones=default,bool wave=false,bool rockSide=false,bool backFloor=false,bool fixtureMetal=false)
     {
+        // Each parallel strip sees whole batches. Reject off-strip and
+        // degenerate faces before resolving their paint and fixture bindings.
+        var min=Vector3.Min(a,Vector3.Min(b,c));
+        var max=Vector3.Max(a,Vector3.Max(b,c));
+        if(max.X<0 || min.X>=rw || max.Y<firstRow || min.Y>=endRow)return;
+        b-=a;c-=a;
+        float det=b.X*c.Y-c.X*b.Y;
+        if(Abs(det)<.0001f)return;
         IndoorWall.Trim trim=default;
         bool roomTrim=owner>=0 && scene.Frame.World.RoomTrim.TryGetValue(owner,out trim);
         var fixturePaint=paint && !artAngle && (owner>=0 || sheet?.Prop?.Upholstery!=null)
@@ -1079,9 +1087,6 @@ internal sealed partial class Survey : WorldPrimitives
         if(owner>=0 && (!roomTrim && !glassFrame && scene.Proxies[owner].Art.Design!=Design.RoomWall && IndoorWall.Model(scene.Proxies[owner].Art.Design) && IndoorWall.Unpainted(normal) ||
             !artAngle && scene.Frame.Indoors && scene.Proxies[owner].Art.Kind==Kind.Furniture && normal.Y<-.6f))
             spriteInk=0xff808080u;
-        var min=Vector3.Min(a,Vector3.Min(b,c));
-        var max=Vector3.Max(a,Vector3.Max(b,c));
-        if(max.X<0 || min.X>=rw || max.Y<firstRow || min.Y>=endRow)return;
         bool wall=paint && owner>=0 && !glassFrame && scene.Proxies[owner].Art.Design!=Design.None &&
             scene.Proxies[owner].Mesh!=null && MathF.Abs(normal.Z)<.01f &&
             (MathF.Abs(normal.X)>.99f || normal.Y<-.99f ||
@@ -1137,10 +1142,17 @@ internal sealed partial class Survey : WorldPrimitives
         // maze lanes. Preserve their paint order at the game angle.
         bool mazeMask=artAngle && scene.Frame.World.Maze && owner>=-1 && sheet==null;
         bool mazePart=mazeMask && owner>=0 && MazeArt.Model(scene.Proxies[owner].Art.Design);
+        // A level room floor has unit tint. Its native paint already
+        // resolves occluded texels in OrbitArt.Sample. Special surfaces and
+        // lighting still go through the complete material path below.
+        bool roomFloor=owner==-1 && sheet==null && paint && !normals && !materialChannel &&
+            fragmentNormal==null && channel==DisplayMode.Lit && normal==Vector3.UnitZ &&
+            height>=0 && spriteInk==0 && machine==null && !wave && !underDeck && !backFloor &&
+            !rockSide && timber.Ink==0 && portalPart==PortalPart.None && Soil==null &&
+            scene.Frame.Indoors && scene.Frame.World.RoomTiles.Count!=0 &&
+            scene.Frame.World.PatternBacking==null && scene.Frame.World.Rock==null &&
+            scene.ShoreLayers==null && scene.Terrain?.Landscape==null && scene.Water==null;
         uint color=paint?0:Shade(normal,height);
-        b-=a;c-=a;
-        float det=b.X*c.Y-c.X*b.Y;
-        if(Abs(det)<.0001f)return;
         float inv=1/det;
         // Neighboring strips may be hundreds of pixels long but less
         // than a pixel deep. Use a screen-space edge tolerance so a
@@ -1224,6 +1236,11 @@ internal sealed partial class Survey : WorldPrimitives
                 if(paint || detailed || rockLight || normals && (sideRock || mesaBack))
                 {
                     var p=Unproject(x,y,z);
+                    if(roomFloor)
+                    {
+                        pixels[i]=OrbitArt.Sample(scene,-1,null,(int)Floor(p.X),(int)Floor(p.Y-p.Z))|0xff000000u;
+                        continue;
+                    }
                     var uv=wave?new Vector2(p.X,p.Y-height):transportWall?OrbitArt.TransportWall(scene.Proxies[owner],p,normal,foundation):
                         wall?OrbitArt.Wall(scene.Proxies[owner],p,normal,foundation,corner):ArtCamera.Project(p);
                     if(fold!=null)

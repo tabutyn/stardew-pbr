@@ -62,6 +62,10 @@ async function view(yaw,changes={},rebuild=false){
     return {cells,rgba,picks};
   }
   const solo=await brush({solo:true}),placed=await brush({});
+  const thumb=await post('/render',{...req,tileX:3,tileY:5,layer:'Buildings',solo:true,thumbnail:true});
+  assert.equal(thumb.headers.get('X-Model'),'outdoorsTileSheet#296');
+  assert.equal(thumb.headers.get('X-Build-Ms'),null,'thumbnail rebuilt the map');
+  assert.deepEqual(new Uint32Array(await thumb.arrayBuffer()),solo.rgba);
   assert.equal(solo.cells.size,256);
   assert.equal(placed.cells.size,256);
   assert.deepEqual(placed.picks,solo.picks);

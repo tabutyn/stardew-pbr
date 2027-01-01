@@ -167,6 +167,16 @@ const sculpt=(()=>{
  // No client-side estimate of the neighbors' shape or elevation is used.
  function viewport(view,book,settings,changed){
    let site,frame,controller,inFlight=false,queued=false,ticket=0,requestId=0;
+   const motion=motionBudget();
+   let moving=false,settle;
+   function turnCamera(){
+     moving=true;request();clearTimeout(settle);
+     if(!hold)settle=setTimeout(endMotion,140)
+   }
+   function endMotion(){
+     clearTimeout(settle);
+     if(moving){moving=false;request()}
+   }
    const start={yaw:24,pitch:35,zoom:1};
    const pose={...start,solo:!settings,wire:false};
    const home=()=>{Object.assign(pose,start);request()};
@@ -185,23 +195,25 @@ const sculpt=(()=>{
      queued=false;inFlight=true;
      const {M,k}=site,epoch=ticket,location=site;
      const [tx,ty]=pos(k,M);
-     const scale=Math.min(devicePixelRatio,(settings?1200:600)/Math.max(view.clientWidth,view.clientHeight));
+     const motionFrame=moving,started=performance.now();
+     const limit=motionFrame?motion.limit:settings?1200:600;
+     const scale=Math.min(devicePixelRatio,limit/Math.max(view.clientWidth,view.clientHeight));
      const w=Math.max(1,Math.round(view.clientWidth*scale)),h=Math.max(1,Math.round(view.clientHeight*scale));
      const zoom=Math.min(128,pose.zoom*Math.min(w,h)/(pose.solo?25:41));
      const requestBody={map:M.n,season,changes:orbit.choices(),width:w,height:h,x:tx*16+8,y:ty*16+8,z:pose.z,
        anchorX:w/2,anchorY:h/2,pitch:pose.pitch,yaw:pose.yaw,zoom,terrainOnly:true,solo:pose.solo,
-       tileX:tx,tileY:ty,layer:lname(k,M),draft:book()};
+       tileX:tx,tileY:ty,layer:lname(k,M),thumbnail:!settings,draft:settings?book():undefined};
      controller=new AbortController();
      try{
        const response=await atlasFetch('/render',{method:'POST',headers:{'Content-Type':'application/json'},
          body:JSON.stringify(requestBody),signal:controller.signal});
        if(!response.ok)throw Error('Failed to render occurrence');
        const data=await response.arrayBuffer();
-       if(data.byteLength!==w*h*6)throw Error('Reload the updated Sprite Atlas');
+       if(data.byteLength!==w*h*(settings?6:4))throw Error('Reload the updated Sprite Atlas');
        if(!view.isConnected||site!==location)return;
        // Keep the camera stationary when a brush changes the center of
        // the selected sprite. A new occurrence establishes its own pivot.
-       pose.z??=Number(response.headers.get('X-Z'));
+       if(settings)pose.z??=Number(response.headers.get('X-Z'));
        const points=new Uint16Array(data,w*h*4);
        frame={w,h,points,rgba:new Uint8ClampedArray(data,0,w*h*4),
          actual:response.headers.get('X-Model'),bounds:[w,h,0,0]};
@@ -210,7 +222,6 @@ const sculpt=(()=>{
          if(x<b[0])b[0]=x;if(y<b[1])b[1]=y;
          if(x>b[2])b[2]=x;if(y>b[3])b[3]=y;
        }
-       view.width=w;view.height=h;
        view.dataset.ready=String(epoch);view.dataset.model=frame.actual;
        const role=response.headers.get('X-Role');
        if(!role&&response.headers.has('X-Pattern'))throw Error('Missing model');
@@ -225,7 +236,8 @@ const sculpt=(()=>{
          if(!count)$('metrics').textContent=role==='Overlay'?'Translucent paint on the underlying surface':'Transparent sprite · no solid pixels'
        }
        if(changed)changed(frame.actual,frame.bounds[0]<=frame.bounds[2]);
-       color()
+       color();
+       if(motionFrame)motion.sample(performance.now()-started)
      }catch(e){
        if(e.name!=='AbortError'&&view.isConnected){toast(e.message);console.error(e)}
      }finally{inFlight=false;if(queued)request()}
@@ -235,7 +247,7 @@ const sculpt=(()=>{
    function color(){
      if(!frame)return;
      const {w,h,rgba,points,bounds:[x0,y0,x1,y1]}=frame;
-     const image=new ImageData(rgba.slice(),w,h),data=image.data;
+     const image=new ImageData(settings?rgba.slice():rgba,w,h),data=image.data;
      if(settings){
        const {labels,radius,enabled}=settings();
        const near=hover<0?null:Array.from({length:256},(_,i)=>Math.hypot((i%16)-(hover%16),(i>>4)-(hover>>4))<=radius+.15);
@@ -250,7 +262,7 @@ const sculpt=(()=>{
          for(let j=0;j<3;j++)data[n+j]=data[n+j]*(1-a)+ink[j]*a
        }
      }
-     ctx(view).putImageData(image,0,0)
+     present(view,image)
    }
    function pick(e){
      if(!frame)return -1;
@@ -270,19 +282,19 @@ const sculpt=(()=>{
      if(!hold)return false;
      pose.yaw=hold.yaw+(e.clientX-hold.x)*.4;
      pose.pitch=Math.max(5,Math.min(90,hold.pitch-(e.clientY-hold.y)*.32));
-     request();return true
+     turnCamera();return true
    }
    view.onpointermove=move;
-   view.onlostpointercapture=()=>{hold=null;view.style.cursor=''};
-   view.onwheel=e=>{e.preventDefault();pose.zoom=Math.max(.3,Math.min(5,pose.zoom*(e.deltaY<0?1.14:1/1.14)));request()};
+   view.onlostpointercapture=()=>{hold=null;view.style.cursor='';endMotion()};
+   view.onwheel=e=>{e.preventDefault();pose.zoom=Math.max(.3,Math.min(5,pose.zoom*(e.deltaY<0?1.14:1/1.14)));turnCamera()};
    if(!settings)view.ondblclick=home;
    const observer=new ResizeObserver(request);observer.observe(view);
    return {request,home,pose,show,pick,rotate,move,color,hover(i){if(i!==hover){hover=i;color()}},
-     close(){observer.disconnect();controller?.abort();cancelAnimationFrame(requestId);frame=null}}
+     close(){observer.disconnect();clearTimeout(settle);site=null;controller?.abort();cancelAnimationFrame(requestId);frame=null}}
  }
  let thumbnail;
  function preview(view,M,k){
-   thumbnail=viewport(view,()=>snapshot.book);
+   thumbnail=viewport(view);
    thumbnail.show(M,k);return thumbnail
  }
  function clear(){thumbnail?.close();thumbnail=null}
