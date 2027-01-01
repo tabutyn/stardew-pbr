@@ -168,12 +168,20 @@ internal static class ProbeChecks
         check(reversed.ImportedStrips==0 && reversed.Cells.SequenceEqual(synchronous.Cells) &&
             reversed.PaintData.AsSpan(0,4*reversed.Count).SequenceEqual(synchronous.PaintData.AsSpan(0,4*synchronous.Count)),
             "a changed zoom bypasses a completed strip of the wrong extent");
+        pages.FinishReturns();
         var pSite=poseData.First();
         var pointAtPose=new Vector3(pSite.X,pSite.Y,pSite.Z);
         check(pages.LocalRows(pointAtPose,null,Vector3.Zero)[firstPose.First()/ProbeSolids.Row] &&
             pages.LocalRows(new(512),pointAtPose,Vector3.Zero)[firstPose.First()/ProbeSolids.Row] &&
             !pages.LocalRows(new(512),null,Vector3.Zero).Take(pages.Rows).Any(v=>v),
             "live and retired light blocks select retained pose contacts but skip distant rows");
+        bool Queued(int i,bool dirty)=>
+            (pages.ReturnMask(i/ProbeSolids.Row,i%ProbeSolids.Row/64,dirty)&(1UL<<(i&63)))!=0;
+        check(Queued(firstPose.First(),false) && firstPose.Any(i=>!Queued(i,false)),
+            "local returns select individual contacts of a retained pose");
+        pages.FinishReturns();
+        check(firstPose.All(i=>!Queued(i,false) && Queued(i,true)),
+            "an exchange clears pending sites but keeps surviving poses eligible on changed rows");
         for(int j=0;j<4;j++)
         {
             pages.Move(instances,new(16,0,32,32));pages.Update(packet);
@@ -336,6 +344,22 @@ internal static class ProbeChecks
         check(ShadowDevice.ReachesChange(new(10,10,90),-14,new(22,10,0),new(28,12,1)) &&
             !ShadowDevice.ReachesChange(new(10,10,0),14,new(26,26,0),new(30,30,1)),
             "swept casters invalidate nearby point and pickup lights but retain distant lights");
+        var footprints=new LightFootprints();
+        var disks=Enumerable.Range(0,67).Select(i=>
+            new Vector3(5*i-9,4*(i%11)-2,1.5f+i%13)).ToArray();
+        footprints.Build(317,87,disks);
+        int missed=0,clear=0;
+        for(int v=0;v<87*2;v++)
+        for(int u=0;u<317*2;u++)
+        {
+            float x=u*.5f,y=v*.5f;
+            if(footprints.Pixels[(int)x/8+(int)y/8*footprints.Width]!=0)continue;
+            clear++;
+            if(disks.Any(d=>(d.X-x)*(d.X-x)+(d.Y-y)*(d.Y-y)<=d.Z*d.Z))missed++;
+        }
+        check(missed==0 && clear>10000,"67 overlapping and clipped lamps cover every changed half-pixel with clean ground left over");
+        footprints.Build(317,87,ReadOnlySpan<Vector3>.Empty);
+        check(footprints.Pixels.All(v=>v==0),"retired light footprints clear before the next draw");
         var overhead=new Emitter(new(48,36,66),Vector3.One,144){Ceiling=true};
         var secondPanel=overhead with {Point=new(140,36,66)};
         var hearth=new Emitter(new(23,87,12),Vector3.One,96){Hearth=true};
@@ -1527,15 +1551,27 @@ internal static class ProbeChecks
                 return gpu.Picture!.Pixels;
             }
             var beforeMove=PanelFloor();
+            int bakedRoom=gpu.PanelBakes;
+            check(bakedRoom>0,"the room built static ceiling visibility before moving the farmer");
             var movedFarmer=new Cutout(119,87,18,27){IsFarmer=true};
             for(int y=60;y<87;y++)for(int x=110;x<128;x++)movedFarmer.Paint(x,y,0xffff0000);
             packet.Begin(testRoom,new[]{movedFarmer},w,h,default,noonOutside,default,Vector3.UnitZ,true);
             Array.Copy(original,packet.Data,w*h);
             var retainedPanel=PanelFloor();
-            packet.Shadows=false;
-            Draw();
-            packet.Shadows=true;
-            var rebuiltPanel=PanelFloor();
+            check(gpu.PanelBakes==bakedRoom,"a new pose reuses fixed panel visibility");
+            Vector4[] TracePanelFloor()
+            {
+                gpu.AuditFullPanels=true;
+                try
+                {
+                    packet.Shadows=false;
+                    Draw();
+                    packet.Shadows=true;
+                    return PanelFloor();
+                }
+                finally{gpu.AuditFullPanels=false;}
+            }
+            var rebuiltPanel=TracePanelFloor();
             check(!beforeMove.SequenceEqual(retainedPanel) && retainedPanel.SequenceEqual(rebuiltPanel),
                 "the moved ceiling shadow matches a full visibility rebuild at every floor pixel");
             // The hearth changes at the same time as a small diagonal step.
@@ -1546,10 +1582,7 @@ internal static class ProbeChecks
             Array.Copy(original,packet.Data,w*h);
             packet.Fixtures.Add(new Emitter(new(48,124,12),new(1,.5f,.2f),72){Hearth=true});
             var mixedLight=PanelFloor();
-            packet.Shadows=false;
-            Draw();
-            packet.Shadows=true;
-            check(!rebuiltPanel.SequenceEqual(mixedLight) && mixedLight.SequenceEqual(PanelFloor()),
+            check(!rebuiltPanel.SequenceEqual(mixedLight) && mixedLight.SequenceEqual(TracePanelFloor()),
                 "a diagonal step with a changing hearth matches full direct lighting at every floor pixel");
             packet.Begin(testRoom,new[]{movedFarmer},w,h,default,noonOutside,default,Vector3.UnitZ,true);
             Array.Copy(original,packet.Data,w*h);
@@ -1613,6 +1646,14 @@ internal static class ProbeChecks
             check(hueChange>.0001f && gpu.VolumeIterations==0,
                 $"changing a farmer's coat reaches the existing local floor before the global merge ({hueChange:G4})");
             gpu.SelectSheet(SiteLayer.Ceiling,SiteValue.Incoming,0);
+            long submitted=gpu.ReturnSubmitted,candidates=gpu.ReturnCandidates;
+            int sidesChecked=0;
+            gpu.AuditReturns=(sparse,rows)=>
+            {
+                if(!sparse.AsSpan().SequenceEqual(rows))throw new Exception("Sparse surface returns differ from complete rows");
+                sidesChecked+=sparse.Length;
+                if(sidesChecked>=8192)gpu.AuditReturns=null;
+            };
             int compared=0;
             gpu.AuditLinks=(masks,cached,reference)=>
             {
@@ -1623,6 +1664,9 @@ internal static class ProbeChecks
                 }
             };
             for(int i=0;i<3*ProbeQuality.Adaptive.Steps && compared==0;i++)Draw();
+            gpu.AuditReturns=null;
+            check(sidesChecked>0 && gpu.ReturnSubmitted>submitted && gpu.ReturnSubmitted-submitted<gpu.ReturnCandidates-candidates,
+                $"sparse returns match the full draw on {sidesChecked} surface sides");
             check(compared>0,$"cached and retraced linear light agree on {compared} linked surface sides");
             check(gpu.LinkPublications>0,"adaptive lighting publishes static link masks with full surface returns");
             check(gpu.VolumeIterations>0 && gpu.LocalCount>0 && gpu.VolumeBytes>LocalProbes.Bytes &&

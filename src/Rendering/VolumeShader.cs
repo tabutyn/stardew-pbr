@@ -24,6 +24,7 @@ uniform vec4 incidentDirection;
 uniform sampler2D sunContact;
 uniform vec4 panelInfo,transport;
 uniform vec3 panelMin,panelMax,exchangeMin,exchangeMax;
+uniform vec3 panelCache,panelBoxes[16];
 uniform sampler2D gelReturn,priorReturn;
 uniform vec3 priorWeight;
 uniform int hasGel;
@@ -61,7 +62,11 @@ bool insideRect(vec2 p,vec4 r){return all(greaterThanEqual(p,r.xy)) && all(lessT
 vec3 offsetAt(int i) {return mod(floor(float(i)/vec3(1.,2.,4.)),2.);}
 // Normalized physical rays report distance. Reprojected connectors
 // are parameterized from zero to one between exact endpoints.
+vec4 intervalHit(vec3 start,vec3 ray,float stop,vec2 clip);
 vec4 trace(vec3 start,vec3 ray,float stop) {
+    return intervalHit(start,ray,stop,vec2(0.,1.e10));
+}
+vec4 intervalHit(vec3 start,vec3 ray,float stop,vec2 clip) {
     // Endpoint slices coincide with the floor and ceiling. Sample from
     // the room side so a downward ray can see the floor at distance zero.
     if(start.z==low.z && ray.z<0.)start.z+=.00025;
@@ -91,6 +96,8 @@ vec4 trace(vec3 start,vec3 ray,float stop) {
     float entry=horiz>.5?0.:max(0.,min(slab.x,slab.y)-.001/abs(dz));
     float leave=horiz>.5?(start.z>=low.z+siteInfo.y && start.z<=low.z+siteInfo.z?last:-1.):max(slab.x,slab.y)+.001/abs(dz);
     float until=min(min(stop,cut),min(leave,last));
+    entry=max(entry,clip.x);
+    until=min(until,clip.y);
     vec3 at=(start+entry*ray-low)/cells.w;
     vec3 cell=min(cells.xyz-1.,floor(at)),delta=cells.w/max(abs(ray),vec3(.0000001));
     vec3 edge=entry+mix(at-cell,cell+1.-at,step(vec3(0.),ray))*delta;
@@ -130,7 +137,7 @@ vec4 trace(vec3 start,vec3 ray,float stop) {
                 float d=dot(ray,n);
                 float dt=dot(rec.xyz-start,n)/(abs(d)>.000001?d:1.);
                 float end=min(stop,min(edge.x,min(edge.y,edge.z)));
-                if((rec.w!=8. || stage==5) && abs(d)>.000001 && dt>=t-epsilon && dt<best && dt<=end+epsilon &&
+                if((stage!=-1 || material<=panelCache.x) && (clip.y>1. || rec.w<2.5) && (rec.w!=8. || stage==5) && abs(d)>.000001 && dt>=t-epsilon && dt<best && dt<=end+epsilon &&
                     !(rec.w==4. && d>0. && dt<epsilon)) {
                     best=dt;
                     found=vec2(2.*s.x+(d>0.?1.:0.),s.y);
@@ -364,13 +371,33 @@ bool affectedPanel(vec3 site) {
     }
     return false;
 }
+// Conservative segment / box test. The padding covers the face bias,
+// voxel edges and parallel axes. Only potential hits need a live ray.
+vec2 movingRange(vec3 origin,vec3 d) {
+    vec2 span=vec2(1.,0.);
+    vec3 inverseRay=1./mix(d,vec3(.00001),step(abs(d),vec3(.00001)));
+    for(int b=0;b<int(panelCache.z);b+=2){
+        vec3 a=(panelBoxes[b]-origin)*inverseRay;
+        vec3 c=(panelBoxes[b+1]-origin)*inverseRay;
+        vec3 lo=min(a,c),hi=max(a,c);
+        float first=max(0.,max(lo.x,max(lo.y,lo.z)));
+        float last=min(1.,min(hi.x,min(hi.y,hi.z)));
+        if(first<=last)span=vec2(min(span.x,first),max(span.y,last));
+    }
+    return span;
+}
 vec4 panelAt(vec2 p) {
+    bool baking=stage==-1;
+    int bandIndex=baking?int(panelCache.z):0;
+    if(baking)p.y-=float(bandIndex)*panelCache.y;
     ADD=vec4(0.);
     vec2 s=vec2(floor(.5*p.x),p.y);
     if(s.x+s.y*1024.>=liveSize.z)return vec4(0.);
     vec4 site=recordAt(s,0.);
     if(site.w==0. || site.w==3. || site.z>=panelInfo.y)return vec4(0.);
-    if(!affectedPanel(site.xyz))discard;
+    if(!baking && !affectedPanel(site.xyz))discard;
+    bool cached=!baking && s.x+s.y*1024.<panelCache.x;
+    vec2 saved=vec2(0.);
     vec4 face=recordAt(s,2.);
     float side=mod(p.x,2.)>.5?-1.:1.;
     vec3 n=detailNormal(face)*side;
@@ -378,10 +405,15 @@ vec4 panelAt(vec2 p) {
     vec3 origin=site.xyz+.19*face.xyz*side/units;
     vec3 moment=vec3(0.);
     float irradiance=0.,weight=0.;
-    for(int k=0;k<int(panelInfo.x);k++) {
+    int endPanel=baking?bandIndex+1:int(panelInfo.x);
+    for(int k=bandIndex;k<endPanel;k++) {
         vec4 panel=SAMPLE(part,vec2(.5,(float(k)+.5)/panelInfo.x));
         vec3 center=(vec3(panel.xy,panelInfo.y)-site.xyz)*units;
         if(dot(center,n)+.5*panel.z*(abs(n.x)+abs(n.y))<=0.)continue;
+        if(cached) {
+            vec2 uv=(p+vec2(.5,.5+float(k)*panelCache.y))/vec2(liveSize.x,panelInfo.x*panelCache.y);
+            saved=SAMPLE(priorReturn,uv).xy;
+        }
         for(int j=0;j<int(panelInfo.w);j++) {
             vec3 source=vec3(panel.xy+panel.z*panelUV(j,panelInfo.w),panelInfo.y);
             vec3 d=(source-site.xyz)*units;
@@ -389,12 +421,24 @@ vec4 panelAt(vec2 p) {
             float dw=panel.w*max(0.,dot(n,d))*d.z/max(.01,d2*d2);
             if(dw<=0. || dot(face.xyz,d)*side<=0.)continue;
             weight+=dw;
-            // Stop on the incident side of the luminous texel.
-            if(transport.y>.5 && trace(origin,source-origin,.9998).z!=0.)continue;
+            // Each component stores 24 exact integer bits on both GL paths.
+            float bitValue=exp2(mod(float(j),24.));
+            float word=j<24?saved.x:saved.y;
+            if(cached && mod(floor(word/bitValue),2.)<.5)continue;
+            if(transport.y>.5){
+                vec2 span=cached?movingRange(origin,source-origin):vec2(0.,1.e10);
+                if(span.x<=span.y && intervalHit(origin,source-origin,.9998,span).z!=0.)continue;
+            }
+            if(baking){
+                if(j<24)saved.x+=bitValue;
+                else saved.y+=bitValue;
+                continue;
+            }
             moment+=dw*d*inversesqrt(d2);
             irradiance+=dw;
         }
     }
+    if(baking)return vec4(saved,0.,0.);
     // Keep the visible lobe of the area light. A one-sided occluder
     // moves the highlight, and a fully blocked light has no highlight.
     ADD=vec4(moment/max(1.e-10,irradiance),1.);
@@ -716,7 +760,7 @@ void main() {
         return;
     }
     if(stage==10){MULT=localRay(p);return;}
-    if(stage==8){MULT=panelAt(p);return;}
+    if(stage==8 || stage==-1){MULT=panelAt(p);return;}
     if(stage==7){MULT=projectContact(p);return;}
     if(stage==6){exchange(p);return;}
     if(stage==2){

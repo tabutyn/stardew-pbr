@@ -76,7 +76,7 @@ internal sealed unsafe partial class ShadowDevice
         ((delegate* unmanaged<int,uint*,void>)gl.Get("GenQueries"))(1,&timer);
         probeTimer=timer;
     }
-    void DrawProbe(int x,int y,int w,int h,int phase,Image first,Image? second=null,Image? third=null)
+    void DrawProbe(int x,int y,int w,int h,int phase,Image first,Image? second=null,Image? third=null,int vertices=3)
     {
         attach(Framebuffer,Color,Texture,first.Id,0);
         attach(Framebuffer,Color+1,Texture,second?.Id??0,0);
@@ -86,7 +86,7 @@ internal sealed unsafe partial class ShadowDevice
         Complete();
         if(phase>=0)number(P("stage"),phase);
         viewport(x,y,w,h);
-        ((delegate* unmanaged<uint,int,int,void>)gl.Get("DrawArrays"))(4,0,3);
+        ((delegate* unmanaged<uint,int,int,void>)gl.Get("DrawArrays"))(4,0,vertices);
         attach(Framebuffer,Color,Texture,0,0);
         attach(Framebuffer,Color+1,Texture,0,0);
         if(third!=null)attach(Framebuffer,Color+2,Texture,0,0);

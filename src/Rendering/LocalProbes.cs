@@ -190,6 +190,7 @@ internal sealed partial class ProbeSolids
     bool[] localRows=Array.Empty<bool>();
     internal bool[] LocalRows(Vector3 start,Vector3? retired,Vector3 span)
     {
+        EnsureReturns(Rows-1);
         if(localRows.Length<Rows)localRows=new bool[Rows+64];
         Array.Clear(localRows,0,Rows);
         void MarkBlock(Vector3 p)
@@ -203,10 +204,9 @@ internal sealed partial class ProbeSolids
                 if(fixedPages[PageAt(x*Block,y*Block)] is not {} sites)continue;
                 foreach(int i in sites)
                 {
-                    if(localRows[i/Row])continue;
                     var s=PaintData[4*i];
                     if(s.X>=p.X && s.X<=p.X+span.X && s.Y>=p.Y && s.Y<=p.Y+span.Y &&
-                        s.Z>=p.Z && s.Z<=p.Z+span.Z)localRows[i/Row]=true;
+                        s.Z>=p.Z && s.Z<=p.Z+span.Z){localRows[i/Row]=true;MarkReturn(i);}
                 }
             }
             // Static pages can grow past retained and recycled pose slots.
@@ -218,17 +218,20 @@ internal sealed partial class ProbeSolids
                 foreach(var hit in group.Hits)
                 {
                     int i=hit.Site-1;
-                    if(localRows[i/Row])continue;
                     var s=PaintData[4*i];
                     if(s.X>=p.X && s.Y>=p.Y && s.Z>=p.Z &&
-                        s.X<=end.X && s.Y<=end.Y && s.Z<=end.Z)localRows[i/Row]=true;
+                        s.X<=end.X && s.Y<=end.Y && s.Z<=end.Z){localRows[i/Row]=true;MarkReturn(i);}
                 }
             }
             if(Ceiling>=0 && p.Z+span.Z>=lattice.Low.Z+lattice.Span.Z)
             {
-                int first=Ceiling+Math.Max(0,t-Region.Top)*Region.Width;
-                int last=Ceiling+Math.Min(Region.Height,b-Region.Top+1)*Region.Width;
-                for(int i=first/Row;i<=Math.Min(Rows-1,last/Row);i++)localRows[i]=true;
+                for(int y=Math.Max(Region.Top,t);y<=Math.Min(Region.Bottom-1,b);y++)
+                for(int x=Math.Max(Region.Left,l);x<=Math.Min(Region.Right-1,r);x++)
+                {
+                    int i=Ceiling+(y-Region.Top)*Region.Width+x-Region.Left;
+                    localRows[i/Row]=true;
+                    MarkReturn(i);
+                }
             }
         }
         MarkBlock(start);
@@ -338,7 +341,8 @@ internal sealed unsafe partial class ShadowDevice
         Vector3? old=!job.Retire && job.Removed is {} retired?patches.Corner(retired):null;
         // Admission and eviction also change the one-cell blend strip
         // in adjacent blocks. A refresh only changes its own sites.
-        var halo=job.Changed?patches.Pitch:Vector3.Zero;
+        // Cover rounding of block coordinates in the fragment shader.
+        var halo=(job.Changed?patches.Pitch:Vector3.Zero)+new Vector3(.002f);
         var rows=map.LocalRows(p-halo,old-halo,8*patches.Pitch+2*halo);
         number(V("newBlock"),job.Changed?1:0);
         V3("updated",job.Key.Index);

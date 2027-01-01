@@ -54,3 +54,13 @@ body.tablet{min-width:0;overscroll-behavior:none;-webkit-user-select:none;user-s
 .tablet .penChoices button:first-child{position:sticky;top:0;text-align:right;background:#edf5f1}
 .tablet :is(#context,button,select){-webkit-touch-callout:none;touch-action:manipulation}
 .tablet :is(#layer,#assignment,#map,#season,#filter,#place){min-height:44px}
+
+.tablet input:is([type=number],[type=text],#drawingName){font-size:16px;-webkit-user-select:text;user-select:text}
+.tablet .numberPad{width:310px;max-height:94vh;padding:16px}
+.numberPad output{display:block;background:#e8f2ed;border-radius:6px;text-align:right;font-size:25px;padding:6px 12px;margin:12px 0}
+.numberPad .replace{background:#c9ebdf}
+.numberPad div,.numberPad footer{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+.numberPad div button{font-size:19px;min-height:46px}
+.numberPad div button:last-child{grid-column:span 2}
+.numberPad small{display:block;margin:10px 0;color:var(--muted)}
+.numberPad footer{grid-template-columns:1fr 1fr}

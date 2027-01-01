@@ -38,3 +38,14 @@
 #membersLive{display:grid;gap:5px}
 #membersLive button{display:flex;align-items:center;gap:8px}
 @media(max-width:1120px){#workshop .boards{grid-template-columns:minmax(0,1fr) minmax(0,1fr) 221px}#workshop .settings{padding:10px}#workshop .head{gap:6px}#workshop .head input{max-width:160px}}
+
+#workshop #repeatRow{display:flex;align-items:center;gap:6px}
+#workshop #repeatDrawing{font-size:14px;max-width:200px}
+#workshop #notice{font-weight:600;color:var(--muted)}
+#workshop #notice.warn{color:#a33919}
+#workshop .selectionBar{min-height:54px;padding:5px 10px;background:#183831}
+#workshop .selectionBar small{min-height:0;padding:0;flex:1}
+#workshop #removeStep{background:#fff2e9;color:#8a351c;border-color:#ffc9af;min-width:96px}
+#workshop #steps button.on{box-shadow:inset 4px 0 #ffdb8d}
+#workshop #rise::placeholder{color:#59746a;opacity:1}
+#workshop #tools2d [data-tool=Edge],#workshop #tools2d [data-tool=Select]{border-color:#79ac9d}

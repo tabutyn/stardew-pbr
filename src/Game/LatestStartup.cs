@@ -58,6 +58,24 @@ internal sealed record LatestStartup(string Slot)
                 if(!Context.IsPlayerFree)return;
                 if(Game1.whichFarm!=0)
                     throw new InvalidOperationException("Latest needs a Standard Farm save.");
+                // Use the house's native entry if this save wakes elsewhere.
+                // The normal shortcut continues to start outside.
+                if(Environment.GetEnvironmentVariable("PBR_LAUNCH_FARMHOUSE")=="1")
+                {
+                    if(Game1.currentLocation is StardewValley.Locations.FarmHouse {Name:"FarmHouse"})
+                    {
+                        log.Log("Latest ready inside the Standard Farm farmhouse.",LogLevel.Info);
+                        Finish();
+                    }
+                    else if(!warping)
+                    {
+                        var house=(StardewValley.Locations.FarmHouse)Game1.getLocationFromName("FarmHouse");
+                        var entry=house.getEntryLocation();
+                        warping=true;
+                        Game1.warpFarmer("FarmHouse",entry.X,entry.Y-1,2);
+                    }
+                    return;
+                }
                 if(Game1.currentLocation is not Farm)
                 {
                     if(!warping)

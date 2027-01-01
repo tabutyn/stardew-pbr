@@ -4,7 +4,7 @@
 
 **Inspecting local updates.** In **Probe images → Surface probes**, select **Room → Incoming** and pin a lit surface near a moving actor. The readout shows the block index and how many local updates have elapsed since publication. The global counter can be unchanged while this probe changes. **Base SH9** means the point has no finer block. The cube inspector shows the underlying cascades. A directory entry tells you where the point is resident. A blocked interpolation path may still use the coarse estimate.
 
-[The scheduler](../../src/Rendering/LocalProbes.cs) tracks up to 24 blocks, with an 11³ texture per block including a one-sample halo. World positions determine their keys. Age and scene features determine which one runs next. Complete live rays sample the current surface sheet, independently of the pinned global solution. The next exchange revisits affected surface rows and updates both sides of a pending blend. Admission and eviction include adjacent blend strips. The directory checks full keys before sampling and retires unused entries. In large locations (over 512 game pixels along either axis) each local face uses 2 × 2 directions. Smaller locations use 4 × 4. The local textures reserve about 3.42 MiB including scratch and directory. See [the diffuse basis and visibility checks](../../RENDERING.md).
+[The scheduler](../../src/Rendering/LocalProbes.cs) tracks up to 24 blocks, with an 11³ texture per block including a one-sample halo. World positions determine their keys. Age and scene features determine which one runs next. Complete live rays sample the current surface sheet, independently of the pinned global solution. The next exchange revisits affected surface samples and updates both sides of a pending blend. Admission and eviction include adjacent blend strips. The directory checks full keys before sampling and retires unused entries. In large locations (over 512 game pixels along either axis) each local face uses 2 × 2 directions. Smaller locations use 4 × 4. The local textures reserve about 3.42 MiB including scratch and directory. See [the diffuse basis and visibility checks](../../RENDERING.md).
 
 ## Farm frame budget
 
@@ -13,7 +13,7 @@ The game builds a visibility cache as the world enters the renderer. Sprite Atla
 1. [Surface ownership](../../src/Rendering/LocalProbes.cs) includes every intersecting live pose, even when streamed terrain has taken higher slot numbers. Cells and hit lists keep their world addresses.
 2. [Surface links](../../src/Rendering/SurfaceLinks.cs) store the visible subset of the eight primary interpolation corners on each side, separately for the coarse and local fields. The first complete gather fills the masks. The shader derives neighbor indices and weights from the immutable surface point and grid spacing, and evaluates the current radiance and clearance. Geometry stamps cover old and new pose footprints plus path reach. The 27-node rescue ring always traces. Full reference bypasses the cache, as do analytic planes and insufficient cache budgets.
 3. The [return schedule](../../src/Rendering/ProbeContacts.cs) combines edits and local publications, writing both sides of an active transition in one pass where needed. A separate global strip advances the frozen field. The renderer publishes completed histories together and drops incomplete visibility buffers on resize.
-4. Direct light at a surface survives outside swept solar shadows and the affected lamp disks. Old and new footprints include cursor movement, changed fixtures and removals. Global input changes, spectral shadows, gel lighting and more than 16 affected disks can trigger a complete evaluation.
+4. Direct light at a surface survives outside swept solar shadows and the affected lamp disks. Old and new footprints include cursor movement, changed fixtures, shadow fades and removals. If the dynamic sun projection changes, even stationary casters need fresh shadow samples. [Light footprints](../../src/Rendering/LightFootprints.cs) use inline disks for up to 16 changes and a conservative 8 × 8 world-space mask for larger sets. Global input changes, spectral shadows and gel lighting can still require a complete evaluation.
 5. [Camera receivers](../../src/Rendering/GpuFrame.cs) reuse unchanged actor records and skip empty spans. Partial uploads share up to 4 MiB of staging space. Larger changes can still transfer directly.
 6. [Streaming](../../src/Rendering/SurfaceStreaming.cs) prepares one outdoor strip on a worker. The graphics thread accepts only the exact required extent and rebuilds immediately on a miss. Larger budgets allow preallocating the second surface sheet. On reuse, upload the rows changed since that sheet's own epoch.
 7. [GPU timing](../../src/Rendering/VolumeTiming.cs) adjusts the global strip size with asynchronous queries. Preserve the previous minimum gather progress and prioritize local work. A lower trial floor stretched one sweep to 6.8 s on the Farm, so the final schedule reserves 4–5 ms for tracing or return work. Actual frame times can exceed this target.
@@ -48,7 +48,31 @@ On the GTX 1080, the private upgraded farmhouse had 15 furniture items, four cei
 
 The hardware checks compare each direct floor pixel after a move with a fresh visibility solve. Both the isolated ceiling test and the diagonal step with an added hearth passed. These checks cover the tested floor layouts only.
 
-There is still an expensive inner loop. A site affected by one panel repeats visibility for **all** panels. The next candidate is to cache static visibility per site side, panel and sample as separate bit masks, then update only the rays crossed by a moving object. Keep changes to power and color independent of static visibility. Invalidate on geometry, panel footprint, transmission or sample-pattern changes. Include both sides and the departing shadow. Compare direct light before exposure against a forced full solve, including thin walls, the bed, doors and windows. Bound resident memory and measure cold entry separately from steady movement.
+### Per-panel visibility and surface updates
+
+[Panel visibility](../../src/Rendering/PanelVisibility.cs) caches one bit per static site side and source sample. Each panel owns an independent texture band. Two 32-bit floating-point channels hold exactly 24 integer mask bits each. A room change, panel geometry change, shutter change or change to the sample pattern invalidates affected masks. Brightness and color remain live. The visibility texture has a 256 MiB limit and must also fit the current GPU budget. If it cannot fit, the renderer uses complete traces. Initial entry still pays for tracing static geometry.
+
+During motion the shader checks the departing and arriving shadow regions. A static receiver reuses its baked visibility and tests only the portion of each exposed ray that could intersect a moving body. Moving receivers still trace through the full scene. Excess caster bounds are combined conservatively. The shader keeps the same area samples, shadow weighting, incident direction and specular response.
+
+[Surface returns](../../src/Rendering/SurfaceReturns.cs) track individual site addresses and submit runs of adjacent sites in batches. The renderer groups them by update type and history destination. Both sides of a site stay together. Uploads retain row granularity, and the global bounce sweep still progresses independently.
+
+In a separate reference run, panel energy and incident direction matched full tracing on 2,111,634 occupied sides at three farmer positions, including hidden surfaces. A Farm walk compared 9,146,580 direct lighting values with complete redraws and 1,304,576 returned values with full rows. All compared values matched before exposure. Readbacks were disabled during timing runs.
+
+### Follow-up on the GTX 1080
+
+The same furnished house at 07:30 used Adaptive, aperture on, cursor off and four ceiling panels. The stationary segment contains 52 warmed frames. The two short walks near the entry have 22 and 17 measured frames, respectively. The longer 09:30 Farm replay uses 331 frames at 100% and 327 at 75%. Each pair used the same timing windows, zoom coverage and rendering settings. Values are from individual runs, so small differences can reflect run-to-run variation.
+
+| Segment | Prior FPS | Updated FPS | Prior mean ms | Updated mean ms | Updated p95 ms |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| House, stationary | 60.11 | 60.12 | 16.64 | 16.63 | 17.53 |
+| House, walking | 5.50 | 19.76 | 181.89 | 50.62 | 57.39 |
+| House, returning | 4.95 | 19.15 | 202.16 | 52.21 | 58.59 |
+| Farm, west at 100% | 33.15 | 35.05 | 30.16 | 28.53 | 38.75 |
+| Farm, east at 75% | 25.80 | 27.98 | 38.75 | 35.74 | 47.80 |
+
+For the first indoor walk, caching panel visibility alone reduced the panel pass from 161.4 to 45.3 ms. Clipping moving tests reduced it to 30.9 ms in isolation and 29.9 ms in the final run with the two-channel cache. Peak tracked probe textures rose from 127.5 to 142.1 MiB in the house. The private replay took 2.53 s from requesting entry to the first indoor grid selection, including scene setup, compared with 2.33 s earlier. That interval does not isolate the visibility build. The remaining 29.9 ms of panel work exceeds the entire 16.67 ms target. A useful next measurement would split moving receivers from static receivers with moving occluders.
+
+The outdoor light mask reduced full direct redraws from 193 to 8 on the west walk and from 279 to 7 on the east walk. Measured alone, the mask reached 33.39 and 26.23 FPS. Uploading each run separately lost most of that improvement. Batching spans by shared draw state removed that overhead. The final measurements include the additional shadow refreshes. Peak tracked probe textures at wide zoom changed from 980.7 to 980.8 MiB and CPU surface storage from 320.5 to 321.2 MiB.
 
 ## Adaptive measurements
 
