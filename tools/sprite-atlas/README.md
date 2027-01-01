@@ -35,6 +35,8 @@ To correct an interior **Surface**, choose **Wall** beside its ID. The hosted At
 
 In **Connected objects**, select **Registered** and filter by **Fixtures**. For example, choose **Kitchen Back** in FarmHouse1. Its 15 members span Buildings and Front. Select Buildings #173 to see the source at its placement and rotate the assembled kitchen. **Open Kitchen Back** returns to the group. Each member keeps its sheet, tile ID and layer. The preview uses the placed model and its materials from the room renderer.
 
+For a shorter kitchen, choose **IslandFarmHouse**. Inspect the sink and the refrigerator from above. The double rail next to the refrigerator meets the lower sill. The [interior review](../world-audit/INTERIOR-REVIEW.md) lists more examples, including cabinetry, bookcases and mixed floor and wall drawings.
+
 Use the [interior audit](../world-audit/README.md#checking-installed-interiors) to compare every installed room with the hosted 3D view.
 
 ## Orbit and terrain review

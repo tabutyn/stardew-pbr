@@ -14,6 +14,8 @@ Append exact asset names relative to Maps, such as `Railroad Desert Tunnel`, aft
 
 ## Checking installed interiors
 
+See the [interior review](INTERIOR-REVIEW.md) for the assembly rules, measured coverage and remaining limitations.
+
 Build WorldAudit and the [hosted Sprite Atlas](../sprite-atlas/README.md) from the same checkout. Set `content` to the installed Content directory. Start the Atlas on the same content before the second command.
 
 ```sh
