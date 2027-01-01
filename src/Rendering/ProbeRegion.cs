@@ -10,6 +10,25 @@ internal readonly record struct ProbeRegion(int Left,int Top,int Right,int Botto
     internal int Height=>Bottom-Top;
     internal bool Contains(int x,int y)=>x>=Left && x<Right && y>=Top && y<Bottom;
     internal Vector4 Bounds=>new(Left,Top,Right,Bottom);
+    // Native art covers four display pixels per game pixel. Reserve
+    // daylight and reflection contacts for the widest normal zoom even
+    // while the final camera is displaying a smaller crop. Keep the same
+    // 32-pixel guard (plus rounding) used by LiveLighting.Current.
+    internal const int ViewPadding=66;
+    internal static View Widest(View current,int mapW,int mapH,int viewportW,int viewportH,float zoom)
+    {
+        int Extent(int screen,int drawn,int limit)
+        {
+            // Round away subpixel jitter in the native viewport at fractional zoom.
+            int display=(int)MathF.Round(screen*zoom/8)*8;
+            int wide=(display+2)/3+ViewPadding; // 4 * 0.75
+            return Math.Clamp(wide,drawn,limit);
+        }
+        int w=Extent(viewportW,current.Width,mapW),h=Extent(viewportH,current.Height,mapH);
+        return current with {
+            X=Math.Clamp(current.X-(w-current.Width)/2,0,mapW-w),
+            Y=Math.Clamp(current.Y-(h-current.Height)/2,0,mapH-h),Width=w,Height=h};
+    }
     internal static ProbeRegion For(ProbeLattice grid,View v)
     {
         const int block=64,reach=144;

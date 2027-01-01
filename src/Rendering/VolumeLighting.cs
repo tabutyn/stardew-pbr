@@ -133,6 +133,9 @@ internal sealed unsafe partial class ShadowDevice
         if(data.ProbeView is not {} view || data.World!.Frame.Indoors || data.Sky.Underground ||
             flatOutdoor && data.WindowActors.Length==0 || GridBudget<(640L<<20))
             return ProbeRegion.Demand(grid,data);
+        // Extra residency is optional on a constrained device. The current
+        // camera remains the minimum when the user resizes or zooms farther.
+        view=data.WideProbeView??view;
         Vector2 center=new(view.X+.5f*view.Width,view.Y+.5f*view.Height);
         var delta=center-(lastView??center);
         lastView=center;

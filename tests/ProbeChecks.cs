@@ -206,6 +206,18 @@ internal static class ProbeChecks
             after.Contains(880,320) && after.Contains(456,320) && before.Contains(456,320) &&
             wide.Left<after.Left && wide.Right>after.Right && wide.Top<after.Top && wide.Bottom>after.Bottom,
             "walking retires western pages and activates eastern pages, zoom changes coverage only");
+        var normal=new View(387,252,546,336,566,360);
+        var zoomedOut=new View(307,207,706,426,566,360);
+        var zoomedIn=new View(435,279,450,282,566,360);
+        check(ProbeRegion.Widest(normal,1280,1040,1920,1080,1)==zoomedOut &&
+            ProbeRegion.Widest(zoomedOut,1280,1040,2560,1440,.75f)==zoomedOut &&
+            ProbeRegion.Widest(zoomedIn,1280,1040,1536,864,1.25f)==zoomedOut,
+            "75, 100 and 125 percent zoom keep the same worst-case probe footprint and aim");
+        var corner=ProbeRegion.Widest(normal with {X=734,Y=704},1280,1040,1920,1080,1);
+        var tiny=new View(0,0,192,192,96,96);
+        check(corner.X+corner.Width==1280 && corner.Y+corner.Height==1040 &&
+            ProbeRegion.Widest(tiny,192,192,1920,1080,1)==tiny,
+            "widest zoom lighting stays on the map at corners and keeps the starter room compact");
         var atlas=new ProbeLattice(2800,1800,0,148,1,false);
         var view=new View(1000,720,480,270,0,0);
         var east=ProbeRegion.Ahead(atlas,view,Vector2.UnitX,576);

@@ -180,7 +180,7 @@ internal sealed class GpuFrame
             return p.W==0?Source:new(p.X,p.Y,p.Z);
         }
     }
-    internal View? Window,ProbeView;
+    internal View? Window,ProbeView,WideProbeView;
     internal bool LiveSources;
     internal int CapturedCount,ReplaceableCount;
     internal Emitter[]? Presented;
@@ -299,7 +299,7 @@ internal sealed class GpuFrame
             PoseSnapshot.Store(ref lastPose,actors);
             Landscape=landscape;
         }
-        Fixtures.Clear();fringe.Clear();appended=0;World=scene;Window=ProbeView=null;LiveSources=false;Presented=null;CapturedCount=ReplaceableCount=0;
+        Fixtures.Clear();fringe.Clear();appended=0;World=scene;Window=ProbeView=WideProbeView=null;LiveSources=false;Presented=null;CapturedCount=ReplaceableCount=0;
         if(Isolated)CaptureCeiling();
     }
 }

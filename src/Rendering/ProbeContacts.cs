@@ -288,7 +288,8 @@ internal sealed unsafe partial class ShadowDevice
         {
             // For a large streaming window allow for a quarter-step zoom out
             // on a roomy device. Bound extra space for either staging sheet.
-            extra=GridBudget>(1536L<<20)?Math.Min(need/2,block*56):Math.Min(need/5,block*18);
+            int reserve=same && previous>0?20:56;
+            extra=GridBudget>(1536L<<20)?Math.Min(need/2,block*reserve):Math.Min(need/5,block*18);
         }
         return Math.Max(need,Math.Min(TextureLimit,(need+extra+block-1)/block*block));
     }
@@ -410,7 +411,20 @@ internal sealed unsafe partial class ShadowDevice
         }
         Allocate(baseSites,2*ProbeSolids.Row,rows,false);
         Allocate(directSites,2*ProbeSolids.Row,rows,false);
-        Allocate(incomingSites,2*ProbeSolids.Row,rows,false);
+        // Camera expansion can grow the atlas during a staggered return.
+        // Preserve both sides of that return. Re-evaluating millions of
+        // unchanged visibility links here stalls a single walking frame.
+        if(paged && incomingSites.H>0 && rows>incomingSites.H &&
+            gatheredHeight==incomingSites.H && gatheredLayout==map.Layout &&
+            gatheredSource!=null && gatheredSource.TryGetTarget(out var sourceMap) && sourceMap==map)
+        {
+            void Grow(Image buffer)=>SheetRows(buffer,2*ProbeSolids.Row,rows,
+                buffer.H,null,0,0,map.NewerPaint);
+            Grow(incomingSites);
+            if(receiveRow>0 || returnFramesLeft>0)Grow(nextIncoming);
+            gatheredHeight=rows;
+        }
+        else Allocate(incomingSites,2*ProbeSolids.Row,rows,false);
         Allocate(sheet.Light,2*ProbeSolids.Row,rows,false);
         sheet.CellRows=h;sheet.PaintRows=map.Rows;
         sheet.Epoch=map.Epoch;
