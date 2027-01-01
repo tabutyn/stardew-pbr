@@ -445,7 +445,11 @@ internal sealed partial class SpriteLandscape
             }
             return p.Cell(u,v);
         }
-        if(tile.Side && (tile.ShelfDirection>0?u>7:u<8))return new(SpriteTile.Rise,SpriteTile.Rise,SpriteTile.Rise,SpriteTile.Rise);
+        // The footprint of a turning shelf comes from the rigid stamp.
+        // Back paint exposed inside the crest continues on that shelf.
+        // Only a cell outside the shelf can rest on the lower landing.
+        if((tile.Side || tile.Boundary is {North:>=0,South:<0}) &&
+            p.Cell(u,15).Bottom==SpriteTile.Rise)return p.Cell(u,v);
         return default;
     }
 }

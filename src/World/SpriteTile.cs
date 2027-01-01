@@ -46,7 +46,7 @@ internal sealed partial class SpriteTile
     internal bool StoneFoot=>Key is { Family:"town",Id:998 or 999 };
     internal int TreadEnd=>StoneFoot?5:16;
     internal int ShelfDirection=>Role==TerrainRole.Crest?Shelf(Key):0;
-    static int Shelf(SpriteKey key)=>key.Family!="outdoorsTileSheet"?0:key.Id switch {
+    internal static int Shelf(SpriteKey key)=>key.Family!="outdoorsTileSheet"?0:key.Id switch {
         291 or 316 or 341 or 366=>1,
         294 or 319 or 344 or 369=>-1,
         _=>0

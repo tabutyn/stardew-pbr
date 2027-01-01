@@ -153,7 +153,8 @@ async function view(yaw,changes={},rebuild=false){
     ['Railroad',1040,644,null,2,28,200,100,343,262],
     ['Railroad',1040,654,55,2,-29,300,180,364,250],
     ['Forest',116,1288,60,1.5,32,183,60,286,209],
-    ['Forest',116,1288,60,1.5,-32,110,145,230,280]
+    ['Forest',116,1288,60,1.5,-32,110,145,230,280],
+    ['Mountain',62,125,56,2,26,184,40,288,204]
   ]){
     const image=await post('/render',{map,x,y,z,zoom,yaw,season:1,changes:{},pitch:30,
       width:480,height:320,anchorX:240,anchorY:160,terrainOnly:true});

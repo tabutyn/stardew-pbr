@@ -618,6 +618,29 @@ internal static class ConnectedCourseChecks
             bend.OutdoorFoot(0,3)==366 && bend.OutdoorFoot(1,3)==369 &&
             bend.OutdoorFoot(1,2)==0,"both descending crests reach the floor without requiring a Base label");
 
+        check(bend.Stamps().Count()==8 && bend.Stamps().All(stamp=>{
+            var tile=SpriteTile.Get(new(stamp.Sprite.Family,stamp.Sprite.Id));
+            if(TerrainCatalog.Returns(tile.Key) is not [{Floor:false} face])return false;
+            int side=tile.ShelfDirection;
+            float x=side>0?1:15,rise=SpriteTile.Rise;
+            return face.Normal==-side*Vector3.UnitX && new[]{face.A,face.B,face.C,face.D}.ToHashSet()
+                .SetEquals(new Vector3[]{new(x,rise,0),new(x,rise+16,0),new(x,rise,rise),new(x,rise+16,rise)});
+        }),"both shelf turns have continuous outward rock from the crest to the low landing on every row");
+
+        foreach(int id in new[]{366,369,441,444})
+        {
+            var turn=new TerrainSpriteMap.Builder(1,1,TerrainLayout.Outdoor);
+            int edge=id is 366 or 441?0:15,inside=edge==0?1:14;
+            turn.Add(0,0,new(outdoors,"Back",175,TerrainRole.Ground),sample:(_,_)=>0xff223344u);
+            turn.Add(0,0,new(outdoors,"Buildings",id,TerrainRole.Crest),
+                sample:(u,_)=>Math.Abs(u-edge)<3?0u:0xff557711u);
+            var placed=turn.Finish().Landscape!;
+            var back=placed.Layers(0,0)!.At(inside);
+            check(back.Layer.Source.Id==175 && placed.Socket(inside,9).Top==placed.At(0,0).Z+SpriteTile.Rise &&
+                placed.Socket(edge,9).Top==placed.At(0,0).Z,
+                $"#{id} exposed dirt bears on the actual upper shelf up to the low outside column");
+        }
+
         var source=new TerrainSpriteMap.Builder(1,1,TerrainLayout.Outdoor);
         const string family="outdoorsTileSheet";
         source.Add(0,0,new(family,"Back",537,TerrainRole.Ground),sample:(_,_)=>0xff123456u);

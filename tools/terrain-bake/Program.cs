@@ -152,6 +152,18 @@ sealed class TileAuthor
     {
         var parts=new List<TerrainCatalog.ReturnFace>();
         var edge=CliffBoundary.For(SpriteTile.RimSource(Key),Kind);
+        // A shelf turns a front into a side. The exposed sliver of front
+        // descends one row at a time, but it is not the base of the side.
+        // The entire return bears on the same low datum at the far edge.
+        int side=SpriteTile.Shelf(Key);
+        if(side!=0)
+        {
+            int x=side>0?1:15;
+            Vector3 a=new(x,Rise,0),b=new(x,Rise+16,0);
+            Vector3 c=new(x,Rise+16,Rise),d=new(x,Rise,Rise);
+            parts.Add(side<0?new(a,b,c,d,false):new(b,a,d,c,false));
+            return parts;
+        }
         // The last pixel of a terminal stone is already the path.
         // The adjacent vertical face still has a solid end even though
         // there is no horizontal tread from which to hang a side.
