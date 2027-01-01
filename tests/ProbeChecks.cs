@@ -317,6 +317,13 @@ internal static class ProbeChecks
             "camera ring scrolls both axes and preserves actor patch addresses without copying receiver records");
         var aGrid=new ProbeLattice(192,192,0,72,1,true,ProbeQuality.Adaptive);
         var bGrid=new ProbeLattice(192,192,0,72,1,true,ProbeQuality.Adaptive).At(43,21);
+        var dependencies=new SurfaceLinks(aGrid,192,192);
+        dependencies.Touch(new(80,80,2),new(81,81,6),1027);
+        check(dependencies.Changes[4*12+4]==new Vector4(3,1,0,0) && dependencies.Changes[0]==default,
+            "a moved occluder invalidates adjacent links without touching the opposite corner");
+        dependencies.Move(new(0,0,160,192),new(0,0,192,192),1028);
+        check(dependencies.Changes[11].X==4 && dependencies.Changes[4*12+4].X==3,
+            "streamed bands invalidate geometry links only within connector reach");
         var blocks=new LocalProbes(aGrid);
         var shifted=new LocalProbes(bGrid);
         Vector3 at=new(86,126,15);

@@ -6,7 +6,10 @@ internal static class VolumeShader
     // north-up in the top views. Z is stored in map units, rays are physical.
     internal const string Pass=SurfaceRadiometry.Transport+@"
 uniform sampler2D livePaint,liveLight,panelIrradiance,panelDirection;
-uniform vec3 liveSize;
+uniform vec3 liveSize,linkGrid;
+// Separate histories for the base and refined grids. Masks contain
+// visibility only. Coefficients, support and interpolation stay live.
+vec2 masks;
 uniform sampler2D solids, holes, previous, yard, part, farther;
 uniform vec4 activeRect, lastRect, nodeRect, phase, retainReturn;
 uniform vec3 packing, brick, siteInfo, baseShift;
@@ -218,6 +221,9 @@ vec3 gatherField(vec3 pt,vec3 face,vec3 n,float slot,out float contributors) {
     // front face. Expand the tent by a cell only if every local link failed.
     // Every alternate link is also tested from the actual surface, never
     // from a displaced search point. No axis extrapolation through walls.
+    float saved=refined?masks.y:masks.x;
+    float visibleMask=0.;
+    bool cacheable=true;
     for(int ring=0;ring<2;ring++) {
         if(ring>0) {
             if(weight>0. || any(lessThan(start,low)) || any(greaterThan(start,low+extent)))break;
@@ -235,10 +241,15 @@ vec3 gatherField(vec3 pt,vec3 face,vec3 n,float slot,out float contributors) {
             vec3 end=first+ind*stepSize;
             if(refined && (end.z<low.z || end.z>low.z+extent.z))continue;
             vec3 ray=end-start;
-            if(dot((end-pt)*uvw,face)<-.001 || !insideRect(end.xy,rect))continue;
+            if(dot((end-pt)*uvw,face)<-.001)continue;
+            if(!insideRect(end.xy,rect)){if(ring==0)cacheable=false;continue;}
             eligible+=k;
             // The final point may lie on the emitting patch itself.
-            if(length(ray)>.35 && trace(start,ray,.995).w>0.)continue;
+            float bit=exp2(float(i));
+            if(ring==0 && saved>=0.){
+                if(mod(floor(saved/bit),2.)<.5)continue;
+            } else if(length(ray)>.35 && trace(start,ray,.995).w>0.)continue;
+            if(ring==0)visibleMask+=bit;
             vec3 color=vec3(0.);
             passed+=k;contributors+=1.;
             for(int j=0;j<3;j++){
@@ -270,6 +281,9 @@ vec3 gatherField(vec3 pt,vec3 face,vec3 n,float slot,out float contributors) {
             }
             weight+=k;total+=k*max(vec3(0.),color);
         }
+    }
+    if(cacheable){
+        if(refined)masks.y=visibleMask;else masks.x=visibleMask;
     }
     // Rejected interpolation nodes are not extra occluders. The
     // default already includes visibility along every path. Only
@@ -391,8 +405,19 @@ vec4 receiveAt(vec2 p) {
     }
     vec4 face=recordAt(s,2.);
     float side=mod(p.x,2.)>.5?-1.:1.;
+    masks=vec2(-1.);
+    vec2 revision=vec2(-1.);
+    if(linkGrid.x>0. && info.w>=4.){
+        vec2 tile=clamp(floor(info.xy/16.),vec2(0.),linkGrid.xy-1.);
+        revision=SAMPLE(part,(tile+.5)/linkGrid.xy).xy;
+        if(linkGrid.z>.5){
+            vec4 cache=SAMPLE(farther,(p+.5)/liveSize.xy);
+            if(all(equal(cache.zw,revision)))masks=cache.xy;
+        }
+    }
     float contributors;
     vec3 incoming=gatherSurface(info.xyz,face.xyz*side,detailNormal(face)*side,contributors);
+    ADD=vec4(masks,revision);
     return vec4(transport.x*incoming,contributors);
 }
 void exchange(vec2 p) {
@@ -661,7 +686,7 @@ vec4 projectContact(vec2 p) {
 }
 void main() {
     vec2 p=floor(gl_FragCoord.xy);
-    if(stage==9 || stage==12){MULT=receiveAt(p);return;}
+    if(stage==9 || stage==12){ADD=vec4(-1.);MULT=receiveAt(p);return;}
     if(stage==10){MULT=localRay(p);return;}
     if(stage==8){MULT=panelAt(p);return;}
     if(stage==7){MULT=projectContact(p);return;}

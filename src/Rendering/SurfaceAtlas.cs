@@ -42,6 +42,7 @@ internal sealed partial class ProbeSolids
         if(row>=changedPaint.Length)Array.Resize(ref changedPaint,row+64);
         changedPaint[row]=Epoch;
     }
+    internal readonly SurfaceLinks Links;
     internal int Epoch {get;private set;}
     internal int Layout {get;private set;}
     internal bool NewerRow(int row,int than)=>row<changedCells.Length && changedCells[row]>than;
@@ -58,12 +59,13 @@ internal sealed partial class ProbeSolids
     internal int Farmers {get;private set;}
     internal int Rows=>Math.Max(1,(Count+Row-1)/Row);
     internal int GridRows=>(used+Width-1)/Width;
-    internal long Storage=>4L*Cells.Length+16L*PaintData.Length+4L*(unused.Count+liveFree.Count+bricks.Count)+
+    internal long Storage=>16L*Links.Changes.Length+4L*Cells.Length+16L*PaintData.Length+4L*(unused.Count+liveFree.Count+bricks.Count)+
         4L*(fixedPages.Sum(p=>p?.Capacity??0)+(sourcePages?.Sum(p=>p?.Capacity??0)??0))+8L*(resident.Values.Sum(p=>p.Hits.Capacity)+recycled.Sum(p=>p.Hits.Capacity)+lampSites.Hits.Capacity);
     internal ProbeSolids(ProbeLattice grid,ModelInstance[] objects,Scene source,ProbeRegion region,bool underground=false)
     {
         lattice=grid;scene=source;enclosed=source.Frame.Indoors || underground;
         X=(int)grid.Span.X;Y=(int)grid.Span.Y;Z=(int)grid.Span.Z;
+        Links=new(grid,X,Y);
         BX=(X+7)/8;BY=(Y+7)/8;
         fixedPages=new List<int>?[((X+Block-1)/Block)*((Y+Block-1)/Block)];
         Sparse=(long)X*Y*Z>1000000;
@@ -76,6 +78,7 @@ internal sealed partial class ProbeSolids
     {
         if(region==Region)return;
         Epoch++;
+        Links.Move(Region,region,Epoch);
         retained=Region;
         if(enclosed)
         {

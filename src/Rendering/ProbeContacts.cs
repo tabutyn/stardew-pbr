@@ -46,6 +46,7 @@ internal sealed partial class ProbeSolids
 
     void Retire(PoseSites group)
     {
+        Links.Touch(group.Low,group.High,Epoch);
         for(int k=group.Hits.Count-1;k>=0;k--)
         {
             var (cell,site)=group.Hits[k];
@@ -215,6 +216,7 @@ internal sealed partial class ProbeSolids
                 Raster((verts[ix[i]]+shift),(verts[ix[i+1]]+shift),
                     (verts[ix[i+2]]+shift),-1,body);
             CompleteArt(body,scene.ActorSupport(body));
+            Links.Touch(drawing.Low,drawing.High,Epoch);
         }
         if(relight && lamp!=null && gain>0)
         {
@@ -223,6 +225,7 @@ internal sealed partial class ProbeSolids
             foreach(var panel in scene.Frame.World.Panels(lamp))
                 if(data.Fixtures.Any(e=>e.Ceiling && Vector2.DistanceSquared(panel.Center,new(e.Point.X,e.Point.Y))<=panel.Size*panel.Size*.25f))
                     Panel(panel,scene.PanelHeight,lamp);
+            Links.Touch(drawing.Low,drawing.High,Epoch);
         }
         return true;
     }
@@ -258,6 +261,7 @@ internal sealed unsafe partial class ShadowDevice
     internal long SurfaceGpuBytes=>stagingPeak+SurfaceMaps().Sum(m=>(long)m.W*m.H*(m.Scalar?4:m.Half?8:16));
     IEnumerable<Image> SurfaceMaps()
     {
+        yield return linkRead;yield return linkWrite;yield return linkEpochs;
         yield return panelList;yield return areaSites;yield return areaDirections;yield return gelSites;yield return sunFilter;
         yield return primary.Solids;yield return primary.Paint;yield return primary.Light;
         yield return secondary.Solids;yield return secondary.Paint;yield return secondary.Light;
@@ -536,7 +540,7 @@ internal sealed unsafe partial class ShadowDevice
             if(!full && !map.NewerPaint(row,gatheredEpoch)){row++;continue;}
             int first=row++;
             while(row<map.Rows && (full || map.NewerPaint(row,gatheredEpoch)))row++;
-            DrawProbe(0,first,w,row-first,-1,incomingSites);
+            DrawProbe(0,first,w,row-first,-1,incomingSites,full && linkActive?linkWrite:null);
             // A slot written earlier in this batch might now be occupied
             // by a different pose. Synchronize that part of both buffers.
             int paired=returnFramesLeft>0?row:partial?Math.Min(receiveRow,row):0;
@@ -561,12 +565,13 @@ internal sealed unsafe partial class ShadowDevice
             int rows=patches!=null && map.Rows>512?16:48;
             int end=PaceVolume?Math.Min(receiveRow+rows,map.Rows):
                 map.Rows<=512?map.Rows:Math.Min(receiveRow+ReceiveBatch,map.Rows);
-            if(end>receiveRow)DrawProbe(0,receiveRow,w,end-receiveRow,-1,nextIncoming);
+            if(end>receiveRow)DrawProbe(0,receiveRow,w,end-receiveRow,-1,nextIncoming,linkActive?linkWrite:null);
             receiveRow=end;
             if(receiveRow<map.Rows)return;
             (incomingSites,nextIncoming)=(nextIncoming,incomingSites);
             returnFramesLeft=ReturnFrames-1;
         }
+        if(full || partial)PublishLinks();
         gatheredCycle=VolumeIterations;
         receiveRow=0;
     }
@@ -649,6 +654,7 @@ internal sealed unsafe partial class ShadowDevice
         VolumeBind(2,volumePanes);VolumeBind(3,published);VolumeBind(10,outsideMap);
         number(V("reliefOn"),inputs.Relief?1:0);
         BindLocal();
+        PrepareLinks(map,sheet.Light.W,sheet.Light.H,data.Sky.Shutters);
         var refreshed=pendingBlock;
         Receive(map,sheet.Light.W,sheet.Light.H,inputs.Indirect!=lastInputs.Indirect ||
             inputs.Relief!=lastInputs.Relief || inputs.Occlusion!=lastInputs.Occlusion,stagger);
