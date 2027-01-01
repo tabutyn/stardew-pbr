@@ -246,7 +246,7 @@ internal sealed unsafe partial class ShadowDevice
             if(travel<.01f && !redraw)return;
             // Coalesce small movements. Request a final draw so a cursor
             // that comes to rest between refreshes still settles in place.
-            if(travel<32*32 && frame-lampUpdate<6)
+            if(!data.Scale.Calibrated && travel<32*32 && frame-lampUpdate<6)
             {
                 PendingLights=true;
                 return;
@@ -277,7 +277,9 @@ internal sealed unsafe partial class ShadowDevice
         triple(P("movingInfo"),dynamicSun?.Bias??-1,fixturePose.Tinted?1:0,0);
         number(P("screensOn"),ScreenPower(data)?1:0);
         Set("solarBeam",data.Sky.Beam);Set("solarDir",data.Sky.Direction);
-        Set("skyFill",data.Ambient*.30f);
+        // Native contacts receive skylight through the hemisphere integral.
+        // Adding an ambient term here would relight fully occluded surfaces.
+        Set("skyFill",native?Vector3.Zero:data.Ambient*.30f);
         bool field=HasCursorField(data) && chartVersion>=0;
         Set("lampOrigin",field?chartSource:data.Source);
         int count=data.CursorLight?1:0;

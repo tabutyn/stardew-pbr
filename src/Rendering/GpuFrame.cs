@@ -290,7 +290,10 @@ internal sealed partial class Lighting
         PrepareMirrors(window,poses,options.Shadows,options.Normals);
         lens?.Invoke();
         var sky=window.Sky.GetValueOrDefault();
-        var haze=window.Sky==null?new Vector3(4,8,26)*(1-Options.Default.Daylight):
+        // Calibrated scenes already receive sky radiance through the volume
+        // and atmospheric scattering at the eye. Do not turn the horizon
+        // color into an emissive coating on the live camera's surfaces.
+        var haze=calibration.Calibrated?Vector3.Zero:window.Sky==null?new Vector3(4,8,26)*(1-Options.Default.Daylight):
             sky.Horizon*.022f+new Vector3(10,13,17)*sky.Night;
         var previousYard=deferred.Yard;
         var previousSun=deferred.Sky;

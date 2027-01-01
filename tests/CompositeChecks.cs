@@ -453,7 +453,7 @@ internal static unsafe class CompositeChecks
                     var all=DrawTrial(pipe,win,crowded);
                     var cleared=DrawTrial(pipe,win,none);
                     check(Different(all,dry)>0 && Different(cleared,dry)==0 && cleared.R.SequenceEqual(dry.R),
-                        "all 144 moving casters clear in one frame, including occlusion and receiver data");
+                        $"all 144 moving casters clear in one frame, including occlusion and receiver data ({Different(all,dry)} hit, {Different(cleared,dry)} stale, receivers {cleared.R.SequenceEqual(dry.R)})");
                 }
                 // Compare the same moving mesh on raised turf and level sand.
                 // Ignore its own pixels and isolate direct sun from lamps and AO.
@@ -569,7 +569,7 @@ internal static unsafe class CompositeChecks
                 var underCrown=Enumerable.Range(0,40*w).Where(i=>Red(directMaple[i])<9 && Red(daylight[i])>80).ToArray();
                 int returned=underCrown.Count(i=>Red(grown[i])>Red(directMaple[i])+10 && Red(grown[i])<Red(daylight[i])*.8);
                 check(underCrown.Length>20 && returned>underCrown.Length*.8,
-                    $"tree shade is near black without transport, skylight restores detail under the crown ({returned}/{underCrown.Length})");
+                    $"tree shade is near black without transport, skylight restores detail under the crown ({returned}/{underCrown.Length}, red {directMaple.Take(40*w).Min(v=>Red(v))} to {daylight.Take(40*w).Max(v=>Red(v))})");
 
                 // Sweep across the grazing angles where one shadow texel
                 // used to black out individual pixels for a single frame.
@@ -676,8 +676,10 @@ internal static unsafe class CompositeChecks
                 ground.Edit(false);
                 ground.Store(mid+2,adjacent with {Position=adjacent.Position+new Vector4(0,40,40,0)});
                 actual.Composite(ground,new(dest.Color));
-                check((shade&255)<(open&255) && Read(dest.Color)[mid]==open,
-                    "nearby mesh contact shades daylight fill while distant overlaps remain clear");
+                // A visibility edit is not an addition to world geometry. Otherwise
+                // the camera would paint a shadow invisible to the probes.
+                check(shade==open && Read(dest.Color)[mid]==open,
+                    "moving only a neighboring camera sample cannot change shared world lighting");
                 ground.Edit(false);
                 ground.Store(mid+2,adjacent);
                 var offset=ground.Data[mid+4];
@@ -695,12 +697,14 @@ internal static unsafe class CompositeChecks
                 int maps=actual.AmbientPasses;
                 ground.Edit(false);
                 var strongAO=Contact(600);
-                // Rounding can leave one channel unchanged at low weights.
-                // Require actual darkening and no increase in any channel.
-                static bool Darker(uint a,uint b)=>a!=b && (a&255)<=(b&255) &&
-                    (a&0xff00)<=(b&0xff00) && (a&0xff0000)<=(b&0xff0000);
-                check(unshaded==open && Darker(normalAO,unshaded) && Darker(strongAO,normalAO),
-                    "the weight changes the middle distance contact with the same mesh and light");
+                check(unshaded==open && normalAO==unshaded && strongAO==unshaded,
+                    "screen-space visibility is not applied twice to the native surface");
+                ground.Edit(false);
+                uint normalVisibility=Contact(100,true);
+                ground.Edit(false);
+                uint strongVisibility=Contact(600,true);
+                check((strongVisibility&255)<(normalVisibility&255) && (normalVisibility&255)<255,
+                    "the diagnostic occlusion weight still resolves the middle distance contact");
                 ground.Edit(false);
                 var clearMap=Contact(0,true);
                 ground.Edit(false);

@@ -14,7 +14,13 @@ internal sealed partial class ProbeSolids
     internal ProbeRegion Region {get;private set;}
     ProbeRegion retained;
     readonly Stack<int> unused=new(),bricks=new();
-    internal int ActiveCount=>Count-unused.Count;
+    // A page holds indices, not duplicated geometry. Only pages crossing
+    // the resident boundary participate in retirement.
+    const int Block=64;
+    readonly List<int>?[] fixedPages;
+    int PageAt(int x,int y)=>x/Block+(y/Block)*((X+Block-1)/Block);
+    int stored;
+    internal int ActiveCount=>Count-unused.Count-liveFree.Count;
     internal int Retained {get;private set;}
     internal readonly int X,Y,Z;
     internal readonly int BX,BY;
@@ -24,6 +30,14 @@ internal sealed partial class ProbeSolids
     // A solve can pin one GPU sheet for hundreds of frames. Per-row epochs
     // describe the union of changes since either sheet was last uploaded.
     int[] changedCells=Array.Empty<int>();
+    int[] changedPaint=Array.Empty<int>();
+    internal bool NewerPaint(int row,int than)=>row<changedPaint.Length && changedPaint[row]>than;
+    void MarkPaint(int site)
+    {
+        int row=site/Row;
+        if(row>=changedPaint.Length)Array.Resize(ref changedPaint,row+64);
+        changedPaint[row]=Epoch;
+    }
     internal int Epoch {get;private set;}
     internal int Layout {get;private set;}
     internal bool NewerRow(int row,int than)=>row<changedCells.Length && changedCells[row]>than;
@@ -40,12 +54,14 @@ internal sealed partial class ProbeSolids
     internal int Farmers {get;private set;}
     internal int Rows=>Math.Max(1,(Count+Row-1)/Row);
     internal int GridRows=>(used+Width-1)/Width;
-    internal long Storage=>4L*Cells.Length+16L*PaintData.Length;
+    internal long Storage=>4L*Cells.Length+16L*PaintData.Length+4L*(unused.Count+liveFree.Count+bricks.Count)+
+        4L*fixedPages.Sum(p=>p?.Capacity??0)+8L*(resident.Values.Sum(p=>p.Hits.Capacity)+recycled.Sum(p=>p.Hits.Capacity)+lampSites.Hits.Capacity);
     internal ProbeSolids(ProbeLattice grid,ModelInstance[] objects,Scene source,ProbeRegion region,bool underground=false)
     {
         lattice=grid;scene=source;enclosed=source.Frame.Indoors || underground;
         X=(int)grid.Span.X;Y=(int)grid.Span.Y;Z=(int)grid.Span.Z;
         BX=(X+7)/8;BY=(Y+7)/8;
+        fixedPages=new List<int>?[((X+Block-1)/Block)*((Y+Block-1)/Block)];
         Sparse=(long)X*Y*Z>1000000;
         used=Sparse?((BX*BY*((Z+7)/8)+Width-1)/Width)*Width:X*Y*Z;
         Cells=new float[((used+Width-1)/Width)*Width];
@@ -55,27 +71,39 @@ internal sealed partial class ProbeSolids
     internal void Move(ModelInstance[] objects,ProbeRegion region)
     {
         if(region==Region)return;
-        Layout=++Epoch;
-        // Keep the intersection in its existing slots. Only retiring sites
-        // enter the free list. The moving suffix is rebuilt after migration.
-        foreach(var (index,original) in covered)Cells[index]=original;
-        covered.Clear();addingLive=false;moving=null;
-        Count=Ceiling<0?FixedCount:Ceiling;
+        Epoch++;
         retained=Region;
-        Region=region;
-        Retained=0;
-        for(int i=0;i<Count;i++)
+        if(enclosed)
         {
-            var p=PaintData[i*4];
-            if(p.W==0)continue;
-            var id=PaintData[i*4+3];
-            int xy=(int)id.Z;
-            if(region.Contains(xy%X,xy/X)){Retained++;continue;}
-            var index=Cell(xy%X,xy/X,(int)id.W);
-            Cells[index]=0;
-            PaintData[i*4]=default;
-            unused.Push(i);
+            // The ceiling is a dense rectangular suffix. A changed room
+            // footprint changes its addressing, so repack that suffix.
+            Layout=Epoch;
+            ClearPoses();
+            Count=Ceiling<0?FixedCount:Ceiling;
         }
+        else CropPoses(region);
+        addingLive=false;moving=null;
+        Region=region;
+        for(int y=retained.Top/Block;y*Block<retained.Bottom;y++)
+        for(int x=retained.Left/Block;x*Block<retained.Right;x++)
+        {
+            int left=x*Block,top=y*Block;
+            if(region.Contains(left,top) && region.Contains(left+Block-1,top+Block-1))continue;
+            if(fixedPages[PageAt(left,top)] is not {} page)continue;
+            int kept=0;
+            foreach(int site in System.Runtime.InteropServices.CollectionsMarshal.AsSpan(page))
+            {
+                var id=PaintData[site*4+3];
+                int xy=(int)id.Z;
+                if(region.Contains(xy%X,xy/X)){page[kept++]=site;continue;}
+                var index=Cell(xy%X,xy/X,(int)id.W);
+                Cells[index]=0;Mark(index);
+                PaintData[site*4]=default;MarkPaint(site);
+                unused.Push(site);stored--;
+            }
+            page.RemoveRange(kept,page.Count-kept);
+        }
+        Retained=stored;
         if(Sparse && retained!=default)
         {
             // Demand edges are aligned to whole bricks. Keep a partially
@@ -86,7 +114,7 @@ internal sealed partial class ProbeSolids
                 if(Cells[i]==0)continue;
                 int x=i%BX*8,y=i/BX%BY*8;
                 if(x<region.Right && y<region.Bottom && x+8>region.Left && y+8>region.Top)continue;
-                bricks.Push((int)Cells[i]);Cells[i]=0;
+                bricks.Push((int)Cells[i]);Cells[i]=0;Mark(i);
             }
         }
         var source=scene;var grid=lattice;
@@ -126,14 +154,14 @@ internal sealed partial class ProbeSolids
         int i=(x>>3)+BX*((y>>3)+BY*(z>>3));
         if(Cells[i]==0)
         {
-            if(addingLive)Mark(i);
+            Mark(i);
             if(bricks.TryPop(out int brick))
             {
                 Array.Clear(Cells,brick*512,512);
                 Cells[i]=brick;
             }
             else {Cells[i]=used/512;used+=512;}
-            if(addingLive)Mark((int)Cells[i]*512);
+            Mark((int)Cells[i]*512);
             if(used>Cells.Length)Array.Resize(ref Cells,Math.Max(used+Width,Cells.Length+Math.Max(Width,Cells.Length/2/Width*Width)));
         }
         return (int)Cells[i]*512+(x&7)+8*(y&7)+64*(z&7);
@@ -149,7 +177,8 @@ internal sealed partial class ProbeSolids
     int Write(Vector4 p,Vector4 pigment,Vector4 n,int owner,int previous,int xy=0,int z=0)
     {
         Ensure(Count+1);
-        int i=4*(!addingLive && p.W!=6 && unused.TryPop(out int free)?free:Count++);
+        int i=4*(addingLive?(liveFree.TryPop(out int slot)?slot:Count++):
+            p.W!=6 && unused.TryPop(out int free)?free:Count++);
         PaintData[i]=p;PaintData[i+1]=pigment;PaintData[i+2]=n;
         PaintData[i+3]=new(previous,owner,xy,z);
         return i/4+1;
@@ -160,15 +189,19 @@ internal sealed partial class ProbeSolids
         if(head>0)
         {
             int a=4*(head-1);
-            if(PaintData[a+3].Y==owner && Vector4.DistanceSquared(PaintData[a],p)<.00001f &&
+            if((!addingLive || PaintData[a].W<=3 && PaintData[a+3].W==drawing.Id) &&
+                PaintData[a+3].Y==owner && Vector4.DistanceSquared(PaintData[a],p)<.00001f &&
                 MathF.Abs(Vector4.Dot(PaintData[a+2] with {W=0},normal))>.999f)return;
         }
-        if(addingLive && (head==0 || head<=FixedCount))
+        if(addingLive)z=drawing.Id;
+        int site=Write(p,dye,normal,owner,head,xy,z);
+        Mark(index);MarkPaint(site-1);
+        if(addingLive)drawing.Hits.Add((index,site));
+        else
         {
-            Mark(index);
-            covered.Add((index,head));
+            (fixedPages[PageAt(xy%X,xy/X)]??=new()).Add(site-1);stored++;
         }
-        Cells[index]=Write(p,dye,normal,owner,head,xy,z);
+        Cells[index]=site;
         if(p.W==2)Farmers++;
     }
 

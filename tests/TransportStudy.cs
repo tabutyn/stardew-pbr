@@ -61,11 +61,40 @@ internal static unsafe class TransportStudy
                 if(gpu.VolumeIterations<goal)throw new Exception("Field stopped updating "+name);
                 times.Sort();
                 double Percentile(double p)=>times[(int)(p*(times.Count-1))];
-                var pixels=read(target);
+                gpu.AuditCamera=true;
                 gpu.Watch(LightImage.Sites);
                 gpu.SelectSheet(SiteLayer.Floor,SiteValue.Incoming,0);
                 Draw();
                 var image=gpu.Picture??throw new Exception("missing surface sheet");
+                var pixels=read(target);
+                if(gpu.AuditCamera || gpu.CameraHits!=gpu.CameraTotal || gpu.CameraTotal!=w*h)
+                    throw new Exception($"Only {gpu.CameraHits} of {gpu.CameraTotal} receivers matched their surfaces");
+                var match=gpu.CameraAudit!;
+                gpu.SelectSheet(SiteLayer.Floor,SiteValue.Outgoing,0);
+                gpu.PinSurface(142,80);
+                Draw();
+                var outgoing=gpu.Picture??throw new Exception("missing outgoing radiance");
+                var point=outgoing.Sites?.Reading??throw new Exception("missing contact");
+                float closure=Vector3.Distance(point.Radiance,point.Sun+point.Panel+point.Other+point.Reflected);
+                float drift=0;
+                int maximum=0,over=0;
+                for(int i=0;i<match.Length;i++)
+                {
+                    var v=match[i];
+                    var b=outgoing.Pixels[i];
+                    drift=Math.Max(drift,Math.Max(Math.Abs(v.X-b.X),Math.Max(Math.Abs(v.Y-b.Y),Math.Abs(v.Z-b.Z))));
+                    // Exclude the footprint of the isolated lamp drawn in
+                    // front of the camera. It is not part of the floor.
+                    if(i%w>=141 && i%w<=191)continue;
+                    int error=0;
+                    for(int k=0;k<3;k++)
+                    {
+                        int expected=(int)MathF.Round(255*SurfaceRadiometry.Display(v[k]));
+                        error=Math.Max(error,Math.Abs(expected-(int)(pixels[i]>>(8*k)&255)));
+                    }
+                    maximum=Math.Max(error,maximum);if(error>1)over++;
+                }
+                Console.WriteLine($"MATCH {gpu.CameraHits} raw={drift:G3} pin={closure:G3} display={over}/{maximum}");
                 if(image.Width!=w || image.Height!=h || image.Pixels.Any(p=>!float.IsFinite(p.LengthSquared())))
                     throw new Exception("invalid floor");
                 double Mean(int x0,int x1)=>image.Pixels.Where((_,i)=>i%w>=x0 && i%w<x1).Average(v=>v.X);
