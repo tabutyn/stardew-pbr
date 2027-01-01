@@ -79,6 +79,10 @@ internal sealed unsafe partial class ShadowDevice
         flatOutdoor=!roomReturn && data.Landscape.All(p=>
             Math.Abs(p.Model.Min.Z+p.Offset.Z-planeZ)<.01f && Math.Abs(p.Model.Max.Z+p.Offset.Z-planeZ)<.01f);
         contacts=null;current=pinned=null;
+        // A smaller map may never need the outdoor staging texture or the
+        // second pose. Do not keep a Farm-sized reserve in a small room.
+        if(scene.W*scene.H<262144 && nextIncoming.H>512)
+            DiscardImage(nextIncoming);
         Unit(0);
         var front=scene.Frame.World.FrontGlass;
         var back=scene.Windows;
@@ -103,7 +107,8 @@ internal sealed unsafe partial class ShadowDevice
         CubeView=null;imageDue=0;
         surfaceDirty=true;publishedRegion=default;pinned=current=null;
         if(Watching==LightImage.Sites)Picture=null;
-        volumePass=volumeWarm=0;volumeReady=false;
+        volumePass=volumeWarm=receiveRow=0;volumeReady=false;
+        gatheredLayout=-1;gatheredCycle=-1;
         gridEpoch++;VolumeGpuMs=null;VolumeCycleMs=null;
     }
     void MeasureVolume()=>VolumeBytes=VolumeMaps().Sum(m=>(long)m.W*m.H*(m.Scalar?4:m.Half?8:16));
@@ -222,7 +227,9 @@ internal sealed unsafe partial class ShadowDevice
         if(volumePass==0)descending=Watching==LightImage.Grid && GridPick.Z>=.5f;
         var plane=g.Planes[volumePass];
         if(descending)plane=plane with {Z=g.Layers[plane.Level].Z-1-plane.Z};
-        if(activeSweep)BeginPlaneTime(plane.Level);
+        bool exchange=activeSweep || volumeReady && gatheredCycle!=VolumeIterations;
+        bool receiving=exchange && Receiving;
+        if(activeSweep && !receiving)BeginPlaneTime(plane.Level);
         use(volumeProgram);
         if(!gl.Legacy)((delegate* unmanaged<uint,void>)gl.Get("DisableVertexAttribArray"))(0);
         triple(V("packing"),Quality.Columns,Quality.Rows,Page);
@@ -251,8 +258,8 @@ internal sealed unsafe partial class ShadowDevice
         var walls=ground?.Walls??default;
         four(V("walls"),walls.X,walls.Y,0,0);
         VolumeBind(2,volumePanes);VolumeBind(3,published);VolumeBind(10,outsideMap);
-        if(activeSweep || simple)LightSurfaces(data,demand,inputs);
-        if(activeSweep)
+        if(exchange || simple)LightSurfaces(data,demand,inputs,receiving);
+        if(activeSweep && !receiving)
         {
             use(volumeProgram);
             // The light sender binds the moving shadow textures on these
@@ -263,7 +270,7 @@ internal sealed unsafe partial class ShadowDevice
             EndPlaneTime();
         }
         ProjectSites(data);
-        if(activeSweep && ++volumePass==g.Planes.Length)
+        if(activeSweep && !receiving && ++volumePass==g.Planes.Length)
         {
             // Every slice saw the same previous field. Commit all 65
             // slices together, including both physical height endpoints.
@@ -273,7 +280,7 @@ internal sealed unsafe partial class ShadowDevice
             volumePass=0;volumeReady=true;volumeWarm++;
             VolumeIterations++;publishedRegion=solving;
         }
-        PendingLights|=(!simple && volumeWarm<11) || surfaceDirty || WaitingForCube;
+        PendingLights|=receiving || (!simple && (volumeWarm<11 || gatheredCycle!=VolumeIterations)) || surfaceDirty || WaitingForCube;
         use(composite);
         VolumeBind(1,sunLand.Depth);VolumeBind(2,sunPose.Samples);VolumeBind(3,lampLand.Depth);
         VolumeBind(4,lampPose.Samples);VolumeBind(5,fixedLamps.Depth);

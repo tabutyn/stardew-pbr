@@ -194,7 +194,10 @@ void main() {
         if(p.w==3.){MULT=vec4(mod(cell.x,2.)<.5?dye.rgb:vec3(0.),1.);return;}
         if(mod(cell.x,2.)>.5)face.xyz=-face.xyz;
         vec3 distant;vec4 lobe;float sun;
-        vec3 origin=p.xyz+.38*face.xyz/vec3(1.,1.,atlas.z);
+        // Flux and visibility are evaluated at the actual contact. Each
+        // depth comparison already has its own receiver bias. Raising
+        // this point a second time shortens grazing shadows on low rocks.
+        vec3 origin=p.xyz;
         vec3 lit=shadeSender(origin,face.xyz,face.xyz,vec4(dye.rgb,owner),dye.w,face.w,distant,lobe,sun);
         MULT=vec4(lit,sun);return;
     }

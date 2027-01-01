@@ -201,7 +201,7 @@ internal sealed unsafe partial class ShadowDevice
     }
     readonly SurfaceSheet primary=new(),secondary=new();
     SurfaceSheet? pinned,current;
-    readonly Image directSites=new(){Half=true},incomingSites=new(){Half=true},
+    readonly Image directSites=new(){Half=true},
         cameraSites=new(),baseSites=new(){Half=true},panelList=new(),areaSites=new(){Half=true};
     Image poseLight=>current!.Light;
     ProbeSolids? contacts;
@@ -214,7 +214,7 @@ internal sealed unsafe partial class ShadowDevice
         yield return panelList;yield return areaSites;
         yield return primary.Solids;yield return primary.Paint;yield return primary.Light;
         yield return secondary.Solids;yield return secondary.Paint;yield return secondary.Light;
-        yield return baseSites;yield return directSites;yield return incomingSites;yield return cameraSites;
+        yield return baseSites;yield return directSites;yield return incomingSites;yield return nextIncoming;yield return cameraSites;
     }
     internal double SurfaceBuildMs {get;private set;}
     internal double RegionMs {get;private set;}
@@ -333,7 +333,55 @@ internal sealed unsafe partial class ShadowDevice
         return true;
     }
 
-    void LightSurfaces(GpuFrame data,ProbeRegion region,Inputs inputs)
+    // Directional reception on the outdoor atlas can take longer than all
+    // the other passes together. Build the next return in strips while
+    // the last complete return stays visible. Back and front are swapped
+    // only as a unit. New geometry must never read the retired pose's data.
+    Image incomingSites=new(){Half=true},nextIncoming=new(){Half=true};
+    int receiveRow;
+    internal int ReceptionRow=>receiveRow;
+    const int ReceiveBatch=112;
+    bool Receiving=>volumeReady && !analyticPlane && volumePass==0 && gatheredCycle!=VolumeIterations &&
+        contacts is {Rows:>512} && (nextIncoming.Id!=0 || GridBudget>(256L<<20));
+    void Receive(ProbeSolids map,int w,int h,bool changed,bool stagger)
+    {
+        bool reset=changed || gatheredLayout!=map.Layout || gatheredHeight!=h ||
+            gatheredSource==null || !gatheredSource.TryGetTarget(out var last) || last!=map;
+        bool partial=stagger && !reset;
+        bool full=reset || (!partial && gatheredCycle!=VolumeIterations);
+        if(reset)gatheredSource=new(map);
+        number(V("stage"),9);
+        for(int row=0;row<map.Rows;)
+        {
+            if(!full && !map.NewerPaint(row,gatheredEpoch)){row++;continue;}
+            int first=row++;
+            while(row<map.Rows && (full || map.NewerPaint(row,gatheredEpoch)))row++;
+            DrawProbe(0,first,w,row-first,-1,incomingSites);
+            // A slot written earlier in this batch might now be occupied
+            // by a different pose. Synchronize that part of both buffers.
+            if(partial && first<receiveRow)
+                DrawProbe(0,first,w,Math.Min(receiveRow,row)-first,-1,nextIncoming);
+        }
+        gatheredEpoch=map.Epoch;gatheredLayout=map.Layout;gatheredHeight=h;
+        if(partial)
+        {
+            if(receiveRow==0)
+            {
+                Unit(9);
+                Allocate(nextIncoming,w,h,false);
+                MeasureVolume();
+            }
+            int end=Math.Min(receiveRow+ReceiveBatch,map.Rows);
+            if(end>receiveRow)DrawProbe(0,receiveRow,w,end-receiveRow,-1,nextIncoming);
+            receiveRow=end;
+            if(receiveRow<map.Rows)return;
+            (incomingSites,nextIncoming)=(nextIncoming,incomingSites);
+        }
+        gatheredCycle=VolumeIterations;
+        receiveRow=0;
+    }
+
+    void LightSurfaces(GpuFrame data,ProbeRegion region,Inputs inputs,bool stagger)
     {
         var start=System.Diagnostics.Stopwatch.GetTimestamp();
         bool fresh=contacts==null || contacts.Region!=region;
@@ -361,26 +409,11 @@ internal sealed unsafe partial class ShadowDevice
             triple(P("frontSize"),sheet.Paint.W,sheet.Paint.H,map.Count);
             DrawProbe(0,0,baseSites.W,baseSites.H,3,baseSites);
         }
-        // Stationary contacts and the published field are immutable for
-        // the sweep. Re-evaluate only the moving suffix between sweeps.
-        bool gatherAll=volumePass==0 || gatheredCycle!=VolumeIterations || gatheredLayout!=map.Layout ||
-            gatheredHeight!=sheet.Light.H || lastInputs.Indirect!=inputs.Indirect ||
-            gatheredSource==null || !gatheredSource.TryGetTarget(out var last) || last!=map;
-        lastInputs=inputs;
         use(volumeProgram);
         BindSheet(sheet);
         VolumeBind(2,volumePanes);VolumeBind(3,published);VolumeBind(10,outsideMap);
-        number(V("stage"),9);
-        if(gatherAll)gatheredSource=new(map);
-        for(int row=0;row<map.Rows;)
-        {
-            if(!gatherAll && !map.NewerPaint(row,gatheredEpoch)){row++;continue;}
-            int first=row++;
-            while(row<map.Rows && (gatherAll || map.NewerPaint(row,gatheredEpoch)))row++;
-            DrawProbe(0,first,sheet.Light.W,row-first,-1,incomingSites);
-        }
-        gatheredEpoch=map.Epoch;
-        gatheredCycle=VolumeIterations;gatheredLayout=map.Layout;gatheredHeight=sheet.Light.H;
+        Receive(map,sheet.Light.W,sheet.Light.H,inputs.Indirect!=lastInputs.Indirect,stagger);
+        lastInputs=inputs;
         bool panels=LightPanels(data,sheet);
         number(V("panelActive"),panels?1:0);
         VolumeBind(11,panels?areaSites:field);
@@ -389,7 +422,7 @@ internal sealed unsafe partial class ShadowDevice
         number(V("stage"),6);
         DrawProbe(0,0,sheet.Light.W,map.Rows,-1,sheet.Light,directSites);
         VolumeBind(4,sheet.Light);
-        if(volumePass==0){pinned=sheet;solving=region;surfaceDirty=false;}
+        if(volumePass==0 && !stagger){pinned=sheet;solving=region;}
         surfaceDirty=false;
         SurfaceGeneration++;
         SurfaceBuildMs=Clock();
