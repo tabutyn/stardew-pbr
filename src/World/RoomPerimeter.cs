@@ -10,6 +10,28 @@ internal sealed class RoomPerimeter
     internal readonly HashSet<(int X,int Y)> Behind=new();
     internal readonly HashSet<(int X,int Y)> Partitions=new();
 
+    // A complete rim can surround a room within a larger drawing.
+    // Trace the exterior only around closed outlines. A missing return
+    // in a renovation fragment must never erase the walkable floor.
+    internal void MaskOutside(int width,int height)
+    {
+        var visited=new HashSet<(int X,int Y)>();
+        var queue=new Queue<(int X,int Y)>();
+        void Visit(int x,int y)
+        {
+            if((uint)x<width && (uint)y<height && !Caps.ContainsKey((x,y)) && visited.Add((x,y)))
+                queue.Enqueue((x,y));
+        }
+        for(int x=0;x<width;x++){Visit(x,0);Visit(x,height-1);}
+        for(int y=0;y<height;y++){Visit(0,y);Visit(width-1,y);}
+        while(queue.TryDequeue(out var cell))
+        {
+            var (x,y)=cell;
+            Visit(x-1,y);Visit(x+1,y);Visit(x,y-1);Visit(x,y+1);
+        }
+        if(Faces.Count>0 && !Faces.Keys.Any(visited.Contains))Behind.UnionWith(visited);
+    }
+
     internal enum Family { Animal, Timber, Stone }
 
     // The three stamps at a bevel are a header end, a turn and the

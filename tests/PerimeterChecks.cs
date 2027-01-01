@@ -214,6 +214,18 @@ internal static class PerimeterChecks
             wing.Faces[(7,10)].Bottom==176 && !wing.Partitions.Contains((3,1)),
             "a freestanding partition carries the far floor to its seat without filling the exterior");
         var cap=new RoomKey("elliotthousetiles",4,1);
+        RoomKey? Inset(int x,int y)=>x is >=1 and <=10 && y is >=1 and <=12?
+            new("island_hut_tilesheet",16,2+x+16*(y+1)):null;
+        var landing=RoomBorder.Read(13,15,Inset)!;
+        check(landing.Faces[(3,2)].Bottom+16==landing.Faces[(2,3)].Bottom &&
+            landing.Caps[(2,1)].Trim.Timber!.Value.Offset==landing.Caps[(2,2)].Trim.Timber!.Value.Offset &&
+            landing.Behind.Contains((0,6)) && !landing.Behind.Contains((4,8)) &&
+            !RoomBorder.Read(13,15,(x,y)=>x==1 && y==7?null:Inset(x,y))!.Behind.Contains((4,8)),
+            "a shifted mural joins the recessed header, removes the outside and keeps an open fragment walkable");
+        var rail=Inset(1,6)!.Value;
+        check(!RoomBorder.TimberInk(rail,2,12,70,42,0) && RoomBorder.TimberInk(rail,8,12,70,42,0) &&
+            !RoomBorder.TimberInk(rail,8,12,20,68,27),
+            "branches sharing the wood palette stay outside the rail and foliage stays off its return");
         var shadow=RoomBorder.Read(5,6,(x,y)=>y==0 && x is 1 or 2?cap:null)!;
         var trim=shadow.Caps[(1,0)].Trim;
         check(RoomSprite.Get(cap).Return(trim).WorldFaces.Max(f=>Math.Max(f.A.Y,Math.Max(f.B.Y,f.C.Y)))==48 &&

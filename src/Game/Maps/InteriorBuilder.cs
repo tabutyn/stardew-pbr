@@ -116,7 +116,8 @@ internal sealed partial class InteriorBuilder
         RoomKey? Edge(int x,int y)
         {
             foreach(var layer in rimPaint)
-                if(layer!=back && Source(layer,x,y) is { } key && RoomBorder.Find(key)!=null)return key;
+                if(Source(layer,x,y) is { } key && (layer!=back || RoomBorder.Embedded(key)) &&
+                    RoomBorder.Find(key)!=null)return key;
             return null;
         }
         bool shaped=!greenhouse && Perimeter==null;
@@ -291,9 +292,11 @@ internal sealed partial class InteriorBuilder
                         layer.Tiles[x,y] is not { } tileSource)continue;
                     // Ignore fixtures layered over a rim. The coincident
                     // Buildings and Front sprite remains a single owner.
-                    bool capLayer=shaped?layer!=back && Source(layer,x,y)==Edge(x,y):Index(layer,x,y)==band.Tile &&
+                    bool capLayer=shaped?Source(layer,x,y) is { } ink && ink==Edge(x,y) &&
+                        (layer!=back || RoomBorder.Embedded(ink)):Index(layer,x,y)==band.Tile &&
                         (layer!=back || band.Tile==2 && atlas==town);
                     if(!capLayer && layer!=back && layer!=buildings)continue;
+                    if(capLayer && layer==back && shaped)floor.Remove((x,y));
                     paints.Add(new(IndoorWall.AtlasKey(tileSource.TileSheet.ImageSource),
                         tileSource.TileIndex,tileSource.TileSheet.SheetWidth,capLayer));
                 }
@@ -426,6 +429,7 @@ internal sealed partial class InteriorBuilder
                     x*16+16<=region.X || y*16+16<=region.Y)continue;
                 foreach(var part in list)world.RoomTiles[(x,y,part.Layer)]=part;
             }
+        if(room!=null)world.RoomLinings=room.finishes;
         if(room!=null)world.Clearance=room.clearance??=new RoomClearance(room.Pieces.Concat(room.lining),sites.Supports);
         world.CenterLayout=sites.Center;
         world.CenterWarehouse=sites.Center==CenterRoomArt.Layout.Warehouse;
@@ -456,6 +460,7 @@ internal sealed partial class InteriorBuilder
             for(int i=0;i<256;i++)ink[i]=sample(left+i%16,top+i/16);
             return ink;
         }
+        ReadLinings(map,Pixels);
         LineMotifs(map,Pixels);
         if(Perimeter is not { } plan)return;
         // Opaque matte stamps mask the unused part of the original

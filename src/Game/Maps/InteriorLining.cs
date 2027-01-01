@@ -3,6 +3,28 @@ namespace StardewPBR;
 internal sealed partial class InteriorBuilder
 {
     readonly List<RoomPiece> lining=new();
+    readonly Dictionary<string,uint[]> finishes=new();
+
+    // A unique mural may have no repeated panel to use for its
+    // returns. Bind clean plank samples once, before viewport clipping.
+    void ReadLinings(xTile.Map map,Func<string,RoomKey,uint[]?> pixels)
+    {
+        foreach(var sheet in map.TileSheets)
+        {
+            var key=new RoomKey(IndoorWall.AtlasKey(sheet.ImageSource),sheet.SheetWidth,0);
+            if(RoomBorder.Lining(key) is not { } patches || finishes.ContainsKey(key.Sheet))continue;
+            var strip=new uint[256*patches.Length];
+            int row=0;
+            foreach(var patch in patches)
+            {
+                if(pixels(sheet.ImageSource,key with {Tile=patch.Tile}) is not { } ink)break;
+                for(int y=0;y<16;y++,row++)
+                for(int x=0;x<16;x++)
+                    strip[strip.Length-(row+1)*16+x]=ink[16*y+patch.Left+x%patch.Width];
+            }
+            if(row==patches.Length*16)finishes.Add(key.Sheet,strip);
+        }
+    }
 
     readonly Dictionary<(int X,int Y),uint[]> motifFloors=new();
 

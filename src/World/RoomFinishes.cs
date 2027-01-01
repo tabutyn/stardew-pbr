@@ -101,6 +101,11 @@ internal sealed class RoomFinishes
         foreach(var (id,trim) in world.RoomTrim)
         {
             if(trim.GlassTile>=0 || trim.Cutaway || !world.RoomParts.TryGetValue(id,out var part))continue;
+            if(world.RoomLinings?.TryGetValue(part.Asset.Key.Sheet,out var planks)==true)
+            {
+                finishes[id]=new(part.X,0,planks.Length/16,0,planks);
+                continue;
+            }
             int x=part.X+(trim.Side==IndoorWall.Side.Left?1:trim.Side==IndoorWall.Side.Right?-1:0);
             int seat=16*(part.Y+1)+trim.Height-trim.PaintShift;
             int best=int.MaxValue;

@@ -13,6 +13,16 @@ internal static class RoomBorder
         RailLeft, RailRight, Sill, EndLeft, EndRight, ExitLeft, ExitRight, Jamb, Return, Tip, Straight
     }
     internal readonly record struct Part(Joint Joint,int South=8,int Shadow=0,int Rise=Height);
+    // A mural includes trim directly in the background. Its blocked
+    // copies on Buildings only repeat selected parts of the contour.
+    internal static bool Embedded(RoomKey key)=>key is {Sheet:"island_hut_tilesheet",Columns:16};
+
+    // Swatches run from ceiling to floor. Both widths are measured
+    // on the source sheet, independent of the size of the room.
+    internal readonly record struct Swatch(int Tile,int Left,int Width);
+    static readonly Swatch[] Planks={new(68,0,10),new(84,0,10),new(104,0,10)};
+    internal static Swatch[]? Lining(RoomKey key)=>Embedded(key)?Planks:null;
+
     internal static Part? Find(RoomKey key)=>(key.Sheet,key.Columns) switch {
         ("towninterior",32)=>key.Tile switch {
             1056=>new(Joint.Left,Rise:16),1061=>new(Joint.Right,Rise:16),
@@ -53,6 +63,15 @@ internal static class RoomBorder
             24=>new(Joint.EndLeft),18 or 25 or 26 or 27=>new(Joint.Sill),28=>new(Joint.EndRight),
             33=>new(Joint.ExitLeft),34=>new(Joint.ExitRight),_=>null
         },
+        ("island_hut_tilesheet",16)=>key.Tile switch {
+            36 or 51=>new(Joint.Left),39 or 60=>new(Joint.Right),
+            37 or 38 or 52 or >=55 and <=59=>new(Joint.Header),
+            67 or 83 or 99 or 115 or 131 or 147 or 163 or 179=>new(Joint.RailLeft,0),
+            76 or 92 or 108 or 124 or 140 or 156 or 172 or 188=>new(Joint.RailRight,0),
+            195=>new(Joint.EndLeft,0),204=>new(Joint.EndRight,0),
+            >=211 and <=220 or >=256 and <=263=>new(Joint.Sill,0),
+            _=>null
+        },
         ("bathhouse_tiles",15)=>key.Tile switch {
             150=>new(Joint.Left),151=>new(Joint.Header),152=>new(Joint.Right),
             165=>new(Joint.RailLeft,7),167=>new(Joint.RailRight,7),
@@ -66,6 +85,27 @@ internal static class RoomBorder
     internal const int Height=48;
     internal static bool Matte(RoomKey key,int r,int g,int b)=>
         Math.Max(r,Math.Max(g,b))<=12 || key.Sheet=="elliotthousetiles" && (r,g,b)==(21,8,0);
+
+    // The foliage painted over the boards shares their bark colors.
+    // Intersect the palette with the band between the board's joints,
+    // or every small branch will become a post all the way to the floor.
+    internal static bool TimberInk(RoomKey key,int x,int y,int r,int g,int b)
+    {
+        if(!Embedded(key))return !Matte(key,r,g,b);
+        if((r,g,b) is not ((25,12,0) or (40,23,0) or (60,31,0) or (70,42,0) or (89,52,0)))return false;
+        return key.Tile switch {
+            36=>x>=6,39=>x<10,
+            51=>x>=6 && (y>=6 || x<15),60=>x<10 && (y>=6 || x>0),
+            52=>x>=6 || y>=6,55=>x<10 || y>=6,
+            >=56 and <=59=>y>=6,
+            195=>x>=6,204=>x<10,
+            211=>y<5 && x>=10,220=>y<5 && x<10,
+            >=256 and <=263=>y>=11,
+            _=>Find(key)?.Joint switch {
+                Joint.RailLeft=>x>=6,Joint.RailRight=>x<10,_=>true
+            }
+        };
+    }
 
     // An elbow returning to the next room continues a rail up to
     // the rear plane. A near sill only moves by its painted width.
@@ -164,6 +204,7 @@ internal static class RoomBorder
             for(int row=1;row<=rise/16 && y+row<height;row++)
                 plan.Faces[(x,y+row)]=new(x*16,top,x*16+16,top+rise);
         }
+        if(stamps.Values.Any(s=>Embedded(s.Key)))plan.MaskOutside(width,height);
         return plan;
     }
 }

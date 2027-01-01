@@ -107,7 +107,7 @@ internal static class RoomBake
             for(int x=0;x<16;x++)
             {
                 int i=((top+y)*art.Width+left+x)*4;
-                mask[x,y]=art.Bytes[i+3]>=128 && !RoomBorder.Matte(key,art.Bytes[i],art.Bytes[i+1],art.Bytes[i+2]);
+                mask[x,y]=art.Bytes[i+3]>=128 && RoomBorder.TimberInk(key,x,y,art.Bytes[i],art.Bytes[i+1],art.Bytes[i+2]);
             }
             int bend=RoomPerimeter.Bevel(id);
             if(bend!=0)
