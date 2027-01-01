@@ -1,5 +1,28 @@
 # Whole-map terrain audit
 
+## Terrain review from febf72b through 438190b
+
+Run the Release world audit against local game Content with `--architecture --identity --surfaces --joins --overlap --fingerprint`. Use `--contacts --crossings` for a closer look at a smaller group of layouts. Keep the JSON lines from stderr and the layout fingerprint table from stdout separately. Compare lost contacts by map and **both** endpoints. The set of measured edges changes as more rock is recognized.
+
+| Measurement | Before | After |
+| --- | ---: | ---: |
+| Dry steps across 259 layouts | 270 | 145 |
+| Dry steps across 272 seasonal runs | 636 | 496 |
+| Rock and ground edges meeting during assembly | 20,731 | 22,168 |
+| Of those, separated after publication | 590 | 114 |
+| Landings with a final discrepancy above 0.01 source pixels | 7 | 1 |
+
+Of the original lost contacts, 525 cleared and 65 recur. Another 49 are newly flagged. A change in eligibility can expose an existing error. The 790 window comparisons matched the full builds at all 156,077,056 compared samples. A consistent result can still have an incorrect shape. The surface checks found 131 crest separations, 643 wall separations and 51 folded ground warnings. These can overlap. They include seams already present at assembly and need inspection from both sides.
+
+### Reproduce the visual comparisons
+
+In Sprite Atlas, compare the native 2D composite with the terrain surface at game pitch, both obliques and a high angle. Use the same map point, season and camera request for each revision. Terrain-only renders omit independent buildings and foliage. Inspect the occluded terrain as well. These coordinates are **test observations** and must stay out of placement rules.
+
+- **Railroad, summer.** Look southwest from the west tunnel at the level yard and follow the rim around the corner near (1,57). Compare the northwest return near (4,13) for daylight at its foot. The eight additional measured landing tiles (3,38), (6,35), (31,8), (32,9), (33,10), (66,38), (67,39) and (68,40) bring the landing count to 116. All seat within tolerance. All 733 measured rock and ground contacts survive publication. Independent checks still flag 25 wall separations, three crest separations and three folds.
+- **Forest, spring.** Compare the open stone seats in the ordinary layout with the timber between them in the festival layout near (62,18). Verify the stone course behind the boards and the narrower shelf below. Check the small remaining opening on the cove tip near (44,30) and the upper grate next to the stairs near (95,101). The ordinary layout went from 27 to nine lost contacts. Six newly flagged contacts are near the stepped pools. Inspect the small squares on the rock between the falls.
+- **Wet boundaries.** Inspect the rectangular water patches behind foreground art on the beach farm (30,80) and the western island (88,89), the two upright planes in the northern island channel (31–34,55), and the gap upstream of the ranch waterfall (8–9,5). Trace the continuous water surface, its banks and the covering layer independently before changing any socket. The remaining landing error is on the mining farm at (3,22).
+- **Location dependencies.** Hiding the downstream location identity changed 10 layouts including Forest, Mountain and Town. The other 249 matched with the existing native inputs. Earlier classification and asset selection still need separate review.
+
 Use `--identity` to isolate location-dependent terrain rules. The second build retains the classified native sprites, map layers, farm capabilities, rise and gorge input. It hides the name and asset path from the terrain reader and disables the Forest bluff hint. The JSON report counts differing heights, support underfoot, face and water classifications, with the first affected source pixel and largest displacement. Any difference fails the three farm layouts formerly controlled by drawn perimeters or hardcoded floor seeds. Other differences are leads for investigation. The comparison does not test upstream sprite classification or prove that a matched model looks right.
 
 For seasonal grass, `cliff-audit --final` reports the number of dry samples changed by the turf pass and their maximum absolute displacement. Compare this with the bare ground, original composite and both oblique views before retiring a terrain rule.
