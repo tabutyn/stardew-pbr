@@ -46,6 +46,34 @@ internal sealed record RoomMotif(int Wall,int Floor,int Start,params (int Left,i
         }
     };
 
+    // The two velvet backs overlap in the drawing. The notch by
+    // the near arm and the carpet in the corners stay on the floor.
+    internal static readonly RoomMotif Lounge=new(-1,74,0)
+    {
+        Outline=(x,y)=>{
+            (int l,int r)=y switch {
+                0=>(0,0),1=>(13,23),2=>(12,24),<5=>(11,25),<7=>(10,26),
+                7=>(9,26),<10=>(9,27),<13=>(8,27),<18=>(8,28),
+                <25=>(25-y,y<22?28:29),<31=>(0,29),<35=>(1,29),
+                <39=>(1,63-y),<41=>(2,y-15),<43=>(y-38,y-15),43=>(5,27),
+                44=>(7,28),<47=>(9,28),47=>(9,29),<50=>(8,29),<52=>(8,30),
+                <55=>(7,30),55=>(2,30),56=>(1,31),<61=>(0,31),<70=>(0,32),
+                <76=>((y-68)/2,102-y),<79=>(y-72,102-y),_=>(8,22)
+            };
+            return x>=l && x<r && (x!=6 || y!=55);
+        }
+    };
+
+    // The halo around the gift sign belongs to the wall. The
+    // machine starts with the arched sign and ends at the coin case.
+    internal static readonly RoomMotif PrizeMachine=new(225,58,0)
+    {
+        Outline=(x,y)=>y switch {
+            <8=>false,8=>x is >=13 and <24,9=>x is >=12 and <25,
+            <14=>x is >=11 and <26,14=>x is >=6 and <31,_=>x>=5
+        }
+    };
+
     // The trailing lead bends out by a pixel as it reaches the floor.
     // Keep the dithered shadows below the feet on the carpet.
     internal static readonly RoomMotif Projector=new(-1,-1,0)

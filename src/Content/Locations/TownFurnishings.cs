@@ -403,6 +403,27 @@ internal static partial class RoomFinish
         uint Ink(int i,int j)=>art.Pixel(art.X-art.Width/2+i,art.Y-art.Height+j);
         switch(design)
         {
+            case Design.RoomLounge:
+                // The lower back hides the nearer seat in the painting.
+                // Borrow its matching cushion and tufting from the mate.
+                bool near=d<25;
+                if((near?d<=10:d>=47) && z>=10)
+                {
+                    if(normal.Z>.4f)return Ink(Math.Clamp(x,13,22),near?43:4);
+                    if(near?normal.Y<-.4f:normal.Y>.4f)
+                        return Ink(Math.Clamp(x,10,24),Math.Clamp((near?39:33)-z,6,23));
+                    return Ink(Math.Clamp(x,10,27),Math.Clamp(74-z,48,71));
+                }
+                if(top && z>=11)return Ink(4,25);
+                if(z<7 && !top)return Ink(13+Math.Clamp(x/3,0,9),77-z);
+                if(top && near)return Ink(Math.Clamp(x,6,15),Math.Clamp(d+17,28,36));
+                if(Math.Abs(normal.X)>.75f)return Ink(16,64-z%8);
+                return 0;
+            case Design.RoomPrizeMachine:
+                if(z>=34)return front?Ink(Math.Clamp(x,11,25),Math.Clamp(54-z,8,21)):Ink(14,11);
+                if(z>=31)return Ink(x<18?8:28,top && d is >=2 and <=14 && x is >=7 and <30?16:14);
+                if(z>=16)return Ink(front?x:x<18?7:29,Math.Clamp(62-z,22,46));
+                return Ink(front?x:x<18?6:30,63-z);
             case Design.RoomRedSale:
             case Design.RoomGreenSale:
             case Design.RoomOrangeSale:

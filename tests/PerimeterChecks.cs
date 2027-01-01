@@ -324,6 +324,16 @@ internal static class PerimeterChecks
 
     static void ProjectionRoom(Action<bool,string> check)
     {
+        var lounge=Builder.Make(Design.RoomLounge,32,80,53);
+        check(lounge.Column(15,4)>24 && lounge.Column(15,46)>29 &&
+            lounge.Column(15,16)>7 && lounge.Column(15,39)>7 &&
+            Enumerable.Range(21,11).All(y=>Enumerable.Range(0,32).All(x=>lounge.Column(x,y)==0)),
+            "the two velvet seats overlap in the painting and leave a clear aisle in the room");
+        var machine=Builder.Make(Design.RoomPrizeMachine,32,64,16);
+        check(machine.Column(18,5)==45 && machine.Column(5,4)==33 &&
+            machine.WorldFaces.Count(f=>!f.CastsShadow)==48 &&
+            machine.BlocksColumn(18,5,26,27) && !machine.BlocksColumn(14,14,21,26),
+            "four light-transmitting panes enclose the prize claw below its raised gift sign");
         var parts=RoomDrawing.For("movietheaterscreen_tilesheet",20)!;
         var wing=parts.Single(p=>p.Fold!=null).Fold!;
         var curtain=wing.Find(61)!.Solid.WorldFaces;

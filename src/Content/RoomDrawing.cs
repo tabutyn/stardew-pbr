@@ -49,6 +49,7 @@ internal sealed record RoomDrawing(Design Model,int Columns,params int[] Tiles)
             new(157,10,96),new(160,10,99),new(192,42,131)),
         Motif(Design.RoomProjector),Motif(Design.RoomFilmReel)
     };
+    static readonly RoomDrawing[] Lobby={Motif(Design.RoomPrizeMachine),Motif(Design.RoomLounge)};
     static readonly RoomDrawing[] Prints={Motif(Design.RoomPrintBaths),Motif(Design.RoomEnlarger)};
     static readonly RoomDrawing[] Wharf={Motif(Design.RoomTicketMachine)};
     static readonly RoomDrawing[] Bamboo={Motif(Design.RoomWindowLadder),Motif(Design.RoomReedJar),Motif(Design.RoomOchreJar)};
@@ -56,6 +57,7 @@ internal sealed record RoomDrawing(Design Model,int Columns,params int[] Tiles)
         ("towninterior",32)=>Canvas,
         ("boattunneltiles",10)=>Wharf,
         ("darkroom_tiles",7)=>Prints,
+        ("movietheater_tilesheet",16)=>Lobby,
         ("movietheaterscreen_tilesheet",20)=>Screen,
         ("leotreehouse_tilesheet",7)=>Hollow,
         ("island_hut_tilesheet",16)=>Bamboo,
