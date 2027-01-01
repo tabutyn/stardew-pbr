@@ -51,7 +51,7 @@ static class ArchitectureAudit
 
     }
 
-    static float Gap(Terrain terrain,int width,SpriteLandscape.Port port,out int worstSample)
+    internal static float Gap(Terrain terrain,int width,SpriteLandscape.Port port,out int worstSample)
     {
         worstSample=0;
         float gap=0;
@@ -272,7 +272,8 @@ static class ArchitectureAudit
         }
         Console.Error.WriteLine(JsonSerializer.Serialize(new{path,layout=sprites.Layout.ToString(),pixels=w*h,
             links=full.Landscape?.LinkCount,rejected=full.Landscape?.Rejected,
-            landings=Landings(full.Landscape,full,w),drySteps=full.DrySteps().Count(),views,compared=comparedPixels,stamps=cells.Count,visible,height,support,form,changes,owner,instance,water,large,
+            landings=Landings(full.Landscape,full,w),drySteps=full.DrySteps().Count(),
+            rawSteps=full.DrySteps(includeSupported:true).Count(),views,compared=comparedPixels,stamps=cells.Count,visible,height,support,form,changes,owner,instance,water,large,
             peak,foot,example,reasons,impact,rocks,stairs,layered,log,fallback,profiles,removed}));
     }
 }

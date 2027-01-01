@@ -5,6 +5,8 @@ namespace StardewPBR;
 internal static class RailStationArt
 {
     internal const int PlatformHeight=3;
+    internal const int RearFoot=12,PierHeight=40,Width=64;
+    internal const int Clearance=60; // Outer crown, 40-unit pier plus 20-unit arch.
     internal static bool Sheet(string name,int columns)=>columns is 25 or 16 &&
         name.Replace((char)92,'/').EndsWith(columns==25?"_outdoorstilesheet":"_outdoorstilesheet2",
             StringComparison.OrdinalIgnoreCase);
@@ -123,11 +125,11 @@ internal sealed partial class Builder
         // At the native view the near pier occupies columns 17–31 and
         // the rear bricks reach column 56 on the west. Both share the same track
         // centre (32 from the front), with a 32-wide open rail corridor.
-        float X(float u)=>east?64-u:u;
+        float X(float u)=>east?RailStationArt.Width-u:u;
         void Pier(float left,float right,float d0,float d1)=>
-            Box(X(east?right:left),X(east?left:right),d0,d1,0,40);
+            Box(X(east?right:left),X(east?left:right),d0,d1,0,RailStationArt.PierHeight);
         Pier(17,32,4,16);
-        Pier(8,57,48,60);
+        Pier(8,57,48,48+RailStationArt.RearFoot);
         // Step the flared footing back into the rock in depth so each
         // segment touches the same ground plane.
         Pier(6,9,15,16);
@@ -144,7 +146,7 @@ internal sealed partial class Builder
             float t=.5f-.5f*MathF.Cos(angle);
             float x=right?32+25*MathF.Min(1,t*1.7f):6+2*t-3.8f*MathF.Sin(angle);
             return P(X(x),32-(outer?28:16)*MathF.Cos(angle),
-                40+(outer?20:16)*MathF.Sin(angle));
+                RailStationArt.PierHeight+(outer?20:16)*MathF.Sin(angle));
         }
         for(int i=0;i<steps;i++)
         {

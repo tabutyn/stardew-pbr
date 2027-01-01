@@ -144,6 +144,33 @@ async function view(yaw,changes={},rebuild=false){
   const diagonal=sites.filter(a=>a.source===747);
   assert(diagonal.length>0 && diagonal.every(a=>a.top>a.bottom && a.panels>0));
   assert(!checked.findings.some(a=>['Lost turn','Open return','Buried turf','Prop as wall','Landing edge'].includes(a.issue)));
+  // Rotating away from the source camera exposes joints hidden at yaw 0.
+  // Keep the background test inside the rock and track silhouettes. A
+  // two-pixel square or a run of three is a visible break even if all
+  // ground samples agree. Retain isolated raster misses in the output.
+  for(const [map,x,y,z,zoom,yaw,left,top,right,bottom] of [
+    ['Railroad',85,630,null,2,29,80,104,460,275],
+    ['Railroad',1040,644,null,2,28,200,100,343,262],
+    ['Railroad',1040,654,55,2,-29,300,180,364,250],
+    ['Forest',116,1288,60,1.5,32,183,60,286,209],
+    ['Forest',116,1288,60,1.5,-32,110,145,230,280]
+  ]){
+    const image=await post('/render',{map,x,y,z,zoom,yaw,season:1,changes:{},pitch:30,
+      width:480,height:320,anchorX:240,anchorY:160,terrainOnly:true});
+    const rgba=Buffer.from(await image.arrayBuffer());
+    assert.equal(rgba.length,480*320*4);
+    const empty=(u,v)=>u<right&&v<bottom&&rgba.readUInt32LE((480*v+u)*4)===0xff221c17;
+    let misses=0;
+    for(let v=top;v<bottom;v++)for(let u=left;u<right;u++){
+      if(!empty(u,v))continue;
+      misses++;
+      const rightGap=empty(u+1,v),downGap=empty(u,v+1);
+      assert(!(rightGap&&empty(u+2,v) || downGap&&empty(u,v+2) ||
+        rightGap&&downGap&&empty(u+1,v+1)),map+' open rock joint at '+u+','+v);
+    }
+    assert(misses<=5,map+' background samples '+misses);
+    console.log('PASS',map,'orbit',yaw,'residual background pixels',misses);
+  }
   console.log('PASS native boulder cutouts, grass, rear turn, and diagonal crests on both native layers');
   console.log('PASS Railroad #518 published body, all placements, oblique pick, hidden duplicate, role and restoration');
   console.log('PASS visible pick, camera reuse, ground role change, explicit rebuild and exact restoration');

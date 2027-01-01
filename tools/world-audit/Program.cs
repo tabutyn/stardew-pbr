@@ -296,6 +296,24 @@ void Audit(string path,xTile.Map map)
                 throw new InvalidDataException($"Separated course at {x},{y}");
         }
     }
+    if(choices.Count==0 && name is ("Railroad" or "Forest"))
+    {
+        var land=terrain.Landscape!;
+        foreach(var (_,high,low) in land.LandingPorts())
+        foreach(var port in new[]{high,low})
+            if(port.Gap(land)>.01f || ArchitectureAudit.Gap(terrain,w,port,out _)>.01f)
+                throw new InvalidDataException($"Detached landing at {port.X},{port.Y}");
+        if(terrain.DrySteps().Any())throw new InvalidDataException("Open dry terrain edge");
+        if(name=="Railroad")
+        {
+            // The side rim and the returning rim border the same level clearing.
+            for(int y=47*16;y<58*16;y++)
+                if(terrain.Height(y*w+8)!=104 || y<57*16 && terrain.Height(y*w+24)!=0)
+                    throw new InvalidDataException($"Broken rim or field at row {y}");
+            if(terrain.Height(60*16*w+8*16+8)!=104)
+                throw new InvalidDataException("Disconnected return after the bend");
+        }
+    }
     if(name=="Railroad")
     {
         // Check the original pin against the actual asset, including the

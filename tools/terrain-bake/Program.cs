@@ -55,7 +55,8 @@ using(var file=new BinaryWriter(archive))
     }
     file.Write(addresses.Count);
     foreach(var (a,id) in addresses){file.Write(a.Family);file.Write(a.Id);file.Write(id);}
-    var sides=keys.Select(k=>(key:k,planes:new TileAuthor(k).Returns())).Where(p=>p.planes.Count!=0).ToArray();
+    var sides=keys.Select(k=>(key:k,planes:new TileAuthor(k).Returns()))
+        .Where(p=>p.planes.Count!=0).Concat(TileAuthor.Masonry()).ToArray();
     file.Write(sides.Length);
     void Point(Vector3 p){file.Write(p.X);file.Write(p.Y);file.Write(p.Z);}
     foreach(var (key,planes) in sides)
@@ -74,7 +75,8 @@ sealed class TileAuthor
     readonly SpriteKey Key;
     readonly ReliefKind Kind;
     readonly int Row;
-    int Rise=>Key.Family==SpriteTile.TallRim?2*SpriteTile.Rise:SpriteTile.Rise;
+    int Rise=>Key.Family==CliffSpan.Rim?(int)CliffSpan.Rise(Key.Id/4096):
+        Key.Family==SpriteTile.TallRim?2*SpriteTile.Rise:SpriteTile.Rise;
 
     internal TileAuthor(SpriteKey key)
     {
@@ -122,10 +124,50 @@ sealed class TileAuthor
     // Neither map placement nor visibility/alpha participates in this pass.
     // At a rear lip the lower floor continues under the terrace until the
     // vertical plane through the upper socket. A side faces along +/- X.
+    // Modular end stones. The leading upper corner is the datum, with
+    // depth into the hillside and a vertical face down to the foundation.
+    internal static IEnumerable<(SpriteKey key,List<TerrainCatalog.ReturnFace> planes)> Masonry()
+    {
+        // Side liners and floor form an open section. No panel crosses
+        // the route taken by a train. +Y looks toward the track.
+        int z=RailStationArt.Clearance;
+        yield return (CliffBlock.Bore,new(){
+            new(new(16,0,0),new(0,0,0),new(0,0,z),new(16,0,z),false),
+            new(new(0,32,0),new(16,32,0),new(16,32,z),new(0,32,z),false),
+            // Continue the foundation under the two-tile masonry footing.
+            new(new(0,0,0),new(16,0,0),new(16,64,0),new(0,64,0),true)});
+        for(int length=1;length<=CliffBlock.Limit;length*=2)
+        for(int height=1;height<=CliffBlock.Limit;height*=2)
+        {
+            Vector3 a=new(0,-length,-height),b=new(0,0,-height),c=new(),d=new(0,-length,0);
+            Vector3 corner=new(0,0,-height),across=new(length,0,0);
+            yield return (CliffBlock.Key(CliffBlock.Front,length,height),
+                new(){new(corner,Vector3.Zero,across,corner+across,false)});
+            yield return (CliffBlock.Key(1,length,height),new(){new(a,b,c,d,false)});
+            yield return (CliffBlock.Key(-1,length,height),new(){new(b,a,d,c,false)});
+        }
+    }
+
     internal List<TerrainCatalog.ReturnFace> Returns()
     {
         var parts=new List<TerrainCatalog.ReturnFace>();
         var edge=CliffBoundary.For(SpriteTile.RimSource(Key),Kind);
+        // The last pixel of a terminal stone is already the path.
+        // The adjacent vertical face still has a solid end even though
+        // there is no horizontal tread from which to hang a side.
+        if(Key.Family=="outdoorsTileSheet" && Key.Id is 445 or 466 or 491 or 516 or 541 or 469 or 494 or 519 or 544)
+        {
+            bool east=Key.Id is 469 or 494 or 519 or 544;
+            int x=east?15:1;
+            var edgeCells=Cells();
+            float z=edgeCells[east?14:1].A;
+            float baseZ=edgeCells[240+(east?14:1)].D;
+            if(z>baseZ)
+            {
+                Vector3 a=new(x,z-32,baseZ),b=new(x,z,baseZ),c=new(x,z,z),d=new(x,z-32,z);
+                parts.Add(east?new(a,b,c,d,false):new(b,a,d,c,false));
+            }
+        }
         if(edge==null && !(Kind==ReliefKind.Face && SpriteTile.NativeRole(Key)==TerrainRole.Crest) &&
             !CliffSpan.End(Key))return parts;
         var cells=Cells();
@@ -137,6 +179,9 @@ sealed class TileAuthor
             bool west=a.B+a.C>b.A+b.D;
             float t=west?a.B:b.A,s=west?a.C:b.D;
             float low=Math.Min(Math.Min(t,s),Math.Min(west?b.A:a.B,west?b.D:a.C));
+            // A corner block stands on its own foundation, also behind
+            // the adjacent front face where its visible foot is higher.
+            if(Key.Family is CliffSpan.West or CliffSpan.East)low=0;
             if(s+1<=t || t==low && s==low)continue;
             Vector3 h0=new(x,y+t,t),h1=new(x,y+1+s,s);
             Vector3 l0=new(x,h0.Y,low),l1=new(x,h1.Y,low);
@@ -211,8 +256,6 @@ sealed class TileAuthor
             if(Row==0)sculpt+=Crown(frame,u,v);
             return Math.Max(0,z0+Math.Min(sculpt,Row==0?v:float.MaxValue));
         }
-        if(Key.Family is CliffSpan.DownWest or CliffSpan.DownEast)
-            return Outside(Key.Family==CliffSpan.DownWest?15-column:column)?0:Rise+Key.Id*8-v*.5f;
         if(CliffSpan.SaddleModel(Key))
         {
             int length=Key.Id/CliffSpan.SaddleStride,stage=Key.Id%CliffSpan.SaddleStride;

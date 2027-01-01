@@ -99,6 +99,32 @@ internal static class ConnectedCourseChecks
         check(shoulder.At(2,2).Level-shoulder.At(2,12).Level==1 && shoulder.LinkCount==1,
             "a side shelf stepping into a front wall drops one course despite spanning nine rows");
 
+        // No track, map identity or local coordinates. A free upper
+        // field turns the corner with the measured wall in both directions.
+        foreach(bool mirror in new[]{false,true})
+        foreach(int count in new[]{5,7,9})
+        {
+            int outer=mirror?8:0,back=count+6;
+            var ridge=Build(9,back+3,b=>
+            {
+                var profile=new int[count];
+                profile[0]=mirror?291:294;
+                for(int j=1;j<count-1;j++)profile[j]=j%2==1?profile[0]+25:profile[0]+50;
+                profile[^2]=profile[0]+50;
+                profile[^1]=profile[0]+75;
+                Stack(b,outer,2,profile);
+                for(int j=0;j<count;j++)profile[j]=j==0?468:j==count-1?543:j%2==1?493:518;
+                Stack(b,mirror?7:1,2,profile);
+                for(int row=count+2;row<back;row++)Stack(b,outer,row,mirror?416:419);
+                for(int col=0;col<9;col++)Stack(b,col,back,col==outer?(mirror?415:412):413);
+            });
+            float rise=CliffSpan.Rise(count);
+            check(Enumerable.Range(2,back-1).All(y=>ridge.Socket(outer*16+8,y*16+8).A==rise) &&
+                Enumerable.Range(0,9).All(x=>ridge.Socket(x*16+8,back*16+14).D==rise &&
+                    ridge.Socket(x*16+8,(back+1)*16).A==rise) &&
+                ridge.Socket(4*16,(back-1)*16).A==0,
+                $"a {count}-frame {(mirror?"east":"west")} arm carries a level return across the turn");
+        }
         var bend=Build(9,48,b=>
         {
             for(int x=0;x<4;x++)Stack(b,x,2,468,493,518,493,518,493,518,543);
@@ -422,6 +448,25 @@ internal static class ConnectedCourseChecks
 
     static void CheckSurfaceOwners(Action<bool,string> check)
     {
+        bool rigid=true;
+        for(int depth=1;depth<=CliffBlock.Limit;depth*=2)
+        for(int height=1;height<=CliffBlock.Limit;height*=2)
+        foreach(int side in new[]{-1,1})
+        {
+            var panel=TerrainCatalog.Returns(CliffBlock.Key(side,depth,height)).Single();
+            rigid&=panel.Normal==Vector3.UnitX*side && !panel.Floor &&
+                Vector3.Min(panel.A,panel.C)==new Vector3(0,-depth,-height) &&
+                Vector3.Max(panel.A,panel.C)==Vector3.Zero;
+        }
+        check(rigid,"the full kit of stone ends is rigid, vertical and wound toward the exposed side");
+        var bearing=TerrainCatalog.Returns(CliffBlock.Key(CliffBlock.Front,16,8)).Single();
+        check(bearing.Normal==Vector3.UnitY && bearing.A==new Vector3(0,0,-8) &&
+            bearing.C==new Vector3(16,0,0),"a transverse stone seats the open end of a longitudinal course");
+        var bore=TerrainCatalog.Returns(CliffBlock.Bore);
+        check(bore.Length==3 && bore.Count(p=>p.Floor && p.Normal==Vector3.UnitZ)==1 &&
+            bore.Where(p=>!p.Floor).All(p=>Math.Abs(p.Normal.Y)==1 && p.A.Y is 0 or 32 &&
+                p.A.Z==0 && p.C.Z==RailStationArt.Clearance),
+            "the open tunnel has a floor and two longitudinal walls clear of the running space");
         bool aligned=true;
         foreach(int direction in new[]{-1,1})
         for(int length=CliffSpan.Min;length<=CliffSpan.Max;length++)

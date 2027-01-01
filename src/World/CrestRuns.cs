@@ -92,6 +92,52 @@ internal sealed partial class SpriteLandscape
         }
     }
 
+    // Resolve a measured side return once for the whole loop. A path
+    // outside the bend is one field even when it touches several arms.
+    // Don't change an independently anchored field or cross an opening.
+    void LevelConnectedRims(List<CrestRun> runs,int[] region,TerrainSpriteMap map)
+    {
+        foreach(var run in runs)
+        {
+            var heads=run.Cells.Where(i=>i>=Width && spans.Contains(i-Width) &&
+                grid[i-Width].Asset!.Key.Family is CliffSpan.West or CliffSpan.East).Select(i=>i-Width).ToArray();
+            if(heads.Length==0)continue;
+            int length=grid[heads[0]].Asset!.Key.Id/CliffSpan.Stride;
+            int low=grid[heads[0]].Z;
+            int high=low+(int)CliffSpan.Rise(length);
+            if(heads.Any(i=>grid[i].Z!=low || grid[i].Asset!.Key.Id/CliffSpan.Stride!=length) ||
+                run.Cells.Any(i=>stairReturns.ContainsKey(i) || map.HasAssignment(i%Width,i/Width) ||
+                !spans.Contains(i) && (!SpriteTile.Rim(grid[i].Asset!.Key) || grid[i].Z!=low) ||
+                spans.Contains(i) && (grid[i].Asset!.Key.Family is not (CliffSpan.West or CliffSpan.East) ||
+                    grid[i].Z!=low || grid[i].Asset!.Key.Id/CliffSpan.Stride!=length)))continue;
+            var fields=new HashSet<int>();
+            foreach(var (_,b) in run.Contacts)
+                if(b>=0 && region[b]>=0 && grid[b].Z==low+SpriteTile.Rise)fields.Add(region[b]);
+            if(fields.Count==0)continue;
+            var cells=run.Cells.ToHashSet();
+            bool blocked=false;
+            var ground=new List<int>();
+            for(int i=0;i<region.Length && !blocked;i++)
+            {
+                if(!fields.Contains(region[i]))continue;
+                ground.Add(i);
+                blocked=grid[i].Asset!=null || grid[i].Z!=low+SpriteTile.Rise ||
+                    grades.ContainsKey(i) || approaches.ContainsKey(i) || map.HasAssignment(i%Width,i/Width) ||
+                    map.Tracks.Contains(i%Width,i/Width) || Surface(i%Width,i/Width)?.Kind==ReliefKind.Flight ||
+                    i%Width>0 && Other(i-1) || i%Width+1<Width && Other(i+1) ||
+                    i>=Width && Other(i-Width) || i+Width<region.Length && Other(i+Width);
+            }
+            bool Other(int i)=>!fields.Contains(region[i]) && !cells.Contains(i);
+            if(blocked)continue;
+            foreach(int i in ground)grid[i]=new(null,0){Seat=high};
+            foreach(int i in run.Cells)
+            {
+                if(spans.Contains(i))continue;
+                grid[i]=grid[i] with {Asset=SpriteTile.Get(CliffSpan.RimKey(length,grid[i].Asset!.Key.Id))};
+            }
+        }
+    }
+
     List<CrestRun> CrestRuns()
     {
         var runs=new List<CrestRun>();

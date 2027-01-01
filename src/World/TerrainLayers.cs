@@ -185,12 +185,19 @@ internal sealed partial class SpriteLandscape
                 }
                 continue;
             }
-            bool span=CliffSpan.Corner(placement.Asset.Key) || TrackBeds.Profile(placement.Asset.Key);
+            bool span=placement.Asset.Key.Family==CliffSpan.Rim ||
+                CliffSpan.Corner(placement.Asset.Key) || TrackBeds.Profile(placement.Asset.Key);
+            // Repeated front masonry and tall returns can expose a painted
+            // middle from a different row. Keep it on the mounted stone.
+            bool facing=!map.HasAssignment(x,y) && (placement.Asset is {Front:true,Role:TerrainRole.Wall} face &&
+                face.Top-face.Bottom==16 && placement.Infill!=0 ||
+                placement.Connected && placement.Asset is {Key.Family:SpriteTile.TallRim,
+                    Boundary:{Rear:false,North:>=0,South:>=0}});
             var native=map.TerrainStack(x,y,structures[i],span);
             var stack=(span?native.OrderByDescending(p=>p.Tile.Barrier):native).ToArray();
             // The stamp supplies the paint. Its structural role selects
             // the same baked body for full and alpha-stencilled placements.
-            if(DiagonalCourse.Model(placement.Asset.Key) || placement.Asset.Key.Family==SpriteTile.TallRim || CliffSpan.Alternate(placement.Asset.Key) ||
+            if(span || DiagonalCourse.Model(placement.Asset.Key) || placement.Asset.Key.Family==SpriteTile.TallRim || CliffSpan.Alternate(placement.Asset.Key) ||
                 DoubleCourse.Variant(placement.Asset.Key) || CliffSpan.Variant(placement.Asset.Key) ||
                 TrackBeds.Profile(placement.Asset.Key))stack[0]=stack[0] with {Tile=placement.Asset};
             // A long connected span can have several native layers. Each
@@ -198,6 +205,10 @@ internal sealed partial class SpriteLandscape
             if(span)
                 for(int k=1;k<stack.Length;k++)
                     if(stack[k].Tile.Barrier)stack[k]=stack[k] with {Tile=placement.Asset};
+            if(facing)
+                for(int k=1;k<stack.Length;k++)
+                    if(stack[k].Tile is {Front:true,Role:TerrainRole.Wall} && !map.Assigned(stack[k].Source))
+                        stack[k]=stack[k] with {Tile=placement.Asset};
             sources[i]=stack[0];
             // Even a return or a single stamp must respect its silhouette.
             // The exposed Back pixels keep their own support. A missing

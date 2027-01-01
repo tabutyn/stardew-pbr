@@ -73,7 +73,7 @@ internal sealed partial class SpriteTile
     // Keep its source frame and shoulder, with a second baked height.
     internal const string TallRim="tallRim";
     internal static SpriteKey RimSource(SpriteKey key)=>
-        key.Family==TallRim?new("outdoorsTileSheet",key.Id):key;
+        key.Family is TallRim or CliffSpan.Rim?new("outdoorsTileSheet",key.Id%4096):key;
     internal static bool Rim(SpriteKey key)=>key.Family=="outdoorsTileSheet" &&
         Profile(key).Kind is ReliefKind.SouthHigh or ReliefKind.EastHigh or ReliefKind.WestHigh;
 
@@ -88,7 +88,7 @@ internal sealed partial class SpriteTile
         if(CliffSpan.End(key))
             return (ReliefKind.Face,CliffSpan.EndRow(key));
         if(CliffSpan.Middle(key))return (ReliefKind.Face,2);
-        if(CliffSpan.Corner(key))return (key.Family is CliffSpan.West or CliffSpan.SaddleWest or CliffSpan.DownWest or CliffSpan.UpWest?ReliefKind.WestHigh:ReliefKind.EastHigh,0);
+        if(CliffSpan.Corner(key))return (key.Family is CliffSpan.West or CliffSpan.SaddleWest or CliffSpan.UpWest?ReliefKind.WestHigh:ReliefKind.EastHigh,0);
         if(key.Family==TrackBeds.East)return (ReliefKind.EastHigh,0);
         if(key.Family==TrackBeds.West)return (ReliefKind.WestHigh,0);
         if(DoubleCourse.Variant(key))return (ReliefKind.Face,1);

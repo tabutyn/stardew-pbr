@@ -55,12 +55,21 @@ static class InstanceAudit
             if(instance.Source is { } layer)
             {
                 var key=map.Asset(layer.Source).Key;
-                valid=key==asset.Key || DoubleCourse.Infill(key)==asset.Key ||
+                var seat=terrain.Landscape?.At(left/16,top/16);
+                valid=key==asset.Key ||
+                    seat is { } p && p.Asset==asset &&
+                    (p.Infill!=0 && asset.Role==TerrainRole.Wall && asset.Top-asset.Bottom==16 ||
+                    p.Connected && asset.Key.Family==SpriteTile.TallRim && asset.Maximum==2*SpriteTile.Rise &&
+                    asset.Boundary is {Rear:false,North:>=0,South:>=0}) &&
+                    map.Asset(layer.Source) is {Front:true,Role:TerrainRole.Wall} &&
+                    !map.Assigned(layer.Source) && map.TerrainStack(left/16,top/16,terrain.Landscape!.Source(left/16,top/16)?.Source)
+                        .Skip(1).Any(s=>s.Source==layer.Source) || DoubleCourse.Infill(key)==asset.Key ||
                     DiagonalCourse.Model(asset.Key) && DiagonalCourse.Original(asset.Key)==key ||
                     map.Tracks.Return(left/16,top/16)==asset.Key ||
                     CliffSpan.ThroughKey(key)==asset.Key ||
                     SpriteTile.Rim(key) && SpriteTile.RimSource(asset.Key)==key && !map.Assigned(layer.Source) &&
-                    terrain.Landscape?.At(left/16,top/16).Asset==asset && asset.Maximum==2*SpriteTile.Rise ||
+                    terrain.Landscape?.At(left/16,top/16).Asset==asset && asset.Maximum==(asset.Key.Family==CliffSpan.Rim?
+                        CliffSpan.Rise(asset.Key.Id/4096):2*SpriteTile.Rise) ||
                     (CliffSpan.Alternate(asset.Key) && key.Family=="outdoorsTileSheet" &&
                         key.Id==asset.Key.Id && terrain.Landscape?.At(left/16,top/16).Asset==asset) ||
                     (CliffSpan.Corner(asset.Key) || CliffSpan.End(asset.Key)) &&

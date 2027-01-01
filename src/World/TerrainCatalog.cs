@@ -14,11 +14,6 @@ internal static class TerrainCatalog
     internal static readonly SpriteKey FloorGrid=new("terrain",0);
     internal static IEnumerable<SpriteKey> Registered()
     {
-        for(int stage=1;stage<=(CliffSpan.Rise(CliffSpan.Max)-SpriteTile.Rise)/8;stage++)
-        {
-            yield return CliffSpan.Descent(-1,stage);
-            yield return CliffSpan.Descent(1,stage);
-        }
         for(int length=CliffSpan.Min;length<=CliffSpan.Max;length++)
         for(int stage=0;stage<=CliffSpan.SaddleCount(length);stage++)
         {
@@ -63,7 +58,11 @@ internal static class TerrainCatalog
                     yield return CliffSpan.EndKey(1,key,n);
                 }
             }
-            if(SpriteTile.Rim(key))yield return new(SpriteTile.TallRim,key.Id);
+            if(SpriteTile.Rim(key))
+            {
+                yield return new(SpriteTile.TallRim,key.Id);
+                for(int n=CliffSpan.Min;n<=CliffSpan.Max;n++)yield return CliffSpan.RimKey(n,key.Id);
+            }
             if(CliffSpan.ThroughKey(key) is { } through)yield return through;
             if(DoubleCourse.Infill(key) is { } middle)yield return middle;
         }

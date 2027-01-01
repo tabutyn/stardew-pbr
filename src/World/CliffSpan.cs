@@ -13,10 +13,10 @@ internal static class CliffSpan
     internal const string Through="throughStone",Through2="throughStone2";
     internal const string LeftEnd="leftEnd",RightEnd="rightEnd";
     internal const string UpWest="westRiser",UpEast="eastRiser";
-    // Two side tiles per excess course row limit the upper path to
-    // half a pixel of drop per projected pixel. The foot stays level.
-    internal const string DownWest="westLanding",DownEast="eastLanding";
-    internal static SpriteKey Descent(int direction,int stage)=>new(direction<0?DownWest:DownEast,stage);
+    // Long exposed walls have a measured rise. Their whole connected
+    // upper rim uses the corresponding kit, including elbows and returns.
+    internal const string Rim="spanRim";
+    internal static SpriteKey RimKey(int length,int id)=>new(Rim,length*4096+id);
     // Two turns separated by a single course rise need two independent
     // landing slopes. The higher edge descends while the lower one rises.
     internal const string SaddleWest="westSaddle",SaddleEast="eastSaddle";
@@ -40,7 +40,7 @@ internal static class CliffSpan
     internal static int EndRow(SpriteKey key)=>Remaining(key)==1?3:SpriteTile.Profile(EndSource(key)).Row==0?0:2;
     internal static bool End(SpriteKey key)=>key.Family is LeftEnd or RightEnd;
     internal static bool Rising(SpriteKey key)=>key.Family is UpWest or UpEast;
-    internal static bool Corner(SpriteKey key)=>key.Family is West or East or DownWest or DownEast || Rising(key) || SaddleModel(key);
+    internal static bool Corner(SpriteKey key)=>key.Family is West or East || Rising(key) || SaddleModel(key);
     internal static bool Middle(SpriteKey key)=>key.Family is Through or Through2;
     internal static bool Variant(SpriteKey key)=>Corner(key)||Middle(key)||End(key);
     internal static SpriteKey Side(int direction,int length,int row)=>
@@ -88,7 +88,7 @@ internal sealed partial class SpriteLandscape
     readonly HashSet<int> spans=new();
     internal bool Spans(int x,int y)=>(uint)x<Width && (uint)y<Height && spans.Contains(y*Width+x);
 
-    void ConnectSpans(TerrainSpriteMap map,TerrainSprite?[] owners)
+    void ConnectSpans(TerrainSpriteMap map,TerrainSprite?[] owners,List<CrestRun> crests,int[] region)
     {
         var runs=new Dictionary<(int Start,int End),List<int>>();
         for(int x=0;x<Width;x++)
@@ -164,13 +164,8 @@ internal sealed partial class SpriteLandscape
                     int stop=end;
                     while(stop<Height && At(x,stop).Asset is {Boundary:{Rear:false}} piece &&
                         piece.Kind==kind && map.Tracks.Return(x,stop)!=null && !map.HasAssignment(x,stop))stop++;
-                    var turn=At(x,stop);
-                    int stages=(int)(CliffSpan.Rise(length)-SpriteTile.Rise)/8;
-                    bool lands=stop-end>=stages && turn.Asset is {Boundary:{Rear:true,North:>=0}} corner &&
-                        corner.Kind==kind && turn.Mount==low && corner.Maximum==SpriteTile.Rise;
                     for(int y=end;y<stop;y++)
-                        Set(x,y,SpriteTile.Get(lands && stop-y<=stages?CliffSpan.Descent(side,stop-y):
-                            CliffSpan.Side(side,length,length)),low);
+                        Set(x,y,SpriteTile.Get(CliffSpan.Side(side,length,length)),low);
                 }
             }
         }
@@ -237,6 +232,7 @@ internal sealed partial class SpriteLandscape
             if(!spans.Contains(i) && owners[i] is { } s && !map.Assigned(s) &&
                 grid[i].Asset?.Barrier==true)grid[i]=new(SpriteTile.Get(key),0);
         }
+        LevelConnectedRims(crests,region,map);
         MountPrecedingCourses();
 
         static bool Straight(SpriteTile body)

@@ -38,6 +38,14 @@ internal sealed partial class SpriteLandscape
     {
         if(spans.Count==0 && map.Tracks.Runs.Count==0 && localContacts.Count==0)return;
         var ports=new Dictionary<(int X,int Y),float>();
+        // A projected knot may be shared by two physically separate
+        // sockets. Keep each directed edge pair until the soil is emitted.
+        var borders=new Dictionary<(int X,int Y,int Dy),(float A,float B)>();
+        void Pin(Port edge,int u,float a,float b)
+        {
+            var p=edge.Vertex(u);
+            if(edge.Dy!=0)borders[(p.X,p.Y,edge.Dy)]=(a,b);
+        }
         var soil=new HashSet<int>();
         bool Dry(int x,int y)=>(uint)x<Width && (uint)y<Height &&
             At(x,y).Asset==null && Surface(x,y)?.Kind!=ReliefKind.Flight &&
@@ -58,6 +66,7 @@ internal sealed partial class SpriteLandscape
                 for(int u=0;u<16;u++)
                 {
                     var (a,b)=edge.Edge(this,u,false);
+                    Pin(edge,u,a,b);
                     ports[edge.Vertex(u)]=a;
                     ports[edge.Vertex(u+1)]=b;
                 }
@@ -100,6 +109,7 @@ internal sealed partial class SpriteLandscape
             for(int u=0;u<16;u++)
             {
                 var (a,b)=edge.Edge(this,u,false);
+                Pin(edge,u,a,b);
                 ports.TryAdd(edge.Vertex(u),a);
                 ports.TryAdd(edge.Vertex(u+1),b);
             }
@@ -122,6 +132,20 @@ internal sealed partial class SpriteLandscape
             int adjacent=i+step*Width;
             if(grid[adjacent].Z!=0 || approaches.ContainsKey(adjacent) || grades.ContainsKey(adjacent) ||
                 shelfFill.Contains(adjacent))soil.Add(adjacent);
+        }
+        var splits=new HashSet<(int X,int Y,int Dy)>();
+        foreach(var (p,right) in borders)
+        {
+            if(!borders.TryGetValue((p.X-1,p.Y,p.Dy),out var left) ||
+                Math.Abs(left.B-right.A)<.001f)continue;
+            int y=(p.Y+(p.Dy<0?-1:0))/16;
+            soil.Add(y*Width+p.X/16);
+            soil.Add(y*Width+(p.X-1)/16);
+            // Approach the split from the lower rear or upper front.
+            // Neither arm should be forced to double back under the soil.
+            ports[(p.X,p.Y)]=p.Dy<0?Math.Min(left.B,right.A):Math.Max(left.B,right.A);
+            splits.Add(p);
+            SplitLanding(p.X,p.Y,p.Dy,left.B,right.A);
         }
         if(soil.Count==0)return;
 
@@ -221,13 +245,29 @@ internal sealed partial class SpriteLandscape
                 float west=(a*(16-v)+d*v)/16,east=(b*(16-v)+c*v)/16;
                 float z=(Edge(u,0,north)*(16-v)+Edge(u,16,south)*v+
                     (Edge(0,v,west)-west)*(16-u)+(Edge(16,v,east)-east)*u)/16;
+                if((v==1 || v==15) && ShoulderAt(x*16+u,y*16+v,out float seat))z=seat;
                 heights[17*v+u]=z;
             }
             float HeightAt(int u,int v)=>heights[17*v+u];
             var cells=new BankCell[256];
             for(int v=0;v<16;v++)
             for(int u=0;u<16;u++)
-                cells[v*16+u]=new(HeightAt(u,v),HeightAt(u+1,v),HeightAt(u+1,v+1),HeightAt(u,v+1));
+            {
+                float nw=HeightAt(u,v),ne=HeightAt(u+1,v);
+                float sw=HeightAt(u,v+1),se=HeightAt(u+1,v+1);
+                // Only split the shared knot. A perpendicular wall at
+                // the other end of this edge keeps its original priority.
+                if(v==0 || v==15)
+                {
+                    int px=x*16+u,py=y*16+(v==0?0:16),dy=v==0?1:-1;
+                    if(borders.TryGetValue((px,py,dy),out var edge))
+                    {
+                        if(splits.Contains((px,py,dy))){if(v==0)nw=edge.A;else sw=edge.A;}
+                        if(splits.Contains((px+1,py,dy))){if(v==0)ne=edge.B;else se=edge.B;}
+                    }
+                }
+                cells[v*16+u]=new(nw,ne,se,sw);
+            }
             approaches[i]=cells;
             grades.Remove(i);
             shelfFill.Remove(i);

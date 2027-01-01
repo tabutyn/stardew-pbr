@@ -281,6 +281,16 @@ internal sealed partial class SpriteLandscape
             // fill on the inside, even though its outside socket is
             // physically joined to a complete rising course.
             var facing=At(x-stone.ShelfDirection,y);
+            // A turn ending immediately in a new crest shares the
+            // actual cap of its neighbour, not the nominal field level.
+            if(y==start && end-start>=6 && At(x,y+1).Asset is {StartsCourse:true,Side:false} &&
+                facing.Asset is {StartsCourse:true,Side:false} cap && !map.HasAssignment(x,y))
+            {
+                float delta=facing.Mount+cap.Top-stone.Top;
+                grid[i]=new(stone,0){Infill=delta};
+                spans.Add(i);
+                continue;
+            }
             int turn=y+4-stone.Row;
             if(start==0 && At(x,turn).Asset is {Kind:ReliefKind.Cap} &&
                 At(field,turn+1).Asset is {Row:0,Side:false} &&
@@ -338,13 +348,14 @@ internal sealed partial class SpriteLandscape
         BuildApproaches(region);
         JoinOpenShelves(region,stacks,lifted,floors);
         ConnectLandings();
-        ConnectSpans(map,owners);
+        ConnectSpans(map,owners,crests,region);
         SelectCourseTurns(map);
         ConnectDiagonals(map,owners);
         AssembleLayers(map,owners);
         // Painted openings and selected turn variants can expose different
         // sockets from the full stone. Grade only against the resolved layer.
         GradeSpanLandings(map);
+        AssembleCliffEnds(map);
         // Measure after layer selection so the inventory sees the exposed pieces.
         conflicts=MeasureContacts(map,owners);
         uses=InventoryCounts(map,region,owners);
@@ -954,6 +965,7 @@ internal sealed partial class SpriteLandscape
             // but cannot insert another storey or stretch an interior row.
             bool rigid=RigidCourse(x,start,end);
             if(rigid && north>=0 && south>=0 && Level(north)>low+1)flexible.Add(north);
+            RecordExtension(x,start,end);
             SeatStack(x,start,end,low,rigid?1:courses);
             // The native taper sometimes repeats its starter cap halfway
             // down the turn. Mount the same asset at the next socket.
@@ -1005,7 +1017,10 @@ internal sealed partial class SpriteLandscape
         var head=At(x,start).Asset!;
         var last=At(x,end-1).Asset!;
         bool taper=last.Key is {Family:"outdoorsTileSheet",Id:>=545 and <=548};
-        bool stack=!taper && !head.Side && !last.Side && count>=4 && (count>=6 || courses>1);
+        // A turn followed by a new face is the corner of that face,
+        // not a side shelf continuing through every repeated middle.
+        bool turning=head.Side && count>=6 && At(x,start+1).Asset is {StartsCourse:true,Side:false};
+        bool stack=!taper && (!head.Side || turning) && !last.Side && count>=4 && (count>=6 || courses>1);
         int baseLevel=low;
         if(!stack)
         {
@@ -1023,7 +1038,7 @@ internal sealed partial class SpriteLandscape
         {
             int i=y*Width+x;
             var tile=grid[i].Asset!;
-            float mount=contact-tile.Bottom;
+            float mount=contact-(turning && y==start?tile.Cell(head.ShelfDirection>0?0:15,15).D:tile.Bottom);
             grid[i]=new(tile,low){Infill=mount-low*SpriteTile.Rise};
             contact=mount+tile.Top;
         }

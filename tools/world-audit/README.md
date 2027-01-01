@@ -2,6 +2,16 @@
 
 The optional `--surfaces` pass emits JSON on stderr for each full layout. It checks the selected native pieces for missing returns, lost turns, mismatched rim and diagonal sockets, wall classifications on boulder art, and grass hidden under a lower layer. For rejected elevation relationships the pass compares both endpoints of each exposed landing texel after grading. A landing edge differs at both endpoints of at least one texel. A landing corner differs at isolated endpoints. A flagged dry step, landing or explicit height reservation needs inspection, since none alone establishes a hole. Compare with `--overlap` to check that partial captures retain the same contacts.
 
+### Connected rims and landings after `5402cad`
+
+The western side and the south return meet the same unbroken field. Previously the last six frames dropped from 104 to 56 in eight-unit increments to meet an ordinary corner. The complete rim now keeps 104 in the native Railroad case. Its dirt floor stays at zero. Mirrored synthetic layouts test three different rises without tracks.
+
+A rock and its neighboring stone can end at distinct heights at the same projected corner. The soil keeps the two incident edge values. `--overlap` reports `rawSteps` before checking the retaining stones. A split counts as supported only when the union of the published faces covers the entire contact. There are seven such differences on Railroad and five on Forest. Neither has any unsupported dry step. All 108 Railroad and four Forest landing pairs agree at assembly and after publication. These checks are independent of the other neighboring rock tests, which include intentional drops.
+
+Across 259 layouts, landing mismatches decreased from 44 to seven. One remains on Farm_Mining and three on each Flower Festival layout. No new unmatched pair appeared. The 790 overlapping windows agreed across 156,077,056 samples. Across 272 seasonal replays there were 636 dry steps in both builds. Rock steps fell from 15,608 to 15,472, with a one-step increase per season on each Flower Festival layout. No turf or cap join failed.
+
+Run `node tools/sprite-atlas/check-orbit.cjs PORT` on the local native reviewer. The regression compares fixed rectangles inside the cliff and tunnel silhouettes, excluding the open map border. The two Railroad crops went from 12,452 and 362 background pixels to two and zero. The Forest crops went from 4,098 and 1,583 to four and one. The additional opposite view at the east tunnel had zero. The test rejects continuous openings and reports the remaining isolated misses. These are rendered samples, distinct from the contact measurements.
+
 ### Terrain and material verification at `9314b48`
 
 The native run checked 259 layouts. Across 790 overlapping windows, all 156,077,056 compared samples agreed on terrain height, support, ownership, instance, form and water. The diagnostics returned 270 dry steps, 48 landing corners and 16 rims on explicit heights. No landing edges, open return predicates, lost turns, missing turf or boulder-as-wall findings remained. This verifies those specific conditions. Views toward a portal and between neighboring columns can still reveal gaps even with a complete set of return pieces.

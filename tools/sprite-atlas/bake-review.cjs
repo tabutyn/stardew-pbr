@@ -40,7 +40,9 @@ for(let k=0;k<aliases;k++){
 const sides=int()
 for(let k=0;k<sides;k++){
  const key=str()+'#'+int(),n=buf.readUInt16LE(cursor);cursor+=2
- assert(models[key]&&n)
+ if(/^cliffFoot#[1-9]\d*$/.test(key))assert.equal(n,1)
+ else if(/^cliffEnd#-?\d+$/.test(key))assert.equal(n,key==='cliffEnd#0'?3:1)
+ else assert(models[key]&&n)
  for(let q=0;q<n;q++){
   for(let j=0;j<12;j++,cursor+=4)assert(Number.isFinite(buf.readFloatLE(cursor)))
   assert(buf[cursor++]<=1)

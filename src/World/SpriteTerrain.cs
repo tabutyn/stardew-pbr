@@ -112,11 +112,11 @@ internal sealed partial class Terrain
     // Its downhill tail must not survive alone across the path below.
     // Walk only infill, never stairs, artist-specified grades or rock.
     readonly Dictionary<int,(TerrainCatalog.ReturnFace[] Faces,System.Numerics.Vector3 Offset)> returns=new();
-    internal IEnumerable<(TerrainCatalog.ReturnFace[] Faces,System.Numerics.Vector3 Offset)> Returns=>returns.Values;
+    internal IEnumerable<(TerrainCatalog.ReturnFace[] Faces,System.Numerics.Vector3 Offset)> Returns=>returns.Values.Concat(blocks);
     bool HasReturn(int x,int y)=>returns.ContainsKey(y*Landscape!.Width+x);
     void PlaceReturn(SpriteLandscape land,SpriteLandscape.Placement p,int x,int y,int left,int top)
     {
-        if(p.Asset is not {Barrier:true} piece || piece.Boundary==null && !piece.Side && !CliffSpan.End(piece.Key))return;
+        if(p.Asset is not {Barrier:true} piece)return;
         var faces=TerrainCatalog.Returns(piece.Key);
         if(faces.Length!=0)returns[y*land.Width+x]=(faces,new(left,top+p.Mount,p.Mount));
     }
@@ -178,7 +178,7 @@ internal sealed partial class Terrain
     }
     // On-demand diagnostic. Compare shared vertices, not pixel centres
     // on a sloping field. Emit one record per tile border.
-    internal IEnumerable<(int X,int Y,bool South,float Step)> DrySteps()
+    internal IEnumerable<(int X,int Y,bool South,float Step)> DrySteps(bool includeSupported=false)
     {
         if(Landscape==null)yield break;
         bool Dry(int x,int y)
@@ -209,6 +209,7 @@ internal sealed partial class Terrain
                 {
                     var l=GroundEdge(i,a+1,b,.5f);
                     var r=GroundEdge(i+1,a+1,b,-.5f);
+                    if(!includeSupported && SupportedEnd(l.Top,r.Top) && SupportedEnd(l.Bottom,r.Bottom))continue;
                     gap=Math.Max(gap,Math.Max(Math.Abs(l.Top.Z-r.Top.Z),Math.Abs(l.Bottom.Z-r.Bottom.Z)));
                 }
             }
@@ -288,6 +289,7 @@ internal sealed partial class Terrain
         if(frame.World.PortalStone!=null)portalRear=BackwoodsPortal.Rear(frame.Reconstruction.CliffRise);
         if(!composite && (frame.Profiles!=null || frame.World.Coast!=null))BuildBanks(frame);
         if(frame.Profiles?.TownRiverInk!=null)PrepareTownPool(area);
+        PlaceCliffEnds(world,area);
         var detached=DetachedFill(world,area,frame.TerrainSprites!,composite);
         var skins=LandscapeTiers(frame,world) is { } levels?new SpriteTile.GroundSkins(levels,w,h):null;
         instanced??=new bool[tiles.Length];
