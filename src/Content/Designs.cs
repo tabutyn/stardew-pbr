@@ -155,7 +155,7 @@ internal enum Design
     MapFairPicnic, MapFairBanner, MapFairProduce, MapFairGrange, MapFairDairy, MapFairFish,
     MapSpiritFeastCarved, MapSpiritFeastHarvest, MapFestivalChairLeft, MapFestivalChairRight, MapMazePen, TownWinterDisplay,
     RoomLongTable, RoomChairLeft, RoomChairRight, RoomChairFront, RoomCushionStool,
-    MapManorPrize, MapManorLost, MapManorLedger, MapManorNotice, MapManorHearth, MapManorBed, MapManorSettee,
+    MapManorPrize, MapManorLost, MapManorLedger, MapManorNotice, MapManorHearth, MapManorBed, RoomRedSettee,
     KitchenBack, KitchenSide,
     MapTrailBox,
     MapCarpenterGarage,
@@ -174,7 +174,7 @@ internal enum Design
     RoomBlueSetting, RoomRoseSetting, RoomBlueRoll, RoomRoseRoll, RoomServingBowl,
     RoomWovenJar, RoomClayJar, RoomPerch, RoomReedJar, RoomOchreJar, RoomWindowLadder, RoomDockKeg, RoomTicketMachine,
     RoomPierCleat, RoomPierBollard, RoomPrintBaths, RoomEnlarger, RoomAuditoriumSeat,
-    RoomProjector, RoomFilmReel,
+    RoomProjector, RoomFilmReel, RoomCharcoalSettee, RoomChairBack,
 }
 
 internal static class Designs

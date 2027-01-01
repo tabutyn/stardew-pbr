@@ -425,6 +425,25 @@ internal static class RoomFinish
             case Design.RoomWoodStool:
                 if(point.Z>5.25f)return top?Ink(Math.Clamp(x,3,13),Math.Clamp(9-d,1,8)):Ink(3,9);
                 return Ink(x>=10?11:5,z==0?14:z>=4?10:13);
+            case Design.RoomRedSettee:
+            case Design.RoomCharcoalSettee:
+                bool reverse=design==Design.RoomCharcoalSettee;
+                uint Cloth(int u,int v)=>Ink(reverse?31-u:u,v);
+                int across=reverse?31-x:x;
+                if(z<3)return Cloth(across<16?5:26,45);
+                if(z<9)return Cloth(Math.Clamp(across,3,28),Math.Clamp(46-z,38,42));
+                if(across>=22 && z>=10)
+                {
+                    int piping=normal.Z>.55f?27:z>=15?26:24;
+                    return Cloth(piping,Math.Clamp(33-d,10,30));
+                }
+                if(d<5 || d>=19)
+                    return Cloth(Math.Clamp(across,2,21),normal.Z>.55f?11:z>=11?13:14);
+                return Cloth(Math.Clamp(across,3,19),Math.Clamp(36-d,17,30));
+            case Design.RoomChairBack:
+                if(z<5)return Ink(x<8?2:13,Math.Clamp(30-z,26,30));
+                if(d>=3 && z>=6)return Ink(Math.Clamp(x,2,13),top?18:21);
+                return Ink(Math.Clamp(x,1,14),Math.Clamp(30-z,10,25));
             case Design.RoomChairLeft:
             case Design.RoomChairRight:
             case Design.RoomChairFront:

@@ -4,7 +4,7 @@ internal static class ManorRoomArt
 {
     internal static bool Model(Design shape)=>Builder.Room(shape) is {Saloon:false,Shared:false};
 
-    internal static bool Bedroom(Design shape)=>shape is Design.MapManorHearth or Design.MapManorBed or Design.MapManorSettee;
+    internal static bool Bedroom(Design shape)=>shape is Design.MapManorHearth or Design.MapManorBed;
 
     internal static bool BedroomTile(Design shape,int x,int y,int tile)=>(uint)x<2 && shape switch
     {
@@ -17,7 +17,6 @@ internal static class ManorRoomArt
             3=>tile==320+x,
             _=>false
         },
-        Design.MapManorSettee=>(uint)y<3 && tile==554+x+32*y,
         _=>false
     };
     internal static bool Office(Design shape)=>shape is Design.MapManorPrize or Design.MapManorLost or
@@ -58,13 +57,6 @@ internal sealed partial class Builder
                     Box(2,30,28,33,0,23);
                     Box(1,31,0,3,2,14);
                     break;
-                case Design.MapManorSettee:
-                    Box(1,31,0,19,2,13);
-                    Box(1,32,15,22,12,25);
-                    Box(24,32,2,17,11,21);
-                    Box(3,6,2,4,0,3);
-                    Box(26,29,2,4,0,3);
-                    break;
             }
             return;
         }
@@ -104,7 +96,7 @@ internal sealed partial class Builder
 
     static Structure? FitManorBedroom(Design design,int w,int h,byte[] mask,Func<int,int,uint> pixel)
     {
-        int expected=design==Design.MapManorHearth?80:design==Design.MapManorBed?64:48;
+        int expected=design==Design.MapManorHearth?80:64;
         if(w!=32 || h!=expected)return null;
         bool Ink(int x,int y)=>(uint)x<w && (uint)y<h && mask[y*w+x]!=0;
         uint At(int x,int y)=>pixel(Math.Min(x,w-1),Math.Min(y,h-1));
@@ -127,7 +119,7 @@ internal sealed partial class Builder
                 return(z,Math.Clamp(p-19.1f,0,Math.Max(0,z-.28f)));
             },compact:true);
         }
-        else if(design==Design.MapManorBed)
+        else
         {
             bool Quilt(int x,int y)
             {
@@ -157,19 +149,6 @@ internal sealed partial class Builder
             model.Box(2.7f,5.6f,27.5f,30.25f,0,11.1f);
             model.Box(26.4f,29.1f,27.5f,30.25f,0,11.1f);
             depth=Math.Max(depth,31);
-        }
-        else
-        {
-            depth=model.AppendPaintedVolume(w,h,Ink,(x,y,n)=>
-            {
-                float p=h-y;
-                bool arm=x>=24 && y<34;
-                bool rear=y<15;
-                float z=arm?Math.Max(0,p-3.2f-.98f*MathF.Abs(x-28)/4):
-                    rear?Math.Max(0,p-13.2f):Math.Clamp(p-.6f,0,12.4f);
-                float thickness=arm?4.55f:rear?3.65f:y<34?3.5f:2.1f;
-                return(z,Math.Max(0,z-thickness));
-            },compact:true);
         }
         var faces=new List<Facet>();
         model.AppendTown(faces,true);

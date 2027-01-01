@@ -54,6 +54,60 @@ internal sealed partial class Builder
         Part(1.625f,4.375f,3.5f,9,9,12);
     }
 
+    // The chair facing away shows the centre of the carved back
+    // between the two pegs and a narrow strip of seat behind it.
+    void NorthChair()
+    {
+        foreach(int x in new[]{1,12})
+        {
+            Box(x,x+3,1,3,0,19);
+            Box(x,x+3,9,11,0,6);
+            int peg=x==1?2:12;
+            Box(peg,peg+2,1.25f,3,19,20);
+        }
+        Box(4,12,1,3,6,19);
+        Box(5,11,.75f,1,10,16);
+        Box(6,10,1,3,19,20);
+        Box(1,15,1,11,5,7);
+        Across(1,15,7,(3,7.75f),(5,8.25f),(9,8.25f),(11,7.5f));
+    }
+
+    // Both drawings look across the seat, with the arm rolls at
+    // different depths. The outer back sweeps up behind the piping.
+    void RolledSettee(bool mirror)
+    {
+        int start=faces.Count;
+        foreach(float x in new[]{4,25})
+        foreach(float d in new[]{1,19})Box(x,x+3,d,d+3,0,5);
+        Box(3,29,1,22,3,9);
+        Box(2,30,1,22,5,9.25f);
+        Box(28,30,1,22,4,5);
+        Box(30,31,1,21,5,9);
+        Box(2,30,1,2,9,10);
+        Roof(4,20,9,(2,10),(3,11),(5,11.5f),(18,11.5f),(24,10.5f));
+        Box(3,22,4,6,9.25f,10);
+        Box(3,22,18,20,9.25f,10);
+
+        // Front and rear rolled ends narrow where they meet the base.
+        Box(2,28,1,4,8,11);
+        Extrude(0,4,10,0,new[]{(0f,11f),(1,11),(2,12),(21,12),(26,13)},
+            frontAt:x=>x<1?2.375f:1);
+        Box(3,28,20,23,8,12);
+        // Raised crest of the far end, then the tall side bolster.
+        Extrude(20,24,12,0,new[]{(1f,12.75f),(2,13.875f),(3,13.875f),(16,13.875f),(17,14.625f),(19,15),
+            (20,15.625f),(22,16.5f),(24,17.625f),(28,18),(29,17.625f),(30,16.625f),(31,15.875f)},
+            frontAt:x=>x<=2?20.75f:20);
+        Roof(1,23,8,(22,13),(24,16),(26,18),(28,18.75f),(30,18),(31,16));
+        Roof(5,19,11,(19,11.5f),(22,15),(24,16.5f));
+        if(!mirror)return;
+        static System.Numerics.Vector3 Flip(System.Numerics.Vector3 p)=>new(32-p.X,p.Y,p.Z);
+        for(int i=start;i<faces.Count;i++)
+        {
+            var (a,b,c,n)=faces[i];
+            faces[i]=(Flip(a),Flip(c),Flip(b),new(-n.X,n.Y,n.Z));
+        }
+    }
+
     void WoodStool()
     {
         foreach(float x in new[]{3f,10})

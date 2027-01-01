@@ -1162,9 +1162,6 @@ internal sealed partial class MapBuildings
         if(Matches(front,sheet,324,21,2) && Matches(front,sheet,391,22,4) &&
             Matches(walls,sheet,320,21,5) && Matches(walls,sheet,321,22,5))
             Bedroom(Design.MapManorBed,sheet,21,2,4);
-        if(Matches(front,sheet,554,22,6) && Matches(walls,sheet,587,23,7) &&
-            Matches(walls,sheet,618,22,8) && Matches(walls,sheet,619,23,8))
-            Bedroom(Design.MapManorSettee,sheet,22,6,3);
     }
 
     void RegisterSaloon(MapLayer? back,MapLayer walls,MapLayer front,MapLayer[] layers,TileSheet sheet,TileSheet? panel)

@@ -77,9 +77,9 @@ internal static class ManorRoomChecks
         check(ManorRoomArt.BedroomTile(Design.MapManorHearth,1,4,1156) &&
             !ManorRoomArt.BedroomTile(Design.MapManorHearth,1,4,1153) &&
             ManorRoomArt.BedroomTile(Design.MapManorBed,1,1,359) &&
-            ManorRoomArt.BedroomTile(Design.MapManorSettee,0,2,618) &&
-            !ManorRoomArt.BedroomTile(Design.MapManorSettee,0,2,491),
-            "only the actual wall hearth, folded bed layers and rolled-arm settee art belong to the three bedroom models");
+            Builder.Room(Design.RoomRedSettee)?.Stamp(0,2)==618 &&
+            Builder.Room(Design.RoomCharcoalSettee)?.Stamp(0,2)==782,
+            "the folded bed, hearth and both orientations of the settee own their source tiles");
         Structure Bedroom(Design shape,int height,Func<int,int,uint> pixel)
         {
             var ink=new byte[32*height];
@@ -88,7 +88,7 @@ internal static class ManorRoomChecks
         }
         var hearth=Bedroom(Design.MapManorHearth,80,(x,y)=>x is >=8 and <=24 && y is >=55 and <=68?0xff271f4fu:0xff323f9du);
         var bed=Bedroom(Design.MapManorBed,64,(_,y)=>y is >=15 and <48?0xff6fa5c9u:0xff15257fu);
-        var bench=Bedroom(Design.MapManorSettee,48,(_,_)=>0xff454de8u);
+        var bench=Builder.Make(Design.RoomRedSettee,32,48,24);
         check(hearth.Hit(16,61,out float firebox,out _) && hearth.Hit(6,61,out float brick,out _) &&
             brick>firebox+3 && hearth.Hit(16,29,out float mantle,out _) && mantle>40 &&
             ReferenceEquals(hearth.Faces,hearth.WorldFaces),
@@ -97,9 +97,16 @@ internal static class ManorRoomChecks
             pillow>quilt+2.5f && bed.Hit(3,62,out float bedFoot,out _) && bedFoot<1 &&
             !bed.BlocksColumn(16,bed.RearDepth-10,0,4) && ReferenceEquals(bed.Faces,bed.WorldFaces),
             "the quilt and pillow rest above the floor between the grounded bed supports");
-        check(bench.Hit(28,26,out float arm,out _) && bench.Hit(13,26,out float cushionDepth,out _) &&
-            arm>cushionDepth+4 && bench.Hit(13,10,out float backHeight,out _) && backHeight>arm+5 &&
-            ReferenceEquals(bench.Faces,bench.WorldFaces),
-            "the settee has a distinct rolled right arm and back above its cushion");
+        var reversed=Builder.Make(Design.RoomCharcoalSettee,32,48,24);
+        check(Area(bench)==1048 && Area(reversed)==1048 &&
+            bench.Hit(28,26,out float spine,out _) && bench.Hit(13,26,out float cushionDepth,out _) &&
+            bench.Hit(13,10,out float farArm,out _) && farArm>cushionDepth+2 && spine>farArm+4 &&
+            reversed.Hit(3,26,out float opposite,out _) && opposite==spine &&
+            bench.BlocksColumn(4,22,0,2) && !bench.BlocksColumn(15,22,0,2),
+            "each settee keeps its high side back, rolled arms and open space between the feet");
+        var away=Builder.Make(Design.RoomChairBack,16,32,12);
+        check(Area(away)==262 && away.Column(8,10)==20 && away.Column(8,4)<9 &&
+            !away.BlocksColumn(8,10,0,4) && away.BlocksColumn(13,10,0,4),
+            "the north chair shows the peg and raised panel toward the player and a seat beyond it");
     }
 }
