@@ -358,6 +358,18 @@ internal sealed partial class InteriorBuilder
         }
     }
 
+    // The baseboard can sit a few pixels north of its tile edge.
+    // Measure the common seat on the entire layout, before viewport clipping.
+    internal int FixtureDepth(MapBuildings.Site site)
+    {
+        if(!FarmKitchen.Model(site.Design))return 0;
+        int seat=0;
+        for(int x=site.Left/16;x<site.Right/16;x++)
+            if(feet.TryGetValue((x,site.Top/16),out int foot))
+                seat=Math.Max(seat,foot);
+        return seat==0?0:site.Bottom-seat;
+    }
+
     internal static void Prepare(WorldGeometry world,MapBuildings sites,MapWindow region,InteriorBuilder? room,bool decoratable)
     {
         if(room!=null)

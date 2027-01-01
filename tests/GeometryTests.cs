@@ -436,6 +436,26 @@ internal static class GeometryTests
         check(sideRun.Hit(10,38,out var topZ,out var topFace) && topZ>=12 && topFace.Z>.9f &&
             backRun.Hit(4,11,out _,out _) && !backRun.Hit(22,4,out _,out _) &&
             backRun.Hit(70,23,out _,out _),"continuous side counter at farm note, suspended cupboards and open wall above chopping board");
+        var seated=Builder.Make(Design.KitchenBack,80,48,19);
+        var extended=Builder.Make(Design.KitchenSide,16,144,115);
+        var china=Builder.Make(Design.KitchenHutch,16,48,19);
+        check(Designs.Depth(Design.KitchenBack,80,48,19)==19 &&
+            Designs.Depth(Design.KitchenBack,80,48,35)==16 &&
+            seated.Column(5,0)>25 && seated.Column(25,0)<20 && china.Column(5,0)>25 &&
+            extended.Column(5,0)>25 && extended.Column(10,54)>16 && extended.Column(10,70)==13,
+            "the mounted cabinet backs meet a recessed wall and the long worktop keeps its cup on the middle plank");
+        check(seated.Column(54,12)<seated.Column(50,17) && seated.Column(56,11)>seated.Column(54,12) &&
+            seated.Column(69,13)>seated.Column(75,13),
+            "the sink is recessed, its spout clears the bowl and a bottle stands on the fridge");
+        var cabinetArt=new Cutout(40,48,80,48);
+        for(int row=0;row<48;row++)
+        for(int col=0;col<80;col++)cabinetArt.Paint(col,row,0xff000000u+(uint)(row*80+col));
+        uint Side(Vector3 at,Vector3 normal)=>FarmKitchen.Paint(cabinetArt,Design.KitchenBack,at,normal);
+        check(Side(new(79,-7,10),Vector3.UnitX)==Side(new(64,-7,10),-Vector3.UnitX) &&
+            Side(new(79,-7,10),Vector3.UnitX)==cabinetArt.Pixel(69,20) &&
+            Side(new(69,0,23),Vector3.UnitY)==0 &&
+            Side(new(4,-12,32),Vector3.UnitZ)==cabinetArt.Pixel(4,2),
+            "cabinet tops and enamel returns sample their own materials without duplicating the front decals");
         foreach(var design in Enum.GetValues<Design>().Where(d=>d!=Design.None))
         {
             (int w,int h)=TransportArt.IsModel(design)?TransportArt.Size(design):

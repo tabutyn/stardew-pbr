@@ -456,7 +456,8 @@ internal sealed partial class Builder
         if(TransportArt.IsModel(shape))return Transport(shape,width,height);
         var b=new Builder{streetWidth=width};
         var shell=Shell(shape);
-        if(shape==Design.KitchenSide)shell.Depth=FarmKitchen.Depth(height);
+        if(FarmKitchen.Model(shape))
+            shell.Depth=Math.Max(shell.Depth,depth);
         // The two end tiles and at least one feed tile form a complete
         // bay. Scale that minimum profile as a unit for smaller previews.
         int feedWidth=Math.Max(48,width);
@@ -465,6 +466,7 @@ internal sealed partial class Builder
         else if(WizardRoomArt.Model(shape))b.Box(0,100,0,100,0,100);
         else if(NativeStorage.Model(shape))b.StorageCase(shape,turn);
         else if(BuildingModels.Supports(shape))b.PlaceBuilding(shape,height,closedDoor);
+        else if(FarmKitchen.Model(shape))b.KitchenCase(shape,shell.Depth,height);
         else if(shell.Width>0)b.Architecture(shape,height,closedDoor);
         else if(sections!=default && Sections.Useful(shape))
         {

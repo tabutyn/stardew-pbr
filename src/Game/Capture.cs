@@ -2097,6 +2097,7 @@ internal sealed partial class Capture
             tx=site.Left-region.X;
             ty=site.Top-region.Y;
             anchor=site.Bottom-region.Y;
+            if(wallpaper?.FixtureDepth(site) is >0 and var measuredDepth)depth=measuredDepth;
         }
         if(exhibit.Design!=Design.None)
         {

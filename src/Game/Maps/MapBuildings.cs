@@ -48,11 +48,9 @@ internal sealed partial class MapBuildings
         bool slime=false,bool library=false,bool dungeon=false,bool standardFarm=false,bool festivalMap=false)
     {
         bool greenhouse=siteName=="Greenhouse";
-        if(house)
-        {
+        if(map.TileSheets.Any(s=>s.SheetWidth==12 && IndoorWall.AtlasKey(s.ImageSource)=="farmhouse_tiles"))
             Kitchen(map);
-            return;
-        }
+        if(house)return;
         // These two fixtures share the outdoor atlas across maps.
         // Require the matching top and foot from the same tilesheet.
         if(map.GetLayer("Buildings") is { } bases && map.GetLayer("Front") is { } topsLayer)
@@ -1828,7 +1826,7 @@ internal sealed partial class MapBuildings
         for(int x=0;x<low.LayerWidth;x++)
         {
             var tile=low.Tiles[x,y] is {TileIndex:191} side?side:
-                x<high.LayerWidth && y<high.LayerHeight && high.Tiles[x,y] is {TileIndex:145} back?back:null;
+                x<high.LayerWidth && y<high.LayerHeight && high.Tiles[x,y] is {TileIndex:145 or 155} back?back:null;
             if(tile?.TileSheet is not {SheetWidth:12} sheet || IndoorWall.AtlasKey(sheet.ImageSource)!="farmhouse_tiles")continue;
             int At(int u,int v,bool above)
             {
@@ -1839,6 +1837,9 @@ internal sealed partial class MapBuildings
             if(tile.TileIndex==145 && FarmKitchen.Cabinets(At))
                 RegisterPart(new(Design.KitchenBack,x*16,y*16,(x+5)*16,(y+3)*16),
                     layers,sheet,(u,v,i)=>FarmKitchen.Tile(u+1,v)==i);
+            if(tile.TileIndex==155 && At(0,1,true)==167 && At(0,2,false)==179)
+                RegisterPart(new(Design.KitchenHutch,x*16,y*16,(x+1)*16,(y+3)*16),
+                    layers,sheet,(u,v,i)=>i==155+12*v);
             int length=FarmKitchen.SideLength(v=>At(0,v,false),low.LayerHeight-y);
             if(length>0)
                 RegisterPart(new(Design.KitchenSide,x*16,y*16,(x+1)*16,(y+length)*16),
@@ -1988,7 +1989,7 @@ internal sealed partial class MapBuildings
         Design.MapCampTent or Design.MapTrailPost or Design.MapPorchTable or Design.MapRailCart or Design.MapFareMeter=>Kind.Prop,
         _ when BeachPierArt.Model(design)=>Kind.Prop,
         _ when SewerArt.Model(design) || TunnelArt.Model(design) || SummitArt.Model(design) || GuildArt.Model(design) || FieldOfficeArt.Model(design) || RailStationArt.Model(design) || MuseumArt.Model(design) || ShopRoomArt.Model(design) || SaloonArt.Model(design) || AnimalRoomArt.Model(design) || TradesRoomArt.Model(design) || (GlassRoomArt.Model(design) || HutchHardware.Model(design)) || ScienceRoomArt.Model(design) || CenterRoomArt.Model(design) || WizardRoomArt.Model(design)=>Kind.Prop,
-        Design.KitchenSide or Design.KitchenBack=>Kind.Prop,
+        Design.KitchenSide or Design.KitchenBack or Design.KitchenHutch=>Kind.Prop,
         Design.MapCalderaForge=>Kind.Machine,
         Design.MarketFloatLantern=>Kind.Prop,
         _ when MarketArt.IsBoat(design)=>Kind.Transport,

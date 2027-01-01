@@ -120,10 +120,44 @@ internal static class RoomChecks
         }
     }
 
+    internal static int Fitted,FixturePixels;
+    static void CheckFixtures(Scene scene)
+    {
+        var world=scene.Frame.World;
+        for(int owner=2;owner<scene.Proxies.Length;owner++)
+        {
+            var p=scene.Proxies[owner];
+            var s=p.Art;
+            if(!FarmKitchen.Model(s.Design))continue;
+            var mesh=p.Mesh!;
+            var paint=world.Paint[owner];
+            int extra=0,missing=0;
+            for(int j=0;j<s.Height;j++)
+            for(int i=0;i<s.Width;i++)
+            {
+                bool ink=paint.Pixel(s.X+i,s.Y+j)!=0;
+                bool hit=mesh.Hit(i,j,out _,out _);
+                if(hit && !ink)extra++;
+                if(!hit && ink)missing++;
+                if(ink)FixturePixels++;
+            }
+            int wall=world.RoomParts.Values.Where(r=>r.Course!=null &&
+                r.X*16>=s.X && r.X*16<s.X+s.Width && r.Y*16==s.Y)
+                .Select(r=>r.Course!.Value.Bottom).DefaultIfEmpty(0).Max();
+            float back=p.Front+mesh.WorldFaces.Min(f=>Math.Min(f.A.Y,Math.Min(f.B.Y,f.C.Y)));
+            if(extra!=0 || missing!=0)
+                throw new InvalidDataException($"{s.Design} at {s.X},{s.Y} has {extra} stray and {missing} missing source contacts");
+            if(wall!=0 && (back<wall || s.Depth>0 && s.Depth==p.Depth && back!=wall))
+                throw new InvalidDataException($"{s.Design} at {s.X},{s.Y} has back {back}, expected wall {wall}");
+            Fitted++;
+        }
+    }
+
     internal static (int placements,int distinct,int empty,int overlays,int floors,int joins,int seams) Check(
         xTile.Map map,Scene scene,WorldMesh mesh,Dictionary<string,Sheet> sheets,byte[] layers)
     {
         CheckTrim(scene,sheets);
+        CheckFixtures(scene);
         var frame=scene.Frame;
         foreach(var ((x,y),source) in frame.World.RoomFloorExtensions)
         {

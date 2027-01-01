@@ -44,6 +44,7 @@ foreach(string path in maps)
     catch(Exception ex){failed++;Console.Error.WriteLine($"{path} {ex}");}
 }
 if(interiors)Console.Error.WriteLine($"Checked {RoomChecks.TrimJoints} timber joints, {RoomChecks.PanelSeats} panel seats, {RoomChecks.TexturedSides} textured return triangles, {RoomChecks.ExtendedFloors} partition floor tiles");
+if(interiors)Console.Error.WriteLine($"Checked {RoomChecks.Fitted} connected fixtures and {RoomChecks.FixturePixels} painted contacts");
 if(interiors)Console.Error.WriteLine($"Checked {RoomChecks.Sources} distinct source sprites and {RoomChecks.Views} isolated views");
 Console.Error.WriteLine($"Checked {maps.Count} layouts, "+(interiors?$"{rooms} interior inputs, ":"")+$"{failed} failures");
 return failed==0 && maps.Count>0 && (!interiors || rooms>0)?0:1;
