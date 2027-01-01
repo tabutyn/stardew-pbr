@@ -18,8 +18,9 @@ const sculpt=(()=>{
  }
  async function load(){snapshot=await post('/meshes',{})}
  function base(id,cave){
-   if(cave){
-     const a=new Int16Array(bytes(meshes[cave]).buffer);
+   const starter=!TILE_MODELS[id]&&starters?.[orbit.roleForId(id)];
+   if(cave||starter){
+     const a=new Int16Array(bytes(meshes[cave||starter]).buffer);
      return Array.from(a,v=>v/128)
    }
    if(!TILE_MODELS[id])return zero;
@@ -77,7 +78,7 @@ const sculpt=(()=>{
    const solid=i=>mask&&layer==='terrain'?mask[i]===l:visible(f,i);
    if(flat&&!cave&&!mask&&Array.from({length:256},(_,i)=>solid(i)).every(Boolean))return unpackModel(await unzip(TILE_MODELS.plane));
    const grid=flat&&!cave?zero:await base(id,cave);
-   return geometry(cave||flat?grid:profile(snapshot.book,id,zero),solid,snapshot.book.tiles[id]?.bevel,
+   return geometry(cave||flat?grid:profile(snapshot.book,id,TILE_MODELS[id]?zero:grid),solid,snapshot.book.tiles[id]?.bevel,
      !cave&&!flat?await models.get(id):null)
  }
  // Build equivalence classes from observed contacts, never from an atlas
@@ -288,7 +289,7 @@ const sculpt=(()=>{
    }
    view.onpointermove=move;
    view.onlostpointercapture=()=>{hold=null;view.style.cursor='';endMotion()};
-   view.onwheel=e=>{e.preventDefault();pose.zoom=Math.max(.3,Math.min(5,pose.zoom*(e.deltaY<0?1.14:1/1.14)));turnCamera()};
+   view.onwheel=e=>{e.preventDefault();pose.zoom=Math.max(.3,Math.min(5,pose.zoom*wheelScale(e)));turnCamera()};
    gestures(view,{
      zoom:scale=>{pose.zoom=Math.max(.3,Math.min(5,pose.zoom*scale));turnCamera()},
      cancel:()=>{hold=null;view.style.cursor='';view.cancelPaint?.()},

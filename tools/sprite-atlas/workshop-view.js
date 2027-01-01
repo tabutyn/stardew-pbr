@@ -56,7 +56,7 @@ function zoomView(scale,x=view.clientWidth/2,y=view.clientHeight/2,dx=0,dy=0){
   pose.zoom=zoom;transformView()
 }
 gestures(view,{zoom:zoomView,cancel:stopDrag,end:finishZoom,undo:undoTouch});
-view.onwheel=e=>{e.preventDefault();zoomView(e.deltaY<0?1.15:1/1.15,e.offsetX,e.offsetY)};
+view.onwheel=e=>{e.preventDefault();zoomView(wheelScale(e),e.offsetX,e.offsetY)};
 btn('lessDepth',()=>zoomView(1/1.2));btn('moreDepth',()=>zoomView(1.2));
 btn('fitDepth',()=>{pose=gamePose();paintView();finishZoom()});
 new ResizeObserver(()=>{if(dialog.open){placeLamps();request()}}).observe(view);

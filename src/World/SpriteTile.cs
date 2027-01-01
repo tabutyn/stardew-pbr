@@ -14,15 +14,22 @@ internal sealed partial class SpriteTile
     internal static readonly int Rise=Reconstruction.Game.CliffRise;
     static readonly ConcurrentDictionary<SpriteKey,SpriteTile> library=new();
     internal static SpriteTile Get(SpriteKey key)=>library.GetOrAdd(key,static k=>new(k));
-    // A corrected role may change a contact, never the source of a body.
+    // Only actual terrain sheets have stable keys for cross-map assignments.
+    // Exclude helper layers, derived bodies, custom strides and stair flights.
+    internal static bool CanAssign(SpriteKey key)=>(uint)key.Id<4096 &&
+        key.Family is ("outdoorsTileSheet" or "outdoorsTileSheet2" or "town" or "beach" or
+            "island_tilesheet_1" or "island_tilesheet_2" or "DesertTiles" or "DesertTiles_Extended" or "Waterfalls") &&
+        Profile(key).Kind!=ReliefKind.Flight;
+
+    // A registered body keeps its shape when its contact is corrected.
     // Share a single immutable instance across all placements of the same ID.
     static readonly ConcurrentDictionary<(SpriteKey Key,TerrainRole Role),SpriteTile> corrected=new();
     internal static SpriteTile Get(SpriteKey key,TerrainRole role)
     {
         var original=Get(key);
         if(original.Role==role)return original;
-        if(!original.Barrier || !Enum.IsDefined(typeof(TerrainRole),role))
-            throw new InvalidDataException("Expected a registered cliff sprite and terrain role.");
+        if(!CanAssign(key) || !Enum.IsDefined(typeof(TerrainRole),role))
+            throw new InvalidDataException("Expected a terrain sprite and valid role.");
         return corrected.GetOrAdd((key,role),static k=>new(k.Key,k.Role));
     }
 
@@ -151,11 +158,28 @@ internal sealed partial class SpriteTile
         };
     }
 
+    // Previously unmodelled stamps start with the same straight course as
+    // the catalog bake. Share its profile with the editor. Only the selected
+    // frame supplies ink, cutouts and sculpted offsets.
+    static int CourseRow(TerrainRole role)=>role switch {
+        TerrainRole.Crest=>0,TerrainRole.Wall=>1,TerrainRole.Base=>3,
+        _=>throw new ArgumentOutOfRangeException(nameof(role))
+    };
+    internal static float StarterHeight(TerrainRole role,int y)=>ProfileHeight(56-16*CourseRow(role)-y);
+
     internal SpriteTile(SpriteKey key,TerrainRole? role=null,Piece? sculpt=null)
     {
         Key=key;
         Role=role??NativeRole(key);
         (Kind,Row)=role==TerrainRole.Ground?(ReliefKind.Floor,0):Profile(key);
+        if(Barrier && Kind==ReliefKind.Floor)
+        {
+            Kind=ReliefKind.Face;
+            Row=CourseRow(Role);
+            var z=new float[289];
+            for(int v=0;v<=16;v++)Array.Fill(z,StarterHeight(Role,v),17*v,17);
+            sculpt=TerrainSculpt.Sculpt(sculpt??TerrainCatalog.Body(TerrainCatalog.FloorGrid),z,null);
+        }
         Boundary=Role==TerrainRole.Crest?CliffBoundary.For(key,Kind):null;
         if(Kind==ReliefKind.Floor)
         {
