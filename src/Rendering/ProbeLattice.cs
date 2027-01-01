@@ -85,16 +85,19 @@ internal sealed class ProbeLattice
 }
 
 // Compact intersection cache built from the same indexed meshes as the
-// shadow pass. Rasterize each triangle along its dominant normal. One byte
-// per cell, one stored pixel in small rooms. The pane stencil is evaluated
+// shadow pass. Rasterize each triangle along its dominant normal. Positive
+// cells hold static materials, negative cells address a moving or emitting
+// surface. One stored pixel in small rooms. The pane stencil is evaluated
 // analytically by the ray pass, independently of voxel pitch.
-internal sealed class ProbeSolids
+internal sealed partial class ProbeSolids
 {
     internal const int Width=2048;
     internal readonly int X,Y,Z,Pitch;
-    internal readonly byte[] Cells;
+    internal readonly float[] Cells;
+    readonly ProbeLattice lattice;
     internal ProbeSolids(ProbeLattice grid,ModelInstance[] objects,WorldGeometry world)
     {
+        lattice=grid;
         Pitch=1;
         do
         {
@@ -104,7 +107,7 @@ internal sealed class ProbeSolids
             if((long)X*Y*Z<=6000000 && Math.Max(X,Math.Max(Y,Z))<=640)break;
             Pitch++;
         }while(true);
-        Cells=new byte[((X*Y*Z+Width-1)/Width)*Width];
+        Cells=new float[((X*Y*Z+Width-1)/Width)*Width];
         foreach(var part in objects)
         {
             var m=part.Model;
@@ -121,7 +124,7 @@ internal sealed class ProbeSolids
     }
     int Length(int axis)=>axis==0?X:axis==1?Y:Z;
     int Step(int axis)=>axis==0?1:axis==1?X:X*Y;
-    void Raster(Vector3 a,Vector3 b,Vector3 c,int paint)
+    void Raster(Vector3 a,Vector3 b,Vector3 c,int paint,Cutout? art=null)
     {
         var n=Vector3.Abs(Vector3.Cross(b-a,c-a));
         int k=n.X>n.Y?0:1;
@@ -144,7 +147,10 @@ internal sealed class ProbeSolids
             if(x<-.0001f || y<-.0001f || x+y>1.0001f)continue;
             int depth=(int)MathF.Floor(ProbeLattice.Component(a,k)+x*ProbeLattice.Component(f,k)+y*ProbeLattice.Component(g,k));
             if(depth==Length(k))depth--;
-            if((uint)depth<(uint)Length(k))Cells[i*Step(u)+j*Step(v)+depth*Step(k)]=tag;
+            if((uint)depth>=(uint)Length(k))continue;
+            int index=i*Step(u)+j*Step(v)+depth*Step(k);
+            if(art==null)Cells[index]=tag;
+            else Paint(index,art,lattice.Low+(a+x*f+y*g)*Pitch);
         }
     }
 }

@@ -60,7 +60,7 @@ internal sealed unsafe partial class ShadowDevice
         number(P("frontSamples"),11);
         number(P("fireField"),0);number(P("cursorVisibility"),8);
         number(P("finishMap"),15);number(P("mergedDirection"),14);
-        number(P("movingSun"),2);number(P("sunDepth"),1);number(P("cursorDepth"),3);
+        number(P("poses"),12);number(P("movingSun"),2);number(P("sunDepth"),1);number(P("cursorDepth"),3);
         number(P("fixtures"),5);number(P("lightTable"),7);
         number(P("terrain"),9);number(P("paint"),10);number(P("outgoing"),11);
         if(gl.Legacy)return;
@@ -273,7 +273,7 @@ internal sealed unsafe partial class ShadowDevice
         transform(P("sunMatrix"),1,0,(float*)&m);
         var moving=lastSolarPose?.Views[0].Matrix??default;
         transform(P("movingMatrix"),1,0,(float*)&moving);
-        triple(P("movingInfo"),lastSolarPose?.Bias??-1,0,0);
+        triple(P("movingInfo"),lastSolarPose?.Bias??-1,fixturePose.Tinted?1:0,0);
         number(P("screensOn"),ScreenPower(data)?1:0);
         Set("solarBeam",data.Sky.Beam);Set("solarDir",data.Sky.Direction);
         Set("skyFill",data.Ambient*.30f);
@@ -302,6 +302,28 @@ internal sealed unsafe partial class ShadowDevice
             Queue(key);
         }
     }
+    ModelInstance[]? ceilingCasters;
+    void BindSenders(GpuFrame data)
+    {
+        number(P("underground"),data.Sky.Underground?1:0);
+        Unit(8);bindTexture(Texture,field.Id);
+        BindEnvironment(data);
+        bool panels=roomReturn && data.Fixtures.Any(e=>e.Ceiling);
+        triple(P("movingGrid"),movingColumns,movingRows,panels?movingSide:0);
+        Unit(12);bindTexture(Texture,fixturePose.Samples.Id);
+        triple(P("firePatch"),fireChart.W,fireChart.H,Math.Max(1,fires.Count));
+        Unit(0);bindTexture(Texture,fires.Count==0?field.Id:fireChart.Id);
+        BindWindows(data,probePanes);
+        four(P("tileGrid"),tiles.Left,tiles.Top,tiles.Width,tiles.Height);
+        triple(P("tableSize"),listMap.W,listMap.H,FixtureTiles.Side);
+        triple(P("atlas"),geometry.W,geometry.H,data.Scale.ZScale);
+        four(P("localGrid"),columns,rows,side,data.Sky.OutdoorExposure);
+        Unit(9);bindTexture(Texture,geometry.Id);
+        Unit(10);bindTexture(Texture,albedo.Id);
+        Unit(15);bindTexture(Texture,finishes.Id);
+        Unit(14);bindTexture(Texture,resolvedDirection.Id);
+    }
+
     void RefreshChart(GpuFrame data,int limit)
     {
         var scene=data.World!;
@@ -356,6 +378,14 @@ internal sealed unsafe partial class ShadowDevice
             Dirty(e,data.Scale);
             lastSources[key]=e;
         }
+        // Re-evaluate the reflected pool when a pose crosses the panel.
+        // A vacated cell must regain its own outgoing light as well.
+        if(!ReferenceEquals(ceilingCasters,data.Moving))
+        {
+            if(roomReturn && (data.Moving.Length>0 || ceilingCasters is { Length:>0 }))
+                foreach(var e in data.Fixtures)if(e.Ceiling)Dirty(e,data.Scale);
+            ceilingCasters=data.Moving;
+        }
         // Wait for complete static visibility. Never bake unshadowed
         // placeholders into the chart while new depth faces are queued.
         if(pendingLamps.Count>FixtureUpdates)return;
@@ -366,20 +396,7 @@ internal sealed unsafe partial class ShadowDevice
         PrepareIntervals(data);
         use(probeProgram);
         if(!gl.Legacy)((delegate* unmanaged<uint,void>)gl.Get("DisableVertexAttribArray"))(0);
-        number(P("underground"),data.Sky.Underground?1:0);
-        Unit(8);bindTexture(Texture,field.Id);
-        BindEnvironment(data);
-        triple(P("firePatch"),fireChart.W,fireChart.H,Math.Max(1,fires.Count));
-        Unit(0);bindTexture(Texture,fires.Count==0?field.Id:fireChart.Id);
-        BindWindows(data,probePanes);
-        four(P("tileGrid"),tiles.Left,tiles.Top,tiles.Width,tiles.Height);
-        triple(P("tableSize"),listMap.W,listMap.H,FixtureTiles.Side);
-        triple(P("atlas"),geometry.W,geometry.H,data.Scale.ZScale);
-        four(P("localGrid"),columns,rows,side,data.Sky.OutdoorExposure);
-        Unit(9);bindTexture(Texture,geometry.Id);
-        Unit(10);bindTexture(Texture,albedo.Id);
-        Unit(15);bindTexture(Texture,finishes.Id);
-        Unit(14);bindTexture(Texture,resolvedDirection.Id);
+        BindSenders(data);
         ShadeFrontWall();
         var focus=ArtCamera.Project(data.Focus)/(PatchSize*4);
         // A fixed work unit plus a host submission deadline. Keep the
@@ -441,7 +458,8 @@ internal sealed unsafe partial class ShadowDevice
              data.WindowRoom ||
              ScreenPower(data) && world.Frame.World.ActiveScreens.Count>0 ||
              data.CursorLight && new Emitter(data.Source,default,134).Reaches(new(0,0,world.W,world.H,0,0),data.Scale));
-        bool active=data.World!=null && (environment || data.Fixtures.Any(e=>e.Reach>0));
+        bool active=data.World!=null && (environment || data.Fixtures.Any(e=>e.Reach>0) ||
+            data.Isolated && Watching==LightImage.Grid);
         long start=System.Diagnostics.Stopwatch.GetTimestamp();
         // Use observed presentation cadence, without a GPU synchronization.
         // Skip long idle gaps when the previous scene had no pending work.
@@ -478,7 +496,7 @@ internal sealed unsafe partial class ShadowDevice
         number(U("inspectLight"),(int)Inspect);
         void Sample(int unit,Image map){Unit(unit);bindTexture(Texture,active?map.Id:field.Id);}
         Sample(9,geometry);Sample(10,spread);Sample(11,nearBounce);
-        if(volumeReady && !flatOutdoor && Lattice is { } grid && Inspect!=LightInspection.Send)
+        if(volumeReady && (!flatOutdoor || data.WindowActors.Length>0) && Lattice is { } grid && Inspect!=LightInspection.Send)
         {
             var l=grid.Layers[0];
             Vec("volumeCount",new(l.X,l.Y,l.Z));Vec("volumeLow",grid.Low);Vec("volumeSpan",grid.Span);

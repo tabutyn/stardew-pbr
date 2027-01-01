@@ -10,7 +10,7 @@ internal sealed record CubePicture(int Level,int X,int Y,int Z,int Width,int Hei
         if(Merged)return Level==6?"L6 interval":$"L{Level} through L6";
         int target=Targets[face]![i];
         string hit=(target & 15) switch {
-            1=>"Ground",2=>"Surface",3=>"Ceiling",4=>"Yard",5=>"Sky",6=>"Beyond map",_=>"No hit"};
+            1=>"Ground",2=>"Surface",3=>"Ceiling",4=>"Yard",5=>"Sky",6=>"Beyond map",7=>"Actor",8=>"Farmer",9=>"Ceiling light",_=>"No hit"};
         return target>=16?hit+" *":hit;
     }
 }
@@ -64,7 +64,7 @@ internal sealed unsafe partial class ShadowDevice
             }
         }
         int left=0;
-        var targets=CubeView?.Targets??new byte[]?[6];
+        var targets=new byte[]?[6];
         for(int i=0;i<6;i++)
         {
             if(!l.Keeps(x,y,z,i))continue;
@@ -75,14 +75,13 @@ internal sealed unsafe partial class ShadowDevice
             }
             faces[i]=ReadLight(inspectRay,l.Size,l.Size,0,left);
             left+=l.Size;
-            if(targets[i]!=null)continue;
             var hits=ReadLight(inspectHit,l.Size,l.Size,0,left-l.Size);
             var ids=targets[i]=new byte[hits.Length];
             for(int j=0;j<hits.Length;j++)
             {
                 var p=hits[j];
                 if(p.W<=0)continue;
-                int hit=p.Z< -2500?5:p.Z< -1500?
+                int hit=p.Z< -6500?9:p.Z< -5500?8:p.Z< -4500?7:p.Z< -2500?5:p.Z< -1500?
                     (p.X<0 || p.Y<0 || p.X>=1 || p.Y>=1?6:4):p.Z>1500?3:
                     Math.Abs(p.Z)<=volumeDims.W?1:2;
                 ids[j]=(byte)(hit+(p.W>=l.Near && p.W<l.Far?16:0));

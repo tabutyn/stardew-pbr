@@ -5,6 +5,8 @@ internal static class VolumeShader
     // Six cube faces ordered east, west, south, north, up, down. XY is
     // north-up in the top views. Z is stored in map units, rays are physical.
     internal const string Pass=@"
+uniform sampler2D livePaint,liveLight;
+uniform vec3 liveSize;
 uniform sampler2D solids, holes, previous, sent, pigment, finish, inward, yard, part, farther, surface, upper;
 uniform vec3 low, extent, limits, fine, grid, parentGrid, skyRGB, groundRGB, ambientRGB;
 uniform vec4 cells, faceGrid, lookupGrid, sourceSize, wallSize, farm, walls, params, sheets, band, picked;
@@ -55,7 +57,11 @@ vec4 trace(vec3 start,vec3 ray,float axis,float stop) {
         float material=occupied(cell);
         // Z=0 is on the floor, which occupies a voxel of nonzero thickness.
         // Up-going rays leave that surface, downward rays hit it immediately.
-        if(material>0. && !(cell.z==0. && ray.z>0. && abs(255.*material-3.)<.5)) {
+        if(material<0.) {
+            float id=-material-1.;
+            return vec4(mod(id,liveSize.x),floor(id/liveSize.x),-5000.,max(.00001,t/axis));
+        }
+        if(material>0. && !(cell.z==0. && ray.z>0. && abs(material-3.)<.5)) {
             vec3 hit=start+t*ray;
             if(cut<=last && abs(hit.y-anchor)<=paneInset+cells.w*1.1)break;
             // Store the cell center. Looking up a point exactly on the
@@ -97,6 +103,17 @@ vec3 history(vec3 pt,vec3 n) {
         SAMPLE(previous,historyUV(uv,min(fine.z-1.,a+1.))).rgb,fract(loc.z));
 }
 vec3 exitance(vec3 p,vec3 start) {
+    if(p.z< -4500.) {
+        vec2 uv=(p.xy+.5)/liveSize.xy;
+        vec3 sentNow=SAMPLE(liveLight,uv).rgb;
+        vec2 address=(p.xy*vec2(3.,1.)+.5)/vec2(3.*liveSize.x,liveSize.y);
+        vec4 contact=SAMPLE(livePaint,address);
+        if(contact.w>2.5)return sentNow;
+        vec4 ink=SAMPLE(livePaint,address+vec2(1./(3.*liveSize.x),0.));
+        vec3 n=SAMPLE(livePaint,address+vec2(2./(3.*liveSize.x),0.)).xyz;
+        vec3 intoRoom=contact.xyz+n*max(cells.w,length(extent.xy/fine.xy)*.7)/vec3(1.,1.,params.x);
+        return sentNow+.52*ink.rgb*(1.-ink.w)*history(intoRoom,n);
+    }
     if(p.z< -3500.)return ambientRGB;
     if(p.z< -2500.)return skyRGB;
     if(p.z< -1500.) {
@@ -111,7 +128,7 @@ vec3 exitance(vec3 p,vec3 start) {
         vec2 uv=(floor(p.xy/16.)+.5)/ceil(sourceSize.xy*.25);
         return min(vec3(2.),.12*SAMPLE(upper,uv).rgb)+.46*history(along,vec3(0.,0.,-1.));
     }
-    float tag=floor(occupied(floor((p-low)/cells.w))*255.+.5);
+    float tag=occupied(floor((p-low)/cells.w));
     float shift=max(0.,tag-5.);
     vec2 uv=(floor(vec2(p.x,p.y-p.z+shift)*.25)+.5)/sourceSize.xy;
 
@@ -234,6 +251,10 @@ void main() {
     vec3 ray=axisRay(side,faceUV(p,faceGrid.z));
     vec4 hit=trace(picked.xyz,ray,rangeAxis(side),1.e9);
     MULT=vec4(hit.w>0.?exitance(hit.xyz,picked.xyz):vec3(0.),hit.w);
+    if(hit.z< -4500.) {
+        vec2 at=(hit.xy*vec2(3.,1.)+.5)/vec2(3.*liveSize.x,liveSize.y);
+        hit.z=-4000.-1000.*SAMPLE(livePaint,at).w;
+    }
     ADD=hit;
 }
 ";

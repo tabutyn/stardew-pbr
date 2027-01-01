@@ -64,6 +64,17 @@ vec3 cube(vec3 v,float slot,vec3 grid,vec3 plane) {
     return vec3(st,farDepth/(farDepth-.25)*(1.0-.25*invDepth)-.25*(.14+d/grid.z)/(d*d));
 }
 ";
+    internal const string ShadowFilter=@"// Filter the visibility of each tap separately. Filtering depth itself
+// would interpolate across holes in the mesh.
+vec3 transmitted(vec4 stored) {
+    return vec3(floor(stored.b/256.),mod(stored.b,256.),stored.a)/255.;
+}
+vec3 movingLight(vec4 stored,float receiver,float filtered) {
+    if(receiver>stored.r)return vec3(0.);
+    if(filtered>0. && receiver>stored.g)return transmitted(stored);
+    return vec3(1.);
+}
+";
     internal const string Vertex=@"void main() {
         gl_Position=vec4(gl_VertexID==1?3.0:-1.0,gl_VertexID==2?3.0:-1.0,0.0,1.0);
     }";
@@ -85,16 +96,7 @@ uniform vec3 panelCenters[32];
 vec4 field(vec2 p, float channel) {
     return SAMPLE(receivers,(p*vec2(6.0,1.0)+vec2(channel+.5,.5))/dims.xy);
 }
-// Filter the visibility of each tap separately. Filtering depth itself
-// would interpolate across holes in the mesh.
-vec3 transmitted(vec4 stored) {
-    return vec3(floor(stored.b/256.),mod(stored.b,256.),stored.a)/255.;
-}
-vec3 movingLight(vec4 stored,float receiver,float filtered) {
-    if(receiver>stored.r)return vec3(0.);
-    if(filtered>0. && receiver>stored.g)return transmitted(stored);
-    return vec3(1.);
-}
+"+ShadowFilter+@"
 vec3 sunShade(sampler2D tex,mat4 matrix,vec3 point,float delta,vec2 size,vec3 plane,vec3 dx,vec3 dy,float filtered) {
     if(delta<0.)return vec3(0.);
     vec3 q=(matrix*vec4(point,1.)).xyz*.5+.5;

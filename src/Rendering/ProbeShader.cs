@@ -19,7 +19,7 @@ uniform vec3 movingInfo;
 uniform vec4 localGrid;
 uniform vec3 atlas;
 
-"+Lookup+Cube+WindowLight.Shader+@"
+"+Lookup+Cube+ShadowFilter+WindowLight.Shader+@"
 vec3 pointAt(vec2 cell,float z) {
     vec2 art=cell*4.+2.5;
     return vec3(art.x,art.y+z,z);
@@ -109,6 +109,10 @@ vec3 shadeSender(vec3 point,vec3 n,vec3 geometric,vec4 pigment,float metal,float
             vec3 test=cube(-ray+geometric*.2,slot,localGrid.xyz,geometric);
             if(test.z>SAMPLE(fixtures,test.xy).r)continue;
         }
+        if(movingGrid.z>0. && slots.y>=0.) {
+            vec3 test=cube(-ray+geometric*.2,slots.y,movingGrid,geometric);
+            color.rgb*=mix(vec3(1.),movingLight(SAMPLE(poses,test.xy),test.z,movingInfo.y),slots.z);
+        }
         vec4 profile=underground!=0?emissionProfile(point-source.xyz,slots.w):vec4(1.,1.,1.,0.);
         vec3 direction=emittingDirection(ray,profile.w,atlas.z);
         float nl=mineCosine(geometric,direction,d2,atlas.z,slots.w);
@@ -174,6 +178,18 @@ void direct(vec2 cell) {
 void main() {
     vec2 cell=floor(gl_FragCoord.xy);
     if(stage==0){direct(cell);return;}
+    if(stage==3) {
+        if(cell.x+cell.y*(frontSize.x/3.)>=frontSize.z){MULT=vec4(0.);return;}
+        vec2 uv=(vec2(cell.x*3.,cell.y)+.5)/frontSize.xy;
+        vec4 p=SAMPLE(frontSamples,uv);
+        vec4 dye=SAMPLE(frontSamples,uv+vec2(1./frontSize.x,0.));
+        vec4 face=SAMPLE(frontSamples,uv+vec2(2./frontSize.x,0.));
+        if(p.w>2.5){MULT=vec4(dye.rgb,1.);return;}
+        vec3 distant;vec4 lobe;float sun;
+        vec3 origin=p.xyz+.45*face.xyz/vec3(1.,1.,atlas.z);
+        vec3 lit=shadeSender(origin,face.xyz,face.xyz,vec4(dye.rgb,-1.),dye.w,face.w,distant,lobe,sun);
+        MULT=vec4(lit,1.);return;
+    }
     if(stage==2) {
         vec4 p=SAMPLE(frontSamples,(cell+.5)/frontSize.xy);
         if(p.w==0.){MULT=vec4(0.);return;}

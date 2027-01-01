@@ -914,6 +914,44 @@ internal static class ProbeChecks
             check(localView.Merged && integral>0 && MathF.Abs(integral-cellMean)<.003f*integral,
                 $"the merged probe matches the selected Z slice integral ({integral:G5} vs {cellMean:G5})");
             gpu.ShowMergedRays(false);
+            // Change only the paint on the same published pose. Read the
+            // actual merged field above the floor beside the farmer. A
+            // camera-only recolor cannot change any of these samples.
+            Vector3 Coat(uint ink)
+            {
+                var player=new Cutout(160,78,18,27){IsFarmer=true};
+                for(int y=51;y<78;y++)for(int x=151;x<169;x++)player.Paint(x,y,ink);
+                packet.Begin(testRoom,new[]{player},w,h,default,noonOutside,default,Vector3.UnitZ,true);
+                Array.Copy(original,packet.Data,w*h);
+                gpu.ShowMergedRays(true);
+                gpu.SelectCube(0,new(.5f,87f/h,.03f));
+                int stop=gpu.VolumeIterations+3;
+                for(int i=0;i<4*ProbeLattice.Schedule.Length && gpu.VolumeIterations<stop;i++)Draw();
+                var view=gpu.CubeView!;
+                var acc=Vector3.Zero;
+                for(int y=view.Y-2;y<=view.Y+2;y++)
+                for(int x=view.X-2;x<=view.X+2;x++)
+                {
+                    var rgb=view.Slice[x+y*view.Width];
+                    acc+=new Vector3(rgb.X,rgb.Y,rgb.Z);
+                }
+                return acc/25;
+            }
+            var redReturn=Coat(0xff0000ff);
+            var blueReturn=Coat(0xffff0000);
+            check(redReturn.X>blueReturn.X+.0001f && blueReturn.Z>redReturn.Z+.0001f,
+                $"changing just the farmer dye shifts the merged light beside him ({redReturn} vs {blueReturn})");
+            gpu.ShowMergedRays(false);
+            gpu.SelectCube(5,new(.375f,.625f,.5f));
+            for(int i=0;i<=2*ProbeLattice.Schedule.Length && gpu.CubeView==null;i++)Draw();
+            int Hits(int type)=>gpu.CubeView!.Targets.Sum(face=>face?.Count(v=>(v&15)==type)??0);
+            check(Hits(8)>0 && Hits(9)>0 && Hits(4)==0,"the active probe sees the body and isolated panel in world space");
+            IsolatedCeiling(0);
+            for(int i=0;i<=2*ProbeLattice.Schedule.Length && gpu.CubeView==null;i++)Draw();
+            check(Hits(8)==0 && Hits(9)==0 && gpu.CubeView!.Faces.All(f=>f==null || f.All(p=>p.X+p.Y+p.Z==0)) &&
+                gpu.CubeView.Slice.All(p=>p.X+p.Y+p.Z==0),"removing the pose and turning off the panel clears both probe images");
+            IsolatedCeiling(100);
+            for(int i=0;i<3*ProbeLattice.Schedule.Length;i++)Draw();
             // Repeat with a one-voxel wall between coarse centers, off the
             // boundaries of both the L0 grid and the four-pixel chart.
             gpu.SelectCube(0,new(.25f,.5f,.1f));

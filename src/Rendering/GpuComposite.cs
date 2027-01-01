@@ -41,7 +41,7 @@ internal sealed unsafe partial class ShadowDevice
     const uint Texture=0x0DE1,Color=0x8CE0,RGBA=0x1908;
     sealed class Image
     {
-        internal bool Half,Bytes;
+        internal bool Half;
         internal uint Id;
         internal int W,H;
     }
@@ -145,9 +145,9 @@ internal sealed unsafe partial class ShadowDevice
         if(image.W==w && image.H==h)return;
         image.W=w;image.H=h;
         ((delegate* unmanaged<uint,int,int,int,int,int,uint,uint,void*,void>)gl.Get("TexImage2D"))
-            (Texture,0,depth?0x8CAC:image.Bytes?0x8229:(image.Half || image==cursorFilm || image==cursorChart || image==cursorOdd || image==cursorEven || image==occlusionMap || image==spread || image==outgoing || image==nearBounce ||
+            (Texture,0,depth?0x8CAC:image==volumeSolids?0x822E:(image.Half || image==cursorFilm || image==cursorChart || image==cursorOdd || image==cursorEven || image==occlusionMap || image==spread || image==outgoing || image==nearBounce ||
                 image==intervalsA || image==intervalsB || image==resolved ||
-                image==scattered || image==directionsA || image==directionsB || image==resolvedDirection || image==nearDirection || image==ceilingMap || image==ceilingScratch || image==roomRoutes || image==roomReflect)?0x881A:0x8814,w,h,0,depth?Depth:image.Bytes?0x1903u:RGBA,image.Bytes?0x1401u:Float,null);
+                image==scattered || image==directionsA || image==directionsB || image==resolvedDirection || image==nearDirection || image==ceilingMap || image==ceilingScratch || image==roomRoutes || image==roomReflect)?0x881A:0x8814,w,h,0,depth?Depth:image==volumeSolids?0x1903u:RGBA,Float,null);
         CheckError();
     }
     void Complete()

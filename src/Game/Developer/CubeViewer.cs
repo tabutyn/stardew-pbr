@@ -154,12 +154,16 @@ internal sealed partial class DeveloperPanel
         int side=left+width/2+12,span=width/2-16;
         var v=c.Position;var avg=c.Slice[c.X+c.Width*c.Y];
         int a=top+Math.Max(0,(height-110)/2);
-        Label("Integrated light",side,a,span,Paper);
+        Label(gpu.CeilingOnly?"Ceiling only":"Integrated light",side,a,span,Paper);
         Label("Click a cell to move the probe",side,a+23,span,Quiet);
         Label($"Cell  {c.X+1}, {c.Y+1}, {c.Z+1}",side,a+51,span,Gold);
         Label($"World  {v.X:0.#}, {v.Y:0.#}, {v.Z:0.#}",side,a+74,span,Paper);
         Label($"RGB  {avg.X:0.000}  {avg.Y:0.000}  {avg.Z:0.000}",side,a+97,span,Mint);
-        if(height>=145)Label(c.Merged?$"L{c.Level} to L6, after blending":"*  In this distance range",side,a+121,span,Quiet);
+        if(height>=145)
+        {
+            string range=c.Level==6?"Far only. First hit shows closer surfaces":$"L{c.Level} through L6, after blending";
+            Label(c.Merged?range:"*  In this distance range",side,a+121,span,Quiet);
+        }
         top+=Math.Max(116,height)+9;
         string hint=enlarged<0?"Click a face to enlarge it":"Click to return to all faces";
         int count=enlarged<0?3:1,nrows=enlarged<0?2:1;

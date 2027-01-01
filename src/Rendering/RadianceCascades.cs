@@ -355,7 +355,6 @@ internal sealed unsafe partial class ShadowDevice
             attach(Framebuffer,0x8D00,Texture,0,0);
             ((delegate* unmanaged<uint,void>)gl.Get("Disable"))(0x0B71);
         }
-        bindTexture(Texture,frontChart.Depth.Id);
         // These bindings must be complete on GL 3.2 even outdoors.
         Unit(6);
         if(!roomReturn && data.World?.Frame.Indoors!=true){bindTexture(Texture,field.Id);return;}
@@ -508,6 +507,9 @@ internal sealed unsafe partial class ShadowDevice
         }
         bindTexture(Texture,outgoing.Id);
         use(intervalProgram);
+        // Probe lighting uses unit 12 for moving casters. Every interval pass
+        // needs the landscape depth again, including outdoor and repeat patches.
+        Unit(12);bindTexture(Texture,frontChart.Depth.Id);
         four(gridParams,geometry.W,geometry.H,data.Scale.ZScale,HalfDepth);
         four(patchParams,x,y,intervalsA.W,intervalsA.H);
         Unit(14);bindTexture(Texture,scattered.Id);
@@ -553,6 +555,7 @@ internal sealed unsafe partial class ShadowDevice
         Unit(14);bindTexture(Texture,resolvedDirection.Id);
         Unit(15);bindTexture(Texture,finishes.Id);
         use(probeProgram);
+        Unit(12);bindTexture(Texture,fixturePose.Samples.Id);
         if(roomReturn)BindWindows(data,probePanes);
     }
 }
