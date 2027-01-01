@@ -85,7 +85,7 @@ Open [AbandonedJojaMart](http://127.0.0.1:47831/#map=AbandonedJojaMart) on the h
 
 * For flooring, select **Floor #106** at (6, 10) and press **Model floor**. The drawing follows every matching level floor with that sheet, column count, ID and layer. Water, slopes, wall feet and split terrain keep their structural meshes.
 * For furniture or a map feature, open **Objects → New object**. Each map starts empty. Choose a layer and click static tiles. Change layers to add more, even at the same coordinate. Click a selected tile again or use its member button to remove it. Press **Start modeling** and name the object. Include the entire object when replacing an existing assembly. A drawing can contain up to 256 sprites in a 32 × 32 tile area.
-* **Repeat on this map** matches every complete translated copy of the same stamps and layers, useful for fence posts. A location-specific drawing takes precedence. Use **Edit tile group** to adjust membership. Changes to the bounding box preserve existing stencil positions.
+* **Repeat on this map** matches every complete translated copy of the same stamps and layers, useful for fence posts. A location-specific drawing takes precedence. Use **Change sprites** to adjust membership. Changes to the bounding box preserve existing stencil positions.
 
 A 16 × 16 sprite has **17 × 17 vertices**. Turn on **Grid** above either view. Two adjacent sprites in one drawing share a column or row, so a two-tile wide model has 33 × 17 vertices. Separately drawn floors at the same elevation share border heights when placed together. At a shared corner or edge the greatest absolute displacement wins, with ties going to the higher surface. A transparent pixel contributes no constraint.
 
