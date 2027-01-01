@@ -128,7 +128,7 @@ internal static class RoomChecks
         }
     }
 
-    internal static int Panels,Backings,LayeredPixels;
+    internal static int Panels,Backings,LayeredPixels,Ledges;
     // Test whichever triangle wins depth, including rooms without a
     // registered rim. Compare against native draw order independently.
     static void CheckPaint(Scene scene)
@@ -196,6 +196,38 @@ internal static class RoomChecks
         }
     }
 
+    // Some native maps stop Back at the foot of the wall, leaving
+    // only the lower panel in Buildings. Check the emitted geometry
+    // against the native gap rather than trusting its assigned role.
+    static void CheckLedges(Scene scene)
+    {
+        var tiles=scene.Frame.World.RoomTiles;
+        foreach(var ((x,y,layer),toe) in tiles)
+        {
+            if(layer!="Buildings" || !toe.Asset.Full || toe.Fixture!=null || toe.Trim!=null ||
+                tiles.ContainsKey((x,y,"Back")) ||
+                !tiles.TryGetValue((x,y-1,"Back"),out var wall) || wall.Course?.Bottom!=16*y ||
+                !tiles.TryGetValue((x,y-1,layer),out var lip) || lip.Fixture!=null || lip.Trim!=null)continue;
+            var a=lip.Asset;
+            if(a.Full || a.Glazed || a.Inset!=0 || toe.Asset.Key!=(a.Key with {Tile=a.Key.Tile+a.Key.Columns}))continue;
+            int rows=0;
+            for(int v=15;v>=0 && a.Upright.Hit(0,v,out _,out _);v--)rows++;
+            if(rows==0 || rows==16 || Enumerable.Range(0,256).Any(i=>
+                a.Upright.Hit(i%16,i/16,out _,out _)!=(i/16>=16-rows)))continue;
+            bool Meets(RoomPiece p,int at,int z)
+            {
+                var draw=RoomDraw.Select(scene,p);
+                var vertices=draw.Faces.SelectMany(f=>new[]{f.A,f.B,f.C}).Select(v=>v+draw.Offset);
+                return vertices.Any(v=>v.Y==16*y+at && v.Z==z);
+            }
+            if(lip.Fold==null || toe.Fold==null ||
+                !Meets(lip,0,rows) || !Meets(lip,rows,rows) ||
+                !Meets(toe,rows,rows) || !Meets(toe,16,0))
+                throw new InvalidDataException($"Lower panel does not reach floor at ({x},{y})");
+            Ledges++;
+        }
+    }
+
     internal static int Fitted,FixturePixels;
     static void CheckFixtures(Scene scene)
     {
@@ -236,6 +268,7 @@ internal static class RoomChecks
     {
         CheckPaint(scene);
         CheckTrim(scene,sheets);
+        CheckLedges(scene);
         CheckFixtures(scene);
         var frame=scene.Frame;
         foreach(var ((x,y),source) in frame.World.RoomFloorExtensions)

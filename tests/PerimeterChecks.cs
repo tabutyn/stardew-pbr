@@ -326,6 +326,15 @@ internal static class PerimeterChecks
 
     static void FoldedPanels(Action<bool,string> check)
     {
+        RoomSprite Board(int id)=>RoomSprite.Get(new("towninterior",32,id));
+        var ledge=RoomFold.Ledge(Board(80),Board(112))!;
+        var lip=ledge.Find(80)!.Solid;
+        var front=ledge.Find(112)!.Solid;
+        check(!lip.Hit(0,9,out _,out _) && lip.Hit(0,10,out float band,out _) && band==6 &&
+            front.Hit(0,0,out float top,out _) && top==band &&
+            front.Hit(15,15,out float foot,out _) && foot<=.5f &&
+            RoomFold.Ledge(Board(81),Board(113))==null && RoomFold.Ledge(Board(80),Board(113))==null,
+            "a full-width moulding continues to its toe without borrowing a corner or covering the transparent band");
         var stamp=RoomDrawing.For("towninterior",32)!.Single(t=>t.Tiles[0]==1025);
         var fold=stamp.Fold!;
         check(stamp.Complete((x,y,t)=>t==1025+x+y*32) &&

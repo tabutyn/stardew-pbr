@@ -408,6 +408,29 @@ internal sealed partial class InteriorBuilder
                 list.Add(new(asset,x,y,name,wall,trim,site?.Fixture,Fold:fold));
             }
         }
+        JoinLedges();
+    }
+
+    // The last upright course can have a second painted band across
+    // its foot. If the next cell has no Back of its own, seat both
+    // halves together. A normal panel over a floor stays in its course.
+    void JoinLedges()
+    {
+        foreach(var ((x,y),stack) in pieces)
+        {
+            if(floor.Contains((x,y)) || mounts.ContainsKey((x,y)) || borders.ContainsKey((x,y)) ||
+                !pieces.TryGetValue((x,y-1),out var upper) ||
+                !upper.Any(p=>p is {Layer:"Back",Standing:true} && p.Course?.Bottom==16*y))continue;
+            int i=stack.FindIndex(p=>p.Layer=="Buildings" && p.Role=="Surface");
+            int j=upper.FindIndex(p=>p.Layer=="Buildings" && p.Course?.Bottom==16*y && p.Role=="Wall");
+            if(i<0 || j<0)continue;
+            var lip=upper[j];
+            var toe=stack[i];
+            if(RoomFold.Ledge(lip.Asset,toe.Asset) is not { } shape)continue;
+            upper[j]=lip with {Course=null,Fold=shape.Find(lip.Asset.Key.Tile)};
+            stack[i]=toe with {Fold=shape.Find(toe.Asset.Key.Tile)};
+            feet[(x,y)]=(y+1)*16;
+        }
     }
 
     // The baseboard can sit a few pixels north of its tile edge.

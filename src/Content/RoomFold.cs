@@ -26,6 +26,34 @@ internal sealed class RoomFold
         }
     }
 
+    // A lower course beyond the wall seat can use a band on the
+    // preceding stamp as the start of a ledge. Only flat, full-width
+    // paint may form that turn. Do not bridge cutouts or door jambs.
+    static readonly Dictionary<RoomKey,RoomFold?> ledges=new();
+    internal static RoomFold? Ledge(RoomSprite lip,RoomSprite toe)
+    {
+        var key=lip.Key;
+        if(!toe.Full || toe.Key!=(key with {Tile=key.Tile+key.Columns}) ||
+            lip.Inset!=0 || lip.Full || lip.Glazed || toe.Glazed)return null;
+        lock(ledges)
+        {
+            if(ledges.TryGetValue(key,out var found))return found;
+            return ledges[key]=Read();
+        }
+        RoomFold? Read()
+        {
+            int start=0;
+            bool Ink(int x,int y)=>lip.Upright.Hit(x,y,out _,out _);
+            while(start<16 && !Ink(0,start))start++;
+            if(start==0 || start==16)return null;
+            for(int y=0;y<16;y++)
+            for(int x=0;x<16;x++)
+                if(Ink(x,y)!=(y>=start))return null;
+            return new(new RoomDrawing(Design.RoomWall,1,key.Tile,toe.Key.Tile),16,
+                new(0,start,32),new(16,start,32));
+        }
+    }
+
     internal Panel? Find(int tile)=>panels.GetValueOrDefault(tile);
 
     static Structure? Build(int left,int top,int thickness,Point[] profile)
