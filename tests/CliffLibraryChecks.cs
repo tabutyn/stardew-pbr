@@ -744,7 +744,7 @@ internal static class CliffLibraryChecks
             Array.Empty<Vector2>(),Tiles:tiles){Profiles=profiles,TerraceRise=rise,Reconstruction=Reconstruction.Game};
         var land=new Scene(frame).Terrain!;
         int i=(foot-30)*w+start;
-        check(land.PaintedReturnCell(i) && land.Corners(i).A<35 &&
+        check(land.GradedCourse(i) && land.ContributorAt(i)=="FitPaintedCliffReturns" && land.Corners(i).A<35 &&
             land.Height(i+9)==rise && !land.IsFace(i+9) && land.Height(i+16)==rise &&
             land.Corners(i).B==land.Corners(i+1).A &&
             land.Corners(i).D==land.Corners(i+w).A &&

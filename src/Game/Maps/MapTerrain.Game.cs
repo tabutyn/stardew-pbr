@@ -29,9 +29,6 @@ internal static partial class MapTerrain
             ForestLines.Matches((x,y)=>Stone(Cell(layer,x,y)));
     }
 
-    internal static TileInfo[] Read(GameLocation location,int width,int height,int originX,int originY,Action<string>? warn,out bool fixedTerraces,bool gorge=false)=>
-        ReadSprites(location,width,height,originX,originY,warn,out fixedTerraces,gorge,null);
-
     internal static TileInfo[] ReadSprites(GameLocation location,int width,int height,int originX,int originY,
         Action<string>? warn,out bool fixedTerraces,bool gorge,TerrainSpriteMap? sprites)
     {

@@ -850,9 +850,6 @@ internal sealed partial class Capture
         finally { detached=null; }
     }
 
-    public static Frame Take(GameLocation farm,bool live=false,Action<string>? warn=null)=>
-        RecordMap(farm,live,warn).Finish();
-
     static Capture RecordMap(GameLocation farm,bool live,Action<string>? warn)=>
         RecordWindow(farm,Window(farm),live,warn);
 
@@ -1356,7 +1353,6 @@ internal sealed partial class Capture
         }
         world.SummitCollar=paint;
     }
-
 
     void ReadRockPaint(uint[] rock,int tile,int x,int y)
     {

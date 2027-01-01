@@ -178,26 +178,6 @@ internal sealed partial class Terrain
         crossSlope.Remove(i);
     }
 
-    // A map survey can specify contacts and boundaries. It has no access
-    // to the output grids, material normals or shadow representation.
-    internal readonly struct SurveyWriter
-    {
-        readonly Terrain land;
-        readonly string name;
-        internal SurveyWriter(Terrain land,string name)=>(this.land,this.name)=(land,name);
-        internal TileInfo Tile(int x,int y)=>land.Tile(x,y);
-        internal bool Any(Func<TileInfo,bool> match)=>land.tiles.Any(match);
-        internal void Level(int x,int y,int z)=>land.SurveyLevel(x,y,z);
-        internal void Grade(int x,int y,BankCell cell)=>land.SurveyCell(x,y,cell,false,name);
-        internal void Incline(int i,float a,float b)=>land.SetStrip(i,a,b,6,name);
-        internal void Wall(int i,BankCell corners)=>land.SetRockCourseCell(i,corners,name);
-        internal void Wall(int i,RockSection left,RockSection right,int row,float datum=0)
-        {
-            var cell=RockSection.Join(left,right,row);
-            Wall(i,new BankCell(cell.A+datum,cell.B+datum,cell.C+datum,cell.D+datum));
-        }
-    }
-
     void SurveyLevel(int x,int y,int height,[CallerMemberName]string input="")=>
         SetPatch(y*w+x,new(height,height,height,height),0,input);
 
