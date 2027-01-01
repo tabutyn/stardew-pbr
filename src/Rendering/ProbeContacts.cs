@@ -504,12 +504,29 @@ internal sealed unsafe partial class ShadowDevice
     bool panelRelief,panelShadows;
     int gatheredCycle=-1,gatheredLayout=-1,gatheredHeight=-1,gatheredEpoch;
     WeakReference<ProbeSolids>? gatheredSource;
+    // A flickering fireplace changes the direct-light sum, but none of the
+    // visibility rays to the ceiling. Compare the active emitters in draw
+    // order, including additions/removals at the edge of a room.
+    internal static bool SamePanels(List<Emitter> prior,List<Emitter> next)
+    {
+        int i=0;
+        foreach(var panel in next)
+        {
+            if(!panel.Ceiling)continue;
+            while(i<prior.Count && !prior[i].Ceiling)i++;
+            if(i==prior.Count || prior[i++]!=panel)return false;
+        }
+        while(i<prior.Count)if(prior[i++].Ceiling)return false;
+        return true;
+    }
+
     bool LightPanels(GpuFrame data,SurfaceSheet sheet,bool local,ProbeSolids map)
     {
         if(!data.Fixtures.Any(e=>e.Ceiling))return false;
-        if(panelRevision==sheet.Revision && panelRelief==data.Settings.NormalMaps && panelShadows==data.Shadows)return true;
-        bool partial=local && panelRevision==sheet.Revision-1 && panelRelief==data.Settings.NormalMaps &&
-            panelShadows==data.Shadows && areaSites.H==sheet.Light.H;
+        bool compatible=panelRelief==data.Settings.NormalMaps && panelShadows==data.Shadows &&
+            areaSites.H==sheet.Light.H && SamePanels(previousFixtures,data.Fixtures);
+        if(compatible && panelRevision==sheet.Revision)return true;
+        bool partial=compatible && local && panelRevision==sheet.Revision-1;
         // Include one voxel on each side for cell traversal and receiver bias.
         V3("panelMin",partial?map.ChangedMin-new Vector3(2):Vector3.One);
         V3("panelMax",partial?map.ChangedMax+new Vector3(2):Vector3.Zero);
@@ -721,7 +738,6 @@ internal sealed unsafe partial class ShadowDevice
                 lo=Vector3.Min(lo,new(d.X-d.Z,d.Y-d.Z,-1e8f));
                 hi=Vector3.Max(hi,new(d.X+d.Z,d.Y+d.Z,1e8f));
             }
-            previousFixtures.Clear();previousFixtures.AddRange(data.Fixtures);
         }
         use(volumeProgram);
         BindSheet(sheet);
@@ -732,7 +748,11 @@ internal sealed unsafe partial class ShadowDevice
         var refreshed=pendingBlock;
         Receive(map,sheet.Light.W,sheet.Light.H,inputs.Indirect!=lastInputs.Indirect ||
             inputs.Relief!=lastInputs.Relief || inputs.Occlusion!=lastInputs.Occlusion,stagger);
-        bool panels=LightPanels(data,sheet,local && inputs.Lamps==lastInputs.Lamps,map);
+        bool panels=LightPanels(data,sheet,local,map);
+        if(directChanged)
+        {
+            previousFixtures.Clear();previousFixtures.AddRange(data.Fixtures);
+        }
         lastInputs=inputs;
         bool reuse=continued && !panels && !stagger && !ReturnPending && lo.X<=hi.X;
         if(reuse && refreshed is {} change && patches!=null)

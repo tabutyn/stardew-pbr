@@ -347,9 +347,20 @@ bool affectedPanel(vec3 site) {
     vec2 t=clamp((vec2(panelMin.z,panelMax.z)-site.z)/(panelInfo.y-site.z),0.,1.);
     for(int k=0;k<int(panelInfo.x);k++) {
         vec4 panel=SAMPLE(part,vec2(.5,(float(k)+.5)/panelInfo.x));
-        vec2 a=mix(site.xy,panel.xy,t.x), b=mix(site.xy,panel.xy,t.y);
-        float r=.5*panel.z*t.y;
-        if(all(lessThanEqual(min(a,b)-r,panelMax.xy)) && all(greaterThanEqual(max(a,b)+r,panelMin.xy)))return true;
+        // At height u the panel covers site.xy + u*(delta +/- halfSize).
+        // Both axes must overlap the swept caster at the SAME height.
+        // Four linear inequalities clip the valid interval. Retain any
+        // nearly parallel side rather than risk rejecting a grazing ray.
+        vec2 delta=panel.xy-site.xy;
+        vec4 slope=vec4(delta,-delta)-.5*panel.z;
+        vec4 limit=vec4(panelMax.xy-site.xy,site.xy-panelMin.xy)+.001;
+        if(any(greaterThan(min(slope*t.x,slope*t.y),limit)))continue;
+        vec4 hit=limit/mix(vec4(1.),slope,step(vec4(.0001),abs(slope)));
+        vec4 lo=mix(vec4(t.x),hit,step(vec4(.0001),-slope));
+        vec4 hi=mix(vec4(t.y),hit,step(vec4(.0001),slope));
+        float first=max(t.x,max(max(lo.x,lo.y),max(lo.z,lo.w)));
+        float last=min(t.y,min(min(hi.x,hi.y),min(hi.z,hi.w)));
+        if(first<=last+.00001)return true;
     }
     return false;
 }

@@ -33,6 +33,23 @@ West and east 95th percentile frame times fell from 49.12 and 62.30 ms to 40.41 
 
 A separate instrumented replay counted zero missed retained contacts over 658 moving frames and 204 stationary frames. The CPU suite compares prefetched strips and changed-zoom recovery with fresh construction. The hardware test reads back the same frozen surface field with and without cached visibility and compares the linear values before exposure. These targeted checks do not establish pixel identity for every scene.
 
+## Furnished farmhouse
+
+A GPU timestamp replay of the merged renderer at 9b9ab212 found a full ceiling shadow rebuild whenever a pose changed while the fireplace flickered. [Surface lighting](../../src/Rendering/ProbeContacts.cs) now keeps the last frame's fixtures until the panel pass has compared just the ceiling emitters. Hearth, cursor and other lamp changes still update direct lighting. The [panel shader](../../src/Rendering/VolumeShader.cs) clips the area light against the old and new caster bounds. Horizontal and vertical overlap in the floor plan must occur at a common height. Each surviving receiver still integrates the same emitter shape with the same shadow samples.
+
+On the GTX 1080, the private upgraded farmhouse had 15 furniture items, four ceiling panels and a hearth. Adaptive, 100% zoom, 07:30, aperture on, cursor off, one panel per room, 48 samples per panel. The test moved the farmer four game world pixels per rendered frame along a short horizontal path near the entry, then reversed. These are 16 matched movement frames (10–25) before the diagnostic switched modes, with identical recorded positions. The GPU times come from timestamp queries. The results describe this particular movement stress test.
+
+| Mean time | Original | Local invalidation and clipped cone |
+| --- | ---: | ---: |
+| Ceiling pass | 1,035.84 ms | 159.30 ms |
+| Remaining GPU work | 17.63 ms | 15.92 ms |
+| Frame | 1,057.18 ms | 178.66 ms |
+| FPS | 0.95 | 5.60 |
+
+The hardware checks compare each direct floor pixel after a move with a fresh visibility solve. Both the isolated ceiling test and the diagonal step with an added hearth passed. These checks cover the tested floor layouts only.
+
+There is still an expensive inner loop. A site affected by one panel repeats visibility for **all** panels. The next candidate is to cache static visibility per site side, panel and sample as separate bit masks, then update only the rays crossed by a moving object. Keep changes to power and color independent of static visibility. Invalidate on geometry, panel footprint, transmission or sample-pattern changes. Include both sides and the departing shadow. Compare direct light before exposure against a forced full solve, including thin walls, the bed, doors and windows. Bound resident memory and measure cold entry separately from steady movement.
+
 ## Adaptive measurements
 
 The bedroom run on the GTX 1080 at 07:30 used 4 × 4 base faces, 32 × 32 × 17 base nodes and five distance levels. The inspector was closed for frame timing. Across 422 frames the mean was 17.08 ms (58.53 FPS), the 95th percentile was 19.85 ms and the largest frame was 39.81 ms. The same startup and capture exclusions described below apply. The complete recording reached 434 local publications, 11 resident blocks and six global sweeps. The median reported sweep took 1.12 s elapsed and 194 ms of GPU trace time. Local updates, surface shading and all other rendering are outside that GPU timer. The probe GPU allocation peaked at 53.8 MiB, CPU surface storage at 12.7 MiB and process working set at 2,041 MiB.

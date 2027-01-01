@@ -336,6 +336,18 @@ internal static class ProbeChecks
         check(ShadowDevice.ReachesChange(new(10,10,90),-14,new(22,10,0),new(28,12,1)) &&
             !ShadowDevice.ReachesChange(new(10,10,0),14,new(26,26,0),new(30,30,1)),
             "swept casters invalidate nearby point and pickup lights but retain distant lights");
+        var overhead=new Emitter(new(48,36,66),Vector3.One,144){Ceiling=true};
+        var secondPanel=overhead with {Point=new(140,36,66)};
+        var hearth=new Emitter(new(23,87,12),Vector3.One,96){Hearth=true};
+        var sources=new List<Emitter>{overhead,hearth,secondPanel};
+        check(ShadowDevice.SamePanels(sources,new(){hearth with {Color=Vector3.UnitX},overhead,secondPanel}) &&
+              ShadowDevice.SamePanels(sources,new(){overhead,secondPanel}),
+            "flicker and removal of a hearth keep local ceiling shadows eligible for reuse");
+        check(!ShadowDevice.SamePanels(sources,new(){overhead}) &&
+              !ShadowDevice.SamePanels(new(){overhead},sources) &&
+              !ShadowDevice.SamePanels(sources,new(){overhead,secondPanel with {Color=Vector3.UnitX}}) &&
+              !ShadowDevice.SamePanels(sources,new(){overhead,overhead}),
+            "adding, removing, tinting or moving a ceiling panel invalidates its cached light");
         check(ShadowDevice.ReturnStage(false,false)==0 && ShadowDevice.ReturnStage(false,true)==12 &&
             ShadowDevice.ReturnStage(true,false)==13 && ShadowDevice.ReturnStage(true,true)==14,
             "local, edited and overlapping surface rows use one schedule");
@@ -1526,6 +1538,21 @@ internal static class ProbeChecks
             var rebuiltPanel=PanelFloor();
             check(!beforeMove.SequenceEqual(retainedPanel) && retainedPanel.SequenceEqual(rebuiltPanel),
                 "the moved ceiling shadow matches a full visibility rebuild at every floor pixel");
+            // The hearth changes at the same time as a small diagonal step.
+            // The ceiling pass may skip only rays outside the swept body.
+            var sideStep=new Cutout(123,90,18,27){IsFarmer=true};
+            for(int y=63;y<90;y++)for(int x=114;x<132;x++)sideStep.Paint(x,y,0xffff0000);
+            packet.Begin(testRoom,new[]{sideStep},w,h,default,noonOutside,default,Vector3.UnitZ,true);
+            Array.Copy(original,packet.Data,w*h);
+            packet.Fixtures.Add(new Emitter(new(48,124,12),new(1,.5f,.2f),72){Hearth=true});
+            var mixedLight=PanelFloor();
+            packet.Shadows=false;
+            Draw();
+            packet.Shadows=true;
+            check(!rebuiltPanel.SequenceEqual(mixedLight) && mixedLight.SequenceEqual(PanelFloor()),
+                "a diagonal step with a changing hearth matches full direct lighting at every floor pixel");
+            packet.Begin(testRoom,new[]{movedFarmer},w,h,default,noonOutside,default,Vector3.UnitZ,true);
+            Array.Copy(original,packet.Data,w*h);
             // A changed surface must light nearby floor sites before even one
             // whole-volume return finishes. Force a read of the actual atlas.
             gpu.RequestGrid(ProbeQuality.Adaptive);
