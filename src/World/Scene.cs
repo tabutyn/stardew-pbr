@@ -254,6 +254,7 @@ internal sealed class Cutout
 internal sealed class Scene
 {
     public readonly Frame Frame;
+    internal readonly RoomFinishes? RoomPaint;
     internal volatile Emitter[]? LiveEmitters;
     internal readonly Emitter[] WallLights=Array.Empty<Emitter>();
     internal IEnumerable<Emitter> FixedLights=>WallLights.Concat(Frame.World.CeilingCenters.SelectMany(CeilingPanel.Samples));
@@ -801,6 +802,8 @@ internal sealed class Scene
     internal Scene(Frame frame,Terrain? solvedTerrain,Scene? previous)
     {
         Frame = frame;
+        if(frame.World.RoomTrim.Count>0)
+            RoomPaint=previous?.Frame.World==frame.World?previous.RoomPaint:new RoomFinishes(frame);
         Windows=WindowLight.Read(frame);
         World=new(this);
         if(frame.Tiles!=null)Terrain=solvedTerrain??new Terrain(frame,frame.Tiles);

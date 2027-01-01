@@ -26,7 +26,9 @@ internal partial class Survey
         internal Terrain.RockPlacement[] Rocks {get;private set;}=Array.Empty<Terrain.RockPlacement>();
 
 
-        internal Preview(string path,int season,Dictionary<SpriteKey,TerrainRole> assignments,IReadOnlyDictionary<SpriteKey,SpriteTile.Piece> models)
+        readonly IReadOnlyDictionary<string,string> choices;
+        internal Preview(string path,int season,Dictionary<SpriteKey,TerrainRole> assignments,IReadOnlyDictionary<SpriteKey,SpriteTile.Piece> models,
+            IReadOnlyDictionary<string,string> choices)
         {
             var map=native=maps[path];
             w=map.DisplayWidth/4;
@@ -42,7 +44,7 @@ internal partial class Survey
                 mineIds=new ushort[w*h];
             }
             interior=caves==null && InteriorFrame.Applies(map,path[5..]);
-            Assignments=assignments;Models=models;
+            Assignments=assignments;Models=models;this.choices=choices;
             this.season=season;
             Landscape(map,path,this);
         }
@@ -105,7 +107,7 @@ internal partial class Survey
                 Seasonal("Maps/spring_outdoorsTileSheet") is {Width:400,Height:>=352} art)
                 frame.World.Rock=RockSurface.Atlas((x,y)=>BitConverter.ToUInt32(art.Bytes,(y*art.Width+x)*4));
             if(interior)frame=InteriorFrame.Build(native,name,frame,
-                sheet=>Seasonal(sheet)??sheets.GetValueOrDefault(sheet),ownership);
+                sheet=>Seasonal(sheet)??sheets.GetValueOrDefault(sheet),ownership,choices);
             Scene=new Scene(frame);
             Mesh=Camera.Prepare(Scene);
             if(interior)Room=InteriorFrame.Measure(Scene,Mesh);
@@ -240,11 +242,20 @@ internal partial class Survey
                 response.Headers["X-Triangles"]=selected.Faces.Length.ToString();
                 for(int i=0;i<pixels.Length;i++)
                 {
-                    pixels[i]=0xff292019u;
-                    if(camera.SurfaceAt(i%v.Width,i/v.Width) is not { } hit)continue;
+                    if(camera.SurfaceAt(i%v.Width,i/v.Width) is not { } hit)
+                    {
+                        pixels[i]=0xff292019u;
+                        continue;
+                    }
+                    // Preserve the material sampled on the actual vertical face.
+                    if(part.Trim is {Cutaway:false} rim && hit.Z<rim.Height-.001f)continue;
                     int u=(int)MathF.Floor(hit.X)-left;
                     int t=(int)MathF.Floor(hit.Y-hit.Z)-top;
-                    if(part.Trim is {Cutaway:false} trim)t+=trim.PaintShift;
+                    if(part.Trim is {Cutaway:false} trim)
+                    {
+                        t+=trim.PaintShift;
+                        if(trim.Timber is {Start:<0})t=Math.Max(0,t);
+                    }
                     if((uint)u>=16 || (uint)t>=16)
                     {
                         pixels[i]=OrbitArt.UnpaintedBuilding;
@@ -317,7 +328,7 @@ internal partial class Survey
                 var framed=new OrbitLens(v.Width,v.Height,center,new(v.AnchorX,v.AnchorY),
                     v.Zoom*Math.Min(1,21/diameter));
                 var single=new Camera(w,h,new(v.Yaw,v.Pitch),false,pixels,lens:framed,
-                    mesh:Mesh,paint:false,calibration:Reconstruction.Game){OnlyRoomSprite=draw};
+                    mesh:Mesh,paint:piece.Trim!=null,calibration:Reconstruction.Game){OnlyRoomSprite=draw};
                 single.Draw(Scene);
                 return single;
             }

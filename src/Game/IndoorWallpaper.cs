@@ -17,7 +17,7 @@ internal sealed partial class InteriorBuilder
 {
     internal InteriorBuilder(GameLocation location,MapBuildings sites):this(location.Map,sites,
         (location as DecoratableLocation)?.wallpaperTiles.ToDictionary(p=>p.Key,
-            p=>p.Value.Select(t=>new PaperCell((int)t.X,(int)t.Y,(int)t.Z)).ToArray()),infer:!LocalSky.Cave(location)){}
+            p=>p.Value.Select(t=>new PaperCell((int)t.X,(int)t.Y,(int)t.Z)).ToArray()),infer:!LocalSky.Cave(location),choices:Capture.Assignments.Choices){}
 
     internal IEnumerable<System.Numerics.Vector2> Centers(GameLocation location)
     {

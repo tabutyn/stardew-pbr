@@ -10,9 +10,12 @@ internal static class IndoorWall
     internal readonly record struct Span(int Left,int Top,int Right,int Bottom);
     internal enum Side { Front, Left, Right }
     internal readonly record struct Band(int Left,int Top,int Right,bool PaintedFace=false,int StraightOffset=0,int South=0);
-    internal readonly record struct Trim(int Height,bool Rear,bool Cutaway=false,Side Side=Side.Front,int GlassTile=-1,Band? Strip=null)
+    // Offset is measured in the floor plane from the source cell. Start
+    // selects a baked joint at a cutaway, in source pixels.
+    internal readonly record struct Board(int Offset,int Start,bool Panel);
+    internal readonly record struct Trim(int Height,bool Rear,bool Cutaway=false,Side Side=Side.Front,int GlassTile=-1,Band? Strip=null,Board? Timber=null)
     {
-        internal int PaintShift=>Rear?0:Height-(Strip?.South??GlassRoomArt.Setback(GlassTile));
+        internal int PaintShift=>Timber is { } b?Height-b.Offset:Rear?0:Height-(Strip?.South??GlassRoomArt.Setback(GlassTile));
     }
 
     internal enum Stamp { Empty, Floor, Block, Opening, Trim, Water }
@@ -96,8 +99,8 @@ internal static class IndoorWall
         Design.MapGlassRight or Design.MapScienceWalls or Design.MapSaloonWall or Design.MapMuseumBackWall or
         Design.MapMuseumDivider or Design.MapGuildLeftWall or Design.MapGuildRightWall;
 
-    // Only the front is painted by the game. The narrow cap and the
-    // reverse and end faces have no sampled artwork.
+    // Legacy building meshes lack native reverse paint. Room sprites
+    // use their own upright paint and the room finish on returns.
     internal static bool Unpainted(Vector3 normal)=>normal.Y<-.5f || MathF.Abs(normal.X)>.5f || normal.Z>.5f;
 
     internal static bool TrimTile(int id)=>id is 9 or 10 or 11 or 64 or 68 or 96 or 130 or >=160 and <=167;

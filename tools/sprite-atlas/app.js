@@ -41,8 +41,8 @@ function prep(M){
 /*ORBIT*/
 function role(k,M=m){
  let l=Math.floor(k/M.N);let r=M.r[l][k%M.N],f=tile(k,M);
- if(M.roomRoles&&r)return r;
- const assigned=orbit.role(f,M,l);
+ const assigned=orbit.role(f,M,l,k);
+ if(M.roomRoles&&r)return assigned??r;
  if(assigned!=null)return assigned;
  if(f.kind==='Flight'||f.r==='Stairs')return 4;
  if(r)return r;
@@ -66,7 +66,9 @@ function paintTile(g,k,x,y,M=m,z=16,se=season){
 function topTile(ks,M=m,u,v){
  for(let j=ks.length-1;j>=0;j--){
   const f=tile(ks[j],M);
-  if(!f.empty&&(u==null||image(getArt(f))?.rgba[4*(v*16+u)+3]))return ks[j]
+  // A translucent shadow on Front must not take a wallpaper or floor pick.
+  if(M.interior&&ks.length>1&&labels[role(ks[j],M)]==='Overlay')continue;
+  if(!f.empty&&(u==null||image(getArt(f))?.rgba[4*(v*16+u)+3]>=(M.interior?128:1)))return ks[j]
  }
  return u==null?ks.at(-1):topTile(ks,M)
 }
@@ -231,6 +233,7 @@ function list(){
  for(let i=start;i<end;i++){
  let e=shown[i],b=document.createElement('button');b.style.top=58*i+'px';if(sel===e)b.className='active';
  b.title=tab?e.t+' · '+e.sub:e.t;
+ if(!tab&&m.interior)b.title=F[e.f].a+' · '+layerName(lname(e.k));
  if(!tab)b.innerHTML='<canvas width="40" height="40" class="tile"></canvas><span class="idtxt grow">#'+F[e.f].i+'</span><span class="rolename"><i class="dot" style="background:'+colors[labels.indexOf(e.cat)]+'"></i>'+esc(e.cat)+'</span>';
  else b.innerHTML='<canvas width="40" height="40" class="tile"></canvas><span class="grow cut">'+esc(e.t)+'<small class="cut">'+esc(e.sub)+'</small></span><span class="sub">'+esc(audit(e)?.length??e.count)+'</span>';
  fitImg(b.firstChild,(tab===1&&sourceFrame(e.g.a))||artFor(e));b.onclick=()=>chooseEntry(e,true);box.appendChild(b)
@@ -282,7 +285,7 @@ function updateItems(){
  if(tab===0){
  let lookup=new Map;
  for(let p=0;p<m.N;p++)for(let k of keys(p)){
- let f=tile(k),r=role(k),id=m.layers[Math.floor(k/m.N)][p],key=id+'|'+r;
+ let f=tile(k),r=role(k),id=m.layers[Math.floor(k/m.N)][p],key=id+'|'+r+(m.interior&&labels[r]==='Surface'?'|'+lname(k):'');
  if(!lookup.has(key))lookup.set(key,{f:id,k,p,sites:[],t:'#'+f.i+'  ·  '+labels[r],cat:labels[r],sub:'',search:''});
  lookup.get(key).sites.push(k);
  }
@@ -423,7 +426,8 @@ function locations(){
 function inspect(){
  locations();
  let f=F[sel.f],k=sel.k,r=role(k);
- $('aside').innerHTML='<section class="row tileTitle">'+thumb('hero',64)+'<h2>#'+f.i+' · '+esc(labels[r])+'</h2></section>'+
+ $('aside').innerHTML='<section class="row tileTitle">'+thumb('hero',64)+'<div class="grow"><h2>#'+f.i+' · '+esc(labels[r])+'</h2>'+
+ (m.interior?'<small id="roomSource">'+esc(f.a)+' · '+esc(layerName(lname(k)))+'</small>':'')+'</div></section>'+
  '<section class="stack preview"><canvas id="context" width="352" height="352" aria-label="Selected tile and its neighbors"></canvas><div class="row tight"><button id="prev" aria-label="Previous location">‹</button><select id="place" aria-label="Location" class="grow"></select><button id="next" aria-label="Next location">›</button></div><div id="other" class="row" hidden><button id="jump" class="mini grow">Open here ↗</button></div></section>'+
  '<section id="wirepanel" class="wirepanel"></section>';
  fitImg($('hero'),artFor(sel));
@@ -451,6 +455,10 @@ function hit(i){
    else{g.fillStyle='#12271d38';g.fillRect(X,Y,32,32)}
  }
  border(g,160,160,32,32,'#ffe471');
+ if($('roomSource')){
+   $('roomSource').textContent=f.a+' · '+layerName(lname(k,M));
+   orbit.roomSelection(M,k,f,a.animated)
+ }
  showTerrain(f,M,k);
 }
 const layerColor={Buildings:'#ffbd55',Front:'#56dccc',Front2:'#66cbfa',AlwaysFront:'#b999ff',AlwaysFront2:'#ff8bb9'};

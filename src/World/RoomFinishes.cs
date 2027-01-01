@@ -1,0 +1,103 @@
+using System.Numerics;
+
+namespace StardewPBR;
+
+// The walls facing away from the game camera have no source texels of
+// their own. Bind an unlit material from the room-facing stack, keeping
+// the cutout, normal and triangle owner of the receiving sprite intact.
+internal sealed class RoomFinishes
+{
+    readonly record struct Strip(int X,int Foot,int Height,uint[] Pixels);
+    readonly Dictionary<int,Strip> finishes=new();
+    readonly Dictionary<int,Cutout[]> coats=new();
+
+    // Coincident planes retain their source meshes. Both depth winners
+    // use the same native layer order, including holes in the upper art.
+    internal uint Face(int id,int x,int y)
+    {
+        if(coats.TryGetValue(id,out var layers))
+            foreach(var layer in layers)
+                if(layer.Pixel(x,y) is uint ink && ink!=0)return ink;
+        return 0;
+    }
+
+    readonly Frame frame;
+    internal RoomFinishes(Frame frame)
+    {
+        var world=frame.World;
+        var strips=new List<Strip>();
+        var walls=world.RoomParts.Where(e=>e.Value.Standing && !e.Value.Asset.Glazed && world.Paint.ContainsKey(e.Key));
+        foreach(var stack in walls.GroupBy(e=>(e.Value.X,e.Value.Y,e.Value.Course!.Value.Bottom)))
+        {
+            if(stack.Count()<2)continue;
+            var layers=stack.OrderByDescending(e=>e.Value.Layer.StartsWith("AlwaysFront"))
+                .ThenByDescending(e=>e.Value.Layer,StringComparer.Ordinal)
+                .Select(e=>world.Paint[e.Key]).ToArray();
+            foreach(var e in stack)coats[e.Key]=layers;
+        }
+        foreach(var group in walls.GroupBy(e=>(e.Value.X,e.Value.Course!.Value.Bottom)))
+        {
+            // Use the base wallpaper before frames or other wall decorations.
+            var parts=group.OrderByDescending(e=>e.Value.Asset.Key.Paper).ToArray();
+            int height=group.Key.Bottom-16*parts.Min(e=>e.Value.Y);
+            if(height<=0 || height>255)continue;
+            var pixels=new uint[height*16];
+            foreach(var (id,part) in parts)
+            {
+                var ink=world.Paint[id];
+                for(int row=0;row<16;row++)
+                {
+                    int z=group.Key.Bottom-part.Y*16-row-1;
+                    if((uint)z>=height)continue;
+                    for(int x=0;x<16;x++)
+                    {
+                        uint color=ink.Pixel(ink.Left+x,ink.Y-16+row);
+                        if(color>>24>=128 && (color&0xffffff)>0 && pixels[z*16+x]==0)pixels[z*16+x]=color;
+                    }
+                }
+            }
+            if(pixels.Any(c=>c!=0))strips.Add(new(group.Key.X,group.Key.Bottom,height,pixels));
+        }
+        foreach(var (id,trim) in world.RoomTrim)
+        {
+            if(trim.GlassTile>=0 || trim.Cutaway || !world.RoomParts.TryGetValue(id,out var part))continue;
+            int x=part.X+(trim.Side==IndoorWall.Side.Left?1:trim.Side==IndoorWall.Side.Right?-1:0);
+            int seat=16*(part.Y+1)+trim.Height-trim.PaintShift;
+            int best=int.MaxValue;
+            foreach(var strip in strips)
+            {
+                int score=32*Math.Abs(strip.X-x)+Math.Abs(strip.Foot-seat)+4*Math.Abs(strip.Height-trim.Height);
+                if(score>=best)continue;
+                finishes[id]=strip;
+                best=score;
+            }
+        }
+        this.frame=frame;
+    }
+
+    internal uint Sample(int owner,Vector3 point,Vector3 normal)
+    {
+        int u=(int)MathF.Floor(MathF.Abs(normal.X)>.5f?point.Y+frame.Area.Y:point.X+frame.Area.X)&15;
+        int z=(int)MathF.Floor(point.Z);
+        if(finishes.TryGetValue(owner,out var strip))
+        {
+            int row=Math.Clamp(z,0,strip.Height-1)*16;
+            for(int offset=0;offset<16;offset++)
+            {
+                uint color=strip.Pixels[row+((u+offset)&15)];
+                if(color!=0)return color;
+            }
+        }
+        // An isolated renovation fragment may have no painted wall at all.
+        // In that case keep the finish of its own wooden edge.
+        if(frame.World.Paint.TryGetValue(owner,out var edge))
+        {
+            for(int i=0;i<256;i++)
+            {
+                uint c=edge.Pixel(edge.Left+((u+i)&15),edge.Y-1-((z+i/16)&15));
+                if(c>>24>=128 && (c&255)>12)return c;
+            }
+        }
+        return 0;
+    }
+}

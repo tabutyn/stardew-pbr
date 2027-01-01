@@ -39,7 +39,8 @@ internal partial class Survey
                 var assignments=SpriteAssignments.Bind(v.Changes);
                 scene=null;
                 camera=null;
-                scene=new Preview(path,v.Season,assignments,v.Draft?.Compile()??sculpts.Models);
+                scene=new Preview(path,v.Season,assignments,v.Draft?.Compile()??sculpts.Models,v.Changes);
+                response.Headers["X-Build-Ms"]=watch.ElapsedMilliseconds.ToString();
                 signature=next;
                 build++;
                 Console.WriteLine($"Built {path} #{build} in {watch.ElapsedMilliseconds} ms, {scene.Mesh.Ground.Count} patches");

@@ -118,6 +118,29 @@ internal static class PerimeterChecks
         check(timber.Caps[(0,6)].Trim.Height==48 && timber.Faces[(1,3)].Bottom==64 &&
             timber.Caps[(5,0)].Trim.Rear && timber.Caps[(9,2)].Trim.Cutaway,
             "shed headers and Buildings-only sides keep a full wall even when a cabinet hides the first lower row");
+        // Two headers turn into a divider. The panel has three rows of
+        // contact shadow. The trim and the wall move as one assembly.
+        int Divider(int x,int y)=>y switch {
+            0=>x==2?11:x==3?9:10,
+            >=1 and <=4=>x==2?68:x==3?64:-1,
+            5=>x==2?193:x==3?194:-1,
+            _=>-1
+        };
+        bool Paper(int x,int y)=>x is 2 or 3?y is >=6 and <=8:y is >=1 and <=3;
+        var divider=Read(Family.Timber,6,10,Divider,(_,_)=>-1,Paper);
+        divider.SeatTimber(3,Paper);
+        check(Enumerable.Range(0,6).All(y=>new[]{2,3}.All(x=>
+            divider.Caps[(x,y)].Trim is {Height:45,Cutaway:false,Timber:{Offset:45}})),
+            "both returns share the cap height and depth through a recessed wall");
+        var elbow=divider.Caps[(2,5)].Trim;
+        var cornerModel=RoomSprite.Get(new("towninterior",32,193)).Return(elbow);
+        check(elbow.Timber is {Panel:true} &&
+            cornerModel.WorldFaces.All(f=>f.A.Z is 0 or 45) &&
+            cornerModel.WorldFaces.Where(f=>f.Normal==Vector3.UnitZ).Sum(f=>Vector3.Cross(f.B-f.A,f.C-f.A).Length()/2)==214,
+            "the L-shaped timber corner covers exactly its painted band and leaves the black core empty");
+        var custom=RoomSprite.Get(new("towninterior",32,193)).Return(elbow with {Height=99});
+        check(custom.Faces.Length>0 && custom.WorldFaces.Length==0,
+            "an unknown custom height preserves the source cap without inventing a wall");
         var stone=Read(Family.Stone,8,10,(x,y)=>y==0?2132:x==0?2163:-1,
             (x,y)=>y==3?2160:y<3?2159:-1,(_,_)=>false);
         check(stone.Caps[(0,5)].Trim.Height==48 && stone.Faces[(4,2)].Bottom==64,

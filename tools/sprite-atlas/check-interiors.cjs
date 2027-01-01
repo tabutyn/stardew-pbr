@@ -18,6 +18,21 @@ async function check(){
     for(const k of ['Walls','Trim','Fixtures','Triangles','Patches','Geometry'])
       assert.equal(String(room[k]),row[k],row.Map+' '+k);
   }
+  // Exercise the game assignment parser and force a fresh published room.
+  // Request-local choices leave the user's saved role edits untouched.
+  async function house(changes){
+    const r=await fetch(origin+'/render',{method:'POST',headers:{Origin:origin,'Content-Type':'application/json'},
+      body:JSON.stringify({map:'FarmHouse1',season:0,changes,width:32,height:32,x:304,y:96,
+        anchorX:16,anchorY:16,zoom:1,pitch:30,yaw:31})});
+    assert.equal(r.status,200);
+    await r.arrayBuffer();
+    return JSON.parse(r.headers.get('X-Room'))
+  }
+  const native=await house({});
+  const edited=await house({'room/32/Buildings/towninterior#1':'Wall'});
+  assert.ok(edited.Walls>native.Walls&&edited.Geometry!==native.Geometry,'a Surface edit must change the published room');
+  assert.deepEqual(await house({}),native,'clearing a wall correction must restore the same geometry');
+  console.log('PASS room role edit and restore');
   console.log('PASS '+rows.length+' Atlas rooms and fragments match WorldAudit');
 }
 check().catch(e=>{console.error(e);process.exitCode=1});

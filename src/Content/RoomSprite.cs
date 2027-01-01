@@ -9,6 +9,10 @@ namespace StardewPBR;
 internal readonly record struct RoomKey(string Sheet,int Columns,int Tile)
 {
     internal bool Paper=>Sheet=="walls_and_floors" && Columns==16 && Tile<336;
+    // The timber end panels replace the last wallpaper row on Buildings.
+    internal bool PanelFoot=>Sheet=="farmhouse_tiles" && Columns==12 && Tile is 204 or 205 or 206;
+    internal bool Skirt=>Paper && Tile%48>=32 || PanelFoot;
+    internal string Assignment(string layer)=>$"room/{Columns}/{layer}/{this}";
     internal bool Flooring=>Sheet=="walls_and_floors" && Columns==16 && Tile>=336;
     public override string ToString()=>Sheet+"#"+Tile;
 }
@@ -40,7 +44,8 @@ internal sealed class RoomSprite
     internal static IEnumerable<RoomSprite> All=>assets.Value.Values;
     internal static RoomSprite? Find(RoomKey key)=>assets.Value.GetValueOrDefault(key);
     internal static RoomSprite Get(RoomKey key)=>Find(key)??throw new InvalidDataException($"Unbaked interior source {key}");
-    internal const int Version=3;
+    internal const int Version=4;
+    readonly Dictionary<(int Height,Board Socket),Facet[]> timber=new();
     static readonly Dictionary<Trim,(int Back,int Front,Facet[] Faces)> returns=new();
 
     // Bind a pre-baked join to its own source once. Placement, straight
@@ -64,6 +69,11 @@ internal sealed class RoomSprite
         // every non-cutaway cap with an absent physical mesh.
         var (back,front,solid)=!trim.Cutaway && returns.TryGetValue(trim,out var part)
             ?part:(16,0,Array.Empty<Facet>());
+        if(trim.Timber is { } board)
+        {
+            solid=timber.GetValueOrDefault((trim.Height,board))??Array.Empty<Facet>();
+            back=16;front=board.Offset;
+        }
         var p=new Vector3(0,trim.Height,trim.Height);
         var paint=Faces.Select(f=>new Facet(f.A+p,f.B+p,f.C+p,f.Normal)).ToArray();
         var result=new Structure(paint,16,16,back,forwardDepth:front,physicalFaces:solid);
@@ -100,6 +110,17 @@ internal sealed class RoomSprite
             Vector3 V()=>new(reader.ReadSingle(),reader.ReadSingle(),reader.ReadSingle());
             for(int j=0;j<faces.Length;j++)faces[j]=new(V(),V(),V(),V());
             returns.Add(new(height,rear,Side:side,GlassTile:glass,Strip:band),(back,front,faces));
+        }
+        int boards=reader.ReadInt32();
+        for(int i=0;i<boards;i++)
+        {
+            var key=new RoomKey(reader.ReadString(),reader.ReadInt32(),reader.ReadInt32());
+            int height=reader.ReadByte();
+            var socket=new Board(reader.ReadByte(),reader.ReadSByte(),reader.ReadBoolean());
+            var faces=new Facet[reader.ReadUInt16()];
+            Vector3 Point()=>new(reader.ReadSByte(),reader.ReadSByte(),reader.ReadSByte());
+            for(int j=0;j<faces.Length;j++)faces[j]=new(Point(),Point(),Point(),Point());
+            result[key].timber.Add((height,socket),faces);
         }
         return result;
     }

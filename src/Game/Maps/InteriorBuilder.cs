@@ -21,7 +21,7 @@ internal sealed partial class InteriorBuilder
 
     internal readonly record struct PaperCell(int X,int Y,int Z);
     internal InteriorBuilder(xTile.Map map,MapBuildings sites,
-        Dictionary<string,PaperCell[]>? wallpaper=null,bool infer=true)
+        Dictionary<string,PaperCell[]>? wallpaper=null,bool infer=true,IReadOnlyDictionary<string,string>? choices=null)
     {
         bool greenhouse=sites.GlassRoom;
         var groups=wallpaper??new();
@@ -56,8 +56,15 @@ internal sealed partial class InteriorBuilder
             return id<0 && atlas==town && Index(back,x,y)==2?2:id;
         }
         var layers=new[]{buildings,back};
+        bool Panel(int x,int y)=>buildings!=null && (uint)x<buildings.LayerWidth && (uint)y<buildings.LayerHeight &&
+            buildings.Tiles[x,y] is { } t && homeSheets.Contains(t.TileSheet) &&
+            new RoomKey("farmhouse_tiles",12,t.TileIndex).PanelFoot;
+        bool UnderTimber(int x,int y)=>town.Count>0 && animal.Count==0 &&
+            Index(front,x,y) is 9 or 10 or 11 or 64 or 68 or 193 or 194 or 2152 or 2153;
         bool Paper(int x,int y)
         {
+            if(UnderTimber(x,y))return false;
+            if(Panel(x,y))return true;
             foreach(var layer in layers)
                 if(layer!=null && (uint)x<layer.LayerWidth && (uint)y<layer.LayerHeight && layer.Tiles[x,y] is { } tile &&
                     tile.TileIndex<336 && paperSheets.Contains(tile.TileSheet))return true;
@@ -76,10 +83,12 @@ internal sealed partial class InteriorBuilder
         }
         bool conventional=timber && Enumerable.Range(0,height).Any(y=>
             Enumerable.Range(0,width).Any(x=>Course(x,y) && (Course(x+1,y) || Course(x-1,y))));
+        bool timberRim=false;
         if(!greenhouse && (animal.Count>0 || paperSheets.Count>0 || Index(front,0,0)==2131 || conventional))
         {
             var family=animal.Count>0?RoomPerimeter.Family.Animal:Index(front,0,0)==2131
                 ?RoomPerimeter.Family.Stone:RoomPerimeter.Family.Timber;
+            timberRim=family==RoomPerimeter.Family.Timber && paperSheets.Count>0;
             Perimeter=RoomPerimeter.Read(family,width,height,(x,y)=>Index(front,x,y),Lower,Paper,conventional);
         }
         // Wallpaper can be split across Back and Buildings. A native set has
@@ -100,6 +109,18 @@ internal sealed partial class InteriorBuilder
             }
             groups.Add("paper",inferred.ToArray());
         }
+        // Renovation metadata can end above a fixed wooden panel because
+        // only its upper two courses accept replacement wallpaper.
+        if(homeSheets.Count>0)
+        {
+            var registered=groups.Values.SelectMany(g=>g).Select(t=>(t.X,t.Y)).ToHashSet();
+            foreach(var (name,tiles) in groups.ToArray())
+            {
+                var extra=tiles.Where(t=>t.Z==1 && Panel(t.X,t.Y+1) && registered.Add((t.X,t.Y+1)))
+                    .Select(t=>new PaperCell(t.X,t.Y+1,2)).ToArray();
+                if(extra.Length>0)groups[name]=tiles.Concat(extra).ToArray();
+            }
+        }
         // The full course and its rim share the same physical height.
         // Keep the native tile rows intact for identifying the layer stack.
         int inset=0;
@@ -108,13 +129,12 @@ internal sealed partial class InteriorBuilder
         foreach(var layer in layers)
         {
             if(layer==null || (uint)t.X>=layer.LayerWidth || (uint)t.Y>=layer.LayerHeight ||
-                layer.Tiles[t.X,t.Y] is not { } tile || !paperSheets.Contains(tile.TileSheet))continue;
-            var key=new RoomKey("walls_and_floors",tile.TileSheet.SheetWidth,tile.TileIndex);
-            if(key.Paper)inset=Math.Max(inset,RoomSprite.Find(key)?.Inset??0);
+                layer.Tiles[t.X,t.Y] is not { } tile)continue;
+            var key=new RoomKey(IndoorWall.AtlasKey(tile.TileSheet.ImageSource),tile.TileSheet.SheetWidth,tile.TileIndex);
+            if(key.Skirt)inset=Math.Max(inset,RoomSprite.Find(key)?.Inset??0);
         }
-        if(Perimeter!=null && inset>0)
-            foreach(var (xy,band) in Perimeter.Caps.ToArray())
-                Perimeter.Caps[xy]=(band.Tile,band.Trim with {Height=band.Trim.Height-inset});
+        if(timberRim)
+            Perimeter?.SeatTimber(inset,Paper);
         var columns=new List<IndoorWall.Column>();
         foreach(var (name,tiles) in groups)
         {
@@ -157,7 +177,7 @@ internal sealed partial class InteriorBuilder
             foreach(var ((x,y),span) in Perimeter.Faces)Register(x,y,span);
         foreach(var (name,tiles) in groups)
         foreach(var tile in tiles)
-            if(!mounts.ContainsKey((tile.X,tile.Y)) && spans.TryGetValue((name,tile.X,tile.Y-tile.Z),out var wall))
+            if(!UnderTimber(tile.X,tile.Y) && !mounts.ContainsKey((tile.X,tile.Y)) && spans.TryGetValue((name,tile.X,tile.Y-tile.Z),out var wall))
                 Register(tile.X,tile.Y,wall);
         if(groups.Count==0)
             foreach(var column in columns)
@@ -167,14 +187,17 @@ internal sealed partial class InteriorBuilder
         {
             int foot=span.Bottom;
             int bottom=foot/16-1;
-            if((uint)bottom<height && (uint)x<width && Paper(x,bottom))
+            if(Perimeter!=null && Perimeter.Caps.TryGetValue((x,span.Top/16-1),out var support) &&
+                support.Trim is {Timber:{Panel:true}} cap && cap.Height<=span.Bottom-span.Top)
+                foot=span.Top+cap.Height;
+            else if((uint)bottom<height && (uint)x<width && Paper(x,bottom))
             {
                 foreach(var row in layers)
                 {
                     if(row==null || x>=row.LayerWidth || bottom>=row.LayerHeight ||
-                        row.Tiles[x,bottom] is not { } toe || !paperSheets.Contains(toe.TileSheet))continue;
-                    var key=new RoomKey("walls_and_floors",toe.TileSheet.SheetWidth,toe.TileIndex);
-                    if(key.Paper)foot=Math.Min(foot,span.Bottom-(RoomSprite.Find(key)?.Inset??0));
+                        row.Tiles[x,bottom] is not { } toe)continue;
+                    var key=new RoomKey(IndoorWall.AtlasKey(toe.TileSheet.ImageSource),toe.TileSheet.SheetWidth,toe.TileIndex);
+                    if(key.Skirt)foot=Math.Min(foot,span.Bottom-(RoomSprite.Find(key)?.Inset??0));
                 }
             }
             mounts.TryAdd((x,y),span with {Bottom=foot});
@@ -300,6 +323,15 @@ internal sealed partial class InteriorBuilder
                 }
                 if(asset.Faces.Length==0)trim=null;
                 if(site!=null && !AnimalRoomArt.Trough(site.Value.Design))wall=null;
+                if(wall==null && trim==null && site==null && name!="Back" && asset.Faces.Length>0 &&
+                    choices is {Count:>0} && choices.GetValueOrDefault(key.Assignment(name))=="Wall")
+                {
+                    // A correction changes the placement of this source only.
+                    // Prefer the existing course, otherwise stand on its own foot.
+                    int end=(y+1)*16-asset.Inset;
+                    wall=mounts.GetValueOrDefault((x,y),new(x*16,y*16,x*16+16,end));
+                    mounts.TryAdd((x,y),wall.Value);
+                }
                 if(wall!=null && asset.Faces.Length>0)
                     feet[(x,y)]=wall.Value.Bottom;
                 if(!pieces.TryGetValue((x,y),out var list))pieces[(x,y)]=list=new();
@@ -381,18 +413,23 @@ internal sealed partial class InteriorBuilder
         return cell is { } match?(match.Cap?borders[(x,y)]:null,true):default;
     }
 
-    internal RoomPiece? Match(string sheet,int x,int y,float u,float v)
+    internal RoomPiece? Match(string sheet,int x,int y,float u,float v,string? layer=null)
     {
         if(!pieces.TryGetValue((x,y),out var list) || u<0 || v<0 ||
             MathF.Abs(u/16-MathF.Round(u/16))>.001f || MathF.Abs(v/16-MathF.Round(v/16))>.001f)return null;
         string name=IndoorWall.AtlasKey(sheet);
+        RoomPiece? fallback=null;
         foreach(var piece in list)
         {
             var key=piece.Asset.Key;
-            if(key.Sheet==name && key.Tile==(int)MathF.Round(u/16)+key.Columns*(int)MathF.Round(v/16))
-                return piece;
+            if(key.Sheet!=name || key.Tile!=(int)MathF.Round(u/16)+key.Columns*(int)MathF.Round(v/16))continue;
+            if(layer!=null && piece.Layer!=layer)continue;
+            // Raw sprite draws have no layer name. Prefer the physical
+            // owner over an identical background draw at the same cell.
+            if(piece.Standing || piece.Trim!=null)return piece;
+            fallback??=piece;
         }
-        return null;
+        return fallback;
     }
 
     static Cell? Find(List<Cell> list,string sheet,float u,float v)

@@ -30,6 +30,10 @@ Coverage is still incomplete for physical surfaces hidden by opaque foregrounds.
 
 [InteriorBuilder](src/Game/Maps/InteriorBuilder.cs) reads the ordered layers and wallpaper groups before clipping a view. Connected courses supply a common position for the tiles and anchors for furniture. An upright tile uses a rigid quarter turn of its own source mesh. At a wallpaper foot the last solid row fixes the contact with the floor. Trim uses its own paint and a baked join for the physical return. An unsupported custom join retains the painted cap. The stock audit fails on a missing physical return unless the trim is a cutaway.
 
+For wallpapered timber rooms, the painted trim defines the plan. The offline bake follows each source band around the corners and omits the black matte. [RoomPerimeter](src/World/RoomPerimeter.cs) joins the caps before placing wall panels. A rear header, the sides of a partition and its end share a height. Where a return reaches the near sill, the first visible rail meets the rear corner after the cutaway. The inside edge seats the upright panels. Baseboard shadows remain on the floor.
+
+[RoomFinishes](src/World/RoomFinishes.cs) binds hidden faces to nearby painted wall columns. It samples unlit color in wall coordinates so the trim keeps its own triangles, surface normals and ownership. A fragment without usable wall paint falls back to its trim. Coplanar wall layers use native paint order. The hosted Atlas and game read optional Surface to Wall corrections from the shared role snapshot, keyed by sheet, sheet width, source ID and layer.
+
 [MapBuildings](src/Game/Maps/MapBuildings.cs) supplies room registrations and connected furnishings. A fixture such as a counter keeps its object body. Its source tiles retain separate paint meshes. [InteriorFrame](tools/InteriorFrame.cs) replays installed stamps through the same placement and scene code used by the mod. The hosted Atlas isolates the selected source mesh and renders the assembled room with the survey camera. See the [interior scan](tools/world-audit/README.md#checking-installed-interiors) for verification.
 
 ## Terrain roles

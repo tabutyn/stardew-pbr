@@ -57,7 +57,7 @@ internal static class RoomBake
                 }
                 // Wallpaper feet end at the last solid row. Shadows below
                 // it remain in the native color composite on the floor.
-                int inset=key.Paper && key.Tile%48>=32?16-bottom:0;
+                int inset=key.Skirt?16-bottom:0;
                 var vertices=new List<byte>();
                 void Point(int x,int y){vertices.Add((byte)x);vertices.Add((byte)y);}
                 for(int y=0;y<16;y++)
@@ -77,9 +77,119 @@ internal static class RoomBake
                 writer.Write((ushort)(vertices.Count/7));writer.Write(vertices.ToArray());
             }
             WriteReturns(writer);
+            WriteBoards(writer,keys,sheets);
         }
         File.WriteAllBytes(path,stream.ToArray());
         Console.WriteLine($"Baked {keys.Count} interior sprites");
+    }
+
+    // Extract each timber footprint from its own painted band. The opaque
+    // black matte is background, including the space inside a U-turn.
+    // Only the exposed contour gets side faces. Merge collinear runs.
+    static void WriteBoards(BinaryWriter file,IEnumerable<RoomKey> keys,Dictionary<string,Sheet> sheets)
+    {
+        using var data=new MemoryStream();
+        using var writer=new BinaryWriter(data);
+        int count=0;
+        foreach(var key in keys.OrderBy(k=>k.Sheet,StringComparer.Ordinal).ThenBy(k=>k.Tile))
+        {
+            int id=key.Sheet switch {
+                "towninterior"=>key.Tile,
+                "farmhouse_tiles"=>key.Tile switch {87=>2,229=>193,231=>194,_=>-1},
+                _=>-1
+            };
+            if(id is not (2 or 9 or 10 or 11 or 64 or 68 or 96 or 130 or >=160 and <=167 or
+                193 or 194 or 2120 or 2121 or 2152 or 2153))continue;
+            var art=sheets["Maps/"+key.Sheet];
+            int left=16*(key.Tile%key.Columns),top=16*(key.Tile/key.Columns);
+            var mask=new bool[16,16];
+            for(int y=0;y<16;y++)
+            for(int x=0;x<16;x++)
+            {
+                int i=((top+y)*art.Width+left+x)*4;
+                mask[x,y]=art.Bytes[i+3]>=128 && Math.Max(art.Bytes[i],Math.Max(art.Bytes[i+1],art.Bytes[i+2]))>12;
+            }
+            foreach(int h in new[]{16,29,32,45,48,61,64})
+            {
+                var sockets=new HashSet<Board>();
+                if(id is 2 or 10 or 2121)sockets.Add(new(h,0,true));
+                else if(id is 9 or 11)sockets.Add(new(h,0,false));
+                else
+                {
+                    sockets.Add(new(0,0,false));
+                    sockets.Add(new(8,0,false));
+                    if(id is 160 or 167 or 96 or 130)sockets.Add(new(8,-8,false));
+                    if(id is 64 or 68 or 2152 or 2153)
+                    {
+                        sockets.Add(new(h,0,false));
+                        sockets.Add(new(0,h%16,false));
+                    }
+                    if(id is 193 or 194)
+                        foreach(int start in new[]{0,-h,8-h})
+                        foreach(bool panel in new[]{false,true})sockets.Add(new(h,start,panel));
+                }
+                foreach(var board in sockets)
+                {
+                    var faces=BoardModel(mask,h,board);
+                    writer.Write(key.Sheet);writer.Write(key.Columns);writer.Write(key.Tile);
+                    writer.Write((byte)h);writer.Write((byte)board.Offset);writer.Write((sbyte)board.Start);writer.Write(board.Panel);
+                    writer.Write((ushort)faces.Count);
+                    void Point(Vector3 v){writer.Write((sbyte)v.X);writer.Write((sbyte)v.Y);writer.Write((sbyte)v.Z);}
+                    foreach(var f in faces){Point(f.A);Point(f.B);Point(f.C);Point(f.Normal);}
+                    count++;
+                }
+            }
+        }
+        file.Write(count);
+        file.Write(data.ToArray());
+    }
+
+    static List<Facet> BoardModel(bool[,] mask,int height,Board board)
+    {
+        var faces=new List<Facet>();
+        bool Solid(int x,int y)=>x>=0 && x<16 && y>=board.Start && y<16 && mask[x,Math.Max(0,y)];
+        Vector3 P(int x,int y)=>new(x,y+board.Offset-16,height);
+        void Quad(Vector3 a,Vector3 b,Vector3 c,Vector3 d,Vector3 n)
+        {
+            faces.Add(new(a,b,c,n));faces.Add(new(c,d,a,n));
+        }
+        void Edge(Vector3 a,Vector3 b,Vector3 n)
+        {
+            var up=height*Vector3.UnitZ;
+            Quad(a-up,b-up,b,a,n);
+        }
+        var used=new bool[16,16-board.Start];
+        for(int y=board.Start;y<16;y++)
+        for(int x=0;x<16;x++)
+        {
+            if(!Solid(x,y))continue;
+            bool Free(int i,int j)=>Solid(i,j) && !used[i,j-board.Start];
+            if(Free(x,y))
+            {
+                int r=x+1,b=y+1;
+                while(Free(r,y))r++;
+                while(b<16 && Enumerable.Range(x,r-x).All(i=>Free(i,b)))b++;
+                for(int i=x;i<r;i++)for(int j=y;j<b;j++)used[i,j-board.Start]=true;
+                Quad(P(x,y),P(r,y),P(r,b),P(x,b),Vector3.UnitZ);
+            }
+            for(int d=-1;d<=1;d+=2)
+            {
+                if(!Solid(x+d,y) && (!Solid(x,y-1) || Solid(x+d,y-1)))
+                {
+                    int b=y+1,u=d>0?x+1:x;
+                    while(Solid(x,b) && !Solid(x+d,b))b++;
+                    Edge(P(u,d>0?y:b),P(u,d>0?b:y),d*Vector3.UnitX);
+                }
+                if(!Solid(x,y+d) && (!Solid(x-1,y) || Solid(x-1,y+d)) &&
+                    !(d>0 && y==15 && board.Panel))
+                {
+                    int r=x+1,v=d>0?y+1:y;
+                    while(Solid(r,y) && !Solid(r,y+d))r++;
+                    Edge(P(d>0?r:x,v),P(d>0?x:r,v),d*Vector3.UnitY);
+                }
+            }
+        }
+        return faces;
     }
 
     // Offline trim library. A narrow jamb, full header and corner are

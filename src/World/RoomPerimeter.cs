@@ -11,6 +11,68 @@ internal sealed class RoomPerimeter
 
     internal enum Family { Animal, Timber, Stone }
 
+    // A rear header and its returning sides share a plane. Walk from
+    // each elbow back up the run. A divider ending at another wall stays
+    // on that plane throughout. Sides reaching the near sill instead
+    // end at the walkable floor, clipping the part behind the header.
+    internal void SeatTimber(int inset,Func<int,int,bool> paper)
+    {
+        int Id(int x,int y)=>Caps.TryGetValue((x,y),out var c)?c.Tile:-1;
+        static bool Rail(int id)=>id is 64 or 68 or 2152 or 2153;
+        var raised=new HashSet<(int,int)>();
+        foreach(var ((x,y),(id,trim)) in Caps)
+        {
+            if(id is not (193 or 194) || !paper(x,y+1) && !trim.Rear)continue;
+            raised.Add((x,y));
+            int top=y-1;
+            while(Rail(Id(x,top)))top--;
+            if(Id(x,top) is 9 or 11)
+                for(int row=top+1;row<y;row++)raised.Add((x,row));
+        }
+        foreach(var ((x,y),(id,t)) in Caps.ToArray())
+        {
+            int height=t.Height-inset;
+            bool turn=raised.Contains((x,y));
+            bool rear=t.Rear || turn;
+            bool panel=rear && (t.Strip?.PaintedFace==true ||
+                id is 193 or 194 && paper(x,y+1));
+            // Alternate header and jamb artwork can replace the lowest
+            // wallpaper row. The inner edge sets the seat for the whole stack.
+            if(panel && id is 193 or 194)
+            {
+                int top=(y+1)*16;
+                var bearing=new IndoorWall.Span(x*16,top,x*16+16,top+t.Height);
+                for(int row=1;row<=t.Height/16;row++)Faces[(x,y+row)]=bearing;
+            }
+            int offset=rear?height:t.Strip?.South??0;
+            if(id==2120)offset=8;
+            int start=0;
+            bool hidden=t.Cutaway && !turn;
+            int last=y-1;
+            while(Rail(Id(x,last)))last--;
+            bool fromSill=Id(x,last) is 162 or 163;
+            if(Rail(id) && !turn)
+            {
+                if(Id(x,last) is 9 or 11)
+                {
+                    start=Math.Max(0,height-(y-last-1)*16);
+                    hidden=start>=16;
+                }
+                else if(fromSill)offset=8;
+            }
+            if(id is 96 or 130)
+            {
+                var neighbor=Caps.GetValueOrDefault((x+(id==96?1:-1),y));
+                offset=fromSill?8:neighbor.Trim.Strip?.South??0;
+            }
+            if(id is 160 or 167 or 96 or 130 && Rail(Id(x,y-1)) && !fromSill)start=-offset;
+            if(id is 193 or 194 && rear && !raised.Contains((x,y-1)) &&
+                (fromSill || Rail(Id(x,y-1))))start=(fromSill?8:0)-height;
+            Caps[(x,y)]=(id,t with {Height=height,Rear=rear,Cutaway=hidden,
+                Timber=hidden?null:new(offset,start,panel)});
+        }
+    }
+
     // Callbacks return -1 for empty cells and for tiles from other sheets.
     internal static RoomPerimeter Read(Family family,int width,int height,
         Func<int,int,int> front,Func<int,int,int> buildings,Func<int,int,bool> paper,bool timberHeader=false)

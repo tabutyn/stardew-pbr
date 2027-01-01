@@ -83,7 +83,7 @@ internal sealed partial class Capture
                 if(wallpaper!=null)
                 {
                     int u=id%columns*16,v=id/columns*16;
-                    var part=wallpaper.Match(sheet.ImageSource,x,y,u,v);
+                    var part=wallpaper.Match(sheet.ImageSource,x,y,u,v,name);
                     if(part?.Trim is { } trim)
                         role=trim.Side!=IndoorWall.Side.Front?TerrainRole.Wall:TerrainRole.Crest;
                     else if(part is {Standing:true,Course:{ } course})

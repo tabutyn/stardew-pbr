@@ -1002,9 +1002,9 @@ internal sealed partial class Survey : WorldPrimitives
         IndoorWall.Trim trim=default;
         bool roomTrim=owner>=0 && scene.Frame.World.RoomTrim.TryGetValue(owner,out trim);
         bool glassRim=roomTrim && trim.GlassTile>=0;
-        if(roomTrim && !glassRim && normal.Z<.8f)spriteInk=0xff808080u;
+        bool returnFace=roomTrim && !glassRim && normal.Z<.8f;
         bool glassFrame=owner>=0 && scene.Proxies[owner].Art.Design==Design.RoomWall && scene.Frame.World.FixtureGlazing.Contains(owner);
-        if(owner>=0 && (!glassFrame && IndoorWall.Model(scene.Proxies[owner].Art.Design) && IndoorWall.Unpainted(normal) ||
+        if(owner>=0 && (!roomTrim && !glassFrame && scene.Proxies[owner].Art.Design!=Design.RoomWall && IndoorWall.Model(scene.Proxies[owner].Art.Design) && IndoorWall.Unpainted(normal) ||
             !artAngle && scene.Frame.Indoors && scene.Proxies[owner].Art.Kind==Kind.Furniture && normal.Y<-.6f))
             spriteInk=0xff808080u;
         var min=Vector3.Min(a,Vector3.Min(b,c));
@@ -1283,7 +1283,13 @@ internal sealed partial class Survey : WorldPrimitives
                     else
                     {
                         uint gateInk=sheet?.Gate!=null?sheet.Pixel(sx,sy):0;
-                        uint trimInk=roomTrim?scene.Frame.World.Paint[owner].Pixel(sx,sy):0;
+                        uint trimInk=returnFace?scene.RoomPaint!.Sample(owner,p,normal):
+                            roomTrim?scene.Frame.World.Paint[owner].Pixel(sx,sy):0;
+                        if(roomTrim && !returnFace && trim.Timber is {Start:<0} && trimInk==0)
+                        {
+                            var cap=scene.Frame.World.Paint[owner];
+                            trimInk=cap.Pixel(sx,cap.Y-16);
+                        }
                         // The barn divider uses two painted elbows to hide
                         // the cutaway. On the physical west wall, continue
                         // the adjacent straight beam through both tiles.

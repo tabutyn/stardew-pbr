@@ -7,6 +7,7 @@ internal static class RoomChecks
 {
     static readonly HashSet<RoomKey> checkedSources=new();
     static readonly HashSet<(RoomKey,string)> isolated=new();
+    internal static int TrimJoints,PanelSeats,TexturedSides;
     internal static int Sources=>checkedSources.Count;
     internal static int Views=>isolated.Count;
 
@@ -39,9 +40,81 @@ internal static class RoomChecks
         return count;
     }
 
+    // Compare native ink at a joint to the occupied cells of the
+    // published top triangles, including bends and short side returns.
+    static void CheckTrim(Scene scene,Dictionary<string,Sheet> sheets)
+    {
+        var world=scene.Frame.World;
+        var caps=new Dictionary<(int,int),(RoomKey Key,HashSet<(int X,int Y,int Z)> Top)>();
+        foreach(var (owner,part) in world.RoomParts)
+        {
+            if(part.Trim is not {Timber:{ } board} trim)continue;
+            var key=part.Asset.Key;
+            var draw=RoomDraw.Select(scene,part);
+            var top=new HashSet<(int X,int Y,int Z)>();
+            caps[(part.X,part.Y)]=(key,top);
+            foreach(var f in draw.Faces)
+            {
+                if(f.Normal.Z<.9f)
+                {
+                    var p=draw.Offset+(f.A+f.B+f.C)/3;
+                    if(scene.RoomPaint!.Sample(owner,p,f.Normal) is 0 or OrbitArt.UnpaintedBuilding)
+                        throw new InvalidDataException($"Missing return material {key} ({part.X},{part.Y})");
+                    TexturedSides++;
+                    continue;
+                }
+                var a=f.A+draw.Offset;var c=f.C+draw.Offset;
+                if(a.Z!=trim.Height || c.Z!=a.Z)throw new InvalidDataException($"Unlevel trim {key}");
+                for(int y=(int)a.Y;y<c.Y;y++)
+                for(int x=(int)a.X;x<c.X;x++)top.Add((x,y,(int)a.Z));
+            }
+            if(top.Count==0)throw new InvalidDataException($"No trim top {key}");
+            // Validate every occupied and empty source cell against the
+            // baked top, rather than checking only a shared bounding box.
+            for(int y=board.Start;y<16;y++)
+            for(int x=0;x<16;x++)
+                if(top.Contains((16*part.X+x,16*part.Y+y+board.Offset,trim.Height))!=Ink(key,x,Math.Max(0,y)))
+                    throw new InvalidDataException($"Timber footprint disagrees with {key} at ({x},{y})");
+            if(!board.Panel)continue;
+            foreach(var layer in new[]{"Back","Buildings"})
+            {
+                if(!world.RoomTiles.TryGetValue((part.X,part.Y+1,layer),out var panel) || !panel.Asset.Key.Paper)continue;
+                if(!panel.Standing || panel.Course!.Value.Bottom!=top.Max(t=>t.Y)+1 ||
+                    panel.Course.Value.Bottom-(part.Y+1)*16!=trim.Height)
+                    throw new InvalidDataException($"Wall misses trim {key} ({part.X},{part.Y})");
+                PanelSeats++;
+            }
+        }
+        bool Ink(RoomKey k,int x,int y)
+        {
+            var art=sheets["Maps/"+k.Sheet];
+            int p=((16*(k.Tile/k.Columns)+y)*art.Width+16*(k.Tile%k.Columns)+x)*4;
+            return art.Bytes[p+3]>=128 && (art.Bytes[p]>12 || art.Bytes[p+1]>12 || art.Bytes[p+2]>12);
+        }
+        foreach(var ((x,y),a) in caps)
+        {
+            void Check(int dx,int dy)
+            {
+                int row=y+dy;
+                // A cutaway represents art behind the rear wall. The
+                // first real side piece must touch the rear elbow itself.
+                while(dy==1 && world.RoomTiles.TryGetValue((x,row,"Front"),out var under) &&
+                    under.Trim is {Cutaway:true})row++;
+                if(!caps.TryGetValue((x+dx,row),out var b))return;
+                if(!Enumerable.Range(0,16).Any(i=>Ink(a.Key,dx==1?15:i,dy==1?15:i) &&
+                    Ink(b.Key,dx==1?0:i,dy==1?0:i)))return;
+                if(!a.Top.Any(p=>b.Top.Contains((p.X+dx,p.Y+dy,p.Z))))
+                    throw new InvalidDataException($"Broken trim at ({x},{y}) {a.Key} to {b.Key}");
+                TrimJoints++;
+            }
+            Check(1,0);Check(0,1);
+        }
+    }
+
     internal static (int placements,int distinct,int empty,int overlays,int floors,int joins,int seams) Check(
         xTile.Map map,Scene scene,WorldMesh mesh,Dictionary<string,Sheet> sheets,byte[] layers)
     {
+        CheckTrim(scene,sheets);
         var frame=scene.Frame;
         var pieces=frame.World.RoomTiles;
         int total=0,empty=0,overlays=0,floors=0,joins=0,seams=0;
@@ -97,13 +170,14 @@ internal static class RoomChecks
                     }
                     if(hits==0)Fail("empty solo view");
                 }
-                if(!key.Paper || !piece.Standing)continue;
+                if(key.PanelFoot && name=="Buildings" && !piece.Standing)Fail("wooden foot is flat");
+                if(!(key.Paper || key.PanelFoot) || !piece.Standing)continue;
                 // Check physical edge positions after placement, across
                 // wallpaper layers and at the common floor contact.
                 if(piece.Course is { } course && draw.Offset.Y-asset.Inset!=course.Bottom)
                     Fail("wall moved off its course");
                 panels.TryAdd((x,y),draw);
-                if(key.Tile%48<32)continue;
+                if(!key.Skirt)continue;
                 if(!pieces.TryGetValue((x,y,"Back"),out var floor) || !floor.Asset.Key.Flooring)continue;
                 int edge=16;
                 while(edge>0 && Enumerable.Range(0,16).All(i=>Alpha(i,edge-1)<128))edge--;
