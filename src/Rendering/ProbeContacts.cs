@@ -14,6 +14,11 @@ internal sealed partial class ProbeSolids
     {
         internal readonly List<(int Cell,int Site)> Hits=new();
         internal int Id,Seen;
+        internal Vector3 Low=new(float.PositiveInfinity),High=new(float.NegativeInfinity);
+        internal void Track(Vector3 p)
+        {
+            Low=Vector3.Min(Low,p);High=Vector3.Max(High,p);
+        }
         internal ModelInstance Model;
     }
     readonly Dictionary<Cutout,PoseSites> resident=new();
@@ -64,6 +69,7 @@ internal sealed partial class ProbeSolids
             MarkPaint(site-1);liveFree.Push(site-1);
         }
         group.Hits.Clear();group.Model=default;
+        group.Low=new(float.PositiveInfinity);group.High=new(float.NegativeInfinity);
     }
 
     // A pose wholly inside both rectangles cannot have gained or lost

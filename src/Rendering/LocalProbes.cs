@@ -209,6 +209,21 @@ internal sealed partial class ProbeSolids
                         s.Z>=p.Z && s.Z<=p.Z+span.Z)localRows[i/Row]=true;
                 }
             }
+            // Static pages can grow past retained and recycled pose slots.
+            var end=p+span;
+            foreach(var group in resident.Values)
+            {
+                var lo=group.Low;var hi=group.High;
+                if(hi.X<p.X || hi.Y<p.Y || hi.Z<p.Z || lo.X>end.X || lo.Y>end.Y || lo.Z>end.Z)continue;
+                foreach(var hit in group.Hits)
+                {
+                    int i=hit.Site-1;
+                    if(localRows[i/Row])continue;
+                    var s=PaintData[4*i];
+                    if(s.X>=p.X && s.Y>=p.Y && s.Z>=p.Z &&
+                        s.X<=end.X && s.Y<=end.Y && s.Z<=end.Z)localRows[i/Row]=true;
+                }
+            }
             if(Ceiling>=0 && p.Z+span.Z>=lattice.Low.Z+lattice.Span.Z)
             {
                 int first=Ceiling+Math.Max(0,t-Region.Top)*Region.Width;
@@ -218,9 +233,7 @@ internal sealed partial class ProbeSolids
         }
         MarkBlock(start);
         if(retired.HasValue)MarkBlock(retired.Value);
-        // Actors and fixtures are a short suffix. Retired slots may have
-        // been reused even when their former body is no longer present.
-        for(int i=FixedCount/Row;i<Rows;i++)localRows[i]=true;
+        // Panel texels are emitters and never read incoming light.
         return localRows;
     }
 }

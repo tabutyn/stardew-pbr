@@ -152,6 +152,12 @@ internal static class ProbeChecks
         check(firstPose.Length>0 && pages.ActiveCount==beforeMove+256 &&
             firstPose.Select(i=>pages.PaintData[i*4]).SequenceEqual(poseData),
             "an arriving wall keeps existing outdoor actors at their original addresses");
+        var pSite=poseData.First();
+        var pointAtPose=new Vector3(pSite.X,pSite.Y,pSite.Z);
+        check(pages.LocalRows(pointAtPose,null,Vector3.Zero)[firstPose.First()/ProbeSolids.Row] &&
+            pages.LocalRows(new(512),pointAtPose,Vector3.Zero)[firstPose.First()/ProbeSolids.Row] &&
+            !pages.LocalRows(new(512),null,Vector3.Zero).Take(pages.Rows).Any(v=>v),
+            "live and retired light blocks select retained pose contacts but skip distant rows");
         for(int j=0;j<4;j++)
         {
             pages.Move(instances,new(16,0,32,32));pages.Update(packet);

@@ -206,6 +206,7 @@ internal sealed partial class ProbeSolids
         if(addingLive)
         {
             Include(new Vector3(p.X,p.Y,p.Z));
+            drawing.Track(new(p.X,p.Y,p.Z));
             drawing.Hits.Add((index,site));
         }
         else
