@@ -69,7 +69,7 @@ internal sealed partial class MapBuildings
                     new[]{bases,topsLayer},atlas,(_,row,id)=>id==upper+25*row);
             }
         }
-        if(!standardFarm && !dungeon && !slime && !animalHouse && !festivalMap && !greenhouse && siteName is not ("Town" or "Woods" or "Beach" or "BeachNightMarket" or "Desert" or "Forest" or "Mountain" or "Railroad" or "IslandWest" or "IslandNorth" or "Caldera" or "IslandEast" or "IslandSouth" or "WitchSwamp" or "WitchHut" or "Mine" or "Sewer" or "AdventureGuild" or "Summit" or "Tunnel" or "IslandFieldOffice" or "ArchaeologyHouse" or "Saloon" or "ManorHouse" or "SeedShop" or "Hospital" or "CommunityCenter" or "Blacksmith" or "FishShop" or "Greenhouse" or "ScienceHouse" or "WizardHouse" or "WizardHouseBasement"))return;
+        if(!standardFarm && !dungeon && !slime && !animalHouse && !festivalMap && !greenhouse && siteName is not ("Town" or "Woods" or "Beach" or "BeachNightMarket" or "Desert" or "Forest" or "Mountain" or "Railroad" or "IslandWest" or "IslandNorth" or "Caldera" or "IslandEast" or "IslandSouth" or "WitchSwamp" or "WitchHut" or "Mine" or "Sewer" or "AdventureGuild" or "Summit" or "Tunnel" or "ArchaeologyHouse" or "Saloon" or "ManorHouse" or "SeedShop" or "Hospital" or "CommunityCenter" or "Blacksmith" or "FishShop" or "Greenhouse" or "ScienceHouse" or "WizardHouse" or "WizardHouseBasement"))return;
         var walls=map.GetLayer("Buildings");
         if(walls==null)return;
         var layers=new[]{walls,map.GetLayer("Buildings2"),map.GetLayer("Front"),map.GetLayer("AlwaysFront")}
@@ -247,13 +247,6 @@ internal sealed partial class MapBuildings
                 t.SheetWidth==SaloonArt.Columns && SaloonArt.Primary(t.ImageSource)) is { } saloon)
                 RegisterSaloon(map.GetLayer("Back"),walls,saloonFront,layers,saloon,map.TileSheets.FirstOrDefault(t=>
                     t.SheetWidth==SaloonArt.Columns && SaloonArt.Secondary(t.ImageSource)));
-            return;
-        }
-        if(siteName=="IslandFieldOffice")
-        {
-            if(map.GetLayer("Back") is { } officeBack && map.TileSheets.FirstOrDefault(s=>
-                s.SheetWidth==FieldOfficeArt.Columns && FieldOfficeArt.Sheet(s.ImageSource)) is { } office)
-                RegisterFieldOffice(officeBack,walls,layers,office);
             return;
         }
         if(siteName=="Railroad" && map.GetLayer("Back") is { } railBack &&
@@ -1513,30 +1506,6 @@ internal sealed partial class MapBuildings
                 layers,sheet,(u,v,index)=>index==(u==0?a:b)+v*32);
             if(wide)x++;
         }
-    }
-
-    void RegisterFieldOffice(MapLayer back,MapLayer walls,MapLayer[] layers,TileSheet sheet)
-    {
-        int Wall(int x,int y)=>(uint)x<walls.LayerWidth && (uint)y<walls.LayerHeight &&
-            walls.Tiles[x,y] is { } tile && tile.TileSheet==sheet?tile.TileIndex:-1;
-        if(!FieldOfficeArt.Native(Wall))return;
-        FieldOffice=true;
-        var all=new[]{back}.Concat(layers).ToArray();
-        void Fit(Design design,int x,int y,int width,int height)
-        {
-            var site=new Site(design,x*16,y*16,(x+width)*16,(y+height)*16);
-            RegisterPart(site,all,sheet,(u,v,index)=>FieldOfficeArt.Tile(design,u,v,index));
-        }
-        Fit(Design.MapFieldTable,3,5,3,3);
-        Fit(Design.MapFieldDesk,7,5,3,3);
-        Fit(Design.MapFieldCabinet,1,5,1,3);
-        Fit(Design.MapFieldPot,1,4,1,1);
-        Fit(Design.MapFieldPot,8,4,1,1);
-        Fit(Design.MapFieldFoliage,1,8,2,2);
-        Fit(Design.MapFieldSurvey,4,3,2,1);
-        Fit(Design.MapFieldPlaque,2,2,2,2);
-        Fit(Design.MapFieldPlaque,6,2,2,2);
-        Fit(Design.MapFieldCanvas,0,0,10,5);
     }
 
     void RegisterRailStation(MapLayer back,MapLayer walls,MapLayer roof,MapLayer[] layers,

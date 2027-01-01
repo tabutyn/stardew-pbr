@@ -40,8 +40,8 @@ internal static class FixtureChecks
             else if(color)missing++;
             else if(hit)extra++;
         }
-        if(Builder.Room(site.Model)?.Mounted==true && extra+missing!=0)
-            throw new InvalidDataException($"{site}: mounted outline has {extra} stray and {missing} missing pixels");
+        if(Exact(site.Model) && extra+missing!=0)
+            throw new InvalidDataException($"{site}: physical outline has {extra} stray and {missing} missing pixels");
         if(rigid)
         {
             if(common+extra!=aligned || common+missing!=aligned)
@@ -51,6 +51,9 @@ internal static class FixtureChecks
         }
         if(details)Console.Error.WriteLine($"OUTLINE\t{name}\t{site.Model}\t{site.Left/16},{site.Top/16}\t{w}x{h}\t{common}\t{extra}\t{missing}");
     }
+
+    static bool Exact(Design id)=>Builder.Room(id)?.Mounted==true ||
+        id!=Design.MapFieldCanvas && FieldOfficeArt.Drawings.Any(d=>d.Model==id);
 
     internal static void Inspect(string name,Scene scene,bool details)
     {
@@ -104,7 +107,7 @@ internal static class FixtureChecks
             Inspected++;
             Pixels+=painted;
             if(extra+missing>0)throw new InvalidDataException($"{site}: {missing} missing pixels, {extra} outside alpha");
-            if(details || Builder.Room(site.Model) is {Freestanding:true} or {Mounted:true})Outline(name,site,mesh,ink,details);
+            if(details || Builder.Room(site.Model)?.Freestanding==true || Exact(site.Model))Outline(name,site,mesh,ink,details);
             var blockers=new Dictionary<int,int>();
             for(int row=0;row<mesh.Depth;row++)
             for(int x=0;x<mesh.Width;x++)

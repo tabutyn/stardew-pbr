@@ -14,6 +14,38 @@ internal sealed partial class MapBuildings
             world.Bookcases[id]=new(Builder.LibraryLayout(art.Width,art.Height,shelf.Depth),(x,y)=>art.Pixel(art.X-art.Width/2+x,art.Y-art.Height+y));
     }
 
+    // A drawing must match by source index and stride. Its position
+    // comes entirely from the layers and survives a move to another map.
+    void RegisterDrawings(xTile.Map map,xTile.Tiles.TileSheet sheet,RoomDrawing[] drawings)
+    {
+        var layers=map.Layers.Where(l=>l.Id.StartsWith("Back") || l.Id.StartsWith("Buildings") ||
+            TerrainSpriteMap.Foreground(l.Id)).ToArray();
+        var stamps=new HashSet<(int X,int Y,int Tile)>();
+        foreach(var layer in layers)
+        for(int y=0;y<layer.LayerHeight;y++)
+        for(int x=0;x<layer.LayerWidth;x++)
+            if(layer.Tiles[x,y] is { } tile && tile.TileSheet==sheet)stamps.Add((x,y,tile.TileIndex));
+
+        foreach(var stamp in drawings)
+        foreach(var (u,v,id) in stamps)
+        {
+            if(id!=stamp.Tiles[stamp.Anchor])continue;
+            int x=u-stamp.Anchor%stamp.Columns,y=v-stamp.Anchor/stamp.Columns;
+            if(!stamp.Complete((i,j,t)=>stamps.Contains((x+i,y+j,t))))continue;
+            var site=new Site(stamp.Model,x*16,y*16,(x+stamp.Columns)*16,(y+stamp.Rows)*16);
+            RegisterPart(site,layers,sheet,stamp.Contains);
+            if(stamp.Model==Design.MapFieldCanvas)
+            {
+                FieldOffice=true;
+                canvas=site;
+            }
+        }
+    }
+
+    Site canvas;
+    internal bool CanvasFloor(Design model,int x,int y,uint ink)=>
+        FieldOffice && FieldOfficeArt.FloorBehind(model,x-canvas.Left,y-canvas.Top) && !FieldOfficeArt.FloorInk(ink);
+
     // A fitting can be split between Buildings, Front and an upper
     // foreground layer. Its atlas drawing, including every row and column,
     // must survive the map edit. Back alone is never evidence for a prop.
@@ -25,6 +57,8 @@ internal sealed partial class MapBuildings
         foreach(var sheet in map.TileSheets)
         {
             int stride=sheet.SheetWidth;
+            if(stride==FieldOfficeArt.Columns && FieldOfficeArt.Sheet(sheet.ImageSource))
+                RegisterDrawings(map,sheet,FieldOfficeArt.Drawings);
             string atlas=IndoorWall.AtlasKey(sheet.ImageSource);
             if(!Builder.Stamps.Any(g=>g.Key.Columns==stride && g.Key.Sheet==atlas))continue;
             bool Has(int x,int y,int id)

@@ -228,8 +228,8 @@ internal sealed partial class Builder
         Design.MapMuseumGem or Design.MapMuseumBone or Design.MapMuseumRelic or
             Design.MapMuseumRelicFlat or Design.MapMuseumEgg=>(16,11),
         _ when Room(shape) is { } room=>(room.Width,room.Depth),
-        Design.MapFieldTable=>(48,23), Design.MapFieldDesk=>(48,26), Design.MapFieldCabinet=>(16,35),
-        Design.MapFieldPot=>(16,16), Design.MapFieldFoliage=>(32,20), Design.MapFieldSurvey or Design.MapFieldPlaque=>(32,6),
+        Design.MapFieldTable=>(48,23), Design.MapFieldDesk=>(32,26), Design.MapFieldCabinet=>(16,35),
+        Design.MapFieldPot=>(16,10), Design.MapFieldFoliage=>(32,20), Design.MapFieldSurvey or Design.MapFieldPlaque=>(32,6),
         Design.MapFieldSkeleton=>(46,20), Design.MapFieldSnake=>(14,32),
         Design.MapFieldSpecimen=>(16,4), Design.MapFieldRestoredPlant=>(32,8),
         Design.MapFieldCanvas=>(160,19),
@@ -715,7 +715,7 @@ internal sealed partial class Builder
             case Design.MapTradeAnvil: MapTradeAnvil();break;
             case Design.MapTradeCounter: MapTradeCounter();break;
             case Design.MapTradeBed: MapTradeBed();break;
-            case Design.MapTradeTable: MapFieldTable();break;
+            case Design.MapTradeTable: MapTradeTable();break;
             case Design.MapTradeCupboard or Design.MapTradeTank or Design.MapTradeRodRack or
                  Design.MapTradeLeftRack or Design.MapTradeRightRack: MapTradeDisplay(shape);break;
             case Design.MapIceDome or Design.MapIceMerchant: MapIceDome(shape==Design.MapIceMerchant);break;

@@ -2654,8 +2654,7 @@ internal sealed partial class Capture
                 (structural && roomPart!.Value.Standing || wallpaper?.Hidden(x+region.X,y+region.Y)==true))wallMatte[i]=true;
             else if(locationName!="IslandNorth" && wallpaper?.HasWalls!=true && world.OrbitMatte is { } matte)
                 matte[i]=mapBuildings.Behind(model,y+region.Y);
-            if(fieldMatteTile && FieldOfficeArt.FloorBehind(model,x+region.X,y+region.Y) &&
-                !FieldOfficeArt.FloorInk(underlay[i]) && tex.Width==FieldOfficeArt.Columns*16 &&
+            if(fieldMatteTile && mapBuildings.CanvasFloor(model,x+region.X,y+region.Y,underlay[i]) && tex.Width==FieldOfficeArt.Columns*16 &&
                 tex.Art is { } mat)
             {
                 int matSample=FieldOfficeArt.MatSample(x+region.X,y+region.Y);

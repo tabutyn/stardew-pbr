@@ -79,8 +79,7 @@ internal static class InteriorFrame
 
     internal static (MapBuildings,InteriorBuilder) Layout(xTile.Map map,string name,IReadOnlyDictionary<string,string>? choices=null)
     {
-        string location=name.StartsWith("CommunityCenter_",StringComparison.Ordinal)?"CommunityCenter":
-            name=="Island_FieldOffice"?"IslandFieldOffice":name;
+        string location=name.StartsWith("CommunityCenter_",StringComparison.Ordinal)?"CommunityCenter":name;
         var sites=new MapBuildings(map,location,
             house:map.TileSheets.Any(s=>IndoorWall.AtlasKey(s.ImageSource)=="farmhouse_tiles"),
             animalHouse:map.TileSheets.Any(s=>AnimalRoomArt.Sheet(s.ImageSource)),
@@ -176,6 +175,12 @@ internal static class InteriorFrame
                     int offset=4*((v+j)*art.Width+u+i);
                     var color=new Color{PackedValue=BitConverter.ToUInt32(art.Bytes,offset)};
                     if(color.A==0)continue;
+                    if(sites.FieldOffice && FieldOfficeArt.Sheet(sheet) && FieldOfficeArt.Matte(color.R,color.G,color.B))
+                    {
+                        if(matte!=null)matte[n]=true;
+                        owners[n]=0;
+                        continue;
+                    }
                     for(int c=0;c<3;c++)rgb[3*n+c]=(byte)Math.Min(255,
                         art.Bytes[offset+c]+(rgb[3*n+c]*(255-color.A)+127)/255);
                     if(key=="Back")bare[n]=(color.PackedValue&0xffffffu)==0;
@@ -203,6 +208,12 @@ internal static class InteriorFrame
                     if(id!=0)
                     {
                         world.Paint[id].Paint(px,py,color.PackedValue);
+                        if(sites.CanvasFloor(sprites[id].Design,px+area.X,py+area.Y,underlay[n]) &&
+                            art.Width==FieldOfficeArt.Columns*16 && FieldOfficeArt.Sheet(sheet))
+                        {
+                            int sample=4*FieldOfficeArt.MatSample(px+area.X,py+area.Y);
+                            if(sample+4<=art.Bytes.Length)underlay[n]=BitConverter.ToUInt32(art.Bytes,sample);
+                        }
                     }
                     else if(key!="Back" && owners[n]>1 && !border.Underlay)
                     {

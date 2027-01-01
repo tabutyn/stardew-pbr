@@ -596,7 +596,7 @@ internal sealed partial class MapBuildings
 {
     internal readonly record struct Floor(string Sheet,int Columns,int Tile);
     internal bool Cutaway=>Saloon || ShopRoom || CenterRoom || AnimalRoom || TradeRoom || GlassRoom || ScienceRoom || WizardRoom;
-    internal bool Behind(Design model,int y)=>FieldOffice && FieldOfficeArt.BehindCanvas(y) ||
+    internal bool Behind(Design model,int y)=>FieldOffice && FieldOfficeArt.BehindCanvas(y-canvas.Top) ||
         MuseumArt.Wall(model) || model==Design.MapSaloonWall || ShopRoomArt.Rear(model) ||
         model==Design.MapCenterRear || model==Design.MapTradeWall || GlassRoomArt.Frame(model) || model==Design.MapScienceWalls;
 
