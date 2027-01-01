@@ -13,7 +13,8 @@ btn('close',()=>$('dialog').close());
 let {records:maps,frames:F,art,meshes}=JSON.parse(new TextDecoder().decode(await unzip(DATA)));
 const byName=new Map(maps.map(m=>[m.n,m])),colors=['#aebcb9','#2be0f4','#bd75fa','#ffd354','#ffac69','#8ba6cc','#96de86'],terrainRoles=['Ground','Base','Wall','Crest'];
 const layerLabels=['Stairs','Other layer','Logic'],roomLabels=['Floor','Trim','Fixture','Surface','Overlay','Empty'],labels=[...terrainRoles,...layerLabels,...roomLabels];
-colors.push('#c99448','#92694c','#248a7c','#85a1c7','#7e92b5','#cdd2d0');
+const category=name=>name==='Surface'?'Fixture':name;
+colors.push('#c99448','#92694c','#248a7c','#248a7c','#7e92b5','#cdd2d0');
 const pixels=new Map;
 let tab=0,m,sel,items=[],shown=[],season=2,layer='composite',numeric=false,tinted=false,edit=null,rows=[],back,S=$('scene'),terrainMap=$('terrainMap'),graphics=canv(1),mview={x:0,y:0,z:1},currentMesh,rotation={az:-.49,el:.52,z:1},loadNo=0;
 const getArt=(f,se=season)=>f.s?.[se]||f.t,sourceName=(f,se=season)=>f.s?.[se]?f.a.replace(/^(spring|summer|fall|winter)_/i,['spring','summer','fall','winter'][se]+'_'):f.a;
@@ -169,6 +170,7 @@ function padZoom(canvas){
  }
  canvas.after(strip)
 }
+/*TOUCH*/
 /*SCULPT*/
 /*ORBIT*/
 /*WORKSHOP*/
@@ -319,7 +321,7 @@ function draw(){
 }
 const stageP=e=>{let x=Math.floor((e.offsetX-mview.x)/mview.z/16),y=Math.floor((e.offsetY-mview.y)/mview.z/16);return x>=0&&y>=0&&x<m.w&&y<m.h?y*m.w+x:-1};
 let drag;
-S.onpointerdown=e=>{if(drag)return;S.setPointerCapture(e.pointerId);drag={id:e.pointerId,x:e.offsetX,y:e.offsetY,v:{...mview},rot:{...rotation}}};
+S.onpointerdown=e=>{if(drag)return;if(!e.captured)S.setPointerCapture(e.pointerId);drag={id:e.pointerId,x:e.offsetX,y:e.offsetY,v:{...mview},rot:{...rotation}}};
 S.onpointermove=e=>{
  if(drag){if(e.pointerId!==drag.id)return;let dx=e.offsetX-drag.x,dy=e.offsetY-drag.y;
   if(Math.hypot(dx,dy)>(e.pointerType==='pen'?7:4))drag.moved=true;
@@ -331,7 +333,7 @@ S.onpointermove=e=>{
 S.onpointerleave=()=>{$('hud').textContent=''};
 S.onpointercancel=S.onlostpointercapture=e=>{if(e.pointerId===drag?.id)drag=null};
 S.onpointerup=e=>{if(e.pointerId!==drag?.id)return;let moved=drag.moved;drag=null;if(moved)return;let p=stageP(e);if(p<0)return;
- if(edit){let k=topTile(keys(p,m,$('editLayer').value),m,Math.floor((e.offsetX-mview.x)/mview.z)%16,Math.floor((e.offsetY-mview.y)/mview.z)%16);if(k==null||tile(k).empty||m.anims.has(k)){toast('Pick a static sprite on this layer.');return}edit.has(k)?edit.delete(k):edit.add(k);editState();draw();return}
+ if(edit){let k=topTile(keys(p,m,$('editLayer').value),m,Math.floor((e.offsetX-mview.x)/mview.z)%16,Math.floor((e.offsetY-mview.y)/mview.z)%16);if(k==null||tile(k).empty||m.anims.has(k)){toast('Pick a static sprite on this layer.');return}toggleMember(k);return}
  if(tab===0){let ks=keys(p),u=Math.floor((e.offsetX-mview.x)/mview.z)%16,v=Math.floor((e.offsetY-mview.y)/mview.z)%16,k=topTile(ks,m,u,v);
  if(layer==='terrain'&&m.cuts?.has(p)){
    const l=m.cuts.get(p)[16*v+u];if(!l)return;k=(l-1)*m.N+p
@@ -340,6 +342,11 @@ S.onpointerup=e=>{if(e.pointerId!==drag?.id)return;let moved=drag.moved;drag=nul
  if(sel?.p===p&&visible.includes(sel.k)&&visible.length>1)k=visible[(visible.indexOf(sel.k)+visible.length-1)%visible.length];if(k!=null)pick(k);else toast('No tile here on this layer.')}
  else{let hit=shown.filter(a=>a.pts.has(p));if(hit.length)select(hit[(hit.indexOf(sel)+1)%hit.length],false);else toast('Choose New object to start selecting sprites.')}
 };
+gestures(S,{
+ cancel:()=>{drag=null},
+ zoom:(scale,x,y,dx,dy)=>{mview.x+=dx;mview.y+=dy;zoom(scale,x+dx,y+dy)},
+ undo:undoMap
+});
 S.onwheel=e=>{e.preventDefault();let f=e.deltaY<0?1.2:1/1.2;zoom(f,e.offsetX,e.offsetY)};
 btn('minus',()=>zoom(1/1.3));btn('plus',()=>zoom(1.3));btn('fit',()=>fit());btn('scale',()=>zoom(1/mview.z));
 btn('fitSelection',()=>{if(sel)centerOn(sel,selectionZoom(),true)});
@@ -412,8 +419,8 @@ function updateItems(){
  if(tab===0){
  let lookup=new Map;
  for(let p=0;p<m.N;p++)for(let k of keys(p)){
- let f=tile(k),r=role(k),id=m.layers[Math.floor(k/m.N)][p],key=id+'|'+r+(m.interior?'|'+lname(k):'');
- if(!lookup.has(key))lookup.set(key,{f:id,k,p,sites:[],t:'#'+f.i+'  ·  '+labels[r],cat:labels[r],sub:'',search:''});
+ let f=tile(k),r=category(labels[role(k)]),id=m.layers[Math.floor(k/m.N)][p],key=id+'|'+r+(m.interior?'|'+lname(k):'');
+ if(!lookup.has(key))lookup.set(key,{f:id,k,p,sites:[],t:'#'+f.i+'  ·  '+r,cat:r,sub:'',search:''});
  lookup.get(key).sites.push(k);
  }
  items=[...lookup.values()].sort((a,b)=>F[a.f].i-F[b.f].i);items.forEach(x=>x.count=x.sites.length);
@@ -455,6 +462,7 @@ function resetMap(keep=false){
  $('layerControls').hidden=!!tab;$('query').hidden=!tab;
  S.replaceChildren(tab===0?terrainMap:graphics);
  $('filter').hidden=!!tab;$('newGroup').hidden=tab!==1;
+ $('seasonbar').hidden=!!m.interior;
  season=+($('season').dataset.last||'2');$('season').value=season;
  if(tab===0){
  choose('layer',layerOptions(),layer);
@@ -535,7 +543,7 @@ function locations(){
 function inspect(){
  locations();
  let f=F[sel.f],k=sel.k,r=role(k);
- $('aside').innerHTML='<section class="row tileTitle">'+thumb('hero',64)+'<div class="grow"><h2>#'+f.i+' · '+esc(labels[r])+'</h2>'+
+ $('aside').innerHTML='<section class="row tileTitle">'+thumb('hero',64)+'<div class="grow"><h2>#'+f.i+' · '+esc(category(labels[r]))+'</h2>'+
  '</div></section>'+
  '<section class="stack preview"><canvas id="context" width="352" height="352" aria-label="Selected tile and its neighbors"></canvas><div class="row tight"><button id="prev" aria-label="Previous location">‹</button><select id="place" aria-label="Location" class="grow"></select><button id="next" aria-label="Next location">›</button></div><div id="other" class="row" hidden><button id="jump" class="mini grow">Open here ↗</button></div></section>'+
  '<section id="wirepanel" class="wirepanel"></section>';
@@ -651,7 +659,10 @@ function bindMesh(v,i){
  let lo=[Infinity,Infinity,Infinity],hi=lo.map(x=>-x);for(let j=0;j<v.length;j++){let a=j%3;lo[a]=Math.min(lo[a],v[j]);hi[a]=Math.max(hi[a],v[j])}
  currentMesh={v,i,mid:lo.map((x,j)=>(x+hi[j])/2),span:Math.max(1,...hi.map((x,j)=>x-lo[j]))};
  let c=$('model');if(c){
- let d;c.onpointerdown=e=>{d=[e.clientX,e.clientY,rotation.az,rotation.el];c.setPointerCapture(e.pointerId)};
+ let d;
+ c.pinch=scale=>{rotation.z=Math.max(.25,Math.min(12,rotation.z*scale));renderModel()};
+ if(!c.hasGestures){gestures(c,{zoom:scale=>c.pinch(scale),cancel:()=>c.onpointercancel()});c.hasGestures=true}
+ c.onpointerdown=e=>{d=[e.clientX,e.clientY,rotation.az,rotation.el];if(!e.captured)c.setPointerCapture(e.pointerId)};
  c.onpointerup=c.onpointercancel=c.onlostpointercapture=()=>d=null;
  c.onpointermove=e=>{if(d){rotation.az=d[2]+(e.clientX-d[0])*.012;rotation.el=d[3]+(e.clientY-d[1])*.012;renderModel()}};
  c.onwheel=e=>{e.preventDefault();rotation.z=Math.max(.25,Math.min(12,rotation.z*(e.deltaY<0?1.16:1/1.16)));renderModel()};
@@ -711,7 +722,17 @@ function renderModel(){
  if(j%3000==2997||j===i.length-3)g.stroke()
  }
 }
-let editingDrawing;
+let editingDrawing,memberUndo=[];
+function toggleMember(k){
+ memberUndo.push([...edit]);if(memberUndo.length>60)memberUndo.shift();
+ if(edit.has(k))edit.delete(k);else edit.add(k);
+ editState();draw()
+}
+function undoMap(){
+ if(edit){
+   if(memberUndo.length){edit=new Set(memberUndo.pop());editState();draw()}
+ }else if(!tab)orbit.undoRole()
+}
 function editState(){
  $('editCount').textContent=edit.size+' sprites';
  $('saveGroup').disabled=!edit.size;
@@ -719,13 +740,13 @@ function editState(){
  for(const k of edit){
    const b=document.createElement('button'),c=canv(24);
    paintTile(ctx(c),k,0,0,m,24);b.append(c,label(k)+' ×');
-   b.onclick=()=>{edit.delete(k);editState();draw()};body.append(b)
+   b.onclick=()=>toggleMember(k);body.append(b)
  }
 }
 function startGroup(ks,drawing){
  if(tab!==1)return;
  if(!orbit.hosted){toast('Open the hosted Atlas to create a model.');return}
- editingDrawing=drawing;edit=new Set(ks);
+ editingDrawing=drawing;edit=new Set(ks);memberUndo=[];
  $('editBar').hidden=false;$('newGroup').disabled=true;
  $('aside').innerHTML=section('Selected sprites','<p>Pick a layer, then click each sprite to include it. Switch layers to add more at the same cell.</p><small>Click a member below to remove it.</small><div id="membersLive"></div>');
  choose('editLayer',[['composite','Top visible'],...m.visible.map(i=>[i,layerName(m.names[i])])]);

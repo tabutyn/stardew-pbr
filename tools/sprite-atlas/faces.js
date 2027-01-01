@@ -109,4 +109,23 @@ function faceKey(path){
  }
  return [...edges].sort().join('|')
 }
-if(typeof module!=='undefined')module.exports={stencilFaces,faceKey};
+// Prefer the actual stroke when a face uses the same edge. Zero-length
+// grooves occur in saved drawings and can still be selected as points.
+function nearestLine(steps,x,y,radius){
+ let found=-1,best=Infinity;
+ for(const shape of ['Line','Polygon']){
+   for(let i=steps.length-1;i>=0;i--){
+     const s=steps[i];if(s.shape!==shape)continue;
+     const p=s.points;
+     for(let j=0,k=shape==='Polygon'?p.length-2:0;j<p.length;k=j,j+=2){
+       const a=x-p[k],b=y-p[k+1],dx=p[j]-p[k],dy=p[j+1]-p[k+1];
+       const t=Math.max(0,Math.min(1,(a*dx+b*dy)/(dx*dx+dy*dy||1)));
+       const d=Math.hypot(a-dx*t,b-dy*t);
+       if(d<=radius&&d<best){found=i;best=d}
+     }
+   }
+   if(found>=0)return found
+ }
+ return -1
+}
+if(typeof module!=='undefined')module.exports={stencilFaces,faceKey,nearestLine};

@@ -5,10 +5,17 @@ The iPad runs the same static map builder and survey renderer as the [desktop re
 ## First room
 
 1. Choose Background in **Layer** and tap (2, 2) to select #102. Switch to Buildings and tap the cell to select #17. Pencil taps work on buttons, lists and menus. **Merged** shows the drawing layers together. **Terrain** shows what the builder used.
-2. Tap the role beside the ID. **Wall** stands the sprite up, **Floor** removes the inferred wall across that cell and enables modeling, and **Surface** flattens the selected sprite alone. Use the same menu to assign or change **Trim**, **Fixture**, **Overlay** and **Empty**. See the [room role guide](../README.md#comparing-map-layers) for the effect on a connected model. A change saves locally and rebuilds. It applies to all matching interiors with that sheet, column count, sprite ID and layer. The undo arrow restores automatic placement.
+2. Tap the role beside the ID. **Wall** stands the sprite up, **Floor** removes the inferred wall across that cell and enables modeling, and **Fixture** uses a model or an upright sprite. Check **Lay flat** under Fixture to lay just that sprite down. The menu also offers **Trim**, **Overlay** and **Empty**. See the [room role guide](../README.md#comparing-map-layers) for the effect on a connected model. A change saves locally and rebuilds. It applies to all matching interiors with that sheet, column count, sprite ID and layer. The undo arrow restores automatic placement.
 3. Tap **3D** to inspect the room, drag to rotate and use **Fit selection** to center on the tile. **Rebuild** forces a fresh build. On the Mac, **Z** toggles the view and **R** rebuilds.
 4. Try **Model floor** on #106 at (6, 10). Draw an outline with **Line** or **Freehand** in as many strokes as you need. Choose **Select face** and tap the enclosed region on the 17 × 17 vertex grid or in the isolated 3D preview. Pick a surface and tap **Apply to face**. For thin floorboard seams, use **Groove**. Use **Pan**, **45°** and the zoom buttons with touch or Pencil. **In place** previews the result. **Save & rebuild** commits the drawing locally.
 5. For a multi-layer model, use **Objects → New object**, pick the source tiles across layers, then **Start modeling**. The grid shares vertices across tile boundaries. The list contains your own objects on this map. A **Fixture** is a role in the room builder. For outdoor cliffs, try Farm #296 and tap **Edit** by the textured preview. Paint on the 3D surface. **Rotate** and **Erase / lower** replace the desktop modifier keys. Finish with **Save mesh**.
+
+## Touch controls
+
+- Pinch to zoom the 2D map, room, drawing and 3D previews. Tap with two fingers to undo a step. In the tile picker it undoes a membership change. In the map it undoes your latest role change on that map.
+- **Select line** picks a stroke. **Select face** picks an enclosed area or marked pixels. Tap the selection on the drawing or isolated model, then use **Delete** under the drawing. The **Outlines** switch controls both views.
+- **Pixels** starts with **Flat top** and a blank height. The selection retains its current elevations. Tap the height or bevel with Pencil or a finger for the number pad. **Clear** and **Done** on a flat height restore **Keep**. Enter 0 to explicitly level it at zero.
+- **Apply to** sets the scope of an object. **This location only** keeps it unique. **All matches on this map** repeats the model wherever all chosen layers and sprites match. Floors always apply to matching floor sprites. **Not saved** means the draft still needs **Save & rebuild**.
 
 ## Saving and reconnecting
 

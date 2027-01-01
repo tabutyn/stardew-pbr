@@ -231,9 +231,9 @@ const sculpt=(()=>{
          const count=Number(response.headers.get('X-Triangles'));
          const fixture=response.headers.get('X-Fixture');
          if(fixture)view.dataset.fixture=fixture;
-         $('metrics').textContent=(fixture?'Connected model':role)+' · '+fmt(count)+' triangles';
+         $('metrics').textContent=(fixture?'Fixture':category(role))+' · '+fmt(count)+' triangles';
          const title=$('aside').querySelector('.tileTitle h2');
-         if(title&&role!=='Object'&&!$('assignment'))title.textContent='#'+tile(k,M).i+' · '+role;
+         if(title&&role!=='Object'&&!$('assignment'))title.textContent='#'+tile(k,M).i+' · '+category(role);
          if(!count)$('metrics').textContent=role==='Overlay'?'Translucent paint on the underlying surface':'Transparent sprite · no solid pixels'
        }
        if(changed)changed(frame.actual,frame.bounds[0]<=frame.bounds[2]);
@@ -276,7 +276,7 @@ const sculpt=(()=>{
    let hold;
    function rotate(e){
      hold={x:e.clientX,y:e.clientY,...pose};
-     view.setPointerCapture(e.pointerId);view.style.cursor='grabbing'
+     if(!e.captured)view.setPointerCapture(e.pointerId);view.style.cursor='grabbing'
    }
    view.oncontextmenu=e=>e.preventDefault();
    view.onpointerdown=rotate;
@@ -289,6 +289,11 @@ const sculpt=(()=>{
    view.onpointermove=move;
    view.onlostpointercapture=()=>{hold=null;view.style.cursor='';endMotion()};
    view.onwheel=e=>{e.preventDefault();pose.zoom=Math.max(.3,Math.min(5,pose.zoom*(e.deltaY<0?1.14:1/1.14)));turnCamera()};
+   gestures(view,{
+     zoom:scale=>{pose.zoom=Math.max(.3,Math.min(5,pose.zoom*scale));turnCamera()},
+     cancel:()=>{hold=null;view.style.cursor='';view.cancelPaint?.()},
+     undo:()=>{if(settings)$('undoBrush').click()},end:endMotion
+   });
    if(!settings)view.ondblclick=home;
    const observer=new ResizeObserver(request);observer.observe(view);
    return {request,home,pose,show,pick,rotate,move,color,hover(i){if(i!==hover){hover=i;color()}},
@@ -511,8 +516,8 @@ const sculpt=(()=>{
      if(saving||stroke)return;
      const i=stage.pick(e);
      if(e.button!==0||e.altKey||turn||i<0||!editableSite){stage.hover(-1);stage.rotate(e);return}
-     view.setPointerCapture(e.pointerId);
-     saveState();stroke={x:e.clientX,y:e.clientY};
+     if(!e.captured)view.setPointerCapture(e.pointerId);
+     stroke={x:e.clientX,y:e.clientY,prior:state()};
      paintHit(i,e.shiftKey||reverse);refresh()
    };
    view.onpointermove=e=>{
@@ -533,7 +538,15 @@ const sculpt=(()=>{
      stroke.x=e.clientX;stroke.y=e.clientY;refresh()
    };
    view.onpointerleave=()=>stage.hover(-1);
-   const finish=()=>{if(stroke){stroke=null;refresh()}};
+   view.cancelPaint=()=>{
+     if(!stroke)return;
+     const before=stroke.prior;stroke=null;stage.hover(-1);restore(before)
+   };
+   const finish=()=>{
+     if(!stroke)return;
+     if(stroke.prior!==state()){undo.push(stroke.prior);if(undo.length>60)undo.shift();redo=[]}
+     stroke=null;refresh()
+   };
    view.addEventListener('lostpointercapture',finish);
    view.onpointercancel=view.onpointerup=finish;
    for(const input of dialog.querySelectorAll('[data-lock]')){

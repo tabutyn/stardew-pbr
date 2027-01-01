@@ -1,15 +1,16 @@
 <dialog id="workshop" aria-label="Sprite model editor">
 <div class="row head">
-<div class="grow"><div id="drawingKind" class="eyebrow"></div><input id="drawingName" placeholder="Object name" maxlength="80" aria-label="Object name"></div>
-<small id="notice" role="status"></small>
-<label id="repeatRow"><input type="checkbox" id="repeatDrawing"> Repeat on this map</label>
+<div class="grow"><input id="drawingName" placeholder="Object name" maxlength="80" aria-label="Object name"></div>
+<label id="repeatRow">Apply to <select id="repeatDrawing"><option value="one">This location only</option><option value="all">All matches on this map</option></select></label>
 <button id="stepUndo">Undo</button><button id="stepRedo">Redo</button>
+<small id="notice" role="status"></small>
 <button id="publish" class="primary">Save &amp; rebuild</button><button id="leaveWorkshop">Close</button></div>
 <div class="boards">
 <div class="board">
 <div class="row"><span class="grow" id="gridSize">Vertices</span><label><input type="checkbox" id="showGrid" checked> Grid</label>
 <label><input type="checkbox" id="showLines" checked> Outlines</label><button id="fitInk">Fit</button></div>
-<div class="frame"><canvas id="stencil" aria-label="Draw on the original sprite"></canvas></div><small id="drawHint"></small>
+<div class="frame"><canvas id="stencil" aria-label="Draw on the original sprite"></canvas></div>
+<div class="row selectionBar"><small class="grow" id="drawHint"></small><button id="removeStep" hidden>Delete</button></div>
 </div>
 <div class="board">
 <div class="row"><span class="grow">3D preview</span><button id="workContext">In place</button><button id="viewMesh">Plain</button><button id="grid3d">Grid</button><button id="fitDepth">Reset</button></div>
@@ -17,7 +18,7 @@
 <small id="loadState" role="status"></small></div>
 <aside class="settings">
 <div class="set">
-<div class="eyebrow">Draw boundaries</div>
+<div class="eyebrow">Select and draw</div>
 <div id="tools2d" class="toolset"></div>
 <div class="row" id="polyActions" hidden><button id="finishPath" class="primary">Finish</button><button id="dropPath">Cancel</button></div>
 <label id="sizeRow">Width (px)<input type="number" id="strokeSize" value="1" step=".25" min=".25" max="64"></label>
@@ -30,11 +31,12 @@
 <label id="bevelRow">Inward bevel (px)<input type="number" id="bevel" min="0" max="32" step=".25" value="0"></label>
 <label id="hingeRow">Join at first point<input type="checkbox" id="hinge"></label>
 <div id="faceActions" class="row" hidden><button id="applyFace" class="primary">Apply to face</button><button id="stackFace">+ Detail</button></div>
+<button id="applyStep" class="primary" hidden>Update</button>
 <small id="actionHint"></small>
 </div>
 <div class="set operations"><div class="row spread"><div class="eyebrow">Faces and lines</div><button id="nextStep" class="mini">Deselect</button></div>
 <div id="steps"></div>
-<div id="stepActions" class="stepActions"><button id="applyStep" class="primary">Update</button><button id="earlier" aria-label="Move earlier">↑</button><button id="later" aria-label="Move later">↓</button><button id="removeStep">Delete</button></div>
+<div id="stepActions" class="stepActions"><button id="earlier" aria-label="Move earlier">↑</button><button id="later" aria-label="Move later">↓</button></div>
 <small id="stepHint"></small>
 </div>
 <button id="deleteDrawing">Remove model</button>

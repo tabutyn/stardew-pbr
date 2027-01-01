@@ -96,6 +96,17 @@ async function view(yaw,changes={},rebuild=false){
       const pick=async x=>await (await post('/pick-face',{frame,x,y:160})).json();
       const center=await pick(240),edge=await pick(271);
       assert(center&&edge&&Math.abs(center.z-edge.z-1)<.01,'the grass face rises above the unedited edge');
+      const flatMark={shape:'Pixels',action:'Raise',amount:0,angle:0,bevel:0,width:1,
+        points:[Math.floor(center.x)-tileX*16,Math.floor(center.y)-tileY*16]};
+      const marked=await post('/render',{...req,layer:'Back',tileX,tileY,solo:true,outlineUV:true,
+        pattern:{...grass,steps:[...grass.steps,flatMark]}});
+      const data=Buffer.from(await marked.arrayBuffer());
+      assert.equal(data.length,req.width*req.height*8);
+      const index=4*(req.width*req.height+160*req.width+240);
+      assert(Math.abs(data.readUInt16LE(index)/128-flatMark.points[0]-(center.x%1))<.01);
+      assert(Math.abs(data.readUInt16LE(index+2)/128-flatMark.points[1]-(center.y%1))<.01);
+      const again=await (await post('/pick-face',{frame:+marked.headers.get('X-Frame'),x:240,y:160})).json();
+      assert.equal(again.z,center.z,'a flat pixel annotation preserves existing relief');
     }
     await result.arrayBuffer();
   }

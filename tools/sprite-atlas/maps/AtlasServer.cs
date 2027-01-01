@@ -10,7 +10,7 @@ internal partial class Survey
     sealed record ViewRequest(string Map,int Season,Dictionary<string,string> Changes,
         int Width,int Height,float X,float Y,float? Z,float AnchorX,float AnchorY,
         float Zoom,float Yaw,float Pitch,bool Plain,bool Rebuild,int? TileX,int? TileY,string? Layer=null,bool TerrainOnly=false,
-        TerrainSculpt? Draft=null,bool Solo=false,SpritePattern? Pattern=null,bool Thumbnail=false,bool Grid=false);
+        TerrainSculpt? Draft=null,bool Solo=false,SpritePattern? Pattern=null,bool Thumbnail=false,bool Grid=false,bool OutlineUV=false);
     sealed record PickRequest(long Frame,int X,int Y);
     static readonly JsonSerializerOptions web=new(JsonSerializerDefaults.Web);
 
@@ -84,7 +84,8 @@ internal partial class Survey
                 headers["X-Pattern"]=Uri.EscapeDataString(match.Stamp.Drawing.Id);
                 headers["X-Triangles"]=((range.End-range.Start)*2).ToString();
             }
-            var targets=Acquire(v.Width*v.Height,v.Draft==null?4:6,v.Thumbnail);
+            bool outline=v.OutlineUV && v.Solo && v.Pattern!=null && v.Draft==null;
+            var targets=Acquire(v.Width*v.Height,outline?8:v.Draft==null?4:6,v.Thumbnail);
             var pixels=targets.Pixels;
             // The inspector uses the published map, never a second solve of
             // the same library. Leave the main view and its pick depth intact.
@@ -111,6 +112,20 @@ internal partial class Survey
             headers["X-Z"]=(v.Z??scene.Scene.Height[y*scene.Scene.W+x]).ToString(System.Globalization.CultureInfo.InvariantCulture);
             if(v.Draft!=null)return scene.BrushFrame(camera,v,pixels,headers,targets.Packet);
             MemoryMarshal.AsBytes(pixels.AsSpan()).CopyTo(targets.Packet);
+            // A second plane maps visible samples to the source stencil.
+            // Selection changes can then reuse the image and its depth test.
+            if(outline)
+            {
+                var uv=MemoryMarshal.Cast<byte,ushort>(targets.Packet.AsSpan(pixels.Length*4));
+                uv.Fill(ushort.MaxValue);
+                int left=v.Pattern!.Left()*16,top=v.Pattern.Top()*16;
+                for(int i=0;i<pixels.Length;i++)
+                {
+                    if(camera.SurfaceAt(i%v.Width,i/v.Width) is not { } hit)continue;
+                    uv[i*2]=(ushort)Math.Clamp((int)((hit.X-left)*128),0,65534);
+                    uv[i*2+1]=(ushort)Math.Clamp((int)((hit.Y-hit.Z-top)*128),0,65534);
+                }
+            }
             return targets.Packet;
         }
 

@@ -57,15 +57,7 @@ const orbit=await (async()=>{
  function showPlacement(){
    receipt.hidden=true;
    if(!pose||tab||canvas.hidden)return;
-   if(canvas.dataset.room){
-     const room=JSON.parse(canvas.dataset.room);
-     const parts=[[room.Walls,'wall sprite'],[room.Trim,'trim piece'],[room.Fixtures,'fixture']]
-       .filter(([n])=>n).map(([n,name])=>n+' '+name+(n===1?'':'s'));
-     receipt.textContent=m.n+' · '+(parts.join(' · ')||'Chamber terrain');
-     receipt.title='Static map · '+room.Triangles+' model triangles · '+room.Patches+' ground patches · '+room.Geometry;
-     receipt.hidden=false;
-     return
-   }
+   if(m.interior||canvas.dataset.room)return;
    if(!sel||m.placementBuild!==canvas.dataset.build)return;
    const s=m.published?.get(sel.k),f=F[sel.f];
    if(!s&&!['Wall','Base','Crest','Side'].includes(f.r))return;
@@ -231,7 +223,7 @@ const orbit=await (async()=>{
  canvas.oncontextmenu=e=>e.preventDefault();
  canvas.onpointerdown=e=>{
    if(!pose||dragging)return;
-   canvas.setPointerCapture(e.pointerId);
+   if(!e.captured)canvas.setPointerCapture(e.pointerId);
    dragging={id:e.pointerId,x:e.offsetX,y:e.offsetY,start:{...pose},pan:e.button!==0||e.shiftKey}
  };
  canvas.onpointermove=e=>{
@@ -252,6 +244,14 @@ const orbit=await (async()=>{
    const moved=dragging?.moved;dragging=null;
    if(moved)request()
  };
+ gestures(canvas,{
+   cancel:()=>{dragging=null},undo:undoMap,
+   zoom:(scale,x,y,dx,dy)=>{
+     if(!pose)return;
+     pose.ax+=dx;pose.ay+=dy;zoomAt(pose.zoom*scale,x+dx,y+dy)
+   },
+   end:()=>{if(pose?.moving)request()}
+ });
  canvas.onwheel=e=>{e.preventDefault();if(pose)zoomAt(pose.zoom*(e.deltaY<0?1.18:1/1.18),e.offsetX,e.offsetY)};
  $('zoom').addEventListener('click',e=>{
    if(!pose)return;
@@ -289,11 +289,25 @@ const orbit=await (async()=>{
  function roomSelection(M,k,f,animated){
    const heading=document.querySelector('.tileTitle h2');
    $('undoRole')?.remove();
-   heading.textContent='#'+f.i+' · '+labels[role(k,M)];
+   $('flatFixture')?.parentElement.remove();
+   heading.textContent='#'+f.i+' · '+category(labels[role(k,M)]);
    const l=Math.floor(k/M.N);
    const original=labels[M.r[l][k%M.N]], options=roomOptions;
    if(!hosted||animated||!M.interior||!options.includes(original)||!M.visible.includes(l))return;
    roleMenu(f,roomKey(f,M,l),options,original,true,M.resolved?.[k])
+ }
+ const historyRoles=[];
+ async function undoRole(){
+   const last=historyRoles.at(-1);
+   if(!last||last.map!==m||writing)return;
+   if((changes.get(last.source)??null)!==last.after){toast('This assignment changed on another device.');return}
+   writing=true;loadVersion++;
+   try{
+     const snapshot=await (await post('/role',{sprite:last.source,before:last.after,after:last.before})).json();
+     install(snapshot);historyRoles.pop();redraw();
+     toast((snapshot[last.source]??null)===last.before?'Undid role change':'The assignment changed on another device.')
+   }catch{toast('Could not undo. Check the current assignment.')}
+   finally{writing=false}
  }
  function roleMenu(f,source,options,original,room,resolved){
    const heading=document.querySelector('.tileTitle h2');
@@ -302,16 +316,33 @@ const orbit=await (async()=>{
    const select=document.createElement('select');
    select.id='assignment';select.setAttribute('aria-label',room?'Interior role':'Terrain role');
    select.title=room?'Change this sprite on this sheet and layer across interiors. Saves and rebuilds automatically.':'Change this sprite’s role across maps and seasons. Its own mesh stays attached.';
-   select.innerHTML=options.map(r=>option(r,r)).join('');
-   select.value=current;select.classList.toggle('changed',changes.has(source));
+   select.innerHTML=options.filter(r=>r!=='Surface').map(r=>option(r,r)).join('');
+   select.value=category(current);select.classList.toggle('changed',changes.has(source));
    heading.append(select);
+   if(room&&category(current)==='Fixture'){
+     const label=document.createElement('label');
+     label.className='fixtureMode';
+     label.innerHTML='<input type="checkbox" id="flatFixture"> Lay flat';
+     const flat=label.firstChild;flat.checked=current==='Surface';
+     flat.onchange=async()=>{
+       const value=flat.checked?'Surface':'Fixture';
+       flat.disabled=true;
+       try{await assign(value)}finally{flat.checked=current==='Surface';flat.disabled=false}
+     };
+     heading.after(label)
+   }
+   function assign(value){return apply(value===original && !(resolved && !changes.has(source))?null:value)}
    async function apply(after){
-     if(writing){select.value=current;return}
+     if(writing){select.value=category(current);return}
      writing=true;loadVersion++;
      let saved=false;
      select.disabled=true;
      try{
-       const snapshot=await (await post('/role',{sprite:source,before:changes.get(source)??null,after})).json();
+       const before=changes.get(source)??null,map=m;
+       const snapshot=await (await post('/role',{sprite:source,before,after})).json();
+       if(before!==after&&(snapshot[source]??null)===after){
+         historyRoles.push({source,before,after,map});if(historyRoles.length>60)historyRoles.shift()
+       }
        install(snapshot);saved=true;
        redraw();
        if(room&&!pose&&layer!=='terrain'&&!changes.size){
@@ -323,12 +354,12 @@ const orbit=await (async()=>{
      }catch(error){
        console.error(error);
        if(saved){toast('Role saved. Press R to retry the build.');return}
-       select.value=current;
+       select.value=category(current);
        select.classList.add('failed');toast('Could not save the role. Try again.')
      }finally{select.disabled=false;writing=false}
    }
    if(changes.has(source))heading.after(icon('undoRole','Restore original role','M4 10h10a6 6 0 0 1 0 12h-3M10 4l-6 6 6 6',()=>apply(null)));
-   select.onchange=()=>apply(select.value===original && !(resolved && !changes.has(source))?null:select.value);
+   select.onchange=()=>assign(select.value);
  }
  function ready(){
    if(!hosted||!location.hash)return;
@@ -381,5 +412,5 @@ const orbit=await (async()=>{
    }catch(error){console.error(error);toast('Terrain build failed. Check the Atlas log.')}
    finally{if(ticket===ownershipRequest)delete $('stage').dataset.solving}
  }
- return {loadRoles,choices:()=>Object.fromEntries(changes),selected,roomSelection,role:assigned,reset,center,ready,hosted,terrain,redraw}
+ return {loadRoles,undoRole,choices:()=>Object.fromEntries(changes),selected,roomSelection,role:assigned,reset,center,ready,hosted,terrain,redraw}
 })();
