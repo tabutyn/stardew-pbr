@@ -161,6 +161,28 @@ internal sealed partial class Builder
             (84,49),(118,48),(135,8),(149,1));
     }
 
+    // The two wood plates are inset differently in their stamps. Their
+    // rear sits on the canvas, with a raised lip and four corner pins.
+    internal static Structure SurveyPlaque(byte[] ink)
+    {
+        const int size=32;
+        bool Ink(int x,int y)=>ink[y*size+x]!=0;
+        var builder=new Builder();
+        int left=Enumerable.Range(0,size).First(x=>Enumerable.Range(0,size).Any(y=>Ink(x,y)));
+        int top=Array.FindIndex(ink,b=>b!=0)/size;
+        int depth=builder.AppendPaintedVolume(size,size,Ink,(x,y,n)=>
+        {
+            int a=x-left,b=y-top;
+            bool edge=a<=1 || a>=15 || b<=1 || b>=15;
+            bool pin=a is 2 or 3 or 13 or 14 && b is 2 or 3 or 13 or 14;
+            float face=pin?1.75f:edge?1.5f:1;
+            return(size-y+face,size-y);
+        },compact:true);
+        var facets=new List<Facet>();
+        builder.AppendTown(facets,true);
+        return new(facets.ToArray(),size,size,depth,true,forwardDepth:2){NativeContacts=true};
+    }
+
     void MapFieldSurvey()
     {
         Box(1,31,0,6,0,5);

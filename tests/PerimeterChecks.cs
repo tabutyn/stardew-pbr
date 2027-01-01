@@ -7,6 +7,7 @@ internal static class PerimeterChecks
 {
     internal static void Run(Action<bool,string> check)
     {
+        FixtureSeats(check);
         // A synthetic livestock room with a short stall return, a recessed
         // door and some wall paint obscured by a trough. The side trim is
         // only on Buildings. No room name or stock dimensions are required.
@@ -173,6 +174,41 @@ internal static class PerimeterChecks
             (x,y)=>y==3?2160:y<3?2159:-1,(_,_)=>false);
         check(stone.Caps[(0,5)].Trim.Height==48 && stone.Faces[(4,2)].Bottom==64,
             "the Slime Hutch derives its side and rear height from the stone wall and plinth sprites");
+    }
+
+    static void FixtureSeats(Action<bool,string> check)
+    {
+        var key=new RoomKey("walls_and_floors",16,0);
+        var panel=new RoomPiece(RoomSprite.Get(key),5,3,"Back",new IndoorWall.Span(80,48,96,64));
+        var plan=new RoomClearance(new[]{panel});
+        var model=Builder.Make(Design.RoomDrawers,16,32,16);
+        Structure Fit(int x,int toe,MapWindow area)
+        {
+            var sprite=new Sprite(Kind.Prop,x-area.X,toe-32-area.Y,16,32,Design:Design.RoomDrawers);
+            var proxies=new[]{new Proxy(sprite,Form.Box,toe-area.Y,16,model)};
+            var frame=new Frame(area.Width,area.Height,Array.Empty<byte>(),Array.Empty<int>(),new[]{sprite},
+                Array.Empty<Vector2>(),Area:area);
+            frame.World.RoomFixtures.Add(new(sprite.Design,x,toe-32),0);
+            plan.Fit(frame,proxies);
+            return proxies[0].Mesh!;
+        }
+        var full=Fit(80,76,new(0,0,128,96));
+        var clipped=Fit(80,76,new(80,64,16,12));
+        check(full.RearDepth==12 && full.Faces==model.Faces && full.WorldFaces.SequenceEqual(clipped.WorldFaces) &&
+            full.WorldFaces.All(t=>t.A.Y>=-12 && t.A.Y<=0 && Math.Abs(t.Normal.Length()-1)<.0001f) &&
+            full.Column(8,0)==14 && full.Underside(8,0)==0,
+            "drawers meet their wall with the same floor contact and native paint even if the header is outside the crop");
+        check(Fit(80,80,new(0,0,128,96))==model && Fit(96,76,new(0,0,128,96))==model &&
+            model.RearDepth==16,"a neighboring fitting and an exact fit retain the unchanged source solid");
+        var flush=Fit(80,64,new(0,0,128,96));
+        check(flush.ForwardDepth==16 && flush.WorldFaces.All(t=>t.A.Y>=0) && flush.Center.Z==model.Center.Z &&
+            flush.FixtureUV.W==-16,"a flush drawing moves in front of the wall with the original height and texture coordinates");
+        var ink=new byte[32*32];
+        for(int y=9;y<25;y++)Array.Fill(ink,(byte)1,y*32+7,16);
+        var plate=Builder.SurveyPlaque(ink);
+        check(plate.Hit(7,12,out _,out _) && !plate.Hit(6,12,out _,out _) && !plate.Hit(23,12,out _,out _) &&
+            plate.WorldFaces.All(f=>f.A.Z>6 && f.A.Y>=0 && f.A.Y<=2),
+            "wooden labels follow their own illustrated inset and stand proud of the canvas");
     }
 
     static bool Closed(Scene scene,int height)

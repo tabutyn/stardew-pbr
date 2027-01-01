@@ -28,7 +28,7 @@ internal static class ScienceRoomArt
         new(Design.MapScienceTall,27,6,3,3,new[]{569,570,600,601,602,632,633,634},Array.Empty<int>()),
         new(Design.MapScienceTall,30,8,1,3,new[]{399,1030,1072,1104},Array.Empty<int>()),
         new(Design.MapScienceTable,27,11,3,3,new[]{393,394,395,425,426,427,457,458,459},Array.Empty<int>()),
-        new(Design.MapScienceCounter,6,18,4,2,new[]{917,918,919,949,951,480,886},Array.Empty<int>()),
+        new(Design.MapScienceCounter,6,18,4,2,new[]{917,918,919,949,951,480},Array.Empty<int>()),
         new(Design.MapScienceShelf,10,17,2,3,Array.Empty<int>(),new[]{16,17,48,49,80,81}),
         new(Design.MapScienceShelf,14,17,2,3,new[]{154,155,186,187,218,219},new[]{262,263,294,295}),
         new(Design.MapScienceLab,16,16,6,2,new[]{972,973,1003,1004,1005,1006,1044,1045},Array.Empty<int>()),
@@ -53,24 +53,6 @@ internal static class ScienceRoomArt
             int top=Math.Max(0,wall.Y*16-originY);
             int bottom=Math.Min(height,(wall.Y+3)*16-originY);
             for(int y=top;y<bottom;y++)Array.Fill(matte,true,y*width+left,right-left);
-        }
-    }
-
-    // The shop's compound counter tile includes exactly the exposed
-    // crimson cushion of the stool behind it. Keep the actual draw color
-    // and give its contact back to the same stool used for the shadows.
-    internal static void SeatCounterPaint(int[] owners,int width,int height,
-        int counter,Cutout counterPaint,int seat,Cutout seatPaint)
-    {
-        int left=Math.Max(0,seatPaint.Left),right=Math.Min(width,seatPaint.Left+seatPaint.Width);
-        int top=Math.Max(0,seatPaint.Y-16),bottom=Math.Min(height,seatPaint.Y-10);
-        for(int y=top;y<bottom;y++)
-        for(int x=left;x<right;x++)
-        {
-            int i=y*width+x;
-            uint ink=seatPaint.Pixel(x,y);
-            if(owners[i]==counter && ink>>24==255 && counterPaint.Pixel(x,y)==ink)
-                owners[i]=seat;
         }
     }
 

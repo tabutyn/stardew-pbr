@@ -119,6 +119,12 @@ internal static class SpriteSkin
                 proxies[id]=proxy with {Mesh=MineShaftMouth.Fit(template,mask)};
                 continue;
             }
+            if(sprite is {Design:Design.MapFieldPlaque,Width:32,Height:32})
+            {
+                var plaque=Builder.SurveyPlaque(mask);
+                proxies[id]=proxy with {Mesh=plaque,Depth=plaque.RearDepth};
+                continue;
+            }
             if(art!=null && roomModel?.FitPaint(sprite,art,mask) is { } fixtureMesh)
             {
                 proxies[id]=proxy with {Mesh=fixtureMesh,Depth=fixtureMesh.RearDepth};

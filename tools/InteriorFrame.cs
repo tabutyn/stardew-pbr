@@ -96,6 +96,11 @@ internal static class InteriorFrame
         int w=input.Width,h=input.Height;
         var area=input.Area;
         var world=input.World;
+        room.ReadSurfaces(map,path=>
+        {
+            if(texture(Sheet.Key(path)) is not { } sheet)return null;
+            return (x,y)=>BitConverter.ToUInt32(sheet.Bytes,4*(y*sheet.Width+x));
+        });
         InteriorBuilder.Prepare(world,sites,area,room,decoratable:false);
         bool chamber=MasteryCaveArt.Native("Maps/"+name);
         if(chamber)world.MineWallPaint=new byte[w*h];
@@ -132,11 +137,6 @@ internal static class InteriorFrame
                 Level:sites.FixtureLift(site.Design,site.Left,site.Top,site.Bottom)));
             return index;
         }
-        room.ReadSurfaces(map,path=>
-        {
-            if(texture(Sheet.Key(path)) is not { } sheet)return null;
-            return (x,y)=>BitConverter.ToUInt32(sheet.Bytes,4*(y*sheet.Width+x));
-        });
         room.Register(area,Place);
         var sheets=new Dictionary<TileSheet,Sheet?>();
         // xTile files can store Front first. The game paints by role.

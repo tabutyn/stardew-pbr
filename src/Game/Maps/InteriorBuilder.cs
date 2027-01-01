@@ -372,6 +372,7 @@ internal sealed partial class InteriorBuilder
         return seat==0?0:site.Bottom-seat;
     }
 
+    RoomClearance? clearance;
     internal static void Prepare(WorldGeometry world,MapBuildings sites,MapWindow region,InteriorBuilder? room,bool decoratable)
     {
         if(room!=null)
@@ -381,6 +382,7 @@ internal sealed partial class InteriorBuilder
                     x*16+16<=region.X || y*16+16<=region.Y)continue;
                 foreach(var part in list)world.RoomTiles[(x,y,part.Layer)]=part;
             }
+        if(room!=null)world.Clearance=room.clearance??=new RoomClearance(room.Pieces.Concat(room.lining));
         world.CenterLayout=sites.Center;
         world.CenterWarehouse=sites.Center==CenterRoomArt.Layout.Warehouse;
         world.GreenhouseInterior=sites.GlassRoom;

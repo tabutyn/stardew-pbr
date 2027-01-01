@@ -157,8 +157,8 @@ internal sealed partial class Builder
         {
             // The companion tile's wood turns behind the door and
             // continues onto the bar. It is not part of the metal case.
-            float z=Math.Min(h-y,14+.15f*n);
-            return(z,Math.Max(0,z-2.5f));
+            float z=Math.Min(h-y,16.5f+.15f*n);
+            return(z,Math.Max(0,Math.Min(z-.25f,14)));
         },compact:true));
         var faces=new List<Facet>();
         builder.AppendTown(faces,true);

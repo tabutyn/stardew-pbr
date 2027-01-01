@@ -47,17 +47,9 @@ internal static class ScienceRoomChecks
         var bench=Fitted(Design.MapScienceBench,32,48,8,3);
         check(!At(bench,9,19,5) && At(bench,9,19,17) && At(bench,6,19,26) && At(bench,22,19,26),
             "the upper workbench holds its distinct tall housings and clears below the left drawer opening");
-        var colors=new int[16*32];
-        Array.Fill(colors,1);
-        var barArt=new Cutout(8,32,16,32);
-        var chairArt=new Cutout(8,32,16,32);
-        chairArt.Paint(6,16,0xff2924cc);
-        barArt.Paint(6,16,0xff2924cc);
-        chairArt.Paint(7,17,0xff2924cc);
-        barArt.Paint(7,17,0xff1b2b68);
-        ScienceRoomArt.SeatCounterPaint(colors,16,32,1,barArt,2,chairArt);
-        check(colors[16*16+6]==2 && colors[17*16+7]==1,
-            "only the identical exposed cushion pixels change from the counter to the stool");
+        check(ScienceRoomArt.Sites.Where(p=>p.Model==Design.MapScienceCounter)
+            .All(p=>!p.Native.Contains(886) && !p.Native.Contains(854)),
+            "the stool keeps its native seat stamp even when the counter crosses it on the foreground layer");
         var fittedLab=Fitted(Design.MapScienceLab,96,32,16,16);
         check(At(fittedLab,21,9,18) && At(fittedLab,55,9,19) &&
             !At(fittedLab,76,9,18) && At(fittedLab,76,9,8),

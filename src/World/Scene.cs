@@ -838,6 +838,7 @@ internal sealed class Scene
             }
             frame.Profiles?.Fit(Proxies,frame.DetachedCliffs);
             SpriteSkin.Fit(frame,Proxies);
+            frame.World.Clearance?.Fit(frame,Proxies);
             foreach(var (id,wall) in frame.World.WallMounts)
             {
                 var p=Proxies[id];

@@ -2085,6 +2085,9 @@ internal sealed partial class MapBuildings
         if(ink.A<AlphaFloor(site,mapY))return false;
         return site.Design switch
         {
+            Design.MapCenterPipe or Design.MapCenterFloorPipe=>!CenterRoomArt.PipeBackdrop(ink.PackedValue),
+            Design.MapTradeCupboard when site.Bottom-site.Top==48=>
+                FishShopFittings.CupboardInk(mapY-site.Top,ink.PackedValue),
             Design.MapWreck=>IslandArt.WreckInk(ink.R,ink.G,ink.B,ink.A),
             Design.MapSwampTree or Design.MapSwampSapling=>SwampArt.PlantInk(ink.R,ink.G,ink.B),
             Design.MapIslandRuins or Design.MapIslandCabin=>

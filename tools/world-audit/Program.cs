@@ -11,13 +11,14 @@ if(args.Length==0 || !Directory.Exists(Path.Combine(args[0],"Maps")))
     return 2;
 }
 bool bake=args.Length==3 && args[1]=="--bake-interiors";
-bool interiors=args.Contains("--interiors");
+bool fit=args.Contains("--room-fit");
+bool interiors=fit || args.Contains("--interiors");
 int rooms=0;
 bool fingerprint=args.Contains("--fingerprint");
 bool contacts=args.Contains("--contacts");
 bool claims=args.Contains("--claims");
 bool overlap=args.Contains("--overlap");
-args=args.Where(a=>a is not ("--interiors" or "--fingerprint" or "--claims" or "--overlap" or "--contacts")).ToArray();
+args=args.Where(a=>a is not ("--room-fit" or "--interiors" or "--fingerprint" or "--claims" or "--overlap" or "--contacts")).ToArray();
 var root=Path.GetFullPath(args[0]);
 using var content=new ContentManager(new Services(),root);
 var sheets=new Dictionary<string,Sheet>(StringComparer.OrdinalIgnoreCase);
@@ -45,10 +46,11 @@ foreach(string path in maps)
 }
 if(interiors)Console.Error.WriteLine($"Checked {RoomChecks.TrimJoints} timber joints, {RoomChecks.PanelSeats} panel seats, {RoomChecks.TexturedSides} textured return triangles, {RoomChecks.ExtendedFloors} partition floor tiles");
 if(interiors)Console.Error.WriteLine($"Checked {RoomChecks.Panels} wall tiles including {RoomChecks.Backings} backing instances");
+if(interiors)Console.Error.WriteLine($"Checked {FixtureChecks.Inspected} fixture placements, {FixtureChecks.Pixels} source pixels including {FixtureChecks.Underpaint} floor pixels, {FixtureChecks.WallHits} wall intersections and {FixtureChecks.FixtureHits} fixture intersections");
 if(interiors)Console.Error.WriteLine($"Checked {RoomChecks.Fitted} connected fixtures and {RoomChecks.FixturePixels} painted contacts");
 if(interiors)Console.Error.WriteLine($"Checked {RoomChecks.Sources} distinct source sprites and {RoomChecks.Views} isolated views");
 Console.Error.WriteLine($"Checked {maps.Count} layouts, "+(interiors?$"{rooms} interior inputs, ":"")+$"{failed} failures");
-return failed==0 && maps.Count>0 && (!interiors || rooms>0)?0:1;
+return failed==0 && FixtureChecks.WallHits+FixtureChecks.FixtureHits==0 && maps.Count>0 && (!interiors || rooms>0)?0:1;
 
 void Audit(string path,xTile.Map map)
 {
@@ -110,7 +112,7 @@ void Audit(string path,xTile.Map map)
             TerrainSprites=sprites,FixedTerraces=terraces,Reconstruction=Reconstruction.Game,Profiles=new SpriteProfiles(w,h)
         };
         rooms++;
-        Interiors.Audit(name,map,frame,sheets);
+        Interiors.Audit(name,map,frame,sheets,fit);
         return;
     }
     Terrain Build(MapWindow area,Action<FlightDecision>? trace,bool anonymous=false)

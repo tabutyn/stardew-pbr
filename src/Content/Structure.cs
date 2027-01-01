@@ -65,6 +65,15 @@ internal sealed class Structure
     // A fitted contact surface can carry painted lobes without turning
     // them into grooves through the authored solid behind the sprite.
     internal Facet[] WorldFaces=>worldFaces??Faces;
+    // Inverse floor-plane transform back to the fitted fixture's source drawing.
+    internal Vector4 FixtureUV { get; init; }
+    internal void KeepPaint(Structure source)
+    {
+        if(source.Faces!=Faces)throw new ArgumentException("Mismatched fixture contacts");
+        measuredSolid=source.Comparison;
+        source.visible.CopyTo(visible,0);
+        source.normals.CopyTo(normals,0);
+    }
     readonly Facet[]? worldFaces;
     public readonly int Width, Height, Depth;
     public readonly Vector3 Center,Radius;

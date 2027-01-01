@@ -25,7 +25,7 @@ internal sealed partial class Builder
             (Design.MapScienceBench,64,16)=>12,
             (Design.MapScienceLab,96,32)=>15,
             (Design.MapScienceLabSide,16,96)=>76,
-            (Design.MapScienceCounter,64,32)=>17,
+            (Design.MapScienceCounter,64,32)=>16,
             (Design.MapScienceShelf,32,48)=>15,
             (Design.MapScienceTall,32,64)=>8,
             (Design.MapScienceTall,48,48)=>16,

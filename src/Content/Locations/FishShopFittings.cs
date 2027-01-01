@@ -20,6 +20,10 @@ internal static class FishShopFittings
         return alpha<<24 | Channel(16)<<16 | Channel(8)<<8 | Channel(0);
     }
 
+    // The dark vine and stem share a stamp with a second, lighter plant.
+    internal static bool CupboardInk(int row,uint ink)=>row<18 ||
+        (row>=24?PlantInk(ink):!AdjacentPlantInk(ink));
+
     internal static bool PlantInk(uint ink)=>(ink&0xffffff) is
         0x0d3a06 or 0x1c5c00 or 0x278b37 or 0x29bc77 or 0x240d4b or 0x341d64 or 0x15257f;
 
@@ -45,17 +49,6 @@ internal sealed partial class Builder
             _=>0
         };
         if(depth==0)return null;
-
-        if(model==Design.MapTradeCupboard)
-            // Below the trim, the native dark vine overlaps a separate
-            // lighter plant. Only the dark foliage and its stem belong here.
-            for(int y=18;y<height;y++)
-            for(int x=0;x<width;x++)
-            {
-                uint ink=art.Pixel(sprite.X+x,sprite.Y+y);
-                bool wrongPlant=y>=24?!FishShopFittings.PlantInk(ink):FishShopFittings.AdjacentPlantInk(ink);
-                if(wrongPlant)paint[y*width+x]=0;
-            }
 
         var builder=new Builder();
         bool Painted(int x,int y)=>(uint)y<height && paint[y*width+x]!=0;

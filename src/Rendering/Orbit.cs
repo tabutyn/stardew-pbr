@@ -1009,6 +1009,7 @@ internal sealed partial class Survey : WorldPrimitives
     {
         IndoorWall.Trim trim=default;
         bool roomTrim=owner>=0 && scene.Frame.World.RoomTrim.TryGetValue(owner,out trim);
+        var fixtureUV=owner>=0 && !artAngle ? scene.Proxies[owner].Mesh?.FixtureUV??default : default;
         bool glassRim=roomTrim && trim.GlassTile>=0;
         bool returnFace=roomTrim && !glassRim && normal.Z<.8f;
         bool glassFrame=owner>=0 && scene.Proxies[owner].Art.Design==Design.RoomWall && scene.Frame.World.FixtureGlazing.Contains(owner);
@@ -1162,6 +1163,12 @@ internal sealed partial class Survey : WorldPrimitives
                     var p=Unproject(x,y,z);
                     var uv=wave?new Vector2(p.X,p.Y-height):transportWall?OrbitArt.TransportWall(scene.Proxies[owner],p,normal,foundation):
                         wall?OrbitArt.Wall(scene.Proxies[owner],p,normal,foundation,corner):ArtCamera.Project(p);
+                    if(fixtureUV.X!=0)
+                    {
+                        var proxy=scene.Proxies[owner];
+                        uv.X+=(p.X-proxy.Art.X)*(fixtureUV.X-1)+fixtureUV.Z;
+                        uv.Y+=(p.Y-proxy.Front-foundation)*(fixtureUV.Y-1)+fixtureUV.W;
+                    }
                     if(timber.Oval && normal.Z>.99f && !artAngle && scene.Fences.ShortCap(owner))
                         uv.Y=timber.CapRow(p.Y);
                     if(roomTrim && !artAngle)uv=ArtCamera.Project(p)+new Vector2(0,trim.PaintShift);
@@ -1335,6 +1342,7 @@ internal sealed partial class Survey : WorldPrimitives
                         {
                             var proxy=scene.Proxies[owner];
                             var local=p-new Vector3(proxy.Art.X,proxy.Front+foundation,foundation);
+                            if(fixtureUV.X!=0)local=local with {X=local.X*fixtureUV.X+fixtureUV.Z,Y=local.Y*fixtureUV.Y+fixtureUV.W};
                             shelfInk=FarmKitchen.Model(proxy.Art.Design)
                                 ?FarmKitchen.Paint(kitchen,proxy.Art.Design,local,normal)
                                 :RoomFinish.Sample(kitchen,proxy.Art.Design,local,normal);

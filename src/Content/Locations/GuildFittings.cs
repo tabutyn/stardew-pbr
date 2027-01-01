@@ -102,7 +102,9 @@ internal sealed partial class Builder
     {
         bool rim=GuildEllipse(x,d,16,8.5f,16.2f,8.6f);
         if(z is >=10 and <=13)return rim;
-        if(z>=5 && rim && !GuildEllipse(x,d,16,8.5f,13,6.2f))return true;
+        // A tucked stool fits under the outer lip. The deeper apron
+        // stops inside the curved edge of the tabletop.
+        if(z>=5 && rim && d<16 && !GuildEllipse(x,d,16,8.5f,13,6.2f))return true;
         return z<10 && GuildEllipse(x,d,15.5f,5.25f,z<4?8.5f:5.1f,z<4?5.25f:4.5f);
     }
 

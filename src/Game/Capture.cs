@@ -2443,8 +2443,6 @@ internal sealed partial class Capture
             bool tankGlass=furnishing?.Aquarium!=null && sample is Color glass && glass.A>0 &&
                 world.Aquariums.TryGetValue(id,out var aquariumArt) &&
                 aquariumArt.Window(x-furnishing.Value.Draw.X,y-furnishing.Value.Draw.Y);
-            if(model is Design.MapCenterPipe or Design.MapCenterFloorPipe &&
-                sample is Color pipePaint && CenterRoomArt.PipeBackdrop(pipePaint.PackedValue))continue;
             // The outdoor fence has a translucent footprint on its
             // bottom frame. It is already shaded by the individual rails
             // and round posts, so recover the dry paint beneath it.
@@ -2827,11 +2825,6 @@ internal sealed partial class Capture
                 if(signPaint.Covers(x,y))owner[y*w+x]=board;
         }
         if(mapBuildings.WizardRoom)SplitWizardTableFern();
-        if(mapBuildings.ScienceRoom &&
-            restorations.TryGetValue((Design.MapScienceCounter,96-region.X,288-region.Y),out int counter) &&
-            restorations.TryGetValue((Design.MapScienceSeat,144-region.X,272-region.Y),out int seat) &&
-            world.Paint.TryGetValue(counter,out var counterPaint) && world.Paint.TryGetValue(seat,out var seatPaint))
-            ScienceRoomArt.SeatCounterPaint(owner,w,h,counter,counterPaint,seat,seatPaint);
         if(world.OrbitMatte is { } roomBackdrop)
         {
             mapBuildings.FinishBackdrop(roomBackdrop,region,floors,
