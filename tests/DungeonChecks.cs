@@ -52,15 +52,18 @@ internal static class DungeonChecks
               DungeonArt.CompactSurface(8)==Kind.Ridge && DungeonArt.CompactSurface(34)==Kind.Ground &&
               DungeonArt.CompactMatte(6,1,7) && !DungeonArt.CompactMatte(30,32,44),
             "small island caves use their own backdrop and keep puzzle stones out of the wall course");
-        check(MasteryCaveArt.Native("Maps\\MasteryCave") && MasteryCaveArt.Sheet("Maps/MasteryCaveTilesheet") &&
-              !MasteryCaveArt.Native("Mods/Caves/Maps/MasteryCave") &&
-              MasteryCaveArt.Surface(120,78,58,40)==MineLobbyArt.Rock &&
-              MasteryCaveArt.Surface(120,97,58,40)==MineLobbyArt.Floor &&
-              MasteryCaveArt.Surface(120,189,33,20)==MineLobbyArt.Floor &&
-              MasteryCaveArt.Surface(100,189,33,20)==MineLobbyArt.Rock &&
-              MasteryCaveArt.Surface(43,44,19,64)==MineLobbyArt.Void &&
-              MasteryCaveArt.Surface(120,13,5,3)==MineLobbyArt.Void,
-            "Mastery Cave fits the altar wall and the entrance between painted foliage and rock");
+        var relief=RoomDrawing.For("masterycavetilesheet",15)!.Single(t=>t.Fold!=null);
+        var panels=relief.Fold!;
+        check(RoomDrawing.For("masterycavetilesheet",14)==null &&
+            relief.Complete((x,y,i)=>i==32+x+15*y) && !relief.Complete((x,y,i)=>i!=93) &&
+            panels.Find(67)!.Solid.Hit(8,14,out float altar,out var face) && altar>16 && face==Vector3.UnitY &&
+            panels.Find(97)==null && panels.Find(93)!.Solid.Hit(4,12,out float step,out _) && step>0,
+            "the complete carved relief turns both ends forward and stops at the actual floor");
+        var corner=panels.Find(94)!.Solid;
+        check(corner.Hit(7,4,out float z,out var bevel) && z>0 && Math.Abs(bevel.X)>.7f &&
+            Math.Abs(bevel.Y)>.7f && bevel.Z==0 &&
+            corner.Hit(7,13,out float ground,out var flat) && ground==0 && flat==Vector3.UnitZ,
+            "a single stone stamp includes its diagonal upright and horizontal foot");
         check(DungeonArt.Lair("Maps/BugLand") && DungeonArt.LairSheet("Maps\\BugLandTiles") &&
               !DungeonArt.Lair("Maps/BugLandTiles") && DungeonArt.LairSurface(41)==Kind.Ridge &&
               DungeonArt.LairSurface(50)==Kind.Ridge && DungeonArt.LairSurface(32)==Kind.Ground &&

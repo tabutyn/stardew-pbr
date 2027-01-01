@@ -22,9 +22,9 @@ internal static class ScienceRoomChecks
         var lab=Builder.Make(Design.MapScienceLab,96,32,23);
         check(worktop.Column(31,9)==worktop.Column(40,9) && lab.Column(53,9)>lab.Column(76,9),
             "laboratory equipment rises above the counter");
-        var bed=Builder.Make(Design.MapScienceBed,32,64,30);
+        var bed=Builder.Make(Design.RoomJadeBed,32,64,32);
         var table=Builder.Make(Design.MapScienceTable,48,48,34);
-        check(bed.Column(15,2)>bed.Column(15,16) && bed.Underside(15,16)>4 &&
+        check(bed.Column(15,1)>bed.Column(15,7) && bed.Column(15,7)>bed.Column(15,16) && bed.Underside(15,16)>4 &&
             table.Underside(20,14)>9 && table.Underside(6,5)==0 && table.SeparateShadowParts,
             "upstairs bed and kitchen table retain the openings between their legs");
         Structure Fitted(Design design,int w,int h,int tx,int ty)
@@ -36,7 +36,7 @@ internal static class ScienceRoomChecks
             var art=new Cutout(w/2,h,w,h);
             var paint=new byte[w*h];
             Array.Fill(paint,(byte)1);
-            return Builder.FitScienceFixture(sprite,frame,0,art,Builder.Make(design,w,h,30),paint)!;
+            return Builder.FitScienceFixture(sprite,frame,0,art,paint)!;
         }
         bool At(Structure mesh,int x,int d,float z)=>mesh.BlocksColumn(x,mesh.Depth-1-d,z,z);
         var tablecloth=Fitted(Design.MapScienceTable,48,48,27,11);
@@ -47,17 +47,9 @@ internal static class ScienceRoomChecks
         var bench=Fitted(Design.MapScienceBench,32,48,8,3);
         check(!At(bench,9,19,5) && At(bench,9,19,17) && At(bench,6,19,26) && At(bench,22,19,26),
             "the upper workbench holds its distinct tall housings and clears below the left drawer opening");
-        var colors=new int[16*32];
-        Array.Fill(colors,1);
-        var barArt=new Cutout(8,32,16,32);
-        var chairArt=new Cutout(8,32,16,32);
-        chairArt.Paint(6,16,0xff2924cc);
-        barArt.Paint(6,16,0xff2924cc);
-        chairArt.Paint(7,17,0xff2924cc);
-        barArt.Paint(7,17,0xff1b2b68);
-        ScienceRoomArt.SeatCounterPaint(colors,16,32,1,barArt,2,chairArt);
-        check(colors[16*16+6]==2 && colors[17*16+7]==1,
-            "only the identical exposed cushion pixels change from the counter to the stool");
+        check(ScienceRoomArt.Sites.Where(p=>p.Model==Design.MapScienceCounter)
+            .All(p=>!p.Native.Contains(886) && !p.Native.Contains(854)),
+            "the stool keeps its native seat stamp even when the counter crosses it on the foreground layer");
         var fittedLab=Fitted(Design.MapScienceLab,96,32,16,16);
         check(At(fittedLab,21,9,18) && At(fittedLab,55,9,19) &&
             !At(fittedLab,76,9,18) && At(fittedLab,76,9,8),

@@ -1,0 +1,68 @@
+namespace StardewPBR;
+
+internal sealed partial class Builder
+{
+    void WindowLadder()
+    {
+        Box(1,4,1,3,0,45);
+        Box(10,13,1,3,0,45);
+        for(int y=4;y<=39;y+=7)Box(4,10,1.5f,3,43.5f-y,45-y);
+    }
+
+    void Perch()
+    {
+        Box(5,16,9,11,14,15);
+        Box(9,12,9,12,2,14);
+        VesselCourse[] foot={
+            new(0,10.5f,4.375f,9.5f,3.5f,2.25f),new(1,10.5f,4.5f,9.5f,3.85f),
+            new(2,10.5f,4.5f,9.5f,4),new(2.5f,10.375f,3.875f,9.5f,3.875f)
+        };
+        Vase(foot,foot.Length,16);
+    }
+
+    // The tall basket leans slightly out from its foot. Its top
+    // binding sits proud of the taper and surrounds an inset lid.
+    void WovenJar()
+    {
+        VesselCourse[] shape={
+            new(0,8.25f,6,6.125f,5.625f,2.875f),new(1.25f,8.925f,6.875f,6.25f,6,2.5f),
+            new(5,9,7,7,6.5f),new(8.75f,9,6.75f,7,6.375f),
+            new(9.875f,9,6.125f,7,5.375f,1.875f),new(10.5f,9,6,7,5,1.75f),
+            new(11,9,5.6f,7,4.3f),new(11,9,4.45f,7,3.25f),new(10.5f,9,4.45f,7,3.25f)
+        };
+        Vase(shape,shape.Length-2,16);
+    }
+
+    void ReedJar()
+    {
+        VesselCourse[] shape={
+            new(0,8.875f,6,7,5.125f,2.75f),new(1,9.25f,6.375f,7,5.5f),
+            new(3,8.875f,7,7,6.375f),new(8.25f,9,6.875f,7,6.375f,1.625f),
+            new(10,9,6,7,5.375f,1.5f),new(10.5f,9,5.75f,7,5,1.75f),
+            new(11,9,5.6f,7,4.3f),new(11,9,4.25f,7,3.125f),new(10.25f,9,4.25f,7,3.125f)
+        };
+        Vase(shape,shape.Length-2,16);
+    }
+
+    void OchreJar()
+    {
+        VesselCourse[] shape={
+            new(0,8.5f,5.5f,6,4,2.125f),new(.875f,8.5f,6.25f,6,4.75f,2.5f),
+            new(2.75f,8.375f,6.5f,6,4.875f,1.875f),new(4,8,5,6,4.25f),
+            new(5.5f,8,5,6,4.25f),new(6,8,5,6,4,2.5f),
+            new(6,8,4,6,3),new(5.25f,8,4,6,3)
+        };
+        Vase(shape,shape.Length-2,16);
+    }
+
+    void ClayJar()
+    {
+        VesselCourse[] shape={
+            new(0,5.75f,5.525f,5.25f,3.75f,2.125f),new(.75f,6.125f,5.825f,5.4f,4.5f),
+            new(2.625f,6,6,5,4.575f),new(4,6.25f,5,5.5f,4.25f),
+            new(5,6.5f,5.5f,5.25f,4.25f),new(6,6.5f,5.5f,5.25f,4.125f,2.6f),
+            new(6,6.5f,4.5f,5.25f,3.25f),new(5.375f,6.5f,4.5f,5.25f,3.25f)
+        };
+        Vase(shape,shape.Length-2,16);
+    }
+}

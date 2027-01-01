@@ -157,59 +157,9 @@ internal sealed partial class Builder
         {
             // The companion tile's wood turns behind the door and
             // continues onto the bar. It is not part of the metal case.
-            float z=Math.Min(h-y,14+.15f*n);
-            return(z,Math.Max(0,z-2.5f));
+            float z=Math.Min(h-y,16.5f+.15f*n);
+            return(z,Math.Max(0,Math.Min(z-.25f,14)));
         },compact:true));
-        var faces=new List<Facet>();
-        builder.AppendTown(faces,true);
-        return new(faces.ToArray(),w,h,depth,true,separateShadowParts:true){NativeContacts=true};
-    }
-
-    internal static Structure FitSaloonHearth(byte[] mask,Func<int,int,uint> pixel)
-    {
-        const int w=32,h=80;
-        bool Ink(int x,int y)=>(uint)x<w && (uint)y<h && mask[y*w+x]!=0;
-        bool Poker(int x,int y)=>x is >=2 and <=6 && y is >=57 and <=72 && Ink(x,y) &&
-            (pixel(x,y)&0xffffff) is 0x3d3441 or 0x5e5763 or 0x463d4c;
-        int last=h;
-        while(last>0 && !Enumerable.Range(0,w).Any(x=>Ink(x,last-1)))last--;
-        float toe=h-last;
-
-        var builder=new Builder();
-        int depth=builder.AppendPaintedVolume(w,h,(x,y)=>Ink(x,y) && !Poker(x,y),(x,y,_) =>
-        {
-            float p=h-y;
-            uint color=pixel(Math.Min(x,w-1),Math.Min(y,h-1));
-            // The chimney sits against the wall above the brass surround.
-            // The lower hood slopes forward into the upright brick jambs.
-            float front=y<35?14.6f:y<48?14.6f-(y-35)*.87f:3.3f;
-            if(y is >=28 and <=37 && x is <=7 or >=25)front=10.6f;
-            if(y>=74)front=toe+.25f;
-            else if((color&0xffffff) is 0x21245d or 0x1c223f)front+=.32f;
-
-            // Read the stepped arch and the depth behind the arch. The
-            // printed flame and grate stay within that same recess.
-            int jamb=y<=48?11:y<=53?8:7;
-            if(y is >=47 and <=72 && x>=jamb && x<=w-jamb)
-                front=Math.Min(13.1f,p-.8f);
-            if(y is >=3 and <=5 && (color&0xffffff)==0x1e1e1e)front+=.82f;
-            if(x is >=2 and <=6 && y is >=57 and <=72)front+=.48f;
-            float z=Math.Max(0,p-front);
-            return(z,Math.Clamp(p-21.5f,0,z));
-        },compact:true);
-        depth=Math.Max(depth,builder.AppendPaintedVolume(w,h,Poker,(x,y,_) =>
-        {
-            float p=h-y;
-            return(Math.Max(0,p-2.25f),Math.Max(0,p-3.95f));
-        },compact:true));
-
-        // The dressed face wraps the grounded masonry. Close the
-        // stone jambs and rear stack without filling the open mouth.
-        builder.Box(1,6.8f,3.8f,18,0,27);
-        builder.Box(25.2f,31,3.8f,18,0,27);
-        builder.Box(6.8f,25.2f,14,21,0,29);
-        builder.Box(6.15f,25.85f,15.5f,21,26,58.5f);
-
         var faces=new List<Facet>();
         builder.AppendTown(faces,true);
         return new(faces.ToArray(),w,h,depth,true,separateShadowParts:true){NativeContacts=true};

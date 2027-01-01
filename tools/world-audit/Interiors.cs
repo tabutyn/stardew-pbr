@@ -4,7 +4,7 @@ internal static class Interiors
 {
     internal const string Header="Map\tStatus\tWalls\tTrim\tFixtures\tTriangles\tHeight\tGameRaised\tOrbitRaised\tDrawnLayers\tPatches\tGeometry\tStamps\tSourceIDs\tEmpty\tOverlays\tExposedFloorPixels\tWallFeet\tWallSeams";
 
-    internal static void Audit(string name,xTile.Map map,Frame source,Dictionary<string,Sheet> sheets)
+    internal static void Audit(string name,xTile.Map map,Frame source,Dictionary<string,Sheet> sheets,bool fit)
     {
         var layers=new byte[source.Width*source.Height];
         var frame=InteriorFrame.Build(map,name,source,sheets.GetValueOrDefault,layers);
@@ -36,10 +36,12 @@ internal static class Interiors
         }
         int game=View(new(0,Reconstruction.Game.Pitch)),orbit=View(new(31,26));
         bool fragment=name.StartsWith("FarmHouse_",StringComparison.Ordinal) || name is "spouseRooms" or "RefurbishedSaloonRoom";
-        string status=fragment?"fragment":frame.World.MineWallPaint!=null?"chamber":walls+trim==0?"fixtures":"room";
+        string status=fragment?"fragment":walls+trim==0?"fixtures":"room";
+        FixtureChecks.Inspect(name,scene,fit);
+        RoomChecks.CheckPanels(scene,fragment);
         var (stamps,ids,empty,overlays,floorPixels,feet,seams)=RoomChecks.Check(map,scene,world,sheets,layers);
         Console.WriteLine($"{name}\t{status}\t{walls}\t{trim}\t{fixtures}\t{triangles}\t{height:F1}\t{game}\t{orbit}\t{layers.Where(i=>i!=0).Distinct().Count()}\t{patches}\t{geometry}\t{stamps}\t{ids}\t{empty}\t{overlays}\t{floorPixels}\t{feet}\t{seams}");
-        if(game==0 || orbit==0 || height<=2 || patches==0 || (triangles==0 && status!="chamber"))
+        if(game==0 || orbit==0 || height<=2 || patches==0 || triangles==0)
             throw new InvalidDataException("Missing room geometry or no visible height in one camera");
         if(name is "FarmHouse1" or "FarmHouse2" or "FarmHouse1_marriage" or "FarmHouse2_marriage" &&
             (!frame.Sprites.Any(s=>s.Design==Design.KitchenSide) || !frame.Sprites.Any(s=>s.Design==Design.KitchenBack)))

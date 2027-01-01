@@ -20,7 +20,6 @@ internal static class SaloonArt
     {
         new(Design.MapSaloonCounter,8,16,12,4),
         new(Design.MapSaloonShelves,10,13,8,4),
-        new(Design.MapSaloonHearth,22,13,2,5),
         new(Design.MapSaloonCooler,18,15,2,3),
         new(Design.MapSaloonJukebox,1,15,2,3),
         new(Design.MapSaloonArcade,33,16,1,2),
@@ -45,8 +44,7 @@ internal static class SaloonArt
             return tile is 540 or 541 or 572 or 573 or 758 or >=949 and <=950 or >=978 and <=982;
         return tile is >=1 and <=3 or 10 or 41 or 43 or 79 or 80 or 81 or 111 or 112 or 113 or
             120 or 143 or 145 or 186 or 187 or 193 or 194 or 218 or 219 or 246 or 256 or 288 or
-            324 or 325 or 356 or 357 or 418 or 419 or 450 or 451 or 556 or 557 or 558 or 566 or 567 or
-            588 or 589 or 590 or 756 or 757 or 760 or 761 or >=788 and <=793 or
+            566 or 567 or 756 or 757 or 760 or 761 or >=788 and <=793 or
             >=820 and <=823 or 826 or 829 or 1253 or 1285 or 1344 or >=1378 and <=1380;
     }
 
@@ -97,17 +95,6 @@ internal sealed partial class Builder
         Box(4,124,1,14,16,19);
         Box(4,124,1,14,31,34);
         Roof(0,16,44,(0,45),(7,50),(121,50),(128,45));
-    }
-
-    void MapSaloonHearth()
-    {
-        Box(1,31,0,22,0,4);
-        Box(1,8,1,22,4,34);
-        Box(24,31,1,22,4,34);
-        Box(8,24,17,22,4,31);
-        Box(0,32,0,21,27,37);
-        Box(4,25,8,20,37,66);
-        Box(3,26,7,21,66,70);
     }
 
     void MapSaloonJukebox()

@@ -22,7 +22,7 @@ internal static class WalkLevels
         return (end-start)/width+1;
     }
 
-    internal enum GradeShape : byte { FullTile, IslandSouth, FarmPassageCheek, WizardTower }
+    internal enum GradeShape : byte { FullTile, IslandSouth, FarmPassageCheek, DoubleStair }
     internal readonly record struct Grade(short Top,short Bottom,GradeShape Shape=GradeShape.FullTile);
     internal sealed record NativeStair(GroundRamp Ramp,int Radius)
     {

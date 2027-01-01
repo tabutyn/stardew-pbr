@@ -31,8 +31,13 @@ const orbit=await (async()=>{
      rebuild.classList.remove('failed')
    }catch(error){console.error(error);rebuild.classList.add('failed')}
  }
- function assigned(f,M,l){
+ const roomKey=(f,M,l)=>'room/'+f.c+'/'+M.names[l]+'/'+f.a.toLowerCase()+'#'+f.i;
+ function assigned(f,M,l,k){
    if(!changes.size||M.route==='Mine'||!M.visible.includes(l))return null;
+   if(M.interior){
+     if(k==null||labels[M.r[l][k%M.N]]!=='Surface')return null;
+     return changes.get(roomKey(f,M,l))==='Wall'?labels.indexOf('Wall'):null
+   }
    const role=changes.get(key(f));
    return role==null?null:terrainRoles.indexOf(role)
  }
@@ -75,7 +80,7 @@ const orbit=await (async()=>{
  }
  const canvas=canv(1);canvas.id='orbit';canvas.hidden=true;
  $('zoom').before(canvas);
- const rebuild=icon('rebuild','Rebuild (R)','M21 10a9 9 0 1 0-2 8M21 4v6h-6',()=>open(true));
+ const rebuild=icon('rebuild','Rebuild (R) · Toggle 3D (Z)','M21 10a9 9 0 1 0-2 8M21 4v6h-6',()=>open(true));
  $('zoom').append(rebuild);
  await loadRoles(true);
  if(hosted)await sculpt.load();
@@ -179,6 +184,7 @@ const orbit=await (async()=>{
        ctx(canvas).putImageData(new ImageData(rgba,width,height),0,0);
        canvas.dataset.frame=r.headers.get('X-Frame');
        canvas.dataset.build=r.headers.get('X-Build');
+       if(r.headers.has('X-Build-Ms'))rebuild.title='Built in '+r.headers.get('X-Build-Ms')+' ms · Rebuild (R) · Toggle 3D (Z)';
        canvas.dataset.room=r.headers.get('X-Room')||'';
        canvas.hidden=false;rebuild.classList.remove('failed');
        await syncPlacements(map,canvas.dataset.build);
@@ -254,15 +260,26 @@ const orbit=await (async()=>{
    if(go)center();
    else if(pose)queueMicrotask(()=>{if(pose&&!busy)request()});
    const f=F[sel.f],source=key(f);
-   if(!hosted||!TILE_MODELS[source]||!terrainRoles.includes(f.r)||f.empty||
+   if(m.interior||!hosted||!TILE_MODELS[source]||!terrainRoles.includes(f.r)||f.empty||
       m.route==='Mine'||!m.visible.includes(Math.floor(sel.k/m.N)))return;
+   roleMenu(f,source,terrainRoles,f.r,false)
+ }
+ function roomSelection(M,k,f,animated){
    const heading=document.querySelector('.tileTitle h2');
-   const current=changes.get(source)??f.r;
+   $('undoRole')?.remove();
+   heading.textContent='#'+f.i+' · '+labels[role(k,M)];
+   const l=Math.floor(k/M.N);
+   if(!hosted||animated||!M.interior||labels[M.r[l][k%M.N]]!=='Surface'||!(/^(Back[0-9]+|Buildings|Front|AlwaysFront)/.test(M.names[l])))return;
+   roleMenu(f,roomKey(f,M,l),['Surface','Wall'],'Surface',true)
+ }
+ function roleMenu(f,source,options,original,room){
+   const heading=document.querySelector('.tileTitle h2');
+   const current=changes.get(source)??original;
    heading.textContent='#'+f.i+' · ';
    const select=document.createElement('select');
-   select.id='assignment';select.setAttribute('aria-label','Terrain role');
-   select.title='Change this sprite’s role across maps and seasons. Its own mesh stays attached.';
-   select.innerHTML=terrainRoles.map(r=>option(r,r)).join('');
+   select.id='assignment';select.setAttribute('aria-label',room?'Interior role':'Terrain role');
+   select.title=room?'Change this sprite on this sheet and layer across interiors. Saves and rebuilds automatically.':'Change this sprite’s role across maps and seasons. Its own mesh stays attached.';
+   select.innerHTML=options.map(r=>option(r,r)).join('');
    select.value=current;select.classList.toggle('changed',changes.has(source));
    heading.append(select);
    async function apply(after){
@@ -277,11 +294,11 @@ const orbit=await (async()=>{
      }catch(error){
        console.error(error);
        select.value=current;
-       select.classList.add('failed')
+       select.classList.add('failed');toast('Could not save the role. Try again.')
      }finally{select.disabled=false;writing=false}
    }
    if(changes.has(source))heading.after(icon('undoRole','Restore original role','M4 10h10a6 6 0 0 1 0 12h-3M10 4l-6 6 6 6',()=>apply(null)));
-   select.onchange=()=>apply(select.value===f.r?null:select.value);
+   select.onchange=()=>apply(select.value===original?null:select.value);
  }
  function ready(){
    if(!hosted||!location.hash)return;
@@ -352,5 +369,5 @@ const orbit=await (async()=>{
    }catch(error){console.error(error);toast('Terrain build failed. Check the Atlas log.')}
    finally{if(ticket===ownershipRequest)delete $('stage').dataset.solving}
  }
- return {choices:()=>Object.fromEntries(changes),selected,role:assigned,reset,center,ready,hosted,terrain,redraw}
+ return {choices:()=>Object.fromEntries(changes),selected,roomSelection,role:assigned,reset,center,ready,hosted,terrain,redraw}
 })();

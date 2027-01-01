@@ -25,10 +25,6 @@ internal sealed partial class Builder
         if(depth==0)return null;
         uint Ink(int x,int y)=>art.Pixel(sprite.X+x,sprite.Y+y);
         bool Painted(int x,int row)=>(uint)row<height && paint[row*width+x]!=0;
-        if(design is Design.MapCenterPipe or Design.MapCenterFloorPipe)
-            for(int y=0;y<height;y++)
-            for(int x=0;x<width;x++)
-                if(CenterRoomArt.PipeBackdrop(Ink(x,y)))paint[y*width+x]=0;
         var builder=new Builder();
         int[] boxes=new int[width/16];
         if(CenterRoomArt.Box(design))

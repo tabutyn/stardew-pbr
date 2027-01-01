@@ -254,6 +254,7 @@ internal sealed class Cutout
 internal sealed class Scene
 {
     public readonly Frame Frame;
+    internal readonly RoomFinishes? RoomPaint;
     internal volatile Emitter[]? LiveEmitters;
     internal readonly Emitter[] WallLights=Array.Empty<Emitter>();
     internal IEnumerable<Emitter> FixedLights=>WallLights.Concat(Frame.World.CeilingCenters.SelectMany(CeilingPanel.Samples));
@@ -471,6 +472,9 @@ internal sealed class Scene
     internal float TerrainSupport(Proxy p)
     {
         if(Terrain==null)return 0;
+        // All pieces of a room meet on its floor or explicitly raised
+        // landing. A water cell below one board must not sink that board.
+        if(p.RoomShell)return Terrain.Tile(Math.Clamp(p.Art.X,0,W-1),Math.Clamp(p.Art.Y,0,H-1)).NativeWalk??0;
         if(p.Art.FurnitureFoot is { } foot)return Terrain.Support(foot.X,foot.Y);
         if(GorgeBridge.Model(p.Art.Design) && Terrain.GorgeFoundation(p.Art.X,(int)p.Front) is float foundation)
             return foundation;
@@ -801,6 +805,8 @@ internal sealed class Scene
     internal Scene(Frame frame,Terrain? solvedTerrain,Scene? previous)
     {
         Frame = frame;
+        if(frame.World.RoomParts.Count>0 || frame.World.RoomTrim.Count>0)
+            RoomPaint=previous?.Frame.World==frame.World?previous.RoomPaint:new RoomFinishes(frame);
         Windows=WindowLight.Read(frame);
         World=new(this);
         if(frame.Tiles!=null)Terrain=solvedTerrain??new Terrain(frame,frame.Tiles);
@@ -823,18 +829,19 @@ internal sealed class Scene
             foreach(var (id,part) in frame.World.RoomParts)
             {
                 if(!part.Standing)continue;
-                var body=part.Asset.Upright;
+                var body=part.Panel;
                 var proxy=Proxies[id];
-                Proxies[id]=proxy with {Form=Form.Box,Front=proxy.Art.Y+16,Depth=body.Depth,Mesh=body};
+                Proxies[id]=proxy with {Form=Form.Box,Front=proxy.Art.Y+16,Depth=body.Depth,Mesh=body,RoomShell=true};
             }
             foreach(var (id,trim) in frame.World.RoomTrim)
             {
                 var proxy=Proxies[id];
                 var cap=frame.World.RoomParts[id].Asset.Return(trim);
-                Proxies[id]=proxy with {Form=Form.Box,Depth=cap.Depth,Mesh=cap};
+                Proxies[id]=proxy with {Form=Form.Box,Depth=cap.Depth,Mesh=cap,RoomShell=true};
             }
             frame.Profiles?.Fit(Proxies,frame.DetachedCliffs);
             SpriteSkin.Fit(frame,Proxies);
+            frame.World.Clearance?.Fit(frame,Proxies);
             foreach(var (id,wall) in frame.World.WallMounts)
             {
                 var p=Proxies[id];
@@ -1054,7 +1061,7 @@ internal sealed class Scene
                 proxy.Mesh is { Mineral:not Boulder.None } stone && FieldStone.Polished(stone.Mineral,OrbitArt.Rgb(frame,i))
                 ?new Material(.86f,.24f)
                 :Estimate(material,rgb[i*3],rgb[i*3+1],rgb[i*3+2],Sat(Abs(dx)+Abs(dy)));
-            if(MachinePaint.Matte(s.Design) || s.Design is Design.MapGlassPlanter or Design.MapGlassPalm or Design.MapGlassSprout or Design.MapGlassFlower)
+            if(MachinePaint.Matte(s.Design) || s.Design is Design.MapGlassPlanter or Design.RoomPalmPot or Design.MapGlassSprout or Design.MapGlassFlower)
                 m=new(0,.97f);
             if(ArchitecturalRelief.HasPolish(s.Design) &&
                 ArchitecturalRelief.Polished(s.Design,OrbitArt.Rgb(frame,i),x-s.X,y-s.Y))

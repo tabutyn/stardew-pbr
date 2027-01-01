@@ -178,10 +178,6 @@ internal sealed partial class Builder
                 // footprint by the rise so adjacent tops have no step.
                 Box(0,16,-BorderRise,16-BorderRise,0,BorderRise);break;
             case Design.MapGlassPot: ClayPot(8);break;
-            case Design.MapGlassPalm:
-                Turn(8,7,6.3f,5.7f,20,(0,.45f),(3,1),(7,.88f),(8,.68f));
-                DisplayRod(P(8,7,7),P(8,7,34),1.65f,1.15f);
-                break;
             case Design.MapGlassSprout:
                 Turn(8,5,5,4,18,(0,.58f),(3,1),(4,1));break;
             case Design.MapGlassFlower:
@@ -305,8 +301,6 @@ internal sealed partial class Builder
                 b.RoundPot(4.65f,6.6f,4.52f,6.3f,.91f);
                 b.LeafRuns(mask,16,32,22,5.1f,3.6f);
                 b.LeafRuns(Hanging(22,27),16,32,27,2.15f,1.5f,22);break;
-            case (Design.MapGlassPalm,48):
-                b.RoomHardware(s.Design);b.LeafRuns(mask,16,48,20,7,4);break;
             case (Design.MapGlassFlower,32):
                 b.RoomHardware(s.Design);b.LeafRuns(mask,16,32,22,7,3);break;
             case (Design.MapGlassSprout,16):

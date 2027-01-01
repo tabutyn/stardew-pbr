@@ -3,7 +3,7 @@ using System.Numerics;
 namespace StardewPBR;
 
 internal readonly record struct BookcaseLayout(int Width,int Height,int Depth,int Left,int Right,
-    int[] OpenRows,bool Artist=false,bool Gable=false,bool Foliage=false,bool Door=false)
+    int[] OpenRows,bool Artist=false,bool Gable=false,bool Foliage=false,bool Door=false,bool Library=false)
 {
     // The paired rows bound the painted space above each shelf. The
     // boards end at the front and the books sit inside those openings.
@@ -69,6 +69,14 @@ internal sealed class BookcaseArt
         backing=new HashSet<uint>[layout.OpenRows.Length/2];
         for(int i=0;i<backing.Length;i++)
         {
+            if(layout.Library)
+            {
+                // Library stamps repeat the same spine colors across
+                // several bays. Only the dark stile shade behind them is
+                // lining, even when many matching books share a shelf.
+                backing[i]=new(){Pixel(0,layout.OpenRows[i*2])};
+                continue;
+            }
             var colors=Enumerable.Range(layout.Left,layout.Right-layout.Left)
                 .Select(x=>Pixel(x,layout.OpenRows[i*2]))
                 .Where(Solid).GroupBy(c=>c).OrderByDescending(g=>g.Count());
@@ -150,6 +158,24 @@ internal sealed class BookcaseArt
 
 internal sealed partial class Builder
 {
+    // The stock case is also a map fitting. The measurement pass below
+    // replaces the bare shelves with the actual painted books and feet.
+    void LibraryCase(BookcaseLayout layout)
+    {
+        int back=layout.Depth+1,height=layout.Height-back;
+        Box(0,layout.Left,1,back,3,height);
+        Box(layout.Right,layout.Width,1,back,3,height);
+        Box(layout.Left,layout.Right,back-1,back,3,height);
+        for(int z=3;z<height;z++)
+        {
+            int y=layout.Height-2-z;
+            if(!Enumerable.Range(0,layout.OpenRows.Length/2).Any(i=>
+                y>=layout.OpenRows[i*2] && y<layout.OpenRows[i*2+1]))
+                Box(layout.Left,layout.Right,1,back-1,z,z+1);
+        }
+        foreach(int x in new[]{2,layout.Width-6})Box(x,x+4,1,back,0,3);
+    }
+
     internal static Structure FitBookcase(BookcaseArt art,Structure template,byte[] mask)
     {
         var model=new Builder();

@@ -37,6 +37,17 @@ internal sealed class SpriteAssignments
             if(split<=0 || !int.TryParse(identity[(split+1)..],out int id) ||
                 (uint)id>=4096 || id.ToString(System.Globalization.CultureInfo.InvariantCulture)!=identity[(split+1)..])
                 throw new InvalidDataException("Invalid terrain sprite ID.");
+            if(identity.StartsWith("room/",StringComparison.Ordinal))
+            {
+                var parts=identity[..split].Split('/',4);
+                if(parts.Length!=4 || !int.TryParse(parts[1],out int columns) || name!="Wall" ||
+                    !(parts[2].StartsWith("Buildings") || TerrainSpriteMap.Foreground(parts[2]) ||
+                        parts[2].StartsWith("Back") && parts[2].Length>4 && parts[2][4..].All(char.IsDigit)) ||
+                    RoomSprite.Find(new(parts[3],columns,id)) is not {Faces.Length:>0} asset ||
+                    asset.Key.Assignment(parts[2])!=identity)
+                    throw new InvalidDataException("Expected a solid interior sprite and its source layer.");
+                continue;
+            }
             var key=new SpriteKey(identity[..split],id);
             if(key.Family is not ("outdoorsTileSheet" or "outdoorsTileSheet2" or "island_tilesheet_1") ||
                 SpriteTile.NativeRole(key)==TerrainRole.Ground)

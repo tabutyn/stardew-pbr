@@ -12,7 +12,6 @@ internal sealed partial class Builder
         {
             Design.MapShopCheckout when w==96 && h==32=>22,
             Design.MapShopShelf when w==96 && h==48=>17,
-            Design.MapShopGondola when w==32 && h==112=>84,
             Design.MapShopProduce when w==32 && h==48=>24,
             Design.MapShopProduceStand when w==16 && h==80=>72,
             _=>0
@@ -31,7 +30,6 @@ internal sealed partial class Builder
             {
                 Design.MapShopCheckout=>Checkout(x,d,z,row,ink),
                 Design.MapShopShelf=>StockShelf(x,d,z,row,ink),
-                Design.MapShopGondola=>Gondola(x,d,z,row,ink),
                 Design.MapShopProduce=>ProduceCase(x,d,z,row),
                 _=>ProduceBins(x,d,z,row)
             };
@@ -128,17 +126,6 @@ internal sealed partial class Builder
         if(z is 0 or 1 or 8 or 16 or 24)return true;
         if(row<22)return z>=23 && d is >=4 and <=12 && Merchandise(ink);
         return d is >=4 and <=12 && Merchandise(ink);
-    }
-
-    static bool Gondola(int x,int d,int z,int row,uint ink)
-    {
-        // The pale center strip runs along the aisle. The product
-        // decks on each side are lower and continue along the same Y axis.
-        if(x is >=10 and <=21)return z==0 && row>=110 || d is >=2 and <=81 && z<=35;
-        if(z is 0 or 3 or 11 or 18)return true;
-        if(x is 0 or 31 || d>=79)return z<=20;
-        if(row<78 && z>=18)return z<=27 && Merchandise(ink);
-        return z<=20 && d>=2 && Merchandise(ink);
     }
 
     static bool ProduceCase(int x,int d,int z,int row)

@@ -228,60 +228,37 @@ internal static class DungeonArt
     }
 }
 
-internal static class MasteryCaveArt
-{
-    internal const int Width=240,Height=224;
-    static readonly (byte Top,byte Bottom)[] Floor=FloorBands();
-
-    internal static bool Native(string? asset)=>asset?.Replace('\\','/').Equals(
-        "Maps/MasteryCave",StringComparison.OrdinalIgnoreCase)==true;
-
-    internal static bool Sheet(string asset)=>asset.Replace('\\','/').ToLowerInvariant() is
-        "maps/masterycavetilesheet" or "masterycavetilesheet";
-
-    // The native Back layer combines the altar wall, walkable floor,
-    // rim stones and painted foliage in one continuous atlas.
-    internal static byte Surface(int x,int y,int red,int green)
-    {
-        if((uint)x>=Width || (uint)y>=Height)return MineLobbyArt.Void;
-        var band=Floor[x];
-        if(y>=band.Top && y<band.Bottom)return MineLobbyArt.Floor;
-        return x is >=32 and <208 && y is >=30 and <208 && red>=16 && red>=green+4?
-            MineLobbyArt.Rock:MineLobbyArt.Void;
-    }
-
-
-    static (byte Top,byte Bottom)[] FloorBands()
-    {
-        // Join the plinth feet, room rim and entrance lips in source space.
-        (int X,int Top,int Bottom)[] marks=
-        {
-            (44,119,134),(47,112,143),(55,112,149),(64,112,153),
-            (68,108,157),(72,100,161),(80,96,161),(88,96,159),
-            (96,96,162),(103,96,164),(104,96,170),(110,96,186),
-            (114,96,193),(120,96,195),(125,96,193),(130,96,181),
-            (135,96,165),(140,96,161),(149,96,161),(160,96,163),
-            (168,100,161),(176,112,158),(184,112,153),(192,112,144),
-            (196,118,136)
-        };
-        var bands=new (byte Top,byte Bottom)[Width];
-        for(int i=1;i<marks.Length;i++)
-        {
-            var a=marks[i-1];
-            var b=marks[i];
-            for(int x=a.X;x<b.X;x++)
-            {
-                float t=(x-a.X)/(float)(b.X-a.X);
-                bands[x]=((byte)MathF.Round(a.Top+(b.Top-a.Top)*t),
-                    (byte)MathF.Round(a.Bottom+(b.Bottom-a.Bottom)*t));
-            }
-        }
-        return bands;
-    }
-}
-
 internal sealed partial class Builder
 {
+    void StoneLectern()
+    {
+        Box(0,16,0,13,0,3);
+        Box(1,15,1,12,3,4);
+        Box(2,14,2,11,4,5);
+        Across(3,13,5,(3,5.5f),(4,7),(12,9));
+        Across(4,12,6,(4,7.5f),(12,9));
+        Box(5,11,5,6,7.5f,8.125f);
+    }
+
+    // The note lies diagonally with two raised scroll ends. Its
+    // rolled corners throw small shadows while the center touches.
+    void Parchment()
+    {
+        Extrude(0,16,0,.25f,new[]{(0f,1.5f),(1.5f,1.75f),(3.5f,1f),(4f,.75f),
+            (5.5f,.25f),(7.5f,.25f),(9.5f,.25f),(10.5f,.375f),(11.5f,.625f),
+            (13.5f,1.5f),(14.5f,1.75f),(16f,1.25f)},
+            frontAt:x=>x switch {
+                <2=>4.125f-x, <4=>1.375f, <5=>1.875f, <8=>.9375f,
+                <10=>2.375f, <11=>2.75f, <12=>4.5f, <14=>5.625f,
+                <15=>5.375f, _=>7.625f
+            },
+            backAt:x=>x switch {
+                <2=>7+x, <4=>9, <5=>11.75f, <8=>8.25f+x,
+                <10=>15.75f, <11=>14.625f, <12=>13.375f,
+                <14=>11.25f, <15=>10.25f, _=>10.75f
+            });
+    }
+
     void MapDungeonTimber()
     {
         // At game pitch a point on a post occupies row 64-depth-Z.

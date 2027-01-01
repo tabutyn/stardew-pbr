@@ -5,10 +5,48 @@ namespace StardewPBR;
 internal sealed partial class Builder
 {
     internal delegate Structure? RoomFit(Sprite sprite,Cutout art,byte[] mask);
+    internal readonly record struct RoomLayer(int X,int Y,RoomKey Source,int? Underlay=null);
     internal sealed record RoomProfile(Design Id,int Width,int Height,int Depth,Action<Builder> Template,
-        RoomFit? Fit=null,Func<int,bool,bool>? Tile=null,bool Raised=false,bool Appliance=false)
+        RoomFit? Fit=null,Func<int,bool,bool>? Tile=null,bool Raised=false,bool Appliance=false,
+        RoomKey? Origin=null,int Lift=0,int Surface=0,bool Tabletop=false,
+        int[]? Pattern=null,BookcaseLayout? Shelf=null,bool Freestanding=false,bool Mounted=false,
+        int SurfaceRow=0,int SurfaceRows=1,RoomMotif? Motif=null,
+        Func<int,int,int,bool>? Overlay=null,Func<int,uint,bool>? FloorMark=null,RoomLayer[]? Layers=null)
     {
         internal bool Saloon=>Tile!=null;
+        internal bool Shared=>Origin!=null;
+        internal int Stamp(int x,int y)
+        {
+            if(Layers!=null)
+            {
+                foreach(var m in Layers)
+                    if(m.X==x && m.Y==y)return m.Source.Tile;
+                return -1;
+            }
+            if(Pattern!=null)return Pattern[y*(Width/16)+x];
+            var key=Origin!.Value;
+            return key.Tile+x+key.Columns*y;
+        }
+        // Most assemblies have one source per cell. A complete layered
+        // drawing can require several sources in the same cell and mix sheets.
+        internal IEnumerable<RoomLayer> Parts()
+        {
+            if(Layers!=null)return Layers;
+            return Rectangle();
+        }
+        IEnumerable<RoomLayer> Rectangle()
+        {
+            for(int y=0;y<Height/16;y++)
+            for(int x=0;x<Width/16;x++)yield return new(x,y,Origin!.Value with {Tile=Stamp(x,y)});
+        }
+        internal bool Owns(int u,int v)
+        {
+            if(Motif==null || Origin is not { } key)return true;
+            int tile=Motif.Stamp(u/16+v/16*key.Columns);
+            int i=Pattern==null?(tile/key.Columns-key.Tile/key.Columns)*(Width/16)+
+                tile%key.Columns-key.Tile%key.Columns:Array.IndexOf(Pattern,tile);
+            return i>=0 && Motif.Owns(i%(Width/16)*16+u%16,i/(Width/16)*16+v%16);
+        }
         internal Structure? FitPaint(Sprite sprite,Cutout art,byte[] mask)=>
             sprite.Width==Width && sprite.Height==Height?Fit?.Invoke(sprite,art,mask):null;
     }
@@ -20,11 +58,88 @@ internal sealed partial class Builder
         new(id,width,height,depth,b=>b.ManorFixtureTemplate(id),
             (s,art,mask)=>FitManorFixture(s,mask,(x,y)=>art.Pixel(s.X+x,s.Y+y)));
 
+    static RoomProfile Town(Design design,int first,int width,int rows,int depth,Action<Builder> build,int lift=0,int surface=0,bool tabletop=false)=>
+        new(design,width*16,rows*16,depth,build,Raised:true,Origin:new("towninterior",32,first),Lift:lift,Surface:surface,Tabletop:tabletop);
+
+    // Repeat the centre plank rows between the rear edge and
+    // the front apron. Only whole rows of the top hold settings.
+    static RoomProfile Dining(Design id,int leaves)
+    {
+        int depth=11+16*leaves;
+        var pattern=Enumerable.Range(0,3*(leaves+2)).Select(i=>
+            (i<3?472:i/3==leaves+1?536:504)+i%3).ToArray();
+        return Town(id,472,3,leaves+2,depth,b=>b.DiningTable(depth),surface:10) with
+            {Freestanding=true,Pattern=pattern,SurfaceRow=1,SurfaceRows=leaves};
+    }
+
+    // The crown, spine openings and feet repeat horizontally. The
+    // actual number of shelves comes from the courses between the ends.
+    internal static BookcaseLayout LibraryLayout(int width,int height,int depth)
+    {
+        var bays=new List<int>();
+        if(depth==8)bays.AddRange(new[]{11,16});
+        for(int y=16;y<height-16;y+=16)
+        {
+            bays.AddRange(new[]{y+2,y+9,y+11,y+16==height-16?y+18:y+16});
+        }
+        bays.AddRange(new[]{height-12,height-6});
+        return new(width,height,depth,3,width-3,bays.ToArray(),Library:true);
+    }
+
+    static RoomProfile Library(Design design,int first,bool tall=false)
+    {
+        int height=tall?64:48,depth=first==577?8:14;
+        var layout=LibraryLayout(32,height,depth);
+        return new(design,32,height,depth+1,b=>b.LibraryCase(layout),Raised:true,
+            Origin:new("towninterior",32,first),Shelf:layout,Surface:height-depth-1,
+            Pattern:tall?new[]{first,first+1,first+32,first+33,first+32,first+33,first+64,first+65}:null);
+    }
+
+    // A continuous cabinet can have additional bays. Validate both
+    // end pieces, every interior drawing and the complete plinth. Only
+    // the measured column count affects its shape. Keep all the actual
+    // shelf stamps for native paint and member selection.
+    internal static RoomProfile? Shelving(RoomProfile source,Func<int,int,int,bool> has)
+    {
+        if(!has(0,0,579))return null;
+        int w=1;
+        while(has(w,0,640))w++;
+        if(!has(w,0,580))return null;
+        w++;
+        var pattern=new List<int>{579};
+        for(int i=1;i<w-1;i++)pattern.Add(640);
+        pattern.Add(580);
+        int rows=1;
+        while(has(0,rows,611))
+        {
+            pattern.Add(611);
+            for(int x=1;x<w-1;x++)
+            {
+                int tile=has(x,rows,672)?672:has(x,rows,673)?673:has(x,rows,770)?770:
+                    has(x,rows,612)?612:-1;
+                if(tile<0)return null;
+                pattern.Add(tile);
+            }
+            if(!has(w-1,rows,612))return null;
+            pattern.Add(612);
+            rows++;
+        }
+        // A short case can consist of just the top and the foot course.
+        for(int x=0;x<w;x++)
+        {
+            int tile=x==0?643:x==w-1?644:704;
+            if(!has(x,rows,tile))return null;
+            pattern.Add(tile);
+        }
+        int height=16*(rows+1);
+        return source with {Width=w*16,Height=height,Surface=height-source.Depth,Pattern=pattern.ToArray()};
+    }
+
     // ToDictionary rejects a second registration for a design at startup.
     internal static readonly IReadOnlyDictionary<Design,RoomProfile> Rooms=new RoomProfile[]
     {
-        new(Design.MapSaloonHearth,32,80,26,b=>b.MapSaloonHearth(),Measure(FitSaloonHearth),
-            (n,alt)=>!alt && n is 666 or 667 or 698 or 699 or 730 or 731 or 762 or 763 or 794 or 795,Raised:true),
+        Town(Design.RoomBrickHearth,666,2,5,16,b=>b.RoomChimney(true)) with {Freestanding=true},
+        Town(Design.RoomStoneHearth,668,2,5,16,b=>b.RoomChimney(false)) with {Freestanding=true},
         new(Design.MapSaloonCounter,192,64,24,b=>b.MapSaloonCounter(),Measure(FitSaloonCounter),
             (n,alt)=>alt?n==1047:n is 829 or 861 or 885 or 893 or 917 or 918 or 919 or 949 or 950),
         new(Design.MapSaloonShelves,128,64,16,b=>b.MapSaloonShelves(),Raised:true,
@@ -44,18 +159,239 @@ internal sealed partial class Builder
         new(Design.MapSaloonBear,32,64,24,b=>b.MapSaloonBear(),Measure(FitSaloonBear),
             (n,alt)=>!alt && n is 1376 or 1377 or 1408 or 1409 or 1440 or 1441 or 1472 or 1473),
         Manor(Design.MapManorHearth,32,80,20),
-        Manor(Design.MapManorDining,48,64,43),
-        Manor(Design.MapManorLedger,32,32,23),
-        Manor(Design.MapManorNotice,32,32,4),
+        Dining(Design.RoomLongTable,2),
+        Town(Design.RoomRedSale,1996,2,2,23,b=>b.SaleStand(Design.RoomRedSale)) with {Freestanding=true},
+        Town(Design.RoomGreenSale,2058,2,2,23,b=>b.SaleStand(Design.RoomGreenSale)) with {Freestanding=true},
+        Town(Design.RoomOrangeSale,2060,2,2,23,b=>b.SaleStand(Design.RoomOrangeSale)) with {Freestanding=true},
+        Town(Design.RoomPurpleSale,2062,2,2,23,b=>b.SaleStand(Design.RoomPurpleSale)) with {Freestanding=true},
+        Town(Design.RoomFruitRack,1870,5,3,24,b=>b.FruitRack()) with {Freestanding=true},
+        Town(Design.MapShopShelf,954,6,3,17,b=>b.MapShopShelf(false)) with {Freestanding=true,Fit=FitShopFixture},
+        Town(Design.RoomPalmPot,1136,1,3,13,b=>b.PalmPot()) with {Freestanding=true},
+        MarketShelf(Design.RoomSpiceShelf,1019),
+        MarketShelf(Design.RoomProduceShelf,1307),
+        MarketShelf(Design.RoomPantryShelf,1304),
+        Town(Design.RoomGroceryTill,1162,3,2,16,b=>b.GroceryTill()) with {Freestanding=true},
+        Chiller(Design.RoomColdCase,3),
+        Chiller(Design.RoomLongColdCase,6),
+        Aisle(Design.RoomShortAisle,2,1),
+        Aisle(Design.RoomLongAisle,6,2),
+        Aisle(Design.RoomLowAisle,1,1),
+        Aisle(Design.RoomSingleAisle,6,2,1),
+        Dining(Design.RoomDiningTable,1),
+        new(Design.RoomWallFountain,48,80,32,b=>b.WallFountain(),Raised:true,Origin:new("carolinegreenhousetiles",8,88),
+            Pattern:new[]{-1,88,-1,-1,96,-1,-1,104,127,28,112,124,122,120,121},Freestanding:true,Motif:RoomMotif.Spring),
+        Planter(Design.RoomCitrus,64,3,4,16,b=>b.OrnamentalTree(true)) with
+            {Pattern=new[]{64,65,66,72,73,74,-1,81,-1,-1,89,-1}},
+        Planter(Design.RoomTeaTree,5,3,3,16,b=>b.OrnamentalTree(false)) with
+            {Pattern=new[]{5,6,7,13,14,15,-1,22,-1}},
+        Planter(Design.RoomBlossom,67,1,4,40,b=>b.FlowerBox(false)),
+        Planter(Design.RoomIris,68,1,4,40,b=>b.FlowerBox(true)),
+        Planter(Design.RoomBerry,16,3,2,16,b=>b.BerryBox()),
+        new(Design.RoomCompactKitchen,48,48,19,b=>b.CompactKitchen(),Raised:true,Origin:new("farmhouse_tiles",12,232),Freestanding:true),
+        new(Design.RoomPhoneHutch,32,48,15,b=>b.PhoneHutch(),Raised:true,Origin:new("towninterior_2",32,16),Freestanding:true),
+        new(Design.RoomLily,32,32,10,b=>b.HangingLily(),Raised:true,Origin:new("towninterior_2",32,262),Mounted:true),
+        Town(Design.RoomReadingDesk,623,2,3,26,b=>b.ReadingDesk(32),surface:11) with
+            {Pattern=new[]{623,625,655,657,687,689},SurfaceRow=1,Freestanding=true},
+        Town(Design.RoomReadingTable,623,3,3,26,b=>b.ReadingDesk(48),surface:11) with
+            {SurfaceRow=1,Freestanding=true},
+        Town(Design.RoomLibraryDesk,679,2,2,12,b=>b.LibraryDesk(false)) with
+            {Pattern=new[]{679,680,775,776},Freestanding=true},
+        Town(Design.RoomLibraryLamp,679,2,2,12,b=>b.LibraryDesk(true)) with
+            {Pattern=new[]{679,777,775,776},Freestanding=true},
+        new(Design.RoomSideDesk,16,48,25,b=>b.SideDesk(25),Raised:true,Origin:new("towninterior_2",32,497),
+            Surface:12,SurfaceRow:1,Freestanding:true),
+        new(Design.RoomLongSideDesk,16,64,41,b=>b.SideDesk(41),Raised:true,Origin:new("towninterior_2",32,497),
+            Surface:12,SurfaceRow:1,SurfaceRows:2,Pattern:new[]{497,529,529,561},Freestanding:true),
+        new(Design.RoomIvy,16,32,8,b=>b.Ivy(),Raised:true,Origin:new("towninterior_2",32,336),Freestanding:true),
+        Town(Design.RoomBureau,613,2,2,10,b=>b.Casework(true)) with {Freestanding=true},
+        Town(Design.RoomWritingDesk,482,2,2,10,b=>b.Casework(false),surface:13) with {Freestanding=true},
+        Town(Design.RoomLedger,414,2,1,13,b=>b.Ledger(),tabletop:true) with {Pattern=new[]{414,759}},
+        Town(Design.RoomDeskPlant,433,1,1,9,b=>b.DeskPlant(),tabletop:true),
+        Town(Design.RoomNotice,720,2,1,2,b=>b.Notice()) with {Mounted=true},
         Manor(Design.MapManorPrize,16,48,16),
         Manor(Design.MapManorLost,16,48,16),
-        Manor(Design.MapManorBed,32,64,34),
-        Manor(Design.MapManorSettee,32,48,24),
-        Manor(Design.MapManorSeatNorth,16,32,12),
-        Manor(Design.MapManorSeatSouth,16,16,12),
-        Manor(Design.MapManorSeatLeft,16,32,12),
-        Manor(Design.MapManorSeatRight,16,32,12)
+        Bedding(Design.RoomCarvedBed,358),
+        Bedding(Design.RoomGoldBed,354),
+        Bedding(Design.RoomRedBed,352),
+        Bedding(Design.RoomGreenBed,418),
+        Bedding(Design.RoomJadeBed,422),
+        Bedding(Design.RoomShortBed,358,wideFeet:true),
+        Bedding(Design.RoomShortRedBed,352,wideFeet:true),
+        Bedding(Design.RoomDoubleBed,803,wideFeet:true,wide:true),
+        Bedding(Design.RoomWideBed,352,wide:true),
+        Town(Design.RoomRedSettee,554,2,3,24,b=>b.RolledSettee(false)) with {Freestanding=true},
+        Town(Design.RoomTuftedSofa,556,3,2,16,b=>b.TuftedSofa(48)) with {Freestanding=true},
+        Town(Design.RoomLongTuftedSofa,556,4,2,16,b=>b.TuftedSofa(64)) with
+            {Pattern=new[]{556,557,557,558,588,589,589,590},Freestanding=true},
+        Town(Design.RoomCharcoalSettee,718,2,3,24,b=>b.RolledSettee(true)) with {Freestanding=true},
+        Town(Design.RoomBroadleaf,331,1,2,14,b=>b.Broadleaf()) with {Freestanding=true},
+        Town(Design.RoomSpearleaf,369,1,2,14,b=>b.Spearleaf()) with {Freestanding=true},
+        Town(Design.RoomRubberPlant,502,1,2,14,b=>b.RubberPlant()) with {Freestanding=true},
+        Town(Design.RoomBirdNest,503,1,2,14,b=>b.BirdNest()) with {Freestanding=true},
+        Town(Design.RoomParlorPalm,335,3,3,16,b=>b.ParlorPalm()) with
+            {Pattern=new[]{335,336,337,-1,368,-1,-1,400,-1},Freestanding=true},
+        Town(Design.RoomChairBack,490,1,2,12,b=>b.NorthChair()) with {Freestanding=true},
+        Town(Design.RoomChairLeft,360,1,2,12,b=>b.DiningChair(Design.RoomChairLeft)) with {Freestanding=true},
+        Town(Design.RoomChairRight,424,1,2,12,b=>b.DiningChair(Design.RoomChairRight)) with {Freestanding=true},
+        Town(Design.RoomChairFront,489,1,2,12,b=>b.DiningChair(Design.RoomChairFront)) with {Freestanding=true},
+        Town(Design.RoomCushionStool,553,1,1,9,b=>b.DiningChair(Design.RoomCushionStool)) with {Freestanding=true},
+        Town(Design.RoomWoodStool,1179,1,1,10,b=>b.WoodStool()) with {Freestanding=true},
+        Town(Design.RoomCupboard,598,1,2,16,b=>b.Cooktop(Design.RoomCupboard),surface:Worktop),
+        Town(Design.RoomDrawers,599,1,2,16,b=>b.Cooktop(Design.RoomDrawers),surface:Worktop),
+        Town(Design.RoomRange,600,1,2,16,b=>b.Cooktop(Design.RoomRange)),
+        Town(Design.RoomSink,569,1,3,16,b=>b.Cooktop(Design.RoomSink)),
+        Town(Design.RoomFridge,570,1,3,16,b=>b.EnamelFridge()),
+        Town(Design.RoomDishRack,530,2,2,8,b=>b.DishRack(),24),
+        Town(Design.RoomBlueSetting,365,1,1,15,b=>b.PlaceSetting(false,false),tabletop:true),
+        Town(Design.RoomRoseSetting,364,1,1,15,b=>b.PlaceSetting(true,false),tabletop:true),
+        Town(Design.RoomBlueRoll,332,1,1,15,b=>b.PlaceSetting(false,true),tabletop:true),
+        Town(Design.RoomRoseRoll,333,1,1,15,b=>b.PlaceSetting(true,true),tabletop:true),
+        Town(Design.RoomServingBowl,366,1,1,14,b=>b.ServingBowl(),tabletop:true),
+        Town(Design.RoomCanisters,399,1,1,12,b=>b.CounterTins(),tabletop:true),
+        Town(Design.RoomPlate,367,1,1,12,b=>b.SupperPlate(),tabletop:true),
+        Town(Design.RoomMug,651,1,1,9,b=>b.CoffeeCup(),tabletop:true),
+        Town(Design.RoomNightstand,585,1,2,12,b=>b.Nightstand(),surface:12),
+        Town(Design.RoomRadio,512,1,1,8,b=>b.Tuner(),tabletop:true),
+        Town(Design.RoomLamp,480,1,1,9,b=>b.TableLamp(),tabletop:true),
+        Town(Design.RoomSprout,513,1,1,9,b=>b.SaplingPot(),tabletop:true),
+        Town(Design.RoomBoundLogs,865,1,2,8,b=>b.Firewood(true)) with {Pattern=new[]{865,896},Freestanding=true},
+        Town(Design.RoomSplitLogs,865,1,2,8,b=>b.Firewood(false)) with {Freestanding=true},
+        Town(Design.RoomWasteBin,463,1,2,12,b=>b.WasteBin()) with {Freestanding=true},
+        Town(Design.RoomSteelKeg,1322,1,2,12,b=>b.SteelKeg()) with {Freestanding=true},
+        new(Design.MapAnimalTools,16,32,9,b=>b.CrossedTimbers(),Raised:true,
+            Origin:new("cooptiles",4,59),Freestanding:true,FloorMark:(row,ink)=>row>=63/4*16+8 && StrawShadow(ink)),
+        new(Design.MapAnimalBeam,16,48,16,b=>b.LivestockPost(),Raised:true,
+            Origin:new("cooptiles",4,64),Freestanding:true,FloorMark:(_,ink)=>StrawShadow(ink)),
+        new(Design.MapAnimalWood,16,32,13,b=>b.SplitLogs(),Raised:true,
+            Origin:new("cooptiles",4,58),Freestanding:true,FloorMark:(_,ink)=>StrawShadow(ink)),
+        new(Design.MapAnimalBarrel,16,32,13,b=>b.FarmBarrel(),Raised:true,
+            Origin:new("cooptiles",4,71),Freestanding:true,FloorMark:(_,ink)=>StrawShadow(ink)),
+        new(Design.MapAnimalBucket,16,16,10,b=>b.WaterPail(),Raised:true,
+            Origin:new("cooptiles",4,57),Freestanding:true,FloorMark:(_,ink)=>StrawShadow(ink)),
+        VanityProfile(),
+        GameCabinet(),
+        Arcade(Design.RoomPrizePalm,285,9,b=>b.PrizePalm()) with {FloorMark=CarpetShadow},
+        Glazed(Design.RoomSnakePot,232,11,b=>b.SnakePot()),
+        Glazed(Design.RoomAmberPot,233,12,b=>b.AmberPot()),
+        Glazed(Design.RoomBluePot,234,12,b=>b.BluePot()),
+        Glazed(Design.RoomRoyalPot,235,12,b=>b.RoyalPot()),
+        Glazed(Design.RoomAmberJar,236,14,b=>b.AmberJar()),
+        Glazed(Design.RoomSaguaro,299,12,b=>b.PottedCactus()),
+        Arcade(Design.RoomReels,201,12,b=>b.ReelMachine(),217),
+        Arcade(Design.RoomCherryReels,202,12,b=>b.ReelMachine(),217),
+        Arcade(Design.RoomTokenMachine,200,13,b=>b.CoinKiosk(),216),
+        Arcade(Design.RoomCardSeat,264,9,b=>b.CardStool()),
+        new(Design.RoomCardTable,48,48,37,b=>b.CardTable(),Raised:true,Origin:new("deserttiles",16,280),
+            Freestanding:true,FloorMark:CarpetShadow),
+        LockerBank(Design.RoomGymBank,3),
+        LockerBank(Design.RoomPoolBank,8),
+        BathSet(Design.RoomPress,28,b=>b.WeightBench(),142,143,144,157,158,159,-1,173,-1),
+        Bath(Design.RoomWeights,10,b=>b.HandWeight(9,0,8),false,174),
+        Bath(Design.RoomShowerBench,17,b=>b.SlattedBench(),false,223,238),
+        BathSet(Design.RoomChangingBooth,48,b=>b.ChangingBooth(),
+            130,131,132,145,146,147,160,161,162,175,-1,177,190,-1,192) with
+            {Overlay=(x,y,id)=>y<3 && x!=1 && id is 175 or 177 or 192},
+        Bath(Design.RoomBathDoor,16,b=>b.Locker(),false,207,222,237),
+        Bath(Design.RoomBathStool,11,b=>b.BathStool(),false,187,202),
+        Bath(Design.RoomBasin,10,b=>b.Washstand(false),true,228,212,201),
+        Bath(Design.RoomLitBasin,10,b=>b.Washstand(true),true,197,212,201),
+        Bath(Design.RoomMirrorLeft,2,b=>b.MirrorFrame(true,false),true,196,211),
+        Bath(Design.RoomMirrorRight,2,b=>b.MirrorFrame(false,true),true,198,213),
+        Bath(Design.RoomMirrorJoin,2,b=>b.MirrorFrame(true,true),true,195,210),
+        WalnutProfile(),
+        new(Design.RoomMiniPalm,16,16,9,b=>b.MiniPalm(),Raised:true,
+            Origin:new("elliotthousetiles",4,28),Tabletop:true),
+        new(Design.RoomWritingBasket,16,16,10,b=>b.WritingBasket(),Raised:true,
+            Origin:new("elliotthousetiles",4,53),Freestanding:true),
+        new(Design.RoomBoundBook,16,16,12,b=>b.BoundBook(),Raised:true,
+            Origin:new("elliotthousetiles",4,31),Freestanding:true),
+        new(Design.RoomUprightPiano,64,48,16,b=>b.UprightPiano(),Raised:true,
+            Origin:new("elliotthousetiles",4,40),Freestanding:true,Motif:RoomMotif.Piano),
+        new(Design.RoomLetterDesk,32,32,16,b=>b.Stationery(32,true),Raised:true,
+            Origin:new("elliotthousetiles",4,14),Freestanding:true,Surface:12),
+        new(Design.RoomPottedDesk,32,32,17,b=>b.Stationery(32,false),Raised:true,
+            Origin:new("elliotthousetiles",4,23),Freestanding:true,Pattern:new[]{23,15,18,19},Surface:12),
+        new(Design.RoomPlantStand,16,32,16,b=>b.Stationery(16,false),Raised:true,
+            Origin:new("elliotthousetiles",4,23),Freestanding:true,Surface:13),
+        new(Design.RoomOakSeat,16,32,12,b=>b.OakSeat(),Raised:true,
+            Origin:new("elliotthousetiles",4,22),Freestanding:true),
+        new(Design.RoomTerraceFern,16,16,11,b=>b.TerraceFern(),Raised:true,
+            Origin:new("elliotthousetiles",4,11),Tabletop:true),
+        new(Design.RoomInkFlowers,16,16,10,b=>b.InkFlowers(),Raised:true,
+            Origin:new("elliotthousetiles",4,29),Tabletop:true),
+        SwitchboardProfile(),
+        DamagedDisplayProfile(),
+        DamagedRack(Design.RoomWreckLeft,38,96,97,112,113,128,129,144,145),
+        DamagedRack(Design.RoomWreckRight,77,98,99,128,129,128,129,128,129,144,145,160,161),
+        DamagedCounter(Design.RoomWreckFront,3),
+        DamagedCounter(Design.RoomWreckLong,6),
+        new(Design.RoomEnamelBin,32,32,22,b=>b.EnamelBin(),Raised:true,
+            Origin:new("jojaruins_tilesheet",16,92),Freestanding:true),
+        new(Design.RoomStoneLectern,16,32,13,b=>b.StoneLectern(),Raised:true,
+            Origin:new("masterycavetilesheet",15,112),Freestanding:true,Motif:RoomMotif.Lectern),
+        new(Design.RoomParchment,16,16,16,b=>b.Parchment(),Raised:true,
+            Origin:new("masterycavetilesheet",15,145),Freestanding:true,Motif:RoomMotif.Note),
+        new(Design.RoomConsoleDesk,80,32,11,b=>b.ConsoleDesk(),Raised:true,
+            Origin:new("qinutroom_tilesheet",14,33),Freestanding:true,Motif:RoomMotif.ConsoleDesk),
+        new(Design.RoomLounge,32,80,53,b=>b.Lounge(),Raised:true,
+            Origin:new("movietheater_tilesheet",16,56),Freestanding:true,Motif:RoomMotif.Lounge),
+        new(Design.RoomPrizeMachine,32,64,16,b=>b.PrizeMachine(),Raised:true,
+            Origin:new("movietheater_tilesheet",16,194),Freestanding:true,Motif:RoomMotif.PrizeMachine),
+        new(Design.RoomProjector,32,64,32,b=>b.Projector(),Raised:true,
+            Origin:new("movietheaterscreen_tilesheet",20,206),Freestanding:true,Motif:RoomMotif.Projector),
+        new(Design.RoomFilmReel,16,32,24,b=>b.FilmReel(),Raised:true,
+            Origin:new("movietheaterscreen_tilesheet",20,245),Freestanding:true,Motif:RoomMotif.Reel),
+        new(Design.RoomAuditoriumSeat,16,32,16,b=>b.AuditoriumSeat(),Raised:true,
+            Origin:new("movietheaterscreen_tilesheet",20,176),Freestanding:true),
+        new(Design.RoomPrintBaths,48,32,13,b=>b.PrintBaths(),Raised:true,Origin:new("darkroom_tiles",7,31),
+            Freestanding:true,Motif:RoomMotif.Baths),
+        new(Design.RoomEnlarger,16,48,16,b=>b.Enlarger(),Raised:true,Origin:new("darkroom_tiles",7,15),
+            Freestanding:true,Motif:RoomMotif.Enlarger),
+        new(Design.RoomPierCleat,32,16,4,b=>b.PierEdge(true),Raised:true,Origin:new("boattunneltiles",10,51),
+            Freestanding:true),
+        new(Design.RoomPierBollard,64,16,4,b=>b.PierEdge(false),Raised:true,Origin:new("boattunneltiles",10,57),
+            Pattern:new[]{57,84,85,86},Freestanding:true),
+        new(Design.RoomTicketMachine,48,32,7,b=>b.TicketMachine(),Raised:true,Origin:new("boattunneltiles",10,44),
+            Pattern:new[]{-1,44,-1,53,54,55},Freestanding:true),
+        new(Design.RoomDockKeg,16,32,16,b=>b.DockKeg(),Raised:true,Origin:new("boattunneltiles",10,91),
+            Freestanding:true),
+        new(Design.RoomWindowLadder,16,48,3,b=>b.WindowLadder(),Raised:true,Origin:new("island_hut_tilesheet",16,53),
+            Freestanding:true,Motif:RoomMotif.Ladder),
+        new(Design.RoomReedJar,16,32,14,b=>b.ReedJar(),Raised:true,Origin:new("island_hut_tilesheet",16,100),
+            Freestanding:true,Motif:RoomMotif.Reed),
+        new(Design.RoomOchreJar,16,16,11,b=>b.OchreJar(),Raised:true,Origin:new("island_hut_tilesheet",16,120),
+            Freestanding:true,Motif:RoomMotif.Ochre),
+        new(Design.RoomPerch,16,32,15,b=>b.Perch(),Raised:true,Origin:new("leotreehouse_tilesheet",7,29),
+            Freestanding:true,Motif:RoomMotif.Perch),
+        new(Design.RoomWovenJar,16,32,14,b=>b.WovenJar(),Raised:true,Origin:new("leotreehouse_tilesheet",7,8),
+            Freestanding:true,Motif:RoomMotif.Tall),
+        new(Design.RoomClayJar,16,16,10,b=>b.ClayJar(),Raised:true,Origin:new("leotreehouse_tilesheet",7,19),
+            Freestanding:true,Motif:RoomMotif.Low),
+        Town(Design.RoomKeg,1335,1,2,16,b=>b.Cooperage(false)) with {Freestanding=true},
+        Town(Design.RoomCask,1327,2,2,16,b=>b.Cooperage(true)) with {Freestanding=true},
+        Town(Design.RoomWallBooks,532,2,2,6,b=>b.WallBooks()) with {Mounted=true},
+        Town(Design.RoomWallVials,1423,2,1,6,b=>b.WallVials()) with {Mounted=true},
+        Library(Design.RoomPineBookcase,577),
+        Library(Design.RoomTallPineBookcase,577,true),
+        Library(Design.RoomOakBookcase,579),
+        Town(Design.RoomAmberBooks,833,1,1,11,b=>b.BookStack(Design.RoomAmberBooks),tabletop:true),
+        Town(Design.RoomRedBooks,834,1,1,11,b=>b.BookStack(Design.RoomRedBooks),tabletop:true),
+        new(Design.RoomGreenVolume,16,16,11,b=>b.OpenVolume(),Raised:true,Origin:new("towninterior_2",32,118),Tabletop:true),
+        new(Design.RoomArcaneBooks,16,16,9,b=>b.BookStack(Design.RoomArcaneBooks),Raised:true,Origin:new("towninterior_2",32,55),Tabletop:true),
+        new(Design.RoomElixirs,16,16,9,b=>b.CorkBottles(Design.RoomElixirs),Raised:true,Origin:new("towninterior_2",32,87),Tabletop:true),
+        new(Design.RoomBlueBottles,16,16,12,b=>b.CorkBottles(Design.RoomBlueBottles),Raised:true,Origin:new("towninterior_2",32,23),Tabletop:true),
+        Town(Design.RoomFlask,707,1,1,10,b=>b.CorkBottles(Design.RoomFlask),tabletop:true),
+        Town(Design.RoomRedPlanter,334,1,1,13,b=>b.LibraryPalm(),tabletop:true),
+        Town(Design.RoomLetter,649,1,1,14,b=>b.Letter(),tabletop:true)
     }.ToDictionary(profile=>profile.Id);
 
+    // A drawing with unowned cells needs its first occupied tile
+    // as the anchor. Route those through RoomDrawing.Complete, never
+    // the rectangular lookup that assumes the upper left is present.
+    internal static readonly ILookup<RoomKey,RoomProfile> Stamps=Rooms.Values.Where(p=>p.Shared &&
+        p.Pattern?.Contains(-1)!=true)
+        .OrderByDescending(p=>p.Width*p.Height).ToLookup(p=>p.Origin!.Value);
+
+    internal static bool SharedFitting(Design design)=>Room(design)?.Shared==true;
     internal static RoomProfile? Room(Design id)=>Rooms.GetValueOrDefault(id);
 }

@@ -17,22 +17,6 @@ internal static class MuseumArt
         new(Design.MapMuseumEndCase,48,4,1,5),
         new(Design.MapMuseumCase,42,14,6,4)
     };
-    internal static readonly Site[] Fixtures=
-    {
-        new(Design.MapMuseumBookcase,9,1,5,4),
-        new(Design.MapMuseumBookcase,15,1,7,4),
-        new(Design.MapMuseumBookcase,10,5,4,4),
-        new(Design.MapMuseumBookcase,16,6,6,3),
-        new(Design.MapMuseumFireplace,43,0,2,5),
-        new(Design.MapMuseumReadingTable,17,9,3,3),
-        new(Design.MapMuseumStudyDesk,9,14,2,2),
-        new(Design.MapMuseumStudyDesk,13,14,2,2),
-        new(Design.MapMuseumStudyDesk,17,14,2,2),
-        new(Design.MapMuseumStudyDesk,9,16,2,2),
-        new(Design.MapMuseumStudyDesk,13,16,2,2),
-        new(Design.MapMuseumStudyDesk,17,16,2,2)
-    };
-
     internal static readonly Site[] Walls=
     {
         new(Design.MapMuseumBackWall,1,3,7,4),
@@ -79,14 +63,6 @@ internal static class MuseumArt
     internal static Vector2 HiddenPaint(Proxy proxy,Vector3 point,Vector3 normal,float level,Vector2 fallback)
     {
         if(MathF.Abs(normal.X)<.92f && normal.Y>-.92f)return fallback;
-        if(proxy.Art.Design==Design.MapMuseumBookcase)
-        {
-            // Continue the timber side rail around the back without
-            // repeating the front-facing spines on either cut edge.
-            float x=proxy.Art.X+(normal.X>0?proxy.Width-3:3);
-            float y=Math.Clamp(proxy.Front+level-point.Z,proxy.Art.Y+4,proxy.Front-2);
-            return new(x,y);
-        }
         if(proxy.Art.Design==Design.MapMuseumBackWall)
         {
             float x=Math.Clamp(point.X,proxy.Art.X+2,proxy.Art.X+proxy.Width-3);
@@ -108,22 +84,12 @@ internal static class MuseumArt
         Design.MapMuseumEndCase or Design.MapMuseumLongCase;
     internal static bool Exhibit(Design design)=>design is Design.MapMuseumGem or Design.MapMuseumBone or
         Design.MapMuseumRelic or Design.MapMuseumRelicFlat or Design.MapMuseumEgg;
-    internal static bool Model(Design design)=>Case(design) || Exhibit(design) || Wall(design) || design is Design.MapMuseumBookcase or
-        Design.MapMuseumFireplace or Design.MapMuseumReadingTable or Design.MapMuseumStudyDesk;
+    internal static bool Model(Design design)=>Case(design) || Exhibit(design) || Wall(design);
 
     internal static bool DisplayArt(int tile)=>
         tile is >=1040 and <=1042 or >=1072 and <=1074 or >=1104 and <=1106 or 1237 or 1238;
     internal static bool Slot(int x,int y)=>Displays.Any(s=>
         (uint)(x-s.X)<s.Width && (uint)(y-s.Y)<s.Height);
-
-    internal static bool Tile(Design design,int tile)=>Case(design)?DisplayArt(tile):design switch
-    {
-        Design.MapMuseumBookcase=>tile is 579 or 580 or 611 or 612 or 640 or 643 or 644 or 672 or 673 or 704 or 770,
-        Design.MapMuseumFireplace=>tile is 700 or 701 or 732 or 733 or 764 or 765 or 796 or 797,
-        Design.MapMuseumReadingTable=>tile is 623 or 625 or 655 or 657 or 687 or 689,
-        Design.MapMuseumStudyDesk=>tile is 679 or 680 or 775 or 776 or 777,
-        _=>false
-    };
 
     internal static Design Family(string? kind,string name)
     {
@@ -152,37 +118,6 @@ internal sealed partial class Builder
         if(shape!=Design.MapMuseumCornerCase)return;
         Box(w*.24f,w*.76f,d,d+22,0,3);
         Box(w*.23f,w*.77f,d,d+23,3,MuseumArt.TableTop);
-    }
-
-    void MapMuseumShelf()
-    {
-        Box(1,111,0,14,0,4);
-        Box(2,110,11,15,4,41);
-        Box(1,5,1,14,4,41);
-        Box(107,111,1,14,4,41);
-        Box(1,111,0,15,12,15);
-        Box(1,111,0,15,25,28);
-        Box(0,112,0,16,40,44);
-    }
-
-    void MapMuseumFireplace()
-    {
-        Box(0,32,1,22,0,4);
-        Box(0,7,2,20,4,28);
-        Box(25,32,2,20,4,28);
-        Box(7,25,14,21,4,29);
-        Box(1,31,1,22,25,32);
-        Box(6,26,10,19,32,73);
-    }
-
-    void MapMuseumDesk(bool reading)
-    {
-        int w=reading?48:32;
-        Box(1,w-1,1,14,15,18);
-        Box(2,6,1,5,0,15);
-        Box(w-6,w-2,1,5,0,15);
-        Box(2,6,10,14,0,15);
-        Box(w-6,w-2,10,14,0,15);
     }
 
     void MapMuseumExhibit(Design shape)

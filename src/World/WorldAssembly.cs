@@ -110,9 +110,12 @@ internal sealed partial class WorldAssembly : WorldPrimitives
             if(scene.Frame.World.RoomTiles.Count!=0 && scene.Frame.World.MineWallPaint==null)
             {
                 roomFloor=new bool[w*h];
-                foreach(var piece in scene.Frame.World.RoomTiles.Values)
+                var extensions=scene.Frame.World.RoomFloorExtensions;
+                var floors=scene.Frame.World.RoomTiles.Values.Where(piece=>piece.Layer=="Back" &&
+                    !piece.Standing && piece.Trim==null && !extensions.ContainsKey((piece.X,piece.Y)));
+                foreach(var piece in floors.Concat(extensions.Select(e=>new RoomPiece(e.Value,e.Key.X,e.Key.Y,"Back"))))
                 {
-                    if(piece.Layer!="Back" || piece.Standing || piece.Trim!=null || piece.Asset.Faces.Length==0)continue;
+                    if(piece.Asset.Faces.Length==0)continue;
                     int left=piece.X*16-area.X,top=piece.Y*16-area.Y;
                     if(left<0 || top<0 || left+16>w || top+16>h || land.Tile(left,top).Water)continue;
                     bool exposed=false,plane=true;
@@ -126,9 +129,17 @@ internal sealed partial class WorldAssembly : WorldPrimitives
                     }
                     if(!plane || !exposed)continue;
                     var at=new Vector3(left,top+16,0);
-                    var faces=piece.Asset.Faces;
+                    var faces=piece.Floor;
                     for(int i=0;i<faces.Length;i+=2)
-                        Quad(at+faces[i].A,at+faces[i].B,at+faces[i].C,at+faces[i+1].B,Vector3.UnitZ);
+                        Quad(at+faces[i].A,at+faces[i].B,at+faces[i].C,at+faces[i+1].B,faces[i].Normal);
+                    // The last visible water texel projects north of a
+                    // level pier. Continue its plane to the submerged end.
+                    if(piece.Asset.Key.DockEdge && top>0 && land.Tile(left,top-1).Water)
+                    {
+                        int level=land.WaterLevel(left,top-1);
+                        if(level<0)Quad(new(left,top+level,level),new(left+16,top+level,level),
+                            new(left+16,top,level),new(left,top,level),Vector3.UnitZ,underDeck:true);
+                    }
                     for(int row=0;row<16;row++)Array.Fill(roomFloor,true,(top+row)*w+left,16);
                 }
             }

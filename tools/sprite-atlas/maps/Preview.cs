@@ -26,7 +26,9 @@ internal partial class Survey
         internal Terrain.RockPlacement[] Rocks {get;private set;}=Array.Empty<Terrain.RockPlacement>();
 
 
-        internal Preview(string path,int season,Dictionary<SpriteKey,TerrainRole> assignments,IReadOnlyDictionary<SpriteKey,SpriteTile.Piece> models)
+        readonly IReadOnlyDictionary<string,string> choices;
+        internal Preview(string path,int season,Dictionary<SpriteKey,TerrainRole> assignments,IReadOnlyDictionary<SpriteKey,SpriteTile.Piece> models,
+            IReadOnlyDictionary<string,string> choices)
         {
             var map=native=maps[path];
             w=map.DisplayWidth/4;
@@ -42,7 +44,7 @@ internal partial class Survey
                 mineIds=new ushort[w*h];
             }
             interior=caves==null && InteriorFrame.Applies(map,path[5..]);
-            Assignments=assignments;Models=models;
+            Assignments=assignments;Models=models;this.choices=choices;
             this.season=season;
             Landscape(map,path,this);
         }
@@ -94,7 +96,7 @@ internal partial class Survey
         Frame PlaceOutdoor(Frame frame)
         {
             var sites=new MapBuildings(native,string.Empty);
-            if(!sites.HasFixtures)return frame;
+            if(!sites.Fixtures.Any())return frame;
             var fixtures=frame.Sprites.ToList();
             var colors=new Dictionary<Sheet,Microsoft.Xna.Framework.Color[]>();
             Microsoft.Xna.Framework.Color[] Pixels(Sheet sheet)
@@ -113,7 +115,7 @@ internal partial class Survey
                     sheets.GetValueOrDefault("Maps/spring_outdoorsTileSheet") is {Width:400} original &&
                     original.Height==art.Height?Pixels(original):null;
                 int id=fixtures.Count;
-                var (mask,b)=sites.Paint(site,frame.Area,Pixels(art),art.Width,reference,(x,y,layer)=>{
+                var (mask,b)=sites.Paint(site,frame.Area,Pixels(art),art.Width,reference,pixel:(x,y,layer)=>{
                     int i=y*w+x;
                     frame.Owner[i]=id;
                     ownership[i]=layers[layer];
@@ -145,7 +147,7 @@ internal partial class Survey
                 Seasonal("Maps/spring_outdoorsTileSheet") is {Width:400,Height:>=352} art)
                 frame.World.Rock=RockSurface.Atlas((x,y)=>BitConverter.ToUInt32(art.Bytes,(y*art.Width+x)*4));
             if(interior)frame=InteriorFrame.Build(native,name,frame,
-                sheet=>Seasonal(sheet)??sheets.GetValueOrDefault(sheet),ownership);
+                sheet=>Seasonal(sheet)??sheets.GetValueOrDefault(sheet),ownership,choices);
             if(!interior)ShoreInput.Read(sourceMap,frame,sheets,path=>SeasonalKey(path)??path,
                 (pixel,layer)=>ownership[pixel]=(byte)(Array.IndexOf(names,layer)+1));
             if(!interior)frame=PlaceOutdoor(sprites.PlaceObjects(frame));
@@ -291,16 +293,30 @@ internal partial class Survey
                 var path=Sheet.Key(tile.TileSheet.ImageSource);
                 var texture=Seasonal(path)??sheets[path];
                 int u0=key.Tile%key.Columns*16,v0=key.Tile/key.Columns*16;
+                if(part.Role=="Fixture" && part.Fixture is { } fixture)
+                    response.Headers["X-Fixture"]=$"{fixture.Model}@{fixture.Left},{fixture.Top}";
                 response.Headers["X-Model"]=key.ToString();
                 response.Headers["X-Role"]=part.Role;
                 response.Headers["X-Triangles"]=selected.Faces.Length.ToString();
                 for(int i=0;i<pixels.Length;i++)
                 {
-                    pixels[i]=0xff292019u;
-                    if(camera.SurfaceAt(i%v.Width,i/v.Width) is not { } hit)continue;
+                    if(camera.SurfaceAt(i%v.Width,i/v.Width) is not { } hit)
+                    {
+                        pixels[i]=0xff292019u;
+                        continue;
+                    }
+                    // A connected assembly uses the same material lookup as
+                    // the room. The selected member supplies its source ID.
+                    if(part.Role=="Fixture")continue;
+                    // Preserve the material sampled on the actual vertical face.
+                    if(part.Trim is {Cutaway:false} rim && hit.Z<rim.Height-.001f)continue;
                     int u=(int)MathF.Floor(hit.X)-left;
                     int t=(int)MathF.Floor(hit.Y-hit.Z)-top;
-                    if(part.Trim is {Cutaway:false} trim)t+=trim.PaintShift;
+                    if(part.Trim is {Cutaway:false} trim)
+                    {
+                        t+=trim.PaintShift;
+                        if(trim.Timber is {Start:<0})t=Math.Max(0,t);
+                    }
                     if((uint)u>=16 || (uint)t>=16)
                     {
                         pixels[i]=OrbitArt.UnpaintedBuilding;
@@ -373,7 +389,7 @@ internal partial class Survey
                 var framed=new OrbitLens(v.Width,v.Height,center,new(v.AnchorX,v.AnchorY),
                     v.Zoom*Math.Min(1,21/diameter));
                 var single=new Camera(w,h,new(v.Yaw,v.Pitch),false,pixels,lens:framed,
-                    mesh:Mesh,paint:false,calibration:Reconstruction.Game){OnlyRoomSprite=draw};
+                    mesh:Mesh,paint:piece.Trim!=null || piece.Role=="Fixture",calibration:Reconstruction.Game){OnlyRoomSprite=draw};
                 single.Draw(Scene);
                 return single;
             }

@@ -36,7 +36,7 @@ internal enum Design
     MapMineElevator, MapMineHoist, MapMineBoarded, MapMineCart, MapMineHatch, MapMineSupply, MapMineCrate, MapMineCoal,
     MapPierLeft, MapPierRight, MapPierPiling, MapPierFascia, MapPierBench, MapPierLamp, MapPierBarrel,
     MapSewerGrate, MapSewerIdol, MapSewerArch, MapSewerLadder, MapSewerSconce, MapSewerCap,
-    MapGuildHearth, MapGuildCounter, MapGuildCabinet, MapGuildShelf, MapGuildBarrel, MapGuildKeg, MapGuildTable, MapGuildStool,
+    RoomStoneHearth, MapGuildCounter, MapGuildCabinet, MapGuildShelf, RoomCask, RoomKeg, MapGuildTable, RoomWoodStool,
     MapGuildLeftWall, MapGuildRightWall,
     MapSummitSeat, MapSummitStump, MapSummitLimbLeft, MapSummitLimbRight, MapSummitBoulder,
     MapDungeonLadder, MapDungeonElevator,
@@ -46,11 +46,12 @@ internal enum Design
     // Leave retired IDs unassigned to preserve stored model references.
     MapStationCanopy, MapStationBench, MapStationDropBox=MapStationBench+3,
     MapMuseumCase, MapMuseumCornerCase, MapMuseumEndCase, MapMuseumLongCase,
-    MapMuseumBookcase, MapMuseumFireplace, MapMuseumReadingTable, MapMuseumStudyDesk,
+    // Leave retired cabinet and hearth IDs unassigned.
+    RoomReadingDesk=MapMuseumLongCase+3, RoomLibraryDesk,
     MapMuseumGem, MapMuseumBone, MapMuseumRelic, MapMuseumRelicFlat, MapMuseumEgg, MapMuseumBackWall, MapMuseumDivider,
-    MapSaloonWall=MapMuseumDivider+2, MapSaloonCounter, MapSaloonShelves, MapSaloonHearth, MapSaloonCooler, MapSaloonJukebox,
+    MapSaloonWall=MapMuseumDivider+2, MapSaloonCounter, MapSaloonShelves, RoomBrickHearth, MapSaloonCooler, MapSaloonJukebox,
     MapSaloonArcade, MapSaloonVendor, MapSaloonPool, MapSaloonStool, MapSaloonBear,
-    MapShopRear, MapShopCheckout, MapShopShelf, MapShopGondola, MapShopProduce, MapShopProduceStand, MapShopShrine,
+    MapShopRear, MapShopCheckout, MapShopShelf, RoomShortAisle, MapShopProduce, MapShopProduceStand, MapShopShrine,
     MapClinicRear, MapClinicDesk, MapClinicBed, MapClinicCurtain, MapClinicCurtainSide, MapClinicCabinet,
     MapClinicLab, MapClinicSeat,
     MapCenterRear, MapCenterHearth, MapCenterBoiler, MapCenterPipe, MapCenterFloorPipe, MapCenterTank,
@@ -60,9 +61,9 @@ internal enum Design
     MapAnimalBasin, MapAnimalBucket, MapAnimalWood, MapAnimalTools, MapAnimalHopper, MapAnimalFeed,
     MapAnimalPen,
     MapScienceWalls=MapAnimalPen+2, MapScienceCounter, MapScienceLab, MapScienceLabSide, MapScienceBench,
-    MapScienceBed, MapScienceShelf, MapScienceTall, MapScienceTable, MapScienceSeat,
+    RoomJadeBed, RoomPhoneHutch, MapScienceTall, MapScienceTable, MapScienceSeat,
     MapGlassRear, MapGlassLeft, MapGlassRight, MapGlassPlanter, MapGlassShelf, MapGlassHose,
-    MapTradeWall, MapTradeForge, MapTradeAnvil, MapTradeCounter, MapTradeCupboard, MapTradeBed,
+    MapTradeWall, MapTradeForge, MapTradeAnvil, MapTradeCounter, RoomBureau, RoomCarvedBed,
     MapTradeTable, MapTradeTank, MapTradeRodRack, MapTradeLeftRack, MapTradeRightRack,
     MapIceDome, MapIceMerchant, MapIceMermaid, MapIceWizard, MapIceCastle, MapIceSnowman, MapIceSnowPile, MapIceStand,
     MapFlowerStall, MapFlowerBanquet, MapFlowerPicnic, MapFlowerBarrel, MapFlowerTub, MapFlowerBunch,
@@ -108,7 +109,7 @@ internal enum Design
     FurnitureDarkThrone, FurnitureKingChair, FurnitureCrystalChair, FurnitureWizardChair,
     FurnitureTropicalChair, FurnitureStumpSeat, FurnitureJunimoChair,
     MapWizardRoomShelf, MapWizardRoomBottles, MapWizardRoomRack, MapWizardRoomCauldron,
-    MapWizardRoomHearth, MapWizardRoomTable, MapWizardRoomChair, MapWizardRoomStool,
+    MapWizardRoomTable=MapWizardRoomCauldron+2, MapWizardRoomChair, MapWizardRoomStool,
     MapWizardRoomLogs, MapWizardRoomPedestal, MapWizardRoomRune, MapWizardRoomLadder,
     MapWizardRoomLamp, MapWizardRoomBarrel, MapWizardRoomPlanks, MapWizardRoomShrine, MapWizardRoomPlanter, MapWizardRoomFern,
     MapWizardRoomLeftTrim, MapWizardRoomRightTrim, MapWizardRoomBasementRightTrim,
@@ -116,7 +117,7 @@ internal enum Design
     FurnitureStoneSlab, FurnitureModernTeaTable, FurnitureClothTable, FurnitureFeastTable,
     FurnitureSquareTable, FurnitureShortTable, FurnitureLowEndTable, FurnitureJunimoTable, FurnitureJunimoEndTable,
     MapAnimalAutoTrough, MapAnimalRoll, MapAnimalBale,
-    MapGlassPalm, MapGlassFlower, MapGlassPot, MapGlassSprout, MapGlassEdging,
+    RoomPalmPot, MapGlassFlower, MapGlassPot, MapGlassSprout, MapGlassEdging,
     MapHutchBowl, MapHutchTap, MapHutchBars, MapHutchLamp, FurnitureTubeTV,
     MapFarmStatue,
     MapTownLamp, MapTownFence, MapTownBin, MapTownSwings, MapTownSlide,
@@ -153,8 +154,8 @@ internal enum Design
     TownDogSign, TownYardPot, TownParcelTier,
     MapFairPicnic, MapFairBanner, MapFairProduce, MapFairGrange, MapFairDairy, MapFairFish,
     MapSpiritFeastCarved, MapSpiritFeastHarvest, MapFestivalChairLeft, MapFestivalChairRight, MapMazePen, TownWinterDisplay,
-    MapManorDining, MapManorSeatLeft, MapManorSeatRight, MapManorSeatNorth, MapManorSeatSouth,
-    MapManorPrize, MapManorLost, MapManorLedger, MapManorNotice, MapManorHearth, MapManorBed, MapManorSettee,
+    RoomLongTable, RoomChairLeft, RoomChairRight, RoomChairFront, RoomCushionStool,
+    MapManorPrize, MapManorLost, RoomLedger, RoomNotice, MapManorHearth, RoomDoubleBed, RoomRedSettee,
     KitchenBack, KitchenSide,
     MapTrailBox,
     MapCarpenterGarage,
@@ -164,6 +165,32 @@ internal enum Design
     MapDungeonTimber,
     MapRailWestArch, MapRailEastArch, MapRailSeal,
     MapDungeonBell,
+    KitchenHutch,
+    RoomCupboard, RoomDrawers, RoomRange, RoomSink, RoomFridge, RoomDishRack,
+    RoomCanisters, RoomPlate, RoomMug, RoomNightstand, RoomRadio, RoomSprout, RoomLamp, RoomWasteBin,
+    RoomPineBookcase, RoomTallPineBookcase, RoomOakBookcase, RoomAmberBooks, RoomRedBooks, RoomGreenVolume,
+    RoomArcaneBooks, RoomElixirs, RoomBlueBottles, RoomFlask, RoomRedPlanter, RoomLetter, RoomSteelKeg,
+    RoomWallBooks, RoomWallVials, RoomBoundLogs, RoomSplitLogs, RoomDiningTable,
+    RoomBlueSetting, RoomRoseSetting, RoomBlueRoll, RoomRoseRoll, RoomServingBowl,
+    RoomWovenJar, RoomClayJar, RoomPerch, RoomReedJar, RoomOchreJar, RoomWindowLadder, RoomDockKeg, RoomTicketMachine,
+    RoomPierCleat, RoomPierBollard, RoomPrintBaths, RoomEnlarger, RoomAuditoriumSeat,
+    RoomProjector, RoomFilmReel, RoomCharcoalSettee, RoomChairBack, RoomParlorPalm,
+    RoomBroadleaf, RoomSpearleaf, RoomRubberPlant, RoomBirdNest, RoomTuftedSofa, RoomLongTuftedSofa, RoomLongAisle, RoomLowAisle, RoomSingleAisle,
+    RoomColdCase, RoomLongColdCase,
+    RoomRedSale, RoomGreenSale, RoomOrangeSale, RoomPurpleSale, RoomFruitRack, RoomPrizeMachine, RoomLounge, RoomConsoleDesk,
+    RoomStoneLectern, RoomParchment, RoomWritingDesk, RoomDeskPlant, RoomSideDesk, RoomLongSideDesk, RoomIvy,
+    RoomGoldBed, RoomRedBed, RoomGreenBed, RoomShortBed, RoomShortRedBed, RoomWideBed,
+    RoomDamagedDisplay, RoomEnamelBin,
+    RoomWreckLeft, RoomWreckRight, RoomWreckFront, RoomWreckLong,
+    RoomSwitchboard, RoomWalnutBed, RoomUprightPiano, RoomLetterDesk, RoomPottedDesk,
+    RoomPlantStand, RoomOakSeat, RoomTerraceFern, RoomInkFlowers,
+    RoomMiniPalm, RoomWritingBasket, RoomBoundBook,
+    RoomSpiceShelf, RoomProduceShelf, RoomPantryShelf, RoomGroceryTill,
+    RoomBathDoor, RoomBathStool, RoomBasin, RoomLitBasin, RoomMirrorLeft, RoomMirrorRight, RoomMirrorJoin, RoomVanity,
+    RoomChangingBooth, RoomShowerBench, RoomPress, RoomWeights, RoomGymBank, RoomPoolBank,
+    RoomReels, RoomCherryReels, RoomCardSeat, RoomCardTable, RoomTokenMachine,
+    RoomSnakePot, RoomAmberPot, RoomBluePot, RoomRoyalPot, RoomAmberJar, RoomSaguaro, RoomArcadeDesk, RoomPrizePalm, RoomReadingTable, RoomLibraryLamp, RoomLily, RoomCompactKitchen,
+    RoomBlossom, RoomIris, RoomBerry, RoomCitrus, RoomTeaTree, RoomWallFountain,
 }
 
 internal static class Designs
@@ -345,6 +372,10 @@ internal static class Designs
 
     internal static int Depth(Design design,int w,int h,int footprint)
     {
+        // Exact room stamps already measure the depth of their own
+        // drawing. A shallow mat can occupy nearly its full height.
+        if(Builder.Room(design) is {Shared:true} room && w==room.Width && h==room.Height)
+            return room.Depth;
         if(TownDetails.Return(design))return Math.Max(1,h-TownDetails.Rise(design,h));
         if(design==Design.TownSewer)return h-1;
         if(design==Design.TownParapet)return Math.Max(1,h-8);
@@ -369,7 +400,14 @@ internal static class Designs
             return Math.Clamp(footprint,1,Math.Max(1,(int)(h*share)));
         }
         var shell=Builder.Shell(design);
-        if(design==Design.KitchenSide)shell.Depth=FarmKitchen.Depth(h);
+        if(FarmKitchen.Model(design))
+        {
+            int nominal=design==Design.KitchenSide?FarmKitchen.Depth(h):shell.Depth;
+            // A shorter counter must not expand to the far wall of the next room.
+            int minimum=design==Design.KitchenSide?nominal-7:nominal;
+            if(footprint>=minimum && footprint<=minimum+8 && footprint<h)return footprint;
+            shell.Depth=nominal;
+        }
         // The starter porch projects one pixel past the five-tile
         // footprint. Preserve its rear trim without stretching the house.
         if(design==Design.House && w==144 && h==144 && footprint==80)return shell.Depth;

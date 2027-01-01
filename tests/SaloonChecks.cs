@@ -6,13 +6,180 @@ internal static class SaloonChecks
     {
         var ids=Enum.GetValues<Design>().Where(d=>d.ToString().StartsWith("MapManor",StringComparison.Ordinal) ||
             d is not (Design.MapSaloon or Design.MapSaloonWall) && d.ToString().StartsWith("MapSaloon",StringComparison.Ordinal)).ToHashSet();
+        ids.UnionWith(Enum.GetValues<Design>().Where(d=>d!=Design.RoomWall &&
+            d.ToString().StartsWith("Room",StringComparison.Ordinal)));
+        ids.UnionWith(new[]{Design.MapShopShelf,Design.MapAnimalBarrel,Design.MapAnimalBucket,
+            Design.MapAnimalBeam,Design.MapAnimalWood,Design.MapAnimalTools});
         check(ids.SetEquals(Builder.Rooms.Keys) && Builder.Rooms.Values.All(p=>
             p.Width>0 && p.Height>0 && p.Depth>0 && Builder.Shell(p.Id)==(p.Width,p.Depth) &&
             p.Template!=null && Builder.RaisedParts(p.Id)==p.Raised),
-            "each Saloon and Manor fixture has one stable design, profile and template");
+            "each shared, Saloon and Manor fixture has one stable design, profile and template");
+        Builder.RoomProfile Town(int id)=>Builder.Stamps[new("towninterior",32,id)].Single();
+        check(Builder.Stamps.SelectMany(g=>g).All(p=>p.Width%16==0 && p.Height%16==0 &&
+            p.Origin is { } origin && p.Stamp(0,0)==origin.Tile &&
+            (p.Pattern?.Length==p.Width*p.Height/256 || p.Pattern==null && origin.Tile%origin.Columns+p.Width/16<=origin.Columns) &&
+            (!p.Tabletop || p.Surface==0 && p.Lift==0)) &&
+            Town(530).Stamp(1,1)==563 && Town(569).Stamp(0,2)==633,
+            "town furnishing signatures include every column and the last row, regardless of map layer");
+        check(Builder.Rooms.Values.Where(p=>p.Shared && p.Pattern?.Contains(-1)==true).All(p=>
+            p.Origin is { } key && RoomDrawing.For(key.Sheet,key.Columns)?.Single(d=>d.Model==p.Id) is { } stamp &&
+            stamp.Tiles[stamp.Anchor]==key.Tile && stamp.Tiles.SequenceEqual(p.Pattern!) &&
+            stamp.Columns*16==p.Width && stamp.Rows*16==p.Height),
+            "furnishings with holes must match every owned cell and anchor at the first painted tile");
+        int[,] library={{579,640,640,580},{611,673,672,612},{611,770,672,612},{643,704,704,644}};
+        bool Member(int x,int y,int tile)=>x<4 && y<4 && library[y,x]==tile;
+        var oak=Town(579);
+        check(Builder.Shelving(oak,Member) is {Width:64,Height:64,Surface:49} shelves &&
+            shelves.Stamp(1,2)==770 && shelves.Stamp(2,3)==704 &&
+            Builder.Shelving(oak,(x,y,t)=>Member(x,y,t) && (x!=2 || y!=3))==null &&
+            Builder.Shelving(oak,(x,y,t)=>Member(x,y,t) && (x!=1 || y!=1))==null,
+            "bookcases measure both end stiles, intermediate shelf stamps and every foot along the base");
+        check(Builder.Shelving(oak,(x,y,t)=>Member(x,y==1?3:y,t)) is {Height:32,Surface:17},
+            "a complete short case supports the items on its top despite having no extra middle rows");
+        var pine=Builder.Stamps[new("towninterior",32,577)].ToArray();
+        check(pine.Length==2 && pine[0].Height==64 && pine[0].Stamp(0,2)==609 && pine[0].Stamp(0,3)==641 &&
+            pine[1].Height==48 && pine[1].Stamp(0,2)==641 && pine[0].Surface==pine[1].Surface+16,
+            "matching pine tops prefer a complete tall case before trying the shorter stack");
+        int Outline(Design id)
+        {
+            var p=Builder.Rooms[id];
+            var item=Builder.Make(id,p.Width,p.Height,p.Depth);
+            return Enumerable.Range(0,p.Width*p.Height).Count(i=>item.Hit(i%p.Width,i/p.Width,out _,out _));
+        }
+        check(Outline(Design.RoomRedBooks)==136 && Outline(Design.RoomAmberBooks)==135 &&
+            Outline(Design.RoomArcaneBooks)==166 && Outline(Design.RoomGreenVolume)==96,
+            "staggered covers and the diagonal open spine retain their distinct painted outlines");
+        check(Outline(Design.RoomElixirs)==102 && Outline(Design.RoomBlueBottles)==102 &&
+            Outline(Design.RoomFlask)==51,"paired bottles keep both offset corks, shoulders and bases");
+        var glass=Builder.Make(Design.RoomDamagedDisplay,144,80,16).WorldFaces;
+        check(Outline(Design.RoomDamagedDisplay)==7232 && Outline(Design.RoomEnamelBin)==1000 &&
+            glass.Count(f=>!f.CastsShadow)>24 && glass.Any(f=>f.CastsShadow),
+            "the broken cabinets retain their damaged lip, both sections of glass and an opaque shelf");
+        check(Outline(Design.RoomWreckLeft)==1545 && Outline(Design.RoomWreckRight)==2782 &&
+            Outline(Design.RoomWreckFront)==1102 && Outline(Design.RoomWreckLong)==2206,
+            "damaged racks retain their stepped ends across repeated shelf stamps and both counter widths");
+        var walnut=Builder.Rooms[Design.RoomWalnutBed];
+        check(Outline(walnut.Id)==1372 && walnut.Parts().Count()==8 &&
+            walnut.Parts().Count(m=>m.Underlay==5)==2,
+            "the walnut bed lifts both mattress halves off the plank floor and keeps the pierced headboard");
+        var piano=Builder.Make(Design.RoomUprightPiano,64,48,16);
+        check(Outline(Design.RoomUprightPiano)==1829 && piano.Column(32,11)==5 &&
+            piano.Column(32,6)>piano.Column(32,11) && piano.Column(32,0)==27 &&
+            !RoomMotif.Piano.Owns(14,36),"the bench, key bed and high lid leave floor between their feet");
+        check(Outline(Design.RoomLetterDesk)==670 && Outline(Design.RoomPottedDesk)==684 &&
+            Outline(Design.RoomOakSeat)==218 && Outline(Design.RoomPlantStand)==398,
+            "the writing desk, side chair and drawer stand have distinct tops and foot openings");
+        check(Outline(Design.RoomInkFlowers)==139 && Outline(Design.RoomTerraceFern)==175,
+            "the desk flowers and bedside fern keep the cutouts between their leaves");
+        check(Outline(Design.RoomMiniPalm)==156 && Outline(Design.RoomWritingBasket)==203 &&
+            Outline(Design.RoomBoundBook)==176 && Builder.Rooms[Design.RoomMiniPalm].Tabletop,
+            "a foreground sapling sits on its table, leaving both basket handles open and the book spine intact");
+        check(Outline(Design.RoomPalmPot)==446 && Outline(Design.RoomGroceryTill)==1330,
+            "stepped palm collars and the counter end stay within the outermost painted pixels");
+        check(Outline(Design.RoomBathDoor)==768 && Outline(Design.RoomBathStool)==164,
+            "the raised locker vents and round seat with split legs keep their native profiles");
+        check(Outline(Design.RoomBasin)==493 && Outline(Design.RoomLitBasin)==505 &&
+            Outline(Design.RoomMirrorLeft)==82 && Outline(Design.RoomMirrorRight)==104 &&
+            Outline(Design.RoomMirrorJoin)==186,"a lit mirror adds both bulbs and leaves the middle wall open between rims");
+        var reels=Builder.Make(Design.RoomCherryReels,16,32,12);
+        check(Outline(Design.RoomReels)==362 && Outline(Design.RoomCherryReels)==362 &&
+            !reels.Hit(14,12,out _,out _) && reels.Hit(15,12,out _,out _) && Outline(Design.RoomTokenMachine)==402,
+            "the reel cabinet leaves clear space behind the lever and keeps both light states distinct");
+        check(Outline(Design.RoomCardSeat)==158 && Outline(Design.RoomCardTable)==2170 &&
+            Builder.Rooms[Design.RoomCardTable].FloorMark!(0,0x88100000),
+            "the card table keeps the cards on the felt and the shaded carpet between the feet");
+        check(Outline(Design.RoomSnakePot)==142 && Outline(Design.RoomAmberPot)==188 &&
+            Outline(Design.RoomBluePot)==123 && Outline(Design.RoomAmberJar)==188 &&
+            Outline(Design.RoomRoyalPot)==212 && !Builder.Make(Design.RoomRoyalPot,16,32,12).Hit(4,17,out _,out _),
+            "the five glaze profiles keep separate necks, shoulders and open ear handles");
+        check(Outline(Design.RoomPrizePalm)==209 && Outline(Design.RoomSaguaro)==334 &&
+            Outline(Design.RoomArcadeDesk)==1148 && Builder.Rooms[Design.RoomArcadeDesk].Parts().Single(m=>m.Underlay!=null).Source.Tile==332,
+            "the potted plants and cabinet feet exclude every native carpet pixel");
+        var reading=Builder.Stamps[new("towninterior",32,623)].ToArray();
+        check(reading.Select(t=>t.Width).SequenceEqual(new[]{48,32}) &&
+            reading[0].Stamp(1,1)==656 && reading[1].Stamp(1,1)==657 &&
+            Outline(Design.RoomReadingDesk)==919 && Outline(Design.RoomReadingTable)==1415,
+            "a center leaf changes the width without moving the far foot or claiming the tile past the end");
+        check(Outline(Design.RoomLibraryDesk)==430 && Outline(Design.RoomLibraryLamp)==462 &&
+            Builder.Make(Design.RoomLibraryLamp,32,32,12).Column(26,4)==19,
+            "the raised reading light belongs only to the writing surface whose artwork includes a shade");
+        var compact=Builder.Make(Design.RoomCompactKitchen,48,48,19);
+        check(Outline(Design.RoomCompactKitchen)==1958 && compact.Column(23,14)==12 &&
+            compact.Column(23,17)==14 && compact.Column(23,8)>=17 &&
+            Builder.Rooms[Design.RoomCompactKitchen].Stamp(2,2)==258,
+            "the compact kitchen has its own hob, foliage, recessed sink and the same tap as the long run");
+        check(Outline(Design.RoomBlossom)==718 && Outline(Design.RoomIris)==777 &&
+            Outline(Design.RoomBerry)==1036, "the end aprons and flower sprays preserve three distinct box outlines");
+        check(Outline(Design.RoomCitrus)==1486 && Outline(Design.RoomTeaTree)==1263 &&
+            Builder.Rooms[Design.RoomCitrus].Stamp(0,2)<0 && Builder.Rooms[Design.RoomTeaTree].Stamp(1,2)==22,
+            "shared canopy shapes leave the plants beside each trunk independently selectable");
+        var crown=Builder.Make(Design.RoomCitrus,48,64,16);
+        check(crown.Underside(4,4)==crown.Column(4,4) && crown.Column(4,4)>45 &&
+            !crown.BlocksColumn(4,4,0,15), "a grazing hit on a high leaf leaves the box beneath in open space");
+        var fountain=Builder.Rooms[Design.RoomWallFountain];
+        check(Outline(fountain.Id)==868 && fountain.Motif!.Owns(13,49) && !fountain.Motif.Owns(10,49) &&
+            !fountain.Motif.Owns(39,70) && fountain.Motif.Owns(32,70),
+            "the water and copper rim leave the neighbouring plant and watering can in their own pixels");
+        var basket=Builder.Make(Design.RoomLily,32,32,10);
+        check(Outline(Design.RoomLily)==155 && basket.Hit(16,6,out _,out _) &&
+            !basket.Hit(15,6,out _,out _) && Builder.Rooms[Design.RoomLily].Mounted,
+            "the hanging planter keeps daylight between the three cords and uses the panel behind the hook");
+        check(Outline(Design.RoomPhoneHutch)==1536 &&
+            Builder.Stamps[new("towninterior_2",32,16)].Single().Stamp(1,2)==81,
+            "the recessed cupboard owns its six source stamps independently of the framed panel");
+        var booth=Builder.Make(Design.RoomChangingBooth,48,80,48);
+        check(Outline(Design.RoomChangingBooth)==3328 && booth.Underside(24,28)>=29 &&
+            booth.Underside(8,28)==0 && booth.Underside(40,28)==0 && Outline(Design.RoomShowerBench)==288,
+            "the raised roof leaves the passage open between two solid screens and the bench slats retain their outline");
+        check(Outline(Design.RoomPress)==1038 && Outline(Design.RoomWeights)==104 &&
+            Builder.Rooms[Design.RoomPress].Parts().Count()==7,
+            "the rack owns its plates, the loose weight and the center cushion without taking the floor beside the pad");
+        check(Outline(Design.RoomGymBank)==2134 && Outline(Design.RoomPoolBank)==4579 &&
+            Builder.Rooms[Design.RoomPoolBank].Depth==128,
+            "each locker lid adds a bay with its own edge hardware above the two front feet");
+        var vanity=Builder.Rooms[Design.RoomVanity];
+        check(Outline(vanity.Id)==4662 && vanity.Stamp(3,4)==-1 && vanity.Stamp(4,4)==203 &&
+            vanity.Parts().Count()==28,"the vanity owns both overlapping rims and only its two stool feet on the last row");
+        var racks=Builder.Stamps[new("towninterior",32,954)].ToArray();
+        check(racks.Length==4 && racks[0].Id==Design.MapShopShelf && racks[0].Stamp(5,2)==1023 &&
+            racks.Skip(1).All(p=>p.Width==48 && Outline(p.Id)==1895 && p.Stamp(2,1)==1158) &&
+            racks.Skip(1).Select(p=>p.Stamp(1,2)).Order().SequenceEqual(new[]{1019,1304,1307}),
+            "both rack widths and all three lower stock drawings require their own right end and full base");
+        var helm=Builder.Make(Design.RoomSwitchboard,48,64,12);
+        check(Outline(Design.RoomSwitchboard)==1680 && helm.Column(4,4)==20 &&
+            helm.Column(33,4)==40 && helm.WorldFaces.Count(f=>!f.CastsShadow)==12,
+            "the two switchboard heights retain the inset instrument glazing and exact silhouette");
+        var layout=Builder.LibraryLayout(64,64,14);
+        var paint=new BookcaseArt(layout,(x,y)=>x<3?0xff000000:0xff123456);
+        check(paint.Bay(14,32)==-1 && paint.Bay(17,48)>=0 && paint.Contents(14,64-2-22) &&
+            paint.Contents(17,64-2-48),"matching spines in a wide case retain depth and repeated shelf boards stay solid");
+        Structure Fitting(int id)
+        {
+            var p=Town(id);
+            return Builder.Make(p.Id,p.Width,p.Height,p.Depth);
+        }
+        var casework=Fitting(532);
+        var vials=Fitting(1423);
+        check(Town(532).Mounted && Town(1423).Mounted && Town(532).Stamp(1,1)==565 &&
+            casework.Hit(5,4,out _,out _) && !casework.Hit(4,4,out _,out _) &&
+            casework.Hit(4,5,out _,out _) && !casework.Hit(4,28,out _,out _) &&
+            vials.Hit(4,3,out _,out _) && !vials.Hit(6,3,out _,out _) &&
+            !vials.Hit(31,5,out _,out _),
+            "wall racks keep the clipped corners of the dividers and the visible gaps between bottle necks");
+        var sink=Fitting(569);
+        var fridge=Fitting(570);
+        var cupboard=Fitting(598);
+        var dishes=Fitting(530);
+        check(sink.Column(6,10)<sink.Column(1,10) && sink.Column(7,8)>sink.Column(6,10) &&
+            sink.Column(1,0)>28 && fridge.Column(6,10)>fridge.Column(11,10) &&
+            cupboard.Column(2,8)==Town(598).Surface,
+            "the basin is open beneath two wall doors, a bottle stands above the enamel case and the counter carries its overlay");
+        check(dishes.Column(2,2)==0 && dishes.Column(5,2)>0 && dishes.Column(30,2)==0 &&
+            Fitting(585).Column(6,4)==Town(585).Surface && Fitting(463).Column(8,6)<Fitting(463).Column(2,6),
+            "clear margins on the plate rack, supporting nightstand top and open wastebasket");
         check(SaloonArt.Furniture.All(s=>Builder.Room(s.Model) is { } profile &&
             (profile.Width,profile.Height)==(s.W*16,s.H*16)) &&
-            SaloonArt.Tile(Design.MapSaloonHearth,795,false) && !SaloonArt.Tile(Design.MapSaloonHearth,795,true),
+            Town(666).Stamp(1,4)==795 && Town(668).Stamp(1,4)==797,
             "native fixture footprints and hearth atlas ownership agree with the catalog");
         int Wall(int x,int y)=>(x,y) switch
         {
@@ -135,19 +302,12 @@ internal static class SaloonChecks
             bear.Hit(16,62,out float stoneFoot,out _) && stoneFoot<1 &&
             ReferenceEquals(bear.Faces,bear.WorldFaces),
             "the painted bear has separate ear edges, carved muzzle relief and a continuous grounded plinth");
-        var hearthInk=new byte[32*80];
-        for(int y=0;y<78;y++)
-        {
-            int margin=y<28?6:y==28?3:y<31?2:0;
-            Array.Fill(hearthInk,(byte)1,y*32+margin,32-2*margin);
-        }
-        var hearth=Builder.FitSaloonHearth(hearthInk,(x,y)=>
-            x==4 && y is >=57 and <=72?0xff5e5763u:0xff2b509fu);
+        var hearth=Fitting(666);
         check(!hearth.Hit(5,7,out _,out _) && hearth.Hit(6,7,out _,out _) &&
             hearth.Hit(4,62,out float poker,out _) && hearth.Hit(5,62,out float jamb,out _) && poker>jamb+1 &&
             hearth.Hit(16,62,out float recess,out _) && jamb>recess+8 &&
-            hearth.Hit(16,70,out float tray,out var trayNormal) && tray is >.79f and <.81f && trayNormal.Z>.99f &&
-            hearth.Hit(16,77,out float sill,out _) && sill<.5f && !hearth.Hit(16,78,out _,out _) &&
+            hearth.Hit(16,70,out float tray,out var trayNormal) && tray==1 && trayNormal.Z>.99f &&
+            hearth.Hit(16,77,out float sill,out _) && sill<=.5f && !hearth.Hit(16,78,out _,out _) &&
             !hearth.BlocksColumn(16,hearth.RearDepth-6,6,9) &&
             hearth.BlocksColumn(4,hearth.RearDepth-6,6,9) &&
             ReferenceEquals(hearth.Faces,hearth.WorldFaces),

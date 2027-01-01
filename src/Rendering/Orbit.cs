@@ -510,6 +510,14 @@ internal sealed partial class Survey : WorldPrimitives
         if(OnlyRoomSprite is { } solo)
         {
             owner=solo.Owner;
+            if(solo.Piece.Role=="Fixture")
+            {
+                var fixture=scene.Proxies[owner];
+                float support=scene.Support(fixture);
+                foundation=support+fixture.Lift;
+                Solid(fixture,support);
+                return;
+            }
             var at=solo.Offset;
             foreach(var f in solo.Faces)
                 Triangle(Project(f.A+at),Project(f.B+at),Project(f.C+at),f.Normal,
@@ -1003,10 +1011,13 @@ internal sealed partial class Survey : WorldPrimitives
     {
         IndoorWall.Trim trim=default;
         bool roomTrim=owner>=0 && scene.Frame.World.RoomTrim.TryGetValue(owner,out trim);
+        var fixtureUV=owner>=0 && !artAngle ? scene.Proxies[owner].Mesh?.FixtureUV??default : default;
+        var fold=owner>=0 && scene.Proxies[owner].Art.Design==Design.RoomWall &&
+            scene.Frame.World.RoomParts.TryGetValue(owner,out var panel)?panel.Fold:null;
         bool glassRim=roomTrim && trim.GlassTile>=0;
-        if(roomTrim && !glassRim && normal.Z<.8f)spriteInk=0xff808080u;
+        bool returnFace=roomTrim && !glassRim && normal.Z<.8f;
         bool glassFrame=owner>=0 && scene.Proxies[owner].Art.Design==Design.RoomWall && scene.Frame.World.FixtureGlazing.Contains(owner);
-        if(owner>=0 && (!glassFrame && IndoorWall.Model(scene.Proxies[owner].Art.Design) && IndoorWall.Unpainted(normal) ||
+        if(owner>=0 && (!roomTrim && !glassFrame && scene.Proxies[owner].Art.Design!=Design.RoomWall && IndoorWall.Model(scene.Proxies[owner].Art.Design) && IndoorWall.Unpainted(normal) ||
             !artAngle && scene.Frame.Indoors && scene.Proxies[owner].Art.Kind==Kind.Furniture && normal.Y<-.6f))
             spriteInk=0xff808080u;
         var min=Vector3.Min(a,Vector3.Min(b,c));
@@ -1158,6 +1169,23 @@ internal sealed partial class Survey : WorldPrimitives
                     var p=Unproject(x,y,z);
                     var uv=wave?new Vector2(p.X,p.Y-height):transportWall?OrbitArt.TransportWall(scene.Proxies[owner],p,normal,foundation):
                         wall?OrbitArt.Wall(scene.Proxies[owner],p,normal,foundation,corner):ArtCamera.Project(p);
+                    if(fold!=null)
+                    {
+                        var sprite=scene.Proxies[owner].Art;
+                        uv=ArtCamera.Project(p);
+                        if(normal.Y<-.001f)uv.Y+=fold.Thickness;
+                        if(fold.Return is { } rail && MathF.Abs(normal.X)>.99f &&
+                            uv.X>=sprite.X+rail.Left-.001f && uv.X<=sprite.X+rail.Right+.001f)
+                            uv.X=sprite.X+rail.Left+.5f;
+                        uv.X=Math.Clamp(uv.X,sprite.X,sprite.X+15.999f);
+                        uv.Y=Math.Clamp(uv.Y,sprite.Y,sprite.Y+15.999f);
+                    }
+                    if(fixtureUV.X!=0)
+                    {
+                        var proxy=scene.Proxies[owner];
+                        uv.X+=(p.X-proxy.Art.X)*(fixtureUV.X-1)+fixtureUV.Z;
+                        uv.Y+=(p.Y-proxy.Front-foundation)*(fixtureUV.Y-1)+fixtureUV.W;
+                    }
                     if(timber.Oval && normal.Z>.99f && !artAngle && scene.Fences.ShortCap(owner))
                         uv.Y=timber.CapRow(p.Y);
                     if(roomTrim && !artAngle)uv=ArtCamera.Project(p)+new Vector2(0,trim.PaintShift);
@@ -1286,15 +1314,8 @@ internal sealed partial class Survey : WorldPrimitives
                     else
                     {
                         uint gateInk=sheet?.Gate!=null?sheet.Pixel(sx,sy):0;
-                        uint trimInk=roomTrim?scene.Frame.World.Paint[owner].Pixel(sx,sy):0;
-                        // The barn divider uses two painted elbows to hide
-                        // the cutaway. On the physical west wall, continue
-                        // the adjacent straight beam through both tiles.
-                        if(roomTrim && !artAngle && normal.Z>.8f &&
-                            trim.Strip is {StraightOffset:var stripOffset} && stripOffset!=0 &&
-                            (uint)sx<w && (uint)(sy+stripOffset)<h &&
-                            scene.Frame.World.Paint.TryGetValue(scene.Frame.Owner[(sy+stripOffset)*w+sx],out var straight))
-                            trimInk=straight.Pixel(sx,sy+stripOffset);
+                        uint trimInk=returnFace?scene.RoomPaint!.Sample(owner,p,normal,foundation):
+                            roomTrim?scene.RoomPaint!.Top(owner,trim,sx,sy,!artAngle):0;
                         if(glassRim && !artAngle && (normal.Z<.8f || trimInk==0))
                             trimInk=GlassRoomArt.WallInk(scene.Frame.World.Paint[owner],trim,p,foundation);
                         // The fitted channel is a single-valued surface in
@@ -1318,10 +1339,29 @@ internal sealed partial class Survey : WorldPrimitives
                             bedInk=bed.Sample(p-new Vector3(proxy.Art.X,proxy.Front+foundation,foundation),normal);
                         }
                         uint shelfInk=0;
+                        if(paint && !artAngle && owner>=0 && scene.Proxies[owner].Art.Design==Design.MapFieldCanvas &&
+                            scene.Frame.World.Paint.TryGetValue(owner,out var cloth))
+                        {
+                            var proxy=scene.Proxies[owner];
+                            shelfInk=FieldOfficeArt.CanvasPaint(cloth,p-new Vector3(proxy.Art.X,proxy.Front+foundation,foundation));
+                        }
+                        if(paint && !artAngle && owner>=0 && (FarmKitchen.Model(scene.Proxies[owner].Art.Design) ||
+                            Builder.SharedFitting(scene.Proxies[owner].Art.Design)) &&
+                            scene.Frame.World.Paint.TryGetValue(owner,out var kitchen))
+                        {
+                            var proxy=scene.Proxies[owner];
+                            var local=p-new Vector3(proxy.Art.X,proxy.Front+foundation,foundation);
+                            if(fixtureUV.X!=0)local=local with {X=local.X*fixtureUV.X+fixtureUV.Z,Y=local.Y*fixtureUV.Y+fixtureUV.W};
+                            shelfInk=FarmKitchen.Model(proxy.Art.Design)
+                                ?FarmKitchen.Paint(kitchen,proxy.Art.Design,local,normal)
+                                :RoomFinish.Sample(kitchen,proxy.Art.Design,local,normal);
+                        }
                         if(paint && !artAngle && owner>=0 && scene.Frame.World.Bookcases.TryGetValue(owner,out var shelves))
                         {
                             var proxy=scene.Proxies[owner];
-                            shelfInk=shelves.Sample(p-new Vector3(proxy.Art.X,proxy.Front+foundation,foundation),normal);
+                            var local=p-new Vector3(proxy.Art.X,proxy.Front+foundation,foundation);
+                            if(fixtureUV.X!=0)local=local with {X=local.X*fixtureUV.X+fixtureUV.Z,Y=local.Y*fixtureUV.Y+fixtureUV.W};
+                            shelfInk=shelves.Sample(local,normal);
                         }
                         if(paint && !artAngle && owner>=0 && scene.Frame.World.Dressers.TryGetValue(owner,out var cabinet))
                         {
