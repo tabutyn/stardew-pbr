@@ -17,6 +17,8 @@ uniform vec3 sourceFlags; // sun bias, cursor tap count, cursor weight
 uniform mat4 sunMatrix,movingMatrix;
 uniform sampler2D movingSun;
 uniform vec3 movingInfo;
+uniform vec4 shadowSize;
+uniform vec3 fixedDX,fixedDY,movingDX,movingDY;
 uniform vec4 localGrid;
 uniform vec3 atlas;
 
@@ -30,27 +32,41 @@ vec3 pointAt(vec2 cell,float z) {
 // Luminance-weighted direction toward the incident light. Converging
 // sources sharpen the lobe, opposing lights broaden it. Fill has no axis.
 float energy(vec3 rgb){return dot(rgb,vec3(.2126,.7152,.0722));}
+// Filter occlusion after the comparison. Reproject each subtexel
+// onto the same receiving plane, so a pitched floor cannot shadow itself.
+vec3 directSun(sampler2D depths,mat4 projection,vec3 point,vec3 plane,vec3 dx,vec3 dy,vec2 size,float bias,float tinted) {
+    if(bias<0.)return vec3(1.);
+    vec3 p=(projection*vec4(point,1.)).xyz*.5+.5;
+    if(any(lessThan(p.xy,vec2(0.))) || any(greaterThanEqual(p.xy,vec2(1.))))return vec3(1.);
+    vec2 q=p.xy*size-.5;
+    vec2 f=fract(q);
+    vec2 slope=vec2(dot(plane,dx),dot(plane,dy));
+    vec3 blocked=vec3(0.);
+    for(int i=0;i<4;i++){
+        vec2 off=vec2(mod(float(i),2.),floor(float(i)*.5));
+        vec2 weight=mix(1.-f,f,off);
+        vec4 stored=SAMPLE(depths,(floor(q)+off+.5)/size);
+        blocked+=weight.x*weight.y*solarLoss(stored,p.z+dot(slope,off-f),bias,tinted);
+    }
+    return 1.-blocked;
+}
+vec3 directFilter;
 vec3 environment(vec3 point,vec3 normal,vec3 geometric,inout vec3 incidentAxis,out float sunCosine) {
     sunCosine=0.;
     vec3 light=skyFill;
+    directFilter=vec3(0.);
     float cosine=dot(normal,solarDir);
-    if(cosine>0. && dot(solarBeam,solarBeam)>0.) {
-        vec3 uv=(sunMatrix*vec4(point,1.)).xyz*.5+.5;
-        bool outside=any(lessThan(uv.xy,vec2(0.))) || any(greaterThanEqual(uv.xy,vec2(1.)));
-        // The shadow volume encloses casters. A receiver can lie beyond
-        // its far plane. A clear texel still means open sky there.
-        float depth=SAMPLE(sunDepth,uv.xy).r;
-        if(sourceFlags.x<0. || outside || depth>=1. || uv.z<=depth+sourceFlags.x)
-        {
-            sunCosine=cosine*throughPane(point,false);
-            if(sunCosine>0. && movingInfo.x>=0.) {
-                vec3 at=(movingMatrix*vec4(point,1.)).xyz*.5+.5;
-                if(all(greaterThanEqual(at.xy,vec2(0.))) && all(lessThan(at.xy,vec2(1.)))) {
-                    float caster=SAMPLE(movingSun,at.xy).r;
-                    if(caster<1. && at.z>caster+movingInfo.x)sunCosine=0.;
-                }
-            }
-            vec3 sun=sunCosine*solarBeam;
+    float side=dot(geometric,solarDir);
+    if(cosine>0. && side>0. && dot(solarBeam,solarBeam)>0.) {
+        float opening=throughPane(point,false);
+        if(opening>0.){
+            vec3 plane=geometric/max(.1,side);
+            vec3 clear=directSun(sunDepth,sunMatrix,point,plane,fixedDX,fixedDY,shadowSize.xy,sourceFlags.x,0.);
+            if(dot(clear,clear)>0.)
+                clear=min(clear,directSun(movingSun,movingMatrix,point,plane,movingDX,movingDY,shadowSize.zw,movingInfo.x,movingInfo.z));
+            directFilter=cosine*opening*clear;
+            sunCosine=energy(directFilter);
+            vec3 sun=directFilter*solarBeam;
             light+=sun;
             incidentAxis+=solarDir*energy(sun);
         }
@@ -232,7 +248,7 @@ void main() {
     vec2 cell=floor(gl_FragCoord.xy);
     if(stage==0){direct(cell);return;}
     if(stage==3) {
-        ADD=vec4(0.);
+        ADD=vec4(0.);SCATTER=vec4(0.);
         float site=floor(.5*cell.x);
         if(site+cell.y*(frontSize.x/4.)>=frontSize.z){MULT=vec4(0.);return;}
         vec2 uv=(vec2(site*4.,cell.y)+.5)/frontSize.xy;
@@ -262,6 +278,8 @@ void main() {
         }
         if(gel.z>0. && p.w>=4. && face.z>.65)
             ADD=vec4(gelReturn(p.xyz,normal),1.);
+        SCATTER=vec4(directFilter,1.);
+        if(gel.z<=0.)ADD=vec4(directFilter,1.);
         MULT=vec4(lit,sun);return;
     }
     if(stage==2) {

@@ -137,6 +137,7 @@ internal static class SurfaceLightChecks
             }
             check(max<=1,$"outgoing, direct, reflected and projected channels share the display transform, max error {max} byte");
             StackedSurfaces(gpu,target,check);
+            Daylight(gpu,target,check);
         }
         finally
         {
@@ -144,6 +145,40 @@ internal static class SurfaceLightChecks
             gpu.Watch(LightImage.Off);
             RenderSettings.Current=saved;
         }
+    }
+
+    static void Daylight(ShadowDevice gpu,uint target,Action<bool,string> check)
+    {
+        const int w=320,h=180;
+        RenderSettings.Current=new(){NormalMaps=false,Fixtures=false,IndirectPercent=0};
+        var scene=new Scene(new Frame(w,h,Enumerable.Repeat((byte)188,3*w*h).ToArray(),
+            new int[w*h],new[]{new Sprite(Kind.Ground,0,0,w,h)},Array.Empty<Vector2>()){
+            Reconstruction=Reconstruction.Game});
+        var frame=new Lighting(scene).Snapshot(0,0,new Sky(Vector3.UnitZ,default,Vector3.One,default,0),0,Options.Default);
+        frame.CursorGain=0;
+        var shade=new MeshBuilder();
+        shade.Quad(new(139,74,16),new(181,74,16),new(181,108,16),new(139,108,16));
+        var item=new ModelInstance(shade.Finish(),default);
+        gpu.Watch(LightImage.Sites);
+        gpu.SelectSheet(SiteLayer.Floor,SiteValue.Outgoing,0);
+        gpu.Inspect=LightInspection.Send;
+        gpu.PinSurface(166,90);
+        Vector3[] Sun(ModelInstance[] bodies)
+        {
+            frame.Moving=bodies;
+            gpu.AuditCamera=true;
+            gpu.Composite(frame,new(target));
+            var pin=gpu.Picture!.Sites!.Reading!;
+            var view=gpu.CameraAudit![90*w+166];
+            return new[]{pin.Radiance,pin.Sun,new Vector3(view.X,view.Y,view.Z)};
+        }
+        var clear=Sun(Array.Empty<ModelInstance>());
+        var transmission=new Vector3(.08f,.72f,.18f);
+        var green=Sun(new[]{item with {Transmission=transmission}});
+        var opaque=Sun(new[]{item});
+        float error=green.Max(v=>Vector3.Distance(v,clear[0]*transmission));
+        check(clear[0].X>.4f && error<.005f && opaque.Max(v=>v.Length())<.001f,
+            $"a colored moving caster filters sunlight equally for the camera, the sender and its sun readout ({clear[0]} to {green[0]}, opaque {opaque[0]}, residual {error:G3})");
     }
 
     static void StackedSurfaces(ShadowDevice gpu,uint target,Action<bool,string> check)

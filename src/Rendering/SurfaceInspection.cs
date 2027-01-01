@@ -46,7 +46,8 @@ internal sealed unsafe partial class ShadowDevice
         Vector4 Read(Image img)=>ReadLight(img,1,1,y,x)[0];
         static Vector3 RGB(Vector4 c)=>new(c.X,c.Y,c.Z);
         Vector4 direct=Read(directSites),local=Read(baseSites);
-        Vector3 sun=SurfaceRadiometry.Bounce(material,lastInputs.Sky.Beam*local.W);
+        Vector3 transmission=spectral?RGB(Read(sunFilter)):new(local.W);
+        Vector3 sun=SurfaceRadiometry.Bounce(material,lastInputs.Sky.Beam*transmission);
         Vector3 incoming=RGB(Read(incomingSites));
         if(returnFramesLeft>0)incoming=Vector3.Lerp(incoming,RGB(Read(nextIncoming)),PreviousReturn);
         if(hasGel)incoming+=RGB(Read(gelSites))*GelWeight;

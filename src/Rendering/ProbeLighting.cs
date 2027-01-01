@@ -275,7 +275,10 @@ internal sealed unsafe partial class ShadowDevice
         var dynamicSun=native?sunPose.Sun:lastSolarPose;
         var moving=dynamicSun?.Views[0].Matrix??default;
         transform(P("movingMatrix"),1,0,(float*)&moving);
-        triple(P("movingInfo"),dynamicSun?.Bias??-1,fixturePose.Tinted?1:0,0);
+        triple(P("movingInfo"),dynamicSun?.Bias??-1,fixturePose.Tinted?1:0,sunPose.Tinted?1:0);
+        four(P("shadowSize"),sunLand.Depth.W,sunLand.Depth.H,sunPose.Depth.W,sunPose.Depth.H);
+        Set("fixedDX",sun?.SunStepX??default);Set("fixedDY",sun?.SunStepY??default);
+        Set("movingDX",dynamicSun?.SunStepX??default);Set("movingDY",dynamicSun?.SunStepY??default);
         number(P("screensOn"),ScreenPower(data)?1:0);
         number(P("reliefOn"),data.Settings.NormalMaps?1:0);
         Set("solarBeam",data.Sky.Beam);Set("solarDir",data.Sky.Direction);

@@ -202,6 +202,10 @@ internal sealed unsafe partial class ShadowDevice
     SurfaceSheet? pinned,current;
     readonly Image directSites=new(){Half=true},
         cameraSites=new(),baseSites=new(){Half=true},panelList=new(),areaSites=new(){Half=true},areaDirections=new(){Half=true};
+    // The common case stores one cosine in the alpha of baseSites.
+    // Only colored shadow casters require a separate spectral coefficient.
+    readonly Image sunFilter=new(){Half=true};
+    bool spectral;
     Image poseLight=>current!.Light;
     ProbeSolids? contacts;
     internal int SurfaceCount=>contacts?.ActiveCount??0;
@@ -210,7 +214,7 @@ internal sealed unsafe partial class ShadowDevice
     internal long SurfaceGpuBytes=>stagingPeak+SurfaceMaps().Sum(m=>(long)m.W*m.H*(m.Scalar?4:m.Half?8:16));
     IEnumerable<Image> SurfaceMaps()
     {
-        yield return panelList;yield return areaSites;yield return areaDirections;yield return gelSites;
+        yield return panelList;yield return areaSites;yield return areaDirections;yield return gelSites;yield return sunFilter;
         yield return primary.Solids;yield return primary.Paint;yield return primary.Light;
         yield return secondary.Solids;yield return secondary.Paint;yield return secondary.Light;
         yield return baseSites;yield return directSites;yield return incomingSites;yield return nextIncoming;yield return cameraSites;
@@ -488,7 +492,15 @@ internal sealed unsafe partial class ShadowDevice
                 MeasureVolume();
             }
             else four(P("gel"),0,0,0,0);
-            DrawProbe(0,0,baseSites.W,baseSites.H,3,baseSites,hasGel?gelSites:null);
+            spectral=sunPose.Tinted && data.Sky.Beam!=Vector3.Zero;
+            if(spectral)
+            {
+                Unit(6);Allocate(sunFilter,baseSites.W,baseSites.H,false);
+                MeasureVolume();
+            }
+            else if(sunFilter.Id!=0){DiscardImage(sunFilter);MeasureVolume();}
+            DrawProbe(0,0,baseSites.W,baseSites.H,3,baseSites,hasGel?gelSites:spectral?sunFilter:null,
+                hasGel && spectral?sunFilter:null);
         }
         use(volumeProgram);
         BindSheet(sheet);

@@ -74,6 +74,12 @@ vec3 movingLight(vec4 stored,float receiver,float filtered) {
     if(filtered>0. && receiver>stored.g)return transmitted(stored);
     return vec3(1.);
 }
+vec3 solarLoss(vec4 depth,float receiver,float delta,float filtered) {
+    vec3 loss=vec3(depth.r<1.?smoothstep(.4*delta,1.25*delta,receiver-depth.r):0.);
+    if(filtered>0. && depth.g<1.)
+        loss=max(loss,(1.-transmitted(depth))*smoothstep(.4*delta,1.25*delta,receiver-depth.g));
+    return loss;
+}
 ";
     internal const string Vertex=@"void main() {
         gl_Position=vec4(gl_VertexID==1?3.0:-1.0,gl_VertexID==2?3.0:-1.0,0.0,1.0);
@@ -119,10 +125,7 @@ vec3 sunShade(sampler2D tex,mat4 matrix,vec3 point,float delta,vec2 size,vec3 pl
         vec2 tap=uv+vec2(float(x)-2.,float(y)-2.);
         vec4 depth=SAMPLE(tex,tap/size);
         float receiver=q.z+dot(slope,tap-q.xy*size);
-        vec3 loss=vec3(depth.r<1.?smoothstep(.4*delta,1.25*delta,receiver-depth.r):0.);
-        if(filtered>0. && depth.g<1.)
-            loss=max(loss,(1.-transmitted(depth))*smoothstep(.4*delta,1.25*delta,receiver-depth.g));
-        shade+=wx[x]*wy[y]*loss;
+        shade+=wx[x]*wy[y]*solarLoss(depth,receiver,delta,filtered);
     }
     return shade/(total.x*total.y);
 }
