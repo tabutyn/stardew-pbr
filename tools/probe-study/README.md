@@ -14,7 +14,7 @@ Each [ceiling source](../../src/Rendering/PanelVisibility.cs) keeps two 24-bit v
 
 In a room with an active 3D surface solution, the normal game view can defer the older 2D lighting chart. Daylight changes, exterior updates and chart inspection refresh it. The current direct lighting, moving shadows, surface exchange and SH9 volume remain active. Enclosed rooms stage incremental surface uploads in chunks of up to 256 KiB.
 
-### Movement replay
+### Earlier movement replay
 
 Private furnished Standard Farm copy at 07:30 with 15 furnishings, fireplace, 100% zoom, Adaptive 4 × 32 × 5, aperture enabled, orb disabled and normal maps enabled. Four warm ceiling panels, size 45, power 720, 48 samples per panel. Wall-clock times include presentation. GPU timestamps measure the ray and panel passes together. Debug readback runs are separate.
 
@@ -35,12 +35,35 @@ Short samples include 22 timed frames at the entrance and 17 in the center. The 
 | Window | 35.17 | 28.43 ms | 32.61 ms | 13.75 ms | 153.5 MiB |
 | Furniture by the hearth | 37.99 | 26.32 ms | 30.19 ms | 11.57 ms | 153.7 MiB |
 
-Without furniture receiver masks the window and hearth walks averaged 39.06 and 32.36 ms. **The 16.67 ms p95 target remains open.** The window ceiling pass alone uses 13.75 ms. Further work should measure the cost of per-receiver accumulation separately from moving intersection and self-visibility. Keep both tests below when evaluating faster paths.
+Without furniture receiver masks the window and hearth walks averaged 39.06 and 32.36 ms. **The 16.67 ms p95 target remains open.** The window ceiling pass alone uses 13.75 ms. See the [subsequent overlap measurements](#overlapping-ceiling-panels-and-moving-furniture) for the separate accumulation and ray costs.
 
 ### Quality checks
 
 - In a separate native pass, all 38,583 sampled farmer pixels matched the assigned paint, including 29,568 from the 16 quarter-pixel offsets and the rest from turns and animation. The earlier half-pixel face sample changed from yellow-green (88, 108, 6) to (85, 15, 3) against (83, 16, 4) aligned. The blue trouser sample changed from (18, 86, 23) to (17, 18, 28) against (14, 16, 26) aligned. These values use the actual pre-lens multiply and add buffers. Lighting still changes with motion. Of 1,848 paired pixels, 22 shifted by more than 30 levels in a channel even though the paint matched.
 - Compare both lighting and direction on the same sheet against a full panel pass. Of 7,750,980 surface sides over eleven poses, two fixed sides differed near the hearth, one in flux. The maximum vector differences were 0.001471 for the four-component illumination record and 0.000910 for direction. All moving sides matched. The GPU regression also checks the opposite side of the fixed room, the old and new floor shadows, dye transfer to nearby probes and all 16 pose offsets.
+
+### Overlapping ceiling panels and moving furniture
+
+This rerun used the same furnished room, settings and four walks above. Each walk includes 231 frame intervals after warmup. The baseline was 239defe5. The test used the GTX 1080, 1920 × 1080, four panels with all 48 samples each, full surface resolution, Adaptive SH9 and the fireplace. GPU timings include all ceiling shadow work. Frame intervals include the rest of the game and presentation.
+
+| Walk | Prior FPS | Updated FPS | Mean frame | 95th percentile | Prior ceiling | Updated ceiling |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Entrance | 49.72 | 59.94 | 16.68 ms | 18.00 ms | 5.61 ms | 2.10 ms |
+| Center | 37.61 | 58.95 | 16.96 ms | 19.52 ms | 11.90 ms | 3.61 ms |
+| Window | 35.24 | 57.86 | 17.28 ms | 19.33 ms | 13.54 ms | 4.12 ms |
+| Hearth | 38.03 | 58.95 | 16.96 ms | 19.32 ms | 11.42 ms | 3.34 ms |
+
+Over 924 intervals, the mean fell from 25.34 to 16.97 ms and p95 from 30.89 to 19.29 ms. The worst interval was 33.99 ms. The 16.67 ms target remains open. Tracked peak lighting allocations grew from 153.7 to 200.7 MiB. Full grid refreshes took 2.46–2.60 s across six intervals compared with 2.16–3.36 s previously. The window pass spent 3.08 ms in moving visibility, 0.99 ms combining panels, 2.61 ms on other direct sources and 4.61 ms on local and global transport.
+
+The window walk took 13.54 ms of ceiling work originally, 12.22 ms with compact batches, 10.23 ms after caching stationary energy and direction, and 5.47 ms with a dedicated visibility shader and empty-space traversal. The renderer also groups front and back samples separately in the direct pass. The surface inspector and final lighting convert them back to the same paired addresses. The global update learns the cost at each height and paces complete rows. Local updates continue independently. We rejected a lower time budget that stretched global updates past four seconds.
+
+The stationary cache stores visibility, weight, transmitted energy and the angular moment for each source at each stationary surface. Lamp power, material response and bounce still update at runtime. Walking recomputes the affected light paths. A moved prop changes the stationary cache along the old and new shadow cones, including walls, floor and other furniture. A layout change, missed update or insufficient space for new furniture can require a full rebuild. If the cache cannot fit, the shader traces directly.
+
+A separate native run added an oak table at (11, 9), moved it to (14, 9) and removed it. Shadow cache updates cost 11.09, 15.15 and 8.35 ms respectively. The longest frame interval at the edit or the following frame was 37.28, 32.31 and 24.73 ms respectively. These single edits can still miss a refresh. Timing runs exclude screenshots and reference readbacks.
+
+In the native quality run, all 10,627,028 active surface sides across 15 comparisons matched the full trace for ceiling lighting, visibility and direction. The test used the same live surface set with the farmer walking and the table being added, moved and removed. This is a comparison of the ceiling pass before bounce, lens and exposure. It does not measure physical lighting accuracy or guarantee identical final frames with different timing.
+
+Run `dotnet run --project tests -c Release -- --panel-check` with the game SDL library available to repeat the focused GPU checks. The test compares both sides of the same surface set, including hidden surfaces. It checks floor restoration, brightness changes and the effect of the hearth on adjacent floor samples.
 
 ## Farm frame budget
 
