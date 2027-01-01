@@ -259,19 +259,22 @@ Console.WriteLine($"{n}\t{route}\t{w}x{h}\t{reserved}\t{outTiles.Count}");
 static void Main(string[] args){
 bool serve=args.Length>1 && args[1]=="--serve";
 index=JsonSerializer.Deserialize<Dictionary<string,Dictionary<string,int[]>>>(!serve && args.Length>1?File.ReadAllText(args[1]):"{}")!;
-var root=Path.GetFullPath(args[0]);using var content=new ContentManager(new Services(),root);
-foreach(var file in Directory.EnumerateFiles(Path.Combine(root,"Maps"),"*.xnb",SearchOption.AllDirectories)){
-string name=Path.GetRelativePath(root,file)[..^4].Replace('\\','/');
-if(Path.GetFileName(name).Contains('.'))continue;
-if(Sheet.Inspect(file) is {} sheet)sheets.Add(name,sheet);
-else maps.Add(name,content.Load<xTile.Map>(name));
-}
+LoadMaps(Path.GetFullPath(args[0]));
 if(serve){Serve(args.Length>2?int.Parse(args[2]):47831);return;}
 foreach(var pair in maps)Site(pair.Key,pair.Value);
 Console.WriteLine($"Maps: {maps.Count}, frames: {frames.Count}, grids: {meshes.Count}, unknown: {absent.Count}");
 Console.WriteLine(string.Join(",",absent.Take(50)));
 using var fileOut=File.Create("study.json");
 JsonSerializer.Serialize(fileOut,new {records,frames,cols,seasons,meshes,assets=maps.Count,absent,version="connected-rocks",rise=SpriteTile.Rise});
+}
+internal static void LoadMaps(string root){
+using var content=new ContentManager(new Services(),root);
+foreach(var file in Directory.EnumerateFiles(Path.Combine(root,"Maps"),"*.xnb",SearchOption.AllDirectories)){
+string name=Path.GetRelativePath(root,file)[..^4].Replace('\\','/');
+if(Path.GetFileName(name).Contains('.'))continue;
+if(Sheet.Inspect(file) is {} sheet)sheets.Add(name,sheet);
+else maps.Add(name,content.Load<xTile.Map>(name));
+}
 }
 sealed class Services:IServiceProvider{public object? GetService(Type t)=>null;}
 }

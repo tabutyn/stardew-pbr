@@ -230,17 +230,17 @@ internal partial class Survey
         // Use the exact hit from the same frame for paint, including any
         // intervening ground or adjacent cliff. The first plane is RGBA.
         // The second carries texel + 1 and a wire flag. Zero cannot paint.
-        internal byte[] BrushFrame(Camera camera,ViewRequest v,uint[] pixels,System.Net.HttpListenerResponse response)
+        internal byte[] BrushFrame(Camera camera,ViewRequest v,uint[] pixels,System.Net.WebHeaderCollection headers)
         {
             if(v.TileX is not int tx || v.TileY is not int ty || (uint)tx>=w/16 || (uint)ty>=h/16)
                 throw new InvalidDataException("Missing occurrence");
             int left=16*tx,top=16*ty;
             var data=new byte[pixels.Length*6];
             var picks=System.Runtime.InteropServices.MemoryMarshal.Cast<byte,ushort>(data.AsSpan(pixels.Length*4));
-            if(response.Headers["X-Pattern"] is { } id)
+            if(headers["X-Pattern"] is { } id)
             {
-                response.Headers["X-Model"]=id;
-                response.Headers["X-Role"]=Scene.Frame.World.PatternAt[(tx,ty,v.Layer!)].Stamp.Drawing.Floor?"Floor":"Object";
+                headers["X-Model"]=id;
+                headers["X-Role"]=Scene.Frame.World.PatternAt[(tx,ty,v.Layer!)].Stamp.Drawing.Floor?"Floor":"Object";
                 Buffer.BlockCopy(pixels,0,data,0,pixels.Length*4);
                 return data;
             }
@@ -253,10 +253,10 @@ internal partial class Survey
                 var texture=Seasonal(path)??sheets[path];
                 int u0=key.Tile%key.Columns*16,v0=key.Tile/key.Columns*16;
                 if(part.Role=="Fixture" && part.Fixture is { } fixture)
-                    response.Headers["X-Fixture"]=$"{fixture.Model}@{fixture.Left},{fixture.Top}";
-                response.Headers["X-Model"]=key.ToString();
-                response.Headers["X-Role"]=part.Role;
-                response.Headers["X-Triangles"]=selected.Faces.Length.ToString();
+                    headers["X-Fixture"]=$"{fixture.Model}@{fixture.Left},{fixture.Top}";
+                headers["X-Model"]=key.ToString();
+                headers["X-Role"]=part.Role;
+                headers["X-Triangles"]=selected.Faces.Length.ToString();
                 for(int i=0;i<pixels.Length;i++)
                 {
                     if(camera.SurfaceAt(i%v.Width,i/v.Width) is not { } hit)
@@ -290,7 +290,7 @@ internal partial class Survey
             }
             var layer=Array.IndexOf(names,v.Layer)+1;
             var draw=Rocks.FirstOrDefault(r=>r.X==tx && r.Y==ty && r.Layer.Source.Layer==v.Layer).Draw;
-            response.Headers["X-Model"]=draw is {} cliff?cliff.Asset.Key.Family+"#"+cliff.Asset.Key.Id:"";
+            headers["X-Model"]=draw is {} cliff?cliff.Asset.Key.Family+"#"+cliff.Asset.Key.Id:"";
             var line=Math.Min(.07f,.6f/v.Zoom);
             for(int y=0;y<v.Height;y++)
             for(int x=0;x<v.Width;x++)

@@ -1,0 +1,40 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0-ios</TargetFramework>
+    <SupportedOSPlatformVersion>17.0</SupportedOSPlatformVersion>
+    <OutputType>Exe</OutputType>
+    <StartupObject>AtlasApp</StartupObject>
+    <AssemblyName>CliffAudit</AssemblyName>
+    <ApplicationTitle>Sprite Atlas</ApplicationTitle>
+    <ApplicationId>com.ballrollergames.pbr.spriteatlas</ApplicationId>
+    <ApplicationVersion>1</ApplicationVersion>
+    <ApplicationDisplayVersion>1.0</ApplicationDisplayVersion>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <InteriorAudit>true</InteriorAudit>
+    <TrimMode>partial</TrimMode>
+    <EnableTrimAnalyzer>false</EnableTrimAnalyzer>
+    <JsonSerializerIsReflectionEnabledByDefault>true</JsonSerializerIsReflectionEnabledByDefault>
+    <MtouchUseLlvm>false</MtouchUseLlvm>
+    <UseInterpreter>true</UseInterpreter>
+    <MtouchInterpreter>all,-StardewPBR.Core,-CliffAudit,-xTile</MtouchInterpreter>
+    <InvariantGlobalization>false</InvariantGlobalization>
+    <ValidateXcodeVersion>false</ValidateXcodeVersion>
+    <BuildIpa>false</BuildIpa>
+  </PropertyGroup>
+  <ItemGroup>
+    <TrimmerRootDescriptor Include="Linker.xml" />
+    <Compile Include="../maps/*.cs" />
+    <BundleResource Include="../farm-sprite-review.html" LogicalName="Atlas/index.html" />
+    <BundleResource Include="$(AtlasContent)/Maps/**/*.xnb" LogicalName="Atlas/Maps/%(RecursiveDir)%(Filename)%(Extension)" />
+  </ItemGroup>
+  <Import Project="../../MapAudit.targets" />
+  <!-- Desktop shadow contexts are unreachable from the CPU survey camera.
+       Do not ask the iOS linker for macOS's OpenGL framework. -->
+  <Target Name="SurveyFrameworks" BeforeTargets="_ComputeLinkNativeExecutableInputs">
+    <ItemGroup><_LinkerFrameworks Remove="OpenGL" /></ItemGroup>
+  </Target>
+  <Target Name="CheckInputs" BeforeTargets="PrepareForBuild">
+    <Error Condition="!Exists('$(AtlasContent)/Maps/AbandonedJojaMart.xnb')" Text="Set AtlasContent to the installed game's Content directory." />
+  </Target>
+</Project>

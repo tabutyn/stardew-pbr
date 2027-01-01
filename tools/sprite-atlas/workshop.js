@@ -2,10 +2,19 @@
 // come from the same compiled operations used by the installed game.
 const workshop=await (async()=>{
  const dialog=$('workshop'),canvas=$('stencil'),view=$('depthView');
+ let panMode=false,snap=false;
+ if(tablet){
+   padZoom(canvas);padZoom(view);
+   const option=(name,fn)=>{
+     const b=document.createElement('button');b.textContent=name;
+     b.onclick=()=>fn(b.classList.toggle('on'));$('fitInk').before(b)
+   };
+   option('Pan',v=>panMode=v);option('45°',v=>snap=v)
+ }
  let library={drawings:[]},draft,original,site,artwork,editIndex=-1,selection,active,points=[],drag;
  let undo=[],redo=[],tool='Line',pose,pan,queued=0,ticket=0,busy=false,dirty=false,saving=false;
  const api=async(path,body)=>{
-   const r=await fetch(path,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
+   const r=await atlasFetch(path,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
    if(!r.ok)throw Error(path==='/save-patterns'?'Save refused. Check the source or reload after another edit.':'Could not read the drawing library.');
    return r.json()
  };
@@ -107,7 +116,7 @@ const workshop=await (async()=>{
    document.querySelectorAll('[data-tool]').forEach(b=>b.classList.toggle('on',b.dataset.tool===id));
    $('sizeRow').hidden=!['Line','Free'].includes(id);
    $('bevelRow').hidden=['Tone','Light'].includes(id);
-   $('drawHint').textContent=instructions[id]+' Scroll to zoom. Right-drag to pan.';
+   $('drawHint').textContent=tablet?instructions[id].split(' Hold')[0].split(' Press')[0].replace(' or press Enter','').replace(' Escape cancels.',''):instructions[id]+' Scroll to zoom. Right-drag to pan.';
    draw()
  }
  function number(id){
@@ -218,7 +227,7 @@ const workshop=await (async()=>{
  canvas.oncontextmenu=e=>e.preventDefault();
  canvas.onpointerdown=e=>{
    canvas.setPointerCapture(e.pointerId);
-   if(e.button!==0||e.altKey){drag={pan:true,x:e.clientX-pan.x,y:e.clientY-pan.y};return}
+   if(e.button!==0||e.altKey||panMode){drag={pan:true,x:e.clientX-pan.x,y:e.clientY-pan.y};return}
    const p=locate(e);
    if(['Tone','Light'].includes(tool)){colorSelect(p);return}
    if(tool==='Polygon'){
@@ -235,7 +244,7 @@ const workshop=await (async()=>{
    else if(drag){
      const [a,b]=drag.p;let [u,v]=p;
      if(tool==='Line'){
-       if(e.shiftKey){
+       if(e.shiftKey||snap){
          const dx=u-a,dy=v-b,ax=Math.abs(dx),ay=Math.abs(dy);
          if(ax>2*ay)v=b;else if(ay>2*ax)u=a;
          else{u=a+Math.sign(dx)*Math.min(ax,ay);v=b+Math.sign(dy)*Math.min(ax,ay)}
@@ -283,14 +292,14 @@ const workshop=await (async()=>{
        tileX:first.x,tileY:first.y,layer:first.layer,width:w,height:h,anchorX:w/2,anchorY:h/2,
        x:site.x*16+site.w/2,y:site.y*16+site.h/2,pitch:pose.pitch,yaw:pose.yaw,
        zoom:Math.min(128,pose.zoom*Math.min(w,h)/(solo?26:Math.max(site.w,site.h)+38))};
-     const r=await fetch('/render',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
+     const r=await atlasFetch('/render',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
      if(!r.ok)throw Error('Invalid draft. Check the dimensions or simplify the last path.');
      if(decodeURIComponent(r.headers.get('X-Pattern')||'')!==draft.id)throw Error('No matching placement. Check the layers, role and ground level.');
      const buf=await r.arrayBuffer();
      if(!dialog.open||rev!==ticket)return;
      view.width=w;view.height=h;
      ctx(view).putImageData(new ImageData(new Uint8ClampedArray(buf),w,h),0,0);
-     $('loadState').textContent=fmt(+r.headers.get('X-Triangles'))+' triangles · Drag to rotate · Scroll to zoom';
+     $('loadState').textContent=fmt(+r.headers.get('X-Triangles'))+' triangles · Drag to rotate'+(tablet?'':' · Scroll to zoom');
      view.dataset.ready=String(rev)
    }catch(e){
      if(ticket===rev){$('loadState').textContent=e.message;ctx(view).clearRect(0,0,view.width,view.height)}
@@ -338,12 +347,12 @@ const workshop=await (async()=>{
    saving=true;dialog.inert=true;message('Checking placement…');
    try{
      if(!remove&&draft.steps.length){
-       const r=await fetch('/render',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({...data,pattern:draft})});
+       const r=await atlasFetch('/render',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({...data,pattern:draft})});
        if(!r.ok||decodeURIComponent(r.headers.get('X-Pattern')||'')!==draft.id)throw Error('Cannot build this placement. Check the role or overlapping members.')
      }
      library=await api('/save-patterns',{version:library.version,drawings});
      dirty=false;ticket++;dialog.close();
-     const r=await fetch('/render',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({...data,rebuild:true})});
+     const r=await atlasFetch('/render',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({...data,rebuild:true})});
      const ok=r.ok&&(remove||!draft.steps.length||decodeURIComponent(r.headers.get('X-Pattern')||'')===draft.id);
      if(draft.floor){orbit.redraw();if(M!==m)jump(M,k)}
      else{
@@ -355,5 +364,5 @@ const workshop=await (async()=>{
    finally{saving=false;dialog.inert=false}
  }
  btn('publish',()=>save());btn('deleteDrawing',()=>save(true));
- return {open,floor,groups,version:()=>library.version}
+ return {open,floor,groups,reload:async()=>{library=await api('/patterns',{});available=true},version:()=>library.version}
 })();

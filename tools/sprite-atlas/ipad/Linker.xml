@@ -1,0 +1,8 @@
+<linker>
+  <!-- UIKit creates the delegate via Objective-C. Map readers and the edit
+       stores also use reflection to activate types from the installed game. -->
+  <assembly fullname="CliffAudit" preserve="all" />
+  <assembly fullname="StardewPBR.Core" preserve="all" />
+  <assembly fullname="xTile" preserve="all" />
+  <assembly fullname="MonoGame.Framework" preserve="all" />
+</linker>

@@ -37,6 +37,29 @@ function prep(M){
  }
  M.all=M.names.map((v,l)=>l);M.background=M.all.filter(l=>/^Back\d*$/.test(M.names[l]));M.visible=M.all.filter(l=>/^(Back|Front|AlwaysFront|Buildings)/.test(M.names[l]));
 }
+const deviceBuilder=window.webkit?.messageHandlers?.atlas;
+async function atlasFetch(path,request){
+ if(!deviceBuilder)return fetch(path,request);
+ const {headers,data,error}=JSON.parse(await deviceBuilder.postMessage(path+'\n'+request.body));
+ if(error)throw Error(error);
+ return new Response(bytes(data),{headers})
+}
+const tablet=!!deviceBuilder||matchMedia('(pointer: coarse)').matches;
+document.body.classList.toggle('tablet',tablet);
+function padZoom(canvas){
+ if(!tablet)return;
+ const strip=document.createElement('div');strip.className='padZoom';
+ for(const sign of [-1,1]){
+   const b=document.createElement('button');b.textContent=sign<0?'−':'+';
+   b.setAttribute('aria-label',sign<0?'Zoom out':'Zoom in');
+   b.onclick=()=>{
+     const r=canvas.getBoundingClientRect();
+     canvas.dispatchEvent(new WheelEvent('wheel',{clientX:r.left+r.width/2,clientY:r.top+r.height/2,deltaY:-sign*100,cancelable:true}))
+   };
+   strip.append(b)
+ }
+ canvas.after(strip)
+}
 /*SCULPT*/
 /*ORBIT*/
 /*WORKSHOP*/
@@ -749,7 +772,7 @@ choose('map',maps.map(x=>x.n),'Farm');
 function resize(){S.width=graphics.width=Math.max(1,S.clientWidth);S.height=graphics.height=Math.max(1,S.clientHeight);clamp();draw();list();renderModel()}
 S.width=graphics.width=S.clientWidth;S.height=graphics.height=S.clientHeight;resetMap();$('loading').hidden=true;
 new ResizeObserver(resize).observe($('stage'));window.addEventListener('resize',()=>{renderModel()});
-const deepLink=location.hash||((location.protocol==='file:'&&m.groups.some(g=>g.a?.whole))?'#house':'');
+const deepLink=location.hash||(deviceBuilder?"#map=AbandonedJojaMart":"")||((location.protocol==='file:'&&m.groups.some(g=>g.a?.whole))?'#house':'');
 if(deepLink.startsWith('#map=')&&byName.has(decodeURIComponent(deepLink.slice(5)))){
  $('map').value=decodeURIComponent(deepLink.slice(5));resetMap()
 }else if(['#house','#tree','#fence'].includes(deepLink)){
@@ -758,5 +781,13 @@ if(deepLink.startsWith('#map=')&&byName.has(decodeURIComponent(deepLink.slice(5)
 }else if(orbit.hosted&&/^#[0-9]+$/.test(location.hash)){
   $('season').dataset.last='0';layer='terrain';resetMap(true)
 }else if(location.hash!=='#terrain')orbit.ready();
+let syncPending=false;
+window.refreshAtlas=async()=>{
+ if(edit||document.querySelector('dialog[open]')){syncPending=true;return}
+ syncPending=false;
+ await Promise.all([orbit.loadRoles(true),sculpt.load(),workshop.reload()]);
+ if(tab)resetMap(true);else orbit.redraw()
+};
+document.addEventListener('close',()=>{if(syncPending)setTimeout(window.refreshAtlas,0)},true);
 window.atlasReady=true;
 })().catch(e=>{$('status').textContent='Could not open the index. '+e.message;console.error(e);throw e});

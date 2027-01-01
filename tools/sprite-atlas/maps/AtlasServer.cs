@@ -21,7 +21,7 @@ internal partial class Survey
         Camera? camera;
         long frame,build;
 
-        internal byte[] Render(ViewRequest v,HttpListenerResponse response,bool owners=false)
+        internal byte[] Render(ViewRequest v,WebHeaderCollection headers,bool owners=false)
         {
             string path="Maps/"+v.Map;
             if(!maps.ContainsKey(path) || v.Season is <0 or >3 || v.Changes==null ||
@@ -47,30 +47,30 @@ internal partial class Survey
                     book=book.Where(d=>d.Id!=draft.Id).Prepend(draft).ToArray();
                 }
                 scene=new Preview(path,v.Season,assignments,v.Draft?.Compile()??sculpts.Models,v.Changes,book);
-                response.Headers["X-Build-Ms"]=watch.ElapsedMilliseconds.ToString();
+                headers["X-Build-Ms"]=watch.ElapsedMilliseconds.ToString();
                 signature=next;
                 build++;
                 Console.WriteLine($"Built {path} #{build} in {watch.ElapsedMilliseconds} ms, {scene.Mesh.Ground.Count} patches");
             }
-            if(scene.Room!=null)response.Headers["X-Room"]=JsonSerializer.Serialize(scene.Room);
+            if(scene.Room!=null)headers["X-Room"]=JsonSerializer.Serialize(scene.Room);
             if(owners)return JsonSerializer.SerializeToUtf8Bytes(new {build,layers=scene.Owners()});
             if(v.TileX is int tx && v.TileY is int ty && v.Layer!=null &&
                scene.Scene.Frame.World.PatternAt.TryGetValue((tx,ty,v.Layer),out var match) &&
                scene.Mesh.Patterns.TryGetValue(match,out var range))
             {
-                response.Headers["X-Pattern"]=Uri.EscapeDataString(match.Stamp.Drawing.Id);
-                response.Headers["X-Triangles"]=((range.End-range.Start)*2).ToString();
+                headers["X-Pattern"]=Uri.EscapeDataString(match.Stamp.Drawing.Id);
+                headers["X-Triangles"]=((range.End-range.Start)*2).ToString();
             }
             var pixels=new uint[v.Width*v.Height];
             camera=scene.Render(v,pixels);
             var center=camera.CenterPoint();
-            response.Headers["X-Center"]=JsonSerializer.Serialize(new[]{center.X,center.Y-center.Z,center.Z});
-            response.Headers["X-Frame"]=(++frame).ToString();
-            response.Headers["X-Build"]=build.ToString();
-            response.Headers["X-Patches"]=scene.Mesh.Ground.Count.ToString();
+            headers["X-Center"]=JsonSerializer.Serialize(new[]{center.X,center.Y-center.Z,center.Z});
+            headers["X-Frame"]=(++frame).ToString();
+            headers["X-Build"]=build.ToString();
+            headers["X-Patches"]=scene.Mesh.Ground.Count.ToString();
             int x=Math.Clamp((int)v.X,0,scene.Scene.W-1),y=Math.Clamp((int)v.Y,0,scene.Scene.H-1);
-            response.Headers["X-Z"]=(v.Z??scene.Scene.Height[y*scene.Scene.W+x]).ToString(System.Globalization.CultureInfo.InvariantCulture);
-            return v.Draft!=null?scene.BrushFrame(camera,v,pixels,response):
+            headers["X-Z"]=(v.Z??scene.Scene.Height[y*scene.Scene.W+x]).ToString(System.Globalization.CultureInfo.InvariantCulture);
+            return v.Draft!=null?scene.BrushFrame(camera,v,pixels,headers):
                 MemoryMarshal.AsBytes(pixels.AsSpan()).ToArray();
         }
 
@@ -101,6 +101,38 @@ internal partial class Survey
         }
     }
 
+    // The desktop HTTP server and the iPad's local WebKit controller share
+    // this entry point, including live drafts, published geometry and picks.
+    internal sealed class Builder
+    {
+        readonly Session session=new(),studio=new();
+        readonly AssignmentStore assignments=new();
+        internal byte[] Run(string path,Stream input,WebHeaderCollection headers)
+        {
+            T Read<T>()=>JsonSerializer.Deserialize<T>(input,web)??throw new InvalidDataException();
+            lock(EditLock)
+            {
+                switch(path)
+                {
+                    case "/patterns": return Library(null);
+                    case "/save-patterns": return Library(Read<PatternEdit>());
+                    case "/meshes": return MeshLibrary(null);
+                    case "/save-meshes": return MeshLibrary(Read<SaveMeshes>());
+                    case "/roles": return assignments.Read();
+                    case "/role": return assignments.Save(Read<Edit>());
+                    case "/terrain": return session.Render(Read<ViewRequest>(),headers,true);
+                    case "/render":
+                        var view=Read<ViewRequest>();
+                        return (view.Draft==null && view.Pattern==null?session:studio).Render(view,headers);
+                    case "/placements": return session.Placements(Read<long>());
+                    case "/pick": return session.Pick(Read<PickRequest>());
+                    default: throw new InvalidDataException("Unknown Atlas operation");
+                }
+            }
+        }
+    }
+    internal static readonly object EditLock=new();
+
     static void Serve(int port)
     {
         const string page="farm-sprite-review.html";
@@ -110,9 +142,15 @@ internal partial class Survey
         listener.Prefixes.Add(origin+"/");
         listener.Start();
         Console.WriteLine(origin+"/");
-        var session=new Session();
-        var studio=new Session();
-        var assignments=new AssignmentStore();
+        var builder=new Builder();
+        Sync? sync=null;
+        if(Environment.GetEnvironmentVariable("ATLAS_WORKER") is {Length:>0} endpoint &&
+           Environment.GetEnvironmentVariable("ATLAS_SYNC_DIR") is {Length:>0} directory)
+        {
+            string token=File.ReadAllText(Path.Combine(directory,"HOST_TOKEN")).Trim();
+            sync=new(endpoint,token,directory,Console.WriteLine,()=>Console.WriteLine("Received cloud edits"));
+            _=Task.Run(sync.Run);
+        }
         while(true)
         {
             var context=listener.GetContext();
@@ -136,50 +174,9 @@ internal partial class Survey
                 if(request.HttpMethod!="POST" || request.Headers["Origin"]!=origin ||
                     request.ContentType!="application/json" || request.ContentLength64<1 || request.ContentLength64>(request.Url?.AbsolutePath is "/save-meshes" or "/save-patterns" or "/render"?8388608:65536))
                 {response.StatusCode=403;continue;}
-                T Read<T>()=>JsonSerializer.Deserialize<T>(request.InputStream,web)??throw new InvalidDataException();
-                byte[] data;
-                if(request.Url?.AbsolutePath is "/patterns" or "/save-patterns")
-                {
-                    response.ContentType="application/json";
-                    data=Library(request.Url.AbsolutePath=="/save-patterns"?Read<PatternEdit>():null);
-                }
-                else if(request.Url?.AbsolutePath=="/meshes" || request.Url?.AbsolutePath=="/save-meshes")
-                {
-                    response.ContentType="application/json";
-                    data=MeshLibrary(request.Url.AbsolutePath=="/save-meshes"?Read<SaveMeshes>():null);
-                }
-                else if(request.Url?.AbsolutePath=="/terrain")
-                {
-                    response.ContentType="application/json";
-                    data=session.Render(Read<ViewRequest>(),response,true);
-                }
-                else if(request.Url?.AbsolutePath=="/render")
-                {
-                    response.ContentType="application/octet-stream";
-                    var view=Read<ViewRequest>();
-                    data=(view.Draft==null && view.Pattern==null?session:studio).Render(view,response);
-                }
-                else if(request.Url?.AbsolutePath=="/placements")
-                {
-                    response.ContentType="application/json";
-                    data=session.Placements(Read<long>());
-                }
-                else if(request.Url?.AbsolutePath=="/pick")
-                {
-                    response.ContentType="application/json";
-                    data=session.Pick(Read<PickRequest>());
-                }
-                else if(request.Url?.AbsolutePath=="/roles")
-                {
-                    response.ContentType="application/json";
-                    data=assignments.Read();
-                }
-                else if(request.Url?.AbsolutePath=="/role")
-                {
-                    response.ContentType="application/json";
-                    data=assignments.Save(Read<Edit>());
-                }
-                else {response.StatusCode=404;continue;}
+                response.ContentType=request.Url!.AbsolutePath=="/render"?"application/octet-stream":"application/json";
+                byte[] data=builder.Run(request.Url.AbsolutePath,request.InputStream,response.Headers);
+                if(request.Url.AbsolutePath is "/role" or "/save-patterns" or "/save-meshes")sync?.Notify();
                 response.ContentLength64=data.Length;
                 response.OutputStream.Write(data);
             }

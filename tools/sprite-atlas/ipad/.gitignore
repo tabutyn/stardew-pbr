@@ -1,0 +1,7 @@
+.wrangler/
+.dev.vars*
+.env*
+DerivedData/
+xcuserdata/
+*.xcuserstate
+*.app/

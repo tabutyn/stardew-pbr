@@ -12,7 +12,7 @@ const sculpt=(()=>{
  let snapshot={version:'',book:empty()},graph=null;
  const native=new Map,models=new Map,zero=Array(289).fill(0);
  async function post(path,body){
-   const r=await fetch(path,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
+   const r=await atlasFetch(path,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
    if(!r.ok)throw Error('Save rejected. Reload to check for newer edits.');
    return r.json()
  }
@@ -193,7 +193,7 @@ const sculpt=(()=>{
        tileX:tx,tileY:ty,layer:lname(k,M),draft:book()};
      controller=new AbortController();
      try{
-       const response=await fetch('/render',{method:'POST',headers:{'Content-Type':'application/json'},
+       const response=await atlasFetch('/render',{method:'POST',headers:{'Content-Type':'application/json'},
          body:JSON.stringify(requestBody),signal:controller.signal});
        if(!response.ok)throw Error('Failed to render occurrence');
        const data=await response.arrayBuffer();
@@ -482,13 +482,24 @@ const sculpt=(()=>{
      stroke.last=i;
      mark(i%16,i>>4,shift)
    }
+   let turn=false,reverse=false;
+   if(tablet){
+     padZoom(view);
+     const bar=$('frontPose').parentElement;
+     const touch=(title,fn)=>{
+       const b=document.createElement('button');b.textContent=title;
+       b.onclick=()=>fn(b.classList.toggle('on'));bar.append(b)
+     };
+     touch('Rotate',v=>turn=v);touch('Erase / lower',v=>reverse=v);
+     view.parentElement.querySelector('.sc-caption span').textContent='Drag to paint · Use Rotate to inspect';
+   }
    view.onpointerdown=e=>{
      if(saving||stroke)return;
      const i=stage.pick(e);
-     if(e.button!==0||e.altKey||i<0||!editableSite){stage.hover(-1);stage.rotate(e);return}
+     if(e.button!==0||e.altKey||turn||i<0||!editableSite){stage.hover(-1);stage.rotate(e);return}
      view.setPointerCapture(e.pointerId);
      saveState();stroke={x:e.clientX,y:e.clientY};
-     paintHit(i,e.shiftKey);refresh()
+     paintHit(i,e.shiftKey||reverse);refresh()
    };
    view.onpointermove=e=>{
      if(stage.move(e))return;
@@ -504,7 +515,7 @@ const sculpt=(()=>{
      // source pixels through a fold or an intervening foreground layer.
      const n=Math.max(1,Math.ceil(Math.hypot(e.clientX-stroke.x,e.clientY-stroke.y)));
      for(let k=1;k<=n;k++)paintHit(stage.pick({clientX:stroke.x+(e.clientX-stroke.x)*k/n,
-       clientY:stroke.y+(e.clientY-stroke.y)*k/n}),e.shiftKey);
+       clientY:stroke.y+(e.clientY-stroke.y)*k/n}),e.shiftKey||reverse);
      stroke.x=e.clientX;stroke.y=e.clientY;refresh()
    };
    view.onpointerleave=()=>stage.hover(-1);

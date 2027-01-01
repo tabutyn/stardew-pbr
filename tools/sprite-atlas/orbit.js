@@ -1,7 +1,7 @@
 // Bundled inside app.js so the orbit pane uses the existing selection and
 // tilesheet index. Only the local .NET process assembles and renders scenes.
 const orbit=await (async()=>{
- const hosted=location.hostname==='127.0.0.1';
+ const hosted=!!deviceBuilder||location.hostname==='127.0.0.1';
  const key=f=>f.f+'#'+f.i;
  const changes=new Map;
  let writing=false,loadVersion=0;
@@ -83,6 +83,12 @@ const orbit=await (async()=>{
  $('zoom').before(canvas);
  const rebuild=icon('rebuild','Rebuild (R) · Toggle 3D (Z)','M21 10a9 9 0 1 0-2 8M21 4v6h-6',()=>open(true));
  $('zoom').append(rebuild);
+ if(tablet){
+   rebuild.textContent='Rebuild';
+   rebuild.setAttribute('aria-label','Rebuild in 3D');
+   const view=document.createElement('button');view.id='tablet3D';view.textContent='3D';
+   view.onclick=toggle;$('zoom').append(view)
+ }
  await loadRoles(true);
  if(hosted)await sculpt.load();
  window.addEventListener('focus',()=>loadRoles());
@@ -91,9 +97,10 @@ const orbit=await (async()=>{
    receipt.hidden=true;
    if((tab!==0 || !keep)&&pose)close();
    else if(pose)queueMicrotask(()=>request());
-   rebuild.hidden=!!tab;
+   rebuild.hidden=!!tab;if(tablet)$('tablet3D').hidden=!!tab;
  }
  function close(){
+   if(tablet)$('tablet3D').textContent='3D';
    revision++;pose=null;dragging=null;pending=force=false;canvas.hidden=true;receipt.hidden=true;
    $('hud').hidden=false;
    clearTimeout(highRes);rebuild.removeAttribute('aria-busy');
@@ -110,6 +117,7 @@ const orbit=await (async()=>{
      pose={x:(ax-mview.x)/mview.z,y:(ay-mview.y)/mview.z,z:null,ax,ay,zoom:mview.z,yaw:0,pitch:30,plain:false};
      $('hud').hidden=true;
    }
+   if(tablet)$('tablet3D').textContent='2D';
    request(rebuildWorld)
  }
  function center(zoom){
@@ -135,7 +143,7 @@ const orbit=await (async()=>{
    if(!busy)pump()
  }
  async function post(path,data){
-   const r=await fetch(path,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)});
+   const r=await atlasFetch(path,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)});
    if(!r.ok)throw Error(path+' '+r.status);
    return r
  }
@@ -357,5 +365,5 @@ const orbit=await (async()=>{
    }catch(error){console.error(error);toast('Terrain build failed. Check the Atlas log.')}
    finally{if(ticket===ownershipRequest)delete $('stage').dataset.solving}
  }
- return {choices:()=>Object.fromEntries(changes),selected,roomSelection,role:assigned,reset,center,ready,hosted,terrain,redraw}
+ return {loadRoles,choices:()=>Object.fromEntries(changes),selected,roomSelection,role:assigned,reset,center,ready,hosted,terrain,redraw}
 })();

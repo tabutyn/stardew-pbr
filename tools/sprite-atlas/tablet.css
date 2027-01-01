@@ -1,0 +1,50 @@
+/* The Pencil and fingers both deliver pointer events to the same source grid. */
+body.tablet{min-width:0;overscroll-behavior:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+.tablet :is(button,select,input){min-height:39px;touch-action:manipulation}
+.tablet input[type=checkbox]{width:20px;height:20px;min-height:20px}
+.tablet :is(main,header,dialog){-webkit-text-size-adjust:100%}
+.tablet #zoom{max-width:calc(100% - 22px);flex-wrap:wrap;gap:1px;overflow:visible;background:transparent}
+.tablet #zoom button{padding:6px 10px;min-width:36px;font-size:13px;border-radius:5px}
+.tablet #zoom #rebuild{display:block;min-width:68px;width:auto}
+.tablet #zoom #tablet3D{background:#186553;color:white}
+.tablet #layerbar .eyebrow,.tablet .wirefoot>span:last-child{display:none}
+.tablet #workshop{height:97vh;width:98vw;max-width:98vw;max-height:97vh}
+.tablet #workshop .boards{grid-template-columns:minmax(0,1fr) minmax(0,1fr) 244px}
+.tablet #workshop .board .row{min-height:52px;padding:6px;gap:5px}
+.tablet #workshop .board .row span{min-width:50px}
+.tablet #workshop .head{gap:7px;padding:7px 12px}
+.tablet #workshop .head input{width:100%;max-width:190px;font-size:16px}
+.tablet #workshop .settings{padding:10px}
+.tablet #workshop .set{gap:7px}
+.tablet .sc-view,.tablet .frame{position:relative}
+.tablet .padZoom{position:absolute;bottom:12px;right:10px;display:flex;gap:5px;z-index:2}
+.tablet .padZoom button{min-width:42px;font-size:20px!important;font-weight:500;background:#173832eb;color:white;border-color:#d5ead7aa}
+.tablet .sc-view .padZoom{bottom:70px}
+.tablet .wirehead{flex-wrap:wrap}
+.tablet #editBar{flex-wrap:wrap}
+@media(max-width:1000px){
+ .tablet main{grid-template-columns:168px minmax(0,1fr) 271px;gap:6px;padding:6px}
+ .tablet #controls,.tablet #layerControls{flex-wrap:wrap}
+ .tablet .tileTitle h2,.tablet #assignment{font-size:16px}
+ .tablet #aside .tileTitle{padding:8px}
+ .tablet .sc-body{grid-template-columns:210px minmax(0,1fr) 180px}
+}
+@media(orientation:portrait){
+ .tablet main{grid-template-columns:200px minmax(0,1fr);grid-template-rows:minmax(0,1fr) minmax(288px,35vh);gap:7px;padding:7px}
+ .tablet main>aside:first-child{grid-row:1 / span 2}
+ .tablet #aside{grid-column:2;display:grid;grid-template-columns:42% 58%;grid-auto-rows:min-content;align-content:start}
+ .tablet #aside>:not(.wirepanel,.preview){grid-column:1/-1}
+ .tablet #aside .wirepanel{grid-column:2}
+ .tablet #aside #context{width:min(100%,17vh)}
+ .tablet #aside #model{height:18vh}
+ .tablet #aside .wirepanel.enlarged #model{height:100%}
+ .tablet #workshop .boards{grid-template-columns:minmax(0,1fr) 242px;grid-template-rows:1fr 1fr}
+ .tablet #workshop .settings{grid-column:2;grid-row:1 / span 2}
+ .tablet #workshop .head .grow{flex-basis:160px}
+ .tablet #workshop #notice{max-width:130px}
+ .tablet .sc-head{flex-wrap:wrap}
+ .tablet .sc-body{grid-template-columns:228px minmax(0,1fr);grid-template-rows:minmax(0,1fr) 255px}
+ .tablet .sc-left{grid-row:1 / span 2}
+ .tablet .sc-right{display:grid;grid-template-columns:180px 1fr;gap:7px}
+ .tablet #siteMap{grid-row:1 / span 4}
+}

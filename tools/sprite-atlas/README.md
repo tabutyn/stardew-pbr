@@ -1,6 +1,6 @@
 # Sprite Atlas
 
-Local development only. Run in this directory. Use an installed desktop game and .NET 8. Native captures, generated HTML and extracted artwork stay local.
+For the installed app, see [iPad editing, offline rebuilds and Cloudflare sync](ipad/README.md). For desktop development, run in this directory with an installed game and .NET 8. Native captures, generated HTML and extracted artwork stay local.
 
 1. In maps run `dotnet run --project Survey.csproj -c Release -p:GamePath="<game>" -- "<game>/Content"`. An optional second argument is a JSON dictionary of cliff groups by sheet family for the legacy labels.
 2. Return to this directory. Run `node pack.cjs`, `node bake-review.cjs` and `node bundle.cjs`. Open farm-sprite-review.html. A current Chromium browser works offline.
